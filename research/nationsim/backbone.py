@@ -701,6 +701,9 @@ _EXPERIMENT_SHOCK_KINDS = frozenset({
     "transit_strike",
     "inflation_shock",
     "fiscal_stimulus",
+    "influenza_surge",
+    "fine_dust",
+    "cold_wave",
 })
 _SEOUL_SHARE_KEYS = frozenset({"safety", "health", "edu", "transit", "admin"})
 _NATION_SHARE_KEYS = frozenset({"welfare", "health", "edu", "safety", "soc", "admin", "defense", "industry"})
@@ -898,6 +901,7 @@ _POLICY_ADVISE_OBJECTIVES = frozenset({
     "isolation",
     "extinction_risk",
     "social_resilience",
+    "climate_energy",
 })
 _POLICY_ADVISE_PACKAGE_IDS = frozenset({
     "balanced_region",
@@ -910,6 +914,7 @@ _POLICY_ADVISE_PACKAGE_IDS = frozenset({
     "senior_isolation_shield",
     "regional_extinction_defense",
     "urban_safety_resilience",
+    "clean_grid_and_cool_city",
 })
 _SEOUL_POLICY_KEYS = frozenset({"wfh", "fare", "transitFare", "tax", "localTax", "housing", "equity", "share"})
 _NATION_POLICY_KEYS = frozenset({"tax", "local", "balance", "share"})
@@ -960,7 +965,7 @@ def _validate_policy_advise_payload_raw(payload: Any) -> str | None:
     if "objective" in payload:
         obj = payload["objective"]
         if not isinstance(obj, str) or obj.strip() not in _POLICY_ADVISE_OBJECTIVES:
-            return "objective must be one of: balanced, fertility, inflation, isolation, extinction_risk, social_resilience"
+            return "objective must be one of: balanced, fertility, inflation, isolation, extinction_risk, social_resilience, climate_energy"
     if "calibrationMode" in payload:
         cm = payload["calibrationMode"]
         if cm not in ("off", "inherit"):
@@ -1027,6 +1032,82 @@ def _validate_policy_advise_payload(payload: Any) -> str | None:
     return _scrub_validation_detail(err) if err is not None else None
 
 
+def _sanitize_json_numbers(obj: Any, depth: int = 0, *, scrub_banned_punct: bool = False) -> Any:
+    """Recursively sanitize floats (NaN/Inf/-Inf -> None, -0.0 -> 0.0) and optionally scrub banned punctuation."""
+    if depth > 32:
+        return None
+    if isinstance(obj, bool) or obj is None:
+        return obj
+    if isinstance(obj, str):
+        if scrub_banned_punct:
+            return obj.replace("\u2013", ",").replace("\u2014", ",").replace("\u00b7", ",")
+        return obj
+    if isinstance(obj, float):
+        if not math.isfinite(obj):
+            return None
+        return 0.0 if obj == 0.0 else obj
+    if isinstance(obj, int):
+        try:
+            return obj if math.isfinite(float(obj)) else None
+        except OverflowError:
+            return None
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            clean_k = (
+                k.replace("\u2013", ",").replace("\u2014", ",").replace("\u00b7", ",")
+                if scrub_banned_punct and isinstance(k, str)
+                else k
+            )
+            out[clean_k] = _sanitize_json_numbers(v, depth + 1, scrub_banned_punct=scrub_banned_punct)
+        return out
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json_numbers(v, depth + 1, scrub_banned_punct=scrub_banned_punct) for v in obj]
+    return obj
+
+
+def _validate_shock_payload_raw(payload: Any) -> str | None:
+    if not isinstance(payload, dict) or not payload:
+        return "shock payload must be a non-empty JSON object"
+    tree_err = _check_experiment_tree(payload, "shock", max_depth=8)
+    if tree_err is not None:
+        return tree_err
+    if "action" in payload:
+        raw_action = payload["action"]
+        if not isinstance(raw_action, str):
+            return "shock action must be a string"
+        action = raw_action.strip().lower()
+    else:
+        action = "add"
+    if action not in ("add", "clear", "clear_all"):
+        return "shock action must be add, clear, or clear_all"
+    if action in ("clear", "clear_all"):
+        for skey in ("id", "kind", "region"):
+            if skey in payload and payload[skey] is not None:
+                if not isinstance(payload[skey], str) or (skey == "kind" and not payload[skey].strip()):
+                    return f"shock.{skey} must be a non-empty string"
+        return None
+    kind = payload.get("kind")
+    if not isinstance(kind, str) or kind.strip() not in _EXPERIMENT_SHOCK_KINDS:
+        return f"unsupported shock kind: {kind!r}"
+    for skey in ("region", "label", "id"):
+        if skey in payload and payload[skey] is not None and not isinstance(payload[skey], str):
+            return f"shock.{skey} must be a string"
+    for skey in ("weather", "event"):
+        if skey in payload and payload[skey] is not None and not isinstance(payload[skey], str):
+            return f"shock.{skey} must be a string or null"
+    for nkey in ("severity", "durationDays", "startDay", "day"):
+        if nkey in payload and payload[nkey] is not None and not _is_finite_num(payload[nkey]):
+            return f"shock.{nkey} must be a finite number"
+    return None
+
+
+def _validate_shock_payload(payload: Any) -> str | None:
+    """Strictly validate POST /api/shock and WS shock payloads with offline 400 parity."""
+    err = _validate_shock_payload_raw(payload)
+    return _scrub_validation_detail(err) if err is not None else None
+
+
 def _infer_oracle_policy_objective(prompt: str) -> str | None:
     """Infer a counterfactual policy objective when an Oracle prompt asks a policy or social-problem question."""
     text = str(prompt or "").strip().lower()
@@ -1037,7 +1118,30 @@ def _infer_oracle_policy_objective(prompt: str) -> str | None:
         ("inflation", ("물가", "인플레", "금리", "월세", "임대료", "생활비", "inflation", "cpi", "rent", "cost of living", "interest rate")),
         ("isolation", ("고립", "외로움", "독거", "고독", "어르신", "노인", "isolation", "lonely", "loneliness", "elderly", "senior")),
         ("extinction_risk", ("소멸", "지방균형", "균형발전", "인구감소", "청년유출", "extinction", "regional balance", "rural")),
-        ("social_resilience", ("폭염", "침수", "반지하", "심정지", "구급", "응급", "119", "출퇴근", "통근", "사회문제", "소아과", "heatwave", "flood", "cardiac", "ems", "commute", "social problem", "resilience")),
+        (
+            "climate_energy",
+            (
+                "열섬", "도시열섬", "미세먼지", "초미세먼지", "대기질", "공기질",
+                "전력", "전력망", "전력예비율", "예비율", "예비력", "정전", "블랙아웃",
+                "최대전력", "피크전력", "폭염전력", "냉방전력",
+                "재생에너지", "신재생", "태양광", "풍력", "청정에너지", "에너지전환",
+                "탄소", "탄소집약도", "온실가스", "기후",
+                "uhi", "heat island", "pm2.5", "pm25", "air quality", "fine dust",
+                "power grid", "peak load", "reserve margin", "blackout", "electricity",
+                "renewable", "clean energy", "solar", "carbon", "emissions", "climate",
+            ),
+        ),
+        (
+            "social_resilience",
+            (
+                "폭염", "침수", "반지하", "심정지", "구급", "응급", "119", "출퇴근", "통근", "사회문제", "소아과",
+                "독감", "인플루엔자", "감염", "전염", "유행", "방역", "백신", "접종", "응급실", "병상",
+                "온열질환", "한랭질환", "보건", "공중보건", "역학",
+                "heatwave", "flood", "cardiac", "ems", "commute", "social problem", "resilience",
+                "flu", "influenza", "epidemic", "outbreak", "r_eff", "ili", "vaccine", "vaccination",
+                "hospital surge", "er surge", "public health", "heat illness", "cold illness",
+            ),
+        ),
         ("balanced", ("정책", "대안", "최적", "파레토", "반사실", "예산", "재정", "처방", "해법", "policy", "recommend", "pareto", "counterfactual", "trade-off", "budget")),
     )
     for obj, keywords in rules:
@@ -1596,6 +1700,106 @@ class BackboneServer:
                 "floodWeakFar": _clean_json_num(flood_d.get("weakFar")),
                 "estimated": True,
             }
+        epi = st.get("epidemiology")
+        if isinstance(epi, dict):
+            se_epi = epi.get("seoul") if isinstance(epi.get("seoul"), dict) else {}
+            na_epi = epi.get("nation") if isinstance(epi.get("nation"), dict) else (
+                epi.get("national") if isinstance(epi.get("national"), dict) else {}
+            )
+            out["epidemiology"] = {
+                "rEff": _clean_json_num(se_epi.get("rEff", epi.get("rEff"))),
+                "iliPer1000": _clean_json_num(se_epi.get("iliPer1000", epi.get("iliPer1000"))),
+                "nationReff": _clean_json_num(na_epi.get("rEff")),
+                "nationIliPer1000": _clean_json_num(na_epi.get("iliPer1000")),
+                "epidemicThresholdPer1000": _clean_json_num(se_epi.get("epidemicThresholdPer1000", 8.6)),
+                "aboveEpidemicThreshold": bool(se_epi.get("aboveEpidemicThreshold", epi.get("aboveEpidemicThreshold", False))),
+                "erSurgeUtilizationPct": _clean_json_num(
+                    se_epi.get("erSurgeUtilizationPct", se_epi.get("erOccupancyPct", epi.get("erSurgeUtilizationPct")))
+                ),
+                "absenteeismSharePct": _clean_json_num(
+                    se_epi.get("absenteeismSharePct", se_epi.get("absenteeismPct", epi.get("absenteeismSharePct")))
+                ),
+                "vaccinatedSharePct": _clean_json_num(
+                    se_epi.get("vaccinatedSharePct", epi.get("vaccinatedSharePct"))
+                ),
+                "heatIllnessIndex": _clean_json_num(se_epi.get("heatIllnessIndex", epi.get("heatIllnessIndex"))),
+                "coldIllnessIndex": _clean_json_num(se_epi.get("coldIllnessIndex", epi.get("coldIllnessIndex"))),
+                "temperatureIllnessIndex": _clean_json_num(
+                    se_epi.get("temperatureIllnessIndex", epi.get("temperatureIllnessIndex"))
+                ),
+                "hubLeadLagWeeks": _clean_json_num(se_epi.get("hubLeadLagWeeks")),
+                "topHubGu": (
+                    self._sanitize_oracle_text(se_epi.get("topHubGu"), 32) or None
+                    if isinstance(se_epi.get("topHubGu"), str)
+                    else None
+                ),
+                "topResidentialLagGu": (
+                    self._sanitize_oracle_text(se_epi.get("topResidentialLagGu"), 32) or None
+                    if isinstance(se_epi.get("topResidentialLagGu"), str)
+                    else None
+                ),
+                "estimated": True,
+            }
+        ce = st.get("climateEnergy")
+        if isinstance(ce, dict):
+            se_ce = ce.get("seoul") if isinstance(ce.get("seoul"), dict) else {}
+            na_ce = ce.get("nation") if isinstance(ce.get("nation"), dict) else (
+                ce.get("national") if isinstance(ce.get("national"), dict) else {}
+            )
+            gr_ce = ce.get("grid") if isinstance(ce.get("grid"), dict) else (
+                na_ce.get("grid") if isinstance(na_ce.get("grid"), dict) else {}
+            )
+            aq_ce = ce.get("airQuality") if isinstance(ce.get("airQuality"), dict) else {}
+
+            def _clean_ce_str(val: Any) -> str | None:
+                return (self._sanitize_oracle_text(val, 32) or None) if isinstance(val, str) else None
+
+            out["climateEnergy"] = {
+                "uhiMeanAnomalyC": _clean_json_num(se_ce.get("uhiMeanAnomalyC", se_ce.get("uhiAnomalyC", ce.get("uhiAnomalyC")))),
+                "uhiMaxAnomalyC": _clean_json_num(se_ce.get("uhiMaxAnomalyC")),
+                "pm25UgM3": _clean_json_num(se_ce.get("pm25UgM3", aq_ce.get("pm25UgM3", ce.get("pm25UgM3")))),
+                "nationPm25UgM3": _clean_json_num(na_ce.get("pm25UgM3")),
+                "outdoorActivityModifier": _clean_json_num(se_ce.get("outdoorActivityModifier", ce.get("outdoorActivityModifier"))),
+                "outdoorModerationPct": _clean_json_num(
+                    se_ce.get("outdoorModerationPct", aq_ce.get("outdoorModerationPct", ce.get("outdoorModerationPct")))
+                ),
+                "peakLoadGw": _clean_json_num(gr_ce.get("peakLoadGw", na_ce.get("peakLoadGw", ce.get("peakLoadGw")))),
+                "supplyCapacityGw": _clean_json_num(
+                    gr_ce.get("supplyCapacityGw", na_ce.get("supplyCapacityGw", ce.get("supplyCapacityGw")))
+                ),
+                "reserveMarginPct": _clean_json_num(
+                    gr_ce.get("reserveMarginPct", na_ce.get("reserveMarginPct", ce.get("reserveMarginPct")))
+                ),
+                "renewableSharePct": _clean_json_num(
+                    gr_ce.get("renewableSharePct", na_ce.get("renewableSharePct", ce.get("renewableSharePct")))
+                ),
+                "storageSharePct": _clean_json_num(
+                    gr_ce.get("storageSharePct", na_ce.get("storageSharePct", ce.get("storageSharePct")))
+                ),
+                "carbonIntensityGPerKwh": _clean_json_num(
+                    gr_ce.get("carbonIntensityGPerKwh", na_ce.get("carbonIntensityGPerKwh", ce.get("carbonIntensityGPerKwh")))
+                ),
+                "carbonIntensityIndex": _clean_json_num(
+                    gr_ce.get("carbonIntensityIndex", na_ce.get("carbonIntensityIndex", ce.get("carbonIntensityIndex")))
+                ),
+                "pm25BandKo": _clean_ce_str(
+                    se_ce.get("pm25BandKo", se_ce.get("pm25GradeKo", aq_ce.get("pm25BandKo", ce.get("pm25BandKo"))))
+                ),
+                "pm25BandEn": _clean_ce_str(
+                    se_ce.get("pm25BandEn", se_ce.get("pm25GradeEn", aq_ce.get("pm25BandEn", ce.get("pm25BandEn"))))
+                ),
+                "reserveStatusKo": _clean_ce_str(gr_ce.get("reserveStatusKo", gr_ce.get("kpxAlertStage"))),
+                "gridAlertLevel": _clean_ce_str(
+                    gr_ce.get("reserveStatus", gr_ce.get("alertLevel", gr_ce.get("gridAlertLevel", na_ce.get("gridAlertLevel", ce.get("gridAlertLevel")))))
+                ),
+                "hottestGu": _clean_ce_str(se_ce.get("hottestGu")),
+                "coolestGu": _clean_ce_str(se_ce.get("coolestGu")),
+                "worstPm25Gu": _clean_ce_str(se_ce.get("worstPm25Gu")),
+                "dustAlertActive": bool(se_ce.get("airQualityAlertActive", ce.get("airQualityAlertActive", False))),
+                "gridWarningActive": bool(gr_ce.get("warningActive", ce.get("warningActive", False))),
+                "gridAlertActive": bool(gr_ce.get("alertActive", ce.get("alertActive", False))),
+                "estimated": True,
+            }
         return out
 
     def _news_items(self, limit: int = 20) -> list[dict]:
@@ -1877,6 +2081,34 @@ class BackboneServer:
                 sp_payload["available"] = True
                 sp_payload["estimated"] = True
             out = {"social_problems": sp_payload}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "epidemiology" in req:
+            if not self.macro_url:
+                epi_payload = {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+            elif not isinstance(self.coupler.macro_state, dict) or not isinstance(self.coupler.macro_state.get("epidemiology"), dict):
+                epi_payload = {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+            else:
+                epi_payload = _sanitize_json_numbers(dict(self.coupler.macro_state["epidemiology"]))
+                epi_payload["ok"] = True
+                epi_payload["available"] = True
+                epi_payload["estimated"] = True
+            out = {"epidemiology": epi_payload}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "climate_energy" in req:
+            if not self.macro_url:
+                ce_payload = {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+            elif not isinstance(self.coupler.macro_state, dict) or not isinstance(self.coupler.macro_state.get("climateEnergy"), dict):
+                ce_payload = {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+            else:
+                ce_payload = _sanitize_json_numbers(dict(self.coupler.macro_state["climateEnergy"]), scrub_banned_punct=True)
+                ce_payload["ok"] = True
+                ce_payload["available"] = True
+                ce_payload["estimated"] = True
+            out = {"climate_energy": ce_payload}
             if "rid" in req:
                 out["rid"] = req["rid"]
             return out
@@ -2228,6 +2460,40 @@ class BackboneServer:
         out["estimated"] = True
         return 200, out
 
+    async def _get_epidemiology_payload(self) -> tuple[int, dict]:
+        if not self.macro_url or self.macro_client is None:
+            return 503, {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+        epi = None
+        if isinstance(self.coupler.macro_state, dict) and isinstance(self.coupler.macro_state.get("epidemiology"), dict):
+            epi = self.coupler.macro_state.get("epidemiology")
+        if epi is None:
+            loop = asyncio.get_running_loop()
+            epi = await loop.run_in_executor(self.http_pool, self.macro_client.get_epidemiology)
+        if not isinstance(epi, dict):
+            return 503, {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+        out = _sanitize_json_numbers(dict(epi))
+        out["ok"] = True
+        out["available"] = True
+        out["estimated"] = True
+        return 200, out
+
+    async def _get_climate_energy_payload(self) -> tuple[int, dict]:
+        if not self.macro_url or self.macro_client is None:
+            return 503, {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+        ce = None
+        if isinstance(self.coupler.macro_state, dict) and isinstance(self.coupler.macro_state.get("climateEnergy"), dict):
+            ce = self.coupler.macro_state.get("climateEnergy")
+        if ce is None:
+            loop = asyncio.get_running_loop()
+            ce = await loop.run_in_executor(self.http_pool, self.macro_client.get_climate_energy)
+        if not isinstance(ce, dict):
+            return 503, {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+        out = _sanitize_json_numbers(dict(ce), scrub_banned_punct=True)
+        out["ok"] = True
+        out["available"] = True
+        out["estimated"] = True
+        return 200, out
+
     async def _policy_advise(self, payload: dict) -> tuple[int, dict]:
         err = _validate_policy_advise_payload(payload)
         if err is not None:
@@ -2306,10 +2572,17 @@ class BackboneServer:
         return res
 
     async def _shock(self, payload: dict) -> dict:
+        err = _validate_shock_payload(payload)
+        if err is not None:
+            return {
+                "ok": False,
+                "available": bool(self.macro_client),
+                "error": "bad_request",
+                "detail": err,
+                "estimated": True,
+            }
         if not self.macro_url or self.macro_client is None:
             return {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
-        if not isinstance(payload, dict) or not payload:
-            return {"ok": False, "available": True, "error": "bad_request", "estimated": True}
         loop = asyncio.get_running_loop()
         gt = self.hub.clock.from_game_seconds(self.sim["game_s"])
         res = await loop.run_in_executor(
@@ -2317,6 +2590,14 @@ class BackboneServer:
             lambda: self.coupler.apply_shock(payload, schedule=self.hub.engine.schedule, default_day=int(gt.day)),
         )
         if not res.get("ok"):
+            if res.get("error") == "bad_request" or res.get("_http_status") == 400:
+                return {
+                    "ok": False,
+                    "available": True,
+                    "error": "bad_request",
+                    "detail": _scrub_validation_detail(str(res.get("detail") or res.get("error") or "bad_request")),
+                    "estimated": True,
+                }
             return {"ok": False, "available": False, "error": res.get("error", "macro_unavailable"), "estimated": True}
         res["available"] = True
         res["estimated"] = True
@@ -2580,6 +2861,37 @@ class BackboneServer:
                     f"평균 통근 {_fmt_oracle_num(sp_m.get('commuteMeanMin'))}분, "
                     f"야간 침수 취약 {_fmt_oracle_num(sp_m.get('floodWeakFar'), default='0', comma=True)}명."
                 )
+            epi_m = msum.get("epidemiology")
+            if isinstance(epi_m, dict):
+                lines.append(
+                    f"공중보건, 역학 [모형 추정]: 서울 유효재생산지수 R_eff {_fmt_oracle_num(epi_m.get('rEff'))}, "
+                    f"외래 1,000명당 독감의사환자 {_fmt_oracle_num(epi_m.get('iliPer1000'))}명"
+                    f"(KDCA 2024-2025 실측 유행기준 {_fmt_oracle_num(epi_m.get('epidemicThresholdPer1000'), default='8.6')}명), "
+                    f"응급실 병상 가동률 {_fmt_oracle_num(epi_m.get('erSurgeUtilizationPct'))}%, "
+                    f"결근 및 결석률 {_fmt_oracle_num(epi_m.get('absenteeismSharePct'))}%, "
+                    f"예방접종률 {_fmt_oracle_num(epi_m.get('vaccinatedSharePct'))}%, "
+                    f"온열 및 한랭질환 부담지수 {_fmt_oracle_num(epi_m.get('temperatureIllnessIndex'))}/100."
+                )
+            ce_m = msum.get("climateEnergy")
+            if isinstance(ce_m, dict):
+                band_ko = (
+                    self._sanitize_oracle_text(ce_m.get("pm25BandKo"), 24)
+                    if isinstance(ce_m.get("pm25BandKo"), str)
+                    else "-"
+                ) or "-"
+                grid_st = (
+                    self._sanitize_oracle_text(ce_m.get("reserveStatusKo") or ce_m.get("gridAlertLevel"), 24)
+                    if isinstance(ce_m.get("reserveStatusKo") or ce_m.get("gridAlertLevel"), str)
+                    else "-"
+                ) or "-"
+                lines.append(
+                    f"기후, 대기질, 전력망 [모형 추정]: 서울 도시열섬 평균 편차 {_fmt_oracle_num(ce_m.get('uhiMeanAnomalyC'))}C, "
+                    f"초미세먼지 PM2.5 {_fmt_oracle_num(ce_m.get('pm25UgM3'))} ug/m3(환경부 등급 {band_ko}), "
+                    f"전국 최대전력 {_fmt_oracle_num(ce_m.get('peakLoadGw'))} GW, "
+                    f"전력예비율 {_fmt_oracle_num(ce_m.get('reserveMarginPct'))}%(상태 {grid_st}), "
+                    f"재생에너지 비중 {_fmt_oracle_num(ce_m.get('renewableSharePct'))}%, "
+                    f"탄소집약도 {_fmt_oracle_num(ce_m.get('carbonIntensityGPerKwh'))} gCO2/kWh."
+                )
         sent = w.get("sentiment")
         sent_n = _safe_finite_float(sent.get("sampleCount")) if isinstance(sent, dict) else None
         if isinstance(sent, dict) and sent_n is not None and sent_n > 0:
@@ -2674,24 +2986,49 @@ class BackboneServer:
             return None, None
         to = rec.get("tradeOffs") if isinstance(rec.get("tradeOffs"), dict) else {}
         frontier = advice.get("paretoFrontier") if isinstance(advice.get("paretoFrontier"), list) else []
-        frontier_ids = [str(c.get("id")) for c in frontier if isinstance(c, dict) and c.get("id")]
-        rec_name_ko = self._sanitize_oracle_text(str(rec.get("nameKo") or rec.get("id") or ""), 80)
-        rec_name_en = self._sanitize_oracle_text(str(rec.get("nameEn") or rec.get("id") or ""), 80)
-        obj = self._sanitize_oracle_text(str(advice.get("objective") or "balanced"), 32)
+        rec_id = self._sanitize_oracle_text(rec.get("id"), 64) if isinstance(rec.get("id"), str) else None
+        frontier_ids: list[str] = []
+        for c in frontier:
+            if isinstance(c, dict) and isinstance(c.get("id"), str):
+                cid = self._sanitize_oracle_text(c.get("id"), 64)
+                if cid:
+                    frontier_ids.append(cid)
+        raw_name_ko = rec.get("nameKo") if isinstance(rec.get("nameKo"), str) else (rec_id or "")
+        raw_name_en = rec.get("nameEn") if isinstance(rec.get("nameEn"), str) else (rec_id or "")
+        rec_name_ko = self._sanitize_oracle_text(raw_name_ko, 80)
+        rec_name_en = self._sanitize_oracle_text(raw_name_en, 80)
+        raw_obj = advice.get("objective") if isinstance(advice.get("objective"), str) else "balanced"
+        obj = self._sanitize_oracle_text(raw_obj, 32) or "balanced"
         weeks = _clean_json_num(advice.get("weeks"))
         cand_count = _clean_json_num(advice.get("candidateCount"))
         pareto_count = _clean_json_num(advice.get("paretoCount"))
+        ce_clause = ""
+        ce_keys = (
+            "seoulUhiAnomalyCDelta",
+            "seoulPm25UgM3Delta",
+            "gridPeakLoadGwDelta",
+            "gridReserveMarginPctDelta",
+            "renewableSharePctDelta",
+            "carbonIntensityGPerKwhDelta",
+        )
+        has_ce_to = any(k in to for k in ce_keys)
+        if has_ce_to and obj == "climate_energy":
+            ce_clause = (
+                f" 전력예비율 변화 {_fmt_oracle_num(to.get('gridReserveMarginPctDelta'))}%p, "
+                f"서울 PM2.5 변화 {_fmt_oracle_num(to.get('seoulPm25UgM3Delta'))} ug/m3, "
+                f"탄소집약도 변화 {_fmt_oracle_num(to.get('carbonIntensityGPerKwhDelta'))} gCO2/kWh입니다."
+            )
         block = self._sanitize_oracle_text(
             f"[모형 추정 / 반사실 정책 비교] 목표 {obj}, {weeks}주 반사실 비교 결과 "
             f"{cand_count}개 후보 중 파레토 프론티어 {pareto_count}개를 도출했습니다. "
-            f"최상위 추천 조합은 {rec_name_ko}({rec.get('id')})이며, "
+            f"최상위 추천 조합은 {rec_name_ko}({rec_id or ''})이며, "
             f"전국 물가 {_fmt_oracle_num(to.get('cpiYoY'))}% (변화 {_fmt_oracle_num(to.get('cpiYoYDelta'))}%p), "
             f"실업률 변화 {_fmt_oracle_num(to.get('unemploymentDelta'))}%p, "
             f"순재정비용 추정 {_fmt_oracle_num(to.get('netFiscalCostTril'))}조원, "
             f"출산율 변화 {_fmt_oracle_num(to.get('nationalTfrDelta'))}, "
             f"소멸위험 시군구 변화 {_fmt_oracle_num(to.get('extinctionRiskUnitsDelta'))}곳, "
             f"사회취약지수 변화 {_fmt_oracle_num(to.get('socialVulnerabilityDelta'))}, "
-            f"행정만족도 변화 {_fmt_oracle_num(to.get('governanceSatDelta'))}점입니다. "
+            f"행정만족도 변화 {_fmt_oracle_num(to.get('governanceSatDelta'))}점입니다.{ce_clause} "
             "(실제 예측이나 공식 권고가 아닌 모형 추정치입니다.)",
             1200,
         )
@@ -2702,7 +3039,7 @@ class BackboneServer:
             "paretoCount": pareto_count,
             "paretoFrontierIds": frontier_ids,
             "recommended": {
-                "id": rec.get("id"),
+                "id": rec_id,
                 "nameKo": rec_name_ko,
                 "nameEn": rec_name_en,
                 "tradeOffs": {
@@ -2714,6 +3051,27 @@ class BackboneServer:
                     "extinctionRiskUnitsDelta": _clean_json_num(to.get("extinctionRiskUnitsDelta")),
                     "socialVulnerabilityDelta": _clean_json_num(to.get("socialVulnerabilityDelta")),
                     "governanceSatDelta": _clean_json_num(to.get("governanceSatDelta")),
+                    **(
+                        {
+                            "seoulIliPer1000Delta": _clean_json_num(to.get("seoulIliPer1000Delta")),
+                            "seoulReffDelta": _clean_json_num(to.get("seoulReffDelta")),
+                            "seoulErSurgeUtilizationPctDelta": _clean_json_num(to.get("seoulErSurgeUtilizationPctDelta")),
+                        }
+                        if any(k in to for k in ("seoulIliPer1000Delta", "seoulReffDelta", "seoulErSurgeUtilizationPctDelta"))
+                        else {}
+                    ),
+                    **(
+                        {
+                            "seoulUhiAnomalyCDelta": _clean_json_num(to.get("seoulUhiAnomalyCDelta")),
+                            "seoulPm25UgM3Delta": _clean_json_num(to.get("seoulPm25UgM3Delta")),
+                            "gridPeakLoadGwDelta": _clean_json_num(to.get("gridPeakLoadGwDelta")),
+                            "gridReserveMarginPctDelta": _clean_json_num(to.get("gridReserveMarginPctDelta")),
+                            "renewableSharePctDelta": _clean_json_num(to.get("renewableSharePctDelta")),
+                            "carbonIntensityGPerKwhDelta": _clean_json_num(to.get("carbonIntensityGPerKwhDelta")),
+                        }
+                        if has_ce_to
+                        else {}
+                    ),
                 },
             },
             "estimated": True,
@@ -3115,7 +3473,10 @@ class BackboneServer:
         if status == 204 or body is None:
             raw = f"HTTP/1.1 {status} {reason}\r\n{CORS_HEADERS}Content-Length: 0\r\nConnection: close\r\n\r\n".encode("ascii")
         else:
-            payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            try:
+                payload = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            except ValueError:
+                payload = json.dumps(_sanitize_json_numbers(body), ensure_ascii=False, allow_nan=False).encode("utf-8")
             head = (
                 f"HTTP/1.1 {status} {reason}\r\n"
                 f"Content-Type: application/json; charset=utf-8\r\n"
@@ -3223,6 +3584,16 @@ class BackboneServer:
 
             if method == "GET" and path == "/api/social-problems":
                 code, res = await self._get_social_problems_payload()
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/epidemiology":
+                code, res = await self._get_epidemiology_payload()
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/climate-energy":
+                code, res = await self._get_climate_energy_payload()
                 await self._send_http_json(writer, code, res)
                 return
 

@@ -107,7 +107,7 @@ function Citizen() {
   this._sd = undefined; this._wt0 = undefined; this._wh = undefined; this._esc = undefined; this._ed = undefined; this._ex = undefined;
   this._ez = undefined; this.grT = undefined; this.grW = undefined; this.grCd = undefined; this._greetAt = undefined; this._np = undefined;
   this.xg = undefined; this.lrT = undefined; this.hurN = undefined; this.hur = undefined; this.wsP = undefined; this.wsB = undefined;
-  this._bus = undefined; this.sbS = undefined; this._arc = undefined; this.wv = undefined; this.waveAge = undefined; this._lodT = undefined;
+  this._bus = undefined; this.buskLift = undefined; this.sbS = undefined; this._arc = undefined; this.wv = undefined; this.waveAge = undefined; this._lodT = undefined;
   this.mo = undefined; this.soloCanopy = undefined; this.coverAt = undefined; this.coverOwner = undefined; this.coverPhase = undefined;
   this.shade = undefined; this._umb = undefined; this.b5 = undefined; this.sr = undefined; this.md = undefined; this.pqP = undefined;
   this.gP = undefined; this._cp = undefined; this.gm = undefined; this.gl = undefined; this._wt = undefined; this.rd = undefined;
@@ -940,7 +940,7 @@ export function createNpcManager(
         // 모두 다시 이으면서 같은 검사를 되풀이해 한 번에 10 ~ 40 ms 걸렸다. 사슬은 청크 길망을 새로 만들면 새 객체라 기억도 새로 잰다
         let pm = pairC.get(A), lk = pm?.get(B);
         if (!lk) {
-          lk = [];
+          lk = []; const far = [];
           // Marked crossings join pavements. Never use an alley as a shortcut across the carriageway.
           const aReg = regCh(A), bReg = regCh(B);
           const seoul = !aReg && !bReg, checkRoad = seoul && A.c <= 4 && B.c <= 4;
@@ -953,10 +953,13 @@ export function createNpcManager(
             if (d >= 4.8 && (A.trail?.plaza || B.trail?.plaza)) continue;
             if (d > 18.5 || !lvlOk(ax, az, ea ? A.y1 : A.y0, bx, bz, eb ? B.y1 : B.y0, aReg && bReg)) continue;
             const link = pedestrianLink(coll, A.deck || B.deck ? deckRoof : rfA, coverAt, ax, az, bx, bz, d, checkRoad, stripes?.paint, heightAt, seoul && !checkRoad);
-            if (link) lk.push(ea, eb, link === 2);
+            if (link) { lk.push(ea, eb, link === 2); far.push(d); }
             // Recheck the frame budget between finely sampled links.
             if (checkRoad && d > 5.2 && link) yield;
           }
+          // A short piece lies within reach with both its ends. Only the nearer one leads on: from the other, people would walk past
+          // the piece and back along it.
+          if (far.length > 1) lk = lk.filter((_, i) => { const q = i / 3 | 0; return lk[q * 3 + 2] || far[q] <= 6 || !far.some((d, k) => d < far[q] && !lk[k * 3 + 2] && (lk[k * 3] === lk[q * 3]) !== (lk[k * 3 + 1] === lk[q * 3 + 1])); });
           if (!pm) pairC.set(A, pm = new Map());
           pm.set(B, lk);
           // Each new pair samples roofs, pavements and lanes along the gap: hand the slice back so the queue's 1 to 2 ms budget holds
