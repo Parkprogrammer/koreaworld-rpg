@@ -151,6 +151,7 @@ export function createRoadImpacts(ctx, surface, blocked) {
     car.hitAt = { x:p.x-b.x, z:p.z-b.z, half:p.radius };
     recoil(car,b,h,dv,round(1.45 * max(0,dv-1.2)**1.28 + (breaks ? min(12,strength*.045/b.mass) : 0)));
     globalThis.__koopSfx?.impact?.(p.kind,speed,p.x,p.z,breaks); // clang, thump or fall (public/sfx, when sound effects are on)
+    if (speed > 4) globalThis.__koopStreetEvents?.post('crash', p.x, p.z, { y: b.y, power: min(1, speed/16) }); // public/npc/street-events.js
     if (!breaks) {
       b.x -= nx*(h.depth+.01); b.z -= nz*(h.depth+.01);
       car.pos.x = b.x; car.pos.z = b.z;

@@ -52232,10 +52232,56 @@
       "id": "lake-myeongam-cheongju",
       "name": "청주 명암유원지 호수공원",
       "gu": "충북 청주시",
-      "lat": 36.6476,
-      "lon": 127.521,
-      "h": 10.04,
-      "exclusionRadius": 20,
+      "lat": 36.64228,
+      "lon": 127.51188,
+      "h": 9.19,
+      "exclusionRadius": 61,
+      "exclusionOutline": [
+        [
+          -43.5,
+          -13
+        ],
+        [
+          7,
+          -15
+        ],
+        [
+          6,
+          -53
+        ],
+        [
+          30,
+          -53
+        ],
+        [
+          33,
+          -4
+        ],
+        [
+          26,
+          10
+        ],
+        [
+          18,
+          10
+        ],
+        [
+          12,
+          -8
+        ],
+        [
+          -13,
+          -9
+        ],
+        [
+          -13,
+          29
+        ],
+        [
+          -43.5,
+          29
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -58929,10 +58975,32 @@
       "id": "bike-chungju-tangeumdae",
       "name": "충주 탄금대 자전거길 인증센터",
       "gu": "충북 충주시",
-      "lat": 36.9794,
-      "lon": 127.8931,
-      "h": 7.35,
-      "exclusionRadius": 16,
+      "lat": 36.989312,
+      "lon": 127.903374,
+      "h": 4.09,
+      "exclusionRadius": 11,
+      "exclusionOutline": [
+        [
+          -3.55,
+          -7.04
+        ],
+        [
+          -0.23,
+          -5.09
+        ],
+        [
+          8.26,
+          4.43
+        ],
+        [
+          4.08,
+          9.54
+        ],
+        [
+          -8.81,
+          0.03
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -69191,8 +69259,8 @@
       "id": "craft-icheon-ceramic",
       "name": "이천 도자예술마을",
       "gu": "경기 이천시",
-      "lat": 37.3088,
-      "lon": 127.4192,
+      "lat": 37.29523,
+      "lon": 127.38524,
       "h": 13.52,
       "exclusionRadius": 23,
       "kr": 1,
@@ -116424,7 +116492,7 @@
     "lake-gwanggyo-suwon": 58.2,
     "lake-ilsan-goyang": 5.3,
     "lake-sejong-park": 22.77,
-    "lake-myeongam-cheongju": 223.24,
+    "lake-myeongam-cheongju": 92.89,
     "lake-bomun-gyeongju": 102.09,
     "lake-uiam-chuncheon": 81.05,
     "lake-yongji-changwon": 33.09,
@@ -116550,7 +116618,7 @@
     "marina-hwaseong-jeongok": 5,
     "bike-incheon-jeongseojin": 4.8,
     "bike-yangpyeong-dumulmeori": 31.48,
-    "bike-chungju-tangeumdae": 71,
+    "bike-chungju-tangeumdae": 84.66,
     "bike-sangju-sangpunggyo": 55.25,
     "bike-daegu-gangjeong": 18.27,
     "bike-changnyeong-hamanbo": 20.91,
