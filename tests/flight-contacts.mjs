@@ -205,4 +205,24 @@ for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
   const ends = [30,60,144].map(fps => { const f = fly(c, P, [0,0,-60], fps); for (let i = 0; i < fps * 2; i++) f.step(i < fps ? [1,1,true,0] : idle); return f.pos.clone(); });
   for (const e of ends) assert.ok(e.distanceTo(ends[1]) < ends[1].length() * .05, 'frame rate ' + ends.map(q => q.toArray().map(Math.round)).join(' | '));
 }
+{
+  // Stick, landings and wind.
+  const c = new ChunkCollider(), go = (f, keys, n) => { let r; for (let i = 0; i < n; i++) { r = f.step(keys); if (r.land !== null) break; } return r; };
+  const half = fly(c, [0,250,0], [0,0,0], 60); go(half, [.5,0,false,0], 300); close(half.flyVel.length(), 20, .1);
+  const turn = fly(c, [0,250,0], [0,0,-60], 60); go(turn, [.01,1,false,0], 60); assert.ok(turn.pos.x > 5 && turn.flyVel.length() > 35, 'sideways alone turns a fast flight');
+  // The usual view from behind and above flies level, further down dives.
+  const pos = new Vector3(0,250,0), st = { pos, flyVel: new Vector3(), camPitch: .2, camYaw: 0 };
+  const step = createFlightStep(st, new Vector3(), c, flat, flat, flat, () => {});
+  for (let i = 0; i < 120; i++) step(1/60, forward, pos.y); close(pos.y, 250);
+  st.camPitch = .6; for (let i = 0; i < 60; i++) step(1/60, forward, pos.y); assert.ok(pos.y < 230);
+  // With force, softly, running, and into the water.
+  assert.ok(go(fly(c, [0,60,0], [0,0,0], 60), [0,0,true,-1], 600).touch > 40);
+  assert.ok(go(fly(c, [0,60,0], [0,0,0], 60), [0,0,false,-1], 900).touch < 6);
+  const run = go(fly(c, [0,9,0], [0,0,-30], 60), [1,0,false,-1], 400); assert.ok(run.land === 0 && run.run > 5 && run.run < 14, 'runs on: ' + run.run);
+  const sea = fly(c, [0,5,0], [0,0,0], 60, flat, () => 3); assert.equal(go(sea, [0,0,false,-1], 40).land, null); assert.equal(go(sea, [0,0,false,-1], 60).land, 0); close(sea.pos.y, 3.55);
+  // Wind: still air leaves the hover alone, a tower to windward makes it rough, ground level is calm.
+  const blow = (y, wall, w) => { const p = new Vector3(0,y,0), s = { pos: p, flyVel: new Vector3(), camPitch: 0, camYaw: 0 }, r = { roofAt: (x, z) => wall && x < -8 ? 300 : -1e9, roadCeilAt: () => Infinity, push() {}, lastRoof: 'kept' };
+    const a = createFlightStep(s, new Vector3(), r, flat, flat, flat, () => {}); let most = 0; for (let i = 0; i < 900; i++) { s.flight.wind.x = w; most = Math.max(most, a(1/60, idle, p.y).gust.length()); } assert.equal(r.lastRoof, 'kept'); assert.ok(p.length() - y < 20); return most; };
+  assert.equal(blow(60, false, 0), 0); assert.ok(blow(60, true, 8) > blow(60, false, 8) && blow(1, false, 8) < blow(60, false, 8) * .4);
+}
 console.log('[PASS] Flight wall approaches',trials,'glancing, passage, roof, road, Han rail and mountain');

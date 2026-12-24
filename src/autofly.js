@@ -70,6 +70,9 @@ export function createAutoFly(coll, heightAt) {
   };
 }
 
+// Camera pitch (rad) up to which the flight stays level, and the fastest fall of a landing with force (m/s).
+export const LEVEL = .25, SLAM = 55;
+
 // Shared suit movement. One step per simulation tick. Scratch vectors and
 // the result live for the flight session, independent of the display.
 // The suit has weight: thrusters can only change the velocity so fast, so it
@@ -82,10 +85,44 @@ export function createFlightStep(st, velVec, coll, heightAt, coverAt, surfaceAt,
   const P = st.pos, _fD = P.clone(), _fR = P.clone(), _fW = P.clone(), V0 = P.clone();
   // tilt: lean from upright towards the line of flight, bank: roll to the right (rad). acc: felt acceleration (m/s2), smoothed.
   // thrust: 0 to 1. h: metres above what is below. clear: gap the hover keeps, 0 while standing. hit, touch: speed lost this step to a wall, to the ground.
-  const frame = { arrived: false, land: null, skim: null, speed: 0, tilt: 0, bank: 0, thrust: 0, steer: 0, h: 1e3, clear: 1, hit: 0, touch: 0, wet: false, acc: P.clone().set(0, 0, 0) };
+  const frame = { arrived: false, land: null, skim: null, speed: 0, tilt: 0, bank: 0, thrust: 0, steer: 0, h: 1e3, clear: 1, hit: 0, touch: 0, wet: false, acc: P.clone().set(0, 0, 0),
+    // run: speed over the ground at the landing. wind: set by the caller, m/s towards x and z. gust: what the air does to the suit now, m/s.
+    run: 0, wind: { x: 0, z: 0 }, gust: P.clone().set(0, 0, 0) };
   st.flight = frame;
   let flyBoost = 0;
   const ease = (dt, k) => 1 - Me(-dt * k);
+  let clock = 0, look = 0, mean = 1, rough = .25, meanTo = 1, roughTo = .25, slowX = 0, slowZ = 0, dip = 0, calmed = false, still = false;
+  const spot = P.clone(), pull = P.clone();
+
+  // Wind between towers (estimate): calm but rough behind a tower, faster along a street with
+  // walls on both sides. The suit holds itself against steady wind, so only changes push:
+  // the shove on leaving the shelter of a corner, and the unrest of the air.
+  function gusts(dt, skyline, hover) {
+    const w = frame.wind, g = frame.gust, s = Mh(w.x, w.z);
+    if (!(s > .5)) { g.set(0, 0, 0); calmed = false; return; }
+    clock += dt;
+    if ((look -= dt) <= 0) {
+      look = .12;
+      const ux = w.x / s, uz = w.z / s, keep = coll.lastRoof;
+      const wall = (x, z) => skyline && [9, 24].some(r => coll.roofAt(P.x + x * r, P.z + z * r, 1e5) > P.y + 2);
+      const from = wall(-ux, -uz), left = wall(uz, -ux), right = wall(-uz, ux), some = from || left || right;
+      coll.lastRoof = keep;
+      meanTo = from ? .2 : left && right ? 1.7 : some ? 1.3 : 1; roughTo = some ? .55 : .22;
+    }
+    const k = ease(dt, 4), high = 1 + .6 * Mn(1, frame.h / 150);
+    mean += (meanTo - mean) * k; rough += (roughTo - rough) * k;
+    const a = high * (mean + rough * (Ms(clock * 1.9) + .6 * Ms(clock * 4.3 + 1))), b = high * rough * (Ms(clock * 1.3 + 2) + .5 * Ms(clock * 3.7));
+    const x = w.x * a - w.z * b, z = w.z * a + w.x * b, e = calmed ? ease(dt, .8) : 1; calmed = true;
+    slowX += (x - slowX) * e; slowZ += (z - slowZ) * e;
+    // The last metres above a roof are the pilot's own.
+    const f = Mn(1, frame.h / 8);
+    g.set((x - slowX) * f, high * s * rough * .5 * Ms(clock * 2.7 + 4) * f, (z - slowZ) * f);
+    st.flyVel.addScaledVector(g, Mn(1, dt * 1.6));
+    // Left alone in the air the suit returns to its place.
+    if (!hover || st.flyVel.lengthSq() > 64) still = false;
+    else if (!still) { still = true; spot.copy(P); }
+    else st.flyVel.addScaledVector(pull.copy(spot).sub(P).clampLength(0, 6), dt * .9);
+  }
 
   // Attitude from the motion. dV: change of velocity in this step.
   function attitude(dt, manual, back) {
@@ -113,7 +150,7 @@ export function createFlightStep(st, velVec, coll, heightAt, coverAt, surfaceAt,
     flyBoost = boost ? Mn(cap, (flyBoost || 140) + dt * ramp) : 0;
     frame.land = frame.skim = null;
     frame.speed = frame.hit = frame.touch = 0;
-    frame.arrived = false;
+    frame.arrived = false; frame.run = 0;
     V0.copy(v);
     const manual = !autoFly?.on, s = v.length();
     if (!manual) {
@@ -125,17 +162,23 @@ export function createFlightStep(st, velVec, coll, heightAt, coverAt, surfaceAt,
       const on = fwd > 0 ? Mx(0, Mn(1, (s - 12) / 25)) : 0, lat = 45 + .62 * s;
       frame.steer += (side * on - frame.steer) * ease(dt, 5);
       if (Ma(frame.steer) > 1e-3) st.camYaw -= frame.steer * Mn(1.15, .75 * lat / Mx(s, 1)) * dt;
-      const cp = Mc(st.camPitch), sp = flyBoost || 40;
-      _fD.set(-Ms(st.camYaw) * cp, -Ms(st.camPitch), -Mc(st.camYaw) * cp); _fR.set(Mc(st.camYaw), 0, -Ms(st.camYaw));
-      _fW.set(0, upd, 0).addScaledVector(_fD, fwd).addScaledVector(_fR, side * (1 - .85 * on));
+      // The camera looks down a little from behind. Up to there the flight stays level, below it dives.
+      const p = st.camPitch, aim = p > 0 ? Mx(0, p - LEVEL) * 1.24 : p, cp = Mc(aim), sp = flyBoost || 40;
+      // A stick gives parts of full speed. Turning keeps the speed the stick asks for.
+      const mag = Mn(1, Mx(Ma(upd), Mh(fwd, side))), go = fwd > 0 ? fwd + (mag - fwd) * on : fwd;
+      _fD.set(-Ms(st.camYaw) * cp, -Ms(aim), -Mc(st.camYaw) * cp); _fR.set(Mc(st.camYaw), 0, -Ms(st.camYaw));
+      _fW.set(0, upd, 0).addScaledVector(_fD, go).addScaledVector(_fR, side * (1 - .85 * on));
       // Pulling back at speed is an air brake first, a way backwards only when slow.
       const air = fwd < 0 && s > 14, any = !air && _fW.lengthSq() > 0;
       if (air) _fW.set(0, 0, 0);
       if (any) {
         // Height is speed: a dive gains, a climb costs.
-        _fW.normalize(); _fW.multiplyScalar(Mn(cap, sp * (1 - .2 * _fW.y)));
+        _fW.normalize(); _fW.multiplyScalar(Mn(cap, sp * mag * (1 - .2 * _fW.y)));
+        // Forward and down close to the ground is a landing on the run.
+        if (upd < 0 && fwd > 0 && !boost && frame.h < 12) { const q = Mn(1, 11 / Mx(Mh(_fW.x, _fW.z), 1)); _fW.x *= q; _fW.z *= q; _fW.y = Mx(_fW.y, -2.5 - frame.h); }
         // Going down slows with the last metres, so the feet meet the roof softly.
-        if (upd < 0 && !fwd) _fW.y = Mx(_fW.y, -2.5 - 1.3 * Mx(0, frame.h));
+        // With the boost held it does not: a landing with full force.
+        if (upd < 0 && !fwd) _fW.y = Mx(_fW.y, boost ? -SLAM : -2.5 - 1.3 * Mx(0, frame.h));
       }
       // Split the wanted change along the line of flight and across it.
       if (s > 1) _fD.copy(v).multiplyScalar(1 / s); else if (any) _fD.copy(_fW).normalize(); else _fD.set(0, 1, 0);
@@ -150,6 +193,7 @@ export function createFlightStep(st, velVec, coll, heightAt, coverAt, surfaceAt,
       if (c > 1e-6) v.addScaledVector(_fR, Mn(1, dt * Mn(3.4, lat / c)));
       if (!any && v.lengthSq() < 1e-4) v.set(0, 0, 0);
     }
+    gusts(dt, withinRoofRange(P.y, P.y - agl), manual && !fwd && !side && !upd);
     _fD.copy(P);
     const pY = P.y; P.addScaledVector(v, dt); velVec.copy(v);
     // 바닥: 땅, 다리, 한강 수면(3.55m), 옥상. 내려가는 키(C)로 천천히 닿으면 그 자리에 착지(옥상 포함).
@@ -164,6 +208,9 @@ export function createFlightStep(st, velVec, coll, heightAt, coverAt, surfaceAt,
     const wet = frame.wet = coverAt(P.x, P.z) === 3;
     const rf = nearSkyline ? coll.roofAt(P.x, P.z, pY, .4) : -1e9;
     const g = Mx(g0, wet ? 3.55 : g0, rf), hv0 = Mh(v.x, v.z), landing = upd < 0 && hv0 < 14 && manual && !wet;
+    // Kept down on the water for a moment, the suit goes in.
+    dip = wet && manual && upd < 0 && hv0 < 14 && P.y < g + 1.05 ? dip + dt : 0;
+    if (dip > .8) { dip = 0; frame.touch = 3; frame.run = hv0; frame.land = 0; P.y = g; frame.h = 0; return frame; }
     frame.clear = landing ? 0 : wet || !manual ? 1 : Mn(1, frame.clear + dt * 2);
     if (P.y < g + frame.clear) {
       P.y = g + frame.clear;
@@ -172,7 +219,7 @@ export function createFlightStep(st, velVec, coll, heightAt, coverAt, surfaceAt,
         // Boots and gauntlets drag over a dry surface.
         if (manual && !wet) { const k = Me(-dt * 1.5); v.x *= k; v.z *= k; }
       }
-      if (landing) { frame.land = g - heightAt(P.x, P.z); frame.h = 0; return frame; }
+      if (landing) { frame.run = hv0; frame.land = g - heightAt(P.x, P.z); frame.h = 0; return frame; }
     }
     frame.skim = wet && P.y - g < 7 && hv0 > 12 ? g : null;
     const cl = coll.roadCeilAt(P.x, P.z, pY - 1, P.y + .8); if (P.y + .8 > cl) { P.y = Mx(g + 1, cl - .8); if (v.y > 0) { frame.hit = Mx(frame.hit, v.y); v.y = 0; } }

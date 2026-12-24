@@ -31,7 +31,7 @@ export function createFlightFx(THREE, scene) {
   const eye = new THREE.Vector3(); let sx0 = 1, sy0 = 0, sz0 = 0;
   trail.onBeforeRender = (r, s, c) => eye.setFromMatrixPosition(c.matrixWorld);
   let tOn = 0, tFill = 0, ringUp = false;
-  const craftFx = createVehicleFx(THREE, scene);
+  const craftFx = createVehicleFx(THREE, scene), feel = createFlightFeel(THREE, craftFx);
   let vap = 0, ringT = 9, shake = 0, boomCd = 0, ac = null;
 
   // 고리 시작: 중심과 고리 평면(진행 방향에 수직, 변신이면 수평)을 고정하고 덩어리마다 각도, 반경 흔들림을 뽑는다.
@@ -55,7 +55,7 @@ export function createFlightFx(THREE, scene) {
   }
 
   return {
-    parts: [cone, ring, trail, ...craftFx.parts], craftFx, feel: createFlightFeel(THREE, craftFx), // parts: 셰이더 예열용
+    parts: [cone, ring, trail, ...craftFx.parts], craftFx, feel, // parts: 셰이더 예열용
     // on: 비행 중, v: 속도 벡터, P: 위치, skimY: 물보라는 flight-feel.js 가 만들어 쓰지 않는다, max: 최고 속도. 소닉붐이 터지면 true.
     update(dt, on, P, v, skimY, max, night) {
       dt = Mn(.1, Mx(0, Number.isFinite(dt) ? dt : 0));
@@ -67,7 +67,7 @@ export function createFlightFx(THREE, scene) {
       // 베이퍼 콘과 소닉붐
       if (sp > 1) dir.copy(v).normalize();
       const hot = on && sp > max0 * .97 && sp < 430; // 베이퍼 콘은 음속 근처(천음속)에서만
-      if (hot && vap < .05 && boomCd <= 0) { boomCd = 5; ring0(P, false); shake = 1; boom(); boomed = true; }
+      if (hot && vap < .05 && boomCd <= 0) { boomCd = 5; ring0(P, false); shake = 1; boom(); boomed = true; feel.tell('boom', P, 1, sp, P.y - (globalThis.__game?.heightAt?.(P.x, P.z) ?? 0)); }
       vap += ((hot ? 1 : 0) - vap) * Mn(1, dt * (hot ? 4 : 2.5));
       cone.visible = vap > .02;
       if (cone.visible) {

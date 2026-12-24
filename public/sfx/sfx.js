@@ -228,7 +228,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     const F = mode === 'fly' && st.flight;
     if (F) {
       if (lastMode !== 'fly') for (const n of ['crash_small', 'crash_big', 'splash', 'step_land']) sample(n);
-      const v = st.flyVel, m = suitMix({ speed: Math.hypot(v.x, v.y, v.z), thrust: F.thrust, near: g.flightFx?.feel?.near, skim: F.skim == null ? 0 : 1 - (F.h - 1) / 6 });
+      const v = st.flyVel, m = suitMix({ speed: Math.hypot(v.x, v.y, v.z), thrust: F.thrust, near: Math.max(g.flightFx?.feel?.near || 0, F.gust.length() / 7), skim: F.skim == null ? 0 : 1 - (F.h - 1) / 6 });
       const air = loop('suit_air', synthRain), jet = loop('suit_jet', synthRain);
       ramp(air.g.gain, m.air, .12); setRate(air, m.airRate); ramp(jet.g.gain, m.jet, .12); setRate(jet, m.jetRate);
       if (m.skim > 0) ramp(loop('suit_skim', synthRain).g.gain, m.skim, .12); else quiet('suit_skim');

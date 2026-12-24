@@ -57,6 +57,14 @@ const axis = (o, x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(o.quater
   const h = world({ y: 25 }); h.st.flyVel.set(0, -60, -20); h.run([1, 0, true, 0], 40); assert.ok(cues.some(c => c[0] === 'crash_small' || c[0] === 'crash_big'));
   calls.skim = []; calls.wash = []; const s = world({ y: 5, water: true }); s.st.flyVel.set(0, 0, -60); s.run([1, 0, true, 0], 30); assert.ok(calls.skim.length > 20 && !calls.wash.length, 'water sprays, no dust');
 }
+{ // a landing with force: down on one knee, up again, the street is told. A soft one goes straight on
+  const told = []; globalThis.dispatchEvent = e => told.push(e.detail); cues.length = 0;
+  const w = world({ y: 60 }), f = w.run([0, 0, true, -1], 600); assert.ok(f.touch > 40);
+  assert.ok(told.some(q => q.kind === 'land' && q.power > .7)); assert.ok(cues.some(c => c[0] === 'crash_big'));
+  let low = 0, n = 0; w.feel.land(w.st); while (w.feel.rise(w.person, w.st, 1 / 60) > 0 && n++ < 200) low = Math.min(low, w.person.position.y - w.st.pos.y);
+  assert.ok(low < -.25 && n > 40 && n < 80 && Math.abs(w.person.position.y - w.st.pos.y) < .02);
+  const s = world({ y: 20 }); s.run([0, 0, false, -1], 600); assert.equal(s.feel.land(s.st), 0); delete globalThis.dispatchEvent;
+}
 assert.deepEqual(sides(x => (x < -4 ? 50 : 0), { x: 0, y: 10, z: 0 }, 0, -1, []).map(v => v > 0), [true, false], 'a wall on the left');
 assert.ok(buffet(40, 100) === 0 && buffet(278, 5) > buffet(278, 200) && buffet(278, 200) > buffet(140, 200));
 const still = suitMix({ thrust: .24 }), quick = suitMix({ speed: 278, thrust: .8 }), brush = suitMix({ speed: 120, near: 1 });

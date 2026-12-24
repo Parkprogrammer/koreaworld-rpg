@@ -236,8 +236,13 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       else if (st.mode==='fly') {
         const input=axes(keys);
         if (autoFly.on && (input[0]||input[1]||input[3])) autoFly.stop();
+        const air=game.weather?.getWindVector?.(pos.x,pos.y,pos.z,{});
+        if (air) { st.flight.wind.x=air.x||0; st.flight.wind.z=air.z||0; }
         const result=flyStep(dt,input,pos.y-heightAt(pos.x,pos.z),autoFly);
-        if (result.arrived || result.land!==null) suit(false);
+        if (result.arrived || result.land!==null) {
+          suit(false);
+          if (result.run>3) st.coast={x:st.flyVel.x,z:st.flyVel.z};
+        }
       }
       temperature();
       fleet.update(dt,keys,vel);

@@ -23,16 +23,22 @@ export function sides(top, P, dx, dz, out) {
 export function createFlightFeel(THREE, craftFx) {
   const calm = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const lag = new THREE.Vector3(), up = new THREE.Vector3(), wall = [0, 0], limb = { la: [0, 0], ra: [0, 0], ll: [0, 0], rl: [0, 0] };
-  let t = 0, kick = 0, roll = 0, pull = 1, near = 0, side = 0, held = false, streak = 0, last = -99, probe = 0, sway = 0, was = false, grit = 0;
+  let t = 0, kick = 0, roll = 0, pull = 1, near = 0, side = 0, held = false, streak = 0, last = -99, probe = 0, sway = 0, was = false, grit = 0, down = 0, held0 = 1, past = -9;
   const cue = (...a) => globalThis.__koopSfx?.cue?.(...a);
   const buzz = ms => { try { if (globalThis.document?.body?.classList.contains('mb-touch')) globalThis.navigator?.vibrate?.(ms); } catch {} };
 
+  // 거리 사람들에게 알림: 센 착지, 낮고 빠른 통과
+  const tell = (kind, P, power, speed, h) => { try { globalThis.dispatchEvent?.(new CustomEvent('koop:flight', { detail: { kind, x: P.x, y: P.y, z: P.z, power, speed, h } })); } catch {} };
+
   return {
+    tell,
     // 소리(sfx.js)가 읽는 값: 스침 세기와 방향(-1 왼쪽, 1 오른쪽)
-    get near() { return near; }, get side() { return side; }, get kick() { return kick; },
+    get near() { return near; }, get side() { return side; }, get kick() { return kick; }, get roll() { return roll; },
     // 비행 한 단계 뒤. 스침 연속이 끝나 알릴 것이 있으면 그 횟수를 돌려준다
-    step(dt, st, coll, wind = 0) {
+    step(dt, st, coll, W) {
+      const wind = +(W?.windSpeedMs ?? W) || 0, from = (+W?.windDirDeg || 0) * PI / 180;
       const f = st.flight, P = st.pos, v = st.flyVel, s = v.length(), hv = hypot(v.x, v.z);
+      f.wind.x = -sin(from) * wind; f.wind.z = cos(from) * wind; // 풍향은 불어오는 쪽
       t += dt; let told = 0;
       if (!was) { was = true; lag.set(0, 0, 0); roll = near = side = kick = streak = 0; pull = 1; last = -99; held = true; }
       // 스침: 1초에 25번, 낮게 빠르게 날 때만 옆 건물을 본다
@@ -66,14 +72,34 @@ export function createFlightFeel(THREE, craftFx) {
       if (f.wet) { if (f.skim != null) craftFx?.skim?.(P, f.skim, f.h, v, dt); }
       else if (f.h < 9) craftFx?.wash?.(P, P.y - f.h, f.thrust * (1 - f.h / 9), hv, v, dt);
       craftFx?.tips?.(P, v, f, dt);
+      if (hv > 40 && f.h < 30 && t - past > .5) { past = t; tell('pass', P, clamp(hv / 200), s, f.h); }
       kick = max(0, kick - dt * 2.2);
       sway = clamp(wind / 12) * clamp(f.h / 30, .15, 1) * (1 - clamp(s / 30));
       return told;
     },
-    // 닿는 순간(옥상, 땅): 내려온 속도만큼 먼지와 발소리
+    // 닿는 순간: 내려온 속도와 달리던 속도가 착지의 종류를 정한다. 돌려주는 값은 일어설 때까지의 시간(초), 0이면 바로 걷는다
     land(st) {
-      const f = st.flight, k = clamp(f.touch / 14, .15, 1);
-      craftFx?.thump?.(st.pos, st.pos.y, k, false); cue('step_land', .35 + .5 * k); kick = max(kick, k * .35); buzz(15); was = false;
+      const f = st.flight, P = st.pos, k = clamp(f.touch / 14, .15, 1), hard = clamp((f.touch - 9) / 40);
+      was = false; down = 0;
+      if (f.wet) { craftFx?.skim?.(P, P.y, 1, up.set(16, 0, 0), .1); craftFx?.thump?.(P, P.y, .6, false); cue('splash', .6, undefined, undefined, { own: true }); buzz(20); return 0; }
+      craftFx?.thump?.(P, P.y, k, false); cue('step_land', .35 + .5 * k); kick = max(kick, k * .35); buzz(15);
+      if (hard > 0) {
+        // 세게: 한 무릎을 꿇고 받아 낸다. 먼지가 둘레로 밀려나고 화면이 눌린다
+        craftFx?.thump?.(P, P.y, 1 + hard, false); cue(hard > .5 ? 'crash_big' : 'crash_small', .35 + .5 * hard, undefined, undefined, { own: true });
+        kick = max(kick, .45 + .55 * hard); buzz(30 + 40 * hard | 0); tell('land', P, hard, f.touch, 0);
+        down = held0 = .55 + .45 * hard; return down;
+      }
+      return 0;
+    },
+    // 무릎 꿇은 자세에서 일어서기. 남은 시간을 돌려준다
+    rise(person, st, dt) {
+      t += dt; down = max(0, down - dt); kick = max(0, kick - dt * 2.2);
+      const a = 1 - down / held0, k = min(1, a * 14) * (1 - clamp((a - .55) / .45) ** 2 * (3 - 2 * clamp((a - .55) / .45))), u = person.userData;
+      st.flight.kneel = down ? k : 0; person.rotation.set(0, st.yaw, 0); person.rotateX(.5 * k);
+      person.position.copy(st.pos); person.position.y -= .34 * k;
+      const go = { la: [-1.05 * k, .12], ra: [1.25 * k, .5 * k], ll: [-1.25 * k, .05], rl: [.55 * k, .12 * k] };
+      if (u.la) for (const n in go) { const l = limb[n]; l[0] = go[n][0]; l[1] = go[n][1]; u[n].rotation.set(l[0], 0, n === 'la' || n === 'll' ? -l[1] : l[1]); }
+      return down;
     },
     stop() { was = false; },
     // 몸: 배꼽을 중심으로 돌리고, 팔다리는 하는 일에 따라 움직인다
