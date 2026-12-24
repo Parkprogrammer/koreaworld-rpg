@@ -961,7 +961,7 @@ export function createCarjack(g) {
       if (p.y <= gy) { p.y = gy; f.vy = 0; f.vx *= 0.4; f.vz *= 0.4; }
     } else { f.vx *= 0.9; f.vz *= 0.9; p.x += f.vx * dt; p.z += f.vz * dt; p.y = gy; }
     g.coll?.push?.(p, 0.3, p.y + 0.5);
-    const up = f.hurt ? 0 : clamp((f.t - 4.5) / 0.6, 0, 1), a = -min(1.5, f.t * 4 + 0.6) * (1 - ease(up));
+    const up = f.hurt ? 0 : clamp((f.t - 4.5) / 0.9, 0, 1), a = -min(1.5, f.t * 4 + 0.6) * (1 - ease(up));
     p.y += f.lift = 0.105 * abs(sin(a)); o.rotation.set(a, f.yaw + f.spin * min(0.6, f.t), 0, 'YXZ');
     n.speed = 0;
     if (up >= 1) { n.fl = null; o.rotation.set(0, o.rotation.y, 0); return 'up'; }
@@ -973,6 +973,15 @@ export function createCarjack(g) {
   const laid = []; let laidN = 0;
   function layDown(n) { n.pose.knock = n.pose.talkT = 0; n.walk = 0; laid.push(n); while (laid.length > 6) dropLaid(laid[0]); }
   function dropLaid(n) { laid.splice(laid.indexOf(n), 1); if (n.ca) CA.drop(n.key); releaseCitizen(n); }
+  // The realistic people fall with their own body: the group stays upright and the fall drives the pose. Earlier avatars tip over whole.
+  function bodyPose(n) {
+    const o = n.o, a = -o.rotation.x, bed = n.ca?.bed, low = a > .02, k = min(1, a / 1.5), was = n.lay || 0;
+    n.lay = low ? k : 0;
+    const real = keep(n, bed ? 'on_stretcher' : low && k >= was ? 'knocked_down' : !low && n.seat > .01 ? 'car_seat' : null, { arg: low ? { k } : { k: n.seat } }); // tipping back up: the pose gets up by itself
+    n.d.obj.rotation.x = real && low ? a : 0;
+    // The place is the seat of the car, the feet are below it. Lying down has its own height above the road.
+    n.d.obj.position.y = n.foot - (low ? 0 : (n.seat || 0) * (n.height * .3 - .15)) - (real && low && !bed ? .105 * abs(sin(a)) : 0);
+  }
   function stepLaid(dt) {
     for (const n of [...laid]) {
       const o = n.o, p = o.position, far = hypot(p.x - P.x, p.z - P.z);
@@ -984,7 +993,7 @@ export function createCarjack(g) {
         g.coll?.push?.(p, 0.3, p.y + 0.5); p.y = ground(p);
       }
       if (!n.d) continue;
-      n.pose.yaw = o.rotation.y; n.d.step(dt, n.speed, undefined, n.pose);
+      bodyPose(n); n.pose.yaw = o.rotation.y; n.d.step(dt, n.speed, undefined, n.pose);
     }
   }
 
@@ -1001,7 +1010,7 @@ export function createCarjack(g) {
     else if (n.ph === 'down') {
       const gy = ground(o.position); o.position.y = gy + .105 * abs(sin(o.rotation.x));
       if (n.t > 1.1) {
-        const f = clamp((n.t - 1.1) / 0.5, 0, 1); o.rotation.x = -1.5 * (1 - ease(f));
+        const f = clamp((n.t - 1.1) / 0.9, 0, 1); o.rotation.x = -1.5 * (1 - ease(f));
         if (f >= 1) { n.ph = n.kind; n.t = 0; say(pick(n.cop ? COP : n.kind === 'chase' ? ANGRY : FLEE), 2.4); }
       }
     } else {
@@ -1025,7 +1034,7 @@ export function createCarjack(g) {
           n.speed = 0; n.hitT = (n.hitT || 0) - dt;
           n.pose.knock = .5 + .5 * sin(n.t * 14);
           if (n.hitT <= 0) {
-            n.hitT = 0.9; shake = 0.2;
+            n.hitT = 0.9; shake = 0.2; n.d.acts?.start(driving ? 'knock' : 'punch', { side: (n.arm = !n.arm) ? 'R' : 'L' });
             if (st.mode === 'drive') { if (abs(C.speed) < 3) { C.onHit?.(2.5, -dx / d, -dz / d); toast(T.bang); } }
             else if (!jack && !exitA && !me) { CA?.hurt(ME, 8); P.x += dx / d * 1.2; P.z += dz / d * 1.2; st.vy = 3; st.onGround = false; toast(T.punch); }
           }
@@ -1040,8 +1049,7 @@ export function createCarjack(g) {
     if (hypot(o.position.x - P.x, o.position.z - P.z) > 160) { dropNpc(); return; }
     if (!n.d) return;
     n.pose.yaw = o.rotation.y;
-    keep(n, n.seat > .01 ? 'car_seat' : null, { arg: { k: n.seat } });
-    n.d.obj.position.y = n.foot - n.seat * (n.height * .3 - .15); // the place is the seat of the car, the feet are below it
+    bodyPose(n);
     o.updateWorldMatrix(true, false);
     n.d.step(dt, n.speed, undefined, n.pose);
     // Follow the animated head even while getting up.
@@ -1541,7 +1549,7 @@ export function createCarjack(g) {
     const n = officer, o = n.o;
     if (!n.d) return;
     if (!o.parent) G().scene.add(o);
-    if (struck(n, dt, 'rCop')) { if (n.ca) { n.cop = true; officer = null; layDown(n); return; } n.pose.yaw = o.rotation.y; n.pose.talkT = 0; n.d.step(dt, 0, undefined, n.pose); return; }
+    if (struck(n, dt, 'rCop')) { if (n.ca) { n.cop = true; officer = null; layDown(n); return; } n.pose.yaw = o.rotation.y; n.pose.talkT = 0; bodyPose(n); n.d.step(dt, 0, undefined, n.pose); return; }
     const p = o.position, target = w.held ? n.origin : P;
     const dx = target.x - p.x, dz = target.z - p.z, d = hypot(dx, dz);
     const padding = w.held ? 0 : st.mode === 'drive' ? 3 : 1.45;

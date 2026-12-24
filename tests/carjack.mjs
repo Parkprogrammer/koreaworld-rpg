@@ -180,7 +180,7 @@ console.log('[PASS] driver view, steering and view transitions for', count, 'roa
 // Shared meshes can still be in use by the player and must never be traversed for disposal.
 cj.setFp(false);
 globalThis.dispatchEvent = () => {};
-const game = window.__game, pending = [], clips = [];
+const game = window.__game, pending = [], clips = [], blows = [];
 let released = 0;
 game.avatar = { makeDouble: profile => new Promise(resolve => {
   const obj = new THREE.Group();
@@ -189,8 +189,8 @@ game.avatar = { makeDouble: profile => new Promise(resolve => {
   shared.addEventListener('dispose', () => assert.fail('disposed a shared avatar buffer'));
   obj.add(new THREE.Mesh(shared, new THREE.MeshBasicMaterial()));
   let act = null;
-  pending.push({ profile, obj, ready: () => resolve({ obj, acts: { start: (name, o) => act = { g: { name }, ...o } }, step(dt, speed, key, pose) {
-    clips.push({ speed, key, ...pose, sits: act?.g.name === 'car_seat' && !act.ending ? act.arg.k : 0 });
+  pending.push({ profile, obj, ready: () => resolve({ obj, acts: { start: (name, o) => { if (name === 'knock' || name === 'punch') return blows.push(name); return act = { g: { name }, ...o }; } }, step(dt, speed, key, pose) {
+    clips.push({ speed, key, ...pose, sits: act?.g.name === 'car_seat' && !act.ending ? act.arg.k : 0, lies: act?.g.name === 'knocked_down' && !act.ending ? act.arg.k : 0 });
   }, dispose() { released++; } }) });
 }) };
 fleet.selectVehicle = id => { fleet.currentId = id; };
@@ -235,9 +235,10 @@ for (let i = 0; i < 31; i++) {
   }
 }
 assert.ok(clips.some(p => p.sits > 0 && p.sits < 1));
-advance(36);
+advance(72);
 assert.equal(st.mode, 'drive');
-assert.ok(clips.some(p => p.knock > 0), 'stops at window');
+assert.ok(blows.length > 1 && blows.every(b => b === 'knock'), 'stops at the window and knocks on it');
+assert.ok(clips.some(p => p.lies === 1) && !clips.at(-1).lies, 'falls with the whole body and gets up again');
 st.car.pos.x += 14;
 advance(15);
 assert.ok(clips.some(p => p.speed > 2.6 && p.sits === 0), 'runs after a moving car');
