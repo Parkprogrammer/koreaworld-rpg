@@ -205,11 +205,38 @@ export async function run(G, bs, toast, onReady) {
     st.camYaw = Math.atan2(ax - st.pos.x, az - st.pos.z) - Math.PI;
     return m.play(G, n.displayName, active);
   }).catch(() => {});
+  // 27차 비평: 시작이 느리면 카드가 이미 걷기 시작한 사람 앞에 30초 뒤에 떠서 걸음을 끊었다.
+  //   카드를 기다리는 동안 움직이면(이동 키, 폰 조이스틱, 3 m 넘게) 카드를 띄우지 않고 짧은 알림만 남긴다
+  let acted = false;
+  const MOVE = /^(?:Key[WASD]|Arrow(?:Up|Down|Left|Right))$/, onKey = e => { if (MOVE.test(e.code)) acted = true; };
+  const onPad = e => { if (e.target?.closest?.('#mb-stickzone,#mb-stick')) acted = true; };
+  addEventListener('keydown', onKey, true); addEventListener('pointerdown', onPad, true);
+  const moved = () => acted || Math.hypot(st.pos.x - x, st.pos.z - z) > 3;
   // 연출 모듈이 오프라인이어도 로딩을 먼저 끝내거나 사용자가 연 창을 덮지 않는다.
   const loading = D.getElementById?.('loading');
   while (current() && !left() && (busy() || D.hidden || loading?.isConnected && loading.style.display !== 'none'))
     await new Promise(requestAnimationFrame);
+  removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onPad, true);
   if (!current() || left()) return;
+  // 그 사람으로 사는 것을 받아들인 뒤: 한 번만 보이는 안내, 몇 초 뒤 첫 이야기
+  const begin = () => {
+    if (!globalThis.__tipOnce) globalThis.__tipOnce = 1, toast?.('💡 할 일은 왼쪽 위 장소 카드 아래 줄에 늘 보여요. 카드를 누르면(PC는 마우스를 올리면) 장소와 이 사람 정보가 펼쳐져요'); // 19차 비평: 깃들 때마다 같은 안내가 떴다. 한 세션에 한 번
+    // 선택 시간이 있는 첫 이야기는 안내와 메뉴가 끝난 뒤 시작한다.
+    const story = () => {
+      if (!current()) return;
+      if (D.hidden || busy() || D.getElementById?.('god-wake') || D.getElementById?.('ui-coach')?.classList.contains('open')) {
+        setTimeout(story, 1000);
+        return;
+      }
+      import(new URL('god/vignette.js', D.baseURI).href).then(m => current() && m.start(n, bs.h)).catch(() => {});
+    };
+    setTimeout(story, 4000);
+  };
+  if (moved()) {
+    const tr = globalThis.__i18n?.tr?.('▶ 오늘은 {0} 씨의 하루를 살아요') ?? '▶ 오늘은 {0} 씨의 하루를 살아요';
+    toast?.(tr.replace('{0}', globalThis.__i18n?.person?.(n.displayName) ?? n.displayName));
+    return begin();
+  }
   const s = D.createElement('style'); s.textContent = CSS; D.head.appendChild(s);
   const el = D.createElement('div'); el.id = 'koop-me';
   // 처음 한 번만 프롤로그 (docs/STORY.md): 당신은 바깥에서 온 신이고, 시민에게 깃들어야 세상을 만질 수 있다
@@ -281,19 +308,7 @@ export async function run(G, bs, toast, onReady) {
     clearInterval(mv);
     if (!current()) return;
     if (!keep) void npc.liveAs(void 0);
-    else {
-      if (!globalThis.__tipOnce) globalThis.__tipOnce = 1, toast?.('💡 할 일은 왼쪽 위 장소 카드 아래 줄에 늘 보여요. 카드를 누르면(PC는 마우스를 올리면) 장소와 이 사람 정보가 펼쳐져요'); // 19차 비평: 깃들 때마다 같은 안내가 떴다. 한 세션에 한 번
-      // 선택 시간이 있는 첫 이야기는 안내와 메뉴가 끝난 뒤 시작한다.
-      const story = () => {
-        if (!current()) return;
-        if (D.hidden || busy() || D.getElementById?.('god-wake') || D.getElementById?.('ui-coach')?.classList.contains('open')) {
-          setTimeout(story, 1000);
-          return;
-        }
-        import(new URL('god/vignette.js', D.baseURI).href).then(m => current() && m.start(n, bs.h)).catch(() => {});
-      };
-      setTimeout(story, 4000);
-    }
+    else begin();
   };
   // 고르지 않고 움직이거나(30 m) 순간이동, 집,가게에 들어가면 이미 깃든 상태 그대로 받아들인 것으로 보고 닫는다. 예전엔 카드가 수영, 비행, 집 안까지 화면 아래를 계속 가렸다
   const mv = setInterval(() => { if (!current() || left() || G.map?.bigOpen || G.ui?.isOpen || D.getElementById?.('ph')?.classList.contains('on')) close(true); }, 500); // 27차: 큰 지도, 메뉴, 폰 위에 카드를 남기지 않는다
