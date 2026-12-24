@@ -1049,6 +1049,12 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 판석 한 변은 60cm로 가정했습니다. 지형이나 압축된 광장 모델이 바뀌면 워터마크를 넣기 전에
 `node scripts/gwanghwamun/fit-plaza-paving.mjs --write`로 기존 광장 경계를 유지하면서 바닥을 지형에 맞춥니다.
 
+### Shop sign lettering / 가게 간판 글꼴
+
+`public/data/sign-fonts/`: small subsets of Black Han Sans, Jua, East Sea Dokdo and Song Myung from [Google Fonts](https://github.com/google/fonts/tree/main/ofl), SIL Open Font License 1.1 ([copyright lines and licence](../public/data/sign-fonts/OFL.txt)). `scripts/build-sign-faces.py` picks the letters, brings the faces to one height and renames them.
+
+네 글꼴에서 간판에 자주 쓰는 글자만 뽑아 높이를 맞추고 이름을 바꾼 수정본입니다. 어느 업종이 어느 글꼴을 쓰는지는 추정입니다.
+
 ## Map and world data
 
 | Data | Source | License |
