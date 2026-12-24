@@ -2,7 +2,7 @@
 // 빌드된 게임에서 정한 자리의 도로 사진을 찍는다.
 //   node tools/road-view.cjs OUTDIR views.json      views: [{ "n": "name", "lat": 37.5, "lon": 127, "h": 90, "eye": 1.7, "p": 0, "fov": 60 }]
 // h: heading in degrees (0 north, 90 east), eye: metres above the ground, p: pitch (negative looks down).
-// DIST=other/dist compares another build. W and H set the picture size (default 960 x 540).
+// CHROMIUM_PATH=browser, DIST=other/dist compares another build. W and H set the picture size (default 960 x 540).
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const DIST = path.resolve(process.env.DIST || path.join(__dirname, '../dist')), out = process.argv[2], views = JSON.parse(fs.readFileSync(process.argv[3]));
 const W = +(process.env.W || 960), H = +(process.env.H || 540);
@@ -14,7 +14,8 @@ const server = http.createServer((q, a) => {
 }).listen(0, '127.0.0.1');
 (async () => {
   const t0 = Date.now(), log = (...m) => console.log(((Date.now() - t0) / 1e3).toFixed(0) + 's', ...m);
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const exe = process.env.CHROMIUM_PATH || ['/opt/pw-browsers/chromium'].find(f => fs.existsSync(f));
+  const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: W, height: H } }); page.setDefaultTimeout(240000);
   page.on('pageerror', e => log('page error', e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/?lat=${views[0].lat}&lon=${views[0].lon}&lang=ko&relief=1`);
