@@ -54,7 +54,7 @@ export const rides = event => !!event.pull_request && !event.pull_request.labels
 // Median seconds on a hosted runner for tests of 8 s or more. Only the split
 // between runners uses them, so a stale number costs time, never coverage.
 const seconds = {
-  'north-map': 134, 'metro-stations': 80, 'autopilot-drive': 61, 'korea-evening-home': 51,
+  'pc-full-pack': 300, 'north-map': 134, 'metro-stations': 80, 'autopilot-drive': 61, 'korea-evening-home': 51,
   'regional-late-taxis': 42, 'traffic-drive': 41, 'heap-audit': 38, 'road-paint': 36, 'citizen-drawer': 35,
   'regional-lamp-density': 33, 'north-tiers': 31, 'north-forecourt': 30, 'regional-hwaseong-walls': 27,
   'korea-bus-shelters': 25, 'regional-bus-stop-fit': 24, 'korea-rush-hours': 23, 'regional-taehwa-garden': 23,
