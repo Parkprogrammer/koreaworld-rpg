@@ -283,9 +283,11 @@ const POLICE_KO = [
   [[.18, 1, .42, 1], [.04, .86, .56, .86], [.3, .86, .06, .5], [.3, .72, .54, .5], [.78, 1, .78, .46], [.78, .74, .98, .74],
     [.18, .36, .84, .36], [.84, .36, .84, .19], [.18, .19, .84, .19], [.18, .19, .18, .02], [.18, .02, .86, .02]],
 ];
+// 등판 글자 '119'(구급대원): 숫자 하나가 반 칸 너비
+const RESCUE = [[[.5, 1, .5, 0], [.3, .82, .5, 1]], [[.5, 1, .5, 0], [.3, .82, .5, 1]], [[.24, 1, .76, 1], [.24, 1, .24, .5], [.24, .5, .76, .5], [.76, 1, .76, 0], [.3, 0, .76, 0]]];
 // 특공대 조끼 앞뒤 글자 POLICE 획: 한 글자가 가로 .8, 세로 1인 칸
 const POLICE_EN = [[[0, 0, 0, 1], [0, 1, .7, 1], [.7, 1, .7, .5], [.7, .5, 0, .5]], [[0, 0, 0, 1], [0, 1, .7, 1], [.7, 1, .7, 0], [.7, 0, 0, 0]], [[0, 1, 0, 0], [0, 0, .7, 0]], [[.35, 0, .35, 1]], [[.7, 1, 0, 1], [0, 1, 0, 0], [0, 0, .7, 0]], [[.7, 1, 0, 1], [0, 1, 0, 0], [0, 0, .7, 0], [0, .5, .6, .5]]];
-/** 윗옷에 다는 것: 'swat' 조끼 앞뒤 POLICE 글자, 'carbine' 가슴 앞에 멘 소총, 'badge' 가슴 표장, 'name' 이름표, 'radio' 어깨 무전기, 'police' 등판 글자, ['belt', 색] 허리띠와 장구, ['strap', 색] 악기 끈, ['apron', 색] 앞치마 */
+/** 윗옷에 다는 것: 'swat' 조끼 앞뒤 POLICE 글자, 'carbine' 가슴 앞에 멘 소총, 'badge' 가슴 표장, 'name' 이름표, 'radio' 어깨 무전기, 'police' 등판 글자, 'rescue' 등판의 119, ['belt', 색] 허리띠와 장구, ['strap', 색] 악기 끈, ['apron', 색] 앞치마 */
 export function buildChestGear(b, list, surface) {
   const c = collector(), W = b.w, H = b.h, t = W * .045, wide = b.top?.startsWith('f-') ? .92 : 1, fit = strapCut[b.top] || (wide < 1 ? fitted : regular);
   // 옷 겉면 (x, y)에 붙는 틀: 앞뒤로 기운 만큼 함께 기울인다. 가로세로는 몸통 반너비와 높이에 대한 비
@@ -314,13 +316,13 @@ export function buildChestGear(b, list, surface) {
       const B = at(-.46 * wide, .33);
       c.add(geo('box'), B, [0, 0, t * 1.2], [W * .16, H * .1, t * 2.4], 0, '#17191d');
       c.add(geo('box'), B, [W * .05, H * .09, t * 1.2], [W * .025, H * .09, t * .6], 0, '#17191d');
-    } else if (id === 'police') {
-      const B = at(0, .16, -1), s = H * .15, gap = s * 1.14;
-      c.add(geo('box'), B, [0, 0, 0], [gap * 2 + s * .3, s * 1.45, t * 1.6], 0, '#1d2840');
-      POLICE_KO.forEach((strokes, i) => {
+    } else if (id === 'police' || id === 'rescue') {
+      const B = at(0, .16, -1), s = H * .15, num = id === 'rescue', gap = s * (num ? .74 : 1.14);
+      c.add(geo('box'), B, [0, 0, 0], [gap * 2 + s * (num ? .5 : .3), s * 1.45, t * 1.6], 0, num ? '#16202f' : '#1d2840');
+      (num ? RESCUE : POLICE_KO).forEach((strokes, i) => {
         for (const [x0, y0, x1, y1] of strokes) {
           const dx = (x1 - x0) * s, dy = (y1 - y0) * s, l = Math.hypot(dx, dy) + s * .06;
-          c.add(geo('panel'), B, [(i - 1) * gap + s * .07 + (x0 + x1) / 2 * s, ((y0 + y1) / 2 - .5) * s, t * .9], [l, s * .1, 1], [0, 0, Math.atan2(dy, dx)], '#f3f6f8');
+          c.add(geo('panel'), B, [num ? (i - 1) * gap + ((x0 + x1) / 2 - .5) * s : (i - 1) * gap + s * .07 + (x0 + x1) / 2 * s, ((y0 + y1) / 2 - .5) * s, t * .9], [l, s * .1, 1], [0, 0, Math.atan2(dy, dx)], '#f3f6f8');
         }
       });
     } else if (id === 'swat') {
