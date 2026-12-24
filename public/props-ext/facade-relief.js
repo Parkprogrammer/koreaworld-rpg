@@ -363,7 +363,7 @@ vec2 o=min(p,q-p);
 float gap=min(o.x,o.y)-F;
 if(tr)gap=min(gap,abs(p.y-yT)-h);
 if(!slide){if(vJoin.x>=0.)gap=min(gap,abs(p.x-vJoin.x*q.x)-h);if(vJoin.y>=0.)gap=min(gap,abs(p.x-vJoin.y*q.x)-h);}
-float w=max(a.x,a.y),solid=1.-jIn(gap,w),groove=(1.-solid)*(1.-jIn(gap-.007,w));
+float w=max(a.x,a.y),solid=1.-jIn(gap,w),groove=max(0.,1.-solid-jIn(gap-.007,w)); // its share of the pixel, else thin broken black lines from afar
 c.rgb=mix(c.rgb,tone*.22,groove);c.a=max(c.a,groove*.9);
 c=mix(c,vec4(tone*mix(1.,.6,smoothstep(q.y-.12,q.y,p.y)),1.),solid);
 dim*=1.-.45*smoothstep(q.y-.22,q.y-F,p.y);
@@ -377,10 +377,10 @@ wQb=wQt=stMix=0.;stRough=.5;wallSlope=vec2(0.);sillProfile=vec3(0.);
 }
 `;
 // In full sun the wall round an opening throws light into it. Without that a reveal turned from the sun is black beside a bright wall.
-// 8 percent of the sun on the wall is an estimate. Whether a neighbour shades the wall is not asked.
+// 11 percent of the sun on the wall is an estimate. Whether a neighbour shades the wall is not asked.
 const BOUNCE = `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
-if(vPane.w<-.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*max(0.,dot((viewMatrix*vec4(vPane.xyz,0.)).xyz,directionalLights[0].direction))*.08*diffuseColor.rgb;
+if(vPane.w<-.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*max(0.,dot((viewMatrix*vec4(vPane.xyz,0.)).xyz,directionalLights[0].direction))*.11*diffuseColor.rgb;
 #endif`;
 const SHAPE = '\n#define position rPos\n#define normal rNor\n', LOOK = '#define uv rUv\n#define color rCol\n#define surfaceDetail rDet\n';
 const main = (src, code) => src.replace(/void main\(\)\s*\{/, m => HEAD + '\n' + m + code);

@@ -62,7 +62,7 @@ for (const c of built) {
     if (bars) f < 3 ? barsLow++ : barsHigh++;
     const nx = Math.sin(it.yaw), nz = Math.cos(it.yaw), [a, b] = yr(it);
     for (const u of units) { const ex = u.x - it.x, ez = u.z - it.z; if (Math.abs(ex * nx + ez * nz) < 0.3 && Math.abs(ex * nz - ez * nx) < it.s[0] / 2 + 0.4 && u.y + 0.65 > a && u.y + 0.05 < b) { if (it.t && it.s[2] < 0) poke += Math.abs(ex * nz - ez * nx) > it.s[0] / 2 - 0.4 && Math.abs(ex * nz - ez * nx) < it.s[0] / 2 + 0.4; else acOv++; } }
-    for (const g of signs) { const ex = g.x - it.x, ez = g.z - it.z; if (Math.abs(ex * nx + ez * nz) < 1.5 && Math.abs(ex * nz - ez * nx) < it.s[0] / 2 + Math.max(g.s[0] * 0.3, 1) && g.y + g.s[1] > a && g.y < b) signOv++; }
+    for (const g of signs) { const ex = g.x - it.x, ez = g.z - it.z; if (Math.abs(ex * nx + ez * nz) < 1.5 && Math.abs(ex * nz - ez * nx) < it.s[0] / 2 + (Math.abs(Math.cos(g.yaw - it.yaw)) < 0.3 ? 0.5 : Math.max(g.s[0] * 0.3, 1)) && /* seen edge on, a sign round the corner is thin */ g.y + g.s[1] > a && g.y < b) signOv++; }
   }
   n.forEach((v, i) => { total[i] += v; });
   stats[`c_${c.tx}_${c.tz}`] = n.join('/');
