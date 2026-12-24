@@ -54,7 +54,7 @@ export const rides = event => !!event.pull_request && !event.pull_request.labels
 // Median seconds on a hosted runner for tests of 8 s or more. Only the split
 // between runners uses them, so a stale number costs time, never coverage.
 const seconds = {
-  'pc-full-pack': 300, 'pc-source-replay': 170, 'pc-tools': 350, 'north-map': 134, 'metro-stations': 80, 'autopilot-drive': 61, 'korea-evening-home': 51,
+  'north-map': 134, 'metro-stations': 80, 'autopilot-drive': 61, 'korea-evening-home': 51,
   'regional-late-taxis': 42, 'traffic-drive': 41, 'heap-audit': 38, 'road-paint': 36, 'citizen-drawer': 35,
   'regional-lamp-density': 33, 'north-tiers': 31, 'north-forecourt': 30, 'regional-hwaseong-walls': 27,
   'korea-bus-shelters': 25, 'regional-bus-stop-fit': 24, 'korea-rush-hours': 23, 'regional-taehwa-garden': 23,
@@ -614,6 +614,10 @@ export function webgpuScenes(whole = existsSync('tests/webgpu/scenes')) {
     .matchAll(/['"]\/((?:public|src)\/[\w/-]+\.(?:js|json))['"]/g)].map(m => m[1])));
 }
 
+// These convert the whole country, replay the whole game or run every PC tool test. Beside other tests they pass the limit of a merge
+// check and hold up everybody aboard, so only the nightly run starts them, even when their own file changes. They get more time there.
+export const overnight = new Set(['pc-full-pack.mjs', 'pc-source-replay.mjs', 'pc-tools.mjs']);
+
 export function plan(files, tests = suite, read = name => readFileSync('tests/' + name, 'utf8'), manifests) {
   // A shader source stands for the JSON file built from it (scripts/shaders.mjs).
   const changes = new Set(files.filter(f => !docs.test(f) || twinTables.test(f))
@@ -622,7 +626,7 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
   const selected = new Map();
   const add = (name, reason) => {
     if (!available.has(name)) throw new Error('Unknown test in CI mapping: ' + name);
-    if (!selected.has(name)) selected.set(name, reason);
+    if (!selected.has(name) && !overnight.has(name)) selected.set(name, reason);
   };
   for (const f of changes) {
     if (/^(?:public|scripts)\/north\//.test(f)) {
@@ -643,7 +647,7 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
   // literal repository asset paths. Avoid matching generic filenames.
   const shops = [...changes].find(f => /^public\/chunks\/s_/.test(f));
   for (const name of tests) {
-    if (!changes.size || selected.has(name) || name === 'ci-tests.mjs') continue;
+    if (!changes.size || selected.has(name) || overnight.has(name) || name === 'ci-tests.mjs') continue;
     const source = read(name);
     // Most tests put the name of a shop file together from the tile. All that read any take two minutes.
     if (shops && /\bs_(?:['"]|\$\{|-?\d+_-?\d+\.json)|\bsFile\b/.test(source)) { add(name, shops); continue; }
@@ -772,7 +776,7 @@ export async function run(entries, { retry = false, workers = 1, strict = false,
       const { name, args } = entries[next++];
       const file = 'tests/' + name;
       console.log('Running ' + [file, ...args].join(' '));
-      const started = performance.now();
+      const started = performance.now(), most = overnight.has(name) ? Math.max(minutes, 30) : minutes;
       const execute = () => new Promise((done, reject) => {
         let skipped = false;
         const child = spawn(process.execPath, [file, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -784,7 +788,7 @@ export async function run(entries, { retry = false, workers = 1, strict = false,
           }
         });
         // A test that waits for something that never comes would use up the job's 15 minutes and leave no name.
-        const limit = setTimeout(() => { console.error('Stopped after ' + minutes + ' minutes: ' + file); child.kill('SIGKILL'); }, minutes * 60e3);
+        const limit = setTimeout(() => { console.error('Stopped after ' + most + ' minutes: ' + file); child.kill('SIGKILL'); }, most * 60e3);
         child.once('error', reject).once('close', code => {
           clearTimeout(limit);
           const elapsed = (performance.now() - started) / 1000;
@@ -793,7 +797,7 @@ export async function run(entries, { retry = false, workers = 1, strict = false,
         });
       });
       if (await execute()) { passed++; continue; }
-      const stopped = performance.now() - started >= minutes * 60e3;
+      const stopped = performance.now() - started >= most * 60e3;
       if (retry && !stopped && await execute()) {
         retried++;
         passed++;
