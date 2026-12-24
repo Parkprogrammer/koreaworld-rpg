@@ -18,7 +18,7 @@ const BARK = { gink: 'gink', zelk: 'zelk', plan: 'plan', chry: 'zelk', pine: 'pi
 const RED_BARK = [1.5, .95, .7], NEEDLES = [.95, .95, .95]; // by eye
 // Winter tones over the pictures, by eye: low sun and leaf light made bare wood far too yellow. Twigs with little yellow in them also
 // stay under the threshold of the leaf light in the pooled crowns.
-const BARE_TWIG = [.84, .98, 1.27], BARE_WOOD = { gink: [.9, .97, 1.13], zelk: [.95, .98, 1.04], plan: [.8, .81, .84], chry: [.95, .98, 1.04] }, POOL_WOOD = { plan: [.8, .8, .78] };
+export const BARE_TWIG = [.84, .98, 1.27], BARE_WOOD = { gink: [.9, .97, 1.13], zelk: [.95, .98, 1.04], plan: [.8, .81, .84], chry: [.95, .98, 1.04] }, POOL_WOOD = { plan: [.8, .8, .78] };
 const THICKER = .022; // metres added to the radius of the wood in the shadow map
 const STEP = 3; // metres the viewer moves before the trees are sorted again
 const base = new URL('../', import.meta.url).href;
@@ -32,6 +32,35 @@ export function sprayCell(season, species, leaf, bare, order, inner = false) {
   return has ? { 13: 3, 14: 4, 19: 5, 20: 6, 21: 7, 5: 8, 6: 9, 7: 10 }[leaf] ?? 6 : { 0: 0, 1: 1, 4: 2 }[bare] ?? 1;
 }
 
+// Colours and picture cells of a grown tree. The PC converter (tools/pc/world/tree-art.mjs) uses the same ones.
+export function sprayUv(part, season, species) {
+  const uv = new Float32Array(part.uv.length);
+  for (let i = 0; i < part.order.length; i++) {
+    const c = sprayCell(season, species, part.leaf[i], part.bare[i], part.order[i], !!part.inner[i]);
+    // inside the cell by 2 texels
+    uv[i * 2] = (c % 4 + .004 + part.uv[i * 2] * .992) / 4;
+    uv[i * 2 + 1] = (3 - (c >> 2) + .004 + part.uv[i * 2 + 1] * .992) / 4;
+  }
+  return uv;
+}
+const grey = (shade, tint) => {
+  const c = new Float32Array(shade.length * 3);
+  for (let i = 0; i < c.length; i++) c[i] = (.3 + .7 * shade[i / 3 | 0] / 255) * tint[i % 3];
+  return c;
+};
+export const times = (a, b) => b ? a.map((v, i) => v * b[i]) : a;
+// needles are darker and bluer than the broadleaf greens around them
+export const leafColor = (sprays, species, tint) => grey(sprays.shade, species === 'pine' ? tint.map((v, i) => v * NEEDLES[i]) : tint);
+// Red pine: grey plates at the foot, orange red bark from about a third of the height upwards.
+export const woodColor = (wood, high, species, tint) => {
+  const c = grey(wood.shade, tint);
+  if (species === 'pine') for (let i = 0; i < wood.shade.length; i++) {
+    const k = Math.min(1, Math.max(0, (wood.position[i * 3 + 1] / high - .18) / .3));
+    for (let j = 0; j < 3; j++) c[i * 3 + j] *= 1 + (RED_BARK[j] - 1) * k;
+  }
+  return c;
+};
+
 export function createStreetTrees({ THREE }, scene) {
   const { BufferAttribute, BufferGeometry, InstancedMesh, DynamicDrawUsage } = THREE;
   const G = () => globalThis.__game, group = new THREE.Group();
@@ -43,33 +72,6 @@ export function createStreetTrees({ THREE }, scene) {
   // positions as fractions of the tree height, as the pool matrices expect
   const place = (part, high) => attribute(part.position.map(v => v / high), 3);
 
-  function sprayUv(part, season, species) {
-    const uv = new Float32Array(part.uv.length);
-    for (let i = 0; i < part.order.length; i++) {
-      const c = sprayCell(season, species, part.leaf[i], part.bare[i], part.order[i], !!part.inner[i]);
-      // inside the cell by 2 texels
-      uv[i * 2] = (c % 4 + .004 + part.uv[i * 2] * .992) / 4;
-      uv[i * 2 + 1] = (3 - (c >> 2) + .004 + part.uv[i * 2 + 1] * .992) / 4;
-    }
-    return uv;
-  }
-  const grey = (shade, tint) => {
-    const c = new Float32Array(shade.length * 3);
-    for (let i = 0; i < c.length; i++) c[i] = (.3 + .7 * shade[i / 3 | 0] / 255) * tint[i % 3];
-    return c;
-  };
-  const times = (a, b) => b ? a.map((v, i) => v * b[i]) : a;
-  // needles are darker and bluer than the broadleaf greens around them
-  const leafColor = (sprays, species, tint) => grey(sprays.shade, species === 'pine' ? tint.map((v, i) => v * NEEDLES[i]) : tint);
-  // Red pine: grey plates at the foot, orange red bark from about a third of the height upwards.
-  const woodColor = (wood, high, species, tint) => {
-    const c = grey(wood.shade, tint);
-    if (species === 'pine') for (let i = 0; i < wood.shade.length; i++) {
-      const k = Math.min(1, Math.max(0, (wood.position[i * 3 + 1] / high - .18) / .3));
-      for (let j = 0; j < 3; j++) c[i * 3 + j] *= 1 + (RED_BARK[j] - 1) * k;
-    }
-    return c;
-  };
   // The crown material multiplies by a season colour made for the old cards. The photographs carry the season, so take it out.
   const unTint = color => ['r', 'g', 'b'].map(k => 1 / Math.max(.05, color[k]));
 

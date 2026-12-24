@@ -7,6 +7,7 @@ import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync,
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { packSeason } from './world/tree-art.mjs';
 import { python } from '../../scripts/lib/python.mjs';
 import { runtimeFiles } from './runtime-index.mjs';
 import { districtInputs } from './world/district-paint.mjs';
@@ -77,7 +78,8 @@ function sources(folder,name,cache) {
   const separate=modules && new Set(modules.filter(path=>sessionOnly.has(path)));
   const inputs=record(folder,[...shared,...targets[name].extra],cache,
     separate?new Set([...liveTools,...separate]):null);
-  if (name==='unreal') inputs.vehiclePaint=String(canPaint());
+  // The leaves of the trees turn with the date in Seoul.
+  if (name==='unreal') { inputs.vehiclePaint=String(canPaint());inputs.season=JSON.stringify(packSeason()); }
   // A new import can point at an unchanged source file which was absent
   // in the previous pack. Refresh the roster on additions and removals.
   if (modules) inputs.modules=createHash('sha256').update(JSON.stringify(modules)).digest('hex');
@@ -103,8 +105,10 @@ export function liveArt(folder=root) {
     'public/npc/gait.js',
     // the crowd is made of the realistic people (world/passer.mjs)
     'public/people','public/people-packs','public/avatar/look.js','public/avatar/motion-clips.js','public/avatar-assets/motion.bin',
+    // the trees are grown from the browser's (world/tree-art.mjs)
+    'src/season.js','public/props-ext/tree-grow.js','public/props-ext/street-trees.js','public/props-ext/street-tree-work.js','public/textures',
     ...districtInputs(folder),...transportInputs,'tools/pc','out/pc/detail','out/pc/ultra','out/pc/actors'];
-  return createHash('sha256').update(JSON.stringify([process.versions.node,process.platform,process.arch,canPaint(),
+  return createHash('sha256').update(JSON.stringify([process.versions.node,process.platform,process.arch,canPaint(),packSeason(),
     record(folder,inputs,new Map(),liveTools)])).digest('hex');
 }
 function receipt(folder,name) {

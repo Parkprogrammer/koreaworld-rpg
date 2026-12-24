@@ -45,13 +45,15 @@ As of 2026-12-21, the scope is the whole game. Beon is the river regression site
 | 차와 시민의 움직임, 날씨, 임금, 저장 / Traffic, citizen movement, weather, pay, saves | 개발 연결이 게임 코드를 그대로 실행 / The development link runs the game's own code |
 | 가까운 시민과 플레이어의 실사풍 외형 (`public/people`) / Realistic look of nearby citizens and the player | `tools/pc/world/person.mjs`가 웹과 같은 팩과 옷차림으로 몸, 옷, 머리카락과 기록된 걸음을 변환. 만들 수 없으면 이전 인물을 사용 / Bodies, clothes, hair and recorded walks are converted from the browser's own packs and wardrobe. A person that cannot be built falls back to the earlier character |
 | 멀리 있는 시민 / Citizens further away | 실사풍 (`tools/pc/world/passer.mjs`, 종류마다 한 사람을 구움, 언리얼 화면은 미확인) / Realistic (one baked person per kind, not yet seen in Unreal) |
-| 가까운 외벽의 깊이, 거리 시설물의 낡은 표면, 새 가로수 / Facade depth, worn street furniture, new street trees | PC 도구에 이 모듈을 읽는 코드가 없음. 화면 확인 필요 / No PC tool reads these modules. Check on screen |
+| 나무 / Trees | 실제 가지와 껍질, 철에 맞는 잎 (`tools/pc/world/tree-art.mjs`, 언리얼 화면은 미확인). 잎은 팩을 만든 날의 서울 날짜를 따름 / Real branches, bark and leaves of the season (not yet seen in Unreal). The leaves follow the Seoul date on which the pack is made |
+| 거리 시설물의 낡은 표면 / Worn street furniture | 모델 153개에 녹, 빗물 자국, 먼지와 밑동 때 (`tools/pc/world/wear-art.mjs`, 언리얼 화면은 미확인) / Rust, rain streaks, dust and dirt on 153 models (not yet seen in Unreal) |
+| 가까운 외벽의 깊이 / Facade depth | 언리얼 외벽은 아직 평면에 그린 창 / Windows are still painted on flat walls in Unreal |
 
 ### 다음 순서 / Next steps
 
 1. 언리얼이 설치된 기기에서 `prepare.py evaluate`를 한 번 실행해 실제 화면과 속도를 남긴다. / Run `prepare.py evaluate` once on a machine with Unreal and keep its pictures and frame times.
 2. 사람을 더 다듬는다. 멀리 있는 시민은 종류마다 얼굴과 옷 모양이 하나이고 색만 다르며, 눈을 깜빡이거나 웃지 않고, 긴 치마와 외투가 없다. 가까운 인물은 머리카락이 머리와 함께만 움직이고, 부드러운 머리끝, 치아, 모공과 옷감 무늬가 빠져 있다. 머리카락의 밝기는 눈으로 맞춘 추정값이다. / Refine the people. Citizens further away share one face and cut of clothes per kind and differ in colour; they do not blink or smile, and none wears a long skirt or coat. Up close, hair only follows the head, and soft hair tips, teeth, pores and weave are left out. The brightness of hair is an estimate by eye.
-3. 외벽 깊이, 낡은 표면과 가로수는 웹 셰이더를 옮기지 않고 원본 값과 그림을 넘겨 언리얼 재질로 그린다. / For facades, wear and trees, pass the source values and pictures and draw them with Unreal materials. Do not port the web shaders.
+3. 외벽 깊이는 웹 셰이더를 옮기지 않고 원본 값을 넘겨 언리얼에서 그린다. 나무와 시설물은 종류마다 모양과 자국이 하나다. 플라타너스와 벚나무 구분, 큰길의 조사된 가로수 줄, 코드로 만든 시설물(가로등 기둥, 신호등, 벤치)은 아직 넘어가지 않는다. / For facade depth, pass the source values and draw it in Unreal instead of porting the web shader. Trees and furniture have one shape and one wear pattern per kind. Plane and cherry trees, the surveyed rows along wide roads, and furniture made in code (lamp posts, signals, benches) do not reach Unreal yet.
 4. 하루 한 번 최신 `main`에서 `pc:sync -- --target unreal`과 `pc:source:check`를 돌려 끊긴 곳을 바로 찾는다. / Run `pc:sync -- --target unreal` and `pc:source:check` on the latest `main` once a day to find breaks early.
 
 ## Replay
