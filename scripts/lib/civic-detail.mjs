@@ -1,6 +1,7 @@
 // Finely detailed public buildings: painted rooms behind real panes of glass,
 // slatted bands, frames, walkways and struts. Every wall keeps a flat drawing of
 // its parts, and the solid parts are marked as detail that ends some way off.
+import { civicTexture } from './civic-texture.mjs';
 import { hash } from './namsan-hotels.mjs';
 import { kit, mix, pair } from './severance-towers.mjs';
 
@@ -113,5 +114,6 @@ export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=30
     for(let i=0;i<n;i++)face([at(i,r,y),at(i,R,Y),at(i+1,R,Y),at(i+1,r,y)],uv(name,i/n,(i+1)/n));
     if(top)for(let i=0;i<n;i++)face([[x,Y,z],at(i+1,R,Y),at(i,R,Y)],uv(top,.2,.8).slice(0,3));
   }
-  return {...k,pane,beam,box,office,glassy,corner,hedge,drum,end};
+  const png=async options=>civicTexture(await k.png(options));
+  return {...k,png,pane,beam,box,office,glassy,corner,hedge,drum,end};
 }

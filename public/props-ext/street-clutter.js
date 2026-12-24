@@ -580,7 +580,7 @@ export function createStreetClutter({ THREE }, scene) {
   const hourNow = () => { const g = G(), o = +g?.hour; if (o >= 0) return o % 24; const c = g?.clockH?.(); return Number.isFinite(c) ? c : 12; };
   const chunkShops = (tx, tz) => {
     const k = tx + ',' + tz;
-    if (!shops.has(k)) { shops.set(k, null); Promise.resolve(G()?.streamer?.shopsAt?.(tx, tz)).then(a => { shops.set(k, a || []); key = ''; }, () => shops.set(k, [])); }
+    if (!shops.has(k)) { if (shops.size > 63) shops.delete(shops.keys().next().value); shops.set(k, null); Promise.resolve(G()?.streamer?.shopsAt?.(tx, tz)).then(a => { shops.set(k, a || []); key = ''; }, () => shops.set(k, [])); }
     return shops.get(k);
   };
   // push() moves the point it is given; nobody here wants the answer, so one point serves all of the thousands of questions.
