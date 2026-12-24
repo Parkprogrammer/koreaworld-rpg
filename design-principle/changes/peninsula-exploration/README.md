@@ -1,6 +1,6 @@
 # 한반도에서 명소 찾기 / Exploring the peninsula
 
-[Before f907ba5eaeea46b90fd8c9ec7b404d71658f01ce](https://github.com/yj-yu/koreaworld-rpg/commit/f907ba5eaeea46b90fd8c9ec7b404d71658f01ce) / [After 10a0360966849d790f03b32f20c34790594a21c5](https://github.com/yj-yu/koreaworld-rpg/commit/10a0360966849d790f03b32f20c34790594a21c5)
+[Before 412f2d432f05c353250a9d75899600000a7d009f](https://github.com/yj-yu/koreaworld-rpg/commit/412f2d432f05c353250a9d75899600000a7d009f) / [After b600ed5fb78dca187957fe4056fb60077e442f51](https://github.com/yj-yu/koreaworld-rpg/commit/b600ed5fb78dca187957fe4056fb60077e442f51)
 
 ## 지도와 그래프 / Map and figures
 
@@ -36,6 +36,6 @@ Each pair uses the same viewport, interaction sequence and scroll anchor. Phones
 Serve each public directory and run these commands on the proposed branch. Adjust the URLs to your servers.
 
 ```sh
-npm run ui:visual -- --before http://127.0.0.1:5331/koreaworld-rpg/project/ --after http://127.0.0.1:5338/koreaworld-rpg/project/ --scenario design-principle/changes/peninsula-exploration/review.mjs --out design-principle/changes/peninsula-exploration
-node design-principle/changes/peninsula-exploration/interaction.mjs http://127.0.0.1:5338/koreaworld-rpg/project/ chromium firefox webkit
+npm run ui:visual -- --before http://127.0.0.1:5331/koreaworld-rpg/project/ --after http://127.0.0.1:5347/koreaworld-rpg/project/ --scenario design-principle/changes/peninsula-exploration/review.mjs --out design-principle/changes/peninsula-exploration
+node design-principle/changes/peninsula-exploration/interaction.mjs http://127.0.0.1:5347/koreaworld-rpg/project/ chromium firefox webkit
 ```
