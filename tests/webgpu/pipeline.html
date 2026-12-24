@@ -10,6 +10,7 @@ import { uniformOf, uniformValue } from '/src/webgpu/ports/facade-glsl.js';
 import { useCityLights } from '/src/webgpu/light/city-lights.js';
 import { displayColour } from '/src/webgpu/light/display.js';
 import { TIERS } from '/src/webgpu/light/tiers.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { createPrecip } from '/public/app-ext/precip.js';
 if (!document.querySelector('base')) document.head.append(Object.assign(document.createElement('base'), { href: '/public/' }));
 import { paceBuilds } from '/src/webgpu/build-pace.js';
@@ -164,6 +165,31 @@ window.start = async mode => {
       const still = count(), creeping = count(() => { sun.intensity += 1e-5; });
       sun.intensity = was; scene.remove(row); api.draw(2);
       return { still, creeping };
+    },
+    // The glow of the last picture beside the one BloomNode of Three makes from the same light: brightest value, the
+    // largest and the mean difference.
+    async glow() {
+      const { glow, upscale } = picture.chain(scene), node = bloom(T.TSL.texture(upscale.latest.value), glow.strength, glow.radius, glow.threshold);
+      node.setResolutionScale(glow.scale); node.smoothWidth.value = glow.smoothWidth.value;
+      const aside = new T.RenderTarget(W, H), pipe = new T.RenderPipeline(r, node.getTextureNode()); r.setRenderTarget(aside); pipe.render(); r.setRenderTarget(null);
+      const theirs = node._renderTargetsHorizontal[0], ours = glow.result, read = async t => Array.from(await r.readRenderTargetPixelsAsync(t, 0, 0, t.width, t.height), half);
+      const a = await read(ours), b = await read(theirs); let top = 0, far = 0, sum = 0;
+      for (let i = 0; i < b.length; i++) if (i % 4 < 3) { const d = Math.abs(a[i] - b[i]); top = Math.max(top, b[i]); far = Math.max(far, d); sum += d; }
+      const same = ours.width === theirs.width && ours.height === theirs.height && a.length === b.length;
+      const { queue } = r.backend.device, { submit } = queue; let submits = 0;
+      queue.submit = function (...a) { submits++; return submit.apply(this, a); };
+      try { glow.updateBefore({ renderer: r }); } finally { delete queue.submit; }
+      node.dispose(); pipe.dispose(); aside.dispose();
+      return { submits, same, top, far, mean: sum / b.length };
+    },
+    // What n pictures hand to the graphics card, on average. each changes the scene before a picture.
+    sends(n, each) {
+      const { queue } = r.backend.device, { submit, writeBuffer } = queue, got = { submits: 0, writes: 0, bytes: 0 };
+      queue.submit = function (...a) { got.submits++; return submit.apply(this, a); };
+      queue.writeBuffer = function (buffer, at, data, from = 0, size) { const one = data.BYTES_PER_ELEMENT || 1; got.writes++; got.bytes += size === undefined ? data.byteLength - from * one : size * one; return writeBuffer.apply(this, arguments); };
+      try { api.draw(n, each); } finally { delete queue.submit; delete queue.writeBuffer; }
+      for (const k in got) got[k] /= n;
+      return got;
     },
     // How red a board is whose texture is blue in full detail and red in every smaller step, with the world drawn at two sizes.
     async steps() {

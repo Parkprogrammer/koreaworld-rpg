@@ -6,6 +6,7 @@ import { BlendMode, MaterialBlending, RenderPipeline, UnsignedByteType, HalfFloa
 import { tracePass } from '../surface-highlights.js';
 import { mrt, output, pass, texture, uniform } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { bloom as rawBloom } from './light/bloom.js';
 import { TIERS, createPacer, isHandheld, pickTier, pinnedTier } from './light/tiers.js';
 import { createMotion } from './light/motion.js';
 import { withAirLight } from './light/air.js';
@@ -69,7 +70,7 @@ function createChain(renderer, scene, camera, tier) {
   const image = upscale.getTextureNode();
   // Only what is brighter than white paper on the final picture glows: lamps, signs, the sun on glass.
   const threshold = uniform(1.6), strength = uniform(.1);
-  const glow = tier.bloom ? bloom(image, strength, .55, threshold) : null;
+  const glow = tier.bloom ? (renderer.backend.isWebGPUBackend ? rawBloom : bloom)(image, strength, .55, threshold) : null;
   if (glow) { glow.setResolutionScale(tier.bloom); glow.smoothWidth.value = 1.2; }
   const exposure = createExposure(renderer, upscale.latest);
   const haze = createSunHaze(renderer, world, camera);

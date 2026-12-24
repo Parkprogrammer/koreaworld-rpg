@@ -237,6 +237,23 @@ try {
       // x scale of the camera times metres over distance to the front face
       assert.ok(Math.abs(move.box / (.974 * .1 / 8.5) - 1) < .1, `${mode} ${tier}: a moving box, ${move.box}`);
       assert.ok(Math.abs(move.copies / (.974 * .15 / 13.7) - 1) < .1, `${mode} ${tier}: moving copies, ${move.copies}`);
+      // The glow is made in one go with the numbers of BloomNode, by day and by night. It takes one
+      // submit, and cars that drive send the steps of the copies that are drawn, 16 bytes each, not the whole list of 2 KB.
+      if (mode === 'webgpu') {
+        const day = await page.evaluate(() => api.glow());
+        const dark = await page.evaluate(async () => {
+          const air = api.scene.children.find(o => o.isHemisphereLight), was = [api.sun.intensity, air.intensity, api.scene.background];
+          api.sun.intensity = air.intensity = 0; api.scene.background = new api.T.Color(0, 0, 0); api.draw(12);
+          const got = await api.glow();
+          [api.sun.intensity, air.intensity, api.scene.background] = was; api.draw(12);
+          return got;
+        });
+        for (const [when, g] of [['by day', day], ['by night', dark]]) assert.ok(g.same && g.top > .01 && g.far < .01 * g.top, `${mode} ${tier}: another glow than before ${when}, ${JSON.stringify(g)}`);
+        const { still, drive } = await page.evaluate(() => { const still = api.sends(16), drive = api.sends(16, i => { api.place(3 - i * i * .003); }); api.place(3); api.draw(12); return { still, drive }; });
+        assert.ok(drive.bytes - still.bytes < 1000, `${mode} ${tier}: three driving copies send ${drive.bytes - still.bytes} bytes a picture`);
+        assert.equal(day.submits, 1, `${mode} ${tier}: the glow takes ${day.submits} submits`);
+        console.log(`       ${tier}: glow differs by ${day.far.toExponential(1)} of ${day.top.toFixed(3)}, at night ${dark.far.toExponential(1)} of ${dark.top.toFixed(3)}; a picture sends ${JSON.stringify(still)}, with driving copies ${JSON.stringify(drive)}`);
+      }
       // A room in front of the city: both show, and both go on moving. One tier is enough.
       if (tier === 'medium') {
         await page.evaluate(() => api.inside(8));
