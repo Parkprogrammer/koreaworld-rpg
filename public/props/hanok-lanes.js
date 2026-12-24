@@ -35,6 +35,15 @@ import { make as makeOldTown } from './old-town.js';
 // [BLDG-D 91] 제주 현무암 돌담 골목(public/props/jeju-walls.js): 구역 원 가운데 JW_ON m 안에서 만들고 JW_OFF m 밖이면 해제
 import { make as makeJejuWalls, NEAR_ON as JW_ON, NEAR_OFF as JW_OFF } from './jeju-walls.js';
 import { SHOPS } from './heritage-data.js';
+// Hwangnidan-gil, the main street of cafes and shops (Poseok-ro, centre line from OpenStreetMap): the map names only a part of them, so a front is
+// also tried every STEP m along both sides. placeSteps keeps it only where a house really faces the street. Which kind it is stays a guess.
+const POSEOK = [196938.6, 191607.9, 196931.1, 191707.9, 196926.6, 191758.5, 196919.4, 191840, 196914.2, 191924.5, 196903.4, 192052.8], STEP = 6.5;
+export function streetShops(L = POSEOK) {
+  const out = [];
+  for (let i = 0, k = 0; i + 3 < L.length; i += 2) { const dx = L[i + 2] - L[i], dz = L[i + 3] - L[i + 1], l = Math.hypot(dx, dz), m = Math.floor(l / STEP); for (let j = 0; j < m; j++) for (const s of [-1, 1]) { const t = (j + .5) / m; k++; out.push(L[i] + dx * t - dz / l * s * 6.5, L[i + 1] + dz * t + dx / l * s * 6.5, k * 7 % 5 < 2 ? 1 : k * 7 % 5 < 4 ? 0 : 2); } }
+  return out;
+}
+const ALL_SHOPS = [...SHOPS, ...streetShops()];
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, hash, run } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor, ceil: Mceil, round: Mround, PI } = Math;
@@ -226,7 +235,7 @@ export function make(L) {
         const nb = Mmax(2, Mround((w - 0.4) / 0.55));
         for (let j = 1; j < nb; j++) bx(-(w - 0.4) / 2 + (w - 0.4) * j / nb, 0.11, g + 1.35, [0.04, 1.9, 0.04], TIMBER);
         for (const y of [0.9, 1.8]) bx(0, 0.11, g + y, [0.04, 0.04, w - 0.4], TIMBER);
-        bx(0, 0.28, g + 2.6, [0.06, 0.34, Mmin(1.6, w - 0.8)], SIGNC);
+        bx(0, 0.28, g + 2.62, [0.06, 0.5, Mmin(2.2, w - 0.8)], SIGNC); Object.assign(out[out.length - 1], { sg: kind, g, nx, nz }); // 글씨는 hanok-signs.js
         { const sd = hash(Mround(cx * 3), Mround(cz * 3)) < 0.5 ? -1 : 1, a = sd * (w / 2 - 0.1); bx(a, 0.3, g + 2.35, [0.5, 0.05, 0.05], TIMBER); const [x, z] = at(a, 0.5); lantern(x, z, yaw, g, g + 2.1); }
       }
     }
@@ -308,7 +317,7 @@ export function make(L) {
     heads.name = 'hanok-lanterns'; heads.count = 0; heads.visible = false; heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(heads);
     const pg = new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2);
     pg.deleteAttribute('uv'); pg.deleteAttribute('normal');
-    let pools = null, src = null, lit = [], dirty = false;
+    let pools = null, src = null, lit = [], dirty = false, signs = null, fronts = [], signsWait = false, gone = false;
     const glow = () => src?.material?.uniforms?.uGlow?.value || 0;
     const fill = () => {
       heads.count = 0;
@@ -342,12 +351,16 @@ export function make(L) {
         const hero = lastHero = area.data;
         // 히어로 구역과 같은 id 일반 구역은 뺌(경주 황남,교촌)
         const Qp = hero ? Q.filter(q => !hero.Q.some(h => h.id === q.id)) : Q;
-        const a = yield* placeSteps({ ...ctx, Q: Qp }), b = hero ? yield* placeSteps({ ...ctx, Q, hero, shops: SHOPS }) : [];
+        const a = yield* placeSteps({ ...ctx, Q: Qp }), b = hero ? yield* placeSteps({ ...ctx, Q, hero, shops: ALL_SHOPS }) : [];
         return a.length ? a.concat(b) : b;
       },
       // 등롱 머리(lh)는 상자 메시에선 0 크기(자리만 차지), 밤 층이 그림
       write: (it, i, m) => { QQ.setFromAxisAngle(UP, it.yaw); if (it.p) QQ.multiply(QP.setFromAxisAngle(RX, it.p)); m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), QQ, it.lh ? S.set(1e-4, 1e-4, 1e-4) : S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
-      onRebuild: placed => { lit = placed.filter(it => it.lh); dirty = true; },
+      onRebuild: placed => {
+        lit = placed.filter(it => it.lh); dirty = true;
+        fronts = placed.filter(it => it.sg !== undefined);
+        if (signs) signs.set(fronts); else if (fronts.length && !signsWait && typeof document < 'u') { signsWait = true; import('./hanok-signs.js').then(m => { if (!gone) (signs = m.create(o, THREE)).set(fronts); }, () => {}).finally(() => { signsWait = false; }); }
+      },
     });
     // 메시 이름(gpu-a 촬영,__game 장면 검색용)
     inner.mesh.name = 'hanok-lanes';
@@ -361,11 +374,11 @@ export function make(L) {
         }
         const gl = glow();
         if (dirty && gl > 0.01) fill();
-        hm.emissiveIntensity = GLOW * gl;
+        hm.emissiveIntensity = GLOW * gl; signs?.glow(gl);
         heads.visible = heads.count > 0 && gl > 0.01;
         if (pools) pools.visible = pools.count > 0 && gl > 0.01;
       },
-      dispose() { inner.dispose(); her.dispose(); old.dispose(); jw?.dispose(); jw = null; scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
+      dispose() { gone = true; signs?.dispose(); signs = null; inner.dispose(); her.dispose(); old.dispose(); jw?.dispose(); jw = null; scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
     };
   };
   return { QUARTERS, HERO_QUARTERS, GYEONGJU_HERO_QUARTERS, quartersOf, heroesOf, placeSteps, place: o => run(placeSteps(o)), create };

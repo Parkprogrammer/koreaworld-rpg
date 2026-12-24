@@ -36,6 +36,8 @@ const krSigns = a => (a || []).filter(s => !NO_SEOUL_SIGN.test(s?.[4] || ''));
 // [BLDG-D 92] NO_GLASS [id, lat, lon, r m]: no glass curtain-wall flag inside (gpu-a shots-1215-k Daegu Seomun: the market hall at 83 m read as a glass
 //   office tower over the stalls). The flag is a bake-time hash pick (scripts/patch-korea-buildings-overture.mjs pickRoofAndGlass), not data.
 const PRECINCT_A = 1700, PRECINCT_H = 60, THATCH_A = 260;
+// Donggung and Wolji: the two smaller pavilions on the bank are drawn by public/props/gyeongju-sites.js, not as plain blocks.
+const WOLJI_DROP = [[198429.5, 192206], [198358.7, 192098.9]];
 const NO_GLASS = [['daegu-seomun', 35.86943, 128.57991, 230], ['jeju-old', ...JEJU_OLD]];
 const krPublic = k => k && new Proxy(k, { get: (t, p) => p === 'buildChunk' ? (...a) => Promise.resolve(t.buildChunk(...a)).then(r => (r && Array.isArray(r.signs) ? { ...r, signs: krSigns(r.signs) } : r)) : t[p] });
 
@@ -389,12 +391,14 @@ function folkYards(n, cell, x0, z0, cover, exs) {
 // Jecheon already has a level floor on the overview. Gwanghallu's northern
 // landing needs the approach grade even when the online DEM is unavailable.
 function terracePads(tx, tz, heights, cover, noDem, pads) {
-  for (const [x, z, q, cells, needsDem, wet = [], sand = [], level] of pads) {
+  for (const [x, z, q, cells, needsDem, wet = [], sand = [], level, paint = []] of pads) {
     if (tx !== x || tz !== z || cover[q] === 3 || (needsDem && noDem[q])) continue;
     // A site across several tiles brings one level for all: measured from a cell in each tile, their shared edge would tear open.
     const y = level ?? heights[q];
     for (const [offset, rise] of cells) if (cover[q + offset] !== 3) heights[q + offset] = y + rise * .1;
     for (const [offset, rise] of wet) if (cover[q + offset] === 3) heights[q + offset] = y + rise * .1;
+    // [offset, cover, rise]: other ground (2 grass, 3 water at its bed) where the data put a dam under a bridge or bare sand on a kept bank
+    for (const [offset, kind, rise] of paint) { cover[q + offset] = kind; if (rise !== undefined) heights[q + offset] = y + rise * .1; }
     for (const [offset, rise] of sand) { cover[q + offset] = 8; heights[q + offset] = y + rise * .1; }
   }
 }
@@ -1862,7 +1866,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // [BLDG-A] V90 gpu-a shots-1215-j Busan Hwangnyeongsan: a 36.5 m commercial box (glass by the procedural rule) stood by the summit
     //   broadcast masts with the slope cutting its walls; Mokpo Yudalsan gazebos were plain boxes. A box holding a drop point is left out;
     //   a box whose middle is within r m of a mast and taller than h becomes an h m equipment house (kind 4, not glass, estimated height)
-    const mdp = MOUNTAIN_DROP.filter(([x, z]) => x > cx0 - 60 && x < cx1 + 60 && z > cz0 - 60 && z < cz1 + 60), mlw = MOUNTAIN_LOWER.filter(([x, z, r]) => x + r > cx0 && x - r < cx1 && z + r > cz0 && z - r < cz1);
+    const mdp = [...MOUNTAIN_DROP, ...WOLJI_DROP].filter(([x, z]) => x > cx0 - 60 && x < cx1 + 60 && z > cz0 - 60 && z < cz1 + 60), mlw = MOUNTAIN_LOWER.filter(([x, z, r]) => x + r > cx0 && x - r < cx1 && z + r > cz0 && z - r < cz1);
     if (mdp.length || mlw.length) for (let i = bCands.length; i--;) {
       const b = bCands[i], P = b.pts; let mx = 0, mz = 0;
       for (let k = 0; k < P.length; k += 2) { mx += P[k]; mz += P[k + 1]; }

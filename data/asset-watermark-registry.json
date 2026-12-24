@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3076,
-  "layer2Assets": 2971,
+  "totalAssets": 3075,
+  "layer2Assets": 2970,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -7687,17 +7687,17 @@
     {
       "path": "models/heroes/bulguksa-court.glb",
       "watermarkId": "models/heroes/bulguksa-court.glb",
-      "sha256": "27616df35800b7c450a40ed93549cf5bce91f40bf5dcf4e98661abce0a643fe0",
-      "bytes": 1313656,
+      "sha256": "4856c6222fda1ecacb77d5758a018cd3cbb7abfe4a05da639da0d2d97670d0f7",
+      "bytes": 3139944,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 1370,
-      "matchedBits": 1370,
-      "matchRate": 1,
-      "zScore": 37.0135,
-      "tris": 17500
+      "geomBits": 3570,
+      "matchedBits": 3546,
+      "matchRate": 0.993277,
+      "zScore": 58.9461,
+      "tris": 36254
     },
     {
       "path": "models/heroes/bundang-1784.glb",
@@ -27327,8 +27327,8 @@
     {
       "path": "models/heroes/gyeongju-cheomseongdae.glb",
       "watermarkId": "models/heroes/gyeongju-cheomseongdae.glb",
-      "sha256": "4dae5178b21224b8f7a65e5f05c0d6cc1326d1713afb682470d199334280074c",
-      "bytes": 298852,
+      "sha256": "8fc628e5f0c8c981f84710405bdf911938bfd9bb31945dcb16cc0a9a158f04e9",
+      "bytes": 298792,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
@@ -27342,17 +27342,31 @@
     {
       "path": "models/heroes/gyeongju-daereungwon-cheonmachong.glb",
       "watermarkId": "models/heroes/gyeongju-daereungwon-cheonmachong.glb",
-      "sha256": "72f741b3f48c048656b5f40bee87cfb575ff169f17dbe21e2397c8b643dc53e2",
-      "bytes": 73380,
+      "sha256": "cb9784881142c9069b26befaf9bfb702e759a43780bd0b063bf0da94739fcc09",
+      "bytes": 39736,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1446,
-      "matchedBits": 1446,
+      "geomBits": 1406,
+      "matchedBits": 1406,
       "matchRate": 1,
-      "zScore": 38.0263,
-      "tris": 2006
+      "zScore": 37.4967,
+      "tris": 973,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00048828125,
+            0.00048828125,
+            0.00048828125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/gyeongju-donggung-wolji.glb",

@@ -34,4 +34,13 @@ const { kx, kz } = JSON.parse(readFileSync('public/chunks/manifest.json')).origi
 near((site(court.id).lon - site(temple).lon) * kx, 72.738, .03);
 near((site(temple).lat - site(court.id).lat) * kz, -6.8, .03);
 near(world.landmarkDemY[court.id] + floor - world.landmarkDemY[temple], 4.55);
+
+// Front terrace: gate level, landing level, blocked cheeks and a yard low enough to show both flights
+const { solids, STAIRS, YARD } = await import('../scripts/lib/bulguksa-terrace.mjs');
+const hall = read('landmarks-meta').meta.find(v => v.id === temple), want = solids({ y0: world.landmarkDemY[temple] });
+for (const kind of ['coll', 'plat']) for (const part of want[kind]) assert.ok(hall[kind].some(v => JSON.stringify(v) === JSON.stringify(part)), kind + ' out of step with the model, rerun solids()');
+near(STAIRS[0].top - STAIRS[0].mid + STAIRS[0].mid - STAIRS[0].yard, 6.65, .4);
+let foot = Infinity;
+for (let i = 0; i < points.getCount(); i++) { const [x, y, z] = points.getElement(i, []); if (Math.abs(x) < 2 && z > 33.5) foot = Math.min(foot, y); }
+assert.ok(foot + world.landmarkDemY[court.id] < YARD.east, 'the lower flight must reach the yard');
 console.log('[PASS] Bulguksa court placement, tower heights, collision and night material');
