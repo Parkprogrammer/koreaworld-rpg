@@ -325,7 +325,8 @@ const owners = [
   [/^public\/(?:lib\/come-back|app-ext\/speed-card)\.js$/, ['webgpu-guard']],
   [/^(?:src\/webgpu\/(?:effects\/weather|light\/motion|pipeline|renderer|three)\.js|public\/app-ext\/precip\.js|tests\/webgpu\/pipeline\.html)$/, ['webgpu-weather']],
   [/^(?:src\/webgpu\/(?:light\/|pipeline\.js|renderer\.js|three\.js)|tests\/webgpu\/lamps\.html$|scripts\/vite-webgpu\.mjs$)/, ['webgpu-lamps']],
-  [/^(?:scripts\/build-bank-heights\.mjs|public\/structs\/(?:pavement|bank-heights)\.js)$/, ['road-banks']],
+  // Any terrain tile can lift a stream bank above a road. The table is made again before the tests (lib/bank-heights-fresh.mjs).
+  [/^(?:scripts\/(?:build-bank-heights|lib\/(?:bank-heights-fresh|displayed-ground))\.mjs|public\/(?:structs\/(?:pavement|bank-heights)\.js|chunks\/height_-?\d+_-?\d+\.bin|data\/han-river\.json))$/, ['road-banks']],
   [/^(?:src\/chunk-worker\.js|public\/structs\/(?:pavement|bank-paths|road-structs)\.js|public\/data\/han-river\.json)$/, ['bank-paths']],
   [/^(?:scripts\/resnap-street-props\.mjs|public\/models\/heroes\/[\w-]+-street\.glb)$/, ['street-props-ground']],
   [/^public\/structs\/road-structs\.js$/, ['worker-tree-clearance']],
@@ -807,7 +808,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   // Child simulations inherit the scope. Direct file runs remain exhaustive.
   const nightly = mode === 'nightly' || (mode === 'terrain' && base === 'nightly');
   // Tests read the built shader tables. The plan job checks out neither.
-  if (mode !== 'plan') (await import('./shaders.mjs')).sync({ log: console.log });
+  if (mode !== 'plan') {
+    (await import('./shaders.mjs')).sync({ log: console.log });
+    if (process.env.CI) (await import('./lib/bank-heights-fresh.mjs')).freshBankHeights();
+  }
   process.env.KOOP_TEST_SCOPE = mode === 'related' ? 'pr' : nightly ? 'nightly' : 'full';
   if (mode === 'full' || mode === 'nightly') {
     const entries = executionPlan(suite, base === '--hosted');
