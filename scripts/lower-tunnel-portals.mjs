@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { decodeChunk, encodeChunk } from '../src/chunk-format.js';
+import { decodeChunk, encodeChunk, RFLAG_BRIDGE } from '../src/chunk-format.js';
 import { heightAt as ground } from './bake-props.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), CHECK = process.argv.includes('--check');
@@ -62,7 +62,35 @@ for (const [name, X, Z, shift, DX, DZ] of PORTALS) {
   moved.push({ name, X, Z, x, z, ux, uz, shift, half: it.w / 20 });
   console.log(`[lower-tunnel-portals] ${name}: ${(P[0][2] / 10 - y).toFixed(1)} m lower, ${shift} m further out, opening ${(Q.length - 1) * STEP} m`);
 }
-if (!moved.length) { console.log('[lower-tunnel-portals] nothing to move'); process.exit(0); }
+
+// Ends that hang over their street: the floor stood up to 5.5 m above the ground, so the open approach ended in the air like a
+// jump ramp (Namsan Tunnel 1 above Hannam-daero). They come down to the street, unless a raised road arrives at that height.
+const near = new Map(), decks = (x, z) => {
+  const out = [];
+  for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) {
+    const k = (floor(x / 500) + a) + '_' + (floor(z / 500) + b), f = `public/chunks/c_${k}.bin`;
+    if (!near.has(k)) near.set(k, fs.existsSync(at(f)) ? decodeChunk(ab(read(f))).roads.filter(r => r.c <= 4 && r.flags & RFLAG_BRIDGE) : []);
+    out.push(...near.get(k));
+  }
+  return out;
+};
+const legD = (x, z, p, i) => { const ax = p[i - 2], az = p[i - 1], dx = p[i] - ax, dz = p[i + 1] - az, t = Math.max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return hypot(x - ax - dx * t, z - az - dz * t); };
+let lowered = 0;
+for (const it of items) if (it.t === 2) for (const back of [false, true]) {
+  const P = back ? it.P.toReversed() : it.P, [x, z, h] = P[0].map(v => v / 10), g = ground(x, z);
+  if (!(h - g > .3) || decks(x, z).some(r => { for (let i = 2; i < r.pts.length; i += 2) if (legD(x, z, r.pts, i) < 6) return true; })) continue;
+  // a short tunnel between two streets of different height climbs as steeply as it must to meet the other one
+  const far = P.at(-1), L = P.reduce((l, p, i) => i ? l + hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) / 10 : 0, 0), y = g + LIFT;
+  const rise = Math.max(GRADE, (min(far[2] / 10, ground(far[0] / 10, far[1] / 10) + LIFT) - y) / L), line = [[P[0][0], P[0][1], round(y * 10)]];
+  for (let i = 1, d = 0; i < P.length; i++) {
+    const a = P[i - 1], p = P[i], l = hypot(p[0] - a[0], p[1] - a[1]) / 10, n = d < 200 ? Math.ceil(l / 10) : 1;
+    for (let k = 1; k < n; k++) { const f = k / n, cap = (y + rise * (d + l * f)) * 10; if (cap < a[2] + (p[2] - a[2]) * f) line.push([round(a[0] + (p[0] - a[0]) * f), round(a[1] + (p[1] - a[1]) * f), round(cap)]); }
+    d += l; line.push([p[0], p[1], round(min(p[2], (y + rise * d) * 10))]);
+  }
+  it.P = back ? line.reverse() : line; lowered++;
+}
+console.log(`[lower-tunnel-portals] ${lowered} tunnel ends brought down to their street`);
+if (!moved.length && !lowered) { console.log('[lower-tunnel-portals] nothing to move'); process.exit(0); }
 {
   const nb = Buffer.alloc(8 + tail.length + items.reduce((s, q) => s + 4 + q.P.length * 10, 0)); buf.copy(nb, 0, 0, 8);
   let p = 8;
