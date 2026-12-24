@@ -39,13 +39,23 @@ function api(path, ...args) {
   }
 }
 
+// A push and a label in the same second start two runs, and one cancels the other. The one that goes on decides.
+function deciding(runs) {
+  const full = runs.filter(r => r.conclusion !== 'skipped' && !/^Quick, /.test(r.display_title));
+  return full.find(r => r.conclusion === 'success') || full.find(r => r.status !== 'completed') || full.find(r => r.conclusion !== 'cancelled') || full[0];
+}
+
+// The runs of a PR, with the one that only waits for a runner to sum up its jobs already answered (see settled below).
+export function answered(runs, jobsOf) {
+  const run = deciding(runs), early = run && run.status !== 'completed' && settled(jobsOf(run.id));
+  return early ? runs.map(r => r === run ? { ...r, status: 'completed', conclusion: early } : r) : runs;
+}
+
 // May this PR board now? { go }, { wait: reason } or { out: reason }. `runs` are its CI runs on this commit, newest first.
 export function admit(pr, runs, labelled) {
   if (pr.draft) return { wait: 'draft' };
   if (pr.base.ref !== 'main') return { out: 'The PR does not target main.' };
-  const full = runs.filter(r => r.conclusion !== 'skipped' && !/^Quick, /.test(r.display_title));
-  // A push and a label in the same second start two runs, and one cancels the other. The one that goes on decides.
-  const run = full.find(r => r.conclusion === 'success') || full.find(r => r.status !== 'completed') || full.find(r => r.conclusion !== 'cancelled') || full[0];
+  const run = deciding(runs);
   // GitHub starts no checks for a PR that conflicts with main, so waiting for them would never end.
   if (!run && pr.mergeable === false) return { out: 'It conflicts with `main`, so its checks cannot start. Run `node scripts/merge-main.mjs` on the branch and push.' };
   if (!run || run.status !== 'completed') return { wait: 'its own full check is not finished' };
@@ -253,7 +263,8 @@ function labelled() {
   }
 }
 
-// One request lists up to 100 PRs. The token may make 1,000 requests an hour, and a commit that passed stays passed.
+// One request lists up to 100 PRs, and one the newest runs of all of them. The token may make 1,000 requests an hour, and a commit
+// that passed stays passed.
 const passedOnce = new Set();
 function waiting() {
   const found = [];
@@ -262,10 +273,15 @@ function waiting() {
     found.push(...list.filter(pr => pr.labels.some(l => l.name === label)));
     if (list.length < 100) break;
   }
+  const newest = api('actions/workflows/ci.yml/runs?event=pull_request&per_page=100').workflow_runs;
   return found.map(pr => {
     const { number, head } = pr, fork = head.repo?.full_name !== pr.base.repo.full_name;
     if (!fork && passedOnce.has(head.sha) && !pr.draft && pr.base.ref === 'main') return { pr, go: true };
-    const runs = api(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${head.sha}&per_page=30`).workflow_runs;
+    // Older runs of this commit matter only when none is on the way.
+    const going = deciding(newest.filter(r => r.head_sha === head.sha));
+    let runs = !fork && going && going.status !== 'completed' ? [going] :
+      api(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${head.sha}&per_page=30`).workflow_runs;
+    runs = answered(runs, id => api(`actions/runs/${id}/jobs?per_page=100`).jobs);
     const since = fork && api(`issues/${number}/events?per_page=100`).filter(e => e.event === 'labeled' && e.label.name === label).pop()?.created_at;
     // Only a single PR's answer says whether it conflicts.
     if (!runs.length) pr.mergeable = api('pulls/' + number).mergeable;

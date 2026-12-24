@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { judge, lastGood } from '../scripts/live-check.mjs';
-import { admit, assemble, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, shuttle, split, tooCostly, withdrawn, within } from '../scripts/merge-train.mjs';
+import { admit, answered, assemble, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, shuttle, split, tooCostly, withdrawn, within } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -42,6 +42,18 @@ assert.ok(admit({ ...pr, mergeable: null }, []).wait);
 }
 const stopped = { ...full, conclusion: 'cancelled' };
 assert.ok(admit(pr, [stopped, { ...full, status: 'in_progress', conclusion: null }]).wait, 'a cancelled twin decides nothing (PR 789)');
+{ // The last job of a PR's own run only reads the others. The PR does not wait for a runner to do that.
+  const job = (name, conclusion) => ({ name, status: conclusion ? 'completed' : 'queued', conclusion }), going = { ...full, id: 7, status: 'in_progress', conclusion: null };
+  const see = (...jobs) => admit(pr, answered([stopped, going, quick], id => { assert.equal(id, 7); return jobs; }));
+  const good = [job('plan', 'success'), job('build', 'success'), job('checks (tests-1)', 'success')];
+  assert.ok(see(...good, job('verify')).go);
+  assert.ok(see(...good).wait);
+  assert.ok(see(...good, job('checks (tests-2)'), job('verify')).wait);
+  assert.match(see(...good, job('checks (tests-2)', 'failure'), job('verify')).out, /failed/);
+  assert.match(see(...good, job('checks (tests-2)', 'cancelled'), job('verify')).out, /failed/);
+  const done = [{ ...full, id: 8 }, going];
+  assert.equal(answered(done, () => assert.fail('a commit that passed needs no second look')), done);
+}
 assert.match(admit(pr, [stopped, { ...full, conclusion: 'failure' }]).out, /failed/);
 const fork = { ...pr, head: { sha: 'x', repo: { full_name: 'c/b' } } };
 assert.ok(admit(fork, [run], '2026-01-01T09:00:00Z').out, 'a push after the label needs a new look');
