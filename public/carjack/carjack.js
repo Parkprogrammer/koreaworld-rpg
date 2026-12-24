@@ -415,7 +415,7 @@ export function createCarjack(g) {
   }
   function prepareDriver(j) {
     // Snapshot identity before the traffic slot is reused. No extra model on boot.
-    const uuid = driverId(j.ag), hot = pre && pre.ag === j.ag && pre.id === uuid && !pre.n.closed ? pre.n : null;
+    const uuid = j.u = driverId(j.ag), hot = pre && pre.ag === j.ag && pre.id === uuid && !pre.n.closed ? pre.n : null;
     if (pre && !hot) releaseCitizen(pre.n);
     pre = null;
     const o = hot?.o || new THREE.Group();
@@ -491,13 +491,13 @@ export function createCarjack(g) {
     return (door = { model, src, leaf: src, id: model.userData.fleetId, mode: src.userData.mode || 'swing', base: src.rotation.clone(), at: src.position.clone() });
   }
   function skinDoor() {
-    if (door?.skin === skin.m) return door;
+    if (door?.skin === skin.m && door.geo === skin.m.geometry) return door;
     hideDoor();
     const geo = skin.m.geometry, idx = geo.index, n = idx ? idx.count : geo.attributes.position.count;
-    const info = prints?.door(skin.base, n / 3);
+    const { from, tris = n / 3 } = geo.userData, info = prints?.door(skin.base, tris); // 찌그러진 외장은 삼각형이 나뉘어 있다(app-ext/car-dents.js)
     if (!info) return null;
     const [t0, tn] = info.door, at = j => (idx ? idx.getX(j) : j), body = [], leaf = [];
-    for (let j = 0; j < n; j++) (j >= t0 * 3 && j < (t0 + tn) * 3 ? leaf : body).push(at(j));
+    for (let j = 0; j < n; j++) { const t = j / 3 | 0, k = from ? from[t] : t; (k >= t0 && k < t0 + tn ? leaf : body).push(at(j)); }
     // 문짝 형상은 무늬 형상의 정점 자료를 같이 쓰고 삼각형 목록만 따로 갖는다(셰이더 분류, 신호, 색 모두 같음)
     const big = geo.attributes.position.count > 65535, I = a => new THREE.BufferAttribute(big ? new Uint32Array(a) : new Uint16Array(a), 1);
     const lg = new THREE.BufferGeometry();
@@ -508,7 +508,7 @@ export function createCarjack(g) {
     mesh.setMatrixAt(0, new THREE.Matrix4());
     if (skin.m.instanceColor) { skin.m.getColorAt(0, col); mesh.setColorAt(0, col); }
     skin.m.add(mesh);
-    const d = { skin: skin.m, mesh, idx0: idx, leaf: new THREE.Object3D(), id: skin.base, mode: info.mode, base: new THREE.Euler(...info.rot), at: new THREE.Vector3(...info.at),
+    const d = { skin: skin.m, geo, mesh, idx0: idx, leaf: new THREE.Object3D(), id: skin.base, mode: info.mode, base: new THREE.Euler(...info.rot), at: new THREE.Vector3(...info.at),
       parent: new THREE.Matrix4(), print: skin.prints?.[info.name] };
     d.leaf.position.copy(d.at); d.leaf.rotation.copy(d.base); d.leaf.updateMatrix();
     d.restInv = d.leaf.matrix.clone().invert();
@@ -553,9 +553,9 @@ export function createCarjack(g) {
       door = null;
     } else if (door.mesh) {
       // 무늬 형상의 삼각형 목록을 되돌린다. 문짝 형상은 정점 자료를 같이 쓰므로 목록만 지운다.
-      const { mesh, skin: m, idx0, print } = door, lg = mesh.geometry;
+      const { mesh, skin: m, geo, idx0, print } = door, lg = mesh.geometry;
       if (print) m.add(print);
-      mesh.removeFromParent(); m.geometry.setIndex(idx0);
+      mesh.removeFromParent(); geo.setIndex(idx0);
       for (const k in lg.attributes) lg.deleteAttribute(k);
       lg.dispose(); mesh.dispose();
       door = null;
@@ -622,7 +622,7 @@ export function createCarjack(g) {
     undress();
     F.selectVehicle(id, true); dressAs(j.ag);
     const worn = j.parked ? j.ag.parked : j.ag; // 상한 차를 빼앗으면 상한 그대로다(traffic-ext/vehicle-wear.js)
-    C.hp = worn.condition ?? 100; globalThis.__koopWear?.drop(worn);
+    C.hp = worn.condition ?? 100; C.dents = globalThis.__koopStreetDents?.of(worn) || null; C.redent?.(); globalThis.__koopWear?.drop(worn);
     if (j.parked) takeParked(j.ag.parked);
     else { j.ag.respawn = 3; j.ag.motion[2] = 0; }
     j.swapped = true; j.spec = curSpec();
@@ -821,7 +821,7 @@ export function createCarjack(g) {
     hideDoor(); limbs(person, 0, 0, 0, 0); person.rotation.set(0, j.yaw, 0); jack = null; st.seat = null;
     g.setMode('drive'); if (j.own) return;
     save.n = (save.n || 0) + 1; store();
-    toast(fmt(T.jacked, { n: save.n })); dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'jack' } })); // 플레이 기록(public/god/playlog.js)
+    toast(fmt(T.jacked, { n: save.n })); dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'jack', u: j.parked || uniformOf(j.ag) ? null : j.u } })); // 플레이 기록(public/god/playlog.js), 다시 만나 따지는 운전자(public/street/encounters.js)
     // 신고: 순찰차는 바로 ★★, 일반 차는 근처 경찰이 보거나 목격자가 신고하면 ★
     const w = tr()?.wanted;
     if (w) {
@@ -1777,7 +1777,7 @@ export function createCarjack(g) {
   // 거리 교통 생활(택시 승강장, 버스 승차, 배달 오토바이 가게 앞 정차): 같은 폴더의 번들 밖 모듈
   let street = null; import('./street-traffic.js').then(m => { street = m.createStreetTraffic(); }).catch(() => {});
   return {
-    f, board,
+    f, board, shut: hideDoor, // 외장의 형상을 바꾸기 전에 문짝을 되돌린다(app-ext/fleet.js 찌그러짐). 다음 프레임에 다시 열린다
     get busy() { return !!(jack || exitA); }, fitRider, get fp() { return fp; }, setFp, radio: radioOn, repaint, cycleNeon, get taxi() { return taxi; }, get street() { return street; }, get em() { return em; }, get stats() { return { ...save }; },
     get nearCar() { return near; }, get down() { return me; },
     nearest, pushProps, avoid, get obstacles() { return obs; },

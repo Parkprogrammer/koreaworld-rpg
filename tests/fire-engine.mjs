@@ -21,7 +21,7 @@ const dispatch = {
   call(o) {
     calls.push(o); if (refuse) { dispatch.why = refuse; return null; }
     const ag = { slot: 1, len: 8.4, wid: 2.5, active: true, motion: [0, 0, 0, 0, o.x - 4, 0, o.z - o.along, 0, 1] };
-    const r = dispatch.run = { ag, state: 'drive', left: 100, t: 0, aim() {}, release() { r.end('done'); }, cancel() { r.end('cancel'); }, end(why) { if (r.state === 'over') return; r.state = 'over'; r.why = why; o.onEnd?.(r, why); }, stop() { r.state = 'there'; o.onStop(r); } };
+    const r = dispatch.run = { ag, state: 'drive', left: 100, t: 0, plan: {}, base: { name: '신림119안전센터' }, aim() {}, release() { r.end('done'); }, cancel() { r.end('cancel'); }, end(why) { if (r.state === 'over') return; r.state = 'over'; r.why = why; o.onEnd?.(r, why); }, stop() { r.state = 'there'; o.onStop(r); } };
     return r;
   },
 };
@@ -36,7 +36,7 @@ const phase = p => () => S.crew?.phase === p;
 }
 { // 터진 차 하나와 옆 차: 신고 뒤 한 대만 와서 차례로 끈다
   const a = { id: 'a', x: 20, y: 0, z: 10, strength: 1, length: 4.6, wrecked: true }, b = { id: 'b', x: 24, y: 0, z: 14, strength: 1, length: 4.6, wrecked: true };
-  fires = [a, b]; await tick(20); assert.equal(calls.length, 0, 'not in the first second'); await until(() => calls.length); assert.equal(calls[0].kind, 'firetruck'); assert.ok(said[0].includes('119'));
+  fires = [a, b]; await tick(20); assert.equal(calls.length, 0, 'not in the first second'); await until(() => calls.length); assert.equal(calls[0].kind, 'firetruck'); await tick(2); assert.ok(said[0].includes('신림119안전센터에서'), 'says which station sent it');
   const first = calls[0].x === 20 ? a : b, second = first === a ? b : a; assert.equal(tended.get(first.id), true, 'it keeps burning until somebody comes');
   await until(phase('advance')); assert.equal(S.crew.hose.visible, true); assert.equal(alive, 3, 'three people'); assert.equal(first.strength, 1);
   await until(phase('spray')); const [n, k] = S.crew.crew, d = Math.hypot(n.x - first.x, n.z - first.z); assert.ok(d > 4 && d < 10, 'nozzle at ' + d.toFixed(1) + ' m'); assert.ok(Math.hypot(n.x - k.x, n.z - k.z) < 2.2, 'the second right behind');

@@ -5,6 +5,7 @@ import { garagePicker } from '../ui/transport.js';
 import { placeVehicle, stepOut } from './fleet-boarding.js';
 import { carLevels, lightLevel } from './fleet-light.js';
 import { thrust } from './fleet-thrust.js';
+import { addDent, dented, paintedWheels, seat, V0 } from './car-dents.js';
 import { createDrive, follow, tune, G } from './fleet-drive.js';
 import { createDriveView } from './drive-view.js';
 import { createTyreMarks } from './tyre-marks.js';
@@ -179,18 +180,20 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       }
       if (!hit) continue;
       const { nx, nz, b } = hit, closing = D3.bounce(c, spec, nx, nz, px, pz);
-      if (closing > (best?.closing || 0)) best = { closing, nx, nz, b };
+      if (closing > (best?.closing || 0)) best = { closing, nx, nz, b, x: px - nx * r, z: pz - nz * r };
     }
     return best;
   }
   st.car.onHit = (imp, nx, nz, percent) => {
     view.hit(imp); if (st.touchDrive && imp > 3) globalThis.navigator?.vibrate?.(min(140, imp * 9));
     const hp = st.car.hp ?? 100, other = st.car.struck; st.car.struck = null;
+    const at0 = nx || nz ? st.car.hitAt : 0; st.car.hitAt = null;
     damage.hit(imp, nx, nz, percent);
     if (percent == null && imp > 6 && !isAir(currentId) && currentId !== BOAT_ID) { // 앞을 세게 박으면 그쪽 앞바퀴가 휘어 차를 끈다(왼쪽 +)
       const c = st.car, sy = sin(c.yaw), cy = cos(c.yaw), ahead = -nx * sy - nz * cy, left = nz * sy - nx * cy;
       if (ahead > .2) c.bent = clamp((c.bent || 0) + (left || 1) * min(.008, (imp - 5) * .0011), -.012, .012);
     }
+    if (at0 !== 0 && imp > V0 && !st.car.wrecked && levels && FleetSpecs[currentId].kind !== 'moto') dentAt(imp, nx, nz, at0);
     if (other) wear().collide(other, percent ?? (imp < 3.5 ? 0 : (imp - 3) * 2.4), FleetSpecs[currentId].mass);
     if (isAir(currentId)) {
       const left = Math.round(st.car.hp ?? 100);
@@ -200,6 +203,32 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (imp > 6 && FleetSpecs[currentId].kind === 'moto' && st.mode === 'drive' && !st.car.raceMode)
       st.car.eject = { imp, nx, nz };
   };
+  // 맞은 자리의 차체가 눌린다(car-dents.js). h: 차 가운데에서 닿은 자리까지 x, z 와 닿은 폭의 절반 half (모르면 그쪽 면 전체)
+  let skinned = null; // 거리에서 빼앗은 차의 외장 { m, geo 원래 형상 }
+  function dentAt(imp, nx, nz, h) {
+    const c = st.car, sy = sin(c.yaw), cy = cos(c.yaw), left = (x, z) => z * sy - x * cy, ahead = (x, z) => -x * sy - z * cy;
+    const x = h?.x || 0, z = h?.z || 0;
+    if (!addDent(c.dents ||= [], FleetSpecs[currentId], imp, { x: left(x, z), z: ahead(x, z), ox: left(nx, nz), oz: ahead(nx, nz), half: h?.half ?? (abs(left(nx, nz)) > .75 ? .7 : undefined) }, levels.room)) return; // 벽을 옆으로 받으면 닿은 모서리 둘레만
+    if (!dentSkin()) levels.dent(c.dents);
+  }
+  function dentSkin() {
+    const c = st.car, m = root.children.find(o => o.isInstancedMesh && o.name.startsWith('carjack-'));
+    if (skinned && skinned.m !== m) unskin();
+    if (!m || !c.dents?.length) return false;
+    globalThis.__game?.cj?.shut?.();
+    skinned ||= { m, geo: m.geometry };
+    const list = c.dents.map(k => ({ ...k, s: null })), spec = FleetSpecs[currentId]; seat(list, skinned.geo.attributes.position, spec); // 트럭의 적재함처럼 길이가 다른 외장
+    const g = dented(THREE, skinned.geo, list, [0, 0, 0], paintedWheels(skinned.geo), { high: spec.height > 2.2, scuff: false });
+    if (g) { if (m.geometry !== skinned.geo) m.geometry.dispose(); m.geometry = g; }
+    return true;
+  }
+  st.car.redent = () => { if (st.car.dents && !dentSkin()) levels?.dent(st.car.dents); }; // 찌그러진 거리 차를 빼앗아 탔을 때(carjack.js)
+  function unskin() { if (skinned && skinned.m.geometry !== skinned.geo) skinned.geo.dispose(); skinned = null; } // 지금 형상은 carjack.js 가 버린다
+  function mend() {
+    st.car.dents = null; levels?.dent(null);
+    if (skinned?.m.parent) { globalThis.__game?.cj?.shut?.(); if (skinned.m.geometry !== skinned.geo) skinned.m.geometry.dispose(); skinned.m.geometry = skinned.geo; }
+    skinned = null;
+  }
   // 하늘에 두고 내렸거나 터진 기체는 떨어진다
   let loose = false;
   // 차가 떠 있을 때 내렸거나 터지며 튕겨 나온 차: 바퀴가 땅에 닿을 때까지 이어서 떨어진다
@@ -263,29 +292,31 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   function attach(model) {
     levels?.dispose();
     const id = currentId;
-    levels = isAir(id) || id === BOAT_ID || model.userData.ph ? null : carLevels(THREE, model, model.userData.light && FleetModels.loadLight && (() => FleetModels.loadLight(id)));
+    levels = isAir(id) || id === BOAT_ID || model.userData.ph ? null : carLevels(THREE, model, model.userData.light && FleetModels.loadLight && (() => FleetModels.loadLight(id)), FleetSpecs[id]);
     model.rotation.y = PI;
     root.add(activeModel = model);
+    if (st.car.dents?.length) levels?.dent(st.car.dents);
   }
   // A phone taxi borrows the driving controls, never the parked car or its fuel.
   let parked = null;
   function boardTaxi() {
     if (parked || st.car.raceMode || st.car.raceLock) return false;
-    const { pos, yaw, hp, wrecked, ev, vid, bent } = st.car;
-    parked = { id: currentId, pos: pos.clone(), yaw, hp, wrecked, ev, vid, bent, sirenOn };
+    const { pos, yaw, hp, wrecked, ev, vid, bent, dents } = st.car;
+    parked = { id: currentId, pos: pos.clone(), yaw, hp, wrecked, ev, vid, bent, dents, sirenOn };
     sirenOn = false;
     selectVehicle('sedan_mid', true);
     return true;
   }
   function returnTaxi() {
     if (!parked) return;
-    const { id, pos, yaw, hp, wrecked, ev, vid, bent } = parked;
+    const { id, pos, yaw, hp, wrecked, ev, vid, bent, dents } = parked;
     sirenOn = parked.sirenOn;
     parked = null;
     st.car.pos.copy(pos);
     st.car.yaw = yaw;
     selectVehicle(id, true);
-    Object.assign(st.car, { hp, wrecked, ev, vid, bent, ai: null, onTakeover: null });
+    Object.assign(st.car, { hp, wrecked, ev, vid, bent, dents, ai: null, onTakeover: null });
+    if (dents) levels?.dent(dents);
   }
   function selectVehicle(id, silent = false) {
     // 옛 실제 차명 id(테스트,저장 호환)는 data ui.fltA로 새 일반 id로 바꾼다
@@ -298,7 +329,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     clearView();
     st.airPilot=null;
     damage.restore();
-    currentId = id;
+    currentId = id; st.car.dents = null; unskin();
     st.car.agl = null; st.car.power = 0; // 새 기체의 계기에 앞 기체 값이 남지 않게
     if (activeModel) { root.remove(activeModel); disposeObject3D(activeModel); }
     if (id !== BOAT_ID) { landId = id; boats.sack(); boats.solid(st.car, false); boats.show(st.car.pos, false); if (berth != null) { ports()?.free(berth); berth = null; } }
@@ -489,7 +520,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       if ((c._bs = (c._bs || 0) + dt) > 5) { c._bs = 0; battSaveBy(currentId, c.batt); } }
     { const gk = fuelOn ? 1 : evOn ? 2 : 0; if (!ai && ((c._fg = (c._fg || 0) + dt) > .5 || c._fgOn !== gk)) { c._fg = 0; c._fgOn = gk; fuelGauge(gk > 0, evOn ? c.batt : c.fuel, evOn ? c.cap : c.tank, undefined, evOn ? '🔋' : '⛽'); } }
     const hit = walls(c, spec);
-    if (hit) { if (hit.closing > 3) onToast?.(FT[6]); c.struck = hit.b; c.onHit(hit.closing, -hit.nx, -hit.nz); }
+    if (hit) { if (hit.closing > 3) onToast?.(FT[6]); c.struck = hit.b; c.hitAt = hit; c.onHit(hit.closing, -hit.nx, -hit.nz); }
     const hd = c.yaw - (c.drift || 0) * .58, mx = -sin(hd), mz = -cos(hd);
     if (c.pos.y + 1.45 > (coll?.roadCeilAt ? coll.roadCeilAt(c.pos.x, c.pos.z, c.pos.y, c.pos.y + 1.45) : Infinity)) { c.pos.x = ox; c.pos.z = oz; c.speed *= -.25; }
     clampWorld(c.pos);
@@ -551,6 +582,8 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (parked && st.mode !== 'drive') returnTaxi();
     fleetBrake.value = 0;
     updateLamps(); damage.update(dt); wear().tick(dt); marks.update(dt);
+    if (st.car.dents && (st.car.hp ?? 100) >= 100) mend(); // 정비소에서 고쳤다
+    if (skinned && !skinned.m.parent) { unskin(); levels?.dent(st.car.dents); } // 외장을 벗으면 안쪽 차가 같은 상처로 보인다
     if (levels) { // 1.2 km 밖의 차는 아래에서 그리지 않으므로 받지도 않는다
       sun ||= scene.children.find(o => o.isDirectionalLight);
       const cam = globalThis.__game?.camera, far = cam ? cam.position.distanceTo(st.car.pos) : 0;

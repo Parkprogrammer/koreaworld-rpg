@@ -146,6 +146,14 @@ const crowns = root.children[0], close = scene.getObjectByName('street-tree-gink
 assert.ok(crowns.geometry.attributes.aNear.array.every(v => v === 1), 'pooled trees with a detailed twin can fold away');
 // The shadow is drawn from the wood only: the sprays come after it in the index.
 assert.ok(close.castShadow && close.customDepthMaterial);
+{
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader };
+  close.customDepthMaterial.onBeforeCompile(shader);
+  assert.equal(close.customDepthMaterial.customProgramCacheKey(), 'street-tree-shadow');
+  assert.equal(shader.uniforms.uWoodRadius.value, Number((.022 / trees.heads.find(h => h.name === 'gink').high).toFixed(6)));
+  assert.ok(shader.vertexShader.includes('uniform float uWoodRadius;') && shader.vertexShader.includes('transformed+=normal*uWoodRadius;'));
+  assert.ok(!shader.fragmentShader.includes('#include <map_fragment>') && !shader.fragmentShader.includes('#include <alphatest_fragment>'));
+}
 close.onBeforeShadow(); const cast = close.geometry.drawRange.count; close.onAfterShadow();
 assert.ok(cast > 0 && cast < close.geometry.index.count && close.geometry.drawRange.count === Infinity);
 assert.ok(close.geometry.index.array.subarray(0, cast).every(i => close.geometry.attributes.aBark.array[i]));

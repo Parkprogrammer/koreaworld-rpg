@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from 'three';
 import { lampShade, nearLamps, light, casts, lit, tall, PER, QUADS, WALKERS, CARS, NEAR, FLOOR, DARK, MIN_SHARE, MIN_LIGHT, MAX_LEN, CAR_LEN, REACH, MOVE, JOINTS, LIMBS, LEG, CROWN, PALM, ROW } from '../public/npc/lamp-shade.js';
-import { glowSources, falloff } from '../public/app-ext/street-glow.js';
+import { ALLEY, glowSources, falloff } from '../public/app-ext/street-glow.js';
 import { footShade } from '../public/npc/foot-shade.js';
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -42,9 +42,9 @@ lights.lamps = [lamp(10, 0), lamp(0, 0), lamp(3, 40)];
 assert.equal(nearLamps(lights, 3, 0, L), 3); assert.deepEqual([L[0], L[6], L[12]], [0, 10, 3], 'nearest first');
 assert.equal(casts(L, 3, 3, 0, 0, 1.7, FLOOR[0], out), PER);
 near(out[0], 1); near(out[2], 3); near(out[5], -1); near(out[7], 7); assert.ok(out[3] < out[8] && out[4] > out[9] && out[4] + out[9] < 1);
-// a low alley light: weaker, and the same walker throws a longer shadow under it
+// a low alley light: as bright at its foot as a mast (ALLEY), and the same walker throws a longer shadow under it
 lights.lamps = []; lights.lowLamps = [[alley(0, 0)], []];
-assert.equal(nearLamps(lights, 3, 0, L), 1); near(L[1], 5.2); near(L[3], .3 * 1.3); near(L[5], 5.2 * 3.2);
+assert.equal(nearLamps(lights, 3, 0, L), 1); near(L[1], 5.2); near(L[3], .3 * ALLEY); near(L[5], 5.2 * 3.2);
 assert.equal(casts(L, 1, 3, 0, 0, 1.7, FLOOR[0], out), 1); near(out[3], 1.7 * 3 / (5.2 - 1.7));
 // the list keeps the nearest NEAR and nothing past REACH
 lights.lowLamps = [[], []]; lights.lamps = Array.from({ length: 80 }, (_, i) => lamp(i * 2, 0)).concat(lamp(REACH + 5, 0));

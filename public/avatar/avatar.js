@@ -739,7 +739,12 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     if (!player?.body || !fit || !canvas.width || !renderer?.getContext) return;
     if (portraitProfile !== p || portrait?.width !== canvas.width || portrait?.height !== canvas.height) {
       await warm(THREE, renderer, player.body); if (p !== prof) return realPhoto(canvas, renderer);
-      portrait = await fit.still(player.body, () => photograph(THREE, renderer, player.body, canvas, { view: 'id', background: 0xbad0df })); portraitProfile = p;
+      const game = globalThis.__game;
+      const take = () => p === prof && player?.body && fit.still(player.body, () => photograph(THREE, renderer, player.body, canvas, { view: 'id', background: 0xbad0df }));
+      const image = await (game?.renderer === renderer && game.takePortrait ? game.takePortrait(take) : take());
+      if (p !== prof) return realPhoto(canvas, renderer);
+      if (!image) return;
+      portrait = image; portraitProfile = p;
     } else canvas.getContext('2d')?.putImageData(portrait, 0, 0);
     if (portrait) canvas.hidden = false;
   }
