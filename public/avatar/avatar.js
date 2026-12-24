@@ -1067,13 +1067,22 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     } catch (e) { if (gen === lGen) { status = act ? 'ready' : 'error'; console.warn(e); } return false; }
   }
 
-  let firstLook;
-  const ensureReady = () => (readyP ||= (async () => {
+  let firstLook, listP;
+  const partList = () => (listP ||= (async () => {
     const res = await fetch(resA(MPATH)); if (!res.ok) throw Error(res.status);
     const m = await res.json(); clipN = { ...clipN, ...m.clips };
     for (const [id, b] of Object.entries(m.bodies || {})) bodies.set(id, { id, ...b, url: resA(ADIR + b.anims) });
     for (const p of m.parts || []) if (p.id && p.file && PARTS.includes(p.slot)) { if (!parts.has(p.id)) order.push(p.id); parts.set(p.id, { ...p, url: resA(ADIR + p.file) }); }
     for (const p of m.presets || []) if (p.id) presets.set(p.id, p);
+  })().catch(e => { listP = null; throw e; }));
+  // The files of one look, kept for apply() later. Nothing is built or worn (npc-spawn.js, behind the start screen).
+  async function preload(raw) {
+    await partList();
+    const p = normalize(raw), h = hairIdOf(p), lite = plainView();
+    await Promise.all([fGltf(bodies.get(p.body).url), h ? partGltf(hairSource(h), lite) : null, ...PARTS.map(s => partGltf(p[s], lite))]);
+  }
+  const ensureReady = () => (readyP ||= (async () => {
+    await partList();
     // 저장된 코디가 안 입혀지면(부품 받기 실패, 깨진 저장값) 기본 코디로, 그것도 안 되면 실패로 보고 잠시 뒤 다시 시도
     const month = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1;
     const first = collection[month >= 5 && month <= 9 ? 2 : 0];
@@ -2064,7 +2073,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     get parts() { return order.map(id => { const p = parts.get(id); return { id, body: p.body, slot: p.slot, label: lbl(p) }; }); },
     get clip() { return player?.body ? pClip : act?.cl || null; },
     setShadowCast(v) { shCast = !!v; player?.shadow(shCast); for (const x of act?.pc || []) x.m.castShadow = shCast; },
-    ensureReady, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, get realistic() { return newPeople(); }, gesture: name => player?.body?.acts.start(name), set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
+    ensureReady, preload, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, get realistic() { return newPeople(); }, gesture: name => player?.body?.acts.start(name), set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
     dispose() {
       if (D) closeW(true);
       keepPeople(); player?.dispose(); dispInst(act); act = null;
