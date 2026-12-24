@@ -600,16 +600,17 @@ def short_cut(flow, top, level, side=.024, nape=.008, edge_flow=None, n=900, off
         soft_line(LINE_M, edge_flow, 1900, edge_len, inset=-1.2, gather=0, w=.0022, stray=.2) if edge_flow else baby(420, LINE_M, .014), *([] if edge_flow else [soft_line(LINE_M, down, 900, .017, gather=0, w=.0022)]), neck(700, max(side - .014, 0)), stray(flow, top, 26, level, off * 1.1), *more])
 
 
-def taper(flow, top=.036, side=.017, nape=.008, front=None, n=1.0, line=LINE_M, high=62, thin=None, wild=.10, **style):
+def taper(flow, top=.036, side=.017, nape=.008, front=None, n=1.0, line=LINE_M, high=62, thin=None, wild=.10, part=None, seg=3, body=1., **style):
     """A cut with scissors over a comb: the hair gets longer without a step, from millimetres at the nape and the ears to `top`
     on the crown, and stands off the skull by a share of its length. So there is no edge where long hair hangs over clipped sides.
-    front: length over the forehead. high: elevation where the full length is reached. thin: share of the hair left, by azimuth and elevation."""
+    front: length over the forehead. high: elevation where the full length is reached. thin: share of the hair left, by azimuth and elevation.
+    part: where a parting runs (x); the hair beside it is close and fine, so that the scalp shows as a line. seg: bends along the long hair. body: how far hair stands off the head."""
     front = top if front is None else front
     def size(az, el):
         round_ = np.interp(el, [-38, -12, 12, 34, high], [nape, (nape + side) / 2, side, side + (top - side) * .45, top]); k = smooth(-abs(az), -66, -36)
         return round_ * (1 - k) + (front + (top - front) * smooth(el, 30, high)) * k
     def way(q, az, el):                      # the way of the cut on top turns little by little into straight down at the sides and the back
-        d = unit(q); k = np.maximum(smooth(d[:, 1], .30, .92), smooth(d[:, 2], .15, .62) * smooth(d[:, 1], .05, .45))[:, None]
+        d = unit(q); k = np.maximum(smooth(d[:, 1], .30, .92 if part is None else .62), smooth(d[:, 2], .15, .62) * smooth(d[:, 1], .05, .45))[:, None]
         return unit(unit(flow(q, az, el)) * k + unit(np.stack([d[:, 0] * .5, -np.ones(len(q)), -.22 + .5 * np.minimum(d[:, 2], 0)], 1)) * (1 - k))
     chance = lambda d: np.modf(abs(np.sin(d @ [57.3, 181.9, 233.7]) * 43758.5))[0]; share = lambda az, el: 1 if thin is None else thin(az, el); ear = lambda az, el: (abs(az) > 74) & (abs(az) < 104) & (el < 0)
     full = lambda az, el, d: ~ear(az, el) & (chance(d) < share(az, el) * (.35 + .65 * smooth(el - np.interp(abs(az), *line), -1, 9)))
@@ -618,11 +619,12 @@ def taper(flow, top=.036, side=.017, nape=.008, front=None, n=1.0, line=LINE_M, 
     top_ = lambda k: lambda az, el, d: (el > 24) & k(az, el, d)
     crown = lambda az, el, d: (d @ unit(CROWN + [0, .03, 0]) > .80) & (chance(d) < share(az, el))
     return dict(line='m', fade=True, **style, layers=[
-        {**lay, **dict(n=int(850 * n), off=lambda az, el: .0010 + .10 * size(az, el), lift=.25, w=.0110, cols=(0, 4), depth=.80, tip=.012, where=top_(edge))},
-        {**lay, **dict(n=int(850 * n), off=lambda az, el: .0016 + .17 * size(az, el), lift=.4, w=.0080, cols=(1, 6), depth=.95, tip=.016, where=top_(edge))},
-        {**lay, **dict(n=int(900 * n), off=lambda az, el: .0020 + .23 * size(az, el), lift=.55, w=.0046, cols=(3, 8), tip=.02, soft=.4, where=top_(full))},
-        {**lay, **dict(n=int(2300 * n), off=lambda az, el: .0010 + .14 * size(az, el), lift=.3, w=.0100, cols=(0, 6), depth=.92, tip=.007, seg=2, soft=.4, stray=wild * 1.1, where=lambda az, el, d: (el < 30) & (abs(az) > 42) & full(az, el, d))},
-        {**lay, **dict(n=int(620 * n), len=lambda az, el: .75 * size(az, el), off=lambda az, el: .0012 + .12 * size(az, el), stray=.6, w=.0125, cols=(0, 4), depth=.9, tip=.012, seg=2, where=crown)},          # the whorl: hair starts every way there, and none of it may leave a hole
+        {**lay, **dict(n=int(850 * n), off=lambda az, el: .0010 + .10 * body * size(az, el), lift=.25, w=.0110, cols=(0, 4), depth=.80, tip=.012, seg=seg, where=top_(edge))},
+        {**lay, **dict(n=int(850 * n), off=lambda az, el: .0016 + .17 * body * size(az, el), lift=.4, w=.0080, cols=(1, 6), depth=.95, tip=.016, seg=seg, where=top_(edge))},
+        {**lay, **dict(n=int(900 * n), off=lambda az, el: .0020 + .23 * body * size(az, el), lift=.55, w=.0046, cols=(3, 8), tip=.02, soft=.4, seg=seg, where=top_(full))},
+        *([] if part is None else [{**lay, **dict(n=int(900 * n), off=lambda az, el: .0012 + .16 * body * size(az, el), lift=.3, w=.0060, cols=(2, 7), tip=.02, soft=.4, seg=seg, stray=wild * .6, where=near_part(part, .022))}]),
+        {**lay, **dict(n=int(2300 * n), off=lambda az, el: .0010 + .14 * body * size(az, el), lift=.3, w=.0100, cols=(0, 6), depth=.92, tip=.007, seg=2, soft=.4, stray=wild * 1.1, where=lambda az, el, d: (el < 30) & (abs(az) > 42) & full(az, el, d))},
+        {**lay, **dict(n=int(620 * n), len=lambda az, el: np.minimum(.75 * size(az, el), .036), off=lambda az, el: .0012 + .12 * size(az, el), stray=.6, w=.0125, cols=(0, 4), depth=.9, tip=.012, seg=2, where=crown)},          # the whorl: hair starts every way there, and none of it may leave a hole
         soft_line(line, way, 1500, front * .6, inset=-1.4, gather=0, w=.0021, stray=.18), neck(420, max(side - .010, .001)),
         dict(n=26, len=lambda az, el: size(az, el) * 1.25, flow=way, off=lambda az, el: .003 + .3 * size(az, el), lift=.7, stray=.3, w=.003, cols=(7, 8), tip=.03, seg=4, taper=.6, gather=0, inset=6, late=.5)])
 
@@ -725,7 +727,7 @@ def styles():
         'shag': short_cut(parted(.012, .55, .1), lambda az, el: .19 + .02 * smooth(abs(az), 95, 140), by_side(.020, -.030, -.110), n=900, off=.020, side=.040, edge=14, seg=10, volume=(.55, .2, -.72, .004, .45, .55, .4), top_more=dict(hug=.3, gather=.5, lock=13, by_lock=.1, wave=(.0045, .085, .6), waveFrom=(.03, .09), loose=5, ragged=.022, taper=.55, tip=.075, turn=-.012, turnFrom=.05), more=[fringe(110, w=.0045, cols=(5, 8), low=.018), mane(420), mane(200, off=.013, w=.0055, cols=(4, 8))]),
         'part-perm': short_cut(parted(-.026, .75, .05), .155, by_side(.012, -.008, -.072), n=930, off=.019, side=.022, seg=12, top_more=dict(wave=(.0060, .085, .6), waveFrom=(.02, .06), loose=8, calm=2, gather=.42, lock=11, by_lock=.08, thin=.85, taper=.5, tip=.06, tilt=.03), more=[fringe(240, w=.0045, cols=(5, 8), low=.016, sweep=.3, wave=(.0040, .07, .6), waveFrom=(.02, .06), loose=8), ends(200, .012, .35, len=.075)]),
         'ivy': short_cut(lambda q, az, el: np.stack([q[:, 0] * 3 + .55, np.full(len(q), .12), np.full(len(q), -.55)], 1), lambda az, el: .016 + .022 * smooth(el, 34, 62) * smooth(-abs(az), -120, -40), by_side(-1, .012, -.060), n=1350, off=.010, side=.012, seg=5, edge_flow=towards(.45, .35, -.6), fade=True, top_more=dict(uneven=.4, lift=.75, hug=.2, stiff=.025, grav=.1, gather=.25, tip=.025)),
-        'side-part': short_cut(sideways(-.045), .115, by_side(.045, .004, -.070), n=1000, off=.013, side=.018, edge_flow=towards(.6, .1, -.8), top_more=dict(tilt=.05, patchy=.12)),
+        'side-part': taper(sideways(-.045), top=.080, side=.022, nape=.007, front=.070, high=50, wild=.06, part=-.045, seg=6, body=.72),
         'up': short_cut(lambda q, az, el: np.stack([q[:, 0] * 4 + .25, np.full(len(q), .25), np.full(len(q), -.8)], 1), lambda az, el: .022 + .030 * smooth(el, 34, 62) * smooth(-abs(az), -120, -40), by_side(-1, .012, -.060), n=1250, off=.013, side=.014, seg=5, edge_flow=towards(.15, .5, -.7), fade=True, top_more=dict(uneven=.4, lift=.9, hug=.12, stiff=.030, grav=.1, gather=.45, tip=.03)),
         'buzz': short_cut(from_crown(.1), .012, by_side(-1, -1, -1), n=1300, side=.008, nape=.004, off=.006, seg=3, fade=True, top_more=dict(uneven=.4, lift=.9, hug=0, gather=0, tip=.012, w=.0085, cols=(4, 8))),
         'thin-top': taper(lambda q, az, el: np.stack([q[:, 0] * 5 + .35, np.full(len(q), .25), np.full(len(q), -.55)], 1), top=.038, side=.018, front=.030, hairline=LINE_R, line=LINE_R, thin=lambda az, el: 1 - .72 * smooth(el, 44, 66)),
