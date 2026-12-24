@@ -416,6 +416,7 @@ const owners = [
   [/^tools\/pc\/(?:sync\.mjs|runtime-files\.json)$/, ['pc-sync']],
   // The PC version takes its trees and the wear of its street furniture from the browser's files.
   [/^(?:tools\/pc\/(?:unreal|ue-textures|world\/(?:tree-art|wear-art))\.mjs|public\/(?:app-ext\/(?:prop-wear|rooftops)\.js|props-ext\/(?:tree-grow|street-trees|street-tree-work)\.js|models\/street-trees\.bin|textures\/(?:street_twigs|prop_wear|bark_\w+)\.webp)|src\/season\.js)$/, ['pc-tree-art']],
+  [/^(?:tools\/pc\/world\/(?:facade-finish|tile-geometry|windows)\.mjs|apps\/unreal\/(?:Source\/KOOPWorldEditor\/KoopMaterials\.h|BuildTools\/shaders\.py)|public\/props-ext\/facade-relief\.js|data\/shaders\/streamer-shaders\/wall\.0\.1\.glsl)$/, ['pc-facade']],
   [/^tools\/pc\/(?:gltf|hero-images)\.mjs$/, ['pc-source','pc-reuse']],
   [/^public\/models\/heroes\/tex\//, ['pc-source']],
   [/^scripts\/lib\/residential-shell\.mjs$/, ['daegu-zenith', 'beomeo-w', 'opera-w', 'suseong-view']],
