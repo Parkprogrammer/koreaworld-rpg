@@ -59,7 +59,8 @@ function overlap(a,b,x,z,ux,uz,order) {
     probes++;
     gap=min(gap,(ya-yb)*order);
   }
-  assert.ok(Number.isFinite(gap) && gap>=5.86,'Separation '+gap+' at '+[x,z]);
+  assert.ok(Number.isFinite(gap) && gap>=5.65, // 1.1 m of slab leaves 4.55 m, over the 4.5 m a road needs
+   'Separation '+gap+' at '+[x,z]);
   smallest=min(smallest,gap);
 }
 
@@ -115,7 +116,7 @@ for (const id of [3,4,5,17]) {
     }
   }
 }
-assert.equal(openings,7);
+assert.equal(openings,10); // seven fitted by hand, three from src/han-exits.js
 
 // Seongsu: two approaches at each end and four riverside slips meet the deck.
 {
