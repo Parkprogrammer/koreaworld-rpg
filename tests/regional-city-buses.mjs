@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { osmTile } from './helpers/osm-stops.mjs';
 import * as THREE from 'three';
 import { CHUNK_SIZE, decodeChunk } from '../src/chunk-format.js';
 import { createKoreaStreamer } from '../src/korea-stream.js';
@@ -56,6 +57,7 @@ const ROOT = process.cwd();
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')), O = manifest.origin;
 globalThis.fetch = async url => {
   const s = String(url).replace(/^\.?\//, ''), fp = path.join(ROOT, 'public', s);
+  if (s.startsWith('bus/')) return { ok: false, status: 404 }; // 실제 노선 자료가 없는 곳의 추정 노선을 본다 (실제 노선은 tests/bus-service.mjs)
   if (!s.includes('://') && fs.existsSync(fp)) { const b = fs.readFileSync(fp); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
   return { ok: false, status: 404 };
 };
@@ -88,10 +90,9 @@ globalThis.__game = { env: { tod: 'noon' }, weekday: 3 }; // a Wednesday: the we
 const st = { pos: new THREE.Vector3(0, 0, 0), mode: 'walk', yaw: 0, vy: 0, onGround: true };
 // regional stops as public/props-ext/korea-stops.js hands them over (scene.userData.xs within 1.5 km, real public/korea/bs_*.json tiles)
 const scene = new THREE.Scene(), xs = [];
-for (const f of fs.readdirSync(path.join(ROOT, 'public/korea')).filter(f => /^bs_-?\d+_-?\d+\.json$/.test(f))) {
-  const [gx, gz] = f.slice(3, -5).split('_').map(Number);
-  if (Math.abs(gx * 16000 + 8000 - X) > 10000 || Math.abs(gz * 16000 + 8000 - Z) > 10000) continue;
-  for (const s of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/korea', f), 'utf8'))) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(x - X, z - Z) < 1500) xs.push({ name: s[4], x, z, tx: s[2] / 1000, tz: s[3] / 1000, ref: s[5], routes: s[6] }); }
+// 노선 자료가 있는 도시는 정류장 타일도 그 노선에 맞춰져 있다. 추정 노선은 OSM 정류장만 있던 때의 자료로 본다
+for (let gx = Math.floor((X - 1500) / 16000); gx <= Math.floor((X + 1500) / 16000); gx++) for (let gz = Math.floor((Z - 1500) / 16000); gz <= Math.floor((Z + 1500) / 16000); gz++) {
+  for (const s of osmTile(`korea/bs_${gx}_${gz}.json`)) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(x - X, z - Z) < 1500) xs.push({ name: s[4], x, z, tx: s[2] / 1000, tz: s[3] / 1000, ref: s[5], routes: s[6] }); }
 }
 const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
 await T.readySignals;

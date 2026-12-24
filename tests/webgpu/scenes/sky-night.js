@@ -66,7 +66,7 @@ async function lightPools(T, gl) {
   const uGlow = val(1), uTrace = val(1), uPool = val(1), plane = () => new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), blend = { transparent: true, depthWrite: false, blending: T.AdditiveBlending };
   const tail = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', src = await (await fetch('/src/props/streetlights.js')).text();
   const body = f => `uniform float uGlow;uniform vec3 uColor;varying vec2 vP;varying vec3 vW;void main(){${f}${tail}`;
-  const trace = src.match(/replace\('#include <tonemapping_fragment>', (?:\/\* glsl \*\/ )?`([\s\S]*?)`\)/)[1];
+  const trace = src.match(/replace\('#include <tonemapping_fragment>',\s*(?:\/\*.*?\*\/\s*)*`([\s\S]*?)`\)/)[1];
   const place = (geometry, m) => { const im = new T.InstancedMesh(geometry, m, 9), o = new T.Object3D(); for (let i = 0; i < 9; i++) { o.position.set((i % 3 - 1) * 9, 0, (i / 3 | 0) * -14); o.scale.set(5, 1 - i * .06, 6); o.rotation.y = i * .3; o.updateMatrix(); im.setMatrixAt(i, o.matrix); } im.frustumCulled = false; return im; };
   // Same edits as createStreetlights makes on its pool material.
   const lampVert = TM.lampVert.replace('void main(){', 'varying float vK;void main(){vK=1.;').replace('p=instanceMatrix*p;', 'p=instanceMatrix*p;vK=length(instanceMatrix[1].xyz);');

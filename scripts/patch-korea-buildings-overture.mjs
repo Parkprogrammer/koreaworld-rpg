@@ -201,7 +201,7 @@ export function decodeSlotRecords(u8, o0, o1, tx, tz) {
   }
   return { recs, tail: u8.subarray(o, o1) };
 }
-function encodePolyRecord(hdr, h8, pts, tx, tz) {
+export function encodePolyRecord(hdr, h8, pts, tx, tz) {
   const nv = pts.length >> 1, b = Buffer.alloc(4 + nv * 4), cx0 = tx * CHUNK, cz0 = tz * CHUNK;
   b.writeUInt16LE((hdr & 0xfff0) | nv, 0); b[2] = h8; b[3] = 0;
   for (let i = 0; i < nv; i++) { b.writeUInt16LE(quant(pts[i * 2], cx0), 4 + i * 4); b.writeUInt16LE(quant(pts[i * 2 + 1], cz0), 6 + i * 4); }
