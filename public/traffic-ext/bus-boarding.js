@@ -251,7 +251,8 @@ export function createBusBoarding(c) {
       if (far < .25) { s.kind = 'in'; s.y0 = P.y; }
     } else if (s.kind === 'in') {
       const lat = onBus(bus, P.x, P.z)[0], tap = lat < IN + .3;
-      if (tap && !s.paid) { s.paid = 1; pay(bus).then(ok => { if (step === s) s.paid = ok ? 2 : 3; }, () => { s.paid = 3; }); }
+      if (tap && !s.paid) { s.paid = 1; s.at = s.t; pay(bus, () => step === s && s.paid === 1).then(ok => { if (step === s && s.paid === 1) s.paid = ok ? 2 : 3; }, () => { s.paid = 3; }); }
+      if (s.paid === 1 && s.t - s.at > 8) s.paid = 3; // the reader does not answer: step back out instead of standing in the door for good
       if (s.paid === 3) { s.kind = 'out'; s.gate = 0; s.back = true; }
       else {
         const [x, z] = doorPoint(bus, 0, tap && s.paid < 2 ? IN + .28 : IN), k = max(0, min(1, (OUT - lat) / (OUT - FLANK)));
@@ -267,7 +268,7 @@ export function createBusBoarding(c) {
     return true;
   }
   // 요금은 문 안 단말기에서 낸다(지하철 개찰구와 같은 지갑). 지갑이 아직 없으면 그냥 탄다
-  const pay = async bus => { const I = G()?.interact; return I?.busEnter ? I.busEnter(c.no(bus)) : true; };
+  const pay = async (bus, active) => { const I = G()?.interact; return I?.busEnter ? I.busEnter(c.no(bus), active) : true; };
 
   /** 버스 안에서 문으로 나간다. 0 앞문, 1 뒷문. 문이 닫혀 있으면 false */
   function leave(gate = 1) {

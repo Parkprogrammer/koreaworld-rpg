@@ -367,6 +367,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     trip = { p, fare, plate, t: performance.now() + 5e3, min: Math.round(4 + dd(p) * 1.3 / 1e3 / kmh * 60) }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로, 5초 뒤 출발
   };
   const fl = mkEl('div', { id: 'ph-fl' }, D.body);
+  // The screen is black meanwhile: a file that never answers must not keep it so
+  const arrive = p => Promise.race([safeTeleport(p.x, p.z, p.name), new Promise(r => setTimeout(r, 20000))]);
   const finishTaxi = async (tp, result) => {
     const { p, fare, plate, min } = tp, left = dd(p);
     tp.live = null;
@@ -374,7 +376,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (hop) { fl.style.background = '#000'; fl.style.opacity = 1; close(); }
     try {
       if (hop) await new Promise(r => setTimeout(r, 450));
-      if (hop || (result === 'arrived' && left > 150)) await safeTeleport(p.x, p.z, p.name);
+      if (hop || (result === 'arrived' && left > 150)) await arrive(p);
       if (hop && min && G.online?.hour == null) (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(min);
       if (result !== 'exit' && nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
       msg('🚕 ' + T.taxi, result === 'exit' ? f('taxiOff', { p: plate, n: p.name, d: dist(left) }) : f('taxiDone', { p: plate, n: p.name, f: won(fare) }));
@@ -849,7 +851,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }],
     home: [() => {
       const h = sv.home, S = shops(), hd = h ? dd(h) : 0;
-      const top = h ? card(`${T.myHome} ${m(`<span>${esc(h.name)}</span>, ${dist(hd)}`)}`, btn(T.goHome, async () => { close(); fl.style.background = '#000'; fl.style.opacity = 1; await new Promise(r => setTimeout(r, 400)); await safeTeleport(h.x, h.z, h.name); fl.style.opacity = 0; }, 'g')
+      const top = h ? card(`${T.myHome} ${m(`<span>${esc(h.name)}</span>, ${dist(hd)}`)}`, btn(T.goHome, async () => { close(); fl.style.background = '#000'; fl.style.opacity = 1; await new Promise(r => setTimeout(r, 400)); try { await arrive(h); } finally { fl.style.opacity = 0; } }, 'g')
         + btn(hd < 40 ? T.rest : T.restFar, () => { const ps = ws.todPresets || [], i = (ps.findIndex(t => t.id === G.env.tod) + 1) % ps.length; G.env.applyTod(i); toast(f('rested', { t: ps.find(t => t.id === G.env.tod)?.label || '' })); refresh(); }, 'k', hd >= 40)
         + btn(T.goIn, () => { close(); G.enterHome?.(); }, 'g') + btn(T.homeNav, () => setNav(h), 'k')) : card(T.myHome, m(T.noHome));
       if (S === undefined) return top + wait;

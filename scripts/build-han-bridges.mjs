@@ -328,6 +328,12 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   if (name === '동호대교') Object.assign(decks[0], {
     D:29.3, yA:29, yB:29.1, gA:.3/40, gB:.2/28, viaductA:true, viaductB:true
   });
+  // Seongsu: both ends continue onto viaducts over the expressways. Mean A2
+  // lane heights (28.0 m south, 31.5 m crown, 30.7 m north). Full profile
+  // between the ends in src/han-geo.js.
+  if (name === '성수대교') Object.assign(decks[0], {
+    D:31.3, yA:28, yB:30.7, gA:3.3/50, gB:.6/54, viaductA:true, viaductB:true
+  });
   // Cheongdam north continues onto viaducts, not the DEM. OSM ways
   // 46709876/565664982 (layer 2) above 787102145/787102146 (layer 1).
   // Estimated rise to the two rail tile anchors at s=1026 (bases 20.3,

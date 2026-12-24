@@ -406,6 +406,7 @@ function glowTex(stops) {
 }
 function buildSpace() {
   return new Promise((res, rej) => {
+    setTimeout(res, 12000); // no answer: the sky without a map, or the flight ends on a white screen
     const img = new Image(); img.onload = () => res(img); img.onerror = () => rej(new Error('earth-land.png')); img.src = new URL('earth-land.png', import.meta.url).href;
   }).catch(() => null).then(img => {
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, innerWidth / innerHeight, .02, 4e4);
