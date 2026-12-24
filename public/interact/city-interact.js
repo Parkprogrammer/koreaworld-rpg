@@ -18,6 +18,7 @@ import { createStreetView } from './street-view.js';
 import { createLoose } from './loose.js';
 import { createHands, THINGS, GYM, spotOf } from './hands.js';
 import { createContact } from './contact.js';
+import { createVault } from './vault.js';
 export { restEv };
 export { lunarLate };
 const { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } = shopHours;
@@ -124,8 +125,8 @@ export async function createCityInteract(g) {
   const catRe = (J.byCat || []).map(([w, c, k]) => [new RegExp(w), c, k]); // 이름만으로 모를 때 간판 분류(cat)와 이름 정규식으로 가게 종류
   const providers = [], st = g.st;
   // 몸으로 하는 일: 손이 물건에 닿고(hands.js) 사람과 부딪히면 서로 밀린다(contact.js). 다른 모듈은 __game.hands, __game.contact로 쓴다
-  const hands = createHands(g), contact = createContact(g);
-  if (window.__game) { window.__game.hands = hands; window.__game.contact = contact; }
+  const hands = createHands(g), contact = createContact(g), vault = createVault(g);
+  if (window.__game) { window.__game.hands = hands; window.__game.contact = contact; window.__game.vault = vault; }
   // 말을 걸면 그 사람 쪽으로 돌아 가볍게 고개를 숙이고, 한마디 할 때마다 손짓을 한다
   let talker = null;
   function talking() {
@@ -1719,7 +1720,7 @@ export async function createCityInteract(g) {
     use, close, beforeBody, run: c => (c.run || act[c.kind])?.(c), exitRoom: () => exit(), get inside() { return !!inside; }, get floor() { return inside?.room; }, room: () => inside && { name: inside.c.name, sk: inside.c.sk, counter: inside.cw }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
     critic: async () => (await indoor()).critic(['.ci-prompt', '#ci-prompt', '#life-pill']), // run: 다른 모듈,테스트가 상호작용 하나를 바로 실행
     update(dt) {
-      hands.step(dt); contact.step(dt); loose.step(dt, !!inside || !!st.home?.active || !!st.stay); talking();
+      hands.step(dt); contact.step(dt); vault.step(); loose.step(dt, !!inside || !!st.home?.active || !!st.stay); talking();
       if (st.metro || st.stay) { cur = waitBus = null; prompt.style.display = 'none'; lastPh = null; return; }
       if (inside && st.mode !== 'walk') exit();
       if (!inside) outOfShop(dt);

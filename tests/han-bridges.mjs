@@ -89,6 +89,17 @@ for (const b of HAN_BRIDGE_PROFILES) {
         joined++;
         continue;
       }
+      // Seongsu continues above the expressways on both banks. Mean A2 lane
+      // heights at the two seams. tests/han-north-ramps.mjs checks the joins.
+      if (b.name==='성수대교') {
+        const [s,y]=dir===1 ? [5,28] : [829,30.7];
+        assert.equal(sEnd,s);
+        assert.ok(endGap>7 && footGap>7,'성수대교 하부 도로 공간 부족 '+[s,endGap,footGap]);
+        assert.ok(Math.abs(deckYAt(d,s)-y)<.01 && Math.abs(deckYAt(d,s+dir*8)-y)<.2);
+        assert.equal(AUDIT.bridges[HAN_BRIDGE_PROFILES.indexOf(b)].decks[0]['viaduct'+(dir===1 ? 'A' : 'B')],true);
+        joined++;
+        continue;
+      }
       const north=({월드컵대교:[1204,24.6],성산대교:[1206,20.4],양화대교:[981,27.6],영동대교:[828,27.5]})[b.name];
       if (north && dir===-1) {
         const [s,y]=north;
