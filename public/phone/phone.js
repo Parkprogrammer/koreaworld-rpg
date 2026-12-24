@@ -285,6 +285,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const leaveSaddle = () => { ridePose?.pose.release(); ridePose = null; };
   // 아바타 동작이 끝난 뒤(carjack.js) 불려, 내 아바타를 안장과 손잡이, 도는 페달에 맞춘다
   st.bikePose = person => {
+    if (st.bike && bikeM && !fallenBike && st.mode === 'walk') bikeM.visible = !st.swimP?.on; // 헤엄치는 동안에는 자전거를 거둔다: 아바타가 물가의 안장에 남아 있었다
     const w = st.bike && st.mode === 'walk' && bikeKit && bikeM?.visible && !fallenBike && person?.children.find(o => o.visible && o.getObjectByProperty('isSkinnedMesh', true));
     if (!w) { if (ridePose) leaveSaddle(); return; }
     if (ridePose && (ridePose.w !== w || !ridePose.scale.equals(w.scale))) leaveSaddle();
@@ -375,6 +376,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const q = data.q, w = N(q?.state.won ?? 0, X(tp.base, R(tp.fare * share / 100) * 100)); if (w > 0 && q.addWon(-w)) SL?.logSpend('🚕', T.taxi, w); return w;
   };
   const fl = mkEl('div', { id: 'ph-fl' }, D.body);
+  // The screen is black meanwhile: a file that never answers must not keep it so
+  const arrive = p => Promise.race([safeTeleport(p.x, p.z, p.name), new Promise(r => setTimeout(r, 20000))]);
   const finishTaxi = async (tp, result, share) => {
     const { p, plate, min } = tp, left = dd(p), paid = payTaxi(tp, share);
     tp.live = tp.job = null;
@@ -382,7 +385,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (hop) { fl.style.background = '#000'; fl.style.opacity = 1; close(); }
     try {
       if (hop) await new Promise(r => setTimeout(r, 450));
-      if (hop || (result === 'arrived' && left > 150)) await safeTeleport(p.x, p.z, p.name);
+      if (hop || (result === 'arrived' && left > 150)) await arrive(p);
       if (hop && min && G.online?.hour == null) (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(min);
       if (result !== 'exit' && nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
       msg('🚕 ' + T.taxi, result === 'exit' ? f('taxiOff', { p: plate, n: p.name, d: dist(left), f: won(paid) }) : f('taxiDone', { p: plate, n: p.name, f: won(paid) }));
@@ -614,10 +617,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     svg.innerHTML = o;
     if (svg.dataset.on) return; svg.dataset.on = 1;
     let dn = null;
-    svg.onpointerdown = e => { dn = { x: e.clientX, y: e.clientY, mx: mv.x, mz: mv.z, mv: 0 }; svg.setPointerCapture(e.pointerId); };
-    svg.onpointermove = e => { if (!dn) return; const dx = e.clientX - dn.x, dy = e.clientY - dn.y; if (H(dx, dy) > 4) dn.mv = 1; mv.x = dn.mx - dx * mv.s; mv.z = dn.mz - dy * mv.s; const W = svg.clientWidth, Hh = svg.clientHeight; svg.setAttribute('viewBox', `${mv.x - W * mv.s / 2} ${mv.z - Hh * mv.s / 2} ${W * mv.s} ${Hh * mv.s}`); };
+    svg.onpointerdown = e => { if (dn) { dn.mv = 1; return; } dn = { id: e.pointerId, x: e.clientX, y: e.clientY, mx: mv.x, mz: mv.z, mv: 0 }; svg.setPointerCapture(e.pointerId); };
+    svg.onpointermove = e => { if (dn?.id !== e.pointerId) return; const dx = e.clientX - dn.x, dy = e.clientY - dn.y; if (H(dx, dy) > 4) dn.mv = 1; mv.x = dn.mx - dx * mv.s; mv.z = dn.mz - dy * mv.s; const W = svg.clientWidth, Hh = svg.clientHeight; svg.setAttribute('viewBox', `${mv.x - W * mv.s / 2} ${mv.z - Hh * mv.s / 2} ${W * mv.s} ${Hh * mv.s}`); };
+    svg.onpointercancel = e => { if (dn?.id === e.pointerId) dn = null; };
     svg.onpointerup = e => {
-      const d0 = dn; dn = null; if (!d0) return; if (d0.mv) return drawMap();
+      if (dn?.id !== e.pointerId) return; const d0 = dn; dn = null; if (d0.mv) return drawMap();
       const r = svg.getBoundingClientRect(), wx = mv.x + (e.clientX - r.left - r.width / 2) * mv.s, wz = mv.z + (e.clientY - r.top - r.height / 2) * mv.s;
       let best = null, bd = 14 * mv.s; for (const t of data.sub.raw) { const q = H(t.x - wx, t.z - wz); if (q < bd) { bd = q; best = t; } }
       mSel = best?.id || null; refresh();
@@ -871,7 +875,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }],
     home: [() => {
       const h = sv.home, S = shops(), hd = h ? dd(h) : 0;
-      const top = h ? card(`${T.myHome} ${m(`<span>${esc(h.name)}</span>, ${dist(hd)}`)}`, btn(T.goHome, async () => { close(); fl.style.background = '#000'; fl.style.opacity = 1; await new Promise(r => setTimeout(r, 400)); await safeTeleport(h.x, h.z, h.name); fl.style.opacity = 0; }, 'g')
+      const top = h ? card(`${T.myHome} ${m(`<span>${esc(h.name)}</span>, ${dist(hd)}`)}`, btn(T.goHome, async () => { close(); fl.style.background = '#000'; fl.style.opacity = 1; await new Promise(r => setTimeout(r, 400)); try { await arrive(h); } finally { fl.style.opacity = 0; } }, 'g')
         + btn(hd < 40 ? T.rest : T.restFar, () => { const ps = ws.todPresets || [], i = (ps.findIndex(t => t.id === G.env.tod) + 1) % ps.length; G.env.applyTod(i); toast(f('rested', { t: ps.find(t => t.id === G.env.tod)?.label || '' })); refresh(); }, 'k', hd >= 40)
         + btn(T.goIn, () => { close(); G.enterHome?.(); }, 'g') + btn(T.homeNav, () => setNav(h), 'k')) : card(T.myHome, m(T.noHome));
       if (S === undefined) return top + wait;
@@ -1210,9 +1214,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const cv = (cur === 'msg' && chatU) || cur === 'ai';
     view.innerHTML = header(app(cur)[2], back) + `<div class="ph-c${cv ? ' cv' : ''}">${fn()}</div>`;
     decorate();
-    const reply = view.querySelector('#ph-reply');
-    if (reply) reply.onkeydown = e => {
-      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); reply.nextElementSibling.click(); }
+    const line = view.querySelector('#ph-reply');
+    if (line) line.onkeydown = e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); line.nextElementSibling.click(); }
     };
     const si = view.querySelector('#ph-say'); if (si) si.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); say(si.value); } };
     const inp = view.querySelector('#ph-q'), L = view.querySelector('#ph-l');

@@ -27,6 +27,16 @@ import { arrival, castLooks } from '../public/people/walkers.js';
   assert.equal(arrival(mid, .2, 14), 1);
 }
 
+// Somebody in a leaning seat, drawn from the baked walks: the stored rotation is the turn of the body times the lean, as people with joints of their own have it
+{
+  const { lean } = await import('../public/people/levels.js'), T = await import('three');
+  for (const [yaw, ax, ay, az, a] of [[0, 1, 0, 0, .9], [2.2, .3, .2, -1, 1.2], [-3, -.4, 1, .5, 2.4], [5.9, 0, 0, 1, -1.05]]) {
+    const tip = new T.Quaternion().setFromAxisAngle(new T.Vector3(ax, ay, az).normalize(), a), place = new Float32Array(32); lean(place, 16, yaw, tip.toArray());
+    const x = place[24] - 4, y = place[25], z = place[23], q = new T.Quaternion(x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z))), want = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw).multiply(tip);
+    assert(place[24] > 2 && Math.abs(q.dot(want)) > .99999, 'yaw ' + yaw);
+  }
+}
+
 // The far crowd: walkers of one shape stand in one unbroken run of rows, and every list covers exactly those it is for
 {
   const room = 600, members = 7, first = 20, place = new Float32Array((first + room) * 16), flock = createFlock({ place, first, room, members }), shapes = Array.from({ length: members }, (_, i) => ({ look: { scale: i ? 1 : .8 }, info: { rig: i % 5, scale: 1 + i / 100 }, mesh: { ni: 1500, solid: 1200, soft: { ni: 300 }, i } }));

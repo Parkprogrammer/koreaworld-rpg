@@ -54,6 +54,7 @@ GOLD, YELLOW, STEEL, STEEL_DARK = 0xc99a35, 0xd9a425, 0xc9ced2, 0x59636e
 STONE, STONE_LIGHT, ROCK = 0xb3aa9b, 0xc9c1b1, 0xa79c8e
 RAIL, RAIL_HI, TRACK, TRACK_HI = 0x6fb3c6, 0xa9d3dc, 0x2f7fc0, 0x8cc3e2
 GLASS, LAMP = 0x53677a, 0xe6dcc0
+BULB = 0xfff0c8          # on a moving part this colour is a bulb, which the game lights after dark
 
 # rows of the sheet: top px, height px, metres covered by the full width, metres covered by the height
 ROWS = {
@@ -358,6 +359,9 @@ def wall(f, s0, s1, y0, y1, row, col, d=0.0, shade=1.0, stretch=True):
     if row not in ('timber', 'shop'):
         return
     n, h = round(w / BAY), y1 - y0
+    if row == 'shop':
+        m = max(1, round(L / 5.5))
+        shops.extend([round(v, 2) for v in (*f.at(s0 + L * (k + .5) / m, y0)[::2], y0, *f.n)] for k in range(m))
     for k in range(n):
         if row == 'timber' and k % 2 == 0:
             continue
@@ -575,6 +579,7 @@ TAIL = [(101, -6), (90, -16), (80, -28), (76, -43), (66, -58)]
 CASTLE = [tuple(p) for p in DATA['castleIsland']]
 POND = [tuple(p) for p in DATA['pond']]
 plat, coll, trees = [], [], []
+lamps, shops = [], []     # for the light on the ground after dark: x, z and foot of lamp posts, and of shop windows with the way they face
 
 
 def flat(pts, h):
@@ -790,6 +795,7 @@ def main_bridge():
 
 def lamp(x, z, y=G, banner=None):
     """Black lamp post with a ring of round lights."""
+    lamps.append([round(x, 1), round(z, 1), round(y, 1)])
     lathe(x, z, [(.13, y), (.05, y + 3.5)], IRON, 3)
     a = x * .7 + z * .3
     u, v = math.sin(a) * .45, math.cos(a) * .45
@@ -1140,6 +1146,12 @@ def shoulder_bars(y, radius, count):
         beam(at(.34, .2, .46), at(.34, -.2, .46), .05, .05, YELLOW)
 
 
+def bulbs(radius, y, count, size=.11):
+    for k in range(count):
+        a = TAU * (k + .5) / count
+        lathe(radius * math.sin(a), radius * math.cos(a), [(0, y - size), (size, y), (0, y + size)], BULB, 4)
+
+
 def rides():
     # drop tower: white shaft, checkered foot, yellow crown of buffers, machine house and mast
     x, z = RIDES['n2676374361']
@@ -1164,6 +1176,7 @@ def rides():
     with Moving('drop', x, G + 2.3, z, seats=[5.0, .15, 28]):
         lathe(0, 0, [(1.8, -.42), (4.3, -.3), (5.1, .2), (5.1, .6), (1.8, 1.3)], [YELLOW, YELLOW, STEEL, STEEL, WHITE], 24)
         seats(0, 0, 0, 5.0, 28)
+        bulbs(3.6, 1.0, 14)
     with Moving('drop-bars', x, G + 2.3, z):
         shoulder_bars(0, 5.0, 28)
     lathe(x, z, [(1.5, 67.4), (3.6, 68.0), (3.7, 68.3), (3.7, 73.2), (0, 73.3)], WHITE, 14)
@@ -1206,6 +1219,7 @@ def rides():
             t = TAU * k / 20
             beam((4.5 * math.sin(t), h + 3.25, 4.5 * math.cos(t)), (1.7 * math.sin(t), h + 4.45, 1.7 * math.cos(t)), .14, .16, STEEL)
         seats(0, 0, h + 1.9, 5.3, 24)
+        bulbs(3.1, h + 3.95, 20)
     with Moving('disc-bars', x, 25.6, z):
         shoulder_bars(h + 1.9, 5.3, 24)
     solid(rect(x, z, 0, 9.6, 9.6), G + 4)
@@ -1242,7 +1256,7 @@ def rides():
         lathe(0, 0, [(.12, 9.2), (.2, 9.9), (0, 10.7)], GOLD, 5)
         for k in range(20):
             a = TAU * k / 20
-            lathe(5.95 * math.sin(a), 5.95 * math.cos(a), [(0, 5.75), (.14, 5.9), (0, 6.05)], 0xfff0c8, 4)
+            lathe(5.95 * math.sin(a), 5.95 * math.cos(a), [(0, 5.75), (.14, 5.9), (0, 6.05)], BULB, 4)
     # the chains hang from the tent and end at the chairs, which swing out by themselves
     with Moving('chairs', x, G, z, seats=[5.2, 1.0, 20], hang=5.7):
         for k in range(20):
@@ -1278,6 +1292,7 @@ def rides():
     with Moving('spin', *p, seats=[4.2, 1.45, 16], path=[[round(float(v), 3) for v in q] for q in path]):
         lathe(0, 0, [(0, 0.3), (4.4, 0.6), (4.6, 1.1), (3.6, 1.5), (1.6, 1.6), (1.2, 2.6), (0, 2.9)], [0xa8543c, 0xa8543c, YELLOW, YELLOW, 0xb8543c, YELLOW, YELLOW], 24)
         seats(0, 0, 1.3, 4.2, 16, 0x8a3a30, YELLOW)
+        bulbs(1.25, 2.3, 8)
     with Moving('spin-bars', *p):
         shoulder_bars(1.3, 4.2, 16)
     solid(rect(p[0], p[2], .6, 9, 9), G + 3)
@@ -1403,8 +1418,8 @@ def visitors_map():
 
 
 def save_moving():
-    """public/rides/magic-island.bin: a JSON line with the parts, then positions (cm), normals, colours and corners."""
-    info, pos, nor, col, idx = [], [], [], [], []
+    """public/rides/magic-island.bin: a JSON line with the parts, then positions (cm), normals, colours (alpha 0: a bulb) and corners."""
+    info, pos, nor, col, idx, bulb = [], [], [], [], [], linear(BULB)
     for m in Moving.parts:
         b, seen, first, start = m.bucket, {}, len(pos), len(idx)
         for f in b.f:
@@ -1413,15 +1428,15 @@ def save_moving():
                 (x, y, z), (a, c, d) = b.v[i], b.n[i]   # Blender axes back to x east, y up, z south
                 n = math.sqrt(a * a + c * c + d * d) or 1
                 key = (round(x * 100), round(z * 100), round(-y * 100), round(a / n * 127), round(d / n * 127), round(-c / n * 127),
-                       *(round(255 * min(1, v)) for v in b.c[i][:3]))
+                       *(round(255 * min(1, v)) for v in b.c[i][:3]), 0 if b.c[i] == bulb else 255)
                 if key not in seen:
                     seen[key] = len(pos)
-                    pos.append(key[:3]); nor.append((*key[3:6], 0)); col.append((*key[6:], 255))
+                    pos.append(key[:3]); nor.append((*key[3:6], 0)); col.append(key[6:])
                 ids.append(seen[key])
             for k in range(1, len(ids) - 1):
                 idx += [ids[0], ids[k], ids[k + 1]]
         info.append({**m.info, 'verts': [first, len(pos)], 'corners': [start, len(idx)]})
-    head = json.dumps({'origin': DATA['origin'], 'level': 11.6, 'n': len(pos), 'i': len(idx), 'parts': info, 'walk': visitors_map()}, separators=(',', ':')).encode()
+    head = json.dumps({'origin': DATA['origin'], 'level': 11.6, 'n': len(pos), 'i': len(idx), 'parts': info, 'walk': visitors_map(), 'lamps': lamps, 'shops': shops}, separators=(',', ':')).encode()
     head += b' ' * (-(len(head) + 1) % 4) + b'\n'
     pad = np.zeros((len(pos), 1), '<i2')
     blob = head + np.hstack((np.array(pos, '<i2'), pad)).tobytes() + np.array(nor, 'i1').tobytes() + np.array(col, 'u1').tobytes() + np.array(idx, '<u2').tobytes()
