@@ -535,6 +535,7 @@ export function createCarjack(g) {
     panes?.hide();
     const m = ag.motion, [hl, hw, h] = agDims(ag), moto = specOf(ag.model)?.kind === 'moto';
     m[2] = 30; m[1] = 0;
+    const empty = !ag.parked && globalThis.__koopAfterCrash?.take(ag); // its driver is already standing outside (traffic-ext/after-crash.js)
     const j = { ag, cx: m[4], cy: m[5], cz: m[6], yaw: m[9], fx: sin(m[9]), fz: cos(m[9]), hl, hw, h, moto, bus: ag.isBus, cop: ag.police, ph: 'approach', t: 0, swapped: false };
     const doorA = j.bus ? hl * 0.72 : moto ? 0 : hl * 0.08;
     // Stand behind the outer corner of the swinging door, then step up to the sill.
@@ -555,7 +556,7 @@ export function createCarjack(g) {
     j.inside = atan2(j.cx - j.stance.x, j.cz - j.stance.z);
     // 세워 둔 차: 끌어낼 운전자가 없다. 문 앞에서 잠금을 따고(open을 길게) 바로 탄다.
     j.parked = !!ag.parked; if (j.parked) j.retreat = j.stance;
-    jack = j; prompt.style.display = 'none'; dropNpc(); if (!j.parked) prepareDriver(j); coast = null;
+    jack = j; prompt.style.display = 'none'; dropNpc(); j.empty = j.parked || empty; if (j.empty) j.retreat = j.stance; else prepareDriver(j); coast = null;
     control.reach = 0; st.seat = control; velVec.set(0, 0, 0);
     if (C.ai) C.ai = null;
   }
@@ -706,7 +707,7 @@ export function createCarjack(g) {
         const jig = j.parked && f < 0.7 ? sin(j.t * 18) * 0.25 : 0;
         poseAt(person, j.stance, ground(j.stance), j.inside, 0.12 * e); limbs(person, -1.2 * e + jig, -0.5 * e - jig, 0, 0);
         if (f >= 1) {
-          if (j.parked) next('enter', j.moto ? 0.45 : 0.75);
+          if (j.empty) next('enter', j.moto ? 0.45 : 0.75);
           else { say(pick(j.cop ? COP : FLEE.slice(0, 3)), 1.6); next('reach', 0.3); }
         }
         break;
@@ -1664,7 +1665,7 @@ export function createCarjack(g) {
   }
   let scanT = 0, scanT2 = 0, near = null;
   // 거리 교통 생활(택시 승강장, 버스 승차, 배달 오토바이 가게 앞 정차): 같은 폴더의 번들 밖 모듈
-  let street = null; import('./street-traffic.js').then(m => { street = m.createStreetTraffic(); }).catch(() => {});
+  let street = null; import('./street-traffic.js').then(m => { street = m.createStreetTraffic({ THREE }); }).catch(() => {});
   return {
     f,
     get busy() { return !!(jack || exitA); }, fitRider, get fp() { return fp; }, setFp, radio: radioOn, repaint, cycleNeon, get taxi() { return taxi; }, get street() { return street; }, get em() { return em; }, get stats() { return { ...save }; },
