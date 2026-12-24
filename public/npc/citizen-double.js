@@ -26,7 +26,7 @@ export function swatWear(profile, look) {
   Object.assign(profile, { top: kit + 'top', legs: kit + 'legs', feet: kit + 'feet' });
   Object.assign(profile.colors, { top: plate, bottom: cloth, shoes: '#0f1012' });
   profile.acc = {};
-  return { gear: { hat: ['tactical', '#121316'], chest: ['swat', 'carbine', ['mask', '#111214'], ['belt', '#0f1012']], sleeve: cloth,
+  return { gear: { hat: ['tactical', '#121316'], chest: ['swat', 'carbine', ['mask', '#111214'], ['belt', '#0f1012']], sleeve: cloth, gloves: '#0f1012',
     dye: { top: { Swat_Black: plate, Swat: cloth, Black: plate }, legs: { Swat: cloth, Swat_Black: plate, Black: cloth, Grey: plate }, feet: { Swat_Black: '#0f1012', Black: '#0f1012', Grey: '#0f1012' } } } };
 }
 
