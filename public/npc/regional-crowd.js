@@ -376,12 +376,13 @@ export function decodeKCapTile(ab, gx, gz) {
   }
   return out;
 }
-export function createRegionalCap(fetchBuf, onCells) {
-  const asked = new Set();
+// index: korea-capacity.json, which lists the tiles that exist. Open sea and islands without buildings have none (Dokdo asked for a 404)
+export function createRegionalCap(fetchBuf, onCells, index) {
+  const asked = new Set(), listed = Promise.resolve(index).then(j => { const t = j?.tiles; return t && new Set(t.filter((_, i) => !(i & 1)).map((x, i) => x + '_' + t[2 * i + 1])); }).catch(() => null);
   return {
     need(tx, tz) {
       const gx = tx >> 5, gz = tz >> 5, k = gx + '_' + gz; if (asked.has(k)) return; asked.add(k);
-      Promise.resolve(fetchBuf(`korea/cp_${k}.bin`)).then(ab => { if (ab) onCells(decodeKCapTile(ab, gx, gz)); }).catch(() => {});
+      listed.then(has => has && !has.has(k) ? null : fetchBuf(`korea/cp_${k}.bin`)).then(ab => { if (ab) onCells(decodeKCapTile(ab, gx, gz)); }).catch(() => {});
     },
   };
 }

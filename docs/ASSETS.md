@@ -414,6 +414,27 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 | `waterfall.mp3` | [torrential1](https://freesound.org/s/395105/) | AGC66 | CC0 | waterfalls / 폭포 |
 | `dog.mp3` | [0248 Dog_barking](https://freesound.org/s/155294/) | bmoreno | CC BY 3.0 | a dog in the alleys, recorded in Seoul / 골목의 개, 서울 녹음 |
 
+### Rides on Magic Island / 매직아일랜드 놀이기구
+
+`public/rides/sounds/` (180 KB) holds the rides of Magic Island: a park crowd, a hoisting cable, riders, compressed air and the bars. All are recordings from FSD50K, cut with `scripts/sfx/build_ride_sounds.py`; credits also in `public/rides/sounds/LICENSE.txt`. The riders are single recorded voices laid over each other. `public/rides/ride-sound.js` plays them in step with the motion of each ride, and riders are only heard when somebody sits in the seats. They are fetched within about 400 m of the island. Loudness and reach are estimates. None of it was recorded at Lotte World.
+
+`public/rides/sounds/`(180 KB)는 매직아일랜드 놀이기구의 소리입니다. 놀이공원의 사람들, 끌어 올리는 케이블, 탄 사람들의 비명과 웃음, 압축 공기, 안전바입니다. 모두 FSD50K의 녹음을 `scripts/sfx/build_ride_sounds.py`로 자른 것이며 출처는 `public/rides/sounds/LICENSE.txt`에도 있습니다. 비명은 한 사람씩 녹음한 목소리를 겹친 것입니다. `public/rides/ride-sound.js`가 놀이기구의 움직임에 맞춰 내고, 비명은 좌석에 사람이 있을 때만 납니다. 섬에서 약 400 m 안에서만 받습니다. 크기와 들리는 거리는 추정이며, 롯데월드에서 녹음한 소리는 아닙니다.
+
+| File / 파일 | Source / 원본 | Author / 만든 이 | License / 라이선스 | Use / 쓰임 |
+| --- | --- | --- | --- | --- |
+| `park` | [Amusement Park "Prater" in Vienna, Austria (1)](https://freesound.org/s/320469/) | Alcappuccino | CC0 | people in the park / 공원의 웅성거림 |
+| `motor` | [SF cablecar cable](https://freesound.org/s/136628/) | mgalloway | CC BY 3.0 | motors and cables / 모터와 케이블 |
+| `fall, shriek` | [girls screaming](https://freesound.org/s/219661/) | saraonsins | CC0 | riders / 탄 사람 |
+| `fall, shriek` | [woman scream](https://freesound.org/s/220814/) | EricSueiro | CC0 | riders / 탄 사람 |
+| `fall, shriek` | [kid screaming](https://freesound.org/s/220815/) | EricSueiro | CC0 | riders / 탄 사람 |
+| `fall` | [Accepted to College](https://freesound.org/s/350605/) | kerauch | CC0 | riders / 탄 사람 |
+| `fall, shriek` | [shriek 8](https://freesound.org/s/315833/) | benjaminharveydesign | CC0 | riders / 탄 사람 |
+| `shriek, laugh` | [shriek 3 and laugh](https://freesound.org/s/315828/) | benjaminharveydesign | CC0 | riders / 탄 사람 |
+| `fall, shriek, laugh` | [screaming_woman_joyIII](https://freesound.org/s/220295/) | GabrielaUPF | CC BY 3.0 | riders / 탄 사람 |
+| `air` | [Bus Step Lowering FS](https://freesound.org/s/87316/) | Sailor55 | CC BY 3.0 | brakes and bars letting go / 브레이크와 안전바 열림 |
+| `hiss` | [Train Air Brake 01](https://freesound.org/s/388568/) | totalcult | CC0 | small drop tower / 번지드롭 |
+| `lock` | [big-gate-close](https://freesound.org/s/339369/) | newagesoup | CC BY 3.0 | bars locking / 안전바 잠김 |
+
 ### A street that reacts / 반응하는 거리
 
 `public/sfx/reacts/` (106 KB) holds what is heard when something happens: horns by vehicle size and a crowd that gasps, talks in shock or takes fright. All are recordings from FSD50K, cut with `scripts/sfx/build_reaction_sounds.py`; credits also in `public/sfx/reacts/LICENSE.txt`. `public/sfx/street-reacts.js` plays them from the shared list of street events, at the places of the people and cars on screen. Loudness, delays and the effect of the number of people are estimates.

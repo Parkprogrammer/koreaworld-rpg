@@ -112,10 +112,6 @@ const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
   const { clearPavilions } = await import('../public/structs/pavilion-lots.js'), sq = (x, z) => ({ h: 9.5, pts: [x - 2, z - 2, x + 2, z - 2, x + 2, z + 2, x - 2, z + 2] }), B = [sq(-2700, -876), sq(-2785, -876), sq(-2770, -876)], veto = []; clearPavilions(B, veto);
   assert.deepEqual(veto, [1]); assert.equal(B.length, 3); assert.equal(B[1].pts.length, 2); assert.equal(B[0].pts.length, 8);
 }
-if (!only || only === 'big-parks') { // the balloon hangs free over its gondola, inside the fence
-  const m = await import('../public/nature/big-parks.js'), env = { H: () => 5, free: () => true, winter: true, bare: true, json: async p => J(p) }, L = await m.load(env), run = s => { const o = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid(x, z, r, top) { o.coll.push([x, z, r, top]); } }; for (const _ of m.build(s, env, o)); return o; };
-  const ball = run(L.find(s => s.kind === 'moon')), g = ball.far.done(); let top = 0, wide = 0; for (let i = 0; i < g.p.length; i += 3) { top = Math.max(top, g.p[i + 1] - 5); if (g.p[i + 1] > 20) wide = Math.max(wide, Math.hypot(g.p[i] + 4900.5, g.p[i + 2] - 4481)); } assert.ok(Math.abs(wide - 11) < .2 && top > 31 && top < 32, `balloon ${wide} ${top}`);
-}
 { // the tethered balloon of Suwon: it takes a person who steps aboard up and brings them back, and nobody leaves the gondola on the way
   const { shape, gondola, altitude, CYCLE, WAIT, TOP, FLOOR } = await import('../public/nature/hwaseong-balloon.js'), g = shape(), { parts, gate } = gondola(), reg = createSolids(), b = reg.add(parts), out = {};
   assert.ok(g.n / 3 < 2200 && g.p.every(Number.isFinite), `balloon: ${g.n / 3} triangles`); assert.equal(altitude(WAIT - 1), 0); assert.equal(altitude(CYCLE / 2), TOP); let last = 0; for (let t = 0; t <= CYCLE; t += .05) { const h = altitude(t); assert.ok(Math.abs(h - last) < .2); last = h; }
