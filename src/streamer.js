@@ -98,7 +98,18 @@ export function headStart() {
   // The ground waits for the airfields. Ask for their whole chain of modules in one step.
   for (const f of ['airports/runtime', 'airports/sites', 'airports/seats', 'airports/cabin', 'app-ext/interior-kit', 'metro/metro-clock']) load(f + '.js').catch(() => {});
 }
-const ahead = u => early && !early.files.has(u) && early.files.set(u, steadyBuffer(assetUrl(u)).catch(() => null));
+const ahead = u => { if (early && !early.files.has(u)) early.files.set(u, steadyBuffer(assetUrl(u)).catch(() => null)); return early?.files.get(u); };
+// Regional: the builder and its two tables together, then the 16 km packs under the start that the catalogue lists.
+async function firstRegion(tx, tz) {
+  const load = f => import(/* @vite-ignore */ new URL('app-ext/' + f + '.js', document.baseURI).href).catch(() => {});
+  import('./lazy-entry.js').catch(() => {}); for (const f of ['korea-stream', 'earcut', 'campus-ground']) load(f);
+  ahead('data/korea-overview.bin');
+  const b = await ahead('data/korea-atlas.json'); if (!b) return;
+  const at = JSON.parse(new TextDecoder().decode(b)), keys = new Set();
+  for (const a of [-2, 2]) for (const c of [-2, 2]) keys.add([tx + a >> 5, tz + c >> 5] + '');
+  for (const n of ['r', 'xw', 'lc', 'sg', 'm']) for (let i = 0, p = at[n + 'Tiles'] || []; i < p.length; i += 2)
+    if (keys.has([p[i], p[i + 1]] + '')) ahead(`korea/${n}_${p[i]}_${p[i + 1]}.bin`);
+}
 // The map index and the start are known well before the streamer: ask for the files of its first tiles now.
 export function firstFiles(manifest, { x, z }) {
   const NM = SH.ui.stS.nm, [sx, sz] = chunkCoords(x, z), { tiles = [], template = NM[4] + NM[6] } = manifest.terrain || {}, own = new Set(tiles);
@@ -106,7 +117,7 @@ export function firstFiles(manifest, { x, z }) {
   // Four corners reach every pack of the surveyed paint under the nine tiles.
   early?.hd.then(h => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => h.hdChunk({ tx: sx + a, tz: sz + b }))).catch(() => {});
   // Outside Seoul the regional builder comes first.
-  if (!manifest.chunks[chunkKey(sx, sz)]) return import('./lazy-entry.js').then(m => m.loadKoreaStream()).catch(() => {});
+  if (!manifest.chunks[chunkKey(sx, sz)]) return firstRegion(sx, sz).catch(() => {});
   n3((a, b) => n3((c, d) => { const m = manifest.chunks[chunkKey(sx + a + c, sz + b + d)]; if (m) ahead(NM[4] + m.file); }));
   n3((a, b) => {
     const m = manifest.chunks[chunkKey(sx + a, sz + b)]; if (!m) return;
@@ -117,7 +128,7 @@ export function firstFiles(manifest, { x, z }) {
     }
   });
 }
-const firstFile = u => { const p = early?.files.get(u); early?.files.delete(u); return p; };
+export const firstFile = u => { const p = early?.files.get(u); early?.files.delete(u); return p; };
 // The browser workers and offline PC renderer take their initial data
 // and derived chunk fields here. Both consumers use the very same worker.
 export function chunkInit(manifest, root, overview, hanBridges, { bldgColors, treeClear, tables, structs, bldgEra }) {
