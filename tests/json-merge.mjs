@@ -26,7 +26,7 @@ for (const file of ['data/asset-watermark-registry.json', 'public/data/landmark-
 
 // The index of the chunks: totals and the fingerprint add up, entries without an id are compared whole, sorted tables stay sorted.
 const hex = n => BigInt.asUintN(256, BigInt(n)).toString(16).padStart(64, '0');
-const index = (n, sum, ...names) => ({ hlod: { blocks: n }, namedBuildings: names.map(name => [1, 2, 3, name]), stats: { signs: 10 * n }, playgroundsMeta: { inputs: hex(sum) } });
+const index = (n, sum, ...names) => ({ hlod: { blocks: n }, namedBuildings: names.map(name => [1, 2, 3, name]), stats: { signs: 10 * n }, playgroundsMeta: { inputSum: hex(sum) } });
 assert.deepEqual(JSON.parse(merge(index(5, 7, 'a', 'b'), index(7, 9, 'a', 'm', 'b'), index(4, 3, 'a2', 'b', 'c')).text), index(6, 5, 'a2', 'm', 'b', 'c'));
 assert.deepEqual(JSON.parse(merge(index(5, 7), index(5, 2), index(5, 3)).text), index(5, -2), 'the fingerprint wraps around');
 assert.deepEqual(merge(index(5, 7, 'a'), index(5, 7, 'm'), index(5, 7, 'c')).conflicts, ['/namedBuildings'], 'both changed one entry');

@@ -13,7 +13,7 @@ const byId = list => Object.fromEntries(list.map(entry => ['#' + idOf(entry), en
 const TOTALS = /^\/(?:totalAssets|layer2Assets|unitArchAssets|hlod\/(?:blocks|bytes)|stats\/\w+|playgroundsMeta\/(?:count|osm\/\w+)|coverage\/(?:buildings|roads|heightEstimated|kindDefaultOrCommercial))$/;
 const SETS = new Set(['/circles', '/namedBuildings', '/cfg/hanok', '/cfg/pads']);
 // A sum over all inputs (scripts/build-playgrounds.mjs): the change of each side counts, as in a total.
-const SUMS = new Set(['/playgroundsMeta/inputs']), HEX = /^"[0-9a-f]{64}"$/;
+const SUMS = new Set(['/playgroundsMeta/inputSum']), HEX = /^"[0-9a-f]{64}"$/;
 const isNumber = value => typeof value === 'number' || JSON.isRawJSON(value);
 const sorted = keys => keys.every((key, i) => !i || keys[i - 1] < key);
 
