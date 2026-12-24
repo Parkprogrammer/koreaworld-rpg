@@ -1363,7 +1363,11 @@ export function* landmarkSteps({
       nearGen: 0,         // 해제 세대: 해제 전 시작된 지연 조립 결과가 늦게 도착해도 다시 붙지 않게 한다
       evictions: 0,
     };
-    if (meta.id === 'bosingak') {
+    if (meta.id === 'seoul-forest') {
+      // Register the cell now. The near model supplies the sloped deck polygons.
+      entry.plat = [];
+      entry.walkSlope = true;
+    } else if (meta.id === 'bosingak') {
       const { ry, baseD, D, steps: [half, run, count, rise] } = BOSINGAK_SPEC;
       const { R } = localFrame(null, ry);
       // Rotate each walkable tread with the plinth. The public approach
@@ -1635,10 +1639,11 @@ export function* landmarkSteps({
         : e.loadRegion().then(builders => {
           if (disposed || gen !== e.nearGen) return e;
           const asm = new LandmarkAssembler();
-          builders[e.id](asm);
+          const deck = builders[e.id](asm);
           const built = asm.buildGroup({ ...mats, heritage: e.heritageMaterial }, e.nearGroup.name, true);
           return warmObj(built).then(() => {
           if (disposed || gen !== e.nearGen) { built.traverse(o => o.geometry?.dispose()); return e; }
+          if (e.id === 'seoul-forest' && !e.nearFetched) e.pendingDeck = deck;
           for (const mesh of [...built.children]) e.nearGroup.add(mesh);
           if (e.id === 'peace-gate') {
             for (const mesh of e.nearGroup.children) mesh.castShadow = mesh.material === mats.stone;
@@ -1757,6 +1762,20 @@ export function* landmarkSteps({
           if (e.farMesh) e.farMesh.position.y = liveY + (e.yOff || 0);
           e.demSynced = true;
         }
+      }
+      // The near mesh can arrive before the terrain. Install its walk surface
+      // and guard heights together at the final elevation, once per park.
+      if (e.pendingDeck && e.demSynced) {
+        const { plat, rails } = e.pendingDeck;
+        e.plat = plat;
+        const guards = e.footprints = rails.map(([pts, low, top]) => {
+          const fp = localPolyFootprint(e.x, e.z, pts, 0, e.y + top);
+          fp.low = e.y + low;
+          return fp;
+        });
+        footprints.push(...guards);
+        coll?.addExtra(guards);
+        e.pendingDeck = null;
       }
       // 한옥 마을 GLB: 30프레임마다 집 바닥 지형 표본이 바뀌었으면 다시 앉힘
       // 지형 타일 유무(hasTerrainAt)는 보지 않음: DEM이 없거나 안 오는 곳(gpu-a shots-1213-k 1 하회)은 타일이 끝내 안 생겨 맞춤이 한 번도 안 돌았음.
