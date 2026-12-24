@@ -19,6 +19,9 @@
 //   Pillar guards (bay-guards.js): a depth of 100.7 mm is a foam corner guard with yellow and black stripes that wind round it.
 //   Civic entrances (civic-fronts.js): a depth of 61.3 mm is a glazed double door with side lights and a transom, 61.8 mm the same with
 //   the hall lit after dark; 15.7 mm is the national flag, 16.2 mm a flag of one colour, 66.5 mm the triangular board of a gable.
+//   Smooth paint (school-blocks.js, church-blocks.js): a box hung upside down (turned half round in the plane of the wall) is a painted part of
+//   a building, without the chips and rust of street furniture. Its depth in centimetres ends in .27 on window glass (the sky or the street
+//   mirrored in a dark pane), and is 7.27 on leaded coloured glass.
 //   Doors (house-walls.js): a depth of 187.3 mm is a pair of glass door leaves: the lobby behind it, the sky in the glass, a frosted strip at eye height.
 //   After dark some of the barred windows are lit: four to six tenths of the share of the front windows of the same hour (wet rooms are used for
 //   minutes, kitchens longer; the shares are 추정). The light of the room stands behind the obscured glass, the bars stay dark.
@@ -46,7 +49,9 @@ const city = () => globalThis.__game?.streamer;
 const lamps = { get value() { return globalThis.__marketLamps ?? 0; } }; // market roofs, off when the shops are shut
 const night = { get value() { return city()?.relief?.night?.value ?? 0; } };
 const homes = { get value() { const r = city()?.windowRates; return r ? r[0] + r[1] * .5 : 0; } };
-const HEAD = 'varying float vBxK;\nvarying vec3 vBxP;\nvarying vec3 vBxS;\nvarying vec3 vBxN;\nvarying vec3 vBxV;\n';
+// One number carries two, as WebGPU allows only 16 varyings: vBxK, a number of the box from 0 to 1, and vBxF, 1 on smooth paint.
+const NUMBERS = 'float vBxF, vBxK;\n';
+const HEAD = 'varying float vBxQ;\nvarying vec3 vBxP;\nvarying vec3 vBxS;\nvarying vec3 vBxN;\nvarying vec3 vBxV;\n';
 // p: metres from the middle of the box, S its size, n the face, v toward the eye, px metres per pixel, blocks: the box as block work
 const SIDE = `
 uniform float uBoxNight;
@@ -247,25 +252,47 @@ vec3 stairSlab(vec3 base, vec3 p, vec3 S, vec3 n, vec3 v, float k, float px) {
   return c * mix(1.04, .62, riser);
 }
 `;
+// c: the colour of the pane, p metres from the middle of the box, S its size, v toward the eye, k a number of its own, px metres per pixel
+const PANE = `
+vec3 windowGlass(vec3 c, vec3 p, vec3 S, vec3 v, float k, float px) {
+  vec3 d = normalize(v);
+  if (S.z < .08) {
+    // small pieces between lead strips, seen from outside: deep and dull by day
+    vec2 g = vec2(p.x / .15 + .5 * mod(floor(p.y / .2), 2.), p.y / .2), f = abs(fract(g) - .5);
+    float h = sideH(floor(g) + k * 7.), lead = smoothstep(.5 - .05 - px * 4., .5, max(f.x, f.y)) * (1. - smoothstep(.02, .06, px) * .6);
+    c = mix(c * (.55 + .9 * h), c.brg * (.6 + .5 * h), step(.8, h));
+    c = mix(c, vec3(.02), lead);
+  }
+  // eye below the pane: it mirrors the sky, above it the street
+  float up = smoothstep(-.12, .3, -d.y), e = 1. - clamp(d.z, 0., 1.);
+  vec3 sky = mix(vec3(.13, .135, .14), mix(vec3(.4, .46, .52), vec3(.24, .36, .54), up), up) * (.86 + .28 * sideN(vec2(p.x * .7 - d.x * 5. + k * 9., p.y * .5 - d.y * 6.)));
+  vec3 o = mix(c * .75, sky * (1. - .93 * uBoxNight), (S.z < .08 ? .1 : .2) + .7 * e * e * e);
+  // the pane sits back in its frame
+  vec2 h = S.xy * .5 - abs(p.xy);
+  return o * mix(.45, 1., smoothstep(0., .09, S.y * .5 - p.y)) * mix(.7, 1., smoothstep(0., .05, h.x));
+}
+`;
 export function boxSurface(m) {
   m.onBeforeCompile = sh => {
     sh.uniforms.uBoxNight = night; sh.uniforms.uBoxLamps = lamps; sh.uniforms.uBoxHomes = homes;
     sh.vertexShader = HEAD + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-vBxS = vec3(1.); vBxK = 1.;
+vBxS = vec3(1.); vBxQ = .4;
 #ifdef USE_INSTANCING
 vBxS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
-vBxK = fract(sin(dot(floor(instanceMatrix[3].xyz * 4.), vec3(12.9898, 39.346, 78.233))) * 43758.5453);
+vBxQ = .4 * fract(sin(dot(floor(instanceMatrix[3].xyz * 4.), vec3(12.9898, 39.346, 78.233))) * 43758.5453);
 #endif
 vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
 #ifdef USE_INSTANCING
-{ mat4 bx = modelMatrix * instanceMatrix; vBxV = (cameraPosition - (bx * vec4(position, 1.)).xyz) * mat3(bx) / vBxS; }
+{ mat4 bx = modelMatrix * instanceMatrix; vBxV = (cameraPosition - (bx * vec4(position, 1.)).xyz) * mat3(bx) / vBxS;
+  if (instanceMatrix[1].y < -.6 * vBxS.y) { vBxQ += .5; vBxP.xy *= -1.; vBxN.xy *= -1.; vBxV.xy *= -1.; } }
 #endif
 { vec3 s = vBxS;
   // the normals of a face lean out to its long edges, which is the light on a tube
   if (s.x < .13 && abs(s.x - s.z) < .002 && s.y > s.x * 4. && abs(normal.y) < .5) objectNormal = vec3(position.x, 0., position.z);
   else if (s.y < .13 && abs(s.y - s.z) < .002 && s.x > s.y * 4. && abs(normal.x) < .5) objectNormal = vec3(0., position.y, position.z);
   else if (s.x < .13 && abs(s.x - s.y) < .002 && s.z > s.x * 4. && abs(normal.z) < .5) objectNormal = vec3(position.x, position.y, 0.); }`);
-    sh.fragmentShader = HEAD + MASONRY + SIDE + GARDEN + CIVIC + PLINTH + STAIR + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = HEAD + NUMBERS + MASONRY + SIDE + GARDEN + CIVIC + PLINTH + STAIR + PANE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+vBxF = step(.45, vBxQ); vBxK = (vBxQ - vBxF * .5) * 2.5;
 float boxLamp = max(0., diffuseColor.r - 4.) * .25;
 if (boxLamp > 0.) diffuseColor.rgb = vec3(.6, .62, .6);
 { vec2 bw = vec2(abs(vBxN.x) > .5 ? vBxP.z : vBxP.x, vBxP.y + vBxS.y * .5);
@@ -358,6 +385,16 @@ if (boxLamp > 0.) diffuseColor.rgb = vec3(.6, .62, .6);
     fan = mix(fan, vec3(.5, .5, .48), max(wire * .8, 1. - smoothstep(R * .2, R * .2 + px, r)));
     diffuseColor.rgb = mix(fan, vec3(.74, .74, .71) * mix(.62, 1., smoothstep(R * .95, R, r)), smoothstep(R * .93 - px, R * .93, r));
   }
+  if (vBxF > .5) {
+    boxWorn = 0.;
+    if (abs(fract(vBxS.z * 100.) - .27) < .03 && vBxN.z > .5 && diffuseColor.r < 1.) diffuseColor.rgb = windowGlass(diffuseColor.rgb, vBxP, vBxS, vBxV, vBxK, step1);
+    else if (abs(vBxN.y) < .5) {
+      // clouded by the years, and rain has drawn thin grey runs down from the upper edge
+      vec2 q = vec2(bw.x + vBxK * 40., bw.y); float down = vBxS.y - bw.y;
+      float run = smoothstep(.52, .9, sideN(vec2(q.x * 5., vBxK * 9.)) * .55 + sideN(vec2(q.x * 21., q.y * .6)) * .45) * (1. - smoothstep(.1, .5 + 1.4 * sideN(vec2(q.x * 3., 4.)), down));
+      diffuseColor.rgb *= (.93 + .1 * sideN(q * vec2(.8, 1.3))) * mix(vec3(1.), vec3(.66, .65, .62), run * .6);
+    }
+  }
   float leaf = vBxS.z > .2 ? vBxS.z - .25 : vBxS.z;
   if (leaf > .0515 && leaf < .0565 && vBxS.y > 1.9 && abs(vBxN.z) > .5) {
     // painted steel sheet: rails, a low and a tall field, in them ribs 90 mm apart or pressed panels
@@ -378,6 +415,6 @@ if (boxLamp > 0.) diffuseColor.rgb = vec3(.6, .62, .6);
     diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
   } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += boxLit + vec3(1., .94, .82) * (boxLamp * 2.);');
   };
-  m.customProgramCacheKey = () => 'box-surface-12';
+  m.customProgramCacheKey = () => 'box-surface-13';
   return m;
 }

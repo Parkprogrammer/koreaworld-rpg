@@ -8,6 +8,7 @@ import { shuttered, stairOf, taken } from '../props-ext/shop-frames.js';
 import { roomOf, WORDS } from '../props-ext/shop-words.js';
 import { keepClear } from '../app-ext/keep-clear.js';
 import { hypot as Mhypot } from '../lib/hyp.js';
+import { underRoof } from '../props-ext/market-lanes.js';
 import { clockHour, closesAt, shopKey, isOpen } from './shop-hours.js';
 // 상가 1층 앞: 셔터(밤에 닫힌 가게), 유리 출입문, 낮 진열대, 밤 플라스틱 탁자,의자(식당,편의점 앞), 배달 오토바이. 절차적 추정(실측 아님: 업종,영업시간,설비 데이터 없음)
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o), 노드 검사는 src/shop-fronts.js가 같은 L로 묶음
@@ -150,6 +151,8 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
           else if (!kind && h(2) < (krF ? 0.95 : 0.8) || rc) at(0, 0, g0, { t: 1, ph: 1, s: [w - 0.45, hh, 1], col: ONE, stair });
         }
         let y;
+        // In the covered alleys of Gwangjang market the food stalls stand in the middle: no folding tables, motorbikes or goods before the shops.
+        if (underRoof(...P(t, 0, 1.5))) continue;
         // Leave the 95 cm door and a little elbow room clear up to the kerb.
         let tables = 0;
         if (kind && kind < 3 && !vac && !rc && h(4) < (kind === 1 ? 0.45 * often : 0.7)) for (let i = 0, m = 1 + (w >= 4 && h(5) < 0.5); i < m; i++) {
