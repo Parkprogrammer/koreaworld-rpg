@@ -33,4 +33,5 @@ assert.equal(R.framing([p(-.1), p(.1)]), 2); assert.equal(R.framing([p(.6), p(.8
 // 귤: 평지에서는 멈추고, 내리막에서는 더 간다
 const run = s => { const f = { x: 0, z: 0, vx: 2, vz: 0 }; let n = 0; while (R.roll(f, .05, [s, 0]) && n++ < 200); return f.x; };
 const flat0 = run(0); assert.ok(flat0 > 2 && flat0 < 6, String(flat0)); assert.ok(run(.05) > flat0 * 1.3);
+assert.ok(R.room(100, true) && !R.room(113, true) && R.room(113) && !R.room(213) && R.room());
 console.log('encounters ok');

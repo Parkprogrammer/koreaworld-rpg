@@ -59,3 +59,5 @@ export function roll(f, dt, slope) {
   const v = Math.hypot(f.vx, f.vz), w = Math.max(0, v - .55 * dt); if (!v) return false;
   f.vx *= w / v; f.vz *= w / v; f.x += f.vx * dt; f.z += f.vz * dt; return w > 0;
 }
+/** 그리기 예산(CLAUDE.md 4장)에 새 사람이 들어올 자리가 있는가 */
+export const room = (calls = 0, phone = false) => calls + 8 <= (phone ? 120 : 220);

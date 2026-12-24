@@ -97,7 +97,7 @@ function box(p, w, h, d, color) {
 const drop = m => { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); };
 
 // ---- 말풍선 (사람 머리 위, 많아야 둘) ----
-const CSS = '.sx-say{position:fixed;left:0;top:0;z-index:4;max-width:220px;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.94);color:#16202c;font:600 13px/1.4 system-ui,sans-serif;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25);will-change:transform;word-break:keep-all;text-align:center}.sx-say[hidden]{display:none}.sx-dot{padding:0;background:none;box-shadow:none;font-size:17px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}.sx-vf{position:fixed;left:50%;top:50%;z-index:3;height:80vh;max-width:96vw;aspect-ratio:4/3;transform:translate(-50%,-50%);border:2px solid rgba(255,255,255,.85);border-radius:6px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none}.sx-pic{position:fixed;left:50%;top:46%;z-index:6;width:min(300px,64vw);border:9px solid #fff;border-bottom-width:30px;border-radius:3px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none;transform:translate(-50%,-50%) rotate(-3deg);animation:sxp 4.5s both}@keyframes sxp{0%{opacity:0;transform:translate(-50%,-30%) rotate(4deg)}8%,88%{opacity:1;transform:translate(-50%,-50%) rotate(-3deg)}100%{opacity:0}}.sx-fl{position:fixed;inset:0;z-index:5;background:#fff;pointer-events:none;animation:sxf .25s forwards}@keyframes sxf{from{opacity:.55}to{opacity:0}}';
+const CSS = '.sx-say{position:fixed;left:0;top:0;z-index:4;max-width:220px;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.94);color:#16202c;font:600 13px/1.4 system-ui,sans-serif;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25);will-change:transform;word-break:keep-all;text-align:center}.sx-say[hidden]{display:none}.sx-dot{padding:0;background:none;box-shadow:none;font-size:17px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}.sx-vf{position:fixed;left:50%;top:50%;z-index:3;height:80vh;max-width:96vw;aspect-ratio:4/3;transform:translate(-50%,-50%);border:2px solid rgba(255,255,255,.85);border-radius:6px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none}.sx-pic{position:fixed;left:50%;top:46%;z-index:6;max-width:min(300px,60vw);max-height:52vh;border:9px solid #fff;border-bottom-width:30px;border-radius:3px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none;transform:translate(-50%,-50%) rotate(-3deg);animation:sxp 4.5s both}@keyframes sxp{0%{opacity:0;transform:translate(-50%,-30%) rotate(4deg)}8%,88%{opacity:1;transform:translate(-50%,-50%) rotate(-3deg)}100%{opacity:0}}.sx-fl{position:fixed;inset:0;z-index:5;background:#fff;pointer-events:none;animation:sxf .25s forwards}@keyframes sxf{from{opacity:.55}to{opacity:0}}';
 function speak(A, text, s = 5) {
   if (!A) return; if (!D.getElementById('sx-css')) { const c = D.createElement('style'); c.id = 'sx-css'; c.textContent = CSS; D.head.append(c); }
   if (!A.el) { A.el = D.createElement('div'); A.el.className = A.dot ? 'sx-say sx-dot' : 'sx-say'; A.el.setAttribute('role', 'status'); A.el.translate = false; A.el.hidden = true; D.body.append(A.el); }
@@ -116,8 +116,8 @@ function bubble(A, dt) {
 // 사진 틀: 가운데 4:3. 찍힌 화면은 그린 직후에 옮겨 담아 잠깐 보여 준다 (저장하지 않는다)
 const FH = .8, FW = () => min(.96, FH * innerHeight * 4 / 3 / innerWidth);
 const print = () => new Promise(done => setTimeout(() => requestAnimationFrame(() => { try {
-    const src = G().renderer.domElement, c = D.createElement('canvas'), w = src.width * FW(), h = min(src.height * FH, w * .75); c.width = 360; c.height = 270; const x = c.getContext('2d');
-    x.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, 360, 270); const px = x.getImageData(0, 0, 360, 270).data; let lit = 0; for (let i = 0; i < px.length; i += 4004) lit = max(lit, px[i]);
+    const src = G().renderer.domElement, c = D.createElement('canvas'), w = src.width * FW(), h = src.height * FH, k = 360 / max(w, h); c.width = w * k | 0; c.height = h * k | 0; const x = c.getContext('2d');
+    x.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, c.width, c.height); const px = x.getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < px.length; i += 4004) lit = max(lit, px[i]);
     if (lit < 8) return; c.className = 'sx-pic'; c.setAttribute('aria-hidden', 'true'); D.body.append(c); setTimeout(() => c.remove(), 4500);
   } catch {} finally { done(); } })));
 
@@ -340,6 +340,8 @@ function near(x, z, out) {
   if (now < retry) return; if (en().owe?.length) settle(Date.now());
   if (!R.due(R.today(en(), kday()), walked, sec, gap)) return; retry = now + 3000;
   if (!onFoot() || road(P()) === 1 || G().traffic?.wanted?.level || G().zeroHitch?.busy || !G().npc?.citizens?.length || D.querySelector(QUIET)) return;
+  // 곁에 다른 시민이 없으면 그리기가 6번쯤 는다: 그리기 예산에 자리가 있을 때만 시작한다
+  if (!R.room(G().renderer?.info?.render?.calls, D.body.classList.contains('mb-touch'))) return;
   const h = G().clockH?.() ?? 12, can = Object.keys(SCENES).filter(k => R.inHours(k, h) && (k !== 'again' || R.thankful(en(), current(), Date.now()).length)), k = R.choose(en(), can, random());
   if (k) begin(k);
 }
