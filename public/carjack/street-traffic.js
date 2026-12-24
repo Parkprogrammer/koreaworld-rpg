@@ -160,7 +160,7 @@ export function createStreetTraffic() {
   function uturn(tr, dt) {
     for (const [ag, u] of uturns) {
       const m = ag.motion;
-      if (!ag.active || ag.spawnN !== u.n || ag === tr.riding?.agent) { uturns.delete(ag); continue; }
+      if (!ag.active || ag.spawnN !== u.n || ag === tr.riding?.agent || !u.go && (ag.em || ag.home)) { uturns.delete(ag); continue; }
       if (!u.go) {
         if (ag.edge !== u.e || ag.nx !== u.p) { uturns.delete(ag); continue; }
         if (u.e.L - m[0] > 2.5) continue;
@@ -194,6 +194,7 @@ export function createStreetTraffic() {
       if (hash(ag.slot * 13 + 5, e.id) > (window.__utP ?? 0.12)) continue;
       const P = G().st?.pos;
       if (P && (m[4] - P.x) ** 2 + (m[6] - P.z) ** 2 > 640000) continue;
+      if (ag.em || ag.home) continue; // 부름을 받고 가는 차는 정해진 길로 간다(traffic-ext/dispatch.js)
       const p = partnerOf(e);
       uTry++;
       if (!p) continue;

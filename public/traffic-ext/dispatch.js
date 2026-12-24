@@ -10,10 +10,12 @@
 //     along   where the vehicle stops, metres along its road from the place: -6 = 6 m past it (rear towards it), 15 = 15 m short of it
 //     min     never stop closer than this (m), default 0.   reach: how far the road may be from the place (m), default 90
 //     wide    when no road there leads to the station: stop on a bigger road up to this far away (m), default 240
+//     lane    (edge, s) => lane number to stop in, 0 at the middle of the road. Without it the vehicle pulls over to the kerb
+//     side    (edge, s) => false where it must not stop, such as the other side of the road
 //     onStop(run)       it has stopped: put the crew out
 //     onEnd(run, why)   the call is over: 'done' (after release), 'far' (player left), 'gone' (vehicle taken, wrecked or replaced),
 //                       'stuck' (could not get through), 'cancel'. Take away crew and tools here. Called exactly once.
-//   run.state  'drive' | 'there' | 'end'.   run.ag: the traffic vehicle (ag.motion).   run.left: metres still to drive
+//   run.state  'drive' | 'there' | 'haul' | 'end'.   run.ag: the traffic vehicle (ag.motion).   run.left: metres still to drive
 //   run.place(side, ahead) -> [x, z]   a spot by the vehicle in its own axes: side > 0 is its left (road side), ahead from its middle
 //   run.aim(x, z)      the place moved. A new stop is only worked out while it is still driving
 //   run.quiet = true   lights on, siren off (set by itself on arrival)
@@ -22,6 +24,7 @@
 //   run.goTo({ x, z }, { along, reach, siren, onStop(run), onFail(run, why) })   while 'there': drive on, any distance, the player may be aboard.
 //                      onFail leaves it standing ('there') where it got to
 //   run.release({ siren, home })   everybody is aboard again: it drives back to run.base (home: false: just off), siren: true with lights and siren
+//   run.haul()         while 'there': it drives off along the traffic but stays yours (state 'haul', a towed car behind it) until release()
 //   run.cancel()       call it off
 // dispatch.adopt(ag, { x, z, along, min, reach, siren, onStop, onEnd })   the same for a vehicle already on the road that call() did not send -> run (never ends as 'far')
 // dispatch.bases(kind), dispatch.nearest(kind, x, z, max) -> base with d (m, straight) | null.   kind 'fire' | 'hospital' | 'police' | 'box' (police boxes). Empty outside Seoul
@@ -34,7 +37,7 @@ export const KINDS = {
   ambulance: { len: 5.5, siren: true, still: 45, base: 'hospital' },
   firetruck: { len: 8.5, siren: true, still: 45, base: 'fire' },
   police: { len: 5, siren: true, still: 45, base: 'police' },
-  tow: { len: 7, siren: false, still: 60, base: null },
+  tow: { len: 8, siren: false, still: 130, base: null },
 };
 const LIMIT = 6;                  // 한꺼번에 나와 있는 출동 차
 const SPAN = 1500;                // 거슬러 올라가 출발 자리를 찾는 길이(m)
@@ -193,7 +196,7 @@ export function createDispatch(c) {
 
   function stopsFor(o) {
     const near = around(o.x, o.z, max(1, Math.ceil(((o.reach || 90) - 90) / 250))), spec = { along: o.along, min: o.min, reach: o.reach, len: KINDS[o.kind]?.len ?? 5.5 };
-    return stopsNear(o, near, c.sample, spec).filter(([e, s]) => { const q = at(e, s); return abs(c.surf(q[0], q[1], o.y) - o.y) < (o.far ? 25 : 5); });
+    return stopsNear(o, near, c.sample, spec).filter(([e, s]) => { const q = at(e, s); return abs(c.surf(q[0], q[1], o.y) - o.y) < (o.far ? 25 : 5) && (!o.side || o.side(e, s)); });
   }
   function plan(o, from, S = stopsFor(o)) {
     if (!S.length) return null;
@@ -242,6 +245,7 @@ export function createDispatch(c) {
       aim(x, z) { if (hypot(x - o.x, z - o.z) > 4 && run.state === 'drive') run.look = 1; run.x = o.x = x; run.z = o.z = z; },
       goTo(place, q) { return goTo(run, place, q); },
       release({ siren = false, home = true } = {}) { if (run.state !== 'end') { end(run, 'done', siren, home); } },
+      haul() { if (run.state !== 'there') return; run.state = 'haul'; ag.way = ag.hl = null; ag.nf = ag.n2e = null; ag.sig = 0; ag.motion[2] = .6; },
       cancel() { end(run, 'cancel'); },
       ...extra,
     };
@@ -250,7 +254,7 @@ export function createDispatch(c) {
   }
   function call(o) {
     if (!c.ready()) return no('wait');
-    if (runs.length >= LIMIT || !agents.some(a => a.kind === o.kind && usable(a))) return no('busy');
+    if (!KINDS[o.kind] || runs.length >= LIMIT || !agents.some(a => a.kind === o.kind && usable(a))) return no('busy');
     o = { y: c.ground(o.x, o.z), along: 0, min: 0, reach: 90, ...o };
     const S = stopsFor(o), from = o.from || KINDS[o.kind]?.base, near = from && S.length && !S[0][0].kr ? basesNear(from, o.x, o.z, 12000).slice(0, 5).map(b => b[1]) : [];
     if (near.length) { // 서울: 실제 거점에서
@@ -457,6 +461,7 @@ export function createDispatch(c) {
     const { ag, plan: p } = run;
     ag.way = wayOf(p.tree); ag.em = run;
     ag.nf = ag.n2e = null; ag.hl = null;
+    run.on = p.e; run.lane = run.o.lane ? run.o.lane(p.e, p.s) : -1; // 교통이 묻는다: 이 길에서는 이 차로로
   }
   function end(run, w, siren, home) {
     if (run.state === 'end') return;
@@ -501,7 +506,7 @@ export function createDispatch(c) {
   /** 교통이 매 걸음 묻는 속도 한도: 설 자리 앞에서 고르게 줄인다 */
   function speed(ag, e, s, sp) {
     const run = ag.em || ag.home, p = run?.plan;
-    if (!run || run.state && run.state !== 'drive') return run?.state === 'there' ? 0 : sp;
+    if (!run || run.state && run.state !== 'drive') return run?.state === 'there' ? 0 : run?.state === 'haul' ? min(sp, 11) : sp; // 끌고 가는 차는 시속 40 km까지
     if (!p || run.state && run.job) return run.state ? 0 : sp;
     if (e !== p.e) return sp;
     const d = p.s - s;
@@ -531,7 +536,7 @@ export function createDispatch(c) {
       run.t += dt;
       if (run.job) { work(run); if (run.state === 'end') continue; }
       if (ag.em !== run) { end(run, 'gone'); continue; }
-      if (!run.carry && hypot(run.x - px, run.z - pz) > LOST) { end(run, 'far'); continue; }
+      if (!run.carry && run.state !== 'haul' && hypot(run.x - px, run.z - pz) > LOST) { end(run, 'far'); continue; }
       if (run.away) { distant(run); continue; }
       if (!ag.active || ag.spawnN !== run.spawn || ag.condition === 0) { end(run, 'gone'); continue; }
       ag.quiet = run.quiet;
@@ -550,7 +555,7 @@ export function createDispatch(c) {
         run.plan = q; run.look = 0; run.lost = 0; follow(run); d = q.d;
       }
       run.lost = 0; run.left = d;
-      if (ag.edge === run.plan.e && !ag.hl && d < 90) ag.hl = { a: run, s: run.plan.s, t: 0 };   // 길가 차로로 붙인다
+      if (run.lane < 0 && ag.edge === run.plan.e && !ag.hl && d < 90) ag.hl = { a: run, s: run.plan.s, t: 0 };   // 길가 차로로 붙인다
       if (abs(d - run.d0) > 2) { run.d0 = d; run.still = 0; } else run.still += dt;
       const near = hypot(m[4] - run.x, m[6] - run.z);
       if (d < 1.2 && m[1] < .4 || NEARLY.some(([t, r]) => run.still > t && d < r) && ag.edge === run.plan.e && near >= run.o.min || run.still > BESIDE[0] && near < BESIDE[1] && abs(m[5] - run.y) < 3) arrive(run);
@@ -579,5 +584,6 @@ export function createDispatch(c) {
   join(import('./ambulance.js'));
   join(import('./fires.js'));
   join(import('./accident.js'));
+  join(import('./wrecks.js'));
   return api;
 }
