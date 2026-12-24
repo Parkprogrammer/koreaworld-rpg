@@ -43,7 +43,8 @@ const git = (args, cwd) => { try { return execFileSync('git', args, { cwd, encod
 const HOME = path.resolve(process.env.AGENT_WALK_HOME || git(['rev-parse', '--show-toplevel'], process.cwd()) || process.cwd());
 const ROOT = path.resolve(process.env.AGENT_WALK_ROOT || HOME);
 const OUT = path.resolve(process.env.AGENT_WALK_OUT || path.join(HOME, 'out', 'agent-walk'));
-const SESSION = path.join(OUT, 'session.json'), FINDINGS = path.join(OUT, 'findings.jsonl'), REPORT = path.join(OUT, 'REPORT.md');
+// AGENT_WALK_SESSION: 이름이 다르면 같은 기록 폴더를 쓰는 patrol 을 여러 개 동시에 켤 수 있다 (예: 수정 agent 여럿이 각자 worktree 의 세상을 볼 때)
+const SESSION = path.join(OUT, (process.env.AGENT_WALK_SESSION || 'session').replace(/[^\w-]/g, '') + '.json'), FINDINGS = path.join(OUT, 'findings.jsonl'), REPORT = path.join(OUT, 'REPORT.md');
 const SEVS = ['high', 'mid', 'low'];
 // 기록 번호의 머리글자. 여러 기계가 같은 fork 로 순찰하면 번호가 F001 부터 겹쳐 patrol-shots 에 올린 화면이 서로 덮어쓰인다.
 // 기계마다 다르게 준다: AGENT_WALK_ID, 또는 그 checkout 에 한 번 `git config world-patrol.id M`. 없으면 F.
