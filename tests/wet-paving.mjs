@@ -52,10 +52,13 @@ const body = t => { const i = t.indexOf('void shopContact('); return t.slice(i, 
 const road = body(common);
 assert.equal(road, body(terrain), 'road and ground share the function');
 const strip = t => t.replace(/^ +/gm, '');
-for (const line of ['float t=d/max(.04,-dot(eye.xz,b.xy)),sh=dy-eye.y*t,sx=s+dot(eye.xz,vec2(-b.y,b.x))*t;', 'if(abs(sx)<a.w&&sh<4.8){', '*smoothstep(0.,1.5,a.w-abs(sx));', 'if(reach>.1&&d>.02&&d<1.+reach){'])
+for (const line of ['float t=d/max(.04,-dot(eye.xz,b.xy)),sh=dy-eye.y*t,sx=s+dot(eye.xz,vec2(-b.y,b.x))*t;', 'if(abs(sx)<a.w&&sh<4.8){', '*smoothstep(0.,1.+.3*abs(sx-s),a.w-abs(sx));', 'if(reach>.1&&d>.02&&d<1.+reach){'])
   for (const t of [road, strip(patch)]) assert.ok(t.includes(line), line);
 assert.equal((road.match(/for\(/g) || []).length, 1, 'no second loop');
 assert.ok(!/texture/.test(road), 'no texture fetch');
+// A lit bay beside a dark one: the smear fades toward the bay edge instead of ending in a ruled line.
+const pn = road.match(/float pane=\((\.\d+)\+(\.\d+)\*\(1\.-smoothstep\((\.\d+),\.5,abs\(fract\(bay\)-\.5\)\)\)\)/);
+assert.ok(pn && +pn[1] <= .2 && Math.abs(+pn[1] + +pn[2] - 1) < 1e-9 && +pn[3] <= .2, 'soft column per bay');
 assert.match(road, /reach=uNight>\.24\?(\d+)\.\*uWet:0\./, 'only at night and only when wet');
 // Geometry against an independent mirror: camera mirrored below the ground, straight line through the ground point to the front.
 // Front plane x = 0 facing +x, ground y = 0, tangent +z.

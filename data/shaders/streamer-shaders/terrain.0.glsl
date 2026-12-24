@@ -88,8 +88,8 @@ highp int code=int(b.w),n=code&15;
 float bay=(sx+a.w)*(.5*float(n)/a.w);
 int tone=(code>>(4+2*clamp(int(bay),0,n-1)))&3;
 vec3 tint=tone==1?vec3(1.,.58,.27):tone==2?vec3(1.,.78,.54):vec3(.72,.84,1.);
-float pane=(.55+.45*(1.-smoothstep(.3,.5,abs(fract(bay)-.5))))*smoothstep(.05,.7,sh)*(1.-smoothstep(2.3,4.8,sh))
-*smoothstep(0.,1.5,a.w-abs(sx));
+float pane=(.15+.85*(1.-smoothstep(.12,.5,abs(fract(bay)-.5))))*smoothstep(.05,.7,sh)*(1.-smoothstep(2.3,4.8,sh))
+*smoothstep(0.,1.+.3*abs(sx-s),a.w-abs(sx));
 if(tone>0)wet=max(wet,tint*(b.z*pane*(1.-smoothstep(.5,1.45,dy))*(1.-smoothstep(.6,1.,d/(1.+reach)))));
 }
 }

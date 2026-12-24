@@ -10,7 +10,8 @@ import { SHOP_EDGES } from '../../src/shop-spill.js';
 // front plane inside the same loop (no second loop, no texture): t is the way to the plane, sh the height and sx the place along
 // the front where the mirrored ray lands; the bay there gives the colour. Paving is rough, so the image is a soft smear that
 // grows with the grazing angle (Schlick, water n = 1.333, base .02; the .035 and .6 weights, the 8 m reach and the soft
-// 2.3 to 4.8 m top and 1.5 m ends are estimates that stand for the roughness of the blocks).
+// 2.3 to 4.8 m top and the ends that blur with the length of the mirrored ray are estimates that stand for the roughness of the blocks).
+// Each bay fades toward its edges so a lit bay beside a dark one has no ruled line: one soft column per window.
 const common = `
 uniform highp vec4 uShopEdge[${2*SHOP_EDGES}];
 void shopContact(vec3 w,float weight,inout vec3 base,inout vec3 glow) {
@@ -35,8 +36,8 @@ highp int code=int(b.w),n=code&15;
 float bay=(sx+a.w)*(.5*float(n)/a.w);
 int tone=(code>>(4+2*clamp(int(bay),0,n-1)))&3;
 vec3 tint=tone==1?vec3(1.,.58,.27):tone==2?vec3(1.,.78,.54):vec3(.72,.84,1.);
-float pane=(.55+.45*(1.-smoothstep(.3,.5,abs(fract(bay)-.5))))*smoothstep(.05,.7,sh)*(1.-smoothstep(2.3,4.8,sh))
-*smoothstep(0.,1.5,a.w-abs(sx));
+float pane=(.15+.85*(1.-smoothstep(.12,.5,abs(fract(bay)-.5))))*smoothstep(.05,.7,sh)*(1.-smoothstep(2.3,4.8,sh))
+*smoothstep(0.,1.+.3*abs(sx-s),a.w-abs(sx));
 if(tone>0)wet=max(wet,tint*(b.z*pane*(1.-smoothstep(.5,1.45,dy))*(1.-smoothstep(.6,1.,d/(1.+reach)))));
 }
 }
