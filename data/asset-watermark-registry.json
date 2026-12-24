@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3024,
-  "layer2Assets": 2919,
+  "totalAssets": 3025,
+  "layer2Assets": 2920,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -39005,17 +39005,17 @@
     {
       "path": "models/heroes/waterfall-seogwipo-cheonjiyeon.glb",
       "watermarkId": "models/heroes/waterfall-seogwipo-cheonjiyeon.glb",
-      "sha256": "2f7900d277e900351e9009dad4538757534d2a6b029cb8d653cbaae4d7949420",
-      "bytes": 294248,
+      "sha256": "dbe62524b1320cd70782c1a30b25c3c90de41eae708a99fac4301a36f0ced9b9",
+      "bytes": 298576,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 989,
-      "matchedBits": 986,
-      "matchRate": 0.996967,
-      "zScore": 31.2576,
-      "tris": 10435,
+      "geomBits": 1028,
+      "matchedBits": 1025,
+      "matchRate": 0.997082,
+      "zScore": 31.8753,
+      "tris": 10530,
       "quantTransforms": [
         {
           "s": [
@@ -74880,6 +74880,35 @@
             0.13239669799804688,
             19.049999237060547,
             0.5250024795532227
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/waterfall-seogwipo-cheonjeyeon.glb",
+      "watermarkId": "models/heroes/waterfall-seogwipo-cheonjeyeon.glb",
+      "sha256": "1b1c71b2a600ecde68808f6478957db0fc2f6738ea85c3a75a6c3a35ba3d8cca",
+      "bytes": 273768,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 954,
+      "matchedBits": 951,
+      "matchRate": 0.996855,
+      "zScore": 30.6926,
+      "tris": 9954,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0015,
+            0.0015,
+            0.0015
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]

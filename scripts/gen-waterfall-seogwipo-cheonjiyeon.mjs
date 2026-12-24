@@ -38,6 +38,7 @@ for (let i = 0; i < N; i += 2) for (let j = 0; j < L; j++)
   addQuad(b, slope(i + 2, j), slope(i, j), slope(i, j + 1), slope(i + 2, j + 1), jitter(b, hash(i, j + 130) > .34 ? 0x605e58 : [0x47572f, 0x3f5130, 0x52603a][(i / 2 + j) % 3], .16));
 for (const i of [0, N]) for (let j = 0; j < M; j++) { const p = wall(i, j), q = wall(i, j + 1), c = at(ang(i), R(ang(i)) + 3.4, g + (p[1] - g) * .2); addTri(b, ...(i ? [p, c, q] : [c, p, q]), jitter(b, 0x5a5a4c, .12)); } // horn ends
 for (const i of [0, N]) { const p = at(ang(i), R(ang(i)) - .4, 0), c = at(ang(i), R(ang(i)) + 6, 0), t = g + 1.2; for (const o of [0, 1]) { const q = [[p[0], -3.4, p[2]], [c[0], -3.4, c[2]], [c[0], t - 1.6, c[2]], [p[0], t, p[2]]]; if (o) q.reverse(); addQuad(b, ...q, 0x55534e); } }
+for (const i of [0, N]) for (let j = 0; j < L; j++) for (let k = 0; k < 4; k++) { const v = (m, h) => { const p = slope(i, m), lo = Math.min(p[1], T1(p[0], p[2])) - 1.2, o = h % 4 && m % L ? hash(m + i, h + 50) * 1.1 : 0; return [p[0] + o * .4, mix(lo, p[1], h / 4), p[2] + o]; }, f = [v(j, k), v(j + 1, k), v(j + 1, k + 1), v(j, k + 1)]; addQuad(b, ...(i ? f : f.reverse()), jitter(b, hash(j, k + 70) > .1 ? 0x43503a : [0x4d4b45, 0x3f3e3a][(j + k) % 2], .16)); }   // closed ends, so the bank does not hang over the water
 const surface = (a, t) => back(a, t);
 
 // The fall: a broad sheet of strands, brighter where it breaks on ledges.

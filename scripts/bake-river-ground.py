@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ground patches (cfg.pads in public/data/korea-atlas.json) for three places in Gangwon, three in Jeju and one in Yeosu where the public elevation
+"""Ground patches (cfg.pads in public/data/korea-atlas.json) for three places in Gangwon, four in Jeju and one in Yeosu where the public elevation
 grid does not show the water's real course:
 
 - jujeongol: a ridge 20 m high blocks the Osaekcheon gorge just below Yongso falls. The stream line is OpenStreetMap's
@@ -9,6 +9,8 @@ grid does not show the water's real course:
   follows the OpenStreetMap coast. scripts/gen-waterfall-seogwipo-jeongbang.mjs builds the face over the cut.
 - cheonjiyeon: the game cuts the stream above the fall as deep as the gorge below it, so nothing was left to fall. The stream
   bed goes back to the height of the plateau and the banks rise with it; the drop stands behind the modelled horseshoe.
+- cheonjeyeon: the second fall of the Jungmun stream had no drop either, for the same reason. Its pool is a little lower too.
+- jungmun: the mapped coast runs behind the sand, so the beach was open water.
 - daepo: the grid leaves an 8 to 14 m high slope in front of the columns, where a low lava shelf meets the sea.
 - manseongni: the radar surface lifts the beach 6 m over the water line; the sand runs down to it now.
 - abai: the radar surface puts both ferry quays 7 to 9 m over the sea; they stand about 1.5 m above it.
@@ -176,11 +178,44 @@ def cheonjiyeon_wet(x, z):
 
 WET['cheonjiyeon'] = cheonjiyeon_wet
 
+# Cheonjeyeon second fall: the foot lies at (0, 3), the pool south of it, the stream comes from the north.
+def cheonjeyeon(x, z, h):
+    if 20 < x < 40 and -22 < z < -2:
+        return 38.2
+    return max(h, 38.2) if 20 < x < 40 and -45 < z < -20 else h
+
+
+def cheonjeyeon_wet(x, z):
+    if not -24 < x < 76 or z < -122:
+        return None
+    if z < -12:
+        return 37.4
+    return 19.5 - .012 * max(0, z - 35) if z < 68 else 18.9 if z < 78 and x < 20 else None
+
+
+WET['cheonjeyeon'] = cheonjeyeon_wet
+
+# Jungmun beach: metres east and south of its landmark, the inland edge and the water line of the sand in the aerial picture, west to east.
+JUNGMUN = 33.244482, 126.413761
+INLAND = [(-601, 4), (-585, -32), (-554, -54), (-478, -63), (-408, -74), (-305, -91), (-215, -101), (-132, -98), (-51, -92), (-40, -70), (-34, -38)]
+WATER = [(-601, 12), (-557, -1), (-498, -15), (-408, -32), (-325, -41), (-201, -36), (-125, -32), (-102, -23), (-66, -18), (-34, -12)]
+
+
+def beach(line_in, line_out, x, z):
+    """Height of the sand and whether it lies on it: 3 m at the bank, 0.4 m at the water, up the bank behind."""
+    d = in_front(line_in, x, z)
+    out = in_front(line_out, x, z)
+    if d < 0:
+        return 3 - d * .9, False
+    return .4 + 2.6 * -out / max(.1, d - out), out < 0
+
+
 # id, latitude, longitude, reach in metres, dry anchor cell (offset), shape
 SITES = [
     ('jujeongol', *YONGSO, 175, (-100, 60), jujeongol),
     ('jeongbang', 33.2448150, 126.5715169, 90, (-60, -60), jeongbang),
     ('cheonjiyeon', 33.246772, 126.554621, 240, (-60, -60), cheonjiyeon),
+    ('cheonjeyeon', 33.250350, 126.416180, 130, (-60, -60), cheonjeyeon),
     ('daepo', 33.237654, 126.425197, 115, (0, -60), daepo),
     ('manseongni', 34.776364, 127.744913, 90, (-60, 0), manseongni),
     ('goseokjeong', 38.185292, 127.288413, 85, (-100, -60), goseokjeong),
@@ -216,6 +251,39 @@ def bake():
                 cells.append([q - a, round((new - base) * 10)])
         print(f'{name}: tile {tx},{tz}, anchor {base:.1f} m, {len(cells)} cells')
         out.append([tx, tz, a, cells, 1, wet] if wet else [tx, tz, a, cells, 1])
+    return out + bake_beach(*JUNGMUN, INLAND, WATER, named)
+
+
+def bake_beach(lat, lon, line_in, line_out, named):
+    """Sand the map leaves out of the coast line: sea cells become sand, the bank behind comes down to it. One pad for each tile, seams included."""
+    if named and 'jungmun' not in named:
+        return []
+    px, pz = (lon - O['lon']) * O['kx'], (O['lat'] - lat) * O['kz']
+    east = O['kx'] / (111320 * math.cos(math.radians(lat)))  # world units for a metre of longitude at this latitude
+    a_, b_ = ([(x * east, z) for x, z in v] for v in (line_in, line_out))
+    x0, x1 = px + a_[0][0], px + a_[-1][0]
+    out = []
+    for tx in range(math.floor((x0 - 30) / 1000), math.floor((x1 + 30) / 1000) + 1):
+        for tz in range(math.floor((pz - 160) / 1000), math.floor((pz + 60) / 1000) + 1):
+            ox, oz, land, sand = tx * 1000 - 20, tz * 1000 - 20, {}, {}
+            for q in range(N * N):
+                wx, wz = ox + q % N * CELL, oz + q // N * CELL
+                x, z = wx - px, wz - pz
+                if not (a_[0][0] < x < a_[-1][0] and -160 < z < 60):
+                    continue
+                h, on = beach(a_, b_, x, z)
+                if on:
+                    sand[q] = h
+                elif in_front(a_, x, z) < 0 and (g := dem(wx, wz)) - h >= .15:
+                    land[q] = h
+            if not sand:
+                continue
+            a = min((q for q in range(N * N) if q not in land and q not in sand and dem(ox + q % N * CELL, oz + q // N * CELL) > 34
+                     and 5 < q % N < N - 6 and 5 < q // N < N - 6), key=lambda q: abs(ox + q % N * CELL - max(ox, min(ox + 1000, px + (a_[0][0] + a_[-1][0]) / 2))) + abs(oz + q // N * CELL - pz + 260))
+            base = dem(ox + a % N * CELL, oz + a // N * CELL)
+            pair = lambda c: [[q - a, round((h - base) * 10)] for q, h in c.items()]
+            print(f'jungmun: tile {tx},{tz}, anchor {base:.1f} m, {len(land)} cells, {len(sand)} of sand')
+            out.append([tx, tz, a, pair(land), 1, [], pair(sand)])
     return out
 
 
