@@ -33,11 +33,7 @@ export function paintHill(wall, roof, x, z, h = 3) {
     for (let i = 0; i < 3; i++) { wall[i] = wall[i] * .25 + w[i] * .7; roof[i] = roof[i] * .3 + r[i] * .65; }
     return true;
   }
-  if (h >= 9 || !hillHome(x, z)) {
-    // the school and flats round the village: no violet blocks, a pale cream instead
-    if (hillTile(x - 150, z - 150, 300) && wall[2] > wall[1] * 1.12 && wall[0] > wall[1]) { const v = (wall[0] + wall[2]) / 2; wall[0] = v * 1.02; wall[1] = v * .96; wall[2] = v * .82; }
-    return false;
-  }
+  if (h >= 9 || !hillHome(x, z)) return false;
   const w = WALLS[Math.floor(hillHash(x, z) * WALLS.length)], r = ROOFS[Math.floor(hillHash(x, z, 1) * ROOFS.length)], k = .86 + hillHash(x, z, 2) * .16;
   for (let i = 0; i < 3; i++) { wall[i] = w[i] * k; roof[i] = r[i] * k; }
   roof.home = hillHash(x, z, 4) < .8; // plain walls down to the lane, one house in five keeps a shop front
