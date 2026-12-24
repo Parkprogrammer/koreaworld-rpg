@@ -1,6 +1,8 @@
 // 효과음 계산(소리 없이 숫자만): 발걸음 박자, 차 기어와 엔진 회전, 빗소리 세기, 충돌 세기. 재생은 sfx.js
 // node 시험(tests/sfx.mjs)이 그대로 불러 확인한다.
 
+import { electric } from '../traffic-ext/exhaust.js';
+
 // 걸음: walking.js 가 walkPhase 를 dt * 속도 * 1.7 씩 올리고 다리를 sin(walkPhase) 로 흔든다.
 // sin 이 0 을 지날 때(반 바퀴, π)마다 한 발이 땅에 닿는다. 걷기 1.4 m/s 면 1.4 * 1.7 / π = 0.76 걸음/초로
 // 실제 성인(약 1.8 걸음/초)보다 느린데, 소리는 다리 그림에 맞춘다(그림과 소리가 어긋나면 더 이상하다). 걸음 박자 자체는 따로 고칠 차이.
@@ -29,7 +31,7 @@ export function gearRpm(speed, maxSpeed = 36) {
 export function engineKind(spec) {
   if (!spec) return 'car';
   const k = spec.kind, id = String(spec.id || ''), name = String(spec.name || '');
-  if (k === 'plane' || k === 'heli') return 'air';
+  if (k === 'plane' || k === 'heli' || k === 'boat') return 'air'; // 배의 엔진과 물소리는 world-sounds.js
   if (/_ev\b|_ev$/.test(id) || /\uc804\uae30/.test(name) || id === 'cab_2s') return 'ev';
   if (k === 'moto') return 'moto';
   if (k === 'bus' || id.startsWith('truck')) return 'diesel';
@@ -38,7 +40,8 @@ export function engineKind(spec) {
 export const AVAS_MS = 20 / 3.6;
 
 // 엔진 소리 재생 속도(표본 원래 높이 = 1)와 크기. throttle 0..1
-export function engineMix(kind, speed, maxSpeed, throttle = 0) {
+// eng: 손으로 모는 차의 실제 회전수 0..1(app-ext/fleet-drive.js). 없으면 속도로 어림한다
+export function engineMix(kind, speed, maxSpeed, throttle = 0, eng) {
   const v = Math.abs(Number(speed) || 0), t = Math.max(0, Math.min(1, throttle));
   if (kind === 'air') return { rate: 1, gain: 0, avas: 0, road: 0 };
   const road = Math.min(1, v / 30) ** 1.4 * .5; // 타이어, 바람
@@ -46,7 +49,7 @@ export function engineMix(kind, speed, maxSpeed, throttle = 0) {
     const avas = v > .3 && v < AVAS_MS ? 1 - v / AVAS_MS * .5 : 0;
     return { rate: .9 + Math.min(1, v / AVAS_MS) * .35, gain: 0, avas, road };
   }
-  const { rpm } = gearRpm(v, maxSpeed), base = kind === 'diesel' ? .62 : kind === 'moto' ? .9 : .75, span = kind === 'diesel' ? .7 : kind === 'moto' ? 1.4 : 1.1;
+  const rpm = eng ?? gearRpm(v, maxSpeed).rpm, base = kind === 'diesel' ? .62 : kind === 'moto' ? .9 : .75, span = kind === 'diesel' ? .7 : kind === 'moto' ? 1.4 : 1.1;
   return { rate: base + rpm * span, gain: .35 + .4 * t + .25 * rpm, avas: 0, road };
 }
 
@@ -91,6 +94,12 @@ export function windLevel(ms, mode) {
   return mode === 'wind' ? Math.max(.5, w) : w;
 }
 
+// 슈트 비행: 귀를 스치는 바람, 등 뒤 분사, 물 스침의 크기와 빠르기. 바람은 속도의 제곱에 가깝게 커지고, 옆 건물이 가까우면 되울려 더 커진다(크기는 추정)
+export function suitMix({ speed = 0, thrust = 0, near = 0, skim = 0 } = {}) {
+  const c = v => (v > 0 ? Math.min(1, v) : 0), k = c(speed / 230);
+  return { air: c(.62 * k ** 1.4 * (1 + .7 * c(near)) + .02), airRate: .75 + .75 * k + .12 * c(near), jet: .05 + .3 * c(thrust) * (1 - .35 * k), jetRate: .85 + .5 * c(thrust), skim: c(skim) * c(speed / 60) * .5 };
+}
+
 // 천둥: 번개가 친 뒤 소리가 오는 시간(초). 소리는 초속 343 m, 번개는 0.7 ~ 4 km 밖이라고 어림(추정). 멀수록 작게
 export function thunderAt(r = Math.random()) {
   const km = .7 + r * 3.3;
@@ -118,4 +127,15 @@ export function impactSound(kind, speed, breaks = false) {
     case 'hydrant': return breaks ? { name: 'hydrant', gain, jet: 6 } : { name: 'hit_pole', gain: gain * .7 };
     default: { const c = crashLevel(v); return c && { name: c.big ? 'crash_big' : 'crash_small', gain: c.gain }; }
   }
+}
+
+
+// 지나가는 차의 엔진 종류(재생은 street.js). 차종은 traffic-meta agentSpec 의 kind. 전기차는 바퀴 소리만(시내버스의 전기 비중은 배기 김과 같은 값). air: 공기 브레이크를 쓰는 큰 차
+const MOTO = new Set(['delivery', 'moto', 'meal', 'post']), HEAVY = new Set(['coach', 'dump', 'container', 'mixer', 'garbage', 'firetruck', 'swat', 'sweeper', 'crane', 'excav']), LIGHT_DIESEL = new Set(['truck', 'tow', 'ambulance', 'schoolvan']);
+export function passBy(a) {
+  const big = !!a.isBus || HEAVY.has(a.kind);
+  if (electric(a)) return { kind: 'ev', air: big };
+  if (MOTO.has(a.kind)) return { kind: 'moto', air: false };
+  if (big || LIGHT_DIESEL.has(a.kind)) return { kind: 'diesel', air: big };
+  return { kind: 'car', air: false };
 }

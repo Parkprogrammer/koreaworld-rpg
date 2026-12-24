@@ -26,7 +26,7 @@
 //   EXTRA: major regional stations off the KTX and SRT lines (평택, Gyeongbu line)
 //   landmark: a hall whose footprint a regional hero landmark (public/data/world-static.json heroLandmarks kr, exclusion circle + 5 m)
 //     reaches keeps its row with that landmark's id (r[14]); station-halls.js leaves it out while the game has that landmark (부산역 KTX
-//     역사, 대전역 철도기관사옥, 동대구역 and 광주송정역 KTX 역사 draw those stations)
+//     역사, 대전역 KTX 역사, 동대구역 and 광주송정역 KTX 역사 draw those stations)
 //   elev: the tracks over the footprint are on a viaduct (half or more of the drawn track points inside are bridge points): the least
 //     bridge clearance c there (m; railways.js keeps the rails at ground + c or higher); 0 otherwise. Such a hall is not 'over' (no raised
 //     concourse): station-halls.js draws its concourse under the viaduct (top = ground + elev - UNDER_GAP)
@@ -65,7 +65,8 @@ const LM = (JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static
 const pip = (x, z, P) => { let c = false; for (let i = 0, j = P.length / 2 - 1; i < P.length / 2; j = i++) { const xi = P[2 * i], zi = P[2 * i + 1], xj = P[2 * j], zj = P[2 * j + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 const segAny = (P, x, z) => { let m = Infinity; for (let i = 0, n = P.length / 2; i < n; i++) { const j = (i + 1) % n; m = Math.min(m, segD(x, z, P[2 * i], P[2 * i + 1], P[2 * j], P[2 * j + 1])); } return m; };
-const landmarkAt = P => LM.find(([lx, lz, lr]) => pip(lx, lz, P) || segAny(P, lx, lz) < lr + LM_PAD);
+// The landmark standing on the hall comes before a neighbour that only reaches it.
+const landmarkAt = P => LM.find(([lx, lz]) => pip(lx, lz, P)) || LM.find(([lx, lz, lr]) => pip(lx, lz, P) || segAny(P, lx, lz) < lr + LM_PAD);
 
 // Regional landmark additions do not require another OSM download.
 if (process.argv.includes('--landmarks-only')) {

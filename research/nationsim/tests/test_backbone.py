@@ -10,9 +10,9 @@ import base64
 import hashlib
 import http.server
 import json
+import math
 import os
 import re
-import signal
 import socket
 import struct
 import subprocess
@@ -37,6 +37,7 @@ from nationsim.backend import Backend  # noqa: E402
 from nationsim.clock import WorldClock  # noqa: E402
 from nationsim.engine import Engine  # noqa: E402
 from nationsim.server import TileHub  # noqa: E402
+from nationsim.tests.service_process import close_service, ready_line, request_stop, start_service  # noqa: E402
 
 BACKBONE_SCRIPT = str(Path(__file__).resolve().parents[1] / "backbone.py")
 
@@ -498,7 +499,14 @@ class TestProfilesAndPreflight(unittest.TestCase):
     def test_preflight_nvidia_smi_when_no_torch(self):
         smi = lambda: {"source": "nvidia-smi", "name": "RTX 5080", "vram_total_mb": 16303.0,
                        "vram_free_mb": 15900.0, "vram_used_mb": 403.0, "compute_cap": "sm_120"}
-        res = backbone.preflight_gpu(backend="auto", device=None, torch_mod=None, nvidia_smi_fn=smi)
+        from unittest.mock import patch
+        fake = types.SimpleNamespace(__version__="local-cpu", cuda=types.SimpleNamespace(is_available=lambda: False))
+        with patch.dict(sys.modules, torch=fake):
+            detected = backbone.preflight_gpu(backend="auto", device=None, nvidia_smi_fn=smi)
+            res = backbone.preflight_gpu(backend="auto", device=None, torch_mod=None, nvidia_smi_fn=smi)
+        self.assertEqual(detected["torch_version"], "local-cpu")
+        self.assertIsNone(res["torch_version"])
+        self.assertIn("not installed", res["guidance"])
         self.assertTrue(res["ok"])
         self.assertEqual(res["backend"], "numpy")
         self.assertEqual(res["gpu"]["compute_cap"], "sm_120")
@@ -506,54 +514,36 @@ class TestProfilesAndPreflight(unittest.TestCase):
 
 # ------------------------------------------------------------------------------ Part 3: Live Loopback Server E2E
 class TestLiveBackboneLoopback(unittest.TestCase):
-    @staticmethod
-    def _close_proc(proc: subprocess.Popen | None):
-        if proc is None:
-            return
-        try:
-            if proc.poll() is None:
-                proc.terminate()
-                proc.wait(timeout=5.0)
-        finally:
-            for stream in (proc.stdout, proc.stderr):
-                if stream is not None:
-                    try:
-                        stream.close()
-                    except Exception:
-                        pass
-
-    def _spawn_backbone(self, extra_args: list[str], env_extra: dict[str, str] | None = None):
+    def _spawn_backbone(self, extra_args: list[str], env_extra: dict[str, str] | None = None, *, pipe=False):
         env = os.environ.copy()
-        env["PYTHONPATH"] = RESEARCH_DIR + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        env["PYTHONPATH"] = RESEARCH_DIR + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         if env_extra:
             env.update(env_extra)
-        proc = subprocess.Popen(
-            [sys.executable, BACKBONE_SCRIPT, *extra_args],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            env=env,
-        )
-        ready_line = ""
-        deadline = time.monotonic() + 15.0
-        while time.monotonic() < deadline:
-            line = proc.stdout.readline()
-            if not line:
-                if proc.poll() is not None:
-                    err = proc.stderr.read()
-                    self._close_proc(proc)
-                    raise RuntimeError(f"backbone exited early ({proc.returncode}): {err}")
-                time.sleep(0.05)
-                continue
-            if "nationsim backbone listening " in line:
-                ready_line = line.strip()
-                break
-        if not ready_line:
-            self._close_proc(proc)
-            raise RuntimeError("timed out waiting for backbone ready line")
-        m = re.search(r"http://([^:\s]+):(\d+)\s+ws://([^:\s]+):(\d+)", ready_line)
-        self.assertIsNotNone(m, f"unexpected ready line: {ready_line}")
-        return proc, m.group(1), int(m.group(2)), ready_line
+        proc = start_service([BACKBONE_SCRIPT, *extra_args], stderr=subprocess.PIPE, env=env, pipe=pipe)
+        try:
+            line = ready_line(proc, "nationsim backbone listening ", 15.0)
+            m = re.search(r"http://([^:\s]+):(\d+)\s+ws://([^:\s]+):(\d+)", line)
+            self.assertIsNotNone(m, f"unexpected ready line: {line}")
+            return proc, m.group(1), int(m.group(2)), line
+        except BaseException:
+            close_service(proc)
+            raise
+
+    def test_parent_pipe_flushes_checkpoint(self):
+        with tempfile.TemporaryDirectory() as state:
+            proc, _, _, _ = self._spawn_backbone([
+                "--profile", "rtx5080-dev", "--backend", "numpy", "--synthetic", "2x2",
+                "--agents", "64", "--port", "0", "--state-dir", state,
+            ], pipe=True)
+            try:
+                self.assertIsNotNone(proc.stdin)
+                request_stop(proc)
+                self.assertEqual(proc.wait(timeout=5.0), 0)
+                saved = json.loads((Path(state) / "backbone-state.json").read_text("utf-8"))
+                self.assertEqual(saved["agents"], 64)
+                self.assertEqual(list(Path(state).glob("*.tmp")), [])
+            finally:
+                close_service(proc)
 
     def test_full_http_ws_minds_idle_active_and_checkpoint(self):
         _MockMindHandler.chat_calls = []
@@ -699,15 +689,15 @@ class TestLiveBackboneLoopback(unittest.TestCase):
                 self.assertIn("checkpoint", st)
                 self.assertTrue(st["minds"]["connected"])
 
-                # 6. SIGTERM clean exit 0 + atomic checkpoint verification
-                proc.send_signal(signal.SIGTERM)
+                # 6. Clean exit 0 and atomic checkpoint verification
+                request_stop(proc)
                 rc = proc.wait(timeout=10.0)
-                self._close_proc(proc)
+                close_service(proc)
                 proc = None
-                self.assertEqual(rc, 0, f"expected clean exit 0 on SIGTERM, got {rc}")
+                self.assertEqual(rc, 0, f"expected clean exit 0, got {rc}")
 
                 ckpt_file = Path(tmpdir) / "backbone-state.json"
-                self.assertTrue(ckpt_file.exists(), "checkpoint file missing after SIGTERM")
+                self.assertTrue(ckpt_file.exists(), "checkpoint file missing after shutdown")
                 tmp_files = list(Path(tmpdir).glob("*.tmp"))
                 self.assertEqual(tmp_files, [], f"stray .tmp files left behind: {tmp_files}")
                 ckpt = json.loads(ckpt_file.read_text("utf-8"))
@@ -716,7 +706,7 @@ class TestLiveBackboneLoopback(unittest.TestCase):
                 self.assertTrue(ckpt["estimated"])
                 self.assertGreaterEqual(ckpt["ticks"], 1)
             finally:
-                self._close_proc(proc)
+                close_service(proc)
                 mind_srv.shutdown()
                 mind_srv.server_close()
 
@@ -775,22 +765,19 @@ class TestLiveBackboneLoopback(unittest.TestCase):
             self.assertEqual(ws_ok.status_code, 101)
             ws_ok.close()
 
-            proc.send_signal(signal.SIGTERM)
+            request_stop(proc)
             rc = proc.wait(timeout=10.0)
-            self._close_proc(proc)
+            close_service(proc)
             proc = None
             self.assertEqual(rc, 0)
         finally:
-            self._close_proc(proc)
+            close_service(proc)
 
 
 # ------------------------------------------------------------------------------ Part 4: Hardening Regressions
 class TestBackboneHardeningRegressions(unittest.TestCase):
     def _spawn(self, extra_args: list[str], env_extra: dict[str, str] | None = None):
         return TestLiveBackboneLoopback._spawn_backbone(self, extra_args, env_extra=env_extra)
-
-    def _close(self, proc: subprocess.Popen | None):
-        TestLiveBackboneLoopback._close_proc(proc)
 
     def test_stdlib_ws_close_returns_quickly_on_stuck_drain_and_locked_send(self):
         class _StuckWriter:
@@ -898,7 +885,7 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             # 6. 64-bit payload length with MSB set (1 << 63)
             _assert_close_1002(struct.pack("!BBQ", 0x82, 0x80 | 127, 1 << 63) + mask, "64-bit MSB length")
         finally:
-            self._close(proc)
+            close_service(proc)
 
     def test_non_ascii_auth_tokens_and_chunked_post_chat(self):
         secret = "chunked-auth-token"
@@ -979,7 +966,7 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             status, _, _ = _raw_http(host, port, big_chunk_req)
             self.assertEqual(status, 413)
         finally:
-            self._close(proc)
+            close_service(proc)
             mind_srv.shutdown()
             mind_srv.server_close()
 
@@ -1064,7 +1051,7 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             finally:
                 if ws is not None:
                     ws.close()
-                self._close(proc)
+                close_service(proc)
                 _MockMindHandler.chat_delay = 0.0
                 mind_srv.shutdown()
                 mind_srv.server_close()
@@ -1182,11 +1169,27 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 self.assertEqual(res["error"], "bad_request")
                 self.assertFalse(res["ok"])
 
+            # Non-finite float id (1e309 -> Infinity) must return strict JSON without Infinity
+            raw_inf_req = urllib.request.Request(
+                f"{base}/api/chat",
+                data='{"id": 1e309, "text": "안녕"}'.encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as inf_ctx:
+                urllib.request.urlopen(raw_inf_req, timeout=5.0)
+            self.assertEqual(inf_ctx.exception.code, 400)
+            inf_body = inf_ctx.exception.read().decode("utf-8")
+            self.assertNotIn("Infinity", inf_body)
+            inf_parsed = json.loads(inf_body, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+            self.assertEqual(inf_parsed["error"], "bad_request")
+            self.assertIsNone(inf_parsed["id"])
+
             _, _, wd_after = _http_req(f"{base}/api/world")
             self.assertTrue(wd_after["minds_connected"], "invalid chat ids must not poison minds_connected")
             self.assertEqual(_MockMindHandler.chat_calls, [], "invalid chat ids must not call mind-service")
         finally:
-            self._close(proc)
+            close_service(proc)
             mind_srv.shutdown()
             mind_srv.server_close()
 
@@ -1210,17 +1213,17 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 self.assertEqual(code, 200)
                 self.assertIsNone(st["checkpoint"]["restored_from_utc_ms"])
 
-                proc.send_signal(signal.SIGTERM)
+                request_stop(proc)
                 rc = proc.wait(timeout=10.0)
                 stderr_text = proc.stderr.read()
-                self._close(proc)
+                close_service(proc)
                 proc = None
                 self.assertEqual(rc, 0)
                 self.assertIn("warning", stderr_text.lower(), f"expected warning in stderr, got: {stderr_text!r}")
                 repaired = json.loads(ckpt1.read_text("utf-8"))
                 self.assertEqual(repaired["version"], 1)
             finally:
-                self._close(proc)
+                close_service(proc)
 
         # Case B: Boolean saved_utc_ms: true is rejected (restored_from_utc_ms is None)
         with tempfile.TemporaryDirectory() as tmpdir2:
@@ -1241,15 +1244,15 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 self.assertEqual(code, 200)
                 self.assertIsNone(st["checkpoint"]["restored_from_utc_ms"])
 
-                proc.send_signal(signal.SIGTERM)
+                request_stop(proc)
                 rc = proc.wait(timeout=10.0)
                 stderr_text = proc.stderr.read()
-                self._close(proc)
+                close_service(proc)
                 proc = None
                 self.assertEqual(rc, 0)
                 self.assertIn("warning", stderr_text.lower(), f"expected warning for bool saved_utc_ms: {stderr_text!r}")
             finally:
-                self._close(proc)
+                close_service(proc)
 
     def test_chunked_truncated_eof_strict_rfc9112_and_unicode_chat_id(self):
         _MockMindHandler.chat_calls = []
@@ -1349,7 +1352,7 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             self.assertTrue(res["ok"])
             self.assertEqual(res["mind_id"], "\u00b2")
         finally:
-            self._close(proc)
+            close_service(proc)
             mind_srv.shutdown()
             mind_srv.server_close()
 
@@ -1373,23 +1376,23 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 idle_sock = socket.create_connection((host, port), timeout=5.0)
                 idle_sock.sendall(b"GET /healthz HTTP/1.1\r\n")
 
-                # Confirm server is up and accepted the socket before sending SIGTERM
+                # Confirm server is up and accepted the socket before requesting shutdown
                 code, _, hz = _http_req(f"http://{host}:{port}/healthz")
                 self.assertEqual(code, 200)
                 self.assertTrue(hz["ok"])
 
                 t0 = time.monotonic()
-                proc.send_signal(signal.SIGTERM)
+                request_stop(proc)
                 rc = proc.wait(timeout=5.0)
                 elapsed = time.monotonic() - t0
-                self._close(proc)
+                close_service(proc)
                 proc = None
 
-                self.assertEqual(rc, 0, f"expected clean exit 0 on SIGTERM, got {rc}")
-                self.assertLess(elapsed, 3.0, f"SIGTERM with idle HTTP socket took {elapsed:.3f}s (>= 3.0s)")
+                self.assertEqual(rc, 0, f"expected clean exit 0, got {rc}")
+                self.assertLess(elapsed, 3.0, f"Shutdown with idle HTTP socket took {elapsed:.3f}s (>= 3.0s)")
 
                 ckpt_file = Path(tmpdir) / "backbone-state.json"
-                self.assertTrue(ckpt_file.exists(), "backbone-state.json missing after SIGTERM")
+                self.assertTrue(ckpt_file.exists(), "backbone-state.json missing after shutdown")
                 ckpt = json.loads(ckpt_file.read_text("utf-8"))
                 self.assertEqual(ckpt["version"], 1)
                 self.assertEqual(ckpt["agents"], 300)
@@ -1399,7 +1402,7 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                         idle_sock.close()
                     except Exception:
                         pass
-                self._close(proc)
+                close_service(proc)
 
     def test_context_and_oracle_proxy_without_key_leak(self):
         from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -1476,9 +1479,978 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 os.environ.pop("ANTHROPIC_API_KEY", None)
             else:
                 os.environ["ANTHROPIC_API_KEY"] = old_key
-            self._close(proc)
+            close_service(proc)
             fake_srv.shutdown()
             fake_srv.server_close()
+
+    def test_oracle_local_reply_and_snapshot_numeric_hardening(self):
+        # 1. Direct unit check of _oracle_local_reply, _macro_summary, and _build_world_snapshot
+        #    with hostile non-numeric, NaN, Inf, huge-int, and banned-punctuation inputs
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub._repo_context = {
+            "koreaIssues": {
+                "extinctionAndAging": {"measured": {"sigunguCount": 228, "extinctionRiskUnits": float("nan")}},
+                "seoulCityStructure": {"measured": {"publicSafetyAndCareFacts": "bad"}},
+            },
+            "digitalTwin": {"measured": {"buildings": 10**400}},
+        }
+        stub._calibration_summary = lambda: {"cycles": "bad"}
+        stub.hub = types.SimpleNamespace(
+            engine=types.SimpleNamespace(n=400),
+            agent_scale=1.0,
+            clock=WorldClock(),
+        )
+        stub.sim = {"game_s": 43200.0}
+        stub._activities = {"home": 200, "work": 200}
+        stub.hot = []
+        stub.minds_proxy = None
+        stub.macro_client = None
+        stub.mode = "idle"
+        stub.profile = "rtx5080-dev"
+        stub.coupler = types.SimpleNamespace(
+            macro_state={
+                "week": 5,
+                "gameDay": 35,
+                "city": {"economy": {"cpiYoY": float("nan"), "unemployment": 3.4}, "governance": {"sat": float("inf")}},
+                "nation": {"economy": {"cpiYoY": 2.3, "rate": 10**400}, "governance": {"sat": True}},
+                "demography": {
+                    "nationalTfr": float("nan"),
+                    "seoulTfr": 0.58,
+                    "age65SharePct": float("inf"),
+                    "extinctionRisk": {"units": 228, "riskUnits": 144, "highRiskUnits": "bad", "meanRiskIndex": float("nan")},
+                },
+            },
+            sentiment={
+                "sampleCount": "50",
+                "meanMood": float("nan"),
+                "lonelyRate": "bad",
+                "stressRate": 10**400,
+                "contacts": {
+                    "totalPerDay": float("inf"),
+                    "byLayer": {"household": float("nan"), "work": 1.5, "school": 10**400},
+                    "tvdVsTargetShares": float("nan"),
+                },
+            },
+            news=[],
+            audit_report=None,
+            panel_survey=None,
+            cognition={
+                "sampleCount": "48",
+                "roles": {"neighbor_helper": 10, "bad\u2014role": float("nan")},
+                "roleShares": {"neighbor_helper": float("inf"), "senior_care_ally": 10**400},
+                "norms": {"mutual_aid": float("nan"), "senior_check_in": 0.61},
+                "civicNorms": {"mutualAid": 0.58, "seniorCare": float("inf")},
+                "replanCountTotal": 10**400,
+                "replannedMinds": "bad",
+                "replanRate": float("nan"),
+                "lastShockTrigger": "heatwave\u2014alert",
+            },
+        )
+
+        snap = stub._build_world_snapshot()
+        # Strict JSON serialization with allow_nan=False must succeed
+        snap_json = json.dumps(snap, allow_nan=False)
+        self.assertIsNone(snap["macro_summary"]["seoul"]["cpiYoY"])
+        self.assertEqual(snap["macro_summary"]["seoul"]["unemployment"], 3.4)
+        self.assertIsNone(snap["macro_summary"]["nation"]["rate"])
+        self.assertIsNone(snap["macro_summary"]["nation"]["sat"])
+        self.assertIsNone(snap["macro_summary"]["demography"]["nationalTfr"])
+        self.assertIsNone(snap["sentiment"]["lonelyRate"])
+        self.assertIsNone(snap["sentiment"]["stressRate"])
+        self.assertIsNone(snap["sentiment"]["contacts"]["totalPerDay"])
+        self.assertIsNone(snap["sentiment"]["contacts"]["byLayer"]["household"])
+        self.assertEqual(snap["sentiment"]["contacts"]["byLayer"]["work"], 1.5)
+        self.assertEqual(snap["cognition_summary"]["sampleCount"], 48)
+        self.assertIsNone(snap["cognition_summary"]["roleShares"]["neighbor_helper"])
+        self.assertIsNone(snap["cognition_summary"]["roleShares"]["senior_care_ally"])
+        self.assertIsNone(snap["cognition_summary"]["norms"]["mutual_aid"])
+        self.assertEqual(snap["cognition_summary"]["norms"]["senior_check_in"], 0.61)
+        self.assertIsNone(snap["cognition_summary"]["replanCountTotal"])
+        self.assertNotIn("\u2014", snap["cognition_summary"]["lastShockTrigger"])
+        self.assertNotIn("NaN", snap_json)
+        self.assertNotIn("Infinity", snap_json)
+
+        hostile_world = {
+            "agents": 10**400,
+            "agent_scale": "bad",
+            "clock": {"hour": float("nan")},
+            "activities": {"home": 10**400, "work": "bad"},
+            "macro_summary": {
+                "week": "bad",
+                "seoul": {"cpiYoY": float("nan"), "unemployment": float("inf"), "sat": 62.0},
+                "nation": {"cpiYoY": 2.3, "unemployment": "bad", "rate": 10**400},
+                "activeShocks": "bad",
+                "demography": {
+                    "nationalTfr": float("nan"),
+                    "seoulTfr": float("inf"),
+                    "age65SharePct": "bad",
+                    "youthRetentionIndex": 1.05,
+                    "extinctionRiskUnits": 144,
+                    "units": 228,
+                    "highRiskUnits": 10**400,
+                    "meanRiskIndex": float("nan"),
+                },
+            },
+            "sentiment": {
+                "sampleCount": "42",
+                "meanMood": float("nan"),
+                "lonelyRate": "bad",
+                "stressRate": 10**400,
+                "contacts": {
+                    "totalPerDay": "4.81",
+                    "byLayer": {"household": float("nan"), "work": 1.5, "school": "bad", "community": 10**400, "transit": 0.15},
+                    "tvdVsTargetShares": float("inf"),
+                },
+            },
+            "panel_summary": {
+                "sampleCount": "30",
+                "weightedLifeSat": float("nan"),
+                "sdRatioVsRef": 10**400,
+                "modeCollapseRisk": "low",
+                "testRetestConsistency": float("inf"),
+            },
+            "cognition_summary": {
+                "sampleCount": "48",
+                "roleShares": {"neighbor_helper": float("nan"), "senior_care_ally": 10**400},
+                "norms": {"mutual_aid": float("inf"), "senior_check_in": "bad"},
+                "replanCountTotal": 10**400,
+            },
+            "audit_summary": {"status": "ok", "score": float("nan"), "gapCount": "bad"},
+        }
+        banned_prompt = "서울\u00b7수도권 \u2014 지역소멸 \u2013 진단"
+        for scope in ("nation", "city", "repo"):
+            reply = stub._oracle_local_reply(banned_prompt, scope, hostile_world)
+            self.assertIsInstance(reply, str)
+            self.assertGreater(len(reply), 20)
+            self.assertIn("시민 인지 및 역할, 동적 재계획 [모형 추정", reply)
+            for ch in ("\u2013", "\u2014", "\u00b7"):
+                self.assertNotIn(ch, reply)
+            self.assertNotIn("nan", reply.lower())
+            self.assertNotIn("inf", reply.lower())
+
+        # 2. Live loopback POST /api/oracle with banned punctuation in prompt -> HTTP 200 and clean reply
+        #    and GET /api/cognition (503 when minds not configured, 400 on empty/banned-punct id)
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "local",
+            ])
+            code, _, res = _http_req(
+                f"http://{host}:{port}/api/oracle",
+                method="POST",
+                body={"prompt": banned_prompt, "scope": "nation"},
+            )
+            self.assertEqual(code, 200)
+            self.assertTrue(res["ok"])
+            for ch in ("\u2013", "\u2014", "\u00b7"):
+                self.assertNotIn(ch, res["reply"])
+            self.assertNotIn("nan", res["reply"].lower())
+            self.assertNotIn("inf", res["reply"].lower())
+
+            c503, _, r503 = _http_req(f"http://{host}:{port}/api/cognition")
+            self.assertEqual(c503, 503)
+            self.assertFalse(r503["ok"])
+            self.assertEqual(r503["error"], "minds_not_configured")
+
+            c400_empty, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=")
+            self.assertEqual(c400_empty, 400)
+            c400_ws, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=%20%20")
+            self.assertEqual(c400_ws, 400)
+            c400_punct, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=bad%E2%80%94id")
+            self.assertEqual(c400_punct, 400)
+        finally:
+            close_service(proc)
+
+        # 3. Direct unit check of _get_cognition_payload validation on whitespace, non-str, and banned punct
+        stub.minds_url = "http://127.0.0.1:9999"
+        stub.mind_social_client = types.SimpleNamespace(get_cognition=lambda _mid=None: {"ok": True})
+        stub.http_pool = None
+
+        async def _check_bad_mids():
+            for bad in ("   ", "", 123, ["x"], "bad\u2014id", "bad\u2013id", "bad\u00b7id"):
+                code, payload = await stub._get_cognition_payload(bad)
+                self.assertEqual(code, 400, f"expected 400 for mid={bad!r}, got {code}")
+                self.assertFalse(payload["ok"])
+                self.assertEqual(payload["error"], "bad_request")
+                self.assertTrue(payload["estimated"])
+
+        asyncio.run(_check_bad_mids())
+
+    def test_social_problems_policy_advise_and_oracle_enrichment(self):
+        # 1. Strict _validate_policy_advise_payload parity checks
+        self.assertIsNone(backbone._validate_policy_advise_payload({}))
+        self.assertIsNone(backbone._validate_policy_advise_payload({"objective": "fertility", "weeks": 12, "maxCandidates": 6}))
+        self.assertIsNone(
+            backbone._validate_policy_advise_payload(
+                {
+                    "objective": "social_resilience",
+                    "weeks": 8,
+                    "packageIds": ["care_and_resilience"],
+                    "customCandidates": [
+                        {"id": "c1", "policy": {"seoul": {"wfh": 0.3, "share": {"safety": 0.25}}, "nation": {"share": {"welfare": 0.38}}}}
+                    ],
+                }
+            )
+        )
+        # Explicit null on optional-nullable fields remains valid (parity with policy-advisor.mjs)
+        self.assertIsNone(
+            backbone._validate_policy_advise_payload(
+                {"seed": None, "shocks": None, "packageIds": None, "customCandidates": None}
+            )
+        )
+        bad_payloads = (
+            {"weeks": 0},
+            {"weeks": 27},
+            {"weeks": True},
+            {"weeks": None},
+            {"maxCandidates": 0},
+            {"maxCandidates": 9},
+            {"maxCandidates": None},
+            {"objective": "bogus"},
+            {"objective": None},
+            {"calibrationMode": "invalid"},
+            {"calibrationMode": None},
+            {"seed": 10**400},
+            {"shocks": [{"kind": "heatwave"}] * 5},
+            {"packageIds": ["unknown_pkg"]},
+            {"packageIds": []},
+            {"customCandidates": [{"id": "c1", "nameKo": None, "policy": {}}]},
+            {"customCandidates": [{"id": "c1", "nameEn": None, "policy": {}}]},
+            {"customCandidates": [{"id": "bad", "policy": {"seoul": {"share": {"welfare": 0.3}}}}]},
+            {"customCandidates": [{"id": "bad2", "policy": {"seoul": {"unknownLever": 1}}}]},
+            {"customCandidates": [{"id": "dup", "policy": {}}, {"id": "dup", "policy": {}}]},
+            {"__proto__": {"polluted": 1}},
+        )
+        for bad in bad_payloads:
+            err = backbone._validate_policy_advise_payload(bad)
+            self.assertIsNotNone(err, f"expected validation error for {bad}")
+
+        # 2. Oracle policy objective inference
+        self.assertEqual(backbone._infer_oracle_policy_objective("저출산과 어린이집 대책은?"), "fertility")
+        self.assertEqual(backbone._infer_oracle_policy_objective("물가와 월세 안정 방안"), "inflation")
+        self.assertEqual(backbone._infer_oracle_policy_objective("독거노인 고립 해소 정책"), "isolation")
+        self.assertEqual(backbone._infer_oracle_policy_objective("지방 소멸위험 대응"), "extinction_risk")
+        self.assertEqual(backbone._infer_oracle_policy_objective("폭염 쉼터와 반지하 침수 대책"), "social_resilience")
+        self.assertEqual(backbone._infer_oracle_policy_objective("파레토 최적 정책 비교"), "balanced")
+        self.assertIsNone(backbone._infer_oracle_policy_objective("오늘 날씨가 맑네요"))
+
+        # 3. Live loopback without macro configured: 503 on /api/social-problems & valid /api/policy/advise,
+        #    400 on invalid /api/policy/advise, and graceful 200 on policy /api/oracle even when macro is offline!
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "local",
+            ])
+            base = f"http://{host}:{port}"
+            c_sp, _, r_sp = _http_req(f"{base}/api/social-problems")
+            self.assertEqual(c_sp, 503)
+            self.assertEqual(r_sp["error"], "macro_not_configured")
+
+            c_pa400, _, r_pa400 = _http_req(
+                f"{base}/api/policy/advise",
+                method="POST",
+                body={"weeks": 999},
+            )
+            self.assertEqual(c_pa400, 400)
+            self.assertEqual(r_pa400["error"], "bad_request")
+
+            # Explicit null fields must return HTTP 400 even when macro is unconfigured/offline
+            for null_body in (
+                {"weeks": None},
+                {"maxCandidates": None},
+                {"objective": None},
+                {"calibrationMode": None},
+                {"customCandidates": [{"id": "c1", "nameKo": None, "policy": {}}]},
+                {"customCandidates": [{"id": "c1", "nameEn": None, "policy": {}}]},
+            ):
+                c_null, _, r_null = _http_req(
+                    f"{base}/api/policy/advise",
+                    method="POST",
+                    body=null_body,
+                )
+                self.assertEqual(c_null, 400, f"expected HTTP 400 for {null_body}, got {c_null} ({r_null})")
+                self.assertEqual(r_null["error"], "bad_request")
+
+            c_pa503, _, r_pa503 = _http_req(
+                f"{base}/api/policy/advise",
+                method="POST",
+                body={"objective": "balanced", "weeks": 6},
+            )
+            self.assertEqual(c_pa503, 503)
+            self.assertEqual(r_pa503["error"], "macro_not_configured")
+
+            c_orc, _, r_orc = _http_req(
+                f"{base}/api/oracle",
+                method="POST",
+                body={"prompt": "저출산 정책 대안을 비교해 주세요", "scope": "nation"},
+            )
+            self.assertEqual(c_orc, 200)
+            self.assertTrue(r_orc["ok"])
+            self.assertNotIn("policy_advice", r_orc)
+
+            # 4. Regression: POST /api/oracle with RFC 8259 overflow max_tokens (1e309 / -1e309 / Infinity / bool)
+            #    must return HTTP 200 (never HTTP 500 OverflowError)
+            for raw_json in (
+                '{"prompt": "정책 알려줘", "max_tokens": 1e309}',
+                '{"prompt": "정책 알려줘", "max_tokens": -1e309}',
+                '{"prompt": "정책 알려줘", "max_tokens": Infinity}',
+                '{"prompt": "정책 알려줘", "max_tokens": -Infinity}',
+                '{"prompt": "정책 알려줘", "max_tokens": true}',
+            ):
+                req_raw = urllib.request.Request(
+                    f"{base}/api/oracle",
+                    data=raw_json.encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_raw, timeout=5.0) as resp:
+                    self.assertEqual(resp.status, 200)
+                    parsed = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(parsed["ok"])
+
+            # GET /api/news with overflow/invalid limit returns HTTP 200
+            for lim in ("1e309", "-1e309", "Infinity", "bad"):
+                c_news, _, r_news = _http_req(f"{base}/api/news?limit={lim}")
+                self.assertEqual(c_news, 200)
+                self.assertTrue(r_news["ok"])
+
+            # 5. Offline validation parity: depth 11 and scrubText-normalized duplicate custom candidate IDs return HTTP 400 (not 503)
+            deep_11: dict = {"x": 1}
+            for _ in range(10):
+                deep_11 = {"n": deep_11}
+            for parity_bad in (
+                {"customCandidates": [{"id": "a b", "policy": {}}, {"id": "a  b", "policy": {}}]},
+                {"customCandidates": [{"id": "x" * 48 + "1", "policy": {}}, {"id": "x" * 48 + "2", "policy": {}}]},
+                {"customCandidates": [{"id": "a\u2014b", "policy": {}}, {"id": "a,b", "policy": {}}]},
+                {"customCandidates": [{"id": "a\u2013b", "policy": {}}, {"id": "a,b", "policy": {}}]},
+                {"customCandidates": [{"id": "a\u00b7b", "policy": {}}, {"id": "a,b", "policy": {}}]},
+                deep_11,
+            ):
+                self.assertIsNotNone(backbone._validate_policy_advise_payload(parity_bad))
+                c_par, _, r_par = _http_req(f"{base}/api/policy/advise", method="POST", body=parity_bad)
+                self.assertEqual(c_par, 400, f"expected HTTP 400 for {parity_bad}, got {c_par} ({r_par})")
+                self.assertEqual(r_par["error"], "bad_request")
+        finally:
+            close_service(proc)
+
+        # Direct unit check: _safe_int and WS _command/_ask with float('inf') / bool never raise OverflowError
+        self.assertEqual(backbone._safe_int(float("inf"), 900), 900)
+        self.assertEqual(backbone._safe_int(float("-inf"), 900), 900)
+        self.assertEqual(backbone._safe_int(float("nan"), 900), 900)
+        self.assertEqual(backbone._safe_int(True, 900), 900)
+        self.assertEqual(backbone._safe_int("512", 900), 512)
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub.hot = [{"tile": "0_0", "agents": 10}]
+        stub.coupler = types.SimpleNamespace(news=[], macro_state=None)
+        ws_news = stub._command({"news": 1, "limit": float("inf")})
+        self.assertTrue(ws_news["news"]["ok"])
+        ws_hot = stub._command({"hot": float("inf")})
+        self.assertEqual(len(ws_hot["hot"]), 1)
+        ask_inf = asyncio.run(stub._ask({"agent": float("inf")}))
+        self.assertEqual(ask_inf["error"], "bad id")
+        ask_bool = asyncio.run(stub._ask({"agent": True}))
+        self.assertEqual(ask_bool["error"], "bad id")
+
+    def test_epidemiology_shock_parity_and_oracle_hardening(self):
+        # 1. influenza_surge accepted in experiment, policy_advise, and shock validators
+        self.assertIsNone(
+            backbone._validate_experiment_payload(
+                {
+                    "weeks": 6,
+                    "treatment": {
+                        "shocks": [{"kind": "influenza_surge", "region": "서울", "severity": 0.7, "durationDays": 14}]
+                    },
+                }
+            )
+        )
+        self.assertIsNone(
+            backbone._validate_policy_advise_payload(
+                {
+                    "objective": "social_resilience",
+                    "weeks": 6,
+                    "shocks": [{"kind": "influenza_surge", "region": "서울", "severity": 0.7, "durationDays": 14}],
+                }
+            )
+        )
+        self.assertIsNone(backbone._validate_shock_payload({"kind": "influenza_surge", "region": "서울", "severity": 0.7}))
+        self.assertIsNone(backbone._validate_shock_payload({"action": "clear_all"}))
+        self.assertIsNone(backbone._validate_shock_payload({"action": "clear", "kind": "influenza_surge"}))
+
+        for bad_shock in (
+            {},
+            {"kind": "bogus_flu"},
+            {"action": "invalid"},
+            {"kind": "influenza_surge", "severity": float("nan")},
+            {"kind": "influenza_surge", "severity": float("inf")},
+            {"kind": "influenza_surge", "__proto__": {"x": 1}},
+        ):
+            err = backbone._validate_shock_payload(bad_shock)
+            self.assertIsNotNone(err, f"expected shock validation error for {bad_shock}")
+            for ch in ("\u2013", "\u2014", "\u00b7"):
+                self.assertNotIn(ch, err)
+
+        # 2. Oracle public-health / flu / hospital-surge / heat-cold illness routing to social_resilience
+        for prompt in (
+            "서울 독감 유행과 응급실 병상 대응은?",
+            "온열질환과 한랭질환 취약계층 보호 대책",
+            "flu outbreak hospital surge vaccination response",
+            "heat illness and cold illness public health burden",
+        ):
+            self.assertEqual(backbone._infer_oracle_policy_objective(prompt), "social_resilience")
+
+        # 3. Hostile NaN/Inf/huge/banned-punctuation epidemiology state in _macro_summary & _oracle_local_reply
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub.coupler = types.SimpleNamespace(
+            macro_state={
+                "week": 4,
+                "gameDay": 28,
+                "city": {"economy": {"cpiYoY": 2.4, "unemployment": 3.5}, "governance": {"sat": 61.0, "approval": 0.6}},
+                "nation": {"economy": {"cpiYoY": 2.4, "unemployment": 3.5, "rate": 2.5}, "governance": {"sat": 60.0}},
+                "epidemiology": {
+                    "seoul": {
+                        "rEff": float("nan"),
+                        "iliPer1000": float("inf"),
+                        "epidemicThresholdPer1000": 8.6,
+                        "erSurgeUtilizationPct": 10**400,
+                        "absenteeismSharePct": "bad",
+                        "vaccinatedSharePct": 38.5,
+                        "temperatureIllnessIndex": 14.2,
+                        "topHubGu": "중구\u2014도심",
+                        "topResidentialLagGu": "은평구\u00b7외곽",
+                    },
+                    "nation": {"rEff": 1.05, "iliPer1000": 11.4},
+                },
+            },
+            sentiment=None,
+            panel_survey=None,
+            cognition=None,
+            audit_report=None,
+            news=[],
+        )
+        stub._calibration_summary = lambda: None
+        msum = stub._macro_summary()
+        self.assertIsInstance(msum.get("epidemiology"), dict)
+        json.dumps(msum, allow_nan=False)
+        self.assertIsNone(msum["epidemiology"]["rEff"])
+        self.assertIsNone(msum["epidemiology"]["iliPer1000"])
+        self.assertIsNone(msum["epidemiology"]["erSurgeUtilizationPct"])
+        self.assertEqual(msum["epidemiology"]["vaccinatedSharePct"], 38.5)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, msum["epidemiology"]["topHubGu"])
+            self.assertNotIn(ch, msum["epidemiology"]["topResidentialLagGu"])
+
+        stub._repo_context = {}
+        reply = stub._oracle_local_reply(
+            prompt="독감 대응",
+            scope="city",
+            world={"agents": 4000, "clock": {"day": 1, "hhmm": "09:00"}, "macro_summary": msum},
+        )
+        self.assertIn("공중보건, 역학 [모형 추정]", reply)
+        self.assertNotIn("nan", reply.lower())
+        self.assertNotIn("inf", reply.lower())
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, reply)
+
+        # 4. Live loopback without --macro: offline 400 shock parity & 503 /api/epidemiology
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "local",
+            ])
+            base = f"http://{host}:{port}"
+            c_epi, _, r_epi = _http_req(f"{base}/api/epidemiology")
+            self.assertEqual(c_epi, 503)
+            self.assertEqual(r_epi["error"], "macro_not_configured")
+
+            c_bad, _, r_bad = _http_req(f"{base}/api/shock", method="POST", body={"kind": "bogus_flu"})
+            self.assertEqual(c_bad, 400)
+            self.assertEqual(r_bad["error"], "bad_request")
+
+            c_ok, _, r_ok = _http_req(
+                f"{base}/api/shock",
+                method="POST",
+                body={"kind": "influenza_surge", "region": "서울", "severity": 0.6},
+            )
+            self.assertEqual(c_ok, 503)
+            self.assertEqual(r_ok["error"], "macro_not_configured")
+
+            c_orc, _, r_orc = _http_req(
+                f"{base}/api/oracle",
+                method="POST",
+                body={"prompt": "서울 독감 유행과 응급실 병상 대응은?", "scope": "city"},
+            )
+            self.assertEqual(c_orc, 200)
+            self.assertTrue(r_orc["ok"])
+        finally:
+            close_service(proc)
+
+    def test_epidemiology_iteration2_hardening(self):
+        import asyncio
+
+        # 1. Shock action/kind parity with JS applyShock
+        self.assertIsNone(backbone._validate_shock_payload({"action": " " * 30 + "clear_all"}))
+        self.assertIsNone(backbone._validate_shock_payload({"kind": " " * 25 + "influenza_surge", "severity": 0.6}))
+        for bad in (
+            {"action": "", "kind": "influenza_surge"},
+            {"action": "   ", "kind": "influenza_surge"},
+            {"action": None, "kind": "influenza_surge"},
+            {"action": True, "kind": "influenza_surge"},
+            {"action": "delete", "kind": "influenza_surge"},
+        ):
+            self.assertIsNotNone(backbone._validate_shock_payload(bad), f"must reject {bad!r}")
+
+        # 2. Huge non-string topHubGu / topResidentialLagGu (10**5000) never raises ValueError
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub.coupler = types.SimpleNamespace(
+            macro_state={
+                "week": 2,
+                "gameDay": 14,
+                "epidemiology": {
+                    "seoul": {
+                        "rEff": float("nan"),
+                        "iliPer1000": float("inf"),
+                        "topHubGu": 10**5000,
+                        "topResidentialLagGu": 10**5000,
+                    },
+                },
+            },
+            sentiment=None,
+            panel_survey=None,
+            cognition=None,
+            audit_report=None,
+            news=[],
+        )
+        stub._calibration_summary = lambda: None
+        msum = stub._macro_summary()
+        self.assertIsNone(msum["epidemiology"]["topHubGu"])
+        self.assertIsNone(msum["epidemiology"]["topResidentialLagGu"])
+        json.dumps(msum, allow_nan=False)
+
+        # 3. _format_oracle_policy_advice scrubs banned punctuation & huge non-string IDs
+        block, summary = stub._format_oracle_policy_advice({
+            "ok": True,
+            "objective": "social_resilience",
+            "weeks": 4,
+            "candidateCount": 2,
+            "paretoCount": 2,
+            "paretoFrontier": [{"id": "pkg\u20141"}, {"id": "pkg\u00b72"}, {"id": 10**5000}],
+            "recommended": {
+                "id": "pkg\u20141\u2013a\u00b7b",
+                "nameKo": "패키지\u20141",
+                "nameEn": "Pkg\u20131",
+                "tradeOffs": {"cpiYoY": 2.4},
+            },
+        })
+        self.assertIsInstance(block, str)
+        self.assertIsInstance(summary, dict)
+        serialized = json.dumps({"block": block, "summary": summary}, ensure_ascii=False, allow_nan=False)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, serialized)
+        self.assertEqual(len(summary["paretoFrontierIds"]), 2)
+
+        # 4. _get_epidemiology_payload and _send_http_json sanitize NaN/Inf under allow_nan=False
+        stub.macro_url = "http://127.0.0.1:8788"
+        stub.macro_client = object()
+        code, epi_payload = asyncio.run(stub._get_epidemiology_payload())
+        self.assertEqual(code, 200)
+        self.assertIsNone(epi_payload["seoul"]["rEff"])
+        self.assertIsNone(epi_payload["seoul"]["iliPer1000"])
+        json.dumps(epi_payload, allow_nan=False)
+
+        written = bytearray()
+
+        class _FakeWriter:
+            def write(self, data):
+                written.extend(data)
+
+            async def drain(self):
+                return None
+
+        asyncio.run(stub._send_http_json(_FakeWriter(), 200, {"ok": True, "bad": float("nan"), "inf": float("inf")}))
+        body_bytes = bytes(written).split(b"\r\n\r\n", 1)[1]
+
+        def _reject_const(tok):
+            raise ValueError(f"non-RFC8259 constant: {tok}")
+
+        parsed = json.loads(body_bytes.decode("utf-8"), parse_constant=_reject_const)
+        self.assertEqual(parsed, {"ok": True, "bad": None, "inf": None})
+
+    def test_climate_energy_parity_oracle_and_hardening(self):
+        """Wave 2: fine_dust/cold_wave/climate_energy parity, Oracle routing, hostile sanitization, and offline 503/400."""
+        # 1. Validator parity across experiment, policy advise, and shock validators
+        self.assertIn("fine_dust", backbone._EXPERIMENT_SHOCK_KINDS)
+        self.assertIn("cold_wave", backbone._EXPERIMENT_SHOCK_KINDS)
+        self.assertIn("climate_energy", backbone._POLICY_ADVISE_OBJECTIVES)
+        self.assertIn("clean_grid_and_cool_city", backbone._POLICY_ADVISE_PACKAGE_IDS)
+
+        self.assertIsNone(backbone._validate_shock_payload({"kind": "fine_dust", "region": "서울", "severity": 0.8, "durationDays": 7}))
+        self.assertIsNone(backbone._validate_shock_payload({"kind": " cold_wave ", "region": "all", "severity": 0.7}))
+        self.assertIsNotNone(backbone._validate_shock_payload({"kind": "bogus_dust"}))
+        self.assertIsNotNone(backbone._validate_shock_payload({"action": "", "kind": "fine_dust"}))
+        self.assertIsNotNone(backbone._validate_shock_payload({"action": None, "kind": "fine_dust"}))
+        self.assertIsNotNone(backbone._validate_shock_payload({"action": True, "kind": "fine_dust"}))
+
+        self.assertIsNone(backbone._validate_policy_advise_payload({
+            "objective": "climate_energy",
+            "weeks": 6,
+            "maxCandidates": 5,
+            "packageIds": ["clean_grid_and_cool_city"],
+            "shocks": [{"kind": "fine_dust", "region": "서울", "severity": 0.75}],
+        }))
+        self.assertIsNotNone(backbone._validate_policy_advise_payload({
+            "objective": "climate_energy",
+            "packageIds": ["bogus_climate_pkg"],
+        }))
+        bad_obj_err = backbone._validate_policy_advise_payload({"objective": "bogus_climate"})
+        self.assertIsNotNone(bad_obj_err)
+        self.assertIn("climate_energy", bad_obj_err)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, bad_obj_err)
+
+        # 2. Oracle routing: climate/UHI/PM2.5/power-grid -> climate_energy without breaking social_resilience
+        for p in (
+            "서울 도시열섬과 초미세먼지 대응 정책을 비교해 주세요",
+            "폭염전력 예비율 급락 시 정전 예방과 재생에너지 전환 방안",
+            "Analyze Seoul UHI heat island, PM2.5 air quality, and power grid reserve margin",
+            "How can we reduce grid carbon intensity and boost clean energy?",
+        ):
+            self.assertEqual(backbone._infer_oracle_policy_objective(p), "climate_energy", f"expected climate_energy for: {p}")
+        self.assertEqual(backbone._infer_oracle_policy_objective("폭염 쉼터와 반지하 침수 대책"), "social_resilience")
+        self.assertEqual(backbone._infer_oracle_policy_objective("온열질환과 한랭질환 취약계층 보호 대책"), "social_resilience")
+        self.assertIsNone(backbone._infer_oracle_policy_objective("오늘 날씨가 맑네요"))
+
+        # 3. Hostile NaN/Inf/10**5000/banned-punctuation sanitization across _macro_summary, _oracle_local_reply, _format_oracle_policy_advice, _get_climate_energy_payload, WS
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub.macro_url = "http://127.0.0.1:8788"
+        stub.macro_client = object()
+        stub.http_pool = None
+        stub.coupler = types.SimpleNamespace(
+            macro_state={
+                "week": 3,
+                "city": {"economy": {"cpiYoY": 2.4}, "governance": {"sat": 61.0}},
+                "nation": {"economy": {"cpiYoY": 2.3}, "governance": {"sat": 59.0}},
+                "climateEnergy": {
+                    "schema": "koop-climate-energy-live-v1",
+                    "guCount": 25,
+                    "sidoCount": 17,
+                    "seoul": {
+                        "uhiMeanAnomalyC": float("nan"),
+                        "uhiMaxAnomalyC": float("inf"),
+                        "pm25UgM3": 10**5000,
+                        "pm25BandKo": "보통\u2014테스트",
+                        "pm25BandEn": 10**5000,
+                        "hottestGu": "중구\u00b7핵심",
+                        "coolestGu": 10**5000,
+                        "worstPm25Gu": "강남구\u2013역삼",
+                        "airQualityAlertActive": False,
+                    },
+                    "grid": {
+                        "peakLoadGw": float("-inf"),
+                        "supplyCapacityGw": 106.5,
+                        "reserveMarginPct": float("nan"),
+                        "reserveStatus": "normal\u2013ok",
+                        "reserveStatusKo": "정상\u00b7안정",
+                        "renewableSharePct": 11.2,
+                        "carbonIntensityGPerKwh": 412.0,
+                    },
+                    "nation": {"pm25UgM3": 17.4},
+                    "estimated": True,
+                },
+            },
+            audit_report=None,
+            news=None,
+            calibration=None,
+        )
+        msum = stub._macro_summary()
+        self.assertIn("climateEnergy", msum)
+        ce_sum = msum["climateEnergy"]
+        self.assertIsNone(ce_sum["uhiMeanAnomalyC"])
+        self.assertIsNone(ce_sum["pm25UgM3"])
+        self.assertIsNone(ce_sum["peakLoadGw"])
+        self.assertIsNone(ce_sum["coolestGu"])
+        self.assertIsNone(ce_sum["pm25BandEn"])
+        msum_json = json.dumps(msum, ensure_ascii=False, allow_nan=False)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, msum_json)
+
+        # _oracle_local_reply with climateEnergy block
+        import asyncio
+        stub._repo_context = {}
+        stub._calibration_summary = lambda: {}
+        reply = stub._oracle_local_reply(
+            prompt="전력망 예비율 현황 알려줘",
+            scope="city",
+            world={"agents": 4000, "clock": {"day": 1, "hhmm": "09:00"}, "macro_summary": msum},
+        )
+        self.assertIn("기후, 대기질, 전력망 [모형 추정]:", reply)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, reply)
+        self.assertNotIn("nan", reply.lower())
+        self.assertNotIn("inf", reply.lower())
+
+        # _format_oracle_policy_advice with climate_energy deltas & hostile fields
+        block, summary = stub._format_oracle_policy_advice({
+            "ok": True,
+            "objective": "climate_energy",
+            "weeks": 6,
+            "candidateCount": 6,
+            "paretoCount": 2,
+            "paretoFrontier": [{"id": "clean_grid_and_cool_city\u20141"}, {"id": 10**5000}],
+            "recommended": {
+                "id": "clean_grid_and_cool_city\u00b7v1",
+                "nameKo": "전력망 안정\u2014저열섬",
+                "nameEn": "Clean Grid\u2013City",
+                "tradeOffs": {
+                    "cpiYoY": 2.3,
+                    "cpiYoYDelta": 0.02,
+                    "gridReserveMarginPctDelta": 3.4,
+                    "seoulPm25UgM3Delta": -2.8,
+                    "carbonIntensityGPerKwhDelta": -18.5,
+                    "seoulUhiAnomalyCDelta": float("nan"),
+                },
+            },
+        })
+        self.assertIn("전력예비율 변화", block)
+        self.assertEqual(summary["recommended"]["tradeOffs"]["gridReserveMarginPctDelta"], 3.4)
+        self.assertIsNone(summary["recommended"]["tradeOffs"]["seoulUhiAnomalyCDelta"])
+        adv_json = json.dumps({"block": block, "summary": summary}, ensure_ascii=False, allow_nan=False)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, adv_json)
+
+        # _get_climate_energy_payload and WS {"climate_energy": 1} sanitize NaN/Inf/10**5000, -0.0, and banned punctuation
+        stub.coupler.macro_state["climateEnergy"]["seoul"]["outdoorActivityModifier"] = -0.0
+        stub.coupler.macro_state["climateEnergy"]["grid"]["storageSharePct"] = -0.0
+        code, ce_http = asyncio.run(stub._get_climate_energy_payload())
+        self.assertEqual(code, 200)
+        self.assertIsNone(ce_http["seoul"]["uhiMeanAnomalyC"])
+        self.assertIsNone(ce_http["seoul"]["pm25UgM3"])
+        self.assertIsNone(ce_http["grid"]["peakLoadGw"])
+        self.assertEqual(math.copysign(1.0, ce_http["seoul"]["outdoorActivityModifier"]), 1.0)
+        self.assertEqual(math.copysign(1.0, ce_http["grid"]["storageSharePct"]), 1.0)
+        ce_http_wire = json.dumps(ce_http, ensure_ascii=False, allow_nan=False)
+        self.assertNotIn("-0.0", ce_http_wire)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, ce_http_wire)
+
+        ws_ce = stub._command({"climate_energy": 1, "rid": 77})
+        self.assertEqual(ws_ce["rid"], 77)
+        self.assertTrue(ws_ce["climate_energy"]["ok"])
+        self.assertIsNone(ws_ce["climate_energy"]["seoul"]["uhiMeanAnomalyC"])
+        self.assertEqual(math.copysign(1.0, ws_ce["climate_energy"]["seoul"]["outdoorActivityModifier"]), 1.0)
+        self.assertEqual(math.copysign(1.0, ws_ce["climate_energy"]["grid"]["storageSharePct"]), 1.0)
+        ws_ce_wire = json.dumps(ws_ce, ensure_ascii=False, allow_nan=False)
+        self.assertNotIn("-0.0", ws_ce_wire)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, ws_ce_wire)
+
+        # 4. Live loopback without --macro: 503 offline vs 400 invalid
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "local",
+            ])
+            base = f"http://{host}:{port}"
+            st_ce, _, j_ce = _http_req(f"{base}/api/climate-energy")
+            self.assertEqual(st_ce, 503)
+            self.assertEqual(j_ce["error"], "macro_not_configured")
+
+            st_sh_ok, _, _ = _http_req(f"{base}/api/shock", method="POST", body={"kind": "fine_dust", "severity": 0.8})
+            self.assertEqual(st_sh_ok, 503)
+            st_sh_cold, _, _ = _http_req(f"{base}/api/shock", method="POST", body={"kind": "cold_wave", "severity": 0.7})
+            self.assertEqual(st_sh_cold, 503)
+            st_sh_bad, _, _ = _http_req(f"{base}/api/shock", method="POST", body={"kind": "bogus_dust"})
+            self.assertEqual(st_sh_bad, 400)
+
+            st_pa_ok, _, _ = _http_req(f"{base}/api/policy/advise", method="POST", body={"objective": "climate_energy", "weeks": 4})
+            self.assertEqual(st_pa_ok, 503)
+            st_pa_bad, _, _ = _http_req(f"{base}/api/policy/advise", method="POST", body={"objective": "bogus_climate"})
+            self.assertEqual(st_pa_bad, 400)
+
+            st_or, _, j_or = _http_req(f"{base}/api/oracle", method="POST", body={"prompt": "전력예비율과 미세먼지 대응책 알려줘", "scope": "city"})
+            self.assertEqual(st_or, 200)
+            self.assertTrue(j_or["ok"])
+        finally:
+            close_service(proc)
+
+    def test_wave3_housing_transit_parity_oracle_and_hardening(self):
+        """Wave 3: port_disruption parity (10 kinds), housing/transit HTTP/WS/Oracle enrichment, routing preservation, hostile sanitization."""
+        import asyncio
+        import math
+        import types
+
+        # 1. port_disruption accepted across shock/experiment/policy-advise validators (10 shock kinds)
+        self.assertEqual(len(backbone._EXPERIMENT_SHOCK_KINDS), 10)
+        self.assertIn("port_disruption", backbone._EXPERIMENT_SHOCK_KINDS)
+        self.assertIsNone(backbone._validate_shock_payload({"kind": "port_disruption", "region": "부산", "severity": 0.85, "durationDays": 14}))
+        self.assertIsNone(backbone._validate_experiment_payload({
+            "weeks": 8,
+            "treatment": {"shocks": [{"kind": "port_disruption", "region": "all", "severity": 0.8}]},
+        }))
+        self.assertIsNone(backbone._validate_policy_advise_payload({
+            "objective": "balanced",
+            "weeks": 6,
+            "shocks": [{"kind": "port_disruption", "region": "부산", "severity": 0.8}],
+        }))
+
+        # 2. Oracle routing preservation + Wave 3 keyword enrichment
+        self.assertEqual(backbone._infer_oracle_policy_objective("물가와 월세 안정 방안"), "inflation")
+        self.assertEqual(backbone._infer_oracle_policy_objective("서울 전세와 전월세전환율, 가계 DSR 부담 완화"), "inflation")
+        self.assertEqual(backbone._infer_oracle_policy_objective("지하철 혼잡도와 부산항 물류 공급망 파업 대응"), "social_resilience")
+        self.assertEqual(backbone._infer_oracle_policy_objective("서울 도시열섬과 초미세먼지 대응 정책"), "climate_energy")
+        self.assertIsNone(backbone._infer_oracle_policy_objective("오늘 날씨가 맑네요"))
+
+        # 3. Hostile NaN/Inf/10**5000/-0.0/banned-punctuation scrubbing across _macro_summary, _oracle_local_reply,
+        #    _format_oracle_policy_advice, _get_housing_credit_payload, _get_transit_logistics_payload, WS
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub.macro_url = "http://127.0.0.1:8788"
+        stub.macro_client = object()
+        stub.http_pool = None
+        stub.coupler = types.SimpleNamespace(
+            macro_state={
+                "week": 4,
+                "city": {"economy": {"cpiYoY": 2.6}, "governance": {"sat": 60.0}},
+                "nation": {"economy": {"cpiYoY": 2.5}, "governance": {"sat": 58.0}},
+                "housingCredit": {
+                    "schema": "koop-housing-credit-live-v1",
+                    "guCount": 25,
+                    "sidoCount": 17,
+                    "seoul": {
+                        "jeonseIdx": 0.96,
+                        "wolseIdx": float("nan"),
+                        "divergencePp": -0.0,
+                        "conversionRatePct": 4.65,
+                        "wolseSharePct": 10**5000,
+                        "dsrStressPct": 37.2,
+                        "highDsrSharePct": 21.7,
+                        "youthRirPct": 31.0,
+                        "highestStressGu": "강남구\u2014역삼",
+                        "rateHikeStressActive": True,
+                    },
+                    "nation": {
+                        "jeonseIdx": 0.97,
+                        "wolseIdx": 1.03,
+                        "dsrStressPct": float("inf"),
+                        "seoulNonCapitalRirGapPp": 6.4,
+                    },
+                    "estimated": True,
+                },
+                "transitLogistics": {
+                    "schema": "koop-transit-logistics-live-v1",
+                    "hubCount": 12,
+                    "seoul": {
+                        "peakSubwayCrowdingPct": 152.3,
+                        "busCrowdingPct": float("nan"),
+                        "transitDelayMin": -0.0,
+                        "crowdingLevel": "high\u2013test",
+                        "mostCrowdedHub": "서울역\u00b7본선",
+                    },
+                    "ports": {"throughputIndex": 88.2, "dwellDays": 5.1},
+                    "rail": {"ktxReliabilityPct": 91.5, "ktxDelayMin": 10**5000},
+                    "supplyChain": {
+                        "resilienceIndex": 74.2,
+                        "freightCostIndex": 114.0,
+                        "backlogIndex": 28.0,
+                        "logisticsAlertLevel": "warning",
+                        "logisticsAlertLevelKo": "주의\u2014물류",
+                        "portDisruptionActive": True,
+                        "transitStrikeActive": False,
+                    },
+                    "estimated": True,
+                },
+            },
+            audit_report=None,
+            news=None,
+            calibration=None,
+        )
+
+        msum = stub._macro_summary()
+        self.assertIn("housingCredit", msum)
+        self.assertIn("transitLogistics", msum)
+        self.assertIsNone(msum["housingCredit"]["seoulWolseIdx"])
+        self.assertIsNone(msum["housingCredit"]["seoulWolseSharePct"])
+        self.assertIsNone(msum["housingCredit"]["nationDsrStressPct"])
+        self.assertIsNone(msum["transitLogistics"]["busCrowdingPct"])
+        self.assertIsNone(msum["transitLogistics"]["ktxDelayMin"])
+        msum_wire = json.dumps(msum, ensure_ascii=False, allow_nan=False)
+        self.assertNotIn("-0.0", msum_wire)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, msum_wire)
+
+        stub._repo_context = {}
+        stub._calibration_summary = lambda: {}
+        reply = stub._oracle_local_reply(
+            prompt="서울 전월세 전환율과 항만 물류 현황 알려줘",
+            scope="city",
+            world={"agents": 4000, "clock": {"day": 1, "hhmm": "09:00"}, "macro_summary": msum},
+        )
+        self.assertIn("주거, 가계부채 [모형 추정]:", reply)
+        self.assertIn("교통, 국가물류 [모형 추정]:", reply)
+        self.assertNotIn("nan", reply.lower())
+        self.assertNotIn("inf", reply.lower())
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, reply)
+
+        # HTTP payload getters and WS commands sanitize NaN/Inf/10**5000, -0.0, and banned punctuation
+        code_hc, hc_http = asyncio.run(stub._get_housing_credit_payload())
+        self.assertEqual(code_hc, 200)
+        self.assertIsNone(hc_http["seoul"]["wolseIdx"])
+        self.assertIsNone(hc_http["seoul"]["wolseSharePct"])
+        self.assertEqual(math.copysign(1.0, hc_http["seoul"]["divergencePp"]), 1.0)
+        hc_wire = json.dumps(hc_http, ensure_ascii=False, allow_nan=False)
+        self.assertNotIn("-0.0", hc_wire)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, hc_wire)
+
+        code_tl, tl_http = asyncio.run(stub._get_transit_logistics_payload())
+        self.assertEqual(code_tl, 200)
+        self.assertIsNone(tl_http["seoul"]["busCrowdingPct"])
+        self.assertIsNone(tl_http["rail"]["ktxDelayMin"])
+        self.assertEqual(math.copysign(1.0, tl_http["seoul"]["transitDelayMin"]), 1.0)
+        tl_wire = json.dumps(tl_http, ensure_ascii=False, allow_nan=False)
+        self.assertNotIn("-0.0", tl_wire)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, tl_wire)
+
+        ws_hc = stub._command({"housing_credit": 1, "rid": 88})
+        self.assertEqual(ws_hc["rid"], 88)
+        self.assertTrue(ws_hc["housing_credit"]["ok"])
+        ws_tl = stub._command({"transit_logistics": 1, "rid": 89})
+        self.assertEqual(ws_tl["rid"], 89)
+        self.assertTrue(ws_tl["transit_logistics"]["ok"])
+
+        # Offline 503 when macro_url is empty
+        stub.macro_url = ""
+        stub.macro_client = None
+        c503_hc, r503_hc = asyncio.run(stub._get_housing_credit_payload())
+        c503_tl, r503_tl = asyncio.run(stub._get_transit_logistics_payload())
+        self.assertEqual(c503_hc, 503)
+        self.assertEqual(r503_hc["error"], "macro_not_configured")
+        self.assertEqual(c503_tl, 503)
+        self.assertEqual(r503_tl["error"], "macro_not_configured")
 
 
 if __name__ == "__main__":

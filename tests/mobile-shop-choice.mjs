@@ -1,4 +1,5 @@
 // At the same table, the only prompt must disclose conversation before any purchase.
+import { python } from '../scripts/lib/python.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 function driver() {
   try { return require.resolve('playwright'); } catch {
-    return execFileSync(process.env.PYTHON || 'python3', ['-c',
+    return execFileSync(python, ['-c',
       "import pathlib, playwright; print(pathlib.Path(playwright.__file__).parent / 'driver' / 'package')"
     ], { encoding:'utf8' }).trim();
   }
@@ -38,10 +39,10 @@ try {
     const st = {mode:'walk',pos:new T.Vector3(),camYaw:0,camPitch:0,yaw:0};
     const peer = {uuid:'visitor',age:41,displayName:'김금순'}, result = window.result = {opened:[],paid:[]};
     const walk={id:peer.uuid};
-    const worker = {life:{n:{uuid:'me',age:28},lastWalk:walk},meshes:[new T.Group()],pool:()=>[{uuid:'counter',age:28}],
+    const worker = {life:{n:{uuid:'me',age:28},lastWalk:walk},ready:true,pool:()=>[{uuid:'counter',age:28}],
       takeCompanion(shop,preview,entry) {
         if (!preview) {
-          if (entry?.walk!==walk || !(Date.now()-entry.at>=400)) throw Error('Lost the valid door tap during the fade');
+          if (entry?.walk!==walk || !(entry.at<=Date.now())) throw Error('Lost the valid door tap during the fade');
           result.entries=(result.entries||0)+1;
         }
         return peer;

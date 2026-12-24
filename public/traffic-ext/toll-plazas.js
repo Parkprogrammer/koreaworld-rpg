@@ -9,7 +9,11 @@ export const tollFree = (t = Date.now()) => lunarPhase(t) > 0;
 export const TOLL = { base: 900, perKm: 44.3, detour: 1.2, minM: 500, ttl: 3 * 3600e3, msg: { in: '🛣️ {n} 요금소를 지났어요. 나갈 때 통행료를 내요', out: '🛣️ {n} 요금소: 약 {km} km, 통행료 {w}원', short: ' (지갑이 모자라 미납, 나중에 고지서)', free: '🛣️ {n} 요금소: 약 {km} km, 명절 연휴라 통행료 면제', exempt: '🛣️ {n} 요금소: 약 {km} km, 통행료 면제 차량', cw: ' (출퇴근 할인 {p} %)' } };
 // 감면(유료도로법 시행령): 경차 50 %, 전기, 수소차는 2026년 30 %, 2027년 20 %(2024-12 3년 연장, 해마다 10 %p 줄임), 긴급차는 면제.
 //   차 id는 app-ext/fleet.js가 __game.st.car.vid에 적음. 차종 구분은 fleet 차 목록 기준(추정: 콘셉트 차도 전기차로 봄)
-export const TOLL_EV = new Set(['police_ev', 'roadster', 'roadster_open', 'shuttle', 'suv_ev', 'pickup_ev', 'cab_2s']), TOLL_EV_Y = { 2026: .3, 2027: .2 }, TOLL_FREE_V = new Set(['ambulance', 'firetruck', 'police_ev']);
+export const TOLL_EV = new Set(['police_ev', 'roadster', 'roadster_open', 'shuttle', 'suv_ev', 'pickup_ev', 'cab_2s']), TOLL_EV_Y = { 2026: .3, 2027: .2 }, TOLL_FREE_V = new Set(['ambulance', 'firetruck', 'police_ev', 'swat']);
+// 이륜차(125cc 스쿠터): 고속도로 통행 금지(도로교통법 63조, 어기면 154조 30만 원 이하 벌금이나 구류). 요금소에서 들어가는 차를 돌려보내는
+//   대신 경고만 하고 통행료는 받지 않음(벌금은 법원이 정해 놀이에서 물리지 않음, 단순화)
+export const TOLL_NO_V = new Set(['scooter_125']);
+export const TOLL_NO_MSG = '🛵 이륜차는 고속도로에 들어갈 수 없어요(도로교통법 63조, 어기면 30만 원 이하 벌금). 가까운 나들목에서 일반 도로로 나가세요';
 export const tollDisc = (id, t = Date.now()) => TOLL_FREE_V.has(id) ? 1 : id === 'kcar_box' ? .5 : TOLL_EV.has(id) ? TOLL_EV_Y[new Date(t + 9 * 36e5).getUTCFullYear()] ?? 0 : 0;
 // 출퇴근 시간 할인(유료도로법 시행령, 한국도로공사): 평일(토, 일, 공휴일 빼고) 들고 나는 요금소 사이 20 km 미만, 전자 결제로 나갈 때
 //   5~7시, 20~22시 50 %, 7~9시, 18~20시 20 %. 플레이어 차는 하이패스나 카드로 낸다고 봄(단순화). 다른 감면과는 큰 쪽 하나만(추정)
@@ -24,6 +28,8 @@ export function tollCrossed(t, x0, z0, x1, z1) {
   if ((a0 < 0) === (a1 < 0) || Math.abs(a0) > 60 || Math.abs(a1) > 60) return false;
   const f = a0 / (a0 - a1), s = s0 + (s1 - s0) * f; return s > t.lo - 2 && s < t.hi + 2;
 }
+// Plazas with their own landmark model (Dongseoul, Incheon, Seoseoul, Seoul, Jeonju, Busan, Ulsan, Gyeongju): fees and approach speeds stay, the estimated canopy is not drawn.
+export const TOLL_OWN = new Set(['21452.2,5466.4', '-20260.4,4709.6', '-10128.5,23364.8', '11074.6,22327.3', '7208.9,187349.1', '187801.5,253796.7', '200430.2,222842.4', '195216.6,194866.4']);
 // Estimated toll canopies and approach speeds from mapped OSM booth clusters.
 // One instanced draw per nearby plaza. Distant sites have no scene objects.
 export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data) {
@@ -90,6 +96,7 @@ export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data
   function payToll(t, x, z) {
     const G=globalThis.__game, now=Date.now(), tr=m=>globalThis.__i18n?.tr?.(m)??m, nm=t.name||'';
     tollStats.crossed++;
+    if (TOLL_NO_V.has(G?.st?.car?.vid)) { entry=null; tollStats.bike=(tollStats.bike||0)+1; G?.toast?.(tr(TOLL_NO_MSG)); return; }
     if (!entry || now-entry.t>TOLL.ttl || Math.hypot(t.x-entry.x,t.z-entry.z)<TOLL.minM) { entry={x:t.x,z:t.z,t:now}; G?.toast?.(tr(TOLL.msg.in).replace('{n}',nm)); return; }
     const m=Math.hypot(t.x-entry.x,t.z-entry.z), km=m*TOLL.detour/1000, ch=+G?.clockH?.(), h=ch>=0?ch%24:(now/36e5+9)%24, rest=Number.isInteger(G?.weekday)?G.weekday===0||G.weekday===6:isRestDay(now);
     const vd=tollDisc(G?.st?.car?.vid,now), cw=tollCommute(h,rest,km), w=Math.round(tollFee(m)*(1-Math.max(vd,cw))/100)*100; entry=null;
@@ -124,7 +131,7 @@ export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data
       }
     }
     near.sort((p,q)=>p.d-q.d);
-    const visible=near.filter(t=>t.d<(lowSpec?450:900)**2).slice(0,lowSpec?1:3);
+    const visible=near.filter(t=>t.d<(lowSpec?450:900)**2&&!TOLL_OWN.has(t.x+','+t.z)).slice(0,lowSpec?1:3);
     for (const [t,g] of rendered) if (!visible.includes(t)) remove(t,g);
     if (!scene?.add) return;
     for (const t of visible) {

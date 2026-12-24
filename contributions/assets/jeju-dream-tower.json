@@ -1,0 +1,19 @@
+{
+  "id": "jeju-dream-tower",
+  "kind": "landmark",
+  "name": "Jeju Dream Tower (제주 드림타워)",
+  "files": [
+    "models/heroes/jeju-dream-tower.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.4814595,
+    33.4852623
+  ],
+  "notes": "Jeju Dream Tower. Looked at for comparison only: a night photograph on https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=221fc087-b803-4bec-9202-83cc7805e054 and the architect's drawing from the north west on https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=961efcf4-6f20-42c1-b2f6-24686aeb6534. They show two curved slabs of blue glass with a saw edged slanting crown and a dark slot at the ends, the east tower with glass down to the street, and small lit cells around the rounded podium only. The height of 169 m and the general layout come from the earlier sources (Korean Wikipedia and an article in bdcmagazine). The real cells are more numerous than the modelled ones, the violet night light is shown as a warm glow, and hotel and company signs are left out. The satellite picture is from the time of construction, so the exact curve and depth of the towers, and their rear sides, are estimates."
+}

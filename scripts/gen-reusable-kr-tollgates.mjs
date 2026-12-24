@@ -844,15 +844,12 @@ const TOLLGATE_SITES = [
   { id: 'toll-daegu-buk', name: '북대구영업소', enName: 'Bukdaegu Tollgate', gu: '대구 북구', enGu: 'Buk-gu, Daegu', variant: 'mainline', lat: 35.9154, lon: 128.5673, ry: 1.18, scale: 1.00 },
   { id: 'toll-incheon-main', name: '인천영업소', enName: 'Incheon Tollgate', gu: '인천 부평구', enGu: 'Bupyeong-gu, Incheon', variant: 'mainline', lat: 37.4926, lon: 126.7429, ry: 1.52, scale: 1.02 },
   { id: 'toll-daejeon-ic', name: '대전영업소', enName: 'Daejeon Tollgate', gu: '대전 대덕구', enGu: 'Daedeok-gu, Daejeon', variant: 'mainline', lat: 36.3652, lon: 127.4480, ry: 0.72, scale: 1.00 },
-  { id: 'toll-gwangju-dong', name: '동광주영업소', enName: 'Donggwangju Tollgate', gu: '광주 북구', enGu: 'Buk-gu, Gwangju', variant: 'mainline', lat: 35.1820, lon: 126.9429, ry: -0.78, scale: 1.00 },
   { id: 'toll-ulsan-main', name: '울산영업소', enName: 'Ulsan Tollgate', gu: '울산 남구', enGu: 'Nam-gu, Ulsan', variant: 'mainline', lat: 35.5453, lon: 129.2471, ry: 1.48, scale: 1.00 },
 
   // 5 Traditional Giwa-Roof Regional Heritage Tollgates
   { id: 'toll-gyeongju-ic', name: '경주영업소', enName: 'Gyeongju Tollgate', gu: '경북 경주시', enGu: 'Gyeongju, Gyeongbuk', variant: 'hanok', lat: 35.8147, lon: 129.1886, ry: -0.45, scale: 1.04 },
-  { id: 'toll-jeonju-ic', name: '전주영업소', enName: 'Jeonju Tollgate', gu: '전북 전주시', enGu: 'Jeonju, Jeonbuk', variant: 'hanok', lat: 35.8732, lon: 127.0816, ry: -0.18, scale: 1.04 },
   { id: 'toll-andong-ic', name: '서안동영업소', enName: 'Seoandong Tollgate', gu: '경북 안동시', enGu: 'Andong, Gyeongbuk', variant: 'hanok', lat: 36.5829, lon: 128.6134, ry: 0.52, scale: 1.00 },
   { id: 'toll-gongju-ic', name: '공주영업소', enName: 'Gongju Tollgate', gu: '충남 공주시', enGu: 'Gongju, Chungnam', variant: 'hanok', lat: 36.4730, lon: 127.1520, ry: -1.18, scale: 1.00 },
-  { id: 'toll-suncheon-ic', name: '순천영업소', enName: 'Suncheon Tollgate', gu: '전남 순천시', enGu: 'Suncheon, Jeonnam', variant: 'hanok', lat: 34.9746, lon: 127.5112, ry: -1.25, scale: 1.00 },
 
   // 4 Regional Interchange (IC) Tollgates
   { id: 'toll-gangneung-ic', name: '강릉영업소', enName: 'Gangneung Tollgate', gu: '강원 강릉시', enGu: 'Gangneung, Gangwon', variant: 'ic', lat: 37.7523, lon: 128.8548, ry: 1.45, scale: 1.02 },

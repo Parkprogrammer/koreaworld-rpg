@@ -1,14 +1,19 @@
 // Pavement kiosks (보도상 영업시설물): the street news and snack stand (가로판매대) and the shoe repair booth (구두수선대) that stand on
 //   wide pavements by Seoul subway exits. Both are city licensed booths of a standard size: the stand about 2.6 x 1.5 x 2.5 m with
-//   a front hatch and goods on shelves, the shoe booth about 1.9 x 1.4 x 2.4 m with a white name band.
+//   a front flap, a drinks fridge and goods on shelves, the shoe booth about 1.9 x 1.4 x 2.4 m with a window, a sliding door and a stool
+//   (model: app-ext/road-models.js kiosks). Most are the dark tile grey steel booths of 2009; the city began to replace them in 2025, about
+//   150 of 1,276 a year, with a lighter tile grey (mediahub.seoul.go.kr/archives/2013476). Which ones are new is an estimate, one in five.
 //   Where: near one exit of about 40 % of subway stations (stable hash per station), on the pavement of the nearest class 0 to 2
 //   road within 25 m of that exit, 8 to 20 m along the kerb from the exit, 0.7 m in from the kerb, only where the pavement leaves at
 //   least 2 m clear behind the booth, away from crossing landings and junction corners, trees, lamps, bus stops and baked street furniture. Which stations have one, the
 //   kind (55 % shoe booths) and the spot are estimates: the city's booth list is not in the project data.
-//   Drawing: one instanced mesh for both kinds (+1 draw call within 350 m; instance colour r picks the kind), name band from a canvas. Booths are solid (collider extra list).
+//   Drawing: one instanced mesh for both kinds (+1 draw call within 350 m; instance colour r picks the kind, g the paint), name band from a canvas. Booths are solid (collider extra list).
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
+import { roadModel, roadLevels } from '../app-ext/road-models.js';
 const R = 350, MAX = 64;
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const LIGHTER = 1.9; // the 2025 paint over the 2009 paint, by eye
+export const isNew = id => { let h = 7; for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return hash(h, 5) < .2; };
 export const SIZE = [[2.6, 1.5, 2.5], [1.9, 1.4, 2.4]]; // [length along the kerb, depth, height]: news stand, shoe booth
 // the stations that have a booth and its kind: [exit index, kind] or null
 export const pick = (id, nExits) => {
@@ -17,53 +22,16 @@ export const pick = (id, nExits) => {
   return [Math.floor(hash(h, 2) * nExits), hash(h, 3) < .55 ? 1 : 0];
 };
 
-const merge = (THREE, parts) => {
-  const P = [], C = [], U = [], I = [];
-  for (const [g, rgb, useUv] of parts) {
-    const g2 = g.index ? g.toNonIndexed() : g, p = g2.attributes.position.array, uv = useUv && g2.attributes.uv?.array, o = P.length / 3;
-    for (let i = 0; i < p.length; i++) P.push(p[i]);
-    for (let i = 0; i < p.length / 3; i++) { C.push(...rgb); I.push(o + i); U.push(uv ? uv[i * 2] * .5 + (useUv - 1) * .5 : -1, uv ? uv[i * 2 + 1] : -1); }
-    if (g2 !== g) g2.dispose();
-    g.dispose();
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  g.setIndex(I); g.computeVertexNormals();
-  return g;
-};
-// one booth kind; local x along the kerb, +z toward the road (the open side faces the pavement walkers, -z), y up
-function booth(THREE, kind) {
-  const [l, d, h] = SIZE[kind], parts = [], B = (w, hh, dd, x, y, z, c, uv) => { const g = new THREE.BoxGeometry(w, hh, dd); g.translate(x, y + hh / 2, z); parts.push([g, c, uv]); };
-  const body = kind ? [.42, .3, .22] : [.32, .4, .38], trim = [.86, .86, .84];
-  B(l, .12, d, 0, 0, 0, [.5, .5, .48]);                                   // base
-  B(l, h - .5, d, 0, .12, 0, body);                                       // body
-  B(l + .2, .08, d + .25, 0, h - .38, -.05, trim);                       // roof slab
-  B(l + .04, .3, d + .04, 0, h - .68, 0, [1, 1, 1], kind + 1);       // name band (canvas), its top hidden under the roof slab
-  if (kind === 0) {
-    // front hatch open on the pavement side: counter, goods on three shelves, the raised flap
-    B(l - .3, .9, .04, 0, .95, -d / 2 - .01, [.08, .09, .1]);
-    for (let s = 0; s < 3; s++) for (let i = 0; i < 7; i++) {
-      const t = (i * 37 + s * 11) % 5, c = [[.9, .2, .15], [.95, .75, .1], [.2, .45, .85], [.95, .95, .92], [.3, .7, .3]][t];
-      B(.24, .18, .06, -l / 2 + .32 + i * .32, 1.02 + s * .28, -d / 2 - .04, c);
-    }
-    B(l - .3, .05, .35, 0, .9, -d / 2 - .17, trim);                      // counter
-    const flap = new THREE.BoxGeometry(l - .2, .04, .7); flap.translate(0, h - .62, -d / 2 - .33); parts.push([flap, body]);
-  } else {
-    // shoe booth: a sliding door and a small window on the pavement side
-    B(.7, 1.75, .03, -l / 2 + .55, .15, -d / 2 - .01, [.68, .72, .74]);
-    B(.75, .7, .03, .35, 1.05, -d / 2 - .01, [.12, .14, .16]);
-  }
-  return merge(THREE, parts);
-}
-function bandCanvas() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 64;
-  const x = c.getContext('2d');
-  x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, 512, 64);
-  x.fillStyle = '#1d3f8a'; x.font = 'bold 36px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('신문 음료 복권', 128, 34);
-  x.fillStyle = '#7a1f14'; x.fillText('구두 수선', 384, 34);
+// top row: the name band of each kind (11 to 1, the narrower sides show its middle); bottom row: two small signs a kind
+export function bandCanvas() {
+  const W = 704, H = 64, c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
+  const x = c.getContext('2d'), F = 'px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  const put = (t, u, v, w, px, bg, ink) => { x.fillStyle = bg; x.fillRect(u - w / 2, v - H / 2, w, H); x.fillStyle = ink; x.font = 'bold ' + px + F; x.fillText(t, u, v + 2, w - 16); };
+  put('신문  음료  복권', W / 2, H / 2, W, 38, '#33373a', '#f1f1ec');
+  put('구두수선  열쇠  도장', W * 1.5, H / 2, W, 38, '#33373a', '#f1f1ec');
+  [['교통카드 충전', '#1c4f8c', '#fff'], ['복권 판매', '#e9c33b', '#23201a'], ['굽갈이  광택', '#f2f0e8', '#23324f'], ['열쇠  도장', '#f2f0e8', '#8a2318']]
+    .forEach(([t, bg, ink], i) => put(t, W / 4 * (i * 2 + 1), H * 1.5, W / 2, 42, bg, ink));
   return c;
 }
 
@@ -83,6 +51,9 @@ export function kerbSpot(g, xz, size, opt = {}) {
     // the road surface must already be in the collider (a chunk can be loaded before its road mesh is): else try again later
     if (s && coll.kindAt((s.ax + s.bx) / 2, (s.az + s.bz) / 2) !== 1) return null;
     let best = null;
+    // off: gap from the kerb to the near side of the box (0.7 m; the pocha tents start past the yellow guide strip that the paving shader
+    //   draws 2.2 to 2.5 m from every kerb), clear: free pavement left behind it
+    const off = opt.off ?? .7, clear = opt.clear ?? 2;
     if (s) {
       const dx = s.bx - s.ax, dz = s.bz - s.az, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, t = (xz[0] - s.ax) * ux + (xz[1] - s.az) * uz;
       const side = (xz[0] - s.ax) * -uz + (xz[1] - s.az) * ux > 0 ? 1 : -1, nx = -uz * side, nz = ux * side;
@@ -92,9 +63,9 @@ export function kerbSpot(g, xz, size, opt = {}) {
         for (let q = Math.max(1, s.w / 2 - 2); q < s.w / 2 + 4; q += .25) if (coll.kindAt(...at(q)) !== 1 && coll.kindAt(...at(q - .25)) === 1) { k = q; break; }
         if (k < 0) continue;
         let ok = true;
-        for (let q = k; q < k + .7 + d + 2 && ok; q += .25) ok = free(...at(q));
+        for (let q = k; q < k + off + d + clear && ok; q += .25) ok = free(...at(q));
         if (!ok) continue;
-        const c = k + .7 + d / 2, [bx, bz] = at(c), ys = [];
+        const c = k + off + d / 2, [bx, bz] = at(c), ys = [];
         for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) {
           const px = bx + ux * u * (l / 2 + .2) + nx * v * (d / 2 + .2), pz = bz + uz * u * (l / 2 + .2) + nz * v * (d / 2 + .2);
           if (!free(px, pz)) { ok = false; break; }
@@ -116,26 +87,9 @@ export function kerbSpot(g, xz, size, opt = {}) {
     return best || false;
 }
 
-// both booth kinds in one geometry with an aPart attribute (0 news stand, 1 shoe booth)
-function both(THREE) {
-  const G = [booth(THREE, 0), booth(THREE, 1)], out = new THREE.BufferGeometry(), A = {}, I = [], part = [];
-  let o = 0;
-  for (const [k, g] of G.entries()) {
-    for (const [nm, a] of Object.entries(g.attributes)) (A[nm] ||= { s: a.itemSize, v: [] }).v.push(...a.array);
-    for (const i of g.index.array) I.push(i + o);
-    for (let i = 0; i < g.attributes.position.count; i++) part.push(k);
-    o += g.attributes.position.count;
-    g.dispose();
-  }
-  for (const [nm, a] of Object.entries(A)) out.setAttribute(nm, new THREE.Float32BufferAttribute(a.v, a.s));
-  out.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
-  out.setIndex(I);
-  return out;
-}
-
 export function createStreetKiosks({ THREE }, scene) {
   const G = () => globalThis.__game, o3 = new THREE.Object3D(), per = new Map(), C1 = new THREE.Color();
-  let S = null, meshes = null, key = '', dead = 0, colls = [];
+  let S = null, meshes = null, levels = null, key = '', dead = 0, colls = [];
   fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => { S = j.stations || []; key = ''; }, () => {});
   const toXZ = (lat, lon) => { const o = G()?.manifest?.origin; return o ? [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz] : null; };
   // the booth spot for one station, once its chunk and roads are in: [x, y, z, yaw, kind, collider] or false
@@ -165,14 +119,14 @@ export function createStreetKiosks({ THREE }, scene) {
       // both kinds in one mesh (one draw call): instance colour r is the kind, the other kind's vertices collapse to a point
       mat.onBeforeCompile = s => {
         s.vertexShader = 'attribute float aPart;\n' + s.vertexShader
-          .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = color.rgb;\n#endif')
+          .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = color.rgb * (uv.y < -1.5 ? 1. + instanceColor.g : 1.);\n#endif')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (abs(aPart - instanceColor.r) > .5) transformed = vec3(0.);\n#endif');
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif');
       };
-      mat.customProgramCacheKey = () => 'street-kiosks-v2';
-      const m = new THREE.InstancedMesh(both(THREE), mat, MAX * 2); m.name = 'street-kiosks'; m.frustumCulled = false; m.castShadow = true;
+      mat.customProgramCacheKey = () => 'street-kiosks-v3';
+      const m = new THREE.InstancedMesh(roadModel(THREE, 'kiosks'), mat, MAX * 2); m.name = 'street-kiosks'; m.frustumCulled = false; m.castShadow = true;
       m.setColorAt(0, new THREE.Color(0, 0, 0));
-      meshes = [m];
+      meshes = [m]; levels = roadLevels(THREE, scene, m, 'kiosks', true);
     }
     const n = [0, 0];
     let cold = !(g.streetlights?.version > 0);
@@ -186,7 +140,7 @@ export function createStreetKiosks({ THREE }, scene) {
       if (n[b[4]] >= MAX) continue;
       o3.position.set(b[0], b[1] - .02, b[2]); o3.rotation.set(0, b[3], 0); o3.updateMatrix();
       const i = n[0] + n[1]; n[b[4]]++;
-      m.setMatrixAt(i, o3.matrix); m.setColorAt(i, C1.setRGB(b[4], 0, 0));
+      m.setMatrixAt(i, o3.matrix); m.setColorAt(i, C1.setRGB(b[4], isNew(st.id) ? LIGHTER : 0, 0));
       colls.push(b[5]);
     }
     if (colls.length) ex.push(...colls);
@@ -209,6 +163,7 @@ export function createStreetKiosks({ THREE }, scene) {
       dead = 1; clearInterval(tick);
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+      levels?.dispose();
       if (meshes) { meshes.forEach(m => { m.removeFromParent(); m.geometry.dispose(); }); meshes[0].material.map.dispose(); meshes[0].material.dispose(); }
     },
   };

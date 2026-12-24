@@ -5,8 +5,12 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
+import {riverRipples,lakeRipples} from './water-ripples.mjs';
+import {rings} from './rain-rings.mjs';
+import {bends} from '../../src/han-geo.js';
 import {halls,spans} from '../../src/landmarks/sebit-site.js';
 
+import {pierStations} from '../../public/app-ext/han-parts.js';
 import {bankLighting} from './han-banks.mjs';
 
 const beamVertex=`
@@ -54,6 +58,7 @@ void main(){
   gl_FragColor=vec4(uF.z*(c*(.54*halo*halo+.86*core)+vColour*.28*core),1.);
 }`;
 const vertex=`
+#include <fog_pars_vertex>
 uniform vec4 uA[NB],uB[NB];
 varying vec3 vW;
 varying float vU,vIndex;
@@ -72,15 +77,36 @@ void main(){
     float d=abs(vW.x-uA[i].x-uA[i].z*(uB[i].x+uB[i].y)*.5);
     if(d<best){best=d;vIndex=float(i);}
   }
-  gl_Position=projectionMatrix*viewMatrix*w;
+  vec4 mvPosition=viewMatrix*w;
+  gl_Position=projectionMatrix*mvPosition;
+  #include <fog_vertex>
 }`;
+// Bake the same four lattice corners on the rendering GPU. Keep interpolation
+// and analytic derivatives live so time, wind and footprint filtering agree.
+const corners=`
+vec4 corners(vec2 i){
+  vec4 j=mod(vec4(i,i+1.),289.);
+  return fract(sin(j.xzxz*127.1+j.yyww*311.7)*43758.5);
+}`;
+const lattice=corners+`
+void main(){gl_FragColor=corners(floor(gl_FragCoord.xy));}`;
 const common=`
 #define S smoothstep
 #define C(x) clamp(x,0.,1.)
+#include <fog_pars_fragment>
 uniform vec3 uF,uL,uC[4],uP[NB];
+uniform samplerCube uRiverSky;
+uniform vec3 uRiverLight;
+${rings}
+${riverRipples}
 uniform vec4 uA[NB],uB[NB];
 varying vec3 vW;
 varying float vU,vIndex;
+#ifdef RIVER_LATTICE
+uniform highp sampler2D uLattice;
+#else
+${corners}
+#endif
 varying vec4 vBank;
 uniform sampler2D tSeoulNight;
 // Approximate a reflected ray hitting the illuminated bank. Fetch the same
@@ -135,7 +161,7 @@ vec3 shoreLight(vec2 view,float slope,vec2 wave,float spk,float aa){
     float lamp=fract((floor(u)+1.)*.618);
     vec3 tone=mix(vec3(1.,.53,.16),vec3(.86,.88,1.),S(.68,.89,lamp));
     float brightness=(.57+.78*lamp)*S(180.,380.,dist)*(1.-S(1500.,2900.,dist));
-    trail+=tone*brightness*spot*(.087+2.32*grain*grain)/(1.+tail*tail);
+    trail+=tone*brightness*spot*(.34+2.07*grain*grain)/(1.+tail*tail);
   }
   float tail=(y-20.+wave.y*6.)/(5.+.045*t);
   vec3 street=vec3(1.,.55,.22)*road.r*(.026+.26*grain)/(1.+tail*tail);
@@ -146,7 +172,11 @@ vec3 shoreLight(vec2 view,float slope,vec2 wave,float spk,float aa){
 }
 vec3 vn(vec2 p){
   vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
-  vec4 j=mod(vec4(i,i+1.),289.),h=fract(sin(j.xzxz*127.1+j.yyww*311.7)*43758.5);
+  #ifdef RIVER_LATTICE
+  vec4 h=texelFetch(uLattice,ivec2(mod(i,289.)),0);
+  #else
+  vec4 h=corners(i);
+  #endif
   float a=h.y-h.x,b=h.z-h.x,k=h.w-h.z-a;
   return vec3(h.x+a*u.x+(b+k*u.x)*u.y,6.*f*(1.-f)*vec2(a+k*u.y,b+k*u.x));
 }
@@ -158,13 +188,19 @@ void skyline(inout vec3 col,vec4 b,vec3 tint,vec3 crown,vec2 view,float slope,ve
   if(along<5.||along>3800.)return;
   float y=slope*along;
   if(y>1.32*b.w)return;
-  float jitter=2.2+min(23.,.033*along);
-  float edge=abs(dot(ray,vec2(view.y,-view.x))+wave.x*jitter);
+  float jitter=2.2+min(42.,.056*along);
+  // A facet tilted across the sightline moves the image sideways.
+  // The longitudinal tilt breaks the column into bands of sky and glass.
+  vec2 side=vec2(view.y,-view.x);
+  float split=dot(wave,side);
+  float edge=abs(dot(ray,side)+split*jitter*1.6);
   float mask=1.-S(b.z*.67,b.z+jitter,edge);
   if(mask<=0.)return;
-  float head=(y+wave.y*jitter*1.5)/b.w;
+  float head=(y+dot(view,wave)*jitter*2.4)/b.w;
   mask*=S(-.03,.09,head)*(1.-S(.88,1.18,head))*(1.-S(1800.,3800.,along));
-  vec3 day=mix(vec3(.105,.161,.22),tint,.44+.17*head);
+  float face=.5+.5*split;
+  vec3 day=mix(vec3(.085,.14,.19),tint,.23+.13*head);
+  mask*=mix(.34,1.,S(.02,.88,face));
   float glow=S(.12,.85,wave.y+.43);
   // Bright upper lattice and observation decks fall farther out on the water.
   float high=S(.72,.91,head);
@@ -224,37 +260,323 @@ vec3 walkway(vec2 p,vec2 axis,vec3 deck,vec2 view,float slope,vec2 ripple,float 
   float spill=ends*(.12/(1.+edge*edge)+core/(1.+d*d));
   return vec3(1.,.65,.3)*spill*(.4+S(-.38,.48,ripple.x))*(1.-S(62.,115.,t));
 }
+#ifdef RIVER_MIRROR
+// What stands across the river, read back from the picture itself: the last
+// finished frame, or on phones the opaque part of this one. River water is
+// flat, so a reflected ray needs a point to aim at and no search. Depth, where
+// the frame has it, moves that point onto what is really there.
+uniform highp sampler2D uMirror,uMirrorDepth;
+uniform mat4 uMirrorVP;
+uniform vec4 uMirrorInfo; // ready, has depth, linear colour, water level
+uniform vec2 uMirrorClip;
+float mirrorDepth(vec2 at){
+  return uMirrorClip.x*uMirrorClip.y/mix(uMirrorClip.y,uMirrorClip.x,textureLod(uMirrorDepth,at,0.).x);
+}
+// rgb is squared display colour, close to light. a is how far to trust it.
+vec4 mirrorRay(vec3 ray,float dist,inout float travel,bool aim){
+  vec3 at=vW+ray*travel;
+  vec4 clip=uMirrorVP*vec4(at,1.);
+  if(clip.w<=.1)return vec4(0.);
+  vec2 uv=.5+.5*clip.xy/clip.w;
+  float trust=1.;
+  if(uMirrorInfo.y>.5){
+    if(aim){
+      // Six strides, each four times the last, find what the ray first passes
+      // behind. A short first stride keeps a bank at its own foot.
+      float far=max(1.2,.03*dist);
+      travel=9000.;
+      for(int i=0;i<6;i++){
+        vec4 q=uMirrorVP*vec4(vW+ray*far,1.);
+        vec2 p=.5+.5*q.xy/max(q.w,.1);
+        if(q.w<=.1||p.y>.998)break;
+        float z=mirrorDepth(clamp(p,vec2(.002),vec2(.998)));
+        // The river itself is in the depth too. Far out one pixel spans many
+        // metres of it, so what lies at water level is never an obstacle.
+        if(q.w>z*1.0005+.02&&mix(cameraPosition.y,vW.y+ray.y*far,z/q.w)>vW.y+.12){
+          travel=length(cameraPosition+(vW+ray*far-cameraPosition)*(z/q.w)-vW);
+          break;
+        }
+        far*=4.;
+      }
+      // Then slide along the ray onto that surface.
+      at=vW+ray*travel;
+      clip=uMirrorVP*vec4(at,1.);
+      if(clip.w>.1){
+        float z=mirrorDepth(clamp(.5+.5*clip.xy/clip.w,vec2(.002),vec2(.998)));
+        travel=clamp(length(cameraPosition+(at-cameraPosition)*(z/clip.w)-vW),.4,9000.);
+      }
+      at=vW+ray*travel;
+      clip=uMirrorVP*vec4(at,1.);
+      if(clip.w<=.1)return vec4(0.);
+      uv=.5+.5*clip.xy/clip.w;
+    }
+    // Someone standing between the eye and this water is not in the mirror.
+    float z=mirrorDepth(clamp(uv,vec2(.002),vec2(.998)));
+    trust*=S(.72,.94,z*length(at-cameraPosition)/(clip.w*dist));
+    // Nor is the river's own surface.
+    trust*=S(.05,.3,mix(cameraPosition.y,at.y,z/clip.w)-vW.y);
+  }
+  // Past the top of the picture, hold its last row for a while.
+  trust*=1.-S(1.02,1.75,uv.y);
+  trust*=S(-.10,.02,uv.x)*(1.-S(.98,1.10,uv.x))*S(-.02,.02,uv.y);
+  vec3 c=textureLod(uMirror,clamp(uv,vec2(.003),vec2(.997,.985)),0.).rgb;
+  c=uMirrorInfo.z>.5?min(c,vec3(6.))*.8:c*c;
+  return vec4(c,trust);
+}
+#endif
 void main(){
-  float t=uF.x,dm=length(cameraPosition-vW),a=.52;
+  float t=uF.x,dm=length(cameraPosition-vW),a=.52,seen=0.,painted=1.;
+  vec2 foot=fwidth(vW.xz);
+  float pixel=max(foot.x,foot.y);
   vec2 q=vW.xz*.13;
-  vec3 w=vec3(0.);
+  vec3 w=vec3(.5*.52*(1.+.6+.36+.216),0.,0.);
   mat2 R=mat2(.8,-.6,.6,.8),M=mat2(1.);
+  // One lattice cell projects to less than one pixel near the horizon.
+  // Converge to its mean height, removing the unresolved slope without
+  // changing the waterline. Later octaves have even smaller cells.
+  // At grazing angles the footprint is long and narrow. Its area keeps
+  // cross-view variations that the longest axis alone would erase.
+  vec2 dx=dFdx(vW.xz),dy=dFdy(vW.xz);
+  float cellWidth=sqrt(abs(dx.x*dy.y-dx.y*dy.x));
+  float footprint=.13*cellWidth;
   for(int i=0;i<4;i++){
+    if(footprint>=1.)break;
     vec3 n=vn(q+vec2(t*(i==1?-.34:.38),t*(i==2?-.28:.24)));
+    n=(n-vec3(.5,0.,0.))*(1.-S(.25,1.,footprint));
     w+=vec3(n.x*a,(n.yz*M)*a);
+    footprint*=2.1;
     q=R*q*2.1+17.3;M=R*M*2.1;a*=.6;
   }
-  float h=w.x*2.-.93,spk=vn(vW.xz*.55+vec2(t*.9,-t*.65)).x;
-  float de=exp(-dm*.0017),ea=S(.004,.18,min(vU,1.-vU)+(h-.07)*.032),wb=1.-ea;
-  vec2 g=w.yz*de+vn(vW.xz*1.9+vec2(t*1.1,-t*.8)).yz*.5*exp(-dm*.035);
+  float h=w.x*2.-.93,spk=.5;
+  if(cellWidth<1.82)spk=mix(vn(vW.xz*.55+vec2(t*.9,-t*.65)).x,.5,S(.45,1.82,cellWidth));
+  float de=exp(-dm*.0017),ea=S(-79.,-64.,min(vU,1.-vU)*length(vBank.xy)),wb=1.-ea;
+  // Keep the broad motion, but reduce its slope to 40% of the old
+  // value. Reuse the moving noise to bend and vary short wave packets
+  // independently of the camera, without an extra noise lookup.
+  vec2 g=w.yz*de*.264;
+  if(pixel<.65){
+    vec2 drift=vec2(h,spk-.5)*.46+w.yz*.044;
+    float packet=.91+.42*(spk-.5)+.22*h;
+    g+=windRipples(vW.xz,t,foot,drift)*packet;
+  }
+  float close=1.-S(.012,.10,pixel);
+  if(close>.001){
+    vec2 chop=vn(R*vW.xz*11.+vec2(-t*2.2,t*.87)).yz*R;
+    g+=chop*(.29*close);
+    if(uRiverLight.y>.001)g+=rainSlope(vW.xz,t,min(foot.x,foot.y))*close*uRiverLight.y*1.6;
+  }
   vec3 N=normalize(vec3(g.x*.16,1.,g.y*.16));
-  vec3 N2=normalize(N+vec3((spk-.5)*.22*de,0.,h*.14));
   vec3 V=normalize(cameraPosition-vW),H=normalize(normalize(uL)+V);
-  float fr=.04+.96*pow(1.-max(dot(N,V),0.),3.4),nh=max(dot(N,H),0.),nh2=max(dot(N2,H),0.);
+  // Air to water, n = 1.333. Keep crest backs dark at grazing angles.
+  float fr=.0204+.9796*pow(1.-C(dot(N,V)),5.);
+  float nh=C(dot(N,H));
   vec3 col=mix(mix(uC[0],uC[1],C(.5+.3*h)),uC[2],min(fr*(.74+uF.z*.12),.84))*mix(1.,.94,wb);
+  if(uRiverLight.x>.5){
+    // Sample the shared filtered sky. Keep rays that dip below the
+    // horizon out of the probe's artificial ground hemisphere.
+    vec3 ray=reflect(-V,N);
+    ray.y=max(.055,ray.y);
+    vec3 sky=textureLod(uRiverSky,ray,.62+.75*(1.-de)+.53*uRiverLight.z).rgb;
+    sky=sky/(1.+.78*sky);
+    float day=1.-S(.58,.98,uF.z);
+    sky=mix(sky,vec3(.445,.481,.515),day*uRiverLight.z*.79);
+    // Approximate shallow sediment through a refracted ray near the bank.
+    // The strip has no measured bed depth or underwater scene texture.
+    vec3 body=mix(uC[0],uC[1],C(.47+.36*h));
+    float bank=1.-S(.035,.19,min(vU,1.-vU));
+    if(bank>.001){
+      vec3 under=refract(-V,N,.75);
+      float depth=.5+2.*(1.-bank);
+      vec2 bed=vW.xz+under.xz*(depth/max(.2,-under.y));
+      float silt=vn(bed*.64).x;
+      // Attenuate the reflected bed colour over the return path.
+      vec3 transmission=exp(-vec3(.89,.59,.72)*depth/max(.28,-under.y));
+      float sand=vn(bed*2.24+vec2(silt)).x;
+      vec3 bottom=vec3(.24,.205,.128)*(.42+.71*silt+.36*sand);
+      body=mix(body,bottom,bank*transmission*(1.-uF.z));
+    }
+    float mirror=(.115+.83*fr)*S(-.12,.13,V.y);
+    vec3 water=mix(body*(1.-.24*uRiverLight.z),sky,mirror);
+    col=mix(col,water,.34+.52*day);
+  }
+  #ifdef RIVER_MIRROR
+  if(uMirrorInfo.x>.5){
+    vec3 toEye=normalize(vec3(V.x,0.,V.z)+vec3(1.e-5,0.,0.));
+    // Waves too small for this pixel still scatter the image, mostly up and
+    // down the line of sight. Slope spread follows a light breeze, estimated.
+    float blur=mix(.012,.060,S(.012,.55,pixel))*(.55+.45*uWave);
+    float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    float facing=max(.12,abs(dot(normalize(vBank.xy),toEye.xz)));
+    float travel=clamp(length(vBank.xy)*(dot(vBank.xy,-toEye.xz)>0.?vU:1.-vU)/facing,40.,2600.);
+    vec3 sum=vec3(0.);
+    float mirrored=0.;
+    for(int i=0;i<6;i++){
+      float o=(float(i)+.6*grain-2.)*.52*blur;
+      vec3 n=normalize(N+toEye*o);
+      float c=dot(n,V);
+      if(c<.0)n=normalize(n+V*(.01-2.*c)),c=dot(n,V);
+      vec3 ray=reflect(-V,n);
+      ray.y=abs(ray.y)+.0015;
+      ray=normalize(ray);
+      float f=.0204+.9796*pow(1.-C(c),5.);
+      vec4 hit=mirrorRay(ray,dm,travel,i==0);
+      vec3 open=uC[2]*uC[2];
+      if(uRiverLight.x>.5){
+        open=textureLod(uRiverSky,vec3(ray.x,max(.055,ray.y),ray.z),1.).rgb;
+        open=open/(1.+.78*open);
+        open*=open;
+      }
+      sum+=f*mix(open,hit.rgb,hit.a);
+      mirrored+=f;
+      seen+=hit.a/6.;
+    }
+    // Lamps far across the river are too small for the mirror and stay
+    // painted. A bank close by shows only what really stands on it.
+    painted=S(250.,520.,travel);
+    // Light returned from inside the turbid water, then the mirror on top.
+    vec3 body=mix(uC[0],uC[1],C(.47+.36*h));
+    body*=body*(1.-.3*uRiverLight.z);
+    vec3 image=sqrt(sum/6.+body*(1.-mirrored/6.));
+    col=mix(col,image,.35+.65*seen);
+  }
+  #endif
   vec2 camera=cameraPosition.xz-vW.xz;
+  float aerial=S(90.,410.,cameraPosition.y-vW.y)*S(.56,.98,uF.z);
+  col=mix(col,vec3(.009,.033,.078)+col*vec3(.34,.47,.62),aerial);
   float dl=max(.05,length(camera)), eye=cameraPosition.y-vW.y;
   vec2 view=-camera/dl;
   float slope=max(.00001,eye/dl);
   float aa=max(.02,min(5.,fwidth(dm)));
-  float glass=(1.-S(.45,1.15,slope))*S(.02,1.3,eye)*(.68-.32*S(400.,1900.,dl))*ea;
-  vec2 wave=clamp(g*.34+vec2(h*.61+(spk-.5)*.33,h*.31+spk-.5),vec2(-1.),vec2(1.));
+  float glass=(1.-S(.45,1.15,slope))*S(.02,1.3,eye)*(.68-.32*S(400.,1900.,dl))*ea*(1.-seen);
+  vec2 wave=clamp(N.xz*3.35+vec2(h*.31+(spk-.5)*.25,h*.16+(spk-.5)*.56),vec2(-1.),vec2(1.));
 `;
 
 // Metres in Hangang Bridge coordinates. The silhouette covers the main
 // landmass from the terrain tiles, not individual trees or structures.
 export const island = {centre:468, lateral:-17, skew:.07, a:106, b:373};
 export const range = {bright:960, standard:580};
+// Estimated formwork sizes. Project along each face to keep grain in
+// metres on tapered columns without stretching the roadway atlas.
+const concrete = [`
+varying vec3 vCast;
+uniform float riverLevel;
+uniform vec3 riverClock;
+float castHash(vec2 x){
+  vec3 p=fract(x.xyx*vec3(.1031,.11369,.13787));
+  p+=dot(p,p.yzx+19.19);
+  return fract((p.x+p.y)*p.z);
+}
+float castNoise(vec2 p){
+  vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(castHash(i),castHash(i+vec2(1,0)),f.x),
+             mix(castHash(i+vec2(0,1)),castHash(i+vec2(1)),f.x),f.y);
+}
+// A thin line that keeps its average weight when it is narrower than a pixel.
+float castLine(float d,float w,float px){return (1.-smoothstep(w,w+px,d))*min(1.,2.*w/px);}
+`,`
+float castRough=.94;
+if(vCast.z>.5){
+  // Kinds and faces are written by src/han-parts.js: 1 pier concrete, 2 deck concrete,
+  // 3 painted steel, plus 8 on horizontal faces. The fraction runs from the top edge down.
+  bool plan=vCast.z>8.;
+  float kind=plan ? vCast.z-8. : vCast.z, t=fract(kind);
+  vec2 at=vCast.xy, wide=fwidth(at);
+  float px=max(.001,max(wide.x,wide.y));
+  float close=1.-smoothstep(.07,.32,px), mid=1.-smoothstep(.3,1.6,px);
+  float cloud=castNoise(at*.21)-.5, grain=castNoise(at*2.3)-.5;
+  float grit=(castHash(floor(at*144.))-.5)*(1.-smoothstep(.004,.022,px));
+  vec3 base=vColor.rgb;
+  if(kind<2.){
+    // Cast concrete. Lifts of 1.8 m and boards of 1.14 m are estimates.
+    vec3 tone=vec3(.60,.605,.585);
+    vec2 cell=at/vec2(1.8,1.14), edge=abs(fract(cell+.5)-.5)*vec2(1.8,1.14);
+    float joint=castLine(min(edge.x,edge.y),.006,px);
+    float lift=castHash(floor(cell))-.5;
+    base*=tone*(.95+.22*cloud+close*(.18*grain+.10*lift+.2*grit)-.3*joint*mid);
+    if(!plan){
+      vec2 m=vec2(at.x,at.y-riverLevel);
+      float stain=castNoise(m*vec2(1.7,.21)), runoff=castNoise(m*vec2(3.3,.24)+stain);
+      float hole=length((fract(cell*2.)-.5)*vec2(.90,.57));
+      base*=1.-.3*close*(1.-smoothstep(.012,.023+px,hole))*(1.-smoothstep(.02,.06,px));
+      // Soot and rainwater run down from the cap. Lime leaves paler tracks.
+      float drip=smoothstep(.5,.95,.6*runoff+.5*stain);
+      base*=1.-(.36*drip*mid+.08)*(1.-.75*t);
+      base+=vec3(.035,.035,.032)*mid*smoothstep(.74,.97,castNoise(m*vec2(1.9,.11)+31.));
+      // Flood level band, algae and the wet skirt above the water.
+      float high=m.y-.34*stain-.12*runoff-.05*grain;
+      base*=mix(vec3(1.),vec3(.74,.71,.63),1.-smoothstep(.45,1.5,high));
+      float algae=(1.-smoothstep(.04,.50,high))*(.65+.35*runoff);
+      base=mix(base,base*vec3(.42,.47,.33),algae);
+      float level=m.y;
+      if(close>0. && m.y<1.2){
+        // Run-up on the exposed face. The river level itself stays fixed.
+        float w=riverClock.x;
+        level-=close*(.018+.063*(.5+.5*sin(2.6*m.x-2.9*w+2.4*stain))
+          +.049*(.5+.5*sin(5.4*m.x+4.5*w+runoff))+.032*(runoff-.5));
+      }
+      float wet=1.-smoothstep(.03,.24,level-.1*runoff);
+      base*=mix(1.,.42,wet);
+      castRough=mix(.93,.32,wet);
+      if(close>0. && m.y<.35){
+        float froth=castNoise(m*vec2(34.,54.)-vec2(riverClock.x*1.7,0.));
+        float swash=level+.046*(froth-.5);
+        float rim=1.-smoothstep(.0,.029+px,abs(swash));
+        vec3 film=vec3(.006,.013,.016)*(.38+1.37*froth);
+        base=mix(base,film,close*(1.-smoothstep(-.038,.028+px,swash)));
+        base+=vec3(.049,.070,.071)*close*rim*smoothstep(.39,.79,.73*froth+.27*runoff);
+      }
+    }
+  }else if(kind<3.){
+    // Slab edges, parapets and soffits. A joint every 10 m, drips under it.
+    vec3 tone=vec3(.63,.635,.62);
+    float bay=abs(fract(at.x/10.+.5)-.5)*10.;
+    float runoff=castNoise(vec2(at.x*1.7,at.y*.25)), stain=castNoise(vec2(at.x*.55,3.7));
+    base*=tone*(.96+.2*cloud+close*(.16*grain+.2*grit));
+    base*=1.-.45*castLine(bay,.02,px);
+    float drip=smoothstep(.45,.85,.55*runoff+.4*stain+.35*exp(-bay*2.2));
+    base*=1.-(plan ? .14 : .34)*drip*mid;
+    if(plan) base*=1.-.18*close*castLine(abs(fract(at.x/2.4)-.5)*2.4,.012,px);
+  }else{
+    // Painted plate: stiffeners every 2.5 m, a bolted splice every 15 m, chalked paint,
+    // soot under the slab and rust where water stands.
+    float bay=(fract(at.x/2.5)-.5)*2.5, seam=abs(fract(at.x/15.)-.5)*15.;
+    float streak=castNoise(vec2(at.x*1.9,at.y*.3)), fade=castNoise(vec2(at.x*.17,at.y*.5+7.));
+    base*=.9+.24*(fade-.5)+.1*cloud+close*.06*grain;
+    if(!plan){
+      base*=1.-mid*.42*castLine(abs(bay-.06),.05,px)+mid*.16*castLine(abs(bay+.05),.03,px);
+      base*=1.-.2*mid*smoothstep(.5,.95,streak)*(1.-t);
+      base*=1.-.3*(1.-smoothstep(.0,.28,t));
+    }
+    float plate=1.-smoothstep(.34,.36+px,seam);
+    base*=1.-.12*plate*mid;
+    vec2 bolt=fract(vec2(at.x,at.y)/.13)-.5;
+    base*=1.+.35*plate*(1.-smoothstep(.01,.03,px))*(.5-smoothstep(.12,.3,length(bolt)));
+    float rust=smoothstep(.68,1.,castNoise(at*vec2(1.3,2.9)+11.)*.45+streak*.25+.12*grain
+      +.3*exp(-seam*1.6)+(plan ? 0. : .16*smoothstep(.6,.9,t)));
+    base=mix(base,vec3(.135,.058,.026)*(.7+.6*streak),.5*rust*mid);
+    castRough=mix(.46+.16*fade,.9,rust);
+  }
+  diffuseColor.rgb=base;
+  // Street lamps and the water throw a little light back at night. Estimated.
+  totalEmissiveRadiance+=base*vec3(1.,.83,.6)*.075*riverClock.z;
+}
+`,`
+roughnessFactor=castRough;
+`,`
+{
+  // Steel members in the open: ribs, trusses, cables, railings.
+  vec3 p=vCast;
+  vec2 at=vec2(p.x+p.z,p.y);
+  float px=max(.001,length(fwidth(p))), close=1.-smoothstep(.05,.4,px), mid=1.-smoothstep(.3,1.6,px);
+  float fade=castNoise(at*vec2(.23,.31)), streak=castNoise(at*vec2(3.1,.42)), grain=castNoise(at*9.);
+  float grime=castNoise(p.xz*.9+p.y*.37);
+  diffuseColor.rgb*=.86+.22*(fade-.5)-mid*.22*smoothstep(.5,.9,streak)+close*.07*(grain-.5);
+  float rust=mid*smoothstep(.77,.93,.5*grime+.3*streak+.28*fade);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.066,.028),.55*rust);
+  castRough=mix(.42+.2*fade,.88,rust);
+  totalEmissiveRadiance*=diffuseColor.rgb*2.;
+}
+`];
 const bridge=`
   // Cast the planar reflected view onto the near edge of each deck. The
   // signed longitudinal coordinate follows the view as the observer moves.
@@ -263,9 +585,9 @@ const bridge=`
 SEVIT
   if(uF.z>.01 && eye>.01 && slope<.75 && dm<2400.){
     float extent=S(138.,255.,length(site))*(1.-S(1550.,2400.,dm));
-    shine+=shoreLight(view,slope,wave,spk,aa)*extent;
+    shine+=shoreLight(view,slope,wave,spk,aa)*extent*painted;
   }
-  float shade=0.;
+  float shade=0., wake=0., pierLight=0.;
   for(int j=0;j<3;j++){
     int i=first+j;
     vec2 o=uA[i].xy,u=uA[i].zw,n=vec2(-u.y,u.x);
@@ -279,8 +601,76 @@ SEVIT
     float reach=beacon?${range.bright}.:${range.standard}.;
     if(dist>reach)continue;
     float station=dot(rel,u);
+    #ifndef TONE_MAPPING
+    // Piers come in even runs: first station, spacing, last index. The
+    // uniform array omits some rail bridges, so bridges are known by origin.
+    if(dist<57.&&pixel<.32&&b.z>0.&&!(SKIP_PIERS)){
+      float centre=0., across=1e3, c, q;
+      PIER_RUNS
+      if(across<13.){
+        float lateral=side;
+        PIER_OFFSETS
+        // Intersect the reflected ray with the footing and the closest
+        // shaft in deck coordinates. The same normal moves both the
+        // outline and the sky; a view parallel to a face stays finite.
+        vec3 ray=reflect(-V,N);
+        vec2 pos=vec2(station-centre,lateral);
+        vec2 dir=vec2(dot(ray.xz,u),dot(ray.xz,n));
+        vec2 inv=mix(vec2(-1.),vec2(1.),step(vec2(0.),dir))/max(abs(dir),vec2(.0001));
+        vec2 halfBase=vec2(2.30,.604*hw);
+        vec2 mid=-pos*inv, extent=halfBase*abs(inv);
+        vec2 entry=mid-extent, exitAt=mid+extent;
+        float startHit=max(entry.x,entry.y);
+        float endHit=min(exitAt.x,exitAt.y);
+        float height=ray.y*startHit;
+        float baseHit=step(max(.0,startHit),endHit)*step(.0,height)*(1.-S(1.64,1.86,height));
+        bool twin=hw>=13.;
+        float axis=twin?sign(lateral)*hw*.432:0.;
+        mid.y+=axis*inv.y;
+        extent=vec2(1.8,twin?1.42:hw*.41)*abs(inv);
+        entry=mid-extent;
+        exitAt=mid+extent;
+        float shaft=max(entry.x,entry.y);
+        float yHit=shaft*ray.y;
+        float shaftHit=step(.0,shaft)*step(shaft,min(exitAt.x,exitAt.y))*S(1.68,1.92,yHit)
+                       *(1.-S(.52*abs(b.w),.86*abs(b.w),yHit))*(1.-S(9.,24.,shaft));
+        float clear=(1.-S(7.,13.,across))*(1.-S(.08,.29,pixel))*S(.01,.13,ray.y);
+        float image=max(baseHit*mix(.43,.83,S(.05,.59,height)),shaftHit);
+        pierLight=max(pierLight,image*clear*(.26+.32*fr));
+        float downstream=-sign(n.x)*lateral;
+        vec2 delta=vec2(across-2.3,abs(lateral)-.604*hw);
+        float edge=length(max(delta,0.))+min(max(delta.x,delta.y),0.);
+        float tail=max(0.,downstream-.6*hw);
+        float feather=vn(vec2(station,downstream-t*.84)*2.1+w.yz*.08).x;
+        // Foam gathers on the upstream edge and breaks into streaks downstream.
+        float nose=1.-S(-.61*hw,-.40*hw,downstream);
+        float front=edge+.18*h+.16*(feather-.5);
+        float bow=exp(-3.6*abs(front))*(.32+.68*nose);
+        // Swash stays attached to the footing while the outer crests move.
+        // Use the same filtered wind field as the rest of the river.
+        float lace=1.-S(.025,.16+pixel,abs(front-.12-.08*wave.x));
+        float stipple=S(.16,.8,feather+.25*spk+.21*wave.y);
+        float flank=across-2.3-.24*tail+.38*h;
+        float trail=exp(-abs(flank)/( .35+.06*tail))*S(.1,1.,tail)*(1.-S(3.,22.,tail));
+        float ripple=.5+.5*cos(8.*edge-3.4*t+h*2.);
+        float fringe=ripple*exp(-.73*abs(edge))*(1.-S(.09,.29,pixel));
+        float bubbles=pixel<.13 ? vn(vW.xz*13.+vec2(t,-t*.71)).x : .5;
+        float foam=(.21+.79*stipple)*bow+(.76*trail+.29*fringe+.69*lace)*stipple;
+        foam*=1.+1.31*(bubbles-.5)*(1.-S(.03,.13,pixel));
+        wake=max(wake,foam*(1.-S(.14,.32,pixel)));
+      }
+    }
+    #endif
     if(dist<25.&&station>b.x&&station<b.y)
       shade=max(shade,1.-S(-5.,18.,dist));
+    // Diffuse spill remains visible when looking parallel to a bridge.
+    if(aerial>0.&&dist<95.&&station>b.x&&station<b.y){
+      float pool=1.-S(0.,95.,abs(dist));
+      float post=sin((station-b.x)*.122+wave.y*1.7);
+      float ripple=.54+.46*sin(dist*.59+t*1.8+wave.x*4.+station*.13);
+      vec3 wash=b.z<0.?vec3(.08,.53,1.):mix(uP[i],vec3(1.,.63,.28),.38);
+      shine+=wash*aerial*pool*pool*(.12+.23*ripple+.21*post*post);
+    }
     float signEye=sign(dot(cameraPosition.xz-o,n)), facing=-signEye*dot(n,view);
     if(facing<=.035||side*signEye<hw-6.||eye<=.01)continue;
     float along=max(0.,dist)/facing;
@@ -308,7 +698,7 @@ SEVIT
     float tip=(y-level)/spread;
     float line=1./(1.+tip*tip);
     float smear=(1.-S(.42*reach,reach,along))*(1.-S(44.,beacon?210.:98.,y))*ends;
-    float flutter=C(.47+wave.y*.72+wave.x*.37);
+    float flutter=C(.42+wave.y*.84+wave.x*.46);
     if(uF.z==0.){
       shade=max(shade,(.05+.38*line)*smear);
       continue;
@@ -321,7 +711,7 @@ SEVIT
     if(dm<380.)caps=(vn(vW.xz*2.73+vec2(t,-.86*t)).x-.5)*(1.-S(95.,380.,dm));
     float dx=span-b.x+(wave.x+.32*(spk-.5)+.07*dot(g,view)+caps*.87)*min(rail?9.:18.,2.4+.059*along);
     float bulb=abs(fract((dx-(rail?0.:18.))/width+.5)-.5)*width;
-    float fleck=(1.-S(0.,3.2+aa,bulb));
+    float fleck=1.-S(0.,2.4+aa,bulb);
     float projection=mix(.24,1.,line)*(.47+.53*line);
     // The illuminated pier reaches the water. Its reflection begins
     // at the foot and ends below a fan of blue along the girder.
@@ -353,7 +743,7 @@ SEVIT
     // Seongsan has seven crescent arches. The lamps are 20 m from
     // each springing, with a softer amber wash over the intervening steel.
     if(abs(o.x-SEONGSAN_X)<1.){
-      float run=dx-24., pitch=120.;
+      float run=dx-84., pitch=120.;
       float foot=abs(mod(run+60.,pitch)-60.);
       float hot=1.-S(1.3,9.+aa,abs(foot-20.));
       float arch=S(-6.,8.,run)*(1.-S(832.,846.,run));
@@ -367,15 +757,33 @@ SEVIT
     float pin=1.-S(.19,1.2+aa+min(4.,along*.013),bulb);
     vec3 white=mix(vec3(1.,.84,.64),vec3(.83,.93,1.),float(!rail));
     float fall=1./(1.+phase*phase*.33);
+    // Broaden the reflected lamp lobes in the view direction at altitude.
+    float tail=1.-S(12.,105.,abs(y-level));
+    float glint=(.13+.87*grain)*(.24+.76*fleck);
+    shine+=aerial*smear*tail*glint*(hue*.85+white*.38);
     shine+=smear*S(-6.,14.,dist)*(direct*(.37+.75*grain)+lamps*fleck*(.12+.5*flutter)*lamp
       +white*pin*fall*(.046+.68*grain*grain));
   }
+  // The mirror already holds the deck and the piers.
+  shade*=1.-.8*seen;
+  pierLight*=1.-seen;
   col*=1.-.39*shade;
+  col=mix(col,vec3(.39,.41,.42)*(1.-.82*uF.z),pierLight);
+  col=mix(col,vec3(.55,.63,.64)*(1.-.76*uF.z),min(.52,wake*.52));
   // Smooth saturated specular peaks to keep some colour at bright centres.
   col+=shine*uF.z*(.84+.16*de)/(1.+.31*shine);
-  col+=uC[3]*uF.y*(pow(nh2,240.)*(1.7+2.3*S(.42,.86,spk))+
-       pow(nh,38.)*.52*S(.05,.72,h+spk*.32)+pow(nh,9.)*.15*(.35+.65*fr))*(1.-wb*.5)*(1.-.73*shade);
+  float glint=waterGlint(nh,pixel);
+  float radiance=4.8*glint+pow(nh,94.)*.43+pow(nh,11.)*.105*(.35+.65*fr);
+  // The river palette and panorama are display-referred. Decode the
+  // body before adding the sun so strong glints retain their headroom.
+  #ifndef TONE_MAPPING
+  col=max(col,vec3(0.));
+  col=col*col*(.92+.59*min(col,vec3(1.)));
+  radiance*=1.65;
+  #endif
+  col+=uC[3]*uF.y*(1.-.97*uRiverLight.z)*radiance*(1.-wb*.5)*(1.-.73*shade);
   gl_FragColor=vec4(col,.96*ea);
+  #include <fog_fragment>
 }`;
 
 // Project the mapped major office masses only, not annexes and antennas.
@@ -391,6 +799,7 @@ export function hanWater(){
   const {landmarkDemY,heroLandmarks}=json('data/world-static.json');
   const {farShapes,meta}=json('data/landmarks-meta.json');
   const number=n=>n.toFixed(2);
+  const cluster=[];
   function block(id,index,tint,crown){
     const record=meta.find(m=>m.id===id);
     const site=record.inline?record:heroLandmarks.find(m=>m.id===id);
@@ -400,6 +809,7 @@ export function hanWater(){
     const height=landmarkDemY[id]+(tall?(id==='63-building'?249.6:site.h):b+h)-3.55;
     assert.ok(height>150 && (tall||kind==='b'&&w>20&&d>20));
     const radius=tall?w*.94:Math.hypot(w,d)*.465;
+    if(id==='parc1'||id==='ifc-parc1')cluster.push([x,z,radius]);
     return 'skyline(col,vec4('+[x,z,radius,height].map(number).join(',')+'),vec3('+tint+'),vec3('+crown+'),view,slope,wave,glass);';
   }
   const west=[
@@ -407,7 +817,23 @@ export function hanWater(){
     block('parc1',0,'.94,.37,.32','1.,.09,.074'),block('parc1',7,'.78,.39,.38','.94,.11,.09'),
     ...[0,1,2].map(i=>block('ifc-parc1',i,'.27,.45,.64','.98,.66,.28'))
   ],east=block('lotte-tower',0,'.48,.59,.78','1.,.81,.49');
-  const city='if(glass>.001){if(vW.x<1600.&&vW.x> -8200.){'+west.join('')+'}else if(vW.x>6200.&&vW.x<15300.){'+east+'}}\n';
+  // A side-on ray cannot reach the five Yeouido towers outside their
+  // projected disk. Include both the edge feather and maximum lateral wave.
+  const centreOf=k=>cluster.reduce((sum,row)=>sum+row[k],0)/cluster.length;
+  const cx=centreOf(0),cz=centreOf(1);
+  const reach=Math.ceil(Math.max(...cluster.map(([x,z,r])=>Math.hypot(x-cx,z-cz)+r))
+                         +44.2*(1+1.6*Math.SQRT2)+1);
+  const city=`
+  if(glass>.001){
+    if(vW.x<1600.&&vW.x> -8200.){
+      ${west[0]}
+      vec2 offset=vec2(${number(cx)},${number(cz)})-vW.xz;
+      if(abs(dot(offset,vec2(view.y,-view.x)))<${reach}.){
+        ${west.slice(1).join('')}
+      }
+    }else if(vW.x>6200.&&vW.x<15300.){${east}}
+  }
+`;
   const island=heroLandmarks.find(m=>m.id==='sebit');
   const centre=[(island.lon-origin.lon)*origin.kx,(origin.lat-island.lat)*origin.kz].map(number);
   const lights=halls.map(([x,z,a,b,t,h],i)=>{
@@ -421,10 +847,7 @@ export function hanWater(){
   }).join('\n');
   const sevit=`  vec2 site=vW.xz-vec2(${centre});
   if(uF.z>.01 && dot(site,site)<160000. && dm<1800. && eye>.01){
-    // The standard 18 percent bank blend covers the whole Banpo inlet.
-    // Fade at the actual edge of the ribbon and keep the terrain depth test.
     float radius=length(site);
-    ea=mix(ea,max(ea,S(-.089,-.052,vU)),(1.-S(165.,270.,radius))*uF.z);
     vec2 chop=vn(vW.xz*2.9+vec2(t*1.75,-t*1.85)).yz;
     vec2 ripple=wave+vec2(spk-.5,dot(g,view)*.21)+chop*.51;
     float nearest=500.;
@@ -434,28 +857,53 @@ ${walk}
     }
     shine*=(1.-S(180.,400.,radius))*(1.-S(1000.,1800.,dm));
   }`;
-  // The Banpo shore bows past the coarse river edge. Add a single fan
-  // triangle under the dry bank, sharing the two original shore vertices.
-  const segment=spine.findIndex((p,i)=>p[1]<=island.lon && spine[i+1]?.[1]>island.lon);
-  assert.ok(segment>=0);
-  const bank=[2*segment,+centre[0],+centre[1]+180];
+  const atPier=i=>'abs(o.x-('+number(packed[i][2])+'))<1.';
+  // The bridge mesh offsets each pier from its chord at the pier station.
+  const offsets=[5,8,9,23].map(i=>{
+    const points=bends[i];
+    const pieces=points.slice(1).map(([b,q],j)=>{
+      const [a,p]=points[j];
+      return '('+number(q-p)+')*C((centre-('+number(a)+'))/'+number(b-a)+')';
+    });
+    return 'if('+atPier(i)+')lateral-=('+number(points[0][1])+'+'+pieces.join('+')+');';
+  });
+  // Even runs of the stations in han-parts.js, a metre of rounding allowed.
+  const pierRuns=packed.flatMap((row,i)=>{
+    if([1,6,10,20,11,13,18].includes(i))return [];
+    const at=pierStations(i,{sa:row[11],sb:row[12]}).filter(s=>s>row[6]-40&&s<row[7]+60), runs=[];
+    for(let k=0;k<at.length;){
+      const d=at.length>k+1?at[k+1]-at[k]:88; let n=1;
+      while(k+n<at.length&&Math.abs(at[k]+n*d-at[k+n])<1)n++;
+      runs.push('c='+number(at[k])+'+'+number(d)+'*clamp(floor((station-('+number(at[k])+'))/'+number(d)+'+.5),0.,'+(n-1)+'.);q=abs(station-c);if(q<across){across=q;centre=c;}'); k+=n;
+    }
+    return ['if('+atPier(i)+'){'+runs.join(' ')+'}'];
+  }).join('\n      ');
+  const deck=bridge.replace('PIER_OFFSETS',offsets.join('\n        ')).replace('SKIP_PIERS',[11,13,18].map(atPier).join('||'))
+                    .replace('PIER_RUNS',pierRuns);
   const {sections,shore,split}=bankLighting(spine,origin,mapRoads);
   const table=sections.map(row=>'vec4('+row.map(number).join(',')+')').join(',');
   const v=vertex.replaceAll('BANK_N',sections.length).replace('BANK_AXES',table);
   assert.ok(split>=5 && shore.length-split>=5);
   const rows=shore.flatMap(([[x,,z],[u,,v]])=>[x,z,u,v]);
   const surface=common.replaceAll('ROWS_SPLIT',split).replaceAll('ROWS_COUNT',shore.length);
-  return {bank,shore,rows,v, f:surface+city+bridge.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')').replace('SEONGSAN_X','('+number(seongsan)+')'), beam:[beamVertex,beamFragment]};
+  return {concrete,lattice,shore,rows,v, f:surface+city+deck.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')').replace('SEONGSAN_X','('+number(seongsan)+')'), beam:[beamVertex,beamFragment]};
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
   const url=new URL('../../public/data/streamer-shaders.json',import.meta.url);
-  const source=readFileSync(url,'utf8'), row=JSON.parse(source).hanWater;
+  const source=readFileSync(url,'utf8'), {hanWater:row,lake}=JSON.parse(source);
+  const fragment=lakeRipples(lake[1]);
+  const lakeVertex=lake[0].replace('void main(){vec4 w=', 'varying vec2 lakeBed;void main(){lakeBed=uv;vec4 w=');
   const fresh=hanWater();
+  const rowText=JSON.stringify(row);
+  delete row.bank; // the ribbon itself now reaches under the shore
   if (process.argv.includes('--write')) {
-    const patched=source.replace(JSON.stringify(row),()=>JSON.stringify({...row,...fresh}));
+    const patched=source.replace(JSON.stringify(lake[0]),()=>JSON.stringify(lakeVertex)).replace(JSON.stringify(lake[1]),()=>JSON.stringify(fragment))
+      .replace(rowText,()=>JSON.stringify({...row,...fresh}));
     assert.deepEqual(JSON.parse(patched).hanWater,{...row,...fresh});
     writeFileSync(url,patched);
   } else {
+    assert.equal(lake[0],lakeVertex);
+    assert.equal(lake[1],fragment);
     for (const key of Object.keys(fresh)) assert.deepEqual(row[key],fresh[key]);
   }
 }

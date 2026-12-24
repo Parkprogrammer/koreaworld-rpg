@@ -1,13 +1,10 @@
 // Offline only. Keep PC files and even the variant lookup out of the web build.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getBounds, NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const hash = data => createHash('sha256').update(data).digest('hex');
 export const tiers = ['base', 'detail', 'ultra'];
 
@@ -22,8 +19,12 @@ function* models(dir) {
 
 // The first importer supports static props only. Never replace gameplay bounds,
 // sockets, placement, collision or behavior with values from an art pack.
-export async function inspect(bytes) {
-  const doc = await io.readBinary(bytes);
+export async function inspect(bytes, id) {
+  // Editors can restore a layout and select validated models offline with
+  // stock Node. Load the authoring dependencies only to inspect new geometry.
+  const { getBounds } = await import('@gltf-transform/core');
+  const { readModel } = await import('./gltf.mjs');
+  const doc = await readModel(bytes, id);
   const r = doc.getRoot(), scenes = r.listScenes();
   if (scenes.length !== 1 || r.listSkins().length || r.listAnimations().length || r.listCameras().length)
     throw Error('expected a single static scene');
@@ -63,8 +64,8 @@ export async function catalog(base = join(root, 'public'), packs = join(root, 'o
         if (![rule?.license, rule?.credit].every(s => typeof s === 'string' && s.trim()) ||
             rule.baseSha256 !== asset.base.sha256) throw Error('unregistered or stale variant');
         const bytes = readFileSync(path);
-        const detail = await inspect(bytes);
-        const source = await inspect(readFileSync(join(base, id + '.glb')));
+        const detail = await inspect(bytes, id);
+        const source = await inspect(readFileSync(join(base, id + '.glb')),id);
         if (source.bounds.some((v, i) => Math.abs(v - detail.bounds[i]) > .002)) throw Error('bounds or pivot differ by more than 2 mm');
         asset[tier] = { file: 'out/pc/' + tier + '/' + id + '.glb', sha256: hash(bytes), ...detail,
           license: rule.license, credit: rule.credit };
@@ -92,7 +93,7 @@ export function resolveAsset(asset, tier, read = file => readFileSync(join(root,
   throw Error('missing or corrupt base and no usable variant');
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const data = await catalog();
   mkdirSync(join(root, 'out/pc'), { recursive: true });
   writeFileSync(join(root, 'out/pc/catalog.json'), JSON.stringify(data, null, 2) + '\n');

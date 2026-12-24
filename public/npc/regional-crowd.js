@@ -1,4 +1,5 @@
 import { busInService } from './bus-seat.js';
+import { climbIn, doorPoint, onBus, stepUp } from '../traffic-ext/bus-doors.js';
 export { createBusSeats } from './bus-seat.js';
 import { treePeak } from '../lib/tree-season.js';
 import { lunarPhase, isBuddhaDay, holyDay } from '../lib/kr-holidays.js';
@@ -282,6 +283,15 @@ const spotW = (s, x, z) => { const d = Math.hypot(s.x - x, s.z - z); return d <=
 // 세종 1.34. 시도 평균이라 도시와 시골 차이는 없다(단순화). 시도는 게임의 국토 스트리머(__game.manifest.origin, streamer.korea.detectRegion), 모르면 1
 export const WALK_SHARE = { 서울: 33.99, 부산: 32.44, 대구: 34.60, 인천: 29.90, 광주: 31.33, 대전: 32.69, 울산: 31.71, 세종: 42.22, 경기: 26.81, 강원: 31.38, 충북: 32.08, 충남: 31.89, 전북: 33.88, 전남: 34.70, 경북: 31.96, 경남: 34.49, 제주: 18.16 };
 export const WALK_NAT = 31.41;
+// 주간인구지수(주간인구 / 상주인구 x 100, 2025 인구주택총조사 표본 표 29): 경기, 인천, 세종처럼 밖으로 일하러 나가는 곳은 평일 낮 거리가 덜 차고
+//   충남, 경북, 울산처럼 들어오는 곳은 더 찬다. 평일 DAY_POP_H 시(가장자리 1시간은 반쯤)에만 거리 사람에 곱한다 (시도 평균, 모형 추정)
+export const DAY_POP = { 서울: 111.3, 부산: 99.5, 대구: 96.7, 인천: 93.4, 광주: 97.2, 대전: 99.3, 울산: 102.3, 세종: 92.5, 경기: 93.2, 강원: 100.7, 충북: 102.3, 충남: 103.3, 전북: 100.1, 전남: 102.2, 경북: 103.4, 경남: 99.5, 제주: 100.0 };
+export const DAY_POP_H = [9, 18];
+export const dayPopK = (sido, h, we) => {
+  const v = DAY_POP[sido]; if (!v || we || !Number.isFinite(h)) return 1;
+  const hh = ((h % 24) + 24) % 24, [a, b] = DAY_POP_H, w = hh >= a && hh < b ? 1 : hh >= a - 1 && hh < a ? hh - (a - 1) : hh >= b && hh < b + 1 ? b + 1 - hh : 0;
+  return 1 + (v / 100 - 1) * w;
+};
 export const walkK = sido => (WALK_SHARE[sido] ? Math.min(1.4, Math.max(0.55, WALK_SHARE[sido] / WALK_NAT)) : 1);
 const sidoXZ = (x, z) => { const g = globalThis.__game, O = g?.manifest?.origin; return O ? g.streamer?.korea?.detectRegion?.(O.lat - z / O.kz, O.lon + x / O.kx)?.sido ?? null : null; };
 
@@ -310,7 +320,8 @@ export function createRegionalCrowd(data, toXZ) {
   const hours = data?.hours || [8, 16];
   // 시도 걷기 몫: 1 km 칸마다 한 번 (sido(x, z)는 시험용, 없으면 게임의 국토 스트리머)
   const wkC = new Map(), sidoAt = data?.sido || sidoXZ;
-  const wkAt = (x, z) => { const k = Math.floor(x / 1000) + ',' + Math.floor(z / 1000); let v = wkC.get(k); if (v === undefined) { if (wkC.size > 4096) wkC.clear(); const sd = sidoAt(x, z); v = sd ? walkK(sd) : 1; if (sd) wkC.set(k, v); } return v; };
+  const wkAt = (x, z) => { const k = Math.floor(x / 1000) + ',' + Math.floor(z / 1000); let v = wkC.get(k); if (v === undefined) { if (wkC.size > 4096) { wkC.clear(); sdC.clear(); } const sd = sidoAt(x, z); v = sd ? walkK(sd) : 1; if (sd) { wkC.set(k, v); sdC.set(k, sd); } } return v; };
+  const sdC = new Map(), sdAt = (x, z) => { wkAt(x, z); return sdC.get(Math.floor(x / 1000) + ',' + Math.floor(z / 1000)) ?? null; }; /* 같은 칸의 시도 이름 */
   // f: multiplier on the regional walking crowd; cap(base): people allowed in view; market: the open market in reach, if any
   // wd: weekday (0 Sunday .. 6 Saturday) for the weekend curve, the night lift and the terminal peaks; npc.js passes the real one
   // (nightlife.js weekday()), callers without it get a weekday with no night lift
@@ -331,7 +342,7 @@ export function createRegionalCrowd(data, toXZ) {
     // [BLDG-B] a pedestrian shopping street with its shops open (PED_WALKS), or a Friday or Saturday night out on it (nightlife.js:
     //   the night crowd must not drop below the 19 h street crowd when the shops shut at 22 h; tests/regional-night-crowd.mjs)
     const ps = (hh >= PED_OPEN && hh < PED_CLOSE) || ((wd === 5 || wd === 6) && n.w > 0) ? pw.find(q => Math.hypot(q.x - x, q.z - z) < q.r) || null : null;
-    const f = wkAt(x, z) * p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1) * (tq ? TEMPLE_HOL : 1) * cq;
+    const f = wkAt(x, z) * dayPopK(sdAt(x, z), h, we) * p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1) * (tq ? TEMPLE_HOL : 1) * cq;
     // more people in view where the place lifts the street above its peak (busy downtown weekends, student streets, the Friday and
     // Saturday nights out), up to PLACE_CAP more
     const extra = base => Math.round(base * PLACE_CAP * Math.min(1, Math.max(0, p - 1)));
@@ -393,7 +404,7 @@ export function createRegionalCap(fetchBuf, onCells) {
 // a borrowed citizen keeps its own state in a._rb (bus riders and metro flow); restoreRb puts it back exactly
 // (its walk chain too: a homeward walker, below, walks a way of its own)
 const saveRb = a => { a._rb ||= { x: a.x, z: a.z, y: a.y, pts: a.pts, vi: a.vi, d: a.d, wt: a.wt, yaw: a.yaw, ab: a.ab | 0, ch: a.ch, pCh: a.pCh, zone: a.zone, g: a._g }; };
-const restoreRb = a => { const r = a._rb; if (!r) return; Object.assign(a, { x: r.x, z: r.z, y: r.y, pts: r.pts, vi: r.vi, d: r.d, wt: r.wt, yaw: r.yaw, ab: r.ab, st: 0, _tv: -1, ch: r.ch, pCh: r.pCh, zone: r.zone, _g: r.g }); a._rb = null; a._rd = 0; };
+const restoreRb = a => { const r = a._rb; if (a.buskLift) a.buskLift = 0; if (!r) return; Object.assign(a, { x: r.x, z: r.z, y: r.y, pts: r.pts, vi: r.vi, d: r.d, wt: r.wt, yaw: r.yaw, ab: r.ab, st: 0, _tv: -1, ch: r.ch, pCh: r.pCh, zone: r.zone, _g: r.g }); a._rb = null; a._rd = 0; };
 
 // [BLDG-B] The walk home in the evening (estimated: no regional trip data). People who come up from a metro exit or step off a regional
 // bus (createMetroFlow, createBusRiders below) walk 12 to 25 m and are hidden at the end. Now a share of them by hour, HOME_SHARE
@@ -729,7 +740,8 @@ function homeward(stats) {
 // A flow handed an empty list is leaving the area. It must release
 // everyone, even when the other flow already has a full roster.
 const noCrowd = new Set();
-const idle = q => !q.ab && !q.ch?.sky && !q.st && !q._rd && !(q.wt > 0);
+// _own: somebody street-scenes.js keeps walking, so that not everybody near the player stands in a queue
+const idle = q => !q._own && !q.ab && !q.ch?.sky && !q.st && !q._rd && !(q.wt > 0);
 // A turn of the camera should not move the passer-by at your shoulder
 // to a distant exit. Protect a short walking radius (estimated metres)
 // when casting a background passenger, never on a real boarding or return.
@@ -842,6 +854,8 @@ export function createBusRiders(opt = {}) {
     return riders;
   }
   function close(ag, c, now, live) {
+    // 문이 닫힐 때 이미 발판에 오른 사람은 탄 것이다. 차 안에 남겨 두면 버스가 영영 출발하지 못한다
+    for (const a of c.board) if (a._rd === 1 && !a.ab && a.st?.in && live.has(a)) { a.buskLift = 0; board(ag, a, now); c.nb++; stats.board++; api.onBoard?.(ag, a.npc); }
     for (const a of c.board) if (a._rd === 1) {
       if (!live.has(a) || a.ab) restore(a);
       else { a.st = 0; a.wt = a._rb ? a._rb.wt : 0; a._rb = null; a._rd = 0; }
@@ -854,10 +868,23 @@ export function createBusRiders(opt = {}) {
     if (stats.perCall.length > 200) stats.perCall.shift();
     calls.delete(ag);
   }
+  // 버스가 들어오거나 떠날 때 연석 끝에 선 사람은 한 걸음 물러선다. 서로 밀려 차체 자리까지 나온 사람 때문에 버스가 서 버렸다
+  function stepBack(dt, agents, crowd, ctx) {
+    for (const ag of agents) {
+      const m = ag.motion, e = ag.edge;
+      if (!ag.isBus || !ag.active || !e || !e.kr !== !!opt.seoul || !(e.stopS > 0) || Math.abs(e.stopS - m[0]) > 14 || Math.hypot(m[4] - ctx.px, m[6] - ctx.pz) > RIDE_NEAR) continue;
+      for (const a of crowd || []) {
+        if (a.ab || a._rd === 1 || a._rd === 2 || a._rd === 11 || !(a.wt > 0) || Math.abs(a.x - m[4]) > 20 || Math.abs(a.z - m[6]) > 20) continue;
+        const [lat, along] = onBus(ag, a.x, a.z), k = Math.min(1.99 - lat, .9 * dt);
+        if (lat > -.4 && k > 0 && along > -7 && along < 18) { a.x -= m[8] * k; a.z += m[7] * k; }
+      }
+    }
+  }
   function frame(dt, now, agents, crowd, ctx0) {
     if (agents.length === 0 && !calls.size && !pool.length && !walkers.length && !hw.L.length && !hw.Q.length) return;
     const ctx = withEnv(ctx0, api.env);
     const live = roster(crowd, api.env);
+    stepBack(dt, agents, crowd, ctx);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
     // a borrowed citizen the npc manager dropped gets its own state back now (it is not drawn; if it comes back it is as it was)
     for (const L of [pool, walkers, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restore(L[i].a); L.splice(i, 1); }
@@ -879,8 +906,8 @@ export function createBusRiders(opt = {}) {
       const m = ag.motion, dw = ag.isBus && busInService(ag, ag.spawnN) && ag.edge && !ag.edge.kr === !!opt.seoul && m[2] > 0 && ag._dw > 0 && (calls.has(ag) || Math.hypot(m[4] - ctx.px, m[6] - ctx.pz) < RIDE_NEAR);
       let c = calls.get(ag);
       if (dw && !c) {
-        const fx = m[7], fz = m[8], rx = -fz, rz = fx, fo = ag.len * 0.36, ro = -ag.len * 0.04, out = 1.25 + RIDE_OUT, h = (Math.imul((ag.slot | 0) + 1, 0x9e3779b1) ^ Math.imul((ag.edge.id | 0) + stats.calls * 131 + 7, 0x85ebca6b)) >>> 0;
-        const door = [m[4] + fx * fo + rx * out, m[6] + fz * fo + rz * out], rear = [m[4] + fx * ro + rx * (1.25 + 0.3), m[6] + fz * ro + rz * (1.25 + 0.3)];
+        const fx = m[7], fz = m[8], rx = -fz, rz = fx, h = (Math.imul((ag.slot | 0) + 1, 0x9e3779b1) ^ Math.imul((ag.edge.id | 0) + stats.calls * 131 + 7, 0x85ebca6b)) >>> 0;
+        const door = doorPoint(ag, 0, 1.25 + RIDE_OUT), rear = doorPoint(ag, 1, 1.25 + .3), aisle = doorPoint(ag, 1, .75);
         c = { t0: now, spawn: ag.spawnN, door: ag.doorAt, board: [], alight: [], nb: 0, na: 0, near: 0, q: 0, qd: -1 };
         // boarders: idle citizens near the front door, queue first, then nearest
         const near = (crowd || []).filter(a => !a.ab && !a.ch?.sky && !a.st && !(a.wt > 99 && a.activity !== 'commute_transit') && !a._rd && Math.hypot(a.x - door[0], a.z - door[1]) < RIDE_R)
@@ -894,7 +921,7 @@ export function createBusRiders(opt = {}) {
         }
         // the driver waits for the boarders: walk to the door (RIDE_WALK m/s, estimated) and about BOARD_S each to tap and step in
         //   (성명언 외 2014, 대한교통학회지 32(2): 9.75 s for 3.78 boarders a group); at most RIDE_HOLD s at a stop. The door clock (_dw) moves with it
-        if (c.board.length) { const far = Math.max(...c.board.map(a => Math.hypot(a.x - door[0], a.z - door[1]))), want = Math.min(RIDE_HOLD, far / RIDE_WALK + BOARD_S * c.board.length + 1); if (want > m[2]) { ag._dw += want - m[2]; m[2] = want; c.hold = want; } }
+        if (c.board.length) { const far = Math.max(...c.board.map(a => Math.hypot(a.x - door[0], a.z - door[1]))), want = Math.min(RIDE_HOLD, far / RIDE_WALK + BOARD_S * c.board.length + 1.8); if (want > m[2]) { ag._dw += want - m[2]; m[2] = want; c.hold = want; } }
         // Background demand is 0 to 3, on top of which a group can all reach their stop.
         // in the evening (homeShare) 1 to 3 riders step off, else 0 to 3
         const na = homeShare(ctx.h) > 0.4 ? 1 + (h >>> 11) % 3 : (h >>> 11) % 4;
@@ -910,7 +937,7 @@ export function createBusRiders(opt = {}) {
           const along = g ? (g.x - p1[0]) * fx + (g.z - p1[1]) * fz : (h >>> 19) & 1 ? 25 : -25;
           const step = (along < 0 ? -1 : 1) * Math.min(25, Math.max(3, Math.abs(along)));
           const p2 = [p1[0] + fx * step, p1[1] + fz * step];
-          c.alight.push({ a, passenger, at: now + 1 + 1.4 * k, pts: [rear[0], rear[1], p1[0], p1[1], p2[0], p2[1]] });
+          c.alight.push({ a, passenger, at: now + 1 + 1.4 * k, pts: [...aisle, p1[0], p1[1], p2[0], p2[1]] });
         }
         // Front and rear doors operate in parallel. Give the last due
         // passenger time to step down even when nobody boards.
@@ -926,12 +953,13 @@ export function createBusRiders(opt = {}) {
       for (const r of c.alight) if (dw && !r.on && now >= r.at) {
         const a = r.a; r.on = true; c.na++; stats.alight++;
         api.onAlight?.(ag, a.npc);
-        Object.assign(a, { x: r.pts[0], z: r.pts[1], y: null, pts: r.pts, vi: 1, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, yaw: Math.atan2(r.pts[2] - r.pts[0], r.pts[3] - r.pts[1]) });
+        Object.assign(a, { x: r.pts[0], z: r.pts[1], y: null, pts: r.pts, vi: 1, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, buskLift: stepUp(.75), yaw: Math.atan2(r.pts[2] - r.pts[0], r.pts[3] - r.pts[1]) });
         // Up to 25 m along the pavement; some walk home instead (homeward above: the way from the pavement point 2.2 m out of the door)
         const goal = r.passenger?.goal;
-        walkers.push({ a, t:now, end:[r.pts[4], r.pts[5]], goal });
+        walkers.push({ a, t:now, end:[r.pts[4], r.pts[5]], goal, bus:ag });
         if (!goal || goal.home) hw.want(a, ctx, (Math.imul(stats.alight, 2654435761) ^ Math.imul(Math.round(r.pts[2] * 4), 0x85ebca6b)) >>> 0, r.pts[2], r.pts[3], goal);
       }
+      for (const a of c.board) if (a._rd === 1) climbIn(a, ag);
       for (const a of c.board) if (a._rd === 1 && a.ab) {
         board(ag,a,now); c.nb++; stats.board++;
         api.onBoard?.(ag, a.npc);
@@ -941,6 +969,7 @@ export function createBusRiders(opt = {}) {
     hw.frame(now, ctx, pool, walkers);
     for (let i = walkers.length - 1; i >= 0; i--) {
       const w = walkers[i], a = w.a;
+      if (w.bus) { a.buskLift = stepUp(onBus(w.bus, a.x, a.z)[0]); if (!a.buskLift) w.bus = null; } // 뒷문 발판을 내려선다
       if (now - w.t <= 40) {
         if (w.linked) continue;
         if (Math.hypot(a.x - w.end[0], a.z - w.end[1]) >= .8) {
@@ -1037,6 +1066,29 @@ export function metroPulse(m, now, h, wkEnd) {
   for (let s = 0; s < 2; s++) { const ph = ((hk >>> (s * 11)) & 2047) / 2048 * H, age = ((now + ph) % H + H) % H - PULSE.delay; if (age >= 0 && age < PULSE.span) f += pk * (1 - age / PULSE.span); }
   return PULSE.steady + (1 - PULSE.steady) * f / 2;
 }
+// Seoul stations by hour (public/data/seoul-metro-hours.json: Seoul Open Data OA-12252, card taps per station and hour, a month's daily
+// mean, lines 1 to 9). Each station keeps the people the model gives it over the day (the generic rate above x 24 hours, both ways),
+// but they come and go by the station's own hours and direction: at an office district such as Gangnam about 5 alight for 1 who
+// boards at 08:00 and the other way round at 18:00, at a home district such as Sillim the opposite. The source mixes weekdays and
+// weekends; on a weekend only the station's busy hours count, not the direction (estimated). Stations missing from the table
+// (other operators' lines) keep the generic rate. stationHourF(name, h, wkEnd, way) -> factor on the generic rate, way 0 up, 1 down.
+let MH = null;
+const mhDay = [0, 0];
+export function setMetroHours(st) { MH = st || null; mhDay[0] = mhDay[1] = 0; }
+function mhModelDay(wkEnd) { // the generic rate summed over the 24 hours, both ways, as the gates open (Seoul hours)
+  const i = wkEnd ? 1 : 0; if (mhDay[i]) return mhDay[i];
+  let t = 0; for (let k = 0; k < 24; k++) { const h = k + .5; t += metroUpRate(h, wkEnd) * metroOpen(h, 'up', SEOUL_METRO_LATE.up) + metroRate(h, wkEnd) * metroOpen(h, 'down', SEOUL_METRO_LATE.down); }
+  return (mhDay[i] = t);
+}
+const mhAt = (a, h) => { const x = (((h - .5) % 24) + 24) % 24, k = Math.floor(x), f = x - k; return a[k] * (1 - f) + a[(k + 1) % 24] * f; };
+export function stationHourF(name, h, wkEnd, way) {
+  const v = name && MH?.[name]; if (!v || !Number.isFinite(h)) return 1;
+  const tot = v._t ??= v[0].reduce((a, b) => a + b, 0) + v[1].reduce((a, b) => a + b, 0); if (!(tot > 0)) return 1;
+  const real = wkEnd ? (mhAt(v[0], h) + mhAt(v[1], h)) / 2 : mhAt(v[way ? 0 : 1], h), model = way ? metroRate(h, wkEnd) : metroUpRate(h, wkEnd);
+  if (!(model > 1e-6)) return 1;
+  return Math.min(4, mhModelDay(wkEnd) * real / tot / model);
+}
+
 // opt.rate(m, ctx) -> [up, down] people a minute for one entrance (station doors after a train, createStationFlow below); default metroRate
 export function createMetroFlow(opt = {}) {
   const acc = new Map(), pool = [], walkers = [], downs = [];
@@ -1056,7 +1108,7 @@ export function createMetroFlow(opt = {}) {
       const hk = (Math.imul(Math.round(m.x * 10), 0x9e3779b1) ^ Math.imul(Math.round(m.z * 10), 0x85ebca6b)) >>> 0;
       // start phases hashed from the place (reproducible), each way in [0, 1)
       const t = (acc.get(k) || [(hk & 1023) / 1024, ((hk >>> 10) & 1023) / 1024])
-        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU * (opt.pulse ? metroPulse(m, now, ctx.h, ctx.wkEnd) : 1)) * metroEvent(m) * (opt.k || 1)) * dt);
+        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU * (opt.pulse ? metroPulse(m, now, ctx.h, ctx.wkEnd) : 1)) * metroEvent(m) * (opt.k || 1) * (opt.real ? stationHourF(m.s, ctx.h, ctx.wkEnd, i) : 1)) * dt);
       // up: from 1.2 m inside the canopy (top of the stairs) out of the mouth, then 12 to 18 m along the pavement
       if (t[0] >= 1) {
         t[0] -= 1;
@@ -1243,7 +1295,41 @@ export const WAIT_NEAR = 140, WAIT_SH = 5, WAIT_MAX = 4, WAIT_PEAK = 4, WAIT_DOO
 // roughly 400 a day, 25 to 40 an hour at the commute peaks; with several routes calling every few minutes about 3 to 6 people wait
 // at once, more at the trunk stops. WAIT_SEOUL: [peak, cap]; estimated
 export const WAIT_SEOUL = [6, 7];
+// 시도 버스 통근 몫(2025 인구주택총조사 표본 표 27: 시내버스 + 시외버스 + 통근통학차량 + 복합수단 %, 전국 20.8): 지방 정류장에 서는 사람(WAIT_PEAK)에
+//   이 비를 곱한다(.5~1.3). 전남, 경북처럼 차로 다니는 곳은 정류장이 덜 붐빈다 (시도 평균, 추정)
+export const BUS_RIDE = { 서울: 26.3, 부산: 26.1, 대구: 19.0, 인천: 21.2, 광주: 20.6, 대전: 20.2, 울산: 18.9, 세종: 14.8, 경기: 23.3, 강원: 11.1, 충북: 14.1, 충남: 15.0, 전북: 13.7, 전남: 13.3, 경북: 12.5, 경남: 16.7, 제주: 17.2 };
+export const BUS_RIDE_NAT = 20.8;
+export const busRideK = sido => (BUS_RIDE[sido] ? Math.min(1.3, Math.max(.5, BUS_RIDE[sido] / BUS_RIDE_NAT)) : 1);
 export const waitTarget = (h, hk, we = false, ev = 1, pk = WAIT_PEAK, mx = WAIT_MAX) => Math.min(mx, Math.floor(pk * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
+// Seoul stops by their own boardings (public/data/seoul-bus-stop-hours.json: Seoul Open Data OA-12913 card taps per stop and hour,
+// OA-15067 stop positions; a month's daily mean, all routes at the stop). A shelter takes the stop within BS_NEAR m and the waiting
+// line follows it: the model's line (WAIT_SEOUL x the walking curve) x this stop's boardings at the hour over the average stop's
+// (the stop's day x its typical-day shape), so a trunk stop on Gangnam-daero fills and a side-street stop stays short, and an
+// office stop is busy at 18:00 while a stop in a housing estate is busy at 07:00. At most BS_MAX times the model, at least none; a
+// shelter with no stop near keeps the model. The month mixes weekdays and weekends (estimated).
+export const BS_NEAR = 30, BS_MAX = 2.5;
+let BS = null;
+export function setBusStopHours(j) {
+  BS = null; if (!j?.s || !Array.isArray(j.mean) || !Array.isArray(j.shapes)) return;
+  const b = typeof atob === 'function' ? Uint8Array.from(atob(j.s), c => c.charCodeAt(0)) : new Uint8Array(Buffer.from(j.s, 'base64'));
+  const n = Math.floor(b.length / 7), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), X = new Float32Array(n), Z = new Float32Array(n), T = new Uint16Array(n), L = new Uint8Array(n), G = new Map();
+  for (let i = 0; i < n; i++) { X[i] = dv.getInt16(i * 7, true) * 2; Z[i] = dv.getInt16(i * 7 + 2, true) * 2; T[i] = dv.getUint16(i * 7 + 4, true); L[i] = dv.getUint8(i * 7 + 6); const k = Math.floor(X[i] / 64) + ',' + Math.floor(Z[i] / 64); (G.get(k) || G.set(k, []).get(k)).push(i); }
+  BS = { X, Z, T, L, G, mean: j.mean, shapes: j.shapes };
+}
+// the stop a shelter at (x, z) stands for: index or -1
+export function busStopAt(x, z) {
+  if (!BS) return -1; let best = -1, bd = BS_NEAR * BS_NEAR; const gx = Math.floor(x / 64), gz = Math.floor(z / 64);
+  for (let a = gx - 1; a <= gx + 1; a++) for (let c = gz - 1; c <= gz + 1; c++) for (const i of BS.G.get(a + ',' + c) || []) { const d = (BS.X[i] - x) ** 2 + (BS.Z[i] - z) ** 2; if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+// this stop's boardings at hour h over the average stop's (1 with no stop or no table)
+export function busStopF(i, h) {
+  if (!BS || !(i >= 0) || !Number.isFinite(h)) return 1;
+  const x = (((h - .5) % 24) + 24) % 24, k = Math.floor(x), f = x - k, sh = BS.shapes[BS.L[i]], m = BS.mean[k] * (1 - f) + BS.mean[(k + 1) % 24] * f;
+  if (!sh || !(m > .05)) return 1;
+  const v = BS.T[i] * (sh[k] * (1 - f) + sh[(k + 1) % 24] * f) / 1000;
+  return Math.min(BS_MAX, v / m);
+}
 export function createShelterWait(riders, opt = {}) {
   const S = new Map(), pool = [], walkers = [], calls = new Map();
   const stats = { shelters: 0, joined: 0, boarded: 0, gaveUp: 0, maxWait: 0, calls: 0, perCall: [] };
@@ -1253,7 +1339,7 @@ export function createShelterWait(riders, opt = {}) {
   function close(ag, c) {
     if (c.q) {
       for (const a of c.q.line) if (a._rd === 11 && a._bus === ag) {
-        a._rd = 10; a._bus = null; a.ab = 0;
+        a._rd = 10; a._bus = null; a.ab = a.buskLift = 0;
       }
       stats.perCall.push([c.n, c.w, c.d, c.s, c.dw]);
       if (stats.perCall.length > 200) stats.perCall.shift();
@@ -1280,16 +1366,18 @@ export function createShelterWait(riders, opt = {}) {
         // stand spots: along the shelter (or around the pole, 2.3 m back along the road, 0.9 m toward it), on the pavement if one is
         const base = s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, 0.3], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]].concat(opt.seoul ? [[-3.8, -0.6], [3.8, -0.6], [-1.6, -1.1], [1.6, -1.1]] : []); // Seoul: past the ends and toward the kerb when it fills
         const slots = base.map(([u, v]) => { for (const dv of [0, 0.5, -0.5]) { const x = s.x + ux * u + nx * (v + dv), z = s.z + uz * u + nz * (v + dv); if (!ctx.ok || ctx.ok(x, z)) return [x, z]; } return [s.x + ux * u + nx * v, s.z + uz * u + nz * v]; });
-        S.set(k, { x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, yaw: Math.atan2(-nx, -nz) });
+        S.set(k, { md: s.md, x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, bs: null, yaw: Math.atan2(-nx, -nz), bk: opt.seoul ? 1 : busRideK((opt.sido || sidoXZ)(s.x, s.z)) });
       }
       for (const [k, q] of S) if (!keep.has(k) && (ctx.unseen(q.x, q.z) || Math.hypot(q.x - ctx.px, q.z - ctx.pz) > 260)) { for (const a of q.line) release(a); q.line.length = 0; S.delete(k); }
       stats.shelters = keep.size;
     }
     for (const q of S.values()) {
-      const want = opt.seoul ? waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_SEOUL[0], WAIT_SEOUL[1]) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z));
+      const bi = opt.seoul && BS ? (q.bs ??= busStopAt(q.x, q.z)) : -1;
+      const want = opt.seoul ? (bi >= 0 ? Math.min(WAIT_SEOUL[1], Math.floor(WAIT_SEOUL[0] * pedDensity(h, !!ctx.we) * evCrowd(q.x, q.z) * busStopF(bi, h) + ((q.hk >>> 5) % 10) / 10)) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_SEOUL[0], WAIT_SEOUL[1])) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_PEAK * (q.bk ?? 1));
       if ((q.t -= dt) <= 0 && q.line.length < want) {
         q.t = 5 + (q.hk + stats.joined) % 5;
-        let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - q.x, v.z - q.z) < 35).sort((u, v) => Math.hypot(u.x - q.x, u.z - q.z) - Math.hypot(v.x - q.x, v.z - q.z))[0];
+        // nobody is called over from the pavement to a median stop: they would walk through the traffic
+        let a = q.md ? null : (crowd || []).filter(v => idle(v) && Math.hypot(v.x - q.x, v.z - q.z) < 35).sort((u, v) => Math.hypot(u.x - q.x, u.z - q.z) - Math.hypot(v.x - q.x, v.z - q.z))[0];
         const sd = (q.hk + stats.joined) & 1 ? 1 : -1, sx = q.x + q.ux * 18 * sd + q.nx * 0.2, sz = q.z + q.uz * 18 * sd + q.nz * 0.2;
         if (!a && ctx.unseen(sx, sz)) {
           a = pool.shift()?.a || backgroundWalker(crowd, ctx);
@@ -1307,7 +1395,7 @@ export function createShelterWait(riders, opt = {}) {
       let c = calls.get(ag);
       if (!dw) { if (c) close(ag,c); continue; }
       if (!c) {
-        const fx = m[7], fz = m[8], rx = -fz, rz = fx, door = [m[4] + fx * ag.len * 0.36 + rx * 1.95, m[6] + fz * ag.len * 0.36 + rz * 1.95];
+        const fx = m[7], fz = m[8], rx = -fz, rz = fx, door = doorPoint(ag, 0, 1.95);
         let q = null, qd = WAIT_DOOR;
         for (const s of S.values()) { const d = Math.hypot(s.x - door[0], s.z - door[1]); if (d < qd) { qd = d; q = s; } }
         c = { q, door, spawn:ag.spawnN, at:ag.doorAt, yaw: Math.atan2(-rx, -rz), t: 0.6, n: 0, s: 0, h: 0, w: q ? q.line.length : 0, d: Math.round(qd), dw: Math.round(m[2]) };
@@ -1323,6 +1411,7 @@ export function createShelterWait(riders, opt = {}) {
         for (let i = q.line.length - 1; i >= 0; i--) {
           const a = q.line[i];
           if (a._rd !== 11 || a._bus !== ag) continue;
+          climbIn(a, ag);
           if (!a.ab) { walking++; continue; }
           q.line.splice(i, 1); a._bus = null; c.n++; stats.boarded++;
           if (riders) riders.board(ag,a,now);

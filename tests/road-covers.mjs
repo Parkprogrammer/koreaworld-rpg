@@ -5,13 +5,12 @@
 // Run: node tests/road-covers.mjs
 import assert from 'node:assert/strict';
 globalThis.location = { search: '' };
-const { coverSpots, KIND } = await import('../public/props-ext/road-covers.js');
+const { coverSpots, KIND, bollardLine, BOLLARD_SHARE } = await import('../public/props-ext/road-covers.js');
 
-let gr = 0, mh = 0, vt = 0, cs = 0, csx = 0;
+let gr = 0, mh = 0, vt = 0;
 for (let seed = 0; seed < 300; seed++) {
   const w = { c: 3, w: 10, pts: [[0, 0], [500, 0]] };
   for (const [x, z, yaw, k, l] of coverSpots(w, seed)) {
-    if (k === 6) { cs++; if (Math.abs(Math.sin(yaw)) > .5) csx++; assert.ok(Math.abs(z) <= 5 && x - l / 2 >= 0 && x + l / 2 <= 500, 'crack seal inside'); continue; }
     assert.ok(x >= 5 && x <= 495, 'away from the ends ' + x);
     assert.ok(Math.abs(yaw) < 1e-9 || Math.abs(Math.abs(yaw) - Math.PI) < 1e-9 || Math.abs(yaw) < 1e-6, 'along the road');
     if (k === 1) { gr++; assert.ok(Math.abs(Math.abs(z) - (5 - .34)) < 1e-6, 'grate against the kerb ' + z); }
@@ -25,18 +24,10 @@ for (let seed = 0; seed < 300; seed++) {
 assert.ok(gr / 300 > 30 && gr / 300 < 40, 'grates per 500 m ' + (gr / 300).toFixed(1));
 assert.ok((mh + vt) / 300 > 9 && (mh + vt) / 300 < 12.5, 'covers per 500 m ' + ((mh + vt) / 300).toFixed(1));
 assert.ok(vt / (mh + vt) > .18 && vt / (mh + vt) < .32, 'vault share');
-assert.equal(KIND.length, 7);
-// crack seals on main roads: about one per 30 m x 70 %, a third of them across the lane
-assert.ok(cs / 300 > 9 && cs / 300 < 14, 'crack seals per 500 m ' + cs / 300);
-assert.ok(csx / cs > .25 && csx / cs < .45, 'share across ' + csx / cs);
-// repair patches: c4/c5 ways only, about one per 35 m x 55 %, inside the carriageway
-{
-  let n = 0, bad = 0;
-  for (let k = 0; k < 200; k++) for (const q of coverSpots({ c: 5, w: 5, pts: [[0, 0], [350, 0]] }, k * 7919 + 3)) if (q[3] === 5) { n++; if (Math.abs(q[1]) + q[5] / 2 > 2.5 + 1e-6) bad++; }
-  assert.ok(n / 200 > 3.5 && n / 200 < 7, 'patches per 350 m alley ' + n / 200);
-  assert.equal(bad, 0, 'patch inside the road');
-  assert.equal(coverSpots({ c: 2, w: 12, pts: [[0, 0], [300, 0]] }, 5).filter(q => q[3] === 5).length, 0, 'no patches on arterials');
-}
+assert.equal(KIND.length, 5);
+// no square repair patches, and no tar lines lying on top of the snow: a road gets iron covers only
+for (const [c, w] of [[1, 20], [3, 10], [4, 6], [5, 5]]) for (let k = 0; k < 200; k++)
+  for (const q of coverSpots({ c, w, pts: [[0, 0], [350, 0]] }, k * 7919 + 3)) assert.ok(q[3] <= 2, 'iron covers only, class ' + c);
 // tactile paving: a straight crossing (axis +x, half length 5, zebra 3.6 wide) with pavement beyond |x| > 5.2
 {
   const { tactileEnd } = await import('../public/props-ext/road-covers.js');
@@ -49,10 +40,49 @@ assert.ok(csx / cs > .25 && csx / cs < .45, 'share across ' + csx / cs);
   assert.equal(tactileEnd(bar, 1, () => null), null, 'no pavement, no pad');
   assert.equal(tactileEnd(bar, 1, paved, () => false).length, 1, 'no guide strip into an obstacle');
 }
-// night ground fill (street realism round 20): covers take the same after-dark lift as the road, scaled by their own shade and never above it
+// night ground fill (street realism round 20): covers take the same after-dark lift as the road, scaled by their own shade
 {
   const src = (await import('node:fs')).readFileSync(new URL('../public/props-ext/road-covers.js', import.meta.url), 'utf8');
-  assert.ok(src.includes('totalEmissiveRadiance += uFill * min(c / .17, vec3(1.));'), 'covers get the ground fill');
+  assert.ok(src.includes('uFill * (min(c / .17, vec3(1.)) + vec3(3., 2.9, 2.2) * c)'), 'covers get the ground fill');
   assert.ok(src.includes('uFill.value.copy(sr.mats.road.emissive)'), 'fill follows the road material');
+}
+// lying snow: same amount as on the road, all of it behind one uniform test, and derivatives stay outside that branch
+{
+  const src = (await import('node:fs')).readFileSync(new URL('../public/props-ext/road-covers.js', import.meta.url), 'utf8');
+  assert.match(src, /uSnow\.value = groundSnow\.value/);
+  const branch = src.slice(src.indexOf('if (uSnow > .01) {'), src.indexOf('diffuseColor.rgb = c;'));
+  assert.ok(branch.length > 200 && !/fwidth|dFd/.test(branch), 'snow on covers, no derivative inside the branch');
+}
+{
+  const { groundSnow } = await import('../public/props-ext/road-covers.js'), at = w => { globalThis.__game = { weather: w }; const v = groundSnow.value; delete globalThis.__game; return v; };
+  assert.deepEqual([at({ snow: 1, lying: 0 }), at({ snow: 0, lying: .6 }), at({ snow: .3, snowCover: .5 }), at(undefined)], [0, .6, .5, 0], 'lying snow, not falling snow');
+}
+// bollards: about 55 % of crossing landings, on the kerb side of the warning pad, 1.5 m apart or closer, across the pad width
+{
+  let lines = 0;
+  for (let k = 0; k < 2000; k++) {
+    const L = bollardLine([10, 0, 0, 0, 3, .6, 3.6], k * 7919 + 1);
+    if (!L.length) continue;
+    lines++;
+    for (const [x, z] of L) { assert.ok(Math.abs(x - (10 - .35)) < 1e-6, 'kerb side of the pad ' + x); assert.ok(Math.abs(z) <= 1.8 + 1e-6); }
+    for (let i = 1; i < L.length; i++) assert.ok(Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]) <= 1.5 + 1e-6);
+  }
+  assert.ok(Math.abs(lines / 2000 - BOLLARD_SHARE) < .04, 'share ' + lines / 2000);
+}
+// after dark: humps, school zone markings and leaves take the light the road and its paint take (they were black)
+{
+  const fs = await import('node:fs');
+  for (const f of ['speed-humps', 'school-zone', 'fallen-leaves']) {
+    const s = fs.readFileSync(new URL(`../public/props-ext/${f}.js`, import.meta.url), 'utf8');
+    assert.ok(/uniforms\.uFill = groundFill/.test(s) && /totalEmissiveRadiance \+= /.test(s), f + ' has the night ground light');
+  }
+}
+// no cover under a speed hump: 3.6 m along the road, its full width across
+{
+  const { onHump } = await import('../public/props-ext/road-covers.js');
+  for (const a of [0, .7, Math.PI / 2, 3]) {
+    const s = Math.sin(a), c = Math.cos(a), at = (u, v) => onHump([[10, 0, 20, a, 5]], 10 + s * u + c * v, 20 + c * u - s * v);
+    assert.deepEqual([at(0, 0), at(2, 2.3), at(-2, -2.3), at(3, 0), at(0, 4)], [true, true, true, false, false], 'yaw ' + a);
+  }
 }
 console.log('road-covers: PASS', { grates: gr, manholes: mh, vaults: vt });

@@ -1,0 +1,423 @@
+// Lit tenant signs on the second to eighth floors: clinics, academies, salons and offices.
+//   Who: real tenants of the chunk (streamer.shopsAt) inside the building's own outline. Names are data.
+//   Which floor, colour and shape: estimates. The source lists no floor, so tenants fill the floors from the second one up.
+//   Where: the wall that already carries the building's street signs. A stack of boxes stands out from one end of the wall,
+//   wide names lie on the bands between floors, either as light boxes or as raised channel letters on a thin panel.
+//   Sizes keep to Seoul's sign rules (easylaw.go.kr, projecting and wall signs): a projecting box ends 1 m from the wall at most,
+//   all outer ends in one line, no longer than 3.5 m, 30 cm thick at most. Boards 80 cm high at most, single letters 45 cm.
+//   Share of channel letters, fading and pipes are estimates. Same material and glyphs as the shop signs, one draw call for all of them.
+import { createRays } from './ray-cells.js';
+import { shopWords, storeFronts } from './shop-words.js';
+import { glassWords } from './glass-words.js';
+
+const RANGE = 300, FLOOR = 3.6, GROUND = 4.2, TOP = 8, GAP = .3;
+const TENANT = /(의원|병원|한의원|치과|외과|내과|안과|피부과|산부인과|이비인후과|비뇨기과|소아과|소아청소년과|정신건강의학과|정형외과|신경외과|통증의학과|재활의학과|가정의학과|학원|교습소|어학원|스터디카페|헤어|미용실|에스테틱|네일|필라테스|요가|피트니스|헬스|센터|법무사|세무사|노무사|공인중개사|사무소|노래방|노래연습장|당구장|만화카페|PC방|피씨방)/;
+// Endings that Korean signs put on a line of their own.
+const KIND = /(소아청소년과의원|이비인후과의원|정신건강의학과의원|성형외과의원|정형외과의원|신경외과의원|산부인과의원|피부과의원|비뇨기과의원|통증의학과의원|재활의학과의원|가정의학과의원|치과의원|한의원|내과의원|외과의원|안과의원|소아청소년과|이비인후과|정신건강의학과|성형외과|정형외과|신경외과|산부인과|피부과|비뇨기과|통증의학과|재활의학과|가정의학과|치과|내과|안과|외과|의원|병원|어학원|학원|헤어|미용실|에스테틱|필라테스|센터|노래방|당구장|PC방|피씨방)$/;
+// Board, letters. Typical acrylic colours seen on Korean multi-tenant buildings.
+const COLORS = [['#f4f1e8', '#1b4f9c'], ['#1c5fb8', '#fbf8f2'], ['#f4f1e8', '#b8242a'], ['#1f7a4d', '#fbf8f2'], ['#c2352b', '#fbf8f2'], ['#f4f1e8', '#5a3b8c'], ['#f2c230', '#2a2320'], ['#e07a1f', '#fbf8f2'], ['#f4f1e8', '#1f6b4a'], ['#23303f', '#f6e7bd']];
+
+// Projecting box: gap to the wall, width, half its thickness. Wide names: board and single letters. Metres.
+export const SIDE = { gap: .16, w: .8, half: .125 }, BOARD_H = .8, LETTER = .45;
+export const isTenant = ([, , , cat, name]) => typeof name === 'string' && cat !== 6 && !/약국|동물|약방/.test(name) && TENANT.test(name);
+export const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h ^ (h >>> 13)) >>> 0; };
+
+// Two sign lines: the tenant's own name and what it is.
+export function lines(name) {
+  const text = name.replace(/\s+/g, ' ').trim(), kind = KIND.exec(text)?.[0], own = kind ? text.slice(0, -kind.length).trim() : text;
+  return kind && own ? [own, kind] : [text];
+}
+
+// Raised letters instead of a light box for a wide name. About half of them (estimate).
+export const isChannel = name => (hash(name) >>> 6) % 8 < 4;
+
+// Paint after some years of sun, 0 new to 1 oldest: colours turn pale, white turns yellowish. Takes and returns linear rgb.
+export function faded([r, g, b], age) {
+  const pale = Math.min(r, g, b) > .6, k = age * (pale ? .3 : .2), to = pale ? [.74, .66, .47] : [.46, .43, .38];
+  return [r, g, b].map((v, i) => v + (to[i] - v) * k);
+}
+
+export function inside(x, z, p) {
+  let hit = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) hit = !hit;
+  return hit;
+}
+
+// Metres to lift a board from y0 to y1 so that a ledge with its top at this height does not hide it. A coping at the roof is no reason to lift.
+export const clearOf = (top, y0, y1, roof) => { const lift = Math.max(0, top + .35 - y0); return y1 + lift <= roof - .8 ? lift : 0; };
+
+// The wall with the most street signs: start, direction along it (left to right seen from the street), outward, length.
+export function streetWall(b, signs) {
+  const p = b.pts, n = p.length;
+  let best = null, most = 0;
+  for (let i = 0; i < n; i += 2) {
+    const j = (i + 2) % n;
+    let ax = p[i], az = p[i + 1], bx = p[j], bz = p[j + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 6) continue;
+    let nx = (bz - az) / len, nz = (ax - bx) / len;
+    if (inside((ax + bx) / 2 + nx * .3, (az + bz) / 2 + nz * .3, p)) { nx = -nx; nz = -nz; }
+    let k = 0;
+    for (const s of signs) {
+      const u = (s[0] - ax) * (bx - ax) / len + (s[1] - az) * (bz - az) / len, d = (s[0] - ax) * nx + (s[1] - az) * nz;
+      if (s[5] * nx + s[6] * nz > .95 && u > -.5 && u < len + .5 && Math.abs(d) < 1.2) k++;
+    }
+    if (k * 100 + len <= most || !k) continue;
+    most = k * 100 + len;
+    if ((bx - ax) * nz - (bz - az) * nx < 0) [ax, az, bx, bz] = [bx, bz, ax, az];
+    best = { ax, az, rx: (bx - ax) / len, rz: (bz - az) / len, nx, nz, len };
+  }
+  return best;
+}
+
+// Signs of one building: { t, y, w, h, name, side } in metres. side: a box standing out from the wall.
+//   link: top of the box right below on the same stack, which shares its pipe.
+//   taken: [t0, t1, y0, y1] of signs already on the wall. y is the bottom edge, measured from base.
+//   open(t): false where a neighbour stands in front of the wall there.
+//   step, sill: storey height and ground level of the drawn facade, so that wide names centre on its floor lines and not on the windows.
+export function layout(wall, height, tenants, taken, open = () => true, step = 0, sill = 0) {
+  const top = Math.min(TOP, Math.floor((height - 1.2 - GROUND) / FLOOR) + 1), out = [];
+  if (top < 2) return out;
+  const free = (t0, t1, y0, y1) => !taken.some(o => t0 < o[1] + GAP && t1 > o[0] - GAP && y0 < o[3] + GAP && y1 > o[2] - GAP);
+  const add = (t, y, w, h, name, side) => {
+    const half = side ? .15 : w / 2;
+    if (t - half < .3 || t + half > wall.len - .3 || y + h > height - .8 || !free(t - half, t + half, y, y + h)) return false;
+    taken.push([t - half, t + half, y, y + h]);
+    out.push({ t, y, w, h, name, side });
+    return out.at(-1);
+  };
+  let list = [...tenants];
+  const first = hash(list[0] || '') & 1 ? wall.len - .6 : .6, ends = [first, wall.len - first].filter(open);
+  // Long walls carry a second stack at the other end.
+  for (const t of ends.slice(0, wall.len > 18 ? 2 : 1)) {
+    let below = null;
+    for (let floor = 2; floor <= top && list.length > (floor > 2 ? 1 : 0); floor++) {
+      // Names are written downwards on the narrow box, unless they are too long for it.
+      const name = list[0], own = [...lines(name)[0]].length, tall = own <= 7 && (own > 3 || hash(name) % 3 < 2);
+      const s = add(t, GROUND + (floor - 2) * FLOOR + .4, SIDE.w, tall ? 2.9 : 1.3, name, true);
+      if (s) { if (below) s.link = below.y + below.h; list.shift(); }
+      below = s;
+    }
+  }
+  // Names on the bands between floors, no more than about a third of the wall on each. Tenants without a box go first,
+  // then some of the others: a box and a wide name together are common.
+  list = [...list, ...out.map(s => s.name).filter(n => hash(n) % 4)];
+  for (let floor = 2; floor <= top && list.length; floor++) {
+    const y = step ? sill + floor * step - BOARD_H / 2 : GROUND + (floor - 1) * FLOOR - .475;
+    let used = 0;
+    for (const f of [.3, .7, .5]) {
+      if (!list.length) break;
+      const name = list[0], w = Math.min(7, [...name].length * (isChannel(name) ? .5 : .62) + .5);
+      if (used + w > wall.len / 3 + 2 || !open(wall.len * f) || !add(wall.len * f, y, w, BOARD_H, name, false)) continue;
+      used += w; list.shift();
+    }
+  }
+  return out;
+}
+
+export function createFloorSigns({ atlas, THREE }, scene) {
+  const game = () => globalThis.__game;
+  // rects: every board and word as in the street signs' userData.rects, so that outdoor units keep off them. rev: grows with each build.
+  // budget: milliseconds of work per frame. longest and total: what the last build took.
+  const stats = globalThis.__floorSigns = { signs: 0, buildings: 0, words: 0, glass: 0, budget: 2, longest: 0, total: 0, busy: false, rects: [], rev: 0 };
+  let mesh = null, key = '', job = null, raf = 0, dead = false;
+  const color = new THREE.Color(), parsed = new Map(); // a dozen paints, asked for by every sign
+  const rgb = (hex, k = 1) => {
+    let c = parsed.get(hex);
+    if (!c) { color.set(hex); parsed.set(hex, c = [color.r, color.g, color.b]); }
+    return [c[0] * k, c[1] * k, c[2] * k];
+  };
+  const white = [0, 0], frame = [0, 0, 0, 0], cell = [0, 0, 0, 0], ray = new THREE.Raycaster(), rays = createRays(THREE);
+  ray.layers.enable(27); // models drawn together by app-ext/block-draw.js
+
+  // Flat rectangle facing (nx, nz), d in front of (x, z), from x0 to x1 to the right as the viewer sees it.
+  function quad(B, x, z, nx, nz, d, x0, x1, y0, y1, uv, col, em) {
+    // Every letter comes through here, so the room is made once and the numbers are written side by side.
+    const P = B.pos.add(12), N = B.nor.add(12), C = B.col.add(12), U = B.uv.add(8), E = B.em.add(4);
+    const pos = B.pos.a, nor = B.nor.a, colors = B.col.a, uvs = B.uv.a, ems = B.em.a, spread = uv.length === 4;
+    for (let k = 0; k < 4; k++) {
+      const right = k === 1 || k === 2, a = right ? x1 : x0, i = P + k * 3, n = N + k * 3, c = C + k * 3, u = U + k * 2;
+      pos[i] = x + nx * d + nz * a; pos[i + 1] = k < 2 ? y0 : y1; pos[i + 2] = z + nz * d - nx * a;
+      nor[n] = nx; nor[n + 1] = 0; nor[n + 2] = nz;
+      colors[c] = col[0]; colors[c + 1] = col[1]; colors[c + 2] = col[2]; ems[E + k] = em;
+      uvs[u] = spread && right ? uv[2] : uv[0]; uvs[u + 1] = spread && k < 2 ? uv[3] : uv[1];
+    }
+    corners(B, P / 3);
+  }
+  function corners(B, o) {
+    const i = B.idx.add(6), v = B.idx.a;
+    v[i] = v[i + 3] = o; v[i + 1] = o + 1; v[i + 2] = v[i + 4] = o + 2; v[i + 5] = o + 3;
+  }
+  // Lid or underside of a box.
+  function cap(B, x, z, nx, nz, hw, d0, d1, y, up, col) {
+    const o = B.pos.length / 3;
+    for (let k = 0; k < 4; k++) {
+      // corners in the order (-hw, d1), (hw, d1), (hw, d0), (-hw, d0) for a lid, the other way round underneath
+      const a = k === 1 || k === 2 ? hw : -hw, d = (k < 2) === !!up ? d1 : d0;
+      B.pos.p3(x + nx * d + nz * a, y, z + nz * d - nx * a);
+      B.nor.p3(0, up ? 1 : -1, 0); B.col.p3(col[0], col[1], col[2]); B.em.p1(0); B.uv.p2(white[0], white[1]);
+    }
+    corners(B, o);
+  }
+  // side: colour of the returns of a raised letter, drawn as a darker copy behind the face. em: glow after dark, for letters that carry no lamp.
+  function text(B, x, z, nx, nz, d, str, w, y, h, col, side, em = side ? 1 : col[0] + col[1] + col[2] > 1.2 ? 1.5 : .5) {
+    const slots = [...str].map(c => [c, atlas.glyph(c)]), adv = slots.reduce((s, [, g]) => s + atlas.adv(g), 0);
+    if (!(adv > 0)) return;
+    const squeeze = Math.min(1, Math.max(.7, w / (adv * h))), size = Math.min(h, w / (adv * squeeze)), q = size / .78;
+    let pen = -adv * size * squeeze / 2;
+    for (const [c, g] of slots) {
+      const a = atlas.adv(g) * size * squeeze, m = pen + a / 2;
+      pen += a;
+      if (!g || c === ' ') continue;
+      atlas.uv(g, cell);
+      quad(B, x, z, nx, nz, d, m - q * squeeze / 2, m + q * squeeze / 2, y - q / 2, y + q / 2, cell, col, em);
+      if (side) quad(B, x, z, nx, nz, d - .035, m - q * squeeze / 2, m + q * squeeze / 2, y - q / 2, y + q / 2, cell, side, 0);
+    }
+  }
+  function sign(B, wall, base, off, s) {
+    const [bg, ink] = COLORS[hash(s.name) % COLORS.length], age = (hash(s.name) >>> 9) % 100 / 100, board = faded(rgb(bg), age), edge = rgb('#8b9094', .8), arm = rgb('#4c5054'), face = faded(rgb(ink), age * .6), [own, kind] = lines(s.name);
+    const y0 = base + s.y, y1 = y0 + s.h, x = wall.ax + wall.rx * s.t + wall.nx * off, z = wall.az + wall.rz * s.t + wall.nz * off;
+    B.rects.push(x, z, y0, y1, s.side ? .15 : s.w / 2, wall.nx, wall.nz);
+    const write = (cx, cz, nx, nz, d, w) => {
+      if (s.side && s.h > 2) {
+        const c = [...own].slice(0, 7), step = Math.min(w * .82, (s.h - .55) / c.length);
+        c.forEach((ch, i) => text(B, cx, cz, nx, nz, d, ch, w, y1 - .2 - step * (i + .5), step * .9, face));
+        if (kind) text(B, cx, cz, nx, nz, d, kind.replace(/의원$/, '') || kind, w * .88, y0 + .2, .24, face);
+      } else if (s.side && kind) {
+        text(B, cx, cz, nx, nz, d, own, w * .9, y0 + s.h * .69, s.h * .34, face);
+        text(B, cx, cz, nx, nz, d, kind, w * .9, y0 + s.h * .28, s.h * .27, face);
+      } else text(B, cx, cz, nx, nz, d, s.name, w * .92, (y0 + y1) / 2, s.h * (s.side ? .4 : .6), face);
+    };
+    if (!s.side) {
+      const hw = s.w / 2;
+      if (isChannel(s.name)) {
+        // A thin unlit panel and lit letters that stand 7 cm off it. A pale panel keeps coloured letters, a dark one bright letters.
+        const pale = Math.min(...board) > .4, c = pale || Math.max(...face) > .6 ? face : board, tray = rgb(pale ? '#cfccc4' : age < .5 ? '#2b2e33' : '#3b332d'), side = tray.map(v => v * .6), y = (y0 + y1) / 2, h = LETTER * .75;
+        quad(B, x, z, wall.nx, wall.nz, .06, -hw, hw, y - h, y + h, white, tray, 0);
+        cap(B, x, z, wall.nx, wall.nz, hw, -.05, .06, y + h, true, side); cap(B, x, z, wall.nx, wall.nz, hw, -.05, .06, y - h, false, side);
+        for (const e of [-1, 1]) quad(B, x + wall.nz * hw * e, z - wall.nx * hw * e, wall.nz * e, -wall.nx * e, 0, -.06, .06, y - h, y + h, white, side, 0);
+        return text(B, x, z, wall.nx, wall.nz, .13, s.name, s.w - .3, y, LETTER, c, c.map(v => v * .3));
+      }
+      quad(B, x, z, wall.nx, wall.nz, .2, -hw, hw, y0, y1, frame, board, .95);
+      cap(B, x, z, wall.nx, wall.nz, hw, -.05, .2, y1, true, edge); cap(B, x, z, wall.nx, wall.nz, hw, -.05, .2, y0, false, edge);
+      for (const e of [-1, 1]) {
+        const ex = x + wall.nz * hw * e + wall.nx * .075, ez = z - wall.nx * hw * e + wall.nz * .075;
+        quad(B, ex, ez, wall.nz * e, -wall.nx * e, 0, -.125, .125, y0, y1, white, edge, 0);
+      }
+      return write(x, z, wall.nx, wall.nz, .235, s.w);
+    }
+    // Box standing out from the wall on two arms, written on both sides. In a stack a square pipe on the wall carries them all.
+    const cx = x + wall.nx * (SIDE.gap + s.w / 2), cz = z + wall.nz * (SIDE.gap + s.w / 2), T = SIDE.half, foot = s.link === undefined ? 0 : base + s.link - .3;
+    for (const e of [-1, 1]) {
+      const fx = wall.rx * e, fz = wall.rz * e;
+      quad(B, cx, cz, fx, fz, T, -s.w / 2, s.w / 2, y0, y1, frame, board, .95);
+      write(cx, cz, fx, fz, T + .012, s.w);
+      for (const y of [y0 + .18, y1 - .24]) quad(B, x + wall.nx * .08, z + wall.nz * .08, fx, fz, .03, -.1, .1, y, y + .06, white, arm, 0);
+      if (foot) quad(B, x + wall.nx * .04, z + wall.nz * .04, fx, fz, .03, -.04, .04, foot, y1 - .1, white, arm, 0);
+    }
+    if (foot) quad(B, x, z, wall.nx, wall.nz, .08, -.03, .03, foot, y1 - .1, white, arm, 0);
+    // Plates bolted to the wall behind the arms of a single box.
+    else for (const y of [y0 + .1, y1 - .32]) quad(B, x, z, wall.nx, wall.nz, .02, -.1, .1, y, y + .22, white, arm, 0);
+    quad(B, cx, cz, wall.nx, wall.nz, s.w / 2, -T, T, y0, y1, white, edge, 0);
+    quad(B, cx, cz, -wall.nx, -wall.nz, s.w / 2, -T, T, y0, y1, white, edge, 0);
+    cap(B, cx, cz, wall.nx, wall.nz, T, -s.w / 2, s.w / 2, y1, true, edge); cap(B, cx, cz, wall.nx, wall.nz, T, -s.w / 2, s.w / 2, y0, false, edge);
+  }
+
+  // Modelled buildings stand a little in front of or behind the outline: metres from the outline to the drawn wall.
+  // Meshes are taken one by one, with a pause after each.
+  function* wallOffset(models, wall, t, y) {
+    let far = 8;
+    ray.ray.origin.set(wall.ax + wall.rx * t + wall.nx * 4, y, wall.az + wall.rz * t + wall.nz * 4);
+    ray.ray.direction.set(-wall.nx, 0, -wall.nz);
+    for (const o of models) {
+      while (!(globalThis.__koopRest?.whole(o.geometry) ?? true)) yield; // the block's numbers may rest on disk (lib/geometry-rest.js)
+      ray.far = far;
+      const hit = yield* rays.first(ray, o);
+      if (hit) far = hit.distance;
+      yield;
+    }
+    return models.length && far < 8 ? 4 - far : 0;
+  }
+
+  // A ledge between two floors can stand half a metre out and hide a flat board from the pavement: metres to lift the board clear of it.
+  function* overLedge(frames, wall, t, off, y0, y1, roof) {
+    let top = -Infinity;
+    ray.ray.origin.set(wall.ax + wall.rx * t + wall.nx * (off + .35), y1 + .4, wall.az + wall.rz * t + wall.nz * (off + .35));
+    ray.ray.direction.set(0, -1, 0);
+    ray.far = y1 - y0 + 1.2;
+    for (const o of frames) {
+      while (!(globalThis.__koopRest?.whole(o.geometry) ?? true)) yield;
+      const hit = yield* rays.first(ray, o);
+      if (hit) top = Math.max(top, hit.point.y);
+      yield;
+    }
+    return clearOf(top, y0, y1, roof);
+  }
+
+  // Finished signs of a building stay as they are until its street signs or the modelled blocks around it change.
+  // A landmark that comes or goes elsewhere is no reason to measure a wall again: that was most of the work while moving.
+  let made = new Map();
+  // The numbers of a part go straight into typed arrays that double when full. Plain arrays of numbers grown over many frames
+  // reached the old generation and were most of the garbage behind the long memory clean-up pauses while moving.
+  class Grow {
+    constructor(T) { this.a = new T(64); this.length = 0; }
+    room(n) { if (this.length + n > this.a.length) { const b = new this.a.constructor(Math.max(this.a.length * 2, this.length + n)); b.set(this.a); this.a = b; } }
+    add(n) { this.room(n); const at = this.length; this.length = at + n; return at; } // where to write the next n numbers
+    p1(a) { this.room(1); this.a[this.length++] = a; }
+    p2(a, b) { this.room(2); const v = this.a, n = this.length; v[n] = a; v[n + 1] = b; this.length = n + 2; }
+    p3(a, b, c) { this.room(3); const v = this.a, n = this.length; v[n] = a; v[n + 1] = b; v[n + 2] = c; this.length = n + 3; }
+    get view() { return this.a.subarray(0, this.length); }
+  }
+  const empty = () => ({ pos: new Grow(Float32Array), nor: new Grow(Float32Array), uv: new Grow(Float32Array), col: new Grow(Float32Array), em: new Grow(Float32Array), idx: new Grow(Uint32Array), rects: [] });
+  const around = (models, wall) => wall ? models.filter(m => Math.hypot(m.x - wall.ax, m.z - wall.az) < m.r) : [];
+  const idsOf = list => list.map(m => m.id).join();
+  function* house(b, wall, close, names, data, all) {
+    const B = empty();
+    let count = 0;
+    yield;
+    if (!wall) return [B, 0];
+    const base = game().streamer.terrainHeightAt(wall.ax + wall.rx * wall.len / 2, wall.az + wall.rz * wall.len / 2);
+    const height = b.top - (b.ridge ? b.ridge[4] : 0) - base;
+    if (!(height > 9)) return [B, 0];
+    const along = (x, z) => Math.abs((x - wall.ax) * wall.nx + (z - wall.az) * wall.nz) < 2 ? (x - wall.ax) * wall.rx + (z - wall.az) * wall.rz : NaN, taken = [];
+    const r = data.rects || [], v = data.blades || [];
+    for (let i = 0; i < r.length; i += 7) { const t = along(r[i], r[i + 1]); if (t === t) taken.push([t - r[i + 4], t + r[i + 4], r[i + 2] - base, r[i + 3] - base]); }
+    for (let i = 0; i < v.length; i += 4) { const t = along(v[i], v[i + 1]); if (t === t) taken.push([t - .4, t + .4, v[i + 2] - base, v[i + 3] - base]); }
+    yield;
+    const others = all.filter(o => o !== b && o.pts && o.top > base + 5 && o.x1 > b.x0 - 3 && o.x0 < b.x1 + 3 && o.z1 > b.z0 - 3 && o.z0 < b.z1 + 3);
+    const open = t => ![[-1, .3], [1, .3], [0, 1.4]].some(([side, depth]) => {
+      const x = wall.ax + wall.rx * (t + side) + wall.nx * depth, z = wall.az + wall.rz * (t + side) + wall.nz * depth;
+      return others.some(o => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && inside(x, z, o.pts));
+    });
+    const near = close.flatMap(m => m.walls), frames = close.flatMap(m => m.frames), probed = new Map();
+    // Rows of the worker's facade (b.fl). A modelled building nearby may have rows of its own.
+    let cx = 0, cz = 0;
+    for (let i = 0; i < b.pts.length; i += 2) { cx += b.pts[i] * 2 / b.pts.length; cz += b.pts[i + 1] * 2 / b.pts.length; }
+    const ground = game().streamer.terrainHeightAt(cx, cz), storey = close.length || !b.fl ? 0 : (base + height - .9 - ground) / b.fl, step = storey > 2.4 && storey < 5 ? storey : 0;
+    for (const s of layout(wall, height, [...names].sort((a, b) => hash(a) - hash(b)), taken, open, step, ground - base)) {
+      // A stack shares one probe per three floors. Wide names are probed one by one.
+      const at = s.side ? s.t.toFixed(1) + '|' + Math.floor(s.y / 10.8) : s;
+      if (!probed.has(at)) probed.set(at, yield* wallOffset(near, wall, s.t, base + s.y + s.h / 2));
+      const off = probed.get(at);
+      // No wall within reach here: a step back, a recess or open air.
+      if (Math.abs(off) > 1.6) continue;
+      const lift = s.side ? 0 : yield* overLedge(frames, wall, s.t, off, base + s.y, base + s.y + s.h, base + height);
+      sign(B, wall, base, off, lift ? { ...s, y: s.y + lift } : s); count++;
+      yield;
+    }
+    return [B, count];
+  }
+
+  const LIGHT = rgb('#f3ead6'), DARK = rgb('#26211d');
+  // Closed shutters hide the glass (shuttered in shop-frames.js).
+  const late = () => { const st = game().streamer, night = st.relief?.night?.value ?? 0; return { night, rate: night > .85 ? Math.round((st.windowRates?.[3] ?? 1) * 5) / 5 : 1 }; };
+  function* build(px, pz, tiles, models) {
+    const street = empty(), parts = [street], kept = new Map();
+    let count = 0, houses = 0, words = 0, glass = 0;
+    atlas.solidUv(white);
+    // Spread over a board, the white cell makes the sign shader draw an aluminium edge (lettering.1.glsl).
+    [17, 17, 47, 47].forEach((px, i) => { frame[i] = white[i & 1] * px / 32; });
+    const all = tiles.flatMap(t => t.blds), porches = all.filter(b => b.porch).map(b => b.porch), stores = storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz);
+    for (const { front, data } of tiles) words += yield* shopWords(front, [...data.rects || [], ...stores], px, pz, (x, z, nx, nz, d, word, w, y, h, dark) => {
+      text(street, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
+      street.rects.push(x, z, y - h * .8, y + h * .8, w / 2, nx, nz);
+    }, porches);
+    for (const { front, data } of tiles) glass += yield* glassWords(front, data.signInfo || [], px, pz, (x, z, nx, nz, d, word, w, y, h, ink) => text(street, x, z, nx, nz, d, word, w, y, h, rgb(ink), null, .04), { ...late(), open: front?.userData?.open });
+    for (const { shops, blds, data, id } of tiles) {
+      const of = new Map();
+      let n = 0;
+      for (const s of shops) {
+        if (Math.hypot(s[0] - px, s[1] - pz) > RANGE || !isTenant(s)) continue;
+        const b = blds.find(b => s[0] >= b.x0 && s[0] <= b.x1 && s[1] >= b.z0 && s[1] <= b.z1 && !b.tank && !b.ledge && b.bx === undefined && b.pts?.length >= 6 && inside(s[0], s[1], b.pts));
+        if (b) (of.get(b) || of.set(b, new Set()).get(b)).add(s[4]);
+        if (!(++n & 15)) yield;
+      }
+      for (const [b, names] of of) {
+        // The range can cut a building in two, so its tenant count is part of the key.
+        const k = id + '|' + names.size;
+        let e = made.get(b);
+        if (e?.k !== k || e.close !== idsOf(around(models, e.wall))) {
+          const wall = streetWall(b, data.signInfo || []), close = around(models, wall), [part, signs] = yield* house(b, wall, close, names, data, all);
+          e = { k, wall, close: idsOf(close), part, signs };
+        }
+        kept.set(b, e);
+        if (!e.signs) continue;
+        parts.push(e.part);
+        count += e.signs; houses++;
+        yield;
+      }
+    }
+    // One array of the final size each: growing them number by number left tens of megabytes of garbage per street.
+    let points = 0, corners = 0, at = 0, c = 0;
+    for (const part of parts) { points += part.em.length; corners += part.idx.length; }
+    const B = { pos: new Float32Array(points * 3), nor: new Float32Array(points * 3), uv: new Float32Array(points * 2), col: new Float32Array(points * 3), em: new Float32Array(points), idx: new Uint32Array(corners), rects: parts.flatMap(part => part.rects) };
+    for (const part of parts) {
+      B.pos.set(part.pos.view, at * 3); B.nor.set(part.nor.view, at * 3); B.uv.set(part.uv.view, at * 2); B.col.set(part.col.view, at * 3); B.em.set(part.em.view, at);
+      for (let k = 0, I = part.idx.a, n = part.idx.length; k < n; k++) B.idx[c++] = I[k] + at;
+      at += part.em.length;
+      yield;
+    }
+    made = kept;
+    stats.signs = count; stats.buildings = houses; stats.words = words; stats.glass = glass; stats.rects = B.rects; stats.rev++;
+    return B;
+  }
+
+  function show(B, material) {
+    mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null;
+    if (!B.idx.length) return;
+    atlas.flush();
+    const g = new THREE.BufferGeometry(), put = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k));
+    put('position', B.pos, 3); put('normal', B.nor, 3); put('uv', B.uv, 2); put('color', B.col, 3); put('aSgEm', B.em, 1);
+    g.setIndex(new THREE.BufferAttribute(B.idx, 1)); g.computeBoundingSphere();
+    mesh = new THREE.Mesh(g, material);
+    mesh.name = 'floor-signs';
+    scene.add(mesh);
+  }
+
+  async function tick() {
+    const G = game(), st = G?.streamer, P = G?.camera?.position;
+    if (dead || job || globalThis.__koopRush || !P || !st?.shopsAt || !st.collider?.byChunk) return;
+    // Rebuild after 60 m of travel, or when signs or modelled blocks near the camera change.
+    const px = Math.round(P.x / 60) * 60, pz = Math.round(P.z / 60) * 60, near = [];
+    for (let tx = Math.floor((px - RANGE) / 500); tx <= Math.floor((px + RANGE) / 500); tx++) for (let tz = Math.floor((pz - RANGE) / 500); tz <= Math.floor((pz + RANGE) / 500); tz++) {
+      const e = st.relief?.tiles.get(tx + ',' + tz);
+      if (e?.signMesh) near.push([tx, tz, e]);
+    }
+    const heroes = (scene.getObjectByName('seoul-hero-landmarks')?.children || []).filter(o => o.visible && /^lm-near-/.test(o.name) && !/street$/.test(o.name));
+    const { night, rate } = late(), next = [px, pz, night > .85 ? rate : 'day', ...near.map(n => n[2].signMesh.id), ...heroes.map(o => o.id), storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz).length].join();
+    if (next === key) return;
+    job = {}; stats.busy = true; stats.longest = stats.total = 0;
+    try {
+      const tiles = [];
+      for (const [tx, tz, e] of near) tiles.push({ id: e.signMesh?.id, shops: await st.shopsAt(tx, tz) || [], blds: st.collider.byChunk.get(tx + ',' + tz) || [], data: e.signMesh?.userData || {}, front: (e.waiting ? e.back : e)?.group?.userData.shopGeo });
+      if (dead) return;
+      const box = new THREE.Box3(), models = [];
+      for (const o of heroes) {
+        box.setFromObject(o);
+        const x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2, r = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
+        if (Math.hypot(x - px, z - pz) < RANGE + r) {
+          const walls = [], frames = [];
+          o.traverse(m => { if (m.isMesh && /^(Masonry|Sky glazing)$/.test(m.material?.name)) walls.push(m); else if (m.isMesh && m.material?.name === 'Window frames') frames.push(m); });
+          models.push({ id: o.id + ':' + walls.length + ':' + frames.length, walls, frames, x, z, r });
+        }
+      }
+      const g = build(px, pz, tiles, models), material = near[0]?.[2].signMesh?.material;
+      await new Promise(done => {
+        const run = () => {
+          if (dead) return done();
+          const t0 = performance.now();
+          let r;
+          do r = g.next(); while (!r.done && performance.now() - t0 < stats.budget);
+          const ms = performance.now() - t0;
+          stats.total += ms; stats.longest = Math.max(stats.longest, ms);
+          if (!r.done) { raf = requestAnimationFrame(run); return; }
+          if (material || !r.value.idx.length) show(r.value, material);
+          key = next; done();
+        };
+        run();
+      });
+    } finally { job = null; stats.busy = false; rays.endBatch(1024 * 1024); }
+  }
+  const timer = setInterval(() => tick().catch(e => { clearInterval(timer); console.warn('floor signs', e); }), 1000);
+  return { dispose() { dead = true; clearInterval(timer); cancelAnimationFrame(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; } };
+}

@@ -7,6 +7,7 @@
 //   API: window.__game.life = { open(tab), close, toggle, state, act(fx, detail), mood() }
 // 문구, 수치, 가구 목록: public/data/life.json (놀이용 설계값)
 import { loadRoom } from '../ui/room-transition.js';
+import { giftOf } from '../god/levels.js';
 const D = globalThis.document, U = p => new URL(p, D.baseURI).href;
 const { max, min, round, floor, hypot, sqrt } = Math;
 const cl = (v, a = 0, b = 100) => max(a, min(b, v));
@@ -15,8 +16,18 @@ const KEY = 'seoulworld-rpg.life.v1', PKEY = 'seoulworld-rpg.phone.v1', UKEY = '
 const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; } };
 const kstDay = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 const kstClock = () => { const h = window.__game?.clockH?.(), m = Math.floor(h * 60) % 1440; return h >= 0 ? String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') : new Date(Date.now() + 9 * 36e5).toISOString().slice(11, 16); }; // 일기 시각 = 게임 시계
-const PILL_CSS = ".life-meters{display:contents}#life-pill { position: fixed; left: 12px; bottom: 132px; z-index: 31; display: flex; align-items: flex-end; gap: 3px; padding: 5px 9px 6px 6px; border: 0; border-radius: 99px; background: #111827cc; box-shadow: 0 4px 14px #0004; cursor: pointer; backdrop-filter: blur(6px); } #life-pill:hover { background: #1f2937ee; } #life-pill .lp-m { font-size: 20px; line-height: 22px; margin-right: 3px; } #life-pill i { width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(to top, var(--c) var(--v), #ffffff26 var(--v)); } body.photo-mode #life-pill { display: none; } body.mb-touch #life-pill { left: 8px; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); padding: 4px 7px 5px 5px; } body.mb-touch:has(#toast[style*='opacity: 1']) #life-pill { visibility: hidden; }";
+const PILL_CSS = ".life-meters{display:contents}#life-pill { position: fixed; left: 12px; bottom: 132px; z-index: 31; display: flex; align-items: flex-end; gap: 3px; padding: 5px 9px 6px 6px; border: 0; border-radius: 99px; background: #111827cc; box-shadow: 0 4px 14px #0004; cursor: pointer; backdrop-filter: blur(6px); } #life-pill:hover { background: #1f2937ee; } #life-pill .lp-m { font-size: 20px; line-height: 22px; margin-right: 3px; } #life-pill .lp-n { align-self: center; margin-left: 2px; font-size: 11px; font-weight: 800; color: #fca5a5; } #life-pill i { width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(to top, var(--c) var(--v), #ffffff26 var(--v)); } body.photo-mode #life-pill { display: none; } body.mb-touch #life-pill { left: 8px; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); padding: 4px 7px 5px 5px; } body.mb-touch:has(#toast[style*='opacity: 1']) #life-pill { visibility: hidden; }";
 export const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = s => cl(round(((n >> s) & 255) * f), 0, 255); return `rgb(${c(16)},${c(8)},${c(0)})`; };
+
+// 같은 예정 식사는 직접 귀가하든 시간을 넘기든 한 끼다. 허기만 한 끼로 채우고
+// 에너지, 요리 경험, 사회성에는 기존 집밥 규칙을 쓴다.
+export function activityNeeds(acts, fx, {w, fullMeal}) {
+  const need = acts[fx][0];
+  if (!(w > 0 && w < 1)) return need;
+  const scaled = Object.fromEntries(Object.entries(need).map(([k, v]) => [k, v * w]));
+  if (fx === 'eat' && fullMeal) scaled.hun = acts.offmeal[0].hun;
+  return scaled;
+}
 
 /** 부분 저장(예: 몸 전환 시 시드, 구버전 저장)에서 누락된 중첩 필드를 기본값으로 안전하게 채운다 */
 export function hydrateLifeState(def, raw, needKeys) {
@@ -41,9 +52,9 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   const DEF = () => ({ n: Object.fromEntries(NEED.map(k => [k, 80])), ml: {}, sk: {}, asp: null, ast: 0, hp: 0, perk: [], cnt: { eatK: [], talkU: [] },
     room: { w: 0, f: 0, it: [['bed', 0, 5, 0], ['lamp', 0, 4, 0], ['plant', 7, 0, 0]] }, log: [], day: kstDay(), owned: { w: [0], f: [0] } });
   const sv = hydrateLifeState(DEF(), ldJ(KEY, {}), NEED);
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch {} };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); return true; } catch { return false; } };
   // 몸이 바뀌면(시민에게 깃들기, 돌아오기: public/god/body.js) 이 생활은 그 몸의 것으로 통째로 바뀐다. 신의 레벨과 권능은 따로 남는다.
-  addEventListener('koop:body-save', save);
+  addEventListener('koop:body-save', event => { if (save() === false) event.preventDefault(); });
   addEventListener('koop:body', () => { for (const k of Object.keys(sv)) delete sv[k]; Object.assign(sv, hydrateLifeState(DEF(), ldJ(KEY, {}), NEED)); save(); pill(); refresh(); });
   const has = p => sv.perk.includes(p);
   const Q = () => G.ensureQuests?.().catch(() => null);
@@ -81,7 +92,7 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   // 인생 목표 진행 값
   let guN = 0;
   const metric = id => id === 'eatK' ? sv.cnt.eatK.length : id === 'talkU' ? sv.cnt.talkU.length : id === 'decor' ? (sv.dec || 0) : id === 'gu' ? guN : id === 'skillSum' ? skillSum() : 0;
-  const refreshGu = () => Q()?.then(q => { const s = q?.stats?.(); guN = (s?.visitedDistricts || 0) + (ldJ(UKEY, {})?.rg?.length || 0); }, () => {});
+  const refreshGu = () => Q()?.then(q => { const s = q?.stats?.(); guN = (s?.visitedDistricts || 0) + Object.keys(ldJ(UKEY, {})?.rg || {}).length; }, () => {});
   const checkGoal = async () => {
     const a = J.asp.find(x => x[0] === sv.asp); if (!a || sv.ast >= a[5].length) return;
     if (metric(a[4]) < a[5][sv.ast]) return;
@@ -97,8 +108,10 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
     // 처음 깃든 몸이거나 오래 떠나 있던 몸일 때만 보낸다 (돌아온 몸은 떠날 때 그대로)
     if (fx === 'possess') { if (d.need) for (const k of NEED) if (d.need[k] != null) sv.n[k] = cl(d.need[k]); if (d.t) log(d.t); save(); pill(); refresh(); return; }
     const a = J.acts[fx]; if (!a) return;
-    const [need, ml, sk, xp] = a;
-    addNeeds(d.w > 0 && d.w < 1 ? Object.fromEntries(Object.entries(need).map(([k, v]) => [k, v * d.w])) : need); if (ml && !(d.w < 1)) addMl(ml); gainSk(sk, xp);
+    const [, ml, sk, xp] = a;
+    addNeeds(activityNeeds(J.acts, fx, d));
+    if (ml && !(d.w < 1)) addMl(ml);
+    gainSk(sk, xp);
     if (fx === 'eat' && d.k && !sv.cnt.eatK.includes(d.k)) sv.cnt.eatK.push(d.k);
     // 이 몸이 원래 알던 사람(친구, 동료, 이웃: 연락처의 r)은 '처음 이야기'가 아니다
     if (fx === 'talk' && d.u) { if (!sv.cnt.talkU.includes(d.u)) { sv.cnt.talkU.push(d.u); if (!String(d.u).includes(':fam:') && !contacts().some(c => c.u === d.u && c.r)) { addMl('newfriend'); if (d.n) log(`🤝 ${d.n} 님과 처음 이야기했어요`); } } }
@@ -108,8 +121,9 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   addEventListener('koop:act', e => act(e.detail?.fx, e.detail || {}));
 
   // 실제 시간 흐름: 1초마다 욕구 감소와 주변 상황
-  const lastWarn = {}, P0 = { x: 0, z: 0 }; let lastSh = NaN, hpT = 0, lastMood = null, moodT = 0, gT = 0, saveT = 0;
-  const RATE = { hun: has => has('belly') ? 0.7 : 1, ene: has => has('iron') ? 0.6 : 1, hyg: has => has('clean') ? 0.6 : 1 };
+  const lastWarn = {}, P0 = { x: 0, z: 0 }; let nagT = -1e9, lowMore = 0, lastSh = NaN, hpT = 0, lastMood = null, moodT = 0, gT = 0, saveT = 0;
+  const ease = () => 1 - giftOf('body') / 100; // 신의 선물 '든든한 몸'
+  const RATE = { hun: has => (has('belly') ? 0.7 : 1) * ease(), ene: has => (has('iron') ? 0.6 : 1) * ease(), hyg: has => has('clean') ? 0.6 : 1 };
   // 21차 비평: 빨리 감기(npc-ui skipBand)가 한 칸(15분)마다 불러 욕구가 일과 사이사이 줄고 찬다 (한꺼번에 6시간을 빼면 식사로 채운 몫이 100에서 잘렸다)
   const needStep = (moving = false) => {
       const N = G.npc, sh = N?.simH, lk = N?.life?.k || '', inSlot = N?.life?.done?.has?.(lk), slp = inSlot && (N.life.atBed || /sleep/.test(lk)), rest = inSlot && /home_rest/.test(lk);
@@ -118,7 +132,7 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
         const f = (RATE[k]?.(has) ?? 1) * (moving && (k === 'ene' || k === 'hyg') ? 1.3 : 1);
         if (!Number.isFinite(sh) || !hr) { sv.n[k] = cl(sv.n[k] - 100 / sec * f); continue; }
         // 19차 비평: 저녁 내내 집에서 쉬는데 재미가 0에 머물렀다. 집에서 쉬는 칸에는 TV, 가족과 지내며 재미가 조금 차고 친구 욕구는 절반만 준다 (단순화)
-        sv.n[k] = cl(sv.n[k] + (k === 'ene' && slp ? 100 / 7 : k === 'ene' && rest ? 4 : k === 'fun' && rest ? 3 : -100 / hr * f * (slp ? (k === 'hun' ? .4 : k === 'ene' ? 0 : .3) : rest && k === 'soc' ? .5 : 1)) * gh);
+        sv.n[k] = cl(sv.n[k] + (k === 'ene' && slp ? 100 / 7 : k === 'ene' && rest ? 4 : k === 'fun' && rest ? 3 : -100 / hr * f * (slp ? (k === 'hun' ? .15 : k === 'ene' ? 0 : k === 'hyg' ? .3 : .1) : rest && k === 'soc' ? .5 : 1)) * gh);
       }
   };
   setInterval(() => {
@@ -127,6 +141,7 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
     const moving = st.mode === 'walk' && mv > 0.5 && mv < 40, here = atHome();
     // 깃든 동안은 그 시민의 일과 시계(게임 시각)로 줄고 찬다: 배고픔 100 -> 0 약 6시간, 에너지 깨어 있는 약 16시간 (life.json needs 6번째 값, 단순화).
     //   잠(sleep) 칸에 집에 닿아 있으면 에너지가 약 7시간에 다 차고, 집에서 쉬기(home_rest)는 에너지가 줄지 않고 조금 찬다. 신(깃들지 않음)은 예전처럼 실제 초.
+    //   22차 비평: 자는 동안 배고픔은 깨어 있을 때의 0.15배, 재미와 친구는 1/10만 준다 (밤을 넘기면 굶어 깨던 것, 단순화)
     needStep(moving);
     if (st.mode === 'fly') { sv.n.fun = cl(sv.n.fun + 0.15); if (!sv.ml.sky) addMl('sky'); }
     else if (st.mode === 'drive') { sv.n.fun = cl(sv.n.fun + 0.05); if (!sv.ml.drive) addMl('drive'); }
@@ -134,11 +149,15 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
     if (here) { sv.n.ene = cl(sv.n.ene + 0.05); if ((sv.dec || 0) >= 40) addMl('cozy'); }
     if (weather?.mode === 'rain' && st.mode === 'walk' && !here && !G.interact?.open) addMl('rain');
     // 18차 비평: 빨리 감기(배속 + 일정 따라가기)에서는 욕구가 60배로 줄어 3분마다 배고픔, 졸림 알림이 쌓였다. 그동안은 알리지 않는다 (일정이 먹고 쉰다)
-    if (!globalThis.__ffQuiet) for (const [k, i, , , tip] of J.needs) if (sv.n[k] < 20 && !(lastWarn[k] > performance.now() - 18e4)) { lastWarn[k] = performance.now(); toast(fill(T.lowWarn, { i, t: tip })); }
+    // 23차 비평: 1분 만에 욕구 알림 3~5장이 몰려왔다. 가장 급한 욕구 하나만, 욕구,기분 알림은 90초에 한 장. 나머지는 기분 알약의 '+N'으로 남긴다
+    const now = performance.now(), low = J.needs.filter(([k]) => sv.n[k] < 20).sort((a, b) => sv.n[a[0]] - sv.n[b[0]]);
+    lowMore = Math.max(0, low.length - 1);
+    const quiet = globalThis.__ffQuiet || globalThis.__needQuietTo > now || nagT > now - 9e4;
+    if (!quiet && low.length) { const [k, i, , , tip] = low[0]; if (!(lastWarn[k] > now - 18e4)) { lastWarn[k] = nagT = now; toast(fill(T.lowWarn, { i, t: tip })); } }
     const s = moodScore(), m = moodOf(s);
     if ((hpT += 1) >= 60) { hpT = 0; sv.hp += s >= 80 ? 3 : s >= 60 ? 2 : s >= 40 ? 1 : 0; }
     // 기분 알림은 기분이 나빠질 때만 (지쳤어요 이하, 나머지는 알약에만)
-    if (lastMood && m[0] < lastMood[0] && m[0] < 40 && performance.now() - moodT > 6e4 && !globalThis.__ffQuiet) { moodT = performance.now(); toast(`${m[1]} ${fill(T.moodUp, { m: m[2] })}`); }
+    if (lastMood && m[0] < lastMood[0] && m[0] < 40 && performance.now() - moodT > 6e4 && !globalThis.__ffQuiet && !(globalThis.__needQuietTo > performance.now()) && !(nagT > now - 9e4)) { moodT = nagT = performance.now(); toast(`${m[1]} ${fill(T.moodUp, { m: m[2] })}`); }
     lastMood = m;
     if ((gT -= 1) <= 0) { gT = 20; refreshGu(); checkGoal(); }
     if ((saveT -= 1) <= 0) { saveT = 10; save(); }
@@ -155,7 +174,8 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   let pillH = '';
   function pill() {
     const m = moodOf(moodScore());
-    const h = `<span class=lp-m>${m[1]}</span>` + J.needs.map(([k, i]) => `<i title="${i}" style="--v:${sv.n[k].toFixed(0)}%;--c:${sv.n[k] < 20 ? '#ef4444' : sv.n[k] < 45 ? '#f59e0b' : '#22c55e'}"></i>`).join('');
+    const h = `<span class=lp-m>${m[1]}</span>` + J.needs.map(([k, i]) => `<i title="${i}" style="--v:${sv.n[k].toFixed(0)}%;--c:${sv.n[k] < 20 ? '#ef4444' : sv.n[k] < 45 ? '#f59e0b' : '#22c55e'}"></i>`).join('')
+      + (lowMore ? `<b class=lp-n title="${T.lowMore || ''}">+${lowMore}</b>` : ''); // 알림으로 알리지 않은 다른 낮은 욕구 수
     if (h !== pillH) meters.innerHTML = pillH = h; // 바뀔 때만 DOM을 건드린다
   }
   pill();

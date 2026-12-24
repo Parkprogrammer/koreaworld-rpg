@@ -6,7 +6,7 @@ export function paintHeritage(g,cell,lamps,art) {
     g.drawImage(art,4,4,248,164);
     return true;
   }
-  const draw=cell===7?paintPalaces:cell===8?paintPaektu:cell===9?paintKaeCity:
+  const draw=cell===7?paintPalaces:cell===8?paintPaektu:cell===9?paintKaeCity:cell===10?paintKaeBlocks:
     cell===11?paintUphill:cell===12?paintAmrok:cell===13?paintMurals:cell===14?paintMetro:null;
   if(!draw)return false;
   draw(g,lamps);
@@ -264,7 +264,44 @@ function paintPaektu(g,lamps) {
   }
 }
 
-// North and south faces of Kaesong's gate, station and street glazing.
+// Eight staggered courses wrap the lower gate. Minute chips, mortar,
+// water stains and moss belong to the blocks even after the leaves fall.
+function paintKaeBlocks(g,lamps){
+  if(lamps)return;
+  let seed=119;
+  const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+  const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  rect(0,0,256,256,'#686660');
+  for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+    const u=i*32+(j%2)*16,y=j*32;
+    // The half blocks in odd courses continue at the opposite edge.
+    const style=seed;
+    for(const x of u>=240?[u,u-256]:[u]){
+      seed=style;
+      const hue=['#d2cfc6','#e4e0d9','#cac8c3','#d7d5d1','#e0ded9'][Math.floor(rnd()*5)];
+      rect(x+.3,y+.7,31.3,30.9,hue);
+      rect(x+.5,y+1,30.8,1.3,'#fffae889');
+      rect(x+.6,y+2,1.2,26,'#fffff559');
+      rect(x+29.8,y+2,1.6,29,'#493e3c40');
+      rect(x+1,y+29.2,30,2.2,'#342a2542');
+      for(let n=0;n<32;n++){
+        const a=rnd(),v=rnd();
+        rect(x+1+a*27,y+2+v*25,.42+2*rnd(),.68+3*rnd(),n%3?'#463e3615':'#ffffef36');
+      }
+      for(const f of [0,1]){
+        const w=1.12+2.79*rnd(),h=1+5*rnd();
+        const edge=y+(f?31:1);
+        g.beginPath();g.moveTo(x,edge);g.lineTo(x+w,edge);g.lineTo(x,edge+(f?-h:h));
+        g.fillStyle='#7f7a69';g.fill();
+      }
+      for(let n=0;n<9;n++){
+        const k=rnd(),r=rnd();
+        rect(x+k*29,y+29-6*r,1+2*r,2+9*r,n%3?'#53573f42':'#5a633946');
+      }
+    }
+  }
+}
+
 // North and south faces of Kaesong's gate, station and street glazing.
 function paintKaeCity(g,lamps){
   const slate='#243331',cream='#e8e4ce',red='#904333',jade='#34645b',gold='#caa76c';
@@ -282,23 +319,23 @@ function paintKaeCity(g,lamps){
     return;
   }
   rect(1,1,254,254,slate);
-  // Exposed joints and uneven trailing ivy. All marks repeat deterministically.
+  // A closed bed of small overlapping leaves. Its silhouette and trailing
+  // stems are in the mesh, so autumn can colour ivy without tinting stone.
   let state=1346;
   const random=()=>((state=state*16807%2147483647)/2147483647);
-  for(let j=0;j<10;j++)for(let i=-1;i<6;i++){
-    const x=2+21*i+(j%2)*10;
-    rect(Math.max(2,x),2+11*j,Math.max(0,Math.min(20,x+18,126-x)),10, ['#766f5a','#6b6953','#88806a','#87816c'][Math.floor(random()*4)]);
-  }
-  const greens=['#283422','#37462a','#425331','#4c5f34','#576c39','#5e6a3c','#525c30','#635338'];
-  for(let i=0;i<89;i++){
-    let x=6+random()*115;
-    const top=5+random()*13,drop=Math.min(104,38+random()*56+14*Math.sin(x*.13));
-    for(let y=top-10;y<drop;y+=2.6){
-      x=Math.min(121,Math.max(7,x+random()*3-1.5));
-      if(y<5)continue;
-      dot(x,y,2.4,'#293120');
-      for(let d=0;d<2;d++)dot(x+(d?2:-2),y-.6,1.2+random(),greens[Math.floor(random()*8)]);
-    }
+  rect(2,2,124,106,'#202e23');
+  const greens=['#273828','#324632','#42543a','#526040','#58674a','#646f50','#7e8759'];
+  for(let i=0;i<1680;i++){
+    const x=4+120*random(),y=4+102*random(),r=1.15+1.63*random();
+    const light=2.45+1.14*Math.sin(x*.18+y*.081)+.87*Math.sin(y*.4+x*.15)+.38*Math.cos(y*.157-x*.06);
+    const tone=Math.max(0,Math.min(5,Math.floor(light+3*random()-1)));
+    dot(x,y+.45*r,r,'#253320');
+    // Two side lobes, central tip and a sunlit fold.
+    g.fillStyle=greens[tone];
+    g.beginPath();g.moveTo(x-.9*r,y-.56*r);g.lineTo(x,y-.34*r);
+    g.lineTo(x+.8*r,y-.68*r);g.lineTo(x+.65*r,y+.19*r);
+    g.lineTo(x+.19*r,y+r);g.lineTo(x-.66*r,y+.36*r);g.fill();
+    dot(x-.26*r,y-.06*r,.36*r,greens[tone+1]);
   }
   rect(128,3,125,88,cream);rect(130,5,121,84,'#153678');
   label('고속도로',190,20,16,cream);label('장풍',154,47,16,cream);label('해주',226,47,16,cream);
@@ -555,6 +592,10 @@ function paintAmrok(g,lamps) {
     fill(-1.55,-len,3.1,len+3,'#202635');g.restore();
   }
   dot(202,138,3,'#473a35');
+  for(const [y,s] of [[192,'표파는곳'],[212,'매점'],[232,'타는 곳 ↑']]){
+    fill(152,y,100,19,lamps?'#152627':'#28565a');
+    text(s,202,y+9.5,15,lamps?'#b39667':'#ffebc6',89);
+  }
   if(lamps)return;
   // Horizontal strips for lotus end patterns, rafter tips and cut timbers.
   fill(2,86,146,32,'#275c60');fill(2,93,146,17,'#993326');
@@ -721,4 +762,23 @@ function paintMetro(g,lamps) {
   poly('#477469',[[214,174],[224,169],[239,181],[244,179],[244,193],[214,193]]);
   poly('#c45836',[[214,186],[232,177],[242,177],[237,180],[244,183],[244,189],[214,190]]);
   fill(214,191,30,6,'#7d4439');
+  // Fill the unused corner under the roundel. The station's shrubs
+  // and the little leaves below each bloom share this patch. Batch the
+  // strokes by colour so it needs only five extra fills at atlas creation.
+  fill(3,151,81,101,'#354d2c');
+  let seed=210;
+  const rand=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+  for(const [j,c] of ['#213822','#4d6a38','#618444','#78944b','#a5b95d'].entries()){
+    g.fillStyle=c;g.beginPath();
+    for(let i=0;i<140-j*22;i++){
+      const x=6+rand()*73,y=156+rand()*91,a=(rand()-.5)*3.14;
+      const r=4.6-j*.62,dx=r*Math.cos(a),dy=r*Math.sin(a);
+      g.moveTo(x-dx,y-dy);
+      g.lineTo(x-dy*.5,y+dx*.5);
+      g.lineTo(x+dx,y+dy);
+      g.lineTo(x+dy*.5,y-dx*.5);
+      g.closePath();
+    }
+    g.fill();
+  }
 }

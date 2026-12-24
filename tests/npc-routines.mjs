@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { attachRoutine, varyDay } from '../public/npc/work-day.js';
+import { commuteMode, modeCommute, commuteKm, walkCommute, carEvening } from '../public/npc/commute-time.js';
+import { hashString } from '../public/npc/core.js';
 import {
   setNpcTemplates, planAt, computeSpawnWeight, NemotronBridge, evaluateHonorificCompliance, fmtTpl, stepTrack,
 } from '../public/npc/core.js';
@@ -25,7 +28,7 @@ for (const c of C) {
   for (let i = 0; i < p.length; i++) {
     const [s, e, act, an] = p[i];
     assert.ok(e > s, `${c.uuid} row ${i}`); if (i) assert.equal(s, p[i - 1][1]);
-    assert.ok(c.anchors[an], `${c.uuid} anchor ${an}`); acts.add(act);
+    assert.ok(an === 'hike' ? act === 'hike' && R.hikes?.[c.uuid]?.lat : c.anchors[an], `${c.uuid} anchor ${an}`); acts.add(act); // 산행의 장소는 routines.json hikes (시민마다 고른 실제 산)
   }
 }
 for (const a of acts) { assert.ok(T.ui.ak[a], `ui.ak label for ${a}`); assert.ok(T.ib[a] || a === 'social_chat', `ib row for ${a}`); }
@@ -39,14 +42,30 @@ assert.ok(acts.size >= 8, 'routines should mix at least 8 activities');
   for (const c of C) {
     const p = R.plansRest[c.uuid], w = R.plans[c.uuid], work = q => q.filter(r => r[2] === 'work_focus').map(r => r[0] + '-' + r[1]).join();
     assert.equal(p[0][0], 0); assert.equal(p.at(-1)[1], 24);
-    for (let i = 0; i < p.length; i++) { assert.ok(p[i][1] > p[i][0]); if (i) assert.equal(p[i][0], p[i - 1][1]); assert.ok(c.anchors[p[i][3]], `${c.uuid} rest anchor ${p[i][3]}`); }
+    for (let i = 0; i < p.length; i++) { assert.ok(p[i][1] > p[i][0]); if (i) assert.equal(p[i][0], p[i - 1][1]); assert.ok(p[i][3] === 'hike' ? R.hikes?.[c.uuid]?.lat : p[i][3] === 'hikeR' ? R.hikesRest?.[c.uuid]?.lat : c.anchors[p[i][3]], `${c.uuid} rest anchor ${p[i][3]}`); }
     if (!work(w)) continue;
     if (shift(c.occupation)) { assert.equal(work(p), work(w), `${c.uuid} shift worker keeps hours`); kept++; }
     else { assert.ok(!p.some(r => r[2] === 'work_focus' || r[2] === 'commute_transit'), `${c.uuid} office worker off on rest day`); off++; }
   }
   assert.ok(off >= 20 && kept >= 5, `off ${off} kept ${kept}`);
   const npcSrc = fs.readFileSync('public/npc/npc.js', 'utf8');
-  assert.match(npcSrc, /c\.planR = rt\.plansRest/); assert.match(npcSrc, /function restSync\(/); assert.match(npcSrc, /wd === 0 \|\| wd === 6/);
+  assert.match(npcSrc, /attachRoutine\(c,\s*rt\)/);
+  assert.match(fs.readFileSync('public/npc/work-day.js', 'utf8'), /c\.planR = modeCommute\(rt\.plansRest/);
+  assert.match(npcSrc, /function restSync\(/); assert.match(npcSrc, /wd === 0 \|\| wd === 6/);
+  for (const raw of C) {
+    const c = structuredClone(raw);
+    assert.equal(attachRoutine(c, R), c);
+    const km = commuteKm(R.homes?.[raw.uuid] || raw.anchors?.home, raw.anchors?.work), mode = commuteMode('서울', ((hashString('cm' + raw.uuid) >>> 0) % 997) / 997, km), wc = p => (mode === 'walk' ? walkCommute(p, km) : mode === 'car' ? carEvening(p) : p);
+    assert.equal(c.commute, mode);
+    assert.equal(c.occupation, R.jobs?.[raw.uuid] ?? raw.occupation, 'senior job overrides the occupation');
+    assert.deepEqual(c.planW, wc(modeCommute(varyDay(R.plans[c.uuid], { ...raw, occupation: c.occupation }), mode)));
+    assert.equal(c.plan, c.planW);
+    assert.deepEqual(c.planR, wc(modeCommute(R.plansRest[c.uuid], mode)));
+    if (mode === 'transit') assert.equal(c.planR, R.plansRest[c.uuid]);
+    assert.deepEqual(c.anchors.home, { ...raw.anchors.home, ...R.homes?.[c.uuid] });
+    assert.deepEqual(c.anchors.hike, R.hikes?.[c.uuid] ?? raw.anchors.hike);
+    assert.deepEqual(c.rel, R.rel?.[c.uuid]);
+  }
 }
 
 // 3. 계획이 스폰 앵커와 활동을 정한다 (비 오면 계획 대신 대피).
@@ -130,6 +149,8 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   const PL = JSON.parse(fs.readFileSync('public/data/npc/places.json', 'utf8'));
   assert.equal(PL.schemaVersion, 'seoulsim.npc-places.v1'); assert.ok(PL.estimated && PL.st.length >= 300 && PL.sc.length > 1000);
   const { create } = await import('../public/npc/npc-places.js');
+  // 오늘이 방학이거나 졸업식 날이어도 평소 수업일로 잰다 (1월과 2월에 등하교와 운동장 시험이 깨졌다). 방학 시험은 저마다 켠다
+  globalThis.__game = { ...(globalThis.__game || {}), schoolBreak: false, ceremony: null };
   const toX = lo => (lo - 126.978) * 88200, toZ = la => -(la - 37.5665) * 111000, AR = T.ar;
   const mk = (cnt, m) => { const a = new Float32Array(cnt * 16); m.forEach(([x, z], i) => { a.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1], i * 16); }); return { visible: true, count: cnt, instanceMatrix: { array: a } }; };
   let day = new Date(2026, 11, 10), wxv = '';
@@ -195,7 +216,7 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     'smaller audience retains original identities and both ends of the arc');
   assert.ok(small.every(x => x.stage === small[0].stage && x.stage.count === 4));
   assert.ok(bks.length === PL.k.buskN + 1 && bks[0].wv > 0 && bks.some(x => x.ph) && !pl.ex(toX(bo), toZ(bl), 11, false, false).some(x => x.i.startsWith('bk:')) && pl.ex(toX(bo), toZ(bl), 15, false, true).some(x => x.i.startsWith('bk:')), 'Hongdae busker evenings, weekend afternoons');
-  const src9 = fs.readFileSync('public/npc/npc.js', 'utf8'); assert.match(src9, /crash = \{ x: a\.x/); assert.match(src9, /a\.wv > 0 \? -3/);
+  const src9 = fs.readFileSync('public/npc/npc.js', 'utf8'); assert.match(src9, /street\.post\('hit', PC\.x, PC\.z/); assert.match(src9, /a\.wv > 0 \? -3/);
   const [nl, no] = PL.nt[0], nx = toX(no), nz = toZ(nl);
   assert.ok(pl.mul(nx, nz, 22, false) >= 2 && pl.mul(nx, nz, 1, true) > pl.mul(nx, nz, 1, false) && pl.mul(nx, nz, 15, false) < 1.5, 'night spots busier 19-2h, weekends more');
   assert.ok(Array.from({ length: 200 }, (_, i) => pl.ar(nx, nz, 22, false, i * 131, 'commercial')).filter(a => a === AR[2] || a === AR[3]).length > 80, 'young crowd at night spots');
@@ -251,6 +272,7 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   }
   {
     // 운동장 축구: 평일 방과 후, 주말 낮, 비 오면 없음. 뛰는 사람은 2점 경로, 골키퍼 2명
+    globalThis.__game = { ...(globalThis.__game || {}), schoolBreak: false };
     const fb = (h, we, rain = false) => pl.ex(250, 250, h, rain, we).filter(x => x.i.startsWith('fb:'));
     const f16 = fb(16, false), run = f16.filter(x => x.pts);
     assert.ok(run.length >= 6 && run.every(x => x.ac === 'exercise_run' && x.pts.length === 4 && x.pts.every(Number.isFinite) && Math.hypot(x.pts[0] - 250, x.pts[1] - 250) < 46) && f16.filter(x => !x.pts).length % 2 === 0 && f16.some(x => !x.pts), 'school field football after class: ' + f16.length);
@@ -354,7 +376,7 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   for (const k of Object.keys(T.ib)) assert.ok(LF.th[k]?.length >= 3, 'thoughts for ' + k);
   const spawn = fs.readFileSync('public/npc/life-spawn.js', 'utf8');
   assert.match(spawn, /npc\/npc-life\.js/);
-  assert.match(fs.readFileSync('public/npc/npc.js', 'utf8'), /rt\.homes\?\.\[c\.uuid\]/);
+  assert.match(fs.readFileSync('public/npc/work-day.js', 'utf8'), /rt\.homes\?\.\[c\.uuid\]/);
 }
 
 // 10. 추적 NPC 1명: 계획 행이 바뀌면 목적지 앵커를 갱신하고, 실내 행 앵커에 닿으면 들어가 사라지며,
@@ -392,5 +414,15 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   const ui = fs.readFileSync('public/npc/npc-ui.js', 'utf8');
   assert.match(ui, /T\.ci/); assert.match(ui, /function vary\(/); assert.match(ui, /tierUsed === 'tier0'/, 'LLM replies are never replaced');
   assert.match(fs.readFileSync('public/phone/phone.js', 'utf8'), /n\.lm\(!lmOn\)/, 'phone chat can opt in to the browser AI');
+}
+{
+  // 단시간 근로: 주 36시간 미만 취업자 23.9%(2023), 30.8%(2024). 굽기의 PART_TIME(추정)이 사라지면 모두 전일제가 된다
+  const wh = p => (p || []).filter(r => r[2] === 'work_focus').reduce((a, r) => a + r[1] - r[0], 0);
+  const wk = C.map(c => wh(R.plans[c.uuid]) * 5 + wh(R.plansRest[c.uuid]) * 2).filter(h => h > 0), sh = wk.filter(h => h < 36).length / wk.length;
+  assert.ok(sh > .15 && sh < .4, `share of workers under 36 h a week ${sh.toFixed(2)}`);
+  // 긴 근무: 주 53시간 이상 취업자 9.6%. 굽기의 LONG_TIME(추정)이 사라지면 하루 10시간 넘게 일하는 사람이 없어진다
+  const day = C.map(c => wh(R.plans[c.uuid])).filter(h => h > 0), lg = day.filter(h => h >= 10).length / day.length;
+  assert.ok(lg > .02 && lg < .2, `share of workers with a 10 h day ${lg.toFixed(2)}`);
+  for (const c of C) for (const r of R.plans[c.uuid]) if (r[2] === 'work_focus') assert.ok(r[1] <= 23.75, 'work ends before midnight');
 }
 console.log('[PASS] npc routines, activity dialogue pools, browser AI tier3 wiring, CIT-4 tracked plan legs');

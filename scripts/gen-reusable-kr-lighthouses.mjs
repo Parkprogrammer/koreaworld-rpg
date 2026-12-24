@@ -1,18 +1,19 @@
 // Procedural generator for 3 reusable Korean coastal lighthouse archetype GLBs
-// and a declarative placement catalog across 24 real Korean coastal lighthouses.
+// and a declarative placement catalog across 23 real Korean coastal lighthouses.
 //
 // Builds:
 //   1. public/models/heroes/shared-kr-lighthouse-white.glb      (height ~18.5 m, ~45-75 KB, 2 draw calls)
 //   2. public/models/heroes/shared-kr-lighthouse-red.glb        (height ~13.5 m, ~35-65 KB, 2 draw calls)
 //   3. public/models/heroes/shared-kr-lighthouse-octagonal.glb  (height ~16.5 m, ~45-75 KB, 2 draw calls)
 //   4. contributions/assets/shared-kr-lighthouse-{white,red,octagonal}.json (CC-BY-SA-4.0)
-//   5. scripts/regional-landmarks/reusable/lighthouses.json     (24 real coastal sites)
+//   5. scripts/regional-landmarks/reusable/lighthouses.json     (23 real coastal sites)
 //
 // Run: TERRARIUM_CACHE=/tmp/terrarium_lighthouses node scripts/gen-reusable-kr-lighthouses.mjs
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -848,7 +849,7 @@ async function buildOctagonalLighthouse() {
 }
 
 // ============================================================================
-// 24 Real Korean Coastal Lighthouse Sites (East, South, West, Jeju, Ulleung, Dokdo)
+// 23 Real Korean Coastal Lighthouse Sites (East, South, West, Jeju, Ulleung, Dokdo)
 // ============================================================================
 const LIGHTHOUSE_SITES = [
   {
@@ -982,71 +983,6 @@ const LIGHTHOUSE_SITES = [
     exclusionRadius: 16,
   },
   {
-    id: 'yeosu-odongdo-lighthouse',
-    name: '여수 오동도 등대',
-    enName: 'Yeosu Odongdo Lighthouse',
-    gu: '전남 여수시',
-    enGu: 'Yeosu, Jeonnam',
-    lat: 34.74553,
-    lon: 127.76811,
-    variant: 'octagonal',
-    ry: 0.70,
-    scale: 1.10,
-    exclusionRadius: 17,
-  },
-  {
-    id: 'mokpo-mokpogu-lighthouse',
-    name: '해남 목포구등대',
-    enName: 'Haenam Mokpogu Lighthouse',
-    gu: '전남 해남군',
-    enGu: 'Haenam, Jeonnam',
-    lat: 34.76251,
-    lon: 126.32053,
-    variant: 'octagonal',
-    ry: -1.20,
-    scale: 0.95,
-    exclusionRadius: 16,
-  },
-  {
-    id: 'goheung-sorokdo-lighthouse',
-    name: '고흥 소록도 등대',
-    enName: 'Goheung Sorokdo Lighthouse',
-    gu: '전남 고흥군',
-    enGu: 'Goheung, Jeonnam',
-    lat: 34.50328,
-    lon: 127.11363,
-    variant: 'white',
-    ry: -0.45,
-    scale: 0.90,
-    exclusionRadius: 15,
-  },
-  {
-    id: 'yeonggwang-beopseongpo-lighthouse',
-    name: '영광 법성포 방파제등대',
-    enName: 'Yeonggwang Beopseongpo Breakwater Lighthouse',
-    gu: '전남 영광군',
-    enGu: 'Yeonggwang, Jeonnam',
-    lat: 35.35728,
-    lon: 126.43155,
-    variant: 'red',
-    ry: -1.45,
-    scale: 0.88,
-    exclusionRadius: 14,
-  },
-  {
-    id: 'buan-wido-lighthouse',
-    name: '부안 위도 등대',
-    enName: 'Buan Wido Lighthouse',
-    gu: '전북 부안군',
-    enGu: 'Buan, Jeonbuk',
-    lat: 35.60930,
-    lon: 126.26607,
-    variant: 'white',
-    ry: -1.75,
-    scale: 0.95,
-    exclusionRadius: 16,
-  },
-  {
     id: 'taean-ongdo-lighthouse',
     name: '태안 옹도 등대',
     enName: 'Taean Ongdo Lighthouse',
@@ -1083,45 +1019,6 @@ const LIGHTHOUSE_SITES = [
     variant: 'red',
     ry: -1.30,
     scale: 1.04,
-    exclusionRadius: 15,
-  },
-  {
-    id: 'jeju-seopjikoji-lighthouse',
-    name: '제주 섭지코지 방두포등대',
-    enName: 'Jeju Seopjikoji Bangdupo Lighthouse',
-    gu: '제주 서귀포시',
-    enGu: 'Seogwipo, Jeju',
-    lat: 33.42372,
-    lon: 126.93025,
-    variant: 'white',
-    ry: 1.15,
-    scale: 0.92,
-    exclusionRadius: 16,
-  },
-  {
-    id: 'jeju-sarabong-lighthouse',
-    name: '제주 사라봉 산지등대',
-    enName: 'Jeju Sarabong Sanji Lighthouse',
-    gu: '제주 제주시',
-    enGu: 'Jeju City, Jeju',
-    lat: 33.51972,
-    lon: 126.54417,
-    variant: 'octagonal',
-    ry: 3.05,
-    scale: 1.06,
-    exclusionRadius: 17,
-  },
-  {
-    id: 'seogwipo-seongsan-lighthouse',
-    name: '서귀포 성산포항 방파제등대',
-    enName: 'Seogwipo Seongsanpo Breakwater Lighthouse',
-    gu: '제주 서귀포시',
-    enGu: 'Seogwipo, Jeju',
-    lat: 33.47306,
-    lon: 126.93472,
-    variant: 'red',
-    ry: 1.65,
-    scale: 0.98,
     exclusionRadius: 15,
   },
   {
@@ -1251,7 +1148,7 @@ async function main() {
     }
   }
 
-  // Step 4: Sample real Terrarium DEM elevation for all 24 coastal lighthouse sites.
+  // Step 4: Sample real Terrarium DEM elevation for all coastal lighthouse sites.
   const demVals = sampleDemPoints(siteXZ, DEM_CACHE_DIR);
   const combinedI18n = {};
   const landmarks = [];
@@ -1333,7 +1230,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
   console.log(`[LH-CAT] Wrote ${landmarks.length} lighthouse placements -> ${path.relative(REPO_ROOT, catalogPath)}`);
 }
 

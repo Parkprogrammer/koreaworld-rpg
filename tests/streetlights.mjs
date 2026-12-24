@@ -49,6 +49,15 @@ for (let i = 0; i < lamps.length; i++) for (let j = i + 1; j < lamps.length; j++
   assert.ok(Math.hypot(lamps[i].x - lamps[j].x, lamps[i].z - lamps[j].z) >= GAP - 1e-6, 'lamp spacing');
 }
 // 상한, 차단 콜백
+// A road drawn wider than its data: the lamps step out to the drawn kerb, and stay away where there is none.
+{
+  const drawn = half => placeStreetlights({ roads: [{ c: 1, w: 14, pts: [[-150, 0], [150, 0]] }], cx: 0, cz: 0, R: 420, maxCount: 600, heightAt: () => 0, coverAt: () => 0, isBlocked: () => false, asphaltAt: (x, z) => Math.abs(z) < half });
+  const plain = drawn(7), wide = drawn(9.6);
+  assert.ok(plain.length > 8 && plain.every(l => Math.abs(l.z) < 8), 'narrow road keeps its lamps');
+  assert.equal(wide.length, plain.length, 'no lamp is lost');
+  assert.ok(wide.every(l => Math.abs(l.z) >= 9.9 && Math.abs(l.z) < 11 && Math.abs(l.hz) < Math.abs(l.z)), 'lamps stand behind the drawn kerb and reach over the road');
+  assert.equal(drawn(40).length, 0, 'no lamp on asphalt');
+}
 assert.equal(placeStreetlights({ roads, cx: 0, cz: 0, R: 420, maxCount: 7, heightAt: slope, coverAt: () => 0, isBlocked: () => false }).length, 7);
 assert.equal(placeStreetlights({ roads, cx: 0, cz: 0, R: 420, maxCount: 600, heightAt: slope, coverAt: () => 3, isBlocked: () => false }).length, 0, 'water cover blocks');
 assert.equal(placeStreetlights({ roads, cx: 0, cz: 0, R: 420, maxCount: 600, heightAt: slope, coverAt: () => 0, isBlocked: () => true }).length, 0, 'isBlocked blocks');
@@ -70,6 +79,10 @@ const lights = createStreetlights({
 });
 lights.update(1, { x: 0, z: 0 }, 'day');
 assert.equal(lights.poles.count, 2);
+assert.ok(lights.poles.castShadow && lights.poles.receiveShadow);
+const bolts = traffic.poleFoot.filter(([c,r,,,s])=>c && s===6 && r<.03);
+assert.equal(bolts.length,6);
+assert.ok(bolts.every(b=>Math.abs(Math.hypot(b[5],b[7])-.244)<.001));
 assert.equal(lights.pools.count, 2);
 assert.equal(lights.pools.visible, false);
 lights.update(1, { x: 0, z: 0 }, 'night');

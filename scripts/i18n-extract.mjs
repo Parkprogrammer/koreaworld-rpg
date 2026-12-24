@@ -20,7 +20,7 @@ const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SCRIPT), '..');
 const HAN = /[가-힣]/;
 const PLACE = /^(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)$|(?:특별시|광역시|특별자치도|특별자치시|[가-힣]{2}도|시|군|구|동|읍|면|리|로|길|역|궁|문|산|천|강|섬|봉|공원|광장|시장)$/;
-const SKIP_DIRS = new Set(['node_modules', 'lib', 'chunks', 'korea', 'models', 'textures', 'i18n', 'llm']);
+const SKIP_DIRS = new Set(['node_modules', 'lib', 'chunks', 'korea', 'models', 'textures', 'i18n', 'llm', 'rooms']); // rooms: public/interact/rooms draws only 3D writing inside shops, which stays Korean
 // Data files whose Korean strings reach the screen (menus, apps, quests, rooms, dialogue, news).
 export const DATA = [
   'public/phone', 'public/interact', 'public/quests', 'public/racing', 'public/life', 'public/news', 'public/god',
@@ -120,8 +120,9 @@ function fromHtml(code, file, add) {
 
 function fromJson(v, file, add, key) {
   if (typeof v === 'string') {
-    if (!HAN.test(v) || HIDDEN_KEY.test(key || '') || looksRegex(v)) return;
+    // A role tag such as 'w|' or 'f1|' (npc-story.js) is not a regex: strip it before the regex test (22차 비평: tagged lines were skipped, so 36 story lines had no English)
     const a = v.replace(/^[a-zN0-9]+\|(?=\S)/, '');
+    if (!HAN.test(v) || HIDDEN_KEY.test(key || '') || looksRegex(a)) return;
     const forms = new Set([a.replace(/\{(\w+)\|([^}]*)\}/g, '{$1}$2'), a.replace(/\{(\w+)\|([^}]*)\}/g, (_, k, j) => '{' + k + '}' + (JO[j] ?? j))]);
     for (const f of forms) for (const p of pieces(f)) add(p.replace(/\{(\w+)\}/g, '{$1}'), file);
     return;

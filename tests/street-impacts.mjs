@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { packTreeShadows } from '../src/tree-shadows.js';
 import { createRoadImpacts, resistance } from '../public/traffic-ext/road-impacts.js';
 import { drivingBody, touch, strikePerson } from '../public/traffic-ext/street-contact.js';
-import { bikeRiderGeometry } from '../public/traffic-ext/cyclists.js';
+import { bikeGeometry } from '../public/traffic-ext/bicycle.js';
 import { createBreakables } from '../public/traffic-ext/breakables.js';
 
 const sedan = { mass:1.31,length:4.7,width:1.85 };
@@ -103,8 +104,11 @@ for (const hz of [20,30,60,120]) {
       for (const o of [trunk,crown]) {
         const pose = [...o.treeFalls.values()][0];
         o.count = 2;
-        o.setMatrixAt(0,matrix(22,0,0,h));
-        o.setMatrixAt(1,pose.current);
+        o.setMatrixAt(0,pose.current);
+        o.setMatrixAt(1,matrix(122,0,0,h));
+        // Moving into the second tree's shadow range moves the fallen pair to slot 1.
+        assert.equal(packTreeShadows(o.instanceMatrix.array, 32, 122, 0), 1);
+        assert.equal(o.instanceMatrix.array[12], 122);
         o.instanceMatrix.needsUpdate = true;
       }
       tick();
@@ -133,15 +137,18 @@ for (const hz of [20,30,60,120]) {
 }
 {
   const {scene,layer,tick,car,reports} = setup();
-  const c = layer('regional-cyclists-city',matrix(0,0,2.8),bikeRiderGeometry(THREE));
-  c.cyclists = [{ i:0, on:true, v:4 }];
+  const c = layer('regional-cyclists-city',matrix(0,0,2.8),bikeGeometry(THREE,'city',.3));
+  const person = { o:new THREE.Group() };
+  scene.add(person.o);
+  c.cyclists = [{ i:0, on:true, v:4, person }];
   tick(15);
   assert.ok(!c.cyclists[0].on && c.cyclists[0].down > 0);
   const rider = scene.getObjectByName('ejected-rider'), bike = scene.getObjectByName('road-impact-debris');
+  assert.ok(rider === person.o && person.thrown);
   assert.ok(rider.position.distanceTo(bike.position) > .5 && car.speed < 24);
   assert.equal(reports.length,1);
   tick(310);
-  assert.ok(!rider.parent && !bike.parent);
+  assert.ok(!bike.parent && rider.parent === scene && !rider.visible && !person.thrown,'the citizen returns to the pool');
 }
 {
   const {scene,layer,car} = setup();

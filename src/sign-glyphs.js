@@ -8,7 +8,7 @@ import { DataTexture, RedFormat, UnsignedByteType, LinearMipmapLinearFilter } fr
 
 export const GLYPH_CELL = 64;
 const INK = 50;
-const COLS = 64, W = COLS * GLYPH_CELL, MAX_ROWS = 64;
+const COLS = 64, W = COLS * GLYPH_CELL, MAX_ROWS = 64, SLICE = 8;
 const FONT_FAM = '"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 
 let atlas = null;
@@ -57,30 +57,32 @@ function makeAtlas() {
   // Letters wait here until flush() or grow(). Each one is clipped to its own
   // cell, so the pixels equal those of a separate 64 px canvas per letter.
   let pend = [];
-  const paint = () => {
-    const c = ensureCanvas(), todo = pend;
-    pend = [];
-    if (!c || !c.getImageData) return;
-    for (let i = 0; i < todo.length; i += COLS) {
-      const n = Math.min(COLS, todo.length - i), sw = n * GLYPH_CELL;
+  // Rasterising a full strip takes several ms, so work with a deadline goes SLICE letters at a time.
+  const paint = (until = Infinity) => {
+    const c = ensureCanvas(), size = until < Infinity ? SLICE : COLS;
+    if (!c || !c.getImageData) pend = [];
+    while (pend.length) {
+      const todo = pend.splice(0, size), n = todo.length, sw = n * GLYPH_CELL;
       c.clearRect(0, 0, sw, GLYPH_CELL);
       for (let k = 0; k < n; k++) {
         c.save(); c.beginPath(); c.rect(k * GLYPH_CELL, 0, GLYPH_CELL, GLYPH_CELL); c.clip();
         // 세 글자 이상인 키는 64칸 좌표의 SVG 경로(브랜드 간판 도형)
-        const t = todo[i + k][0];
+        const t = todo[k][0];
         if (t.length > 2) { c.translate(k * GLYPH_CELL, 0); c.fill(new Path2D(t)); }
         else c.fillText(t, k * GLYPH_CELL + GLYPH_CELL / 2, GLYPH_CELL / 2 + 2);
         c.restore();
       }
       const img = c.getImageData(0, 0, sw, GLYPH_CELL).data;
       for (let k = 0; k < n; k++) {
-        const slot = todo[i + k][1], ox = (slot % COLS) * GLYPH_CELL, oy = ((slot / COLS) | 0) * GLYPH_CELL;
+        const slot = todo[k][1], ox = (slot % COLS) * GLYPH_CELL, oy = ((slot / COLS) | 0) * GLYPH_CELL;
         for (let y = 0; y < GLYPH_CELL; y++) {
           const row = (oy + y) * W + ox, src = (y * sw + k * GLYPH_CELL) * 4 + 3;
           for (let x = 0; x < GLYPH_CELL; x++) data[row + x] = img[src + x * 4];
         }
       }
+      if (size < COLS && performance.now() >= until) break;
     }
+    return !pend.length;
   };
 
   function draw(ch, slot) {
@@ -122,6 +124,18 @@ function makeAtlas() {
     },
     // 칸 0(흰색) 중앙 UV
     solidUv(out) { out[0] = 32 / W; out[1] = 32 / (MAX_ROWS * GLYPH_CELL); return out; },
+    // Paint waiting letters until the deadline. True once none wait.
+    paint,
+    // Measure (and paint) the letters a sign needs before it is baked. False when time ran out: call again next frame.
+    // Every call gets at least one letter or slice further.
+    ahead(chars, until) {
+      for (const c of chars) {
+        if (map.has(c)) continue;
+        if (pend.length >= SLICE) { paint(0); if (performance.now() >= until) return false; }
+        if (this.glyph(c) && performance.now() >= until) return false;
+      }
+      return true;
+    },
     get vScale() { return MAX_ROWS / rows; },
     flush() {
       if (!dirty) return false;
@@ -175,13 +189,10 @@ export function disposeSignAtlas() {
   if (sharedMat) { sharedMat.dispose(); sharedMat = null; }
 }
 
-const SG_VERT = ['#include <common>\nattribute float aSgEm;\nvarying float vSgEm,vSgPh;\nuniform float uSgVScale;', '#include <begin_vertex>\nvSgEm=aSgEm;vSgPh=fract(sin(dot(floor(position.xz*.25),vec2(12.9898,78.233)))*43758.5453);', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y*=uSgVScale;\n#endif'];
-const SG_FRAG = [
-  '#include <common>\nvarying float vSgEm,vSgPh;\nuniform float uSgT;',
-  '#ifdef USE_MAP\ndiffuseColor.a*=texture2D(map,vMapUv).r;\n#endif',
-  // aSgEm > 1.5: 네온,LED 깜빡임 간판(노래방,호프,모텔 등), 4m 칸마다 위상이 달라 동시에 깜빡이지 않음
-  '#include <emissivemap_fragment>\nfloat sgE=vSgEm;if(sgE>1.5)sgE=(sgE-1.)*(.3+.7*step(.28,fract(uSgT*.55+vSgPh)));totalEmissiveRadiance=vColor.rgb*sgE*emissive.r*1.8;',
-];
+let finish;
+export const setSignFinish = data => { finish = data; };
+const SG_VERT = ['#include <common>\nattribute float aSgEm;\nvarying float vSgEm,vSgPh;varying vec2 vSgAt;\nuniform float uSgVScale;', '#include <begin_vertex>\nvSgAt=vec2(dot(position.xz,vec2(normal.z,-normal.x)),position.y);vSgEm=aSgEm;vSgPh=fract(sin(dot(floor(position.xz*.25),vec2(12.9898,78.233)))*43758.5453);', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y*=uSgVScale;\n#endif'];
+const SG_FRAG = '#include <common>\nvarying float vSgEm,vSgPh;varying vec2 vSgAt;\nuniform float uSgT;';
 
 let sharedMat = null;
 // 서울 전체 간판 공용 재질 (setSignGlow 로 emissiveIntensity만 바꿉니다)
@@ -204,12 +215,13 @@ export function getSignMaterial(em = .08) {
     s.uniforms.uSgVScale = uSgVScale; s.uniforms.uSgT = uSgT;
     s.vertexShader = s.vertexShader.replace('#include <common>', SG_VERT[0]).replace('#include <begin_vertex>', SG_VERT[1]).replace('#include <uv_vertex>', SG_VERT[2]);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', SG_FRAG[0])
-      .replace('#include <map_fragment>', SG_FRAG[1])
+      .replace('#include <common>', SG_FRAG + (finish?.[0] || ''))
+      .replace('#include <map_fragment>', finish?.[1] || 'diffuseColor.a*=texture2D(map,vMapUv).r;')
+      .replace('#include <color_fragment>', finish ? '' : '#include <color_fragment>')
       .replace('#include <alphatest_fragment>', '#ifdef ALPHA_TO_COVERAGE\ndiffuseColor.a=smoothstep(.085,.865,diffuseColor.a);if(diffuseColor.a==0.)discard;\n#else\n#include <alphatest_fragment>\n#endif')
-      .replace('#include <emissivemap_fragment>', SG_FRAG[2]);
+      .replace('#include <emissivemap_fragment>', finish?.[2] || 'totalEmissiveRadiance=vColor.rgb*vSgEm*emissive.r;');
   };
-  mat.customProgramCacheKey = () => 'sgGlyph4';
+  mat.customProgramCacheKey = () => 'sgGlyph5';
   // A road legend can be the only sign in view. Flush on this material
   // so these signs never depend on a shop mesh being on screen.
   mat.onBeforeRender = tickSignTime;

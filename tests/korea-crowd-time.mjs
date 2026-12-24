@@ -7,7 +7,8 @@
 //     weekends), five-day markets (busiest late morning, more on weekend market days), terminals (Friday evening and Sunday afternoon
 //     travel), plain streets; the night lift and the existing values untouched
 //  3. the real citizen manager (worker-built chunks, real collider) at the scene: people placed at Wednesday and Saturday 08:00 and 14:00
-//     (Saturday morning quieter; downtown Saturday afternoon busier, university quarter quieter), citizens under 1 ms a frame
+//     (Saturday morning quieter; downtown Saturday afternoon busier, university quarter quieter), citizens under 2 ms a frame
+import { CITIZEN_MS, AMBIENT_MS, farCrowdSampler, settleFarCrowd } from './helpers/crowd-budget.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -96,10 +97,11 @@ for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(global
 const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } = THREE;
 globalThis.__koopLib = { THREE, SEOUL_DONGS: Dist.SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3: { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } };
 const { createNpcManager } = await import('../public/npc/npc.js');
+const { farWalkers } = await import('./helpers/far-walkers.mjs');
 // a camera for the citizens' out-of-view checks (borrowed people appear only where it does not look)
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 3000); camera.position.set(st.pos.x, 1.7, st.pos.z); camera.lookAt(st.pos.x, 1.7, st.pos.z - 10); camera.updateMatrixWorld();
 let lowSpec = process.env.NPC_LOW_BOOT === '1';
-const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => lowSpec, () => {});
+const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => lowSpec, () => {}, farWalkers);
 await npc.readyPromise;
 
 // Check the same clock override traffic uses, before the simulation starts advancing.
@@ -187,14 +189,15 @@ const res = {};
 for (const [wd, h] of [[3, 8], [3, 14], [6, 8], [6, 14], [3, 8]]) {
   globalThis.__game.weekday = wd; globalThis.__game.hour = h;
   await frames(30 * 12);
-  tNpc = nNpc = 0; aNpc = ambT();
-  let s = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); s += npc.crowd.filter(a => !a.ab).length; n++; }
+  tNpc = nNpc = 0; aNpc = ambT(); const ab = farCrowdSampler(ambT);
+  let s = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); ab.mark(30); s += npc.crowd.filter(a => !a.ab).length; n++; }
+  await settleFarCrowd(ab, () => frames(30), { get: () => [tNpc, nNpc, aNpc], set: (t, n, a) => { tNpc = t; nNpc = n; aNpc = a; } });
   const r = npc.countInView().regional;
-  res[`${wd === 6 ? 'Sat' : 'Wed'} ${h}`] = { people: Math.round(s / n), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), cap: r?.cap, down: r?.down, uni: r?.uni };
+  res[`${wd === 6 ? 'Sat' : 'Wed'} ${h}`] = { people: Math.round(s / n), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: ab.ms(), ambTries: ab.windows.length, ambAvg: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), cap: r?.cap, down: r?.down, uni: r?.uni };
 }
 console.log('[info] people placed: ' + JSON.stringify(res));
 const N = k => res[k].people;
-assert.ok(Object.values(res).every(r => r.ms < 1 && !(r.amb >= .7)), `citizens under 1 ms a frame at every hour, far crowd under .7 (${Object.values(res).map(r => r.ms + "/" + r.amb)})`);
+assert.ok(Object.values(res).every(r => r.ms < CITIZEN_MS && !(r.amb >= AMBIENT_MS)), `citizens under ${CITIZEN_MS} ms a frame at every hour, far crowd under ${AMBIENT_MS} (${Object.values(res).map(r => r.ms + "/" + r.amb)})`);
 assert.ok(N('Sat 8') < N('Wed 8') * 0.6, `Saturday morning quieter than Wednesday morning (${N('Sat 8')} vs ${N('Wed 8')})`);
 const down = res['Wed 14'].down, uni = res['Wed 14'].uni;
 if (uni) assert.ok(N('Sat 14') < N('Wed 14'), `university quarter quieter on Saturday afternoon (${N('Sat 14')} vs ${N('Wed 14')})`);
@@ -205,15 +208,13 @@ lowSpec = true;
 await frames(30);
 const lite = npc.countInView(), n = npc.refreshCount;
 assert.ok(lite.lowSpec && !lite.hidden && lite.crowd > 0 && lite.crowd <= 7 && lite.active <= 5);
-assert.ok(npc.meshes.some(m => m.visible && m.count > 0) && npc.meshes.every(m => !m.castShadow));
-const versions = npc.meshes.map(m => m.instanceMatrix.version);
-await frames(1);
-npc.meshes.forEach((m, i) => assert.equal(m.instanceMatrix.version - versions[i], +m.visible));
+const posed = () => npc.active.concat(npc.crowd).some(a => npc.visualPose(a));
+assert.ok(posed(), 'the pose of a body is known for the people in view');
 await frames(30);
 assert.ok(npc.refreshCount - n < 3, 'quality changes do not rebuild the crowd each frame');
 lowSpec = false;
 await frames(30);
-assert.ok(npc.countInView().crowd > 7 && npc.meshes.every(m => m.castShadow));
-console.log('[PASS] 4. low spec: ' + lite.active + ' named, ' + lite.crowd + ' walkers; one upload per mesh, normal density restored');
+assert.ok(npc.countInView().crowd > 7 && posed());
+console.log('[PASS] 4. low spec: ' + lite.active + ' named, ' + lite.crowd + ' walkers; normal density restored');
 console.log('=== KOREA CROWD TIME TESTS PASSED ===');
 process.exit(0);

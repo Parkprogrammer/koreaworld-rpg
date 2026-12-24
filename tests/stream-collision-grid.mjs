@@ -38,6 +38,66 @@ collider.setChunk('0,0', null);
 assert.equal(collider.roofAt(near.x, near.z, Infinity), -Infinity);
 console.log('[PASS] Shared collision grid with cross-chunk overhangs, radius and eviction');
 
+// A neighbouring building can arrive after the first contact with a
+// dense tile. Extend its bounds both before and after materialising the grid.
+for (const warm of [false,true]) {
+  const c=new ChunkCollider(), rows=Array.from({length:64},(_,i)=>box(20+i,3));
+  c.setChunk('0,0',rows);
+  if (warm) assert.equal(c.roofAt(22,11,Infinity),3);
+  const hit={x:503,z:12};
+  assert.equal(c.hits(hit,.35),false);
+  const outside=box(501,21);
+  rows.push(outside);
+  assert.equal(c.roofAt(hit.x,hit.z,Infinity),21);
+  assert.equal(c.lastRoof,outside);
+  assert.equal(c.hits(hit,.35),true);
+  assert.equal(c.hits({x:500.8,z:12},.35),true);
+  assert.equal(c.push({...hit},.35).b,outside);
+  rows.push(box(-6,9));
+  assert.equal(c.roofAt(-4,12,Infinity),9);
+  rows.length=64;
+  assert.equal(c.roofAt(-4,12,Infinity),-Infinity);
+  assert.equal(c.hits(hit,.35),false);
+  c.setChunk('0,0',null);
+  assert.equal(c.roofAt(22,11,Infinity),-Infinity);
+}
+
+// Repeated animation ticks share only the neighbouring chunk lookup.
+// Include a tie across x=0, negative tiles, a live height change and
+// replacement of one neighbour while the observer stays in place.
+{
+  const c=new ChunkCollider(), p={x:-.2,z:12};
+  const west=box(-2,10), east=box(-1,10);
+  c.setChunk('0,0',[east]);
+  c.setChunk('-1,0',[west]);
+  let reads=0;
+  const get=c._n.get.bind(c._n);
+  c._n.get=k=>{ reads++; return get(k); };
+  assert.equal(c.roofAt(p.x,p.z,Infinity),10);
+  assert.equal(c.lastRoof,west);
+  assert.equal(reads,9);
+  for (let i=0;i<10;i++) {
+    assert.equal(c.hits(p,.4),true);
+    assert.ok(c.push({...p},.4));
+    east.top=12+i;
+    assert.equal(c.roofAt(p.x,p.z,Infinity),east.top);
+    assert.equal(c.lastRoof,east);
+  }
+  assert.equal(reads,9);
+  c.setChunk('0,0',[box(7,25)]);
+  assert.equal(c.roofAt(p.x,p.z,Infinity),10);
+  assert.equal(c.lastRoof,west);
+  assert.equal(reads,18);
+  assert.equal(c.roofAt(.2,p.z,Infinity),10);
+  assert.equal(reads,27);
+  c.setChunk('-1,0',null);
+  assert.equal(c.hits(p,.4),false);
+  const fixture=box(-1,1);
+  assert.equal(c.hits(p,.4,[fixture]),true);
+  assert.equal(c.hits(p,.4),false);
+}
+console.log('[PASS] Reused owner lists, late arrivals, tied roofs and neighbour replacement');
+
 // A 24 m leg straddles a cell edge. Obstacles along either 1.5 m detour
 // must give the same answer as a full query, including the body radius.
 const props = new ChunkCollider(), L=23.99;
@@ -69,3 +129,27 @@ assert.equal(props.nearbyProps({x:10,z:10}),props.propObstacles);
 props.propObstacles=null;
 assert.deepEqual(props.nearbyProps({x:10,z:10}),[]);
 console.log('[PASS] Full and narrowed street fixture checks on both sides of a cell boundary');
+
+// Boxes taken out of the long extra list leave the grid without a rebuild, and every cell stays what a new grid would hold.
+{
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, c = new ChunkCollider();
+  const mk = () => { const x = rnd() * 900, z = rnd() * 900, w = 1 + rnd() * 30; return { pts: [x, z, x + w, z, x + w, z + w], x0: x, x1: x + w, z0: z, z1: z + w, top: 5 }; };
+  c.addExtra(Array.from({ length: 1500 }, mk));
+  const p = { x: 0, z: 0 }, at = (o, x, z) => { p.x = x; p.z = z; return o._bc(o.extra, p, 1); };
+  const same = what => {
+    const fresh = new ChunkCollider(); fresh.extra = c.extra.slice();
+    for (let x = -16; x < 960; x += 32) for (let z = -16; z < 960; z += 32) assert.deepEqual(at(c, x, z).map(b => c.extra.indexOf(b)), at(fresh, x, z).map(b => c.extra.indexOf(b)), what);
+  };
+  at(c, 100, 100); const map = c._bg.get(c.extra).m;
+  for (let round = 0; round < 40; round++) {
+    const e = c.extra, some = Array.from({ length: 1 + (rnd() * 40 | 0) }, () => e[rnd() * e.length | 0]);
+    if (round % 3 === 0) c.removeExtra(some);
+    else if (round % 3 === 1) for (const b of some) { const i = e.indexOf(b); if (i >= 0) e.splice(i, 1); }
+    if (round % 2) c.addExtra(Array.from({ length: 1 + (rnd() * 50 | 0) }, mk));
+    if (round % 5 === 0) c.extra.splice(0, 1);
+    same('round ' + round);
+  }
+  assert.equal(c._bg.get(c.extra).m, map, 'the grid was kept');
+  const moved = c.extra[300]; moved.x0 += 200; moved.x1 += 200; c.extra.splice(10, 1); same('a box that moved');
+  c.removeExtra(c.extra.slice(0, 900)); same('most of the list gone');
+}

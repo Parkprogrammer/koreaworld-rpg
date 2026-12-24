@@ -3,7 +3,10 @@ import argparse
 import hashlib
 import json
 import plistlib
+import re
 import stat
+import subprocess
+import sys
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -11,7 +14,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "out"
 APP = "KO-OP-Beon"
-TARGETS = {"macOS": "Mac", "Windows": "Windows", "Linux": "Linux"}
+TARGETS = {"macOS": "Mac", "Windows": "Windows", "Linux": "Linux", "Unreal": "Unreal"}
 
 
 def check(ok, message):
@@ -70,8 +73,11 @@ def app_bundle(bundle, arc):
 def rules(source, arc, prefix):
     # The staging command copies only these shared modules. No user records,
     # shell environment, credentials or local tools are part of an archive.
-    files = json.loads((ROOT / "tools/pc/runtime-files.json").read_bytes())
-    for item in [*files, "package.json", ".gdignore", "tools/pc/area.json"]:
+    files = json.loads(subprocess.check_output(["node", "tools/pc/runtime-index.mjs"], cwd=ROOT))
+    for item in files:
+        path = "simulation/" + item
+        arc.add(source, path, prefix + path, expected=hashlib.sha256((ROOT / item).read_bytes()).hexdigest())
+    for item in ["package.json", ".gdignore", "tools/pc/area.json"]:
         path = "simulation/" + item
         arc.add(source, path, prefix + path)
 
@@ -100,12 +106,77 @@ def preview(target, arc):
         arc.add(source, "licenses/Node.txt")
 
 
+def inspection_inputs(pack, arc):
+    # This is the same reader as the editor launcher's. No arbitrary files
+    # under Visits, recordings or private sessions can enter a release.
+    sys.path.insert(0, str(ROOT / "apps/unreal/BuildTools"))
+    try:
+        import visits
+        places = visits.validate(pack / "Unreal")
+    finally:
+        sys.path.pop(0)
+    path = "Unreal/Visits/Index.json"
+    arc.add(pack, path, "Inputs/" + path)
+    for row in json.loads((pack / path).read_bytes())["places"]:
+        place = places[row["key"]]
+        for asset, expected in [(place["layout"], row["layout"]), (place["geometry"], row["geometry"]),
+                                *((v, row["frames"][k]["hash"]) for k, v in place["frames"].items())]:
+            name = asset.relative_to(pack).as_posix()
+            if "Inputs/" + name not in arc.digests:
+                arc.add(pack, name, "Inputs/" + name, expected=expected)
+            check(arc.digests["Inputs/" + name] == expected, "Changed inspection input")
+
+
+def surface_inputs(pack, arc, part):
+    for item in part.get("maps", {}).values():
+        tex = item["name"]
+        check(re.fullmatch("T_1_[a-f0-9]{24}", tex), "Invalid texture name")
+        file = "Unreal/Textures/" + tex + ".kwt"
+        dest = "Inputs/" + file
+        if dest not in arc.digests:
+            arc.add(pack, file, dest, expected=item["hash"])
+        check(arc.digests[dest] == item["hash"], "Texture content mismatch")
+
+
+def unreal(arc):
+    source = ROOT / "apps/unreal"
+    for name in ("KOOPWorld.uproject", "README.md"):
+        arc.add(source, name)
+    for sub in ("BuildTools", "Source", "Config"):
+        for file in sorted((source / sub).rglob("*")):
+            if file.suffix in {".h", ".cpp", ".cs", ".py", ".ini"} or file.name == "skips.mjs":
+                arc.add(source, file.relative_to(source).as_posix())
+    pack = OUT / "pc-ue"
+    arc.add(pack, "Unreal/World.json", "Inputs/Unreal/World.json")
+    world = json.loads((pack / "Unreal/World.json").read_bytes())
+    if world.get("profile") == "atlas":
+        inspection_inputs(pack,arc)
+    arc.add(pack, "Unreal/Skips.kws", "Inputs/Unreal/Skips.kws", expected=world["skipTable"])
+    for service in world.get("liveries", []) + world.get("districtPaint", []):
+        surface_inputs(pack, arc, service)
+    for group in world["groups"]:
+        for variant in group["variants"]:
+            for part in variant["parts"]:
+                surface_inputs(pack, arc, part)
+                name = part["name"]
+                check(re.fullmatch(r"SM_[A-Za-z0-9_]+", name), "Invalid mesh name")
+                file = "Unreal/Meshes/" + name + ".kwm"
+                dest = "Inputs/" + file
+                if dest not in arc.digests:
+                    arc.add(pack, file, dest, expected=part["hash"])
+                check(arc.digests[dest] == part["hash"], "Overlapping mesh name")
+    # Local authored art requires its own clearance. Only converted models ship here.
+    rules(pack, arc, "Inputs/")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("target", choices=TARGETS.keys())
     args = parser.parse_args()
     label = TARGETS[args.target]
-    folder = APP + "-" + label
+    folder = "KO-OP-Unreal" if label == "Unreal" else APP + "-" + label
+    if label == "Unreal" and json.loads((OUT / "pc-ue/Unreal/World.json").read_bytes()).get("profile") == "atlas":
+        folder += "-Korea"
     directory = OUT / "pc-export"
     directory.mkdir(parents=True, exist_ok=True)
     final = directory / (folder + ".zip")
@@ -113,7 +184,10 @@ def main():
         output = Path(tmp) / final.name
         with zipfile.ZipFile(output, "w") as z:
             arc = Archive(z, folder)
-            preview(args.target, arc)
+            if label == "Unreal":
+                unreal(arc)
+            else:
+                preview(args.target, arc)
             for name in ("LICENSE", "LICENSE-DATA.md", "NOTICE", "docs/ASSETS.md"):
                 arc.add(ROOT, name, "licenses/" + name)
             arc.add(ROOT, "docs/CLIENTS.md")

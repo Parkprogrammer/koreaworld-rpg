@@ -21,6 +21,7 @@ const st = { pos:new THREE.Vector3(), mode:'walk', vy:0, yaw:0, onGround:true, c
   car:{pos:new THREE.Vector3(100,0,100),yaw:0,speed:0} };
 const opts = { scene, st, heightAt:()=>0, coverAt:()=>0, coll:{push:()=>null,roadAt:()=>0} };
 setFleetSpecs(WORLD_STATIC.fleetSpecs);
+(await import('../src/fleet/exterior.js')).setPlateFinish(JSON.parse(read('data/streamer-shaders.json')).plate);
 setTrafficMeta(JSON.parse(read('data/traffic-meta.json')));
 await loadTrafficPack('models/traffic-pack.fmb');
 const busGeo=(await loadGlbGeometries('models/seoul-bus.glb')).bus;
@@ -60,12 +61,31 @@ function take(ag) {
   assert.ok(m,ag.kind+' lost its traffic exterior');
   return m;
 }
+// Cutting the windscreen can finish long after the driver has taken the wheel.
+const {createPanes}=await import('../public/carjack/occupants.js');
+{
+  const source=traffic.agents.find(a=>a.kind==='swat').im.rIM;
+  const shell=new THREE.InstancedMesh(source.geometry.clone(),source.material,1);
+  const original=shell.geometry;
+  const live=new THREE.InstancedBufferAttribute(new Float32Array([8]),1);
+  original.setAttribute('aSig',live);
+  const panes=createPanes(THREE,Infinity);
+  assert.ok(panes.show(shell,'swat'));
+  assert.ok(shell.geometry.attributes.position.count>original.attributes.position.count,'new vertices around the windows');
+  assert.ok(shell.geometry.attributes.aSig===live,'the cut body keeps the live per-instance signal');
+  live.setX(0,16);
+  assert.equal(shell.geometry.attributes.aSig.getX(0),16);
+  panes.hide();
+  assert.ok(shell.geometry===original && original.attributes.aSig===live);
+  shell.dispose(); original.dispose();
+}
 const sedan=traffic.agents.find(a=>a.kind==='sedan' && a.slot===1);
 const car=take(sedan);
 const color=(m,slot=0)=>{const c=new THREE.Color();m.getColorAt(slot,c);return c.toArray();};
 const sig=m=>m.geometry.attributes.aSig.array[0];
 const model=()=>fleet.root.children.find(o=>o.userData.fleetId===fleet.currentId);
 function verify(ag,m,source=ag.im.rIM,row=ag.slot) {
+  if (ag.kind === 'sedan') assert.ok(source.geometry.attributes.aCoat.array.includes(-7));
   assert.equal(fleet.currentId, ag.kind==='ambulance' ? 'ambulance' : ag.model);
   assert.equal(model().visible,false);
   assert.ok(m.visible && m.count===1 && m.rotation.y===Math.PI);

@@ -11,7 +11,7 @@ import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
 import { createRequire } from 'node:module';
 import { threeShaderAssetsPlugin } from '../scripts/vite-three-shader-assets.mjs';
 import { cloudSky } from '../src/sky-clouds.js';
-import { sunsetSource, blueHour, cityGlow } from '../scripts/patches/blue-hour.mjs';
+import { sunsetSource, blueHour, cityGlow, twilight } from '../scripts/patches/blue-hour.mjs';
 
 // Test the shipped assembly, including ordering and both bytes of every
 // half float. Load the local Three.js module with its relative imports
@@ -59,6 +59,8 @@ import { sunsetSource, blueHour, cityGlow } from '../scripts/patches/blue-hour.m
 const patch = JSON.parse(readFileSync('public/data/streamer-shaders.json')).skyFrag;
 assert.equal(sunsetSource(patch), patch);
 assert.equal(patch.split(blueHour).length, 2);
+assert.equal(patch.split(twilight).length, 2);
+assert.doesNotMatch(twilight, /\b(?:texture|texture2D|uniform|for|discard|sampler2D)\b/);
 // Use the coefficients in the shipped shader. Measure only scattered city
 // light, independent of the astronomical sky and the tone mapper.
 assert.equal(patch.split(cityGlow).length, 2);
@@ -72,9 +74,9 @@ assert.doesNotMatch(cityGlow, /\b(?:texture|texture2D|uniform|for|discard|sample
     const k = hg*(hg*(1-o)+o);
     return clear.map((v,i) => (v*(1-o)+cloud[i]*o)*(1-k)+horizon[i]*k);
   };
-  for (const o of [0,.33,.66,1]) assert.deepEqual(at(0,o),horizon,'keep the old waterline');
-  assert.deepEqual(horizon,[.176,.208,.298]);
-  assert.deepEqual(cloud,[.025,.046,.102]);
+  for (const o of [0,.33,.66,1]) assert.deepEqual(at(0,o),horizon,'one waterline in any weather');
+  assert.ok(horizon[0]>horizon[2] && horizon[0]<.3,'a dim, slightly warm glow over the roofs');
+  assert.ok(Math.max(...cloud)/Math.min(...cloud)<1.2,'grey clouds over the city');
   for (const y of [.12,.28,.46,.68,1]) {
     const a = at(y,0), b = at(y,.5), c = at(y,1);
     for (let i=0;i<3;i++) {
@@ -118,7 +120,9 @@ assert.match(blueHour, /smoothstep\(\.035,\.12,vSunDirection.y\)\)\*\(1\.-uOvc\)
   const fragments = Array.from(skin.matchAll(/threeShaderData\[(\d+)\]/g), m=>assets[0][+m[1]]);
   const expected = Array.from(raw.matchAll(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g),
     ([, text])=>'\n'+minifyGLSL(text,false)+'\n');
-  assert.equal(expected.length,10);
+  assert.equal(expected.length,37);
+  assert.equal(fragments.filter(s=>s.includes('textureLod(map,vMapUv,1.8')).length,1,'one baked skyline filter');
+  assert.equal(fragments.filter(s=>s.includes('textureLod(uStreetLight')).length,1);
   assert.deepEqual(fragments,expected);
   assert.ok(fragments.some(s=>s.startsWith('\n#if NUM_HEMI_LIGHTS')));
   const slot = name => assets[0][Number(packed.match(new RegExp(name + String.raw`: threeShaderData\[(\d+)\]`))[1])];
@@ -161,7 +165,7 @@ const sky = new Sky(), scene = new Scene(), samples = [];
 scene.fog = new Fog();
 const state = u => [u.cloudDensity.value, u.cloudCoverage.value, u.uHa.value, u.uOvc.value, u.time.value];
 const clearDensity = sky.material.uniforms.cloudDensity.value;
-const doc = globalThis.document;
+const doc = globalThis.document, win = globalThis.window;
 globalThis.document = { getElementById: () => null };
 SkyProbe.prototype.fromScene = function (envScene) {
   const reflected = envScene.children.find(o => o.isSky).material;
@@ -211,11 +215,20 @@ try {
 
   // Production also minifies Three's source before the sky patch is applied at runtime.
   sky.material.fragmentShader = minifyGLSL(raw);
-  const built = createEnvironment({ scene, sky, renderer: {}, sunDir: new Vector3(), hemi: new HemisphereLight(), sun: new DirectionalLight() });
+  globalThis.window = { devicePixelRatio:2 };
+  const renderer = { shadowMap: {}, setPixelRatio(r) { this.ratio=r; } };
+  const built = createEnvironment({ scene, sky, renderer, sunDir: new Vector3(), hemi: new HemisphereLight(), sun: new DirectionalLight() });
   assert.equal(minifyGLSL(sky.material.fragmentShader), shader, 'source and minified Three both get the daylight path');
+  for (const [level,cap] of [['med',1.15],['high',1.5],['low',.85]]) {
+    assert.equal(built.setQuality(level),level);
+    assert.equal(built.quality,level);
+    assert.equal(renderer.ratio,cap);
+    assert.equal(renderer.shadowMap.enabled,level!=='low');
+  }
   built.dispose();
 } finally {
   delete SkyProbe.prototype.fromScene;
+  if (win) globalThis.window=win; else delete globalThis.window;
   if (doc) globalThis.document = doc; else delete globalThis.document;
 }
 console.log('[PASS] One probe per wet preset and clear cloud density restored');

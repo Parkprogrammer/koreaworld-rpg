@@ -3,9 +3,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { ShaderChunk, ShaderLib } from 'three';
+import { MeshStandardMaterial, ShaderChunk, ShaderLib, Texture } from 'three';
+import { prepareLandmarkMaterial, tracePass } from '../src/surface-highlights.js';
 import { applyShopRooms } from '../scripts/patches/shop-rooms.mjs';
-import { applyStreetFacades } from '../scripts/patches/street-facades.mjs';
+import { applyStreetFacades, localReflection } from '../scripts/patches/street-facades.mjs';
+import { applyFacadeOpenings } from '../scripts/patches/facade-openings.mjs';
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url));
 const state = JSON.parse(read('data/streamer-shaders.json'));
@@ -81,13 +83,134 @@ assert.match(ShaderChunk.roughnessmap_fragment,/texelRoughness\s*=\s*texture2D\(
 assert.ok(px[0][1].includes('#ifdef USE_ROUGHNESSMAP') && px[0][1].includes('vec2 glassUV('));
 assert.ok(px[1][1].includes('#define vRoughnessMapUv gProbeUV') && px[1][1].includes('gProbeUV=glassUV(gEye'));
 assert.ok(px[2][1].includes('#undef vRoughnessMapUv') && px[2][1].includes('skyGlass(texelRoughness.rb,'));
-for (const [,body] of px) assert.doesNotMatch(body,/\btexture\w*\s*\(/, 'reuse the standard roughness sample');
+for (const [,body] of px) assert.doesNotMatch(body.replace('textureLod(panorama,uv,0.)',''),/\btexture\w*\s*\(/, 'reuse the standard roughness sample');
 assert.ok(px[1][1].includes('#else\ngReflect=skyGlass(gEye'), 'textureless glass retains the analytic sky');
 assert.ok(px[4][1].includes('if(tgd&&pRow==0&&d2<19600.)'), 'entrance detail only at street level nearby');
 for (const hook of [px,wall]) {
   assert.ok(hook[0][1].includes('vec3 skyGlass('));
   assert.ok(hook[1][1].includes('skyGlass('));
-  assert.ok(hook.at(-1)[1].includes('/* dayReflection */'));
+  assert.ok(hook.find(([k]) => k === 'emissivemap_fragment')[1].includes('/* dayReflection */'));
+}
+// Separating the frame from the glass must also exclude masonry and light.
+assert.match(wall[1][1], /wWm\*=1\.-\.985\*wTrim/);
+assert.match(wall[1][1], /stMix=.*\(1\.-wTrim\)/);
+assert.ok(px[1][1].includes('gPm*=1.-.95*visible;'));
+// The sill profile must survive the masonry pass and the live panorama
+// must follow the pane tilt, without moving the actual window grid.
+const colour=wall[1][1];
+assert.ok(colour.indexOf('/* sillEdge */')>colour.indexOf('/* /masonry */'));
+assert.ok(colour.includes('wTrim=max(wTrim,cap*clear)'));
+assert.ok(wall[2][1].includes('sillProfile.x'));
+assert.ok(px[1][1].includes('paneTilt=bow') && px[2][1].includes('vPxW,paneN,'));
+// The live reflection may end with horizontal reach only. A cut by height
+// above the centre, or at the upper and lower edge of the strip, leaves a
+// band of reflecting storeys that follows the player up and down a tower.
+{
+  assert.ok(localReflection.includes('float reach=dot(offset.xz,offset.xz);'));
+  assert.doesNotMatch(localReflection,/length\(offset\)/);
+  assert.equal(localReflection.match(/return fallback;/g).length,3,'no capture, out of reach, or faded out');
+  const lines=localReflection.split('\n').filter(l => /steep/.test(l)).join('\n')
+    .replace(/float /g,'let ').replace(/coord\.y/g,'y').replace(/\b(max|min|abs|sign)\(/g,'Math.$1(');
+  assert.equal(lines.split('\n').length,2);
+  const row=new Function('y',lines+'\nreturn y;');
+  let last=-1;
+  for (let i=-4000;i<=4000;i++) {
+    // The tangent of the elevation, far past the 45 degrees captured.
+    const y=row(i/100);
+    assert.ok(Math.abs(y)<1 && y>last,'every ray keeps its own row inside the strip');
+    if (Math.abs(i)<=50) assert.equal(y,i/100,'unchanged up to 27 degrees');
+    last=y;
+  }
+}
+
+// How far the live reflection reaches depends on where the mirrored ray
+// leads. One fade for every pane swept on and off the windows of the street
+// being walked. A distant pane that faces the centre would show whatever
+// stands by the centre many times too large, so only that one fades early.
+{
+  const pick=name => localReflection.split('\n').find(l => l.includes('float '+name+'='));
+  const body=['span','away','weight','back','wall'].map(pick).join('\n').replace(/float /g,'let ');
+  assert.equal(body.split('\n').length,5);
+  const S=(a,b,x) => { const t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
+  const run=new Function('smoothstep','mix','min','max','sqrt','pane','reach','a','b',
+    body+'\nreturn {weight,wall,root:b*b+a*(wall-reach)};');
+  // d: metres from the centre. turn: 0 leads straight away from it, 180 back through it.
+  const pane=(d,turn) => run(S,(x,y,t) => x+(y-x)*t,Math.min,Math.max,Math.sqrt,1,d*d,1,d*Math.cos(turn*Math.PI/180));
+  for (let turn=0;turn<=180;turn+=5) {
+    let last=1;
+    for (let d=1;d<=160;d++) {
+      const {weight,wall,root}=pane(d,turn);
+      assert.ok(root>0,'every pane has a point on the cylinder');
+      assert.ok(weight<=last+1e-9,'never brighter farther away');
+      if (d<=16) assert.equal(weight,1,'full within 16 m');
+      if (d<=36) assert.ok(Math.abs(wall-1444)<.01,'the 38 m cylinder up to 36 m');
+      if (d>=150) assert.equal(weight,0,'150 m is the end');
+      last=weight;
+    }
+  }
+  assert.ok(pane(30,0).weight===1 && pane(60,20).weight===1,'a glancing facade keeps its reflection along the street');
+  assert.ok(pane(100,20).weight>.5);
+  assert.ok(pane(30,180).weight>.7 && pane(45,180).weight>.3,'a facing pane fades more slowly than before');
+  assert.equal(pane(70,180).weight,0,'a distant pane that faces the centre keeps the fallback');
+  assert.equal(pane(70,95).weight,0,'so does one whose ray turns back at all');
+  assert.equal(pane(80,0).wall,9*6400,'cut at three times the distance of the pane');
+  assert.equal(pane(80,180).wall,1444,'a ray back through the centre leaves by the far wall');
+}
+
+// The four directions share one image. Check that the projected road gap
+// remains open and each strip has both buildings and sky after compression.
+const frontage = read('textures/gangnam_frontage.webp');
+assert.ok(frontage.length < 96 * 1024);
+const elevations = await sharp(frontage).greyscale().raw().toBuffer({resolveWithObject:true});
+assert.deepEqual([elevations.info.width,elevations.info.height], [1024,1024]);
+for (let i=0; i<4; i++) {
+  const side = elevations.data.subarray(i*256*1024,(i+1)*256*1024);
+  assert.ok(side[140*1024+512] > 220);
+  const occupied = side.filter(v => v < 200).length;
+  assert.ok(occupied > 20000 && occupied < side.length/2);
+}
+const map = new Texture();
+for (const [name, texture, enabled] of [
+  ['Sky glazing',map,true], ['Sky glazing',null,false], ['Station screens',map,false],
+]) {
+  const material = new MeshStandardMaterial({name});
+  prepareLandmarkMaterial(material,undefined,undefined,texture);
+  const pass = {...ShaderLib.standard,uniforms:{}};
+  material.onBeforeCompile(pass);
+  assert.equal(pass.fragmentShader.includes('#define STREET_GLASS'),enabled);
+  assert.equal(pass.uniforms.uFrontage?.value,enabled ? map : undefined);
+  if (enabled) {
+    assert.ok(pass.fragmentShader.includes('float centre = sampledDiffuseColor.g;'));
+    assert.ok(pass.fragmentShader.includes('texture2D(map,vMapUv-dx)'));
+    assert.ok(pass.fragmentShader.includes('texture2D(map,vMapUv+dy)'));
+    const { origin } = JSON.parse(read('chunks/manifest.json'));
+    const site = JSON.parse(read('data/landmarks-meta.json')).meta.find(m=>m.id==='gangnam-crossing');
+    const anchor = pass.fragmentShader.match(/at -= vec3\(([.\d,]+)\)/)[1].split(',').map(Number);
+    assert.ok(Math.abs(anchor[0] - (site.lon-origin.lon)*origin.kx) < .01);
+    assert.ok(Math.abs(anchor[2] - (origin.lat-site.lat)*origin.kz) < .01);
+    assert.ok(Math.abs(anchor[1] - JSON.parse(read('data/world-static.json')).landmarkDemY[site.id]) < .01);
+    assert.ok(pass.fragmentShader.includes(Math.cos(site.ry).toFixed(6).slice(1)));
+  }
+}
+// Only this atlas uses station_gangnam_crossing.windows. The exported
+// V coordinate starts at the ceiling, unlike the two street shaders.
+for (const id of ['gangnam-crossing', 'meritz-tower']) {
+  const glass = new MeshStandardMaterial({name:'Sky glazing', map});
+  prepareLandmarkMaterial(glass,undefined,undefined,map,id);
+  const pass = {...ShaderLib.standard, uniforms:{}};
+  glass.onBeforeCompile(pass);
+  assert.equal(pass.uniforms.uTrace,tracePass);
+  assert.equal(pass.uniforms.uCrossingAtlas.value,id==='gangnam-crossing');
+  assert.ok(pass.fragmentShader.includes('uvRoom.y=1.-uvRoom.y;'));
+  const source = readFileSync(new URL('../scripts/blender/station_gangnam_crossing.py',import.meta.url),'utf8');
+  const strips = source.split('GLASS = {')[1].split('}')[0];
+  const grid = [...strips.matchAll(/\), (\d+), (\d+), \d+\),/g)].map(([,rows,bays])=>`vec2(${bays},${rows})`);
+  assert.equal(grid.length,7);
+  assert.ok(pass.fragmentShader.replace(/\s/g,'').includes(grid.join(',')));
+}
+for (const hook of [wall,px]) {
+  assert.equal(hook[0][1].split('vec3 officeInterior(').length,2);
+  assert.ok(hook[1][1].includes('officeInterior('));
 }
 const repeat=structuredClone(state);
 applyShopRooms(repeat);
@@ -96,5 +219,6 @@ applyStreetFacades(repeat,(pair,id,code)=>{
   assert.ok(a>=0 && b>a && pair[1].lastIndexOf('/* '+id+' */')===a);
   assert.equal(pair[1].slice(a+id.length+6,b).trim(),code.trim().replace(/^ +/gm,''));
 });
+applyFacadeOpenings(repeat.wall); // cuts its openings inside the section above
 assert.ok(JSON.stringify(repeat)===JSON.stringify(state), 'a second material bake is stable');
 console.log('[PASS] Stable tagged windows, 15 distinct rooms, 6px texture guards, '+atlas.length+' bytes');

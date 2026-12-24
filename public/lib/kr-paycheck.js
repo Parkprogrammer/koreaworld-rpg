@@ -4,7 +4,7 @@
 //   국민연금 기준소득월액은 해마다 7월 고시 상하한 안에서 (2025-07~2026-06 40만~637만, 2026-07~2027-06 41만~659만 원; 다음 고시는 아직 반영 안 함).
 // 근로소득세: 국세청 근로소득 간이세액표(부양가족 1명) 예시 값을 이어 씀(200만 19,520, 300만 61,110, 400만 132,250, 500만 224,580원).
 //   500만 원 위는 누진 기울기를 늘려 어림(추정). 부양가족, 비과세 수당, 연말정산은 따지지 않음
-import { LUNAR, payDay } from './kr-holidays.js';
+import { LUNAR, payDay, benefitDay } from './kr-holidays.js';
 const RATES = [
   { from: '2026-01-01', np: .0475, hi: .03595, ltc: .004724, ei: .009 },
   { from: '2027-01-01', np: .05, hi: .03595, ltc: .004997, ei: .009 },
@@ -25,9 +25,12 @@ export function incomeTax(g) {
 /** 세전 월급(원) -> { net, ins, tax } 원. net은 10원 단위 버림 */
 // 국민연금은 18세 이상 60세 미만만 가입(국민연금법 8조). age를 주지 않으면 낸다고 봄
 export const npPays = age => age == null || !Number.isFinite(+age) || (+age >= 18 && +age < 60);
-export function takeHome(gross, t = Date.now(), age) {
-  const g = Math.max(0, +gross || 0), r = ratesAt(t);
-  const [, lo, cap] = npBaseAt(t), ins = (g > 0 && npPays(age) ? Math.min(Math.max(g, lo), cap) : 0) * r.np + g * (r.hi + r.ltc + r.ei), tax = incomeTax(g) * 1.1;
+// self: 자영업자(지역가입자). 국민연금(지역가입자는 9.5 % 모두 본인), 건강보험과 장기요양(지역 소득월액 보험료도 같은 요율을 혼자)은
+//   근로자 몫의 두 배, 고용보험은 임의가입이라 0(가입률이 낮아 뺌). 65세 이상은 새로 고용되면 실업급여 적용 제외(고용보험법 10조)라
+//   고용보험료 0(65세 전부터 일한 사람도 있지만 구분 못 해 단순화, economy/job-rules.js EI_MAX_AGE와 같은 기준). 소득세는 5월 종합소득세 대신 같은 간이세액으로 다달이 어림(단순화, 추정)
+export function takeHome(gross, t = Date.now(), age, self = false) {
+  const g = Math.max(0, +gross || 0), r = ratesAt(t), k = self ? 2 : 1;
+  const [, lo, cap] = npBaseAt(t), ins = (g > 0 && npPays(age) ? Math.min(Math.max(g, lo), cap) : 0) * r.np * k + g * ((r.hi + r.ltc) * k + (self || +age >= 65 ? 0 : r.ei)), tax = incomeTax(g) * 1.1;
   return { net: Math.floor(Math.max(0, g - ins - tax) / 10) * 10, ins: Math.round(ins), tax: Math.round(tax) };
 }
 export const netPay = (gross, t, age) => takeHome(gross, t, age).net;
@@ -55,15 +58,18 @@ export function hiSettle(gross, seed = '', y = 2026, m = 4) {
 // 중소기업중앙회 2026 추석자금 수요조사(2026-09-17)로 정액이면 1인 평균 66만 5천 원, 정률이면 기본급의 37.7 %.
 // 회사(사람마다 고정된 운)가 줄지, 정액인지 정률인지를 정하고(반반, 추정), 정률은 세전 월급에 곱함(기본급과 수당 구분 안 함, 단순화).
 // 세금과 보험을 떼고 90 %가 들어온다고 어림(추정). 명절 날짜보다 늦지 않은 마지막 월급날에 준다
-export const HOL_BONUS = { share: .61, fixed: 665000, rate: .377, fixedShare: .5, netK: .9 };
-const holMonth = (y, i) => { const md = LUNAR[y]?.[i]; if (!md) return null; let hm = +md.slice(0, 2), hy = y; const hd = +md.slice(2); if (payDay(hy, hm) > hd) { hm--; if (!hm) { hm = 12; hy--; } } return hy * 100 + hm; };
+// 공무원은 명절휴가비: 설날, 추석날 재직이면 모두 월봉급액의 60 %(공무원수당 등에 관한 규정 18조의3, 지방공무원도 같은 조). 월봉급액은 수당을 뺀 봉급표 값이라
+//   세전 월 보수의 0.65로 어림(추정)해 0.6 x 0.65 = 0.39. 명절 앞 마지막 보수 지급일(20일, benefitDay)에 줌(기관장이 앞뒤 15일 안에서 정하는 것은 단순화)
+export const HOL_BONUS = { share: .61, fixed: 665000, rate: .377, fixedShare: .5, netK: .9, civil: .6 * .65 };
+const holMonth = (y, i, pd = payDay) => { const md = LUNAR[y]?.[i]; if (!md) return null; let hm = +md.slice(0, 2), hy = y; const hd = +md.slice(2); if (pd(hy, hm) > hd) { hm--; if (!hm) { hm = 12; hy--; } } return hy * 100 + hm; };
 /** 이 달(y, m 1 ~ 12) 월급날에 받는 명절 상여(원, 실수령 어림)와 명절 이름. 없으면 { won: 0, kind: '' } */
-export function holBonus(gross, seed = '', y, m) {
+export function holBonus(gross, seed = '', y, m, civil = false) {
   const no = { won: 0, kind: '' };
   if (!(gross > 0)) return no;
   let kind = '';
-  for (const yy of [y, y + 1]) for (const [i, nm] of [[0, '설날'], [1, '추석']]) if (holMonth(yy, i) === y * 100 + m) kind = nm;
+  for (const yy of [y, y + 1]) for (const [i, nm] of [[0, '설날'], [1, '추석']]) if (holMonth(yy, i, civil ? benefitDay : payDay) === y * 100 + m) kind = nm;
   if (!kind) return no;
+  if (civil) return { won: Math.round(gross * HOL_BONUS.civil * HOL_BONUS.netK / 1000) * 1000, kind };
   const r = fnv('hb' + seed) % 10000 / 10000;
   if (r >= HOL_BONUS.share) return no;
   const fixed = fnv('hbk' + seed) % 2 === 0;
@@ -83,11 +89,34 @@ export function eitc(yearMan, kind = 'single') {
 // 2026-01 노령연금 평균 월 70만 원(국민연금공단 공표통계, 세계일보 2026-05-06): 65세 전에는 기초연금 없이 이 값(추정)
 export const NP_START = [[1952, 60], [1956, 61], [1960, 62], [1964, 63], [1968, 64], [9999, 65]];
 export const NP_AVG_MAN = 70;
+// 일하면서 받는 연금: [나이부터, 받는 비율, 받는 사람의 월평균(원)]. 2024년 연금통계(국가데이터처, 2026-08-25 발표, 기초연금 포함): 60 ~ 64세 등록 취업자
+//   47.0%, 101만 8천 원. 65세 이상 등록 취업자는 82만 7천 원이고, 비율은 취업자 값이 없어 65세 이상 전체 91.2% 를 씀(추정). 149회차
+export const WORK_PEN = [[65, .912, 827000], [60, .47, 1018000]];
+/** 일하는 사람이 월급과 따로 받는 연금(원/월), 없으면 0. u: 사람마다 고정된 0 ~ 1 수 */
+export const workPension = (age, u) => { const r = WORK_PEN.find(p => +age >= p[0]); return !r || u >= r[1] ? 0 : r[0] < 65 ? r[2] : oldPension(u / r[1], r[2]); };
+// 65세 이상이 받는 연금은 고르지 않다: 2024년 연금통계 금액 구간 [누적 비율, 아래, 위(만 원)]. 25만 원 미만 3.6, 25 ~ 50 46.7, 50 ~ 100 33.8, 100 ~ 200 9.5,
+//   200만 원 이상 6.3%. 평균 73.7만, 중앙값 49.7만 원. 구간 안은 고르게, 맨 위 구간의 끝은 평균이 맞는 312만 원으로 둠(추정). 150회차
+export const OLD_PEN = [[.036, 5, 25], [.503, 25, 50], [.841, 50, 100], [.936, 100, 200], [1, 200, 312]];
+export const OLD_PEN_MEAN = 737000, OLD_PEN_IDLE = 694000, OLD_PEN_NONE = .088; // 전체 평균, 일하지 않는 사람의 평균(원), 받지 않는 비율
+/** 받는 사람 가운데 u(0 ~ 1) 자리의 연금(원/월). mean: 이 집단의 평균에 맞춰 모든 금액을 같은 비로 늘이고 줄임 (추정) */
+export const oldPension = (u, mean = OLD_PEN_MEAN) => {
+  const i = Math.max(0, OLD_PEN.findIndex(r => u < r[0])), [hi, a, b] = OLD_PEN[i], lo = i ? OLD_PEN[i - 1][0] : 0;
+  return Math.round((a + (b - a) * Math.min(1, Math.max(0, (u - lo) / (hi - lo)))) * mean / OLD_PEN_MEAN * 10) * 1000;
+};
 // 시도별 임금(고용노동부 2026년 4월 시도별 임금, 근로시간 조사, 2026-09-30 발표: 상용근로자 1인당 월 임금총액, 천 원, 특별급여 포함).
 //   연령대 평균 임금(god/body.js PAY, 전국)에 이 시도 값 / 전국 값을 곱한다. 연령과 지역 차이가 서로 겹치지 않는다고 본 단순화(추정).
 //   키는 lib/kr-life-economy.js REGIONS id(강남권은 서울 값). 광주, 전남은 2026-07 통합 전 4월 값을 따로 씀
 export const WAGE_SIDO = { national: 4294, seoul: 4852, gangnam: 4852, busan: 3741, daegu: 3583, incheon: 3899, gwangju: 3567, daejeon: 3850, ulsan: 4545, sejong: 4224, gyeonggi: 4309, gangwon: 3561, chungbuk: 4043, chungnam: 4422, jeonbuk: 3521, jeonnam: 3898, gyeongbuk: 4000, gyeongnam: 4050, jeju: 3408 };
 export const wageK = id => (WAGE_SIDO[id] || WAGE_SIDO.national) / WAGE_SIDO.national;
+// 65세 이상 일 안 하는 시민의 시도 차이: 2023 노인실태조사 노인 가구소득 가운데 공적이전 25.9, 사적이전 8, 재산 6.7 %. 연금과 기초연금(공적이전)은
+//   전국이 같은 제도라 그대로 두고, 사적이전과 재산소득 몫(14.7 / 40.6)만 시도 1인당 가계총처분가능소득 비(2024 지역소득 잠정, 통계표 9, 만원)로
+//   움직인다(서울 1.06배, 제주 .96배; 몫을 나눈 방식은 추정)
+export const DISP_SIDO = { national: 2782, seoul: 3222, gangnam: 3222, busan: 2616, daegu: 2578, incheon: 2687, gwangju: 2778, daejeon: 2875, ulsan: 3112, sejong: 2838, gyeonggi: 2791, gangwon: 2524, chungbuk: 2655, chungnam: 2561, jeonbuk: 2613, jeonnam: 2680, gyeongbuk: 2486, gyeongnam: 2506, jeju: 2461 };
+export const OLD_PRIV = 14.7 / 40.6;
+// 가족이 주는 용돈, 생활비(19세 아래 KID_ALLOW, 대학생 STUDENT_ALLOW, 가족과 사는 무직 60만, god/body.js payOf)는 전국 조사 값에 같은 시도 비를
+//   그대로 곱한다(부모 살림 비, 추정)
+export const dispK = id => (DISP_SIDO[id] || DISP_SIDO.national) / DISP_SIDO.national;
+export const oldIncK = id => 1 - OLD_PRIV + OLD_PRIV * (DISP_SIDO[id] || DISP_SIDO.national) / DISP_SIDO.national;
 export const npStartAge = by => NP_START.find(([y]) => by <= y)[1];
 /** 이 나이(올해 기준)면 국민연금을 받는가 */
 export const npOn = (age, t = Date.now()) => Number.isFinite(+age) && +age >= npStartAge(+kstDate(t).slice(0, 4) - +age);

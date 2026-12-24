@@ -35,6 +35,38 @@ assert.ok(Math.abs(st.pos.z) >= 0.92 + 0.35 || Math.abs(st.pos.x - 3) >= 2.3, `w
 st.pos.x = NaN; st.onWalk(person, false);
 assert.ok(Number.isFinite(st.pos.x), 'NaN guard must restore position');
 assert.ok(cj.obstacles.length >= 1, 'streetlight obstacle indexed');
+// A new group of instanced props arrives after the first scan. Only shape-based classifications need vertex data.
+{
+  const fixtures = new THREE.Group(), observed = [];
+  const add = (parentName, name, size, tag, shape, lambert = false) => {
+    const group = new THREE.Group(); group.name = parentName; fixtures.add(group);
+    const g = new THREE.BoxGeometry(...size);
+    const obj = new THREE.InstancedMesh(g, lambert ? new THREE.MeshLambertMaterial() : new THREE.MeshBasicMaterial(), 1);
+    obj.name = name;
+    if (!shape) g.computeBoundingBox = () => assert.fail('unnecessary vertex read for ' + name);
+    obj.setMatrixAt(0, new THREE.Matrix4().makeTranslation(35, 0, 35));
+    group.add(obj); observed.push([obj, tag]);
+  };
+  add('chunk-streamer', '', [.3, 1, .3], 3, true);
+  const trunk = observed.at(-1)[0], shared = trunk.geometry;
+  shared.computeBoundingBox();
+  shared.computeBoundingBox = () => assert.fail('static bounds read back a shared trunk');
+  const clone = trunk.clone(); trunk.parent.add(clone); observed.push([clone, 3]);
+  add('chunk-streamer', 'wall', [.3, 1, .3], 0, false);
+  add('seoul-metro-network', 'entry', [4, 3, 6], 4, true);
+  add('seoul-metro-network', 'wayfinding', [.4, 9, .4], 5, true);
+  add('', '', [.4, 17, .4], 1, true, true);
+  const pole = observed.at(-1)[0].geometry;
+  pole.computeBoundingBox();
+  pole.boundingBox.max.y = 0;
+  pole.attributes.position.needsUpdate = true; // a changed shape must refresh its old box
+  add('', '', [.4, 17, .4], 0, false);
+  add('', 'bus-stops', [4, 4, 2], 2, false);
+  add('', 'traffic-light-poles', [.4, 9, .4], 1, false);
+  scene.add(fixtures); st.pos.set(16, 0, 5); cj.update(.5);
+  for (const [o, tag] of observed) assert.equal(o.userData.cjK, tag, o.parent.name + '/' + o.name);
+  scene.remove(fixtures);
+}
 // 주차된 차는 행인이 돌아가는 물체다 (거리 사실감 19차): 차 몸 안으로 걸어 들어가지 않고, 플레이어 밀어내기(pushProps 기본)는 그대로다
 {
   const m = new Float64Array(14); m[4] = 20; m[6] = 20; m[7] = 0; m[8] = 1; m[9] = 0;
@@ -119,6 +151,27 @@ assert.ok(old.visible && !root.getObjectByName('driver-cabin').visible);
 fleet.currentSpec = { kind: 'car' }; step();
 cj.setFp(false);
 assert.ok(old.visible && !root.getObjectByName('driver-cabin').visible);
+// 항공기는 날개폭이 아니라 모형 안의 왼쪽 조종석에서 기체와 함께 기운다
+{
+  const { PILOT } = await import('../public/app-ext/fleet-aircraft.js');
+  root.remove(old);
+  for (const [id, , length, width, height, , , kind] of fleetSpecs.filter(r => r[0] === 'plane_4s' || r[0] === 'heli')) {
+    const craft = new THREE.Group(), pilot = PILOT[{ plane_4s: 'plane' }[id] || id]; let inside = false;
+    craft.userData = { fleetId: id, pilot, inside: on => { inside = on; } }; root.add(craft);
+    fleet.currentSpec = { kind, length, width, height }; fleet.currentId = id;
+    camera.near = .3; root.rotation.set(.2, st.car.yaw, -.4, 'YXZ'); cj.setFp(true); step();
+    const eye = root.worldToLocal(camera.position.clone());
+    assert.ok(inside && craft.visible && eye.distanceTo(new THREE.Vector3(-pilot[0], pilot[1], -pilot[2])) < 1e-6, id + ' pilot seat');
+    assert.ok(localDirection().z < -.995 && camera.near === pilot[3], id + ' looks ahead with the airframe');
+    cj.setFp(false); assert.ok(!inside, id + ' exterior restored');
+    cj.setFp(true); step(); st.mode = 'walk'; step(); assert.ok(!inside, id + ' stepped out'); st.mode = 'drive';
+    cj.setFp(false);
+    // C 는 차와 같이 시점을 바꾼다(하강은 Shift)
+    fleet.isAircraft = true; for (const v of [true, false]) { for (const f of listeners.keydown) f({ code: 'KeyC', preventDefault() {} }); assert.equal(cj.fp, v, id + ' C switches the view'); }
+    fleet.isAircraft = false; root.remove(craft);
+  }
+  camera.near = .3; root.add(old); fleet.currentSpec = { kind: 'car' };
+}
 cj.setFp(true); step(); st.mode = 'walk'; step();
 assert.ok(old.visible && !root.getObjectByName('driver-cabin').visible);
 console.log('[PASS] driver view, steering and view transitions for', count, 'road vehicles');
@@ -150,7 +203,7 @@ const start = async () => {
   assert.ok(pending.length);
   return pending.shift();
 };
-await import('../public/avatar/look.js');
+await Promise.all([import('../public/avatar/look.js'), import('../public/npc/citizen-double.js')]);
 const late = await start();
 advance(5);
 assert.ok(driver());

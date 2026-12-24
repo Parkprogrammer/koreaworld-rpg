@@ -21,16 +21,24 @@ assert.equal(takeHome(2e7, d26).ins - takeHome(1.9e7, d26).ins, Math.round(1e6 *
 assert.equal(takeHome(0).net, 0); assert.equal(takeHome(-5).net, 0);
 // 6. 몸의 지갑이 씀 (평균 0.85 대신)
 const body = fs.readFileSync(new URL('../public/god/body.js', import.meta.url), 'utf8');
-assert.ok(body.includes(`import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, EITC, npOn, NP_AVG_MAN, propTax, resTax, childAllow, wageK } from '../lib/kr-paycheck.js';`), 'import');
-assert.ok(body.includes('pc = job ? takeHome(gross, now ?? Date.now(), n.age) : null, net = pc ? pc.net : gross;'), 'monthOf');
+assert.ok(body.includes(`import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, EITC, npOn, NP_AVG_MAN, workPension, oldPension, OLD_PEN_IDLE, OLD_PEN_NONE, propTax, resTax, childAllow, wageK, oldIncK, dispK } from '../lib/kr-paycheck.js';`), 'import');
+assert.ok(body.includes("pc = job ? takeHome(gross, t, n.age, SELF.test(n.occupation || '')) : null /* 자영업자는 지역가입자 보험료 */, net = pc ? pc.net : gross;"), 'monthOf');
 assert.doesNotMatch(body.replace(/TAKE = 0\.85/, ''), /\* TAKE\b/);
 const { monthOf } = await import('../public/god/body.js');
+for (const t of [d26, d27]) {
+  const budget = monthOf({ age: 41, occupation: '회사원', sim: { wageMan: 300 } }, t);
+  const { net, ins, tax } = budget;
+  assert.deepEqual({ net, ins, tax }, takeHome(3e6, t, 41), 'wallet uses the selected year');
+}
 const m = monthOf({ uuid: 'x', age: 41, occupation: '사무원', family_type: '혼자 거주' }, d26);
 assert.ok(m.net > 0 && m.net % 10 === 0);
 assert.ok(m.gross > m.net && Math.abs(m.gross - m.ins - m.tax - m.net) < 20, 'breakdown adds up');
 const lu = JSON.parse(fs.readFileSync(new URL('../public/data/life-ui.json', import.meta.url), 'utf8')), en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
 assert.ok(en[lu.t.bodyPay], 'bodyPay en');
-assert.match(fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8'), /m\.gross \? ' ' \+ fill\(T\.bodyPay, \{ g: w\(m\.gross\), a: w\(m\.ins\), t: w\(m\.tax\) \}\)/);
+assert.match(fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8'), /m\.gross && fill\(T\.bodyPay, \{ g: w\(m\.gross\), a: w\(m\.ins\), t: w\(m\.tax\) \}\)/);
+// 문장마다 따로 둬야 영어 사전이 문장을 찾는다 (한 덩어리면 낱말만 옮겨 뒤섞인다)
+assert.ok(fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8').includes('`<span>${x}</span>`'));
+for (const k of ['bodyMoney', 'bodyMoneyDip', 'bodyStock', 'bodyDual', 'bodySpWork', 'bodySpOld']) assert.ok(en[lu.t[k]], k);
 console.log('paycheck OK');
 // 국민연금 기준소득월액 상하한은 7월 고시마다 (2025-07 637만, 2026-07 659만, 하한 40만, 41만)
 {
@@ -56,3 +64,12 @@ console.log('paycheck OK');
   assert.equal(m62.ins, b.ins); assert.equal(m45.ins, a.ins);
   console.log('paycheck np age OK');
 }
+// 자영업자(지역가입자): 국민연금, 건강보험, 장기요양 두 배, 고용보험 0
+{ const { takeHome: th } = await import('../public/lib/kr-paycheck.js');
+  const t = Date.UTC(2026, 11, 10), e = th(4e6, t, 45), s = th(4e6, t, 45, true);
+  assert.ok(s.net < e.net && s.ins > e.ins * 1.8 && s.ins < e.ins * 2.1, 'self ins ' + e.ins + ' ' + s.ins); assert.equal(s.tax, e.tax);
+  const { monthOf } = await import('../public/god/body.js'), b = { uuid: 'p1', age: 45, district: '마포구', household_type: '1인 가구' };
+  assert.ok(monthOf({ ...b, uuid: undefined, name: 'p1', occupation: '도소매 가게 사장' }, t).net < monthOf({ ...b, uuid: undefined, name: 'p1', occupation: '도소매 판매' }, t).net);
+  const o = th(3e6, t, 66), y = th(3e6, t, 64);
+  assert.ok(o.ins < y.ins, '65세 이상 고용보험료 없음 ' + o.ins + ' ' + y.ins);
+  console.log('self-employed insurance OK'); }

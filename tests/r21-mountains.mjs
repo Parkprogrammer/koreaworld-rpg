@@ -13,8 +13,10 @@ const toAB = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 // 1) Granite Outcrop PBR shader contract in public/data/streamer-shaders.json
 {
   const sh = JSON.parse(fs.readFileSync('public/data/streamer-shaders.json', 'utf8'));
-  assert.ok(Array.isArray(sh.terrain) && sh.terrain.length === 4, 'terrain shader must have 4 sections');
-  const [t0, t1, t2, t3] = sh.terrain;
+  assert.ok(Array.isArray(sh.terrain) && sh.terrain.length === 7, 'four terrain sections, the screen reflection mask, the forest crowns and their light');
+  const [t0, t1, t2, t3, mask] = sh.terrain;
+  assert.match(mask, /if\(uTrace>\.5\)gl_FragColor\.a=1\.-clamp\(\.61\*wM,0\.,\.94\);/, 'water trace mask only when enabled');
+  assert.doesNotMatch(mask, /totalEmissiveRadiance/);
   assert.match(t0, /uniform float uNight,uWet,uSnow;/, 'R15 uniforms preserved');
   assert.match(t1, /gAlt=S\(65\.,118\.,vTrW\.y\)/, 'urban elevation <65m guard present');
   assert.match(t1, /1\.-S\(\.91,\.94,tN\.y\)/, 'flat slope >0.94 guard present');
@@ -32,10 +34,10 @@ const toAB = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
   console.log('[PASS] R21 Granite Outcrop PBR shader contract (urban <65m/flat >0.94 clean, 0 night glow leak)');
 }
 
-// 2) GLB integrity, budget (<= 40 KiB, <= 500 tris), -4.5m stilts & LED color isolation
+// 2) GLB integrity, budget of a big prop's standard version (<= 64 KiB, <= 3,000 tris, design-principle/static-assets), -4.5m stilts & LED color isolation
 const glbPath = 'public/models/seoul-mountain-deck.glb';
 const glbBuf = fs.readFileSync(glbPath);
-assert.ok(glbBuf.byteLength <= 40 * 1024, `GLB size ${glbBuf.byteLength} exceeds 40 KiB`);
+assert.ok(glbBuf.byteLength <= 64 * 1024, `GLB size ${glbBuf.byteLength} exceeds 64 KiB`);
 assert.equal(new DataView(toAB(glbBuf)).getUint32(0, true), 0x46546c67, 'valid GLB magic');
 
 const parseDeckGlb = () => new Promise((res, rej) => new GLTFLoader().parse(toAB(glbBuf), '', res, rej));
@@ -62,12 +64,12 @@ const parseDeckGlb = () => new Promise((res, rej) => new GLTFLoader().parse(toAB
     g.dispose();
   });
   assert.equal(meshCount, 1, 'single merged mesh for <= 1 DC');
-  assert.ok(tris > 100 && tris <= 500, `tri count ${tris} must be in (100, 500]`);
+  assert.ok(tris > 100 && tris <= 3000, `tri count ${tris} must be in (100, 3000]`);
   assert.ok(bb.min.y <= -4.45, `cantilevered stilts must extend <= -4.45m, got ${bb.min.y.toFixed(3)}`);
   assert.ok(bb.max.y >= 2.2, `signpost height must reach >= 2.2m, got ${bb.max.y.toFixed(3)}`);
   assert.ok(ledVerts >= 32, `solar step LED vertices missing (${ledVerts})`);
   assert.ok(maxNonLedRB < 0.35, `non-LED vertex R-B=${maxNonLedRB.toFixed(3)} too close to LED mask`);
-  console.log(`[PASS] R21 GLB integrity: ${glbBuf.byteLength} B (${(glbBuf.byteLength / 1024).toFixed(1)} KiB <= 40 KiB), ${tris} tris (<= 500), stilts minY=${bb.min.y.toFixed(2)}m, maxY=${bb.max.y.toFixed(2)}m, LEDs=${ledVerts}v (maxNonLedRB=${maxNonLedRB.toFixed(3)})`);
+  console.log(`[PASS] R21 GLB integrity: ${glbBuf.byteLength} B (${(glbBuf.byteLength / 1024).toFixed(1)} KiB <= 64 KiB), ${tris} tris (<= 3,000), stilts minY=${bb.min.y.toFixed(2)}m, maxY=${bb.max.y.toFixed(2)}m, LEDs=${ledVerts}v (maxNonLedRB=${maxNonLedRB.toFixed(3)})`);
 }
 
 // 3) 5-Mountain coverage, HDEM grounding & 0 building/road/landmark overlap audit

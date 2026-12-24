@@ -66,7 +66,7 @@ export function disposeAll(scene, meshes, resources) {
 
 // TOD 전환 시정수 ~0.7s
 export function glowStep(u, tod, dt, table = TOD_GLOW) {
-  const target = table[tod] || 0;
+  const target = Math.max(table[tod] || 0, globalThis.__game?.env?.dark || 0);
   u.value += (target - u.value) * (1 - Math.exp(-1.5 * dt));
   if (Math.abs(target - u.value) < 1e-3) u.value = target;
   return u.value;
@@ -178,7 +178,7 @@ export function poolAligner(streamer, heightAt, coverAt) {
 
 // 기존 보도 시설 회피 원 목록: 가로등 폴, 버스 쉘터(차양 + 앞 승하차 구역 + 표지 폴), 지하철 출구 캐노피,토템
 export function facilityAvoid(streetlights, busStops, hubs) {
-  const avoid = [];
+  const avoid = [...(globalThis.__koopGates?.spots || [])]; // 소방서 차고 앞 (public/traffic-ext/station-front.js)
   for (const l of streetlights?.lamps || []) avoid.push({ x: l.x, z: l.z, r: 0.3 });
   for (const s of busStops?.stops || []) {
     const ux = Math.cos(s.yaw), uz = -Math.sin(s.yaw), nx = Math.sin(s.yaw), nz = Math.cos(s.yaw);

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { WORKER_TABLES } from '../src/worker-tables.js';
-import { planChunkSigns, buildSignChunkMesh, createSignChunkTask, countSignVerts  } from '../src/signs.js';
+import { planChunkSigns, buildSignChunkMesh, createSignChunkTask, countSignVerts, bakeGlyphSign } from '../src/signs.js';
 import { cleanSignName } from '../scripts/lib/sign-names.mjs';
 
 function pip(x, z, P) {
@@ -223,8 +223,8 @@ for (const c of builtChunks) {
     let fronts = 0;
     for (let v = v0; v < v0 + nv; v++) {
       const p = v * 3, sd = (pos[p] - ax) * nx + (pos[p + 2] - az) * nz;
-      // 돌출 세로 간판(fl 5)은 외벽에서 0.12..0.74m 내민 판
-      if (placed[i][6] === 5) { assert.ok(sd >= 0.119 && sd <= 0.741, `${c.label}: projecting sign off bracket (sd=${sd})`); continue; }
+      // 돌출 세로 간판(fl 5)은 외벽에서 0.12..0.74m 내민 판, 그 사이는 벽에 닿는 철물 두 개
+      if (placed[i][6] === 5) { assert.ok(sd >= -0.011 && sd <= 0.741, `${c.label}: projecting sign off bracket (sd=${sd})`); continue; }
       assert.ok(sd >= -0.0211 && sd <= 0.211, `${c.label}: sign vertex off wall (sd=${sd})`);
       if (sd < -0.019) maxWallGap = Math.max(maxWallGap, Math.abs(sd + 0.02));
     }
@@ -317,6 +317,124 @@ for (const c of builtChunks) {
   assert.deepEqual(stacked.map(s => s[6]).sort(), [1, 2]);
 }
 
+// A mounted sign bridges the light mullions with a closed dark tray.
+// Its rear letter layer must stay clear of the front of the tray.
+{
+  const f = [0, 0, 0, 4, 4, 6.5, 0, 1, 1, 0, 12, { glassLobby: true }];
+  f[19] = .27;
+  const slot = [f, 6, 1.75, .7, 4.2, 4.9, 6, 0, '한글'];
+  function bake(colors = false) {
+    const b = { v: 0, i: 0, pos: [], norm: [], uv: [], em: [], col: [], idx: [] };
+    bakeGlyphSign(b, slot, { solidUv() {}, glyph() { return {}; }, uv() {}, adv() { return 1; } });
+    assert.deepEqual(countSignVerts([slot]), [b.v, b.i]);
+    return colors ? b.col : b.pos.filter((_, i) => i % 3 === 2);
+  }
+  const z = bake(), plate = z.slice(0, 20);
+  assert.ok(Math.abs(Math.min(...plate) + .02) < 1e-6 && Math.abs(Math.max(...plate) - .33) < 1e-6);
+  assert.ok(Math.min(...z.slice(20)) > Math.max(...plate) + .009);
+  f[11].glassLobby = false;
+  const ordinary = bake();
+  assert.equal(ordinary.length, z.length - 12, 'ordinary walls retain their two flat rails');
+  assert.ok(ordinary.slice(0, 8).every(t => Math.abs(t - .30) < 1e-6));
+
+  // At Gateway Tower the window text cleared the mullion but the
+  // white-on-white middle character still disappeared at street level.
+  slot.splice(6, 3, 2, 4, '동양사진실');
+  const plain = bake(), colors = bake(true);
+  assert.deepEqual(colors, bake(true), 'the stripe colour must not depend on the last glyph');
+  assert.ok(colors[0] > .99 && colors[1] > .6 && colors[2] < .05, 'yellow stripe, linear RGB');
+  assert.equal(plain.length, 24, 'a flush window only needs the stripe and five letters');
+  f[11].glassLobby = true;
+  const decal = bake();
+  assert.deepEqual(bake(true).slice(12), colors, 'the dark film cannot tint the lettering or the stripe');
+  assert.equal(decal.length, plain.length + 4);
+  assert.ok(decal.slice(0, 4).every(t => Math.abs(t - .29) < 1e-6));
+  assert.ok(decal.slice(4).every(t => t > .298));
+  f[19] = 0;
+  assert.deepEqual(bake().map(v => Math.round(v * 1000)), plain.map(v => Math.round(v * 1000) - 270));
+}
+
+// A projecting sign has to clear the column beside a shop, and the next
+// sign in the stack has to clear the canopy. The shop stays in its bay.
+{
+  const host = {pts:[0,0,24,0,24,10,0,10], x0:0,x1:24,z0:0,z1:10,top:36,k:3};
+  const shop = {
+    pos: new Float32Array([0,0,10,24,0,10,24,4.2,10,0,4.2,10]),
+    norm: new Float32Array([0,0,1,0,0,1,0,0,1,0,0,1]),
+  };
+  const rows = ['가나의원','다라안경','동경약국','영주개발','차홍룸','가람부동산']
+    .map((name,i) => [5+i%5*3,10.1,0,0,name]);
+  const plan = cm => planChunkSigns(rows, {shop, blds:[host], heightAt:()=>0, pip, signMountCm:{'0,100':cm}});
+  const before = plan([28,0,0]), after = plan([28,0,0,0,[58,320,660]]);
+  const wall = signs => signs.filter(s => s[6] !== 5).map(s => s.slice(1));
+  assert.deepEqual(wall(after), wall(before));
+  const blades = signs => signs.filter(s => s[6] === 5);
+  const [first, next] = blades(after), [oldFirst, oldNext] = blades(before);
+  assert.equal(first[1], next[1]);
+  assert.equal(first[4], oldFirst[4]);
+  assert.ok(oldNext[4] < first[0][3]+3.2 && oldNext[5] > first[0][3]+3.2);
+  assert.equal(next[4], first[0][3]+6.6, 'move only the upper blade past the canopy');
+  function tip(slot) {
+    const b = {v:0,i:0,pos:[],norm:[],uv:[],em:[],col:[],idx:[]};
+    bakeGlyphSign(b, slot, {solidUv(){}, glyph(){return {};}, uv(){}, adv(){return 1;}});
+    assert.deepEqual(countSignVerts([slot]), [b.v,b.i]);
+    return Math.max(...b.pos.filter((_,i) => i%3 === 2));
+  }
+  assert.ok(Math.abs(tip(first)-tip(oldFirst)-.30) < 1e-5);
+  // A numeric width on a glass lobby and a separate column mount
+  // are both encoded at index 4. Neither may change the other's tip.
+  const glass = { ...host, glassLobby:true };
+  const front = cm => blades(planChunkSigns(rows, {shop, blds:[glass], heightAt:()=>0, pip,
+    signMountCm:{'0,100':cm}}))[0];
+  const plain = front([28,0,0,120]);
+  const narrow = front([28,0,0,120,47,36]);
+  const column = front([28,0,0,0,[58,320,660]]);
+  const tallColumn = front([28,0,0,120,[58,320,660]]);
+  assert.equal(tallColumn[0][21], 1.2);
+  assert.equal(tip(tallColumn), tip(column));
+  assert.ok(Math.abs(tip(narrow)-tip(plain)+.15) < 1e-5);
+  assert.ok(Math.abs(tip(column)-tip(plain)-.30) < 1e-5);
+  assert.equal(tip(column),tip(first));
+}
+
+// An uphill wall can lose its sign band when a streamable high-rise
+// replaces the upper storeys. Its downhill wall still has two safe rows.
+{
+  const host = {
+    x0: 0, x1: 38, z0: 0, z1: 60, pts: [0, 0, 38, 0, 38, 60, 0, 60], top: 6.5, k: 3,
+    glassLobby: true, porch: [38, 30, 6.5],
+  };
+  const layout = (blds, x, maxSigns = 400, hill = () => 3) => {
+    const shops = Array.from({ length: 18 }, (_, i) => [x, 30, 0, 0, '상업시설상호' + i]);
+    return planChunkSigns(shops, { blds, heightAt: (u, z) => u < 5 ? hill(z) : 0, pip, maxSigns }).filter(s => s[6] < 5);
+  };
+  const panels = layout([host], 15);
+  assert.equal(new Set(panels.map(s => s[8])).size, 18);
+  assert.ok(panels.some(s => s[6] === 2));
+  for (const [f, t, hw, , bot, top] of panels) {
+    assert.equal(f[11], host);
+    assert.equal(f[0] + f[8] * t, 38);
+    assert.ok(Math.abs(f[1] + f[9] * t - 30) - hw >= 6.5, 'keep the lobby free');
+    assert.ok(bot >= 2.6 && top <= 6.5 - .65);
+  }
+  assert.equal(layout([host], 15, 3).length, 3, 'respect the low-spec cap');
+  assert.deepEqual(layout([host], 18), [], 'no wall within 16 m of the source point');
+  assert.deepEqual(layout([host], 13), [], 'do not extend beyond 24 m on the same building');
+  assert.deepEqual(layout([{ ...host, glassLobby: false }], 15), [], 'leave ordinary lots alone');
+  assert.deepEqual(layout([host, { ...host }], 15), [], 'two possible addresses');
+  // A 3.85 m reveal still takes a first row, even though the ordinary
+  // shop planner requires 4.2 m before it considers a candidate wall.
+  const short = layout([host], 3, 400, () => 2.65);
+  assert.ok(short.length);
+  for (const [f, , , , bottom, top, row] of short) {
+    assert.equal(f[0], 0);
+    assert.equal(row, 1);
+    assert.ok(bottom >= 2.65 + 1.8 && top < 6.5);
+  }
+  assert.deepEqual(layout([host], 3, 400, z => z === 60 ? 3.2 : 2.65), [], 'no room at the uphill end');
+  assert.deepEqual(layout([{ ...host, glassLobby: false }], 3, 400, () => 2.65), [], 'no short row on a plain lot');
+}
+
 // 9) 3D 입체 채널 간판(bar/panel/halo) 알파 마스크 무결성 + createChannelSign() 공용 API 검증
 {
   const { drawChannelSignCell, createChannelSign } = await import('../src/signs.js');
@@ -377,7 +495,9 @@ for (const c of builtChunks) {
     assert.equal(sm.geometry.attributes.position.count, 20, `createChannelSign(${style}): expected 20 vertices`);
     assert.equal(sm.geometry.index.count, 30, `createChannelSign(${style}): expected 30 indices`);
     assert.equal(sm.material.emissiveIntensity, 0.42);
-    assert.equal(sm.material.customProgramCacheKey(), 'sg3d1');
+    assert.equal(sm.material.customProgramCacheKey(), 'sg3d2');
+    assert.ok(sm.material.map.generateMipmaps);
+    assert.equal(sm.material.map.flipY, false);
     assert.equal(typeof sm.material.onBeforeCompile, 'function');
     assert.deepEqual([sm.material.userData.uSgGrid.value.x, sm.material.userData.uSgGrid.value.y], [1, 1]);
     // 정면 +Z(+0.16m) 및 후면 매립(-0.02m) + 측면 UV가 셀 메타 코너(su, sv) 안에 있는지 검증

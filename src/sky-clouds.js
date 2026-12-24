@@ -24,11 +24,13 @@ const NOISE = /* glsl */ `
 
 // 한강 사진을 참고한 색과 거리감의 근사치. 반사와 화면에 같은 산란광을 쓴다.
 const CLOUDS = /* glsl */ `
-  float evolve = time * cloudSpeed * 300.;
+  float evolve = time * cloudSpeed * 300., cover = 0.;
   float h = max(0., direction.y), lit = step(0., vSunDirection.y);
   float forwardLobe = max(cosTheta, 0.);
   float sunward = forwardLobe * forwardLobe;
-  float day = smoothstep(.12, .39, vSunDirection.y);
+  // The sky stays blue until the sun is nearly down. The last light (blue-hour.mjs) takes over
+  // below 7 degrees, so a palette that is grey by then left a dull hour before every sunset.
+  float day = smoothstep(.02, .14, vSunDirection.y);
   if (lit > 0.) {
     vec3 scatter = texColor - sundiscColor;
     float low = 1. / (1. + 5.5 * h);
@@ -77,7 +79,8 @@ const CLOUDS = /* glsl */ `
       float rim = 1. - smoothstep(-.04, .16, depth);
       float side = dot(slope, direction.xz * (.62 + .6 * vSunDirection.y) - .68 * vSunDirection.xz);
       float light = smoothstep(-.67, .77, .59 * side + .104 - .97 * depth - .22 * base);
-      vec3 tint = mix(vec3(1.83,.97,.49), vec3(1.,1.,1.04), day) * (.72 + .28 * Fex);
+      // Clouds: white at 15 degrees, cream at 7, full colour from 2.
+      vec3 tint = mix(vec3(1.83,.97,.49), vec3(1.,1.,1.04), smoothstep(.04, .24, vSunDirection.y)) * (.72 + .28 * Fex);
       vec3 ambient = mix(vec3(.095,.108,.145), vec3(.20,.31,.53), day) * (1.1 - .46 * base);
       float veil = max(0., 2. * uOvc - 1.);
       float glow = (.038 + .0045 * vSunE) * (.475 + .152 * day + forwardLobe * .54)
@@ -89,11 +92,12 @@ const CLOUDS = /* glsl */ `
       }
       // 역광에서도 두꺼운 구름은 남기고 얇은 가장자리로 빛이 스며들게 한다.
       opacity *= 1. - (1. - veil) * smoothstep(.974, 1., forwardLobe) * (.28 + .56 * rim);
+      cover = opacity;
       texColor = mix(texColor, ambient + tint * glow, opacity * (.96 - .24 * uOvc));
     } else {
-      float amount = smoothstep(-.13,.08, depth) * fade;
+      float amount = cover = smoothstep(-.13,.08, depth) * fade;
       texColor *= 1. - .82 * amount;
-      texColor += uCitySkyglow * amount * mix(vec3(.052,.069,.135),vec3(.119,.083,.068),uOvc);
+      texColor += uCitySkyglow * amount * mix(vec3(.060,.056,.058),vec3(.119,.083,.068),uOvc);
     }
   }`;
 
@@ -103,7 +107,7 @@ export function cloudSky(fragment) {
   const layer = /if\s*\(\s*direction\.y\s*>\s*0\.0\s*&&\s*cloudCoverage\b[\s\S]*?}\s*(?=gl_FragColor)/;
   const noise = /vec2\s+gradient\s*\([^)]*\)\s*\{[\s\S]*?(?=const\s+float\s+pi\s*=)/;
   if (!layer.test(fragment) || !noise.test(fragment)) throw new Error('Three Sky cloud layer changed');
-  return 'uniform float uCitySkyglow,uHa,uOvc;\n' + fragment
+  return 'uniform float uCitySkyglow,uHa,uOvc;uniform float uAirK;uniform vec3 uAir;\n' + fragment
     .replace(layer, CLOUDS + '\n')
     .replace(noise, NOISE)
     // Three is also patched after GLSL minification, with optional whitespace.
@@ -112,4 +116,44 @@ export function cloudSky(fragment) {
     .replace(/pow\(\s*(cosTheta|g)\s*,\s*2\.0\s*\)/g, '$1 * $1')
     .replace(/float\s+inverse\s*=\s*1\.0\s*\/\s*pow\(([^,;]+),\s*1\.5\s*\);/,
       'float d = $1; float inverse = inversesqrt(d) / d;');
+}
+
+// Sample the sky at the sun direction once for the whole scene. This mirrors
+// the daylight branch of CLOUDS, without the high-frequency rim lighting.
+// CPU evaluation avoids a shadow texture, framebuffer readback or extra pass.
+const fract = v => v - Math.floor(v);
+const mix = (a, b, t) => a + (b - a) * t;
+const ease = x => x * x * (3 - 2 * x);
+const smooth = (a, b, x) => ease(Math.min(1, Math.max(0, (x - a) / (b - a))));
+function cloudCell(i, j) {
+  const x = fract(i * .1031), y = fract(j * .11369);
+  const t = x * (y + 32.33) + y * (x + 37.7);
+  return fract(t * (t + 11)) - .5;
+}
+
+export function sunCloud(u) {
+  const dir = u.sunPosition.value, h = dir.y;
+  if (h <= .016 || !u.cloudCoverage?.value) return 0;
+  const time = u.time.value * u.cloudSpeed.value;
+  const scale = 6040 * u.cloudScale.value / ((h + .2) * (1 - .9 * u.cloudElevation.value));
+  let x = dir.x * scale + time * 1000 + 13.43, y = dir.z * scale + time * 1000 + 8.18;
+  let field = 0, weight = 1;
+  for (let i = 0; i < 4; i++) {
+    if (i >= 2) {
+      const cutoff = i === 2 ? .047 : .165;
+      weight *= smooth(cutoff, cutoff * 1.6, h);
+    }
+    const a = Math.floor(x), b = Math.floor(y), t = ease(x - a);
+    const layer = 1.5 * mix(mix(cloudCell(a, b), cloudCell(a + 1, b), t),
+      mix(cloudCell(a, b + 1), cloudCell(a + 1, b + 1), t), ease(y - b));
+    field += layer * weight;
+    weight *= .495;
+    const shift = time * 300 + layer * .32;
+    const next = (.8 * x - .6 * y) * 3.34 + shift;
+    y = (.6 * x + .8 * y) * 3.34 + shift;
+    x = next;
+  }
+  const depth = .45 * field + u.cloudCoverage.value - .445
+    + .175 * (1 - smooth(.04, .32, h)) - .033 * (1 - smooth(.12, .39, h));
+  return smooth(-.083, .074, depth * u.cloudDensity.value * 2.5) * smooth(.016, .108, h);
 }

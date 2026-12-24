@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { WORKER_TABLES } from '../src/worker-tables.js';
-import { createShopSpill, SHOP_EDGES } from '../src/shop-spill.js';
+import { shutShare, createShopSpill, SHOP_EDGES } from '../src/shop-spill.js';
 import { applyShopSpill } from '../scripts/patches/shop-spill.mjs';
 
 function block({ x = 0, z, nz = 1, bays = 2, seed = 39, first = 3 }) {
@@ -28,7 +28,7 @@ m[13] = 7.6;
 m[10] = 1;
 const cam = {matrixWorld:{elements:m}};
 const loaded = new Map();
-const {update, value} = createShopSpill(loaded);
+const {update, value, fronts} = createShopSpill(loaded);
 const read = (night = 1, retail = .84, limit = SHOP_EDGES) => {
   update(cam, night, retail, limit);
   const out = [];
@@ -45,6 +45,17 @@ const read = (night = 1, retail = .84, limit = SHOP_EDGES) => {
   }
   return out;
 };
+// The light map gets the same shops: every lit bay is within one row, on the side the shop faces.
+for (const nz of [-1,1]) {
+  loaded.set('0,0', block({z:-6*nz,nz,bays:12}));
+  const lit = read(1,.5).flatMap(({x,w,bits}) => Array.from({length:bits&15},(_,j)=>bits>>(4+2*j)&3 ? x - nz*(4*j+2-w) : NaN)).filter(Number.isFinite);
+  const rows = fronts(0,0);
+  assert.ok(lit.length > 1 && rows.length === lit.length && fronts(0,0) === rows, 'one row for a 4 m bay, made once');
+  for (const x of lit) assert.ok(rows.some(r => Math.abs(r[0]-x) < .01 && r[6] === nz && r[2] === 8.9 && r[10]));
+  read(0,.5);
+  assert.equal(fronts(0,0).length, 0, 'none by day');
+}
+loaded.clear();
 for (const nz of [-1,1]) {
   loaded.set('0,0', block({z:-6*nz,nz,bays:12}));
   // Overlapping copies in adjacent tiles must not create a second pool of light.
@@ -61,7 +72,7 @@ for (const nz of [-1,1]) {
       for (let j=0; j<(bits&15); j++) {
         const mid = x - nz*(4*j+2-w);
         const bay = 3 + Math.floor((mid+24)/4);
-        const closed = sample(39,bay,29) <= (night>.85 ? .22 : .05);
+        const closed = sample(39,bay,29) <= (night>.85 ? shutShare(retail) : .05);
         const warm = sample(39,bay,31);
         const lit = night>.24 && !closed && sample(39,bay,0)<=rate;
         const tone = lit ? warm<.38 ? 1 : warm<.70 ? 2 : 3 : 0;
@@ -71,6 +82,16 @@ for (const nz of [-1,1]) {
     }
   }
   assert.ok(on && dark && shuttered);
+}
+// Convenience stores (open bays, src/signs.js) are lit at any hour of the night, in either winding order.
+for (const nz of [-1,1]) {
+  const tile = block({z:-6*nz,nz,bays:6});
+  loaded.clear(); loaded.set('0,0', tile);
+  assert.equal(read(1,.001)[0].bits>>4, 0);
+  tile.group.userData.shopGeo.userData = { open: new Set([1]) };
+  const [{x,w,bits}] = read(1,.001), lit = [0,1,2,3,4,5].filter(j=>bits>>(4+2*j)&3);
+  assert.deepEqual(lit.map(j=>x-nz*(4*j+2-w)), [-6], 'only the second window');
+  assert.equal(fronts(0,0).length, 1);
 }
 loaded.clear();
 const front = block({z:-5});
@@ -100,6 +121,21 @@ for (let i=-400;i<=400;i++) {
 m[12] = 1650;
 assert.deepEqual(read(),[]);
 const s = JSON.parse(readFileSync('public/data/streamer-shaders.json'));
+// Wet pavement selects the nearest geometric intersection before it
+// decodes any light. A shutter is still opaque if its tone is zero.
+{
+  const wet=Object.fromEntries(s.road).common.split('vec3 wetShop(vec3 ray){')[1];
+  const condition=wet.match(/bool closer=([^;]+);/)[1];
+  const closer=new Function('approach','t','nearest','x','width','y','abs',
+    'return '+condition.replace('a.w','width'));
+  const valid=(t,nearest=46,x=0,y=2,cos=1)=>closer(cos,t,nearest,x,5,y,Math.abs);
+  assert.ok(valid(12) && valid(5,12,4.99,0,.09) && valid(5,12,0,3.9));
+  for(const args of [[0],[46],[12,12],[13,12],[5,12,-5],[5,12,5],
+      [5,12,0,-.01],[5,12,0,3.91],[5,12,0,2,.089]]) assert.ok(!valid(...args));
+  assert.ok(wet.includes('hit=closer?j:hit;'));
+  assert.match(wet,/if\(hit<0\)return vec3\(0\.\);[^}]*uShopEdge\[2\*hit\+1\][^}]*tone==0/);
+  assert.equal(wet.slice(0,wet.indexOf('if(hit<0)')).includes('tone='),false);
+}
 const original = JSON.stringify(s);
 const road = key => s.road.find(v=>v[0]===key);
 // Gwanak-gu, Seoul at 37.480432,126.950172. The front of the open

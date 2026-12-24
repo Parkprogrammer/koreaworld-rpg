@@ -17,6 +17,11 @@ function setActive(rail, selected) {
   for (const b of rail.children) b.setAttribute('aria-pressed', String(b === selected));
 }
 
+const fillHere = () => {
+  const t = (document.getElementById('where')?.textContent || '').replace(/\s+/g, ' ').trim();
+  for (const e of document.querySelectorAll('.world-head .wh-here')) if (e.textContent !== t) e.textContent = t;
+};
+
 export function screens(game, ic) {
   function header(shell, index) {
     if (shell.querySelector('.world-head')) return;
@@ -25,6 +30,13 @@ export function screens(game, ic) {
     head.className = 'world-head';
     head.innerHTML = `<strong>${titles[index]}</strong><div role="navigation"></div><kbd>Esc</kbd>`;
     const rail = head.children[1];
+    // 24차 비평: 큰 지도(M)와 가로 메뉴에는 지금 동, 구가 없었다. 창 머리에 장소판(#where) 글을 작게 옮겨 둔다
+    const here = document.createElement('small');
+    here.className = 'wh-here';
+    head.firstElementChild.after(here);
+    const box = shell.closest('dialog,[id]') || shell;
+    queueMicrotask(fillHere);
+    new MutationObserver(fillHere).observe(box, { attributes: true, attributeFilter: ['open', 'class', 'hidden', 'style'] });
     titles.forEach((title,i) => {
       const b = button(rail, '', e => {
         e.stopPropagation();
@@ -296,6 +308,10 @@ export function screens(game, ic) {
   const pos = () => game.st.mode === 'drive' ? game.st.car.pos : game.st.pos;
   let zoom = 1, anchor, panned, lastLeft, lastTop;
   function centerMap(step = 0) {
+    if (game.map.regional) {
+      if (step) game.map.zoomRegion(step);
+      return;
+    }
     const canvas = $('bigc'), view = canvas.parentElement;
     const w = view.clientWidth, h = view.clientHeight;
     if (!w || !h) return;
@@ -314,8 +330,8 @@ export function screens(game, ic) {
       anchor = [(view.scrollLeft + w / 2 - canvas.offsetLeft) / canvas.clientWidth,
         (view.scrollTop + midY - canvas.offsetTop) / canvas.clientHeight];
     }
-    zoom = step ? Math.max(.25, Math.min(4, zoom * 1.4 ** step)) : 1;
-    const scale = Math.max(w / canvas.width, h / canvas.height, .9) * zoom;
+    zoom = step ? Math.max(.25, Math.min(4, zoom * 1.4 ** step)) : game.map.scope === 'seoul' ? 2 : 1;
+    const scale = Math.max(w / canvas.width, h / canvas.height, .9 * 1520 / canvas.width) * zoom;
     canvas.style.width = Math.round(scale * canvas.width) + 'px';
     const offset = (point, size, viewport, center) => {
       const range = size - viewport;
@@ -331,6 +347,7 @@ export function screens(game, ic) {
   function markPlace(x,z) {
     if (!game.map.bigOpen) return;
     const canvas = $('bigc'), view = canvas.parentElement;
+    if (game.map.regional) game.map.centerRegion(x,z);
     const [px,pz] = game.map.mapPoint(x,z);
     const marker = document.createElement('span');
     marker.className = 'place-marker';
@@ -346,12 +363,19 @@ export function screens(game, ic) {
 
   function mapScreen() {
     const shell = $('bigmap').querySelector('.map-panel');
+    const here = () => { shell.querySelector('.map-here').textContent = $('where').textContent.trim(); };
     if (shell.classList.contains('world')) {
+      here();
       shell.querySelector('.map-results').hidden = true;
       shell.querySelector('.map-shortcuts').setAttribute('aria-expanded','false');
       return;
     }
     header(shell,5);
+    // Say where the player is, since the opened map covers the place name.
+    const place = document.createElement('span');
+    place.className = 'map-here';
+    shell.querySelector('.world-head strong').after(place);
+    here();
     mapTools(shell,step => step ? centerMap(step) : game.map.locate());
     const bar = $('map-search-bar'), chips = $('map-chips');
     const results = document.createElement('div');
@@ -373,7 +397,7 @@ export function screens(game, ic) {
       // Dismiss the open list with one tap without also travelling through it.
       moved = !results.hidden;
       show(false);
-      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      if (game.map.regional || e.pointerType !== 'mouse' || e.button !== 0) return;
       start = { x:e.clientX, y:e.clientY, left:view.scrollLeft, top:view.scrollTop };
       canvas.setPointerCapture(e.pointerId);
     });

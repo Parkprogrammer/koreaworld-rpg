@@ -2,11 +2,107 @@
 // Far street crowd (public/npc/ambient-crowd.js): density target, keep right, walk light, spacing, cost. Synthetic pavement grid.
 // node tests/ambient-crowd.mjs
 import assert from 'node:assert/strict';
-import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople } from '../public/npc/ambient-crowd.js';
+import { createAmbientCrowd, createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople, ambRand } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
 const chain = (pts, c = 2) => { const u = [0]; for (let i = 2; i < pts.length; i += 2) u.push(u.at(-1) + Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1])); return { p: pts, u, l: u.at(-1), c, v: 1, zn: 'commercial', tx: 0, tz: 0, x: (pts[0] + pts.at(-2)) / 2, z: (pts[1] + pts.at(-1)) / 2, y0: 0, y1: 0, n0: [], n1: [], hp0: null, hp1: null }; };
+// Nobody turns about in the middle of a step or backs up into a queue: whoever goes back has stood for a moment. The street has what
+// real ones have: a line that doubles back at its end, a crossing that leads back over the road, a neighbour that starts some metres
+// behind the end, and a light that turns now and then.
+{
+  const A = chain([0, 0, 60, 0, 60.5, .4, 57, .8]), B = chain([57, 9, 0, 9]), C = chain([48, -3, 48, -50]);
+  const zebra = [55, 1, 53, 8]; A.n1 = [[B, 0, true, zebra]]; B.n0 = [[A, 1, true, [53, 8, 55, 1]]]; A.n0 = []; A.hp0 = null; B.n1 = [[A, 0, true]]; A.n0 = [[B, 1, true]];
+  C.n0 = []; C.hp0 = [A, 1, true, 48]; C.n1 = []; let now = 0;
+  const crowd = createAmbientSim(24, ambRand(5)), env = { nets: [{ chs: [A, B, C] }], px: 45, pz: 0, ok: () => true, density: () => .12, walk: () => now % 30 < 14, seen: () => true, ground: () => 0 };
+  const past = new Map(); let abrupt = 0, turns = 0, metres = 0;
+  for (; now < 240; now += 1 / 30) {
+    crowd.frame(1 / 30, env);
+    for (let i = 0; i < crowd.N; i++) {
+      if (!crowd.ch[i]) { past.delete(i); continue; } let q = past.get(i); if (!q || q.seed !== crowd.seed[i]) past.set(i, q = { seed: crowd.seed[i], way: [], still: 9 });
+      const X = crowd.x[i], Z = crowd.z[i], l = q.way.at(-1), m = l ? Math.hypot(X - l[0], Z - l[1]) : 0; metres += m; if (m < .004) q.still += 1 / 30; else if (q.still < .6) q.still = 0; q.way.push([X, Z]); if (q.way.length > 31) q.way.shift();
+      if (q.way.length < 31) continue; const [a, b, c] = [q.way[0], q.way[15], q.way[30]], ux = b[0] - a[0], uz = b[1] - a[1], vx = c[0] - b[0], vz = c[1] - b[1], U = Math.hypot(ux, uz), V = Math.hypot(vx, vz);
+      if (U > .3 && V > .3 && (ux * vx + uz * vz) / U / V < -.7) { turns++; abrupt++; q.way.length = 0; } else if (q.still >= .6 && m > .02) { q.still = 0; turns++; }
+    }
+  }
+  assert.ok(metres > 1500, `people walked only ${metres.toFixed()} m`); assert.ok(abrupt <= metres / 1000, `${abrupt} sudden about-turns in ${metres.toFixed()} m`);
+  console.log(`[ambient] about-turns: ${abrupt} sudden in ${metres.toFixed()} m of walking`);
+}
+// The same street, busier and with companions: stepping off a crossing is one step, not two in one frame (that looked like a dart at
+// over 3 m/s), a crowd waiting at the kerb does not swing to and fro, and a queue does not start and stop by centimetres.
+{
+  let darts = 0, flicker = 0, minutes = 0, crossings = 0;
+  for (const seed of [5, 6, 7]) {
+    const A = chain([0, 0, 60, 0]), B = chain([60, 9, 0, 9]), C = chain([69, 0, 110, 0]);
+    A.n1 = [[B, 0, true, [59, 1, 59, 8]], [C, 0, true, [61, 0, 68, 0]]]; B.n0 = [[A, 1, true, [59, 8, 59, 1]]]; B.n1 = [[A, 0, true, [1, 8, 1, 1]]]; A.n0 = [[B, 1, true, [1, 1, 1, 8]]]; C.n0 = [[A, 1, true, [68, 0, 61, 0]]];
+    let now = 0; const crowd = createAmbientSim(70, ambRand(seed)), past = new Map();
+    const env = { nets: [{ chs: [A, B, C] }], px: 30, pz: 4, ok: () => true, density: () => .4, walk: () => now % 30 < 14, seen: () => true, ground: () => 0 };
+    for (; now < 180; now += 1 / 30) {
+      crowd.frame(1 / 30, env);
+      for (let i = 0; i < crowd.N; i++) {
+        if (!crowd.ch[i] || Math.hypot(crowd.x[i] - env.px, crowd.z[i] - env.pz) > 45) { past.delete(i); continue; }
+        let q = past.get(i); const go = crowd.gait[i] > 0;
+        if (!q || q.seed !== crowd.seed[i]) { past.set(i, { seed: crowd.seed[i], x: crowd.x[i], z: crowd.z[i], go, at: [] }); continue; }
+        if (Math.hypot(crowd.x[i] - q.x, crowd.z[i] - q.z) * 30 > 2.9) darts++;
+        if (go !== q.go) { q.at.push(now); if (q.at.length > 4) q.at.shift(); if (q.at.length === 4 && now - q.at[0] < 2.5) { flicker++; q.at.length = 0; } }
+        q.x = crowd.x[i]; q.z = crowd.z[i]; q.go = go; minutes += 1 / 1800;
+      }
+    }
+    crossings += crowd.stats.crossings;
+  }
+  console.log(`[ambient] street manners: ${darts} darts, ${flicker} stop and go in ${minutes.toFixed()} person minutes, ${crossings} crossings`);
+  assert.ok(crossings > 60, `only ${crossings} crossings`);
+  assert.equal(darts, 0, 'nobody covers more ground in a frame than legs can');
+  assert.ok(flicker <= minutes / 100, `${flicker} people started and stopped again and again in ${minutes.toFixed()} person minutes`);
+}
+
+// Both ends can lead into a doorway. A single departure should keep its
+// heading throughout the fade, while a visible walker should come back.
+for (const seed of [83, 88]) for (const visible of [false, true]) {
+  const path = chain([-4, 0, 4, 0]);
+  const crowd = createAmbientSim(1, ambRand(seed));
+  const env = { nets: [{ chs: [path] }], px: 0, pz: 0, ok: () => true, density: () => .25,
+    pairs: 0, oldShare: 0, seen: () => visible, ground: () => 0 };
+  for (let f = 0; !crowd.stats.turned && !crowd.stats.left && f < 180; f++) crowd.frame(.05, env);
+  const walker = crowd.seed[0], direction = crowd.d[0], end = crowd.s[0];
+  assert.equal(crowd.stats.left, visible ? 0 : 1);
+  assert.equal(crowd.stats.turned, visible ? 1 : 0);
+  if (visible) {
+    for (let f = 0; f < 54; f++) crowd.frame(.05, env);
+    assert.equal(crowd.seed[0], walker);
+    assert.ok((crowd.s[0] - end) * direction > .02, 'A visible walker resumes after turning');
+    assert.equal(crowd.stats.left, 0);
+  } else {
+    let fading = 0;
+    while (fading < 30 && crowd.ch[0] && crowd.seed[0] === walker) {
+      const alpha = crowd.fade[0];
+      crowd.frame(.05, env);
+      if (!crowd.ch[0] || crowd.seed[0] !== walker) break;
+      assert.ok(crowd.fade[0] < alpha, 'Departure fades out');
+      assert.equal(crowd.d[0], direction, 'Departure holds its heading');
+      assert.equal(crowd.stats.turned, 0);
+      fading++;
+    }
+    assert.ok(fading > 0 && fading < 30, 'A complete fade was observed');
+  }
+}
+
+// A plaza's custom stride already smooths the turn. When a regular street
+// takes over on the next frame, it must not inherit an unconsumed timer.
+for (const custom of [false, true]) {
+  const path = chain([-4, 0, 4, 0]);
+  if (custom) path.strideGain = (dt, frames) => Math.min(1, dt * frames * 7) / frames;
+  const crowd = createAmbientSim(1, ambRand(87));
+  const env = { nets: [{ chs: [path] }], px: 0, pz: 0, ok: () => true, density: () => .25,
+    pairs: 0, oldShare: 0, seen: () => true, ground: () => 0 };
+  for (let f = 0; !crowd.stats.turned && f < 180; f++) crowd.frame(.05, env);
+  assert.equal(crowd.stats.turned, 1);
+  delete path.strideGain;
+  crowd.frame(.05, env);
+  assert.equal(crowd.stats.walk, custom ? 1 : 0, 'only street turns pause before walking back');
+  assert.equal(crowd.stats.stop, custom ? 0 : 1);
+}
+
 const B = 120, W = 9, chs = [];
 for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) for (const s of [-1, 1]) {
   const x0 = (k - 2) * B + W, x1 = (k - 1) * B - W, zz = (r - 2) * B + s * W;
@@ -34,6 +130,50 @@ const E = {
 };
 const N = 360, sim = createAmbientSim(N, rand);
 const dt = 1 / 30;
+
+// A surveyed gate with a row of posts at the east end. Even walkers
+// who normally keep far right have to file through the opening.
+{
+  const west=chain([-99,0,-11,0]), east=chain([11,0,99,0]);
+  const gate={x:0,z:0,ux:1,uz:0,w:9.4,depth:1.9,site:{start:-10,end:10,shift:0,gateSlope:.1}};
+  west.n1.push([east,0,true,[-10,0,10,0],false,false,gate]);
+  east.n0.push([west,1,true,[10,0,-10,0],false,false,gate]);
+  let seed=835, requests=0, bound=0, frame=0;
+  const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const crowd=createAmbientSim(48,rng);
+  const env={...E,nets:[{chs:[west,east]}],red:()=>false,
+    walk:(x,z,dx,dz,ax,az,y,link,speed)=>{
+      requests++;
+      if (link?.[6]===gate) bound++;
+      assert.ok(speed>=20/17);
+      return frame>600;
+    }};
+  let nearest=Infinity, inside=0, outside=0, same=Infinity, opposing=Infinity;
+  for (;frame<3600;frame++) {
+    crowd.frame(dt,env);
+    for(let i=0;i<crowd.N;i++) if (crowd.st[i]===crowd.STATES.CROSS) {
+      const x=crowd.x[i], z=crowd.z[i];
+      for (let j=0;j<i;j++) if (crowd.st[j]===crowd.STATES.CROSS && Math.abs(x)<9.6 && Math.abs(crowd.x[j])<9.6) {
+        const gap=Math.hypot(crowd.x[j]-x,crowd.z[j]-z);
+        if (crowd.ch[i]===crowd.ch[j]) same=Math.min(same,gap);
+        else opposing=Math.min(opposing,gap);
+      }
+      if (frame<=600) assert.fail('wait for permission');
+      if (x>8.2 && x<10) {
+        if (crowd.ch[i]===west) inside++; else outside++;
+        nearest=Math.min(nearest,Math.hypot(x-9.1,z-.67),Math.hypot(x-9.1,z+.75));
+      }
+    }
+  }
+  console.log('[ambient] Surveyed gate', {inside,outside,nearest,requests,bound,same,opposing});
+  assert.ok(inside>30 && outside>30);
+  assert.ok(nearest>.55);
+  assert.ok(Number.isFinite(same) && same>.65);
+  assert.ok(Number.isFinite(opposing) && opposing>.65);
+  assert.ok(requests>0);
+  assert.equal(requests,bound);
+}
+
 let keep = 0, keepN = 0, close = 0, pairsN = 0, worst = 0;
 const t0 = performance.now(); let frames = 0;
 for (let f = 0; f < 30 * 240; f++) {
@@ -71,7 +211,10 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   let q = 99; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296); const m = createAmbientSim(240, r);
   const c0 = chs.find(c => c.ax === 'x' && c.r === 2 && c.k === 1 && c.s === 1); // a pavement through the middle
   const ox = (c0.p[0] + c0.p[2]) / 2, oz = c0.p[1];
-  const E2 = { ...E, oth: new Float32Array([ox, oz]), nOth: 1, seen: () => true, kerb: () => 1, flow: () => [1, 0, .8], car: null };
+  // The two distant people share the same grid bucket. Neither may
+  // displace the person in the middle or affect the walker's path.
+  const blockers = new Float32Array([ox - 384, oz, ox, oz, ox + 384, oz]);
+  const E2 = { ...E, oth: blockers, nOth: 3, seen: () => true, kerb: () => 1, flow: () => [1, 0, .8], car: null };
   T = 0; let minD = 9, stopLat = [], dirs = [0, 0];
   for (let f = 0; f < 30 * 120; f++) {
     T += dt; m.frame(dt, E2);
@@ -299,4 +442,191 @@ console.log('[ambient] ok');
   assert.ok(S7.tailStops > 20, 'tail walkers stop now and then');
   assert.equal(inside, 0, 'no settled tail walker inside the hand-over distance');
   assert.ok(off <= samples * .01, 'tail walkers stay on the pavement lines');
+}
+
+// Seen from the air (E.air): the same street, but everybody glides like the outer ring, except the few who cross at a zebra. Nobody
+// jumps when the player takes off, flies on and lands, nobody new appears in the open close by, and crossings still wait for the light.
+{
+  const m = createAmbientSim(300, ambRand(77), 600), T8 = m.tail;
+  const E8 = { ...E, px: -40, pz: 10, density: () => .3, tcap: 300, capN: 300, seen: (x, z) => Math.hypot(x - E8.px, z - E8.pz) < AMB.seen };
+  const run = (sec, vx, each) => { for (let f = 0; f < 30 * sec; f++) { T += dt; E8.px += vx * dt; m.frame(dt, E8); each?.(f); } };
+  run(40, 0); const before = m.live + T8.live, red0 = m.stats.redStarts;
+  const at = new Map(); let jumps = 0, popped = 0, most = 0;
+  const look = () => { // a full walker lining up at the kerb slides up to a metre in one step, on the ground too
+    const now = new Map();
+    for (let i = 0; i < m.N; i++) if (m.ch[i]) now.set(m.seed[i], [m.x[i], m.z[i], m.fade[i]]);
+    for (let b = 0; b < T8.TN; b++) if (T8.tc[b]) { T8.pos(b); now.set(T8.tseed[b], [T8.tx[b], T8.tz[b], T8.tfade[b]]); }
+    if (at.size) for (const [k, [x, z, f]] of now) {
+      const o = at.get(k), near = Math.hypot(x - E8.px, z - E8.pz) < AMB.seen - 5;
+      if (o) { if (Math.hypot(x - o[0], z - o[1]) > 2.6 * dt + 1) jumps++; } else if (near) popped++;
+    }
+    for (const [k, [x, z, f]] of at) if (f > .5 && !now.has(k) && Math.hypot(x - E8.px, z - E8.pz) < AMB.seen - 5) popped++;
+    at.clear(); for (const e of now) at.set(...e);
+  };
+  look(); E8.air = true; run(30, 0, look); const up = m.live + T8.live, full = m.live, cross0 = m.stats.crossings;
+  run(60, 0, () => { look(); most = Math.max(most, m.live); }); const crossed = m.stats.crossings - cross0;
+  run(6, 20, look); // on over the city
+  E8.air = false; run(20, 0, look); const down = m.live;
+  console.log(`[ambient] air: ${before} people before, ${up} in the air (${full} full, most ${most}), ${crossed} crossings, ${down} full after landing, jumps ${jumps}, popped ${popped}`);
+  assert.ok(up > before * .8 && up < before * 1.35, 'about as many people as from the ground');
+  assert.ok(most <= AMB.airFull + 2, 'only the few at the crossings take the full step');
+  assert.ok(crossed > 10, 'people still cross the street');
+  assert.equal(m.stats.redStarts, red0, 'and never start on red');
+  assert.equal(jumps, 0, 'nobody jumps at take-off, in flight or at landing');
+  assert.ok(popped <= 3, 'nobody appears or vanishes close by');
+  assert.ok(down > 100, 'the street is full again after landing');
+}
+
+// Nobody jumps, walks back over the seam of two pavements, or trembles on the spot.
+// Two pieces of pavement overlap by 4 m, as the city's data does at corners. A post stands on the way; the push of
+// carjack.js away from posts comes in from outside on every third frame.
+{
+  const a = chain([0, 0, 60, 0]), b = chain([56, .4, 120, .4]);
+  a.n1.push([b, 0, false]); b.n0.push([a, 1, false]);
+  let seed = 77; const rng = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const s = createAmbientSim(24, rng), post = { x: 30, z: 0, r: .3 };
+  const away = o => { const dx = o.x - post.x, dz = o.z - post.z, d = Math.hypot(dx, dz) || 1; if (d < .8) { o.x += dx / d * (.8 - d); o.z += dz / d * (.8 - d); } };
+  const env = { ...E, nets: [{ chs: [a, b] }], px: 58, pz: 0, avoid: away };
+  const was = []; let far = 0, back = 0, over = 0;
+  for (let f = 0; f < 5400; f++) {
+    s.frame(dt, env);
+    for (let i = 0; i < s.N; i++) {
+      const p = was[i];
+      if (s.st[i] === s.STATES.FREE || !s.ch[i]) { was[i] = null; continue; }
+      if (p && p.seed === s.seed[i]) {
+        if (Math.abs(s.x[i] - env.px) < 45) far = Math.max(far, Math.hypot(s.x[i] - p.x, s.z[i] - p.z)); // further off every second frame is guessed
+        if (p.ch !== s.ch[i] && p.d * s.d[i] > 0) { over++; p.far = s.x[i]; }
+        if (p.far != null && Math.abs(s.x[i] - p.far) < 6) back = Math.max(back, (p.far - s.x[i]) * p.d);
+      }
+      was[i] = { x: s.x[i], z: s.z[i], ch: s.ch[i], d: s.d[i], seed: s.seed[i], far: p?.seed === s.seed[i] && p.d === s.d[i] ? p.far : null };
+    }
+  }
+  assert.ok(over > 5, `walkers pass the seam (${over})`);
+  assert.ok(far < .12, `nobody moves further in one frame than legs carry them (${far.toFixed(3)} m)`);
+  assert.ok(back < .3, `nobody walks back at a seam (${back.toFixed(2)} m)`);
+}
+
+// Traffic estimates velocity from the previous position on each obstacle.
+// A walker entering the list must not inherit somebody else's last frame.
+{
+  const THREE = await import('three');
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(90, 1, .01, 800);
+  camera.position.set(0, 20, 5);
+  camera.lookAt(0, 0, -90);
+  // In place of people/walkers.js: writes down who is shown in a frame.
+  let shown = [];
+  const walkers = {
+    person: (k, seed, id) => ({ m: { age: 34, female: false }, seed, id }), phase: (w, p, d) => p + d,
+    begin() { shown = []; }, add(w, x, y, z, yaw, p, gait, style, show, how) { shown.push({ w, style, held: how.held, seen: how.seen }); return how.held ? [x, y + 1, z] : null; },
+    end() {}, hide() { shown = []; }, thing: () => false, stats: () => ({ seen: shown.length }), dispose() { shown = []; },
+  };
+  let away = null;
+  const start = (tail = 0, umb) => createAmbientCrowd({
+    THREE, scene, max: 240, tail, umb, archs: [{ id: 'kr-office-m' }], look: () => ({ c: 0x112233 }),
+    away: () => away, load: async () => ({ createWalkers: async () => walkers }),
+  });
+  const files = () => new Promise(ok => setTimeout(ok));
+  const make = async (...a) => { const c = start(...a); c.frame(1/30, { ...E, nets: [] }, camera); await files(); return c; };
+  // Before the files of the people are there nobody walks either, so nobody unseen stands in the way of a car.
+  {
+    const c = start(), step = () => { for (let f = 0; f < 60; f++) c.frame(1/30, { ...E, walk: () => true, red: () => false }, camera); };
+    away = 'a fault'; step(); await files(); step();
+    assert.ok(!c.people && !shown.length && !c.ob.length && !c.sim.ch.some(Boolean));
+    away = null; step(); await files(); step(); assert.ok(shown.length && c.ob.length && c.stats().visible === shown.length);
+    away = 'a fault'; c.reopen(); step(); await files(); step();
+    assert.ok(!c.people && !shown.length && !c.ob.length && !c.sim.ch.some(Boolean), 'everybody is put away');
+    away = null; step(); await files(); step(); assert.ok(shown.length && c.ob.length, 'and comes back');
+    scene.userData.moved = () => [{ arch: 5, seed: 77, x: 0, y: 0, z: -9, yaw: 0, ph: .2, sty: 0 }]; step();
+    assert.equal(shown.filter(p => p.w.seed === 77 && p.seen).length, 1, 'somebody another module moves'); delete scene.userData.moved;
+    c.dispose();
+  }
+  // A plaza can have its own paths before any ordinary pavement loads.
+  const plaza = await make(), path = { ...chain([0,-16,0,-116], 4), kp: true, plaza: true };
+  const north = { addPromenades(nets, x, z) {
+    if (x === 0 && z === 0) nets.push({ chs: [path] });
+  } };
+  const visit = x => {
+    const nets = [];
+    if (plaza.prepareNets(nets, north, x, 0))
+      plaza.frame(1/30, { ...E, nets, px: x, ok: c => c.kp, netsChanged: true }, camera);
+  };
+  visit(0);
+  assert.ok(plaza.stats().visible > 0 && plaza.sim.ch.includes(path), 'walk on the plaza alone');
+  visit(600);
+  assert.equal(plaza.stats().visible, 0, 'hide only after leaving the last path');
+  plaza.dispose();
+
+  const crowd = await make();
+  const env = { ...E, walk: () => true, red: () => false };
+  let prior = new Map(), moved = false;
+  for (let f = 0; f < 150 && !moved; f++) {
+    crowd.frame(1/30, env, camera);
+    const current = new Map(), list = crowd.ob;
+    for (let k = 0; k < Math.min(48, crowd.sim.ob.length); k++) {
+      const i = crowd.sim.ob[k], b = list[k], old = prior.get(i);
+      if (old) {
+        assert.equal(b, old.b, 'keep the velocity history with the same walker');
+        assert.ok(Math.hypot(b.x - old.x, b.z - old.z) < .2);
+        if (old.k !== k) moved = true;
+      } else assert.ok(!b.tracked, 'no prior velocity on a new crossing');
+      b.tracked = true;
+      current.set(i, { b, k, x: b.x, z: b.z });
+    }
+    prior = current;
+  }
+  assert.ok(moved, 'two simultaneous crossings changed order');
+  assert.ok(crowd.ob.length);
+  crowd.hide();
+  assert.equal(crowd.ob.length, 0, 'hidden pedestrians cannot block cars');
+  assert.equal(crowd.stats().visible, 0);
+  crowd.frame(1/30, env, camera);
+  assert.ok(crowd.ob.length && !crowd.ob[0].tracked, 'resume without a stale velocity');
+  crowd.frame(1/30, { ...env, nets: [] }, camera);
+  assert.equal(crowd.ob.length, 0, 'waiting for the next pavement network');
+  crowd.frame(1/30, env, camera);
+  assert.ok(crowd.ob.length);
+  env.hail = 1; env.kerb = () => 1;
+  let fare;
+  for (let f = 0; f < 600 && !fare; f++) {
+    crowd.frame(1/30, env, camera);
+    fare = crowd.ob.find(p => p.isCrowd);
+  }
+  assert.ok(fare);
+  fare.st = { tx: true, x: fare.x + .5, z: fare.z };
+  crowd.frame(1/30, env, camera);
+  assert.ok(crowd.sim.dr.some(Boolean));
+  crowd.dispose();
+  assert.ok(fare.ab, 'release the waiting taxi');
+  assert.equal(crowd.ob.length, 0);
+
+  // Umbrellas come with the rain and go with it, over people in the picture only.
+  const rainy = await make(120, { mesh: { p: [0,0,0, 1,0,0, 0,0,1], c: [50,50,50], i: [0,1,2] } });
+  const parasols = scene.children.find(m => m.name === 'ambient-umbrellas');
+  const turn = (umb, fov) => {
+    camera.fov = fov; camera.updateProjectionMatrix();
+    rainy.frame(1/30, { ...E, umb, rain: !!umb }, camera);
+    assert.ok(shown.length);
+    const under = shown.filter(p => p.held && p.seen).length;
+    assert.equal(parasols.count, under); assert.equal(rainy.stats().umbrellas, under); assert.equal(under > 0, !!umb);
+    return shown.filter(p => p.seen).length;
+  };
+  for (let k = 0; k < 2; k++) { const full = turn(.65, 90); assert.ok(turn(0, 28) < full); turn(.65, 28); turn(0, 90); }
+  rainy.dispose();
+  assert.ok(!scene.children.includes(parasols));
+  camera.fov = 90;
+  camera.updateProjectionMatrix();
+
+  // The way of walking of everybody shown, including the outer ring that chooses its own before its first draw.
+  async function clips(hour) {
+    const group = await make(120);
+    group.frame(1/30, { ...E, hour }, camera);
+    const result = shown.map(p => p.style);
+    assert.ok(group.sim.tail.tc.some(Boolean) && group.sim.ch.some(Boolean));
+    group.dispose();
+    return result;
+  }
+  const midnight = await clips(0);
+  assert.deepEqual(midnight, await clips(23.99));
+  assert.deepEqual(midnight, await clips(.01));
+  assert.notDeepEqual(midnight, await clips(12));
 }

@@ -42,6 +42,28 @@ r.set(1.15);
 for (let n = 0; n < 6; n++) r.sample(60);
 assert.equal(r.ratio, 1.15, 'manual choice cancels pending restoration');
 
+// A canvas already capped outside this controller must not become
+// bigger when a slow frame lowers the preset. A deliberate choice may.
+for (const cap of [.25, .72, .85]) {
+  const view = rig(cap);
+  for (const preset of [1.15, .85]) {
+    assert.equal(view.sample(13), false);
+    assert.equal(view.sample(13), true);
+    view.set(preset, true);
+    assert.equal(view.ratio, cap, 'lowering quality enlarged a capped canvas');
+  }
+  for (let i = 0; i < 6; i++) view.sample(60);
+  assert.deepEqual(view.changes, [], 'the controller did not own the original cap');
+  view.set(1.15);
+  assert.deepEqual(view.changes, [1.15]);
+}
+const limited = rig(.9);
+limited.sample(15); limited.sample(16);
+limited.set(1.15, true);
+assert.equal(limited.ratio, .85);
+for (let i = 0; i < 5; i++) limited.sample(45);
+assert.equal(limited.ratio, .9, 'restore at most the ratio before the slowdown');
+
 for (const start of [.72, .85, .9]) {
   const low = rig(start);
   for (let i = 0; i < 120; i++) low.sample(12);
@@ -51,7 +73,7 @@ for (const start of [.72, .85, .9]) {
 console.log('ok: stable DPR, burst filtering, overload, restoration, preset and low-resolution limits');
 
 // Run the actual menu callback. No frame statistics or sorted percentile buffers are needed.
-const el = { addEventListener() {}, querySelectorAll: () => [], classList: { toggle() {} }, style: { setProperty() {} } };
+const el = { addEventListener() {}, querySelectorAll: () => [], classList: { toggle() {}, contains: () => false }, style: { setProperty() {} } };
 let poll, onNetworkChange, menuKey, suggest;
 const network = {}, sky = { querySelectorAll: () => [] };
 const suggestion = { addEventListener(type, fn) { this[type] = fn; }, blur() {}, hidden: true };
@@ -63,29 +85,73 @@ Object.assign(globalThis, {
     observe(target, options) { if (target === network && options.childList) onNetworkChange = this.callback; }
   },
   addEventListener(type, fn, capture) { if (type === 'keydown' && capture === true) menuKey = fn; },
-  setInterval(fn, ms) { if (ms === 2000) poll ??= fn; if (ms === 400) suggest ??= fn; },
+  setInterval(fn, ms) { if (ms === 1000) poll ??= fn; if (ms === 400) suggest ??= fn; },
+  requestAnimationFrame(fn) { raf = fn; },
 });
+let raf, clock = 0;
+// One second of frames at window.__fps, each with __game.workMs of main-thread work, then the guard's sample.
+const second = (hitches = 0) => {
+  const n = Math.max(1, Math.round(window.__fps));
+  for (let i = 0; i < n; i++) { clock += i < hitches ? 600 : 1000 / window.__fps; window.__game.workLast = i < hitches ? 590 : window.__game.workMs; raf?.(clock); }
+  poll();
+};
 const { createUi } = await import('../public/ui/menu.js');
 const gpu = rig(1.5), st = {}, presets = [];
 const env = {
   sampleFps: gpu.sample, quality: 'high',
   get perf() { throw Error('unexpected percentile sort'); },
-  setQuality(q, automatic) { assert.equal(automatic, true); presets.push(q); gpu.set(1.15, automatic); },
+  setQuality(q, automatic) { presets.push(q + (automatic ? '' : '!')); env.quality = q; gpu.set(1.15, automatic); },
 };
 const ui = createUi({ env, st, map: {}, toast() {} });
-for (const [obj, key, value] of [[document, 'hidden', true], [ui.settings, 'q', 'high'], [st, 'fpsCap', 30]]) {
-  poll(); obj[key] = value; poll(); poll(); obj[key] = 0;
+// The frame guard (public/lib/frame-guard.js) reads the frame rate and the main thread's work each second.
+let ratio = 1.5;
+const sizes = [];
+window.__game = { workMs: 6, renderer: { getPixelRatio: () => ratio, setPixelRatio(v) { sizes.push(ratio = v); } } };
+for (let n = 0; n < 20; n++) second(); // loading grace
+assert.equal(globalThis.__koopReflectSlow, undefined);
+for (const [obj, key, value] of [[document, 'hidden', true], [ui.settings, 'q', 'high']]) {
+  second(); obj[key] = value; for (let n = 0; n < 6; n++) second(); obj[key] = 0;
 }
-assert.deepEqual(gpu.changes, []);
-poll(); poll();
-assert.deepEqual(gpu.changes, [1.5 * .85]);
+assert.deepEqual(sizes, [], 'hidden tab and a chosen preset keep the resolution');
+assert.deepEqual(presets, [], 'and the preset');
+assert.equal(globalThis.__koopReflectSlow, 3, 'a chosen preset still lets window reflections update less often');
+assert.equal(window.__game.frameGuard.steps.length, 1);
+for (let n = 0; n < 40; n++) second();
+assert.deepEqual(sizes.map(v => +v.toFixed(3)), [1.32, 1.162], 'GPU bound: resolution first, two small steps');
+assert.deepEqual(presets, [], 'a desktop never steps its preset by itself (stalls, picture loss, no gain when CPU bound)');
+assert.deepEqual(window.__game.frameGuard.steps.map(s => s[0]), ['reflect', 'dpr', 'dpr']);
+// Clear headroom for a while undoes the steps in reverse order, calmly.
+window.__fps = 60; window.__game.workMs = 4;
+for (let n = 0; n < 19; n++) second();
+assert.deepEqual(sizes.length, 2, 'no step back up within the first 20 seconds');
+second();
+assert.equal(sizes.length, 3);
+for (let n = 0; n < 200; n++) second();
 assert.deepEqual(presets, []);
-poll(); poll();
-assert.deepEqual(presets, ['med']);
-console.log('ok: automatic mode only, no extra statistics sampling');
+assert.equal(+ratio.toFixed(3), 1.5);
+assert.equal(globalThis.__koopReflectSlow, 1);
+assert.equal(window.__game.frameGuard.steps.length, 0);
+// Drawing into its own targets, the world gets smaller and the canvas stays: resizing it stops the graphics process.
+{
+  const R = window.__game.renderer, before = sizes.length;
+  R.worldPass = true; window.__fps = 20; window.__game.workMs = 6;
+  for (let n = 0; n < 60; n++) second();
+  assert.equal(+R.viewScale.toFixed(4), .7744);
+  window.__fps = 60; window.__game.workMs = 4;
+  for (let n = 0; n < 900; n++) second();
+  assert.equal(R.viewScale, 1);
+  assert.equal(sizes.length, before, 'the canvas was resized');
+  assert.equal(window.__game.frameGuard.steps.length, 0);
+  R.worldPass = false;
+}
+// A few long loading or streaming hitches in otherwise smooth seconds are not a slow device.
+for (let n = 0; n < 60; n++) second(n % 2 ? 4 : 0);
+assert.equal(window.__game.frameGuard.steps.length, 0);
+console.log('ok: frame guard steps down by bottleneck and back up calmly');
 
 // Joining a room must clear the solo override without changing the DPR or quality preset.
 let state = 'connecting';
+const presetsBefore = presets.slice(), changesBefore = gpu.changes.slice();
 window.__game = { online: { status: () => ({ state }) } };
 env.pinnedTod = 'night';
 env.pinTod = id => { env.pinnedTod = id; };
@@ -96,8 +162,8 @@ state = 'offline';
 onNetworkChange();
 assert.equal(sky.hidden, false);
 assert.equal(env.pinnedTod, '');
-assert.deepEqual(presets, ['med']);
-assert.deepEqual(gpu.changes, [1.5 * .85, 1.15]);
+assert.deepEqual(presets, presetsBefore);
+assert.deepEqual(gpu.changes, changesBefore);
 console.log('ok: network transitions release the sky override and preserve display quality');
 
 // The collapsed keyboard bar must still offer one action after onboarding.
@@ -147,3 +213,28 @@ for (const code of ['Escape', 'F1', 'F2', 'F4']) {
   assert.equal(ui.isOpen, false);
 }
 console.log('ok: the crossing dialog owns its keys');
+
+// Cinematic requires an explicit choice on a non-touch device.
+document.getElementById = () => el;
+for (const [device, expected] of [
+  ['web', ['high', 'med', 'low', 'cinematic']],
+  ['desktop', ['high', 'med', 'low', 'ultra', 'cinematic']],
+  ['touch', ['high', 'med', 'low']],
+]) {
+  window.__koopApp = device;
+  el.classList.contains = name => name === 'mb-touch' && device === 'touch';
+  let saved = { q: 'cinematic' }, applied = '';
+  globalThis.localStorage = {
+    getItem: () => JSON.stringify(saved),
+    setItem: (_, value) => { saved = JSON.parse(value); },
+  };
+  const menu = createUi({ st: {}, env: {
+    setQuality(q) { applied = q; },
+    cycleQuality(levels) { assert.deepEqual(levels, expected); return 'med'; },
+  } });
+  assert.equal(applied, device === 'touch' ? '' : 'cinematic');
+  assert.equal(menu.settings.q, applied);
+  menu.cycleQuality();
+  assert.equal(saved.q, 'med');
+}
+console.log('ok: cinematic preference and quality shortcut respect device support');

@@ -1,9 +1,11 @@
+import { streetTraffic } from '../public/metro/metro-street.js';
 // Load the actual Seoul rail tiles without a rooftop-props update, as on phones.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Scene, ShaderLib } from 'three';
 import * as THREE from '../src/three-ns.js';
 import { createRailways, wangsimniGaps } from '../public/props-ext/railways.js';
+import { ROOF } from '../public/props-ext/station-house.js';
 
 const frames = new Map(), timers = new Map(), requests = [];
 let id = 0;
@@ -90,13 +92,28 @@ for (const [, p] of gaps) {
 }
 
 // Sweep every station house in the Seoul tiles on the low-end path.
-let count = 0;
+let count = 0, roofs = 0;
 for (const file of fs.readdirSync('public/rail').filter(n => /^s_.*[.]json$/.test(n))) {
   const tile = JSON.parse(fs.readFileSync('public/rail/' + file));
   for (const [poly, , deck, top] of Object.values(tile.h || {}).flat()) {
     pos.x = poly[0] / 10; pos.z = poly[1] / 10;
     await follow();
     const { position, aR } = scene.getObjectByName('railways').geometry.attributes;
+    // Platform roofs in the same list are open sheds: no glazed box at deck
+    // height, a lit ceiling above the platform and columns under it.
+    if (ROOF.has(poly[0] + ',' + poly[1])) {
+      const rail = deck / 10 - 7.8;
+      let ceiling = 0, boxed = 0;
+      for (let i = 0; i < position.count; i++) {
+        if (Math.hypot(position.getX(i) - pos.x, position.getZ(i) - pos.z) > 60) continue;
+        const y = position.getY(i) - rail;
+        if (aR.getY(i) < -16 && y > 5 && y < 9) ceiling++;
+        if (aR.getY(i) >= 64 && Math.abs(position.getY(i) - deck / 10 - 1.2) < .01 && Math.hypot(position.getX(i) - pos.x, position.getZ(i) - pos.z) < .01) boxed++;
+      }
+      assert.ok(ceiling && !boxed, JSON.stringify({ file, pos, ceiling, boxed }));
+      count++; roofs++;
+      continue;
+    }
     let roof = false, rail = false, soffit = false, glazing = false, fascia = false;
     for (let i = 0; i < position.count; i++) {
       const d = Math.hypot(position.getX(i) - pos.x, position.getZ(i) - pos.z);
@@ -114,7 +131,53 @@ for (const file of fs.readdirSync('public/rail').filter(n => /^s_.*[.]json$/.tes
   }
 }
 assert.ok(count >= 33);
+assert.equal(roofs, ROOF.size);
 console.log('[PASS] Low-end station houses and nearby rails', count);
+// A train must follow a drawn bridge in either direction, including
+// when the coarse terrain sample is much lower than the rail deck.
+scene.userData.hanRail=JSON.parse(fs.readFileSync('public/data/han-river.json')).rail;
+pos.x=-2225; pos.z=5125;
+await follow();
+const [a,b]=scene.userData.hanRail[10][2];
+const crossing=a.map((x,i)=>(x+b[i])/2);
+for(const yaw of [.84,.84+Math.PI]) {
+  const pose=rw.trainPose({x:crossing[0],z:crossing[1],kind:2,yaw});
+  assert.ok(pose && Math.cos(pose.yaw-yaw)>.98);
+  assert.ok(Math.hypot(pose.x-crossing[0],pose.z-crossing[1])<.1);
+  assert.ok(Math.abs(pose.y-crossing[2]-1.44)<.1);
+}
+assert.equal(rw.trainPose({x:0,z:0,kind:1,yaw:0}),undefined);
+// Use a fixed service phase on the real deck. Hidden, closed and
+// out-of-range trains must not survive a change of scene.
+const from={id:'yongsan',x:-1182,z:4061},to={id:'noryangjin',x:-3141,z:5803};
+const leg={from,to,line:'1'};
+const track={exposed:true,duration:12,sample:()=>({distance:100}),
+  at:()=>({x:crossing[0],z:crossing[1],yaw:.84,kind:2})};
+const table={platforms:s=>s===from?[{trains:[leg]}]:[],
+  // A long service comes in pieces. Each takes over 2 ms here, so one per frame.
+  *planSteps(){ for(let i=0;i<3;i++) { const t=performance.now(); while(performance.now()-t<2.2); yield; }
+    return {start:0,times:[0],headway:24,tracks:[track]}; }};
+let time=15, closed=false;
+scene.userData.railNear=rw;
+const traffic=streetTraffic(THREE,scene,()=>new THREE.BufferGeometry(),[from,to],table,
+  ()=>({id:'1',color:'#0052a4'}),{now:()=>time*1000,sync(){}},()=>closed);
+const cars=()=>scene.children.filter(c=>c.name==='metro-street-car' && c.visible);
+for(let i=0;i<3;i++) { traffic.update(pos); assert.equal(cars().length,0,'still laying out the tracks'); }
+traffic.update(pos);
+assert.equal(cars().length,2);
+assert.ok(Math.abs(cars()[0].position.distanceTo(cars()[1].position)-16.28)<.01);
+traffic.hide();
+assert.equal(cars().length,0);
+time++; closed=true;
+traffic.update(pos);
+assert.equal(cars().length,0);
+time++; closed=false;
+traffic.update(pos);
+assert.equal(cars().length,2);
+traffic.update({x:0,z:0});
+assert.equal(cars().length,0);
+traffic.dispose();
+assert.ok(!scene.getObjectByName('metro-street-car'));
 rw.dispose();
 assert.equal(scene.children.length + timers.size + frames.size, 0);
 
@@ -152,8 +215,8 @@ const roof = () => {
   const attr = scene.getObjectByName('railways').geometry.attributes.position;
   let north = 0, south = 0;
   for (let i = 0; i < attr.count; i++) {
-    if (Math.abs(attr.getX(i) + 634.5) > 1 || Math.abs(attr.getY(i) - 51.4) > .01) continue;
-    if (Math.abs(attr.getZ(i) - 1411) < .01) north++;
+    if (Math.abs(attr.getX(i) + 630) > 1 || Math.abs(attr.getY(i) - 51.2) > .01) continue;
+    if (Math.abs(attr.getZ(i) - 1444) < .01) north++;
     if (Math.abs(attr.getZ(i) - 1567) < .01) south++;
   }
   assert.ok(north && south, 'station skylight from north to south');

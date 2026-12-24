@@ -7,12 +7,29 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseStreetTrees } from '../src/street-trees.js';
 import { Scene } from 'three';
+import { boulevardGrates } from '../src/props/boulevard-grates.js';
 import { segD } from '../src/props/streetlight-placement.js';
 import { placeSidewalkProps, placeBoulevardTrees, SIDEWALK_LIFT, PANEL_LEN, GRATE_HALF, CANOPY_R } from '../src/props/sidewalk-props-placement.js';
 import { createSidewalkProps } from '../src/props/sidewalk-props.js';
 import { CHUNK_SIZE, TERRAIN_TILE_SIZE, decodeTerrainOverview, decodeTerrainTile } from '../src/chunk-format.js';
 import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion } from '../src/districts.js';
 import { pointInPoly } from '../src/streamer.js';
+
+// A sloping pavement should carry a single oriented plate per nearby tree.
+// Exclude road centres, stale heights and trees beyond the detail radius.
+{
+  const root = new Scene();
+  const place = boulevardGrates(root, {kindAt: x=>x===2 ? 1 : 0, sidewalkAt: ()=>-Infinity}, x=>10+x*.1);
+  place([{x:0,z:0,y:10,yaw:Math.PI/2},{x:2,z:0,y:10.2},{x:0,z:2,y:8},{x:0,z:160,y:10}],0,0);
+  const mesh = root.getObjectByName('boulevard-grates');
+  assert.equal(mesh.count,1);
+  const e = mesh.instanceMatrix.array;
+  assert.ok(Math.abs(e[9]-.1)<1e-6 && Math.abs(e[13]+.019-10)<1e-6);
+  place([],0,0);
+  assert.equal(mesh.visible,false);
+  assert.equal(mesh.count,0);
+}
+
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a); // [6c7b890f] 워커가 전역 postMessage 직접 호출
 
 // 각 소품의 지면 발자국 샘플(차도 침범 판정용) + 가로수 수관 투영
@@ -39,6 +56,25 @@ const cross = { c: 4, w: 8, pts: [[0, -200], [0, 200]] };
 const bridge = { c: 1, w: 26, bridge: true, pts: [[-200, -150], [200, -150]], sidewalkRuns: [[[-200, -150], [200, -150]]] };
 const roads = [arterial, minor, cross, bridge];
 const base = { roads, cx: 0, cz: 0, R: 300, heightAt: slope, coverAt: () => 0, isBlocked: () => false };
+// A tree can clear the building and still block the final walk to a lift.
+// Keep this entrance local to the currently loaded street.
+{
+  const options = { ...base, roads: [arterial], treeClear: Object.freeze([]) };
+  const vacant = placeBoulevardTrees({ ...options, blds: [] });
+  const { x, z } = vacant.find(t => t.z > 0 && Math.abs(t.x) < 100);
+  const wall = {
+    x0:x-8, x1:x+8, z0:z+5, z1:z+18,
+    pts:[x-8,z+5,x+8,z+5,x+8,z+18,x-8,z+18],
+  };
+  const trees = b => placeBoulevardTrees({ ...options, blds: [b] });
+  const normal = trees(wall);
+  const distance = t => Math.hypot(t.x-x, t.z-z-3);
+  assert.ok(normal.some(t => distance(t) < 3.1));
+  const reserved = trees({ ...wall, porch:[x, z+3, 6.6] });
+  assert.deepEqual(reserved, normal.filter(t => distance(t) >= 6.6));
+  assert.deepEqual(trees(wall), normal);
+}
+
 const got = placeSidewalkProps(base);
 for (const k of KINDS) assert.ok(got[k].length > 0, `${k} placed`);
 // 교차로 코너 4곳(간선 컷 양측 × 2 끝)마다 볼라드 3기

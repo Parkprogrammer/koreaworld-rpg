@@ -35,7 +35,7 @@ assert.ok(counts[1] >= 150, `Cheongseok/Wonbong dirt points ${counts}`);
 assert.ok(counts[1] > counts[2] + counts[3], 'school fields there are mostly dirt, not green');
 
 // korea-stream: 위성 분류가 지도 학교,운동장 구역 뒤에 덮어쓰고, 흙은 cover 4(마사토)로 그린다
-const src = fs.readFileSync('src/korea-stream.js', 'utf8');
+const src = fs.readFileSync('public/app-ext/korea-stream.js', 'utf8');
 assert.match(src, /const SG_COV = \[0, 4, 2, 5, 0, 13, 14, 6, 2, 12, 15\]/);
 const cf = fs.readFileSync('src/chunk-format.js', 'utf8');
 assert.match(cf, /\/\/ 13 육상 트랙/); assert.match(cf, /\/\/ 14 노천 주차장/);
@@ -47,10 +47,28 @@ console.log('korea-school-grounds ok', counts, (bytes / 1e6).toFixed(2) + ' MB')
 
 // 주차 칸 방향 색: 물 판정(b - max(r, g) >= 0.004, 지터 1.08배 포함)에 안 걸리고, 아스팔트 표지(어둡고 b >= r)는 유지
 const { COVER_COL } = await import('../src/chunk-format.js');
-assert.equal(COVER_COL.length, 32);
+assert.equal(COVER_COL.length, 34); assert.deepEqual(COVER_COL[32], COVER_COL[2], "estate lawn (scripts/paint-estate-green.mjs) looks like park lawn");
 for (let c = 14; c < 32; c++) if (c !== 15) {
   const [r, g, b] = COVER_COL[c].map(v => v * 1.08);
   assert.ok(b - Math.max(r, g) < 0.004, `cover ${c} not water`); assert.ok(b >= r && Math.max(r, g, b) < 0.152 * 1.08 + 0.01, `cover ${c} asphalt marker`);
 }
-const sh = fs.readFileSync('public/data/streamer-shaders.json', 'utf8');
-assert.ok(sh.includes('pT=clamp((pR-1.001)/.02,0.,1.)') && sh.includes('step(1.0005,pR)'), 'stall direction decode matches COVER_COL');
+// The source, not the built pack: public/data/streamer-shaders.json may be left over from another commit.
+const sh = fs.readFileSync('data/shaders/streamer-shaders/terrain.1.glsl', 'utf8');
+assert.ok(sh.includes('pT=clamp(floor((pR-1.001)*750.+.5)/16.,0.,1.)') && sh.includes('step(1.0005,pR)'), 'stall direction decode matches COVER_COL and the 16 steps of a quarter turn in the data');
+
+// Railway ballast (cover 33) is told apart by r / b in terrain.1.glsl, apart from asphalt (b >= r) and from tidal flats (r / b above 1.36).
+{
+  const [r, g, b] = COVER_COL[33];
+  assert.ok(r / b > 1.18 && r / b < 1.29 && Math.max(r, g, b) < .16 && COVER_COL[9][0] / COVER_COL[9][2] > 1.36, 'ballast marker');
+}
+// Railway yards, car parks and building sites of Seoul stay painted into the terrain tiles.
+const yards = (await import('node:child_process')).spawnSync(process.execPath, ['scripts/paint-yards-seoul.mjs', '--check'], { encoding: 'utf8' });
+assert.equal(yards.status, 0, yards.stdout + yards.stderr);
+// Seoul's squares stay paved, and their colour is the only one that carries the shader's marker (green 1.2 % above red).
+const squares = (await import('node:child_process')).spawnSync(process.execPath, ['scripts/paint-squares-seoul.mjs', '--check'], { encoding: 'utf8' });
+assert.equal(squares.status, 0, squares.stdout + squares.stderr);
+{
+  const mark = c => c[1] / Math.max(c[0], c[2]), paved = COVER_COL.map((c, i) => [i, mark(c)]).filter(([, k]) => k > 1.003 && k < 1.05);
+  assert.deepEqual(paved.map(p => p[0]), [6], 'only squares carry the marker');
+  assert.ok(mark(COVER_COL[6]) > 1.009, 'the marker clears the shader threshold');
+}

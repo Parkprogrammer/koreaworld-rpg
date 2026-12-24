@@ -102,3 +102,43 @@ for (const low of [true,false]) {
   g.dispose(); mat.dispose();
 }
 console.log('[PASS] Live lens pairs in the beam draw, real anchors, signal slots, hidden bodies, parking and low quality');
+
+// The streams of lamps beyond the simulated cars: before all other instances, sent once, one light handing over to the next.
+{
+  const edge = (id, c, L, x) => ({ id, c, L, mx: x, mz: L / 2, x, ys: null });
+  const edges = [edge(0, 2, 900, 40), edge(1, 4, 900, 80), edge(2, 1, 700, 120), { ...edge(3, 2, 900, 160), tun: () => 0 }, edge(4, 2, 900, 9000)];
+  const road = { edges, eachNear: (x, z, f) => { if (!z && x < 1 && x >= 0) edges.forEach((e, i) => f(i)); }, surfY: () => 7, laneCount: () => 2, laneOffset: (e, l) => l * 3, sampleEdgeAt: (e, [s], out) => { out[0] = e.x; out[1] = s; out[2] = 0; out[3] = 1; } };
+  const run = (low, share, to = [0, 0]) => {
+    const batch = headlamps(T, root, low, night, roadLens, InstancedBufferAttribute, road), [mesh] = root.children, H = mesh.geometry.attributes.aHead, M = mesh.instanceMatrix;
+    const step = (x, z, n = 1, s = share) => { for (let i = 0; i < n; i++) batch.update([car(20)], x, z, 1 / 60, s); };
+    step(...to, 80);
+    return { batch, mesh, H, M, step, far: () => { let n = 0; while (n < mesh.count && H.getW(n) < 0) n++; return n; } };
+  };
+  const a = run(false, 1), n = a.far(), P = i => Array.from(a.M.array.subarray(i * 16, i * 16 + 7)), xs = new Set();
+  assert.ok(n > 100 && n < 160, 'far lights ' + n); assert.equal(a.mesh.count, n + 1, 'then the beam of the near car'); assert.equal(a.H.getW(n), 0);
+  let joined = 0;
+  for (let i = 0; i < n; i++) {
+    const [x, y, z, , X, Y, Z] = P(i); xs.add(Math.round(x)); assert.ok(y === 7.75 && Y === 7.75 && X === x && Z > z, 'above the road and forward');
+    if (i + 1 < n && P(i + 1)[0] === x) { assert.deepEqual([X, Y, Z], P(i + 1).slice(0, 3), 'a light ends where the next one starts'); assert.equal(a.H.getX(i), a.H.getX(i + 1)); assert.equal(a.H.getY(i), a.H.getY(i + 1)); joined++; }
+  }
+  assert.ok(joined === n - 4); assert.deepEqual([...xs].sort((p, q) => p - q), [37, 40, 117, 120], 'large open roads within reach only: no side street, no tunnel');
+  assert.deepEqual(a.M.updateRanges, [{ start: 0, count: (n + 1) * 16 }], 'sent until a picture has them');
+  a.mesh.onBeforeRender({ getRenderTarget: () => null, getDrawingBufferSize: v => v.set(1, 1) }, {}); a.step(0, 0);
+  assert.deepEqual(a.M.updateRanges, [{ start: n * 16, count: 16 }], 'then only what moves');
+  a.step(9000, 0); a.step(9000, 0); assert.equal(a.far(), 0, 'gone at once after a jump to another place');
+  a.batch.dispose();
+  const calm = run(false, .2); assert.ok(calm.far() < n * .35, 'few at a quiet hour'); calm.batch.dispose();
+  // A signal 20 m before the end of the first road: at red a queue behind the stop line, and still one light handing over to the next.
+  road.signal = e => (e.id ? null : [20, 42, 14.5, 7]); road.clock = () => 1234;
+  const s = run(false, 1), m = s.far(), lane = Array.from({ length: m }, (_, i) => i).filter(i => s.M.array[i * 16] === 40), at = i => { const o = i * 16, z = s.M.array[o + 2]; return z + (s.M.array[o + 6] - z) * .5 ** s.H.getZ(i); };
+  assert.ok(Math.abs(m - n) <= 1 && lane.length > 25); assert.equal(s.mesh.material.uniforms.uTime.value, 1234, 'the clock of the signals');
+  lane.forEach((i, k) => { assert.deepEqual(Array.from(s.M.array.subarray(i * 16 + 12, i * 16 + 15)), [42, 7, 14.5]); assert.ok(Number.isInteger(s.H.getX(i)) && s.H.getX(i) >= 1 && s.H.getX(i) <= 8, 'whole lights in one green'); if (k) assert.equal(s.M.array[i * 16 + 2], s.M.array[(i - 1) * 16 + 6]); });
+  const z = lane.map(at), gaps = z.slice(1).map((v, i) => v - z[i]);
+  assert.ok(Math.abs(z.at(-1) - 877) < .5, 'the first car waits at the line ' + z.at(-1)); assert.ok(gaps.every(g => g > 4), 'no two in one place');
+  assert.ok(gaps.slice(-12).every(g => g < 11) && Math.max(...gaps) > 20, 'close together in the queue only');
+  assert.equal(s.M.array[(m - 1) * 16 + 12], 0, 'no signal, no stop'); s.batch.dispose(); delete road.signal; delete road.clock;
+  edges[0].L = edges[2].L = 1e5; edges[0].mz = edges[2].mz = 0;
+  const phone = run(true, 1), full = phone.far(); assert.ok(full > 400 && full <= 500, 'phone budget ' + full); phone.batch.dispose();
+  assert.equal(root.children.length, 0);
+}
+console.log('[PASS] Far streams of lamps: places, seamless hand-over, queues at red, hour, reach, budget and uploads');

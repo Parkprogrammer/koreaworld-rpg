@@ -1,16 +1,18 @@
 // 어린이보호구역 무인 단속 카메라(플레이어 차만, 번들 밖: roadworks.js update가 부름). 전국 같은 규칙:
 //   보호구역 길(지방 school-runs e.szR, 서울 school-zones.json 근사 사각형 e.sz; src/traffic/index.js schoolZone)에서
 //   제한 30 km/h에 SCAM.tol(11 km/h, 제한 60 이하 길의 실제 허용 폭으로 흔히 알려진 값)을 넘겨 달리면 한 번 찍힌다.
-//   카메라가 있는 보호구역 몫 SCAM.share: 서울 어린이보호구역 무인단속장비 미설치율 32.1 %(서울시의회 2026-11-05 보도)를 전국에 그대로(추정),
+//   카메라가 있는 보호구역 몫 SCAM.share: 전국 어린이보호구역 약 16,500곳 중 무인단속장비 없는 곳 4,445곳(2024, 세계일보 2025-09-01)이라 0.73
+//   (서울은 미설치율 32.1 %, 서울시의회 2026-11-05 보도; 시도별로 나누지 않음, 단순화),
 //   어느 길에 있는지는 길 첫 점 해시로 고정(추정 배치).
 //   과태료(승용, 도로교통법 시행령 별표 6): 보호구역 오전 8시~오후 8시는 초과 20 km/h 이하 7만, 40 이하 10만, 60 이하 13만, 넘으면 16만 원,
 //   그 밖의 시간은 일반 도로 값 4만, 7만, 10만, 13만 원. 지갑(__game.ensureQuests() addWon)에서 빼고 모자라면 알림만(고지서는 단순화)
 import { logSpend } from '../lib/spend-log.js';
-export const SCAM = { lim: 30, tol: 11, share: .68, day: [8, 20], every: .25, again: 120, sz: [[20, 70000], [40, 100000], [60, 130000], [Infinity, 160000]], gen: [[20, 40000], [40, 70000], [60, 100000], [Infinity, 130000]] };
+import { roadVehicle } from '../lib/road-vehicle.js';
+export const SCAM = { lim: 30, tol: 11, share: .73, day: [8, 20], every: .25, again: 120, sz: [[20, 70000], [40, 100000], [60, 130000], [Infinity, 160000]], gen: [[20, 40000], [40, 70000], [60, 100000], [Infinity, 130000]] };
 // 긴급자동차(구급차, 소방차, 순찰차)는 속도 제한 특례(도로교통법 30조)라 찍혀도 과태료 없음(단순화: 늘 출동 중으로 봄)
 // 사전 납부 감경: 의견 제출 기한 안에 스스로 내면 과태료의 20 %를 줄여 줌(질서위반행위규제법 18조, 시행령 5조). 지갑에서 바로 내므로 늘 감경(단순화)
 export const SCAM_EARLY = .2, earlyPay = w => Math.round(w * (1 - SCAM_EARLY) / 10) * 10;
-export const SCAM_EXEMPT = new Set(['ambulance', 'firetruck', 'police_ev']);
+export const SCAM_EXEMPT = new Set(['ambulance', 'firetruck', 'police_ev', 'swat']);
 export const SCAM_MSG = { day: '📸 어린이보호구역 단속 카메라: 시속 {v} km(제한 30), 과태료 {w}원', night: '📸 어린이보호구역 단속 카메라: 시속 {v} km(제한 30), 밤이라 일반 도로 과태료 {w}원', short: ' (지갑이 모자라 나중에 내요)', early: ', 바로 내서 20 % 감경된 {p}원을 냈어요', spend: '어린이보호구역 과태료' };
 const fnv = (a, b) => { let h = 2166136261; for (const v of [a, b]) { h = Math.imul(h ^ (Math.round(v * 10) | 0), 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
 /** 그 보호구역 길에 카메라가 있는지(길 첫 점으로 고정) */
@@ -60,7 +62,7 @@ export function createSchoolCam() {
   // 세워 둔 차: 같은 자리(PARK.moved m 안)에 있는 동안 떨어져 있던 시간을 모은다. 자리를 옮기면 처음부터, 한 자리에서 한 번만
   function park(span, x, z, h, ctx) {
     const c = globalThis.__game?.st?.car, mode = globalThis.__game?.st?.mode;
-    if (ctx?.drive?.() || !c?.pos || mode !== 'walk' || SCAM_EXEMPT.has(c.vid)) { if (ctx?.drive?.()) pk = null; return; }
+    if (ctx?.drive?.() || !c?.pos || mode !== 'walk' || !roadVehicle() || SCAM_EXEMPT.has(c.vid)) { if (ctx?.drive?.()) pk = null; return; }
     const cx = c.pos.x, cz = c.pos.z;
     if (!pk || Math.hypot(cx - pk.x, cz - pk.z) > PARK.moved) pk = { x: cx, z: cz, t: 0, all: 0, done: false, bay: !!globalThis.__game?.fuelStationsOsm?.evNear?.(cx, cz, PARK.ev) };
     if (pk.done) return;
@@ -83,7 +85,7 @@ export function createSchoolCam() {
       t += dt; acc += dt; if (acc < SCAM.every) return; const span = acc; acc = 0;
       const pv = Number.isFinite(px0) ? Math.hypot(x - px0, z - pz0) / span : 0; px0 = x; pz0 = z;
       park(span, x, z, h, ctx);
-      if (!ctx?.drive?.() || pv > 40 /* 순간이동 */ || SCAM_EXEMPT.has(globalThis.__game?.st?.car?.vid)) return;
+      if (!ctx?.drive?.() || !roadVehicle() || pv > 40 /* 순간이동 */ || SCAM_EXEMPT.has(globalThis.__game?.st?.car?.vid)) return;
       stats.checks++;
       const e = edgeHere(ctx, x, z); if (!e || !(e.szR || e.sz)) return;
       stats.inZone++;

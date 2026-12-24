@@ -37,15 +37,24 @@ function verify(name, x, z, low, seats) {
     calls++;
     triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count)/3 * (o.count ?? 1);
   });
-  assert.ok(calls<=4 && triangles<=5166,name+' exceeds former geometry budget');
+  assert.ok(calls<=12 && triangles<(low ? 100000 : 150000),name+' room budget '+[calls,triangles]);
+  // Built with the room kit: the till, the places in front of the shelves and somebody behind the counter
+  assert.ok(room.till && room.shelves.length>=4 && room.cast.some(p => p.role==='staff' && p.z<room.counter[1]-.8));
   const plan = JSON.stringify([room.solid,room.spots,room.counter,room.seats,room.cast]);
   room.dispose();
   return { plan, triangles };
 }
 
-for (const [chunk,name,seats] of [['0_0','명동뷰티유약국',0],['-2_-1','삼성대학약국',4],['0_-1','홍신약국',2]]) {
+for (const [chunk,name,seats] of [['0_0','명동뷰티유약국',0],['-2_-1','삼성대학약국',4],['0_-1','청계약국',2]]) {
   const shops = JSON.parse(readFileSync(new URL('../public/chunks/s_'+chunk+'.json',import.meta.url)));
-  const [x,z] = shops.find(row => row[4]===name);
+  const shop = shops.find(row => row[4]===name);
+  assert.ok(shop, name+' missing in s_'+chunk+'.json');
+  const [x,z] = shop;
+  checkBoth(name,x,z,seats);
+}
+// Keep the previous two-seat layout as a geometry fixture after its building left the live chunk.
+checkBoth('홍신약국',208.4,-71,2);
+function checkBoth(name,x,z,seats) {
   const high = verify(name,x,z,false,seats), low = verify(name,x,z,true,seats);
   assert.equal(low.plan,high.plan);
   assert.ok(low.triangles<=high.triangles);

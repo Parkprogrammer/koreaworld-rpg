@@ -74,7 +74,13 @@ assert.equal(signOv, 0, 'no overlap with window signs and awnings');
 
 const G = vw.buildVillaWindowGeometries();
 const tris = G.map(g => (g.index ? g.index.count : g.attributes.position.count) / 3);
-assert.ok(tris.every(t => t > 0 && t <= 300), `triangles ${tris.join('/')}`);
+// 메시마다 앞 부품 + 벽 뒤로 접은 부품: 작은 것 둘(500씩), 작은 것 + 보통 것
+assert.ok(tris.every(t => t > 0 && t <= 1000), `triangles ${tris.join('/')}`);
+const lv = [2, 0].map(l => vw.buildVillaWindowGeometries(l).map(g => { g.computeBoundingBox(); return [g.index.count / 3, g.boundingBox]; }));
+G.forEach((g, i) => {
+  g.computeBoundingBox(); assert.ok(lv[0][i][0] > tris[i] && lv[0][i][0] <= 2000 && lv[1][i][0] < tris[i] && lv[1][i][0] <= 300, `versions ${lv[0][i][0]}/${tris[i]}/${lv[1][i][0]}`);
+  for (const [, b] of [lv[0][i], lv[1][i]]) assert.ok(b.min.distanceTo(g.boundingBox.min) < .05 && b.max.distanceTo(g.boundingBox.max) < .05, 'three versions share one outline');
+});
 G.forEach(g => g.dispose());
 
 // 런타임 층
@@ -91,7 +97,7 @@ layer.dispose();
 assert.equal(scene.children.length, 0, 'dispose');
 
 // 번들 밖 층 URL 적재(ext): document.baseURI = public/
-const ctx2d = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => {}, set: (t, k, v) => (t[k] = v, true) });
+const ctx2d = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k in t ? t[k] : () => {}, set: (t, k, v) => (t[k] = v, true) });
 globalThis.document = { baseURI: pathToFileURL('public/').href, createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx2d }) }; // 캔버스 최소 모의(apt-numbers 아틀라스)
 const { createAllStreetProps } = await import('../src/street-props-bundle.js');
 const s2 = new THREE.Scene(), game = {};

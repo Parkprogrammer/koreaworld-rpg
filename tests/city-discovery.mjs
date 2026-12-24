@@ -146,4 +146,83 @@ cd.tick(0, 0); assert.equal(G.map.dest, other, 'never clears a destination anoth
 assert.equal(createCityDiscovery({ G }).mark, cd.mark);
 cd.tick(busanC.spots[0].x, busanC.spots[0].z); const hv = cd.hint(); assert.ok(!hv || (hv.name.endsWith(' ✨') && hv.d > 0), 'HUD hint'); cd.tick(0, 0); assert.equal(cd.hint(), null, 'no hint outside a city');
 
+// 22차 비평: 검색 순간이동 한 번에 첫 도착 +120 XP. 순간이동으로 내리면 100 m 걷거나 1분 머문 뒤에 받는다
+{
+  const c2 = cd.core.cities.find(c => !cd.core.saved.cities[c.id] && c.regions.length);
+  const now2 = performance.now(), G2 = { st: { tpSearch: now2 - 20, tpFrom: [0, 0, now2] } }, paid2 = [], t2 = [];
+  const cd2 = createCityDiscovery({ toast: m => t2.push(m), toXZ, G: G2, reward: (xp, won) => paid2.push([xp, won]) });
+  const r0 = c2.regions[0], e2 = cd2.tick(r0.x, r0.z);
+  assert.ok(e2.first, 'first arrival by teleport');
+  assert.equal(paid2.length, 0, 'no XP at all on the jump: ' + JSON.stringify(paid2));
+  cd2.tick(r0.x + 30, r0.z); assert.ok(!paid2.some(([xp]) => xp === REWARD.arrive[0]), 'still held after 30 m');
+  cd2.tick(r0.x + 120, r0.z); assert.ok(paid2.some(([xp]) => xp === REWARD.arrive[0]), 'paid after walking 100 m: ' + JSON.stringify(paid2));
+  assert.ok(t2.some(t => t.includes('첫 도착 도장') && t.includes('+' + REWARD.arrive[0] + ' XP')), t2.join(' | '));
+  assert.equal(JSON.parse(globalThis.localStorage.getItem(STORE_KEY + ':held')).length, 0, 'nothing left waiting once paid');
+}
+// 기차 여행도 순간이동이지만 검색이 아니므로 바로 받는다
+{
+  const c3 = cd.core.cities.find(c => !JSON.parse(mem.get(STORE_KEY)).cities[c.id] && c.regions.length);
+  const G3 = { st: { tpSearch: performance.now() - 9e4, tpFrom: [0, 0, performance.now()] } }, paid3 = [];
+  const cd3 = createCityDiscovery({ toast: () => {}, toXZ, G: G3, reward: (xp, won) => paid3.push([xp, won]) });
+  const r3 = c3.regions[0]; assert.ok(cd3.tick(r3.x, r3.z).first);
+  assert.ok(paid3.length && paid3[0][0] >= REWARD.arrive[0], 'train arrival pays at once (with what it found there): ' + JSON.stringify(paid3));
+}
+// 기다리는 동안 게임을 끄면: 다음에 켤 때 받는다 (첫 도착은 다시 얻을 수 없으므로)
+{
+  const c4 = cd.core.cities.find(c => !JSON.parse(mem.get(STORE_KEY)).cities[c.id] && c.regions.length);
+  const now4 = performance.now(), G4 = { st: { tpSearch: now4 - 20, tpFrom: [0, 0, now4] } }, paid4 = [];
+  const cd4 = createCityDiscovery({ toast: () => {}, toXZ, G: G4, reward: (xp, won) => paid4.push([xp, won]) });
+  const r4 = c4.regions[0]; assert.ok(cd4.tick(r4.x, r4.z).first); assert.equal(paid4.length, 0, 'held on the jump');
+  assert.ok(JSON.parse(globalThis.localStorage.getItem(STORE_KEY + ':held')).some(r => r.xp === REWARD.arrive[0] && r.gift === c4.id), 'the wait is saved');
+  const paid5 = [], cd5 = createCityDiscovery({ toast: () => {}, toXZ, G: { st: {} }, reward: (xp, won) => paid5.push([xp, won]) });
+  cd5.tick(r4.x, r4.z); assert.ok(paid5.some(([xp]) => xp === REWARD.arrive[0]), 'paid after a reload: ' + JSON.stringify(paid5));
+  const paid6 = [], cd6 = createCityDiscovery({ toast: () => {}, toXZ, G: { st: {} }, reward: (xp, won) => paid6.push([xp, won]) });
+  cd6.tick(r4.x, r4.z); assert.ok(!paid6.some(([xp]) => xp === REWARD.arrive[0]), 'and only once');
+}
+
+// 23차 비평: 지방 검색은 지도를 받느라 출발 기록(tpFrom)이 검색보다 수십 초 늦고, 모듈도 늦게 받아진다. 그래도 첫 도착, 찾은 곳,
+//   철도 여행자 도장, 주간 50 km 이동은 기다렸다가(100 m 걷기) 알림과 함께 한 번만. 기차는 검색 뒤에 타도 바로 받는다
+{
+  mem.clear();
+  const now = performance.now(), hub = CITY_DATA.cities.find(c => c.id === '부산') || CITY_DATA.cities[0];
+  const G7 = { st: { pos: { x: 0, z: 0 }, tpSearch: now - 45e3, tpFrom: [0, 0, now - 12e3] } }, paid7 = [], t7 = [];
+  const cd7 = createCityDiscovery({ toast: m => t7.push(m), toXZ, G: G7, reward: (xp, won) => paid7.push([xp, won]), requestedAt: now });
+  const st0 = cd7.rail.stations.find(s => cd7.core.cityAt(s.x, s.z)) || cd7.rail.stations[0];
+  cd7.checkTrip(st0.x, st0.z); cd7.checkRail(st0.x, st0.z); cd7.tick(st0.x, st0.z); cd7.checkWeek(st0.x, st0.z);
+  assert.deepEqual(paid7, [], 'slow regional search jump pays nothing at once: ' + JSON.stringify(paid7) + ' ' + t7.join(' | '));
+  assert.equal(cd7.trips.km, 0, 'a search jump adds no trip distance');
+  // 지도를 받는 동안 출발지에서 돈 확인이 출발점을 적어도, 내린 뒤 거리를 세지 않는다
+  const far = CITY_DATA.cities.find(c => c.regions.length && Math.hypot(c.regions[0].x - st0.x, c.regions[0].z - st0.z) > 2e5);
+  if (far) {
+    const ts = performance.now(); G7.st.tpSearch = ts; cd7.checkTrip(st0.x + 10, st0.z);
+    G7.st.tpFrom = [st0.x + 10, st0.z, ts + 3e4]; const fr = far.regions[0];
+    cd7.checkTrip(fr.x, fr.z); assert.equal(cd7.trips.km, 0, 'search across the country is not a 50 km trip: ' + cd7.trips.km);
+  }
+  const back = toast => t7.filter(t => t.includes(toast)).length;
+  const before = paid7.length; cd7.tick(st0.x + 130, st0.z); cd7.checkRail(st0.x + 130, st0.z);
+  // 먼 곳으로 다시 검색했으면 그곳이 새 기준이므로, 처음 자리 보상은 그 기준에서 걸어야. 같은 자리로 돌아와 다시 확인
+  if (far) { G7.st.tpFrom = [0, 0, performance.now() - 7e4]; cd7.tick(st0.x + 130, st0.z); }
+  assert.ok(paid7.length > before, 'held rewards pay after walking: ' + JSON.stringify(paid7));
+  assert.ok(back('철도 여행자 도장') + back('첫 도착 도장') + back('기다린 보상') >= 1, t7.join(' | '));
+  const sum = paid7.reduce((a, [x]) => a + x, 0);
+  assert.ok(t7.filter(t => /\+\d+ XP/.test(t)).length >= paid7.length, 'every payment has a toast: ' + JSON.stringify(paid7) + ' ' + t7.join(' | '));
+  cd7.tick(st0.x + 260, st0.z); assert.equal(paid7.reduce((a, [x]) => a + x, 0), sum, 'paid only once');
+  // 기차: 검색 뒤 50초에 기차를 타도(쓴 검색은 다시 쓰지 않음) 바로 받는다
+  const c8 = cd7.core.cities.find(c => c.regions.length && !cd7.core.saved.cities[c.id] && cd7.core.cityAt(c.regions[0].x, c.regions[0].z)?.id === c.id);
+  G7.st.tpFrom = [0, 0, performance.now()]; const n8 = paid7.length;
+  cd7.tick(0, 0); const e8 = cd7.tick(c8.regions[0].x, c8.regions[0].z); assert.ok(e8.first, c8.id);
+  assert.ok(paid7.length > n8, 'train arrival after a used search pays at once');
+}
+
+// 새 클라이언트: main.js 가 내린 순간 tpFrom[3]='search' 를 적는다. 지도를 늦게 받아도 같은 판정으로 미룬다
+{
+  mem.clear();
+  const now = performance.now(), paid9 = [], c9 = CITY_DATA.cities.find(c => c.regions.length);
+  const G9 = { st: { pos: { x: 0, z: 0 } } };
+  const cd9 = createCityDiscovery({ toast: () => {}, toXZ, G: G9, reward: (xp, won) => paid9.push([xp, won]), requestedAt: now });
+  const r9 = c9.regions[0]; G9.st.tpFrom = [0, 0, performance.now(), 'search'];
+  cd9.checkTrip(r9.x, r9.z); cd9.checkRail(r9.x, r9.z); cd9.tick(r9.x, r9.z); cd9.checkWeek(r9.x, r9.z);
+  assert.deepEqual(paid9, [], 'tagged search jump pays nothing at once');
+  assert.equal(cd9.trips.km, 0, 'tagged search jump adds no trip distance');
+}
 console.log(`[PASS] city discovery: ${CITY_DATA.cities.length} cities, ${spotIds.size} spots, arrive/find/complete/save`);

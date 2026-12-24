@@ -96,9 +96,10 @@ for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(global
 const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } = THREE;
 globalThis.__koopLib = { THREE, SEOUL_DONGS: Dist.SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3: { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } };
 const { createNpcManager } = await import('../public/npc/npc.js');
+const { farWalkers } = await import('./helpers/far-walkers.mjs');
 // a camera for the citizens' out-of-view checks (borrowed people appear only where it does not look)
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 3000); camera.position.set(st.pos.x, 1.7, st.pos.z); camera.lookAt(st.pos.x, 1.7, st.pos.z - 10); camera.updateMatrixWorld();
-const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => false, () => {});
+const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => false, () => {}, farWalkers);
 await npc.readyPromise;
 
 import { createTerminals, TERMINALS, SERVICE, ALIGHT, inService, nextSlot, standFor, terminalStops, pointAt } from '../public/traffic-ext/terminals.js';
@@ -180,6 +181,9 @@ for (let i = 0; i < 10; i++) { await frames(30); await new Promise(r => setTimeo
   globalThis.__game.hour = 2;
   // a coach already out drives on until it is out of view and 200 m away (as any car switched off); none stands at a bay any more
   await frames(30 * 60);
+  // the last arrivals, already queued behind a standing coach at 02:00, still pull in, let people off and leave
+  for (let i = 0; i < 24 && T.agents.some(a => a.hw && a.active); i++) await frames(30 * 5);
+  assert.ok(!T.agents.some(a => a.hw && a.active), 'the last coaches have left within three minutes');
   const n0 = T.stats().terminals.stands;
   await frames(30 * 120);
   const hw = T.agents.filter(a => a.hw);

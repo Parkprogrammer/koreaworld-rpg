@@ -1,10 +1,27 @@
+import { prepareStands } from './tree-shadows.js';
+
 // CPU road queries must see the new tile immediately. Keep only the last
 // *drawn* generation as a stand-in until all of its replacement is on the GPU.
 export function isTilePresented(tile) {
   return !!tile && (!tile.waiting || !!tile.back);
 }
 
+export function attachTrees(h) {
+  h.p.hs.add(h);
+  h.p.scan = true;
+}
+
+// Only a visible patch could have contributed matrices to the previous
+// draw. Removing a waiting or culled tree must not repack the entire city.
+export function detachTrees(h) {
+  if (h.p.hs.delete(h) && h.on) {
+    h.on = false;
+    h.p.d = 1;
+  }
+}
+
 export function createTilePresentation(scene, pool, free, dispose, mask) {
+  const staged = [];
   function remove(e) {
     const node = e.group || e.mesh;
     node.removeFromParent();
@@ -36,7 +53,7 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
         node.visible = true;
         if (e.lakeMesh) e.lakeMesh.visible = true;
         for (const h of ranges) {
-          if (h.p) { h.p.hs.add(h); h.p.d = 1; }
+          if (h.p) attachTrees(h); // treeFill publishes it when in view
           else h.ok = 1;
         }
       }
@@ -46,7 +63,7 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
     e.waiting = true;
     node.visible = false;
     if (e.lakeMesh) e.lakeMesh.visible = false;
-    for (const h of ranges) if (h.p) { h.p.hs.delete(h); h.p.d = 1; }
+    for (const h of ranges) if (h.p) { detachTrees(h); staged.push(e, h); }
     pool.stage(ranges, e.tx, e.tz, size, reveal);
   }
 
@@ -55,5 +72,15 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
     if (e.back) { remove(e.back); e.back = null; }
     mask(e, false);
   }
-  return { replace, evict };
+  // One patch a call at least, then more only inside the given time.
+  function prepare(ms, now = () => performance.now()) {
+    const end = now() + ms;
+    while (staged.length) {
+      const h = staged.pop(), e = staged.pop();
+      if (!e.waiting) continue;
+      prepareStands(h);
+      if (now() >= end) break;
+    }
+  }
+  return { replace, evict, prepare };
 }

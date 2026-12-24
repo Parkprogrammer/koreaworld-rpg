@@ -13,7 +13,7 @@
 //   write(item, i, mesh) : 인스턴스 i에 행렬,색,morph를 씀(재배치 때 반경 안 항목마다)
 //   onRebuild(placed, x, z, radius) : 선택, 인스턴스 외 부가 버퍼(예: 전선) 갱신
 //   항목은 { x, z, … } (반경 판정에 x*z 사용)
-// 대상 청크(target): 'road'(기본) roadSegs가 있는 청크, 'shop' 상가 띠 메시가 있는 청크, 'coll' collider가 있는 청크만 compute
+// 대상 청크(target): 'road'(기본) roadSegs가 있는 청크, 'shop' 상가 띠 메시가 있는 청크, 'coll' collider가 있는 청크만 compute, 'land' 모든 청크(숲 바닥)
 // 무효화: 이웃 3×3마다 첫 roadSeg 객체,길 수,collider 배열 객체,지형 타일 로딩 여부, 이 청크 shop geometry 중 하나라도 바뀌면 그 청크만 다시 compute
 //   (서명은 복사 없이 비교, 이웃 목록 복사,격자는 실제 재계산 청크만)
 // 분산: 재배치 한 번에 새 청크 compute는 1개, 남으면 다음 프레임에 이어서(pending). 그 1개도 이웃 목록,격자,compute(생성기면) 단계를
@@ -22,6 +22,7 @@
 // 반환: { mesh, update(dt, pos), items, dispose(extra?) }, 디버그용 stats,cache 노출 제거(DECISIONS, −77B)
 // 보조: pip(x, z, pts), gridIndex(items, box), hash(x, z), key(i, j), CELL(20), CS(500)
 import * as THREE from './three-ns.js';
+import { uploadPrefix } from './instance-prefix.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hypot as Mhypot } from './hyp.js';
 export { Mhypot };
@@ -63,25 +64,87 @@ export function* roadIndex(roads, maxC, C, pad = 0) { // pad: 조회 여유를 �
   const segs = [];
   for (const r of roads) { if (r.c <= maxC && r.pts?.length > 1) for (let i = 1; i < r.pts.length; i++) segs.push([...r.pts[i - 1], ...r.pts[i], r.w / 2, r.c, r.bridge]); if (segs.length % 64 < 2) yield; }
   const at = yield* gridSteps(segs, ([ax, az, bx, bz, hw]) => [Mmin(ax, bx) - (hw + pad), Mmin(az, bz) - (hw + pad), Mmax(ax, bx) + (hw + pad), Mmax(az, bz) + (hw + pad)], C);
-  return (x, z, d = 0, hi = 9, lo = 0, nb) => at(x, z).some(([ax, az, bx, bz, hw, c, br]) => c >= lo && c <= hi && !(nb && br) && segD(x, z, ax, az, bx, bz) < hw + d);
+  // Plain loop: this is asked tens of thousands of times for one tile, and unpacking each segment made an array iterator a time.
+  return (x, z, d = 0, hi = 9, lo = 0, nb) => {
+    const L = at(x, z);
+    for (let i = 0; i < L.length; i++) {
+      const s = L[i];
+      if (s[5] >= lo && s[5] <= hi && !(nb && s[6]) && segD(x, z, s[0], s[1], s[2], s[3]) < s[4] + d) return true;
+    }
+    return false;
+  };
 }
 // 지면 소품 바닥 높이: 실제 워커 road 메시(노면,보도,연석, makeGeo가 CPU 배열 유지, 추가 메모리 0) 삼각형 중 위에서 본 포함 최댓값,
 //   지형 + 3m 넘는 고가 상판 제외(경사 횡단면에서 중심선 높이로 들린 보도는 1~2m 위일 수 있음), 없으면 지형. G = 이웃 3×3 road geometry(ctx.rm), 이 청크 ±12m 삼각형만 색인
 // 반환 floor(pts): 점들 중 최저 바닥, 차가 0.25m 넘으면 NaN(경사,턱 걸침 → 생략). 이전 B17은 중심선,DEM으로 보도를 다시 추정해 교차로 절단,c3/c4에서 어긋남(4차 재리뷰 important 1)
 // 같은 청크,같은 도로 메시 목록,같은 높이 함수면 레이어(입간판, 골목 화분, 가게 앞) 사이에 색인 하나를 함께 쓴다(결과 같음, 할당만 줄임)
-const GI = new Map();
+// One tile's index was 3 to 6 MB of small arrays, and up to 24 tiles (with the shapes of chunks that had long gone) stayed for good.
+// Now it is flat numbers, and it goes as soon as the layers of a tile have been laid out.
+// The shared list of a tile's neighbours (NB, below) goes the same way: another 7 MB after a drive.
+const GI = new Map(), NB = new Map(), GI_REST = 15000;
+let giTimer = 0;
+function giSweep() {
+  const old = performance.now() - GI_REST; giTimer = 0;
+  for (const M of [GI, NB]) for (const [k, e] of M) if (e.t < old) M.delete(k);
+  giWait();
+}
+function giWait() { if (GI.size + NB.size && !giTimer) { giTimer = setTimeout(giSweep, GI_REST); giTimer.unref?.(); } }
+// Moves a shared job on until its value is there. A generator that threw is finished for good and only answers undefined, so the
+// entry goes with it: whoever holds it sees the same error, and the next try starts the work again.
+function* share(M, k, e) {
+  while (!e.v) {
+    if (e.err) throw e.err;
+    e.t = performance.now();
+    let r;
+    try { r = e.j.next(); } catch (err) { e.err = err; if (M.get(k) === e) M.delete(k); throw err; }
+    if (r.done) { e.v = r.value; e.j = null; } else yield;
+  }
+  e.t = performance.now();
+}
 export function* groundIndex(G, H, tx, tz) {
   const k = tx + ',' + tz; let e = GI.get(k);
-  if (!e || e.H !== H || e.G.length !== G.length || e.G.some((g, i) => g !== G[i])) { GI.delete(k); GI.set(k, e = { G: G.slice(), H, j: groundIndexG(G, H, tx, tz), v: null }); while (GI.size > 24) GI.delete(GI.keys().next().value); }
-  while (!e.v) { const r = e.j.next(); if (r.done) e.v = r.value; else yield; }
+  if (!e || e.H !== H || e.G.length !== G.length || e.G.some((g, i) => g !== G[i])) { GI.delete(k); GI.set(k, e = { G: G.slice(), H, j: groundIndexG(G, H, tx, tz), v: null, t: 0 }); while (GI.size > 24) GI.delete(GI.keys().next().value); }
+  giWait();
+  yield* share(GI, k, e);
   return e.v;
 }
 function* groundIndexG(G, H, tx, tz) {
-  const T = [], x0 = tx * CS - 12, z0 = tz * CS - 12, x1 = x0 + CS + 24, z1 = z0 + CS + 24;
-  for (const g of G) { const P = g.attributes.position.array, I = g.index.array; for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, bx0 = Mmin(P[a], P[b], P[c]), bz0 = Mmin(P[a + 2], P[b + 2], P[c + 2]), bx1 = Mmax(P[a], P[b], P[c]), bz1 = Mmax(P[a + 2], P[b + 2], P[c + 2]); if (bx1 > x0 && bx0 < x1 && bz1 > z0 && bz0 < z1) T.push([P, a, b, c, [bx0, bz0, bx1, bz1]]); if (i % 3000 < 3) yield; } }
-  const at = yield* gridSteps(T, t => t[4], 8);
-  const g = (x, z, h = H(x, z)) => at(x, z).reduce((m, t) => { const P = t[0], a = t[1], b = t[2], c = t[3]; const d = (P[b + 2] - P[c + 2]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 2] - P[c + 2]), u = ((P[b + 2] - P[c + 2]) * (x - P[c]) + (P[c] - P[b]) * (z - P[c + 2])) / d, v = ((P[c + 2] - P[a + 2]) * (x - P[c]) + (P[a] - P[c]) * (z - P[c + 2])) / d, y = u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1]; return u >= 0 && v >= 0 && u + v <= 1 && y < h + 3 ? Mmax(m, y) : m; }, h);
-  return P => { const Y = P.map(([x, z]) => g(x, z)), lo = Mmin(...Y); return Mmax(...Y) - lo > 0.25 ? NaN : lo; };
+  const C = 8, x0 = tx * CS - 12, z0 = tz * CS - 12, x1 = x0 + CS + 24, z1 = z0 + CS + 24, packs = G.map(g => [g.attributes.position.array, g.index.array]);
+  // T: 5 numbers a triangle, [shape and first index, cells its box covers]
+  let T = new Int32Array(5 * 4096), n = 0, i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity, base = 0;
+  for (const [P, I] of packs) {
+    for (let i = 0; i < I.length; i += 3) {
+      const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, bx0 = Mmin(P[a], P[b], P[c]), bz0 = Mmin(P[a + 2], P[b + 2], P[c + 2]), bx1 = Mmax(P[a], P[b], P[c]), bz1 = Mmax(P[a + 2], P[b + 2], P[c + 2]);
+      if (bx1 > x0 && bx0 < x1 && bz1 > z0 && bz0 < z1) {
+        if (n === T.length) { const t = new Int32Array(n * 2); t.set(T); T = t; }
+        const u = T[n + 1] = Mfloor(bx0 / C), v = T[n + 2] = Mfloor(bz0 / C), U = T[n + 3] = Mfloor(bx1 / C), V = T[n + 4] = Mfloor(bz1 / C);
+        T[n] = base + i; n += 5;
+        i0 = Mmin(i0, u); j0 = Mmin(j0, v); i1 = Mmax(i1, U); j1 = Mmax(j1, V);
+      }
+      if (i % 3000 < 3) yield;
+    }
+    base += I.length;
+  }
+  // Cells in rows: first[cell] to first[cell + 1] are the triangles that touch it.
+  const w = n ? j1 - j0 + 1 : 0, first = new Uint32Array((n ? (i1 - i0 + 1) * w : 0) + 1);
+  for (let t = 0; t < n; t += 5) { for (let i = T[t + 1]; i <= T[t + 3]; i++) for (let j = T[t + 2]; j <= T[t + 4]; j++) first[(i - i0) * w + j - j0]++; if (t % 5120 === 0) yield; }
+  for (let c = 0, sum = 0; c < first.length; c++) first[c] = sum += first[c];
+  const list = new Uint32Array(first[first.length - 1]);
+  for (let t = 0; t < n; t += 5) { for (let i = T[t + 1]; i <= T[t + 3]; i++) for (let j = T[t + 2]; j <= T[t + 4]; j++) list[--first[(i - i0) * w + j - j0]] = T[t]; if (t % 5120 === 0) yield; }
+  T = null;
+  const g = (x, z, h = H(x, z)) => {
+    const i = Mfloor(x / C) - i0, j = Mfloor(z / C) - j0; let m = h;
+    if (!(i >= 0 && j >= 0 && j < w && i <= i1 - i0)) return m;
+    for (let l = first[i * w + j], e = first[i * w + j + 1]; l < e; l++) {
+      let k = list[l], q = 0; while (k >= packs[q][1].length) k -= packs[q++][1].length;
+      const [P, I] = packs[q], a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3;
+      const d = (P[b + 2] - P[c + 2]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 2] - P[c + 2]), u = ((P[b + 2] - P[c + 2]) * (x - P[c]) + (P[c] - P[b]) * (z - P[c + 2])) / d, v = ((P[c + 2] - P[a + 2]) * (x - P[c]) + (P[a] - P[c]) * (z - P[c + 2])) / d, y = u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1];
+      if (u >= 0 && v >= 0 && u + v <= 1 && y < h + 3) m = Mmax(m, y);
+    }
+    return m;
+  };
+  // No array per call: the lowest and highest point in one loop (Math.min and max of two give the same as of the whole list, NaN and -0 included).
+  return P => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < P.length; i++) { const p = P[i], y = g(p[0], p[1]); lo = Mmin(lo, y); hi = Mmax(hi, y); } return hi - lo > 0.25 ? NaN : lo; };
 }
 // 색 부품 [geometry, rgb, x, y, z] 목록 → 지오메트리 하나(비색인 부품이 있으면 전부 비색인). fold [k, x, y, z]: k번 부품부터 정점을 한 점으로 접고 morph 0번(상대값)이 펼친 위치
 export function mergeParts(parts, fold) {
@@ -110,22 +173,40 @@ export function mergeParts(parts, fold) {
 
 // box(it) → [x0, z0, x1, z1]; 반환 (x, z) → 그 칸 항목 배열
 //   gridSteps: 같은 색인을 256항목마다 yield하며 만드는 생성기(return = 조회 함수), 시간 분할 compute 안에서 yield*로 사용
+// Two passes: count the items of each cell, then fill arrays of exactly that size. Arrays grown by push over many frames reached
+// the old generation, and every miss handed out a new empty array. Same cells, same order of items.
+const NONE = Object.freeze([]);
 export function* gridSteps(items, box, C = CELL) { // C: 칸 크기(civic은 워커와 같은 25m)
-  const g = new Map();
-  let n = 0;
-  for (const it of items) {
-    const [x0, z0, x1, z1] = box(it);
-    for (let i = Mfloor(x0 / C); i <= Mfloor(x1 / C); i++)
-      for (let j = Mfloor(z0 / C); j <= Mfloor(z1 / C); j++) { const k = key(i, j); (g.get(k) || g.set(k, []).get(k)).push(it); }
-    if (++n % 256 === 0) yield;
+  if (!Array.isArray(items)) items = Array.from(items);
+  const N = items.length, B = new Float64Array(N * 4), g = new Map();
+  for (let n = 0; n < N; n++) {
+    const b = box(items[n]), o = n * 4, i0 = B[o] = Mfloor(b[0] / C), j0 = B[o + 1] = Mfloor(b[1] / C), i1 = B[o + 2] = Mfloor(b[2] / C), j1 = B[o + 3] = Mfloor(b[3] / C);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = key(i, j); g.set(k, (g.get(k) || 0) + 1); }
+    if ((n + 1) % 256 === 0) yield;
   }
-  return (x, z) => g.get(key(Mfloor(x / C), Mfloor(z / C))) || [];
+  const put = new Map();
+  for (const [k, c] of g) g.set(k, new Array(c));
+  for (let n = 0; n < N; n++) {
+    const o = n * 4, it = items[n];
+    for (let i = B[o]; i <= B[o + 2]; i++) for (let j = B[o + 1]; j <= B[o + 3]; j++) { const k = key(i, j), a = g.get(k), m = put.get(k) || 0; a[m] = it; put.set(k, m + 1); }
+    if ((n + 1) % 1024 === 0) yield;
+  }
+  return (x, z) => g.get(key(Mfloor(x / C), Mfloor(z / C))) || NONE;
 }
 // 공용 프레임 예산: 같은 프레임(한 번의 동기 tick)에 도는 모든 소품 모듈이 SLICE ms 하나를 나눠 씀(모듈마다 따로 3ms면 6종 합계가 18ms까지 감).
 //   첫 재배치가 마감 시각을 정하고, tick이 끝나면(마이크로태스크) 초기화. 마감이 지나면 새 분할 단계,전체 재배치는 다음 프레임으로(결과는 같고 시점만 늦음)
 // 생성 직후 첫 렌더 1회는 비어 있어도(인스턴스 0,그리기 범위 0, 드로콜 없음) 컬링 없이 렌더 목록에 넣어 지오메트리,텍스처를 GPU에 올림.
 //   처음 보일 때 올리면 renderer.info.memory가 배치가 끝나는 아무 프레임에 +1 → perf 'Avatar geometry leak +1' 간헐 실패(아바타 측정 두 시점 사이에 소품이 처음 보임)
 //   frustumCulled = false 동안(첫 렌더 전)은 숨기지 않음: 보임 갱신은 `count > 0 || !o.frustumCulled`
+// 새 모양과 세 버전(디테일, 일반, 멀리)은 번들 밖 public/props/shop-alley-dress.js가 입힌다. 받기 전과 노드 검사에서는 stub 상자
+export const stub = () => new THREE.BoxGeometry(.001, .001, .001);
+export const dress = (api, kind, o, arg) => {
+  const u = globalThis.document?.baseURI, off = api.dispose;
+  let on, dead;
+  if (u) import(/* @vite-ignore */ new URL('props/shop-alley-dress.js', u).href).then(m => { if (!dead) on = m[kind](THREE, api, o, arg); }).catch(e => console.warn('[props]', kind, e.message));
+  api.dispose = e => { dead = 1; on?.dispose(); on = null; off(e); };
+  return api;
+};
 export const warm = o => { o.visible = true; o.frustumCulled = false; o.onBeforeRender = () => { o.frustumCulled = true; delete o.onBeforeRender; }; };
 // shared with streetlights and bus stops (src/props), so all placement jobs of one frame take the same few ms, not a few ms each
 const F = globalThis.__koopF ||= { end: 0, tok: 0, at: 0 };
@@ -150,7 +231,6 @@ export const gridIndex = (items, box) => run(gridSteps(items, box));
 //   키 = 청크, 유효 = 레이어 서명의 3×3 부분(sig 1~36번: 칸마다 첫 길,길 수,collider 배열,지형)이 같을 때. 진행 중 작업도 공유(먼저 온 레이어가 진행, 나머지는 이어 받음)
 //   rd = 길 색인 하나(c ≤ 9, 상자 ±(폭/2 + 0.3)): 쓰는 곳은 모두 hi(5,6),다리 제외를 조회 인자로 줌 → 거리,등급 판정이 정확해 전 레이어별 색인(c ≤ 5,6, pad 0,0.3)과 결과 같음
 //   어느 레이어든 반경 밖(+2칸)으로 지우는 청크면 함께 지움(공용 입력은 재계산할 때만 쓰므로 지워져도 다시 만들 뿐)
-const NB = new Map();
 export function atPorch({ porch }, x, z, pad) {
   return porch && Mhypot(x - porch[0], z - porch[1]) < porch[2] + pad;
 }
@@ -198,7 +278,26 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
   const same = (a, b) => a && a.length === b.length && a.every((v, i) => v === b[i]);
 
   // nr(far 옵션, 청크 중심 560m 안만 담 계산) 제거: 담은 항목 반경 r 200m로 거르므로 배치 결과 같음(560m 밖 청크의 담은 플레이어에서 > 560 − 354 = 206m)
-  function chunkItems(tx, tz, shops, rms) {
+  // A layout reads the eight tiles around it, but only what stands near the shared edge matters (REACH). While every changed neighbour is
+  // farther from the player than anything this layer shows, the finished layout stays. One tile that arrived 550 m ahead used to make all
+  // 40 layers lay out three tiles again, one more time for each of its neighbours: 20 MB of garbage a second on a walk through Gangnam.
+  const REACH = 60, cells = new Set();
+  function farChange(a, b, tx, tz, x, z, R) {
+    if (a[0] !== b[0]) return false;
+    cells.clear();
+    for (let i = 1; i < 37; i++) if (a[i] !== b[i]) cells.add((i - 1) >> 2);
+    for (const [p, q] of [[a, b], [b, a]]) for (let i = 37; i < p.length; i++) if (!q.includes(p[i], 37)) {
+      const c = p[i].boundingSphere.center, dx = Mfloor(c.x / CS) - tx, dz = Mfloor(c.z / CS) - tz;
+      cells.add(dz * 3 + dx + 4);
+    }
+    for (const c of cells) {
+      if (c === 4) return false;
+      const x0 = (tx + c % 3 - 1) * CS, z0 = (tz + (c / 3 | 0) - 1) * CS;
+      if (Mhypot(Mmax(x0 - x, 0, x - x0 - CS), Mmax(z0 - z, 0, z - z0 - CS)) <= R + REACH) return false;
+    }
+    return true;
+  }
+  function chunkItems(tx, tz, shops, rms, x, z) {
     const shop = shops?.get(`${tx},${tz}`) || null;
     if (useShop && !shop) return null; // 상가 띠 소품은 띠 있는 청크만
     const rm = rms.filter(({ boundingSphere: { center: { x, z }, radius: r } }) => x + r > tx * CS - 12 && x - r < tx * CS + CS + 12 && z + r > tz * CS - 12 && z - r < tz * CS + CS + 12);
@@ -206,22 +305,39 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     // 서명 = shop + 칸당 4값(첫 길, 길 수, collider 배열, 지형) + rm, 중앙 칸(4번)의 길 수 = 18번, collider = 19번
     if (target === 'road' ? !sig[18] : target === 'coll' && !sig[19]?.length) return null;
     if (same(hit?.sig, sig)) return hit.items;
+    if (hit?.sig && farChange(hit.sig, sig, tx, tz, x, z, hit.r)) return hit.items;
     if (budget-- <= 0) { pending = true; return hit?.items || null; }
     // 진행 중 작업: 서명이 같으면 이어 가고, 바뀌었으면 새로 시작
     const job = hit?.job && same(hit.jobSig, sig) ? hit.job : chunkJob(tx, tz, shop, rm, sig);
     let r = {};
-    while (performance.now() < deadline && !(r = job.next()).done); // 공용 마감이 지났으면 이번 프레임엔 진행 안 함
-    if (!r.done) { pending = true; cache.set(k, { sig: hit?.sig, items: hit?.items || null, job, jobSig: sig }); return hit?.items || null; }
-    cache.set(k, { sig, items: r.value }); fresh = true;
-    return r.value;
+    // A promise or another layer cannot make progress within this tick.
+    // Let the next chunk use the remaining time until the next frame.
+    try {
+      while (performance.now() < deadline && !(r = job.next()).done) {
+        if (r.value === 'wait') { budget++; break; }
+      }
+    } catch (err) {
+      // Never go on with a job that threw: it would end without a layout on every later frame and hide the first error.
+      if (hit) hit.job = null;
+      throw err;
+    }
+    if (!r.done) { pending = true; cache.set(k, { sig: hit?.sig, items: hit?.items || null, r: hit?.r, job, jobSig: sig }); return hit?.items || null; }
+    // A layer returns nothing for a tile it cannot lay out yet, such as one whose terrain has not come.
+    // The signature holds that terrain, so the tile is asked again when it arrives.
+    const items = r.value || [];
+    let far = Mmax(R_HI, R_LO);
+    for (const it of items) if (it.r > far) far = it.r;
+    cache.set(k, { sig, items, r: far }); fresh = true;
+    return items;
   }
   // 실제 재계산하는 청크만 이웃 목록 복사,격자 구축(리뷰 nit 2), 단계마다 yield(시간 분할)
   function* chunkJob(tx, tz, shop, rm, sig) { // rm: 이 청크 ±12m에 닿는 도로 메시 geometry(groundIndex용), 서명과 같은 목록
     if (streamer.korea?.north?.skipProps(mesh.name, tx, tz)) return [];
     const k = `${tx},${tz}`, s = sig.slice(1, 37);
-    let e = NB.get(k), r;
-    if (!same(e?.s, s)) NB.set(k, e = { s, j: near(tx, tz) }); // 공용 3×3 입력
-    while (!e.v) (r = e.j.next()).done ? e.v = r.value : yield;
+    let e = NB.get(k);
+    if (!same(e?.s, s)) NB.set(k, e = { s, j: near(tx, tz), t: 0 }); // 공용 3×3 입력
+    giWait();
+    yield* share(NB, k, e);
     const items = yield* compute({ tx, tz, own: roadsOf(tx, tz), coll: collOf(tx, tz), ...e.v, shop, H: heightAt, ter, rm });
     return streamer.korea?.north?.filterProps?.(items) || items; // compute는 모두 생성기(apt-numbers도 생성기로)
   }
@@ -238,8 +354,8 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
 
   // full: 이동,반경,커밋으로 인한 재배치. 아니면(분할 작업 이어 가기만) 끝난 청크가 없을 때 인스턴스 쓰기를 건너뜀
   function rebuild(x, z, full) {
-    const prev = placed;
-    placed = []; budget = held ? 0 : 1; pending = false; // 미뤄 둔 쓰기 프레임엔 새 청크 진행 없이 쓰기부터
+    const lists = [];
+    budget = held ? 0 : 1; pending = false; // 미뤄 둔 쓰기 프레임엔 새 청크 진행 없이 쓰기부터
     fresh = false; deadline = frameEnd(isLowSpec() ? 2 : 3);
     const shops = useShop || withShop ? new Map() : null, rms = []; // 도로 메시 목록(ground 레이어만, 서명,rm 공용), 상가 띠 Map과 한 번의 순회로(같은 순서,같은 조건)
     for (const g of streamer.root.children) for (const c of g.children) if (c.geometry?.boundingSphere) {
@@ -248,26 +364,36 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     }
     const t0 = Mfloor((x - radius) / CS), t1 = Mfloor((x + radius) / CS), u0 = Mfloor((z - radius) / CS), u1 = Mfloor((z + radius) / CS);
     for (let tz = u0; tz <= u1; tz++) for (let tx = t0; tx <= t1; tx++)
-      for (const it of chunkItems(tx, tz, shops, rms) || []) if (placed.length < maxCount && Mhypot(it.x - x, it.z - z) < (it.r || radius)) placed.push(it); // it.r: 항목별 반경(civic 담장)
+      lists.push(chunkItems(tx, tz, shops, rms, x, z) || []);
     // 반경에서 멀어진 청크 캐시는 버림
     for (const k of cache.keys()) { const [tx, tz] = k.split(','); /* [BLDG-A5ag] 문자열 대 수 비교는 수로 변환, map(Number) 생략 */ if (tx < t0 - 2 || tx > t1 + 2 || tz < u0 - 2 || tz > u1 + 2) cache.delete(k), NB.delete(k); } // 공용 입력도(다른 레이어가 아직 쓰면 다시 만듦, 결과 같음)
-    if (!full && !fresh) { placed = prev; return; }
-    if (late() && !held) { held = due = pending = true; placed = prev; return; } // 재리뷰3 nit 1: 마감 뒤 인스턴스 쓰기,onRebuild는 다음 프레임 첫머리로(연속 두 번은 미루지 않음, 굶음 방지)
-    held = false;
+    if (!full && !fresh) return;
+    if (late() && !held) { held = due = pending = true; return; } // 재리뷰3 nit 1: 마감 뒤 인스턴스 쓰기,onRebuild는 다음 프레임 첫머리로(연속 두 번은 미루지 않음, 굶음 방지)
+    held = false; placed = [];
+    // Picked only when something is written: a layer that waits for its next tile used to go through all its items every frame.
+    for (const l of lists) for (const it of l) if (placed.length < maxCount && Mhypot(it.x - x, it.z - z) < (it.r || radius) && !streamer.rail?.blocked(it.x,it.z,it.y)) placed.push(it); // it.r: 항목별 반경(civic 담장)
     placed.forEach((it, i) => write(it, i, mesh));
     mesh.count = placed.length;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true;
     mesh.computeBoundingSphere();
+    // Shops and other multi-mesh layers repartition the items themselves.
+    // A later change of opening hours can grow their batch before a draw.
+    const revision = mesh.instanceMatrix.version;
     onRebuild?.(placed, x, z, radius);
+    if (mesh.instanceMatrix.version === revision) {
+      uploadPrefix(mesh.instanceMatrix, mesh.count);
+      if (mesh.instanceColor) uploadPrefix(mesh.instanceColor, mesh.count);
+    } else {
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceColor?.clearUpdateRanges();
+    }
     bx = x; bz = z;
   }
 
   function update(dt, p) {
     if (disposed || !p || streamer.isFastFlight?.()) return;
     const nextRadius = isLowSpec() ? R_LO : R_HI;
-    const commit = streamer.committedCount;
+    const commit = streamer.committedCount + (streamer.rail?.version || 0);
     sinceRebuild += dt;
     if (nextRadius !== radius || !(Mhypot(p.x - bx, p.z - bz) < move) || (commit !== lastCommit && sinceRebuild >= 0.5)) { due = true; lastCommit = commit; sinceRebuild = 0; }
     const t = performance.now(); // 차례표: 주인은 갱신, 남은 오래된 차례표는 무효
@@ -275,7 +401,9 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     if (pending || due) {
       if (!late() && !F.tok) { // 이 프레임 공용 예산을 다 썼으면 다음 프레임에, 차례표가 남의 것이면 양보
         radius = nextRadius;
-        const d = due; due = false; rebuild(p.x, p.z, d); // rebuild가 미룰 때 due를 다시 세울 수 있게 먼저 내림
+        const d = due, was = placed; due = false; // rebuild가 미룰 때 due를 다시 세울 수 있게 먼저 내림
+        // After an error the last layout stays up and the layer asks for another try. It used to rest until the next move.
+        try { rebuild(p.x, p.z, d); } catch (err) { placed = was; due = true; throw err; }
       } else F.tok ||= (F.at = t, api);
     }
     mesh.visible = mesh.count > 0 || !mesh.frustumCulled; // warm 첫 렌더 전엔 보임 유지
@@ -284,7 +412,7 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
   const api = {
     mesh, update,
     get items() { return placed; },
-    get busy() { return !disposed && (pending || due || streamer.committedCount !== lastCommit); }, // 촬영 대기(main shot)용: 배치 계산 중,재배치 예약,커밋 수 변화를 아직 못 따라잡음
+    get busy() { return !disposed && (pending || due || streamer.committedCount + (streamer.rail?.version || 0) !== lastCommit); }, // 촬영 대기(main shot)용: 배치 계산 중,재배치 예약,커밋 수 변화를 아직 못 따라잡음
     dispose() {
       if (disposed) return;
       disposed = true; if (F.tok === api) F.tok = 0; //

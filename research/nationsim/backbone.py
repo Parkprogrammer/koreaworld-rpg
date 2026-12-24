@@ -40,6 +40,7 @@ import traceback
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -50,9 +51,13 @@ from nationsim import population, regions, talk, tiles  # noqa: E402
 from nationsim.backend import Backend  # noqa: E402
 from nationsim.clock import WorldClock  # noqa: E402
 from nationsim.engine import Engine  # noqa: E402
-from nationsim.fanout import MAX_SUB, Client, Fanout, parse_sub, raise_nofile  # noqa: E402
+from nationsim.fanout import MAX_SUB, Client, Fanout, parse_sub, raise_nofile, stop_on_stdin_close  # noqa: E402
+from nationsim.kr_calibrator import KoreanStatsCalibrator  # noqa: E402
+from nationsim.macro_bridge import MacroCoupler, MacroHttpClient, MindSocialClient  # noqa: E402
 from nationsim.plans import ACT_NAMES  # noqa: E402
+from nationsim.schedule import DaySchedule  # noqa: E402
 from nationsim.server import TileHub  # noqa: E402
+from nationsim.sim_audit import RealityAuditor  # noqa: E402
 
 RTX5080_TOTAL_VRAM_GB = 16.0
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -61,6 +66,64 @@ WORLD_DISCLAIMER = (
     "Model estimate based on synthetic or calibrated population schedules, "
     "not a real-time census or prediction."
 )
+
+
+def _safe_finite_float(val: Any, *, max_abs: float = 1e12) -> float | None:
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(f) or abs(f) > max_abs:
+        return None
+    return 0.0 if f == 0.0 else f
+
+
+def _clean_json_num(val: Any, *, max_abs: float = 1e12) -> int | float | None:
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, (int, np.integer)):
+        iv = int(val)
+        return iv if abs(iv) <= max_abs else None
+    if isinstance(val, (float, np.floating)):
+        try:
+            f = float(val)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not math.isfinite(f) or abs(f) > max_abs:
+            return None
+        return 0.0 if f == 0.0 else f
+    return None
+
+
+def _fmt_oracle_num(
+    val: Any,
+    default: str = "-",
+    *,
+    digits: int | None = None,
+    comma: bool = False,
+    scale: float = 1.0,
+    max_abs: float = 1e12,
+) -> str:
+    f = _safe_finite_float(val, max_abs=max_abs)
+    if f is None:
+        return default
+    scaled = f * scale
+    if not math.isfinite(scaled) or abs(scaled) > max_abs * max(1.0, abs(scale)):
+        return default
+    if scaled == 0.0:
+        scaled = 0.0
+    if comma:
+        return f"{int(round(scaled)):,}"
+    if digits is not None:
+        r = round(scaled, digits)
+        if r == 0.0:
+            r = 0.0
+        return f"{r:.{digits}f}"
+    if isinstance(val, (int, np.integer)) and not isinstance(val, bool) and scale == 1.0:
+        return str(int(val))
+    return str(scaled)
 
 PROFILES: dict[str, dict] = {
     "rtx5080-balanced": {
@@ -159,21 +222,24 @@ def _query_nvidia_smi() -> dict | None:
         return None
 
 
+_DETECT_TORCH = object()
+
+
 def preflight_gpu(
     backend: str = "auto",
     device: str | None = None,
     vram_limit_gb: float = 0.0,
     allow_cpu_fallback: bool = False,
-    torch_mod=None,
+    torch_mod=_DETECT_TORCH,
     nvidia_smi_fn=None,
 ) -> dict:
     """Inspect PyTorch CUDA / nvidia-smi, enforce optional VRAM fraction, verify sm_120 kernel execution,
-    and decide the effective (backend, device) pair with actionable guidance on mismatch."""
+    and decide the effective (backend, device) pair with actionable guidance on mismatch.
+    Omit torch_mod for auto-detection. An explicit None models a host without PyTorch."""
     smi_fn = _query_nvidia_smi if nvidia_smi_fn is None else nvidia_smi_fn
-    if torch_mod is None:
+    if torch_mod is _DETECT_TORCH:
         try:
-            import torch as _torch
-            torch_mod = _torch
+            import torch as torch_mod
         except Exception:
             torch_mod = None
 
@@ -620,14 +686,495 @@ class MindHttpProxy:
 
 
 # ------------------------------------------------------------------------------ Extended Fanout
-class BackboneFanout(Fanout):
-    """Fanout subclass adding async {"chat": ...} routing, order-independent JSON command dispatch,
-    and client count change notification for active/idle wakeup."""
+_EXPERIMENT_DANGEROUS_KEYS = frozenset({
+    "__proto__",
+    "constructor",
+    "prototype",
+    "toString",
+    "valueOf",
+    "hasOwnProperty",
+})
+_EXPERIMENT_SHOCK_KINDS = frozenset({
+    "weather",
+    "festival",
+    "heatwave",
+    "transit_strike",
+    "inflation_shock",
+    "fiscal_stimulus",
+    "influenza_surge",
+    "fine_dust",
+    "cold_wave",
+    "port_disruption",
+})
+_SEOUL_SHARE_KEYS = frozenset({"safety", "health", "edu", "transit", "admin"})
+_NATION_SHARE_KEYS = frozenset({"welfare", "health", "edu", "safety", "soc", "admin", "defense", "industry"})
 
-    def __init__(self, *args, on_chat=None, on_oracle=None, on_client_change=None, **kwargs):
+
+_MAX_SAFE_JS_INT = 9007199254740991
+
+
+def _is_finite_num(v: Any) -> bool:
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return False
+    try:
+        return math.isfinite(float(v))
+    except OverflowError:
+        return False
+
+
+def _safe_int(val: Any, default: int) -> int:
+    """Parse a finite non-boolean numeric value or numeric string into int, else return default."""
+    if isinstance(val, bool) or val is None:
+        return default
+    if isinstance(val, float) and not math.isfinite(val):
+        return default
+    if isinstance(val, str):
+        s = val.strip()
+        if not s:
+            return default
+        val = s
+    try:
+        return int(val)
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _scrub_validation_detail(text: str, max_len: int = 240) -> str:
+    return (
+        str(text or "")
+        .replace("\u2013", ",")
+        .replace("\u2014", ",")
+        .replace("\u00b7", ",")
+        .strip()[:max_len]
+    )
+
+
+def _scrub_policy_text(text: Any, max_len: int = 240) -> str:
+    if not isinstance(text, str):
+        return ""
+    cleaned = (
+        text
+        .replace("\u2013", ",")
+        .replace("\u2014", ",")
+        .replace("\u00b7", ",")
+    )
+    return " ".join(cleaned.split())[:max_len]
+
+
+def _check_experiment_tree(val: Any, path: str = "spec", depth: int = 0, max_depth: int = 12) -> str | None:
+    if depth > max_depth:
+        return f"experiment payload nesting too deep at {path}"
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        if not _is_finite_num(val):
+            return f"{path} must be a finite number"
+        return None
+    if isinstance(val, list):
+        for i, item in enumerate(val):
+            err = _check_experiment_tree(item, f"{path}[{i}]", depth + 1, max_depth=max_depth)
+            if err is not None:
+                return err
+        return None
+    if isinstance(val, dict):
+        for k, v in val.items():
+            if k in _EXPERIMENT_DANGEROUS_KEYS:
+                return f"forbidden key in experiment payload: {path}.{k}"
+            err = _check_experiment_tree(v, f"{path}.{k}", depth + 1, max_depth=max_depth)
+            if err is not None:
+                return err
+    return None
+
+
+def _validate_experiment_policy(raw: Any, arm_label: str) -> str | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        return f"{arm_label}.policy must be a JSON object"
+    for sub in ("seoul", "nation", "economy"):
+        if sub not in raw:
+            continue
+        sub_obj = raw[sub]
+        if not isinstance(sub_obj, dict):
+            return f"{arm_label}.policy.{sub} must be a JSON object"
+        for k, v in sub_obj.items():
+            if sub in ("seoul", "nation") and k == "share":
+                if not isinstance(v, dict):
+                    return f"{arm_label}.policy.{sub}.share must be a JSON object"
+                allowed = _SEOUL_SHARE_KEYS if sub == "seoul" else _NATION_SHARE_KEYS
+                for sk, sv in v.items():
+                    if sk not in allowed:
+                        return f"{arm_label}.policy.{sub}.share has unsupported sector key: {sk}"
+                    if not _is_finite_num(sv):
+                        return f"{arm_label}.policy.{sub}.share.{sk} must be a finite number"
+            elif sub == "seoul" and k == "housing":
+                if not (isinstance(v, bool) or _is_finite_num(v)):
+                    return f"{arm_label}.policy.seoul.housing must be a boolean or finite number"
+            elif sub == "economy" and k == "autoRate":
+                if not isinstance(v, bool):
+                    return f"{arm_label}.policy.economy.autoRate must be a boolean"
+            elif sub == "economy":
+                if v is not None and not _is_finite_num(v):
+                    return f"{arm_label}.policy.economy.{k} must be a finite number or null"
+            else:
+                if not _is_finite_num(v):
+                    return f"{arm_label}.policy.{sub}.{k} must be a finite number"
+    return None
+
+
+def _validate_experiment_shocks(raw: Any, arm_label: str) -> str | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, list):
+        return f"{arm_label}.shocks must be a list"
+    if len(raw) > 16:
+        return f"{arm_label}.shocks cannot exceed 16 entries"
+    for idx, item in enumerate(raw):
+        if not isinstance(item, dict):
+            return f"{arm_label}.shocks[{idx}] must be a JSON object"
+        kind = item.get("kind")
+        if not isinstance(kind, str) or kind.strip() not in _EXPERIMENT_SHOCK_KINDS:
+            return f"{arm_label}.shocks[{idx}].kind is invalid"
+        for skey in ("region", "label", "id"):
+            if skey in item and not isinstance(item[skey], str):
+                return f"{arm_label}.shocks[{idx}].{skey} must be a string"
+        for nkey in ("severity", "durationDays", "startDay"):
+            if nkey in item and not _is_finite_num(item[nkey]):
+                return f"{arm_label}.shocks[{idx}].{nkey} must be a finite number"
+    return None
+
+
+def _validate_experiment_payload_raw(payload: Any) -> str | None:
+    if not isinstance(payload, dict):
+        return "experiment payload must be a JSON object"
+    tree_err = _check_experiment_tree(payload, "spec")
+    if tree_err is not None:
+        return tree_err
+    if "weeks" in payload:
+        w = payload["weeks"]
+        if isinstance(w, bool) or not isinstance(w, int) or w < 1 or w > 104:
+            return "weeks must be an integer between 1 and 104"
+    if "calibrationMode" in payload:
+        cm = payload["calibrationMode"]
+        if cm not in ("off", "inherit"):
+            return 'calibrationMode must be "off" or "inherit"'
+    if "seed" in payload and payload["seed"] is not None:
+        s = payload["seed"]
+        if isinstance(s, bool) or not isinstance(s, int) or not _is_finite_num(s) or abs(s) > _MAX_SAFE_JS_INT:
+            return "seed must be a finite safe integer"
+    for bkey in ("includeTrajectory", "includeSectors"):
+        if bkey in payload and not isinstance(payload[bkey], bool):
+            return f"{bkey} must be a boolean"
+    if "name" in payload and not isinstance(payload["name"], str):
+        return "name must be a string"
+    if "policy" in payload:
+        err = _validate_experiment_policy(payload["policy"], "policy")
+        if err is not None:
+            return err
+    if "shocks" in payload:
+        err = _validate_experiment_shocks(payload["shocks"], "shocks")
+        if err is not None:
+            return err
+    for arm_key in ("control", "treatment"):
+        if arm_key in payload and payload[arm_key] is not None:
+            arm = payload[arm_key]
+            if not isinstance(arm, dict):
+                return f"{arm_key} must be a JSON object"
+            if "policy" in arm:
+                err = _validate_experiment_policy(arm["policy"], arm_key)
+                if err is not None:
+                    return err
+            if "shocks" in arm:
+                err = _validate_experiment_shocks(arm["shocks"], arm_key)
+                if err is not None:
+                    return err
+    return None
+
+
+def _validate_experiment_payload(payload: Any) -> str | None:
+    """Strictly validate POST /api/experiment and WS experiment payloads before calling macro-service."""
+    err = _validate_experiment_payload_raw(payload)
+    return _scrub_validation_detail(err) if err is not None else None
+
+
+_POLICY_ADVISE_OBJECTIVES = frozenset({
+    "balanced",
+    "fertility",
+    "inflation",
+    "isolation",
+    "extinction_risk",
+    "social_resilience",
+    "climate_energy",
+})
+_POLICY_ADVISE_PACKAGE_IDS = frozenset({
+    "balanced_region",
+    "cost_of_living_relief",
+    "care_and_resilience",
+    "commute_and_housing",
+    "fiscal_stability",
+    "fertility_and_childcare",
+    "inflation_stabilizer",
+    "senior_isolation_shield",
+    "regional_extinction_defense",
+    "urban_safety_resilience",
+    "clean_grid_and_cool_city",
+})
+_SEOUL_POLICY_KEYS = frozenset({"wfh", "fare", "transitFare", "tax", "localTax", "housing", "equity", "share"})
+_NATION_POLICY_KEYS = frozenset({"tax", "local", "balance", "share"})
+_ECON_POLICY_KEYS = frozenset({
+    "baseRate",
+    "interestRate",
+    "minWage",
+    "vat",
+    "incomeTaxScale",
+    "basicPension",
+    "rentCapPct",
+    "commRentCapPct",
+    "smallBizSubsidy",
+    "autoRate",
+    "wfh",
+})
+
+
+def _validate_strict_candidate_policy(raw: Any, label: str) -> str | None:
+    if not isinstance(raw, dict):
+        return f"{label}.policy must be a JSON object"
+    for k, sub_obj in raw.items():
+        if k not in ("seoul", "nation", "economy"):
+            return f"{label}.policy has unsupported section: {k}"
+        if not isinstance(sub_obj, dict):
+            return f"{label}.policy.{k} must be a JSON object"
+        allowed_top = _SEOUL_POLICY_KEYS if k == "seoul" else (_NATION_POLICY_KEYS if k == "nation" else _ECON_POLICY_KEYS)
+        for pk in sub_obj.keys():
+            if pk not in allowed_top:
+                return f"{label}.policy.{k} has unsupported key: {pk}"
+    return _validate_experiment_policy(raw, label)
+
+
+def _validate_policy_advise_payload_raw(payload: Any) -> str | None:
+    if not isinstance(payload, dict):
+        return "policy advise payload must be a JSON object"
+    tree_err = _check_experiment_tree(payload, "spec", max_depth=10)
+    if tree_err is not None:
+        return tree_err
+    if "weeks" in payload:
+        w = payload["weeks"]
+        if isinstance(w, bool) or not isinstance(w, int) or w < 1 or w > 26:
+            return "weeks must be an integer between 1 and 26"
+    if "maxCandidates" in payload:
+        mc = payload["maxCandidates"]
+        if isinstance(mc, bool) or not isinstance(mc, int) or mc < 1 or mc > 8:
+            return "maxCandidates must be an integer between 1 and 8"
+    if "objective" in payload:
+        obj = payload["objective"]
+        if not isinstance(obj, str) or obj.strip() not in _POLICY_ADVISE_OBJECTIVES:
+            return "objective must be one of: balanced, fertility, inflation, isolation, extinction_risk, social_resilience, climate_energy"
+    if "calibrationMode" in payload:
+        cm = payload["calibrationMode"]
+        if cm not in ("off", "inherit"):
+            return 'calibrationMode must be "off" or "inherit"'
+    if "seed" in payload and payload["seed"] is not None:
+        s = payload["seed"]
+        if isinstance(s, bool) or not isinstance(s, int) or not _is_finite_num(s) or abs(s) > _MAX_SAFE_JS_INT:
+            return "seed must be a finite safe integer"
+    if "shocks" in payload and payload["shocks"] is not None:
+        shocks = payload["shocks"]
+        if not isinstance(shocks, list):
+            return "shocks must be a list"
+        if len(shocks) > 4:
+            return "shocks cannot exceed 4 entries"
+        err = _validate_experiment_shocks(shocks, "spec")
+        if err is not None:
+            return err
+    has_pkg_ids = False
+    pkg_count = 0
+    if "packageIds" in payload and payload["packageIds"] is not None:
+        has_pkg_ids = True
+        pids = payload["packageIds"]
+        if not isinstance(pids, list):
+            return "packageIds must be a list"
+        if len(pids) > 8:
+            return "packageIds cannot exceed 8 entries"
+        for idx, pid in enumerate(pids):
+            if not isinstance(pid, str) or pid.strip() not in _POLICY_ADVISE_PACKAGE_IDS:
+                return f"packageIds[{idx}] is unknown"
+        pkg_count = len(pids)
+    custom_count = 0
+    if "customCandidates" in payload and payload["customCandidates"] is not None:
+        cands = payload["customCandidates"]
+        if not isinstance(cands, list):
+            return "customCandidates must be a list"
+        if len(cands) > 8:
+            return "customCandidates cannot exceed 8 entries"
+        seen_ids: set[str] = set()
+        for idx, item in enumerate(cands):
+            if not isinstance(item, dict):
+                return f"customCandidates[{idx}] must be a JSON object"
+            cid = item.get("id")
+            cid_s = _scrub_policy_text(cid, 48)
+            if not isinstance(cid, str) or not cid_s:
+                return f"customCandidates[{idx}].id must be a non-empty string"
+            if cid_s in seen_ids:
+                return f"customCandidates contains duplicate id: {cid_s}"
+            seen_ids.add(cid_s)
+            for nkey in ("nameKo", "nameEn"):
+                if nkey in item and not isinstance(item[nkey], str):
+                    return f"customCandidates[{idx}].{nkey} must be a string"
+            perr = _validate_strict_candidate_policy(item.get("policy"), f"customCandidates[{idx}]")
+            if perr is not None:
+                return perr
+        custom_count = len(cands)
+    if has_pkg_ids and pkg_count == 0 and custom_count == 0:
+        return "at least one candidate policy is required"
+    return None
+
+
+def _validate_policy_advise_payload(payload: Any) -> str | None:
+    """Strictly validate POST /api/policy/advise and WS policy_advise payloads before calling macro-service."""
+    err = _validate_policy_advise_payload_raw(payload)
+    return _scrub_validation_detail(err) if err is not None else None
+
+
+def _sanitize_json_numbers(obj: Any, depth: int = 0, *, scrub_banned_punct: bool = False) -> Any:
+    """Recursively sanitize floats (NaN/Inf/-Inf -> None, -0.0 -> 0.0) and optionally scrub banned punctuation."""
+    if depth > 32:
+        return None
+    if isinstance(obj, bool) or obj is None:
+        return obj
+    if isinstance(obj, str):
+        if scrub_banned_punct:
+            return obj.replace("\u2013", ",").replace("\u2014", ",").replace("\u00b7", ",")
+        return obj
+    if isinstance(obj, float):
+        if not math.isfinite(obj):
+            return None
+        return 0.0 if obj == 0.0 else obj
+    if isinstance(obj, int):
+        try:
+            return obj if math.isfinite(float(obj)) else None
+        except OverflowError:
+            return None
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            clean_k = (
+                k.replace("\u2013", ",").replace("\u2014", ",").replace("\u00b7", ",")
+                if scrub_banned_punct and isinstance(k, str)
+                else k
+            )
+            out[clean_k] = _sanitize_json_numbers(v, depth + 1, scrub_banned_punct=scrub_banned_punct)
+        return out
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json_numbers(v, depth + 1, scrub_banned_punct=scrub_banned_punct) for v in obj]
+    return obj
+
+
+def _validate_shock_payload_raw(payload: Any) -> str | None:
+    if not isinstance(payload, dict) or not payload:
+        return "shock payload must be a non-empty JSON object"
+    tree_err = _check_experiment_tree(payload, "shock", max_depth=8)
+    if tree_err is not None:
+        return tree_err
+    if "action" in payload:
+        raw_action = payload["action"]
+        if not isinstance(raw_action, str):
+            return "shock action must be a string"
+        action = raw_action.strip().lower()
+    else:
+        action = "add"
+    if action not in ("add", "clear", "clear_all"):
+        return "shock action must be add, clear, or clear_all"
+    if action in ("clear", "clear_all"):
+        for skey in ("id", "kind", "region"):
+            if skey in payload and payload[skey] is not None:
+                if not isinstance(payload[skey], str) or (skey == "kind" and not payload[skey].strip()):
+                    return f"shock.{skey} must be a non-empty string"
+        return None
+    kind = payload.get("kind")
+    if not isinstance(kind, str) or kind.strip() not in _EXPERIMENT_SHOCK_KINDS:
+        return f"unsupported shock kind: {kind!r}"
+    for skey in ("region", "label", "id"):
+        if skey in payload and payload[skey] is not None and not isinstance(payload[skey], str):
+            return f"shock.{skey} must be a string"
+    for skey in ("weather", "event"):
+        if skey in payload and payload[skey] is not None and not isinstance(payload[skey], str):
+            return f"shock.{skey} must be a string or null"
+    for nkey in ("severity", "durationDays", "startDay", "day"):
+        if nkey in payload and payload[nkey] is not None and not _is_finite_num(payload[nkey]):
+            return f"shock.{nkey} must be a finite number"
+    return None
+
+
+def _validate_shock_payload(payload: Any) -> str | None:
+    """Strictly validate POST /api/shock and WS shock payloads with offline 400 parity."""
+    err = _validate_shock_payload_raw(payload)
+    return _scrub_validation_detail(err) if err is not None else None
+
+
+def _infer_oracle_policy_objective(prompt: str) -> str | None:
+    """Infer a counterfactual policy objective when an Oracle prompt asks a policy or social-problem question."""
+    text = str(prompt or "").strip().lower()
+    if not text:
+        return None
+    rules = (
+        ("fertility", ("출산", "저출산", "저출생", "보육", "어린이집", "fertility", "birthrate", "childcare", "daycare")),
+        (
+            "inflation",
+            (
+                "물가", "인플레", "금리", "월세", "임대료", "생활비",
+                "전세", "전월세", "전환율", "월세화", "dsr", "주거비", "주거사다리", "rir",
+                "inflation", "cpi", "rent", "cost of living", "interest rate",
+                "jeonse", "wolse", "housing ladder", "mortgage stress",
+            ),
+        ),
+        ("isolation", ("고립", "외로움", "독거", "고독", "어르신", "노인", "isolation", "lonely", "loneliness", "elderly", "senior")),
+        ("extinction_risk", ("소멸", "지방균형", "균형발전", "인구감소", "청년유출", "extinction", "regional balance", "rural")),
+        (
+            "climate_energy",
+            (
+                "열섬", "도시열섬", "미세먼지", "초미세먼지", "대기질", "공기질",
+                "전력", "전력망", "전력예비율", "예비율", "예비력", "정전", "블랙아웃",
+                "최대전력", "피크전력", "폭염전력", "냉방전력",
+                "재생에너지", "신재생", "태양광", "풍력", "청정에너지", "에너지전환",
+                "탄소", "탄소집약도", "온실가스", "기후",
+                "uhi", "heat island", "pm2.5", "pm25", "air quality", "fine dust",
+                "power grid", "peak load", "reserve margin", "blackout", "electricity",
+                "renewable", "clean energy", "solar", "carbon", "emissions", "climate",
+            ),
+        ),
+        (
+            "social_resilience",
+            (
+                "폭염", "침수", "반지하", "심정지", "구급", "응급", "119", "출퇴근", "통근", "사회문제", "소아과",
+                "독감", "인플루엔자", "감염", "전염", "유행", "방역", "백신", "접종", "응급실", "병상",
+                "온열질환", "한랭질환", "보건", "공중보건", "역학",
+                "혼잡도", "지하철", "항만", "물류", "공급망", "컨테이너", "ktx", "srt", "파업",
+                "heatwave", "flood", "cardiac", "ems", "commute", "social problem", "resilience",
+                "flu", "influenza", "epidemic", "outbreak", "r_eff", "ili", "vaccine", "vaccination",
+                "hospital surge", "er surge", "public health", "heat illness", "cold illness",
+                "port disruption", "supply chain", "subway crowding", "freight", "logistics",
+            ),
+        ),
+        ("balanced", ("정책", "대안", "최적", "파레토", "반사실", "예산", "재정", "처방", "해법", "policy", "recommend", "pareto", "counterfactual", "trade-off", "budget")),
+    )
+    for obj, keywords in rules:
+        if any(kw in text for kw in keywords):
+            return obj
+    return None
+
+
+class BackboneFanout(Fanout):
+    """Fanout subclass adding async {"chat": ...}, {"oracle": ...}, {"policy": ...}, {"shock": ...}, {"experiment": ...}, {"policy_advise": ...} routing,
+    order-independent JSON command dispatch, and client count change notification for active/idle wakeup."""
+
+    def __init__(self, *args, on_chat=None, on_oracle=None, on_policy=None, on_shock=None, on_calibrate=None, on_panel=None, on_experiment=None, on_policy_advise=None, on_client_change=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.on_chat = on_chat
         self.on_oracle = on_oracle
+        self.on_policy = on_policy
+        self.on_shock = on_shock
+        self.on_calibrate = on_calibrate
+        self.on_panel = on_panel
+        self.on_experiment = on_experiment
+        self.on_policy_advise = on_policy_advise
         self.on_client_change = on_client_change
 
     def _consume_ask_budget(self, c: Client, relay: bool) -> str | None:
@@ -719,6 +1266,42 @@ class BackboneFanout(Fanout):
             out["rid"] = rid
         await self._reply(c, out)
 
+    def _start_macro_cmd(self, c: Client, key: str, handler, data: dict):
+        self.stats["ask_msgs"] += 1
+        rid = data.get("rid")
+        if handler is None:
+            self.stats["ask_rejected"] += 1
+            asyncio.ensure_future(
+                self._reply(c, {key: {"ok": False, "available": False, "error": "unsupported", "estimated": True}, "rid": rid})
+            )
+            return
+        relay = "relay" in data and self.relay_max_sub > 0 and c.peer in self.relay_hosts
+        err = self._consume_ask_budget(c, relay)
+        if err:
+            self.stats["ask_rejected"] += 1
+            asyncio.ensure_future(
+                self._reply(c, {key: {"ok": False, "available": False, "error": err, "estimated": True}, "rid": rid})
+            )
+            return
+        asyncio.ensure_future(self._answer_macro_cmd(c, key, handler, data, rid))
+
+    async def _answer_macro_cmd(self, c: Client, key: str, handler, req: dict, rid):
+        try:
+            payload = req.get(key)
+            if not isinstance(payload, dict):
+                res = {"ok": False, "available": False, "error": "bad_request", "estimated": True}
+            else:
+                res = await handler(payload)
+        except Exception as e:
+            res = {"ok": False, "available": False, "error": type(e).__name__, "estimated": True}
+        finally:
+            c.asking -= 1
+        self.stats["ask_answered"] += 1
+        out = {key: res}
+        if rid is not None:
+            out["rid"] = rid
+        await self._reply(c, out)
+
     async def handler(self, ws):
         if len(self.clients) >= self.max_clients:
             self.stats["rejected_full"] += 1
@@ -752,6 +1335,24 @@ class BackboneFanout(Fanout):
                     continue
                 if "oracle" in data:
                     self._start_oracle(c, data)
+                    continue
+                if "policy" in data:
+                    self._start_macro_cmd(c, "policy", self.on_policy, data)
+                    continue
+                if "shock" in data:
+                    self._start_macro_cmd(c, "shock", self.on_shock, data)
+                    continue
+                if "calibrate" in data:
+                    self._start_macro_cmd(c, "calibrate", self.on_calibrate, data)
+                    continue
+                if "panel" in data:
+                    self._start_macro_cmd(c, "panel", self.on_panel, data)
+                    continue
+                if "experiment" in data:
+                    self._start_macro_cmd(c, "experiment", self.on_experiment, data)
+                    continue
+                if "policy_advise" in data:
+                    self._start_macro_cmd(c, "policy_advise", self.on_policy_advise, data)
                     continue
                 if "sub" in data:
                     self.stats["sub_msgs"] += 1
@@ -824,6 +1425,14 @@ class BackboneServer:
         vram_limit_gb: float = 0.0,
         minds_url: str = "",
         bridge=None,
+        macro_url: str = "",
+        macro_every: float = 15.0,
+        social_every: float = 20.0,
+        audit_every: float = 30.0,
+        calibrate_every: float = 60.0,
+        panel_every: float = 45.0,
+        auto_calibrate: bool = True,
+        anchors_path: str = "",
         state_dir: str = "",
         checkpoint_every: float = 60.0,
         seed: int = 2026,
@@ -844,6 +1453,31 @@ class BackboneServer:
         self.minds_url = str(minds_url or "").rstrip("/")
         self.minds_proxy = MindHttpProxy(self.minds_url) if self.minds_url else None
         self.bridge = bridge
+        self.macro_url = str(macro_url or "").rstrip("/")
+        self.macro_every = max(1.0, float(macro_every))
+        self.social_every = max(1.0, float(social_every))
+        self.audit_every = max(2.0, float(audit_every))
+        self.calibrate_every = max(2.0, float(calibrate_every))
+        self.panel_every = max(2.0, float(panel_every))
+        self.auto_calibrate = bool(auto_calibrate)
+        self.anchors_path = str(anchors_path or "").strip()
+        self.auditor = RealityAuditor(anchors_path=self.anchors_path or None)
+        self.calibrator = KoreanStatsCalibrator(anchors_path=self.anchors_path or None)
+        self.macro_client = MacroHttpClient(self.macro_url, token=self.token) if self.macro_url else None
+        self.mind_social_client = MindSocialClient(self.minds_url, token=self.token) if self.minds_url else None
+        self.coupler = MacroCoupler(
+            self.macro_client,
+            mind_social_client=self.mind_social_client,
+            auditor=None,  # RealityAuditor runs on self.pool to avoid racing engine state
+            calibrator=self.calibrator,
+            macro_every_s=self.macro_every,
+            social_every_s=self.social_every,
+            audit_every_s=self.audit_every,
+            calibrate_every_s=self.calibrate_every,
+            panel_every_s=self.panel_every,
+            auto_calibrate=self.auto_calibrate,
+        )
+        self._last_audit_mono: float = -1e9
         self.state_dir = str(state_dir or "")
         self.checkpoint_every = max(1.0, float(checkpoint_every))
         self.seed = int(seed)
@@ -872,6 +1506,12 @@ class BackboneServer:
             on_ask=self._ask,
             on_chat=self._chat,
             on_oracle=self._oracle,
+            on_policy=self._policy,
+            on_shock=self._shock,
+            on_calibrate=self._calibrate,
+            on_panel=self._panel,
+            on_experiment=self._experiment_ws,
+            on_policy_advise=self._policy_advise_ws,
             on_client_change=self._on_client_change,
         )
 
@@ -950,6 +1590,8 @@ class BackboneServer:
                 "connected": bool(self.minds_proxy and self.minds_proxy.connected),
                 "brain": self.minds_proxy.brain if self.minds_proxy else "",
             },
+            "macro": self._macro_summary(),
+            "audit": self._audit_summary(),
             "estimated": True,
         }
 
@@ -1003,6 +1645,351 @@ class BackboneServer:
             base.update(self.bridge.snapshot())
         return base
 
+    def _macro_summary(self) -> dict | None:
+        st = self.coupler.macro_state
+        if not isinstance(st, dict):
+            return None
+        city = st.get("city") if isinstance(st.get("city"), dict) else {}
+        nation = st.get("nation") if isinstance(st.get("nation"), dict) else {}
+        ce = city.get("economy") if isinstance(city.get("economy"), dict) else {}
+        cg = city.get("governance") if isinstance(city.get("governance"), dict) else {}
+        ne = nation.get("economy") if isinstance(nation.get("economy"), dict) else {}
+        ng = nation.get("governance") if isinstance(nation.get("governance"), dict) else {}
+        shocks = st.get("shocks") if isinstance(st.get("shocks"), list) else []
+        out = {
+            "week": _clean_json_num(st.get("week")),
+            "gameDay": _clean_json_num(st.get("gameDay")),
+            "seoul": {
+                "cpiYoY": _clean_json_num(ce.get("cpiYoY")),
+                "unemployment": _clean_json_num(ce.get("unemployment")),
+                "sat": _clean_json_num(cg.get("sat")),
+                "approval": _clean_json_num(cg.get("approval")),
+                "commuteMin": _clean_json_num(cg.get("commuteMin")),
+            },
+            "nation": {
+                "cpiYoY": _clean_json_num(ne.get("cpiYoY")),
+                "unemployment": _clean_json_num(ne.get("unemployment")),
+                "sat": _clean_json_num(ng.get("sat")),
+                "approval": _clean_json_num(ng.get("approval")),
+                "rate": _clean_json_num(ne.get("rate")),
+            },
+            "activeShocks": len(shocks),
+            "estimated": True,
+        }
+        demo = st.get("demography")
+        if isinstance(demo, dict):
+            ext = demo.get("extinctionRisk") if isinstance(demo.get("extinctionRisk"), dict) else {}
+            units_val = _clean_json_num(ext.get("units", 228))
+            out["demography"] = {
+                "nationalTfr": _clean_json_num(demo.get("nationalTfr", demo.get("tfr"))),
+                "seoulTfr": _clean_json_num(demo.get("seoulTfr")),
+                "age65SharePct": _clean_json_num(demo.get("age65SharePct")),
+                "sigunguAge65SharePct": _clean_json_num(demo.get("sigunguAge65SharePct")),
+                "extinctionRiskUnits": _clean_json_num(ext.get("riskUnits")),
+                "highRiskUnits": _clean_json_num(ext.get("highRiskUnits")),
+                "units": units_val if units_val is not None else 228,
+                "meanRiskIndex": _clean_json_num(ext.get("meanRiskIndex")),
+                "youthRetentionIndex": _clean_json_num(demo.get("youthRetentionIndex")),
+                "estimated": True,
+            }
+        sp = st.get("socialProblems")
+        if isinstance(sp, dict):
+            doms = sp.get("domains") if isinstance(sp.get("domains"), dict) else {}
+            ems_d = doms.get("ems") if isinstance(doms.get("ems"), dict) else {}
+            lonely_d = doms.get("lonely") if isinstance(doms.get("lonely"), dict) else {}
+            heat_d = doms.get("heat") if isinstance(doms.get("heat"), dict) else {}
+            comm_d = doms.get("commute") if isinstance(doms.get("commute"), dict) else {}
+            flood_d = doms.get("flood") if isinstance(doms.get("flood"), dict) else {}
+            out["socialProblems"] = {
+                "vulnerabilityIndex": _clean_json_num(sp.get("vulnerabilityIndex")),
+                "emsSurvivalPct": _clean_json_num(ems_d.get("survivalPct")),
+                "emsArrivalMin": _clean_json_num(ems_d.get("arrivalMeanMin")),
+                "isoSurveyEqRate": _clean_json_num(lonely_d.get("surveyEquivalentIsolationRate")),
+                "isoSimNoTieRate": _clean_json_num(lonely_d.get("simNoTieRate1Week")),
+                "heatUncovered": _clean_json_num(heat_d.get("uncovered")),
+                "commuteMeanMin": _clean_json_num(comm_d.get("meanMin")),
+                "floodWeakFar": _clean_json_num(flood_d.get("weakFar")),
+                "estimated": True,
+            }
+        epi = st.get("epidemiology")
+        if isinstance(epi, dict):
+            se_epi = epi.get("seoul") if isinstance(epi.get("seoul"), dict) else {}
+            na_epi = epi.get("nation") if isinstance(epi.get("nation"), dict) else (
+                epi.get("national") if isinstance(epi.get("national"), dict) else {}
+            )
+            out["epidemiology"] = {
+                "rEff": _clean_json_num(se_epi.get("rEff", epi.get("rEff"))),
+                "iliPer1000": _clean_json_num(se_epi.get("iliPer1000", epi.get("iliPer1000"))),
+                "nationReff": _clean_json_num(na_epi.get("rEff")),
+                "nationIliPer1000": _clean_json_num(na_epi.get("iliPer1000")),
+                "epidemicThresholdPer1000": _clean_json_num(se_epi.get("epidemicThresholdPer1000", 8.6)),
+                "aboveEpidemicThreshold": bool(se_epi.get("aboveEpidemicThreshold", epi.get("aboveEpidemicThreshold", False))),
+                "erSurgeUtilizationPct": _clean_json_num(
+                    se_epi.get("erSurgeUtilizationPct", se_epi.get("erOccupancyPct", epi.get("erSurgeUtilizationPct")))
+                ),
+                "absenteeismSharePct": _clean_json_num(
+                    se_epi.get("absenteeismSharePct", se_epi.get("absenteeismPct", epi.get("absenteeismSharePct")))
+                ),
+                "vaccinatedSharePct": _clean_json_num(
+                    se_epi.get("vaccinatedSharePct", epi.get("vaccinatedSharePct"))
+                ),
+                "heatIllnessIndex": _clean_json_num(se_epi.get("heatIllnessIndex", epi.get("heatIllnessIndex"))),
+                "coldIllnessIndex": _clean_json_num(se_epi.get("coldIllnessIndex", epi.get("coldIllnessIndex"))),
+                "temperatureIllnessIndex": _clean_json_num(
+                    se_epi.get("temperatureIllnessIndex", epi.get("temperatureIllnessIndex"))
+                ),
+                "hubLeadLagWeeks": _clean_json_num(se_epi.get("hubLeadLagWeeks")),
+                "topHubGu": (
+                    self._sanitize_oracle_text(se_epi.get("topHubGu"), 32) or None
+                    if isinstance(se_epi.get("topHubGu"), str)
+                    else None
+                ),
+                "topResidentialLagGu": (
+                    self._sanitize_oracle_text(se_epi.get("topResidentialLagGu"), 32) or None
+                    if isinstance(se_epi.get("topResidentialLagGu"), str)
+                    else None
+                ),
+                "estimated": True,
+            }
+        ce = st.get("climateEnergy")
+        if isinstance(ce, dict):
+            se_ce = ce.get("seoul") if isinstance(ce.get("seoul"), dict) else {}
+            na_ce = ce.get("nation") if isinstance(ce.get("nation"), dict) else (
+                ce.get("national") if isinstance(ce.get("national"), dict) else {}
+            )
+            gr_ce = ce.get("grid") if isinstance(ce.get("grid"), dict) else (
+                na_ce.get("grid") if isinstance(na_ce.get("grid"), dict) else {}
+            )
+            aq_ce = ce.get("airQuality") if isinstance(ce.get("airQuality"), dict) else {}
+
+            def _clean_ce_str(val: Any) -> str | None:
+                return (self._sanitize_oracle_text(val, 32) or None) if isinstance(val, str) else None
+
+            out["climateEnergy"] = {
+                "uhiMeanAnomalyC": _clean_json_num(se_ce.get("uhiMeanAnomalyC", se_ce.get("uhiAnomalyC", ce.get("uhiAnomalyC")))),
+                "uhiMaxAnomalyC": _clean_json_num(se_ce.get("uhiMaxAnomalyC")),
+                "pm25UgM3": _clean_json_num(se_ce.get("pm25UgM3", aq_ce.get("pm25UgM3", ce.get("pm25UgM3")))),
+                "nationPm25UgM3": _clean_json_num(na_ce.get("pm25UgM3")),
+                "outdoorActivityModifier": _clean_json_num(se_ce.get("outdoorActivityModifier", ce.get("outdoorActivityModifier"))),
+                "outdoorModerationPct": _clean_json_num(
+                    se_ce.get("outdoorModerationPct", aq_ce.get("outdoorModerationPct", ce.get("outdoorModerationPct")))
+                ),
+                "peakLoadGw": _clean_json_num(gr_ce.get("peakLoadGw", na_ce.get("peakLoadGw", ce.get("peakLoadGw")))),
+                "supplyCapacityGw": _clean_json_num(
+                    gr_ce.get("supplyCapacityGw", na_ce.get("supplyCapacityGw", ce.get("supplyCapacityGw")))
+                ),
+                "reserveMarginPct": _clean_json_num(
+                    gr_ce.get("reserveMarginPct", na_ce.get("reserveMarginPct", ce.get("reserveMarginPct")))
+                ),
+                "renewableSharePct": _clean_json_num(
+                    gr_ce.get("renewableSharePct", na_ce.get("renewableSharePct", ce.get("renewableSharePct")))
+                ),
+                "storageSharePct": _clean_json_num(
+                    gr_ce.get("storageSharePct", na_ce.get("storageSharePct", ce.get("storageSharePct")))
+                ),
+                "carbonIntensityGPerKwh": _clean_json_num(
+                    gr_ce.get("carbonIntensityGPerKwh", na_ce.get("carbonIntensityGPerKwh", ce.get("carbonIntensityGPerKwh")))
+                ),
+                "carbonIntensityIndex": _clean_json_num(
+                    gr_ce.get("carbonIntensityIndex", na_ce.get("carbonIntensityIndex", ce.get("carbonIntensityIndex")))
+                ),
+                "pm25BandKo": _clean_ce_str(
+                    se_ce.get("pm25BandKo", se_ce.get("pm25GradeKo", aq_ce.get("pm25BandKo", ce.get("pm25BandKo"))))
+                ),
+                "pm25BandEn": _clean_ce_str(
+                    se_ce.get("pm25BandEn", se_ce.get("pm25GradeEn", aq_ce.get("pm25BandEn", ce.get("pm25BandEn"))))
+                ),
+                "reserveStatusKo": _clean_ce_str(gr_ce.get("reserveStatusKo", gr_ce.get("kpxAlertStage"))),
+                "gridAlertLevel": _clean_ce_str(
+                    gr_ce.get("reserveStatus", gr_ce.get("alertLevel", gr_ce.get("gridAlertLevel", na_ce.get("gridAlertLevel", ce.get("gridAlertLevel")))))
+                ),
+                "hottestGu": _clean_ce_str(se_ce.get("hottestGu")),
+                "coolestGu": _clean_ce_str(se_ce.get("coolestGu")),
+                "worstPm25Gu": _clean_ce_str(se_ce.get("worstPm25Gu")),
+                "dustAlertActive": bool(se_ce.get("airQualityAlertActive", ce.get("airQualityAlertActive", False))),
+                "gridWarningActive": bool(gr_ce.get("warningActive", ce.get("warningActive", False))),
+                "gridAlertActive": bool(gr_ce.get("alertActive", ce.get("alertActive", False))),
+                "estimated": True,
+            }
+        hc = st.get("housingCredit")
+        if isinstance(hc, dict):
+            se_hc = hc.get("seoul") if isinstance(hc.get("seoul"), dict) else {}
+            na_hc = hc.get("nation") if isinstance(hc.get("nation"), dict) else (
+                hc.get("national") if isinstance(hc.get("national"), dict) else {}
+            )
+
+            def _clean_hc_str(val: Any) -> str | None:
+                return (self._sanitize_oracle_text(val, 32) or None) if isinstance(val, str) else None
+
+            out["housingCredit"] = {
+                "seoulJeonseIdx": _clean_json_num(se_hc.get("jeonseIdx")),
+                "seoulWolseIdx": _clean_json_num(se_hc.get("wolseIdx")),
+                "seoulDivergencePp": _clean_json_num(se_hc.get("divergencePp")),
+                "seoulConversionRatePct": _clean_json_num(se_hc.get("conversionRatePct")),
+                "seoulWolseSharePct": _clean_json_num(se_hc.get("wolseSharePct")),
+                "seoulDsrStressPct": _clean_json_num(se_hc.get("dsrStressPct")),
+                "seoulHighDsrSharePct": _clean_json_num(se_hc.get("highDsrSharePct")),
+                "seoulYouthRirPct": _clean_json_num(se_hc.get("youthRirPct")),
+                "seoulOneRoomWolseKrw": _clean_json_num(se_hc.get("oneRoomWolseKrw")),
+                "highestStressGu": _clean_hc_str(se_hc.get("highestStressGu")),
+                "nationJeonseIdx": _clean_json_num(na_hc.get("jeonseIdx")),
+                "nationWolseIdx": _clean_json_num(na_hc.get("wolseIdx")),
+                "nationConversionRatePct": _clean_json_num(na_hc.get("conversionRatePct")),
+                "nationWolseSharePct": _clean_json_num(na_hc.get("wolseSharePct")),
+                "nationDsrStressPct": _clean_json_num(na_hc.get("dsrStressPct")),
+                "nationYouthRirPct": _clean_json_num(na_hc.get("youthRirPct")),
+                "seoulNonCapitalRirGapPp": _clean_json_num(na_hc.get("seoulNonCapitalRirGapPp")),
+                "rateHikeStressActive": bool(se_hc.get("rateHikeStressActive", False)),
+                "estimated": True,
+            }
+        tl = st.get("transitLogistics")
+        if isinstance(tl, dict):
+            se_tl = tl.get("seoul") if isinstance(tl.get("seoul"), dict) else {}
+            pt_tl = tl.get("ports") if isinstance(tl.get("ports"), dict) else {}
+            rl_tl = tl.get("rail") if isinstance(tl.get("rail"), dict) else {}
+            sc_tl = tl.get("supplyChain") if isinstance(tl.get("supplyChain"), dict) else {}
+
+            def _clean_tl_str(val: Any) -> str | None:
+                return (self._sanitize_oracle_text(val, 32) or None) if isinstance(val, str) else None
+
+            out["transitLogistics"] = {
+                "peakSubwayCrowdingPct": _clean_json_num(se_tl.get("peakSubwayCrowdingPct")),
+                "busCrowdingPct": _clean_json_num(se_tl.get("busCrowdingPct")),
+                "transitDelayMin": _clean_json_num(se_tl.get("transitDelayMin")),
+                "crowdingLevel": _clean_tl_str(se_tl.get("crowdingLevel")),
+                "crowdingLevelKo": _clean_tl_str(se_tl.get("crowdingLevelKo")),
+                "mostCrowdedHub": _clean_tl_str(se_tl.get("mostCrowdedHub")),
+                "portThroughputIndex": _clean_json_num(pt_tl.get("throughputIndex")),
+                "portDwellDays": _clean_json_num(pt_tl.get("dwellDays")),
+                "ktxReliabilityPct": _clean_json_num(rl_tl.get("ktxReliabilityPct")),
+                "ktxDelayMin": _clean_json_num(rl_tl.get("ktxDelayMin")),
+                "resilienceIndex": _clean_json_num(sc_tl.get("resilienceIndex")),
+                "freightCostIndex": _clean_json_num(sc_tl.get("freightCostIndex")),
+                "backlogIndex": _clean_json_num(sc_tl.get("backlogIndex")),
+                "logisticsAlertLevel": _clean_tl_str(sc_tl.get("logisticsAlertLevel")),
+                "logisticsAlertLevelKo": _clean_tl_str(sc_tl.get("logisticsAlertLevelKo")),
+                "portDisruptionActive": bool(sc_tl.get("portDisruptionActive", False)),
+                "transitStrikeActive": bool(sc_tl.get("transitStrikeActive", False)),
+                "estimated": True,
+            }
+        return out
+
+    def _news_items(self, limit: int = 20) -> list[dict]:
+        raw = self.coupler.news
+        items: list = []
+        if isinstance(raw, dict) and isinstance(raw.get("items"), list):
+            items = raw["items"]
+        elif isinstance(raw, list):
+            items = raw
+        elif isinstance(self.coupler.macro_state, dict) and isinstance(self.coupler.macro_state.get("news"), list):
+            items = self.coupler.macro_state["news"]
+        n = max(1, min(_safe_int(limit, 20), 60))
+        return [x for x in items[:n] if isinstance(x, dict)]
+
+    def _audit_summary(self) -> dict | None:
+        rep = self.coupler.audit_report
+        if not isinstance(rep, dict):
+            return None
+        gaps = rep.get("gaps") if isinstance(rep.get("gaps"), list) else []
+        return {
+            "status": rep.get("status"),
+            "score": rep.get("score"),
+            "gapCount": len(gaps),
+            "topGap": gaps[0].get("id") if gaps and isinstance(gaps[0], dict) else None,
+            "evaluated_utc_ms": rep.get("evaluated_utc_ms"),
+        }
+
+    def _panel_summary(self) -> dict | None:
+        ps = self.coupler.panel_survey
+        if not isinstance(ps, dict) or not ps.get("sampleCount"):
+            return None
+        w = ps.get("weighted") if isinstance(ps.get("weighted"), dict) else {}
+        div = ps.get("diversity") if isinstance(ps.get("diversity"), dict) else {}
+        games = ps.get("behavioralGames") if isinstance(ps.get("behavioralGames"), dict) else {}
+        return {
+            "sampleCount": ps.get("sampleCount"),
+            "weighting": ps.get("weighting"),
+            "weightedLifeSat": w.get("meanLifeSat"),
+            "weightedLonelyRate": w.get("lonelyRate"),
+            "weightedStressRate": w.get("stressRate"),
+            "sdRatioVsRef": div.get("sdRatioVsRef"),
+            "modeCollapseRisk": div.get("modeCollapseRisk"),
+            "testRetestConsistency": div.get("testRetestConsistency"),
+            "dictatorShareMean": games.get("dictatorShareMean"),
+            "publicGoodsContribMean": games.get("publicGoodsContribMean"),
+            "estimated": True,
+        }
+
+    def _cognition_summary(self) -> dict | None:
+        raw = getattr(self.coupler, "cognition", None)
+        if not isinstance(raw, dict):
+            sent = getattr(self.coupler, "sentiment", None)
+            if isinstance(sent, dict) and isinstance(sent.get("cognition"), dict):
+                raw = sent.get("cognition")
+        if not isinstance(raw, dict):
+            return None
+        sc_f = _safe_finite_float(raw.get("sampleCount"))
+        if sc_f is None or sc_f <= 0:
+            return None
+
+        def _clean_map(val: Any) -> dict | None:
+            if not isinstance(val, dict):
+                return None
+            cleaned: dict[str, int | float | None] = {}
+            for k, v in val.items():
+                ck = self._sanitize_oracle_text(str(k), 48)
+                if ck:
+                    cleaned[ck] = _clean_json_num(v)
+            return cleaned
+
+        raw_trigger = raw.get("lastShockTrigger")
+        last_trigger = self._sanitize_oracle_text(raw_trigger, 48) if isinstance(raw_trigger, str) and raw_trigger.strip() else None
+        return {
+            "sampleCount": int(round(sc_f)),
+            "roles": _clean_map(raw.get("roles")),
+            "roleShares": _clean_map(raw.get("roleShares")),
+            "norms": _clean_map(raw.get("norms")),
+            "civicNorms": _clean_map(raw.get("civicNorms")),
+            "activeGoals": _clean_map(raw.get("activeGoals")),
+            "replanCountTotal": _clean_json_num(raw.get("replanCountTotal")),
+            "replannedMinds": _clean_json_num(raw.get("replannedMinds")),
+            "replanRate": _clean_json_num(raw.get("replanRate")),
+            "avgReplansPerMind": _clean_json_num(raw.get("avgReplansPerMind")),
+            "normSpreadCount": _clean_json_num(raw.get("normSpreadCount")),
+            "lastShockTrigger": last_trigger,
+            "estimated": True,
+        }
+
+    def _calibration_summary(self) -> dict:
+        snap = self.calibrator.snapshot()
+        return {
+            "auto_calibrate": self.auto_calibrate,
+            "cycles": snap.get("cycles", 0),
+            "base_gain_k": snap.get("base_gain_k"),
+            "latest": snap.get("latest"),
+            "estimated": True,
+        }
+
+    def _run_audit_sync(self) -> dict:
+        """Run RealityAuditor on the simulation thread (self.pool) so reading engine arrays never races."""
+        snap = self._build_world_snapshot()
+        with self.coupler._lock:
+            m_state = self.coupler.macro_state
+            c_sent = self.coupler.sentiment
+            p_surv = self.coupler.panel_survey
+        report = self.auditor.evaluate(
+            snap,
+            macro_state=m_state,
+            sentiment=c_sent,
+            panel_survey=p_surv,
+            engine=self.hub.engine,
+            regions_obj=self.hub.regions,
+        )
+        with self.coupler._lock:
+            self.coupler.audit_report = report
+        self._last_audit_mono = time.monotonic()
+        return report
+
     def _extra_stats(self) -> dict:
         t = sorted(self.tick_ms[-600:])
         out = {
@@ -1031,6 +2018,8 @@ class BackboneServer:
                 "restored_from_utc_ms": self._ckpt_restored_from,
             },
             "minds": self._minds_info(),
+            "macro": self.coupler.status(),
+            "calibration": self._calibration_summary(),
             "oracle": self._oracle_info(),
             "websockets_pkg": self.websockets_pkg,
         }
@@ -1049,11 +2038,14 @@ class BackboneServer:
             "uptime_s": round(time.monotonic() - self.t_start, 3),
             "websockets_pkg": self.websockets_pkg,
             "auth": bool(self.token),
+            "macro_connected": bool(self.macro_client and self.macro_client.connected),
+            "audit_status": (self.coupler.audit_report or {}).get("status") if isinstance(self.coupler.audit_report, dict) else None,
+            "calibration_cycles": int(self.coupler.calibration_cycles),
         }
 
     def _build_world_snapshot(self) -> dict:
         gt = self.hub.clock.from_game_seconds(self.sim["game_s"])
-        return {
+        out = {
             "clock": {
                 "utc_ms": round(self.hub.clock.utc_ms(gt.game_s), 1),
                 "game_s": round(float(gt.game_s), 3),
@@ -1069,16 +2061,58 @@ class BackboneServer:
             "activities": dict(self._activities),
             "hot_tiles": self.hot[:32],
             "minds_connected": bool(self.minds_proxy and self.minds_proxy.connected),
+            "macro_connected": bool(self.macro_client and self.macro_client.connected),
             "mode": self.mode,
             "profile": self.profile,
             "estimated": True,
             "disclaimer": WORLD_DISCLAIMER,
         }
+        msum = self._macro_summary()
+        if msum is not None:
+            out["macro_summary"] = msum
+        sent = self.coupler.sentiment
+        if isinstance(sent, dict):
+            sc_clean = _clean_json_num(sent.get("sampleCount", 0))
+            sent_out = {
+                "sampleCount": sc_clean if sc_clean is not None else 0,
+                "meanMood": _clean_json_num(sent.get("meanMood")),
+                "lonelyRate": _clean_json_num(sent.get("lonelyRate")),
+                "stressRate": _clean_json_num(sent.get("stressRate")),
+                "estimated": True,
+            }
+            contacts = sent.get("contacts")
+            if isinstance(contacts, dict):
+                raw_bl = contacts.get("byLayer")
+                clean_bl = (
+                    {str(k): _clean_json_num(v) for k, v in raw_bl.items()}
+                    if isinstance(raw_bl, dict)
+                    else None
+                )
+                sent_out["contacts"] = {
+                    "totalPerDay": _clean_json_num(contacts.get("totalPerDay")),
+                    "byLayer": clean_bl,
+                    "tvdVsTargetShares": _clean_json_num(contacts.get("tvdVsTargetShares")),
+                    "estimated": True,
+                }
+            out["sentiment"] = sent_out
+        psum = self._panel_summary()
+        if psum is not None:
+            out["panel_summary"] = psum
+        csum = self._cognition_summary()
+        if csum is not None:
+            out["cognition_summary"] = csum
+        top_news = self._news_items(3)
+        if top_news:
+            out["top_news"] = top_news
+        asum = self._audit_summary()
+        if asum is not None:
+            out["audit_summary"] = asum
+        return out
 
-    # -------------------------------------------------------------------------- commands, ask, chat
+    # -------------------------------------------------------------------------- commands, ask, chat, macro, audit, calibration
     def _command(self, req: dict):
         if "hot" in req:
-            n = max(1, min(int(req["hot"]), len(self.hot) or 1))
+            n = max(1, min(_safe_int(req["hot"], 10), len(self.hot) or 1))
             out = {"hot": self.hot[:n]}
             if "rid" in req:
                 out["rid"] = req["rid"]
@@ -1088,12 +2122,628 @@ class BackboneServer:
             if "rid" in req:
                 out["rid"] = req["rid"]
             return out
+        if "macro" in req:
+            if not self.macro_url:
+                payload = {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+            elif self.coupler.macro_state is None:
+                payload = {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+            else:
+                payload = {
+                    "ok": True,
+                    "available": True,
+                    "state": self.coupler.macro_state,
+                    "directives": self.coupler.directives,
+                    "news": self._news_items(20),
+                    "sentiment": self.coupler.sentiment,
+                    "status": self.coupler.status(),
+                    "estimated": True,
+                }
+            out = {"macro": payload}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "social_problems" in req:
+            if not self.macro_url:
+                sp_payload = {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+            elif not isinstance(self.coupler.macro_state, dict) or not isinstance(self.coupler.macro_state.get("socialProblems"), dict):
+                sp_payload = {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+            else:
+                sp_payload = dict(self.coupler.macro_state["socialProblems"])
+                sp_payload["ok"] = True
+                sp_payload["available"] = True
+                sp_payload["estimated"] = True
+            out = {"social_problems": sp_payload}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "epidemiology" in req:
+            if not self.macro_url:
+                epi_payload = {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+            elif not isinstance(self.coupler.macro_state, dict) or not isinstance(self.coupler.macro_state.get("epidemiology"), dict):
+                epi_payload = {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+            else:
+                epi_payload = _sanitize_json_numbers(dict(self.coupler.macro_state["epidemiology"]))
+                epi_payload["ok"] = True
+                epi_payload["available"] = True
+                epi_payload["estimated"] = True
+            out = {"epidemiology": epi_payload}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "climate_energy" in req:
+            if not self.macro_url:
+                ce_payload = {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+            elif not isinstance(self.coupler.macro_state, dict) or not isinstance(self.coupler.macro_state.get("climateEnergy"), dict):
+                ce_payload = {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+            else:
+                ce_payload = _sanitize_json_numbers(dict(self.coupler.macro_state["climateEnergy"]), scrub_banned_punct=True)
+                ce_payload["ok"] = True
+                ce_payload["available"] = True
+                ce_payload["estimated"] = True
+            out = {"climate_energy": ce_payload}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "housing_credit" in req:
+            if not self.macro_url:
+                hc_payload = {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+            elif not isinstance(self.coupler.macro_state, dict) or not isinstance(self.coupler.macro_state.get("housingCredit"), dict):
+                hc_payload = {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+            else:
+                hc_payload = _sanitize_json_numbers(dict(self.coupler.macro_state["housingCredit"]), scrub_banned_punct=True)
+                hc_payload["ok"] = True
+                hc_payload["available"] = True
+                hc_payload["estimated"] = True
+            out = {"housing_credit": hc_payload}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "transit_logistics" in req:
+            if not self.macro_url:
+                tl_payload = {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+            elif not isinstance(self.coupler.macro_state, dict) or not isinstance(self.coupler.macro_state.get("transitLogistics"), dict):
+                tl_payload = {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+            else:
+                tl_payload = _sanitize_json_numbers(dict(self.coupler.macro_state["transitLogistics"]), scrub_banned_punct=True)
+                tl_payload["ok"] = True
+                tl_payload["available"] = True
+                tl_payload["estimated"] = True
+            out = {"transit_logistics": tl_payload}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "news" in req:
+            limit = _safe_int(req.get("limit", 20), 20)
+            items = self._news_items(limit)
+            out = {"news": {"ok": True, "count": len(items), "items": items, "estimated": True}}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "audit" in req:
+            rep = self.coupler.audit_report
+            if rep is None:
+                rep = self.auditor.evaluate(
+                    self._build_world_snapshot(),
+                    macro_state=self.coupler.macro_state,
+                    sentiment=self.coupler.sentiment,
+                    panel_survey=self.coupler.panel_survey,
+                )
+            out = {"audit": rep}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "calibration" in req:
+            out = {"calibration": self._get_calibration_payload()}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
         return None
 
+    def _get_calibration_payload(self) -> dict:
+        snap = self.calibrator.snapshot()
+        snap["auto_calibrate"] = self.auto_calibrate
+        snap["coupler_cycles"] = int(self.coupler.calibration_cycles)
+        snap["last_result"] = self.coupler.calibration_result
+        return snap
+
+    async def _calibrate(self, payload: dict) -> dict:
+        force = bool(payload.get("force", False)) if isinstance(payload, dict) else False
+        loop = asyncio.get_running_loop()
+        audit_before = await loop.run_in_executor(self.pool, self._run_audit_sync)
+        snap = self._build_world_snapshot()
+        res = await loop.run_in_executor(
+            self.http_pool,
+            lambda: self.coupler.run_calibration(snap, audit_report=audit_before, force=force),
+        )
+        audit_after = await loop.run_in_executor(self.pool, self._run_audit_sync)
+        if isinstance(res, dict):
+            res["audit_after"] = {
+                "status": audit_after.get("status"),
+                "score": audit_after.get("score"),
+                "gapCount": len(audit_after.get("gaps") or []),
+            }
+            res["ledger"] = self.calibrator.snapshot()
+            res["estimated"] = True
+        return res
+
+    async def _reload_calibration_anchors(self, payload: dict) -> tuple[int, dict]:
+        """Reload measured Korean public-statistics anchors atomically across calibrator, auditor, and macro-service."""
+        loop = asyncio.get_running_loop()
+        fwd_body = {
+            "force": bool(payload.get("force", False)) if isinstance(payload, dict) else False,
+            "allowLargeJump": bool(payload.get("allowLargeJump", False)) if isinstance(payload, dict) else False,
+        }
+
+        def _stage_local():
+            cal_path, _ = self.calibrator._resolve_primary_anchors_path()
+            aud_path, _ = self.auditor._resolve_primary_anchors_path()
+            if not cal_path.is_file():
+                err = "anchors file not found"
+                cal_fail = {
+                    "ok": False,
+                    "reloaded": False,
+                    "error": err,
+                    "updated_at": self.calibrator.anchors_updated_at,
+                    "reload_count": int(self.calibrator._reload_count),
+                }
+                aud_fail = {
+                    "ok": False,
+                    "reloaded": False,
+                    "skipped": True,
+                    "error": err,
+                    "updated_at": self.auditor.anchors_updated_at,
+                    "reload_count": int(self.auditor._reload_count),
+                }
+                return None, None, cal_fail, aud_fail
+            try:
+                raw_text = cal_path.read_text(encoding="utf-8")
+            except Exception:
+                err = "failed to read anchors file"
+                cal_fail = {
+                    "ok": False,
+                    "reloaded": False,
+                    "error": err,
+                    "updated_at": self.calibrator.anchors_updated_at,
+                    "reload_count": int(self.calibrator._reload_count),
+                }
+                aud_fail = {
+                    "ok": False,
+                    "reloaded": False,
+                    "skipped": True,
+                    "error": err,
+                    "updated_at": self.auditor.anchors_updated_at,
+                    "reload_count": int(self.auditor._reload_count),
+                }
+                return None, None, cal_fail, aud_fail
+
+            cal_state, cal_err = self.calibrator.stage_reload_anchors(raw_text=raw_text)
+            if cal_state is None:
+                aud_skip = {
+                    "ok": False,
+                    "reloaded": False,
+                    "skipped": True,
+                    "error": (cal_err or {}).get("error") or "invalid_anchors",
+                }
+                return None, None, cal_err, aud_skip
+
+            aud_raw = raw_text if aud_path == cal_path else None
+            aud_state, aud_err = self.auditor.stage_reload_references(raw_text=aud_raw)
+            if aud_state is None:
+                cal_abort = {
+                    "ok": False,
+                    "reloaded": False,
+                    "aborted": True,
+                    "error": (aud_err or {}).get("error") or "invalid_anchors",
+                }
+                return None, None, cal_abort, aud_err
+
+            return cal_state, aud_state, None, None
+
+        cal_state, aud_state, cal_err, aud_err = await loop.run_in_executor(self.pool, _stage_local)
+        if cal_state is None or aud_state is None:
+            return 400, {
+                "ok": False,
+                "reloaded": False,
+                "degraded": False,
+                "calibrator": cal_err,
+                "auditor": aud_err,
+                "macro": {
+                    "configured": bool(self.macro_client),
+                    "forwarded": False,
+                    "ok": False,
+                },
+                "error": (
+                    (cal_err or {}).get("error")
+                    or (aud_err or {}).get("error")
+                    or "anchor_reload_failed"
+                ),
+            }
+
+        degraded = False
+        if self.macro_client is None:
+            macro_info: dict[str, Any] = {
+                "configured": False,
+                "forwarded": False,
+                "ok": False,
+                "skipped": True,
+                "reason": "macro_not_configured",
+            }
+        else:
+            status, macro_res, macro_err = await loop.run_in_executor(
+                self.http_pool,
+                lambda: self.macro_client.post_anchors_reload_detailed(fwd_body),
+            )
+            online_rejected = (status == 400) or (
+                status == 200 and isinstance(macro_res, dict) and not macro_res.get("ok")
+            )
+            if online_rejected:
+                err_detail = (
+                    (str(macro_res.get("error")).strip() if isinstance(macro_res, dict) and macro_res.get("error") else "")
+                    or macro_err
+                    or "macro_rejected_anchors"
+                )
+                macro_info = {
+                    "configured": True,
+                    "forwarded": True,
+                    "ok": False,
+                    "status": status,
+                    "error": err_detail,
+                }
+                if isinstance(macro_res, dict):
+                    macro_info["result"] = macro_res
+                return 400, {
+                    "ok": False,
+                    "reloaded": False,
+                    "degraded": False,
+                    "calibrator": {
+                        "ok": False,
+                        "reloaded": False,
+                        "aborted": True,
+                        "error": err_detail,
+                    },
+                    "auditor": {
+                        "ok": False,
+                        "reloaded": False,
+                        "aborted": True,
+                        "error": err_detail,
+                    },
+                    "macro": macro_info,
+                    "error": err_detail,
+                }
+            if status == 200 and isinstance(macro_res, dict) and macro_res.get("ok"):
+                macro_info = {
+                    "configured": True,
+                    "forwarded": True,
+                    "ok": True,
+                    "status": 200,
+                    "result": macro_res,
+                }
+            else:
+                degraded = True
+                err_detail = macro_err or self.macro_client.last_error or "macro_unavailable"
+                macro_info = {
+                    "configured": True,
+                    "forwarded": True,
+                    "ok": False,
+                    "error": err_detail,
+                }
+                if status is not None:
+                    macro_info["status"] = status
+
+        def _commit_local_and_audit():
+            cal_res = self.calibrator.commit_staged_anchors(cal_state)
+            aud_res = self.auditor.commit_staged_references(aud_state)
+            audit_after = self._run_audit_sync()
+            return cal_res, aud_res, audit_after
+
+        cal_res, aud_res, audit_after = await loop.run_in_executor(self.pool, _commit_local_and_audit)
+        return 200, {
+            "ok": True,
+            "reloaded": True,
+            "degraded": degraded,
+            "calibrator": cal_res,
+            "auditor": aud_res,
+            "macro": macro_info,
+            "anchors_measured": cal_res.get("anchors_measured"),
+            "audit_summary": {
+                "status": audit_after.get("status"),
+                "score": audit_after.get("score"),
+                "gapCount": len(audit_after.get("gaps") or []),
+                "estimated": True,
+            },
+        }
+
+    async def _get_panel_payload(self) -> tuple[int, dict]:
+        if not self.minds_url or self.mind_social_client is None:
+            return 503, {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}
+        if self.coupler.panel_survey is None:
+            loop = asyncio.get_running_loop()
+            await loop.run_in_executor(self.http_pool, lambda: self.coupler.run_panel_survey({}))
+        if self.coupler.panel_survey is None:
+            return 503, {"ok": False, "available": False, "error": "minds_unavailable", "estimated": True}
+        return 200, dict(self.coupler.panel_survey)
+
+    async def _panel(self, payload: dict) -> dict:
+        if not self.minds_url or self.mind_social_client is None:
+            return {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}
+        opts = payload if isinstance(payload, dict) else {}
+        loop = asyncio.get_running_loop()
+        res = await loop.run_in_executor(self.http_pool, lambda: self.coupler.run_panel_survey(opts))
+        if not res.get("ok"):
+            return {"ok": False, "available": False, "error": res.get("error", "minds_unavailable"), "estimated": True}
+        panel = res.get("panel_survey") or res.get("panel") or {}
+        if isinstance(panel, dict):
+            out = dict(panel)
+            out.setdefault("ok", True)
+            out["available"] = True
+            return out
+        return {"ok": True, "available": True, "panel_survey": panel, "estimated": True}
+
+    async def _get_grounding_payload(self, mid: str) -> tuple[int, dict]:
+        if not mid or any(ch in mid for ch in ("\u2013", "\u2014", "\u00b7")):
+            return 400, {"ok": False, "error": "bad_request", "estimated": True}
+        if not self.minds_url or self.mind_social_client is None:
+            return 503, {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}
+        loop = asyncio.get_running_loop()
+        res = await loop.run_in_executor(self.http_pool, lambda: self.mind_social_client.get_grounding(mid))
+        if not isinstance(res, dict):
+            return 503, {"ok": False, "available": False, "error": "minds_unavailable", "estimated": True}
+        return 200, res
+
+    async def _get_reflections_payload(self, mid: str) -> tuple[int, dict]:
+        if not mid or any(ch in mid for ch in ("\u2013", "\u2014", "\u00b7")):
+            return 400, {"ok": False, "error": "bad_request", "estimated": True}
+        if not self.minds_url or self.mind_social_client is None:
+            return 503, {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}
+        loop = asyncio.get_running_loop()
+        res = await loop.run_in_executor(self.http_pool, lambda: self.mind_social_client.get_reflections(mid))
+        if not isinstance(res, dict):
+            return 503, {"ok": False, "available": False, "error": "minds_unavailable", "estimated": True}
+        return 200, res
+
+    async def _get_cognition_payload(self, mid: str | None = None) -> tuple[int, dict]:
+        if mid is not None:
+            if not isinstance(mid, str):
+                return 400, {"ok": False, "error": "bad_request", "estimated": True}
+            mid = mid.strip()
+            if not mid or any(ch in mid for ch in ("\u2013", "\u2014", "\u00b7")):
+                return 400, {"ok": False, "error": "bad_request", "estimated": True}
+        if not self.minds_url or self.mind_social_client is None:
+            return 503, {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}
+        loop = asyncio.get_running_loop()
+        res = await loop.run_in_executor(self.http_pool, lambda: self.mind_social_client.get_cognition(mid))
+        if not isinstance(res, dict):
+            return 503, {"ok": False, "available": False, "error": "minds_unavailable", "estimated": True}
+        if mid is None and hasattr(self, "coupler") and self.coupler is not None:
+            with self.coupler._lock:
+                self.coupler.cognition = res
+        return 200, res
+
+    async def _experiment(self, payload: dict) -> tuple[int, dict]:
+        err = _validate_experiment_payload(payload)
+        if err is not None:
+            return 400, {
+                "ok": False,
+                "available": bool(self.macro_client),
+                "error": "bad_request",
+                "detail": err,
+                "estimated": True,
+            }
+        if not self.macro_url or self.macro_client is None:
+            return 503, {
+                "ok": False,
+                "available": False,
+                "error": "macro_not_configured",
+                "estimated": True,
+            }
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(self.http_pool, lambda: self.coupler.run_experiment(payload))
+
+    async def _experiment_ws(self, payload: dict) -> dict:
+        _code, res = await self._experiment(payload)
+        return res
+
+    async def _get_social_problems_payload(self) -> tuple[int, dict]:
+        if not self.macro_url or self.macro_client is None:
+            return 503, {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+        sp = None
+        if isinstance(self.coupler.macro_state, dict) and isinstance(self.coupler.macro_state.get("socialProblems"), dict):
+            sp = self.coupler.macro_state.get("socialProblems")
+        if sp is None:
+            loop = asyncio.get_running_loop()
+            sp = await loop.run_in_executor(self.http_pool, self.macro_client.get_social_problems)
+        if not isinstance(sp, dict):
+            return 503, {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+        out = dict(sp)
+        out["ok"] = True
+        out["available"] = True
+        out["estimated"] = True
+        return 200, out
+
+    async def _get_epidemiology_payload(self) -> tuple[int, dict]:
+        if not self.macro_url or self.macro_client is None:
+            return 503, {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+        epi = None
+        if isinstance(self.coupler.macro_state, dict) and isinstance(self.coupler.macro_state.get("epidemiology"), dict):
+            epi = self.coupler.macro_state.get("epidemiology")
+        if epi is None:
+            loop = asyncio.get_running_loop()
+            epi = await loop.run_in_executor(self.http_pool, self.macro_client.get_epidemiology)
+        if not isinstance(epi, dict):
+            return 503, {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+        out = _sanitize_json_numbers(dict(epi))
+        out["ok"] = True
+        out["available"] = True
+        out["estimated"] = True
+        return 200, out
+
+    async def _get_climate_energy_payload(self) -> tuple[int, dict]:
+        if not self.macro_url or self.macro_client is None:
+            return 503, {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+        ce = None
+        if isinstance(self.coupler.macro_state, dict) and isinstance(self.coupler.macro_state.get("climateEnergy"), dict):
+            ce = self.coupler.macro_state.get("climateEnergy")
+        if ce is None:
+            loop = asyncio.get_running_loop()
+            ce = await loop.run_in_executor(self.http_pool, self.macro_client.get_climate_energy)
+        if not isinstance(ce, dict):
+            return 503, {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+        out = _sanitize_json_numbers(dict(ce), scrub_banned_punct=True)
+        out["ok"] = True
+        out["available"] = True
+        out["estimated"] = True
+        return 200, out
+
+    async def _get_housing_credit_payload(self) -> tuple[int, dict]:
+        if not self.macro_url or self.macro_client is None:
+            return 503, {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+        hc = None
+        if isinstance(self.coupler.macro_state, dict) and isinstance(self.coupler.macro_state.get("housingCredit"), dict):
+            hc = self.coupler.macro_state.get("housingCredit")
+        if hc is None:
+            loop = asyncio.get_running_loop()
+            hc = await loop.run_in_executor(self.http_pool, self.macro_client.get_housing_credit)
+        if not isinstance(hc, dict):
+            return 503, {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+        out = _sanitize_json_numbers(dict(hc), scrub_banned_punct=True)
+        out["ok"] = True
+        out["available"] = True
+        out["estimated"] = True
+        return 200, out
+
+    async def _get_transit_logistics_payload(self) -> tuple[int, dict]:
+        if not self.macro_url or self.macro_client is None:
+            return 503, {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+        tl = None
+        if isinstance(self.coupler.macro_state, dict) and isinstance(self.coupler.macro_state.get("transitLogistics"), dict):
+            tl = self.coupler.macro_state.get("transitLogistics")
+        if tl is None:
+            loop = asyncio.get_running_loop()
+            tl = await loop.run_in_executor(self.http_pool, self.macro_client.get_transit_logistics)
+        if not isinstance(tl, dict):
+            return 503, {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
+        out = _sanitize_json_numbers(dict(tl), scrub_banned_punct=True)
+        out["ok"] = True
+        out["available"] = True
+        out["estimated"] = True
+        return 200, out
+
+    async def _policy_advise(self, payload: dict) -> tuple[int, dict]:
+        err = _validate_policy_advise_payload(payload)
+        if err is not None:
+            return 400, {
+                "ok": False,
+                "available": bool(self.macro_client),
+                "error": "bad_request",
+                "detail": err,
+                "estimated": True,
+            }
+        if not self.macro_url or self.macro_client is None:
+            return 503, {
+                "ok": False,
+                "available": False,
+                "error": "macro_not_configured",
+                "estimated": True,
+            }
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(self.http_pool, lambda: self.coupler.run_policy_advise(payload))
+
+    async def _policy_advise_ws(self, payload: dict) -> dict:
+        _code, res = await self._policy_advise(payload)
+        return res
+
+    async def _get_macro_payload(self) -> tuple[int, dict]:
+        if not self.macro_url or self.macro_client is None:
+            return 503, {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+        if self.coupler.macro_state is None:
+            loop = asyncio.get_running_loop()
+            snap = self._build_world_snapshot()
+            await loop.run_in_executor(
+                self.http_pool,
+                lambda: self.coupler.sync_step(snap, schedule=self.hub.engine.schedule, force=True),
+            )
+        if self.coupler.macro_state is None:
+            return 503, {
+                "ok": False,
+                "available": False,
+                "error": "macro_unavailable",
+                "status": self.coupler.status(),
+                "estimated": True,
+            }
+        return 200, {
+            "ok": True,
+            "available": True,
+            "state": self.coupler.macro_state,
+            "directives": self.coupler.directives,
+            "news": self._news_items(20),
+            "sentiment": self.coupler.sentiment,
+            "status": self.coupler.status(),
+            "estimated": True,
+            "disclaimer": WORLD_DISCLAIMER,
+        }
+
+    async def _get_audit_payload(self, refresh: bool = False) -> dict:
+        if refresh or self.coupler.audit_report is None:
+            loop = asyncio.get_running_loop()
+            return await loop.run_in_executor(self.pool, self._run_audit_sync)
+        return self.coupler.audit_report
+
+    async def _policy(self, payload: dict) -> dict:
+        if not self.macro_url or self.macro_client is None:
+            return {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+        if not isinstance(payload, dict) or not payload:
+            return {"ok": False, "available": True, "error": "bad_request", "estimated": True}
+        loop = asyncio.get_running_loop()
+        gt = self.hub.clock.from_game_seconds(self.sim["game_s"])
+        res = await loop.run_in_executor(
+            self.http_pool,
+            lambda: self.coupler.apply_policy(payload, schedule=self.hub.engine.schedule, default_day=int(gt.day)),
+        )
+        if not res.get("ok"):
+            return {"ok": False, "available": False, "error": res.get("error", "macro_unavailable"), "estimated": True}
+        res["available"] = True
+        res["estimated"] = True
+        return res
+
+    async def _shock(self, payload: dict) -> dict:
+        err = _validate_shock_payload(payload)
+        if err is not None:
+            return {
+                "ok": False,
+                "available": bool(self.macro_client),
+                "error": "bad_request",
+                "detail": err,
+                "estimated": True,
+            }
+        if not self.macro_url or self.macro_client is None:
+            return {"ok": False, "available": False, "error": "macro_not_configured", "estimated": True}
+        loop = asyncio.get_running_loop()
+        gt = self.hub.clock.from_game_seconds(self.sim["game_s"])
+        res = await loop.run_in_executor(
+            self.http_pool,
+            lambda: self.coupler.apply_shock(payload, schedule=self.hub.engine.schedule, default_day=int(gt.day)),
+        )
+        if not res.get("ok"):
+            if res.get("error") == "bad_request" or res.get("_http_status") == 400:
+                return {
+                    "ok": False,
+                    "available": True,
+                    "error": "bad_request",
+                    "detail": _scrub_validation_detail(str(res.get("detail") or res.get("error") or "bad_request")),
+                    "estimated": True,
+                }
+            return {"ok": False, "available": False, "error": res.get("error", "macro_unavailable"), "estimated": True}
+        res["available"] = True
+        res["estimated"] = True
+        return res
+
     async def _ask(self, req: dict) -> dict:
+        raw_agent = req.get("agent")
+        if isinstance(raw_agent, bool) or raw_agent is None or (isinstance(raw_agent, float) and not math.isfinite(raw_agent)):
+            return {"agent": None, "error": "bad id"}
         try:
-            i = int(req["agent"])
-        except (KeyError, TypeError, ValueError):
+            i = int(raw_agent)
+        except (KeyError, TypeError, ValueError, OverflowError):
             return {"agent": None, "error": "bad id"}
         loop = asyncio.get_running_loop()
         if self.bridge is not None:
@@ -1120,10 +2770,16 @@ class BackboneServer:
         valid_int_id = isinstance(raw_id, int) and not isinstance(raw_id, bool) and raw_id >= 0
         valid_str_id = isinstance(raw_id, str) and raw_id.strip() != ""
         if not (valid_int_id or valid_str_id) or not isinstance(text, str) or not text.strip():
+            safe_id = (
+                raw_id
+                if isinstance(raw_id, (str, int, bool))
+                or (isinstance(raw_id, float) and math.isfinite(raw_id))
+                else None
+            )
             return {
                 "ok": False,
                 "available": False,
-                "id": raw_id,
+                "id": safe_id,
                 "mind_id": None,
                 "reply": None,
                 "error": "bad_request",
@@ -1136,7 +2792,7 @@ class BackboneServer:
             mid = mind_id(agent_idx)
         else:
             s_id = raw_id.strip()
-            if s_id.isascii() and s_id.isdigit():
+            if s_id.isascii() and s_id.isdigit() and len(s_id) <= 18:
                 agent_idx = int(s_id)
                 mid = mind_id(agent_idx)
             else:
@@ -1257,7 +2913,7 @@ class BackboneServer:
         }
 
     def _build_context_snapshot(self) -> dict:
-        return {
+        out = {
             "ok": True,
             "world": self._build_world_snapshot(),
             "repo_context": self._repo_context,
@@ -1265,45 +2921,383 @@ class BackboneServer:
             "estimated": True,
             "disclaimer": WORLD_DISCLAIMER,
         }
+        msum = self._macro_summary()
+        if msum is not None:
+            st = self.coupler.macro_state or {}
+            out["macro"] = {
+                "summary": msum,
+                "policies": st.get("policies"),
+                "opinion": st.get("opinion"),
+                "active_shocks": st.get("shocks") or [],
+            }
+        news = self._news_items(10)
+        if news:
+            out["news"] = news
+        if isinstance(self.coupler.audit_report, dict):
+            out["audit"] = self.coupler.audit_report
+        psum = self._panel_summary()
+        if psum is not None:
+            out["panel"] = psum
+        cog_sum = self._cognition_summary()
+        if cog_sum is not None:
+            out["cognition"] = cog_sum
+        out["calibration"] = self._calibration_summary()
+        return out
 
     def _oracle_local_reply(self, prompt: str, scope: str, world: dict) -> str:
-        rc = self._repo_context or {}
-        ki = rc.get("koreaIssues") or {}
-        ext = (ki.get("extinctionAndAging") or {}).get("measured") or {}
-        seoul = (ki.get("seoulCityStructure") or {}).get("measured") or {}
-        twin = (rc.get("digitalTwin") or {}).get("measured") or {}
-        acts = world.get("activities") or {}
-        act_str = ", ".join(f"{k}={v}" for k, v in acts.items())
-        clk = world.get("clock") or {}
+        w = world if isinstance(world, dict) else {}
+        rc = self._repo_context if isinstance(self._repo_context, dict) else {}
+        ki = rc.get("koreaIssues") if isinstance(rc.get("koreaIssues"), dict) else {}
+        ext_sec = ki.get("extinctionAndAging") if isinstance(ki.get("extinctionAndAging"), dict) else {}
+        ext = ext_sec.get("measured") if isinstance(ext_sec.get("measured"), dict) else {}
+        seoul_sec = ki.get("seoulCityStructure") if isinstance(ki.get("seoulCityStructure"), dict) else {}
+        seoul = seoul_sec.get("measured") if isinstance(seoul_sec.get("measured"), dict) else {}
+        twin_sec = rc.get("digitalTwin") if isinstance(rc.get("digitalTwin"), dict) else {}
+        twin = twin_sec.get("measured") if isinstance(twin_sec.get("measured"), dict) else {}
+        acts = w.get("activities") if isinstance(w.get("activities"), dict) else {}
+        act_str = ", ".join(f"{str(k)[:32]}={_fmt_oracle_num(v, default='0')}" for k, v in acts.items())
+        clk = w.get("clock") if isinstance(w.get("clock"), dict) else {}
         lines = [
             f"[RTX 5080 백본 진단, 관점: {scope}]",
-            f"실시간 시뮬레이션 [모형 추정]: 에이전트 {world.get('agents', 0):,}명 (축척 {world.get('agent_scale', 1.0):.1f}), "
-            f"게임 시각 {clk.get('hour', 0):.1f}시, 활동 분포({act_str}).",
+            f"실시간 시뮬레이션 [모형 추정]: 에이전트 {_fmt_oracle_num(w.get('agents'), default='0', comma=True)}명 "
+            f"(축척 {_fmt_oracle_num(w.get('agent_scale'), default='1.0', digits=1)}), "
+            f"게임 시각 {_fmt_oracle_num(clk.get('hour'), default='0.0', digits=1)}시, 활동 분포({act_str}).",
         ]
+        msum = w.get("macro_summary")
+        if isinstance(msum, dict):
+            s_m = msum.get("seoul") if isinstance(msum.get("seoul"), dict) else {}
+            n_m = msum.get("nation") if isinstance(msum.get("nation"), dict) else {}
+            lines.append(
+                f"실시간 도시, 국가 거시 지표 [모형 추정, {_fmt_oracle_num(msum.get('week'), default='0')}주차]: "
+                f"서울 물가 {_fmt_oracle_num(s_m.get('cpiYoY'))}%, 실업률 {_fmt_oracle_num(s_m.get('unemployment'))}%, "
+                f"만족도 {_fmt_oracle_num(s_m.get('sat'))}점, "
+                f"전국 물가 {_fmt_oracle_num(n_m.get('cpiYoY'))}%, 실업률 {_fmt_oracle_num(n_m.get('unemployment'))}%, "
+                f"기준금리 {_fmt_oracle_num(n_m.get('rate'))}%, "
+                f"진행 중 충격 {_fmt_oracle_num(msum.get('activeShocks'), default='0')}건."
+            )
+            d_m = msum.get("demography")
+            if isinstance(d_m, dict):
+                lines.append(
+                    f"실시간 지역 인구 및 228개 시군구 소멸위험 [모형 추정]: "
+                    f"전국 합계출산율 {_fmt_oracle_num(d_m.get('nationalTfr'))}, 서울 {_fmt_oracle_num(d_m.get('seoulTfr'))}, "
+                    f"65세 이상 비중 {_fmt_oracle_num(d_m.get('age65SharePct'))}%, "
+                    f"청년 정착 지수 {_fmt_oracle_num(d_m.get('youthRetentionIndex'))}, "
+                    f"소멸위험 시군구 {_fmt_oracle_num(d_m.get('extinctionRiskUnits'))}/{_fmt_oracle_num(d_m.get('units'), default='228')}곳"
+                    f"(고위험 {_fmt_oracle_num(d_m.get('highRiskUnits'))}곳, 평균 위험지수 {_fmt_oracle_num(d_m.get('meanRiskIndex'))})."
+                )
+            sp_m = msum.get("socialProblems")
+            if isinstance(sp_m, dict):
+                lines.append(
+                    f"서울 7대 사회문제 [모형 추정]: 사회취약지수 {_fmt_oracle_num(sp_m.get('vulnerabilityIndex'))}/100, "
+                    f"119 심정지 생존율 {_fmt_oracle_num(sp_m.get('emsSurvivalPct'))}% (평균 도착 {_fmt_oracle_num(sp_m.get('emsArrivalMin'))}분), "
+                    f"독거노인 설문환산 고립률 {_fmt_oracle_num(sp_m.get('isoSurveyEqRate'), default='0.0', digits=1, scale=100.0)}%, "
+                    f"무더위쉼터 사각 {_fmt_oracle_num(sp_m.get('heatUncovered'), default='0', comma=True)}명, "
+                    f"평균 통근 {_fmt_oracle_num(sp_m.get('commuteMeanMin'))}분, "
+                    f"야간 침수 취약 {_fmt_oracle_num(sp_m.get('floodWeakFar'), default='0', comma=True)}명."
+                )
+            epi_m = msum.get("epidemiology")
+            if isinstance(epi_m, dict):
+                lines.append(
+                    f"공중보건, 역학 [모형 추정]: 서울 유효재생산지수 R_eff {_fmt_oracle_num(epi_m.get('rEff'))}, "
+                    f"외래 1,000명당 독감의사환자 {_fmt_oracle_num(epi_m.get('iliPer1000'))}명"
+                    f"(KDCA 2024-2025 실측 유행기준 {_fmt_oracle_num(epi_m.get('epidemicThresholdPer1000'), default='8.6')}명), "
+                    f"응급실 병상 가동률 {_fmt_oracle_num(epi_m.get('erSurgeUtilizationPct'))}%, "
+                    f"결근 및 결석률 {_fmt_oracle_num(epi_m.get('absenteeismSharePct'))}%, "
+                    f"예방접종률 {_fmt_oracle_num(epi_m.get('vaccinatedSharePct'))}%, "
+                    f"온열 및 한랭질환 부담지수 {_fmt_oracle_num(epi_m.get('temperatureIllnessIndex'))}/100."
+                )
+            ce_m = msum.get("climateEnergy")
+            if isinstance(ce_m, dict):
+                band_ko = (
+                    self._sanitize_oracle_text(ce_m.get("pm25BandKo"), 24)
+                    if isinstance(ce_m.get("pm25BandKo"), str)
+                    else "-"
+                ) or "-"
+                grid_st = (
+                    self._sanitize_oracle_text(ce_m.get("reserveStatusKo") or ce_m.get("gridAlertLevel"), 24)
+                    if isinstance(ce_m.get("reserveStatusKo") or ce_m.get("gridAlertLevel"), str)
+                    else "-"
+                ) or "-"
+                lines.append(
+                    f"기후, 대기질, 전력망 [모형 추정]: 서울 도시열섬 평균 편차 {_fmt_oracle_num(ce_m.get('uhiMeanAnomalyC'))}C, "
+                    f"초미세먼지 PM2.5 {_fmt_oracle_num(ce_m.get('pm25UgM3'))} ug/m3(환경부 등급 {band_ko}), "
+                    f"전국 최대전력 {_fmt_oracle_num(ce_m.get('peakLoadGw'))} GW, "
+                    f"전력예비율 {_fmt_oracle_num(ce_m.get('reserveMarginPct'))}%(상태 {grid_st}), "
+                    f"재생에너지 비중 {_fmt_oracle_num(ce_m.get('renewableSharePct'))}%, "
+                    f"탄소집약도 {_fmt_oracle_num(ce_m.get('carbonIntensityGPerKwh'))} gCO2/kWh."
+                )
+            hc_m = msum.get("housingCredit")
+            if isinstance(hc_m, dict):
+                stress_gu = (
+                    self._sanitize_oracle_text(hc_m.get("highestStressGu"), 24)
+                    if isinstance(hc_m.get("highestStressGu"), str)
+                    else "-"
+                ) or "-"
+                lines.append(
+                    f"주거, 가계부채 [모형 추정]: 서울 전세지수 {_fmt_oracle_num(hc_m.get('seoulJeonseIdx'), digits=3)}, "
+                    f"월세지수 {_fmt_oracle_num(hc_m.get('seoulWolseIdx'), digits=3)}, "
+                    f"전월세전환율 {_fmt_oracle_num(hc_m.get('seoulConversionRatePct'))}%, "
+                    f"월세화 비중 {_fmt_oracle_num(hc_m.get('seoulWolseSharePct'))}%, "
+                    f"가계 DSR {_fmt_oracle_num(hc_m.get('seoulDsrStressPct'))}%(고DSR 취약 비중 {_fmt_oracle_num(hc_m.get('seoulHighDsrSharePct'))}%), "
+                    f"청년 RIR {_fmt_oracle_num(hc_m.get('seoulYouthRirPct'))}%(최고 부담 구 {stress_gu})."
+                )
+            tl_m = msum.get("transitLogistics")
+            if isinstance(tl_m, dict):
+                hub_ko = (
+                    self._sanitize_oracle_text(tl_m.get("mostCrowdedHub"), 24)
+                    if isinstance(tl_m.get("mostCrowdedHub"), str)
+                    else "-"
+                ) or "-"
+                alert_ko = (
+                    self._sanitize_oracle_text(tl_m.get("logisticsAlertLevelKo") or tl_m.get("logisticsAlertLevel"), 24)
+                    if isinstance(tl_m.get("logisticsAlertLevelKo") or tl_m.get("logisticsAlertLevel"), str)
+                    else "-"
+                ) or "-"
+                lines.append(
+                    f"교통, 국가물류 [모형 추정]: 서울 출퇴근 지하철 혼잡도 {_fmt_oracle_num(tl_m.get('peakSubwayCrowdingPct'))}%(최혼잡 {hub_ko}), "
+                    f"버스 혼잡도 {_fmt_oracle_num(tl_m.get('busCrowdingPct'))}%, "
+                    f"부산항 물동량 지수 {_fmt_oracle_num(tl_m.get('portThroughputIndex'))}(체류 {_fmt_oracle_num(tl_m.get('portDwellDays'))}일), "
+                    f"KTX/SRT 정시율 {_fmt_oracle_num(tl_m.get('ktxReliabilityPct'))}%, "
+                    f"국가 공급망 회복력 지수 {_fmt_oracle_num(tl_m.get('resilienceIndex'))}/100(상태 {alert_ko})."
+                )
+        sent = w.get("sentiment")
+        sent_n = _safe_finite_float(sent.get("sampleCount")) if isinstance(sent, dict) else None
+        if isinstance(sent, dict) and sent_n is not None and sent_n > 0:
+            lines.append(
+                f"시민 심리 집계 [모형 추정, 표본 {_fmt_oracle_num(sent.get('sampleCount'), default='0', comma=True)}명]: "
+                f"평균 기분 {_fmt_oracle_num(sent.get('meanMood'))}, "
+                f"외로움 비율 {_fmt_oracle_num(sent.get('lonelyRate'), default='0.0', digits=1, scale=100.0)}%, "
+                f"스트레스 비율 {_fmt_oracle_num(sent.get('stressRate'), default='0.0', digits=1, scale=100.0)}%."
+            )
+            c_m = sent.get("contacts")
+            c_total = _safe_finite_float(c_m.get("totalPerDay")) if isinstance(c_m, dict) else None
+            if isinstance(c_m, dict) and c_total is not None:
+                bl = c_m.get("byLayer") if isinstance(c_m.get("byLayer"), dict) else {}
+                lines.append(
+                    f"5개 층위 일일 접촉 [모형 추정]: 1인당 일평균 {_fmt_oracle_num(c_m.get('totalPerDay'))}명 "
+                    f"(가정 {_fmt_oracle_num(bl.get('household'))}, 직장 {_fmt_oracle_num(bl.get('work'))}, "
+                    f"학교 {_fmt_oracle_num(bl.get('school'))}, "
+                    f"지역사회 {_fmt_oracle_num(bl.get('community'))}, 교통 {_fmt_oracle_num(bl.get('transit'))}, "
+                    f"층위 비중 TVD {_fmt_oracle_num(c_m.get('tvdVsTargetShares'))}, Son et al. 2025 실측 기준 4.81명)."
+                )
+        psum = w.get("panel_summary")
+        p_n = _safe_finite_float(psum.get("sampleCount")) if isinstance(psum, dict) else None
+        if isinstance(psum, dict) and p_n is not None and p_n > 0:
+            lines.append(
+                f"KOSIS 가중 시민 패널 조사 [모형 추정, 표본 {_fmt_oracle_num(psum.get('sampleCount'), default='0', comma=True)}명]: "
+                f"삶의 만족도 {_fmt_oracle_num(psum.get('weightedLifeSat'))}/10, "
+                f"분산비율 {_fmt_oracle_num(psum.get('sdRatioVsRef'))}, "
+                f"분산 축소 위험 {psum.get('modeCollapseRisk', '-')}, "
+                f"재검사 일관성 {_fmt_oracle_num(psum.get('testRetestConsistency'))}."
+            )
+        csum_w = w.get("cognition_summary")
+        c_n = _safe_finite_float(csum_w.get("sampleCount")) if isinstance(csum_w, dict) else None
+        if isinstance(csum_w, dict) and c_n is not None and c_n > 0:
+            rshares = csum_w.get("roleShares") if isinstance(csum_w.get("roleShares"), dict) else {}
+            norms_w = csum_w.get("norms") if isinstance(csum_w.get("norms"), dict) else {}
+            lines.append(
+                f"시민 인지 및 역할, 동적 재계획 [모형 추정, 표본 {_fmt_oracle_num(csum_w.get('sampleCount'), default='0', comma=True)}명]: "
+                f"이웃 돌봄 역할 {_fmt_oracle_num(rshares.get('neighbor_helper'), default='0.0', digits=1, scale=100.0)}%, "
+                f"어르신 안부 역할 {_fmt_oracle_num(rshares.get('senior_care_ally'), default='0.0', digits=1, scale=100.0)}%, "
+                f"상호부조 규범 {_fmt_oracle_num(norms_w.get('mutual_aid'), default='0.00', digits=2)}, "
+                f"어르신 안부 규범 {_fmt_oracle_num(norms_w.get('senior_check_in'), default='0.00', digits=2)}, "
+                f"누적 동적 재계획 {_fmt_oracle_num(csum_w.get('replanCountTotal'), default='0', comma=True)}건."
+            )
+        asum = w.get("audit_summary")
+        if isinstance(asum, dict):
+            top_gap = asum.get("topGap") or "없음"
+            csum = self._calibration_summary()
+            csum_dict = csum if isinstance(csum, dict) else {}
+            lines.append(
+                f"현실 격차 감사 및 한국 통계 보정 [모형 대조]: 상태 {asum.get('status', '-')}, "
+                f"점수 {_fmt_oracle_num(asum.get('score'))}점, "
+                f"감지된 격차 {_fmt_oracle_num(asum.get('gapCount'), default='0')}건(주요 항목: {top_gap}), "
+                f"누적 보정 주기 {_fmt_oracle_num(csum_dict.get('cycles'), default='0')}회."
+            )
         if scope == "repo":
             lines.append(
-                f"KO-OP 디지털 트윈 [실측]: 건물 {twin.get('buildings', 0):,}개, 도로 {twin.get('roads', 0):,}개, "
-                f"높이 실측 비율 {twin.get('heightSurveyedSharePct', '-')}% (추정 {twin.get('heightEstimatedCount', 0):,}개), "
-                f"등록 랜드마크 {twin.get('landmarksRegistered', 0):,}곳."
+                f"KO-OP 디지털 트윈 [실측]: 건물 {_fmt_oracle_num(twin.get('buildings'), default='0', comma=True)}개, "
+                f"도로 {_fmt_oracle_num(twin.get('roads'), default='0', comma=True)}개, "
+                f"높이 실측 비율 {_fmt_oracle_num(twin.get('heightSurveyedSharePct'))}% "
+                f"(추정 {_fmt_oracle_num(twin.get('heightEstimatedCount'), default='0', comma=True)}개), "
+                f"등록 랜드마크 {_fmt_oracle_num(twin.get('landmarksRegistered'), default='0', comma=True)}곳."
             )
         elif scope == "city":
-            facts = seoul.get("publicSafetyAndCareFacts") or {}
+            facts = seoul.get("publicSafetyAndCareFacts") if isinstance(seoul.get("publicSafetyAndCareFacts"), dict) else {}
             lines.append(
-                f"서울 도시 안전 [실측]: 반지하 {facts.get('semiBasementHouseholdsSeoul', 0):,}가구 중 100mm 침수 우려 "
-                f"{facts.get('semiBasementFlood100mm', 0):,}가구, 스마트 안부확인 {facts.get('smartCheckInHouseholdsSeoul', 0):,}가구, "
-                f"무더위쉼터 {facts.get('coolingSheltersSeoul2025', 0):,}곳."
+                f"서울 도시 안전 [실측]: 반지하 {_fmt_oracle_num(facts.get('semiBasementHouseholdsSeoul'), default='0', comma=True)}가구 중 100mm 침수 우려 "
+                f"{_fmt_oracle_num(facts.get('semiBasementFlood100mm'), default='0', comma=True)}가구, "
+                f"스마트 안부확인 {_fmt_oracle_num(facts.get('smartCheckInHouseholdsSeoul'), default='0', comma=True)}가구, "
+                f"무더위쉼터 {_fmt_oracle_num(facts.get('coolingSheltersSeoul2025'), default='0', comma=True)}곳."
             )
         else:
             lines.append(
-                f"대한민국 구조 지표 [실측]: 전국 {ext.get('sigunguCount', 228)}개 시군구 중 소멸위험 "
-                f"{ext.get('extinctionRiskUnits', '-')}곳(고위험 {ext.get('highRiskUnits', '-')}곳), "
-                f"65세 이상 {ext.get('age65SharePct', '-')}%, 병원 0곳 시군구 {ext.get('zeroOvertureHospitalUnits', '-')}곳."
+                f"대한민국 구조 지표 [실측]: 전국 {_fmt_oracle_num(ext.get('sigunguCount'), default='228')}개 시군구 중 소멸위험 "
+                f"{_fmt_oracle_num(ext.get('extinctionRiskUnits'))}곳(고위험 {_fmt_oracle_num(ext.get('highRiskUnits'))}곳), "
+                f"65세 이상 {_fmt_oracle_num(ext.get('age65SharePct'))}%, "
+                f"병원 0곳 시군구 {_fmt_oracle_num(ext.get('zeroOvertureHospitalUnits'))}곳."
             )
+        prompt_text = str(prompt or "")
+        if isinstance(w.get("_oracle_policy_block"), str) and w["_oracle_policy_block"].strip():
+            lines.append(w["_oracle_policy_block"].strip())
         lines.append(
-            f"질문 요약: {prompt[:160]}. 서버에 ANTHROPIC_API_KEY, OPENAI_API_KEY 또는 로컬 --oracle-url(Ollama, vLLM)을 설정하면 "
+            f"질문 요약: {prompt_text[:160]}. 서버에 ANTHROPIC_API_KEY, OPENAI_API_KEY 또는 로컬 --oracle-url(Ollama, vLLM)을 설정하면 "
             "이 실시간 시뮬레이션과 리포 컨텍스트로 LLM이 직접 답합니다."
         )
-        return "\n\n".join(lines)
+        return self._sanitize_oracle_text("\n\n".join(lines))
+
+    def _format_oracle_policy_advice(self, advice: dict) -> tuple[str | None, dict | None]:
+        if not isinstance(advice, dict) or not advice.get("ok"):
+            return None, None
+        rec = advice.get("recommended")
+        if not isinstance(rec, dict):
+            return None, None
+        to = rec.get("tradeOffs") if isinstance(rec.get("tradeOffs"), dict) else {}
+        frontier = advice.get("paretoFrontier") if isinstance(advice.get("paretoFrontier"), list) else []
+        rec_id = self._sanitize_oracle_text(rec.get("id"), 64) if isinstance(rec.get("id"), str) else None
+        frontier_ids: list[str] = []
+        for c in frontier:
+            if isinstance(c, dict) and isinstance(c.get("id"), str):
+                cid = self._sanitize_oracle_text(c.get("id"), 64)
+                if cid:
+                    frontier_ids.append(cid)
+        raw_name_ko = rec.get("nameKo") if isinstance(rec.get("nameKo"), str) else (rec_id or "")
+        raw_name_en = rec.get("nameEn") if isinstance(rec.get("nameEn"), str) else (rec_id or "")
+        rec_name_ko = self._sanitize_oracle_text(raw_name_ko, 80)
+        rec_name_en = self._sanitize_oracle_text(raw_name_en, 80)
+        raw_obj = advice.get("objective") if isinstance(advice.get("objective"), str) else "balanced"
+        obj = self._sanitize_oracle_text(raw_obj, 32) or "balanced"
+        weeks = _clean_json_num(advice.get("weeks"))
+        cand_count = _clean_json_num(advice.get("candidateCount"))
+        pareto_count = _clean_json_num(advice.get("paretoCount"))
+        ce_clause = ""
+        ce_keys = (
+            "seoulUhiAnomalyCDelta",
+            "seoulPm25UgM3Delta",
+            "gridPeakLoadGwDelta",
+            "gridReserveMarginPctDelta",
+            "renewableSharePctDelta",
+            "carbonIntensityGPerKwhDelta",
+        )
+        has_ce_to = any(k in to for k in ce_keys)
+        hc_keys = (
+            "seoulJeonseIdxDelta",
+            "seoulWolseIdxDelta",
+            "seoulConversionRatePctDelta",
+            "seoulWolseSharePctDelta",
+            "seoulDsrStressPctDelta",
+            "seoulYouthRirPctDelta",
+        )
+        has_hc_to = any(k in to for k in hc_keys)
+        tl_keys = (
+            "seoulPeakSubwayCrowdingPctDelta",
+            "seoulBusCrowdingPctDelta",
+            "portThroughputIndexDelta",
+            "ktxReliabilityPctDelta",
+            "supplyChainResilienceIndexDelta",
+        )
+        has_tl_to = any(k in to for k in tl_keys)
+        if has_ce_to and obj == "climate_energy":
+            ce_clause = (
+                f" 전력예비율 변화 {_fmt_oracle_num(to.get('gridReserveMarginPctDelta'))}%p, "
+                f"서울 PM2.5 변화 {_fmt_oracle_num(to.get('seoulPm25UgM3Delta'))} ug/m3, "
+                f"탄소집약도 변화 {_fmt_oracle_num(to.get('carbonIntensityGPerKwhDelta'))} gCO2/kWh입니다."
+            )
+        elif has_hc_to and obj == "inflation":
+            ce_clause = (
+                f" 서울 전세지수 변화 {_fmt_oracle_num(to.get('seoulJeonseIdxDelta'), digits=4)}, "
+                f"월세지수 변화 {_fmt_oracle_num(to.get('seoulWolseIdxDelta'), digits=4)}, "
+                f"가계 DSR 변화 {_fmt_oracle_num(to.get('seoulDsrStressPctDelta'))}%p, "
+                f"청년 RIR 변화 {_fmt_oracle_num(to.get('seoulYouthRirPctDelta'))}%p입니다."
+            )
+        elif has_tl_to and obj == "social_resilience":
+            ce_clause = (
+                f" 서울 지하철 혼잡도 변화 {_fmt_oracle_num(to.get('seoulPeakSubwayCrowdingPctDelta'))}%p, "
+                f"공급망 회복력 변화 {_fmt_oracle_num(to.get('supplyChainResilienceIndexDelta'))}점입니다."
+            )
+        block = self._sanitize_oracle_text(
+            f"[모형 추정 / 반사실 정책 비교] 목표 {obj}, {weeks}주 반사실 비교 결과 "
+            f"{cand_count}개 후보 중 파레토 프론티어 {pareto_count}개를 도출했습니다. "
+            f"최상위 추천 조합은 {rec_name_ko}({rec_id or ''})이며, "
+            f"전국 물가 {_fmt_oracle_num(to.get('cpiYoY'))}% (변화 {_fmt_oracle_num(to.get('cpiYoYDelta'))}%p), "
+            f"실업률 변화 {_fmt_oracle_num(to.get('unemploymentDelta'))}%p, "
+            f"순재정비용 추정 {_fmt_oracle_num(to.get('netFiscalCostTril'))}조원, "
+            f"출산율 변화 {_fmt_oracle_num(to.get('nationalTfrDelta'))}, "
+            f"소멸위험 시군구 변화 {_fmt_oracle_num(to.get('extinctionRiskUnitsDelta'))}곳, "
+            f"사회취약지수 변화 {_fmt_oracle_num(to.get('socialVulnerabilityDelta'))}, "
+            f"행정만족도 변화 {_fmt_oracle_num(to.get('governanceSatDelta'))}점입니다.{ce_clause} "
+            "(실제 예측이나 공식 권고가 아닌 모형 추정치입니다.)",
+            1200,
+        )
+        summary = {
+            "objective": obj,
+            "weeks": weeks,
+            "candidateCount": cand_count,
+            "paretoCount": pareto_count,
+            "paretoFrontierIds": frontier_ids,
+            "recommended": {
+                "id": rec_id,
+                "nameKo": rec_name_ko,
+                "nameEn": rec_name_en,
+                "tradeOffs": {
+                    "cpiYoY": _clean_json_num(to.get("cpiYoY")),
+                    "cpiYoYDelta": _clean_json_num(to.get("cpiYoYDelta")),
+                    "unemploymentDelta": _clean_json_num(to.get("unemploymentDelta")),
+                    "netFiscalCostTril": _clean_json_num(to.get("netFiscalCostTril")),
+                    "nationalTfrDelta": _clean_json_num(to.get("nationalTfrDelta")),
+                    "extinctionRiskUnitsDelta": _clean_json_num(to.get("extinctionRiskUnitsDelta")),
+                    "socialVulnerabilityDelta": _clean_json_num(to.get("socialVulnerabilityDelta")),
+                    "governanceSatDelta": _clean_json_num(to.get("governanceSatDelta")),
+                    **(
+                        {
+                            "seoulIliPer1000Delta": _clean_json_num(to.get("seoulIliPer1000Delta")),
+                            "seoulReffDelta": _clean_json_num(to.get("seoulReffDelta")),
+                            "seoulErSurgeUtilizationPctDelta": _clean_json_num(to.get("seoulErSurgeUtilizationPctDelta")),
+                        }
+                        if any(k in to for k in ("seoulIliPer1000Delta", "seoulReffDelta", "seoulErSurgeUtilizationPctDelta"))
+                        else {}
+                    ),
+                    **(
+                        {
+                            "seoulUhiAnomalyCDelta": _clean_json_num(to.get("seoulUhiAnomalyCDelta")),
+                            "seoulPm25UgM3Delta": _clean_json_num(to.get("seoulPm25UgM3Delta")),
+                            "gridPeakLoadGwDelta": _clean_json_num(to.get("gridPeakLoadGwDelta")),
+                            "gridReserveMarginPctDelta": _clean_json_num(to.get("gridReserveMarginPctDelta")),
+                            "renewableSharePctDelta": _clean_json_num(to.get("renewableSharePctDelta")),
+                            "carbonIntensityGPerKwhDelta": _clean_json_num(to.get("carbonIntensityGPerKwhDelta")),
+                        }
+                        if has_ce_to
+                        else {}
+                    ),
+                    **(
+                        {
+                            "seoulJeonseIdxDelta": _clean_json_num(to.get("seoulJeonseIdxDelta")),
+                            "seoulWolseIdxDelta": _clean_json_num(to.get("seoulWolseIdxDelta")),
+                            "seoulConversionRatePctDelta": _clean_json_num(to.get("seoulConversionRatePctDelta")),
+                            "seoulWolseSharePctDelta": _clean_json_num(to.get("seoulWolseSharePctDelta")),
+                            "seoulDsrStressPctDelta": _clean_json_num(to.get("seoulDsrStressPctDelta")),
+                            "seoulYouthRirPctDelta": _clean_json_num(to.get("seoulYouthRirPctDelta")),
+                        }
+                        if has_hc_to
+                        else {}
+                    ),
+                    **(
+                        {
+                            "seoulPeakSubwayCrowdingPctDelta": _clean_json_num(to.get("seoulPeakSubwayCrowdingPctDelta")),
+                            "seoulBusCrowdingPctDelta": _clean_json_num(to.get("seoulBusCrowdingPctDelta")),
+                            "portThroughputIndexDelta": _clean_json_num(to.get("portThroughputIndexDelta")),
+                            "ktxReliabilityPctDelta": _clean_json_num(to.get("ktxReliabilityPctDelta")),
+                            "supplyChainResilienceIndexDelta": _clean_json_num(to.get("supplyChainResilienceIndexDelta")),
+                        }
+                        if has_tl_to
+                        else {}
+                    ),
+                },
+            },
+            "estimated": True,
+            "disclaimer": self._sanitize_oracle_text(str(advice.get("disclaimer") or WORLD_DISCLAIMER), 320),
+        }
+        return block, summary
 
     @staticmethod
     def _sanitize_oracle_text(text: str, max_len: int = 4000) -> str:
@@ -1370,17 +3364,35 @@ class BackboneServer:
         if scope not in ("nation", "city", "repo"):
             scope = "nation"
         model_override = str(payload.get("model") or "").strip()[:120]
-        max_tokens = payload.get("max_tokens", 900)
-        try:
-            max_tokens = max(64, min(2048, int(max_tokens)))
-        except (TypeError, ValueError):
-            max_tokens = 900
+        max_tokens = max(64, min(2048, _safe_int(payload.get("max_tokens", 900), 900)))
 
         world = self._build_world_snapshot()
+        policy_block: str | None = None
+        policy_advice_summary: dict | None = None
+        inferred_obj = _infer_oracle_policy_objective(prompt)
+        if inferred_obj is not None and self.macro_client is not None:
+            try:
+                loop = asyncio.get_running_loop()
+                adv_code, adv_data = await loop.run_in_executor(
+                    self.http_pool,
+                    lambda: self.coupler.run_policy_advise(
+                        {"objective": inferred_obj, "weeks": 8, "maxCandidates": 5},
+                        timeout=6.0,
+                    ),
+                )
+                if adv_code == 200 and isinstance(adv_data, dict):
+                    policy_block, policy_advice_summary = self._format_oracle_policy_advice(adv_data)
+            except Exception:
+                policy_block = None
+                policy_advice_summary = None
+
+        if policy_block:
+            world["_oracle_policy_block"] = policy_block
+
         prov, url, model, api_key = self._oracle_resolve_upstream(model_override)
 
         if prov == "local" or (prov in ("claude", "openai") and not api_key):
-            return {
+            out = {
                 "ok": True,
                 "provider": "backbone-local",
                 "model": "backbone-local-v1",
@@ -1389,6 +3401,9 @@ class BackboneServer:
                 "world_clock": world.get("clock"),
                 "estimated": True,
             }
+            if policy_advice_summary is not None:
+                out["policy_advice"] = policy_advice_summary
+            return out
 
         client_sys = payload.get("system")
         sys_parts = []
@@ -1403,6 +3418,28 @@ class BackboneServer:
             f"[실시간 서버 백본 상태, 모형 추정] profile={world['profile']}, agents={world['agents']}, "
             f"hour={world['clock']['hour']}, activities={json.dumps(world['activities'], ensure_ascii=False)}"
         )
+        if world.get("macro_summary"):
+            sys_parts.append(
+                "[실시간 도시/국가 거시 상태, 모형 추정] "
+                + json.dumps(world["macro_summary"], ensure_ascii=False)
+            )
+        if world.get("sentiment"):
+            sys_parts.append(
+                "[실시간 시민 심리 집계, 모형 추정] "
+                + json.dumps(world["sentiment"], ensure_ascii=False)
+            )
+        if world.get("cognition_summary"):
+            sys_parts.append(
+                "[실시간 시민 인지, 역할 및 동적 재계획, 모형 추정] "
+                + json.dumps(world["cognition_summary"], ensure_ascii=False)
+            )
+        if world.get("audit_summary"):
+            sys_parts.append(
+                "[현실 격차 감사 요약] "
+                + json.dumps(world["audit_summary"], ensure_ascii=False)
+            )
+        if policy_block:
+            sys_parts.append(policy_block)
         system_prompt = "\n\n".join(sys_parts)
 
         hist_in = payload.get("history") if isinstance(payload.get("history"), list) else []
@@ -1418,7 +3455,7 @@ class BackboneServer:
             lambda: self._oracle_http_call(prov, url, model, api_key, system_prompt, messages, max_tokens),
         )
         if not ok:
-            return {
+            out = {
                 "ok": True,
                 "provider": "backbone-local",
                 "model": "backbone-local-v1",
@@ -1428,7 +3465,10 @@ class BackboneServer:
                 "world_clock": world.get("clock"),
                 "estimated": True,
             }
-        return {
+            if policy_advice_summary is not None:
+                out["policy_advice"] = policy_advice_summary
+            return out
+        out = {
             "ok": True,
             "provider": prov,
             "model": used_model,
@@ -1437,6 +3477,9 @@ class BackboneServer:
             "world_clock": world.get("clock"),
             "estimated": True,
         }
+        if policy_advice_summary is not None:
+            out["policy_advice"] = policy_advice_summary
+        return out
 
     # -------------------------------------------------------------------------- simulation loop
     def _work(self, game_s: float, keys: list[str], now_real: float) -> tuple[dict[str, bytes], float]:
@@ -1527,6 +3570,26 @@ class BackboneServer:
             await loop.run_in_executor(self.http_pool, self.minds_proxy.probe_stats)
             try:
                 await asyncio.wait_for(self._stop.wait(), 15.0)
+            except asyncio.TimeoutError:
+                pass
+
+    async def _macro_sync_loop(self):
+        loop = asyncio.get_running_loop()
+        sleep_s = max(1.0, min(self.macro_every, self.social_every, self.audit_every, self.calibrate_every, self.panel_every, 15.0))
+        while not self._stop.is_set():
+            try:
+                if self.macro_client is not None or self.mind_social_client is not None:
+                    snap = self._build_world_snapshot()
+                    await loop.run_in_executor(
+                        self.http_pool,
+                        lambda: self.coupler.sync_step(snap, schedule=self.hub.engine.schedule),
+                    )
+                if (time.monotonic() - self._last_audit_mono) >= self.audit_every or self.coupler.audit_report is None:
+                    await loop.run_in_executor(self.pool, self._run_audit_sync)
+            except Exception as e:
+                self.log(f"macro sync warning: {type(e).__name__}: {e}")
+            try:
+                await asyncio.wait_for(self._stop.wait(), sleep_s)
             except asyncio.TimeoutError:
                 pass
 
@@ -1630,7 +3693,10 @@ class BackboneServer:
         if status == 204 or body is None:
             raw = f"HTTP/1.1 {status} {reason}\r\n{CORS_HEADERS}Content-Length: 0\r\nConnection: close\r\n\r\n".encode("ascii")
         else:
-            payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            try:
+                payload = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            except ValueError:
+                payload = json.dumps(_sanitize_json_numbers(body), ensure_ascii=False, allow_nan=False).encode("utf-8")
             head = (
                 f"HTTP/1.1 {status} {reason}\r\n"
                 f"Content-Type: application/json; charset=utf-8\r\n"
@@ -1731,7 +3797,92 @@ class BackboneServer:
                 await self._send_http_json(writer, 200, self._build_context_snapshot())
                 return
 
-            if method == "POST" and path in ("/api/chat", "/api/oracle"):
+            if method == "GET" and path == "/api/macro":
+                code, res = await self._get_macro_payload()
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/social-problems":
+                code, res = await self._get_social_problems_payload()
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/epidemiology":
+                code, res = await self._get_epidemiology_payload()
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/climate-energy":
+                code, res = await self._get_climate_energy_payload()
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/housing-credit":
+                code, res = await self._get_housing_credit_payload()
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/transit-logistics":
+                code, res = await self._get_transit_logistics_payload()
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/news":
+                limit = _safe_int((query.get("limit") or ["20"])[0], 20)
+                items = self._news_items(limit)
+                await self._send_http_json(
+                    writer,
+                    200,
+                    {"ok": True, "count": len(items), "items": items, "estimated": True, "disclaimer": WORLD_DISCLAIMER},
+                )
+                return
+
+            if method == "GET" and path == "/api/audit":
+                refresh = (query.get("refresh") or ["0"])[0] in ("1", "true", "yes")
+                rep = await self._get_audit_payload(refresh=refresh)
+                await self._send_http_json(writer, 200, rep)
+                return
+
+            if method == "GET" and path == "/api/calibration":
+                await self._send_http_json(writer, 200, self._get_calibration_payload())
+                return
+
+            if method == "GET" and path == "/api/panel":
+                code, res = await self._get_panel_payload()
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/grounding":
+                mid = (query.get("id") or [""])[0].strip()
+                code, res = await self._get_grounding_payload(mid)
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/reflections":
+                mid = (query.get("id") or [""])[0].strip()
+                code, res = await self._get_reflections_payload(mid)
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/cognition":
+                q_all = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+                has_id = "id" in q_all
+                mid = (q_all.get("id") or [""])[0].strip() if has_id else None
+                code, res = await self._get_cognition_payload(mid)
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "POST" and path in (
+                "/api/chat",
+                "/api/oracle",
+                "/api/policy",
+                "/api/policy/advise",
+                "/api/shock",
+                "/api/calibration/run",
+                "/api/calibration/reload",
+                "/api/panel",
+                "/api/experiment",
+            ):
                 max_body = 131072 if path == "/api/oracle" else 65536
                 te = headers.get("transfer-encoding", "").lower()
                 te_codings = [c.strip() for c in te.split(",") if c.strip()]
@@ -1779,6 +3930,24 @@ class BackboneServer:
                 if path == "/api/oracle":
                     res = await self._oracle(payload)
                     code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
+                elif path == "/api/policy":
+                    res = await self._policy(payload)
+                    code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
+                elif path == "/api/shock":
+                    res = await self._shock(payload)
+                    code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
+                elif path == "/api/calibration/run":
+                    res = await self._calibrate(payload)
+                    code = 200 if res.get("ok") else 503
+                elif path == "/api/calibration/reload":
+                    code, res = await self._reload_calibration_anchors(payload)
+                elif path == "/api/panel":
+                    res = await self._panel(payload)
+                    code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
+                elif path == "/api/experiment":
+                    code, res = await self._experiment(payload)
+                elif path == "/api/policy/advise":
+                    code, res = await self._policy_advise(payload)
                 else:
                     res = await self._chat(payload)
                     code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
@@ -1832,7 +4001,7 @@ class BackboneServer:
 
         tasks = [
             asyncio.ensure_future(f())
-            for f in (self._sim_loop, self._heartbeat, self._lag_probe, self._minds_probe_loop)
+            for f in (self._sim_loop, self._heartbeat, self._lag_probe, self._minds_probe_loop, self._macro_sync_loop)
         ]
         try:
             await self._stop.wait()
@@ -1892,6 +4061,7 @@ def build_args(argv=None):
     ap.add_argument("--vram-limit-gb", type=float, default=None, help="per-process CUDA VRAM cap in GB")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--stop-on-stdin-close", action="store_true", help="stop when a supervising process closes stdin")
     ap.add_argument("--token", default="", help="optional bearer/query auth token (or NSIM_TOKEN env var)")
     ap.add_argument("--heartbeat", type=float, default=5.0)
     ap.add_argument("--max-clients", type=int, default=10000)
@@ -1910,6 +4080,17 @@ def build_args(argv=None):
     ap.add_argument("--minds-every", type=float, default=10.0)
     ap.add_argument("--minds-l1", type=int, default=64)
     ap.add_argument("--minds-nudge", type=float, default=0.35)
+    ap.add_argument("--macro", default="", help="macro-service.mjs base URL (e.g. http://127.0.0.1:8788)")
+    ap.add_argument("--macro-every", type=float, default=15.0, help="real seconds between macro-service closed-loop syncs")
+    ap.add_argument("--social-every", type=float, default=20.0, help="real seconds between mind-service social encounter rounds")
+    ap.add_argument("--audit-every", type=float, default=30.0, help="real seconds between RealityAuditor calibration audits")
+    ap.add_argument("--calibrate-every", type=float, default=60.0, help="real seconds between periodic Korean-statistics calibration cycles")
+    ap.add_argument("--panel-every", type=float, default=45.0, help="real seconds between Simile KOSIS-weighted citizen panel surveys")
+    ap.add_argument("--no-auto-calibrate", dest="auto_calibrate", action="store_false", default=True,
+                    help="disable automatic periodic Korean-statistics calibration cycles")
+    ap.add_argument("--anchors", default="", help="optional path to kr-calibration-anchors.json")
+    ap.add_argument("--regional-schedule", action="store_true",
+                    help="attach DaySchedule.for_regions(R) so regional shock overrides propagate into Engine")
     ap.add_argument("--state-dir", default="", help="directory for atomic backbone-state.json checkpoints")
     ap.add_argument("--checkpoint-every", type=float, default=60.0)
     ap.add_argument(
@@ -1947,6 +4128,15 @@ def resolve_config(a) -> dict:
     cfg["minds_every"] = a.minds_every
     cfg["minds_l1"] = a.minds_l1
     cfg["minds_nudge"] = a.minds_nudge
+    cfg["macro"] = a.macro
+    cfg["macro_every"] = a.macro_every
+    cfg["social_every"] = a.social_every
+    cfg["audit_every"] = a.audit_every
+    cfg["calibrate_every"] = a.calibrate_every
+    cfg["panel_every"] = a.panel_every
+    cfg["auto_calibrate"] = bool(a.auto_calibrate)
+    cfg["anchors"] = a.anchors
+    cfg["regional_schedule"] = bool(a.regional_schedule)
     cfg["state_dir"] = a.state_dir
     cfg["checkpoint_every"] = a.checkpoint_every
     cfg["oracle_provider"] = a.oracle_provider
@@ -2001,11 +4191,19 @@ def make_backbone_hub(cfg: dict, pre: dict, log=print) -> tuple[TileHub, object 
             log(f"nationsim warning: {travel_mod.DEFAULT_PATH} missing, falling back to travel=line")
             travel_arg = "line"
 
+    sched = None
+    if cfg.get("macro") or cfg.get("regional_schedule"):
+        if cfg["synthetic"]:
+            sched = DaySchedule(["national"])
+        else:
+            sched = DaySchedule.for_regions(R)
+
     eng = Engine(
         pop,
         Backend(pre["backend"], pre["device"]),
         clock=clock,
         t_start=clock.now().game_s,
+        schedule=sched,
         travel=travel_arg,
     )
 
@@ -2106,6 +4304,14 @@ def main(argv=None):
         vram_limit_gb=cfg["vram_limit_gb"],
         minds_url=cfg["minds"],
         bridge=bridge,
+        macro_url=cfg["macro"],
+        macro_every=cfg["macro_every"],
+        social_every=cfg["social_every"],
+        audit_every=cfg["audit_every"],
+        calibrate_every=cfg["calibrate_every"],
+        panel_every=cfg["panel_every"],
+        auto_calibrate=cfg["auto_calibrate"],
+        anchors_path=cfg["anchors"],
         state_dir=cfg["state_dir"],
         checkpoint_every=cfg["checkpoint_every"],
         seed=cfg["seed"],
@@ -2117,6 +4323,8 @@ def main(argv=None):
     )
 
     def ready(bound_port):
+        if a.stop_on_stdin_close:
+            stop_on_stdin_close(srv.stop)
         print(
             f"nationsim backbone listening http://{cfg['host']}:{bound_port} "
             f"ws://{cfg['host']}:{bound_port} profile={cfg['profile']} "
