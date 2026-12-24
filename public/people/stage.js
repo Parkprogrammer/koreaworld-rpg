@@ -80,7 +80,7 @@ async function open() {
 
       const obj = new THREE.Group(), root = new THREE.Group(), joints = {}, list = body.info.bones, size = look.scale || 1, driver = createDriver(bank, look, opts.seed ?? id), at = new THREE.Vector3(), turned = new THREE.Quaternion(), scale = new THREE.Vector3(), level = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
       for (const b of list) { const o = joints[b.name] = new THREE.Group(); o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); (b.parent ? joints[b.parent] : root).add(o); }
-      obj.name = 'person'; obj.add(skeletonView(THREE, root, joints, list), root); obj.scale.setScalar(size); let step = 0, lift = 0, hands = null, tilt = false, gone = false, mood = null, citizen = null;
+      obj.name = 'person'; obj.userData.look = look; obj.add(skeletonView(THREE, root, joints, list), root); obj.scale.setScalar(size); let step = 0, lift = 0, hands = null, tilt = false, gone = false, mood = null, citizen = null;
       body.onPose = bones => {
         // stepped: the clip leads. Otherwise the pose is what somebody has put on the joints.
         const stepped = !!step; if (step) { const dt = step.dt; mood = driver.pose({ bones, list, leg: body.leg, bodyY: body.bodyY, look, lap: body.info?.lap }, step.dt, true); for (const n in joints) { joints[n].quaternion.copy(bones[n].quaternion); joints[n].position.copy(bones[n].position); joints[n].matrixAutoUpdate = true; } step = 0; const needs = driver.acts.needs(); if (needs.length || hands) (hands ||= held.owner({ bones, list, marks: driver.marks })).show(needs, [], body.position, body.yaw, body.size, dt); }

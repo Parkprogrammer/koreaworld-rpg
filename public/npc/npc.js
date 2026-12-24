@@ -17,6 +17,9 @@ import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } fro
 import { laugh, LAUGH_R } from './laugh-sound.js';
 import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, longSleeve, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, takeoutCup, crossLook } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
+import { street } from './street-events.js';
+import { createReacts } from './street-reacts.js';
+import { createStreetScenes } from './street-scenes.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 import { drawKinds, lightBodies, pullInstances } from './kind-draw.js';
 import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
@@ -35,6 +38,7 @@ import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, fitsKerb, cutAtZebras } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
+import { createNotice, showOf } from './notice-player.js';
 import { createHomeProbes, passed, trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, canPauseAlone, pauseAtWaypoint, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
@@ -98,9 +102,9 @@ function Citizen() {
   this.wsV = undefined; this.sbH = undefined; this.smH = undefined; this.smP = undefined; this.hH = undefined;
   this._cx = undefined; this._cz = undefined; this._sx = undefined; this._sz = undefined;
   this._pairNow = undefined; this.restYaw = undefined; this.ph = undefined; this.smk = undefined; this._sk = undefined; this._crossWalk = undefined;
-  this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
+  this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._tbT = undefined; this._wkT = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
   this.fadeTime = undefined; this.fadeMode = undefined; this.fadePhase = undefined; this.idlePhase = undefined; this.fadeWeight = undefined;
-  this._sj = undefined; this._rb = undefined; this.ab = undefined; this._rd = undefined; this._pk = undefined; this._sdT = undefined;
+  this._sj = undefined; this._rb = undefined; this.ab = undefined; this._rd = undefined; this._own = undefined; this._pk = undefined; this._sdT = undefined;
   this._paceX = undefined; this._paceZ = undefined; this.restSeed = undefined; this.lastCue = undefined; this.cueEnd = undefined;
   this._g = undefined; this.weight = undefined; this.target = undefined; this.regime = undefined; this.clusterId = undefined;
   this.placeLabel = undefined; this._escort = undefined; this.hl = undefined; this._gk = undefined; this._at = undefined; this._nk = undefined;
@@ -111,6 +115,11 @@ function Citizen() {
   this._bus = undefined; this.buskLift = undefined; this.sbS = undefined; this._arc = undefined; this.wv = undefined; this.waveAge = undefined; this._lodT = undefined;
   this.mo = undefined; this.soloCanopy = undefined; this.coverAt = undefined; this.coverOwner = undefined; this.coverPhase = undefined;
   this.shade = undefined; this._umb = undefined; this.b5 = undefined; this.sr = undefined; this.md = undefined; this.pqP = undefined;
+  // notice-player.js: head until, body until, gesture and its end, pace and its end, not again before, run past, spectacle seen,
+  // sidestep velocity, its side, turned shoulder until, on the way to help, hop
+  this.ntL = undefined; this.ntF = undefined; this.ntG = undefined; this.ntT = undefined; this.ntV = undefined; this.ntVt = undefined;
+  this.ntC = undefined; this.ntP = undefined; this.ntI = undefined; this.ntX = undefined; this.ntZ = undefined; this.ntU = undefined;
+  this.ntD = undefined; this.ntB = undefined; this.ntH = undefined; this.ntJ = undefined;
   this.gP = undefined; this._cp = undefined; this.gm = undefined; this.gl = undefined; this._wt = undefined; this.rd = undefined;
   this.hs2 = undefined; this._hurryLeft = undefined; this._kidLag = undefined; this._kidSpd = undefined; this._kidT = undefined;
   this._bd = undefined; this._bdT = undefined; this.talkT = undefined; this.w = undefined; this.say = undefined; this.ks = undefined;
@@ -124,7 +133,9 @@ function Citizen() {
   this.outingRoute = undefined; this.plazaLook = undefined; this.rainBit = undefined; this.rainGreeting = undefined; this.rainHeard = undefined;
   this.rainUntil = undefined; this.restCue = undefined; this.rsS = undefined; this.snack = undefined; this.snackAt = undefined; this.spT = undefined;
   this.spX = undefined; this.spZ = undefined; this.stall = undefined; this.stallDone = undefined; this.strollUntil = undefined; this.txS = undefined;
-  this.meetTurn = undefined; this.walkBack = undefined; this.sight = undefined; this.shv = undefined;
+  this.meetTurn = undefined; this.walkBack = undefined; this.sight = undefined; this.act = undefined; this.drunk = undefined;
+  this.re = undefined; this.reN = undefined; this.reM = undefined; this.reU = undefined; this.reT = undefined; this.rushT = undefined;
+  this.shv = undefined;
 }
 export function createNpcManager(
   scene, camera, detectDistrict, manifest, heightAt, coverAt, streamer, coll, st, env, weather, isLowSpec, onToast,
@@ -299,6 +310,20 @@ export function createNpcManager(
     return sy > -1e8 && (a.y == null || abs(sy - a.y) < .7) && rfA(x, z) <= -1e8 &&
       (a.xg !== 1 || walkSignal((x+a._tx)*.5,(z+a._tz)*.5,a._tx-x,a._tz-z));
   });
+  // how citizens take what the player on foot does (notice-player.js)
+  const NP = {}, notice = createNotice({
+    floor: (x, z, a) => { const y = swA(x, z, 2); return y > -1e8 && (a.y == null || abs(y - a.y) < .7) && rfA(x, z) <= -1e8 && !coll.hits?.({x,z}, .3) ? y : null; },
+    known: a => (pAff.get(a.npc.uuid) || 0) > .1 || !!saved[a.npc.uuid]?.bond || ride?.ag === a || a.bondUntil > simT,
+  });
+  function noticeFrame(dt, p, vx, vz, still, rain) {
+    const seat = st?.seat, doing = seat?.doing?.do, car = st?.mode === 'drive' && st.car, y = still && st?.onGround && !seat ? swA(p.x, p.z, 2) : -1e9;
+    NP.x = p.x; NP.y = p.y; NP.z = p.z; NP.vx = vx; NP.vz = vz; NP.vy = st?.vy || 0; NP.ground = st?.onGround !== false;
+    NP.walk = (!st || st.mode === 'walk') && !st?.bike && !st?.inCar && !globalThis.__game?.traffic?.riding;
+    NP.swim = !!st?.swimP; NP.fly = st?.mode === 'fly'; NP.down = doing === 'thrown' || doing === 'sprawl'; NP.cam = (st?.camYaw || 0) + Math.PI;
+    NP.up = y > -1e8 ? p.y - y : 0; NP.rideId = car ? car.id : ''; NP.ride = car && !(car.agl > 3) ? showOf(car.id, FleetSpecs[car.id]?.kind) : 0;
+    NP.rain = rain; NP.night = uN.value === 1; NP.open = open; NP.busy = open || bub.style.display === 'block';
+    notice.frame(simT, dt, NP);
+  }
   const track = n => { if (!n?.plan || n.npc_id || isKid(n) || trk?.n === n || crowd.some(a => a.npc?.uuid === n.uuid)) return; const o = trk && activeActor(trk.n.uuid); if (o) o._g = 0; trk = { n }; trkT = 9; };
   const aim = (a, g = trk?.a && [toX(trk.a.lon), toZ(trk.a.lat)]) => {
     if (!a?.pts || !g) return;
@@ -1283,7 +1308,9 @@ export function createNpcManager(
     // 새로 짜이므로, 정원은 뒤에 두고 온 사람보다 보이는 사람에게 먼저 준다. 시각을 크게 옮긴 때는 새 수요에 맡긴다.
     const hourGap = abs(h - rosterHour), steady = !!camera && moved < 220 && min(hourGap, 24 - hourGap) <= .5;
     rosterHour = h;
-    const inSight = a => !a.ab && !hide.has(a.npc.uuid) && !unavailable?.has(a.npc.uuid) && dpOf(a) < 120 && !stallUnseen(a);
+    const inSight = a => !a.ab && !hide.has(a.npc.uuid) && !unavailable?.has(a.npc.uuid) && watched(a, px, pz);
+    // Nobody new is set down in view so close that they cannot fade in (people/street.js).
+    const popFree = (x, z) => !steady || !active.length && !crowd.length || d2(x, z, px, pz) > 25 || ridersUnseen(x, z, heightAt(x, z));
     if (steady) for (const a of [...crowd].sort((a, b) => dpOf(a) - dpOf(b))) {
       if (cr.length >= crMax) break;
       if (!a._cid?.startsWith('cr:') || a.marketWalk || keptCr.has(a._cid) || liveCr.get(a._cid) !== a || !inSight(a)) continue;
@@ -1292,12 +1319,17 @@ export function createNpcManager(
       cr.push(a); keptCr.add(a._cid);
     }
     const retail = !krR && !market && sidewalkFlowMultiplier('commercial',h,NK[25]) >= .75;
+    const sameStreet = key !== lastKey && (keepWalk || steady);
     if (key !== lastKey) {
       // Reuse only eligible walkers. The normal roster still decides who
       // is outdoors, their destination and how many slots are available.
-      if (!keepWalk) liveAct.clear();
+      // The next quarter hour is not a new street: a named citizen out of view walks on from where they are. Set down at the
+      // start again, they paced the same 22 m every quarter. Only a jump in time or place starts them afresh.
+      if (!keepWalk && !steady) liveAct.clear();
       for (const [id,a] of liveCr) if (!keptCr.has(id) && !sim?.retainWalker(a)) {
         if (market && a.marketWalk && !hide.has(a.npc.uuid) && dpOf(a)<70 && !stallUnseen(a)) continue;
+        // People at a cafe, a bench or a stall in view keep their place: a new hour must not turn them into somebody else.
+        if (steady && !id.startsWith('cr:') && inSight(a)) continue;
         if (!keepWalk || !id.startsWith('cr:') || hide.has(a.npc.uuid)) liveCr.delete(id);
       }
     }
@@ -1449,9 +1481,12 @@ export function createNpcManager(
       const prev = liveAct.get(r.npc.uuid);
       if (prev && !prev.rehearsal && dpOf(prev) <= 215) {
         prev.spawnTag = r.spawnTag; prev.weight = r.weight; prev.target = r.target; [prev.lat, prev.lon] = toLL(prev.x, prev.z, 5);
-        if (keepWalk) {
+        if (sameStreet) {
+          const was = (T.sp.rs[prev.regime] || 1.12) * walkFactor(prev.activity);
           prev.regime = r.regime; prev.placeLabel = r.placeLabel; prev.clusterId = r.clusterId;
           prev.activity = r.activity || T.sp.ra[r.regime] || NID[2];
+          const k = (T.sp.rs[prev.regime] || 1.12) * walkFactor(prev.activity) / was; // the pace of the new errand
+          prev.spd *= k; if (prev.spd0) prev.spd0 *= k;
         }
         placed.push([prev.x, prev.z]); byId.set(r.npc.uuid, prev); next.push(prev);
       }
@@ -1462,7 +1497,7 @@ export function createNpcManager(
       let sp = null;
       if (isKid(npc) && (g || !npc.fam)) { /* 아이는 보호자 옆에서만. 깃든 몸의 아이(family.js)는 등하교, 학원 길을 혼자 다닌다 */
         if (!g) continue;
-        const ks = hs0 & 1 ? 1 : -1, [fx, fz] = kidXY(g, ks); if (!swOk(fx, fz, 2)) continue;
+        const ks = hs0 & 1 ? 1 : -1, [fx, fz] = kidXY(g, ks); if (!swOk(fx, fz, 2) || !popFree(fx, fz)) continue;
         sp = { ch: g.ch, pts: g.pts, vi: g.vi, d: g.d, ln: g.ln, x: fx, z: fz, sw: g.sw, yaw: g.yaw, zone: g.zone, ks, _tv: -1 };
       } else {
         sp = sampleChain(r._c, r._f, hs0, placed, 1.9);
@@ -1484,7 +1519,7 @@ export function createNpcManager(
       // Somebody already out near the player is never set down beside new company: within a few steps they join it, else they walk on alone.
       const out = pv && !pv.rehearsal && pv.cmp !== ld.npc.uuid && !pv.ab && dpOf(pv) <= 60;
       if (out) pv.cmp = d2(pv.x, pv.z, x, z) < 6 ? ld.npc.uuid : undefined;
-      const ag = out || pv?.cmp === ld.npc.uuid && dpOf(pv) <= 215 ? pv : swOk(x, z, 2) && mkA(pickCitizenArchetype(R), hashString(u), { ch: ld.ch, pts: ld.pts, vi: ld.vi, d: ld.d, ln: ld.ln, x, z, sw: ld.sw, yaw: ld.yaw, zone: ld.zone, ks, _tv: -1 }, { gu: R.districtShort || curGu, activity: ld.activity, npc: R, spawnTag: ld.spawnTag, weight: ld.weight, target: ld.target, regime: ld.regime, placeLabel: ld.placeLabel, cmp: ld.npc.uuid });
+      const ag = out || pv?.cmp === ld.npc.uuid && dpOf(pv) <= 215 ? pv : swOk(x, z, 2) && popFree(x, z) && mkA(pickCitizenArchetype(R), hashString(u), { ch: ld.ch, pts: ld.pts, vi: ld.vi, d: ld.d, ln: ld.ln, x, z, sw: ld.sw, yaw: ld.yaw, zone: ld.zone, ks, _tv: -1 }, { gu: R.districtShort || curGu, activity: ld.activity, npc: R, spawnTag: ld.spawnTag, weight: ld.weight, target: ld.target, regime: ld.regime, placeLabel: ld.placeLabel, cmp: ld.npc.uuid });
       if (ag) { liveAct.set(u, ag); byId.set(u, ag); next.push(ag); }
     }
     // 보호자와 동행의 선두도 같이 걷는다. 명단이 바뀔 때만 짝을 확인한다.
@@ -1694,7 +1729,8 @@ export function createNpcManager(
         if (cr.length >= CROWD_MAX + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break;
       }
       if (!slots.has(e.a)) continue;
-      const eh = e.guestSeed ?? hashString(e.i), old = liveCr.get(e.i), [ea, profile] = old ? [] : fitLook(e.a, (regCur?.pool || citizens)[eh % (regCur?.pool || citizens).length], regCur?.pool || citizens, eh >>> 3, hasA);
+      const old = liveCr.get(e.i); if (!old && !e.stall && !popFree(e.x, e.z)) continue; // a stall has its own rule above
+      const eh = e.guestSeed ?? hashString(e.i), [ea, profile] = old ? [] : fitLook(e.a, (regCur?.pool || citizens)[eh % (regCur?.pool || citizens).length], regCur?.pool || citizens, eh >>> 3, hasA);
       const en = old ? old.npc : freeProfile(ea, profile, regCur?.pool || citizens, eh >>> 3, used);
       if (!en || unavailable?.has(en.uuid) || byId.has(en.uuid)) continue;
       used.add(en.uuid);
@@ -1857,7 +1893,7 @@ export function createNpcManager(
   //   한 번에 한 명씩, 프레임당 1.5ms. 같은 일과 동안 한 번만. 찻길을 건너는 구간 앞에서는 보도 길망 사람들처럼 보행 신호를 기다린다(a.xg).
   //   길 끝(목적지)에 닿으면 가장 가까운 보도 길망 사슬로 돌아간다.
   const NAVCH = { n0: [], n1: [], c: 9, v: 0, p: null }, navQ = []; let NAVM = null, navBusy = false;
-  const navAim = (a, x, z, visit) => { if (a._np || a._nq || navQ.length > 6) return false; a._nq = [x, z, a._g, visit]; navQ.push(a); void pumpNav(); return true; };
+  const navAim = (a, x, z, visit, out) => { if (a._np || a._nq || navQ.length > 6) return false; a._nq = [x, z, a._g, visit, out]; navQ.push(a); void pumpNav(); return true; };
   const onFoot = (a,x,z,zebra) => coverAt(x,z) !== 3 && abs(heightAt(x,z)-a.y)<1.1 &&
     !coll.hits?.({x,z},.34) && (zebra || coll.kindAt(x,z,true) !== 1 && !coll.inTrafficLane?.(x,z,a.y));
   function stopAhead(a,walk) {
@@ -1880,11 +1916,13 @@ export function createNpcManager(
     try {
       while (navQ.length) {
         const a = navQ.shift(), q = a._nq; a._nq = null;
-        if (!q || q[2] !== a._g || !active.includes(a) || a.ab || a.kdT > 0) continue;
+        const here = () => active.includes(a) || q?.[4] && crowd.includes(a);
+        if (!q || q[2] !== a._g || !here() || a.ab || a.kdT > 0) continue;
         NAVM ||= import(new URL('../nav/nav.js', import.meta.url).href);
         const m = await NAVM, G = globalThis.__game; if (!G) break;
         const r = await m.plan(G, a.x, a.z, q[0], q[1], { budget: budget?.navMs ?? 1.5, goalR: q[3] ? 2 : 25 }).catch(() => null);
-        if (!r || r.pts.length < 2 || a._np?.via || !active.includes(a) || a.ab || a.kdT > 0 || q[2] !== a._g) continue;
+        if (q[4] && !(r?.ok)) { if (!a.xg && !a._np) a.wt = max(a.wt || 0, 14 + (a.hs0 >>> 4) % 22); continue; } // 나갈 길이 없다: 되돌아 걷지 말고 한동안 서 있는다
+        if (!r || r.pts.length < 2 || a._np?.via || !here() || a.ab || a.kdT > 0 || a.re || q[2] !== a._g) continue;
         const meal = q[3];
         let points = r.pts;
         if (meal) {
@@ -1930,6 +1968,31 @@ export function createNpcManager(
     a.ch = ch; a.pts = ch.p; a.zone = ch.zn ?? a.zone; a.vi = best ? bi : 0; a.d = a.vi > 0 && (a.hs0 & 1) ? -1 : 1; a._tv = -1;
   }
 
+  // 어디에도 이어지지 않은 보도 조각의 끝. 되돌아 걷기만 되풀이하면 같은 몇십 m를 맴도는 사람으로 보인다.
+  //   이어진 보도가 220 m 안에 있으면 그 끝까지 실제 길을 찾아 나간다. 없으면 한동안 서 있는다.
+  function leaveDeadEnd(a) {
+    if (!a.ch || a.cmp || a.marketWalk || a._np || a.ch?.trail || a.ch?.sky || a.ch?.n0?.length || a.ch?.n1?.length || a.ch?.hp0 || a.ch?.hp1) return;
+    let best = null, bs = Infinity;
+    for (const net of sidewalks.active(floor(a.x / CS), floor(a.z / CS))) for (const c of net.chs) {
+      if (c === a.ch || c.sky || c.trail || !(c.n0?.length && c.n1?.length)) continue;
+      for (const k of [0, c.p.length - 2]) {
+        const x = c.p[k], z = c.p[k + 1], d = d2(x, z, a.x, a.z); if (d < 12 || d > 220) continue;
+        // 목적지가 있으면 그쪽, 없으면 지금 향한 쪽을 먼저
+        const s = a._g ? d + d2(x, z, ...a._g) : d * (1.4 - .4 * ((x - a.x) * sin(a.yaw) + (z - a.z) * cos(a.yaw)) / d);
+        if (s < bs) { bs = s; best = [x, z]; }
+      }
+    }
+    if (!best || !navAim(a, best[0], best[1], null, true)) a.wt = max(a.wt || 0, 14 + (a.hs0 >>> 4) % 22);
+  }
+  // 두 점 사이를 오가는 사람이 끝에서 머무는 시간 (초, 추정). 배달 기사는 문 앞에서 건네주고 오토바이 옆에서 다음 주문을 본다.
+  //   쉬지 않고 5초마다 되돌아 뛰면 같은 자리를 맴도는 것으로 보인다. 공을 차는 아이들은 멈추지 않는다
+  function endWait(a, atStart) {
+    const id = a._cid || '', r = (a.hs0 >>> 3) % 20;
+    if (id.startsWith('fb:')) return 0;
+    if (id.startsWith('dl:')) { a.ph = atStart ? 1 : 0; a.restYaw = a.yaw; return atStart ? 30 + r : 18 + r; }
+    if (id.startsWith('ra:')) return atStart ? 12 + r : 25 + r;
+    return 1.4 + (a.hs0 % 12) * .12;
+  }
   const availableWays = [], preferredWays = [];
   let pedGo = null;
   function walkSignal(mx, mz, dx, dz) {
@@ -1942,6 +2005,13 @@ export function createNpcManager(
     a.pts = a.ch.p; a.zone = a.ch.zn; a._tv = -1;
     a.d = side ? -1 : 1; a.vi = side ? (a.pts.length >> 1) - 1 : 0;
     if (!via[3] || via[blocked ? 4 : 5]) a.vi += a.d;
+  }
+  // Is the next point of their way behind them (more than 120 degrees off)? At walking pace that looks like a change of mind.
+  function pointsBack(a, x, z) { const dx = x - a.x, dz = z - a.z, L = hy(dx, dz); return L > .6 && (dx * sin(a.yaw) + dz * cos(a.yaw)) / L < -.5; }
+  function leadsBack(a, l) {
+    const p = l[0].p, n = p.length >> 1; let i = l[1] ? n - 1 : 0; const d = l[1] ? -1 : 1;
+    if (!l[2]) i = passed(p, i, d, a.x, a.z); if (hy(p[2 * i] - a.x, p[2 * i + 1] - a.z) < 1.5 && i + d >= 0 && i + d < n) i += d;
+    return pointsBack(a, p[2 * i], p[2 * i + 1]);
   }
   function advanceWay(a, cr) {
     // A single marked crossing may contain several path corners. Keep
@@ -1966,6 +2036,8 @@ export function createNpcManager(
       availableWays.push(l);
       if (l[0] !== a.pCh) preferredWays.push(l);
     }
+    // On, not back, as long as there is a way on.
+    if (!a._g && preferredWays.some(l => !leadsBack(a, l))) for (let i = preferredWays.length; i--;) if (leadsBack(a, preferredWays[i])) preferredWays.splice(i, 1);
     const use = preferredWays.length ? preferredWays : availableWays, hop = ni >= nV ? a.ch?.hp1 : a.ch?.hp0;
     let pick = use.length ? use[(a.hs0 + (a._st = (a._st || 0) + 1)) % use.length] : null, b = 1e18;
     // 시장 구경 중에는 같은 방향의 다음 보행로를 자주 잇는다(추정).
@@ -2007,7 +2079,7 @@ export function createNpcManager(
       a.pCh = a.ch; a.ch = B; a.pts = B.p; a.zone = B.zn; a.vi = vi; a._tv = -1;
       a.d = hop[4] || (vi <= 0 ? 1 : vi >= nB - 1 ? -1 : (a.hs0 + (a._st = (a._st || 0) + 1)) & 1 ? 1 : -1);
       if (x) { if (!cr) a.wt = .55 + (a.hs0 % 6) * .12; a.xg = 1; }
-    } else { a.d = -a.d; a.vi = cl(a.vi + a.d, 0, nV - 1); a._tv = -1; if (!cr) a.wt = 1.4 + (a.hs0 % 12) * .12; }
+    } else { a.d = -a.d; a.vi = cl(a.vi + a.d, 0, nV - 1); a._tv = -1; a.wt = endWait(a, a.vi === 0); leaveDeadEnd(a); }
   }
 
   // 일상 동작 (Utility AI): 꼭짓점마다 활동별 확률로 멈춰 가게를 들여다보거나 폰을 보고, 고개를 돌린다. 표: templates.json ib
@@ -2035,8 +2107,22 @@ export function createNpcManager(
     }
   };
   // 플레이어 차와 보행자 (2026-12-10): 다가오는 차를 보면 옆으로 피하고, 피하지 못하면 치여 넘어졌다가 일어나 달아난다.
-  const PC = { on: false, x: 0, y: 0, z: 0, fx: 0, fz: 0, hl: 2.3, hw: .95, v: 0 };
-  let hitCd = 0, crash = null;
+  const PC = { on: false, x: 0, y: 0, z: 0, fx: 0, fz: 0, hl: 2.3, hw: .95, v: 0, yaw: 0, bend: 0, aim: 0 };
+  let hitCd = 0;
+  // What people do about a blast, a crash, somebody hurt or a car on the pavement (street-reacts.js)
+  const byPath = (a, x, z) => { const P = a.pts, n = P ? P.length >> 1 : 0; for (let i = max(1, a.vi - 2); i < min(n, a.vi + 4); i++) { const u = P[i * 2 - 2], w = P[i * 2 - 1], dx = P[i * 2] - u, dz = P[i * 2 + 1] - w, t = cl(((x - u) * dx + (z - w) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (hy(u + dx * t - x, w + dz * t - z) < 4) return true; } return false; };
+  const reP = { x: 0, z: 0 }, reacts = createReacts(street, {
+    // the pavement, and open ground beside it; streets for walkers and paths keep their own surface
+    ok(x, z, a) {
+      if (rfA(x, z) > -1e8) return false; const k = coll.kindAt?.(x, z, true) ?? 2; if (k === 2) return true;
+      // asphalt only for somebody whose own way runs along it (a back street without a kerb), and close to that way
+      if (k === 1) return a.ch?.c >= 4 && (a.re ? a.re.k0 ??= coll.kindAt(a.re.x0, a.re.z0, true) : coll.kindAt(a.x, a.z, true)) !== 2 && byPath(a, x, z) && !coll.inTrafficLane?.(x, z, a.y ?? heightAt(x, z));
+      return swA(x, z, 1) > -1e8 || coverAt(x, z) !== 3 && abs(heightAt(x, z) - (a.y ?? heightAt(x, z))) < 1.1;
+    },
+    solid(x, z) { reP.x = x; reP.z = z; return !!coll.hits?.(reP, .26); },
+    turn: turnStride, steer: (a, x, z, v, dt) => a._walk ? flow.steer(a, x, z, v, dt) : null,
+    free(a) { pl?.free(a.st?.k); }, join: a => { if (a.pts === a.ch?.p) navDone(a); }, witness(a) { deed(a.npc?.uuid, 'w'); },
+  });
   function pedestrianHit(p, dt) {
     const hit = touch(PC,p,.32,dt);
     if (!hit || hit.speed <= 2.2) return;
@@ -2045,12 +2131,16 @@ export function createNpcManager(
     repAdd('x'); kick.harm = hit.speed;
     return kick;
   }
-  function carFrame() {
+  function carFrame(dt) {
     const c = st?.car, sp = st?.mode === 'drive' && c?.pos ? FleetSpecs[c.id] : null;
     PC.on = !!sp && !(c.agl > 3) && /* 하늘 기체는 땅에 있을 때만 */ Math.hypot(c.speed,c.kickX||0,c.kickZ||0) > 1.2;
     if (!PC.on) return;
     Object.assign(PC, drivingBody(c,sp));
     PC.v = c.speed;
+    // A car on the pavement, or one that will be where somebody stands within a second or so, frightens everybody around it.
+    const yaw = atan2(PC.fx, PC.fz), turned = atan2(sin(yaw - PC.yaw), cos(yaw - PC.yaw)); PC.yaw = yaw; PC.bend = dt > 0 && PC.v > 1 ? cl(turned / (dt * PC.v), -.2, .2) : 0; // 1 / radius
+    if (simT - PC.aim < .3 || abs(PC.v) > 4 && swA(PC.x, PC.z, 1) > -1e8 && coll.kindAt?.(PC.x, PC.z, true) === 2)
+      street.post('danger', PC.x, PC.z, { y: PC.y, vx: PC.vx, vz: PC.vz, who: PC });
   }
   // [BLDG-B] on a wall top chain (c.wy, regional-crowd.js wallLines): the walkway height at the walker's place on its chain; walking
   //   on from a chain end over the gap to the next piece of wall (a tower, a join) it keeps the last height (a._wyL); null off the walls
@@ -2074,6 +2164,14 @@ export function createNpcManager(
     const d = y - heightAt(x, z);
     return d >= -.05 && d <= .55 && (gy == null || abs(gy-y) <= .9 || abs(gy-floor) <= .9) ? floor : y;
   };
+  // A foot takes about .3 s to climb a kerb (estimated), so the body rises over it instead of jumping its height in one frame.
+  // The rate grows with the gap, which keeps up with stairs. Another level (1.8 m) is not a step: take it at once.
+  const easeY = (y, ty, dt) => {
+    const gap = y == null ? Infinity : abs(ty - y), step = dt * min(4.5, max(.5, gap * 6));
+    return gap > 1.8 || gap <= step ? ty : ty > y ? y + step : y - step;
+  };
+  // The same ground at another place near citizen a (people/feet.js): the levels a walks on, never another deck.
+  const groundNear = (a, x, z, y) => { const X = a.x, Z = a.z, l = a._wyL; a.x = x; a.z = z; const g = groundAt(a, y); a.x = X; a.z = Z; a._wyL = l; return g; };
   // 다치고(life/casualties.js), 체력이 바닥나면 구급대원이 올 때까지 누워 있는다. a.fell: 목록에 올라 있는 동안
   const fallen = new Set(); let blastN = CA.blasts.at(-1)?.n || 0;
   function injure(a, amount) {
@@ -2108,12 +2206,12 @@ export function createNpcManager(
         coll.push?.(a, .3, a.y + .5); // 벽과 난간, 지하철 출입구를 뚫고 날아가지 않는다
         const g = groundAt(a, a.y + 1);
         if (a.y <= g && a.kdVy < 0) { a.y = g; a.kdA = false; a.kdR = -1.5; }
-      } else { a.kdVx *= .9; a.kdVz *= .9; a.x += a.kdVx * dt; a.z += a.kdVz * dt; if (abs(a.kdVx) + abs(a.kdVz) > .1) coll.push?.(a, .3, a.y + .5); a.y = groundAt(a, a.y); a.kdR += (a.kdT < 1 ? -a.kdR : 0) * min(1, dt * 4); }
+      } else { a.kdVx *= .9; a.kdVz *= .9; a.x += a.kdVx * dt; a.z += a.kdVz * dt; if (abs(a.kdVx) + abs(a.kdVz) > .1) coll.push?.(a, .3, a.y + .5); a.y = easeY(a.y, groundAt(a, a.y), dt); a.kdR += (a.kdT < 1 ? -a.kdR : 0) * min(1, dt * 4); }
       if (a.kdT <= 0) a.kdT = a.kdR = 0;
       return 1;
     }
     // 차를 피한 사람은 보도 위라면 잠깐 서서 지나가는 차를 눈으로 좇는다 (1.4~2.9초, 추정)
-    if (a.dgT > 0) { if ((a.dgT -= dt) <= 0 && !a.xg && !a._crossWalk && coll.kindAt(a.x, a.z, true) !== 1) { a.wt = 1.4 + (a.hs0 % 6) * .3; a.restYaw = atan2(PC.x - a.x, PC.z - a.z); a.dgL = simT + a.wt; } a.x += a.dgX * dt; a.z += a.dgZ * dt; a.y = groundAt(a, a.y); return 2; }
+    if (a.dgT > 0) { if ((a.dgT -= dt) <= 0 && !a.xg && !a._crossWalk && coll.kindAt(a.x, a.z, true) !== 1) { a.wt = 1.4 + (a.hs0 % 6) * .3; a.restYaw = atan2(PC.x - a.x, PC.z - a.z); a.dgL = simT + a.wt; } a.x += a.dgX * dt; a.z += a.dgZ * dt; a.y = easeY(a.y, groundAt(a, a.y), dt); return 2; }
     if (!PC.on) return 0;
     const dx = a.x - PC.x, dz = a.z - PC.z;
     if (abs(dx) > 30 || abs(dz) > 30 || abs((a.y ?? PC.y) - PC.y) > 2.4) return 0;
@@ -2121,16 +2219,18 @@ export function createNpcManager(
     const kick = pedestrianHit(a,dt);
     if (kick) {
       throwDown(a, kick.vx, kick.vz, kick.vy, kick.spin); injure(a, harmOf(kick.harm, ageOf(a)));
-      crash = { x: a.x, z: a.z, t: simT, a }; deed(a.npc?.uuid, 'x');
+      const e = street.post('hit', PC.x, PC.z, { y: PC.y }); if (e) { e.who = a; e.player = true; e.x = a.x; e.z = a.z; } deed(a.npc?.uuid, 'x');
       // 걷지 못할 만큼 다친 사람은 구급차가 맡는다. 제 발로 일어나는 사람만 나중에 찾아와 따진다 (street/encounters.js)
       if (a.npc && !a.isCrowd && !a.fell) dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'hit', u: a.npc.uuid } }));
       return 1;
     }
+    if (v > 5 && sg > 0 && al > PC.hl && al < PC.hl + v * 1.3 && abs(sd - .5 * PC.bend * al * al) < PC.hw + .8 && !a.ch?.sky) PC.aim = simT;
     // 피하기: 앞 3~(3+0.9v)m 안, 차 폭 안쪽이면 한 번만 판정한다. 빠를수록 피하기 어렵다.
     if (al > PC.hl && al < PC.hl + 3 + v * .9 && abs(sd) < PC.hw + 1.4 && v > 3.5 && !(a.dgN > simT)) {
       a.dgN = simT + 2.5;
       if (Math.random() < cl(1.2 - v / 20, .2, .95)) {
-        const side = sd >= 0 ? 1 : -1, ds = 6.5;
+        let side = sd >= 0 ? 1 : -1; const ds = 6.5, off = q => coll.kindAt(a.x + PC.fz * q * 3, a.z - PC.fx * q * 3, true) === 1;
+        if (abs(sd) < .6 && off(side) && !off(-side)) side = -side;          // straight ahead of it: the shop side, not the traffic
         a.dgT = (PC.hw + 1.6 - abs(sd)) / ds + .2; a.dgX = PC.fz * side * ds; a.dgZ = -PC.fx * side * ds; a.wt = 0;
         turn(a, a.dgX, a.dgZ, 1);
         return 2;
@@ -2402,7 +2502,7 @@ export function createNpcManager(
   const keepPeople = onGiveUp(() => { const old = nearAv; nearAv = nearP = null; old?.dispose(); });
   function loadNear(low) {
     const fresh = newPeople();
-    nearP = import(fresh ? '../people/street.js' : './npc-avatars.js').then(m => { if (!disposed && fresh === newPeople()) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera, ground: (x, z, y) => { const s = swA(x, z, 2); return abs(s - y) < .5 ? s : coll.surfaceAt?.(x, z, y, .5) ?? y; } }); }).catch(e => { if (fresh) giveUp('street', e); });
+    nearP = import(fresh ? '../people/street.js' : './npc-avatars.js').then(m => { if (!disposed && fresh === newPeople()) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera, ground: (x, z, y) => { const s = swA(x, z, 2); return abs(s - y) < .5 ? s : coll.surfaceAt?.(x, z, y, .5) ?? y; }, foot: groundNear }); }).catch(e => { if (fresh) giveUp('street', e); });
   }
   const indoor = [];
   // 실내와 거리에서 근접 한도와 캐시를 공유한다. 외출하는 가족만 거리 시민과 함께 고른다.
@@ -2707,6 +2807,13 @@ export function createNpcManager(
     // 집으로: 계획 행이 집인 시민은 집이 220m 안이면 갈림길마다 집 쪽 길을 고르고, 45m 안에 닿으면 데리고 다니던 아이와 함께 집에 들어가 사라진다 (그 행 동안 다시 나오지 않음)
     if ((hmT += dt) > 1) {
       hmT = 0;
+      // The door is up to 45 m off: whoever is watched walks on and goes in once nobody looks, or at the door itself.
+      const goIn = (a, d) => {
+        const gone = active.filter(k => k === a || k.npc.guardianUuid === a.npc.uuid);
+        if (d > 5 && camera && gone.some(k => watched(k, px, pz))) return false;
+        for (const k of gone) { active.splice(active.indexOf(k), 1); liveAct.delete(k.npc.uuid); }
+        return true;
+      };
       for (const a of [...active]) {
         // Finish the crossing before changing route or entering a building.
         if (a._np?.via || a._np?.meal || talkingHere(a)) continue;
@@ -2724,14 +2831,14 @@ export function createNpcManager(
           schedulePace(a, r, h, d);
           if (!a._g && !a._at && d < 1500) aim(a, [x, z]);
           if (!a._at && d > 60 && d < 700 && a._nk !== gk && navAim(a, x, z)) a._nk = gk; // 가까우면 실제 길을 찾아 걷는다
-          if (d < 45 && !a._at) { if (/work|lunch|cafe|errand|commute/.test(r[2])) { homeIn.set(n.uuid, r[0]); for (const k of active.filter(k => k === a || k.npc.guardianUuid === n.uuid)) { active.splice(active.indexOf(k), 1); liveAct.delete(k.npc.uuid); } } else { a._at = 1; a._g = null; } }
+          if (d < 45 && !a._at) { if (/work|lunch|cafe|errand|commute/.test(r[2])) { if (goIn(a, d)) homeIn.set(n.uuid, r[0]); } else { a._at = 1; a._g = null; } }
           continue;
         }
         schedulePace(a, r, h);
         const x = toX(hm.lon), z = toZ(hm.lat), d = d2(x, z, a.x, a.z); if (d > 220) continue;
         if (!a._g) aim(a, [x, z]);
         if (d > 60 && a._nk !== gk && navAim(a, x, z)) a._nk = gk;
-        if (d < 45) { homeIn.set(n.uuid, r[0]); for (const k of active.filter(k => k === a || k.npc.guardianUuid === n.uuid)) { active.splice(active.indexOf(k), 1); liveAct.delete(k.npc.uuid); } }
+        if (d < 45 && goIn(a, d)) homeIn.set(n.uuid, r[0]);
       }
     }
 
@@ -2787,7 +2894,7 @@ export function createNpcManager(
       propGh.push(p);
     }
     flow.frame(all, dt, shopper, px-pvX, pz-pvZ, ambGh, propGh);
-    carFrame(); casualtyFrame(); hitCd -= dt;
+    carFrame(dt); casualtyFrame(); hitCd -= dt; reacts.frame(all, simT);
     for (const s of slots.values()) { s.n = s.c.k = 0; s.b.center.set(px, py + 2, pz); }
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];
@@ -2807,9 +2914,11 @@ export function createNpcManager(
     const wxm = weather?.mode, icy = !!weather?.icy, snowL = (weather?.snowCover ?? 0) >= 1 /* 3 cm 넘게 쌓인 눈길도 조심조심(추정) */, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0) + coldS, wxW = wxWalk(isR, wxm, icy, snowL), wxV = (wxW === 1 ? tempWalk(weather?.liveData?.tempC) : wxW) * (late ? .94 : 1);
     const acc = a => (a.hl ? NCOL[0] : a.talkT > 0 ? NCOL[1] : a.specT > 0 ? NCOL[2] : at && !a.isCrowd && social.hasTopic(a.npc.uuid, at) ? NCOL[3] : 0);
 
+    noticeFrame(dt, playerPos, moved < 5 && dt > 0 ? dxP / dt : 0, moved < 5 && dt > 0 ? dzP / dt : 0, pvS < .3, isR);
     // Special cases in the frame scheduler should not deoptimize the
     // per-person loop. Step in order so companions see the same positions
     // and the closest interaction target still wins ties.
+    scenes.step(simT, dt, all, px, pz, h, open && sel ? sel.uuid : null);
     for (const a of all) stepActor(a);
 
     function stepActor(a) {
@@ -2831,7 +2940,7 @@ export function createNpcManager(
       // 손잡고 걷기 (추정): 8살 이하 아이(9~11살은 길을 건너는 동안만, 어린이 교통안전 교육의 손잡고 건너기)는 우산, 유모차가 없으면 보호자 왼쪽(빈손 쪽)에 붙어 손을 잡는다
       // 연인은 같은 손잡기를 쓴다 (walk-style.js coupleHold, 추정). 아이가 이미 그 손을 잡고 있으면 양보
       const cpl = !!(g && !g.ab && a.cmp && a.npc && g.npc && !isKid(a.npc) && !(g.hihK && g.hihK !== a && g.hihT > simT - .3) && coupleHold(a.hs0, g.hs0, a.npc.age, g.npc.age, a.npc.sex === T.ch.sx[0], g.npc.sex === T.ch.sx[0], g.activity, simT));
-      a.hih = !!(g && !g.ab && (isKid(a.npc) && ((a.npc.age ?? 9) <= 8 || (a.npc.age ?? 9) <= 11 && (a.xg || g.xg || a._crossWalk || g._crossWalk)) && !(a.kdash > simT) || cpl) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
+      a.hih = !!(g && !g.ab && (isKid(a.npc) && ((a.npc.age ?? 9) <= 8 || (a.npc.age ?? 9) <= 11 && (a.xg || g.xg || a._crossWalk || g._crossWalk || a.re || g.re)) && !(a.kdash > simT) || cpl) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
       if (a.hih) g.hihK = a, g.hihT = simT;
       // 아이와 걷는 보호자는 아이 걸음에 맞추고, 아이가 1.2 m 넘게 처지면 점점 늦추고 6 m 넘게 처지면 서서 기다린다 (어른이 아이와 걸으면 느려진다; 크기는 추정)
       // 일행 걸음 (Moussaid 외 2010, PLoS ONE: 낮은 밀도에서 속도 = 1.26 - .04 x 일행 수 m/s): 리더는 따라오는 동료 수만큼 조금 느리게 걷는다 (2명 3%, 3명 7%). 아이와 걷는 보호자는 아래 아이 걸음 규칙
@@ -2866,7 +2975,7 @@ export function createNpcManager(
       // signalFlash, tests/ped-walk-steady.mjs)
       let leavingKerb = false;
       if (a.xg) a._crossWalk = true; else a._lrOn = a._red = 0;
-      if (a.xg && !(a.wt >= .05)) {
+      if (a.xg && !(a.wt >= .05) && !a.re?.hot) {
         const [mx, mz, dx, dz] = a.xg === 1 ? [(a.x + tx) / 2, (a.z + tz) / 2, tx - a.x, tz - a.z] : a.xg;
         if (walkSignal(mx,mz,dx,dz) && (!a._np?.via && !a._np?.meal || crossingClear(a, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz))) {
           // 파란불로 바뀐 순간 모두 함께 떠나지 않는다: 반응 .4~1.8초, 화면을 보던 사람은 .8초 더 (보행자 출발 지연 관찰의 크기만 따른 추정)
@@ -2920,11 +3029,6 @@ export function createNpcManager(
       const tk = open && sel && sel.uuid === a.npc?.uuid && dp < 4.5 && sameLevel(a,playerPos) && clearForChat(a,playerPos,coll) &&
         (!cr ? canStop(a) : walking && !ride && !st?.bike && !st?.inCar && st?.onGround !== false &&
           !globalThis.__game?.traffic?.riding && canPauseForChat(a) && paved(a.x,a.z));
-      // 반응: 사고가 나면 22m 안 사람들이 둘러서서 보고 셋 중 하나는 휴대폰으로 신고한다. 걸어서 가까이 지나가면 손을 흔든다.
-      if (crash && !a.ch?.sky && simT - crash.t < .4 && a !== crash.a && canStop(a) && !a.st && !(a.wt > 99) && d2(a.x, a.z, crash.x, crash.z) < 22) {
-        const an = atan2(a.x - crash.x, a.z - crash.z), r = 2.4 + (a.hs0 % 5) * .35;
-        a.st = { x: crash.x + sin(an) * r, z: crash.z + cos(an) * r, y: a.y, yaw: an + Math.PI, s: 1 }; a.wt = 9 + a.hs0 % 7; a.ph = !(a.hs0 % 3); deed(a.npc?.uuid, 'w');
-      }
       let welcome, linger = false;
       // A second face-to-face rendezvous may end with a few steps together.
       // The friend waits only while the invitation can actually be seen.
@@ -3096,19 +3200,24 @@ export function createNpcManager(
           a.txS = simT; a.wt = 5.5 + (a.hs0 % 4); a.ph = 1;
         }
       }
+      if (notice.on) notice.step(a, dp);
       if (a.wv > 0) a.wv -= dt;
       const ps = !rw && (glance || linger || a.plazaLook || nc || spc || tk || hl || gr || a.wt > 0 || a.wv > 0 || (g && (g.talkT > 0 || g.grT > 0 || g.wt > 0)));
-      let mv = false, lx = 0, lz = 0, lk = 0;
+      let mv = false, lx = 0, lz = 0, lk = 0, keepUp = .35;
       const startX = a.x, startZ = a.z;
       const kr = rw ? 0 : carReact(a, dt);
+      if (kr === 1 && !(a.kdT > 0)) reacts.fallen(a);
+      if (tk && a.re) reacts.finish(a);
+      const re = kr || rw || a.ab ? null : reacts.step(a, dt, g, tx, tz);
       if (kr || ps || rw || g) { a._clear = 0; a._pace = a.spd; }
       if (kr) mv = kr === 2;
+      else if (re) { mv = re.mv; lx = re.lx; lz = re.lz; lk = re.lk; a._pace = a.re?.v || 0; }
       else if (a.spT > simT && !a.sit) {
         // 낯선 플레이어가 너무 가까이 서 있으면 반 걸음 비켜 선다 (몸은 비키는 쪽, 고개는 플레이어)
         const nx = a.x + a.spX * .9 * dt, nz = a.z + a.spZ * .9 * dt;
         if (swOk(nx, nz, 1)) { a.x = nx; a.z = nz; mv = true; lx = a.spX; lz = a.spZ; lk = 8; } else a.spT = 0;
       }
-      else if (nc && !a.sit && !a.st && a.w !== st?.pos && !a.w.sit && hy(a.w.x - a.x, a.w.z - a.z) > 1.35) {
+      else if (nc && !a.sit && !a.st && a.w !== st?.pos && !a.w.sit && hy(a.w.x - a.x, a.w.z - a.z) > (a.gaitMode > 0 ? 1.22 : 1.35)) {
         // 이야기할 때는 서로 1.1~1.3 m까지 다가선다 (아는 사이 대화 거리, Hall 1966 개인 거리; 정확한 한국 값은 추정)
         const d = hy(a.w.x - a.x, a.w.z - a.z), ux = (a.w.x - a.x) / d, uz = (a.w.z - a.z) / d, stp = min(d - 1.2, a.spd * .8 * dt);
         if (stp > 0 && swOk(a.x + ux * stp, a.z + uz * stp, 1)) { a.x += ux * stp; a.z += uz * stp; mv = true; lx = ux; lz = uz; lk = 7; a.talkT = max(a.talkT, 1.2); }
@@ -3120,22 +3229,29 @@ export function createNpcManager(
       else if (a.st?.trail && a.wt > 0) mv = pl.stepBench(a,dt,nc || hl || tk,turnStride);
       else if (a.st && a.wt > 0 && !nc && !hl && !tk) {
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
-        if (r2 > .15) {
-          const stp = min(r2, a.spd * dt); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;
+        if (r2 > (s.scene ? .05 : .15)) {
+          let stp = min(r2, (s.v || a.spd) * dt); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;
           // 줄 끝이나 대화 자리로 갈 때 서 있는 사람을 뚫고 지나가지 않게 옆으로 비켜 간다 (멈추지는 않는다; 마지막 0.9 m는 곧장)
           const sv = r2 > .9 && a._walk && flow.steer(a, lx, lz, a.spd, dt);
           if (sv && (sv.fx * lx + sv.fz * lz) > .3 && swOk(a.x + sv.fx * stp, a.z + sv.fz * stp, 1)) { lx = sv.fx; lz = sv.fz; }
-          a.x += lx * stp; a.z += lz * stp; mv = true; lk = 6; a.wt += dt;
+          // street-scenes.js: they turn before they set off, and keep their heading beside somebody they walk with (s.go)
+          if (s.go && r2 < .8) { a.x += lx * stp; a.z += lz * stp; lx = sin(s.yaw); lz = cos(s.yaw); lk = 6; }
+          else { if (s.scene) stp *= turnStride(a, lx, lz, dt); else lk = 6; a.x += lx * stp; a.z += lz * stp; }
+          mv = true; a.wt += dt;
         }
-        else { a.x = s.x; a.z = s.z; if (!s.peer) a.y = s.y; a.sit = !s.s; if (s.h) a.ab = 1; lx = sin(s.yaw); lz = cos(s.yaw); lk = 4; }
+        else { a.x = s.x; a.z = s.z; mv = !!s.go; if (!s.peer) a.y = s.y; a.sit = !s.s; if (s.h) a.ab = 1; lx = sin(s.yaw); lz = cos(s.yaw); lk = 4; }
       }
-      else if (!ps && (rw ? rem > 2.1 : g ? rem > .35 : nV > 1)) {
+      // Company sets off once .35 m behind its place and then walks on while the other walks. One limit for both was a start and a stop every few frames.
+      else if (!ps && (rw ? rem > 2.1 : g ? rem > (keepUp = a.gaitMode > 0 && g.gaitMode > 0 ? .05 : .35) : nV > 1)) {
         // A narrow bollard gap needs a more precise launch point.
         // A point beside a post or a planter cannot be reached exactly. Close by and no nearer for a second counts as there, or they circle it for ever.
         if (rem > .34 && rem < 1.6 && !rw && !g && !a._np && !a._arc && !a.xg && !a._crossWalk) {
           if (a._nv !== a.vi || a._np0 !== a.pts || rem < a._nr - .05) { a._nv = a.vi; a._np0 = a.pts; a._nr = rem; a._nt = 0; } else a._nt += dt;
+          // Whoever stepped round somebody and is level with the point already has it behind them: no walking back for it.
+          const j = (a.vi - a.d) * 2, P = a.pts;
+          if (j >= 0 && j < P.length && (tx - a.x) * (P[a.vi * 2] - P[j]) + (tz - a.z) * (P[a.vi * 2 + 1] - P[j + 1]) < 0) a._nt = 2;
         } else a._nt = 0;
-        if (!(a._nt > 1) && (rem > .34 || rem > .08 && (a._arc || a._np?.meal || a._np?.back || !a.vi && a._np?.via?.[6]?.site))) {
+        if (!(a._nt > 1) && (rem > .34 || g && rem > keepUp || rem > .08 && (a._arc || a._np?.meal || a._np?.back || !a.vi && a._np?.via?.[6]?.site))) {
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
           let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(max(g.spd * 1.15, isKid(a.npc) && rem > 2.5 ? (a.kdash > simT ? 2.8 : 2) : 0), rem * 1.1)) :
             a._np?.speed || streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
@@ -3154,7 +3270,13 @@ export function createNpcManager(
           if (a._crossWalk && !rw && !g && !a._np?.via?.[6]?.site) {
             if (!(a.hurN > simT)) { a.hurN = simT + .4; a.hur = pedGo && rem > 2 && !walkSignal(a.x, a.z, lx, lz); }
             if (a.hur) speed = max(speed, min(2.3, speed * 1.3));
+            if (a.rushT > simT) speed = max(speed, 2.8);
           }
+          // Whoever has to turn back while walking stands for a moment first (1 to 2 s, estimated), whatever the reason.
+          // Reaching a point of the way costs one frame without a step, so the last .4 s count.
+          if (a.gaitSpeed > .4) a._wkT = simT;
+          if (!rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && !a.ch?.sky && simT - a._wkT < .4 && rem > .6 &&
+            !(simT - a._tbT < 5) && lx * sin(a.yaw) + lz * cos(a.yaw) < -.5) { a._tbT = simT; a.wt = max(a.wt || 0, 1 + (a.hs0 >>> 4) % 10 * .1); speed = 0; }
           const steer = !rw && !g && flow.steer(a, lx, lz, speed, dt, sideBySide ? pair.shoulder : 0, playerPos, dxP, dzP);
           if (steer) {
             lx = steer.fx; lz = steer.fz;
@@ -3179,10 +3301,11 @@ export function createNpcManager(
             if (a.xg !== 1 || walkSignal((x+tx)*.5,(z+tz)*.5,tx-x,tz-z)) a.xg=0;
             else { stp=0; a.wt=.3; }
           }
+          if (stp < .06 * dt) stp = 0; // no walking on the spot behind somebody
           a.x += lx * stp; a.z += lz * stp;
           mv = stp > 0;
           // Boxed in: short of a third of their own pace for .7 s. Nobody shuffles on the spot, they stand a moment and then try again.
-          if (!rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && stp < speed * dt * .33) {
+          if (speed > 0 && !rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && stp < speed * dt * .33) {
             if ((a._slw = (a._slw || 0) + dt) > .7) { a._slw = 0; a.wt = max(a.wt || 0, .8 + ((a.hs0 >>> 5) + (simT | 0)) % 10 * .1); }
           } else if (a._slw > 0) a._slw -= 2 * dt;
           if (mv && !rw && !g && !leavingKerb && !a.xg && !a._crossWalk && !a._np && !sideBySide && pair.actor !== a) kerbStrip(a, nV, dt);
@@ -3204,8 +3327,17 @@ export function createNpcManager(
       else if (hl || tk || a.plazaLook) { lx = px - a.x; lz = pz - a.z; lk = a.plazaLook ? 3 : 5; }
       else if (a.restYaw != null && a.wt > 0 && !a.xg) { lx = sin(a.restYaw); lz = cos(a.restYaw); lk = 3; }
       else if (g && a.kdash > simT && !mv) { lx = g.x - a.x; lz = g.z - a.z; lk = 4; } // 앞질러 와서는 돌아서 보호자를 본다
+      // out of the player's way with a sidestep, one shoulder turned when the player runs (notice-player.js)
+      if ((a.ntX || a.ntZ) && notice.on && !kr && !a.sit && !a.st) {
+        const x = a.x + a.ntX * dt, z = a.z + a.ntZ * dt;
+        if (swOk(x, z, 2)) {
+          a.x = x; a.z = z;
+          if (!mv && a.ntX * a.ntX + a.ntZ * a.ntZ > .02) mv = true;
+          if (a.ntB > simT && dp < 3.5) { const n = hy(lx, lz) || 1; lx = lx / n + .7 * (px - a.x) / max(dp, .3); lz = lz / n + .7 * (pz - a.z) / max(dp, .3); lk = max(lk, 6); }
+        } else a.ntX = a.ntZ = 0;
+      }
       if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; a.smk = 0; }
-      const busy = mv || kr || a.plazaLook || a.st?.peer || nc || tk || gr || hl || spc || arriving || glance || linger || a.wv > 0;
+      const busy = mv || kr || re || a.plazaLook || a.st?.peer || nc || tk || gr || hl || spc || arriving || glance || linger || a.wv > 0;
       if (a.snackAt != null) {
         if (isR || wxm === 'snow') {
           // 받기 전에는 대기만 멈춘다. 우산을 펴느라 내려놓은 꼬치는 다시 꺼내지 않는다.
@@ -3215,6 +3347,7 @@ export function createNpcManager(
           simT >= a.snackAt && simT < a.snackAt + 14 ? max(.001,simT-a.snackAt) : 0;
       }
       a.gesture = idleCue(a, dt, busy || a.snack, isR || wxm === 'snow', h, weather?.liveData?.tempC);
+      if (a.ntT > simT && !mv && !a.sit) a.gesture = a.ntG;
       const idleMode = a.wt > 0 && a.sit ? -2 : a.wv > 0 ? -3 : a.gesture === 'phone' ? -1 : 0;
       const phase = stepGait(a, mv ? hy(a.x - startX, a.z - startZ) : 0, dt, mv, idleMode);
       if (a.st?.rest && a.st.trail && !kr) pl.slideBench(a);
@@ -3260,10 +3393,11 @@ export function createNpcManager(
             trip.sz = lz*slope;
           }
         } else if (trip?.sx != null) ty += trip.sx*gdx + trip.sz*gdz;
-        gy = a.y = gy == null || abs(ty - gy) > 1.8 ? ty : gy + cl(ty - gy, -dt * 4.5, dt * 4.5);
+        gy = a.y = easeY(gy, ty, dt);
       }
       const col = acc(a), k = slot.c.k++; slot.n++;
       if (a.buskLift) gy += a.buskLift;
+      if (a.ntJ > simT - 2) gy += notice.lift(a);
       a._gy = gy; a._idx = k;
       writePose(a, slot, k, gy, col, nc || hl);
       // 고개 돌리기: 걸어서 6.5m 안으로 지나가는 플레이어를 앞쪽에서 1.6초쯤 힐끗 보고 고개를 되돌린다(말 거는 상대면 계속 본다).
@@ -3316,8 +3450,8 @@ export function createNpcManager(
       a.trl = !a.stall && !a.strl && (a.sit ? !!a.trl : pullsTrolley(a.hs0, n?.age ?? 0, n?.sex !== T.ch.sx[0], h, isR, a.activity, marketNearby)); // 장바구니 끌개 (walk-style.js, 추정)
       a.sbg = !a.stall && !a.strl && !a.trl ? shopBag(a.hs0, a.activity, marketNearby, h, isR) || (a.sit ? 0 : takeoutCup(a.hs0, a.activity, h, isR, n?.age, SLEEVE.value >= 1)) : 0; // 장 본 봉지, 테이크아웃 컵 (walk-style.js, 추정)
       // 한잔한 사람 (추정): 금토 밤 번화가에서 먼 군중과 같은 몫(ambE.tipsy, 22시 넘어 늘어 새벽 1시 무렵 가장 많음). 20~65세, 사람마다 고정
-      a.tps = !a.stall && !a.sit && !a.strl && (n?.age ?? 30) >= 20 && (n?.age ?? 30) <= 65 && (Math.imul(a.hs0, 0x27d4eb2d) >>> 0) % 1000 < (ambE.tipsy || 0) * 1000;
-      a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' && !!a.carry || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
+      a.tps = !!a.drunk || !a.stall && !a.sit && !a.strl && (n?.age ?? 30) >= 20 && (n?.age ?? 30) <= 65 && (Math.imul(a.hs0, 0x27d4eb2d) >>> 0) % 1000 < (ambE.tipsy || 0) * 1000;
+      a.wsN = a.sit || a.re?.hot ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' && !!a.carry || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
         { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip), wait: !!(a.xg && a.wt > 0) });
     }
 
@@ -3335,7 +3469,7 @@ export function createNpcManager(
       }
       // 날씨와 시간: 비에는 움츠리고 서두르고, 눈길에는 움츠리고 조심조심, 바람에는 어깨를 웅크린다. 한밤중에는 지쳐서 처지고 느려진다
       // 벤치에서 휴대폰을 보는 군중은 화면 쪽으로 윗몸과 고개를 숙인다 (자세 채널, 숙임 .7이면 약 0.15 rad. 근거리 아바타는 seatPhone이 고개를 숙인다)
-      const sq = max(cl(a.sq + wxS, 0, 1), gr ? .9 * max(0, sin(min(a.grT, 1.5) * 2.1)) : 0, a.sph && a.sit && a._av == null ? .7 : 0), up = a.up * (wxS ? .3 : 1);
+      const sq = max(cl(a.sq + wxS, 0, 1), gr ? .9 * max(0, sin(min(a.grT, 1.5) * 2.1)) : 0, a.sph && a.sit && a._av == null ? .7 : 0, a.re?.pose === 'duck' || a.re?.pose === 'squat' ? 1 : a.re?.pose === 'puff' ? .8 : 0), up = a.up * (wxS ? .3 : 1);
       const crowdPose = stepPosture(a, simT, sq, up);
       // 걸음걸이 개성(walk-style.js): 나이, 성별, 성격, 기분, 활동, 기온, 휴대폰 사용으로 1초마다 고른다. 우산과 손잡이를 잡으면 팔은 그쪽이 맡는다
       if (!(a.wsT > simT)) {
@@ -3347,7 +3481,7 @@ export function createNpcManager(
       if (a.wsB > 0) a.wsB = Math.max(0, a.wsB - dt * 2.5);
       // 보폭과 속도(STYLES 6, 7열): 다리 동작 폭이 줄면 같은 거리에 발걸음이 잦아지고(gait.js), 휴대폰을 보면 조금 느려진다. 바뀔 때는 1초쯤에 걸쳐 따라간다
       a.wsK = strideOf(a.ws); a.wsV = (a.wsV ?? 1) + (paceOf(a.ws) - (a.wsV ?? 1)) * Math.min(1, dt * 1.2);
-      a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV * (a.strl ? .9 : a.trl ? .93 : 1) * (a.tps ? .8 : 1) * (a._cnT > simT - .5 && !(a._kidT > simT - .5) ? grpPace(a._cn) : 1); // 유모차를 밀면 10%, 끌개를 끌면 7%, 한잔하면 20% 느리게 (추정)
+      a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV * (a.strl ? .9 : a.trl ? .93 : 1) * (a.tps ? .8 : 1) * (a._cnT > simT - .5 && !(a._kidT > simT - .5) ? grpPace(a._cn) : 1) * (a.ntVt > simT ? a.ntV : 1); // 유모차를 밀면 10%, 끌개를 끌면 7%, 한잔하면 20% 느리게 (추정)
       slot.r[k * 3] = (phase - floor(phase)) + (abs(a.hdY) > .01 ? 1 + round((cl(a.hdY, -1.2, 1.2) + 1.2) * 100) : 0); slot.r[k * 3 + 1] = a.gaitMode;
       writeFade(a, slot.fade, k, slot.i);
       writeHands(a, slot, k, phase, mv, nc, g);
@@ -3453,6 +3587,8 @@ export function createNpcManager(
         } else if (mv && ((simT * .11 + (a.hs0 % 97) / 97) % 1) < .08) ht = (a.hs0 >>> 2) & 1 ? .65 : -.65;
       }
       if (a.gesture === 'phone' || a.wsPh && a.gaitMode > 0) ht = 0;
+      if (a.ntL > simT && !a.sit) ht = notice.head(a);
+      if (a.re) { const p = reacts.gaze(a); if (p) { const r = atan2(p.x - a.x, p.z - a.z) - a.yaw; ht = cl(atan2(sin(r), cos(r)), -1.05, 1.05); } else ht = a.re.hot ? 0 : ht; if (a.re.mate) a.chat = 1; }
       if (a.dgL > simT && PC.on) { const r = atan2(PC.x - a.x, PC.z - a.z) - a.yaw; ht = cl(atan2(sin(r), cos(r)), -1.05, 1.05); }
       // 건널목에 내려서는 첫 걸음에 왼쪽(가까운 차로의 차가 오는 쪽), 이어 오른쪽을 본다 (walk-style.js crossLook, 몫은 추정)
       { const lr = simT - (a.lrT ?? -1e9); if (lr < 1.35 && !a.sit) ht = lr < .7 ? .95 : -.85; }
@@ -3721,7 +3857,16 @@ export function createNpcManager(
   const rF = new THREE.Frustum(), rM = new THREE.Matrix4(), rV = new THREE.Vector3();
   let rFt = -1;
   const stallBody = new THREE.Sphere(new THREE.Vector3(),1.2);
+  // Would the player notice them gone? Within 25 m being out of the picture is no cover: one turn of the head and they are missing (estimated).
+  const watched = (a, px, pz) => { const d = d2(a.x, a.z, px, pz); return d < 120 && (d < 25 || !stallUnseen(a)); };
   const stallUnseen = a => !Number.isFinite(a._gy) || ridersUnseen(a.x,a.z,a._gy);
+  // little scenes among the people walking past (street-scenes.js)
+  const scenes = createStreetScenes({ ok: (x, z, y) => swOk(x, z) && seatClear(x, z, y), wall: (x, z) => rfA(x, z) > -1e8, unseen: (x, z, y) => ridersUnseen(x, z, y), hidden: (x, z, y) => ridersUnseen(x, z, y) || behindWall(x, z, y),
+    weekend: isWeekend, wx: () => effW() === NK[26] ? 'rain' : weather?.mode, harsh: () => { const c = weather?.feelsC; return c < -12 || c > 33; }, quiet: () => quietMode, street,
+    // some places on the pavements within 60 m, as walkers start on them
+    spots: () => { const { x, z } = st?.pos || {}, out = []; if (x == null) return out;
+      const near = sidewalks.active(floor(x / CS), floor(z / CS)).flatMap(n => n.chs).filter(c => c.c <= 6 && !c.wy && !c.low && !isoCh(c) && hRd(c.tx, c.tz) && abs(c.x - x) < 60 + c.l * .5 && abs(c.z - z) < 60 + c.l * .5);
+      for (let i = 0; i < 260 && near.length && out.length < 60; i++) { const sp = sampleChain(near[floor(Math.random() * near.length)], Math.random(), floor(Math.random() * 1e6), [], 0), d = sp && Math.hypot(sp.x - x, sp.z - z); if (d > 15 && d < 56) out.push(Object.assign(sp, { y: swA(sp.x, sp.z) })); } return out; } });
   const ridersUnseen = (x, z, feet) => {
     if (!camera) return false; // No view to confirm a safe off-screen reposition.
     if (rFt !== simT) { rFt = simT; camera.updateMatrixWorld(); rF.setFromProjectionMatrix(rM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
@@ -3730,6 +3875,12 @@ export function createNpcManager(
       return !rF.intersectsSphere(stallBody);
     }
     return hy(x - camera.position.x, z - camera.position.z) > 70 || !rF.containsPoint(rV.set(x, camera.position.y, z));
+  };
+  // a building stands between the camera and the place. Only for a camera near the ground: from above one looks over the roofs.
+  const behindWall = (x, z, y = swA(x, z)) => {
+    const c = camera?.position; if (!c || c.y - (y ?? 0) > 6) return false;
+    const n = Math.ceil(hy(x - c.x, z - c.z) / 1.5); for (let i = 1; i < n; i++) if (rfA(c.x + (x - c.x) * i / n, c.z + (z - c.z) * i / n) > c.y + 1) return true;
+    return false;
   };
   const inflate = ab => new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
   const regCrowd = () => regC || (regP ||= Promise.all([import('./regional-crowd.js'), import('../journey/market-data.js')])
@@ -3894,7 +4045,7 @@ export function createNpcManager(
     readyPromise, social, get refreshCount() { return refreshN; }, get terminalFlow() { return regTerm; }, get shelterWait() { return regShel; },
     get encounters() { return sim?.so?.log; },
     get open() { return open; }, get nearAv() { return nearAv; }, get citizens() { return citizens; }, get rest() { return restOn; }, hide, get active() { return active; }, get crowd() { return crowd; },
-    get inNorth() { return inNorth; }, get activeGu() { return curGu; }, get quietMode() { return quietMode; }, get nearest() { return nearest; }, get ride() { return ride; },
+    scenes, get inNorth() { return inNorth; }, get activeGu() { return curGu; }, get quietMode() { return quietMode; }, get nearest() { return nearest; }, get ride() { return ride; },
     openDrawer, closeDrawer, interactNearest, get talkingTo() { return open && sel?.uuid; },
     setQuietMode: v => { quietMode = !!v; if (quietMode) show(bub, 0); return quietMode; },
     set pedGo(f) { pedGo = f; },
