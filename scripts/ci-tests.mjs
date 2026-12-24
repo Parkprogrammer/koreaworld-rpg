@@ -326,6 +326,8 @@ const owners = [
   [/^(?:src\/webgpu\/(?:effects\/weather|light\/motion|pipeline|renderer|three)\.js|public\/app-ext\/precip\.js|tests\/webgpu\/pipeline\.html)$/, ['webgpu-weather']],
   [/^(?:src\/webgpu\/(?:light\/|pipeline\.js|renderer\.js|three\.js)|tests\/webgpu\/lamps\.html$|scripts\/vite-webgpu\.mjs$)/, ['webgpu-lamps']],
   [/^(?:scripts\/build-bank-heights\.mjs|public\/structs\/(?:pavement|bank-heights)\.js)$/, ['road-banks']],
+  // A DEM tile can change the centimetre offsets even with the same roads.
+  [/^(?:public\/chunks\/height_-?\d+_-?\d+\.bin|public\/data\/han-river\.json|scripts\/lib\/displayed-ground\.mjs)$/, ['bank-heights']],
   [/^(?:src\/chunk-worker\.js|public\/structs\/(?:pavement|bank-paths|road-structs)\.js|public\/data\/han-river\.json)$/, ['bank-paths']],
   [/^(?:scripts\/resnap-street-props\.mjs|public\/models\/heroes\/[\w-]+-street\.glb)$/, ['street-props-ground']],
   [/^public\/structs\/road-structs\.js$/, ['worker-tree-clearance']],
