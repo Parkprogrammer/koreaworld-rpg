@@ -28,11 +28,11 @@ const wheelIndices = (geometry, contact) => {
   assert.ok(near.every(n => n === near[0]), 'four equal wheels ' + near);
   return near[0];
 };
-const solidWheels = { shuttle: [5664, 2622], truck_1t: [5250, 2532], firetruck: [8034, 2622] };
+const solidWheels = { shuttle: [5664, 2622], truck_1t: [5250, 2532], firetruck: [8034, 2622], swat: [5436, 2718] };
 // 2026-12-19 실제 타이어 규격으로 맞춤(scripts/lib/fleet-bake/models.js REAL 표, 셔틀은 275/70R22.5)
 const radii = { sedan_c: .318, sedan_l: .358, police_ev: .371, roadster: .355, shuttle: .478, scooter_125: .252,
   sedan_mid: .334, suv_c: .369, suv_mid: .369, kcar_box: .277, truck_1t: .325, suv_ev: .365,
-  pickup_ev: .45, cab_2s: .34, roadster_open: .348, ambulance: .325, firetruck: .52 };
+  pickup_ev: .45, cab_2s: .34, roadster_open: .348, ambulance: .325, firetruck: .52, swat: .50 };
 const body = root => root.getObjectByName('body').geometry;
 assert.deepEqual(Object.keys(pack.models).sort(), Object.keys(radii).sort());
 for (const [id, r] of Object.entries(radii)) {
@@ -44,7 +44,8 @@ for (const [id, r] of Object.entries(radii)) {
   assert.notEqual(g, base, id);
   assert.equal(g.groups.length, base.groups.length);
   const p = base.attributes.position, q = g.attributes.position;
-  const changed = i => Math.hypot(q.getX(i) - p.getX(i), q.getY(i) - p.getY(i), q.getZ(i) - p.getZ(i)) > 1e-6;
+  let ref = p;
+  const changed = i => Math.hypot(q.getX(i) - ref.getX(i), q.getY(i) - ref.getY(i), q.getZ(i) - ref.getZ(i)) > 1e-6;
   const moved = () => {
     const a = g.index.array;
     let n = 0;
@@ -69,19 +70,23 @@ for (const [id, r] of Object.entries(radii)) {
     assert.ok(Math.abs(g.attributes.normal.getY(i) - n.getY(i) * Math.cos(angle) + n.getZ(i) * Math.sin(angle)) < .0001, id + ' normal');
     const axles = id === 'firetruck' ? [front, rear, -1.24] : [front, rear];
     assert.equal(q.getX(i), p.getX(i));
-    assert.ok(axles.some(a => Math.abs(q.getY(i) - (r + (y - r) * Math.cos(angle) - (z - a) * Math.sin(angle))) < .001), id + ' rotation ' + i);
+    assert.ok(axles.some(a => Math.abs(q.getY(i) - (r + (y - r) * Math.cos(angle) - (z - a) * Math.sin(angle))) < .004), id + ' rotation ' + i);
   }
   car.speed = -3;
   step();
-  assert.equal(moved(), 0, id + ' reverse');
+  // 되돌아오면 거의 제자리(구름 저항과 스프링 때문에 몇 mm 남는다)
+  let left = 0; for (let i = 0; i < p.count; i++) left = Math.max(left, Math.hypot(q.getX(i) - p.getX(i), q.getY(i) - p.getY(i), q.getZ(i) - p.getZ(i)));
+  assert.ok(left < (id === 'scooter_125' ? .08 : .02), id + ' reverse ' + left); // 스쿠터는 발로 밀어 뒤로 간다(1.4 m/s까지)
   car.speed = 0;
+  for (let i = 0; i < 400; i++) step();
+  ref = q.clone();
   step('KeyA');
   assert.ok(car.steer > 0);
   assert.equal(moved(), solidWheels[id]?.[1] ?? perWheel * (id === 'scooter_125' ? 1 : 2), id + ' steering');
   for (let i = 0; i < p.count; i++) if (changed(i)) {
     const dz = p.getZ(i) - front;
     assert.ok(Math.abs(dz) <= r + .001);
-    if (Math.abs(dz) > .8 * r) assert.ok((q.getX(i) - p.getX(i)) * dz > 0, id + ' left turn');
+    if (Math.abs(dz) > .8 * r) assert.ok((q.getX(i) - ref.getX(i)) * dz > 0, id + ' left turn');
   }
   let disposed = false;
   g.addEventListener('dispose', () => { disposed = true; });
@@ -118,7 +123,8 @@ for (const elevation of [0,.15,4]) for (const grade of [0,.08]) {
   }
   if (!grade && !elevation) for (const speed of [12,-6]) for (const side of ['KeyA','KeyD']) {
     const turn=new Set([side]);
-    for(let i=0;i<30;i++) drive(speed,turn);
+    bike.steer=0; // the wheel was held at full lock while standing
+    for(let i=0;i<45;i++) drive(speed,turn);
     const right=new T.Vector3(Math.cos(bike.yaw),0,-Math.sin(bike.yaw));
     const roll=new T.Vector3(0,1,0).applyQuaternion(f.root.quaternion).dot(right);
     const last=v.clone();

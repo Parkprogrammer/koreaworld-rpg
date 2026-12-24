@@ -55,6 +55,7 @@
   },
   "standalone": {
     "waterfall-seogwipo-jeongbang": "columnar-cliff-deck",
+    "waterfall-seogwipo-cheonjeyeon": "waterfall-deck",
     "cliff-seogwipo-daepo-jusangjeolli": "columnar-cliff-deck"
   },
   "landmarks": [
@@ -438,7 +439,12 @@
         "approxFacade": true,
         "approxDims": true,
         "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-natural-cave-entry.glb","groundOffset":[16.16,-14.31,22.41],
+        "glb": "models/heroes/shared-kr-natural-cave-entry.glb",
+        "groundOffset": [
+          16.16,
+          -14.31,
+          22.41
+        ],
         "ry": 0.5,
         "scale": 0.96,
         "coll": [
@@ -486,76 +492,19 @@
     },
     {
       "category": "caves-waterfalls",
-      "variant": "waterfall-deck",
-      "hero": {
-        "id": "waterfall-seogwipo-cheonjeyeon",
-        "name": "서귀포 천제연폭포 선임교 광장",
-        "gu": "제주 서귀포시",
-        "lat": 33.2508,
-        "lon": 126.4184,
-        "h": 10.5,
-        "exclusionRadius": 20,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 76.24,
-      "meta": {
-        "id": "waterfall-seogwipo-cheonjeyeon",
-        "r": 21,
-        "far": false,
-        "near": 1200,
-        "pre": 240,
-        "ev": 480,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.15,
-        "glb": "models/heroes/shared-kr-waterfall-deck.glb",
-        "ry": -0.35,
-        "scale": 1,
-        "coll": [
-          [
-            5,
-            12.5,
-            -6.5,
-            1,
-            10.5
-          ],
-          [
-            -13.5,
-            -7.5,
-            2.5,
-            8,
-            4.8
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        33.2508,
-        126.4184,
-        22,
-        "동굴 폭포 서귀포 천제연폭포 선임교 광장"
-      ],
-      "i18n": {
-        "서귀포 천제연폭포 선임교 광장": "Seogwipo Cheonjeyeon Waterfall Seonimgyo Plaza",
-        "제주 서귀포시": "Seogwipo, Jeju"
-      }
-    },
-    {
-      "category": "caves-waterfalls",
       "variant": "columnar-cliff-deck",
       "hero": {
         "id": "waterfall-pocheon-bidulginang",
         "name": "포천 비둘기낭폭포 전망대",
         "gu": "경기 포천시",
-        "lat": 38.0793,
-        "lon": 127.2116,
+        "lat": 38.07993,
+        "lon": 127.217145,
         "h": 10.78,
         "exclusionRadius": 20,
         "kr": 1,
         "est": 1
       },
-      "demY": 85.27,
+      "demY": 108.3,
       "meta": {
         "id": "waterfall-pocheon-bidulginang",
         "r": 22,
@@ -566,8 +515,8 @@
         "approxFacade": true,
         "approxDims": true,
         "emissiveNight": 1.2,
-        "glb": "models/heroes/shared-kr-columnar-cliff-deck.glb","groundOffset":[-2.25,-4.84,0.03],
-        "ry": -0.45,
+        "glb": "models/heroes/shared-kr-columnar-cliff-deck.glb",
+        "ry": 2.69,
         "scale": 0.98,
         "coll": [
           [
@@ -588,8 +537,8 @@
         "yOff": -1.5
       },
       "treeClear": [
-        38.0793,
-        127.2116,
+        38.07993,
+        127.217145,
         23,
         "동굴 폭포 포천 비둘기낭폭포 전망대"
       ],

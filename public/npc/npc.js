@@ -20,6 +20,7 @@ import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 import { drawKinds, lightBodies, pullInstances } from './kind-draw.js';
 import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
+import { casualties as CA, harmOf } from '../life/casualties.js';
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
 const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } = T3;
 import {
@@ -118,12 +119,12 @@ function Citizen() {
   this._nq = undefined; this._sbs = undefined; this._wyL = undefined; this.afterMeet = undefined; this.ang = undefined; this.bkT = undefined;
   this.bondLeave = undefined; this.bondRead = undefined; this.chatGap = undefined; this.chatNod = undefined; this.courtesyUntil = undefined;
   this.dgL = undefined; this.dgN = undefined; this.dgT = undefined; this.dgX = undefined; this.dgZ = undefined; this.eyeYaw = undefined;
-  this.fr = undefined; this.gw = undefined; this.kdA = undefined; this.kdR = undefined; this.kdS = undefined; this.kdT = undefined;
+  this.fr = undefined; this.gw = undefined; this.kdA = undefined; this.kdR = undefined; this.kdS = undefined; this.kdT = undefined; this.fell = undefined;
   this.kdVx = undefined; this.kdVy = undefined; this.kdVz = undefined; this.marketWalk = undefined; this.meetUntil = undefined;
   this.outingRoute = undefined; this.plazaLook = undefined; this.rainBit = undefined; this.rainGreeting = undefined; this.rainHeard = undefined;
   this.rainUntil = undefined; this.restCue = undefined; this.rsS = undefined; this.snack = undefined; this.snackAt = undefined; this.spT = undefined;
   this.spX = undefined; this.spZ = undefined; this.stall = undefined; this.stallDone = undefined; this.strollUntil = undefined; this.txS = undefined;
-  this.meetTurn = undefined; this.walkBack = undefined; this.sight = undefined;
+  this.meetTurn = undefined; this.walkBack = undefined; this.sight = undefined; this.shv = undefined;
 }
 export function createNpcManager(
   scene, camera, detectDistrict, manifest, heightAt, coverAt, streamer, coll, st, env, weather, isLowSpec, onToast,
@@ -940,7 +941,7 @@ export function createNpcManager(
         // 모두 다시 이으면서 같은 검사를 되풀이해 한 번에 10 ~ 40 ms 걸렸다. 사슬은 청크 길망을 새로 만들면 새 객체라 기억도 새로 잰다
         let pm = pairC.get(A), lk = pm?.get(B);
         if (!lk) {
-          lk = [];
+          lk = []; const far = [];
           // Marked crossings join pavements. Never use an alley as a shortcut across the carriageway.
           const aReg = regCh(A), bReg = regCh(B);
           const seoul = !aReg && !bReg, checkRoad = seoul && A.c <= 4 && B.c <= 4;
@@ -953,10 +954,13 @@ export function createNpcManager(
             if (d >= 4.8 && (A.trail?.plaza || B.trail?.plaza)) continue;
             if (d > 18.5 || !lvlOk(ax, az, ea ? A.y1 : A.y0, bx, bz, eb ? B.y1 : B.y0, aReg && bReg)) continue;
             const link = pedestrianLink(coll, A.deck || B.deck ? deckRoof : rfA, coverAt, ax, az, bx, bz, d, checkRoad, stripes?.paint, heightAt, seoul && !checkRoad);
-            if (link) lk.push(ea, eb, link === 2);
+            if (link) { lk.push(ea, eb, link === 2); far.push(d); }
             // Recheck the frame budget between finely sampled links.
             if (checkRoad && d > 5.2 && link) yield;
           }
+          // A short piece lies within reach with both its ends. Only the nearer one leads on: from the other, people would walk past
+          // the piece and back along it.
+          if (far.length > 1) lk = lk.filter((_, i) => { const q = i / 3 | 0; return lk[q * 3 + 2] || far[q] <= 6 || !far.some((d, k) => d < far[q] && !lk[k * 3 + 2] && (lk[k * 3] === lk[q * 3]) !== (lk[k * 3 + 1] === lk[q * 3 + 1])); });
           if (!pm) pairC.set(A, pm = new Map());
           pm.set(B, lk);
           // Each new pair samples roofs, pavements and lanes along the gap: hand the slice back so the queue's 1 to 2 ms budget holds
@@ -1088,18 +1092,24 @@ export function createNpcManager(
       onToast?.(fmtTpl(ui.lv.um,[n.displayName]));
     }
   }
+  const FALLEN = ['아야... 그렇게 뛰어들면 어떡해요.', '으악! 앞 좀 보고 뛰세요.', '아야야, 나 좀 일으켜 줘요.'];
+  const isDown = a => !!a?.shv?.fall && a.kdT > 1.5;
   function apologize() {
     const a = nearest, hit = contact;
     contact = null; offering = false;
     show(promptEl, 0);
     if (open || disposed || guestOnly || ride || st?.mode !== 'walk' ||
         !canApologize(hit,a,st.pos,simT)) return false;
+    // A hand for somebody who fell, a small bow for everybody else.
+    const fell = isDown(a);
+    if (fell) void globalThis.__game?.contact?.help?.(a);
+    else globalThis.__game?.hands?.react?.('bow', { seconds: 1.9 });
     const id = hit.id, before = pAff.get(id) || 0;
     const result = settleBump(hit,deeds[id],before);
     if (result.record) { deeds[id] = result.record; svJ(deedKey,deeds); }
     if (before !== result.affinity) { pAff.set(id,result.affinity); saveMem(a.npc); }
     a.wv = 1.5; a.gm = simT + 5; a.gw = simT + 90;
-    a.gl = apologyLine(a.activity,result.affinity > .3,effW() === NK[26]);
+    a.gl = fell ? '고마워요. 저는 괜찮아요, 천천히 다니세요.' : apologyLine(a.activity,result.affinity > .3,effW() === NK[26]);
     // The person may be behind the player when they turn to answer.
     if (bub._u === id && bub.style.display === 'block') bub.textContent = bub._line = a.gl;
     else onToast?.(a.gl);
@@ -1238,6 +1248,8 @@ export function createNpcManager(
       (unavailable ||= new Set()).add(speaker.npc.uuid);
       cr.push(speaker); keptCr.add(speaker._cid);
     }
+    // 쓰러져 구급차를 기다리는 사람은 보이지 않아도 그 자리에 남는다
+    for (const a of fallen) if (a.isCrowd && !keptCr.has(a._cid) && liveCr.get(a._cid) === a && dpOf(a) < 260) { (unavailable ||= new Set()).add(a.npc.uuid); cr.push(a); keptCr.add(a._cid); }
     if (busFlow && (busFlow.pool || busFlow.pending || busFlow.walking || busFlow.homing)) {
       busFlow.travelers(px, pz, busFleet(), a => {
         const u = a.npc?.uuid;
@@ -1362,7 +1374,7 @@ export function createNpcManager(
     // Named citizens too: nobody in view leaves the roster before they are out of sight.
     if (steady) for (const a of active) {
       const u = a.npc.uuid;
-      if (next.length >= coreCap || a.isCrowd || a.rehearsal || trk?.n === a.npc || byId.has(u) || !inSight(a)) continue;
+      if (next.length >= coreCap || a.isCrowd || a.rehearsal || trk?.n === a.npc || byId.has(u) || !inSight(a) && !a.fell) continue;
       next.push(a); byId.set(u,a); liveAct.set(u,a); placed.push([a.x,a.z]);
     }
 
@@ -2030,7 +2042,7 @@ export function createNpcManager(
     if (!hit || hit.speed <= 2.2) return;
     const kick = strikePerson(st.car,PC,hit);
     if (hitCd <= 0) { hitCd = 1.5; wanted.add(hit.speed > 9 ? 2 : 1, lifeText('rPed')); }
-    repAdd('x');
+    repAdd('x'); kick.harm = hit.speed;
     return kick;
   }
   function carFrame() {
@@ -2062,15 +2074,41 @@ export function createNpcManager(
     const d = y - heightAt(x, z);
     return d >= -.05 && d <= .55 && (gy == null || abs(gy-y) <= .9 || abs(gy-floor) <= .9) ? floor : y;
   };
+  // 다치고(life/casualties.js), 체력이 바닥나면 구급대원이 올 때까지 누워 있는다. a.fell: 목록에 올라 있는 동안
+  const fallen = new Set(); let blastN = CA.blasts.at(-1)?.n || 0;
+  function injure(a, amount) {
+    const key = a.npc?.uuid; if (!key || CA.hurt(key, amount) > 0) return;
+    a.kdT = 9; a.shv = undefined; fallen.add(a);          // 부딪혀 넘어진 몸짓(interact/contact.js)이 아니라 쓰러진 자세다: 손을 내밀어 일으킬 수 없다
+    a.fell = CA.collapse({ who: 'citizen', key, name: a.npc.name || '', pos: a, onUp: () => { a.fell = null; a.kdT = 1.4; fallen.delete(a); }, onAway: () => { a.fell = null; a.kdT = 0; a.ab = 1; fallen.delete(a); } });
+  }
+  function throwDown(a, vx, vz, vy, spin) {
+    a.shv = undefined; a.kdT = 4.5 + min(3, vy * .4); a.kdA = true; a.kdR = 0; a.kdS = -spin; a.kdVx = vx; a.kdVz = vz; a.kdVy = vy; a.y = (a.y ?? PC.y) + .2; a.wt = 0;
+  }
+  const ageOf = a => +a.npc?.age || 40;
+  // 터진 차 곁에 있던 사람들. 몸이 목록에서 빠진(순간이동, 멀어짐) 사람은 구급차에게도 알린다
+  function casualtyFrame() {
+    const top = CA.blasts.at(-1)?.n || 0;
+    if (top > blastN) {
+      for (const b of CA.blasts) if (b.n > blastN) for (const list of [active, crowd]) for (const a of list) {
+        const h = a.y == null || a.ab || a.kdT > 0 ? 0 : CA.blastHarm(b, a); if (!h) continue;
+        const d = hy(a.x - b.x, a.z - b.z) || 1; throwDown(a, (a.x - b.x) / d * h / 20, (a.z - b.z) / d * h / 20, h / 30, 2); injure(a, h);
+      }
+      blastN = top;
+    }
+    for (const a of fallen) if (!active.includes(a) && !crowd.includes(a)) { fallen.delete(a); CA.drop(a.npc.uuid); }
+  }
   // 0: 평소, 1: 쓰러짐/날아감(이동 생략), 2: 피하는 중
   function carReact(a, dt) {
     if (a.kdT > 0) {
-      a.kdT -= dt;
+      const bed = a.fell?.bed;
+      if (bed) { a.x = bed.x; a.y = bed.y; a.z = bed.z; a.yaw = bed.yaw; a.kdA = false; a.kdR = -1.5; a.kdVx = a.kdVz = 0; return 1; }
+      if (!a.fell || a.kdA) a.kdT -= dt;
       if (a.kdA) {
         a.kdVy -= 19 * dt; a.x += a.kdVx * dt; a.z += a.kdVz * dt; a.y += a.kdVy * dt; a.kdR += a.kdS * dt;
+        coll.push?.(a, .3, a.y + .5); // 벽과 난간, 지하철 출입구를 뚫고 날아가지 않는다
         const g = groundAt(a, a.y + 1);
         if (a.y <= g && a.kdVy < 0) { a.y = g; a.kdA = false; a.kdR = -1.5; }
-      } else { a.kdVx *= .9; a.kdVz *= .9; a.x += a.kdVx * dt; a.z += a.kdVz * dt; a.y = groundAt(a, a.y); a.kdR += (a.kdT < 1 ? -a.kdR : 0) * min(1, dt * 4); }
+      } else { a.kdVx *= .9; a.kdVz *= .9; a.x += a.kdVx * dt; a.z += a.kdVz * dt; if (abs(a.kdVx) + abs(a.kdVz) > .1) coll.push?.(a, .3, a.y + .5); a.y = groundAt(a, a.y); a.kdR += (a.kdT < 1 ? -a.kdR : 0) * min(1, dt * 4); }
       if (a.kdT <= 0) a.kdT = a.kdR = 0;
       return 1;
     }
@@ -2082,10 +2120,10 @@ export function createNpcManager(
     const sg = PC.v >= 0 ? 1 : -1, al = (dx * PC.fx + dz * PC.fz) * sg, sd = dx * PC.fz - dz * PC.fx, v = abs(PC.v);
     const kick = pedestrianHit(a,dt);
     if (kick) {
-      a.kdT = 4.5 + min(3, kick.vy * .4); a.kdA = true; a.kdR = 0; a.kdS = -kick.spin;
-      a.kdVx = kick.vx; a.kdVz = kick.vz; a.kdVy = kick.vy;
-      a.y = (a.y ?? PC.y) + .2; a.wt = 0;
+      throwDown(a, kick.vx, kick.vz, kick.vy, kick.spin); injure(a, harmOf(kick.harm, ageOf(a)));
       crash = { x: a.x, z: a.z, t: simT, a }; deed(a.npc?.uuid, 'x');
+      // 걷지 못할 만큼 다친 사람은 구급차가 맡는다. 제 발로 일어나는 사람만 나중에 찾아와 따진다 (street/encounters.js)
+      if (a.npc && !a.isCrowd && !a.fell) dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'hit', u: a.npc.uuid } }));
       return 1;
     }
     // 피하기: 앞 3~(3+0.9v)m 안, 차 폭 안쪽이면 한 번만 판정한다. 빠를수록 피하기 어렵다.
@@ -2749,7 +2787,7 @@ export function createNpcManager(
       propGh.push(p);
     }
     flow.frame(all, dt, shopper, px-pvX, pz-pvZ, ambGh, propGh);
-    carFrame(); hitCd -= dt;
+    carFrame(); casualtyFrame(); hitCd -= dt;
     for (const s of slots.values()) { s.n = s.c.k = 0; s.b.center.set(px, py + 2, pz); }
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];
@@ -3035,13 +3073,16 @@ export function createNpcManager(
       } else a.psT = 0;
       // 부딪힘: 걷는 플레이어가 빠르게 몸을 부딪치면 밀려 비틀하고 돌아보며 한마디 한다 (아는 사이면 웃어넘긴다)
       const dh = flyH || walking && pvS > 1.3 ? hy(a.x - px, a.z - pz) : Infinity;
-      if (walking && pvS > 1.3 && dh < .62 && !(a.bkT > simT - 4) && !(a._sbs > simT - .5) && !a.sit && !a.kdT && a.npc && sameLevel(a,playerPos)) {
-        const k = a.wt > 99 ? 0 : .3 / max(dh, .1); a.x += (a.x - px) * k; a.z += (a.z - pz) * k; a.bkT = simT; a.wt = max(a.wt || 0, 1.1); a.ph = 0;
+      // 몸이 밀리고 넘어지는 힘은 interact/contact.js가 정한다(a.shv). 그 모듈이 없을 때만 여기서 한 걸음 비킨다
+      const shv = a.shv?.fresh ? a.shv : null, down = !!shv?.fall; if (shv) shv.fresh = false;
+      if (walking && (shv ? shv.hard > .1 : pvS > 1.3 && dh < .62 && !globalThis.__game?.contact) && !(a.bkT > simT - 4 && !down) && !(a._sbs > simT - .5) && !a.sit && (!a.kdT || down) && a.npc && sameLevel(a,playerPos)) {
+        const k = shv || a.wt > 99 ? 0 : .3 / max(dh, .1); a.x += (a.x - px) * k; a.z += (a.z - pz) * k; a.bkT = simT; a.wt = max(a.wt || 0, 1.1); a.ph = 0;
         const stamp = deed(a.npc.uuid, 'b');
         const af = pAff.get(a.npc.uuid) || 0, B = ui.rc?.b; if (B) { a.gm = simT + 2.6; a.gl = B[af > .3 ? 2 : (a.mo || 0) < 0 || (a.b5?.[3] ?? (a.hs0 % 3 ? 1 : -1)) < -.5 ? 1 : 0][a.hs0 % 2]; }
-        const after = af <= .3 ? max(0, af - .01) : af;
+        if (down) { a.gm = simT + 4; a.gl = FALLEN[af > .3 ? 2 : a.hs0 % 2]; }
+        const after = af <= .3 ? max(0, af - (down ? .03 : .01)) : af;
         if (after !== af) pAff.set(a.npc.uuid,after);
-        if (!open && !ride && !hl && a.npc.age >= 19 && a.npc.uuid && canStop(a))
+        if (!open && !ride && !hl && a.npc.age >= 19 && a.npc.uuid && (canStop(a) || down))
           contact = {id:a.npc.uuid, hit:simT, stamp, before:af, after};
       }
       // 하늘을 나는 플레이어 (게임적 허용, 40m 아래로 낮게 날 때만 시민을 그린다): 45m 안 사람 몇몇은 멈춰 올려다보고, 일부는 휴대폰으로 찍는다
@@ -3374,7 +3415,8 @@ export function createNpcManager(
       // Upright walkers only rotate about Y. Keep the full YXZ transform for a fall.
       const width = a.hs * (a.wf || 1);
       if (a.kdT > 0) {
-        o3.position.set(a.x, gy, a.z); o3.rotation.set(a.kdR, a.yaw, 0);
+        // 가까이서 보이는 실제 시민 몸(people/gestures.js knocked_down)처럼 허리를 축으로 넘어진다
+        const f = .9 * a.hs * sin(-a.kdR); o3.position.set(a.x + sin(a.yaw) * f, gy, a.z + cos(a.yaw) * f); o3.rotation.set(a.kdR, a.yaw, 0, 'YXZ');
         o3.scale.set(width, a.hs, width); o3.updateMatrix();
       } else if (a.tps && !a.sit) { // 한잔한 사람: 발을 축으로 몸이 좌우로 천천히 흔들린다
         o3.position.set(a.x, gy, a.z); o3.rotation.set(0, a.yaw, .05 * sin(simT * 1.6 + (a.hs0 & 63)), 'YXZ');
@@ -3599,7 +3641,7 @@ export function createNpcManager(
     show(promptEl, onP);
     offering = !!(onP && apology);
     if (onP) {
-      const label = offering ? `<kbd>E</kbd><b>${esc(bestA.npc.displayName)}</b> <span>사과하기</span>`
+      const label = offering ? `<kbd>E</kbd><b>${esc(bestA.npc.displayName)}</b> <span>${isDown(bestA) ? '일으켜 주기' : '사과하기'}</span>`
         : bestA.hl && !ride ? fmtTpl(roadDriver() ? RD.prCar : RD.prWalk, [esc(bestA.npc.displayName), esc(bestA.rd?.l || bestA.npc.districtShort)])
         : f(0, [esc(bestA.npc.displayName), esc(bestA.npc.districtShort), esc(bestA.spawnTag || occOf(bestA.npc))]);
       // Keep the same tap target and translated text while the action hasn't changed.
