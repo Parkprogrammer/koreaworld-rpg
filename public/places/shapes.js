@@ -12,18 +12,18 @@ export function shapes(THREE) {
     move(x, y, z, yaw = 0) { M.makeRotationY(yaw).setPosition(x, y, z); NM.getNormalMatrix(M); return S; },
     /** any geometry of THREE. m: Matrix4 of its own, uv: [u0, v0, u1, v1] cell of a picture (default: one white texel at 0,0) */
     geo(g, color, m, uv) {
-      const b = P.length / 3, p = g.attributes.position, q = g.attributes.normal, w = g.attributes.uv, k = col(color).clone(), m2 = m && new THREE.Matrix3().getNormalMatrix(m);
-      for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i); n.fromBufferAttribute(q, i); if (m) { v.applyMatrix4(m); n.applyMatrix3(m2); }
-        v.applyMatrix4(M); n.applyMatrix3(NM).normalize(); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); C.push(k.r, k.g, k.b);
-        if (uv && w) U.push(uv[0] + w.getX(i) * (uv[2] - uv[0]), uv[1] + w.getY(i) * (uv[3] - uv[1])); else U.push(0, 0);
-      }
-      const at = g.index ? i => g.index.getX(i) : i => i, e = g.index ? g.index.count : p.count, t = S.unseen && [];
+      const p = g.attributes.position, q = g.attributes.normal, w = g.attributes.uv, k = col(color).clone(), m2 = m && new THREE.Matrix3().getNormalMatrix(m), E = g.index ? g.index.count : p.count, at = i => g.index ? g.index.getX(i) : i, t = S.unseen && [], put = new Int32Array(p.count).fill(-1);
       if (t) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); n.fromBufferAttribute(q, i); if (m) { v.applyMatrix4(m); n.applyMatrix3(m2).normalize(); } t.push(v.y, v.z, n.y, n.z); }
-      for (let i = 0; i < e; i += 3) {
+      const add = i => {
+        v.fromBufferAttribute(p, i); n.fromBufferAttribute(q, i); if (m) { v.applyMatrix4(m); n.applyMatrix3(m2); }
+        v.applyMatrix4(M); n.applyMatrix3(NM).normalize(); put[i] = P.length / 3; P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); C.push(k.r, k.g, k.b);
+        if (uv && w) U.push(uv[0] + w.getX(i) * (uv[2] - uv[0]), uv[1] + w.getY(i) * (uv[3] - uv[1])); else U.push(0, 0);
+      };
+      if (!t) for (let i = 0; i < p.count; i++) add(i); // whole parts keep their order: some places move them by vertex number
+      for (let i = 0; i < E; i += 3) {
         const j = at(i), k = at(i + 1), l = at(i + 2);
         if (t && S.unseen(Math.max(t[j * 4], t[k * 4], t[l * 4]), Math.max(t[j * 4 + 1], t[k * 4 + 1], t[l * 4 + 1]), Math.max(t[j * 4 + 2], t[k * 4 + 2], t[l * 4 + 2]), Math.max(t[j * 4 + 3], t[k * 4 + 3], t[l * 4 + 3]))) continue;
-        I.push(b + j, b + k, b + l);
+        for (const e of [j, k, l]) { if (put[e] < 0) add(e); I.push(put[e]); } // corners of triangles left out take no memory
       }
       return S;
     },
