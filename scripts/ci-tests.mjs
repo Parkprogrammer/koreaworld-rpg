@@ -349,6 +349,7 @@ const owners = [
   [/^public\/structs\/road-structs\.js$/, ['worker-tree-clearance']],
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|roof-gear))\.js$/, ['hoehyeon-entrances', 'roof-life', 'regional-hanok-ridge']],
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|sidewalk-corners|pavement))\.js$/, ['stream-bank-walks']],
+  [/^(?:src\/chunk-worker|public\/structs\/sidewalk-corners)\.js$/, ['street-mouth-tone']],
   [/^public\/(?:economy\/(?:econ-core|economy|recovery)\.js|data\/economy\/national\.json)$/, ['economy-recovery']],
   [/^(?:src\/chunk-worker\.js|public\/(?:structs\/(?:road-structs|aewoljeong|wolyeongji)\.js|chunks\/(?:c_11_-13|height_5_-7)\.bin))$/, ['aewoljeong']],
   [/^public\/npc\/(?:notice-player|npc)\.js$/, ['notice-player']],
