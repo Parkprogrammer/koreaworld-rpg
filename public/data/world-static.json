@@ -117770,7 +117770,7 @@
     "mokpo-cablecar-north": 29.19,
     "andong-wolyeonggyo": 95.67,
     "lotte-castle-gold": 18.9,
-    "jamsil-sigma-tower": 18.09,
+    "jamsil-sigma-tower": 18.0932,
     "suncheon-dream-bridge": 7.6,
     "wonju-sogeumsan-bridge": 153.1,
     "mecenatpolis-hapjeong": 21.75,
@@ -119394,7 +119394,16 @@
     "kaist-annex-43": 45.72,
     "kaist-annex-44": 44.25,
     "kaist-annex-45": 74,
-    "kaist-annex-46": 54.2
+    "kaist-annex-46": 54.2,
+    "baekje-museum": 24.136,
+    "soma-museum": 18.12304,
+    "blue-square": 45.8,
+    "assembly-library": 13.3,
+    "gyeonggyojang": 50.18749,
+    "baejae-hall": 44.07305,
+    "buk-seoul-museum": 24.6,
+    "sewoon-plaza": 28.4525,
+    "nam-seoul-museum": 27.7725
   },
   "jumpSpots": [
     [
