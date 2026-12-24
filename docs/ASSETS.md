@@ -781,6 +781,10 @@ The walls of metro fare halls (`public/metro/metro-fittings.js`) carry light box
 
 **Gimpo International Airport domestic terminal and control tower** (`gimpo-airport.glb`, `scripts/blender/gen_hero_gimpo_airport.py`, CC-BY-SA-4.0). Own model of the two-tier roof, flat over the hall and swept up behind it, its slanted ends, the glass hall behind slim white posts and the 국내선 sign, checked by eye against a Wikimedia Commons photograph ("GMP domestic.jpg") and a satellite view. The eave line and roof ends follow the satellite view, with the rear edge 4 m and the north-west tip 16 m short. Heights, facade module, ramps, door count, and the place and profile of the tower are estimates. The rear hall across the court is not modelled. Sign letters are Noto Sans CJK Bold outlines (SIL OFL 1.1).
 
+**김포국제공항 국제선 청사** (`public/airports/gimpo-intl.js`, 코드로 생성). 중앙 청사의 2단 갈색 지붕, 가운데를 가로지르는 유리 지붕, 옥상 설비 구덩이, 양쪽 탑승동의 윤곽과 방향은 위성 사진(Esri World Imagery)을 눈으로 대조해 맞췄습니다. 높이(14 m, 20 m, 유리 지붕 28.5 m), 창 나눔, 문, 간판, 탑승교 수와 위치는 추정입니다. 걸어 들어가는 출발장은 게임 공통 구조라서 북동쪽 탑승동 안에 넣었습니다.
+
+**Gimpo International Airport international terminal** (`public/airports/gimpo-intl.js`, generated in code). The two brown roof tiers, the glazed ridge across them, the sunken roof plant and the outline and heading of both piers were checked by eye against satellite imagery (Esri World Imagery). Heights (14 m, 20 m, ridge 28.5 m), window modules, doors, the sign, and the number and place of the jet bridges are estimates. The walkable departure hall is the layout shared by all airports and sits inside the north-east pier.
+
 #### Cars, trucks and two-wheelers / 승용차, 트럭, 이륜차
 
 - 승용차, SUV, 택시: 일반 형상(~std)의 문틈과 트렁크 선을 줄어든 철판 위에 다시 얹어 끊기지 않게 하고, SUV와 경차의 지붕 스포일러를 지붕에서 이어지는 쐐기로 바꾸고, 택시 표시등 앞뒤에 "택시" 글자를 넣었습니다. `scripts/bake-fleet-models.mjs`로 굽습니다. 스포일러와 표시등 치수는 추정입니다.
