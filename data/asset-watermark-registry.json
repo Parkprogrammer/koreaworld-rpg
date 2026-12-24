@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3035,
-  "layer2Assets": 2930,
+  "totalAssets": 3036,
+  "layer2Assets": 2931,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -75188,6 +75188,35 @@
       "matchRate": 0.899138,
       "zScore": 27.1883,
       "tris": 10398,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/lescape-hotel.glb",
+      "watermarkId": "models/heroes/lescape-hotel.glb",
+      "sha256": "e5445123ee5fc5f9dc0f5e2d0cf644f70841097dccedfa571b096e4ea03dcb8e",
+      "bytes": 402940,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1539,
+      "matchedBits": 1455,
+      "matchRate": 0.945419,
+      "zScore": 34.9477,
+      "tris": 9778,
       "quantTransforms": [
         {
           "s": [
