@@ -12,13 +12,13 @@ const {floor,round,min,max}=Math;
 export const LOBBY=9.2, F=4.2, ROWS=34, ROOF=LOBBY+ROWS*F;
 
 export async function skSeorin(site) {
-  const k=civicKit(site,[['trim',[106,108,109]],['frame',[84,86,86]],['steel',[92,93,92]],['black',[24,27,30]],['joint',[70,69,66]],['white',[176,176,172]],
+  const k=civicKit(site,[['trim',[84,84,83]],['frame',[68,69,69]],['steel',[74,75,74]],['black',[24,27,30]],['joint',[56,55,53]],['white',[176,176,172]],
     ['bulb',[236,232,216],[255,236,200]],['bark',[116,84,64]],['stone',[150,140,130]]],{glass:0x86a8b6,opacity:.58,lights:2.6,units:190});
   const {cell,uv,png,strip,roof,put,world,detail,pane,corner,hedge,drum}=k;
   // Steel plates of a beam, four bays long, with a joint along the middle and at each column.
-  cell('beam1',252,516,248,34,(u,v,i,j)=>pair([106,108,109].map(c=>c*(i%62<1||j===17?.66:j<2?1.12:.96+.05*hash(floor(i/62),j>17?2:1))),[5,5,5]));
-  cell('post1',252,552,20,248,(u,v,i,j)=>pair([111,113,114].map(c=>c*(i<1||i>18?.8:j%62<1?.7:.97+.05*hash(floor(j/62),4))),[5,5,5]));
-  cell('vent1',276,552,120,84,(u,v,i,j)=>pair([78,75,71].map(c=>c*(j%5<2?.55:1.02)*(i%60<1?.7:1)*(.95+.08*hash(i>>4,floor(j/5)))),[4,4,4]));
+  cell('beam1',252,516,248,34,(u,v,i,j)=>pair([84,84,83].map(c=>c*(i%62<1||j===17?.66:j<2?1.12:.96+.05*hash(floor(i/62),j>17?2:1))),[5,5,5]));
+  cell('post1',252,552,20,248,(u,v,i,j)=>pair([88,88,87].map(c=>c*(i<1||i>18?.8:j%62<1?.7:.97+.05*hash(floor(j/62),4))),[5,5,5]));
+  cell('vent1',276,552,120,84,(u,v,i,j)=>pair([64,61,57].map(c=>c*(j%5<2?.55:1.02)*(i%60<1?.7:1)*(.95+.08*hash(i>>4,floor(j/5)))),[4,4,4]));
   const G=(x,z)=>heightAt(x,z)-site.dem, at=site.at, W=(a,d)=>world(at(a,d)), tops=uv('deck').slice(0,3), wall=(a,d,b,e)=>strip(W(a,d),W(b,e)), ring=(a,b,d,e)=>[W(b,e),W(a,e),W(a,d),W(b,d)];
   const {wide,back}=site, sides=[[wall(0,0,wide,0),17],[wall(wide,0,wide,back),11],[wall(wide,back,0,back),17],[wall(0,back,0,0),11]];
   const SILL=.95, HEAD=3.45, DEEP=.34, HALF=.36;
