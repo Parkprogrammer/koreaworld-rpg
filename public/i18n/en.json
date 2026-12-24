@@ -313,7 +313,7 @@
   "평성시": "Pyongsong",
   "평성": "Pyongsong",
   "북한 평성시": "Pyongsong, North Korea",
-  "순천시": "Sunchon",
+  "순천시": "Suncheon-si",
   "북한 순천시": "Sunchon, North Korea",
   "단천시": "Tanchon",
   "단천": "Tanchon",
@@ -891,7 +891,7 @@
   "령통사 동문 대각국사비": "Taegak Stele at Ryongtong Temple",
   "령통사 경선원과 대각국사 부도": "Kyongson Hall and Taegak stupa",
   "개성 광통보제선사비 (위치 추정)": "Kwangthong Poje Temple Stele (estimated location)",
-  "순천역": "Sunchon Station",
+  "순천역": "Suncheon Station",
   "희천문화회관과 생활거리 (위치 추정)": "Huichon Cultural Hall and street (approximate location)",
   "단천책방 앞거리 (위치 추정)": "Tanchon Bookshop street (approximate location)",
   "개천시장": "Kaechon Marketplace",
@@ -23631,5 +23631,12 @@
   "국립국악원 우면당": "National Gugak Center, Umyeondang",
   "딜쿠샤": "Dilkusha",
   "덕수궁 중명전": "Jungmyeongjeon Hall",
-  "대한의원 본관": "Daehan Hospital"
+  "대한의원 본관": "Daehan Hospital",
+  "센트럴파크": "Central Park",
+  "테크노파크": "Technopark",
+  "킨텍스": "KINTEX",
+  "캠퍼스타운": "Campus Town",
+  "인천대공원": "Incheon Grand Park",
+  "인천대입구": "Incheon Nat'l Univ.",
+  "경인교대입구": "Gyeongin Nat'l Univ. of Education"
 }
