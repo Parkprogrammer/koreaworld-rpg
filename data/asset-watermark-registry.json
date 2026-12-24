@@ -8007,28 +8007,28 @@
     {
       "path": "models/heroes/bundang-green-factory.glb",
       "watermarkId": "models/heroes/bundang-green-factory.glb",
-      "sha256": "1a263a885aebf6254900c7410b372ce5c9e89be728813466ea51834da9b46338",
-      "bytes": 474192,
+      "sha256": "6ffc2519a9810ead324d59de03e21ba1e98750b04ec9edc2a9ff493183c53796",
+      "bytes": 823764,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1441,
-      "matchedBits": 1440,
-      "matchRate": 0.999306,
-      "zScore": 37.9078,
-      "tris": 11202,
+      "geomBits": 3538,
+      "matchedBits": 3527,
+      "matchRate": 0.996891,
+      "zScore": 59.1112,
+      "tris": 17694,
       "quantTransforms": [
         {
           "s": [
-            0.0021668141727958007,
-            0.0021668141727958007,
-            0.0021668141727958007
+            0.004545454545454545,
+            0.004545454545454545,
+            0.004545454545454545
           ],
           "t": [
-            17.889999389648438,
-            63,
-            -3.015000343322754
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -16475,26 +16475,26 @@
     {
       "path": "models/heroes/coex.glb",
       "watermarkId": "models/heroes/coex.glb",
-      "sha256": "11527e75d0512c698f15a25c5de482a96ab8ac6a707839e34980d56ac95cbf46",
-      "bytes": 773184,
+      "sha256": "bb70f63c3b5d935107e44af170a27d04102317f5f24a4d81ef22078c502a90b1",
+      "bytes": 410868,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1663,
-      "matchedBits": 1326,
-      "matchRate": 0.797354,
-      "zScore": 24.2521,
-      "tris": 15802,
+      "geomBits": 2251,
+      "matchedBits": 1867,
+      "matchRate": 0.829409,
+      "zScore": 31.2574,
+      "tris": 19744,
       "quantTransforms": [
         {
           "s": [
-            0.00421144767,
-            0.00421144767,
-            0.00421144767
+            0.00421342719,
+            0.00421342719,
+            0.00421342719
           ],
           "t": [
-            -162.39183,
+            -162.521545,
             -6.85900021,
             -131.275925
           ]
@@ -45458,28 +45458,28 @@
     {
       "path": "models/heroes/pangyo-agit.glb",
       "watermarkId": "models/heroes/pangyo-agit.glb",
-      "sha256": "509e53f1c9ada50b4d141f2064449e91572eec41b32125c98ce6c10f29396aff",
-      "bytes": 529464,
+      "sha256": "f10eb6fcc504664db60195e38ac738bd53b805f97836a68329d60243b8d40964",
+      "bytes": 1053476,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1843,
-      "matchedBits": 1842,
-      "matchRate": 0.999457,
-      "zScore": 42.8836,
-      "tris": 11902,
+      "geomBits": 3466,
+      "matchedBits": 3433,
+      "matchRate": 0.990479,
+      "zScore": 57.7517,
+      "tris": 22474,
       "quantTransforms": [
         {
           "s": [
-            0.0018409018033838768,
-            0.0018409018033838768,
-            0.0018409018033838768
+            0.006666666666666667,
+            0.006666666666666667,
+            0.006666666666666667
           ],
           "t": [
-            0.049983978271484375,
-            24.08000087738037,
-            0.009321212768554688
+            0,
+            0,
+            0
           ]
         }
       ]

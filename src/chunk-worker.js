@@ -20,7 +20,7 @@ const eachPt = (A, f) => A.every((x, i) => i & 1 || f(x, A[i + 1]));
 const mkC = (pts, x0, z0, x1, z1, top, o) => ({ pts, x0, z0, x1, z1, top, ...o });
 const bounds = () => [INF, INF, INF, -INF, -INF, -INF];
 const bMid = b => [0, 1, 2].map(i => (b[i] + b[i+3]) * .5);
-let I, activeTiles = [], TB = [], PALETTE, PROFILE, KC, AR, SM;
+let I, activeTiles = [], TB = [], PALETTE, PROFILE, KC, AR, SM, finish;
 
 function polyBB(P, ax = 1, az = 0) {
   let x0 = INF, z0 = INF, x1 = -INF, z1 = -INF;
@@ -852,7 +852,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
           // 이웃 청크의 차도(nbBufs) 위에는 보도를 깔지 않는다: 청크 경계 교차로에서 보도 띠가 차로를 가로지르던 문제
           const own = [px, pz, nz, -nx, hw];
           const free = (p,q) => !street(...p,q) && !nbHit(...p,q,own);
-          if (!med && max(jc[i], SM ? ji(...pt(hw), i) : 0) >= 1 && free(pt(hw + .35),.15)) for (const sw of cands) {
+          if (!med && max(jc[i], SM ? ji(...pt(hw), i) : 0) >= 1 && free(pt(hw + .5),.1)) for (const sw of cands) {
             const m = pt(hw + sw * .5), o = pt(hw + sw);
             if ([m, o].every(p => free(p,.35) && ji(...p, i) >= .5) && !blocksWalk(...o)) { wOk = sw; break; }
           }
@@ -981,6 +981,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
 
 self.onmessage = async ({ data: m }) => {
   const { type: tp, id, key } = m;
+  if (tp == 'warm') { m.also.map(u => fetch(u)); return import(/* @vite-ignore */ m.sm); } // the road rules, before the tables are here
   if (tp == 'init') {
     // A full init belongs to one world. A later init cannot inherit roads,
     // colour edits or tree clearings from a previous private session.
@@ -988,7 +989,7 @@ self.onmessage = async ({ data: m }) => {
     SM = null;
     if (m.tables) { TB = m.tables; PALETTE = TB[16]; PROFILE = TB[17]; KC = PROFILE[14]; AR = PROFILE[16]; }
     // m.sm: road-structs.js 모듈 URL(streamer가 넘김, 데이터 있을 때만)
-    return m.sm ? import(/* @vite-ignore */ m.sm).then(x => SM = x.mk(I, box, ht)) : self.postMessage({ type: 'ready' }); // mk가 ready를 보낸다
+    return m.sm ? import(/* @vite-ignore */ m.sm).then(x => { finish = x.finish; SM = x.mk(I, box, ht); }) : self.postMessage({ type: 'ready' }); // mk가 ready를 보낸다
   }
   if (tp != 'build') return;
   try {
@@ -999,6 +1000,7 @@ self.onmessage = async ({ data: m }) => {
     activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(Boolean).map(b => decodeTerrainTile(b, 1));
     activeTiles.low = m.low;
     const [res, tr] = buildChunkMesh(m);
+    if (I.ready) finish?.(res, tr);
     self.postMessage({ type: 'built', id, key, ...res }, tr);
   } catch (err) {
     self.postMessage({ type: 'error', id, key, message: err.message });

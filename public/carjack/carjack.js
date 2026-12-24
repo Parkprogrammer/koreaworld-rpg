@@ -66,7 +66,7 @@ export function createCarjack(g) {
   let lastDt = 1 / 60, fling = null;
   const tops = createStanding({ P, st }), near8 = []; let nearN = 0, surfed = null;
   // 벤치, 화분, 탁자, 분수 턱처럼 사람이 올라설 수 있는 거리 물건(street-tops.js). 차와 같은 방법으로 딛고 선다
-  const things = createStreetTops({ P, st, coll: () => G().streamer?.collider, tops, dt: () => lastDt });
+  const things = createStreetTops({ P, st, coll: () => G().streamer?.collider, tops, dt: () => lastDt, ground: (x, z) => G().surfaceAt(x, z), moving: velVec });
   // 치이는 것은 차가 제 속도(vx, vz)로 플레이어 쪽으로 HIT(시속 8 km, 추정) 넘게 다가와 부딪힐 때만이다.
   // 서 있거나 슬금슬금 구르는 차, 지나가는 차의 옆면은 플레이어가 뛰어가 부딪혀도 막기만 한다.
   const HIT = 2.2;
@@ -232,11 +232,11 @@ export function createCarjack(g) {
     if (v > 1.5 && typeof who === 'object' && !who.maxSpeed && !minded.has(who) && random() < .35) { minded.add(who); alarmAt(who); }
   }
   // 달리는 지붕 위에서는 무릎을 굽히고 팔을 벌려 균형을 잡는다. 차가 서거나 도는 힘을 몸을 기울여 받는다
-  const RIDE = { do: 'balance', over: true, still: false, arg: { k: 0, ahead: 0, left: 0 } }; let rideX = 0, rideZ = 0;
+  const RIDE = { do: 'balance', over: true, still: false, arg: { k: 0, ahead: 0, left: 0, walk: false } }; let rideX = 0, rideZ = 0;
   function balance() {
-    const v = tops.on ? hypot(tops.vx, tops.vz) : 0, a = RIDE.arg, go = v > 2 && hypot(velVec.x, velVec.z) < .3, e = min(1, lastDt * 6), ax = (tops.vx - rideX) / lastDt, az = (tops.vz - rideZ) / lastDt; rideX = tops.vx; rideZ = tops.vz;
+    const v = tops.on ? hypot(tops.vx, tops.vz) : 0, a = RIDE.arg, pace = hypot(velVec.x, velVec.z), wall = !!tops.on?.who.thin, go = wall || v > 2 && pace < .3, e = min(1, lastDt * 6), ax = (tops.vx - rideX) / lastDt, az = (tops.vz - rideZ) / lastDt; rideX = tops.vx; rideZ = tops.vz;
     if (!go) { if (st.doing === RIDE) st.doing = null; a.k = a.ahead = a.left = 0; return; } if (!st.doing) { st.doing = RIDE; RIDE.fresh = true; }
-    const s = sin(st.yaw), c = cos(st.yaw); a.k += (min(1, .35 + v / 14) - a.k) * e; if (hypot(ax, az) < 15) { a.ahead += (ax * s + az * c - a.ahead) * e; a.left += (ax * c - az * s - a.left) * e; }
+    const s = sin(st.yaw), c = cos(st.yaw); a.walk = wall; a.k += ((wall ? .45 + .5 * min(1, pace) : min(1, .35 + v / 14)) - a.k) * e; if (hypot(ax, az) < 15) { a.ahead += (ax * s + az * c - a.ahead) * e; a.left += (ax * c - az * s - a.left) * e; }
   }
   function onCar() {
     const o = tops.on, who = o?.who; if (lastDt > 0) balance();
@@ -395,7 +395,7 @@ export function createCarjack(g) {
     if (finite3(P)) goodP.copy(P); else { P.copy(goodP); st.vy = 0; fling = null; g.getPerson()?.position.copy(P); console.warn('[carjack] player position was NaN, restored'); }
     if (finite3(C.pos)) goodC.copy(C.pos); else { C.pos.copy(goodC); C.speed = 0; coast = null; }
   }
-  function onWalk(person, mv) { st.bikeDt = lastDt; otherWalk?.(person, mv); solid(person); if (!jack && !knock && !fling) { G().contact?.walked(lastDt); person.position.copy(P); } guardNaN(); }
+  function onWalk(person, mv) { st.bikeDt = lastDt; otherWalk?.(person, mv); solid(person); if (!jack && !knock && !fling) { G().contact?.walked(lastDt); person.position.copy(P); if (st.sink) person.position.y -= st.sink; } guardNaN(); }
 
   // ---- 2. 탈취할 차 찾기 ----
   function nearest(r = 3.4) {

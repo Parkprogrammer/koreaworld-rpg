@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { THINGS, topsOf, createStreetTops } from '../public/carjack/street-tops.js';
+import { THINGS, topsOf, boxTop, createStreetTops } from '../public/carjack/street-tops.js';
 import { createStanding, ledge, spot } from '../public/carjack/car-climb.js';
 import { createVault } from '../public/interact/vault.js';
 
@@ -64,5 +64,21 @@ function world(...boxes) {
     const v = createVault({ st, keys, velVec: vel, coll, G: () => ({ surfaceAt: () => 0, cj }) }); v.step(); st.onGround = false; st.vy = 6.7; P.y = .11; assert.ok(v.step(), 'taken over'); assert.equal(st.seat.doing.do, run ? 'vault' : 'climb_on');
     if (!run) assert.equal(st.seat.doing.arg.low, 1, 'no hands for a planter'); for (let i = 0; i < 200 && v.busy; i++) st.seat(DT); if (run) assert.ok(P.z < -.6 && !inside(P)); else { near(P.y, .36, .001, 'on the soil'); w.step(); assert.ok(w.tops.on); }
   }
+}
+// a box of the collider as src/civic-props.js makes a piece of garden wall: 3 m along x, 1.5 m high
+const wall = (x = 0, z = 0, more = {}) => ({ pts: [x - 1.5, z - .15, x + 1.5, z - .15, x + 1.5, z + .15, x - 1.5, z + .15], x0: x - 1.5, x1: x + 1.5, z0: z - .15, z1: z + .15, top: 1.5, bx: x, wall: 1, ...more });
+{ // which boxes of the collider are a place to stand
+  const f = boxTop(wall(), () => 0); near(f.h, 1.55, 1e-6, 'coping'); near(f.hl, 1.5, 1e-6, 'length'); assert.ok(f.thin && Math.abs(Math.sin(f.yaw)) > .999, 'lies along x');
+  assert.equal(boxTop(wall(), () => 0, [[[.2, 0, .1, 0, 3]]]), null, 'pickets or a gate on it'); assert.ok(boxTop(wall(), () => 0, [[[3.2, 0, 0, 0, 3]]]), 'pickets on the next piece only');
+  assert.equal(boxTop(wall(0, 0, { wall: 0 }), () => 0), null, 'any other box'); const deck = { wall: 0, walkableRoof: true, top: .5 };
+  near(boxTop(wall(0, 0, deck), () => 0).h, .5, 1e-6, 'a low deck'); assert.equal(boxTop(wall(0, 0, { ...deck, top: 3 }), () => 0), null, 'a roof'); assert.equal(boxTop(wall(0, 0, { ...deck, low: 1 }), () => .1 - .6), null, 'a deck in the air');
+  assert.ok(ledge(f, { x: 0, y: 0, z: .8 }, 0, -1, 1.2), 'within reach from the ground'); assert.equal(ledge({ ...f, h: 2.1 }, { x: 0, y: 0, z: .8 }, 0, -1, 1.2), null, 'too high');
+}
+{ // along two pieces of wall, not quite straight: kept on top; straight across: down
+  const st = { mode: 'walk', pos: V(0, 1.6, 0), vy: 0, onGround: true, yaw: 0, camYaw: 0 }, P = st.pos, tops = createStanding({ P, st }), moving = { x: 0, z: 0 }, list = [wall(), wall(3)];
+  const things = createStreetTops({ P, st, tops, dt: () => DT, moving, coll: () => ({ propObstacles: null, nearbyProps: () => [], extra: [], _buildingLists: () => [list], _bc: l => l }) });
+  const step = (vx, vz) => { moving.x = vx; moving.z = vz; P.x += vx * DT; P.z += vz * DT; st.vy -= 20 * DT; P.y += st.vy * DT; if (P.y <= 0) { P.y = 0; st.vy = 0; st.onGround = true; } tops.begin(); things.step(); tops.end(); };
+  for (let i = 0; i < 20; i++) step(0, 0); near(P.y, 1.55, 1e-6, 'on the coping'); for (let i = 0; i < 170; i++) { step(1.36, .35); assert.ok(tops.on && Math.abs(P.y - 1.55) < 1e-6, `fell off at ${P.x}, ${P.z}`); } assert.ok(P.x > 3.5, 'onto the next piece');
+  for (let i = 0; i < 70; i++) step(0, 1.4); assert.equal(P.y, 0); assert.ok(!tops.on, 'down again');
 }
 console.log('street tops ok');

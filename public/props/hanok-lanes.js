@@ -35,7 +35,7 @@ export const YARD_Q = new Set(['jeonju']), WIDE_W = 11, WALK = [0, 0, 0, 3, 1.8,
 export const masonry = sh => {
   sh.vertexShader = 'varying vec3 vHw;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   { vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
-    // 월드 좌표는 수십만 m라 float 눈금이 1.5 cm: 자리는 조각마다 한 번만 재고 조각 안 거리를 더함
+    // world places are hundreds of km off, where a float steps by 1.5 cm: measured once per piece, plus the way inside it
     vHw = vec3(mod(dot(instanceMatrix[3].xyz, instanceMatrix[2].xyz / sc.z), 512.) + position.z * sc.z, (.5 - position.y) * sc.y,
       abs(sc.x - .45) < .004 && sc.y > .9 && abs(normal.x) > .5 ? 1. : abs(sc.x - .7) < .004 && abs(sc.y - .14) < .004 ? 2. : 0.); }`);
   sh.fragmentShader = 'varying vec3 vHw;\nfloat hw1(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
@@ -331,7 +331,7 @@ export function make(L) {
     const [world, entries] = lm ? [lm.SEOUL_TOP15_META, lm.SEOUL_TOP15_META]
       : await Promise.all([read('world-static').then(w => w.heroLandmarks), read('landmarks-meta').then(l => l.meta)]);
     const matches = row => area.quarters.some(q => q[4].test(row.id));
-    const load = lm?.readLandmarkColl || (id => read('lm-coll/' + id));
+    const load = lm?.readLandmarkColl || ((id, area) => read('lm-coll/' + (area || id)).then(c => area ? c[id] : c));
     const rows = entries.filter(matches);
     const missing = rows.filter(m => m.collF);
     // Only retry missing files. Keep the other quarters usable during an outage.
@@ -339,7 +339,7 @@ export function make(L) {
     for (let pass = 0; pass < 2 && outlines.size < missing.length; pass++) {
       if (pass) await new Promise(done => setTimeout(done, 300));
       await Promise.allSettled(missing.filter(m => !outlines.has(m.id)).map(async m => {
-        const coll = await load(m.id);
+        const coll = await load(m.id, m.collG);
         if (Array.isArray(coll)) outlines.set(m.id, coll);
       }));
     }

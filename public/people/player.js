@@ -4,7 +4,7 @@
 // the world) the hands go exactly there; `over` is a passing movement laid over the walk (public/interact/hands.js).
 import { getStage, air } from './stage.js';
 import { createSolo } from './actor.js';
-import { lookFrom } from './wardrobe.js';
+import { lookFrom, piece } from './wardrobe.js';
 import { gesture } from './gestures.js';
 import { createStroke, STROKE, HOME } from './player-moves.js';
 import './contact-moves.js';
@@ -20,7 +20,7 @@ const PATIENCE = [30000, 8000]; // ms a new body may stay hidden: the first one,
 const AIR = 1.6;          // metres above the ground at which nobody shades it any more
 
 export async function createPlayer(host, localSkin) {
-  const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, citizen = '', first = '', tall = 0, rise = 0, hanbok = '', tried = 0; const held = new Set(), carried = new Map(), weight = createWeight(16);
+  const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, lent0, citizen = '', first = '', tall = 0, rise = 0, hanbok = '', tried = 0; const held = new Set(), carried = new Map(), weight = createWeight(16);
   // gestures that last as long as their reason
   const keep = (name, on, options) => { if (on) { held.add(name); return body.acts.start(name, options); } if (held.delete(name)) body.acts.stop(name); };
   if (globalThis.__koopLib?.assetUrl) void loadStairs(globalThis.__koopLib.assetUrl('data/road-structures.bin'));
@@ -44,13 +44,15 @@ export async function createPlayer(host, localSkin) {
     const id = current(); let n = null; if (id !== 'me') for (let i = 0; i < 20 && !(n = npc()?.life?.n); i++) await wait(100);
     const key = JSON.stringify(profile), who = n ? n.streetId || n.uuid : ''; if (who !== citizen) { citizen = who; first = key; }
     const a = n && npc()?.crowd?.find?.(x => x.npc?.uuid === who), arch = n && (a?.arch || pickCitizenArchetype(n));
-    const set = rented(RENT(), id), look = lookFrom(set ? under(profile) : profile, set ? { ...(n && { id: who, age: +n.age || undefined }), gear: { outfit: outfitOf(set) } } : n ? { id: who, age: +n.age || undefined, ...(key === first && { ...air(), job: arch?.split('-')[1] }) } : {});
+    const lent = state0?.costume, set = lent ? null : rented(RENT(), id), look = lookFrom(set ? under(profile) : profile, set ? { ...(n && { id: who, age: +n.age || undefined }), gear: { outfit: outfitOf(set) } } : n ? { id: who, age: +n.age || undefined, ...(key === first && { ...air(), job: arch?.split('-')[1] }) } : {});
+    // Clothes lent for a while (state.costume, public/journey/visit/hanbok.js): they go over nothing of the player's own but the body and the hair.
+    if (lent) { look.wear = lent.wear(look.sex).map(([name, hex]) => piece(name, hex)); look.shoes = piece('gomusin', lent.shoes); look.props = (look.props || []).filter(x => /^(beard|glasses)/.test(x.name || x)); }
     if (indoors) look.shoes = { name: 'slides', tint: '#8f8a82' };          // nobody wears street shoes in a Korean home
     return { look, id: who };
   }
   async function dress(profile, indoors) {
     if (settle(RENT(), current())) globalThis.__god.sv?.(); hanbok = rented(RENT(), current())?.id || '';
-    const k = JSON.stringify([profile, indoors, current(), hanbok]); if (k === worn) return; worn = k; const mine = ++turn; let next = null;
+    const k = JSON.stringify([profile, indoors, current(), hanbok, state0?.costume?.id]); if (k === worn) return; worn = k; const mine = ++turn; let next = null;
     try { const { look, id } = await lookOf(profile, indoors); if (mine !== turn) return; next = await createSolo(stage, look, id); } catch (e) { if (mine === turn) worn = ''; throw e; }
     if (mine !== turn) return next.dispose(); if (localSkin) next.obj.traverse(localSkin); next.step(0);
     await rehearse(next, mine); if (mine !== turn) return next.dispose();
@@ -88,7 +90,7 @@ export async function createPlayer(host, localSkin) {
     wear(profile) { want = profile; return dress(profile, !!state0?.seat?.indoors); },
     // speed in m/s over the ground. gait: 0 standing, 1 walking, 2 running
     update(dt, mo, state, { speed, gait, wave, air }) {
-      state0 = state; if (want && !!state.seat?.indoors !== indoors0) { indoors0 = !!state.seat?.indoors; dress(want, indoors0).catch(e => console.warn('[people]', e)); }
+      state0 = state; if (want && (!!state.seat?.indoors !== indoors0 || state.costume?.id !== lent0)) { lent0 = state.costume?.id; indoors0 = !!state.seat?.indoors; dress(want, indoors0).catch(e => console.warn('[people]', e)); }
       if (want && (tried += dt) > .4) { tried = 0; const r = RENT(); if (r?.on > 0 ? r.on < Date.now() || (rented(r, current())?.id || '') !== hanbok : hanbok) dress(want, indoors0).catch(e => console.warn('[people]', e)); }
       if (!body) return false; const asked = state.doing || state.seat?.doing || null, job = asked?.pose ? { ...HOME[asked.k], lie: asked.pose === 'lie' } : asked, falling = mo.fallW > .3, sitting = mo.sitW > .02 || !!job?.sit, swim = mo.swW > .1, fly = state.mode === 'fly', busy = !!job?.do && !job.over;
       const climb = state.swimP?.climb, prone = swim && climb == null;
