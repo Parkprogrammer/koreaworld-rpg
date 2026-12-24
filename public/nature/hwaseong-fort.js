@@ -1,5 +1,5 @@
 // Suwon Hwaseong: signal flags along the parapet of the fortress wall, the round island and the willows of Yongyeon pond under
-//   Banghwasuryujeong, the archery ground beside Yeonmudae, and the landing place of the tethered balloon outside Changnyongmun (hwaseong-balloon.js).
+//   Banghwasuryujeong, the paving and the martial arts ground before the gate of the temporary palace (Haenggung), the archery ground beside Yeonmudae, and the landing place of the tethered balloon outside Changnyongmun (hwaseong-balloon.js).
 //   Flags follow public/props-ext/wall-walks.json. Colours by side as in the five directions: blue east, white west, red south, black north.
 //   ESTIMATES: flag spacing and size, the outline of the island, the trees, and everything on the archery ground.
 import { hash, mix, tint } from './kit.js';
@@ -8,7 +8,7 @@ const { hypot, sin, cos, PI, abs, max, min } = Math;
 export const id = 'hwaseong-fort', R = 330, FINE = 90;
 const STEP = 28, TOWERS = [[2783.7, 31140.8, 14], [3807.7, 31631, 15], [4159.1, 30795.2, 16], [3543, 30946, 13], [4094, 30758, 14]], MID = [3420, 31420];
 const SIDE = [[.12, .27, .55], [.86, .2, .15], [.88, .87, .82], [.11, .11, .13]], WOOD = [.36, .23, .14], POLE = [.2, .16, .12], STONE = [.62, .6, .55], GRASS = [.33, .4, .19], STRAW = [.6, .52, .34];
-export const POND = { x: 3562, z: 30907, r: 8.6 }, RANGE = { x: 4046, z: 30868, d: 30 };
+export const POND = { x: 3562, z: 30907, r: 8.6 }, RANGE = { x: 4046, z: 30868, d: 30 }, SQUARE = { x0: 3256, x1: 3382, z0: 31536, z1: 31632, cz: 31585.6, show: 3274 };
 const WILLOWS = [[3533, 30870.5, 1], [3597.5, 30879, 1.1], [3603, 30903, .95], [3601, 30921, 1.05], [3521, 30893, .9]];
 
 /** Flags of one wall: [x, y, z, colour index] */
@@ -32,7 +32,7 @@ async function places(env) {
   const w = await env.json('../props-ext/wall-walks.json'), cells = new Map(), S = [];
   for (const f of flagsOf(w.walls.find(q => q.id === 'hwaseong').lines)) { const k = Math.floor(f[0] / 90) + '_' + Math.floor(f[2] / 90); cells.get(k)?.push(f) || cells.set(k, [f]); }
   for (const [k, F] of cells) { const x = F.reduce((s, f) => s + f[0], 0) / F.length, z = F.reduce((s, f) => s + f[2], 0) / F.length; S.push({ k: 'flag' + k, x, z, r: max(...F.map(f => hypot(f[0] - x, f[2] - z))), F }); }
-  S.push({ k: 'pond', ...POND, r: 46 }, { k: 'archery', x: RANGE.x, z: RANGE.z - 15, r: 26 }, { k: 'balloon', x: PAD[0], z: PAD[1], r: PAD_R + 2 });
+  S.push({ k: 'pond', ...POND, r: 46 }, { k: 'square', x: 3319, z: 31584, r: 78 }, { k: 'archery', x: RANGE.x, z: RANGE.z - 15, r: 26 }, { k: 'balloon', x: PAD[0], z: PAD[1], r: PAD_R + 2 });
   return S;
 }
 export const load = () => ({ S: null, wait: null });
@@ -73,6 +73,29 @@ export function* build(s, env, out) {
     F.at(x, 0, z).slab(ring(r), 59, 61.5, tint(STONE, .85), { top: STONE }); F.mark(1).slab(ring(r - .45), 61.4, 61.62, GRASS, { top: env.bare ? STRAW : GRASS }).mark(); yield;
     yield* willow(F, N, x + 1.5, max(61.6, env.H(x + 1.5, z)), z - 1, 1.15, 5, env.bare);
     for (const [i, [a, b, k]] of WILLOWS.entries()) if (env.cover(a, b) !== 3 && env.free(a, b, .6)) { yield* willow(F, N, a, env.H(a, b), b, k, 11 + i, env.bare); out.solid(a, b, .3, 3); }
+    return;
+  }
+  if (s.k === 'square') {
+    // granite slabs laid over the ground, 6 m to a joint, a darker stone way from the gate to the street
+    const { x0, x1, z0, z1, cz, show } = SQUARE, E = 6, up = .07, Y = (x, z) => env.H(x, z) + up; F.at(0, 0, 0).mark(1);
+    for (let z = z0; z < z1 - 1; z += E) {
+      for (let x = x0; x < x1 - 1; x += E) {
+        if (!env.free(x + E / 2, z + E / 2, 3.1)) continue; const way = abs(z + E / 2 - cz) < 3.1, k = .93 + .1 * hash(x, z, 9), c = tint(way ? [.5, .49, .47] : [.63, .61, .57], k), a = x + .03, b = x + E - .03, d = z + .03, e = z + E - .03;
+        F.quad([a, Y(a, e), e], [b, Y(b, e), e], [b, Y(b, d), d], [a, Y(a, d), d], c);
+      }
+      yield;
+    }
+    F.mark();
+    // the ground of the martial arts show: weapon racks, two war drums and flags round an open floor
+    for (const e of [-1, 1]) {
+      const z = cz + e * 11, y = env.H(show, z), l = 4.2; F.at(show, y, z);
+      for (const u of [-l / 2, l / 2]) F.box(u, 0, 0, .1, 1.25, .1, WOOD).box(u, 0, 0, .1, .08, .7, WOOD); F.box(0, 1.12, 0, l, .08, .08, WOOD).box(0, .3, 0, l, .06, .08, WOOD);
+      for (let i = 0; i < 7; i++) { const u = -1.8 + i * .6, h = 2.3 + .35 * hash(i, e, 3), steel = [.62, .64, .66]; N.at(show, y, z).bar([u, .02, e * -.16], [u, h, e * .1], .018, .016, 4, i & 1 ? [.4, .12, .1] : WOOD).bar([u, h, e * .1], [u, h + .32, e * .135], .035, .003, 4, steel); if (i % 3 === 1) for (const s of [-1, 1]) N.bar([u + s * .13, h, e * .1], [u + s * .13, h + .24, e * .13], .02, .003, 3, steel).bar([u, h - .03, e * .1], [u + s * .13, h, e * .1], .016, .016, 3, steel); }
+      const dx = show - 9, dz = cz + e * 9, dy = env.H(dx, dz); F.at(dx, dy, dz, PI / 2); for (const u of [-.55, .55]) F.box(u, 0, 0, .1, 1.1, .8, WOOD); F.bar([0, 1.25, -.48], [0, 1.25, .48], .62, .62, 14, [.55, .13, .1]); for (const s of [-1, 1]) F.bar([0, 1.25, s * .48], [0, 1.25, s * .5], .6, .57, 14, [.86, .8, .66], 1);
+      out.solid(show - 1.5, z, .7, y + 1.3); out.solid(show, z, .7, y + 1.3); out.solid(show + 1.5, z, .7, y + 1.3); out.solid(dx, dz, .7, dy + 1.8);
+      for (let i = 0; i < 4; i++) { const a = show - 6 + i * 5.5, b = cz + e * 13.5; flag(F, a, env.H(a, b), b, SIDE[(i + (e > 0 ? 2 : 0)) % 4], hash(i, e, 8)); out.solid(a, b, .12, env.H(a, b) + 3); }
+      yield;
+    }
     return;
   }
   if (s.k === 'archery') {

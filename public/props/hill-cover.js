@@ -345,6 +345,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
       rec.cells++;
       const y = H(x, z), sl = Mhypot(H(x + 2, z) - H(x - 2, z), H(x, z + 2) - H(x, z - 2)) / 4, steep = Mmin(1, Mmax(0, (sl - SLOPE0) / 0.7));
       if (seoul && (y < 46 || sl < .12)) continue;
+      if (!seoul && cv === 6 && sl < .12) continue; // level cells of this kind are paved squares there: nothing grows on them, no boulders
       const n = noise(x, z), r = hash(x * 0.93 + 5.1, z * 1.07), k = hash(z * 0.61, x * 0.77 + 3.3);
       // 고르기: 바위(기울기) → 덤불(무리) → 풀(무리 사이), 한 점에 하나
       // Boulders lie in groups below old outcrops; more of them on Seoul's granite.
