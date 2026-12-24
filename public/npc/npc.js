@@ -98,7 +98,7 @@ function Citizen() {
   this.wsV = undefined; this.sbH = undefined; this.smH = undefined; this.smP = undefined; this.hH = undefined;
   this._cx = undefined; this._cz = undefined; this._sx = undefined; this._sz = undefined;
   this._pairNow = undefined; this.restYaw = undefined; this.ph = undefined; this.smk = undefined; this._sk = undefined; this._crossWalk = undefined;
-  this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
+  this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._tbT = undefined; this._wkT = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
   this.fadeTime = undefined; this.fadeMode = undefined; this.fadePhase = undefined; this.idlePhase = undefined; this.fadeWeight = undefined;
   this._sj = undefined; this._rb = undefined; this.ab = undefined; this._rd = undefined; this._pk = undefined; this._sdT = undefined;
   this._paceX = undefined; this._paceZ = undefined; this.restSeed = undefined; this.lastCue = undefined; this.cueEnd = undefined;
@@ -1283,7 +1283,9 @@ export function createNpcManager(
     // 새로 짜이므로, 정원은 뒤에 두고 온 사람보다 보이는 사람에게 먼저 준다. 시각을 크게 옮긴 때는 새 수요에 맡긴다.
     const hourGap = abs(h - rosterHour), steady = !!camera && moved < 220 && min(hourGap, 24 - hourGap) <= .5;
     rosterHour = h;
-    const inSight = a => !a.ab && !hide.has(a.npc.uuid) && !unavailable?.has(a.npc.uuid) && dpOf(a) < 120 && !stallUnseen(a);
+    const inSight = a => !a.ab && !hide.has(a.npc.uuid) && !unavailable?.has(a.npc.uuid) && watched(a, px, pz);
+    // Nobody new is set down in view so close that they cannot fade in (people/street.js).
+    const popFree = (x, z) => !steady || !active.length && !crowd.length || d2(x, z, px, pz) > 25 || ridersUnseen(x, z, heightAt(x, z));
     if (steady) for (const a of [...crowd].sort((a, b) => dpOf(a) - dpOf(b))) {
       if (cr.length >= crMax) break;
       if (!a._cid?.startsWith('cr:') || a.marketWalk || keptCr.has(a._cid) || liveCr.get(a._cid) !== a || !inSight(a)) continue;
@@ -1298,6 +1300,8 @@ export function createNpcManager(
       if (!keepWalk) liveAct.clear();
       for (const [id,a] of liveCr) if (!keptCr.has(id) && !sim?.retainWalker(a)) {
         if (market && a.marketWalk && !hide.has(a.npc.uuid) && dpOf(a)<70 && !stallUnseen(a)) continue;
+        // People at a cafe, a bench or a stall in view keep their place: a new hour must not turn them into somebody else.
+        if (steady && !id.startsWith('cr:') && inSight(a)) continue;
         if (!keepWalk || !id.startsWith('cr:') || hide.has(a.npc.uuid)) liveCr.delete(id);
       }
     }
@@ -1462,7 +1466,7 @@ export function createNpcManager(
       let sp = null;
       if (isKid(npc) && (g || !npc.fam)) { /* 아이는 보호자 옆에서만. 깃든 몸의 아이(family.js)는 등하교, 학원 길을 혼자 다닌다 */
         if (!g) continue;
-        const ks = hs0 & 1 ? 1 : -1, [fx, fz] = kidXY(g, ks); if (!swOk(fx, fz, 2)) continue;
+        const ks = hs0 & 1 ? 1 : -1, [fx, fz] = kidXY(g, ks); if (!swOk(fx, fz, 2) || !popFree(fx, fz)) continue;
         sp = { ch: g.ch, pts: g.pts, vi: g.vi, d: g.d, ln: g.ln, x: fx, z: fz, sw: g.sw, yaw: g.yaw, zone: g.zone, ks, _tv: -1 };
       } else {
         sp = sampleChain(r._c, r._f, hs0, placed, 1.9);
@@ -1484,7 +1488,7 @@ export function createNpcManager(
       // Somebody already out near the player is never set down beside new company: within a few steps they join it, else they walk on alone.
       const out = pv && !pv.rehearsal && pv.cmp !== ld.npc.uuid && !pv.ab && dpOf(pv) <= 60;
       if (out) pv.cmp = d2(pv.x, pv.z, x, z) < 6 ? ld.npc.uuid : undefined;
-      const ag = out || pv?.cmp === ld.npc.uuid && dpOf(pv) <= 215 ? pv : swOk(x, z, 2) && mkA(pickCitizenArchetype(R), hashString(u), { ch: ld.ch, pts: ld.pts, vi: ld.vi, d: ld.d, ln: ld.ln, x, z, sw: ld.sw, yaw: ld.yaw, zone: ld.zone, ks, _tv: -1 }, { gu: R.districtShort || curGu, activity: ld.activity, npc: R, spawnTag: ld.spawnTag, weight: ld.weight, target: ld.target, regime: ld.regime, placeLabel: ld.placeLabel, cmp: ld.npc.uuid });
+      const ag = out || pv?.cmp === ld.npc.uuid && dpOf(pv) <= 215 ? pv : swOk(x, z, 2) && popFree(x, z) && mkA(pickCitizenArchetype(R), hashString(u), { ch: ld.ch, pts: ld.pts, vi: ld.vi, d: ld.d, ln: ld.ln, x, z, sw: ld.sw, yaw: ld.yaw, zone: ld.zone, ks, _tv: -1 }, { gu: R.districtShort || curGu, activity: ld.activity, npc: R, spawnTag: ld.spawnTag, weight: ld.weight, target: ld.target, regime: ld.regime, placeLabel: ld.placeLabel, cmp: ld.npc.uuid });
       if (ag) { liveAct.set(u, ag); byId.set(u, ag); next.push(ag); }
     }
     // 보호자와 동행의 선두도 같이 걷는다. 명단이 바뀔 때만 짝을 확인한다.
@@ -1694,7 +1698,8 @@ export function createNpcManager(
         if (cr.length >= CROWD_MAX + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break;
       }
       if (!slots.has(e.a)) continue;
-      const eh = e.guestSeed ?? hashString(e.i), old = liveCr.get(e.i), [ea, profile] = old ? [] : fitLook(e.a, (regCur?.pool || citizens)[eh % (regCur?.pool || citizens).length], regCur?.pool || citizens, eh >>> 3, hasA);
+      const old = liveCr.get(e.i); if (!old && !e.stall && !popFree(e.x, e.z)) continue; // a stall has its own rule above
+      const eh = e.guestSeed ?? hashString(e.i), [ea, profile] = old ? [] : fitLook(e.a, (regCur?.pool || citizens)[eh % (regCur?.pool || citizens).length], regCur?.pool || citizens, eh >>> 3, hasA);
       const en = old ? old.npc : freeProfile(ea, profile, regCur?.pool || citizens, eh >>> 3, used);
       if (!en || unavailable?.has(en.uuid) || byId.has(en.uuid)) continue;
       used.add(en.uuid);
@@ -1943,6 +1948,13 @@ export function createNpcManager(
     a.d = side ? -1 : 1; a.vi = side ? (a.pts.length >> 1) - 1 : 0;
     if (!via[3] || via[blocked ? 4 : 5]) a.vi += a.d;
   }
+  // Is the next point of their way behind them (more than 120 degrees off)? At walking pace that looks like a change of mind.
+  function pointsBack(a, x, z) { const dx = x - a.x, dz = z - a.z, L = hy(dx, dz); return L > .6 && (dx * sin(a.yaw) + dz * cos(a.yaw)) / L < -.5; }
+  function leadsBack(a, l) {
+    const p = l[0].p, n = p.length >> 1; let i = l[1] ? n - 1 : 0; const d = l[1] ? -1 : 1;
+    if (!l[2]) i = passed(p, i, d, a.x, a.z); if (hy(p[2 * i] - a.x, p[2 * i + 1] - a.z) < 1.5 && i + d >= 0 && i + d < n) i += d;
+    return pointsBack(a, p[2 * i], p[2 * i + 1]);
+  }
   function advanceWay(a, cr) {
     // A single marked crossing may contain several path corners. Keep
     // the actor unavailable for conversation until the far kerb.
@@ -1966,6 +1978,8 @@ export function createNpcManager(
       availableWays.push(l);
       if (l[0] !== a.pCh) preferredWays.push(l);
     }
+    // On, not back, as long as there is a way on.
+    if (!a._g && preferredWays.some(l => !leadsBack(a, l))) for (let i = preferredWays.length; i--;) if (leadsBack(a, preferredWays[i])) preferredWays.splice(i, 1);
     const use = preferredWays.length ? preferredWays : availableWays, hop = ni >= nV ? a.ch?.hp1 : a.ch?.hp0;
     let pick = use.length ? use[(a.hs0 + (a._st = (a._st || 0) + 1)) % use.length] : null, b = 1e18;
     // 시장 구경 중에는 같은 방향의 다음 보행로를 자주 잇는다(추정).
@@ -2074,6 +2088,14 @@ export function createNpcManager(
     const d = y - heightAt(x, z);
     return d >= -.05 && d <= .55 && (gy == null || abs(gy-y) <= .9 || abs(gy-floor) <= .9) ? floor : y;
   };
+  // A foot takes about .3 s to climb a kerb (estimated), so the body rises over it instead of jumping its height in one frame.
+  // The rate grows with the gap, which keeps up with stairs. Another level (1.8 m) is not a step: take it at once.
+  const easeY = (y, ty, dt) => {
+    const gap = y == null ? Infinity : abs(ty - y), step = dt * min(4.5, max(.5, gap * 6));
+    return gap > 1.8 || gap <= step ? ty : ty > y ? y + step : y - step;
+  };
+  // The same ground at another place near citizen a (people/feet.js): the levels a walks on, never another deck.
+  const groundNear = (a, x, z, y) => { const X = a.x, Z = a.z, l = a._wyL; a.x = x; a.z = z; const g = groundAt(a, y); a.x = X; a.z = Z; a._wyL = l; return g; };
   // 다치고(life/casualties.js), 체력이 바닥나면 구급대원이 올 때까지 누워 있는다. a.fell: 목록에 올라 있는 동안
   const fallen = new Set(); let blastN = CA.blasts.at(-1)?.n || 0;
   function injure(a, amount) {
@@ -2108,12 +2130,12 @@ export function createNpcManager(
         coll.push?.(a, .3, a.y + .5); // 벽과 난간, 지하철 출입구를 뚫고 날아가지 않는다
         const g = groundAt(a, a.y + 1);
         if (a.y <= g && a.kdVy < 0) { a.y = g; a.kdA = false; a.kdR = -1.5; }
-      } else { a.kdVx *= .9; a.kdVz *= .9; a.x += a.kdVx * dt; a.z += a.kdVz * dt; if (abs(a.kdVx) + abs(a.kdVz) > .1) coll.push?.(a, .3, a.y + .5); a.y = groundAt(a, a.y); a.kdR += (a.kdT < 1 ? -a.kdR : 0) * min(1, dt * 4); }
+      } else { a.kdVx *= .9; a.kdVz *= .9; a.x += a.kdVx * dt; a.z += a.kdVz * dt; if (abs(a.kdVx) + abs(a.kdVz) > .1) coll.push?.(a, .3, a.y + .5); a.y = easeY(a.y, groundAt(a, a.y), dt); a.kdR += (a.kdT < 1 ? -a.kdR : 0) * min(1, dt * 4); }
       if (a.kdT <= 0) a.kdT = a.kdR = 0;
       return 1;
     }
     // 차를 피한 사람은 보도 위라면 잠깐 서서 지나가는 차를 눈으로 좇는다 (1.4~2.9초, 추정)
-    if (a.dgT > 0) { if ((a.dgT -= dt) <= 0 && !a.xg && !a._crossWalk && coll.kindAt(a.x, a.z, true) !== 1) { a.wt = 1.4 + (a.hs0 % 6) * .3; a.restYaw = atan2(PC.x - a.x, PC.z - a.z); a.dgL = simT + a.wt; } a.x += a.dgX * dt; a.z += a.dgZ * dt; a.y = groundAt(a, a.y); return 2; }
+    if (a.dgT > 0) { if ((a.dgT -= dt) <= 0 && !a.xg && !a._crossWalk && coll.kindAt(a.x, a.z, true) !== 1) { a.wt = 1.4 + (a.hs0 % 6) * .3; a.restYaw = atan2(PC.x - a.x, PC.z - a.z); a.dgL = simT + a.wt; } a.x += a.dgX * dt; a.z += a.dgZ * dt; a.y = easeY(a.y, groundAt(a, a.y), dt); return 2; }
     if (!PC.on) return 0;
     const dx = a.x - PC.x, dz = a.z - PC.z;
     if (abs(dx) > 30 || abs(dz) > 30 || abs((a.y ?? PC.y) - PC.y) > 2.4) return 0;
@@ -2402,7 +2424,7 @@ export function createNpcManager(
   const keepPeople = onGiveUp(() => { const old = nearAv; nearAv = nearP = null; old?.dispose(); });
   function loadNear(low) {
     const fresh = newPeople();
-    nearP = import(fresh ? '../people/street.js' : './npc-avatars.js').then(m => { if (!disposed && fresh === newPeople()) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera, ground: (x, z, y) => { const s = swA(x, z, 2); return abs(s - y) < .5 ? s : coll.surfaceAt?.(x, z, y, .5) ?? y; } }); }).catch(e => { if (fresh) giveUp('street', e); });
+    nearP = import(fresh ? '../people/street.js' : './npc-avatars.js').then(m => { if (!disposed && fresh === newPeople()) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera, ground: (x, z, y) => { const s = swA(x, z, 2); return abs(s - y) < .5 ? s : coll.surfaceAt?.(x, z, y, .5) ?? y; }, foot: groundNear }); }).catch(e => { if (fresh) giveUp('street', e); });
   }
   const indoor = [];
   // 실내와 거리에서 근접 한도와 캐시를 공유한다. 외출하는 가족만 거리 시민과 함께 고른다.
@@ -2707,6 +2729,13 @@ export function createNpcManager(
     // 집으로: 계획 행이 집인 시민은 집이 220m 안이면 갈림길마다 집 쪽 길을 고르고, 45m 안에 닿으면 데리고 다니던 아이와 함께 집에 들어가 사라진다 (그 행 동안 다시 나오지 않음)
     if ((hmT += dt) > 1) {
       hmT = 0;
+      // The door is up to 45 m off: whoever is watched walks on and goes in once nobody looks, or at the door itself.
+      const goIn = (a, d) => {
+        const gone = active.filter(k => k === a || k.npc.guardianUuid === a.npc.uuid);
+        if (d > 5 && camera && gone.some(k => watched(k, px, pz))) return false;
+        for (const k of gone) { active.splice(active.indexOf(k), 1); liveAct.delete(k.npc.uuid); }
+        return true;
+      };
       for (const a of [...active]) {
         // Finish the crossing before changing route or entering a building.
         if (a._np?.via || a._np?.meal || talkingHere(a)) continue;
@@ -2724,14 +2753,14 @@ export function createNpcManager(
           schedulePace(a, r, h, d);
           if (!a._g && !a._at && d < 1500) aim(a, [x, z]);
           if (!a._at && d > 60 && d < 700 && a._nk !== gk && navAim(a, x, z)) a._nk = gk; // 가까우면 실제 길을 찾아 걷는다
-          if (d < 45 && !a._at) { if (/work|lunch|cafe|errand|commute/.test(r[2])) { homeIn.set(n.uuid, r[0]); for (const k of active.filter(k => k === a || k.npc.guardianUuid === n.uuid)) { active.splice(active.indexOf(k), 1); liveAct.delete(k.npc.uuid); } } else { a._at = 1; a._g = null; } }
+          if (d < 45 && !a._at) { if (/work|lunch|cafe|errand|commute/.test(r[2])) { if (goIn(a, d)) homeIn.set(n.uuid, r[0]); } else { a._at = 1; a._g = null; } }
           continue;
         }
         schedulePace(a, r, h);
         const x = toX(hm.lon), z = toZ(hm.lat), d = d2(x, z, a.x, a.z); if (d > 220) continue;
         if (!a._g) aim(a, [x, z]);
         if (d > 60 && a._nk !== gk && navAim(a, x, z)) a._nk = gk;
-        if (d < 45) { homeIn.set(n.uuid, r[0]); for (const k of active.filter(k => k === a || k.npc.guardianUuid === n.uuid)) { active.splice(active.indexOf(k), 1); liveAct.delete(k.npc.uuid); } }
+        if (d < 45 && goIn(a, d)) homeIn.set(n.uuid, r[0]);
       }
     }
 
@@ -3098,7 +3127,7 @@ export function createNpcManager(
       }
       if (a.wv > 0) a.wv -= dt;
       const ps = !rw && (glance || linger || a.plazaLook || nc || spc || tk || hl || gr || a.wt > 0 || a.wv > 0 || (g && (g.talkT > 0 || g.grT > 0 || g.wt > 0)));
-      let mv = false, lx = 0, lz = 0, lk = 0;
+      let mv = false, lx = 0, lz = 0, lk = 0, keepUp = .35;
       const startX = a.x, startZ = a.z;
       const kr = rw ? 0 : carReact(a, dt);
       if (kr || ps || rw || g) { a._clear = 0; a._pace = a.spd; }
@@ -3108,7 +3137,7 @@ export function createNpcManager(
         const nx = a.x + a.spX * .9 * dt, nz = a.z + a.spZ * .9 * dt;
         if (swOk(nx, nz, 1)) { a.x = nx; a.z = nz; mv = true; lx = a.spX; lz = a.spZ; lk = 8; } else a.spT = 0;
       }
-      else if (nc && !a.sit && !a.st && a.w !== st?.pos && !a.w.sit && hy(a.w.x - a.x, a.w.z - a.z) > 1.35) {
+      else if (nc && !a.sit && !a.st && a.w !== st?.pos && !a.w.sit && hy(a.w.x - a.x, a.w.z - a.z) > (a.gaitMode > 0 ? 1.22 : 1.35)) {
         // 이야기할 때는 서로 1.1~1.3 m까지 다가선다 (아는 사이 대화 거리, Hall 1966 개인 거리; 정확한 한국 값은 추정)
         const d = hy(a.w.x - a.x, a.w.z - a.z), ux = (a.w.x - a.x) / d, uz = (a.w.z - a.z) / d, stp = min(d - 1.2, a.spd * .8 * dt);
         if (stp > 0 && swOk(a.x + ux * stp, a.z + uz * stp, 1)) { a.x += ux * stp; a.z += uz * stp; mv = true; lx = ux; lz = uz; lk = 7; a.talkT = max(a.talkT, 1.2); }
@@ -3129,13 +3158,17 @@ export function createNpcManager(
         }
         else { a.x = s.x; a.z = s.z; if (!s.peer) a.y = s.y; a.sit = !s.s; if (s.h) a.ab = 1; lx = sin(s.yaw); lz = cos(s.yaw); lk = 4; }
       }
-      else if (!ps && (rw ? rem > 2.1 : g ? rem > .35 : nV > 1)) {
+      // Company sets off once .35 m behind its place and then walks on while the other walks. One limit for both was a start and a stop every few frames.
+      else if (!ps && (rw ? rem > 2.1 : g ? rem > (keepUp = a.gaitMode > 0 && g.gaitMode > 0 ? .05 : .35) : nV > 1)) {
         // A narrow bollard gap needs a more precise launch point.
         // A point beside a post or a planter cannot be reached exactly. Close by and no nearer for a second counts as there, or they circle it for ever.
         if (rem > .34 && rem < 1.6 && !rw && !g && !a._np && !a._arc && !a.xg && !a._crossWalk) {
           if (a._nv !== a.vi || a._np0 !== a.pts || rem < a._nr - .05) { a._nv = a.vi; a._np0 = a.pts; a._nr = rem; a._nt = 0; } else a._nt += dt;
+          // Whoever stepped round somebody and is level with the point already has it behind them: no walking back for it.
+          const j = (a.vi - a.d) * 2, P = a.pts;
+          if (j >= 0 && j < P.length && (tx - a.x) * (P[a.vi * 2] - P[j]) + (tz - a.z) * (P[a.vi * 2 + 1] - P[j + 1]) < 0) a._nt = 2;
         } else a._nt = 0;
-        if (!(a._nt > 1) && (rem > .34 || rem > .08 && (a._arc || a._np?.meal || a._np?.back || !a.vi && a._np?.via?.[6]?.site))) {
+        if (!(a._nt > 1) && (rem > .34 || g && rem > keepUp || rem > .08 && (a._arc || a._np?.meal || a._np?.back || !a.vi && a._np?.via?.[6]?.site))) {
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
           let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(max(g.spd * 1.15, isKid(a.npc) && rem > 2.5 ? (a.kdash > simT ? 2.8 : 2) : 0), rem * 1.1)) :
             a._np?.speed || streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
@@ -3155,6 +3188,11 @@ export function createNpcManager(
             if (!(a.hurN > simT)) { a.hurN = simT + .4; a.hur = pedGo && rem > 2 && !walkSignal(a.x, a.z, lx, lz); }
             if (a.hur) speed = max(speed, min(2.3, speed * 1.3));
           }
+          // Whoever has to turn back while walking stands for a moment first (1 to 2 s, estimated), whatever the reason.
+          // Reaching a point of the way costs one frame without a step, so the last .4 s count.
+          if (a.gaitSpeed > .4) a._wkT = simT;
+          if (!rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && !a.ch?.sky && simT - a._wkT < .4 && rem > .6 &&
+            !(simT - a._tbT < 5) && lx * sin(a.yaw) + lz * cos(a.yaw) < -.5) { a._tbT = simT; a.wt = max(a.wt || 0, 1 + (a.hs0 >>> 4) % 10 * .1); speed = 0; }
           const steer = !rw && !g && flow.steer(a, lx, lz, speed, dt, sideBySide ? pair.shoulder : 0, playerPos, dxP, dzP);
           if (steer) {
             lx = steer.fx; lz = steer.fz;
@@ -3179,10 +3217,11 @@ export function createNpcManager(
             if (a.xg !== 1 || walkSignal((x+tx)*.5,(z+tz)*.5,tx-x,tz-z)) a.xg=0;
             else { stp=0; a.wt=.3; }
           }
+          if (stp < .06 * dt) stp = 0; // no walking on the spot behind somebody
           a.x += lx * stp; a.z += lz * stp;
           mv = stp > 0;
           // Boxed in: short of a third of their own pace for .7 s. Nobody shuffles on the spot, they stand a moment and then try again.
-          if (!rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && stp < speed * dt * .33) {
+          if (speed > 0 && !rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && stp < speed * dt * .33) {
             if ((a._slw = (a._slw || 0) + dt) > .7) { a._slw = 0; a.wt = max(a.wt || 0, .8 + ((a.hs0 >>> 5) + (simT | 0)) % 10 * .1); }
           } else if (a._slw > 0) a._slw -= 2 * dt;
           if (mv && !rw && !g && !leavingKerb && !a.xg && !a._crossWalk && !a._np && !sideBySide && pair.actor !== a) kerbStrip(a, nV, dt);
@@ -3260,7 +3299,7 @@ export function createNpcManager(
             trip.sz = lz*slope;
           }
         } else if (trip?.sx != null) ty += trip.sx*gdx + trip.sz*gdz;
-        gy = a.y = gy == null || abs(ty - gy) > 1.8 ? ty : gy + cl(ty - gy, -dt * 4.5, dt * 4.5);
+        gy = a.y = easeY(gy, ty, dt);
       }
       const col = acc(a), k = slot.c.k++; slot.n++;
       if (a.buskLift) gy += a.buskLift;
@@ -3721,6 +3760,8 @@ export function createNpcManager(
   const rF = new THREE.Frustum(), rM = new THREE.Matrix4(), rV = new THREE.Vector3();
   let rFt = -1;
   const stallBody = new THREE.Sphere(new THREE.Vector3(),1.2);
+  // Would the player notice them gone? Within 25 m being out of the picture is no cover: one turn of the head and they are missing (estimated).
+  const watched = (a, px, pz) => { const d = d2(a.x, a.z, px, pz); return d < 120 && (d < 25 || !stallUnseen(a)); };
   const stallUnseen = a => !Number.isFinite(a._gy) || ridersUnseen(a.x,a.z,a._gy);
   const ridersUnseen = (x, z, feet) => {
     if (!camera) return false; // No view to confirm a safe off-screen reposition.
