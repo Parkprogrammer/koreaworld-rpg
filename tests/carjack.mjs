@@ -100,6 +100,12 @@ const step = () => { cj.update(dt); root.updateMatrixWorld(true); camera.updateM
 const localDirection = () => camera.getWorldDirection(v).applyQuaternion(root.quaternion.clone().invert());
 cj.setFp(true); step();
 assert.ok(camera.position.toArray().every(Number.isFinite), 'no spec or model yet');
+{ // seen from outside while the car's model is still on its way: its stand-in has no seat table
+  cj.setFp(false); await import('../public/carjack/occupants.js'); await new Promise(r => setTimeout(r, 20));
+  const box = new THREE.Group(); box.name = 'player-car-model'; box.userData.ph = 'truck_1t'; root.add(box);
+  const body = new THREE.Group(); body.userData.sits = true; person.add(body);
+  fleet.currentSpec = { kind: 'car', length: 5.1, width: 1.74, height: 2 }; fleet.currentId = 'truck_1t'; camera.position.copy(st.car.pos);
+  assert.doesNotThrow(step); root.remove(box); person.remove(body); fleet.currentSpec = { kind: 'car' }; fleet.currentId = 'avante'; cj.setFp(true); step(); }
 let old = null, count = 0;
 for (const [id, , length, width, height, , , kind] of fleetSpecs) {
   if (kind !== 'car' && kind !== 'bus') continue;
