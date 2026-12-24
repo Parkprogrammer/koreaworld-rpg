@@ -27,6 +27,8 @@ const roadsOf = (tx, tz) => {
 const FOOT = []; for (let i = -4; i <= 4; i++) for (const v of [-1, 0, 1]) FOOT.push([i * .99, v]); FOOT.push([4.65, -.45]);
 const seg = (x, z, ax, az, dx, dz, L2) => { const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); return [t, Math.hypot(x - ax - dx * t, z - az - dz * t)]; };
 /** 월드 x, z → { x, z, tx, tz(가는 방향), c(길 등급) }. 25 m 안에 도로가 없으면 'noRoad', 쉘터가 차도에 걸리면 'roadOverlap' */
+/** 서지 않고 지나는 점(나들목, 요금소, 차고지 출발), 가상 정류장, 시험용 점의 이름 */
+export const PASS = /미정차|가상정류장|\(가상\)|^b?test$/i;
 export function placeStop(x, z) {
   const tx = Math.floor(x / 500), tz = Math.floor(z / 500);
   // 쉘터는 가운데선에서 폭 반 + 1.8 m, 길 따라 15 m까지 밀린다: 점 둘레 90 m의 도로 조각만 본다

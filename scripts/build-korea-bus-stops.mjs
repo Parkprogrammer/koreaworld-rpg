@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { nationalStops } from './bus/lib.mjs';
-import { placeStop } from './lib/bus-place.mjs';
+import { PASS, placeStop } from './lib/bus-place.mjs';
 import { xz } from './lib/korea-cells.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'public/korea'), IDX = path.join(ROOT, 'public/data/korea-bus-stops.json'), CHECK = process.argv.includes('--check');
@@ -23,6 +23,7 @@ const st = {}, inc = k => { st[k] = (st[k] || 0) + 1; }, T = new Map(), near = n
 const cell = v => Math.floor(v / NEAR);
 const add = (x, z, r) => { const k = Math.floor(x / 16000) + '_' + Math.floor(z / 16000); if (!T.has(k)) T.set(k, []); T.get(k).push(r); };
 for (const s of nationalStops()) {
+  if (PASS.test(s.name)) { inc('pass'); continue; }
   const [x, z] = xz(s.lon, s.lat);
   if (seoulChunk.has(Math.floor(x / 500) + '_' + Math.floor(z / 500))) { inc('seoul'); continue; }
   const p = placeStop(x, z);
