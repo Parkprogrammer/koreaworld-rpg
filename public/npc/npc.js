@@ -1294,10 +1294,13 @@ export function createNpcManager(
       cr.push(a); keptCr.add(a._cid);
     }
     const retail = !krR && !market && sidewalkFlowMultiplier('commercial',h,NK[25]) >= .75;
+    const sameStreet = key !== lastKey && (keepWalk || steady);
     if (key !== lastKey) {
       // Reuse only eligible walkers. The normal roster still decides who
       // is outdoors, their destination and how many slots are available.
-      if (!keepWalk) liveAct.clear();
+      // The next quarter hour is not a new street: a named citizen out of view walks on from where they are. Set down at the
+      // start again, they paced the same 22 m every quarter. Only a jump in time or place starts them afresh.
+      if (!keepWalk && !steady) liveAct.clear();
       for (const [id,a] of liveCr) if (!keptCr.has(id) && !sim?.retainWalker(a)) {
         if (market && a.marketWalk && !hide.has(a.npc.uuid) && dpOf(a)<70 && !stallUnseen(a)) continue;
         // People at a cafe, a bench or a stall in view keep their place: a new hour must not turn them into somebody else.
@@ -1453,9 +1456,12 @@ export function createNpcManager(
       const prev = liveAct.get(r.npc.uuid);
       if (prev && !prev.rehearsal && dpOf(prev) <= 215) {
         prev.spawnTag = r.spawnTag; prev.weight = r.weight; prev.target = r.target; [prev.lat, prev.lon] = toLL(prev.x, prev.z, 5);
-        if (keepWalk) {
+        if (sameStreet) {
+          const was = (T.sp.rs[prev.regime] || 1.12) * walkFactor(prev.activity);
           prev.regime = r.regime; prev.placeLabel = r.placeLabel; prev.clusterId = r.clusterId;
           prev.activity = r.activity || T.sp.ra[r.regime] || NID[2];
+          const k = (T.sp.rs[prev.regime] || 1.12) * walkFactor(prev.activity) / was; // the pace of the new errand
+          prev.spd *= k; if (prev.spd0) prev.spd0 *= k;
         }
         placed.push([prev.x, prev.z]); byId.set(r.npc.uuid, prev); next.push(prev);
       }
@@ -1862,7 +1868,7 @@ export function createNpcManager(
   //   한 번에 한 명씩, 프레임당 1.5ms. 같은 일과 동안 한 번만. 찻길을 건너는 구간 앞에서는 보도 길망 사람들처럼 보행 신호를 기다린다(a.xg).
   //   길 끝(목적지)에 닿으면 가장 가까운 보도 길망 사슬로 돌아간다.
   const NAVCH = { n0: [], n1: [], c: 9, v: 0, p: null }, navQ = []; let NAVM = null, navBusy = false;
-  const navAim = (a, x, z, visit) => { if (a._np || a._nq || navQ.length > 6) return false; a._nq = [x, z, a._g, visit]; navQ.push(a); void pumpNav(); return true; };
+  const navAim = (a, x, z, visit, out) => { if (a._np || a._nq || navQ.length > 6) return false; a._nq = [x, z, a._g, visit, out]; navQ.push(a); void pumpNav(); return true; };
   const onFoot = (a,x,z,zebra) => coverAt(x,z) !== 3 && abs(heightAt(x,z)-a.y)<1.1 &&
     !coll.hits?.({x,z},.34) && (zebra || coll.kindAt(x,z,true) !== 1 && !coll.inTrafficLane?.(x,z,a.y));
   function stopAhead(a,walk) {
@@ -1885,11 +1891,13 @@ export function createNpcManager(
     try {
       while (navQ.length) {
         const a = navQ.shift(), q = a._nq; a._nq = null;
-        if (!q || q[2] !== a._g || !active.includes(a) || a.ab || a.kdT > 0) continue;
+        const here = () => active.includes(a) || q?.[4] && crowd.includes(a);
+        if (!q || q[2] !== a._g || !here() || a.ab || a.kdT > 0) continue;
         NAVM ||= import(new URL('../nav/nav.js', import.meta.url).href);
         const m = await NAVM, G = globalThis.__game; if (!G) break;
         const r = await m.plan(G, a.x, a.z, q[0], q[1], { budget: budget?.navMs ?? 1.5, goalR: q[3] ? 2 : 25 }).catch(() => null);
-        if (!r || r.pts.length < 2 || a._np?.via || !active.includes(a) || a.ab || a.kdT > 0 || q[2] !== a._g) continue;
+        if (q[4] && !(r?.ok)) { if (!a.xg && !a._np) a.wt = max(a.wt || 0, 14 + (a.hs0 >>> 4) % 22); continue; } // 나갈 길이 없다: 되돌아 걷지 말고 한동안 서 있는다
+        if (!r || r.pts.length < 2 || a._np?.via || !here() || a.ab || a.kdT > 0 || q[2] !== a._g) continue;
         const meal = q[3];
         let points = r.pts;
         if (meal) {
@@ -1935,6 +1943,31 @@ export function createNpcManager(
     a.ch = ch; a.pts = ch.p; a.zone = ch.zn ?? a.zone; a.vi = best ? bi : 0; a.d = a.vi > 0 && (a.hs0 & 1) ? -1 : 1; a._tv = -1;
   }
 
+  // 어디에도 이어지지 않은 보도 조각의 끝. 되돌아 걷기만 되풀이하면 같은 몇십 m를 맴도는 사람으로 보인다.
+  //   이어진 보도가 220 m 안에 있으면 그 끝까지 실제 길을 찾아 나간다. 없으면 한동안 서 있는다.
+  function leaveDeadEnd(a) {
+    if (!a.ch || a.cmp || a.marketWalk || a._np || a.ch?.trail || a.ch?.sky || a.ch?.n0?.length || a.ch?.n1?.length || a.ch?.hp0 || a.ch?.hp1) return;
+    let best = null, bs = Infinity;
+    for (const net of sidewalks.active(floor(a.x / CS), floor(a.z / CS))) for (const c of net.chs) {
+      if (c === a.ch || c.sky || c.trail || !(c.n0?.length && c.n1?.length)) continue;
+      for (const k of [0, c.p.length - 2]) {
+        const x = c.p[k], z = c.p[k + 1], d = d2(x, z, a.x, a.z); if (d < 12 || d > 220) continue;
+        // 목적지가 있으면 그쪽, 없으면 지금 향한 쪽을 먼저
+        const s = a._g ? d + d2(x, z, ...a._g) : d * (1.4 - .4 * ((x - a.x) * sin(a.yaw) + (z - a.z) * cos(a.yaw)) / d);
+        if (s < bs) { bs = s; best = [x, z]; }
+      }
+    }
+    if (!best || !navAim(a, best[0], best[1], null, true)) a.wt = max(a.wt || 0, 14 + (a.hs0 >>> 4) % 22);
+  }
+  // 두 점 사이를 오가는 사람이 끝에서 머무는 시간 (초, 추정). 배달 기사는 문 앞에서 건네주고 오토바이 옆에서 다음 주문을 본다.
+  //   쉬지 않고 5초마다 되돌아 뛰면 같은 자리를 맴도는 것으로 보인다. 공을 차는 아이들은 멈추지 않는다
+  function endWait(a, atStart) {
+    const id = a._cid || '', r = (a.hs0 >>> 3) % 20;
+    if (id.startsWith('fb:')) return 0;
+    if (id.startsWith('dl:')) { a.ph = atStart ? 1 : 0; a.restYaw = a.yaw; return atStart ? 30 + r : 18 + r; }
+    if (id.startsWith('ra:')) return atStart ? 12 + r : 25 + r;
+    return 1.4 + (a.hs0 % 12) * .12;
+  }
   const availableWays = [], preferredWays = [];
   let pedGo = null;
   function walkSignal(mx, mz, dx, dz) {
@@ -2021,7 +2054,7 @@ export function createNpcManager(
       a.pCh = a.ch; a.ch = B; a.pts = B.p; a.zone = B.zn; a.vi = vi; a._tv = -1;
       a.d = hop[4] || (vi <= 0 ? 1 : vi >= nB - 1 ? -1 : (a.hs0 + (a._st = (a._st || 0) + 1)) & 1 ? 1 : -1);
       if (x) { if (!cr) a.wt = .55 + (a.hs0 % 6) * .12; a.xg = 1; }
-    } else { a.d = -a.d; a.vi = cl(a.vi + a.d, 0, nV - 1); a._tv = -1; if (!cr) a.wt = 1.4 + (a.hs0 % 12) * .12; }
+    } else { a.d = -a.d; a.vi = cl(a.vi + a.d, 0, nV - 1); a._tv = -1; a.wt = endWait(a, a.vi === 0); leaveDeadEnd(a); }
   }
 
   // 일상 동작 (Utility AI): 꼭짓점마다 활동별 확률로 멈춰 가게를 들여다보거나 폰을 보고, 고개를 돌린다. 표: templates.json ib
