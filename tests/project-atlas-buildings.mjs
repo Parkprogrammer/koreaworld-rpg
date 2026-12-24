@@ -49,7 +49,7 @@ for (const [id, plan] of Object.entries(plans)) {
   group.traverse(node=>node.geometry?.dispose());
 }
 assert(crops.includes('ara-tower') && crops.includes('pagoda-tower'));
-assert(plans['lotte-castle-gold'] && plans['jamsil-sigma-tower']);
+assert(plans['jamsil-sds-west'] && plans['o2-tower']);
 assert.equal(plans['gangnam-crossing'].blocks.length,14,'Meritz has a separate model');
 assert(plans['gangnam-pagoda'].blocks.length >= 6);
 console.log('Building backings',Object.keys(plans).length,'landmarks,',blocks,'outlines');

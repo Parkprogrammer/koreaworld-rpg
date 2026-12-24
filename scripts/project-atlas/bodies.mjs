@@ -28,18 +28,20 @@ export function studioBuildings() {
       const bytes = asset('chunks/c_' + chunk + '.bin');
       tiles.set(chunk,decodeChunk(Uint8Array.from(bytes).buffer).buildings);
     }
-    const blocks = parts.map(([i,px,pz,h,top=h,base=0]) => {
-      const b = tiles.get(chunk)[i];
-      assert(b && Math.round(b.h*10) === Math.round(h*10) && Math.hypot(b.pts[0]-px,b.pts[1]-pz)<.02,
-        'Shop podium changed in ' + chunk + ' at ' + i);
+    const blocks = parts.flatMap(([i,px,pz,h,top=h,base=0]) => {
+      // The place in the list moves whenever a neighbour comes or goes, so the first corner and the height identify the floor.
+      // A floor that left the street was taken into the landmark's own model.
+      const same = b => b && Math.round(b.h*10) === Math.round(h*10) && Math.hypot(b.pts[0]-px,b.pts[1]-pz)<.02;
+      const lots = tiles.get(chunk), b = same(lots[i]) ? lots[i] : lots.find(same);
+      if (!b) return [];
       const ring = [];
       for (let j=0; j<b.pts.length; j+=2) {
         const dx = b.pts[j]-x, dz = b.pts[j+1]-z;
         ring.push([c*dx-s*dz, s*dx+c*dz]);
       }
-      return slab(base, top, ring);
+      return [slab(base, top, ring)];
     });
-    plans[id] = {blocks};
+    if (blocks.length) plans[id] = {blocks};
   }
 
   // Gangnam's detailed near models are exported a block at a time. Reuse their

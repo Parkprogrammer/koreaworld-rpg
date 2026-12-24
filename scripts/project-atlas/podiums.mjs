@@ -1,9 +1,6 @@
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 export const podiums={
- // These two Jamsil panels share the mean of their chunk vertices as the origin.
- 'lotte-castle-gold':{chunk:'21_11',x:10818.115996,z:5786.848018,parts:[[15,10791.9,5730.1,148.4]]},
- 'jamsil-sigma-tower':{chunk:'21_11',x:10991.673307,z:5753.833366,parts:[[19,10969.7,5783.9,116.2]]},
  'jamsil-sds-west':{chunk:'21_11',x:10807,z:5573,parts:[[6,10771,5565.5,129.7,6.505,-1.016]]},
  'jamsil-sds-east':{chunk:'21_11',x:10887,z:5548,parts:[[29,10891.8,5509,105,6.524,0.254]]},
  'jamsil-tower-730':{chunk:'21_11',x:10679,z:5625,parts:[[24,10713.5,5653.3,120,6.497,-1.49]]},
@@ -118,7 +115,6 @@ export const podiums={
  'aju-building':{chunk:'10_14',x:5222.15,z:7232.65,parts:[[169,5200.7,7229.9,6.5,5.385,-2.823]]},
  // These facades sit on the existing street walls and roofs.
  'korean-history-museum':{chunk:'-1_-2',x:-16.14,z:-825.46,parts:[[90,-12.4,-795.3,32.7,32.7,-0.17]]},
- 'sk-seorin':{chunk:'0_-1',x:203.025,z:-366.3,parts:[[64,228.8,-382.7,160.2,159.802,-1.154]]},
  // Station glass and cladding share the street buildings and their roof caps.
  'seoul-city-tower':{chunk:'-1_2',x:-352.68,z:1360.07501,parts:[[320,-369.5,1345.9,91.1,87.5899,-7.994]]},
  'seoul-square':{chunk:'-1_2',x:-347.02973,z:1225.55405,parts:[[97,-407.7,1270.8,81.9,81.60673,-9.27]]},

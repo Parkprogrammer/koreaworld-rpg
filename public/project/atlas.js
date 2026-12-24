@@ -1,4 +1,4 @@
-// One contact sheet, one detail sprite. Browsing tiles needs no 3D files.
+// One contact sheet, one detail sprite. No 3D assets are loaded on the project pages.
 const atlasVersion = document.currentScript.src.match(/\?v=[a-f0-9]+$/)?.[0] || '';
 class LandmarkAtlas extends HTMLElement {
   static labels(english) {
