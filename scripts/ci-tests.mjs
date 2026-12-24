@@ -762,7 +762,7 @@ const nightlyParallel = new Set([
     'autopilot-drive', 'regional-civic-fronts', 'seoul-cyclists', 'korea-cyclists',
     'traffic-drive', 'korea-school-runs', 'regional-late-taxis', 'korea-crowd-connected',
     'korea-rush-hours', 'korea-terminals', 'korea-bus-shelters', 'korea-roadworks',
-    'regional-emergency', 'regional-lot-gates', 'regional-lot-bay-lines', 'north-map',
+    'regional-emergency', 'regional-bases', 'regional-ride', 'regional-lot-gates', 'regional-lot-bay-lines', 'north-map',
     'regional-lamp-density', 'regional-block-yards-rails', 'traffic-fork-clearance',
     'korea-bus-day', 'korea-arterial-rush', 'regional-city-buses', 'regional-roadworks-excavator',
     'regional-fuel-traffic', 'korea-regional-coaches', 'korea-intercity-daejeon',
