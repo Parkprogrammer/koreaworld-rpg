@@ -40383,12 +40383,30 @@
     },
     {
       "id": "npark-songnisan-beopjusa",
-      "name": "속리산 국립공원 법주사 탐방안내소",
+      "name": "속리산 법주사 일주문",
       "gu": "충북 보은군",
-      "lat": 36.53308,
-      "lon": 127.82229,
-      "h": 11.45,
-      "exclusionRadius": 18,
+      "lat": 36.538994,
+      "lon": 127.830459,
+      "h": 8.3,
+      "exclusionRadius": 6,
+      "exclusionOutline": [
+        [
+          -1.79,
+          -5.08
+        ],
+        [
+          5.33,
+          0.74
+        ],
+        [
+          1.79,
+          5.08
+        ],
+        [
+          -5.33,
+          -0.74
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -112396,7 +112414,7 @@
     "npark-taebaeksan-danggol": 826.9,
     "npark-sobaeksan-huibang": 673.9,
     "npark-woraksan-songgye": 207.84,
-    "npark-songnisan-beopjusa": 338,
+    "npark-songnisan-beopjusa": 361.23,
     "npark-gyeryongsan-donghaksa": 152.96,
     "npark-deogyusan-gucheondong": 604.79,
     "npark-naejangsan-naejangsa": 194.58,

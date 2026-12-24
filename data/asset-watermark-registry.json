@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3024,
-  "layer2Assets": 2919,
+  "totalAssets": 3025,
+  "layer2Assets": 2920,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -25705,6 +25705,35 @@
           "t": [
             0,
             3.6000001430511475,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/npark-songnisan-beopjusa.glb",
+      "watermarkId": "models/heroes/npark-songnisan-beopjusa.glb",
+      "sha256": "31e9d1f42a4e627cf060f3f7a3e749bbf9259288a9c8e35dd43661e3b158e2ba",
+      "bytes": 67324,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 0,
+      "geomBits": 1611,
+      "matchedBits": 1611,
+      "matchRate": 1,
+      "zScore": 40.1373,
+      "tris": 1858,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
             0
           ]
         }
@@ -67919,9 +67948,9 @@
       "quantTransforms": [
         {
           "s": [
-            4.2646565799525116e-05,
-            4.2646565799525116e-05,
-            4.2646565799525116e-05
+            0.000042646565799525116,
+            0.000042646565799525116,
+            0.000042646565799525116
           ],
           "t": [
             0.3999999985098839,
