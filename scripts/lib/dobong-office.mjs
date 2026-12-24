@@ -29,11 +29,10 @@ export async function dobongOffice(site) {
     const lo=holes[0][0],hi=holes.at(-1)[1];
     for(let b=lo,i=0;b<hi-.02;b+=12,i++)put(s,b,min(hi,b+12),p,q,-back,room==='room'?'room'+floor(hash(seed+i,floor(p)+7)*8):room,0,(min(hi,b+12)-b)/12,.06,.8);
     if(glass)pane([s.p(lo,p,-.2),s.p(lo,q,-.2),s.p(hi,q,-.2),s.p(hi,p,-.2)],'glass');
-    detail(()=>holes.forEach(([b,c])=>{
-      s.cap(b,c,p,-back,0,uv('trim')); s.cap(b,c,q,0,-back,uv('grey')); s.end(b,p,q,0,-back,uv('grey')); s.end(c,p,q,-back,0,uv('grey'));
+    detail(()=>holes.forEach(([b,c])=>{                // sills above eye level are never seen
+      if(p<ground+12)s.cap(b,c,p,-back,0,uv('trim')); s.cap(b,c,q,0,-back,uv('grey')); s.end(b,p,q,0,-back,uv('grey')); s.end(c,p,q,-back,0,uv('grey'));
       for(let i=1;i<bars;i++){const m=b+(c-b)*i/bars;s.surface(m-.04,m+.04,p,q,-.14,uv('frame'));}
       if(rail)s.surface(b,c,p+(q-p)*rail-.035,p+(q-p)*rail+.035,-.14,uv('frame'));
-      s.surface(b,c,p,p+.07,-.14,uv('frame'));
     }));
   }
   const rim=(q,Y,h=.9)=>{each(q,s=>{s.extrusion(0,s.length,Y-h,Y,-.35,.12,uv('trim'));});roof(q,Y-.4,tops);}, base=s=>s.surface(0,s.length,ground-4,foot,0,uv('concrete'));
@@ -45,11 +44,11 @@ export async function dobongOffice(site) {
     stone(s,0,l,ground-4,tower);
     for(let j=0;j<rows;j++) {
       const y=tower+j*h;
-      pierced(s,c,l-g,y,y+h,y+.95,y+3.3,Array.from({length:m},(_,a)=>[c+a*w+.42,c+(a+1)*w-.42]),{back:.38,seed:i*31+j*3});
+      pierced(s,c,l-g,y,y+h,y+.95,y+3.3,Array.from({length:m},(_,a)=>[c+a*w+.42,c+(a+1)*w-.42]),{back:.38,seed:i*31+j*3,rail:i<2?0:.72});
       for(const [a,b] of [[0,c],[l-g,l]]) {     // glass corners with a pale band at every floor
         put(s,a,b,y,y+.95,-.04,'concrete',0,.4,0,.4); put(s,a,b,y+.95,y+h,-.5,'room'+floor(hash(i*5+j,a)*8),0,(b-a)/12,.05,.85); s.cap(a,b,y+.95,-.5,-.04,uv('trim'));
         pane([s.p(a,y+.95,-.06),s.p(a,y+h,-.06),s.p(b,y+h,-.06),s.p(b,y+.95,-.06)],'glass');
-        detail(()=>{s.extrusion(a,b,y+.9,y+1.02,-.06,.06,uv('trim'));s.surface(a,b,y+2.6,y+2.66,0,uv('frame'));for(let q=1;q<3;q++){const e=a+(b-a)*q/3;s.surface(e-.03,e+.03,y+.95,y+h,0,uv('frame'));}});
+        detail(()=>{s.extrusion(a,b,y+.9,y+1.02,-.06,.06,uv('trim'));s.surface(a,b,y+2.6,y+2.66,0,uv('frame'));{const e=(a+b)/2;s.surface(e-.03,e+.03,y+.95,y+h,0,uv('frame'));}});
       }
     }
     // Tall floor under the frame: columns before glass, then the parapet with the name.
@@ -106,7 +105,7 @@ export async function dobongOffice(site) {
   bands(M,mid,7); bands(B,south,-1);
   // ---- round hall: tall glass, a dark clerestory set back, and a broad flat ring ---------------------------------------
   const R=site.drum.map(world), rc=site.drum.reduce((a,p)=>[a[0]+p[0]/site.drum.length,a[1]+p[1]/site.drum.length],[0,0]), C=world(rc), Rin=R.map(p=>[p[0]+(C[0]-p[0])*.09,p[1]+(C[1]-p[1])*.09]);
-  each(R,(s,i)=>{const l=s.length,n=3,e=(round0-3.4-foot)/n;base(s);for(let j=0;j<n;j++)glassy(s,0,l,foot+j*e,e,{seed:i*3+j,rails:3,sash:1.45,back:.9,room:j?'room':'lobby',deep:.14});s.extrusion(0,l,round0-3.4,round0-3,-1.4,.2,uv('trim'));});
+  each(R,(s,i)=>{const l=s.length,n=3,e=(round0-3.4-foot)/n;base(s);for(let j=0;j<n;j++)glassy(s,0,l,foot+j*e,e,{seed:i*3+j,rails:3,sash:2.2,back:.9,room:j?'room':'lobby',deep:.14});s.extrusion(0,l,round0-3.4,round0-3,-1.4,.2,uv('trim'));});
   each(Rin,s=>{put(s,0,s.length,round0-3,round0-1.5,0,'room7',0,.36,.1,.7);detail(()=>{for(const a of [.02,.5])s.surface(s.length*a,s.length*a+.12,round0-3,round0-1.5,.06,uv('steel'));});});
   each(R,s=>{s.extrusion(-.3,s.length+.3,round0-1.5,round0-.2,-1.5,1.5,uv('zinc'),uv('zinc'),uv('soffit'));}); roof(R,round0-.2,uv('zinc').slice(0,3));
 
