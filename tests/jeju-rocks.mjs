@@ -49,6 +49,10 @@ assert.equal(A.length, 20); assert(A.every(p => Math.abs(Math.abs(p[0]) - 8.35) 
 const F = await import('../public/nature/jeju-fields.js'), key = l => l.map(v => v.toFixed(2)).join(), near1 = new Set([...F.lines(100, 100, 200)].map(key)), near2 = [...F.lines(160, 60, 60)].map(key);
 assert(near2.every(k => near1.has(k))); assert([...F.lines(0, 0, 300)].every(l => Math.hypot(l[2] - l[0], l[3] - l[1]) < 110)); assert(F.ripe(357) === 1 && F.ripe(150) === 0);
 
+// the game hands out a short three.js: a class that is not on its list only fails in the browser
+const NS = await import('../src/three-ns.js'); for (const f of ['jeju-rocks', 'jeju-falls', 'jeju-palms', 'jeju-fields', 'canola-field']) for (const [, n] of readFileSync(new URL(`../public/nature/${f}.js`, import.meta.url), 'utf8').matchAll(/THREE\.([A-Z]\w+)/g)) assert(n in (NS.default || NS) || n in (NS.THREE || {}), `${f}: THREE.${n}`);
+const { p: P20, i: I20 } = F.ico(); for (let i = 0; i < 60; i += 3) { const [a, b, c] = [0, 1, 2].map(j => P20.slice(I20[i + j] * 3, I20[i + j] * 3 + 3)), e = b.map((v, k) => v - a[k]), g = c.map((v, k) => v - a[k]), n = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]]; assert(n[0] * a[0] + n[1] * a[1] + n[2] * a[2] > 0, 'faces look outward'); }
+
 // stairs, deck, gate and terrace: walkable, small
 const env = { H: (x, z) => ilchul(x, z, 5), free: () => true, cover: () => 0 };
 assert.equal(sites.sites(null, IL.x, 0, 1e5).length, 0); const S = sites.sites(null, IL.x, IL.z, 1e5);

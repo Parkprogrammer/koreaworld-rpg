@@ -13,7 +13,7 @@ const SHORE = [[-3536.4, 455336], [-3508.9, 455306], [-3496.8, 455298.3], [-3492
 // a way cut into runs of about 45 m, so that only the steps beside the walker are drawn in full
 function runs(k, L, o) { const out = []; let a = 0, len = 0; for (let i = 1; i < L.length; i++) { len += hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); if (len > 40 || i === L.length - 1) { const P = L.slice(a, i + 1), xs = P.map(p => p[0]), zs = P.map(p => p[1]), x = (min(...xs) + max(...xs)) / 2, z = (min(...zs) + max(...zs)) / 2; out.push({ k: k + a, x, z, r: hypot(max(...xs) - x, max(...zs) - z), P, t: 'steps', ...o }); a = i; len = 0; } } return out; }
 const SITES = [...runs('up', UP, { w: 1.5, wood: 0 }), ...runs('down', DOWN, { w: 1.15, wood: 1 }), ...runs('shore', SHORE, { w: 1.1, wood: 0 }),
-  { k: 'deck', t: 'deck', x: DECK.x, z: DECK.z, r: 14 }, { k: 'gate', t: 'gate', x: -3638, z: 455352, r: 12 }, { k: 'umutgae', t: 'umutgae', x: -3476, z: 455345, r: 40 }, { k: 'yongdu', t: 'look', x: -41192, z: 449424, r: 10 }, { k: 'canola', t: 'canola', x: -4712, z: 456160, r: 24 }];
+  { k: 'deck', t: 'deck', x: DECK.x, z: DECK.z, r: 14 }, { k: 'gate', t: 'gate', x: -3638, z: 455352, r: 12 }, { k: 'umutgae', t: 'umutgae', x: -3476, z: 455345, r: 40 }, { k: 'yongdu', t: 'look', x: -41153, z: 449431, r: 10 }, { k: 'canola', t: 'canola', x: -4712, z: 456160, r: 24 }];
 export const sites = (d, x, z, r) => z < 43e4 ? [] : SITES.filter(s => hypot(s.x - x, s.z - z) < r + s.r);
 const T = {
   // stone or timber steps on the slope, side beams, posts with a rope
@@ -50,7 +50,7 @@ const T = {
   // Yongduam: a railed stone terrace over the lava shore, the dragon's head beyond it, the name stone
   *look(s, env, out) {
     const { far, near } = out, yaw = atan2(YD.x - s.x, YD.z - s.z), c = cos(yaw), si = sin(yaw), W = (u, v) => [s.x + c * u + si * v, s.z - si * u + c * v]; let y = -9; for (const u of [-7, 0, 7]) for (const v of [-4, 0, 4]) y = max(y, env.H(...W(u, v))); y += .12;
-    far.at(s.x, y, s.z, yaw); near.at(s.x, y, s.z, yaw); far.box(0, -4, 0, 14, 4, 8, tint(BAS, .8), { top: STEP }); for (let i = 1; i < 7; i++) near.box(-7 + i * 2, 0, 0, .025, .006, 8, tint(STEP, .6)); for (let i = 1; i < 4; i++) near.box(0, 0, -4 + i * 2, 14, .006, .025, tint(STEP, .6)); yield;
+    far.at(s.x, y, s.z, yaw); near.at(s.x, y, s.z, yaw); far.box(0, -7, 0, 14, 7, 8, tint(BAS, .8), { top: STEP }); for (let i = 1; i < 7; i++) near.box(-7 + i * 2, 0, 0, .025, .006, 8, tint(STEP, .6)); for (let i = 1; i < 4; i++) near.box(0, 0, -4 + i * 2, 14, .006, .025, tint(STEP, .6)); yield;
     for (const [a, b, d, e] of [[-6.9, 3.9, 6.9, 3.9], [-6.9, -1, -6.9, 3.9], [6.9, -1, 6.9, 3.9]]) { const n = ceil(hypot(d - a, e - b) / 1.75); for (let i = 0; i <= n; i++) far.box(a + (d - a) * i / n, 0, b + (e - b) * i / n, .16, 1.08, .16, BAS2); for (const h of [1, .62, .28]) far.bar([a, h, b], [d, h, e], h > .9 ? .055 : .03, h > .9 ? .055 : .03, 5, h > .9 ? WOOD2 : ROPE); } yield;
     far.box(-4.8, 0, -2.6, 2, .35, .9, BAS2).rock(-4.8, .3, -2.6, .85, 1.7, .4, BAS, { seed: 5, sides: 11, rows: 6, sunk: .1, rough: .14, smooth: true }).box(-4.8, .75, -2.86, 1, 1.05, .16, tint(BAS, .85)); const [tx, tz] = W(-4.8, -2.96); out.text('용두암', tx, tz, -si, -c, .8, y + 1.32, .36, [.92, .91, .86]); out.solid(...W(-4.8, -2.6), .9, y + 2);
     out.path(...W(0, -4), y, atan2(-c, si), [[0, 0], [8, 0]], 7);

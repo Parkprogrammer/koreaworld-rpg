@@ -13,6 +13,8 @@ export function* lines(x, z, r) { const j0 = floor((z - r - 30) / V0), j1 = ceil
 /** Fruit on the bushes on day d of the year: 0 none, 1 ripe */
 export const ripe = d => d > 285 || d < 28 ? 1 : 0;
 export const grove = (i, j, south) => hash(i, j, 26) < (south ? .27 : .05);
+/** Twelve corners, twenty faces: smooth normals are the corners themselves (the game's three.js build has no icosahedron) */
+export function ico() { const t = (1 + Math.sqrt(5)) / 2, l = hypot(1, t); return { p: [-1, t, 0, 1, t, 0, -1, -t, 0, 1, -t, 0, 0, -1, t, 0, 1, t, 0, -1, -t, 0, 1, -t, t, 0, -1, t, 0, 1, -t, 0, -1, -t, 0, 1].map(v => v / l), i: [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1] }; }
 export function createFields(env, scene) {
   const { THREE } = env, fill = { value: new THREE.Color(0) }, fruit = { value: 0 }; let walls = null, bush = null, job = null, lx = 1e9, lz = 1e9, age = 0, dead = 0;
   const lit = s => { s.uniforms.uFldFill = fill; s.fragmentShader = 'uniform vec3 uFldFill;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uFldFill;'); };
@@ -32,7 +34,7 @@ float fldN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   vec3 q = vFld * 4.6, k = floor(q), o = vec3(fldH(k), fldH(k + 7.), fldH(k + 13.)) * .5 + .25; float d = length(q - k - o), on = step(.5, fldH(k + 3.)) * uFldFruit; // fruit 8 cm across, a warm haze far off
   c = mix(c, vec3(.78, .21, .012) * (1.15 - 1.4 * d), on * smoothstep(.27, .2, d) * (1. - smoothstep(.05, .12, fw))); c = mix(c, vec3(.62, .18, .015), uFldFruit * .06 * smoothstep(.05, .12, fw));
   diffuseColor.rgb *= c; }`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (length(vViewPosition) < 60.) normal = normalize(normal + 1.1 * (vec3(fldN(vFld * 7.), fldN(vFld * 7. + 9.), fldN(vFld * 7. + 21.)) - .5));'); };
-    b.customProgramCacheKey = () => 'jeju-fields-bush-1'; const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, N = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { N[i * 3] = p.getX(i); N[i * 3 + 1] = p.getY(i); N[i * 3 + 2] = p.getZ(i); } g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.scale(1.3, 1.25, 1.3);
+    b.customProgramCacheKey = () => 'jeju-fields-bush-1'; const g = new THREE.BufferGeometry(), I = ico(); g.setAttribute('position', new THREE.Float32BufferAttribute(I.p.map((v, i) => v * (i % 3 === 1 ? 1.25 : 1.3)), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(I.p, 3)); g.setIndex(I.i);
     bush = new THREE.InstancedMesh(g, b, T); for (const [m, n, k] of [[walls, 'jeju-fields', W], [bush, 'jeju-groves', T]]) { m.name = n; m.frustumCulled = false; m.count = 0; m.receiveShadow = true; m.instanceColor = new m.instanceMatrix.constructor(new Float32Array(k * 3).fill(1), 3); scene.add(m); }
     const n9 = new Date(Date.now() + 324e5); fruit.value = ripe(floor((n9 - Date.UTC(n9.getUTCFullYear(), 0, 1)) / 864e5));
   }
