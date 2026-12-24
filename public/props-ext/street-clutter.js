@@ -591,11 +591,32 @@ export function createStreetClutter({ THREE }, scene) {
     if (e?.k !== k) sets.set(seed, e = { k, items: cat === KERB ? [...treeClutterOf(seed, h), ...frontageOf(seed, h)] : clutterOf(cat, name, seed, h) });
     return e.items;
   };
+  // Things already placed, in 1.25 m cells: the widest gap asked is 1.19 m, so the 3 by 3 cells around a point hold every thing that can be too
+  // close (the same answer as testing the whole list, which grew to 1400 and was tested for each new thing).
+  const UC = 1.25, ukey = (i, j) => i * 65536 + j;
+  const take = (used, x, z, part) => { const k = ukey(Math.floor(x / UC), Math.floor(z / UC)), l = used.get(k); if (l) l.push(x, z, part); else used.set(k, [x, z, part]); };
+  const crowded = (used, x, z, part) => {
+    const i0 = Math.floor(x / UC), j0 = Math.floor(z / UC);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
+      const l = used.get(ukey(i, j));
+      if (l) for (let n = 0; n < l.length; n += 3) if ((l[n] - x) ** 2 + (l[n + 1] - z) ** 2 < (part !== PART.moto ? .8 : l[n + 2] === part ? MOTO.beside ** 2 : 1.4)) return true;
+    }
+    return false;
+  };
+  // Is anything placed within 0.89 m (the 3 by 3 cells hold all of it)
+  const near08 = (used, x, z) => {
+    const i0 = Math.floor(x / UC), j0 = Math.floor(z / UC);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
+      const l = used.get(ukey(i, j));
+      if (l) for (let n = 0; n < l.length; n += 3) if ((l[n] - x) ** 2 + (l[n + 1] - z) ** 2 < .8) return true;
+    }
+    return false;
+  };
   function rebuild(px, pz, h) {
     const g = G(), coll = g?.streamer?.collider;
     if (!coll?.sidewalkAt) return false;
     atDoor ||= porchTest(g.manifest?.roofParts);
-    const RR = forceLow || g.mobile?.lowSpecActive ? R_LOW : R, t0 = performance.now(), used = [];
+    const RR = forceLow || g.mobile?.lowSpecActive ? R_LOW : R, t0 = performance.now(), used = new Map();
     for (const r of rows) r.at.length = r.color.length = 0;
     let n = 0, cold = false; bikes = 0;
     const tx0 = Math.floor((px - RR) / 500), tx1 = Math.floor((px + RR) / 500), tz0 = Math.floor((pz - RR) / 500), tz1 = Math.floor((pz + RR) / 500);
@@ -626,10 +647,10 @@ export function createStreetClutter({ THREE }, scene) {
           if (from === 2 && (y <= -1e8 || Math.abs(ay - y) > .4)) continue;
           // boards keep 1 m of pavement toward the road (they stand by the door, not on the kerb)
           if (part === PART.board && isPave(coll, wx + ux, wz + uz) == null) continue;
-          if (y == null || (from !== 2 && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4)))) continue;
+          if (y == null || (from !== 2 && crowded(used, wx, wz, part))) continue;
           if (!LOOSE[part] && keep(coll).stairs(wx, wz, .4)) continue; // vehicles, and fire inlets on the glass of an exit
           if (part === PART.moto && (!fits(coll, wx, wz, y, ux, uz) || onGuide(coll, wx, wz, ux, uz))) continue;
-          if (from !== 2) used.push([wx, wz, part]);
+          if (from !== 2) take(used, wx, wz, part);
           if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
           // local x is the scooter's length: a knocked-over one lies on its side (roll about local x, applied before the yaw)
           o3.position.set(wx, y - .005 + (tipped ? .08 : 0), wz); o3.rotation.order = 'YXZ'; o3.rotation.set(tipped ? Math.PI / 2 - .12 : 0, base + yaw, 0);
@@ -691,9 +712,9 @@ export function createStreetClutter({ THREE }, scene) {
         // The anchor can be sixteen metres uphill from the sign.
         const y = sw > -1e8 ? sw : g.heightAt(wx, wz);
         if (Math.abs(y - t.y) > .4 || road || (!onWall && blocked(coll, wx, wz, .35, y))) continue;
-        if (!onWall && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4))) continue;
+        if (!onWall && crowded(used, wx, wz, part)) continue;
         if (part === PART.moto && (!fits(coll, wx, wz, y, ux, uz) || onGuide(coll, wx, wz, ux, uz))) continue;
-        if (!onWall) used.push([wx, wz, part]);
+        if (!onWall) take(used, wx, wz, part);
         if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
         o3.position.set(wx, y - .005, wz); o3.rotation.order = 'YXZ'; o3.rotation.set(0, base + yaw, 0);
         put(part, tint, design); n++;
@@ -703,7 +724,7 @@ export function createStreetClutter({ THREE }, scene) {
     const near = [];
     for (let tx = tx0; tx <= tx1; tx++) for (let tz = tz0; tz <= tz1; tz++) for (const s of chunkShops(tx, tz) || []) if (s[3] <= 5 && Math.abs(s[0] - px) < HOME + 30 && Math.abs(s[1] - pz) < HOME + 30) near.push(s);
     if (!homes.place({ coll, px, pz, h, dayNo: Math.floor((Date.now() + 9 * 36e5) / 864e5), gu: guOf(px, pz), low: RR === R_LOW, shops: near, segs: g.streamer.roadSegsAround?.(px, pz, HOME + 30, 6) || [], end: Math.max(t0 + 4, performance.now() + 1),
-      taken: (x, z) => used.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < .8),
+      taken: (x, z) => near08(used, x, z),
       put(part, tint, x, y, z, yaw, s) {
         if (n >= MAX) return;
         o3.position.set(x, y - .005, z); o3.rotation.order = 'YXZ'; o3.rotation.set(0, yaw, 0); o3.scale.set(s, s, s);
