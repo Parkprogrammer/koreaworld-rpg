@@ -22,6 +22,7 @@ for(const [tile,rows] of Object.entries(plan.houses)) {
     const b=buildings[index], h=lots[tile][index];
     if(!h){assert.ok(isHiddenFootprint(b.pts),'old house '+tile+' '+index);continue;}
     assert.ok(b.hEst && Math.abs(b.h-h)<.06 && !isHiddenFootprint(b.pts),'lot '+tile+' '+index);
+    if(tile==='0_-2'&&index==='163')continue;                                       // LINA Tower has a model and a low far block, tests/lina-tower.mjs
     const xs=[...b.pts].filter((_,i)=>!(i&1)), x=(Math.min(...xs)+Math.max(...xs))/2;
     assert.ok(far.some(t=>Math.abs(t.cx-x)<.3 && Math.abs(t.h-h)<.1),'far block '+tile+' '+index);
   }

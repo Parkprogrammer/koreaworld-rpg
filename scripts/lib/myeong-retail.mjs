@@ -32,7 +32,8 @@ export function displayAtlas(width,height){
     const {x,y,w,h}=rects.get(name);
     return [[l,b],[l,t],[r,t],[r,b]].map(([u,v])=>[(x+2+u*(w-4))/stride,(y+2+v*(h-4))/height]);
   }
-  const png=(options={})=>sharp(pixels,{raw:{width:stride,height,channels:3}})
+  // A function takes the raw pixels itself, options go to the standard palette encoder.
+  const png=(options={})=>typeof options==='function'?options(pixels,stride,height):sharp(pixels,{raw:{width:stride,height,channels:3}})
     .png({palette:true,colours:192,dither:0,compressionLevel:9,...options}).toBuffer();
   return {cell,uv,png};
 }
