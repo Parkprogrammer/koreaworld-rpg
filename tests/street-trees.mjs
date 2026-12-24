@@ -144,6 +144,30 @@ assert.deepEqual(trees3d.stats, { gink: [2, 2] });
 assert.deepEqual([...near.value], [0, 0, 60]);
 const crowns = root.children[0], close = scene.getObjectByName('street-tree-gink-close');
 assert.ok(crowns.geometry.attributes.aNear.array.every(v => v === 1), 'pooled trees with a detailed twin can fold away');
+// The two detail levels share the same world variant. A mirror, the canvas
+// and the WebGPU renderer must not consume the pending warmup.
+{
+  const calls = [], target = {};
+  const renderer = {
+    isWebGLRenderer: true, worldPass: true, extensions: { has: name => name === 'KHR_parallel_shader_compile' },
+    getRenderTarget: () => target, compile: (...args) => calls.push(args),
+  };
+  const prepare = (r = renderer, cam = camera) => scene.onBeforeRender(r, scene, cam);
+  prepare(renderer, new THREE.PerspectiveCamera());
+  prepare({ ...renderer, isWebGLRenderer: false, drawsLists: true });
+  prepare({ ...renderer, worldPass: false });
+  prepare({ ...renderer, getRenderTarget: () => null });
+  prepare({ ...renderer, getRenderTarget: () => ({ isXRRenderTarget: true }) });
+  prepare({ ...renderer, extensions: { has: () => false } });
+  assert.equal(calls.length, 0);
+  prepare(); prepare();
+  assert.equal(calls.length, 1);
+  const [mesh, eye, world] = calls[0];
+  assert.equal(mesh, scene.getObjectByName('street-tree-gink-street'));
+  assert.equal(mesh.material, close.material);
+  assert.equal(eye, camera);
+  assert.equal(world, scene);
+}
 // The shadow is drawn from the wood only: the sprays come after it in the index.
 assert.ok(close.castShadow && close.customDepthMaterial);
 {

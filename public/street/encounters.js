@@ -20,7 +20,7 @@ const END = Symbol('end');
 let V = null, S = null, gap = R.gapOf(random()), sec = 0, walked = 0, last = null, t0 = 0, retry = 0, noTale = 0, going = new Set(), raf = 0, tf = 0;
 
 // ---- 자리와 사람 ----
-const P = () => G().st.pos, coll = () => G().streamer?.collider, onFoot = () => { const st = G().st; return st.mode === 'walk' && !st.seat && !st.home?.active && !G().traffic?.riding && !G().interact?.inside; };
+const P = () => G().st.pos, coll = () => G().streamer?.collider, onFoot = () => { const st = G().st; return st.mode === 'walk' && (!st.seat || arms()?.busy) && !st.home?.active && !G().traffic?.riding && !G().interact?.inside; };
 const ground = (x, z, y) => G().surfaceAt(x, z, y + .6, 1.2);
 const away = (a, b = P()) => hypot(a.x - b.x, a.z - b.z);
 const road = p => coll()?.kindAt?.(p.x, p.z, true); // 2 보도, 1 차도
@@ -95,6 +95,7 @@ function box(p, w, h, d, color) {
   const { Mesh, BoxGeometry, MeshStandardMaterial } = G().THREE, m = new Mesh(new BoxGeometry(w, h, d), new MeshStandardMaterial({ color, roughness: .7 }));
   m.position.set(p.x, p.y + h / 2 + .01, p.z); m.rotation.y = random() * 6; m.name = 'street-encounter-item'; G().scene.add(m); S.things.push(m); return m;
 }
+const arms = () => G().loose, BOX = { w: .5, h: .36, d: .38 }, BAG = { w: .3, h: .24, d: .13, bag: 1 };          // 두 팔과 손이 정말 든다 (interact/loose.js)
 const drop = m => { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); };
 
 // ---- 말풍선 (사람 머리 위, 많아야 둘) ----
@@ -267,15 +268,15 @@ const SCENES = {
     const k = { uuid: 'thief-' + (random() * 1e6 | 0), age: 24 + (random() * 14 | 0), sex: 'm' }, A = await person(p, n), H = await person({ x: p.x + .7, y: p.y, z: p.z + .4 }, k, { arch: 'kr-youth-m' }); started(); en().th = 1;
     const flee = () => { const a = atan2(H.x - P().x, H.z - P().z); let b = null; for (let i = 0; i < 5 && !b; i++) { const c = spot(50, 120, 0, H); if (c && cos(atan2(c.x - H.x, c.z - H.z) - a) > .2) b = c; } b ||= spot(40, 110, 0, H); if (b) return go(H, b.x, b.z, H.run || 4.9); };
     if (!await until(() => away(A) < 15, 60)) { leave(A); leave(H); return true; }
-    const bag = box(H, .3, .24, .13, '#7a2f35'); bag.rotation.y = 0; S.hold = 1; S.reach = 400; await flee(); speak(A, L(T.tHelp), 6); act(A, 'surprise'); say(L(T.tHint)); H.dot = 1; speak(H, '👜', 80); cue('hit_person_1', .3, A.x, A.z);
+    const bag = box(H, .3, .24, .13, '#7a2f35'); bag.rotation.y = 0; keepDoing(H, 'carry_bag', { side: 'L' }); S.hold = 1; S.reach = 400; await flee(); speak(A, L(T.tHelp), 6); act(A, 'surprise'); say(L(T.tHint)); H.dot = 1; speak(H, '👜', 80); cue('hit_person_1', .3, A.x, A.z);
     let t = 0, asked = 0; const carry = Q => { bag.position.set(Q.x + sin(Q.yaw + 1.3) * .3, Q.y + .95, Q.z + cos(Q.yaw + 1.3) * .3); bag.rotation.y = Q.yaw; };
     S.each = dt => { t += dt; H.run = R.thiefSpeed(t); carry(H); if ((!H.path || H.path.length - H.i < 3) && t > asked) { asked = t + 1.5; flee(); } if (!A.path && t > 2) go(A, P().x, P().z, 2.6); };
     let caught = false; await until(() => (caught = away(H) < 1.4 && Math.abs(H.y - P().y) < 1.6) || away(H) > 85, 75);
     if (!caught) { say(L(T.tLost)); H.sayT = 0; S.each = null; drop(bag); S.things = []; leave(H); H.run = 4; stop(A); leave(A); return true; }
-    H.el?.remove(); H.el = null; H.dot = 0; speak(H, L(T.tGot), 3); cue('hit_person_2', .3, H.x, H.z); S.each = dt => { bag.position.set(P().x + .35, P().y + .75, P().z); }; await flee(); H.run = 4.4; say(L(T.tGotR)); dest(A.x, A.z, T.tDest);
-    S.each = () => { bag.position.set(P().x + cos(G().st.yaw) * .35, P().y + .75, P().z - sin(G().st.yaw) * .35); if (S.mark) { S.mark.x = A.x; S.mark.z = A.z; } if (!A.met) { follow(A, 2.2, 2.4); if (away(A) < 30 && !(A.sayT > 0)) speak(A, L(T.tCome), 4); } };
+    H.el?.remove(); H.el = null; H.dot = 0; speak(H, L(T.tGot), 3); cue('hit_person_2', .3, H.x, H.z); keepDoing(H, null); S.each = null; if (arms()) void arms().lift(bag, BAG, true); else S.each = () => bag.position.set(P().x + .35, P().y + .75, P().z); await flee(); H.run = 4.4; say(L(T.tGotR)); dest(A.x, A.z, T.tDest);
+    S.each = () => { if (!arms()) bag.position.set(P().x + cos(G().st.yaw) * .35, P().y + .75, P().z - sin(G().st.yaw) * .35); if (S.mark) { S.mark.x = A.x; S.mark.z = A.z; } if (!A.met) { follow(A, 2.2, 2.4); if (away(A) < 30 && !(A.sayT > 0)) speak(A, L(T.tCome), 4); } };
     if (!await press(A, '👜', T.tGive, 180, 3)) return true;
-    A.met = 1; S.each = null; stop(A); A.face = 1; drop(bag); S.things = []; act(A, 'take'); await pause(1.2); act(A, 'bow_deep'); speak(A, L(T.tThx)); done(L(T.tR), 150, 0, n); await pause(3.5);
+    A.met = 1; S.each = null; stop(A); A.face = 1; arms()?.letGo(); drop(bag); S.things = []; act(A, 'take'); await pause(1.2); act(A, 'bow_deep'); speak(A, L(T.tThx)); done(L(T.tR), 150, 0, n); await pause(3.5);
     speak(A, L(T.tOk), 8); const r = await ask(name(n), L(T.tOk), [T.tN1, T.tN0], T.tBye, ['shaken', [0, 1]]); if (r >= 0) { act(A, r ? 'cheer' : 'nod'); speak(A, L(r ? T.tNr0 : T.tNr1)); } await pause(3); leave(A); return true;
   },
   sorry: confront,
@@ -322,10 +323,10 @@ const SCENES = {
     }
     for (const [i, m] of pile.entries()) {
       const C = { x: m.position.x, y: m.position.y - .18, z: m.position.z, height: .4 }; if (!i) { S.door = spot(9, 18, 0, A) || spot(5, 12, 0, A) || A; say(fill(T.sBoxH, { m: pile.length })); }
-      if (!await press(C, '📦', T.sBox, 200, 2.2)) return true; cue('note', .2); dest(S.door.x, S.door.z, T.sDoor);
-      S.each = () => { const y = g.st.yaw; m.position.set(P().x + sin(y) * .46, P().y + 1, P().z + cos(y) * .46); m.rotation.y = y; follow(A, 2.4, 1.4); };
+      if (!await press(C, '📦', T.sBox, 200, 2.2)) return true; cue('note', .2); dest(S.door.x, S.door.z, T.sDoor); const lifts = arms(); S.each = () => follow(A, 2.4, 1.4); await lifts?.lift(m, BOX);
+      if (!lifts) S.each = () => { const y = g.st.yaw; m.position.set(P().x + sin(y) * .46, P().y + 1, P().z + cos(y) * .46); m.rotation.y = y; follow(A, 2.4, 1.4); };
       if (!await press(S.door, '📦', T.sPut, 200, 2.2)) return true;
-      S.each = null; stop(A); A.face = 1; undest(); m.position.set(S.door.x + i * .56, S.door.y + .19, S.door.z); m.rotation.y = .1 * i; cue('hit_person_2', .12, S.door.x, S.door.z);
+      S.each = null; stop(A); A.face = 1; undest(); await lifts?.put({ x: S.door.x + i * .56, y: S.door.y, z: S.door.z }, .1 * i); m.position.set(S.door.x + i * .56, S.door.y + .19, S.door.z); m.rotation.y = .1 * i; cue('hit_person_2', .12, S.door.x, S.door.z);
     }
     S.each = null; undest(); stop(A); if (!S.people[1]) A.face = 1; act(A, e.w === 'talk' ? 'give' : 'bow'); speak(A, e.s2, 6); cue('reward'); e.did(); await pause(6); for (const x of S.people) leave(x); return true;
   },
@@ -377,7 +378,7 @@ async function begin(k, arg) {
   if (S === me) finish(); if (!ok && k === 'tale') noTale = performance.now() + 60e3; if (!ok) retry = performance.now() + 25e3; else { sec = walked = 0; gap = R.gapOf(random()); }
 }
 function finish() {
-  if (!S) return; undest(); S.frame?.remove(); S.off1?.(); for (const m of S.things) if (m.parent) drop(m);
+  if (!S) return; undest(); arms()?.letGo(); S.frame?.remove(); S.off1?.(); for (const m of S.things) if (m.parent) drop(m);
   for (const A of S.people) { A.t = 0; going.add(A); } for (const q of S.items) q.el?.remove();
   const w = S.wait; S = null; for (const x of w) x.no(END);
 }

@@ -7,6 +7,7 @@
 import { stepsBetween, engineKind, engineMix, rainLevel, rainShelter, crashLevel, groundSurface, windLevel, suitMix, thunderAt, distGain, impactSound, passBy } from './sfx-core.js';
 import { createStreet } from './street.js';
 import { createWorldSounds } from './world-sounds.js';
+import { createReacts } from './street-reacts.js';
 
 const TAU = .12, MASTER = .55;
 // 다른 모듈이 자기 합성음 대신 부르는 짧은 표본: 켤 때 미리 받아 둔다(첫 소리부터 녹음으로)
@@ -16,12 +17,12 @@ export const CUES = ['horn', 'horn_street', 'kiosk_tap', 'card_pay', 'shop_chime
 export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, base = doc?.baseURI, fetchFn = globalThis.fetch?.bind(globalThis), raf = globalThis.requestAnimationFrame?.bind(globalThis) } = {}) {
   let ctx = null, master = null, on = false, frame = 0, manifest = null, noise = null;
   const bufs = new Map(), loading = new Map(), loops = {}, targets = new WeakMap(), lastV = new WeakMap();
-  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, lastRide = false, lastChute = false, heliObj = null, heliLook = 0, lastDoor = -1e9, siren = null, nearT = 0, street = null, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0, roofT = 0, roofed = false, roofX = NaN, roofZ = NaN;
+  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, lastRide = false, lastChute = false, heliObj = null, heliLook = 0, lastDoor = -1e9, siren = null, nearT = 0, street = null, reacts = null, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0, roofT = 0, roofed = false, roofX = NaN, roofZ = NaN;
 
   const ensure = () => {
     if (!AC) return null;
     try { ctx ||= globalThis.__koopAC ||= new AC(); } catch { return null; }
-    if (!master) { master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination); }
+    if (!master) { master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination); reacts = createReacts({ ctx, out: master, sample, edges, touch: !!doc?.body?.classList?.contains?.('mb-touch') }); }
     return ctx;
   };
   const wake = () => { if (on && ctx?.state === 'suspended') ctx.resume?.().catch?.(() => {}); };
@@ -66,7 +67,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
   // 걸린 고리 소리. 표본이 들어오면 합성 고리를 표본으로 바꾼다
   function loop(name, synth) {
     let L = loops[name];
-    if (!L) { L = loops[name] = { g: ctx.createGain(), src: null, real: false, rate: 1 }; L.g.gain.value = 0; L.g.connect(master); }
+    if (!L) { L = loops[name] = { g: ctx.createGain(), src: null, real: false, rate: 1 }; L.g.gain.value = 0; L.g.connect(reacts.amb); }
     if (!L.src || !L.real) {
       const b = sample(name);
       if (b || !L.src) {
@@ -188,7 +189,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     // 발소리: 걷거나 달릴 때 다리 그림이 땅에 닿는 박자마다. 자전거, 헤엄, 탈것 안에서는 없음
     const swim = !!st.swimP?.on, walk = mode === 'walk' && !riding && !st.bike && !swim;
     const sp = g.velVec ? Math.hypot(g.velVec.x, g.velVec.z) : 0, run = sp > 3, P = st.pos || { x: 0, y: 0, z: 0 };
-    const W = g.weather, indoor = !!(st.home?.active || doc?.body?.classList?.contains?.('ci-inside'));
+    const W = g.weather, indoor = !!(st.home?.active || doc?.body?.classList?.contains?.('ci-inside') && !doc.body.classList.contains('ci-door')); // ci-door: the shop door stands open, the street is heard
     if (walk && st.onGround && sp > .5 && Number.isFinite(lastPhase)) {
       const n = stepsBetween(lastPhase, st.walkPhase);
       if (n) {
@@ -336,7 +337,10 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       }
     }
     // 지나가는 차, 번화가, 횡단보도, 물가, 새
-    if (ctx.state === 'running') (street ||= createStreet({ ctx, out: master, sample, edges, load, touch: !!doc?.body?.classList?.contains?.('mb-touch'), say: m => announce(m, .4) })).update(g, now, { indoor: indoor || !!st.hallEye, driving, riding, flying: flying || mode === 'fly' });
+    if (ctx.state === 'running') {
+      if (!street) { street = createStreet({ ctx, out: reacts.amb, running: reacts.running, sample, edges, load, touch: !!doc?.body?.classList?.contains?.('mb-touch'), say: m => announce(m, .4) }); reacts.attach(street); }
+      street.update(g, now, { indoor: indoor || !!st.hallEye, driving, riding, flying: flying || mode === 'fly' }); if (!st.metro && !st.space) reacts.update(g, now); // 거리의 반응: street-reacts.js
+    }
 
     for (const k of ['siren_ambulance', 'siren_fire', 'siren_police']) {
       if (siren?.name === k) ramp(loop(k, synthAvas).g.gain, distGain(siren.d, 25, 500) * .45 * (indoor ? .3 : driving ? .7 : 1), .3); else quiet(k);
@@ -415,17 +419,17 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     if (on) {
       globalThis.__koopSfx = api;
       if (!ensure()) return;
-      wake(); for (const ev of ['pointerdown', 'keydown', 'touchstart']) doc?.addEventListener?.(ev, wake, { passive: true });
+      reacts.set(true); wake(); for (const ev of ['pointerdown', 'keydown', 'touchstart']) doc?.addEventListener?.(ev, wake, { passive: true });
       for (const n of CUES) sample(n);
       if (!frame && raf) frame = raf(tick);
     } else {
       if (voice) { globalThis.speechSynthesis?.cancel(); voice=null; }
       if (master && ctx) ramp(master.gain, 0, .1);
       // 다 줄인 뒤 고리를 멈춘다
-      street?.dispose(); street = null;
+      reacts?.set(false); street?.dispose(); street = null;
       setTimeout(() => { if (on) return; for (const L of Object.values(loops)) { try { L.src?.stop(); } catch {} L.src?.disconnect(); L.g.disconnect(); } for (const k in loops) delete loops[k]; }, 600);
     }
   }
-  const api = { set, hit, thump, impact, blast, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; } };
+  const api = { set, hit, thump, impact, blast, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; }, get reacts() { return reacts; } };
   return api;
 }
