@@ -7,7 +7,7 @@
  *   Rule: the ground heights along all joined ground roads of class 0 to 3 are smoothed together, so roads that meet share one
  *   height. Where a road has a kink, the grid points that carry its carriageway move onto that line.
  *   The bank of an expressway may rise up to BANK to carry both edges of the road, ground under raised roads only falls, UNDER at most.
- *   A street beside the bank rises STREET at most, so it does not tilt.
+ *   Beside a street it rises less, down to STREET halfway between the two kerbs, so the street does not tilt.
  *   Never moved: points at buildings, water, railway ballast, landmarks, placed props, at the ends of decks
  *   and Han bridges, places fitted by hand (settled-decks.mjs). Points of the Han levee only rise. A point farther than FAR from the line stays (real walls and cliffs).
  *   estimated: road levels are not published, the line comes from the elevation data around it.
@@ -27,7 +27,7 @@ import { banpoGrade } from './lib/banpo-grade.mjs';
 import { propTerrainVertices } from './lib/prop-terrain-protect.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), PUB = path.join(ROOT, 'public'), DIR = path.join(PUB, 'chunks');
-const DS = 5, ROUNDS = 40, KINK = .012, SPREAD = 8, SHOULDER = 14.2, FAR = 4, MOVE = 2.5, BANK = 6, UNDER = 2, STREET = .6, PASSES = 6, FOOT = 2, WATER = 3, BALLAST = 33;
+const DS = 5, ROUNDS = 40, KINK = .012, SPREAD = 8, SHOULDER = 14.2, FAR = 4, MOVE = 2.5, BANK = 6, UNDER = 2, STREET = .6, NEAR = 7, PASSES = 6, FOOT = 2, WATER = 3, BALLAST = 33;
 const { hypot, min, max, floor, ceil, round, abs } = Math;
 const arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3), DRY = process.argv.includes('--dry');
 const read = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
@@ -35,7 +35,7 @@ const man = read('public/chunks/manifest.json'), { origin: O, grid: { x0, z0, nx
 const near = arg('near')?.split(',').map(Number), at = near && [(near[1] - O.lon) * O.kx, (O.lat - near[0]) * O.kz, near[2]];
 const wanted = (x, z) => !at || hypot(x - at[0], z - at[1]) < at[2];
 
-const H = new Float32Array(nx * nz).fill(NaN), cover = new Uint8Array(nx * nz), keep = new Uint8Array(nx * nz), crest = new Uint8Array(nx * nz), under = new Uint8Array(nx * nz), street = new Uint8Array(nx * nz);
+const H = new Float32Array(nx * nz).fill(NaN), cover = new Uint8Array(nx * nz), keep = new Uint8Array(nx * nz), crest = new Uint8Array(nx * nz), under = new Uint8Array(nx * nz), street = new Float32Array(nx * nz).fill(Infinity);
 const files = tiles.map(key => {
   const [tx, tz] = key.split(',').map(Number), file = path.join(PUB, template.replace('{tx}', tx).replace('{tz}', tz)), b = fs.readFileSync(file);
   return { file, b, tx, tz, step: b.readUInt16LE(10), n: b.readUInt16LE(12), halo: b.readUInt16LE(14) };
@@ -78,7 +78,7 @@ for (const { file } of Object.values(man.chunks)) {
   for (const { pts: p, w, c, flags } of roads) {
     if (c > 5 || p.length < 4) continue;
     if (flags & RFLAG_BRIDGE) { raised.push([p, w]); continue; }
-    if (c) for (let k = 0; k + 3 < p.length; k += 2) around(p[k], p[k + 1], p[k + 2], p[k + 3], w / 2 + 7, q => { street[q] = 1; });
+    if (c) for (let k = 0; k + 3 < p.length; k += 2) around(p[k], p[k + 1], p[k + 2], p[k + 3], w / 2 + NEAR, (q, d) => { street[q] = min(street[q], max(0, d - w / 2)); });
     if (c > 3) continue;
     let last = station(p[0], p[1], true);
     for (let k = 2; k < p.length; k += 2) {
@@ -147,13 +147,13 @@ for (let pass = 0; pass < PASSES; pass++) {
   const sum = new Map();
   for (const [a, b, hw, c] of segs) around(X[a], Z[a], X[b], Z[b], hw + SHOULDER, (k, d, t) => {
     if (keep[k]) return;
-    const w = 1 / (max(0, d - hw) + 2) ** 4, e = sum.get(k) || sum.set(k, [0, 0, 0, 0]).get(k);
-    e[0] += w; e[1] += w * (y[a] + (y[b] - y[a]) * t); if (rough[a] || rough[b]) e[2] += w; if (!c) e[3] = 1;
+    const w = 1 / (max(0, d - hw) + 2) ** 4, e = sum.get(k) || sum.set(k, [0, 0, 0, Infinity]).get(k);
+    e[0] += w; e[1] += w * (y[a] + (y[b] - y[a]) * t); if (rough[a] || rough[b]) e[2] += w; if (!c) e[3] = min(e[3], max(0, d - hw));
   });
   let changed = 0;
-  for (const [k, [w, h, r, fast]] of sum) {
+  for (const [k, [w, h, r, edge]] of sum) {
     const to = H[k] + (h / w - H[k]) * r / w;
-    const rise = under[k] ? 0 : !fast ? MOVE : street[k] ? STREET : BANK, fall = under[k] ? UNDER : MOVE;
+    const rise = under[k] ? 0 : edge === Infinity ? MOVE : STREET + (BANK - STREET) * max(0, min(1, (street[k] - edge) / NEAR)), fall = under[k] ? UNDER : MOVE;
     if (to - H0[k] > max(FAR, rise) || H0[k] - to > FAR) continue;
     let v = max(H0[k] - fall, min(H0[k] + rise, to)); if (crest[k]) v = max(v, H0[k]);
     if (abs(v - H[k]) < .05) continue;
