@@ -353,6 +353,8 @@ const owners = [
   [/^public\/(?:app-ext\/block-draw|lib\/(?:tex-pack|picture-release))\.js$|^src\/surface-highlights\.js$/, ['block-draw', 'block-draw-work']],
   [/^(?:public\/app-ext\/campus-draw\.js|src\/horizon\.js|scripts\/gen-kaist-campus\.mjs|public\/data\/(?:landmarks-meta|world-static|korea-atlas)\.json)$|kaist-campus/, ['kaist-campus']],
   [/campus-ground|^src\/(?:lot-grid|landmarks\/groves)\.js$|^public\/app-ext\/lot-lay\.js$|^public\/data\/korea-atlas\.json$/, ['campus-ground', 'lot-grid']],
+  [/^public\/app-ext\/(?:beach-ground|korea-stream)\.js$/, ['beach-ground']],
+  [/^src\/landmarks\/(?:groves|index)\.js$/, ['grove-ground']],
   [/^(?:public\/(?:app-ext\/(?:campus-ground|korea-stream)\.js|data\/campus-ground-)|src\/landmarks\/groves\.js|tools\/pc\/(?:tile|world\/terrain)\.mjs)/, ['pc-campus']],
   [/^(?:public\/(?:app-ext\/(?:car|block)-draw|traffic-ext\/(?:sign-wheel|car-cabin))\.js|src\/fleet\/exterior\.js)$/, ['car-draw']],
   // Whatever can put more draws, triangles or graphics memory into the street at Gangnam.
