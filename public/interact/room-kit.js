@@ -184,7 +184,9 @@ export function createKit(THREE, o) {
   function wall(x0, x1, y0, y1, z, yaw, kind = 'wall', col = o.wall[1]) { const cs = cos(yaw), sn = sin(yaw), L = x1 - x0; plane(kind, (u, v) => { const a = x0 + u * L; return [a * cs + z * sn, y0 + v * (y1 - y0), -a * sn + z * cs]; }, U(L), U(y1 - y0), [sn, 0, cs], col, ([x, y, w]) => [x * cs - w * sn, y]); }
   plane('floor', (u, v) => [-W / 2 + u * W, 0, D / 2 - v * D], U(W), U(D), [0, 1, 0], o.floor[1], p => [p[0], -p[2]]);
   plane('ceil', (u, v) => [-W / 2 + u * W, H, -D / 2 + v * D], U(W), U(D), [0, -1, 0], o.ceil[1], p => [p[0], p[2]]);
-  wall(-W / 2, W / 2, 0, H, -D / 2, 0); wall(-D / 2, D / 2, 0, H, -W / 2, PI / 2); wall(-D / 2, D / 2, 0, H, -W / 2, -PI / 2);
+  // reflect: { x0, x1, y0, y1 } is a mirror on the back wall. The wall stays open there and finish() puts the room behind it a second time, turned round.
+  const R = o.reflect; if (R) { wall(-W / 2, W / 2, 0, R.y0, -D / 2, 0); wall(-W / 2, W / 2, R.y1, H, -D / 2, 0); wall(-W / 2, R.x0, R.y0, R.y1, -D / 2, 0); wall(R.x1, W / 2, R.y0, R.y1, -D / 2, 0); } else wall(-W / 2, W / 2, 0, H, -D / 2, 0);
+  wall(-D / 2, D / 2, 0, H, -W / 2, PI / 2); wall(-D / 2, D / 2, 0, H, -W / 2, -PI / 2);
   let pane = null;
   // The street side. glass: windows [[x0, x1, y0, y1], ...] beside a glass door of width dw. Without glass: a plain door to a hallway.
   function front({ dw = 1.8, dh = 2.3, sill = .5, head = 2.55, frame = '#3a3f44', tag = 'metal', side = .25, sliding = false, plain = dark, door = '#5a4a3c' } = {}) {
@@ -264,6 +266,10 @@ export function createKit(THREE, o) {
   // ---- done: the meshes. art(at, random) paints the goods of this kind of shop on the sheet
   function finish(layer, art) {
     bake();
+    if (R) for (const g of Object.values(groups)) {
+      const n = g.p.length, v = n / 3, m = g.i.length; for (let k = 0; k < n; k++) { g.p.push(k % 3 === 2 ? -D - g.p[k] : g.p[k]); g.c.push(g.c[k]); } for (let k = 0, e = g.n.length; k < e; k++) g.n.push(k % 3 === 2 ? -g.n[k] : g.n[k]); for (let k = 0, e = g.u.length; k < e; k++) g.u.push(g.u[k]);
+      for (let k = 0; k < m; k += 3) g.i.push(g.i[k] + v, g.i[k + 2] + v, g.i[k + 1] + v);
+    }
     const group = new THREE.Group(), maps = [], env = mirror(THREE, M, dark), skin = sheet(THREE, art, low, seed); maps.push(skin);
     for (const n of ['matte', 'gloss', 'metal']) { M[n].map = skin; M[n].envMap = env; } M.print.map = skin; M.glass.envMap = env;
     M.gloss.envMapIntensity = dark ? .7 : .8; M.metal.envMapIntensity = 1; M.matte.envMapIntensity = .35;
@@ -276,7 +282,7 @@ export function createKit(THREE, o) {
       geo.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3)); geo.setIndex(g.i); tris += g.i.length / 3;
       const mesh = new THREE.Mesh(geo, M[name]); mesh.name = 'room-' + name; mesh.frustumCulled = false; mesh.layers.set(layer); if (name === 'glass') mesh.renderOrder = 3; group.add(mesh); delete groups[name];
     }
-    if (pane) { pane.layers.set(layer); M.pane.color.set('#26313f').lerp(new THREE.Color('#d3e6f5'), DAY(hour)); group.add(pane); }
+    if (pane) { pane.layers.set(layer); M.pane.color.set('#26313f').lerp(new THREE.Color('#d3e6f5'), DAY(hour)); group.add(pane); if (R) { const b = new THREE.Mesh(pane.geometry, M.pane); b.position.set(0, pane.position.y, -D - pane.position.z); b.layers.set(layer); group.add(b); } }
     group.userData.triangles = tris;
     return { group, openFront: pane ? open => { pane.visible = !open; } : undefined, release: () => maps.forEach(t => t.dispose()) };
   }
