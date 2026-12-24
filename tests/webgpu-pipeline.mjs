@@ -65,6 +65,10 @@ try {
       const turned = await look(32), truly = await look(32, () => { api.picture.cascades.keeps = false; });
       assert.ok(diff(straight, turned) > .6, `${mode}: the signs in the test do not turn`);
       assert.ok(diff(turned, truly) < .6, `${mode}: signs turned where they stand and their shadows did not, ${diff(turned, truly)}`);
+      // A black sun has no shadow to draw. Back again, it has all of them in its first picture.
+      const boxes = await cold.evaluate(() => { const c = api.picture.cascades, was = api.sun.intensity, out = []; for (const v of [0, 0, was]) { api.sun.intensity = v; api.draw(1); out.push(c.drawn); } return [...out, c.tier.cascades.length]; });
+      assert.deepEqual(boxes.slice(0, 3), [0, 0, boxes[3]], `${mode}: shadow boxes drawn without sun and at its return: ${boxes}`);
+      await look(24, () => { api.picture.cascades.keeps = false; });
       // The same for signs that move a little.
       await look(32, () => { api.picture.cascades.keeps = true; });
       await look(32, () => { api.boards.forEach(b => { b.position.z += 1.5; }); });
