@@ -1,6 +1,6 @@
 # 한반도에서 명소 찾기 / Exploring the peninsula
 
-[Before 37cfa49f748722bbc110be3ed74b7d531c21ea14](https://github.com/yj-yu/koreaworld-rpg/commit/37cfa49f748722bbc110be3ed74b7d531c21ea14) / [After 835337df61c2238500664be6004675d53fa3b37a](https://github.com/yj-yu/koreaworld-rpg/commit/835337df61c2238500664be6004675d53fa3b37a)
+[Before 427930c125d7e83402fec20822cbfd6de41d12b1](https://github.com/yj-yu/koreaworld-rpg/commit/427930c125d7e83402fec20822cbfd6de41d12b1) / [After 038d84f7005202b77ec764701b6edff72db3f362](https://github.com/yj-yu/koreaworld-rpg/commit/038d84f7005202b77ec764701b6edff72db3f362)
 
 ## 지도와 그래프 / Map and figures
 
