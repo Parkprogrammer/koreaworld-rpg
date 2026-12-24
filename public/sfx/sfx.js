@@ -416,7 +416,9 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       globalThis.__koopSfx = api;
       if (!ensure()) return;
       wake(); for (const ev of ['pointerdown', 'keydown', 'touchstart']) doc?.addEventListener?.(ev, wake, { passive: true });
-      for (const n of CUES) sample(n);
+      // Each cue also comes by itself when it is first needed. The whole set waits for the city, the people and the cars.
+      const cues = () => { if (on) for (const n of CUES) sample(n); }, when = globalThis.__koopWhen;
+      if (when) when('calm', 15e3).then(cues); else cues();
       if (!frame && raf) frame = raf(tick);
     } else {
       if (voice) { globalThis.speechSynthesis?.cancel(); voice=null; }

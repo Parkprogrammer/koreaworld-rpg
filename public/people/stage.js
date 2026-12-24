@@ -40,7 +40,7 @@ export function air() { const w = globalThis.__game?.weather, t = w?.liveData?.t
 
 async function open() {
   const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), shelf = createShelf(PACKS), later = new Promise(ok => setTimeout(ok, RUSH)), pictures = createPictures({ THREE, renderer, base: PACKS, shelf, later, phone: plainView() }), people = createPeople({ THREE, base: PACKS, pictures, pack: createStore(PACKS, undefined, { shelf, room: 40e6, idle: 15e3, open: pictures.open }) }), props = createProps({ THREE });
-  const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, pictures, quality: plainView() ? 'phone' : 'high' }), extras = new Set(), shaders = createShaderCheck(renderer); let before = performance.now(), closed = false;
+  const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: globalThis.__koopKeyed?.(MOTION) ?? MOTION, bank, people, pictures, quality: plainView() ? 'phone' : 'high' }), extras = new Set(), shaders = createShaderCheck(renderer); let before = performance.now(), closed = false;
   const held = createHeld({ THREE, props, group: levels.group, people: 224 + (levels.room >> 1) }), dogs = createDogs({ THREE, group: levels.group, camera, url: DOGS }), far = createFarThings({ THREE, bank, props, held, levels }); scene.add(levels.group);
   // Skin and cloth live from the light that comes back off walls and ceiling. A room without a picture of itself (shops, stations)
   // gets a plain one here, for people only: bright above, warm in the middle, dark below, weaker where the room's own fill is strong.
