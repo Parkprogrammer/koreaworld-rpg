@@ -39,7 +39,7 @@ assert.ok(cap > .3 && cap < .7, 'far crowns stay see-through');
 // Every anchor the rules are written over must still be there, and the detailed trees keep their branches out of them.
 const fol = JSON.parse(readFileSync('public/data/streamer-shaders.json', 'utf8')).misc.fol.map(p => p[1]).join('\n');
 assert.equal(fol.split('float thin=').length, 2);
-assert.ok((await import('../src/tree-wind.js')).SNOW_F.startsWith('if(uSnow+uSnowL.y>0.){'));
+assert.ok(readFileSync('src/tree-wind.js', 'utf8').includes('SNOW_F = `if(uSnow+uSnowL.y>0.){'));
 const detailed = readFileSync('public/props-ext/street-trees.js', 'utf8');
 for (const rule of ['float away=', 'float facing=']) { assert.equal(block.split(rule).length, 2); assert.ok(detailed.includes(`replace('${rule}', '${rule}wood?`), rule + ' skips branches'); }
 const coverage = a => Math.min(1, Math.max(0, (a - bias) * gain));
