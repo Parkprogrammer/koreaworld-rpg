@@ -8,7 +8,6 @@ import { createFlightStep,createAutoFly } from '../../../src/autofly.js';
 import { axes, fmt, getSh, makeGeo, setStreamerShaders, KOREA_WORLD_BOUNDS as WB } from '../../../src/streamer.js';
 import { FleetSpecs, FLEET_ORDER, setFleetSpecs } from '../../../src/fleet/specs.js';
 import { placeVehicle,stepOut } from '../../../src/fleet/boarding.js';
-import { steerRoad } from '../../../src/fleet/handling.js';
 import { fleetBrake, fleetNight } from '../../../src/fleet/exterior.js';
 import { getFleetMeta, loadFleetPack } from '../../../src/fleet/models.js';
 import { disposeObject3D } from '../../../src/zero-hitch.js';
@@ -46,7 +45,7 @@ function fleetAdapter(pack,context) {
   globalThis.document={ getElementById:()=>null };
   try {
     const {createFleetManager}=makeFleet({ THREE,FleetSpecs,FLEET_ORDER,setFleetSpecs,
-      steerRoad,fleetBrake,fleetNight,FleetModels,getFleetMeta,disposeObject3D,getSh,axes,fmt,makeGeo,lifeText });
+      fleetBrake,fleetNight,FleetModels,getFleetMeta,disposeObject3D,getSh,axes,fmt,makeGeo,lifeText });
     return createFleetManager(context);
   } finally {
     delete globalThis.document;
