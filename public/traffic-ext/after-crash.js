@@ -250,7 +250,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
   function out(c) {
     const { ag } = c, m = ag.motion, o = new THREE.Group(); o.name = 'after-crash-driver'; o.visible = false; G().scene?.add(o);
     const h = rnd(ag.slot | 0, ag.spawnN | 0, 3), n = { o }, b = { n, c, o, x: m[4], y: m[5], z: m[6], yaw: m[9], speed: 0, q: null, t: 0, seat: 1, node: 0, say: '', sayT: 0, h,
-      heat: h < .3 ? 0 : h < .75 ? 1 : 2, pose: { gesture: 'none', yaw: 0, knock: 0, driverSeat: 1 }, act: null, all: 0, dumb: 0 };
+      heat: h < .3 ? 0 : h < .75 ? 1 : 2, pose: { gesture: 'none', yaw: 0, knock: 0 }, act: null, all: 0, dumb: 0 };
     c.b = b; bodies.push(b);
     const id = 'driver-' + ag.model + '-' + ag.slot + '-' + ag.edge?.id;
     if (c.how === 'parcel') dress(n, courier(id), G()); else load(n, id, null, G());
@@ -382,7 +382,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
         o.visible = k > .02; dents()?.gone?.(ag, k > .02); // seated, the figure behind the glass stands in for them
         setDoor(c, s > 0 ? 0 : 1, q.k === 'in' && f < .3 ? max(open, c.door || 0) : open);
         [b.x, b.z] = local(ag, a0 + (R[0] - a0) * k * k, s0 + (R[1] - s0) * k); // straight out past the sill, then back, clear of the door
-        b.seat = 1 - k; turn(b, m[9] + s * (PI / 2) * k, dt); b.speed = 0; b.act = null;
+        b.seat = 1 - k; turn(b, m[9] + s * (PI / 2) * k, dt); b.speed = 0; b.act = 'car_seat';
         b.y = ground(b.x, b.z, m[5]);
         if (f >= 1) { if (q.k === 'in') return drop(b); b.seat = 0; b.q.shift(); }
       } else if (q.k === 'go') {
@@ -410,7 +410,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
         if (b.goneT > .7) goHome(b, c.mine ? pick(LINES.gone, b.h * 97 | 0) : null); else if (c.t > LONGEST - 14) goHome(b);
       }
       if (c && c.t > LONGEST) b.hurry = 1;
-      let act = b.act, arg;
+      let act = b.act, arg = act === 'car_seat' ? { k: b.seat } : undefined;
       if (q.box) { // the box goes from the load bed to the hands to the ground
         const k = q.box !== 'put' ? 0 : b.t < .9 ? doorway(.22 + .52 * b.t / .9)[1] : 1;
         if (q.box === 'hold' || q.box === 'put' && b.t < .9 || q.box === 'take' && b.t > .8) { holdBox(b, k); act = 'carry_box'; arg = HOLD; }
@@ -421,9 +421,9 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
     if (b.box && !b.held) { const q = b.box.position; q.y = max(ground(q.x, q.z, b.y) + BOX.h / 2, q.y - 3 * dt); } // let go of: it drops
     b.held = 0;
     o.position.set(b.x, b.y, b.z);
-    b.pose.yaw = b.yaw; b.pose.driverSeat = b.seat;
+    b.pose.yaw = b.yaw;
     if (!n.d) return;
-    n.d.obj.position.y = n.foot - (n.height * .52 - .47) * (1 - cos(1.36 * b.seat)) / .79; // the hips come down as the thighs fold, the feet stay on the road
+    n.d.obj.position.y = n.foot;
     n.d.step(dt, b.speed, undefined, b.pose, b.sayT > 0 ? b.say : '');
     bubble(b, b.sayT > 0 && dP < 40 ? { x: b.x, y: b.y + (n.height || 1.7) + .25, z: b.z } : null);
   }

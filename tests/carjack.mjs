@@ -188,8 +188,9 @@ game.avatar = { makeDouble: profile => new Promise(resolve => {
   const shared = new THREE.BoxGeometry();
   shared.addEventListener('dispose', () => assert.fail('disposed a shared avatar buffer'));
   obj.add(new THREE.Mesh(shared, new THREE.MeshBasicMaterial()));
-  pending.push({ profile, obj, ready: () => resolve({ obj, step(dt, speed, key, pose) {
-    clips.push({ speed, key, ...pose });
+  let act = null;
+  pending.push({ profile, obj, ready: () => resolve({ obj, acts: { start: (name, o) => act = { g: { name }, ...o } }, step(dt, speed, key, pose) {
+    clips.push({ speed, key, ...pose, sits: act?.g.name === 'car_seat' && !act.ending ? act.arg.k : 0 });
   }, dispose() { released++; } }) });
 }) };
 fleet.selectVehicle = id => { fleet.currentId = id; };
@@ -216,7 +217,7 @@ assert.equal(active.profile.colors.top, '#283e60');
 assert.ok(active.profile.head && active.profile.face);
 advance(5);
 assert.equal(driver().children[0], active.obj);
-assert.ok(clips.some(p => p.driverSeat === 1));
+assert.ok(clips.some(p => p.sits === 1));
 for (let i = 0; i < 31; i++) {
   advance(1);
   if (driver().rotation.x < -1) {
@@ -225,13 +226,13 @@ for (let i = 0; i < 31; i++) {
     assert.ok(head.y >= 0);
   }
 }
-assert.ok(clips.some(p => p.driverSeat > 0 && p.driverSeat < 1));
+assert.ok(clips.some(p => p.sits > 0 && p.sits < 1));
 advance(36);
 assert.equal(st.mode, 'drive');
 assert.ok(clips.some(p => p.knock > 0), 'stops at window');
 st.car.pos.x += 14;
 advance(15);
-assert.ok(clips.some(p => p.speed > 2.6 && p.driverSeat === 0), 'runs after a moving car');
+assert.ok(clips.some(p => p.speed > 2.6 && p.sits === 0), 'runs after a moving car');
 assert.equal(driver().children[0], active.obj);
 advance(360);
 assert.ok(!driver() && released === 2, 'driver released exactly once');

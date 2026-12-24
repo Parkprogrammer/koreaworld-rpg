@@ -426,11 +426,12 @@ export function createCarjack(g) {
       say: '', sayT: 0, seat: 1, speed: 0, pose: { gesture: 'none', yaw: j.yaw } });
     if (!hot) loadCitizen(n, uuid, uniformOf(j.ag));
   }
+  let keep = () => {}; // keepDoing 은 모듈을 받은 뒤에 쓴다
   // 얼굴과 옷은 뛰어 쫓는 경찰관과 같은 모듈이 정한다(npc/citizen-double.js).
   function loadCitizen(n, uuid, uniform) {
     if (!G().avatar?.makeDouble && !G().ensureAvatar) { n.failed = true; return; } // 아바타 관리자가 없는 판: 기다리지 않는다
     // A failed module fetch must neither lock the controls nor leave an invisible pursuer.
-    import('../npc/citizen-double.js').then(m => { if (!n.closed) return m.loadCitizen(n, uuid, uniform, G()); }).catch(() => { n.failed = true; });
+    import('../npc/citizen-double.js').then(m => { keep = m.keepDoing; if (!n.closed) return m.loadCitizen(n, uuid, uniform, G()); }).catch(() => { n.failed = true; });
   }
   function releaseCitizen(n) {
     if (!n || n.closed) return;
@@ -1039,8 +1040,8 @@ export function createCarjack(g) {
     if (hypot(o.position.x - P.x, o.position.z - P.z) > 160) { dropNpc(); return; }
     if (!n.d) return;
     n.pose.yaw = o.rotation.y;
-    n.pose.driverSeat = n.seat;
-    n.d.obj.position.y = n.foot - n.seat * (n.height * .52 - .15);
+    keep(n, n.seat > .01 ? 'car_seat' : null, { arg: { k: n.seat } });
+    n.d.obj.position.y = n.foot - n.seat * (n.height * .3 - .15); // the place is the seat of the car, the feet are below it
     o.updateWorldMatrix(true, false);
     n.d.step(dt, n.speed, undefined, n.pose);
     // Follow the animated head even while getting up.

@@ -133,14 +133,14 @@ const crash = (W, ag, f, mine = true) => { ag.skid = { vx: 0, vz: 0, height: 0, 
   const W = world({ mode: 'walk' }), truck = (more = {}) => { const ag = W.add(W.A, 100, 5.3, 0, { kind: 'truck', len: 5.1, wid: 1.74, hc: 90, sig: 3, ...more }); ag.motion[2] = 30; return ag; };
   W.G.st.pos.set(-9, 0, 112); W.G.surfaceAt = x => x < -6.4 ? .15 : 0;
   W.G.streamer = { collider: { sidewalkAt: x => x < -6.4 && x > -11 ? .15 : -1e9, push(p, r) { if (p.x - r > -11) return false; p.x = -11 + r; return true; } } };
-  const ag = truck(); let held = 0, high = 0, far = 0, t = 0, inside = 0, acts = new Set(), put = null; const box = () => W.G.scene.getObjectByName('parcel');
+  const ag = truck(); let sat = 0, held = 0, high = 0, far = 0, t = 0, inside = 0, acts = new Set(), put = null; const box = () => W.G.scene.getObjectByName('parcel');
   while (t < 90 && (t < 2 || W.after.cases.size)) {
-    W.step(); t += 1 / 30; const b = W.after.bodies[0]; if (!b) continue; assert.ok(W.after.bodies.length <= 1); acts.add(b.act);
+    W.step(); t += 1 / 30; const b = W.after.bodies[0]; if (!b) continue; assert.ok(W.after.bodies.length <= 1); acts.add(b.act); if (b.act === 'car_seat') sat = Math.max(sat, b.seat);
     if (b.box?.parent) { held++; high = Math.max(high, b.box.position.y); assert.ok(b.box.position.y > .1); if (b.act === 'photo') put = b.box.position.clone(); }
     far = Math.min(far, b.x); if (b.x < -11) inside++;
   }
   assert.ok(held > 200 && high > .9 && high < 1.4, `carried in both hands: ${held} ${high}`); assert.ok(far < -10 && !inside, 'up to the wall, not into it: ' + far);
-  assert.ok(acts.has('photo') && Math.abs(put.y - .3) < .02 && put.x > -11 && put.x < -10.6, 'on the ground at the door: ' + put?.toArray());
+  assert.ok(sat > .9, 'folds down onto the seat'); assert.ok(acts.has('photo') && Math.abs(put.y - .3) < .02 && put.x > -11 && put.x < -10.6, 'on the ground at the door: ' + put?.toArray());
   assert.ok(t > 25 && t < 70, 'takes ' + t); assert.equal(W.after.stats.parcels, 1); W.run(6); assert.ok(ag.motion[1] > 3, 'and drives on'); assert.equal(W.after.bodies.length, 0);
   ag.motion[2] = 30; ag.sig = 3; W.run(3); assert.equal(W.after.bodies.length, 0, 'once for each truck'); assert.ok(box()); W.after.dispose(); assert.equal(box(), undefined);
   console.log(`[parcel] ${t.toFixed(0)} s`);
