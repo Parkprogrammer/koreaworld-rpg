@@ -7,7 +7,7 @@ import { kit, mix, pair } from './severance-towers.mjs';
 const {floor,round,max,min,hypot,sin,cos,PI,abs}=Math;
 const grain=(i,j,k=0)=>.94+.12*hash(i*7+k,j*13+5);
 
-export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=300}={}) {
+export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=300,glass=0x8cc4ac}={}) {
   const k=kit(site,extra,.55,rows,units,{panelOpacity:opacity,detailWithin:within});
   const {cell,uv,strip,face,put,tiled}=k, ceiling=j=>j<9;
   // Rooms of one storey, 12 m long and 4.1 m high, seen through the glass.
@@ -56,7 +56,7 @@ export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=30
     return pair(day,post?[30,30,28]:lamp?[250,238,206]:mix([170,152,118],[70,62,50],v));
   });
   // Panes are plain colours: the green inner glass, the pale outer skin, dark doors.
-  const panes={glass:0x8cc4ac,skin:0xe2f6ee,dim:0x24302f}, pane=(points,name)=>k.pane(points,panes[name]), end=(s,l,r)=>[max(0,l),min(s.length,r)];
+  const panes={glass,skin:0xe2f6ee,dim:0x24302f}, pane=(points,name)=>k.pane(points,panes[name]), end=(s,l,r)=>[max(0,l),min(s.length,r)];
   // Beam of square section between two points.
   function beam(p,q,w,name,sides=4) {
     const d=q.map((v,i)=>v-p[i]), n=hypot(...d), t=d.map(v=>v/n), up=abs(t[1])>.95?[1,0,0]:[0,1,0];
@@ -67,9 +67,9 @@ export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=30
   // Closed ring of walls round a flat top. pts clockwise on the map.
   const box=(pts,y,Y,name,top=name)=>{pts.forEach((p,i)=>{const s=strip(p,pts[(i+1)%pts.length]);s.surface(0,s.length,y,Y,0,uv(name));});k.roof(pts,Y,uv(top).slice(0,3));};
   // One storey of office wall: slats below, a band of windows with frames above, rooms behind.
-  function office(s,l,r,y,h,{band=1.95,seed=0,frame='trim',slats=9,tint='glass',back=.42,sash=1.5}={}) {
+  function office(s,l,r,y,h,{band=1.95,seed=0,frame='trim',slats=9,tint='glass',back=.42,sash=1.5,skin='slats'}={}) {
     const Y=y+h, m=y+band, top=Y-.06;
-    tiled(s,l,r,y,m,0,'slats',12,band);
+    tiled(s,l,r,y,m,0,skin,12,band);
     for(let a=l,i=0;a<r-.02;a+=12,i++)k.put(s,a,min(r,a+12),m,Y,-back,'room'+floor(hash(seed+i,floor(y))*8),0,(min(r,a+12)-a)/12,.1,.64);
     s.cap(l,r,m,-back,0,uv('trim')); s.cap(l,r,Y,0,-back,uv('grey'));
     pane([s.p(l,m,-.05),s.p(l,Y,-.05),s.p(r,Y,-.05),s.p(r,m,-.05)],tint);
@@ -93,9 +93,9 @@ export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=30
     });
   }
   // Hedge with a lumpy top.
-  function hedge(q,y,h,seed=1) {
+  function hedge(q,y,h,seed=1,leaf='leaves') {
     const n=7,m=3, at=(i,j)=>{const u=i/n,v=j/m,e=(i%n===0||j%m===0)?.35:0,w=(a,b,t)=>a+(b-a)*t;const x=w(w(q[0][0],q[1][0],u),w(q[3][0],q[2][0],u),v),z=w(w(q[0][1],q[1][1],u),w(q[3][1],q[2][1],u),v);return [x+.18*(hash(i+seed,j)-.5),y+h*(1-e*.5)+.22*(hash(i*3+seed,j+7)-.5),z+.18*(hash(i,j+seed)-.5)];};
-    const c=(i,j)=>uv('leaves',(i%4)/4,(i%4+1)/4,(j%3+1)/3,(j%3)/3);
+    const c=(i,j)=>uv(leaf,(i%4)/4,(i%4+1)/4,(j%3+1)/3,(j%3)/3);
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){const [a,b,d,e]=[at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)],w=c(i,j);face([a,e,d],[w[0],w[1],w[2]]);face([a,d,b],[w[0],w[2],w[3]]);}
     const skirt=(a,b,i)=>face([[a[0],y,a[2]],a,b,[b[0],y,b[2]]],c(i,1));
     for(let i=0;i<n;i++){skirt(at(i,0),at(i+1,0),i);skirt(at(i+1,m),at(i,m),i);} for(let j=0;j<m;j++){skirt(at(n,j),at(n,j+1),j);skirt(at(0,j+1),at(0,j),j);}
