@@ -19,6 +19,8 @@ const BOOT_DATA = [
   ['data/han-river.json', false],
   ['data/cheonggyecheon.json', true],
   ['data/seoul-district-boundaries.json', false],
+  // The index of each kind of surveyed road paint (public/traffic-ext/hd-roads.js). The packs named in them follow in one step.
+  ...['hd', 'paint', 'seoul-lines', 'hd-guides', 'lane-arrows'].map(d => ['data/' + d + '/index.json', false]),
 ];
 
 export function bootPreloadLinks(assetBase, manifest) {
