@@ -401,6 +401,252 @@ async function run() {
   const badPhaseCkpt = { ...serializeClimateEnergyState(st0), seasonPhaseWeek: 52 };
   assert.equal(restoreClimateEnergyState(badPhaseCkpt, data).week, 0);
 
+  // 8b. Regression: -0 leak in normalizeWorldBrief (Finding 1)
+  for (const tinyNeg of [-0.0001, -0, -Number.MIN_VALUE]) {
+    const wbNeg = normalizeWorldBrief({
+      weather: 'clear',
+      climateEnergy: {
+        uhiMeanAnomalyC: tinyNeg,
+        pm25UgM3: tinyNeg,
+        outdoorModerationPct: tinyNeg,
+        reserveMarginPct: tinyNeg,
+      },
+    });
+    assertFiniteNoNegZero(wbNeg.climateEnergy, `wbNeg(${String(tinyNeg)})`);
+    assert.ok(!Object.is(wbNeg.climateEnergy.uhiMeanAnomalyC, -0));
+    assert.ok(!Object.is(wbNeg.climateEnergy.reserveMarginPct, -0));
+  }
+
+  // 8c. Regression: single-read getter TOCTOU across social-loop, climate-energy-live, cognitive-controller (Finding 2)
+  let ceObjReads = 0;
+  let bandKoReads = 0;
+  let bandEnReads = 0;
+  let resStatusReads = 0;
+  const toctouBrief = {
+    weather: 'clear',
+    get climateEnergy() {
+      ceObjReads++;
+      if (ceObjReads === 1) {
+        return {
+          pm25UgM3: 22.5,
+          get pm25BandKo() {
+            bandKoReads++;
+            return bandKoReads === 1 ? '보통' : 12345;
+          },
+          get pm25BandEn() {
+            bandEnReads++;
+            return bandEnReads === 1 ? 'moderate' : 12345;
+          },
+          get reserveStatus() {
+            resStatusReads++;
+            return resStatusReads === 1 ? 'normal' : 99999;
+          },
+        };
+      }
+      return ['array-bypass'];
+    },
+  };
+  const wbToctou = normalizeWorldBrief(toctouBrief);
+  assert.equal(ceObjReads, 1, 'normalizeWorldBrief must single-read b.climateEnergy');
+  assert.equal(bandKoReads, 1, 'normalizeWorldBrief must single-read rawCe.pm25BandKo');
+  assert.equal(bandEnReads, 1, 'normalizeWorldBrief must single-read rawCe.pm25BandEn');
+  assert.equal(resStatusReads, 1, 'normalizeWorldBrief must single-read rawCe.reserveStatus');
+  assert.equal(wbToctou.climateEnergy.pm25BandKo, '보통');
+  assert.equal(wbToctou.climateEnergy.pm25BandEn, 'moderate');
+  assert.equal(wbToctou.climateEnergy.reserveStatus, 'normal');
+
+  let seoulPolReads = 0;
+  let nationPolReads = 0;
+  const stPolToctou = initClimateEnergyState(data);
+  stepClimateEnergyWeek(stPolToctou, {
+    get seoulPolicy() {
+      seoulPolReads++;
+      return seoulPolReads === 1 ? { wfh: 0.25, share: { safety: 0.30 } } : null;
+    },
+    get nationPolicy() {
+      nationPolReads++;
+      return nationPolReads === 1 ? { share: { soc: 0.08 } } : null;
+    },
+  });
+  assert.equal(seoulPolReads, 1, 'extractPolicyInputs must single-read ctx.seoulPolicy');
+  assert.equal(nationPolReads, 1, 'extractPolicyInputs must single-read ctx.nationPolicy');
+
+  let ccCeReads = 0;
+  const makeProbeMind = () => {
+    const m = {
+      id: 'm-reg-1',
+      p: { age: 36, job: '직장인', emp: true, fz: 2, workH: 42, commH: 1.0, inc: 420 },
+      psyche: { b5: [0.2, 0.4, 0.1, 0.3, -0.1], jeong: 55, nunchi: 60 },
+    };
+    m.cognitive = createCognitiveState(m);
+    return m;
+  };
+  const probeMind = makeProbeMind();
+  const replanToctou = evaluateDynamicReplanSync(makeProbeMind(), {
+    weather: 'clear',
+    get climateEnergy() {
+      ccCeReads++;
+      return ccCeReads === 1 ? { pm25UgM3: 60, airQualityAlertActive: true } : null;
+    },
+  });
+  assert.equal(ccCeReads, 1, 'cognitive-controller hasShockKind must single-read wb.climateEnergy');
+  assert.equal(replanToctou.replanned, true);
+
+  // 8d. Regression: sparse array + Array.prototype[0] trap injection & single-read shocks in social-problems-live (Finding 3)
+  let spKindReads = 0;
+  let spRegionReads = 0;
+  let spSevReads = 0;
+  const stSpToctou = initSocialProblemsState();
+  stepSocialProblemsWeek(stSpToctou, {
+    activeShocks: [
+      {
+        get kind() {
+          spKindReads++;
+          return spKindReads === 1 ? 'heatwave' : 'weather';
+        },
+        get region() {
+          spRegionReads++;
+          return spRegionReads === 1 ? '서울' : '부산';
+        },
+        get severity() {
+          spSevReads++;
+          return spSevReads === 1 ? 0.6 : 0;
+        },
+      },
+    ],
+  });
+  assert.equal(spKindReads, 1, 'stepSocialProblemsWeek must single-read shock.kind');
+  assert.equal(spRegionReads, 1, 'stepSocialProblemsWeek must single-read shock.region');
+  assert.equal(spSevReads, 1, 'stepSocialProblemsWeek must single-read shock.severity');
+
+  const stSpClean = initSocialProblemsState();
+  stepSocialProblemsWeek(stSpClean, { activeShocks: [] });
+  const snapSpClean = summarizeSocialProblems(stSpClean);
+  const contactsClean = estimateDailyContacts([probeMind], { weather: 'clear' });
+  try {
+    Object.defineProperty(Array.prototype, 0, {
+      value: { kind: 'heatwave', event: 'transit_strike', region: '서울', severity: 1.0 },
+      configurable: true,
+      writable: true,
+    });
+    const sparse2 = new Array(2);
+    const wbSparseObj = normalizeWorldBrief({
+      weather: 'clear',
+      shocks: sparse2,
+      activeShocks: sparse2,
+      scheduleOverrides: sparse2,
+    });
+    assert.equal(wbSparseObj.heatwave, false);
+    assert.equal(wbSparseObj.transitStrike, false);
+    assert.equal(wbSparseObj.weather.dust, false);
+
+    const contactsSparse = estimateDailyContacts([probeMind], {
+      weather: 'clear',
+      shocks: sparse2,
+      activeShocks: sparse2,
+      scheduleOverrides: sparse2,
+    });
+    assert.equal(contactsSparse.totalPerDay, contactsClean.totalPerDay);
+
+    const stSpSparse = initSocialProblemsState();
+    stepSocialProblemsWeek(stSpSparse, { activeShocks: sparse2 });
+    const snapSpSparse = summarizeSocialProblems(stSpSparse);
+    assert.equal(stSpSparse.heatwaveAlertActive, false);
+    assert.equal(snapSpSparse.domains.heat.heatwaveAlertActive, false);
+    assert.equal(snapSpSparse.domains.heat.uncovered, snapSpClean.domains.heat.uncovered);
+
+    Object.defineProperty(Array.prototype, 0, {
+      value: 'fine_dust',
+      configurable: true,
+      writable: true,
+    });
+    const wbSparseStr = normalizeWorldBrief({
+      weather: 'clear',
+      shocks: sparse2,
+      activeShocks: sparse2,
+      scheduleOverrides: sparse2,
+    });
+    assert.equal(wbSparseStr.weather.dust, false);
+    assert.equal(wbSparseStr.weather.severe, false);
+    assert.deepStrictEqual(wbSparseStr.activeShocks, []);
+
+    const replanSparse = evaluateDynamicReplanSync(probeMind, {
+      weather: 'clear',
+      activeShocks: sparse2,
+      shocks: sparse2,
+      scheduleOverrides: sparse2,
+    });
+    assert.equal(replanSparse.replanned, false);
+    const focusSparse = selectCognitiveFocusSync(probeMind, {
+      weather: 'clear',
+      activeShocks: sparse2,
+      shocks: sparse2,
+      scheduleOverrides: sparse2,
+    });
+    assert.notEqual(focusSparse.focusModule, 'shock_replan');
+  } finally {
+    delete Array.prototype[0];
+  }
+
+  // 8e. Regression: non-Seoul fine_dust shock isolation in MacroEngine.getDirectives() and PIANO (Finding 4)
+  const engBusanDust = new MacroEngine({ seed: 2026 });
+  engBusanDust.applyShock({ kind: 'fine_dust', region: '부산', severity: 0.9, durationDays: 21 });
+  const dirBusanW0 = engBusanDust.getDirectives();
+  assert.equal(dirBusanW0.worldBrief.weather, 'clear', 'Busan dust must not force Seoul worldBrief.weather at week 0');
+  assert.equal(normalizeWorldBrief(dirBusanW0.worldBrief).weather.dust, false);
+  assert.equal(evaluateDynamicReplanSync(probeMind, dirBusanW0.worldBrief).replanned, false);
+
+  engBusanDust.stepWeek(1);
+  const dirBusanW1 = engBusanDust.getDirectives();
+  const ceBusanDust = engBusanDust.getClimateEnergySnapshot();
+  assert.equal(ceBusanDust.seoul.airQualityAlertActive, false);
+  assert.ok(ceBusanDust.sido.find(s => s.name === '부산').pm25UgM3 > 35.0);
+  assert.equal(dirBusanW1.worldBrief.weather, 'clear', 'Busan dust must not leak into Seoul worldBrief.weather after stepWeek');
+  assert.equal(normalizeWorldBrief(dirBusanW1.worldBrief).weather.dust, false);
+  assert.equal(evaluateDynamicReplanSync(probeMind, dirBusanW1.worldBrief).replanned, false);
+
+  const wbJejuOverride = normalizeWorldBrief({
+    weather: 'clear',
+    scheduleOverrides: [{ kind: 'fine_dust', region: '제주', severity: 0.9 }],
+  });
+  assert.equal(wbJejuOverride.weather.dust, false);
+  assert.equal(
+    evaluateDynamicReplanSync(probeMind, {
+      weather: 'clear',
+      scheduleOverrides: [{ kind: 'fine_dust', region: '제주', severity: 0.9 }],
+    }).replanned,
+    false,
+  );
+  const wbSeoulOverride = normalizeWorldBrief({
+    weather: 'clear',
+    scheduleOverrides: [{ kind: 'fine_dust', region: '서울특별시', severity: 0.9 }],
+  });
+  assert.equal(wbSeoulOverride.weather.dust, true);
+
+  // 8f. Regression: corrupted week/seasonPhaseWeek bounds & restoreClimateEnergyState sido[0] sync (Finding 5)
+  for (const [badW, badP] of [
+    [-55, -55],
+    [Number.MAX_VALUE, -Number.MAX_VALUE],
+    [-Number.MAX_VALUE, Number.MAX_VALUE],
+    [Number.NaN, Number.NaN],
+  ]) {
+    const stCorrupt = initClimateEnergyState(data);
+    stCorrupt.week = badW;
+    stCorrupt.seasonPhaseWeek = badP;
+    stepClimateEnergyWeek(stCorrupt, {});
+    assert.ok(Number.isSafeInteger(stCorrupt.week) && stCorrupt.week >= 1 && stCorrupt.week <= 1_000_000);
+    assert.ok(Number.isSafeInteger(stCorrupt.seasonPhaseWeek) && stCorrupt.seasonPhaseWeek >= 0 && stCorrupt.seasonPhaseWeek <= 51);
+    assert.ok(!Object.is(stCorrupt.week, -0) && !Object.is(stCorrupt.seasonPhaseWeek, -0));
+  }
+
+  const tamperedSido0Ckpt = serializeClimateEnergyState(st0);
+  tamperedSido0Ckpt.sido[0] = [240, 99, 99];
+  const restoredSynced = restoreClimateEnergyState(tamperedSido0Ckpt, data);
+  const snapSynced = summarizeClimateEnergy(restoredSynced);
+  assert.equal(snapSynced.sido[0].pm25UgM3, snapSynced.seoul.pm25UgM3, 'restoreClimateEnergyState must re-sync sido[0] from 25-gu aggregate');
+  assert.equal(snapSynced.sido[0].heatStressIndex, snapSynced.seoul.heatStressIndex);
+  assert.equal(snapSynced.sido[0].coldStressIndex, snapSynced.seoul.coldStressIndex);
+
   // 9. Compact checkpoint (< 4 KB), round-trip determinism, and legacy checkpoint fallback
   const engCkpt1 = new MacroEngine({ seed: 2026 });
   engCkpt1.applyShock({ kind: 'fine_dust', region: '강남구', severity: 0.7, durationDays: 14 });

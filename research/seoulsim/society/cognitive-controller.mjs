@@ -239,32 +239,80 @@ function normalizeBriefWeather(wb) {
   return parseWeather(wb.weather);
 }
 
+const CC_SEOUL_GU_NAMES = new Set([
+  '종로구', '중구', '용산구', '성동구', '광진구', '동대문구', '중랑구', '성북구', '강북구', '도봉구',
+  '노원구', '은평구', '서대문구', '마포구', '양천구', '강서구', '구로구', '금천구', '영등포구', '동작구',
+  '관악구', '서초구', '강남구', '송파구', '강동구',
+]);
+const CC_SEOUL_GU_CODES = new Set([
+  '11110', '11140', '11170', '11200', '11215', '11230', '11260', '11290', '11305', '11320',
+  '11350', '11380', '11410', '11440', '11470', '11500', '11530', '11545', '11560', '11590',
+  '11620', '11650', '11680', '11710', '11740',
+]);
+
+function isSeoulTargetRegion(rawRegion) {
+  if (rawRegion === undefined || rawRegion === null) return true;
+  if (typeof rawRegion !== 'string') return false;
+  const trimmed = rawRegion.trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === 'all' ||
+    lower === '전국' ||
+    lower === 'korea' ||
+    lower === '대한민국' ||
+    lower === '서울' ||
+    lower === '서울특별시' ||
+    lower === 'seoul'
+  ) {
+    return true;
+  }
+  if (CC_SEOUL_GU_NAMES.has(trimmed) || CC_SEOUL_GU_CODES.has(trimmed)) return true;
+  if (
+    trimmed.startsWith('서울/') ||
+    trimmed.startsWith('서울 ') ||
+    trimmed.startsWith('서울특별시/') ||
+    trimmed.startsWith('서울특별시 ')
+  ) {
+    const suffix = trimmed.replace(/^서울(?:특별시)?[/\s]+/, '').trim();
+    return Boolean(suffix) && (CC_SEOUL_GU_NAMES.has(suffix) || CC_SEOUL_GU_CODES.has(suffix));
+  }
+  return false;
+}
+
 function hasShockKind(wb, kind) {
   if (!wb || typeof wb !== 'object') return false;
   if (kind === 'heatwave' && (wb.heatwave || normalizeBriefWeather(wb).heat)) return true;
   if (kind === 'transit_strike' && (wb.transitStrike || wb.transit_strike)) return true;
   if (kind === 'fine_dust') {
     if (normalizeBriefWeather(wb).dust) return true;
-    const ce = isPlainObj(wb.climateEnergy) ? wb.climateEnergy : null;
-    if (ce && (ce.airQualityAlertActive || safeNum(ce.pm25UgM3, safeNum(ce.seoulPm25UgM3, 0)) > 35)) {
-      return true;
+    const rawCe = wb.climateEnergy;
+    const ce = isPlainObj(rawCe) ? rawCe : null;
+    if (ce) {
+      const rawAirAlert = ce.airQualityAlertActive;
+      const pm25Val = safeNum(ce.pm25UgM3, safeNum(ce.seoulPm25UgM3, 0));
+      if (rawAirAlert || pm25Val > 35) return true;
     }
   }
-  if (Array.isArray(wb.activeShocks)) {
-    for (const s of wb.activeShocks) {
-      if (s === kind || (isPlainObj(s) && (s.kind === kind || s.event === kind))) return true;
+  const checkShockList = (rawList, allowString) => {
+    if (!Array.isArray(rawList)) return false;
+    const maxLen = Math.min(rawList.length, 256);
+    for (let i = 0; i < maxLen; i++) {
+      if (!Object.hasOwn(rawList, i)) continue;
+      const s = rawList[i];
+      if (allowString && s === kind) return true;
+      if (!isPlainObj(s)) continue;
+      const sKind = s.kind;
+      const sEvent = s.event;
+      if ((sKind === kind || sEvent === kind) && isSeoulTargetRegion(s.region)) {
+        return true;
+      }
     }
-  }
-  if (Array.isArray(wb.shocks)) {
-    for (const s of wb.shocks) {
-      if (s === kind || (isPlainObj(s) && (s.kind === kind || s.event === kind))) return true;
-    }
-  }
-  if (Array.isArray(wb.scheduleOverrides)) {
-    for (const s of wb.scheduleOverrides) {
-      if (isPlainObj(s) && (s.kind === kind || s.event === kind)) return true;
-    }
-  }
+    return false;
+  };
+  if (checkShockList(wb.activeShocks, true)) return true;
+  if (checkShockList(wb.shocks, true)) return true;
+  if (checkShockList(wb.scheduleOverrides, false)) return true;
   const text = `${wb.topNewsKo || ''} ${wb.topNewsEn || ''}`;
   if (kind === 'heatwave' && /폭염|무더위|heatwave/i.test(text)) return true;
   if (kind === 'transit_strike' && /대중교통.*파업|대중교통.*차질|transit_strike|transit disruption/i.test(text)) return true;
@@ -786,7 +834,7 @@ export function evaluateDynamicReplanSync(mind, worldBrief = null, t = 0, opts =
   const gameDay = Number.isFinite(wb.gameDay) ? (wb.gameDay | 0) : Math.floor(safeNum(t, 0) / 24);
 
   if (!Array.isArray(cog.dailyPlan) || !cog.dailyPlan.length || cog.planDay !== gameDay) {
-    cog.dailyPlan = buildDailyPlan(mind, { ...wb, gameDay });
+    cog.dailyPlan = buildDailyPlan(mind, { gameDay, weekend: wb.weekend });
     cog.planDay = gameDay;
   }
 

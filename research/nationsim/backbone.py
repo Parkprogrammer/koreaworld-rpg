@@ -1032,23 +1032,37 @@ def _validate_policy_advise_payload(payload: Any) -> str | None:
     return _scrub_validation_detail(err) if err is not None else None
 
 
-def _sanitize_json_numbers(obj: Any, depth: int = 0) -> Any:
-    """Recursively replace non-finite floats (NaN/Inf/-Inf) with None for strict RFC-8259 JSON."""
+def _sanitize_json_numbers(obj: Any, depth: int = 0, *, scrub_banned_punct: bool = False) -> Any:
+    """Recursively sanitize floats (NaN/Inf/-Inf -> None, -0.0 -> 0.0) and optionally scrub banned punctuation."""
     if depth > 32:
         return None
-    if isinstance(obj, bool) or obj is None or isinstance(obj, str):
+    if isinstance(obj, bool) or obj is None:
+        return obj
+    if isinstance(obj, str):
+        if scrub_banned_punct:
+            return obj.replace("\u2013", ",").replace("\u2014", ",").replace("\u00b7", ",")
         return obj
     if isinstance(obj, float):
-        return obj if math.isfinite(obj) else None
+        if not math.isfinite(obj):
+            return None
+        return 0.0 if obj == 0.0 else obj
     if isinstance(obj, int):
         try:
             return obj if math.isfinite(float(obj)) else None
         except OverflowError:
             return None
     if isinstance(obj, dict):
-        return {k: _sanitize_json_numbers(v, depth + 1) for k, v in obj.items()}
+        out = {}
+        for k, v in obj.items():
+            clean_k = (
+                k.replace("\u2013", ",").replace("\u2014", ",").replace("\u00b7", ",")
+                if scrub_banned_punct and isinstance(k, str)
+                else k
+            )
+            out[clean_k] = _sanitize_json_numbers(v, depth + 1, scrub_banned_punct=scrub_banned_punct)
+        return out
     if isinstance(obj, (list, tuple)):
-        return [_sanitize_json_numbers(v, depth + 1) for v in obj]
+        return [_sanitize_json_numbers(v, depth + 1, scrub_banned_punct=scrub_banned_punct) for v in obj]
     return obj
 
 
@@ -2090,7 +2104,7 @@ class BackboneServer:
             elif not isinstance(self.coupler.macro_state, dict) or not isinstance(self.coupler.macro_state.get("climateEnergy"), dict):
                 ce_payload = {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
             else:
-                ce_payload = _sanitize_json_numbers(dict(self.coupler.macro_state["climateEnergy"]))
+                ce_payload = _sanitize_json_numbers(dict(self.coupler.macro_state["climateEnergy"]), scrub_banned_punct=True)
                 ce_payload["ok"] = True
                 ce_payload["available"] = True
                 ce_payload["estimated"] = True
@@ -2474,7 +2488,7 @@ class BackboneServer:
             ce = await loop.run_in_executor(self.http_pool, self.macro_client.get_climate_energy)
         if not isinstance(ce, dict):
             return 503, {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
-        out = _sanitize_json_numbers(dict(ce))
+        out = _sanitize_json_numbers(dict(ce), scrub_banned_punct=True)
         out["ok"] = True
         out["available"] = True
         out["estimated"] = True

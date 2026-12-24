@@ -10,6 +10,7 @@ import base64
 import hashlib
 import http.server
 import json
+import math
 import os
 import re
 import socket
@@ -2111,8 +2112,12 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             "objective": "climate_energy",
             "weeks": 6,
             "maxCandidates": 5,
-            "packages": ["clean_grid_and_cool_city"],
+            "packageIds": ["clean_grid_and_cool_city"],
             "shocks": [{"kind": "fine_dust", "region": "서울", "severity": 0.75}],
+        }))
+        self.assertIsNotNone(backbone._validate_policy_advise_payload({
+            "objective": "climate_energy",
+            "packageIds": ["bogus_climate_pkg"],
         }))
         bad_obj_err = backbone._validate_policy_advise_payload({"objective": "bogus_climate"})
         self.assertIsNotNone(bad_obj_err)
@@ -2230,19 +2235,31 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
         for ch in ("\u2013", "\u2014", "\u00b7"):
             self.assertNotIn(ch, adv_json)
 
-        # _get_climate_energy_payload and WS {"climate_energy": 1} sanitize NaN/Inf/10**5000
+        # _get_climate_energy_payload and WS {"climate_energy": 1} sanitize NaN/Inf/10**5000, -0.0, and banned punctuation
+        stub.coupler.macro_state["climateEnergy"]["seoul"]["outdoorActivityModifier"] = -0.0
+        stub.coupler.macro_state["climateEnergy"]["grid"]["storageSharePct"] = -0.0
         code, ce_http = asyncio.run(stub._get_climate_energy_payload())
         self.assertEqual(code, 200)
         self.assertIsNone(ce_http["seoul"]["uhiMeanAnomalyC"])
         self.assertIsNone(ce_http["seoul"]["pm25UgM3"])
         self.assertIsNone(ce_http["grid"]["peakLoadGw"])
-        json.dumps(ce_http, allow_nan=False)
+        self.assertEqual(math.copysign(1.0, ce_http["seoul"]["outdoorActivityModifier"]), 1.0)
+        self.assertEqual(math.copysign(1.0, ce_http["grid"]["storageSharePct"]), 1.0)
+        ce_http_wire = json.dumps(ce_http, ensure_ascii=False, allow_nan=False)
+        self.assertNotIn("-0.0", ce_http_wire)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, ce_http_wire)
 
         ws_ce = stub._command({"climate_energy": 1, "rid": 77})
         self.assertEqual(ws_ce["rid"], 77)
         self.assertTrue(ws_ce["climate_energy"]["ok"])
         self.assertIsNone(ws_ce["climate_energy"]["seoul"]["uhiMeanAnomalyC"])
-        json.dumps(ws_ce, allow_nan=False)
+        self.assertEqual(math.copysign(1.0, ws_ce["climate_energy"]["seoul"]["outdoorActivityModifier"]), 1.0)
+        self.assertEqual(math.copysign(1.0, ws_ce["climate_energy"]["grid"]["storageSharePct"]), 1.0)
+        ws_ce_wire = json.dumps(ws_ce, ensure_ascii=False, allow_nan=False)
+        self.assertNotIn("-0.0", ws_ce_wire)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, ws_ce_wire)
 
         # 4. Live loopback without --macro: 503 offline vs 400 invalid
         proc = None

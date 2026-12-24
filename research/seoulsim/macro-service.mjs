@@ -904,6 +904,11 @@ function restoreEconState(B, raw) {
 }
 
 const SEOUL_GU_SET = new Set(SEOUL_GU_NAMES);
+const SEOUL_GU_CODE_SET = new Set([
+  '11110', '11140', '11170', '11200', '11215', '11230', '11260', '11290', '11305', '11320',
+  '11350', '11380', '11410', '11440', '11470', '11500', '11530', '11545', '11560', '11590',
+  '11620', '11650', '11680', '11710', '11740',
+]);
 
 function normalizeShockRegion(region) {
   const trimmed = safeStr(region, 32).trim();
@@ -912,36 +917,53 @@ function normalizeShockRegion(region) {
 
 function extractSeoulGuName(normalizedRegion) {
   if (!normalizedRegion) return '';
-  if (normalizedRegion.startsWith('서울/')) {
-    return normalizedRegion.slice(3).trim();
+  if (
+    normalizedRegion.startsWith('서울/') ||
+    normalizedRegion.startsWith('서울 ') ||
+    normalizedRegion.startsWith('서울특별시/') ||
+    normalizedRegion.startsWith('서울특별시 ')
+  ) {
+    return normalizedRegion.replace(/^서울(?:특별시)?[/\s]+/, '').trim();
   }
   return normalizedRegion;
 }
 
 function isSeoulGuRegion(normalizedRegion) {
   const gu = extractSeoulGuName(normalizedRegion);
-  return Boolean(gu) && SEOUL_GU_SET.has(gu);
+  return Boolean(gu) && (SEOUL_GU_SET.has(gu) || SEOUL_GU_CODE_SET.has(gu));
+}
+
+function isNationalOrSeoulWideRegion(normalizedRegion) {
+  return (
+    normalizedRegion === 'all' ||
+    normalizedRegion === '전국' ||
+    normalizedRegion === 'korea' ||
+    normalizedRegion === '대한민국' ||
+    normalizedRegion === '서울' ||
+    normalizedRegion === '서울특별시' ||
+    normalizedRegion === 'seoul'
+  );
 }
 
 function canonicalShockRegionKey(region) {
   const r = normalizeShockRegion(region);
-  if (r === 'all' || r === '전국') return 'all';
-  if (r === 'seoul' || r === '서울') return '서울';
+  if (r === 'all' || r === '전국' || r === 'korea' || r === '대한민국') return 'all';
+  if (r === 'seoul' || r === '서울' || r === '서울특별시') return '서울';
   if (isSeoulGuRegion(r)) return extractSeoulGuName(r);
   return r;
 }
 
 function shockMatchesSeoul(shock) {
   const r = normalizeShockRegion(shock?.region);
-  return r === 'all' || r === '전국' || r === '서울' || r === 'seoul' || isSeoulGuRegion(r);
+  return isNationalOrSeoulWideRegion(r) || isSeoulGuRegion(r);
 }
 
 function shockMatchesSido(shock, sido) {
   const r = normalizeShockRegion(shock?.region);
-  if (r === 'all' || r === '전국') return true;
+  if (r === 'all' || r === '전국' || r === 'korea' || r === '대한민국') return true;
   const s = safeStr(sido, 32).trim().toLowerCase();
   if (!s) return false;
-  if (s === '서울' && (r === 'seoul' || isSeoulGuRegion(r))) return true;
+  if (s === '서울' && (r === 'seoul' || r === '서울특별시' || isSeoulGuRegion(r))) return true;
   return r === s;
 }
 
@@ -1055,7 +1077,7 @@ export class MacroEngine {
         for (const s of seoulActive) {
           const r = normalizeShockRegion(s.region);
           const guTarget = extractSeoulGuName(r);
-          const matches = r === 'all' || r === '전국' || r === '서울' || r === 'seoul' || guTarget === g.name || guTarget === g.code;
+          const matches = isNationalOrSeoulWideRegion(r) || guTarget === g.name || guTarget === g.code;
           if (!matches) continue;
           if (s.kind === 'transit_strike') tMult += 0.35 * s.severity;
           if (s.kind === 'weather') tMult += 0.12 * s.severity;
@@ -1252,10 +1274,7 @@ export class MacroEngine {
       for (let g = 0; g < G; g++) {
         if (scope === 'city') {
           if (
-            normRegion === 'all' ||
-            normRegion === '전국' ||
-            normRegion === '서울' ||
-            normRegion === 'seoul' ||
+            isNationalOrSeoulWideRegion(normRegion) ||
             B.guNames[g] === guTarget ||
             B.gus[g] === guTarget
           ) {
@@ -2485,7 +2504,7 @@ export class MacroEngine {
         };
         if (s.weather) {
           entry.weather = s.weather;
-          if (s.severity >= weatherSev) {
+          if (shockMatchesSeoul(s) && s.severity >= weatherSev) {
             weather = s.weather;
             weatherSev = s.severity;
           }
@@ -2499,7 +2518,13 @@ export class MacroEngine {
     }
 
     const natInd = econ.indicators(this.natEcon, this.natEconState);
-    const latest = this.news.length ? this.news[this.news.length - 1] : null;
+    let latest = null;
+    for (let i = this.news.length - 1; i >= 0; i--) {
+      const n = this.news[i];
+      if (n && n.scope === 'shock' && n.region && !shockMatchesSeoul({ region: n.region })) continue;
+      latest = n;
+      break;
+    }
     const topNewsKo = latest
       ? latest.headlineKo
       : `전국 소비자물가 ${natInd.cpiYoY.toFixed(1)}%, 실업률 ${natInd.unemployment.toFixed(1)}%, 서울 만족도 ${this.seoulGovEval.city.sat.toFixed(1)}점입니다.`;

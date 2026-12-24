@@ -2208,6 +2208,146 @@ class TestWave2ClimateEnergyAuditAndBridge(unittest.TestCase):
         for ch in ("\u2013", "\u2014", "\u00b7"):
             self.assertNotIn(ch, rep_str)
 
+        # 6. Regression (Finding 6): valid grid must NEVER mask corrupt nation.grid, and valid nation must NEVER mask corrupt national / national.grid
+        rep_bypass_a = auditor.evaluate(
+            base_snap,
+            macro_state={
+                "climateEnergy": {
+                    "guCount": 25,
+                    "sidoCount": 17,
+                    "estimated": True,
+                    "seoul": {
+                        "uhiMeanAnomalyC": 1.6,
+                        "pm25UgM3": 19.0,
+                        "pm25BandKo": "보통",
+                        "pm25BandEn": "moderate",
+                    },
+                    "grid": {
+                        "peakLoadGw": 80.0,
+                        "supplyCapacityGw": 106.0,
+                        "reserveMarginPct": 24.0,
+                        "reserveStatus": "normal",
+                        "renewableSharePct": 11.5,
+                        "carbonIntensityGPerKwh": 410.0,
+                    },
+                    "nation": {
+                        "pm25UgM3": 16.0,
+                        "grid": {
+                            "peakLoadGw": float("nan"),
+                            "reserveMarginPct": -50.0,
+                            "renewableSharePct": 999.0,
+                            "carbonIntensityGPerKwh": float("inf"),
+                        },
+                    },
+                },
+            },
+        )
+        ce_ba = {c["id"]: c for c in rep_bypass_a["checks"] if c["domain"] == "climate_energy"}
+        self.assertEqual(ce_ba["climate_power_grid_reserve"]["status"], "alert")
+        self.assertEqual(ce_ba["climate_energy_transition_and_provenance"]["status"], "alert")
+        json.dumps(rep_bypass_a, allow_nan=False)
+
+        rep_bypass_b = auditor.evaluate(
+            base_snap,
+            macro_state={
+                "climateEnergy": {
+                    "guCount": 25,
+                    "sidoCount": 17,
+                    "estimated": True,
+                    "seoul": {
+                        "uhiMeanAnomalyC": 1.6,
+                        "pm25UgM3": 19.0,
+                        "pm25BandKo": "보통",
+                        "pm25BandEn": "moderate",
+                    },
+                    "grid": {
+                        "peakLoadGw": 80.0,
+                        "supplyCapacityGw": 106.0,
+                        "reserveMarginPct": 24.0,
+                        "reserveStatus": "normal",
+                        "renewableSharePct": 11.5,
+                        "carbonIntensityGPerKwh": 410.0,
+                    },
+                    "nation": {"pm25UgM3": 16.0},
+                    "national": {
+                        "pm25UgM3": float("nan"),
+                        "pm25BandKo": "bogus",
+                        "grid": "corrupt_not_dict",
+                    },
+                },
+            },
+        )
+        ce_bb = {c["id"]: c for c in rep_bypass_b["checks"] if c["domain"] == "climate_energy"}
+        self.assertEqual(ce_bb["climate_pm25_air_quality"]["status"], "alert")
+        self.assertEqual(ce_bb["climate_energy_transition_and_provenance"]["status"], "alert")
+        self.assertIn("invalid_national_grid_container", ce_bb["climate_energy_transition_and_provenance"]["note"])
+        json.dumps(rep_bypass_b, allow_nan=False)
+
+        rep_bypass_c = auditor.evaluate(
+            base_snap,
+            macro_state={
+                "climateEnergy": {
+                    "guCount": 25,
+                    "sidoCount": 17,
+                    "estimated": True,
+                    "grid": {
+                        "peakLoadGw": 80.0,
+                        "supplyCapacityGw": 106.0,
+                        "reserveMarginPct": 24.0,
+                        "reserveStatus": "normal",
+                        "renewableSharePct": 11.5,
+                        "carbonIntensityGPerKwh": 410.0,
+                    },
+                    "national": {
+                        "grid": {
+                            "peakLoadGw": float("inf"),
+                            "carbonIntensityGPerKwh": -99.0,
+                        },
+                    },
+                },
+            },
+        )
+        ce_bc = {c["id"]: c for c in rep_bypass_c["checks"] if c["domain"] == "climate_energy"}
+        self.assertEqual(ce_bc["climate_power_grid_reserve"]["status"], "alert")
+        self.assertEqual(ce_bc["climate_energy_transition_and_provenance"]["status"], "alert")
+
+        # 7. Regression (Finding 7): exact KPX reserveStatus tier contradiction checks
+        for margin, status_label, expect_status, expect_contradiction in (
+            (20.0, "warning", "alert", True),
+            (20.0, "주의", "alert", True),
+            (7.0, "alert", "alert", True),
+            (7.0, "경보", "alert", True),
+            (4.0, "warning", "alert", True),
+            (9.9, "normal", "alert", True),
+            (7.0, "warning", "drift", False),
+            (20.0, "normal", "ok", False),
+        ):
+            rep_rs = auditor.evaluate(
+                base_snap,
+                macro_state={
+                    "climateEnergy": {
+                        "guCount": 25,
+                        "sidoCount": 17,
+                        "estimated": True,
+                        "grid": {
+                            "peakLoadGw": 85.0,
+                            "supplyCapacityGw": 106.0,
+                            "reserveMarginPct": margin,
+                            "reserveStatus": status_label,
+                            "kpxAlertStage": "normal",
+                            "renewableSharePct": 11.5,
+                            "carbonIntensityGPerKwh": 410.0,
+                        },
+                    },
+                },
+            )
+            c_grid = next(c for c in rep_rs["checks"] if c["id"] == "climate_power_grid_reserve")
+            self.assertEqual(c_grid["status"], expect_status, f"margin={margin}, status={status_label}: {c_grid}")
+            if expect_contradiction:
+                self.assertIn("status_contradicts_reserve", c_grid["note"])
+            else:
+                self.assertNotIn("status_contradicts_reserve", c_grid["note"])
+
     def test_climate_energy_bridge_404_world_brief_dust_and_live_backbone_endpoints(self):
         import asyncio
 

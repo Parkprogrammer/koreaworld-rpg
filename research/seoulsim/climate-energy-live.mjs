@@ -360,10 +360,13 @@ function shockMatchesSido(shock, sidoName) {
     const prefix = raw.split('/')[0].trim();
     const suffix = raw.slice(raw.indexOf('/') + 1).trim();
     if (!prefix || !suffix) return false;
-    if (prefix === sidoName || SIDO_EN_TO_SHORT[prefix.toLowerCase()] === sidoName) return true;
-    if (sidoName === '서울' && (prefix === '서울' || prefix === '서울특별시')) {
-      return SEOUL_GU_SET.has(suffix) || SEOUL_GU_CODE_SET.has(suffix);
+    if (sidoName === '서울') {
+      if (prefix === '서울' || prefix === '서울특별시' || SIDO_EN_TO_SHORT[prefix.toLowerCase()] === '서울') {
+        return SEOUL_GU_SET.has(suffix) || SEOUL_GU_CODE_SET.has(suffix);
+      }
+      return false;
     }
+    if (prefix === sidoName || SIDO_EN_TO_SHORT[prefix.toLowerCase()] === sidoName) return true;
     return false;
   }
   if (sidoName === '서울' && (raw === '서울특별시' || SEOUL_GU_SET.has(raw) || SEOUL_GU_CODE_SET.has(raw))) {
@@ -572,8 +575,10 @@ export function loadClimateEnergyData(root = REPO_ROOT) {
 }
 
 function extractPolicyInputs(ctx) {
-  const seoulPol = ctx && typeof ctx.seoulPolicy === 'object' && ctx.seoulPolicy !== null ? ctx.seoulPolicy : null;
-  const nationPol = ctx && typeof ctx.nationPolicy === 'object' && ctx.nationPolicy !== null ? ctx.nationPolicy : null;
+  const rawSeoulPol = ctx && typeof ctx === 'object' ? ctx.seoulPolicy : null;
+  const rawNationPol = ctx && typeof ctx === 'object' ? ctx.nationPolicy : null;
+  const seoulPol = rawSeoulPol && typeof rawSeoulPol === 'object' && !Array.isArray(rawSeoulPol) ? rawSeoulPol : null;
+  const nationPol = rawNationPol && typeof rawNationPol === 'object' && !Array.isArray(rawNationPol) ? rawNationPol : null;
   const seoulShare = sanitizeCleanKeyMap(seoulPol ? seoulPol.share : null, 12);
   const nationShare = sanitizeCleanKeyMap(nationPol ? nationPol.share : null, 16);
 
@@ -768,8 +773,14 @@ export function stepClimateEnergyWeek(state, ctx = {}) {
     }
   }
 
-  state.week = cleanZero(state.week + 1);
-  state.seasonPhaseWeek = cleanZero((state.seasonPhaseWeek + 1) % 52);
+  const curWeek = typeof state.week === 'number' && Number.isFinite(state.week)
+    ? clamp(Math.trunc(state.week), 0, 1_000_000)
+    : 0;
+  const curPhase = typeof state.seasonPhaseWeek === 'number' && Number.isFinite(state.seasonPhaseWeek)
+    ? Math.trunc(state.seasonPhaseWeek)
+    : 48;
+  state.week = cleanZero(Math.min(1_000_000, curWeek + 1));
+  state.seasonPhaseWeek = cleanZero(((((curPhase % 52) + 52) % 52) + 1) % 52);
 
   const seasPm = seasonalPm25Offset(state.seasonPhaseWeek);
   const baseHeat = seasonalHeatBase(state.seasonPhaseWeek);
@@ -1323,6 +1334,14 @@ export function restoreClimateEnergyState(raw, fallbackData = null) {
       coldStressIndex: r2(coldStressIndex),
     });
   }
+
+  // Re-sync Seoul sido[0] from restored 25-gu aggregate so tampered checkpoints cannot desync Seoul vs sido[0]
+  const seoulAgg = aggregateSeoulFromGu(fresh.data, restoredGu);
+  restoredSido[0] = {
+    pm25UgM3: seoulAgg.pm25UgM3,
+    heatStressIndex: seoulAgg.heatStressIndex,
+    coldStressIndex: seoulAgg.coldStressIndex,
+  };
 
   return {
     schema: CLIMATE_ENERGY_SCHEMA,

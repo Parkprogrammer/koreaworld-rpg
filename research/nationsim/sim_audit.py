@@ -2572,15 +2572,23 @@ class RealityAuditor:
             structural_issues.append("invalid_nation_container")
         if national_raw is not None and not isinstance(national_raw, dict):
             structural_issues.append("invalid_national_container")
-        nation_ce = nation_raw if isinstance(nation_raw, dict) else (national_raw if isinstance(national_raw, dict) else {})
+        nation_ce = nation_raw if isinstance(nation_raw, dict) else {}
+        national_ce = national_raw if isinstance(national_raw, dict) else {}
 
         grid_raw = ce.get("grid")
         if grid_raw is not None and not isinstance(grid_raw, dict):
             structural_issues.append("invalid_grid_container")
-        nation_grid_raw = nation_ce.get("grid") if isinstance(nation_ce, dict) else None
+        grid_ce = grid_raw if isinstance(grid_raw, dict) else {}
+
+        nation_grid_raw = nation_ce.get("grid")
         if nation_grid_raw is not None and not isinstance(nation_grid_raw, dict):
             structural_issues.append("invalid_nation_grid_container")
-        grid_ce = grid_raw if isinstance(grid_raw, dict) else (nation_grid_raw if isinstance(nation_grid_raw, dict) else {})
+        nation_grid_ce = nation_grid_raw if isinstance(nation_grid_raw, dict) else {}
+
+        national_grid_raw = national_ce.get("grid")
+        if national_grid_raw is not None and not isinstance(national_grid_raw, dict):
+            structural_issues.append("invalid_national_grid_container")
+        national_grid_ce = national_grid_raw if isinstance(national_grid_raw, dict) else {}
 
         aq_raw = ce.get("airQuality")
         if aq_raw is not None and not isinstance(aq_raw, dict):
@@ -2661,17 +2669,21 @@ class RealityAuditor:
             )
 
         # 2. PM2.5 Air Quality & Korean MOE band consistency
-        pm_vals, pm_bad = _extract_all_metrics((
-            ("seoul", seoul_ce, ("pm25UgM3", "pm25")),
-            ("nation", nation_ce, ("pm25UgM3", "pm25")),
-            ("airQuality", aq_ce, ("pm25UgM3", "pm25")),
-            ("root", ce, ("pm25UgM3", "pm25")),
-        ))
+        pm_containers = (
+            ("seoul", seoul_ce),
+            ("nation", nation_ce),
+            ("national", national_ce),
+            ("airQuality", aq_ce),
+            ("root", ce),
+        )
+        pm_vals, pm_bad = _extract_all_metrics(
+            tuple((lbl, cont, ("pm25UgM3", "pm25")) for lbl, cont in pm_containers)
+        )
         band_ko_keys = ("pm25BandKo", "pm25GradeKo", "pm25Band", "pm25Grade")
         band_en_keys = ("pm25BandEn", "pm25GradeEn")
         pm_band_present = any(
             isinstance(c, dict) and any(k in c for k in (*band_ko_keys, *band_en_keys))
-            for c in (seoul_ce, nation_ce, aq_ce, ce)
+            for _, c in pm_containers
         )
         if pm_vals or pm_bad or pm_band_present:
             pm_status = "ok"
@@ -2688,7 +2700,7 @@ class RealityAuditor:
                     pm_issues.append(f"elevated_or_low:{lbl}={v:.2f}")
             valid_ko_bands = {"좋음", "보통", "나쁨", "매우나쁨"}
             valid_en_bands = {"good", "moderate", "bad", "very_bad"}
-            for c_label, container in (("seoul", seoul_ce), ("nation", nation_ce), ("airQuality", aq_ce), ("root", ce)):
+            for c_label, container in pm_containers:
                 if not isinstance(container, dict):
                     continue
                 c_pm = None
@@ -2745,25 +2757,27 @@ class RealityAuditor:
             )
 
         # 3. National Power-Grid Peak Load & KPX Reserve Margin
-        peak_vals, peak_bad = _extract_all_metrics((
-            ("grid", grid_ce, ("peakLoadGw", "peakDemandGw")),
-            ("nation", nation_ce, ("peakLoadGw", "peakDemandGw")),
-            ("root", ce, ("peakLoadGw", "peakDemandGw")),
-        ))
-        res_vals, res_bad = _extract_all_metrics((
-            ("grid", grid_ce, ("reserveMarginPct",)),
-            ("nation", nation_ce, ("reserveMarginPct",)),
-            ("root", ce, ("reserveMarginPct",)),
-        ))
-        sup_vals, sup_bad = _extract_all_metrics((
-            ("grid", grid_ce, ("supplyCapacityGw",)),
-            ("nation", nation_ce, ("supplyCapacityGw",)),
-            ("root", ce, ("supplyCapacityGw",)),
-        ))
+        grid_containers = (
+            ("grid", grid_ce),
+            ("nation.grid", nation_grid_ce),
+            ("national.grid", national_grid_ce),
+            ("nation", nation_ce),
+            ("national", national_ce),
+            ("root", ce),
+        )
+        peak_vals, peak_bad = _extract_all_metrics(
+            tuple((lbl, cont, ("peakLoadGw", "peakDemandGw")) for lbl, cont in grid_containers)
+        )
+        res_vals, res_bad = _extract_all_metrics(
+            tuple((lbl, cont, ("reserveMarginPct",)) for lbl, cont in grid_containers)
+        )
+        sup_vals, sup_bad = _extract_all_metrics(
+            tuple((lbl, cont, ("supplyCapacityGw",)) for lbl, cont in grid_containers)
+        )
         status_keys = ("reserveStatus", "gridAlertLevel", "alertLevel")
         grid_status_present = any(
             isinstance(c, dict) and any(k in c for k in status_keys)
-            for c in (grid_ce, nation_ce, ce)
+            for _, c in grid_containers
         )
         if peak_vals or peak_bad or res_vals or res_bad or sup_vals or sup_bad or grid_status_present:
             grid_status = "ok"
@@ -2790,7 +2804,7 @@ class RealityAuditor:
                     grid_status = "alert"
                     grid_issues.append(f"supply_oob:{lbl}={v:.2f}")
             valid_res_labels = {"normal", "warning", "alert", "정상", "주의", "경보", "준비", "관심", "경계", "심각"}
-            for c_label, container in (("grid", grid_ce), ("nation", nation_ce), ("root", ce)):
+            for c_label, container in grid_containers:
                 if not isinstance(container, dict):
                     continue
                 c_res = _to_strict_json_float(container.get("reserveMarginPct")) if "reserveMarginPct" in container else None
@@ -2802,12 +2816,25 @@ class RealityAuditor:
                             grid_issues.append(f"invalid_grid_status:{c_label}.{sk}")
                         elif c_res is not None:
                             norm_st = raw_st.strip().lower()
-                            if norm_st in ("normal", "정상") and c_res < REF_KPX_RESERVE_WARNING_PCT:
-                                grid_status = "alert"
-                                grid_issues.append(f"status_contradicts_reserve:{c_label}.{sk}")
-                            elif norm_st in ("alert", "경보") and c_res >= REF_KPX_RESERVE_WARNING_PCT:
-                                grid_status = "alert"
-                                grid_issues.append(f"status_contradicts_reserve:{c_label}.{sk}")
+                            if sk == "reserveStatus":
+                                if norm_st in ("normal", "정상") and c_res < REF_KPX_RESERVE_WARNING_PCT:
+                                    grid_status = "alert"
+                                    grid_issues.append(f"status_contradicts_reserve:{c_label}.{sk}")
+                                elif norm_st in ("warning", "주의") and (
+                                    c_res >= REF_KPX_RESERVE_WARNING_PCT or c_res < REF_KPX_RESERVE_ALERT_PCT
+                                ):
+                                    grid_status = "alert"
+                                    grid_issues.append(f"status_contradicts_reserve:{c_label}.{sk}")
+                                elif norm_st in ("alert", "경보") and c_res >= REF_KPX_RESERVE_ALERT_PCT:
+                                    grid_status = "alert"
+                                    grid_issues.append(f"status_contradicts_reserve:{c_label}.{sk}")
+                            else:
+                                if norm_st in ("normal", "정상") and c_res < REF_KPX_RESERVE_WARNING_PCT:
+                                    grid_status = "alert"
+                                    grid_issues.append(f"status_contradicts_reserve:{c_label}.{sk}")
+                                elif norm_st in ("alert", "경보") and c_res >= REF_KPX_RESERVE_WARNING_PCT:
+                                    grid_status = "alert"
+                                    grid_issues.append(f"status_contradicts_reserve:{c_label}.{sk}")
             primary_res = res_vals[0][1] if res_vals else None
             est_res = round(primary_res, 2) if primary_res is not None else None
             delta_res = round(primary_res - REF_KPX_RESERVE_WARNING_PCT, 2) if primary_res is not None else None
@@ -2858,26 +2885,18 @@ class RealityAuditor:
                 trans_status = "alert"
                 trans_issues.append("sidoCount_ne_17")
 
-        ren_vals, ren_bad = _extract_all_metrics((
-            ("grid", grid_ce, ("renewableSharePct",)),
-            ("nation", nation_ce, ("renewableSharePct",)),
-            ("root", ce, ("renewableSharePct",)),
-        ))
-        sto_vals, sto_bad = _extract_all_metrics((
-            ("grid", grid_ce, ("storageSharePct",)),
-            ("nation", nation_ce, ("storageSharePct",)),
-            ("root", ce, ("storageSharePct",)),
-        ))
-        carb_g_vals, carb_g_bad = _extract_all_metrics((
-            ("grid", grid_ce, ("carbonIntensityGPerKwh",)),
-            ("nation", nation_ce, ("carbonIntensityGPerKwh",)),
-            ("root", ce, ("carbonIntensityGPerKwh",)),
-        ))
-        carb_i_vals, carb_i_bad = _extract_all_metrics((
-            ("grid", grid_ce, ("carbonIntensityIndex",)),
-            ("nation", nation_ce, ("carbonIntensityIndex",)),
-            ("root", ce, ("carbonIntensityIndex",)),
-        ))
+        ren_vals, ren_bad = _extract_all_metrics(
+            tuple((lbl, cont, ("renewableSharePct",)) for lbl, cont in grid_containers)
+        )
+        sto_vals, sto_bad = _extract_all_metrics(
+            tuple((lbl, cont, ("storageSharePct",)) for lbl, cont in grid_containers)
+        )
+        carb_g_vals, carb_g_bad = _extract_all_metrics(
+            tuple((lbl, cont, ("carbonIntensityGPerKwh",)) for lbl, cont in grid_containers)
+        )
+        carb_i_vals, carb_i_bad = _extract_all_metrics(
+            tuple((lbl, cont, ("carbonIntensityIndex",)) for lbl, cont in grid_containers)
+        )
 
         for lbl in (*ren_bad, *sto_bad, *carb_g_bad, *carb_i_bad):
             trans_status = "alert"

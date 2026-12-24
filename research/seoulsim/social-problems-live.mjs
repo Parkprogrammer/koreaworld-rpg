@@ -621,7 +621,23 @@ export function stepSocialProblemsWeek(state, ctx = {}) {
   const pol = extractPolicyDeltas(ctx);
   const sig = extractMicroSignals(ctx);
   const ceHeat = extractClimateHeat(ctx);
-  const shocks = Array.isArray(ctx?.activeShocks) ? ctx.activeShocks : [];
+  // Single-read dense TOCTOU-safe capture of ctx.activeShocks (cap 256, Object.hasOwn)
+  const rawShocks = ctx && typeof ctx === 'object' ? ctx.activeShocks : null;
+  const shocks = [];
+  if (Array.isArray(rawShocks)) {
+    const maxLen = Math.min(rawShocks.length, 256);
+    for (let i = 0; i < maxLen; i++) {
+      if (!Object.hasOwn(rawShocks, i)) continue;
+      const item = rawShocks[i];
+      if (!item || typeof item !== 'object') continue;
+      const rawKind = item.kind;
+      const kind = typeof rawKind === 'string' ? rawKind.trim() : '';
+      const rawRegion = item.region;
+      const region = typeof rawRegion === 'string' ? rawRegion : 'all';
+      const severity = clamp(finiteOr(item.severity, 0.5), 0, 1);
+      shocks.push({ kind, region, severity });
+    }
+  }
 
   const demoTfr = clamp(finiteOr(ctx?.demography?.seoulTfr, 0.58), 0.1, 10);
   const tfrScaleTarget = clamp(demoTfr / 0.58, 0.85, 1.25);
@@ -633,10 +649,10 @@ export function stepSocialProblemsWeek(state, ctx = {}) {
   let maxHeatSev = 0;
   let maxRainSev = 0;
   let maxStrikeSev = 0;
-  for (const s of shocks) {
-    if (!s || typeof s !== 'object') continue;
+  for (let i = 0; i < shocks.length; i++) {
+    const s = shocks[i];
     if (!data.gus.some(g => shockMatchesGu(s, g.name))) continue;
-    const sev = clamp(finiteOr(s.severity, 0.5), 0, 1);
+    const sev = s.severity;
     if (s.kind === 'heatwave' && sev > maxHeatSev) maxHeatSev = sev;
     if (s.kind === 'weather' && sev > maxRainSev) maxRainSev = sev;
     if (s.kind === 'transit_strike' && sev > maxStrikeSev) maxStrikeSev = sev;
@@ -692,9 +708,10 @@ export function stepSocialProblemsWeek(state, ctx = {}) {
     let heatSev = 0;
     let rainSev = 0;
     let strikeSev = 0;
-    for (const s of shocks) {
+    for (let j = 0; j < shocks.length; j++) {
+      const s = shocks[j];
       if (!shockMatchesGu(s, base.name)) continue;
-      const sev = clamp(finiteOr(s.severity, 0.5), 0, 1);
+      const sev = s.severity;
       if (s.kind === 'heatwave' && sev > heatSev) heatSev = sev;
       if (s.kind === 'weather' && sev > rainSev) rainSev = sev;
       if (s.kind === 'transit_strike' && sev > strikeSev) strikeSev = sev;
