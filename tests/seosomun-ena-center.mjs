@@ -13,7 +13,7 @@ const id='seosomun-ena-center';
 const site={
   tile:'-1_0',index:187,center:[-287.72778,397.33334],address:[-288,397],pinName:'ENA Center',
   detail:true,surveyHeight:95.1,floors:20,landing:[-9.91,1.83,95.1],podium:10.6,
-  inward:[.00384963431,.99999259013],porch:[-287.637,388.162,3.66],canopyHeight:5.51,
+  inward:[.00384963431,.99999259013],porch:[-286.529,387.65,3.66],canopyHeight:5.51,
 };
 const read=f=>readFileSync('public/'+f);
 assert.ok(gzipSync(read('models/heroes/'+id+'.glb')).length<196*1024);
@@ -54,6 +54,15 @@ await checkFittedTowers(new Map([[id,site]]),'-1_0',ctx=>{
       close(width,w);
       close(signMount(it),floor===5 ? .06 : .09);
       if(floor===5)assert.ok(hi<point(0,0,9.94).y-.3,label+' lintel');
+      // The ordinary 5 m shop interaction takes priority over a lift.
+      // Measure to the whole approach of all four leaves, including
+      // the outermost edge of the western pair. Blades have no shop E.
+      if(floor<5){
+        const delta=new Vector3(f[0]+f[8]*u-X,0,f[1]+f[9]*u-Z);
+        const across=Math.max(0,Math.abs(delta.dot(side))-2.402);
+        const d=delta.dot(inward),along=Math.max(0,d-.5,-.56-d);
+        assert.ok(Math.hypot(across,along)>5.1,label+' intercepts the door');
+      }
       const x=f[0]+f[8]*u+f[6]*1.27,z=f[1]+f[9]*u+f[7]*1.27,y=heightAt(x,z);
       assert.ok(lo-y>(floor===7?1:1.8) && lo-y<8,label);
       assert.ok(!coll.push({x,z},.34,y+.6),label);

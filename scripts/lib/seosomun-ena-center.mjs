@@ -10,6 +10,9 @@ import {splitPalette} from './split-palette.mjs';
 const pale=0xe0e2de,pearl=0xf0f0ed,slab=0xaab7bc,silver=0xb6c6cd;
 const pewter=0x788991,slate=0x405865,ink=0x192c39,bronze=0xa58460;
 const plinth=11.68,deck=88.65,crown=85.86;
+// Tangent station along the surveyed north edge. All four leaves
+// stay beyond the five-metre interaction range of the nearest shop.
+const entranceAt=29.49;
 const fix=n=>+n.toFixed(3);
 
 // Paint groups of offices rather than a repeated single-room image.
@@ -210,7 +213,7 @@ function shopfronts(k,plan,grade){
     }
     for(let j=0;j<=n;j++){
       const t=j*step;
-      if(i===0 && Math.abs(t-28.27)<3.76)continue;
+      if(i===0 && Math.abs(t-entranceAt)<3.76)continue;
       const solid=(!j || j===n || j%4===0) && length>1.5;
       const d=solid ? .113 : .089;
       const radius=solid?Math.min(step/5,.29):.048;
@@ -227,7 +230,7 @@ function shopfronts(k,plan,grade){
     }
     for(const [a,b] of [[4.21,4.29],[5.48,5.78],[9.94,10.47]]){
       const clear=i===0 && a<9;
-      for(const [l,r] of clear?[[.014,24.62],[31.92,length-.014]]:[[.014,length-.014]]){
+      for(const [l,r] of clear?[[.014,entranceAt-3.65],[entranceAt+3.65,length-.014]]:[[.014,length-.014]]){
         w.surface(l,r,a,b,.068,a>9?pale:slate);
         w.surface(l,r,b-.042,b,.078,silver);
       }
@@ -242,7 +245,7 @@ function shopfronts(k,plan,grade){
 // The north-facing doors stand just east of the last projecting
 // sign. Grade is sampled independently at each glass leaf.
 function entrance(k,w,coll,grade,world){
-  const mid=28.27;
+  const mid=entranceAt;
   const at=(t,d,y=0)=>w.p(mid+t,y,d);
   const face=(a,b,y,Y,d,c)=>w.surface(mid+a,mid+b,y,Y,d,c);
   const cap=(a,b,y,d,D,c)=>w.cap(mid+a,mid+b,y,d,D,c);
