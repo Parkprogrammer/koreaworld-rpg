@@ -9,6 +9,7 @@
 // Usage: node scripts/bake-real-shops.mjs [--check], then node scripts/gen-worker-tables.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import { fitLots } from '../src/station-spans.js';
 import { decodeChunk } from '../src/chunk-decode.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), CHUNKS = path.join(ROOT, 'public/chunks'), OUT = path.join(ROOT, 'data/real-shops.json');
@@ -74,7 +75,15 @@ const landmarks = grid();
 for (const m of models) landmarks.add([m[0], m[1], m[0], m[1]], m[2], m);
 function modelled(key, i, [x0, z0, x1, z1]) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  return !!roofParts[key]?.[i] || landmarks.at(cx, cz).some(([x, z, r]) => Math.hypot(cx - x, cz - z) < r);
+  const part = roofParts[key]?.[i];
+  if (part) {
+    // A fitted tower can replace just the upper floors. The worker
+    // still opens the original shops facing footpaths on its lobby.
+    // Run its fit check on a one-lot copy and keep cached heights intact.
+    const fitted = fitLots([decode(key).buildings[i]], [part])?.[0];
+    return !(fitted?.fitted && fitted.deck != null);
+  }
+  return landmarks.at(cx, cz).some(([x, z, r]) => Math.hypot(cx - x, cz - z) < r);
 }
 
 const table = {};
