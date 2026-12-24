@@ -2,7 +2,7 @@
 // node tests/night-street-light.mjs
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { createStreetGlow, FRONT, STRENGTH, falloff, glowSources, innerCity, lampHeads, lampWhite } from '../public/app-ext/street-glow.js';
+import { ALLEY, createStreetGlow, FRONT, STRENGTH, falloff, glowSources, innerCity, lampHeads, lampWhite, underDeck } from '../public/app-ext/street-glow.js';
 import { DIM, mapLamps } from '../public/props-ext/viaduct-lights.js';
 
 let failed = 0;
@@ -113,6 +113,34 @@ check(heads[0][4] === 1 && heads[1][4] === 0 && heads[2][4] === 0 && heads[0][3]
   check(pts.geometry.drawRange.count === 2 && Math.abs(pts.geometry.attributes.position.getY(0) - 23.7) < 1e-4, 'their points of light sit at the fitting under the deck');
   const code = fs.readFileSync('public/props-ext/viaduct-lights.js', 'utf8');
   check(code.includes('pools.visible = heads.visible && !g.streetlights?.mapped') && !/heads\.visible = pools\.visible/.test(code), 'the additive pools are drawn only where no light map is');
+}
+
+// 9. An alley lamp hangs at half the height of a boulevard mast, so the ground right under it is about as bright as under a mast.
+{
+  const code = fs.readFileSync('src/props/streetlights.js', 'utf8').match(/ALLEY_LAMP = \[([\d.]+), ([\d.]+)\], SHELTER_LAMP = \[([\d.]+), ([\d.]+)\]/).slice(1).map(Number);
+  const alley = { hx: 0, hz: 0, y: 5, h: code[0], dim: code[1] }, shelter = { hx: 40, hz: 0, y: 5, h: code[2], dim: code[3] };
+  const [a, b, c] = glowSources([], [[alley], [shelter], mapLamps([[80, 0, 23.7, 18.6]])]);
+  check(Math.abs(a.k - ALLEY * code[1]) < 1e-9 && a.k > .9 && a.k < 1.1, `under an alley lamp the ground gets ${a.k.toFixed(2)} of what it gets under a mast`);
+  check(Math.abs(b.k - 1.3 * code[3]) < 1e-9 && Math.abs(c.k - 1.3 * DIM) < 1e-9, 'bus shelter and viaduct lamps keep their weight');
+  // The pool is small: 10 m along the alley the lamp gives under a tenth, so the alley is pools of light with dark between.
+  const at = r => a.k * falloff(r, a.h) * Math.max(0, 1 - (r / a.r) ** 2) ** 2;
+  check(at(10) < .1 && at(3) > .5, `3 m from the foot ${at(3).toFixed(2)}, 10 m away ${at(10).toFixed(2)}`);
+  check(a.k / (1 + .3 * a.k) / (1 / 1.3) > .9, 'after the levelling of the shader it stays level with a mast');
+}
+
+// 10. A mast placed under a rail viaduct gives no light to the map: the lamps under the deck light that road.
+{
+  const rail = (x, z, r) => Math.abs(z) < r && x < 100 ? [x, 0, 17.3, 1] : x >= 100 && x < 200 && Math.abs(z) < r ? [x, 0, 40, 1] : null; // rail 12.3 m over the street, then a bridge 35 m up
+  check(underDeck(rail, 10, 3, 5) && !underDeck(rail, 10, 8, 5), 'under the deck within 5 m of the track, not beside it');
+  check(!underDeck(rail, 150, 0, 5), 'a mast has room under a high bridge');
+  check(!underDeck(null, 10, 3, 5) && !underDeck(() => null, 10, 3, 5), 'no viaduct near, or the rail layer not loaded: every mast lights');
+  check(!underDeck((x, z, r) => [x, z, 6, 1], 10, 3, 5), 'track at street level is not a deck');
+  const m = (hx, hz, tee) => ({ x: hx - 2.2, z: hz, hx, hz, y: 5, w: 12, tee });
+  const src = glowSources([m(10, 3), m(10, 9), m(12.2, 0, true), m(150, 0)], [], [], 1, [], [], false, rail);
+  check(src.length === 2 && src[0].z === 9 && src[1].x === 150, 'glowSources leaves out the two masts under the deck');
+  check(lampHeads([m(10, 3)], []).length === 1, 'its lamp head still glows (the mast stands there)');
+  const code = fs.readFileSync('public/app-ext/street-glow.js', 'utf8');
+  check(/glowSources\(lamps, lowLamps, fronts, open, sources, screens, inner, scene\.userData\.railNear\?\.deck\)/.test(code), 'the map asks the rail layer for decks');
 }
 
 console.log(failed ? `night street light: ${failed} failed` : 'night street light: ok');
