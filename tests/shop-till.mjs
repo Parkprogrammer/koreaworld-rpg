@@ -28,7 +28,7 @@ for (const kind of ['conv', 'pharm', 'bakery', 'book', 'flower', 'cafe']) {
   if (kind !== 'cafe') assert.ok(S.length >= 2, `${kind} has shelves to look at (${S.length})`); for (const s of S) assert.ok(!blocked(room, s.x, s.z, .15), kind + ': customers stand on the floor');
 }
 // Anchors a room gives win over the guesses, also a till given at the height of its screen
-{ const room = roomOf('conv'); room.till = { x: -2.2, y: 1.3, z: 3.0, yaw: 0 }; room.shelves = [[0, 1.9, 0]]; const F = tillOf(room); assert.deepEqual(F.screen, [-2.2, 3.0]); assert.equal(F.screenY, 1.3); assert.ok(F.y < 1.12); assert.equal(standsOf(room).length, 1); }
+{ const room = roomOf('conv'); room.till = { x: -2.2, y: 1.3, z: 3.0, yaw: 0 }; room.shelves = [[1.18, 0, Math.PI / 2]]; const F = tillOf(room); assert.deepEqual(F.screen, [-2.2, 3.0]); assert.equal(F.screenY, 1.3); assert.ok(F.y < 1.12); assert.equal(standsOf(room).length, 1); }
 
 // 2. Everything on a shelf or a counter has a shape that fits a hand; every hand entry is a movement and a prop that exist
 for (const [kind, shelves] of Object.entries(J.shelf)) if (Array.isArray(shelves)) for (const [, items] of shelves) for (const [name] of items) { const g = goodOf(name); assert.ok(HELD[g.id], name + ' -> ' + g.id); for (const h of [...handsFor([g], kind), ...handsFor([g, g], kind), ...handsFor([g, g, g], kind), ...handsFor([g], kind, true)]) assert.ok(gesture(h.do) && HELD[h.need], name + ': ' + h.do + ' ' + h.need); }

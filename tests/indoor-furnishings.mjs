@@ -337,7 +337,8 @@ async function shops() {
   assert.equal(clear(),0,'clearing the water should not cast a sunbeam through snow');
   cafe.setStreetHour(13,{wet:0,cloudO:0});
   assert.equal(clear(),1);
-  assert.equal(boundSheet(store),undefined,'stale light in a convenience store');
+  // The convenience store has its own materials: nothing in it may ask for the sheet of a dining room.
+  store.group.traverse(o => assert.ok(!o.isMesh || o.material.onBeforeCompile === THREE.Material.prototype.onBeforeCompile, 'a store surface reads the dining light'));
   const current=sheetReader(rest);
   assert.equal(current(),meal.texture);
   leave(cafe);
