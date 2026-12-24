@@ -33,7 +33,7 @@ w2=t45Sample(wCl.x,wCl.y,wCl.z-83);\
 if(wWs>.5){\
 vec3 bC=vColor.rgb;\
 float wOv=step(5500.,vR01D)*(1.-step(8500.,vR01D)),rb=(bC.r-bC.b)/max(bC.r+bC.g+bC.b,1e-4);\
-wA=wOv>.5?(vR01D<6500.?6:vR01D<7500.?1:4):(rb<-.055?0:rb<.018?5:rb<.048?3:rb<.088?1:rb<.125?2:4);\
+wA=wOv>.5?(vR01D<6500.?6:vR01D<7500.?1:4):(rb<-.055?cladClass(rb):rb<.018?5:rb<.048?3:rb<.088?1:rb<.125?2:4);\
 if(wOv<.5){\
 int rA;\
 vec3 rC=r12Rg(bC,wCl.x,vR01W.y-vR01D,rA);\
@@ -44,7 +44,7 @@ wA=rA;\
 }\
 if(wA==4)wBk=bC=mix(brickTone(bC),bC,wOv*.5);\
 if(wOv<.5&&wBk.r==bC.r&&(wA==1||wA==2||wA==5)){\
-vec4 f=finishOf(bC);\
+vec4 f=rb<-.055?claddingOf(bC):finishOf(bC);\
 wBk=bC=f.rgb;\
 wKind=f.a;\
 }\
@@ -66,8 +66,8 @@ vec4 clad=claddingOf(bC);
 wlC=clad.rgb*mix(1.,1.09,clamp(step(wFu.x,.07)+step(.93,wFu.x),0.,1.))*st;\
 gBs=vec3(.068,.084,.104);\
 skT=vec3(.38,.44,.51);\
-wRg=mix(.74,.42,clad.a);
-wMt=.24*step(.9,clad.a);\
+wBk=clad.rgb;
+wKind=clad.a;
 }\
 else if(wA==1){\
 gMk=step(.21,wFu.x)*step(wFu.x,.79)*step(.23,wFu.y)*step(wFu.y,.8);\
@@ -126,8 +126,23 @@ wRg=.4;\
 wMt=.36;\
 }\
 if(wKind>=0.&&isR<.5){\
-wRg=wKind<.3?.5:wKind<.7?.72:.42;\
-wMt=wKind>.7?.24:.03;\
+wRg=wKind<.3?.5:wKind<.7?.72:wKind<1.5?.42:.84;\
+wMt=wKind>.7&&wKind<1.5?.24:.03;\
+if(wKind>1.1){
+// Perforated sheet: holes on a 4 cm grid whose size drifts along the wall. Concrete: 2 by 1 m form boards with tie holes.
+// Both melt into their mean before they alias. Sizes are estimates.
+float px=max(length(vec2(wqX.x,wqY.x)),length(vec2(wqX.y,wqY.y)));
+if(wKind<1.5){
+vec2 h=wqM*24.;
+h.x+=.5*mod(floor(h.y),2.);
+float s=px*24.,r=.2+.24*S(.25,.75,trN(wqM*.5)),hole=1.-S(r-.6*s,r+.6*s,length(fract(h)-.5));
+wlC*=1.-.8*mix(hole,3.14*r*r,S(.35,.8,s));
+}else if(wKind>1.9){
+vec2 b=wqM*vec2(.5,1.),e=(.5-abs(fract(b)-.5))*vec2(2.,1.);
+float joint=(1.-S(.004,.008+px,min(e.x,e.y)))*min(1.,.012/px),tie=(1.-S(.013,.017+px,length(fract(wqM*2.)-.5)*.5))*min(1.,.0006/(px*px));
+wlC*=(.90+.2*trH(mod(floor(b),vec2(4096.,8192.))))*(1.-.35*joint-.45*tie);
+}
+}
 if(uR01Fac>.5&&wKind<.3){\
 float tq=r02At(wqM*.625,vec2(0.),wqX*.625,wqY*.625,.5);\
 wlC*=.92+.16*tq;\
@@ -474,8 +489,8 @@ eA=eF.a;
 }
 #endif
 diffuseColor.rgb=eC*(.94+.08*pxH(vec2(floor(wU*1.4),wB.x)));
-wRg=wA==3?.84:mix(.74,.42,eA);
-wMt=.24*step(.9,eA);
+wRg=wA==3||eA>1.5?.84:mix(.74,.42,min(eA,1.));
+wMt=eA>1.5?0.:.24*step(.9,eA);
 // The same slabs, tiles or sheets as on the wall below. Reveals, sills and copings are single pieces.
 #ifdef FACADE_RELIEF
 poured=1.;
@@ -847,8 +862,8 @@ if(rPl>.5)id=seed<.52?4.:5.;
 else if(wQb>.5)id=seed<.64?0.:1.;
 else if(wQt>.5)id=wBk.r>wBk.b*1.35?3.:2.; // brown tile is laid like brick, pale tile in squares (estimated)
 else if(poured>.5)id=6.;
-else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>.9?8.:a>.4?4.:3.;}
-else if(wKind>=0.)id=wKind>.7?8.:4.;
+else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>1.5?6.:a>.9?8.:a>.4?4.:3.;}
+else if(wKind>=0.)id=wKind>1.5?6.:wKind>.7?8.:4.;
 else if(wA==6)id=8.;
 else id=seed<.33?9.:(seed<.66?6.:3.);
 float k=id==0.?.53125:id==1.?.71875:id==3.?1.09375:id==4.?.84375:id==5.?1.25:(id==6.||id==7.?.25:1.);
