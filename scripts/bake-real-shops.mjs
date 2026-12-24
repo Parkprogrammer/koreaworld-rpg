@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inside, retainedLobbies } from './lib/shop-lobbies.mjs';
 import { decodeChunk } from '../src/chunk-decode.js';
-import { LANES, laneDistance } from '../public/props-ext/market-lanes.js';
+import { ALLEYS, LANES, laneDistance } from '../public/props-ext/market-lanes.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), CHUNKS = path.join(ROOT, 'public/chunks'), OUT = path.join(ROOT, 'data/real-shops.json');
 const { chunks, origin, roofParts = {} } = JSON.parse(fs.readFileSync(path.join(CHUNKS, 'manifest.json'), 'utf8')), KINDS = { 1: [0, 4], 2: [0, 4], 3: [0, 1, 4], 4: [0, 4], 6: [0, 1] }, cache = new Map();
@@ -109,6 +109,15 @@ function yardWall({ pts: p, h }, listed, lanes, built) {
 }
 // A wall on a market street: its middle is at most 2 m behind the edge of the roof.
 const onMarket = pts => walls(pts).some(([x, z]) => LANES.some(({ w, line }) => laneDistance(x, z, line) < w / 2 + 2));
+// Walls on a covered alley without a stored road: at least 3 m long, both ends beside the alley.
+const alleyWalls = p => {
+  const out = [], by = (x, z) => ALLEYS.some(({ w, line }) => laneDistance(x, z, line) < w / 2 + 2.5);
+  for (let i = 0; i < p.length; i += 2) {
+    const j = (i + 2) % p.length, at = t => [p[i] + (p[j] - p[i]) * t, p[i + 1] + (p[j + 1] - p[i + 1]) * t];
+    if (Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]) >= 3 && [.1, .5, .9].filter(t => by(...at(t))).length > 1) out.push(i / 2);
+  }
+  return out;
+};
 
 const table = {};
 let yards = 0;
@@ -153,13 +162,16 @@ for (const [key, c] of Object.entries(chunks)) {
     const { k } = b;
     if (!KINDS[k]) return;
     total[k] = (total[k] || 0) + 1;
-    const listed = [2, 3, 6].includes(k) && onMarket(b.pts) || holds.has(i) && (!enough[k] || enough[k]({ n: holds.get(i), box: boxes[i], pts: b.pts, roads }));
-    if (!listed && k !== 3 || modelled(key, i, boxes[i])) return;
+    const alley = [2, 3, 6].includes(k) ? alleyWalls(b.pts) : [];
+    const listed = [2, 3, 6].includes(k) && onMarket(b.pts) || alley.length > 0 || holds.has(i) && (!enough[k] || enough[k]({ n: holds.get(i), box: boxes[i], pts: b.pts, roads }));
+    // The model of the covered alley holds its roof and stalls, not the houses beside it.
+    if (!listed && k !== 3 || (alley.length ? roofParts[key]?.[i] && !lobbies.has(key, i) : modelled(key, i, boxes[i]))) return;
     const wall = listed || k === 3 ? yardWall(b, listed, lanes, built) : -1;
     if (!listed && wall < 0) return;
     row.push(i - last); last = i;
     if (listed) found[k] = (found[k] || 0) + 1;
-    if (wall >= 0) { row.push(~wall); yards++; }
+    for (const w of new Set([...alley, ...wall >= 0 ? [wall] : []])) row.push(~w);
+    if (wall >= 0) yards++;
   });
   table[key] = row;
 }

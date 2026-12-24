@@ -11,6 +11,12 @@ export const LANES = [
   { id: 'tongin', w: 5.6, eave: 5.2, line: [[-630, -1587], [-682.3, -1575.8], [-703.4, -1573.4], [-757.2, -1565.9], [-772.1, -1574.7], [-794.4, -1575.7], [-817.6, -1576.8]] },
   { id: 'yeongcheon', w: 7.6, eave: 5.6, line: [[-1505, -477], [-1478.1, -452.5], [-1439.4, -417.3], [-1410.2, -389.9], [-1402.9, -385], [-1380.6, -361], [-1367.1, -353.9]] },
 ];
+// The two covered alleys of Gwangjang market. Their roof and stalls belong to the street model (gwangjang-street.glb), and no road is stored
+//   there, so scripts/bake-real-shops.mjs names every wall along them that opens as a shop. Lines: Overture, as ARCADES in src/districts.js. That the shops stand wall to wall is an estimate (추정).
+export const ALLEYS = [
+  { id: 'gwangjang', w: 8, line: [[1755.9, -358.4], [1765.5, -360.6], [1786.7, -363.7], [1803.7, -366.1], [1837.5, -371.5], [1854.8, -374.1], [1868.2, -374.8], [1881.5, -375.3], [1930.3, -376.7], [1941.9, -377.2], [1965.7, -378.6], [1986, -380.2], [2017, -385.2], [2033.1, -387.9], [2049.9, -390.7]] },
+  { id: 'gwangjang-east', w: 8, line: [[2076.9, -355.6], [2067.7, -367.6], [2058, -380.1], [2049.9, -390.7], [2038.4, -404.5], [2027, -418.2], [2012.7, -435.3], [1982, -472], [1976.2, -480.6]] },
+];
 // Distance from a point to the middle of a lane, Infinity beyond its two ends.
 export function laneDistance(x, z, line) {
   let best = Infinity;
