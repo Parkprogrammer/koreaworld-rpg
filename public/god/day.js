@@ -25,6 +25,10 @@ const sitOf = n => { try { return PY?.state(n)?.t?.sit || ''; } catch { return '
 const mine = u => G()?.npc?.life?.n?.uuid === u;
 const names = p => ({ n: p.n, f: p.f || '친구', l: p.l?.[2] || '동네 공원' });
 const xz = q => { const O = G()?.manifest?.origin; return q && O ? { x: (q[1] - O.lon) * O.kx, z: -(q[0] - O.lat) * O.kz } : null; };
+const place = (x, c) => xz(x.p[c.to] || x.p.h || x.p.l || x.p.w), FAR = 3000;
+/** 만나서 할 일이지만 만날 수 없다: 지금 그 사람으로 살거나, 자리가 없거나, 너무 멀다. 이때는 am 대로 혼자 해도 된다 */
+const solo = (u, x, c) => { if (!c?.w || !(c.fx || c.v)) return false; if (mine(u)) return true; const q = place(x, c), P = G().st.pos; return !q || Math.hypot(q.x - P.x, q.z - P.z) > FAR; };
+const as = (u, x) => mine(u) || solo(u, x, !x.end && J.k[x.k]?.s[x.i]);
 const quiet = () => !D.hidden && !D.querySelector('#koop-bd, #koop-me.on, #god-dn, #god-wake, #ui-coach.open, #god-vg, #ui-menu.open, #ph.on, body.map-open, body.photo-mode, body.ui-modal');
 
 export async function boot() {
@@ -39,7 +43,7 @@ export async function boot() {
   const leave = () => { if (!pend && D.hidden) stamp(1); };
   D.addEventListener('visibilitychange', leave); addEventListener('pagehide', () => { if (!pend) stamp(1); });
   D.addEventListener('click', onRow);
-  window.__koopDay = { tick, html, arrive, hook, here };
+  window.__koopDay = { tick, html, arrive, hook, here, shop };
   if (!pend) stamp(1);
 }
 function stamp(f) { const t = Date.now(); if (f || t - wlT > 6e4) { wlT = t; s0().wl = t; god().sv(); } }
@@ -88,10 +92,10 @@ function tick() {
   const s = s0(), me = !g.traffic?.riding && g.st.mode === 'walk';
   for (const [u, x] of Object.entries(s.st || {})) {
     const c = x.i >= 0 && !x.end && !x.ok && J.k[x.k].s[x.i]; if (!c) continue;
-    if (c.k === 'earn') { const w = g.quests?.state?.won ?? g.quests?.stats?.()?.won; if (w == null) continue; if (x.w0 == null || w < x.w0) x.w0 = w; else if (w - x.w0 >= c.v) did(u); continue; }
-    if (c.k === 'act') continue;
+    const alone = solo(u, x, c); if (c.v && (c.k === 'earn' || alone)) { const w = g.quests?.state?.won ?? g.quests?.stats?.()?.won; if (w == null) continue; if (x.w0 == null || w < x.w0) x.w0 = w; else if (w - x.w0 >= c.v) did(u); continue; }
+    if (c.k === 'act' || alone || c.w === 'fetch') continue; // 사다 주는 일은 근처를 걷는 것으로 끝나지 않는다
     if (g.street?.now?.tale === u) { x.lp = 0; continue; } // 그 사람을 직접 만나는 중 (street/encounters.js)
-    const q = xz(x.p[c.to]); if (!q) continue;
+    const q = place(x, c); if (!q) continue;
     const d = Math.hypot(q.x - P.x, q.z - P.z);
     if (d > 90) { x.far = 1; x.lp = 0; continue; } // 원래 그 자리에 있던 사람은 조금 걸어야 한다
     if (d > 45 || !me) { x.lp = 0; continue; }
@@ -111,8 +115,8 @@ function here(px, pz) {
   for (const [u, x] of Object.entries(s0().st || {})) {
     if (mine(u) || x.i < 0 || x.ok) continue; const K = J.k[x.k], n = who(u), w = names(x.p); if (!K || !n) continue;
     if (x.end) { if (!x.m) return { u, n, end: x.end, s1: fill(K.m[x.end - 1], w), did() { x.m = 1; god().sv(); } }; continue; }
-    const c = K.s[x.i], q = c.w && xz(x.p[c.to]); if (!q || Math.hypot(q.x - px, q.z - pz) > 55) continue;
-    return { u, n, q, w: c.w, s: c.s, s1: fill(c.s1, w), s2: fill(c.s2, w), did: () => did(u) };
+    const c = K.s[x.i], q = c.w && !solo(u, x, c) && place(x, c); if (!q || Math.hypot(q.x - px, q.z - pz) > 55) continue;
+    return { u, n, q, w: c.w, s: c.s, x: c.x, fx: c.fx, p: w, got: () => x.got === x.i + 1, s1: fill(c.s1, w), s2: fill(c.s2, w), did: () => did(u) };
   }
   return null;
 }
@@ -122,7 +126,7 @@ function arrive(x, z) { return land && Math.hypot(land[0] - x, land[1] - z) < 30
 
 const onAct = e => {
   const f = e.detail?.fx; if (!f || e.detail.slot || e.detail.received) return; // slot: 깃든 몸이 일과로 저절로 한 일은 세지 않는다
-  for (const [u, x] of Object.entries(s0().st || {})) { const c = x.i >= 0 && !x.end && !x.ok && J.k[x.k].s[x.i]; if (c?.k === 'act' && c.fx.includes(f)) { did(u); break; } }
+  for (const [u, x] of Object.entries(s0().st || {})) { const c = x.i >= 0 && !x.end && !x.ok && J.k[x.k].s[x.i]; if (!c?.fx?.includes(f)) continue; if (c.k === 'act' || solo(u, x, c)) { did(u); break; } if (c.w === 'fetch') { x.got = x.i + 1; god().sv(); break; } }
 };
 function did(u) {
   css();
@@ -175,7 +179,7 @@ function html(d, set) {
   if (day0 !== kday()) sync();
   const dy = kday(), rows = [], it = items(), n = it.filter(Boolean).length;
   for (const [u, x] of Object.entries(s0().st || {})) {
-    const v = S.view(x, J, mine(u)), w = names(x.p); if (!v) continue;
+    const v = S.view(x, J, as(u, x)), w = names(x.p); if (!v) continue;
     if (v.wait) rows.push(`<p class="dt-next" translate="no">${v.i} <b>${esc(fill(T.wait, { ...w, k: v.title }))}</b> ${esc(fill(v.t, w))}</p>`);
     else if (v.end) rows.push(`<p class="dt-next" translate="no">${v.i} <b>${esc(fill(T.end, { ...w, k: v.title }))}</b> ${esc(fill(v.t, w))}</p>`);
     else rows.push(row(`data-day="${esc(u)}"${v.done ? ' disabled' : ''}`, v.i, v.done ? fill(v.r, w) : fill(v.a, w), v.done ? esc(fill(v.hook, w)) : `${esc(fill(T.step, { ...w, k: v.title, i: v.at, m: v.of }))}<br>${esc(fill(v.t, w))}<br><u>+${J.xp} XP, ${esc(won(J.won))}</u>`, '›', v.done));
@@ -220,8 +224,8 @@ function onRow(e) {
 async function go(u) {
   const g = G(), x = s0().st?.[u], c = x && x.i >= 0 && !x.end && J.k[x.k].s[x.i], P = g.st.pos; if (!c) return;
   const ph = await g.phone?.().catch(() => null), nav = (name, x, z) => Math.hypot(x - P.x, z - P.z) > 3000 && g.ui?.preview ? g.ui.preview({ x, z, label: name }, () => {}) : ph?.setNav({ name, x, z, route: true });
-  if (c.k === 'meet' || c.k === 'stay') { const q = xz(x.p[c.to]); return q && nav(x.p[c.to][2] || x.p.n, q.x, q.z); }
-  if (c.k === 'earn') { if (ph && !ph.open) ph.toggle(); return ph?.go('job'); }
+  if ((c.k === 'meet' || c.k === 'stay') && !solo(u, x, c)) { const q = place(x, c); return q && nav((x.p[c.to] || x.p.h || x.p.l || x.p.w)[2] || x.p.n, q.x, q.z); }
+  if (c.v) { if (ph && !ph.open) ph.toggle(); return ph?.go('job'); }
   if (c.fx.includes('flash')) return g.ui?.photo?.(1);
   if (c.fx.includes('talk')) {
     const a = (g.npc.active || []).filter(a => a.npc && a.npc.uuid !== g.npc.life?.n?.uuid && Math.hypot(a.x - P.x, a.z - P.z) < 600).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
@@ -257,7 +261,7 @@ async function welcome() {
   const st = Object.entries(s.st || {}), act = st.find(([u, x]) => x.end && news.some(c => c.u === u)) || st.find(([, x]) => x.i >= 0 && !x.end && !x.ok);
   let gift = null, thx = '';
   if (pend === 2 && act) {
-    const [u, x] = act, v = S.view(x, J, mine(u)), w = names(x.p);
+    const [u, x] = act, v = S.view(x, J, as(u, x)), w = names(x.p);
     h.push(`<div class="k" translate="no">${v.i} ${esc(fill(v.end ? T.end : T.step, { ...w, k: v.title, i: v.at, m: v.of }))}</div>`);
     if (v.end) { h.push(esc1('t', fill(v.t, w))); h.push(`<div class="dw">${esc(v.gift[1] ? fill(T.gift, { w: v.gift[1].toLocaleString(), x: v.gift[0] }) : `+${v.gift[0]} XP`)}</div>`); }
     else { h.push(esc1('t', [v.was && fill(v.was, w), fill(v.t, w)].filter(Boolean).join(' '))); if (!x.i && !mine(u) && !s.b?.[u]) h.push(esc1('dh', L(T.who))); ch.push({ t: fill(v.a, w), go: () => go(u) }); }
@@ -265,7 +269,7 @@ async function welcome() {
     const f = friend(n), v = { n: n.displayName, f, l: n.anchors?.leisure?.label || '' };
     const q = pend === 2 ? A.night(n, { sit: sitOf(n), f }) : A.since(n, (new Date(Date.now() + 9 * 36e5).getUTCHours() + new Date().getUTCMinutes() / 60));
     h.push(`<div class="k" translate="no">${esc(fill(pend === 2 ? A.T.night : A.T.since, v))}</div>`, esc1('t', fill(A.T[q.k], { ...v, ...q.v }) + (q.bed ? ' ' + L(A.BED[q.bed]) : '')));
-    if (act) { const [u, x] = act, v = S.view(x, J, mine(u)), w = names(x.p); h.push(esc1('dh', `${v.i} ${fill(v.t, w)}`)); ch.push({ t: fill(v.a, w), go: () => go(u) }); }
+    if (act) { const [u, x] = act, v = S.view(x, J, as(u, x)), w = names(x.p); h.push(esc1('dh', `${v.i} ${fill(v.t, w)}`)); ch.push({ t: fill(v.a, w), go: () => go(u) }); }
   } else {
     h.push(`<div class="k">${esc(L(A.T.me))}</div>`); const at = window.__god?.at; if (at) h.push(esc1('t', fill(A.T.place, { p: at })));
   }

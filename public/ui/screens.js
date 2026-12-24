@@ -22,6 +22,7 @@ const fillHere = () => {
   for (const e of document.querySelectorAll('.world-head .wh-here')) if (e.textContent !== t) e.textContent = t;
 };
 
+const watched = new WeakSet();
 export function screens(game, ic) {
   function header(shell, index) {
     if (shell.querySelector('.world-head')) return;
@@ -36,7 +37,10 @@ export function screens(game, ic) {
     head.firstElementChild.after(here);
     const box = shell.closest('dialog,[id]') || shell;
     queueMicrotask(fillHere);
-    new MutationObserver(fillHere).observe(box, { attributes: true, attributeFilter: ['open', 'class', 'hidden', 'style'] });
+    if (!watched.has(box)) { // the life window builds a new head on every redraw: one watcher per window is enough
+      watched.add(box);
+      new MutationObserver(fillHere).observe(box, { attributes: true, attributeFilter: ['open', 'class', 'hidden', 'style'] });
+    }
     titles.forEach((title,i) => {
       const b = button(rail, '', e => {
         e.stopPropagation();
