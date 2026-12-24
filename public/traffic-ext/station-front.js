@@ -70,14 +70,15 @@ export function createStationFronts({ THREE, scene, coll, ground, night }, { bas
   const wall = (x, z) => { probe.x = x; probe.z = z; if (!coll.hits(probe, .05, null)) return null; return coll.push(probe, .05)?.b?.pts || null; };
   function sign(name) {
     const make = lit => {
-      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 146; const g = cv.getContext('2d');
-      g.fillStyle = lit ? '#000' : '#fff'; g.fillRect(0, 0, 1024, 146); // 맨 아랫줄은 간판이 아닌 면이 읽는 흰 칸
-      g.fillStyle = lit ? '#1a1a1a' : '#f4f3ee'; g.fillRect(0, 0, 1024, 128);
+      const cv = document.createElement('canvas'); cv.width = 768; cv.height = 110; const g = cv.getContext('2d'); g.scale(.75, .75);
+      g.fillStyle = lit ? '#000' : '#fff'; g.fillRect(0, 0, 1024, 147); // 맨 아랫줄은 간판이 아닌 면이 읽는 흰 칸
+      g.fillStyle = lit ? '#b9b2a2' : '#f4f3ee'; g.fillRect(0, 0, 1024, 128);
       const m = /^(.*?)(119)(.*)$/.exec(name), parts = m ? [[m[1], '#22252b'], [m[2], '#d2261c'], [m[3], '#22252b']] : [[name, '#22252b']];
       let size = 92; const wide = () => { g.font = `800 ${size}px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; return parts.reduce((a, [s]) => a + g.measureText(s).width, 0); };
       while (wide() > 960 && size > 40) size -= 4;
       let x = 512 - wide() / 2; g.textBaseline = 'middle';
-      for (const [s, col] of parts) { g.fillStyle = lit && col === '#22252b' ? '#fff3dc' : col; g.fillText(s, x, 68); x += g.measureText(s).width; }
+      for (const [s, col] of parts) { g.fillStyle = lit && col === '#22252b' ? '#000' : col; // 밤에는 판이 안에서 빛나고 글자는 어둡게 남는다
+        g.fillText(s, x, 68); x += g.measureText(s).width; }
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
     };
     return [make(false), make(true)];

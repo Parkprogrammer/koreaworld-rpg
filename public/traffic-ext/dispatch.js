@@ -443,7 +443,7 @@ export function createDispatch(c) {
   function yardStep(ag, m, dt) {
     const Y = ag.yard, rest = Y.L - Y.s, G = Y.gate; let hold = false;
     if (G) { G.want = clock + 1.5; hold = G.open < .92 && (Y.dir > 0 ? Y.s < .5 : rest < ag.len + 5); } // 셔터가 다 올라갈 때까지 기다린다
-    if (!hold && Y.wait < 8 && crossing(ag, Y)) { Y.wait += dt; hold = true; }
+    Y.shut = !hold && Y.wait < 40 && crossing(ag, Y); if (Y.shut) { Y.wait += dt; hold = true; }
     Y.v = hold ? 0 : min(Y.dir > 0 ? 6 : max(1, min(3.5, rest * .8)), Y.v + dt * 2.2); Y.s = min(Y.L, Y.s + Y.v * dt);
     // 차체 앞뒤 축 두 점을 잇는 쪽을 보게 해서 꺾을 때 차가 미끄러지지 않는다
     const p = onPath(Y, Y.s), q = onPath(Y, min(Y.L, Y.s + 1.5)), r = onPath(Y, max(0, Y.s - 1.5)), dx = q[0] - r[0] || p[2], dz = q[1] - r[1] || p[3], L = hypot(dx, dz) || 1;
@@ -525,7 +525,7 @@ export function createDispatch(c) {
   function frame(dt, now, px, pz, addOb) {
     clock = now; F?.frame(dt, now, px, pz); priority(dt);
     for (const h of [...homes]) returning(h, dt);
-    for (const a of agents) if (a.yard) { const Y = a.yard; if (!a.active) { a.yard = null; continue; } if (Y.gate && Y.gate.open < .5) continue; for (const k of [0, 6, 12, 18]) { if (Y.s + k > Y.L) break; const p = onPath(Y, Y.s + k); if (!Y.gate || (p[0] - Y.gate.x) * Y.gate.nx + (p[1] - Y.gate.z) * Y.gate.nz > 5) addOb?.(p[0], a.motion[5], p[1], 1.4, 1, Y); } } // 지나던 차들이 멈춰 준다
+    for (const a of agents) if (a.yard) { const Y = a.yard; if (!a.active) { a.yard = null; continue; } if (Y.shut || Y.gate && Y.gate.open < .5) continue; /* 앞을 막은 차는 먼저 지나가게 둔다 */ for (const k of [0, 6, 12, 18]) { if (Y.s + k > Y.L) break; const p = onPath(Y, Y.s + k); if (!Y.gate || (p[0] - Y.gate.x) * Y.gate.nx + (p[1] - Y.gate.z) * Y.gate.nz > 5) addOb?.(p[0], a.motion[5], p[1], 1.4, 1, Y); } } // 지나던 차들이 멈춰 준다
     for (const run of [...runs]) {
       const { ag } = run, m = ag.motion;
       run.t += dt;
