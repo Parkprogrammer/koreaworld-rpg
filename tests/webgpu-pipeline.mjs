@@ -303,6 +303,34 @@ try {
       await small.close();
       console.log(`[PASS] ${mode}: textures stay sharp in a small world (${whole.toFixed(0)}, ${less.toFixed(0)}), a small moving lamp keeps its light (${rest}, ${moving}, else ${silent})`);
     }
+    if (!part || part === 'first') {
+      // The game's own renderer. A material that changes behind a stand-in, and 200 new objects at once.
+      const own = await browser.newPage(); own.on('pageerror', e => console.log('PE', e.message));
+      await own.goto(`http://127.0.0.1:${server.address().port}/tests/webgpu/pipeline.html?touch=0&tier=medium&gpu=${mode === 'webgl2' ? 'gl' : 'target'}`); await own.waitForFunction('window.ready');
+      const { webgpu, out, crowds, errors, failed } = await own.evaluate(() => window.behind());
+      assert.equal(webgpu, mode === 'webgpu'); assert.deepEqual([errors, failed], [[], false], mode + ': the renderer of the game');
+      for (const [way, { first, waited, blinks, pipelines, shaders, colour }] of Object.entries(out)) {
+        assert.equal(blinks, 0, `${mode}, ${way}: gone for ${blinks} pictures while its material changed`);
+        assert.ok(colour[0] > 3 * colour[2], `${mode}, ${way}: the change does not show, ${colour}`);
+        if (webgpu) assert.equal(first, 0, `${mode}, ${way}: ${first} pipelines built inside a picture for a new object`);
+        if (way === 'no stand-in') { assert.ok(shaders > 0, `${mode}: the test changed nothing`); continue; }
+        assert.ok(waited > 0, `${mode}, ${way}: the stand-in was ready before it was built`);
+        assert.deepEqual([pipelines, shaders], [0, 0], `${mode}, ${way}: built inside the picture, behind a stand-in`);
+      }
+      const one = 132 << 10; // a box and its picture
+      for (const [i, [most, objects]] of [[8 << 20, Infinity], [1 << 20, Infinity], [Infinity, 2]].entries()) {
+        const { each, seen } = crowds[i], top = k => Math.max(...each.map(e => e[k]));
+        if (i < 2) assert.equal(seen, 200, `${mode}: ${seen} of 200 new objects came`);
+        assert.ok(top('bytes') <= most + one && top('sent') * (128 << 10) <= most + one, `${mode}: ${top('bytes')} bytes for new objects in one picture`);
+        assert.ok(top('objects') <= objects, `${mode}: ${top('objects')} new objects in a picture without time`);
+        // Whatever the time, something comes in every picture until all are here.
+        const from = each.findIndex(e => e.sent), to = each.findLastIndex(e => e.sent);
+        assert.ok(each.slice(from, to).every(e => e.sent > 0), `${mode}: a picture without any new object, ${each.map(e => e.sent)}`);
+        assert.deepEqual([top('gone'), webgpu ? top('pipelines') : 0], [0, 0], `${mode}: new objects went away again or were built inside a picture`);
+      }
+      await own.close();
+      console.log(`[PASS] ${mode}: materials change behind a stand-in, 200 new objects took ${crowds.map(c => c.each.filter(e => e.sent).length)} pictures, at most ${crowds.map(c => Math.max(...c.each.map(e => e.sent)))} in one`);
+    }
     if (part && part !== 'top') continue;
     // What players get today: contact shadows, but no mirror and none of its work.
     const plain = await browser.newPage();
