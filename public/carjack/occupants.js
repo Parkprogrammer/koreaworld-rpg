@@ -345,7 +345,9 @@ function* openWalls(THREE, list, rels, glass, parts) {
     if (!to) { to = new THREE.BufferGeometry(); to.boundingSphere = g.boundingSphere; to.boundingBox = g.boundingBox; parts.set(m, { to, own: false }); }
     const size = P.count, more = bits.length;
     for (const k in g.attributes) {
-      const A = g.attributes[k], z = A.itemSize; if (!more) { to.setAttribute(k, A); continue; }
+      const A = g.attributes[k], z = A.itemSize;
+      // Values of the whole car (aSig: siren, brake lamps, wheel turn) stay the same array, a copy would freeze them
+      if (!more || A.isInstancedBufferAttribute) { to.setAttribute(k, A); continue; }
       const out = new A.array.constructor((size + more) * z); out.set(A.array.subarray(0, size * z));
       // 재질 번호(aCoat)는 섞지 않는다
       for (let i = 0; i < more; i++) { const [c, w] = bits[i]; for (let j = 0; j < z; j++) out[(size + i) * z + j] = k === 'aCoat' ? A.array[c[0] * z + j] : A.array[c[0] * z + j] * w[0] + A.array[c[1] * z + j] * w[1] + A.array[c[2] * z + j] * w[2]; }
