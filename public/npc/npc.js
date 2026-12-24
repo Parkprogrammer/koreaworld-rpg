@@ -41,7 +41,7 @@ import { lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
 import { attachRoutine, dayKey, planForDay, startDay } from './work-day.js';
 import { sunPhase } from '../lib/sun-times.js';
-import { wanted as newPeople, onGiveUp, giveUp } from '../people/switch.js';
+import { wanted as newPeople, onGiveUp, giveUp, trouble, reason as peopleAway } from '../people/switch.js';
 export { lookFor };
 
 const { min, max, sin, cos, atan2, abs, round, floor, sqrt } = Math;
@@ -2149,7 +2149,7 @@ export function createNpcManager(
         northClothes = clothes;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), work = ids.map((id, k) => /worker/.test(id) ? k : -1).filter(k => k >= 0), office = ids.map((id, k) => /office/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
         const G = clothes ? clothes.tailor(THREE, ambG, ids) : ambG;
-        amb = m.createAmbientCrowd({ THREE, scene, G, kinds: ambKinds, fabric: clothes?.fabric, mat: cMat, people: newPeople(), max: 600, tail: 800, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
+        amb = m.createAmbientCrowd({ THREE, scene, G, kinds: ambKinds, fabric: clothes?.fabric, mat: cMat, people: newPeople(), away: () => newPeople() && peopleAway(), lost: () => !newPeople(), trouble, max: 600, tail: 800, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
           dress: clothes?.dressWalker,
           look: (id, sd, hM, garment) => {
             if (streetLook) return streetLook.look(id, sd, garment);
@@ -2385,11 +2385,11 @@ export function createNpcManager(
     },
     red: (mx, mz, dx, dz) => !!pedGo && !pedGo(mx, mz, dx, dz, 0, 0),
   };
-  // 실사풍 인물(public/people/street.js)을 쓸지는 people/switch.js 한 줄이 정한다. 쓰다가 문제가 생기면 지금 인물로 돌아온다
-  const keepPeople = onGiveUp(() => { const old = nearAv; nearAv = nearP = null; old?.dispose(); });
+  // 실사풍 인물(public/people/street.js)을 쓸지는 people/switch.js 한 줄이 정한다. 쓰다가 문제가 생기면 모두 치우고 잠시 뒤 다시 불러온다
+  const keepPeople = onGiveUp(() => { const old = nearAv; nearAv = nearP = null; old?.dispose(); amb?.reopen(); });
   function loadNear(low) {
-    const fresh = newPeople();
-    nearP = import(fresh ? '../people/street.js' : './npc-avatars.js').then(m => { if (!disposed && fresh === newPeople()) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera, ground: (x, z, y) => { const s = swA(x, z, 2); return abs(s - y) < .5 ? s : coll.surfaceAt?.(x, z, y, .5) ?? y; }, foot: groundNear }); }).catch(e => { if (fresh) giveUp('street', e); });
+    const fresh = newPeople(); if (fresh && peopleAway()) return;
+    nearP = import(fresh ? '../people/street.js' : './npc-avatars.js').then(m => { if (fresh && peopleAway()) nearP = null; else if (!disposed && fresh === newPeople()) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera, ground: (x, z, y) => { const s = swA(x, z, 2); return abs(s - y) < .5 ? s : coll.surfaceAt?.(x, z, y, .5) ?? y; }, foot: groundNear }); }).catch(e => { if (fresh) giveUp('street', e); });
   }
   const indoor = [];
   // 실내와 거리에서 근접 한도와 캐시를 공유한다. 외출하는 가족만 거리 시민과 함께 고른다.

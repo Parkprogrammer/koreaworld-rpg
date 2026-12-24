@@ -1411,7 +1411,7 @@ export function createAmbientCrowd(o) {
     import('../people/walkers.js').then(m => m.createWalkers({ archs: kinds.map((k, i) => k || { id: 'none' + i }),
       dress: o.dress, look: (id, sd, garment) => look(id, sd, 1.68, garment) }))
       .then(w => { if (closed) w.dispose(); else { W = w; sim.clear(); } })
-      .catch(e => { console.warn('[amb] people', e); if (!closed) { figures(); failed = true; sim.clear(); } });
+      .catch(e => { if (closed) return; o.trouble?.('walkers', e); if (!o.trouble || o.lost()) { figures(); failed = true; sim.clear(); } else waiting = true; });
   }
   // The umbrella over a walker, its handle in the hand at H: upright, leaning back so that the crown is over the head.
   function canopy(H, X, Z, YW, sd, sh, sgn) {
@@ -1446,7 +1446,7 @@ export function createAmbientCrowd(o) {
   }
   function frame(dt, E, camera) {
     if (!N || !camera) return; // 카메라 없이 도는 시험(perf-guard-regional)과 시작 전 프레임
-    if (waiting) openPeople();
+    if (waiting && !o.away?.()) openPeople();
     if (!E.nets?.length || o.people && !W && !failed) return hide(); // nobody rather than the figures of before while the files load
     obFrame++;
     const t0 = performance.now();
@@ -1585,6 +1585,8 @@ export function createAmbientCrowd(o) {
   }
   return {
     sim, frame, hide, dispose, get people() { return W; },
+    // everybody was put away (people/switch.js): the walkers go too, and are made again as soon as they may
+    reopen() { if (o.people && N && !closed && !failed) { hide(); W?.dispose(); W = null; waiting = true; } },
     // Some northern plazas supply their own paths without a road tile.
     prepareNets(nets, north, x, z) {
       north?.addPromenades?.(nets, x, z);

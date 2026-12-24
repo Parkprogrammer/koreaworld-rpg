@@ -1,4 +1,4 @@
-// The way between the earlier and the realistic people (public/people/switch.js): one line turns it, any failure turns it back.
+// The way between the earlier and the realistic people (public/people/switch.js): one line turns it, and after a failure they are loaded again.
 // What the running game does with it is checked by scripts/people-check.mjs.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -25,24 +25,29 @@ delete globalThis.matchMedia;
 // nobody decides on their own: every file of the game asks the switch
 for (const dir of ['../public/npc/', '../public/avatar/', '../public/people/', '../public/ui/']) for (const f of readdirSync(new URL(dir, import.meta.url))) if (f.endsWith('.js') && f !== 'switch.js') assert.ok(!/people=\[?[01]\b[^\n]*\.test\(/.test(readFileSync(new URL(dir + f, import.meta.url), 'utf8')), f + ' reads ?people itself');
 
-{ // given up once, everybody told once, also those who ask late
-  const S = await open(true); let told = 0, not = 0; S.onGiveUp(() => { throw new Error('one listener fails'); }); S.onGiveUp(() => told++); S.onGiveUp(() => not++)();
-  S.giveUp('test', new Error('x')); S.giveUp('again'); assert.deepEqual([S.wanted(), told, not], [false, 1, 0]); assert.match(S.reason(), /^test: x/); S.onGiveUp(() => told++); assert.equal(told, 2); await S.givenUp;
+{ // put away: everybody is told, also those who ask late, and told again when the people may come back; each rest is longer
+  const timers = globalThis.setTimeout, rests = []; let end = null; globalThis.setTimeout = (f, ms) => { rests.push(ms); end = f; return 0; };
+  const S = await open(true); let told = 0, not = 0, back = 0; S.onGiveUp(() => { throw new Error('one listener fails'); }); S.onGiveUp(() => told++); S.onGiveUp(() => not++)(); S.onAgain(() => back++); await S.calm();
+  S.giveUp('test', new Error('x')); S.giveUp('again'); assert.deepEqual([S.wanted(), told, not, back, S.lite()], [true, 1, 0, 0, false]); assert.match(S.reason(), /^test: x/); S.onGiveUp(() => told++); assert.equal(told, 2);
+  let free = false; const waits = S.calm().then(() => (free = true)); await null; assert.ok(!free); end(); await waits; assert.deepEqual([S.reason(), back], ['', 1]);
+  S.giveUp('test'); assert.ok(told === 4 && S.lite(), 'the second time in their light setting'); for (let i = 0; i < 4; i++) { end(); S.giveUp('test'); } assert.deepEqual(rests, [8e3, 3e4, 12e4, 3e5, 3e5, 3e5]); end();
+  // a file that is missing touches nobody else, an end of the worker everybody, other faults the third time
+  const n = rests.length, P = await open(true); for (let i = 0; i < 9; i++) P.trouble('coat', new Error('PackError coat-f.kpl 404')); P.trouble('a', new Error('odd look')); P.trouble('b', new Error('odd look')); assert.equal(P.reason(), ''); P.trouble('c', new Error('odd look')); assert.match(P.reason(), /odd look/);
+  const W = await open(true); W.trouble('worker', new Error('PackError worker')); assert.match(W.reason(), /worker/); assert.equal(rests.length, n + 2);
+  // a browser that lacks what they need: for the whole visit
+  const L = await open(true); L.giveUp('start', new Error('this device lacks x'), true); assert.ok(!L.wanted() && L.reason() && rests.length === n + 2); await L.calm();
+  globalThis.setTimeout = timers;
 }
-{ // a missing file ends it at once, other faults the third time
-  const S = await open(true); S.trouble('a', new Error('odd look')); S.trouble('b', new Error('odd look')); assert.ok(S.wanted()); S.trouble('c', new Error('odd look')); assert.ok(!S.wanted());
-  const P = await open(true); P.trouble('worker', new Error('PackError coat-f.kpl 404')); assert.ok(!P.wanted());
-}
-{ // two starts that end without a word: the earlier people for a day. A start that goes well, or an ordinary goodbye, counts for nothing
+{ // two starts that end without a word: the light setting for a day. A start that goes well, or an ordinary goodbye, counts for nothing
   const events = {}; globalThis.document = { hidden: false, addEventListener: (k, f) => (events[k] = f), removeEventListener() {} }; globalThis.addEventListener = (k, f) => (events[k] = f); globalThis.removeEventListener = () => {};
   const timers = globalThis.setTimeout; globalThis.setTimeout = f => { events.later = f; return 0; };
-  (await open(true)).starting(); (await open(true, '', true)).starting(); assert.ok(!(await open(true, '', true)).wanted(), 'a page that dies twice stays down'); assert.ok((await open(true, '?people=1', true)).wanted());
-  const now = Date.now; Date.now = () => now() + 25 * 36e5; assert.ok((await open(true, '', true)).wanted(), 'tried again the next day'); Date.now = now;
+  (await open(true)).starting(); assert.ok(!(await open(true, '', true)).lite(), 'once is not a rule'); (await open(true, '', true)).starting(); { const third = await open(true, '', true); assert.ok(third.wanted() && third.lite(), 'after two cut off visits the same people come in their light setting'); third.starting(); events.pagehide(); assert.ok((await open(true, '', true)).lite(), 'for a day, also after a visit that went well'); } assert.ok(!(await open(true, '?people=1', true)).lite()); assert.ok((await open(true, '?people=lite')).lite());
+  const now = Date.now; Date.now = () => now() + 25 * 36e5; assert.ok(!(await open(true, '', true)).lite(), 'in full again the next day'); Date.now = now;
   for (const bye of ['pagehide', 'later', 'visibilitychange']) { (await open(true)).starting(); assert.equal(kept.size, 1); document.hidden = bye === 'visibilitychange'; events[bye](); assert.equal(kept.size, 0, bye); }
   // a phone is watched as long as somebody looks at the page: its browser closes pages in the middle of play, but also while they are hidden, which is ordinary
   finger(true); delete events.later; (await open(true)).starting(); assert.equal(events.later, undefined, 'a phone is never settled'); const at = h => { document.hidden = h; events.visibilitychange(); };
   at(true); assert.equal(kept.size, 0, 'hidden'); at(false); assert.equal(kept.size, 1, 'back in play'); (await open(true, '', true)).starting(); at(true); at(false);
-  assert.equal((await open(true, '', true)).wanted(), false, 'closed twice in a row during play'); events.pagehide(); assert.equal(kept.size, 0); delete globalThis.matchMedia;
+  assert.ok((await open(true, '', true)).lite(), 'closed twice in a row during play'); events.pagehide(); assert.equal(kept.size, 0); delete globalThis.matchMedia;
   globalThis.setTimeout = timers;
 }
 { // what a device needs, and a shader that does not link
@@ -73,4 +78,4 @@ for (const dir of ['../public/npc/', '../public/avatar/', '../public/people/', '
   for (const [x, y] of [[0, 0], [.7, .4], [-1.1, 1.3]]) { a.b[2].rotation.set(x, y, .3); a.b[3].rotation.y = x; a.obj.updateMatrixWorld(true); const p = a.end(), q = b.end(); p.forEach((v, i) => assert.ok(v.distanceTo(q[i]) < 1e-5, `bone ${i} points elsewhere`)); }
 }
 console.warn = warn;
-console.log('people-switch: one line, one visit by address, and back at any fault');
+console.log('people-switch: one line, one visit by address, and loaded again after a fault');

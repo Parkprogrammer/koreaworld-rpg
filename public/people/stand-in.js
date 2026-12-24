@@ -1,5 +1,5 @@
-// When the new people are given up in the middle of a visit, everybody made through avatar.makeDouble() is already on a bicycle,
-// in a uniform or in somebody's hands. Their handle stays what it is and gets the earlier body inside.
+// When the people are put away and loaded again in the middle of a visit (switch.js), everybody made through avatar.makeDouble() is
+// already on a bicycle, in a uniform or in somebody's hands. Their handle stays what it is and gets the newly made body inside.
 const bare = n => n.replace('.', ''), rigOf = o => { let s = null; o.traverse(m => { if (!s && m.isSkinnedMesh && m.skeleton?.bones.some(b => b.name === 'Root')) s = m.skeleton; }); return s; };
 
 // Both skeletons share the names of their joints, but neither how a joint is turned at rest nor how far the arms hang from the
@@ -31,16 +31,19 @@ function createCopy(THREE, from, to) {
   };
 }
 
+const OWN = new Set(['obj', 'step', 'dispose', 'detailFace', 'releaseFace', 'earlier']);
 export function standIn(THREE, handle, old) {
   const obj = handle.obj, box = new THREE.Group(), from = rigOf(obj), to = rigOf(old.obj), copy = from && to ? createCopy(THREE, from, to) : () => {}, first = handle.dispose;
   for (const o of [...obj.children]) o.visible = false;
   box.scale.set(1 / obj.scale.x, 1 / obj.scale.y, 1 / obj.scale.z); box.add(old.obj); obj.add(box);
   // Whoever poses the handle's joints goes on doing so and the earlier body follows; whoever only steps it moves it that way.
-  copy();
+  old.still?.(); copy();
   const follow = box.updateMatrixWorld;
   box.updateMatrixWorld = function (force) { copy(); return follow.call(this, force); };
   handle.step = (...a) => old.step(...a);
   handle.detailFace = (...a) => old.detailFace?.(...a); handle.releaseFace = (...a) => old.releaseFace?.(...a);
   handle.dispose = () => { first.call(handle); old.dispose(); obj.removeFromParent(); };
-  handle.earlier = true; return handle;
+  // what a realistic body has besides: its gestures, its look, how it sits far away
+  for (const k of Object.keys(old)) if (!OWN.has(k)) Object.defineProperty(handle, k, { get: () => old[k], set: v => { old[k] = v; }, configurable: true, enumerable: true });
+  handle.earlier = !('look' in old); return handle;
 }

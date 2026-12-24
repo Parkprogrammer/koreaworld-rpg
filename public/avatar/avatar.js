@@ -8,7 +8,7 @@ import { createMotion, PB, bindAnkles, switchClip as playClip, clipRateOf, stepC
 import { collection, tailor, trimFor, collectionToken, readCollectionToken } from './collection.js';
 import * as LK from './look.js';
 import { readTarget, whenRead } from '../ui/read-target.js';
-import { wanted as newPeople, onGiveUp, givenUp, giveUp, trouble } from '../people/switch.js';
+import { wanted as newPeople, onGiveUp, onAgain, calm, reason, giveUp, trouble } from '../people/switch.js';
 const { WIDTH } = LK;
 
 let AM, amP, SKEY, PKEY, ADIR, MPATH, PARTS, COLORS, COP, PRULES, AVC, AVRE;
@@ -1842,17 +1842,21 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
   // 실사풍 인물(public/people)을 쓸지는 people/switch.js 한 줄이 정한다. 플레이어의 움직임 판단은 그대로 두고 몸만 바꾼다
   let player = null, playerP = null, wornP = null, fitP = null, fit = null, pClip = null;
-  const wearReal = p => { playerP ||= import('../people/player.js').then(m => m.createPlayer(skins.casual, localSkin)); return playerP.then(x => { if (!newPeople()) return x.dispose(); player = x; return x.wear(p); }).catch(e => giveUp('player', e)); };
-  const keepPeople = onGiveUp(() => { player?.dispose(); player = playerP = null; if (act) act.w.visible = true; });
-  // 실사풍 몸 하나. 못 만들면 null이고, 나중에 문제가 생기면 같은 손잡이 안에서 지금 몸으로 바뀐다
-  async function realDouble(p, opts) {
-    const made = import('../people/stage.js').then(m => m.getStage()).then(s => s.double(p, opts)).catch(e => { trouble('double', e); return null; });
-    const d = await Promise.race([made, givenUp.then(() => null)]);
-    if (!d || !newPeople()) { void made.then(x => x?.dispose()); return null; }
+  const wearReal = p => { const mine = playerP ||= import('../people/player.js').then(m => m.createPlayer(skins.casual, localSkin)); return mine.then(x => { if (mine !== playerP) return x.dispose(); player = x; return x.wear(p); }).catch(e => giveUp('player', e)); };
+  const offs = [onGiveUp(() => { player?.dispose(); player = playerP = fitP = fit = null; if (act) act.w.visible = true; }), onAgain(() => { if (act) wornP = wearReal(prof); })], keepPeople = () => offs.forEach(f => f());
+  // 실사풍 몸 하나. 못 만들면 null이고, 나중에 모두 다시 불러오게 되면 같은 손잡이 안에 새로 만든 몸이 들어간다
+  async function realDouble(p, opts = {}) {
+    let d = null;
+    for (let n = 0; !d && n < 4; n++) {
+      await calm(); if (!newPeople() || (opts.stillNeeded && !opts.stillNeeded())) return null;
+      try { d = await (await import('../people/stage.js').then(m => m.getStage())).double(p, opts); if (!d) return null; } catch (e) { trouble('double', e); await new Promise(ok => setTimeout(ok, 2000 << n)); }
+      if (d && reason()) { d.dispose(); d = null; }
+    }
+    if (!d) return null;
     let here = true; const drop = d.dispose;
-    const off = onGiveUp(async () => {
-      const [old, { standIn }] = await Promise.all([makeDouble(p, { ...opts, stillNeeded: () => here }), import('../people/stand-in.js')]);
-      if (!old) return; if (here) standIn(THREE, d, old); else old.dispose();
+    const off = onAgain(async () => {
+      off(); const [next, { standIn }] = await Promise.all([makeDouble(p, { ...opts, stillNeeded: () => here }), import('../people/stand-in.js')]);
+      if (!next) return; if (here) standIn(THREE, d, next); else next.dispose();
     });
     d.dispose = () => { here = false; off(); drop.call(d); }; return d;
   }
