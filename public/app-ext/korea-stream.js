@@ -384,7 +384,7 @@ function folkYards(n, cell, x0, z0, cover, exs) {
 }
 // Yards of Jeonju Hanok Village: the satellite picture shows gardens, bare earth and gravel behind the walls, not one paved sheet.
 // Paved cells (0, 6) inside the village hero exclusions become garden (2), packed earth (4), or stay paved in patches of about 25 m.
-// The split (35 %, 35 %, 30 %) is an estimate; roads, lanes and houses are drawn on top. Same world-position cells on every tile.
+// The split (40 %, 15 %, 45 %) is an estimate, bare earth is kept low because it has no grain close up; roads, lanes and houses are drawn on top. Same world-position cells on every tile.
 const YARD_GROUND = /^palace-kr-hanok-jeonju-\d+$/;
 function yardGround(n, cell, x0, z0, cover, exs) {
   let k = 0;
@@ -395,7 +395,7 @@ function yardGround(n, cell, x0, z0, cover, exs) {
       const q = j * n + i, x = x0 + i * cell, z = z0 + j * cell;
       if ((cover[q] !== 0 && cover[q] !== 6) || !pip(x, z, e.poly)) continue;
       const h = rnd(Mf(x / 20), Mf(z / 20));
-      if (h < .7) { cover[q] = h < .35 ? 2 : 4; k++; }
+      if (h < .55) { cover[q] = h < .4 ? 2 : 4; k++; }
     }
   }
   return k;

@@ -45,22 +45,25 @@ body.map-open #vt-page,body.photo-mode #vt-page,body.ui-modal #vt-page{display:n
 
 /** A free place for a small card: the first of a few spots that touches nothing fixed on the screen, else the one that covers least */
 export function freeSpot(w, h, boxes, W = innerWidth, H = innerHeight) {
-  const X = [12, W - w - 12, (W - w) / 2], Y = [(H - h) * .42, (H - h) * .28, (H - h) * .6, H * .12]; let best = null, least = Infinity;
-  for (const x of X) for (const y of Y) {
+  const X = [12, W - w - 12, (W - w) / 2], Y = [.42, .36, .3, .24, .48, .54, .6, .18, .12, .66, .72].map(k => (H - h) * k); let best = null, least = Infinity;
+  for (const y of Y) for (const x of X) {
     let c = 0; for (const b of boxes) c += max(0, min(x + w, b.right) - max(x, b.left) + 8) * max(0, min(y + h, b.bottom) - max(y, b.top) + 8);
     if (c < least) { least = c; best = [x, y]; } if (!c) return best;
   }
   return best;
 }
-function fixedBoxes() {
-  const out = []; for (const e of D.body.children) {
-    if (e.id === 'vt-page' || e.tagName === 'CANVAS' && e.id === 'c' || /^(SCRIPT|STYLE|LINK)$/.test(e.tagName)) continue;
-    const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < .05) continue;
-    // a frame without a paint of its own counts by what is in it
-    for (const q of s.display === 'contents' || s.backgroundColor === 'rgba(0, 0, 0, 0)' && e.children.length ? e.children : [e]) {
-      const r = q.getBoundingClientRect(); if (r.width > 4 && r.height > 4 && r.width * r.height < innerWidth * innerHeight * .6 && getComputedStyle(q).visibility !== 'hidden') out.push(r);
-    }
-  }
+export function fixedBoxes() {
+  const out = [], words = e => { for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) return true; return false; };
+  // a frame without a paint or words of its own counts by what is in it
+  const look = (e, deep) => {
+    if (e.id === 'vt-page' || e.tagName === 'CANVAS' && e.id === 'c' || /^(SCRIPT|STYLE|LINK)$/.test(e.tagName)) return;
+    const s = getComputedStyle(e); if (s.display === 'none' || +s.opacity < .05) return;
+    if (deep < 7 && e.children.length && (s.display === 'contents' || s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.backgroundImage === 'none' && !words(e) && e.tagName !== 'BUTTON')) { for (const q of e.children) look(q, deep + 1); return; }
+    // an empty area only takes touches: nothing there to cover
+    if (!e.children.length && s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.backgroundImage === 'none' && !words(e) && !/^(IMG|CANVAS|SVG|INPUT|BUTTON|VIDEO)$/i.test(e.tagName)) return;
+    const r = e.getBoundingClientRect(); if (s.visibility !== 'hidden' && r.width > 4 && r.height > 4 && r.width * r.height < innerWidth * innerHeight * .6) out.push(r);
+  };
+  for (const e of D.body.children) look(e, 0);
   return out;
 }
 
