@@ -62,7 +62,7 @@ only({}, ({ car, run, fleet }) => {
   for (const y of low) assert.ok(Math.abs(y - .09) < .035, 'tyres stay on the road ' + low.map(v => v.toFixed(3)));
 });
 // 턱: 보도 턱 15 cm를 넘으면 차체가 출렁이고 가라앉는다
-only({ height: (x, z) => (z < -20 ? .15 : 0) }, ({ car, run }) => { car.speed = 9; let z = 0; run(3, ['KeyW'], () => { z = Math.max(z, Math.abs(car.heave)); }); assert.ok(z > .008 && z < .1, 'kerb ' + z); car.speed = 0; run(4); assert.ok(Math.abs(car.heave) < .002); });
+only({ height: (x, z) => (z < -20 ? .15 : 0) }, ({ car, run }) => { car.speed = 9; let z = 0; run(3, [], () => { z = Math.max(z, Math.abs(car.heave)); }); assert.ok(z > .008 && z < .1, 'kerb ' + z); car.speed = 0; run(4); assert.ok(Math.abs(car.heave) < .002); });
 // 고갯마루: 빠르면 바퀴가 뜨고 느리면 붙어 간다
 for (const [speed, fly] of [[8, false], [30, true]]) only({ height: (x, z) => (z > -60 ? 0 : z > -90 ? (-z - 60) * .16 : Math.max(0, 4.8 - (-z - 90) * .16)) }, ({ car, run }) => {
   car.pos.z = -50; car.speed = speed; let gap = 0; run(9, ['KeyW'], () => { const h = car.pos.z > -60 ? 0 : car.pos.z > -90 ? (-car.pos.z - 60) * .16 : Math.max(0, 4.8 - (-car.pos.z - 90) * .16); gap = Math.max(gap, car.pos.y - h); if (speed === 8) car.speed = 8; });
