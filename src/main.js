@@ -887,6 +887,9 @@ setP(1);
 $(HP[18]).textContent = fmt(UI.st[5], { b: manifest.stats.buildings.toLocaleString(), c: manifest.stats.chunkCount, k: Mr((manifest.stats?.initialBootBytes || manifest.stats?.initial3x3Bytes || 0) / 1024), m: Mr(performance.now() - bootT0) });
 const stBtn = $(HP[17]); stBtn.style.display = 'block'; ldEl?.classList.add('ld-ready');
 streamer.sharpenGround(renderer);
+// 첫 1분의 파일을 눈에 띄는 순서로 받는다 (번들 밖). later: 앞 파일이 다 오거나 max ms가 지나면 시작한다
+const firstFiles = modelModule('app-ext/first-files.js')().then(m => (void m.start(), m)).catch(() => {});
+const later = (step, max, f) => () => firstFiles.then(m => m?.when(step, max)).then(f);
 $('ld-scene').textContent = '준비 완료';
 // Until the press: what the chosen citizen's first picture waits for. Data savers keep the old order.
 setTimeout(() => {
@@ -946,10 +949,10 @@ function enterCity(pk, bs, named, loading) {
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
   }, prepare, !pk && bs?.u ? { ensureReady: ensureAvatar } : avatar, /* liveAs dresses the citizen, not my own outfit first */ crossing ? 90000 : undefined).catch(e => console.warn('[spawn]', e));
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
-  [ensureZones, ensureLandmarks /* the first picture waits for these two */, ensureFleet, ensureTraffic, ensureSubway, ensureRooftops, ensureUi, ensureInteract, ensureCj, ensureNews, ensureSwim].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(ensureEcon, 4e3);
+  [ensureZones, ensureLandmarks /* the first picture waits for these two */, ensureFleet, ensureUi, ensureInteract, later('body', 8e3, ensureTraffic), later('body', 9e3, ensureSubway), later('cars', 12e3, ensureRooftops), ensureCj, later('calm', 2e4, ensureNews), later('calm', 2e4, ensureSwim)].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(later('calm', 16e3, ensureEcon), 4e3);
   // 인구 시뮬레이션 대시보드와 폰 앱(번들 밖 public/population), 생활 사건은 뉴스가 구독
   if (isCL && qP.get('npc') !== '0' && !R.npc) setTimeout(() => void ensureNpc(), 5e3);
-  setTimeout(() => import(/* @vite-ignore */ new URL('population/population.js', D.baseURI).href).then(m => m.createPopulation({ toast })).catch(() => {}), 6e3);
+  setTimeout(later('calm', 2e4, () => import(/* @vite-ignore */ new URL('population/population.js', D.baseURI).href).then(m => m.createPopulation({ toast })).catch(() => {})), 6e3);
   const ensureLife = once(() => import(/* @vite-ignore */ new URL('life/life.js', D.baseURI).href).then(m => m.createLife({ toast })));
   setTimeout(() => ensureLife().catch(() => {}), bs?.u ? 2e3 : 9e3); // 26차: 깃든 몸으로 시작하면 욕구(생활 모듈)가 18초 동안 비어 있었다
   import(/* @vite-ignore */ new URL('ui/exploration.js', D.baseURI).href)

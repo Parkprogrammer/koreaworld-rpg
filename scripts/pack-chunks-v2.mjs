@@ -14,6 +14,7 @@ import { decodeChunk, decodeTerrainTile } from '../src/chunk-decode.js';
 import { decodeTerrainOverview, decodeHLOD, decodeMapRoads, unpackChunkIndex } from '../src/chunk-format.js';
 import { packRoadStructures } from './lib/road-structure-codec.mjs';
 import { encodeMapRoads } from './lib/map-road-codec.mjs';
+import { splitCodes } from './lib/population-codes.mjs';
 import { parseTransitPoints } from '../src/transit-points.js';
 import { unpackOutline } from '../src/districts.js';
 
@@ -287,9 +288,30 @@ function tileRows(file, sub, pre, rowsOf, xz, keep) {
       if (fs.readFileSync(f, 'utf8') !== s) throw new Error('lm-coll round trip ' + e.id);
       delete e.coll; e.collF = 1; n++;
     }
+    // 짧은 외곽은 가까운 것끼리(약 4 km 칸) 한 파일로 묶고 칸 이름을 collG에 단다. 걸어 오르는 지붕은 처음부터 있어야 해서 그대로 둔다
+    const at = new Map(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'public/data/world-static.json'), 'utf8')).heroLandmarks.map(l => [l.id, l])), areas = {};
+    for (const e of j.meta) {
+      const c = { ...at.get(e.id), ...e };
+      if (!e.coll || e.walkableRoof || e.plat || c.lat == null || !/^[\w-]+$/.test(e.id)) continue;
+      const k = `area_${Math.floor(c.lat * 25)}_${Math.floor(c.lon * 20)}`;
+      (areas[k] ||= {})[e.id] = e.coll; delete e.coll; e.collF = 1; e.collG = k; n++;
+    }
+    for (const k in areas) fs.writeFileSync(path.join(d, k + '.json'), JSON.stringify(areas[k]));
     const js = JSON.stringify(j);
     fs.writeFileSync(p, js);
     console.log(`[pack-chunks-v2] landmarks-meta: ${n} collision outlines split, start gzip ${(before / 1e3).toFixed(0)} KB -> ${(zlib.gzipSync(js).length / 1e3).toFixed(0)} KB`);
+  }
+}
+// 전국 인구 표본의 하루 부호(population-v1/clock.bin, 40만 명 전체)는 거리에서 근처 사람 것만 쓴다: 부호마다 몇 명인지만 index.bin에 넣고,
+//   사람마다의 부호는 집 칸 2 x 2개씩 c{x}_{z}.bin으로 나눈다. clock.bin은 되돌아온 시민 한 명을 찾는 census-return.js가 쓴다
+{
+  const d = path.join(DIST, 'population-v1'), read = k => zlib.gunzipSync(fs.readFileSync(path.join(d, k + '.bin')));
+  if (fs.existsSync(path.join(d, 'clock.bin'))) {
+    const { index, blocks } = splitCodes(read);
+    let most = 0;
+    for (const [b, raw] of blocks) { const z = zlib.gzipSync(raw, { level: 9 }); most = Math.max(most, z.length); fs.writeFileSync(path.join(d, b + '.bin'), z); }
+    fs.writeFileSync(path.join(d, 'index.bin'), zlib.gzipSync(JSON.stringify(index), { level: 9 }));
+    console.log(`[pack-chunks-v2] population clock ${(fs.statSync(path.join(d, 'clock.bin')).size / 1e3).toFixed(0)} KB -> ${blocks.size} blocks of ${(most / 1e3).toFixed(0)} KB at most`);
   }
 }
 // 시민 뼈 애니메이션(models/citizens/walk-bones.bin, int16): 한 프레임(뼈 20 x 12) 앞 값과의 차이를 지그재그로, 낮은,높은 바이트를 나눠 gzip이 잘 먹게.
