@@ -14,8 +14,10 @@ const finished = (pack, side) => {
   if (!pack) return;
   if ((half.get(pack) ?? side) === side) return void half.set(pack, side);
   half.delete(pack);
-  for (const f of TILE) if (whole(pack[f])) spent(pack[f]);
+  drop(pack);
 };
+// A pack that no side will read any more: its tile was left before it was drawn.
+export const drop = (pack, names = TILE) => { if (pack) for (const f of names) if (whole(pack[f])) spent(pack[f]); };
 export const onCard = pack => finished(pack, 'card');
 export const wasRead = pack => finished(pack, 'read');
 
