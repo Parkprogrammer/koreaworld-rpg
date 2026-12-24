@@ -68,13 +68,14 @@ export function createShopkeeper({ THREE, st, knock, coll, shopAt, G = () => glo
   const hold = (t, k = 1) => { c.act = 'use_at'; c.arg = { point: own(t), hand: 'palm', k }; }, off = () => (c.x - c.shop.x) * c.shop.nx + (c.z - c.shop.z) * c.shop.nz;
   // Out: the hand pushes the leaf ahead of the body
   function* leave() {
-    const at = c.door; if (!door.take(c.shop.x, c.shop.z, c.shop.nx, c.shop.nz)) { while (!go(at.x, at.z, WALK, c.dt)) yield; return; }
+    const at = c.door; let q = 0; while (door.busy(c.shop.x, c.shop.z, c.shop.nx, c.shop.nz) && (q += c.dt) < 8) yield; if (!door.take(c.shop.x, c.shop.z, c.shop.nx, c.shop.nz)) { while (!go(at.x, at.z, WALK, c.dt)) yield; return; }
     let t = 0; while (door.open < .35 && (t += c.dt) < 1) { c.push = .5; yield; }
     while (!go(at.x, at.z, .95, c.dt)) { const d = off(); c.push = min(1.45, .5 + max(0, d + .5) * 1.15); if (d < .3) hold(door.handle(false, c.y), 1 - max(0, d) / .3); else c.act = c.arg = null; yield; }
     c.act = c.arg = null; const out = door.at(.12, 1.25); if (clear(at.x, at.z, out.x, out.z, c.y)) while (!go(out.x, out.z, WALK, c.dt)) yield; c.push = 0;
   }
   // In: a hand on the bar, a step back as the leaf comes, and through
   function* enter() {
+    let q = 0; while (door.busy(c.shop.x, c.shop.z, c.shop.nx, c.shop.nz) && (q += c.dt) < 8) { c.speed = 0; yield; }
     const near = c.speed < 3 && door.take(c.shop.x, c.shop.z, c.shop.nx, c.shop.nz); let t = 0;
     if (near) {
       const a = door.at(.22, .74), b = door.at(.22, 1.2), wall = atan2(-c.shop.nx, -c.shop.nz); while (!go(a.x, a.z, WALK, c.dt) && (t += c.dt) < 5) yield; c.speed = 0; t = 0; while (!turn(wall, c.dt) && (t += c.dt) < 1) yield;

@@ -74,7 +74,7 @@ const seconds = {
 // The pipeline test runs once for each backend and part, about 95 s each on a runner. Each run is a unit of its own,
 // named by the file and its options, so that the runs are shared between the runners like any other test.
 const pipelineParts = ['high', 'still', 'top', 'first', 'cold'].flatMap(part => ['webgpu', 'webgl2'].map(mode => `webgpu-pipeline.mjs --${mode} --${part}`));
-const hookParts = ['target', 'gl'].map(mode => `webgpu-hooks.mjs --${mode}`); // one after the other took over nine minutes on a busy runner
+const hookParts = ['usual', 'thin'].flatMap(part => ['target', 'gl'].map(mode => `webgpu-hooks.mjs --${mode} --${part}`)); // together they took over nine minutes on a busy runner
 const units = names => [...names].flatMap(n => n === 'webgpu-pipeline.mjs' ? pipelineParts : n === 'webgpu-hooks.mjs' ? hookParts : [n]);
 const cost = name => name.includes(' ') ? 95 : seconds[name.replace(/\.mjs$/, '')] ?? 1;
 
@@ -480,6 +480,7 @@ const owners = [
   [/^public\/(?:interact\/(?:vault|city-interact)|people\/contact-moves)\.js$/, ['vault']],          // climbing over fences and low walls
   [/^public\/(?:interact\/(?:loose|hands|city-interact)|people\/contact-moves)\.js$/, ['loose-things']],
   [/^public\/(?:interact\/(?:knock|city-interact)|props-ext\/(?:street-clutter|house-goods))\.js$/, ['knock']],          // boards, crates, bags and scooters fall over
+  [/^public\/interact\/shop-door\.js$/, ['street-scenes', 'shop-doorway']],          // customers and the player have it in hand too
   [/^public\/(?:interact\/shop-door|app-ext\/prop-levels|props\/shop-(?:fronts|alley-shapes))\.js$/, ['shop-door']],          // the door it swings, and where its hinge and handle are
   [/^public\/(?:interact\/(?:knock|shopkeeper|shop-door|city-interact)|npc\/(?:speech-bubble|citizen-double)|traffic-ext\/street-contact|props-ext\/shop-frames)\.js$/, ['shopkeeper']],          // somebody comes out to put them up
   [/^public\/npc\/speech-bubble\.js$/, ['after-crash']],
