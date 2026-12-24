@@ -76,11 +76,14 @@ async function run(name) {
     await page.waitForFunction(() => __game.worldFrames >= 2 && __game.npc && __game.avatar?.ready, null, { timeout: 90000 }); say('game runs');
 
     if (name === 'off') {
+      // Citizens come after some frames, and a busy machine draws one in 8 s. What is proved here needs no picture, so the world goes on undrawn.
+      await page.evaluate(() => { const r = __game.renderer; window.DRAW = r.render; r.render = () => {}; });
       const first = await until('citizens live on the street', s => s.living > 0, 60000), away = ['wanted', 'near', 'group', 'drawn', 'crowd', 'player'];
       await page.evaluate(() => { const G = __game, a = G.npc.active.find(a => !a.ab && !a.ride); if (a) G.st.pos.set(a.x + 1, G.surfaceAt(a.x + 1, a.z), a.z); });
       const s = await until('somebody can be talked to', s => s.talk && s.frames > first.frames, 60000);
       if (away.some(k => s[k])) problems.push('the new people are on ' + JSON.stringify(s));
       const extra = S.asked.filter(u => /^\/(people-packs\/|people\/(stage|street|levels|walkers|player)\.js)/.test(u)); if (extra.length) problems.push('files for drawing people were requested: ' + extra.slice(0, 5));
+      await page.evaluate(() => { __game.renderer.render = window.DRAW; });
     } else if (name === 'missing') {
       const t = await until('put away', s => s.reason, 60000, true); if (!t.wanted || t.group || t.near) problems.push('not all are away, or for good ' + JSON.stringify(t));
       if (PACKS) { gone = false; await until('they come once the files are there', s => s.player && s.near && s.fresh && s.group && !s.reason, 90000, true); }
