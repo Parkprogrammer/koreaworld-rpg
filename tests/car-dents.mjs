@@ -94,6 +94,13 @@ for (const id of ['sedan_c', 'suv_c', 'suv_ev', 'hatch', 'police_ev'].filter(k =
 }
 // The windscreens of a truck, whose glass carries no mark, and of a bus crack as well
 for (const id of ['truck_1t', 'shuttle']) { const { c } = game(id); c.hitAt = { x: 0, z: -specs[id].length / 2, half: .8 }; c.onHit(9, 0, -1); assert.equal(c.dents.glass[1], 0); c.onHit(17, 0, -1); assert.equal(c.dents.glass[1], 1, id); }
+// The side glass of high vehicles sits above the crushed panel: a light touch leaves it whole, a hard one twists the frame, the higher the glass the harder
+for (const [id, soft, hard] of [['truck_1t', 4.5, 9], ['pickup_ev', 5.5, 9], ['shuttle', 6, 9], ['ambulance', 3.6, 10]]) {
+  const hit = (v, nx) => { const { c, fleet } = game(id), n0 = tris(fleet.root); c.hitAt = { x: nx * specs[id].width / 2, z: -specs[id].length * .3, half: .8 }; c.onHit(v, nx, 0); return [c.dents?.glass?.[0] || 0, tris(fleet.root) - n0]; };
+  if (id === 'shuttle') { const { c } = game(id); c.hitAt = { x: 1.2, z: 0, half: .8 }; c.onHit(16, 1, 0); const p = press(c.dents, -1.2, 1.9, 0); assert.ok(p[0] === -1.2, 'the wall behind the window band stays put'); }
+  for (const nx of [-1, 1]) { const [n, more] = hit(hard, nx); assert.equal(hit(soft, nx)[0], 0, id + ' light'); assert.ok(n > 0 && more < 15000, `${id} side ${nx}: ${n} panes, ${more} triangles`); }
+}
+{ const { c } = game('swat'); c.hitAt = { x: -specs.swat.width / 2, z: -1.8, half: .8 }; c.onHit(16, -1, 0); assert.equal(c.dents.glass?.[0] || 0, 0, 'armoured glass holds'); }
 // Its sound: once per newly broken pane, none for a light hit, for a second hit on glass already broken, or for getting into a car that is broken already
 { const rung = []; globalThis.__koopSfx = { cue: (name, gain, x, z, o) => { assert.ok(gain > 0 && gain <= .7 && o.own); rung.push(name); return true; } };
   const { c, fleet, run } = game('sedan_c'), W = specs.sedan_c.width / 2, L = specs.sedan_c.length / 2;
