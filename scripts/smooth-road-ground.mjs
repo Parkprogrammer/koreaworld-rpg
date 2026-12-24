@@ -104,7 +104,19 @@ for (const [p, w] of raised) {
   for (let k = 0; k + 3 < p.length; k += 2) around(p[k], p[k + 1], p[k + 2], p[k + 3], w / 2 + 6, q => { under[q] = 1; });
   for (const k of [0, p.length - 2]) { hold(p[k], p[k + 1], 8); circle(p[k], p[k + 1], w / 2 + 12); }
 }
-for (let k = 0; k < H.length; k++) if (cover[k] === WATER || cover[k] === BALLAST || Number.isNaN(H[k]) || isIn(settledGround, x0 + k % nx * cell, z0 + floor(k / nx) * cell)) keep[k] = 1;
+// The Seoul National University campus: its paving and buildings (public/zones/snu.json) are models cut to this ground.
+const snu = read('public/zones/snu.json'), ring = [], onCampus = (x, z) => {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[j];
+    if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) hit = !hit;
+  }
+  return hit;
+};
+for (let i = 0; i < snu.poly.length; i += 2) ring.push([(snu.origin[0] - O.lon) * O.kx + snu.poly[i] * 111320 * Math.cos(snu.origin[1] * Math.PI / 180) / O.kx, (O.lat - snu.origin[1]) * O.kz + snu.poly[i + 1] * 111327.28 / O.kz]);
+const snuAt = snu.relief.slice(1, 5), campus = (x, z) => x >= snuAt[2] - 20 && x <= snuAt[2] + snuAt[0] * 10 + 20 && z >= snuAt[3] - 20 && z <= snuAt[3] + snuAt[1] * 10 + 20 &&
+  [0, 20, -20].some(a => [0, 20, -20].some(b => onCampus(x + a, z + b)));
+for (let k = 0; k < H.length; k++) if (cover[k] === WATER || cover[k] === BALLAST || Number.isNaN(H[k]) || campus(x0 + k % nx * cell, z0 + floor(k / nx) * cell) || isIn(settledGround, x0 + k % nx * cell, z0 + floor(k / nx) * cell)) keep[k] = 1;
 // Tiles whose riverside lanes were graded from the survey (grade-river-lanes.mjs), with their borders and a crest's reach around them.
 for (const { tile } of sites) {
   const [tx, tz] = tile.split('_').map(v => v * 1000);
