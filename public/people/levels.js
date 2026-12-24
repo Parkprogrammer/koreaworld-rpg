@@ -11,6 +11,7 @@ import { createMoves } from './faces.js';
 import { fadeOf } from './actor.js';
 import { DYES } from './parts-layout.js';
 import { trouble } from './switch.js';
+import { createHelper } from './parts-helper.js';
 
 // packs: bytes the worker keeps unpacked, besides bodies and faces.
 // near: how many people may use each of the three closer shapes at once. sharp: pixels one metre covers on the screen from
@@ -36,11 +37,9 @@ export function lean(place, o, yaw, [x, y, z, w]) {
 
 export async function createLevels({ THREE, renderer, camera, base, motion, bank, quality = 'high', people, pictures, worker = () => new Worker(new URL('./parts-worker.js', import.meta.url), { type: 'module' }), shadowRange = 110, far = 420 }) {
   const Q = typeof quality === 'string' ? QUALITY[quality] : quality, live = Q.near[0] + Q.near[1] + Q.near[2], art = createArt({ THREE, renderer, base, sizes: Q.art, pictures });
-  const B = createBatches({ THREE, renderer, live, people: Q.people + Q.flock, sizes: Q.stores, art, lost: () => refill() }), group = B.group, all = new Map(), byAsk = new Map(), helper = worker(); let asked = 0;
-  const ask = m => new Promise((ok, no) => { const id = ++asked; byAsk.set(id, { ok, no }); helper.postMessage({ ...m, id }); });
-  helper.onerror = e => { const x = new Error('PackError worker ' + (e.message || '')); for (const a of byAsk.values()) a.no(x); byAsk.clear(); trouble('worker', x); };
-  helper.onmessage = ({ data }) => { const a = byAsk.get(data.id); byAsk.delete(data.id); if (data.error) a?.no(new Error(data.error)); else a?.ok(data.out); };
-  const rigs = await ask({ base: new URL(base, document.baseURI).href, motion: new URL(motion, document.baseURI).href, room: Q.packs }), walks = createWalks({ THREE, bank, rigs, ...(renderer.writeLayer && { first: 4096 }) /* WebGPU keeps the table it was given */ }); B.bake.value = walks.texture; B.setRigs(rigs, bank.bones);
+  const B = createBatches({ THREE, renderer, live, people: Q.people + Q.flock, sizes: Q.stores, art, lost: () => refill() }), group = B.group, all = new Map();
+  const helper = createHelper({ worker, start: { base: new URL(base, document.baseURI).href, motion: new URL(motion, document.baseURI).href, room: Q.packs }, failed: e => trouble('worker', e) });
+  const rigs = await helper.start(), walks = createWalks({ THREE, bank, rigs, ...(renderer.writeLayer && { first: 4096 }) /* WebGPU keeps the table it was given */ }); B.bake.value = walks.texture; B.setRigs(rigs, bank.bones);
   { const [faces, body] = await Promise.all([people.pack('faces'), people.pack('body-f')]); B.look.uMoves.value = createMoves(THREE, faces, body).face(body, body.a.position, { seed: 0 }).uniforms.uMoves.value; }
   await art.ready;
 
@@ -110,7 +109,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
   async function fetchShape(s, l, wanted = '') {
     busy++; s.asking = l; const pose = l < 3 || s.mesh ? wanted : '';
     try {
-      const o = await ask({ look: s.look, level: l, pose }); if (s.dead) return;
+      const o = await helper.ask({ look: s.look, level: l, pose }); if (s.dead) return;
       if (l === 3 && s.mesh) { s.unfold(); if ((s.folded = keepFar(o.mesh))) s.foldedFor = pose; else s.failed = clock + 10; } else if (l === 3) { const { mesh, ...info } = o, r = keepFar(mesh); if (!r) throw new Error('people: the far store is full'); s.info ||= info; s.mesh = r; } else if (!keep(s, l, o.kinds, pose)) { s.failed = clock + 2; s.full = B.room(); }
     } catch (e) { s.failed = clock + 5 * 2 ** Math.min(6, s.tries = (s.tries || 0) + 1); if (/store is full/.test(e.message)) console.warn('people', e); else trouble(s.look.id || 'shape', e); } finally { busy--; s.asking = -1; }
   }
@@ -181,7 +180,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
       NEAR.forEach((k, i) => B.stores[k].show(lists[i])); const h = lists[4], soft = []; for (let i = near1 - 2; i >= 0; i -= 2) { soft.push(h[i].soft || h[i], h[i + 1]); if (!h[i].soft) count.triangles += h[i].ni / 3; } B.stores.soft.show(soft);
       B.stores.ground.show(under, undefined, underMany); B.lists.far = farList; B.lists.shadow = shadow; B.lists.farMany = farMany; B.lists.shadowMany = shadowMany; B.joints.needsUpdate = B.place.needsUpdate = true;
     },
-    dispose() { helper.terminate(); art.dispose(); walks.texture.dispose(); B.dispose(); all.clear(); },
+    dispose() { helper.dispose(); art.dispose(); walks.texture.dispose(); B.dispose(); all.clear(); },
   };
   return levels;
 }

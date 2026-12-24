@@ -478,7 +478,7 @@ export function dryHanBank(d) {
   const Z = new Uint8Array(n * n), W = new Uint8Array(n * n), wf = d.wf = new Float32Array(n * n);
   for (let q = 0; q < n * n; q++) {
     const x = x0 + (q % n) * cell, z = z0 + Mf(q / n) * cell;
-    let e = 1e9; for (const [ax, az, bx, bz, r] of near) e = Mn(e, Math.sqrt(segProj(x, z, ax, az, bx, bz)[3]) - r + 150); // 강물 띠 가장자리에서 거리(m)
+    let e = 1e9; for (let i = 0; i < near.length; i++) { const s = near[i]; e = Mn(e, Math.sqrt(segProj(x, z, s[0], s[1], s[2], s[3])[3]) - s[4] + 150); } // 강물 띠 가장자리에서 거리(m)
     if (e > 150) continue; Z[q] = 1;
     // The east tip of Bamseom has a short strip labelled as man-made
     // cover under the bridge. It otherwise bypasses the natural bank
