@@ -1371,10 +1371,13 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         }
       }
     }
+    const hasSea = mvts.some(m => m.w.some(w => w.sea && ovl(w, x0, z0, x1, z1)));
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const q = j * n + i; if (cover[q] === 3 || hasL[q] && cover[q] !== 2) continue;
       const sx = heights[j * n + Mn(n - 1, i + 1)] - heights[j * n + Mx(0, i - 1)], sz = heights[Mn(n - 1, j + 1) * n + i] - heights[Mx(0, j - 1) * n + i];
-      if (heights[q] > 95 || Mh(sx, sz) / 20 > .13) cover[q] = lcW[q] && mvts.length && heights[q] < 12 ? 12 : 1; // a steep bit of shore or islet in the sea is bare, not woods
+      if (heights[q] > 95 || Mh(sx, sz) / 20 > .13) cover[q] = 1;
+      // Water in the satellite cover at sea level, dry on the map: a rock or islet off the shore (Gyeongpo) or its foot. Bare, not woods.
+      if (mvts.length && lcW[q] && cover[q] === 1 && heights[q] < (hasSea ? 12 : 1)) { cover[q] = 12; heights[q] = Mx(.8, heights[q]); }
     }
     const stamp = (wx, wz, hr, v, keepW, minH = 0, markIn = null) => {
       const ci = Mr((wx - x0) / cell), cj = Mr((wz - z0) / cell);
