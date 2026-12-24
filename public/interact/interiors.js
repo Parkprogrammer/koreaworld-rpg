@@ -13,12 +13,15 @@ import { pharm } from './rooms/pharm.js';
 import { hair } from './rooms/hair.js';
 import { cloth } from './rooms/cloth.js';
 import { photo } from './rooms/photo.js';
+import { gym } from './rooms/gym.js';
+import { pc } from './rooms/pc.js';
+import { kara } from './rooms/kara.js';
 // 가게 실내는 레이어 5만 그린다. 카페와 식당의 정적 가구는 입장 후에만 받아 간이 모형을 교체한다.
 // 치수,배치는 서울 일반 편의점(약 8 x 11m),동네 카페를 참고한 예시이며 특정 가게의 실제 내부가 아닙니다. 식당과 카페의 간접광만 미리 구웠고 글자는 캔버스로 그립니다.
 export const LAYER = 5;
 
 // Rooms built with room-kit.js, one file each. The others are still lists of simple parts below.
-const ROOMS = { conv, bakery, flower, book, pharm, hair, cloth, photo, bank, hosp, laundry };
+const ROOMS = { conv, bakery, flower, book, pharm, hair, cloth, photo, bank, hosp, laundry, gym, pc, kara };
 
 // 상차림은 실제 가게 실측이 아닌 주문별 예시. 건물 밖에서는 로드하지 않는다.
 // pack당 메시 3개, 메뉴당 한 메시. 일반 접시로 그리던 손님 한 명당 280삼각형 이내.
@@ -1954,7 +1957,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   if (kind === 'hair' && seats[1]) { const [sx, sz, yaw] = seats.splice(1, 1)[0]; person(sx, sz, yaw, 'sit', '#f5f5f5', 0.12); }
   if (kind === 'conv') { person(-1.2, -2, 0, 'walk', 0, 0, [-1.2, -3.4, -1.2, 1.2]); person(1.2, 0, 0, 'walk', 0, 0, [1.2, 1.2, 1.2, -3.4]); }
   if (kind === 'cafe') person(-0.6, -Dp / 2 + 2.6, Math.PI, 'stand');
-  if (kind === 'gym') {
+  if (kind === 'gym' && !built) {
     const k = spots.findIndex(s => s[2] === 'run');
     if (k >= 0) { const [x,z] = spots[k]; person(x,z,Math.PI,'run',c1,.3); spots.splice(k,1); }
   }
@@ -2035,7 +2038,8 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   if (kind === 'kara') sign.position.set(0, 1.75, -Dp / 2 + 0.07);
   else if (rest) sign.position.set((rest.PW0 + rest.PW1) / 2, 2.62, rest.KZ + 0.07);
   else if (!jackets && !rx) sign.position.set(0, big ? 2.3 : pastry ? 2.79 : kind === 'conv' ? H - 0.45 : H - 0.3, -Dp / 2 + (kind === 'conv' ? 0.9 : 0.07));
-  sign.layers.set(LAYER); if (!built) g.add(sign); else { sign.geometry.dispose(); sign.material.dispose(); tex.dispose(); }
+  const tv = built?.screen; if (tv) { tv.paint(x2, name); sign.scale.set(tv.w / sw, tv.h / sh, 1); sign.position.set(tv.x, tv.y, tv.z); }   // the song screen of a karaoke room
+  sign.layers.set(LAYER); if (!built || tv) g.add(sign); else { sign.geometry.dispose(); sign.material.dispose(); tex.dispose(); }
   const shell = built?.kit.finish(LAYER, built.art); if (shell) g.add(shell.group);
   // 판 하나 (캔버스 글자): 메뉴판, 원산지 표시판. 조명을 받는 재질
   const board = (w, h, cw, ch, draw, x, y, z, ry) => {
