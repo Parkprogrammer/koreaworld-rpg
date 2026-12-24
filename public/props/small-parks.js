@@ -18,6 +18,8 @@ import { make as makePlazaSites, NEAR_ON as PS_ON, NEAR_OFF as PS_OFF } from './
 // [BLDG-D 90] 울산 태화강 국가정원 정원(public/props/gardens.js: 대숲,대숲 길,꽃밭): 정원 가운데 GD_ON m 안에서 만들고 GD_OFF m 밖이면 해제
 // 차밭 가운데(tea-fields-data.js와 같은 자리)와 만들고 푸는 거리(m)
 export const TEA_AT = [[9416, 316508], [-60116, 472741]], TEA_ON = 2200, TEA_OFF = 3000;
+// 대숲 가운데(bamboo-groves-data.js)와 거리(m)
+export const BAMBOO_AT = [[658, 248461]], BAMBOO_ON = 1500, BAMBOO_OFF = 2000;
 import { make as makeGardens, NEAR_ON as GD_ON, NEAR_OFF as GD_OFF } from './gardens.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, hash, run } = L;
@@ -259,17 +261,24 @@ export function make(L) {
     let psz = null;
     const GDZ = makeGardens(L), gdc = GDZ.centerOf();
     let gdz = null;
-    // 차밭 층(public/props/tea-fields.js, 보성과 제주 서광): 가까이 갈 때 처음 받음
-    let tea = null, teaz = null, teaAsk = false;
-    const teaOf = p => {
-      if (!teaAsk && TEA_AT.some(([x, z]) => Mhypot(p.x - x, p.z - z) < TEA_ON)) { teaAsk = true; import('./tea-fields.js').then(m => { if (!dead) tea = m.make(L); }).catch(() => { teaAsk = false; }); }
-      if (!tea) return;
-      if (teaz && !tea.siteNear(p, TEA_OFF)) { teaz.dispose(); teaz = null; }
-      const site = !teaz && tea.siteNear(p, TEA_ON);
-      if (site) teaz = tea.create(o, site);
+    // 차밭(보성, 제주 서광)과 대숲(담양 죽녹원) 층: 가까이 갈 때 처음 받아 만들고 멀어지면 해제
+    const landLayer = (at, on, off, load) => {
+      let mod = null, asked = false, z = null;
+      return {
+        get layer() { return z; },
+        update(p) {
+          if (!asked && at.some(([x, y]) => Mhypot(p.x - x, p.z - y) < on)) { asked = true; load().then(m => { if (!dead) mod = m.make(L); }).catch(() => { asked = false; }); }
+          if (!mod) return;
+          if (z && !mod.siteNear(p, off)) { z.dispose(); z = null; }
+          const site = !z && mod.siteNear(p, on);
+          if (site) z = mod.create(o, site);
+        },
+        dispose() { z?.dispose(); z = null; },
+      };
     };
+    const tea = landLayer(TEA_AT, TEA_ON, TEA_OFF, () => import('./tea-fields.js')), bamboo = landLayer(BAMBOO_AT, BAMBOO_ON, BAMBOO_OFF, () => import('./bamboo-groves.js'));
     const squares = p => {
-      teaOf(p);
+      tea.update(p); bamboo.update(p);
       const d = Mmin(Infinity, ...psc.map(c => Mhypot(p.x - c.cx, p.z - c.cz)));
       if (!psz && d < PS_ON) psz = PSZ.create(o); else if (psz && d > PS_OFF) { psz.dispose(); psz = null; }
       const dg = Mhypot(p.x - gdc.x, p.z - gdc.z);
@@ -280,10 +289,10 @@ export function make(L) {
       import('./small-parks-data.js').then(m => build(m.SMALL_PARKS)).catch(() => {}).finally(() => { loading = false; });
     };
     return {
-      get stationPlazas() { return spz; }, get stationSkins() { return skz; }, get plazaSites() { return psz; }, get gardens() { return gdz; }, get teaFields() { return teaz; },
-      get items() { return inner?.items || []; }, get busy() { return loading || !!inner?.busy || !!spz?.busy || !!skz?.busy || !!psz?.busy || !!gdz?.busy || !!teaz?.busy; }, get mesh() { return inner?.mesh; }, get trees() { return freeT.length; }, get heads() { return heads; }, get pools() { return pools; },
-      update(t, p) { if (!asked && p && o.manifest?.chunks && !o.manifest.chunks[Mfloor(p.x / C0) + ',' + Mfloor(p.z / C0)]) ask(); inner?.update(t, p); night(); plazas(p); spz?.update(t, p); skz?.update(t, p); psz?.update(t, p); gdz?.update(t, p); teaz?.update(t, p); },
-      dispose() { dead = true; inner?.dispose(); spz?.dispose(); spz = null; skz?.dispose(); skz = null; psz?.dispose(); psz = null; gdz?.dispose(); gdz = null; teaz?.dispose(); teaz = null; if (heads) { scene.remove(heads); hg.dispose(); hm.dispose(); pg.dispose(); } if (pools) { scene.remove(pools); pools.dispose?.(); } },
+      get stationPlazas() { return spz; }, get stationSkins() { return skz; }, get plazaSites() { return psz; }, get gardens() { return gdz; }, get teaFields() { return tea.layer; }, get bambooGrove() { return bamboo.layer; },
+      get items() { return inner?.items || []; }, get busy() { return loading || !!inner?.busy || !!spz?.busy || !!skz?.busy || !!psz?.busy || !!gdz?.busy || !!tea.layer?.busy || !!bamboo.layer?.busy; }, get mesh() { return inner?.mesh; }, get trees() { return freeT.length; }, get heads() { return heads; }, get pools() { return pools; },
+      update(t, p) { if (!asked && p && o.manifest?.chunks && !o.manifest.chunks[Mfloor(p.x / C0) + ',' + Mfloor(p.z / C0)]) ask(); inner?.update(t, p); night(); plazas(p); spz?.update(t, p); skz?.update(t, p); psz?.update(t, p); gdz?.update(t, p); tea.layer?.update(t, p); bamboo.layer?.update(t, p); },
+      dispose() { dead = true; inner?.dispose(); spz?.dispose(); spz = null; skz?.dispose(); skz = null; psz?.dispose(); psz = null; gdz?.dispose(); gdz = null; tea.dispose(); bamboo.dispose(); if (heads) { scene.remove(heads); hg.dispose(); hm.dispose(); pg.dispose(); } if (pools) { scene.remove(pools); pools.dispose?.(); } },
     };
   };
   return { index, placeSteps, place: o => run(placeSteps(o)), create };

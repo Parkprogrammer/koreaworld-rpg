@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { make, rowField, clipBox, ears, TEA, CELL, HEDGE_MAX } from '../public/props/tea-fields.js';
+import { make, rowField, TEA, CELL, HEDGE_MAX } from '../public/props/tea-fields.js';
+import { clipBox, ears } from '../public/props/field-kit.js';
 import { TEA_AT } from '../public/props/small-parks.js';
 import { pip } from '../src/street-props.js';
 

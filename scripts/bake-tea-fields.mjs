@@ -9,6 +9,7 @@
 // Run: node scripts/bake-tea-fields.mjs [--check]
 import fs from 'node:fs';
 import path from 'node:path';
+import { clearCircles, inside, segD } from './lib/clear-circles.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), RAW = path.join(ROOT, 'raw/osm/tea-fields.json');
 const OUT = path.join(ROOT, 'public/props/tea-fields-data.js'), CLEAR = path.join(ROOT, 'public/data/landmark-tree-clear.json');
@@ -25,8 +26,6 @@ if (!fs.existsSync(RAW)) { console.log('[tea-fields] raw/osm/tea-fields.json mis
 const J = JSON.parse(fs.readFileSync(RAW, 'utf8')), O = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')).origin;
 const heroes = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8')).heroLandmarks;
 const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], r1 = v => Math.round(v * 10) / 10;
-const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
-const segD = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - t * dx, z - az - t * dz); };
 const north = (ring, la) => ring.flatMap(([lo, a], i) => {
   const [lo2, a2] = ring[(i + 1) % ring.length], out = a >= la ? [[lo, a]] : [];
   if (a >= la !== a2 >= la) out.push([lo + (lo2 - lo) * (la - a) / (a2 - a), la]);
@@ -59,23 +58,9 @@ for (const [key, S] of Object.entries(SITES)) {
       run.push(b);
     }
   }
-  // Circles that keep the forest off the fields: the largest that fits first, until the rest is small
-  for (const f of F) {
-    const xs = f.P.map(p => p[0]), zs = f.P.map(p => p[1]), pts = [], belt = lines.filter(l => l.hw === 9);
-    for (let x = Math.min(...xs); x <= Math.max(...xs); x += 5) for (let z = Math.min(...zs); z <= Math.max(...zs); z += 5) {
-      if (!inside(f.P, x, z)) continue;
-      let d = Infinity; f.P.forEach((p, i) => { d = Math.min(d, segD(x, z, p, f.P[(i + 1) % f.P.length])); });
-      for (const l of belt) for (let i = 1; i < l.P.length; i++) d = Math.min(d, segD(x, z, l.P[i - 1], l.P[i]) - 6);
-      if (d > 0) pts.push({ x, z, d: d + 4 });
-    }
-    const n = pts.length; let left = pts;
-    while (left.length > n * 0.06) {
-      let best = null, most = 0;
-      for (const p of pts) { if (p.d * p.d * Math.PI / 25 < most) continue; const k = left.reduce((s, q) => s + ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < p.d * p.d), 0); if (k > most) { most = k; best = p; } }
-      if (most < 5) break;
-      circles.push([+(O.lat - best.z / O.kz).toFixed(6), +(O.lon + best.x / O.kx).toFixed(6), Math.round(best.d), NOTE]);
-      left = left.filter(q => (q.x - best.x) ** 2 + (q.z - best.z) ** 2 >= best.d * best.d);
-    }
+  const belt = lines.filter(l => l.hw === 9);
+  for (const f of F) for (const [x, z, r] of clearCircles(f.P, (px, pz) => Math.min(Infinity, ...belt.flatMap(l => l.P.slice(1).map((q, i) => segD(px, pz, l.P[i], q) - 6))))) {
+    circles.push([+(O.lat - z / O.kz).toFixed(6), +(O.lon + x / O.kx).toFixed(6), Math.round(r), NOTE]);
   }
   rows.push([S.id, S.row, c, [r1(hp[0] - c[0]), r1(hp[1] - c[1]), S.skip[1]], F.map(f => [f.ang === 'contour' ? null : f.ang, loc(f.P)]), paths.map(([hw, P]) => [hw, loc(P)])]);
   console.log(`[tea-fields] ${S.id}: ${F.length} fields, ${paths.length} path pieces`);
