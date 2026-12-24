@@ -2456,8 +2456,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     ag.sig = 2;
     if (d > 0.5) return Mmin(sp, Mmax(1.2, Msqrt(3 * d)));
-    if (!a.st) a.st = { x: x - tz * (ag.wid * 0.5 + 0.7), z: z + tx * (ag.wid * 0.5 + 0.7), y: a.y, yaw: 0, s: 1, tx: 1 }, a.wt = 10;
-    if (Mhypot(a.x - a.st.x, a.z - a.st.z) < 0.5) { a.ab = 1; a.wt = 0; a.st = 0; h.t = 11; }
+    const D = globalThis.__koopStreetDents, al = D?.wait?.(ag) || 0; // 뒷문 (traffic-ext/street-dents.js)
+    if (!a.st) a.st = { x: x + tx * al - tz * (ag.wid * 0.5 + 0.7), z: z + tz * al + tx * (ag.wid * 0.5 + 0.7), y: a.y, yaw: 0, s: 1, tx: 1 }, a.wt = 10;
+    if (al ? D.board(ag, a, h, dt) : Mhypot(a.x - a.st.x, a.z - a.st.z) < 0.5) { a.ab = 1; a.wt = 0; a.st = 0; h.t = 11; }
     return 0;
   }
   // 옆 차로가 비었을 때만 차로를 바꾼다(옆이나 바로 앞뒤에 같은 방향 차가 있으면 깜빡이만 켜고 기다린다).
