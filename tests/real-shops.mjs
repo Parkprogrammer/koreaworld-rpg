@@ -13,6 +13,9 @@ for (const [key, rows] of Object.entries(table)) {
 }
 // Building index of each entry: the running sum of the steps, less one.
 const holds = (key, index) => { let i = -1; return table[key].some(v => (i += v) === index); };
+// The Jamsil offices retain their street-facing shops below the GLBs.
+// Both need the class 7 footpath search even after a full rebuild.
+assert.ok(holds('21,11', 6) && holds('21,11', 24), 'SDS West and Tower 730 footpath shops');
 // The old factory in Seongsu whose shops stand on the street face, half a metre outside the outline.
 assert.ok(holds('13,5', 251));
 // An academy near Gangnam station (registered as a school) and a mixed tower with ten shops.
@@ -70,7 +73,7 @@ tables[21] = table;
 // Houses over parking (Haebangchon, a slope): the storeys above the opening never start inside a window.
 {
   const read = f => { const b = readFileSync(new URL('../public/chunks/' + f, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
-  const { wall: { pos, uv, idx }, shop, coll } = await build('1,5', read(chunks['1,5'].file), read('height_0_2.bin')), starts = [];
+  const { wall: { pos, uv, idx }, shop, coll } = await build('1,5', read(chunks['1,5'].file), read('height_0_2.bin')), starts = [], above = [];
   const houses = coll.filter(c => c.pil), fronts = new Set(); // walls with a shop have no opening
   const place = (p, a, b) => [0, 2].map(i => Math.round((p[a * 3 + i] + p[b * 3 + i]) * 5)).join();
   for (let v = 0; v < shop.pos.length / 3; v += 4) fronts.add(place(shop.pos, v, v + 1));
@@ -78,10 +81,13 @@ tables[21] = table;
     // The two lower corners of the storeys, by the window rows in their texture coordinates.
     const [a, b, c] = [0, 1, 2].map(i => idx[t + (i + r) % 3]), low = uv[a * 2 + 1], x = (pos[a * 3] + pos[b * 3]) / 2, z = (pos[a * 3 + 2] + pos[b * 3 + 2]) / 2;
     if (uv[b * 2 + 1] !== low || uv[c * 2 + 1] < low + .5 || Math.abs(uv[a * 2] - uv[b * 2]) < 1) continue;
-    if (!fronts.has(place(pos, a, b)) && houses.some(({ pts: p }) => onWall(x, z, p))) starts.push(low % 1);
+    if (fronts.has(place(pos, a, b))) above.push(low % 1);
+    else if (houses.some(({ pts: p }) => onWall(x, z, p))) starts.push(low % 1);
   }
   const cut = starts.filter(v => v > .2 && v < .9).length;
   console.log(`${houses.length} houses over parking, ${starts.length} walls, ${cut} start inside a window`);
   assert.ok(houses.length > 10 && starts.length > 40 && !cut);
+  // The row above a shop front starts at a storey line, wherever the front ends.
+  assert.ok(above.length > 20 && above.every(v => v < .01 || v > .99), 'whole windows above shop fronts: ' + above.length);
 }
 console.log('[PASS] real shops');
