@@ -5,16 +5,17 @@
 import { busInterior, doorLeaf, interiorMaterial, SEATS, DRIVER, DOORS, HALF, FLOOR, SIGNS, walk, floorAt, standBy, doorAt, aimSeat } from './bus-interior.js';
 import { boatGeo, litAt } from './boat-geometry.js';
 import { nextStops, aheadStop, stopName } from '../journey/bus-ride-core.js';
+import { isRestDay } from '../lib/kr-holidays.js';
 const { PI, sin, cos, min, max, abs, hypot, floor, round, atan2 } = Math;
 
 export const EYE = 1.6, SEATED_EYE = 1.18, WALK = 1.35, RUN = 2.4, SEAT_TOP = 0.46;
 const rnd = n => { const v = sin(n * 127.1 + 11.7) * 43758.5453; return v - floor(v); };
-/** Share of the seats taken at an hour (estimate: full at both rush hours, quiet late and at dawn). */
+/** Share of the seats taken at an hour (estimate: full at both rush hours, quiet late and at dawn).
+ *  Weekends and public holidays have no commute: a quiet morning and the most riders in mid afternoon, the shape of RUSH_SHARE_WE in regional.js. */
 export function share(h, weekend = false) {
-  const P = [[0, .10], [5, .15], [6.5, .45], [7.5, .90], [8.8, .92], [10, .45], [14, .45], [16, .60], [18, .92], [19.5, .75], [21.5, .45], [24, .10]];
+  const P = weekend ? [[0, .10], [5, .10], [7, .25], [9, .40], [11, .50], [14.5, .58], [17, .55], [19.5, .42], [21.5, .33], [24, .10]] : [[0, .10], [5, .15], [6.5, .45], [7.5, .90], [8.8, .92], [10, .45], [14, .45], [16, .60], [18, .92], [19.5, .75], [21.5, .45], [24, .10]];
   let k = 0; while (k < P.length - 2 && P[k + 1][0] <= h) k++;
-  const [a, b] = [P[k], P[k + 1]], v = a[1] + (b[1] - a[1]) * max(0, min(1, (h - a[0]) / (b[0] - a[0])));
-  return weekend ? min(.6, .12 + v * .55) : v;
+  const [a, b] = [P[k], P[k + 1]]; return a[1] + (b[1] - a[1]) * max(0, min(1, (h - a[0]) / (b[0] - a[0])));
 }
 // places to stand: against the padded wall of the wheelchair bay, looking out
 export const STANDS = [[0.74, 0.46], [0.74, 0.06], [0.74, -0.34], [0.74, -0.66]];
@@ -150,8 +151,8 @@ export function start(G, toast) {
 
 function createRide(G, toast, traffic, trip) {
   const { THREE, st, scene, camera, keys } = G, D = document, bus = trip.bus, M = new THREE.Matrix4(), V = new THREE.Vector3(), U = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), L = new THREE.Matrix4();
-  const seoul = new Date(Date.now() + 324e5), no = traffic.riding?.showNo || '', hour = () => G.hour ?? G.clockH?.() ?? seoul.getUTCHours(), day = seoul.getUTCDay();
-  const crew = createCompany(trip.spawn * 31 + bus.slot * 7 + (bus.kind === 'greenBus' ? 3 : 0), share(hour(), day === 0 || day === 6)), me = { x: -.2, z: 4.2, ...(trip.start || (trip.x != null ? { x: trip.x, z: trip.z } : null)) };
+  const seoul = new Date(Date.now() + 324e5), no = traffic.riding?.showNo || '', hour = () => G.hour ?? G.clockH?.() ?? seoul.getUTCHours();
+  const crew = createCompany(trip.spawn * 31 + bus.slot * 7 + (bus.kind === 'greenBus' ? 3 : 0), share(hour(), isRestDay())), me = { x: -.2, z: 4.2, ...(trip.start || (trip.x != null ? { x: trip.x, z: trip.z } : null)) };
   let seated = null, outside = false, over = false, yaw = NaN, doors = 0, swing = 0, aim = null, signT = 0, shown = '', bar = '', given = null, guests = null, talk = null, satT = 0, asked = false;
 
   // ---- drawing ----
