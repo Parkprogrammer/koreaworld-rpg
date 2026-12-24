@@ -422,7 +422,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       //   per-car property reads stay monomorphic; undefined reads exactly like a missing field. Added by assignment because an object literal of 128 or more
       //   properties starts in dictionary mode.
       ag.rankFare = false;
-      ag.hl = ag.run = ag.sch = ag.ns = ag.pT = ag._u = ag.spawnN = ag.sr = ag.respawn = ag.bx = ag.bt = ag.jrG = ag._le = ag._hE = ag.nf = ag.nx = ag.n2 = ag.n2e = ag._who = ag._fd = ag._wr = ag.bxE = ag.releasePair = ag.sdR = ag.goR =
+      ag.hl = ag.run = ag.sch = ag.ns = ag.pT = ag._u = ag.spawnN = ag.sr = ag.respawn = ag.bx = ag.bt = ag.jrG = ag._le = ag._hE = ag.nf = ag.nx = ag.n2 = ag.n2e = ag.n3 = ag.n3e = ag._who = ag._fd = ag._wr = ag.bxE = ag.releasePair = ag.sdR = ag.goR =
         ag._pE = ag._pH = ag._pN = ag._pC = ag.rc = ag.rc0 = ag.doorAt = ag.waitUntil = ag.servedStop = ag.showNo = ag.showName = ag.spT = ag.pk = ag.kb = ag.kri = ag.kro = ag.krt = ag.rkE = ag.rkS = ag.rent = ag.pN =
         ag.icHx = ag.icHz = ag.icN = ag.icS = ag._whoH = ag._srN = ag._srT = ag._rs = ag._gd = ag._gn = ag._ckT = ag._ckZ = ag._rwL = ag._rwP = ag._rwS = ag._rwT = ag._rwZ = ag._ms0 = ag._b = ag._ut = ag._rtX =
         ag._rtZ = ag._c0 = ag._c0d = ag._dw = ag._bs = ag._ls = ag.reck = ag.skid = ag.condition = ag.draped = ag.fr = ag.pull = ag.homeEdge = ag.byHome = ag._ps = ag.hz = undefined;
@@ -2562,7 +2562,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // 다음 길은 150m 앞에서 미리 골라(회전 차로로 옮길 거리 확보) 깜빡이와 차로 변경을 일찍 시작한다.
     if (e.laneRoutes && !ag.isBus && !ag.pursuit && !ag.cv && ag.nf === e &&
         ag.nx !== e.laneRoutes[ag.lane]?.[0]) ag.nf = ag.n2e = null;
-    if (!ag.pursuit && ag.nf !== e && rem < 150) { ag.nf = e; ag.nx = ag.n2e === e && ag.n2 ? ag.n2 : chooseNextEdge(ag, e); ag.n2 = ag.nx?.L < 60 ? chooseNextEdge(ag, ag.nx) : null; /* 60 m 안 다음 간선이면 그다음 회전과 신호도 미리 본다 */ ag.n2e = ag.nx; ag.turn = turnOf(e, ag.nx);
+    if (!ag.pursuit && ag.nf !== e && rem < 150) { ag.nf = e; ag.nx = ag.n2e === e && ag.n2 ? ag.n2 : chooseNextEdge(ag, e); ag.n2 = ag.nx?.L < 60 ? ag.n3e === ag.nx && ag.n3 || chooseNextEdge(ag, ag.nx) : null; /* 60 m 안 다음 간선이면 그다음 회전과 신호도 미리 본다 */ ag.n2e = ag.nx; ag.turn = turnOf(e, ag.nx);
       // 넓은 교차로는 노드 둘(사이에 짧은 간선)로 그려져 좌회전이 두 칸에 걸친다: 짧은 간선 다음 회전이 이 길 기준으로도 같은 쪽이면 미리 그 회전 차로로 간다.
       if (!ag.turn && ag.n2 && ag.nx.L < 35) { const t2 = turnOf(e, ag.n2); if (t2 && turnOf(ag.nx, ag.n2) === t2) ag.turn = t2; }
       // A driver already on the median side of an unlit feeder should
@@ -2599,8 +2599,16 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         // 다음 간선이 짧으면 그 끝의 회전도 지금부터 줄인다: 예전에는 34 m 간선에 들어서는 순간 끝 회전 속도로 급제동했다(신촌).
         const n2 = ag.n2e === dest && ag.n2;
         if (n2 && n2 !== e && dest.L < 60 && !(n2.v === dest.u && n2.u === dest.v)) {
-          const d2 = dest.dx1 * n2.dx0 + dest.dz1 * n2.dz0, v2 = d2 > .985 ? 99 : 5 + 13 * Mmax(0, d2) ** 3;
+          const d2 = Mmin(dest.dx1 * n2.dx0 + dest.dz1 * n2.dz0, dest.L < 20 && !dest.ring ? e.dx1 * n2.dx0 + e.dz1 * n2.dz0 : 1), v2 = d2 > .985 ? 99 : 5 + 13 * Mmax(0, d2) ** 3;
           if (v2 < 30) sp = Mmin(sp, Msqrt(v2 * v2 + 5 * Mmax(0, rem + dest.L - 3)));
+          // Two short links in a row (7 m and 10 m between the halves of a divided road) hid the corner behind them until the bus was
+          // on it at 40 km/h. Settle that turn too and slow down for it. The last metres of a link can already point into the turn,
+          // so the angle counts from this road.
+          if (dest.L + n2.L < 45) {
+            if (ag.n3e !== n2) { ag.n3e = n2; ag.n3 = chooseNextEdge(ag, n2); }
+            const n3 = ag.n3, d3 = n3 && !dest.ring && !n2.ring ? Mmin(n2.dx1 * n3.dx0 + n2.dz1 * n3.dz0, e.dx1 * n3.dx0 + e.dz1 * n3.dz0) : 1, v3 = 5 + 13 * Mmax(0, d3) ** 3;
+            if (d3 < .94) sp = Mmin(sp, Msqrt(v3 * v3 + 5 * Mmax(0, rem + dest.L + n2.L - 3)));
+          }
         }
         const cc = !ag.cv && e.cvc?.get(dest.id * 8 + ag.lane);
         if (cc && cc[0] < 30) sp = Mmin(sp, Msqrt(cc[0] * cc[0] + 5 * Mmax(0, rem - cc[1])));

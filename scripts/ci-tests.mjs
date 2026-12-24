@@ -298,7 +298,7 @@ const northPacks = new Map(Object.entries({
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
   // side-roads.json and turn-links.json are built from the roads in the chunks. PR 744 moved a road and left them old.
-  [/^public\/(?:chunks\/(?:c_[-\d_]+\.bin|manifest\.json)$|data\/(?:road-links|side-roads|turn-links|tunnel-roads)\.json$)/, ['traffic-smooth']],
+  [/^public\/(?:chunks\/(?:c_[-\d_]+\.bin|manifest\.json)$|data\/(?:road-links|side-roads|turn-links|tunnel-roads)\.json$)/, ['traffic-smooth', 'traffic-glide']],
   // The baked station paint keeps a signature of the roads in each chunk.
   [/^public\/(?:chunks\/c_[-\d_]+\.bin|structs\/station-paint\.js)$/, ['road-paint']],
   // JSON.stringify turns -0 into 0, and these three count the -0 values.
