@@ -90,7 +90,7 @@ export function overlap(ax, az, afx, afz, al, aw, bx, bz, bfx, bfz, bl, bw, m = 
 export const slowTo = (v, d) => sqrt(v * v + 5 * max(0, d));
 
 export function createAfterCrash({ THREE = null, G = () => globalThis.__game || {}, uturns = new Map(), unseen = () => true, events = street, load = loadCitizen, dress = loadPerson } = {}) {
-  const cases = new Map(), near = new Map(), bodies = [], outOb = [], fires = new Map(), blasts = new Map();
+  const held = new Set() /* cars whose crash accident.js settles: here they only stand in the road */, cases = new Map(), near = new Map(), bodies = [], outOb = [], fires = new Map(), blasts = new Map();
   let clock = 0, scanT = 0, sources = [], roundT = 0;
   const stats = { hits: 0, out: 0, photos: 0, pulled: 0, parcels: 0, reversed: 0, turned: 0, away: 0 };
   const D = globalThis.document;
@@ -104,7 +104,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
   // traffic-ext/impacts.js: closing in m/s, mine: the player's car did it, (x, z) where the other one stood
   function hit(ag, closing, mine, x, z) {
     const tr = G().traffic, m = ag.motion;
-    if (!m || ag.parked || !ag.edge || ag.police || ag.emg || ag.pursuit || ag.fr || ag.sr || ag === tr?.riding?.agent || !(closing > 1)) return;
+    if (!m || ag.parked || !ag.edge || ag.police || ag.emg || ag.pursuit || ag.fr || ag.sr || ag.em || ag.towed || held.has(ag) || ag === tr?.riding?.agent || !(closing > 1)) return;
     let c = cases.get(ag);
     if (c && c.n !== ag.spawnN) { end(c); c = null; }
     const dx = x - m[4], dz = z - m[6], a = dx * m[7] + dz * m[8], s = dx * m[8] - dz * m[7], hl = ag.len / 2, hw = ag.wid / 2;
@@ -225,7 +225,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
     const p = player(); if (!THREE || !p || bodies.length || left.length) return;
     for (const ag of agents()) {
       const m = ag.motion;
-      if (ag.kind !== 'truck' || !ag.active || !(m[2] > 7) || !(ag.hc > 60) || ag.sig !== 3 || ag.hl || ag.skid || ag.fz || ag.parked || ag._errand === ag.spawnN || cases.has(ag) || hypot(m[4] - p.x, m[6] - p.z) > NEAR - 5 || !ag.edge?.c) continue;
+      if (ag.kind !== 'truck' || !ag.active || !(m[2] > 7) || !(ag.hc > 60) || ag.sig !== 3 || ag.hl || ag.skid || ag.fz || ag.parked || ag._errand === ag.spawnN || cases.has(ag) || held.has(ag) || hypot(m[4] - p.x, m[6] - p.z) > NEAR - 5 || !ag.edge?.c) continue;
       ag._errand = ag.spawnN; const at = doorstep(ag); if (!at) continue;
       const c = { ag, n: ag.spawnN, f: 0, mine: false, side: [-ag.len / 2, 0, true], ph: 'stand', how: 'parcel', at, t: 0, all: 0, stood: 0, say: '', sayT: 0, honked: true, b: null };
       cases.set(ag, c); out(c); return;
@@ -447,15 +447,16 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
   function look() {
     sources = [];
     for (const c of cases.values()) if (c.ph !== 'go' && c.how !== 'parcel' && (c.ag.motion[1] < 2 || c.ag.skid)) sources.push({ x: c.ag.motion[4], y: c.ag.motion[5], z: c.ag.motion[6], ag: c.ag, k: 'crash' });
+    for (const ag of held) if (ag.active) sources.push({ x: ag.motion[4], y: ag.motion[5], z: ag.motion[6], ag, k: 'crash' }); else held.delete(ag);
     const W = globalThis.__koopWear, burning = W?.recs?.size || W?.fx ? W.fires() : [];
     for (const f of burning) if (!f.aloft && f.y > -1000) { if (!fires.has(f.id)) fires.set(f.id, clock); sources.push({ x: f.x, y: f.y, z: f.z, ag: f.id?.motion ? f.id : null, k: 'fire', at: fires.get(f.id) }); }
     if (fires.size) for (const k of fires.keys()) if (!burning.some(f => f.id === k)) fires.delete(k);
-    if (W?.recs) for (const r of W.recs.values()) if (r.wrecked && r.ag && !r.boat && (r.ag.motion[2] = max(r.ag.motion[2], 1)) /* a standing obstacle, so the manager steers round it */ && !burning.some(f => f.id === r.ag)) sources.push({ x: r.x, y: r.y, z: r.z, ag: r.ag, k: 'crash' });
+    if (W?.recs) for (const r of W.recs.values()) if (r.wrecked && r.ag && !r.boat && !r.ag.towed && (r.ag.motion[2] = max(r.ag.motion[2], 1)) /* a standing obstacle, so the manager steers round it */ && !burning.some(f => f.id === r.ag)) sources.push({ x: r.x, y: r.y, z: r.z, ag: r.ag, k: 'crash' });
     if (events.any) for (const e of events.list) if (e.kind === 'blast') { if (!blasts.has(e.id)) blasts.set(e.id, clock); if (clock - blasts.get(e.id) < 1.2) sources.push({ x: e.x, y: e.y, z: e.z, ag: e.who?.ag || null, k: 'blast', id: e.id }); }
     if (blasts.size && !events.any) blasts.clear();
   }
   const rec = ag => { let r = near.get(ag); if (!r) near.set(ag, r = { n: ag.spawnN, cap: 1e9, hz: 0, hold: 0, boost: 0, wait: 0, rv: null, blast: 0, tryT: 0, seen: 0 }); return r; };
-  const ours = ag => ag.active && ag.edge && !ag.police && !ag.emg && !ag.pursuit && !ag.sr && !ag.fr && ag.condition !== 0 && ag !== G().traffic?.riding?.agent;
+  const ours = ag => ag.active && ag.edge && !ag.police && !ag.emg && !ag.pursuit && !ag.sr && !ag.fr && !ag.em && !ag.towed && !held.has(ag) && ag.condition !== 0 && ag !== G().traffic?.riding?.agent;
   function scan() {
     look();
     for (const r of near.values()) { r.cap = 1e9; r.hz = 0; r.fire = 0; }
@@ -527,7 +528,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
   function steer(dt) {
     for (const [ag, r] of near) {
       const m = ag.motion;
-      if (!ours(ag) || ag.spawnN !== r.n || ag.skid || cases.has(ag) || uturns.has(ag)) { near.delete(ag); if (ag.spawnN !== r.n || !cases.has(ag)) ag.hz = 0; continue; }
+      if (!ours(ag) || ag.spawnN !== r.n || ag.skid || cases.has(ag) || uturns.has(ag)) { near.delete(ag); if (!held.has(ag) && (ag.spawnN !== r.n || !cases.has(ag))) ag.hz = 0; continue; }
       let cap = r.cap; if (clock < r.hold) cap = 0;
       if (r.rv) { // backwards along the lane, the manager keeps the car standing meanwhile
         const v = r.rv; v.v = min(2.2, v.v + 1.4 * dt, sqrt(2.4 * max(0, v.left)) + .05); const d = min(v.left, v.v * dt); v.left -= d; m[0] -= d; m[4] -= m[7] * d; m[6] -= m[8] * d; m[1] = 0; m[2] = max(m[2], .3); ag.sig = 3;
@@ -542,13 +543,13 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
   }
 
   const api = {
-    hit, doorstep, stats, cases, bodies, near,
+    hit, doorstep, stats, cases, bodies, near, held,
     // carjack.js: the player takes this car. true if its driver is standing outside
     take(ag) { const c = cases.get(ag); if (!c) return false; c.ph = 'taken'; ag.hz = 0; if (ag.skid) ag.skid.hold = 0; if (c.own) ag.hl = null; bubble(c, null); const b = c.b, was = !!b?.o.visible; if (b) orphan(b, true); cases.delete(ag); return was; },
     update(dt) {
       clock += dt; errands(dt);
       for (let i = left.length; i--;) { const m = left[i]; if (left.length > 1 || unseen(m.position.x, m.position.z, 2500)) { clearBox(m); left.splice(i, 1); } }
-      if (!cases.size && !bodies.length && !near.size && !events.any && !globalThis.__koopWear?.recs?.size) { // only a look now and then whether the player's own car burns
+      if (!cases.size && !held.size && !bodies.length && !near.size && !events.any && !globalThis.__koopWear?.recs?.size) { // only a look now and then whether the player's own car burns
         if ((scanT -= dt) > 0) return; scanT = .5; if (!(globalThis.__koopWear?.fx?.mine?.()?.strength > 0)) { if (sources.length) sources = []; return; }
         scanT = 0;
       }
