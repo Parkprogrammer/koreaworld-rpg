@@ -19,7 +19,7 @@ const HALL=rect(-28.4,-12.5,16.2,11), WING=rect(-.1,-47.5,16.2,-12.5), PORTICO=r
 export function place(heightAt) {
   const x=O[0]+C[0], z=O[1]+C[1], g=heightAt(x,z), at=pts=>pts.map(([a,b])=>[fix(a+O[0]),fix(b+O[1])]);
   return {
-    id:'council-hall',name:'서울특별시의회 본관',english:'Seoul Metropolitan Council',gu:'중구',x,z,h:46.6,r:48,
+    id:'council-hall',near:900,name:'서울특별시의회 본관',english:'Seoul Metropolitan Council',gu:'중구',x,z,h:46.6,r:48,
     base:fix(heightAt(O[0]+17,O[1])-g),
     tile:'-1_-1',
     parcels:[{index:72,was:12,h:19,tint:[196,194,186],at:[-124.08,-113.81],

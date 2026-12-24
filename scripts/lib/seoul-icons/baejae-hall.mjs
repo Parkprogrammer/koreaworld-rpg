@@ -22,7 +22,7 @@ const TOP=8.9, EAVE=9.4, PITCH=.48, RUN=D/2+E, RIDGE=EAVE+RUN*PITCH, M=11.4;
 export function place(heightAt) {
   const [x,z]=P(W/2,-D/2), g=heightAt(x,z), pin=P(M,-1);
   return {
-    id:'baejae-hall',name:'배재학당역사박물관',english:'Appenzeller Noble Memorial Museum',gu:'중구',x,z,h:fix(G+15.35-g),r:17,
+    id:'baejae-hall',near:700,name:'배재학당역사박물관',english:'Appenzeller Noble Memorial Museum',gu:'중구',x,z,h:fix(G+15.35-g),r:17,
     base:fix(G-g),
     tile:'-1_0',
     // The elevation grid dips by 1.7 m under the north end and humps on the lawn.
