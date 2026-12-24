@@ -34,12 +34,13 @@ async function people() {
 
 const busy = () => { const s = globalThis.__game?.streamer?.stats?.(); return !s || s.inFlight || s.queued; };
 const done = {}, step = {};
+let quiet;
 for (const k of ['body', 'cars', 'people']) step[k] = new Promise(ok => { done[k] = ok; });
 async function calm() {
   await step.people;
-  while (busy()) await wait(400);
+  for (let i = 0; i < 150 && busy(); i++) await wait(400); // one look at the city for all who wait, for a minute at most
 }
-export const when = (k, max) => Promise.race([k === 'calm' ? calm() : step[k], wait(max)]);
+export const when = (k, max) => Promise.race([k === 'calm' ? quiet ||= calm() : step[k], wait(max)]);
 
 const built = !!document.querySelector('script[type=importmap]'); // the start pack of the cars is made by the build
 let begun;
