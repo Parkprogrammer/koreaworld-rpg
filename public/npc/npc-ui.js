@@ -943,7 +943,7 @@ export function create(X) {
     saveCont(); { const mine = life; void deckP.then(() => life === mine && keepLife()); }
     if (sp || away) {
       const from = { ...g.st.pos }, gu = S.curGu;
-      try { await (sp ? placeAt(g, toX(sp.lon), toZ(sp.lat)) : g.safeTeleport(...back)); } catch {}
+      try { await (sp ? placeAt(g, toX(sp.lon), toZ(sp.lat), sp.from && { f: sp.f, from: { x: toX(sp.from.lon), z: toZ(sp.from.lat) }, to: { x: toX(sp.to.lon), z: toZ(sp.to.lat) } }) : g.safeTeleport(...back)); } catch {}
       active.moving = false; if (Math.hypot(g.st.pos.x - from.x, g.st.pos.z - from.z) > 5e3) active.leftGu = gu;
       if (active !== life || S.disposed) return;
       life.nlK = null; // 여가 대체 자리는 옮긴 뒤의 자리로 다시 정한다
