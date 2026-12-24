@@ -578,5 +578,6 @@ export function createDispatch(c) {
   if (c.coll?.hits && c.scene) import('./station-front.js').then(m => { if (!c.closed()) F = m.createStationFronts(c, { bases: () => DB?.fire || [], front, at }); }).catch(e => console.warn('[dispatch]', e));
   join(import('./ambulance.js'));
   join(import('./fires.js'));
+  join(import('./accident.js'));
   return api;
 }

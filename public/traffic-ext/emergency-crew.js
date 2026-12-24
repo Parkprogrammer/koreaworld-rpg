@@ -13,11 +13,14 @@
 //   m.local(x, y, z) -> [x, y, z]             a point of the world in this person's own space, for hold_at, touch, tend
 //   m.hold = { x, z, y, yaw, v }              carried along by something else (behind a stretcher): no walking of its own. null ends it
 //   m.down                                    hit by the player's car. It gets up by itself; wait for it
+//   m.mortal = 'driver'                       how casualties.js names this person: hit hard enough, they stay down until paramedics come
+//   m.away                                    taken to hospital: the body is gone, call remove()
 //   m.remove()                                aboard again, or gone
 //   crew.frame(dt, addOb)                     once a frame: moves everybody and makes traffic wait for them
 //   crew.dispose()
 // createWalker(env, o) is the walking alone (a stretcher uses it): { x, y, z, yaw, v, go, step }.
 import { drivingBody, touch, strikePerson } from './street-contact.js';
+import { casualties as CA, harmOf, feetOf } from '../life/casualties.js';
 import { loadPerson, releaseCitizen, keepDoing } from '../npc/citizen-double.js';
 
 const { sin, cos, atan2, hypot, min, max, abs, round, ceil } = Math;
@@ -161,7 +164,7 @@ export function createCrew(c) {
       id, n, o, ready: false, down: null, hold: null, gone: false,
       act(name, options) { return keepDoing(n, name, options); },
       local(px, py, pz) { const dx = px - m.x, dz = pz - m.z, s = sin(m.yaw), k = cos(m.yaw), b = 1 / (n.d?.body?.size || 1); return [(dx * k - dz * s) * b, (py - m.y) * b, (dx * s + dz * k) * b]; },
-      remove() { if (m.gone) return; m.gone = true; const i = list.indexOf(m); if (i >= 0) list.splice(i, 1); o.removeFromParent(); releaseCitizen(n); },
+      remove() { if (m.gone) return; m.gone = true; const i = list.indexOf(m); if (i >= 0) list.splice(i, 1); if (m.ca) { m.ca = null; CA.drop(m.key); } o.removeFromParent(); releaseCitizen(n); },
     });
     loadPerson(n, look => dress(look, id)).then(() => { if (m.gone) return; if (!n.d) standIn(o, color); m.ready = true; scene.add(o); });
     list.push(m);
@@ -172,15 +175,18 @@ export function createCrew(c) {
     if (!(hit?.speed > 2.2)) return;
     const k = strikePerson(car, PC, hit);
     m.down = { vx: k.vx, vy: k.vy, vz: k.vz, spin: k.spin, t: 0 };
+    if (m.mortal && CA.hurt(m.key ??= 'crew-' + m.id, harmOf(hit.speed)) <= 0) m.ca = CA.collapse({ who: m.mortal, key: m.key, pos: m, feet: () => !m.n.d?.acts, // 실제 시민 몸은 허리를 축으로 눕는다
+      onUp: () => { m.ca = null; }, onAway: () => { m.ca = null; m.away = true; } });
     globalThis.__game?.traffic?.wanted?.add?.(hit.speed > 9 ? 2 : 1, c.said?.('hitCrew') || '출동 대원을 차로 침');
   }
   function fly(m, dt) {
-    const d = m.down; d.t += dt;
-    if (d.vy || m.y > env.height(m.x, m.z, m.y) + .02) {
+    const d = m.down, bed = m.ca?.bed && (m.n.d?.acts ? m.ca.bed : feetOf(m.ca.bed)); d.t = m.ca ? min(3, d.t + dt) : d.t + dt;
+    if (bed) { m.x = bed.x; m.y = bed.y; m.z = bed.z; m.yaw = bed.yaw; d.vx = d.vy = d.vz = d.spin = 0; }
+    else if (d.vy || m.y > env.height(m.x, m.z, m.y) + .02) {
       m.x += d.vx * dt; m.z += d.vz * dt; d.vy -= 9.8 * dt; m.y += d.vy * dt;
       const gy = env.height(m.x, m.z, m.y); if (m.y <= gy) { m.y = gy; d.vy = 0; d.vx *= .4; d.vz *= .4; }
     } else { d.vx *= .9; d.vz *= .9; }
-    const falls = m.act(d.t < 3.6 ? 'knocked_down' : null);
+    const falls = m.act(bed ? 'on_stretcher' : d.t < 3.6 ? 'knocked_down' : null);
     m.o.position.set(m.x, m.y + (falls ? 0 : .11), m.z); m.o.rotation.set(falls ? 0 : -min(1.5, d.t * 4 + .6), m.yaw + d.spin * min(.6, d.t), 0, 'YXZ');
     m.n.pose.yaw = m.yaw; m.n.d?.step(dt, 0, undefined, m.n.pose);
     if (d.t > 4.6) { m.down = null; if (falls) m.yaw += d.spin * .6; m.path = null; m.v = 0; }

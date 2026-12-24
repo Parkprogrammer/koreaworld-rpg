@@ -407,7 +407,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         xo: false, // [BLDG-B] expressway-only car (regional.js hwK band above the place share): starts on and keeps to the expressway
         // per-frame numbers written later, declared as numbers so every agent keeps one shape and the writes stay unboxed (NaN reads like the unset value there)
         lv: 0, _hs: 0, _gx: NaN, _gz: NaN, _gw: NaN, _sx: 0, _sy: 0, _sz: 0, _sw: 0, _rx: 0, _ry: 0, _rz: 0, _rw: 0, _pz: NaN, _pL: NaN, _pK: NaN, _hx: NaN, _hz: NaN, _h0: NaN, _h1: NaN, _hK: NaN, _whoV: NaN, rlT: NaN, rlW: NaN, startWait: NaN, wx: NaN, wz: NaN, bkT: NaN, sdC: NaN, sdL: NaN, sdT: NaN,
-        em: null, quiet: false, // 부름을 받고 가는 구급차, 소방차 (traffic-ext/dispatch.js), 사이렌 소리를 끔
+        em: null, hz: null, quiet: false, // 부름을 받고 가는 구급차, 소방차 (traffic-ext/dispatch.js), 사이렌 소리를 끔
         way: null, _leaf: false, // 정류장에서 부른 버스가 갈 길 (bus-boarding.js), 문짝을 접어 그리는 중 (bus-doors.js)
         wp: 0, rw: 0, hc: 0, // only read as (x || 0), !x or x > n, so 0 reads like the unset value
       };
@@ -3598,7 +3598,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           stopped = ag; nearestStop = d;
         }
       }
-      const sv = (ag.sig && simTime * 1.5 % 1 < 0.5 ? ag.sig : 0) + (ag.brk || m[2] > 0 && ag.sig !== 3 ? 4 : 0) + (ag.sr || ag.pursuit ? (simTime * 3 % 1 < 0.5 ? 8 : 16) : 0);
+      const sg = ag.hz ? 3 : ag.sig, sv = (sg && simTime * 1.5 % 1 < 0.5 ? sg : 0) + (ag.brk || m[2] > 0 && sg !== 3 ? 4 : 0) + (ag.sr || ag.pursuit ? (simTime * 3 % 1 < 0.5 ? 8 : 16) : 0);
       // 소수부 = 바퀴 위상(간 거리 / 바퀴 둘레). 굽은 길에서는 차로를 따라 잰 속도와 차체가 실제로 간 거리가 달라(회전에서 30%까지) 자리 변화로 잰다.
       let gone = Mhypot(m[4] - ag.wx, m[6] - ag.wz); if (!(gone < m[1] * dt * 2 + .02)) gone = m[1] * dt; // 처음이거나 다시 배치된 차
       ag.wx = m[4]; ag.wz = m[6];

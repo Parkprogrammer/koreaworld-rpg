@@ -130,6 +130,7 @@ export function createCarjack(g) {
   let me = null, meX = 0, meZ = 0, carHp = 100, carId = null, blastN = 0;
   const ME = 'player';
   function stepHealth(dt) {
+    globalThis.__koopWitness?.step(dt); // 누가 보고 신고하는가 (life/witness.js)
     if (!CA) return;
     CA.step(dt);
     if (st.mode === 'drive' && !C.raceMode && !C.raceLock) {
@@ -602,8 +603,8 @@ export function createCarjack(g) {
     j.path = pts; j.L = L; j.pace = j.own ? clamp(1.8 + L * .25, 2, 3.6) : 4.6; j.dur = clamp(L / j.pace * (j.own ? 1.1 : 1), 0.12, j.own ? 4 : 2.2); j.yaw0 = st.yaw;
     j.inside = atan2(j.cx - j.stance.x, j.cz - j.stance.z);
     // 세워 둔 차: 끌어낼 운전자가 없다. 문 앞에서 잠금을 따고(open을 길게) 바로 탄다.
-    j.parked = !!ag.parked; if (j.parked || j.own) j.retreat = j.stance;
-    jack = j; prompt.style.display = 'none'; dropNpc(); if (!j.parked && !j.own) prepareDriver(j); coast = null;
+    j.parked = !!ag.parked; if (j.parked || j.own || ag.vacant) j.retreat = j.stance;
+    jack = j; prompt.style.display = 'none'; dropNpc(); j.empty = !!ag.vacant; if (!j.parked && !j.own && !j.empty) prepareDriver(j); coast = null; // empty: 접촉사고로 운전자가 내려 있는 차(traffic-ext/accident.js)
     control.reach = 0; st.seat = control; velVec.set(0, 0, 0);
     if (C.ai && !j.own) C.ai = null;
   }
@@ -764,7 +765,7 @@ export function createCarjack(g) {
         const jig = j.parked && f < 0.7 ? sin(j.t * 18) * 0.25 : 0;
         poseAt(person, j.stance, ground(j.stance), j.inside, 0.12 * e); limbs(person, -1.2 * e + jig, -0.5 * e - jig, 0, 0);
         if (f >= 1) {
-          if (j.parked || j.own) next('enter', j.moto ? 0.45 : 0.75);
+          if (j.parked || j.own || j.empty) next('enter', j.moto ? 0.45 : 0.75);
           else { say(pick(j.cop ? COP : FLEE.slice(0, 3)), 1.6); next('reach', 0.3); }
         }
         break;
@@ -828,7 +829,7 @@ export function createCarjack(g) {
       else if (agents().some(a => a.police && a.active && hypot(a.motion[4] - P.x, a.motion[6] - P.z) < 160)) w.add(1, j.parked ? T.parkedTheft : T.theft);
       // 세워 둔 차: 빼앗긴 운전자는 없지만 도난 경보가 울리면 신고된다(확률 추정)
       else if (j.parked) { if (random() < 0.3) { toast(T.alarm); w.add(1, T.parkedTheft); } }
-      else if (random() < 0.35) w.add(1, T.witness);
+      else if (j.empty || random() < 0.35) w.add(1, T.witness);
     }
     setTimeout(() => {
       if (st.mode !== 'drive') return;

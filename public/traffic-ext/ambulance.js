@@ -5,6 +5,7 @@
 // 플레이어는 현장에서 치료를 받고 일어난다(병원에 실려 가면 놀이가 끊기므로 둔 게임적 단순화). 들것은 빈 채로 돌아간다.
 // 실제 현장 처치는 10분 안팎이 걸린다. 여기서는 몇십 초로 줄였다.
 import { createCrew, createWalker } from './emergency-crew.js';
+import { witness } from '../life/witness.js';
 import { openVan, createStretcher, createBag, createGear, BED, FLOOR } from './ambulance-kit.js';
 
 const { sin, cos, atan2, hypot, min, max, PI } = Math;
@@ -33,11 +34,19 @@ export function createService(c) {
   let look = 0, serial = 0;
 
   // ---- 부르기 ----
+  // 곁의 시민이 보고 전화한다(life/witness.js). 아무도 없으면 조금 뒤에 안 보이는 사람이 신고한 것으로 친다(추정). 신고 목록이 멈춰도 LATE초 뒤에는 간다
+  const since = new Map(), LATE = 30;
+  function reported(e, now) {
+    if (!since.has(e.id)) { if (since.size > 60) since.clear(); since.set(e.id, now); }
+    const c = witness.call({ id: 'fallen:' + e.id, kind: 'fallen', to: 119, at: () => e, see: 45, near: 30, alone: e.who === 'player' ? 9 : 14 });
+    return c.state === 'done' || now - since.get(e.id) > LATE;
+  }
   function watch(now) {
     const C = list(); if (!C) return;
     const P = st.pos, D = C.down().filter(e => hypot(e.x - P.x, e.z - P.z) < WATCH && !((refused.get(e.id)?.until ?? 0) > now));
     D.sort((a, b) => (b.who === 'player') - (a.who === 'player') || a.t - b.t);
     for (const e of D) {
+      if (!reported(e, now)) continue;
       if (!dispatch.free('ambulance')) return;
       const job = { id: 'amb' + ++serial, e, x: e.x, z: e.z, y: e.y, end: false, dt: 0, t: 0, people: [], scripts: [] };
       const run = dispatch.call({ kind: 'ambulance', x: e.x, z: e.z, y: e.y, along: -7, min: 3.2, reach: 170, onStop: () => arrived(job), onEnd: (r, why) => over(job, why) });
@@ -47,7 +56,7 @@ export function createService(c) {
       }
       refused.delete(e.id); job.run = run; jobs.push(job);
       if (!C.claim(e.id, job.id)) { run.cancel(); continue; }
-      if (e.who === 'player') toast?.('🚑 119 구급차가 출동했습니다. 잠시만 기다리세요');
+      if (e.who === 'player') toast?.(witness.calls.get('fallen:' + e.id)?.by ? '🚑 지나가던 시민이 119에 신고해 구급차가 출동했습니다. 잠시만 기다리세요' : '🚑 119 구급차가 출동했습니다. 잠시만 기다리세요');
     }
   }
   const alive = job => !job.end && list()?.of(job.e.key) === job.e && job.e.by === job.id;

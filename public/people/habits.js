@@ -87,7 +87,8 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         if (sitting) {
           if (s?.place || cup) { /* busy */ } else if (s) keep('eat', 'eat', 'R'); else if (c.sph && c.st?.tableYaw == null && !c.snack && !(c.talkT > 0)) { const one = !(free.L && free.R); keep('screen', 'text', one ? 'R' : 'both', { arg: { one } }); }
           if (c.xl && !skirt && c.st?.tableYaw == null) keep('legs', 'cross_leg', null, { side: c.xl === 2 ? 'R' : 'L', arg: { free: !(free.L && free.R) } });
-        } else if (style === 'call') keep('screen', 'call', grip);
+        } else if (c.sc?.act === 'film' && c.sc.still && !moving && free.L && free.R) keep('screen', 'photo', 'both', { seconds: Infinity });          // filming what happened (life/onlookers.js)
+        else if (style === 'call') keep('screen', 'call', grip);
         else if (style === 'screen') keep('screen', 'text', grip, { arg: { one: true } });
         // sun and rain without an umbrella
         if (moving && !sitting && style !== 'call' && style !== 'screen') { if (c.wet) keep('sky', 'rain_shield', 'R'); else if (c.vis) keep('sky', 'visor', 'R'); }
