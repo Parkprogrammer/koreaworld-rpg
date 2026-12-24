@@ -1575,8 +1575,6 @@ export function* landmarkSteps({
             const n = o.userData.standardCount;
             // Fine parts wait for e.fit.strips (landmark-ground.js)
             if (o.userData.strips) o.geometry.setDrawRange(0, n);
-            else if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
-              (e.detailParts ??= []).push(o);
             let glow = glowName(o.name);
             for (const m of [].concat(o.material)) {
               if (!m) continue;
@@ -1589,6 +1587,8 @@ export function* landmarkSteps({
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }
           if (MM) e.merged = MM.mergeLandmarkGlb(e.nearGroup, gMats);
+          const fine = e.nearGroup.children.filter(({ geometry: g, userData: { standardCount: n, strips } }) => !strips && Number.isInteger(n) && n > 0 && n % 3 === 0 && n < g?.index?.count);
+          if (fine.length) e.detailParts = fine;
           registerCutaway(gMats);
           e.glbMats = gMats;
           syncGlb(e);

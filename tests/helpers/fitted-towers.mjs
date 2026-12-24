@@ -296,7 +296,10 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
       e.nearGroup.updateMatrixWorld(true);
       const meshes=[];
       e.nearGroup.traverse(o=>{if(o.isMesh)meshes.push(o);});
-      assert.equal(meshes.length,site.meshes??2);
+      // Every part of the file is there, and with merging on they share draws.
+      const parts=meshes.reduce((sum,m)=>sum+(m.userData.lmParts?.length??1),0);
+      assert.equal(parts,site.meshes??2);
+      if(tiers)assert.ok(meshes.length<parts,id+' parts share a draw');
       const tris=meshes.reduce((sum,m)=>sum+m.geometry.index.count/3,0);
       assert.ok(tris<11500,id+' triangle budget');
       assert.ok(read('models/heroes/'+id+'.glb').length<450*1024);
@@ -370,11 +373,13 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
         // Three keys uploads by BufferAttribute or its InterleavedBuffer.
         // Our quantised streams use at most 20 bytes per vertex including
         // the two window UV sets and glTF alignment.
-        for(const {geometry} of meshes){
+        // Merged parts share one layout: the window UV sets for all corners
+        // and one byte for the part make it 25.
+        for(const {geometry,userData} of meshes){
           const attrs=Object.values(geometry.attributes);
           const streams=new Set(attrs.map(a=>a.isInterleavedBufferAttribute?a.data:a));
           const bytes=[...streams].reduce((n,a)=>n+a.array.byteLength,0);
-          assert.ok(bytes<=20*geometry.attributes.position.count,id+' duplicated vertex data');
+          assert.ok(bytes<=(userData.lmParts?25:20)*geometry.attributes.position.count,id+' duplicated vertex data');
         }
         const counted=meshes.filter(m=>m.userData.standardCount);
         assert.ok(counted.length,id+' needs both near ranges');
