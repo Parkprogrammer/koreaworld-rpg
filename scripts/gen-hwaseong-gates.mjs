@@ -2,7 +2,6 @@
 // palace collision polygons. Local +Z points outside the fortress.
 // Commons: Jangangmun_20240929_002.jpg, Paldalmun_20240929_001.jpg,
 // Hwaseomun_20081005.JPG, Changryonggate01.JPG and 장안문_화성DSC_1393_copy_-_복사본.jpg.
-import {readFileSync,writeFileSync} from 'node:fs';
 import {PNG} from 'pngjs';
 import {addBox,addQuad,addStrut,addEntasisPillar,addPolyFrustum,createHeritageBuilder} from './lib/heritage-park-kit.mjs';
 import {templeRoof,writeTemple} from './lib/sansa-halls.mjs';
