@@ -40,6 +40,10 @@ for (const [, raw] of read('data/overture-squares.json').rows) {
   }
 }
 
+// A fitted grate in the Samseong Artium paving is centred on the tree
+// sown from this sample. Keep the original seed under the plaza mesh.
+want[(6350 - z0) / cell * nx + (7400 - x0) / cell] = 0;
+
 const OPEN = new Set([0, 1, 2, 11, 15, 32]), was = {};
 let changed = 0;
 for (const key of tiles) {
