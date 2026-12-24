@@ -858,18 +858,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // 실제 노선 버스 (번들 밖 traffic-ext/bus-service.js): 자료가 있는 곳에서는 추정 노선 대신 시간표대로 다닌다. bsV: 마지막으로 놓은 자료의 판
   let BS = null, bsV = 0;
   trafficExt('bus-service.js').then(m => { if (!disposed && manifest?.origin) BS = m.createBusService({ origin: manifest.origin, get: u => fetch(assetUrl(u)).then(r => r.ok ? r.json() : null) }); }, () => {});
-  // 서울: 길 그래프는 그대로 두고, 500 m 움직이거나 자료가 오면 둘레의 실제 노선만 다시 놓는다
-  let bsX = NaN, bsZ = NaN, bsJob = null;
-  const seoulBuses = (px, pz) => {
-    if (BS.ver !== bsV || !(Mhypot(px - bsX, pz - bsZ) < 500)) { bsV = BS.ver; bsX = px; bsZ = pz; bsJob = BS.planSteps(graph, 0, E0, px, pz, 1500); }
-    if (!bsJob) return;
-    let q; const t0 = performance.now(); do q = bsJob.next(); while (!q.done && performance.now() - t0 < 1.5);
-    if (!q.done) return;
-    bsJob = null; krR = q.value?.routes || [];
-    if (BS.on) for (const a of cityBuses) if (a.active && a.edge && !a.edge.kr) rebindBus(a);
-  };
+  // 버스가 길 e에서 설 자리. 실제 노선이 서지 않는 정류장은 지나간다
+  const busStop = (ag, e) => BS?.on && !BS.calls(ag, e) ? 0 : e.stopS;
   const regionalBuses = () => {
-    perfN.buses++; bsV = BS?.ver; bsX = NaN; bsJob = null;
+    perfN.buses++; bsV = BS?.ver;
     const ud = scene?.userData, xs = krN ? ud?.xs : null, t0 = performance.now();
     krV = ud?.xsV | 0;
     if (inNorth(krX, krZ)) {
@@ -948,7 +940,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (n ? Mhypot(px - krX, pz - krZ) < 900 && add + krW.size - (n - add) <= krN * 0.15 + 4 : edges.length === E0) return;
     const k0 = krN;
     perfN.graph++;
-    portFld.clear(); // Rebuilt graphs can reuse both node IDs and edge counts.
+    FX?.portFld.clear(); // Rebuilt graphs can reuse both node IDs and edge counts.
     krX = px; krZ = pz; krN = n; krW = new Set(W); plT = 0;
     // A car can finish a retired edge. Drop its queue flag with the signal so rush.note never reads lights[-1].
     for (let i = E0; i < edges.length; i++) Object.assign(edges[i], { dead: 1, u: N0, v: N0, el: -1, jc: 0, ms: null });
@@ -1352,7 +1344,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (tries && !at && (tries>2 && single || e.forkFrom != null && e.el >= 0 && edges[e.forkFrom].el === e.el || noHw(ag, e) || tries > 2 && (ag.police || ag.emg) && e.kr && !e.c))
       return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1);
     const m = ag.motion;
-    if (ag.isBus) { if (bs && !e.kr) { const c = BS.paint(ag); if (c) { ag.im.setColorAt(ag.slot, _col.setHex(c)); ag.im.instanceColor.needsUpdate = true; } } if (e.kr && !bs) { ag.krt = krPick(e, ag); ag.kri = krR[ag.krt]?.seq?.indexOf(e) ?? -1; } busLine(ag, e); }
+    if (ag.isBus) { if (bs && !e.kr) BS.paint(ag, _col); if (e.kr && !bs) { ag.krt = krPick(e, ag); ag.kri = krR[ag.krt]?.seq?.indexOf(e) ?? -1; } busLine(ag, e); }
     // [BLDG-A] V51 container truck trip from where it is placed, the way its road points
     if (ag.fz === 'port') { const k = e.pts.length; FX?.portTrip?.(ag, e.mx, e.mz, e.pts[k - 2] - e.pts[0], e.pts[k - 1] - e.pts[1]); }
     // [BLDG-B] a private car respawning in a rental-car zone (regional.js rentalShare) takes a rental body colour, given back when it
@@ -1704,33 +1696,6 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     return best;
   }
-  // [BLDG-A] V51 container truck route: metres to the trip target from each node over the open regional c 0..2 edges (backward
-  // Dijkstra, one field per target, dropped when the graph changes). On the one-way carriageways a truck that only took the edge
-  // heading most towards its target drove away from it half the time (Gamman 52 %); trucks follow the road route as drivers do
-  const portFld = new Map();
-  function portField(t) {
-    const key = t[0] + ',' + t[1]; let F = portFld.get(key); if (F) return F;
-    F = new Map(); portFld.set(key, F);
-    const inE = new Map();
-    for (const e of edges) {
-      if (e.dead || !e.kr || e.c > 2 || e.cf) continue;
-      const a = inE.get(e.v); if (a) a.push(e); else inE.set(e.v, [e]);
-    }
-    if (!inE.size) return F;
-    // the target is often past the loaded graph (an IC 4 km off): every node starts at 1.4 x its straight line to the target (a typical
-    // road detour factor, estimate), so the field is the best road route to a node plus the rest as the crow flies times 1.4
-    const H = [];
-    for (const u of inE.keys()) { const n = nodes[u], d0 = 1.4 * Mhypot(n[0] - t[0], n[1] - t[1]); F.set(u, d0); H.push([d0, u]); }
-    H.sort((a, b) => a[0] - b[0]);
-    while (H.length) {
-      const [d, u] = H[0], last = H.pop();
-      if (H.length) { H[0] = last; for (let i = 0; ;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[i], H[m]] = [H[m], H[i]]; i = m; } }
-      if (d > F.get(u)) continue;
-      for (const e of inE.get(u) || []) { const nd = d + e.L; if (nd < (F.get(e.u) ?? Infinity)) { F.set(e.u, nd); H.push([nd, e.u]); for (let i = H.length - 1; i; ) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } } }
-    }
-    return F;
-  }
-
   function routeSuccessor(route, ag, cur, ok) {
     const seq = route?.seq;
     if (!seq) return;
@@ -1813,7 +1778,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       return e.v !== cur.u && e.kr && e.c <= portMax && !(ok && !ok(e)) && !e.cf;
     });
     // route field of a container truck's trip: the best exit's metres to go, so the others score by how much longer they are
-    const pF = pT ? portField(pT) : null;
+    const pF = pT ? FX.portField(pT, edges, nodes) : null;
     let pMin = Infinity, pFw = Infinity; if (pF) for (const eid of nd[3]) { const c = edges[eid], f = pF.get(c.v); if (f != null && c.kr && c.c <= 2 && !c.cf) { pMin = Mmin(pMin, f + c.L); if (c.v !== cur.u) pFw = Mmin(pFw, f + c.L); } }
     // a truck heading away from its target turns back at a junction (3 or more arms) when every way on is 100 m longer (a U-turn costs about that much time)
     const pTurn = pMin < Infinity && pFw - pMin > 100 && nd[3].length >= 3;
@@ -2614,7 +2579,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (brK < 1 && !ag.pursuit && !ag.sr && !ag.emg && !ag.police) sp *= e.bridge ? brK : e.tun ? 1 : wetK; /* 터널 안은 마른 길(19조는 젖은 노면) */
     if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && schoolZone(e)) sp = Mmin(sp, SZ_V);
     else if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && ag.nx && ag.nx !== e && e.L - m[0] < 60 && schoolZone(ag.nx)) sp = Mmin(sp, Msqrt(SZ_V * SZ_V + 3 * (e.L - m[0]))); /* 보호구역 앞에서 미리 1.5 m/s²로 */
-    const sS = ag.isBus ? BS?.on && !BS.calls(ag, e) ? 0 : e.stopS : ag.hw && !ag.ic ? e.ts : 0;
+    const sS = ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0;
     const bayCap = ag.hw && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40
       ? TB.approach(ag, e) : Infinity;
     // One stop per directed edge. A bus can be boxed in at the kerb
@@ -2952,7 +2917,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     sampleEdgeAt(e, m, _sampleOut);
     if (near && !e.cr) curbOf(e);
     // 버스는 정류장 40m 앞부터 연석 쪽으로 붙어 선다.
-    const sK = ag.isBus ? BS?.on && !BS.calls(ag, e) ? 0 : e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : ownOff(ag, e, m[0]);
+    const sK = ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : ownOff(ag, e, m[0]);
     let lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
     if (near && DR && (m[1] > 3 || ag.shy) && !ag.turn && !ag.cv) lt += DR.side(ag, e, m[0], laneCount, laneOffset); // 차로 안에서 늘 조금 왼쪽이나 오른쪽에 치우쳐 달린다
     // 맨 안쪽 차로에서, 또는 왼쪽으로 옮겨 가다가 마주 오는 차와 닿을 자리면 오른쪽으로 비켜 준다(차로 중심에서 0.7 m까지, 추정).
@@ -3400,7 +3365,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // weekend overrides. Don't turn off a nearby bus just for its slot ID.
     const limit = !north && krN && !nbOn && !BS?.on && rushH === rushH && RX?.setDayRoster ? RX.busesOut(busN,rushH,wd,plK**.5) : -1;
     const period = krN && rushH === rushH ? Mfloor(rushH) * 10 + (wd ?? 0) : -1;
-    if (BS && !krN && !north) seoulBuses(px, pz);
+    if (BS && !krN && !north) { const r = BS.city(graph, E0, px, pz); if (r) { krR = r; if (BS.on) for (const a of cityBuses) if (a.active && a.edge && !a.edge.kr) rebindBus(a); } }
     if (BS && !north) BS.tick({ hour: rushH === rushH ? rushH : trafficHour(npc), wd: RX?.weekdayNow?.(), dt, x: px, z: pz, fleet: cityBuses, rider: ridingAgent, want: BB?.stop, spare: a => canRetire(a, px, pz) });
     if (limit !== dayLimit || krN && period !== bhWas) {
       if (limit >= 0 && limit !== dayLimit) RX.setDayRoster(cityBuses,limit,ridingAgent,a =>

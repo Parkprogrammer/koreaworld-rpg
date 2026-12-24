@@ -113,6 +113,16 @@ export function createBusService({ origin, get }) {
   }
   /** graph의 lo..hi 길에 노선을 놓는다. 돌려줌: 이 둘레에 자료가 있으면 노선 목록, 없으면 null */
   function plan(...a) { const g = planSteps(...a); let q; do q = g.next(); while (!q.done); return q.value; }
+  // 서울: 길 그래프는 그대로 두고, 500 m 움직이거나 자료가 오면 둘레의 실제 노선만 조금씩 다시 놓는다
+  let cityX = NaN, cityZ = NaN, cityVer = 0, cityJob = null;
+  const cityReset = () => { cityX = NaN; cityJob = null; };
+  function city(graph, end, x, z) {
+    if (ver !== cityVer || !(hypot(x - cityX, z - cityZ) < 500)) { cityVer = ver; cityX = x; cityZ = z; cityJob = planSteps(graph, 0, end, x, z, 1500); }
+    if (!cityJob) return null;
+    let q; const t0 = performance.now(); do q = cityJob.next(); while (!q.done && performance.now() - t0 < 1.5);
+    if (!q.done) return null;
+    cityJob = null; return q.value?.routes || [];
+  }
   /** 같은 일을 조금씩: 다 되기 전까지는 앞의 노선이 그대로 다닌다. 서울 도심은 한 번에 하면 40 ms가 넘는다 */
   function* planSteps(graph, lo, hi, x, z, reach, wipe) {
     const { edges, nodes, edgeBuckets } = graph, R = joinTiles([...tiles.values()].filter(Boolean)), near = [];
@@ -294,11 +304,15 @@ export function createBusService({ origin, get }) {
     return null;
   }
   return {
-    tick, plan, planSteps, clear, due, start, load, headway,
+    tick, plan, planSteps, due, start, headway,
+    clear() { cityReset(); clear(); },
+    load(x, z) { cityReset(); load(x, z); },
+    /** 서울 둘레 노선을 한 프레임에 1.5 ms씩 놓는다. 다 놓은 프레임에만 노선 목록을 돌려준다 */
+    city,
     /** 버스 시계를 min분 앞으로 */
     skip(m) { ahead += max(0, m); done.clear(); tickT = 0; },
     /** 서울 버스 색: 파랑 간선과 심야, 초록 지선과 마을, 빨강 광역 */
-    paint(a) { const r = passes[a.krt]?.r; return r && (r.kind === 'metro' || /^(9\d{3}|M\d)/.test(r.no) ? 0xd42930 : r.kind === 'village' || r.kind === 'loop' || /^[1-8]\d{3}/.test(r.no) ? 0x37932b : 0x165cc7); },
+    paint(a, col) { const r = passes[a.krt]?.r; if (!r) return; a.im.setColorAt(a.slot, col.setHex(r.kind === 'metro' || /^(9\d{3}|M\d)/.test(r.no) ? 0xd42930 : r.kind === 'village' || r.kind === 'loop' || /^[1-8]\d{3}/.test(r.no) ? 0x37932b : 0x165cc7)); a.im.instanceColor.needsUpdate = true; },
     /** 노선을 다시 놓은 뒤 이 버스의 자리: 같은 노선에서 지나온 거리에 가장 가까운 지나감의 차례(a.kri도 맞춘다), 없으면 null */
     find(a, e) {
       const q = runs.get(a), id = q && a.spawnN === q.n ? q.key.slice(0, q.key.indexOf('|')) : ''; let best = null, bd = 400, at = -1;
