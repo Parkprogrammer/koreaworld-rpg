@@ -11,8 +11,10 @@
 // a long one with free ground before it, on the side of the nearest road. So does the main street side of a building whose other walls open onto alleys only. That these buildings have a shop on that wall is an estimate.
 // A chunk with shops but no such building keeps an empty row, so that nothing is guessed there. Rerun after a chunk rebuild: tests/real-shops.mjs checks it.
 // Usage: node scripts/bake-real-shops.mjs [--check], then node scripts/gen-worker-tables.mjs
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { inside, retainedLobbies } from './lib/shop-lobbies.mjs';
 import { decodeChunk } from '../src/chunk-decode.js';
 import { LANES, laneDistance } from '../public/props-ext/market-lanes.js';
@@ -164,7 +166,11 @@ for (const [key, c] of Object.entries(chunks)) {
 const text = JSON.stringify(table) + '\n';
 if (process.argv.includes('--check')) {
   if (fs.readFileSync(OUT, 'utf8') !== text) { console.error('data/real-shops.json is out of date: run node scripts/bake-real-shops.mjs, then node scripts/gen-worker-tables.mjs'); process.exit(1); }
-} else fs.writeFileSync(OUT, text);
+} else {
+  fs.writeFileSync(OUT, text);
+  // The side wings of schools and offices leave out every lot with a shop of its own.
+  execFileSync(process.execPath, [fileURLToPath(new URL('./bake-annexes.mjs', import.meta.url))], { stdio: 'inherit' });
+}
 console.log(`[real shops] In Seoul ${found[2]} of ${total[2]} houses hold a restaurant or a service, ${found[6]} of ${total[6]} industrial buildings a restaurant or a shop`);
 console.log(`[real shops] Also opened: ${found[1]} mixed towers, ${found[4]} academies, ${found[3]} commercial buildings that only a footpath reaches`);
 console.log(`[real shops] ${yards} shop buildings on open yards get a front on the wall nearest the road`);

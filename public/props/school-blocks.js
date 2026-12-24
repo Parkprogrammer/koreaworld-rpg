@@ -43,7 +43,7 @@ export function make(L) {
         if (front || l >= 20) walls.push({ l, nx, nz, mx, mz, ux: nz, uz: -nx, yaw: Matan2(nx, nz), front: front ? l : 0 });
       }
       const front = walls.reduce((a, w) => w.front > (a?.front || 0) ? w : a, null);
-      if (!front || front.l < 24) continue;
+      if (!front) continue;
       const key = s => rnd(Mround(yard[0]) + s * 37, Mround(yard[1]) - s * 53);
       const [plain, main, second] = PAINT[Mfloor(key(0) * PAINT.length) % PAINT.length], way = Mfloor(key(1) * 4) % 4, base = BASE[key(2) < 0.5 ? 0 : 1];
       for (const w of walls) {
@@ -60,7 +60,7 @@ export function make(L) {
         }
         // 현관 자리: 가운데부터 한 칸씩 옆으로
         let door = null;
-        for (const m of w !== front ? [] : [0, 1, -1, 2, -2, 3, -3]) {
+        for (const m of w !== front || l < 24 ? [] : [0, 1, -1, 2, -2, 3, -3]) {
           const o = m * MODULE;
           if (Mabs(o) + 4.4 > l / 2) continue;
           if ([-3.7, -1.8, 0, 1.8, 3.7].some(e => [0.7, 2.4, 4.5].some(d => { const [x, z] = at(o + e, d); return rd(x, z, 0.2, 7) || bAt(x, z).some(q => isBldg(q) && pip(x, z, q.pts)); }))) continue;
