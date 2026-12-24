@@ -56,7 +56,7 @@ git worktree remove --force "$TMP"; git branch -D patrol-shots 2>/dev/null   # l
 
 ## Rules
 
-- One finding, one branch, one PR. If the fix needs a decision only the maintainer can make (a new data source, a visible trade-off against performance budgets), stop and ask instead of choosing.
+- Few branches, few PRs. Fixes are delivered in batches: several fixers each commit one finding's fix on a local branch in their own worktree and do not push; whoever runs the batch cherry-picks those commits onto one branch, pushes one set of captures, and opens one PR that lists every finding with its evidence and before/after. Open a PR of your own only when you were told you are the only fixer. One finding is still one commit, so a single fix can be reverted. If the fix needs a decision only the maintainer can make (a new data source, a visible trade-off against performance budgets), stop and ask instead of choosing.
 - Performance budgets in `CLAUDE.md` section 4 still hold after your change.
 - No API keys, personal paths or contact details in commits, logs or the PR. No U+2014, U+2013 or U+00B7 in any text file.
 - If you cannot make the after capture clearly better, do not open a PR. Report what you tried.

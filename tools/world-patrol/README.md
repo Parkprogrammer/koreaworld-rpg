@@ -53,7 +53,7 @@ Captures, videos and findings are written to `out/agent-walk/` in the game check
 
 - A patrol note is an observation, not proof. Nothing is fixed before the investigator attaches sources.
 - Only data the game is allowed to use; street-level imagery is looked at, never stored.
-- One finding, one branch, one draft PR. The fixer never merges.
+- One finding is one commit; fixes are bundled into as few branches and draft PRs as possible. The fixer never merges.
 - PR bodies and comments are written in English and Korean.
 
 ---
@@ -113,7 +113,7 @@ capture, 영상, finding 은 게임 checkout 의 `out/agent-walk/` 에 쌓이고
 
 - 순찰 기록은 관찰이지 증거가 아닙니다. investigator 가 출처를 붙이기 전에는 고치지 않습니다.
 - 게임이 쓸 수 있는 data 만 씁니다. 거리 사진은 눈으로만 보고 저장하지 않습니다.
-- finding 하나에 branch 하나, draft PR 하나. fixer 는 merge 하지 않습니다.
+- finding 하나는 commit 하나이고, 수정은 되도록 적은 branch 와 draft PR 로 묶습니다. fixer 는 merge 하지 않습니다.
 - PR 본문과 comment 는 영어와 한국어로 함께 씁니다.
 
 ## License
