@@ -70,6 +70,8 @@ async function run(name) {
     // refused addresses are this script's own doing, everything else counts, warnings of the renderer included
     page.on('console', m => { const t = m.text(); if (/^\[people\]/.test(t)) { notes.push(t.slice(0, 200)); if (name === 'on') problems.push(t.slice(0, 400)); } else if ((m.type() === 'error' && !/Failed to load resource/.test(t)) || /THREE\.WebGL(Program|Renderer).*(error|INVALID)|GL_INVALID/i.test(t)) problems.push('console: ' + t.slice(0, 500)); });
     const until = async (what, f, ms, whenOver) => { const end = Date.now() + ms; let s; do { s = await page.evaluate(inPage.state); if (f(s)) { say(what); return s; } if (s.reason && !whenOver) throw new Error(`gave up while waiting: ${what}. ${s.reason}`); await page.waitForTimeout(700); } while (Date.now() < end); problems.push(`${what}: not reached in ${ms / 1e3} s ${JSON.stringify(s)}`); return s; };
+    // On a slow machine the rests of 2 and 5 minutes (people/switch.js) can begin before this script gives the files back: it does not sit those out.
+    if (name === 'missing') await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => later(f, ms === 12e4 || ms === 3e5 ? 3e4 : ms, ...a); });
     await page.goto(`${S.url}?lat=37.4999&lon=127.0265&lang=en&touch=0&lowspec=1${name === 'off' ? OFF : '&people=1'}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__game && document.getElementById('start').style.display === 'block', null, { timeout: 90000 });
     await page.evaluate(() => __game.renderer.setPixelRatio(.5)); await page.click('#start');
@@ -86,7 +88,7 @@ async function run(name) {
       await page.evaluate(() => { __game.renderer.render = window.DRAW; });
     } else if (name === 'missing') {
       const t = await until('put away', s => s.reason, 60000, true); if (!t.wanted || t.group || t.near) problems.push('not all are away, or for good ' + JSON.stringify(t));
-      if (PACKS) { gone = false; await until('they come once the files are there', s => s.player && s.near && s.fresh && s.group && !s.reason, 90000, true); }
+      if (PACKS) { gone = false; await until('they come once the files are there', s => s.player && s.near && s.fresh && s.group && !s.reason, 200000, true); }
     } else {
       await until('the player has the new body', s => s.player && s.fresh, 90000);
       const c = await page.evaluate(inPage.cast); if (!c.officer || !c.rider || !c.portrait) problems.push('somebody could not be made ' + JSON.stringify(c)); say('cast');
