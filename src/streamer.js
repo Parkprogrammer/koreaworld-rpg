@@ -2,7 +2,7 @@ import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap } from './tile-files.js';
 import { steadyBuffer } from './steady-fetch.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
-import { setSignFinish } from './sign-glyphs.js';
+import { setSignFinish, loadSignFaces } from './sign-glyphs.js';
 import { installPbrTextures } from './pbr-textures.js';
 import { WINDOW_LIGHT_RATES, restRates, windowRatesForHour, occK } from './night-windows.js';
 import { createShopSpill, SHOP_EDGES } from './shop-spill.js';
@@ -25,7 +25,7 @@ import { facadeGrid } from './facade-grid.js';
 import { TILE, wasRead } from './spent.js';
 import { boulevardGrates } from './props/boulevard-grates.js';
 import { roomLayer, useRooms } from './window-interior.js';
-import { lotGrid, layLots } from './lot-grid.js';
+import { lotGrid, lots } from './lot-grid.js';
 import { wallMap, layWalls } from './wall-map.js';
 import { work } from './frame-work.js';
 import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates, eveningFill } from './surface-highlights.js';
@@ -34,7 +34,7 @@ import {
   TERRAIN_TILE_SIZE, terrainTileKey,
   decodeTerrainTile, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
-import { buildSignChunkMesh, createSignChunkTask, setSignBrands } from './signs.js';
+import { buildSignChunkMesh, createSignChunkTask, setSignBrands, setSignFaces } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
 import { disposeObject3D } from './zero-hitch.js';
 import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls, nearDeckWalls } from './han-geo.js';
@@ -2016,7 +2016,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return tSet.has(key) && (tDataC.get(key) || fetchTRaw(x,z,false).then(b=>b && cacheTD(key,b)));
     }, terrainDetailInstaller: installTerrainDetail, onWorldChange });
     k.setGroundFill(lGFill); await k.readyP; _kr = krMod = k; k.setGroundFill(lGFill); lUpT = -1; return k;
-  }));
+  }).catch(e => { krProm = null; throw e; }));
 
   const cMid = t => (t + .5) * CHUNK_SIZE, tMid = t => (t + .5) * TERRAIN_TILE_SIZE, isFast = () => lSpd > 28 || lAlt > 90;
   const distL = (x, z) => Mh(x - lPX, z - lPZ), isPin = (cx, cz, r) => { for (const p of pins) if (Mh(cx - p.x, cz - p.z) <= r) return true; return false; };
@@ -2452,7 +2452,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // their rows pending while the widths load, without holding up the street.
   let signWidthsReady = false;
   fetch(assetUrl('data/sign-brands.json'), { signal: globalThis.AbortSignal?.timeout?.(8000) })
-    .then(r => r.ok && r.json()).then(j => j && setSignBrands(j.brands))
+    .then(r => r.ok && r.json()).then(j => j && (setSignBrands(j.brands, j.look), Promise.race([loadSignFaces(j.look.faces?.files, assetUrl), new Promise(r => setTimeout(r, 6000))])))
     .catch(() => {}).finally(() => { signWidthsReady = true; });
   const sCtx = (g, b, k) => {
     const shop = g.userData.shopGeo;
@@ -2568,11 +2568,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     return true;
   }
 
-  // The ground between houses reads four texels a near tile (src/lot-grid.js). Lay them on the tick after the
+  // The ground between houses reads four texels a near tile (public/app-ext/lot-lay.js). Lay them on the tick after the
   // commit, in commit order: a tile 4 km away shares the texels, so the latest must stay the last one written.
   const lotQ = new Map();
-  const lotNext = () => { for (const [k, j] of lotQ) { lotQ.delete(k); layLots(...j, krMod?.lotOf); return; } };
-  const lotFlush = () => { while (lotQ.size) lotNext(); };
+  const lotNext = () => { if (lots.lay) for (const [k, j] of lotQ) { lotQ.delete(k); lots.lay(lotGrid, ...j, krMod?.lotOf, lmEx); return; } };
+  const lotFlush = () => { while (lots.lay && lotQ.size) lotNext(); };
   let spikeSeq = 0;
   function presentTiles(batch, camera) {
     // Include the deferred mask/swap work in the flight CPU gate, separately
@@ -2871,7 +2871,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const dx = cx - pos.x, dz = cz - pos.z, dn = Mh(dx, dz), d = Mn(dn, Mh(cx - lx, cz - lz));
       return d > lim ? null : { d, s: d / (1 + 1.2 * (hF && dn >= 1 ? Mx(0, Mn(1, (dx * fX + dz * fZ) / Mx(1, dn))) : 0)) };
     };
-    if (!krProm && nearKr(pos.x, pos.z)) void enableKorea();
+    if (!krProm && nearKr(pos.x, pos.z)) enableKorea().catch(() => {});
 
     const pttx = Mf(pos.x / TERRAIN_TILE_SIZE), pttz = Mf(pos.z / TERRAIN_TILE_SIZE), tR = lodCfg.midR + 500, tEv = lodCfg.evictR + 500, tSp = Mc(tR / TERRAIN_TILE_SIZE) + 1;
     tQ.length = 0;
@@ -3030,7 +3030,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     relief: { roomLayer, tracePass, strips: STRIPS, mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wasRead, wall: mats.wall, night: _px.uNight },
     metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     lampBody,
-    setQuality: lv => { lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
+    setQuality: lv => { lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; setSignFaces(shEn); for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
     // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.
     setSkyCover: o => { o = cl01(o); if (Math.abs(o - skyO) > 2e-3 || (o !== skyO && (o === 0 || o === 1))) { skyO = o; skySync(); } },

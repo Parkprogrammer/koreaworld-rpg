@@ -5,12 +5,11 @@ if(b.x>0.&&abs(dot(d,a.zw))<b.x&&abs(dot(d,vec2(-a.w,a.z)))<b.y)discard;\
 }\
 vec3 tN=normalize(vTrN);\
 float wB=vColor.b-max(vColor.r,vColor.g),w0=S(.004,.078,wB),tW=w0*mix(S(.94,.99,tN.y),1.,S(.068,.085,wB)),tG=clamp((vColor.g-max(vColor.r,vColor.b))*9.,0.,1.),tGs=1.-S(.04,.25,length(fwidth(vTrL.xz))),tGq=tG+(trN(r03(vTrL.xz,.6,1024.))*.7+trN(r03(vTrL.xz,2.3,1024.)+5.1)*.3-.5)*.04-.5,tGw=max(fwidth(tGq),1e-4),tGx=(tG=mix(tG,clamp(tGq/tGw+.5,0.,1.),tGs*step(.02,tG)*step(tG,.98))),tFd=clamp((vColor.r-vColor.b-.12)*7.,0.,1.)*(1.-tG)*(1.-w0),tU=(1.-tG)*(1.-w0)*(1.-tFd),tMc=trFL(vTrL.xz,.032,vec2(0.)),tMs=trFL(vTrL.xz,.18,vec2(31.7)),tMi=trN(r03(vTrL.xz,1.45,1024.))*.62+trN(r03(vTrL.xz,4.2,1024.)+13.1)*.38,tLw=S(.37,.54,vColor.g);\
-// Pale sand of palace courts and beaches stays sand up to the edge of the lawn, without a strip of slabs or a green tint between them.
-tFd=max(tFd,S(.42,.45,vColor.r)*S(.11,.14,vColor.r-vColor.b)*(1.-tG)*(1.-w0));tU=(1.-tG)*(1.-w0)*(1.-tFd);
 vec3 nG=mix(vec3(.048,.056,.028),vec3(.072,.13,.04),clamp(tMc*.82+tMs*.48,0.,1.));\
 nG=mix(nG,vec3(.112,.152,.07),S(.36,.76,tMc*.64+tMs*.36+tLw*.34));\
 nG=mix(nG,vec3(.118,.088,.046),S(.6,.86,tMs)*(1.-tLw*.7)*.52)*(.78+.42*tMi);\
-float tFm=tG*(1.-S(.38,.44,vColor.g)),tCn=.5,tCf=1.-S(.5,1.6,length(fwidth(vTrL.xz*.19)));\
+// Woods floor: dark green ground, but not farmland, whose red is about twice its blue.
+float tFm=tG*(1.-S(.38,.44,vColor.g))*(1.-S(1.5,1.8,vColor.r/max(vColor.b,.001))),tCn=.5,tCf=1.-S(.5,1.6,length(fwidth(vTrL.xz*.19)));\
 // Grass and its clumps count only near a green, on wet or snowy ground and at the highest level.
 bool grassy=tG>0.||abs(tGq)<.23;
 if(grassy||uWet>0.||uSnow>0.||uTrace>1.5)tCn=trN(r03(vTrL.xz,.19,1024.))*.55+trN(r03(vTrL.xz,.53,1024.)+3.7)*.3+trN(r03(vTrL.xz,1.6,1024.)+9.1)*.15;
@@ -32,7 +31,7 @@ if(uTrace>1.5 && abs(tGq)<.23 && tGs>.1){
   float verge=1.-S(.012,.17,abs(d));
   tG=mix(tG,S(-.084,.084,d),tGs);
   tU=(1.-tG)*(1.-w0)*(1.-tFd);
-  tFm=tG*(1.-S(.38,.44,vColor.g));
+  tFm=tG*(1.-S(.38,.44,vColor.g))*(1.-S(1.5,1.8,vColor.r/max(vColor.b,.001)));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.155,.108,.072)*(.55+.82*fleck),verge*.85*tGs);
   nG=mix(nG,vec3(.14,.11,.048)*(.62+.81*sand),verge*.82*tGs);
 }
@@ -109,12 +108,7 @@ vec2 turfSlope=vec2(0.);
   }
 }
 vec3 tB=mix(mix(diffuseColor.rgb,nG,tG),vec3(diffuseColor.r,min(diffuseColor.g,max(diffuseColor.r,diffuseColor.b)*1.02),diffuseColor.b)*(.85+.15*tMc)*(.9+.2*tMi),tU);\
-tB=mix(tB,vec3(diffuseColor.r,min(diffuseColor.g,.86*diffuseColor.r),diffuseColor.b)*(.92+.14*tMc)*(.94+.12*tMi),tFd);
-// Sand and grit of bare earth up close: school yards and the courts of the palaces.
-if(tFd>.01){
-  float px=length(fwidth(vTrL.xz));
-  if(px<.09)tB*=1.+tFd*(.22*(trN(r03(vTrL.xz,9.,1024.))-.5)*(1.-S(.03,.09,px))+.42*(trN(r03(vTrL.xz,67.,1024.))-.5)*(1.-S(.004,.017,px)));
-}
+tB=mix(tB,diffuseColor.rgb*(.92+.14*tMc)*(.94+.12*tMi),tFd);\
 float lotAsphalt=0.,lotGroove=0.;
 {\
 float tAs=(1.-S(.152,.166,max(vColor.r,max(vColor.g,vColor.b))+uRoadAge*(.014*(tMi-.5)+.012*(tMs-.5))))*step(vColor.r,vColor.b),uF=tU*(1.-S(.03,.12,length(fwidth(vTrL.xz))));\
@@ -131,12 +125,44 @@ vec2 stUv=vTrL.xz*vec2(.5,-.5),stDx=dFdx(stUv),stDy=dFdy(stUv);
 lotAsphalt=tAs;
 // Land without houses, such as depots and storage yards: old asphalt and gravel in ragged fields, with the
 // tracks of lorries and dry weeds. What really lies there is not known, so this is an estimate.
-float bare=0.,far=distance(vTrW,cameraPosition);
+float bare=0.,court=0.,far=distance(vTrW,cameraPosition);
 // Railway yards (cover 33 in src/chunk-format.js, dark with r / b = 1.23): crushed stone, browner under brake dust and oil.
 float hue=vColor.r/max(vColor.b,1e-3),ballast=S(1.13,1.18,hue)*(1.-S(1.29,1.36,hue))*(1.-S(.16,.2,vColor.r+.03*(tMi-.5)))*tU;
+// Earth of palace courts and folk villages (cover 34, scripts/paint-palace-grounds.mjs): r / b = 1.53, read only inside their grounds.
+float earth=S(1.36,1.42,hue)*(1.-S(1.58,1.64,hue))*tU;
+if(earth>.001)earth*=S(.0,.06,textureGrad(tLots,vTrW.xz/4000.,vec2(0.),vec2(0.)).a);
 if(uRoadAge>.5&&far<900.&&tU>.01&&tAs<.5&&ballast<.5){
   // Paved squares (cover 6, green 1.2 % above red) are swept: no gravel and weeds, however few houses stand around them.
-  bare=S(.12,.5,surfaceRead(tLots,vTrW.xz/4000.,vec2(0.),vec2(0.)).b)*tU*(1.-S(550.,900.,far))*(1.-S(1.003,1.009,vColor.g/max(max(vColor.r,vColor.b),1e-3)));
+  vec4 lotAt=textureGrad(tLots,vTrW.xz/4000.,vec2(0.),vec2(0.));
+  float swept=tU*(1.-S(550.,900.,far))*(1.-S(1.003,1.009,vColor.g/max(max(vColor.r,vColor.b),1e-3)));
+  // Courts of palaces and tombs: raked sand of weathered granite, darker where feet have packed it. The edge is ragged, not a line.
+  court=S(.27,.45,lotAt.a+.3*(tMs-.5)+.1*(tMi-.5))*swept;
+  court=max(court,earth*(1.-S(550.,900.,far)));
+  bare=S(.12,.5,lotAt.b)*swept*(1.-court);
+  if(court>.001){
+    // The grain is that of a scanned surface, read twice at sizes and angles that never meet, so no repeat shows and it thins
+    // out by itself with distance. Drawn lattices looked woven here.
+    float pack=S(.42,.62,tMs+.15*(tMi-.5)),grit=0.;
+    vec2 sandX=stDx*vec2(2.,-2.),sandY=stDy*vec2(2.,-2.);
+    if(uFw<.12){
+      mat2 fineLay=mat2(.8,.6,-.6,.8)*1.15,wideLay=mat2(.28,.96,-.96,.28)*.31;
+      float fine=readScan(vec2(0.),fineLay*r03(vTrL.xz,1.,1024.),fineLay*sandX,fineLay*sandY).tint.g-1.;
+      float wide=readScan(vec2(0.),wideLay*r03(vTrL.xz,1.,1024.),wideLay*sandX,wideLay*sandY).tint.g-1.;
+      grit=uScans*(3.2*fine+2.4*wide)*(1.-S(.05,.12,uFw));
+    }
+    if(uFw<.03){
+      // Small stones, a few to the square metre, each lit on one side.
+      vec2 bed=mat2(.96,.28,-.28,.96)*r03(vTrL.xz,6.,1024.)+1500.,cel=floor(bed);
+      float pick=trH(cel+7.);
+      vec2 off=bed-cel-.25-.5*vec2(trH(cel+19.),trH(cel+43.));
+      float size=.05+.09*fract(pick*37.);
+      grit+=step(.8,pick)*(1.-S(size*.7,size,length(off)))*(.35+4.*off.x+.8*(fract(pick*91.)-.5))*(1.-S(.006,.025,uFw));
+    }
+    // Faint strokes of the broom.
+    vec2 stroke=mat2(.8,-.6,.6,.8)*r03(vTrL.xz,1.,1024.)+1500.;
+    grit+=.09*(trN(stroke*vec2(.45,9.)+tMs*2.)-.5)*(1.-pack)*(1.-S(.02,.06,uFw));
+    tB=mix(tB,mix(vec3(.305,.262,.202),vec3(.235,.197,.148),pack)*(.86+.2*tMc+.1*tMi)*(1.+.6*grit),court);
+  }
   if(bare>.001){
     float old=S(.40,.45,tMc+.2*(tMs-.5)+.07*(tMi-.5));
     float way=abs(trN(r03(vTrL.xz,.023,1024.))-.5),ruts=(1.-S(.004,.012+.02*uFw,abs(way-.017)))*(1.-S(1.,4.,uFw));
@@ -154,7 +180,7 @@ float aged=step(.5,uRoadAge);
 // The rim between two covers is a dark mix of both colours: lift it to the tone of the ground outside.
 if(aged>.5){
   float rim=clamp(.205/max(max(vColor.r,vColor.b),.12),1.,1.6);
-  tB*=mix(1.,rim,tU*(1.-max(tAs,ballast))*(1.-S(1.24,1.3,hue)));
+  tB*=mix(1.,rim,tU*(1.-max(max(tAs,court),ballast))*(1.-S(1.24,1.3,hue)));
   if(tAs>.001){
     float chip=uFw<.022?(trN(r03(vTrL.xz,61.,1024.))-.5)*(1.-S(.006,.022,uFw)):0.;
     tB=mix(tB,vColor.rgb*vec3(.95,.97,1.)*(.8+.28*tMc+.2*(tMi-.5)+.1*(tMs-.5))*(1.+.62*chip+.34*(uG-.5)*uF),tAs);
@@ -162,10 +188,10 @@ if(aged>.5){
 }
 if(ballast>.001){
   float grit=1.-S(.01,.06,uFw),bank=(trN(r03(vTrL.xz,5.,1024.))-.5)*(1.-S(.06,.25,uFw)),lump=trN(r03(vTrL.xz,23.,1024.))-.5,chip=trH(floor(r03(vTrL.xz,41.,1024.)+lump))-.5;
-  vec3 bed=mix(vec3(.17,.158,.14),vec3(.125,.108,.088),S(.35,.7,tMs))*(.88+.24*tMi);
+  vec3 bed=mix(vec3(.122,.108,.094),vec3(.09,.076,.062),S(.35,.7,tMs))*(.88+.24*tMi);
   tB=mix(tB,bed*(1.+grit*(.7*chip+.9*lump)+.5*bank),ballast);
 }
-float paving=uStreetGrain*uF*(1.-tAs)*(1.-ballast)*(1.-aged);
+float paving=uStreetGrain*uF*(1.-tAs)*(1.-ballast)*(1.-aged)*(1.-earth);
 if(paving>.001){
   float paver=textureGrad(tStreetGrain,stUv,stDx,stDy).g-.502;
   lotGroove=paving*clamp(-paver*1.2,0.,1.);
@@ -174,7 +200,7 @@ if(paving>.001){
 // Illustrative 750 x 375 mm stone courses on hard forecourts.
 // Keep the road ribbon, parking lines and tactile guidance independent.
 float lotStone=tU*(1.-tAs)*S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));
-lotStone*=(1.-S(0.,.4,bare))*(1.-ballast);
+lotStone*=(1.-S(0.,.4,max(bare,max(court,earth))))*(1.-ballast);
 if(lotStone>.001){
   float mortar;
   vec3 stone;
@@ -213,7 +239,7 @@ if(lotStone>.001){
     }else{
       if(uTrace>.5&&uFw<.008)fleck+=.9*step(.74,trH(floor(r03(vTrL.xz,150.,1024.))))*(1.-S(.002,.008,uFw));
       // Blocks around houses. Granite 600 x 300 mm, or 300 mm squares, one kind for a few streets of offices.
-      // Rough granite of the palace courts (src/lot-grid.js): wide uneven slabs, some cut short, with open joints.
+      // Rough granite of the palace courts (public/app-ext/lot-lay.js): wide uneven slabs, some cut short, with open joints.
       bool rough=lot.y>2.5;
       float kind=rough?2.:lot.y>1.5?0.:1.+step(.36,trH(floor(vTrW.xz/430.)+vec2(17.,3.)));
       if(rough)at=at.yx*.7+.05*vec2(trN(at*.9),trN(at*.9+7.));

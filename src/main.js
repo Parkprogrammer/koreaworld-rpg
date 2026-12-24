@@ -9,7 +9,7 @@ import {
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
 import { work as frameWork } from './frame-work.js';
 import { part, piece, fault, faults, throwFaults, steadyBody } from './steady.js';
-import { afterStartPaint, firstFrames, gpuLead, hideStandIn, startWhenReady } from './startup.js';
+import { faceArrival, afterStartPaint, firstFrames, gpuLead, hideStandIn, startWhenReady } from './startup.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
 import { regionTravel } from './region-travel.js';
@@ -43,7 +43,9 @@ const setP = v => { const n = Mn(100, Mr(v * 100)) + '%'; bar.style.width = n; i
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 const qP = new URLSearchParams(location.search), forceLow = qP.get('lowspec') === '1';
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+// The lowest preset (public/lib/lite.js, set in index.html): a cap on the pixels drawn, plainer shaders and no multisampling.
+const lite = !!globalThis.__koopLite;
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !lite, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.setSize(innerWidth, innerHeight);
 // Three asks the driver for these five upload settings at the first copy between textures, unless it has set them itself. Asked in play the answer
 // waits for everything the graphics card still has to do (1.5 s in the first frame on a busy Mac). They all start at 0: said once, never asked.
@@ -51,13 +53,15 @@ for (const setting of [0xcf2, 0xcf3, 0xcf4, 0x806d, 0x806e]) renderer.state?.pix
 // The same holds for turning on an extension: the first getExtension of a name waits for the card (5 s when the people opened while the city
 // still loaded). Turn on now, while the card is idle, the ones that modules ask for later; later calls get the kept object.
 { const gl = renderer.getContext(); for (const n of gl.getSupportedExtensions?.() || []) if (/compression|color_buffer_(half_)?float|parallel_shader|multi_draw|debug_renderer/.test(n)) gl.getExtension(n); }
+// Before the first shader. Without the module (offline, an old copy) the page still runs, as Low.
+if (lite || renderer.isWebGLRenderer && weakChip(renderer)) await import(/* @vite-ignore */ new URL('lib/lite.js', D.baseURI).href).then(m => m.begin(renderer)).catch(console.warn);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .56;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap was removed in three r18x (it fell back to PCF with a warning)
 const CAMERA_NEAR = .3, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, CAMERA_NEAR, 24e3);
 camera.userData.main = true; // the picture on screen: src/horizon.js leaves out what buildings hide from it
 const zeroHitch = createZeroHitch({ renderer, scene, camera });
 // 폰에서 입력칸 확대(핀치, 자동 줌) 중에 resize 가 오면 innerWidth 가 확대된 화면 크기라 캔버스가 왼쪽 위 일부로 줄어든 채 남았다. 배율을 곱해 레이아웃 크기로 맞추고 1초마다 어긋남을 다시 본다.
-const fitView = () => { const k = visualViewport?.scale || 1, w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), c = renderer.domElement; if (c.clientWidth === w && c.clientHeight === h) return; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+const fitView = () => { const k = visualViewport?.scale || 1, w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), c = renderer.domElement; if (c.clientWidth === w && c.clientHeight === h) return; globalThis.__koopLite?.refit?.(); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
 addEventListener('resize', fitView); visualViewport?.addEventListener('resize', fitView); setInterval(fitView, 1e3);
 
 // 하늘 상자를 어긋나게 돌려 둔다. 수평 시선이 정확히 45도 방향이면 상자 모서리의 w가 0이 되어
@@ -143,7 +147,7 @@ try {
   });
   // Apply the requested preset before shader warm-up, even on desktop
   // where the touch module remains lazy.
-  if (forceLow) env.setQuality('low');
+  if (forceLow || lite) env.setQuality('low');
   else { // The menu (public/ui/menu.js) loads only after Start. Make its choice of a saved preset, or Low on touch screens and weak Intel
     // chips, here, so the shaders built while loading already have its lights and shadows; otherwise Low built them all twice.
     let q = ''; try { q = JSON.parse(localStorage.getItem('seoulworld.ui.v1') || '{}').q || ''; } catch {}
@@ -209,11 +213,16 @@ const C = st.car;
 P.y = heightAt(P.x, P.z); C.pos.y = heightAt(C.pos.x, C.pos.z);
 
 const keys = new Set(); let streetProps = [], univOnline, npcP = null;
-const isLow = () => forceLow || !!R.mobile?.lowSpecActive;
-const noop = () => {}, noF = () => false, noN = () => null, once = fn => { let p; return () => (p ||= fn()); };
+const isLow = () => forceLow || lite || !!R.mobile?.lowSpecActive;
+const noop = () => {}, noF = () => false, noN = () => null, once = fn => {
+  let p;
+  // A load that failed may be tried again after a while. Kept for good, one lost file made every later jump fail until a reload.
+  return () => { if (!p) { p = fn(); p?.catch?.(() => setTimeout(() => { p = null; }, 4000)); } return p; };
+};
 const mkP = ([k, def, af, nf, ff, nn, ef, s0, ep], ens) => {
   const S = s => new Set(s ? s.split(',') : []), A = S(af), N = S(nf), F = S(ff), U = S(nn), E = S(ef), t = { ...def };
   if (s0) t.stats = () => ({ ...s0 }); if (ep) t[ep] = () => Promise.resolve([]);
+  if (k === 'mobile' && lite) t.lowSpecActive = true; // modules outside the bundle ask here whether to stay small
   if (k === 'fleet') t.root = { position: V3(), rotation: { y: 0 } };
   if (k === 'zones') Object.defineProperty(t, 'ready', { get: () => ens().then(z => z.ready) });
   return new Proxy(t, {
@@ -249,7 +258,7 @@ const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => {
   return k === 'fleet' || k === 'traffic' ? modelTask(load) : once(load);
 });
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
-const ensureLandmarks = once(() => Promise.all([landmarkModule(), streamer.ensurePbrTextures()]).then(([{ landmarkSteps }]) => frameWork.run(landmarkSteps({ scene, renderer, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => true }))).then(m => {
+const ensureLandmarks = once(() => (R.landmarks ? Promise.resolve(R.landmarks) : Promise.all([landmarkModule(), streamer.ensurePbrTextures()]).then(([{ landmarkSteps }]) => frameWork.run(landmarkSteps({ scene, renderer, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => true })))).then(m => {
   R.landmarks = m; env?.syncLandmarks?.(); return R.landmarks.ensureNear(P);
 }).then(() => (R.landmarks.update(P, camera, clock.elapsedTime), R.landmarks)));
 // All callers wait for the same ready manager, including during prefetch.
@@ -509,11 +518,12 @@ function setMode(m, launching = false) {
     if (m !== 'drive' && Ma(camera.fov - 65) > 1e-3) { camera.fov = 65; upCam(); }
   }
   if (STALE.test(toastCur)) { clearTimeout(toastT); toastNext(1); } // 변신이 끝나면 '건너뛰기' 안내는 바로 내린다
-  if (m === 'fly') { suitUp(true); flightFx?.burst(P); st.flyVel.set(0, launching ? 0 : 14, 0); if (st.flight) st.flight.clear = 0; st.camDist = Mx(st.camDist, 8.5); const ft = tch() ? UI.tc[1] : T[3]; toast('🦾 슈트 변신! ' + (window.__i18n?.tr(ft) ?? ft).replace(/^\S+ /, '')); } // 영어 화면: 키가 이모지까지 맞아야 하므로 떼기 전에 번역
+  if (m === 'fly') { suitUp(true); flightFx?.burst(P); st.flyVel.set(0, launching ? 0 : 14, 0); if (st.flight) st.flight.clear = 0; st.camDist = Mx(st.camDist, 7.2); const ft = tch() ? UI.tc[1] : T[3]; toast('🦾 슈트 변신! ' + (window.__i18n?.tr(ft) ?? ft).replace(/^\S+ /, '')); } // 영어 화면: 키가 이모지까지 맞아야 하므로 떼기 전에 번역
   else if (st.mode === 'fly') { suitUp(false); flightFx?.feel.stop(); }
   if (m === 'walk') { st.camDist = 7; if (st.onGround) st.vy = 0; if (bailed) fleet.deployParachute(person, true); else if (st.mode === 'fly') toast('🚶 변신 해제, 다시 걷기'); }
   if (m === 'drive') fleet.setupDriver(tch(),R.mobile?.elements.drive.wheelHint);
   st.mode = m;
+  if (m !== 'walk') st.swim?.(0); // walking steps the swimmer, so leaving the water in the suit or a car ends the swim here
   syncDock();
   const [ml, mc] = UI.m[m === 'walk' ? 0 : m === 'fly' ? 3 : fleet.isAircraft ? 2 : 1], me = $(HP[9]);
   me.textContent = ml; me.style.background = mc; $(HP[10]).style.display = m === 'walk' ? 'none' : 'block'; person.visible = m !== 'drive';
@@ -593,9 +603,19 @@ async function safeTeleport(x, z, label, lat, lon, options) {
     if (id === travelId) changingWorld = false;
   }
   if (st.mode !== 'fly') {
+    // A landmark's walls are here before the chunk that holds its streets. Wait for the streets instead of standing on its roof.
+    if (coll.roofAt(P.x, P.z, Infinity) > surfaceAt(P.x, P.z) + .5 && !streamer.nearestRoad(P.x, P.z, 55)) {
+      await streamer.ensureInitial(P.x, P.z);
+      if (id !== travelId) return false;
+    }
     const g = surfaceAt(P.x, P.z), roof = coll.roofAt(P.x, P.z, Infinity);
     if (roof > g + .5) { const r = streamer.nearestRoad(P.x, P.z, 55); if (r) P.set(r.x, surfaceAt(r.x, r.z), r.z); else P.y = roof; }
-    else P.y = g;
+    else {
+      P.y = g;
+      // A closed courtyard has no way out on foot: arrive on the nearest street instead.
+      const r = coverAt(P.x, P.z) !== 3 && !canLeave(coll, P, surfaceAt) && streamer.nearestRoad(P.x, P.z, 80);
+      if (r) P.set(r.x, surfaceAt(r.x, r.z), r.z);
+    }
     if (coverAt(P.x, P.z) === 3 && P.y < 4.2) P.y = 4.2;
     syncP();
   }
@@ -642,7 +662,7 @@ let tour = [], tourN = 0;
 function toggleAutoFly(tr) {
   if (autoFly.on) { stopAF(); toast('🛑 자동 비행 해제'); return; }
   if (tr) {
-    let pool = SEOUL_HERO_LANDMARKS.map(l => { const [x, z] = toXZ(l.lat, l.lon); return { x, z, label: l.name, pass: 1 }; }), cx = P.x, cz = P.z;
+    let pool = SEOUL_HERO_LANDMARKS.filter(l => !l.annex).map(l => { const [x, z] = toXZ(l.lat, l.lon); return { x, z, label: l.name, pass: 1 }; }), cx = P.x, cz = P.z;
     tour = [];
     while (tour.length < 6 && pool.length) { pool.sort((a, b) => Mh(a.x - cx, a.z - cz) - Mh(b.x - cx, b.z - cz)); const n = pool.shift(); if (Mh(n.x - cx, n.z - cz) < 6e3) { tour.push(n); cx = n.x; cz = n.z; pool = pool.filter(q => Mh(q.x - cx, q.z - cz) > 700); } else break; }
     if (!tour.length) return toast('근처 6km 안에 명소가 없어요');
@@ -867,8 +887,7 @@ await step(UI.st[4], .96);
 await streamer.ensurePbrTextures();
 const cA = zones.sharedAssets?.(), M = streamer.mats;
 zeroHitch.prewarmShaders([M.wall, M.glass, M.shop, M.road, M.tree0, M.tree1, M.trunk, streamer.hlod?.mat, cA?.bldgMat],
-  [...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap],
-  [M.wall, M.glass, M.shop, streamer.hlod?.mat, cA?.bldgMat]);
+  [...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
 streamer.update(P, null, true, camera); zones.update(P); updateHud(1);
 
 setP(1);
@@ -908,6 +927,7 @@ function enterCity(pk, bs, named, loading) {
   const crossing = pk && $('ld-north').getAttribute('aria-pressed') === 'true';
   if (crossing) $('ld-scene').textContent = '북한 지도와 주변 지형을 불러오는 중입니다.';
   void startWhenReady(async () => {
+    if (pk && !crossing && !streamer.korea?.north) faceArrival(st, pk, qP, toXZ);
     // 첫 렌더가 버퍼를 다시 잡기 전에 선택한 위치의 도로와 건물을 올린다.
     try { await streamer.prime?.(renderer, camera); }
     catch (e) { console.warn('[shell]', e); }
@@ -939,6 +959,7 @@ function enterCity(pk, bs, named, loading) {
 let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
 // Defer the walking guide and entrance meshes until the player approaches central Seoul.
+import { canLeave } from './arrival.js';
 import {leaveHall,hallLight} from './hall.js';
 let palaceGuide, palaceLoading = false, palaceRetry = 0;
 const propNames = [], keepBody = steadyBody({ st, vel: velVec, camera, car: C });
@@ -1077,7 +1098,7 @@ function drawWorld() {
     loadingAO ||= import(/* @vite-ignore */ new URL('app-ext/street-ao.js', D.baseURI).href)
       .then(m => { createAO = m.createStreetAO; }).catch(e => console.warn('Street AO', e));
     if (createAO) {
-      streetAO ||= createAO(THREE, renderer, camera, tracePass, { scene, env, facadeTiles:streamer.facadeTiles, coverAt, heightAt:streamer.terrainHeightAt, coll, lake: streamer.lakeUniforms, cityLight, loadPbr, sunPosition: su.sunPosition, weather, anchor: lightAnchor });
+      streetAO ||= createAO(THREE, renderer, camera, tracePass, { scene, env, facadeTiles:streamer.facadeTiles, coverAt, heightAt:streamer.terrainHeightAt, coll, lake: streamer.lakeUniforms, cityLight, loadPbr, sunPosition: su.sunPosition, weather, anchor: lightAnchor, flight: () => st.mode === 'fly' && !photo && !suitCine.on && st, labels });
       if (streetAO.render(drawScene, undefined, !!st.metro)) return;
       streetAO.dispose();
       streetAO = createAO = null;

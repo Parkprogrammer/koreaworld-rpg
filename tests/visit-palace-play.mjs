@@ -35,7 +35,7 @@ assert.deepEqual(new Set([0, 1, 2, 3].map(d => C.catPlace(d, 4))).size, 4);
 // every sentence has its English
 const src = ['palace-play.js', 'palace-play-core.js'].map(f => fs.readFileSync(new URL('../public/visit/' + f, import.meta.url), 'utf8')).join('\n');
 assert.ok(!/[\u2013\u2014\u00b7]/.test(src), 'punctuation');
-const file = ['/tmp/oldseoul/i18n/palace-play.json', 'public/i18n/en.json'].find(f => fs.existsSync(f)), en = JSON.parse(fs.readFileSync(file, 'utf8')), norm = s => s.replace(/\{\w+\}/g, '{}'), have = new Set(Object.keys(en).map(norm));
+const en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')), norm = s => s.replace(/\{\w+\}/g, '{}'), have = new Set(Object.keys(en).map(norm));
 const words = [...src.replace(/^\s*\/\/.*$/gm, '').matchAll(/'([^'\n]*[가-힣][^'\n]*)'/g)].map(m => m[1]), miss = [...new Set(words.filter(w => !have.has(norm(w))))];
-assert.deepEqual(miss, [], 'English missing in ' + file);
+assert.deepEqual(miss, [], 'English missing in public/i18n/en.json');
 console.log('visit-palace-play ok', words.length, 'sentences');

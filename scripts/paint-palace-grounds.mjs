@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * paint-palace-grounds.mjs, the ground inside the walls of the royal palaces and Jongmyo (data only, no draw call, no download of its own).
+ * paint-palace-grounds.mjs, the ground inside the walls of the royal palaces, Jongmyo and Namsangol Hanok Village (data only, no draw call, no download of its own).
  *   The city rules gave them asphalt footways with tar cracks, service roads with parked cars, and concrete lots. Really the courts are pale
  *   sandy earth, the throne hall courts rough granite, and the king's way is laid with granite slabs. Nobody drives or parks there.
  *   Input: data/palaces/regions.json (outlines, OSM via Overture, ODbL). Paths, widths and cover limits are estimates.
@@ -37,10 +37,13 @@ const inside = (p, x, z) => {
 };
 const regions = json('data/palaces/regions.json');
 const walls = ['gyeongbokgung', 'changdeokgung', 'huwon', 'changgyeonggung', 'deoksugung', 'jongmyo']
-  .map(id => regions[id].map(([lat, lon]) => [(lon - O.lon) * O.kx, (O.lat - lat) * O.kz]));
+  .map(id => regions[id]).concat([json('data/palaces/bukchon/namsangol.json').ground]).map(P => P.map(([lat, lon]) => [(lon - O.lon) * O.kx, (O.lat - lat) * O.kz]));
 const box = (x, z, [x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1;
 const CARPARK = [60, 200, -1168, -1040]; // coaches and cars of visitors, entered from Samcheong-ro
 export const within = (x, z) => walls.some(p => inside(p, x, z)) && !box(x, z, CARPARK);
+
+// The pond of Namsangol Hanok Village lies level (an estimate, the survey has slopes under its water) and its banks a little higher.
+const POND = [1375, 1425, 745, 805], WATER = 43.9, BANK = .3;
 
 // Courts between the galleries (centre of the outline in OSM), then the paved fronts of the palace museum and the folk museum
 const PAVED = [
@@ -104,6 +107,10 @@ for (let more = true; more;) {
     const level = Math.round((sides[0] + sides[1]) / 2);
     high.set(at(x, z), level); heaps++; more = true;
   }
+}
+for (const t of tiles) for (const [q, x, z] of t.own) if (box(x, z, POND)) {
+  const wet = t.b[16 + t.n * t.n * 2 + q] === 3 && z < 795, k = at(x, z);
+  if (wet) high.set(k, Math.round(WATER * UNIT)); else high.set(k, Math.max(high.get(k), Math.round((WATER + BANK) * UNIT)));
 }
 for (const t of tiles) {
   for (const [q, x, z] of t.own) {

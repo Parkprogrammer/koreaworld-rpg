@@ -38,7 +38,7 @@ r = jump(.18); assert.ok(r.log.every(p => p === 'good') && r.s.top > C.NEOL.over
 // every sentence has its English
 const src = ['namsangol.js', 'namsangol-core.js'].map(f => fs.readFileSync(new URL('../public/visit/' + f, import.meta.url), 'utf8')).join('\n');
 assert.ok(!/[\u2013\u2014\u00b7]/.test(src), 'punctuation');
-const file = ['/tmp/oldseoul/i18n/namsangol.json', 'public/i18n/en.json'].find(f => fs.existsSync(f)), en = JSON.parse(fs.readFileSync(file, 'utf8')), norm = s => s.replace(/\{\w+\}/g, '{}'), have = new Set(Object.keys(en).map(norm));
+const en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')), norm = s => s.replace(/\{\w+\}/g, '{}'), have = new Set(Object.keys(en).map(norm));
 const words = [...src.replace(/^\s*\/\/.*$/gm, '').replace(/ink\([^\n]*/g, '').matchAll(/'([^'\n]*[가-힣][^'\n]*)'/g)].map(m => m[1]), miss = [...new Set(words.filter(w => !have.has(norm(w))))];
-assert.deepEqual(miss, [], 'English missing in ' + file);
+assert.deepEqual(miss, [], 'English missing in public/i18n/en.json');
 console.log(`visit-namsangol ok (${words.length} sentences)`);

@@ -84,6 +84,34 @@ console.log('[PASS] 1. placeSteps: shrubs, rocks and tufts by cover, rocks grow 
   }
 }
 
+// Very coarse forest cover can include the summit. Neither a base plant
+// nor one of its five detail offsets may grow out of the plaza paving.
+{
+  const {x,z,east,north} = HCM.NAMSAN_PAVING;
+  const tx=Math.floor(x/C0), tz=Math.floor(z/C0);
+  const rings=[east.flat(),north.flat()];
+  const paved=(u,v)=>rings.some(p=>sp.pip(u-x,v-z,p));
+  for(const [u,v] of [...east,...north]) {
+    assert.equal(Math.floor((x+u)/C0),tx);
+    assert.equal(Math.floor((z+v)/C0),tz);
+  }
+  assert(paved(x+43,z-3) && paved(x-18,z-48));
+  const test=HC.placeSteps({tx,tz,seoul:true,H:u=>270+(u-x)*.32,cover:()=>1});
+  let outside=0,offsets=0;
+  for(const p of test) {
+    if (Math.abs(p.x-x)>70 || Math.abs(p.z-z)>105) continue;
+    assert(!paved(p.x,p.z),'plant on stone');
+    outside++;
+    for(let j=0;j<5;j++) if (p.grass & (1<<j)) {
+      const a=p.yaw+j*2.4,d=.57+sp.hash(p.x+j,p.z)*1.76;
+      assert(!paved(p.x+Math.cos(a)*d,p.z+Math.sin(a)*d),'shoot on stone');
+      offsets++;
+    }
+  }
+  assert(outside>700 && offsets>3000,'keep surrounding woods');
+  console.log('Summit woods',outside,'clumps,',offsets,'offsets');
+}
+
 // 2. Yudalsan with offline data
 {
   const man = JSON.parse(rd('public/chunks/manifest.json')), O = man.origin, xz = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
@@ -164,8 +192,14 @@ console.log('[PASS] 3. create: five instanced meshes (shrubs, rocks, double-side
   draw(cam); assert.equal(mesh.instanceMatrix.version, version, 'nothing to upload while the camera rests');
   draw(other); assert.equal(mesh.count, 3000); assert.equal(rows().join(), items.map((_, i) => i).join());
   draw(cam); assert.ok(mesh.count < 1200); assert.equal(first, 403, 'the hook of the scene still runs');
-  scene.onBeforeRender({ drawsLists: false }, null, cam); assert.equal(mesh.count, 3000, 'WebGPU draws the full list');
-  view.dispose(); scene.onBeforeRender(); assert.equal(first, 405);
+  // WebGPU draws no more. It shifts the picture by another part of a pixel each time: that is no new view, and nothing is sent for it.
+  const still = mesh.count, held = mesh.instanceMatrix.version, plain = cam.projectionMatrix.elements[8];
+  for (let i = 0; i < 16; i++) {
+    cam.setViewOffset(640, 360, (i * .37) % 1 - .5, (i * .61) % 1 - .5, 640, 360); assert.notEqual(cam.projectionMatrix.elements[8], plain);
+    scene.onBeforeRender({ drawsLists: true }, null, cam); assert.deepEqual([mesh.count, mesh.instanceMatrix.version], [still, held]);
+  }
+  cam.clearViewOffset(); draw(cam); assert.equal(mesh.instanceMatrix.version, held);
+  view.dispose(); scene.onBeforeRender(); assert.equal(first, 421);
   // A mesh that ends at 40 m leaves out what lies beyond it, and nothing nearer.
   mesh.name = 'near'; scene.onBeforeRender = () => {};
   const near = onlyInView(scene, [mesh], { near: 40 }, () => ({ camera: cam })), seen = new Set(rows());

@@ -37,6 +37,7 @@ export const SHELLS = [[20, 14, .96, .45, .4], [16, 10, .97, .5, .22]];
 // hats, glasses, bags: on top for whoever wears any; further away half of it is taken from the clothes
 export const PROP = [1, 4200, 700, 240];          // a suit of armour or a space helmet with its rig gets up to three times as much
 const propRoom = (m, level, most = 3) => Math.round(PROP[level] * Math.min(most, Math.max(1, m.index.length / 3 / 5000)));
+const COATS = /^cloth-(coat|puffer-long|lab-coat|durumagi)/, FREE = .26, SWAY = .45;          // metres below the hip joint, share of the swing that is left further down
 const SHELL = 'Skirt.', HAND = /^(Wrist|Index|Middle|Ring|Pinky|Thumb)/;
 
 const c01 = x => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k, step = (a, b, x) => { x = c01((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -72,7 +73,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   // ---- what people.make() built, merged per kind; every point knows which settings row it uses
   // pose: the clothes as they were draped on somebody sitting that way ('' while standing and walking).
   async function harvest(look, pose = '', light = false) {
-    const p = await makers[light ? 1 : 0].make(look), kinds = {}, slots = [{}], names = Object.keys(p.bones); let source = null; if (pose) p.drape(pose);
+    const p = await makers[light ? 1 : 0].make(look), kinds = {}, slots = [{}], names = Object.keys(p.bones); let source = null; const coated = p.group.children.some(m => COATS.test(m.name)); if (pose) p.drape(pose);
     for (const m of p.group.children) {
       const kind = m.material?.name; if (!kind || kind === 'hair-soft') continue;
       if (!KINDS.includes(kind)) throw new Error(`people parts: no batch for "${kind}"`);
@@ -82,6 +83,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
         const which = PATTERNS.indexOf(look.wear?.find(w => m.name === 'cloth-' + w.name)?.pattern) + 1; u.uPattern = which; u.uCuff = 0;
         if (which) { const q = patternPoints(source ||= sourceOf({ ...p, list: joints(p, names) }), m.geometry.attributes.position.array, m.geometry.attributes.uv.array, m.geometry.panels, m.geometry.index), n = q.on.length, all = new Float32Array(n * 5); for (let i = 0; i < n; i++) { for (let c = 0; c < 4; c++) all[i * 5 + c] = q.at[i * 4 + c]; all[i * 5 + 4] = q.on[i]; } m.geometry.setAttribute('pat', new STAND_IN.BufferAttribute(all, 5)); u.uCuff = q.cuff; }
       }
+      if (!pose && kind === 'cloth' && (COATS.test(m.name) || coated && /^cloth-(skirt|dress|chima)/.test(m.name))) hang(m.geometry, p.skeleton, names);
       if (pose && m.geometry.poses && (pose !== 'lie' || m.geometry.poses.includes(pose))) sitDown(m.geometry, pose);
       (kinds[kind] ||= []).push({ g: m.geometry, slot: slots.length }); slots.push(u);
     }
@@ -97,6 +99,18 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     }
     if (extra.beard) out.beard = whiskers(extra.beard, slots, out.kinds.skin);
     return out;
+  }
+
+  // A coat follows the thighs down to about the knee; what is below hangs from there and swings only part of the way, or its hem would
+  // stand out like a board. So the four joints that carry it (Skirt.*) hand over to the hips from there on. Seated shapes were
+  // draped with the full share. A skirt under a coat does the same, to stay inside. How much is left of the swing is judged by eye.
+  function hang(g, skeleton, names) {
+    const at = g.attributes.position.array, J = g.attributes.skinIndex.array, W = g.attributes.skinWeight, w = W.array = W.array.slice(), hips = names.indexOf('Hips'), top = skeleton.inverses[names.indexOf('Skirt.FL')].p[1], skirt = names.map(n => n.startsWith(SHELL));
+    for (let i = 0; i < at.length / 3; i++) {
+      const d = top - at[i * 3 + 1]; if (d <= FREE) continue; const keep = (FREE + (d - FREE) * SWAY) / d; let given = 0, to = -1;
+      for (let j = i * 4; j < i * 4 + 4; j++) { if (skirt[J[j]] && w[j]) { const x = Math.round(w[j] * keep); given += w[j] - x; w[j] = x; } if (J[j] === hips && w[j] || to < 0 && !w[j]) to = j; }
+      if (!given) continue; if (to < 0) { to = i * 4; for (let j = to + 1; j < i * 4 + 4; j++) if (w[j] < w[to]) to = j; } if (J[to] !== hips) { J[to] = hips; } w[to] += given;
+    }
   }
 
   function sitDown(g, pose) { const i = Math.max(0, g.poses.indexOf(pose)); for (const k of ['position', 'normal']) { const a = g.attributes[k].array, d = g.morphAttributes[k][i].array; for (let j = 0; j < a.length; j++) a[j] += d[j]; } }
@@ -124,21 +138,30 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     for (let i = 0; i < n; i++) { const o = i * W; at[o] = m.normal[i * 3]; at[o + 1] = m.normal[i * 3 + 1]; at[o + 2] = m.normal[i * 3 + 2]; at[o + 3] = m.uv[i * 2]; at[o + 4] = m.uv[i * 2 + 1]; at[o + 5] = m.color[i * 3]; if (m.lid) { at[o + 5] = whole(m.lid[i * 4 + 3]); at[o + 6] = whole(m.lid[i * 4 + 2]); } }
     return S.simplifyWithAttributes(index, m.position, 3, at, W, [w[0], w[0], w[0], w[1], w[1], w[2], ...(m.lid ? [w[2]] : [])], lock, Math.floor(target) * 3, 1, ['Sparse', ...(w[3] || [])])[0];
   }
+  // Triangles along the edge of a lapel or pocket are listed twice (library.py). Twice they pin their corners in place, and the panels
+  // between them would shrink instead until the coat has holes.
+  function once(t) {
+    const seen = new Set(), out = [];
+    for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [t[i], t[i + 1], t[i + 2]], k = a < b && a < c ? (a * 2 ** 17 + b) * 2 ** 17 + c : b < c ? (b * 2 ** 17 + c) * 2 ** 17 + a : (c * 2 ** 17 + a) * 2 ** 17 + b; if (!seen.has(k)) { seen.add(k); out.push(a, b, c); } }
+    return Uint32Array.from(out);
+  }
   // Clothes. Cut together they share the triangles where they matter most. But a skirt of tiers or of woven pleats has so many points
   // that it takes the triangles of sleeves, tights and shoes, or loose bits are dropped until nothing is left. Then each garment gets
   // a share of its own.
+  const size = (p, a, b, c) => { const x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], X = p[c] - p[a], Y = p[c + 1] - p[a + 1], Z = p[c + 2] - p[a + 2]; return Math.hypot(y * Z - z * Y, z * X - x * Z, x * Y - y * X); };
   function garments(m, total, w) {
-    const T = m.index, whole = simplify(m, T, total, w); if (whole.length === T.length) return whole;
+    const T = once(m.index), whole = simplify(m, T, total, w); if (whole.length === T.length) return whole;
     const by = new Map(), left = new Map(); for (let t = 0; t < T.length; t += 3) { const q = m.slot[T[t]]; if (!by.has(q)) by.set(q, []); by.get(q).push(T[t], T[t + 1], T[t + 2]); }
     for (const i of whole) left.set(m.slot[i], (left.get(m.slot[i]) || 0) + 1);
-    let sum = 0, fair = true; for (const g of by.values()) sum += Math.sqrt(g.length); const share = g => Math.round(total * Math.sqrt(g.length) / sum);
+    let sum = 0, fair = true; const weight = new Map(); for (const g of by.values()) { let a = 0; for (let i = 0; i < g.length; i += 3) a += size(m.position, g[i] * 3, g[i + 1] * 3, g[i + 2] * 3); const k = g.length ** .4 * Math.sqrt(a); weight.set(g, k); sum += k; } const share = g => Math.min(g.length / 3, Math.round(total * weight.get(g) / sum));
     for (const [q, g] of by) if ((left.get(q) || 0) < .3 * Math.min(g.length, share(g) * 3)) fair = false;
     if (fair) return whole;
     const out = [];
     for (const g of by.values()) {
-      const all = Uint32Array.from(g), many = share(g); let t = simplify(m, all, many, w);
+      const all = Uint32Array.from(g), many = share(g); let t = simplify(m, all, many, [...w.slice(0, 3), ['Permissive']]);
       if (t.length < Math.min(all.length, many * 3) * .6) t = simplify(m, all, many, w.slice(0, 3)); // no dropping of bits
-      if (t.length > many * 4.5) t = S.simplifySloppy(all, m.position, 3, null, many * 3, 1)[0];
+      if (t.length > many * 4.5) { const p = simplify(m, all, many, [...w.slice(0, 3), ['Permissive']]); if (p.length < t.length) t = p; } // points may leave the seams of the picture: a stretched stitch is seen by nobody, a hole by everybody
+      if (t.length > many * 9) t = S.simplifySloppy(all, m.position, 3, null, many * 3, 1)[0]; // tears cloth open, so only for one that nothing else makes lighter
       for (const x of t) out.push(x);
     }
     return Uint32Array.from(out);
@@ -226,7 +249,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   const inward = b => ({ p: b.bindP, q: [-b.bindQ[0], -b.bindQ[1], -b.bindQ[2], b.bindQ[3]] }); // from the body into the space of a joint
   async function far(h, sex) {
     const head = h.bones.find(b => b.name === 'Head').bindP[1]; let rig = 0; rigs.forEach((r, i) => { const d = x => Math.abs(h.leg / head - x.leg / x.head) + (x.sex === sex ? 0 : .02); if (d(r) < d(rigs[rig])) rig = i; }); const ref = rigs[rig], scale = head / ref.head;
-    const K = { ...h.kinds, ...(h.light && { cloth: dense(h.kinds.cloth) }), ...(h.beard && { skin: { ...h.kinds.skin, color: h.beard.tone } }) }, s = SHARE[3], tone = {}, seen = compact(h.kinds.cloth, h.kinds.cloth.index); tuck(seen, h.light ? K.cloth : seen, true, 0); for (const k of ['skin', 'cloth']) tone[k] = compact(k === 'skin' ? K.skin : seen, k === 'skin' ? skinIndex(K.skin, s.skin * (h.gloved ? .7 : 1), .6, [.12, .1, .3]) : garments(seen, s[k], [.15, .02, .1, ['Prune']]));
+    const K = { ...h.kinds, ...(h.light && { cloth: dense(h.kinds.cloth) }), ...(h.beard && { skin: { ...h.kinds.skin, color: h.beard.tone } }) }, s = SHARE[3], tights = h.slots.reduce((a, u) => Math.max(a, sockOf(u.uSock || 0)?.top || 0), 0), coats = new Set(h.slots.flatMap((u, i) => (/^(coat|puffer|jacket)/.test(u.map) ? [i] : []))), tone = {}, seen = compact(h.kinds.cloth, h.kinds.cloth.index); tuck(seen, h.light ? K.cloth : seen, true, 0); for (const k of ['skin', 'cloth']) tone[k] = compact(k === 'skin' ? K.skin : seen, k === 'skin' ? skinIndex(K.skin, s.skin * (h.gloved ? .7 : 1), .6, [.12, .1, .3]) : garments(seen, s[k], [.15, .02, .1, ['Prune']]));
     if (K.prop) tone.prop = compact(K.prop, simplify(K.prop, K.prop.index, propRoom(K.prop, 3, h.gloved ? 1.3 : 3), [.1, 0, .2, ['Prune']]));
     if (K.hair) tone.hair = sheet(K.hair, 1); tone.marks = marks(K.lash, h.slots);
     const names = h.bones.map(b => b.name), order = [...bank.bones, ...names.filter(n => n.startsWith(SHELL))], to = new Int8Array(names.length), move = [];
@@ -236,7 +259,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const parts = []; let n = 0, t = 0; for (const k in tone) { n += tone[k].position.length / 3; t += tone[k].index.length; }
     const o = { position: new Float32Array(n * 3), normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), joints: new Uint8Array(n * 4), index: new Uint16Array(t) }; let v = 0, ti = 0; o.from = tone.skin.position; const P = [0, 0, 0], N = [0, 0, 0], at = [0, 0, 0], d = [0, 0, 0], w = new Float32Array(FAR_BONES), home = h.bones.map(inward);
     for (const k in tone) {
-      const m = tone[k], c = m.position.length / 3; if (k === 'marks') ink(m, o, tone.skin.position.length / 3, v); else if (k === 'hair' || k === 'prop') { await colours(k, m, h.slots, o.color, v); if (k === 'hair') { m.ink = fringe(m); ink(m, o, tone.skin.position.length / 3, v); } } else { const all = h.light && k === 'cloth' ? K.cloth : compact(K[k], K[k].index), n0 = all.position.length / 3, col = new Uint8Array(n0 * 4); await colours(k, all, h.slots, col, 0); average(all, col, m, o.color, v, k === 'skin' ? 1.35 : 1); tuck(m, K.cloth, k === 'cloth'); }
+      const m = tone[k], c = m.position.length / 3; if (k === 'marks') ink(m, o, tone.skin.position.length / 3, v); else if (k === 'hair' || k === 'prop') { await colours(k, m, h.slots, o.color, v); if (k === 'hair') { m.ink = fringe(m); ink(m, o, tone.skin.position.length / 3, v); } } else { const all = h.light && k === 'cloth' ? K.cloth : compact(K[k], K[k].index), n0 = all.position.length / 3, col = new Uint8Array(n0 * 4); await colours(k, all, h.slots, col, 0); average(all, col, m, o.color, v, k === 'skin' ? 1.35 : 1); tuck(m, K.cloth, k === 'cloth', .014, k === 'skin' ? tights : 0, k === 'cloth' ? coats : null); }
       for (let i = 0; i < c; i++) {
         P[0] = P[1] = P[2] = N[0] = N[1] = N[2] = 0; w.fill(0);
         for (let j = 0; j < 4; j++) { const x = m.weights[i * 4 + j] / 255; if (!x) continue; const b = m.joints[i * 4 + j], { p, q } = home[b], e = pose[b], s = e.spin ||= times(e.q, q); for (let k = 0; k < 3; k++) at[k] = m.position[i * 3 + k] - p[k]; rotate(q, at, at); for (let k = 0; k < 3; k++) at[k] /= scale; rotate(e.q, at, at); for (let k = 0; k < 3; k++) { P[k] += x * (at[k] + e.p[k]); d[k] = m.normal[i * 3 + k]; } rotate(s, d, d); for (let k = 0; k < 3; k++) N[k] += x * d[k]; w[to[b]] += x; }
@@ -315,16 +338,30 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     for (let k = 0; k < n; k++) if (!sum[k * 8 + 7]) { let best = -1, near = 9; for (let j = 0; j < n; j++) { if (j === k || !sum[j * 8 + 7]) continue; const a = P[j * 3] - P[k * 3], b = P[j * 3 + 1] - P[k * 3 + 1], c = P[j * 3 + 2] - P[k * 3 + 2], d = a * a + b * b + c * c + (m.slot[j] === m.slot[k] ? 0 : 1); if (d < near) { near = d; best = j; } } if (best >= 0) for (let i = 0; i < 7; i++) sum[k * 8 + i] = sum[best * 8 + i] / sum[best * 8 + 7]; }
     for (let k = 0; k < n; k++) { const o = k * 8, c = sum[o + 7] || 1; for (let i = 0; i < 3; i++) { out[(v + k) * 4 + i] = Math.round(255 * Math.sqrt(Math.min(1, gain * sum[o + i] / c))); m.normal[k * 3 + i] = sum[o + 4 + i]; } out[(v + k) * 4 + 3] = Math.round(sum[o + 3] / c); }
   }
+  const UNDER = .035, LONG = .03, AMONG = [[1 / 3, 1 / 3, 1 / 3], [.5, .5, 0], [0, .5, .5], [.5, 0, .5]]; // a triangle this tall can reach from one garment to the next
   // Coarse layers no longer lie exactly over each other: what is under another garment goes, and its edge steps back.
-  function tuck(m, cloth, own, push = .014) {
+  // coats: outer garments. Cloth under one goes in by UNDER, for the few flat panels of a coarse coat cut deep. What lies level with one is under it too, or a light vest shows through at the bust.
+  // sock: how far up the skin is dyed as tights. Those legs show between boot and skirt: pushed in as deep as the rest, a leg is a stick.
+  function tuck(m, cloth, own, push = .014, sock = 0, coats = null) {
     const P = m.position, N = m.normal, Q = cloth.position, n = P.length / 3, hidden = new Uint8Array(n), step = .02, grid = new Map(), next = new Int32Array(cloth.slot.length), key = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512, cell = v => Math.floor(v / step);
     for (let i = 0; i < cloth.slot.length; i++) { const k = key(cell(Q[i * 3]), cell(Q[i * 3 + 1]), cell(Q[i * 3 + 2])); next[i] = grid.get(k) ?? -1; grid.set(k, i); }
-    for (let i = 0; i < n; i++) {
-      const l = 1 / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1), nx = N[i * 3] * l, ny = N[i * 3 + 1] * l, nz = N[i * 3 + 2] * l, x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = cell(x), b = cell(y), c = cell(z);
-      search: for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (let w = -2; w <= 2; w++) { const ex = (a + u + .5) * step - x, ey = (b + v + .5) * step - y, ez = (c + w + .5) * step - z, along = ex * nx + ey * ny + ez * nz; if (along < -.018 || along > .058 || ex * ex + ey * ey + ez * ez - along * along > .0008) continue; for (let q = grid.get(key(a + u, b + v, c + w)) ?? -1; q >= 0; q = next[q]) { if (own && cloth.slot[q] === m.slot[i]) continue; const dx = Q[q * 3] - x, dy = Q[q * 3 + 1] - y, dz = Q[q * 3 + 2] - z, out = dx * nx + dy * ny + dz * nz; if (out > .0008 && out < .04 && dx * dx + dy * dy + dz * dz - out * out < .00012) { hidden[i] = 1; break search; } } }
-      if (push && hidden[i]) { P[i * 3] -= nx * push; P[i * 3 + 1] -= ny * push; P[i * 3 + 2] -= nz * push; }
+    const under = (x, y, z, nx, ny, nz, slot) => { // is there cloth close above this place?
+      const a = cell(x), b = cell(y), c = cell(z); let found = 0;
+      for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (let w = -2; w <= 2; w++) { const ex = (a + u + .5) * step - x, ey = (b + v + .5) * step - y, ez = (c + w + .5) * step - z, along = ex * nx + ey * ny + ez * nz; if (along < -.018 || along > .058 || ex * ex + ey * ey + ez * ez - along * along > .0008) continue; for (let q = grid.get(key(a + u, b + v, c + w)) ?? -1; q >= 0; q = next[q]) { if (own && cloth.slot[q] === slot) continue; const dx = Q[q * 3] - x, dy = Q[q * 3 + 1] - y, dz = Q[q * 3 + 2] - z, out = dx * nx + dy * ny + dz * nz; if (out > (coats?.has(cloth.slot[q]) && cloth.slot[q] > slot ? -.006 : .0008) && out < .04 && dx * dx + dy * dy + dz * dz - out * out < .00012) { if (coats?.has(cloth.slot[q]) && cloth.slot[q] > slot) return 2; found = 1; } } }
+      return found;
+    };
+    const T = m.index, keep = new Uint32Array(T.length), X = [0, 0, 0], D = [0, 0, 0]; let k = 0;
+    for (let i = 0; i < n; i++) { const l = 1 / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1); hidden[i] = under(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3] * l, N[i * 3 + 1] * l, N[i * 3 + 2] * l, m.slot[i]); }
+    // A long triangle can have its corners in the boot and under the skirt and still be the calf between them: then places inside it are asked too.
+    for (let t = 0; t < T.length; t += 3) {
+      const a = T[t], b = T[t + 1], c = T[t + 2]; if (hidden[a] && hidden[b] && hidden[c]) {
+        const ys = [P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1]]; if (Math.max(...ys) - Math.min(...ys) < LONG) continue;
+        if (AMONG.every(([f, g, e]) => { for (let q = 0; q < 3; q++) { X[q] = P[a * 3 + q] * f + P[b * 3 + q] * g + P[c * 3 + q] * e; D[q] = N[a * 3 + q] * f + N[b * 3 + q] * g + N[c * 3 + q] * e; } const l = 1 / (Math.hypot(...D) || 1); return under(...X, D[0] * l, D[1] * l, D[2] * l, m.slot[a]); })) continue;
+      }
+      keep[k++] = a; keep[k++] = b; keep[k++] = c;
     }
-    const T = m.index, keep = new Uint32Array(T.length); let k = 0; for (let t = 0; t < T.length; t += 3) if (!(hidden[T[t]] && hidden[T[t + 1]] && hidden[T[t + 2]])) { keep[k++] = T[t]; keep[k++] = T[t + 1]; keep[k++] = T[t + 2]; } m.index = keep.slice(0, k);
+    m.index = keep.slice(0, k);
+    if (push) for (let i = 0; i < n; i++) if (hidden[i]) { const d = (P[i * 3 + 1] < sock ? push * .2 : hidden[i] > 1 ? UNDER : push) / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1); for (let q = 0; q < 3; q++) P[i * 3 + q] -= N[i * 3 + q] * d; }
   }
 
   // Colour of every point: what the near materials show there, averaged over a few centimetres.

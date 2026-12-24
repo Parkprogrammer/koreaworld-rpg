@@ -1,6 +1,6 @@
 // Insadong: the pure rules of public/visit/insadong-core.js, and that every Korean word on the screen has an English one.
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import * as C from '../public/visit/insadong-core.js';
 
 // a slow line is thick, a fast one thin, and the ink runs out
@@ -30,9 +30,9 @@ assert.equal(C.press(.1).word, 'faint'); assert.equal(C.press(.8).word, 'clean')
 assert.equal(C.bite(C.HOT), 'burn'); let d = C.HOT; for (let i = 0; i < 4; i++) d = C.blow(d); assert.equal(C.bite(d), 'good');
 d = C.HOT; let s = 0; while (C.bite(d) === 'burn') { d = C.cool(d, 1); s++; } assert(s > 8 && s < 40, 'waits ' + s); while (C.bite(d) === 'good') { d = C.cool(d, 1); s++; } assert(s > 45, 'goes hard after ' + s);
 
-// words: all in the English table (the merged one, or this place's own file before the merge)
-const code = readFileSync(new URL('../public/visit/insadong.js', import.meta.url), 'utf8'), own = '/tmp/oldseoul/i18n/insadong.json';
-assert(!/[\u2014\u2013\u00b7]/.test(code)); const en = { ...JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')), ...(existsSync(own) ? JSON.parse(readFileSync(own, 'utf8')) : {}) };
+// words: all in the English table
+const code = readFileSync(new URL('../public/visit/insadong.js', import.meta.url), 'utf8');
+assert(!/[\u2014\u2013\u00b7]/.test(code)); const en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
 const table = readFileSync(new URL('../public/visit/insadong-sheet.js', import.meta.url), 'utf8'); assert(!/[\u2014\u2013\u00b7]/.test(table));
 const words = [...code.matchAll(/\b(?:L|say)\(([^;]*?)\)/g)].flatMap(m => [...m[1].matchAll(/'([^']*[가-힣][^']*)'/g)]).concat([...table.matchAll(/'([^'\n]{2,}[가-힣][^'\n]*)'/g)]).map(m => m[1]); const missing = words.filter(k => !en[k]); assert.deepEqual(missing, []);
 console.log('visit insadong ok', { words: words.length, waits: s });

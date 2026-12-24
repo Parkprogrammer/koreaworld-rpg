@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { COVER_COL } from '../src/chunk-format.js';
 import { decodeChunk } from '../src/chunk-decode.js';
-import { layLots, lotGrid, LOT_CELL } from '../src/lot-grid.js';
+import { lotGrid } from '../src/lot-grid.js';
+import { layLots, LOT_CELL } from '../public/app-ext/lot-lay.js';
 
 const root = new URL('..', import.meta.url), read = f => fs.readFileSync(new URL('public/' + f, root));
 // 1. The script finds nothing left to do: a bake that repaints tiles or adds parked cars must be followed by it.
@@ -50,8 +51,9 @@ for (const key of ['-1,-3', '2,-3', '2,-2', '3,-4']) {
 
 // 6. The shader tells earth from slabs by colour, and rough granite by the third material.
 const [r, g, b] = COVER_COL[34];
-assert.ok(r - b > .2 && r * .92 > .45 && g < r, 'cover 34 is drawn as earth at every shade');
-layLots(-1, -3);
+assert.ok(r / b > 1.42 && r / b < 1.58 && g < r, 'the terrain shader knows cover 34 by its red to blue');
+assert.match(read('../data/shaders/streamer-shaders/terrain.1.glsl').toString(), /earth=S\(1\.36,1\.42,hue\)\*\(1\.-S\(1\.58,1\.64,hue\)\)/);
+layLots(lotGrid, -1, -3);
 const at = (x, z) => 4 * ((Math.floor(z / LOT_CELL) & 31) * 32 + (Math.floor(x / LOT_CELL) & 31));
 assert.equal(lotGrid.image.data[at(X(126.9770), Z(37.5782)) + 1], 3, 'rough slabs before Geunjeongjeon');
 assert.equal(lotGrid.image.data[at(X(126.9770), Z(37.5768)) + 1] === 3, false, 'none before Geunjeongmun');
