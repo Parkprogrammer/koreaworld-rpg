@@ -6,7 +6,7 @@
 //     'koop:body-save' : 몸이 바뀌기 직전. 메모리 상태를 즉시 저장하고, 실패하면 preventDefault()로 전환을 멈춘다.
 //     'koop:body' {id, prev, n, fresh, away, at} : 저장소를 새 몸 것으로 바꾼 뒤. 몸 상태를 localStorage 에서 다시 읽는다.
 //   설계와 불변식: docs/GOD-BODY.md
-import { PAY, PAY_SX, payBand, occPayK } from '../lib/kr-wage.js';
+import { PAY, PAY_SX, payBand, occPayK, ownWage } from '../lib/kr-wage.js';
 import { earns, UNEMPLOYED, STUDENT, SENIOR_JOB, SENIOR_JOB_PAY } from '../lib/kr-occupation.js';
 import { PAY_DOM, isPayDay, daysSincePay, isBenefitDay, daysSinceBenefit } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
@@ -40,6 +40,8 @@ const js = s => { try { return s == null ? undefined : JSON.parse(s); } catch { 
 const h32 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 // 0 ~ 1 사이의 고정된 수. h32 는 이어지는 번호(sim:1, sim:2)에서 고르지 않아 분포를 뽑을 때는 한 번 더 섞는다
 const unit = s => { let x = h32(s); x = Math.imul(x ^ x >>> 16, 0x85ebca6b); x = Math.imul(x ^ x >>> 13, 0xc2b2ae35); return ((x ^ x >>> 16) >>> 0) / 2 ** 32; };
+/** 사람마다 고정된 표준정규 수 */
+const normal = s => Math.sqrt(-2 * Math.log(1 - unit(s))) * Math.cos(2 * Math.PI * unit(s + '|2'));
 
 /** 저장소(Storage 모양)에서 한 키의 몸 몫을 꺼낸다 */
 function take(raw, sc) {
@@ -207,7 +209,8 @@ export function payOf(n, t = Date.now()) {
   if (n.sim?.wageMan) return n.sim.wageMan;
   if (n.occupation === SENIOR_JOB) return oldIncome(n) + SENIOR_JOB_PAY; /* 어르신 일자리: 노후 소득에 공익활동 수당을 더함 (추정) */
   if (earns(n)) {
-    return Math.round(payBand(age, femOf(n)) * wageK(detectRegion(placeOf(n)).id) * indPayK(n) * jobPayK(n));
+    const m = payBand(age, femOf(n)) * wageK(detectRegion(placeOf(n)).id) * indPayK(n) * jobPayK(n);
+    return Math.round(n.uuid && !SELF.test(n.occupation || '') ? ownWage(m, normal(n.uuid + '|p9')) : m); /* 같은 일을 해도 회사와 경력에 따라 다르다. 'p9' 는 예순 사람만 뽑아도 통계의 구간에 가까운 자리 (추정) */
   }
   const fam = () => dispK(detectRegion(placeOf(n)).id); /* 가족이 주는 돈은 시도 가계소득 비(kr-paycheck dispK) */
   if (age < 19) return Math.round(KID_ALLOW.find(k => age < k[0])[1] * fam() * 10) / 10;
