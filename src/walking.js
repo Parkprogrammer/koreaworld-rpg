@@ -109,7 +109,9 @@ export function createWalking(
     }
     const pY = P.y; st.vy -= 20 * dt; P.y += st.vy * dt;
     if (st.vy > 0) { const cl = coll.roadCeilAt(P.x, P.z, pY, P.y + 1.7); if (P.y + 1.7 > cl) { P.y = Mx(g, cl - 1.7); st.vy = 0; } }
-    if (P.y <= g) {
+    // Keep a grounded walker on a descending stair. Never pull a jump or a drop down to the deck.
+    const stepDown = mv && st.onGround && st.vy <= 0 && g === deck && g > terrain && pY - g <= .20;
+    if (P.y <= g || stepDown) {
       P.y = g; st.vy = 0; st.onGround = true; coyoteT = .12;
       if (wasAir && g === roof && roof - terrain > 2) recordRoofLanding(roof, terrain);
       if (g !== roof) endHop();
