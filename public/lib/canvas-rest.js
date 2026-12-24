@@ -3,7 +3,9 @@
 // from the file and sent on a following frame. The pixels are the same, so nothing on screen changes.
 // Only for canvases that are drawn once. Code that draws again must redraw everything and call redraw(texture) first.
 // paint: draws the whole picture again on the emptied canvas. Then no file is made and the canvas is back at once.
-import { sendInStrips, onCard } from './strip-upload.js';
+// Loaded on first use from the page's lib/ folder, outside the game bundle (src/streamer.js imports this file; the bundle is at its limit).
+let stripsP = null;
+const strips = () => (stripsP ||= import(/* @vite-ignore */ typeof document !== 'undefined' && !/\/public\/lib\//.test(import.meta.url) ? new URL('lib/strip-upload.js', document.baseURI).href : new URL('./strip-upload.js', import.meta.url).href));
 const controls = new WeakMap();
 let packing = false; // one picture at a time
 
@@ -71,9 +73,9 @@ export function restCanvas(texture, { paint = null, after = 5000, renderer = () 
     if (!r?.initTexture || packing || sending || r.getContext?.()?.isContextLost?.()) return arm(packing || sending ? 200 : after);
     // Not on the card yet (never drawn, or drawn again): the picture goes up in bands over a few frames, then this comes back.
     // Whole, a 2048 x 1024 sign atlas held a phone frame for 15 ms. If bands do not work here, the next turn sends it whole as before.
-    if (!banded && !onCard(r, texture)) {
+    if (!banded) {
       banded = sending = true;
-      sendInStrips(texture, { renderer: r }).then(() => { sending = false; if (!gone) arm(0); });
+      strips().then(m => m.onCard(r, texture) || m.sendInStrips(texture, { renderer: r }), () => {}).then(() => { sending = false; if (!gone) arm(0); });
       return;
     }
     banded = false;
