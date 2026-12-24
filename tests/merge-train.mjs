@@ -325,6 +325,12 @@ try {
   const keyed = assemble(glsl, [s1, s2, s3, s4, s5, s6]);
   assert.deepEqual([keyed.aboard, keyed.later, keyed.alone].map(l => l.map(p => p.number)), [[20, 21, 24], [22, 23, 25], []]);
   assert.equal(git('show', keyed.tip + ':s.js'), shader('top one', 9, 'foot two').trim(), 'both changes, the name of the first aboard');
+  // Two English texts for one Korean text join without a conflict in git. The second PR waits, one that agrees rides.
+  git('checkout', '-q', '--detach', old); mkdirSync('public/i18n', { recursive: true });
+  const words = (top, foot) => ({ 'public/i18n/en.json': ['{', top, ...'abcdefgh'].map((s, i) => i > 1 ? `  "${s}": "${s}",` : s).filter(Boolean).concat(foot || [], '  "z": "z"', '}').join('\n') });
+  const spoken = commit(words()), say = (number, ...lines) => { git('checkout', '-q', '--detach', spoken); return { number, title: 'T' + number, head: { sha: commit(words(...lines)), label: 'o:b' + number } }; };
+  const both = assemble(spoken, [say(30, '  "산": "Mountain",'), say(31, '', '  "산": "Hill",'), say(32, '', '  "산": "Mountain",')]);
+  assert.deepEqual([both.aboard, both.later, both.alone].map(l => l.map(p => p.number)), [[30, 32], [31], []]);
   // Main moved under a group that passed: it rides on from the new main at once, and only when nobody aboard conflicts.
   const d1 = branch(5, { 'x.md': '1' }), d2 = branch(6, { 'y.md': '1' }), docs = assemble(old, [d1, d2]);
   git('checkout', '-q', '--detach', old);

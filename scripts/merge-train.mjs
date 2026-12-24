@@ -238,13 +238,31 @@ export function within(commit, base) {
   try { git('merge-base', '--is-ancestor', commit, base); return true; } catch (e) { if (e.status === 1) return false; throw e; }
 }
 
+// Two PRs can each add the same Korean text with another English one. Git joins that without a word, on two lines apart, and the
+// dictionary test then fails for the whole group (PR 1417 and 1424). The same test as tests/i18n-dictionary.mjs, on what a PR brings.
+const DICTIONARY = 'public/i18n/en.json';
+export function twoMeanings(text) {
+  const seen = new Map();
+  for (const [, key, value] of text.matchAll(/^\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*"),?\s*$/gm)) {
+    if (seen.has(key) && seen.get(key) !== value) return JSON.parse(key);
+    seen.set(key, value);
+  }
+}
+function disagrees(tip, next) {
+  if (!git('diff', '--name-only', tip, next, '--', DICTIONARY)) return false;
+  const found = twoMeanings(git('show', `${next}:${DICTIONARY}`));
+  if (found) console.log(`Two English texts for ${found}`);
+  return !!found;
+}
+
 // Merge commits in order, exactly as they will land. A PR that conflicts with an earlier one waits for the next train.
 export function assemble(base, prs) {
   const aboard = [], alone = [], later = [];
   let tip = base;
   for (const pr of prs) {
     const next = join(tip, pr.head.sha, `Merge pull request #${pr.number} from ${pr.head.label.replace(':', '/')}\n\n${pr.title}`);
-    if (next) { tip = next; aboard.push(pr); }
+    if (next && tip !== base && disagrees(tip, next)) later.push(pr);
+    else if (next) { tip = next; aboard.push(pr); }
     else if (tip === base || !join(base, pr.head.sha, 'try')) alone.push(pr);
     else later.push(pr);
   }
