@@ -197,7 +197,7 @@ diffuseColor.rgb*=1.-room*(1.-recessLight)*.31;
 }
 float screenY=pu.y-.097*gEye.y/max(.32,dot(gN,gEye));
 float cover=S(blindEnd-gFw.y,blindEnd+gFw.y+.004,screenY);
-float curtain=step(.62,variation)*gPm*(1.-uNight)*closeUp*(1.-gFr);
+float curtain=step(.62,variation)*step(.5,abs(fl))*gPm*(1.-uNight)*closeUp*(1.-gFr);
 float weighted=curtain*cover;
 float hem=1.-S(.004,.014+gFw.y,abs(screenY-blindEnd));
 vec3 fabric=mix(vec3(.15,.166,.165),vec3(.27,.244,.202),light);

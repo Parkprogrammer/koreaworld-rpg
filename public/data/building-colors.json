@@ -296,8 +296,6 @@
     {"n":"홍익대 홍문관","lat":37.553855,"lon":126.923614,"r":6,"wall":"#6f9a92","roof":"#a9a59c","accent":"#b8ab9b","style":"glass","detail":[],"area":"real-walls"},
     {"n":"롯데월드 어드벤처","lat":37.51087,"lon":127.098432,"r":6,"wall":"#cfccc4","roof":"#4f967c","accent":"#8e3b35","style":"panel","windows":"punched","detail":[],"area":"real-walls"},
     {"n":"샬롯씨어터","lat":37.510741,"lon":127.099895,"r":6,"wall":"#b8a78a","roof":"#96989a","accent":"#8f7e64","style":"stone","windows":"punched","detail":[],"area":"real-walls"},
-    {"n":"향군타워 B동","lat":37.51627,"lon":127.100482,"r":6,"wall":"#6f757a","roof":"#8f9192","accent":"#5f8f86","style":"panel","windows":"ribbon","floors":30,"detail":[],"area":"real-walls"},
-    {"n":"향군타워 A동","lat":37.5166,"lon":127.101291,"r":6,"wall":"#555b60","roof":"#85888a","accent":"#5f8f86","style":"panel","windows":"ribbon","floors":30,"detail":[],"area":"real-walls"},
     {"n":"월드타워","lat":37.515099,"lon":127.099777,"r":6,"wall":"#3f5468","roof":"#3f8f6e","accent":"#c9c9c4","style":"glass","floors":20,"detail":[],"area":"real-walls"},
     {"n":"한국광고문화회관","lat":37.516137,"lon":127.099584,"r":6,"wall":"#a99f92","roof":"#3f8f6e","accent":"#6f675e","style":"stone","windows":"punched","floors":20,"detail":[],"area":"real-walls"},
     {"n":"잠실푸르지오월드마크","lat":37.517427,"lon":127.103465,"r":6,"wall":"#cbc2b2","roof":"#7d7f6e","accent":"#8f8779","style":"stone","windows":"grid","detail":[],"area":"real-walls"},
