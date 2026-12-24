@@ -186,7 +186,7 @@ for (const c of builtChunks) {
   const mesh = buildSignChunkMesh(shops, () => 0, 0.08, ctx);
   assert.ok(mesh && mesh.userData.isSign && !mesh.userData.ownMat && mesh.material.userData.shared, `${c.label}: invalid sign mesh metadata`);
   const pos = mesh.geometry.attributes.position.array;
-  const norm = mesh.geometry.attributes.normal.array;
+  const norm = Array.from(mesh.geometry.attributes.normal.array, v => v / 127).filter((_, i) => i % 4 < 3);
   const [nvAll, niAll] = countSignVerts(placed);
   assert.equal(pos.length, nvAll * 3, `${c.label}: unexpected vertex count`);
   assert.equal(mesh.geometry.index.count, niAll, `${c.label}: unexpected index count`);
@@ -231,13 +231,13 @@ for (const c of builtChunks) {
     }
     if (placed[i][6] === 5) {
       // 양면 글자: 법선이 외벽 접선(+/-)인 쿼드가 글자 수 x 2 이상
-      for (let q = v0; q < v0 + nv; q += 4) if (Math.abs(norm[q * 3] * f[8] + norm[q * 3 + 2] * f[9]) > 0.999) fronts++;
+      for (let q = v0; q < v0 + nv; q += 4) if (Math.abs(norm[q * 3] * f[8] + norm[q * 3 + 2] * f[9]) > 0.99) fronts++;
       assert.ok(fronts >= [...placed[i][8]].length * 2, `${c.label}: projecting sign missing double-sided text`);
       v0 += nv; continue;
     }
     for (let q = v0; q < v0 + nv; q += 4) {
       const p0 = q * 3;
-      if (norm[p0] * nx + norm[p0 + 2] * nz < 0.999) continue;
+      if (norm[p0] * nx + norm[p0 + 2] * nz < 0.99) continue;
       fronts++;
       const p1 = (q + 1) * 3, p3 = (q + 3) * 3;
       const e1x = pos[p1] - pos[p0], e1y = pos[p1 + 1] - pos[p0 + 1], e1z = pos[p1 + 2] - pos[p0 + 2];
@@ -339,8 +339,9 @@ for (const c of builtChunks) {
     assert.ok(Math.abs(b.pos[i * 3 + 2] - depth) < 1e-6);
     assert.equal(b.em[i], i < 4 ? 0 : i < 8 ? .6 : 1);
   }
-  assert.deepEqual(b.uv.slice(0, 16), Array(8).fill([.1, .2]).flat());
-  assert.deepEqual(b.uv.slice(16), Array(2).fill([.3,.6, .5,.6, .5,.4, .3,.4]).flat());
+  const atlasAt = a => Array.from(a, v => +(Math.floor(v) / 65535).toFixed(3)); // 16 bits
+  assert.deepEqual(atlasAt(b.uv.slice(0, 16)), Array(8).fill([.1, .2]).flat());
+  assert.deepEqual(atlasAt(b.uv.slice(16)), Array(2).fill([.3,.6, .5,.6, .5,.4, .3,.4]).flat());
   assert.ok(b.pos[12 * 3] > b.pos[9 * 3], 'keep the space between the two letters');
 }
 

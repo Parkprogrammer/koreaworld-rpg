@@ -46,9 +46,11 @@ ok('local frame matches the wall-unit instancer (wall z=0, +Z out, body above y=
   assert.ok(lo >= 0 && hi <= 1, 'linear colours in 0..1');
 });
 
-ok('window bars drawn with the units: 12 bars and 3 rails, one plane each', async () => {
+ok('window bars drawn with the units: 17 bars 11 cm apart, 4 rails, feet close by, 12 bars and 3 rails far away', async () => {
   const { shape, unitBars } = await import('../public/props/shop-alley-shapes.js');
-  assert.equal(shape(unitBars, 1).tris, 30);
+  assert.equal(shape(unitBars, 2).tris, 66);
+  assert.equal(shape(unitBars, 1).tris, 42);
+  assert.equal(shape(unitBars, 0).tris, 30);
 });
 
 ok('createWallUnits keeps one page (draw calls flat) and disposes cleanly', () => {

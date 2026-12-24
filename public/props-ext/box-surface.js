@@ -8,7 +8,13 @@
 //   Piers: a box 0.31 m square is a brick or block pier of a garden wall (house-walls.js).
 //   Garden walls (house-walls.js): a depth of 0.2002 to 0.2096 m is brick, cement render or block with rain streaks, a damp foot, flaking
 //   paint and pierced vent blocks. The depth also carries a number that tells the pieces apart.
+//   House plinths (house-gates.js): a depth of 45.7 mm is a trowelled cement band, bare or painted, with flaked paint, newer patches and a damp foot.
+//   Alley stairs (hill-stairs.js): a height of a whole number of 50 mm and 2.3 mm is a cement step, trowelled and worn at the nose; a slab
+//   61.2 to 64.1 mm thick is a flight seen from afar, the last digits say how many steps to draw on it.
 //   Shop backs (shop-ac.js): a depth of 343.7 mm is a galvanised sheet duct with flanged joints 0.9 m apart.
+//   Covered market streets (market-arcade-look.js): a sheet 12.7 or 13.7 mm thick is a milky roof panel on steel ribs, the thicker one
+//   the crown with the lamp tubes under it. Daylight comes through it.
+//   Church fronts (props/church-blocks.js): a depth of 231.3 mm is a brick or stone face.
 //   Service drops (drop-fittings.js): a depth of 27.3 mm is a coil of spare telephone cable tied up on the wall.
 //   Pillar guards (bay-guards.js): a depth of 100.7 mm is a foam corner guard with yellow and black stripes that wind round it.
 //   Civic entrances (civic-fronts.js): a depth of 61.3 mm is a glazed double door with side lights and a transom, 61.8 mm the same with
@@ -37,12 +43,14 @@ vec3 masonry(vec3 base, vec2 p, float cap) {
 `;
 // how dark it is and the mean share of homes with a light on, as the wall windows have them (streamer.js uNight, uWindowRates)
 const city = () => globalThis.__game?.streamer;
+const lamps = { get value() { return globalThis.__marketLamps ?? 0; } }; // market roofs, off when the shops are shut
 const night = { get value() { return city()?.relief?.night?.value ?? 0; } };
 const homes = { get value() { const r = city()?.windowRates; return r ? r[0] + r[1] * .5 : 0; } };
 const HEAD = 'varying float vBxK;\nvarying vec3 vBxP;\nvarying vec3 vBxS;\nvarying vec3 vBxN;\nvarying vec3 vBxV;\n';
 // p: metres from the middle of the box, S its size, n the face, v toward the eye, px metres per pixel, blocks: the box as block work
 const SIDE = `
 uniform float uBoxNight;
+uniform float uBoxLamps;
 uniform float uBoxHomes;
 vec3 boxLit = vec3(0.);
 float boxWorn = 1.; // 0 on glass: no rust and chipped paint (box-pool.js)
@@ -181,9 +189,67 @@ vec3 nationalFlag(vec2 p, float H) {
   return mix(c, vec3(.02), bar);
 }
 `;
+// p: metres from the middle of the box, S its size, k a number of its own, px metres per pixel. The lowest 0.25 m are in the ground.
+const PLINTH = `
+vec3 plinth(vec3 base, vec3 p, vec3 S, vec3 n, float k, float px) {
+  vec2 q = vec2(p.x + k * 40., p.y + S.y * .5);
+  float top = S.y - q.y, h = q.y - .25, bare = step(.25, base.g);
+  float broad = sideN(q * vec2(1.1, 1.7)), mid = sideN(q * vec2(6., 4.) + 3.1), fine = mix(sideN(q * 47.), .5, smoothstep(.006, .02, px));
+  vec3 cement = vec3(.37, .36, .33) * (.8 + .22 * mid + .16 * fine), c = base * (.84 + .18 * broad + .08 * mid + .1 * fine);
+  // paint blistered off from the foot up, the cement shows
+  float flake = broad * .3 + sideN(q * vec2(4., 5.)) * .4 + sideN(q * 19.) * .3 - mix(.54, .82, smoothstep(0., .45, h)) - .12 * (1. - k);
+  c = mix(c, cement * .72, smoothstep(0., .03 + px, flake) * .85 * (1. - bare));
+  // a square made good with another mix, about one in three metres and a half
+  vec2 at = vec2(floor(q.x / 3.5), 1.), r = vec2(sideH(at), sideH(at + 7.)), d = vec2(.25 + .3 * r.x, .16) - abs(vec2(fract(q.x / 3.5) * 3.5 - 1. - r.y * 1.4, h - .22) + .02 * (mid - .5));
+  c = mix(c, mix(base * 1.12, cement * 1.12, bare) * (.92 + .16 * fine), smoothstep(-.003 - px, .003 + px, min(d.x, d.y)) * step(r.y, .5) * .92);
+  // rain runs over the edge, the street splashes the foot, moss where it stays damp
+  float run = smoothstep(.5, .85, sideN(vec2(q.x * 7., k * 9.)) * .6 + sideN(vec2(q.x * 19., q.y * 1.5)) * .4) * (1. - smoothstep(.05, .5, top));
+  c *= mix(vec3(1.), vec3(.6, .59, .56), run * .7);
+  float wet = 1. - smoothstep(.02, .1 + .22 * sideN(vec2(q.x * 2.1, k + 4.)) + .06 * mid, h);
+  c = mix(c, c * mix(vec3(.55, .54, .48), vec3(.4, .43, .29), smoothstep(.55, .8, broad)), wet * .85);
+  // the trowelled edge: dust on top, a worn light rim, never quite straight
+  if (n.y > .5) return mix(base, cement, .5) * .95;
+  return c * (1. + .22 * (1. - smoothstep(.004, .014 + px, top)));
+}
+`;
+// base, p metres from the middle of the box, S its size, n the face, v toward the eye, k a number of its own, px metres per pixel. Uphill is +z.
+const STAIR = `
+vec3 stairStep(vec3 base, vec3 p, vec3 S, vec3 n, float k, float px) {
+  bool tread = n.y > .5;
+  vec2 q = vec2(p.x + k * 40., tread ? p.z : p.y);
+  float deep = p.z + S.z * .5, down = S.y * .5 - p.y, rim = S.x * .5 - abs(p.x);
+  float broad = sideN(q * vec2(1.3, 2.1)), mid = sideN(q * vec2(7., 9.) + 3.1), fine = mix(sideN(q * 61.), .5, smoothstep(.004, .015, px));
+  vec3 c = base * (.8 + .2 * broad + .14 * mid + .12 * fine);
+  // made good with fresh cement here and there
+  float patch1 = step(.72, k) * smoothstep(.0, .02 + px, .22 + .2 * k - abs(p.x - (k - .86) * 5.) + .05 * mid);
+  c = mix(c, base * 1.22 * (.94 + .1 * fine), patch1 * .8);
+  if (tread) {
+    // the nose is worn pale, dirt and a little moss gather at the back and by the walls
+    float back = smoothstep(.12, .0, S.z - .2 - deep) * (.5 + .5 * mid), walls = smoothstep(.3, .0, rim) * (.45 + .55 * broad);
+    c *= 1. + .16 * (1. - smoothstep(.02, .05 + px, deep));
+    c = mix(c, c * vec3(.5, .5, .43), max(back, walls) * .8);
+    c *= mix(1.06, .92, smoothstep(.25, .7, rim) * smoothstep(.4, .7, broad));
+  } else {
+    float run = smoothstep(.45, .85, sideN(vec2(q.x * 9., k * 9.)) * .6 + sideN(vec2(q.x * 23., p.y * 2.)) * .4) * smoothstep(.02, .1, down);
+    c *= mix(vec3(.86), vec3(.56, .54, .5), run * .75);
+    c *= 1. + .25 * (1. - smoothstep(.008, .016 + px, down));
+    c *= mix(1., .7, smoothstep(.08, .19, down));
+  }
+  return c;
+}
+vec3 stairSlab(vec3 base, vec3 p, vec3 S, vec3 n, vec3 v, float k, float px) {
+  if (n.y < .5) return base * .7;
+  float steps = floor((S.y - .0611) * 1e4 + .5), pitch = S.z / max(steps, 1.), f = fract((p.z + S.z * .5) / pitch), a = px / pitch;
+  float share = .06 + .5 * smoothstep(-.05, .75, -v.z / max(length(v), .01));
+  float riser = mix(1. - smoothstep(share - a, share + a, f), share, smoothstep(.35, .8, a));
+  vec3 c = base * (.84 + .2 * sideN(vec2(p.x * 1.3 + k * 40., p.z * 2.)) + .12 * sideN(vec2(p.x * 7., floor((p.z + S.z * .5) / pitch) * 3.7)));
+  c *= mix(1., .62, smoothstep(.35, .0, S.x * .5 - abs(p.x)) * .6);
+  return c * mix(1.04, .62, riser);
+}
+`;
 export function boxSurface(m) {
   m.onBeforeCompile = sh => {
-    sh.uniforms.uBoxNight = night; sh.uniforms.uBoxHomes = homes;
+    sh.uniforms.uBoxNight = night; sh.uniforms.uBoxLamps = lamps; sh.uniforms.uBoxHomes = homes;
     sh.vertexShader = HEAD + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 vBxS = vec3(1.); vBxK = 1.;
 #ifdef USE_INSTANCING
@@ -199,12 +265,12 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
   if (s.x < .13 && abs(s.x - s.z) < .002 && s.y > s.x * 4. && abs(normal.y) < .5) objectNormal = vec3(position.x, 0., position.z);
   else if (s.y < .13 && abs(s.y - s.z) < .002 && s.x > s.y * 4. && abs(normal.x) < .5) objectNormal = vec3(0., position.y, position.z);
   else if (s.x < .13 && abs(s.x - s.y) < .002 && s.z > s.x * 4. && abs(normal.z) < .5) objectNormal = vec3(position.x, position.y, 0.); }`);
-    sh.fragmentShader = HEAD + MASONRY + SIDE + GARDEN + CIVIC + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = HEAD + MASONRY + SIDE + GARDEN + CIVIC + PLINTH + STAIR + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 float boxLamp = max(0., diffuseColor.r - 4.) * .25;
 if (boxLamp > 0.) diffuseColor.rgb = vec3(.6, .62, .6);
 { vec2 bw = vec2(abs(vBxN.x) > .5 ? vBxP.z : vBxP.x, vBxP.y + vBxS.y * .5);
   vec3 pier = masonry(diffuseColor.rgb, bw, vBxS.z > .2 && vBxS.z < .202 ? 1.91 : 99.);
-  if (abs(vBxS.x - .31) < .003 && abs(vBxS.z - .31) < .003) diffuseColor.rgb = pier;
+  if (abs(vBxS.x - .31) < .003 && abs(vBxS.z - .31) < .003 || abs(vBxS.z - .2313) < .0002) diffuseColor.rgb = pier;
   float wall = min(abs(vBxS.z - .1317), abs(vBxS.z - .0417)), step1 = max(fwidth(bw.x), fwidth(bw.y));
   if (wall < .0002) diffuseColor.rgb = sideWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
   if (vBxS.z > .2001 && vBxS.z < .2099 && abs(vBxS.y - 2.1) < .001) diffuseColor.rgb = gardenWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
@@ -217,6 +283,25 @@ if (boxLamp > 0.) diffuseColor.rgb = vec3(.6, .62, .6);
     diffuseColor.rgb *= .84 + .2 * sin(t * 11. + vBxP.y * 2.4 + vBxK * 6.) * (.35 + .65 * t);
   }
   if (abs(vBxS.z - .0665) < .0002 && abs(vBxP.x) / vBxS.x * 2. + vBxP.y / vBxS.y > .5) discard;
+  if (abs(vBxS.z - .0457) < .0002) diffuseColor.rgb = plinth(diffuseColor.rgb, vBxP, vBxS, vBxN, vBxK, step1);
+  if (vBxS.x > .9 && vBxS.z > .15 && vBxS.y > .14 && abs(fract(vBxS.y * 20.) - .046) < .003) diffuseColor.rgb = stairStep(diffuseColor.rgb, vBxP, vBxS, vBxN, vBxK, step1);
+  if (vBxS.x > .9 && vBxS.z > .9 && vBxS.y > .06115 && vBxS.y < .06415) diffuseColor.rgb = stairSlab(diffuseColor.rgb, vBxP, vBxS, vBxN, vBxV, vBxK, max(fwidth(vBxP.z), .001));
+  if (vBxS.y > .0125 && vBxS.y < .0139 && vBxS.x > 2. && abs(vBxN.y) > .5) {
+    // ribs about 2 m apart with a thinner bar between, one bar along the middle of the sheet, both long edges in steel
+    float bay = vBxS.x / max(1., floor(vBxS.x / 2. + .5)), x = vBxP.x + vBxS.x * .5, z = abs(vBxP.z), ax = max(fwidth(vBxP.x), .002), az = max(fwidth(vBxP.z), .002);
+    float d = abs(fract(x / bay + .5) - .5) * bay, h = abs(fract(x / bay) - .5) * bay, crown = step(.0132, vBxS.y), under = step(vBxN.y, 0.);
+    float steel = max(1. - smoothstep(.045, .045 + ax, d), 1. - smoothstep(.035, .035 + az, vBxS.z * .5 - z));
+    steel = max(steel, .8 * max(1. - smoothstep(.014, .014 + ax, h), (1. - crown) * (1. - smoothstep(.014, .014 + az, z))));
+    // dust lies in drifts, washed down between the bars
+    float dust = sideN(vec2(vBxP.x * 1.7 + vBxK * 50., vBxP.z * 5.)) * .6 + sideN(vec2(vBxP.x * 9., vBxP.z * 1.3)) * .4;
+    vec3 sheet = diffuseColor.rgb * mix(.8, 1.12, crown) * (.78 + .3 * dust);
+    // a tube 1.2 m long under every other rib bay
+    float tube = under * crown * step(fract(x / bay * .5), .5) * (1. - smoothstep(.6, .6 + ax, h)) * (1. - smoothstep(.05, .05 + az, z));
+    diffuseColor.rgb = mix(sheet, vec3(.09, .1, .1), steel);
+    boxLit += under * (1. - steel) * sheet * (.62 * (1. - uBoxNight) * mix(.75, 1.25, crown) + vec3(1., .86, .66) * .3 * uBoxLamps * mix(.6, 1.2, crown));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.85), tube);
+    boxLit = mix(boxLit, vec3(1., .95, .85) * (.25 + 1.6 * uBoxLamps), tube);
+  }
   if (abs(vBxS.z - .3437) < .0002) {
     // every section its own zinc, a shallow cross fold, the flange with its shadow, brown grease and dirt drawn down from the joint
     float up = bw.y / .9, sec = floor(up), y = fract(up) * .9, wide = abs(vBxN.x) > .5 ? vBxS.z : vBxS.x, x = bw.x + sec * 3.1 + vBxK * 40., aa = max(step1, .0015);
@@ -293,6 +378,6 @@ if (boxLamp > 0.) diffuseColor.rgb = vec3(.6, .62, .6);
     diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
   } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += boxLit + vec3(1., .94, .82) * (boxLamp * 2.);');
   };
-  m.customProgramCacheKey = () => 'box-surface-9';
+  m.customProgramCacheKey = () => 'box-surface-12';
   return m;
 }

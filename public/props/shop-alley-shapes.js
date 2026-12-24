@@ -296,6 +296,38 @@ export function glassDoor(k) {
   if (lv > 1) for (const s of [-1, 1]) for (const y of [.3, 1.8]) k.plate(s * .455 - .004, s * .455 + .004, y, y + .008, d + .0005, seam);
 }
 /** 셔터 함: 폭 1(칸 폭으로 늘림), 높이 .04 ~ .25 */
+/** 틀 없는 강화유리문 .95 × 2.12 m: 위아래 스테인리스 물림쇠, 두꺼운 유리의 푸른 단면, 긴 세로 손잡이, 바닥 힌지 덮개. 자리와 크기는 glassDoor와 같다. 치수와 색은 추정 */
+export function patchDoor(k) {
+  const lv = k.lv, X = .475, H = 2.12, sus = [.56, .57, .575], hair = [.66, .67, .675], under = [.2, .205, .21], seam = [.02, .021, .024], edge = [.2, .4, .34], paper = [.98, .97, .92];
+  // 얇은 문설주와 윗틀. 문짝은 그 안에서 1 cm 떨어져 있다
+  for (const s of [-1, 1]) k.box(min(s * X, s * .45), max(s * X, s * .45), 0, H, .001, .05, alu, 'bk');
+  k.box(-.45, .45, 2.085, H, .001, .05, alu, 'lrk');
+  // 물림쇠: 아래 10 cm, 위 6 cm. 앞면 위쪽에 결이 밝은 띠, 밑에 그늘
+  const rail = (y0, y1) => { k.box(-.436, .436, y0, y1, .012, .046, sus, 'lrk'); if (lv) { k.plate(-.436, .436, y1 - .014, y1 - .002, .0466, hair); k.plate(-.436, .436, y0, y0 + .012, .0466, under); } };
+  rail(.05, .15); rail(2.015, 2.075);
+  if (!lv) { k.box(-.357, -.33, .62, 1.62, .058, .085, sus, 'k'); return; }
+  // 문짝 둘레의 틈과 유리 단면(옆에서 보면 두께가 드러난다)
+  for (const s of [-1, 1]) {
+    k.plate(s * .443 - .007, s * .443 + .007, .05, 2.085, .013, seam);
+    k.box(s * .434 - .003, s * .434 + .003, .15, 2.015, .018, .03, edge, 'btk');
+  }
+  k.plate(-.45, .45, 2.075, 2.085, .013, seam); k.plate(-.45, .45, .036, .05, .013, seam);
+  // 손잡이: 유리를 뚫어 물린 받침 둘과 지름 3.2 cm 봉
+  const hx = -.3435, n = lv > 1 ? 12 : 8;
+  k.rod([hx, .62, .092], [hx, 1.62, .092], .016, n, hair, { caps: true });
+  for (const y of [.78, 1.46]) { k.rod([hx, y, .024], [hx, y, .092], .0095, lv > 1 ? 8 : 5, sus); k.disc(hx, y, .0255, .021, lv > 1 ? 14 : 8, sus); }
+  // 아래 물림쇠의 열쇠 구멍, 힌지 쪽 나사와 바닥 덮개판
+  k.disc(hx, .1, .0472, .014, lv > 1 ? 12 : 6, hair); k.plate(hx - .0018, hx + .0018, .094, .106, .0478, seam);
+  for (const y of [.1, 2.045]) for (const x of [.3, .39]) k.disc(x, y, .0472, .006, 6, under);
+  k.box(.3, .43, 0, .037, .05, .078, shade(sus, .5), 'bk');
+  // 종이와 스티커: 문구 없이 모양만. 영업시간 표, 미세요 자리의 작은 네모, 비상벨 스티커 자국
+  k.plate(-.303, -.247, 1.13, 1.186, .0255, [.055, .11, .2]); k.plate(-.297, -.253, 1.151, 1.165, .026, paper);
+  k.at(.27, 1.42, .0255, k => {
+    k.plate(-.095, .095, -.068, .068, 0, paper); k.plate(-.095, .095, .036, .068, .0008, [.08, .085, .09]); k.plate(-.05, .05, .048, .056, .0012, paper);
+    for (const i of range(3, i => i)) { const y = .016 - i * .026; k.plate(-.076, -.034, y - .004, y + .004, .001, [.24, .23, .22]); k.plate(-.012, .076 - (i & 1) * .016, y - .004, y + .004, .001, i > 1 ? [.5, .1, .06] : [.24, .23, .22]); }
+    if (lv > 1) for (const s of [-1, 1]) k.plate(s * .092 - .013, s * .092 + .013, .058, .073, .0016, [.72, .7, .6]);
+  }, { rz: .02 });
+}
 export function shutterBox(k) {
   const c = [.36, .37, .365], lv = k.lv;
   k.prism(lv ? [[-.001, .04], [-.001, .25], [-.14, .25], [-.19, .235], [-.21, .19], [-.21, .06], [-.19, .04]].reverse() : [[-.21, .04], [-.21, .25], [0, .25], [0, .04]].reverse().slice().reverse(), 'x', -.5, .5, c);
@@ -695,14 +727,21 @@ export function windowRail(k) {
   for (const s of [-1, 1]) for (const y of lv ? [y0 + .015, y1] : [y1]) { k.box(s * 1.03 - .015, s * 1.03 + .015, y - .015, y + .015, 0, z, W, lv ? 'k' : 'kfb'); if (lv > 1) k.box(s * 1.03 - .035, s * 1.03 + .035, y - .035, y + .035, 0, .008, shade(W, .7), 'k'); }
   if (lv > 1) for (let i = 0; i < n - 1; i++) { k.ring(-.9 + i / 5, y1 - .055, z + .002, .02, .03, 8, shade(W, .85)); }                       // 윗줄 고리 장식
 }
-/** 방범창: 세로 살 12, 가로 띠 3, 층고 비율 .26 ~ .77 */
+/** 방범창: 지름 12 mm 살 17개(11 cm 간격), 납작한 가로 띠 3, 벽에 박은 발 6, 층고 비율 .24 ~ .775. 아래쪽 1/3이 앞으로 24 cm 배부른 꼴(화분 자리)이고, 인스턴스 z 크기를 .35로 줄이면 평평한 창살이 된다 */
 export function windowBars(k) {
-  const lv = k.lv, y0 = .754, y1 = 2.233, z = .06, n = 12;
-  for (const y of [y0 + .015, 1.48, y1 - .015]) k.box(-1.02, 1.02, y - .016, y + .016, z - .006, z + .014, W, lv ? 'k' : 'klrtb');
-  for (let i = 0; i < n; i++) { const x = -1 + i * 2 / 11; if (lv > 1) k.rod([x, y0, z], [x, y1, z], .011, 6, shade(W, .92)); else if (lv) bar(k, x, y0, y1, z - .002, .02, shade(W, .92)); else k.plate(x - .011, x + .011, y0, y1, z, shade(W, .92)); }
+  const lv = k.lv, y0 = .765, ym = 1.2, yk = 1.36, y1 = 2.245, z = .085, zb = .235, n = lv ? 17 : 11, q = shade(W, .9), low = shade(W, .62);
+  for (const [y, zz] of [[y0, zb], [ym, zb], [yk + .34, z], [y1 - .03, z]]) k.box(-.965, .965, y, y + .03, zz - .002, zz + .012, W, lv ? 'k' : 'klrtb');
+  for (let i = 0; i < n; i++) {
+    const x = (-1 + 2 * i / (n - 1)) * .935, t = lv ? .0065 : .009, c = i % 8 ? q : W;
+    if (lv > 1) k.pipe([[x, y0, zb], [x, ym, zb], [x, yk, z], [x, y1, z]], .0065, 5, c);
+    else for (const [u, a, v, b] of lv ? [[y0, zb, ym, zb], [ym, zb, yk, z], [yk, z, y1, z]] : [[y0, zb, y1, z]]) k.face([[x - t, u, a], [x + t, u, a], [x + t, v, b], [x - t, v, b]], c, 0, [u < 1 ? low : c, u < 1 ? low : c, c, c]);
+  }
   if (!lv) return;
-  for (const s of [-1, 1]) for (const y of [y0 + .015, y1 - .015]) { k.box(s * 1.02 - .012, s * 1.02 + .012, y - .016, y + .016, 0, z, W, 'k'); if (lv > 1) k.box(s * 1.02 - .03, s * 1.02 + .03, y - .03, y + .03, 0, .007, shade(W, .7), 'k'); }
-  if (lv > 1) for (const y of [y0 + .015, 1.48, y1 - .015]) for (let i = 0; i < n; i++) k.plate(-1 + i * 2 / 11 - .005, -1 + i * 2 / 11 + .005, y - .005, y + .005, z + .0145, shade(W, .6));
+  for (const s of [-1, 1]) {
+    for (const [y, zz] of [[y0, zb], [yk + .34, z], [y1 - .03, z]]) { k.box(s * .965 - .013, s * .965 + .013, y, y + .03, 0, zz, q, 'k'); if (lv > 1) k.box(s * .965 - .035, s * .965 + .035, y - .02, y + .05, 0, .008, shade(W, .55), 'k'); }
+    for (const [u, a, v, b] of [[y0, zb, ym, zb], [ym, zb, yk, z], [yk, z, y1, z]]) k.face([[s * .965, u, a - .025 * s], [s * .965, u, a + .001 * s], [s * .965, v, b + .001 * s], [s * .965, v, b - .025 * s]].map(p => [p[0], p[1], s > 0 ? p[2] : p[2] - .025]).slice().reverse(), q);
+  }
+  for (const zz of lv > 1 ? [.05, .11, .17] : [.1]) k.box(-.955, .955, y0, y0 + .012, zz - .01, zz + .01, low, 'lrk'); // 화분 받치는 바닥 살
 }
 /** 화분대: 층고 비율 .22 ~ .35. 철 선반, 앞 난간 줄, 화분 셋(가운데는 사철) */
 export function windowRack(k, { dry = false } = {}) {
@@ -724,23 +763,46 @@ export function windowRack(k, { dry = false } = {}) {
     if (lv && i !== 1) for (const j of range(lv > 1 ? 9 : 5, j => j)) { const X = x - .16 + (j + .5) * .32 / (lv > 1 ? 9 : 5), z = .19 + (j % 3) * .025; k.lathe(X, py + h + .06 + (j & 1) * .02, z, [[.022, 0], [0, .02]], lv > 1 ? 6 : 4, i ? [.62, .12, .22] : [.55, .025, .02], { smooth: false }); }          // 제라늄 꽃
   });
 }
-/** 얕은 발코니: 층고 비율 .22 ~ .605, 앞뒤 .5 m */
-export function balcony(k) {
-  const lv = k.lv, sl = [.44, .43, .4], y = .638, X = 1.3, z = .48, y1 = 1.745, n = 13;
-  if (lv) { k.prism([[0, y], [-.44, y], [-.47, y + .03], [-.5, y + .03], [-.5, y + .116], [0, y + .116]].reverse(), 'x', -X, X, sl); k.plate(-X, X, y + .032, y + .04, .5005, shade(sl, .6)); }
-  else k.box(-X, X, y, y + .116, 0, .5, sl, 'k');
-  k.box(-X, X, y1 - .005, y1 + .035, z - .03, z + .03, W, lv ? '' : 'kb'); if (lv) k.box(-X + .02, X - .02, y + .16, y + .185, z - .012, z + .012, W, 'lr'); if (lv) k.box(-X + .02, X - .02, y1 - .125, y1 - .11, z - .008, z + .008, W, 'lr'); else k.plate(-X + .02, X - .02, y1 - .128, y1 - .108, z + .002, W);
-  for (let i = 0; i < n; i++) { const x = -1.26 + i * .21, t = i % 6 ? .02 : .036; if (lv) bar(k, x, y + (i % 6 ? .185 : .116), y1, z, t, shade(W, .92)); else k.plate(x - .013, x + .013, y + .116, y1, z, shade(W, .92)); }
-  for (const s of [-1, 1]) {
-    k.box(s * 1.28 - .02, s * 1.28 + .02, y1 - .005, y1 + .035, 0, z - .03, W, 'kf'); k.box(s * 1.28 - .015, s * 1.28 + .015, y + .116, y1, 0, .03, W, 'ktb');
-    if (lv) { for (const zz of [.12, .24, .36]) bar(k, s * 1.28, y + .116, y1, zz, .02, shade(W, .92)); k.box(s * 1.28 - .01, s * 1.28 + .01, y + .16, y + .185, .03, z, W, 'kf'); }
-    else { for (const zz of [.13, .3]) k.face((s > 0 ? [[0, y + .116, zz + .02], [0, y + .116, zz - .02], [0, y1, zz - .02], [0, y1, zz + .02]] : [[0, y + .116, zz - .02], [0, y + .116, zz + .02], [0, y1, zz + .02], [0, y1, zz - .02]]).map(p => [s * 1.28, p[1], p[2]]), shade(W, .9)); }
+/**
+ * 새시로 막은 베란다: 층고 비율 0 ~ 1(층마다 쌓으면 이어진다), 폭 = 인스턴스 폭 전부, 앞뒤 66 cm. 바닥판, 칠한 낮은 벽, 알루미늄 미닫이 창 네 짝과 윗창.
+ * 색 표시(villa-windows.js 셰이더가 읽음): 1 = 새시(인스턴스 색), b + 2 유리, g + 2 유리 안 빨래와 상자, r + 2 유리 안 커튼, r g b 모두 + 2 칠한 벽
+ */
+export function veranda(k) {
+  const lv = k.lv, D = .62, G = D - .055, y0 = .95, y1 = 2.52, yt = 2.1, add = (c, m) => c.map((v, i) => v + 2 * m[i]);
+  const wall = v => add([.5 * v, .475 * v, .43 * v], [1, 1, 1]), glass = v => [v, v, 2 + v], inA = c => add(c, [0, 1, 0]), inB = c => add(c, [1, 0, 0]), fr = shade(W, .86), dk = shade(W, .55);
+  // 아래에서 위로 어두워지는 빗물 때: 면마다 위아래 색
+  const band = (u, v, z, a, b) => { k.face([[-1, u, z], [1, u, z], [1, v, z], [-1, v, z]], a, 0, [a, a, b, b]); for (const s of [-1, 1]) k.face(s > 0 ? [[1, u, z], [1, u, 0], [1, v, 0], [1, v, z]] : [[-1, u, 0], [-1, u, z], [-1, v, z], [-1, v, 0]], a, 0, [a, a, b, b]); };
+  k.box(-1, 1, 0, .001, 0, D + .04, wall(.42), 'fklrt'); band(0, .15, D + .04, wall(.62), wall(.84)); k.box(-1, 1, .149, .15, 0, D + .04, wall(.6), 'fklrb');
+  band(.15, y0, D, wall(.9), wall(1)); band(y1, 2.84, D, wall(.88), wall(.97)); band(2.84, 2.9, D + .04, wall(.8), wall(.9)); k.box(-1, 1, 2.84, 2.9, 0, D + .04, wall(.7), 'fklr');
+  // 문턱과 틀
+  k.box(-1, 1, y0, y0 + .035, 0, D + .03, W, 'kb'); k.box(-1, 1, y1 - .05, y1, 0, D + .004, W, 'kt'); 
+  if (lv) k.box(-1, 1, yt, yt + .045, 0, D - .005, W, 'k'); else k.plate(-1, 1, yt, yt + .045, D - .005, W);
+  for (const s of [-1, 1]) k.box(s * .985 - .015, s * .985 + .015, y0 + .035, y1 - .05, D - .05, D, W, 'ktb');
+  for (let i = 0; i < 4; i++) { // 미닫이 네 짝: 가운데 두 짝이 안쪽 홈
+    const a = -.97 + i * .485, b = a + .485, z = i % 3 ? D - .035 : D - .012, e = .026, u = y0 + .035;
+    k.plate(a, b, u, yt, z - .018, glass([1, .9, .96, 1.05][i])); k.plate(a, b, yt + .045, y1 - .05, D - .045, glass([1.05, 1, 1.12, .98][i]));
+    if (lv) { for (const x of [a, b - e]) k.box(x, x + e, u, yt, z - .018, z, fr, 'ktb'); k.box(a, b, u, u + .06, z - .018, z, fr, 'klrb'); k.box(a, b, yt - .04, yt, z - .018, z, fr, 'klrt'); }
+    else for (const x of [a, b - e]) k.plate(x, x + e, u, yt, z, fr);
+    if (lv && i) k.box(a - .009, a + .009, yt + .045, y1 - .05, D - .045, D - .012, fr, 'ktb');
+    if (lv > 1) { const x = i % 2 ? a + e / 2 : b - e / 2; k.box(x - .008, x + .008, 1.42, 1.56, z, z + .008, dk, 'k'); k.plate(a + e, b - e, u + .058, u + .066, z - .01, dk); }
   }
-  if (lv > 1) { for (const x of [-1.26, 0, 1.26]) { k.box(x - .035, x + .035, y + .116, y + .126, z - .035, z + .035, shade(W, .7), 'b'); k.box(x - .024, x + .024, y1 + .035, y1 + .05, z - .024, z + .024, W, 'b'); } for (let i = 0; i < n - 1; i++) k.ring(-1.155 + i * .21, y1 - .07, z, .03, .042, 10, shade(W, .85)); }
+  // 옆 유리
+  for (const s of [-1, 1]) { const f = (u, v, a, b, x, c) => k.face(s > 0 ? [[x, u, b], [x, u, a], [x, v, a], [x, v, b]] : [[-x, u, a], [-x, u, b], [-x, v, b], [-x, v, a]], c); f(y0 + .035, y1 - .05, 0, D - .05, .984, glass(.9)); f(y0 + .035, y1 - .05, D - .05, D, .9995, W); if (lv) { f(y0 + .035, y1 - .05, 0, .04, .99, fr); f(y0 + .035, y1 - .05, .28, .31, .99, fr); } }
+  if (!lv) return;
+  // 유리 안: 빨래 건조대의 옷과 바닥의 상자, 반쯤 친 커튼. 유리 색과 섞은 어두운 색이라 비쳐 보이는 것처럼 읽힌다
+  const at = i => (i % 3 ? D - .035 : D - .012) - .0165;
+  const item = (i, x0, x1, u, v, c, top = 1) => k.face([[x0, u, at(i)], [x1, u, at(i)], [x1 - (1 - top) * .02, v, at(i)], [x0 + (1 - top) * .02, v, at(i)]], c);
+  item(1, -.44, -.03, 1.83, 1.84, inA([.3, .31, .32]));
+  [[-.42, -.34, 1.42, .34, .36, .4], [-.32, -.25, 1.5, .5, .5, .47], [-.235, -.13, 1.34, .1, .15, .27], [-.115, -.05, 1.47, .42, .2, .17]].forEach(([a, b, u, ...c]) => item(1, a, b, u, 1.83, inA(c), 0));
+  item(0, -.9, -.7, 1.06, 1.3, inA([.3, .22, .13])); item(0, -.69, -.56, 1.06, 1.19, inA([.12, .2, .3])); item(0, -.86, -.72, 1.3, 1.46, inA([.34, .33, .3]));
+  item(3, .66, .8, 1.06, 1.2, inA([.27, .1, .07])); item(3, .67, .79, 1.2, 1.42, inA([.06, .13, .05]), 0);
+  for (const [i, a, b] of [[2, .03, .24], [3, .72, .94]]) { const m = lv > 1 ? 6 : 3; for (let j = 0; j < m; j++) { const w = (b - a) / m, v = j & 1 ? .8 : 1; item(i, a + j * w, a + j * w + w, y0 + .1, yt - .04, inB([.42 * v, .41 * v, .37 * v])); } }
+  if (lv > 1) for (const [x, w, h] of [[-.72, .012, .42], [-.2, .02, .3], [.31, .014, .5], [.77, .018, .36]]) k.face([[x + w * .3, y0 - h, D + .001], [x + w * .7, y0 - h, D + .001], [x + w, y0, D + .001], [x, y0, D + .001]], W, 0, [wall(.97), wall(.97), wall(.72), wall(.72)]); // 문턱 밑 빗물 자국
 }
-/** 실외기 층이 함께 그리는 2층 창살: 폭 1 × 높이 1, 벽 앞 9 cm */
+/** 실외기 층이 함께 그리는 2층 창살: 폭 1 × 높이 1(칸의 .68, 층고의 .5). 창 구멍(칸의 .52 ~ .58)보다 조금만 넓게, 살 17개(11 cm 간격), 가로 띠 4, 벽에 박은 발. 멀리는 살 12개와 띠 3개만 */
 export function unitBars(k) {
-  const c = [.22, .23, .24];
-  for (let i = 0; i < 12; i++) k.plate(i / 11 - .506, i / 11 - .494, 0, 1, .09, c);
-  for (const y of [.012, .5, .988]) k.plate(-.506, .506, y - .009, y + .009, .094, c);
+  const c = [.22, .23, .24], d = shade(c, .72), X = .41, z = .088, lv = k.lv, n = lv ? 17 : 12;
+  for (let i = 0; i < n; i++) { const x = -X + i * 2 * X / (n - 1), t = !lv ? .0045 : i % (n - 1) ? .0032 : .006; k.plate(x - t, x + t, .02, .98, z, i & 1 ? c : shade(c, .9)); }
+  for (const y of lv ? [.02, .34, .68, .965] : [.02, .5, .965]) k.plate(-X - .012, X + .012, y, y + .018, z + .004, c);
+  if (lv > 1) for (const s of [-1, 1]) for (const y of [.02, .965]) k.box(s * (X + .012) - .006, s * (X + .012) + .006, y, y + .018, 0, z + .004, d, 'kfb');
 }

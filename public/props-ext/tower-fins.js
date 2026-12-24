@@ -1,5 +1,7 @@
 // Real mullions and floor bars on glass towers near the camera.
 //   The glass shader paints a grid of bays (about 1.6 m) and storeys on flat walls, in one of five styles picked by the tint.
+//   By day the shader (px.1.1.glsl, office skins) also gives each tower its own glass tint, slab panels and piers. The panels end at
+//   the painted rail (.27 of a storey, .195 on green glass), where the floor bars below sit. Estimates (추정).
 //   This module reads the same walls and puts one long box along each painted mullion line, so the grid stands out from the glass.
 //   The painted grid stays underneath. Beyond RANGE only it remains.
 //   At street level the grid used to run straight into the pavement. The ground storey now has a stone foot, stone piers every five
@@ -510,13 +512,14 @@ export function createTowerFins({ THREE }, scene) {
   const shine = rows => { const l = game()?.streetlights; if (l && rows?.length) (l.areaFronts ||= new Map()).set('tower-doors', rows); else l?.areaFronts?.delete('tower-doors'); };
   function tick(budget = stats.budget) {
     const g = game(), st = g?.streamer;
-    if (dead || !st?.relief || !g.camera || globalThis.__koopRush) return;
+    if (dead || !st?.relief || !g.camera) return;
     const tiles = st.relief.tiles;
     if (partsOff(g, asked)) {
       set.hide(); key = ''; job = null; shine();
       if (g.mobile?.lowSpecActive) for (const e of tiles.values()) if (e.towers) drain(e);
       return;
     }
+    if (globalThis.__koopRush) return;
     const { x, z } = g.camera.position, range = reach(g.env?.quality, asked);
     if (!job && ++wait >= 10) {
       wait = 0;
@@ -550,6 +553,8 @@ export function createTowerFins({ THREE }, scene) {
     stats.longest = Math.max(stats.longest, performance.now() - t0);
   }
   stats.tick = tick;
+  // Glass walls of a tile "x,z", for the names on the glass in floor-signs.js
+  stats.of = k => { const t = game()?.streamer?.relief?.tiles.get(k); return read.get(t?.waiting && t.back ? t.back : t) || null; };
   const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); tick(); };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
   return { tick, faces: read, dispose() { dead = true; cancelAnimationFrame?.(raf); shine(); set.dispose(); } };
