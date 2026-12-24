@@ -142,6 +142,7 @@ function createCarDamage({ scene, st, onToast, onWreck, model, spec }) {
     if (c.smoke || st.mode !== 'drive') c.speed = 0;
     blast(c.pos, c.boat);
     if (c.boat) return say('boom');
+    globalThis.__koopCasualties?.blast(c.pos.x, c.pos.y, c.pos.z); // 가까운 사람이 다친다(life/casualties.js)
     // 연료가 한꺼번에 타도 1톤 넘는 차체는 높이 뜨지 않는다. 바퀴가 들썩이는 정도(약 20 cm, 추정)
     if (!(c.agl > 1)) c.vy = max(c.vy || 0, 2);
     say('boom');

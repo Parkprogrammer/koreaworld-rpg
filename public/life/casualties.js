@@ -3,16 +3,22 @@
 //   여기에는 체력과 "누가 어디에 쓰러져 있고 누가 돌보는가"만 있다. 구급대원은 이 목록만 보면 된다.
 //
 //   down()                    아무도 맡지 않은 쓰러진 사람들. 한 사람: { id, who, key, x, y, z, yaw, state, t, by }
-//                             who: 'player' | 'citizen' | 'officer' | 'driver'. x, y, z, yaw는 매번 지금 자리를 읽는다
+//                             who: 'player' | 'citizen' | 'officer' | 'driver'. x, z는 누운 몸의 허리, y는 바닥, 머리는 yaw의
+//                             반대쪽(-sin yaw, -cos yaw) 0.7 m쯤. 매번 지금 자리를 읽는다
 //   claim(id, by)             구급차가 맡는다 (state 'claimed'). 이미 남이 맡았으면 false
 //   release(id, by)           못 가게 됐다: 다시 'down'으로
 //   treat(id, by)             곁에서 치료를 시작 (state 'treating')
-//   place(id, by, pose|null)  들것에 실은 동안 몸이 놓일 자리 { x, y, z, yaw }. null이면 그 자리 땅에 내려놓는다
+//   place(id, by, pose|null)  들것에 실은 동안 허리가 놓일 자리 { x, y(들것 윗면), z, yaw }. null이면 그 자리 땅에 내려놓는다
 //   finish(id, by, opts)      치료 끝: 일어난다 (state 'recovered'). { away: true }면 병원으로 실려 간다 (state 'gone', 몸이 사라진다)
+//   blast(x, y, z)            차가 터졌다고 알린다: 가까운 사람들이 다친다
 //   on(fn)                    fn(event, entry): 'down' | 'claimed' | 'released' | 'treating' | 'recovered' | 'gone'. 끄는 함수를 돌려준다
 //
 // 구급차가 못 와도 아무도 갇히지 않는다: LIMIT 초가 지나면 스스로(지나가던 사람의 부축으로) 일어난다. 놀이를 위한 시간이다.
-const { max, min } = Math;
+const { max, min, sin, cos } = Math;
+export const HIPS = .9; // 발에서 허리까지(m)
+// 통째로 눕힌 몸: 발이 놓일 자리와 허리가 놓일 자리를 서로 바꾼다
+export const hipsOf = p => ({ x: p.x - sin(p.yaw) * HIPS, y: p.y, z: p.z - cos(p.yaw) * HIPS, yaw: p.yaw });
+export const feetOf = p => ({ x: p.x + sin(p.yaw) * HIPS, y: p.y, z: p.z + cos(p.yaw) * HIPS, yaw: p.yaw });
 
 // 치인 속도(m/s)와 다치는 정도: 체력 100이 시속 32 km(9 m/s)에서 바닥나고 속도의 제곱으로 준다(운동 에너지). 시속 30 km 안팎부터
 //   중상이 늘고 50 km를 넘으면 대부분 크게 다친다는 보행자 사고 자료의 모양만 따른 추정이다. 아이와 65세부터는 1.3배(추정).
@@ -25,7 +31,8 @@ export const LIMIT = { player: { down: 45, claimed: 120, treating: 60 }, other: 
 
 export function createCasualties() {
   const list = [], health = new Map(), hear = new Set();
-  let now = 0, next = 1;
+  const blasts = [];
+  let now = 0, next = 1, blastN = 0;
   const tell = (event, e) => { for (const fn of [...hear]) try { fn(event, e); } catch (err) { console.warn('[casualties]', err); } };
   const find = id => list.find(e => e.id === id);
   const mine = (id, by) => { const e = find(id); return e && e.by === by && e.by != null ? e : null; };
@@ -43,12 +50,13 @@ export function createCasualties() {
   function hurt(key, amount) { return amount > 0 ? setHp(key, hp(key) - amount) : hp(key); }
 
   // ---- 쓰러진 사람 ----
-  // pos: { x, y, z, yaw }를 돌려주는 함수나 그런 객체. onUp(entry): 일어날 때, onAway(entry): 실려 갈 때
-  function collapse({ who, key, name = '', pos, onUp, onAway }) {
+  // pos: { x, y, z, yaw }를 돌려주는 함수나 그런 객체. feet: 그 자리가 허리가 아니라 발이다(통째로 눕힌 몸). onUp(entry): 일어날 때, onAway(entry): 실려 갈 때
+  function collapse({ who, key, name = '', pos, feet = false, onUp, onAway }) {
     const old = list.find(e => e.key === key); if (old) return old;
-    const at = typeof pos === 'function' ? pos : () => pos;
+    const own = typeof pos === 'function' ? pos : () => pos, onFeet = typeof feet === 'function' ? feet : () => feet;
+    const at = () => { const p = own(); return onFeet() ? hipsOf(p) : p; };
     const e = {
-      id: 'c' + next++, who, key, name, state: 'down', by: null, t: now, at: now, bed: null, onUp, onAway,
+      id: 'c' + next++, who, key, name, state: 'down', by: null, t: now, at: now, bed: null, onUp, onAway, kdT: 1 /* 교통 차에게는 넘어진 사람 */,
       get x() { return (e.bed || at()).x; }, get y() { return (e.bed || at()).y; }, get z() { return (e.bed || at()).z; }, get yaw() { return (e.bed || at()).yaw || 0; },
     };
     setHp(key, 0); list.push(e); tell('down', e);
@@ -63,7 +71,12 @@ export function createCasualties() {
   }
 
   return {
-    list, hp, hurt, setHp, collapse, get now() { return now; },
+    list, ALONE, blasts,
+    // 차가 터졌다(app-ext/fleet-damage.js, traffic-ext/vehicle-wear.js). 저마다의 몸이 n이 큰 것만 골라 blastHarm으로 다친다
+    blast(x, y, z) { blasts.push({ n: ++blastN, x, y, z }); if (blasts.length > 4) blasts.shift(); },
+    // 터진 자리에서 8 m까지, 가까울수록 크게 (추정)
+    blastHarm(b, p) { const d = Math.hypot(p.x - b.x, (p.y ?? b.y) - b.y, p.z - b.z); return d < 8 ? 130 * (1 - d / 8) ** 2 : 0; },
+    hp, hurt, setHp, collapse, get now() { return now; },
     of: key => list.find(e => e.key === key) || null,
     down: () => list.filter(e => e.state === 'down'),
     claim(id, by) { const e = find(id); if (!e || by == null || e.state !== 'down') return !!e && e.by === by && by != null; e.by = by; set(e, 'claimed'); tell('claimed', e); return true; },
