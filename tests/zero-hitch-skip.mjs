@@ -35,6 +35,37 @@ function rig({ ext = true, gl = null } = {}) {
 let n = 0;
 const test = async (name, fn) => { skew = 0; await fn(); n++; console.log('[PASS]', name); };
 
+await test('scene and stepped warmup submit live materials only and release their probe geometry', () => {
+  const { zh, scene, renderer } = rig();
+  const wall = new THREE.MeshStandardMaterial(), pane = new THREE.MeshBasicMaterial({ transparent: true });
+  const calls = [], textures = [], released = new Set();
+  renderer.initTexture = t => textures.push(t);
+  renderer.compile = root => root.traverse(o => {
+    if (!o.isMesh) return;
+    calls.push(o.material);
+    o.geometry.addEventListener('dispose', event => released.add(event.target));
+  });
+  const map = new THREE.Texture();
+  zh.prewarmShaders([wall, pane], [map]);
+  assert.deepEqual(calls, [wall, pane]);
+  assert.deepEqual(textures, [map]);
+  assert.equal(scene.children.length, 0);
+  assert.equal(released.size, 1);
+  const steps = zh.prewarmSteps([wall, pane], [map]);
+  assert.equal(steps.next().done, false);
+  assert.equal(calls.at(-1), wall);
+  assert.equal(steps.next().done, false);
+  assert.equal(calls.at(-1), pane);
+  assert.equal(steps.next().done, false);
+  assert.equal(steps.next().done, true);
+  assert.deepEqual(calls, [wall, pane, wall, pane]);
+  assert.deepEqual(textures, [map, map]);
+  assert.equal(released.size, 2);
+  assert.equal(wall.transparent, false);
+  assert.equal(pane.transparent, true);
+  zh.dispose();
+});
+
 await test('ordinary, shadow and proven vehicle draws preserve the renderer and all six arguments', () => {
   const scene = new THREE.Scene(), camera = new THREE.Camera(), geo = {}, group = {}, obj = { visible: true };
   const surface = {}, car = { plain: {} }, program = {}, draws = [];
@@ -230,6 +261,17 @@ await test('숨은 물체의 셰이더는 시작 뒤 조금씩, 재질마다 한
   for (let i = 0; i < 100; i++) zh.updateLabels([], camera);
   assert.deepEqual(took, ['lamp a', 'pool', 'late', 'late']); assert.equal(most, 2, 'two at a time when each takes 1.5 ms');
   assert.equal(night.visible, false); assert.equal(late.visible, false);
+  zh.dispose();
+});
+await test('자주 숨은 물체를 더해도 대기열은 첫 물체 뒤 90 프레임에 비워진다', () => {
+  const { scene, camera, renderer, zh } = rig(), took = [];
+  renderer.compile = o => { if (o.isObject3D) return []; o.traverse(c => took.push(c.name)); return []; };
+  const mk = name => Object.assign(new THREE.Mesh(undefined, new THREE.MeshBasicMaterial()), { name, visible: false });
+  for (let i = 0; i < 300; i++) zh.updateLabels([], camera);
+  took.length = 0;
+  const pool = mk('pool'); scene.add(pool); zh.warmHidden(pool);
+  for (let i = 0; i < 200; i++) { if (i % 10 === 5) { const w = mk('wheel'); scene.add(w); zh.warmHidden(w); } zh.updateLabels([], camera); }
+  assert.ok(took.includes('pool'), 'a caller adding every 10 frames (car wheels) no longer holds the street lamp pools back');
   zh.dispose();
 });
 await test('새 셰이더는 한 프레임에 셋까지만 쓰고, 앞 화면이 아직 그려지는 중이면 다음으로 미룬다', () => {

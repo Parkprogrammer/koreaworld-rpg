@@ -1,4 +1,4 @@
-// 응급실 (번들 밖 모듈): 구급차에 실려 온 플레이어가 치료받고 병원비를 내고 걸어 나온다. 서울의 응급의료기관 앞에서는 걸어서도 들어간다.
+// 응급실 (번들 밖 모듈): 구급차에 실려 온 플레이어가 치료받고 병원비를 내고 걸어 나온다. 응급의료기관 앞에서는 걸어서도 들어간다.
 // 부르는 곳: traffic-ext/ambulance.js. 방의 모양은 er-build.js, 걷기와 카메라와 사람들은 stay-room.js가 맡는다.
 //   arrive({ base, at, by })   base { name, x, z, grade }. at: 내린 자리 [x, z], 없으면 병원 앞으로 옮긴다. by: 'ambulance' | 'walk'
 //   admit(entry, base)         구급차가 데려간 시민. 그 병원 응급실 침대에 한동안 누워 있다
@@ -14,8 +14,8 @@ const { PI, hypot, min, max, atan2, round, sin, cos } = Math;
 const G = () => globalThis.__game;
 const DEBT = 'seoulworld-rpg.er-debt.v1', STAYS = 15 * 60e3; // 데려온 시민이 침대에 머무는 시간(ms, 추정)
 const LOOK = 11, CURE = 13, EDGE = 2.6;                     // 진찰, 처치, 침대에 걸터앉은 시간(초)
-export const FEE = { '권역응급의료센터': 130000, '지역응급의료센터': 60000, '지역응급의료기관': 40000 };
-/** 거점 자료의 등급(1, 2, 3)이나 이름을 등급 이름으로 */
+export const FEE = { '권역응급의료센터': 130000, '지역응급의료센터': 60000, '지역응급의료기관': 40000, '응급의료시설': 40000 };
+/** 거점 자료의 등급(1~4)이나 이름을 등급 이름으로 */
 export const rankOf = grade => { const L = Object.keys(FEE); return L[grade - 1] || L.find(k => String(grade || '').includes(k)) || L[2]; };
 export const feeOf = grade => FEE[rankOf(grade)];
 /** 지갑 b원에서 f원과 밀린 돈 d원을 낸다: { pay 지금 내는 돈, owe 나라가 먼저 내고 남는 빚 } */
@@ -171,7 +171,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
   // stay-room이 스스로 닫힌 뒤(S.over)에도 다시 들어갈 수 있게
   const free = () => { if (S?.over) S = null; return !S && !busy; };
 
-  // ---- 걸어서 들어가기: 서울 응급의료기관 앞 ----
+  // ---- 걸어서 들어가기: 응급의료기관 앞 ----
   function near(x, z, out) {
     if (!free()) return; const now = performance.now();
     if (now > spotT) { spotT = now + 4000; const L = dispatch?.bases?.('hospital') || []; spots = L.filter(b => hypot(b.x - x, b.z - z) < 400).map(b => { const [px, pz] = kerb(...front(b)); return { b, x: px, z: pz }; }); }
