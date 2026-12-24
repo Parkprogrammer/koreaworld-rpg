@@ -76,16 +76,12 @@ export function* build(s, env, out) {
     return;
   }
   if (s.k === 'square') {
-    // granite slabs laid over the ground, 6 m to a joint, a darker stone way from the gate to the street
-    const { x0, x1, z0, z1, cz, show } = SQUARE, E = 6, up = .07, Y = (x, z) => env.H(x, z) + up; F.at(0, 0, 0).mark(1);
-    for (let z = z0; z < z1 - 1; z += E) {
-      for (let x = x0; x < x1 - 1; x += E) {
-        if (!env.free(x + E / 2, z + E / 2, 3.1)) continue; const way = abs(z + E / 2 - cz) < 3.1, k = .93 + .1 * hash(x, z, 9), c = tint(way ? [.5, .49, .47] : [.63, .61, .57], k), a = x + .03, b = x + E - .03, d = z + .03, e = z + E - .03;
-        F.quad([a, Y(a, e), e], [b, Y(b, e), e], [b, Y(b, d), d], [a, Y(a, d), d], c);
-      }
-      yield;
-    }
-    F.mark();
+    // joints of the granite paving, 4 m apart, over the stone ground of the game, and a way of darker slabs from the gate to the street
+    const { x0, x1, z0, z1, cz, show } = SQUARE, Y = (x, z, up) => env.H(x, z) + up, E = 4, w = .022, J = [.4, .385, .36], ok = (x, z) => abs(z - cz) > 2.6 && env.free(x, z, .2);
+    const strip = (S, a, b, d, e, up, c) => S.quad([a, Y(a, e, up), e], [b, Y(b, e, up), e], [b, Y(b, d, up), d], [a, Y(a, d, up), d], c); N.at(0, 0, 0).mark(1); F.at(0, 0, 0).mark(1);
+    for (let z = z0; z <= z1; z += E) { for (let x = x0; x < x1; x += E) { if (ok(x + E / 2, z)) strip(N, x, x + E, z - w, z + w, .03, J); if (z < z1 && ok(x, z + E / 2)) strip(N, x - w, x + w, z, z + E, .03, J); } yield; }
+    for (let x = x0, i = 0; x < x1 - 1; x += 1.6, i++) { for (let j = 0; j < 4; j++) { const d = cz - 2.6 + j * 1.3, o = j & 1 ? .8 : 0; if (env.free(x + .8 + o, d + .65, .3)) strip(F, x + o + .015, x + o + 1.585, d + .015, d + 1.285, .045, tint([.47, .455, .43], .86 + .26 * hash(i, j, 9))); } if (i % 8 === 7) yield; }
+    N.mark(); F.mark();
     // the ground of the martial arts show: weapon racks, two war drums and flags round an open floor
     for (const e of [-1, 1]) {
       const z = cz + e * 11, y = env.H(show, z), l = 4.2; F.at(show, y, z);
