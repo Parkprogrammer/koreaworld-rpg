@@ -129,6 +129,11 @@ if (packs) {
   { const { holes } = await import('./helpers/cloth-holes.mjs');
     for (const over of ['coat', 'coat-mac', 'jacket-denim', 'jacket-fur']) for (const l of [1, 2]) { const h = await P.harvest({ ...look, wear: ['leggings', 'skirt-plaid', 'top-crop', over].map(name => ({ name })) }, '', l > 1), cloth = P.reduce(h, l).cloth;
       for (let s = 1; s < h.slots.length; s++) if (h.slots[s].kind === 'cloth') { const f = holes(h.kinds.cloth, cloth, s, .015); assert(f < .02, `${over} over a pleated skirt: piece ${s} has holes in ${(f * 100).toFixed(1)}% at level ${l}`); } } }
+  // a wide skirt is gathered under a long coat, but on the lap it lies as wide as without one (the knees came through), and past the thighs it is folded in
+  for (const skirt of ['skirt-pleats', 'skirt-long']) for (const light of [true, false]) {
+    const seated = async over => { const h = await P.harvest({ ...look, wear: ['leggings', skirt, 'sweater', over].map(name => ({ name })) }, 'sit', light), c = h.kinds.cloth, s = h.slots.findIndex(u => u.map?.startsWith?.(skirt)), x = []; for (let i = 0; i < c.slot.length; i++) if (c.slot[i] === s) x.push(c.position[i * 3]); assert(x.length > 100, `${skirt}: ${x.length} points found`); return x; };
+    const under = await seated('puffer-long'), free = await seated('puffer-short'), apart = Math.max(...under.map((x, i) => Math.abs(x - free[i]))), wide = Math.max(...free.map(Math.abs));
+    assert(under.length === free.length && apart < .025, `${skirt} on the lap under a long coat: up to ${(apart * 100).toFixed(1)} cm off the skirt without a coat`); assert(wide < .3, `a seated ${skirt} reaches ${(wide * 100).toFixed()} cm to the side`); }
   // stripes and sleeves of another colour reach every shape
   { const plain = { ...look, wear: [{ name: 'jeans' }, { name: 'hoodie', tint: 0x115533 }] }, dyed = { ...plain, wear: [plain.wear[0], { ...plain.wear[1], pattern: 'varsity' }] };
     for (const l of [0, 1, 2]) { const k = (await P.build(dyed, l)).kinds.cloth, n = k.position.length / 3; let sleeve = 0; assert.equal(k.pat.length, n * 4); for (let i = 0; i < n; i++) if (k.color[i * 4 + 3] >= 128 && k.pat[i * 4 + 3]) sleeve++; assert(sleeve > n * .05 && sleeve < n * .6, `level ${l}: ${sleeve} of ${n} points on sleeves`); assert((await P.build(plain, l)).kinds.cloth.pat.every(x => !x)); }
