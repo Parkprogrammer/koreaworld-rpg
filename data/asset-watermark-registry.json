@@ -74945,17 +74945,17 @@
     {
       "path": "models/heroes/o2-tower.glb",
       "watermarkId": "models/heroes/o2-tower.glb",
-      "sha256": "4f9080da025fd694b3fc0d67228c911e14d67f0ce5cb96d09241c4afe445983e",
-      "bytes": 410704,
+      "sha256": "5519036c67f87794fd528b31bcd82eb120f3881beb6714bb6e74c59bcf2dc291",
+      "bytes": 414472,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1226,
-      "matchedBits": 1136,
-      "matchRate": 0.926591,
-      "zScore": 29.8735,
-      "tris": 10707,
+      "geomBits": 1236,
+      "matchedBits": 1146,
+      "matchRate": 0.927184,
+      "zScore": 30.0369,
+      "tris": 10849,
       "quantTransforms": [
         {
           "s": [
@@ -74974,8 +74974,8 @@
     {
       "path": "models/heroes/one-centinel.glb",
       "watermarkId": "models/heroes/one-centinel.glb",
-      "sha256": "0ea01789ddb32c6362ba74d5d4452a3a40c672b19e28691a56ef045e678eb052",
-      "bytes": 432928,
+      "sha256": "0f47c2ab6a08beed0d6eaf68fdf271d5c0bc1b2206df56f60c334c54fecfde95",
+      "bytes": 433008,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -74984,7 +74984,7 @@
       "matchedBits": 1291,
       "matchRate": 0.929446,
       "zScore": 32.0103,
-      "tris": 10195,
+      "tris": 10197,
       "quantTransforms": [
         {
           "s": [
