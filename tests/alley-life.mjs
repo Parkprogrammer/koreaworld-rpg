@@ -179,6 +179,8 @@ for (let seed = 0; seed < 200; seed++) {
   assert.ok(Math.abs(Math.abs(x) - 2.35) < .01 && z > 3 && z < 4.5, 'at the mouth corner ' + x.toFixed(2) + ',' + z.toFixed(2));
   assert.ok(Math.cos(yaw) > .8, 'faces up the alley');
   assert.equal(mirrorSpot([0, 0], [0, 10], 4, mc, cross, () => false, seed), null, 'corner taken');
+  assert.equal(mirrorSpot([0, 0], [0, 10], 4, mc, cross, () => true, seed, () => false), null, 'open corner: no pavement or wall');
+  assert.ok(mirrorSpot([0, 0], [0, 10], 4, mc, cross, () => true, seed, (x, z, ox) => Math.abs(x + ox * 1.2) > 3.4), 'wall 1.2 m behind the post');
 }
 assert.ok(ms > 70 && ms < 130, 'about half of the mouths ' + ms);
 assert.equal(mirrorSpot([0, 0], [0, 10], 4, mc, () => null, () => true, 3), null, 'no street at the end');
