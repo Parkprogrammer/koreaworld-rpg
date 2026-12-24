@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3099,
-  "layer2Assets": 2994,
+  "totalAssets": 3105,
+  "layer2Assets": 3000,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -16579,6 +16579,35 @@
       ]
     },
     {
+      "path": "models/heroes/constitutional-court.glb",
+      "watermarkId": "models/heroes/constitutional-court.glb",
+      "sha256": "2b891e1ee1d296e487bbec088f038526b724ee9e07baba09b3889c044a7baf84",
+      "bytes": 596080,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1221,
+      "matchedBits": 1090,
+      "matchRate": 0.892711,
+      "zScore": 27.4448,
+      "tris": 11446,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/council-hall.glb",
       "watermarkId": "models/heroes/council-hall.glb",
       "sha256": "9cd6a580520611880f4c77fd78d215dfb0bc664bb2235f611ca8d77549b1e9b4",
@@ -17173,6 +17202,35 @@
             0.001953125,
             0.001953125,
             0.001953125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/craft-museum.glb",
+      "watermarkId": "models/heroes/craft-museum.glb",
+      "sha256": "ffe4aaec60d70ed284337c6196980c0fa7e634fbcdbfe012ea949e600214f27b",
+      "bytes": 522940,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1046,
+      "matchedBits": 900,
+      "matchRate": 0.860421,
+      "zScore": 23.3134,
+      "tris": 10409,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
           ],
           "t": [
             0,
@@ -18096,6 +18154,35 @@
             177.5770670139,
             8.702254961249999,
             6.067820050600005
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/daehan-hospital.glb",
+      "watermarkId": "models/heroes/daehan-hospital.glb",
+      "sha256": "9cb2653016c5bbf55b98f20c5d3c66a6f60dcbf8976c10b36e226a7843b19aff",
+      "bytes": 749944,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1708,
+      "matchedBits": 1491,
+      "matchRate": 0.872951,
+      "zScore": 30.8266,
+      "tris": 14976,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -19204,6 +19291,35 @@
             40.253929138183594,
             13.434975504875183,
             -62.0683708190918
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/dilkusha.glb",
+      "watermarkId": "models/heroes/dilkusha.glb",
+      "sha256": "953bbb152a77ba3fc3848d9e06a4685f7993623844a177ba00d49fa9ae0e3847",
+      "bytes": 541152,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1114,
+      "matchedBits": 842,
+      "matchRate": 0.755835,
+      "zScore": 17.0778,
+      "tris": 10830,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -26108,6 +26224,35 @@
             0.005555555555555556,
             0.005555555555555556,
             0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gugak-center.glb",
+      "watermarkId": "models/heroes/gugak-center.glb",
+      "sha256": "980eaf74fcdc54041165d720c2a6efc64e36b2e3bdf128d4db5e448701ad2421",
+      "bytes": 238852,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 504,
+      "matchedBits": 456,
+      "matchRate": 0.904762,
+      "zScore": 18.1738,
+      "tris": 4554,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
           ],
           "t": [
             0,
@@ -35332,6 +35477,35 @@
             0.11999893188476562,
             68.41353857517242,
             -0.0064754486083984375
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jungmyeongjeon.glb",
+      "watermarkId": "models/heroes/jungmyeongjeon.glb",
+      "sha256": "53bb11ec4861cad68c971e38f18e6af352cb41f2ac56d3aab6c09db7e4cf53dd",
+      "bytes": 713916,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1393,
+      "matchedBits": 1137,
+      "matchRate": 0.816224,
+      "zScore": 23.6048,
+      "tris": 14092,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
