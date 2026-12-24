@@ -31,13 +31,16 @@ const jobOf = (ro, sx) => ro === ROLE.HOMEMAKER && !sx ? '무직' : JOB[ro];
 // 역할별 나이 범위와 5세 단위 가중치(마지막은 80세 이상). 전체 나이 구성이 서울 주민등록(행정안전부, 2026년 11월)과 같도록
 // research/seoulsim/fit-ages.mjs 가 맞춘 추정. 일하는 역할은 74 ~ 79세까지 이어진다 (2026년 5월 고령층 조사: 65 ~ 79세 고용률 47.8%). 148회차.
 // 범위는 나이대별 고용률(경제활동인구조사 2025년 11월, 전국)과 차이가 작은 쪽으로 골랐다: 대학생은 26세까지, 집에 있는 사람은 30 ~ 62세(그 뒤는 은퇴). 162회차.
-export const AGE = [[20, 74], [13, 26], [5, 12], [62, 87], [30, 62], [25, 79], [25, 64]];
-const AGE_W = [.0573, .0573, .0621, .718, .549, .898, 1.12, 1.25, 1, 1.05, 1.12, 1.04, .769, .493, .46, .663, .514];
+export const AGE = [[20, 74], [13, 26], [5, 12], [62, 87], [30, 62], [25, 79], [20, 64]];
+const AGE_W = [.0546, .0546, .0591, .684, .514, .877, 1.12, 1.25, 1, 1.05, 1.12, 1.05, .774, .492, .459, .664, .514];
 const ageW = a => AGE_W[Math.min(16, a / 5 | 0)];
 // 가게 사장의 10세 단위 몫(%, 20대부터 70대): 비임금근로 부가조사 2026년 8월 농림어업을 뺀 자영업자 487만 명 가운데 50대 143만, 60세 이상 152만(70세 이상 36만).
 // 40대 아래의 192만 명을 나눈 것은 추정. 이 역할은 위 가중치를 쓰지 않고, 나머지 역할이 전체 나이 구성을 메운다. 164회차.
 export const SHOP_AGE = [3.5, 13, 22.9, 29.4, 23.8, 7.4];
-export const roleAgeW = (ro, a, w) => ro === ROLE.SHOPKEEPER ? SHOP_AGE[(a / 10 | 0) - 2] / (a < 30 ? 5 : 10) : w(a);
+// 밤새 일하는 사람은 젊다: 평균 41.6세 (2024 생활시간조사, 밤 10시 ~ 아침 6시에 4시간 넘게 일하는 사람. 한국노동연구원 노동리뷰 2026년 6월).
+// 나이별 비율은 기사에 없어, 다른 역할의 가중치를 젊은 쪽으로 기울여 평균을 맞춘 추정. 171회차.
+export const NIGHT_TILT = .01;
+export const roleAgeW = (ro, a, w) => ro === ROLE.SHOPKEEPER ? SHOP_AGE[(a / 10 | 0) - 2] / (a < 30 ? 5 : 10) : ro === ROLE.NIGHT ? w(a) * Math.exp(-NIGHT_TILT * (a - 40)) : w(a);
 // 나이 표: 뽑은 수를 AGE_N 으로 나눈 나머지의 자리에 있는 나이
 const AGE_N = 1009, AGE_T = AGE.map(([a0, a1], ro) => {
   const w = x => roleAgeW(ro, x, ageW);
@@ -49,14 +52,20 @@ const AGE_N = 1009, AGE_T = AGE.map(([a0, a1], ro) => {
 export const FEMALE_AGE = [.487, .49, .535, .501, .506, .509, .524, .551, .607], HOME_FEMALE = [.72, .72, .72, .667, .778, .721, .72, .72, .72];
 // 가게 사장의 여성 비율: 비임금근로자 662.5만 명 가운데 여성 246.1만(비임금근로 부가조사 2026년 8월, 무급 가족 종사자 포함). 164회차.
 export const SHOP_FEMALE = .371;
-// 두 역할의 성별이 한쪽으로 쏠린 만큼 같은 나이의 다른 역할에서 덜거나 더해, 나이대 전체 비율이 통계를 따르게 한다 (추정)
+// 야간 근무자의 여성 비율: 남성 70.6% (2023 근로환경조사 야간노동자 842명, 뉴시스 2026-03-15). 171회차.
+export const NIGHT_FEMALE = .294;
+// 업종마다 밤에 일하는 사람이 얼마나 많은지(전체 업종 평균이 약 1). 같은 조사의 야간노동자 업종(제조 20.1, 보건복지 15.6, 운수 12.2, 음식숙박 10.7, 공공행정 7.8%)을
+// 전국 업종별 종사자 몫(public/data/economy/national.json)으로 나눈 값. 나머지 33.6% 는 업종별 값이 없어, 주로 낮에 여는 업종(건설, 금융, 부동산, 전문서비스, 교육, 개인서비스)을
+// 도소매, 사업지원(경비, 청소)의 4분의 1로 둔 추정. 순서는 economy 의 sectors
+export const NIGHT_SECTOR = [1, 1.23, .25, 1, 2.18, 1.19, 1, .25, .25, .25, 1, 2.23, .25, 1.54, 1, .25];
+// 세 역할의 성별이 한쪽으로 쏠린 만큼 같은 나이의 다른 역할에서 덜거나 더해, 나이대 전체 비율이 통계를 따르게 한다 (추정)
 const ROLE_AT = Array.from({ length: 100 }, (_, a) => {
   const d = AGE_T.map((t, ro) => ROLE_MIX[ro] * t.reduce((n, x) => n + (x === a), 0) / AGE_N), all = d.reduce((x, y) => x + y, 0);
-  return all ? [d[ROLE.HOMEMAKER] / all, d[ROLE.SHOPKEEPER] / all] : [0, 0];
+  return all ? [d[ROLE.HOMEMAKER] / all, d[ROLE.SHOPKEEPER] / all, d[ROLE.NIGHT] / all] : [0, 0, 0];
 });
 export const femaleShare = (ro, age) => {
-  const d = Math.min(8, Math.max(0, age / 10 | 0)), f = FEMALE_AGE[d], hf = HOME_FEMALE[d], [h, s] = ROLE_AT[Math.min(99, Math.max(0, age | 0))];
-  return ro === ROLE.HOMEMAKER ? hf : ro === ROLE.SHOPKEEPER ? SHOP_FEMALE : Math.min(1, Math.max(0, (f - h * hf - s * SHOP_FEMALE) / (1 - h - s)));
+  const d = Math.min(8, Math.max(0, age / 10 | 0)), f = FEMALE_AGE[d], hf = HOME_FEMALE[d], [h, s, g] = ROLE_AT[Math.min(99, Math.max(0, age | 0))];
+  return ro === ROLE.HOMEMAKER ? hf : ro === ROLE.SHOPKEEPER ? SHOP_FEMALE : ro === ROLE.NIGHT ? NIGHT_FEMALE : Math.min(1, Math.max(0, (f - h * hf - s * SHOP_FEMALE - g * NIGHT_FEMALE) / (1 - h - s - g)));
 };
 // 가구원수별로 '사는 사람'의 비율(%). 2025 센서스 서울 가구원수별 가구 수(KOSIS DT_1JC1502)에 가구원수를 곱해 사람 기준으로 바꾸고
 // (1인 19.3, 2인 25.2, 3인 26.3, 4인 22.4, 5인 이상 6.8), 3, 4인 가구에 반씩 넣는 20세 미만(13.8%)을 뺀 성인 몫. 137회차.
@@ -412,7 +421,7 @@ export function create(capBuf, o = {}) {
   function industry(ro, wd, r, age, fem) {
     const B = P.region ? KR?.nat : o.econBase || EB; if (!B || !wd || !TAIL[ro]) return null;
     const g = B.guNames.indexOf(P.region ? wd.prov : wd.gu); if (g < 0) return null;
-    const S = B.sectors.length, w = B.sectors.map((_, s) => (ro === ROLE.SHOPKEEPER ? (B.shopSector[s] ? B.O0[g * S + s] : 0) : B.E0[g * S + s]));
+    const S = B.sectors.length, w = B.sectors.map((_, s) => (ro === ROLE.SHOPKEEPER ? (B.shopSector[s] ? B.O0[g * S + s] : 0) : B.E0[g * S + s] * (ro === ROLE.NIGHT ? NIGHT_SECTOR[s] : 1)));
     let t = 0; for (const x of w) t += x; if (!(t > 0)) return null;
     let u = ((r >>> 7) % 10007) / 10007 * t, s = 0; while (s < S - 1 && (u -= w[s]) >= 0) s++;
     const mean = B.w0[s] / 12 * (B.guWage[g] || 1) / 1e4;

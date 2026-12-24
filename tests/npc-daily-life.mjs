@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SEOUL_AGES } from '../research/seoulsim/seoul-ages.mjs';
-import { create, AGE, SHOP_AGE, SHOP_FEMALE, FEMALE_AGE, HOME_FEMALE, femaleShare, ALONE_AGE } from '../public/npc/npc-sim.js';
+import { create, AGE, SHOP_AGE, SHOP_FEMALE, FEMALE_AGE, HOME_FEMALE, femaleShare, ALONE_AGE, NIGHT_SECTOR } from '../public/npc/npc-sim.js';
 import { daySchedule, ACT, ROLE } from '../public/npc/citizen-sim.js';
 import { dailyNeeds, planOutings } from '../public/npc/daily-life.js';
 import { createWill } from '../public/npc/will.js';
@@ -148,7 +148,7 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   assert.ok(f[8] / n[8] > f[3] / n[3] + .05, 'more women among the oldest');
   assert.ok(hf / hn > .64 && hf / hn < .78, 'people at home ' + (100 * hf / hn).toFixed(1) + '% women');
   assert.ok(HOME_FEMALE.every(v => v > .5 && v < .8));
-  assert.ok(femaleShare(ROLE.WORKER, 45) < FEMALE_AGE[4] && femaleShare(ROLE.WORKER, 20) === FEMALE_AGE[2], 'other roles give way only at ages with homemakers');
+  assert.ok(femaleShare(ROLE.WORKER, 45) < FEMALE_AGE[4] && femaleShare(ROLE.STUDENT, 18) === FEMALE_AGE[1], 'other roles give way only at ages with homemakers, shop owners or night workers');
   console.log('women by decade (%):', f.map((v, j) => (100 * v / n[j]).toFixed(1)).join(' '), '| homemakers', (100 * hf / hn).toFixed(1));
 }
 
@@ -206,6 +206,16 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   const mix = dec.map(v => 100 * v / all); /* 표 52 서울 1인 가구의 나이 구성 */
   [24.3, 24.1, 11.8, 11.2, 13.0, 15.6].forEach((v, d) => assert.ok(Math.abs(mix[d] - v) < 4, 'one person households at ' + (d + 2) * 10 + ': ' + mix[d].toFixed(1) + '% against ' + v));
   console.log('one person households by decade (%):', mix.map(v => v.toFixed(1)).join(' '));
+}
+
+// 밤새 일하는 사람: 열에 일곱은 남성, 평균 41.6세 (2023 근로환경조사, 2024 생활시간조사). 업종 순서는 경제 자료와 같다.
+{
+  const a = []; let f = 0;
+  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) if (P.role[i] === 6) { const p = S.person(i, k, 12, false, []).npc; a.push(p.age + .5); f += p.sex === '여자'; }
+  const m = a.reduce((x, y) => x + y, 0) / a.length;
+  assert.ok(Math.abs(m - 41.6) < 1.5, 'mean age of night workers ' + m.toFixed(1)); assert.ok(Math.abs(f / a.length - .294) < .04, 'women among night workers ' + (f / a.length).toFixed(3));
+  const nat = JSON.parse(fs.readFileSync('public/data/economy/national.json', 'utf8')), n = nat.sectors.length, e = nat.sectors.map((_, j) => nat.guNames.reduce((x, _g, g) => x + nat.E0[g * n + j], 0) * NIGHT_SECTOR[j]), t = e.reduce((x, y) => x + y, 0);
+  for (const [k, v] of [['MFG', 20.1], ['HEALTH', 15.6], ['TRANS', 12.2], ['FOOD', 10.7], ['PUB', 7.8]]) assert.ok(Math.abs(100 * e[nat.sectors.indexOf(k)] / t - v) < 1, k + ' ' + (100 * e[nat.sectors.indexOf(k)] / t).toFixed(1));
 }
 
 // 식구 수는 나이를 따른다: 나이 든 부부는 둘이, 40대 부부는 자녀와 산다 (장래가구추계). 2인 가구의 43% 는 가구주가 65세 이상이다.
