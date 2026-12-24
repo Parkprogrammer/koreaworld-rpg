@@ -47,6 +47,7 @@ const buildConsumers = {
   'twin/validation.json': ['public/twin/twin.js', 'scripts/build-twin-validation.mjs'],
   'turn-bans.json': ['public/carjack/street-traffic.js'],
   'road-lanes.json': ['public/carjack/street-traffic.js', 'scripts/build-road-paint.mjs', 'scripts/match-osm-lanes.mjs'],
+  'seoul-emergency.json': ['public/carjack/carjack.js', 'scripts/bake-seoul-bases.mjs'], // hospitals of the player's own 119 jobs, and the names missing from the city's list
   'stop-signs.json': ['public/props-ext/stop-signs.js'],
   'median-stops.json': ['public/props-ext/median-stops.js'],
   'height-bars.json': ['public/props-ext/height-bars.js'],

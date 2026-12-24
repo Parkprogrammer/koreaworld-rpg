@@ -11,7 +11,7 @@ export const secondsFor = length => min(90, max(9, 12 + 1.9 * length));
 
 export function createService(ctx) {
   const { toast, dispatch, G } = ctx, given = new Map(), held = new Map();          // given: 갈 수 없는 불 → 다시 물어볼 시각
-  let run = null, F = null, crew = null, crewP = null, wait = 0, seen = new Map(), told = false, gush = 0, closed = false;
+  let run = null, F = null, crew = null, crewP = null, wait = 0, seen = new Map(), told = false, named = false, gush = 0, closed = false;
   const stats = { called: 0, out: 0, failed: 0, water: 0 };
   const say = s => toast?.(s);
 
@@ -33,8 +33,7 @@ export function createService(ctx) {
       if (g.n > TRIES) { g.at = now + 60; g.n = TRIES - 3; f.tend(false); stats.failed++; } else f.tend(true);          // 올 수 있을지 묻는 동안은 불이 저절로 꺼지지 않는다
       given.set(f.id, g); return;
     }
-    run = r; F = f; f.tend(true); stats.called++; told = false; given.delete(f.id); load();
-    say('🚒 119에 화재 신고가 들어가 소방차가 출동했습니다');
+    run = r; F = f; f.tend(true); stats.called++; told = named = false; given.delete(f.id); load();
   }
   function arrived(r) {
     if (r !== run) return;
@@ -70,6 +69,7 @@ export function createService(ctx) {
     const f = F && L.find(x => x.id === F.id); if (f) F = f;
     if (run.state === 'drive') {
       if (!f) { run.release({ siren: false }); return; }          // 치워졌거나 저절로 꺼졌다
+      if (!named && !run.job && run.plan) { named = true; say(run.base ? `🚒 119에 화재 신고가 들어가 ${run.base.name}에서 소방차가 출동했습니다` : '🚒 119에 화재 신고가 들어가 소방차가 출동했습니다'); }          // 갈 길이 정해져야 어느 소방서인지 안다
       f.tend(true); run.aim(f.x, f.z); if (crew && run.left < 160) crew.recruit(run.ag.slot + '-' + stats.called);
       return;
     }
