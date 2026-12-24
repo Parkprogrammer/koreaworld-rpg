@@ -1020,10 +1020,19 @@ function buildLandmarkFootprints(lm, gy) {
   if (id === 'peace-gate') {
     // 중앙 통로(|lx| < passHW − 0.35)와 양면 진입 홈을 비우고 오목 끝단 본체 2동 + 성화대 기단만 충돌 처리
     const o = PEACE_GATE_SPEC, f = o.flame;
+    // Meet the two stone surfaces, leaving the air over the flame clear.
+    const a = f.lz - 3.1, b = f.lz + 3.1, h = f.y0 + .35;
+    const deck = [[-3.1, a], [3.1, a], [3.1, b], [-3.1, b]];
+    const curb = Array.from({ length: 24 }, (_, i) => {
+      const t = (i + .5) * Math.PI / 12;
+      return [2.05 * Math.cos(t), f.lz + 2.05 * Math.sin(t)];
+    });
+    lm.plat = [{ pts: localFrame(null, o.ry).R(deck), h }];
     return [
       localPolyFootprint(x, z, peaceGateBlockPts(-1, -0.35), o.ry, gy + o.bodyTop + 0.65),
       localPolyFootprint(x, z, peaceGateBlockPts(1, -0.35), o.ry, gy + o.bodyTop + 0.65),
-      rotPolyFootprint(x, z, -3.1, 3.1, f.lz - 3.1, f.lz + 3.1, o.ry, gy + f.y0 + 7.5),
+      localPolyFootprint(x, z, deck, o.ry, gy + h),
+      localPolyFootprint(x, z, curb, o.ry, gy + h + .75),
     ];
   }
   if (id === 'national-museum') {
