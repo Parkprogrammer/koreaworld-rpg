@@ -105,7 +105,7 @@
       try { en = localStorage.getItem(K) !== 'ko'; } catch {}
       const q = new URLSearchParams(location.search).get('lang');
       if (q === 'en' || q === 'ko') en = q === 'en';
-      const load = () => (p ||= new Promise((ok, no) => { const e = D.createElement('script'); e.src = new URL('i18n/i18n.js', D.baseURI).href; e.onload = ok; e.onerror = no; D.head.appendChild(e); }));
+      const load = () => (p ||= new Promise((ok, no) => { const e = D.createElement('script'); e.src = new URL('i18n/i18n.js', D.baseURI).href; e.fetchPriority = 'high'; e.onload = ok; e.onerror = no; D.head.appendChild(e); }));
       const ready = () => H.classList.remove('i18n-wait');
       const paint = () => {
         for (const b of D.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String((b.dataset.lang === 'en') === en));
@@ -118,7 +118,7 @@
       };
       window.__koopLang = set;
       if (en) {
-        H.lang = 'en'; H.classList.add('i18n-wait'); setTimeout(ready, 2500);
+        H.lang = 'en'; H.classList.add('i18n-wait'); setTimeout(ready, 20000); // i18n.js ends the wait, at 11 s on a 1.6 Mbit line: sooner showed Korean first
         window.__i18nDict = fetch(new URL('i18n/en.json', D.baseURI));
         load().then(() => en && window.__i18n.enable()).then(ready, ready);
       }
