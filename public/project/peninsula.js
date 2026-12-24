@@ -778,16 +778,15 @@
 
   // A 3D viewer can open from a direct link before the map has entered the viewport.
   // Keep its requested name through a failed fetch. New typing always takes priority.
-  let reveal, pendingModel;
+  let reveal, pendingModel, errorPanel;
   box.addEventListener('koop:locate-model', event => {
     const label = event.detail;
     if (typeof label !== 'string' || !label) return;
     event.preventDefault();
     if (reveal) return reveal(label);
     pendingModel = label;
-    const error = $('#kr-error');
-    (error || box).scrollIntoView({block:'start'});
-    error?.querySelector('button')?.focus({preventScroll:true});
+    (errorPanel || box).scrollIntoView({block:'start'});
+    errorPanel?.querySelector('button')?.focus({preventScroll:true});
   });
   $('#kr-find').addEventListener('input', () => { pendingModel = null; });
 
@@ -821,6 +820,7 @@
       const note = document.createElement('p');
       note.className = 'minor';
       note.id = 'kr-error';
+      errorPanel = note;
       note.setAttribute('role','status');
       note.textContent = text(loaded ? 'The map data could not load. Please refresh the page.' : 'The map data could not load.');
       if (!loaded) {
@@ -833,6 +833,7 @@
         retry.onclick = () => {
           retry.disabled = true;
           note.remove();
+          errorPanel = null;
           box.hidden = false;
           $('#kr-find').focus({preventScroll:true});
           load();
