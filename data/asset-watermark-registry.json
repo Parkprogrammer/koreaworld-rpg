@@ -16330,26 +16330,26 @@
     {
       "path": "models/heroes/coex.glb",
       "watermarkId": "models/heroes/coex.glb",
-      "sha256": "11527e75d0512c698f15a25c5de482a96ab8ac6a707839e34980d56ac95cbf46",
-      "bytes": 773184,
+      "sha256": "bb70f63c3b5d935107e44af170a27d04102317f5f24a4d81ef22078c502a90b1",
+      "bytes": 410868,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1663,
-      "matchedBits": 1326,
-      "matchRate": 0.797354,
-      "zScore": 24.2521,
-      "tris": 15802,
+      "geomBits": 2251,
+      "matchedBits": 1867,
+      "matchRate": 0.829409,
+      "zScore": 31.2574,
+      "tris": 19744,
       "quantTransforms": [
         {
           "s": [
-            0.00421144767,
-            0.00421144767,
-            0.00421144767
+            0.00421342719,
+            0.00421342719,
+            0.00421342719
           ],
           "t": [
-            -162.39183,
+            -162.521545,
             -6.85900021,
             -131.275925
           ]
