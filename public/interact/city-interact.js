@@ -130,7 +130,7 @@ export async function createCityInteract(g) {
     const a = N.active?.find(x => x?.npc?.uuid === u) || N.crowd?.find?.(x => x?.npc?.uuid === u); if (!a || a.shv?.fall) return;
     hands.look(a); hands.react('greet_bow', { seconds: 1.3 });
   }
-  addEventListener('koop:face-talk', e => { if (e.detail === talker) hands.react('talk_hand', { seconds: 2.4 }); });
+  globalThis.addEventListener?.('koop:face-talk', e => { if (e.detail === talker) hands.react('talk_hand', { seconds: 2.4 }); });
   let held = null, ramen = null, basket = [], liftBack = null, cur = null, scanT = 0, open = false, waitBus = null, crossL = null, boostT = 0, seatAt = null;
 
   // 돈: 퀘스트 지갑(J 패널의 won) 하나만 씁니다. addWon이 있으면 그걸로 결제합니다.
