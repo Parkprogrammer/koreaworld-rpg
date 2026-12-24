@@ -1768,6 +1768,7 @@ export function* landmarkSteps({
       //   개관 지형(macroHeightAt)에 먼저 앉히고 타일이 오면 표본 서명이 바뀌어 다시 앉힘
       if (e.fit && heightAt && isNear && (fitTick + i) % 30 === 0 && e.fit.conform(e, heightAt, e.nearGroup.position.y, e.footprints, e.y)) e.fitRuns++;
       else if (e.fitMs && !e.fit && isNear && e.nearLoaded && (fitTick + i) % 120 === 0) tryFit(e, e.nearGen);
+      if (e.groves?.reseat && isNear && (fitTick + i) % 30 === 0) e.groves = e.groves.reseat() || e.groves;
       if (e.detailParts && isNear) {
         // `everyDevice`: small parts of the building itself, which phones show close up too.
         for (const { geometry, userData: u } of e.detailParts)

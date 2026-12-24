@@ -341,7 +341,6 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     // Keep the bay spacing and storefront when the model replaces upper floors.
     const dm = ov?.[13] & ~fitted?.replaced;
     const wc = ov ? os(3) : lin(palaceGate ? PALETTE[4] : gw ? PALETTE[15].map(v => v - r * .05) : pal[fl(r * pal.length)].map((v, i) => clamp(v * tv0 + (i - 1) * tw, 0, 1)));
-    SM?.pf(wc,cx,cz,glass,r,h,norm,ov,roofIsGiwa);
     const ovDet = ov && ov[12] < 4 ? (5 + ov[12]) * 1e3 : 0;
     let rc = ov && ov[6] >= 0 ? os(6) : lin(palaceGate ? PALETTE[5] : rp ? rp.map(v => min(1, v * jt(hr(7, 7)))) : TB[3][k == 2 && r > .35 ? 1 + fl(rnd(round(cz), 7) * 2) : r > .7 ? 3 : 0]);
     const W = glass ? glassB : wallB, b0w = PROFILE[12][k];
@@ -366,6 +365,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       EL.every(([x,z,L],i) => { const prev=EL[i + 3 & 3]; return L>=4 && abs(x*prev[0]+z*prev[1])<=.17; }))
       hipRise = min(gable ? 2 : 2.4, min(EL[0][2], EL[1][2]) * (gable ? .15 : .3));
     if (k == 2 && h < 15 && !hipRise && !roofIsGiwa && (r * 9 % 1 < .28 || roofIdx < 3)) rc = lin(TB[3][roofIdx % 2 + 1]);
+    SM?.pf(wc,cx,cz,glass,r,h,norm,ov,roofIsGiwa,rc,a1-a0);
     const piloti = dfN && k == 2 && r2 < .5 && h9;
     if (skip?.[bIdx >> 3] >> (bIdx & 7) & 1) {
       if (norm && !(ov || glass || gw || hipRise || balc || piloti || isNear && open)) { coll.push(mkC(P, x0, z0, x1, z1, top, { k, gw })); aroof.push(bIdx, max(1, rc.reduce((a, v) => a * 64 + round(min(1, v) ** (1 / 2.2) * 63), 0))); continue; }
@@ -395,7 +395,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       const eq = (B, y0, y1, c, ...r) => wq(B, xi, zi, xj, zj, y0, y1, nx, nz, c, ...r);
       let lo = base;
       const pw = k == 2 && [2, 4].some(o => inB(...ep(.25, o)) && inB(...ep(.75, o)));
-      if (shopOK && L >= 3 && !pw) {
+      if (shopOK && !rc.home && L >= 3 && !pw) {
         const mx = (xi + xj) * .5, mz = (zi + zj) * .5;
         // The road may belong to the next chunk (nbHit: classes up to 4), as on Itaewon-ro.
         const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c) || c > 3 && nbHit(mx + nx * d, mz + nz * d, 2);
@@ -941,8 +941,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       // Hwangnyeongsan, Yudalsan). Shrubs, rocks and grass tufts under them: public/props/hill-cover.js
       const x = gx + (rnd(j, u) - .5) * 14, z = gz + (rnd(u + 7, j) - .5) * 14, y = ht(x, z);
       // 수관이 차도에 걸리지 않게: 소나무 원뿔 밑면 0.28h, 느티,은행 구 0.38h (streamer-shaders tGeo)
+      // Jeju below 600 m stays green all winter: black pine and evergreen broadleaf, few oaks (estimate).
       // Red pine keeps in stands, mostly on dry south slopes, with a few strays. Oak has the rest (estimate).
-      const pine = f1 && rnd(u + 1, j) * 2 + Msin(x * .02 + 2 * Msin(z * .02)) + (y - ht(x, z + 40)) * .05 > 1.75,
+      const pine = f1 && rnd(u + 1, j) * 2 + Msin(x * .02 + 2 * Msin(z * .02)) + (y - ht(x, z + 40)) * .05 > (z > 43e4 && y < 600 ? .3 : 1.75),
         th = 5 * rnd(u, j + 1) + (f1 ? 12 - (u - i) / 40 : 6.5), cr = th * (pine ? .28 : .38);
       if (fl((x - hcx0) / 500) || fl((z - hcz0) / 500) || hitC(I.treeClear, x, z) || SM?.airTree?.(x,z) || onRoad(x, z, cr) ||
           (halo ||= segHits(I.haloRoads || [], 12, [hcx0, hcz0]))(x, z, cr) || hitsBldg(x, z) ||

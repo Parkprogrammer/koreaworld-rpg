@@ -1,4 +1,5 @@
 import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
+import { paintHill } from './hill-paint.js';
 import { roofGear } from './roof-gear.js';
 import { clearPavilions } from './pavilion-lots.js';
 import { metroBuildings } from './metro-buildings.js';
@@ -549,7 +550,8 @@ export function mk(I, b, h) {
       });
     }
   };
-  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa)=>{
+  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa,rc,long)=>{
+    if(rc&&norm&&!ov)paintHill(wc,rc,cx,cz,h,long);
     if(h<18||!norm||ov||giwa)return;
     // Keep actual footprints, rooflines and explicit facade overrides. Reduce
     // saturated procedural brick in the office clusters visible over the gates.
