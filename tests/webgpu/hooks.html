@@ -116,6 +116,16 @@ window.api = {
     scene.remove(...boards);
     return { blank, first, second };
   },
+  // Bars a third of a pixel wide before a lit pane, as on the windows of villas: how much each column darkens, against the share it covers.
+  async bars() {
+    const px = 2 * 6 * Math.tan(20 * Math.PI / 180) / H, flat = (w, h, c, x, y) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: c })); m.position.set(x, y, 0); scene.add(m); return m; };
+    const pane = flat(3, 2, 0xffe0b0, 0, .02); await draw(48); const bare = await shot();
+    const all = [pane, ...Array.from({ length: 9 }, (_, i) => flat(px * .33, 2, 0x202020, (i * 8 + .37 * i - 32) * px, .06))]; await draw(64); const seen = await shot();
+    const light = (d, x) => { let s = 0; for (let y = -30; y < 30; y++) { const i = ((H / 2 + y) * W + W / 2 + x) * 4; s += d[i] + d[i + 1] + d[i + 2]; } return s; };
+    scene.remove(...all.slice(1)); await draw(90); const after = await shot(); scene.remove(pane);
+    const lost = d => Array.from({ length: 9 }, (_, i) => { const at = Math.floor(i * 8 + .37 * i - 32); let lost = 0; for (let x = at - 1; x < at + 3; x++) lost += 1 - light(d, x) / light(bare, x); return +lost.toFixed(3); });
+    return { seen: lost(seen), after: lost(after) };
+  },
   // Desks behind a lit window (props-ext/office-rooms.js): drawn aside and read by the shader of the glass at the same pixel and
   // distance. Of two panes, one above on the left and one below on the right, only the first has a room.
   async rooms() {

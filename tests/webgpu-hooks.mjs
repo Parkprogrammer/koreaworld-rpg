@@ -1,6 +1,6 @@
 // What WebGLRenderer does for a material and Three's node renderer does not (src/webgpu/renderer.js, ports.js), on both
 // backends: calls before a draw, also on the quick path, new letters of the signs sent alone, and shadows with a shape of
-// their own for dogs and window parts, and the street that glass mirrors. node tests/webgpu-hooks.mjs [--gl or --target]
+// their own for dogs and window parts, the street that glass mirrors, and bars thinner than a pixel. node tests/webgpu-hooks.mjs [--gl or --target]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -39,6 +39,8 @@ try {
       const { n, x, z, at: [dx, dz] } = dogs[kind];
       assert.ok(n > 150 && Math.abs(z[1] - z[0] - long) < .25 && Math.abs((z[0] + z[1]) / 2 - dz) < .25 && x[0] - dx < -.2 && x[0] - dx > -tall - .3 && x[1] - dx < .25, `${mode}: the shadow of the ${kind} is not its own`);
     }
+    const bars = await page.evaluate('api.bars()'); console.log(mode, 'bars', JSON.stringify(bars));
+    assert.ok(bars.seen.every(d => d > .05) && bars.after.every(d => Math.abs(d) < .02), mode + ': thin bars before a lit window vanish, or stay when they are gone');
     const sheet = await page.evaluate('api.sheet()'); console.log(mode, 'sheet', JSON.stringify(sheet));
     for (const [turn, want] of [['first', [0, 1, 2]], ['second', [2, 0, 1]]]) assert.deepEqual(sheet[turn].map(c => c.indexOf(Math.max(...c))), want, mode + ': a board still shows its old picture');
     const rooms = await page.evaluate('api.rooms()'); console.log(mode, 'rooms', JSON.stringify(rooms));
