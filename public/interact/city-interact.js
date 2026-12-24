@@ -1517,7 +1517,9 @@ export async function createCityInteract(g) {
     }, { __ci: 1 });
     const hw = room.W / 2 - 0.35, hd = room.D / 2 - 0.35;
     let streetElapsed = 0, windowT = 0;
-    const hit = (x, z) => Math.abs(x) > hw || Math.abs(z) > hd || room.solid.some(([a, b, c2, d2]) => x > a - 0.3 && x < c2 + 0.3 && z > b - 0.3 && z < d2 + 0.3);
+    // The clerk asks customers not to come behind the counter. Whoever already is there can walk out.
+    const staffSide = (x, z) => tillFor?.room === room && !!till?.behind(x, z) && !till.behind(lx, lz) && (till.told(), true);
+    const hit = (x, z) => Math.abs(x) > hw || Math.abs(z) > hd || room.solid.some(([a, b, c2, d2]) => x > a - 0.3 && x < c2 + 0.3 && z > b - 0.3 && z < d2 + 0.3) || staffSide(x, z);
     // Arrive in the doorway and walk on to the clear spot. Any movement key takes over at once.
     let goal = shopEntry(room, people), [lx, lz] = room.door;
     if (hit(lx, lz) || !globalThis.requestAnimationFrame) { [lx, lz] = goal; goal = null; } else lz = Math.max(goal[1], lz - .35);
