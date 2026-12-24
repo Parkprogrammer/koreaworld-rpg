@@ -21,14 +21,14 @@ export function bank({ THREE, name, fit, variant, opt }) {
   const zf = -2.5, zb = -3.35, win = [-4.4, -2.2, 0, 2.2, 4.4], service = ['빠른 창구', '예금', '예금', '대출', '외환'];
   win.forEach((x, i) => {
     const L = at(x, (zf + zb) / 2), quick = !i, h = quick ? 1.05 : .76, d = zf - zb;
-    L.box(0, h - .02, 0, 2.18, .045, d + (quick ? 0 : .1), quick ? '#efede8' : wood, quick ? 'stone' : 'lacquer'); L.box(0, h / 2 - .02, d / 2 - .05, 2.18, h - .04, .05, i % 2 ? '#f0eee9' : '#e8e5de', 'plastic'); L.box(0, .05, d / 2 - .03, 2.18, .1, .06, '#6f7478', 'metal', { cast: false });
+    L.box(0, h - .02, 0, 2.18, .045, d + (quick ? 0 : .1), quick ? '#efede8' : wood, quick ? 'stone' : 'lacquer'); L.box(0, h / 2 - .02, d / 2 - .05, 2.18, h - .04, .05, i % 2 ? '#f0eee9' : '#e8e5de', 'plastic'); L.box(0, .05, d / 2 - .03, 2.18, .1, .06, '#6f7478', 'plastic', { cast: false });
     L.box(0, h * .62, d / 2 - .018, 2.18, .05, .02, main, 'plastic', { cast: false }); for (const s of [-1, 1]) L.box(s * .98, h / 2, -.06, .05, h - .06, d - .1, '#e3e0d8', 'plastic');
-    if (!quick) { L.box(-.72, .36, -.2, .42, .66, .5, '#dfe1e0', 'metal'); for (let q = 0; q < 3; q++) L.box(-.72, .15 + q * .21, -.455, .38, .19, .012, '#d2d5d5', 'metal', { cast: false }); }
+    if (!quick) { L.box(-.72, .36, -.2, .42, .66, .5, '#dfe1e0', 'plastic'); for (let q = 0; q < 3; q++) L.box(-.72, .15 + q * .21, -.455, .38, .19, .012, '#d2d5d5', 'plastic', { cast: false }); }
     // milky glass between two customers
     const s = x < 4 ? 1.1 : 0; if (s) { L.box(s, h + .27, .02, .012, .5, d + .1, '#dfe9ea', 'gloss', { cast: false }); L.box(s, h + .53, .02, .03, .02, d + .12, P.CHROME, 'chrome', { cast: false }); }
     // clerk's side
     P.monitor(L, .52, h, -.1, DESK, { ry: PI - .5, w: .5, h: .3 }); P.keyboard(L, .3, h, -.27, PI - .2); P.phone(L, -.62, h, -.24, PI + .2); P.papers(L, -.3, h, -.24, { n: 4, cell: FORM(i % 2) });
-    L.box(-.86, h + .05, -.18, .24, .1, .33, '#cfd4d6', 'metal', { cast: false }); L.box(-.86, h + .11, -.18, .22, .02, .3, '#f7f5ee', 'paper', { cast: false, ry: .04 });
+    L.box(-.86, h + .05, -.18, .24, .1, .33, '#cfd4d6', 'plastic', { cast: false }); L.box(-.86, h + .11, -.18, .22, .02, .3, '#f7f5ee', 'paper', { cast: false, ry: .04 });
     if (i === 1 || quick) { L.box(-.1, h + .11, -.3, .26, .2, .22, '#e6e8e8', 'plastic', { cast: false }); L.box(-.1, h + .2, -.24, .2, .06, .12, '#33383c', 'plastic', { cast: false }); L.print(-.1, h + .1, -.189, .17, .08, CASH); }
     // customer's side: sign pad, name plate, pen on its stand, leaflets
     L.box(.16, h + .03, .24, .2, .02, .15, '#2a2d31', 'plastic', { rx: .35, cast: false }); L.print(.16, h + .043, .243, .17, .11, PLATE(6), { rx: -PI / 2 + .35, col: '#cfe3ea' }); P.pens(L, -.08, h, .3, '#7d848a'); P.sanitizer(L, .84, h, .28);
@@ -52,15 +52,15 @@ export function bank({ THREE, name, fit, variant, opt }) {
   const ax = -W / 2, wall = at(ax + .32, 3.05, PI / 2), len = 3.5; wall.box(0, 2.18, 0, len, .5, .64, main, 'plastic'); wall.print(0, 2.19, .325, len, .46, AUTO, { lit: true, col: '#cfcfcf' }); wall.glow(0, 1.92, .22, len - .1, .02, .06, '#f6fbff', 3);
   for (let k = 0; k < 3; k++) {
     const a = (k - 1) * 1.12, L = at(ax + .32, 3.05 - a, PI / 2);
-    L.box(0, .4, .02, .84, .8, .6, '#dfe2e3', 'plastic'); L.box(0, .1, .33, .8, .16, .02, '#5a6065', 'metal', { cast: false }); L.box(0, 1.4, -.12, .84, 1.06, .36, '#cfd4d6', 'plastic'); L.box(0, .84, .2, .84, .07, .34, '#e9ebea', 'plastic', { rx: .22 });
-    L.box(0, 1.36, .075, .56, .46, .05, '#1b1d20', 'gloss', { rx: -.16, cast: false }); L.print(0, 1.36, .103, .5, .39, ATM, { rx: -.16, lit: true, col: '#d9e2e8' }); L.print(-.2, .892, .235, .2, .19, KEYS, { rx: -PI / 2 + .22 }); L.box(.17, .885, .24, .32, .02, .14, '#33383c', 'plastic', { rx: .22, cast: false }); L.box(.17, .895, .24, .28, .012, .1, '#777d82', 'metal', { rx: .22, cast: false });
+    L.box(0, .4, .02, .84, .8, .6, '#dfe2e3', 'plastic'); L.box(0, .1, .33, .8, .16, .02, '#5a6065', 'plastic', { cast: false }); L.box(0, 1.4, -.12, .84, 1.06, .36, '#cfd4d6', 'plastic'); L.box(0, .84, .2, .84, .07, .34, '#e9ebea', 'plastic', { rx: .22 });
+    L.box(0, 1.36, .075, .56, .46, .05, '#1b1d20', 'gloss', { rx: -.16, cast: false }); L.print(0, 1.36, .103, .5, .39, ATM, { rx: -.16, lit: true, col: '#d9e2e8' }); L.print(-.2, .892, .235, .2, .19, KEYS, { rx: -PI / 2 + .22 }); L.box(.17, .885, .24, .32, .02, .14, '#33383c', 'plastic', { rx: .22, cast: false }); L.box(.17, .895, .24, .28, .012, .1, '#777d82', 'plastic', { rx: .22, cast: false });
     for (const [p, y, c] of [[.33, 1.2, '#4fd38a'], [.33, 1.32, '#f0c04a']]) { L.box(p, y, .068, .1, .05, .03, '#2b2e32', 'plastic', { cast: false }); L.glow(p, y, .085, .07, .012, .004, c); } L.box(0, 1.76, .07, .5, .2, .02, '#f7f6f1', 'plastic', { cast: false }); L.print(0, 1.76, .082, .48, .18, PLATE(7)); K.cyl(...(p => [p[0], 1.88, p[1]])(L.P(.3, .06)), .018, .02, '#15171a', 'gloss', { seg: 8 });
     L.box(-.35, 1.35, .07, .06, .22, .05, '#2b2e32', 'plastic', { cast: false }); L.box(.56, 1.2, .3, .02, 1.3, .62, '#e6edee', 'gloss', { cast: false }); if (!k) L.box(-.56, 1.2, .3, .02, 1.3, .62, '#e6edee', 'gloss', { cast: false }); L.box(.05, .012, .72, .5, .004, .34, main, 'plastic', { cast: false, bevel: 0 });
     const [x, z] = L.P(0, 1.0); spots.push([x, z, 'atm', '🏧']);
   }
   for (const s of [-1, 1]) wall.box(s * (len / 2 + .02), 1.2, 0, .06, 2.4, .66, '#eceae4', 'plastic'); solid.push(wall.area(-len / 2 - .06, -.33, len / 2 + .06, .4));
   const gx = -2.25, g1 = at(gx, 2.15, PI / 2), g2 = at((ax + gx) / 2, .95); P.glassWall(g1, 2.4, 2.4, { frost: 1.0 }); P.glassWall(g2, gx - ax, 2.4, { frost: 1.0, n: 3 }); solid.push(g1.area(-1.2, -.04, 1.2, .04), g2.area(-(gx - ax) / 2, -.04, (gx - ax) / 2, .04));
-  { const b = at(ax + .28, .5, PI / 2); P.plant(b, 0, 0, { h: 1.7, kind: 0 }); solid.push(b.area(-.2, -.2, .2, .2)); const c = at(-2.9, 5.18, PI); c.box(0, .42, 0, .4, .84, .3, '#d7dadb', 'metal'); c.box(0, .87, 0, .42, .05, .32, '#3a3e42', 'plastic', { cast: false }); solid.push(c.area(-.22, -.18, .22, .18)); }
+  { const b = at(ax + .28, .5, PI / 2); P.plant(b, 0, 0, { h: 1.7, kind: 0 }); solid.push(b.area(-.2, -.2, .2, .2)); const c = at(-2.9, 5.18, PI); c.box(0, .42, 0, .4, .84, .3, '#d7dadb', 'plastic'); c.box(0, .87, 0, .42, .05, .32, '#3a3e42', 'plastic', { cast: false }); solid.push(c.area(-.22, -.18, .22, .18)); }
 
   // ---- waiting sofas, ticket machine
   for (const z of [.45, 2.1]) { P.sofa(at(2.1, z, PI), 5, { ...go, col: soft, pitch: .62 }); }
@@ -74,7 +74,7 @@ export function bank({ THREE, name, fit, variant, opt }) {
   const wd = at(rx - .24, -1.25, -PI / 2); P.purifier(wd); solid.push(wd.area(-.24, -.2, .24, .24)); { const b = at(rx - .34, 3.35, 0); P.plant(b, 0, 0, { h: 1.9, kind: 2, r: .2 }); solid.push(b.area(-.22, -.22, .22, .22)); const c = at(rx - .32, 4.95, 0); P.plant(c, 0, 0, { h: 1.15, kind: 1, pot: '#4c5257' }); solid.push(c.area(-.2, -.2, .2, .2)); }
   const rw = at(rx, .55, -PI / 2); P.tv(rw, 0, 2.05, 1.5, RATES); P.framed(rw, -1.45, 1.75, .62, .93, POSTER(0)); P.framed(rw, -2.3, 1.75, .62, .93, POSTER(1));
   const lw = at(-rx, -.9, PI / 2); P.framed(lw, -.35, 1.6, .62, .93, POSTER(2)); P.framed(lw, .45, 1.6, .62, .93, POSTER(3)); P.framed(at(-rx, -4.3, PI / 2), 0, 1.6, .7, .7, NOTE);
-  { const b = at(-1.55, .55); b.box(0, .02, 0, .6, .03, .22, '#8b9196', 'metal', { cast: false }); b.print(0, .98, .0, .6, 1.8, BANNER, { rx: 0 }); b.box(0, .98, -.008, .61, 1.82, .008, '#e4e6e6', 'plastic', { cast: false, bevel: 0 }); b.box(0, 1.89, 0, .62, .025, .03, P.CHROME, 'chrome', { cast: false }); solid.push(b.area(-.32, -.12, .32, .12)); }
+  { const b = at(-1.55, .55); b.box(0, .02, 0, .6, .03, .22, '#8b9196', 'plastic', { cast: false }); b.print(0, .98, .0, .6, 1.8, BANNER, { rx: 0 }); b.box(0, .98, -.008, .61, 1.82, .008, '#e4e6e6', 'plastic', { cast: false, bevel: 0 }); b.box(0, 1.89, 0, .62, .025, .03, P.CHROME, 'chrome', { cast: false }); solid.push(b.area(-.32, -.12, .32, .12)); }
   // the running notice under the signs
   K.box(m * 1.1, 2.8, zf + .15, 5.6, .24, .05, '#101214', 'plastic', { cast: false }); K.print(m * 1.1, 2.8, zf + .177, 5.5, .2, 0, TICK, { lit: true });
 

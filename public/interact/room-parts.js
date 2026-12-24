@@ -41,7 +41,7 @@ export function cooler(K, x, z) { const y = K.H; K.box(x, y - .02, z, .95, .05, 
 export function ceilingBits(K, list) { for (const [x, z] of list) { K.lathe(x, K.H - .045, z, [[.02, 0], [.05, .02], [.055, .045]], '#f0f0ec', 'plastic', { seg: 10 }); } }
 // A closed or open door leaf with frame, lever and a sign beside it. L stands on the wall face.
 export function door(L, { w = .9, h = 2.08, col = '#c8a878', tag = 'wood2', frame = '#6d6a64', open = 0, hinge = 1, sign, glass = false, sideSign } = {}) {
-  for (const s of [-1, 1]) L.box(s * (w / 2 + .03), h / 2, .01, .06, h + .06, .14, frame, 'metal', { cast: false }); L.box(0, h + .03, .01, w + .12, .06, .14, frame, 'metal', { cast: false });
+  for (const s of [-1, 1]) L.box(s * (w / 2 + .03), h / 2, .01, .06, h + .06, .14, frame, 'plastic', { cast: false }); L.box(0, h + .03, .01, w + .12, .06, .14, frame, 'plastic', { cast: false });
   const c = cos(open), s = sin(open), at = (a, b) => [hinge * (-w / 2 + a * c + b * s), a * -s + b * c], put = (a, y, b, ww, hh, d, cc, tt, o) => { const [p, q] = at(a, b); L.box(p, y, q + .02, ww, hh, d, cc, tt, { ...o, ry: open * hinge, cast: false }); };
   if (glass) { put(w / 2, .35, 0, w, .7, .04, col, tag); put(w / 2, h - .06, 0, w, .12, .04, col, tag); for (const e of [.06, w - .06]) put(e, h / 2 + .3, 0, .12, h - .7, .04, col, tag); const [p, q] = at(w / 2, 0); L.milky(p, h / 2 + .28, q + .02, w - .24, h - .82, open * hinge); } else put(w / 2, h / 2, 0, w, h, .04, col, tag);
   for (const f of [-1, 1]) { put(w - .08, 1.0, f * .028, .035, .16, .012, CHROME, 'chrome'); put(w - .13, 1.03, f * .06, .13, .018, .018, CHROME, 'chrome'); }
@@ -49,7 +49,7 @@ export function door(L, { w = .9, h = 2.08, col = '#c8a878', tag = 'wood2', fram
 }
 // Panes between posts. frost: strips of milky film up to that height, thinner towards the top.
 export function glassWall(L, w, h, { frame = '#8b9196', n = max(1, round(w / 1.2)), frost = 0, y = 0, t = .05 } = {}) {
-  L.box(0, y + .03, 0, w, .06, t, frame, 'metal', { cast: false }); L.box(0, y + h, 0, w, .05, t, frame, 'metal', { cast: false }); for (let i = 0; i <= n; i++) L.box(-w / 2 + w * i / n, y + h / 2, 0, .035, h, t, frame, 'metal', { cast: false });
+  L.box(0, y + .03, 0, w, .06, t, frame, 'plastic', { cast: false }); L.box(0, y + h, 0, w, .05, t, frame, 'plastic', { cast: false }); for (let i = 0; i <= n; i++) L.box(-w / 2 + w * i / n, y + h / 2, 0, .035, h, t, frame, 'plastic', { cast: false });
   L.glass(0, y + h / 2, 0, w, h); for (let i = 0, q = y + .1; q < frost; i++) { const band = .15 - i * .013; L.milky(0, q + band / 2, 0, w, band); q += band + .02 + i * .008; }
 }
 export function framed(L, a, y, w, h, cell, { b = .012, col = '#3a3c3f', edge = .022, lit = false, tint } = {}) { L.box(a, y, b, w + edge * 2, h + edge * 2, .02, col, 'plastic', { cast: false }); L.print(a, y, b + .012, w, h, cell, { lit, col: tint || (lit ? '#dcdcdc' : '#ffffff') }); }
@@ -58,7 +58,7 @@ export function framed(L, a, y, w, h, cell, { b = .012, col = '#3a3c3f', edge = 
 const settle = (L, a, h, seats) => { const [x, z] = L.P(a, 0); seats.push([x, z, atan(L.yaw), h]); };
 const atan = y => Math.atan2(sin(y), cos(y));
 export function sofa(L, n, { col = '#5b6b7b', seats, solid, pitch = .6, arms = true, back = true, tag = 'leather', legs = CHROME, wood } = {}) {
-  const w = n * pitch, h = .44; L.box(0, .21, -.02, w, .14, .56, wood || col, wood ? 'wood2' : tag); for (const s of [-1, 1]) for (const b of [-.24, .2]) L.box(s * (w / 2 - .08), .07, b, .04, .14, .04, legs, 'metal', { cast: false });
+  const w = n * pitch, h = .44; L.box(0, .21, -.02, w, .14, .56, wood || col, wood ? 'wood2' : tag); for (const s of [-1, 1]) for (const b of [-.24, .2]) L.box(s * (w / 2 - .08), .07, b, .04, .14, .04, legs, 'plastic', { cast: false });
   if (back) L.box(0, .55, -.32, w, .5, .05, wood || col, wood ? 'wood2' : tag, { rx: -.12, cast: false });
   for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * pitch; L.box(a, .36, .02, pitch - .012, .16, .54, col, tag, { bevel: .028 }); if (back) { L.box(a, .66, -.27, pitch - .012, .46, .14, col, tag, { bevel: .032, rx: -.12 }); } settle(L, a, h, seats); }
   if (arms) for (const s of [-1, 1]) L.box(s * (w / 2 + .05), .4, -.02, .1, .4, .58, wood || col, wood ? 'wood2' : tag, { bevel: .02 });
@@ -66,11 +66,11 @@ export function sofa(L, n, { col = '#5b6b7b', seats, solid, pitch = .6, arms = t
 }
 // Chairs on one beam, as in halls: padded, or bare perforated steel.
 export function beamSeats(L, n, { col = '#4f7f90', seats, solid, pitch = .58, steel = false, arms = true } = {}) {
-  const w = n * pitch, h = .45; L.box(0, .3, -.02, w - .1, .06, .06, '#8f969b', 'metal'); for (const s of n > 3 ? [-1, 0, 1] : [-1, 1]) { const a = s * (w / 2 - .3); L.box(a, .17, -.02, .05, .24, .05, '#8f969b', 'metal', { cast: false }); L.box(a, .035, -.02, .06, .035, .56, '#b7bcc0', 'chrome', { cast: false }); for (const b of [-.27, .23]) L.cyl(a, .01, b, .03, .02, DARK, 'plastic', { seg: 8 }); }
+  const w = n * pitch, h = .45; L.box(0, .3, -.02, w - .1, .06, .06, '#8f969b', 'plastic'); for (const s of n > 3 ? [-1, 0, 1] : [-1, 1]) { const a = s * (w / 2 - .3); L.box(a, .17, -.02, .05, .24, .05, '#8f969b', 'plastic', { cast: false }); L.box(a, .035, -.02, .06, .035, .56, '#b7bcc0', 'chrome', { cast: false }); for (const b of [-.27, .23]) L.cyl(a, .01, b, .03, .02, DARK, 'plastic', { seg: 8 }); }
   for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * pitch, tag = steel ? 'mesh' : 'leather', c = steel ? '#c3c8cb' : col, q = pitch - .05;
-    L.box(a, steel ? .443 : .42, .0, q, steel ? .014 : .06, .46, c, tag, steel ? { bevel: 0 } : { bevel: .02 }); if (!steel) L.box(a, .383, 0, q - .02, .014, .44, '#7d848a', 'metal', { cast: false, bevel: 0 });
+    L.box(a, steel ? .443 : .42, .0, q, steel ? .014 : .06, .46, c, tag, steel ? { bevel: 0 } : { bevel: .02 }); if (!steel) L.box(a, .383, 0, q - .02, .014, .44, '#7d848a', 'plastic', { cast: false, bevel: 0 });
     L.sheet((u, v) => [a + (u - .5) * q, .49 + v * .42, -.225 - v * .11 - sin(u * PI) * .025 + (v > .9 ? -(v - .9) * .3 : 0)], K_(L, 4, 3), 3, c, tag, { both: true }); if (!steel) L.box(a, .69, -.295, q - .04, .36, .012, '#5f666b', 'plastic', { rx: -.26, cast: false, bevel: 0 });
-    for (const s of [-1, 1]) L.tube([[a + s * .12, .3, -.05], [a + s * .12, .36, -.24], [a + s * .12, .62, -.29]], .012, '#8f969b', 'metal', 5); settle(L, a, h, seats); }
+    for (const s of [-1, 1]) L.tube([[a + s * .12, .3, -.05], [a + s * .12, .36, -.24], [a + s * .12, .62, -.29]], .012, '#8f969b', 'plastic', 5); settle(L, a, h, seats); }
   if (arms) for (let i = 0; i <= n; i++) { const a = (i - n / 2) * pitch; L.tube([[a, .3, -.05], [a, .63, -.2], [a, .65, -.16], [a, .65, .14], [a, .62, .18], [a, .34, .06]], .012, '#c3c8cb', 'chrome', 5); L.box(a, .665, -.01, .04, .022, .26, DARK, 'plastic', { cast: false }); }
   solid.push(L.area(-w / 2 - .02, -.36, w / 2 + .02, .27));
 }
@@ -102,7 +102,7 @@ export function binders(L, a, y, b, n, { w = .06, h = .3, d = .25, cols = ['#d9d
 
 // ---- things that stand about
 export function purifier(L, { col = '#eef0f0', low } = {}) {
-  L.box(0, .55, 0, .3, 1.1, .36, col, 'plastic'); L.box(0, 1.03, .183, .27, .2, .006, '#17191c', 'gloss', { cast: false }); L.box(0, .8, .175, .24, .24, .02, '#3a3e42', 'plastic', { cast: false }); L.box(0, .685, .225, .24, .02, .11, '#8b9094', 'metal', { cast: false }); L.box(0, .69, .23, .2, .024, .08, '#2a2c2f', 'mesh', { cast: false, bevel: 0 });
+  L.box(0, .55, 0, .3, 1.1, .36, col, 'plastic'); L.box(0, 1.03, .183, .27, .2, .006, '#17191c', 'gloss', { cast: false }); L.box(0, .8, .175, .24, .24, .02, '#3a3e42', 'plastic', { cast: false }); L.box(0, .685, .225, .24, .02, .11, '#8b9094', 'plastic', { cast: false }); L.box(0, .69, .23, .2, .024, .08, '#2a2c2f', 'mesh', { cast: false, bevel: 0 });
   for (const [a, c] of [[-.05, '#4b9be0'], [.05, '#e0584b']]) { L.cyl(a, .9, .205, .012, .05, CHROME, 'chrome', { seg: 7 }); L.glow(a, 1.03, .187, .022, .022, .003, c); }
   L.cyl(.19, .92, .06, .037, .36, '#d9e2e6', 'plastic', { seg: 10 }); L.cyl(.19, .72, .06, .033, .06, '#f8f6f0', 'paper', { seg: 10 });
 }
@@ -115,20 +115,20 @@ export function plant(L, a, b, { h = 1.5, kind = 0, pot = '#e2dfd8', r = .17 } =
 }
 // The number ticket machine of banks and hospitals.
 export function ticketMachine(L, screen, col, header) {
-  L.box(0, .025, 0, .44, .05, .42, '#54595e', 'metal'); L.box(0, .5, -.02, .34, .92, .28, '#eceeed', 'plastic'); L.box(0, .5, .124, .2, .5, .01, col, 'plastic', { cast: false }); L.box(0, 1.08, .0, .42, .32, .16, '#e4e7e7', 'plastic', { rx: -.5 }); L.box(0, 1.105, .055, .36, .25, .1, '#16181b', 'gloss', { rx: -.5, cast: false });
+  L.box(0, .025, 0, .44, .05, .42, '#54595e', 'plastic'); L.box(0, .5, -.02, .34, .92, .28, '#eceeed', 'plastic'); L.box(0, .5, .124, .2, .5, .01, col, 'plastic', { cast: false }); L.box(0, 1.08, .0, .42, .32, .16, '#e4e7e7', 'plastic', { rx: -.5 }); L.box(0, 1.105, .055, .36, .25, .1, '#16181b', 'gloss', { rx: -.5, cast: false });
   L.print(0, 1.131, .104, .33, .22, screen, { rx: -.5, lit: true, col: '#dfe5e8' }); L.box(0, .915, .15, .16, .03, .08, DARK, 'plastic', { cast: false }); L.box(.01, .9, .195, .07, .002, .09, '#fbfaf5', 'paper', { rx: .5, bevel: 0, cast: false });
   if (header) { L.cyl(0, 1.38, -.1, .014, .44, CHROME, 'chrome', { seg: 7 }); L.box(0, 1.66, -.1, .4, .2, .03, col, 'plastic', { cast: false }); L.print(0, 1.66, -.083, .38, .18, header, { lit: true, col: '#d4d4d4' }); }
 }
 export function rackStand(L, w, rows, cells, { col = '#d8dcde', y0 = .35, dy = .33, per = 4 } = {}) { // leaflets in tilted pockets
-  L.box(0, .03, 0, w, .06, .36, '#54585c', 'metal'); L.box(0, (y0 + rows * dy) / 2 + .06, -.13, w, y0 + rows * dy, .03, col, 'plastic'); for (const s of [-1, 1]) L.box(s * (w / 2 - .01), (y0 + rows * dy) / 2 + .06, -.05, .02, y0 + rows * dy, .16, col, 'plastic', { cast: false });
-  let i = 0; for (let r = 0; r < rows; r++) { L.box(0, y0 + r * dy - .01, -.05, w - .04, .016, .13, col, 'metal', { cast: false, bevel: 0 }); L.box(0, y0 + r * dy + .035, .015, w - .04, .08, .008, '#eef3f5', 'gloss', { cast: false, bevel: 0 }); for (let q = 0; q < per; q++) { const c = cells[(i++ * 5) % cells.length], a = (q - (per - 1) / 2) * (w - .06) / per; L.box(a, y0 + r * dy + .13, -.055, (w - .1) / per - .012, .26, .02 + (i % 3) * .008, '#ffffff', 'paper', { cell: c, rx: -.12, bevel: 0, cast: false }); } }
+  L.box(0, .03, 0, w, .06, .36, '#54585c', 'plastic'); L.box(0, (y0 + rows * dy) / 2 + .06, -.13, w, y0 + rows * dy, .03, col, 'plastic'); for (const s of [-1, 1]) L.box(s * (w / 2 - .01), (y0 + rows * dy) / 2 + .06, -.05, .02, y0 + rows * dy, .16, col, 'plastic', { cast: false });
+  let i = 0; for (let r = 0; r < rows; r++) { L.box(0, y0 + r * dy - .01, -.05, w - .04, .016, .13, col, 'plastic', { cast: false, bevel: 0 }); L.box(0, y0 + r * dy + .035, .015, w - .04, .08, .008, '#eef3f5', 'gloss', { cast: false, bevel: 0 }); for (let q = 0; q < per; q++) { const c = cells[(i++ * 5) % cells.length], a = (q - (per - 1) / 2) * (w - .06) / per; L.box(a, y0 + r * dy + .13, -.055, (w - .1) / per - .012, .26, .02 + (i % 3) * .008, '#ffffff', 'paper', { cell: c, rx: -.12, bevel: 0, cast: false }); } }
 }
 export function tv(L, a, y, w, cell, { b = .06 } = {}) { const h = w * .57; L.box(a, y, b / 2, w * .4, h * .5, b, '#2a2c2f', 'plastic', { cast: false }); L.box(a, y, b + .015, w, h, .03, '#141518', 'gloss', { cast: false }); L.print(a, y + .004, b + .0315, w - .024, h - .03, cell, { lit: true, col: '#d8dde2' }); }
-export function umbrellas(L, a, b) { L.lathe(a, 0, b, [[.13, 0], [.14, .48], [.132, .48], [.12, .03]], '#6d757b', 'metal', { cap: false, seg: 12 }); for (const [t, c] of [[0, '#24304a'], [2, '#6a2f2f'], [4, '#3a4a44']]) { const x = a + sin(t) * .05, z = b + cos(t) * .05; L.lathe(x, .05, z, [[.01, 0], [.034, .2], [.028, .52], [.008, .6], [.008, .74]], c, 'cloth', { seg: 7 }); } }
+export function umbrellas(L, a, b) { L.lathe(a, 0, b, [[.13, 0], [.14, .48], [.132, .48], [.12, .03]], '#6d757b', 'plastic', { cap: false, seg: 12 }); for (const [t, c] of [[0, '#24304a'], [2, '#6a2f2f'], [4, '#3a4a44']]) { const x = a + sin(t) * .05, z = b + cos(t) * .05; L.lathe(x, .05, z, [[.01, 0], [.034, .2], [.028, .52], [.008, .6], [.008, .74]], c, 'cloth', { seg: 7 }); } }
 export function clock(L, a, y, cell, r = .16) { L.lathe(a, y, .0, [[r, 0], [r, .035], [r * .93, .04]], '#2c2e31', 'plastic', { dir: 'z', seg: 22, cap: false }); L.lathe(a, y, .0, [[r * .96, 0], [r * .96, .034]], '#fbfbf8', '', { dir: 'z', seg: 22 }); L.print(a, y, .036, r * 1.36, r * 1.36, cell, {}); }
 export function extinguisher(L, a, b) { L.box(a, .02, b, .22, .04, .2, '#c7ccd0', 'plastic', { cast: false }); L.lathe(a, .04, b, [[.07, 0], [.075, .03], [.075, .34], [.03, .41], [.022, .45]], '#c22f27', 'gloss', { seg: 12 }); L.box(a, .52, b, .05, .05, .11, '#1d1f22', 'plastic', { cast: false }); L.tube([[a, .5, b + .04], [a + .09, .42, b + .05], [a + .09, .2, b + .05]], .011, '#1d1f22', 'plastic', 5); L.lathe(a, .15, b, [[.0765, 0], [.0765, .13]], '#f1efe6', 'paper', { seg: 12, cap: false }); }
 // A pleated curtain along a, from y0 up to y1.
-export function curtain(L, a0, a1, b, y0, y1, col, { folds = 9, deep = .035, tag = 'cloth' } = {}) { const n = folds * (L.K.low ? 3 : 4); L.sheet((u, v) => [a0 + (a1 - a0) * u, y0 + (y1 - y0) * v, b + sin(u * folds * PI * 2) * deep * (1 - v * .35) + sin(u * 7 + 1) * .01], n, 3, col, tag, { both: true }); L.box((a0 + a1) / 2, y1 + .01, b, abs(a1 - a0) + .02, .02, .03, '#c4c8ca', 'metal', { cast: false }); }
+export function curtain(L, a0, a1, b, y0, y1, col, { folds = 9, deep = .035, tag = 'cloth' } = {}) { const n = folds * (L.K.low ? 3 : 4); L.sheet((u, v) => [a0 + (a1 - a0) * u, y0 + (y1 - y0) * v, b + sin(u * folds * PI * 2) * deep * (1 - v * .35) + sin(u * 7 + 1) * .01], n, 3, col, tag, { both: true }); L.box((a0 + a1) / 2, y1 + .01, b, abs(a1 - a0) + .02, .02, .03, '#c4c8ca', 'plastic', { cast: false }); }
 
 // ---- painters
 const fill = (g, w, h, c) => { g.fillStyle = c; g.fillRect(0, 0, w, h); };
