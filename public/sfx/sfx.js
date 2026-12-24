@@ -316,7 +316,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
         const m = a.motion; if (!m || !a.active) continue;
         const d = Math.hypot(m[4] - L.x, m[6] - L.z);
         // 사이렌: 출동 중인 구급차, 소방차(sr)와 쫓는 순찰차(pursuit). 가장 가까운 하나, 500 m 안
-        if ((a.sr || a.pursuit) && d < sb) { sb = d; siren = { d, name: a.kind === 'ambulance' ? 'siren_ambulance' : a.kind === 'firetruck' ? 'siren_fire' : 'siren_police' }; }
+        if ((a.sr && !a.quiet || a.pursuit) && d < sb) { sb = d; siren = { d, name: a.kind === 'ambulance' ? 'siren_ambulance' : a.kind === 'firetruck' ? 'siren_fire' : 'siren_police' }; }
         // 버스와 대형 트럭이 막 섰을 때 공기 브레이크. 35 m 안
         const was = lastV.get(a) || 0, v1 = Math.abs(m[1]); lastV.set(a, v1);
         if (d < 60 && v1 > .5 && passBy(a).air) sample('air_brake');
