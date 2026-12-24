@@ -1,6 +1,5 @@
 import { FLEET_ORDER, setFleetSpecs, FleetSpecs } from './fleet/specs.js';
 import * as FleetModels from './fleet/models.js';
-import { steerRoad } from './fleet/handling.js';
 import { fleetBrake, fleetNight } from './fleet/exterior.js';
 import { createRooftopProps, loadRooftopProps } from './props/rooftop-props.js';
 import { streetPropsSteps } from './street-props-bundle.js';
@@ -39,7 +38,7 @@ const APP_DEPS = {
   zones: () => ({ THREE, GLTFLoader, mergeGeometries, heightAt: sHeightAt, sampleTri, assetUrl, bounds, nightUniform, disposeObject3D, warmObj, loadGlbGeometries, earcut }),
   weather: () => ({ THREE, SEOUL_ORIGIN: Dist.SEOUL_ORIGIN }),
   decks: () => ({ THREE, GLTFLoader, assetUrl, propLevels }),
-  fleet: () => ({ THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, steerRoad, fleetBrake, fleetNight, FleetModels, getFleetMeta: FleetModels.getFleetMeta, disposeObject3D, getSh, axes, fmt, makeGeo, lifeText }),
+  fleet: () => ({ THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, fleetBrake, fleetNight, FleetModels, getFleetMeta: FleetModels.getFleetMeta, disposeObject3D, getSh, axes, fmt, makeGeo, lifeText }),
 }, appExtP = {};
 const appExt = n => (appExtP[n] ||= import(/* @vite-ignore */ new URL(`app-ext/${n}.js`, document.baseURI).href).then(m => m.default(APP_DEPS[n]())));
 
@@ -64,7 +63,8 @@ export function createLazy(A) {
       const rails = scene.userData.railNear;
       rails?.prepare?.(st.pos.x, st.pos.z);
       const sp = getStreetProps();
-      for (let i = 30; i--; await 0) for (const p of sp) p.update(.05, st.pos);
+      let shading;
+      for (let i = 30; i--; await 0) { for (const p of sp) p.update(.05, st.pos); shading = scene.userData.blockShade?.prepare(streamer.collider); }
       R.busStops?.update(.05, st.pos, env.tod);
       R.rooftops?.update(.05, st.pos, env.tod); R.mountainDecks?.update(.05, st.pos, env.tod);
       const s = streamer.stats(), zs = s.zeroHitch;
@@ -74,7 +74,7 @@ export function createLazy(A) {
       if (pending && frame === renderer.info.render.frame && !streamer.advanceUploads(renderer, camera)) zeroHitch.renderFrame();
       frame = renderer.info.render.frame;
       const busy = pending || s.inFlight || s.queued || s.commitQueueLen || zs.signQueue || zs.pendingDisposals || zs.signFetching
-        || rails?.busy || R.rooftops?.busy || R.busStops?.busy || sp.some(p => p.busy);
+        || shading || rails?.busy || R.rooftops?.busy || R.busStops?.busy || sp.some(p => p.busy);
       settled = busy ? 0 : settled + 1;
       if (settled < 2) await new Promise(r => setTimeout(r, 50));
     }
