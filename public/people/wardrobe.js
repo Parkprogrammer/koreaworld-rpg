@@ -209,6 +209,18 @@ const CALM = ['#2a2c31', '#3a3c42', '#23304a', '#55585e', '#8b8d90', '#b9a88c', 
 const loud = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), most = Math.max(r, g, b), least = Math.min(r, g, b); return most - least > .16 * most && !(r >= g && g >= b && most - least < .38 * most) && !(b >= g && g >= r && most - least < 46) && !(g >= r && r > b && g - r < 12 && most - least < .3 * most); };          // neither grey, beige, brown, navy nor khaki
 const pale = hex => [1, 3, 5].every(i => parseInt(hex.slice(i, i + 2), 16) > 185);          // white trousers are for summer
 const USUAL = { w: 1, m: 15, s: 28 };          // degrees when nobody knows the weather
+// Spring and autumn feet. In March nobody shows a bare ankle: socks in every shoe, tights under every skirt that ends above the
+// calf. In May a loafer, a flat or a pump on a bare foot (or over a sock that does not show) is normal, and legs are bare under
+// most skirts. between(t) is how much of the cold habit is left: all of it up to COOL_FEET degrees, none from WARM_FEET on, a
+// straight line between. With an open shoe BARE_MOST of women and of men go without a visible sock once it is warm. The two
+// temperatures and the shares are estimates (추정), nobody has counted ankles. Summer stays as it was (no sock is drawn).
+const COOL_FEET = 9, WARM_FEET = 19, BARE_MOST = [.8, .55], BARE = /^(loafers|flats|pumps|mary-janes|slip-ons)$/;
+const between = t => clamp((WARM_FEET - t) / (WARM_FEET - COOL_FEET), 0, 1);
+// What a month is like in Seoul when nobody knows the weather: mean temperature of the month, January first. Korea Meteorological
+// Administration climate normals 1991 to 2020, station Seoul (108), https://data.kma.go.kr/climate/average30Years/selectAverage30YearsKoreaList.do
+// Written from memory to a tenth of a degree and not checked against the table here: treat as an estimate (추정) until somebody does.
+const SEOUL_MONTH = [-1.9, .7, 6.1, 12.6, 18.2, 22.7, 25.3, 26.1, 21.6, 15, 7.5, .2];
+export const monthTemp = month => SEOUL_MONTH[(Math.round(month) + 11) % 12];
 // Which pattern a garment is really sold in, and how many of the people whose profile names one wear it. The rest wear plain cloth,
 // which is what most people in a Korean street have on. The shares are estimates.
 const WOVEN = { blazer: { pin: .3, check: .45 }, coat: { pin: ['herringbone', .45], check: ['herringbone', .65] }, 'coat-long': { pin: ['herringbone', .45], check: ['herringbone', .65] }, shirt: { pin: .3, check: .4 }, 'shirt-short': { pin: .2, check: .4 }, tee: { stripe: .3 }, sweater: { stripe: .35, argyle: .1 }, 'sweater-v': { argyle: .2 }, cardigan: { stripe: .15, argyle: .15 }, hoodie: { varsity: .2, track: .1 } };
@@ -227,7 +239,7 @@ function streetWear({ sex, age, season, job, colours, trim, outer, temp, wet, ch
       : [['jeans', young ? 3 : 6], ['jeans-wide', young ? 5 : 1], ['jeans-barrel', young ? 1.2 : 0], ['chinos', young ? 2 : 4], ['slacks-wide', young ? 2.5 : 1], ['slacks', mid ? 1.5 : 0], ['sweatpants', young ? 1.8 : .5], ['joggers', 1.2], ['cargo', 1.5], ['track-pants', 1], ['shorts', warm ? 5 : 0]]);
   low = trousers(low, bottom); const tiny = /skirt-(plaid|tiered)/.test(low), high = f && !kid && !old && /jeans-wide|^slacks|skirt-(slim|long|denim)/.test(low);          // their folds need a short top
   const frock = f && !cold && !office && !job?.match(/worker/) && !kid && !pupil && r() < (warm ? .16 : .07); if (frock) low = !warm ? 'dress-shirt' : age < 45 ? 'dress-summer' : 'dress-long';          // in one piece
-  const tights = f && (cold ? /skirt|dress/ : cool ? /skirt-(?!long)|dress-shirt/ : /^$/).test(low) ? (!cold || chance < .76 ? '#1d1d21' : chance < .9 ? '#33282a' : '#34353b') : null; if (tights) wear.push(piece('leggings', tights));
+  const tights = f && (cold ? /skirt|dress/ : !warm && chance < between(t) ? /skirt-(?!long)|dress-shirt/ : /^$/).test(low) ? (!cold || chance < .76 ? '#1d1d21' : chance < .9 ? '#33282a' : '#34353b') : null; if (tights) wear.push(piece('leggings', tights));
   const blue = /^jeans-|denim/.test(low), below = frock ? top : pupil ? one(['#3b3f47', '#23304a', '#4a4b4f']) : blue ? (denim(bottom) && !loud(bottom) && r() < .4 ? bottom : one(cold && r() < .75 ? DARK_WASH : WASH)) : low === 'sweatpants' ? one(SWEATS) : low === 'skirt-plaid' ? one(CHECK) : low === 'jeans' ? (loud(bottom) || cold && r() < .5 ? one(cold ? DARK_WASH : WASH) : bottom) : !kid && loud(bottom) || !warm && pale(bottom) && r() < .95 ? one(CALM) : bottom;
   wear.push(PAINTED[low] ? painted(low, below) : piece(low, below));
   // above
@@ -256,7 +268,9 @@ function streetWear({ sex, age, season, job, colours, trim, outer, temp, wet, ch
   if (cold && low === 'jeans-skinny' && /sneakers|runners|fur-boots/.test(shoes)) shoes = 'ankle-boots';          // their narrow hem ends above a low shoe
   const colour = colours.shoes && (office || kid) ? colours.shoes : one(shoes === 'fur-boots' ? SUEDE : /derby|boots|pumps|flats|loafers/.test(shoes) ? LEATHER : RUBBER);
   const on = keepsColour(shoes) ? painted(shoes) : piece(shoes, colour);
-  if (cold) on.sock = linear(tights || one(/derby|loafers/.test(shoes) && (office || mid) ? SOCKS.dress : /pumps|flats/.test(shoes) ? SOCKS.sheer : old ? SOCKS.old : young || kid ? SOCKS.young : SOCKS.plain)).map(round);
+  const socks = () => linear(tights || one(/derby|loafers/.test(shoes) && (office || mid) ? SOCKS.dress : /pumps|flats/.test(shoes) ? SOCKS.sheer : old ? SOCKS.old : young || kid ? SOCKS.young : SOCKS.plain)).map(round);
+  if (cold) on.sock = socks();
+  else if (!warm) { const bare = BARE.test(shoes) && !tights && r() < (1 - between(t)) * (f ? BARE_MOST[0] : BARE_MOST[1]); if (!bare) on.sock = socks(); }          // spring and autumn: asked last, so nobody's clothes change with it
   return { wear, props, shoes: on };
 }
 // Few heads in Seoul are pure black: most are black brown or dark brown, and younger people often wear it brown, ash or
