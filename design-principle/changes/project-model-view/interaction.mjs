@@ -138,9 +138,19 @@ for (const engine of engines.length ? engines : ['chromium']) {
       }
       await close();
       assert(!new URL(page.url()).searchParams.has('model'));
-      await page.route('**/gwanghwamun-gate.glb',r=>r.fulfill({status:503,body:''}),{times:1});
+      // Closing a deep link can leave the desktop pointer over a tile.
+      // Select exactly the file whose request the test is about to interrupt.
+      await q('#find').fill(lang==='en'?'Gwanghwamun Gate, Gyeongbokgung':'광화문, 경복궁');
+      await q('#find').blur();
+      assert.equal(await q('#site-title').textContent(),old);
+      let rejected = 0;
+      await page.route('**/gwanghwamun-gate.glb',r=>{
+        rejected++;
+        return r.fulfill({status:503,body:''});
+      },{times:1});
       await hit('.atlas .model-launch');
       await q('[data-model-action=retry]').waitFor();
+      assert.equal(rejected,1);
       await action('retry');
       await ready();
       await close();
