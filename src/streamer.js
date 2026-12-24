@@ -22,7 +22,7 @@ const sunSetAt = (la, lo) => {
 };
 import * as THREE from './three-ns.js';
 import { facadeGrid } from './facade-grid.js';
-import { TILE, wasRead } from './spent.js';
+import { TILE, drop, wasRead } from './spent.js';
 import { boulevardGrates } from './props/boulevard-grates.js';
 import { roomLayer, useRooms } from './window-interior.js';
 import { lotGrid, lots } from './lot-grid.js';
@@ -2248,8 +2248,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   };
   const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .5 : 1);
 
+  const bare = () => SMALL && lodCfg === UI.lods.low && !/[?&]relief=[1-9]/.test(QS);
   function* assemble(built, skipDet, sliced) {
     const g = new THREE.Group(), near = built.lod === 'near', sh = shEn;
+    built.parts = near && !ARCH_ON && !bare(); // decided once: the preset may change before the tile is in
     function* add(k, mat, cs, rs) {
       if (!built[k]) return null;
       if (shell) {
@@ -2257,7 +2259,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         px.visible = false; g.add(px);
         // Arrays that nobody reads later. The collider and the walkers keep reading roads, signs read shop fronts, and near walls and
         // glass are read once more for the parts on their facades.
-        const spare = ro || near && !ARCH_ON ? null : TILE;
+        // A phone on the low preset draws no such parts (partsOff in props-ext/box-set.js), and only the collider reads a road: never its colours.
+        const spare = k === 'road' ? ['col'] : ro || built.parts ? null : TILE;
         const h = yield* shell.prepare(k === 'det' ? 'wall' : k, mat, !!rs, cs, built[k], px, sliced, spare, !ro && !spare);
         if (h) { // 그리기는 풀이 맡고 프록시는 CPU 조회용(도로: 위치+인덱스 groundIndex, 상가 띠: 위치,법선,색 facesFromShop,간판)만, 나머지 속성 사본은 버린다
           if (ro) for (const a in px.geometry.attributes) if (a !== 'position' && (k === 'road' || a !== 'normal' && a !== 'color' && a !== 'uv')) px.geometry.deleteAttribute(a);
@@ -2549,9 +2552,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   };
 
   // A queued job keeps its iterator and token until its replacement is ready.
+  // A tile that was left before it was drawn: a fast flight throws away one in four.
+  const dropBuilt = b => { for (const k of ['wall', 'det', 'glass', 'shop', 'road']) drop(b?.[k], [...TILE, 'packed']); };
   const dropCommit = it => {
     if (it.ready) { const v = it.ready.value; if (it.t) v && shell.free(v); else { shellFree(v); defDisp(v, false); } it.ready = null; }
     else it.prep?.return();
+    if (!it.t) dropBuilt(it.b);
   };
 
   function cmtChunk(e, deadline = Infinity) {
@@ -2578,15 +2584,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     root.add(group);
     if (prev) {
-      if (prev.pd) { prev.pd = null; pDets = Mx(0, pDets - 1); }
+      if (prev.pd) { if (!prev.walls) drop(prev.pd); prev.pd = null; pDets = Mx(0, pDets - 1); }
       if (!b.roadSegs) for (const r of prev.rs || []) r.sidewalkSurfaces = undefined;
     }
     if (defD) pDets++;
     // The worker already measured these world bounds. Include deferred detail
     // and unpooled shells, both of which can sample the local panorama.
-    const facades = [];
+    const facades = [], parts = b.parts;
     for (const pack of [b.wall, b.det, b.glass, b.shop]) if (pack) facades.push(pack.box);
-    loaded.set(k, { walls: lod === 'near' && !ARCH_ON && b.wall ? [b.wall, b.det] : null, towers: lod === 'near' && !ARCH_ON && b.glass || null, waitSources: e.waitSources, ground: e.ground, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
+    loaded.set(k, { walls: parts && b.wall ? [b.wall, b.det] : null, towers: parts && b.glass || null, waitSources: e.waitSources, ground: e.ground, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
     visual.replace(loaded.get(k), prev, CHUNK_SIZE);
     collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells); if (lod === 'near') { lotQ.delete(k); lotQ.set(k, [m.tx, m.tz, b.coll || [], b.roadSegs || []]); if (i) lotFlush(); }
     if (lod === 'near' || prev?.lod === 'near') layWalls(m.tx, m.tz, lod === 'near' && (b.coll || []));
@@ -2815,7 +2821,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const b = await runW(chunkTask(manifest,krMod,m.tx,m.tz,{ key:k, lod, buffer:cp, demBuf:dc,
       extraDemBufs:ex, arch:am?.mask, nbBufs:nb, xw, hd:paint, low:m.kr ? null : lowTiles([dr,...tiles], tSet) },m.kr ? raw : cp), xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
-    if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
+    if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) { dropBuilt(b); return cClr(k, tk); }
     await it.land;
     const ground = groundInputs(dr, tiles);
     // Initial loads have no update loop to retry a late worker. Read the
@@ -2851,7 +2857,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   }
 
   function evictChunk(e) {
-    cancelSign(e.key); if (e.pd) { e.pd = null; pDets = Mx(0, pDets - 1); }
+    cancelSign(e.key); if (e.pd) { if (!e.walls) drop(e.pd); e.pd = null; pDets = Mx(0, pDets - 1); }
     visual.evict(e); loaded.delete(e.key); if (e.lod === 'near') layWalls(e.tx, e.tz);
     collider.setChunk(e.key, null); collider.setRoad(e.key, null); if (ARCH_ON) archSet(e.key, null); inFl.delete(e.key);
   }

@@ -4,6 +4,8 @@
 // Source: the shop list of each Seoul chunk (s_*.json). Houses count with food (0) and services such as hairdressers and estate agents (4),
 // not with retail alone (1): many of those are mail-order sellers registered at home. Factories count with food and retail.
 // Many shop points stand on the street face, just outside: those go to the nearest wall within 2 m, whatever kind of building it belongs to.
+// Along the covered market streets (public/props-ext/market-lanes.js) the ground floors are shops wall to wall: every house, shop building and
+// workshop with a wall on such a street opens there, with a shop point of its own or not (estimate).
 // Writes data/real-shops.json: { "tx,tz": [step, step, ...] }. The running sum of the steps, starting at -1, gives the index of each building.
 // Shop buildings on an open yard have no road close to any wall. A negative entry ~w after such a building names the wall that opens anyway:
 // a long one with free ground before it, on the side of the nearest road. So does the main street side of a building whose other walls open onto alleys only. That these buildings have a shop on that wall is an estimate.
@@ -13,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { inside, retainedLobbies } from './lib/shop-lobbies.mjs';
 import { decodeChunk } from '../src/chunk-decode.js';
+import { LANES, laneDistance } from '../public/props-ext/market-lanes.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), CHUNKS = path.join(ROOT, 'public/chunks'), OUT = path.join(ROOT, 'data/real-shops.json');
 const { chunks, origin, roofParts = {} } = JSON.parse(fs.readFileSync(path.join(CHUNKS, 'manifest.json'), 'utf8')), KINDS = { 1: [0, 4], 2: [0, 4], 3: [0, 1, 4], 4: [0, 4], 6: [0, 1] }, cache = new Map();
@@ -102,6 +105,8 @@ function yardWall({ pts: p, h }, listed, lanes, built) {
   }
   return side < 0 && !open ? best : side;
 }
+// A wall on a market street: its middle is at most 2 m behind the edge of the roof.
+const onMarket = pts => walls(pts).some(([x, z]) => LANES.some(({ w, line }) => laneDistance(x, z, line) < w / 2 + 2));
 
 const table = {};
 let yards = 0;
@@ -146,7 +151,7 @@ for (const [key, c] of Object.entries(chunks)) {
     const { k } = b;
     if (!KINDS[k]) return;
     total[k] = (total[k] || 0) + 1;
-    const listed = holds.has(i) && (!enough[k] || enough[k]({ n: holds.get(i), box: boxes[i], pts: b.pts, roads }));
+    const listed = [2, 3, 6].includes(k) && onMarket(b.pts) || holds.has(i) && (!enough[k] || enough[k]({ n: holds.get(i), box: boxes[i], pts: b.pts, roads }));
     if (!listed && k !== 3 || modelled(key, i, boxes[i])) return;
     const wall = listed || k === 3 ? yardWall(b, listed, lanes, built) : -1;
     if (!listed && wall < 0) return;

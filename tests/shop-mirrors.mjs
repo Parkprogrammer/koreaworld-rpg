@@ -19,23 +19,23 @@ const { shopPeople } = await import('../public/interact/shop-people.js');
 const { openSalon } = await import('../public/interact/salon.js');
 
 // 1. Every plan of the shops with mirrors
-const NAMES = { hair: ['머리방 가', '머리방 나', '머리방 다', '한마음 이발소'], cloth: ['옷가게 가', '옷가게 나', '옷가게 다', '동네 빈티지'], gym: ['동네헬스', '파워짐', '필라테스 봄'] }, rooms = {}, ray = new THREE.Raycaster(); ray.layers.enableAll();
+const NAMES = { hair: ['머리방 가', '머리방 나', '머리방 다', '한마음 이발소'], cloth: ['옷가게 가', '옷가게 나', '옷가게 다', '동네 빈티지'], gym: ['동네헬스', '파워짐', '필라테스 봄'], photo: ['하루네컷', '봄네컷', '셀프사진 나무', '하루사진관'], laundry: ['한마음수선', '바늘수선', '옷수선 나라'] }, rooms = {}, ray = new THREE.Raycaster(); ray.layers.enableAll();
 for (const [kind, names] of Object.entries(NAMES)) for (const name of names) {
-  const room = buildInterior(THREE, kind, name, J.menu[kind], kind, { real: true }), M = room.mirror; rooms[name] = room; assert.ok(M && (M.axis === 0 || M.axis === 2), name + ' has a mirror');
+  const room = buildInterior(THREE, kind, name, J.menu[kind], kind, { real: true }), M = room.mirror, E = Math.sign(M?.at); rooms[name] = room; assert.ok(M && (M.axis === 0 || M.axis === 2), name + ' has a mirror');
   room.group.updateMatrixWorld(true); const half = (M.axis ? room.D : room.W) / 2, meshes = []; let tris = 0, behind = 0;
-  room.group.traverse(o => { if (!o.isMesh || !o.name.startsWith('room-')) return; meshes.push(o); o.material.side = THREE.FrontSide; tris += o.geometry.index.count / 3; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getComponent(i, M.axis) < M.at - .5) behind++; });
-  assert.ok(M.at < 0 && M.at >= -half - 1e-6 && M.at < -half + .2, `${name}: the glass stands at a wall`); assert.ok(behind > 1000, name + ': the room is there a second time'); assert.ok(meshes.length <= 12 && tris < 240000, `${name}: ${meshes.length} draws, ${tris | 0} triangles`);
+  room.group.traverse(o => { if (!o.isMesh || !o.name.startsWith('room-')) return; meshes.push(o); o.material.side = THREE.FrontSide; tris += o.geometry.index.count / 3; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getComponent(i, M.axis) * E > M.at * E + .5) behind++; });
+  assert.ok(Math.abs(M.at) <= half + 1e-6 && Math.abs(M.at) > half - .2, `${name}: the glass stands at a wall`); assert.ok(behind > 1000, name + ': the room is there a second time'); assert.ok(meshes.length <= 12 && tris < 240000, `${name}: ${meshes.length} draws, ${tris | 0} triangles`);
   // looking into the glass shows just what looking back from it shows: finish() leaves out triangles nobody can see there
   const solid = meshes.filter(m => !/glass|glow/.test(m.name)), A = M.axis, U = 2 - A; let same = 0, asked = 0;
   for (let i = 0; i < 4000 && asked < 160; i++) {
-    const r = k => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1, o = new THREE.Vector3().setComponent(A, M.at).setComponent(U, (r(1) - .5) * (A ? room.W : room.D) * .95).setY(.5 + r(2) * 1.4), d = new THREE.Vector3(r(3) - .5, (r(4) - .5) * .8, r(5) - .5); d.setComponent(A, .25 + r(6)); d.normalize();
+    const r = k => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1, o = new THREE.Vector3().setComponent(A, M.at).setComponent(U, (r(1) - .5) * (A ? room.W : room.D) * .95).setY(.5 + r(2) * 1.4), d = new THREE.Vector3(r(3) - .5, (r(4) - .5) * .8, r(5) - .5); d.setComponent(A, -E * (.25 + r(6))); d.normalize();
     const into = d.clone().setComponent(A, -d.getComponent(A)), eye = o.clone().addScaledVector(into, -.004); ray.far = 30; ray.set(eye, into); const near = ray.intersectObjects(solid, false)[0]; if (near && near.distance < .16) continue; // wall or frame, not glass
     ray.set(o.clone().addScaledVector(d, .02), d); const real = ray.intersectObjects(solid, false)[0]; asked++; if (!!real === !!near && (!real || Math.abs(real.distance + .02 - (near.distance - .004)) < .02)) same++;
   }
   assert.ok(asked === 160 && same >= asked * .94, `${name}: the glass shows the room (${same} of ${asked})`); // the barber's panel stands off the wall, a slanting look meets its edge
   // from the chair, or from before the glass, one looks through it
-  const from = kind === 'hair' ? room.seats.filter(s => s[3] > .55).map(([x, z]) => [new THREE.Vector3(x, 1.62, z), new THREE.Vector3(-1, 0, 0)]) : [[new THREE.Vector3(kind === 'gym' ? .4 : 0, 1.72, M.at + .5), new THREE.Vector3(0, 0, -1)]];
-  assert.ok(from.length >= (kind === 'hair' ? 2 : 1), name); for (const [o, d] of from) { ray.set(o, d); ray.far = 30; const hit = ray.intersectObjects(meshes.filter(m => m.name !== 'room-glass'), false)[0]; assert.ok(!hit || hit.point.getComponent(M.axis) < M.at - .4, `${name}: something stands in the mirror at ${hit?.point.toArray().map(v => v.toFixed(2))} (${hit?.object.name})`); }
+  const from = kind === 'hair' ? room.seats.filter(s => s[3] > .55).map(([x, z]) => [new THREE.Vector3(x, 1.62, z), new THREE.Vector3(-1, 0, 0)]) : kind === 'gym' ? [[new THREE.Vector3(.4, 1.72, M.at + .5), new THREE.Vector3(0, 0, -1)]] : [M.holes[0]].map(([a, b, y0, y1]) => [new THREE.Vector3().setComponent(M.axis, M.at - E * .45).setComponent(2 - M.axis, (a + b) / 2).setY((y0 + y1) / 2 + .2), new THREE.Vector3().setComponent(M.axis, E)]);
+  assert.ok(from.length >= (kind === 'hair' ? 2 : 1), name); for (const [o, d] of from) { ray.set(o, d); ray.far = 30; const hit = ray.intersectObjects(meshes.filter(m => m.name !== 'room-glass'), false)[0]; assert.ok(!hit || hit.point.getComponent(M.axis) * E > M.at * E + .4, `${name}: something stands in the mirror at ${hit?.point.toArray().map(v => v.toFixed(2))} (${hit?.object.name})`); }
 }
 
 // Every chair before a mirror can be walked up to

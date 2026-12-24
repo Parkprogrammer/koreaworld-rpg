@@ -136,14 +136,14 @@ const placeUnits = opts => run(placeUnitsSteps(opts));
 // 로컬: 벽면 z=0, +Z 바깥, y=0 = 본체 바닥. 모양은 public/models/wall-ac-unit.glb 세 버전 + 벽 뒤로 접은 방범창 살(public/props/shop-alley-dress.js units), 한 메시라 DC 1
 const createWallUnits = o => {
   // [SIGN-AC] 실제 상호 간판(1~3층 띠, 꼭대기)과 위층 간판, 업종 글씨, 돌출 간판에 걸리는 실외기는 숨김(크기 0). 자리는 props-ext/wall-signs.js가 간판 메시에서 읽음
-  // Entrances of villas (rooftops.js) stand on the wall after the bars: a cage in front of a door is folded away.
+  // Entrances of villas (rooftops.js) stand on the wall after the bars: a cage or an outdoor unit in front of one is folded away.
   const doors = new Map(), cell = (x, z) => Math.floor(x / 4) * 65536 + Math.floor(z / 4), way = () => o.scene.getObjectByName('villa-stair-entry');
-  const entries = () => { doors.clear(); const m = way(), a = m?.instanceMatrix?.array; for (let i = 0; i < (m?.count || 0); i++) { const x = a[i * 16 + 12], z = a[i * 16 + 14], k = cell(x, z); doors.set(k, [...doors.get(k) || [], x, z]); } };
+  const entries = () => { doors.clear(); const m = way(), a = m?.instanceMatrix?.array; for (let i = 0; i < (m?.count || 0); i++) { const x = a[i * 16 + 12], z = a[i * 16 + 14], k = cell(x, z); doors.set(k, [...doors.get(k) || [], x, z, a[i * 16 + 13]]); } };
   const atDoor = it => {
     const c = Math.cos(it.yaw), n = Math.sin(it.yaw);
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) {
       const d = doors.get(cell(it.x + i * 4, it.z + j * 4)) || [];
-      for (let k = 0; k < d.length; k += 2) { const u = d[k] - it.x, v = d[k + 1] - it.z; if (Math.abs(u * c - v * n) < it.s[0] / 2 + 1.5 && Math.abs(u * n + v * c) < 1.6) return true; }
+      for (let k = 0; k < d.length; k += 3) { const u = d[k] - it.x, v = d[k + 1] - it.z; if (it.y < d[k + 2] + 7 && Math.abs(u * c - v * n) < (it.s ? it.s[0] / 2 : .45) + 1.5 && Math.abs(u * n + v * c) < 1.6) return true; }
     }
     return false;
   };
@@ -154,7 +154,7 @@ const createWallUnits = o => {
     const s = it.s, h = hash(it.x * 3.1 + it.y, it.z * 2.7), q = h * 7 % 1;
     // [AC-AGE] 창턱(층고의 0.16부터)을 덜 가리게 0.1m 낮춘다. 크기(소형~중형)와 색(새것, 누렇게 바랜 것, 때 탄 것)은 해시 추정
     M4.makeRotationY(it.yaw).setPosition(it.x, s ? it.y : it.y - .1, it.z);
-    if (hide || s && doors.size && atDoor(it)) M4.scale(V3.setScalar(0));
+    if (hide || doors.size && atDoor(it)) M4.scale(V3.setScalar(0));
     else if (s) M4.scale(V3.set(s[0], s[1], s[2]));
     else M4.scale(V3.set(.92 + .14 * q, .94 + .18 * q, .92 + .14 * q));
     m.setMatrixAt(i, M4);

@@ -216,12 +216,18 @@ export function applyShopRooms({ shop, ui }) {
           vec3 plaster=mix(vec3(.127,.12,.116),vec3(.32,.29,.25),h8);
           vec2 joint=abs(fract(vec2(hit.x,depth)/.6+.5)-.5)*.6;
           float grout=(1.-S(.003,.01+fwM,min(joint.x,joint.y)))*min(1.,.012/fwM);
-          vec3 tiles=plaster*(.46-.22*grout+.19*S(0.,1.,depth));
+          // By day the light comes in from the street: bright on the floor behind the glass, dim at the back.
+          float day=1.-uNight;
+          vec3 tiles=plaster*(.46-.22*grout+.19*S(0.,1.,depth))*(1.+day*(2.4-2.1*S(.1,1.7,depth)));
+          // Door mat inside, ribbed rubber in a flat rim (estimate).
+          vec2 matQ=vec2(.43-abs(hit.x-doorX-.475),.27-abs(depth-.36));
+          float matIn=S(-fwM,fwM,min(matQ.x,matQ.y))*(1.-stair);
+          tiles=mix(tiles,vec3(.030,.031,.033)*(1.+day)*(1.+.55*sin(hit.x*200.)*(1.-S(.006,.016,fwM))*step(.03,min(matQ.x,matQ.y))),matIn);
           float rail=shStrip(depth-.19,.024,fwM);
           vec3 lining=plaster*(.58+.34*S(.08,2.7,hit.y))*(1.-.71*wallBase-.29*rail);
           float strip=shStrip(depth-.88,.065,fwM)*S(.18,.34,min(hit.x,bayW-hit.x));
           vec3 lid=plaster*.69+vec3(1.,.87,.69)*strip*(.19+shOcc);
-          float shade=.66+.34*S(.0,.36,depth);
+          float shade=.66+.34*S(.0,.36,depth)-.24*day*S(.5,2.3,depth);
           vec3 interior=sampleCol*(1.-side-floorHit-ceiling)+side*lining+tiles*floorHit+lid*ceiling;
           sampleCol=mix(sampleCol,interior*shade,nearShop);
         }
@@ -308,9 +314,14 @@ export function applyShopRooms({ shop, ui }) {
         float grazing=S(.09,.85,face);
         // Daylight outside is far stronger than the lamps inside: the street shows more in the glass by day.
         float outside=(.27+.61*grazing+.17*(1.-uNight))*(1.-.54*frost-.39*shFilm);
-        vec3 n=normalize(sN0+sR0*((x-.5)*.014));
+        // Every pane sits a little differently in its silicone bed, so the picture in the glass breaks from pane to pane.
+        float mid=(bayW-1.05)*.5+left*1.05;
+        float pn=door>.5?2.:bayW>=3.65&&px>mid?1.:0.;
+        if(y>mix(2.355,2.09,door))pn+=3.;
+        vec2 lean=vec2(trH(vec2(pn+3.,h1*31.)),trH(vec2(pn+9.,h8*37.)))-.5;
+        vec3 n=normalize(sN0+sR0*((x-.5)*.014+lean.x*.034)+vec3(0.,lean.y*.022,0.));
         shStreet=streetReflection(uBlock,vec3(0.),vShW,n,fadeGlass)*outside;
-        shRoom*=(1.-.48*grazing*fadeGlass)*(1.-.2*(1.-uNight)*fadeGlass);
+        shRoom*=(1.-.48*grazing*fadeGlass)*(1.-.3*(1.-uNight)*fadeGlass);
         pane*=1.-.32*grazing*fadeGlass;
         pane+=vec3(.043,.037,.031)*shFilm;
       }
@@ -432,5 +443,23 @@ export function applyShopRooms({ shop, ui }) {
     totalEmissiveRadiance+=amt*tint*shRoom*(1.16+.74*sLum)*bounce;
   }
   #endif
+  /* shopBounce */
+  // The paving before a lit window throws its light back on the jambs, the stair wall and the next shop: strongest near the
+  // ground, gone after two or three metres. Without it a bright window sits in a black wall. Strength is an estimate (추정).
+  #ifdef USE_MAP
+  if(uNight>.3&&shG<.99){
+  ivec4 bc=t45Cell(vMapUv);
+  float bx=fract(vMapUv.x),by=fract(vMapUv.y)*4.2,bw=clamp(vShN.y*500.,1.2,40.);
+  float bs=uNight>.85?mix(.22,.05,S(.80,.92,uWindowRates.w)):.05;
+  vec3 back=vec3(0.);
+  for(int k=-1;k<2;k++){
+  if(r11Lit(bc.x,bc.y+k,bc.z,2)<.5||t45Sample(bc.x,bc.y+k,29)<=bs)continue;
+  float ct=t45Sample(bc.x,bc.y+k,31),far=k==0?0.:(k>0?1.-bx:bx)*bw;
+  back+=(ct<.38?vec3(1.,.77,.53):ct<.70?vec3(1.,.91,.77):vec3(.88,.94,1.))*exp(-.85*far-.12*far*far);
+  }
+  totalEmissiveRadiance+=back*diffuseColor.rgb*((1.-shG)*S(.3,.88,uNight)*(.10+.62*exp(-.55*by)));
+  }
+  #endif
+  /* /shopBounce */
   `);
 }
