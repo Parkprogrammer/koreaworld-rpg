@@ -101,5 +101,22 @@ export async function run({page, url, capture, side}) {
       await $('#model-room canvas').waitFor({state:'detached'});
     }
   }
+  await page.goto(url+'?lang=ko#peninsula');
+  await $('#kr-types button').last().waitFor();
+  await $('#kr-find').fill('류경호텔');
+  await $('#kr-find').blur();
+  await $('#kr-go').waitFor();
+  await $('#kr-go').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  if (after) {
+    await $('#kr-view-model').click();
+    await ready();
+    assert.match(await $('#model-title').textContent(),/류경호텔/);
+  }
+  await save('map-model');
+  await page.goto(url+'tour.html?lang=ko#landmarks',{waitUntil:'domcontentloaded'});
+  await page.evaluate(()=>document.fonts.ready);
+  await $('#landmarks').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+  await $('landmark-atlas').evaluate(el=>el.shadowRoot.querySelector('img').decode());
+  await save('tour');
   assert.deepEqual(errors,[]);
 }
