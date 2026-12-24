@@ -264,9 +264,13 @@ function addLaunch(parent, choose) {
 // current label only on activation. Panning must never request geometry.
 const mapLink = $('#kr-go');
 if (mapLink && $('#kr-name')) {
-  const model = addLaunch(mapLink.parentElement, () => ({name:$('#kr-name').textContent.trim()}));
-  model.querySelector('span').textContent = '3D';
+  const actions = document.createElement('div');
+  actions.className = 'model-actions';
+  mapLink.closest('.kr-pick').append(actions);
+  actions.append(mapLink);
+  const model = addLaunch(actions, () => ({name:$('#kr-name').textContent.trim()}));
   model.title = t('3D로 보기', 'View in 3D');
+  model.querySelector('span').textContent = model.title;
   model.id = 'kr-view-model';
   model.setAttribute('aria-labelledby','kr-name kr-view-model');
 }

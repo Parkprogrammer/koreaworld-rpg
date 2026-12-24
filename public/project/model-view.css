@@ -1,8 +1,17 @@
 .atlas .figure-credit:has(.model-launch){display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;column-gap:8px;row-gap:4px}
 .model-launch{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 13px;border:1px solid #c0d0ee;border-radius:99px;color:var(--blue);background:#fff;font-size:14px;font-weight:650;line-height:1.2;white-space:nowrap}
-#kr-view-model{padding:5px 10px;vertical-align:middle;gap:5px;margin:4px 0 0 10px}
+.kr-pick:has(#kr-thumb):has(.model-actions){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+.kr-pick:has(.model-actions) #kr-thumb{width:clamp(60px,16vw,72px)}
+.kr-pick:has(.model-actions) #kr-thumb[width="240"]{width:clamp(84px,27vw,132px)}
+.kr-pick .model-actions{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.model-actions:has(#kr-go[hidden]){display:none}
+.kr-pick .model-actions #kr-go{min-height:44px;margin:0}
+#kr-view-model{padding:5px 10px;gap:5px}
 #kr-view-model span{color:inherit}
-#kr-go[hidden]+#kr-view-model{display:none}
+@media(max-width:360px){
+  #kr-view-model span{font-size:0}
+  #kr-view-model span::after{content:'3D';font-size:14px}
+}
 .north figcaption .model-launch{display:flex;margin-top:8px}
 .model-launch .ic,.north figcaption .model-launch .ic{font-size:16px;color:inherit}
 .model-launch:is(:hover,:focus-visible){background:var(--blue);border-color:var(--blue);color:#fff}
