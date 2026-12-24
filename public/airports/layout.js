@@ -108,6 +108,8 @@ function layout([code,name,en,y,lat,lon,span,hero,rows]) {
     const [x,z]=center, k=[[-45,140],[25,22],[250,22]].map(p=>[x+p[0],z+p[1]]);
     area.push(segment(k[0],k[1],44),segment(k[1],k[2],52));
   }
+  // The control tower and its low buildings stand on level ground too.
+  if(code==='ICN') area.push(segment(xz(37.4603,126.4397),xz(37.4617,126.4413),90));
   const xs = [], zs = [];
   for (const s of area) for(const a of [0,s.length]) {
     const [x,z]=point(s,a);
