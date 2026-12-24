@@ -51,7 +51,7 @@ vec2 snY=dFdy(vMapUv);
 float snP=length(snY),snB=texture2D(map,vMapUv-snY*max(1.,.0032*(.5+snA)/max(snP,1e-5))).a,snM=smoothstep(.002,.012,snP);
 float snL=min(1.,3.*snA)*mix(clamp((snB-diffuseColor.a)*2.6,0.,1.),.12*snA+.2*snN*snA,snM)*mix(.35,1.,smoothstep(-.6,.5,vSnUp));
 diffuseColor.a=max(diffuseColor.a,snB*(1.-snM)*min(1.,3.*snA)*(1.-snG));
-snC=mix(max(snL,.8*snA*smoothstep(.2,.9,snD)),max(snC*(.72+.28*snN),.6*snL),snG);
+snC=mix(max(snL,.8*snA*smoothstep(.2,.9,snD)),max(snC*(.46+.3*snN),.6*snL),snG);
 #endif
 diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.45*min(1.,1.5*snA)*(1.-.35*snG)),vec3(.84,.83,.92),snC);}`;
 // 바늘잎나무는 묵은 갈색 잎까지 모두 덩어리로 얹는다

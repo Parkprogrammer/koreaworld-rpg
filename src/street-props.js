@@ -89,12 +89,23 @@ function giSweep() {
   giWait();
 }
 function giWait() { if (GI.size + NB.size && !giTimer) { giTimer = setTimeout(giSweep, GI_REST); giTimer.unref?.(); } }
+// Moves a shared job on until its value is there. A generator that threw is finished for good and only answers undefined, so the
+// entry goes with it: whoever holds it sees the same error, and the next try starts the work again.
+function* share(M, k, e) {
+  while (!e.v) {
+    if (e.err) throw e.err;
+    e.t = performance.now();
+    let r;
+    try { r = e.j.next(); } catch (err) { e.err = err; if (M.get(k) === e) M.delete(k); throw err; }
+    if (r.done) { e.v = r.value; e.j = null; } else yield;
+  }
+  e.t = performance.now();
+}
 export function* groundIndex(G, H, tx, tz) {
   const k = tx + ',' + tz; let e = GI.get(k);
   if (!e || e.H !== H || e.G.length !== G.length || e.G.some((g, i) => g !== G[i])) { GI.delete(k); GI.set(k, e = { G: G.slice(), H, j: groundIndexG(G, H, tx, tz), v: null, t: 0 }); while (GI.size > 24) GI.delete(GI.keys().next().value); }
   giWait();
-  while (!e.v) { e.t = performance.now(); const r = e.j.next(); if (r.done) { e.v = r.value; e.j = null; } else yield; }
-  e.t = performance.now();
+  yield* share(GI, k, e);
   return e.v;
 }
 function* groundIndexG(G, H, tx, tz) {
@@ -291,24 +302,32 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     let r = {};
     // A promise or another layer cannot make progress within this tick.
     // Let the next chunk use the remaining time until the next frame.
-    while (performance.now() < deadline && !(r = job.next()).done) {
-      if (r.value === 'wait') { budget++; break; }
+    try {
+      while (performance.now() < deadline && !(r = job.next()).done) {
+        if (r.value === 'wait') { budget++; break; }
+      }
+    } catch (err) {
+      // Never go on with a job that threw: it would end without a layout on every later frame and hide the first error.
+      if (hit) hit.job = null;
+      throw err;
     }
     if (!r.done) { pending = true; cache.set(k, { sig: hit?.sig, items: hit?.items || null, r: hit?.r, job, jobSig: sig }); return hit?.items || null; }
+    // A layer returns nothing for a tile it cannot lay out yet, such as one whose terrain has not come.
+    // The signature holds that terrain, so the tile is asked again when it arrives.
+    const items = r.value || [];
     let far = Mmax(R_HI, R_LO);
-    for (const it of r.value) if (it.r > far) far = it.r;
-    cache.set(k, { sig, items: r.value, r: far }); fresh = true;
-    return r.value;
+    for (const it of items) if (it.r > far) far = it.r;
+    cache.set(k, { sig, items, r: far }); fresh = true;
+    return items;
   }
   // 실제 재계산하는 청크만 이웃 목록 복사,격자 구축(리뷰 nit 2), 단계마다 yield(시간 분할)
   function* chunkJob(tx, tz, shop, rm, sig) { // rm: 이 청크 ±12m에 닿는 도로 메시 geometry(groundIndex용), 서명과 같은 목록
     if (streamer.korea?.north?.skipProps(mesh.name, tx, tz)) return [];
     const k = `${tx},${tz}`, s = sig.slice(1, 37);
-    let e = NB.get(k), r;
+    let e = NB.get(k);
     if (!same(e?.s, s)) NB.set(k, e = { s, j: near(tx, tz), t: 0 }); // 공용 3×3 입력
     giWait();
-    while (!e.v) { e.t = performance.now(); if ((r = e.j.next()).done) { e.v = r.value; e.j = null; } else yield; }
-    e.t = performance.now();
+    yield* share(NB, k, e);
     const items = yield* compute({ tx, tz, own: roadsOf(tx, tz), coll: collOf(tx, tz), ...e.v, shop, H: heightAt, ter, rm });
     return streamer.korea?.north?.filterProps?.(items) || items; // compute는 모두 생성기(apt-numbers도 생성기로)
   }
@@ -370,7 +389,9 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     if (pending || due) {
       if (!late() && !F.tok) { // 이 프레임 공용 예산을 다 썼으면 다음 프레임에, 차례표가 남의 것이면 양보
         radius = nextRadius;
-        const d = due; due = false; rebuild(p.x, p.z, d); // rebuild가 미룰 때 due를 다시 세울 수 있게 먼저 내림
+        const d = due, was = placed; due = false; // rebuild가 미룰 때 due를 다시 세울 수 있게 먼저 내림
+        // After an error the last layout stays up and the layer asks for another try. It used to rest until the next move.
+        try { rebuild(p.x, p.z, d); } catch (err) { placed = was; due = true; throw err; }
       } else F.tok ||= (F.at = t, api);
     }
     mesh.visible = mesh.count > 0 || !mesh.frustumCulled; // warm 첫 렌더 전엔 보임 유지
