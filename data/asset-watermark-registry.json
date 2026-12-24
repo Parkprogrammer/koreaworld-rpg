@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3024,
-  "layer2Assets": 2919,
+  "totalAssets": 3026,
+  "layer2Assets": 2921,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -74880,6 +74880,64 @@
             0.13239669799804688,
             19.049999237060547,
             0.5250024795532227
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/civic-suwon-district-court.glb",
+      "watermarkId": "models/heroes/civic-suwon-district-court.glb",
+      "sha256": "c102a934c29f32e5032fbf7890610a354c484dbb3b9ddf6cbcd2b5068ef100f9",
+      "bytes": 488788,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1271,
+      "matchedBits": 1270,
+      "matchRate": 0.999213,
+      "zScore": 35.595,
+      "tris": 10935,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0018115786247033386,
+            0.0018115786247033386,
+            0.0018115786247033386
+          ],
+          "t": [
+            -8.700000762939453,
+            38.099998474121094,
+            7.07002067565918
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/incheon-airport-transport-center.glb",
+      "watermarkId": "models/heroes/incheon-airport-transport-center.glb",
+      "sha256": "6447bb725f098003cb2ef5f12cf04c689cc3b886a7384e77451de3168c3f003d",
+      "bytes": 500112,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1285,
+      "matchedBits": 1084,
+      "matchRate": 0.84358,
+      "zScore": 24.6325,
+      "tris": 11517,
+      "quantTransforms": [
+        {
+          "s": [
+            0.008148442030091251,
+            0.008148442030091251,
+            0.008148442030091251
+          ],
+          "t": [
+            0,
+            22.19999921321869,
+            3.644794464111328
           ]
         }
       ]
