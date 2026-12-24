@@ -5,7 +5,7 @@ const { sin, cos, PI, atan2 } = Math, POSES = [['v_sign', '브이'], ['big_heart
 
 export function createPhoto(kit, site, ll) {
   const { G, P, st } = kit, at = { x: 0, z: 0 }, b = ll[2] * PI / 180, f = [sin(b), -cos(b)]; [at.x, at.z] = kit.toXZ(ll[0], ll[1]); let on = null;
-  function step() { if (at.y == null) { const q = kit.place(at.x, at.z, .8); if (q) { Object.assign(at, q); const s = { x: q.x + cos(b) * 1.1 - f[0] * 1.5, z: q.z + sin(b) * 1.1 - f[1] * 1.5 }; s.y = G.surfaceAt(s.x, s.z, q.y + 2, 2.8); at.prop = kit.props.add({ id: 'photo-' + site.id, kind: 'photo', ...s, yaw: atan2(-f[0], -f[1]) + PI, text: ['사진 명소', site.name], back: '#23465f', ink: '#f7f3e8' }); } } }
+  function step() { if (at.y == null) { const q = kit.place(at.x, at.z, .8); if (q) { Object.assign(at, q); const yaw = atan2(-f[0], -f[1]), s = { x: q.x - cos(b) * 1.9 - f[0] * 1.9, z: q.z - sin(b) * 1.9 - f[1] * 1.9 }, dx = q.x - s.x, dz = q.z - s.z; s.y = G.surfaceAt(s.x, s.z, q.y + 2, 2.8); s.mark = [dx * cos(yaw) - dz * sin(yaw), q.y - s.y, dx * sin(yaw) + dz * cos(yaw)]; at.prop = kit.props.add({ id: 'photo-' + site.id, kind: 'photo', ...s, yaw, text: ['사진 명소', site.name], back: '#23465f', ink: '#f7f3e8' }); } } }
   async function begin() {
     if (on) return; const run = on = { pose: 0, t: 0, phase: 'call' }, yaw = atan2(-f[0], -f[1]); G.hands?.react?.('wave', { seconds: 1.4 }); kit.say('📷 지나가는 사람에게 사진을 부탁해요');
     const q = kit.place(P.x - f[0] * 8 + cos(b) * 3, P.z - f[1] * 8 + sin(b) * 3, .4, 8) || { x: P.x - f[0] * 6, y: P.y, z: P.z - f[1] * 6 }, A = await kit.person({ ...q, yaw: atan2(P.x - q.x, P.z - q.z) }); if (on !== run) { if (A) kit.send(A); return; } if (!A) { on = null; kit.say('지금은 부탁할 사람이 없어요'); return; }

@@ -11,7 +11,7 @@ import { createPhoto } from './photo.js';
 import { createTour } from './tour.js';
 
 const MAKE = { surf: createSurf, archery: createArchery, hanbok: createHanbok, sunrise: createSunrise, tour: createTour, photo: createPhoto };
-const CSS = `#visit-bow{position:fixed;inset:0;pointer-events:none;z-index:5}#visit-bow i{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border:2px solid #fffc;border-radius:50%;box-shadow:0 0 3px #000a,inset 0 0 3px #000a}#visit-bow p{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);margin:0;display:flex;gap:10px;white-space:nowrap;font:600 14px/1.3 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000}#visit-count{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:6;font:800 64px/1 system-ui,sans-serif;color:#fff;text-shadow:0 2px 12px #000a;pointer-events:none;opacity:0}
+const CSS = `#visit-bow{position:fixed;inset:0;pointer-events:none;z-index:5}#visit-bow i{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border:2px solid #fffc;border-radius:50%;box-shadow:0 0 3px #000a,inset 0 0 3px #000a}#visit-bow p{position:absolute;left:50%;top:calc(50% + 17vh);transform:translateX(-50%);margin:0;display:flex;gap:10px;white-space:nowrap;font:600 14px/1.3 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000}#visit-count{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:6;font:800 64px/1 system-ui,sans-serif;color:#fff;text-shadow:0 2px 12px #000a;pointer-events:none;opacity:0}
 .visit-print{position:fixed;right:18px;top:88px;z-index:7;margin:0;padding:9px 9px 6px;background:#fbfaf6;border-radius:3px;box-shadow:0 8px 28px #0007;transform:rotate(2.2deg);animation:visit-in .5s cubic-bezier(.2,.9,.3,1.2);cursor:pointer}.visit-print canvas{display:block;width:min(330px,56vw);height:auto}.visit-print figcaption{font:600 14px/1.5 system-ui,sans-serif;color:#28303a;text-align:center;padding-top:4px}@keyframes visit-in{from{opacity:0;transform:translateY(-26px) rotate(-3deg)}}
 .visit-card{position:fixed;left:50%;top:108px;transform:translateX(-50%);z-index:7;padding:10px 14px 12px;background:#f7efdc;border:1px solid #b99b69;border-radius:6px;color:#4a3120;font:600 13px/1.3 system-ui,sans-serif;text-align:center;box-shadow:0 6px 22px #0006;max-width:min(560px,94vw);cursor:pointer}.visit-card b{display:block;margin-bottom:8px;font-size:15px}.visit-card div{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.visit-card i{font-style:normal;width:52px;height:52px;display:grid;place-items:center;border:1.5px dashed #b99b69;border-radius:50%;font-size:10px;line-height:1.15;opacity:.65;overflow:hidden}.visit-card i.on{border:2.5px solid #b23327;color:#b23327;opacity:1;transform:rotate(-8deg)}.visit-card i.new{animation:visit-hit .45s ease-out}@keyframes visit-hit{0%{transform:scale(2.2) rotate(-14deg);opacity:0}60%{transform:scale(.92) rotate(-8deg);opacity:1}}`;
 
@@ -32,7 +32,7 @@ export function createVisit(o) {
   }
   function near(x, z, out) {
     if (!site || !kit.afoot()) return; for (const a of acts) a.near?.(out); if (G.st.seat || !acts.length) return;
-    if (!seen && since > 3 || still > 6) out.push({ kind: 'visit-list', x, z, d: 1, r: 2, low: 1.5, icon: '🧭', label: `여기서 할 일 ${acts.length}가지`, run: open });
+    if (G.st.sink > .02) return; if (!seen && since > 3 && since < 60 || still > 6) out.push({ kind: 'visit-list', x, z, d: 1, r: 2, low: 1.5, icon: '🧭', label: `여기서 할 일 ${acts.length}가지`, run: open });
   }
   let asked = false;
   return {

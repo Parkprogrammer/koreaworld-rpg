@@ -34,7 +34,7 @@ export function createSunrise(kit, site, ll) {
   function stop() { const run = on; if (!run) return; on = null; run.free?.(); for (const A of run.people) { kit.stopAct(A); setTimeout(() => A.d && kit.send(A), 3000 + Math.random() * 6000); } }
   return {
     id: 'sunrise', icon: '🌅', name: '해돋이 기다리기', hint: `오늘 해 뜨는 시각 ${T ? hhmm(T.rise) : ''}`, at, start: begin,
-    step() { if (at.y == null) { const q = spot(); if (q.y != null && !at.on) { at.on = kit.props.add({ id: 'sun-' + site.id, kind: 'board', x: q.x + sin(yaw + 1.9) * 2.6, y: 0, z: q.z + cos(yaw + 1.9) * 2.6, yaw: yaw + PI, text: ['해돋이 자리', `오늘 해 뜸 ${hhmm(T.rise)}`] }); at.on.y = G.surfaceAt(at.on.x, at.on.z, q.y + 2, 2.8); } } },
+    step() { if (at.y == null) { const q = spot(); if (q.y != null && !at.on) { at.on = kit.props.add({ id: 'sun-' + site.id, kind: 'board', x: q.x + sin(yaw + 1.75) * 3.6, y: 0, z: q.z + cos(yaw + 1.75) * 3.6, yaw: yaw + PI, text: ['해돋이 자리', `오늘 해 뜸 ${hhmm(T.rise)}`] }); at.on.y = G.surfaceAt(at.on.x, at.on.z, q.y + 2, 2.8); } } },
     near(out) { if (on) { if (on.up && !on.wish) out.push({ kind: 'visit', x: P.x, z: P.z, d: 0, r: 2, low: -2, icon: '🙏', label: '소원 빌기', run: wish }); return; } const d = kit.away(at); if (at.y != null && d < 7) out.push({ kind: 'visit', x: at.x, z: at.z, d, r: 7, icon: '🌅', label: '해돋이 기다리기', run: begin }); },
     info: () => on && { u: +on.u.toFixed(2), people: on.people.length, up: on.up }, dispose() { stop(); },
   };

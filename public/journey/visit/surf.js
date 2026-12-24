@@ -24,9 +24,9 @@ export function createSurf(kit, site) {
   }
   function draw(c) {
     const cols = line.length, rows = ROW.length; if (!mesh) {
-      const g = new THREE.BufferGeometry(), ix = []; for (let i = 0; i < cols - 1; i++) for (let j = 0; j < rows - 1; j++) { const a = i * rows + j; ix.push(a, a + 1, a + rows, a + 1, a + rows + 1, a + rows); }
+      const g = new THREE.BufferGeometry(), ix = []; for (let i = 0; i < cols - 1; i++) for (let j = 0; j < rows - 1; j++) { const a = i * rows + j; ix.push(a, a + rows, a + 1, a + 1, a + rows, a + rows + 1); }
       g.setIndex(ix); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cols * rows * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(cols * rows * 4), 4));
-      mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: .35, side: THREE.DoubleSide })); mesh.name = 'visit-surf'; mesh.frustumCulled = false; mesh.renderOrder = 2; G.scene.add(mesh);
+      mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: .35, side: THREE.FrontSide })); mesh.name = 'visit-surf'; mesh.frustumCulled = false; mesh.renderOrder = 2; G.scene.add(mesh);
     }
     mesh.visible = c != null; if (c == null) return; const p = mesh.geometry.attributes.position, q = mesh.geometry.attributes.color, grow = min(1, (WAVE.from - c) / 6), die = c < 1.2 ? max(.05, (c + 1.6) / 2.8) : 1, h = wave.h * grow * die, o = mesh.position; o.set(P.x, 0, P.z);
     for (let i = 0; i < cols; i++) { const L = line[i]; for (let j = 0; j < rows; j++) {
@@ -34,7 +34,7 @@ export function createSurf(kit, site) {
       const f = c + L.late - r[0] * (.7 + .5 * (1 - die)), x = L.x - wave.nx * f, z = L.z - wave.nz * f, y = G.heightAt(x, z), ripple = .8 + .2 * sin(i * 1.9 + j * 2.3 + n), foam = r[2] * (j === 2 ? .55 + .45 * min(1, (WAVE.from - c) / 11) : 1);
       p.setXYZ(k, x - o.x, y + .03 + h * r[1] * ripple * L.k, z - o.z); const w = j < 2 ? .45 : j === 2 ? .8 : 1; q.setXYZW(k, .10 + .84 * w, .27 + .69 * w, .33 + .64 * w, min(1, foam * L.k * grow * (.55 + .45 * die) * ripple));
     } }
-    p.needsUpdate = q.needsUpdate = true; mesh.geometry.computeVertexNormals();
+    p.needsUpdate = q.needsUpdate = true; mesh.geometry.computeVertexNormals(); const N = mesh.geometry.attributes.normal; for (let i = 0; i < N.count; i++) { const s = N.getY(i) < 0 ? -1 : 1, X = N.getX(i) * s, Y = N.getY(i) * s + 1.6, Zz = N.getZ(i) * s, l = hypot(X, Y, Zz); N.setXYZ(i, X / l, Y / l, Zz / l); }          // light goes through a wave: no side of it is dark
   }
   function crest() {          // the crest is at the player
     const depth = waist(), air = st.onGround ? 0 : P.y - G.heightAt(P.x, P.z), m = meet(wave.h, depth, air), pan = { rate: .8 + (1 - wave.h) * .4 }; if (m === 'dry') return; kit.cue('splash', .25 + .5 * wave.h, P.x, P.z, pan); hitT = 0;

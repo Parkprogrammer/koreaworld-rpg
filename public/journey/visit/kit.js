@@ -33,14 +33,14 @@ export function createKit({ G, toast, toXZ, reward, saved, save }) {
     /** Keeps the player on the spot until the function answers false. focusY as for a bench */
     hold(f) { const seat = dt => { if (st.mode !== 'walk' || f(dt) === false) { if (st.seat === seat) st.seat = null; return false; } const p = G.getPerson?.(); if (p) { p.position.copy(P); p.position.y -= st.sink || 0; p.rotation.set(0, st.yaw, 0); } return true; }; seat.visit = true; st.seat = seat; return () => { if (st.seat === seat) st.seat = null; }; },
     /** The picture is taken from elsewhere for a while: f(camera, target, dt) moves both */
-    view(f) { if (st.airView) return () => {}; const v = { apply: f }; st.airView = v; return () => { if (st.airView === v) st.airView = null; }; },
+    view(f) { if (st.airView) return () => {}; const v = { apply: f, act: () => false, next() {}, step() {}, dispose() {} }; st.airView = v; return () => { if (st.airView === v) st.airView = null; }; },
     turn(yaw, dt, rate = 6) { st.yaw += atan2(sin(yaw - st.yaw), cos(yaw - st.yaw)) * min(1, dt * rate); },
     async person(p, o = {}) {
       const N = typeof G.npc === 'function' ? G.npc() : G.npc, list = N?.citizens || [], used = new Set([...people].map(a => a.npc?.uuid)); let n = null;
       for (let i = 0; i < 60 && list.length; i++) { const q = list[random() * list.length | 0]; if (+q?.age >= 20 && !used.has(q.uuid) && (!o.ok || o.ok(q))) { n = q; break; } }
       n ||= { uuid: 'visit-' + (random() * 1e6 | 0), age: 24 + random() * 30 | 0, sex: random() < .5 ? '여자' : '남자' };
       const A = { o: new G.THREE.Group(), pose: { gesture: 'none', yaw: 0 }, npc: n, x: p.x, y: p.y, z: p.z, yaw: p.yaw ?? random() * 6, v: 0, to: null, face: null }; A.o.name = 'visit-person'; people.add(A);
-      await loadPerson(A, look => { const arch = pickCitizenArchetype(n); return { profile: look.archAvatar(n, arch, {}), opts: { id: n.uuid, age: +n.age, job: arch.split('-')[1] } }; }, G);
+      await loadPerson(A, look => { let arch; try { arch = pickCitizenArchetype(n); } catch { arch = `kr-${+n.age >= 34 ? 'office' : 'youth'}-${n.sex === '여자' ? 'f' : 'm'}`; } return { profile: look.archAvatar(n, arch, {}), opts: { id: n.uuid, age: +n.age, job: arch.split('-')[1] } }; }, G);
       if (!A.d || A.closed) { kit.leave(A); return null; } A.o.position.set(A.x, A.y, A.z); G.scene.add(A.o); kit.loop(walk); return A;
     },
     act: (A, name, o) => A.d?.acts?.start(name, { side: 'R', ...o }), stopAct: (A, name) => A.d?.acts?.stop(name), bubble, speak: (A, s, t = 3.5) => speak(A, L(s), t),

@@ -66,10 +66,10 @@ export function nextStop(stops, got, x, z) { let b = null, bd = Infinity; for (c
 // ---- hanbok. Pieces are of public/people-packs; prices are an estimate of a hire for the afternoon.
 export const HANBOK = { price: 15000, away: 3200 };
 export const SETS = [
-  { id: 'rose', name: '다홍 치마 노랑 저고리', f: ['#f0cf62', '#c23a4a'], m: ['#e9e2cc', '#7a8fa8', '#2f4a78'], coat: 1 },
-  { id: 'jade', name: '옥색 저고리 남색 치마', f: ['#9fd0c0', '#27406f'], m: ['#cfe0d8', '#5d6b78', '#35675c'] },
-  { id: 'plum', name: '흰 저고리 자주 치마', f: ['#f2ece2', '#7a2f5a'], m: ['#f0ebe0', '#8a7f70', '#5a2f4c'], coat: 1 },
-  { id: 'spring', name: '연분홍 저고리 하늘 치마', f: ['#f0b9c0', '#7fb0d6'], m: ['#f3e2da', '#6f7f8c', '#6f93b8'] },
+  { id: 'rose', name: { f: '다홍 치마 노랑 저고리', m: '남색 두루마기' }, f: ['#f0cf62', '#c23a4a'], m: ['#e9e2cc', '#7a8fa8', '#2f4a78'], coat: 1 },
+  { id: 'jade', name: { f: '옥색 저고리 남색 치마', m: '옥색 저고리 회색 바지' }, f: ['#9fd0c0', '#27406f'], m: ['#cfe0d8', '#5d6b78', '#35675c'] },
+  { id: 'plum', name: { f: '흰 저고리 자주 치마', m: '자주 두루마기' }, f: ['#f2ece2', '#7a2f5a'], m: ['#f0ebe0', '#8a7f70', '#5a2f4c'], coat: 1 },
+  { id: 'spring', name: { f: '연분홍 저고리 하늘 치마', m: '연분홍 저고리 잿빛 바지' }, f: ['#f0b9c0', '#7fb0d6'], m: ['#f3e2da', '#6f7f8c', '#6f93b8'] },
 ];
 /** What is worn: women jeogori and chima, men jeogori and baji, or a coat (durumagi) over a plain top */
 export function hanbokWear(set, sex) { return sex === 'f' ? [['jeogori', set.f[0]], ['chima', set.f[1]]] : set.coat ? [['sweater', '#f1f0ec'], ['baji', set.m[1]], ['durumagi', set.m[2]]] : [['jeogori', set.m[0]], ['baji', set.m[1]]]; }

@@ -5,7 +5,7 @@
 // Today's avatar ignores both.
 import { getStage, air } from './stage.js';
 import { createSolo } from './actor.js';
-import { lookFrom } from './wardrobe.js';
+import { lookFrom, piece } from './wardrobe.js';
 import { gesture } from './gestures.js';
 import { createStroke, STROKE, HOME } from './player-moves.js';
 import './contact-moves.js';
@@ -19,7 +19,7 @@ const PATIENCE = [30000, 8000]; // ms the earlier body may stay: for the first r
 const AIR = 1.6;          // metres above the ground at which nobody shades it any more
 
 export async function createPlayer(host, localSkin) {
-  const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, citizen = '', first = '', tall = 0, rise = 0; const held = new Set(), carried = new Map(), weight = createWeight(16);
+  const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, lent0, citizen = '', first = '', tall = 0, rise = 0; const held = new Set(), carried = new Map(), weight = createWeight(16);
   // gestures that last as long as their reason
   const keep = (name, on, options) => { if (on) { held.add(name); return body.acts.start(name, options); } if (held.delete(name)) body.acts.stop(name); };
   if (globalThis.__koopLib?.assetUrl) void loadStairs(globalThis.__koopLib.assetUrl('data/road-structures.bin'));
@@ -88,7 +88,7 @@ export async function createPlayer(host, localSkin) {
     wear(profile) { want = profile; return dress(profile, !!state0?.seat?.indoors); },
     // speed in m/s over the ground. gait: 0 standing, 1 walking, 2 running
     update(dt, mo, state, { speed, gait, wave, air }) {
-      const lent = state0?.costume?.id; state0 = state; if (want && (!!state.seat?.indoors !== indoors0 || state.costume?.id !== lent)) { indoors0 = !!state.seat?.indoors; dress(want, indoors0).catch(e => console.warn('[people]', e)); }
+      state0 = state; if (want && (!!state.seat?.indoors !== indoors0 || state.costume?.id !== lent0)) { lent0 = state.costume?.id; indoors0 = !!state.seat?.indoors; dress(want, indoors0).catch(e => console.warn('[people]', e)); }
       if (!body) return false; const asked = state.doing || state.seat?.doing || null, job = asked?.pose ? { ...HOME[asked.k], lie: asked.pose === 'lie' } : asked, falling = mo.fallW > .3, sitting = mo.sitW > .02 || !!job?.sit, swim = mo.swW > .1, fly = state.mode === 'fly', busy = !!job?.do && !job.over;
       const climb = state.swimP?.climb, prone = swim && climb == null;
       keep('leap', mo.jumpW > .15 && !falling && !busy, { arg: { v: (mo.vy || 0) / 5, kind: mo.jv, lead: mo.lead } }); keep('fall', falling && !air && !busy); keep('parachute', air);

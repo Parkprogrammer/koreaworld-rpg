@@ -10,7 +10,7 @@ const LIST = {
     o.hand(o.side, { off: mix([-.33, .08 + up * .8, .70], [-.03, .13 + up * .1, .16], k), palm: [-.9, -.2, .1], fingers: [-.45, .1, 1], pole: [1, .05 + .3 * k, -.6 * k], hand: 'pinch', via: 'index' }); o.mood({ frown: .25 * k });
   }, .2],
   wish: [(o, t) => {
-    o.spine(.05); o.head(.20); for (const s of ['L', 'R']) o.hand(s, { off: [-.185, -.13 + .003 * sin(t * 1.6), .33], palm: [-1, 0, 0], fingers: [-.04, 1, .25], pole: [.9, -1, -.1], hand: 'flat', via: 'palm' }); o.mood({ blink: .92, smile: .25 });
+    o.spine(.05); o.head(.20); for (const s of ['L', 'R']) o.hand(s, { off: [-.228, -.13 + .003 * sin(t * 1.6), .33], palm: [-1, 0, 0], fingers: [-.04, 1, .25], pole: [.9, -1, -.1], hand: 'flat', via: 'palm' }); o.mood({ blink: .92, smile: .25 });
   }, .4],
 };
 for (const [name, [run, ease]] of Object.entries(LIST)) GESTURES[name] ||= { name, seconds: 0, run, ease, need: null };

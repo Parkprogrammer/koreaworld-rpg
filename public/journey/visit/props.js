@@ -24,7 +24,7 @@ export function createProps(THREE, scene) {
     // a board on two posts
     board(B) { box(B, -.62, 0, 0, .09, 1.95, .09, DARK); box(B, .62, 0, 0, .09, 1.95, .09, DARK); box(B, 0, .98, .02, 1.32, .72, .05, WOOD); box(B, 0, 1.93, 0, 1.62, .07, .34, DARK, .8); return [[0, 1.34, .052, 1.24, .62]]; },
     // where to stand for the picture: a low board, and a round mark on the ground
-    photo(B) { box(B, 0, 0, 0, .09, 1.15, .09, DARK); box(B, 0, 1.0, .03, .74, .42, .05, 0x23465f); disc(B, 0, .02, 1.5, .42, 0xf2efe6, 0, 32, true); disc(B, 0, .026, 1.5, .34, 0x23465f, 0, 32, true); for (const k of [-1, 1]) box(B, k * .11, .03, 1.5, .1, .006, .27, 0xf2efe6); return [[0, 1.21, .06, .7, .35]]; },
+    photo(B, o) { const [mx, my, mz] = o.mark; box(B, 0, 0, 0, .09, 1.15, .09, DARK); box(B, 0, 1.0, .03, .74, .42, .05, 0x23465f); disc(B, mx, my + .02, mz, .42, 0xf2efe6, 0, 32, true); disc(B, mx, my + .026, mz, .34, 0x23465f, 0, 32, true); for (const k of [-1, 1]) box(B, mx + k * .11, my + .03, mz, .1, .006, .27, 0xf2efe6); return [[0, 1.21, .06, .7, .35]]; },
     // a stamp post: stone foot, wooden desk with the pad and the stamp on its string
     stamp(B) { box(B, 0, 0, 0, .5, .12, .4, STONE); box(B, 0, .12, 0, .26, .78, .22, WOOD, .92); box(B, 0, .9, .02, .56, .05, .44, DARK); box(B, -.13, .95, .06, .2, .025, .16, 0x222222); box(B, -.13, .975, .06, .16, .006, .12, RED); box(B, .14, .95, .06, .08, .035, .08, RED); box(B, .14, .985, .06, .035, .09, .035, 0xc9a36a); box(B, -.25, .95, -.17, .05, .55, .05, DARK); box(B, .25, .95, -.17, .05, .55, .05, DARK); box(B, 0, 1.2, -.17, .62, .32, .035, PALE); box(B, 0, 1.5, -.15, .78, .06, .3, DARK, .75); return [[0, 1.36, -.148, .56, .28]]; },
     // a rail with hanbok: short jackets above long skirts or trousers
