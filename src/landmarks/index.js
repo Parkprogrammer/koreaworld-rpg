@@ -26,7 +26,7 @@ const BUCKETS = ['stone', 'glass', 'metal', 'heritage', 'accent', 'glow', 'dark'
 // The deployment metadata omits coordinates for over a thousand rows.
 const heroes = new Map(SEOUL_HERO_LANDMARKS.map(l => [l.id, l]));
 // Flat boxes a few centimetres in front of an ordinary building, which by now has real windows and night lights. Never loaded.
-const COVERS = /^(lotte-castle-gold|jamsil-sigma-tower|ara-tower|pagoda-tower)$/;
+const COVERS = /^(jamsil-sigma-tower|ara-tower|pagoda-tower)$/;
 export const SEOUL_TOP15_META = LM.meta.map(({ inline, ...m }) => (inline ? m : { ...heroes.get(m.id), ...m }));
 
 // The landmark manager and nearby street layers need the same packed
