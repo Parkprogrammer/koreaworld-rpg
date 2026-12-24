@@ -15,11 +15,11 @@ const sold = new Set(Object.values(CI.menu).filter(Array.isArray).flat().map(r =
 const texts = [];
 for (const [k, K] of Object.entries(J.k)) {
   assert.equal(K.s.length, 3, k); for (const f of ['end', 'e', 'p', 'm']) assert.equal(K[f].length, 3, k + f);
-  for (const c of K.s) assert.equal(c.k === 'meet' || c.k === 'stay', !!(c.w && c.s1 && c.s2), k + ' has words for meeting in person');
+  for (const c of K.s) assert.ok((c.k === 'meet' || c.k === 'stay') && c.w && c.s1 && c.s2, k + ' has the person there');
   texts.push(K.t, K.h0, ...K.end, ...K.e, ...K.p, ...K.m);
   K.s.forEach((c, i) => {
     texts.push(c.t, c.a, c.r, c.h); if (c.w) texts.push(c.s1, c.s2); if (c.am) texts.push(c.am); if (i < 2) texts.push(c.y, c.n);
-    if (c.k === 'act') for (const f of c.fx) assert.ok(sold.has(f), `${k} ${f}`); else if (c.k === 'earn') assert.ok(c.v > 0); else assert.ok(['h', 'l', 'w'].includes(c.to));
+    for (const f of c.fx || []) assert.ok(sold.has(f), `${k} ${f}`); if ('v' in c) assert.ok(c.v > 0); assert.ok(['h', 'l', 'w'].includes(c.to));
   });
 }
 for (const t of [...texts, ...Object.values(A.T), ...Object.values(A.BED), ...A.THANKS.map(x => x[0])]) {

@@ -43,12 +43,18 @@ assert.deepEqual([9.9, 10, 21.9, 22].map(opened), [false, true, true, false]);
 // ---- the shapes ----
 const buf = read('public/rides/magic-island.bin'), cut = buf.indexOf(10) + 1, head = JSON.parse(buf.subarray(0, cut)), { n, i, parts } = head;
 assert.equal(buf.length, cut + n * 16 + i * 2);
-assert.ok(buf.length < 300e3 && gzipSync(buf).length < 120e3 && i / 3 < 8000, `${i / 3} triangles, ${buf.length} bytes`);
+assert.ok(buf.length < 310e3 && gzipSync(buf).length < 120e3 && i / 3 < 8100, `${i / 3} triangles, ${buf.length} bytes`);
 assert.deepEqual(parts.map(p => p.name).sort(), ['bungee', 'bungee-bars', 'chairs', 'disc', 'disc-bars', 'drop', 'drop-bars', 'spin', 'spin-bars', 'swing', 'tent']);
 const by = Object.fromEntries(parts.map(p => [p.name, p])), P = k => [0, 1, 2].map(a => buf.readInt16LE(cut + k * 8 + a * 2) / 100);
 for (let k = 0; k < i; k++) assert.ok(buf.readUInt16LE(cut + n * 16 + k * 2) < n);
 let last = 0; for (const p of [...parts].sort((a, b) => a.verts[0] - b.verts[0])) { assert.equal(p.verts[0], last); last = p.verts[1]; } assert.equal(last, n);
 for (const [kind, count] of [['drop', 20], ['disc', 20], ['bungee', 4], ['chairs', 12], ['spin', 12]]) { const [r, , c] = by[kind].seats; assert.ok(c >= count && 2 * Math.PI * r / c > .55, `${kind} has ${c} seats at ${r} m`); }
+
+// Bulbs that glow after dark: 20 round the tent, and some on the drop tower, the great swing and the turning disc.
+{ const lamps = {}; for (const p of parts) for (let k = p.verts[0]; k < p.verts[1]; k++) if (buf[cut + n * 12 + k * 4 + 3] === 0) lamps[p.name] = (lamps[p.name] || 0) + 1; assert.deepEqual(Object.keys(lamps).sort(), ['disc', 'drop', 'spin', 'tent']); assert.ok(Object.values(lamps).every(v => v >= 60)); }
+// Light on the ground after dark: the lamp posts of the model and its shop windows, all of them on the island.
+assert.ok(head.lamps.length > 40 && head.shops.length > 120 && head.lamps.length + head.shops.length < 260); for (const [x, z, y] of [...head.lamps, ...head.shops]) assert.ok(Math.hypot(x, z) < 160 && y >= .9 && y < 11);
+for (const s of head.shops) assert.ok(Math.abs(Math.hypot(s[3], s[4]) - 1) < .02);
 
 // The swing passes clear of the ground at every angle.
 {
