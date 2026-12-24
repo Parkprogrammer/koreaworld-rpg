@@ -231,6 +231,15 @@ function tileRows(file, sub, pre, rowsOf, xz, keep) {
       if (fs.readFileSync(f, 'utf8') !== s) throw new Error('lm-coll round trip ' + e.id);
       delete e.coll; e.collF = 1; n++;
     }
+    // 짧은 외곽은 가까운 것끼리(약 4 km 칸) 한 파일로 묶고 칸 이름을 collG에 단다. 걸어 오르는 지붕은 처음부터 있어야 해서 그대로 둔다
+    const at = new Map(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'public/data/world-static.json'), 'utf8')).heroLandmarks.map(l => [l.id, l])), areas = {};
+    for (const e of j.meta) {
+      const c = { ...at.get(e.id), ...e };
+      if (!e.coll || e.walkableRoof || e.plat || c.lat == null || !/^[\w-]+$/.test(e.id)) continue;
+      const k = `area_${Math.floor(c.lat * 25)}_${Math.floor(c.lon * 20)}`;
+      (areas[k] ||= {})[e.id] = e.coll; delete e.coll; e.collF = 1; e.collG = k; n++;
+    }
+    for (const k in areas) fs.writeFileSync(path.join(d, k + '.json'), JSON.stringify(areas[k]));
     const js = JSON.stringify(j);
     fs.writeFileSync(p, js);
     console.log(`[pack-chunks-v2] landmarks-meta: ${n} collision outlines split, start gzip ${(before / 1e3).toFixed(0)} KB -> ${(zlib.gzipSync(js).length / 1e3).toFixed(0)} KB`);
