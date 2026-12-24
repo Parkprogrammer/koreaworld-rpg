@@ -52,7 +52,7 @@ export class GameRenderer extends WebGPURenderer {
       return node;
     };
     this.extensions = { has: () => false, get: () => null };
-    this.properties = { get: () => ({}), has: () => false };
+    this.properties = { get: o => this.ahead.get(o) || {}, has: () => false };
     this.state = { bindTexture() {}, pixelStorei() {} };
     this.idleGL = idleGL(options.canvas);
     // Existing tools read the program list. WebGPU pipelines are not exposed.
@@ -130,7 +130,26 @@ export class GameRenderer extends WebGPURenderer {
     if (!builds?.begin(rest[1])) return super._renderObjectDirect(object, ...rest);
     try { super._renderObjectDirect(object, ...rest); } finally { builds.end(rest[0]); }
   }
-  get compile() { return () => new Set(); }
+  // The game changes a material behind a stand-in: it compiles a copy, asks `properties` until the program of the copy is
+  // ready and changes the real one then. The copy is built beside the frame here, once somebody asks for its program.
+  // Whole scenes and samples nobody asks about are left to build-pace.js.
+  ahead = new WeakMap();
+  get compile() { return (object, camera, scene) => { this.standIn(object, camera, scene); return new Set(); }; }
+  standIn(object, camera, scene) {
+    const { material, geometry } = object;
+    if (!this.main || !object.isMesh || object.parent || !material?.isMaterial || !this.sun || this.sun.parent !== scene || this.getRenderTarget()) return;
+    const chain = this.picture?.chain(scene);
+    if (chain && chain.camera !== camera) return; // it would lose the picture of the game its chain
+    let asked = false, ready = false;
+    const start = () => {
+      const culled = object.frustumCulled, drop = () => { object.visible = false; };
+      // A stand-in has no place in the world, and one out of sight would be passed over. One thrown away early must be.
+      object.frustumCulled = false; material.addEventListener('dispose', drop); geometry.addEventListener('dispose', drop);
+      this.compileNext(object, camera, scene);
+      this.compiling.then(() => { ready = true; object.frustumCulled = culled; material.removeEventListener('dispose', drop); geometry.removeEventListener('dispose', drop); });
+    };
+    this.ahead.set(material, { currentProgram: { isReady: () => { if (!asked) { asked = true; start(); } return ready; } } });
+  }
   get targetState() { return [this.getRenderTarget(), this.getActiveCubeFace(), this.getActiveMipmapLevel(), this.getMRT()]; }
   // One compile at a time. Three keeps the state of only one, and two together restore each other's render target.
   compileAsync(object, camera, scene = null) {
