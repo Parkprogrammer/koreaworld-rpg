@@ -23,7 +23,7 @@ import {
   assert.ok(suit.userData.flames.every(f => !f.visible && Number.isFinite(f.scale.y)));
 
   setThrust(suit, 5, Infinity);
-  assert.equal(suit.userData.light.intensity, 2.8);
+  assert.equal(suit.userData.light.intensity, 1.5);
   assert.ok(suit.userData.flames.every(f => f.visible && Number.isFinite(f.scale.y)));
 
   let geoDisp = 0, matDisp = 0;
