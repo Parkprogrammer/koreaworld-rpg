@@ -106,9 +106,9 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const o = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), uv: new Float32Array(n * 2), color: new Float32Array(n * 3).fill(1), joints: new Uint8Array(n * 4), weights: new Uint8Array(n * 4), slot: new Uint16Array(n), point: new Uint16Array(n).fill(65535), index: new Uint32Array(t) };
     if (kind === 'skin') o.lid = new Uint8Array(n * 4); if (kind === 'hair') o.strand = new Float32Array(n * 4); if (kind === 'cloth') o.pat = new Float32Array(n * 5); if (kind === 'prop') { o.finish = new Float32Array(n * 4); o.edge = new Float32Array(n); }
     let v = 0, i = 0;
-    for (const { g, slot } of list) {
+    for (const { g, slot } of list) { // the packs open lid marks as shares of one, the copy keeps them as bytes
       const a = g.attributes, c = a.position.count, put = (to, from, w) => { if (from) to.set(from.array, v * w); };
-      put(o.position, a.position, 3); put(o.normal, a.normal, 3); put(o.color, a.color, 3); put(o.joints, a.skinIndex, 4); put(o.weights, a.skinWeight, 4); put(o.point, a.point, 1); if (o.lid) put(o.lid, a.lid, 4); if (o.strand) put(o.strand, a.strand, 4); if (o.pat) put(o.pat, a.pat, 5); if (o.finish) { put(o.finish, a.finish, 4); put(o.edge, a.edge, 1); }
+      put(o.position, a.position, 3); put(o.normal, a.normal, 3); put(o.color, a.color, 3); put(o.joints, a.skinIndex, 4); put(o.weights, a.skinWeight, 4); put(o.point, a.point, 1); if (o.lid && a.lid) for (let j = 0, x = a.lid.array, k = x instanceof Float32Array ? 255 : 1; j < x.length; j++) o.lid[v * 4 + j] = Math.round(x[j] * k); if (o.strand) put(o.strand, a.strand, 4); if (o.pat) put(o.pat, a.pat, 5); if (o.finish) { put(o.finish, a.finish, 4); put(o.edge, a.edge, 1); }
       const norm = a.uv.normalized ? 1 / (2 ** (a.uv.array.BYTES_PER_ELEMENT * 8) - 1) : 1; for (let k = 0; k < c * 2; k++) o.uv[v * 2 + k] = a.uv.array[k] * norm;
       o.slot.fill(slot, v, v + c); for (let k = 0; k < g.index.length; k++) o.index[i++] = g.index[k] + v; v += c;
     }
@@ -116,10 +116,12 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   }
 
   // ---- fewer triangles. Points keep their place, so expressions, joints and settings still fit.
+  // Only full marks count, and hardly: with the soft edges weighed in, few triangles are left for the mouth and the chin tears.
+  const whole = (mark) => (mark === 255 ? 1 / 255 : 0);
   function simplify(m, index, target, w, lock = null) {
     if (index.length <= target * 3) return index;
     const n = m.position.length / 3, W = 5 + (m.lid ? 2 : 1), at = new Float32Array(n * W);
-    for (let i = 0; i < n; i++) { const o = i * W; at[o] = m.normal[i * 3]; at[o + 1] = m.normal[i * 3 + 1]; at[o + 2] = m.normal[i * 3 + 2]; at[o + 3] = m.uv[i * 2]; at[o + 4] = m.uv[i * 2 + 1]; at[o + 5] = m.color[i * 3]; if (m.lid) { at[o + 5] = m.lid[i * 4 + 3] / 255; at[o + 6] = m.lid[i * 4 + 2] / 255; } }
+    for (let i = 0; i < n; i++) { const o = i * W; at[o] = m.normal[i * 3]; at[o + 1] = m.normal[i * 3 + 1]; at[o + 2] = m.normal[i * 3 + 2]; at[o + 3] = m.uv[i * 2]; at[o + 4] = m.uv[i * 2 + 1]; at[o + 5] = m.color[i * 3]; if (m.lid) { at[o + 5] = whole(m.lid[i * 4 + 3]); at[o + 6] = whole(m.lid[i * 4 + 2]); } }
     return S.simplifyWithAttributes(index, m.position, 3, at, W, [w[0], w[0], w[0], w[1], w[1], w[2], ...(m.lid ? [w[2]] : [])], lock, Math.floor(target) * 3, 1, ['Sparse', ...(w[3] || [])])[0];
   }
   // Clothes. Cut together they share the triangles where they matter most. But a skirt of tiers or of woven pleats has so many points
@@ -144,7 +146,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   // The face gets most of the skin's triangles: that is where people look. First the rest shrinks while the face stands
   // still, then the face, always as one sheet, so no crack opens between the two.
   function skinIndex(m, total, face, w) {
-    const n = m.position.length / 3, head = new Uint8Array(n), rest = new Uint8Array(n); let f = 0; for (let i = 0; i < n; i++) { head[i] = m.lid[i * 4 + 3] > 0 || m.point[i] < 65535 ? 1 : 0; rest[i] = 1 - head[i]; }
+    const n = m.position.length / 3, head = new Uint8Array(n), rest = new Uint8Array(n); let f = 0; for (let i = 0; i < n; i++) { head[i] = whole(m.lid[i * 4 + 3]) || m.point[i] < 65535 ? 1 : 0; rest[i] = 1 - head[i]; }
     for (let i = 0; i < m.index.length; i += 3) f += head[m.index[i]] | head[m.index[i + 1]] | head[m.index[i + 2]];
     return simplify(m, simplify(m, m.index, f + total * (1 - face), w, head), total, w, rest);
   }
@@ -244,7 +246,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
       parts.push([k, ti, ti + m.index.length, m.slot]); for (let i = 0; i < m.index.length; i++) o.index[ti++] = m.index[i] + v; v += c;
     }
     o.index = lighter(o, o.index.slice(0, ti), parts, names.map((n, i) => (/^(Head|Neck)$/.test(n) ? to[i] : -1))); o.solid = ti; delete o.from;
-    return { rig, scale, mesh: o };
+    return { rig, scale, mesh: o, spans: parts.map(p => p.slice(0, 3)) }; // which triangles are skin, cloth, prop, hair and marks (tools/pc/world/passer.mjs)
   }
   // Eyes and brows of the far shape: two bent strips each, a little in front of the face. A face without them looks like a mask.
   function marks(lash, slots) {
