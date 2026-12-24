@@ -866,10 +866,10 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         flush();
       }
       if (runs.length) { r.s = runs; r.so = offsets; }
-    } else if (isNear && c == 6 && !rCode && w >= 4) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 2); // 넓은 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이
+    } else if (isNear && c == 6 && !rCode && w >= 4) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 3); // 넓은 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이
     else { // 길가 보행로는 보도블록 (road-structs besideRoad): 차도를 건너는 곳만 나눠 그대로 둔다
       const e = c > 6 ? pts.some(p => ht(...p, 1)) && w / 50 : isNear || c < 3 ? rCode : 0; // 산책로: det 0 안에 폭(w*.02)을 실어 셰이더가 가장자리를 잔디에 녹임
-      for (const s of isNear && c > 6 && SM?.fw?.(P, ry) || [P]) s.p ? ribbon(s, w, ry, lin(TB[4][6]), 1, 0, 0, 1, 2) : ribbon(s, w, ry, rCol, e);
+      for (const s of isNear && c > 6 && SM?.fw?.(P, ry) || [P]) s.p ? ribbon(s, w, ry, lin(TB[4][6]), 1, 0, 0, 1, 3) : ribbon(s, w, ry, rCol, e);
     }
   }
   // 교량의 실 렌더 높이가 정해진 뒤 방호벽을 만든다. 다른 층은 그대로 두고
