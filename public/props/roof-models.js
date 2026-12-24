@@ -565,22 +565,3 @@ export function sheetRoof(L) {
   return K.done();
 }
 
-/** 비 새는 옥상이나 쌓아 둔 살림을 덮은 방수포: 2.8 x 2.2 m, 가장자리를 헌 타이어로 눌러 둠. 인스턴스 색 = 방수포 색(타이어도 함께 물들지만 거의 검다). 추정 */
-export function tarp(L) {
-  const K = kit(), n = [3, 6, 11][L], m = [2, 5, 9][L], X = 1.4, Z = 1.1, tire = w(.05);
-  const at = (i, j) => {
-    const a = 2 * i / n - 1, b = 2 * j / m - 1, r = Math.max(Math.abs(a + .12), Math.abs(b * 1.05)), q = Math.min(1, Math.max(0, (.68 - r) / .34)), pile = q * q * (3 - 2 * q);
-    const e = 1 + .03 * Math.sin(a * 9 + b * 7), k = .5 + .5 * Math.sin(a * 6.3 + 1.7 * b) * Math.cos(b * 5.1 - a * 2.2);
-    return [a * X * e, .02 + .045 * k * (pile < .1) + pile * (.42 + .2 * k + .12 * a), b * Z * e];
-  };
-  const tone = (i, j) => w(.82 + .24 * noise(i * 7, j * 3)), slope = (i, j) => { // 부드러운 천: 이웃 점으로 잰 법선
-    const a = at(i - .5, j), b = at(i + .5, j), c = at(i, j - .5), d = at(i, j + .5), x = -(b[1] - a[1]) / (b[0] - a[0]), z = -(d[1] - c[1]) / (d[2] - c[2]), l = Math.hypot(x, 1, z); return [x / l, 1 / l, z / l];
-  };
-  const tri = (...q) => { const c = q.map(v => tone(...v)), m = q.map(v => slope(...v)); K.poly(q.map(v => at(...v)), each(v => c[v]), each(v => m[v])); };
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { tri([i, j], [i, j + 1], [i + 1, j + 1]); tri([i, j], [i + 1, j + 1], [i + 1, j]); }
-  for (const [x, z] of [[-1.12, -.86], [1.14, -.8], [1.1, .84], [-1.16, .8], [.1, .92], [-.1, -.95]].slice(0, L ? 6 : 4)) {
-    const k = [6, 8, 14][L];
-    K.lathe(x, z, L ? [[.25, .03], [.27, .1], [.24, .17], [.15, .17], [.14, .05]] : [[.26, .03], [.24, .17], [0, .17]], k, L ? [tire, tire, w(.07), w(.012)] : tire);
-  }
-  return K.done();
-}

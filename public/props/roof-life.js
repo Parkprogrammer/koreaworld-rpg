@@ -16,9 +16,9 @@
 // 옥탑방(t 9)과 강판 지붕(t 10): 위성 사진(망원, 신림)에서 저층 옥상의 절반쯤에 5~10 m 길이 밝은 지붕이 있다. 작은 계단실만 두던 자리의 절반(다세대), 40%(상업)를
 //   긴 변에 붙은 4.2~7.4 × 3~4.4 m 방으로 바꾼다(옥상 넓이의 45% 이하, 자리가 없으면 계단실 그대로). 지붕 색은 흰색과 회색이 많고 초록, 파랑이 섞인다. 워커 옥탑방도 탱크, 안테나가 없으면 강판 지붕을 덮는다
 //   비율, 크기, 색은 위성 사진을 눈으로 본 추정이다. 장독대와 빨래 건조대(t 11)는 다세대 넷 중 하나(추정)
-// 서울 낮은 집 색 강판 지붕(t 13)과 방수포(t 14): 위성 사진(창신, 삼선, 해방촌, 북정)에서 산비탈 낮은 집은 지붕마다 색이 다르다. 옥상을 통째로 덮은 파랑, 초록, 붉은 강판이 많고,
+// 서울 낮은 집 색 강판 지붕(t 13): 위성 사진(창신, 삼선, 해방촌, 북정)에서 산비탈 낮은 집은 지붕마다 색이 다르다. 옥상을 통째로 덮은 파랑, 초록, 붉은 강판이 많고,
 //   한 집 지붕도 때운 토막마다 색이 다르다. 3 ~ 8.8 m k=2 집(워커 부속, 파라펫, 옥상 화분 자리 없음)에서 비탈(둘레 14 m 안 지반 차 3 m 이상)은 넷 중 셋, 평지는 일곱 중 하나.
-//   긴 쪽을 따라 6.5 m 이하 토막으로 덮고 ㄱ자 집은 토막마다 폭이 다르다. 이 집엔 다른 옥상 살림이 없다. 방수포는 헌 타이어로 눌러 두고 남은 평지붕 집에 비탈 22%, 평지 5%. 비율, 색, 크기는 모두 추정. 충돌체 없음
+//   긴 쪽을 따라 6.5 m 이하 토막으로 덮고 ㄱ자 집은 토막마다 폭이 다르다. 이 집엔 다른 옥상 살림이 없다. 비율, 색, 크기는 모두 추정. 충돌체 없음
 // 메시: 소품 종류마다 InstancedMesh 1개, 그리기는 prop-levels가 한 묶음으로, 절차 지오메트리(CC0 자산,문자,로고 없음), MeshLambertMaterial(vertexColors, 안테나만 양면)
 //   충돌체 추가 없음(옥상 보행,착지 판정 불변: 계단실은 통과됨)
 // 지방 저층 주택 색 강판 박공지붕(별도 층 public/props/metal-roofs.js가 이 make를 써서 그림, 서울 청크 밖 kr만): 서울 manifest에 없는 청크(korea-stream 전국 건물)의 k=2 주택 3~7.5m(단층 80%, 2층 50%),
@@ -30,12 +30,12 @@
 // L = { THREE(쓰는 클래스만), createStreetProps, pip, run, ring, edge, mergeParts, warm, rnd, insideWithMargin, lin }
 import { bareAt } from '../lib/tree-season.js';
 import { attachLevels } from '../app-ext/prop-levels.js';
-import { tank, stair, condenser, dish, rail, bed, panelTank, unit, coping, room, lid, yard, parapetRail, sheetRoof, tarp } from './roof-models.js';
+import { tank, stair, condenser, dish, rail, bed, panelTank, unit, coping, room, lid, yard, parapetRail, sheetRoof } from './roof-models.js';
 export function make({ THREE, createStreetProps, pip, run, ring, edge, mergeParts, warm, rnd, insideWithMargin, lin }) {
   const { hypot: Mhypot, atan2: Matan2, floor: Mfloor, abs: Mabs, min: Mmin, max: Mmax, round: Mround } = Math;
 
   // 종류 번호 t = 메시 순서(코드에선 숫자 그대로, 아래 표는 도구,검사용)
-  const T = { TANK: 0, STAIR: 1, AC: 2, DISH: 3, RAIL: 4, BED: 5, PANEL: 6, UNIT: 7, COPING: 8, ROOM: 9, LID: 10, YARD: 11, PRAIL: 12, SHEET: 13, TARP: 14 }; // 6, 7 = 워커가 그린 네모 물탱크, 작은 실외기 상자를 감싸는 모양, 8 = 워커 파라펫 두겁
+  const T = { TANK: 0, STAIR: 1, AC: 2, DISH: 3, RAIL: 4, BED: 5, PANEL: 6, UNIT: 7, COPING: 8, ROOM: 9, LID: 10, YARD: 11, PRAIL: 12, SHEET: 13 }; // 6, 7 = 워커가 그린 네모 물탱크, 작은 실외기 상자를 감싸는 모양, 8 = 워커 파라펫 두겁
   const TANK_COL = [[0.78, 0.79, 0.8], [0.3, 0.48, 0.72], [0.86, 0.83, 0.72], [0.36, 0.56, 0.42]].map(lin); // 스테인리스, 파랑,아이보리,초록 FRP
   const WALL_COL = [[0.83, 0.81, 0.76], [0.7, 0.69, 0.67], [0.8, 0.74, 0.64], [0.67, 0.65, 0.61]].map(lin); // 계단실: 때 탄 흰 페인트, 시멘트 회색, 베이지, 짙은 미장(추정)
   const RAIL_COL = [[0.66, 0.69, 0.71], [0.6, 0.62, 0.63], [0.82, 0.8, 0.74], [0.36, 0.47, 0.4], [0.4, 0.31, 0.27]].map(lin); // 난간 칠: 스테인리스 둘, 아이보리, 짙은 초록, 고동(건물마다 하나, 추정)
@@ -48,7 +48,6 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
   // 낮은 집 강판 지붕: 파랑 셋, 초록 둘, 청록, 붉은 벽돌색 둘, 고동 둘, 회색 둘. 때운 토막: 회색 셋, 바랜 파랑, 초록(추정)
   const SHEET_COL = [[0.33, 0.46, 0.62], [0.4, 0.53, 0.66], [0.29, 0.4, 0.55], [0.32, 0.46, 0.38], [0.4, 0.53, 0.45], [0.37, 0.52, 0.53], [0.56, 0.35, 0.3], [0.5, 0.35, 0.29], [0.4, 0.32, 0.28], [0.35, 0.3, 0.27], [0.58, 0.59, 0.58], [0.47, 0.48, 0.48]].map(lin);
   const PATCH_COL = [[0.68, 0.69, 0.67], [0.56, 0.57, 0.56], [0.5, 0.48, 0.44], [0.48, 0.58, 0.68], [0.46, 0.57, 0.49]].map(lin);
-  const TARP_COL = [[0.27, 0.43, 0.66], [0.34, 0.5, 0.7], [0.27, 0.43, 0.66], [0.32, 0.45, 0.35], [0.42, 0.43, 0.36]].map(lin);
   const METAL = [[0.16, 0.34, 0.62], [0.16, 0.34, 0.62], [0.16, 0.34, 0.62], [0.12, 0.46, 0.5], [0.66, 0.16, 0.12], [0.66, 0.16, 0.12], [0.45, 0.16, 0.13], [0.2, 0.46, 0.26], [0.2, 0.46, 0.26], [0.2, 0.46, 0.26]].map(lin);
 
   // 지방 강판 박공지붕 판정(머리말 규칙): 놓을 지붕 항목 { t: 0, x, y, z, yaw, s, col } 또는 null. s = 부호 있는 넓이 2배(ring), own = 워커 옥상 부속
@@ -282,12 +281,6 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
           const [x, z] = at(0); out.push({ t: 11, x, y: top, z, yaw: Matan2(ix, iz), r: 110 }); break;
         }
       }
-      // 5-3) 방수포: 긴 변과 나란히, 타이어로 누름
-      if (!kr && villa && h <= 12 && hr(613, 617) < (hill ? 0.22 : 0.05)) for (let i = 0, v0 = Mfloor(hr(619, 631) * n); i < n * 2; i++) {
-        const [x, z] = tv((v0 + i) % n, i < n ? 0.5 : 0.2), c = Math.cos(lyaw), si = Math.sin(lyaw);
-        if (!fr(x, z, 1.75) || inR(x, z, 1.4) || ![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, e]) => inside(x + si * a * 1.45 + c * e * 1.15, z + c * a * 1.45 - si * e * 1.15, 0.3))) continue;
-        put(14, x, z, 1.75, { yaw: lyaw + Math.PI / 2, r: 200, col: TARP_COL[Mfloor(hr(641, 643) * 5)] }); break;
-      }
       // 6) 난간: 변마다 안쪽 0.2m, 2m 이하 마디(마디마다 기둥 1개 + 위,중간 가로대), 높이 1.07m. 파라펫 충돌체 있으면 없음,
       //   변 바깥 1m가 다른 건물 안(맞벽)이거나 마디 가운데가 다른 건물 안이면 그 변 생략
       const pR = villa ? (h < 6 ? 0.35 : h < 9 ? 0.5 : 0) : com ? (h <= 25 ? 0.4 : 0) : pub ? 0.3 : 0;
@@ -346,7 +339,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
 
   // 로컬 지오메트리(y = 0 바닥, +Z 앞): 모양은 public/props/roof-models.js. 인스턴스 크기 s로 늘림. L: 2 디테일, 1 일반, 0 멀리
   // 텃밭은 겨울(가로수 잎 없는 철, public/lib/tree-season.js bareAt)에 마른 줄기만 남는다(추정)
-  const SHAPES = [tank, stair, condenser, dish, rail, bed, panelTank, unit, coping, room, lid, yard, parapetRail, sheetRoof, tarp];
+  const SHAPES = [tank, stair, condenser, dish, rail, bed, panelTank, unit, coping, room, lid, yard, parapetRail, sheetRoof];
   function buildRoofGeometry(t, L = 1) {
     const d = SHAPES[t](L, bareAt()), g = new THREE.PlaneGeometry(1, 1), A = g.attributes.position.constructor;
     g.deleteAttribute('uv');

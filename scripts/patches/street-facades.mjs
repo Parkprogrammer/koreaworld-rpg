@@ -469,6 +469,8 @@ function applyCurtainGlass(px,section) {
     vec2 bow=pu-.5;
     paneTilt=bow*(.003+.011*dot(bow,bow))*(.62+variation)*(1.-gLod);
     pane*=mix(vec3(.86,.89,.96),vec3(1.07,1.058,1.03),variation);
+    // The enclosed balconies of apartment blocks: the chunk worker gives them this one tint and rows .2 to .96.
+    bool home=vT45<256.&&vMapUv.y>.19&&vMapUv.y<.97&&abs(bc.r-.78)+abs(bc.g-.85)+abs(bc.b-.92)<.004;
     if(uTrace>1.5){
       float floorTone=pxH(vec2(bay.y,17.));
       float grey=dot(pane,vec3(.25,.6,.15));
@@ -476,7 +478,7 @@ function applyCurtainGlass(px,section) {
       pane=mix(pane,vec3(grey),.26+.16*floorTone);
       pane*=mix(vec3(.86,.93,.97),vec3(1.1,1.045,.94),elevation);
       vec2 strip=min(pu,1.-pu);
-      float gasket=1.-S(.006,.02+gFw.x,strip.x);
+      float gasket=home?0.:1.-S(.006,.02+gFw.x,strip.x);
       float headShadow=S(.82,.99,pu.y);
       float shade=(1.-gLod)*(1.-S(.04,.16,max(gFw.x,gFw.y)));
       pane*=1.-shade*(.29*headShadow+.46*gasket);
@@ -488,10 +490,69 @@ function applyCurtainGlass(px,section) {
     #else
     gReflect=skyGlass(gEye,gN,vPxW,skT,gFr,aa,fl+pu.y);
     #endif
-    gReflect*=(.8+.25*light)*(1.-gLod*mix(.3,1.,uNight));
+    gReflect*=(.8+.25*light)*(1.-gLod*(home?1.:mix(.3,1.,uNight)));
     // Every pane sits a little out of true, so the reflection breaks into facets. Low floors mirror the street, high ones the sky.
     float day=1.-uNight,storey=fl+pu.y;
-    gReflect*=mix(1.,(.72+.56*pxH(bay+vec2(3.7,29.1)))*mix(.72,1.45,S(2.,24.,storey)),day);
+    if(!home)gReflect*=mix(1.,(.72+.56*pxH(bay+vec2(3.7,29.1)))*mix(.72,1.45,S(2.,24.,storey)),day);
+    /* balcony sashes */
+    if(home){
+    // One flat after the other instead of a ribbon of glass: a wide living room sash, a bedroom sash, the louvre of the
+    // outdoor unit and painted wall between them. Neighbours are mirrored around their shared wall, the back of a block has
+    // smaller windows. The bearing of a wall picks flat width and proportions, so the blocks of a complex agree.
+    // Every edge is a box filter over the pixel: far away the bays melt into their mean and do not shimmer.
+    // Widths, shares and colours are estimated (추정). One unit across is a pane of about 1.6 m.
+    // public/props/apt-blocks.js puts the party wall fins on the same lines, so wide comes from whole numbers only.
+    vec2 bearing=floor(abs(gN.xz)*97.+.5);
+    float plan=pxH(bearing+vec2(3.7,8.1)),wide=5.+mod(bearing.x+bearing.y*2.,3.),unit=floor(vMapUv.x/wide);
+    float s=vMapUv.x-unit*wide,w=max(gFw.x,.002),hw=max(gFw.y,.002);
+    if(mod(unit,2.)>.5)s=wide-s;
+    bool back=gN.z<-.3;
+    // living room from a.x to a.y, bedroom from a.z to a.w, louvre from b.x to b.y
+    vec4 a=back?wide*vec4(.10,.34,.56,.78):vec4(.17,wide*(.50+.06*fract(plan*7.)),0.,wide-.82);
+    if(!back)a.z=a.y+.24;
+    vec2 b=back?vec2(wide-.62,wide-.26):vec2(wide-.72,wide-.22);
+    vec4 at=clamp((s-a)/w+.5,0.,1.);
+    vec2 lv=clamp((s-b)/w+.5,0.,1.);
+    float living=at.x-at.y,bed=at.z-at.w,slats=lv.x-lv.y;
+    float room=s>.5*(a.y+a.z)?1.:0.;
+    // The height of the floor in metres names the flat. It is the same all over one strip.
+    float rise=clamp(dot(vx,yx)/max(dot(vx,vx),1e-12),1.2,2.6),row=floor((vPxW.y-(vMapUv.y-.2)*rise)/1.5+.37);
+    float own=pxH(vec2(unit*3.+11.,mod(row,512.)*7.+plan*50.)),two=pxH(vec2(unit*5.+room*2.+29.,mod(row,512.)*3.+plan*70.));
+    float lod=S(.10,.42,w);
+    // Sash frames: white or silver aluminium, some bronze. A leaf is about 0.9 m wide.
+    float from=room>.5?a.z:a.x,span=room>.5?a.w-a.z:a.y-a.x,leaves=max(2.,floor(span/.58+.5));
+    float leaf=span/leaves,d=abs(fract((s-from)/leaf+.5)-.5)*leaf;
+    float post=clamp((.026-d)/w+.5,0.,1.)*min(1.,.052/w);
+    vec2 e=vec2(.2+.045,.96-.035),ry=clamp((vMapUv.y-e)/hw+.5,0.,1.);
+    float glass=(living+bed)*(ry.x-ry.y),sash=(living+bed)*(1.-(1.-post)*(ry.x-ry.y));
+    glass*=1.-post;
+    vec3 metal=own<.56?vec3(.63,.635,.62):own<.80?vec3(.34,.35,.355):vec3(.085,.062,.048);
+    metal=mix(metal,vec3(.45,.45,.44),lod);
+    float up=clamp((vMapUv.y-.2)/.76,0.,1.),in1=(s-from)/span;
+    // Behind the glass: sheer curtains, a blind let down part of the way, one curtain drawn, or nothing.
+    float end=.15+.6*fract(two*13.7),soft=hw*1.3+.01;
+    float veil=two<.17?1.:two<.40?S(end-soft,end+soft,up):two<.58?1.-S(end-w/span,end+w/span+.01,fract(own*9.)<.5?in1:1.-in1):0.;
+    vec3 cloth=fract(two*31.)<.6?vec3(.36,.355,.335):fract(two*31.)<.85?vec3(.27,.245,.205):vec3(.16,.19,.205);
+    cloth*=(two>=.17&&two<.40?1.:.92+.10*sin(s*42.)*(1.-S(.02,.07,w)))*(.80+.25*up);
+    veil=mix(veil,.36,lod);
+    cloth=mix(cloth,vec3(.30,.293,.27),lod);
+    vec3 look=pane*mix(vec3(.88,1.02,1.),vec3(1.05,1.,.94),own)*(.72+.42*fract(own*17.));
+    look=mix(look,cloth*(1.-.62*uNight),veil*.62*(1.-.55*gFr));
+    // The slab above and the wall beside shade what lies behind them.
+    float hood=1.-.38*S(.70,.96,vMapUv.y);
+    look*=hood;
+    float line=abs(fract((vMapUv.y-.2)*19.)-.5)*2.;
+    vec3 fins=vec3(.47,.47,.455)*mix(.56,mix(.30,.86,S(.25,.6,line)),1.-S(.012,.04,hw));
+    vec3 wall=vec3(.70,.69,.665)*(.95+.08*pxH(vec2(row,unit)))*(1.-.16*S(.72,.96,vMapUv.y));
+    float solid=clamp(1.-glass-sash-slats,0.,1.);
+    diffuseColor.rgb=wall*solid+look*glass+metal*(1.-.25*S(.7,.96,vMapUv.y))*sash+fins*hood*slats;
+    gPm=glass*(1.-.72*veil)*gWm;
+    gReflect*=glass*(1.-.30*veil)*hood;
+    gSr=mix(.46,.88,clamp(solid+.5*slats,0.,1.));
+    gSm=.05;
+    paneTilt*=glass;
+    }else
+    /* /balcony sashes */
     if(gs==1){
       vec3 pitch=max(gFw.xyy,vec3(.002));
       vec3 width=vec3(.09,.022,.022);
@@ -521,7 +582,7 @@ function applyCurtainGlass(px,section) {
     /* office skins */
     // Each tower has its own skin by day: glass tint, opaque panels in front of the floor slabs, and piers every second or third bay.
     // Shares and colours are estimated. The panels end at the painted rail, so the bars of tower-fins.js close them.
-    if(vT45>=256.&&day>.01&&fl>0.){
+    if(!home&&vT45>=256.&&day>.01&&fl>0.){
     int id=t45Cell(vMapUv).x;
     float skin=t45Sample(id,-31,-31),dye=t45Sample(id,-37,-31),beat=t45Sample(id,-41,-31);
     if(gs!=1&&gs!=2){
@@ -551,7 +612,7 @@ function applyCurtainGlass(px,section) {
     /* /office skins */
     // Brushed metal cap, gasket and contact shade on the existing grid.
     // Work from the bay rather than a new world grid to avoid double frames.
-    float closeUp=1.-S(.022,.093,max(gFw.x,gFw.y));
+    float closeUp=home?0.:1.-S(.022,.093,max(gFw.x,gFw.y));
     if(closeUp>.001){
       if(uTrace>1.5){
         // Narrow deposits collect under the top seal and above the sill.
