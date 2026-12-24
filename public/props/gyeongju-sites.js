@@ -143,7 +143,8 @@ export function buildPond(H, data = POND) {
       if (small) { const c = [V.reduce((s, v) => s + v.x, 0) / n, 56.7, V.reduce((s, v) => s + v.z, 0) / n], a = at(0, wide, ye[0]), e = at(1, wide, ye[1]); b.tri([a, e, c], [0, 1, 0], C.turf, 3, .02, [[a[0], a[2]], [e[0], e[2]], [c[0], c[2]]]); } // too small for the 10 m ground
       if (ri) { for (let k = 0; k < 2; k++) if (hash(i, k + 20) > .55) { const t = hash(i, k + 30), s = .25 + .45 * hash(i, k + 40), c = at(t, .4 + hash(i, k + 50), yp); rock(b, c[0], yp - .15, c[2], s, i * 3 + k); } continue; }
       if (hash(i, 77) > .8) { const s = .25 + .4 * hash(i, 78), c = at(hash(i, 79), 1.1, yp); rock(b, c[0], yp - .2, c[2], s, i + 500); }
-      const f = wide - .15, fp = at(0, f, ye[0]), fq = at(1, f, ye[1]); b.stem([fp[0], fp[1] - .3, fp[2]], [fp[0], fp[1] + .75, fp[2]], .05, .045, C.wood, 5, .3); b.stem([fp[0], fp[1] + .68, fp[2]], [fq[0], fq[1] + .68, fq[2]], .02, .02, C.rope, 3, .3);
+      const f = wide - .15, fp = at(0, f, ye[0]), fq = at(1, f, ye[1]), fold = (fq[0] - fp[0]) * (q.x - p.x) + (fq[2] - fp[2]) * (q.z - p.z) < .35 * L * L; // inside a sharp corner the offset line doubles back
+      if (!fold) b.stem([fp[0], fp[1] - .3, fp[2]], [fp[0], fp[1] + .75, fp[2]], .05, .045, C.wood, 5, .3); if (!fold) b.stem([fp[0], fp[1] + .68, fp[2]], [fq[0], fq[1] + .68, fq[2]], .02, .02, C.rope, 3, .3);
       solids.push(solid([at(0, 0, 0), at(1, 0, 0), at(1, f, 0), at(0, f, 0)].flatMap(v => [v[0] + ox, v[2] + oz]), max(yp, yq, ...ye) + .7));
     }
   });
