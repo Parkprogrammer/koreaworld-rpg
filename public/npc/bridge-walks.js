@@ -47,14 +47,14 @@ export async function load(url) { const r = await fetch(url); if (!r.ok) throw E
 
 // Adds the ways of a tile to its chains. At the foot of every stair in the tile the pavement opens, so that people come by there; where it lies
 // farther off, a path over open ground joins the two. A way whose other foot lies in the next tile gets its path from that tile.
-// chs: chains of the tile. walk(x, z): height of the pavement or below -1e8. ground(x, z): height of the terrain. free(x, z, y): true where somebody can walk, false, or the free place [x, z] just beside.
-export function addBridges(chs, list, tx, tz, size, walk, ground, free = () => true) {
+// It hands the slice back before every stair, as the search takes a few tenths of a ms. chs: chains of the tile. walk(x, z): height of the pavement or below -1e8. ground(x, z): height of the terrain. free(x, z, y): true where somebody can walk, false, or the free place [x, z] just beside.
+export function* addBridges(chs, list, tx, tz, size, walk, ground, free = () => true) {
   const inTile = (x, z, r) => x > tx * size - r && x < (tx + 1) * size + r && z > tz * size - r && z < (tz + 1) * size + r;
   const lies = p => abs(p[2] - ground(p[0], p[1])) < LEVEL, plain = chs.filter(c => !c.wy && !c.trail), feet = [];
   for (const w of list) {
     const a = w.P[0], b = w.P.at(-1); if (!inTile(a[0], a[1], 250) && !inTile(b[0], b[1], 250) || !lies(a) || !lies(b)) continue;
     let zn = 'residential';
-    for (const [f, up] of [[a, w.P[1]], [b, w.P.at(-2)]]) if (inTile(f[0], f[1], 0) && !feet.some(q => far(q, f) < .5)) { feet.push(f); const c = join(chs, plain, f, up, walk, ground, free); if (c) { zn = c.zn; if (c.path) add(c.path, zn, 1); } }
+    for (const [f, up] of [[a, w.P[1]], [b, w.P.at(-2)]]) if (inTile(f[0], f[1], 0) && !feet.some(q => far(q, f) < .5)) { feet.push(f); yield; const c = join(chs, plain, f, up, walk, ground, free); if (c) { zn = c.zn; if (c.path) add(c.path, zn, 1); } }
     const m = w.P[w.P.length >> 1]; if (floor(m[0] / size) === tx && floor(m[1] / size) === tz) add(w.P, zn, max(.2, w.w / 2 - SIDE));
   }
   function add(P, zn, half) {

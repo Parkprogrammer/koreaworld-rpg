@@ -15,7 +15,7 @@ assert.ok(steep.filter(s => s > 1).length === 0, 'no way goes up like a ladder')
 const pavement = z => ({ tx: 0, tz: 0, p: [100, z, 130, z, 160, z], u: [0, 30, 60], l: 60, x: 130, z, c: 1, w: 3, v: .5, zn: 'office', y0: 0, y1: 0, n0: [], n1: [] });
 const item = (t, w, P) => ({ t, w, P }), bridge = [item(0, 3, [[130, 100, 5], [130, 130, 5]]), item(1, 2, [[130, 100, 5], [121, 100, 0]]), item(1, 2, [[139, 130, 0], [130, 130, 5]])];
 const [way] = ways(bridge); assert.equal(ways(bridge).length, 1); assert.equal(way.P[0][2], 0); assert.equal(way.P.at(-1)[2], 0); assert.equal(Math.max(...way.P.map(p => p[2])), 5);
-const flat = () => 0, build = (chs, ground = flat, free) => { addBridges(chs, ways(bridge), 0, 0, 500, flat, ground, free); return chs; };
+const flat = () => 0, build = (chs, ground = flat, free) => { for (const _ of addBridges(chs, ways(bridge), 0, 0, 500, flat, ground, free)); return chs; };
 const ends = c => [[c.p[0], c.p[1]], [c.p.at(-2), c.p.at(-1)]], link = chs => { for (const a of chs) for (const b of chs) if (a !== b) for (const i of [0, 1]) for (const j of [0, 1]) if (hypot(ends(a)[i][0] - ends(b)[j][0], ends(a)[i][1] - ends(b)[j][1]) < 3) (i ? a.n1 : a.n0).push([b, j, false]); return chs; };
 {
   const chs = link(build([pavement(98), pavement(132)])), over = chs.filter(c => c.bridge && c.l > 20), side = chs.filter(c => !c.bridge); assert.equal(over.length, 1); assert.equal(side.length, 4, 'the pavement opens at both feet');

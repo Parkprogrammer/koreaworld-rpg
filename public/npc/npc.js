@@ -675,7 +675,7 @@ export function createNpcManager(
     }
     if (reg) return { tx, tz, pk, chs, bars: null };
     const chs2 = yield* trimAlleys(chs,coll,heightAt,coverAt,bldgs,BG), bars = yield* paintedCrossings(pk);
-    cutAtZebras(chs2, bars); if (overBridges) { yield; bridgeM.addBridges(chs2, overBridges, tx, tz, CS, swA, heightAt, overGround); } // stairs and decks of footbridges (bridge-walks.js)
+    cutAtZebras(chs2, bars); if (overBridges) { yield; yield* bridgeM.addBridges(chs2, overBridges, tx, tz, CS, swA, heightAt, overGround); } // stairs and decks of footbridges (bridge-walks.js)
     return { tx, tz, pk, chs: chs2, bars, fw };
   }
 
