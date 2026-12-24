@@ -2,7 +2,7 @@
 // 원본은 data/bus/routes/<지역>/<시군>.json, 굽기는 scripts/bake-bus.mjs, 적는 법은 data/bus/README.md
 // 타일: { s: [[x, z, tx, tz, 이름], ...] (0.1 m, 방향 0.001, 모르면 0),
 //         r: [[노선 id, 번호, 종류, 기점, 종점, 돌아가는 차례, 추정, 평일, 토, 일, 조각], ...] }
-//   하루: [첫차 분, 막차 분, 횟수] 또는 [분, 분, 분, 분, ...](4개 이상, 실제 출발 시각), 횟수 0은 운행 없음, 0은 자료 없음(평일과 같게 봄)
+//   하루: [첫차 분, 막차 분, 횟수] 또는 [분, 분, 분, 분, ...](4개 이상, 실제 출발 시각. 하루 세 번이면 끝에 -1을 붙인다), 횟수 0은 운행 없음, 0은 자료 없음(평일과 같게 봄)
 //   조각: [[첫 정류장의 노선 안 차례, 기점부터 거리(10 m), 정류장 번호...], ...]
 //
 // Real bus routes near the player, streamed as 8 km tiles and joined by route id.
@@ -12,7 +12,7 @@ export const EST = { stops: 1, runs: 2, hours: 4 };
 /** 그날의 출발 시각(분). 횟수만 있으면 첫차와 막차 사이를 고르게 나눈다 */
 export function departures(d) {
   if (!d) return [];
-  if (d.length !== 3) return d;
+  if (d.length !== 3) return d.at(-1) < 0 ? d.slice(0, -1) : d;
   const [a, b, n] = d;
   if (!(n > 0)) return [];
   return n === 1 ? [a] : Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));

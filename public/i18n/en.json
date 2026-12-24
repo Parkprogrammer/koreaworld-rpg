@@ -18323,6 +18323,7 @@
   "{no}번 {m}분": "{no} in {m} min",
   "{no}번 {h}시간 {m}분": "{no} in {h} h {m} min",
   "다음 버스까지 건너뛰기": "Skip to the next bus",
+  "🚏 이 버스는 여기까지만 가요. 앞쪽 길이 아직 이어져 있지 않아요": "🚏 This bus ends here. The road ahead is not connected yet",
   "🚏 종점이에요. 모두 내려 주세요": "🚏 Last stop. Everyone off, please",
   "⏩ {no}번 버스가 올 시간으로 건너뛰었어요": "⏩ Skipped ahead to when bus {no} is due",
   "🔔 하차벨을 눌렀어요. 다음 정류장에서 문이 열려요": "🔔 You rang the stop bell. The doors open at the next stop",

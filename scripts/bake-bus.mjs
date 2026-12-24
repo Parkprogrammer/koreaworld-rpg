@@ -12,7 +12,7 @@ import { EST, KINDS, TILE } from '../public/traffic-ext/bus-net.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), SRC = path.join(ROOT, 'data/bus/routes'), OUT = path.join(ROOT, 'public/bus');
 const args = process.argv.slice(2), CHECK = args.includes('--check'), ids = args.filter(a => !a.startsWith('--'));
-const day = d => !d ? 0 : typeof d[2] === 'number' ? [minutes(d[0]), minutes(d[1]), d[2]] : d.length > 3 ? d.map(minutes) : [minutes(d[0]), minutes(d.at(-1)), d.length];
+const day = d => !d ? 0 : typeof d[2] === 'number' ? [minutes(d[0]), minutes(d[1]), d[2]] : d.length > 3 ? d.map(minutes) : d.length === 3 ? [...d.map(minutes), -1] : [minutes(d[0]), minutes(d.at(-1)), d.length];
 let bad = 0;
 export function bakeRegion(region) {
   const T = new Map(), dir = path.join(SRC, region);

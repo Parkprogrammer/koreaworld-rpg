@@ -276,12 +276,12 @@ export function busPath(a, b, heap, rejoin = false) {
 // Vehicles without an exact match use the usual 5 m, same-heading
 // projection onto rebuilt regional roads. Search neighbouring cells
 // only. Match first, then update progress once, without a tuple per
-// segment on each vehicle's search.
-export function remapRoad(graph, start, a) {
+// segment on each vehicle's search. any: a bus on its real route finds its way back from any road (bus-service.js back)
+export function remapRoad(graph, start, a, any) {
   // A wide outer lane can fall outside the search radius or project onto
   // a parallel road. Reuse the exact directed path and its arc length first.
   const same = a.edge?.dead && sameRoad(a.edge, graph, start);
-  if (same && (!a.isBus || same.b)) {
+  if (same && (!a.isBus || same.b || any)) {
     // Stacked roads can share a plan view. Check the height profile too.
     const ys = a.edge.ys, next = same.ys;
     if (ys === next || ys && next && ys.length === next.length && ys.every((y,i) => y === next[i])) return same;
@@ -306,7 +306,7 @@ export function remapRoad(graph, start, a) {
       dist = d2; best = edge; at = edge.cumLen[j >> 1] + t * Msqrt(l2);
     }
   });
-  if (!best || a.isBus && !best.b) return;
+  if (!best || a.isBus && !best.b && !any) return;
   m[0] = at;
   return best;
 }

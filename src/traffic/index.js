@@ -939,7 +939,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // the end of its dead edge, where chooseNextEdge hops to the nearest new edge, and is replaced once out of view.
     for (const a of agents) {
       if (!a.active || !a.edge?.dead) continue;
-      const be = RX.remapRoad(graph, E1, a);
+      const be = RX.remapRoad(graph, E1, a, BS?.on);
       dropHail(a); a.nf = a.nx = a.n2 = a.n2e = a.rc = null; a.turn = 0;
       if (be) {
         // Keep the lane through streaming, clamping to the rebuilt road.
@@ -1715,6 +1715,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.ns && NS) { const nx = NS.next(ag, cur, (nodes[cur.v]?.[3] || []).map(id => edges[id])); if (nx && (!ok || ok(nx))) return nx; }
     // [BLDG-B] regional bus: next edge of its estimated route (planRegionalBuses e.nbs), so it calls at the route's stops in order
     if (ag.hw && !ag.ic && cur.hn && !cur.hn.dead && (!ok || ok(cur.hn))) return cur.hn;
+    // 회전 차로에 못 들어가 노선을 벗어난 실제 노선 버스는 다음 정류장으로 돌아간다
+    if (ag.isBus && BS?.on) { const nx = BS.back(ag, cur); if (nx && (!ok || ok(nx))) return nx; }
     // the ridden bus on the route it boarded (kept through a re-plan, see regionalBuses), back on the planned routes once one with its label covers cur
     if (ag.isBus && ag.kro && ag === ridingAgent) {
       const k = BS?.on ? BS.find(ag, cur) : krSame(cur, ag);
