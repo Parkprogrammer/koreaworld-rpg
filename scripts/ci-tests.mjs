@@ -74,7 +74,7 @@ const seconds = {
 // The pipeline test runs once for each backend and part, about 95 s each on a runner. Each run is a unit of its own,
 // named by the file and its options, so that the runs are shared between the runners like any other test.
 const pipelineParts = ['high', 'still', 'top', 'first', 'cold'].flatMap(part => ['webgpu', 'webgl2'].map(mode => `webgpu-pipeline.mjs --${mode} --${part}`));
-const hookParts = ['target', 'gl'].map(mode => `webgpu-hooks.mjs --${mode}`); // one after the other took over nine minutes on a busy runner
+const hookParts = ['usual', 'thin'].flatMap(part => ['target', 'gl'].map(mode => `webgpu-hooks.mjs --${mode} --${part}`)); // together they took over nine minutes on a busy runner
 const units = names => [...names].flatMap(n => n === 'webgpu-pipeline.mjs' ? pipelineParts : n === 'webgpu-hooks.mjs' ? hookParts : [n]);
 const cost = name => name.includes(' ') ? 95 : seconds[name.replace(/\.mjs$/, '')] ?? 1;
 
