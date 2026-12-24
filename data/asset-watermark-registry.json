@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3112,
-  "layer2Assets": 3007,
+  "totalAssets": 3113,
+  "layer2Assets": 3008,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -17417,6 +17417,35 @@
             0.001,
             0.001,
             0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/d-tower-gwanghwamun.glb",
+      "watermarkId": "models/heroes/d-tower-gwanghwamun.glb",
+      "sha256": "b7eaf35b559c19087475eabf011be39ec3eb49eea614ea42ae45a5f326bc2dab",
+      "bytes": 654880,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2434,
+      "matchedBits": 2434,
+      "matchRate": 1,
+      "zScore": 49.3356,
+      "tris": 12823,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0035714285714285713,
+            0.0035714285714285713,
+            0.0035714285714285713
           ],
           "t": [
             0,

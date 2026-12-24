@@ -5,7 +5,8 @@ import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { heightAt } from './bake-props.mjs';
 import { installSlab, hideParcels, rebuildParcels, pruneSigns } from './lib/slab-site.mjs';
-import { dtower, kteast } from './lib/cheongjin-towers.mjs';
+import { kteast } from './lib/cheongjin-towers.mjs';
+import { dTower } from './lib/d-tower.mjs';
 
 const report=(name,{buffer,tris,low})=>console.log(name,{tris,low,bytes:buffer.length,gzip:gzipSync(buffer).length});
 const about=(x,z)=>([a,b])=>[+(a-x).toFixed(2),+(b-z).toFixed(2)];
@@ -32,19 +33,19 @@ for(const tile of Object.keys(plan.houses))pruneSigns(tile);
   const site={
     id:'d-tower-gwanghwamun',name:'D타워',english:'D Tower',gu:'종로구',x,z,h:+(base+105.5).toFixed(2),r:75,ground:base,
     five:[[63,-552],[102.2,-552],[102.2,-446],[64,-446]].map(at), three:[[66,-446],[100.4,-446],[101.4,-441],[94.4,-434],[66,-434]].map(at),
-    // Mapped parts: two slabs of 24 floors. Block order from photographs.
+    // Mapped parts: two slabs of 24 floors. Block order, heights and glass storeys from photographs.
     towers:[
-      {plan:box(65.5,-494.6,98.2,-448),order:[['dark',30,0,0],['tan',30,.6,-.6],['glass',29.5,-.3,.3]]},
-      {plan:box(64.6,-550,97.6,-503.2),order:[['tan',34,.4,.4],['dark',30,-.5,0],['glass',25.5,.3,.3]]},
+      {plan:box(65.5,-494.6,98.2,-448),order:[['dark',27,0,0],['tan',27,.6,-.6],['glass',29.7,-.3,.3,5]]},
+      {plan:box(64.6,-550,97.6,-503.2),order:[['tan',30.5,.4,.4],['dark',27,-.5,0],['glass',26.2,.3,.3,4]]},
     ],
     pins:[{x,z,h:105,name:'D타워',english:'D Tower'}], oldLabel:'D타워',
   };
-  const {asset,coll}=await dtower(site);
+  const {asset,coll}=await dTower(site);
   report(site.name,asset);
   installSlab(site,asset,coll,[
-    [0,-3,0,39,base+19,106,0,0x7c6a60],[2,-3,55,34,base+13.4,20,0,0x8a6654],
-    ...site.towers.map(({plan:[a,b,c,d]},i)=>[(a+c)/2,base+16,(b+d)/2,c-a,60,d-b,0,i?0x8c7768:0x8a7667]),
-    ...site.towers.map(({plan:[a,b,c,d]})=>[(a+c)/2,base+76,(b+d)/2,c-a,29.5,d-b,0,0xa9b6c2]),
+    [0,-3,0,39,base+24.8,106,0,0x6e5a50],[2,-3,55,34,base+16.6,20,0,0x8a6654],
+    ...site.towers.map(({plan:[a,b,c,d]},i)=>[(a+c)/2,base+21.8,(b+d)/2,c-a,i?57.5:54,d-b,0,i?0x8c7768:0x8a7667]),
+    ...site.towers.map(({plan:[a,b,c,d]},i)=>[(a+c)/2,base+(i?79.3:75.8),(b+d)/2,c-a,i?26.2:29.7,d-b,0,0x8f989c]),
   ],[2,2,1,1,2,2]);
 }
 {

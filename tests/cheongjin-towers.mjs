@@ -28,9 +28,10 @@ for(const [tile,rows] of Object.entries(plan.houses)) {
   }
 }
 const io=new NodeIO().registerExtensions(KHRONOS_EXTENSIONS);
-for(const [id,name,english,h,limit] of [
-  ['d-tower-gwanghwamun','D타워','D Tower',105.5,3000],
-  ['kt-gwanghwamun-east','KT광화문빌딩 East','KT Gwanghwamun Building East',110,4000],
+// D Tower: its nine thousand windows have real depth near the viewer and a flat drawing further off, rooms behind clear glass.
+for(const [id,name,english,h,limit,low,kb,parts] of [
+  ['d-tower-gwanghwamun','D타워','D Tower',105.5,13500,3500,220,2],
+  ['kt-gwanghwamun-east','KT광화문빌딩 East','KT Gwanghwamun Building East',110,4000,4000,60,1],
 ]) {
   const meta=catalog.meta.find(m=>m.id===id);
   assert.ok(Math.abs(meta.h-h)<1 && meta.approxDims && meta.approxFacade && meta.walkableRoof);
@@ -38,10 +39,13 @@ for(const [id,name,english,h,limit] of [
   assert.ok(manifest.namedBuildings.some(b=>b[3]===name));
   assert.equal(catalog.skyline.walls[id].length,catalog.farShapes[id].length);
   const glb=read('models/heroes/'+id+'.glb');
-  assert.ok(gzipSync(glb).length<60*1024);
+  assert.ok(gzipSync(glb).length<kb*1024);
   const meshes=(await io.readBinary(new Uint8Array(glb))).getRoot().listMeshes();
-  assert.equal(meshes.length,1,'one draw call');
-  assert.ok(meshes[0].listPrimitives()[0].getIndices().getCount()/3<limit);
+  assert.equal(meshes.length,parts,'draw calls');
+  const tris=meshes.reduce((n,m)=>n+m.listPrimitives()[0].getIndices().getCount()/3,0);
+  assert.ok(tris<limit);
+  const far=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12))).nodes[0].extras?.standardCount;
+  if(low<limit)assert.ok(far/3<low,'light from afar');
 }
 // People can walk under the raised floors of KT East.
 const raised=catalog.meta.find(m=>m.id==='kt-gwanghwamun-east').coll[0];
