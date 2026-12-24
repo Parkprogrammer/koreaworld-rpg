@@ -50,11 +50,11 @@ export function turnRange(geo, rest, [a, b], [px, pz], angle) {
   }
 }
 const GLASS = .42, RED = 2, BLUE = 3;                    // 색의 네 번째 값: 1 무늬, .42 유리(그만큼 어둡게), 2와 3 켜지는 등
-function decorMaterial(THREE, print, lit) {
+export function decorMaterial(THREE, print, lit) {
   const m = new THREE.MeshStandardMaterial({ map: print?.material.map || null, roughness: .59, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   m.onBeforeCompile = s => {
     s.uniforms.uLit = lit;
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec2 uLit;\nvoid main() {')
+    s.fragmentShader = s.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, 'uniform vec2 uLit;\nvoid main() {')
       .replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vColor.a > .9 && vColor.a < 1.5) diffuseColor *= texture2D(map, vMapUv);\n#endif')
       .replace('#include <color_fragment>', `diffuseColor.rgb *= vColor.rgb; if (vColor.a < .9) { if (!gl_FrontFacing) discard; diffuseColor.a = vColor.a; }
 if (vColor.a > 1.5) { if ((vColor.a < 2.5 ? uLit.x : uLit.y) < .5) discard; diffuseColor.a = 1.; } else if (diffuseColor.a < .16) discard; else if (vColor.a > .9) diffuseColor.a = 1.;`)
