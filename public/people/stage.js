@@ -95,7 +95,7 @@ async function open() {
       };
       const e = {
         away: null, obj, look, body, driver, acts: driver.acts, ...extra,
-        step(dt, speed = 0, move, c, line = '') { dt = dt > 0 ? Math.min(dt, .25) : 0; driver.mind.close = body.row >= 0; driver.think(dt, speed > 0 ? speed : 0, move, c, line, body.leg * size); body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; citizen = c; step = { dt: (step?.dt || 0) + dt }; },
+        step(dt, speed = 0, move, c, line = '') { dt = dt > 0 ? Math.min(dt, .25) : 0; driver.mind.close = body.row >= 0; driver.think(dt, speed > 0 ? speed : 0, move, c, line, body.leg * size); body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; body.falls = driver.acts.playing('knocked_down'); citizen = c; step = { dt: (step?.dt || 0) + dt }; },
         still() { step = 0; }, // from now on the joints as somebody else sets them, no clip
         // where the object stands now, whoever moved it
         follow() {
