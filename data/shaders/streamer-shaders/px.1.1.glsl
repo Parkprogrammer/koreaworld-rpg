@@ -27,7 +27,7 @@ gRf=step(r0,fl)*(1.-step(.5,mod(fl-r0,12.+rK)));\
 vec3 gEye=normalize(cameraPosition-vPxW);\
 float gR=1.-clamp(dot(gN,gEye),0.,1.),gFr=.04+.96*(gR*gR)*(gR*gR),skB=1.-uNight*.42;\
 if(gRf>.5){\
-float sl=.7+.3*sin(pu.y*56.)*aa,tr=clamp(step(pu.y,.1)+step(.9,pu.y)+step(pu.x,.05)+step(.95,pu.x),0.,1.);\
+float sl=.7+.3*sin(pu.y*56.)*aa,tr=clamp(bandShare(gUV.y+.1,.2,gFw.y)+bandShare(gUV.x+.05,.1,gFw.x),0.,1.);\
 diffuseColor.rgb=mix(vec3(.145,.165,.192)*sl,vec3(.24,.265,.3),tr)+uSkyTint*.18*gFr*skB*sl;\
 gSr=mix(.35,.28,tr);\
 gSm=mix(.58,.46,tr);\
@@ -113,13 +113,16 @@ float shade=(1.-gLod)*(1.-S(.04,.16,max(gFw.x,gFw.y)));
 pane*=1.-shade*(.29*headShadow+.46*gasket);
 }
 #ifdef USE_ROUGHNESSMAP
-gProbeUV=glassUV(gEye,gN,vPxW,pu,fl)+paneTilt*vec2(.31,.60);
+gProbeUV=glassUV(gEye,gN,vPxW,pu,fl)+paneTilt*vec2(.31,.60)+(vec2(variation,pxH(bay+vec2(41.3,7.9)))-.5)*vec2(.016,.05)*(1.-gLod)*(1.-uNight);
 gTint=vec4(skT,gFr);
 gReflect=vec3(1.);
 #else
 gReflect=skyGlass(gEye,gN,vPxW,skT,gFr,aa,fl+pu.y);
 #endif
-gReflect*=(.8+.25*light)*(1.-gLod);
+gReflect*=(.8+.25*light)*(1.-gLod*(home?1.:mix(.3,1.,uNight)));
+// Every pane sits a little out of true, so the reflection breaks into facets. Low floors mirror the street, high ones the sky.
+float day=1.-uNight,storey=fl+pu.y;
+if(!home)gReflect*=mix(1.,(.72+.56*pxH(bay+vec2(3.7,29.1)))*mix(.72,1.45,S(2.,24.,storey)),day);
 /* balcony sashes */
 if(home){
 // One flat after the other instead of a ribbon of glass: a wide living room sash, a bedroom sash, the louvre of the
@@ -205,6 +208,37 @@ float edge=1.-S(.001,.022+gFw.y*.5,abs(pu.y-.285));
 diffuseColor.rgb=mix(steel,pane,gPm)*(1.-.4*seal)+vec3(.106,.11,.114)*(edge*.8+top*.37)*fine;
 gReflect*=mix(.15,1.,gPm)*(1.-.75*max(seal,bar));
 }
+/* office skins */
+// Each tower has its own skin by day: glass tint, opaque panels in front of the floor slabs, and piers every second or third bay.
+// Shares and colours are estimated. The panels end at the painted rail, so the bars of tower-fins.js close them.
+if(!home&&vT45>=256.&&day>.01&&fl>0.){
+int id=t45Cell(vMapUv).x;
+float skin=t45Sample(id,-31,-31),dye=t45Sample(id,-37,-31),beat=t45Sample(id,-41,-31);
+if(gs!=1&&gs!=2){
+vec3 glassDye=dye<.30?vec3(1.02,1.01,.97):dye<.48?vec3(.80,1.,1.2):dye<.64?vec3(.80,1.07,1.02):dye<.76?vec3(1.15,.98,.80):dye<.90?vec3(1.28,1.27,1.25):vec3(.58,.6,.64);
+glassDye=mix(vec3(1.),glassDye,day);
+diffuseColor.rgb*=glassDye;
+gReflect*=glassDye;
+}
+// aluminium, white panel, granite, dark metal, back-painted glass, or none: the glass runs past the slab
+vec4 face=skin<.24?vec4(.40,.415,.43,.35):skin<.40?vec4(.60,.60,.585,.05):skin<.56?vec4(.41,.385,.345,0.):skin<.68?vec4(.075,.08,.088,.3):vec4(diffuseColor.rgb*1.35+.035,.1);
+if(gs==2&&skin<.40)face=vec4(.30,.265,.225,0.);
+float tall=gs==1?.195:.27;
+float slab=skin<.84?bandShare(gUV.y,tall,gFw.y):0.;
+float every=beat<.40?0.:beat<.70?2.:3.,wide=skin>=.40&&skin<.56?.36:.24;
+float pier=every<1.||gs==2||skin>=.68&&skin<.84?0.:bandShare((gUV.x+.5*wide)/every,wide/every,gFw.x/every);
+float cover=(1.-(1.-slab)*(1.-pier))*day;
+// a dirty upper edge below the rail, and panels that never match exactly
+float grime=1.-.16*S(.4,1.,pu.y/tall)*(1.-gLod)*step(pu.y,tall);
+vec3 plate=face.rgb*(.94+.12*pxH(bay+vec2(19.3,2.6)))*grime;
+diffuseColor.rgb=mix(diffuseColor.rgb,plate,cover);
+gReflect*=1.-(skin>=.68?.55:.92)*cover;
+gTrim*=1.-cover;
+gPm*=1.-cover;
+gSr=mix(gSr,.62,cover);
+gSm=mix(gSm,face.a,cover);
+}
+/* /office skins */
 // Brushed metal cap, gasket and contact shade on the existing grid.
 // Work from the bay rather than a new world grid to avoid double frames.
 float closeUp=home?0.:1.-S(.022,.093,max(gFw.x,gFw.y));
