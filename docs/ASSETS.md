@@ -60,7 +60,7 @@ Apart from those in the table, shoes are modelled and painted by KO-OP (`scripts
 | Ready-made garments and shoes / 기성 옷과 신발 | MakeHuman community, authors in the table above | CC0, CC BY 3.0, CC BY 4.0, per piece |
 | Three layered hairstyles / 레이어드 머리 세 가지 | grown along locks modelled by Elvaerwyn, [MakeHuman asset pack hair02](https://static.makehumancommunity.org/assets/assetpacks/hair02.html), changes in [HAIR-CREDITS.md](../scripts/people/HAIR-CREDITS.md) | CC BY |
 | Other hair, clothes, shoes, teeth, props / 나머지 머리, 옷, 신발, 치아, 소품 | KO-OP | CC-BY-SA-4.0 |
-| Movement / 움직임 | 100STYLE, CMU Graphics Lab, listed in [LICENSE-DATA.md](../LICENSE-DATA.md) | CC-BY-4.0, CMU terms |
+| Movement / 움직임 | 100STYLE, CMU Graphics Lab, Microsoft Rocketbox, listed in [LICENSE-DATA.md](../LICENSE-DATA.md) | CC-BY-4.0, CMU terms, MIT |
 
 ### Palace walk / 광화문에서 흥례문까지
 
@@ -470,6 +470,7 @@ Outside Seoul no positions of acoustic signals were found, so junctions are pick
 
 - Skeleton of the people (`scripts/people/rig-source/`) and the list of clothing sets (`public/avatar-assets/manifest.json`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`). The earlier characters built from that pack were removed in December 2026 and remain in the git history.
 - Recorded human motion (`public/avatar-assets/motion.bin`): [100STYLE](https://www.ianxmason.com/100style/) (CC BY 4.0) and the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) (free to use and redistribute, not to be sold on its own), BVH conversion by Bruce Hahne. Changes: retargeted to the KO-OP skeleton, cut to loops, styles blended, feet locked. How it is made: [scripts/motion](../scripts/motion/README.md).
+- Long recordings of standing, waiting, talking, laughing and sitting (`public/avatar-assets/motion-more.bin`): animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (Copyright (c) 2020 Microsoft, MIT). Changes: retargeted to the KO-OP skeleton, cut to loops of 10 to 20 seconds, feet locked. Movements only, none of its characters.
 - Dogs of the realistic people (`public/avatar-assets/dogs.bin`): own work, sculpted in code by `scripts/people/dogs.mjs`. Sizes follow common breed measures; the share of each breed on the street is an estimate.
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
 
@@ -487,6 +488,7 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 |---|---|---|---|
 | Landmarks and palaces | `public/models/heroes/*.glb` | OSM and Overture footprints (ODbL) | Shapes and heights of landmark buildings, palace halls and city walls are simplified and partly estimated from public photos and maps |
 | Bukchon hanok | `public/models/heroes/palace-hanok-bukchon-*.glb`, `public/models/heroes/tex/bukchon-atlas.jpg` | Existing Seoul footprints (V-World, Overture), `scripts/bukchon/build.mjs` | One model per area (Gahoe, Gye and Wonseo, Samcheong, Jae and Anguk) from `data/palaces/bukchon/*.json`. Which buildings are hanok, their wings, walls and gates are estimated from outline, height, lanes and ground. 구역마다 모델 하나이며, 한옥 여부와 채 나눔, 담, 대문은 외곽선, 높이, 길, 지형으로 추정한 값입니다. |
+| Jeonju hanok | `public/models/heroes/palace-kr-hanok-jeonju-*.glb`, `public/models/heroes/tex/jeonju-*.jpg` | OSM footprints, `data/palaces/jeonju/village.json`, `scripts/bukchon/jeonju.mjs` | City hanok in eight blocks. Roof form, wall finish, which houses are shops and every sign are estimated; the signs name kinds of shops, not real ones. 지붕 꼴, 벽 마감, 상가 여부와 간판은 모두 추정이며 간판은 업종 이름만 씁니다. |
 | Building archetypes | `public/models/arch/*.glb` | V-World building footprints, Overture | Generic Seoul building types, not specific buildings |
 | Street props, transit, parks | `public/models/seoul-*.glb`, `park-*`, `market-*`, `trail-*`, `stream-*`, `hanriver-*` | OSM, Overture, Seoul Open Data | Generic designs. Dimensions are typical values, marked estimated where not measured |
 | Launch pad and two stage rocket | `public/space/space.js` (built in code) | | Generic original design; pad position near Naro Space Center is approximate and placed on the nearest clear flat ground |
