@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3058,
-  "layer2Assets": 2953,
+  "totalAssets": 3061,
+  "layer2Assets": 2956,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -75924,6 +75924,93 @@
             -4.2383270263671875,
             18.862499237060547,
             2.7868881225585938
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jamsil-tower-730.glb",
+      "watermarkId": "models/heroes/jamsil-tower-730.glb",
+      "sha256": "9b54749f82aa714125258bcdb263813b7808f13612ab2329f5c0a5632ecfab1c",
+      "bytes": 407464,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1224,
+      "matchedBits": 1071,
+      "matchRate": 0.875,
+      "zScore": 26.2393,
+      "tris": 9471,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jamsil-sds-west.glb",
+      "watermarkId": "models/heroes/jamsil-sds-west.glb",
+      "sha256": "fdd9f0f04e579dc65b7af5c11b1f3767dd9d5b3a826631af24872f69c29b7186",
+      "bytes": 451440,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1604,
+      "matchedBits": 1545,
+      "matchRate": 0.963217,
+      "zScore": 37.1036,
+      "tris": 10656,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jamsil-sds-east.glb",
+      "watermarkId": "models/heroes/jamsil-sds-east.glb",
+      "sha256": "d97168588a7d3f776cf763f459e66b79b2290d10e6d0d5896f35fc07ed0320dd",
+      "bytes": 408920,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1409,
+      "matchedBits": 1343,
+      "matchRate": 0.953158,
+      "zScore": 34.0201,
+      "tris": 9574,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
