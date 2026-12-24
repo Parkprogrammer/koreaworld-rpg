@@ -759,6 +759,11 @@ Elevated metro halls (`public/metro/metro-exterior.js`) have beams, columns, med
 
 **City bus, coach and shuttle bus (2026-12-23)**: The city bus and shuttle gained roof covers (a front housing and two rear battery pods), a black panel joining the head lamps, black corner pillars and a dark lower bumper. City bus and coach plates are commercial yellow. Close up, the city bus doors read "타는문" (board) and "내리는문" (alight). The coach gained a fuller roof air conditioner, chrome strips, a fuel flap and emergency exit lettering. With no added triangles, the far models no longer show floating mirrors, buried tail lamps and route sign, or slanted wheel arch ends. Sizes and layout are estimates, with no brands or emblems. Source: `scripts/lib/fleet-bake/buses.js`.
 
+#### Footbridges / 보도육교
+
+- 보도육교(`public/structs/footbridge-detail.js`): 막힌 상자 대신 강판 거더 2줄과 보강재, 가로보, 살 난간, 원형 기둥과 받침, 계단 옆판과 논슬립 디딤판을 코드로 그립니다. 걷는 면과 충돌 벽은 예전 그대로이며, 예전 벽은 보이지 않게 남아 있습니다. 치수와 도색은 모두 서울의 흔한 거더 육교를 본 추정치이고, 난간 살 간격은 삼각형을 아끼려고 넓습니다(16, 긴 상판 18 cm이고 한 살씩 번갈아 안팎을 향합니다).
+- Pedestrian overpasses (`public/structs/footbridge-detail.js`): two plate girders with stiffeners and cross beams, open bar railings, round piers with bearings, and stairs between stringers with non-slip nosings, all drawn in code. Walked surfaces and collision walls are unchanged: the old walls stay in place unseen. Every size and paint colour is an estimate, and railing bars stand wider apart than real ones (16 cm, 18 cm on long decks, facing in and out by turns) to save triangles.
+
 #### 도시 고가도로 세부 / Elevated road details
 
 `public/structs/road-structs.js` (`dressDeck`, `shaft`)가 가까운 청크의 도로 메시 안에 그린다. 도시고속도로는 콘크리트 방호벽과 주택가 쪽 방음벽, 시내 고가차도는 연석과 강관 난간, 거더 사이 어두운 틈과 가로보, 약 96 m마다 신축이음, 받침, 빗물 자국이 있는 원형 또는 모따기 기둥, 배수관, 차로 옆 기둥의 노랑 검정 안전띠를 더한다. 추가 그리기는 0회다. 치수, 방음벽 위치(가장자리 34 m 안의 주택), 배수관과 안전띠 위치는 모두 추정이다. 방호벽과 방음벽은 아직 충돌 벽이 아니다.
