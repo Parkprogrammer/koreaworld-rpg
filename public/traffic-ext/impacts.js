@@ -59,10 +59,10 @@ function contact(a, b, dt) {
   // Midpoint of the overlapping contact patch, measured along the tangent.
   const offset = (dx - vx * enter) * nz - (dz - vz * enter) * nx;
   const ra = radius(a, nz, -nx), rb = radius(b, nz, -nx);
-  const armA = (Math.max(-ra, offset - rb) + Math.min(ra, offset + rb)) * .5;
+  const from = Math.max(-ra, offset - rb), to = Math.min(ra, offset + rb), armA = (from + to) * .5;
   const armB = armA - offset;
   const closing = vx * nx + vz * nz - a.spin * armA + b.spin * armB;
-  return { nx, nz, depth, closing, armA, armB };
+  return { nx, nz, depth, closing, armA, armB, half: Math.max(.1, (to - from) * .5) };
 }
 
 function resolve(a, b, hit) {
@@ -263,6 +263,8 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         car.roll = (car.roll || 0) + clamp((a.fz * hit.nx - a.fx * hit.nz) * j / a.mass * .013, -.28, .28);
         car.pitch = (car.pitch || 0) + clamp((a.fx * hit.nx + a.fz * hit.nz) * j / a.mass * .009, -.2, .2);
         globalThis.__koopSfx?.impact?.('car', hit.closing, b.x, b.z); // public/sfx, when sound effects are on
+        // Contact patch seen from the player's centre, for the dent (app-ext/car-dents.js).
+        car.hitAt = { x: hit.nz * hit.armA, z: -hit.nx * hit.armA, half: hit.half };
         car.onHit?.(j / a.mass, hit.nx, hit.nz, damage(j / a.mass));
         if (copRam && ramming?.() && hit.closing > 2) {
           car.speed *= .6;

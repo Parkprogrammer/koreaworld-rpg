@@ -1,13 +1,14 @@
 // 길에서 만나는 일 (번들 밖 모듈). 걷다 보면 하루 몇 번 몸으로 풀 일이 생긴다: 떨어진 지갑, 길 묻는 사람, 굴러가는 귤,
-//   사진 부탁, 길 잃은 아이, 가방 도둑, 그리고 도와준 사람과 다시 만나기. 규칙은 encounter-rules.js, 글은 encounter-text.js.
+//   사진 부탁, 길 잃은 아이, 가방 도둑, 도와준 사람과 다시 만나기, 폐를 끼친 사람이 따지기. 규칙은 encounter-rules.js, 글은 encounter-text.js.
 // 새 타이머 없음: 평소에는 E 키 둘러보기(interact.register)가 부르는 near()에서 시간과 걸은 거리만 센다. 일이 있는 동안만 프레임을 쓴다.
 // 부담 주지 않기: 모른 척하고 지나가면 조용히 끝난다. 거리의 사람은 한 번에 많아야 둘을 새로 세운다.
-import { loadPerson, releaseCitizen, keepDoing } from '../npc/citizen-double.js';
+import { loadPerson, loadCitizen, releaseCitizen, keepDoing } from '../npc/citizen-double.js';
 import { pickCitizenArchetype } from '../npc/core.js';
 import { fill } from '../lib/josa-fill.js';
 import { current } from '../god/body.js';
 import { T } from './encounter-text.js';
 import * as R from './encounter-rules.js';
+import { record } from '../god/moments.js';
 
 const D = document, U = p => new URL(p, D.baseURI).href, { sin, cos, atan2, hypot, min, max, PI, random } = Math;
 const G = () => window.__game, god = () => window.__god || { s: {}, sv() {} }, en = () => god().s.en ||= {};
@@ -48,7 +49,7 @@ function someone(ok = () => true) {
 async function person(p, n, o = {}) {
   const me = S, g = G(), A = { o: new g.THREE.Group(), pose: { gesture: 'none', yaw: 0 }, npc: n, ...p, yaw: random() * 6, v: 0, path: null, i: 0, run: 0 };
   A.o.name = 'street-encounter';
-  await loadPerson(A, look => {
+  if (o.driver) await loadCitizen(A, n.uuid, null, g); else await loadPerson(A, look => {
     const arch = o.arch || pickCitizenArchetype(n), profile = look.archAvatar(n, arch, o.extra || {});
     return { profile, opts: { id: n.uuid, age: +n.age, job: arch.split('-')[1] } };
   }, g);
@@ -99,13 +100,13 @@ const drop = m => { m.removeFromParent(); m.geometry.dispose(); m.material.dispo
 
 // ---- 말풍선 (사람 머리 위, 많아야 둘) ----
 const CSS = '.sx-say{position:fixed;left:0;top:0;z-index:4;max-width:220px;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.94);color:#16202c;font:600 13px/1.4 system-ui,sans-serif;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25);will-change:transform;word-break:keep-all;text-align:center}.sx-say[hidden]{display:none}.sx-dot{padding:0;background:none;box-shadow:none;font-size:17px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}.sx-vf{position:fixed;left:50%;top:50%;z-index:3;height:80vh;max-width:96vw;aspect-ratio:4/3;transform:translate(-50%,-50%);border:2px solid rgba(255,255,255,.85);border-radius:6px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none}.sx-pic{position:fixed;left:50%;top:46%;z-index:6;max-width:min(300px,60vw);max-height:52vh;border:9px solid #fff;border-bottom-width:30px;border-radius:3px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none;transform:translate(-50%,-50%) rotate(-3deg);animation:sxp 4.5s both}@keyframes sxp{0%{opacity:0;transform:translate(-50%,-30%) rotate(4deg)}8%,88%{opacity:1;transform:translate(-50%,-50%) rotate(-3deg)}100%{opacity:0}}.sx-fl{position:fixed;inset:0;z-index:5;background:#fff;pointer-events:none;animation:sxf .25s forwards}@keyframes sxf{from{opacity:.55}to{opacity:0}}';
-function speak(A, text, s = 5) {
+export function speak(A, text, s = 5) {
   if (!A) return; if (!D.getElementById('sx-css')) { const c = D.createElement('style'); c.id = 'sx-css'; c.textContent = CSS; D.head.append(c); }
   if (!A.el) { A.el = D.createElement('div'); A.el.className = A.dot ? 'sx-say sx-dot' : 'sx-say'; A.el.setAttribute('role', 'status'); A.el.translate = false; A.el.hidden = true; D.body.append(A.el); }
   A.el.textContent = text; A.sayT = s;
 }
 let vec = null;
-function bubble(A, dt) {
+export function bubble(A, dt) {
   if (!A.el) return; A.sayT -= dt;
   if (A.sayT <= 0) { A.el.remove(); A.el = null; return; }
   const cam = G().camera; vec ||= new (cam.position.constructor)(); vec.set(A.x, A.y + (A.height || .1) + (A.dot ? .12 : .3), A.z); const d = vec.distanceTo(cam.position); vec.project(cam);
@@ -131,9 +132,9 @@ function press(A, icon, label, s = 60, r = 2.6, ok = null) {
   const off = v => { if (S?.prompt === p) S.prompt = null; return v; };
   return until(() => hit, s).then(off, e => { off(); throw e; });
 }
-/** 옆 카드에서 고르기. 고르지 않으면 -1 */
-async function ask(k, t, list, skip) {
-  let pick = null; const el = await V.sideCard(`<div class="k" translate="no">${esc(k)}</div><p class="t" translate="no">${esc(t)}</p>`, list.map(t => ({ t: L(t) })), i => { pick = i; }, skip || T.leave); if (S) S.card = el;
+/** 옆 카드에서 고르기. 고르지 않으면 -1, 건너뛰기를 누르면 -2. m: [상황 이름, 고른 번호마다 moments.js 번호, 건너뛰기 단추의 번호]. 직접 누른 답만 성격 추정에 남긴다 */
+async function ask(k, t, list, skip, m) {
+  let pick = null; const t1 = performance.now(), keep = i => { if (m && i != null) record(m[0], i, Math.round(performance.now() - t1)); }; const el = await V.sideCard(`<div class="k" translate="no">${esc(k)}</div><p class="t" translate="no">${esc(t)}</p>`, list.map(t => ({ t: L(t) })), i => { pick = i; keep(m?.[1][i]); }, skip || T.leave); if (S) S.card = el; el.querySelector('[data-i="-1"]')?.addEventListener('click', () => { pick = -2; keep(m?.[2]); }, { once: true });
   await until(() => pick != null || !el.isConnected, 24).catch(e => { el.remove(); throw e; });
   return pick ?? -1;
 }
@@ -154,14 +155,14 @@ const name = n => L(n.displayName);
 /** 일이 끝난 사람은 제 갈 길을 간다 */
 function leave(A) { A.gone = 1; A.face = 0; keepDoing(A, null); const p = spot(35, 60, 0, A) || spot(12, 30, 0, A); if (p) go(A, p.x, p.z); }
 
-// ---- 일곱 가지 일 ----
+// ---- 여덟 가지 일 ----
 const SCENES = {
   async wallet() {
     const p = spot(7, 14, 1); if (!p) return false; const n = someone(); if (!n) return false;
     const item = { ...p, height: .1 }, m = box(p, .11, .022, .09, '#5a3a24'); S.items.push(item); started();
     speak(item, '👛', 90); if (!await press(item, '👛', T.wGet, 90, 2)) return true;
     drop(m); S.things = []; S.items = []; item.el?.remove(); S.hold = 1; cue('note', .3);
-    const cash = R.cashOf(random()), i = await ask(L(T.wK), fill(T.wT, { n: n.displayName, w: won(cash) }), [T.w1, T.w3], T.w2);
+    const cash = R.cashOf(random()), i = await ask(L(T.wK), fill(T.wT, { n: n.displayName, w: won(cash) }), [T.w1, T.w3], T.w2, ['wallet', [0, 1], 2]);
     if (i === 1) return keepCash(n, cash);
     if (i !== 0) { done(L(T.wPol), 25); return true; }
     const q = spot(55, 95) || spot(30, 60); if (!q) { done(L(T.wPol), 25); return true; }
@@ -169,7 +170,8 @@ const SCENES = {
     S.each = () => { if (!A.path && !A.met && (A.roam = (A.roam || 0) + 1) % 200 === 0) { const s = spot(3, 9, 0, A); if (s) go(A, s.x, s.z, .8); act(A, 'look'); } if (!A.met && away(A) < 16 && !(A.sayT > 0)) speak(A, L(T.wLook), 6); };
     if (!await press(A, '👛', T.wGive, 240)) { done(L(T.wLate), 25); leave(A); return true; }
     A.met = 1; S.each = null; stop(A); A.face = 1; keepDoing(A, null); act(A, 'take'); await pause(1.2); act(A, 'bow'); speak(A, L(T.wThx));
-    const f = R.finder(cash); done(fill(T.wR, { n: n.displayName, w: won(f) }), 70, f, n); await pause(3); leave(A); return true;
+    await pause(1.8); const f = R.finder(cash), r = await ask(name(n), fill(T.wOff, { w: won(f) }), [T.wOk], T.wNoT, ['reward', [0], 1]);
+    if (r !== -2) done(fill(T.wR, { n: n.displayName, w: won(f) }), 70, f, n); else { act(A, 'bow'); done(fill(T.wR0, { n: n.displayName }), 90, 0, n); } await pause(3); leave(A); return true;
   },
   async way() {
     const g = G(), near = g.subway?.getNearestStation?.(P().x, P().z, 450), st = near?.station; if (!st || near.dist < 90) return false;
@@ -182,11 +184,12 @@ const SCENES = {
     if (!await press(A, '🧭', T.yTalk, 20, 4)) { leave(A); return true; }
     S.hold = 1;
     for (let k = 0; k < 2; k++) {
-      const i = await ask(L(T.yK), fill(T.yT, { s }), [T.y1, T.y2], T.later);
+      const i = await ask(L(T.yK), fill(T.yT, { s }), [T.y1, T.y2], T.later, ['way', [0, 1], 2]);
       if (i < 0) break;
       if (i === 1) {
         speak(A, L(T.yFol)); dest(tx, tz, s); let q = 0, t = performance.now() + 15e3; S.reach = 500;
-        S.each = () => { follow(A, 2.2, 1.4); const now = performance.now(); if (away(A) > 14 && !(A.sayT > 0)) speak(A, L(T.yWait), 3); else if (now > t && q < T.yQ.length && away(A) < 5) { speak(A, L(T.yQ[q++]), 5); t = now + 25e3; } };
+        const eat = async () => { const i = await ask(L(T.yK), `"${L(T.yQ[1])}"`, [T.yE1, T.yE2], T.yE0, ['food', [0, 1]]); if (i >= 0) { act(A, 'nod'); speak(A, L(i ? T.yEr2 : T.yEr1), 5); } };
+        S.each = () => { follow(A, 2.2, 1.4); const now = performance.now(); if (away(A) > 14 && !(A.sayT > 0)) speak(A, L(T.yWait), 3); else if (now > t && q < T.yQ.length && away(A) < 5) { speak(A, L(T.yQ[q]), 6); if (q++ === 1) eat().catch(() => {}); t = now + 25e3; } };
         const ok = await until(() => hypot(P().x - tx, P().z - tz) < 28, 600); S.each = null; stop(A);
         if (ok) { speak(A, L(T.yHere)); act(A, 'bow'); done(fill(T.yHereR, { s }), 90); }
         break;
@@ -236,7 +239,7 @@ const SCENES = {
       const cam = G().camera, ndc = (Q, h) => (vec ||= new (cam.position.constructor)()).set(Q.x, Q.y + h, Q.z).project(cam).clone(), g = R.framing([A, B].map(Q => { const t = ndc(Q, Q.height || 1.7), b = ndc(Q, 0); return { x: t.x / FW(), top: t.y / FH, foot: b.y / FH, z: t.z }; }));
       if (g) { await print(); if (!S) throw END; }
       speak(A, L(T['p' + g])); if (g || k === 2) { S.each = null; S.frame?.remove(); S.off1?.(); }
-      if (g || k === 2) { act(A, g > 1 ? 'cheer' : 'bow'); act(B, g > 1 ? 'laugh' : 'nod'); if (g) { done(L(g > 1 ? T.pR2 : T.pR1), g > 1 ? 50 : 25, 0, n); dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'flash' } })); } await pause(3); break; }
+      if (g || k === 2) { act(A, g > 1 ? 'cheer' : 'bow'); act(B, g > 1 ? 'laugh' : 'nod'); if (g > 1) await together(A, B); if (g) { done(L(g > 1 ? T.pR2 : T.pR1), g > 1 ? 50 : 25, 0, n); dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'flash' } })); } await pause(3); break; }
     }
     S.each = null; leave(A); leave(B); return true;
   },
@@ -246,7 +249,7 @@ const SCENES = {
     const C = await person(p, k, { arch: girl ? 'kr-child-girl' : 'kr-child-boy', extra: { heightM: 1.12 + (k.age - 6) * .06 } }); started(); C.face = 1;
     S.each = () => { if (away(C) < 18 && !(C.sayT > 0)) speak(C, L(T.cCry), 5); };
     if (!await press(C, '🧒', T.cTalk, 100, 3)) { leave(C); return true; }
-    S.hold = 1; S.each = null; const ch = await ask(L(T.cK), fill(T.cT, { a: k.age }), [T.c1, T.c2]); if (ch < 0) { leave(C); return true; }
+    S.hold = 1; S.each = null; const ch = await ask(L(T.cK), fill(T.cT, { a: k.age }), [T.c1, T.c2], T.leave, ['child', [0, 1], 2]); if (ch < 0) { leave(C); return true; }
     const q = spot(60, 110) || spot(35, 60); if (!q) return true; const M = await person(q, n), call = () => { if (!(M.sayT > 0) && away(M) < 45) speak(M, fill(T.cCall, { c }), 4); };
     if (!ch) {
       speak(C, L(T.cGo)); const h = spot(5, 16, 0, M) || q; dest(h.x, h.z, T.cDest); S.reach = 260;
@@ -273,8 +276,10 @@ const SCENES = {
     H.el?.remove(); H.el = null; H.dot = 0; speak(H, L(T.tGot), 3); cue('hit_person_2', .3, H.x, H.z); keepDoing(H, null); S.each = null; if (arms()) void arms().lift(bag, BAG, true); else S.each = () => bag.position.set(P().x + .35, P().y + .75, P().z); await flee(); H.run = 4.4; say(L(T.tGotR)); dest(A.x, A.z, T.tDest);
     S.each = () => { if (!arms()) bag.position.set(P().x + cos(G().st.yaw) * .35, P().y + .75, P().z - sin(G().st.yaw) * .35); if (S.mark) { S.mark.x = A.x; S.mark.z = A.z; } if (!A.met) { follow(A, 2.2, 2.4); if (away(A) < 30 && !(A.sayT > 0)) speak(A, L(T.tCome), 4); } };
     if (!await press(A, '👜', T.tGive, 180, 3)) return true;
-    A.met = 1; S.each = null; stop(A); A.face = 1; arms()?.letGo(); drop(bag); S.things = []; act(A, 'take'); await pause(1.2); act(A, 'bow_deep'); speak(A, L(T.tThx)); done(L(T.tR), 150, 0, n); await pause(4); leave(A); return true;
+    A.met = 1; S.each = null; stop(A); A.face = 1; arms()?.letGo(); drop(bag); S.things = []; act(A, 'take'); await pause(1.2); act(A, 'bow_deep'); speak(A, L(T.tThx)); done(L(T.tR), 150, 0, n); await pause(3.5);
+    speak(A, L(T.tOk), 8); const r = await ask(name(n), L(T.tOk), [T.tN1, T.tN0], T.tBye, ['shaken', [0, 1]]); if (r >= 0) { act(A, r ? 'cheer' : 'nod'); speak(A, L(r ? T.tNr0 : T.tNr1)); } await pause(3); leave(A); return true;
   },
+  sorry: confront,
   async again() {
     const c = R.thankful(en(), current(), Date.now())[0], n = c && G().npc?.who?.(c.u), p = n && spot(14, 26, -1); if (!p || (G().npc.active || []).some(a => a.npc === n)) return false;
     const A = await person(p, n); started(); en().p[c.u][3] = 1;
@@ -302,6 +307,20 @@ const SCENES = {
       if (!await until(() => B ? away(B) < 3.5 && away(A) < 6 : h ? away(h) < 6 : w > 40, 400)) return true;
       if (B) { S.each = null; stop(A); go(A, B.x, B.z, 1.3); await until(() => hypot(A.x - B.x, A.z - B.z) < 1.2, 8); stop(A); A.face = B; act(B, 'wave_small'); }
     }
+    if (e.w === 'run') { // 쉬지 않고 함께 뛴다. 멈추면 응원하고, 끝까지 오면 된다
+      const h = spot(75, 115) || spot(40, 75) || spot(18, 40); if (h) dest(h.x, h.z, T.sRunD); say(fill(T.sRun, me)); let o = { ...P() }, still = 0;
+      S.each = dt => { follow(A, 1.8, 3.4); still = away(o) > .02 ? 0 : still + dt; o = { ...P() }; if (still > 3 && !(A.sayT > 0)) speak(A, L(T.sGo), 3); };
+      if (!await until(() => !h || away(h) < 6 && away(A) < 14, 300)) return true;
+    }
+    if (e.w === 'find') { // 날아간 편지: 가까워지는지 멀어지는지 말해 준다
+      const p = spot(14, 32, 0, A) || spot(6, 16, 0, A) || A, it = { x: p.x, y: p.y, z: p.z, height: .1 }, m = box(it, .21, .006, .15, '#efe6d2'); S.items.push(it); say(L(T.sFind));
+      let d0 = away(it), t = 0; S.each = dt => {
+        follow(A, 4.5, 1.4); const d = away(it); if (d < 7 && !it.el) speak(it, '✉️', 200); else if (d > 9 && it.el) { it.el.remove(); it.el = null; }
+        if ((t += dt) > 4) { if (Math.abs(d - d0) > 2.5) speak(A, L(d < d0 ? T.sWarm : T.sCold), 3); d0 = d; t = 0; }
+      };
+      if (!await press(it, '✉️', T.sPick, 240, 2)) return true;
+      it.el?.remove(); it.el = null; S.items = []; drop(m); S.things = []; cue('note', .3); S.each = () => follow(A, 1.8, 2.2); await until(() => away(A) < 2.6, 12);
+    }
     for (const [i, m] of pile.entries()) {
       const C = { x: m.position.x, y: m.position.y - .18, z: m.position.z, height: .4 }; if (!i) { S.door = spot(9, 18, 0, A) || spot(5, 12, 0, A) || A; say(fill(T.sBoxH, { m: pile.length })); }
       if (!await press(C, '📦', T.sBox, 200, 2.2)) return true; cue('note', .2); dest(S.door.x, S.door.z, T.sDoor); const lifts = arms(); S.each = () => follow(A, 2.4, 1.4); await lifts?.lift(m, BOX);
@@ -312,12 +331,35 @@ const SCENES = {
     S.each = null; undest(); stop(A); if (!S.people[1]) A.face = 1; act(A, e.w === 'talk' ? 'give' : 'bow'); speak(A, e.s2, 6); cue('reward'); e.did(); await pause(6); for (const x of S.people) leave(x); return true;
   },
 };
+/** 잘 나온 사진 뒤: 같이 한 장 찍자고 한다 */
+async function together(A, B) {
+  await pause(1.6); speak(A, L(T.pUs), 8); const i = await ask(L(T.pUsK), `"${L(T.pUs)}"`, [T.pUs1], T.pUs0, ['photo', [0], 1]); if (i !== 0) return;
+  const y = G().st.yaw, s = { x: cos(y), z: -sin(y) }; go(A, P().x + s.x * .75, P().z + s.z * .75, 1.3); go(B, P().x - s.x * .75, P().z - s.z * .75, 1.3);
+  await until(() => !A.path && !B.path, 6); for (const Q of [A, B]) { Q.face = { x: P().x + sin(y) * 40, z: P().z + cos(y) * 40 }; act(Q, 'v_sign'); }
+  await pause(1.4); cue('shutter', .6); const f = D.createElement('div'); f.className = 'sx-fl'; D.body.append(f); setTimeout(() => f.remove(), 300); speak(A, L(T.pUsR)); await pause(1.2);
+}
+/** 내가 차를 빼앗거나 차로 친 사람이 알아보고 따진다. 사과하고 물어 주거나, 잡아떼거나. 그냥 가 버리면 답으로 세지 않는다 */
+async function confront() {
+  const w = R.wronged(en(), current(), Date.now())[0], car = w?.k === 'car', n = w && (car ? { uuid: w.u, age: 40, displayName: '' } : G().npc?.who?.(w.u)), p = n && spot(14, 26, -1);
+  if (w && !n) w.d = 1; // 다른 도시로 옮겨 그 사람이 없다
+  if (!p || (G().npc.active || []).some(a => a.npc === n)) return false;
+  const A = await person(p, n, car ? { driver: 1 } : {}); started(); w.d = 1; god().sv(); // 한 사람은 한 번만 찾아온다
+  if (!await until(() => follow(A, 2.4, 2), 35)) { leave(A); return true; }
+  S.hold = 1; const t = L(car ? T.oCar : T.oHit); speak(A, t, 9); act(A, 'surprise'); await pause(1.2);
+  const cost = R.PAY[w.k], q = await G().ensureQuests?.().catch(() => null), has = q?.stats?.().won ?? 0, pay = min(cost, has);
+  const i = await ask(L(car ? T.oCarK : T.oHitK), `"${t}"`, [fill(T.o1, { w: won(pay) }), L(T.o2), L(T.o3)], T.o0, ['sorry', [0, 1, 2]]);
+  if (i === 0) { if (pay) q?.addWon?.(-pay); S.own = 1; act(A, 'nod'); speak(A, L(T.oR1)); done(L(T.oD1), 30); }
+  else if (i === 1) { act(A, 'look'); speak(A, L(T.oR2)); say(L(T.oD2)); }
+  else if (i === 2) { act(A, 'text'); speak(A, L(T.oR3)); await pause(2.5); G().traffic?.wanted?.add?.(1, L(T.oRep)); }
+  else speak(A, L(T.oR0));
+  await pause(3.5); leave(A); return true;
+}
 /** 현금을 가졌다: 주인이 찾아와 묻는다. 끝까지 숨기면 나중에 들킬 수 있다 */
 async function keepCash(n, cash) {
   const pay = w => G().ensureQuests?.().then(q => q.addWon?.(w), () => {}); pay(cash); say(`+${fill('{0}원', { 0: won(cash) })}`);
   await pause(18); const p = spot(16, 28, -1); if (!p) return true;
   const A = await person(p, n); if (!await until(() => follow(A, 2.4, 1.8), 40)) { leave(A); return true; }
-  speak(A, L(T.wAsk), 8); act(A, 'look'); const i = await ask(name(n), L(T.wAsk), [T.wA1], T.wA2);
+  speak(A, L(T.wAsk), 8); act(A, 'look'); const i = await ask(name(n), L(T.wAsk), [T.wA1], T.wA2, ['hide', [0], 1]);
   if (i === 0) { S.own = 1; pay(-cash); act(A, 'bow'); speak(A, L(T.wBack)); done(L(T.wBackR), 30, 0, n); }
   else { act(A, 'nod'); speak(A, L(T.wNo)); if (random() < .6) { (en().owe ||= []).push([Date.now() + 8 * 60e3, cash + R.FINE, current()]); god().sv(); } }
   await pause(3); leave(A); return true;
@@ -373,11 +415,13 @@ function near(x, z, out) {
   // 곁에 다른 시민이 없으면 그리기가 6번쯤 는다: 그리기 예산에 자리가 있을 때만 시작한다
   if (!R.room(G().renderer?.info?.render?.calls, D.body.classList.contains('mb-touch'))) return;
   if (tale) return void begin('tale', tale);
-  const can = Object.keys(R.WEIGHT).filter(k => R.inHours(k, h) && (k !== 'again' || R.thankful(en(), current(), Date.now()).length)), k = R.choose(en(), can, random());
+  const can = Object.keys(R.WEIGHT).filter(k => R.inHours(k, h) && (k !== 'again' || R.thankful(en(), current(), Date.now()).length) && (k !== 'sorry' || R.wronged(en(), current(), Date.now()).length)), k = R.choose(en(), can, random());
   if (k) begin(k);
 }
 export function start() {
   const g = G(), it = g?.interact; if (!it?.register) return false;
-  addEventListener('koop:body', () => { if (S) finish(); }); it.register({ near });
+  addEventListener('koop:body', () => { if (S) finish(); });
+  // 빼앗긴 차의 운전자(carjack.js)와 차에 치인 시민(npc.js)을 기억한다
+  addEventListener('koop:log', e => { const { k, u } = e.detail || {}; if (u && (k === 'jack' || k === 'hit')) { R.wrong(en(), u, k === 'jack' ? 'car' : 'hit', current(), Date.now()); god().sv(); } }); it.register({ near });
   g.street = { begin: (k, arg) => { if (!S) begin(k, arg); }, get now() { return S; }, get going() { return going; }, tick }; return true; // 시험용
 }
