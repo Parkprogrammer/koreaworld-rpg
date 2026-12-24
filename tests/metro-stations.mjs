@@ -255,7 +255,9 @@ assert.equal(exits.length,owners.length);
   assert.ok(!st.metro);
   const near=look(.4,22);
   assert.ok(near && !distant.visible);
-  assert.ok(near.material.uniforms.crop.value.elements[0]>2,'zoomed aperture uses a cropped view');
+  // crop leads from the mouth to the picture: take the way to the screen out, and the enlargement is left.
+  const toScreen=near.matrixWorld.clone().premultiply(camera.matrixWorldInverse).premultiply(camera.projectionMatrix);
+  assert.ok(near.material.uniforms.crop.value.clone().multiply(toScreen.invert()).elements[0]>2,'zoomed aperture uses a cropped view');
   assert.ok(metroOpening[4]>0);
   assert.ok(!st.metro);
   st.bike=true;

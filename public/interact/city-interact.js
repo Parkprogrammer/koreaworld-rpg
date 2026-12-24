@@ -546,7 +546,7 @@ export async function createCityInteract(g) {
     const confirm = el('button', 'ci-confirm', '', card);
     confirm.hidden = true;
     let busy = false;
-    for (const [txt, price, fn] of rows) {
+    for (const [txt, price, fn, ask] of rows) {
       const b = el('button', 'ci-row', null, list);
       el('span', null, txt, b); if (price != null) el('em', null, typeof price === 'number' ? won(price) : price, b);
       const run = async () => {
@@ -563,7 +563,7 @@ export async function createCityInteract(g) {
         b.onclick = () => {
           for (const row of list.querySelectorAll('[aria-pressed]')) row.setAttribute('aria-pressed', String(row === b));
           confirm.hidden = false;
-          confirm.textContent = won(price) + ' 결제하기';
+          confirm.textContent = ask || won(price) + ' 결제하기';
           confirm.onclick = run;
         };
       } else b.onclick = run;
@@ -1239,7 +1239,10 @@ export async function createCityInteract(g) {
         const n = outFare(F.base + Math.max(0, Math.ceil((m - F.baseM) / F.stepM)) * J.fare.taxiStep, nk, sh, OC);
         // 걸리는 시간: 잡는 데 4분 + 도로 거리 / 그 시각 도로 속도(J.taxiSpeed, 서울시 2024 통행속도: 평일 퇴근길이 가장 느림). 시민 시계를 그만큼 앞당긴다
         const t = Math.round(4 + m / 1e3 / taxiKmh(h, inCore(J.taxiSpeed, ...g.toLL(x, z)) || inCore(J.taxiSpeed, ...g.toLL(p.x, p.z))) * 60); /* 도심(사대문 안)을 오가면 더 느림 */
-        return ['🚕 ' + name, n, () => pay(n).then(ok => { if (ok) ride(x, z, fmt(T.taxiGo, { d: name, km: (m / 1e3).toFixed(1), t, n: n.toLocaleString() }), t); return ok; })];
+        return ['🚕 ' + name, n, async () => { // 잡은 택시도 부른 택시처럼 길가로 달려오고, 요금은 내릴 때 낸다 (phone/phone.js callTaxi)
+          const ph = await g.phone?.()?.catch?.(() => null), q = await g.quests().catch(() => null); if (ph?.callTaxi && q?.addWon) return ph.callTaxi({ name, x, z }, { fare: n, min: t, q }) === true;
+          const ok = await pay(n); if (ok) ride(x, z, fmt(T.taxiGo, { d: name, km: (m / 1e3).toFixed(1), t, n: n.toLocaleString() }), t); return ok;
+        }, '택시 부르기'];
       }).filter(Boolean);
       return show(T.taxiT, [nk > 1 && fmt(T.taxiNight, { p: Math.round(nk * 100 - 100) }), anyOut && T.taxiOut].filter(Boolean), rows);
     },
