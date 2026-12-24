@@ -88,9 +88,12 @@ export function threeShaderAssetsPlugin() {
     // They are preprocessor input, so retain a physical line break at both joins.
     return 'threeShaderData[' + add('\n' + minifyGLSL(text, false) + '\n') + ']';
   }));
-  // Shop signs and lit rooms are drawn from the first street view on, so their text belongs in the same preload.
-  // It is the text the bundle carried, letter for letter: patches and the WebGPU ports look for lines in it.
-  for (const [name, count] of [['signs.js', 3], ['window-interior.js', 2]]) {
+  // Materials used on the first street view share the existing hashed preload.
+  // Preserve the shipped text exactly. Weather patches and WebGPU look for lines in it.
+  for (const [name, count] of [
+    ['signs.js', 3], ['window-interior.js', 2],
+    ['tree-distance.js', 5], ['tree-wind.js', 7], ['props/streetlights.js', 3],
+  ]) {
     const file = fileURLToPath(new URL('../src/' + name, import.meta.url)).replaceAll('\\', '/');
     let found = 0;
     lighting.set(file, fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n').replace(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g, (_, text) => {
