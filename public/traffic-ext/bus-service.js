@@ -267,11 +267,11 @@ export function createBusService({ origin, get }) {
    *  막다른 골짜기에 들어서면 그 둘레를 멀다고 적어 두고(been) 다른 길로 돌아 나온다 */
   function toward(e, x, z, been) {
     web.cap = 3500; busPath(e, { u: -1 }, web, true);
-    const more = n => { let m = 0; for (const [a, b, w] of been) if (hypot(n[0] - a, n[1] - b) < 250) m += w; return m; };
+    const more = n => { let m = 0; for (const [a, b, w] of been) if (hypot(n[0] - a, n[1] - b) < 300) m += w; return m; };
     const { seen, dist, prev, base, edges, nodes, stamp } = web, u0 = e.v - base; const at = nodes[e.v]; let best = -1, bs = 1.4 * hypot(at[0] - x, at[1] - z) + more(at) - 5;
     const pick = lim => { for (let i = 0; i < seen.length; i++) if (seen[i] === stamp && i !== u0) { const n = nodes[i + base], v = dist[i] + 1.4 * hypot(n[0] - x, n[1] - z) + more(n); if (v < bs && dist[i] >= lim) { bs = v; best = i; } } };
     pick(0);
-    if (best < 0) { been.push([at[0], at[1], 600]); bs = Infinity; pick(300); }
+    if (best < 0) { been.push([at[0], at[1], 2500]); bs = Infinity; pick(300); }
     const out = []; for (let i = best; i >= 0 && i !== u0;) { const q = edges[prev[i]]; out.push(q); i = q.u - base; }
     return out.reverse();
   }
@@ -319,7 +319,7 @@ export function createBusService({ origin, get }) {
       return out;
     },
     /** 회전 차로에 못 들어갔어도 노선대로 도나: 차로를 옮길 틈이 없는 짧은 길이거나, 이미 한 번 돌아온 버스(예전에는 같은 자리를 끝없이 돌았다) */
-    keeps(a, e) { const q = runs.get(a); return !!q && a.spawnN === q.n && (e.L < 60 || !!q.way) && !!passes[a.krt]?.seq.includes(e); },
+    keeps(a, e) { const q = runs.get(a); return !!q && a.spawnN === q.n && (e.L < 60 || !!q.way) && !!(q.way?.includes(e) || passes[a.krt]?.seq.includes(e)); },
     /** 노선을 벗어난 버스가 길 e 다음에 갈 길: 남은 정류장 가운데 가장 가까운 차례로 돌아간다. 노선 위에 있거나 길이 없으면 undefined */
     back(a, e) {
       const q = runs.get(a); if (!q || a.spawnN !== q.n || !web || e.dead) return;
@@ -328,7 +328,7 @@ export function createBusService({ origin, get }) {
       if (q.lost === e && q.ver === passes) return;
       q.lost = e; q.ver = passes; q.way = q.to = null;
       const id = q.key.slice(0, q.key.indexOf('|')), L = [], to = nextOf(q); // 한 바퀴 도는 노선의 끝 정류장으로 질러가지 않게, 바로 앞의 몇 곳만 본다
-      passes.forEach((p, k) => { if (p.id === id) for (const c of p.calls) if (c.d > q.d - 50 && c.i <= (to?.i ?? Infinity) + 4 && !c.e.dead) L.push([c, k]); });
+      passes.forEach((p, k) => { if (p.id === id) for (const c of p.calls) if (c.d > q.d - 2 && c.i <= (to?.i ?? Infinity) + 4 && !c.e.dead) L.push([c, k]); });
       web.cap = 3000;
       for (const [c, k] of L.sort((x, y) => x[0].d - y[0].d).slice(0, 4)) {
         if (c.e === e) continue;
