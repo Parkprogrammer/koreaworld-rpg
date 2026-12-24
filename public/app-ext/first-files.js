@@ -12,12 +12,15 @@ const read = async (f, as) => {
   return as === 'json' ? r.json() : void await r.arrayBuffer(); // read to the end, or the cache keeps nothing
 };
 // A module with everything it imports, as files only. Running it here could be too early: many need what the bundle hands over first.
+// The build writes everything behind a module into chains. Without that list each level of imports costs another trip to the server.
+const chains = {};
 const seen = new Set();
 async function code(url) {
   if (seen.has(url)) return;
   seen.add(url);
+  const behind = (chains[url.slice(at('').length)] || []).map(f => code(at(f)));
   const text = await (await fetch(import.meta.resolve(url), low)).text();
-  await Promise.allSettled([...text.matchAll(/(?:from|import)\s*["'`](\.[^"'`]+)["'`]/g)].map(m => code(new URL(m[1], url).href)));
+  await Promise.allSettled([...behind, ...[...text.matchAll(/(?:from|import)\s*["'`](\.[^"'`]+)["'`]/g)].map(m => code(new URL(m[1], url).href))]);
 }
 const all = list => Promise.allSettled(list.map(f => /\.js$/.test(f) ? code(at(f)) : read(f)));
 
@@ -31,7 +34,8 @@ async function people() {
 }
 
 const busy = () => { const s = globalThis.__game?.streamer?.stats?.(); return !s || s.inFlight || s.queued; };
-const done = {}, step = {};
+const done = {}, step = {}, has = {};
+export const arrived = k => !!has[k]; // the files of a step are on the device
 let quiet;
 for (const k of ['body', 'cars']) step[k] = new Promise(ok => { done[k] = ok; });
 async function calm() {
@@ -40,17 +44,23 @@ async function calm() {
 }
 export const when = (k, max) => Promise.race([k === 'calm' ? quiet ||= calm() : step[k], wait(max)]);
 
+// After the press of Start: p settles once the first picture is up. The cars wait for that, the own body does not.
+let held;
+export const hold = p => { held = p; };
+
 const built = !!document.querySelector('script[type=importmap]'); // the start pack of the cars is made by the build
 let begun;
 export const start = () => begun ||= (async () => {
   globalThis.__koopWhen = when;
   // Someone who saves data may never press start.
   if (navigator.connection?.saveData) await new Promise(ok => document.getElementById('start')?.addEventListener('click', ok, { once: true }));
+  // The citizen on the button, found by the home tile (npc/census-return.js).
+  const bs = globalThis.__bootSpawn, home = /^census:/.test(bs?.u) && /^-?\d+_-?\d+$/.test(bs.cell) ? ['population-v1/index.bin', `population-v1/${bs.cell}.bin`] : [];
   const jobs = {
-    // The own body and the citizens wear the same packs.
-    body: () => Promise.allSettled([all(['avatar/avatar.js', 'avatar/avatar-style.css', 'avatar-assets/manifest.json', 'npc/npc.js',
-      'data/npc/seoul-citizens.json', 'data/npc/templates.json', 'data/npc/routines.json', 'avatar-assets/motion.bin']), people()]),
+    // What npc-spawn.js run() goes through for the citizen on the button. The own body and the citizens wear the same packs.
+    body: () => Promise.allSettled([all(['npc/npc-spawn.js', 'npc/npc-ui.js', 'npc/census-return.js', 'npc/npc-life.js', 'nav/nav.js', 'god/body.js', 'god/descend.js', 'data/npc/life.json', 'avatar/avatar.js', 'avatar/avatar-style.css', 'avatar-assets/manifest.json', 'npc/npc.js',
+      'data/npc/seoul-citizens.json', 'data/npc/templates.json', 'data/npc/routines.json', 'models/citizens/manifest.json', 'data/citizens/capacity.bin', 'data/citizens/curves.json', 'avatar-assets/motion.bin', ...home]), people()]),
     cars: () => all([built ? 'models/traffic-core.fmb' : 'models/traffic-pack.fmb', 'data/traffic-meta.json', 'data/road-links.json', 'data/side-roads.json']),
   };
-  for (const k in jobs) { try { await jobs[k](); } catch (e) { console.warn('[first files]', e); } done[k](); }
+  for (const k in jobs) { if (k !== 'body') await held; try { await jobs[k](); } catch (e) { console.warn('[first files]', e); } has[k] = true; done[k](); }
 })();

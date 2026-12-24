@@ -934,6 +934,10 @@ stBtn.onclick = () => {
   afterStartPaint(() => enterCity(pk, bs, named, loading));
 };
 function enterCity(pk, bs, named, loading) {
+  // The line belongs to the first picture. What the player only meets while playing is asked for once that is on the screen.
+  let shown; const inPlay = new Promise(ok => { shown = ok; }), then = f => () => inPlay.then(f);
+  // Somebody who read the start screen for a while has the big files. Then the building starts at once, behind the loading screen.
+  const mayBuild = minuteFiles.then(m => m?.arrived('cars') || (m?.hold(inPlay), inPlay));
   frameWork.cover(24); // 로딩 화면이 가리는 동안은 준비 일을 더 크게 나눈다
   // 선택하지 않은 시민의 몸이나 엉뚱한 역을 먼저 그리지 않는다.
   const prepare = async ready => {
@@ -970,17 +974,29 @@ function enterCity(pk, bs, named, loading) {
     const enter = () => {
       frameWork.cover(0);
       loading.style.display = 'none';
+      shown();
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
   }, prepare, !pk && bs?.u ? { ensureReady: ensureAvatar } : avatar, /* liveAs dresses the citizen, not my own outfit first */ crossing ? 90000 : undefined).catch(e => console.warn('[spawn]', e));
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
-  [ensureZones, ensureLandmarks /* the first picture waits for these two */, ensureFleet, ensureUi, ensureInteract, later('body', 8e3, ensureTraffic), later('body', 9e3, ensureSubway), later('cars', 12e3, ensureRooftops), ensureCj, later('calm', 2e4, ensureNews), later('calm', 2e4, ensureSwim)].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(later('calm', 16e3, ensureEcon), 4e3);
+  [ensureZones, ensureLandmarks /* the first picture waits for these two */].forEach((f, i) => setTimeout(() => void f(), i * 180));
+  // Then one after the other: all at once, on top of the tiles still coming in, the page's memory peaked 70 MB higher.
+  void mayBuild.then(async () => {
+    const rest = ms => new Promise(ok => setTimeout(ok, ms)), full = () => { const q = streamer.stats(); return !q.inFlight && !q.queued; };
+    void ensureUi();
+    if (loading.style.display === 'none') for (let i = 0; i < 8 && !full(); i++) await rest(150);
+    for (const f of [later('body', 8e3, ensureTraffic) /* an empty street is what one sees first */, ensureFleet, ensureInteract, later('cars', 12e3, ensureRooftops), later('body', 9e3, ensureSubway), ensureCj, later('calm', 2e4, ensureNews), later('calm', 2e4, ensureSwim)]) {
+      await Promise.race([Promise.resolve(f()).catch(() => {}), rest(900)]);
+      await rest(120);
+    }
+  });
+  setTimeout(later('calm', 16e3, ensureEcon), 4e3);
   // 인구 시뮬레이션 대시보드와 폰 앱(번들 밖 public/population), 생활 사건은 뉴스가 구독
-  if (isCL && qP.get('npc') !== '0' && !R.npc) setTimeout(() => void ensureNpc(), 5e3);
+  if (isCL && qP.get('npc') !== '0' && !R.npc) setTimeout(then(() => void ensureNpc()), 5e3);
   setTimeout(later('calm', 2e4, () => import(/* @vite-ignore */ new URL('population/population.js', D.baseURI).href).then(m => m.createPopulation({ toast })).catch(() => {})), 6e3);
   const ensureLife = once(() => import(/* @vite-ignore */ new URL('life/life.js', D.baseURI).href).then(m => m.createLife({ toast })));
-  setTimeout(() => ensureLife().catch(() => {}), bs?.u ? 2e3 : 9e3); // 26차: 깃든 몸으로 시작하면 욕구(생활 모듈)가 18초 동안 비어 있었다
+  setTimeout(then(() => ensureLife().catch(() => {})), bs?.u ? 2e3 : 9e3); // 26차: 깃든 몸으로 시작하면 욕구(생활 모듈)가 18초 동안 비어 있었다
   import(/* @vite-ignore */ new URL('ui/exploration.js', D.baseURI).href)
     .then(m => { exploration = m.mount(G, ensureLife); }).catch(e => console.warn('[HUD]', e));
   if (!pk && !bs) { let o = 0; try { o = localStorage.getItem('seoulworld-rpg:hi25'); localStorage.setItem('seoulworld-rpg:hi25', 1); } catch {} if (!o) toast(tch() ? UI.tc[4] : T[8]); } // 환영 알림은 처음 한 번만
