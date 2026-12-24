@@ -15,6 +15,7 @@ export async function create(kit) {
   const tri = s.triangles, mesh = s.mesh({ roughness: .86, alphaTest: .45 }); mesh.name = 'namsan-summit'; mesh.position.set(ox, oy, oz); mesh.updateMatrix(); kit.scene.add(mesh);
   const smoke = plume(T), [mx, my, mz] = out.mounds[0]; smoke.mesh.position.set(ox + mx, oy + my, oz + mz); smoke.mesh.updateMatrix(); kit.scene.add(smoke.mesh);
   const undo = [kit.glow(mesh.material, 1.1), kit.solid(out.solids.map(b => ({ ...b, x: b.x + ox, z: b.z + oz, y0: b.y0 + oy, y1: b.y1 + oy })))];
+  const lamps = kit.spill(out.lamps.map(([x, y, z]) => ({ x: x + ox, y: y + oy, z: z + oz, k: .55, r: 7.5 }))); undo.push(() => lamps(false));
   { const { from: a, to: b, y, foot } = out.stair, solids = solidsOf(g.coll), run = hypot(b[0] - a[0], b[1] - a[1]), end = run + .6, fall = (y - foot) / run; // the walk takes low plain solids for walls, this registry has ramps
     const r = solids?.add([{ low: foot - y - 2, top: 0, rise: [0, 0, end, -fall * end], pts: [[-1.25, 0], [1.25, 0], [1.25, end], [-1.25, end]] }], 'site', 'namsan-beacon-steps'); if (r) { solids.move(r, ox + a[0], oy + y, oz + a[1], (b[0] - a[0]) / run, (b[1] - a[1]) / run); undo.push(() => solids.remove(r)); } }
 
@@ -55,7 +56,7 @@ export async function create(kit) {
   let five = 0;
   const match = seed => { const k = R.token(seed); kit.menu('부신 맞추기', kit.fill('군사가 내민 반쪽은 {p} 이에요. 높은 곳은 낮게, 낮은 곳은 높게, 빈틈없이 맞물리는 반쪽은?', { p: k.show }), k.options.map((o, i) => [o, null, () => {
     if (i !== k.right) { cue('kiosk_tap', .5); kit.toast('덜컥, 틈이 생겨요. 군사가 다른 부신을 꺼냈어요'); later(() => match(seed + 1)); return; }
-    kit.note('keeper', today()); cue('ripple_chime', .4); kit.act('gift', '🪵'); kit.once('keeper', 20); kit.toast('딱 맞았어요! 오늘의 봉수꾼으로 임명합니다'); }])); };
+    kit.note('keeper', today()); cue('ripple_chime', .4); kit.act('gift', '🪵'); kit.once('keeper', 20); const first = !kit.done('invite'); if (first) { kit.once('invite'); kit.carry('tower', 1); } kit.toast(first ? '딱 맞았어요! 오늘의 봉수꾼으로 임명하고, 전망대 초대권을 한 장 드려요' : '딱 맞았어요! 오늘의 봉수꾼으로 임명합니다'); }])); };
   const light = () => kit.menu('봉화를 몇 개 올릴까요?', '오늘은 아무 일 없이 평안한 날이에요', R.FIRES.map((ko, i) => [kit.fill('{n}개', { n: i + 1 }), ko, () => {
     if (i) { kit.toast(i > 3 ? '큰일 날 소리! 온 나라 군사가 다 달려올 뻔했어요' : '군사가 얼른 손을 저어요. 그건 적이 왔을 때예요'); return false; }
     lit = performance.now() + PEACE * 1e3; tick(); cue('sizzle', .5); face(ox + mx, oz + mz, -.12); kit.act('flash', '🔥'); const eve = kit.hour() > 14; kit.toast(eve ? '봉화 하나가 저녁 하늘에 올랐어요. 오늘도 온 나라가 평안해요' : '연기 한 줄기가 하늘로 올라요. 온 나라가 평안하다는 뜻이에요'); kit.once(eve ? 'dusk' : 'noon', 40); }]));
@@ -87,7 +88,7 @@ export async function create(kit) {
       for (const d of out.drinks) P(o, x, z, d[0], d[1], { r: 1.3, icon: '🥤', label: '음료 자판기', run: drinks });
     },
     step(dt) {
-      if ((wait -= dt) <= 0) { wait = 1; tick(); }
+      if ((wait -= dt) <= 0) { wait = 1; tick(); lamps(kit.night() > .3); }
       if (view) { const d = atan2(sin(view.yaw - st.camYaw), cos(view.yaw - st.camYaw)); st.camYaw += d * min(1, dt * 3); st.camPitch += (.05 - st.camPitch) * min(1, dt * 3); if ((view.t += dt) > 1.8) view = null; }
       if (on > .01) { const c = G()?.camera; if (c) smoke.step(min(dt, .1), on, kit.night(), c); }
     },

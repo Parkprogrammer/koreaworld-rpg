@@ -200,7 +200,10 @@ export async function create(kit) {
   }
 
   /** goods on the open stalls, covers on the others */
-  function dress(p) { const I = mesh.geometry.index, a = I.array; a.set(frames); let n = frames.length; for (const q of stalls) { const l = isOpen(q, p) ? q.goods : q.cover; a.set(l, n); n += l.length; } I.needsUpdate = true; mesh.geometry.setDrawRange(0, n); }
+  function dress(p) { const I = mesh.geometry.index, a = I.array; a.set(frames); let n = frames.length; for (const q of stalls) { const l = isOpen(q, p) ? q.goods : q.cover; a.set(l, n); n += l.length; } I.needsUpdate = true; mesh.geometry.setDrawRange(0, n);
+    // bulbs of the open stalls, and a lamp under the roof every 15 m that stays on all night
+    const L = stalls.filter(q => isOpen(q, p)).map(q => ({ x: q.x, y: q.y + 2.2, z: q.z, k: .6, r: 3.4 })); for (let z = ROOF[0] + 6; z < ROOF[1]; z += 15) { const i = max(1, MAIN.findIndex(m => m[1] > z)), [a, b] = [MAIN[i - 1], MAIN[i]], x = a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]); L.push({ x, y: ground(x, z) + 5.5, z, k: .5, r: 7.5 }); }
+    spill(false, L); }
   /** the nearest sellers and lookers are drawn by the citizens' module; another place's people come first */
   function people(p) {
     if (coll.outdoorVisitors && coll.outdoorVisitors !== folk) return; const x = st.pos.x, z = st.pos.z, on = p !== 'shut' && z > 560 && z < 1010 && x < 110 && x > -260, next = [];
@@ -214,6 +217,7 @@ export async function create(kit) {
 
   // ---- play
   const hours = () => streetStallHours(-62, 770), dow = () => { const w = G()?.weekday; return Number.isInteger(w) ? w : today.wd; };
+  const spill = kit.spill([]);
   const state = () => phase(kit.hour(), hours(), dow()), wet = () => ['rain', 'snow'].includes((g.weather?.() ?? G()?.weather)?.mode);
   const bag = () => kit.note('bag') || {}, mine = () => { const d = kit.note('today'); return d?.day === day ? d : { day, tried: {}, asked: [] }; }, keep = d => kit.note('today', d);
   const visits = () => (kit.note('days') || []).filter(d => d !== day).length;
@@ -268,9 +272,9 @@ export async function create(kit) {
     step(dt) {
       if ((wait -= dt) > 0) return; wait = .5;
       if (!mesh) { if (s || dead || busy) return; busy = true; build().then(() => { busy = false; }, e => console.warn('[namdaemun-market]', e)); return; }
-      hide(); const p = state(); if (p !== now) { now = p; dress(p); } people(p);
+      hide(); const p = state(); if (p !== now) { now = p; dress(p); } spill(kit.night() > .3); people(p);
     },
     get info() { return { stalls, sellers, buyers, state: state(), special: special() }; },
-    dispose() { dead = true; for (const o of hid) o.visible = true; hid = []; unglow?.(); unsolid?.(); if (coll.outdoorVisitors === folk) delete coll.outdoorVisitors; s?.dispose(); mesh = null; },
+    dispose() { dead = true; spill(false); for (const o of hid) o.visible = true; hid = []; unglow?.(); unsolid?.(); if (coll.outdoorVisitors === folk) delete coll.outdoorVisitors; s?.dispose(); mesh = null; },
   };
 }
