@@ -20,7 +20,7 @@ const eachPt = (A, f) => A.every((x, i) => i & 1 || f(x, A[i + 1]));
 const mkC = (pts, x0, z0, x1, z1, top, o) => ({ pts, x0, z0, x1, z1, top, ...o });
 const bounds = () => [INF, INF, INF, -INF, -INF, -INF];
 const bMid = b => [0, 1, 2].map(i => (b[i] + b[i+3]) * .5);
-let I, activeTiles = [], TB = [], PALETTE, PROFILE, KC, AR, SM;
+let I, activeTiles = [], TB = [], PALETTE, PROFILE, KC, AR, SM, finish;
 
 function polyBB(P, ax = 1, az = 0) {
   let x0 = INF, z0 = INF, x1 = -INF, z1 = -INF;
@@ -980,7 +980,7 @@ self.onmessage = async ({ data: m }) => {
     SM = null;
     if (m.tables) { TB = m.tables; PALETTE = TB[16]; PROFILE = TB[17]; KC = PROFILE[14]; AR = PROFILE[16]; }
     // m.sm: road-structs.js 모듈 URL(streamer가 넘김, 데이터 있을 때만)
-    return m.sm ? import(/* @vite-ignore */ m.sm).then(x => SM = x.mk(I, box, ht)) : self.postMessage({ type: 'ready' }); // mk가 ready를 보낸다
+    return m.sm ? import(/* @vite-ignore */ m.sm).then(x => { finish = x.finish; SM = x.mk(I, box, ht); }) : self.postMessage({ type: 'ready' }); // mk가 ready를 보낸다
   }
   if (tp != 'build') return;
   try {
@@ -991,6 +991,7 @@ self.onmessage = async ({ data: m }) => {
     activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(Boolean).map(b => decodeTerrainTile(b, 1));
     activeTiles.low = m.low;
     const [res, tr] = buildChunkMesh(m);
+    if (I.ready) finish?.(res, tr);
     self.postMessage({ type: 'built', id, key, ...res }, tr);
   } catch (err) {
     self.postMessage({ type: 'error', id, key, message: err.message });

@@ -1949,6 +1949,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     communityData = community; if (commSigns) commSignsMap = commSigns;
     treeClearC = (treeClear || []).map(([x, z, r2]) => [x, z, Msq(r2)]); bvCmt = -1;
     init = chunkInit(manifest,document.baseURI,overviewBuf ? OV : null,hanB,data);
+    init.ready = shell?.ready; // builders finish tiles for the shared buffers (public/lib/tile-ready.js)
     workers.forEach(sl => sl.w.postMessage(init));
   });
   const workersReady = Promise.all(workers.map(sl => sl.ready));
@@ -2214,7 +2215,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     let complete = false;
     try {
       if (near && !ARCH_ON) {
-        built.facadeGrid = yield* facadeGrid([built.wall,built.det,built.glass,built.shop], sliced);
+        built.facadeGrid ||= yield* facadeGrid([built.wall,built.det,built.glass,built.shop], sliced);
         if (sliced && built.facadeGrid) yield;
       }
       // Distant tiles take part too, or the shade of the streets would stop at a tile edge.
@@ -2871,6 +2872,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const dx = cx - pos.x, dz = cz - pos.z, dn = Mh(dx, dz), d = Mn(dn, Mh(cx - lx, cz - lz));
       return d > lim ? null : { d, s: d / (1 + 1.2 * (hF && dn >= 1 ? Mx(0, Mn(1, (dx * fX + dz * fZ) / Mx(1, dn))) : 0)) };
     };
+    // A tile can wait a while for its turn, and at 280 m/s its place in the line is old by then.
+    for (const it of cmtQ) if (!it.i) it.s = scOf(it.t ? tMid(it.tx) : cMid(it.m.tx), it.t ? tMid(it.tz) : cMid(it.m.tz), Infinity).s;
     if (!krProm && nearKr(pos.x, pos.z)) void enableKorea();
 
     const pttx = Mf(pos.x / TERRAIN_TILE_SIZE), pttz = Mf(pos.z / TERRAIN_TILE_SIZE), tR = lodCfg.midR + 500, tEv = lodCfg.evictR + 500, tSp = Mc(tR / TERRAIN_TILE_SIZE) + 1;
