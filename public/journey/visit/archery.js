@@ -23,14 +23,16 @@ export function createArchery(kit, site, ll) {
   }
   // the bow in the hand (one mesh), and one box for the string, the arrows and their feathers (instances)
   function tools() {
-    const pts = []; for (let i = 0; i <= 20; i++) { const u = i / 10 - 1, a = abs(u); pts.push(new THREE.Vector3(0, u * .60, .02 - .16 * a * a + (a > .72 ? (a - .72) ** 1.4 * .85 : 0))); }
-    bow = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .011, 7), new THREE.MeshStandardMaterial({ color: 0x5b3a1c, roughness: .5 })); bow.name = 'visit-bow'; bow.frustumCulled = false; G.scene.add(bow);
+    const N = 40, K = 7, pos = [], ix = [], line = i => { const u = i / N * 2 - 1, a = abs(u); return [u * .60, .02 - .16 * a * a + (a > .72 ? (a - .72) ** 1.4 * .85 : 0)]; };          // the game's three.js has no tube
+    for (let i = 0; i <= N; i++) { const [y, z] = line(i), a = line(max(0, i - 1)), b = line(min(N, i + 1)), l = hypot(b[0] - a[0], b[1] - a[1]), ny = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, w = .013 - .006 * abs(i / N * 2 - 1); for (let j = 0; j < K; j++) { const t = j / K * 2 * PI; pos.push(cos(t) * w * 1.25, y + ny * sin(t) * w, z + nz * sin(t) * w); if (i < N) { const p = i * K + j, q = i * K + (j + 1) % K; ix.push(p, p + K, q, q, p + K, q + K); } } }
+    const tube = new THREE.BufferGeometry(); tube.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tube.setIndex(ix); tube.computeVertexNormals();
+    bow = new THREE.Mesh(tube, new THREE.MeshStandardMaterial({ color: 0x5b3a1c, roughness: .5 })); bow.name = 'visit-bow'; bow.frustumCulled = false; G.scene.add(bow);
     sticks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .6 }), 40); sticks.frustumCulled = false; sticks.name = 'visit-arrows'; sticks.count = 0; G.scene.add(sticks); for (let i = 0; i < 40; i++) sticks.setColorAt(i, new THREE.Color(i < 2 ? 0xe9e2cf : i % 2 ? 0xc93a2c : 0xc9a874));
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), A = new THREE.Vector3(), B = new THREE.Vector3(), W = new THREE.Vector3();
   let n = 0; const rod = (a, b, w) => { V.subVectors(b, a); const l = V.length() || .001; Q.setFromUnitVectors(Z, V.multiplyScalar(1 / l)); S.set(w, w, l); M.compose(W.addVectors(a, b).multiplyScalar(.5), Q, S); sticks.setMatrixAt(n++, M); };
   const shaft = (tip, dir) => { A.copy(tip).addScaledVector(dir, -.80); rod(A, tip, .009); B.copy(A).addScaledVector(dir, .13); rod(A, B, .034); };
-  let bones = null, who = null; function hand(side) { const p = G.getPerson?.(); if (!p) return null; const body = p.getObjectByName('seoul-quaternius-avatar') || p; if (who !== body) { who = body; bones = {}; body.traverse(o => { if (/^Wrist\.?[LR]$/.test(o.name)) bones[o.name.at(-1)] ||= o; }); } const b = bones[side]; return b ? b.getWorldPosition(new THREE.Vector3()) : null; }
+  let bones = null, who = null; function hand(side) { const p = G.getPerson?.(); if (!p) return null; const body = kit.body() || p; if (who !== body) { who = body; bones = {}; body.traverse(o => { if (/^Wrist\.?[LR]$/.test(o.name)) bones[o.name.at(-1)] ||= o; }); } const b = bones[side]; return b ? b.getWorldPosition(new THREE.Vector3()) : null; }
 
   async function begin() {
     if (on || at.y == null || G.interact?.open) return; if (!await kit.pay(BOW.price)) return; tools();

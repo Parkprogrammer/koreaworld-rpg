@@ -6,13 +6,13 @@ const NICE = ['한복 정말 잘 어울려요!', '와, 색이 곱다', '어디�
 
 export function createHanbok(kit, site, ll) {
   const { G, P, st } = kit, at = { x: 0, z: 0 }; [at.x, at.z] = kit.toXZ(ll[0], ll[1]); let nice = 6, told = new Set();
-  const sex = () => { const b = G.getPerson?.()?.getObjectByName('seoul-quaternius-avatar'); return b?.userData.look?.sex === 'm' ? 'm' : 'f'; };
+  const sex = () => kit.body()?.userData.look.sex === 'm' ? 'm' : 'f';
   function step() {
     if (at.y == null) { const q = kit.place(at.x, at.z, 1.9); if (q) { Object.assign(at, q); let yaw = 0, best = -1; for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI; let f = 0; for (let r = 1.5; r < 12; r += 1.5) { if (G.streamer.collider.hits?.({ x: q.x + sin(a) * r, z: q.z + cos(a) * r }, .3)) break; f = r; } if (f > best) { best = f; yaw = a; } } at.yaw = yaw; at.prop = kit.props.add({ id: 'hanbok-' + site.id, kind: 'hanbok', x: q.x, y: q.y, z: q.z, yaw, sets: SETS, text: ['한복 대여', '갈아입고 산책'], back: '#7a2436', ink: '#fbeedb' }); } }
     greet();
   }
   function open() {
-    const c = st.costume, rows = SETS.map(s => [s.name[sex()], HANBOK.price, async () => { if (!await kit.pay(HANBOK.price)) return false; wear(s); }]); if (c) rows.unshift(['내 옷으로 갈아입기', '반납', () => { off(); }]);
+    const c = st.costume, free = !kit.has('hanbok-first'), cost = free ? 0 : HANBOK.price, rows = SETS.map(s => [s.name[sex()], free ? '첫 대여 무료' : cost, async () => { if (cost && !await kit.pay(cost)) return false; kit.done('hanbok-first', 0, 0); wear(s); }]); if (c) rows.unshift(['내 옷으로 갈아입기', '반납', () => { off(); }]);
     G.interact.show('한복 대여', c ? '입고 있는 한복을 돌려주거나 다른 색으로 갈아입어요' : ['고른 한복을 바로 입어요. 멀리 떠나면 저절로 반납돼요', site.id === 'suwon' ? '한복을 입으면 화성행궁 입장이 무료예요' : '사람들이 알아보고 말을 걸어요'], rows);
   }
   function wear(s) {
@@ -27,7 +27,7 @@ export function createHanbok(kit, site, ll) {
     if (random() < .5) setTimeout(() => G.hands?.react?.('wave', { seconds: 1.6 }), 900); if (told.size === 5 && kit.done('hanbok-star:' + site.id, 20, 1000)) kit.say('👘 다섯 사람이 한복을 알아봤어요! +20 XP, 1,000원');
   }
   return {
-    id: 'hanbok', icon: '👘', name: '한복 빌려 입기', hint: `${HANBOK.price.toLocaleString()}원 (추정)`, at, step, wear, off, start: open,
+    id: 'hanbok', icon: '👘', name: '한복 빌려 입기', get hint() { return kit.has('hanbok-first') ? `${HANBOK.price.toLocaleString()}원 (추정)` : '첫 대여 무료'; }, at, step, wear, off, start: open,
     near(out) { if (at.y == null) return; const d = kit.away(at); if (d < 4) out.push({ kind: 'visit', x: at.x, z: at.z, d, r: 4, icon: '👘', label: st.costume ? '한복 반납, 갈아입기' : '한복 빌려 입기', run: open }); },
     info: () => ({ on: st.costume?.id || null, met: told.size }), dispose() { },          // the clothes stay on for the way through the town (index.js takes them back far away)
   };
