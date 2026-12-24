@@ -416,7 +416,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
     litter.receiveShadow = true;
     // nothing grows through the quays of the passenger harbours: their ground counts as water
     let quays = null; import('../harbours/ports.js').then(m => { quays = Object.values(m.PORTS).map(p => [...p.at, p.ship ? 110 : 34]); }).catch(() => { quays = []; });
-    let view; const green = {};
+    let view; const crownMat = leaves, green = {}; // inside onRebuild `leaves` is the count of fallen leaves
     const api = createStreetProps({
       ...o, geometry: fan(9, false, bare),
       material: leaves,
@@ -440,8 +440,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
         const twigs = bare && !(pz > 43e4 && H(px, pz) < 600);
         if (bare && twigs === !!green.on) {
           green.on = !twigs;
-          green.sets ||= [[api.mesh.geometry, sapling.geometry, leaves.map], [fan(9, false, false), saplingGeo(false), leafMap(false)]];
-          [api.mesh.geometry, sapling.geometry, leaves.map] = green.sets[+!twigs];
+          green.sets ||= [[api.mesh.geometry, sapling.geometry, crownMat.map], [fan(9, false, false), saplingGeo(false), leafMap(false)]];
+          [api.mesh.geometry, sapling.geometry, crownMat.map] = green.sets[+!twigs];
         }
         view.begin();
         // Pale and thick in winter, half rotted under green trees

@@ -143,10 +143,14 @@ export function buildPond(H, data = POND) {
       if (small) { const c = [V.reduce((s, v) => s + v.x, 0) / n, 56.7, V.reduce((s, v) => s + v.z, 0) / n], a = at(0, wide, ye[0]), e = at(1, wide, ye[1]); b.tri([a, e, c], [0, 1, 0], C.turf, 3, .02, [[a[0], a[2]], [e[0], e[2]], [c[0], c[2]]]); } // too small for the 10 m ground
       if (ri) { for (let k = 0; k < 2; k++) if (hash(i, k + 20) > .55) { const t = hash(i, k + 30), s = .25 + .45 * hash(i, k + 40), c = at(t, .4 + hash(i, k + 50), yp); rock(b, c[0], yp - .15, c[2], s, i * 3 + k); } continue; }
       if (hash(i, 77) > .8) { const s = .25 + .4 * hash(i, 78), c = at(hash(i, 79), 1.1, yp); rock(b, c[0], yp - .2, c[2], s, i + 500); }
-      const f = wide - .15, fp = at(0, f, ye[0]), fq = at(1, f, ye[1]), fold = (fq[0] - fp[0]) * (q.x - p.x) + (fq[2] - fp[2]) * (q.z - p.z) < .35 * L * L; // inside a sharp corner the offset line doubles back
-      if (!fold) b.stem([fp[0], fp[1] - .3, fp[2]], [fp[0], fp[1] + .75, fp[2]], .05, .045, C.wood, 5, .3); if (!fold) b.stem([fp[0], fp[1] + .68, fp[2]], [fq[0], fq[1] + .68, fq[2]], .02, .02, C.rope, 3, .3);
+      const f = wide - .15;
       solids.push(solid([at(0, 0, 0), at(1, 0, 0), at(1, f, 0), at(0, f, 0)].flatMap(v => [v[0] + ox, v[2] + oz]), max(yp, yq, ...ye) + .7));
     }
+    if (ri) return;
+    // the rope along the bank: posts where the offset line keeps its distance from the water, so it neither crosses itself nor ends in the air at a sharp corner
+    const f = wide - .15, far = p => V.every((a, k) => { const c = V[(k + 1) % n], dx = c.x - a.x, dz = c.z - a.z, t = min(1, max(0, ((p[0] - a.x) * dx + (p[2] - a.z) * dz) / (dx * dx + dz * dz || 1))); return hypot(p[0] - a.x - dx * t, p[2] - a.z - dz * t) > f * .8; });
+    const F = []; for (const p of V) { const q = [p.x + p.nx * f, h(p, wide) + .05, p.z + p.nz * f], l = F.at(-1); if (far(q) && !(l && hypot(q[0] - l[0], q[2] - l[2]) < 1.4)) F.push(q); }
+    F.forEach((p, k) => { const q = F[(k + 1) % F.length]; b.stem([p[0], p[1] - .3, p[2]], [p[0], p[1] + .75, p[2]], .05, .045, C.wood, 5, .3); if (hypot(q[0] - p[0], q[2] - p[2]) < 9) b.stem([p[0], p[1] + .68, p[2]], [q[0], q[1] + .68, q[2]], .02, .02, C.rope, 3, .3); });
   });
   for (const [x, z, w, d] of PAVILIONS) { const y = max(56.6, H(ox + x, oz + z) + .02); pavilion(b, x, z, w, d, y); solids.push(solid([[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([a, c]) => [ox + x + a / 2, oz + z + c / 2]), y + .75)); }
   return { b, solids };

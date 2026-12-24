@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3074,
-  "layer2Assets": 2969,
+  "totalAssets": 3077,
+  "layer2Assets": 2972,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -42871,17 +42871,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-1.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-1.glb",
-      "sha256": "de76ca97c9c2c9a68f135c83be1f48dde20d075f9abd54ffe5313800f757c8f1",
-      "bytes": 281228,
+      "sha256": "f6f6f7161e376a8097da3363d1ec65b8825ff52f7ecb44a86d9c7075940d2d18",
+      "bytes": 302884,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2853,
-      "matchedBits": 2838,
-      "matchRate": 0.994742,
-      "zScore": 52.8518,
-      "tris": 21397,
+      "geomBits": 3013,
+      "matchedBits": 2998,
+      "matchRate": 0.995022,
+      "zScore": 54.3443,
+      "tris": 23215,
       "quantTransforms": [
         {
           "s": [
@@ -42900,17 +42900,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-2.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-2.glb",
-      "sha256": "976a14478ee0e2188a14d887eeeca8c341c495376bea81f7064c60e77728a3ff",
-      "bytes": 515084,
+      "sha256": "ac93e374eb3a94c4bbb3b61726ce11e5cbe25548bafb28c1ffa7960ade1620ec",
+      "bytes": 546612,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 5317,
-      "matchedBits": 5293,
-      "matchRate": 0.995486,
-      "zScore": 72.2595,
-      "tris": 40222,
+      "geomBits": 5530,
+      "matchedBits": 5506,
+      "matchRate": 0.99566,
+      "zScore": 73.7185,
+      "tris": 42964,
       "quantTransforms": [
         {
           "s": [
@@ -42958,17 +42958,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-4.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-4.glb",
-      "sha256": "3dcd77c09229ae752d992e932daa360052c97d1c0b71575405d9cbab7c38e954",
-      "bytes": 389836,
+      "sha256": "9bc99e97ace9267852cff02a40021effa03f25112e366a4f6d949b715fb9be7d",
+      "bytes": 413724,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 4056,
-      "matchedBits": 4031,
-      "matchRate": 0.993836,
-      "zScore": 62.9016,
-      "tris": 30498,
+      "geomBits": 4205,
+      "matchedBits": 4180,
+      "matchRate": 0.994055,
+      "zScore": 64.0749,
+      "tris": 32598,
       "quantTransforms": [
         {
           "s": [
@@ -42987,17 +42987,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-5.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-5.glb",
-      "sha256": "28beccaeb998bf18861365d3c5fa7ce179cd1b1f1656366da58f8f69ae034513",
-      "bytes": 639048,
+      "sha256": "131ffe957d32d09a66989ad95ed384dbe98b15e19390c81e06030495eb8abab6",
+      "bytes": 682896,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 6514,
-      "matchedBits": 6476,
-      "matchRate": 0.994166,
-      "zScore": 79.7677,
-      "tris": 49796,
+      "geomBits": 6852,
+      "matchedBits": 6814,
+      "matchRate": 0.994454,
+      "zScore": 81.8587,
+      "tris": 53588,
       "quantTransforms": [
         {
           "s": [
@@ -43016,17 +43016,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-6.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-6.glb",
-      "sha256": "0255017304f94c314267f179a7237095418c5af2ebcabdaa5ed55067856bc02c",
-      "bytes": 92064,
+      "sha256": "eec567a681b03270e9908a617b99c7f9246f03fd83d5c861ca44010ec69989e3",
+      "bytes": 96936,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 839,
-      "matchedBits": 833,
-      "matchRate": 0.992849,
-      "zScore": 28.5512,
-      "tris": 6645,
+      "geomBits": 866,
+      "matchedBits": 860,
+      "matchRate": 0.993072,
+      "zScore": 29.0201,
+      "tris": 7057,
       "quantTransforms": [
         {
           "s": [
@@ -43045,17 +43045,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-7.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-7.glb",
-      "sha256": "e58a27019b7c1c9683ae6ed76dd055e0936d3540edeb50439bc5258420dc76ec",
-      "bytes": 256856,
+      "sha256": "82e51f7e90eba092ff7082e0a465ed5807eb6b9a1c12303cf604b45b9847fcb8",
+      "bytes": 272192,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2652,
-      "matchedBits": 2613,
-      "matchRate": 0.985294,
-      "zScore": 49.9829,
-      "tris": 19989,
+      "geomBits": 2769,
+      "matchedBits": 2730,
+      "matchRate": 0.985915,
+      "zScore": 51.139,
+      "tris": 21363,
       "quantTransforms": [
         {
           "s": [
@@ -43086,30 +43086,18 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-8.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-8.glb",
-      "sha256": "b9230cd699c45916b46be22fae89e678f86321743d0c068b1a80b61230c474e1",
-      "bytes": 513716,
+      "sha256": "e18489fdf77f120a4c6c491d6ceae0da04c0ad99dd47c73cedd4ebb311051876",
+      "bytes": 549484,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 5375,
-      "matchedBits": 5350,
-      "matchRate": 0.995349,
-      "zScore": 72.6324,
-      "tris": 39927,
+      "geomBits": 5651,
+      "matchedBits": 5623,
+      "matchRate": 0.995045,
+      "zScore": 74.4282,
+      "tris": 42917,
       "quantTransforms": [
-        {
-          "s": [
-            0.004879279245992244,
-            0.004879279245992244,
-            0.004879279245992244
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
         {
           "s": [
             0.004884024246697527,
@@ -43127,17 +43115,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-9.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-9.glb",
-      "sha256": "c81d9e5cf832ad3b8dfe079f21dc921094c7e984a959d92f384464a8dac95d14",
-      "bytes": 111056,
+      "sha256": "9d86fbc031427c72f59cd545023130efca46030fb0ee7f5b44e14c18c40af367",
+      "bytes": 117024,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1109,
-      "matchedBits": 1107,
-      "matchRate": 0.998197,
-      "zScore": 33.1815,
-      "tris": 7946,
+      "geomBits": 1149,
+      "matchedBits": 1147,
+      "matchRate": 0.998259,
+      "zScore": 33.7789,
+      "tris": 8406,
       "quantTransforms": [
         {
           "s": [

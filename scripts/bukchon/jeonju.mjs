@@ -42,8 +42,8 @@ export function buildBlock(n) {
   const id = `palace-kr-hanok-jeonju-${n}`, m = L.meta.find(e => e.id === id), h = WORLD.heroLandmarks.find(e => e.id === id), [ox, oz] = toXZ([h.lat, h.lon]), oy = 0;
   const M = new Mesh(), far = [], tops = [], report = { houses: 0, wings: 0, shops: 0, signs: 0, gates: 0, through: 0 };
   const P0 = m.coll.map(c => c.pts.map(([x, z]) => [x + ox, z + oz])), mid = P0.map(p => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]);
-  // Fine parts only where someone in a street or lane can look at them
-  M.unseen = ([x, , z], below) => !seg.some(s => segDist(x, z, s.a, s.b) < (below ? 7 : 22) + s.w / 2);
+  // Fine parts only where someone in a street or lane can look at them. Undersides reach as far: many lots have no wall, and a roof without its underside floats over the house
+  M.unseen = ([x, , z], below) => !seg.some(s => segDist(x, z, s.a, s.b) < (below ? 26 : 22) + s.w / 2);
   m.coll.forEach((c, i) => {
     const low = V.blocks[n][i].base + .4, [mx, mz] = mid[i], pts = V.blocks[n][i].outline?.map(([x, z]) => [x + ox, z + oz]) ?? P0[i];
     const near = seg.filter(s => segDist(mx, mz, s.a, s.b) < 34), main = near.filter(s => s.main), seed = Math.round(Math.abs(mx * 7 + mz * 13));

@@ -52,7 +52,8 @@ export function make(L) {
   // src/worker-tables.js ROAD_Y
   const RY = [0.115, 0.110, 0.105, 0.100, 0.095, 0.090, 0.075, 0.065, 0.060];
   // 먹기와색 = public/props/hanok-roofs.js GIWA
-  const CROP = lin([0.3, 0.42, 0.17]), GLASS = lin([0.36, 0.31, 0.24]), SIGNC = lin([0.8, 0.68, 0.5]), LANTC = lin([0.86, 0.3, 0.2]), GRAVEL = lin([0.64, 0.6, 0.53]), DIRT = lin([0.47, 0.39, 0.28]), SETT = lin([0.52, 0.51, 0.49]), STONE = lin([0.58, 0.55, 0.5]), GIWA = lin([0.196, 0.212, 0.235]), TIMBER = lin([0.42, 0.27, 0.16]), DOOR = lin([0.35, 0.22, 0.13]);
+  const CROP = lin([0.3, 0.42, 0.17]), GLASS = lin([0.36, 0.31, 0.24]), SIGNC = lin([0.8, 0.68, 0.5]), LANTC = lin([0.86, 0.3, 0.2]), HANJI = lin([0.76, 0.69, 0.56]), // lantern paper, door paper
+    GRAVEL = lin([0.64, 0.6, 0.53]), DIRT = lin([0.47, 0.39, 0.28]), SETT = lin([0.52, 0.51, 0.49]), STONE = lin([0.58, 0.55, 0.5]), GIWA = lin([0.196, 0.212, 0.235]), TIMBER = lin([0.42, 0.27, 0.16]), DOOR = lin([0.35, 0.22, 0.13]);
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const quartersOf = O => QUARTERS.map(([id, la, lo, r]) => ({ id, x: (lo - O.lon) * O.kx, z: -(la - O.lat) * O.kz, r }));
   const quarterAt = (Q, x, z) => Q.find(q => Mhypot(x - q.x, z - q.z) <= q.r) || null;
@@ -234,7 +235,7 @@ export function make(L) {
         bx(0, 0.12, g + 2.6, [0.24, 0.22, w], TIMBER);
         bx(0, 0.1, g + 0.2, [0.22, 0.4, w - 0.4], TIMBER);
         bx(0, 0.05, g + 1.35, [0.05, 1.9, w - 0.4], GLASS.map(v => v * (1 + 0.12 * kind)));
-        { const [x, z] = at(0, 0.09); out.push({ x, y: g + 1.35, z, yaw, s: [0.02, 1.8, w - 0.5], col: LANTC, lh: 1 }); }
+        { const [x, z] = at(0, 0.09); out.push({ x, y: g + 1.35, z, yaw, s: [0.02, 1.8, w - 0.5], col: HANJI, lh: 1 }); }
         const nb = Mmax(2, Mround((w - 0.4) / 0.55));
         for (let j = 1; j < nb; j++) bx(-(w - 0.4) / 2 + (w - 0.4) * j / nb, 0.11, g + 1.35, [0.04, 1.9, 0.04], TIMBER);
         for (const y of [0.9, 1.8]) bx(0, 0.11, g + y, [0.04, 0.04, w - 0.4], TIMBER);
@@ -314,7 +315,7 @@ export function make(L) {
     };
     const M4 = new THREE.Matrix4(), QQ = new THREE.Quaternion(), QP = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), CC = new THREE.Color();
     // 밤 층(block-yards 그대로: 등롱 머리 Lambert 발광 + streetlight-pools 재질 웅덩이)
-    const hm = new THREE.MeshLambertMaterial({ color: new THREE.Color(...LANTC), emissive: new THREE.Color(...LED), emissiveIntensity: 0 });
+    const hm = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: new THREE.Color(...LED), emissiveIntensity: 0 });
     const hg = new THREE.BoxGeometry(1, 1, 1);
     const heads = new THREE.InstancedMesh(hg, hm, LMAX);
     heads.name = 'hanok-lanterns'; heads.count = 0; heads.visible = false; heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(heads);
@@ -324,8 +325,8 @@ export function make(L) {
     const glow = () => src?.material?.uniforms?.uGlow?.value || 0;
     const fill = () => {
       heads.count = 0;
-      for (const it of lit) { if (heads.count >= LMAX) break; heads.setMatrixAt(heads.count++, M4.compose(V.set(it.x, it.y, it.z), QQ.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); }
-      heads.instanceMatrix.needsUpdate = true; heads.computeBoundingSphere();
+      for (const it of lit) { if (heads.count >= LMAX) break; heads.setMatrixAt(heads.count++, M4.compose(V.set(it.x, it.y, it.z), QQ.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); heads.setColorAt(heads.count - 1, CC.setRGB(...it.col)); }
+      heads.instanceMatrix.needsUpdate = true; if (heads.instanceColor) heads.instanceColor.needsUpdate = true; heads.computeBoundingSphere();
       if (pools) {
         pools.count = 0;
         for (const it of lit) { const p = pools.count < LMAX && H && poolAt(H, it); if (p) pools.setMatrixAt(pools.count++, M4.compose(V.set(p.x, p.y, p.z), QQ.setFromAxisAngle(UP, p.yaw), S.set(PX * p.k, 1, PZ * p.k))); }
