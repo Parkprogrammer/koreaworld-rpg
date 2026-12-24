@@ -1,6 +1,6 @@
 // What WebGLRenderer does for a material and Three's node renderer does not (src/webgpu/renderer.js, ports.js), on both
 // backends: calls before a draw, also on the quick path, new letters of the signs sent alone, and shadows with a shape of
-// their own for dogs and window parts, the street that glass mirrors, and bars thinner than a pixel. node tests/webgpu-hooks.mjs [--gl or --target]
+// their own for dogs and window parts, the street that glass mirrors, and bars thinner than a pixel. node tests/webgpu-hooks.mjs [--gl or --target] [--usual or --thin]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -17,12 +17,19 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const browser = await launch(), only = ['target', 'gl'].filter(m => process.argv.includes('--' + m));
+const browser = await launch(), only = ['target', 'gl'].filter(m => process.argv.includes('--' + m)), half = ['usual', 'thin'].find(p => process.argv.includes('--' + p));
 try {
   for (const mode of only.length ? only : ['target', 'gl']) {
     const page = await browser.newPage(); page.on('pageerror', e => console.log('PE', e.message)); page.on('console', m => m.type() === 'error' && console.log('   ', m.text().slice(0, 600)));
     await page.goto(`http://127.0.0.1:${server.address().port}/tests/webgpu/hooks.html?touch=0&tier=high&gpu=${mode}`); await page.waitForFunction('window.ready', null, { timeout: 90000 });
     if (mode === 'target' && !await page.evaluate('api.webgpu')) { console.log('[SKIP] webgpu: no adapter'); continue; }
+    if (half !== 'usual') {
+      const bars = await page.evaluate('api.bars()'); console.log(mode, 'bars', JSON.stringify(bars));
+      assert.ok(bars.seen.every(d => d > .05) && bars.after.every(d => Math.abs(d) < .02), mode + ': thin bars before a lit window vanish, or stay when they are gone');
+      const leave = await page.evaluate('api.leave()'); console.log(mode, 'leave', JSON.stringify(leave));
+      assert.ok(leave.trail < 40 && leave.glow < 600, mode + ': a walker leaves lines behind, or a window that went dark still glows');
+      if (half === 'thin') { assert.deepEqual(await page.evaluate('api.errors'), [], mode); await page.close(); console.log(`[PASS] ${mode}: thin bars are seen, and what leaves is gone`); continue; }
+    }
     const hook = await page.evaluate('api.hook()'); console.log(mode, 'hook', JSON.stringify(hook));
     assert.ok(hook.quick && hook.right && hook.objects === 2); assert.equal(hook.calls, 24, mode + ': once for each object and picture, not for shadows');
     assert.ok(hook.dark < 20 && hook.lit > 180, mode + ': a value that a hook changes is not drawn');
@@ -39,10 +46,6 @@ try {
       const { n, x, z, at: [dx, dz] } = dogs[kind];
       assert.ok(n > 150 && Math.abs(z[1] - z[0] - long) < .25 && Math.abs((z[0] + z[1]) / 2 - dz) < .25 && x[0] - dx < -.2 && x[0] - dx > -tall - .3 && x[1] - dx < .25, `${mode}: the shadow of the ${kind} is not its own`);
     }
-    const bars = await page.evaluate('api.bars()'); console.log(mode, 'bars', JSON.stringify(bars));
-    assert.ok(bars.seen.every(d => d > .05) && bars.after.every(d => Math.abs(d) < .02), mode + ': thin bars before a lit window vanish, or stay when they are gone');
-    const leave = await page.evaluate('api.leave()'); console.log(mode, 'leave', JSON.stringify(leave));
-    assert.ok(leave.trail < 40 && leave.glow < 600, mode + ': a walker leaves lines behind, or a window that went dark still glows');
     const sheet = await page.evaluate('api.sheet()'); console.log(mode, 'sheet', JSON.stringify(sheet));
     for (const [turn, want] of [['first', [0, 1, 2]], ['second', [2, 0, 1]]]) assert.deepEqual(sheet[turn].map(c => c.indexOf(Math.max(...c))), want, mode + ': a board still shows its old picture');
     const rooms = await page.evaluate('api.rooms()'); console.log(mode, 'rooms', JSON.stringify(rooms));

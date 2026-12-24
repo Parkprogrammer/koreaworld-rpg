@@ -73,16 +73,17 @@ window.api = {
   // goes dark. Returns how many pixels are still off a few frames later, against the settled picture.
   async leave() {
     const flat = (w, h, c, x, z, y) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: c })); m.position.set(x, y, z); return m; };
-    const px = 2 * 6 * Math.tan(20 * Math.PI / 180) / H, ground = flat(5, 3, 0xb0b0b0, 0, 0, .02), body = new T.Group(); scene.add(ground);
+    const px = 2 * 6 * Math.tan(20 * Math.PI / 180) / H, ground = flat(5, 3, 0xb0b0b0, 0, 0, .02), body = new T.Group(); scene.add(ground); await draw(24); const empty = await shot();
     for (let i = 0; i < 40; i++) body.add(flat((9 + i * 7 % 5) * px, 1.5 * px, 0x181818, 0, (i - 20) * 1.5 * px, .08));
-    body.position.x = -150 * px; scene.add(body); await draw(16);
+    body.position.x = -150 * px; scene.add(body); await draw(4);
     for (let i = 0; i < 24; i++) { body.position.x += 11 * px; await step(); }
-    const walked = await shot(); body.position.x += 1000 * px; await draw(90); const empty = await shot(); scene.remove(body);
+    const walked = await shot(); scene.remove(body);
     // Only what lies more than three steps behind the body.
     for (let i = 0; i < walked.length; i += 4) if (i / 4 % W > W / 2 + 70) walked.set(empty.subarray(i, i + 4), i);
     const trail = apart(walked, empty, 45).n;
-    const pane = flat(1, 1, 0xffe0b0, 0, 0, .05), frame = [-1, 0, 1].map(k => flat(1.4 * px, 1, 0x303030, k * .4, 0, .07)); scene.add(pane, ...frame); await draw(60);
-    pane.material.color.set(0x101418); await draw(12); const soon = await shot(); await draw(120); const glow = apart(soon, await shot(), 45).n;
+    const pane = flat(1, 1, 0xffe0b0, 0, 0, .05), frame = [-1, 0, 1].map(k => flat(1.4 * px, 1, 0x303030, k * .4, 0, .07));
+    scene.add(pane, ...frame); pane.material.color.set(0x101418); await draw(40); const dark = await shot(); pane.material.color.set(0xffe0b0); await draw(40);
+    pane.material.color.set(0x101418); await draw(12); const glow = apart(await shot(), dark, 45).n;
     scene.remove(ground, pane, ...frame); return { trail, glow };
   },
   // A letter that comes later. Returns the bytes and copies sent for it, and how far the picture is from one with the whole sheet sent again.
@@ -135,10 +136,10 @@ window.api = {
   // Bars a third of a pixel wide before a lit pane, as on the windows of villas: how much each column darkens, against the share it covers.
   async bars() {
     const px = 2 * 6 * Math.tan(20 * Math.PI / 180) / H, flat = (w, h, c, x, y) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: c })); m.position.set(x, y, 0); scene.add(m); return m; };
-    const pane = flat(3, 2, 0xffe0b0, 0, .02); await draw(48); const bare = await shot();
+    const pane = flat(3, 2, 0xffe0b0, 0, .02); await draw(24); const bare = await shot();
     const all = [pane, ...Array.from({ length: 9 }, (_, i) => flat(px * .33, 2, 0x202020, (i * 8 + .37 * i - 32) * px, .06))]; await draw(64); const seen = await shot();
     const light = (d, x) => { let s = 0; for (let y = -30; y < 30; y++) { const i = ((H / 2 + y) * W + W / 2 + x) * 4; s += d[i] + d[i + 1] + d[i + 2]; } return s; };
-    scene.remove(...all.slice(1)); await draw(90); const after = await shot(); scene.remove(pane);
+    scene.remove(...all.slice(1)); await draw(48); const after = await shot(); scene.remove(pane);
     const lost = d => Array.from({ length: 9 }, (_, i) => { const at = Math.floor(i * 8 + .37 * i - 32); let lost = 0; for (let x = at - 1; x < at + 3; x++) lost += 1 - light(d, x) / light(bare, x); return +lost.toFixed(3); });
     return { seen: lost(seen), after: lost(after) };
   },
