@@ -185,8 +185,8 @@ console.log('[PASS] 2. wait on red, cross on green');
 // axis 0. Only the two walkers and clock are staged on the real chains.
 if (PLACE === 'Seomyeon') for (const edge of [false,true]) {
   const [ax,az,bx,bz,x,z,tx,tz] = edge
-    ? [183238.75017,267287.60232,183232.69609,267281.90735,183238.51462,267287.86454,183232.69797,267282.14534]
-    : [183900.1682,267121.066,183905.022,267125.321,183900.02732,267121.37032,183904.71627,267125.32354];
+    ? [183238.75017,267287.60232,183232.69609,267281.90735,183238.51274,267287.62655,183232.69609,267281.90735]
+    : [183900.1682,267121.066,183905.022,267125.321,183900.33305,267121.36778,183905.022,267125.321];
   const nearEnd=(c,e,x,z)=>{ const [u,v]=endXZ(c,e); return Math.hypot(u-x,v-z)<.01; };
   const from=chs.find(c=>nearEnd(c,edge,ax,az));
   const link=(edge ? from?.n1 : from?.n0)?.find(q=>q[2] && q[1] && nearEnd(q[0],1,bx,bz));
@@ -204,7 +204,7 @@ if (PLACE === 'Seomyeon') for (const edge of [false,true]) {
   // hs0: bits 13 and up pick who pushes a stroller (walk-style.js pushesStroller, 10% slower); this walker does not
   const gate=(withNeighbour)=>{
     const a={npc:{uuid:'skew',age:32,displayName:'하',districtShort:npc.activeGu},arch,isCrowd:true,
-      x,y:coll.roadAt(x,z),z,pts:from.p,ch:from,vi:edge ? from.p.length/2-1 : 0,d:edge ? 1 : -1,ln:edge ? -.238 : .306,activity:'walk',
+      x,y:coll.roadAt(x,z),z,pts:from.p,ch:from,vi:edge ? from.p.length/2-1 : 0,d:edge ? 1 : -1,ln:.3,activity:'walk',
       spd:speed,spd0:speed,hs:1,hs0:4+(50<<13),hM:1.7,yaw,p:0,c:0x879cac,sw:.23};
     npc.active.length=npc.crowd.length=0;
     npc.crowd.push(a);
