@@ -53,7 +53,7 @@ for (const species of ['pine', 'zelkova', 'ginkgo']) {
 }
 {
   // Every anchor the rules are written over must still be there.
-  const s = { vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
+  const s = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
   sprayVertices(s);
   assert.ok(s.vertexShader.includes(CROWN_V) && s.vertexShader.includes('transformed=sprayAt;') && s.vertexShader.includes('attribute vec2 corner;'));
   assert.ok(s.vertexShader.indexOf('#include <uv_vertex>') < s.vertexShader.indexOf(CROWN_V), 'the mirrored picture comes after the plain one');
@@ -260,8 +260,8 @@ console.log('Mid-distance trees', { bytes, samples });
 
 // A crown with the sun behind it is lit through its leaves. Bare twigs are not.
 for (const leafy of [true, false]) {
-  const s = { vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
-  sprayVertices(s, leafy);
+  const s = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
+  sprayVertices(s, leafy && { value: 0 });
   assert.equal(s.fragmentShader.includes(THROUGH_F), leafy, 'light through the leaves');
   assert.equal(s.fragmentShader.split('#include <lights_fragment_end>').length, 2);
 }
