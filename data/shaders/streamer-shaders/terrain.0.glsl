@@ -112,7 +112,7 @@ glow=glow*shade+spill*(weight*smoothstep(.24,.88,uNight))*(.098+min(base*.96,vec
 
 uniform sampler2D tTurf;uniform float uTurf;
 /* road age */
-uniform sampler2D tRoadAge,tLots;uniform float uRoadAge;
+uniform sampler2D tRoadAge,tLots,tWall;uniform float uRoadAge;
 // Coverage of a line w metres wide at distance d, seen through a pixel f metres wide.
 float ageLine(float d,float w,float f){return (1.-S(.5*w,.5*w+f,abs(d)))*min(1.,w/f);}
 // Korean pavements: 200 x 100 mm blocks in herringbone, 300 mm squares, 600 x 300 mm stone.
