@@ -69,12 +69,12 @@ export function platform(kind, x, z) { if (kind !== 'swing') return 0; const u =
 const ROUND = 1; // metres outside the seats on which people walk round
 
 /**
- * @param host { X, Y, Z, walk, parts: { kind: part }, now(kind), seat(kind, i) -> { p, q }, mine() -> { kind, i } | null, player() -> Vector3, hour(), phone }
+ * @param host { X, Y, Z, walk, parts: { kind: part }, boats: { kind: { rows, out(t) } }, now(kind), seat(kind, i) -> { p, q }, mine() -> { kind, i } | null, player() -> Vector3, hour(), phone }
  */
 export function createVisitors(host) {
   const { X, Y, Z, walk, phone } = host, map = createMap(walk), list = [], riders = [], packs = [], fields = new Map(), ground = walk.y;
   const SEATS = phone ? 3 : 5, STROLL = phone ? 10 : 24;
-  let clock = 0, shown = false; list.thin = THIN;
+  let clock = 0, shown = false; list.thin = THIN; const boats = [];
   const person = (id, age, sex) => { const q = { id: 'island/' + id, npc: { uuid: 'island/' + id, age, sex }, age, sex, x: X, y: -1e4, z: Z, yaw: 0, mode: 'stand', seatHeight: SIT, smile: .55 }; list.push(q); return q; };
   const hide = q => { q.y = -1e4; q.tip = null; };
 
@@ -87,6 +87,16 @@ export function createVisitors(host) {
       q.free = true; const E = w.e + w.back; riders.push({ q, kind, side, i: w.i, a: w.a, a0: w.a0, r: radius, e: E, cx, cz, off, far: w.far + w.back, late: rnd(k + .1) * LATE, ex: cx + sin(w.a0) * E + cos(w.a0) * off, ez: cz + cos(w.a0) * E - sin(w.a0) * off, luck: rnd(k + .9) });
     }
   });
+  // ---- the boats: people get in and out inside the rock, so they are only there while the boat is in the open ----
+  Object.entries(host.boats || {}).forEach(([kind, { rows }], r) => rows.forEach((_, i) => { if (phone && i % 2 && i > 1) return; const k = 900 + r * 20 + i; const q = person(kind + i, 13 + round(rnd(k + .3) * 26), rnd(k + .7) < .5 ? '남자' : '여자'); q.free = true; boats.push({ q, kind, i, luck: rnd(k + .9) }); }));
+  function float(o, now, share, P) { const s = host.now(o.kind), me = host.mine(); if (!s.on || o.luck > share || me && me.kind === o.kind && me.i === o.i || !host.boats[o.kind].out(s.t)) return hide(o.q); const seat = host.seat(o.kind, o.i); if (hypot(seat.p.x - P.x, seat.p.z - P.z) > REACH) return hide(o.q); sit(o.q, seat, .06, BARS); }
+  /** in a seat, tilted with it, and with the back against the rest */
+  function sit(q, seat, b, act) {
+    const f = seat.q, u = SIT, yaw = atan2(2 * (f.x * f.z + f.w * f.y), 1 - 2 * (f.x * f.x + f.y * f.y));
+    q.x = seat.p.x - u * 2 * (f.x * f.y - f.w * f.z) - b * 2 * (f.x * f.z + f.w * f.y); q.y = seat.p.y - u * (1 - 2 * (f.x * f.x + f.z * f.z)) - b * 2 * (f.y * f.z - f.w * f.x); q.z = seat.p.z - u * 2 * (f.y * f.z + f.w * f.x) - b * (1 - 2 * (f.x * f.x + f.y * f.y));
+    q.mode = 'sit'; q.an = 0; q.tableYaw = yaw; q.act = act; q.yaw = yaw; const c = cos(yaw / 2), n = -sin(yaw / 2); // what is left of the turn beside the yaw
+    q.tip = [c * f.x + n * f.z, c * f.y + n * f.w, c * f.z - n * f.x, c * f.w - n * f.y];
+  }
   const run = (kind, now) => { const D = LENGTH[kind] + STAY, s = stage(kind, now); return { n: round((now - (s.on ? s.t + STAY : STAY - s.left)) / D), u: s.on ? s.t + STAY : STAY - s.left }; };
   function ride(o, now, share, P) {
     const { q } = o, s = run(o.kind, now), mine = (s.n & 1) === o.side, me = host.mine(), b = boarding(mine, s.u, o.far, o.late);
@@ -94,12 +104,7 @@ export function createVisitors(host) {
     q.tip = null; q.act = null; q.mode = 'stand';
     if (b.k === 0) { q.x = X + o.ex; q.z = Z + o.ez; q.y = Y + ground + platform(o.kind, o.ex - o.cx, o.ez - o.cz); q.yaw = o.a0 + PI; q.an = o.luck < share * .22 ? -1 : 0; return; }
     const seat = host.seat(o.kind, o.i), low = seat.p.y - SIT;
-    if (b.k === 1) { // in the seat, tilted with it, and with the back against the rest
-      const f = seat.q, u = SIT, b = o.kind === 'chairs' ? 0 : .09, yaw = atan2(2 * (f.x * f.z + f.w * f.y), 1 - 2 * (f.x * f.x + f.y * f.y));
-      q.x = seat.p.x - u * 2 * (f.x * f.y - f.w * f.z) - b * 2 * (f.x * f.z + f.w * f.y); q.y = seat.p.y - u * (1 - 2 * (f.x * f.x + f.z * f.z)) - b * 2 * (f.y * f.z - f.w * f.x); q.z = seat.p.z - u * 2 * (f.y * f.z + f.w * f.x) - b * (1 - 2 * (f.x * f.x + f.y * f.y));
-      q.mode = 'sit'; q.an = 0; q.tableYaw = yaw; q.act = o.kind === 'chairs' ? LAP : BARS; q.yaw = yaw; const c = cos(yaw / 2), n = -sin(yaw / 2); // what is left of the turn beside the yaw
-      q.tip = [c * f.x + n * f.z, c * f.y + n * f.w, c * f.z - n * f.x, c * f.w - n * f.y]; return;
-    }
+    if (b.k === 1) return sit(q, seat, o.kind === 'chairs' ? 0 : .09, o.kind === 'chairs' ? LAP : BARS);
     // in from the edge, round the ring if the seat is not on this side, and up to it
     const turn = wrap(o.a - o.a0), arc = abs(turn) * (o.r + ROUND), first = arc ? o.e - o.r - ROUND : o.far, s1 = b.k * o.far, rad = o.e - min(s1, first) - max(0, s1 - first - arc), t = arc ? max(0, min(1, (s1 - first) / arc)) : 0, an = o.a0 + turn * t, side = o.off * (1 - b.k), dir = mine ? 1 : -1;
     q.x = X + o.cx + sin(an) * rad + cos(an) * side; q.z = Z + o.cz + cos(an) * rad - sin(an) * side; { const f = Y + ground + platform(o.kind, q.x - X - o.cx, q.z - Z - o.cz); q.y = f + (low - f) * ease(1 - ((1 - b.k) * o.far - .15) / 1.25); }
@@ -131,13 +136,15 @@ export function createVisitors(host) {
   }
 
   return {
-    list, riders, packs, map,
+    list, riders, boats, packs, map,
     get shown() { return shown; },
     /** is a seat taken, or about to be, in the run that is boarding now? */
     taken(kind, i, now) { const share = crowd(host.hour()); return riders.some(o => { if (o.kind !== kind || o.i !== i || o.luck > share) return false; return (run(kind, now).n & 1) === o.side; }); },
+    /** people in the seats of a ride during this run, also those too far away to be shown */
+    aboard(kind, now) { const share = crowd(host.hour()), side = run(kind, now).n & 1; let n = 0; for (const o of boats) if (o.kind === kind && o.luck <= share) n++; for (const o of riders) if (o.kind === kind && o.side === side && o.luck <= share) n++; return n; },
     update(dt, P, now) {
       clock += dt; const h = host.hour(), share = crowd(h), on = share > 0 && hypot(P.x - X - 22, P.z - Z - 25) < 190; if (!on) { if (shown) list.forEach(hide); shown = false; return false; }
-      dt = min(dt, .1); for (const o of riders) ride(o, now, share, P); for (const p of packs) stroll(p, dt, share, P); return shown = true;
+      dt = min(dt, .1); for (const o of riders) ride(o, now, share, P); for (const o of boats) float(o, now, share, P); for (const p of packs) stroll(p, dt, share, P); return shown = true;
     },
   };
 }

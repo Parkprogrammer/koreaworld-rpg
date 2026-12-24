@@ -878,7 +878,9 @@ cityLight.uTwigCut = { value: 0 };
 for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
   facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
 windowRates.value = WINDOW_LIGHT_RATES.noon;
-const _px = { ...street, tLots: { value: lotGrid }, tWall: { value: wallMap }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
+// The map of the open sea, filled by public/nature/sea.js near a coast. Off (uSea[3] is 0) the water is drawn as before.
+const sea = globalThis.__koopSea ||= { tSea: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uSea: { value: new Float32Array(16) } };
+const _px = { ...street, ...sea, tLots: { value: lotGrid }, tWall: { value: wallMap }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
 const cl01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -2067,7 +2069,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return tSet.has(key) && (tDataC.get(key) || fetchTRaw(x,z,false).then(b=>b && cacheTD(key,b)));
     }, terrainDetailInstaller: installTerrainDetail, onWorldChange });
     k.setGroundFill(lGFill); await k.readyP; _kr = krMod = k; k.setGroundFill(lGFill); lUpT = -1; return k;
-  }));
+  }).catch(e => { krProm = null; throw e; }));
 
   const cMid = t => (t + .5) * CHUNK_SIZE, tMid = t => (t + .5) * TERRAIN_TILE_SIZE, isFast = () => lSpd > 28 || lAlt > 90;
   const distL = (x, z) => Mh(x - lPX, z - lPZ), isPin = (cx, cz, r) => { for (const p of pins) if (Mh(cx - p.x, cz - p.z) <= r) return true; return false; };
@@ -2930,7 +2932,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     };
     // A tile can wait a while for its turn, and at 280 m/s its place in the line is old by then.
     for (const it of cmtQ) if (!it.i) it.s = scOf(it.t ? tMid(it.tx) : cMid(it.m.tx), it.t ? tMid(it.tz) : cMid(it.m.tz), Infinity).s;
-    if (!krProm && nearKr(pos.x, pos.z)) void enableKorea();
+    if (!krProm && nearKr(pos.x, pos.z)) enableKorea().catch(() => {});
 
     const pttx = Mf(pos.x / TERRAIN_TILE_SIZE), pttz = Mf(pos.z / TERRAIN_TILE_SIZE), tR = lodCfg.midR + 500, tEv = lodCfg.evictR + 500, tSp = Mc(tR / TERRAIN_TILE_SIZE) + 1;
     tQ.length = 0;

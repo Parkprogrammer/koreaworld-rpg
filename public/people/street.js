@@ -76,8 +76,9 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
       if (e.a !== a) { gone(e); e.a = a; } e.listed = true; e.at = clock; e.dt = Math.min(.25, e.dt + dt);
       const { body, driver } = e; if (!body.visible) e.k = same ? 1 : 0; else if (e.k < 1 && body.ready) e.k = body.seen && body.distance > NEAR ? Math.min(1, e.k + dt / IN) : 1;
       body.visible = soft > .02; fade(e);
+      body.tip = a.tip || null; // a seat of a ride carries them along
       if (aside(e, a)) { e.owed += dt; e.weight.set(a.x, a.z, a.yaw); if (body.footing) { body.footing.reset(); body.footing = null; } body.position.set(a.x, a._gy, a.z); body.yaw = a.yaw; a._av = 1; a._size = e.size; shown++; continue; }
-      if (a.tip) e.weight.set(a.x, a.z, a.yaw); body.tip = a.tip || null; /* a seat of a ride carries them along */ const since = dt + e.owed; e.owed = 0; const line = a === speaker ? a._bt || '' : a.murmur || ''; /* people in a shop talk among themselves */ const on = e.weight.step(dt, a.x, a.z, a.yaw); body.grounded = !a.sit && !a.transfer && !(a.kdT > 0); driver.think(since, !(a.kdT > 0) && (a.gaitMode > 0 || on.speed > .3) ? Math.max(.05, on.speed) : 0, undefined, a, line, body.leg * e.size); a._size = e.size; e.habits.step(a, since, driver.mind.clip, line);
+      if (a.tip) e.weight.set(a.x, a.z, a.yaw); const since = dt + e.owed; e.owed = 0; driver.mind.close = body.row >= 0; const line = a === speaker ? a._bt || '' : a.murmur || ''; /* people in a shop talk among themselves */ const on = e.weight.step(dt, a.x, a.z, a.yaw); body.grounded = !a.sit && !a.transfer && !(a.kdT > 0); driver.think(since, !(a.kdT > 0) && (a.gaitMode > 0 || on.speed > .3) ? Math.max(.05, on.speed) : 0, undefined, a, line, body.leg * e.size); a._size = e.size; e.habits.step(a, since, driver.mind.clip, line);
       body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; let y = a._gy;
       // Somebody drawn with joints of their own stands on the slope, step or kerb under each foot. Only those the street puts on the ground: _syT.
       if (foot && body.row >= 0 && body.seen && body.grounded && a._syT != null && !a.buskLift && !a.inside && !a.guestScene) { const g = body.footing = e.footing ||= createFooting(); g.tread = treadAt; y = g.step(dt, on.x, on.z, on.yaw, a._gy, foot, a) + g.drop; } else if (body.footing) { body.footing.reset(); body.footing = null; }
@@ -85,7 +86,7 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
       // Back into the sofa, as far as the thighs reach: a child stays at the front edge.
       const deep = a.deep ? Math.max(0, Math.min(a.deep, .43 * body.leg * e.size - .2)) : 0; if (a.st) a.st.back = deep > .15; e.deep = deep ? Math.min(deep, e.deep + dt) : Math.max(0, e.deep - dt);
       if (e.deep) { body.position.x -= Math.sin(a.yaw) * e.deep; body.position.z -= Math.cos(a.yaw) * e.deep; }
-      if (body.row >= 0 && e.mood) { e.mood.smile = Math.max(e.mood.smile, (a.smile || 0) * .5); body.mood(e.mood); body.face.look(...driver.eyes(a)); e.mood = null; }
+      if (body.row >= 0 && e.mood) { e.mood.smile = Math.max(e.mood.smile, (a.smile || 0) * .5, /^laugh/.test(body.clip) ? .85 : 0); body.mood(e.mood); body.face.look(...driver.eyes(a)); e.mood = null; }
       // No umbrella without anybody while the shape is on its way.
       if (!body.ready) { a._av = 0; a._held = NOBODY; continue; }
       a._av = 1; // far away the arms come out of the baked walks

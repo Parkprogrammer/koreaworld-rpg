@@ -11,7 +11,7 @@ import { homeWords, apologyGreetings, apologyLine, streetIntroduction, promiseWe
 import { memoryStorage } from './memory-storage.js';
 import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome, canThankForSeat } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
-import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
+import { schedulePace, streetPace, tempWalk, wxWalk, SNOW_UMB } from './pace.js';
 import { idleCue, stepGait, stepPosture, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
 import { pickStyle, styPose, switchOk, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, longSleeve, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, takeoutCup, crossLook } from './walk-style.js';
@@ -143,7 +143,7 @@ export function createNpcManager(
     return start != null && start === planAt(n, h)?.[0];
   };
   // 지방 도시 시민(npc/regional-citizen.js): 서울 시민 묶음을 그 지역 이름,동네,장소로 바꾼 묶음. refreshActive 가 지역마다 정함
-  let regCur = null, inNorth = false, northClothes = null, streetLook = null;
+  let regCur = null, inNorth = false, northClothes = null, streetLook = null, hanokOn = false, ambHanok = {};
   let tradMk = []; // 전통시장 가운데 (data/seoul-markets.json): 장 본 봉지, 끌개 몫에 쓴다
   const northAt = (x, z) => !!streamer.korea?.north?.has(x, z);
   // The KP layer has only anonymous pavement walkers. Keep the KR residents, their
@@ -2142,8 +2142,8 @@ export function createNpcManager(
   };
   // A foot takes about .3 s to climb a kerb (estimated), so the body rises over it instead of jumping its height in one frame.
   // The rate grows with the gap, which keeps up with stairs. Another level (1.8 m) is not a step: take it at once.
-  const easeY = (y, ty, dt) => {
-    const gap = y == null ? Infinity : abs(ty - y), step = dt * min(4.5, max(.5, gap * 6));
+  const easeY = (y, ty, dt, speed = .5) => {
+    const gap = y == null ? Infinity : abs(ty - y), step = dt * min(4.5, max(speed, gap * 6));
     return gap > 1.8 || gap <= step ? ty : ty > y ? y + step : y - step;
   };
   // The same ground at another place near citizen a (people/feet.js): the levels a walks on, never another deck.
@@ -2217,10 +2217,15 @@ export function createNpcManager(
 
   // Far street crowd (ambient-crowd.js): many walkers on the same pavement graph, density from the living population fit.
   // People per chunk = outdoor people x pavement share by zone; split over the chunk's chains by l x v x road class; all estimated.
+  const HANOK_AT = [[35.8146, 127.1526], [35.8365, 129.2105]]; // the middle of PLACES in hanok-wardrobe.js
   const AMB_KID = /child/, AMB_OLD = /senior/; let ambAd = [.45, .05];
   // show: how solid people are drawn. air: the player is up in the air, so there are no near citizens and nobody to step round.
   function ambFrame(dt, px, pz, h, wKey, low, show = 1, air = false) {
     if (!ambArs || disposed || globalThis.__koopNoAmbient || !(walkers || peopleOn())) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
+    // hanbok visitors near a hanok quarter (hanok-wardrobe.js): the far crowd is cast again when the player crosses its edge
+    if (hanokOn !== (!inNorth && (ambHanok.near ? ambHanok.near(px, pz, toX, toZ, hanokOn) : HANOK_AT.some(([la, lo]) => abs(px - toX(lo)) < 900 && abs(pz - toZ(la)) < 900)))) {
+      hanokOn = !hanokOn; amb?.dispose(); amb = ambP = null; ambGh.length = 0; ambKey = '';
+    }
     if (!amb) {
       // wait for npc-places (umbrella kit, nightlife districts) a few seconds; without it the crowd still runs, dry and plain
       if (!pl && (ambWait += dt) < 8) return;
@@ -2229,18 +2234,18 @@ export function createNpcManager(
         inNorth ? import('./north-wardrobe.js').catch(e => {
           console.warn('[amb] KP clothing unavailable', e.message);
           return null;
-        }) : null]);
-      loading.then(([m, clothes]) => {
+        }) : null, hanokOn ? import('./hanok-wardrobe.js').catch(() => null) : null]);
+      loading.then(([m, clothes, hanok]) => {
         // A crossing can finish in either direction during the imports.
         if (disposed || !ambArs || ambP !== loading) return;
-        northClothes = clothes;
+        northClothes = clothes; if (hanok) ambHanok = hanok;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), work = ids.map((id, k) => /worker/.test(id) ? k : -1).filter(k => k >= 0), office = ids.map((id, k) => /office/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
         amb = m.createAmbientCrowd({ THREE, scene, away: peopleAway, trouble, load: walkers, max: 600, tail: 800, archs: ambArs, umb: pl?.umbKit?.(),
-          dress: clothes?.dressWalker,
+          dress: (clothes || hanok)?.dressWalker,
           look: (id, sd, hM, garment) => {
             if (streetLook) return streetLook.look(id, sd, garment);
             const hs = .93 + (sd % 15) * .01;
-            return { hs, ...lookFor(null, id, sd, hM * hs) };
+            const got = { hs, ...lookFor(null, id, sd, hM * hs) }; return hanok ? hanok.colour(got, id, sd, garment) : got;
           },
           // seniors and kids by the hour's group mix (citizen-density groupMixAt), else office, youth and workers
           // and by the school gates when school lets out (npc-places schoolOut: children by a primary school, students by a middle
@@ -2359,7 +2364,7 @@ export function createNpcManager(
       ambE.trio = (!wkEnd && h >= 11.5 && h < 13.5 ? .45 : .12) + .2 * nlP;
       // students leave school in pairs and threes (estimated): near a gate at school-out more pairs and threes
       if (pl?.schoolOut?.(px, pz, h, wkEnd)) { ambE.pairs = max(ambE.pairs, .45); ambE.trio = max(ambE.trio, .5); } ambE.stopMul = 1 + 1.5 * nlP; if (!isRain && nlP > 0) ambE.hurry = .92;
-      ambE.umb = isRain ? pl?.umbKit?.().share?.() ?? 1 : 0;
+      ambE.umb = isRain ? pl?.umbKit?.().share?.() ?? 1 : weather?.mode === 'snow' ? SNOW_UMB / 100 : 0;
       // late at night: people hail taxis at the kerb (Seoul late-night taxi shortage peaks 23 to 1 h in Gangnam, Hongdae,
       // Jongno) and some walk home tipsy. Chance per walking event and share of new walkers, by hour, estimated
       { const t = h < 6 ? h + 24 : h, hc = .035 * (t < 22.5 || t > 28 ? 0 : t < 23.5 ? t - 22.5 : t <= 25 ? 1 : max(0, (28 - t) / 3)); // about 8% of people out at the peak hailing (each waits 25 to 95 s)
@@ -2397,6 +2402,9 @@ export function createNpcManager(
     ambE.passing = !air && driving(); // 차로 지나가는 동안에는 가까운 사람을 줄이지 않는다
     ambE.pedestrianHit = pedestrianHit;
     ambE.low = low && !inNorth; // phones: a smaller far crowd (ambient-crowd AMB.lowPeople)
+    // falling snow: SNOW_UMB of the far crowd under umbrellas (ambE.umb above, the same share as npc-places); on snow or ice
+    // everyone steps shorter at the same cadence (ambient-crowd snowK, the near tier's wxWalk speed)
+    { const wm = weather?.mode, sl = (weather?.snowCover ?? 0) >= 1, ic = !!weather?.icy; if (effW() !== NK[26]) ambE.umb = wm === 'snow' ? SNOW_UMB / 100 : 0; /* snow is not in the crowd key, so set it each frame */ ambE.snowK = wm === 'snow' || sl || ic ? wxWalk(false, wm, ic, sl) : 1; }
     amb.frame(dt, ambE, camera);
     ambE.netsChanged = false;
     // and the near citizens step around the far walkers (walking.js flow grid): proxies within 60 m, heading from yaw while walking
@@ -3327,7 +3335,9 @@ export function createNpcManager(
             trip.sz = lz*slope;
           }
         } else if (trip?.sx != null) ty += trip.sx*gdx + trip.sz*gdz;
-        gy = a.y = easeY(gy, ty, dt);
+        // Finish a stopped footstep on a 35 cm plaza edge in about a third
+        // of a second (estimated). Keep the walking cadence and speed cap.
+        gy = a.y = easeY(gy, ty, dt, settle ? .65 : .5);
       }
       stepped++; kind.n++;
       if (a.buskLift) gy += a.buskLift;
@@ -3412,7 +3422,7 @@ export function createNpcManager(
       // 직전 스타일과 0.4초 동안 섞는다
       if (a.wsB > 0) a.wsB = Math.max(0, a.wsB - dt * 2.5);
       // 보폭과 속도(STYLES 6, 7열): 다리 동작 폭이 줄면 같은 거리에 발걸음이 잦아지고(gait.js), 휴대폰을 보면 조금 느려진다. 바뀔 때는 1초쯤에 걸쳐 따라간다
-      a.wsK = strideOf(a.ws); a.wsV = (a.wsV ?? 1) + (paceOf(a.ws) - (a.wsV ?? 1)) * Math.min(1, dt * 1.2);
+      a.wsK = strideOf(a.ws) * (wxm === 'snow' || icy || snowL ? wxW : 1); /* 눈길, 빙판: 같은 발걸음 빠르기로 보폭이 짧아짐(느려진 속도 wxW만큼, 추정) */ a.wsV = (a.wsV ?? 1) + (paceOf(a.ws) - (a.wsV ?? 1)) * Math.min(1, dt * 1.2);
       a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV * (a.strl ? .9 : a.trl ? .93 : 1) * (a.tps ? .8 : 1) * (a._cnT > simT - .5 && !(a._kidT > simT - .5) ? grpPace(a._cn) : 1) * (a.ntVt > simT ? a.ntV : 1); // 유모차를 밀면 10%, 끌개를 끌면 7%, 한잔하면 20% 느리게 (추정)
       writeHands(a, phase, mv, g);
       // 표정: 오늘 기분으로 입꼬리. 말 거는 상대나 인사할 때는 더 웃는다
@@ -3789,7 +3799,7 @@ export function createNpcManager(
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.(regRide) || null;
       regRide.onBoard = seatBook(m).board; regRide.onAlight = busSeats.alight;
       if (regShel) regShel.onBoard = busSeats.board;
-      regCap = m.createRegionalCap(p => fetch(assetUrl(p)).then(r => (r.ok ? r.arrayBuffer().then(inflate) : null)), cells => { if (dens?.addCells?.(cells)) lastKey = ''; });
+      regCap = m.createRegionalCap(p => fetch(assetUrl(p)).then(r => (r.ok ? r.arrayBuffer().then(inflate) : null)), cells => { if (dens?.addCells?.(cells)) lastKey = ''; }, getJ('data/npc/korea-capacity.json'));
     })
     .catch(e => console.warn('[npc] regional crowd off', e.message)), null);
   getJ('data/seoul-markets.json').then(j => { if (!disposed && Array.isArray(j)) tradMk = j.filter(m => m?.c).map(m => [toX(m.c[1]), toZ(m.c[0])]); }).catch(() => {});
@@ -3925,7 +3935,7 @@ export function createNpcManager(
     // 탈것(택시 등)이 걸린 시간만큼 깃든 시민의 일과 시계를 앞당긴다 (분). 깃들지 않았으면 아무것도 안 한다
     advClock(m) { if (ux?.life) advanceLife(S, m); },
     // 20차: 깃든 동안 T, 시계 누르기는 그 사람의 시계를 다음 시간대로 (npc-ui skipBand). 깃들지 않았으면 null
-    skipBand() { return ux?.life ? ux.skipBand?.() ?? null : null; },
+    skipBand(until) { return ux?.life ? ux.skipBand?.(until) ?? null : null; },
     startRide: x => setNav(x, 0), startSpot: x => setNav(x, 1), sendUtterance, injectTopic, stepSocialNow, update, dispose,
   };
 }

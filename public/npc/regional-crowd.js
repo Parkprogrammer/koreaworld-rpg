@@ -173,8 +173,8 @@ export const hillSeason = (lat, we, t = Date.now(), lon = NaN) => { if (Number.i
 // 2 m wide). Their chains carry wy (the walkway height at each point) and npc.js keeps the walkers at it. attrW counts a WALL_WALKS circle
 // as ATTR_WALKS (visitors by day, the promenade curve in the evening) and WALL_K is x on a wall chain's weight, as HILL_K (at 3 the wall
 // took every walker in view by Janganmun at 14 h and left the streets below empty). [name, lat, lon, radius m]: the whole ring (37.2772 to 37.2893, 127.0087 to 127.0253).
-// ESTIMATED (no visitor counts)
-export const WALL_WALKS = [['Hwaseong', 37.2832, 127.0170, 950]], WALL_D = [-0.45, 0.45], WALL_K = 1;
+// ESTIMATED (no visitor counts). 0.75: the whole wall is one walk now, which gives it more metres in view
+export const WALL_WALKS = [['Hwaseong', 37.2832, 127.0170, 950]], WALL_D = [-0.45, 0.45], WALL_K = 0.75;
 // wall-walks.json -> promenade lines [{ P, Y, water: 1, wall: 1 }]
 export function wallLines(j) {
   const out = [];
@@ -376,12 +376,13 @@ export function decodeKCapTile(ab, gx, gz) {
   }
   return out;
 }
-export function createRegionalCap(fetchBuf, onCells) {
-  const asked = new Set();
+// index: korea-capacity.json, which lists the tiles that exist. Open sea and islands without buildings have none (Dokdo asked for a 404)
+export function createRegionalCap(fetchBuf, onCells, index) {
+  const asked = new Set(), listed = Promise.resolve(index).then(j => { const t = j?.tiles; return t && new Set(t.filter((_, i) => !(i & 1)).map((x, i) => x + '_' + t[2 * i + 1])); }).catch(() => null);
   return {
     need(tx, tz) {
       const gx = tx >> 5, gz = tz >> 5, k = gx + '_' + gz; if (asked.has(k)) return; asked.add(k);
-      Promise.resolve(fetchBuf(`korea/cp_${k}.bin`)).then(ab => { if (ab) onCells(decodeKCapTile(ab, gx, gz)); }).catch(() => {});
+      listed.then(has => has && !has.has(k) ? null : fetchBuf(`korea/cp_${k}.bin`)).then(ab => { if (ab) onCells(decodeKCapTile(ab, gx, gz)); }).catch(() => {});
     },
   };
 }

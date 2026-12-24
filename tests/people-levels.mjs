@@ -27,6 +27,16 @@ import { arrival, castLooks } from '../public/people/walkers.js';
   assert.equal(arrival(mid, .2, 14), 1);
 }
 
+// Somebody in a leaning seat, drawn from the baked walks: the stored rotation is the turn of the body times the lean, as people with joints of their own have it
+{
+  const { lean } = await import('../public/people/levels.js'), T = await import('three');
+  for (const [yaw, ax, ay, az, a] of [[0, 1, 0, 0, .9], [2.2, .3, .2, -1, 1.2], [-3, -.4, 1, .5, 2.4], [5.9, 0, 0, 1, -1.05]]) {
+    const tip = new T.Quaternion().setFromAxisAngle(new T.Vector3(ax, ay, az).normalize(), a), place = new Float32Array(32); lean(place, 16, yaw, tip.toArray());
+    const x = place[24] - 4, y = place[25], z = place[23], q = new T.Quaternion(x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z))), want = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw).multiply(tip);
+    assert(place[24] > 2 && Math.abs(q.dot(want)) > .99999, 'yaw ' + yaw);
+  }
+}
+
 // The far crowd: walkers of one shape stand in one unbroken run of rows, and every list covers exactly those it is for
 {
   const room = 600, members = 7, first = 20, place = new Float32Array((first + room) * 16), flock = createFlock({ place, first, room, members }), shapes = Array.from({ length: members }, (_, i) => ({ look: { scale: i ? 1 : .8 }, info: { rig: i % 5, scale: 1 + i / 100 }, mesh: { ni: 1500, solid: 1200, soft: { ni: 300 }, i } }));
@@ -110,6 +120,7 @@ if (packs) {
   if (fs.existsSync(`${packs}/skirt-long-f.kpl`) && (await pack('skirt-long-f')).poses) {
     const { createBody } = await import('../public/people/pose.js'), bank = openMotion(read('public/avatar-assets/motion.bin')), dressed = { ...look, wear: [{ name: 'skirt-long' }, { name: 'sweater' }] }, info = await P.build(dressed, 3), body = createBody(THREE, bank, info);
     body.play(bank.clips.get('stand'), 0); assert.equal(body.settle(), ''); body.play(bank.clips.get('sit'), .2); assert.equal(body.settle(), 'sit'); body.play(bank.clips.get('sitBack'), .2); assert.equal(body.settle(), 'crossL');
+    for (const c of openMotion(read('public/avatar-assets/motion-more.bin')).clips.values()) if (c.kind === 'sit') for (const at of [0, .3, .7]) { body.play(c, at); assert.equal(body.settle(), 'sit', `${c.name}: both feet are down, so a coat must not lie as over crossed legs`); }
     const [up, down] = [await P.build(dressed, 0), await P.build(dressed, 0, 'sit')].map(o => o.kinds.cloth.position); assert.equal(up.length, down.length); assert(up.some((x, i) => Math.abs(x - down[i]) > .05), 'the skirt lies differently on a seated person');
   }
   // what people wear is part of every shape, beards included

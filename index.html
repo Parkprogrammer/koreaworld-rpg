@@ -1220,6 +1220,8 @@
       { const db = () => (window.__game && window.__game.scene ? gm('day.js').then(m => m.boot()).catch(() => {}) : setTimeout(db, 2000)); setTimeout(db, 5000); }
       // 길에서 만나는 일(public/street/encounters.js): E 키 둘러보기가 준비되면 한 번 건다
       { const sb = () => (window.__game && window.__game.interact ? import(new URL('street/encounters.js', document.baseURI).href).then(m => m.start()).catch(() => {}) : setTimeout(sb, 4000)); setTimeout(sb, 9000); }
+      // 이름난 동네에서 할 거리(public/places): E 키 둘러보기가 준비되면 한 번 건다
+      { const pb = () => (window.__game && window.__game.interact ? import(new URL('places/places.js', document.baseURI).href).then(m => m.start()).catch(() => {}) : setTimeout(pb, 3000)); setTimeout(pb, 7000); }
       if (s.m) { const bt = () => (window.__game && window.__game.scene ? gm('me.js').then(m => m.boot()).catch(() => {}) : setTimeout(bt, 3000)); setTimeout(bt, 6000); }
       addEventListener('koop:act', e => { if (e.detail?.fx === 'possess' && !e.detail.quiet) setTimeout(() => window.__game?.ensureNpc?.().then(n => { const c = n.life?.n; return c && gm('descend.js').then(m => m.play(window.__game, c.displayName)).catch(() => {}).then(() => n.life?.n === c && gm('vignette.js').then(m => m.start(c))); }).catch(() => {}), 1200); });
       const KM = { Slash: 'door', KeyM: 'door', KeyG: 'sky', KeyT: 'tod', KeyN: 'tod', KeyO: 'fix' }, SH = { KeyT: 'twin', KeyY: 'whatif', KeyI: 'gov', KeyU: 'social', KeyL: 'space', KeyM: 'heart' };
@@ -1259,7 +1261,7 @@
       const NA = [34.4319, 127.5347]; let m = null;
       const load = () => (m ||= import(new URL('space/space.js', document.baseURI).href).then(x => (x.init(window.__game), x)));
       const go = window.__spaceGo = () => load().then(x => x.go()).catch(e => console.warn('[space]', e));
-      addEventListener('keydown', e => { if (e.code === 'KeyL' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && !window.__loopHook) go(); } }, true);
+      addEventListener('keydown', e => { if ([...(window.__keyClaims || [])].some(f => f(e))) return; if (e.code === 'KeyL' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && !window.__loopHook) go(); } }, true);
       const app = { id: 'space', e: '🚀', l: '우주', c: '#1e3a8a', render: ui => ui.card('🚀 나로호 타고 우주로', ui.m('전남 고흥 나로우주센터 발사대에서 나로호를 타고 올라가 태양계를 날아다닙니다. 행성 위치는 오늘 날짜에 맞췄습니다.')) + ui.btn('🚀 발사대로 가기', () => { ui.close?.(); go(); }, 'g') + ui.note('컴퓨터에서는 Shift+L 로도 갑니다.') };
       (function w(n) { const G = window.__game; if (G && G.st) { (G.phoneApps ||= []).push(app); if (document.querySelector('.ph-hb')) G.phone?.().then(p => p.addApp?.(app), () => {}); setInterval(() => { if (m) return; const O = G.manifest.origin, p = G.st.pos; if (Math.hypot(p.x - (NA[1] - O.lon) * O.kx, p.z + (NA[0] - O.lat) * O.kz) < 3000) load().catch(() => {}); }, 3000); } else if (n < 400) setTimeout(() => w(n + 1), 1500); })(0);
     })();

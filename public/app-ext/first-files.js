@@ -24,9 +24,10 @@ const all = list => Promise.allSettled(list.map(f => /\.js$/.test(f) ? code(at(f
 async function people() {
   const [{ wanted }, { createShelf }] = await Promise.all([import(at('people/switch.js')), import(at('people/pack.js'))]);
   if (!wanted()) return;
+  const drawing = all(['people/player.js', 'people/stage.js']);
   const shelf = await createShelf('people-packs/').ready, f = (n, type, small) => 'people-packs/' + shelf.path(n, type, small);
   await all([...['hairline', 'marks', 'strand', 'close', 'eye', 'weave-pores'].map(n => f(n, 'webp', true)), f('faces', 'kpl')]);
-  await all([f('body-f', 'kpl'), f('body-m', 'kpl')]);
+  await Promise.all([drawing, all([f('body-f', 'kpl'), f('body-m', 'kpl')])]);
 }
 
 const busy = () => { const s = globalThis.__game?.streamer?.stats?.(); return !s || s.inFlight || s.queued; };
@@ -47,7 +48,7 @@ export const start = () => begun ||= (async () => {
   if (navigator.connection?.saveData) await new Promise(ok => document.getElementById('start')?.addEventListener('click', ok, { once: true }));
   const jobs = {
     // The own body and the citizens wear the same packs.
-    body: () => Promise.allSettled([all(['avatar/avatar.js', 'avatar/avatar-style.css', 'avatar-assets/manifest.json', 'people/player.js', 'people/stage.js', 'npc/npc.js',
+    body: () => Promise.allSettled([all(['avatar/avatar.js', 'avatar/avatar-style.css', 'avatar-assets/manifest.json', 'npc/npc.js',
       'data/npc/seoul-citizens.json', 'data/npc/templates.json', 'data/npc/routines.json', 'avatar-assets/motion.bin']), people()]),
     cars: () => all([built ? 'models/traffic-core.fmb' : 'models/traffic-pack.fmb', 'data/traffic-meta.json', 'data/road-links.json', 'data/side-roads.json']),
   };
