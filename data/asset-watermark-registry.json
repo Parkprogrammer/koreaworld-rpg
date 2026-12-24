@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3121,
-  "layer2Assets": 3016,
+  "totalAssets": 3122,
+  "layer2Assets": 3017,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -26987,6 +26987,35 @@
             0.001953125,
             0.001953125,
             0.001953125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gwanak-weverpolis.glb",
+      "watermarkId": "models/heroes/gwanak-weverpolis.glb",
+      "sha256": "0ea0d475be06784473c376ee60086b70a1a993b91411009ca177a8e9a6b0d076",
+      "bytes": 807756,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2121,
+      "matchedBits": 1955,
+      "matchRate": 0.921735,
+      "zScore": 38.8454,
+      "tris": 16034,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0033333333333333335,
+            0.0033333333333333335,
+            0.0033333333333333335
           ],
           "t": [
             0,
