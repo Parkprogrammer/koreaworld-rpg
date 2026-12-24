@@ -160,6 +160,16 @@ if (packs) {
     for (const o of [up, sat]) assert(o.all.filter(v => /UpperLeg/.test(v.on)).length > 60, 'the bag goes with the thigh'); assert(top(sat) < top(up) + .02, `strap ${((top(sat) - top(up)) * 100).toFixed()} cm higher on a seated person`); assert(ahead(sat) < .36, `strap ${(ahead(sat) * 100).toFixed()} cm ahead of the body`);
     assert(sat.faces === up.faces && up.faces < 1400, `${up.faces} triangles for a bag`);
   }
+  // what is worn at the neck and over the chest stays on the body: a tie over a long coat does not follow the coat's front on to
+  // the lap, a scarf lies round the neck and not as a ring on the shoulders, the straps of a pack stay below a high collar
+  for (const light of [false, true]) {
+    const points = async (prop, top, pose = '') => { const h = await P.harvest({ ...look, wear: ['jeans', 'sweater', top].map(name => ({ name })), props: [prop] }, pose, light), m = h.kinds.prop, neck = h.bones.find(b => b.name === 'Neck').bindP; return { neck, p: Array.from({ length: m.position.length / 3 }, (_, i) => m.position.slice(i * 3, i * 3 + 3)) }; };
+    const tie = await points('tie', 'coat-long', 'sit'), out = Math.max(...tie.p.map(p => p[2])); assert(out < .32, `a tie ${(out * 100).toFixed()} cm ahead of a seated body`);
+    for (const top of ['coat', 'puffer']) {
+      const { p, neck } = await points('scarf', top), high = p.filter(q => q[1] > neck[1] + .035), wide = Math.max(...high.map(q => Math.abs(q[0] - neck[0]))); assert(high.length > 40 && wide < .092, `${top}: the top of a scarf is ${(wide * 200).toFixed()} cm wide`);
+      const pack = await points('backpack', top), up = Math.max(...pack.p.filter(q => q[2] > pack.neck[2] - .02).map(q => q[1])) - pack.neck[1]; assert(up < .020, `${top}: a strap stands ${(up * 100).toFixed(1)} cm over the root of the neck`);
+    }
+  }
   // a wide skirt is gathered under a long coat, but on the lap it lies as wide as without one (the knees came through), and past the thighs it is folded in
   for (const skirt of ['skirt-pleats', 'skirt-long']) for (const light of [true, false]) {
     const seated = async over => { const h = await P.harvest({ ...look, wear: ['leggings', skirt, 'sweater', over].map(name => ({ name })) }, 'sit', light), c = h.kinds.cloth, s = h.slots.findIndex(u => u.map?.startsWith?.(skirt)), x = []; for (let i = 0; i < c.slot.length; i++) if (c.slot[i] === s) x.push(c.position.slice(i * 3, i * 3 + 3)); assert(x.length > 100, `${skirt}: ${x.length} points found`); return x; };

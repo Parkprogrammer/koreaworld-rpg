@@ -28931,28 +28931,28 @@
     {
       "path": "models/heroes/hana-bank-hq.glb",
       "watermarkId": "models/heroes/hana-bank-hq.glb",
-      "sha256": "b8a0264edb8f67c852bea3e995ddf3d948aa4f2d069eb09fc4d8f60c2023d675",
-      "bytes": 45284,
+      "sha256": "2330574d25f72a1b37436600e8daab47647ee371ae9aa9f9bd659628557cb684",
+      "bytes": 504560,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 367,
-      "matchedBits": 353,
-      "matchRate": 0.961853,
-      "zScore": 17.6957,
-      "tris": 2442,
+      "geomBits": 1359,
+      "matchedBits": 1248,
+      "matchRate": 0.918322,
+      "zScore": 30.8426,
+      "tris": 9480,
       "quantTransforms": [
         {
           "s": [
-            0.00156908529,
-            0.00156908529,
-            0.00156908529
+            0.0034482758620689655,
+            0.0034482758620689655,
+            0.0034482758620689655
           ],
           "t": [
-            -27.6408863,
-            4.82000017,
-            -24.9306545
+            0,
+            0,
+            0
           ]
         }
       ]
