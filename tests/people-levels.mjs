@@ -110,6 +110,7 @@ if (packs) {
   if (fs.existsSync(`${packs}/skirt-long-f.kpl`) && (await pack('skirt-long-f')).poses) {
     const { createBody } = await import('../public/people/pose.js'), bank = openMotion(read('public/avatar-assets/motion.bin')), dressed = { ...look, wear: [{ name: 'skirt-long' }, { name: 'sweater' }] }, info = await P.build(dressed, 3), body = createBody(THREE, bank, info);
     body.play(bank.clips.get('stand'), 0); assert.equal(body.settle(), ''); body.play(bank.clips.get('sit'), .2); assert.equal(body.settle(), 'sit'); body.play(bank.clips.get('sitBack'), .2); assert.equal(body.settle(), 'crossL');
+    for (const c of openMotion(read('public/avatar-assets/motion-more.bin')).clips.values()) if (c.kind === 'sit') for (const at of [0, .3, .7]) { body.play(c, at); assert.equal(body.settle(), 'sit', `${c.name}: both feet are down, so a coat must not lie as over crossed legs`); }
     const [up, down] = [await P.build(dressed, 0), await P.build(dressed, 0, 'sit')].map(o => o.kinds.cloth.position); assert.equal(up.length, down.length); assert(up.some((x, i) => Math.abs(x - down[i]) > .05), 'the skirt lies differently on a seated person');
   }
   // what people wear is part of every shape, beards included
