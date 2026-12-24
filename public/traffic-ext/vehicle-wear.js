@@ -71,7 +71,7 @@ export function createWear() {
     else if (r.at) { r.x = r.at.x; r.y = r.at.y; r.z = r.at.z; r.yaw = atan2(-r.at.fx, -r.at.fz); }
   }
   function burst(r) {
-    r.wrecked = true; r.hp = 0; r.t = 0;
+    r.wrecked = true; r.hp = 0; r.t = 0; r.wet = 0;
     if (r.ag) { r.ag.condition = 0; r.burst?.(r.ag); }
     fx?.blast(r);
     globalThis.__koopSfx?.blast?.(r.x, r.z, r.boat);
@@ -88,8 +88,9 @@ export function createWear() {
         r.hp = ag.condition ?? 100;
       }
       place(r);
+      fx?.cooling(r, r, dt);
       if (!r.wrecked) {
-        if (r.hp > 0 && r.hp < FIRE) { r.hp = max(0, r.hp - DRAIN * dt); if (ag) ag.condition = r.hp; }
+        if (r.hp > 0 && r.hp < FIRE) { r.hp = max(0, r.hp - DRAIN * (1 - (r.wet || 0)) * dt); if (ag) ag.condition = r.hp; }
         if (r.hp <= 0) burst(r);
         else if (ag && !ag.parked && !ag.skid && r.hp < WEAK) { // 느려지고, 불이 붙으면 길에 세운다
           const m = ag.motion, top = (ag.maxSpeed || 14) * .62;
@@ -98,7 +99,7 @@ export function createWear() {
         }
       }
       if (r.wrecked) {
-        r.t += dt;
+        r.t = fx ? fx.burnt(r.t + dt, r) : r.t + dt;
         if (r.boat) r.sunk = min(r.sink, r.sunk + .45 * dt);
         if (ag) { paint(r); if (r.t > TOW && !ag.parked) ag.respawn ||= 1; }
         else if (r.boat && r.t > CLEAR && (!fx || fx.unseen(r))) { recs.delete(ref); continue; } // 다른 배가 온다
@@ -138,6 +139,16 @@ export function createWear() {
   return {
     recs, traffic, collide, tick, drop,
     of: ref => recs.get(ref),
+    /** 지금 타고 있는 탈것: { id, x, y, z(바닥 가운데), strength 0..1, length m, wrecked 터졌는가, aloft 하늘인가 }. id 'me' 는 내가 몰던 차 */
+    fires() {
+      const out = [], me = fx?.mine(); if (me?.strength > 0) out.push({ id: 'me', ...me });
+      if (fx) for (const [id, r] of recs) { const strength = r.boat ? 0 : fx.flame(r); if (strength > 0) out.push({ id, x: r.x, y: r.y, z: r.z, strength, length: r.length, wrecked: r.wrecked, aloft: id === 'police-heli' && !r.wrecked }); }
+      return out;
+    },
+    /** 불에 물을 뿌린다. part: 이번 화면에 끈 몫(합이 1 이면 꺼짐, 예: dt / 18). 남은 세기를 돌려주고 0 이면 꺼졌다. 김과 옅어지는 연기는 저절로 나온다 */
+    douse(id, part) { const r = recs.get(id); return !fx ? 0 : id === 'me' ? fx.douseMine(part) : r ? fx.douse(r, part) : 0; },
+    /** 소방차가 가는 중(true)이면 끌 때까지 불이 스스로 꺼지지 않고, 길을 치우는 시간도 멈춘다. 못 가게 되면 false */
+    tend(id, on = true) { const r = recs.get(id); if (id === 'me') fx?.tendMine(on); else if (r) r.tended = on; },
     /** 배가 물에 잠긴 깊이 m 과, 배가 제 길을 가는 빠르기 0..1 */
     sunk: ref => recs.get(ref)?.sunk || 0,
     pace: ref => { const r = recs.get(ref); return !r ? 1 : r.wrecked ? 0 : r.hp < WEAK ? .62 : 1; },
