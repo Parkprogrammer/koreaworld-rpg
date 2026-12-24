@@ -454,6 +454,7 @@ const owners = [
   [/^public\/swim\//, ['swim-shore', 'kr-news-swim-realism', 'beach-guard']],
   [/^public\/app-ext\/(?:fleet|fleet-drive|drive-view|tyre-marks)\.js$/, ['drive-feel', 'road-handling', 'road-grip', 'car-wreck', 'car-hits-people', 'tunnel-visibility', 'autopilot-drive', 'hd-traffic-near']],
   [/^public\/app-ext\/(?:fleet|fleet-light|fleet-wheels|fleet-damage|car-dents)\.js$/, ['car-dents', 'fleet-light', 'fleet-wheels', 'car-wreck']],
+  [/^public\/(?:traffic-ext\/(?:street-dents|impacts)|app-ext\/car-dents|carjack\/parts)\.js$/, ['street-dents', 'vehicle-impacts', 'carjack']],
   [/^public\/racing\//, ['kr-racing-walking-realism', 'racing-replay']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],
