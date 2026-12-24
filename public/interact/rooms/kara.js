@@ -2,7 +2,7 @@
 // The plan follows the name on the sign, else the address. Made up, not a survey of a real place.
 import { createKit, ramp } from '../room-kit.js';
 import * as A from '../room-goods.js';
-import { frame, PIH } from '../room-parts.js';
+import { frame, PIH } from '../gym-parts.js';
 const { PI, sin, cos, floor, max, abs } = Math;
 
 export function kara({ THREE, name, fit, variant, opt }) {

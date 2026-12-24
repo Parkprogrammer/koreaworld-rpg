@@ -2,7 +2,7 @@
 // The plan follows the name on the sign, else the address. Typical equipment in its usual size, not a survey of a real place.
 import { createKit, ramp } from '../room-kit.js';
 import * as A from '../room-goods.js';
-import { frame, water, lockers, lockerArt, towels, cooler, PIH } from '../room-parts.js';
+import { frame, water, lockers, lockerArt, towels, cooler, PIH } from '../gym-parts.js';
 const { PI, sin, cos, floor, max } = Math;
 
 export function gym({ THREE, name, fit, variant, opt }) {
