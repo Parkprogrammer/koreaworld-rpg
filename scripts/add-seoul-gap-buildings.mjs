@@ -275,6 +275,10 @@ if (SHOPS) {
 }
 // Small gaps in the old neighbourhoods (see header)
 if (LANE_SRC) {
+  for (const l of LOTS) { // the houses that public/sites stands up, half a metre wider
+    const c = Math.cos(l.yaw), n = Math.sin(l.yaw), w = l.w / 2 + .5, d = l.d / 2 + .5, P = [[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([a, b]) => [l.x + a * c + b * n, l.z - a * n + b * c]);
+    put(bGrid, bbox(P), { P, ...bbox(P) });
+  }
   const areas = Object.values(LANES).map(([la, lo, r]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz, r]);
   const through = (P, bb) => query(laneGrid, bb).some(([ax, az, bx, bz]) => {
     const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
