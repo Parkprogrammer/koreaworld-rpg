@@ -211,7 +211,8 @@ const shared = new Map(Object.entries({
   'src/street-props.js': ['sidewalk-props', 'street-prop-stream', 'ground-index'],
   'src/instance-prefix.js': ['street-prop-stream', 'traffic-signals', 'traffic-drive'],
   // The bundled wrapper imports the public placement engine by URL.
-  'public/app-ext/rooftops.js': ['prop-levels','street-prop-recovery','street-furniture','regress-push-props','regress-bldg-paths','station-guide-sign'],
+  'public/app-ext/rooftops.js': ['prop-levels','street-prop-recovery','street-furniture','regress-push-props','regress-bldg-paths','station-guide-sign','street-kerb-props'],
+  'public/app-ext/kerb-line.js': ['street-kerb-props','prop-levels'],
   'public/app-ext/prop-wear.js': ['prop-wear','webgpu-parity','prop-levels','street-furniture'],
   'public/app-ext/precip.js': ['precip','webgpu-parity'],
   'public/traffic-ext/headlamps.js': ['traffic-led','webgpu-parity'],

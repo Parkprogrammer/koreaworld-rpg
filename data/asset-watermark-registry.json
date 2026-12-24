@@ -2141,32 +2141,32 @@
     {
       "path": "models/commercial-awning-far.glb",
       "watermarkId": "models/commercial-awning-far.glb",
-      "sha256": "cf1610813002eb25a7fac1a72912d98644aa1a14dd69d3f73265fc22455532cf",
-      "bytes": 17684,
+      "sha256": "3f3cb02a7456d825240affb88aae1016356f9e5c9e91b22e1ed8257164d7aec0",
+      "bytes": 24796,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 186,
-      "matchedBits": 186,
+      "geomBits": 245,
+      "matchedBits": 245,
       "matchRate": 1,
-      "zScore": 13.6382,
-      "tris": 214
+      "zScore": 15.6525,
+      "tris": 290
     },
     {
       "path": "models/commercial-awning-hi.glb",
       "watermarkId": "models/commercial-awning-hi.glb",
-      "sha256": "a4ed4d1cabacdbfd3b2674531866e9ae197d332014eb761b131e9102daea2869",
-      "bytes": 73184,
+      "sha256": "7f346d6e47f46da149cfdcc70cb8aeff2464c0811e6c394ae3df29f63774aad5",
+      "bytes": 179400,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
-      "geomMask": 0,
-      "geomBits": 914,
-      "matchedBits": 914,
+      "geomMask": 7,
+      "geomBits": 531,
+      "matchedBits": 531,
       "matchRate": 1,
-      "zScore": 30.2324,
-      "tris": 1036
+      "zScore": 23.0434,
+      "tris": 2071
     },
     {
       "path": "models/commercial-awning-illustrative-scalloped.glb",
@@ -2186,17 +2186,17 @@
     {
       "path": "models/commercial-awning.glb",
       "watermarkId": "models/commercial-awning.glb",
-      "sha256": "758a1e47029672657fa32607d436dc19fc331cc6cd173790c53c4ef29d631c33",
-      "bytes": 50964,
+      "sha256": "36941a827db669ca888725829d3bc4e18f78a3537716bb2cc3472fd00c9bd5ec",
+      "bytes": 99844,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
-      "geomMask": 0,
-      "geomBits": 506,
-      "matchedBits": 506,
+      "geomMask": 7,
+      "geomBits": 275,
+      "matchedBits": 275,
       "matchRate": 1,
-      "zScore": 22.4944,
-      "tris": 640
+      "zScore": 16.5831,
+      "tris": 1128
     },
     {
       "path": "models/curve-chevron-far.glb",
@@ -14018,40 +14018,40 @@
     {
       "path": "models/heroes/gangnam-street.glb",
       "watermarkId": "models/heroes/gangnam-street.glb",
-      "sha256": "f69297e1ef7c1acd15486aa7b6513d2bcc44d829628db1aa9921d57715c549e1",
-      "bytes": 53236,
+      "sha256": "5a2b928c5a3ed66fefcf0556ede2474f9ee537b2385776eb7722acf89e1e4516",
+      "bytes": 53524,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
       "geomBits": 2682,
-      "matchedBits": 1772,
-      "matchRate": 0.660701,
-      "zScore": 16.6448,
+      "matchedBits": 1819,
+      "matchRate": 0.678225,
+      "zScore": 18.4599,
       "tris": 3168,
       "quantTransforms": [
         {
           "s": [
-            0.009796258996999648,
-            0.009796258996999648,
-            0.009796258996999648
+            0.009782773733073553,
+            0.009782773733073553,
+            0.009782773733073553
           ],
           "t": [
-            -30.736042022705078,
+            -30.860565185546875,
             2.370000123977661,
-            -92.18148803710938
+            -92.18241119384766
           ]
         },
         {
           "s": [
-            0.009787187871124745,
-            0.009787187871124745,
-            0.009787187871124745
+            0.009774065135574305,
+            0.009774065135574305,
+            0.009774065135574305
           ],
           "t": [
-            -30.736377716064453,
+            -30.860519409179688,
             2.494999885559082,
-            -92.1709213256836
+            -92.16716766357422
           ]
         }
       ]
@@ -19448,17 +19448,17 @@
     {
       "path": "models/heroes/hongdae-street.glb",
       "watermarkId": "models/heroes/hongdae-street.glb",
-      "sha256": "adaf5fc49a396ecee4d5bb7aaf90f94599e829ed007ebec68eb80fabbe502f05",
-      "bytes": 40356,
+      "sha256": "ba3bc7f3ddae8e81365f958962ea40bd441319f858fffae07d73106604492230",
+      "bytes": 36828,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 397,
-      "matchedBits": 295,
-      "matchRate": 0.743073,
-      "zScore": 9.6864,
-      "tris": 3996,
+      "geomBits": 361,
+      "matchedBits": 271,
+      "matchRate": 0.750693,
+      "zScore": 9.5263,
+      "tris": 3656,
       "quantTransforms": [
         {
           "s": [
@@ -24845,17 +24845,17 @@
     {
       "path": "models/heroes/myeongdong-street.glb",
       "watermarkId": "models/heroes/myeongdong-street.glb",
-      "sha256": "baf4556fd6f88a5c166a348b7308a50b2fbef95a9ccc1cd64c0e69fafa3f4230",
-      "bytes": 741588,
+      "sha256": "3b50e95c492485c2b00266e5fe9e312a7f0af0e988d8bd90e713240833c5da91",
+      "bytes": 749664,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 4038,
-      "matchedBits": 3215,
-      "matchRate": 0.796186,
-      "zScore": 37.6425,
-      "tris": 34606,
+      "geomBits": 4006,
+      "matchedBits": 3149,
+      "matchRate": 0.786071,
+      "zScore": 36.2126,
+      "tris": 35038,
       "quantTransforms": [
         {
           "s": [
@@ -42470,47 +42470,47 @@
     {
       "path": "models/park-litter-bin-illustrative-service-hinges-far.glb",
       "watermarkId": "models/park-litter-bin-illustrative-service-hinges-far.glb",
-      "sha256": "1457dfa90afaaccaf12c8776bf5d52109279cc88f531e45323a4ea1cdbb2020f",
-      "bytes": 5748,
+      "sha256": "a4fef182e9c0205167bdeff2ad170f64045db87180ffda28105585ccdc84646c",
+      "bytes": 6216,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 66,
-      "matchedBits": 66,
+      "geomBits": 74,
+      "matchedBits": 74,
       "matchRate": 1,
-      "zScore": 8.124,
-      "tris": 60
+      "zScore": 8.6023,
+      "tris": 74
     },
     {
       "path": "models/park-litter-bin-illustrative-service-hinges-hi.glb",
       "watermarkId": "models/park-litter-bin-illustrative-service-hinges-hi.glb",
-      "sha256": "de27006e991bbb2b7abb9680ae49df01e5be62e3343cb4d6dca0da5a87143ddc",
-      "bytes": 28768,
+      "sha256": "c65dca8fa06999111c7677d9688bbe8ecca9cbd8eeee55ea4a4d77d8c33f692b",
+      "bytes": 34552,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 466,
-      "matchedBits": 466,
+      "geomBits": 682,
+      "matchedBits": 682,
       "matchRate": 1,
-      "zScore": 21.587,
-      "tris": 440
+      "zScore": 26.1151,
+      "tris": 486
     },
     {
       "path": "models/park-litter-bin-illustrative-service-hinges.glb",
       "watermarkId": "models/park-litter-bin-illustrative-service-hinges.glb",
-      "sha256": "cc9c4bc1a3d2966010012bf98dd94cd35ed70bc6f27ee3ea7a6b4dbc5d8d3a2a",
-      "bytes": 17364,
+      "sha256": "2db9d3f8e89fa7f3132c8cb551a54fbfb61feb24a415e55f0308bd9fcdc91c09",
+      "bytes": 19140,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 266,
-      "matchedBits": 266,
+      "geomBits": 386,
+      "matchedBits": 386,
       "matchRate": 1,
-      "zScore": 16.3095,
-      "tris": 226
+      "zScore": 19.6469,
+      "tris": 266
     },
     {
       "path": "models/park-litter-bin-illustrative-side-entry.glb",
@@ -45260,32 +45260,32 @@
     {
       "path": "models/seoul-bollard-fence-far.glb",
       "watermarkId": "models/seoul-bollard-fence-far.glb",
-      "sha256": "fed8190934077c81ff77cfa2dcf09c3e552a73cbaeee76c230535a919d99621e",
-      "bytes": 17228,
+      "sha256": "98ec489bcf40a6a7b1347a6da74eb98ec0365c152fd944db76bde36a669a8b76",
+      "bytes": 5340,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 224,
-      "matchedBits": 224,
+      "geomBits": 76,
+      "matchedBits": 76,
       "matchRate": 1,
-      "zScore": 14.9666,
-      "tris": 290
+      "zScore": 8.7178,
+      "tris": 56
     },
     {
       "path": "models/seoul-bollard-fence-hi.glb",
       "watermarkId": "models/seoul-bollard-fence-hi.glb",
-      "sha256": "5d7cb53fac6aefdb3b24f5eb77cd643352fbfd835821889702e6d594c02b03db",
-      "bytes": 81936,
+      "sha256": "5478f323e3f63f5009166d4a4136e07b320a4439bec3e2f323ca5eb307f99a4d",
+      "bytes": 24352,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 1184,
-      "matchedBits": 1184,
+      "geomBits": 396,
+      "matchedBits": 396,
       "matchRate": 1,
-      "zScore": 34.4093,
-      "tris": 1932
+      "zScore": 19.8997,
+      "tris": 464
     },
     {
       "path": "models/seoul-bollard-fence-illustrative-base-fasteners.glb",
@@ -45515,17 +45515,17 @@
     {
       "path": "models/seoul-bollard-fence.glb",
       "watermarkId": "models/seoul-bollard-fence.glb",
-      "sha256": "2cea7ffcf75416356a3822c045135c76d1f806bfbb4c6f8682192dc65db83693",
-      "bytes": 36996,
+      "sha256": "3f6257cb4f9a18ca11b58156da0f094dbd379838464a8c52c0887b1b58b536b5",
+      "bytes": 16868,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 490,
-      "matchedBits": 490,
+      "geomBits": 208,
+      "matchedBits": 208,
       "matchRate": 1,
-      "zScore": 22.1359,
-      "tris": 726
+      "zScore": 14.4222,
+      "tris": 220
     },
     {
       "path": "models/seoul-bollard-illustrative-beveled-washers.glb",
@@ -47223,32 +47223,32 @@
     {
       "path": "models/seoul-hydrant-far.glb",
       "watermarkId": "models/seoul-hydrant-far.glb",
-      "sha256": "84b787f141b1bf60c5398890f6c84addfbacffba85af6bf6e31b95a5c360179b",
-      "bytes": 10248,
+      "sha256": "60535921019bdc8d3d10214651e8b05a6e1927b6e37ccbee8bb298eb8b36856f",
+      "bytes": 9116,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 134,
-      "matchedBits": 134,
+      "geomBits": 116,
+      "matchedBits": 116,
       "matchRate": 1,
-      "zScore": 11.5758,
-      "tris": 225
+      "zScore": 10.7703,
+      "tris": 197
     },
     {
       "path": "models/seoul-hydrant-hi.glb",
       "watermarkId": "models/seoul-hydrant-hi.glb",
-      "sha256": "67a1306f2ca31691ffc5d1f8011dc34c7e6329a3968c04c05a923bd4c8e95429",
-      "bytes": 63008,
+      "sha256": "3915c583ed7537dd98a7e8976f46ef84c84166ba86a05f6623fc3a4e81b9ac7c",
+      "bytes": 55080,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 884,
-      "matchedBits": 884,
+      "geomBits": 772,
+      "matchedBits": 772,
       "matchRate": 1,
-      "zScore": 29.7321,
-      "tris": 1460
+      "zScore": 27.7849,
+      "tris": 1280
     },
     {
       "path": "models/seoul-hydrant-illustrative-cap-tethers.glb",
@@ -47388,17 +47388,17 @@
     {
       "path": "models/seoul-hydrant.glb",
       "watermarkId": "models/seoul-hydrant.glb",
-      "sha256": "a72057a24924aebcddeff97273cf1f1c5d1dd158fc7b6766c59c0f9894605a86",
-      "bytes": 26464,
+      "sha256": "9d306e6f538dff9d329b2ed2f54d04666d6e65dadb6168fbdd804d798e0d0c41",
+      "bytes": 23132,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 374,
-      "matchedBits": 374,
+      "geomBits": 326,
+      "matchedBits": 326,
       "matchRate": 1,
-      "zScore": 19.3391,
-      "tris": 662
+      "zScore": 18.0555,
+      "tris": 576
     },
     {
       "path": "models/seoul-lane-delineator-illustrative-anchor-washers.glb",
@@ -51228,32 +51228,32 @@
     {
       "path": "models/seoul-postbox-far.glb",
       "watermarkId": "models/seoul-postbox-far.glb",
-      "sha256": "fe3c61cfc083ad0b0fd90793f14ede43449291d3e88c0950f7272d41704406bc",
-      "bytes": 6752,
+      "sha256": "d59cfd9d847605683b9a8a07f8b470d82afa473e80c122810f939863841a8d4f",
+      "bytes": 6948,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 79,
-      "matchedBits": 79,
+      "geomBits": 72,
+      "matchedBits": 72,
       "matchRate": 1,
-      "zScore": 8.8882,
-      "tris": 94
+      "zScore": 8.4853,
+      "tris": 84
     },
     {
       "path": "models/seoul-postbox-hi.glb",
       "watermarkId": "models/seoul-postbox-hi.glb",
-      "sha256": "b300b7092b3384fef29e630085db263d46f9ae0039f52aeb7fae66da096ab00b",
-      "bytes": 30676,
+      "sha256": "615eb7ea8a2d46c4c4ba2c06e8215485604695e7c2b279178b0fe91cb2c08de9",
+      "bytes": 30984,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 434,
-      "matchedBits": 434,
+      "geomBits": 410,
+      "matchedBits": 410,
       "matchRate": 1,
-      "zScore": 20.8327,
-      "tris": 550
+      "zScore": 20.2485,
+      "tris": 516
     },
     {
       "path": "models/seoul-postbox-illustrative-recessed.glb",
@@ -51273,17 +51273,17 @@
     {
       "path": "models/seoul-postbox.glb",
       "watermarkId": "models/seoul-postbox.glb",
-      "sha256": "97a57d4f6ea9cfcda218de91227da93f5b8fede5f0a8144e53f486d4d18e51be",
-      "bytes": 21936,
+      "sha256": "8c6ebb62bad018f23a52c9e9aa9a35d836297f4fc2179e6aa5cb77dbc6f4f6ef",
+      "bytes": 20916,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 294,
-      "matchedBits": 294,
+      "geomBits": 266,
+      "matchedBits": 266,
       "matchRate": 1,
-      "zScore": 17.1464,
-      "tris": 374
+      "zScore": 16.3095,
+      "tris": 332
     },
     {
       "path": "models/seoul-rainwater-hopper-illustrative-wall-lugs-far.glb",
