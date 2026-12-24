@@ -1138,7 +1138,9 @@ function buildLandmarkFootprints(lm, gy) {
   }
   if (id === 'daehanmun') {
     // 3칸 판문 통로를 열어 두고 원기둥 12본만 충돌 처리 (기단,계단은 보행)
-    const o = DAEHANMUN_SPEC, out = [];
+    const o = DAEHANMUN_SPEC, out = [], { R } = localFrame(null, o.ry);
+    lm.plat = [[6.9, -3.75, 3.75, .1], [6, 3.74, 5.76, .08]].map(([w, a, b, h]) =>
+      ({ pts: R([[-w, a], [w, a], [w, b], [-w, b]]), h }));
     for (const lx of o.colX) for (const lz of o.colZ) out.push(rotPolyFootprint(x, z, lx - 0.38, lx + 0.38, lz - 0.38, lz + 0.38, o.ry, gy + o.D + o.colH));
     return out;
   }
@@ -1936,6 +1938,7 @@ export function* landmarkSteps({
     for (let index = 0; index < platE.length; index++) {
       const e = platE[index], lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
+      if (e.id === 'daehanmun' && e.khs?.[0]?.obj) continue; // use the streamed gate's paving
       // The streamed Seokjojeon stair starts closer to the facade than the
       // fallback model. Blend its bottom landing into the garden path.
       if(e.id==='seokjojeon'&&e.khs?.[0]?.obj){
