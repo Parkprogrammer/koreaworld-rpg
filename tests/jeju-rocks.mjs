@@ -38,6 +38,9 @@ for (const q of SITES) {
 }
 const dragon = run(SITES.find(q => q.k === 'yongduam').far()); let hi = 0; for (let i = 1; i < dragon.p.length; i += 3) hi = Math.max(hi, dragon.p[i]); assert(hi > 10 && hi < 15, `dragon ${hi} m`);
 
+// falls: small, in front of the model's own water, down to the pool
+const { FALLS, shape } = await import('../public/nature/jeju-falls.js'); for (const f of FALLS) { const s = shape(f); assert(s.I.length / 3 < 700 && s.P.every(Number.isFinite)); assert(s.I.every(i => i < s.P.length / 3) && f.at(0, 0)[1] > f.at(0, 1)[1] + 17); }
+
 // stairs, deck, gate and terrace: walkable, small
 const env = { H: (x, z) => ilchul(x, z, 5), free: () => true, cover: () => 0 };
 assert.equal(sites.sites(null, IL.x, 0, 1e5).length, 0); const S = sites.sites(null, IL.x, IL.z, 1e5);
