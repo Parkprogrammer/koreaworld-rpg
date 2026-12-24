@@ -50,7 +50,7 @@ vSnUp=normalize(mat3(modelMatrix)*objectNormal).y;
 #endif
 `;
 const SNOW_A = 'float snA=uSnow;';
-export const SNOW_F = 'if(uSnow+uSnowL.y>0.){' + SNOW_A + /* glsl */ `
+export const SNOW_F = `if(uSnow+uSnowL.y>0.){${SNOW_A}` + /* glsl */ `
 vec3 snV=normalize(vViewPosition),snW=cameraPosition-vec3(dot(viewMatrix[0].xyz,vViewPosition),dot(viewMatrix[1].xyz,vViewPosition),dot(viewMatrix[2].xyz,vViewPosition));
 float snD=dot(snV,viewMatrix[1].xyz),snN=.5+.5*sin(snW.x*4.7+2.*sin(snW.z*3.1))*sin(snW.z*5.3+snW.y*6.1),snG=smoothstep(.004,.03,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));
 float snC=smoothstep(.86-.32*snA,1.06-.24*snA,vSnUp+.7*snN-.35)*smoothstep(-.75,.05,snD)*min(1.,1.6*snA);
