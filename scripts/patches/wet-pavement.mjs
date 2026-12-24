@@ -141,7 +141,7 @@ if(uTrace>1.5){
 `+color[1].slice(drainEnd);
 // Footpaths are a separate ribbon over the terrain. Carry its existing
 // ragged boundary into the material instead of cutting to asphalt at once.
-color[1]=color[1].replace('if(pe<pn*.9-.12)discard;', 'pathEdge=pe-(pn*.9-.12);if(pathEdge<0.)discard;')
+color[1]=color[1].replace('if(pe<pn*.9-.12)discard;', 'pathEdge=pe-(pn*.3-.06);if(pathEdge<0.)discard;')
   .replace('float lanePaint=0.;float rdDet=', 'float lanePaint=0.;float pathEdge=1.;float rdDet=');
 assert.ok(color[1].includes('pathEdge=pe-'));
 edit('color_fragment', `

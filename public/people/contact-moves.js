@@ -62,7 +62,7 @@ const LIST = {
   }, .08],
   // Down to something on the ground: one knee deep, the back bent, one hand (arg.two: both) on it. arg.k: 1 is down there.
   pick_up: [(o) => {
-    const a = o.arg || {}, p = a.point; if (!p) return; const k = smooth(clamp(a.k ?? 1, 0, 1)), r = a.wide || .04; if (a.got) LIST.carry_thing[0](o); towards(o, [p[0], p[1] + r, p[2]], k);
+    const a = o.arg || {}, p = a.point; if (!p) return; const k = smooth(clamp(a.k ?? 1, 0, 1)), r = a.wide || .04; if (a.got) LIST[a.hold || 'carry_thing'][0](o); towards(o, [p[0], p[1] + r, p[2]], k);
     if (a.two) both((s, q) => o.hand(s, { point: [p[0] + q * r, p[1], p[2]], palm: [-1, -.1, 0], fingers: [0, -.6, .8], pole: [.9, -.6, -.3], hand: 'palm', via: 'palm', k }));
     else { o.hand(o.side, { point: [p[0], p[1] + r, p[2]], palm: [-.2, -1, 0], fingers: [-.1, -.4, .9], pole: [.7, -.8, -.3], hand: 'cup', via: 'grip', k }); o.hand(o.other, { at: 'knee', off: [0, .06, .03], palm: [0, -.8, -.6], fingers: [-.2, -.7, .5], pole: [1, -.2, -.2], hand: 'rest', k }); }
   }, .1],
@@ -71,6 +71,21 @@ const LIST = {
     const a = o.arg || {}; if (a.two) both((s, q) => o.hand(s, { off: [-.10 + (.09 - (a.wide || .1)) * -.4, -.44, .34], palm: [-1, .15, 0], fingers: [-.1, -.1, 1], pole: [.8, -.8, -.5], hand: 'palm', via: 'palm' }));
     else o.hand(o.side, { off: [.02, -.42, .30], palm: [-.95, 0, -.1], fingers: [-.15, .05, 1], pole: [.5, -1, -.5], hand: 'cup', via: 'grip' });
   }, .2],
+  // A box on both hands before the belly, the back leaning away from its weight. arg.wide: half its width, arg.deep: its depth
+  carry_box: [(o) => {
+    const a = o.arg || {}, S = o.scale, H = o.joint('Hips'); o.spine(-.07); const y = H[1] + .05 * S, z = H[2] + .15 * S + (a.deep || .38) / 2, x = min(a.wide || .25, .30 * S) - .03;
+    both((s, q) => o.hand(s, { point: [q * x, y, z], palm: [-.45, .9, 0], fingers: [-.25, .05, 1], pole: [.75, -.7, -.6], hand: 'palm', via: 'palm' }));
+  }, .2],
+  // A bag by its handles, the arm hanging with the weight
+  carry_bag: [(o) => { o.hand(o.side, { off: [.10, -.96, .06], palm: [-1, 0, 0], fingers: [0, -1, .15], pole: [.3, -.2, -1], hand: 'shaft', via: 'grip', k: .92 }); }, .2],
+  // A kick with the instep, .26 s after it begins: the leg goes back, through and up, the other arm swings against it
+  kick_ball: [(o, t) => {
+    const hard = o.arg?.hard ?? .6, e = (a, b) => smooth(clamp((t - a) / (b - a), 0, 1)), back = e(0, .15) * (1 - e(.15, .25)), go = e(.15, .27), up = e(.25, .40), end = 1 - e(.44, .72), k = o.side === 'R' ? 1 : -1;
+    o.hips(0, -.035 * e(0, .15) * end * o.scale, 0); o.spine((.06 * back + .10 * go) * hard * end, k * (.25 * back - .30 * go) * hard * end); o.head(.22 * (1 - up) * end);
+    o.knee(o.side, (-(.35 + .45 * hard) * back + .30 * go + (.25 + .70 * hard) * up) * end, ((.9 + .5 * hard) * back + .18 * go * (1 - up)) * end);
+    o.hand(o.other, { off: [.35, -.50 + .1 * go, -.25 + .65 * go], palm: [-.5, -.8, 0], fingers: [.2, -.1, 1], pole: [.8, -.6, -.6], hand: 'loose', k: .8 * hard * e(0, .15) * end });
+    o.hand(o.side, { off: [.40, -.50, .30 - .60 * go], palm: [-.5, -.8, 0], fingers: [.3, -.3, .9], pole: [.8, -.6, -.6], hand: 'loose', k: .7 * hard * e(0, .15) * end });
+  }, .06],
   // Thrown: back, then forward and up, let go at .34 s. arg.two: pushed from the chest over the head, off the toes
   toss: [(o, t) => {
     const a = o.arg || {}, back = smooth(clamp(t / .2, 0, 1)) * (1 - smooth(clamp((t - .2) / .14, 0, 1))), go = smooth(clamp((t - .2) / .16, 0, 1)) * (1 - smooth(clamp((t - .5) / .35, 0, 1)));

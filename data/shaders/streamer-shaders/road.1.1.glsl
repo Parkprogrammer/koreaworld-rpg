@@ -420,8 +420,8 @@ diffuseColor.rgb=col;\
 }
 else if(rdDet>=-.5&&rdDet<=.5){\
 if(rdDet>.005){\
-float pe=rdDet*25.-abs(vRdUv.x)*5.,pn=trN(r03(vR01L.xz,.9,1024.))*.6+trN(r03(vR01L.xz,3.7,1024.)+2.3)*.4;\
-pathEdge=pe-(pn*.9-.12);\
+float pe=rdDet*25.-abs(vRdUv.x)*5.,pn=trN(r03(vR01L.xz,.9,1024.))*.72+trN(r03(vR01L.xz,3.7,1024.)+2.3)*.28;\
+pathEdge=pe-(pn*.3-.06);\
 if(pathEdge<0.)discard;\
 }\
 diffuseColor.rgb=vColor.rgb*.68;\

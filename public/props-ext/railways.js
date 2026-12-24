@@ -15,6 +15,7 @@ import { seaRailLevel } from '../structs/sea-decks.js';
 import { RAIL_STATIONS } from './rail-corridors.js';
 import { VIADUCT_FINISH, conc, deckSpan, laneIndex, pierMarks, platformKit, setPier, sideGaps } from './rail-viaduct.js';
 import { HALL, ROOF, TOP, dressHall, houseSigns, platformRoof, signSpots } from './station-house.js';
+import { PLATFORM_ROOFS, HOUSE_ROOFS } from './platform-roofs.js';
 import { DEPOT_FINISH, depots } from './depot-sheds.js';
 // [BLDG-A] 역 구간 선로 잇기(추정): rw 타일의 지방 일반 선로가 역 안에서 끊긴 곳(동대구: 역 양쪽 160~300 m에서 모든 조각이 끝나 약 380 m 빔, 덮인 역 구간이 OSM
 // 가공에서 빠진 것으로 보임)을 잇는다. 다른 조각과 끝점을 나누지 않는 끝(자유 끝) 두 개가 100~450 m 떨어져 있고, 두 끝의 바깥 방향이 서로 마주 보며(각 끝 방향과
@@ -147,33 +148,48 @@ const C_PLAT = [.66, .65, .62], C_YEL = [.86, .70, .12], C_ROOF = [.42, .45, .48
 const C_DECK = [.16, .16, .17], C_POST = [.92, .92, .9], C_STRIPE = [.08, .08, .09], C_LAMP = [.35, .04, .03], C_PANEL = [.085, .085, .09], C_HAZ = [.80, .52, .03], C_FENCE = [.035, .10, .065], C_WALL = [.70, .72, .73], C_KERB = [.31, .31, .295], C_SL = [.56, .55, .53];
 
 // 서울역 본관의 원거리 전환 반경 2.3 km에 갱신 간격 여유를 더한다.
-// 선상역사 외곽과 높이는 타일 원본, 채광창과 창틀 분할은 추정. 선로와 같은 한 메시.
+// 선상역사 외곽과 높이는 타일 원본, 지붕 높이와 창틀 분할은 추정. 선로와 같은 한 메시.
 const seoulRange = (x, z) => (x + 584) ** 2 + (z - 1178) ** 2 < 2600 ** 2;
 const southHall = p => p[0] === -6965 && p[1] === 15702;
 function hallRoof(quad, y, close) {
-  const rib = [.73, .77, .8], frame = [.26, .32, .37], pane = [.17, .33, .45];
-  // 남북 방향으로 긴 지붕 다섯 동. 가운데 채광창은 넓고 높게, 동 사이의 홈은 빗물받이로 남긴다.
-  const edges = [-693, -671, -649, -620, -598, -576];
-  for (let i = 0; i < 5; i++) {
-    const x = edges[i] + .5, w = edges[i + 1] - x - .5, rise = i === 2 ? 4.2 : 2.5;
-    const n = close ? 8 : 4;
-    const pt = (k, z, dy = 0) => [x + w * k / n, y + .4 + rise * Math.sin(Math.PI * k / n) + dy, z];
-    for (let k = 0; k < n; k++) {
-      const glass = Math.abs((k + .5) / n - .5) < .2;
-      quad(pt(k, 1567), pt(k + 1, 1567), pt(k + 1, 1411), pt(k, 1411), glass ? pane : rib);
-      for (const z of [1411, 1567]) {
-        const a = pt(k, z), b = pt(k + 1, z);
-        quad(a, b, [b[0], y, z], [a[0], y, z], glass ? C_GLS : frame);
-      }
-      if (!close) continue;
-      for (let z = 1411; z <= 1567; z += 12) {
-        quad(pt(k, z + .22, .09), pt(k + 1, z + .22, .09), pt(k + 1, z - .22, .09), pt(k, z - .22, .09), glass ? rib : frame);
-      }
+  // 위성 사진(Esri World Imagery, 2026년 12월 열람)의 나눔: 북쪽 가로 동, 양옆 금속 지붕 동, 가운데 유리 지붕과 그 양옆 홈통. 높이는 추정.
+  const metal = [.19, .2, .205], seam = [.15, .16, .165], trim = [.5, .52, .52], pane = [.055, .11, .105], bar = [.15, .22, .21], dark = [.05, .065, .07], gutter = [.2, .195, .18];
+  const N = 1409, B = 1444, S = 1567, base = y + .4;
+  const top = (x0, x1, z0, z1, h, c) => quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], c);
+  const rim = (x0, x1, z0, z1, h0, h1, c) => { const P = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]; for (let i = 0; i < 4; i++) { const [a, b] = P[i], [d, e] = P[(i + 1) % 4]; quad([a, h0, b], [d, h0, e], [d, h1, e], [a, h1, b], c); } };
+  // 등이 굽은 천창: 밝은 틀 안의 어두운 유리. along = 긴 쪽이 동서면 1, 남북이면 0
+  const lens = (x, z, l, w, h, along) => {
+    const m = close ? 6 : 2, at = (k, o, dy) => { const t = -l / 2 + l * k / m, q = h + dy + .75 * Math.sin(Math.PI * k / m); return along ? [x + t, q, z + o] : [x + o, q, z + t]; };
+    for (let k = 0; k < m; k++) {
+      quad(at(k, -w / 2, .1), at(k + 1, -w / 2, .1), at(k + 1, w / 2, .1), at(k, w / 2, .1), trim);
+      quad(at(k, -w / 2 + .28, .16), at(k + 1, -w / 2 + .28, .16), at(k + 1, w / 2 - .28, .16), at(k, w / 2 - .28, .16), dark);
+      if (close) for (const o of [-w / 2, w / 2]) { const a = at(k, o, .1), b = at(k + 1, o, .1); quad([a[0], h - .1, a[2]], [b[0], h - .1, b[2]], b, a, trim); }
     }
-    for (const k of [0, n]) {
-      const a = pt(k, 1411), b = pt(k, 1567);
-      quad(a, b, [b[0], y, b[2]], [a[0], y, a[2]], frame);
-    }
+  };
+  // 북쪽 가로 동: 평지붕에 남북으로 난 천창 열일곱 줄
+  top(-693, -576, N, B, base + 2.6, metal); rim(-693, -576, N, B, y, base + 2.9, trim);
+  for (let i = 0; i < 17; i++) lens(-684.6 + i * 6.25, (N + B) / 2 - 1, 27, 1.9, base + 2.6, 0);
+  // 양옆 동: 15 m마다 천창이 하나씩 놓인 금속 지붕
+  for (const [a, b] of [[-693, -657], [-600, -576]]) {
+    top(a, b, B, S, base + 1.4, metal); rim(a, b, B, S, y, base + 1.65, trim);
+    for (let i = 0; i < 9; i++) lens((a + b) / 2, B + 1.6 + i * 14.9, (b - a) * .72, 2.1, base + 1.4, 1);
+    if (close) for (let x = a + 2; x < b - 1; x += 2.4) top(x - .06, x + .06, B, S, base + 1.44, seam);
+  }
+  // 홈통과 가운데 유리 지붕: 완만한 활꼴, 촘촘한 살, 양옆으로 내민 흰 가새
+  for (const [a, b] of [[-657, -650], [-610, -600]]) top(a, b, B, S, base + .2, gutter);
+  const n = close ? 10 : 4, x0 = -650, x1 = -610, pt = (k, z, dy = 0) => [x0 + (x1 - x0) * k / n, base + 1.2 + 2.8 * Math.sin(Math.PI * k / n) + dy, z];
+  for (let k = 0; k < n; k++) {
+    quad(pt(k, S), pt(k + 1, S), pt(k + 1, B), pt(k, B), pane);
+    for (const z of [B, S]) { const a = pt(k, z), b = pt(k + 1, z); quad(a, b, [b[0], y, z], [a[0], y, z], C_GLS); }
+    if (!close) continue;
+    for (let z = B + 4; z < S; z += 4.1) quad(pt(k, z + .08, .06), pt(k + 1, z + .08, .06), pt(k + 1, z - .08, .06), pt(k, z - .08, .06), bar);
+    if (k) { const [x, h] = pt(k, B, .08); top(x - .1, x + .1, B, S, h, bar); }
+  }
+  for (const x of [x0, x1]) { const [, h] = pt(0, B); quad([x, y, B], [x, y, S], [x, h, S], [x, h, B], trim); top(x - .35, x + .35, B, S, h + .1, trim); }
+  if (close) for (let i = 0; i < 4; i++) for (const [x, d] of [[x0, -7], [x1, -7]]) {
+    const z = B + 15 + i * 30, h = base + 3.4;
+    quad([x, h, z + 3.6], [x, h, z + 3], [x + d, h + 1.2, z - .3], [x + d, h + 1.2, z + .3], trim);
+    quad([x, h - .4, z + 3.3], [x, h, z + 3.3], [x + d, h + 1.2, z], [x + d, h + .8, z], trim);
   }
 }
 
@@ -820,7 +836,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
     const gx0p = Math.floor((px - R) / 1000), gx1p = Math.floor((px + R) / 1000), gz0p = Math.floor((pz - R) / 1000), gz1p = Math.floor((pz + R) / 1000);
     for (let gx = gx0p; gx <= gx1p; gx++) for (let gz = gz0p; gz <= gz1p; gz++) for (const a of SD.p[gx + ',' + gz] || []) { if (performance.now() - sliceT > 3) yield; platform(...a, true); }
     function platform(pp, tri, y10, em, cov, elev, seoul) {
-      const n = pp.length / 2, X = i => pp[i * 2] / 10, Z = i => pp[i * 2 + 1] / 10, Y = (elev && platformFloors[pp[0]+","+pp[1]] || y10) / 10, roof = cov || elev && seoul;
+      const n = pp.length / 2, X = i => pp[i * 2] / 10, Z = i => pp[i * 2 + 1] / 10, Y = (elev && platformFloors[pp[0]+","+pp[1]] || y10) / 10, bands = PLATFORM_ROOFS.get(pp[0] + ',' + pp[1]), roof = cov || elev && seoul || !!bands;
       if ((X(0) - px) ** 2 + (Z(0) - pz) ** 2 > R * R) return;
       // [BLDG-A] V83 the drawn slab for slabAt: outline, platform top and the roof top when covered
       { const f = pp.map(v => v / 10), xs = f.filter((_, i) => !(i & 1)), zs = f.filter((_, i) => i & 1); nSlab.push({ f, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), y: Y, roof: roof ? Y + 3.85 : 0 }); }
@@ -838,7 +854,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       }
       // 고가 승강장 밑면
       if (elev) for (let t = 0; t < tri.length; t += 3) tri3(tri[t], tri[t + 1], tri[t + 2], Y - 3.4, [.105, .108, .106], -1);
-      platformKit(quad, { n, X, Z, em, Y, near: (X(0) - px) ** 2 + (Z(0) - pz) ** 2 < (low ? 300 : 500) ** 2, roof, psd: seoul, walls: elev });
+      platformKit(quad, { n, X, Z, em, Y, near: (X(0) - px) ** 2 + (Z(0) - pz) ** 2 < (low ? 300 : 500) ** 2, roof, bands, psd: seoul, walls: elev });
     }
     // 선로 위 역 건물(선상역사, scripts/build-rail-station-houses.mjs): 청크에서 숨긴 건물을 선로 위 바닥판(밑 = 선로 + 7.8 m, 추정)부터 지붕까지 띄우고 기둥으로 받친다.
     // 밑면(아래를 보는 면, 되비춤 셰이더), 옆벽은 아래 띠 콘크리트 + 유리 띠 + 위 난간, 지붕. 같은 메시라 그리기 호출은 늘지 않는다
@@ -851,7 +867,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       if (hall) hallRoof(quad, Yt, close);
       const id = pp[0] + ',' + pp[1], dressed = HALL[id], detail = (X(0) - px) ** 2 + (Z(0) - pz) ** 2 < (low ? 350 : 700) ** 2;
       if (ROOF.has(id)) {
-        platformRoof(quad, { n, X, Z, rail: Yd - 7.8, near: detail, ground: (x, z) => gnd(x, z, g10 / 10), clear: (x, z) => !gridNear(nTG, x, z, 1.9) && pierSite(streamer, x, z, Yd, .4) });
+        platformRoof(quad, { colour: HOUSE_ROOFS[id], n, X, Z, rail: Yd - 7.8, near: detail, ground: (x, z) => gnd(x, z, g10 / 10), clear: (x, z) => !gridNear(nTG, x, z, 1.9) && pierSite(streamer, x, z, Yd, .4) });
         return;
       }
       if (dressed?.length) newSigns.push({ ko: dressed[0] + '역', en: dressed[1] + ' Station', y: Yt + .5, spots: signSpots(n, X, Z, dressed.slice(2)) });
