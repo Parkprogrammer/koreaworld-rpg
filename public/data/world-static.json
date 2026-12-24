@@ -124741,6 +124741,36 @@
       "kr": 1,
       "est": 1,
       "excludeYards": true
+    },
+    {
+      "id": "pangyo-gate-office",
+      "name": "엔씨소프트 판교 R&D센터",
+      "gu": "경기 성남시",
+      "lat": 37.3993977,
+      "lon": 127.1085909,
+      "h": 58,
+      "exclusionRadius": 81,
+      "exclusionPoly": [
+        [
+          37.3997059,
+          127.1078033
+        ],
+        [
+          37.3997059,
+          127.1093842
+        ],
+        [
+          37.3990444,
+          127.1093842
+        ],
+        [
+          37.3990444,
+          127.1078033
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
     }
   ],
   "photoSpots": [
@@ -127347,7 +127377,8 @@
     "daejeon-d-lotte-mart-gwanjeo": 77.5,
     "daejeon-district-gwanjeo": 64.54,
     "pangyo-department-store": 40.2,
-    "pangyo-museum-offices": 42.27
+    "pangyo-museum-offices": 42.27,
+    "pangyo-gate-office": 37
   },
   "jumpSpots": [
     [
