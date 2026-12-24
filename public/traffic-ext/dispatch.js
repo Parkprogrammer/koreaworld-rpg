@@ -40,6 +40,7 @@ const SPAN = 1500;                // 거슬러 올라가 출발 자리를 찾는
 const SEND = [170, 620], FROM = 260; // 거점이 없을 때 출발 자리까지 길 따라(m), 가장 좋은 거리
 const LOST = 700;                 // 플레이어가 현장에서 이만큼 멀어지면 끝낸다(m)
 const LONG = 16000;               // 거점이나 병원까지 찾아보는 길이(m)
+const UTURN = 150;                // 긴 길에서 유턴 한 번을 몇 m로 치나
 const SLICE = 1.6;                // 긴 길 찾기에 한 프레임에 쓰는 시간(ms)
 const AWAY = 22, CRUISE = 12;     // 플레이어에게서 먼 구간을 줄이는 한도(초), 그 구간의 속도(m/s)
 const SIGHT = 800;                // 거점이 플레이어에게서 이 안이면(m) 실제로 거점에서 나온다
@@ -70,22 +71,23 @@ function* incoming(edges, same) {
   for (const a of edges) { if (!(++n & 2047)) yield; if (a.dead || !same(a)) continue; const L = into.get(a.v); if (L) L.push(a); else into.set(a.v, [a]); }
   return into;
 }
-/** 길 e의 s m 자리로 이어지는 길을 가까운 것부터 거꾸로 훑는다: Map(길 -> { n 다음 길, d 이 길 끝에서 그 자리까지 m }). goal(길)이 참이면 거기서 멈춘다 */
-export function* searchTo(e, s, into, banned, span = SPAN, goal = null) {
+/** 길 e의 s m 자리로 이어지는 길을 가까운 것부터 거꾸로 훑는다: Map(길 -> { n 다음 길, d 이 길 끝에서 그 자리까지 m }). goal(길, 남은 m)이 참이면 거기서 멈춘다.
+ *  uturn: 유턴 한 번을 몇 m로 치나(0이면 유턴하지 않는다). 사이렌을 켠 차는 교차로에서 돌 수 있다 */
+export function* searchTo(e, s, into, banned, span = SPAN, goal = null, uturn = 0) {
   const tree = new Map(), best = new Map(), Q = heap(); let n = 0;
   Q.push(0, e);
   while (Q.size) {
     const [c, t] = Q.pop(), here = tree.get(t);
     if (here && c > best.get(t)) continue;
-    if (here && goal?.(t)) return { tree, end: t };
+    if (here && goal?.(t, here.d)) return { tree, end: t };
     if (!(++n & 63)) yield;
     const d = here ? here.d + t.L : s;
     if (d > span) continue;
     for (const a of into.get(t.u) || []) {
-      if (a === e || a === t || a.dead || a.cf || a.u === t.v || banned?.(a, t)) continue;
-      const dot = a.dx1 * t.dx0 + a.dz1 * t.dz0;
-      if (dot < -.6 || a.laneRoutes && !a.laneRoutes.some(r => r?.includes(t))) continue;
-      const w = c + (here ? t.L : s) + (dot < .8 ? 40 : 0);
+      if (a === e || a === t || a.dead || a.cf || banned?.(a, t)) continue;
+      const back = a.u === t.v, dot = a.dx1 * t.dx0 + a.dz1 * t.dz0;
+      if (back ? !uturn : dot < -.6 || a.laneRoutes && !a.laneRoutes.some(r => r?.includes(t))) continue;
+      const w = c + (here ? t.L : s) + (back ? uturn : dot < .8 ? 40 : 0);
       if (w >= (best.get(a) ?? Infinity)) continue;
       best.set(a, w); tree.set(a, { n: t, d }); Q.push(w, a);
     }
@@ -163,10 +165,10 @@ export function createDispatch(c) {
   function* route(e, s, goal) {
     const list = c.edges?.() || around(P.x, P.z, 8);
     if (!into || intoN !== list.length || clock - intoAt > 40 || into.kr !== !!e.kr) { const kr = !!e.kr, m = yield* incoming(list, a => !!a.kr === kr); m.kr = kr; into = m; intoN = list.length; intoAt = clock; }
-    return yield* searchTo(e, s, into, c.banned, LONG, goal);
+    return yield* searchTo(e, s, into, c.banned, LONG, goal, UTURN);
   }
   /** 설 자리 후보를 차례로 시도해 goal에 닿는 길을 찾는다: { e, s, tree, end } */
-  function* seek(stops, goal) { for (const [e, s] of stops) { const r = yield* route(e, s, goal); if (r.end) return { e, s, ...r }; } return null; }
+  function* seek(stops, goal) { for (const [e, s] of stops) { const r = yield* route(e, s, goal); if (r.end || goal(null, Infinity)) return { e, s, ...r }; } return null; }
   function work(o) { // o.job을 이번 프레임 몫만큼. 끝나면 o.job을 비우고 o.found로 알린다
     const t0 = performance.now();
     while (performance.now() - t0 < SLICE) { const r = o.job.next(); if (r.done) { o.job = null; o.found(r.value); return; } }
@@ -244,19 +246,22 @@ export function createDispatch(c) {
       c.hide(ag); ag.home = null; ag.sr = true; // sr: 다른 데서 빌려 가지 않게
       const run = make(o, ag, { base: near[0], away: true });
       run.left = hypot(near[0].x - o.x, near[0].z - o.z) * 1.35;
-      const gates = new Map(); for (const b of near) for (const [e, s, d] of front(b, ag.len)) if (!gates.has(e)) gates.set(e, { b, s, d });
+      const gates = new Map(), rank = new Map(near.map((b, i) => [b, i])); for (const b of near) for (const [e, s, d] of front(b, ag.len)) if (!gates.has(e)) gates.set(e, { b, s, d });
       // 신고 자리와 같은 길에 거점이 있으면 바로 거기서 나온다
       const same = S.slice(0, 3).map(([e, s]) => [e, s, gates.get(e)]).find(([, s, g]) => g && g.s < s - 25);
+      // 길 자료가 군데군데 끊겨 있어 길로 잰 거리는 실제보다 길다: 직선으로 가까운 거점부터 고르되, 가장 먼저 닿은 곳보다 너무 돌아가면 먼저 닿은 곳으로
+      let hit = null, first = 0;
+      const goal = (t, d) => { const g = gates.get(t); if (g && (!hit || rank.get(g.b) < rank.get(gates.get(hit).b))) { hit = t; first ||= d; } return hit && (!rank.get(gates.get(hit).b) || d > first * 1.8 + 1200); };
       run.found = r => {
-        const g = r && gates.get(r.end);
+        if (r && hit) r.end = hit; const g = r && gates.get(r.end);
         if (!g) {
-          if (!run.wide && !hidden(island(S)).length) { run.wide = true; run.job = seek(stopsFor({ ...o, reach: o.wide || 240 }).slice(0, 80), t => gates.has(t)); } // 조금 떨어진 큰길에라도 선다
+          if (!run.wide && !hidden(island(S)).length) { run.wide = true; run.job = seek(stopsFor({ ...o, reach: o.wide || 240 }).slice(0, 80), goal); } // 조금 떨어진 큰길에라도 선다
           else fallback(run, S);
           return;
         }
         run.plan = r; run.base = g.b; run.from = g; run.left = run.total = total(run); run.leave = clock; run.job = null;
       };
-      if (same) run.found({ e: same[0], s: same[1], tree: new Map(), end: same[0] }); else run.job = seek(S.filter(q => q[2] < S[0][2] + 35).slice(0, 6), t => gates.has(t));
+      if (same) run.found({ e: same[0], s: same[1], tree: new Map(), end: same[0] }); else run.job = seek(S.filter(q => q[2] < S[0][2] + 35).slice(0, 6), goal);
       stats.calls++; why = '';
       return run;
     }
