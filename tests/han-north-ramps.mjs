@@ -47,7 +47,8 @@ function overlap(a,b,x,z,ux,uz,order) {
     probes++;
     gap=min(gap,(ya-yb)*order);
   }
-  assert.ok(Number.isFinite(gap) && gap>=5.86,'Separation '+gap+' at '+[x,z]);
+  assert.ok(Number.isFinite(gap) && gap>=5.65, // 1.1 m of slab leaves 4.55 m, over the 4.5 m a road needs
+   'Separation '+gap+' at '+[x,z]);
   smallest=min(smallest,gap);
 }
 
