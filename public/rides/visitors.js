@@ -69,12 +69,12 @@ export function platform(kind, x, z) { if (kind !== 'swing') return 0; const u =
 const ROUND = 1; // metres outside the seats on which people walk round
 
 /**
- * @param host { X, Y, Z, walk, parts: { kind: part }, boats: { kind: { rows, out(t) } }, now(kind), seat(kind, i) -> { p, q }, mine() -> { kind, i } | null, player() -> Vector3, hour(), phone }
+ * @param host { X, Y, Z, walk, parts: { kind: part }, tours: { kind: { seats, size (of a car), act, out(t, car) } }, now(kind), seat(kind, i) -> { p, q }, mine() -> { kind, i } | null, player() -> Vector3, hour(), phone }
  */
 export function createVisitors(host) {
   const { X, Y, Z, walk, phone } = host, map = createMap(walk), list = [], riders = [], packs = [], fields = new Map(), ground = walk.y;
   const SEATS = phone ? 3 : 5, STROLL = phone ? 10 : 24;
-  let clock = 0, shown = false; list.thin = THIN; const boats = [];
+  let clock = 0, shown = false; list.thin = THIN; const tours = [];
   const person = (id, age, sex) => { const q = { id: 'island/' + id, npc: { uuid: 'island/' + id, age, sex }, age, sex, x: X, y: -1e4, z: Z, yaw: 0, mode: 'stand', seatHeight: SIT, smile: .55 }; list.push(q); return q; };
   const hide = q => { q.y = -1e4; q.tip = null; };
 
@@ -87,9 +87,13 @@ export function createVisitors(host) {
       q.free = true; const E = w.e + w.back; riders.push({ q, kind, side, i: w.i, a: w.a, a0: w.a0, r: radius, e: E, cx, cz, off, far: w.far + w.back, late: rnd(k + .1) * LATE, ex: cx + sin(w.a0) * E + cos(w.a0) * off, ez: cz + cos(w.a0) * E - sin(w.a0) * off, luck: rnd(k + .9) });
     }
   });
-  // ---- the boats: people get in and out inside the rock, so they are only there while the boat is in the open ----
-  Object.entries(host.boats || {}).forEach(([kind, { rows }], r) => rows.forEach((_, i) => { if (phone && i % 2 && i > 1) return; const k = 900 + r * 20 + i; const q = person(kind + i, 13 + round(rnd(k + .3) * 26), rnd(k + .7) < .5 ? '남자' : '여자'); q.free = true; boats.push({ q, kind, i, luck: rnd(k + .9) }); }));
-  function float(o, now, share, P) { const s = host.now(o.kind), me = host.mine(); if (!s.on || o.luck > share || me && me.kind === o.kind && me.i === o.i || !host.boats[o.kind].out(s.t)) return hide(o.q); const seat = host.seat(o.kind, o.i); if (hypot(seat.p.x - P.x, seat.p.z - P.z) > REACH) return hide(o.q); sit(o.q, seat, .06, BARS); }
+  // ---- boats and trains: people get in and out inside the rock or the building, so they are only there while their car is in the open ----
+  // Nobody fills a train to the last seat: every third one stays free. A phone shows fewer.
+  Object.entries(host.tours || {}).forEach(([kind, T], r) => { for (let i = 0; i < T.seats; i++) {
+    if (T.seats > 6 ? i % 3 === 2 || phone && i % 3 : phone && i % 2 && i > 1) continue; const k = 900 + r * 20 + i;
+    const q = person(kind + i, (T.act ? 13 : 7) + round(rnd(k + .3) * (T.act ? 26 : 48)), rnd(k + .7) < .5 ? '남자' : '여자'); q.free = true; tours.push({ q, kind, i, T, car: floor(i / T.size), luck: rnd(k + .9) });
+  } });
+  function tour(o, now, share, P) { const s = host.now(o.kind), me = host.mine(); if (!s.on || o.luck > share || me && me.kind === o.kind && me.i === o.i || !o.T.out(s.t, o.car)) return hide(o.q); const seat = host.seat(o.kind, o.i); if (hypot(seat.p.x - P.x, seat.p.z - P.z) > REACH) return hide(o.q); sit(o.q, seat, .06, o.T.act ? BARS : LAP); }
   /** in a seat, tilted with it, and with the back against the rest */
   function sit(q, seat, b, act) {
     const f = seat.q, u = SIT, yaw = atan2(2 * (f.x * f.z + f.w * f.y), 1 - 2 * (f.x * f.x + f.y * f.y));
@@ -136,15 +140,15 @@ export function createVisitors(host) {
   }
 
   return {
-    list, riders, boats, packs, map,
+    list, riders, tours, packs, map,
     get shown() { return shown; },
     /** is a seat taken, or about to be, in the run that is boarding now? */
     taken(kind, i, now) { const share = crowd(host.hour()); return riders.some(o => { if (o.kind !== kind || o.i !== i || o.luck > share) return false; return (run(kind, now).n & 1) === o.side; }); },
     /** people in the seats of a ride during this run, also those too far away to be shown */
-    aboard(kind, now) { const share = crowd(host.hour()), side = run(kind, now).n & 1; let n = 0; for (const o of boats) if (o.kind === kind && o.luck <= share) n++; for (const o of riders) if (o.kind === kind && o.side === side && o.luck <= share) n++; return n; },
+    aboard(kind, now) { const share = crowd(host.hour()), side = run(kind, now).n & 1; let n = 0; for (const o of tours) if (o.kind === kind && o.luck <= share) n++; for (const o of riders) if (o.kind === kind && o.side === side && o.luck <= share) n++; return n; },
     update(dt, P, now) {
       clock += dt; const h = host.hour(), share = crowd(h), on = share > 0 && hypot(P.x - X - 22, P.z - Z - 25) < 190; if (!on) { if (shown) list.forEach(hide); shown = false; return false; }
-      dt = min(dt, .1); for (const o of riders) ride(o, now, share, P); for (const o of boats) float(o, now, share, P); for (const p of packs) stroll(p, dt, share, P); return shown = true;
+      dt = min(dt, .1); for (const o of riders) ride(o, now, share, P); for (const o of tours) tour(o, now, share, P); for (const p of packs) stroll(p, dt, share, P); return shown = true;
     },
   };
 }

@@ -16,7 +16,7 @@ const WAVE = .018;           // seconds per metre on top of respond(): further o
 const STAY = 10;             // seconds a closed circle keeps its full size
 
 export function createCrowdEvents(S) {
-  const { N, ch, s, sg, d, st, lat, latT, x, y, z, yaw, v, tm, hold, tried, gait, seed, mate, g3, nx, hl, dr, rr, fdir, hd, planD, rest, at, P, latMax, clampLat, STATES: { WALK, WAIT, CROSS, STOP }, rand, stats } = S;
+  const { N, ch, s, sg, d, st, lat, latT, x, y, z, yaw, v, tm, hold, tried, gait, seed, mate, g3, nx, hl, dr, rr, fdir, hd, planD, rest, at, P, latMax, latOf, clampLat, STATES: { WALK, WAIT, CROSS, STOP }, rand, stats } = S;
   const act = new Uint8Array(N), go = new Uint8Array(N), eid = new Uint32Array(N), seen2 = new Uint8Array(N), ev = new Array(N).fill(null);
   const F = () => new Float32Array(N), wait = F(), dur = F(), ring = F(), pace = F(), cool = F(), tA = F();
   const zones = [], born = new Map(), A = { x: 0, z: 0 };
@@ -103,7 +103,7 @@ export function createCrowdEvents(S) {
       if (into(x[i], z[i], ux / k, uz / k)) { cool[i] = clk + 3; st[i] = WALK; nx[i] = null; turn(i, -d[i]); }
     }
   }
-  function turn(i, dir) { if (d[i] === dir) return; d[i] = dir; latT[i] = dir * rr[i] * latMax(ch[i], dir * rr[i]); v[i] = min(v[i], .5); }
+  function turn(i, dir) { if (d[i] === dir) return; d[i] = dir; latT[i] = latOf(ch[i], dir * rr[i]); v[i] = min(v[i], .5); }
 
   // which way along the pavement leads away. Only turns somebody who runs clearly the wrong way (k: how clearly)
   function aim(i, k) {

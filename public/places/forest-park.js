@@ -9,6 +9,7 @@ import { materials, units, build, loose, along, inPark, trunkAt, brookAt, railAt
 import { PARK, PATH, STAND, STAGE, THROW } from './forest-park-plan.js';
 import { loadPerson, releaseCitizen, keepDoing } from '../npc/citizen-double.js';
 import { pickCitizenArchetype } from '../npc/core.js';
+import { pools } from './pools.js';
 import { speak, bubble } from '../street/encounters.js';
 const { hypot, sin, cos, atan2, min, max, abs, PI, floor, random } = Math, D = document;
 const wrap = a => atan2(sin(a), cos(a)), rnd = (a, b) => { const v = sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); }, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -52,9 +53,10 @@ export async function create(K) {
 
   // ---- built once the ground is there, again if the ground of this place changes
   const drift = () => { let q = false; probes.forEach(([x, z], i) => { if (hypot(x - P.x, z - P.z) < 260 && abs(g.heightAt(x, z) - marks[i]) > .04) q = true; }); return q; }, sample = () => probes.forEach(([x, z], i) => { marks[i] = g.heightAt(x, z); });
-  function close() { act?.stop(); if (!B) return; K.unsolid(B.solids); if (solid) { solidsOf()?.remove(solid); solid = null; } K.drop(B.still); K.drop(B.water); B = null; empty(); }
+  let glow = null;
+  function close() { act?.stop(); if (!B) return; K.unsolid(B.solids); if (solid) { solidsOf()?.remove(solid); solid = null; } K.drop(B.still); K.drop(B.water); if (glow) K.drop(glow.m); glow = null; B = null; empty(); }
   async function open() {
-    if (busy) return; busy = 1; try { sample(); await wait(1200); if (dead || drift()) return; close(); const b = build(K, mat); B = b; K.add(b.still); K.add(b.water); K.solid(b.solids); const S = solidsOf(); solid = S.add(b.plates.map(p => ({ ...p })), id); S.move(solid, K.x, 0, K.z, 0, 1); view(true); folkKey = ''; } finally { busy = 0; }
+    if (busy) return; busy = 1; try { sample(); await wait(1200); if (dead || drift()) return; close(); const b = build(K, mat); B = b; K.add(b.still); K.add(b.water); glow = pools(K, id, b.lamps); K.solid(b.solids); const S = solidsOf(); solid = S.add(b.plates.map(p => ({ ...p })), id); S.move(solid, K.x, 0, K.z, 0, 1); view(true); folkKey = ''; } finally { busy = 0; }
   }
   let v0 = 1e9; function view(force) { const s = along(P.x, P.z), cam = st.camYaw + PI, f = sin(cam) * -.539 + cos(cam) * -.842, m = s + f * 38; if (!force && abs(m - v0) < 5) return; v0 = m; const off = pathOff(); B.still.visible = B.water.visible = off < 150; if (off < 150) B.window(m - 84, m + 84); }
   const pathOff = () => abs((P.x + 4640) * .842 - (P.z - 880) * .539);
@@ -236,7 +238,7 @@ export async function create(K) {
       for (const p of B.seats) if (!p.taken && hypot(p.x - x, p.z - z) < 1.3) { Q.bench.p = p; offer(out, Q.bench, p.x, p.z); }
     },
     tick(dt) {
-      clock += dt; if ((tCheck -= dt) < 0) { tCheck = 3; if (!B ? pathOff() < 400 : !act && !rent.laid && !F && drift()) open(); } if (!B) return;
+      clock += dt; if ((tCheck -= dt) < 0) { tCheck = 3; if (!B ? pathOff() < 400 : !act && !rent.laid && !F && drift()) open(); } if (!B) return; glow?.tick(dt);
       view(false); if ((tDark += dt) > .5) { tDark = 0; const k = max(K.dark(), { night: 1, sunset: .45 }[g.env?.tod] || 0); mat.still.emissiveIntensity = k * k * 2.1; /* the clock's dusk, or a sky somebody picked */ } if (B.water.visible) { const m = mat.water.map; m.offset.y = (m.offset.y + dt * .16) % 1; }
       if ((tFolk -= dt) < 0) { tFolk = 1; if (pathOff() < 160) folk(); else if (list) empty(); if (rent.paid && !act && K.away(rent.laid || B.stand) > (rent.laid ? 90 : 420)) { putAway(); refund(); K.toast('두고 간 돗자리는 반납해 두었어요. 보증금도 돌려받았어요'); }
         const L = B.stage, b = cast.busker; if (!b.here && openStage() && near(L, 38)) { make(b, L.x, L.z, L.yaw, 'guitar'); } else if (b.here && (!openStage() || !near(L, 46)) && !act) unmake(b);

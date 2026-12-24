@@ -53,6 +53,10 @@ const PI = Math.PI, { abs, hypot } = Math;
   assert.ok([1, 2, 3, 4].every(s => stage.has(s)), 'all steps: ' + [...stage]); assert.ok(LINES.follow.includes(w.said[0]?.[1]) && w.said.length === 1);
   const u = world(), b = u.add(0, 2.4, 0); u.run(40, () => { u.p.vz = u.t > 26 ? 1.7 : Math.max(.5, 1.3 + b.z - u.p.z - 2.4); }); assert.equal(u.said.length, 0, 'the player who walks past hears nothing');
 }
+{ // Something falls over with a clatter: most look round for a moment, nobody stops
+  const w = world(); for (let i = 0; i < 20; i++) w.add(5 * Math.sin(i), 5 * Math.cos(i), i); w.run(1); w.run(.2, () => { w.p.clatter = true; }); w.p.clatter = false; const seen = new Set(); w.run(1.2, () => { for (const a of w.people) if (a.ntL) seen.add(a); }); const n = seen.size;   // not all on the same frame
+  assert.ok(n > 8 && n < 20, `${n} of 20 look round`); assert.ok(!w.people.some(a => a.ntF), 'nobody stops');
+}
 { // Jumping about: a few stop, laugh or film, a child copies it, an old person shakes the head; the rest walk on
   const w = world(); for (let i = 0; i < 30; i++) w.add(5 * Math.sin(i), 5 * Math.cos(i), i, { stand: 1, npc: { uuid: 'c' + i, age: i % 6 === 0 ? 8 : i % 6 === 1 ? 74 : 30 } });
   w.run(8, t => { const f = t % .8; w.p.ground = f > .6; w.p.vy = f < .1 ? 6 : 0; });

@@ -41,6 +41,14 @@ herd.D = [0, 1, 2].map(i => ({ i, mode: 'visit', x: st.pos.x + i, z: st.pos.z + 
 assert.equal(cards()[0].label, '난간에서 물러나기'); keys.add('KeyW'); step(1); keys.clear(); assert.ok(!st.seat && st.camDist === 6 && st.camPitch === .2 && !v.act, 'walking on ends it'); assert.ok(W.onBridge(st.pos.x, st.pos.z));
 st.pos.set(W.SEAT[0], 17.8, W.SEAT[1]); cards().find(c => /바람 듣기/.test(c.label)).run(); step(17); assert.equal(xp.length, 3); cards()[0].run(); assert.ok(!st.seat); v.dispose();
 
+// others on the bridge: between the railings, no jumps, nobody inside somebody who stands at the railing, gone when it is closed
+assert.equal(S.crowd(23, 5), 0); assert.equal(S.crowd(18, 5), S.MOST); assert.ok(S.crowd(12, 12, true) < 4); let stood = 0;
+for (let t = 0, was = []; t < 2600; t += .5) {
+  const now = Array.from({ length: S.MOST }, (_, i) => S.walker(i, t));
+  now.forEach((w, i) => { assert.ok(w.s > 1 && w.s < W.LENGTH - 1 && Math.abs(w.v) < .85, `walker ${i} off the floor`); const o = was[i]; if (o) assert.ok(Math.abs(w.s - o.s) < .8 && Math.abs(w.v - o.v) < (o.dir === w.dir ? .5 : 1), `walker ${i} jumps at ${t} s: ${JSON.stringify([o, w])}`); if (w.still) { stood++; assert.ok(w.s > S.DEER[0] && w.s < S.DEER[1]); if (w.turn === 1) now.forEach((q, j) => j === i || assert.ok(Math.hypot(q.s - w.s, q.v - w.v) > .5, `walker ${j} walks into ${i} at the railing`)); } }); was = now;
+}
+assert.ok(stood > 200, 'some stop over the deer'); assert.ok(S.clear(60, .42, 60, .8) < -.7 && S.clear(60, .42, 66, .8) === .42, 'they walk round the player');
+
 // English for every line the player can see
 const src = fs.readFileSync(new URL('../public/sights/windhill.js', import.meta.url), 'utf8'), lines = [...src.matchAll(/'([^'\n]*[가-힣][^'\n]*)'/g)].map(m => m[1]), en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url))), miss = lines.filter(t => !(t in en)); if (miss.length) console.log('no English yet:', JSON.stringify(miss, null, 1));
 console.log(`windhill ok: ${W.LENGTH.toFixed(0)} m, ${all.length} sites, ${tris} triangles from over the deer`);
