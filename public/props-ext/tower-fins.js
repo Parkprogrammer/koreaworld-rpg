@@ -510,13 +510,14 @@ export function createTowerFins({ THREE }, scene) {
   const shine = rows => { const l = game()?.streetlights; if (l && rows?.length) (l.areaFronts ||= new Map()).set('tower-doors', rows); else l?.areaFronts?.delete('tower-doors'); };
   function tick(budget = stats.budget) {
     const g = game(), st = g?.streamer;
-    if (dead || !st?.relief || !g.camera || globalThis.__koopRush) return;
+    if (dead || !st?.relief || !g.camera) return;
     const tiles = st.relief.tiles;
     if (partsOff(g, asked)) {
       set.hide(); key = ''; job = null; shine();
       if (g.mobile?.lowSpecActive) for (const e of tiles.values()) if (e.towers) drain(e);
       return;
     }
+    if (globalThis.__koopRush) return;
     const { x, z } = g.camera.position, range = reach(g.env?.quality, asked);
     if (!job && ++wait >= 10) {
       wait = 0;

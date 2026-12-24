@@ -501,7 +501,7 @@ export function createFacadeRelief({ THREE }, scene) {
 
   function tick(budget = 2) {
     const g = G(), st = g?.streamer, R = st?.relief;
-    if (!R || dead || globalThis.__koopRush) return;
+    if (!R || dead) return;
     const low = !(Q.get('relief') >= 1) && (Q.get('lowspec') === '1' || g.mobile?.lowSpecActive || g.env?.quality === 'low');
     if (low) {
       for (const c of cells.values()) drop(c, R.mask);
@@ -512,6 +512,7 @@ export function createFacadeRelief({ THREE }, scene) {
       if (!sets) for (const e of R.tiles.values()) if (e.walls) drain(R, e);
       return;
     }
+    if (globalThis.__koopRush) return;
     if (!sets) build(R.wall);
     const range = reach(g.env?.quality, Q.get('relief')), keep = range + MARGIN;
     if (range !== lastRange) { lastRange = range; plan = dirty = true; }
