@@ -7,6 +7,7 @@ import { PNG } from 'pngjs';
 import { checkGlbStats, inspectGlb } from '../public/contribute/asset-checks.mjs';
 import { decodeChunk, decodeTerrainTile } from '../src/chunk-format.js';
 import { ChunkCollider, pointInPoly, sampleTri } from '../src/streamer.js';
+import { prepareLandmarkMaterial } from '../src/surface-highlights.js';
 import { landmarkMeshes, localLandmarkFiles } from './helpers/landmark-meshes.mjs';
 import '../scripts/lib/world-static.mjs';
 
@@ -29,7 +30,9 @@ assert.ok(mat.vertexColors && mat.userData.receiveShadow && mat.emissiveMap.chan
 assert.ok(mat.map.channel===0 && attr.uv1 && attr.color && attr.uv);
 // The paving is drawn at its real size over the picture, on upward faces of the three paving tiles only.
 { const shader = {vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <roughnessmap_fragment>'};
-  mat.onBeforeCompile(shader);
+  const floor = mat.clone();
+  prepareLandmarkMaterial(floor,undefined,undefined,null,id);
+  floor.onBeforeCompile(shader);
   assert.match(shader.vertexShader,/vYard = /);
   assert.match(shader.fragmentShader,/if \(yard > \.5\)[\s\S]+roughnessFactor = mix/); }
 mat.side = DoubleSide;
