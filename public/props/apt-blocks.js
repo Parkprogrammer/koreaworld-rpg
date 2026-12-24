@@ -13,6 +13,8 @@
 //     양옆 기둥벽 사이 0.3m 들어간 유리 띠, 층마다 벽판과 층 띠(창 밑 물끊기), 흰 창틀. 앞 2.5m까지 건물,길 밖이고 변 안에 들어갈 때만
 //   현관: 디딤판, 옆벽, 차양(civic 캐노피 판과 기둥을 감쌈), 등, 유리문. 밤에는 등과 문 안쪽이 밝음. 충돌체 없음(지방 계단실 띠와 같음)
 //   그리기: 거리 상자 공용 메시(public/props-ext/box-pool.js)로 넘김, 그리기 호출 +0, 상자 하나에 삼각형 12. 세부는 36m, 95m 안에서만
+//   세대 경계벽: 워커 발코니 띠(충돌체 ledge)마다 유리 셰이더(px.1.1.glsl balcony sashes)와 같은 칸에 세로 벽 하나. 폭 0.45m, 벽에서 0.34m 돌출, 180m 안 앞쪽만.
+//     단지(150m 칸 해시)마다 한 색: 흰 벽 그대로 또는 가라앉은 도장색. 폭,돌출,색,비율 모두 추정
 import { boxPool } from '../props-ext/box-pool.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, rnd, lin } = L;
@@ -85,11 +87,30 @@ export function make(L) {
   const GLASS = [0.085, 0.145, 0.245], PANE = [[0.05, 0.08, 0.13], [0.12, 0.2, 0.32], [0.24, 0.27, 0.29]], LOBBY = [0.085, 0.09, 0.08], LAMP = [0.95, 0.9, 0.78], WARM = [1, 0.62, 0.32], GLOW = 5;
   // 보이는 거리(m, 카메라에서 탑까지): 층 띠와 유리 색 변화, 층 사이 벽판과 현관, 나머지(몸통, 유리 띠, 옥탑)는 배치 반경까지
   const NEAR = 36, MID = 95, FAR = 1e4;
+  const FIN = [WALL, [0.25, 0.235, 0.21], [0.19, 0.225, 0.265], [0.25, 0.185, 0.15], [0.22, 0.24, 0.205], [0.23, 0.23, 0.23], WALL, [0.32, 0.305, 0.275]], FINS = 180;
+  // 발코니 띠 한 벽의 세대 경계벽. 띠의 창 칸 번호는 둘째 점에서 0으로 시작, 세대 폭은 5~7칸(벽 방향으로 정함: 셰이더와 같은 정수 식)
+  //   own = 띠가 붙은 동: 색은 동마다 하나, 짧은 벽은 동 번호 자리라 양끝만
+  const partyWalls = (b, own, short) => {
+    const [ax, az, X, Z] = b.pts, dx = X - ax, dz = Z - az, l = Math.hypot(dx, dz), N = Mmax(1, Mround(l / 1.6));
+    let nx = dz / l, nz = -dx / l;
+    if ((b.pts[4] - X) * nx + (b.pts[5] - Z) * nz < 0) nx = -nx, nz = -nz;
+    const whole = v => Math.floor(Math.abs(v) * 97 + 0.5), wide = 5 + (whole(nx) + whole(nz) * 2) % 3;
+    const col = FIN[Math.floor(rnd(Mround(own.x0 / 150), Mround(own.z0 / 150)) * 8) % 8], y = b.lb - 1.2, h = b.top + b.ledge - 1.55 - y, yaw = Matan2(nx, nz), seoul = [], at = [0.23 / l, 1 - 0.23 / l];
+    if (!short) for (let u = wide; u < N - 1; u += wide) at.push(1 - u / N);
+    for (const t of at) seoul.push({ x: ax + dx * t + nx * 0.17, y, z: az + dz * t + nz * 0.17, yaw, s: [0.45, h, 0.34], col, r: FINS });
+    return { x: ax + dx / 2, y, z: az + dz / 2, yaw, s: [1, 1, 1], col, nx, nz, fins: wide, seoul };
+  };
   function* placeSeoulSteps({ coll: own, bAt, H, rd }) {
     const out = [];
     let k = 0;
     for (const b of own) {
       if (++k % 32 === 0) yield;
+      if (b.ledge && b.lb && b.pts.length === 8 && b.top - b.lb > 8) {
+        const [ax, az, X, Z, U, V] = b.pts, l = Math.hypot(X - ax, Z - az), r = Math.hypot(U - X, V - Z), x = (ax + X) / 2 - (U - X) / r * 0.5, z = (az + Z) / 2 - (V - Z) / r * 0.5;
+        const own = bAt(x, z).find(o => o.k === 1 && isBldg(o) && pip(x, z, o.pts));
+        if (own) { const q = slab(own, () => 0); out.push(partyWalls(b, own, l > 10 && Math.abs((X - ax) * q.ux + (Z - az) * q.uz) < 0.35 * l)); }
+        continue;
+      }
       if (b.k !== 1 || !isBldg(b) || b.ridge || b.gw || b.open || !(b.pts?.length >= 8)) continue;
       const f = slab(b, H), P = b.pts, n = f.n, top = b.top;
       if (f.len < 2 * f.W || f.W < 8 || f.W > 25 || f.hb < 24 || f.hb > 110) continue;

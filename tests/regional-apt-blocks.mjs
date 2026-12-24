@@ -158,8 +158,16 @@ for (const c of built) {
   coll.setChunk(`${c.tx},${c.tz}`, c.coll);
   const bl = c.coll.filter(b => sp.isBldg(b)).flatMap(b => coll.quads(b)), inB = (x, z) => bl.some(b => sp.pip(x, z, b.pts));
   const ctx = { coll: c.coll, bAt: sp.gridIndex(bl, b => [b.x0 - 0.4, b.z0 - 0.4, b.x1 + 0.4, b.z1 + 0.4]), H, rd: () => false };
-  const A = sp.run(AB.placeSeoulSteps(ctx));
-  assert.deepEqual(sp.run(AB.placeSeoulSteps(ctx)), A, 'Seoul parts deterministic');
+  const all = sp.run(AB.placeSeoulSteps(ctx)), A = all.filter(t => !t.fins), walls = all.filter(t => t.fins);
+  // 세대 경계벽: 발코니 띠마다 하나씩, 띠 양끝 안쪽에서만, 간격은 창 칸(약 1.6m)의 5~7배
+  assert.ok(walls.length && walls.every(t => t.fins >= 5 && t.fins <= 7), 'party walls on the balcony bands');
+  for (const t of walls) {
+    const u = t.seoul.map(q => (q.x - t.x) * t.nz - (q.z - t.z) * t.nx).sort((p, q) => p - q);
+    assert.ok(t.seoul.every(q => q.s[1] > 8 && Math.abs((q.x - t.x) * t.nx + (q.z - t.z) * t.nz - 0.17) < 1e-6), 'fins stand on the wall');
+    for (let i = 2; i < u.length - 1; i++) assert.ok(Math.abs((u[i] - u[i - 1]) / t.fins - 1.6) < 0.15, 'fins on the window grid');
+    assert.ok(!bl.some(b => b.top > 6 && sp.pip(t.x + t.nx * 0.7, t.z + t.nz * 0.7, b.pts)), 'fins on the outside');
+  }
+  assert.deepEqual(sp.run(AB.placeSeoulSteps(ctx)), all, 'Seoul parts deterministic');
   assert.ok(A.length, 'Seoul stair towers placed');
   for (const t of A) {
     assert.ok(Math.cos(t.yaw) < -0.5, 'stair tower on the north side');
