@@ -217,7 +217,7 @@ const shared = new Map(Object.entries({
   'src/worker-tables.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
-  'src/traffic/index.js': ['parked-cars-lowspec', 'traffic-drive', 'traffic-signals', 'night-flash', 'traffic-snu', 'traffic-fork-clearance'],
+  'src/traffic/index.js': ['parked-cars-lowspec', 'traffic-drive', 'traffic-signals', 'night-flash', 'traffic-snu', 'traffic-fork-clearance', 'traffic-box-yield'],
   'src/fleet/models.js': ['fleet-lamps', 'car-exterior', 'fleet-wheels', 'fleet-light', 'traffic-vehicle-lod'],
   'src/props/streetlights.js': ['traffic-signals', 'korea-c3-lamps'],
   'src/korea-stream.js': ['korea-stream', 'terrain-mesh-reuse', 'fast-terrain-sea', 'korea-crossings'],
@@ -405,6 +405,7 @@ const owners = [
   [/^public\/(?:app-ext\/(?:fleet(?:-contacts|-damage)?|damage-fx)|traffic-ext\/(?:vehicle-wear|impacts|moving-solids))\.js$/, ['vehicle-wear', 'vehicle-impacts', 'damage-fx']],
   [/^public\/(?:traffic-ext\/(?:wrecks|tow-kit|dispatch|emergency-crew|ambulance-kit|vehicle-wear)\.js|npc\/citizen-double\.js|models\/traffic-pack\.fmb)$/, ['crash-tow']],
   [/^public\/(?:traffic-ext\/(?:after-crash|impacts|street-contact)|carjack\/(?:carjack|street-traffic)|npc\/(?:street-events|citizen-double))\.js$/, ['after-crash']],
+  [/^public\/carjack\/street-traffic\.js$/, ['traffic-uturn-standoff']],
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|ambulance(?:-kit)?)\.js|life\/casualties\.js|models\/traffic-pack\.fmb)$/, ['ambulance-dispatch']],
   // 응급헬기: 병원 목록, 언제 뜨고 어디에 내리나, 태워서 병원까지
   [/^(?:public\/(?:traffic-ext\/(?:air-(?:rules|ambulance|craft)|ambulance|emergency-crew|dispatch)\.js|craft\/heli-(?:medic|119)\.bin|data\/bases\/heli\.json)$|data\/bases\/heli\/)/, ['air-ambulance']],
