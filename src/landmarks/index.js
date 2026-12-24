@@ -915,15 +915,17 @@ export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.j
   },
 }))));
 function disposeGlb(obj) {
-  const res = new Set();
-  obj.traverse(o => {
+  const res = new Set(), all = [];
+  // Letting go of a shape can take others out of the model (their owners listen), which would break a walk through its children.
+  obj.traverse(o => { all.push(o); });
+  for (const o of all) {
     o.geometry?.dispose?.();
     for (const m of o.material ? [].concat(o.material) : []) {
       if (!m || res.has(m)) continue;
       res.add(m);
       for (const v of Object.values(m)) if (v?.isTexture) res.add(v);
     }
-  });
+  }
   for (const r of res) r.dispose();
 }
 
