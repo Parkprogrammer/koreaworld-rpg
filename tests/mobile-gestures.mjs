@@ -24,7 +24,7 @@ Object.assign(globalThis, {
 });
 const { createMobileTouch } = await import('../public/mobile/mobile.js');
 const st = { mode: 'walk', pos: { x: 0, z: 0 }, camDist: 20, camYaw: 0, camPitch: 0 };
-const keys = new Set(), ui = createMobileTouch({ st, keys });
+const keys = new Set(), vehicles = { isAircraft: false }, ui = createMobileTouch({ st, keys, vehicles });
 const { lookZone: look, buttons } = ui.elements;
 const event = (id, x = 0, y = 0) => ({ pointerId: id, clientX: x, clientY: y, stopPropagation() {}, preventDefault() {} });
 const release = (target, id, type = 'pointerup') => target.dispatchEvent(Object.assign(new Event(type), event(id)));
@@ -219,6 +219,15 @@ st.mode = 'walk'; ui.refreshContextLabels();
 tapRun(); st.mode = 'drive'; ui.update(.016);
 assert.equal(pressed(), null);
 assert.ok(!keys.has('ShiftLeft'));
+// 항공기에는 부스트가 없고 하강 버튼이 나온다
+assert.ok(!boost.hidden && buttons.descend.hidden);
+st.mode = 'walk'; ui.refreshContextLabels(); vehicles.isAircraft = true; st.mode = 'drive'; ui.refreshContextLabels();
+assert.ok(boost.hidden && !buttons.descend.hidden);
+st.mode = 'walk'; vehicles.isAircraft = false; ui.refreshContextLabels();
+// In flight the thumb on a button also turns the view, and the button stays held.
+ui.clearVirtualInputs(); st.mode = 'fly'; ui.update(.016); st.camYaw = 0;
+boost.onpointerdown(event(70, 100, 100)); boost.onpointermove(event(70, 120, 100)); approx(st.camYaw, -.092); assert.ok(keys.has('ShiftLeft'));
+boost.onpointermove(event(71, 300, 100)); approx(st.camYaw, -.092); release(boost, 70); assert.ok(!keys.has('ShiftLeft'));
 ui.dispose();
 assert.equal(st.touchDrive, null);
 assert.equal(keys.size, 0);

@@ -19,7 +19,7 @@ assert.equal(SEOUL_DISTRICTS.length, 25);
 assert.equal(SEOUL_DONGS.length, 0);
 assert.equal(detectSeoulDistrict(...seam).name, '금천구');
 
-const shaderPath = 'data/streamer-shaders.json?paint=11';
+const shaderPath = 'data/streamer-shaders.json?paint=22';
 const assetPaths = ['chunks/manifest.json', shaderPath, SEOUL_DONGS_URL, WORLD_STATIC_URL, HAN_RIVER_URL, CHEONGGYE_URL, SEOUL_DISTRICT_BOUNDARIES_URL];
 async function loadBoot(failBoundaries = false) {
   const requested = [], warnings = [];
@@ -32,7 +32,7 @@ async function loadBoot(failBoundaries = false) {
     requested.push(path);
     await blocked;
     if (failBoundaries && path === SEOUL_DISTRICT_BOUNDARIES_URL) return { ok: false, status: 404 };
-    return { ok: true, json: async () => JSON.parse(await readFile(new URL('../public/' + path, import.meta.url), 'utf8')) };
+    return new Response(await readFile(new URL('../public/' + path, import.meta.url)));
   };
   try {
     const promise = loadSeoulBootData(boot);

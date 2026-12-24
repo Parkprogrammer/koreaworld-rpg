@@ -1,20 +1,16 @@
+import { markHeritageGlb } from './lib/heritage-watermark.mjs';
 // Procedural GLB + CC-BY-SA-4.0 manifest + batch generator for Round 5 Wave G Batch G1:
 // Korean Seowon UNESCO World Heritage Complexes (completes 9/9 Korean Seowon UNESCO):
 //   1. hamyang-namgyeseowon    (Hamyang Namgye Seowon Myeongseongdang & Pungyeongnu Park)
-//   2. gyeongju-oksanseowon    (Gyeongju Oksan Seowon Guindang & Jagyecheon Park)
-//   3. jangseong-piramseowon   (Jangseong Piram Seowon Hwagyeonnu & Garden)
-//   4. jeongeup-museongseowon  (Jeongeup Museong Seowon Hyeongaru & Ancient Tree Park)
 //
 // Produces:
-//   - public/models/heroes/{hamyang-namgyeseowon,gyeongju-oksanseowon,jangseong-piramseowon,jeongeup-museongseowon}.glb
-//   - contributions/assets/{hamyang-namgyeseowon,gyeongju-oksanseowon,jangseong-piramseowon,jeongeup-museongseowon}.json
+//   - public/models/heroes/hamyang-namgyeseowon.glb
+//   - contributions/assets/hamyang-namgyeseowon.json
 //   - scripts/regional-landmarks/batches/seowon-unesco.json
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NodeIO } from '@gltf-transform/core';
-import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import {
   BUCKET,
   PALETTE,
@@ -749,11 +745,12 @@ function addSeowonPavilion(b, {
   eaveOverX = 1.35, eaveOverZ = 1.25,
   colXs = [-5.0, -2.5, 2.5, 5.0],
   pillarHex = SEOWON_PAL.pineWood,
+  enclosed = false, painted = false,
   plaqueTabletHex = SEOWON_PAL.basaltDark,
   plaqueFrameHex = SEOWON_PAL.walnut,
   yBase = 0.0,
 } = {}) {
-  const roof = addClosedPaljakRoof(b, {
+  const roof = (enclosed ? addClosedMatbaeRoof : addClosedPaljakRoof)(b, {
     cx, cz,
     eaveX: halfW + eaveOverX,
     eaveZ: halfD + eaveOverZ,
@@ -800,18 +797,47 @@ function addSeowonPavilion(b, {
     }
   }
 
+  // Vertical stiles in the long gallery, clear of the passage below.
+  for (const rz of [railZNeg,railZPos]) {
+    for(let i=-6;i<=6;i++) {
+      const u=cx+i*halfW/7;
+      b.pushQuad(BUCKET.MATTE,[u-.035,rY0,rz],[u+.035,rY0,rz],
+        [u+.035,rY1-.1,rz],[u-.035,rY1-.1,rz],pillarHex);
+    }
+  }
+  if (enclosed) {
+    // Mubyeonru has enclosed outer bays and a through passage.
+    for(const side of [-1,1]){
+      const edge=cx+side*(halfW-.6), inner=cx+side*2.5;
+      addGableHouseCore(b,{x0:Math.min(edge,inner),x1:Math.max(edge,inner),z0:backZ,z1:frontZ,
+        y0:yBase,yEave:minFrontTop-.04,yPeak:ridgeH-.15,hex:'#9c432f'});
+      // Inset paper screens paired on either side of the open central bay.
+      for (const u of [3.75,6.3]) {
+        const l=side*u-1,r=side*u+1,z=frontZ+.025;
+        b.pushQuad(BUCKET.GLOW,[l,3.06,z],[r,3.06,z],[r,4.38,z],[l,4.38,z],SEOWON_PAL.glowWarm);
+        b.pushQuad(BUCKET.MATTE,[l-.07,2.98,z-.01],[r+.07,2.98,z-.01],
+          [r+.07,4.46,z-.01],[l-.07,4.46,z-.01],SEOWON_PAL.walnut);
+      }
+    }
+  }
+  const frontBeamTop = eaveH - .32;
+  if (painted) {
+    for(const u of colXs) {
+      addBox(b,u-.33,u+.33,frontBeamTop-.54,frontBeamTop-.18,frontZ-.32,frontZ+.38,
+        SEOWON_PAL.celadonTrim,BUCKET.MATTE,{bottom:true});
+    }
+  }
   // Front upper eave tie-beam (changbang) inset 30 mm from column faces -> 0 Z-fighting
-  const frontBeamTop = Math.min(minFrontTop - 0.06, roof.meshTopY(cx + colXs[0], frontZ + 0.11) - 0.09);
-  addBox(b, cx + colXs[0], cx + colXs[colXs.length - 1], frontBeamTop - 0.34, frontBeamTop, frontZ - 0.11, frontZ + 0.11, SEOWON_PAL.pineDark, BUCKET.MATTE, { bottom: true });
+  addBox(b, cx + colXs[0], cx + colXs[colXs.length - 1], frontBeamTop - 0.34, frontBeamTop, frontZ - 0.11, frontZ + 0.11, painted ? SEOWON_PAL.celadonTrim : SEOWON_PAL.pineDark, BUCKET.MATTE, { bottom: true });
 
   // Solid 3D embedded signboard plaque (pyeon-aek) on front (+Z) beam
   addEmbeddedPlaque(b, {
-    cx, yCenter: frontBeamTop - 0.17, wallZ: frontZ + 0.11,
-    halfW: 0.92, halfH: 0.24, frameHex: plaqueFrameHex, tabletHex: plaqueTabletHex,
+    cx, yCenter: eaveH - .81, wallZ: frontZ + 0.11,
+    halfW: 1.18, halfH: .41, frameHex: plaqueFrameHex, tabletHex: plaqueTabletHex,
   });
 
   // Warm hanging hanji porch lanterns anchored into front beam (0.00 mm gap, 0% downward occlusion)
-  const lanternSpan = Math.min(halfW * 0.52, 3.6);
+  const lanternSpan = enclosed ? 1.86 : halfW * .65;
   for (const sx of [-1, 1]) {
     addHangingLantern(b, { x: cx + sx * lanternSpan, z: frontZ, yAnchor: frontBeamTop - 0.30 });
   }
@@ -832,7 +858,7 @@ function addSeowonLectureHall(b, {
   doorBays = 3,
   pillarHex = SEOWON_PAL.pineWood,
   withLanterns = true,
-  withPlaque = true,
+  withPlaque = true, gable = false,
 } = {}) {
   // Granite stylobate (gidan) + flush 3-step entry stairs
   addBox(b, cx - platHalfW, cx + platHalfW, 0.0, platH, cz - platHalfD, cz + platHalfD, SEOWON_PAL.graniteMid, BUCKET.MATTE);
@@ -845,7 +871,7 @@ function addSeowonLectureHall(b, {
   // Solid 3D pine maru veranda deck seated flush on stylobate
   addBox(b, cx - hallHalfW - 0.45, cx + hallHalfW + 0.45, platH, platH + 0.20, cz + hallZFront - 0.15, cz + verandaZ + 0.55, SEOWON_PAL.maruWarm, BUCKET.MATTE);
 
-  const roof = addClosedPaljakRoof(b, {
+  const roof = (gable ? addClosedMatbaeRoof : addClosedPaljakRoof)(b, {
     cx, cz,
     eaveX: platHalfW + 1.45,
     eaveZ: platHalfD + 1.50,
@@ -864,7 +890,10 @@ function addSeowonLectureHall(b, {
     roof.meshTopY(wx1, wz1)
   );
   const wallTopY = hallCornerTop - 0.10;
-  addBox(b, wx0, wx1, platH, wallTopY, wz0, wz1, SEOWON_PAL.plasterWarm, BUCKET.MATTE);
+  if (gable) {
+    addGableHouseCore(b, {x0:wx0,x1:wx1,z0:wz0,z1:wz1,y0:platH,yEave:wallTopY,
+      yPeak:ridgeH-.13,ridgeCoord:cz,hex:'#bf8143'});
+  } else addBox(b, wx0, wx1, platH, wallTopY, wz0, wz1, SEOWON_PAL.plasterWarm, BUCKET.MATTE);
 
   // Front veranda columns (4-corner roof-embedded!) + tie-beam (changbang)
   const frontZ = cz + verandaZ;
@@ -1135,8 +1164,8 @@ async function buildHamyangNamgyeseowon() {
     platHalfW: 7.6, platHalfD: 3.7, platH: 0.78,
     hallHalfW: 6.6, hallZBack: -3.0, hallZFront: 1.3, verandaZ: 2.8,
     eaveH: 4.72, ridgeH: 8.58, topH: 9.20,
-    colXs: [-6.4, -2.15, 2.15, 6.4],
-    doorBays: 3,
+    colXs: [-6.4,-3.2,0,3.2,6.4],
+    doorBays: 4,
   });
 
   addSeowonDormitory(b, {
@@ -1189,334 +1218,8 @@ async function buildHamyangNamgyeseowon() {
   addSeowonBench(b, { x: 5.2, z: 16.4, y: 0.0, ry: 0 });
 
   const outPath = path.join(REPO_ROOT, 'public/models/heroes/hamyang-namgyeseowon.glb');
-  const stats = await exportHeritageGlb(b, { prefix: 'namgye', outPath });
-  stats.bytes = await packLeanGlb(outPath);
-  return stats;
-}
-
-// ============================================================================
-// Site 2: gyeongju-oksanseowon
-// Gyeongju Oksan Seowon Guindang & Jagyecheon Park
-// ============================================================================
-
-async function buildGyeongjuOksanseowon() {
-  const b = createHeritageBuilder({
-    matteOpts: { rough: 0.68, metal: 0.05 },
-    emissive: [0.92, 0.78, 0.44],
-    seed: 7201,
-  });
-
-  addTerrainPlinthSkirt(b, {
-    x0: -16.8, x1: 16.8, z0: -18.8, z1: 18.8,
-    topY: 0.0, skirtDepth: 6.0,
-    topHex: SEOWON_PAL.gravelWarm,
-    sideHex: SEOWON_PAL.graniteDark,
-    copingHex: SEOWON_PAL.graniteMid,
-    batter: 0.55, courses: 2, topSurface: true,
-  });
-
-  // Jagyecheon Rock-Bedded Stream Channel along south front (BUCKET.MATTE)
-  addBox(b, -16.4, 16.4, 0.0, 0.07, 13.0, 17.2, SEOWON_PAL.waterDeep, BUCKET.MATTE);
-  addBox(b, -16.4, -2.5, 0.0, 0.30, 12.5, 13.0, SEOWON_PAL.graniteMid, BUCKET.MATTE);
-  addBox(b, 2.5, 16.4, 0.0, 0.30, 12.5, 13.0, SEOWON_PAL.graniteMid, BUCKET.MATTE);
-  addBox(b, -16.4, -2.5, 0.0, 0.30, 17.2, 17.7, SEOWON_PAL.graniteMid, BUCKET.MATTE);
-  addBox(b, 2.5, 16.4, 0.0, 0.30, 17.2, 17.7, SEOWON_PAL.graniteMid, BUCKET.MATTE);
-  const boulders = [
-    [-11.8, 15.2, 2.2, 1.4, 0.68],
-    [7.2, 15.4, 2.1, 1.3, 0.62],
-    [12.4, 14.5, 2.4, 1.4, 0.74],
-  ];
-  for (const [bx, bz, rx, rz, bh] of boulders) {
-    addTaperedBox(
-      b,
-      bx - rx, bx + rx, bz - rz, bz + rz,
-      bx - rx * 0.78, bx + rx * 0.78, bz - rz * 0.74, bz + rz * 0.74,
-      0.06, bh, SEOWON_PAL.graniteLight, true, BUCKET.MATTE
-    );
-  }
-  // Solid Timber Footbridge spanning Jagyecheon (open walkable path x: -2.1..+2.1!)
-  addBox(b, -2.2, 2.2, 0.0, 0.36, 12.1, 12.9, SEOWON_PAL.graniteDark, BUCKET.MATTE);
-  addBox(b, -2.2, 2.2, 0.0, 0.36, 17.3, 18.1, SEOWON_PAL.graniteDark, BUCKET.MATTE);
-  addBox(b, -2.1, 2.1, 0.36, 0.52, 12.1, 18.1, SEOWON_PAL.maruWarm, BUCKET.MATTE, { bottom: true });
-  addBox(b, -2.0, 2.0, 0.0, 0.26, 18.1, 18.7, SEOWON_PAL.graniteLight, BUCKET.MATTE);
-  addBox(b, -2.0, 2.0, 0.0, 0.26, 11.4, 12.1, SEOWON_PAL.graniteLight, BUCKET.MATTE);
-  for (const sx of [-1.96, 1.96]) {
-    addBox(b, sx - 0.07, sx + 0.07, 1.18, 1.28, 12.2, 18.0, SEOWON_PAL.walnut, BUCKET.MATTE, { bottom: true });
-    for (const pz of [12.4, 17.8]) {
-      addPillar(b, sx - 0.06, sx + 0.06, 0.50, 1.20, pz - 0.06, pz + 0.06, SEOWON_PAL.pineDark, BUCKET.MATTE);
-    }
-  }
-
-  addSammunGate(b, { cx: 0.0, cz: 10.2, yBase: 0.0, halfW: 3.1, openCenter: true });
-
-  addSeowonPavilion(b, {
-    cx: 0.0, cz: 5.8,
-    halfW: 8.2, halfD: 2.1,
-    deckY: 2.40, eaveH: 4.88, ridgeH: 7.18, topH: 7.52,
-    eaveOverX: 1.25, eaveOverZ: 1.15,
-    colXs: [-7.6, -2.5, 2.5, 7.6],
-    pillarHex: SEOWON_PAL.pineWood,
-  });
-
-  addBox(b, -2.0, 2.0, 0.0, 0.04, 1.9, 3.6, SEOWON_PAL.flagstone, BUCKET.MATTE);
-
-  addSeowonLectureHall(b, {
-    cx: 0.0, cz: -3.2,
-    platHalfW: 8.2, platHalfD: 3.6, platH: 0.74,
-    hallHalfW: 7.3, hallZBack: -2.9, hallZFront: 1.2, verandaZ: 2.7,
-    eaveH: 4.62, ridgeH: 8.38, topH: 9.00,
-    colXs: [-7.0, -2.35, 2.35, 7.0],
-    doorBays: 3,
-  });
-
-  addSeowonDormitory(b, {
-    cx: 12.6, cz: -1.6, halfW: 2.1, halfD: 3.5,
-    platH: 0.46, eaveH: 3.40, ridgeH: 5.20, face: '-x',
-  });
-  addSeowonDormitory(b, {
-    cx: -12.6, cz: -1.6, halfW: 2.1, halfD: 3.5,
-    platH: 0.46, eaveH: 3.40, ridgeH: 5.20, face: '+x',
-  });
-
-  addSeowonShrine(b, {
-    cx: 0.0, cz: -14.2, halfW: 4.6, halfD: 2.4,
-    yBase: 0.0, platH: 0.70, eaveH: 4.15, ridgeH: 6.72, topH: 7.04,
-    colXs: [-4.0, -1.35, 1.35, 4.0], bays: 2,
-  });
-  addSammunGate(b, { cx: 0.0, cz: -9.8, yBase: 0.0, halfW: 2.9, openCenter: false });
-
-  // Perimeter tile-capped walls cleanly butted at 90-degree corners
-  addDamjangRun(b, { x0: -16.20, x1: 16.20, z0: -18.40, z1: -18.00, wallH: 1.56 });
-  addDamjangRun(b, { x0: -16.20, x1: -15.80, z0: -17.92, z1: 9.92, wallH: 1.42, capPadZ0: 0, capPadZ1: 0 });
-  addDamjangRun(b, { x0: 15.80, x1: 16.20, z0: -17.92, z1: 9.92, wallH: 1.42, capPadZ0: 0, capPadZ1: 0 });
-  addDamjangRun(b, { x0: -16.20, x1: -3.52, z0: 10.00, z1: 10.40, wallH: 1.38, capPadX1: 0 });
-  addDamjangRun(b, { x0: 3.52, x1: 16.20, z0: 10.00, z1: 10.40, wallH: 1.38, capPadX0: 0 });
-  addDamjangRun(b, { x0: -15.72, x1: -3.32, z0: -10.00, z1: -9.60, wallH: 1.42, capPadX0: 0, capPadX1: 0 });
-  addDamjangRun(b, { x0: 3.32, x1: 15.72, z0: -10.00, z1: -9.60, wallH: 1.42, capPadX0: 0, capPadX1: 0 });
-
-  addSeowonTree(b, { x: -13.0, z: 7.4, y: 0.0, scale: 0.96, seed: 7211, withPlanter: false });
-  addSeowonTree(b, { x: 13.0, z: 7.4, y: 0.0, scale: 0.96, seed: 7229, withPlanter: false });
-  addSeowonRedPine(b, { x: -12.6, z: -14.2, y: 0.0, scale: 0.92, leanX: 0.40, leanZ: 0.20, seed: 7241 });
-  addSeowonRedPine(b, { x: 12.6, z: -14.2, y: 0.0, scale: 0.92, leanX: -0.40, leanZ: 0.20, seed: 7259 });
-  addCleanStoneLantern(b, { x: -5.4, z: 2.2, y: 0.0, scale: 0.82 });
-  addCleanStoneLantern(b, { x: 5.4, z: 2.2, y: 0.0, scale: 0.82 });
-
-  const outPath = path.join(REPO_ROOT, 'public/models/heroes/gyeongju-oksanseowon.glb');
-  const stats = await exportHeritageGlb(b, { prefix: 'oksan', outPath });
-  stats.bytes = await packLeanGlb(outPath);
-  return stats;
-}
-
-// ============================================================================
-// Site 3: jangseong-piramseowon
-// Jangseong Piram Seowon Hwagyeonnu & Garden
-// ============================================================================
-
-async function buildJangseongPiramseowon() {
-  const b = createHeritageBuilder({
-    matteOpts: { rough: 0.68, metal: 0.05 },
-    emissive: [0.92, 0.78, 0.44],
-    seed: 7301,
-  });
-
-  addTerrainPlinthSkirt(b, {
-    x0: -16.2, x1: 16.2, z0: -18.2, z1: 18.2,
-    topY: 0.0, skirtDepth: 6.0,
-    topHex: SEOWON_PAL.gravelPale,
-    sideHex: SEOWON_PAL.graniteDark,
-    copingHex: SEOWON_PAL.graniteMid,
-    batter: 0.50, courses: 2, topSurface: true,
-  });
-
-  addBox(b, -2.0, 2.0, 0.0, 0.04, 5.4, 17.6, SEOWON_PAL.flagstone, BUCKET.MATTE);
-  addBox(b, -1.8, 1.8, 0.0, 0.04, -9.8, -3.2, SEOWON_PAL.flagstone, BUCKET.MATTE);
-
-  addSeowonPavilion(b, {
-    cx: 0.0, cz: 12.2,
-    halfW: 6.0, halfD: 2.5,
-    deckY: 2.55, eaveH: 5.20, ridgeH: 7.72, topH: 8.10,
-    eaveOverX: 1.35, eaveOverZ: 1.25,
-    colXs: [-5.6, -2.6, 2.6, 5.6],
-    pillarHex: SEOWON_PAL.pineWood,
-    plaqueFrameHex: SEOWON_PAL.ochreTrim,
-    plaqueTabletHex: SEOWON_PAL.crimson,
-  });
-
-  addSeowonTree(b, {
-    x: 10.6, z: 6.4, y: 0.0, scale: 1.06, seed: 7311,
-    withPlanter: true, planterW: 2.6, planterH: 0.36,
-    shadeHex: PALETTE.ginkgoAutumnShade, midHex: PALETTE.ginkgoAutumnMid, sunHex: PALETTE.ginkgoAutumnSun,
-  });
-  addSeowonDormitory(b, {
-    cx: -11.4, cz: 5.2, halfW: 2.1, halfD: 2.8,
-    platH: 0.62, eaveH: 3.45, ridgeH: 5.15, face: '+x',
-    wallHex: SEOWON_PAL.maruShade, pillarHex: SEOWON_PAL.pineDark,
-  });
-
-  addSeowonLectureHall(b, {
-    cx: 0.0, cz: 0.4,
-    platHalfW: 7.8, platHalfD: 3.5, platH: 0.72,
-    hallHalfW: 6.9, hallZBack: -2.8, hallZFront: 1.3, verandaZ: 2.7,
-    eaveH: 4.55, ridgeH: 8.20, topH: 8.80,
-    colXs: [-6.6, -2.2, 2.2, 6.6],
-    doorBays: 3,
-  });
-
-  addSeowonDormitory(b, {
-    cx: 11.4, cz: -6.4, halfW: 2.1, halfD: 3.2,
-    platH: 0.44, eaveH: 3.35, ridgeH: 5.05, face: '-x',
-  });
-  addSeowonDormitory(b, {
-    cx: -11.4, cz: -6.4, halfW: 2.1, halfD: 3.2,
-    platH: 0.44, eaveH: 3.35, ridgeH: 5.05, face: '+x',
-  });
-
-  addSammunGate(b, { cx: 0.0, cz: -10.2, yBase: 0.0, halfW: 2.9, openCenter: false });
-  addSeowonShrine(b, {
-    cx: 0.0, cz: -14.4, halfW: 4.5, halfD: 2.3,
-    yBase: 0.0, platH: 0.66, eaveH: 4.05, ridgeH: 6.55, topH: 6.88,
-    colXs: [-3.9, -1.3, 1.3, 3.9], bays: 2,
-  });
-
-  // Perimeter clay-tile walls cleanly butted at 90-degree corners
-  for (const px of [-7.6, 7.6]) {
-    addDamjangPier(b, { cx: px, cz: 12.2, yBase: 0.0, halfW: 0.34, h: 1.62 });
-  }
-  addDamjangRun(b, { x0: -15.60, x1: 15.60, z0: -17.80, z1: -17.40, wallH: 1.54 });
-  addDamjangRun(b, { x0: -15.60, x1: -15.20, z0: -17.32, z1: 11.92, wallH: 1.40, capPadZ0: 0, capPadZ1: 0 });
-  addDamjangRun(b, { x0: 15.20, x1: 15.60, z0: -17.32, z1: 11.92, wallH: 1.40, capPadZ0: 0, capPadZ1: 0 });
-  addDamjangRun(b, { x0: -15.60, x1: -7.94, z0: 12.00, z1: 12.40, wallH: 1.36, capPadX1: 0 });
-  addDamjangRun(b, { x0: 7.94, x1: 15.60, z0: 12.00, z1: 12.40, wallH: 1.36, capPadX0: 0 });
-  addDamjangRun(b, { x0: -15.12, x1: -3.32, z0: -10.40, z1: -10.00, wallH: 1.40, capPadX0: 0, capPadX1: 0 });
-  addDamjangRun(b, { x0: 3.32, x1: 15.12, z0: -10.40, z1: -10.00, wallH: 1.40, capPadX0: 0, capPadX1: 0 });
-
-  addBambooPlanter(b, { x: -12.4, z: -14.4, y: 0.0, planterW: 2.3, seed: 7331 });
-  addBambooPlanter(b, { x: 12.4, z: -14.4, y: 0.0, planterW: 2.3, seed: 7349 });
-  addBambooPlanter(b, { x: 12.8, z: 0.4, y: 0.0, planterW: 2.3, seed: 7367 });
-  addCleanStoneLantern(b, { x: -4.8, z: 6.8, y: 0.0, scale: 0.82 });
-  addCleanStoneLantern(b, { x: 4.8, z: 6.8, y: 0.0, scale: 0.82 });
-  addSeowonBench(b, { x: -11.4, z: 15.4, y: 0.0, ry: 0 });
-  addSeowonBench(b, { x: 11.4, z: 15.4, y: 0.0, ry: 0 });
-
-  const outPath = path.join(REPO_ROOT, 'public/models/heroes/jangseong-piramseowon.glb');
-  const stats = await exportHeritageGlb(b, { prefix: 'piram', outPath });
-  stats.bytes = await packLeanGlb(outPath);
-  return stats;
-}
-
-// ============================================================================
-// Site 4: jeongeup-museongseowon
-// Jeongeup Museong Seowon Hyeongaru & Ancient Tree Park
-// ============================================================================
-
-async function buildJeongeupMuseongseowon() {
-  const b = createHeritageBuilder({
-    matteOpts: { rough: 0.68, metal: 0.05 },
-    emissive: [0.92, 0.78, 0.44],
-    seed: 7401,
-  });
-
-  addTerrainPlinthSkirt(b, {
-    x0: -16.2, x1: 16.2, z0: -18.2, z1: 18.2,
-    topY: 0.0, skirtDepth: 6.0,
-    topHex: SEOWON_PAL.earthYard,
-    sideHex: SEOWON_PAL.graniteDark,
-    copingHex: SEOWON_PAL.graniteMid,
-    batter: 0.50, courses: 2, topSurface: true,
-  });
-
-  addBox(b, -2.0, 2.0, 0.0, 0.04, -0.6, 17.6, SEOWON_PAL.flagstone, BUCKET.MATTE);
-  addBox(b, -7.8, -2.0, 0.0, 0.04, -2.8, -0.6, SEOWON_PAL.flagstoneAlt, BUCKET.MATTE);
-  addBox(b, 2.0, 8.2, 0.0, 0.04, 3.8, 6.0, SEOWON_PAL.flagstoneAlt, BUCKET.MATTE);
-
-  addSeowonPavilion(b, {
-    cx: 0.0, cz: 10.6,
-    halfW: 5.8, halfD: 2.5,
-    deckY: 2.50, eaveH: 5.08, ridgeH: 7.56, topH: 7.94,
-    eaveOverX: 1.35, eaveOverZ: 1.25,
-    colXs: [-5.4, -2.5, 2.5, 5.4],
-    pillarHex: SEOWON_PAL.pineWood,
-  });
-
-  // Monumental Ancient Tree Park (zelkova, crape-myrtle, golden ginkgo)
-  addSeowonTree(b, {
-    x: -11.6, z: 13.0, y: 0.0, scale: 1.12, seed: 7411,
-    withPlanter: true, planterW: 2.6, planterH: 0.36,
-    shadeHex: PALETTE.zelkovaShade, midHex: PALETTE.zelkovaMid, sunHex: PALETTE.zelkovaSun,
-  });
-  addSeowonTree(b, {
-    x: 11.6, z: 13.0, y: 0.0, scale: 1.10, seed: 7429,
-    withPlanter: true, planterW: 2.6, planterH: 0.36,
-    shadeHex: PALETTE.zelkovaShade, midHex: PALETTE.zelkovaMid, sunHex: PALETTE.zelkovaSun,
-  });
-  addSeowonTree(b, {
-    x: -11.6, z: 4.8, y: 0.0, scale: 0.90, seed: 7447,
-    withPlanter: false,
-    shadeHex: SEOWON_PAL.crapeShade, midHex: SEOWON_PAL.crapeMid, sunHex: SEOWON_PAL.crapeSun,
-  });
-  addSeowonTree(b, {
-    x: 12.2, z: -2.6, y: 0.0, scale: 0.96, seed: 7463,
-    withPlanter: false,
-    shadeHex: PALETTE.ginkgoAutumnShade, midHex: PALETTE.ginkgoAutumnMid, sunHex: PALETTE.ginkgoAutumnSun,
-  });
-
-  // Commemorative Stone Stele (Biseok) under a Small Tiled Shelter (Bigak)
-  const bx = 10.6, bz = 5.0;
-  addBox(b, bx - 1.9, bx + 1.9, 0.0, 0.36, bz - 1.6, bz + 1.6, SEOWON_PAL.graniteMid, BUCKET.MATTE);
-  const biRoof = addClosedMatbaeRoof(b, {
-    cx: bx, cz: bz, eaveX: 2.35, eaveZ: 2.15,
-    eaveH: 2.90, ridgeH: 4.18, topH: 4.30, roofThick: 0.32, axis: 'x',
-  });
-  for (const sx of [-1.45, 1.45]) {
-    for (const sz of [-1.20, 1.20]) {
-      addRoofEmbeddedColumn(b, biRoof, {
-        cx: bx + sx, cz: bz + sz, yBase: 0.36, hx: 0.10, hz: 0.10,
-        hex: SEOWON_PAL.crimson, stoneBase: false, cap: false,
-      });
-    }
-  }
-  addBox(b, bx - 0.68, bx + 0.68, 0.36, 0.72, bz - 0.42, bz + 0.42, SEOWON_PAL.graniteBright, BUCKET.MATTE);
-  addTaperedBox(b, bx - 0.46, bx + 0.46, bz - 0.18, bz + 0.18, bx - 0.40, bx + 0.40, bz - 0.15, bz + 0.15, 0.72, 2.38, SEOWON_PAL.basaltDark, true, BUCKET.MATTE);
-  addBox(b, bx - 0.56, bx + 0.56, 2.36, 2.58, bz - 0.26, bz + 0.26, SEOWON_PAL.graniteDark, BUCKET.MATTE, { bottom: true });
-  addPillar(b, bx - 0.34, bx + 0.34, 0.72, 0.86, bz + 0.24, bz + 0.38, SEOWON_PAL.glowAmber, BUCKET.GLOW);
-
-  // Historic Taesaengsa (Taesansa) Main Shrine on Raised Two-Tier Granite Podium (cresting at 8.60 m)
-  addBox(b, -8.0, 8.0, 0.0, 0.46, -15.6, -5.8, SEOWON_PAL.graniteDark, BUCKET.MATTE);
-  addSeowonShrine(b, {
-    cx: 0.0, cz: -10.8, halfW: 6.4, halfD: 3.1,
-    yBase: 0.46, platH: 0.56,
-    eaveH: 4.40, ridgeH: 7.72, topH: 8.14,
-    colXs: [-5.6, -1.9, 1.9, 5.6], bays: 3,
-  });
-  addSammunGate(b, { cx: 0.0, cz: -3.2, yBase: 0.0, halfW: 3.0, openCenter: true });
-
-  addSeowonDormitory(b, {
-    cx: -11.4, cz: -3.6, halfW: 2.2, halfD: 4.0,
-    platH: 0.48, eaveH: 3.45, ridgeH: 5.25, face: '+x',
-  });
-
-  // Low tile-capped village walls cleanly butted at 90-degree corners
-  for (const px of [-7.2, 7.2]) {
-    addDamjangPier(b, { cx: px, cz: 9.4, yBase: 0.0, halfW: 0.34, h: 1.54 });
-  }
-  addDamjangRun(b, { x0: -15.60, x1: 15.60, z0: -17.80, z1: -17.40, wallH: 1.46 });
-  addDamjangRun(b, { x0: -15.60, x1: -15.20, z0: -17.32, z1: 9.12, wallH: 1.32, capPadZ0: 0, capPadZ1: 0 });
-  addDamjangRun(b, { x0: 15.20, x1: 15.60, z0: -17.32, z1: 9.12, wallH: 1.32, capPadZ0: 0, capPadZ1: 0 });
-  addDamjangRun(b, { x0: -15.60, x1: -7.54, z0: 9.20, z1: 9.60, wallH: 1.28, capPadX1: 0 });
-  addDamjangRun(b, { x0: 7.54, x1: 15.60, z0: 9.20, z1: 9.60, wallH: 1.28, capPadX0: 0 });
-  addDamjangRun(b, { x0: -8.60, x1: -3.42, z0: -3.40, z1: -3.00, wallH: 1.24, capPadX0: 0, capPadX1: 0 });
-  addDamjangRun(b, { x0: 3.42, x1: 15.12, z0: -3.40, z1: -3.00, wallH: 1.24, capPadX0: 0, capPadX1: 0 });
-
-  addSeowonRedPine(b, { x: -11.6, z: -14.2, y: 0.0, scale: 0.90, leanX: 0.35, leanZ: 0.20, seed: 7481 });
-  addSeowonRedPine(b, { x: 11.6, z: -14.2, y: 0.0, scale: 0.90, leanX: -0.35, leanZ: 0.20, seed: 7499 });
-  addCleanStoneLantern(b, { x: -4.6, z: 4.8, y: 0.0, scale: 0.82 });
-  addCleanStoneLantern(b, { x: 4.6, z: 4.8, y: 0.0, scale: 0.82 });
-  addSeowonBench(b, { x: -5.4, z: 15.4, y: 0.0, ry: 0 });
-  addSeowonBench(b, { x: 5.4, z: 15.4, y: 0.0, ry: 0 });
-
-  const outPath = path.join(REPO_ROOT, 'public/models/heroes/jeongeup-museongseowon.glb');
-  const stats = await exportHeritageGlb(b, { prefix: 'museong', outPath });
-  stats.bytes = await packLeanGlb(outPath);
+  const stats = await exportHeritageGlb(b, { prefix: 'namgye', outPath, millimetres: true });
+  stats.bytes = markHeritageGlb(path.basename(outPath, '.glb'), outPath);
   return stats;
 }
 
@@ -1534,59 +1237,6 @@ function sampleDemBatched(ptsXZ, cacheDir) {
   return out;
 }
 
-async function packLeanGlb(outPath) {
-  const io = new NodeIO().registerExtensions([KHRMeshQuantization]);
-  const doc = await io.read(outPath);
-  doc.createExtension(KHRMeshQuantization).setRequired(true);
-  for (const mesh of doc.getRoot().listMeshes()) {
-    for (const prim of mesh.listPrimitives()) {
-      const posAcc = prim.getAttribute('POSITION');
-      const normAcc = prim.getAttribute('NORMAL');
-      const colAcc = prim.getAttribute('COLOR_0');
-      const idxAcc = prim.getIndices();
-      const pos = posAcc.getArray();
-      const norm = normAcc.getArray();
-      const col = colAcc.getArray();
-      const idx = idxAcc.getArray();
-      const vMap = new Map();
-      const newPos = [];
-      const newNorm = [];
-      const newCol = [];
-      const newIdx = [];
-      for (let i = 0; i < idx.length; i++) {
-        const vi = idx[i] * 3;
-        const px = pos[vi];
-        const py = pos[vi + 1];
-        const pz = pos[vi + 2];
-        const nx = Math.max(-127, Math.min(127, Math.round(norm[vi] * 127)));
-        const ny = Math.max(-127, Math.min(127, Math.round(norm[vi + 1] * 127)));
-        const nz = Math.max(-127, Math.min(127, Math.round(norm[vi + 2] * 127)));
-        const cr = Math.round(Math.min(1, Math.max(0, col[vi])) * 255);
-        const cg = Math.round(Math.min(1, Math.max(0, col[vi + 1])) * 255);
-        const cb = Math.round(Math.min(1, Math.max(0, col[vi + 2])) * 255);
-        const key = `${px.toFixed(4)},${py.toFixed(4)},${pz.toFixed(4)}|${nx},${ny},${nz}|${cr},${cg},${cb}`;
-        let ni = vMap.get(key);
-        if (ni === undefined) {
-          ni = newPos.length / 3;
-          vMap.set(key, ni);
-          newPos.push(px, py, pz);
-          newNorm.push(nx, ny, nz);
-          newCol.push(cr, cg, cb);
-        }
-        newIdx.push(ni);
-      }
-      posAcc.setArray(new Float32Array(newPos));
-      normAcc.setArray(new Int8Array(newNorm)).setNormalized(true);
-      colAcc.setArray(new Uint8Array(newCol)).setNormalized(true);
-      const IndexArr = newPos.length / 3 > 65535 ? Uint32Array : Uint16Array;
-      idxAcc.setArray(new IndexArr(newIdx));
-    }
-  }
-  await io.write(outPath, doc);
-  return fs.statSync(outPath).size;
-}
-
-// ============================================================================
 // Main Pipeline: Generate 4 Bespoke UNESCO Seowon GLBs, Manifests & Batch JSON
 // ============================================================================
 
@@ -1602,7 +1252,7 @@ async function main() {
       lon: 127.78361,
       hx: 17.0,
       hz: 19.0,
-      yOff: -0.25,
+      yOff: 0.025,
       minSkirtY: -6.2,
       exclusionRadius: 28,
       metaR: 27,
@@ -1619,89 +1269,6 @@ async function main() {
       ],
       notes: 'Original procedural GLB exterior of Hamyang Namgye Seowon Myeongseongdang and Pungyeongnu Park (UNESCO World Heritage Seowon, Korean Neo-Confucian Academies, Historic Site No. 499) in Hamyang, Gyeongnam, generated by scripts/gen-seowon-unesco.mjs. Classic stepped jeonhak-humyo axial compound featuring twin south ae-ryeonji lotus ponds, elevated two-story Pungyeongnu gate pavilion with warm hanging hanji lanterns and open underpass, four-bay Myeongseongdang lecture hall with closed paljak giwa roof, flanking Yangjeongjae and Boinjae dormitories, raised upper terrace with Naesammun three-door gate and Sadang shrine, tile-capped perimeter walls, red pines, autumn maples, stone lanterns, and deep hillside plinth skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
       build: buildHamyangNamgyeseowon,
-    },
-    {
-      id: 'gyeongju-oksanseowon',
-      name: '경주 옥산서원 구인당과 자계천 공원',
-      enName: 'Gyeongju Oksan Seowon Guindang & Jagyecheon Park',
-      gu: '경북 경주시',
-      enGu: 'Gyeongju, Gyeongbuk',
-      lat: 36.01167,
-      lon: 129.16278,
-      hx: 17.0,
-      hz: 19.0,
-      yOff: -0.20,
-      minSkirtY: -6.0,
-      exclusionRadius: 28,
-      metaR: 27,
-      treeClearR: 29,
-      coll: [
-        [-8.6, -2.3, 3.6, 8.0, 7.6],
-        [2.3, 8.6, 3.6, 8.0, 7.6],
-        [-8.4, 8.4, -7.0, 0.6, 9.0],
-        [-14.8, -10.4, -5.2, 2.0, 5.5],
-        [10.4, 14.8, -5.2, 2.0, 5.5],
-        [-4.8, 4.8, -16.8, -11.6, 7.1],
-        [-16.2, -2.4, 12.6, 17.6, 1.0],
-        [2.4, 16.2, 12.6, 17.6, 1.0],
-      ],
-      notes: 'Original procedural GLB exterior of Gyeongju Oksan Seowon Guindang and Jagyecheon Park (UNESCO World Heritage Seowon, Korean Neo-Confucian Academies, Historic Site No. 154) in Gyeongju, Gyeongbuk, generated by scripts/gen-seowon-unesco.mjs. Stream-front scholarly sanctuary featuring Jagyecheon rock-bedded brook with Sesimdae bedrock boulders and timber footbridge, Yeongnimun main gate, grand seven-bay two-story Mubyeonnu pavilion with open center passage, broad five-bay Guindang lecture hall with closed paljak giwa roof and warm hanji doors, flanking Mingudang and Amsujae dormitories, rear Cheinmyo shrine enclosure, ancient zelkova and red pine grove, stone lanterns, and deep terrace skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
-      build: buildGyeongjuOksanseowon,
-    },
-    {
-      id: 'jangseong-piramseowon',
-      name: '장성 필암서원 확연루와 정원',
-      enName: 'Jangseong Piram Seowon Hwagyeonnu & Garden',
-      gu: '전남 장성군',
-      enGu: 'Jangseong, Jeonnam',
-      lat: 35.30806,
-      lon: 126.75083,
-      hx: 16.5,
-      hz: 18.5,
-      yOff: -0.20,
-      minSkirtY: -6.0,
-      exclusionRadius: 27,
-      metaR: 26,
-      treeClearR: 28,
-      coll: [
-        [-6.4, -2.4, 9.6, 14.8, 8.2],
-        [2.4, 6.4, 9.6, 14.8, 8.2],
-        [-13.8, -9.0, 2.2, 8.2, 5.5],
-        [9.2, 12.0, 5.0, 7.8, 5.2],
-        [-8.0, 8.0, -3.2, 4.0, 8.8],
-        [-13.8, -9.0, -9.8, -3.0, 5.4],
-        [9.0, 13.8, -9.8, -3.0, 5.4],
-        [-4.8, 4.8, -16.8, -12.0, 7.0],
-      ],
-      notes: 'Original procedural GLB exterior of Jangseong Piram Seowon Hwagyeonnu and Garden (UNESCO World Heritage Seowon, Korean Neo-Confucian Academies, Historic Site No. 242) in Jangseong, Jeonnam, generated by scripts/gen-seowon-unesco.mjs. Flatland Honam seowon featuring the monumental two-story Hwagyeonnu entrance gatehouse with red-lacquer signboard plaque and open underpass, wide gravel courtyard with signature golden ginkgo tree and Jangpangak woodblock archive pavilion, five-bay Cheongjeoldang lecture hall forward of Jindeokjae and Sunguisil dormitories, enclosed rear Udongsa shrine, Honam bamboo groves, clay-tile courtyard walls, stone lanterns, and deep plinth skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
-      build: buildJangseongPiramseowon,
-    },
-    {
-      id: 'jeongeup-museongseowon',
-      name: '정읍 무성서원 현가루와 고목공원',
-      enName: 'Jeongeup Museong Seowon Hyeongaru & Ancient Tree Park',
-      gu: '전북 정읍시',
-      enGu: 'Jeongeup, Jeonbuk',
-      lat: 35.60194,
-      lon: 126.98361,
-      hx: 16.5,
-      hz: 18.5,
-      yOff: -0.25,
-      minSkirtY: -6.0,
-      exclusionRadius: 27,
-      metaR: 26,
-      treeClearR: 28,
-      coll: [
-        [-6.2, -2.3, 8.0, 13.2, 8.0],
-        [2.3, 6.2, 8.0, 13.2, 8.0],
-        [-13.2, -10.0, 11.4, 14.6, 6.0],
-        [10.0, 13.2, 11.4, 14.6, 6.0],
-        [8.6, 12.6, 3.2, 6.8, 4.5],
-        [-13.8, -9.0, -7.8, 0.6, 5.6],
-        [-7.0, 7.0, -14.2, -7.4, 8.6],
-      ],
-      notes: 'Original procedural GLB exterior of Jeongeup Museong Seowon Hyeongaru and Ancient Tree Park (UNESCO World Heritage Seowon, Korean Neo-Confucian Academies, Historic Site No. 166) in Jeongeup, Jeonbuk, generated by scripts/gen-seowon-unesco.mjs. Village-integrated Honam academy dedicated to Choe Chi-won featuring the iconic two-story Hyeongaru gate pavilion with overhanging upper balcony and dark walnut railings, monumental ancient zelkova, crape-myrtle and golden ginkgo park trees, commemorative biseok stone stele under a tiled bigak shelter, raised Taesaengsa main shrine hall with crimson columns and warm hanji doors, Gangsujae study wing, low tile-capped village walls, stone benches, stone lanterns, and deep plinth skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
-      build: buildJeongeupMuseongseowon,
     },
   ];
 
@@ -1771,7 +1338,10 @@ async function main() {
       noBrands: true,
       aiAssisted: true,
       origin: [s.lon, s.lat],
-      notes: s.notes,
+      notes: s.notes + ' Facade references (Wikimedia Commons, 2026-12-20): ' +
+        ['함양_남계서원2.jpg','경주_옥산서원_무변루.jpg and 경주_옥산서원_구인당.jpg',
+         'Piramseowon_Confucian_Academy,_Hwakyeonru.jpg','무성서원.jpg'][i] +
+        '. Compact courtyard, terrain, lighting and orientation estimated. No image pixels included.',
     };
     const manifestPath = path.join(REPO_ROOT, 'contributions/assets', `${s.id}.json`);
     fs.writeFileSync(manifestPath, JSON.stringify(manifestDoc, null, 2) + '\n', 'utf8');
@@ -1798,9 +1368,9 @@ async function main() {
         ev: 600,
         approxFacade: true,
         approxDims: true,
-        emissiveNight: 1.25,
+        emissiveNight: 0.72,
         glb: `models/heroes/${s.id}.glb`,
-        ry: 0,
+        ry: s.ry ?? 0,
         coll: s.coll,
         yOff: s.yOff,
       },

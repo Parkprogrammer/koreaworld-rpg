@@ -32,7 +32,16 @@ const all = (cls, el = D.body) => {
 };
 const text = () => all('ci-sub').map(e => e.textContent).join(' | ');
 const tick = n => { for (let i = 0; i < n; i++) ci.update(0.2); };
-const gate = async () => { await ci.run({ kind: 'subway', s: { name: '시청' }, x: 0, z: 0 }); const t = text(); await all('ci-row')[0].onclick(); return t; };
+const station = {name:'시청', x:0, z:0};
+const gate = async () => {
+  const w = won;
+  await ci.run({ kind:'subway', s:station, x:0, z:0 });
+  const t = text();
+  await all('ci-row')[0].onclick();
+  assert.equal(won,w,'노선도를 열 때는 결제하지 않는다');
+  await ci.metroEnter(station, () => true);
+  return t;
+};
 const bus = async () => { await ci.run({ kind: 'bus', s: { name: '시청앞' }, x: 0, z: 0 }); const t = text(); all('ci-row')[0].onclick(); tick(1); await new Promise(r => setTimeout(r, 0)); tick(3); riding = null; tick(2); return t; };
 const paid = async f => { const w0 = won; const t = await f(); return [w0 - won, t]; };
 
@@ -85,9 +94,16 @@ now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, 0, '부산 어린이 �
 sido = '울산'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 0, '울산 어린이 버스');
 sido = '대구'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.age.bus.child, '대구 어린이 요금');
 age(13); sido = '부산'; now += 120 * 6e4; [n] = await paid(bus); assert.ok(n > 0, '부산 청소년 유료'); npcNow = null;
-// 10. 부산 도시철도 2구간(J.fare.distRegion): 탄 곳에서 운임 거리 10 km 넘게 옮겨지면 내릴 때 200원 더. 대구는 단일 요금
+// 10. 부산 도시철도 2구간(J.fare.distRegion): 탄 곳에서 운임 거리 10 km 넘으면 탈 때 200원 더. 대구는 단일 요금
 {
-  const ride = async (sd, dx) => { sido = sd; now += 120 * 6e4; st.pos.set(0, 0, 0); tick(1); const w0 = won; await gate(); tick(1); st.pos.set(dx, 0, 0); tick(1); await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0)); st.pos.set(0, 0, 0); return w0 - won; };
+  const ride = async (sd, dx) => {
+    sido = sd;
+    now += 120 * 6e4;
+    const w0 = won;
+    const ticket = await ci.metroEnter(station, () => true);
+    assert.ok(await ci.metroExit(ticket,{x:dx,z:0},() => true));
+    return w0 - won;
+  };
   tr.regional = true; npcNow = null;
   assert.equal(await ride('부산', 6000), 1600, '부산 7.5 km 1구간');
   assert.equal(await ride('부산', 12000), 1800, '부산 15 km 2구간');
@@ -103,9 +119,20 @@ npcNow = null; globalThis.__game.hour = 12;
 {
   const { REGIONS } = await import('../public/lib/kr-life-economy.js');
   const price = async (sd, sk, name) => { tr.regional = sd !== '서울'; sido = sd; await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk, name, cat: 4, icon: '✂️', inRoom: true }); return all('ci-row').map(r => r.children[1]?.textContent).filter(Boolean); };
-  const cut = J.menu.hair[0][1], r = REGIONS.jeonnam.mealIdx / REGIONS.seoul.mealIdx;
+  // 시도 표(참가격 개인서비스요금 2026-07): 남자 커트는 이용료 비(전남 15,556 / 서울 13,231), 세종은 표에 없어 외식 물가 비
+  const cut = J.menu.hair[0][1], B = J.svcRegion.by, r = B['전남'][2] / B['서울'][2]; assert.match(J.menu.hair[0][0], /남자/); assert.ok(r > 1.1, '전남 이발은 서울보다 비쌈');
+  const { svcRatio } = await import('../public/interact/city-interact.js');
+  assert.equal(svcRatio(B, '전남', 'hair', '여자 커트'), B['전남'][3] / B['서울'][3]); assert.equal(svcRatio(B, '제주', 'laundry'), 13500 / 11692); assert.equal(svcRatio(B, '부산', 'stay'), 56000 / 53000);
+  assert.equal(svcRatio(B, '경기', 'jjim'), 10552 / 11000); assert.ok(J.svcRegion.kinds.includes('jjim'));
+  assert.equal(svcRatio(B, '세종', 'hair'), null); assert.equal(svcRatio(B, '서울', 'bath'), null); assert.ok(Math.abs(svcRatio(B, '광주', 'kara') - Math.exp((Math.log(9200 / 11692) + Math.log(15200 / 13231) + Math.log(17800 / 24462) + Math.log(8100 / 11000)) / 4)) < 1e-12);
   const sp = await price('서울', 'hair', 'OO헤어'); assert.ok(sp[0].includes(cut.toLocaleString()), sp[0]);
   const jn = await price('전남', 'hair', 'OO헤어'); assert.ok(jn[0].includes((Math.round(cut * r / 100) * 100).toLocaleString()), jn[0] + ' ' + r);
+  // 종량제 봉투 20 L 10장: 시도 값(참가격 공공요금 2026-07) x 10, 외식이나 개인서비스 비는 안 곱함
+  assert.ok((await price('전남', 'conv', 'OO편의점')).some(t => t.includes('3,580')), '전남 358 x 10'); assert.ok((await price('부산', 'conv', 'OO편의점')).some(t => t.includes('7,730')));
+  assert.ok((await price('서울', 'conv', 'OO편의점')).some(t => t.includes('4,900'))); assert.equal(Object.keys(J.bagRegion.by).length, 17);
+  // 여관 간판은 참가격 여관 값(서울 53,000, 전남 46,111 -> 46,100), 다른 숙박은 70,000 어림
+  assert.ok((await price('서울', 'stay', 'OO여관'))[0].includes('53,000')); assert.ok((await price('전남', 'stay', '행복여인숙'))[0].includes('46,100'));
+  assert.ok((await price('서울', 'stay', 'OO모텔'))[0].includes('70,000'));
   const ph = await price('전남', 'pharm', 'OO약국'); assert.ok(ph[0].includes(J.menu.pharm[0][1].toLocaleString()), '약 값은 전국 같음 ' + ph[0]);
   tr.regional = false;
 }

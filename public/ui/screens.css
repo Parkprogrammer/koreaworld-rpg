@@ -18,6 +18,10 @@ body.explore .world .world-head {
   display: flex; align-items: center; border-bottom: var(--rule); z-index: 2; color: #f5f9ff;
 }
 .world-head strong { font-size: clamp(20px,2vw,30px); font-weight: 820; letter-spacing: -.04em; display: flex; align-items: center; gap: 14px; }
+.world-head .wh-here { min-width: 0; max-width: min(calc(50% - 300px), 260px); margin-left: 12px; font: 650 12px/1.2 system-ui, sans-serif; color: #d6e6f5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.world-head .wh-here:empty { display: none; }
+#ui-menu .world-head .wh-here { margin-right: 48px; }
+@media (max-width: 760px) { html body .world .world-head .wh-here { max-width: none; flex: 1; text-align: left; } }
 .world-head strong:before { content: ''; width: 6px; height: .85em; background: var(--gold); transform: skew(-22deg); box-shadow: 9px 0 var(--gold); margin: 0 3px; }
 .world-head [role=navigation] { position: absolute; left: 50%; transform: translateX(-50%); height: 100%; display: flex; gap: clamp(6px,1.4vw,24px); }
 html body .world .world-head [role=navigation] button {
@@ -280,8 +284,12 @@ html body #bigmap .world .map-view {
   padding: min(48dvh,220px) max(76px,10vw); overscroll-behavior: contain;
 }
 html body #bigmap .world #bigc { display: block; margin: auto; height: auto; max-width: none; max-height: none; cursor: crosshair; touch-action: pan-x pan-y; border: none; box-shadow: none; }
+html body #bigmap .world .map-view.regional { padding: 0; overflow: hidden; }
 #bigmap .world #bigc:active { cursor: grabbing; }
 #bigmap .world .map-head { display: none; }
+#bigmap .map-here { flex: 0 1 auto; min-width: 0; max-width: min(24vw,300px); margin-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); font-size: 14px; font-weight: 650; }
+#bigmap .map-here:empty { display: none; }
+@media (max-width: 760px) { #bigmap .map-here { max-width: none; flex: 1; } }
 html body.explore #bigmap .world #map-search-bar {
   display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
   position: relative; margin-top: 16px; padding: 0; width: min(710px,100% - 60px);

@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -1006,7 +1007,8 @@ async function buildBeachSurf() {
 
 // ============================================================================
 // 24 Famous Korean Beaches Nationwide (East, South, West, and Jeju Coasts)
-// Coordinates are checked against world-static.json heroLandmarks (>= 250 m).
+// Coordinates are checked against world-static.json heroLandmarks (250 m
+// default, exact separation for the mapped Gyeongpo hotel and its plaza).
 // ============================================================================
 const BEACH_SITES = [
   {
@@ -1179,30 +1181,6 @@ const BEACH_SITES = [
     scale: 0.98,
   },
   {
-    id: 'beach-yeosu-manseongni',
-    name: '여수 만성리 검은모래해변 데크',
-    enName: 'Yeosu Manseongni Black Sand Beach Boardwalk',
-    gu: '전남 여수시',
-    enGu: 'Yeosu, Jeonnam',
-    lat: 34.7764,
-    lon: 127.7445,
-    variant: 'boardwalk',
-    ry: 1.50,
-    scale: 0.96,
-  },
-  {
-    id: 'beach-wando-sinji',
-    name: '완도 신지 명사십리 해수욕장',
-    enName: 'Wando Sinji Myeongsasimni Beach Plaza',
-    gu: '전남 완도군',
-    enGu: 'Wando, Jeonnam',
-    lat: 34.3266,
-    lon: 126.8141,
-    variant: 'pavilion',
-    ry: 0.10,
-    scale: 1.00,
-  },
-  {
     id: 'beach-boryeong-daecheon',
     name: '보령 대천 해수욕장 광장',
     enName: 'Boryeong Daecheon Beach Plaza',
@@ -1238,66 +1216,6 @@ const BEACH_SITES = [
     variant: 'pavilion',
     ry: -1.20,
     scale: 1.00,
-  },
-  {
-    id: 'beach-jeju-hyeopjae',
-    name: '제주 협재 해수욕장 광장',
-    enName: 'Jeju Hyeopjae Beach Plaza',
-    gu: '제주 제주시',
-    enGu: 'Jeju City, Jeju',
-    lat: 33.3942,
-    lon: 126.2397,
-    variant: 'pavilion',
-    ry: -2.40,
-    scale: 1.00,
-  },
-  {
-    id: 'beach-jeju-hamdeok',
-    name: '제주 함덕 해수욕장 데크',
-    enName: 'Jeju Hamdeok Beach Boardwalk',
-    gu: '제주 제주시',
-    enGu: 'Jeju City, Jeju',
-    lat: 33.5431,
-    lon: 126.6692,
-    variant: 'boardwalk',
-    ry: 3.10,
-    scale: 1.02,
-  },
-  {
-    id: 'beach-jeju-woljeong',
-    name: '제주 월정리 서핑 해변',
-    enName: 'Jeju Woljeongni Surf Beach',
-    gu: '제주 제주시',
-    enGu: 'Jeju City, Jeju',
-    lat: 33.5563,
-    lon: 126.7960,
-    variant: 'surf',
-    ry: 2.85,
-    scale: 0.98,
-  },
-  {
-    id: 'beach-jeju-jungmun',
-    name: '서귀포 중문 색달 해수욕장 서핑광장',
-    enName: 'Seogwipo Jungmun Saekdal Surf Beach Plaza',
-    gu: '제주 서귀포시',
-    enGu: 'Seogwipo, Jeju',
-    lat: 33.2452,
-    lon: 126.4114,
-    variant: 'surf',
-    ry: -0.25,
-    scale: 1.02,
-  },
-  {
-    id: 'beach-buan-byeonsan',
-    name: '부안 변산 해수욕장 데크',
-    enName: 'Buan Byeonsan Beach Boardwalk',
-    gu: '전북 부안군',
-    enGu: 'Buan, Jeonbuk',
-    lat: 35.6787,
-    lon: 126.5305,
-    variant: 'boardwalk',
-    ry: -2.10,
-    scale: 0.98,
   },
 ];
 
@@ -1352,7 +1270,7 @@ async function main() {
   const ownIds = new Set(BEACH_SITES.map(s => s.id));
   const otherExisting = ws.heroLandmarks.filter(h => !ownIds.has(h.id));
   const existingNames = new Set(otherExisting.map(h => h.name));
-  const existingXZ = otherExisting.map(h => ({ id: h.id, name: h.name, xz: latLonToXZ(h.lat, h.lon, REPO_ROOT) }));
+  const existingXZ = otherExisting.map(h => ({ id: h.id, radius: h.exclusionRadius, xz: latLonToXZ(h.lat, h.lon, REPO_ROOT) }));
 
   const seenIds = new Set();
   const seenNames = new Set();
@@ -1377,7 +1295,11 @@ async function main() {
     const [x, z] = siteXZ[i];
     for (const ex of existingXZ) {
       const d = Math.hypot(x - ex.xz[0], z - ex.xz[1]);
-      if (d < MIN_CLEARANCE_M) {
+      // Skybay (OSM way 669271012) is across the road from the pavilion.
+      // Pin the mapped separation and keep both exclusion discs apart.
+      if (s.id === 'beach-gangneung-gyeongpo' && ex.id === 'gangneung-skybay') {
+        if (!(Math.abs(d - 157.34) < 0.1 && d > ex.radius + 18)) throw new Error('Gyeongpo plaza and hotel no longer match the mapped gap');
+      } else if (d < MIN_CLEARANCE_M) {
         throw new Error(`${s.id} is only ${d.toFixed(1)} m from existing landmark ${ex.id} (< ${MIN_CLEARANCE_M} m)`);
       }
     }
@@ -1470,7 +1392,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
   console.log(`[BEACH-CAT] Wrote ${landmarks.length} beach placements -> ${path.relative(REPO_ROOT, catalogPath)}`);
 }
 

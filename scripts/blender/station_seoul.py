@@ -4,7 +4,9 @@ Run Blender from the repository root. The output is a single static near asset.
 """
 from math import cos, sin, pi, sqrt
 from pathlib import Path
+from random import Random
 from tempfile import TemporaryDirectory
+import json
 import sys
 import subprocess
 import bpy
@@ -14,6 +16,7 @@ from mathutils import Vector
 ROOT = Path.cwd()
 sys.path.insert(0, str(ROOT / 'scripts/blender'))
 from gen_seoul_city_hall import Batch, TILES, UP, EAST, FRONT, UV
+import station_seoul_relief as relief
 
 shell = Batch('Backing', .76, .06, False)
 steel = Batch('Trusses', .39, .54, False)
@@ -47,7 +50,7 @@ def textures(path):
             target[b:b+64, a:a+64, 3] = 1
 
     for name, rows, width, base, warmth in [
-        ('brick', 18, 8, (181, 108, 86), (120, 69, 39)),
+        ('brick', 18, 8, (197, 129, 104), (120, 69, 39)),
         ('ashlar', 5, 3, (195, 184, 171), (210, 151, 81)),
         ('rock', 3, 2, (223, 213, 198), (155, 112, 77)),
         ('stone', 1, 1, (210, 203, 190), (133, 98, 62)),
@@ -66,7 +69,7 @@ def textures(path):
         tile(name, rgb(*base, f), rgb(*warmth, light))
     # Projecting quoins change sides on alternate courses.
     f = (v*7 % 1 < .43) & (u < .73)
-    tile('quoin', np.where(f[...,None], rgb(220,207,191,1+grain), rgb(175,104,83,1+grain)),
+    tile('quoin', np.where(f[...,None], rgb(220,207,191,1+grain), rgb(192,125,101,1+grain)),
          np.where(f[...,None], rgb(155,113,77,spill), rgb(117,59,36,spill)))
     # The entrance posts catch cool soffit light and a warmer reflection
     # from the concourse. The other frames are non-emissive steel.
@@ -116,9 +119,9 @@ def textures(path):
     # courses are baked into the tiles rather than applied in a fragment shader.
     patina = .94+.08*np.cos(5*u)+.04*np.sin(29*u+v)+.025*np.cos(55*u)
     patina *= np.where(seam<.022,.65,1)*np.where(v<.022,.81,1)
-    tile('copper', rgb(75,174,149,patina), rgb(85,200,168,patina*(1-.44*v)))
+    tile('copper', rgb(104,183,152,patina), rgb(85,200,168,patina*(1-.44*v)))
     slate = (1-.15*v)*np.where(x%14<2,.55,1)
-    tile('slate', rgb(70,75,80,slate))
+    tile('slate', rgb(104,113,111,slate))
     tile('vault', rgb(188,200,208,np.where(x%9==0,.72,.97)))
     tile('louvers', rgb(104,117,123,.58+.42*np.sin(y*.71)**2))
     # Color bands within the old sash suggest curtains and reflected sky.
@@ -183,7 +186,7 @@ def textures(path):
     trim = (seam<.094)|(v>.91)|(v<.118)
     frame = (abs(u-.5)<.058)|(abs(v-.68)<.035)|(u*4%1<.072)
     pane = paint(frame,rgb(97,126,112),rgb(53,77,78,.81+.22*v))
-    tile('flank',paint(trim,rgb(167,99,77),pane),
+    tile('flank',paint(trim,rgb(186,121,97),pane),
          paint(trim,rgb(85,43,23),rgb(191,137,78,np.where(frame,.11,.46))))
 
     # The plaza looks into one lofty hall. Each half of the curtain wall
@@ -297,7 +300,7 @@ def textures(path):
     opening = arch | ((abs(u-.5)<.31)&(v>.13)&(v<=.62))
     bars = (abs(u-.5)<.02)|(abs(v-.62)<.02)
     tile('arc', np.where(opening[...,None],np.where(bars[...,None],rgb(92,126,108),rgb(55,76,79)),
-                         rgb(171,97,77,1+grain)),
+                         rgb(189,122,98,1+grain)),
          np.where(opening[...,None],rgb(143,116,76,np.where(bars,.21,.76)),rgb(94,47,28,spill)))
     for i in range(4):
         r,c = v*4,u*4
@@ -333,22 +336,16 @@ def bar(batch, a, b, width, tile, facing=EAST):
     batch.face([a-d,b-d,b+d,a+d], tile, facing)
 
 
-def letters(label, x, y, z, w, h):
-    font = bpy.data.curves.new('Letters', 'FONT')
-    font.font = bpy.data.fonts.load('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc')
-    font.body, font.space_character, font.resolution_u = label, 1.08, 2
-    obj = bpy.data.objects.new('letters', font)
-    bpy.context.collection.objects.link(obj)
-    temp = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
-    mesh = temp.to_mesh()
-    xs,ys = zip(*[(v.co.x,v.co.y) for v in mesh.vertices])
-    x0,y0,dx,dy = min(xs),min(ys),max(xs)-min(xs),max(ys)-min(ys)
-    for f in mesh.polygons:
-        lights.face([(x,y+((ys[i]-y0)/dy-.5)*h,z-((xs[i]-x0)/dx-.5)*w)
-                     for i in f.vertices], 'white', EAST)
-    temp.to_mesh_clear()
-    bpy.data.objects.remove(obj, do_unlink=True)
-    bpy.data.curves.remove(font)
+LETTERS = json.loads((ROOT/'scripts/blender/station_seoul_letters.json').read_text())
+
+
+def letters(label, x, y, z, out=(1, 0), scale=1):
+    """Lettering kept as outlines (Noto Sans CJK Bold, OFL 1.1), as [y, z] metres
+    around the middle of the sign, so a rebuild needs no system font."""
+    points, faces = LETTERS[label]['points'], LETTERS[label]['faces']
+    for i in range(0, len(faces), 3):
+        lights.face([(x, y+scale*points[k][0], z+out[0]*scale*points[k][1]) for k in faces[i:i+3]],
+                    'white', (out[0], 0, 0))
 
 
 def turn(x, z, profile, count=16):
@@ -489,7 +486,7 @@ def entry():
     for y in [6.66,7.38]:
         panel(steel,41.95,y,0,6.38,.12,'dark')
     tab(lights,41.93,6.72,0,5.72,.64,.12,'reveals')
-    letters('문화역서울284',41.99,7.02,0,5.32,.64)
+    letters('문화역서울284',41.99,7.02,0)
 
 
 def drum():
@@ -540,7 +537,7 @@ def historic():
                 wall.face([(x+(u-.5)*4.4,y+5.02*v,side*28) for u,v in UV],
                           'flank' if y>8 else 'arc',(0,0,side))
         for x in [13.2,34.8]:
-            wall.block(x,3.38,side*27.61,1.4,10.22,1.6,'quoin')
+            wall.block(x,3.38,side*27.61,1.4,10.22,1.6,'brick')
         center = side*22.7
         tab(wall,36.425,6.43,center,9.12,7.54,1.64,'brick')
         wall.block(35.62,1.3,center,1.6,5.13,9.52,'ashlar')
@@ -597,14 +594,15 @@ def historic():
                 wall.block(x,14.82,edge,.56,2.3,.6,'stone')
         for flank in [-1,1]:
             edge = center+4.48*flank
-            steel.face([(12.84,16.8,edge),(36.67,16.8,edge),
-                        (36.67,19.82,center),(12.84,19.82,center)],'slate',UP)
+            for j in range(8):
+                l,r = 12.84+j*23.83/8, 12.84+(j+1)*23.83/8
+                steel.face([(l,16.8,edge),(r,16.8,edge),(r,19.82,center),(l,19.82,center)],'slate',UP)
             # Close both eaves down to the flat deck. The curved return only
             # reaches the middle of the inner side and leaves its corners exposed.
             for j in range(6):
                 wall.face([(12.84+(j+u)*23.83/6,14.79+v*2.01,edge) for u,v in UV],
                           'ashlar',(0,0,flank))
-            panel(wall,36.63,3.43,edge,1.17,10.15,'quoin')
+            panel(wall,36.63,3.43,edge,1.17,10.15,'brick')
             wall.block(36.29,1.23,edge,.86,5.34,1.24,'ashlar')
         # Vaulted dark returns meet the entrance turrets and the gables.
         for i in range(6):
@@ -666,9 +664,92 @@ def retail_corner():
                        for u,v in UV],'panel',(0,0,side))
     for j in range(8):
         steel.face([(-112.5+103*(j+u)/8,32.47,39.5+37*v) for u,v in UV],'roof',UP)
-    for z in [46,71]:
-        steel.block(-63,32.46,z,75,.61,5.8,'louvers')
-        glass.block(-63,33.06,z,74,.23,5.21,'wing0')
+
+
+def crescent():
+    """The arched-in-plan roof of the 2004 hall, south of the parking decks.
+
+    Esri World Imagery (viewed December 2026) shows one smooth grey crescent,
+    concave to the north, about 45 m deep. Heights, struts and the glazed band
+    are estimates. The arc is shortened so it stays over the modelled blocks.
+    """
+    cx, cz, inner, outer, half, n = -61, 58, 118, 162, .44, 18
+
+    def at(t, radius, y):
+        return (cx+radius*sin(t), y, cz+radius*cos(t))
+
+    def rise(k):
+        return 33.5+3.4*sin(pi*(.06+.94*k)*.93)
+
+    def out(t, sign=1):
+        return (sign*sin(t),0,sign*cos(t))
+    rows = [0,.17,.36,.56,.78,1]
+    for i in range(n):
+        a,b = -half+2*half*i/n, -half+2*half*(i+1)/n
+        m = (a+b)/2
+        for k,l in zip(rows,rows[1:]):
+            p,q = inner+(outer-inner)*k, inner+(outer-inner)*l
+            steel.face([at(a,p,rise(k)),at(a,q,rise(l)),at(b,q,rise(l)),at(b,p,rise(k))],'alloy',UP)
+        wall.face([at(a,inner,32.7),at(a,outer,32.7),at(b,outer,32.7),at(b,inner,32.7)],'panel',DOWN)
+        for radius,k,sign in [(inner,0,-1),(outer,1,1)]:
+            steel.face([at(a,radius,32.7),at(b,radius,32.7),at(b,radius,rise(k)),at(a,radius,rise(k))],
+                       'alloy',out(m,sign))
+        # Raised seam from the inner edge to the outer one.
+        for k,l in zip(rows,rows[1:]) if i%2 else []:
+            bar(steel,at(b,inner+(outer-inner)*k,rise(k)+.06),
+                at(b,inner+(outer-inner)*l,rise(l)+.06),.2,'frame',UP)
+    # Glazed clerestory set back under the overhang, with raking struts.
+    span = .37
+    for i in range(n):
+        a,b = -span+2*span*i/n, -span+2*span*(i+1)/n
+        m = (a+b)/2
+        for radius,sign in [(124,-1),(150,1)]:
+            for y,h in [(26.7,3.0),(29.7,3.0)] if sign > 0 else [(26.7,6)]:
+                small_window([at(a,radius,y),at(b,radius,y),at(b,radius,y+h),at(a,radius,y+h)],
+                             out(m,sign),1+(i*5+int(y))%4)
+            bar(steel,at(b,radius+sign*.12,26.7),at(b,radius+sign*.12,32.7),.2,'alloy',out(b,sign))
+        if i%2:
+            for side in [-1,1]:
+                c = b+side*.0009
+                bar(steel,at(c,150.2,27.4),at(c,160.6,32.7),.34,'alloy',(side*cos(b),0,-side*sin(b)))
+    for side in [-1,1]:
+        for k,l in zip(rows,rows[1:]):
+            p,q = inner+(outer-inner)*k, inner+(outer-inner)*l
+            steel.face([at(side*half,p,32.7),at(side*half,q,32.7),at(side*half,q,rise(l)),at(side*half,p,rise(k))],
+                       'alloy',(side*cos(half),0,-side*sin(half)))
+        for j in range(3):
+            p,q = 124+26*j/3, 124+26*(j+1)/3
+            small_window([at(side*span,p,26.7),at(side*span,q,26.7),at(side*span,q,32.7),at(side*span,p,32.7)],
+                         (side*cos(span),0,-side*sin(span)),2+j)
+
+
+def parking(y, z0, z1, x0, x1, seed):
+    """Marked roof parking with a scatter of cars, as in the satellite photograph."""
+    rows = [z0+3, z0+(z1-z0)*.5-2.6, z0+(z1-z0)*.5+2.6, z1-3]
+    count = int((x1-x0)/2.75)
+    taken = Random(seed)
+    for r,z in enumerate(rows):
+        left = False
+        for i in range(count+1):
+            x = x0+2.75*i
+            if i%2 == 0:
+                wall.face([(x-.07,y+.03,z-2.4),(x+.07,y+.03,z-2.4),(x+.07,y+.03,z+2.4),(x-.07,y+.03,z+2.4)],
+                          'alloy',UP)
+            # About two bays in three are taken in the photograph.
+            full,left = left,i < count and taken.random() < .68
+            if not left:
+                continue
+            tone = ['alloy','iron','steel','alloy','dark','alloy'][(i*3+r+seed)%6]
+            # Body and cabin. The undersides and backs of panes are never seen.
+            for w,d,low,high,back,key in [(1.8,4.3,.25,.98,0,tone),(1.5,2.2,.98,1.48,.2,'iron')]:
+                cx, cz = x+1.375, z+back
+                p = [(cx-w/2,cz-d/2),(cx+w/2,cz-d/2),(cx+w/2,cz+d/2),(cx-w/2,cz+d/2)]
+                for (a,b),(c,e),normal in zip(p,p[1:]+p[:1],[(0,0,-1),EAST,(0,0,1),(-1,0,0)]):
+                    # The gap between two parked cars hides the lower flank.
+                    if normal == (-1,0,0) and full and low < .5:
+                        continue
+                    wall.face([(a,y+low,b),(c,y+low,e),(c,y+high,e),(a,y+high,b)],key,normal)
+                wall.face([(a,y+high,b) for a,b in p],tone if low>.5 else key,UP)
 
 
 def canopy(x,y,w,d):
@@ -706,7 +787,7 @@ def modern():
         steel.block(-60,8.4,z,94,.6,.75,'frame')
         lights.face([(-60+(u-.5)*90,8.26,z+(v-.5)*.32) for u,v in UV],'amber',DOWN)
     retail_corner()
-    for x,z,w,d,top in [(-92,185,50,50,26),(-31,185,52,50,31)]:
+    for x,z,w,d,top in [(-92,185,50,50,26),(-31,185,52,50,26)]:
         shell.block(x,10.6,z,w,top-10.6,d,'soffit')
         for dx,dz in [(-1,0),(1,0),(0,-1),(0,1)]:
             length = d if dx else w
@@ -724,20 +805,19 @@ def modern():
             for j in range(1,d,5):
                 panel(steel,x+side*(w/2+.48),10.6,z-d/2+j,.38,top-10.6,'frame',side)
             steel.block(x,top+.72,z+side*(d/2-.5),w,.86,.42,'alloy')
-            glass.block(x,top+.72,z+side*10,w-9,.55,5,'wing2')
     glass.block(-61,10.6,182,12,8,44,'wing0')
     steel.block(-61,18.6,182,12,.4,44,'alloy')
-    # The curved track hall stops behind the entrance. It matches the profile
-    # of the distant asset at the tracks. The plaza sees a straight glass wall.
+    crescent()
+    # Flat parking deck behind the entrance hall. Esri World Imagery (viewed
+    # December 2026) shows marked bays here, not a vault. Its level is estimated.
     segments = 18
     for i in range(segments):
         z0,z1 = 80+i*80/segments, 80+(i+1)*80/segments
-        a,b = 22.5+13*sin(pi*i/segments),22.5+13*sin(pi*(i+1)/segments)
+        a = b = 25.5
         for j in range(5):
             x = -121+j*20
-            steel.face([(x,a+1.4,z0),(x+20,a+1.4,z0),(x+20,b+1.4,z1),(x,b+1.4,z1)],'vault',UP)
-            if j:
-                bar(steel,(x,a+1.53,z0),(x,b+1.53,z1),.32,'frame',UP)
+            if i%3 == 0:
+                wall.face([(x,26.9,z0),(x+20,26.9,z0),(x+20,26.9,z0+40/3),(x,26.9,z0+40/3)],'soffit',UP)
         shell.face([(-121,a,z0),(-21,a,z0),(-21,b,z1),(-121,b,z1)],'soffit',DOWN)
         for side in [-1,1]:
             x, rim = -61+side*57, -71+side*50
@@ -757,6 +837,16 @@ def modern():
         panel(steel,-7.02,29.2,z0,.24,3.69,'alloy')
         bar(steel,(-7.04,29.21,z0),(-7.04,32.9,z1),.18,'frame')
         bar(lights,(-121.03,a+.44,z0),(-121.03,b+.44,z1),.2,'amber',(-1,0,0))
+    parking(26.9,82,118,-112,-24,1)
+    parking(26.9,122,158,-112,-24,4)
+    parking(32.47,40.5,75.5,-109,-14,2)
+    # Parapets, and the open ramp slot between the two decks.
+    for x,z,w,d in [(-120.8,120,.4,80),(-71,80.2,100,.4),(-71,159.8,100,.4)]:
+        wall.block(x,26.9,z,w,1.15,d,'panel')
+    steel.block(-68,26.9,120,72,.95,.3,'panel')
+    for x in [-106,-28]:
+        wall.block(x,26.9,120,8,3.3,6.4,'panel')
+        steel.block(x,30.2,120,8.5,.2,6.9,'frame')
     for side in [-1,1]:
         z = 120+40*side
         steel.block(-71,22.47,z,100,1.44,.29,'alloy')
@@ -848,8 +938,8 @@ def modern():
             bar(steel,(-7.18,29.43,edge),(6.51,32.9,edge),.25,'alloy',(0,0,side))
         bar(steel,(-7.14,32.89,z),(6.51,32.89,z),.27,'dark',DOWN)
     # Free-standing lettering in front of the continuous glazing.
-    letters('서울역',-3.49,25.56,120,15.84,5.14)
-    letters('Seoul Station',-3.49,20.98,120,15.43,2.04)
+    letters('서울역',-3.49,25.56,120)
+    letters('Seoul Station',-3.49,20.98,120)
     station_link()
 
 
@@ -863,6 +953,8 @@ def export():
         images = textures(path)
         historic()
         modern()
+        relief.old(shell, steel, wall, glass, lights)
+        relief.ktx(shell, steel, wall, glass, lights, letters)
         for group in (shell,steel,wall,glass,lights):
             print(group.label,sum(len(poly)-2 for poly in group.polygons))
             group.finish(images)

@@ -8,6 +8,8 @@ import { threeShaderAssetsPlugin } from './scripts/vite-three-shader-assets.mjs'
 import { noWebXRPlugin } from './scripts/vite-no-webxr.mjs';
 import { gltfLeanPlugin } from './scripts/vite-gltf-lean.mjs';
 import { threeLeanPlugin } from './scripts/vite-three-lean.mjs';
+import { shaderPlugin } from './scripts/shaders.mjs';
+import { bankHeightsPlugin } from './scripts/lib/bank-heights-fresh.mjs';
 import { bootPreloadPlugin } from './scripts/vite-boot-preload.mjs';
 
 const R2_SPLIT_DIRS = ['chunks', 'korea', 'textures', 'zones', 'snu', 'avatar-assets'];
@@ -66,6 +68,25 @@ function sharedChunkWorkerPlugin() {
   };
 }
 
+// Vite's SPA fallback would start the game for a directory under public/.
+// Match the research page URL on Pages, including a repository base path.
+const projectDirectory = {
+  name: 'project-directory',
+  configureServer(server) {
+    const root = server.config.base + 'project';
+    server.middlewares.use((req, res, next) => {
+      if (!req.url?.startsWith(root) || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+      const route = req.url.split('?', 1)[0];
+      if (route === root) {
+        res.writeHead(302, { Location:root + '/' + req.url.slice(root.length) });
+        return res.end();
+      }
+      if (route === root + '/') req.url = route + 'index.html' + req.url.slice(route.length);
+      next();
+    });
+  },
+};
+
 export default {
   base: './',
   define: {
@@ -76,7 +97,7 @@ export default {
     // Roll down the original ESM modules so unused Three.js exports can be removed individually.
     alias: [{ find: /^three$/, replacement: 'three/src/Three.js' }],
   },
-  plugins: [threeQuietPlugin(), noWebXRPlugin(), gltfLeanPlugin(), threeLeanPlugin(), splitR2AssetsPlugin(), glslMinifyPlugin(), threeShaderAssetsPlugin(), bootPreloadPlugin(), sharedChunkWorkerPlugin(), publicModulesPlugin()],
+  plugins: [projectDirectory, shaderPlugin(), bankHeightsPlugin(), threeQuietPlugin(), noWebXRPlugin(), gltfLeanPlugin(), threeLeanPlugin(), splitR2AssetsPlugin(), glslMinifyPlugin(), threeShaderAssetsPlugin(), bootPreloadPlugin(), sharedChunkWorkerPlugin(), publicModulesPlugin()],
   build: {
     target: 'es2022',
     // [JS-DIET-4] es2022 대상 브라우저는 <link rel=modulepreload> 기본 지원, 폴리필(index 청크 ~1KB) 미포함

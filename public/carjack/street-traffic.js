@@ -1,13 +1,16 @@
 import { hypot } from '../lib/hyp.js';
+import { roadVehicle } from '../lib/road-vehicle.js';
 import { loadBusReal } from '../journey/seoul-transit-core.js';
 import { collectDay } from '../traffic-ext/night-services.js';
 import { dlvStop } from '../traffic-ext/freight.js';
 import { dayType } from '../lib/shop-hours.js';
+import { createAfterCrash } from '../traffic-ext/after-crash.js';
+import { createManners } from '../traffic-ext/manners.js';
 import { curveKmh, edgeRadius, wetSpeed, HARD_SPEED } from '../traffic-ext/regional.js';
 // 거리 교통 생활(번들 밖 모듈, carjack.js가 불러 매 프레임 update): 택시 승강장, 버스 정류장 승차, 배달 오토바이 상가 앞 정차.
 // 교통 매니저(src/traffic)의 기존 동작만 빌려 쓴다: ag.hl = { a: null, s } 이면 그 지점 길가에 비상등 켜고 20~40초 선다(motion[2] 정차 타이머).
 // 시민은 npc.crowd의 군중만 쓰고, 타면 a.ab = 1로 숨긴다(군중은 다시 채워진다). 실제 승강장,승차 인원 데이터는 없어 추정 동작이다.
-export function createStreetTraffic() {
+export function createStreetTraffic({ THREE = null } = {}) {
   const G = () => window.__game || {}, { min, max, floor, sin, cos } = Math;
   const hash = (a, b) => { let h = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0; return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
   let tick = 0, clock = 0, stations = null;
@@ -38,6 +41,7 @@ export function createStreetTraffic() {
   const rushOf = tod => tod === 'morning' && dayType() === 'wd' || tod === 'sunset';
   const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
   const onWalk = (x, z) => G().streamer?.collider?.sidewalkAt?.(x, z) > -1e8;
+  const manners = createManners({ G, onWalk, road: roadVehicle });
   // 속도: 도로 등급에 맞추고, 출퇴근(아침,해질녘)에는 도시고속도로와 간선도로에 정체 파동을 만든다.
   // 파동은 같은 방향 차들이 공유하는 위치 위상이라 앞차부터 서고 뒤로 약 5 m/s로 번진다(실제 정체 충격파와 같은 방향). 정체 정도는 추정치다.
   function flow(tr, dt) {
@@ -91,7 +95,7 @@ export function createStreetTraffic() {
     const P = G().st?.pos;
     if (!P || pulls.size || tr.wanted?.level > 0 || tr.wanted > 0) return;
     for (const pc of tr.agents) {
-      if (!pc.police || !pc.active || !pc.edge || !pc.edge.c || pc.pursuit || pc.sr || pc.edge.ys || pc.motion[2] > 0 || hash(pc.slot, floor(clock)) > 0.04) continue;
+      if (!pc.police || pc.kind === 'swat' || !pc.active || !pc.edge || !pc.edge.c || pc.pursuit || pc.sr || pc.edge.ys || pc.motion[2] > 0 || hash(pc.slot, floor(clock)) > 0.04) continue;
       const e = pc.edge, pm = pc.motion;
       if ((pm[4] - P.x) ** 2 + (pm[6] - P.z) ** 2 > 160000 || e.L - pm[0] < 90) continue;
       const car = tr.agents.find(a => a !== pc && a.active && a.edge === e && !a.isBus && !a.emg && !a.police && !a.hl && !a._ps && a !== tr.riding?.agent && a.motion[2] <= 0 && a.motion[0] - pm[0] > 8 && a.motion[0] - pm[0] < 40);
@@ -181,7 +185,7 @@ export function createStreetTraffic() {
       m[4] = x; m[6] = z; m[9] = Math.atan2(gx, gz); m[7] = gx / (hypot(gx, gz) || 1); m[8] = gz / (hypot(gx, gz) || 1); m[2] = 0.25; ag.sig = 1;
       if (t >= 1) {
         const p = u.p;
-        ag.edge = p; m[0] = 4; ag.nf = ag.nx = ag.cv = null; ag.turn = ag.pt = 0; ag.lane = 0; ag.lo = -(x - p.pts[0] - p.dx0 * 4) * p.dz0 + (z - p.pts[1] - p.dz0 * 4) * p.dx0; m[2] = 0; m[1] = 4; ag.sig = 0;
+        ag.edge = p; m[0] = u.s ?? 4; /* u.s: turned round in mid road (after-crash.js) */ ag.nf = ag.nx = ag.cv = null; ag.turn = ag.pt = 0; if (!u.lo) ag.lane = 0; ag.lo = u.lo ?? -(x - p.pts[0] - p.dx0 * 4) * p.dz0 + (z - p.pts[1] - p.dz0 * 4) * p.dx0; m[2] = 0; m[1] = 4; ag.sig = 0;
         uturns.delete(ag); uDone++;
       }
     }
@@ -201,23 +205,25 @@ export function createStreetTraffic() {
     }
   }
   // 실제 노선 번호: 버스가 새로 나타나거나 1.5 km 넘게 옮겨질 때마다 그 자리 300 m 안(없으면 800 m) 정류장들의 OSM route_ref(public/busb, bus-boards와 같은 타일) 중
-  // 차체 색에 맞는 노선을 고른다. 파랑 간선(3자리), 빨강 광역(9xxx, M), 초록 지선(4자리, 마을버스), 노랑 순환(2자리).
+  // 차체 색에 맞는 노선을 고른다. 파랑 간선(3자리), 빨강 광역(9xxx, M), 초록 지선(4자리, 마을버스). 색은 src/traffic/index.js가 같은 칸 나눔으로 칠한다.
   // 노선 이름 대신 종류(간선, 지선 등)를 붙인다. 배차 간격은 원래 추정값 그대로. 근처에 맞는 노선이 없으면 원래 번호를 둔다.
   let rtIdx = null, rtAsk = 0;
   const RT = {}, RTT = new Map();
-  const RCAT = [[/^\d{3}$/, '간선'], [/^(9\d{3}|M\d+)$/, '광역'], [/^([1-8]\d{3}|[가-힣]+\d+[가-힣A-Z]?)$/, '지선'], [/^\d{2}[A-Z]?$/, '순환']];
-  const catOf = ag => ag.kind === 'blueBus' ? (ag.slot < 4 ? 0 : 1) : ag.kind === 'greenBus' ? (ag.slot < 5 ? 2 : 3) : -1;
+  const RCAT = [[/^\d{3}$/, '간선'], [/^(9\d{3}|M\d+)$/, '광역'], [/^([1-8]\d{3}|[가-힣]+\d+[가-힣A-Z]?)$/, '지선']];
+  const catOf = ag => ag.kind === 'blueBus' ? (ag.slot < 4 ? 0 : 1) : ag.kind === 'greenBus' ? 2 : -1;
   // 서울 BIS 실제 노선(public/data/seoul-bus-real.json, journey/seoul-transit-core.js)이 있으면 그것을 먼저 쓴다: 300 m(없으면 800 m) 안 정류소를
   // 실제로 지나는 노선 중 차체 색이 맞는 것, 이름은 종류(간선, 지선 등), 배차 간격은 그 노선의 실제 배차(분). 없으면 아래 OSM route_ref 로
-  const COLC = { blue: 0, red: 1, green: 2, yellow: 3 };
+  const COLC = { blue: 0, red: 1, green: 2 };
   let RB = null, rbAsk = 0;
+  // 번호판을 읽을 수 있는 거리에서는 번호를 바꾸지 않는다. 방금 내린 470번이 눈앞에서 212번이 되었다
+  const inSight = (x, z, P) => (x - P.x) ** 2 + (z - P.z) ** 2 < 3600;
   const EST_BUS = '시내버스 (노선 추정)';
   function busRoutesReal(tr, P) {
     for (const ag of tr.agents) {
       if (!ag.isBus || !ag.active || ag.edge?.kr || catOf(ag) < 0 || tr.busTrip?.bus === ag) continue;
       const c = catOf(ag), x = ag.motion[4], z = ag.motion[6];
       // 20차: OSM 경로와 같은 규칙 (250 m 안 정류소를 지나는 노선만, 없으면 번호 없이 노선 추정)
-      if (ag._rtS === ag.spawnN && (x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2500) continue;
+      if (ag._rtS === ag.spawnN && ((x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2500 || inSight(x, z, P))) continue;
       ag._rtX = x; ag._rtZ = z; ag._rtS = ag.spawnN;
       const got = new Map();
       for (const [, st] of RB.near(x, z, 250)) for (const q of st.routes) if (COLC[q.color] === c) got.set(q.no, q);
@@ -243,7 +249,7 @@ export function createStreetTraffic() {
     for (const ag of tr.agents) {
       if (!ag.isBus || !ag.active || ag.edge?.kr || catOf(ag) < 0 || tr.busTrip?.bus === ag) continue;
       const c = catOf(ag), x = ag.motion[4], z = ag.motion[6];
-      if (ag._rtS === ag.spawnN && (x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2500) continue;
+      if (ag._rtS === ag.spawnN && ((x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2500 || inSight(x, z, P))) continue;
       const got = new Set(), cx = floor(x / 1000), cz = floor(z / 1000);
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const st of RT[(cx + i) + ',' + (cz + j)] || []) {
         if (!st[4] || (st[0] - x) ** 2 + (st[1] - z) ** 2 > 62500) continue;
@@ -317,7 +323,7 @@ export function createStreetTraffic() {
     if ((bT -= dt) > 0) return;
     bT = 0.4;
     const st = G().st;
-    if (st?.mode !== 'drive' || !st.car?.pos) { limNow = 0; if (bEl) bEl.style.display = 'none'; return; }
+    if (st?.mode !== 'drive' || !st.car?.pos || !roadVehicle()) { limNow = 0; if (bEl) bEl.style.display = 'none'; return; }
     P = st.car.pos;
     // 지방 길(regional.js edgeLimits)은 도로망이 다시 만들어질 때마다 바뀐다
     if (bG && bN !== tr.graph.edges.length) bG = null;
@@ -353,17 +359,20 @@ export function createStreetTraffic() {
   let spT = 0;
   function speeding(tr, dt) {
     if ((spT -= dt) > 0 || !limNow) return;
-    const st = G().st, c = st?.car, kind = G().fleet?.currentSpec?.kind || 'car';
-    if (st?.mode !== 'drive' || !c?.pos || !/car|bus|moto/.test(kind) || Math.abs(c.speed) * 3.6 <= limNow + 20) return;
+    const st = G().st, c = st?.car;
+    if (st?.mode !== 'drive' || !c?.pos || !roadVehicle() || Math.abs(c.speed) * 3.6 <= limNow + 20) return;
     if (!tr.agents.some(a => a.police && a.active && a.edge && Math.abs(a.motion[5] - c.pos.y) < 6 && hypot(a.motion[4] - c.pos.x, a.motion[6] - c.pos.z) < 70)) return;
     spT = 30;
     tr.wanted?.add?.(1, globalThis.__koopLib?.lifeText?.('rSpeed') || '과속');
   }
+  const after = createAfterCrash({ THREE, G, uturns, unseen });
   return {
+    after,
     get limit() { return { loaded: limSt === 2, shown: bK }; },
     get lanes() { return { loaded: lnSt === 2, edges: lnN }; },
     get turnBans() { const b = G().traffic?.graph?.tb; return { loaded: tbSt === 2, pairs: b?.size || 0 }; },
     get routes() { return { idx: !!rtIdx, tiles: [...RTT].map(([k, o]) => k + (o ? '' : '?')).join(' ') }; },
+    manners,
     get uturnList() { return [...uturns]; },
     get stats() { return { pulls: pulls.size, boarding: boarding.size, shifted: shifted.size, uturning: uturns.size, uturns: uDone, uTry, uSeen }; },
     update(dt) {
@@ -379,7 +388,9 @@ export function createStreetTraffic() {
       flow(tr, dt);
       stops(tr, dt);
       garbage(tr, dt);
+      after.update(dt);
       uturn(tr, dt);
+      manners.update(tr, dt);
       // 탈 사람: 문 앞까지 걸어가면 탄다
       for (const a of boarding) if (a._rd || a.ab || !a.st) boarding.delete(a); else if (hypot(a.x - a.st.x, a.z - a.st.z) < 0.6) { a.ab = 1; a.wt = 0; a.st = 0; boarding.delete(a); }
       // 배달 오토바이 차로 사이 빠져나가기: 신호 대기 줄에서 앞차에 막히면 1,2차로 사이(차선 위)로 붙어 줄 앞으로 나간다.

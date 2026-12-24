@@ -123,21 +123,28 @@ const G = sf.buildShopFrontGeometries();
   m.material.dispose();
 }
 const tris = G.map(g => (g.index ? g.index.count : g.attributes.position.count) / 3);
-assert.ok(tris.every(t => t > 0 && t <= 300), `triangles ${tris.join('/')}`);
+// 메시 0 = 셔터 함 + 유리문(보통 것 1,000 이하), 1 = 셔터(1,000 이하), 2 = 탁자와 상차림(보통 것 1,100 이하, 멀리 250). 예산: design-principle/static-assets/README.md
+assert.ok(tris.every((t, i) => t > 0 && t <= [1000, 1000, 1100, 12][i]), `triangles ${tris.join('/')}`);
+const lv = [2, 0].map(l => sf.buildShopFrontGeometries(l).map(g => g.index.count / 3));
+lv[0].forEach((t, i) => { assert.ok(t > tris[i] && t <= [2000, 2000, 1500][i], `detailed ${t}`); assert.ok(lv[1][i] < tris[i] && lv[1][i] <= [300, 300, 300][i], `far ${lv[1][i]}`); });
 
-// Use the actual merged scooter, including the wheel tread and luggage, to
-// check the clearance reserved by the placement code at every heading.
+// The parked scooter files (scripts/gen-parked-scooter.mjs): every version fits the clearance reserved by the placement code
 {
-  const { position, normal, bikePart } = G[3].attributes;
-  const tires = [Infinity, Infinity];
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-    assert.ok(Math.hypot(x,z) < R.bike && y >= -1e-6, 'parked scooter fits its space');
-    assert.ok(new THREE.Vector3().fromBufferAttribute(normal, i).lengthSq() > .99, 'no degenerate normals');
-    if (bikePart.getX(i) === 1) tires[+(z > 0)] = Math.min(tires[+(z > 0)], y);
+  const { parseGlbGeometries } = await import('../src/glb-lite.js');
+  for (const [v, cap] of [['', 3000], ['-hi', 6000], ['-far', 900]]) {
+    const b = fs.readFileSync(`public/models/parked-scooter${v}.glb`), g = Object.values(parseGlbGeometries(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)))[0];
+    const { position, normal, color } = g.attributes, low = [Infinity, Infinity]; let paint = 0;
+    assert.ok(g.index.count / 3 <= cap, `scooter${v} triangles ${g.index.count / 3}`);
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+      assert.ok(Math.hypot(x, z) < R.bike + .05 && y >= -1e-6, 'parked scooter fits its space');
+      assert.ok(new THREE.Vector3().fromBufferAttribute(normal, i).lengthSq() > .98, 'no degenerate normals');
+      if (Math.abs(z - (z > 0 ? .655 : -.66)) < .15) low[+(z > 0)] = Math.min(low[+(z > 0)], y);
+      paint += color.getX(i) === 1 && color.getY(i) === 1 && color.getZ(i) === 1;
+    }
+    assert.ok(low.every(y => Math.abs(y) < .02), `both tires touch the ground ${low}`);
+    assert.ok(paint > 50, 'painted panels take the instance colour');
   }
-  assert.ok(tires.every(y => Math.abs(y) < 1e-6), 'both tires touch the ground');
-  assert.ok(position.count <= 272, 'vertex budget of the original street scooter');
 }
 
 // 런타임: c_0_0, 밤 → 낮 전환
@@ -151,7 +158,9 @@ const streamer = { root: { children: [grp] }, mats: { shop: shopMat, road: roadM
 const scene = new THREE.Scene(), layer = sf.createShopFronts({ scene, streamer, coll, isLowSpec: () => false, heightAt: () => 0 });
 const p = { x: cx + 250, y: 0, z: cz + 250 };
 for (let f = 0; f < 3000 && !layer.items.length; f++) { layer.update(1 / 60, p); await new Promise(r => setImmediate(r)); }
-assert.equal(scene.children.length, 4, 'four InstancedMeshes');
+const fronts = await import('../public/props/shop-fronts.js'), goodsAt = fronts.GOODS.map(g => g[0].name);
+assert.equal(scene.children.length, 4 + goodsAt.length, 'shutter boxes and doors, shutters, tables, scooters and the goods');
+assert.ok(layer.meshes.slice(4).every(m => m.material === layer.mesh.material && m.receiveShadow === layer.mesh.receiveShadow && !m.castShadow), 'goods share the page of the doors: no extra draw');
 assert.equal(layer.meshes[3].instanceMatrix.count, 800, 'parked scooter pool unchanged');
 const nightC = layer.meshes.map(m => m.count);
 shopMat.emissiveIntensity = 0.04;
@@ -159,9 +168,79 @@ layer.update(1 / 60, p);
 const dayC = layer.meshes.map(m => m.count);
 const ph = layer.items.reduce((a, it) => (a[it.ph]++, a), [0, 0, 0]);
 assert.ok(nightC[1] > 0 && nightC[2] > 0 && dayC[2] === 0, `night shutters and tables, none of the tables by day: night ${nightC} day ${dayC}`);
+assert.ok(nightC.slice(4, fronts.POLE).every(n => !n), 'goods are taken in at night');
+// What stands outside fits the trade: the room behind the glass, or the real sign on that bay once it is read.
+{
+  const { tradeOf, roomTrade, GOODS } = fronts, { roomOf } = await import('../public/props-ext/shop-words.js'), { shape } = await import('../public/props/shop-alley-shapes.js');
+  for (const [name, want] of [['망원청과', 0], ['행복슈퍼', 0], ['우리마트', 0], ['스마트안경', -1], ['이마트24 망원점', -1], ['장미꽃집', 1], ['보세의류', 2], ['옷수선', -1], ['미소화장품', 3], ['밝은안경', -1], ['한빛문구', 3]]) assert.equal(tradeOf(name, 1), want, name);
+  for (const [name, want] of [['엄마손분식', 4], ['신당동떡볶이', 4], ['맛있는어묵', 4], ['한강김밥', -1], ['튀김이자카야', -1]]) assert.equal(tradeOf(name, 0), want, name);
+  assert.ok(fronts.poleShare('장수이용원', 4) > fronts.poleShare('영미용실', 4) && fronts.poleShare('영미용실', 4) > fronts.poleShare('봄헤어', 4) && fronts.poleShare('봄헤어', 4) > 0);
+  assert.equal(fronts.poleShare('손톱네일', 4) + fronts.poleShare('헤어학원', 4) + fronts.poleShare('우리분식', 0), 0);
+  assert.equal(tradeOf('꽃돼지식당', 0), -1); assert.equal(tradeOf('우리의원', 2), -1);
+  const at = [];
+  for (let s = 0; s < 40; s++) for (let b = 0; b < 40; b++) { const t = roomTrade(s, b); if (t >= 0) assert.equal(roomOf(s, b), [2, 5, 6, 9, 8][t]); else assert.ok(![2, 5].includes(roomOf(s, b))); at[t] = (at[t] || 0) + 1; }
+  assert.ok(at.length === 5, 'every trade occurs');
+  const day = layer.items.filter(it => it.ph === 2 && it.trade >= 0), stood = dayC.slice(4, fronts.POLE).reduce((a, n) => a + n, 0);
+  assert.ok(stood > 0 && stood <= day.length, `${stood} of ${day.length} places`);
+  // The same bays under real signs: all florists, then all dentists.
+  const sign = (name, cat) => { grp.userData = {}; grp.children[0].userData.signInfo = layer.items.filter(it => it.ph === 2).map(it => [it.x, it.z, it.y + 3, name, cat, Math.sin(it.yaw), Math.cos(it.yaw), 1]).concat(name === '꽃집' ? [] : [[0, 0, 0, '', 0, 0, 1, 2]]); layer.update(3, p); return layer.meshes.slice(4, fronts.POLE).map(m => m.count); };
+  const florists = sign('꽃집', 1), dentists = sign('바른치과', 2);
+  assert.ok(florists[goodsAt.indexOf('flowerBuckets')] > stood && florists.filter(n => n).length === 1, `florists ${florists}`);
+  assert.ok(dentists.every(n => !n), `dentists ${dentists}`);
+  // Barbers everywhere: a striped pole on the pier beside the door, clear of the leaf and the shutter box, by day and lit at night.
+  const pole = layer.meshes[fronts.POLE], doorsUp = layer.items.filter(it => it.shop), M = new THREE.Matrix4();
+  assert.ok(doorsUp.length > 20);
+  grp.children[0].userData.signInfo = doorsUp.map(it => [it.shop[0], it.shop[1], it.y + 3, '장수이용원', 4, Math.sin(it.yaw), Math.cos(it.yaw), 1]).concat([[0, 0, 0, '', 0, 0, 1, 2], [0, 0, 0, '', 0, 0, 1, 2]]);
+  layer.update(3, p);
+  const poles = pole.count; assert.ok(poles > 20, `barbers ${poles}`);
+  for (let i = 0; i < poles; i++) {
+    pole.getMatrixAt(i, M); const [x, y, z] = [12, 13, 14].map(e => M.elements[e]);
+    const it = doorsUp.reduce((a, b) => Math.hypot(a.shop[4] - x, a.shop[5] - z) < Math.hypot(b.shop[4] - x, b.shop[5] - z) ? a : b), d = Math.hypot(it.x - x, it.z - z);
+    assert.ok(Math.abs(d - .69) < .01 && y - it.y >= 1.2 && y - it.y <= 1.501, `pole ${d} m from the door, ${y - it.y} m up`);
+  }
+  assert.equal(pole.instanceColor.array[0], 1);
+  shopMat.emissiveIntensity = 1.15; layer.update(1 / 60, p);
+  assert.equal(pole.count, poles, 'the pole stays up at night'); assert.ok(pole.instanceColor.array[0] > 1, 'and is lit');
+  const lit = hour => { globalThis.__game = { clockH: () => hour }; layer.update(1 / 60, p); let n = 0; for (let i = 0; i < pole.count; i++) n += pole.instanceColor.array[i * 3] > 1; return n; };
+  assert.ok(lit(20.6) > poles / 2, 'lit in opening hours'); assert.ok(lit(4) < poles * .3, 'dark once the shop has closed, but for the few that stay open'); assert.equal(pole.count, poles);
+  delete globalThis.__game;
+  shopMat.emissiveIntensity = .04;
+  delete grp.children[0].userData.signInfo; layer.update(3, p);
+  assert.deepEqual(layer.meshes.slice(4).map(m => m.count), dayC.slice(4), 'without signs the room decides');
+  for (const [f, o] of GOODS) {
+    const [far, std, hi] = [0, 1, 2].map(l => shape(f, l, o));
+    assert.ok(far.tris <= 400 && std.tris <= 3000 && hi.tris <= 6000 && far.tris < std.tris && std.tris < hi.tris, `${f.name} ${far.tris}/${std.tris}/${hi.tris}`);
+    for (const k of [far, std, hi]) for (const v of k.v) assert.ok(Math.abs(v[0]) < .76 && v[1] > -.001 && v[1] < 1.7 && v[2] > .03 && v[2] < 1, `${f.name} stays in its place ${v.slice(0, 3)}`);
+  }
+}
 assert.equal(dayC[0], nightC[0], 'housing and doors unchanged by day');
 assert.equal(dayC[3], nightC[3], 'bikes unchanged by day');
 assert.ok(dayC[1] <= ph[2] && nightC[1] + nightC[2] <= ph[1], 'phase items only in their phase');
+
+// A bay whose shutter is down in the shop shader has no glass door, goods or tables in front of it, by day and by night.
+{
+  const { shuttered, shopFronts } = await import('../public/props-ext/shop-frames.js');
+  const { position, normal, uv } = ctxs[0].ctx.shop.attributes, bays = new Map();
+  for (const f of shopFronts(position.array, normal.array, uv.array, p.x, p.z, 400)) for (let i = 0; i < f[11]; i++) bays.set(`${Math.round((f[0] + f[2] * (i + .5) * f[8]) * 2)},${Math.round((f[1] + f[3] * (i + .5) * f[8]) * 2)}`, [f[12], f[9] + i * f[10]]);
+  const doors = layer.items.filter(it => kindOf(it) === 'door');
+  assert.ok(doors.length > 20 && doors.every(it => it.bay));
+  const known = new Set([...bays.values()].map(String));
+  assert.ok(doors.every(it => known.has(String(it.bay))), 'doors use the bay numbers of the shader');
+  const shown = () => { const m = new THREE.Matrix4(); let n = 0; for (let i = 0; i < layer.meshes[0].count; i++) { layer.meshes[0].getMatrixAt(i, m); n += m.determinant() < 0; } return n; };
+  // Stair bays: an open doorway has no glass door, one with a door keeps it day and night.
+  const shows = (it, night, rate) => it.stair ? it.stair[4] : !shuttered(...it.bay, 0, night, rate);
+  assert.ok(doors.some(it => it.stair?.[4]) && doors.some(it => it.stair && !it.stair[4]));
+  const count = (night, rate) => doors.filter(it => shows(it, night, rate)).length;
+  streamer.relief = { night: { value: 0 } }; streamer.windowRates = [0, 0, 0, .93];
+  const seen = [];
+  for (const [night, rate] of [[0, .93], [1, .93], [1, .78]]) {
+    shopMat.emissiveIntensity = night ? 1.15 : .04; streamer.relief.night.value = night; streamer.windowRates[3] = rate;
+    layer.update(1 / 60, p);
+    seen.push(shown());
+    assert.equal(seen.at(-1), count(night, rate), `doors at night ${night}, rate ${rate}`);
+  }
+  assert.ok(seen[0] > seen[1] && seen[1] > seen[2], `later, more doors behind shutters: ${seen}`);
+}
 layer.dispose();
 assert.equal(scene.children.length, 0, 'dispose');
 
@@ -178,7 +257,7 @@ assert.equal(scene.children.length, 0, 'dispose');
     globalThis.__game = { surfaceAt: x => { calls++; return 2 + .07 * x; } };
     const rider = { x: 0, y: 2, z: 0, yaw: 0, _cid: 'dl:0', pts: [0,0,0,4] };
     layer.props([rider], false);
-    const scooter = scene.children.find(m => m.geometry.attributes.bikePart);
+    const scooter = scene.children.find(m => m.name === 'npc-parked-scooter');
     assert.ok(scooter && scooter.count === 1 && scooter.instanceMatrix.count === 8);
     const a = new THREE.Matrix4(), b = new THREE.Matrix4();
     scooter.getMatrixAt(0, a);
@@ -198,3 +277,29 @@ assert.equal(scene.children.length, 0, 'dispose');
   assert.equal(scene.children.length, 0);
 }
 console.log(`[PASS] shop-fronts ${JSON.stringify(stats)} place ${ms.toFixed(0)}ms | tris ${tris.join('/')} | runtime c_0_0 r180 night ${nightC.join('/')} day ${dayC.join('/')}`);
+// The door half of a shutter box copy lies well behind the wall, so window openings of the floor above never show it.
+for (const lv of [0, 1, 2]) {
+  const p = sf.buildShopFrontGeometries(lv)[0].attributes.position, deep = 50;
+  let door = 0;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > .3) { door++; assert.ok(p.getZ(i) * deep < -.4, `level ${lv}: hidden door at ${(p.getZ(i) * deep).toFixed(2)} m`); }
+  assert.ok(door > 10);
+}
+// Boxes of other street props hide what would stand inside them. The collider's grid and the whole list give the same picture.
+{
+  const layer = sf.createShopFronts({ scene, streamer, coll, isLowSpec: () => false, heightAt: () => 0 });
+  for (let f = 0; f < 3000 && !layer.items.length; f++) { layer.update(1 / 60, p); await new Promise(r => setImmediate(r)); }
+  const boxes = layer.items.filter((_, i) => i % 3 === 0).map(it => ({ x0: it.x - .3, x1: it.x + .3, z0: it.z - .3, z1: it.z + .3, top: 2 }));
+  for (let i = 0; i < 60; i++) boxes.push({ x0: cx + 9000 + i * 40, x1: cx + 9001 + i * 40, z0: cz, z1: cz + 1, top: 2 });
+  const shown = () => layer.meshes.map(m => [m.count, ...m.instanceMatrix.array.slice(0, m.count * 16)].join());
+  const redraw = () => { shopMat.emissiveIntensity = .04; layer.update(1 / 60, p); const day = shown(); shopMat.emissiveIntensity = 1.15; layer.update(1 / 60, p); return [day, shown()].join('|'); };
+  const free = redraw();
+  coll.propObstacles = boxes;
+  let asked = 0; const near = coll.nearbyProps; coll.nearbyProps = q => (asked++, near.call(coll, q));
+  const grid = redraw();
+  assert.ok(asked > 0 && grid !== free, 'the boxes hide some of it, and the grid is asked');
+  coll.nearbyProps = null;
+  assert.equal(redraw(), grid, 'the whole list hides exactly the same');
+  delete coll.nearbyProps; coll.propObstacles = null;
+  assert.equal(redraw(), free);
+  layer.dispose();
+}

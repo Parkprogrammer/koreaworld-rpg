@@ -28,6 +28,19 @@ export function startWhenReady(open, prepare, avatar, limit = 10000) {
   return city.finally(enter);
 }
 
+// Apply the link at first paint, even if dressing or loading a nearby model
+// times out. A later completion must not turn a camera the player has moved.
+export function faceArrival(st, pick, params, toXZ) {
+  const bearing = params.get('bearing');
+  if (!pick || !/^\d{1,3}$/.test(bearing) || +bearing >= 360 ||
+    pick.lat !== +params.get('lat') || pick.lon !== +params.get('lon')) return;
+  const [x, z] = toXZ(pick.lat, pick.lon);
+  if (!(Math.hypot(st.pos.x - x, st.pos.z - z) < 2)) return;
+  st.camYaw = -bearing * Math.PI / 180;
+  st.yaw = st.camYaw + Math.PI;
+  st.camPitch = Math.PI / 180;
+}
+
 // 첫 렌더가 GPU에서 늦게 끝나면 파란 대역만 찍힌 장면이 로딩창 뒤에 남는다.
 // 원래 대역만 가리고, 화면을 연 뒤에도 응답이 없을 때만 되살린다.
 export function hideStandIn(host, avatar) {
@@ -63,4 +76,57 @@ export function firstFrames(gl) {
       }
     },
   };
+}
+
+// WebGL metadata and pixel reads can synchronously drain several expensive
+// frames. When two submissions are still outstanding, give the older one
+// a chance to complete. Never wait inside GL or discard a requested frame.
+export function gpuLead(gl) {
+  let older, latest, deadline = 0, photo;
+  const supported = gl?.fenceSync && gl.clientWaitSync;
+  function reset(lost = false) {
+    if (!lost) {
+      if (older) gl.deleteSync(older);
+      if (latest) gl.deleteSync(latest);
+    }
+    older = latest = null;
+    deadline = 0;
+  }
+  function busy(sync) {
+    return gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED;
+  }
+  function later(resume) {
+    if (!supported || !older) return false;
+    const now = performance.now();
+    if (!deadline) deadline = now + 16;
+    if (now < deadline && busy(older)) {
+      setTimeout(resume, 2);
+      return true;
+    }
+    deadline = 0;
+    gl.deleteSync(older);
+    older = null;
+    return false;
+  }
+  function submitted() {
+    if (!supported) return;
+    older = latest;
+    latest = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  }
+  // The ID photo is serialized by the avatar. Take it before submitting
+  // more geometry. A timer also serves a stopped animation loop.
+  function portrait(take) {
+    if (!supported || !latest || photo) return take();
+    return new Promise((resolve, reject) => {
+      const run = () => {
+        if (photo !== run) return;
+        clearTimeout(timer);
+        photo = null;
+        try { resolve(take()); } catch (e) { reject(e); }
+      };
+      const timer = setTimeout(run, 300);
+      photo = run;
+    });
+  }
+  return { later, submitted, reset, portrait, beforeDraw() { photo?.(); } };
 }

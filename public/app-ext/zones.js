@@ -1,7 +1,7 @@
 // 번들 밖 모듈(public/app-ext, src/lazy-entry.js 가 URL로 불러 make(의존성)을 부름; node 테스트,스크립트는 src 의 같은 이름 파일이 같은 make 를 불러 같은 이름으로 내보냄)
 // 범용 근접 스트리밍 특화 구역 로더 & 서울 4대 캠퍼스 건축 컴파일러
 export default function make(__lib) {
-const { THREE, GLTFLoader, mergeGeometries, heightAt, sampleTri, assetUrl, bounds, nightUniform, disposeObject3D, warmObj, dropCpu, loadGlbGeometries, earcut } = __lib;
+const { THREE, GLTFLoader, mergeGeometries, heightAt, sampleTri, assetUrl, bounds, nightUniform, disposeObject3D, warmObj, loadGlbGeometries, earcut } = __lib;
 
 const { min: Mn, max: Mx, floor: Mf, round: Mr, ceil: Mc, sin: Ms, cos: Mcs, hypot: Mh, atan2: Ma, PI } = Math;
 const LOCAL_KZ = 111327.28, SOLID_U = 0.015, SOLID_V = 0.985;
@@ -99,7 +99,7 @@ function mkCol(withUV = true) {
       if (a) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), s));
     g.computeBoundingSphere();
     pos.length = nor.length = col.length = 0; if (uv) uv.length = 0; // 캠퍼스 빌드 함수의 클로저 문맥이 이 수집기를 계속 잡고 있어 JS 배열을 비운다
-    return dropCpu(g); // 정적 캠퍼스 메시, 아무도 다시 읽지 않아 업로드 뒤 CPU 사본을 버린다
+    return g;
   };
   return { tri, quad, box, toGeo };
 }
@@ -289,7 +289,6 @@ function placeZoneModel(node, toW, sampleY, sites) {
       const [x, z] = toW(0, 0), [x1, z1] = toW(1, 1);
       o.position.set(x, sites?.get(o.userData.campusSite) ?? base, z);
       o.scale.set(x1 - x, 1, z1 - z);
-      if (g.boundingSphere) dropCpu(g);
       m.customProgramCacheKey = () => 'campus-lights';
       m.onBeforeCompile = sh => {
         // UV에 구운 밝기와 색온도로 유리와 간판만 발광한다. 광원이나 별도 야간 메시가 없다.
@@ -365,8 +364,28 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
   let plateSpec = null;
   // model 이 있는 기념물은 구운 GLB 를 읽어 얹고(placeZoneModel), 없는 것만 여기서 상자로 조립한다. 먼저 해제되면 버린다.
   let dead = false;
+  async function campusModel(file) {
+    try { return await loadModel(file); }
+    catch (err) {
+      if (dead) return null;
+      if (err.status === 404 || err.response?.status === 404) throw err;
+      // A failed decoder import has a one second cooldown. Do not start a
+      // replacement request after the player has already left the campus.
+      await new Promise(done => setTimeout(done, 1100));
+      return dead ? null : loadModel(file);
+    }
+  }
   for (const m of doc.monuments || []) {
-    if (m.model) { loadModel?.(m.model).then(g => { const p = placeZoneModel(g.scene, toW, sampleY); if (dead) return p.dispose(); group.add(p.node); disp.push(p); }); continue; }
+    if (m.model) {
+      if (loadModel) campusModel(m.model).then(g => {
+        if (!g) return;
+        const p = placeZoneModel(g.scene, toW, sampleY);
+        if (dead) return p.dispose();
+        group.add(p.node);
+        disp.push(p);
+      }).catch(err => console.warn(m.model, err));
+      continue;
+    }
     const [wx, wz] = toW(m.x, m.z), pl = addMonument(detail?.gate === m.kind ? shells : bCol, m, wx, wz, sampleY(wx, wz, m.x, m.z), doc.colors);
     if (pl && !plateSpec) plateSpec = pl;
   }
@@ -380,7 +399,7 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
   }).then(g => {
     if (!g) return;
     if (dead) return g.dispose();
-    const mesh = new THREE.Mesh(dropCpu(g), assets.groundMat);
+    const mesh = new THREE.Mesh(g, assets.groundMat);
     mesh.receiveShadow = true;
     group.add(mesh); disp.push(g);
   });
@@ -417,7 +436,8 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
         fallback.visible = !model.visible; // zero-hitch 가 셰이더 컴파일 중 가리면 외곽선을 유지한다.
       } else if (near && !requested) {
         requested = true;
-        loadModel(detail.model).then(g => {
+        campusModel(detail.model).then(g => {
+          if (!g) return;
           const p = placeZoneModel(g.scene, toW, sampleY, sites);
           if (dead) return p.dispose();
           model = p.node; model.visible = false;
@@ -435,7 +455,7 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
     inst.instanceMatrix.needsUpdate = inst.receiveShadow = true; group.add(inst); disp.push(inst);
   }
   if (plateSpec) { const p = makeGatePlateMesh(plateSpec, doc.colors?.main || '#14386b'); plateParent.add(p.mesh); disp.push(p.geo, p.mat, p.tex); }
-  return { node: group, footprints, updateDetail, dispose: () => { dead = true; disp.forEach(d => d.dispose()); } };
+  return { node: group, footprints, updateDetail, groundAt: sampleY, dispose: () => { dead = true; disp.forEach(d => d.dispose()); } };
 }
 
 const sampleHmGrid = (hm, lx, lz) => {
@@ -502,6 +522,15 @@ function createZoneManager(scene, zones, onStatus, opts = {}) {
     syncTx(e);
     const built = buildProceduralCampus(e.docCache, worldOrigin, !!opts.addTrees, f => getGltf().then(L => L.loadAsync(assetUrl(f))));
     e.procBuilt = built; procRoot.add(built.node);
+    const wet = (e.docCache.areas || []).filter(a => a.t === 'fountain');
+    if (wet.length) import(new URL('./fountains.js', import.meta.url).href).then(F => {
+      if (e.procBuilt !== built) return;
+      built.jets = wet.map(({ p }) => {
+        const ring = p.map((v, i) => i % 2 ? e.tx.oz + v * e.tx.sz : e.tx.ox + v * e.tx.sx);
+        let y = 0; for (let i = 0; i < ring.length; i += 2) y += built.groundAt(ring[i], ring[i + 1], p[i], p[i + 1]) * 2 / ring.length;
+        return F.jetField(THREE, procRoot, F.areaJets(ring, y + AREA_PAL.fountain[3]), 130);
+      });
+    }).catch(() => {});
     if (opts.addTrees) {
       const by = {};
       for (const [lx, lz, h, kind] of e.docCache.trees || []) if (kind) { const x = e.tx.ox + lx * e.tx.sx, z = e.tx.oz + lz * e.tx.sz; (by[kind] ||= []).push([x, heightAt(x, z), z, h]); }
@@ -582,7 +611,7 @@ function createZoneManager(scene, zones, onStatus, opts = {}) {
   }
 
   const unloadZone = e => {
-    if (e.procBuilt) { procRoot.remove(e.procBuilt.node); e.procBuilt.dispose(); e.procBuilt = null; e.lit = null; litVersion++; e.treeFree?.forEach(f => f()); e.treeFree = null; }
+    if (e.procBuilt) { e.procBuilt.jets?.forEach(f => f.dispose()); procRoot.remove(e.procBuilt.node); e.procBuilt.dispose(); e.procBuilt = null; e.lit = null; litVersion++; e.treeFree?.forEach(f => f()); e.treeFree = null; }
     if (e.root.children.length) { disposeObject3D(e.root); e.root.clear(); }
     if (!e.cfg.b?.length) rmFp(e.cfg.id);
     rmFp(e.cfg.id + '#m');
@@ -649,6 +678,7 @@ function createZoneManager(scene, zones, onStatus, opts = {}) {
         if (!e.started && d2 < e.radius * e.radius) loadZone(e);
         else if ((e.active || e.started) && d2 > e.unloadRadius * e.unloadRadius) unloadZone(e);
         e.procBuilt?.updateDetail?.(pos, lastCut);
+        e.procBuilt?.jets?.forEach(f => f.show(pos));
       }
     },
     setTod: p => { if (sharedAssets && p) sharedAssets.bldgMat.emissiveIntensity = p.wallGlow ?? 0; },

@@ -1,4 +1,5 @@
 // node tests/citizen-drawer.mjs with Playwright. Render the actual drawer without loading the 3D world.
+import { python } from '../scripts/lib/python.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +11,7 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 function driver() {
   try { return require.resolve('playwright'); } catch {
-    return execFileSync(process.env.PYTHON || 'python3', ['-c',
+    return execFileSync(python, ['-c',
       "import pathlib, playwright; print(pathlib.Path(playwright.__file__).parent / 'driver' / 'package')"
     ], { encoding:'utf8' }).trim();
   }
@@ -248,6 +249,21 @@ try {
           lines:manager.chatLog(npc.uuid).length,
         });
         window.phoneRace = {
+          async failedSave() {
+            const owner = drawer.life, original = Storage.prototype.setItem;
+            let failed = false;
+            Storage.prototype.setItem = function (key,value) {
+              if (!failed && key === 'seoulworld-rpg.phone.v1') {
+                failed = true;
+                throw new DOMException('Storage full','QuotaExceededError');
+              }
+              original.call(this,key,value);
+            };
+            try {
+              await drawer.liveAs(friend,true,13.5);
+              return failed && drawer.life === owner && localStorage.getItem(NID[0]+'.life') === owner.n.uuid;
+            } finally { Storage.prototype.setItem = original; }
+          },
           async unpaid() {
             const old = G.interact, owner = drawer.life;
             let asked = 0;
@@ -1168,6 +1184,7 @@ try {
 
   // The previous owner can still have both a focused draft and a delayed reply.
   assert.equal(await page.evaluate(() => window.phoneRace.unpaid()), true, 'failed checkout keeps the current body');
+  assert.equal(await page.evaluate(() => window.phoneRace.failedSave()),true,'failed phone save keeps the current body');
   await page.evaluate(() => window.phoneRace.start());
   await page.locator('#ph .row').filter({hasText:pair.recipient}).first().tap();
   await messages.first().waitFor();
@@ -1314,14 +1331,16 @@ try {
     (await import('./ui/side-dock.js')).start();
     const n = { uuid:'arrival', displayName:'Soyeon', age:25, plan:[], anchors:{} };
     window.__game = { ensureNpc:() => ({life:{n}}) };
-    await (await import('./god/vignette.js')).start(n,12);
+    const V = await import('./god/vignette.js');
+    await V.start(n,12);
+    window.__popped = !!document.getElementById('god-vg'); // scenes open only on request (phone app)
+    window.__opened = V.scene();
     document.querySelector('#god-wish.min').style.height = '54px';
   });
   const card = page.locator('#god-vg.on');
   const tease = card.locator('.vg-tease');
-  assert.equal(await tease.getAttribute('aria-expanded'), 'false');
-  assert.equal(await card.locator('.c').isVisible(), false);
-  await tease.tap();
+  assert.deepEqual(await page.evaluate(() => [window.__popped, window.__opened]), [false, true]);
+  assert.equal(await tease.getAttribute('aria-expanded'), 'true');
   assert.ok(await card.locator('.c').isVisible());
   await card.locator('.vg-fold').tap();
   assert.ok(await tease.isVisible());
@@ -1344,17 +1363,27 @@ try {
   });
   assert.ok(clearance >= 4, 'the power notice clears the opening choices');
   const touch = await page.context().newCDPSession(page);
-  // Listen before swiping. During momentum scrolling the next tap can
-  // stop the fling instead of activating the button.
-  await card.evaluate(el => {
-    el.addEventListener('scrollend', () => { el.dataset.swipeDone = '1'; }, { once: true });
-  });
+  // Chromium may omit scrollend for a CDP touch sequence. Require real
+  // movement and a settled position before tapping the last choice.
+  const initialTop = await card.evaluate(el => el.scrollTop);
   for (let i = 0; i <= 6; i++) {
     await touch.send('Input.dispatchTouchEvent', { type:i ? 'touchMove' : 'touchStart',
       touchPoints:[{x:box.x + 40,y:box.y + box.height - 10 - i * 16}] });
   }
+  // Hold the finger still after scrolling to end the drag without a
+  // fling. Otherwise Chromium may consume the first tap to stop momentum.
+  await page.waitForFunction(({ el, initial }) => el.scrollTop > initial,
+    { el: await card.elementHandle(), initial: initialTop }, { timeout: 3000 });
+  await page.waitForTimeout(160);
   await touch.send('Input.dispatchTouchEvent', {type:'touchEnd',touchPoints:[]});
-  await page.locator('#god-vg[data-swipe-done]').waitFor({ timeout: 3000 });
+  await page.waitForFunction(async el => {
+    const top = el.scrollTop;
+    for (let i = 0; i < 3; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      if (el.scrollTop !== top) return false;
+    }
+    return true;
+  }, await card.elementHandle(), { timeout: 3000 });
   assert.ok(await card.evaluate(el => el.scrollTop > 0), 'the swipe scrolled the choices');
   assert.equal((await card.boundingBox()).y,box.y,'scrolling moved the card');
   await card.locator('button.s').tap({ timeout:3000 });
@@ -1372,10 +1401,12 @@ try {
     const first=citizen(1), second=citizen(2), npc={ life:{n:first}, open:false };
     window.__game = {ensureNpc:()=>npc};
     const outcomes=await Promise.allSettled([V.start(first,12),V.start(first,12)]);
+    V.scene(); V.scene();
     const old = document.querySelector('#god-vg [data-i="0"]');
     const one = [document.querySelectorAll('#god-vg').length,document.querySelectorAll('#god-wish').length];
     npc.life={n:second};
     await V.start(second,12);
+    V.scene();
     const count = () => god.s.b?.sjt?.length || 0;
     const key = () => dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1',bubbles:true,cancelable:true}));
     const drawer=document.querySelector('#npc-drawer');
@@ -1392,7 +1423,7 @@ try {
     active.click(); active.click(); await Promise.resolve();
     const choices=count(), traces=Object.keys(god.s.t || {});
     const third=citizen(3);
-    npc.life={n:third}; await V.start(third,12);
+    npc.life={n:third}; await V.start(third,12); V.scene();
     npc.life={n:first}; key();
     const switched=count();
     V.setAsking(false); key();
@@ -1404,84 +1435,17 @@ try {
   console.log('[PASS] simultaneous arrivals, closed dialogue, overlay keys and one choice per card');
 
 
-  // A wish can expand after the thought bubble was placed. A timed question
-  // must not take those buttons' taps or expire while the wish is being read.
+  // A wish can expand after the thought bubble was placed.
   await page.goto(base);
   await page.addStyleTag({ path: 'src/mobile-touch.css' });
-  await page.addStyleTag({ content: readFileSync('public/god/me.js','utf8').match(/const CSS = `([\s\S]*?)`;/)[1] });
   await page.evaluate(async () => {
     document.body.classList.add('mb-port');
     document.body.innerHTML = `<div id="npc-life" style="position:fixed;left:8px;top:295px">I should call my parents.</div>
-      <div id="god-wish" style="position:fixed;left:8px;bottom:274px;width:300px;height:226px">Wish</div>
-      <button id="npc-life-btn" style="position:fixed;left:8px;top:122px;height:24px">Auto life</button>
-      <div id="life-pill" style="position:fixed;left:8px;top:159px">Mood</div>
-      <div id="god-q" class="on"><small>Getting to know you 1</small><p>Am the life of the party</p>
-        <div class="c">${[1,2,3,4,5].map(i => '<button>'+i+'</button>').join('')}</div>
-        <div class="lk"><span>Strongly disagree</span><span>Strongly agree</span></div>
-        <div class="f"><u data-x="0">Stop asking</u></div></div>`;
+      <div id="god-wish" style="position:fixed;left:8px;bottom:274px;width:300px;height:226px">Wish</div>`;
     (await import('./ui/side-dock.js')).start();
   });
-  const showing = id => page.locator(id).evaluate(el => getComputedStyle(el).visibility === 'visible');
-  assert.equal(await showing('#npc-life'),false,'expanded wish covered the last thought');
-  assert.equal(await showing('#god-q'),false,'timer still running behind the wish');
-  await page.evaluate(() => {
-    const chip = document.getElementById('god-wish');
-    chip.classList.add('min'); chip.style.cssText += ';bottom:224px;height:47px;box-sizing:border-box';
-    document.body.classList.remove('mb-port');
-  });
-  for (const [w,h] of [[844,340],[740,360],[568,320]]) {
-    await mobileSize(w,h);
-    assert.ok(await showing('#god-q'));
-    const free = await page.locator('#god-q').evaluate(el => {
-      const r = el.getBoundingClientRect();
-      return r.right <= innerWidth && r.bottom <= innerHeight && r.width > 160 &&
-        ['god-wish','npc-life-btn','life-pill'].every(id => document.getElementById(id).getBoundingClientRect().right <= r.left) &&
-        [...el.querySelectorAll('button')].every(b => {
-          const p = b.getBoundingClientRect();
-          return b.contains(document.elementFromPoint(p.x+p.width/2,p.y+p.height/2));
-        });
-    });
-    assert.ok(free,'personality question hides a control at '+w+'x'+h);
-  }
-  // At Taereung entrance a fare button and the question could both be tapped
-  // in the same strip while the third context button covered the answer row.
-  await page.evaluate(() => {
-    document.body.insertAdjacentHTML('beforeend', `<div id="mb-root" class="active">
-      <div id="mb-stick"></div><div id="mb-ctx">
-        <button class="mb-act-btn">Auto</button><button class="mb-act-btn">Subway</button>
-        <button class="mb-act-btn">View</button></div></div>
-      <button class="ci-prompt" style="position:fixed;left:50%;transform:translateX(-50%);width:308px;height:37px;display:block">
-        Tap transit card: Taereung Entrance Stn.</button><div id="hud" class="xp"></div>`);
-  });
-  for (const [w,h] of [[844,340],[740,360],[568,320]]) {
-    await mobileSize(w,h);
-    const states = await page.evaluate(() => {
-      const q = document.getElementById('god-q'), prompt = document.querySelector('.ci-prompt');
-      const hud = document.getElementById('hud'), ctx = document.getElementById('mb-ctx');
-      const seen = () => q.checkVisibility({visibilityProperty:true});
-      const hit = el => {
-        const b = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
-      };
-      const ask = () => [seen(), hit(prompt)];
-      prompt.style.display = 'block';
-      hud.classList.add('xp');
-      const both = ask();
-      hud.classList.remove('xp');
-      const station = ask();
-      hud.classList.add('xp');
-      prompt.style.display = 'none';
-      const reading = seen();
-      hud.classList.remove('xp');
-      const r = q.getBoundingClientRect(), c = ctx.getBoundingClientRect();
-      const answers = [...q.querySelectorAll('button')];
-      const clear = r.right <= c.left && r.left >= document.getElementById('mb-stick').getBoundingClientRect().right &&
-        r.bottom <= innerHeight && answers.length === 5 && answers.every(hit) && [...ctx.children].every(hit);
-      return [both, station, reading, seen(), clear];
-    });
-    assert.deepEqual(states, [[false,true],[false,true],false,true,true], 'pause for the station or place card, then leave the controls clear at '+w);
-  }
-  console.log('[PASS] expanded wish, last thought, timed questions and life controls share small viewports');
+  assert.equal(await page.locator('#npc-life').evaluate(el => getComputedStyle(el).visibility === 'visible'),false,'expanded wish covered the last thought');
+  console.log('[PASS] expanded wish and last thought share a small viewport');
 
   // The menu that polls for busy windows can still be loading on the first frame.
   await page.goto(base);

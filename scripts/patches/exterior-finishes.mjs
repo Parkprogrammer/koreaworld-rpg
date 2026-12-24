@@ -3,6 +3,7 @@ import { scans } from './surface-scans.mjs';
 import { applyShopRooms } from './shop-rooms.mjs';
 import { applyStreetFacades } from './street-facades.mjs';
 import { applyShopSpill } from './shop-spill.mjs';
+import { applyFacadeOpenings } from './facade-openings.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 const path = new URL('../../public/data/streamer-shaders.json', import.meta.url);
 const shader = JSON.parse(readFileSync(path, 'utf8'));
@@ -43,6 +44,18 @@ if (!wall[0][1].includes('uniform highp sampler2DArray tR01Colour')) {
       .replace(/textureGrad\(tR01Gran[AN],wlU,/, 'surfaceRead(tR01'+layer+',vec3(wlU,1.),');
   }
 }
+// Surface detail 5000 marks solid painted wood (pavilion columns,
+// rails and beams). Keep lighting, rain and snow but skip the facade
+// classification that treats saturated red paint as a brick wall.
+if (!wall[1][1].includes('float wFinish=')) {
+  wall[1][1]=wall[1][1]
+    .replace('float wQb=', 'float wFinish=step(.5,abs(vR01D-5000.));float wQb=')
+    .replace('wFc=(1.-step(.45', 'wFc=wFinish*(1.-step(.45')
+    .replace('float wD=step(-.5', 'float wD=wFinish*step(-.5');
+}
+if (!wall[1][1].includes('wFc=wFinish*') || !wall[1][1].includes('wD=wFinish*'))
+  throw Error('Expected wall finish masks');
+
 section(wall[0], 'finishes', `
 ${scans}
 // Array layers have no gradient. Pass the original two-dimensional
@@ -67,7 +80,11 @@ vec2 exteriorCell(float id,vec2 uv,vec2 dx,vec2 dy){
 // Material choice is constant per facade. Ground height comes from surfaceDetail,
 // except for special tags which carry no reliable height above the building base.
 section(wall[1], 'masonry', `
-float stBase=max(0.,vR01D);
+float stBase=max(0.,vR01D),footBase=stBase;
+#ifdef USE_MAP
+// Columns of an open ground floor carry a fixed tag here and the height of the ground in uv.x.
+if(wfw.y<1e-4&&abs(vR01D-2.)<.01&&abs(vMapUv.x-.06)>1e-4&&abs(vR01W.y-vMapUv.x-3.)<4.)footBase=max(0.,vR01W.y-vMapUv.x);
+#endif
 vec2 stAxis=abs(rN.x)>abs(rN.z)?vec2(0.,1.):vec2(1.,0.);
 vec2 stFacade=vec2(dot(vR01L.xz,stAxis),vR01L.y);
 vec2 stFX=dFdx(stFacade),stFY=dFdy(stFacade);
@@ -80,11 +97,21 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
   if(rPl>.5)id=seed<.52?4.:5.;
   else if(wQb>.5)id=seed<.64?0.:1.;
   else if(wQt>.5)id=seed<.48?2.:3.;
-  else if(wA==0||wA==6)id=8.;
-  else if(wA==2||wA==5)id=seed<.32?8.:(seed<.62?4.:7.);
+  else if(poured>.5)id=6.;
+  else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>.9?8.:a>.4?4.:3.;}
+  else if(wKind>=0.)id=wKind>.7?8.:4.;
+  else if(wA==6)id=8.;
   else id=seed<.33?9.:(seed<.66?6.:3.);
   float k=id==0.?.53125:id==1.?.71875:id==3.?1.09375:id==4.?.84375:id==5.?1.25:(id==6.||id==7.?.25:1.);
   stMix=(1.-S(.012,.052,stFoot*max(1.,k)))*(1.-wWm)*(1.-wS)*(1.-wTrim);
+  // Further away the scan is gone, but the slab joints still draw a faint grid. Their share of a pixel sets how dark they are.
+  if(id==4.&&stMix<.99){
+    vec2 slab=stFacade*vec2(.875,1.75)+vec2(seed,.06),cut=min(fract(slab),1.-fract(slab))/vec2(.875,1.75);
+    vec2 px=max(vec2(length(vec2(stFX.x,stFY.x)),length(vec2(stFX.y,stFY.y))),vec2(.004));
+    vec2 line=(1.-S(px*.4,px,cut))*min(vec2(1.),.011/px);
+    float far=(1.-stMix)*(1.-S(.045,.065,stFoot))*(1.-wWm)*(1.-wTrim)*(1.-wS);
+    diffuseColor.rgb*=1.-far*(.7*max(line.x,line.y)-.14*(trH(mod(floor(slab),vec2(7168.,14336.))+1.3)-.5));
+  }
   if(stMix>.001){
     vec2 finish=exteriorCell(id,stFacade*k,stFX*k,stFY*k);
     float relief=finish.r-.502;
@@ -92,9 +119,9 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
     stRough=finish.g;
     vec3 body=diffuseColor.rgb;
     if(rPl>.5)body=mix(body,mix(vec3(.20,.195,.19),vColor.rgb*.60,.35),.80);
-    else if(wQb>.5)body=mix(body,vColor.rgb*vec3(.91,.79,.73),.84);
-    else if(wQt>.5)body=mix(body,vColor.rgb,.74);
-    vec3 finishColor=body*max(.38,1.+relief*(id<6.?2.75:1.85));
+    else if(wQb>.5)body=mix(body,wBk*vec3(.88,.82,.79),.84);
+    else if(wQt>.5)body=mix(body,wBk,.74);
+    vec3 finishColor=body*max(.38,1.+relief*(wQt>.5?1.:id<6.?2.75:1.85));
     if(id<2.)finishColor=mix(finishColor,vec3(.45,.414,.374),S(.17,.31,relief));
     // Pores, mineral flecks and vertical weathering follow the same
     // scanned coordinates, including the dominant-axis frame on side walls.
@@ -112,7 +139,7 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
       SurfaceSample finishScan=readScan(tile,stFacade*scale+phase,stFX*scale,stFY*scale);
       float influence=(1.-S(.018,.06,stFoot))*(wQt>.5?.28:1.);
       vec3 mineral=clamp(finishScan.tint*finishScan.tint,.24,2.45);
-      vec3 base=brick?mix(body,vec3(.31,.149,.092),.38):body;
+      vec3 base=brick?mix(body,vec3(.255,.142,.1),.5):body;
       if(brick){
         base=mix(base,vec3(.34,.295,.257),.55*S(1.32,2.45,mineral.b));
         mineral=clamp(mix(vec3(1.),mineral,.59),.56,1.46);
@@ -184,7 +211,7 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
     }
     diffuseColor.rgb=mix(diffuseColor.rgb,finishColor,stMix*(1.-.30*wSp));
   }
-  if(stBase<3.6){
+  if(stBase<3.6&&stMix>.001){
     vec2 q=vec2(stFacade.x*.25,stBase*.25);
     float patina=trH(vec2(mod(floor(q.x),2048.)*.703125,13.+stAxis.x*31.));
     float mark=10.+floor(patina*6.);
@@ -199,6 +226,37 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
     vec3 aged=mark==11.?mix(diffuseColor.rgb,vec3(.55,.53,.48),stain*.19):
       diffuseColor.rgb*(1.-stain*(mark==14.?vec3(.87):vec3(.49,.42,.53)));
     diffuseColor.rgb=mix(diffuseColor.rgb,aged*(1.-contact),stMix);
+  }
+  // Foot of the wall. footBase follows the ground along the wall, so nothing here climbs on a slope: all of it stays
+  // below 0.65 m, and window glass and trims are left out. Heights, shares and colours are estimated.
+  // Lanes are drawn 9 to 12 cm above the bare ground, so y counts from the lane surface.
+  float footMix=(1.-S(.03,.065,stFoot))*(1.-wWm)*(1.-wTrim);
+  if(footBase<.65&&footMix>.001){
+    float x=stFacade.x,y=footBase-.10,fine=trN(vec2(x*7.,seed*9.+3.)),damp=trN(vec2(x*.25,seed*5.+11.));
+    float grit=trN(vec2(x*31.,y*24.)),near=1.-S(.006,.02,stFoot),kind=footBase==stBase?trH(vec2(float(wCl.x)*1.7,9.)):0.;
+    vec3 c=diffuseColor.rgb;
+    // Two houses in three have a cement band trowelled over the joint, 5 to 20 cm high, its top edge by hand.
+    float lip=kind<.34?-1.:.05+.20*(kind-.34)+.022*(trN(vec2(x*1.5,seed*3.))-.5)+.012*(fine-.5);
+    float edge=.003+stFoot*.6,band=1.-S(lip-edge,lip+edge,y);
+    c*=1.-.40*step(0.,lip)*(1.-S(lip,lip+.018+stFoot,y))*(1.-band);
+    c=mix(c,vec3(.235,.228,.212)*(.78+.22*damp+.4*(grit-.5)*near),band*.92);
+    wallSlope.y+=.7*band*S(lip-.03-edge,lip,y);
+    // Street dirt thrown up by the rain: a ragged edge 15 to 50 cm high. It dulls dark stone and darkens light render.
+    float top=.13+.26*trN(vec2(x*1.125,seed*7.))+.12*fine;
+    float soil=S(0.,1.,1.-y/top)*(.86+.5*(grit-.5)*near);
+    c=mix(c,mix(c,vec3(.085,.077,.064),.5)*.72,clamp(soil,0.,.9));
+    float moss=S(.60,.78,damp)*(1.-S(.03,.14+.26*fine,y))*S(.25,.6,grit*.55+fine*.45);
+    c=mix(c,vec3(.074,.080,.043)*(.6+.8*grit),moss*.55);
+    // Where wall and ground meet little sky light arrives.
+    c*=1.-.5*(1.-S(0.,.17+stFoot,footBase));
+    // Dry weeds rooted in the joint, in short runs.
+    float tuft=S(.62,.78,trN(vec2(x*.875+3.,seed*13.)))*near;
+    if(tuft>.01&&footBase<.3)for(int k=0;k<2;k++){
+      float h=footBase,s=(x+h*h*(k==0?1.6:-2.1))*(k==0?34.:23.),n=mod(floor(s),1024.),g=trH(vec2(n,float(k)+7.));
+      float tall=tuft*(.06+.24*g*g),blade=1.-S(.55,1.,abs(fract(s)-.5)*2.+h/tall);
+      c=mix(c,mix(vec3(.10,.125,.045),vec3(.27,.225,.115),trH(vec2(n,float(k)+19.)))*(.35+2.5*h),blade);
+    }
+    diffuseColor.rgb=mix(diffuseColor.rgb,c,footMix);
   }
 }
 wQb*=1.-stMix;
@@ -232,30 +290,39 @@ if (!roadColor[1].includes('S(.50,.70,mac+rdPud)')) {
     'rdPud=max(S(.50,.70,mac+rdPud)*uWet,rdSl*.45);');
 }
 
-// Reuse the wear grid for occasional rectangular asphalt repairs in cells
-// without a decal. Work in anchor-relative metres so seams survive rebasing.
-const repairs = `else if(pick>.82){
-  vec2 local=(fract(cell)-.5)*8.+vec2(trH(seed+2.),trH(seed+5.))*2.-1.;
-  vec2 size=vec2(.42,.65)+vec2(trH(seed+7.),trH(seed+11.))*vec2(.74,1.46);
-  vec2 d=abs(local)-size;
-  float edge=max(d.x,d.y)+.08*(mac-.5)+.048*stGrain;
-  float aa=max(rdFw*.46,.012);
-  float seam=(1.-S(.008,.026+aa,abs(edge)))*min(1.,.026/aa);
-  stRepair=stNear*(1.-S(-aa,aa,edge));
-  stWear=stRepair*(.10+.12*mac)+stNear*.23*seam;
-}`;
-if (!roadColor[1].includes('stRepair=')) {
-  roadColor[1] = roadColor[1].replace('stOil=0.;', 'stOil=0.,stRepair=0.;')
-    .replace('vec3(.95,.97,1.03)', 'vec3(1.03,1.,.96)')
+if (!roadColor[1].includes('1.+stGrain*1.85')) {
+  roadColor[1] = roadColor[1].replace('vec3(.95,.97,1.03)', 'vec3(1.03,1.,.96)')
     .replaceAll('1.+stGrain*1.45', '1.+stGrain*1.85')
     .replace('rdWt*=1.-mhM;', 'rdWt*=1.-mhM;stRoad*=1.-mhM;');
 }
 
 const endGrid = roadColor[1].indexOf('\n}\n// Sidewalk ribbon');
+// Rectangular asphalt repairs were drawn here until December 2026. They read as pasted squares, so take them out.
 const startRepair = roadColor[1].indexOf('else if(pick>.82)');
 if (endGrid < 0 || startRepair > endGrid) throw Error('Unexpected road wear grid');
 roadColor[1] = roadColor[1].slice(0, startRepair < 0 ? endGrid : startRepair).trimEnd()
-  + '\n' + repairs + roadColor[1].slice(endGrid);
+  + roadColor[1].slice(endGrid);
+
+// The worker retains sidewalk collisions on authored timber and stone.
+// Ordinary ribbon UV.x is distance from the kerb in metre units. The
+// pavilion uses local metres offset by -16 (timber) or -32 (stone).
+const deck = `if(isWalk>.5&&vRdUv.x< -8.){
+  bool wood=vRdUv.x> -24.;
+  float grain=trN(vRdUv*vec2(1.4,31.));
+  float tone=wood ? .89+.22*grain : .94+.12*trN(vR01L.xz*11.);
+  diffuseColor.rgb=vColor.rgb*mix(1.,tone,1.-S(.014,.055,rdFw));
+  stPaved=0.;
+  rdRough=wood ? .71 : .85;
+  rdSn=(.75+.25*mac);
+}else `;
+const walk = 'if(isWalk>.5){\n  float cw=vRdUv.x,cl=vRdUv.y;';
+const anchor = 'float walkHeight=0.,walkSeal=0.;';
+const from = roadColor[1].indexOf(anchor), to = roadColor[1].indexOf(walk,from);
+if (from<0 || to<0) throw Error('Expected sidewalk material');
+const oldDeck=roadColor[1].slice(from+anchor.length,to).trim();
+if (oldDeck && !oldDeck.startsWith('if(isWalk>.5&&vRdUv.x< -8.)'))
+  throw Error('Unexpected section before the sidewalk material');
+roadColor[1]=roadColor[1].slice(0,from+anchor.length)+'\n'+deck+roadColor[1].slice(to);
 
 // Perturb around the actual road normal so hills and banking keep their slope.
 // Pixel footprint and material masks soften the aggregate on worn or wet roads.
@@ -291,7 +358,7 @@ stPbr=(texelRoughness.rgb-.502)*(stNear*stRoad);
 stPbr.xy=mix(stPbr.xy,roadScan.xy*1.65,.74*grainMix);
 #endif
 if(stRoad>.0){
-  float polish=stNear*(.04+.085*rdWt+.075*mac)+.095*stRepair;
+  float polish=stNear*(.04+.085*rdWt+.075*mac);
   rdRough=clamp(rdRough+.32*stPbr.b+roadScan.z-stRoad*(polish+.22*stOil),.56,1.);
 }
 float rdFilm=mix(.60,.26,rdPud);
@@ -332,5 +399,6 @@ if(wWm>.5&&uNight>.32&&wLod<.95){
   totalEmissiveRadiance*=1.+(lamp*(.25+.72*center)-.27*(1.-S(.21,.52,wFu.y)))*S(.32,.84,uNight)*(1.-wLod);
 }`);
 applyStreetFacades(shader, section);
+applyFacadeOpenings(shader.wall);
 applyShopSpill(shader);
 writeFileSync(path, JSON.stringify(shader));

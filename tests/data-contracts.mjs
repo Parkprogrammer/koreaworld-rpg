@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
-import { CHUNK_MAGIC, CHUNK_VERSION } from '../src/chunk-format.js';
+import { CHUNK_MAGIC, CHUNK_VERSION, chunkCoords, chunkKey } from '../src/chunk-format.js';
 import { setSeoulDistricts, setSeoulDistrictBoundaries } from '../src/districts.js';
 import { setHanRiverData } from '../src/hanriver.js';
 import { setNpcTemplates } from '../public/npc/core.js';
@@ -47,7 +47,9 @@ const buildConsumers = {
   'twin/validation.json': ['public/twin/twin.js', 'scripts/build-twin-validation.mjs'],
   'turn-bans.json': ['public/carjack/street-traffic.js'],
   'road-lanes.json': ['public/carjack/street-traffic.js', 'scripts/build-road-paint.mjs', 'scripts/match-osm-lanes.mjs'],
+  'seoul-emergency.json': ['public/carjack/carjack.js', 'scripts/bake-seoul-bases.mjs'], // hospitals of the player's own 119 jobs, and the names missing from the city's list
   'stop-signs.json': ['public/props-ext/stop-signs.js'],
+  'median-stops.json': ['public/props-ext/median-stops.js'],
   'height-bars.json': ['public/props-ext/height-bars.js'],
   'lift-gates.json': ['public/props-ext/lift-gates.js'],
   'parking-entrances.json': ['public/props-ext/parking-entrances.js'],
@@ -55,11 +57,11 @@ const buildConsumers = {
   'exit-signs.json': ['public/props-ext/exit-signs.js'],
   'speed-limits.json': ['public/carjack/street-traffic.js'],
   'bus-lane-roads.json': ['public/traffic-ext/autopilot.js'],
-  // 첫 시작 랜덤 시민 빙의 스폰 표 (index.html 부팅 스크립트가 받음, scripts/build-spawn-pool.mjs)
-  'npc/spawn-pool.json': ['index.html', 'public/npc/national-citizens.js'],
+  // 역 가까이에서 낮 일과가 있는 이름 있는 시민 (scripts/build-spawn-pool.mjs)
+  'npc/spawn-pool.json': ['public/npc/national-citizens.js', 'scripts/build-who-deck.mjs'],
   'npc/citizen-areas.json': ['public/npc/national-citizens.js'],
-  // 시작 화면 '누구에게 깃들까' 카드 (public/npc/who-pick.js, scripts/build-who-pick.mjs)
-  'npc/who-pick.json': ['public/npc/who-pick.js'],
+  // 그 시민들의 활동, 직업, 마음 모형 입력 (scripts/build-who-pick.mjs). 시작 화면 묶음 public/who에 들어간다
+  'npc/who-pick.json': ['scripts/build-who-deck.mjs'],
   'junction-gantries.json': ['public/structs/tunnels.js'],
   'npc/places.json': ['public/npc/npc-places.js'],
   // 산책, 운동을 가는 실제 공원 (scripts/bake-npc-parks.mjs)
@@ -79,6 +81,8 @@ const buildConsumers = {
   'god/vignettes.json': ['public/god/vignette.js'],
   // 깃든 사람의 오늘 소원 (번들 밖 public/god/wish.js)
   'god/wishes.json': ['public/god/wish.js'],
+  // 이어지는 이야기 (번들 밖 public/god/day.js)
+  'god/stories.json': ['public/god/day.js'],
   // 폰 피드: 시뮬레이션 세계의 창 (번들 밖 public/phone/feed.js)
   'phone-feed.json': ['public/phone/feed.js'],
   'npc/ko-personas-tables.json': ['public/npc/national-citizens.js', 'public/npc/npc-sim.js'],
@@ -108,8 +112,10 @@ const consumers = {
   'arch-shaders.json': ['src/arch-instancing.js'],
   'avatar-meta.json': ['public/avatar/avatar.js'],
   'building-archetypes.json': ['src/arch-instancing.js'],
-  'building-colors.json': ['src/worker-init-data.js'],
+  'building-colors.json': ['public/props-ext/sign-extras.js', 'src/worker-init-data.js'],
   'cheonggyecheon.json': ['public/npc/npc.js', 'src/seoul-boot.js'], // npc.js: far crowd lines on the stream walkways (stream-walks.js)
+  'seoul-metro-hours.json': ['public/npc/npc.js'], // npc.js loads it for regional-crowd stationHourF (Seoul exits by station and hour, OA-12252)
+  'seoul-bus-stop-hours.json': ['public/npc/npc.js'], // npc.js loads it for regional-crowd busStopF (Seoul shelter lines by stop and hour, OA-12913)
   'citizens/curves.json': ['public/npc/npc.js'],
   'tunnel-roads.json': ['src/lazy-entry.js'],
   'road-links.json': ['src/lazy-entry.js'],
@@ -120,10 +126,12 @@ const consumers = {
   'apt-dong-numbers.json': ['public/props-ext/sign-extras.js'],
   'stars-bsc5.json': ['src/environment.js'],
   'guide-sign-dests.json': ['src/props/guide-signs.js'],
+  'guide-masts.json': ['src/props/guide-signs.js'],
   'han-river.json': ['public/props-ext/sign-extras.js', 'src/seoul-boot.js'],
+  'hangang-lanes.json': ['public/hanriver/han-water.js'],
   'hangang-water.json': ['public/hanriver/han-water.js'],
   'hangang-pools.json': ['public/hanriver/han-water.js'],
-  'korea-atlas.json': ['src/korea-stream.js'],
+  'korea-atlas.json': ['public/app-ext/korea-stream.js'],
   'landmark-tree-clear.json': ['src/worker-init-data.js'],
   'landmarks-meta.json': ['src/landmarks/index.js'],
   'npc/seoul-citizens.json': ['public/npc/npc.js'],
@@ -145,25 +153,30 @@ const consumers = {
   'sign-brands.json': ['src/streamer.js'],
   'roof-records.json': ['src/walking.js'],
   'rooftop-props-meta.json': ['src/props/rooftop-props.js'],
+  'prop-levels.json': ['src/props/rooftop-props.js'],
   'seoul-community-props.json': ['src/props/rooftop-props.js'],
   'seoul-district-boundaries.json': ['src/seoul-boot.js'],
   'seoul-dongs.json': ['src/seoul-boot.js'],
   // 서울 소방서, 119안전센터 응급 출동(src/traffic/index.js, 번들 밖 public/carjack/carjack.js 도 읽음)
-  'seoul-emergency.json': ['src/traffic/index.js'],
+  'seoul-bases.json': ['src/traffic/index.js'], // public/traffic-ext/dispatch.js도 읽음
   'seoul-markets.json': ['public/news/news.js', 'public/npc/npc.js', 'src/props/rooftop-props.js'],
   'school-zones.json': ['src/streamer.js', 'src/traffic/index.js'],
   'market-gates-seoul.json': ['public/props-ext/market-gates-seoul.js'],
   'seoul-small-parks.json': ['public/props-ext/small-parks-seoul.js'],
+  'han-parks.json': ['public/props-ext/park-planting.js'],
   'seoul-park-boundaries.json': ['src/props/park-props.js'],
   'seoul-streams.json': ['src/props/rooftop-props.js'],
   'streamer-shaders.json': ['src/seoul-boot.js'],
   'subway-meta.json': ['src/subway.js'],
-  'subway-stations.json': ['src/main.js'], // rooftop-props 역 소품은 빌드 단계(scripts/bake-street-props.mjs)로
+  'subway-stations.json': ['src/main.js', 'src/map.js'], // rooftop-props 역 소품은 빌드 단계(scripts/bake-street-props.mjs)로
   'tower-names.json': ['public/props-ext/sign-extras.js'],
   'power-lines.json': ['public/props-ext/power-lines.js'],
   'port-freight.json': ['public/traffic-ext/freight.js'],
   'korea-highway.json': ['src/traffic/index.js'],
   'peninsula.json': ['src/map.js'],
+  'seoul-labels.json': ['src/map.js'],
+  'regional-names.json': ['src/regional-atlas.js'],
+  'regional/index.json': ['src/regional-atlas.js'],
   'lot-gates.json': ['src/traffic/index.js'],
   'bus-boards.json': ['public/props-ext/bus-boards.js'],
   // 서울 실제 버스 노선,배차,정류소 승하차와 지하철 시간표,역 승하차 (scripts/build-seoul-transit-real.mjs, 길거리 버스 번호는 public/carjack/street-traffic.js 도 읽음)
@@ -171,6 +184,9 @@ const consumers = {
   'seoul-subway-real.json': ['public/phone/phone.js'],
   'railways.json': ['public/props-ext/railways.js'],
   'korea-bus-stops.json': ['public/props-ext/korea-stops.js'],
+  'myeongdong-street.json': ['public/props-ext/myeongdong-street.js'],
+  'hongdae-street.json': ['public/props-ext/myeongdong-street.js'],
+  'sharosu-street.json': ['public/props-ext/myeongdong-street.js'],
   'traffic-meta.json': ['src/traffic/index.js'],
   // 길거리,빼앗은 순찰차 무늬 판과 교통 차 운전석 문 (scripts/bake-fleet-models.mjs)
   'traffic-parts.json': ['public/carjack/parts.js'],
@@ -181,7 +197,7 @@ const consumers = {
   'deck-ends.json': ['public/structs/road-structs.js'],
   'pier-veto.json': ['public/structs/road-structs.js'],
 };
-const sources = [...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/power-lines.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
+const sources = [...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/app-ext/korea-stream.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/park-planting.js', 'public/props-ext/power-lines.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/props-ext/myeongdong-street.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
   path, read(path).toString().replace(/^\s*\/\/.*$/gm, ''),
 ]);
 const urls = new Map();
@@ -190,7 +206,7 @@ for (const [, source] of sources) {
 }
 const observed = new Map();
 for (const [path, source] of sources) {
-  const calls = /\b(?:fetch|getJ|assetUrl|fetchWorkerJson)\s*\(\s*(?:(?:new\s+URL|assetUrl)\(\s*)?(?:['"`](?:\.\.\/)?data\/([^'"`]+\.json)['"`]|(\w+)\b)/g;
+  const calls = /\b(?:fetch|ask|getJ|assetUrl|fetchWorkerJson)\s*\(\s*(?:(?:new\s+URL|assetUrl)\(\s*)?(?:['"`](?:\.\.\/)?data\/([^'"`]+\.json)['"`]|(\w+)\b)/g;
   for (const [, direct, symbol] of source.matchAll(calls)) {
     const file = direct || urls.get(symbol);
     if (!file) continue;
@@ -199,8 +215,11 @@ for (const [path, source] of sources) {
   }
 }
 assert.deepEqual(Object.fromEntries([...observed].map(([key, paths]) => [key, [...paths].sort()])), consumers);
-const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length));
-assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
+// public/nature modules read data/nature/<module>.json through env.json (public/nature/index.js): every file has its module
+const natureJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => name.startsWith('nature/'));
+for (const name of natureJson) assert.ok(readFileSync(`public/${name.replace(/json$/, 'js')}`, 'utf8').includes(name), `${name} is read by its module`);
+const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => !natureJson.includes(name));
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'lane-arrows/index.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.
@@ -229,7 +248,126 @@ for(const [id,rev] of Object.entries(cityIndex)) {
   }
 }
 assert.ok(cityCount>0);
+const {index:arrowIndex}=json('lane-arrows/index.json');
+assert.deepEqual(files('public/data/lane-arrows', /\.bin$/).sort(),
+  Object.keys(arrowIndex).map(id=>'public/data/lane-arrows/'+id+'.bin').sort());
 assert.equal(cityCount,citySource.segments);
+const {ids:guidePacks,totals,survey}=json('hd-guides/index.json');
+assert.match(survey,/^[a-f0-9]{64}$/);
+const features={guides:0,bus:0,turns:0,bikes:0,medians:0,corridors:0,platforms:0,raised:0,outlines:0};
+const outlines=new Set();
+const inboard=new Set(),requiredPlatforms=new Set(),stations=new Map(),shortRuns=[];
+assert.deepEqual(files('public/data/hd-guides',/\.bin$/).sort(),
+  Object.keys(guidePacks).map(id=>'public/data/hd-guides/'+id+'.bin').sort());
+for(const [id,rev] of Object.entries(guidePacks)) {
+  assert.match(id,/^-?\d+_-?\d+$/);
+  const b=read('public/data/hd-guides/'+id+'.bin');
+  const [I,J]=id.split('_').map(Number);
+  let hasBikes=false,hasMedians=false,hasPlatforms=false,hasRaised=false,hasOutlines=false;
+  assert.equal(createHash('sha256').update(b).digest('hex').slice(0,10),rev);
+  const n=b.readUInt16LE(4);
+  assert.ok(n>0 && n<=1024);
+  let prev=-1,p=6+6*n;
+  for(let i=0;i<n;i++) {
+    const cell=b.readUInt16LE(6+6*i),end=i+1<n?b.readUInt32LE(14+6*i):b.length;
+    assert.ok(cell>prev && cell<1024 && end>p);
+    assert.equal(b.readUInt32LE(8+6*i),p);
+    prev=cell;
+    const key=q=>[25000*(I*32+(cell&31)-16)+b.readInt16LE(q),
+      25000*(J*32+(cell>>5)-16)+b.readInt16LE(q+2)].join('/');
+    while(p<end) {
+      const style=b[p++],count=b[p++];
+      assert.ok(style<=8 && count>=2 && p+4*count<=end);
+      if(style===8) {
+        hasOutlines=true;
+        const id=b.readUInt32LE(p+4);
+        assert.ok(count>=3 && count<=14 && !outlines.has(id));
+        outlines.add(id);
+        for(const j of [p,p+2])assert.ok(Math.abs(b.readInt16LE(j))<=12500);
+        for(let q=p+8;q<p+4*count;q+=4) {
+          assert.ok(Math.abs(b.readInt16LE(q))<=31416 && b.readInt16LE(q+2)>=100);
+        }
+        features.outlines++;
+      }
+      if(style===7) {
+        hasRaised=true;
+        assert.ok(count===3 || count===6,'one complete raised crossing');
+        let first;
+        for(let q=p;q<p+4*count;q+=12) {
+          const [x,z,u,v,w,h]=Array.from({length:6},(_,i)=>b.readInt16LE(q+2*i));
+          assert.ok(Math.abs(Math.hypot(u,v)-10000)<1,'unit approach axis');
+          assert.ok(w>=200 && w<=3200 && h>=75 && h<=460 && w>=1.12*h);
+          if(first) {
+            const [a,b,U,V,H]=first;
+            assert.ok(u===-U && v===-V,'shared raised crossing orientation');
+            const gap=Math.abs((x-a)*u+(z-b)*v)/5000-h-H;
+            assert.ok(gap>=2 && gap<=95,'distinct parallel bands');
+            assert.ok(Math.abs((x-a)*v-(z-b)*u)/5000<=224,'kerb offset');
+          } else {
+            assert.ok(Math.abs(x)<=12500 && Math.abs(z)<=12500,'first band in owner tile');
+            first=[x,z,u,v,h];
+          }
+          features.raised++;
+        }
+      }
+      if(style===3) {
+        hasBikes=true;
+        assert.equal(count,4);
+        const [x,z,X,Z,u,v,w,h]=Array.from({length:8},(_,i)=>b.readInt16LE(p+2*i));
+        assert.ok(Math.hypot(x-X,z-Z)<450,'adjoining bands within 9 m');
+        assert.ok(Math.abs(Math.hypot(u,v)-10000)<1,'unit axis');
+        assert.ok(w>=200 && w<=3200 && h>=44 && h<=190 && w+1>=2*h);
+      }
+      if(style===4 || style===6) {
+        hasMedians=true;
+        const gap=b[p],refs=b[p+1],packed=b.readUInt16LE(p+2),width=packed&511;
+        const header=style===6?2+refs:1;
+        assert.ok(packed<=32767,'six bits of footway clearance');
+        assert.ok(refs<=(style===6?2:0) && count-header>=2 && count-header<=96);
+        assert.ok((!gap || gap>=13 && gap<=195) && width>=220 && width<=472);
+        if(style===6) {
+          features.corridors++;
+          const bounds=[b.readUInt16LE(p+4),b.readUInt16LE(p+6)];
+          assert.ok(bounds.every(d=>d>=270 && d<=1050) && Math.max(...bounds)>=590);
+          for(let j=0;j<refs;j++)requiredPlatforms.add(key(p+8+4*j));
+        }
+        const first=p+4*header,last=p+4*count-4;
+        let length=0;
+        for(let q=first+4;q<=last;q+=4)length+=.02*Math.hypot(
+          b.readInt16LE(q)-b.readInt16LE(q-4),b.readInt16LE(q+2)-b.readInt16LE(q-2));
+        assert.ok(length>.5 && length<=100,'bounded bus median length '+length);
+        const ends=[key(first),key(last)];
+        for(const k of ends)stations.set(k,1+(stations.get(k)||0));
+        if(length<4)shortRuns.push(ends);
+      }
+      if(style===5) {
+        hasPlatforms=true;
+        inboard.add(key(p));
+        assert.ok(count>=18 && count<=222 && count%2===0);
+        let prev;
+        for(let q=p;q<p+4*count;q+=8) {
+          const [x,z,X,Z]=[0,2,4,6].map(k=>b.readInt16LE(q+k)*.02);
+          const w=Math.hypot(X-x,Z-z);
+          assert.ok(w>=.01 && w<=7);
+          if(prev) {
+            const [a,c,A,C]=prev;
+            assert.ok(Math.hypot(x-a,z-c)<5 && Math.hypot(X-A,Z-C)<5);
+            assert.ok((x-a)*(C-c)>(z-c)*(A-a) && (X-A)*(Z-z)>(Z-C)*(X-x),
+              'platform edges in the same order');
+          }
+          prev=[x,z,X,Z];
+        }
+      }
+      if(style<7)features[['guides','bus','turns','bikes','medians','platforms','medians'][style]]++;
+      p+=4*count;
+    }
+    assert.equal(p,end);
+  }
+  assert.equal(b.toString('ascii',0,4),hasOutlines?'HGP7':hasRaised?'HGP6':hasMedians?'HGP5':hasPlatforms?'HGP4':hasBikes?'HGP2':'HGP1');
+}
+for(const k of requiredPlatforms)assert.ok(inboard.has(k),'missing platform '+k);
+for(const ends of shortRuns)assert.ok(ends.some(k=>stations.get(k)>1),'detached taper '+ends);
+assert.deepEqual(features,totals);
 const paintIndex = json('paint/index.json');
 assert.deepEqual(files('public/data/paint', /\.bin$/).sort(), Object.keys(paintIndex).map(id=>'public/data/paint/'+id+'.bin').sort());
 for (const [id,rev] of Object.entries(paintIndex)) {
@@ -365,11 +503,7 @@ assert.ok(rows(racingMeta.tods, text) && rows(racingMeta.podCols, Number.isFinit
 const fleetMeta = json('fleet-meta.json');
 assert.equal(fleetMeta.version, 1);
 assert.ok(object(fleetMeta.markings) && rows(fleetMeta.markings.shield, p => Array.isArray(p) && (p.length === 2 || p.length === 6) && p.every(Number.isFinite)) && rows(fleetMeta.markings.texts, t => Array.isArray(t) && t.length >= 5 && text(t[0]) && text(t[1]) && text(t[2])));
-// 항공기: 8각 로프트 고리 [z, 반폭, 밑, 위, (띠색 3개)], 판 12칸, 다각기둥 8~9칸, 상자 7칸, 회전부 위치
-const airPart = p => object(p) && (p.body === undefined || rows(p.body, b => Array.isArray(b) && b.length >= 7)) && (p.cyls === undefined || rows(p.cyls, c => Array.isArray(c) && c.length >= 8)) && (p.panels === undefined || rows(p.panels, q => Array.isArray(q) && q.length === 12)) && (p.lofts === undefined || rows(p.lofts, ([h, rs]) => Number.isFinite(h) && rows(rs, r => Array.isArray(r) && r.length >= 4 && r.every(Number.isFinite))));
-const at3 = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
-assert.ok(airPart(fleetMeta.cessna) && airPart(fleetMeta.plane_4s) && airPart(fleetMeta.plane_4s.prop) && at3(fleetMeta.plane_4s.propAt));
-assert.ok(airPart(fleetMeta.heli) && airPart(fleetMeta.heli.main) && airPart(fleetMeta.heli.tail) && at3(fleetMeta.heli.mainAt) && at3(fleetMeta.heli.tailAt));
+// 낙하산 칸 색. 기체 형상은 scripts/lib/craft/aircraft-models.mjs (tests/aircraft-models.mjs)
 assert.ok(rows(fleetMeta.para, Number.isFinite));
 
 const landmarksMeta = json('landmarks-meta.json');
@@ -383,6 +517,7 @@ assert.ok(record(landmarksMeta.matCfg, c => Array.isArray(c) && c.length >= 4) &
 
 const rooftopMeta = json('rooftop-props-meta.json');
 assert.equal(rooftopMeta.version, 1);
+assert.ok(Object.values(json('prop-levels.json')).every(v => object(v) && Object.values(v).flat().every(n => Number.isInteger(n) && n > 0)));
 assert.ok(rows(rooftopMeta.files, text) && rows(rooftopMeta.fac, f => tuple(f, 5)) &&
   rows(rooftopMeta.swY, Number.isFinite) && rows(rooftopMeta.gr, g => tuple(g, 2)) &&
   rows(rooftopMeta.shade, s => tuple(s, 2)) && record(rooftopMeta.obstacles, list => rows(list, o => tuple(o, 5))) &&
@@ -542,6 +677,9 @@ try {
   });
   assert.ok(packed.bldgColors.length >= buildingColors.buildings.length);
   assert.ok(typeof packed.commSigns?.get === 'function' && packed.commSigns.size >= 5);
+  assert.equal([...packed.commSigns.values()].flat().length, community.signs.length);
+  for (const [key, signs] of packed.commSigns) for (const [x, z] of signs)
+    assert.equal(key, chunkKey(...chunkCoords(x, z)), 'the streamer can find each contributed sign');
   assert.equal(packed.treeClear.length, treeClear.circles.length);
   assert.ok(eqDeep(packed.tables, WORKER_TABLES), 'packed.tables matches WORKER_TABLES within 1e-12');
   assert.ok(packed.bldgColors.every(row => tuple(row, 14)));

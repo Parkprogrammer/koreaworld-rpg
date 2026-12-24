@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -995,18 +996,6 @@ const MBA_SITES = [
     scale: 1.00,
   },
   {
-    id: 'marina-yeosu-ungcheon',
-    variant: 'marina',
-    name: '여수 웅천 이순신마리나',
-    enName: 'Yeosu Ungcheon Yi Sun-sin Marina',
-    gu: '전남 여수시',
-    enGu: 'Yeosu, Jeonnam',
-    lat: 34.7484,
-    lon: 127.6693,
-    ry: 0.25,
-    scale: 1.02,
-  },
-  {
     id: 'marina-hwaseong-jeongok',
     variant: 'marina',
     name: '화성 전곡항 요트마리나',
@@ -1104,18 +1093,6 @@ const MBA_SITES = [
     ry: 0.05,
     scale: 1.04,
   },
-  {
-    id: 'bike-jeju-yongduam',
-    variant: 'bike',
-    name: '제주 용두암 자전거길 인증센터',
-    enName: 'Jeju Yongduam Bike Certification Center',
-    gu: '제주 제주시',
-    enGu: 'Jeju City, Jeju',
-    lat: 33.5162,
-    lon: 126.5120,
-    ry: -0.25,
-    scale: 1.00,
-  },
 
   // --- 8 Regional Airport Terminals ---
   {
@@ -1141,30 +1118,6 @@ const MBA_SITES = [
     lon: 128.6388,
     ry: 0.50,
     scale: 1.04,
-  },
-  {
-    id: 'airport-gwangju-terminal',
-    variant: 'airport',
-    name: '광주공항 여객터미널',
-    enName: 'Gwangju Airport Terminal',
-    gu: '광주 광산구',
-    enGu: 'Gwangsan-gu, Gwangju',
-    lat: 35.1400,
-    lon: 126.8107,
-    ry: -0.20,
-    scale: 1.00,
-  },
-  {
-    id: 'airport-yeosu-terminal',
-    variant: 'airport',
-    name: '여수공항 여객터미널',
-    enName: 'Yeosu Airport Terminal',
-    gu: '전남 여수시',
-    enGu: 'Yeosu, Jeonnam',
-    lat: 34.8400,
-    lon: 127.6140,
-    ry: 0.15,
-    scale: 0.98,
   },
   {
     id: 'airport-ulsan-terminal',
@@ -1520,7 +1473,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
 
   console.log('[gen-reusable-kr-marinas-bike-airports] Generated 3 reusable archetype GLBs:');
   console.table(archetypeCatalog.map(a => ({

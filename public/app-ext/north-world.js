@@ -1,12 +1,132 @@
 import { nearSpan } from './north-spans.js';
 // KP terrain, city index and scenery. Only the map and terrain horizon span both datasets.
 // The KR atlas, place lists, administrative identifiers and population pools stay unchanged.
+// Ground trams only. The order of the first eight fields comes from
+// railways.js. Reserve field 8 for the rail finish and 9 for the rise.
+// 0 distant, 1 exposed track, 2 embedded. The road can arrive after the
+// terrain. Re-evaluate only when the parent rebuilds this local track.
+export function tramGrade(row,px,pz,radius,collider){
+  for(const s of row){
+    const x=s[0],z=s[1];
+    s[8]=(x-px)**2+(z-pz)**2<radius*radius?1:0;
+    if(!s[8]||s[3]===1||!collider?.roadAt)continue;
+    const h=s[2]+.31, y=collider.roadAt(x,z,h+.45);
+    // Exclude viaducts. Leave a narrow exposed rail head above the
+    // estimated street level, including the raised pavement.
+    if(y>h+.055){
+      s[8]=2;
+      s[9]=Math.max(0,y-h+.04-.16);
+    }
+  }
+  // A point can be in the asphalt while its neighbour is on the kerb.
+  // Hold the higher clearance for one sample across either edge.
+  for(let i=0;i<row.length;i++){
+    const s=row[i];
+    if(!s[8]||s[3]===1)continue;
+    const lift=Math.max(row[i-1]?.[9]||0,s[9]||0,row[i+1]?.[9]||0);
+    s[2]+=lift;
+    if(lift>0)s[8]=2;
+  }
+}
+
 const M = 16000, T = 1000, C = 500, floor = Math.floor;
 const keyOf = (gx, gz) => gx + '_' + gz;
 const td = new TextDecoder();
 
 const walls=new URL('north-homes.js',import.meta.url).href;
 const shops=new URL('north-fronts.js',import.meta.url).href;
+// OSM shop=kiosk points facing the nearest walk or street. East and south
+// are game metres, angle is clockwise from the x axis. Finishes are estimates.
+export const kioskSites=[
+  {x:-105102.59,z:-161608.13,y:16.84,angle:60.22},
+  {x:-106581.37,z:-161629.29,y:11.81,angle:192.20,dry:true},
+  {x:-106730.53,z:-159905.81,y:12.39,angle:283.21},
+  {x:-110309.30,z:-162065.33,y:7.69,angle:137.86},
+  {x:-110301.57,z:-162071.87,y:7.58,angle:137.86,dry:true},
+  {x:-110956.43,z:-160503.62,y:12.36,angle:4.11,dry:true},
+  {x:-108183.57,z:-165474.21,y:17.63,angle:341.70},
+];
+// Pyongyang post boxes. Keep the first stand off the roadway and the
+// second outside the apartment fence. The Sinwon box fits between
+// windows. The museum box is based on the 2013 close-up.
+export const postBoxes=[
+  {x:-106685.318,z:-160218.888,y:13.278,angle:192.771,stand:true},
+  {x:-107214.342,z:-160203.392,y:12.965,angle:67.0323,stand:true},
+  {x:-109325.923,z:-162508.29,y:8.5,angle:226.7358},
+  {x:-109513.78,z:-159882.536,y:11.928,angle:-83.4,museum:true},
+];
+// OSM n3766185774, at w269143540 and w210350333. The rail page
+// rounds the intersection to decimetres. All heights are estimated
+// from the two kerbs and both approaches in the game, in metres.
+export const chimchon={x:-110689.2,z:-115550.4,y:7.21,angle:14};
+export function fitChimchon(samples,crossings,px,pz){
+  const {x,z,y,angle}=chimchon;
+  const reach=(px-x)**2+(pz-z)**2;
+  if(reach>1200**2)return;
+  // Only the surveyed intersection. Ignore a reordered or rebuilt
+  // page which no longer contains this sample.
+  const anchor=samples.findIndex(p=>Math.abs(p[0]-x)<.08&&Math.abs(p[1]-z)<.08&&p[3]===0);
+  if(anchor<0)return;
+  for(const q of samples){
+    const dx=q[0]-x,dz=q[1]-z,r2=dx*dx+dz*dz;
+    if(r2>95**2||q[3]!==0)continue;
+    // The track in this tile starts about 1.12 km away. Use the local
+    // approach for rail heads and sleepers, even on a long section.
+    if(reach<340**2)q[8]=r2<10.6**2?2:1;
+    if(r2>=46**2)continue;
+    // Match wheel height (+.47) to the rail on the crossing panels.
+    // Ease back into the ballast beyond the two footways.
+    const t=Math.min(1,(46-Math.sqrt(r2))/34);
+    const along=-.654*dx+.7565*dz;
+    q[2]+=(y-.0067*along-.47-q[2])*t*t*(3-2*t);
+  }
+  const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a),p=[];
+  // Mark the two incoming lanes separately so a driver already over
+  // the tracks can leave even when the alert starts mid-crossing.
+  for(const side of [-1,1])for(const offset of [1.4,3.9]){
+    const u=-side*11.1,v=side*offset;
+    p.push([x+u*c-v*s,y,z+u*s+v*c]);
+  }
+  // The train controller handles the warning, both traffic queues and
+  // the six second movement. The local display owns the two arms.
+  crossings.push({x,z,p,posts:[],chimchon:true,resumeApproach:true});
+}
+
+// The entrance map faces the path to the first gate at the Koryo Museum.
+export const museumPlan=[
+  {x:-35886.584,z:-47055.482,y:52.336,angle:108.9784},
+];
+// OSM advertising=poster_box, facing the adjacent walk. One Hwasong
+// location (11128504099) is inside the generated carriageway, so omit it.
+// The first four illustrations are for Pyongyang, the other four for Rajin.
+export const posterSites=[
+  {x:-105597.31,z:-168922.72,y:15.081,angle:166.62,art:0},
+  {x:-106613.32,z:-170387.26,y:20.800,angle:227.00,art:1},
+  {x:-106137.29,z:-169891.71,y:18.223,angle:226.09,art:2},
+  {x:-105585.29,z:-169308.67,y:16.413,angle:257.74,art:3},
+  {x:-105482.52,z:-168857.75,y:15.303,angle:77.66,art:1},
+  {x:-106414.40,z:-170187.17,y:19.800,angle:227.07,art:0},
+  {x:-105359.26,z:-168722.73,y:15.507,angle:165.89,art:2},
+  {x:293457.37,z:-519600.70,y:4.593,angle:354.71,art:5},
+  {x:293445.21,z:-519600.17,y:4.898,angle:354.71,art:7},
+  {x:293521.99,z:-519606.48,y:3.804,angle:354.81,art:4},
+  {x:293526.05,z:-519606.75,y:3.777,angle:354.81,art:6},
+  {x:293529.89,z:-519606.92,y:3.807,angle:354.81,art:5},
+];
+// Rajin bicycle parking. Slopes follow the packed ground along the
+// local X and Z axes. Keep the terrain and adjacent road unmodified.
+export const cycleLots=[
+  {x:294468.36,z:-519771.56,y:20.531,angle:204.766,dx:-.01196,dz:.03337,covered:true,clear:[[0,0,42.3,9.16]]},
+  {x:292117.22,z:-521687.22,y:17.486,angle:139.277,dx:-.00887,dz:-.0078,covered:false,clear:[[0,0,6,4.36]]},
+];
+// Generated from the final packed seats by scripts/north/park-seats.mjs.
+export const seatCells=new Set([
+  -15532357,-14549304,-14483786,-14352704,-14352703,-14287168,-14221644,
+  -14221635,-14221633,-14156101,-14090563,-14090562,-13959498,-13959497,
+  -13893962,-13893961,-13893959,-13500751,-13369679,-5111898,-4915290,
+  -4718687,15531092,38403056,38468592,
+]);
+
 // Exclude inferred KR layouts (including automatically filled forecourts).
 // A Seoul trip can keep using the same prop generators and their caches.
 const localProps = new Set(['apt-blocks','apt-grounds','apt-lots','apt-night','block-yards',
@@ -28,6 +148,30 @@ export function unpackDetail(planes) {
     for (let j=byte;j<vertices.length;j+=13) vertices[j]=value+=planes[i++];
   }
   return vertices;
+}
+
+// The streetcar archive uses the same delta planes as detail meshes,
+// following a plain model directory. Each request owns its decoded bytes.
+export function unpackCars(buffer) {
+  const offset=4+new DataView(buffer).getUint32(0,true);
+  const vertices=new Uint8Array(buffer,offset);
+  vertices.set(unpackDetail(vertices));
+  return buffer;
+}
+
+// Add the detailed pack to a normal one as a third level, `fine`, next to
+// near and far. Without it the renderers stay on the normal cars.
+export function withDetail(decode, fine) {
+  if(!fine)return decode;
+  return (T,cars)=>{
+    const base=decode(T,cars),close=decode(T,fine),own=new Set(),directory=new Map();
+    for(const [key,p] of base.directory){
+      const q=close.directory.get(key);
+      own.add(q.near);
+      directory.set(key,{...p,fine:q.near,fineMotion:q.motion});
+    }
+    return {directory,geo:entry=>(own.has(entry)?close:base).geo(entry)};
+  };
 }
 
 function cache(read, cap) {
@@ -221,6 +365,16 @@ function firstPasser(chains,E,rand) {
   return best;
 }
 
+// On promenades a far walker can change direction between sparse updates.
+// Spread the correction across the intervening frames and bound the
+// lateral catch-up on tight corners. Speeds are visual estimates in m/s.
+function strideGain(dt,frames,speed,dx,dz){
+  const k=Math.min(1,dt*frames*7)/frames;
+  const limit=Math.max(1.92,speed+.38)*dt;
+  const d2=dx*dx+dz*dz;
+  return k*k*d2>limit*limit?limit/Math.sqrt(d2):k;
+}
+
 // A few modelled approaches have no sidewalk graph. Anchor their footpaths
 // to the same local frame as the actual plaza, including its rotation.
 // The anonymous crowd uses arc lengths and links at matching endpoints.
@@ -238,7 +392,7 @@ function plazaNet(site) {
       if(i)u.push(l+=Math.hypot(x-line[i-2],z-line[i-1]));
     }
     const x=(p[0]+p.at(-2))/2,z=(p[1]+p.at(-1))/2;
-    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,groundDelay:.075,
+    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,strideGain,groundDelay:.075,
       _wr:width,_wl:width,n0:[],n1:[]};
     if(site.key==='station'||site.key==='square')ch.courtY=site.y;
     for(const e of [0,1]){
@@ -258,9 +412,64 @@ function plazaNet(site) {
 // The DEM cannot resolve individual terraces or temple courts. Apply the
 // documented absolute levels in order, on the same 10 m grid on both sides
 // of every seam. An optional slope follows the long approach to a bridge.
+// The positions are relative to the local metre grid named on the map.
+// Remove trees in the OSM runs without grading the soil or removing
+// lights, roadside props or trees elsewhere on the mountain.
+function runEdges(pistes){
+  const sections=new Map();
+  if(!pistes)return sections;
+  const {x,z,ways}=pistes;
+  for(const w of ways){
+    const r=w[2]+2;
+    for(let k=3;k+3<w.length;k+=2){
+      const a=w[k]+x,b=w[k+1]+z,u=w[k+2]+x,v=w[k+3]+z;
+      const dx=u-a,dz=v-b,den=dx*dx+dz*dz;
+      if(!den)continue;
+      const line={a,b,dx,dz,den,r2:r*r};
+      for(let i=floor((Math.min(a,u)-r)/T);i<=floor((Math.max(a,u)+r)/T);i++)
+        for(let j=floor((Math.min(b,v)-r)/T);j<=floor((Math.max(b,v)+r)/T);j++){
+          const key=keyOf(i,j);
+          if(!sections.has(key))sections.set(key,[]);
+          sections.get(key).push(line);
+        }
+    }
+  }
+  return sections;
+}
+function onRun(near,x,z){
+  for(const {a,b,dx,dz,den,r2} of near){
+    const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/den));
+    if((a+t*dx-x)**2+(b+t*dz-z)**2<=r2)return true;
+  }
+  return false;
+}
+
+// Inferred utility poles and hillside scrub do not belong on the tiled
+// station forecourt. Leave mapped furniture, survey filters, road grades
+// and trolley wires untouched. The traffic island is a separate grass way.
+function stationCourt({x,z,h,rot,tr}) {
+  const a=x+109432;
+  // The utility-pole generator (tr is the transformer flag) also
+  // proposes a cable right across the entrance and its colonnades.
+  if(tr!=null && Math.abs(a+102)<77){
+    const dx=x+109534.37,dz=z+159603.04;
+    const depth=.873*dx-.487*dz,along=.487*dx+.873*dz;
+    if(depth>10 && depth<38 && Math.abs(along)<81)return true;
+  }
+  if(a>49 || a< -56)return false;
+  const b=z+159565.58;
+  if(b>56 || b< -84)return false;
+  const r2=(a+41.33)**2+(b+67.66)**2;
+  // The inferred boulevard trees would intersect existing road lights
+  // around the island. Retain the lights and the adjacent street trees.
+  if(r2<12.77**2 || (r2<18**2 && h>0 && rot!=null))return true;
+  const u=.883*a-.469*b,v=.469*a+.883*b;
+  return u> -34 && u<24 && v> -54 && v<38;
+}
+
 // Rotated surfaces are feathered into the unmodified hillside.
 function siteGrades(sites) {
-  const cells=new Map();
+  const cells=new Map(),runs=runEdges(sites.find(p=>p.pistes)?.pistes);
   for(const p of sites)for(const [index,area] of [...(p.pads||[]),...(p.clear||[])].entries()){
     const [x,z,w,d,y,f=0,a=0,slope=0]=area;
     const ground=p.grassEstimated?.includes(index)?2:0;
@@ -308,20 +517,21 @@ function siteGrades(sites) {
   // A hedge or a lamp inferred for a through road must not stand inside
   // a pavilion, a flight of steps or a photo-documented open court.
   function clearTrees(built) {
-    if(!cells.has(keyOf(built.tx>>1,built.tz>>1)))return;
+    const id=keyOf(built.tx>>1,built.tz>>1),near=runs.get(id);
+    if(!cells.has(id)&&!near)return;
     for(const key of ['trees0Mats','trees1Mats']){
       const a=built[key];
       if(!a)continue;
       let end=0;
       for(let i=0;i<a.length;i+=16){
-        if(blocked(a[i+12],a[i+14],3.1))continue;
+        if(blocked(a[i+12],a[i+14],3.1)||near&&onRun(near,a[i+12],a[i+14]))continue;
         if(end!==i)a.copyWithin(end,i,i+16);
         end+=16;
       }
       if(end!==a.length)built[key]=end?a.subarray(0,end):null;
     }
   }
-  const filterProps=items=>items?.filter(p=>!blocked(p.x,p.z));
+  const filterProps=items=>items?.filter(p=>!blocked(p.x,p.z) && !stationCourt(p));
   return {grade,blocked,clearTrees,filterProps};
 }
 
@@ -360,6 +570,14 @@ function terrainReader(tile, bank, grade) {
     if (quay) for (let j=0,k=0;j<n;j++) for(let i=0;i<n;i++,k++)
       bank.grade(x0+10*i,z0+10*j,heights,cover,wet,k);
     grade(tx,tz,x0,z0,n,heights,cover,wet);
+    // The 10 m grass mask leaves four square corners beyond the kerb
+    // of way 411125629. The station model supplies the exact lawn edge.
+    if(tx===-110 && tz===-160){
+      for(const x of [-109480,-109470])for(const z of [-159640,-159630]){
+        const i=(z-z0)/10*n+(x-x0)/10;
+        if(cover[i]===2)cover[i]=0;
+      }
+    }
     return { heights, cover, lake: anyWet || quay ? inland(x0, z0, n, heights, cover, wet) : null };
   };
 }
@@ -424,9 +642,116 @@ export function restoreFigure(bytes){
   }else if(id===0x4b505732)row(8,u16(4),u16(6)*3); // KPW2, wedding portrait
   else if(id===0x4b505432)row(12+u16(10)*4,u16(4),u16(6)); // KPT2, signal
   else if(id===0x4b504632)row(16+u16(12)*4,u16(4),u16(6)); // KPF2, anglers
+  else if(id===0x4b504832)row(36+u16(10)*4,u16(4),u16(6)); // KPH2, station forecourt
   else throw Error('Unknown northern figure layout');
   d.setUint8(3,49);
   return bytes;
+}
+
+// A fixed offline sky controls lights and reflections. Station clocks,
+// passenger service and the daily schedule keep the simulation hour.
+export function lightHour(preset=globalThis.__game?.env?.pinnedTod){
+  switch(preset){
+    case 'night':return 22;
+    case 'sunset':return 18.25;
+    case 'morning':return 8;
+    case 'noon':return 12;
+  }
+}
+
+export const districtName = p => p.pack ? 'KP '+p.pack : p.city || '평양';
+
+// The browser shares live materials per provider. The offline cooker
+// asks the same selector for the source file and the panel variant.
+export function districtPaint(){
+  const shared={};
+  // Packs with the same drawn finishes can share diffuse and night maps.
+  // Keep packs using a paired panel separate, regardless of arrival order.
+  const palettes={
+    culture:{file:'north-culture.js',plain:{},panel:{}},
+    regional:{file:'north-regional.js',plain:{},panel:{}},
+    sights:{file:'north-sights.js',plain:{},panel:{}},
+    landscape:{file:'north-landscape.js',plain:{},panel:{}},
+    cooperative:{file:'north-cooperative.js',plain:{},panel:{}},
+    village:{file:'north-village.js',plain:{},panel:{}},
+    sportvillage:{file:'north-sport-village.js',plain:{},panel:{}},
+    chongchuneast:{file:'north-chongchun-east.js',plain:{},panel:{}},
+    ophthalmic:{file:'north-ophthalmic.js',plain:{},panel:{}},
+    maternity:{file:'north-maternity.js',plain:{},panel:{}},
+    chongchuncourts:{file:'north-chongchun-courts.js',plain:{},panel:{}},
+    sosanstadium:{file:'north-sosan-stadium.js',plain:{},panel:{}},
+    hamhungquarter:{file:'north-hamhung-quarter.js',plain:{},panel:{}},
+    goldLane:{file:'north-gold-lane.js',plain:{},panel:{}},
+    riverIce:{file:'north-river-ice.js',plain:{},panel:{}},
+    generalHospital:{file:'north-general-hospital.js',plain:{},panel:{}},
+    hyesanStation:{file:'north-hyesan-station.js',plain:{},panel:{}},
+    ryanggangRiver:{file:'north-ryanggang-river.js',plain:{},panel:{}},
+    hyesanSquare:{file:'north-hyesan-square.js',plain:{},panel:{}},
+    songdowonShore:{file:'north-songdowon-shore.js',plain:{},panel:{}},
+    songdowonAquarium:{file:'north-songdowon-aquarium.js',plain:{},panel:{}},
+    songdowonField:{file:'north-songdowon-field.js',plain:{},panel:{}},
+    songdowonHall:{file:'north-songdowon-hall.js',plain:{},panel:{}},
+    rungnaPark:{file:'north-rungna-park.js',plain:{},panel:{}},
+    rungnaWater:{file:'north-rungna-water.js',plain:{},panel:{}},
+    daesongStore:{file:'north-daesong-store.js',plain:{},panel:{}},
+    yokjonStore:{file:'north-yokjon-store.js',plain:{},panel:{}},
+    hwasongHomes:{file:'north-hwasong-homes.js',plain:{},panel:{}},
+    hwasonggak:{file:'north-hwasonggak.js',plain:{},panel:{}},
+    rajinSquare:{file:'north-rajin-square.js',plain:{},panel:{}},
+    chongchun:{file:'north-chongchun.js',plain:{},panel:{}},
+    farmhomes:{file:'north-farmhomes.js',plain:{},panel:{}},
+    changjon:{file:'north-changjon.js',plain:{},panel:{}},
+    aviation:{file:'north-aviation.js',plain:{},panel:{}},
+    frontier:{file:'north-frontier.js',plain:{},panel:{}},
+    outings:{file:'north-outings.js',plain:{},panel:{}},
+    grounds:{file:'north-grounds.js',plain:{},panel:{}},
+    relics:{file:'north-relics.js',plain:{},panel:{}},
+    places:{file:'north-places.js',plain:{},panel:{}},
+    monuments:{file:'north-monuments.js',plain:{},panel:{}},
+    masikryong:{file:'north-masikryong.js',plain:{},panel:{}},
+    masikSki:{file:'north-masik-ski.js',plain:{},panel:{}},
+    sinuijuSquare:{file:'north-sinuiju-square.js',plain:{},panel:{}},
+    courts:{file:'north-courts.js',plain:{},panel:{}},
+    eastbank:{file:'north-fountains.js',plain:{},panel:{}},
+    pothong:{file:'north-pothong.js',plain:{},panel:{}},
+    treasures:{file:'north-treasures.js',plain:{},panel:{}},
+    antiquities:{file:'north-antiquities.js',plain:{},panel:{}},
+    tongsin:{file:'north-tongsin.js',plain:{},panel:{}},
+    legacy:{file:'north-legacy.js',plain:{},panel:{}},
+    legacyEast:{file:'north-legacyEast.js',plain:{},panel:{}},
+    keepsakes:{file:'north-keepsakes.js',plain:{},panel:{}},
+    hillShrines:{file:'north-hillShrines.js',plain:{},panel:{}},
+    river:{file:'north-river.js',plain:{},panel:{}},
+    foyers:{file:'north-foyers.js',plain:{},panel:{}},
+    courtyards:{file:'north-courtyards.js',plain:{},panel:{}},
+    gorges:{file:'north-gorges.js',plain:{},panel:{}},
+    bays:{file:'north-bays.js',plain:{},panel:{}},
+    traditions:{file:'north-traditions.js',plain:{},panel:{}},
+    streets:{file:'north-streets.js',plain:{},panel:{}},
+    moran:{file:'north-moran.js',plain:{},panel:{}},
+    archives:{file:'north-archives.js',plain:{},panel:{}},
+    towns:{file:'north-towns.js',plain:{},panel:{}},
+    stonework:{file:'north-stonework.js',plain:{},panel:{}},
+    carvings:{file:'north-carvings.js',plain:{},panel:{}},
+    civic:{file:'north-civic.js',plain:{},panel:{}},
+    avenues:{file:'north-avenues.js',plain:{},panel:{}},
+    valleys:{file:'north-valleys.js',plain:{},panel:{}},
+    traces:{file:'north-traces.js',plain:{},panel:{}},
+    crafts:{file:'north-crafts.js',plain:{},panel:{}},
+    galleries:{file:'north-galleries.js',plain:{},panel:{}},
+    headlands:{file:'north-headlands.js',plain:{},panel:{}},
+    riverside:{file:'north-riverside.js',plain:{},panel:{}},
+  };
+  return d=>{
+    const palette=palettes[d.sites[0]?.finish];
+    const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
+    const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||s.key==='tokwonAcademy'||s.key==='hungnamRail'||
+      s.key==='hamhungRail'||s.key==='rajinRail'||
+      s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall'||s.key==='tongsin');
+    const finish=d.pack ? palette?.file||'heritage.js'
+      : d.sites.some(p=>p.key==='walkway')?'north-wonsan.js':null;
+    return {panel,station:station?.name.slice(0,-1),finish,shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared)};
+  };
 }
 
 export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadStops, loadHeritage, land, ...overview }) {
@@ -440,6 +765,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   const file = async (name,cancel) => {
     const r = await get(name,cancel);
     return inflate(r.body || new Blob([await r.arrayBuffer()]).stream());
+  };
+  // Medium graphics and above also load the detailed models of the same cars.
+  const detail = (name,cancel) => {
+    const g=globalThis.__game,q=g?.env?.quality;
+    return q&&q!=='low'&&!g.mobile?.lowSpecActive?file(name+'-detail',cancel):null;
   };
   const [meta, surf] = await Promise.all([file('atlas').then(b => JSON.parse(td.decode(b))), file('surface').then(surface)]);
   const kinds = ['t', 'r', 'rw', 'm'], cells = new Map();
@@ -475,7 +805,17 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
   const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon), near:p.key==='rungrado'?1400:p.near||870 }));
   const bank = land.embankment(sites.find(p=>p.key==='square'),sites.find(p=>p.key==='juche'));
-  const {grade,blocked,clearTrees,filterProps}=siteGrades(sites);
+  // The coarse water mask reaches onto the west approach of Hamhung
+  // bridge w170477817. Support the four mapped lanes up to the abutment.
+  // The estimated bank grade follows the dry road at either end.
+  const hamhungBank={x:46929.45,z:-259534.61,angle:-35.55,
+    pads:[[-32.7,0,47,31,9.96,12,0,0.009]]};
+  // Keep the other abutment and the sharp change of crossfall on the
+  // Seomun approach on the same interpolated surface for both axles.
+  const seomunBank={x:47861.4,z:-260048,angle:-28.58,pads:[[0,0,48,32,10.37,15,0,.044]]};
+  const eastBend={x:48800,z:-260620,angle:-48,pads:[[0,0,10,16,11.56,15]]};
+  const kiosks=kioskSites.map(p=>({...p,clear:[[0,.19,4.28,3.28]]}));
+  const {grade,blocked,clearTrees,filterProps}=siteGrades([...sites,hamhungBank,seomunBank,eastBend,...kiosks,...cycleLots]);
   // Index only explicitly authored platforms and treads. The same four
   // points drive both floor contact and collision, even after rotation.
   const treads = new Map();
@@ -484,13 +824,33 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // the far corner of the Songdowon island landing.
   const edge=.023;
   const cell=(x,z)=>floor(x/16)*65536+floor(z/16);
-  function registerTread(b,owner) {
+  // A curved drive has trapezoidal sections. Evaluate its two rendered
+  // triangles using the same diagonal, even at the inside of a bend.
+  function rampFloor({pts,top},rise){
+    const [x,z,a,b,u,v,c,d]=pts;
+    function half(x,z,a,b,c,d,h,change){
+      const ax=a-x,az=b-z,bx=c-x,bz=d-z,det=ax*bz-bx*az;
+      if(Math.abs(det)<.0001)throw Error('Degenerate ramp');
+      return (px,pz)=>{
+        const dx=px-x,dz=pz-z,s=(dx*bz-bx*dz)/det,t=(ax*dz-az*dx)/det;
+        if(s>=-.00001 && t>=-.00001 && s+t<=1.00001)return h+t*change;
+      };
+    }
+    const left=half(x,z,a,b,c,d,top-Math.max(0,rise),rise);
+    const right=half(u,v,c,d,a,b,top+Math.min(0,rise),-rise);
+    return (px,pz)=>left(px,pz)??right(px,pz);
+  }
+  function registerTread(b,owner,rise) {
     const [x,z,a,c,,,d,e] = b.pts;
     const w=Math.hypot(a-x,c-z),h=Math.hypot(d-x,e-z);
     // Derive both axes from the long edge. Quantizing the short edge of a
     // narrow 300 m deck to centimetres would displace its far end.
     const ux=w>=h?(a-x)/w:(e-z)/h, uz=w>=h?(c-z)/w:(x-d)/h;
     const t={owner,x,z,ux,uz,vx:-uz,vz:ux,w,h,top:b.top};
+    if(rise!=null)t.floor=rampFloor(b,rise);
+    indexTread(b,t);
+  }
+  function indexTread(b,t){
     for(let i=floor((b.x0-edge)/16);i<=floor((b.x1+edge)/16);i++)
       for(let j=floor((b.z0-edge)/16);j<=floor((b.z1+edge)/16);j++) {
         const k=i*65536+j;
@@ -511,6 +871,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(!list)return;
     let height;
     for(const t of list) {
+      if(t.floor){
+        const h=t.floor(x,z);
+        if(h!=null && !(height>=h))height=h;
+        continue;
+      }
       const u=(x-t.x)*t.ux+(z-t.z)*t.uz, v=(x-t.x)*t.vx+(z-t.z)*t.vz;
       if(u>=-edge && v>=-edge && u<=t.w+edge && v<=t.h+edge && !(height>=t.top)) height=t.top;
     }
@@ -547,6 +912,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     yanggakdo: [38.99716148,125.75111878,13.726,-0.311], theatre: [39.00974116,125.75042362,187.203,-0.127],
     tv: [39.04802,125.757786,20.9,-.34],
     science: [38.98868918, 125.71424885, 267.103, -0.246], atom: [38.988822, 125.71101623, 5.272, -0.284],
+    chimchon: [38.608068713,125.723330355,134.22,-0.062],
     unha: [38.991605757,125.726913222,46.5,-0.334], island:[38.99195279,125.74522766,257.682,-0.137],
     ryomyong: [39.05913456,125.76137367,311.766,-0.3284], park: [39.04405713,125.75575394,92.467,-0.189],
     river: [39.01903403,125.7561247,103.162,-0.102],
@@ -574,18 +940,22 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const k = name==='백두산' ? 'janggunPeak' : city ? city
       : name === '대동강' || p?.key === 'ship' ? 'river'
       : name === '려명거리' || p?.key.startsWith('ryomyong') ? 'ryomyong'
-      : name === '미래과학자거리' ? 'unha' : p?.key;
+      : name === '미래과학자거리' ? 'unha'
+      : name === '침촌리 철길건널목' ? 'chimchon' : p?.key;
     const entry = p?.view || approaches[k] || sites.find(s=>s.key===k)?.view;
     if (!entry) return;
     const [lat,lon,heading,pitch] = entry;
     return [...toXZ(lat,lon), -heading*Math.PI/180, pitch];
   }
   const districts = new Map();
-  const districtName = p => p.pack ? 'KP '+p.pack : p.city || '평양';
   for (const p of sites) {
     const name = districtName(p);
     if (!districts.has(name)) districts.set(name, { name, pack:p.pack, sites: [], detail:new Map() });
-    districts.get(name).sites.push(p);
+    const district=districts.get(name);
+    district.sites.push(p);
+    // Bring in a replacement before the former 500 m skyline tile
+    // would become visible. Detail still has its own short range.
+    if(p.horizon)district.reach=Math.max(district.reach||0,p.horizon+250);
   }
   // Keep the low-detail model and its walkable surfaces available during
   // every transition. An early turn back usually reuses the same vertices.
@@ -593,7 +963,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     for(const job of d.detail.values())job.controller?.abort();
     d.detail.clear();
   }
-  function approach(d,x,z,work) {
+  function approach(d,x,z,details) {
     for(const p of d.sites) {
       // Older atlases have interleaved vertices. A new index name also
       // lets an older tab keep drawing the district silhouette safely.
@@ -618,7 +988,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           if(!signal.aborted)console.warn(e);
         });
       }
-      if(!job.data)work.push(job.task);
+      if(!job.data)details?.push(job.task);
     }
   }
   let river, panel;
@@ -656,51 +1026,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       reach=Math.max(reach,line[j]**2+line[j+1]**2);
     return {p,district:districts.get(districtName(p)),range2:(Math.sqrt(reach)+225)**2};
   });
-  const shared={};
-  // Packs with the same drawn finishes can share diffuse and night maps.
-  // Keep packs using a paired panel separate, regardless of arrival order.
-  const palettes={
-    culture:{file:'north-culture.js',plain:{},panel:{}},
-    regional:{file:'north-regional.js',plain:{},panel:{}},
-    sights:{file:'north-sights.js',plain:{},panel:{}},
-    landscape:{file:'north-landscape.js',plain:{},panel:{}},
-    frontier:{file:'north-frontier.js',plain:{},panel:{}},
-    outings:{file:'north-outings.js',plain:{},panel:{}},
-    grounds:{file:'north-grounds.js',plain:{},panel:{}},
-    relics:{file:'north-relics.js',plain:{},panel:{}},
-    places:{file:'north-places.js',plain:{},panel:{}},
-    monuments:{file:'north-monuments.js',plain:{},panel:{}},
-    courts:{file:'north-courts.js',plain:{},panel:{}},
-    eastbank:{file:'north-fountains.js',plain:{},panel:{}},
-    pothong:{file:'north-pothong.js',plain:{},panel:{}},
-    treasures:{file:'north-treasures.js',plain:{},panel:{}},
-    antiquities:{file:'north-antiquities.js',plain:{},panel:{}},
-    tongsin:{file:'north-tongsin.js',plain:{},panel:{}},
-    legacy:{file:'north-legacy.js',plain:{},panel:{}},
-    legacyEast:{file:'north-legacyEast.js',plain:{},panel:{}},
-    keepsakes:{file:'north-keepsakes.js',plain:{},panel:{}},
-    hillShrines:{file:'north-hillShrines.js',plain:{},panel:{}},
-    river:{file:'north-river.js',plain:{},panel:{}},
-    foyers:{file:'north-foyers.js',plain:{},panel:{}},
-    courtyards:{file:'north-courtyards.js',plain:{},panel:{}},
-    gorges:{file:'north-gorges.js',plain:{},panel:{}},
-    bays:{file:'north-bays.js',plain:{},panel:{}},
-    traditions:{file:'north-traditions.js',plain:{},panel:{}},
-    streets:{file:'north-streets.js',plain:{},panel:{}},
-    moran:{file:'north-moran.js',plain:{},panel:{}},
-    archives:{file:'north-archives.js',plain:{},panel:{}},
-    towns:{file:'north-towns.js',plain:{},panel:{}},
-    stonework:{file:'north-stonework.js',plain:{},panel:{}},
-    carvings:{file:'north-carvings.js',plain:{},panel:{}},
-    civic:{file:'north-civic.js',plain:{},panel:{}},
-    avenues:{file:'north-avenues.js',plain:{},panel:{}},
-    valleys:{file:'north-valleys.js',plain:{},panel:{}},
-    traces:{file:'north-traces.js',plain:{},panel:{}},
-    crafts:{file:'north-crafts.js',plain:{},panel:{}},
-    galleries:{file:'north-galleries.js',plain:{},panel:{}},
-    headlands:{file:'north-headlands.js',plain:{},panel:{}},
-    riverside:{file:'north-riverside.js',plain:{},panel:{}},
-  };
+  const paintFor=districtPaint();
   let lastX=Infinity,lastZ=Infinity;
   const capitalAt=(x,z)=>meta.provinces[surf.codeAt(x,z)]==='평양시';
   const stopCells=new Set(meta.stopCells);
@@ -710,6 +1036,145 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(cells.has(cell+i*65536+j))return true;
     return false;
   }
+  // Only loaded KP tiles with greenhouse film carry cover positions.
+  // A flight past an empty field needs no material or draw call.
+  let film,filmJob,nearby,scanAt=0,retryFilm=0,scanX=Infinity,scanZ=Infinity;
+  function clearFilm(){
+    nearby=null;
+    film?.dispose();
+    film=null;
+  }
+  function covers({x,y,z},collider) {
+    if (!scene || !loadHeritage || !collider?.byChunk || signal.aborted) return;
+    const now=performance.now();
+    if ((x-scanX)**2+(z-scanZ)**2<12**2 && now<scanAt) return;
+    scanX=x; scanZ=z; scanAt=now+575;
+    if (!surf.codeAt(x,z)) return clearFilm();
+    const game=globalThis.__game, low=game?.mobile?.lowSpecActive;
+    const radius=low ? 66 : 116, limit=low ? 12 : 36;
+    const a=floor(x/C), b=floor(z/C), rows=[];
+    for (let i=a-1;i<=a+1;i++) for (let j=b-1;j<=b+1;j++) {
+      const list=collider.byChunk.get(i+','+j);
+      if (!list?.covers) continue;
+      for (const cover of list.covers) {
+        const row=list[cover.index];
+        const d=Math.max(row.x0-x,0,x-row.x1)**2+Math.max(row.z0-z,0,z-row.z1)**2+Math.max(0,(y??0)-row.top)**2;
+        if (d<radius*radius) rows.push({row,cover,d});
+      }
+    }
+    if (!rows.length) return clearFilm();
+    if (rows.length>limit) rows.sort((l,r)=>l.d-r.d).length=limit;
+    nearby={rows,radius};
+    if (film) return film.show(nearby);
+    if (filmJob || !game?.THREE || now<retryFilm) return;
+    filmJob=loadHeritage('north-film.js').then(({bindings})=>{
+      if (!nearby || signal.aborted) return;
+      film=bindings(game.THREE,scene);
+      film.show(nearby);
+    }).catch(e=>{
+      retryFilm=performance.now()+12000;
+      if (!signal.aborted) console.warn('KP greenhouse film',e);
+    }).finally(()=>{filmJob=null;});
+  }
+
+  // The three station parks span 360 m along the railway. Keep their
+  // trunks in the walking collider until the farthest one is out of reach.
+  let square,squareJob;
+  function releaseSquare(){
+    squareJob?.abort();
+    squareJob=null;
+    if(square)releaseTreads(square);
+    square?.dispose();
+    square=null;
+  }
+  function stationGardens(x,z,collider){
+    if(!loadHeritage || signal.aborted)return;
+    const d2=(x+109432)**2+(z+159570)**2;
+    if(d2>420**2)return releaseSquare();
+    if(square || d2>335**2)return;
+    if(squareJob)return squareJob.task;
+    const job=squareJob=new AbortController();
+    job.task=Promise.all([loadHeritage('north-gardens.js'),file('station-gardens',job.signal)])
+      .then(async ([m,buf])=>{
+        if(job.signal.aborted || job!==squareJob)return;
+        const park=await m.createScenery({T:globalThis.__game.THREE,scene,collider,
+          data:JSON.parse(td.decode(buf)),signal:job.signal});
+        if(job.signal.aborted || job!==squareJob)return park?.dispose();
+        square=park;
+        indexTread(square.surface,{owner:square,floor:square.surface.floor});
+      }).catch(error=>{
+        if(!job.signal.aborted)console.warn('KP station gardens',error);
+      }).finally(()=>{if(job===squareJob)squareJob=null;});
+    return job.task;
+  }
+
+  const terrain=terrainReader(terrainField,bank,grade);
+  // Reuse the normal 90 m scenery refresh,
+  // including after a teleport that overtakes the first module request.
+  function streetDisplays(points,name,range=270) {
+    let view,job,art,displayed=[];
+    function release(){
+      if(view?.surface)releaseTreads(view);
+      view?.dispose();
+      view=null;
+      displayed=[];
+    }
+    function refresh(x,z,collider){
+      if(!loadHeritage || signal.aborted)return;
+      const next=points.filter(p=>(p.x-x)**2+(p.z-z)**2<(displayed.includes(p)?range+78:range)**2);
+      if(next.length===displayed.length && next.every((p,i)=>p===displayed[i]))return;
+      release();
+      if(!next.length)return;
+      if(!art){
+        return job ||= loadHeritage(name).then(m=>{
+          art=m;
+          return refresh(lastX,lastZ,collider);
+        }).catch(error=>{
+          if(!signal.aborted)console.warn(name,error);
+        }).finally(()=>{job=null;});
+      }
+      view=art.createScenery({T:globalThis.__game.THREE,scene,collider,sites:next,terrain});
+      displayed=next;
+      if(view.surface)indexTread(view.surface,{owner:view,floor:view.surface.floor});
+      if(view.ready)return view.ready.catch(error=>{
+        if(displayed===next)release();
+        if(!signal.aborted)console.warn(name,error);
+      });
+    }
+    return {refresh,release,get current(){return view;}};
+  }
+  const fields=streetDisplays([chimchon],'north-furrows.js',306);
+  const gates=streetDisplays([chimchon],'north-chimchon.js',355);
+  const guide=streetDisplays(museumPlan,'north-koryo-map.js',194);
+  const mail=streetDisplays(postBoxes,'north-postboxes.js',172);
+  const stalls=streetDisplays(kiosks,'north-kiosks.js');
+  const posters=streetDisplays(posterSites,'north-posters.js');
+  const parking=streetDisplays(cycleLots,'north-cycle-parking.js');
+
+  let seating,seatJob;
+  function releaseSeats(){
+    seatJob?.abort();
+    seatJob=null;
+    seating?.dispose();
+    seating=null;
+  }
+  function parkSeats(x,z,collider){
+    if(!loadHeritage || signal.aborted)return;
+    if(!inRange(seatCells,x,z))return releaseSeats();
+    if(seating)return seating.rebuild(x,z);
+    if(seatJob)return seatJob.task;
+    const job=seatJob=new AbortController();
+    job.task=Promise.all([loadHeritage('north-seats.js'),file('park-seats',job.signal)])
+      .then(([m,buf])=>{
+        if(job.signal.aborted || job!==seatJob)return;
+        seating=m.createScenery({T:globalThis.__game.THREE,scene,collider,rows:JSON.parse(td.decode(buf))});
+        seating.rebuild(lastX,lastZ);
+      }).catch(error=>{
+        if(!job.signal.aborted)console.warn('KP benches',error);
+      }).finally(()=>{if(job===seatJob)seatJob=null;});
+    return job.task;
+  }
+
   function roadside(x,z,collider) {
     if(shelters)return shelters.rebuild(x,z);
     if(!loadStops || !stopCells.size)return;
@@ -736,7 +1201,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   const cycleCells=new Set(meta.cycleCells);
   // These vignettes use independent requests. Traversing the rest of the
   // city should never allocate their meshes or keep an old collider alive.
-  function streetFigure(key,offset,moduleName,fileName,make,open,close,dry,sharedFile){
+  function streetFigure(key,offset,moduleName,fileName,make,open,close,dry,sharedFile,enter=95,leave=126){
     const site=sites.find(p=>p.key===key);
     if(!site || !scene || !loadHeritage)return;
     const [x,z,spot]=offset(site);
@@ -751,20 +1216,21 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     function watch(pos,light,collider){
       if(signal.aborted)return;
       const d2=(pos.x-x)**2+(pos.z-z)**2;
-      if(d2>126**2){
+      if(d2>leave**2){
         if(actor||pending)clear();
         return;
       }
-      if(actor)return actor.update(pos,light);
+      if(actor?.update)return actor.update(pos,light);
       const game=globalThis.__game,h=light??game?.clockH?.()??12,wx=game?.weather?.mode;
       if(h<open||h>=close||wx==='storm'||(dry&&(wx==='rain'||wx==='snow'))){
-        if(pending)clear();
+        if(pending||actor)clear();
         return;
       }
-      if(pending || sharedFile?.loading || !game?.THREE || d2>95**2 || Date.now()<retryAt)return;
+      if(actor||pending || sharedFile?.loading || !game?.THREE || d2>enter**2 || Date.now()<retryAt)return;
       const job=pending=new AbortController();
       if(sharedFile)sharedFile.loading=job;
-      Promise.all([loadHeritage(moduleName),sharedFile?.bytes??file(fileName,job.signal).then(restoreFigure)])
+      const data=sharedFile?.bytes??(fileName&&file(fileName,job.signal).then(restoreFigure));
+      Promise.all([loadHeritage(moduleName),data])
         .then(([module,bytes])=>{
           if(job!==pending || signal.aborted)return;
           actor=module[make]({T:game.THREE,scene,site,collider,bytes,x,z,spot});
@@ -779,12 +1245,35 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           if(pending===job)pending=null;
         });
     }
-    return {watch,clear};
+    return {watch,clear,get frame(){return actor?.frame;}};
   }
+  const plaza=streetFigure('pohangPlaza',p=>[p.x,p.z],
+    'north-plaza.js',null,'plazaCyclists',6.5,19,true);
+  // Ice under cover, open pavement in the next block. Load each set of
+  // visitors only while its own course is near and open.
+  const skating=districts.get('KP river-ice');
+  const gliders=streetFigure('outdoorRink',p=>[p.x,p.z],
+    'north-skaters.js',null,'skaters',10,18,false,null,75,93);
+  const rollers=streetFigure('skatePark',p=>[p.x,p.z],
+    'north-skaters.js',null,'skaters',8,20,true,null,106,125);
   const fair=streetFigure('electronicsHall',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x+15*c-43.5*s,p.z+15*s+43.5*c];
   },'north-fair.js','fair-stall','exhibition',9,17.5,true);
+  // The photographed parasol stands back from the doors. Anchor its
+  // estimated position to the same junction as the curved flats.
+  const florist=streetFigure('hamhungCorner',p=>[p.x-57.226,p.z-49.072],
+    'north-fair.js','seomun-flowers','flowers',8,18,true,null,72,89);
+  const coach=streetFigure('hamhungRail',p=>{
+    const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    return [p.x-1.65*c-26.2*s,p.z-1.65*s+26.2*c];
+  },'north-forecourt.js','hamhung-pair','forecourt',7,18.5,true);
+  // A short radius keeps the station forecourt and the city approach
+  // independent of these figures. Only the two raised decks can host them.
+  const passengers=streetFigure('station',p=>{
+    const a=p.angle*Math.PI/180;
+    return [p.x-56*Math.cos(a),p.z-56*Math.sin(a),footing];
+  },'north-waiting.js','stop-passengers','platformGroup',6,20.5,false,null,46,65);
   const garden=streetFigure('mansuFountainPark',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x-40.521346*c-26.476198*s,p.z-40.521346*s+26.476198*c];
@@ -822,25 +1311,38 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   }
   // The bridge and its overhead road service can be visited before the
   // railway renderer has seen a tram. Keep the two loaders independent.
-  let bus,rideJob;
-  const corridor=meta.trolleyCells||[];
+  // One visible road fleet at a time. Keep the 125 m index cheap when
+  // neither route is close, including on a direct trip between cities.
+  let bus,rideJob,currentRoute;
+  function corridor(file,cells=[]){
+    const xs=cells.map(([i])=>(i+.5)*125),zs=cells.map(([,j])=>(j+.5)*125);
+    const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+    return {file,near(x,z,r){
+      if(x<x0-r||x>x1+r||z<z0-r||z>z1+r)return false;
+      for(let i=0;i<xs.length;i++)if((xs[i]-x)**2+(zs[i]-z)**2<r*r)return true;
+      return false;
+    }};
+  }
+  const routes=[corridor('trolley',meta.trolleyCells),
+    corridor('hamhung-trolley',meta.hamhungTrolleyCells)];
   function electric(x,z){
-    if(!loadHeritage || !corridor.length)return;
-    const reach=bus?925:702;
-    if(!corridor.some(([i,j])=>((i+.5)*125-x)**2+((j+.5)*125-z)**2<reach**2)){
+    if(!loadHeritage)return;
+    const next=routes.find(r=>r.near(x,z,bus&&r===currentRoute?925:702));
+    if(next!==currentRoute){
       rideJob?.controller.abort();
       rideJob=null;
       bus?.dispose();bus=null;
-      return;
+      currentRoute=next;
     }
+    if(!next)return;
     if(bus)return bus.rebuild(x,z);
     if(rideJob)return rideJob.task;
     const job=rideJob={controller:new AbortController()};
     const fetchRide=name=>file(name,job.controller.signal);
     job.task=Promise.all([loadScenery(),loadHeritage('north-trolley.js'),
-      fetchRide('trolley'),fetchRide('trolley-cars')]).then(([models,rides,data,cars])=>{
+      fetchRide(next.file),fetchRide(next.file+'-cars'),detail(next.file+'-cars',job.controller.signal)]).then(([models,rides,data,cars,fine])=>{
       if(signal.aborted || rideJob!==job)return;
-      bus=rides.trolleybus({T:globalThis.__game.THREE,scene,decode:models.decoder,
+      bus=rides.trolleybus({T:globalThis.__game.THREE,scene,decode:withDetail(models.decoder,fine),
         data:JSON.parse(td.decode(data)),cars});
       bus.rebuild(lastX,lastZ);
     }).catch(error=>{
@@ -848,29 +1350,40 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     }).finally(()=>{if(rideJob===job)rideJob=null;});
     return job.task;
   }
-  // A fixed offline sky controls lights and reflections. Station clocks,
-  // passenger service and the daily schedule keep the simulation hour.
-  function lightHour(){
-    switch(globalThis.__game?.env?.pinnedTod){
-      case 'night':return 22;
-      case 'sunset':return 18.25;
-      case 'morning':return 8;
-      case 'noon':return 12;
-    }
-  }
   const fleet={frame(now,pos){
     const light=lightHour();
     vehicles?.frame(now,pos,light);
     bus?.frame(now,pos,light);
     cycles?.frame(now,pos,light);
+    plaza?.frame?.(now,pos,light);
+    gliders?.frame?.(now,pos);
+    rollers?.frame?.(now,pos);
   }};
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
   // collider rings and walkable platforms together after leaving the area.
-  function primeCity(x, z, collider) {
+  function primeCity(x, z, collider, landing=false) {
     if (!scene || signal.aborted) return;
     lastX=x;lastZ=z;
-    const work=[];
+    const work=[],details=landing?[]:null;
+    const gardens=stationGardens(x,z,collider);
+    if(gardens)work.push(gardens);
+    const plots=fields.refresh(x,z,collider);
+    if(plots)work.push(plots);
+    const level=gates.refresh(x,z,collider);
+    if(level)work.push(level);
+    const plan=guide.refresh(x,z,collider);
+    if(plan)work.push(plan);
+    const letters=mail.refresh(x,z,collider);
+    if(letters)work.push(letters);
+    const lane=stalls.refresh(x,z,collider);
+    if(lane)work.push(lane);
+    const prints=posters.refresh(x,z,collider);
+    if(prints)work.push(prints);
+    const racks=parking.refresh(x,z,collider);
+    if(racks)work.push(racks);
+    const rest=parkSeats(x,z,collider);
+    if(rest)work.push(rest);
     const waiting=roadside(x,z,collider);
     if(waiting)work.push(waiting);
     cycleways(x,z,collider);
@@ -878,7 +1391,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(ride)work.push(ride);
     for (const d of districts.values()) {
       const capital=d.name==='평양';
-      const reach=capital?15000:d.pack?(d.sites.some(p=>p.h>=35)?3100:1850):6500;
+      const reach=d.reach||(capital?15000:d.pack?(d.sites.some(p=>p.h>=35)?3100:1850):6500);
       const limit=(reach+(d.task?900:0))**2;
       if (!d.sites.some(p=>(p.x-x)**2+(p.z-z)**2<limit)) {
         if(d.city) {
@@ -890,24 +1403,18 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         d.task=null;
         continue;
       }
-      approach(d,x,z,work);
+      approach(d,x,z,details);
       if (d.task){work.push(d.task);continue;}
-      const palette=palettes[d.sites[0]?.finish];
-      const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
-      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||s.key==='tokwonAcademy'||s.key==='hungnamRail'||
-        s.key==='hamhungRail'||s.key==='rajinRail'||
-        s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall'||s.key==='tongsin');
-      const finish=d.pack ? palette?.file||'heritage.js'
-        : d.sites.some(p=>p.key==='walkway')?'north-wonsan.js':null;
+      const {panel,station,finish,shared}=paintFor(d);
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
         panel && stationArt(), finish && loadHeritage?.(finish)]).then(([m,buf,models,art,paint])=>{
         if (signal.aborted || d.task!==task)return;
         d.city=m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
-          art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
-          shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage, animate:paint?.animateRides, fountains:paint?.createFountains,
-          postWind:paint?.postWind,
+          art, registerTread:(b,rise)=>registerTread(b,d,rise), station,
+          shared, ink:paint?.paintHeritage, animate:paint?.animateRides, fountains:paint?.createFountains,
+          postWind:paint?.postWind, scenery:paint?.createScenery,
         });
       }).catch(e=>{
         if(d.task===task) {
@@ -919,7 +1426,33 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       });
       work.push(d.task=task);
     }
+    if(details?.length){
+      // Wait briefly for the near meshes while the district is loading.
+      // Its base includes collision and stairs. Late art swaps in on update
+      // and leaving the area still cancels the original requests.
+      let timer;
+      const grace=new Promise(done=>{timer=setTimeout(done,800);});
+      work.push(Promise.race([Promise.all(details),grace]).finally(()=>clearTimeout(timer)));
+    }
     return Promise.all(work);
+  }
+  // Preserve provenance through the common track mesh. The traffic
+  // controller activates the newest rebuild only after these files load.
+  let regional, preparingRail;
+  function railTraffic(sections) {
+    if(!scene || !loadHeritage || !sections?.length || signal.aborted)return;
+    preparingRail ||= Promise.all([loadScenery(),loadHeritage('north-trains.js'),file('rail-lines'),file('rail-cars'),detail('rail-cars')])
+      .then(([models,routes,data,cars,fine])=>{
+        if(signal.aborted)return;
+        regional=routes.railFleet({T:globalThis.__game.THREE,scene,decode:withDetail(models.decoder,fine&&unpackCars(fine)),
+          service:JSON.parse(td.decode(data)),cars:unpackCars(cars)});
+        return regional;
+      }).catch(error=>{
+        preparingRail=null;
+        if(!signal.aborted)console.warn('KP rail',error);
+      });
+    return preparingRail.then(fleet=>fleet && !signal.aborted
+      ? (join,x,z)=>fleet.rebuild(sections,join,x,z) : null);
   }
   // Do not load vehicle meshes in a city until the railway renderer
   // publishes an actual surface tram track. Keep the last request if the
@@ -930,11 +1463,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(vehicles) return vehicles.rebuild(tracks,x,z);
     if(!tracks.length){pending=null;return;}
     pending=[tracks,x,z];
-    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('cars')])
-      .then(([models,rides,data,cars])=>{
+    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('tram-cars'),detail('tram-cars')])
+      .then(([models,rides,data,cars,fine])=>{
         if(signal.aborted)return;
-        vehicles=rides.streetcars({ T:globalThis.__game.THREE,scene,decode:models.decoder,
-          lines:JSON.parse(td.decode(data)),cars });
+        vehicles=rides.streetcars({ T:globalThis.__game.THREE,scene,decode:withDetail(models.decoder,fine&&unpackCars(fine)),
+          lines:JSON.parse(td.decode(data)),cars:unpackCars(cars) });
         if(pending)vehicles.rebuild(...pending);
         pending=null;
       }).catch(error=>{
@@ -951,7 +1484,15 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
+      regional?.dispose();
+      plaza?.clear();
+      gliders?.clear();
+      rollers?.clear();
       fair?.clear();
+      clearFilm();
+      florist?.clear();
+      coach?.clear();
+      passengers?.clear();
       garden?.clear();
       corner?.clear();
       for(const person of anglers)person?.clear();
@@ -961,7 +1502,14 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       rideJob?.controller.abort();
       bus?.dispose();bus=null;
       stopJob?.controller.abort();
+      releaseSquare();
       shelters?.dispose();
+      fields.release();
+      gates.release();
+      guide.release();
+      mail.release();
+      stalls.release();posters.release();parking.release();
+      releaseSeats();
       for (const d of districts.values()) {
         d.city?.dispose();
         releaseDetail(d);
@@ -979,8 +1527,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           nets.push(court.net ||= plazaNet(p));
       }
     },
+    tramGrade,
     tramTracks,
-    get vehicles() { return bus||cycles?fleet:vehicles; },
+    get vehicles() { return bus||cycles||plaza?.frame||gliders?.frame||rollers?.frame?fleet:vehicles; },
+    ...(!scene && {registerTread,releaseTreads}),
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
     async warm(x,z) {
       // Stage the destination page before leaving the previous position.
@@ -989,7 +1539,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       await Promise.all([terrainField(k),vectors('m_'+k),vectors('r_'+k)]);
     },
     prime(x,z,collider) {
-      return Promise.all([relief?.update(x,z),primeCity(x,z,collider)]);
+      return Promise.all([relief?.update(x,z),primeCity(x,z,collider,true)]);
     },
     skipProps(name, tx, tz) { return localProps.has(name) && this.owns(tx, tz); },
     // A single deck datum for both the mapped road and the railway truss.
@@ -1009,18 +1559,42 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       const pick = await vectors(kind+'_'+keyOf(tx >> 5, tz >> 5));
       return pick ? pick((tz & 31)*32+(tx & 31)) : null;
     },
-    terrain: terrainReader(terrainField, bank, grade),
+    terrain,
     blocked,clearTrees,filterProps,
     deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
     railTiles: meta.tiles.rw,
-    rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
+    railTraffic, railPlatform:footing,
+    async rail(key) {
+      const tile=JSON.parse(td.decode(await fetchTile('rw',key)));
+      tile.t.forEach(([cls,path],slot)=>{
+        if(cls!==0)return;
+        path.tile=key;path.slot=slot;
+        if(key==='-7_-8'&&slot===9)path.crossing=fitChimchon;
+      });
+      return tile;
+    },
     update(pos, loaded, collider, treeSeason, seasonTint) {
       relief?.update(pos.x,pos.z);
       if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
       else shelters?.rebuild(pos.x,pos.z);
       const light=lightHour();
+      gates.current?.watch(light);
+      fields.current?.watch(treeSeason);
       shelters?.watch(pos,light);
+      if(seating && !seating.bound)seating.bind(globalThis.__game?.interact);
+      plaza?.watch(pos,light,collider);
+      square?.watch(treeSeason,seasonTint,light??globalThis.__game.clockH?.()??12);
+      if(skating?.city&&skating.detail.get(meta.detailPlanes?.outdoorRink)?.data)
+        gliders?.watch(pos,light,collider);
+      else gliders?.clear();
+      if(skating?.city&&skating.detail.get(meta.detailPlanes?.skatePark)?.data)
+        rollers?.watch(pos,light,collider);
+      else rollers?.clear();
       fair?.watch(pos,light,collider);
+      florist?.watch(pos,light,collider);
+      coach?.watch(pos,light,collider);
+      passengers?.watch(pos,light,collider);
+      covers(pos,collider);
       garden?.watch(pos,light,collider);
       corner?.watch(pos,light,collider);
       for(const person of anglers)person?.watch(pos,light,collider);

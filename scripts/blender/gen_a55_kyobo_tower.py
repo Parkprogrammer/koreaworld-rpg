@@ -9,11 +9,13 @@ References for dimensions, identity and appearance (no images or logos copied):
   https://www.kyobotower.co.kr/intro (April 2003, 25 floors, TPC-RED brick)
   https://www.kyobotower.co.kr/images/main/kyobo-main-day.webp
   https://www.kyobotower.co.kr/images/main/kyobo-main-night.webp
+  https://www.botta.ch/en/SPAZI%20DEL%20LAVORO?idx=13 (three-storey base and lobby)
+  https://architecture-tour.com/world/korea/kyobo-book-center-gangnam/ (entrance gallery)
 
 The two measured footprints are regularized inside the original 48.8 x 62.4 m
 collision envelope. Local +X faces Gangnam-daero, -Z faces Sapyeong-daero.
 Keep the landmark's existing +0.365 rad rotation. Window spacing, grade,
-bridge and illumination are estimates. The poem and sign art are original.
+entry steps, bridge and illumination are estimates. The poem and sign art are original.
 """
 import math
 from pathlib import Path
@@ -216,28 +218,121 @@ def column(x,z,bottom,top,radius):
                         [(0,0),(.15,0),(.15,1),(0,1)],'striped')
 
 
+def lobby_doors(p, y, floor):
+    # Fixed sidelights alternate with three pairs of leaves. The old
+    # floating pulls now have studs seated through the door glass.
+    face(GLASS,p,-4.85,4.85,floor-.02,y+2.92-floor,.36,'lobby','lobbyLit')
+    for i in range(-3,3):
+        STEEL.box((i+.5)*1.94,y,.28,.104,3.81,.31,'black',p,wall=True,ends=False)
+    for u in (-3.88,0,3.88):
+        STEEL.box(u,y,.357,.044,2.94,.134,'metal',p,wall=True,ends=False)
+        for k in (-1,1):
+            at = u+k*.14
+            STEEL.box(at,floor+.76,.512,.052,1.06,.064,'silver',p)
+            for h in (.81,1.72):
+                STEEL.box(at,floor+h,.42,.041,.048,.176,'metal',p,wall=True)
+    STEEL.box(0,floor-.036,.28,9.84,.16,.36,'metal',p,wall=True)
+    STEEL.box(0,y+2.86,.278,9.84,.12,.35,'black',p,wall=True)
+    # The canopy and the striped pilotis keep their original locations.
+    # Set the name at the original atlas aspect, on a backing against the wall.
+    STEEL.box(0,y+3.72,1.3,14.55,.49,3,'silver',p)
+    LIGHT.box(0,y+3.9,2.84,14.48,.09,.11,'ivory',p,wall=True)
+    STEEL.box(0,y+2.99,.286,2.71,.8,.62,'black',p,wall=True)
+    face(LIGHT,p,-1.298,1.298,y+3.04,.625,.61,'name')
+
+
+def podium(side):
+    """Stone steps between the original striped piers, inside the collision box."""
+    east = side>0
+    if east:
+        back,front,extent,base,level,finish = 13.7,24.3,20,.46,1.94,'grey'
+    else:
+        back,front,extent,base,level,finish = -24.4,24.4,31.2,-4,.52,'basalt'
+    low,high = (base,base),(level,level)
+
+    # Each point is (outward distance, height, southward offset).
+    def panel(points,normal,key):
+        STEEL.panel([(side*d,y,z) for d,y,z in points],normal,key)
+
+    def wall(a,b,u,v,bottom,top,key,sign=side):
+        panel([(u,bottom[0],a),(v,bottom[1],b),(v,top[1],b),(u,top[0],a)],
+              (sign,0,0),key)
+
+    def tread(a,b,u,v,l,r,h,key):
+        panel([(u,h[0],a),(v,h[1],b),(r,h[1],b),(l,h[0],a)],UP,key)
+
+    def cheek(z,d,e,y,sign):
+        panel([(d,y,z),(e,y,z),(e,level,z),(d,level,z)],(0,0,sign),finish)
+
+    def flat(a,b):
+        wall(a,b,front,front,low,high,finish)
+        tread(a,b,front,front,back,back,high,finish)
+
+    def flight(a,b,left,right,grade,count,going,pier=False):
+        previous = low
+        if left<front:
+            cheek(a,front,left,base,1)
+        if right<front:
+            cheek(b,front,right,base,-1)
+        for i in range(count):
+            u,v = left-i*going,right-i*going
+            landing = i==count-1 or (pier and i==4)
+            h = high if landing else [y+(level-y)*(i+1)/count for y in grade]
+            nose = [y-.036 for y in h]
+            wall(a,b,u,v,previous,nose,finish if pier and landing else 'grey')
+            wall(a,b,u,v,nose,h,'basalt')
+            l,r = (back,back) if landing else (u-going,v-going)
+            tread(a,b,u,v,l,r,h,finish if landing else 'stone')
+            if landing:
+                break
+            # Fan the exposed side panels from the upper corner. Each
+            # shares the next step edge even after position quantization.
+            for k,z,d,e,start,sign in [(0,a,u,l,left,1),(1,b,v,r,right,-1)]:
+                first = 0 if east or abs(z)==4.92 else 4
+                if i>=first:
+                    following = grade[k]+(level-grade[k])*(i+2)/count
+                    panel([(start-first*going,level,z),(d,h[k],z),
+                           (e,h[k],z),(e,following,z)],(0,0,sign),finish)
+            previous = h
+
+    wall(-extent,extent,back,back,low,high,finish,-side)
+    panel([(back,base,-extent),(back,base,extent),
+           (front,base,extent),(front,base,-extent)],(0,-1,0),finish)
+    for s in (-1,1):
+        cheek(s*extent,back,front,base,s)
+    flat(-extent,-4.92)
+    flat(4.92,extent)
+    # Approximate flights fitted to height_4_6.bin after the .365 rad yaw.
+    # On Gangnam-daero the south flight follows the sloping pavement.
+    if east:
+        flat(-2.4,-.74)
+        flat(.74,2.4)
+        flight(-4.92,-2.4,front,front,(1.58,1.49),3,.36)
+        flight(-.74,.74,front,front,(1.525,1.525),3,.36)
+        flight(2.4,4.92,23.06,front,(1.05,1.05),5,.32)
+    else:
+        # Four full-width treads below the two piers, then three openings.
+        cuts = (-4.92,-2.4,-.74,.74,2.4,4.92)
+        grades = (-.985,-1.02,-1.01,-1,-.993,-.922)
+        for i in range(5):
+            flight(cuts[i],cuts[i+1],front,front,grades[i:i+2],9,.30,pier=i%2==1)
+
+
 def entrance():
-    STEEL.box(0,-4,0,48.8,4.52,62.4,'basalt')
-    # The east pavement sits about 1.8 m above the centre in the live DEM.
-    STEEL.box(19,.46,0,10.6,1.48,40,'grey')
+    for side in (-1,1):
+        podium(side)
     STEEL.box(0,.47,0,35.12,6.76,58.30,'navy')
     for sign in (-1,1):
         p = frame(17.7*sign,0,sign*math.pi/2)
         y = 1.8 if sign==1 else .25
         for i in range(-4,4):
             face(GLASS,p,5.3*i,5.3*(i+1),-.15,13.1,0,'lobby','lobbyLit')
-            STEEL.box(5.3*i,.4,.07,.15,12.5,.27,'metal',p)
-        for i in range(-3,4):
-            x = 1.94*i
-            STEEL.box(x,y,.32,.12,3.8,.34,'black',p)
-            STEEL.box(x+.15,y+.73,.53,.08,.96,.14,'silver',p)
-        STEEL.box(0,y+3.72,1.3,14.55,.49,3,'silver',p)
-        LIGHT.box(0,y+3.9,2.86,14.48,.09,.11,'ivory',p)
-        face(LIGHT,p,-2,2,y+3.04,.63,.59,'name')
+            STEEL.box(5.3*i,.4,.07,.15,12.5,.27,'metal',p,wall=True)
+        lobby_doors(p,y,1.94 if sign==1 else .52)
         for x in (-10.9,-1.55,1.55,10.9):
             tall = abs(x)<2
             column(22.1*sign,x,y,11.04 if tall else 7.25,.73 if tall else .64)
-        STEEL.box(0,10.96,4.42,17.9,6.92,3.96,'shade',p)
+        STEEL.box(0,10.96,4.45,17.9,6.92,4.01,'shade',p)
         face(LIGHT,p,-8.71,8.71,11.1,6.64,6.47,'poem' if sign==1 else 'name')
         LIGHT.box(0,10.93,5.96,17.34,.11,.17,'gold',p)
 
@@ -246,12 +341,14 @@ def street_face(s,side):
     """The broad street walls are substantially solid, unlike the office flanks."""
     p = frame(24.2*side,s*19.95,side*math.pi/2)
     inner = s*side
-    brick(p,-11,11,7.15,9.65)
+    brick(p,-11,11,7.16,9.64)
     brick(p,-11,11,16.8,75.6)
     a,b = sorted((-inner*11,-inner*1))
     brick(p,a,b,.46,6.7)
-    STEEL.box((a+b)/2,.45,-2.6,b-a,6.8,5.15,'earth',p)
-    STEEL.box(0,7.1,-3.4,22,1.05,6.76,'shade',p)
+    # End the solid backing behind the returning lobby glass. The
+    # previous end caps covered the glazing and the exposed brick pier.
+    STEEL.box((a+b)/2,.45,-2.6,b-a-1.2,6.8,5.15,'earth',p)
+    STEEL.box(0,7.1,-3.4,20.9,1.05,6.76,'shade',p)
     for j in range(11):
         y = 2+j*1.35
         lo,hi = (a+.5,b-.5) if y<7.2 else (-10.55,10.55)
@@ -268,11 +365,12 @@ def street_face(s,side):
         for j in range(8):
             v = u+(j-3.5)*1.205
             face(STEEL,p,v-.33,v+.33,92.87,24.43,.08,'ribs')
-            STEEL.box(v-.38,92.87,.08,.095,24.45,.15,'shade',p)
+            STEEL.box(v-.38,92.87,.068,.095,24.45,.176,'shade',p,wall=True)
         STEEL.box(u,117.76,-.45,10.6,.14,1.04,'black',p)
     face(GLASS,p,-.47,.47,92.4,25.3,-.64,'black','shade')
     face(GLASS,p,-.22,.22,92.4,5.35,-.44,'shade','gold')
     if s<0 and side>0:
+        STEEL.box(5.495,86.81,.05,8.82,2.38,.15,'black',p,wall=True)
         face(LIGHT,p,1.16,9.83,86.87,2.26,.14,'name')
 
 
@@ -309,14 +407,23 @@ def flank(s,outer):
         ribbon(p,a,b,56)
         brick(p,a,b,11.2,5.6)
         face(GLASS,p,a,b,base,11.2-base,-.47,'lobby','lobbyLit')
+        for u,k in ((a,1),(b,-1)):
+            STEEL.panel([p(u,base,0),p(u,base,-.5),p(u,11.2,-.5),p(u,11.2,0)],
+                        Vector(p(k,0,0))-Vector(p(0,0,0)),'shade')
+        STEEL.panel([p(a,11.2,0),p(b,11.2,0),p(b,11.2,-.5),p(a,11.2,-.5)],
+                    (0,-1,0),'shade')
         for i in range(6):
-            STEEL.box(a+(b-a)*i/6,base,-.4,.19,11.2-base,.25,'metal',p)
+            STEEL.box(a+(b-a)*i/6,base-.03,-.4,.19,11.25-base,.25,'metal',p,wall=True,ends=False)
         if outer and s<0 and side<0:
+            STEEL.box((a+b)/2,87.14,-.11,b-a-.075,2.13,.49,'black',p)
             face(LIGHT,p,a+.1,b-.1,87.2,2.01,.15,'english')
     if outer:
         brick(p,-1.78,1.78,7.05,85.35)
         face(GLASS,p,-10.51,10.51,.45,6.68,-1.35,'lobby','lobbyLit')
-        face(LIGHT,p,-3,3,4.92,1.54,-1.21,'store')
+        # The centre pier stood 1.26 m in front of the illuminated text.
+        # Attach the sign to its street side, within the existing plinth.
+        STEEL.box(0,4.84,-.06,6.18,1.7,.38,'black',p)
+        face(LIGHT,p,-3,3,4.92,1.54,.146,'store')
         for u in (-8,-4,0,4,8):
             STEEL.box(u,.41,-.46,.50,6.68,1.02,'basalt',p)
         # The upper opening frames the set-back dark window wall.
@@ -328,12 +435,23 @@ def flank(s,outer):
         brick(p,-10.15,10.15,115.12,2.76)
         STEEL.box(0,115.12,-1.42,20.3,2.7,2.76,'shade',p)
         LIGHT.box(0,115.07,-1.50,14.46,.07,2.71,'gold',p)
-        face(GLASS,p,-10.2,10.2,96.5,11.48,-4.2,'sky','skyLit')
+        # Keep the window set back from the brick jambs, but in front
+        # of the opaque core at -3.435 m. Return the sill and the pier
+        # to this plane, leaving the opening above the glass clear.
+        STEEL.box(0,96.55,-1.59,14.54,.15,3.26,'metal',p)
+        STEEL.box(0,96.65,-1.62,3.91,5.54,3.21,'shade',p)
+        STEEL.box(0,102.14,-1.59,3.98,.126,3.28,'metal',p)
+        face(GLASS,p,-7.42,7.42,96.61,11.37,-3.12,'sky','skyLit')
+        STEEL.box(0,107.76,-3.36,14.69,.30,.64,'metal',p)
+        for x in (-3.71,0,3.71):
+            STEEL.box(x,96.66,-3.13,.102,11.19,.19,'black',p,wall=True,ends=False)
     for t in [-1,1]:
         a,b = sorted([t*11.5,t*24.1])
         face(GLASS,p,a,b,92.35,19.7,-2.80,'sky','skyLit')
         for u in (a,b):
-            STEEL.box(u,92.22,-1.48,.35,22.38,2.94,'shade',p)
+            # The outer jamb sits behind the ribbed street wall.
+            edge = max(-23.97,min(23.97,u))
+            STEEL.box(edge,92.22,-1.51,.35,22.38,2.94,'shade',p)
         # Extend the recessed glass into the shade behind each roof arch.
         STEEL.box((a+b)/2,111.91,-2.40,b-a,2.24,1.41,'metal',p)
 
@@ -348,8 +466,10 @@ def arch(cx,s):
         STEEL.panel([node(i,9),node(i+1,9),node(i+1,31),node(i,31)],UP,'metal')
         for t in (9,31):
             beam(node(i,t),node(i+1,t),.12)
-            a,b = node(i,t,i%2==0),node(i+1,t,i%2!=0)
-            beam(a,b,.086)
+            # Both end segments run entirely inside the lower chord.
+            if 0<i<11:
+                a,b = node(i,t,i%2==0),node(i+1,t,i%2!=0)
+                beam(a,b,.086)
     for t in (9,31):
         beam(node(0,t),node(12,t),.14)
     STEEL.box(cx,113.84,s*19.97,12.36,.32,21.9,'black')
@@ -380,14 +500,14 @@ def build():
         for j in range(4):
             STEEL.box(0,92.27+j*4.48,.01,17.97,.22,.28,'metal',p)
         for j in range(7):
-            STEEL.box((j-3)*2.93,92.27,.01,.16,13.74,.29,'black',p)
+            STEEL.box((j-3)*2.93,92.32,-.015,.16,13.69,.28,'black',p)
         # Keep the back of the slot dark, with small windows either side of
         # the central divider and light spilling from beneath the bridge.
         core = frame(7.33*sign,0,math.pi*sign/2)
         for t in (-1,1):
             ribbon(core,*sorted([t*.84,t*8.94]),48,82.95)
         brick(core,-.84,.84,18.15,64.8)
-        face(GLASS,core,-8.94,8.94,82.94,9.17,0,'earth','soffit')
+        face(GLASS,core,-8.94,8.94,82.95,9.16,0,'earth','soffit')
 
 
 def export(out):

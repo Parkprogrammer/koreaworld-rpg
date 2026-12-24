@@ -26,6 +26,21 @@ const man = JSON.parse(rd('public/chunks/manifest.json')), O = man.origin, xz = 
   const [v, w] = patchHeight(back, 1045, -1985); assert.ok(Math.abs(v - 4.0) < 1e-6, String(v));
   assert.ok(w > 0 && w < 1, 'inside the feather');
   assert.equal(patchHeight(back, 999, -1985), null); assert.deepEqual(decodeDemPatches(new ArrayBuffer(4)), []); assert.deepEqual(decodeDemPatches(null), []);
+  const packed = encodeDemPatches(ps);
+  for (let length=0; length<packed.byteLength; length++) {
+    assert.deepEqual(decodeDemPatches(packed.slice(0,length)), [], 'partial hill file at byte '+length);
+  }
+  for (const corrupt of [
+    d=>d.setUint16(6,1,true),
+    d=>d.setFloat32(8,NaN,true),
+    d=>d.setUint16(16,1,true),
+    d=>d.setUint16(18,0,true),
+    d=>d.setUint8(20,255)
+  ]) {
+    const bad = packed.slice(0);
+    corrupt(new DataView(bad));
+    assert.deepEqual(decodeDemPatches(bad), []);
+  }
   assert.ok(PATCH_R === 1500 && PATCH_CELL === 30 && PATCH_FEATHER === 300);
 }
 console.log('[PASS] 1. codec, bilinear sample, feather');
@@ -104,6 +119,6 @@ console.log(`[PASS] 3. blocked network: first build overview, the rebuild stands
   AbortSignal.timeout = TO;
 }
 console.log('[PASS] 4. a hung terrarium request times out into a recorded miss; the caller abort still aborts');
-for (const s of [rd('src/dem-patches.js'), rd('src/korea-stream.js'), rd('scripts/bake-dem-patches.mjs'), rd('tests/korea-dem-patches.mjs')]) assert.ok(!/[\u00b7\u2013\u2014]/.test(s));
+for (const s of [rd('src/dem-patches.js'), rd('public/app-ext/korea-stream.js'), rd('scripts/bake-dem-patches.mjs'), rd('tests/korea-dem-patches.mjs')]) assert.ok(!/[\u00b7\u2013\u2014]/.test(s));
 console.log('=== KOREA DEM PATCHES TESTS PASSED ===');
 process.exit(0);

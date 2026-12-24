@@ -1,4 +1,5 @@
 // Shared outdoor HUD. Existing buttons keep their original handlers and keyboard bindings.
+import { levelOf } from '../god/levels.js';
 import { mountNearby } from './nearby.js';
 
 import { instruments } from './instruments.js';
@@ -57,6 +58,9 @@ people:'M13.5 8a3.8 3.8 0 1 1-7.6 0 3.8 3.8 0 1 1 7.6 0M2.5 20v-1q0-4 7.2-4t7.2 
 quests:'M9 5H6q-2 0-2 2v13q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-3M9 3h6v4H9ZM8.5 14l2.5 2.5 5-5',
 train:'M5 16V6q0-3 7-3t7 3v10q0 2-2 2H7q-2 0-2-2ZM5 11h14M8 14.5h1m6 0h1M8 18l-3 4m11-4 3 4M12 4v7',
 jump:'M12 19V4M5 11l7-7 7 7M4 21h16',
+rise:'M12 20V4M5 11l7-7 7 7',
+sink:'M12 4v16M5 13l7 7 7-7',
+land:'M12 3v14M5 10l7 7 7-7M4 21h16',
 run:'M17 4a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M5 11l2-4 5 1 3 4h5M12 8l-3 6 5 2 1 6M9 14l-3 5H2',
 car:'M4 10l2-5h12l2 5M3 17v-5q0-2 2-2h14q2 0 2 2v5ZM5 18v2m14-2v2M6 13.5h2m8 0h2',
 view:'M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -70,6 +74,40 @@ const label = (el, text) => {
   el.title = text;
   el.setAttribute('aria-label', text);
 };
+
+// A tap still opens the travel map. While held, show the live canvas clear
+// of the player's thumb. A pointer release must not turn into a teleport tap.
+function mapPreview(button) {
+  let timer, pointer, consumed = false;
+  function end() {
+    clearTimeout(timer);
+    pointer = null;
+    button.classList.remove('map-preview');
+  }
+  button.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || pointer != null) return;
+    consumed = false;
+    pointer = e.pointerId;
+    button.setPointerCapture(pointer);
+    timer = setTimeout(() => {
+      consumed = true;
+      button.classList.add('map-preview');
+    }, 330);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, e => { if (e.pointerId === pointer) end(); });
+  }
+  button.addEventListener('contextmenu', e => { if (pointer != null || consumed) e.preventDefault(); });
+  button.addEventListener('click', e => {
+    if (consumed && e.detail) {
+      consumed = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  window.addEventListener('blur', end);
+  document.addEventListener('visibilitychange', end);
+}
 
 export function mount(game, ensureLife) {
   const body = document.body;
@@ -89,6 +127,12 @@ export function mount(game, ensureLife) {
     ['life', '나의 생활', '⇧ J', () => ensureLife().then(l => l.toggle())],
     ['people', '동네 시민', '⇧ N', () => game.ensureNpc().then(n => n.openDrawer())],
     ['quests', '퀘스트, 도감', 'J', () => $('quest-btn').click()],
+    // 25차 비평: 데스크톱에는 내 차를 부르는 보이는 단추가 없었고, F는 근처 행동(택시, 교통카드, 벤치)이 먼저였다.
+    //   폰의 차 버튼(#mb-btn-car)과 같은 toggleCar 길. 차에 탄 동안은 같은 단추가 내리기 (폰은 #mb-btn-car가 맡아 데스크톱만)
+    ['car', '내 차 부르기', 'R', () => {
+      if (body.matches('.ci-inside,.hm-in') || game.cj?.busy || game.traffic?.wanted?.held) return game.toast('밖으로 나가면 차를 부를 수 있어요');
+      game.toggleCar(game.st.mode === 'walk' && !!game.cj?.nearest());
+    }],
     ['search', '장소 검색', '/'],
     ['phone', '스마트폰', 'I'],
     ['net', '함께하기', ''],
@@ -100,7 +144,7 @@ export function mount(game, ensureLife) {
     const bar = $(touch ? 'mb-top' : 'topbar');
     const buttons = document.createDocumentFragment();
     for (const [icon, name, key, activate] of actions) {
-      if (touch && icon === 'more') continue;
+      if (touch && (icon === 'more' || icon === 'car')) continue;
       const mobileNet = touch && icon === 'net';
       const b = mobileNet || activate ? document.createElement('button') : $(touch ? 'mb-' + icon : icon + '-btn');
       if (mobileNet) {
@@ -110,6 +154,7 @@ export function mount(game, ensureLife) {
         if (net.dataset.st) b.dataset.st = net.dataset.st;
         if (net.dataset.n) b.dataset.n = net.dataset.n;
       }
+      if (icon === 'car') b.id = 'car-btn';
       b.type = 'button';
       b.classList.add('explore-tool');
       b.setAttribute('aria-label', name);
@@ -148,6 +193,7 @@ export function mount(game, ensureLife) {
     body.style.setProperty('--icon-' + key, 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
   }
   body.classList.add('explore');
+  mapPreview($('mini'));
   const hud = $('hud');
   // Keep the place card and Follow in one layout, with independent focus targets.
   const plan = document.createElement('div');
@@ -202,12 +248,12 @@ export function mount(game, ensureLife) {
       lastName = name;
     }
     const xp = game.quests?.stats?.()?.xp || 0;
-    const lv = Math.floor(Math.sqrt(xp / 150)) + 1;
+    const lv = levelOf(xp);
     if (lv !== lastLevel) profile.lastChild.textContent = 'Lv.' + (lastLevel = lv);
     const avatar = game.avatar;
     if (avatar?.ready && !avatar.wardrobeOpen && (canvas.hidden || !avatar.portraitImage || avatar.portraitImage !== lastFace)) {
       canvas.hidden = true;
-      avatar.drawIdPhoto(canvas, game.renderer);
+      avatar.drawIdPhoto(canvas, game.renderer, true);
       lastFace = avatar.portraitImage;
     }
   }

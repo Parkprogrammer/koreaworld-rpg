@@ -119,11 +119,11 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cl
 // 19) 평년 비 세기(climRainMm): 7월 평균이 1월의 5배 넘고, 날마다 흔들림(큰비 날 있음), 빗줄기 수와 우산도 이 값으로
 { const { climRainMm, RAIN_MM } = await import('../public/app-ext/weather.js'); const avg = m => { let s = 0, mx = 0; for (let y = 2020; y < 2030; y++) for (let d = 1; d <= 28; d++) { const v = climRainMm(Date.UTC(y, m, d, 3)); s += v; mx = Math.max(mx, v); } return [s / 280, mx]; };
   const [j, jm] = avg(0), [l, lm] = avg(6); assert.ok(l > j * 5 && l > 2.5 && l < 4.5 && j < .6 && lm > 10, [j, l, lm].join()); assert.equal(RAIN_MM.length, 12);
-  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /rain && \(autoMode !== null && mode === autoMode \|\| climOn\) \? rainK\(liveData\.precipMm\)/);
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /live = autoMode !== null && mode === autoMode \|\| climOn;/); assert.match(src, /pRain\.k = live \? rainK\(liveData\.precipMm\)/);
   assert.match(fs.readFileSync('public/npc/npc-places.js', 'utf8'), /const mm = \(W\?\.liveOn \|\| W\?\.climOn\) && W\.mode === 'rain'/); console.log('clim rain mm OK', j.toFixed(2), l.toFixed(2), lm); }
 // 20) 평년 눈 쌓임도 그날 세기로(climRainMm cm/h), 눈송이 수도
 assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(m === 'snow'\) cm \+= wetAt\(tt, DAYS\) \? climRainMm\(tt, DAYS, MM\) \* snowK0\(DAYS\) : FLURRY_MM; \/\* 눈발은 거의 안 쌓임 \*\/ else/);
-assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !== null && mode === autoMode \|\| climOn \? snowK\(liveData\.snowCm\)/);
+assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /pSnow\.k = live \? snowK\(liveData\.snowCm\)/);
 // 21) 지역 비 세기(CLIM_ST 다섯째 월 강수량): 부산 4월은 서울보다 세고, 강릉 9월 큰비, 대구 7월은 서울보다 약함
 { const { climMm, climRainMm, climDays, CLIM_ST } = await import('../public/app-ext/weather.js'); for (const c of CLIM_ST) assert.equal(c[4]?.length, 12, c[0]);
   const at = (m, la, lo) => { let s = 0; for (let d = 1; d <= 28; d++) s += climRainMm(Date.UTC(2027, m, d, 3), climDays(la, lo), climMm(la, lo)); return s / 28; };
@@ -161,7 +161,9 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
   const { createWeatherSystem } = await import('../src/weather.js'), THREE = await import('../src/three-ns.js'), W = createWeatherSystem({ scene: new THREE.Scene() });
   const wk = W.climWeek(Date.parse('2027-01-01T03:00Z'), 60, 37.75, 128.89, NaN); assert.ok(wk.every(d => d.cm === 0 || d.wet && d.snow));
   const ps = (la, lo) => { let c = 0; for (let y = 2025; y < 2033; y++) c += W.climWeek(Date.parse(y + '-01-01T03:00Z'), 365, la, lo, NaN).filter(d => d.cm >= 5).length; return c / 8; };
-  const gn = ps(37.75, 128.89), se = ps(37.57, 126.97); assert.ok(gn > se && gn >= 2 && se <= 3, 'heavy snow days ' + gn + ' ' + se); console.log('snow depth OK', gn, se); }
+  const gn = ps(37.75, 128.89), se = ps(37.57, 126.97); assert.ok(gn > se && gn >= 2 && se <= 3, 'heavy snow days ' + gn + ' ' + se);
+  const cj = ps(36.64, 127.44), jj = ps(35.84, 127.12); assert.ok(Math.abs(cj - 1.9) < .6 && Math.abs(jj - 1.9) < .6, 'cheongju, jeonju heavy snow ' + cj + ' ' + jj); /* 신평년 폭설일 1.9, 1.9 */
+  console.log('snow depth OK', gn, se, cj, jj); }
 // 26) 여름 비 날 서늘, 마른 날 더움(wetShift): 6~9월만, 그달 평균은 0(비 날 비율로)
 { const { wetShift, climDays: cdz, WET_COOL } = await import('../public/app-ext/weather.js'); const t = Date.UTC(2027, 6, 15, 3), p = cdz(37.57, 126.98)[6] / 31;
   assert.equal(wetShift(Date.UTC(2027, 0, 15, 3), 37.57, 126.98, true), 0); assert.equal(wetShift(t, 37.57, 126.98, true), -WET_COOL);
@@ -196,3 +198,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
 { const D = RAIN_DAYS; let a = 0, b = 0, j = 0; const Y = 30;
   for (let y = 2025; y < 2025 + Y; y++) { for (let d = 21; d <= 30; d++) a += !!rainBlock(Date.UTC(y, 5, d, 3), D); for (let d = 1; d <= 10; d++) b += !!rainBlock(Date.UTC(y, 6, d, 3), D); for (let d = 1; d <= 31; d++) j += !!rainBlock(Date.UTC(y, 6, d, 3), D); }
   const jump = (b - a) / 10 / Y, step = D[6] / 31 - D[5] / 30; assert.ok(jump < step * .8, 'jump ' + jump + ' step ' + step); assert.ok(Math.abs(j / Y - D[6]) < 1.5, 'july ' + j / Y + ' ' + D[6]); console.log('smooth rain OK', jump.toFixed(3), step.toFixed(3)); }
+// 관측소 표가 서로 맞음: 비 관측소(CLIM_ST)마다 눈발 확률(FLURRY), 눈 깊이 배율(SNOW_K)이 있고, 기온 관측소(TEMP_ST)도 같은 이름(서울 빼고)
+{ const { FLURRY, SNOW_K, CLIM_ST: CS, TEMP_ST: TS, RH_ST: RS, SUN_ST: SS } = await import('../public/app-ext/weather.js');
+  for (const [n] of CS) { assert.ok(FLURRY[n] != null && SNOW_K[n] != null, 'flurry, snow k ' + n); if (n !== 'seoul') assert.ok(TS.some(s => s[0] === n), 'temp ' + n); }
+  assert.equal(RS.length, CS.length); assert.equal(SS.length, CS.length); console.log('station tables OK', CS.length); }

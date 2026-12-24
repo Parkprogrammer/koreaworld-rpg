@@ -1,7 +1,7 @@
 // 나무 흔들림(src/tree-wind.js): 실황 바람의 풍속, 풍향으로 잎 덩어리 휨 벡터, 셰이더 연결
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { swayWindMs, treeWind, SWAY_K, SWAY_GLSL, SWAY_GLSL_M, SWAY_U, waveK, waveLake, waveHan, windSync, SNOW_V, SNOW_F } from '../src/tree-wind.js';
+import { swayWindMs, treeWind, SWAY_K, SWAY_GLSL, SWAY_GLSL_M, SWAY_U, waveK, waveLake, waveHan, windSync, SNOW_V, SNOW_F, SNOW_BARK } from '../src/tree-wind.js';
 
 // 1. 풍속: 실황이면 실황 값, 아니면 고른 날씨(바람 12 m/s), 기본 3.6
 assert.equal(swayWindMs({ liveOn: true, mode: 'wind', liveData: { windSpeedMs: 2 } }), 2, '실황이 고른 날씨보다 먼저');
@@ -23,7 +23,7 @@ assert.equal(SWAY_K, 4e-4);
 assert.match(SWAY_GLSL, /#ifdef USE_INSTANCING/); assert.match(SWAY_GLSL, /transformed\.y-\.3/);
 const src = fs.readFileSync(new URL('../src/streamer.js', import.meta.url), 'utf8');
 assert.match(src, /\[mats\.tree0, mats\.tree1\]\.forEach\(\(m, i\) => hookM\(m, UI\.hk2\[0\] \+ \(i \? '-sway-bl' : '-sway'\)[^\n]*swayV\(s, i === 1\)/);
-assert.match(src, /mats\.far = hookM\([^\n]*'far-tree-sway', swayV\)/);
+assert.match(src, /mats\.far = hookM\([^\n]*'far-tree-sway', s => \{\s*swayV\(s\); sprayVertices\(s, /);
 assert.match(src, /windSync\(globalThis\.__game\?\.weather\);/);
 assert.match(src, /SWAY_U\.uSwayT\.value = now \* \.001/);
 // 5. 인도 가로수(sidewalk-props 공용 재질)도 잎(aKind 4)만, 미터 단위 8 m 모형 기준
@@ -42,9 +42,14 @@ const lk = waveLake(SH.lake[1]), hn = waveHan(SH.hanWater.f);
 assert.match(lk, /uniform float uWave,uIce;/); assert.match(lk, /g\.x\*\.44\*uWave/);
 assert.match(hn, /^uniform float uWave;/); assert.match(hn, /g\.x\*\.16\*uWave/);
 assert.match(src, /uWave: SWAY_U\.uWave/); assert.match(src, /waveLake\(SH\.lake\[1\]\)/);
-const hr = fs.readFileSync(new URL('../src/hanriver.js', import.meta.url), 'utf8');
-assert.match(hr, /uWave: SWAY_U\.uWave/); assert.match(hr, /waveHan\(_hanWater\.f\)/);
-// 8. 나무 위 눈: 바닥과 같은 uSnow, 위를 보는 면만, 최대 50%
+const hr = fs.readFileSync(new URL('../public/app-ext/han-river.js', import.meta.url), 'utf8');
+assert.match(hr, /uWave: SWAY_U\.uWave/); assert.match(hr, /waveHan\(H\._hanWater\.f\)/);
+// 8. 나무 위 눈: 바닥과 같은 uSnow. 눈이 없으면 셰이더가 통째로 건너뛰고(마른 날 그림 표본도 안 읽음), 가지 바로 위 화소에만 흰 줄, 잎은 윗면에 덩어리
 assert.match(src, /uSnow: _px\.uSnow/); assert.match(src, /\['color_fragment', SNOW_F \+ \(bl \? BLOOM_F : ''\)\]/); assert.match(src, /SWAY_GLSL \+ '\\n' \+ SNOW_V/);
-assert.match(SNOW_V, /instanceMatrix\)\*objectNormal/); assert.match(SNOW_F, /uSnow\*\.5\*smoothstep\(\.4,\.95,vSnUp\)/);
+assert.match(SNOW_V, /instanceMatrix\)\*objectNormal/);
+assert.match(SNOW_F, /^if\(uSnow\+uSnowL\.y>0\.\)\{/); assert.match(SNOW_F, /texture2D\(map,vMapUv-snY\*/); assert.match(SNOW_F, /vec2 snY=dFdy\(vMapUv\)/); assert.ok(SNOW_F.endsWith('}'));
+for (const line of SNOW_F.split('\n')) assert.ok(!/.#(if|endif)/.test(line), 'directive on its own line');
+// 줄기에도 같은 값, 위를 보는 쪽만
+assert.match(src, /s\.uniforms\.uSnow = _px\.uSnow; s\.fragmentShader = pFrag\(pFrag\(s\.fragmentShader, \[\['common', 'uniform float uSnow;'\], \['normal_fragment_maps', SNOW_BARK\]\]\), SH\.misc\.bark\)/);
+assert.match(SNOW_BARK, /dot\(normal,viewMatrix\[1\]\.xyz\)/);
 console.log('tree-wind OK', top(10).toFixed(4));

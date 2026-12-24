@@ -1,5 +1,7 @@
 export { createBreakables } from './breakables.js';
 import { createRoadImpacts } from './road-impacts.js';
+import { wear } from './vehicle-wear.js';
+import { createStreetDents } from './street-dents.js';
 
 // Planar rigid bodies, metres, seconds and tonnes. Restitution and damage curve
 // follow the gameplay estimates in yj-yu/kaist-rpg vehicles.js @ 21031d1.
@@ -58,10 +60,10 @@ function contact(a, b, dt) {
   // Midpoint of the overlapping contact patch, measured along the tangent.
   const offset = (dx - vx * enter) * nz - (dz - vz * enter) * nx;
   const ra = radius(a, nz, -nx), rb = radius(b, nz, -nx);
-  const armA = (Math.max(-ra, offset - rb) + Math.min(ra, offset + rb)) * .5;
+  const from = Math.max(-ra, offset - rb), to = Math.min(ra, offset + rb), armA = (from + to) * .5;
   const armB = armA - offset;
   const closing = vx * nx + vz * nz - a.spin * armA + b.spin * armB;
-  return { nx, nz, depth, closing, armA, armB };
+  return { nx, nz, depth, closing, armA, armB, half: Math.max(.1, (to - from) * .5) };
 }
 
 function resolve(a, b, hit) {
@@ -82,6 +84,7 @@ function resolve(a, b, hit) {
 
 export function createImpacts({ specs, nearby, place, lanePose, surface, blocked, report, street, ramming }) {
   const road = street && createRoadImpacts(street, surface, blocked);
+  const dents = globalThis.__koopStreetDents = street && createStreetDents(street.THREE, specs);
   const sliding = new Set(), visited = new Set();
   let contacts = new Set(), touching = new Set();
   function forget(ag) {
@@ -90,6 +93,22 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
     if (ag.unseated) { ag.im.unseated.delete(ag.slot); ag.unseated = false; }
     ag.skid = null;
     ag.condition = 100;
+    wear().drop(ag);
+    dents?.drop(ag);
+  }
+  // Smoke, fire, the explosion and the label of a damaged vehicle (vehicle-wear.js).
+  function worn(ag, mine) {
+    if (ag.condition < 100) wear().traffic(ag, specs[ag.im?.vehicleModel ?? ag.model], mine, burst);
+  }
+  // The blast jolts the body while it slides on, like the player's own car.
+  function burst(ag) {
+    strike(ag, trafficBody(ag, specs), 0, 0, 1);
+    ag.skid.vy = Math.max(ag.skid.vy, 2);
+  }
+
+  // Dent where the bodies met: arm along the contact line from this car's centre, side 1 when the normal points out of it.
+  function crumple(ag, dv, { nx, nz, half }, side, arm) {
+    dents?.hit(ag, dv, nz * arm, -nx * arm, side * nx, side * nz, half);
   }
 
   function strike(ag, b, dv, nx, nz) {
@@ -117,6 +136,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
     const speed = Math.hypot(p.vx, p.vz);
     if (p.tip) p.roll = Math.min(Math.PI*.5, (p.roll || 0) + dt*5);
     if (!p.height && !p.vy && speed < .2 && Math.abs(p.spin) < .08) {
+      if (p.hold && !p.tip && ag.condition && !ag.parked) return; // its driver has stopped here (after-crash.js)
       if (p.tip && ag.condition && !ag.parked) {
         p.rest = (p.rest || 0) + dt;
         p.roll = Math.max(0, Math.min(Math.PI*.5, (3-p.rest)*3));
@@ -126,7 +146,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         p.tip = 0;
       }
       if (ag.parked || !ag.condition) {
-        if (!ag.condition && !ag.parked) ag.respawn = 1;
+        if (!ag.condition && !ag.parked && !wear().holds(ag)) ag.respawn = 1;
         sliding.delete(ag); ag.skid = null;
         return;
       }
@@ -153,6 +173,8 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         const x = m[4] + p.vx * dt / steps, z = m[6] + p.vz * dt / steps;
         if (blocked(x, z, m[5], ag.wid)) {
           ag.condition = Math.max(0, ag.condition - damage(speed));
+          dents?.hit(ag, speed, p.vx / speed, p.vz / speed, p.vx / speed, p.vz / speed);
+          worn(ag);
           p.vx = p.vz = p.spin = 0;
           break;
         }
@@ -186,6 +208,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
       if (road && Math.hypot(a.vx,a.vz) > .1) {
         const x = a.x, z = a.z;
         road.skid(ag,a,dt);
+        worn(ag);
         if (x !== a.x || z !== a.z) place(ag,0,ag.skid.tip ? ag.skid.roll*ag.skid.tip : 0);
       }
       nearby(a.x, a.z, 20, o => {
@@ -196,12 +219,18 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         const hit = contact(a, b, dt);
         if (!hit || hit.closing < .3) return;
         const j = resolve(a, b, hit);
+        crumple(ag, j / a.mass, hit, 1, hit.armA); crumple(other, j / b.mass, hit, -1, hit.armB);
         strike(ag, a, j / a.mass, -hit.nx, -hit.nz);
         strike(other, b, j / b.mass, hit.nx, hit.nz);
+        worn(ag); worn(other);
+        const after = globalThis.__koopAfterCrash; // what the drivers do about it: after-crash.js
+        if (after) { after.hit(ag, hit.closing, false, b.x, b.z); after.hit(other, hit.closing, false, a.x, a.z); }
       });
     }
-    const spec = car && specs[car.id];
-    if (!spec || car.wrecked || spec.kind === 'plane' || spec.kind === 'heli') {
+    let spec = car && specs[car.id];
+    // wings and rotors pass over the cars: an aircraft strikes with its fuselage
+    if (spec?.body < spec?.width) spec = { ...spec, width: spec.body };
+    if (!spec || car.wrecked && Math.abs(car.speed) < .5 || car.agl > 3) { // an aircraft only meets traffic on or near the ground
       road?.update(null,null,dt,sliding.size);
       contacts.clear();
       return;
@@ -210,7 +239,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
     const a = body(car.pos.x, car.pos.z, car.pos.y, yaw, spec.length, spec.width, spec.mass,
       Math.sin(heading) * car.speed + (car.kickX || 0), Math.cos(heading) * car.speed + (car.kickZ || 0), car.spin || 0);
     touching.clear();
-    nearby(a.x, a.z, 20, o => {
+    nearby(a.x, a.z, Math.max(20, spec.length * .5 + 8), o => {
       const ag = o.ref;
       if (o.kind || !ag?.motion || ag.respawn === 3 || (!ag.parked && !ag.active)) return;
       const b = trafficBody(ag, specs);
@@ -232,7 +261,9 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         return;
       }
       const fresh = !contacts.has(ag);
+      if (fresh) crumple(ag, j / b.mass, hit, -1, hit.armB);
       strike(ag, b, fresh ? j / b.mass : 0, hit.nx, hit.nz);
+      worn(ag, fresh);
       car.speed = clamp(a.vx * a.fx + a.vz * a.fz, -12, spec.boostSpeed * 1.08);
       car.drift = 0;
       car.kickX = a.vx - a.fx * car.speed; car.kickZ = a.vz - a.fz * car.speed;
@@ -246,7 +277,11 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         car.roll = (car.roll || 0) + clamp((a.fz * hit.nx - a.fx * hit.nz) * j / a.mass * .013, -.28, .28);
         car.pitch = (car.pitch || 0) + clamp((a.fx * hit.nx + a.fz * hit.nz) * j / a.mass * .009, -.2, .2);
         globalThis.__koopSfx?.impact?.('car', hit.closing, b.x, b.z); // public/sfx, when sound effects are on
+        // Contact patch seen from the player's centre, for the dent (app-ext/car-dents.js).
+        car.hitAt = { x: hit.nz * hit.armA, z: -hit.nx * hit.armA, half: hit.half };
         car.onHit?.(j / a.mass, hit.nx, hit.nz, damage(j / a.mass));
+        globalThis.__koopAfterCrash?.hit(ag, hit.closing, true, a.x, a.z); // after-crash.js
+        if (hit.closing > 2.5) globalThis.__koopStreetEvents?.post('crash', b.x, b.z, { y: b.y, power: Math.min(1, hit.closing / 14), who: ag }); // public/npc/street-events.js
         if (copRam && ramming?.() && hit.closing > 2) {
           car.speed *= .6;
           if (Math.abs(hit.nx * b.fz - hit.nz * b.fx) > .7)
@@ -260,5 +295,5 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
     contacts = touching;
     touching = previous;
   }
-  return { update, forget, road, dispose: () => road?.dispose() };
+  return { update, forget, road, dents, dispose: () => { road?.dispose(); dents?.dispose(); if (globalThis.__koopStreetDents === dents) globalThis.__koopStreetDents = null; } };
 }

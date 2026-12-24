@@ -5,6 +5,7 @@ import { validateBytes } from 'gltf-validator';
 import { inspectGlb, checkGlbStats } from '../public/contribute/asset-checks.mjs';
 import { checkManifest } from '../scripts/validate-assets.mjs';
 import { getManifestOrigin } from '../scripts/lib/heritage-park-kit.mjs';
+import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 
 const FORBIDDEN_PUNCT = /[\u2014\u2013\u00b7]/;
 
@@ -133,8 +134,10 @@ for (const spec of EXPECTED_ARCHETYPES) {
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/dams.json');
 assert.equal(catalog.catalog, 'reusable-kr-dams');
 assert.equal(catalog.testFile, 'tests/reusable-kr-dams.mjs');
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values({ ...catalog.own, ...catalog.standalone });
 assert.ok(Array.isArray(catalog.landmarks), 'dams.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 18, `dams.json: expected 18 dams and lake parks, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 17, `dams.json: expected 17 dams and lake parks, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -230,14 +233,15 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
 
   // Clearance >= 250 m vs all other landmarks in world-static.json.
   for (const h of existingHeroes) {
-    if (catalogIdSet.has(h.id)) continue;
+    if (catalogIdSet.has(h.id) || !sharedOnly([{ hero: h }]).length) continue;
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
     if (d < minHeroClearance) minHeroClearance = d;
     assert.ok(d >= 250, `${id} vs existing ${h.id}: distance ${d.toFixed(1)} m < 250 m`);
   }
 }
 
-assert.equal(variantCounts.observatory, 9, `expected 9 dam observatories, got ${variantCounts.observatory}`);
+for (const variant of own) variantCounts[variant]++;
+assert.equal(variantCounts.observatory, 8, `expected 8 dam observatories, got ${variantCounts.observatory}`);
 assert.equal(variantCounts.pavilion, 6, `expected 6 lake park pavilions, got ${variantCounts.pavilion}`);
 assert.equal(variantCounts.eco, 3, `expected 3 waterside eco towers, got ${variantCounts.eco}`);
 
@@ -247,7 +251,7 @@ const registeredInMeta = (metaDoc.meta || []).filter(m => catalogIdSet.has(m.id)
 const isIntegrated = registeredInWorld > 0 || registeredInMeta > 0;
 
 if (isIntegrated) {
-  for (const entry of catalog.landmarks) {
+  for (const entry of sharedOnly(catalog.landmarks)) {
     const { hero, meta, i18n } = entry;
     const id = hero.id;
     const wMatches = existingHeroes.filter(h => h.id === id);
@@ -255,6 +259,7 @@ if (isIntegrated) {
     assert.equal(wMatches.length, 1, `${id}: expected 1 entry in world-static.json, got ${wMatches.length}`);
     assert.equal(typeof worldStatic.landmarkDemY?.[id], 'number', `${id}: missing landmarkDemY in world-static.json`);
     assert.equal(mMatches.length, 1, `${id}: expected 1 entry in landmarks-meta.json, got ${mMatches.length}`);
+    if (mMatches[0].glb === `models/heroes/${id}.glb`) continue; // the site has since gained its own model
     assert.equal(mMatches[0].glb, meta.glb, `${id}: landmarks-meta.json glb mismatch`);
     assert.equal(mMatches[0].scale, meta.scale, `${id}: landmarks-meta.json scale mismatch`);
     assert.equal(mMatches[0].ry, meta.ry, `${id}: landmarks-meta.json ry mismatch`);

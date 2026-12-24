@@ -9,7 +9,7 @@ export const tollFree = (t = Date.now()) => lunarPhase(t) > 0;
 export const TOLL = { base: 900, perKm: 44.3, detour: 1.2, minM: 500, ttl: 3 * 3600e3, msg: { in: '🛣️ {n} 요금소를 지났어요. 나갈 때 통행료를 내요', out: '🛣️ {n} 요금소: 약 {km} km, 통행료 {w}원', short: ' (지갑이 모자라 미납, 나중에 고지서)', free: '🛣️ {n} 요금소: 약 {km} km, 명절 연휴라 통행료 면제', exempt: '🛣️ {n} 요금소: 약 {km} km, 통행료 면제 차량', cw: ' (출퇴근 할인 {p} %)' } };
 // 감면(유료도로법 시행령): 경차 50 %, 전기, 수소차는 2026년 30 %, 2027년 20 %(2024-12 3년 연장, 해마다 10 %p 줄임), 긴급차는 면제.
 //   차 id는 app-ext/fleet.js가 __game.st.car.vid에 적음. 차종 구분은 fleet 차 목록 기준(추정: 콘셉트 차도 전기차로 봄)
-export const TOLL_EV = new Set(['police_ev', 'roadster', 'roadster_open', 'shuttle', 'suv_ev', 'pickup_ev', 'cab_2s']), TOLL_EV_Y = { 2026: .3, 2027: .2 }, TOLL_FREE_V = new Set(['ambulance', 'firetruck', 'police_ev']);
+export const TOLL_EV = new Set(['police_ev', 'roadster', 'roadster_open', 'shuttle', 'suv_ev', 'pickup_ev', 'cab_2s']), TOLL_EV_Y = { 2026: .3, 2027: .2 }, TOLL_FREE_V = new Set(['ambulance', 'firetruck', 'police_ev', 'swat']);
 // 이륜차(125cc 스쿠터): 고속도로 통행 금지(도로교통법 63조, 어기면 154조 30만 원 이하 벌금이나 구류). 요금소에서 들어가는 차를 돌려보내는
 //   대신 경고만 하고 통행료는 받지 않음(벌금은 법원이 정해 놀이에서 물리지 않음, 단순화)
 export const TOLL_NO_V = new Set(['scooter_125']);
@@ -28,6 +28,8 @@ export function tollCrossed(t, x0, z0, x1, z1) {
   if ((a0 < 0) === (a1 < 0) || Math.abs(a0) > 60 || Math.abs(a1) > 60) return false;
   const f = a0 / (a0 - a1), s = s0 + (s1 - s0) * f; return s > t.lo - 2 && s < t.hi + 2;
 }
+// Plazas with their own landmark model (Dongseoul, Incheon, Seoseoul, Seoul, Jeonju, Busan, Ulsan, Gyeongju): fees and approach speeds stay, the estimated canopy is not drawn.
+export const TOLL_OWN = new Set(['21452.2,5466.4', '-20260.4,4709.6', '-10128.5,23364.8', '11074.6,22327.3', '7208.9,187349.1', '187801.5,253796.7', '200430.2,222842.4', '195216.6,194866.4']);
 // Estimated toll canopies and approach speeds from mapped OSM booth clusters.
 // One instanced draw per nearby plaza. Distant sites have no scene objects.
 export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data) {
@@ -129,7 +131,7 @@ export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data
       }
     }
     near.sort((p,q)=>p.d-q.d);
-    const visible=near.filter(t=>t.d<(lowSpec?450:900)**2).slice(0,lowSpec?1:3);
+    const visible=near.filter(t=>t.d<(lowSpec?450:900)**2&&!TOLL_OWN.has(t.x+','+t.z)).slice(0,lowSpec?1:3);
     for (const [t,g] of rendered) if (!visible.includes(t)) remove(t,g);
     if (!scene?.add) return;
     for (const t of visible) {

@@ -22,7 +22,7 @@ export async function checkWalk(page, touch) {
 
 // Tap the real toolbar entries in their shared PC / touch order, not a game API.
 export async function checkScreens(page, touch, sample) {
-  const tools = page.locator((touch ? '#mb-top' : '#topbar') + ' > .explore-tool');
+  const tools = page.locator((touch ? '#mb-top' : '#topbar') + ' > .explore-tool:not(#car-btn)'); // 25차: 데스크톱만 있는 차 단추는 순서에서 뺀다
   const press = locator => touch ? locator.tap({ timeout: 45000 }) : locator.click({ timeout: 45000 });
   const screens = [
     ['life', '#life-win .lf-x'], ['people', '#npc-drawer #ni-close'],
@@ -82,7 +82,7 @@ export async function checkDriving(page, touch, racing) {
     state: visible ? 'visible' : 'hidden', timeout: 30000,
   });
   await check('#speed', true);
-  await check('#speed .nitro', racing);
+  await check('#speed .nitro', true);
   if (touch) {
     for (const control of extras) {
       assert.equal(await page.locator(control).count(), 1, 'missing driving control ' + control);
@@ -126,6 +126,30 @@ export async function checkHome(page, touch, sample) {
   await exit.waitFor({ timeout: 30000 });
   await page.locator('#mini').waitFor({ timeout: 10000 });
   await sample('home');
+  // Indoors the radar opens an enlarged local map, never the travel map that teleports.
+  if (touch) await page.locator('#mini').tap({ timeout: 45000 });
+  else await page.locator('#mini').click({ timeout: 45000 });
+  await page.locator('#near-map[open] canvas').waitFor({ timeout: 15000 });
+  assert.ok(await page.evaluate(() => {
+    const c = document.querySelector('#near-map canvas'), r = c.getBoundingClientRect();
+    return !window.__game.map.bigOpen && document.getElementById('nm-title').textContent.trim() &&
+      r.width > document.getElementById('mini').getBoundingClientRect().width * 2 &&
+      r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
+      new Set(c.getContext('2d').getImageData(0, 0, c.width, c.height).data).size > 8;
+  }), 'indoor map is not enlarged, named and drawn');
+  // A long home name must be cut, not widen the map past the screen and take the close button with it.
+  assert.ok(await page.evaluate(() => {
+    const t = document.getElementById('nm-title'), was = t.textContent;
+    t.textContent = 'Long home name '.repeat(12);
+    const r = document.querySelector('#near-map .nm-x').getBoundingClientRect();
+    t.textContent = was;
+    return r.left >= 0 && r.right <= innerWidth;
+  }), 'a long name pushes the close button off the indoor map');
+  await sample('home-map');
+  if (touch) await page.locator('#near-map .nm-x').tap({ timeout: 15000 });
+  else await page.keyboard.press('Escape');
+  await page.locator('#near-map').waitFor({ state: 'hidden', timeout: 10000 });
+  assert.ok(await page.evaluate(() => window.__game.st.home?.active && !document.querySelector('#ui-menu.open')), 'closing the map left the room or opened the menu');
   if (touch) await exit.tap({ timeout: 45000 });
   else await exit.click({ timeout: 45000 });
   await page.locator('body.hm-in').waitFor({ state: 'detached', timeout: 15000 });
@@ -140,6 +164,8 @@ export async function checkJourney(page, touch, sample) {
   const wants = area => all || areas.includes(area);
   for (const area of areas) assert.ok(['all', 'home', 'phone', 'screens', 'map', 'drive'].includes(area), 'Unknown UI area ' + area);
   const menu = touch ? '#mb-menu' : '#menu-btn';
+  // An arrival banner hides the guide while it is up. It must come back.
+  await page.locator('#ui-coach.open #uc-skip').waitFor({ state: 'visible', timeout: 60000 });
   await press('#ui-coach.open #uc-skip');
   await checkWalk(page, touch);
   await page.locator('#life-pill .explore-name [data-pn]').waitFor({ timeout: 20000 });

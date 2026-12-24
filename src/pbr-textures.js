@@ -1,4 +1,5 @@
 import { DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from 'three';
+import { restPixels } from '../public/lib/geometry-rest.js';
 
 // Match the old Image upload's vertical flip. The inputs are opaque, so
 // reading RGBA bytes does not lose colour to premultiplied alpha.
@@ -78,8 +79,13 @@ export function installPbrTextures({ ui, load, mats, uniforms, street, normalMap
     else { a?.dispose(); b?.dispose(); }
   });
   const jobs = ui.pbrM.map(([key, slot, i]) => maps[i].then(tex => bind(mats[key], slot, tex)));
-  for (const [id, name] of [['StreetGrain', 'street_grain'], ['StreetWear', 'street_wear'], ['Turf', 'turf']]) {
-    jobs.push(maps[ui.pbr.indexOf(name)].then(tex => {
+  for (const [id, name] of [['StreetGrain', 'street_grain'], ['StreetWear', 'street_wear'], ['Turf', 'turf'], ['RoadAge', 'road_age']]) {
+    // A browser may still hold the previous shader file, which does not list a newer map.
+    jobs.push(maps[ui.pbr.indexOf(name)]?.then(tex => {
+      if (id === 'RoadAge') {
+        if (globalThis.location?.search.includes('roadage=0')) tex = null;
+        else if (tex) tex.anisotropy = 4;
+      }
       street['t' + id].value = tex;
       street['u' + id].value = tex ? 1 : 0;
       if (tex && id !== 'StreetGrain') register(tex); // Grain already belongs to the road material.
@@ -132,6 +138,9 @@ export function installPbrTextures({ ui, load, mats, uniforms, street, normalMap
 
   return new Promise(resolve => {
     const timer = setTimeout(resolve, timeout);
-    Promise.allSettled(jobs).then(() => { clearTimeout(timer); resolve(); });
+    Promise.allSettled(jobs).then(() => {
+      clearTimeout(timer); resolve();
+      for (const slot of [wall.tR01Colour, wall.tR01Data, wall.tR01At]) restPixels(slot.value); // no layer is written any more
+    });
   });
 }

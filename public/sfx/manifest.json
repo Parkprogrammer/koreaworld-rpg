@@ -1,6 +1,26 @@
 {
+ "air_brake": [
+  "own/air_brake.mp3"
+ ],
+ "avenue": [
+  "street/avenue.mp3"
+ ],
  "bike": [
   "bike.mp3"
+ ],
+ "birds": [
+  "street/birds_1.mp3",
+  "street/birds_2.mp3",
+  "street/birds_3.mp3"
+ ],
+ "boat_engine": [
+  "recorded/boat_engine.mp3"
+ ],
+ "boat_horn": [
+  "recorded/boat_horn.mp3"
+ ],
+ "boat_wash": [
+  "recorded/boat_wash.mp3"
  ],
  "bus_door": [
   "bus_door.mp3"
@@ -8,8 +28,14 @@
  "card_pay": [
   "card_pay.mp3"
  ],
+ "children": [
+  "street/children.mp3"
+ ],
  "chute_open": [
   "chute_open.mp3"
+ ],
+ "cicada": [
+  "street/cicada.mp3"
  ],
  "crash_big": [
   "crash_big.mp3"
@@ -17,8 +43,20 @@
  "crash_small": [
   "crash_small.mp3"
  ],
+ "crickets": [
+  "street/crickets.mp3"
+ ],
+ "crossing_bell": [
+  "own/crossing_bell.mp3"
+ ],
+ "crowd": [
+  "street/crowd.mp3"
+ ],
  "descend": [
   "descend.mp3"
+ ],
+ "dog": [
+  "street/dog.mp3"
  ],
  "door_close": [
   "door_close.mp3"
@@ -44,11 +82,28 @@
  "explosion": [
   "explosion.mp3"
  ],
+ "fan": [
+  "recorded/fan.mp3"
+ ],
  "fire": [
-  "fire.mp3"
+  "recorded/fire.mp3"
  ],
  "firework": [
   "firework.mp3"
+ ],
+ "fountain": [
+  "recorded/fountain.mp3"
+ ],
+ "fright": [
+  "reacts/fright.mp3"
+ ],
+ "gasp": [
+  "reacts/gasp_1.mp3",
+  "reacts/gasp_2.mp3",
+  "reacts/gasp_3.mp3"
+ ],
+ "gear": [
+  "own/gear.mp3"
  ],
  "heli": [
   "heli.mp3"
@@ -79,8 +134,29 @@
  "horn": [
   "horn.mp3"
  ],
+ "horn_big": [
+  "reacts/horn_big.mp3"
+ ],
+ "horn_sedan": [
+  "reacts/horn_sedan.mp3"
+ ],
+ "horn_small": [
+  "reacts/horn_small.mp3"
+ ],
+ "horn_street": [
+  "street/horn.mp3"
+ ],
+ "horn_van": [
+  "reacts/horn_van.mp3"
+ ],
  "hydrant": [
   "hydrant.mp3"
+ ],
+ "jet_idle": [
+  "recorded/jet_idle.mp3"
+ ],
+ "jet_roar": [
+  "recorded/jet_roar.mp3"
  ],
  "kiosk_tap": [
   "kiosk_tap.mp3"
@@ -93,6 +169,16 @@
  ],
  "lift_ding": [
   "lift_ding.mp3"
+ ],
+ "magpie": [
+  "street/magpie_1.mp3",
+  "street/magpie_2.mp3"
+ ],
+ "market": [
+  "street/market.mp3"
+ ],
+ "metro_gate": [
+  "street/metro_gate.mp3"
  ],
  "moto_start": [
   "moto_start.mp3"
@@ -110,10 +196,18 @@
   "pole_fall.mp3"
  ],
  "pond_splash": [
-  "pond_splash.mp3"
+  "recorded/pond_splash.mp3"
+ ],
+ "can": [
+  "recorded/can_1.mp3",
+  "recorded/can_2.mp3",
+  "recorded/can_3.mp3"
+ ],
+ "ball": [
+  "recorded/ball.mp3"
  ],
  "puddle": [
-  "puddle.mp3"
+  "recorded/puddle.mp3"
  ],
  "race_beep": [
   "race_beep.mp3"
@@ -128,7 +222,7 @@
   "race_go.mp3"
  ],
  "rain": [
-  "rain.mp3"
+  "recorded/rain.mp3"
  ],
  "reward": [
   "reward.mp3"
@@ -139,14 +233,23 @@
  "road": [
   "road.mp3"
  ],
+ "roar": [
+  "street/roar.mp3"
+ ],
+ "shock": [
+  "reacts/shock.mp3"
+ ],
  "shop_chime": [
   "shop_chime.mp3"
  ],
  "shop_door": [
   "shop_door.mp3"
  ],
+ "shore": [
+  "street/shore.mp3"
+ ],
  "shower": [
-  "shower.mp3"
+  "recorded/shower.mp3"
  ],
  "shutter": [
   "shutter.mp3"
@@ -169,14 +272,17 @@
  "sonic_boom": [
   "sonic_boom.mp3"
  ],
+ "sparrows": [
+  "street/sparrows.mp3"
+ ],
  "splash": [
-  "splash.mp3"
+  "recorded/splash.mp3"
  ],
  "step_grass": [
-  "step_grass_1.mp3",
-  "step_grass_2.mp3",
-  "step_grass_3.mp3",
-  "step_grass_4.mp3"
+  "recorded/step_grass_1.mp3",
+  "recorded/step_grass_2.mp3",
+  "recorded/step_grass_3.mp3",
+  "recorded/step_grass_4.mp3"
  ],
  "step_indoor": [
   "step_indoor_1.mp3",
@@ -188,28 +294,31 @@
   "step_land_1.mp3"
  ],
  "step_run": [
-  "step_run_1.mp3",
-  "step_run_2.mp3",
-  "step_run_3.mp3",
-  "step_run_4.mp3"
+  "recorded/step_run_1.mp3",
+  "recorded/step_run_2.mp3",
+  "recorded/step_run_3.mp3",
+  "recorded/step_run_4.mp3"
  ],
  "step_snow": [
-  "step_snow_1.mp3",
-  "step_snow_2.mp3",
-  "step_snow_3.mp3",
-  "step_snow_4.mp3"
+  "recorded/step_snow_1.mp3",
+  "recorded/step_snow_2.mp3",
+  "recorded/step_snow_3.mp3",
+  "recorded/step_snow_4.mp3"
  ],
  "step_walk": [
-  "step_walk_1.mp3",
-  "step_walk_2.mp3",
-  "step_walk_3.mp3",
-  "step_walk_4.mp3"
+  "recorded/step_walk_1.mp3",
+  "recorded/step_walk_2.mp3",
+  "recorded/step_walk_3.mp3",
+  "recorded/step_walk_4.mp3"
  ],
  "step_wet": [
-  "step_wet_1.mp3",
-  "step_wet_2.mp3",
-  "step_wet_3.mp3",
-  "step_wet_4.mp3"
+  "recorded/step_wet_1.mp3",
+  "recorded/step_wet_2.mp3",
+  "recorded/step_wet_3.mp3",
+  "recorded/step_wet_4.mp3"
+ ],
+ "stream": [
+  "street/stream.mp3"
  ],
  "subway_arrive": [
   "subway_arrive.mp3"
@@ -218,10 +327,10 @@
   "suit_clink.mp3"
  ],
  "swim": [
-  "swim_1.mp3",
-  "swim_2.mp3",
-  "swim_3.mp3",
-  "swim_4.mp3"
+  "recorded/swim_1.mp3",
+  "recorded/swim_2.mp3",
+  "recorded/swim_3.mp3",
+  "recorded/swim_4.mp3"
  ],
  "switch": [
   "switch.mp3"
@@ -230,22 +339,50 @@
   "temple_bell.mp3"
  ],
  "thunder": [
-  "thunder_1.mp3",
-  "thunder_2.mp3"
+  "recorded/thunder_1.mp3",
+  "recorded/thunder_2.mp3",
+  "recorded/thunder_3.mp3"
+ ],
+ "touchdown": [
+  "own/touchdown.mp3"
+ ],
+ "tractor": [
+  "own/tractor.mp3"
+ ],
+ "train_diesel": [
+  "recorded/train_diesel.mp3"
+ ],
+ "train_electric": [
+  "recorded/train_electric.mp3"
+ ],
+ "train_horn": [
+  "own/train_horn.mp3"
  ],
  "tree_fall": [
   "tree_fall.mp3"
  ],
+ "tyres": [
+  "street/tyres.mp3"
+ ],
+ "tyres_wet": [
+  "street/tyres_wet.mp3"
+ ],
  "water_jet": [
-  "water_jet.mp3"
+  "recorded/water_jet.mp3"
+ ],
+ "waterfall": [
+  "street/waterfall.mp3"
  ],
  "wind": [
-  "wind.mp3"
+  "recorded/wind.mp3"
+ ],
+ "wings": [
+  "recorded/wings.mp3"
  ],
  "yaho": [
   "yaho.mp3"
  ],
- "traffic_near": [
-  "engine_car.mp3"
+ "yard_engine": [
+  "engine_diesel.mp3"
  ]
 }

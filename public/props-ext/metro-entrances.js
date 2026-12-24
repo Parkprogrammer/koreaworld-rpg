@@ -4,6 +4,9 @@
 // sign-extras.js with the other props. Entrances within 900 m of the player, one canopy mesh and one glass mesh (2 draw calls, regional only).
 // The stair mouth of each placed canopy (model -z, as Seoul) goes to scene.userData.mx with mxV raised, for the citizens going in and out
 // (public/npc/regional-crowd.js createMetroFlow).
+import { restCanvas } from '../lib/canvas-rest.js';
+import { wearProp } from '../app-ext/prop-wear.js';
+
 const R = 900, MOUTH = 2.6;
 // [BLDG-B] exit number signs: a generic square plate (navy, yellow number, small 출구 / EXIT; no operator mark) standing on the canopy's
 // front beam above the stair mouth, facing out and back, for entrances whose OSM ref is a plain number 1 to SIGN_N. Numbers from OSM
@@ -44,19 +47,22 @@ export function signQuads(list, ox = 0, oz = 0) {
   }
   return { P, N, U };
 }
+// subway.js replaces these marker colours in its shader: the band in the colour of the line, and the lamp strip. Here they are plain
+// parts: brushed metal (the line colour is not in the data) and a pale lamp cover.
+const PLAIN = { 0xff00ff: 0x8b9499, 0x00ff00: 0xe6e2d2 };
 export function createMetroEntrances({ THREE }, scene, heightAt) {
   let D = null, G = null, can = null, gl = null, key = '', dead = 0, lp = null, sg = null;
   const base = new URL('.', import.meta.url).href;
   // [BLDG-B] + the underground mall exits of mall-exits.json (scripts/bake-mall-exits.mjs, ESTIMATED; station -1, no number plate),
   //   the same canopy and stair mouth, so the citizens come up and go down there too; without the file, the station exits only
   Promise.all([fetch(base + 'regional-metro.json').then(r => r.json()), fetch(new URL('data/subway-meta.json', document.baseURI)).then(r => r.json()), fetch(base + 'mall-exits.json').then(r => (r.ok ? r.json() : null), () => null)])
-    .then(([d, m, ml]) => { if (dead) return; D = ml?.e?.length ? { ...d, e: [...d.e, ...ml.e] } : d; G = m.geo; if (lp) api.update(lp[0], lp[1]); }, e => console.warn('[metro-entrances] off', e.message));
+    .then(([d, m, ml]) => { if (dead) return; D = ml?.e?.length ? { ...d, e: [...d.e, ...ml.e] } : d; G = m.geo; scene.userData.metroData = d; if (lp) api.update(lp[0], lp[1]); }, e => console.warn('[metro-entrances] off', e.message));
   // boxes [w, h, d, x, y, z, hex, rx, ry, rz] merged into one vertex-coloured geometry (subway.js mBoxes without the addons import)
   const boxes = specs => {
     const P = [], N = [], C = [], c = new THREE.Color();
     for (const [w, h, d, x, y, z, hex, rx, ry, rz] of specs) {
       const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z);
-      c.setHex(hex ?? 0xffffff); const n = g.attributes.position.count;
+      c.setHex(PLAIN[hex] ?? hex ?? 0xffffff); const n = g.attributes.position.count;
       P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < n; i++) C.push(c.r, c.g, c.b); g.dispose();
     }
     const g = new THREE.BufferGeometry();
@@ -64,7 +70,7 @@ export function createMetroEntrances({ THREE }, scene, heightAt) {
     g.computeBoundingSphere(); return g;
   };
   const build = n => {
-    can = new THREE.InstancedMesh(boxes(G.canopy), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .3 }), n);
+    can = new THREE.InstancedMesh(boxes(G.canopy), wearProp(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .3 }), { amount: .8, rust: false }), n);
     gl = new THREE.InstancedMesh(boxes(G.glass), new THREE.MeshStandardMaterial({ color: 0x627788, roughness: .16, metalness: .36, transparent: true, opacity: .44, depthWrite: false, side: THREE.DoubleSide }), n);
     can.name = 'regional-metro-entrances'; gl.name = 'regional-metro-glass'; can.receiveShadow = true;
     for (const m of [can, gl]) { m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
@@ -75,7 +81,7 @@ export function createMetroEntrances({ THREE }, scene, heightAt) {
     if (sg === null) {
       const cv = globalThis.document?.createElement?.('canvas'); sg = false;
       if (cv && drawSignAtlas(cv)) {
-        const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+        const t = restCanvas(new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
         sg = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }));
         sg.name = 'regional-metro-exit-signs'; sg.frustumCulled = true; scene.add(sg);
       }
@@ -107,7 +113,7 @@ export function createMetroEntrances({ THREE }, scene, heightAt) {
     },
     get count() { return can?.count | 0; },
     get signs() { return sg || null; },
-    dispose() { dead = 1; if (sg) { scene.remove(sg); sg.geometry.dispose(); sg.material.map.dispose(); sg.material.dispose(); } for (const m of [can, gl]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } scene.userData.mx = []; scene.userData.mxV = (scene.userData.mxV | 0) + 1; },
+    dispose() { dead = 1; if (sg) { scene.remove(sg); sg.geometry.dispose(); sg.material.map.dispose(); sg.material.dispose(); } for (const m of [can, gl]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } delete scene.userData.metroData; scene.userData.mx = []; scene.userData.mxV = (scene.userData.mxV | 0) + 1; },
   };
   // sign-extras calls update only when the props are rebuilt (chunk commits or 140 m of movement); a player standing still after the
   // last rebuild got no canopies (headless probe at Seomyeon). Also look at the player once a second (cheap: returns unless the 300 m cell changed)

@@ -60,32 +60,54 @@ ${glaze.trim()}
 `;
 
 // The live strip contains display RGB. Use the centre of the actual capture
-// and a local 38 m sphere to approximate parallax without a second depth map.
+// and an upright cylinder 38 m around it to approximate parallax without a
+// second depth map. Reach is horizontal, so a facade keeps its reflection
+// over its full height. The strip ends 45 degrees above and below the
+// horizon: a ray steeper than 27 degrees is compressed into the remaining
+// rows instead of falling back. Either cut left a band of reflecting storeys
+// that followed the centre up and down a tower.
+// The reflection used to fade between 16 and 36 m for every pane, which
+// swept on and off the windows of the street being walked. Now the fade
+// depends on where the mirrored ray leads:
+// - away from the centre, as on a facade seen at a glancing angle along a
+//   street. The strip shows the distance in that direction at about its true
+//   size, so the pane keeps its reflection out to 150 m. Beyond the cylinder
+//   the ray is cut at three times the pane's own distance.
+// - back past the centre, as on a facade that faces it. The strip there is
+//   filled by whatever stands next to the centre, which a distant pane would
+//   show many times too large. These panes fade out between 16 and 70 m.
 export const localReflection = `
 uniform vec3 uBlockEye;
 uniform float uBlockMix;
 vec3 streetReflection(sampler2D panorama,vec3 fallback,vec3 pos,vec3 normal,float pane){
   if(uBlockMix<.01 || pane<.01)return fallback;
   vec3 offset=pos-uBlockEye;
-  float r=length(offset);
-  if(r>36.)return fallback;
+  float reach=dot(offset.xz,offset.xz);
+  if(reach>22500.)return fallback;
   vec3 eye=normalize(cameraPosition-pos);
   vec3 ray=reflect(-eye,normal);
-  float b=dot(offset,ray);
-  vec3 hit=offset+ray*(sqrt(b*b+1444.-r*r)-b);
+  float a=max(.0001,dot(ray.xz,ray.xz));
+  float b=dot(offset.xz,ray.xz);
+  float span=sqrt(reach);
+  float away=smoothstep(0.,.35,b/max(.001,sqrt(a)*span));
+  float weight=pane*mix(1.-smoothstep(16.,70.,span),1.-smoothstep(60.,150.,span),away);
+  if(weight<.004)return fallback;
+  float back=min(b,0.);
+  float wall=max(1444.,(reach-back*back/a)*mix(1.1142,9.,away*smoothstep(36.,60.,span)));
+  vec3 hit=offset+ray*((sqrt(b*b+a*(wall-reach))-b)/a);
   bool x=abs(hit.x)>abs(hit.z);
   float m=x?hit.x:hit.z;
   float id=(x?0.:2.)+step(m,0.);
   vec2 coord=vec2((x?hit.z:-hit.x)*sign(m),hit.y)/max(.001,abs(m));
-  float w=1.-smoothstep(.78,.985,abs(coord.y));
-  if(w<.001)return fallback;
+  float steep=max(0.,abs(coord.y)-.5);
+  coord.y=sign(coord.y)*(min(abs(coord.y),.5)+.5*steep/(.5+steep));
   vec2 uv=.5+.5*clamp(coord,vec2(-.995),vec2(.995));
   uv.x=(uv.x+id)*.25;
   vec3 rgb=textureLod(panorama,uv,0.).rgb;
   float fresnel=1.-clamp(dot(eye,normal),0.,1.);
   vec3 tint=mix(vec3(.69,.86,.96),vec3(1.),fresnel);
   vec3 local=tint*rgb*rgb*(.46+.62*fresnel);
-  return mix(fallback,local,w*pane*(1.-smoothstep(16.,36.,r))*.83);
+  return mix(fallback,local,weight*.83);
 }`;
 
 export function applyStreetFacades({ wall, px, ui }, section) {
@@ -103,18 +125,17 @@ export function applyStreetFacades({ wall, px, ui }, section) {
   between(wall[1], 'int wA=1;', 'ivec4 wCl=', 'vec3 wLight=vec3(0.);float wTrim=0.;vec3 sillProfile=vec3(0.);');
   between(wall[1], 'wWm=gMk*wFc;', '{float fF=S(.14,.46', `
     float edgeX=min(wFu.x,1.-wFu.x);
-    float frame=wA==0?.07:wA==1?.21:wA==2?.02:wA==3||wA==6?.12:wA==4?.24:.09;
-    float sill=wA==0?.16:wA==1||wA==4?.23:wA==3?.41:wA==5?.20:.24;
-    float lintel=wA==0?.90:wA==1?.80:wA==3?.82:wA==6?.76:wA==5?.84:.79;
+    float frame=wA==0?.07:wA==1?.21:wA==2?.02:wA==3||wA==6?.12:wA==4?.24:wA==7?.18:.09;
+    float sill=wA==7?.24:wA==0?.16:wA==1||wA==4?.23:wA==3?.41:wA==5?.20:.24;
+    float lintel=wA==7?.92:wA==0?.90:wA==1?.80:wA==3?.82:wA==6?.76:wA==5?.84:.79;
     float span=lintel-sill;
     float yd=wFu.y-sill;
     float salt=fract(float(wCl.x)*.618+.27);
     float clear=1.-S(.06,.2,max(wfw.x,wfw.y));
-    if(wOv<.5&&wA!=4&&wA!=3&&isR<.5){
-      vec3 stone=salt<.36?vec3(1.14,1.035,.89):salt<.68?vec3(1.03,1.025,.99):vec3(.92,.97,.99);
-      wlC*=stone*mix(.86,1.13,fract(salt*4.3));
-    }
+    if(wOv<.5&&wA!=4&&wA!=3&&isR<.5)wlC*=mix(.93,1.07,fract(salt*4.3));
     if(wWm>.5){
+      // Glass has no masonry courses. Without this the frame bars carried the relief of the brick around them.
+      wQb=wQt=0.;
       float y=yd/span;
       float paneY=min(yd,lintel-wFu.y);
       float shade=1.-S(.01,.11,min(paneY,edgeX-frame));
@@ -127,13 +148,16 @@ export function applyStreetFacades({ wall, px, ui }, section) {
       float gap=min(margin.x,margin.y);
       float width=margin.x<margin.y?fw.x:fw.y;
       float jamb=1.-S(.007-width,.007+width,gap);
-      float rim=1.-S(.006,.013+width,abs(gap-.013));
       float resolved=1.-S(.018,.076,max(wfw.x,wfw.y));
-      float face=margin.y<margin.x?(inset.y<.5?1.:.19):.39;
-      float reveal=max(jamb,rim*.86)*resolved;
-      float teal=step(.4,salt)*step(.5,float(wCl.w))+.2*step(salt,.4);
-      gBs=mix(gBs,vec3(.047,.118,.116),teal);
-      skT=mix(skT,vec3(.32,.53,.55),teal);
+      float face=margin.y<margin.x?(inset.y<.5?.90:.42):.72;
+      float reveal=jamb*resolved;
+      // Glass colour per building (estimated shares): mostly clear float glass, some
+      // bronze, and green reflective coating on a few, as on older office blocks.
+      float coat=fract(salt*7.7);
+      vec3 deepTone=coat<.13?vec3(.047,.105,.1):coat<.25?vec3(.085,.07,.055):vec3(.058,.066,.074);
+      vec3 paleTone=coat<.13?vec3(.33,.5,.51):coat<.25?vec3(.46,.42,.37):vec3(.41,.46,.51);
+      gBs=mix(gBs,deepTone,.85);
+      skT=mix(skT,paleTone,.85);
       vec3 wSk=mix(skT,mix(vec3(dot(uSkyTint,vec3(.3,.59,.11))),uSkyTint,.54),.50);
       float az=clamp(.22+wFr*.76,0.,.94);
       vec3 view=mix(gBs*(.66+.77*w1),wSk*(.38+.87*wFr)*(.62+.56*S(-.16,.4,-wEye.y))*(1.-uNight*.42),az)*shd;
@@ -164,7 +188,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         // The bar follows the bay, not a coarse world-space coordinate.
         float aw=clamp(wfw.y*.48,.002,.1);
         float line=y-.245;
-        float transom=(wA==0||wA==5||wA==6||wA==2)?1.:0.;
+        float transom=(wA==0||wA==7||wA==5||wA==6||wA==2)?1.:0.;
         float bar=transom*(1.-S(max(0.,.012-aw),.012+aw,abs(line)*span))*min(1.,.015/aw);
         float seal=1.-S(.002,.018+aw,min(paneY,edgeX-frame));
         float opening=step(.78,w1)*(1.-S(-.02,.02,line))*transom;
@@ -178,11 +202,42 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         float slats=step(.82,fract(innerY*23.))*(1.-S(.15,.5,wfw.y*23./span));
         float pull=1.-S(.005,.017+aw,abs(innerY-endY)*span);
         vec3 fabric=mix(vec3(.34,.37,.37),vec3(.61,.55,.46),fract(w1*5.3));
+        float shut=blind*height;
+        // What hangs in front of the room lamps after dark. Read by the nightRoom section.
+        vec3 lace=fabric*(1.10-.17*slats-.60*pull);
         view=mix(view,fabric*(1.-.24*slats-.48*pull)*(1.-uNight*.6),
-          blind*height*.74*(1.-.65*wFr)*clear);
+          shut*.74*(1.-.65*wFr)*clear);
+        // Homes: about one window in five has curtains parted by hand, one in four obscured glass, whole or only its
+        // lower half. Shares and colours are estimated.
+        if(wCl.w!=1&&(wA==1||wA==3||wA==4)){
+          float pick=fract(cover*17.3),thin=1.-S(.012,.05,wfw.x),veil=0.;
+          vec3 cloth=vec3(0.);
+          if(cover>.34&&cover<.56){
+            float x=wFu.x-.05*slope.x;
+            float part=(.5-frame)*.75*pick*S(.2,.4,pick);
+            float fold=sin(x*155.+3.*sin(x*21.+w1*9.));
+            veil=S(part-aw,part+.006+aw,abs(x-.5));
+            cloth=mix(pick<.35?vec3(.50,.47,.41):pick<.7?vec3(.57,.56,.53):vec3(.31,.33,.35),vec3(.46,.39,.33),step(.86,w2))*(1.+.16*fold*thin)*(.74+.26*y);
+          }else if(cover>.56&&cover<.80){
+            veil=pick<.62?1.:1.-S(.5-aw,.5+aw,y);
+            cloth=mix(vec3(.30,.345,.335),vec3(.40,.425,.42),w1)*(.80+.28*y);
+          }
+          view=mix(view,cloth*(1.-uNight*.6),veil*.80*(1.-.65*wFr)*clear);
+          wLight*=1.-.45*veil*clear*step(.56,cover);
+          shut=max(shut,veil);
+          if(veil>.0)lace=cloth*mix(vec3(1.2),vec3(2.2,2.02,2.),step(.56,cover));
+          // Small panes face the houses opposite, not the open sky.
+          float grey=.5*clear*(1.-uNight);
+          vec3 lum=vec3(.3,.59,.11);
+          view=mix(view,vec3(dot(view,lum))*vec3(.99,1.01,1.),grey);
+          wLight=mix(wLight,vec3(dot(wLight,lum))*vec3(.99,1.01,1.),grey);
+        }
+        wCov=vec4(lace,shut);
+        wNr=clear*S(.32,.7,uNight);
+        wAa=.004+.6*max(wfw.x,wfw.y);
         float head=S(.62,.95,innerY);
         float corner=S(.32,.48,abs(wFu.x-.5-.09*slope.x));
-        float openRoom=(1.-blind*height)*resolved*(1.-wFr)*(1.-uNight);
+        float openRoom=(1.-shut)*resolved*(1.-wFr)*(1.-uNight);
         view*=1.-.34*shade*clear;
         view*=1.+openRoom*(.53*head-.37*corner-.16);
         if(uTrace>1.5 && openRoom>.01){
@@ -193,22 +248,139 @@ export function applyStreetFacades({ wall, px, ui }, section) {
           view=mix(view,light*roomTone,openRoom*.64);
           view*=1.-openRoom*.39*S(.74,.95,y);
         }
+        // Shops and small offices by day: every floor is one tenant, so its blinds share one cloth. What stands behind clear
+        // glass differs along the floor: mostly nothing, else chair backs, a monitor, a plant or a blind let down over one sash.
+        // Blinds hang exactly where the night picture has them. After dark this fades out. Shares and colours are estimated.
+        float sun=clear*(1.-uNight);
+        if(sun>.01&&(wA==0||wA==2||wA==5||wA==6||wA==7)){
+        float tenant=t45Sample(wCl.x,-71,wCl.z),item=t45Sample(wCl.x,wCl.y,wCl.z+601),free=(1.-shut)*sun;
+        vec2 mb=(abs(wqX)+abs(wqY))/max(wfw,vec2(1e-6)),pa=max(abs(wqX)+abs(wqY),vec2(.002));
+        bool small=(wA==2||wA==6)&&wCl.z<8;
+        float see=1.-.6*wFr;
+        // True angle in metres: the capped slope of the reveals would bend straight rows of lamps.
+        vec2 way=vec2(dot(wEye,wT),wEye.y)/max(.06,dot(wEye,rN));
+        // Two or three blinds side by side, with a slit between them.
+        float slit=abs(fract(wFu.x*4.)-.5)*mb.x*.25,cut=(1.-S(.006,.010+pa.x,slit))*min(1.,.02/pa.x)*step(.4,fract(tenant*5.7));
+        // roller blinds are plain cloth, the others keep their slats
+        float dye=fract(tenant*7.31),roll=step(.45,fract(tenant*13.7));
+        vec3 own=dye<.36?vec3(.62,.62,.59):dye<.62?vec3(.56,.50,.40):dye<.84?vec3(.36,.38,.39):vec3(.13,.18,.23);
+        view=mix(view,own*(1.-.26*slats*(1.-roll)-.45*pull)*(.80+.24*y)*(1.-.5*cut),shut*sun*.88*see);
+        if(tenant<.40){
+        // Lamps on the ceiling, seen from the street through clear glass: tubes, or small square panels on some floors.
+        float rise=max(-way.y,.02),d=(.95-wFu.y)*3.35/rise;
+        vec2 at=vec2((wU-way.x*d)*.55,d*.52+tenant*9.);
+        vec2 soft=vec2(pa.x+pa.y*abs(way.x)/rise,pa.y/rise)*vec2(.55,.52)+.012;
+        vec2 lamp=tenant<.14?vec2(.10,.09):vec2(.34,.06),box=clamp((lamp-abs(fract(at)-.5))/soft+.5,0.,1.)*min(vec2(1.),2.*lamp/soft);
+        float roof=(1.-S(5.,7.,d))*step(.02,-way.y)*free;
+        view=mix(view,vec3(.21,.215,.21)*(1.-.07*d),roof*.8*see);
+        wLight*=1.-.35*free;
+        wLight+=vec3(.30,.315,.32)*box.x*box.y*roof*see;
+        }
+        // Things stand along the wall in steps of 2.4 m, seen through whichever pane is in front: the position in metres is
+        // steady close up, a bay width taken from derivatives is not. It moves with the eye by the distance from the pane.
+        if(wCl.w==1&&free>.01){
+        vec2 at=vec2(wU,yd*3.35)-slope*.34;
+        float place=floor(at.x/2.4),what=t45Sample(wCl.x,int(place),wCl.z+777),vary=fract(what*977.3),fine=max(pa.x,pa.y),solid=0.;
+        vec2 q=vec2(at.x-(place+.5)*2.4-(vary-.5)*1.3,at.y);
+        vec3 thing=vec3(0.);
+        if(what<.20){
+        // The back of an office chair.
+        solid=clamp(.5-(length(max(abs(q)-vec2(.13,.18+.10*vary),0.))-.09)/fine,0.,1.);
+        thing=(what<.12?vec3(.075,.08,.088):vec3(.15,.165,.19))*(.8+.35*S(.0,.35,q.y));
+        }else if(what<.34){
+        // A monitor on a desk at the window.
+        float d=max(abs(q.x)-.27,abs(q.y-.29)-.165),leg=max(abs(q.x)-.035,q.y-.2);
+        solid=clamp(.5-min(d,leg)/fine,0.,1.);
+        thing=what<.28?vec3(.055,.058,.063):vec3(.28,.29,.295);
+        }else if(what<.42){
+        // A pot plant.
+        q.y=(q.y-.16-.16*vary)*.8;
+        float leaf=abs(sin(atan(q.y,q.x)*3.5+vary*9.)),len=length(q);
+        solid=clamp(.5-(len-(.20+.16*vary)*(.45+.55*sqrt(leaf)))/fine,0.,1.);
+        thing=mix(vec3(.045,.075,.035),vec3(.13,.19,.075),leaf*S(.02,.3,len))*(.8+.5*S(-.2,.3,q.y));
+        }else if(small&&wCl.z<6&&what>.94&&t45Sample(wCl.x,-71,-9)<.3){
+        // Now and then an older small building has a few cartons left at the window.
+        float x=q.x/.45+.5*step(.5,vary),col=floor(x),n=fract(vary*37.7+col*.383),lay=.26+.09*fract(n*5.);
+        float level=floor(at.y/lay),h=fract(n*17.3+level*.37),gap=(.40+.10*h-abs(x-col-.5))*.45,rung=fract(at.y/lay)*lay;
+        solid=clamp((lay*floor(1.+n*2.4)-at.y)/fine+.5,0.,1.)*clamp(gap/fine+.5,0.,1.)*step(-1.5,col)*step(col,.5);
+        thing=(h<.75?vec3(.33,.245,.16)*(.8+.4*h):vec3(.42,.42,.40))*(1.-.45*(1.-S(.004,.012+fine,min(rung,lay-rung))));
+        }
+        if(item>.42&&item<.55){
+        // One roller blind let down in front of one sash only.
+        float drop=(yd-span*mix(.15,.75,fract(item*61.7)))*3.35,lean=step(.485,item)*2.-1.;
+        float cloth=clamp(drop/fine+.5,0.,1.)*clamp(((wFu.x-.5)*lean*mb.x-.02)/fine+.5,0.,1.);
+        thing=mix(thing,own*(.72+.2*y)*(1.-.4*(1.-S(.012,.02+fine,drop))),cloth);
+        solid=max(solid,cloth);
+        }
+        solid*=free;
+        view=mix(view,thing,solid*.92*see);
+        wLight*=1.-.5*solid;
+        }
+        if(small&&item>.90){
+        // One sash pushed aside: no pane there, so no reflection either.
+        float gapW=.12+2.*(item-.90),gone=clamp((gapW-(wFu.x-frame))*mb.x/pa.x+.5,0.,1.)*S(-.01,.01,line)*sun;
+        view*=1.-.45*gone*(1.-shut);
+        wLight*=1.-.93*gone;
+        }else if(item>.78&&item<.86){
+        // a pane replaced later, with glass from another batch
+        vec3 batch=item<.82?vec3(1.06,.98,.88):vec3(.80,.97,.95);
+        view*=mix(vec3(1.),batch,free);
+        wLight*=mix(vec3(1.),batch,free);
+        }
+        }
         // Glass sits behind the projecting head. Occlusion falls off into
         // the reveal and is independent of the street reflection.
         float hood=(1.-S(.008,.095+aw,lintel-wFu.y))*resolved;
         float sideShade=S(.34,.49,abs(wFu.x-.5))*resolved;
         float occlusion=(.57*hood+.25*sideShade)*(1.-.74*uNight);
         view*=1.-occlusion;
-        wLight*=(1.-.65*blind*height*clear)*(1.-occlusion);
+        wLight*=(1.-.65*shut*clear)*(1.-occlusion);
         wLight*=mix(.70,1.18,w2);
         view=mix(view,vec3(.026,.032,.037),max(bar,seal*.8)*clear);
         view+=vec3(.12,.128,.125)*light*transom*clear;
         wLight*=1.-.63*max(bar,seal)*clear;
         wLight*=1.-.6*opening*clear;
-        vec3 metal=mix(vec3(.095,.109,.122),wlC*.69,.38);
-        view=mix(view,metal*face,jamb*resolved);
-        view+=vec3(.17,.18,.19)*rim*resolved*min(1.,.011/width);
-        wTrim=max(reveal,max(bar,seal*.77)*clear);
+        // The sides of the opening are the wall itself, in the shades of the drawn reveals (facade-relief.js), so
+        // that windows do not change from black outlines to pale stone where the drawn parts take over.
+        view=mix(view,wlC*face,jamb*resolved);
+        float joined=0.;
+        #ifndef FACADE_RELIEF
+        // The joinery of facade-relief.js in short: frame and sash in metres, with the same finish and the insect
+        // screen on the same side, so a window keeps its look where the drawn parts take over. Thin bars melt into their mean.
+        {
+          vec2 mp=abs(wqX)+abs(wqY),mb=mp/max(wfw,vec2(1e-6)),q=margin*mb,pa=max(mp,vec2(.001));
+          bool sashes=wA!=0&&wA!=5&&wA!=7;
+          float pick=t45Sample(wCl.x,-53,-59);
+          vec3 tone=(!sashes?pick>.3:wA==2||wA==6?pick>.6:pick>.9)?vec3(.05,.053,.058)
+          :sashes&&(wA==2||wA==6?pick<.25:pick<.5)?vec3(.7,.69,.66)
+          :sashes&&wA!=2&&wA!=6&&pick>=.68?vec3(.105,.068,.045):vec3(.36,.37,.38);
+          vec2 edge=clamp((vec2(sashes?.094:.045)-q)/pa+.5,0.,1.)*clamp(q/pa+.5,0.,1.)*min(vec2(1.),.13/pa);
+          float at=wA==3?.13:wA==5?.1667:0.,off=(abs(inset.x-.5)-at)*mb.x,d=abs(off);
+          float post=clamp((.028-d)/pa.x+.5,0.,1.)*min(1.,.056/pa.x);
+          if(wA==1)post=max(post,clamp((.026-abs(inset.y-.64)*mb.y)/pa.y+.5,0.,1.)*min(1.,.052/pa.y));
+          float solid=1.-(1.-edge.x)*(1.-edge.y)*(1.-post);
+          float open=clamp(min(q.x/pa.x,q.y/pa.y)+.5,0.,1.);
+          solid*=open;
+          if(sashes){
+            float run=wqX.x*dFdx(vMapUv.x)+wqY.x*dFdy(vMapUv.x),x=run<0.?1.-inset.x:inset.x;
+            float behind=clamp((.5-at-x)*mb.x/pa.x+.5,0.,1.)*open;
+            // the front sash shades the pane behind it
+            view*=1.-.45*behind*(1.-S(.02,.12,(.5-at-x)*mb.x))*clear;
+            float net=w2<.78?behind*clear:0.;
+            view=mix(view,vec3(.075,.08,.085),.45*net);
+            wLight*=1.-.6*net;
+            // groove between the outer frame and the sash
+            float groove=1.-S(.004,.006+pa.x,abs(min(q.x,q.y)-.042));
+            tone*=1.-.55*groove*min(1.,.012/pa.x);
+            tone*=mix(1.,.72,behind*(1.-edge.x)*(1.-edge.y)*S(0.,.02,-off));
+          }
+          view=mix(view,tone*(1.-.4*hood),solid);
+          wRg=mix(wRg,.5,solid);
+          joined=solid;
+          wLight*=1.-solid;
+        }
+        #endif
+        wTrim=max(max(reveal,joined),max(bar,seal*.77)*clear);
         wLight*=1.-reveal;
         wWm*=1.-.985*wTrim;
       }
@@ -233,14 +405,14 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         wTrim=max(wTrim,cap*clear);
         float pocket=max(post*vert,line*within);
         float middle=within*step(0.,yd)*step(wFu.y,lintel);
-        wTrim=max(wTrim,max(middle,pocket*.85)*clear);
+        wTrim=max(wTrim,max(middle*.3,pocket*.5)*clear);
         float relief=1.-.37*pocket;
         wlC=mix(wlC,wlC*relief,clear);
-        wlC=mix(wlC,vec3(.054,.065,.074),middle*clear*.91);
+        wlC=mix(wlC,vec3(.054,.065,.074),middle*clear*.3);
         if(wA==6||wA==5||wA==1){
           float seam=1.-S(.004,.018+fy,abs(wFu.y-.055));
           float lit=1.-S(.006,.022+fx,abs(col+.051));
-          wlC*=1.+(.21*lit-.33*seam)*clear;
+          wlC*=1.+((wA==6?.21:0.)*lit-.33*seam)*clear;
         }
       }
       diffuseColor.rgb=wlC;
@@ -397,7 +569,7 @@ function applyCurtainGlass(px,section) {
       }
       float screenY=pu.y-.097*gEye.y/max(.32,dot(gN,gEye));
       float cover=S(blindEnd-gFw.y,blindEnd+gFw.y+.004,screenY);
-      float curtain=step(.62,variation)*gPm*(1.-uNight)*closeUp*(1.-gFr);
+      float curtain=step(.62,variation)*step(.5,abs(fl))*gPm*(1.-uNight)*closeUp*(1.-gFr);
       float weighted=curtain*cover;
       float hem=1.-S(.004,.014+gFw.y,abs(screenY-blindEnd));
       vec3 fabric=mix(vec3(.15,.166,.165),vec3(.27,.244,.202),light);
@@ -450,7 +622,7 @@ function applyCurtainGlass(px,section) {
       float wash=1.-S(.02,.4,abs(hp.y-.875));
       float reveal=(.43*slot+.07*wash)*(1.-cut*.33)+.044*base*inner;
       vec3 warm=mix(vec3(1.,.65,.38),vec3(1.,.89,.72),h1);
-      gReflect+=warm*(reveal*wall+cl*.17+.035*rc.r)*pm*(.25+.75*nP)*(1.-S(6400.,19600.,d2));
+      gReflect+=warm*(reveal*wall+cl*.17+(.24-.14*nP)*rc.r)*pm*(1.2-.2*nP)*(1.-S(6400.,19600.,d2));
       ib=0.;
     }
   `);

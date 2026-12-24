@@ -6,7 +6,18 @@ import {
   calcTransitFare, calcTaxiFare, scaleMealPrice, calcDeliveryTip, calcHomeDeposit, calcKtxFare,
 } from '../public/lib/kr-life-economy.js';
 import { monthOf, settleWallet } from '../public/god/body.js';
-import { hydrateLifeState } from '../public/life/life.js';
+import { activityNeeds, hydrateLifeState } from '../public/life/life.js';
+
+// 같은 식비를 냈는데 시간을 넘긴 집밥만 간식으로 계산되지 않도록 검사한다.
+{
+  const { acts } = JSON.parse(fs.readFileSync('public/data/life.json', 'utf8'));
+  const snack = activityNeeds(acts, 'eat', { w: .8 });
+  const home = activityNeeds(acts, 'eat', { w: .8, fullMeal: true });
+  assert.deepEqual(home, { ...snack, hun: acts.offmeal[0].hun });
+  assert.equal(snack.hun, acts.eat[0].hun * .8);
+  assert.ok(snack.hun < home.hun);
+  assert.deepEqual(activityNeeds(acts, 'eat', { w: .8 }), snack);
+}
 
 // 1) 전국 지역 판별: 지명 문자열 및 위경도 좌표
 assert.equal(detectRegion('서울특별시 강남구 역삼동').id, 'gangnam');
@@ -52,14 +63,14 @@ const baseCitizen = { uuid: 'c1', age: 38, occupation: '사무원', family_type:
 const jan = Date.UTC(2026, 0, 15, 3);
 const apr = Date.UTC(2026, 4, 15, 3); // 봄(5월): 난방이 끝난 달 (4월은 이제 난방도일만큼 조금)
 const mGangnamJan = monthOf({ ...baseCitizen, districtShort: '강남구' }, jan);
+// 생활비는 달마다 사람마다 다르므로(god/body.js SPEND_SD) 300명의 평균으로 견준다
+const meanC = (districtShort, t) => { let s = 0; for (let i = 0; i < 300; i++) s += monthOf({ ...baseCitizen, uuid: 'c' + i, districtShort }, t).C; return s / 300; };
 const mSeoulApr = monthOf({ ...baseCitizen, districtShort: '마포구' }, apr);
-const mJeonbukApr = monthOf({ ...baseCitizen, districtShort: '전주시' }, apr);
-assert.ok(mGangnamJan.C > mSeoulApr.C && mSeoulApr.C > mJeonbukApr.C, '생활비: 강남 겨울 > 서울 봄 > 전북 봄');
+assert.ok(meanC('강남구', jan) > meanC('마포구', apr) && meanC('마포구', apr) > meanC('전주시', apr), '생활비: 강남 겨울 > 서울 봄 > 전북 봄');
 assert.ok(mGangnamJan.util.extraWon > 0 && mSeoulApr.util.extraWon === 0);
 
-const sGangnam = settleWallet({ ...baseCitizen, districtShort: '강남구', housing_type: '월세' }, 2000000, 24 * 10, jan);
-const sJeonbuk = settleWallet({ ...baseCitizen, districtShort: '전주시', housing_type: '자가' }, 2000000, 24 * 10, apr);
-assert.ok(sGangnam.out > sJeonbuk.out, '강남 월세 겨울 지출이 전북 자가 봄 지출보다 크다');
+const meanOut = (n, t) => { let s = 0; for (let i = 0; i < 300; i++) s += settleWallet({ ...baseCitizen, ...n, uuid: 'c' + i }, 9000000, 24 * 10, t).out; return s / 300; };
+assert.ok(meanOut({ districtShort: '강남구', housing_type: '월세' }, jan) > meanOut({ districtShort: '전주시', housing_type: '자가' }, apr), '강남 월세 겨울 지출이 전북 자가 봄 지출보다 크다');
 
 // 3) 대중교통 지역 요금, 조조할인, 통합환승할인
 const seoulEarly = calcTransitFare({ mode: 'sub', km: 5, region: REGIONS.seoul, hour: 6.0 });
@@ -121,7 +132,8 @@ assert.ok(txJeju.base < txSeoulDay.base);
 // 5) 외식, 편의점, 저가커피, 배달팁, 보증금, KTX 지역 가격 계층
 assert.ok(scaleMealPrice(10000, REGIONS.gangnam) > scaleMealPrice(10000, REGIONS.seoul));
 assert.ok(scaleMealPrice(10000, REGIONS.seoul) > scaleMealPrice(10000, REGIONS.jeonbuk));
-assert.ok(scaleMealPrice(10000, REGIONS.jeju) > scaleMealPrice(10000, REGIONS.seoul), '제주 관광, 물류 외식 단가 반영');
+assert.ok(scaleMealPrice(10000, REGIONS.jeju) < scaleMealPrice(10000, REGIONS.seoul), '참가격 2026-08: 제주 8개 메뉴도 서울보다 쌈(기하평균 0.94)');
+assert.equal(REGIONS.chungbuk.mealIdx, .85); assert.equal(REGIONS.daejeon.mealIdx, .94);
 assert.ok(calcDeliveryTip(300, REGIONS.seoul) < calcDeliveryTip(1000, REGIONS.seoul));
 assert.ok(calcDeliveryTip(1000, REGIONS.seoul) < calcDeliveryTip(2000, REGIONS.seoul));
 assert.ok(calcHomeDeposit(30, REGIONS.gangnam) > calcHomeDeposit(30, REGIONS.seoul));
@@ -155,3 +167,14 @@ assert.deepEqual(hydrated.owned, { w: [0], f: [0] });
 assert.equal(hydrated.sk.cook, 320);
 
 console.log('[PASS] life-economy-realism');
+// 경북(2025-12-10), 경남(2026-07-01) 중형택시 인상 반영
+assert.deepEqual([REGIONS.gyeongbuk.transit.taxiBase, REGIONS.gyeongbuk.transit.taxiBaseM, REGIONS.gyeongbuk.transit.taxiStepM], [4500, 1700, 128]);
+assert.deepEqual([REGIONS.gyeongnam.transit.taxiBase, REGIONS.gyeongnam.transit.taxiStepM], [4600, 128]);
+assert.equal(calcTaxiFare({ distM: 1000, region: REGIONS.gyeongbuk, hour: 12 }).fare, 4500);
+console.log('[PASS] 경북 경남 택시');
+// 지방 시내버스 인상(전북 2025-08, 충북 2024-11: 카드 1,650원), 전북 택시 134 m
+assert.equal(REGIONS.jeonbuk.transit.bus, 1650); assert.equal(REGIONS.chungbuk.transit.bus, 1650); assert.equal(REGIONS.jeonbuk.transit.taxiStepM, 134);
+console.log('[PASS] 전북 충북 버스');
+assert.deepEqual([REGIONS.sejong.transit.taxiBase, REGIONS.sejong.transit.taxiStepM], [4000, 97], '세종 택시 2024-08');
+assert.equal(REGIONS.jeonnam.transit.bus, 1600, '전남 시 지역 시내버스 2026-07');
+assert.equal(REGIONS.gyeongnam.transit.bus, 1650, '창원 2025-08');

@@ -32,12 +32,14 @@ import { createPicnic, siteOf as pcSiteOf, slipsFor, heat as pcHeat, daytime as 
 import { createBusking, buskerOn, evening as bkEvening, songFor, notesBetween, midiHz, hash as bkHash, SHOW_R as BK_SHOW_R, LISTEN_R as BK_LISTEN_R, LEAVE_R as BK_LEAVE_R, BUSK_XP, BUSK_PARTS, BUSK_COL } from './busk-core.js';
 import { createFishing, waterKind, FISH, FISH_KEY, FISH_XP, BITE_S as FISH_BITE_S, WATER_NAME, FLOAT_PARTS, FLOAT_COL } from './fish-core.js';
 import { createKite, kiteSites, KITE_R, KITE_PARTS, KITE_COL, HOLD_S as KITE_HOLD_S, DAY_H as KITE_DAY_H, KITE_XP } from './kite-core.js';
-import { createPigeons, BIRD_PARTS, BIRD_COL, PIGEON_XP, FLY_S as PG_FLY_S } from './pigeon-core.js';
+import { createPigeons, PIGEON_XP, FLY_S as PG_FLY_S } from './pigeon-core.js';
 import { createJegi, jegiSites, JEGI_R, WIN as JEGI_WIN, REC_XP as JEGI_XP, GOAL as JEGI_GOAL, GOAL_XP as JEGI_GOAL_XP } from './jegi-core.js';
 import { createYut, NODES, LABEL, YUT_XP, YUT_R } from './yut-core.js';
 import { createBoats, findLaunch, BOAT_COL, BOAT_XP, GOAL_M as BT_GOAL, REST_S as BT_REST_S } from './boat-core.js';
 import { createErrands, PARCELS as ERRAND_PARCELS } from './errand-core.js';
-import { createCats, COATS as CAT_COATS, CAT_PARTS, CAT_REWARD } from './cat-core.js';
+import { plainView } from '../lib/plain-view.js';
+import { placeCat, placeFlock } from './street-animals.js';
+import { createCats, COATS as CAT_COATS, CAT_REWARD } from './cat-core.js';
 import { createSkips, nearWater, SKIP_KEY, REC_XP as SKIP_XP, PERIOD as SKIP_PERIOD } from './skip-core.js';
 import { kstNow as nmKst } from './night-market.js';
 import { QUIZ_DATA } from './quiz-data.js';
@@ -98,6 +100,16 @@ const fmtD = d => (d < 1e3 ? `${Math.round(d)}m` : `${(d / 1e3).toFixed(1)}km`);
 export const REWARD = { arrive: [120, 1000], spot: [50, 500], complete: [250, 3000], food: [40, 400], foodComplete: [200, 2000], rail: [30, 300], railLine: [100, 1000], railAll: [500, 5000], photo: [40, 400], photoAll: [300, 3000], pass: [40, 400], passAll: [300, 3000], quiz: [60, 1000], view: [50, 500], viewAll: [300, 3000], metro: [10, 100], sun: [40, 400], sunAll: [300, 3000], metroLine: [200, 2000], metroCity: [300, 3000], tourStop: [20, 200], tour: [150, 1500] };
 const fmtMin = m => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`);
 
+// Shared by the browser and local PC trips. The caller owns the payment
+// timing, including any hold after a teleport.
+export function discoveryPay(ev) {
+  const R = REWARD;
+  const nA = +ev.first, nS = ev.found.length, nC = +!!ev.complete, nF = ev.foodFound.length, nFC = +!!ev.foodComplete;
+  const xp = nA * R.arrive[0] + nS * R.spot[0] + nC * R.complete[0] + nF * R.food[0] + nFC * R.foodComplete[0];
+  const won = nA * R.arrive[1] + nS * R.spot[1] + nC * R.complete[1] + nF * R.food[1] + nFC * R.foodComplete[1];
+  return { xp, won, nS, nF, nC, nFC };
+}
+
 export function createCityDiscovery({ toast, toXZ, teleport, G, reward, requestedAt = performance.now() }) {
   // window.__game.traffic is a getter that returns the traffic manager (main.js G); the lazy-module context passes traffic: () => R.traffic
   const trafficNow = () => { const t = G?.traffic; return typeof t === "function" ? t() : t; };
@@ -131,6 +143,7 @@ export function createCityDiscovery({ toast, toXZ, teleport, G, reward, requeste
 #city-banner .cb-meta{font-size:13px;opacity:.95}
 #city-banner .cb-list{margin-top:8px;font-size:12px;line-height:1.6;opacity:.9}
 #city-banner .cb-list s{opacity:.82}
+body.mb-port.cb-on #god-vg.folded{visibility:hidden}
 body.cb-on #ui-coach.open{opacity:0;visibility:hidden;pointer-events:none;transition:none}
 body.cb-on #toast{top:var(--cb-toast,calc(14% + 240px))!important}
 body.mb-land.cb-on #toast{top:calc(100px + var(--mb-t,0px))!important;left:calc(12px + var(--mb-l,0px))!important;right:auto!important;transform:none!important;max-width:min(224px,calc(50vw - 190px))!important}
@@ -148,7 +161,7 @@ body.photo-mode > #photo-frame:not(#c):not(#ui-photo):not(#mb-root):not(#ui-menu
 #photo-frame .pf-t{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:15px;font-weight:800;letter-spacing:.04em;white-space:nowrap;padding:2px 10px;border-radius:8px;background:rgba(10,16,28,.66)}
 #photo-frame .pf-h{position:absolute;left:50%;top:38px;transform:translateX(-50%);font-size:12px;white-space:nowrap;padding:1px 9px;border-radius:8px;background:rgba(10,16,28,.66)}
 @media (max-width:600px),(max-height:500px){#city-banner{top:9%;width:86vw}#city-banner .cb-name{font-size:30px}#city-banner .cb-list{font-size:12px;line-height:1.45}}
-body.mb-touch #city-banner{top:calc(145px + var(--mb-t,0px));left:calc(12px + var(--mb-l,0px));right:calc(60px + var(--mb-r,0px));width:auto;max-height:calc(100vh - 380px);overflow:hidden;padding:8px 12px 10px;transform:translateY(-8px)}body.mb-touch #city-banner.on{transform:none}body.mb-touch #city-banner .cb-name{font-size:28px}body.mb-touch #city-banner .cb-line{width:60%}@media (orientation:landscape){body.mb-touch #city-banner{top:calc(50px + var(--mb-t,0px));left:50%;right:auto;width:min(300px,38vw);max-height:calc(100vh - 70px);transform:translate(-50%,-8px)}body.mb-touch #city-banner.on{transform:translate(-50%,0)}}
+body.mb-touch #city-banner{top:calc(var(--follow-y,145px) + 40px);left:calc(12px + var(--mb-l,0px));right:calc(60px + var(--mb-r,0px));width:auto;max-height:calc(100vh - var(--follow-y,145px) - 274px);overflow:hidden;padding:8px 12px 10px;transform:translateY(-8px)}body.mb-touch #city-banner.on{transform:none}body.mb-touch #city-banner .cb-name{font-size:28px}body.mb-touch #city-banner .cb-line{width:60%}@media (orientation:landscape){body.mb-touch #city-banner{top:calc(58px + var(--mb-t,0px));left:calc(50% + 20px);right:auto;width:min(250px,32vw);max-height:calc(100vh - 70px);transform:translate(-50%,-8px)}body.mb-touch #city-banner.on{transform:translate(-50%,0)}}
 body.ui-z #city-banner{scale:var(--uiz);transform-origin:50% 0}body.ui-z #rail-card{scale:var(--uiz);transform-origin:0 50%}
 body.ui-z #photo-frame .pf-t,body.ui-z #photo-frame .pf-h{scale:var(--uiz);transform-origin:50% 0}
 #city-cine{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;transition:opacity .5s;color:#fff;font-family:inherit}
@@ -172,6 +185,15 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   try { const tEl = D.getElementById?.('toast'); if (tEl && !tEl.getAttribute?.('aria-live')) { tEl.setAttribute('role', 'status'); tEl.setAttribute('aria-live', 'polite'); } } catch {}
   // 철도 여행 카드(순간이동이 KTX,SRT 역에 내릴 때)와 철도 여행자 도장. 도장은 같은 저장 객체의 .rail
   const rail = createRailCore(RAIL_DATA, toXZ, core.saved);
+  // 23차 비평: 검색 순간이동 판정을 한곳에서(searchJump). main.js teleport 가 내린 순간 st.tpFrom[3]에 'search'를 적고,
+  //   첫 도착, 찾은 곳, 철도 여행자 도장, 주간 50 km 이동이 모두 이 판정을 지난다. 이미 본 출발 기록은 다시 판정하지 않는다
+  const tpSeenSet = new WeakSet();
+  let jumpAt = null;
+  function seeJump(x, z) {
+    const tp = G?.st?.tpFrom;
+    if (Array.isArray(tp) && !tpSeenSet.has(tp)) { tpSeenSet.add(tp); jumpAt = searchJump(tp) ? { tp, x, z } : null; }
+    return jumpAt;
+  }
   // 광역시 기차 순례(hopper-core.js): 하루(한국 시간 날짜) 안에 기차 여행으로 광역시 HOP_GOAL 곳, J 창 카드(hopperCard)
   const hopper = createHopper(core.saved, rail);
   const card = Object.assign(D.createElement('div'), { id: 'rail-card' });
@@ -186,21 +208,24 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   }
   // 순간이동 직후(5초 안) 출발점이 st.tpFrom 에 있음(main.js teleport). 도장은 걸어서 와도 찍힘
   function checkRail(x, z) {
-    const tp = G?.st?.tpFrom, R = REWARD;
+    const tp = G?.st?.tpFrom, R = REWARD, held = jumpHeld(x, z);
     let t = null;
-    if (tp && tp !== seenTp) { seenTp = tp; if (!(tp[2] < performance.now() - 5e3)) t = rail.trip(tp[0], tp[1], x, z); }
+    // 검색 순간이동은 기차 여행이 아님: 철도 카드, 광역시 순례, 기차 거리에 넣지 않는다
+    if (tp && tp !== seenTp) { seenTp = tp; if (!(tp[2] < performance.now() - 5e3) && jumpAt?.tp !== tp) t = rail.trip(tp[0], tp[1], x, z); }
     const ev = rail.stamp(x, z);
     if (t) {
       railCard(t, ev); hopTrip(t, tp);
       const a = rail.stations.find(s => s.name === t.from), b = rail.stations.find(s => s.name === t.to);
       if (a && b) { railLog.add(Math.hypot(a.x - b.x, a.z - b.z) / 1e3); save(); }
     }
-    else for (const s of ev.stamped) toast?.(`🚄 철도 여행자 도장: ${s.name} (${rail.progress().got}/${rail.progress().n}) +${R.rail[0]} XP`);
-    for (const l of ev.lines) setTimeout(() => toast?.(`🚆 ${l.name} 모든 역 도장! +${R.railLine[0]} XP`), 2200);
-    if (ev.complete) setTimeout(() => show(`<div class="cb-name">🏆 철도 여행자</div><div class="cb-line"></div><div class="cb-meta">KTX,SRT 주요 역 ${rail.stations.length}곳 도장 완성 +${R.railAll[0]} XP, ${R.railAll[1].toLocaleString()}원</div>`), 4400);
-    const n = ev.stamped.length, nl = ev.lines.length, na = +ev.complete;
-    const xp = n * R.rail[0] + nl * R.railLine[0] + na * R.railAll[0], won = n * R.rail[1] + nl * R.railLine[1] + na * R.railAll[1];
-    if (xp) { try { reward?.(xp, won); } catch {} save(); }
+    const pay = (xp, won, msg) => { if (held) holdPay({ xp, won, msg }); else { if (msg) toast?.(msg); try { reward?.(xp, won); } catch {} } };
+    for (const s of ev.stamped) pay(R.rail[0], R.rail[1], `🚄 철도 여행자 도장: ${s.name} (${rail.progress().got}/${rail.progress().n}) +${R.rail[0]} XP`);
+    for (const l of ev.lines) pay(R.railLine[0], R.railLine[1], `🚆 ${l.name} 모든 역 도장! +${R.railLine[0]} XP`);
+    if (ev.complete) {
+      setTimeout(() => show(`<div class="cb-name">🏆 철도 여행자</div><div class="cb-line"></div><div class="cb-meta">KTX,SRT 주요 역 ${rail.stations.length}곳 도장 완성 +${R.railAll[0]} XP, ${R.railAll[1].toLocaleString()}원</div>`), 4400);
+      pay(R.railAll[0], R.railAll[1], held ? `🏆 철도 여행자 +${R.railAll[0]} XP` : '');
+    }
+    if (ev.stamped.length || ev.lines.length || ev.complete) save();
     return t;
   }
   // 서울 안(updateHud 가 tick 을 안 부름)에서도 역 도장과 순간이동을 보려고 0.5초마다 위치를 봄(모듈을 받은 뒤부터). tick 과 겹쳐도 도장,카드는 한 번만
@@ -259,15 +284,38 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const SEOUL_R = 16e3;
   const ctxAt = (x, z) => core.cityAt(x, z)?.id || (Math.hypot(x, z) < SEOUL_R ? 'seoul' : null);
   const trips = createTripLog(core.saved);
+  // The web client starts a new position session. A point from the last
+  // session is not evidence of an actual departure in this one.
+  trips.saved.at = null;
+  // 출발 기록마다 한 번만 판정해 기억한다 (seeJump 와 checkTrip 이 같은 답을 보게)
+  const jumpKind = new WeakMap();
+  let jumpTs = -Infinity;
+  function searchJump(tp) {
+    if (tp[3]) return tp[3] === 'search';
+    if (jumpKind.has(tp)) return jumpKind.get(tp);
+    // Older clients only recorded the search request time. 지방은 지도를 받느라 출발 기록이 검색보다 수십 초 늦으므로,
+    // 60초 안의 아직 쓰지 않은 가장 새 검색과 맞추고 한 검색은 순간이동 하나에만 쓴다
+    const ts = G?.st?.tpSearch, v = typeof ts === 'number' && ts > jumpTs && ts <= tp[2] + 500 && tp[2] - ts < 6e4;
+    if (v) jumpTs = ts;
+    jumpKind.set(tp, v);
+    return v;
+  }
+  const relocation = tp => tp[3] === 'spawn' || searchJump(tp);
   // 여행 돌아보기(review-core.js)용 기차 거리: 기차 여행 한 번마다 출발역과 도착역 사이 직선 거리
   const railLog = createRailLog(core.saved);
   // A slow first download should not erase the trip that requested it.
-  { const tp = G?.st?.tpFrom; if (tp && tp[2] >= requestedAt - 5e3 && !(G.st.tpSearch > requestedAt - 6e4)) trips.seed(tp[0], tp[1], ctxAt(tp[0], tp[1])); }
-  let tpSeen = 0;
+  let tpSeen = G?.st?.tpFrom;
+  if (tpSeen && tpSeen[2] >= requestedAt - 5e3 && !relocation(tpSeen)) {
+    trips.seed(tpSeen[0], tpSeen[1], ctxAt(tpSeen[0], tpSeen[1]));
+  }
   function checkTrip(x, z) {
-    const place = ctxAt(x, z), ts = G?.st?.tpSearch;
-    // 검색으로 순간이동했으면 출발점을 버린다 (열차, 지하철, 비행, 운전으로 간 거리만 센다)
-    if (ts > tpSeen) { tpSeen = ts; trips.saved.at = null; }
+    const place = ctxAt(x, z), tp = G?.st?.tpFrom;
+    // A request can be cancelled or take several polls to load terrain.
+    // Consume the actual move once, including jumps outside a city.
+    if (tp && tp !== tpSeen) {
+      tpSeen = tp;
+      if (relocation(tp)) trips.saved.at = null;
+    }
     // The regional HUD tick stops in Seoul. Release the previous city's
     // visit and borrowed pin on return, without granting any new stamps.
     if (place === 'seoul' && (core.current || mealStop)) {
@@ -365,7 +413,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + `<small><span>강가나 바닷가를 걸을 때 ${SKIP_KEY.label} 두 번: 막대가 꼭대기일 때 놓으면 많이 튀어요</span> <span>(10번 넘기면 완성)</span></small>`,
     };
   }
-  // 길고양이(cat-core.js): 지방 도시 길을 걸으면 가끔 둘레 7~11 m 빈 땅(차도,물,건물,비탈 아님)에 고양이 한 마리(상자 8개 InstancedMesh 1개, 그리기 1번,
+  // 길고양이(cat-core.js): 지방 도시 길을 걸으면 가끔 둘레 7~11 m 빈 땅(차도,물,건물,비탈 아님)에 고양이 한 마리(street-animals.js 세 버전, 그리기 1번,
   // 있는 동안만). 천천히 다가가면 친해져 털 무늬 도감(처음이면 +XP 알림), 뛰어서 다가가면 달아남. 안내는 왼쪽 아래 작은 칸(버스 칸 자리: 버스를 탄 동안엔 고양이 없음).
   // 알림 '끔'이면 고양이도 칸도 없음
   const cats = createCats(core.saved), ctBox = D.createElement('div');
@@ -388,22 +436,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       } catch { return false; }
     };
   }
-  function ctDrop() {
-    if (!ctMesh) return;
-    G?.scene?.remove?.(ctMesh); ctMesh.geometry?.dispose?.(); ctMesh.material?.dispose?.(); ctMesh.dispose?.(); ctMesh = null;
-  }
+  const ctLow = () => plainView(G);
+  function ctDrop() { ctMesh?.(); ctMesh = null; }
   function ctBuild(c) {
     ctDrop();
-    const T = G?.THREE; if (!T || !G?.scene) return;
-    const im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .9 }), CAT_PARTS.length);
-    im.name = 'journey-cat'; im.frustumCulled = false;
-    const dm = new T.Object3D(), col = new T.Color(), y = ctGround(c.x, c.z), cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
-    CAT_PARTS.forEach(([w, h, l, ox, oy, oz, k], i) => {
-      dm.position.set(c.x + ox * cs + oz * sn, y + oy, c.z - ox * sn + oz * cs); dm.rotation.set(0, c.yaw, 0); dm.scale.set(w, h, l); dm.updateMatrix();
-      im.setMatrixAt(i, dm.matrix); im.setColorAt(i, col.setHex(c.coat[k]));
-    });
-    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    G.scene.add(im); ctMesh = im;
+    if (G?.THREE && G.scene) ctMesh = placeCat(G.THREE, G.scene, c, ctGround(c.x, c.z), ctLow);
   }
   function ctDraw(x, z, now) {
     const c = cats.cat;
@@ -721,7 +758,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + '<small><span>지방 도시 명소,공원에서 낮에 동네 어르신과 둬요</span> <span>(처음 이기면 도시 도장)</span></small>',
     };
   }
-  // 광장 비둘기(pigeon-core.js): 낮에 지방 도시 명소,공원,번화가(제기차기 자리) 가까이 비둘기 10마리(상자 40개 InstancedMesh 1개, 그리기 1번,
+  // 광장 비둘기(pigeon-core.js): 낮에 지방 도시 명소,공원,번화가(제기차기 자리) 가까이 비둘기 10마리(street-animals.js 세 버전, 앉으면 그리기 1번, 나는 동안 3번,
   // 있는 동안만). 가만히 서 있으면 곁으로 다가와 '곁에 모였어요'(도시마다 처음 +XP), 뛰어 들면 날아올라 조금 떨어진 곳에 내림(날 때 2.5초만 프레임마다 그림).
   // 칸은 없음(J 카드에 설명). 알림 '끔'이어도 비둘기는 있음(도장 알림만 숨음)
   const pigeons = createPigeons(core.saved);
@@ -729,28 +766,16 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const pgRafF = f => (globalThis.requestAnimationFrame ? globalThis.requestAnimationFrame(f) : setTimeout(() => f(Date.now()), 16));
   function pgDrop() {
     if (pgRaf && globalThis.cancelAnimationFrame) globalThis.cancelAnimationFrame(pgRaf); pgRaf = 0;
-    if (!pgMesh) return;
-    G?.scene?.remove?.(pgMesh); pgMesh.geometry?.dispose?.(); pgMesh.material?.dispose?.(); pgMesh.dispose?.(); pgMesh = null;
+    pgMesh?.drop(); pgMesh = null;
   }
   function pgDraw(f, now = Date.now()) {
-    const T = G?.THREE; if (!T || !G?.scene || !f) return;
-    if (!pgMesh) {
-      pgMesh = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }), f.birds.length * BIRD_PARTS.length);
-      pgMesh.name = 'journey-pigeons'; pgMesh.frustumCulled = false;
-      const col = new T.Color(); for (let i = 0; i < pgMesh.count; i++) pgMesh.setColorAt(i, col.setHex(BIRD_COL[BIRD_PARTS[i % BIRD_PARTS.length][6]]));
-      if (pgMesh.instanceColor) pgMesh.instanceColor.needsUpdate = true;
-      G.scene.add(pgMesh);
-    }
-    const dm = pgDraw.dm || (pgDraw.dm = new T.Object3D()), fl = f.fly, u = fl ? Math.min(1, Math.max(0, (now - fl.t) / (PG_FLY_S * 1000))) : 1;
-    f.birds.forEach((b, i) => {
-      const a = fl ? fl.from[i] || b : b, x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u, y = (G.heightAt?.(x, z) ?? 0) + (fl ? Math.sin(Math.PI * u) * 4 : 0);
-      const yaw = fl ? b.yaw : b.yaw, cs = Math.cos(yaw), sn = Math.sin(yaw), flap = fl && u < 1 ? Math.sin(now / 45 + i) * .9 : 0;
-      BIRD_PARTS.forEach(([w, h, l, ox, oy, oz, , side], k) => {
-        dm.position.set(x + ox * cs + oz * sn, y + oy, z - ox * sn + oz * cs); dm.rotation.set(0, yaw, side * flap); dm.scale.set(w, h, l); dm.updateMatrix();
-        pgMesh.setMatrixAt(i * BIRD_PARTS.length + k, dm.matrix);
-      });
+    if (!G?.THREE || !G.scene || !f) return;
+    pgMesh ||= placeFlock(G.THREE, G.scene, f.birds.length, ctLow);
+    const fl = f.fly, u = fl ? Math.min(1, Math.max(0, (now - fl.t) / (PG_FLY_S * 1000))) : 1;
+    pgMesh.draw(i => {
+      const b = f.birds[i], a = fl ? fl.from[i] || b : b, x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u;
+      return { x, z, y: (G.heightAt?.(x, z) ?? 0) + (fl ? Math.sin(Math.PI * u) * 4 : 0), yaw: b.yaw, flap: fl && u < 1 ? Math.sin(now / 45 + i) * .9 : null };
     });
-    pgMesh.instanceMatrix.needsUpdate = true;
   }
   function pgFly() {
     const loop = t => { const f = pigeons.flock; if (!f || !f.fly || !pgMesh) { pgRaf = 0; return; } const now = Date.now(); pgDraw(f, now); pgRaf = now < f.fly.until ? pgRafF(loop) : 0; };
@@ -767,7 +792,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const ev = pigeons.step({ city: c?.id || null, site, x, z, speed, h: nmKst(now).h, onFoot, now, ok: ctOk(x, z) });
     if (ev?.type === 'gone') pgDrop();
     else if (ev?.type === 'spawn' || ev?.type === 'hop') pgDraw(ev.flock, now);
-    else if (ev?.type === 'fly') { pgDraw(ev.flock, now); pgFly(); }
+    else if (ev?.type === 'fly') { pgDraw(ev.flock, now); pgFly(); globalThis.__koopSfx?.cue?.('wings', .4, x, z); }
     else if (ev?.type === 'gather') {
       pgDraw(ev.flock, now);
       if (ev.first) { const r = { xp: PIGEON_XP, won: 0, msg: `🕊️ ${c?.name || ev.flock.city} 비둘기들이 곁에 모였어요 (비둘기 도시 ${ev.n}곳) +${PIGEON_XP} XP` }; if (jumpHeld(x, z)) holdPay(r); else payHeld(r); save(); }
@@ -1035,7 +1060,16 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   bkBox.addEventListener?.('click', e => { const b = e?.target?.closest?.('[data-busk]') || (e?.target?.dataset?.busk ? e.target : null); if (b) buskClap(); });
   const bkSndOn = () => { try { return !!JSON.parse(globalThis.localStorage?.getItem('seoulworld.ui.v1') || 'null')?.snd; } catch { return false; } };
   const bkWet = () => { let m = null; try { m = G?.weather?.mode ?? null; } catch {} return m === 'rain' || m === 'snow'; };
+  // 가까이 가면 단순한 모양 대신 거리 시민과 같은 아바타가 선다 (npc/role-people.js). 돌려준 함수로 내린다
+  function standIn(spot) {
+    if (!globalThis.__game?.ensureAvatar) return null;
+    let off = null, gone = false;
+    import('../npc/role-people.js').then(m => { if (!gone) off = m.place(spot); }, () => {});
+    return () => { gone = true; off?.(); };
+  }
+  let bkOff = null;
   function bkDrop() {
+    bkOff?.(); bkOff = null;
     if (!bkMesh) return;
     G?.scene?.remove?.(bkMesh); bkMesh.geometry?.dispose?.(); bkMesh.material?.dispose?.(); bkMesh.dispose?.(); bkMesh = null;
   }
@@ -1057,6 +1091,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     });
     bkMesh.instanceMatrix.needsUpdate = true; if (bkMesh.instanceColor) bkMesh.instanceColor.needsUpdate = true;
     G.scene.add(bkMesh);
+    const mesh = bkMesh;
+    bkOff = standIn({ key: 'busk-' + b.site.name + b.day, role: 'busker', x, y, z, yaw, onShow: on => { mesh.visible = !on; } });
   }
   // 소리: 듣는 동안(busk.cur) 곡을 되풀이, 폴마다 0.8초 앞까지 예약. 거리에 따라 작게
   let bkPlaying = false;
@@ -1093,19 +1129,24 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     A.next = ahead;
     return n;
   }
+  let bkSec = '';
   function bkBoxDraw(now) {
     const cur = busk.cur, h = bkHere;
-    let html = '';
+    let html = ''; bkSec = '';
     if (h && h.d <= BK_SHOW_R) {
       if (!cur) html = `<b>🎸 거리 공연</b><div><small>가까이 가서 들어 보세요</small></div>`;
       else {
         const sec = Math.min(Math.round(h.song.secs), Math.floor((now - cur.t0) / 1000));
-        html = `<b>🎸 〈${h.song.title}〉</b><div><small>${cur.done ? '끝까지 들었어요' : `끝까지 듣기 ${sec}/${Math.round(h.song.secs)}초`}</small></div>`
+        bkSec = cur.done ? '' : `끝까지 듣기 ${sec}/${Math.round(h.song.secs)}초`;
+        html = `<b>🎸 〈${h.song.title}〉</b><div><small data-bk-s>${cur.done ? '끝까지 들었어요' : bkSec}</small></div>`
           + (bkSndOn() ? '' : `<div><small>🔇 메뉴 설정에서 도시 거리 소리를 켜면 들려요</small></div>`)
           + (bkMsg && now < bkMsgT ? `<div>${bkMsg}</div>` : '') + `<button type="button" data-busk="clap">👏 박수</button>`;
       }
     }
-    if (html !== bkSig) { bkSig = html; bkBox.innerHTML = html; }
+    // 23차: 초가 바뀔 때마다 카드 전체(박수 단추 포함)를 다시 그리던 것. 초 글자만 바뀌면 그 한 줄만 고친다
+    const sig = bkSec ? html.replace(bkSec, '') : html;
+    if (sig !== bkSig) { bkSig = sig; bkBox.innerHTML = html; }
+    else if (bkSec) { const sm = bkBox.querySelector?.('[data-bk-s]'); if (!sm) bkBox.innerHTML = html; else if (sm.textContent !== bkSec) sm.textContent = bkSec; }
     bkBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkBusk(x, z, now = Date.now()) {
@@ -3356,17 +3397,15 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
 
   // 22차 비평: 검색 순간이동 한 번에 첫 도착 도장 +120 XP, 기념품, 비둘기 +10 XP가 한꺼번에 들어왔다. 순간이동으로 내린 뒤에는
   //   그 자리에서 100 m를 걷거나 1분을 머물러야 받는다 (도장은 바로 찍히고 보상만 기다림). 걸어서, 차로, 기차로 들어오면 예전처럼 바로.
-  //   기차 여행도 순간이동(st.tpFrom)이라, 검색 순간이동(app-ext/search.js 가 teleport 바로 앞에 찍는 st.tpSearch)만 골라 기다리게 한다.
+  //   기차 여행도 순간이동(st.tpFrom)이라, 실제 도착한 이동 중 검색만 골라 기다리게 한다.
   //   기다리는 보상은 자료로 따로 저장(HELD_KEY): 1분 안에 게임을 꺼도 다음에 켜면 받는다 (첫 도착은 다시 얻을 수 없어서)
-  let jumpAt = null;
   const HOLD_M = 100, HOLD_MS = 6e4, HELD_KEY = STORE_KEY + ':held';
   const held = (() => { try { const a = JSON.parse(globalThis.localStorage?.getItem(HELD_KEY) || '[]'); return Array.isArray(a) ? a.filter(r => r && Number.isFinite(r.xp)) : []; } catch { return []; } })();
   const keepHeld = () => { try { globalThis.localStorage?.setItem(HELD_KEY, JSON.stringify(held)); } catch {} };
   const holdPay = r => { held.push(r); keepHeld(); };
   function jumpHeld(x, z) {
-    const tp = G?.st?.tpFrom, ts = G?.st?.tpSearch;
-    if (tp && tp !== jumpAt?.tp && !(tp[2] < performance.now() - 5e3)) jumpAt = ts <= tp[2] + 50 && tp[2] - ts < 3e4 ? { tp, x, z } : null; // 검색 뒤 국경 넘기 등으로 늦어도 30초 안
-    return !!jumpAt && performance.now() - jumpAt.tp[2] < HOLD_MS && Math.hypot(x - jumpAt.x, z - jumpAt.z) < HOLD_M;
+    const j = seeJump(x, z);
+    return !!j && performance.now() - j.tp[2] < HOLD_MS && Math.hypot(x - j.x, z - j.z) < HOLD_M;
   }
   // r: { xp, won, msg 알림, gift 기념품 도시 id }. 목록을 먼저 비우고 저장한 뒤 준다(두 번 주지 않게)
   function payHeld(r) {
@@ -3376,15 +3415,23 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (r.xp || r.won) try { reward?.(r.xp, r.won || 0); } catch {}
     if (r.gift) save();
   }
-  const flushHeld = (x, z) => { if (held.length && !jumpHeld(x, z)) { const list = held.splice(0); keepHeld(); for (const r of list) { try { payHeld(r); } catch {} } } };
+  // 23차 비평: 여러 도시의 보상이 한꺼번에 풀리면 알림 줄(4칸)에서 앞 알림이 밀려 XP가 조용히 올랐다. 둘 넘게 풀리면 합쳐 한 장으로
+  const flushHeld = (x, z) => {
+    if (!held.length || jumpHeld(x, z)) return;
+    const list = held.splice(0); keepHeld();
+    if (list.length < 3) { for (const r of list) { try { payHeld(r); } catch {} } return; }
+    let xp = 0, won = 0;
+    list.forEach((r, i) => { xp += r.xp || 0; won += r.won || 0; const g = r.gift ? souv.grant(r.gift) : null; if (g) setTimeout(() => toast?.(`🎁 기념품: ${g.icon} ${g.name}`), 2200 + i * 1200); });
+    toast?.(`🎁 기다린 보상 ${list.length}개: +${xp} XP, ${won.toLocaleString()}원`);
+    if (xp || won) try { reward?.(xp, won); } catch {}
+    if (list.some(r => r.gift)) save();
+  };
   function tick(x, z) {
     lastX = x; lastZ = z;
     flushHeld(x, z);
     checkRail(x, z); checkPhoto(x, z);
     const ev = core.step(x, z), c = core.current, R = REWARD;
-    const nA = +ev.first, nS = ev.found.length, nC = +!!ev.complete, nF = ev.foodFound.length, nFC = +!!ev.foodComplete;
-    const xp = nA * R.arrive[0] + nS * R.spot[0] + nC * R.complete[0] + nF * R.food[0] + nFC * R.foodComplete[0];
-    const won = nA * R.arrive[1] + nS * R.spot[1] + nC * R.complete[1] + nF * R.food[1] + nFC * R.foodComplete[1];
+    const { xp, won, nS, nF, nC, nFC } = discoveryPay(ev);
     // 표시해 둔 지점을 찾았거나 도시를 떠났으면: 같은 도시에 남은 곳이 있으면 다음으로 옮기고, 없으면 앞 목적지로 돌려놓음
     const hitMark = s => s.x === markD.x && s.z === markD.z;
     if (mealStop) {
@@ -3410,7 +3457,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     // 맛 지도 완성: 소개 글을 읽을 수 있게 배너로 (도장 완성 알림 뒤)
     if (ev.foodComplete) { const fc = ev.foodComplete; setTimeout(() => show(`<div class="cb-sub">${fc.full}</div><div class="cb-name">🍲 ${fc.name} 맛 지도 완성</div><div class="cb-line"></div><div class="cb-meta">+${R.foodComplete[0]} XP, ${R.foodComplete[1].toLocaleString()}원 (완성 ${core.foodCompleteCount()}곳)</div><div class="cb-blurb">${fc.blurb[0]}</div>`), ev.complete ? 3800 : 1900); }
     const xp0 = xp - (hold ? R.arrive[0] : 0), won0 = won - (hold ? R.arrive[1] : 0);
-    if (xp0) { if (jumpHeld(x, z)) holdPay({ xp: xp0, won: won0 }); else try { reward?.(xp0, won0); } catch {} } // 내린 자리에서 찾은 곳의 XP도 걷거나 머문 뒤에
+    // 내린 자리에서 찾은 곳의 XP도 걷거나 머문 뒤에, 받을 때 알림과 함께 (23차: 조용히 오르는 XP 없게)
+    if (xp0) { if (jumpHeld(x, z)) holdPay({ xp: xp0, won: won0, msg: `✨ ${(c || ac)?.name || ''} 발견 보상 +${xp0} XP` }); else try { reward?.(xp0, won0); } catch {} }
     if (ev.first || nS || nF) save();
     const nx = mealStop ? { spot: mealStop, d: Math.hypot(mealStop.x - x, mealStop.z - z) } : core.nextSpot(x, z);
     hintV = nx && { name: nx.spot.name + ' ✨', d: nx.d };
@@ -3547,11 +3595,12 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
 body.ui-z #city-quiz{scale:var(--uiz);transform-origin:100% 50%}
 @media (prefers-reduced-motion:reduce){#city-quiz{transition:none}}
 body:is(.photo-mode,.ui-modal,.ui-quiet,.map-open,.hm-in,.ci-inside,.road-drive) #city-quiz,
-body:has(#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]) #city-quiz{visibility:hidden!important;pointer-events:none}
+body:has(#ui-coach.open,#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]) #city-quiz{visibility:hidden!important;pointer-events:none}
 body.mb-touch #city-quiz{right:calc(64px + var(--mb-r,0px));width:min(240px,60vw);top:calc(92px + var(--mb-t,0px));transform:translateX(8px);font-size:12px}body.mb-touch #city-quiz.on{transform:none}
 body.mb-touch #city-quiz .qz-h{display:none}
 body.mb-touch:has(#city-quiz.on) #ui-nearby:not([open]){visibility:hidden!important}
 body.mb-touch:has(#city-quiz.on,#journey-radio.on,#city-banner.on) #god-wish{visibility:hidden!important}
+body:has(#journey-radio.on,#city-banner.on) #ui-coach.open{opacity:0;visibility:hidden;pointer-events:none;transition:none}
 body.mb-touch:has(#city-banner.on) :is(#ui-nearby:not([open]),#toast){visibility:hidden!important}
 body.mb-touch :is(#city-banner,#journey-radio):not(.on){transition:none;visibility:hidden}
 body:has(#city-banner.on) #gov-chip{visibility:hidden}
@@ -3565,8 +3614,9 @@ body.mb-touch.mb-land:has(#city-quiz.on) #journey-radio{box-sizing:border-box;le
   D.body.appendChild(qel);
   let quiz = null, qT = 0, afterQuiz = null;
   // 22차 비평: 폰에서 도착 카드가 한꺼번에 쌓였다(라디오 위에 퀴즈). 폰에서는 배너, 라디오, 퀴즈 차례로 하나씩
+  // 처음 가이드(#ui-coach)가 열려 있으면 퀴즈가 기다린다. 퀴즈가 가이드를 숨기면 둘 다 안 보이는 때가 있었다 (CI ui 검사)
   const quizCovered = () => D.body?.matches?.('.ui-modal,.photo-mode,.ui-quiet,.map-open,.cb-on,.hm-in,.ci-inside,.road-drive') || (touch() && D.getElementById?.('journey-radio')?.classList?.contains?.('on')) ||
-    D.querySelector?.('#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#city-banner.on,#city-cine.on,#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]');
+    D.querySelector?.('#ui-coach.open,#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#city-banner.on,#city-cine.on,#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]');
   const qkd = e => {
     if (quizCovered()) return;
     if (!quiz || quiz.done || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
@@ -4242,18 +4292,24 @@ body.photo-mode #view-hint{display:none}`;
   };
   function heroFigure(x, z) {
     if (heroFig && Math.hypot(heroFig.h.x - x, heroFig.h.z - z) > FIG_DROP) {
-      G.scene?.remove?.(heroFig.g);
+      heroFig.off?.(); G.scene?.remove?.(heroFig.g);
       for (const o of heroFig.g.children) { o.geometry?.dispose?.(); o.material?.dispose?.(); }
       heroFig = null;
     }
     if (heroFig || !G?.THREE || !G?.scene) return;
     const h = heroes.near(x, z, FIG_R); if (!h) return;
     const T = G.THREE, g = new T.Group(), y = G.heightAt?.(h.x, h.z) ?? 0;
-    const body = new T.Mesh(new T.CylinderGeometry(0.26, 0.32, 1.15, 10), new T.MeshStandardMaterial({ color: h.color, roughness: 0.8 }));
-    const head = new T.Mesh(new T.SphereGeometry(0.19, 12, 10), new T.MeshStandardMaterial({ color: 0xe0b89a, roughness: 0.7 }));
-    body.position.set(0, 0.58, 0); head.position.set(0, 1.36, 0);
+    // 다리 둘, 몸통, 팔 둘 (멀리서 보는 모양: 가까이의 아바타와 같은 키와 옷 색)
+    const body = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), 5), o = new T.Object3D(), col = new T.Color();
+    [[.15, .8, .18, -.1, .4, 0x3c3d45], [.15, .8, .18, .1, .4, 0x3c3d45], [.36, .62, .22, 0, 1.08, h.color], [.1, .62, .12, -.24, 1.06, 0x77736c], [.1, .62, .12, .24, 1.06, 0x77736c]].forEach(([w, t, d, bx, by, c], i) => {
+      o.position.set(bx, by, 0); o.scale.set(w, t, d); o.updateMatrix(); body.setMatrixAt(i, o.matrix); body.setColorAt(i, col.setHex(c));
+    });
+    const head = new T.Mesh(new T.SphereGeometry(0.125, 10, 8), new T.MeshStandardMaterial({ color: 0xe0b89a, roughness: 0.7 }));
+    head.position.set(0, 1.53, 0);
     g.add(body, head); g.position.set(h.x, y, h.z); g.name = 'journey-local-hero';
     G.scene.add(g); heroFig = { h, g };
+    heroFig.off = standIn({ key: 'hero-' + h.city, role: { '🎣': 'fisher', '👵': 'vendor', '🚕': 'driver', '🌳': 'gardener' }[h.icon] || 'vendor', color: h.color, greet: true,
+      x: h.x, y, z: h.z, yaw: 0, onShow: on => { g.visible = !on; } });
   }
   function checkHero(x, z) {
     if (!heroes) return null;
@@ -4487,6 +4543,8 @@ body.photo-mode #view-hint{display:none}`;
     } catch (e) { return { ok: false, msg: codeErr(e) }; }
     // Replacing with an older save must leave live counters usable.
     next.trips ??= { km: 0, n: 0, at: null };
+    // Import totals, retaining only a departure witnessed on this device.
+    next.trips.at = trips.saved.at;
     next.tour ??= { active: null, done: {} };
     for (const k of ['cities', 'spots', 'food']) next[k] ??= {};
     const now = Date.now();

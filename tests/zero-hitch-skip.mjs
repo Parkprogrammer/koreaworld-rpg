@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { createZeroHitch } from '../src/zero-hitch.js';
+import { createZeroHitch, registerCutaway, warmObj } from '../src/zero-hitch.js';
 
 const realNow = performance.now.bind(performance);
 let skew = 0;
 performance.now = () => realNow() + skew;
 
 // three의 순서를 흉내 낸다: 프로그램을 info.programs에 넣고, 그릴 때 getUniforms로 처음 쓴다(준비 전이면 여기서 막힌다)
-function rig({ ext = true } = {}) {
+function rig({ ext = true, gl = null } = {}) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), log = { drawn: [], blocked: 0 };
   const renderer = {
     shadowMap: { enabled: true }, info: { programs: [] }, properties: { get: () => ({}) }, extensions: { has: () => ext }, compile: () => [],
@@ -21,8 +21,9 @@ function rig({ ext = true } = {}) {
     },
     render(sc, cam) { for (const [s, m] of this.list) this.renderBufferDirect(cam, s === 'scene' ? scene : s, null, m, m.obj ||= {}); },
     list: [],
+    ...(gl && { getContext: () => gl }),
   };
-  const program = mat => ({ isReady: () => !!mat.ready, getUniforms() {
+  const program = mat => mat.fresh || ({ isReady: () => !!mat.ready, getUniforms() {
     assert.equal(this, mat.p, 'the deferred call keeps its WebGL program');
     if (!mat.ready) log.blocked++;
     return {};
@@ -30,9 +31,175 @@ function rig({ ext = true } = {}) {
   const draw0 = renderer.renderBufferDirect, zh = createZeroHitch({ renderer, scene, camera });
   return { scene, camera, renderer, log, zh, draw0 };
 }
+
 let n = 0;
 const test = async (name, fn) => { skew = 0; await fn(); n++; console.log('[PASS]', name); };
 
+await test('ordinary, shadow and proven vehicle draws preserve the renderer and all six arguments', () => {
+  const scene = new THREE.Scene(), camera = new THREE.Camera(), geo = {}, group = {}, obj = { visible: true };
+  const surface = {}, car = { plain: {} }, program = {}, draws = [];
+  const gl = { ANY_SAMPLES_PASSED: 1, createQuery: () => ({}), deleteQuery() {}, beginQuery() {}, endQuery() {}, getQueryParameter: () => true };
+  const renderer = {
+    getContext: () => gl, properties: { get: () => ({ currentProgram: program }) },
+    renderBufferDirect(...args) { assert.equal(this, renderer); draws.push(args); },
+  };
+  const zh = createZeroHitch({ renderer, scene, camera });
+  const draw = (sc, mat) => renderer.renderBufferDirect(camera, sc, geo, mat, obj, group);
+  draw(scene, surface); draw(null, surface);
+  draw(scene, car); draw(scene, car); draw(scene, car);
+  const materials = [surface, surface, car.plain, car, car, car];
+  assert.equal(draws.length, materials.length);
+  for (const [i, mat] of materials.entries()) {
+    assert.equal(draws[i].length, 6);
+    [camera, i === 1 ? null : scene, geo, mat, obj, group].forEach((v, j) => assert.equal(draws[i][j], v));
+  }
+  zh.dispose();
+});
+
+// A reflection must neither promote an unseen avatar nor force a new reflection
+// shader to block just because the same mesh was already drawn on screen.
+await test('a reflection does not mark a mesh as seen in the main view', () => {
+  const { renderer, scene, camera, zh } = rig();
+  const mat = new THREE.MeshBasicMaterial(), body = new THREE.Mesh(undefined, mat);
+  mat.obj = body; mat.ready = 1;
+  renderer.list = [['scene', mat]];
+  const capture = () => zh.partial(() => renderer.render(scene, camera));
+  assert.equal(capture(), 0);
+  assert.equal(zh.drawnOnce(body), false);
+  zh.renderFrame();
+  assert.equal(zh.drawnOnce(body), true);
+  mat.p = null; mat.ready = 0;
+  assert.equal(capture(), 1);
+  assert.equal(zh.drawnOnce(body), true);
+  zh.dispose();
+});
+
+await test('landmark warmup polls both shadow programs after yielding', async () => {
+  const { renderer, zh } = rig({ gl: { fenceSync() {} } });
+  const checked = [], state = {}, material = {};
+  renderer.isWebGLRenderer = true;
+  renderer.properties.get = () => state;
+  renderer.compile = () => {
+    const shadow = renderer.shadowMap.enabled;
+    state.currentProgram = { program: {}, isReady() { checked.push(shadow); return true; } };
+    return [material];
+  };
+  const waiting = warmObj(new THREE.Group());
+  assert.deepEqual(checked, []);
+  assert.equal(renderer.shadowMap.enabled, true);
+  await waiting;
+  assert.deepEqual(checked, [true, false]);
+  zh.dispose();
+});
+
+await test('a landmark and its first draw share preparation after submission', async () => {
+  let busy = true, polls = 0, reads = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, scene, zh } = rig({ gl });
+  renderer.isWebGLRenderer = true;
+  zh.renderFrame();
+  const p = { program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } };
+  renderer.info.programs.push(p);
+  let alternatePolls = 0;
+  const alternate = { program: {}, isReady() { alternatePolls++; return true; } };
+  renderer.properties.get = () => ({ currentProgram: renderer.shadowMap.enabled ? p : alternate });
+  renderer.compile = () => [{}];
+  zh.renderFrame(); // the GPU still has the previous frame
+  const waiting = warmObj(new THREE.Group());
+  renderer.list = [['scene', { name: 'new', p }]];
+  zh.renderFrame();
+  await new Promise(resolve => setTimeout(resolve, 24));
+  assert.equal(polls, 0);
+  assert.equal(reads, 0);
+  busy = false;
+  zh.beginFrame();
+  assert.equal(reads, 1);
+  zh.renderFrame();
+  await waiting;
+  assert.equal(polls, 1);
+  assert.equal(alternatePolls, 0, 'the inactive variant compiles without blocking the landmark');
+  const mesh = new THREE.Mesh(), state = {};
+  renderer.properties.get = () => state;
+  renderer.compile = () => { state.currentProgram = p; return [mesh.material]; };
+  scene.add(mesh);
+  assert.equal(mesh.visible, true);
+  assert.equal(polls, 1, 'adding a prepared landmark does not query readiness again');
+  assert.equal(zh.info.skips, 0);
+  zh.dispose();
+});
+
+await test('an older fence does not pay for unused uniforms while newer frames are queued', () => {
+  let busy = true, reads = 0, polls = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh } = rig({ gl });
+  zh.renderFrame();
+  renderer.info.programs.push({ program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } });
+  zh.renderFrame(); zh.renderFrame();
+  busy = false;
+  zh.renderFrame();
+  assert.equal(polls, 0, 'work behind the old fence is still in flight');
+  zh.renderFrame();
+  assert.equal(reads, 1, 'use the next fresh fence for background work');
+  zh.dispose();
+});
+
+await test('a first appearance after an old GPU signal reads uniforms before a later draw', () => {
+  let busy = true, reads = 0, polls = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh, log } = rig({ gl });
+  zh.renderFrame();
+  zh.renderFrame();
+  zh.renderFrame();
+  const fresh = { program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } };
+  renderer.list = [['scene', { name: 'tree', fresh }]];
+  busy = false;
+  zh.renderFrame();
+  assert.equal(polls, 0, 'no program query mid-draw');
+  assert.equal(reads, 0);
+  assert.equal(zh.info.skips, 1);
+  zh.beginFrame();
+  assert.equal(polls, 1);
+  assert.equal(reads, 1);
+  zh.renderFrame();
+  assert.deepEqual(log.drawn, ['tree']);
+  zh.dispose();
+});
+
+await test('a new reflection program waits until a later frame before checking uniforms', () => {
+  const { renderer, scene, camera, zh } = rig({ gl: { fenceSync() {} } });
+  let polls = 0, reads = 0;
+  const p = { program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } };
+  zh.renderFrame();
+  renderer.list = [['scene', { name: 'pane', fresh: p }]];
+  const draw = () => renderer.render(scene, camera);
+  assert.equal(zh.partial(draw), 1);
+  assert.equal(polls, 0);
+  assert.equal(reads, 0);
+  renderer.list = [];
+  zh.renderFrame();
+  assert.equal(polls, 1);
+  assert.equal(reads, 1);
+  zh.dispose();
+});
+
+await test('a clear frame fence admits one pending read before the next draw', () => {
+  let busy = true, uniforms = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh } = rig({ gl });
+  const p = { program: {}, isReady: () => true, getUniforms() { uniforms++; } };
+  zh.renderFrame();
+  renderer.info.programs.push(p);
+  renderer.list = [['scene', { name: 'new', p }]];
+  zh.renderFrame();
+  assert.equal(uniforms, 0);
+  busy = false;
+  renderer.list = [];
+  zh.beginFrame();
+  assert.equal(uniforms, 1);
+  zh.renderFrame(); zh.renderFrame();
+  assert.equal(uniforms, 1);
+  zh.dispose();
+});
 await test('준비된 물체는 그리고 덜 된 물체만 건너뛴 뒤, 끝나면 그린다', () => {
   const { renderer, log, zh } = rig(), a = { name: 'a', ready: 1 }, b = { name: 'b' };
   renderer.list = [['scene', a], ['scene', b], [null, b]]; // null: 그림자
@@ -40,6 +207,43 @@ await test('준비된 물체는 그리고 덜 된 물체만 건너뛴 뒤, 끝�
   assert.deepEqual(log.drawn, ['a']); assert.equal(log.blocked, 0); assert.equal(zh.info.skips, 2);
   b.ready = 1; log.drawn.length = 0; zh.renderFrame();
   assert.deepEqual(log.drawn, ['a', 'b', 'b']); assert.equal(zh.info.skips, 0); zh.dispose();
+});
+await test('새 몸은 모든 부분이 본 화면에 실제로 그려진 뒤에만 다 그려졌다고 답한다', () => {
+  const { scene, renderer, zh } = rig(), body = new THREE.Group(), part = name => { const m = new THREE.Mesh(undefined, Object.assign(new THREE.MeshBasicMaterial(), { name, ready: 1 })); m.material.obj = m; body.add(m); return m; };
+  const skin = part('skin'), hair = part('hair'), hat = part('hat'); hat.visible = false; hair.material.ready = 0; scene.add(body);
+  renderer.list = [['scene', skin.material], ['scene', hair.material]];
+  assert.equal(zh.drawnOnce(body), false); zh.renderFrame(); assert.equal(zh.drawnOnce(body), false, 'the hair is still missing');
+  hair.material.ready = 1; zh.renderFrame(); assert.equal(zh.drawnOnce(body), true, 'a hidden part does not count');
+  hair.material = new THREE.MeshBasicMaterial(); assert.equal(zh.drawnOnce(body), false, 'another material counts anew'); zh.dispose();
+  const plain = rig({ ext: false }); assert.equal(plain.zh.drawnOnce(body), true, 'nothing is skipped here, so nobody waits'); plain.zh.dispose();
+});
+await test('숨은 물체의 셰이더는 시작 뒤 조금씩, 재질마다 한 번 미리 건다', () => {
+  const { scene, camera, renderer, zh } = rig(), took = [];
+  let most = 0;
+  renderer.compile = o => { if (o.isObject3D) return []; let k = 0; o.traverse(c => { took.push(c.name); k++; skew += 1.5; }); most = Math.max(most, k); return []; };
+  const mat = new THREE.MeshBasicMaterial(), mk = (name, m = new THREE.MeshBasicMaterial()) => Object.assign(new THREE.Mesh(undefined, m), { name });
+  const night = new THREE.Group(); night.visible = false; night.add(mk('lamp a', mat), mk('lamp b', mat), mk('pool'));
+  scene.add(mk('house'), night);
+  for (let i = 0; i < 299; i++) zh.updateLabels([], camera);
+  assert.deepEqual(took, []);
+  const late = mk('late'); late.visible = false; scene.add(late); zh.warmHidden(late);
+  for (let i = 0; i < 100; i++) zh.updateLabels([], camera);
+  assert.deepEqual(took, ['lamp a', 'pool', 'late', 'late']); assert.equal(most, 2, 'two at a time when each takes 1.5 ms');
+  assert.equal(night.visible, false); assert.equal(late.visible, false);
+  zh.dispose();
+});
+await test('새 셰이더는 한 프레임에 셋까지만 쓰고, 앞 화면이 아직 그려지는 중이면 다음으로 미룬다', () => {
+  const syncs = [], gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, UNSIGNALED: 3, isContextLost: () => false,
+    fenceSync() { const s = { v: 3 }; syncs.push(s); return s; }, getSyncParameter: s => s.v, deleteSync(s) { s.gone = 1; } };
+  const { renderer, log, zh } = rig({ gl }), all = [...'abcdefgh'].map(name => ({ name, ready: 1 }));
+  renderer.list = all.map(m => ['scene', m]);
+  const frame = () => { log.drawn.length = 0; zh.renderFrame(); return log.drawn.join(''); };
+  assert.equal(frame(), 'abc'); assert.equal(syncs.length, 1);
+  assert.equal(frame(), 'abc', 'the card is still busy'); assert.equal(syncs.length, 1, 'one fence at a time');
+  syncs[0].v = 4; assert.equal(frame(), 'abcdef'); assert.ok(syncs[0].gone); assert.equal(syncs.length, 2);
+  assert.equal(frame(), 'abcdef'); skew += 1100;
+  assert.equal(frame(), 'abcdefgh', 'a fence that never answers holds nothing back for more than a second');
+  assert.equal(log.blocked, 0); zh.dispose();
 });
 await test('한 번만 그리는 그림은 건너뛰지 않는다', () => {
   const { renderer, scene, camera, log, zh } = rig();
@@ -55,6 +259,37 @@ await test('4초가 지나도 안 끝나면 원래처럼 기다려서 그린다'
   const { renderer, log, zh } = rig();
   renderer.list = [['scene', { name: 'slow' }]]; zh.renderFrame(); assert.equal(log.drawn.length, 0);
   skew = 4100; zh.renderFrame(); assert.deepEqual(log.drawn, ['slow']); zh.dispose();
+});
+await test('셰이더가 하나씩 끝나고 있는 동안은 4초가 넘어도 기다리지 않고 건너뛴다 (최대 30초)', () => {
+  const { renderer, log, zh } = rig(), slow = { name: 'slow' };
+  renderer.list = [['scene', slow]]; zh.renderFrame();
+  for (let i = 1; i <= 7; i++) { skew = i * 3900; renderer.list = [['scene', { name: 'n' + i, ready: 1 }], ['scene', slow]]; zh.renderFrame(); }
+  assert.equal(log.blocked, 0); assert.ok(!log.drawn.includes('slow'));
+  skew = 30100; zh.renderFrame(); assert.ok(log.drawn.includes('slow')); zh.dispose();
+});
+await test('끝난 셰이더도 처음 쓰는 일은 한 프레임에 조금씩 한다', () => {
+  const { renderer, log, zh } = rig(), mats = Array.from({ length: 6 }, (_, i) => ({ name: 'm' + i, ready: 1 }));
+  renderer.list = mats.map(m => ['scene', m]);
+  const p0 = renderer.info.programs.push;
+  assert.ok(p0 !== Array.prototype.push, 'hooked');
+  // 처음 쓸 때마다 GPU 프로세스를 3 ms 기다리는 기기
+  const slow = o => { const g = Object.getOwnPropertyDescriptor(o, 'ready'); Object.defineProperty(o, 'ready', { get() { skew += 1.5; return g.value; } }); }; mats.forEach(slow);
+  zh.renderFrame(); const first = log.drawn.length;
+  assert.ok(first >= 1 && first < 6, 'first frame drew ' + first);
+  for (let i = 0; i < 6 && new Set(log.drawn).size < 6; i++) zh.renderFrame();
+  assert.equal(new Set(log.drawn).size, 6); assert.equal(log.blocked, 0); zh.dispose();
+});
+await test('같은 장면을 따로 찍는 그림(유리 반사)은 덜 된 물체를 빼고 그 수를 알린다', () => {
+  const { renderer, scene, camera, log, zh } = rig(), late = { name: 'late' };
+  renderer.list = [['scene', { name: 'a', ready: 1 }], ['scene', late]];
+  assert.equal(zh.partial(() => renderer.render(scene, camera)), 1);
+  assert.deepEqual(log.drawn, ['a']); assert.equal(log.blocked, 0);
+  late.ready = 1; assert.equal(zh.partial(() => renderer.render(scene, camera)), 0); zh.dispose();
+});
+await test('이미 보이는 물체라도 그림자는 기다리지 않는다', () => {
+  const { renderer, log, zh } = rig(), a = { name: 'a', ready: 1 };
+  renderer.list = [[null, a]]; zh.renderFrame(); a.ready = 0; a.p = null; log.drawn.length = 0;
+  zh.renderFrame(); assert.deepEqual(log.drawn, []); assert.equal(log.blocked, 0); zh.dispose();
 });
 await test('진짜 오류는 감추지 않고, 그 뒤로는 원래 방식으로 돌아간다', () => {
   const { renderer, log, zh, draw0 } = rig(), bad = { name: 'bad', boom: 1 };
@@ -73,6 +308,19 @@ await test('컨텍스트가 복구되어 프로그램 목록이 새로 생겨도
   renderer.list = [['scene', a]]; zh.renderFrame(); renderer.info.programs = []; a.p = null;
   zh.renderFrame(); assert.equal(zh.info.skips, 1); assert.equal(log.blocked, 0); zh.dispose();
 });
+await test('컨텍스트가 복구된 뒤에도 차량을 두 번 그리지 않는다', () => {
+  const { scene, camera, log } = rig(), P = {}, plain = { name: 'plain' }, mat = { name: 'car', plain };
+  const gl = { ANY_SAMPLES_PASSED: 1, QUERY_RESULT: 2, QUERY_RESULT_AVAILABLE: 3, now: 0, createQuery: () => ({ of: gl.now }), deleteQuery() {}, beginQuery() {}, endQuery() {}, getQueryParameter: q => q.of === gl.now };
+  const table = () => { const t = new Map(); return { get: m => { if (!t.has(m)) t.set(m, m === mat ? { currentProgram: { isReady: () => true } } : {}); return t.get(m); } }; };
+  const renderer = Object.assign(P, { getContext: () => gl, info: { programs: [] }, properties: table(), extensions: { has: () => true }, compile: () => [],
+    renderBufferDirect(c, s, g, m) { log.drawn.push(m.name); }, render(s, c) { this.renderBufferDirect(c, scene, null, mat, { visible: true, count: 1 }); } });
+  const zh = createZeroHitch({ renderer, scene, camera }), frame = () => { log.drawn.length = 0; zh.renderFrame(); return log.drawn.join(); };
+  assert.equal(frame(), 'plain,car'); assert.equal(frame(), 'car');
+  assert.equal(frame(), 'car');
+  frame(); gl.now++; renderer.properties = table(); // 확인이 끝나기 전에 잃어도 옛 질의를 기다리지 않는다
+  assert.equal(frame(), 'plain,car'); gl.now++; renderer.properties = table();
+  assert.equal(frame(), 'plain,car'); assert.equal(frame(), 'car'); assert.equal(frame(), 'car'); zh.dispose();
+});
 await test('병렬 컴파일을 모르는 브라우저에서는 아무것도 바꾸지 않는다', () => {
   const { renderer, log, zh, draw0 } = rig({ ext: false });
   assert.equal(renderer.renderBufferDirect, draw0);
@@ -88,6 +336,92 @@ await test('로딩 화면은 빠진 물체가 없을 때 걷히고, 끝내 안 �
 await test('dispose는 렌더러를 원래대로 돌려놓는다', () => {
   const { renderer, zh, draw0 } = rig(); zh.dispose();
   assert.equal(renderer.renderBufferDirect, draw0); assert.ok(!Object.hasOwn(renderer.info.programs, 'push'));
+});
+// 차량: 셰이더가 늦거나 기기에서 조용히 실패해도 단순한 재질로는 꼭 보인다
+const vehicle = mk => {
+  const r = rig(), log = r.log, real = r.draw0; r.zh.dispose();
+  const gl = { ANY_SAMPLES_PASSED: 1, QUERY_RESULT_AVAILABLE: 2, QUERY_RESULT: 3, createQuery: () => ({ n: 0 }), deleteQuery() {}, beginQuery(_, q) { q.n = 0; this.q = q; }, endQuery() { this.q = null; }, getQueryParameter: (q, k) => k === 2 || q.n > 0 };
+  r.renderer.getContext = () => gl; r.renderer.properties.get = m => ({ currentProgram: m.p });
+  r.renderer.renderBufferDirect = function (...a) { const n = log.drawn.length; real.apply(this, a); if (log.drawn.length > n && gl.q && !a[3].broken && !a[4].hidden) gl.q.n = 1; };
+  r.zh = createZeroHitch({ renderer: r.renderer, scene: r.scene, camera: r.camera });
+  const car = { name: 'car', plain: { name: 'plain', ready: 1 }, obj: { name: 'taxi', visible: true, count: 1 }, ...mk }; r.renderer.list = [['scene', car]];
+  return { ...r, car, gl, frame: () => { log.drawn.length = 0; r.zh.renderFrame(); return log.drawn.join(); } };
+};
+await test('차량 셰이더가 끝내 준비되지 않으면 4초 뒤에도 멈추지 않고 단순한 재질로 그린다', () => {
+  const t = vehicle(); assert.equal(t.frame(), 'plain'); skew = 9000; assert.equal(t.frame(), 'plain'); assert.equal(t.log.blocked, 0); assert.equal(t.zh.info.skips, 0);
+  t.car.ready = 1; t.frame(); t.frame(); assert.equal(t.frame(), 'car'); t.zh.dispose();
+});
+await test('준비됐다는데 아무것도 그리지 못하는 차량 셰이더는 단순한 재질로 바꾼다', () => {
+  const warn = console.warn; console.warn = () => {};
+  const t = vehicle({ ready: 1, broken: 1 }); t.frame(); for (let i = 1; i < 6; i++) assert.match(t.frame(), /plain/, `frame ${i}`);
+  assert.equal(t.frame(), 'plain'); console.warn = warn; t.zh.dispose();
+});
+await test('가려져 둘 다 안 보인 차로는 실패를 판정하지 않는다', () => {
+  const t = vehicle({ ready: 1 }); t.car.obj.hidden = true; for (let i = 0; i < 9; i++) t.frame();
+  t.car.obj.hidden = false; t.frame(); t.frame(); assert.equal(t.frame(), 'car'); t.zh.dispose();
+});
+
+await test('가려진 동안 뗐다 다시 붙인 물체(프로필 사진을 찍은 몸)도 셰이더가 끝나면 보인다', async () => {
+  const { scene, renderer, zh } = rig(), mat = new THREE.MeshBasicMaterial(), state = { currentProgram: null }; let ready = false;
+  renderer.properties.get = m => (m === mat ? state : {});
+  renderer.compile = () => { state.currentProgram ||= { isReady: () => ready }; return [mat]; };
+  const body = new THREE.Mesh(new THREE.BufferGeometry(), mat), host = new THREE.Group(); scene.add(host); host.add(body);
+  assert.equal(body.visible, false); state.currentProgram = null; // 사진 장면은 조명이 달라 셰이더를 또 만든다
+  new THREE.Scene().add(body); host.add(body); ready = true;
+  await new Promise(r => setTimeout(r, 40)); assert.equal(body.visible, true); assert.equal(Object.getOwnPropertyDescriptor(body, 'visible').get, undefined); zh.dispose();
+});
+
+await test('cutaway warming follows the world target, shares programs and leaves live materials intact', () => {
+  const { scene, camera, renderer, zh } = rig();
+  const material = name => {
+    const m = new THREE.MeshStandardMaterial({ name, side: THREE.DoubleSide, opacity: .91 });
+    m.ready = true;
+    m.obj = new THREE.Mesh(undefined, m);
+    m.obj.parent = scene;
+    return m;
+  };
+  const a = material('wall'), b = material('same program'), c = material('skyline'), d = material('removed');
+  registerCutaway([a, b, d]);
+  registerCutaway([c], .25);
+  let target = null, interrupted = false;
+  const programs = new Map([a, b, c, d].map(m => [m, { program: {} }]));
+  programs.set(b, programs.get(a));
+  const calls = [];
+  renderer.isWebGLRenderer = true;
+  renderer.getRenderTarget = () => target;
+  renderer.properties.get = m => ({ currentProgram: programs.get(m) });
+  renderer.compile = (slice, cam, world) => {
+    slice.traverse(o => {
+      const m = o.material;
+      calls.push([m.name, m.transparent, m.depthWrite, m.opacity, target, cam === camera, world === scene]);
+      if (interrupted) { m.side = THREE.BackSide; throw Error('link interrupted'); }
+    });
+  };
+  renderer.list = [a, b, c, d].map(m => ['scene', m]);
+  const frames = n => { for (let i = 0; i < n; i++) zh.renderFrame(); };
+  frames(93);
+  assert.equal(calls.length, 0);
+  d.obj.parent = null;
+  frames(1);
+  assert.deepEqual(calls, [['wall', true, false, .34, null, true, true]]);
+  frames(2);
+  assert.equal(calls.length, 1);
+  frames(10);
+  assert.deepEqual(calls[1], ['skyline', true, false, .25, null, true, true]);
+  assert.equal(calls.length, 2);
+  target = { texture: { colorSpace: '' } };
+  frames(12);
+  assert.deepEqual(calls.slice(2).map(v => [v[0], v[4]]), [['wall', target], ['skyline', target]]);
+  target = { texture: { colorSpace: 'srgb' } };
+  const warn = console.warn;
+  let errors = 0;
+  interrupted = true;
+  try { console.warn = () => errors++; frames(12); } finally { console.warn = warn; }
+  assert.equal(errors, 2);
+  for (const m of [a, b, c, d]) {
+    assert.deepEqual([m.transparent, m.depthWrite, m.opacity, m.side], [false, true, .91, THREE.DoubleSide]);
+  }
+  zh.dispose();
 });
 
 // 본 루프가 이 경로로 그리고, three가 이 방식이 기대는 구조를 그대로 갖고 있는지

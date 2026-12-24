@@ -148,8 +148,10 @@ export function createRoadImpacts(ctx, surface, blocked) {
     const energy = .5*b.mass*speed*speed, strength = resistance(p.kind,p.height);
     const breaks = energy >= strength;
     const dv = breaks ? speed-Math.sqrt(2*(energy-strength)/b.mass)*.94 : speed*1.12;
+    car.hitAt = { x:p.x-b.x, z:p.z-b.z, half:p.radius };
     recoil(car,b,h,dv,round(1.45 * max(0,dv-1.2)**1.28 + (breaks ? min(12,strength*.045/b.mass) : 0)));
     globalThis.__koopSfx?.impact?.(p.kind,speed,p.x,p.z,breaks); // clang, thump or fall (public/sfx, when sound effects are on)
+    if (speed > 4) globalThis.__koopStreetEvents?.post('crash', p.x, p.z, { y: b.y, power: min(1, speed/16) }); // public/npc/street-events.js
     if (!breaks) {
       b.x -= nx*(h.depth+.01); b.z -= nz*(h.depth+.01);
       car.pos.x = b.x; car.pos.z = b.z;
@@ -168,7 +170,7 @@ export function createRoadImpacts(ctx, surface, blocked) {
       const a = mesh.instanceMatrix.array;
       for (const r of mesh.cyclists) {
         const j = r.i*16;
-        if (!r.on || r.down > 0 || abs(a[j+12]-b.x)>16 || abs(a[j+14]-b.z)>16) continue;
+        if (!r.on || r.down > 0 || !a[j+5] || abs(a[j+12]-b.x)>16 || abs(a[j+14]-b.z)>16) continue;
         const p = { mesh,slot:r.i,x:a[j+12],y:a[j+13]+.1,z:a[j+14],yaw:Math.atan2(a[j+8],a[j+10]) };
         const vx = a[j+8]*r.v, vz = a[j+10]*r.v;
         const hit = touch(b,p,.52,dt,vx,vz);

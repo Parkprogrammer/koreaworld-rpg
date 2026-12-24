@@ -52,8 +52,35 @@ export function fit(spec, height, n) {
   if (spec && Math.abs(spec.height - height) < .05 && (spec.fitted || spec.pieces && n === spec.corners)) return spec;
 }
 
+// Scan the handful of registered roofs once, including on tiles with
+// hundreds of parcels. The caller owns the freshly decoded buildings array.
+// For surveyed towers keep the source record and substitute a lobby only
+// in this working set, before occlusion, facade and shop calculations.
+export function fitLots(buildings, parts) {
+  if (!parts) return;
+  const sites = {};
+  for (const i in parts) {
+    const b = buildings[i], spec = b && fit(parts[i], b.h, b.pts.length >> 1);
+    if (!spec) continue;
+    if (spec.fitted && spec.deck != null) {
+      if (!spec.glassLobby || spec.corners !== b.pts.length / 2 ||
+          !Number.isFinite(spec.deck) || spec.deck < 6.5 ||
+          // A decoded decimetre height can round above the same decimal in JSON.
+          spec.deck >= Math.min(b.h, spec.height)) continue;
+      buildings[i] = { ...b, h: spec.deck, hEst: 1 };
+    }
+    // The full-size model starts above this lobby. It supplies the crown
+    // (bit 0) and the upper floor count (4-11), but not the shopfront.
+    sites[i] = buildings[i].h === 6.5 && spec.glassLobby ? { ...spec, replaced: 0xff1 } : spec;
+  }
+  return sites;
+}
+
 export function mark(host, spec) {
   host.fittedRoof = true;
   host.porch = spec.porch;
+  // A setback in front of a shop can have an authored sign above it.
+  // Only glazed lobbies reserve the matching span on the wall itself.
+  if (spec.glassLobby) host.glassLobby = true;
   if (spec.pieces) host.openCrown = true;
 }

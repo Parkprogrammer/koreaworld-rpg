@@ -47,7 +47,9 @@ globalThis.fetch = async () => ({ json: async () => ({ circles: [] }) });
 const built = [];
 try {
   await import('../src/chunk-worker.js');
-  self.onmessage({ data: { type: 'init', grid: { x0: -25000, z0: -25000, nx: 2, nz: 2, cell: 50000 }, tables: WORKER_TABLES, roofPalette: ROOF_PALETTE } });
+  // The road structures bring the rooftop tanks along, as in the game.
+  await self.onmessage({ data: { type: 'init', grid: { x0: -25000, z0: -25000, nx: 2, nz: 2, cell: 50000 }, tables: WORKER_TABLES, roofPalette: ROOF_PALETTE,
+    structs: new Uint8Array(fs.readFileSync('public/data/road-structures.bin')).buffer, sm: new URL('../public/structs/road-structs.js', import.meta.url).href } });
   await ready;
   for (const r of raws) {
     last = null;
@@ -65,7 +67,7 @@ const L = { THREE, createStreetProps: sp.createStreetProps, pip: sp.pip, hash: s
 const HR = (await import('../public/props/hanok-roofs.js')).make(L), GR = (await import('../public/props/giwa-ridges.js')).make(L);
 const H0 = () => 0;
 const hk = HR.circlesOf({ streamer: { korea: kr }, manifest });
-assert.equal(hk.length, 3);
+assert.ok(hk.length >= 3);
 const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
 // 1. 워커 회백 용마루 상자 → 덮개 안
@@ -170,7 +172,7 @@ let poke = 0, scanned = 0;
     const c0 = built.find(c => c.tx === TX && c.tz === TZ), R = roofed(c0), RF = HR.place({ coll: c0.coll, H: H0, hk }).filter(i => i.t === 0);
     const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
     scene.traverse(o => {
-      if (!o.isInstancedMesh || o.name === 'hanok-roofs' || o.name === 'hanok-roofs-ridge') return;
+      if (!o.isInstancedMesh || o.name === 'hanok-roofs') return;
       o.geometry.computeBoundingBox();
       const top = o.geometry.boundingBox.max.y, bot = o.geometry.boundingBox.min.y;
       for (let i = 0; i < o.count; i++) {

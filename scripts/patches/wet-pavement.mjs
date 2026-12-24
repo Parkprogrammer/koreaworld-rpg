@@ -101,14 +101,17 @@ assert.ok(color[1].includes('lanePaint=anyP;'));
 // and distances to the junction at the same world point. The near lamp
 // meshes already light this area. Use one continuous ambient term there,
 // blending to the station-based estimate beyond the detailed pools.
+// The lamps light the road themselves out to about 440 m, through the light map
+// (public/app-ext/street-glow.js) or on low quality through a pool each
+// (props/streetlights.js). The estimate is left for the roads beyond.
 const spillStart=color[1].indexOf('if(uNight>.3&&hw>3.)');
 const spillEnd=color[1].indexOf('float isCb=',spillStart);
 assert.ok(spillStart>=0 && spillEnd>spillStart);
 color[1]=color[1].slice(0,spillStart)+`
 if(uNight>.3&&hw>3.){
   float distanceToEye=length(vR01W-cameraPosition);
-  float stationMix=uTrace>1.5?S(38.,93.,distanceToEye):1.;
-  vec3 ambient=vec3(.051,.040,.031)*(.84+.32*mac);
+  float stationMix=S(300.,430.,distanceToEye);
+  vec3 ambient=vec3(.013,.010,.008)*(.84+.32*mac);
   rdSpill=ambient;
   if(stationMix>.0){
     float widthK=S(3.,10.,hw),edge=absA/max(hw,1.);
@@ -138,7 +141,7 @@ if(uTrace>1.5){
 `+color[1].slice(drainEnd);
 // Footpaths are a separate ribbon over the terrain. Carry its existing
 // ragged boundary into the material instead of cutting to asphalt at once.
-color[1]=color[1].replace('if(pe<pn*.9-.12)discard;', 'pathEdge=pe-(pn*.9-.12);if(pathEdge<0.)discard;')
+color[1]=color[1].replace('if(pe<pn*.9-.12)discard;', 'pathEdge=pe-(pn*.3-.06);if(pathEdge<0.)discard;')
   .replace('float lanePaint=0.;float rdDet=', 'float lanePaint=0.;float pathEdge=1.;float rdDet=');
 assert.ok(color[1].includes('pathEdge=pe-'));
 edit('color_fragment', `
@@ -175,6 +178,12 @@ float poreMix=uScans*stPaved*(1.-rdSn)*(1.-.8*walkSeal)*(1.-S(.017,.085,rdFw));
 if(poreMix>.001){
   SurfaceSample pores=groundScan(vec2(1.,0.),stPos,stDx,stDy,sight,.92);
   walkSlope=pores.slope*poreMix;
+  if(uTrace>1.5){
+    // Recessed joints retain dirt after the paving faces have worn clean.
+    float joint=1.-S(-.33,-.035,walkHeight);
+    vec3 paving=mix(vec3(.91,.935,.96),vec3(.56,.53,.49),joint);
+    diffuseColor.rgb*=mix(vec3(1.),paving,poreMix);
+  }
   diffuseColor.rgb*=mix(vec3(1.),clamp(pores.tint,.56,1.4),.86*poreMix);
 }
 // Pigment wears off the peaks of the aggregate. Lock pits and scuffs to
@@ -205,13 +214,28 @@ if(uTrace>1.5 && rdFw<.14 && vR01N.y>.85){
     float fines=trN(r03(stPos,7.5,1024.));
     float scar=S(.57,.83,splotch*.67+fines*.33)*rdWt*stNear;
     diffuseColor.rgb*=1.-.32*scar;
-    rdPud=clamp(rdPud+uWet*stNear*(.37*(splotch-.5)+.25*scar),0.,1.);
+    rdPud=clamp(rdPud+wetHere*stNear*(.37*(splotch-.5)+.25*scar),0.,1.);
     rdRough-=.13*scar;
   }
 }
+// Bitumen between the aggregate stays dark. Abrasion exposes mineral
+// faces on the wheel paths. The same filtered grain drives colour and relief.
+if(uTrace>1.5 && stRoad>.001 && rdAsp>.1){
+  float asphalt=clamp(stRoad*(1.-coat)*(1.-rdSn),0.,1.);
+  float exposed=S(-.11,.16,stGrain+.31*roadScan.z);
+  float binder=(1.-exposed)*stNear*(1.-.36*rdWt);
+  float scrub=rdWt*(.05+.12*exposed)*stNear;
+  // Aggregate is close to neutral grey. A cold tint here turned dry asphalt navy in the shade.
+  vec3 stone=vec3(.69,.7,.715)*(.93+.14*mac+scrub-.24*binder);
+  // Night pools and wet patches already absorb some of the skylight.
+  float dry=1.-max(.58*rdWet,.55*uNight);
+  diffuseColor.rgb*=mix(vec3(1.),stone,asphalt*dry);
+  // Water collects between the stones before it covers the high points.
+  rdPud=clamp(rdPud+wetHere*asphalt*(.22*binder+.14*rdWt),0.,1.);
+}
 float rdWater=0.;
 vec2 rdRing=vec2(0.);
-if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
+if(wetHere>.001&&rdAsp>.1&&vR01N.y>.8){
   float edge=(mac-.5)*.4+stGrain+roadScan.z;
   float pool=clamp(rdPud*(1.+edge*1.24+stWear*.7),0.,1.);
   // Micro hollows retain a little water. No standing pools on steep roads.
@@ -223,14 +247,20 @@ if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
     float basin=trN(r03(stPos,.44,1024.)+vec2(17.,4.));
     float worn=trN(r03(stPos,3.25,1024.));
     float fill=S(.48,.68,basin*.49+mac*.24+worn*.27+.14*stWear-.23*roadScan.z);
-    float standing=fill*S(.985,.999,vR01N.y)*S(.18,.77,uWet);
+    float standing=fill*S(.985,.999,vR01N.y)*S(.18,.77,wetHere);
     float ridges=clamp(.77+.65*(worn-.5)+.33*fill-.43*roadScan.z,.38,1.);
     pool=mix(pool,max(standing,S(.22,.87,pool)*(.54+.46*fill))*ridges,rim*.94);
     diffuseColor.rgb*=1.-rim*(.19*pool+.14*(1.-worn));
     rdPud=mix(rdPud,pool,rim*.69);
   }
+  // The gutter sheet is one body of water, not hollows between stones.
+  pool=max(pool,rdGut);rdPud=max(rdPud,rdGut);
   float film=.16+.19*S(-.21,.19,edge);
-  rdWater=uWet*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
+  rdWater=wetHere*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
+  // Rained-on paving blocks carry a film of water over the whole face and more in the joints and low blocks, so the pavement
+  // has a sheen toward the sky and the lit fronts and rain rings like the road, and reads darker (with road.4 about .44 of dry,
+  // .31 in the joints). Film .42, pooled +.30, joint +.28 are estimates: no survey of paving levels is packed.
+  if(isWalk>.5)rdWater=max(rdWater,wetHere*(1.-rdSn)*(.42+.30*rdPud+.28*clamp(-9.*walkHeight,0.,1.))*(1.-S(.14,.65,rdFw)));
   if(uRain>.001&&rdWater>.05&&rdFw<.072){
     rdRing=rainSlope(vR01L.xz,uTime,rdFw*.5)*uRain*(1.-S(.014,.072,rdFw));
   }
@@ -240,7 +270,7 @@ if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
 edit('normal_fragment_maps', `
 if(poreMix>.001){
   vec3 bump=mat3(viewMatrix)*vec3(walkSlope.x,0.,walkSlope.y);
-  normal=normalize(normal+(bump-normal*dot(bump,normal))*(1.-.6*uWet));
+  normal=normalize(normal+(bump-normal*dot(bump,normal))*(1.-.6*wetHere));
 }
 float rdFresnel=0.,rdGloss=0.;
 if(coat>.001)normal=normalize(normal+mat3(viewMatrix)*vec3(beadSlope.x,0.,beadSlope.y));
@@ -295,14 +325,22 @@ if(rdWater>.001){
   #endif
   float horizonWeight=1.-S(.025,.54,ray.y);
   sky=mix(sky,max(sky,horizon),.68*horizonWeight);
-  vec3 ref=sky*mix(.16,1.,facade)*(.93+.19*stGrain);
+  // At night a low reflected ray ends on the dark street and its fronts, not on the sky glow: standing water is dark between
+  // the lamp streaks. .3 of the sky probe at the horizon is an estimate.
+  vec3 ref=sky*mix(.16,1.,facade)*(.93+.19*stGrain)*(1.-.7*uNight*(1.-S(.2,.75,ray.y)));
   ref+=vec3(.11,.14,.17)*length(rdRing)*(1.-.76*uNight);
-  if(uNight>.2&&rdWater>.15&&uShopEdge[0].w>0.){
+  if(uNight>.2&&rdWater>.15&&isWalk<.5&&uShopEdge[0].w>0.){
     float strength=S(.15,.33,rdWater)*(1.-S(22.,44.,length(vViewPosition)));
     if(strength>.001)ref+=wetShop(ray)*(.86*S(.2,.75,uNight)*strength);
   }
   // Local grain remains visible in the reflection as the view turns.
   float reflectance=uTrace>1.5?mix(filmGrain,1.,rdGloss*.64):1.;
+  // Shallow wet tracks return a continuous strip of sky at grazing angles.
+  // Keep the screen reflection and the fallback probe on the same mask.
+  if(uTrace>1.5){
+    float film=stRoad*(1.-coat)*S(.045,.48,rdFresnel);
+    rdWater=mix(rdWater,max(rdWater,wetHere*(.52+.36*rdPud)*(1.-rdSn)),film*(1.-S(.08,.38,rdFw)));
+  }
   float reflected=min(1.,rdWater*rdFresnel*reflectance);
   reflectedLight.directDiffuse*=1.-reflected;
   reflectedLight.indirectDiffuse*=1.-reflected;

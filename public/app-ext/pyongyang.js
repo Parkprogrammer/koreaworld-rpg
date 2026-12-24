@@ -529,6 +529,16 @@ function collisions(p,rects) {
   });
 }
 
+// Contact rings, steps and landable tiers belong to the original model
+// directory. They can be used without creating a scene or loading detail.
+export function landmarkContacts(p,spec,registerTread,r=p.angle*PI/180) {
+  const boxes=collisions({...p,r},spec.colliders);
+  for(const index of spec.treads || [])registerTread?.(boxes[index]);
+  for(const [index,rise] of spec.inclines || [])registerTread?.(boxes[index],rise);
+  for(const index of spec.lofts || [])boxes[index].walkableRoof=true;
+  return boxes;
+}
+
 // Distant buildings are drawn from the same measured footprints as the streamer's near meshes.
 // A 500 m block disappears from this draw as soon as its full chunk is committed.
 function distant(T,group,material,blocks) {
@@ -577,35 +587,45 @@ function distant(T,group,material,blocks) {
 }
 
 // Four faces on Pyongyang Station and two above the Kaeson entrance.
+// Each clock face starts on local +X. Rotate [depth, height, offset]
+// about the building's vertical axis. The hands sit just above the glass.
+const clockFaces={
+  station:{name:'Station clock',height:33,radii:[1.56,2.26],step:.065,
+    faces:[0,1,2,3].map(f=>[-f*PI/2,8.03])},
+  study:{name:'Study Hall clocks',height:21.88,radii:[1.03,1.49],step:.06,
+    faces:[[0,84.76,-54],[0,84.76,54]],color:0x202b35},
+  kaesonMetro:{name:'Kaeson clock',height:13.61,radii:[.65,.91],scale:.47,
+    faces:[[-PI/2,13.525],[-1.5*PI,12.885]]},
+  // One face to the left of the entrance on the hexagonal upper storey.
+  hwanggumbolMetro:{name:'Hwanggumbol clock',height:7.91,radii:[.65,.91],scale:.47,
+    faces:[[-5*PI/6,14.38]]},
+  chongjinStation:{name:'Chongjin clock',height:10.81,radii:[.85,1.23],scale:.55,
+    faces:[[-PI/2,10.52]],color:0x23292b},
+};
+
 // Only the hands move. Every dial follows the minute shown on the HUD.
 function buildingClock(T,group,site) {
-  const hall=site.key==='study';
-  const metro=site.key==='kaesonMetro', coastal=site.key==='chongjinStation';
-  const faces=hall||metro?2:coastal?1:4;
-  const height=hall?21.88:metro?13.61:coastal?10.81:33;
-  const radii=hall?[1.03,1.49]:metro?[.65,.91]:coastal?[.85,1.23]:[1.56,2.26];
-  const scale=metro ? .47 : coastal ? .55 : 1;
-  const metal=new T.MeshBasicMaterial({color:hall?0x202b35:coastal?0x23292b:0x282823});
-  const hands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),metal,faces*2);
+  const {name,height,radii,faces,step=.055,scale=1,color=0x282823}=clockFaces[site.key];
+  const hall=site.key==='study',reach=Math.min(site.horizon||860,860);
+  const metal=new T.MeshBasicMaterial({color});
+  const hands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),metal,faces.length*2);
   const o=new T.Object3D(), up=new T.Vector3(0,1,0);
   hands.position.set(site.x,site.y,site.z); hands.rotation.y=-site.r;
-  hands.name=hall?'Study Hall clocks':metro?'Kaeson clock':coastal?'Chongjin clock':'Station clock';
+  hands.name=name;
   group.add(hands);
   let last=-1;
   return (pos,hour)=>{
-    hands.visible=Math.hypot(pos.x-site.x,pos.z-site.z)<860;
+    hands.visible=Math.hypot(pos.x-site.x,pos.z-site.z)<reach;
     const minute=Math.floor(hour*60);
     if(!hands.visible || minute===last)return;
     last=minute;
-    for(let f=0;f<faces;f++)for(let k=0;k<2;k++) {
+    for(let f=0;f<faces.length;f++)for(let k=0;k<2;k++) {
+      const [rot,depth,z=0]=faces[f];
       const angle=minute*2*PI/(k?60:720);
       const radius=radii[k];
-      const rot=hall?0:metro?-(f+.5)*PI:coastal?-PI/2:-f*PI/2;
-      const x=hall ? 84.76+k*.06 : metro ? (f?12.7:13.34)+.185+k*.055 : coastal ? 10.52+k*.055 : 8.03+k*.065;
-      const z=hall?(f?54:-54):0;
-      o.position.set(x,height+cos(angle)*radius/2,z-sin(angle)*radius/2).applyAxisAngle(up,rot);
+      o.position.set(depth+k*step,height+cos(angle)*radius/2,z-sin(angle)*radius/2).applyAxisAngle(up,rot);
       o.rotation.set(-angle,rot,0,'YXZ');
-      o.scale.set(hall||metro||coastal ? .05 : .085,radius,hall?(k ? .085:.13):(k ? .116 : .19)*scale);
+      o.scale.set(site.key==='station'?.085:.05,radius,hall?(k ? .085:.13):(k ? .116 : .19)*scale);
       o.updateMatrix(); hands.setMatrixAt(f*2+k,o.matrix);
     }
     hands.instanceMatrix.needsUpdate=true;
@@ -615,11 +635,29 @@ function buildingClock(T,group,site) {
 
 // Neighbouring heritage packs share one pair of atlases. Evicting the last
 // one releases both textures and any reflective finish.
-function finishes(T,regional,station,art,ink) {
+export function highlightedFinish(palette,key) {
+  return key==='tv'?palette.gallery():palette.cast(key==='chollima'||key==='samjiShore');
+}
+export const windowLight=hour=>Math.max(.09,Math.min(1,Math.abs(hour-12)-5.65))*.95;
+export const reflectedLight=hour=>.035+.31*Math.max(0,cos((hour-12)*PI/13));
+const glassLevel=light=>.046+.58*light;
+const patinaLevel=light=>.71*light;
+export function districtLight(hour) {
+  const metal=reflectedLight(hour);
+  return [windowLight(hour),metal,patinaLevel(metal),glassLevel(metal)];
+}
+export function finishes(T,regional,station,art,ink) {
   const stone=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:paint(T,false,regional,station,art,ink),
     emissive:0xfff7e7,emissiveMap:paint(T,true,regional,station,art,ink),emissiveIntensity:0});
-  let metal,patina;
+  let metal,patina,glazing;
   return { stone, users:0,
+    gallery() {
+      // The same continuous normals span neighbouring panes. The
+      // highlights move across the curve as the camera circles the tower.
+      glazing ||= new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,
+        metalness:.24,roughness:.23,emissive:0x6987a3,emissiveIntensity:.31});
+      return [stone,glazing];
+    },
     cast(weathered) {
       if(weathered){
         patina ||= new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.36,roughness:.5,emissive:0x466663});
@@ -629,10 +667,11 @@ function finishes(T,regional,station,art,ink) {
       return [stone,metal];
     },
     reflect(hour){
-      if(!metal&&!patina)return;
-      const light=.035+.31*Math.max(0,cos((hour-12)*PI/13));
+      if(!metal&&!patina&&!glazing)return;
+      const light=reflectedLight(hour);
+      if(glazing)glazing.emissiveIntensity=glassLevel(light);
       if(metal)metal.emissiveIntensity=light;
-      if(patina)patina.emissiveIntensity=.71*light;
+      if(patina)patina.emissiveIntensity=patinaLevel(light);
     },
     close(){
       stone.map.dispose();
@@ -640,6 +679,7 @@ function finishes(T,regional,station,art,ink) {
       stone.dispose();
       metal?.dispose();
       patina?.dispose();
+      glazing?.dispose();
     },
   };
 }
@@ -742,7 +782,7 @@ function turfWeather(geometry,start,end,altitude,season,lat,lon,reeds) {
   };
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink, animate, fountains, postWind }) {
+export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink, animate, fountains, postWind, scenery }) {
   const T=globalThis.__game.THREE, group=new T.Group();
   group.name=name;
   const { directory, geo }=decoder(T,models);
@@ -751,21 +791,21 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
   palette.users++;
   const material=palette.stone;
   const shapes=[];
+  const horizon=sites.reduce((r,p)=>Math.max(r,p.horizon||0),shared?4300:15500);
   const objects=sites.map(p=>{
     const spec=directory.get(p.key);
     const r=p.angle*PI/180;
-    const boxes=collisions({...p,r},spec.colliders);
-    for(const index of spec.treads || [])registerTread?.(boxes[index]);
-    for(const index of spec.lofts || [])boxes[index].walkableRoof=true;
+    const boxes=landmarkContacts(p,spec,registerTread,r);
     shapes.push(...boxes);
     return { ...p, spec, r };
   });
   const reduced=objects.some(p=>p.spec.flow||p.spec.motion) && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   collider.addExtra(shapes);
   const releaseWalls=registerWalls(collider,shapes);
-  const clocks=objects.filter(p=>['station','study','kaesonMetro','chongjinStation'].includes(p.key))
+  const clocks=objects.filter(p=>clockFaces[p.key])
     .map(p=>buildingClock(T,group,p));
   const spray=fountains?.(T,group,sites[0]);
+  const effects=scenery?.(T,group,sites);
   const skyline=blocks ? distant(T,group,material,blocks) : null;
   group.visible=false;
   scene.add(group);
@@ -786,19 +826,19 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
       }
     },
     update(pos, loaded, treeSeason, seasonTint, skyHour) {
-      group.visible=sites.some(p=>(pos.x-p.x)**2+(pos.z-p.z)**2<(shared?4300:15500)**2);
+      group.visible=sites.some(p=>(pos.x-p.x)**2+(pos.z-p.z)**2<horizon**2);
       if(!group.visible)return;
       const hour=globalThis.__game.clockH?.() ?? 12;
       for(const showTime of clocks)showTime(pos,hour);
       const light=skyHour??hour;
       palette.reflect(light);
-      material.emissiveIntensity=Math.max(.09,Math.min(1,Math.abs(light-12)-5.65))*.95;
+      material.emissiveIntensity=windowLight(light);
       for (const p of objects) {
         const d=Math.hypot(pos.x-p.x,pos.z-p.z);
         const fine=p.spec.detail;
         const data=fine && detail?.get(fine.hash)?.data;
         const ready=!fine || data?.byteLength===fine.count*13;
-        const level=ready && d<(p.near||870)?'near':d<(p.h>=130?7500:4200)?'far':null;
+        const level=ready && d<(p.near||870)?'near':d<(p.horizon||(p.h>=130?7500:4200))?'far':null;
         const flowing=p.spec.flow && level==='near' && !reduced?.matches;
         const leaves=level && p.spec.leaves?.[level==='near'?1:0];
         const turf=level && p.spec.turf?.[level==='near'?1:0];
@@ -823,11 +863,11 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         if(!level)continue;
         const high=level==='near' && fine;
         const shine=high?fine.shine:p.spec[level+'Shine'];
-        let finish=shine==null?material:palette.cast(p.key==='chollima'||p.key==='samjiShore');
+        let finish=shine==null?material:highlightedFinish(palette,p.key);
         if(flowing)finish=waterfall(material,p.spec.flow);
         const range=high?[0,fine.count]:p.spec[level];
         const mesh=p.mesh=new T.Mesh(geo(range,shine,high?data:null),finish);
-        if(postWind && turf && level==='near')postWind(mesh,turf);
+        if(postWind && turf && level==='near')postWind(mesh,turf,leaves);
         if(moving){
           p.tick=animate(T,mesh,p.spec.motion);
           p.tick();
@@ -849,7 +889,8 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
         group.add(mesh);
       }
-      spray?.(pos,light);
+      spray?.(pos,light,objects[0]?.level,treeSeason);
+      effects?.(pos,undefined,treeSeason,light);
       skyline?.(pos,loaded);
     },
   };

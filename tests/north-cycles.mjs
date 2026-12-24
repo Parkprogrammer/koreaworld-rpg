@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import * as T from 'three';
-import { utilityBike, stride, rim } from '../public/app-ext/north-utility-bike.js';
+import { roadster, rim } from '../public/app-ext/north-utility-bike.js';
+import { FIT } from '../public/traffic-ext/bicycle.js';
 import { cyclePath, cyclists } from '../public/app-ext/north-cycles.js';
+import { plazaTrips, plazaCyclists } from '../public/app-ext/north-plaza.js';
 
 const file=name=>readFileSync(new URL('../public/north/'+name+'.bin',import.meta.url));
 const data=file('cycles'),rows=JSON.parse(inflateRawSync(data));
@@ -27,22 +29,23 @@ for(const [i,row] of rows.entries()){
 }
 assert(total>40000 && total<80000);
 assert.deepEqual([...cells].sort((a,b)=>a-b),atlas.cycleCells);
-for(let i=0;i<360;i++){
-  const a=stride(i*Math.PI/180);
-  assert(Math.abs(Math.hypot(a.ky-.986,a.kz+.154)-.417)<1e-6);
-  assert(Math.abs(Math.hypot(a.ay-a.ky,a.az-a.kz)-.407)<1e-6);
-  assert(Math.abs(Math.hypot(a.y-.318,a.z-.008)-.165)<1e-6);
-}
+// Four bicycles without a rider, each in three versions within the triangle budgets and with the same outline.
 for(let style=0;style<4;style++){
-  const {geometry:g,pedal}=utilityBike(T,style,style%2>0);
-  const p=g.getAttribute('position'),bind=p.array.slice();
-  assert(g.index.count<12000 && p.count<2600);
-  pedal(.55);
-  assert(p.array.every(Number.isFinite)&&p.array.some((n,i)=>Math.abs(n-bind[i])>.03));
-  assert(p.updateRanges[0].count<p.array.length*.6);
-  pedal(4*Math.PI*rim);
-  assert(p.array.every((n,i)=>Math.abs(n-bind[i])<.00001));
-  g.dispose();
+  const [detail,plain,far]=['detail','plain','far'].map(level=>roadster(T,style,level));
+  for(const [g,most] of [[detail,10000],[plain,5700],[far,1500]]){
+    const p=g.getAttribute('position');
+    assert(p.array.every(Number.isFinite));
+    assert(g.index.count/3<=most,`style ${style} ${g.index.count/3} triangles`);
+    assert(g.boundingBox.max.y<1.15,'nobody is part of the model');
+    for(const k of ['min','max'])assert(g.boundingBox[k].distanceTo(plain.boundingBox[k])<.05);
+    // Tyres stand on the ground under both axles, and wheels and crank are tagged to turn.
+    const tag=g.getAttribute('aPart').array;
+    assert(Math.abs(g.boundingBox.min.y)<.004);
+    for(const part of [0,1,2,3,4])assert(tag.includes(part));
+    for(const [part,z] of [[1,FIT.north.rear],[2,FIT.north.front]])for(let i=0;i<p.count;i++)
+      if(tag[i]===part)assert(Math.hypot(p.getY(i)-rim,p.getZ(i)-z)<rim+.002);
+  }
+  for(const g of [detail,plain,far])g.dispose();
 }
 const original=globalThis.__game;
 try {
@@ -85,12 +88,75 @@ try {
   terrain=true;frame();assert(live().length>0);
   bikes.rebuild(0,5000);frame();assert.equal(live().length,0);
   const count=group.children.length;
+  // Bicycles of one kind share their models.
+  const owned=new Set();
+  group.traverse(m=>{if(m.isMesh){owned.add(m.geometry);owned.add(m.material);}});
+  assert(owned.size>count&&owned.size<=5+4*3);
   let released=0;
-  for(const m of group.children)for(const r of [m.geometry,m.material])r.addEventListener('dispose',()=>released++);
+  for(const r of owned)r.addEventListener('dispose',()=>released++);
   bikes.dispose();
   assert.equal(scene.children.length,0);
-  assert.equal(released,2*count);
+  assert.equal(released,owned.size);
+
+  // Which version shows: detailed close by when the sun casts shadows, plain further off or on low quality, the outline beyond 45 m.
+  {
+    const sun=new T.DirectionalLight(),place=new T.Scene();place.add(sun);
+    const path=[{path:{deck:0,length:1000,sample:s=>({x:0,z:s,dx:0,dz:1})},dir:1,phase:500,speed:3,seed:0}];
+    g.mobile.lowSpecActive=false;
+    for(const shadows of [true,false]){
+      sun.castShadow=shadows;
+      const ride=cyclists({T,scene:place,trips:path,name:'KP test'}),at=place.getObjectByName('KP test');
+      for(const [away,level] of [[8,shadows?'detail':'plain'],[30,'plain'],[60,'far']]){
+        ride.frame(now+=20,{x:away,z:500});
+        assert.deepEqual(at.children[0].children.filter(m=>m.isMesh&&m.visible).map(m=>m.name),[level],`${away} m`);
+      }
+      ride.dispose();
+    }
+  }
+
+  // Opposite directions have different radii. Neither rider should pop
+  // out of view as they pass in front of the pictures.
+  const site={x:248676.145,z:-468267.138,y:2.2,angle:-23.22};
+  const trips=plazaTrips(site),lead=trips[0],pass=lead.path.sample(55);
+  for(const {path,dir} of trips)for(let i=1;i<path.length-1;i+=.25){
+    const a=path.sample(i),b=path.sample(i+.01*dir);
+    assert(Math.abs(a.dx-(b.x-a.x)*100)<.001);
+    assert(Math.abs(a.dz-(b.z-a.z)*100)<.001);
+    assert(Math.abs(Math.hypot(a.dx,a.dz)-1)<1e-6);
+  }
+  const plaza=plazaCyclists({T,scene,site});
+  const riders=scene.getObjectByName('KP plaza cyclists');
+  g.mobile.lowSpecActive=false;
+  g.heightAt=()=>assert.fail('Use the plaza mesh height');
+  const step=()=>plaza.frame(now+=40,pass);
+  step();
+  const leader=riders.children[0];
+  let distance=Infinity,disposals=0;
+  for(let i=0;i<159;i++){
+    const {x,z}=leader.position;
+    step();
+    const d=Math.hypot(x-leader.position.x,z-leader.position.z);
+    assert(d>.11&&d<.15);
+    assert(leader.visible);
+    assert(Math.abs(leader.position.y-2.107)<1e-6);
+    distance=Math.min(distance,Math.hypot(x-pass.x,z-pass.z));
+    if(i>5)assert.equal(riders.children.filter(m=>m.visible).length,5);
+  }
+  assert(distance>.72&&distance<1,'Ride around a stationary player');
+  const contacts=scene.getObjectByName('KP bicycle contacts');
+  assert(contacts.visible);
+  assert(contacts.geometry.drawRange.count<=30);
+  assert(contacts.geometry.attributes.position.array.every(n=>Math.abs(n)<61));
+  for(const v of [contacts.geometry,contacts.material,contacts.material.map])
+    v.addEventListener('dispose',()=>disposals++);
+  g.mobile.lowSpecActive=true;step();
+  assert.equal(riders.children.filter(m=>m.visible).length,2);
+  weather.mode='storm';step();
+  assert(!contacts.visible&&!riders.children.some(m=>m.visible));
+  plaza.dispose();
+  assert.equal(scene.children.length,0);
+  assert.equal(disposals,3);
 } finally {
   if(original)globalThis.__game=original;else delete globalThis.__game;
 }
-console.log('[PASS] KP cycleways',rows.length,'segments',Math.round(total),'m, four rider fits, camber, travel, hours, cleanup');
+console.log('[PASS] KP cycleways',rows.length,'segments',Math.round(total),'m, four rider fits, camber, travel, plaza, clearance, hours, cleanup');

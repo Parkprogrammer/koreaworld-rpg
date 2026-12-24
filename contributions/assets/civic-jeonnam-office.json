@@ -1,0 +1,19 @@
+{
+  "id": "civic-jeonnam-office",
+  "kind": "landmark",
+  "name": "Jeonnam Provincial Government Namak (전라남도청 남악청사)",
+  "files": [
+    "models/heroes/civic-jeonnam-office.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.4629,
+    34.8161
+  ],
+  "notes": "Jeollanam-do provincial office in Namak (2005) rebuilt from its real layout: a square 23-storey tower on the north-west wing, a 170 m long green-roofed block with an oval lantern, a louvred skylight strip and solar tables, a deeper hall block behind its middle, a low west block, and an egg-shaped council hall with a rear wing beside the lake. Plan and the 105 m height come from our mapped outlines; roof forms, colours, pools and the tower position (corrected for the lean of the picture) were read by eye from public aerial imagery, looked at for comparison only. The article https://ko.wikipedia.org/wiki/전라남도청 was found but its photos could not be opened. Facade rhythm, wall material, the tall porch, canopies, sign positions, storey heights and the level of the plaza are estimated."
+}

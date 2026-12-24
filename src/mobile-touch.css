@@ -71,6 +71,7 @@ body:has(#loading:not([style*="display: none"])) #mb-root, body:has(#loading:not
 #mb-btn-boost { right: 108px; bottom: 26px; }
 #mb-btn-car { right: 30px; bottom: 114px; }
 #mb-btn-fly { right: 96px; bottom: 94px; }
+#mb-actions > #mb-btn-descend { right: 26px; bottom: 112px; width: 62px; height: 62px; }
 /* 상황별 보조 버튼: 큰 버튼 묶음 위 오른쪽 가장자리에 작은 원형으로 세로로 쌓인다 (필요할 때만 보임) */
 #mb-ctx { position: absolute; right: calc(14px + var(--mb-r)); bottom: calc(196px + var(--mb-b)); display: flex; flex-direction: column-reverse; gap: 8px; pointer-events: none; }
 #mb-ctx .mb-act-btn, #mb-ctx .mb-ext { position: static !important; width: 46px !important; height: 46px !important; pointer-events: auto; }
@@ -197,7 +198,7 @@ body.mb-touch #speed #spd-fuel { font-size: 11px; }
 @media (max-width: 359px) {
   html body.mb-touch #speed[style*="block"] { left: calc(60px + var(--mb-l)); font-size: 22px; column-gap: 4px; }
   html body.mb-touch #speed-limit { left: calc(176px + var(--mb-l)) !important; }
-  body.mb-touch:has(#speed[style*="block"]) #mini { width:min(84px,var(--radar,84px)); height:min(84px,var(--radar,84px)); }
+  body.mb-touch:has(#speed[style*="block"]) #mini:not(.map-preview) { width:min(84px,var(--radar,84px)); height:min(84px,var(--radar,84px)); }
 }
 
 /* 양쪽 조작부 사이가 좁은 가로 화면에서는 첫 안내를 위치판 아래 알림 칸에 둔다. */
