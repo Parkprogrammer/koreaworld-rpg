@@ -39,6 +39,7 @@ COPY research/nationsim/ research/nationsim/
 COPY research/seoulsim/macro-service.mjs research/seoulsim/macro-service.mjs
 COPY research/seoulsim/demography-live.mjs research/seoulsim/demography-live.mjs
 COPY research/seoulsim/social-problems-live.mjs research/seoulsim/social-problems-live.mjs
+COPY research/seoulsim/epidemiology-live.mjs research/seoulsim/epidemiology-live.mjs
 COPY research/seoulsim/policy-advisor.mjs research/seoulsim/policy-advisor.mjs
 COPY research/seoulsim/experiment-runner.mjs research/seoulsim/experiment-runner.mjs
 COPY research/seoulsim/korean-calibrator.mjs research/seoulsim/korean-calibrator.mjs
@@ -68,6 +69,11 @@ COPY public/npc/psyche.js public/npc/psyche.js
 COPY public/lib/kr-occupation.js public/lib/kr-occupation.js
 COPY public/lib/kr-holidays.js public/lib/kr-holidays.js
 COPY public/lib/sun-times.js public/lib/sun-times.js
+COPY public/god/body.js public/god/body.js
+COPY public/lib/kr-wage.js public/lib/kr-wage.js
+COPY public/lib/kr-life-economy.js public/lib/kr-life-economy.js
+COPY public/lib/tenure.js public/lib/tenure.js
+COPY public/lib/kr-paycheck.js public/lib/kr-paycheck.js
 COPY scripts/run-rtx5080-server.sh scripts/run-rtx5080-server.sh
 COPY scripts/refresh-kr-stats-anchors.mjs scripts/refresh-kr-stats-anchors.mjs
 
