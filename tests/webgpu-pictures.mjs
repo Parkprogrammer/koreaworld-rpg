@@ -44,4 +44,12 @@ assert.notEqual(draw(target), draw(twin));
   const wait = main.indexOf('    rendererReady(),\n'), made = main.indexOf('streamer = createChunkStreamer(');
   assert.ok(wait > 0 && made > wait, 'the city is made before the graphics card is open');
 }
+// Every helper that a shader of the game reads a batch with must be known to the port, or its material is not built at all.
+{
+  const port = fs.readFileSync(new URL('../src/webgpu/ports/facade-patch.js', import.meta.url), 'utf8'), root = new URL('../public/', import.meta.url).pathname;
+  for (const dir of ['props', 'props-ext', 'app-ext', 'npc', 'lib']) for (const name of fs.readdirSync(root + dir)) {
+    if (!name.endsWith('.js')) continue;
+    for (const [helper] of fs.readFileSync(`${root}${dir}/${name}`, 'utf8').matchAll(/get(Batching|Indirect)\w+(?=\()/g)) assert.ok(port.includes(`'${helper}()'`), `${dir}/${name}: ${helper} is missing in the port`);
+  }
+}
 console.log('webgpu pictures: ok');
