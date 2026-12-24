@@ -555,35 +555,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       } else if (inP(cx, cz, bM * .16)) box(wallB, cx, top, cz, bM * .22, 3, bM * .22, oc);
     }
 
-    if (isNear && !fitted && !isFill && !roofIsGiwa && lr && h >= 6 && abs(s) >= 80) {
-      const hv = hr(11, 13), O = [[cx, cz, bM * .16 + 1]], fr = (x, z, r) => O.every(([a, b, q]) => hypot(x - a, z - b) > q + r);
-      if (hv < .7) {
-        const [px, pz] = tv(fl(rR(cz * 17, cx * 19) * n), .45), sz = 1.2 + hv * .8, hs = sz * .5;
-        if (inP(px, pz, hs + .4) && eachPt(rect4(px, pz, hs, hs, 1, 0), (x, z) => inP(x, z, .25)) && !inR(px, pz, hs, P)) {
-          const th = .8 + hv * .4;
-          dbox(px, top, pz, sz, th, sz, TB[14][fl(hv * 97) % TB[14].length]);
-          O.push([px, pz, sz]);
-          cb(rect4(px, pz, hs, hs, -1, 0), px, pz, hs, top + th, { tank: 1 });
-        }
-      } else if (k == 2 && h >= 9) {
-        const v = fl(hv * 7) % n, [ux, uz] = EL[0], w = 3 + (hv - .7) * 3.3;
-        for (const f of AR[9]) {
-          const [qx, qz] = tv(v, f), R = rect4(qx, qz, w / 2, 1.5, ux, uz);
-          if ([w / 2, 0].every(a => [1.5, 0].every(b => eachPt(rect4(qx, qz, a, b, ux, uz), (x, z) => inP(x, z, .3) && !inB(x, z, P)))) && (!core || fr(qx, qz, 1.6))) {
-            O.push([qx, qz, 2.6]);
-            dbox(qx, top, qz, w, 2.4, 3, wc.map(c => min(1, c * 1.15)), ux, uz);
-            const D = (cz - qz) * ux > (cx - qx) * uz ? 1 : -1, vx = -uz * D, vz = ux * D, ex = qx + vx * 1.56, ez = qz + vz * 1.56;
-            wq(detB, ex - ux * .45, ez - uz * .45, ex + ux * .45, ez + uz * .45, top, top + 2, vx, vz, PALETTE[11]);
-            cb(R, qx, qz, 2.6, top + 2.4);
-            break;
-          }
-        }
-      }
-      if (hr(23, 29) < .35) {
-        const [qx, qz] = tv(fl(hr(31, 37) * n), .7);
-        if (inP(qx, qz, .8) && !inR(qx, qz, .45, P) && fr(qx, qz, .6)) dbox(qx, top, qz, .9, .65, .45, TB[15]);
-      }
-    }
+    // Water tanks, stair houses and air conditioners: public/structs/roof-gear.js
+    if (isNear && !fitted && !isFill && !roofIsGiwa && lr && h >= 6 && abs(s) >= 80) SM?.roof?.({ P, cx, cz, side: bM, n, k, h, axis: EL[0], top, wall: wc, core, hr, rnd: rR,
+      inP, nearWall: inR, inOther: inB, toward: tv, rect4, eachPt, box: dbox, solid: cb, wq, B: detB });
 
     let ridge;
     const Q = gw ? rect4((a0 + gA) * ax - wm * az, (a0 + gA) * az + wm * ax, gA + .6, gB + .6, ax, az) : P;
