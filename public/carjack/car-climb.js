@@ -50,8 +50,10 @@ export function createStanding({ P, st, slip = () => {} }) {
       if (mine && !rising) {                                                            // the car has moved on under the feet
         local(last, P.x, P.z, q); spot(c, q.a, q.s, w); const mx = w.x - P.x, mz = w.z - P.z, far = hypot(mx, mz);
         if (far > 3) last = null; else if (dt > 0) {
-          const wx = mx / dt, wz = mz / dt, gx = wx - vx, gz = wz - vz, g = hypot(gx, gz), most = GRIP * dt, k = g > most && hypot(vx, vz) > .5 ? most / g : 1;
-          vx += gx * k; vz += gz * k; P.x += vx * dt; P.z += vz * dt; carry(vx * dt, vz * dt);
+          // The place on the car counts, not the way it went in this frame: some cars are moved only every other frame, twice as far.
+          // The body's own speed follows the car's as fast as shoes can hold; what is left over by more than .4 m/s is a slide.
+          const gx = (c.vx || 0) - vx, gz = (c.vz || 0) - vz, g = hypot(gx, gz), most = GRIP * dt, k = g > most && hypot(vx, vz) > .5 ? most / g : 1; vx += gx * k; vz += gz * k;
+          const free = g * (1 - k) > .4 ? dt * (1 - k) : 0, sx = mx - gx * free, sz = mz - gz * free; P.x += sx; P.z += sz; carry(sx, sz);
           const turn = c.yaw - last.yaw; if (abs(turn) < .5) { st.yaw += turn; st.camYaw += turn; }
         }
       }

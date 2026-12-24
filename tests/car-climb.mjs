@@ -33,6 +33,9 @@ const drive = (c, v, turn = 0) => { c.yaw += turn * DT; c.vx = Math.sin(c.yaw) *
   assert.ok(w.S.on, 'still up there'); near(w.S.on.a, -.4, .08, 'place'); near(w.S.on.s, 0, .1, 'place'); near(w.st.yaw, c.yaw, .02, 'turned with it'); assert.ok(Math.hypot(w.st.carried.x, w.st.carried.z) > 10, 'the legs learn that the car did it');
   let slid = 0, off = 0; for (; v > 0; v -= 11 * DT) { drive(c, Math.max(0, v)); const r = w.step(); if (w.S.on) slid = w.S.on.a; off ||= r.off; } assert.ok(slid > .8, `slides forward when it brakes hard (${slid})`);
 }
+{ // a car that the traffic moves only every other frame carries just as well
+  const c = car(), w = world(c, -.4, .1, 1.45); for (let i = 0; i < 30; i++) w.step(); for (let i = 0; i < 600; i++) { if (i % 2) { drive(c, 10, .1); drive(c, 10, .1); } w.step(); } assert.ok(w.S.on, 'still up there'); near(w.S.on.a, -.4, .02, 'place'); near(w.S.on.s, .1, .02, 'place');
+}
 { // whoever jumps off a moving car keeps its speed
   const c = car(), w = world(c, -.4, 0, 1.45); for (let i = 0; i < 200; i++) { drive(c, 8); w.step(); } const z = w.P.z; let r = { off: 0 }, n = 0; drive(c, 8); w.step(3, 0, true); while (!r.off && n++ < 200) { drive(c, 8); r = w.step(3, 0); }
   near(r.off, 8, .1, 'speed at the ground'); assert.ok(w.P.z - z > 4, 'flew on');
