@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import * as T from 'three';
+import { groupOf } from '../scripts/lib/json-merge.mjs';
 import { unpackDetail } from '../public/app-ext/north-world.js';
 import { decoder } from '../public/app-ext/pyongyang.js';
 
@@ -13,9 +14,23 @@ const unpack = file => inflateRawSync(read(file));
 const json = file => JSON.parse(read(file));
 const catalogue = json('project/models.json');
 const all = Object.entries(catalogue);
+const group=groupOf('public/project/models.json');
+assert(group);
+if (process.argv.includes('--map')) {
+  // The map is a dated snapshot. Check each pin when refreshing both editions.
+  const pins=json('project/peninsula.json').sites;
+  const byName=new Map(all.map(([id,[ko]])=>[ko,id]));
+  const matched=new Set();
+  for (const [ko,en] of pins) {
+    const id=byName.get(ko);
+    assert(id && catalogue[id][1]===en && !matched.has(id),ko);
+    matched.add(id);
+  }
+  assert.equal(matched.size,all.length);
+}
 const names = [new Set(),new Set()];
 let glbs=0, built=0;
-const districts=new Map();
+const districts=new Map(), surfaces=new Set();
 const north=JSON.parse(unpack('north/atlas.bin'));
 const places=new Map(north.sites.filter(p=>!p.name.includes('(가상)')).map(p=>[p.key,p]));
 for (const [id,[ko,en,file=id]] of all) {
@@ -33,6 +48,7 @@ for (const [id,[ko,en,file=id]] of all) {
     if (finish) {
       assert.match(finish,/^(heritage|north-[a-zA-Z0-9-]+)\.js$/);
       assert(existsSync(asset('app-ext/'+finish)),finish);
+      surfaces.add(finish);
     }
     if (panel) assert(existsSync(asset('north/station-art.webp')));
     if (!districts.has(pack)) districts.set(pack,[]);
@@ -43,6 +59,7 @@ for (const [id,[ko,en,file=id]] of all) {
     assert(existsSync(asset('models/heroes/'+file+'.glb')),file);
     glbs++;
   } else {
+    assert.equal(groupOf('public/project/geometry/'+id+'.bin'),group);
     const data=JSON.parse(unpack('project/geometry/'+id+'.bin'));
     assert(data.length,id);
     for (const [bucket,mesh] of data) {
@@ -56,7 +73,10 @@ for (const [id,[ko,en,file=id]] of all) {
     built++;
   }
 }
-if (process.argv.includes('--fresh')) assert.deepEqual([...places.keys()],[]);
+if (process.argv.includes('--fresh')) {
+  assert.deepEqual([...places.keys()],[]);
+  for (const file of surfaces) assert.equal(typeof (await import(asset('app-ext/'+file))).paintHeritage,'function',file);
+}
 let detailed=0, near=0;
 for (const [pack,sites] of districts) {
   const { directory,geo }=decoder(T,Uint8Array.from(unpack('north/'+pack+'.bin')).buffer);

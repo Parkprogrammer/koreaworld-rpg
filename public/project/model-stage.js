@@ -206,7 +206,7 @@ function setupLights(scene, model, floor) {
 const angles = {
   'namsan-tower': [.28,.10,1], 'lotte-tower': [.55,.16,1],
   gwanghwamun: [.33,.42,1], namdae: [.52,.35,1], puyong: [.58,.38,1], ryugyong: [-.17,.21,1],
-  'beach-busan-gwangalli': [-.45,.35,-1], 'seoul-station': [.35,.33,1],
+  'beach-busan-gwangalli': [-.45,.35,-1], 'seoul-station': [.35,.33,1], 'kp-station': [1,.34,.32],
 };
 
 // Fit the actual silhouette instead of the empty corners of the world bounding box.
@@ -226,6 +226,7 @@ function frameCamera(model, camera, controls, direction, id) {
   });
   const extent = bounds.getSize(v);
   const center = bounds.getCenter(new T.Vector3()).applyQuaternion(camera.quaternion);
+  const entrance = center.clone();
   let distance, start;
   const reset = () => {
     controls.target.copy(center);
@@ -250,7 +251,7 @@ function frameCamera(model, camera, controls, direction, id) {
       controls.update();
     },
     resize(aspect) {
-      const previous = distance, wasInitial = controls.target.distanceToSquared(center) < 1e-8 &&
+      const previous = distance, wasInitial = controls.target.distanceToSquared(entrance) < 1e-8 &&
         start && camera.position.distanceToSquared(start) < 1e-8;
       const span = Math.max(extent.x / aspect, extent.y);
       distance = .56 * span / Math.tan(camera.fov * Math.PI / 360) + extent.z * .33;
@@ -260,12 +261,17 @@ function frameCamera(model, camera, controls, direction, id) {
       camera.aspect = aspect;
       camera.far = controls.maxDistance + 6;
       camera.updateProjectionMatrix();
-      // Include the whole wall on a wide screen. In portrait, start closer
-      // to the gate. The fit button still shows both ends of the wall.
-      const focus = id === 'gwanghwamun' ? Math.max(.39, Math.min(1, aspect * .72)) : 1;
-      start = center.clone().addScaledVector(direction, distance * focus);
+      // Long platforms and palace walls can dwarf the entrance on a phone.
+      // Keep the full bounds for Reset, including the far ends off screen.
+      let focus = 1;
+      if (id === 'gwanghwamun') focus = Math.max(.39, Math.min(1, aspect * .72));
+      if (id === 'kp-station') {
+        focus = Math.max(.365, Math.min(1, aspect * .245));
+        entrance.set(.1,.022,-.14).lerp(center, (focus - .365) / .635);
+      }
+      start = entrance.clone().addScaledVector(direction, distance * focus);
       if (!previous || wasInitial) {
-        controls.target.copy(center);
+        controls.target.copy(entrance);
         camera.position.copy(start);
         controls.update();
       }

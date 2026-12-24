@@ -33,20 +33,6 @@ for (const { name } of models) {
   if (names.has(name)) duplicates.add(name);
   names.add(name);
 }
-// Labels can move between sheets. The model lookup must follow each site in both languages.
-if (process.argv.includes('--fresh')) {
-  const catalogue = json('public/project/models.json');
-  const south = Object.values(catalogue).filter(([, , source]) => !source?.pack);
-  assert.equal(south.length, models.length);
-  for (const { id, name, gu, glb } of models) {
-    const [ko, en, file = id] = catalogue[id];
-    const suffix = duplicates.has(name);
-    assert.equal(ko, suffix ? name + ' (' + gu + ')' : name, id);
-    assert.equal(en, translations[name] + (suffix ? ' (' + translations[gu] + ')' : ''), id);
-    assert.equal(file, glb ? glb.split('/').pop().replace(/\.glb$/, '') : null, id);
-  }
-}
-
 const script = read('public/project/atlas.js').toString();
 const [, en, ko] = script.match(/const names = english \? (.+) : (.+);/);
 const columns = Number(script.match(/const cols = (\d+);/)[1]);

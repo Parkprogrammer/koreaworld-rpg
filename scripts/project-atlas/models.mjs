@@ -1,7 +1,7 @@
-// Run with the atlas bake. Names are stable across sheets with different tile orders.
+// Regenerate independently of the contact sheet. Names are stable across sheets with different tile orders.
 // Only the models built by the game on the fly need an extra geometry file.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import '../lib/world-static.mjs';
 import { districtName, districtPaint } from '../../public/app-ext/north-world.js';
@@ -14,12 +14,13 @@ const catalogue = {};
 const checking = process.argv.includes('--check');
 function publish(name, bytes) {
   const file = new URL('project/' + name, root);
-  if (checking) {
-    if (name.endsWith('.bin')) {
-      // zlib versions can encode the same mesh with different bytes.
-      assert(inflateRawSync(readFileSync(file)).equals(inflateRawSync(bytes)), name);
-    } else assert(readFileSync(file).equals(bytes), name);
-  } else writeFileSync(file, bytes);
+  // Different zlib releases can encode the same mesh differently.
+  // Keep the published bytes across platforms if the mesh is unchanged.
+  if (name.endsWith('.bin') && existsSync(file)) {
+    if (inflateRawSync(readFileSync(file)).equals(inflateRawSync(bytes))) return;
+  }
+  if (checking) assert(readFileSync(file).equals(bytes),name);
+  else writeFileSync(file, bytes);
 }
 
 const restore = localLandmarkFiles();
