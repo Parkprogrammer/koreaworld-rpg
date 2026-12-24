@@ -1,12 +1,16 @@
 # 한반도에서 명소 찾기 / Exploring the peninsula
 
-[Before a78bdbc3965cf9cfb70651dd190ada45bfa0d18a](https://github.com/yj-yu/koreaworld-rpg/commit/a78bdbc3965cf9cfb70651dd190ada45bfa0d18a) / [After ccf6afb41c10bd99e2bc609dd2651e54d4511bf8](https://github.com/yj-yu/koreaworld-rpg/commit/ccf6afb41c10bd99e2bc609dd2651e54d4511bf8)
+[Before a78bdbc3965cf9cfb70651dd190ada45bfa0d18a](https://github.com/yj-yu/koreaworld-rpg/commit/a78bdbc3965cf9cfb70651dd190ada45bfa0d18a) / [After 60f765c5a631a00de8abe17e2776a2072162a255](https://github.com/yj-yu/koreaworld-rpg/commit/60f765c5a631a00de8abe17e2776a2072162a255)
 
 ## 지도와 그래프 / Map and figures
 
 PC 1440 x 900, touch 390 x 844, touch 844 x 390. Chrome, DPR 1, ko, #peninsula.
 
+첫 화면에서는 지도 자료를 내려받지 않습니다. 지도로 이동하거나 가까이 스크롤할 때 불러옵니다. 명소 링크는 곧바로 열립니다. 로딩 중에 입력한 검색어도 적용합니다.
+
 한반도 전체는 2km 격자로, 도시 안쪽은 100m 격자로 건물 중심의 분포를 보여 줍니다. 선택한 명소와 유형을 확인하고, 높이 그래프에서 같은 장소로 이동하거나 거리 기준을 바꿀 수 있습니다. 건물 높이에는 추정치가 포함됩니다. 검색창에는 한국어와 영어를 모두 쓸 수 있습니다. 본문 언어는 기존 한반도 절처럼 영어입니다.
+
+The opening view skips map data. Scrolling close, selecting the navigation link or focusing the map starts one request. Direct map links load immediately. A search typed before the data arrives also applies.
 
 The overview aggregates building centers in 2 km cells. City views load 100 m cells on demand. A selected site has a label, type and model height. Locate a site from the skyline or change the radius of the distance figure. Some model heights are estimates. The section retains its English text and accepts names in either language.
 
