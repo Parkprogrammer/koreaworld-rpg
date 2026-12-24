@@ -339,7 +339,7 @@ export function createDispatch(c) {
       const [x, z] = at(run.plan.end, g.s);
       if (vacant(x, z) || gone > 9) {
         ag.off = false;
-        const gate = F?.gate(b), s = gate ? min(g.s + TURN, max(g.s, run.plan.end.L - ag.len / 2 - 4)) : g.s;
+        const s = byDoor(b, run.plan.end, g.s, ag.len, TURN);
         if (c.spawnAgent(ag, P.x, P.z, 1, null, 0, [run.plan.end, s]) !== false && ag.active) { start(run, run.total); stats.stations = (stats.stations || 0) + 1; if (g.d < YARD) yard(ag, b, 1); return; }
       }
       if (gone < 14) { run.retry = clock + .5; return; } // 앞에 선 차가 비켜 주기를 기다린다
@@ -391,7 +391,7 @@ export function createDispatch(c) {
   // ---- 돌아가는 길 ----
   function drop(ag) { const h = ag.home; if (!h) return; ag.home = null; if (ag.way === h.way) ag.way = null; if (ag.hl?.a === h) ag.hl = null; const i = homes.indexOf(h); if (i >= 0) homes.splice(i, 1); }
   function homeward(ag, base) {
-    const R = front(base, ag.len), h = ag.home = { ag, base, spawn: ag.spawnN, still: 0, was: 0, stops: F?.gate(base) ? R.map(([e, s, d]) => [e, max(min(s, ag.len / 2 + 3), s - TURN), d]) : R, job: null, plan: null };
+    const R = front(base, ag.len), h = ag.home = { ag, base, spawn: ag.spawnN, still: 0, was: 0, stops: R.map(([e, s, d]) => [e, byDoor(base, e, s, ag.len, -TURN), d]), job: null, plan: null };
     homes.push(h); h.found = p => { h.plan = p; if (!p || left(ag, p) < 0) { if (p && (h.tries = (h.tries || 0) + 1) < 5) h.job = closest(h.stops, ag.edge); else drop(ag); return; } ag.way = h.way = wayOf(p.tree); ag.nf = ag.n2e = null; };
     const here = h.stops.find(([e, s]) => e === ag.edge && s > ag.motion[0] + 10); // 거점이 같은 길 앞에 있다
     if (here) h.found({ e: here[0], s: here[1], tree: new Map(), end: here[0] }); else h.job = closest(h.stops, ag.edge);
@@ -408,34 +408,47 @@ export function createDispatch(c) {
     if (h.still > 90) drop(ag); // 길이 막혔다: 그냥 다니다가 안 보일 때 사라진다
   }
 
+  /** 차고 문에서 길로 꺾어 나와 닿는 자리(ahead > 0), 꺾어 들어가기 시작하는 자리(< 0). 문을 모르면 s 그대로 */
+  function byDoor(b, e, s, len, ahead) {
+    const G = F?.gate(b); if (!G) return s;
+    const [x, z, tx, tz] = at(e, s); return max(len / 2 + 3, min(e.L - len / 2 - 4, s + (G.x - x) * tx + (G.z - z) * tz + ahead));
+  }
   // ---- 거점 건물 앞마당: 건물에서 길로 나오고(dir 1), 길에서 건물로 들어간다(-1). 길 그래프 밖이라 직접 옮긴다 ----
   function yard(ag, b, dir) {
-    const m = ag.motion, gate = F?.gate(b), deep = ag.len / 2 + 1.4, A = gate ? [gate.x - gate.nx * deep, gate.z - gate.nz * deep] : [b.x, b.z], B = [m[4], m[6]], L = hypot(B[0] - A[0], B[1] - A[1]), y = c.surf(A[0], A[1], m[5]);
-    if (L < 5 || !(abs(y - m[5]) < 4)) return;
-    // 건물에서 길 쪽으로 곧장 나와 차로 방향으로 꺾는다. 들어갈 때는 차로 방향에서 건물 쪽으로
-    const j = gate ? .45 : .8, k = gate ? min(L * .8, deep + max(9, ((B[0] - gate.x) * gate.nx + (B[1] - gate.z) * gate.nz) * .8)) : min(L * .55, 14), t = [m[7], m[8]], n = gate ? [gate.nx, gate.nz] : [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
-    const pts = dir > 0 ? [A, [A[0] + n[0] * k, A[1] + n[1] * k], [B[0] - t[0] * k * j, B[1] - t[1] * k * j], B] : [B, [B[0] + t[0] * k * j, B[1] + t[1] * k * j], [A[0] + n[0] * k, A[1] + n[1] * k], A];
-    ag.yard = { pts, dir, u: 0, L: L * 1.15, v: dir > 0 ? .5 : 2, base: b, gate, yaw: m[9], T: 0, wait: 0 }; ag.kb = clock + 30; ag.hl = null; m[2] = 0;
+    const m = ag.motion, gate = F?.gate(b), deep = ag.len / 2 + 1.4, B = [m[4], m[6]], O = gate ? [gate.x, gate.z] : [b.x, b.z], D = hypot(B[0] - O[0], B[1] - O[1]), y = c.surf(O[0], O[1], m[5]);
+    if (D < 5 || !(abs(y - m[5]) < 4)) return;
+    // 차고에서 곧장 나와(차 뒤가 문을 거의 벗어날 때까지) 차로 방향으로 꺾는다. 들어갈 때는 거꾸로
+    const n = gate ? [gate.nx, gate.nz] : [(B[0] - O[0]) / D, (B[1] - O[1]) / D], out = gate ? 3.6 : 0, A = [O[0] - n[0] * (gate ? deep : 0), O[1] - n[1] * (gate ? deep : 0)], S = [O[0] + n[0] * out, O[1] + n[1] * out];
+    const t = [m[7] * dir, m[8] * dir], R = hypot(B[0] - S[0], B[1] - S[1]), k = R * .55, P1 = [S[0] + n[0] * k, S[1] + n[1] * k], P2 = [B[0] - t[0] * k, B[1] - t[1] * k], line = gate ? [A] : [];
+    for (let i = 0; i <= 24; i++) { const u = i / 24, w = 1 - u; line.push([0, 1].map(q => w * w * w * S[q] + 3 * w * w * u * P1[q] + 3 * w * u * u * P2[q] + u * u * u * B[q])); }
+    if (dir < 0) line.reverse();
+    const cum = [0]; for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    ag.yard = { line, cum, dir, s: 0, L: cum.at(-1), v: dir > 0 ? .5 : 2, base: b, gate, wait: 0 }; ag.kb = clock + 30; ag.hl = null; m[2] = 0;
     if (dir > 0) yardStep(ag, m, 0);
   }
-  const onPath = (Y, u) => { const w = 1 - u, [a, b, d, e] = Y.pts; return [0, 1].map(i => w * w * w * a[i] + 3 * w * w * u * b[i] + 3 * w * u * u * d[i] + u * u * u * e[i]); };
+  /** 앞마당 길의 s m 자리: [x, z, 방향 x, 방향 z] */
+  function onPath(Y, s) {
+    const { line: P, cum: C } = Y; let i = 1; while (i < C.length - 1 && C[i] < s) i++;
+    const d = C[i] - C[i - 1] || 1, q = min(1, max(0, (s - C[i - 1]) / d)), a = P[i - 1], b = P[i], ux = (b[0] - a[0]) / d, uz = (b[1] - a[1]) / d;
+    return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, ux, uz];
+  }
   /** 앞마당을 드나드는 길의 코앞에 다른 차나 사람(플레이어)이 있나 */
   function crossing(ag, Y) {
-    const [x, z] = onPath(Y, min(1, Y.u + (ag.len / 2 + 3) / Y.L)), R = 3.2, st = c.st, p = st?.mode === 'drive' && st.car?.pos || st?.pos;
+    const [x, z] = onPath(Y, min(Y.L, Y.s + ag.len / 2 + 3)), R = 3.2, p = st?.mode === 'drive' && st.car?.pos || st?.pos;
     if (p && hypot(p.x - x, p.z - z) < R) return true;
     for (const a of agents) if (a !== ag && a.active && hypot(a.motion[4] - x, a.motion[6] - z) < R + a.len * .3) return true;
     return false;
   }
   /** 교통이 앞마당에 있는 차에 매 걸음 부른다 */
   function yardStep(ag, m, dt) {
-    const Y = ag.yard, near = 1 - Y.u, G = Y.gate; Y.T += dt;
-    if (G) { G.want = clock + 1.5; if (G.open < .92 && (Y.dir > 0 ? Y.u < .02 : near * Y.L < ag.len + 4)) { Y.v = 0; m[1] = 0; c.draw?.(ag); return; } } // 셔터가 다 올라갈 때까지 기다린다
-    if (Y.wait < 8 && c.agents && crossing(ag, Y)) { Y.wait += dt; Y.v = m[1] = 0; c.draw?.(ag); return; }
-    Y.v = min(Y.dir > 0 ? 6 : max(1, min(3.5, near * Y.L * .8)), Y.v + dt * 2.2); Y.u = min(1, Y.u + Y.v * dt / Y.L);
-    const u = Y.u, w = 1 - u, [a, b, d, e] = Y.pts, f = i => w * w * w * a[i] + 3 * w * w * u * b[i] + 3 * w * u * u * d[i] + u * u * u * e[i], g = i => w * w * (b[i] - a[i]) + 2 * w * u * (d[i] - b[i]) + u * u * (e[i] - d[i]);
-    const x = f(0), z = f(1), dx = g(0), dz = g(1), L = hypot(dx, dz) || 1;
-    m[4] = x; m[6] = z; m[5] = c.surf(x, z, m[5]); m[7] = dx / L; m[8] = dz / L; m[9] = Math.atan2(dx, dz); m[1] = Y.v; ag.sig = Y.dir > 0 && u < .9 ? 2 : 0;
-    if (u < 1) { c.draw?.(ag); return; }
+    const Y = ag.yard, rest = Y.L - Y.s, G = Y.gate; let hold = false;
+    if (G) { G.want = clock + 1.5; hold = G.open < .92 && (Y.dir > 0 ? Y.s < .5 : rest < ag.len + 5); } // 셔터가 다 올라갈 때까지 기다린다
+    if (!hold && Y.wait < 8 && crossing(ag, Y)) { Y.wait += dt; hold = true; }
+    Y.v = hold ? 0 : min(Y.dir > 0 ? 6 : max(1, min(3.5, rest * .8)), Y.v + dt * 2.2); Y.s = min(Y.L, Y.s + Y.v * dt);
+    // 차체 앞뒤 축 두 점을 잇는 쪽을 보게 해서 꺾을 때 차가 미끄러지지 않는다
+    const p = onPath(Y, Y.s), q = onPath(Y, min(Y.L, Y.s + 1.5)), r = onPath(Y, max(0, Y.s - 1.5)), dx = q[0] - r[0] || p[2], dz = q[1] - r[1] || p[3], L = hypot(dx, dz) || 1;
+    m[4] = p[0]; m[6] = p[1]; m[5] = c.surf(p[0], p[1], m[5]); m[7] = dx / L; m[8] = dz / L; m[9] = Math.atan2(dx, dz); m[1] = Y.v; ag.sig = Y.dir > 0 && rest > 3 ? 2 : 0;
+    if (Y.s < Y.L) { c.draw?.(ag); return; }
     ag.yard = null; ag.kb = clock + 1.5;
     if (Y.dir < 0) c.hide(ag); else c.draw?.(ag);
   }
@@ -512,7 +525,7 @@ export function createDispatch(c) {
   function frame(dt, now, px, pz, addOb) {
     clock = now; F?.frame(dt, now, px, pz); priority(dt);
     for (const h of [...homes]) returning(h, dt);
-    for (const a of agents) if (a.yard) { const Y = a.yard; if (!a.active) { a.yard = null; continue; } if (Y.gate && Y.gate.open < .5) continue; for (const k of [0, 6, 12, 18]) { const u = Y.u + k / Y.L; if (u > 1) break; const p = onPath(Y, u); if (!Y.gate || (p[0] - Y.gate.x) * Y.gate.nx + (p[1] - Y.gate.z) * Y.gate.nz > 5) addOb?.(p[0], a.motion[5], p[1], 1.4, 1, Y); } } // 지나던 차들이 멈춰 준다
+    for (const a of agents) if (a.yard) { const Y = a.yard; if (!a.active) { a.yard = null; continue; } if (Y.gate && Y.gate.open < .5) continue; for (const k of [0, 6, 12, 18]) { if (Y.s + k > Y.L) break; const p = onPath(Y, Y.s + k); if (!Y.gate || (p[0] - Y.gate.x) * Y.gate.nx + (p[1] - Y.gate.z) * Y.gate.nz > 5) addOb?.(p[0], a.motion[5], p[1], 1.4, 1, Y); } } // 지나던 차들이 멈춰 준다
     for (const run of [...runs]) {
       const { ag } = run, m = ag.motion;
       run.t += dt;
