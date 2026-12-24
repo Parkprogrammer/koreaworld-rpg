@@ -64,7 +64,7 @@ for (const f of walk('public/app-ext')) {
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
   if (f === 'public/app-ext/fleet.js') {
     // The shared garage lives outside the bundle and loads its public preview on demand.
-    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './fleet-drive.js', './drive-view.js', './tyre-marks.js', '../sfx/sfx-core.js', './fleet-aircraft.js', './fleet-damage.js', '../traffic-ext/vehicle-wear.js', './fleet-contacts.js', './fleet-boat.js']);
+    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './car-dents.js', './fleet-drive.js', './drive-view.js', './tyre-marks.js', '../sfx/sfx-core.js', './fleet-aircraft.js', './fleet-damage.js', '../traffic-ext/vehicle-wear.js', './fleet-contacts.js', './fleet-boat.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
@@ -234,6 +234,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/fleet-damage.js') {
     // When and where a vehicle burns is here, how the smoke and fire look is its sibling.
     assert.deepEqual(imps, ['./damage-fx.js']);
+  } else if (f === 'public/app-ext/fleet-light.js') {
+    // The shown shape carries the turning wheels and the dents.
+    assert.deepEqual(imps, ['./fleet-wheels.js', './car-dents.js']);
   } else if (f === 'public/app-ext/kerb-line.js') {
     // Fences stop at the same crossings that the walkers use.
     assert.deepEqual(imps, ['../npc/crosswalk.js']);
