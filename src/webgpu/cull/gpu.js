@@ -77,6 +77,9 @@ export class CullGPU {
     p = {
       index: this.buffer('index', page.indexCap * 4, U.INDEX | U.STORAGE | U.COPY_SRC),
       args: this.buffer('args', wgsl.ARGS_BYTES, U.INDIRECT | U.STORAGE | U.COPY_SRC),
+      // The cover and the wall are drawn in one pass. Safari before 27.3 can hang the graphics chip when a pass takes two
+      // indirect draws from one buffer (WebKit bug 321876), so the cover reads a copy.
+      coverArgs: page.covers ? this.buffer('cover args', 20, U.INDIRECT | U.COPY_DST) : null,
       seen: this.buffer('seen', page.clusterCap * 4, U.STORAGE),
     };
     const choose = uniform => this.bind(this.choose, { 0: uniform, 1: page.clusterBuffer, 2: page.rangeBuffer, 3: p.seen, 4: page.local, 5: page.blocks, 6: this.pyramid });
@@ -92,7 +95,7 @@ export class CullGPU {
     const p = view.pages.get(page);
     if (!p) return;
     page.unwrap(p);
-    for (const b of [p.index, p.args, p.seen]) b.destroy();
+    for (const b of [p.index, p.args, p.coverArgs, p.seen]) b?.destroy();
     view.pages.delete(page);
   }
 
@@ -183,6 +186,7 @@ export class CullGPU {
       far.end();
     }
     this.run(encoder, view, live, 'chooseMain');
+    if (perspective && !shadow) for (const page of live) if (page.covers) { const p = view.pages.get(page); encoder.copyBufferToBuffer(p.args, 0, p.coverArgs, 0, 20); }
     queue.submit([encoder.finish()]);
     this.passes++;
     for (const [cam, v] of this.views) if (this.clock - v.used > IDLE) {
