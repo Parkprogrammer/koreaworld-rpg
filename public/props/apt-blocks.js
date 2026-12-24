@@ -18,7 +18,9 @@
 //   측벽 도장: 짧은 변(8m+, 발코니나 이웃 건물이 없는 벽)에 세로 색면(넓은 띠, 양끝 띠, 한쪽 띠와 가는 줄, 전체 색면 중 단지마다 하나)과
 //     1층 높이의 어두운 석재 밑단과 밝은 줄, 단지 셋 중 하나쯤은 층마다 작은 창 한 줄. 색은 경계벽과 같은 단지 색,
 //     src/apt-numbers.js의 동 번호 자리(옥상 3.5~6.1m 아래)는 비움. 무늬,색,치수,비율 모두 추정, 실제 단지의 도장이 아님
+//   서울 학교 동 벽(public/props/school-blocks.js)도 이 층이 함께 돌림: 같은 배치 반경, 자기 열쇠로 같은 공용 메시
 import { boxPool } from '../props-ext/box-pool.js';
+import { make as makeSchools } from './school-blocks.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, rnd, lin } = L;
   const { max: Mmax, min: Mmin, round: Mround, atan2: Matan2 } = Math;
@@ -219,6 +221,7 @@ let parts;
   const buildGeometry = () => mergeParts([[new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), [1, 1, 1]]]);
   const create = o => {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const schools = makeSchools(L).attach(o);
     const KEY = 'apt-seoul', frames = typeof requestAnimationFrame === 'function';
     let pool = null, M = null, C = null, S = [], shown = [], lit = 0, px, pz;
     // 현관 등과 안쪽 불빛: 어두워지면 색을 1 넘게 올려 스스로 밝은 것처럼 보이게 함(밝기 추정)
@@ -242,9 +245,11 @@ let parts;
       pool.set(KEY, M, C, n);
     };
     // 서울 탑은 공용 메시로 옮기고 이 메시에는 지방 상자만 남김
-    const toPool = (placed, x, z) => {
+    const toPool = (all, x, z) => {
+      const placed = all.filter(it => !it.school);
+      schools.place(all, x, z);
       S = placed.filter(it => it.seoul);
-      if (S.length) {
+      if (S.length || placed.length < all.length) {
         const mesh = api.mesh, rest = placed.filter(it => !it.seoul);
         rest.forEach((it, i) => { mesh.setMatrixAt(i, m4.compose(v.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.yaw), sc.set(...it.s))); mesh.instanceColor.array.set(it.col, i * 3); });
         mesh.count = rest.length; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
@@ -253,14 +258,15 @@ let parts;
     };
     const api = createStreetProps({
       ...o, geometry: buildGeometry(), maxCount: 4000, radius: [360, 220], move: 60, target: 'coll', col: true,
-      compute: function* (ctx) { return isKr(o, ctx) ? yield* placeAptBlocksSteps(ctx) : yield* placeSeoulSteps(ctx); },
-      onRebuild: toPool, onDispose: () => { pool?.clear(KEY); pool?.release(); pool = null; },
+      compute: function* (ctx) { return isKr(o, ctx) ? yield* placeAptBlocksSteps(ctx) : [...yield* placeSeoulSteps(ctx), ...yield* schools.steps(ctx)]; },
+      onRebuild: toPool, onDispose: () => { schools.dispose(); pool?.clear(KEY); pool?.release(); pool = null; },
     });
     // 메시 이름(gpu-a 촬영,__game 장면 검색용): 지방 아파트 박공 번호,물탱크실,계단실 띠
     api.mesh.name = 'apt-blocks';
     const step = api.update;
     api.update = (dt, p) => {
       step(dt, p);
+      schools.update(p);
       if (!pool || !S.length || !p) return;
       if (Math.hypot(p.x - px, p.z - pz) > 12) show(p.x, p.z);
       else if (Math.abs(night() - lit) > 0.04) { lit = night(); shown.forEach((it, i) => { if (it.glow) tone(it, i); }); pool.set(KEY, M, C, shown.length); }
