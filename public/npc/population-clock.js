@@ -1,3 +1,4 @@
+import { SEEKING } from '../lib/kr-occupation.js';
 // Weekday and family-day codes per resident, shared activity lookup. A quarter hour
 // is one tick. Trips occupy the origin and destination halves of the trip.
 export const HOME = 0, WORK = 1, SCHOOL = 2, OUT = 3, LEAVE = 4, ARRIVE = 5, RETURN = 6, BACK = 7, LUNCH = 8;
@@ -119,9 +120,11 @@ export function censusRow(t,meta,sim,i,a = sim.stateAt(t.index[i])) {
   const O = meta.origin, id = t.id[i];
   const point = (x,z,label) => ({ lat: O.lat-z/O.kz, lon: O.lon+x/O.kx, label });
   const dong = meta.dong[t.dong[i]], school = meta.school[t.school[i]], job = meta.job[t.job[i]];
+  // 표본은 '전직 ..., 현재 구직중'인 사람에게도 직장을 적어 둔다. 다니는 직장이 아니므로 비운다(출근 부호는 clock.bin에서 뺐다)
+  const work = SEEKING.test(job) ? 0 : t.work[i], [dx,dz] = t.work[i] && !work ? [t.x[i],t.z[i]] : [t.dx[i],t.dz[i]];
   return { id, age:t.sexage[i]&127, female:t.sexage[i]>127, job, school,
     name:String.fromCharCode(...t.chars.map(c => c[i]).filter(Boolean)), household:t.household[i],
-    spouse:t.spouse[i], mother:t.mother[i], father:t.father[i], home:t.home[i], work:t.work[i],
+    spouse:t.spouse[i], mother:t.mother[i], father:t.father[i], home:t.home[i], work,
     unit:t.unit[i]>>3, members:t.unit[i]&7, act:actions[a], plan:sim.plan(t.index[i]),
-    anchors:{ home:point(t.x[i],t.z[i],dong), work:point(t.dx[i],t.dz[i],meta.schoolName[t.school[i]] || (t.work[i]?job:dong)) } };
+    anchors:{ home:point(t.x[i],t.z[i],dong), work:point(dx,dz,meta.schoolName[t.school[i]] || (work?job:dong)) } };
 }

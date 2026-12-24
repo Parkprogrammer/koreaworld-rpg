@@ -8,7 +8,7 @@ import { homeCell } from '../public/npc/population-clock.js';
 import { restoreCensus } from '../public/npc/census-return.js';
 import { censusCitizen } from '../public/npc/npc-sim.js';
 import { storyRole } from '../public/npc/npc-story.js';
-import { earns } from '../public/lib/kr-occupation.js';
+import { earns, SEEKING } from '../public/lib/kr-occupation.js';
 
 function load(k) {
   const raw = gunzipSync(readFileSync(new URL('../public/population-v1/'+k+'.bin',import.meta.url)));
@@ -43,7 +43,7 @@ for (const k of meta.tiles) {
     households.set(h,family);
     for (const a of [t.mother[i],t.father[i],t.spouse[i]]) if (a) refs.add(a);
     const role = codes[j]>>6;
-    assert.equal(role===1,!!t.work[i]);
+    assert.equal(role===1,!!t.work[i] && !SEEKING.test(meta.job[t.job[i]])); // 구직 중인 사람은 출근하지 않는다
     assert.equal(role===2,!!t.school[i]);
     if (!sample && role===1) sample={x,z,id,j};
   }
@@ -63,6 +63,8 @@ assert(!unique.has(0));
   assert(n['22f']['대학생/t']>.7 && n['27m']['대학생/t']<.25 && n['62m']['은퇴/r']>.99 && n['62f']['가사/h']>.8 && n['70f']['은퇴/r']>.99);
   assert.equal(censusCitizen({...row,id:7,age:45,female:true,members:1}).occupation,'무직');
   assert.equal(censusCitizen({...row,id:7,age:45,female:true,work:9,job:'한식 조리사'}).occupation,'한식 조리사');
+  const seek=censusCitizen({...row,id:7,age:45,female:true,work:0,job:'전직 한식 조리사, 현재 구직중'});
+  assert(seek.occupation.startsWith('전직') && storyRole(seek)==='j' && !earns(seek) && seek.sim.workplace_id===null);
 }
 for (const r of refs) assert(unique.has(r));
 for (const h of households.values()) assert.equal(h.size,h.count);

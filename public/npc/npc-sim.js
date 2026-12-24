@@ -7,6 +7,7 @@ import { planOutings } from './daily-life.js';
 import { sampleKoPersona } from './ko-personas.js';
 import { isSchoolBreak, dayOfYearMs, kstDate } from '../lib/kr-holidays.js';
 import { streetWage, shopIncome } from '../lib/kr-wage.js';
+import { SEEKING } from '../lib/kr-occupation.js';
 // 시민 일과에 학교 방학 달력 (day = 올해 day-of-year, 아래 prep): 방학인 날 학생과 아이는 등교하지 않는다
 setTerm((day, uni) => isSchoolBreak(dayOfYearMs(day), uni));
 // 가게 쉬는 날에 쓰는 요일 (citizen-sim.js shopOff). 요일을 고정한 점검(__game.weekday)에서는 그 요일을 쓴다
@@ -147,7 +148,7 @@ export function idleJob(id, age, female, members) {
 // family, work and the location attached to each activity.
 export function censusCitizen(r) {
   const {id,name,age,female,school,anchors,plan} = r;
-  const job = school ? JOB[ROLE.STUDENT] : r.work ? r.job : idleJob(id,age,female,r.members);
+  const job = school ? JOB[ROLE.STUDENT] : r.work || SEEKING.test(r.job) ? r.job : idleJob(id,age,female,r.members);
   const role = school ? (age<13 ? ROLE.CHILD : ROLE.STUDENT) : r.work ? ROLE.WORKER : job==='대학생' ? ROLE.STUDENT : job==='은퇴' ? ROLE.RETIREE : ROLE.HOMEMAKER;
   const home = anchors.home.label, work = school || r.work ? anchors.work.label : '';
   return {
