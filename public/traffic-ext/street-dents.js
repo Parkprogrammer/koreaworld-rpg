@@ -3,9 +3,10 @@
 // 거리 차는 차종마다 한 묶음으로 그려 한 대만 모양을 바꿀 수 없다. 그래서 찌그러진 차는 묶음에서 빼고 같은 재질의 제 형상으로 따로 그린다.
 // 따로 그리는 차는 두 대까지(무늬를 한 번 더 그리는 순찰차는 두 대 몫)라 그리기는 많아야 2회 늘고, 부딪힌 적이 없으면 0회다.
 // 자리가 없으면 화면 밖이나 40 m 밖의 차부터 원래 묶음으로 돌아가고, 모두 가까이 보이면 새 차가 찌그러지지 않는다(단순화). 눈앞에서 저절로 펴지지는 않는다.
-// 이륜차는 찌그러뜨리지 않는다.
+// 이륜차는 넘어질 때 긁히고 휜다(app-ext/scooter-scars.js).
 // 사람이 내리고 타는 거리 차의 문도 여기서 연다. 문짝만 움직이도록 그 차를 같은 방식으로 따로 그리고, 다 닫히면 원래 묶음으로 돌려보낸다.
 import { V0, addDent, dented, paintedWheels, ringGlass, seat } from '../app-ext/car-dents.js';
+import { addFall, FALL } from '../app-ext/scooter-scars.js';
 
 export const OWN = 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -19,11 +20,12 @@ export function createStreetDents(THREE, specs) {
   /** 부딪힌 거리 차 ag. v 는 이 차의 빠르기가 바뀐 만큼(m/s), x, z 는 차 가운데에서 닿은 자리까지, nx, nz 는 닿은 면이 바깥을 보는 방향, half 는 닿은 폭의 절반 */
   function hit(ag, v, x, z, nx, nz, half) {
     if (!(v > V0) || !ag.im) return false;
-    const spec = specOf(ag); if (spec?.kind === 'moto') return false;
+    const spec = specOf(ag), moto = spec?.kind === 'moto'; if (moto && v <= FALL) return false;
     const fx = Math.sin(ag.motion[9]), fz = Math.cos(ag.motion[9]), left = (a, b) => a * fz - b * fx, ahead = (a, b) => a * fx + b * fz;
     const r = cars.get(ag) || { ag, im: ag.im, spec: spec || { length: ag.len, width: ag.wid, height: 1.5 }, list: [], doors: new Map(), mesh: null, room: null };
     r.room ||= overhangs(source(ag.im, true).geometry);
-    if (!addDent(r.list, r.spec, v, { x: left(x, z), z: ahead(x, z), ox: left(nx, nz), oz: ahead(nx, nz), half }, r.room)) return false;
+    if (moto) r.fell = { side: Math.sign(left(nx, nz)) || 1, v: Math.max(v, r.fell?.v || 0), front: ahead(nx, nz) > .5 || !!r.fell?.front };
+    else if (!addDent(r.list, r.spec, v, { x: left(x, z), z: ahead(x, z), ox: left(nx, nz), oz: ahead(nx, nz), half }, r.room)) return false;
     if (!cars.has(ag)) { if (!vacate(OWN - draws(ag))) return false; cars.set(ag, r); }
     r.fresh = true;
     return true;
@@ -110,17 +112,19 @@ export function createStreetDents(THREE, specs) {
     d.f = clamp(f, 0, 1); rest(r);
     return true;
   }
-  const rest = r => { if (!r.out && !r.list.length && [...r.doors.values()].every(o => !o.f)) drop(r.ag); }; // 자국도 열린 문도 없으면 묶음으로
+  const rest = r => { if (!r.out && !r.fell && !r.list.length && [...r.doors.values()].every(o => !o.f)) drop(r.ag); }; // 자국도 열린 문도 없으면 묶음으로
   /** 운전자가 내렸으면(on) 창 안의 운전자를 그리지 않는다. 문을 연 차에만 쓴다 */
   function gone(ag, on) { const r = cars.get(ag); if (!r || !!r.out === !!on) return; r.out = !!on; rest(r); }
   function build(r, fine) {
     r.fresh = false; fine ||= r.doors.size > 0;
+    if (r.fell) { addFall(r.list, -(r.ag.skid?.tip || r.fell.side), r.fell.v, r.fell.front); r.fell = null; } // 넘어지는 쪽은 부딪힌 뒤에 정해진다(impacts.js). skid.tip 은 오른쪽으로 누울 때 +1
     const src = r.doors.size ? r.im.rIM : source(r.im, fine), base = src.geometry, list = r.list.map(k => ({ ...k, s: null }));
     let g = null; r.src = base;
     if (list.length) { seat(list, base.attributes.position, r.spec); g = dented(THREE, base, list, [0, 0, 0], paintedWheels(base), { high: r.spec.height > 2.2, scuff: false, fine: .2 }); }
     if (r.doors.size) g = split(r, g || base);
     if (!g) return;
-    ringGlass(r.list, [g], r.ag.motion[4], r.ag.motion[6]);
+    const m4 = r.ag.motion, sk = r.ag.skid;
+    ringGlass(r.list, [g], { x: m4[4], y: m4[5], z: m4[6], h: m4[9], vx: sk?.vx, vz: sk?.vz });
     // 차마다 하나인 값은 이 차 한 대 몫만 가진다
     for (const k in g.attributes) { const a = g.attributes[k]; if (a.isInstancedBufferAttribute) g.setAttribute(k, new a.constructor(new a.array.constructor(a.itemSize), a.itemSize, a.normalized)); }
     g.busRows = base.busRows; g.cabOf = base.cabOf || base;

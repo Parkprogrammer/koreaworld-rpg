@@ -1356,6 +1356,8 @@ export function createCarjack(g) {
     if (chauffeur) ride(chauffeur, F, cabin, 0, true, dt);
     if (taxi?.onboard) ride(taxi.pax.userData.body, F, cabin, cabin ? oc.guestSeat(cabin) : -1, false, dt);
   }
+  // 옆이 눌려 들어온 만큼 운전자도 안쪽으로 밀린다. 그대로 두면 팔꿈치와 신발이 문을 뚫고 나온다. 운전석은 왼쪽(root 의 -x)
+  const shoved = list => { let d = 0; for (const k of list || []) if (abs(k.ox) > .7 && abs(k.z - .2) < k.w + .4) { const q = min(.12, k.d * 1.1) * (k.ox > 0 ? 1 : -.4); if (abs(q) > abs(d)) d = q; } return d; };
   function stepRider() {
     const p = g.getPerson(), F = fl(); if (!p || !F?.root) return;
     const cabin = cabinNow(F);
@@ -1367,7 +1369,8 @@ export function createCarjack(g) {
     if (car) {
       clearRider(); st.doing = AT_WHEEL; AT_WHEEL.sit = car.sit; AT_WHEEL.at = null; AT_WHEEL.arg = { turn: -(C.steer || 0) * 1.4 };
       if (cabin?.seats[0]) sitAtWheel(cabin, F.root.children.find(seatModel)); else F.root.localToWorld(rv.set(car.x, car.y, car.z));
-      p.position.copy(rv); F.root.getWorldQuaternion(p.quaternion).multiply(rq); p.visible = true; riding = true;
+      p.position.copy(rv); F.root.getWorldQuaternion(p.quaternion);
+      const shove = shoved(C.dents); if (shove) p.position.add(rv.set(shove, abs(shove) * .3, 0).applyQuaternion(p.quaternion)); p.quaternion.multiply(rq); p.visible = true; riding = true;
     } else if (on) {
       const w = p.children.find(isRider);
       if (pose && (pose.w !== w || !pose.scale.equals(w.scale))) clearRider();
