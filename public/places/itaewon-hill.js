@@ -6,10 +6,13 @@
 // Estimates (추정): which house has which shop, all sizes, colours, prices, opening hours 11 to 23, the shoe rack and benches of the court,
 //   the form of the plaque. All shop names, menus and patterns are invented.
 // At the alley of 2022 there is a plain plaque with flowers and nothing else. No stall, flag or game stands within 14 m of its upper mouth.
-// Drawing: one mesh for each of four zones with one shared material. At most two zones, or one zone and one moving thing, are shown.
+// The open yard below the mosque is in itaewon-yard.js.
+// Drawing: one mesh for each of five zones with one shared material. At most two zones, or one zone and one moving thing, are shown.
 import { shapes } from './shapes.js';
 import { paint, uv, flag, FLAGS, N, PLAQUE, RULES, RUG, RUG2, GLOW, LAMP, blade } from './itaewon-hill-art.js';
 import { parts } from './itaewon-hill-parts.js';
+import { pools } from './pools.js';
+import { yard, step, inTime, season, BOX, HOP, DECK } from './itaewon-yard.js';
 import { speak, bubble } from '../street/encounters.js';
 
 const { sin, cos, hypot, min, max, PI, round } = Math, D = document, ID = 'itaewon-hill';
@@ -139,14 +142,16 @@ export async function create(K) {
       marks.seat = { ...spot(w, 9.4, 17.2), y, yaw: f.ry + PI / 2, r: 1.7 }; marks.shoes = { ...spot(w, 9.0, 16.4), y, yaw: f.ry + PI / 2 };
     },
   };
-  // where a zone lies: boxes of x0, x1, z0, z1
-  const zones = { food: [1236, 1445, 3488, 3507], main: [1431, 1541, 3545, 3565], antique: [1400, 1458, 3574, 3705], hill: [1546, 1746, 3558, 3712] };
+  BUILD.yard = q => yard(K, q);
+  // where a zone lies: boxes of x0, x1, z0, z1. The yard lies within the box of the hill and comes first
+  const zones = { yard: BOX, food: [1236, 1445, 3488, 3507], main: [1431, 1541, 3545, 3565], antique: [1400, 1458, 3574, 3705], hill: [1546, 1746, 3558, 3712] };
   const Z = Object.entries(zones).map(([id, b]) => ({ id, b, d: 1e9, mesh: null, solids: null, people: [] }));
   const ready = z => { const [x0, x1, z0, z1] = z.b, c = K.coll(); if (!c?.hasRoad) return false; for (const x of [x0, x1]) for (const y of [z0, z1]) { const i = Math.floor(x / 500), j = Math.floor(y / 500); if (!g.streamer.isChunkLoaded?.(i, j) || !c.hasRoad(i, j) || c.warmAt?.(x, y, 1) === false) return false; } return true; };
   function build(z) {
     const q = pen(); BUILD[z.id](q); q.S.at(null); const m = K.add(q.S.mesh(mat, NAME + z.id + '-levels')); m.userData.place = ID; m.visible = false; z.mesh = m; z.solids = K.solid(q.solids);
     const who = (id, p, yaw, o) => { const a = { id: 'itaewon-' + id, uid: 'itaewon-' + id, ...p, yaw, mode: 'stand', p: Math.random(), ...o }; z.people.push(a); return a; };
     if (z.id === 'food') { for (const t of TASTES) t.who = who(t.k, on(walls[t.wall], t.u - .5, .5), walls[t.wall].yaw, { age: 34, sex: t.sex, duty: true, col: t.col, task: 'serve' }); marks.cook = who('cook', on(walls.F21, .1, .5), walls.F21.yaw, { age: 46, sex: '남자', duty: true, col: 0x7a221e, task: 'prep' }); const { w, u, d } = marks.toast; marks.pals = [1, 2, 3].map(i => { const a = PI / 4 + i * PI / 2; return who('pal' + i, on(w, u + .78 * sin(a), d + .78 * cos(a)), w.yaw + a + PI, { age: [28, 41, 33][i - 1], sex: ['여자', '남자', '여자'][i - 1], mode: 'sit', seatHeight: .46, smile: .8 }); }); marks.stool = { ...on(w, u + .78 * sin(PI / 4), d + .78 * cos(PI / 4)), yaw: w.yaw + PI / 4 + PI }; }
+    if (z.id === 'yard') { light = pools(K, ID); const { x, z: Z0 } = DECK, y = K.ground(x, Z0); marks.elders = [[-.75, -.72, PI, 74, '여자'], [.55, -.72, PI, 78, '남자']].map(([a, b, yaw, age, sex], i) => who('elder' + i, { x: x + a, y, z: Z0 + b }, yaw, { age, sex, mode: 'sit', seatHeight: .41, smile: .5 })); marks.deck = { x: x - .55, y, z: Z0 + .72, yaw: 0 }; const s = step(0); marks.hop = { x: s.x, y: K.ground(s.x, s.z - .7), z: s.z - .7 }; }
     if (z.id === 'antique') marks.owner = who('dealer', marks.dealer, walls.A5.yaw - .35, { age: 63, sex: '남자' });
     if (z.id === 'hill') { who('baker', on(walls.G17, 1.5, .45), walls.G17.yaw, { age: 38, sex: '남자', duty: true, col: 0xcbb48a }); who('grocer', on(walls.G19, 1.7, .45), walls.G19.yaw, { age: 44, sex: '여자', duty: true, col: 0x2f6a45 }); }
     arm(z.id);
@@ -240,30 +245,50 @@ export async function create(K) {
     const h = K.hour(), dusk = h > 16.6 && h < 20; K.toast(dusk ? '신발을 벗고 앉았어요. 도시 너머로 해가 져요' : '신발을 벗고 앉았어요. 마당이 조용해요'); await wait(12); const r = await K.reward(dusk ? 'sunset' : 'quiet', dusk ? 40 : 20, { fx: 'leisure' }); if (r.first) K.toast(dusk ? '노을과 함께 마음이 가라앉았어요' : '잠깐 쉬니 숨이 고르게 돌아와요'); await until(() => !job?.seat?.on, 600);
   });
 
+  const rest = () => run('rest', marks.deck, 6, async () => {
+    job.seat = K.hold(marks.deck, { seat: .41, doing: 'hands_lap', focusY: 1.1, onStop: () => { if (job?.name === 'rest') finish(); } }); const e = marks.elders, up = mild(), now = season();
+    if (up) { say(e[0], T(now.cold ? '추운데 여기 잠깐 앉았다 가요' : '여기 잠깐 앉았다 가요'), 4); await wait(4.5); say(e[1], T(now.fruit ? '감 몇 개는 까치 먹으라고 남겨 뒀어요' : '저 감나무가 이 집보다 오래됐어요'), 5); await wait(5.5); say(e[0], T(now.fruit ? '감 하나 먹어 봐요. 우리 나무에서 딴 거예요' : '보리차 한 잔 해요'), 4); await wait(2); if (st.seat) st.seat.doing = { do: now.fruit ? 'snack' : 'sip' }; await wait(4.6); if (st.seat) st.seat.doing = { do: 'hands_lap' }; } else await wait(10);
+    const r = await K.reward('persimmon', 20, { fx: up ? 'talk' : 'leisure' }); if (r.first) K.toast('동네 마당에서 잠깐 숨을 돌렸어요'); await until(() => !job?.seat?.on, 600);
+  });
+  /** hopscotch: every press is one hop to the next square. Pressed in the air: a foot on the line. Too late: the other foot touches down */
+  const hopscotch = () => run('hop', marks.hop, 6, async () => {
+    const n = HOP.beats.length, q = { x: 0, z: 0, r: 9, icon: '🦶', label: '다음 칸으로 뛰기' }; let out = 0, t0 = 0; K.toast('발이 땅에 닿을 때마다 눌러서 뛰세요. 하늘에서 돌아 나와요');
+    st.yaw = 0; if (!await press(Object.assign(q, { x: marks.hop.x, z: marks.hop.z }), 20)) return;
+    for (let i = 0; i <= n && !out; i++) {
+      const to = i < n ? step(i) : { x: HOP.x, z: marks.hop.z, yaw: PI, two: true }; job.hop = { x0: st.pos.x, z0: st.pos.z, x: to.x, z: to.z, yaw: to.yaw, t: 0 }; st.vy = 3.2; st.onGround = false; st.contact = null;
+      if (i === n) { await wait(.5); break; }
+      t0 = job.time || 0; await press(Object.assign(q, { x: to.x, z: to.z }), 1.6); const gap = (job.time || 0) - t0; K.cue('hit_person_1', .05, to.x, to.z); out = inTime(gap);
+    }
+    job.hop = null; const e = mild() && marks.elders[1];
+    if (out) { K.toast(out < 0 ? '너무 빨라서 금을 밟았어요. 처음부터 다시!' : '머뭇거리다 발을 디뎠어요. 처음부터 다시!'); if (e) say(e, T('아이고, 아깝다!'), 3); return; }
+    if (e) say(e, T('잘하네! 나도 어릴 때 많이 했지'), 4); const r = await K.reward('hop', 40, { fx: 'leisure' }); K.toast(r.first ? '한 번도 금을 밟지 않고 하늘까지 다녀왔어요!' : '이번에도 깔끔하게 다녀왔어요');
+  });
+
   // ---- what E offers when nothing is going on
-  const idle = [], open = () => { const h = K.hour(); return h >= 11 && h < 23; };
+  const idle = [], open = () => { const h = K.hour(); return h >= 11 && h < 23; }, mild = () => { const h = K.hour(); return h >= 11 && h < 17 && !/rain|snow/.test(g.weather?.mode || ''); }; // when the two neighbors sit outside
   function arm(id) {
     if (id === 'food') {
       for (const t of TASTES) { const w = walls[t.wall], at = on(w, t.u, 1.95), take = on(w, t.u + .1, 1.35); take.y += 1.02; const label = K.fill(T('{0} {1} 맛보기, {2}원'), { 0: T(t.n), 1: T(t.d), 2: t.won.toLocaleString() }); marks[t.k] = { at, take, x: at.x, z: at.z }; idle.push({ ...at, r: 1.7, icon: '🍽️', label, ok: open, run: () => taste(t) }); }
       marks.kebab = on(walls.F21, .55, 1.95); marks.pass = on(walls.F21, .2, 1.35); marks.pass.y += 1.05; idle.push({ ...marks.kebab, r: 1.8, icon: '🥙', label: '케밥 굽고 먹기, 9,000원', ok: open, run: kebab }); idle.push({ ...marks.stool, r: 2, icon: '🥂', label: '테라스에 합석하기, 6,000원', ok: open, run: toast });
-    } else if (id === 'antique') { idle.push({ ...marks.buyer, r: 1.7, icon: '🏮', get label() { return owned ? '램프 들기' : '앤틱 램프 흥정하기'; }, ok: open, run: antique }); lampOn(true); } else if (id === 'hill') idle.push({ ...marks.seat, icon: '🌇', label: '신발 벗고 조용히 앉기', run: sit });
+    } else if (id === 'yard') { idle.push({ ...marks.hop, r: 1.5, icon: '🦶', label: '사방치기 하기', run: hopscotch }); idle.push({ ...marks.deck, z: marks.deck.z + .6, r: 1.5, icon: '🪵', label: '평상에 앉기', run: rest }); } else if (id === 'antique') { idle.push({ ...marks.buyer, r: 1.7, icon: '🏮', get label() { return owned ? '램프 들기' : '앤틱 램프 흥정하기'; }, ok: open, run: antique }); lampOn(true); } else if (id === 'hill') idle.push({ ...marks.seat, icon: '🌇', label: '신발 벗고 조용히 앉기', run: sit });
   }
 
-  let clock = 0, mine = null, cl0 = null;
+  let clock = 0, mine = null, cl0 = null, light = null; // the light of the lamps in the yard
   function look() {
     const { x, z } = st.pos, inHall = !!st.home?.active; for (const q of Z) { const [a, b, c, d] = q.b; q.d = hypot(max(a - x, 0, x - b), max(c - z, 0, z - d)); if (!q.mesh && q.d < 170 && ready(q)) { build(q); break; } }
-    const near = Z.filter(q => q.mesh).sort((a, b) => a.d - b.d), alone = near[0]?.id === 'food' || near[0]?.d < 3 && near[0].id === 'hill' && z > 3620; near.forEach((q, i) => { q.mesh.visible = !inHall && q.d < 140 && i < (alone ? 1 : 2) && (!i || q.id !== 'food' && q.d < 80); }); // the block with the hotel stands between the food street and the rest
-    const cl = K.coll(), list = open() && near[0]?.d < 45 && near[0].people.length ? near[0].people : null; if (cl) { if (cl.outdoorVisitors === mine && mine && list !== mine) delete cl.outdoorVisitors; if (list && !cl.outdoorVisitors) cl.outdoorVisitors = list; if (list) { mine = list; cl0 = cl; } }
+    const near = Z.filter(q => q.mesh).sort((a, b) => a.d - b.d), slope = near[0]?.d < 3 && near[0].id === 'hill' && z > 3620, second = near[0]?.id === 'food' ? null : near.find((q, i) => i && (!slope || q.id === 'yard') && q.id !== 'food' && q.d < 80); near.forEach((q, i) => { q.mesh.visible = !inHall && (i ? q === second : q.d < 140); }); // the block with the hotel stands between the food street and the rest
+    const cl = K.coll(), list = (near[0]?.id === 'yard' ? mild() : open()) && near[0]?.d < 45 && near[0].people.length ? near[0].people : null; if (cl) { if (cl.outdoorVisitors === mine && mine && list !== mine) delete cl.outdoorVisitors; if (list && !cl.outdoorVisitors) cl.outdoorVisitors = list; if (list) { mine = list; cl0 = cl; } }
     spit.visible = !!marks.spit && !inHall && K.away(marks.spit) < 32 && open(); if (!job && marks.lamp) lamp.visible = !inHall && K.away(marks.lamp) < 32 && open();
     mat.emissiveIntensity = .05 + K.dark() * 1.35;
   }
   const part = {
     near(x, z, out) { if (job) { if (job.prompt) K.prompt(out, job.prompt); return; } if (g.hands?.busy) return; for (const q of idle) K.prompt(out, q); },
     tick(dt) {
-      if ((clock -= dt) < 0) { clock = .4; look(); }
+      if ((clock -= dt) < 0) { clock = .4; look(); } light?.tick(dt);
       if (spit.visible) { spit.position.set(marks.spit.x, marks.spit.y, marks.spit.z); const y = spit.rotation.y; if (!job?.grill) turnTo += dt * .25; spit.rotation.y = y + (turnTo - y) * min(1, dt * 4); }
       if (job) {
-        const j = job; if (j.grill) { j.brown += dt; if (j.brown > 3 && !j.call) { j.call = 1; say(marks.cook, T('지금이에요!'), 2.6); K.cue('note', .2, marks.spit.x, marks.spit.z); } }
+        const j = job, h = j.hop; j.time = (j.time || 0) + dt; if (h && h.t < 1) { h.t = min(1, h.t + dt / .32); st.pos.x = h.x0 + (h.x - h.x0) * h.t; st.pos.z = h.z0 + (h.z - h.z0) * h.t; const d = h.yaw - st.yaw; st.yaw += Math.atan2(sin(d), cos(d)) * min(1, dt * 12); }
+        if (j.grill) { j.brown += dt; if (j.brown > 3 && !j.call) { j.call = 1; say(marks.cook, T('지금이에요!'), 2.6); K.cue('note', .2, marks.spit.x, marks.spit.z); } }
         j.off = K.onFoot() || j.seat?.on || g.hands?.busy ? 0 : (j.off || 0) + dt;
         if (K.away(j.at.at || j.at) > j.reach || j.off > 1.5) { if (j.name === 'lamp' && held) K.toast('주인이 램프를 다시 받아 두었어요'); finish(); }
         else for (let i = j.wait.length; i--;) { const w = j.wait[i], ok = w.ok(); if (ok || (w.t -= dt) <= 0) { j.wait.splice(i, 1); w.yes(!!ok); } }

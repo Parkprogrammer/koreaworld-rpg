@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3116,
-  "layer2Assets": 3011,
+  "totalAssets": 3121,
+  "layer2Assets": 3016,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -16579,6 +16579,35 @@
       ]
     },
     {
+      "path": "models/heroes/constitutional-court.glb",
+      "watermarkId": "models/heroes/constitutional-court.glb",
+      "sha256": "2b891e1ee1d296e487bbec088f038526b724ee9e07baba09b3889c044a7baf84",
+      "bytes": 596080,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1221,
+      "matchedBits": 1090,
+      "matchRate": 0.892711,
+      "zScore": 27.4448,
+      "tris": 11446,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/council-hall.glb",
       "watermarkId": "models/heroes/council-hall.glb",
       "sha256": "9cd6a580520611880f4c77fd78d215dfb0bc664bb2235f611ca8d77549b1e9b4",
@@ -18130,6 +18159,35 @@
       ]
     },
     {
+      "path": "models/heroes/daehan-hospital.glb",
+      "watermarkId": "models/heroes/daehan-hospital.glb",
+      "sha256": "9cb2653016c5bbf55b98f20c5d3c66a6f60dcbf8976c10b36e226a7843b19aff",
+      "bytes": 749944,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1708,
+      "matchedBits": 1491,
+      "matchRate": 0.872951,
+      "zScore": 30.8266,
+      "tris": 14976,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/daejeon-convention-center-2.glb",
       "watermarkId": "models/heroes/daejeon-convention-center-2.glb",
       "sha256": "ff76d7a6f9cbf16dc4ef04ef44fb936a4c041a43c26d2d5ece73635a82057da6",
@@ -19233,6 +19291,35 @@
             40.253929138183594,
             13.434975504875183,
             -62.0683708190918
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/dilkusha.glb",
+      "watermarkId": "models/heroes/dilkusha.glb",
+      "sha256": "953bbb152a77ba3fc3848d9e06a4685f7993623844a177ba00d49fa9ae0e3847",
+      "bytes": 541152,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1114,
+      "matchedBits": 842,
+      "matchRate": 0.755835,
+      "zScore": 17.0778,
+      "tris": 10830,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -26263,6 +26350,35 @@
       ]
     },
     {
+      "path": "models/heroes/gugak-center.glb",
+      "watermarkId": "models/heroes/gugak-center.glb",
+      "sha256": "980eaf74fcdc54041165d720c2a6efc64e36b2e3bdf128d4db5e448701ad2421",
+      "bytes": 238852,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 504,
+      "matchedBits": 456,
+      "matchRate": 0.904762,
+      "zScore": 18.1738,
+      "tris": 4554,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/gumi-jukjangri-pagoda.glb",
       "watermarkId": "models/heroes/gumi-jukjangri-pagoda.glb",
       "sha256": "3937cd79f7fba681004a4bf7649c708c57fddcb07e5d7b8533c2efed3049bd78",
@@ -28757,28 +28873,28 @@
     {
       "path": "models/heroes/hana-bank-hq.glb",
       "watermarkId": "models/heroes/hana-bank-hq.glb",
-      "sha256": "b8a0264edb8f67c852bea3e995ddf3d948aa4f2d069eb09fc4d8f60c2023d675",
-      "bytes": 45284,
+      "sha256": "2330574d25f72a1b37436600e8daab47647ee371ae9aa9f9bd659628557cb684",
+      "bytes": 504560,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 367,
-      "matchedBits": 353,
-      "matchRate": 0.961853,
-      "zScore": 17.6957,
-      "tris": 2442,
+      "geomBits": 1359,
+      "matchedBits": 1248,
+      "matchRate": 0.918322,
+      "zScore": 30.8426,
+      "tris": 9480,
       "quantTransforms": [
         {
           "s": [
-            0.00156908529,
-            0.00156908529,
-            0.00156908529
+            0.0034482758620689655,
+            0.0034482758620689655,
+            0.0034482758620689655
           ],
           "t": [
-            -27.6408863,
-            4.82000017,
-            -24.9306545
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -35564,6 +35680,35 @@
             0.11999893188476562,
             68.41353857517242,
             -0.0064754486083984375
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jungmyeongjeon.glb",
+      "watermarkId": "models/heroes/jungmyeongjeon.glb",
+      "sha256": "53bb11ec4861cad68c971e38f18e6af352cb41f2ac56d3aab6c09db7e4cf53dd",
+      "bytes": 713916,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1393,
+      "matchedBits": 1137,
+      "matchRate": 0.816224,
+      "zScore": 23.6048,
+      "tris": 14092,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]

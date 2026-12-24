@@ -3,6 +3,7 @@
 // frame. Only their steps relative to that frame are walking motion.
 // Every other seat is free for the player.
 import { rows, seatAcross } from './metro-coach.js';
+import { isRestDay } from '../lib/kr-holidays.js';
 export const benches=[-12,-2.4,2.4,12];
 const seats=[[2.92,1],[-2.4,-1],[-1.88,1],[12.52,1],[-11.48,-1],[1.88,-1],
   [1.36,1],[-2.92,-1],[-12.52,1],[11.48,-1]];
@@ -32,10 +33,14 @@ export function aimSeat(intercity,x,z,dx,dz,pitch,busy) {
 const doors=[4.8,-4.8,9.6,-9.6,0], coachDoors=[9.6,-9.6,0];
 const progress=t=>Math.max(0,Math.min(1,t));
 
+// Riders by a door at an hour (estimate). Weekends and public holidays have
+// no commute, so the hours of the rush carry the daytime number.
+export const ridersAt=(h,rest)=>!rest && (h>=7 && h<10 || h>=17 && h<20) ? 5 : h>=22 || h<6 ? 1 : 3;
+
 export function createCrowd(train,platform,edge,y) {
   const guests=new Map();
-  let intercity,hour,age,closed,route,stop,previous,mine;
-  const riders=()=>hour>=7 && hour<10 || hour>=17 && hour<20 ? 5 : hour>=22 || hour<6 ? 1 : 3;
+  let intercity,hour,rest,age,closed,route,stop,previous,mine;
+  const riders=()=>ridersAt(hour,rest);
   const seatOf=i=>{const [x,s]=(intercity?coachSeats:seats)[i];return [x,intercity?s:s*1.063];};
   // Citizens in their seats now. The player's own seat stays theirs, also
   // when a busier hour begins during the ride.
@@ -50,6 +55,7 @@ export function createCrowd(train,platform,edge,y) {
     const next=run.id+'/'+run.order[index].id;
     if (stop!==next) {
       stop=next;
+      rest=isRestDay();
       route=run.id;
       const from=run.order[index-1] ?? (run.lap && run.order.at(-2));
       previous=from ? route+'/'+from.id+'/in/' : stop+'/out/';

@@ -11,6 +11,7 @@ import { loadPerson, releaseCitizen, keepDoing } from '../npc/citizen-double.js'
 import { pickCitizenArchetype } from '../npc/core.js';
 import { pools } from './pools.js';
 import { speak, bubble } from '../street/encounters.js';
+import { isRestDay } from '../lib/kr-holidays.js';
 const { hypot, sin, cos, atan2, min, max, abs, PI, floor, random } = Math, D = document;
 const wrap = a => atan2(sin(a), cos(a)), rnd = (a, b) => { const v = sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); }, wait = ms => new Promise(r => setTimeout(r, ms));
 const FEE = { mat: 3000, rug: 2000, deposit: 5000, beer: 5000, tea: 4000 }, won = v => v.toLocaleString();
@@ -49,7 +50,7 @@ export async function create(K) {
   const mat = materials(K.THREE), snd = sound(K), { solidsOf } = await import('../traffic-ext/moving-solids.js');
   let B = null, solid = null, dead = false, busy = 0, clock = 0, tCheck = 0, tFolk = 0, tDark = 9, act = null, list = null, folkKey = '', lx = 1e9, lz = 1e9;
   const T = loose(K, mat), probes = PARK.filter((_, i) => i % 4 === 0).concat(PATH), marks = new Float32Array(probes.length);
-  const near = (p, r) => hypot(p.x - P.x, p.z - P.z) < r, hour = () => (K.hour() % 24 + 24) % 24, kst = () => new Date(Date.now() + 9 * 36e5), month = kst().getUTCMonth() + 1, cold = month > 10 || month < 3, weekend = [0, 6].includes(kst().getUTCDay()), rainy = () => /rain|snow|storm|shower/i.test(String(g.weather?.mode || ''));
+  const near = (p, r) => hypot(p.x - P.x, p.z - P.z) < r, hour = () => (K.hour() % 24 + 24) % 24, kst = () => new Date(Date.now() + 9 * 36e5), month = kst().getUTCMonth() + 1, cold = month > 10 || month < 3, rainy = () => /rain|snow|storm|shower/i.test(String(g.weather?.mode || ''));
 
   // ---- built once the ground is there, again if the ground of this place changes
   const drift = () => { let q = false; probes.forEach(([x, z], i) => { if (hypot(x - P.x, z - P.z) < 260 && abs(g.heightAt(x, z) - marks[i]) > .04) q = true; }); return q; }, sample = () => probes.forEach(([x, z], i) => { marks[i] = g.heightAt(x, z); });
@@ -63,7 +64,7 @@ export async function create(K) {
 
   // ---- people who stay: on mats and decks, at the counter, round the busker, one walking a dog. The street crowd draws them
   const dog = { q: null, i: 0, dir: 1, halt: 0 }, guest = (k, x, y, z, yaw, o) => ({ id: `${id}-${k}`, uid: `${id}-${k}-p`, age: 20 + (k * 11 % 17), sex: k * 7 % 5 < 3 ? '여자' : '남자', x, y, z, yaw, mode: 'stand', smile: .4, p: k * .37 % 1, ...o });
-  function share(h) { const v = h < 10 ? 0 : h < 14 ? .4 : h < 17 ? .62 : h < 22 ? .75 : h < 23.5 ? .3 : 0; return rainy() ? 0 : min(1, v + (v && weekend ? .25 : 0)) * (cold ? .42 : month === 3 || month === 11 ? .7 : 1); }
+  function share(h) { const v = h < 10 ? 0 : h < 14 ? .4 : h < 17 ? .62 : h < 22 ? .75 : h < 23.5 ? .3 : 0; return rainy() ? 0 : min(1, v + (v && isRestDay() ? .25 : 0)) * (cold ? .42 : month === 3 || month === 11 ? .7 : 1); }
   const openStand = () => { const h = hour(); return h >= 10 && h < 22.5; }, openStage = () => { const h = hour(); return h >= 13 && h < 22 && !rainy(); };
   function empty() { const c = K.coll(); if (c && list && c.outdoorVisitors === list) delete c.outdoorVisitors; list = null; dog.q = null; folkKey = ''; }
   function folk() {

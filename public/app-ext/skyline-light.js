@@ -178,7 +178,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
   const yaw=[-Math.PI/2,Math.PI/2,Math.PI,0];
   // Materials only ever sample `show`. `write` receives faces and `done`
   // holds the last complete strip while it is blended in.
-  let show=target(), done=target(), write=target(), face=0, due=0, preset, stopped=false;
+  let show=target(), done=target(), write=target(), face=0, due=0, preset, stopped=false, waited=0;
   let fading=false, fadeLast=0, fadeEnd=0, rest=true;
   // Cars, people and street furniture are a few pixels of a 256 px face and
   // move faster than a strip refreshes, while each costs a draw per face.
@@ -321,6 +321,10 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
     speed=gone>20 || !(dt>0) ? 99 : speed*.5+Math.min(60,gone/dt)*.5;
     paceAt.copy(pos); paceT=now;
     const tick=Math.max(base,Math.min(slowMs,stepM*1e3/Math.max(speed,.1)))*(globalThis.__koopReflectSlow||1);
+    // A face is a whole extra render of the city. When this frame also draws the sun's shadow anew (still-shadow.js anew), wait for the
+    // next frame, two at most, so the two do not add up in one frame. The strip then lags at most two frames more.
+    if (globalThis.__koopStill?.anew && waited < 2 && u.uBlockMix.value >= 1) { waited++; return !(coverage&(JUNCTION|CAPTURE)); }
+    waited=0;
     due=now+tick;
     const sparse=!(coverage&(JUNCTION|CAPTURE));
     if (!(coverage&(DISTANT|CAPTURE))) {
