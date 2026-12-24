@@ -3716,7 +3716,7 @@ export function createNpcManager(
   // [BLDG-B] promM: the regional-crowd module once loaded; promL: the beach and seafront promenade lines (props/promenades.json beaches,
   // props/seafronts.json fronts), [] until fetched or when missing
   let promM = null, promL = null, pedL = null, wallL = null;
-  import('./bridge-walks.js').then(async m => { const list = await m.load(assetUrl('data/road-structures.bin')); if (!disposed) { bridgeM = m; overBridges = list; sidewalks.clear(); lastKey = ''; } }).catch(() => {}); // without them people stay on the ground
+  import('./bridge-walks.js').then(async m => { const list = await m.load(assetUrl('data/road-structures.bin')); if (!disposed) { bridgeM = m; overBridges = list; if (!active.length && !crowd.length) { sidewalks.clear(); lastKey = ''; } } }).catch(() => {}); // without them people stay on the ground; loaded late, streets with people on them stay as they are
   let busSeats;
   // Either rider flow can load first. Both must see the same offers and
   // both must stop seeing them when the player changes bodies.
