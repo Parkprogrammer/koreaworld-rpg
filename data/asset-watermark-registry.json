@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3089,
-  "layer2Assets": 2984,
+  "totalAssets": 3090,
+  "layer2Assets": 2985,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -7803,17 +7803,32 @@
     {
       "path": "models/heroes/bulguksa-court.glb",
       "watermarkId": "models/heroes/bulguksa-court.glb",
-      "sha256": "4856c6222fda1ecacb77d5758a018cd3cbb7abfe4a05da639da0d2d97670d0f7",
-      "bytes": 3139944,
+      "sha256": "2b6604dbf0aefdf650bb3714651561d9a405be7a4126eb0b8c8ccb515a75a83d",
+      "bytes": 1079748,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 3570,
-      "matchedBits": 3546,
-      "matchRate": 0.993277,
-      "zScore": 58.9461,
-      "tris": 36254
+      "geomBits": 1370,
+      "matchedBits": 1370,
+      "matchRate": 1,
+      "zScore": 37.0135,
+      "tris": 17500
+    },
+    {
+      "path": "models/heroes/bulguksa-terrace.glb",
+      "watermarkId": "models/heroes/bulguksa-terrace.glb",
+      "sha256": "14e1eb4ecc78d1e54550a31f1660cd96a039836d540349a25abc28d2944a3045",
+      "bytes": 1355368,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 2200,
+      "matchedBits": 2176,
+      "matchRate": 0.989091,
+      "zScore": 45.8808,
+      "tris": 18754
     },
     {
       "path": "models/heroes/bundang-1784.glb",

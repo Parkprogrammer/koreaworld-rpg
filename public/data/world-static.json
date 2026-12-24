@@ -78502,6 +78502,18 @@
       "est": 1
     },
     {
+      "id": "bulguksa-terrace",
+      "name": "불국사 청운교와 연화교 석축",
+      "gu": "경북 경주시",
+      "lat": 35.789992288,
+      "lon": 129.332096341,
+      "h": 4.72,
+      "exclusionRadius": 1,
+      "kr": 1,
+      "est": 1,
+      "annex": 1
+    },
+    {
       "id": "gangneung-skybay",
       "name": "강릉 스카이베이호텔 경포",
       "gu": "강원 강릉시",
@@ -118665,6 +118677,7 @@
     "suwon-worldcup-stadium": 67.04,
     "gwangju-worldcup-stadium": 52.46,
     "bulguksa-court": 246.18,
+    "bulguksa-terrace": 246.18,
     "iksan-mireuksa-east-pagoda": 49,
     "gangneung-skybay": 4.21,
     "busan-nurimaru": 11.52,
