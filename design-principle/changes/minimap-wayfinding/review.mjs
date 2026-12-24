@@ -123,34 +123,64 @@ export async function run({ page, url, device, side, capture }) {
       await page.evaluate(() => window.__game.map.toggleBig());
     }
   }
-  if (target.searchParams.get('lang') === 'en') {
-    // Hold the time, sky and errand constant. Use the phone's normal home view.
-    await page.clock.setFixedTime(new Date('2026-12-10T03:30:00Z'));
-    await page.evaluate(async () => {
-      const g = window.__game, origin = g.manifest.origin;
-      const {createPhone} = await import(new URL('phone/phone.js', document.baseURI).href);
-      const pin = {label:'Gangnam Teheran-ro offices', x:(127.035002-origin.lon)*origin.kx,
-        z:(origin.lat-37.499793)*origin.kz};
-      g.clockH = () => 12.5;
-      const G = Object.create(g, {npc:{value:{life:{pin}}}, weather:{value:{skyLabel:'Clear'}}});
-      const phone = await createPhone({G, THREE:g.THREE, toast:g.toast});
-      await g.ensureQuests();
+  // Hold the time, weather and balance constant. Use the phone's home
+  // view with a named office, then a census job with no named office.
+  await page.clock.setFixedTime(new Date('2026-12-10T03:30:00Z'));
+  const english = target.searchParams.get('lang') === 'en';
+  await page.evaluate(async () => {
+    const g = window.__game, origin = g.manifest.origin;
+    const {createPhone} = await import(new URL('phone/phone.js', document.baseURI).href);
+    const pin = {label:'Gangnam Teheran-ro offices', x:(127.035002-origin.lon)*origin.kx,
+      z:(origin.lat-37.499793)*origin.kz};
+    g.clockH = () => 12.5;
+    const G = Object.create(g, {npc:{value:{life:{pin}}}, weather:{value:{skyLabel:'Clear'}}});
+    const phone = await createPhone({G, THREE:g.THREE, toast:g.toast});
+    await g.ensureQuests();
+    window.showWorkplace = async () => {
+      const {censusWorkplace} = await import(new URL('npc/life-text.js', document.baseURI).href);
+      const {detectSeoulDistrictStrict} = await import(new URL('src/districts.js', document.baseURI).href);
+      const work = {lat:37.525, lon:126.925, label:'교육 및 훈련 사무원'};
+      const person = {occupation:work.label, anchors:{work}, sim:{pop:'census', workplace_id:517}};
+      const place = censusWorkplace?.(person,detectSeoulDistrictStrict) || work;
+      if (work.label !== person.occupation || place.lat !== work.lat || place.lon !== work.lon)
+        throw Error('Changed citizen or workplace');
+      pin.label = place.label;
+      pin.x = (place.lon-origin.lon)*origin.kx;
+      pin.z = (origin.lat-place.lat)*origin.kz;
       phone.toggle(true);
-    });
-    await page.locator('#ph.on .ph-agenda button+button').waitFor();
-    await page.evaluate(() => document.fonts.ready);
-    async function checkGoal(name) {
-      const label = page.locator('#ph .ph-agenda button:first-child b');
-      if (await label.innerText() !== 'Gangnam Teheran-ro offices') throw Error('Unexpected goal');
-      if (side === 'after' && await label.evaluate(el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1))
-        throw Error('Goal does not fit the agenda');
-      await capture(name,'#ph');
+    };
+    phone.toggle(true);
+  });
+  await page.locator('#ph.on .ph-agenda button+button').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  async function checkGoal(name,expected) {
+    const label = page.locator('#ph .ph-agenda button:first-child b');
+    await label.filter({hasText:expected}).waitFor();
+    if (await label.innerText() !== expected) throw Error('Unexpected goal');
+    if (side === 'after' && await label.evaluate(el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1))
+      throw Error('Goal does not fit the agenda');
+    if (side === 'after') {
+      const ok = await page.locator('#ph .ph-agenda button').evaluateAll(buttons => buttons.length === 2 && buttons.every(b => {
+        const r = b.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44 &&
+          [r.top+2, r.bottom-2].every(y => b.contains(document.elementFromPoint(r.left + r.width/2,y)));
+      }));
+      if (!ok) throw Error('Goal and balance need separate 44 px targets');
     }
-    await checkGoal('phone');
+    await capture(name,'#ph');
+  }
+  if (english) {
+    await checkGoal('phone','Gangnam Teheran-ro offices');
     if (device === 'mobile') {
       await page.setViewportSize({width:390,height:664});
       await page.waitForTimeout(250);
-      await checkGoal('short');
+      await checkGoal('short','Gangnam Teheran-ro offices');
+      await page.setViewportSize({width:390,height:844});
+      await page.waitForTimeout(250);
     }
   }
+  await page.evaluate(() => window.showWorkplace());
+  const current = english ? 'Yeongdeungpo-gu workplace' : '영등포구 근무지';
+  const old = english ? 'Education and Hullyeon Samuwon' : '교육 및 훈련 사무원';
+  await checkGoal('work',side === 'after' ? current : old);
 }
