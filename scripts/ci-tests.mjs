@@ -317,6 +317,8 @@ const owners = [
   [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'seoullo-walks', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
   // Walls of real buildings: the registry, the pattern code in the worker data, the shader and the relief share one table.
   [/^(?:data\/real-walls\.json|scripts\/add-real-walls\.mjs|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['real-walls', 'facade-relief']],
+  // Ordinary buildings round Pangyo Station: the building tile, their walls and the lots without stalls.
+  [/^(?:data\/pangyo-lots\.json|scripts\/pangyo-lots\.mjs|scripts\/patch-korea-buildings-overture\.mjs|public\/korea\/m_0_1\.bin|public\/data\/building-colors\.json|public\/props\/(?:pangyo-lots-data|block-yards)\.js)$/, ['pangyo-lots']],
   [/^scripts\/(?:merge-main|generated-files|lib\/json-merge)\.mjs$/, ['json-merge', 'merge-train', 'project-atlas', 'phone-ai-oracle']],
   // The outside terrain cuts lakes with islands with a copy of three's own file.
   [/^(?:public\/app-ext\/earcut\.js|src\/korea-stream-deps\.js|package-lock\.json)$/, ['earcut-copy', 'korea-stream', 'app-ext-modules']],

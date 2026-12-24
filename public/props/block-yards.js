@@ -35,6 +35,7 @@ import { JEJU_HARBOUR } from './jeju-harbour-data.js';
 // Outlines of landmark models that stand on land the map shows without a building (written by their generators)
 import { LANDMARK_LOTS } from './landmark-lots-data.js';
 import { PANGYO_WALKS } from './pangyo-walks-data.js';
+import { NO_STALLS } from './pangyo-lots-data.js';
 import { PALACE_LANTERNS } from './palace-lanterns-data.js';
 // [BLDG-B] palace lanterns (heritage-sites.js lanternSteps, palace-lanterns-data.js): no lamp of this layer within LANT_CLR m of one (gpu-a
 //   shots-1214-r: Suwon Hwaseong Haenggung plaza had 45 to 75 lamps within 80 m at 20 h: 41 lanterns round the palace halls and up to 37
@@ -174,6 +175,8 @@ export function make(L) {
     for (const [a, b] of terms) { let bi = null, bn = 99; for (const q of pend) if (q[8] > bn && Mhypot(a - q[1], b - q[2]) < TERM_R) { bn = q[8]; bi = q[0]; } if (bi !== null) coachIds.add(bi); }
     for (const [id, cx, cz, ux, uz, vx, vz, wide, nc] of pend) {
       const coach = coachIds.has(id);
+      // Districts whose lots park underground (NO_STALLS): the yard goes back to the forecourt pass below, which sets planters, trees and seats
+      if (!coach && plazas && NO_STALLS.some(R => pip(cx, cz, R))) { for (const q of wide) yardOf[q] = 0; continue; }
       rec.yards.push({ x: cx, z: cz, cells: nc, coach });
       yield* (coach ? coachLayout : layout)(id, cx, cz, ux, uz, vx, vz, wide);
     }
