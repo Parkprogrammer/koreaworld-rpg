@@ -78,7 +78,11 @@ ok(n('scarf') >= 3 && n('beanie') >= 2 && n('mask') >= 2 && n('crossbody') >= 3,
       all++; if (k && k !== want) off++; if (k0 && k0 !== want) was++; if (k === 'puffer') padded++; if (want === 'puffer') wanted++; if (kinds.has('puffer') && kinds.has('coat')) { both++; if (k && k !== want) offBoth++; } } }
   const pc = x => (x / all * 100).toFixed(1) + '%';
   ok(offBoth === 0 && both > all * .5, `where the cast of a kind of citizen has both a padded shape and a coat (${pc(both)} of walkers), none wears the colour of the other`);
-  ok(off < was * .5 && off / all < .15, `far walkers whose shape and colour disagree: ${pc(was)} before, ${pc(off)} now (the rest have no coat in their cast)`);
+  ok(off === 0 && was > all * .1, `far walkers whose shape and colour disagree: ${pc(was)} drawn blindly, ${pc(off)} now`);
+  // every kind of citizen that wears padded jackets has a wool coat in its winter cast too, at both sizes of the cast, and the cast is no larger for it
+  for (const share of [1, .6]) { const c = castLooks(ARCHS.map(id => ({ id })), share, { season: 'w' }), lacking = ARCHS.filter(id => { const k = c.filter(m => m.arch === id).map(m => outerKind(m.look.dye.top)); return k.includes('puffer') && !k.includes('coat'); }), young = c.filter(m => /youth/.test(m.arch)), wool = young.filter(m => outerKind(m.look.dye.top) === 'coat').length / young.length;
+    ok(!lacking.length && c.length === (share === 1 ? 59 : 35) && wool >= .15 && wool <= .3 && new Set(c.map(m => m.arch + m.k)).size === c.length, `a cast of ${c.length}: no kind of citizen is without a coat shape${lacking.length ? ' (' + lacking + ')' : ''}, ${(wool * 100).toFixed(0)}% of the young cast wear one`); }
+  ok(JSON.stringify(castLooks(ARCHS.map(id => ({ id })), 1, { season: 'm' }).map(m => m.look.dye.top)) === JSON.stringify(castLooks(ARCHS.map(id => ({ id })), 1, { season: 'm', temp: 15 }).map(m => m.look.dye.top)) && castLooks([{ id: 'kr-youth-m' }], 1, { season: 's' }).length === 9, 'outside winter the cast is untouched');
   ok(Math.abs(padded - wanted) / all < .12, `padded shapes ${pc(padded)} of far walkers, padded colours ${pc(wanted)}: the share of padded jackets stays what the profiles say`);
   const mild = castLooks([{ id: 'kr-office-f' }], 1, { season: 'm' }), free = Array.from({ length: 200 }, (_, i) => mixed(i * 7919 + 5));
   ok(free.every(sd => memberFor(mild, sd, undefined) === mild[mixed(sd) % mild.length]), 'outside winter, and for a wardrobe that names no outer layer, the shape is drawn as before');
