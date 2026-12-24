@@ -23,7 +23,10 @@
  *   건물이 없는 게 맞다). 용도,높이는 patch-korea-buildings-overture.mjs 규칙(층수,높이 없으면 추정, hEst).
  * 새 단지(2026-12-23): --towers=scripts/lib/seoul-new-estates.json이면 전국 데이터 대신 그 파일의 고층만 같은 규칙으로 넣는다.
  *   먼저 scripts/clear-old-estates.mjs로 헐린 옛 집을 치운다.
- * 사용: node scripts/add-seoul-gap-buildings.mjs [--check] [--shops=<json>] [--towers=<json>]   (멱등: 이미 넣은 건물은 겹침 규칙으로 다시 안 들어감)
+ * 옛 동네(2026-12-24): --lanes=<json>이면 사람이 많이 찾는 옛 동네(LANES)의 작은 빈자리를 같은 Overture 형식의 서울 전체 목록에서 채운다.
+ *   넓이 SHOP_MIN_A m² 이상. 골목 중심선이 지나거나, 일부러 숨긴 건물 자리이거나, public/sites가 이미 세운 집(명동 27채)이면 뺀다.
+ *   층수나 높이가 없는 집은 60 m 안에서 넓이가 가장 비슷한 이웃 다섯 채의 높이 중앙값, 용도, 지붕을 따른다 (추정, hEst).
+ * 사용: node scripts/add-seoul-gap-buildings.mjs [--check] [--shops=<json>] [--towers=<json>] [--lanes=<json>]   (멱등: 이미 넣은 건물은 겹침 규칙으로 다시 안 들어감)
  *   이어서 node scripts/hlod-add-tall.mjs && node scripts/recolor-hlod.mjs && node scripts/audit-conflicts.mjs
  */
 import fs from 'node:fs';
@@ -37,6 +40,7 @@ import { heroConflictExclusions, isAuditedRoad } from './lib/conflict-geometry.m
 import { carriageIndex, carriageFraction, isHiddenFootprint } from './lib/carriageway-buildings.mjs';
 import './lib/world-static.mjs';
 import { local as gbcLocal } from './fit-gbc-yard.mjs';
+import { LOTS, onLot } from '../public/sites/myeongdong-alley-rules.js';
 import { fitPolygon, mapOvertureKind, resolveHeight, pickRoofAndGlass } from './patch-korea-buildings-overture.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'public/chunks'), MAN = path.join(DIR, 'manifest.json');
@@ -45,6 +49,16 @@ const CHECK = process.argv.includes('--check');
 const MIN_A = 300, MAX_COVER = 0.05, MAX_CW = 0.05, SHOP_MIN_A = 30;
 const SHOPS = process.argv.find(a => a.startsWith('--shops='))?.slice(8);
 const TOWERS = process.argv.find(a => a.startsWith('--towers='))?.slice(9);
+const LANE_SRC = process.argv.find(a => a.startsWith('--lanes='))?.slice(8);
+// Old neighbourhoods with narrow lanes that people visit most: [lat, lon, radius m]
+const LANES = {
+  myeongdong: [37.5635, 126.985, 420], namdaemun: [37.5595, 126.977, 350], chungmuro: [37.5615, 126.993, 400], euljiro: [37.566, 126.9925, 400],
+  ikseon: [37.5743, 126.9895, 400], jongno3: [37.5705, 126.991, 350], insadong: [37.5742, 126.985, 350], gwangjang: [37.57, 126.9995, 400],
+  dongdaemun: [37.5675, 127.0085, 450], seochon: [37.5795, 126.9705, 500], bukchon: [37.582, 126.9835, 500], ihwa: [37.5785, 127.006, 400], daehangno: [37.582, 127.0015, 350],
+  hongdae: [37.5555, 126.923, 450], yeonnam: [37.5625, 126.925, 450], hapjeong: [37.549, 126.915, 400], mangwon: [37.556, 126.902, 400], sinchon: [37.558, 126.937, 400],
+  itaewon: [37.534, 126.9945, 450], gyeongnidan: [37.539, 126.991, 400], haebangchon: [37.543, 126.986, 450], huam: [37.549, 126.979, 450], hannam: [37.535, 127.002, 400],
+  seongsu: [37.5435, 127.056, 450], garosu: [37.52, 127.023, 400], hwanghak: [37.569, 127.02, 400],
+};
 const manTxt = fs.readFileSync(MAN, 'utf8'), manifest = JSON.parse(manTxt), O = manifest.origin;
 const toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
 
@@ -94,11 +108,18 @@ for (const [ck, meta] of Object.entries(manifest.chunks)) {
   const buf = fs.readFileSync(path.join(DIR, meta.file));
   chunks.set(ck, { ck, meta, dec: decodeChunk(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)) });
 }
-const G = 50, gk = (i, j) => i * 100003 + j, bGrid = new Map(), rGrid = new Map();
+const WALK = 3.2; // metres of pavement kept free beside main roads
+const G = 50, gk = (i, j) => i * 100003 + j, bGrid = new Map(), rGrid = new Map(), laneGrid = new Map(), walkGrid = new Map(), hidGrid = new Map();
 const put = (grid, b, rec) => { for (let i = Math.floor(b.x0 / G); i <= Math.floor(b.x1 / G); i++) for (let j = Math.floor(b.z0 / G); j <= Math.floor(b.z1 / G); j++) (grid.get(gk(i, j)) || grid.set(gk(i, j), []).get(gk(i, j))).push(rec); };
 const query = (grid, b) => { const s = new Set(); for (let i = Math.floor(b.x0 / G); i <= Math.floor(b.x1 / G); i++) for (let j = Math.floor(b.z0 / G); j <= Math.floor(b.z1 / G); j++) for (const r of grid.get(gk(i, j)) || []) s.add(r); return [...s]; };
 for (const c of chunks.values()) {
-  for (const b of c.dec.buildings) { if (isHiddenFootprint(b.pts) || area(b.pts) < 1) continue; const bb = bbox(b.pts); put(bGrid, bb, { P: b.pts, ...bb }); }
+  if (LANE_SRC) {
+    for (const b of c.dec.buildings) if (isHiddenFootprint(b.pts)) put(hidGrid, { x0: b.pts[0], x1: b.pts[0], z0: b.pts[1], z1: b.pts[1] }, [b.pts[0], b.pts[1]]);
+    // roads up to class 3 have pavements, which the city builder breaks off in front of a house that stands on them
+    for (const r of c.dec.roads) if (r.c >= 1 && r.c <= 3) for (let k = 0; k + 3 < r.pts.length; k += 2) { const [ax, az, bx, bz] = r.pts.slice(k, k + 4), e = r.w / 2 + WALK; put(walkGrid, { x0: Math.min(ax, bx) - e, x1: Math.max(ax, bx) + e, z0: Math.min(az, bz) - e, z1: Math.max(az, bz) + e }, [ax, az, bx, bz, e]); }
+    for (const r of c.dec.roads) if (!isAuditedRoad(r)) for (let k = 0; k + 3 < r.pts.length; k += 2) { const [ax, az, bx, bz] = r.pts.slice(k, k + 4); const e = r.w / 2 + 1; put(laneGrid, { x0: Math.min(ax, bx) - e, x1: Math.max(ax, bx) + e, z0: Math.min(az, bz) - e, z1: Math.max(az, bz) + e }, [ax, az, bx, bz, r.w / 2 + .2]); }
+  }
+  for (const b of c.dec.buildings) { if (isHiddenFootprint(b.pts) || area(b.pts) < 1) continue; const bb = bbox(b.pts); put(bGrid, bb, { P: b.pts, ...bb, A: area(b.pts), h: b.h, k: b.k, flags: b.flags }); }
   for (const r of c.dec.roads) { if (!isAuditedRoad(r)) continue; for (let k = 0; k + 3 < r.pts.length; k += 2) { const ax = r.pts[k], az = r.pts[k + 1], bx = r.pts[k + 2], bz = r.pts[k + 3]; put(rGrid, { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) }, [ax, az, bx, bz]); } }
 }
 const cwGrid = carriageIndex([...chunks.values()].map(c => c.dec.roads));
@@ -230,7 +251,7 @@ function accept(b) {
 
 // 북촌 한옥 청크(worker-tables 19번 표, 건물 순번 마스크)는 건드리지 않는다
 const HANOK_MASK = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/worker-tables.json'), 'utf8'))[19] || {};
-if (!TOWERS) for (const m of Object.values(manifest.chunks)) {
+if (!TOWERS && !LANE_SRC) for (const m of Object.values(manifest.chunks)) {
   if (m.kr || HANOK_MASK[`${m.tx},${m.tz}`]) continue;
   for (const b of nationalSlot(m.tx, m.tz)) accept(b);
 }
@@ -254,6 +275,96 @@ if (SHOPS) {
     if (accept({ h, k, flags: (glass ? 2 : 0) | (roofIdx << 2), P, shop: 1 })) nOv++;
   }
   console.log(`[gap-buildings] shop gaps: ${nOv} Overture buildings picked from ${SHOPS}`);
+}
+// Small gaps in the old neighbourhoods (see header)
+if (LANE_SRC) {
+  for (const l of LOTS) { // the houses that public/sites stands up, half a metre wider
+    const c = Math.cos(l.yaw), n = Math.sin(l.yaw), w = l.w / 2 + .5, d = l.d / 2 + .5, P = [[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([a, b]) => [l.x + a * c + b * n, l.z - a * n + b * c]);
+    put(bGrid, bbox(P), { P, ...bbox(P) });
+  }
+  const areas = Object.values(LANES).map(([la, lo, r]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz, r]);
+  const through = (P, bb) => query(laneGrid, bb).some(([ax, az, bx, bz]) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
+    for (let i = 0; i <= n; i++) if (pip(ax + (bx - ax) * i / n, az + (bz - az) * i / n, P)) return true;
+    return false;
+  });
+  // outlines of two maps never agree to the metre: cut the newcomer back to the wall line of each neighbour it touches
+  const trim = P => {
+    const A0 = area(P);
+    for (const n of query(bGrid, bbox(P))) {
+      const bb = bbox(P);
+      if (n.x1 < bb.x0 || n.x0 > bb.x1 || n.z1 < bb.z0 || n.z0 > bb.z1 || pip(bb.cx, bb.cz, n.P) || pip(n.cx, n.cz, P)) continue;
+      let hit = false;
+      for (let x = bb.x0 + .25; x < bb.x1 && !hit; x += .5) for (let z = bb.z0 + .25; z < bb.z1; z += .5) if (pip(x, z, P) && pip(x, z, n.P)) { hit = true; break; }
+      // walls that all but touch, too
+      for (let i = 0; i < P.length && !hit; i += 2) { const ex = P[(i + 2) % P.length] - P[i], ez = P[(i + 3) % P.length] - P[i + 1], m = Math.ceil(Math.hypot(ex, ez) / .5); for (let k = 0; k < m && !hit; k++) { const x = P[i] + ex * k / m, z = P[i + 1] + ez * k / m; hit = [[.3, 0], [-.3, 0], [0, .3], [0, -.3]].some(([a, b]) => pip(x + a, z + b, n.P)); } }
+      if (!hit) continue;
+      let best = null, bestA = 0;
+      for (let i = 0, m = n.P.length; i < m; i += 2) {
+        const ax = n.P[i], az = n.P[i + 1], ex = n.P[(i + 2) % m] - ax, ez = n.P[(i + 3) % m] - az, L = Math.hypot(ex, ez);
+        if (L < 2) continue;
+        let nx = ez / L, nz = -ex / L; if (pip(ax + ex / 2 + nx * .2, az + ez / 2 + nz * .2, n.P)) { nx = -nx; nz = -nz; }
+        const C = clipHalf(P, ax, az, nx, nz, .3), a = C.length >= 6 ? area(C) : 0;
+        if (a <= bestA) continue;
+        const cb = bbox(C); let over = 0, all = 0; // the cut must really free the neighbour
+        for (let x = cb.x0 + .25; x < cb.x1; x += .5) for (let z = cb.z0 + .25; z < cb.z1; z += .5) if (pip(x, z, C)) { all++; if (pip(x, z, n.P)) over++; }
+        if (over / (all || 1) < .01) { best = C; bestA = a; }
+      }
+      if (!best || bestA < A0 * .6) return null;
+      P = best;
+    }
+    return P;
+  };
+  // and back to the edge of the lanes as the game has them, so that people and stalls keep their way
+  const clearLane = P => {
+    const A0 = area(P);
+    for (const [ax, az, bx, bz, half] of query(laneGrid, bbox(P))) {
+      const L = Math.hypot(bx - ax, bz - az); if (L < .3) continue;
+      const ux = (bx - ax) / L, uz = (bz - az) / L, bb = bbox(P), side = (bb.cx - ax) * -uz + (bb.cz - az) * ux < 0 ? -1 : 1;
+      const on = clipHalf(clipHalf(clipHalf(P, ax, az, ux, uz, 0), bx, bz, -ux, -uz, 0), ax, az, uz * side, -ux * side, -half); // what stands on this piece of lane
+      if (on.length < 6 || area(on) < .05) continue;
+      P = clipHalf(P, ax, az, -uz * side, ux * side, half);
+      if (P.length < 6 || area(P) < A0 * .7) return null;
+    }
+    return P;
+  };
+  const onPavement = P => query(walkGrid, bbox(P)).some(([ax, az, bx, bz, half]) => {
+    const L = Math.hypot(bx - ax, bz - az); if (L < .3) return false;
+    const ux = (bx - ax) / L, uz = (bz - az) / L;
+    const on = [[ax, az, ux, uz, 0], [bx, bz, -ux, -uz, 0], [ax, az, -uz, ux, -half], [ax, az, uz, -ux, -half]].reduce((Q, [x, z, nx, nz, d]) => Q.length < 6 ? [] : clipHalf(Q, x, z, nx, nz, d), P);
+    return on.length >= 6 && area(on) > .5;
+  });
+  // the builder drops the pavement of a whole street (977 m²) for this one small house near 37.569,127.0046
+  const breaksStreet = (x, z) => Math.hypot(x - 2322, z + 315) < 4;
+  // food carts and stalls of the market streets, and the street furniture set by hand, stay where people know them
+  const stalls = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/seoul-markets.json'), 'utf8')).flatMap(m => [...m.all || [], ...(m.all ? [] : [m.a, m.m, m.s].flat().map(([la, lo]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz]))]);
+  for (const site of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/seoul-community-props.json'), 'utf8'))) for (const v of Object.values(site)) if (Array.isArray(v)) for (const e of v) if (Array.isArray(e) && e[0] > 33 && e[1] > 124) stalls.push([(e[1] - O.lon) * O.kx, (O.lat - e[0]) * O.kz]);
+  const onStall = (P, bb) => stalls.some(([x, z]) => x > bb.x0 - 3 && x < bb.x1 + 3 && z > bb.z0 - 3 && z < bb.z1 + 3 &&
+    [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]].some(([a, b]) => pip(x + a, z + b, P)));
+  const cands = JSON.parse(fs.readFileSync(LANE_SRC, 'utf8')).filter(o => areas.some(([x, z, r]) => Math.hypot(o.P[0] - x, o.P[1] - z) < r))
+    .sort((a, b) => (b.src === 'OpenStreetMap') - (a.src === 'OpenStreetMap') || (a.id < b.id ? -1 : 1)); // surveyed outlines before outlines read from pictures
+  for (const o of cands) {
+    if (/train_station|parking|carport|roof|transportation/.test(`${o.c || ''} ${o.s || ''}`)) continue;
+    const cut = trim(fitPolygon(o.P)); if (!cut) { no('covered'); continue; }
+    if (through(cut, bbox(cut))) { no('laneThrough'); continue; }
+    const P = clearLane(cut); if (!P) { no('onLane'); continue; }
+    if (onPavement(P)) { no('onPavement'); continue; }
+    if (breaksStreet(bbox(P).cx, bbox(P).cz)) { no('breaksStreet'); continue; }
+    if (onStall(P, bbox(P))) { no('foodStall'); continue; }
+    const bb = bbox(P), A = area(P), xs = bb.x1 - bb.x0, zs = bb.z1 - bb.z0;
+    if (HANOK_MASK[`${Math.floor(bb.cx / 500)},${Math.floor(bb.cz / 500)}`]) continue;
+    if (query(hidGrid, { x0: bb.x0 - 2, x1: bb.x1 + 2, z0: bb.z0 - 2, z1: bb.z1 + 2 }).some(([x, z]) => pip(x, z, P) || Math.hypot(x - bb.cx, z - bb.cz) < 4)) { no('hiddenOnPurpose'); continue; }
+    if (LOTS.some(l => onLot(l, bb.cx, bb.cz, 1) || pip(l.x, l.z, P))) { no('siteHouse'); continue; }
+    const aspect = Math.max(xs, zs) / Math.max(1, Math.min(xs, zs));
+    let k = mapOvertureKind(o.c, o.s, o.h || 0, o.f || 0, A, aspect), { h, est } = resolveHeight(k, o.h || 0, o.f || 0, A, aspect, bb.cx, bb.cz), { roofIdx, glass } = pickRoofAndGlass(k, h, bb.cx, bb.cz);
+    let flags = (glass ? 2 : 0) | (roofIdx << 2);
+    if (est) {
+      const near = query(bGrid, { x0: bb.cx - 60, x1: bb.cx + 60, z0: bb.cz - 60, z1: bb.cz + 60 }).filter(n => n.k !== undefined && Math.hypot(n.cx - bb.cx, n.cz - bb.cz) < 60)
+        .sort((a, b) => Math.abs(Math.log(a.A / A)) - Math.abs(Math.log(b.A / A))).slice(0, 5).sort((a, b) => a.h - b.h);
+      if (near.length >= 3) { ({ h, k, flags } = near[near.length >> 1]); flags &= ~1; }
+    }
+    accept({ h, k, flags, P, shop: 1 });
+  }
 }
 // Towers of estates built after the survey (scripts/clear-old-estates.mjs clears their ground first)
 if (TOWERS) for (const list of Object.values(JSON.parse(fs.readFileSync(TOWERS, 'utf8')).add)) for (const [h, k, , P] of list) {

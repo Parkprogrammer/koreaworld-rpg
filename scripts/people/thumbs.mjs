@@ -30,7 +30,7 @@ try {
       for (const [i, raw] of rows.entries()) {
         const one = document.createElement('canvas'); one.width = w; one.height = h; const s = await createSolo(stage, lookFrom(raw), '');
         createPoser(bank, s.person).apply({ clip: 'stand', phase: 0 }, []); s.person.face.set({ ...s.look.mood }); s.person.settle(0);
-        photograph(T, renderer, s, one, { view, yaw, background: [0xd2dedc, 0xe7dbcf, 0xd7dde8, 0xead7d5, 0xd8d4df][i % 5] }); ctx.drawImage(one, i % cols * w, Math.floor(i / cols) * h); s.dispose();
+        await photograph(T, renderer, s, one, { view, yaw, background: [0xd2dedc, 0xe7dbcf, 0xd7dde8, 0xead7d5, 0xd8d4df][i % 5] }); ctx.drawImage(one, i % cols * w, Math.floor(i / cols) * h); s.dispose();
       }
       let q = .9, out; do { out = sheet.toDataURL('image/webp', q).split(',')[1]; q -= .06; } while (out.length * .75 > 63000 && q > .4); return out;
     };
@@ -42,5 +42,5 @@ try {
     };
   });
   assert.deepEqual(errors, []);
-  for (const [name, data] of Object.entries(sheets)) { const bytes = Buffer.from(data, 'base64'); assert.ok(bytes.length < 64000, name + ' ' + bytes.length); fs.writeFileSync(path.join(OUT, name + '.webp'), bytes); console.log(name, bytes.length); }
+  for (const [name, data] of Object.entries(sheets)) { const bytes = Buffer.from(data, 'base64'); assert.ok(bytes.length > 8000 && bytes.length < 64000, name + ' ' + bytes.length); fs.writeFileSync(path.join(OUT, name + '.webp'), bytes); console.log(name, bytes.length); }
 } finally { await browser.close(); server.close(); }

@@ -1,6 +1,7 @@
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 export const podiums={
+ 'gwanak-weverpolis':{chunk:'-5_18',x:-2187,z:9297,parts:[[367,-2206.2,9293.5,6.2,7.4],[368,-2174.3,9258.7,6.2,7.4]]},
  'lescape-hotel':{chunk:'0_1',x:130,z:753,parts:[[366,143.4,754,101,6.546,-1.49]]},
  'jamsil-sofitel':{chunk:'22_11',x:11314,z:5838,parts:[[86,11314.3,5811.8,130,5.2,-4.94]]},
  'kt-songpa-tower':{chunk:'22_11',x:11354,z:5818,parts:[[88,11384.2,5831.9,130,12.695,-2.741]]},

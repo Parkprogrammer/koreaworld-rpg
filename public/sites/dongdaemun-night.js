@@ -29,10 +29,7 @@ export async function create(kit) {
   for (let k = 0; k < order.length; k++) { const q = order[k]; q.P = B.tent(q.x, q.z, q.yaw, q.k); tentMarks.push(s.i.length); if (k % 16 === 15) await frameOf(); }
   const tentMesh = s.mesh({ side: THREE.DoubleSide, alphaTest: .45, roughness: .75 }), tris = [s.out.geometry.index.count / 3]; kit.scene.add(tentMesh); await frameOf();
   // warm light of the bulbs on the pavement before each tent
-  const dot = document.createElement('canvas'); dot.width = dot.height = 64; { const c = dot.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,190,105,1)'); g.addColorStop(.45, 'rgba(255,170,80,.42)'); g.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }
-  const poolMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dot), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -2 });
-  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(6, 5.4).rotateX(-PI / 2), poolMat, order.length), M = new THREE.Matrix4();
-  order.forEach((q, k) => { const p = q.P(0, .07, 1.7); pool.setMatrixAt(k, M.makeRotationY(q.yaw).setPosition(p[0], kit.ground(p[0], p[2]) + .07, p[2])); }); pool.matrixAutoUpdate = false; pool.computeBoundingSphere(); kit.scene.add(pool);
+  const bulbs = order.map(q => { const p = q.P(0, .07, 1.7); return { x: p[0], y: kit.ground(p[0], p[2]) + 2.4, z: p[2], k: 1, r: 8 }; }), M = new THREE.Matrix4(), spill = kit.spill([]);
 
   // ---- (2) the wholesale pavement. First what stays by day, then the trade in the order in which it builds up
   B.cart(3040.2, -113.6, .1, 1, 0); B.cart(3035.6, -58, 2.9, 3, 0); const tradeMarks = [s.i.length], step = () => tradeMarks.push(s.i.length), walls = [], block = (P, w, l, h) => walls.push([tradeMarks.length, { x: P.x, z: P.z, w, d: l, yaw: P.yaw, y0: P.y - .3, y1: P.y + h }]);
@@ -70,10 +67,10 @@ export async function create(kit) {
   }
   function refresh() {
     const h = hour(), n = round(R.tents(h) * order.length), m = R.trade(h, wd()) ? max(2, round(R.trade(h, wd()) * (tradeMarks.length - 1))) : 0;
-    if (n !== up) { up = n; tentMesh.geometry.setDrawRange(0, tentMarks[n]); pool.count = n; unTents?.(); unTents = n ? kit.solid(order.slice(0, n).map(q => ({ x: q.x, z: q.z, w: 2.75, d: 2.3, yaw: q.yaw, y0: q.P.y - .3, y1: q.P.y + 2.6 }))) : null; }
+    if (n !== up) { up = n; tentMesh.geometry.setDrawRange(0, tentMarks[n]); spill(false, bulbs.slice(0, n)); unTents?.(); unTents = n ? kit.solid(order.slice(0, n).map(q => ({ x: q.x, z: q.z, w: 2.75, d: 2.3, yaw: q.yaw, y0: q.P.y - .3, y1: q.P.y + 2.6 }))) : null; }
     if (m !== busy) { busy = m; tradeMesh.geometry.setDrawRange(0, tradeMarks[m]); unTrade?.(); const w = walls.filter(q => q[0] <= m).map(q => q[1]); unTrade = w.length ? kit.solid(w) : null; }
     const x = st.pos.x, z = st.pos.z, a = hypot(x - 2662, z - 98), b = hypot(x - 3048, z + 90), east = b < a, k = min(1, kit.night());
-    tentMesh.visible = !east && up > 0 && a < 175; pool.visible = tentMesh.visible && k > .05 && a < 120; poolMat.color.setScalar(.2 * k); tradeMesh.visible = east && b < 200; moving.visible = east && busy > 0 && b < 160 || !!job; crowd(east, min(a, b));
+    tentMesh.visible = !east && up > 0 && a < 175; spill(tentMesh.visible && k > .3); tradeMesh.visible = east && b < 200; moving.visible = east && busy > 0 && b < 160 || !!job; crowd(east, min(a, b));
   }
 
   // ---- the find of the night
@@ -151,7 +148,7 @@ export async function create(kit) {
       if (!tradeMesh.visible || !busy || !moving.visible) return;
       for (let i = 0; i < 3; i++) porter(porters[i], i, dt); moving.instanceMatrix.needsUpdate = true;
     },
-    dispose() { gone = true; if (job) end(); offGlow(); unTents?.(); unTrade?.(); if (coll.outdoorVisitors === people) delete coll.outdoorVisitors; for (const m of [tentMesh, tradeMesh, pool, moving]) { m.removeFromParent(); m.geometry.dispose(); } pool.dispose(); moving.dispose(); poolMat.map.dispose(); poolMat.dispose(); s.dispose(); },
+    dispose() { gone = true; if (job) end(); offGlow(); unTents?.(); unTrade?.(); if (coll.outdoorVisitors === people) delete coll.outdoorVisitors; for (const m of [tentMesh, tradeMesh, moving]) { m.removeFromParent(); m.geometry.dispose(); } moving.dispose(); spill(false); s.dispose(); },
   };
   function porter(p, i, dt) { // there with a bundle, a breath, back with empty hands
     p.t += dt; const T = p.l / p.v, c = (T + p.rest) * 2, t = p.t % c, back = t >= T + p.rest, u = back ? t - T - p.rest : t, k = min(1, u / T), f = back ? 1 - k : k, g = p.g;
