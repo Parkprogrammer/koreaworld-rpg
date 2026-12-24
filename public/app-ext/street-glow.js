@@ -376,3 +376,6 @@ export function createFarShadow({ THREE, scene, sun, renderer }) {
   try { glow = patchGlow(THREE.ShaderChunk) && createStreetGlow({ THREE, scene, sun, renderer }); } catch (e) { console.warn('Street glow', e); }
   return glow ? { light: glow.light, count: 0, update: (x, y, z, altitude, dir) => glow.update(x, y, z, undefined, undefined, dir) } : null;
 }
+
+// Building shade by day also opens the eye: shade-eye.js lifts the exposure there. It starts itself in the game.
+if (globalThis.document) import(new URL('./shade-eye.js', import.meta.url).href).catch(() => 0);
