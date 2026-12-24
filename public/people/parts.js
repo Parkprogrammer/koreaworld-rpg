@@ -33,6 +33,7 @@ export const SHARE = [
 export const TINY = { head: 44, hands: 40, cloth: 160, hair: 60, prop: 30 };
 // the closed sheets of hair for the two far shapes: columns, rows, how far in, how full a hem must be, where it ends.
 // ship.mjs puts them into the light packs, so change them here and ship again.
+const HIGH = .07;            // metres along the skull above the widest ring, about 38 degrees up: over every hairline
 const DEEP = .75; // how light the sheet is: at .45 white heads looked mottled from afar, pale strands on a dark ground
 export const SHELLS = [[20, 14, .96, .45, .4], [16, 10, .97, .5, .22]];
 // hats, glasses, bags: on top for whoever wears any; further away half of it is taken from the clothes
@@ -211,11 +212,15 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const cover = (r, a) => { const c = cells[r * around + a]; let area = 0, far = 0; for (const q of c) { area += q[4]; far += q[1]; } return c.length ? area / (far / c.length * 2 * Math.PI / around * (r ? (at[Math.min(rows - 1, r + 1)] - at[r - 1]) / 2 : at[1] - at[0])) : 0; };
     pick.push(peak[2]); pos.push(cx, cy + peak[1] * inset, cz);
     for (let a = 0; a < around; a++) {
-      id[(rows - 1) * around + a] = 0; const angle = a / around * 2 * Math.PI;
+      id[(rows - 1) * around + a] = 0; const angle = a / around * 2 * Math.PI; let near = peak[2], far = peak[1], open = false; // the last strand of this column and how far out it lies
       for (let r = rows - 2; r >= 0; r--) {
-        const b = cells[r * around + a]; if (cover(r, a) < hem) break; b.sort((p, q) => p[1] - q[1]);
+        const b = cells[r * around + a]; b.sort((p, q) => p[1] - q[1]); if (open && at[r] < HIGH) break; // hair that opens over the forehead stays open
+        if (cover(r, a) < hem) { // Hair leaves a whorl or a parting, so few strands lie there. High on the head the sheet goes on over such a spot; only a tapered cut may be bald.
+          if (short || at[r] < HIGH) break;
+          const by = b.length ? b[Math.floor(b.length * .82)] : [0, far, near], e = at[r] / R, q = Math.min(by[1], far) * inset; id[r * around + a] = pick.length; pick.push(by[2]); pos.push(cx + Math.sin(angle) * q * Math.cos(e), cy + Math.sin(e) * q, cz + Math.cos(angle) * q * Math.cos(e)); near = by[2]; open = Math.cos(angle) > .4; continue;
+        }
         const hit = b[Math.floor(b.length * .82)], last = r === 0 || cover(r - 1, a) < hem, h = last ? b.map(q => q[0]).sort((p, q) => p - q)[Math.floor(b.length * end)] : at[r], e = Math.max(0, h / R), q = Math.max(hit[1] * inset, b[Math.floor(b.length * .3)][1]); // never under the roots, or skin shows through
-        id[r * around + a] = pick.length; pick.push(hit[2]);
+        id[r * around + a] = pick.length; pick.push(hit[2]); near = hit[2]; far = hit[1];
         if (short) pos.push(cx + Math.sin(angle) * q * Math.cos(e), h < 0 ? cy + h : cy + Math.sin(e) * q, cz + Math.cos(angle) * q * Math.cos(e)); else pos.push(P[hit[2] * 3], P[hit[2] * 3 + 1], P[hit[2] * 3 + 2]);
       }
     }
