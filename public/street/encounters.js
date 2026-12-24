@@ -17,7 +17,7 @@ const kday = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), w
 const say = s => G().toast?.(s), cue = (n, g = .4, x, z) => window.__koopSfx?.cue?.(n, g, x, z);
 const QUIET = '#god-q, #city-quiz, #koop-bd, #koop-me.on, #god-dn, #god-wake, #ui-coach.open, #god-vg, #ui-menu.open, #ph.on, body.map-open, body.photo-mode, body.ui-modal';
 const END = Symbol('end');
-let V = null, S = null, gap = R.gapOf(random()), sec = 0, walked = 0, last = null, t0 = 0, retry = 0, going = new Set(), raf = 0, tf = 0;
+let V = null, S = null, gap = R.gapOf(random()), sec = 0, walked = 0, last = null, t0 = 0, retry = 0, noTale = 0, going = new Set(), raf = 0, tf = 0;
 
 // ---- 자리와 사람 ----
 const P = () => G().st.pos, coll = () => G().streamer?.collider, onFoot = () => { const st = G().st; return st.mode === 'walk' && !st.seat && !st.home?.active && !G().traffic?.riding && !G().interact?.inside; };
@@ -47,13 +47,13 @@ function someone(ok = () => true) {
   return null;
 }
 async function person(p, n, o = {}) {
-  const g = G(), A = { o: new g.THREE.Group(), pose: { gesture: 'none', yaw: 0 }, npc: n, ...p, yaw: random() * 6, v: 0, path: null, i: 0, run: 0 };
+  const me = S, g = G(), A = { o: new g.THREE.Group(), pose: { gesture: 'none', yaw: 0 }, npc: n, ...p, yaw: random() * 6, v: 0, path: null, i: 0, run: 0 };
   A.o.name = 'street-encounter';
   if (o.driver) await loadCitizen(A, n.uuid, null, g); else await loadPerson(A, look => {
     const arch = o.arch || pickCitizenArchetype(n), profile = look.archAvatar(n, arch, o.extra || {});
     return { profile, opts: { id: n.uuid, age: +n.age, job: arch.split('-')[1] } };
   }, g);
-  if (!A.d || !S) { releaseCitizen(A); throw END; }
+  if (!A.d || S !== me) { releaseCitizen(A); throw END; } // 부르는 사이에 다른 일로 바뀌었다
   A.o.position.set(A.x, A.y, A.z); g.scene.add(A.o); S.people.push(A);
   return A;
 }
@@ -287,6 +287,34 @@ const SCENES = {
     if (await press(A, '☕', T.aTalk, 25, 4)) { S.hold = S.own = 1; act(A, 'give'); speak(A, L(T.aGive)); done(fill(T.aR, { n: n.displayName }), 30); dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'boost' } })); await pause(4); }
     leave(A); return true;
   },
+  // 이어지는 이야기(god/story.js)의 그 사람이 그 자리에 정말 와 있다. 하루 횟수에는 넣지 않는다
+  async tale(e) {
+    const g = G(), n = e.n; if ((g.npc.active || []).some(a => a.npc === n)) return false;
+    const q = e.q && { ...e.q, y: g.heightAt(e.q.x, e.q.z) }, p = q && away(q) > 14 && spot(1, 14, 0, q) || spot(12, 24, e.end ? -1 : 0); if (!p) return false;
+    S.tale = e.u; const A = await person(p, n), me = { n: n.displayName }; S.on = S.hold = S.own = 1; S.reach = 110; let hey = 0; if (!e.end) { say(fill(T.sHere, me)); dest(A.x, A.z, n.displayName); }
+    const box1 = () => box(spot(1, 2.5, 0, A) || A, .5, .36, .38, '#b08a5a'), pile = e.w === 'carry' ? [box1(), box1()] : [];
+    S.each = () => { if (away(A) < 16 && !hey) { hey = 1; act(A, 'wave'); } if (e.end) follow(A, 2.2, 1.6); else A.face = away(A) < 16 ? 1 : 0; };
+    if (!await press(A, e.end ? '👋' : '💬', fill(T.sTalk, me), 150, 3)) { leave(A); return true; }
+    S.each = null; undest(); stop(A); A.face = 1; act(A, 'nod'); speak(A, e.s1, 7);
+    if (e.end) { e.did(); if (e.end > 1) act(A, 'bow'); done(fill(T.sEnd, me), 30); await pause(6); leave(A); return true; }
+    await pause(e.w === 'talk' ? 4 : 2);
+    if (e.w === 'stay') { say(fill(T.sStay, { s: e.s })); let t = 0; S.each = dt => { if (away(A) < 5) t += dt; }; if (!await until(() => t >= e.s, 240)) return true; }
+    if (e.w === 'walk' || e.w === 'friend') {
+      const h = spot(35, 60) || spot(18, 35), f = e.w === 'friend' && g.npc.who?.((n.rel || []).find(r => r[1] === 'f')?.[0]); let B = null, w = 0, o = { ...P() };
+      if (h) { if (f && !(g.npc.active || []).some(a => a.npc === f)) B = await person(h, f); dest(h.x, h.z, B ? T.sMeetD : T.sWalkD); }
+      say(fill(T.sWalk, me)); S.each = () => { follow(A, 1.5, 1.4); const d = away(o); if (d > 1) { if (d < 8 && away(A) < 9) w += d; o = { ...P() }; } if (B) B.face = A; };
+      if (!await until(() => B ? away(B) < 3.5 && away(A) < 6 : h ? away(h) < 6 : w > 40, 400)) return true;
+      if (B) { S.each = null; stop(A); go(A, B.x, B.z, 1.3); await until(() => hypot(A.x - B.x, A.z - B.z) < 1.2, 8); stop(A); A.face = B; act(B, 'wave_small'); }
+    }
+    for (const [i, m] of pile.entries()) {
+      const C = { x: m.position.x, y: m.position.y - .18, z: m.position.z, height: .4 }; if (!i) { S.door = spot(9, 18, 0, A) || spot(5, 12, 0, A) || A; say(fill(T.sBoxH, { m: pile.length })); }
+      if (!await press(C, '📦', T.sBox, 200, 2.2)) return true; cue('note', .2); dest(S.door.x, S.door.z, T.sDoor);
+      S.each = () => { const y = g.st.yaw; m.position.set(P().x + sin(y) * .46, P().y + 1, P().z + cos(y) * .46); m.rotation.y = y; follow(A, 2.4, 1.4); };
+      if (!await press(S.door, '📦', T.sPut, 200, 2.2)) return true;
+      S.each = null; stop(A); A.face = 1; undest(); m.position.set(S.door.x + i * .56, S.door.y + .19, S.door.z); m.rotation.y = .1 * i; cue('hit_person_2', .12, S.door.x, S.door.z);
+    }
+    S.each = null; undest(); stop(A); if (!S.people[1]) A.face = 1; act(A, e.w === 'talk' ? 'give' : 'bow'); speak(A, e.s2, 6); cue('reward'); e.did(); await pause(6); for (const x of S.people) leave(x); return true;
+  },
 };
 /** 잘 나온 사진 뒤: 같이 한 장 찍자고 한다 */
 async function together(A, B) {
@@ -329,10 +357,10 @@ function settle(now) {
 
 // ---- 시작과 끝 ----
 function started() { const e = en(); S.on = 1; e.n = (e.n || 0) + 1; e.l = S.k; god().sv(); }
-async function begin(k) {
+async function begin(k, arg) {
   S = { k, people: [], things: [], items: [], wait: [], at: { ...P() }, body: current(), prompt: null, hold: 0, reach: 0 }; tf = performance.now(); raf ||= requestAnimationFrame(frame);
-  const me = S; let ok = false; try { V ||= await import(U('god/visit.js')); ok = await SCENES[k](); } catch (e) { if (e !== END && S === me) console.warn('[street]', e); ok = me.on; }
-  if (S === me) finish(); if (!ok) retry = performance.now() + 25e3; else { sec = walked = 0; gap = R.gapOf(random()); }
+  const me = S; let ok = false; try { V ||= await import(U('god/visit.js')); ok = await SCENES[k](arg); } catch (e) { if (e !== END && S === me) console.warn('[street]', e); ok = me.on; }
+  if (S === me) finish(); if (!ok && k === 'tale') noTale = performance.now() + 60e3; if (!ok) retry = performance.now() + 25e3; else { sec = walked = 0; gap = R.gapOf(random()); }
 }
 function finish() {
   if (!S) return; undest(); S.frame?.remove(); S.off1?.(); for (const m of S.things) if (m.parent) drop(m);
@@ -366,11 +394,13 @@ function near(x, z, out) {
   const s = last ? hypot(x - last.x, z - last.z) : 0; if (s < 8) walked += s; last = { x, z };
   if (S || going.size || D.hidden) return; sec += dt;
   if (now < retry) return; if (en().owe?.length) settle(Date.now());
-  if (!R.due(R.today(en(), kday()), walked, sec, gap)) return; retry = now + 3000;
+  const h = G().clockH?.() ?? 12, e = now > noTale && window.__koopDay?.here?.(x, z), tale = e && (!e.end || walked > 40 && sec > 60 && R.inHours('again', h)) ? e : null; // 이야기의 그 사람이 먼저
+  if (!tale && !R.due(R.today(en(), kday()), walked, sec, gap)) return; retry = now + 3000;
   if (!onFoot() || road(P()) === 1 || G().traffic?.wanted?.level || G().zeroHitch?.busy || !G().npc?.citizens?.length || D.querySelector(QUIET)) return;
   // 곁에 다른 시민이 없으면 그리기가 6번쯤 는다: 그리기 예산에 자리가 있을 때만 시작한다
   if (!R.room(G().renderer?.info?.render?.calls, D.body.classList.contains('mb-touch'))) return;
-  const h = G().clockH?.() ?? 12, can = Object.keys(SCENES).filter(k => R.inHours(k, h) && (k !== 'again' || R.thankful(en(), current(), Date.now()).length) && (k !== 'sorry' || R.wronged(en(), current(), Date.now()).length)), k = R.choose(en(), can, random());
+  if (tale) return void begin('tale', tale);
+  const can = Object.keys(R.WEIGHT).filter(k => R.inHours(k, h) && (k !== 'again' || R.thankful(en(), current(), Date.now()).length) && (k !== 'sorry' || R.wronged(en(), current(), Date.now()).length)), k = R.choose(en(), can, random());
   if (k) begin(k);
 }
 export function start() {
@@ -378,5 +408,5 @@ export function start() {
   addEventListener('koop:body', () => { if (S) finish(); });
   // 빼앗긴 차의 운전자(carjack.js)와 차에 치인 시민(npc.js)을 기억한다
   addEventListener('koop:log', e => { const { k, u } = e.detail || {}; if (u && (k === 'jack' || k === 'hit')) { R.wrong(en(), u, k === 'jack' ? 'car' : 'hit', current(), Date.now()); god().sv(); } }); it.register({ near });
-  g.street = { begin: k => { if (!S) begin(k); }, get now() { return S; }, get going() { return going; }, tick }; return true; // 시험용
+  g.street = { begin: (k, arg) => { if (!S) begin(k, arg); }, get now() { return S; }, get going() { return going; }, tick }; return true; // 시험용
 }

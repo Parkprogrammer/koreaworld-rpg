@@ -14,7 +14,8 @@ const day = n => new Date(Date.UTC(2026, 11, 20 + n)).toISOString().slice(0, 10)
 const sold = new Set(Object.values(CI.menu).filter(Array.isArray).flat().map(r => r[2]).concat('talk', 'jeong', 'flash'));
 const texts = [];
 for (const [k, K] of Object.entries(J.k)) {
-  assert.equal(K.s.length, 3, k); for (const f of ['end', 'e', 'p']) assert.equal(K[f].length, 3, k + f);
+  assert.equal(K.s.length, 3, k); for (const f of ['end', 'e', 'p', 'm']) assert.equal(K[f].length, 3, k + f);
+  for (const c of K.s) assert.equal(c.k === 'meet' || c.k === 'stay', !!(c.w && c.s1 && c.s2), k + ' has words for meeting in person');
   texts.push(K.t, K.h0, ...K.end, ...K.e, ...K.p);
   K.s.forEach((c, i) => {
     texts.push(c.t, c.a, c.r, c.h); if (c.am) texts.push(c.am); if (i < 2) texts.push(c.y, c.n);
