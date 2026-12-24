@@ -54,7 +54,7 @@ function* bay(q, out) {
   if (sloped) for (let i = 0; i < 4; i++) { const m = q.s - BAY / 2 + BAY / 4 * (i + .5); block(out, m, LINE, BAY / 8, .25, levelAt(m) + 1.05); } else block(out, q.s, LINE, BAY / 2, .25, y + 1.05);
   // white line between walkers and bicycles, light tubes under the upper deck over their half
   if (q.s > SOUTH + 16 && q.s < NORTH - 16) { const h = [-1, 1].map(e => levelAt(q.s + e * BAY / 2) - y + .02), b = BAY / 2; N.mark(1).quad([-b, h[0], -2.28], [b, h[1], -2.28], [b, h[1], -2.4], [-b, h[0], -2.4], WHITE).mark(); }
-  if (!sloped) for (const u of [-10, 0, 10]) { F.box(u, 4.62, -4.4, 1.5, .09, .16, DARK); F.mark(0, 1); F.box(u, 4.56, -4.4, 1.4, .06, .12, [1, .95, .84], { bottom: true }); F.mark(); }
+  if (!sloped) for (const u of [-10, 0, 10]) { F.box(u, 4.62, -4.4, 1.5, .09, .16, DARK); for (const e of [-.6, .6]) N.bar([u + e, 4.7, -4.4], [u + e, 6.3, -4.4], .015, .015, 3, STEEL); F.mark(0, 1); F.box(u, 4.56, -4.4, 1.4, .06, .12, [1, .95, .84], { bottom: true }); F.mark(); }
   yield; const kind = sloped ? 'empty' : kindOf(q.i); goods[kind](F, N, q.i, out); for (const [u, l, a, b] of SOLID[kind]) block(out, q.s + u, l, a, b, y + 1.4);
 }
 /** boards of an end: middle l, half width, height, lines from the top, colours */
