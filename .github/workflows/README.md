@@ -67,6 +67,8 @@ GitHub Actions에서 게임 화면을 여는 검사는 최저화질과 그림자
 
 야간에는 기존 두 러너를 함께 사용합니다. `verify`에서 병렬 실행을 허용한 검사와 나머지 단독 검사를 실행합니다. `browser`에서는 브라우저 검사가 끝난 뒤 지역과 교통 검사를 하나씩 실행합니다. 로컬에서 각각 `npm run ci:nightly -- --hosted verify`와 `npm run ci:nightly -- --hosted browser`로 재현할 수 있습니다. 공통 빌드와 전용 검사는 별도입니다.
 
+예약된 야간 검사가 실패하면 `report`가 실패한 단계와 테스트를 적은 이슈를 엽니다. 이미 열린 이슈가 있으면 댓글을 달고, 다음 야간 검사가 통과하면 닫습니다. 수동 실행은 이슈를 만들지 않습니다. `GITHUB_REPOSITORY=yj-yu/koreaworld-rpg GITHUB_RUN_ID=번호 node scripts/nightly-issue.mjs`는 이슈를 만들지 않고 내용만 보여 줍니다.
+
 [Full regression](full.yml)의 `scenes`는 장면,모바일,메모리만, `flight-stress`는 장거리 비행만 실행합니다. `diagnostic`은 전체 Node 검사와 장면 검사를 실행하고 장면 실패 시에도 짧은 비행을 시도합니다. 로컬 Node 검사는 `npm run ci:nightly`와 `npm run ci:full`로 비교합니다. 온라인 지형을 별도로 재현하려면 `node scripts/ci-tests.mjs terrain nightly` 또는 `node scripts/ci-tests.mjs terrain full`을 실행합니다.
 
 **작업이 끝난 일반 PR만 머지합니다.** Draft는 `verify`가 통과해도 머지하지 않습니다. 현재 PR 커밋에서 Quality Gate CI의 `verify`가 통과하고 병합 열차나 `npm run ci:fresh`가 최신 `main`과도 유효하다고 한 뒤에만 머지합니다. 새 커밋을 올리면 그 결과를 다시 확인합니다. UI/UX 변경에는 [AGENTS.md 6.1절](../../AGENTS.md#61-uiux-변경-필수-지침)의 승인도 필요합니다.
@@ -135,6 +137,8 @@ Game sessions in GitHub Actions use Low with shadows disabled. Desktop uses `tou
 Regenerate only stale outputs and commit them with the inputs. Use `node scripts/build-playgrounds.mjs` for playgrounds, `node scripts/build-twin-validation.mjs` for the twin, `node scripts/patches/han-water.mjs --write` for reflections and `python3 scripts/project-atlas/render.py` with Playwright Chromium for the atlas. Compare vehicle lamp anchors with the actual vehicle lenses and run `node tests/regional-night-lights.mjs`.
 
 Nightly runs reuse both runners. `verify` runs the allowlisted parallel checks and the remaining serial checks. After browser probes finish, `browser` runs the regional and transport serial checks one at a time. Reproduce the two Node groups with `npm run ci:nightly -- --hosted verify` and `npm run ci:nightly -- --hosted browser`. Common build and dedicated checks run separately.
+
+When the scheduled nightly run fails, `report` opens an issue that names the failed steps and tests. If one is already open it adds a comment, and the next green night closes it. Manual runs open nothing. `GITHUB_REPOSITORY=yj-yu/koreaworld-rpg GITHUB_RUN_ID=NUMBER node scripts/nightly-issue.mjs` prints the text without posting it.
 
 [Full regression](full.yml) also offers `scenes` for scenes, mobile and memory, `flight-stress` for long flights alone and `diagnostic` for full Node coverage and a short flight even after scene failure. Compare the local Node suites with `npm run ci:nightly` and `npm run ci:full`. Run online terrain separately with `node scripts/ci-tests.mjs terrain nightly` or `node scripts/ci-tests.mjs terrain full`.
 
