@@ -2281,7 +2281,7 @@ export function createNpcManager(
     }
     const day = weekday(), wkEnd = day === 0 || day === 6;
     const late = h < 6 ? wkEnd : day === 5 || day === 6; // Friday or Saturday night, including holiday eves
-    const key = `${~~(h * 4)}:${wKey}:${wkEnd}:${late}`;
+    const thin = guests.thin ?? 1, key = `${~~(h * 4)}:${wKey}:${wkEnd}:${late}:${thin}`; // thin: a place with visitors of its own (public/rides/visitors.js) keeps fewer walkers on the streets far behind it
     // A replaced tile can leave the number of networks unchanged.
     const netsChanged = nets.length !== ambNets?.length || nets.some((net, i) => net !== ambNets[i]);
     if (inNorth) {
@@ -2340,7 +2340,7 @@ export function createNpcManager(
           const eve = dens.outdoorAt(tx, tz, 20.5, wkEnd) * mulE;
           out = max(out, eve * keep); if (eve > 0) ambCapF.set(k, min(1, out / eve));
         }
-        ambRho.set(k, out * (z.w ? z.s / z.w : .2) * outF(h) * rain / max(500, W)); // people per unit chain weight
+        ambRho.set(k, out * (z.w ? z.s / z.w : .2) * outF(h) * rain * thin / max(500, W)); // people per unit chain weight
         ambFlow.set(k, dens?.flowAt(tx, tz, h, wkEnd) || null);
         const g = ageMix(dens?.groupMixAt(tx, tz, h, wkEnd), curSido); if (g) { kidW += g[3]; oldW += g[4]; offW += g[0]; youW += g[1]; fldW += g[2]; nW++; }
       }
