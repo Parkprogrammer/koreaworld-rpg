@@ -10352,7 +10352,7 @@
   "한 접시": "one plate",
   "한 그릇": "one bowl",
   "1인분": "one serving",
-  "{name} {unit} {n}원": "{name}, {unit}: {n} won",
+  "{name} {unit} 주문 ({n}원)": "Order {name}, {unit} ({n} won)",
   "{name} {unit} {n}원을 냈어요": "Paid {n} won for {name}, {unit}",
   "간장에 찍어 한 입": "Dip in soy sauce and take a bite",
   "한 입 먹기": "Take a bite",
