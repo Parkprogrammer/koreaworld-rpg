@@ -713,7 +713,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         x0 = Mmin(x0, wx); x1 = Mmax(x1, wx);
         z0 = Mmin(z0, wz); z1 = Mmax(z1, wz);
       }
-      const box = { pts, x0, x1, z0, z1, top: y + h * sy };
+      const box = { pts, x0, x1, z0, z1, top: y + h * sy, base: y, kind: boxes[0][0] === cx && boxes[0][1] === cz ? meta.files[i] : '' }; // base, kind: carjack/street-tops.js (kind on the first box only)
       if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
       // A fence stops people and cars (push) but not the arm of a street lamp above it (hits, which knows no height): as a rail, with bx and rt.
       if (i === 10) { box.bx = 0; box.rt = y - 1; }
