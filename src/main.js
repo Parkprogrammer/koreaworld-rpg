@@ -939,7 +939,7 @@ function enterCity(pk, bs, named, loading) {
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
   }, prepare, !pk && bs?.u ? { ensureReady: ensureAvatar } : avatar, /* liveAs dresses the citizen, not my own outfit first */ crossing ? 90000 : undefined).catch(e => console.warn('[spawn]', e));
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
-  [ensureZones, ensureFleet, ensureTraffic, ensureSubway, ensureRooftops, ensureLandmarks, ensureUi, ensureInteract, ensureCj, ensureNews, ensureSwim].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(ensureEcon, 4e3);
+  [ensureZones, ensureLandmarks /* the first picture waits for these two */, ensureFleet, ensureTraffic, ensureSubway, ensureRooftops, ensureUi, ensureInteract, ensureCj, ensureNews, ensureSwim].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(ensureEcon, 4e3);
   // 인구 시뮬레이션 대시보드와 폰 앱(번들 밖 public/population), 생활 사건은 뉴스가 구독
   if (isCL && qP.get('npc') !== '0' && !R.npc) setTimeout(() => void ensureNpc(), 5e3);
   setTimeout(() => import(/* @vite-ignore */ new URL('population/population.js', D.baseURI).href).then(m => m.createPopulation({ toast })).catch(() => {}), 6e3);
