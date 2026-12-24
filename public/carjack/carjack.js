@@ -130,6 +130,7 @@ export function createCarjack(g) {
   let me = null, meX = 0, meZ = 0, carHp = 100, carId = null, blastN = 0;
   const ME = 'player';
   function stepHealth(dt) {
+    globalThis.__koopWitness?.step(dt); // 누가 보고 신고하는가 (life/witness.js)
     if (!CA) return;
     CA.step(dt);
     if (st.mode === 'drive' && !C.raceMode && !C.raceLock) {

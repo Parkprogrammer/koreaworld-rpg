@@ -25,12 +25,12 @@ const read = f => readFileSync(new URL(f, import.meta.url), 'utf8'), walkers = r
 assert.match(crowd, /rows = 4096/, 'a fixed number of rows');
 assert.match(crowd, /if \(next \+ n \+ 1 > rows\) return null;/, 'no room, no new walk');
 assert.match(crowd, /const label = \(rig, name, knees, act\) => rig \+ name \+ \(knees < 9 \? knees : ''\) \+ \(act \? '\+' \+ act\.key : ''\);/, 'a walk with an act has rows of its own, filed as clip+key');
-const acts = walkers.indexOf("const ACTS = { umbrella: acting('umbrella', 'umbrella'), hail: acting('hail', 'high_hand') };"), first = walkers.indexOf("for (let r = 0; r < walks.rigs.length; r++) { for (const n of ['plain', 'stand']) walks.bake(r, n, 9, ACTS.umbrella); walks.bake(r, 'stand', 9, ACTS.hail); }"), choose = walkers.indexOf('function choose(');
+const acts = walkers.indexOf("const ACTS = { umbrella: acting('umbrella', 'umbrella'), hail: acting('hail', 'high_hand'), film: acting('film', 'photo') };"), first = walkers.indexOf("for (let r = 0; r < walks.rigs.length; r++) { for (const n of ['plain', 'stand']) walks.bake(r, n, 9, ACTS.umbrella); walks.bake(r, 'stand', 9, ACTS.hail); walks.bake(r, 'stand', 9, ACTS.film); }"), choose = walkers.indexOf('function choose(');
 assert.ok(acts > 0 && first > acts && choose > first, 'the spare walks are baked before anybody chooses one');
-assert.match(walkers, /const act = gait === -3 \? ACTS\.hail : held \? ACTS\.umbrella : null; if \(w\.name === name && w\.act === act && w\.e\) return;/, 'nothing is asked while name and act stay');
+assert.match(walkers, /const act = gait === -3 \? ACTS\.hail : gait === -4 \? ACTS\.film : held \? ACTS\.umbrella : null; if \(w\.name === name && w\.act === act && w\.e\) return;/, 'nothing is asked while name and act stay');
 // a walk that comes back without the hand: the plain one with the act. The name stays, so the next frame returns early.
 assert.match(walkers, /let e = walks\.soon\(rig, name, act, false\);\n\s*if \(e && act && !e\.grip\) e = walks\.soon\(rig, gait > 0 \? 'plain' : 'stand', act\);/);
-assert.match(walkers, /if \(!held \|\| !w\.e\.grip \|\| sharp < 4\) return null;/, 'the umbrella is drawn only for a walk that knows the hand');
+assert.match(walkers, /if \(!\(film \? w\.act === ACTS\.film && sharp > 14 : held && sharp >= 4\) \|\| !w\.e\.grip\) return null;/, 'the umbrella, and the phone of somebody filming, is drawn only for a walk that knows the hand');
 assert.match(walkers, /const f = rowsOf\(w, rows\) \* w\.e\.n, a = Math\.min\(w\.e\.n - 1, Math\.floor\(f\)\), t = f - a, at = a \* 3,/, 'and its handle is mixed between two rows like the hand that holds it');
 assert.match(things, /const SPARE = '\+umbrella', LENT = \[\{ name: 'umbrella', side: 'R' \}\];/, 'the same name as the label of crowd.js for the act of walkers.js');
 assert.ok(!/if \(levels\.walks\.used > ROWS\) return null;/.test(things), 'a full table no longer means the bare clip');
@@ -42,19 +42,21 @@ const conj = q => [-q[0], -q[1], -q[2], q[3]], mul = (a, b) => [a[3] * b[0] + a[
 const rigs = Object.values(JSON.parse(read('./fixtures/people-rigs.json'))).map(r => ({ leg: r.leg, bodyY: r.bodyY, bones: Object.entries(r.bones).map(([name, b]) => ({ name, parent: b.parent, offset: b.at, rest: b.parent ? mul(conj(r.bones[b.parent].q), b.q) : b.q, bindP: b.p, bindQ: b.q })) }));
 const walks = createWalks({ THREE, bank, rigs }), N = rigs.length, headOf = r => rigs[r].bones.find(b => b.name === 'Head').bindP[1];
 // the acts as walkers.js makes them
-const posers = new Map(), acting = (key, gesture) => { const a = createActor(); a.start(gesture); a.step(5); const g = a.step(0); return { key, g, pose(rig, body) { let p = posers.get(rig); if (!p) posers.set(rig, p = createPoser(bank, { bones: body.bones, list: walks.rigs[rig].bones, leg: body.leg, bodyY: body.bodyY })); p.apply({}, g); } }; };
-const ACTS = { umbrella: acting('umbrella', 'umbrella'), hail: acting('hail', 'high_hand') };
-assert.match(walkers, /const posers = new Map\(\), acting = \(key, gesture\) => \{ const a = createActor\(\); a\.start\(gesture\); a\.step\(5\); const g = a\.step\(0\); return \{ key, g, pose\(rig, body\) \{/);
+const posers = new Map(), acting = (key, gesture) => { const a = createActor(); a.start(gesture, { seconds: Infinity }); a.step(5); const g = a.step(0); return { key, g, pose(rig, body) { let p = posers.get(rig); if (!p) posers.set(rig, p = createPoser(bank, { bones: body.bones, list: walks.rigs[rig].bones, leg: body.leg, bodyY: body.bodyY })); p.apply({}, g); } }; };
+const ACTS = { umbrella: acting('umbrella', 'umbrella'), hail: acting('hail', 'high_hand'), film: acting('film', 'photo') };
+assert.match(walkers, /const posers = new Map\(\), acting = \(key, gesture\) => \{ const a = createActor\(\); a\.start\(gesture, \{ seconds: Infinity \}\); a\.step\(5\); const g = a\.step\(0\); return \{ key, g, pose\(rig, body\) \{/);
 
 // at the start
-for (let r = 0; r < N; r++) { for (const n of ['plain', 'stand']) walks.bake(r, n, 9, ACTS.umbrella); walks.bake(r, 'stand', 9, ACTS.hail); }
-const atStart = walks.used, spare = r => ({ walk: walks.bake(r, 'plain', 9, ACTS.umbrella), stand: walks.bake(r, 'stand', 9, ACTS.umbrella), hail: walks.bake(r, 'stand', 9, ACTS.hail) });
-assert.equal(atStart, N * (25 + 14 + 14), `${atStart} rows at the start for ${N} rigs`);          // five rigs in the game: 265 of 4096
+for (let r = 0; r < N; r++) { for (const n of ['plain', 'stand']) walks.bake(r, n, 9, ACTS.umbrella); walks.bake(r, 'stand', 9, ACTS.hail); walks.bake(r, 'stand', 9, ACTS.film); }
+const atStart = walks.used, spare = r => ({ walk: walks.bake(r, 'plain', 9, ACTS.umbrella), stand: walks.bake(r, 'stand', 9, ACTS.umbrella), hail: walks.bake(r, 'stand', 9, ACTS.hail), film: walks.bake(r, 'stand', 9, ACTS.film) });
+assert.equal(atStart, N * (25 + 14 * 3), `${atStart} rows at the start for ${N} rigs`);          // five rigs in the game: 335 of 4096
 assert.equal(walks.used, atStart, 'asking again takes no row');
 for (let r = 0; r < N; r++) {
   const s = spare(r), head = headOf(r); assert.equal(s.stand.n, 13, 'standing with an act: one row a second'); assert.equal(s.walk.n, 24);
   for (const e of [s.walk, s.stand, s.hail]) assert.equal(e.grip.length, (e.n + 1) * 3);
   for (let k = 0; k <= s.hail.n; k++) assert.ok(s.hail.grip[k * 3 + 1] > head + .1, `rig ${r}: the hailing hand is above the head (${s.hail.grip[k * 3 + 1].toFixed(2)} against ${head.toFixed(2)})`);
+  // filming: the hands hold the phone up before the face or the chest, in front of the body
+  for (let k = 0; k <= s.film.n; k++) { const y = s.film.grip[k * 3 + 1], z = s.film.grip[k * 3 + 2]; assert.ok(y > head * .7 && y < head + .1 && z > .1, `rig ${r}: the phone is held up (${y.toFixed(2)}, ${z.toFixed(2)} forward)`); }
   for (const e of [s.walk, s.stand]) for (let k = 0; k <= e.n; k++) { const y = e.grip[k * 3 + 1]; assert.ok(y > head * .6 && y < head, `rig ${r}: the umbrella's handle is before the chest (${y.toFixed(2)})`); }
 }
 assert.equal(walks.bake(0, 'stand').n, 49, 'standing without an act keeps four rows a second');

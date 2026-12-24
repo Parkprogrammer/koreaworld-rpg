@@ -18,6 +18,8 @@
 //     the camera (E.seen). Dead ends in view make people turn back instead of vanishing.
 //   Pairs: about one in five walk with a companion side by side; they glance at each other now and then (head turn).
 //   Stops: on busy streets some stop by the building side to look at a window or a phone.
+//   Accidents: a fire, an explosion or somebody lying on the ground (life/witness.js, E.scenes): who is close hurries away, others stop to
+//     look or film (shares as in life/onlookers.js, estimated).
 //   Player car: a car coming along the pavement makes people jump aside and stop.
 // The sim part (createAmbientSim) has no THREE and no DOM so it can be tested in node (tests/ambient-crowd.mjs).
 
@@ -25,6 +27,7 @@ import { crossingPace } from './crosswalk.js';
 import { kerbDelay, crossLook } from './walk-style.js';
 import { uploadInstances, uploadTransforms } from './instance-uploads.js';
 import { drawKinds, lightBodies, pullInstances, READ_AMB } from './kind-draw.js';
+import { roleOf, roll } from '../life/onlookers.js';
 import { hypot } from '../lib/hyp.js'; // Math.hypot와 같은 값, 호출마다 배열을 만들지 않음
 const { abs, min, max, exp, floor, ceil, atan2, cos, sin, round, sqrt } = Math;
 // Most steps change heading by only a few degrees. Wrap only turns across ±π.
@@ -340,7 +343,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     // late at night in nightlife districts some people have had a few drinks: slower, a gentle sway (E.tipsy share, estimated)
     tp[i] = E.tipsy > 0 && !old && rand() < E.tipsy ? 1 : 0; if (tp[i]) v0[i] *= .8; hl[i] = 0;
     rr[i] = rand() < AMB.keepRight ? .1 + rand() * .9 : (rand() * 2 - 1) * .8;
-    mate[i] = -1; g3[i] = -1; stk[i] = lrT[i] = scT[i] = hold[i] = rest[i] = tried[i] = wayT[i] = red[i] = hur[i] = 0; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
+    mate[i] = -1; g3[i] = -1; gz[i] = gzN[i] = 0; gzS[i] = null; stk[i] = lrT[i] = scT[i] = hold[i] = rest[i] = tried[i] = wayT[i] = red[i] = hur[i] = 0; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
     place(i, c, t, dir, E);
     fade[i] = fadeIn && !(newView && c.kp) ? 0 : 1; fdir[i] = 1;
     arch[i] = look ? look(i, seed[i], old) : 0;
@@ -348,7 +351,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   }
   const falls = new Map();
   function free(i) {
-    falls.delete(i);
+    falls.delete(i); gz[i] = 0; gzS[i] = null;
     if (!ch[i] && st[i] === FREE) return;
     ch[i] = pv[i] = path[i] = nx[i] = plan[i] = null; st[i] = FREE; fade[i] = 0; fdir[i] = 0; hl[i] = dr[i] = 0;
     if (mate[i] >= 0 && mate[mate[i]] === i) mate[mate[i]] = -1;
@@ -716,7 +719,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       }
       // local density over 10 m of the pavement (measured width when known, else about 3 m)
       const rho = cnt / (10 * (c._wr !== undefined ? c._wl + c._wr + 1 : c.c <= 3 ? 3 : 2.2));
-      let vc = v0[i] * weidmann(rho) * (E.pace ? E.pace(i) : 1); // 휴대폰을 보거나 통화하면 느리다(walk-style.js pace)
+      let vc = gz[i] === 1 ? max(1.5, v0[i] * 1.95) : v0[i] * weidmann(rho) * (E.pace ? E.pace(i) : 1); // 휴대폰을 보거나 통화하면 느리다(walk-style.js pace)
       if (mate[i] >= 0 && mate[mate[i]] === i && i > mate[i]) vc = v[mate[i]] || vc;
       if (blocked) {
         // slow, never a full stop: sliding around a standing person is what people do
@@ -735,7 +738,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       if (oncoming && !blocked) latT[i] = lat[i] + di * .45 * uk;
       const dI = far[i] ? dt * far[i] : dt;
       if (sdT[i] > 0) sdT[i] -= dI;
-      v[i] += max(-3 * dI, min(dI, vc - v[i]));
+      v[i] += max(-3 * dI, min(gz[i] === 1 ? 4 * dI : dI, vc - v[i]));
       if (v[i] < 0) v[i] = 0;
     }
     separateWalkers(E);
@@ -766,6 +769,33 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     }
   }
 
+  // Somebody sees an accident. gz: 0 no, 1 hurries away, 2 stands and looks. The leader of a pair or group decides for all of them.
+  const gz = new Uint8Array(N), gzN = new Int32Array(N), gzT = new Float32Array(N), gzS = new Array(N).fill(null), gzC = new Array(N).fill(null), gzD = new Int8Array(N);
+  const group = (i, f) => { f(i); const m = mate[i]; if (m >= 0 && mate[m] === i) f(m); for (let j = i + 1; j < N && j < i + 4; j++) if (g3[j] === i && ch[j]) f(j); };
+  function gaze(i, E, dt) {
+    if (gz[i] === 2) { if (st[i] !== STOP) gz[i] = 0; else if (!E.scenes?.includes(gzS[i])) tm[i] = min(tm[i], 1 + seed[i] % 40 / 10); return; }
+    if (gz[i] === 1) { const c = gzS[i]; const dx = x[i] - c.x, dz = z[i] - c.z; gzT[i] += dt;
+      if (hypot(dx, dz) > c.flee + 6) gz[i] = 0;
+      else if (st[i] === WALK && (gzT[i] > 12 || ch[i] === gzC[i] && d[i] !== gzD[i])) { gz[i] = 2; st[i] = STOP; gait[i] = 0; tm[i] = 12; latT[i] = lat[i]; } // a dead end: as far as it goes, then they stand and look
+      else if (ch[i] !== gzC[i]) { at(ch[i], s[i], sg[i]); if ((P.tx * dx + P.tz * dz) * d[i] < 0) d[i] = -d[i]; gzC[i] = ch[i]; gzD[i] = d[i]; }
+      return;
+    }
+    if (!E.scenes || (i + frameN) & 7 || st[i] === CROSS || hl[i] || fdir[i] < 0 || g3[i] >= 0 || mate[i] >= 0 && mate[i] < i && mate[mate[i]] === i) return;
+    for (const c of E.scenes) {
+      const dx = x[i] - c.x, dz = z[i] - c.z, dd = hypot(dx, dz); if (dd > c.ring[1] + 15 || abs(y[i] - c.y) > 6) continue;
+      if (dd < c.flee) {
+        if (c.kind !== 'blast' && E.sees && !E.sees({ x: x[i], y: y[i], z: z[i] }, c)) continue;
+        at(ch[i], s[i], sg[i]); const back = (P.tx * dx + P.tz * dz) * d[i] < 0;
+        group(i, j => { gz[j] = 1; gzT[j] = 0; gzS[j] = c; if (st[j] === STOP || st[j] === WAIT) { st[j] = WALK; gait[j] = 1; nx[j] = null; } if (back) d[j] = -d[j]; gzC[j] = ch[j]; gzD[j] = d[j]; rest[j] = hold[j] = 0; });
+        return;
+      }
+      if (gzN[i] === c.n || st[i] !== WALK) continue;
+      gzN[i] = c.n; const role = roleOf(c.kind, roll(seed[i], c.n)); if (role === 'pass' || (c.far = c.far || 0) >= (c.ring[1] > 15 ? 40 : 6) || E.sees && !E.sees({ x: x[i], y: y[i], z: z[i] }, c)) continue;
+      const t = 12 + roll(seed[i], c.n + 7) * 40;
+      group(i, j => { if (st[j] !== WALK) return; c.far++; gz[j] = 2; gzN[j] = c.n; gzS[j] = c; st[j] = STOP; tm[j] = t; latT[j] = lat[j]; gait[j] = role === 'film' && !E.umb && (j === i || seed[j] & 1) ? -4 : 0; });
+      return;
+    }
+  }
   // the player's car on or beside the pavement: people within reach jump aside and stop (estimated reach 7 m ahead of the car)
   function carScare(i, E, dt) {
     const car = E.car; if (!car || st[i] === CROSS) return;
@@ -1069,6 +1099,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         if (fall.t >= 3) falls.delete(i);
         continue;
       }
+      if (E.scenes || gz[i]) gaze(i, E, dt);
       // Update every other frame past 50 m and every fourth past 110 m.
       // On the intervening frames use the last velocity.
       const lod = dist2 > 50 * 50 && st[i] === WALK && !hl[i] && fade[i] >= 1 && mate[i] < 0 && g3[i] < 0, lk = lod ? dist2 > 110 * 110 ? 4 : 2 : 1; far[i] = lod ? lk : 0;
@@ -1166,6 +1197,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         sg[i] = at(ch[i], s[i], sg[i]);
         lat[i] += max(-.5 * dl, min(.5 * dl, latT[i] - lat[i]));
         moveOnPath(i, dl, 2);
+        if (gz[i] === 2) { const c = gzS[i]; yaw[i] += turnDelta(atan2(c.x - x[i], c.z - z[i]) - yaw[i]) * min(1, dl * 3); }
         if (hl[i]) {
           // hailing: turn to the road, arm up for about 2.5 s every 7 s (the wave clip, -3), else stand watching the traffic
           const kb = kerb(ch[i], E), ry = atan2(-P.tz * kb, P.tx * kb);
@@ -1177,7 +1209,8 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       // head: companions glance at each other, people glance at a player within 5 m ahead (like the near citizens), else ahead
       let ht = 0;
       if ((hdT[i] -= dl) <= 0) { hdT[i] = 3 + rand() * 7; hdA[i] = m >= 0 && mate[m] === i ? (rand() < .6 ? 1.2 : 0) : rand() < .25 ? 1 : 0; }
-      if (scT[i] > 0 && E.car) {
+      if (gz[i] === 2) hdA[i] = 0;
+      else if (scT[i] > 0 && E.car) {
         // jumped aside: the eyes stay on the car until it is well past
         scT[i] -= dl;
         const r = atan2(E.car.x - x[i], E.car.z - z[i]) - yaw[i]; ht = max(-1, min(1, atan2(sin(r), cos(r))));
@@ -1415,6 +1448,12 @@ export function createAmbientCrowd(o) {
     let ux = X + cy * cl + sy * cf - H[0], uz = Z - sy * cl + cy * cf - H[2]; const hl = hypot(ux, uz), lim = .77 * .42; if (hl > lim) { ux *= lim / hl; uz *= lim / hl; }
     putCanopy(H[0], H[1], H[2], ux, sqrt(.5929 - ux * ux - uz * uz) / .77, uz, cy, sy, sd);
   }
+  // The phone of somebody filming: held sideways between both hands, the screen towards them. H is the right hand.
+  function filmPhone(H, YW) {
+    const c = cos(YW), s = sin(YW), e = pm.elements;
+    e[0] = 0; e[1] = 1; e[2] = 0; e[4] = c; e[5] = 0; e[6] = -s; e[8] = -s; e[9] = 0; e[10] = -c; e[12] = H[0] + c * .08; e[13] = H[1] + .02; e[14] = H[2] - s * .08; e[3] = e[7] = e[11] = 0; e[15] = 1;
+    W.thing('phone', pm);
+  }
   const HOW = { plain: false, waiting: false, held: false, tipsy: false, turn: 0, seen: true, fall: 0 };
   function drawPeople(dt, E, camera) {
     const { x, y, z, yaw, ph, gait, fade, ch, hd, seed, mate, st, tp } = sim, T = sim.tail, tk = T.clk;
@@ -1430,6 +1469,7 @@ export function createAmbientCrowd(o) {
       sp.center.set(x[i], y[i] + .9, z[i]); const f = sim.falls.size && sim.falls.get(i);
       HOW.waiting = st[i] === 2; HOW.held = held && gait[i] !== -3; HOW.tipsy = !!tp[i]; HOW.turn = abs(hd[i]) > .01 ? hd[i] : 0; HOW.seen = fr.intersectsSphere(sp); HOW.fall = f ? f.angle : 0; if (HOW.plain && !HOW.seen) continue;
       const H = W.add(L, x[i], y[i], z[i], yaw[i], ph[i], gait[i], sty[i], fade[i] * solid, HOW);
+      if (gait[i] === -4) { if (H && fade[i] > .5) filmPhone(H, yaw[i]); continue; }
       if (H && HOW.seen) { const sh = pair && !fol && sim.shareUmb(i); canopy(H, x[i], z[i], yaw[i], sd, sh, sh ? (sin(yaw[i]) * (z[m2] - z[i]) - cos(yaw[i]) * (x[m2] - x[i]) > 0 ? -1 : 1) : -1); }
     }
     HOW.waiting = HOW.tipsy = false; HOW.turn = HOW.fall = 0;
@@ -1507,7 +1547,7 @@ export function createAmbientCrowd(o) {
       // 팔다리가 몸 옆을 지날 때만 바꿔 튀지 않게 (walk-style.js switchOk)
       if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) { styP[i] = sty[i]; styB[i] = fresh ? 0 : 1; sty[i] = styN[i]; }
       if (styB[i] > 0) styB[i] = max(0, styB[i] - dt * 2.5); // 0.4초 섞기
-      M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i], styP[i], styB[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
+      M.an.array[k * 3 + 1] = (gait[i] === -4 ? -1 : gait[i]) + (gait[i] >= 0 ? .38 * styPose(0, sty[i], styP[i], styB[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
       M.am.array[k] = f * (E.show ?? 1);
       if (M.la && L.lk) { const la = M.la.array, lk = L.lk, q3 = k * 3; la[q3] = lk[0]; la[q3 + 1] = lk[1]; la[q3 + 2] = lk[2]; } // (set() of a 3 item array costs more)
       // umbrella in the hand: to the side and forward, over the couple when shared

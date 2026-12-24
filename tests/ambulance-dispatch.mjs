@@ -9,6 +9,7 @@ import { stopsNear, routesTo, createDispatch } from '../public/traffic-ext/dispa
 import { clear, findPath } from '../public/traffic-ext/emergency-crew.js';
 import { cutRear, createStretcher, BED, FLOOR, LEAF } from '../public/traffic-ext/ambulance-kit.js';
 import { createService } from '../public/traffic-ext/ambulance.js';
+import { witness } from '../public/life/witness.js';
 import { createCasualties } from '../public/life/casualties.js';
 
 // ---- 길: 동쪽으로 뻗은 두 토막과 곁길 하나 ----
@@ -86,8 +87,8 @@ async function visit({ who, at, blocked = () => false, stop }) {
   const S = createService({ THREE, scene, st: { pos: { x: 0, y: 0, z: 0 } }, dispatch, toast: x => toasts.push(x), agents: [ag], coll: { push }, surf: () => 0, veil: (a, on) => hidden.push(on) });
   C.on(ev => log.push(ev));
   const e = C.collapse({ who, key: who === 'player' ? 'player' : 'x1', pos: at }); let t = 0, top = 0, draws = 0;
-  const go = async (sec, until) => { for (let i = 0; i < sec * 30 && !until?.(); i++) { t += 1 / 30; C.step(1 / 30); S.frame(1 / 30, t, () => {}); { let n = 0; scene.traverseVisible(o => { if (o.isMesh) n++; }); draws = Math.max(draws, n); } if (e.bed) top = Math.max(top, e.bed.y); if (i % 15 === 0) await new Promise(r => setImmediate(r)); } };
-  await go(3); assert.equal(call?.kind, 'ambulance'); assert.equal(e.state, 'claimed');
+  const go = async (sec, until) => { for (let i = 0; i < sec * 30 && !until?.(); i++) { t += 1 / 30; C.step(1 / 30); witness.step(1 / 30); S.frame(1 / 30, t, () => {}); { let n = 0; scene.traverseVisible(o => { if (o.isMesh) n++; }); draws = Math.max(draws, n); } if (e.bed) top = Math.max(top, e.bed.y); if (i % 15 === 0) await new Promise(r => setImmediate(r)); } };
+  witness.calls.clear(); await go(3); assert.equal(call, null, '아직 아무도 신고하지 않았다'); await go(20, () => call); assert.equal(call?.kind, 'ambulance'); assert.equal(e.state, 'claimed');
   run.state = 'there'; call.onStop(run); await go(1); if (stop) { await go(stop); run.state = 'end'; call.onEnd(run, 'gone'); await go(2); } else await go(140, () => over);
   const left = scene.children.length; S.dispose?.();
   return { C, e, log, toasts, acts, over, t, top, hidden, left, draws };

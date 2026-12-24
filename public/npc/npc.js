@@ -21,6 +21,8 @@ import { hypot as hy } from '../lib/hyp.js';
 import { drawKinds, lightBodies, pullInstances } from './kind-draw.js';
 import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
 import { casualties as CA, harmOf } from '../life/casualties.js';
+import { witness } from '../life/witness.js';
+import { createOnlookers } from '../life/onlookers.js';
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
 const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } = T3;
 import {
@@ -101,6 +103,7 @@ function Citizen() {
   this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
   this.fadeTime = undefined; this.fadeMode = undefined; this.fadePhase = undefined; this.idlePhase = undefined; this.fadeWeight = undefined;
   this._sj = undefined; this._rb = undefined; this.ab = undefined; this._rd = undefined; this._pk = undefined; this._sdT = undefined;
+  this.sc = undefined; this.scOld = undefined; this.scT = undefined; this.scLook = undefined; this.scPen = undefined; this._scv = undefined; // life/onlookers.js
   this._paceX = undefined; this._paceZ = undefined; this.restSeed = undefined; this.lastCue = undefined; this.cueEnd = undefined;
   this._g = undefined; this.weight = undefined; this.target = undefined; this.regime = undefined; this.clusterId = undefined;
   this.placeLabel = undefined; this._escort = undefined; this.hl = undefined; this._gk = undefined; this._at = undefined; this._nk = undefined;
@@ -2097,6 +2100,9 @@ export function createNpcManager(
     }
     for (const a of fallen) if (!active.includes(a) && !crowd.includes(a)) { fallen.delete(a); CA.drop(a.npc.uuid); }
   }
+  // 불, 폭발, 쓰러진 사람을 본 시민 (life/onlookers.js): 달아나기, 구경, 촬영, 신고
+  const onlook = createOnlookers({ witness, open: (x, z) => rfA(x, z) <= -1e8, player: () => st?.pos, leaveTrip: a => navDone(a),
+    turnBack: a => { const v = a.vi - a.d; if (a.ch?.sky || a._np || v < 0 || v >= a.pts.length >> 1) return false; a.vi = v; a.d = -a.d; a._tv = -1; return true; } });
   // 0: 평소, 1: 쓰러짐/날아감(이동 생략), 2: 피하는 중
   function carReact(a, dt) {
     if (a.kdT > 0) {
@@ -2321,7 +2327,8 @@ export function createNpcManager(
     const cj = globalThis.__game?.cj; ambE.avoid = !air && cj?.avoid ? cj.avoid : null;
     ambE.car = PC.on && !air ? PC : null;
     ambE.passing = !air && driving(); // 차로 지나가는 동안에는 가까운 사람을 줄이지 않는다
-    ambE.pedestrianHit = pedestrianHit;
+    ambE.pedestrianHit = pedestrianHit; ambE.sees = onlook.sees;
+    ambE.scenes = !air && witness.scenes.size ? [...witness.scenes.values()] : null; // 불, 폭발, 쓰러진 사람 (life/witness.js)
     ambE.low = low && !inNorth; // phones: a small far crowd in three body types (ambient-crowd AMB.lowN)
     amb.frame(dt, ambE, camera);
     ambE.netsChanged = false;
@@ -2785,7 +2792,7 @@ export function createNpcManager(
       propGh.push(p);
     }
     flow.frame(all, dt, shopper, px-pvX, pz-pvZ, ambGh, propGh);
-    carFrame(); casualtyFrame(); hitCd -= dt;
+    carFrame(); casualtyFrame(); onlook.frame(simT, all); hitCd -= dt;
     for (const s of slots.values()) { s.n = s.c.k = 0; s.b.center.set(px, py + 2, pz); }
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];
@@ -2825,7 +2832,7 @@ export function createNpcManager(
       if (rw) { tx = px - 1.3; tz = pz - 1.3; }
       // 일행이 1초 넘게 서 있으면(가게 앞, 약속 장소) 뒤를 따르던 동료는 비스듬히 앞으로 나와 1.05 m 거리에서 마주 본다(F-formation, Kendon 1990).
       // 아이는 보호자 곁에 그대로 둔다. 건널목 대기 줄에서는 나란히 선다
-      const grp = g && !g.ab && a.cmp && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
+      const grp = g && !g.ab && a.cmp && !g.sc && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
       // 손잡고 걷기 (추정): 8살 이하 아이(9~11살은 길을 건너는 동안만, 어린이 교통안전 교육의 손잡고 건너기)는 우산, 유모차가 없으면 보호자 왼쪽(빈손 쪽)에 붙어 손을 잡는다
       // 연인은 같은 손잡기를 쓴다 (walk-style.js coupleHold, 추정). 아이가 이미 그 손을 잡고 있으면 양보
       const cpl = !!(g && !g.ab && a.cmp && a.npc && g.npc && !isKid(a.npc) && !(g.hihK && g.hihK !== a && g.hihT > simT - .3) && coupleHold(a.hs0, g.hs0, a.npc.age, g.npc.age, a.npc.sex === T.ch.sx[0], g.npc.sex === T.ch.sx[0], g.activity, simT));
@@ -3094,6 +3101,7 @@ export function createNpcManager(
           a.txS = simT; a.wt = 5.5 + (a.hs0 % 4); a.ph = 1;
         }
       }
+      if (a.sc) onlook.step(a);
       if (a.wv > 0) a.wv -= dt;
       const ps = !rw && (glance || linger || a.plazaLook || nc || spc || tk || hl || gr || a.wt > 0 || a.wv > 0 || (g && (g.talkT > 0 || g.grT > 0 || g.wt > 0)));
       let mv = false, lx = 0, lz = 0, lk = 0;
@@ -3137,9 +3145,11 @@ export function createNpcManager(
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
           let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(max(g.spd * 1.15, isKid(a.npc) && rem > 2.5 ? (a.kdash > simT ? 2.8 : 2) : 0), rem * 1.1)) :
             a._np?.speed || streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
-          if (!g && a._kidT > simT - .5) { const lg = a._kidLag; speed = min(speed, (a._kidSpd || speed) * 1.05) * (lg > 1.2 ? max(.4, 1 - (lg - 1.2) * .25) : 1); if (lg > 6 && !a.xg) a.wt = max(a.wt || 0, .5); }
+          // 달아나는 사람과 그 일행 (life/onlookers.js)
+          const fv = g ? g.sc?.v : a.sc?.v; if (fv > 0 && !rw) speed = g ? max(speed, min(fv * 1.1, rem * 2)) : a._scv = min(fv, max(speed, a._scv || 0) + 5 * dt); else if (a._scv) a._scv = 0;
+          if (!g && a._kidT > simT - .5 && !(fv > 0)) { const lg = a._kidLag; speed = min(speed, (a._kidSpd || speed) * 1.05) * (lg > 1.2 ? max(.4, 1 - (lg - 1.2) * .25) : 1); if (lg > 6 && !a.xg) a.wt = max(a.wt || 0, .5); }
           // Beside their company they fall in with its pace. Catching up at full speed they would stop and start again every other frame.
-          if (g && !rw && rem < 1.2 && !(a.kdash > simT)) speed = min(speed, g.gaitMode > 0 ? max(.1, (g.gaitSpeed || 0) + (rem - .42) * 2.5) : .35 + rem);
+          if (g && !rw && rem < 1.2 && !(a.kdash > simT) && !(fv > 0)) speed = min(speed, g.gaitMode > 0 ? max(.1, (g.gaitSpeed || 0) + (rem - .42) * 2.5) : .35 + rem);
           const sideBySide = clearWalk && canPass && dp < 3.6 && (a.rainBit === FRIEND_STREET || a.rainBit === MEET_STREET && a.afterMeet) &&
             (a.gm === a.bondUntil && a.gm > simT || a.strollUntil > simT || pair.actor === a) &&
             (a.bondRead || a.bondUntil > simT) && saved[a.npc.uuid]?.bond?.revision === a.bondRevision;
@@ -3200,6 +3210,7 @@ export function createNpcManager(
       else if (linger) { lx = a.bondRead ? tx - a.x : px - a.x; lz = a.bondRead ? tz - a.z : pz - a.z; lk = 4; }
       else if (arriving || glance) faceGuest(a,playerPos,simT,dt,isR || wxm === 'snow',tk || glance);
       else if (hl || tk || a.plazaLook) { lx = px - a.x; lz = pz - a.z; lk = a.plazaLook ? 3 : 5; }
+      else if (g?.sc?.still) { lx = g.sc.s.x - a.x; lz = g.sc.s.z - a.z; lk = 3; } // 일행도 같은 곳을 본다
       else if (a.restYaw != null && a.wt > 0 && !a.xg) { lx = sin(a.restYaw); lz = cos(a.restYaw); lk = 3; }
       else if (g && a.kdash > simT && !mv) { lx = g.x - a.x; lz = g.z - a.z; lk = 4; } // 앞질러 와서는 돌아서 보호자를 본다
       if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; a.smk = 0; }
@@ -3317,6 +3328,7 @@ export function createNpcManager(
       a.tps = !a.stall && !a.sit && !a.strl && (n?.age ?? 30) >= 20 && (n?.age ?? 30) <= 65 && (Math.imul(a.hs0, 0x27d4eb2d) >>> 0) % 1000 < (ambE.tipsy || 0) * 1000;
       a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' && !!a.carry || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
         { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip), wait: !!(a.xg && a.wt > 0) });
+      if (a.sc?.still) { a.wsN = a.sc.act === 'call' ? STY.call : a.sc.act === 'film' ? STY.screen : STY.plain; if (a.sbg > 3 && a.wsN !== STY.plain) a.sbg = 0; } // 신고 전화, 촬영 (전화 들 손이 비게 컵은 치운다, people/habits.js가 찍는 자세로 든다)
     }
 
     function writeAppearance(a, slot, k, phase, mv, gr, nc, hl, tk, g) {
@@ -3457,6 +3469,7 @@ export function createNpcManager(
       // 경적 (추정): 25 m 안에서 차가 빵 울리면 .25~.6초 뒤 그쪽을 1초 남짓 돌아본다. 화면을 보던 사람은 절반만, 앉은 사람은 고개만
       const hnk = globalThis.__koopHonk, hkA = hnk && (performance.now() - hnk.t) / 1000 - .25 - (a.hs0 % 5) * .08;
       if (hkA > 0 && hkA < 1.3 && (hnk.x - a.x) ** 2 + (hnk.z - a.z) ** 2 < 625 && !(a.wsPh && a.hs0 & 8)) { const r = atan2(hnk.x - a.x, hnk.z - a.z) - a.yaw; ht = cl(atan2(sin(r), cos(r)), -1.05, 1.05); }
+      { const c = a.sc || g?.sc; if (c && !c.v) { const r = atan2(c.s.x - a.x, c.s.z - a.z) - a.yaw, rr = atan2(sin(r), cos(r)); if (abs(rr) < 2.2) ht = cl(rr, -1.05, 1.05); } } // 사고 쪽을 본다
       a.hdY = (a.hdY || 0) + (ht - (a.hdY || 0)) * min(1, dt * 3.5);
       if (a.snack) a.hdY = cl(a.hdY,-.25,.25);
       if (a._av) a.eyeYaw = ht - a.hdY;
