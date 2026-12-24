@@ -13,6 +13,7 @@
 //   Shop backs (shop-ac.js): a depth of 343.7 mm is a galvanised sheet duct with flanged joints 0.9 m apart.
 //   Covered market streets (market-arcade-look.js): a sheet 12.7 or 13.7 mm thick is a milky roof panel on steel ribs, the thicker one
 //   the crown with the lamp tubes under it. Daylight comes through it.
+//   Church fronts (props/church-blocks.js): a depth of 231.3 mm is a brick or stone face.
 //   Service drops (drop-fittings.js): a depth of 27.3 mm is a coil of spare telephone cable tied up on the wall.
 //   After dark some of the barred windows are lit: four to six tenths of the share of the front windows of the same hour (wet rooms are used for
 //   minutes, kitchens longer; the shares are 추정). The light of the room stands behind the obscured glass, the bars stay dark.
@@ -216,7 +217,7 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     sh.fragmentShader = HEAD + MASONRY + SIDE + GARDEN + PLINTH + STAIR + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 { vec2 bw = vec2(abs(vBxN.x) > .5 ? vBxP.z : vBxP.x, vBxP.y + vBxS.y * .5);
   vec3 pier = masonry(diffuseColor.rgb, bw, vBxS.z > .2 && vBxS.z < .202 ? 1.91 : 99.);
-  if (abs(vBxS.x - .31) < .003 && abs(vBxS.z - .31) < .003) diffuseColor.rgb = pier;
+  if (abs(vBxS.x - .31) < .003 && abs(vBxS.z - .31) < .003 || abs(vBxS.z - .2313) < .0002) diffuseColor.rgb = pier;
   float wall = min(abs(vBxS.z - .1317), abs(vBxS.z - .0417)), step1 = max(fwidth(bw.x), fwidth(bw.y));
   if (wall < .0002) diffuseColor.rgb = sideWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
   if (vBxS.z > .2001 && vBxS.z < .2099 && abs(vBxS.y - 2.1) < .001) diffuseColor.rgb = gardenWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
