@@ -2165,6 +2165,8 @@ export function createNpcManager(
     if (kick) {
       throwDown(a, kick.vx, kick.vz, kick.vy, kick.spin); injure(a, harmOf(kick.harm, ageOf(a)));
       const e = street.post('hit', PC.x, PC.z, { y: PC.y }); if (e) { e.who = a; e.player = true; e.x = a.x; e.z = a.z; } deed(a.npc?.uuid, 'x');
+      // 걷지 못할 만큼 다친 사람은 구급차가 맡는다. 제 발로 일어나는 사람만 나중에 찾아와 따진다 (street/encounters.js)
+      if (a.npc && !a.isCrowd && !a.fell) dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'hit', u: a.npc.uuid } }));
       return 1;
     }
     if (v > 5 && sg > 0 && al > PC.hl && al < PC.hl + v * 1.3 && abs(sd - .5 * PC.bend * al * al) < PC.hw + .8 && !a.ch?.sky) PC.aim = simT;

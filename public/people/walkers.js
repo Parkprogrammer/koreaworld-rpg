@@ -32,15 +32,26 @@ const linear = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => { v /= 255; 
 const BASE = linear(hex(PLAIN)), DENIM_BASE = linear(hex('#46597a')), bluish = ([r, g, b]) => b >= r * .97 && b >= g * .95 && Math.max(r, g, b) < .5;
 const mixed = n => { n = Math.imul(n ^ n >>> 16, 0x45d9f3b); return (n ^ n >>> 13) >>> 0; };
 
+// In winter a citizen's profile says whether the outer layer is a padded jacket or a wool coat, and takes its colour from the
+// palette of that kind (avatar/look.js: PUFF, COAT). The shape used to be drawn from the whole cast, so a quilted shape came out in
+// camel or brown and a wool coat in ivory or light grey down colours. Now the shape is one of the same kind where the cast has one.
+// Other tops (work jackets, a top of one's own) and the other seasons are picked as before.
+export const outerKind = name => (/^(puffer|fleece)/.test(name) ? 'puffer' : /^coat/.test(name) ? 'coat' : '');
+export function memberFor(pool, seed, outer) {
+  const m = pool[mixed(seed) % pool.length], kind = outerKind(m.look.dye.top); if (!outer || !kind || kind === outer) return m;
+  const same = (pool.kinds ||= {})[outer] ||= pool.filter(o => outerKind(o.look.dye.top) === outer); return same.length ? same[mixed(seed) % same.length] : m;
+}
+
 export function castLooks(archs, share = 1, when = { season: 'm' }, dress) {
   const out = [];
   for (const { id } of archs) {
-    const [many, from, to] = CAST[id] || [4, 25, 60], n = Math.max(2, Math.round(many * share));
-    for (let k = 0; k < n; k++) {
-      const age = Math.round(from + (to - from) * (k + .5) / n), job = id.split('-')[1]; let uuid, raw, look, again = 0;
+    const [many, from, to] = CAST[id] || [4, 25, 60], n = Math.max(2, Math.round(many * share)), coats = new Set(), first = out.length, kinds = [];          // kinds: the outer layer each member came out in, before a place dresses them its own way
+    for (let k = 0, redo = false; k < n; k++) {
+      const age = Math.round(from + (to - from) * (k + .5) / n), job = id.split('-')[1], wool = coats.has(k); let uuid, raw, look, again = 0;
       do { // a painted jacket cannot be dyed, and lent to many the same one would be seen everywhere
-        uuid = `walker-${id}-${k}${again ? '-' + again : ''}`; raw = structuredClone(citizenAvatar({ uuid, age }, id)); raw.colors.top = PLAIN; raw.colors.bottom = PLAIN; look = lookFrom(raw, { id: uuid, age, ...when, job });
-      } while (look.wear.some(w => keepsColour(w.name)) && ++again < 9);
+        uuid = `walker-${id}-${k}${again ? '-' + again : ''}`; raw = structuredClone(citizenAvatar({ uuid, age }, id)); raw.colors.top = PLAIN; raw.colors.bottom = PLAIN; if (wool) { raw.outer = 'coat'; if (raw.trim === 'puffer') delete raw.trim; } look = lookFrom(raw, { id: uuid, age, ...when, job });
+      } while ((look.wear.some(w => keepsColour(w.name)) || wool && !/^coat/.test(look.wear.at(-1).name)) && ++again < (wool ? 30 : 9));
+      kinds[k] = outerKind(look.wear.at(-1).name);
       let low = look.wear.find(w => w.name !== 'leggings'); // legs come first
       if (k % 5 < 3 && low.name === 'chinos' && !/worker|office/.test(id)) { raw.colors.bottom = '#46597a'; look = lookFrom(raw, { id: uuid, age, ...when, job }); low = look.wear.find(w => w.name !== 'leggings'); }
       // Select the same face, hair and body before applying any local
@@ -54,6 +65,11 @@ export function castLooks(archs, share = 1, when = { season: 'm' }, dress) {
       const denim = DENIMS.test(low.name), blue = denim || raw.colors.bottom !== PLAIN; low.tint = inColour(low.name, blue ? '#46597a' : PLAIN); top.tint = inColour(top.name, PLAIN);
       look.dye = { top: top.name, bottom: low.name, shoes: own(look.shoes.name) };
       out.push({ arch: id, k, look, female: look.sex === 'f', age, denim, blue, leather: /derby|boots|pumps|flats|loafers/.test(look.shoes.name) });
+      // The young are cast in padded jackets only, yet about one in four of them has the colours of a wool coat (avatar/look.js
+      // PUFF_P), and memberFor found no coat to give them: 9 walkers in 100 were a quilted shape in camel or brown. Where a
+      // winter cast came out without a coat, a fifth of it (an estimate, 추정), spread over the ages, is cast again in one.
+      if (k === n - 1 && !redo && when.season === 'w' && id !== 'kr-worker') { const padded = kinds.flatMap((x, i) => (x === 'puffer' ? [i] : []));
+        if (padded.length && !kinds.includes('coat')) { const want = Math.max(1, Math.round(n * .2)); for (let j = 0; j < want; j++) coats.add(padded[Math.floor((j + .5) * padded.length / want)]); out.length = first; k = -1; redo = true; } }
     }
   }
   return out.sort((a, b) => a.k - b.k); // one of every kind first, so the street is mixed while the rest is being made
@@ -82,7 +98,7 @@ export async function createWalkers({ archs, look: colours, dress }) {
 
   // ---- one walker
   function person(archIndex, seed, archId) {
-    const pool = byArch[archIndex], m = pool[mixed(seed) % pool.length], c = colours(archId, seed, m.look.dye.top), h = mixed(seed ^ 0x5bd1e995), low = Math.abs(c.lk?.[2] ?? 0x202020), wish = [low >> 16 & 255, low >> 8 & 255, low & 255].map(x => x / 255);
+    const pool = byArch[archIndex], first = pool[mixed(seed) % pool.length], c = colours(archId, seed, first.look.dye.top), m = memberFor(pool, seed, c.look?.outer), h = mixed(seed ^ 0x5bd1e995), low = Math.abs(c.lk?.[2] ?? 0x202020), wish = [low >> 16 & 255, low >> 8 & 255, low & 255].map(x => x / 255);
     const top = over(linear(c.c), BASE), bottom = m.blue ? over(m.denim && !bluish(wish) ? linear(hex(DENIM[h % DENIM.length])) : wish, DENIM_BASE) : over(wish, BASE), shoes = over(linear(hex((m.leather ? LEATHER : RUBBER)[(h >>> 8) % 4])), BASE);
     return { m, seed, own: timing(seed), kid: m.age < 13, dye: { top, bottom, shoes, packed: [packDye(top), packDye(bottom), packDye(shoes)] }, style: -1, walk: null, name: '', act: null, e: null, row: 0, was: 0, since: -9, slot: -1, still: '', stillFor: -9, born: -1, ready: 0, body: null, seenAt: 0, phase: 0, x: 0, y: 0, z: 0, yaw: 0, show: 1, lean: 0 };
   }
