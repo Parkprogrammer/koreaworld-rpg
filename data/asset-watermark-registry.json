@@ -73075,17 +73075,17 @@
     {
       "path": "models/heroes/arc-place.glb",
       "watermarkId": "models/heroes/arc-place.glb",
-      "sha256": "155ee9945d8ca6d56ce48669fb2a19eb4cf75392407d416edf4780b11e3a3a89",
-      "bytes": 391592,
+      "sha256": "7a2a913d862cfffbae9d7e8e7cca4ea451baf4fc3de9a4aa789867556341a6dc",
+      "bytes": 411656,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1184,
-      "matchedBits": 1095,
-      "matchRate": 0.924831,
-      "zScore": 29.2363,
-      "tris": 10320,
+      "geomBits": 1185,
+      "matchedBits": 1056,
+      "matchRate": 0.891139,
+      "zScore": 26.929,
+      "tris": 10848,
       "quantTransforms": [
         {
           "s": [
@@ -73104,17 +73104,17 @@
     {
       "path": "models/heroes/posco-tower-yeoksam.glb",
       "watermarkId": "models/heroes/posco-tower-yeoksam.glb",
-      "sha256": "9bc9ae1019d00838cba12f2376379e461bea5e48f3fee817b500e2dcef0bd30d",
-      "bytes": 368124,
+      "sha256": "221f7233738b0ec2eebae6e94029bc835ecccc2566f6116ac222209899b00eef",
+      "bytes": 368580,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1107,
-      "matchedBits": 927,
-      "matchRate": 0.837398,
-      "zScore": 22.4516,
-      "tris": 8392,
+      "geomBits": 1108,
+      "matchedBits": 928,
+      "matchRate": 0.837545,
+      "zScore": 22.4715,
+      "tris": 8404,
       "quantTransforms": [
         {
           "s": [
