@@ -111,6 +111,15 @@ for (const b of HAN_BRIDGE_PROFILES) {
         joined++;
         continue;
       }
+      // These ends run on over the riverside expressways as viaducts, so the approach roads keep the deck height.
+      const raised=({올림픽대교:[27.5,29],잠실대교:[19.5,28.5],반포대교:[,27.8],양화대교:[23.4]})[b.name]?.[dir>0 ? 0 : 1];
+      if (raised && d===b.decks[0]) {
+        assert.ok(Math.abs(deckYAt(d,sEnd)-raised)<.01 && endGap>-.35,b.name+' raised end '+[deckYAt(d,sEnd),endGap]);
+        assert.ok(Math.abs(d.D-raised)<=.055*Math.abs(dir>0 ? d.sa-d.sA : d.sB-d.sb),b.name+' climb');
+        assert.equal(AUDIT.bridges[HAN_BRIDGE_PROFILES.indexOf(b)].decks[0][dir>0 ? 'viaductA' : 'viaductB'],true);
+        joined++;
+        continue;
+      }
       if (b.name==='원효대교' && dir===-1) {
         assert.ok(endGap>6 && footGap>6);
         assert.equal(sEnd,1380);
