@@ -63,7 +63,7 @@ const seconds = {
   'korea-bus-day': 19, 'traffic-smooth': 18, 'bus-stops': 18, 'regional-emergency-livery': 17,
   'hd-zebra-clearance': 16, 'korea-rush-congestion': 16, 'traffic-natural': 16, 'korea-roadworks': 15,
   'regional-expressway-ramps': 15, 'regional-daejeon-eunhaeng': 15, 'road-continuity': 14, 'traffic-snu': 13,
-  'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'korea-night-services': 12,
+  'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'station-strength': 20, 'korea-night-services': 12,
   'korea-rush-queue-depth': 12, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12,
   'webgpu-people': 14, 'webgpu-palace': 45,
   'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 90, 'webgpu-cull': 40, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-hooks': 40, 'webgpu-lamps': 25, 'webgpu-pictures': 1, 'webgpu-memory': 15, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
@@ -406,6 +406,7 @@ const owners = [
   [/^public\/(?:app-ext\/(?:fleet(?:-contacts|-damage)?|damage-fx)|traffic-ext\/(?:vehicle-wear|impacts|moving-solids))\.js$/, ['vehicle-wear', 'vehicle-impacts', 'damage-fx']],
   [/^public\/(?:traffic-ext\/(?:wrecks|tow-kit|dispatch|emergency-crew|ambulance-kit|vehicle-wear)\.js|npc\/citizen-double\.js|models\/traffic-pack\.fmb)$/, ['crash-tow']],
   [/^public\/(?:traffic-ext\/(?:after-crash|impacts|street-contact)|carjack\/(?:carjack|street-traffic)|npc\/(?:street-events|citizen-double))\.js$/, ['after-crash']],
+  [/^(?:public\/(?:traffic-ext\/(?:dispatch|strength|pursuit|bases)\.js|data\/(?:bases\/.*|seoul-bases)\.json)|data\/bases\/strength\/.*|scripts\/lib\/base-strength\.mjs)$/, ['station-strength']],
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|ambulance(?:-kit)?)\.js|life\/casualties\.js|models\/traffic-pack\.fmb)$/, ['ambulance-dispatch']],
   // 응급헬기: 병원 목록, 언제 뜨고 어디에 내리나, 태워서 병원까지
   [/^(?:public\/(?:traffic-ext\/(?:air-(?:rules|ambulance|craft)|ambulance|emergency-crew|dispatch)\.js|craft\/heli-(?:medic|119)\.bin|data\/bases\/heli\.json)$|data\/bases\/heli\/)/, ['air-ambulance']],
