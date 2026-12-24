@@ -51,7 +51,7 @@ export const GOCHEOK_DOME_OUTLINE = GOCHEOK_DOME_FOOTPRINT.map(([lat, lon]) => [
 ]);
 
 // ── 공유 커튼월 PBR 텍스처 + 야간 오피스 발광 아틀라스 (단 2 텍스처) ──────────
-const { WATER_UV, paintGlass } = await glassPaint;
+const { WATER_UV, paintGlass, clearGlassCaps } = await glassPaint;
 export { WATER_UV };
 
 function createGlassFacadeTextures() {
@@ -573,6 +573,7 @@ export class LandmarkAssembler {
     for (const [op, ...a] of list) this[op](...a);
   }
   buildGroup(mats, name, castShadow = true) {
+    clearGlassCaps(this.b.glass);
     const group = new THREE.Group();
     group.name = name;
     for (const k of BUCKETS) {
