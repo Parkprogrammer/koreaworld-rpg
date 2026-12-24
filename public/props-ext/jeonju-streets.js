@@ -156,6 +156,7 @@ if(sK<.5){float side=exp(-(vS.y+vG.y)*.45)+exp(-(vG.z-vS.y)*.45);
         }
         const at = (i, d) => { const [x, z, ux, uz] = R[i], px = x - uz * d, pz = z + ux * d; return [px, pz]; };
         stats.at = +CH.toFixed(2);
+        for (let i = 0; i < n; i++) if (ok[i]) { let e = i; while (ok[e + 1]) e++; if (e - i < 4) ok.fill(false, i, e + 1); i = e; } // no loose bits shorter than 12 m
         for (let i = 0; i + 1 < n; i++) {
           if (!ok[i] || !ok[i + 1]) continue;
           const ya = top(...at(i, CH)) + LIFT, yb = top(...at(i + 1, CH)) + LIFT, [, , ux, uz, s] = R[i], q = (d, h) => { const [a, b] = [at(i, d), at(i + 1, d)]; return [[a[0], ya + h, a[1]], [b[0], yb + h, b[1]]]; };
