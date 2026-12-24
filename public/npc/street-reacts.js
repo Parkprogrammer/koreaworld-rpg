@@ -271,6 +271,9 @@ export function createReacts(street, env, clock = () => performance.now() / 1000
       }
       case 'help': {
         const w = e.who, role = roleOf(e); if (!w) { R.act = 'watch'; set(R, spot(a, R) ? 'go' : 'watch'); return still(); }
+        // somebody who cannot get up waits for the ambulance (life/casualties.js): the helper stays with them until the crew takes over, then makes room
+        if (w.ab || R.down > 90) { R.pose = null; set(R, 'back'); return still(); }
+        if (w.fell && (w.fell.bed || w.fell.state === 'treating')) { R.pose = null; R.act = 'watch'; R.t = 0; R.dur = 14; R.ring = e.K.ring; set(R, spot(a, R) ? 'go' : 'watch'); return still(); }
         if (w.kdT > 0) {
           const [x, z, cx, cz] = beside(a, w), r = hypot(x - a.x, z - a.z);
           // the one on the ground waits for a helper who is nearly there, and does not jump up while they are being looked after

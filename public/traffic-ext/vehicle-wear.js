@@ -76,6 +76,7 @@ export function createWear() {
     fx?.blast(r);
     globalThis.__koopSfx?.blast?.(r.x, r.z, r.boat);
     if (!r.boat) globalThis.__koopStreetEvents?.post('blast', r.x, r.z, { y: r.y, who: r }); // public/npc/street-events.js
+    if (!r.boat) globalThis.__koopCasualties?.blast(r.x, r.y, r.z);
   }
   function tick(dt) {
     if (!recs.size && !shown) return;

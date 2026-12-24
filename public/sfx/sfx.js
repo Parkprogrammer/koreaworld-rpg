@@ -4,7 +4,7 @@
 // 메뉴 설정 '효과음'(ui/menu.js fx, 기본 켜짐)을 켤 때만 불러온다. 계산은 sfx-core.js, 문맥은 경적,거리 소리와 같은 globalThis.__koopAC.
 // 표본은 sfx/manifest.json 에 적힌 것만 처음 들릴 때 받는다(초기 전송량 0). 표본이 없거나 못 받으면 그 소리는 그 자리에서 합성한다.
 // 화면마다 한 번 상태를 읽어 목표가 바뀔 때만 음량을 예약한다. 탭이 숨거나 끄면 소리를 줄이고 고리를 멈춘다.
-import { stepsBetween, engineKind, engineMix, rainLevel, rainShelter, crashLevel, groundSurface, windLevel, thunderAt, distGain, impactSound, passBy } from './sfx-core.js';
+import { stepsBetween, engineKind, engineMix, rainLevel, rainShelter, crashLevel, groundSurface, windLevel, suitMix, thunderAt, distGain, impactSound, passBy } from './sfx-core.js';
 import { createStreet } from './street.js';
 import { createWorldSounds } from './world-sounds.js';
 import { createReacts } from './street-reacts.js';
@@ -31,7 +31,10 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
   // 표본 목록: { name: ["file.mp3", ...] }. 없으면 빈 목록(모두 합성)
   const list = () => (manifest ||= fetchFn ? fetchFn(new URL('sfx/manifest.json', base).href).then(r => (r.ok ? r.json() : {})).catch(() => ({})) : Promise.resolve({}));
   // 이름의 표본 하나(여럿이면 차례로)를 고른다. 아직 없으면 받기 시작하고 null(이번에는 합성)
+  // 슈트의 고리는 다른 소리와 같은 표본을 따로 돌린다 (표본은 한 번만 받아 푼다)
+  const SAME = { suit_air: 'wind', suit_jet: 'jet_roar', suit_skim: 'boat_wash' };
   function sample(name, pick = 0) {
+    name = SAME[name] || name;
     const got = bufs.get(name);
     if (got) return got.length ? got[pick % got.length] : null;
     if (!loading.has(name)) loading.set(name, list().then(m => Promise.all((m[name] || []).map(f => fetchFn(new URL('sfx/' + f, base).href).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))))))
@@ -219,9 +222,18 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     const shelter = rainShelter({ indoor, roofed: !!roofed, driving, flying: flying || mode === 'fly' });
     const rain = rainLevel(W?.mode, W?.liveData?.precipMm) * shelter;
     if (rain > 0) ramp(loop('rain', synthRain).g.gain, rain * .5, .8); else quiet('rain');
-    // 바람: 실제(또는 평년) 풍속. 슈트 비행은 flight-fx 가 바람 소리를 낸다
+    // 바람: 실제(또는 평년) 풍속. 슈트 비행의 바람은 아래 suitMix
     const chute = !!fleet?.paraOpen, wind = chute ? Math.max(.5, windLevel(W?.liveData?.windSpeedMs, W?.mode)) : mode === 'fly' || flying ? 0 : windLevel(W?.liveData?.windSpeedMs, W?.mode) * (indoor ? .15 : driving ? .35 : 1); // 낙하산이 펴진 동안은 바람이 크게
     if (wind > 0) ramp(loop('wind', synthRain).g.gain, wind * .3, 1.2); else quiet('wind');
+    // 슈트 비행: 바람, 분사, 물 스침
+    const F = mode === 'fly' && st.flight;
+    if (F) {
+      if (lastMode !== 'fly') for (const n of ['crash_small', 'crash_big', 'splash', 'step_land']) sample(n);
+      const v = st.flyVel, m = suitMix({ speed: Math.hypot(v.x, v.y, v.z), thrust: F.thrust, near: Math.max(g.flightFx?.feel?.near || 0, F.gust.length() / 7), skim: F.skim == null ? 0 : 1 - (F.h - 1) / 6 });
+      const air = loop('suit_air', synthRain), jet = loop('suit_jet', synthRain);
+      ramp(air.g.gain, m.air, .12); setRate(air, m.airRate); ramp(jet.g.gain, m.jet, .12); setRate(jet, m.jetRate);
+      if (m.skim > 0) ramp(loop('suit_skim', synthRain).g.gain, m.skim, .12); else quiet('suit_skim');
+    } else { quiet('suit_air'); quiet('suit_jet'); quiet('suit_skim'); }
     // 천둥: 번개 빛(weather.flash)이 켜지는 순간부터 거리만큼 늦게
     const fl = W?.flash || 0;
     if (fl > 0 && !lastFlash) { const th = thunderAt(); shot('thunder', th.gain * (indoor ? .5 : 1), (o, t) => synthCrash(o, t, true), th.far ? .85 : 1, th.delay); }
@@ -285,7 +297,8 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     // 차
     if (driving) {
       const spec = fleet.currentSpec, kind = engineKind(spec), v = car.speed || 0, acc = dt ? (Math.abs(v) - Math.abs(lastSpeed)) / dt : 0;
-      const mix = engineMix(kind, v, spec?.maxSpeed, car.wrecked ? 0 : Math.max(0, Math.min(1, acc / 4 + (car.boosting ? .6 : 0))));
+      const E = fleet.motion; // 손으로 몰 때의 실제 페달, 회전수, 미끄러짐(app-ext/fleet-drive.js)
+      const mix = engineMix(kind, v, spec?.maxSpeed, car.wrecked ? 0 : E ? Math.min(1, Math.max(0, E.thr) * (E.shift > 0 ? .3 : 1) + (car.boosting ? .3 : 0)) : Math.max(0, Math.min(1, acc / 4 + (car.boosting ? .6 : 0))), E?.rpm);
       if (mix.gain > 0 && !car.wrecked) {
         const name = kind === 'moto' ? 'engine_moto' : kind === 'diesel' ? 'engine_diesel' : 'engine_car', L = loop(name, synthEngine(kind === 'moto' ? 70 : kind === 'diesel' ? 32 : 45));
         for (const k of ['engine_car', 'engine_moto', 'engine_diesel']) if (k !== name) quiet(k);
@@ -293,8 +306,12 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       } else for (const k of ['engine_car', 'engine_moto', 'engine_diesel']) quiet(k);
       if (mix.avas > 0) { const L = loop('ev_avas', synthAvas); ramp(L.g.gain, mix.avas * .16, .15); setRate(L, mix.rate); } else quiet('ev_avas');
       ramp(loop('road', synthRain).g.gain, mix.road * .18, .3);
-      const slide = Math.abs(car.drift || 0), skid = Math.abs(v) > 6 && slide > .12 ? Math.min(1, (slide - .12) * 3) : 0;
-      if (skid > 0) ramp(loop('skid', synthSkid).g.gain, skid * .3, .06); else quiet('skid');
+      // 타이어: 마른 포장에서는 끼익, 젖은 길에서는 작게, 눈과 흙에서는 울지 않고 바닥 긁는 소리만 커진다
+      const slide = Math.max(Math.abs(car.slip ?? car.drift ?? 0), 0), wet = Math.max(W?.wet || 0, W?.wetCover || 0) > .3, loose = (W?.snowCover || 0) > .35 || (E?.ground || 0) > .5;
+      const squeal = E ? Math.max(Math.abs(v) > 4 ? E.slide * E.slide * .8 : 0, E.spin * .9, E.abs && Math.abs(v) > 5 ? .3 : 0) : Math.abs(v) > 6 && slide > .12 ? Math.min(1, (slide - .12) * 3) : 0;
+      const skid = loose ? 0 : squeal * (wet ? .3 : 1);
+      if (skid > .03) { const L = loop('skid', synthSkid); ramp(L.g.gain, skid * .3, .06); setRate(L, .82 + Math.min(.3, Math.abs(v) / 90)); } else quiet('skid');
+      if (loose) ramp(loop('road', synthRain).g.gain, Math.min(.4, mix.road * .3 + squeal * .2), .12);
       lastSpeed = v;
     } else {
       // 버스를 타고 있으면 실내에서 듣는 디젤 엔진과 바닥 소음
@@ -312,7 +329,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
         const m = a.motion; if (!m || !a.active) continue;
         const d = Math.hypot(m[4] - L.x, m[6] - L.z);
         // 사이렌: 출동 중인 구급차, 소방차(sr)와 쫓는 순찰차(pursuit). 가장 가까운 하나, 500 m 안
-        if ((a.sr || a.pursuit) && d < sb) { sb = d; siren = { d, name: a.kind === 'ambulance' ? 'siren_ambulance' : a.kind === 'firetruck' ? 'siren_fire' : 'siren_police' }; }
+        if ((a.sr && !a.quiet || a.pursuit) && d < sb) { sb = d; siren = { d, name: a.kind === 'ambulance' ? 'siren_ambulance' : a.kind === 'firetruck' ? 'siren_fire' : 'siren_police' }; }
         // 버스와 대형 트럭이 막 섰을 때 공기 브레이크. 35 m 안
         const was = lastV.get(a) || 0, v1 = Math.abs(m[1]); lastV.set(a, v1);
         if (d < 60 && v1 > .5 && passBy(a).air) sample('air_brake');
@@ -390,6 +407,13 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     shot(c.big ? 'crash_big' : 'crash_small', c.gain, (o, t) => synthCrash(o, t, c.big));
   }
 
+  // 턱을 넘거나 떨어져 스프링이 바닥을 칠 때: 둔한 쿵 소리 k 0..1
+  let lastThump = 0;
+  function thump(k) {
+    const now = performance.now(); if (!on || !(k > .05) || now - lastThump < 160) return;
+    lastThump = now; shot('door_close', Math.min(.6, .12 + k * .5), (o, t) => synthCrash(o, t, false), .55 + Math.random() * .08);
+  }
+
   function set(v) {
     on = !!v;
     if (on) {
@@ -406,6 +430,6 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       setTimeout(() => { if (on) return; for (const L of Object.values(loops)) { try { L.src?.stop(); } catch {} L.src?.disconnect(); L.g.disconnect(); } for (const k in loops) delete loops[k]; }, 600);
     }
   }
-  const api = { set, hit, impact, blast, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; }, get reacts() { return reacts; } };
+  const api = { set, hit, thump, impact, blast, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; }, get reacts() { return reacts; } };
   return api;
 }

@@ -319,7 +319,8 @@ float seed=cabH(vec2(slot,hw*9.)),tb=1e3,kind=0.,who=0.;
 float lod=1.-smoothstep(30.,60.,length(vViewPosition));
 if(lod>0.&&uCab[3]<1.5){
 float xs=clamp(.5*hw,.34,.41),zs=mix(zr,zf,.54),zb=mix(zr,zf,.14),rear=step(2.,zf-zr);
-float oL=pkd,oR=pkd*step(seed,.3),bL=pkd*rear*step(fract(seed*7.3),.18),bR=pkd*rear*step(fract(seed*13.7),.22);
+float crewed=pkd*step(slot,2047.5);
+float oL=crewed,oR=crewed*step(seed,.3),bL=crewed*rear*step(fract(seed*7.3),.18),bR=crewed*rear*step(fract(seed*13.7),.22);
 for(int i=0;i<2;i++){
 float t=abs(d.x)>abs(d.z)?((i==0?xs:-xs)-o.x)/d.x:-1.;
 if(t>0.&&t<tb){
