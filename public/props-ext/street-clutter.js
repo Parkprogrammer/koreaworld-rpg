@@ -484,6 +484,31 @@ export function porchTest(roofParts) {
   };
 }
 
+// Keep the roof footprint and space to turn at the foot of the sign clear.
+// Both the metro and regional layers return new arrays when entrances move.
+// Precompute only the nearby rectangles, without reading distant height tiles.
+export function entranceSpace(px, pz, range, seoul, regional) {
+  const near = [];
+  for (const list of [seoul, regional]) {
+    if (!list) continue;
+    for (const m of list) {
+      if (Math.abs(m.x-px) > range+24 || Math.abs(m.z-pz) > range+24) continue;
+      const scale = Math.hypot(m.mx-m.x, m.mz-m.z) / 2.6 || 1;
+      near.push({ m, c: Math.cos(m.yaw), s: Math.sin(m.yaw), half: 2*scale, end: 3.05*scale });
+    }
+  }
+  return (x, z, y, part, tipped) => {
+    const r = tipped ? fallen : Math.max(radius[part], part === PART.moto ? 1.15 : part === PART.scooter ? .85 : .48);
+    for (const { m, c, s, half, end } of near) {
+      const dx = x-m.x, dz = z-m.z;
+      if (Math.abs(dx*c-dz*s) > half+r) continue;
+      const along = dx*s+dz*c;
+      if (along >= -end-1.8-r && along <= end+r && Math.abs(y-m.y) < 3.4) return false;
+    }
+    return true;
+  };
+}
+
 export function createStreetClutter({ THREE }, scene) {
   let atDoor;
   const G = () => globalThis.__game, shops = new Map(), sets = new Map(), spots = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color();
@@ -612,6 +637,7 @@ export function createStreetClutter({ THREE }, scene) {
     }
     return false;
   };
+  let metro, local, cell, exitClear;
   function rebuild(px, pz, h) {
     const g = G(), coll = g?.streamer?.collider;
     if (!coll?.sidewalkAt) return false;
@@ -647,7 +673,7 @@ export function createStreetClutter({ THREE }, scene) {
           if (from === 2 && (y <= -1e8 || Math.abs(ay - y) > .4)) continue;
           // boards keep 1 m of pavement toward the road (they stand by the door, not on the kerb)
           if (part === PART.board && isPave(coll, wx + ux, wz + uz) == null) continue;
-          if (y == null || (from !== 2 && crowded(used, wx, wz, part))) continue;
+          if (y == null || !exitClear(wx, wz, y, part, tipped) || (from !== 2 && crowded(used, wx, wz, part))) continue;
           if (!LOOSE[part] && keep(coll).stairs(wx, wz, .4)) continue; // vehicles, and fire inlets on the glass of an exit
           if (part === PART.moto && (!fits(coll, wx, wz, y, ux, uz) || onGuide(coll, wx, wz, ux, uz))) continue;
           if (from !== 2) take(used, wx, wz, part);
@@ -711,7 +737,7 @@ export function createStreetClutter({ THREE }, scene) {
         const sw = coll.sidewalkAt(wx, wz), road = coll.kindAt(wx, wz) === 1 && coll.sidewalkAt(wx, wz, 2) <= -1e8;
         // The anchor can be sixteen metres uphill from the sign.
         const y = sw > -1e8 ? sw : g.heightAt(wx, wz);
-        if (Math.abs(y - t.y) > .4 || road || (!onWall && blocked(coll, wx, wz, .35, y))) continue;
+        if (Math.abs(y - t.y) > .4 || road || !exitClear(wx, wz, y, part, tipped) || (!onWall && blocked(coll, wx, wz, .35, y))) continue;
         if (!onWall && crowded(used, wx, wz, part)) continue;
         if (part === PART.moto && (!fits(coll, wx, wz, y, ux, uz) || onGuide(coll, wx, wz, ux, uz))) continue;
         if (!onWall) take(used, wx, wz, part);
@@ -740,6 +766,13 @@ export function createStreetClutter({ THREE }, scene) {
     const g = G(), P = g?.st?.pos;
     { const h = hourNow(), glow = g?.streetlights?.glow; uScN.value = Number.isFinite(glow) ? Math.min(1, glow) : h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0; } // light boxes go on with the street lamps
     if (!P || !g.streamer?.shopsAt) return;
+    const tile = Math.round(P.x / 50) + ',' + Math.round(P.z / 50);
+    const seoul = scene.userData.mxSeoul?.(), regional = scene.userData.mx;
+    if (tile !== cell || metro !== seoul || local !== regional) {
+      cell = tile; metro = seoul; local = regional;
+      exitClear = entranceSpace(P.x, P.z, R + 50, metro, local);
+      key = tried = '';
+    }
     const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0) + ',' + (clear?.version || 0) + ',' + homes.version; // hydrants, poles, subway exits and guide tiles arrive later
     if (k === key || globalThis.__koopRush) return;
     if (later && tried === k) return;
