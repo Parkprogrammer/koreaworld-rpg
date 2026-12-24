@@ -5,6 +5,7 @@ import { createSite, X, Z } from './site-kit.js';
 export const PLACES = [
   ['gamcheon', 129.0088, 35.0969, 1300, () => import('./gamcheon.js')],
   ['yonggungsa', 129.2230, 35.1886, 1300, () => import('./yonggungsa.js')],
+  ['blueline', 129.1830, 35.1585, 1700, () => import('./blueline.js')],
 ];
 export function createBusanPlaces(scene) {
   const live = new Map(); let dead = false;

@@ -153,10 +153,10 @@ export function nightNow(g) {
 }
 
 // One place: built when the player comes within `show` metres and its ground is there, given back after leaving.
-//   site = { id, x, z, show, near, probes: [[x, z], ...], build(K, ctx) }, ctx = { ground, streamer, THREE }
+//   site = { id, x, z, show, near, probes: [[x, z], ...], build(K, ctx) }, ctx = { ground, streamer, THREE }. after(mesh, THREE, material, K) may add moving parts as children
 export function createSite(scene, site) {
   const G = () => globalThis.__game; let mesh = null, listed = [], sums = null, dead = false, away = 0, wait = 0, tries = 0;
-  const drop = () => { if (!mesh) return; mesh.removeFromParent(); mesh.geometry.dispose(); mesh = null; const c = G()?.streamer?.collider; if (listed.length) c?.removeExtra ? c.removeExtra(listed) : 0; listed = []; };
+  const drop = () => { if (!mesh) return; mesh.removeFromParent(); for (const m of mesh.children) { m.geometry.dispose(); m.dispose?.(); } mesh.geometry.dispose(); mesh = null; const c = G()?.streamer?.collider; if (listed.length) c?.removeExtra ? c.removeExtra(listed) : 0; listed = []; };
   const api = {
     get mesh() { return mesh; }, stats: null,
     update() {
@@ -173,7 +173,7 @@ export function createSite(scene, site) {
           const t0 = performance.now(); drop();
           try {
             const K = shapes(site.x, site.z); site.build(K, ctx);
-            mesh = new g.THREE.Mesh(toGeometry(g.THREE, K), siteMaterial(g.THREE)); mesh.name = 'site-' + site.id; mesh.position.set(site.x, 0, site.z); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+            mesh = new g.THREE.Mesh(toGeometry(g.THREE, K), siteMaterial(g.THREE)); mesh.name = 'site-' + site.id; mesh.position.set(site.x, 0, site.z); mesh.castShadow = mesh.receiveShadow = true; site.shadow === false && (mesh.castShadow = false); site.after?.(mesh, g.THREE, siteMaterial(g.THREE), K); scene.add(mesh);
             listed = K.solids; sr.collider?.addExtra?.(listed); api.stats = { tris: K.tris, far: K.lists.far.I.length / 3, ms: performance.now() - t0 };
           } catch (e) { console.warn('[site ' + site.id + ']', e?.message || e); wait = now + 60000; }
           sums = { q, extra };
