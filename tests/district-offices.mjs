@@ -7,6 +7,24 @@ import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import { decodeChunk, decodeHLOD } from '../src/chunk-format.js';
 
 const read=p=>readFileSync('public/'+p), json=p=>JSON.parse(read(p));
+import { PNG } from 'pngjs';
+import { civicTexture } from '../scripts/lib/civic-texture.mjs';
+
+// Equal populations must preserve colours including the last palette entry.
+// Two rows also catch a stray palette byte in the next row's filter position.
+{
+  const data=Buffer.alloc(512*4,255);
+  for(let i=0;i<512;i++) data[i*4]=i<256?i:511-i;
+  const png=()=>PNG.sync.write({width:256,height:2,data});
+  const packed=civicTexture(png());
+  assert.deepEqual(PNG.sync.read(packed).data,data);
+  assert.deepEqual(civicTexture(packed),packed);
+  data[1]=0;
+  assert.throws(()=>civicTexture(png()),/Quantise/);
+  data[3]=127;
+  assert.throws(()=>civicTexture(png()),/opaque/);
+}
+
 execFileSync(process.execPath,['scripts/gen-district-offices.mjs','--check'],{stdio:'pipe'});
 const catalog=json('data/landmarks-meta.json'), en=json('i18n/en.json'), manifest=json('chunks/manifest.json'), O=manifest.origin;
 const inside=(p,a,b)=>{let hit=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const [c,d]=p[i],[e,f]=p[j];if((d>b)!==(f>b)&&a<(e-c)*(b-d)/(f-d)+c)hit=!hit;}return hit;};
