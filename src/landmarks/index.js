@@ -1947,11 +1947,13 @@ export function* landmarkSteps({
           continue;
         }
       }
-      for (const { pts, h, slope: s, d } of e.plat) {
+      // Index loops without unpacking: people and cars ask this many times a frame, and the unpacked pairs were garbage.
+      for (let q = 0; q < e.plat.length; q++) {
+        const pl = e.plat[q], pts = pl.pts, h = pl.h, s = pl.slope, d = pl.d;
         if (groundOnly && !(s && e.walkSlope) && (d == null || d < 0 || d > .55)) continue;
         let inside = false;
         for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-          const [ax, az] = pts[i], [bx, bz] = pts[j];
+          const A = pts[i], B = pts[j], ax = A[0], az = A[1], bx = B[0], bz = B[1];
           if ((az > lz) !== (bz > lz) && lx < (bx - ax) * (lz - az) / (bz - az) + ax) inside = !inside;
         }
         if (!inside) continue;

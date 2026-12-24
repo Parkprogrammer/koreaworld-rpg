@@ -166,21 +166,22 @@ export function createZeroHitch({ renderer, scene, camera }) {
   // material.plain: 대신 그릴 단순한 재질(차량). 컴파일이 끝날 때까지 이것으로 그리고, 끝나면 밑에 이것을 깔고 그 위에 원래 재질을 그리며
   // 둘이 화소를 남기는지 센다. 원래 재질만 세 번 비면(기기에서 링크나 그리기가 조용히 실패) 계속 단순한 재질로 그린다. 그림자만 남는 차는 없다.
   const ANY = gl?.ANY_SAMPLES_PASSED, proofs = new WeakMap();
-  const count = (q, args) => { gl.beginQuery(ANY, q); try { rbd0.apply(renderer, args); } finally { gl.endQuery(ANY); } };
+  // No argument arrays: this runs for every draw of every frame, and two arrays a draw were a steady share of the garbage.
+  const count = (q, cam, sc, geo, m, obj, grp) => { gl.beginQuery(ANY, q); try { rbd0.call(renderer, cam, sc, geo, m, obj, grp); } finally { gl.endQuery(ANY); } };
   const drawn = (cam, sc, geo, mat, obj, grp) => {
-    const full = [cam, sc, geo, mat, obj, grp], plain = [cam, sc, geo, mat.plain, obj, grp];
+    const pm = mat.plain;
     let p = mat.plain && ANY && props?.get(mat).currentProgram, s = p && proofs.get(p);
-    if (!mat.plain || !ANY || s?.ok) return rbd0.apply(renderer, full);
-    if (s?.ok === false || p && catching && p.isReady && !p.isReady()) return rbd0.apply(renderer, plain);
+    if (!pm || !ANY || s?.ok) return rbd0.call(renderer, cam, sc, geo, mat, obj, grp);
+    if (s?.ok === false || p && catching && p.isReady && !p.isReady()) return rbd0.call(renderer, cam, sc, geo, pm, obj, grp);
     if (s?.wait && gl.getQueryParameter(s.b, gl.QUERY_RESULT_AVAILABLE)) {
       s.wait = false;
       if (gl.getQueryParameter(s.b, gl.QUERY_RESULT)) s.ok = true;
       else if (gl.getQueryParameter(s.a, gl.QUERY_RESULT) && ++s.bad > 2) { s.ok = false; console.warn('Vehicle shader draws nothing here, using the plain one:', obj.name); }
-      if (s.ok != null) { gl.deleteQuery(s.a); gl.deleteQuery(s.b); return rbd0.apply(renderer, s.ok ? full : plain); }
+      if (s.ok != null) { gl.deleteQuery(s.a); gl.deleteQuery(s.b); return rbd0.call(renderer, cam, sc, geo, s.ok ? mat : pm, obj, grp); }
     }
-    if (!p || s?.wait || !obj.visible || obj.count === 0) { if (p) rbd0.apply(renderer, plain); return rbd0.apply(renderer, full); }
+    if (!p || s?.wait || !obj.visible || obj.count === 0) { if (p) rbd0.call(renderer, cam, sc, geo, pm, obj, grp); return rbd0.call(renderer, cam, sc, geo, mat, obj, grp); }
     if (!s) proofs.set(p, s = { a: gl.createQuery(), b: gl.createQuery(), bad: 0 });
-    count(s.a, plain); count(s.b, full); s.wait = true;
+    count(s.a, cam, sc, geo, pm, obj, grp); count(s.b, cam, sc, geo, mat, obj, grp); s.wait = true;
   };
   const rbd = (cam, sc, geo, mat, obj, grp) => {
     const seen = capturing ? null : shown.get(obj);

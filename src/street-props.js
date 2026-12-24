@@ -62,9 +62,14 @@ export function ring(P, H) {
 // 길 세그먼트 격자(경계 상자 ±(폭/2 + pad), c ≤ maxC, 칸 C m): 반환 on(x, z, d, hi, lo, noBridge) = c가 lo~hi인 길(noBridge면 다리 제외)의 중심선 거리 < 폭/2 + d
 export function* roadIndex(roads, maxC, C, pad = 0) { // pad: 조회 여유를 상자에도(입간판 +0.3m, civic 판과 같은 격자 판정)
   const segs = [];
-  for (const r of roads) { if (r.c <= maxC && r.pts?.length > 1) for (let i = 1; i < r.pts.length; i++) segs.push([...r.pts[i - 1], ...r.pts[i], r.w / 2, r.c, r.bridge]); if (segs.length % 64 < 2) yield; }
+  for (const r of roads) { if (r.c <= maxC && r.pts?.length > 1) for (let i = 1; i < r.pts.length; i++) { const A = r.pts[i - 1], B = r.pts[i]; segs.push([A[0], A[1], B[0], B[1], r.w / 2, r.c, r.bridge]); } if (segs.length % 64 < 2) yield; }
   const at = yield* gridSteps(segs, ([ax, az, bx, bz, hw]) => [Mmin(ax, bx) - (hw + pad), Mmin(az, bz) - (hw + pad), Mmax(ax, bx) + (hw + pad), Mmax(az, bz) + (hw + pad)], C);
-  return (x, z, d = 0, hi = 9, lo = 0, nb) => at(x, z).some(([ax, az, bx, bz, hw, c, br]) => c >= lo && c <= hi && !(nb && br) && segD(x, z, ax, az, bx, bz) < hw + d);
+  // A plain loop: every layer asks this for each spot it tries, and a closure with unpacking per call was garbage.
+  return (x, z, d = 0, hi = 9, lo = 0, nb) => {
+    const L = at(x, z);
+    for (let i = 0; i < L.length; i++) { const s = L[i], c = s[5]; if (c >= lo && c <= hi && !(nb && s[6]) && segD(x, z, s[0], s[1], s[2], s[3]) < s[4] + d) return true; }
+    return false;
+  };
 }
 // 지면 소품 바닥 높이: 실제 워커 road 메시(노면,보도,연석, makeGeo가 CPU 배열 유지, 추가 메모리 0) 삼각형 중 위에서 본 포함 최댓값,
 //   지형 + 3m 넘는 고가 상판 제외(경사 횡단면에서 중심선 높이로 들린 보도는 1~2m 위일 수 있음), 없으면 지형. G = 이웃 3×3 road geometry(ctx.rm), 이 청크 ±12m 삼각형만 색인

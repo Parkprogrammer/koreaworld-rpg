@@ -56,7 +56,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     const uv = shop.attributes.uv?.array;
     const boards = (yield* placeBoardsSteps({ ...ctx, faces })).map(b => [b.x, b.z]);
     const G = yield* groundIndex(rm, H, tx, tz);
-    const ped = ctx.ped || (() => false), onRoad = (x, z) => rd(x, z, 0.3, 9, 0, 1) && !ped(x, z), inB = (x, z) => bAt(x, z).some(b => isBldg(b) && pip(x, z, b.pts));
+    const ped = ctx.ped || (() => false), onRoad = (x, z) => rd(x, z, 0.3, 9, 0, 1) && !ped(x, z), inB = (x, z) => { const L = bAt(x, z); for (let i = 0; i < L.length; i++) if (isBldg(L[i]) && pip(x, z, L[i].pts)) return true; return false; };
     // [BLDG-B] 보행 쇼핑 거리 소품 자리(ctx.pedSlots, ped-streets.js slotsOf [x, z, r])는 처음부터 차 있음
     const occ = (ctx.pedSlots || []).filter(([x, z]) => x > tx * 500 - 30 && x < tx * 500 + 530 && z > tz * 500 - 30 && z < tz * 500 + 530); // 놓인 바닥 소품 원 [x, z, r](칸,면 사이 겹침 방지)
     const porches = [];
@@ -72,13 +72,21 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       const P = (t, a, d) => [f.ax + ux * (t + a) + nx * d, f.az + uz * (t + a) + nz * d];
       // 바닥 판정: 사각형(a0~a1, d0~d1) 네 모서리,가운데가 길,건물 밖이고 바깥 여유(d1 + 0.3) 점도 길 밖, 입간판 1.2m 밖 → 바닥 높이(경사면 NaN)
       const free = (t, a0, a1, d0, d1) => {
-        const Q = [[a0, d0], [a1, d0], [a1, d1], [a0, d1], [(a0 + a1) / 2, (d0 + d1) / 2]].map(([a, d]) => P(t, a, d));
-        if (Q.some(([x, z]) => onRoad(x, z) || inB(x, z)) || [a0, a1].some(a => onRoad(...P(t, a, d1 + 0.3))) || Q.some(([x, z]) => boards.some(([bx, bz]) => Mhypot(bx - x, bz - z) < 1.2))) return NaN;
+        // Plain loops, no closures or unpacking: this runs for every candidate spot of every new tile while moving.
+        const Q = [P(t, a0, d0), P(t, a1, d0), P(t, a1, d1), P(t, a0, d1), P(t, (a0 + a1) / 2, (d0 + d1) / 2)];
+        for (let i = 0; i < 5; i++) if (onRoad(Q[i][0], Q[i][1]) || inB(Q[i][0], Q[i][1])) return NaN;
+        let e = P(t, a0, d1 + 0.3);
+        if (onRoad(e[0], e[1])) return NaN;
+        e = P(t, a1, d1 + 0.3);
+        if (onRoad(e[0], e[1])) return NaN;
+        for (let i = 0; i < 5; i++) for (let j = 0; j < boards.length; j++) if (Mhypot(boards[j][0] - Q[i][0], boards[j][1] - Q[i][1]) < 1.2) return NaN;
         return G(Q);
       };
       for (let j = 0; j < sb; j++) {
         const t = (j + 0.5) * w, [cx, cz] = P(t, 0, 0.2), h = i => hash(cx * (0.71 + i * 0.13) + i, cz * (0.53 + i * 0.07) - i);
-        if (porches.length && porches.some(([x, z, r]) => Mhypot(cx - x, cz - z) < r + w / 2)) continue;
+        let porch = false;
+        for (let i = 0; i < porches.length && !porch; i++) porch = Mhypot(cx - porches[i][0], cz - porches[i][1]) < porches[i][2] + w / 2;
+        if (porch) continue;
         const r = h(0);
         // Use the same bay number and viewer's right as the glass shader,
         // including clockwise faces and the first bay of the next wall.
@@ -99,7 +107,11 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
         const W = [-w / 2 + 0.3, 0, w / 2 - 0.3].map(a => P(t, a, 0.2)), g0 = G(W) === G(W) ? G(W) : Mmin(...W.map(([x, z]) => H(x, z))), top = f.st - 1.8, hh = top - g0;
         const at = (a, d, y, o) => { const [x, z] = P(t, a, d); out.push({ x, y, z, yaw, ...o }); };
         // 바닥 소품 자리(a, d, 반경 r)가 같은 때(ph: 1 밤, 2 낮) 놓인 소품과 안 겹치면 그 원을 등록하고 참
-        const room = (a, d, r, ph) => { const [x, z] = P(t, a, d); return occ.every(([p, q, e, f]) => f && ph && f !== ph || Mhypot(p - x, q - z) > e + r) && occ.push([x, z, r, ph]); };
+        const room = (a, d, r, ph) => {
+          const c = P(t, a, d), x = c[0], z = c[1];
+          for (let i = 0; i < occ.length; i++) { const o = occ[i], f = o[3]; if (!(f && ph && f !== ph || Mhypot(o[0] - x, o[1] - z) > o[2] + r)) return false; }
+          return occ.push([x, z, r, ph]);
+        };
         if (hh >= 1.8 && hh <= 3.2) {
           at(0, 0, top, { t: 0, ph: 0, s: [w - 0.4, 1, DEEP], col: ONE });
           if (w >= 2.6) {
@@ -266,9 +278,11 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     const S = []; let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const l of lines || []) for (let i = 1; i < l.P.length; i++) { const [ax, az] = l.P[i - 1], [bx, bz] = l.P[i]; S.push([ax, az, bx, bz]); x0 = Mmin(x0, ax, bx); x1 = Mmax(x1, ax, bx); z0 = Mmin(z0, az, bz); z1 = Mmax(z1, az, bz); }
     if (!S.length) return null;
+    // One flat list read by index: asked for every spot of every new tile, unpacking each segment made garbage.
+    const F = Float64Array.from(S.flat());
     return (x, z) => {
       if (x < x0 - PED_D || x > x1 + PED_D || z < z0 - PED_D || z > z1 + PED_D) return false;
-      for (const [ax, az, bx, bz] of S) { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz, t = l2 ? Mmax(0, Mmin(1, ((x - ax) * vx + (z - az) * vz) / l2)) : 0; if (Mhypot(ax + vx * t - x, az + vz * t - z) < PED_D) return true; }
+      for (let i = 0; i < F.length; i += 4) { const ax = F[i], az = F[i + 1], vx = F[i + 2] - ax, vz = F[i + 3] - az, l2 = vx * vx + vz * vz, t = l2 ? Mmax(0, Mmin(1, ((x - ax) * vx + (z - az) * vz) / l2)) : 0; if (Mhypot(ax + vx * t - x, az + vz * t - z) < PED_D) return true; }
       return false;
     };
   }

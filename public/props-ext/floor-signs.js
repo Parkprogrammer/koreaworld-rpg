@@ -112,7 +112,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     for (let k = 0; k < 4; k++) {
       const a = k === 1 || k === 2 ? x1 : x0;
       B.pos.push(x + nx * d + nz * a, k < 2 ? y0 : y1, z + nz * d - nx * a);
-      B.nor.push(nx, 0, nz); B.col.push(...col); B.em.push(em);
+      B.nor.push(nx, 0, nz); B.col.push(col[0], col[1], col[2]); B.em.push(em);
       if (uv.length === 4) B.uv.push(k === 1 || k === 2 ? uv[2] : uv[0], k < 2 ? uv[3] : uv[1]); else B.uv.push(uv[0], uv[1]);
     }
     B.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
@@ -122,7 +122,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     const o = B.pos.length / 3;
     for (const [a, d] of up ? [[-hw, d1], [hw, d1], [hw, d0], [-hw, d0]] : [[-hw, d0], [hw, d0], [hw, d1], [-hw, d1]]) {
       B.pos.push(x + nx * d + nz * a, y, z + nz * d - nx * a);
-      B.nor.push(0, up ? 1 : -1, 0); B.col.push(...col); B.em.push(0); B.uv.push(white[0], white[1]);
+      B.nor.push(0, up ? 1 : -1, 0); B.col.push(col[0], col[1], col[2]); B.em.push(0); B.uv.push(white[0], white[1]);
     }
     B.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }

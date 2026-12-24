@@ -354,6 +354,13 @@ const tightBindings = code => [
   ['const normalized = geometryAttribute.normalized;\n\t\t\t\t\tconst size = geometryAttribute.itemSize;\n', ''],
   ['\t\t\t\t\tconst buffer = attribute.buffer;', '\t\t\t\t\tconst normalized = attribute.tight || geometryAttribute.normalized;\n\t\t\t\t\tconst size = attribute.tight ? 4 : geometryAttribute.itemSize;\n\t\t\t\t\tconst buffer = attribute.buffer;'],
 ].reduce((c, [from, to]) => once(c, from, to, 'WebGLBindingStates'), code);
+// Float uniforms keep their last value in a Float64Array of their own size instead of a plain array. Every
+// uniform's plain array grew its own element kind, so the shared compare and copy helpers saw many kinds and
+// boxed each number they read: matrices, vectors and floats made a steady share of the garbage of a frame.
+// NaN fills the new array, so the first set always uploads, as the empty array did before.
+const FLOAT_SIZES = '{ 5126: 1, 35664: 2, 35665: 3, 35666: 4, 35674: 4, 35675: 9, 35676: 16 }';
+const floatCaches = code => once(code, '\t\tthis.cache = [];\n\t\tthis.type = activeInfo.type;\n\t\tthis.setValue = getSingularSetter( activeInfo.type );',
+  `\t\tconst floats = ${FLOAT_SIZES}[ activeInfo.type ];\n\t\tthis.cache = floats ? new Float64Array( floats ).fill( NaN ) : [];\n\t\tthis.type = activeInfo.type;\n\t\tthis.setValue = getSingularSetter( activeInfo.type );`, 'WebGLUniforms');
 export function threeLeanPlugin() {
   return {
     name: 'seoul-three-lean',
@@ -381,6 +388,7 @@ export function threeLeanPlugin() {
       if (/three[\\/]src[\\/]objects[\\/]InstancedMesh\.js$/.test(id)) { code = lazyRooms(code); rooms = true; }
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLObjects\.js$/.test(id)) return { code: instanceObjects(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLTextures\.js$/.test(id)) return { code: noteUploads(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLUniforms\.js$/.test(id)) return { code: floatCaches(code), map: null };
       if (!/three[\\/]src[\\/]/.test(id) || /[\\/]nodes[\\/]/.test(id) || !code.includes('\ttoJSON(')) return obj3d || rooms || holder ? { code, map: null } : undefined;
       let out = '', i = 0, n = 0;
       for (;;) {
