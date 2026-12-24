@@ -2,6 +2,8 @@
 // 데이터: public/data/han-river.json packed (scripts/build-han-bridges.mjs 생성, 상판 고도,경사는 추정치)
 // 번들 상수 대신 부팅 시 setHanBridgePacked()로 주입 (main.js 매니페스트와 병렬 로드, 노드 테스트는 파일에서 주입)
 
+import { openRails } from './han-exits.js';
+
 export const HAN_RIVER_URL = 'data/han-river.json';
 const STYLES = ['beam', 'arch', 'cable', 'truss', 'double'];
 export let HAN_BRIDGE_PACKED = [];
@@ -159,6 +161,7 @@ function unpackProfile(a, bi) {
     const d=decks[0];
     d.grade = [[d.sA,d.yA],[d.sa,d.D],[800,d.D],[980,24.5],[1025,24.5],[1057,22.25],[1061,22.25],[d.sB,d.yB]];
   }
+  openRails(bi, decks[0]);
   return { curve:bends[bi], style: STYLES[st], w, x1, z1, ux, uz, sw0, sw1, decks };
 }
 

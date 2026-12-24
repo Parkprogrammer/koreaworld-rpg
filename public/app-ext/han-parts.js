@@ -6,7 +6,7 @@ const seq = (a, d, n) => Array.from({ length: n }, (_, i) => Math.round((a + d *
 // River piers by bridge, metres along its axis, read off satellite pictures (about 2 m). The reflections in the water
 // (scripts/patches/han-water.mjs: run it again after a change here) and the fittings of public/nature/han-bridge.js use the same list.
 export const SPANS = {
-  0: [184, 244, 332, 420, 600, 780, 960, 1048, 1136], // Banghwa: three 180 m bays below the 540 m arch truss (bays estimated)
+  0: [96, 184, 284, 372, 552, 732, 912, 1000, 1088, 1176], // Banghwa: three 180 m bays below the 540 m arch truss (bays estimated)
   2: [...seq(75, 50, 6), 435, 615, ...seq(725, 50, 6)], // Gayang: 180 m main span, 110 m beside it, 50 m beyond (those under the ramps estimated)
   3: [78, 111, 191, 285, 632, 735, 820], // World Cup: 225 m main span north of the pylon at 413
   4: [82, ...seq(124, 120, 8)], // Seongsan, 120 m spans
