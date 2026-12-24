@@ -46,16 +46,19 @@ assert.ok(dongjak(-3340,6920)>48,'tower'); assert.ok(dongjak(-3294,6898)<17,'low
 { const m=catalog.meta.find(m=>m.id==='dongjak-gu-office'), x=(m.lon-O.lon)*O.kx, z=(O.lat-m.lat)*O.kz;
   const over=m.coll.filter(c=>inside(c.pts,-3375-x,6918-z)); assert.ok(over.length&&over.every(c=>c.low>5),'one can walk under the slab'); }
 hidden(dongjak,lots('-7_13')[442]);
-for(const i of [439,446,450,451,457,464])assert.ok(isHiddenFootprint(lots('-7_13')[i].pts),'old shop '+i);
+for(const i of [439,446,450,451,457,464,465])assert.ok(isHiddenFootprint(lots('-7_13')[i].pts),'old shop '+i);
+
+assert.ok(!JSON.parse(read('chunks/bake.json')).some(([slot,x,,z])=>slot===17&&Math.hypot(x+3369,z-6904)<20),'an entrance of a lost house stands on the plaza');
 
 const guro=site('guro-gu-office','구로구청','Guro-gu Office');
 assert.ok(guro(-7990,7885)>20,'main building'); assert.ok(guro(-8018,7945)>28,'annex'); assert.equal(guro(-7985,7930),0,'parking lot');
 hidden(guro,lots('-16_15')[183]);
+for(const i of [180,181])assert.ok(isHiddenFootprint(lots('-16_15')[i].pts),'block on the parking lot '+i);
 
 const far=decodeHLOD(Uint8Array.from(read(manifest.hlod.file)).buffer);
 for(const [x,z] of [[-6739.5,37.3],[6089.4,-11333.7],[5194.2,329.5]])assert.ok(!far.some(b=>Math.hypot(b.cx-x,b.cz-z)<5&&b.h>30),'old block in the far city');
 // Fine near by, light from 170 m on: clear panes over rooms in two draws, the small parts last in the index buffer.
-for(const [id,near,plain] of [['mapo-gu-office',20000,5000],['dobong-gu-office',22400,9200],['seongbuk-gu-office',13000,4600],['seongdong-gu-office',12000,4000],['dongjak-gu-office',13000,6600],['guro-gu-office',17600,10200]]) {
+for(const [id,near,plain] of [['mapo-gu-office',20000,5000],['dobong-gu-office',22400,9200],['seongbuk-gu-office',13000,4600],['seongdong-gu-office',12000,4000],['dongjak-gu-office',13000,6600],['guro-gu-office',18600,10900]]) {
   const root=(await new NodeIO().registerExtensions([KHRMeshQuantization]).readBinary(read(`models/heroes/${id}.glb`))).getRoot(), nodes=root.listNodes().filter(n=>n.getMesh());
   const total=nodes.map(n=>n.getMesh().listPrimitives()[0].getIndices().getCount()), kept=nodes.map((n,i)=>n.getExtras().standardCount??total[i]), sum=a=>a.reduce((x,y)=>x+y,0)/3;
   assert.equal(nodes.length,2); assert.ok(sum(total)>near*.8&&sum(total)<near&&sum(kept)<plain,`${id}: ${sum(total)} near, ${sum(kept)} far`);

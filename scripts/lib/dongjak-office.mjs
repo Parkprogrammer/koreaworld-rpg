@@ -15,7 +15,7 @@ const {floor,round,min,max,abs}=Math;
 export async function dongjakOffice(site) {
   const k=civicKit(site,[['trim',[168,164,156]],['frame',[70,80,84]],['slat',[150,152,150]],['steel',[140,144,146]],['black',[34,38,42]],['white',[198,200,198]],
     ['name',[40,48,62],[214,216,222]],['green',[64,128,80]],['joint',[112,108,101]],['bark',[116,84,64]],['bulb',[236,232,216],[255,236,200]]],{glass:0x9cbcc0,opacity:.36,lights:1.7});
-  const {cell,uv,png,strip,roof,tiled,put,write,world,detail,pane,beam,box,glassy,corner,hedge,drum,face}=k;
+  const {cell,uv,png,strip,roof,tiled,put,write,world,detail,pane,box,glassy,corner,hedge,drum,face}=k;
   const stone=[184,177,165], slab=(i,j,w=24.8,q=14.8)=>stone.map(c=>c*(i%w<.9||j%q<.9?.86:.95+.08*hash(floor(i/w),floor(j/q)+3)));
   const room=(n,v,i,j)=>{ // behind a narrow window
     const blind=hash(n,31)>.6?.2+.4*hash(n,33):0, on=hash(n,37)>.52; let day=mix([92,106,112],[40,50,56],v); if(v<blind)day=mix(day,[176,178,172],.6);
@@ -154,29 +154,13 @@ export async function dongjakOffice(site) {
     flat(wall(qb,D,qa,D),0,qb-qa,Y(low-3.6),Y(low)+.5);
   }
   // ---- plaza ------------------------------------------------------------------------------------------------------------------------------------
-  const {paving,flag}=civicYard(k,G); site.yards.forEach(q=>paving(q.map(p=>W(...p)),'granite')); site.lawns.forEach(q=>paving(q.map(p=>W(...p)),'leaves'));
+  const {paving,lawn,flag,pine}=civicYard(k,G); site.yards.forEach(q=>paving(q.map(p=>W(...p)),'granite')); site.lawns.forEach(q=>lawn(W,q));
   site.flags.forEach((p,i)=>flag(W(...p),['white','name','green'][i],9,'steel'));
   site.beds.forEach(([a,b,d,e],i)=>{ // low planting in pieces that follow the slope
     const m=max(1,round((b-a)/3.4)),o=max(1,round((e-d)/3.4));
     for(let v=0;v<m*o;v++){const p=v%m,q=v/m|0,t=ring(a+(b-a)*p/m,a+(b-a)*(p+1)/m,d+(e-d)*q/o,d+(e-d)*(q+1)/o),ys=t.map(w=>G(...w));hedge(t,min(...ys)-.2,max(...ys)-min(...ys)+.75,i*5+v+2,i===1?'flowers':'leaves');}
   });
-  // One flat cushion of needles.
-  function pad(x,y,z,R,h,seed) {
-    const n=9, at=(i,q,v)=>{const f=2*Math.PI*i/n,e=R*q*(.82+.34*hash(i%n+seed*5,3));return [x+e*Math.cos(f),y+h*v*(.85+.3*hash(i%n,seed)),z+e*Math.sin(f)];}, c=uv('leaves',0,.45,.45,0);
-    for(let i=0;i<n;i++) {
-      const [a,b,d,e]=[at(i,.62,.86),at(i+1,.62,.86),at(i,1,.32),at(i+1,1,.32)], t=[x,y+h*1.05,z], u=[x,y+h*.1,z];
-      face([t,b,a],[c[1],c[0],c[3]]); face([a,b,e,d],c); face([u,d,e],uv('leaves',.5,.7,.7,.5).slice(0,3));
-    }
-  }
-  // Old pines that lean, with flat pads of needles, on wooden props.
-  site.pines.forEach(([a,d,h],n)=>{
-    const [x,z]=W(a,d), y=G(x,z), t=n*2.1, p=[[x,y-.3,z],[x+.5*Math.cos(t),y+h*.3,z+.5*Math.sin(t)],[x+1.1*Math.cos(t+.8),y+h*.62,z+1.1*Math.sin(t+.8)],[x+.7*Math.cos(t+1.6),y+h*.9,z+.7*Math.sin(t+1.6)]];
-    for(let i=0;i<3;i++)beam(p[i],p[i+1],.42-.09*i,'bark',7);
-    for(let i=0;i<7;i++){const f=t+i*2.4,q=i?1.1+1.3*hash(i,n):.2,Q=y+h*(i?.6+.06*i:.97),cx=p[2][0]+q*Math.cos(f),cz=p[2][2]+q*Math.sin(f),R=1.05+.5*hash(n,i);
-      if(i)beam([p[2][0],y+h*(.52+.055*i),p[2][2]],[cx,Q+.1,cz],.13,'bark',4);
-pad(cx,Q-.25,cz,R*1.15,.95,n*7+i);}
-    detail(()=>{for(let i=0;i<3;i++){const f=t+i*2.09;beam([x+1.5*Math.cos(f),G(x+1.5*Math.cos(f),z+1.5*Math.sin(f)),z+1.5*Math.sin(f)],[p[1][0],y+h*.32,p[1][2]],.08,'bark',4);}});
-  });
+  site.pines.forEach((p,n)=>pine(W(...p),p[2],n));
   const asset=await pack(k,()=>png({colours:256,dither:.6})), under=g-5, rect=(a,b,d,e)=>[[b,e],[a,e],[a,d],[b,d]].map(p=>site.at(...p));
   return {asset,coll:[
     {pts:rect(ta,tb,td,te),low:Y(low),h:Y(top)},{pts:rect(.3,44.5,7.5,le),low:under,h:Y(low)},{pts:rect(ma,mb,m0,md),low:Y(y3),h:Y(mid)},{pts:rect(tb,la,md,le),low:Y(y3),h:Y(lap)},

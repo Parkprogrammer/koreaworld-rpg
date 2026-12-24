@@ -12,7 +12,7 @@ const {floor,round,min,max,sin,cos,PI}=Math;
 
 export async function guroOffice(site) {
   const k=civicKit(site,[['trim',[176,176,172]],['frame',[186,190,190]],['slat',[150,152,150]],['steel',[140,144,146]],['black',[38,42,46]],['white',[200,200,198]],
-    ['name',[66,72,76],[226,226,220]],['green',[64,128,80]],['teal',[78,150,142],[12,20,19]],['pier',[112,116,120]],['bulb',[236,232,216],[255,236,200]]],{glass:0x8cc0c4,opacity:.4,lights:1.8});
+    ['name',[66,72,76],[226,226,220]],['green',[64,128,80]],['teal',[78,150,142],[12,20,19]],['pier',[112,116,120]],['bulb',[236,232,216],[255,236,200]],['bark',[116,84,64]]],{glass:0x8cc0c4,opacity:.4,lights:1.8});
   const {cell,uv,png,strip,roof,tiled,put,write,world,detail,pane,box,glassy,corner,hedge,drum,face}=k;
   const tiles=(tone,w,q)=>(u,v,i,j)=>pair(tone.map(c=>c*(i%w<.9||j%q<.9?.87:.96+.06*hash(floor(i/w),floor(j/q)+3))),[5,5,5]);
   cell('white1',252,516,248,104,tiles([184,184,180],24.8,14.8));           // main building, 12 m by 5 m
@@ -27,15 +27,15 @@ export async function guroOffice(site) {
   // One window: a hole in the wall with the room behind, a pane and its frame. The wall around it is drawn by the caller.
   function hole(s,a,b,y,q,{deep=.35,room='room'+floor(hash(round(a*3+s.dx*50),round(y))*8),bars=2,cross=.68,from=0,reveal='trim'}={}) {
     put(s,a,b,y,q,-deep,room,from,min(1,from+(b-a)/12),.1,.75); pane([s.p(a,y,-.1),s.p(a,q,-.1),s.p(b,q,-.1),s.p(b,y,-.1)],'glass');
-    s.cap(a,b,y,-deep,0,uv('trim')); s.cap(a,b,q,0,-deep,uv('grey')); s.end(a,y,q,0,-deep,uv(reveal)); s.end(b,y,q,-deep,0,uv(reveal));
+    if(deep>.2)detail(()=>{s.cap(a,b,y,-deep,0,uv('trim')); s.cap(a,b,q,0,-deep,uv('grey')); s.end(a,y,q,0,-deep,uv(reveal)); s.end(b,y,q,-deep,0,uv(reveal));});
     detail(()=>{for(let i=0;i<=bars;i++){const c=a+(b-a)*i/bars;s.surface(max(a,c-.04),min(b,c+.04),y,q,-.05,uv('frame'));}for(const c of [y+.04,y+(q-y)*cross,q-.04])s.surface(a,b,c-.035,c+.035,-.045,uv('frame'));});
   }
   // Bays of windows between piers. sp: height of the panel under the window, q: head of the window.
-  function bays(s,l,r,y,h,n,{pier=1.4,sp=1.2,head=2.95,panel='teal1',skin='white1',piers='',seed=0,bars=4}={}) {
+  function bays(s,l,r,y,h,n,{pier=1.4,sp=1.2,head=2.95,panel='teal1',skin='white1',piers='',seed=0,bars=4,deep=.35}={}) {
     const w=(r-l)/n;
     for(let i=0;i<n;i++) {
       const a=l+i*w+pier/2,b=l+(i+1)*w-pier/2;
-      flat(s,a,b,y,y+.3,0,skin); put(s,a,b,y+.3,y+sp,-.1,panel,0,min(1,(b-a)/(panel==='pale1'?6:12))); hole(s,a,b,y+sp,y+head,{bars,from:hash(i,seed)*.5}); flat(s,a,b,y+head,y+h,0,skin);
+      flat(s,a,b,y,y+.3,0,skin); put(s,a,b,y+.3,y+sp,-.1,panel,0,min(1,(b-a)/(panel==='pale1'?6:12))); hole(s,a,b,y+sp,y+head,{bars,deep,from:hash(i,seed)*.5}); flat(s,a,b,y+head,y+h,0,skin);
       if(panel!=='teal1')continue; s.cap(a,b,y+.3,-.1,0,uv('trim'));
     }
     for(let i=0;i<=n;i++)flat(s,max(l,l+i*w-pier/2),min(r,l+i*w+pier/2),y,y+h,0,piers||skin);
@@ -71,7 +71,7 @@ const y=Y(j*h); for(let a=xb;a<xc;a+=10)put(f,a,a+10,y,y+1.35,-.05,j>2?'pale1':'
     const v=wall(xc,.6,L,.6), wl=L-xc; v.surface(0,wl,g-4,g,0,uv('concrete')); for(let j=0;j<5;j++)bays(v,0,wl,Y(j*h),h,5,{pier:1.2,panel:'white1',piers:'dark1',seed:j+40}); flat(v,0,wl,Y(5*h),Y(top-.6),.12,'dark1'); v.extrusion(0,wl,Y(5*h)-.1,Y(5*h),0,.2,uv('pier'));
     { const e=wall(xc,0,xc,.6); flat(e,0,.6,g-4,Y(top)); }
     // Ends and rear.
-    for(const [s,m,t] of [[wall(L,.6,L,D),3,top-.6],[wall(L,D,0,D),17,top-.6],[wall(0,D,0,0),3,top]]){s.surface(0,s.length,g-4,g,0,uv('concrete'));for(let j=0;j<5;j++)bays(s,0,s.length,Y(j*h),h,m,{pier:2.2,panel:'white1',seed:j+60,bars:3});flat(s,0,s.length,Y(5*h),Y(t));}
+    for(const [s,m,t] of [[wall(L,.6,L,D),3,top-.6],[wall(L,D,0,D),17,top-.6],[wall(0,D,0,0),3,top]]){s.surface(0,s.length,g-4,g,0,uv('concrete'));for(let j=0;j<5;j++)bays(s,0,s.length,Y(j*h),h,m,{pier:2.2,panel:'white1',seed:j+60,bars:3,deep:.14});flat(s,0,s.length,Y(5*h),Y(t));}
     rim(ring(xc,L,.6,D),Y(top-.6)); rim(ring(0,xc,0,D),Y(top));
     // Roof storey set back behind a terrace, its thin roof on posts, the white block and the bent field of solar panels.
     const ra=19,rb=71; for(const [s,q] of [[wall(ra,4,rb,4),1],[wall(rb,4,rb,15),2],[wall(rb,15,ra,15),3]])glassy(s,0,s.length,Y(top-.9),4,{seed:q+70,rails:2,sash:2,back:.8});
@@ -125,15 +125,16 @@ const y=Y(j*h); for(let a=xb;a<xc;a+=10)put(f,a,a+10,y,y+1.35,-.05,j>2?'pale1':'
     st(e,0,2,0,top-.1); slot(2,2.8); st(e,2.8,6.4,0,top+.6,.3); e.extrusion(2.8,6.4,g,Y(top+.6),0,.3,uv('stone',0,.3,1,0)); st(e,2.8,6.4,0,top+.6,.31); slot(6.4,7.6); st(e,7.6,D-1.2,0,30); slot(D-1.2,D);
     { const K=.115; [...'구로구청'].forEach((c,i)=>{const t=width(c,K);write((m,y)=>e.p(4.6+t/2-m,y,.36),c,K,Y(24.4-i*2.5),'name');}); }
     // Other walls.
-    for(const [s,n] of [[wall(L,D,0,D),12],[wall(0,D,0,0),3]]){s.surface(0,s.length,g-4,g,0,uv('concrete'));for(let j=0;j<8;j++)bays(s,0,s.length,Y(j*3.75),3.75,n,{pier:2.2,skin:'stone',panel:'stone',seed:j+90,bars:2});}
+    for(const [s,n] of [[wall(L,D,0,D),12],[wall(0,D,0,0),3]]){s.surface(0,s.length,g-4,g,0,uv('concrete'));for(let j=0;j<8;j++)bays(s,0,s.length,Y(j*3.75),3.75,n,{pier:2.2,skin:'stone',panel:'stone',seed:j+90,bars:2,deep:.14});}
     corner(W(L,D-2),W(L,D),W(L-2,D),g,Y(30),.5);
     { const q=ring(0,L,1.4,D); roof(ring(0,L,0,D),Y(y6),tops); for(const i of [0,1,3]){const s=strip(q[i],q[(i+1)%4]);s.surface(0,s.length,Y(y6),Y(30.2),0,uv('trim'));} const r=[...q].reverse(); r.forEach((p,i)=>{if(i===1)return;const s=strip(p,r[(i+1)%4]);s.surface(0,s.length,Y(y6),Y(30.2),.3,uv('grey'));}); }
     box(ring(8,20,5,D-.6),Y(y6-.1),Y(34.6),'stone','deck'); hedge(ring(24,L-3,2,5),Y(y6),1.1,5); hedge(ring(24,33,7,10),Y(y6),.9,8,'flowers'); hedge(ring(35,L-3,7,10),Y(y6),1.4,11); hedge(ring(2,7,2,4.4),Y(y6),1,14);
   }
   // ==== forecourt =======================================================================================================================
-  const W=(a,d)=>world(s0.at(a,d)), ring=(a,b,d,e)=>[W(b,e),W(a,e),W(a,d),W(b,d)], {paving,flag}=civicYard(k,G);
+  const W=(a,d)=>world(s0.at(a,d)), ring=(a,b,d,e)=>[W(b,e),W(a,e),W(a,d),W(b,d)], {paving,lawn,flag,pine}=civicYard(k,G);
   paving(site.yard.map(p=>W(...p)),'granite'); site.flags.forEach((p,i)=>flag(W(...p),['green','white','name'][i],10,'steel'));
   site.beds.forEach(([a,b,d,e],i)=>{const n=max(1,round((b-a)/4));for(let v=0;v<n;v++){const q=ring(a+(b-a)*v/n,a+(b-a)*(v+1)/n,d,e),ys=q.map(p=>G(...p));hedge(q,min(...ys)-.2,max(...ys)-min(...ys)+.8,i*5+v+2,i===1?'flowers':'leaves');}});
+  site.pines.forEach((p,n)=>pine(W(...p),p[2],n+3)); site.lawns.forEach(q=>lawn(W,q));
   const asset=await pack(k,()=>png({colours:256,dither:.6})), under=g-5, rect=(s,a,b,d,e)=>[[b,e],[a,e],[a,d],[b,d]].map(p=>s.at(...p)), m=(...q)=>rect(s0,...q);
   return {asset,coll:[{pts:m(0,s0.wide,0,s0.back),low:under,h:Y(20.2)},{pts:m(19,71,4,15),low:Y(20),h:Y(24.6)},{pts:m(5,19,1.2,16),low:Y(20),h:Y(26.4)},{pts:m(13,33,-5,0),low:Y(3.4),h:Y(5)},
     {pts:rect(s1,0,s1.wide,0,s1.back),low:under,h:Y(30)},{pts:rect(s1,8,20,5,s1.back-.6),low:Y(29.7),h:Y(34.6)}]};

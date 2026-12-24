@@ -115,10 +115,10 @@ const facing=([bx,bz],[ax,az],x,z)=>{
     id:'dongjak-gu-office',name:'동작구청',english:'Dongjak-gu Office',gu:'동작구',x,z,dem,h:ground+49.6,r:90,
     at,wide,back:D,rear:95,tower:[1.4,32.6,8.4,56.6],hall:[0,59.9],tail:[19.9,43.3,95],
     levels3:{ground,low:15,mid:29.4,box:24.6,top:49.6,row:4.15},
-    yards:[[[-4,-5],[54,-5],[54,7],[-4,7]],[[44,5],[59,5],[59,58],[44,58]]],lawns:[[[-6,-17],[50,-17],[50,-4],[-6,-4]],[[58,-12],[68,-6],[68,60],[58,60]]],flags:[[14,-2.6],[17,-2.6],[20,-2.6]],
-    beds:[[-3,6,-9,-6],[8,17,-9,-6],[19,28,-9,-6],[30,39,-9,-6],[56,60,1,9],[59,62,28,40],[59,62,42,54]],pines:[[52.5,-7,7.6],[42,-9,8.6],[33,-10.5,8],[14,-10,8.4],[2,-10,7.4]],
+    yards:[[[-4,-5],[54,-5],[54,7],[-4,7]],[[44,5],[59,5],[59,58],[44,58]]],lawns:[[-4,45,-15,-5.4],[60.5,69,10,56]],flags:[[14,-2.6],[17,-2.6],[20,-2.6]],
+    beds:[[-3,6,-9,-6],[8,17,-9,-6],[19,28,-9,-6],[30,39,-9,-6],[59,62,28,40],[59,62,42,54]],pines:[[52.5,-7,7.6],[42,-9,8.6],[33,-10.5,8],[14,-10,8.4],[2,-10,7.4]],
     tile:'-7_13',levels:Object.entries(slope).flatMap(([a,[b,...r]])=>r.map((h,i)=>[+a,b+i*10,h,level])),pins:[{x,z,h:50,name:'동작구청',english:'Dongjak-gu Office'}],
-    parcels:[{index:442,was:7,h:11,tint:[176,170,160],at:[0,0],key:'082e7a8c788b1f46293fc8048e61182880be15379cdf50e467035d3bae8d2ee1',pts:lot(4,48,10,80)}],
+    parcels:[{index:442,was:7,h:11,tint:[176,170,160],at:[0,0],key:'082e7a8c788b1f46293fc8048e61182880be15379cdf50e467035d3bae8d2ee1',pts:lot(5,40,12,80)}],
   };
   const {asset,coll}=await dongjakOffice(site), L=site.levels3;
   report(site.name,asset);
@@ -143,6 +143,7 @@ const facing=([bx,bz],[ax,az],x,z)=>{
     {index:459,key:'6b6b6da9076f7efad8a6e31d84499751f05c94c187a579320d9329fa621ebefe'},
     {index:461,key:'4893ace1fba5c3acf26ed96cab3b54caecb76c996abc0264d4f1510c588118e9'},
     {index:462,key:'5e17bbd9e93c835924a760496a409fb93def901f78a73949b297b11686f84738'},
+    {index:465,key:'c715ca9439e2b162bcb4c93d7fc56da05355dccd41b0f744d6476d670a81ac06'},
     {index:464,key:'886b066816ee9a9426e390c290398cdf2ff0859f2d95a453dcf214a593d1400a'},
   ]);
 }
@@ -152,13 +153,16 @@ const facing=([bx,bz],[ax,az],x,z)=>{
   const site={
     id:'guro-gu-office',name:'구로구청',english:'Guro-gu Office',gu:'구로구',x,z,dem,h:up(32),r:95,
     main:{...m,back:20},annex:{...a,back:13},levels3:{ground},
-    yard:[[8,-10],[40,-10],[40,-4.6],[8,-4.6]],flags:[[46,-3.4],[48.5,-3.4],[51,-3.4]],beds:[[2,11,-4,-1.4],[36,43,-4,-1.4],[53,70,-3.4,-1.4],[80,96,-3,-1]],
+    yard:[[8,-10],[40,-10],[40,-4.6],[8,-4.6]],flags:[[46,-3.4],[48.5,-3.4],[51,-3.4]],beds:[[2,11,-4,-1.4],[36,43,-4,-1.4],[53,70,-3.4,-1.4],[80,96,-3,-1],[4,26,-58,-56.6],[42,90,-58,-56.6]],
+    pines:[[6,-53,8],[14,-54.5,9],[22,-52.5,8.4],[45,-54,7.4]],lawns:[[1,28,-56.6,-50],[41,91,-56.6,-51]],
     tile:'-16_15',pins:[{x,z,h:35,name:'구로구청',english:'Guro-gu Office'}],
     parcels:[{index:183,was:17.5,h:14,tint:[186,186,182],at:[0,0],key:'88d6d8020ef3436d3ef640f33fb5a2afd760b3a4449d73425f8069fba157b7cd',pts:m.lot(3,95,3,17)}],
   };
   const {asset,coll}=await guroOffice(site);
   report(site.name,asset);
   installSlab(site,asset,coll,[block(m.box(0,m.wide,0,20),up(21),0xb8b8b4),block(a.box(0,a.wide,0,13),up(31),0x8c9290)],[2,2]);
+  // Two old blocks on what is a parking lot today (open satellite imagery, photographs).
+  hideParcels(site.tile,[{index:180,key:'20a94ba5dbff7080c2ad7310553abbb253f48856a644d000641864e1fc5ee753'},{index:181,key:'1d6ba5ccc16e9beebbfc54af595fd0a57ade252e0ad6df360ac80581937bbe1a'}]);
 }
 // Shop signs that hung on the old blocks.
 for(const tile of ['-14_0','-14_-1','12_-23','6_-6','10_0','-7_13','-16_15'])pruneSigns(tile);
