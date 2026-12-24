@@ -878,7 +878,7 @@ function updateHud(dt) {
   const nL = ns ? `${ns.regional ? HP[3] + ns.name : ns.name + '역'} ${nd < 1e3 ? Mr(nd) + 'm' : (nd / 1e3).toFixed(1) + 'km'}` : '';
   const nr = $(HP[13]), nk = shel + bn + nL; if (nr.k !== nk) { nr.k = nk; nr.classList.toggle('station', !!ns && !ns.regional && !shel && !bn); nr.replaceChildren(shel, bn ? HP[5] + bn + ', ' : '', nL); } // 조각마다 따로 번역
   setReading($(HP[14]), `${HP[2]}${Mr(P.y)}m`);
-  zeroHitch.updateLabels(labels, camera, !!photo || !!st.hallEye, vistaT > 0 || st.mode === 'fly' ? 10 : 8, st.mode === 'fly');
+  zeroHitch.updateLabels(labels, camera, !!photo || !!st.hallEye || !!st.airView?.dark, vistaT > 0 || st.mode === 'fly' ? 10 : 8, st.mode === 'fly');
 }
 
 {
