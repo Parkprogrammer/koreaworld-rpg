@@ -201,7 +201,8 @@ export function create(o, THREE) {
         if (d > DROP) { drop(s); continue; }
         if (v) { guard(v, p); const k = probes(s).reduce((a, q) => a + H(...q), 0); if (abs(k - v.key) > .3) drop(s); else { v.mesh.visible = d < BUILD + 60; continue; } }
         if (d > BUILD || !probes(s).every(q => streamer.hasTerrainAt(...q))) continue;
-        mat ||= material(THREE); const w = s.build(H, new Date()), g = geometry(THREE, w.list), mesh = new THREE.Mesh(g, mat);
+        mat ||= material(THREE); const w = s.build(H, new Date()), g = geometry(THREE, w.list), mesh = new THREE.InstancedMesh(g, mat, 1); mesh.setMatrixAt(0, new THREE.Matrix4()); // the bundle hands over no plain Mesh
+       
         mesh.name = 'gyeongju-' + s.id; mesh.position.set(s.o[0], 0, s.o[1]); mesh.receiveShadow = true; mesh.castShadow = s.shadow; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); scene.add(mesh);
         live.set(s.id, { mesh, solids: w.solids, on: new Set(), key: probes(s).reduce((a, q) => a + H(...q), 0) }); break;
       }

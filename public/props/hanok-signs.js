@@ -30,16 +30,16 @@ export function create(o, THREE) {
     c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; const t = WORDS[k][r]; let s = 54; do { c.font = `700 ${s}px "Nanum Myeongjo","Noto Serif KR","Apple SD Gothic Neo","Noto Sans KR",serif`; s -= 3; } while (c.measureText(t).width > W - 48 && s > 20);
     c.fillText(t, x + W / 2, y + H / 2 + 3);
   }
-  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  const mat = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0, side: THREE.DoubleSide }), geo = new THREE.PlaneGeometry(1, 1), cell = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1);
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = 'srgb'; map.anisotropy = 4;
+  const mat = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0, side: THREE.DoubleSide }), geo = new THREE.PlaneGeometry(1, 1), cell = Object.assign(new THREE.BufferAttribute(new Float32Array(MAX), 1), { isInstancedBufferAttribute: true, meshPerAttribute: 1 }); // the bundle hands over few classes
   geo.setAttribute('cell', cell);
   const shift = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cell;').replace('#include <uv_vertex>', `#include <uv_vertex>\n{vec2 q=vec2((uv.x+mod(cell,${COLS}.))/${COLS}.,1.-(floor(cell/${COLS}.+.01)+1.-uv.y)/${ROWS}.);vMapUv=q;vEmissiveMapUv=q;}`); };
   mat.onBeforeCompile = shift; mat.customProgramCacheKey = () => 'hanok-signs';
   const mesh = new THREE.InstancedMesh(geo, mat, MAX); mesh.name = 'hanok-signs'; mesh.count = 0; mesh.receiveShadow = true; o.scene.add(mesh);
-  const M = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
+  const M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
   return {
     mesh,
-    set(placed) { const B = boards(placed); mesh.count = B.length; B.forEach((b, i) => { mesh.setMatrixAt(i, M.compose(V.set(b.x, b.y, b.z), Q.setFromEuler(E.set(b.tilt, b.yaw, 0)), S.set(b.w, b.h, 1))); cell.setX(i, b.cell); }); mesh.instanceMatrix.needsUpdate = cell.needsUpdate = true; if (B.length) mesh.computeBoundingSphere(); mesh.visible = B.length > 0; },
+    set(placed) { const B = boards(placed); mesh.count = B.length; B.forEach((b, i) => { mesh.setMatrixAt(i, M.compose(V.set(b.x, b.y, b.z), Q.setFromAxisAngle(UP, b.yaw).multiply(T.setFromAxisAngle(RX, b.tilt)), S.set(b.w, b.h, 1))); cell.setX(i, b.cell); }); mesh.instanceMatrix.needsUpdate = cell.needsUpdate = true; if (B.length) mesh.computeBoundingSphere(); mesh.visible = B.length > 0; },
     glow(g) { mat.emissiveIntensity = .55 * g; },
     dispose() { o.scene.remove(mesh); mesh.dispose(); geo.dispose(); mat.dispose(); map.dispose(); },
   };

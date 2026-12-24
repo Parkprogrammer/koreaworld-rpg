@@ -1,10 +1,14 @@
 // Gyeongju's old city up close (public/props/gyeongju-sites.js, tumuli-look.js): geometry, outlines, budget, loading and clean-up.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as THREE from 'three';
+import * as FULL from 'three';
 import * as G from '../public/props/gyeongju-sites.js';
 import { WALL, POND } from '../public/props/gyeongju-sites-data.js';
 import { moundGeometry, moundSolids, rise } from '../public/props/tumuli-look.js';
+
+// These modules only get the classes that src/street-props-bundle.js hands over
+const THREE = Object.fromEntries(fs.readFileSync('src/street-props-bundle.js', 'utf8').match(/THREE: \{([^}]+)\}/)[1].split(',').map(k => [k.trim(), FULL[k.trim()]]));
+for (const f of ['hanok-signs.js', 'gyeongju-sites.js', 'tumuli-look.js']) for (const m of fs.readFileSync('public/props/' + f, 'utf8').matchAll(/\bTHREE\.([A-Za-z_]\w*)/g)) assert.ok(THREE[m[1]], f + ' uses THREE.' + m[1]);
 
 const H = (x, z) => 56.2 + .3 * Math.sin(x * .02) + .2 * Math.cos(z * .03), date = new Date(Date.UTC(2026, 0, 15)), tris = {};
 for (const s of G.SITES) {
@@ -28,7 +32,7 @@ assert.ok(POND.rings.length === 3 && POND.rings.every(R => area(R) > 0) && WALL.
   assert.ok(!down && rise(0) === 1 && rise(1) === 0 && rise(.98) < .03, 'mound');
   const S = moundSolids({ x: 0, z: 0, y: 10, yaw: .4, s: [20, 12, 16] }); assert.ok(S[0].top > 10.5 && S.at(-1).top < 22 && S.every((q, i) => !i || q.top > S[i - 1].top)); }
 // Loading: nothing far away, a mesh and solids beside the pond, all gone after dispose
-{ const scene = new THREE.Scene(), extra = [], pool = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ uniforms: { uGlow: { value: 1 } } })); pool.name = 'streetlight-pools'; scene.add(pool);
+{ const scene = new FULL.Scene(), extra = [], pool = new FULL.Mesh(new FULL.BufferGeometry(), new FULL.ShaderMaterial({ uniforms: { uGlow: { value: 1 } } })); pool.name = 'streetlight-pools'; scene.add(pool);
   const o = { scene, coll: { extra }, heightAt: H, streamer: { hasTerrainAt: () => true } }, m = G.create(o, THREE), run = (x, z) => { for (let i = 0; i < 121; i++) m.update(i, { x, z }); };
   run(190000, 192000); assert.equal(m.live.size, 0);
   run(POND.o[0] - 60, POND.o[1]); assert.ok(m.live.has('wolji') && extra.length > 20);
