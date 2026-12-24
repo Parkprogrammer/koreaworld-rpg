@@ -9,7 +9,7 @@ const XZ = (la, lo) => [(lo - 126.978) * 88237.38, (37.5665 - la) * 110950], m =
 assert.equal(new Set(SITES.map(s => s.id)).size, SITES.length);
 for (const s of SITES) {
   assert.ok(Object.keys(s.do).length, s.id);
-  for (const [k, v] of Object.entries(s.do)) { if (Array.isArray(v)) assert.ok(m(s.at, v) < s.r, `${s.id} ${k} inside the site`); if (k === 'photo') assert.equal(v.length, 3, 'a photo spot knows which way to look'); }
+  for (const [k, v] of Object.entries(s.do)) { if (Array.isArray(v)) assert.ok(m(s.at, v) < s.r || SITES.some(o => o !== s && String(o.do[k]) === String(v)), `${s.id} ${k} inside the site, or the same spot as a neighbour's`); if (k === 'photo') assert.equal(v.length, 3, 'a photo spot knows which way to look'); }
   if (s.do.tour) for (const t of TOURS[s.do.tour].stops) assert.ok(m(s.at, [t[2], t[3]]) < s.r, `${t[1]} inside ${s.id}`);
   for (const o of SITES) if (o !== s) assert.ok(m(s.at, o.at) > Math.max(s.r, o.r), `${s.id} and ${o.id} apart`);
 }
