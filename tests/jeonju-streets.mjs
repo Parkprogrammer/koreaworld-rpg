@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { createJeonju, dry, EUNHAENG, MID, SHOW, TAEJO, TILES } from '../public/props-ext/jeonju-streets.js';
+import { createJeonju, dry, MID, SHOW, TILES } from '../public/props-ext/jeonju-streets.js';
+import { EUNHAENG, lineDist, TAEJO } from '../public/props/jeonju-lines.js';
 
 const V = JSON.parse(readFileSync(new URL('../data/palaces/jeonju/village.json', import.meta.url)));
 for (const [n, line] of [['태조로', TAEJO], ['은행로', EUNHAENG]]) for (const [x, z] of line) assert.ok(V.streets.some(s => s.n === n && s.p.some(p => Math.hypot(p[0] - x, p[1] - z) < .2)), n + ' ' + x);
@@ -26,7 +27,7 @@ for (let i = 0; i < geo.index.count; i += 3) {
 }
 assert.equal(bad, 0, bad + ' faces look inward');
 // a drawn road that ends 3.3 m from the middle, 12 cm above the ground beside it: the channel moves in and stays whole
-const off = (x, z) => Math.min(...[TAEJO, EUNHAENG].flatMap(l => l.slice(1).map((b, i) => { const [ax, az] = l[i], dx = b[0] - ax, dz = b[1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z); })));
+const off = (x, z) => Math.min(lineDist(TAEJO, x, z), lineDist(EUNHAENG, x, z));
 Object.assign(globalThis.__game.streamer.collider, { roadAt: (x, z) => ground(x, z) + (off(x, z) < 3.3 ? .12 : 0) });
 const N2 = createJeonju({ THREE }, new THREE.Scene()), j2 = N2.build(); do r = j2.next(); while (!r.done); N2.dispose();
 assert.ok(r.value.stats.channel > 350, 'channel on a narrow road ' + r.value.stats.channel);

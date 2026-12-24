@@ -32,6 +32,7 @@ export const GATE_A = 30, LANT = 15, FROW = 0.7;
 import { make as makeHeritage } from './heritage-sites.js';
 // 원도심 근대 입면(public/props/old-town.js, gpu-a shots-1214-k 목포 3)도 이 층이 같이 만듦(번들 그대로)
 import { make as makeOldTown } from './old-town.js';
+import { EUNHAENG, lineDist } from './jeonju-lines.js';
 // [BLDG-D 91] 제주 현무암 돌담 골목(public/props/jeju-walls.js): 구역 원 가운데 JW_ON m 안에서 만들고 JW_OFF m 밖이면 해제
 import { make as makeJejuWalls, NEAR_ON as JW_ON, NEAR_OFF as JW_OFF } from './jeju-walls.js';
 import { SHOPS } from './heritage-data.js';
@@ -42,7 +43,7 @@ export function make(L) {
   // src/worker-tables.js ROAD_Y
   const RY = [0.115, 0.110, 0.105, 0.100, 0.095, 0.090, 0.075, 0.065, 0.060];
   // 먹기와색 = public/props/hanok-roofs.js GIWA
-  const CROP = lin([0.3, 0.42, 0.17]), GLASS = lin([0.36, 0.31, 0.24]), SIGNC = lin([0.8, 0.68, 0.5]), LANTC = lin([0.86, 0.3, 0.2]), GRAVEL = lin([0.64, 0.6, 0.53]), DIRT = lin([0.47, 0.39, 0.28]), STONE = lin([0.58, 0.55, 0.5]), GIWA = lin([0.196, 0.212, 0.235]), TIMBER = lin([0.42, 0.27, 0.16]), DOOR = lin([0.35, 0.22, 0.13]);
+  const CROP = lin([0.3, 0.42, 0.17]), GLASS = lin([0.36, 0.31, 0.24]), SIGNC = lin([0.8, 0.68, 0.5]), LANTC = lin([0.86, 0.3, 0.2]), GRAVEL = lin([0.64, 0.6, 0.53]), DIRT = lin([0.47, 0.39, 0.28]), SETT = lin([0.52, 0.51, 0.49]), STONE = lin([0.58, 0.55, 0.5]), GIWA = lin([0.196, 0.212, 0.235]), TIMBER = lin([0.42, 0.27, 0.16]), DOOR = lin([0.35, 0.22, 0.13]);
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const quartersOf = O => QUARTERS.map(([id, la, lo, r]) => ({ id, x: (lo - O.lon) * O.kx, z: -(la - O.lat) * O.kz, r }));
   const quarterAt = (Q, x, z) => Q.find(q => Mhypot(x - q.x, z - q.z) <= q.r) || null;
@@ -90,6 +91,7 @@ export function make(L) {
         const mx = (ax + bx) / 2, mz = (az + bz) / 2;
         if (Mfloor(mx / 500) !== tx || Mfloor(mz / 500) !== tz) continue;
         const q = quarterAt(Q, mx, mz); if (!q) continue;
+        if (q.id === 'jeonju' && r.w > 4 && lineDist(EUNHAENG, mx, mz) < 1.5) continue; // the paved shopping street with its channel (props-ext/jeonju-streets.js)
         if (++n % 16 === 0) yield;
         st.lanes++; st.quarters.add(q.id);
         const ux = (bx - ax) / l, uz = (bz - az) / l, nx = -uz, nz = ux, yaw = Matan2(ux, uz);
@@ -102,7 +104,7 @@ export function make(L) {
           const top = s => { const px = ax + ux * s, pz = az + uz * s; return Mmax(H(px, pz), H(px + nx * hw, pz + nz * hw), H(px - nx * hw, pz - nz * hw)) + ry; };
           const y0 = top(s0), y1 = top(s1), t = 0.94 + 0.12 * hash(Math.round(cx * 2), Math.round(cz * 2));
           // 하회(민속 마을, gpu-a shots-1215-a)는 다진 흙길 색, 다른 마을은 자갈
-          box(cx, (y0 + y1) / 2 - 0.15, cz, yaw, [r.w, 0.3, s1 - s0 + 0.2], (DIRT_Q.has(q.id) ? DIRT : GRAVEL).map(v => v * t), -Matan2(y1 - y0, s1 - s0));
+          box(cx, (y0 + y1) / 2 - 0.15, cz, yaw, [r.w, 0.3, s1 - s0 + 0.2], (DIRT_Q.has(q.id) ? DIRT : q.id === 'jeonju' ? SETT : GRAVEL).map(v => v * t), -Matan2(y1 - y0, s1 - s0));
           st.gravel++;
         }
         // 흙길 마을(하회) 꺾인 곳,만나는 곳 덮개: 토막 판은 길 폭만큼 곧게 놓여 꺾임 바깥 쐐기와 길이 만나는 자리에 워커 보행로(등급 6, 회색 보도

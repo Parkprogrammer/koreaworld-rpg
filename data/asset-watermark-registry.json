@@ -31480,17 +31480,17 @@
     {
       "path": "models/heroes/hyanggyo-jeonju.glb",
       "watermarkId": "models/heroes/hyanggyo-jeonju.glb",
-      "sha256": "40f6e6c49b4731448f79dedb127f84fb5271e1465050b84bd85667e46fcd5da5",
-      "bytes": 704672,
+      "sha256": "480183710e4949a22cc173c1a77fa103912bea2933f89d27648763b0f1575c74",
+      "bytes": 687564,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3034,
-      "matchedBits": 3006,
-      "matchRate": 0.990771,
-      "zScore": 54.0651,
-      "tris": 19800,
+      "geomBits": 2948,
+      "matchedBits": 2920,
+      "matchRate": 0.990502,
+      "zScore": 53.2641,
+      "tris": 18780,
       "quantTransforms": [
         {
           "s": [

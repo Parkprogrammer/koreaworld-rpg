@@ -21,6 +21,9 @@ const OLD = [
   { k: 'daechi', lat: 37.50182, lon: 127.05163, sp: 'gink', h: 18, girth: 5, words: ['대치동 은행나무', '보호수', '수종 은행나무', '수령 약 580년', '강남구 대치동'] },
   // Eunhaeng-ro in Jeonju Hanok Village: over 600 years old (jjan.kr/article/20180816647225); height and girth are estimates
   { k: 'eunhaeng', lat: 35.81698, lon: 127.1522, sp: 'gink', h: 16, girth: 4.8, words: ['은행로 은행나무', '보호수', '수종 은행나무', '수령 약 600년', '전주시 완산구 풍남동'] },
+  // the two in the lecture yard of Jeonju Hyanggyo, places from OpenStreetMap; age, height and girth are estimates
+  { k: 'hyanggyo-e', lat: 35.81252, lon: 127.15736, sp: 'gink', h: 17, girth: 4.4, words: ['전주향교 은행나무', '보호수', '수종 은행나무', '전주시 완산구 교동'] },
+  { k: 'hyanggyo-w', lat: 35.8125, lon: 127.15702, sp: 'gink', h: 16, girth: 4, words: ['전주향교 은행나무', '보호수', '수종 은행나무', '전주시 완산구 교동'] },
 ];
 const NAME = { gink: '은행나무', zelk: '느티나무' };
 

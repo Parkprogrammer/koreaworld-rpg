@@ -9,10 +9,8 @@
 import { hash, isBldg, pip } from './alley-life.js';
 import { lin, newPart, shaper, smooth, solid, vert } from './red-road.js';
 import { rows } from './sharosu-gil.js';
+import { EUNHAENG, lineDist, TAEJO } from '../props/jeonju-lines.js';
 
-// world metres (x east, z south)
-export const TAEJO = [[15055.7, 194468.4], [15108.6, 194450.8], [15171.6, 194430.1], [15273.6, 194396.7], [15336.4, 194376.3], [15404.9, 194355.7], [15482.3, 194331.1], [15533.3, 194315.2], [15590.6, 194295.6]];
-export const EUNHAENG = [[15355.2, 194040.2], [15370.6, 194132.1], [15388, 194243.7], [15394.1, 194285.4], [15404.9, 194355.7], [15413.5, 194432.3], [15418.7, 194482], [15428.3, 194556.6], [15436.9, 194624.1], [15443.4, 194676.9]];
 export const TILES = [[30, 388], [31, 388], [30, 389], [31, 389]], MID = [15380, 194375], SHOW = 520;
 const STEP = 3, COLS = 6, LIFT = .015, NOL = [0, 0, 0, 0], LIM = [4.6, 3.9], FARTHEST = 3.05; // half widths, and how far the channel is from the middle where the road is wide enough
 export const dry = month => month === 12 || month < 3;
@@ -128,7 +126,7 @@ if(sK<.5){float side=exp(-(vS.y+vG.y)*.45)+exp(-(vG.z-vS.y)*.45);
           const k = Math.min(kerb[q], e[q] - .2); ds[q ? 4 : 2] = sd * Math.max(0, k - .15); ds[q ? 5 : 1] = sd * Math.max(0, k + .09);
         }
         // Eunhaeng-ro stops where Taejo-ro's stone begins
-        const own = (px, pz) => li ? Math.min(...TAEJO.slice(1).map((b, k) => dist(px, pz, [...TAEJO[k], ...b]))) - LIM[0] + .25 : 9;
+        const own = (px, pz) => li ? lineDist(TAEJO, px, pz) - LIM[0] + .25 : 9;
         ds.forEach((d, k) => { const j = i * w + k, px = x - uz * d, pz = z + ux * d; P[j * 2] = px; P[j * 2 + 1] = pz; D[j] = Math.min(9, drive(px, pz), own(px, pz)); id[j] = vert(o, px, top(px, pz) + LIFT, pz, 0, 1, 0, [1, 1, 1], s, d, [0, e[0], e[1], D[j]], NOL); });
         yield;
       }
