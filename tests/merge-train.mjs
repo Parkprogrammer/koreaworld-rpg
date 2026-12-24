@@ -291,6 +291,17 @@ try {
   for (const [file, text] of Object.entries(made(['a', 'b'], 2, 'bb', 'by hand')))
     assert.equal(at(file), file.endsWith('atlas.js') ? sheet(['a', 'b'], 2, 'new') : text, file + ' is the first PR\'s, with what the others wrote by hand');
 
+  // Two changes to one shader file both counted up its name: the train keeps the tip's name and joins the rest. More than the name waits.
+  const shader = (top, key, foot, more = '') => `${top}\nvoid a() {}\nvoid b() {}\nvoid c() {}\nm.customProgramCacheKey = () => 'box-surface-${key}';\n${foot}\n${more}`;
+  git('checkout', '-q', '--detach', old);
+  const glsl = commit({ 's.js': shader('top', 8, 'foot') });
+  const sBranch = (number, files) => { git('checkout', '-q', '--detach', glsl); return { number, title: 'T' + number, head: { sha: commit(files), label: 'o:b' + number } }; };
+  const s1 = sBranch(20, { 's.js': shader('top one', 9, 'foot') }), s2 = sBranch(21, { 's.js': shader('top', 12, 'foot two') });
+  const s3 = sBranch(22, { 's.js': shader('top three', 9, 'foot') }), s4 = sBranch(23, { 's.js': shader('top', 9, 'foot', "n.customProgramCacheKey = () => 'other-1';\n") });
+  const s5 = sBranch(24, { 'n.txt': 'top one\nkey 9\n' }), s6 = sBranch(25, { 'n.txt': 'top\nkey 12\n' });
+  const keyed = assemble(glsl, [s1, s2, s3, s4, s5, s6]);
+  assert.deepEqual([keyed.aboard, keyed.later, keyed.alone].map(l => l.map(p => p.number)), [[20, 21, 24], [22, 23, 25], []]);
+  assert.equal(git('show', keyed.tip + ':s.js'), shader('top one', 9, 'foot two').trim(), 'both changes, the name of the first aboard');
   // Main moved under a group that passed: it rides on from the new main at once, and only when nobody aboard conflicts.
   const d1 = branch(5, { 'x.md': '1' }), d2 = branch(6, { 'y.md': '1' }), docs = assemble(old, [d1, d2]);
   git('checkout', '-q', '--detach', old);

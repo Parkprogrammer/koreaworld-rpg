@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join as join_ } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { overlap, plan, readsBuild } from './ci-tests.mjs';
-import { groupOf, isSharedList, keepParts, mergeShared } from './lib/json-merge.mjs';
+import { alignShaderKeys, groupOf, isSharedList, keepParts, mergeShared } from './lib/json-merge.mjs';
 
 export const label = 'ready to merge';
 // Works on branches that are older than the script too.
@@ -165,7 +165,7 @@ function join(base, head, message) {
 // Conflicts that need no decision, settled as scripts/merge-main.mjs does: shared lists keep the entries of both sides,
 // and a made group that both sides changed stays as `base` has it (see GENERATED). Anything else: null.
 function settle(base, [tree, ...rows]) {
-  const open = new Map(), put = new Map(), groups = new Set();
+  const open = new Map(), put = new Map(), groups = new Set(), keyed = [];
   for (const row of rows) {
     const found = /^(\d+) ([0-9a-f]+) ([123])\t(.+)$/s.exec(row);
     if (!found) break;
@@ -183,10 +183,20 @@ function settle(base, [tree, ...rows]) {
       const { conflicts, data } = mergeShared(file, ...[1, 2, 3].map(stage => bytes(stages[stage])));
       if (conflicts.length) return null;
       put.set(file, save(data));
-    } else return null;
+    } else if (all(stages) && /\.m?js$/.test(file)) keyed.push(file);
+    else return null;
   }
   const dir = mkdtempSync(join_(tmpdir(), 'koop-settle-'));
   try {
+    // Both sides counted up the name of a shader (see SHADER_KEY): with main's name on all sides the rest has to merge by itself.
+    for (const file of keyed) {
+      const stages = open.get(file), sides = alignShaderKeys(blob(stages[2]), blob(stages[1]), blob(stages[3]));
+      if (!sides) return null;
+      sides.forEach((side, i) => writeFileSync(join_(dir, String(i)), side));
+      const merged = spawnSync('git', ['merge-file', '-p', '0', '1', '2'], { ...options, cwd: dir });
+      if (merged.status !== 0) return null;
+      put.set(file, save(merged.stdout));
+    }
     for (const group of groups) {
       for (const file of group.whole) put.set(file, git('rev-parse', `${base}:${file}`));
       for (const [file, patterns] of Object.entries(group.parts)) {
