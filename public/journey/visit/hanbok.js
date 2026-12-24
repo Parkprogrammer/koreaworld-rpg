@@ -8,7 +8,7 @@ export function createHanbok(kit, site, ll) {
   const { G, P, st } = kit, at = { x: 0, z: 0 }; [at.x, at.z] = kit.toXZ(ll[0], ll[1]); let nice = 6, told = new Set();
   const sex = () => kit.body()?.userData.look.sex === 'm' ? 'm' : 'f';
   function step() {
-    if (at.y == null) { const q = kit.place(at.x, at.z, 1.9); if (q) { Object.assign(at, q); let yaw = 0, best = -1; for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI; let f = 0; for (let r = 1.5; r < 12; r += 1.5) { if (G.streamer.collider.hits?.({ x: q.x + sin(a) * r, z: q.z + cos(a) * r }, .3)) break; f = r; } if (f > best) { best = f; yaw = a; } } at.yaw = yaw; at.prop = kit.props.add({ id: 'hanbok-' + site.id, kind: 'hanbok', x: q.x, y: q.y, z: q.z, yaw, sets: SETS, text: ['한복 대여', '갈아입고 산책'], back: '#7a2436', ink: '#fbeedb' }); } }
+    if (at.y == null) { const q = kit.place(at.x, at.z, 1.9); if (q) { Object.assign(at, q); let yaw = 0, best = -1; for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI; let f = 0; for (let r = 1.5; r < 12; r += 1.5) { if (G.streamer.collider.hits?.({ x: q.x + sin(a) * r, z: q.z + cos(a) * r }, .3)) break; f = r; } if (f > best) { best = f; yaw = a; } } at.yaw = yaw; at.prop = kit.props.add({ id: 'hanbok-' + site.id, kind: 'hanbok', redo() { kit.props.remove(this); at.y = null; }, x: q.x, y: q.y, z: q.z, yaw, sets: SETS, text: ['한복 대여', '갈아입고 산책'], back: '#7a2436', ink: '#fbeedb' }); } }
     greet();
   }
   function open() {

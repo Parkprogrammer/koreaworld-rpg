@@ -8,8 +8,8 @@ const WAIT = ['조금만 있으면 뜨겠다', '아우 추워, 손 시려', '저
 
 export function createSunrise(kit, site, ll) {
   const { G, P, st } = kit, at = { x: 0, z: 0 }, [y, m, dd] = kstDate(), T = sunTimes(ll[0], ll[1], y, m, dd), day = (Date.UTC(y, m - 1, dd) - Date.UTC(y, 0, 1)) / 864e5 + 1, b = riseBearing(ll[0], day) * PI / 180, yaw = atan2(sin(b), -cos(b)), cam = -b; let on = null;
-  [at.x, at.z] = kit.toXZ(ll[0], ll[1]);
-  const spot = () => at.y != null ? at : (o => Object.assign(at, o && (kit.place(o.x, o.z, 1, 9) || kit.place(at.x, at.z, 1)) || {}))(kit.lookout(at.x, at.z, b));
+  [at.x, at.z] = kit.toXZ(ll[0], ll[1]); const x0 = at.x, z0 = at.z;
+  const spot = () => at.y != null ? at : (o => Object.assign(at, o && (kit.place(o.x, o.z, 1, 9) || kit.place(x0, z0, 1)) || {}))(kit.lookout(x0, z0, b));
   const clear = () => !['rain', 'snow'].includes(G.weather?.mode);
   async function crowd(run) {
     const seats = [[-2.6, .6], [2.4, .9], [-4.3, -1.2], [4.4, -.7]]; for (const [s, f] of seats) {
@@ -35,7 +35,7 @@ export function createSunrise(kit, site, ll) {
   function stop() { const run = on; if (!run) return; on = null; run.free?.(); for (const A of run.people) { kit.stopAct(A); setTimeout(() => A.d && kit.send(A), 3000 + Math.random() * 6000); } }
   return {
     id: 'sunrise', icon: '🌅', name: '해돋이 기다리기', hint: `오늘 해 뜨는 시각 ${T ? hhmm(T.rise) : ''}`, at, start: begin,
-    step() { if (at.y == null) { const q = spot(); if (q.y != null && !at.on) { at.on = kit.props.add({ id: 'sun-' + site.id, kind: 'board', x: q.x + sin(yaw + 1.75) * 3.6, y: 0, z: q.z + cos(yaw + 1.75) * 3.6, yaw: yaw + PI, text: ['해돋이 자리', `오늘 해 뜸 ${hhmm(T.rise)}`] }); at.on.y = G.surfaceAt(at.on.x, at.on.z, q.y + 2, 2.8); } } },
+    step() { if (at.y == null) { const q = spot(); if (q.y != null && !at.on) { at.on = kit.props.add({ id: 'sun-' + site.id, kind: 'board', redo() { if (on) return false; kit.props.remove(this); at.y = null; at.on = null; }, x: q.x + sin(yaw + 1.75) * 3.6, y: 0, z: q.z + cos(yaw + 1.75) * 3.6, yaw: yaw + PI, text: ['해돋이 자리', `오늘 해 뜸 ${hhmm(T.rise)}`] }); at.on.y = G.surfaceAt(at.on.x, at.on.z, q.y + 2, 2.8); } } },
     near(out) { if (on) { if (on.up && !on.wish) out.push({ kind: 'visit', x: P.x, z: P.z, d: -1, r: 2, low: -2, icon: '🙏', label: '소원 빌기', run: wish }); return; } const d = kit.away(at); if (at.y != null && d < 7) out.push({ kind: 'visit', x: at.x, z: at.z, d, r: 7, icon: '🌅', label: '해돋이 기다리기', run: begin }); },
     info: () => on && { u: +on.u.toFixed(2), people: on.people.length, up: on.up }, dispose() { stop(); },
   };

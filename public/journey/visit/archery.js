@@ -7,7 +7,7 @@ const { sin, cos, PI, hypot, min, max, abs, atan2 } = Math, LEAN = .262;
 const KEY = () => ['KeyF', 'KeyE'].some(k => globalThis.__game.keys.has(k)), WORD = { short: '짧았어요. 끝까지 당겨요', left: '왼쪽으로 빗나갔어요', right: '오른쪽으로 빗나갔어요', high: '조금 높았어요', low: '조금 낮았어요' };
 
 export function createArchery(kit, site, ll) {
-  const { G, P, st } = kit, THREE = G.THREE, at = { x: 0, z: 0 }, LIFT = lift(); [at.x, at.z] = kit.toXZ(ll[0], ll[1]); let on = null, bow = null, sticks = null, hud = null, tries = 0;
+  const { G, P, st } = kit, THREE = G.THREE, at = { x: 0, z: 0 }, put = [], LIFT = lift(); [at.x, at.z] = kit.toXZ(ll[0], ll[1]); let on = null, bow = null, sticks = null, hud = null, tries = 0;
   // a line of 30 m without anything in the way
   function lay() {
     const c = G.streamer?.collider, near = [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8], [14, 10], [-14, 10], [14, -10], [-14, -10]]; let best = null, bs = 0; if (!c) return;
@@ -17,9 +17,9 @@ export function createArchery(kit, site, ll) {
     } } return best;
   }
   function step() {
-    if (at.y != null || tries > 20) return; tries++; const q = lay(); if (!q) return; Object.assign(at, q); const f = [sin(at.yaw), cos(at.yaw)], r = [-f[1], f[0]], b = at.board = { x: at.x + f[0] * BOW.range, z: at.z + f[1] * BOW.range }; b.y = G.surfaceAt(b.x, b.z, at.y + 3, 2.8);
-    kit.props.add({ id: 'bow-board-' + site.id, kind: 'target', ...b, yaw: at.yaw + PI, board: BOW.board }); kit.props.add({ id: 'bow-line-' + site.id, kind: 'line', x: at.x, y: at.y, z: at.z, yaw: at.yaw }); const s = { x: at.x + r[0] * -2.4 - f[0] * 1, z: at.z + r[1] * -2.4 - f[1] * 1 };
-    kit.props.add({ id: 'bow-sign-' + site.id, kind: 'board', x: s.x, y: G.surfaceAt(s.x, s.z, at.y + 2, 2.8), z: s.z, yaw: at.yaw + PI, text: ['국궁 체험', '화살 열 발 2,000원'] });
+    const again = () => { if (on) return false; for (const p of put) kit.props.remove(p); put.length = 0; at.y = null; tries = 0; }; if (at.y != null || tries > 20) return; tries++; const q = lay(); if (!q) return; Object.assign(at, q); const f = [sin(at.yaw), cos(at.yaw)], r = [-f[1], f[0]], b = at.board = { x: at.x + f[0] * BOW.range, z: at.z + f[1] * BOW.range }; b.y = G.surfaceAt(b.x, b.z, at.y + 3, 2.8);
+    put.push(kit.props.add({ redo: again, id: 'bow-board-' + site.id, kind: 'target', ...b, yaw: at.yaw + PI, board: BOW.board })); put.push(kit.props.add({ redo: again, id: 'bow-line-' + site.id, kind: 'line', x: at.x, y: at.y, z: at.z, yaw: at.yaw })); const s = { x: at.x + r[0] * -2.4 - f[0] * 1, z: at.z + r[1] * -2.4 - f[1] * 1 };
+    put.push(kit.props.add({ redo: again, id: 'bow-sign-' + site.id, kind: 'board', x: s.x, y: G.surfaceAt(s.x, s.z, at.y + 2, 2.8), z: s.z, yaw: at.yaw + PI, text: ['국궁 체험', '화살 열 발 2,000원'] }));
   }
   // the bow in the hand (one mesh), and one box for the string, the arrows and their feathers (instances)
   function tools() {

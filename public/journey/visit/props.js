@@ -3,8 +3,8 @@
 const { sin, cos, PI } = Math, WOOD = 0x6b4a2f, DARK = 0x3a2a1e, PALE = 0xe9e0cc, RED = 0xb23327, STONE = 0x9a968c;
 const NEAR = 170, CELL = [256, 128], COLS = 4, ROWS = 4;
 
-export function createProps(THREE, scene) {
-  const all = new Set(); let body = null, tex = null, shown = '';
+export function createProps(THREE, scene, floor = () => NaN) {
+  const all = new Set(); const redone = new Map(); let body = null, tex = null, shown = '';
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82 }), PLAIN = [1 - .5 / COLS, .5 / ROWS], c = new THREE.Color();
   // box in the stand's own metres: x right, y up, z towards the reader. top: the width of the upper edge as a share of the lower
   function box(B, x, y, z, w, h, d, hex, top = 1, tilt = 0) {
@@ -57,8 +57,11 @@ export function createProps(THREE, scene) {
   function drop() { if (body) { body.removeFromParent(); body.geometry.dispose(); } tex?.dispose(); body = tex = null; }
   return {
     /** s: { id, kind, x, y, z, yaw, text: [name, line] } */
-    add(s) { all.add(s); return s; }, remove(s) { all.delete(s); shown = ''; },
-    step(x, z) { const list = [...all].filter(s => Math.hypot(s.x - x, s.z - z) < NEAR * (s.on ? 1.15 : 1)); for (const s of all) s.on = false; for (const s of list) s.on = true; const key = list.map(s => s.id).join(); if (key !== shown) { shown = key; build(list); } },
+    add(s) { s.floor = floor(s.x, s.z); all.add(s); return s; }, remove(s) { all.delete(s); shown = ''; },
+    step(x, z) { const list = [...all].filter(s => Math.hypot(s.x - x, s.z - z) < NEAR * (s.on ? 1.15 : 1)); for (const s of all) s.on = false; for (const s of list) s.on = true; 
+      // The ground is coarse when a site is first seen from afar and settles as its tiles arrive: what stood on the old one is put up again
+      for (const s of list) if (s.redo && Math.abs(floor(s.x, s.z) - s.floor) > .12 && (s.redone = (redone.get(s.id) || 0) + 1) <= 12 && s.redo() !== false) { redone.set(s.id, s.redone); shown = ''; return; }
+      const key = list.map(s => s.id).join(); if (key !== shown) { shown = key; build(list); } },
     get meshes() { return body ? [body] : []; }, dispose() { drop(); all.clear(); mat.dispose(); shown = ''; },
   };
 }

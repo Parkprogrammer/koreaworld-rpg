@@ -5,7 +5,7 @@ import { TOURS } from './sites.js';
 export function createTour(kit, site, id) {
   const { G, P } = kit, T = TOURS[id], stops = T.stops.map(([k, name, lat, lon]) => { const [x, z] = kit.toXZ(lat, lon); return { id: k, name, x, z, y: null }; }), got = () => Object.fromEntries(stops.map(s => [s.id, kit.has(`${id}:${s.id}`)])), at = stops[0]; let mark = null, busy = false;
   function step() {
-    for (const s of stops) if (s.y == null && kit.away(s) < 170) { const q = kit.place(s.x, s.z, .6); if (q) { Object.assign(s, q); let yaw = 0, best = -1; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; let r = 1; while (r < 8 && !G.streamer.collider.hits?.({ x: q.x + Math.sin(a) * r, z: q.z + Math.cos(a) * r }, .3)) r++; if (r > best) { best = r; yaw = a; } } s.yaw = yaw; kit.props.add({ id: `stamp-${id}-${s.id}`, kind: 'stamp', x: q.x, y: q.y, z: q.z, yaw, text: [s.name, T.name] }); } }
+    for (const s of stops) if (s.y == null && kit.away(s) < 170) { const q = kit.place(s.x, s.z, .6); if (q) { Object.assign(s, q); let yaw = 0, best = -1; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; let r = 1; while (r < 8 && !G.streamer.collider.hits?.({ x: q.x + Math.sin(a) * r, z: q.z + Math.cos(a) * r }, .3)) r++; if (r > best) { best = r; yaw = a; } } s.yaw = yaw; kit.props.add({ id: `stamp-${id}-${s.id}`, kind: 'stamp', redo() { if (busy) return false; kit.props.remove(this); s.y = null; }, x: q.x, y: q.y, z: q.z, yaw, text: [s.name, T.name] }); } }
     const m = G.map; if (mark && m?.dest === mark && kit.away(mark) < 12) { m.dest = null; mark = null; }
   }
   function guide() { const n = nextStop(stops, got(), P.x, P.z), m = G.map; if (!n || !m) return null; m.dest = mark = { x: n.stop.x, z: n.stop.z, label: n.stop.name }; return n; }

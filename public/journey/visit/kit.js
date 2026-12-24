@@ -11,7 +11,7 @@ export const L = s => globalThis.__i18n?.tr?.(s) ?? s;
 const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
 export function createKit({ G, toast, toXZ, reward, saved, save }) {
-  const st = G.st, P = st.pos, loops = new Set(), props = createProps(G.THREE, G.scene), people = new Set(); let raf = 0, tf = 0;
+  const st = G.st, P = st.pos, loops = new Set(), props = createProps(G.THREE, G.scene, (x, z) => G.surfaceAt(x, z, G.heightAt(x, z) + 2, 2.8)), people = new Set(); let raf = 0, tf = 0;
   const coll = () => G.streamer?.collider, kit = {
     G, st, P, toXZ, props, people, saved, say: s => toast?.(s), cue: (n, g = .4, x, z, o) => globalThis.__koopSfx?.cue?.(n, g, x, z, o),
     ground: (x, z, y = P.y) => G.surfaceAt(x, z, y + 1, 2), water: (x, z) => G.coverAt?.(x, z) === 3 && !(G.surfaceAt(x, z, P.y + 2, 2.8) > G.heightAt(x, z) + .3),
