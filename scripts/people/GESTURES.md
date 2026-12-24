@@ -128,4 +128,8 @@ A double keeps a gesture for as long as its code asks for it: `keepDoing(n, 'aim
 
 `public/interact/contact.js` (`__game.contact`) shares the push when the player meets a citizen, by weight. A citizen carries it in `shv`, a fall in `shv.fall` with `kdT`. The movements are in `public/people/contact-moves.js`: `bumped`, `tumble`, `hand_up`, `greet_bow`, `brace`, `use_at`, `drink_tap`, `pull_up`, `dip`, `waist`. In `st.doing` or `st.seat.doing`, `at` holds points of the world that become points of the body in `arg`, and `over` means that the legs go on walking.
 
+`public/interact/loose.js` (`__game.loose`) holds things that lie about and move: `add(kind, x, y, z)`, `pick(thing)`, `toss()`, `drop()`, `held`. Kinds, sizes and weights are in `KINDS`, where things are left in `LEFT`, bin openings in `BINS`. While something is held, `hands.carry(name)` keeps the arms with it and gives way to every other movement. Movements: `pick_up`, `carry_thing`, `toss`. On the sit-up bench: `sit_up`, with `arg.up` from lying back to upright.
+
+On a slope or a step each foot of the player finds its own height (`footing` in `public/people/feet.js`): the body goes down until the lower foot stands, the other knee bends, and the soles follow the slope. It runs only while the player stands on the ground itself.
+
 An outdoor seat needs its height in metres as the eighth value of its line in `public/data/city-interact.json`. Without it the player cannot sit down.
