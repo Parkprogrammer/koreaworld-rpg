@@ -14,7 +14,7 @@ export function shaderQuery(src = (() => { try { return fs.readFileSync('src/seo
 const BOOT_DATA = [
   ['chunks/manifest.json', true],
   ['data/streamer-shaders.json' + shaderQuery(), true],
-  ['data/world-static.json', false],
+  ['data/world-pack.json', false],
   ['data/seoul-dongs.json', false],
   ['data/han-river.json', false],
   ['data/cheonggyecheon.json', true],
