@@ -3,6 +3,7 @@
 // 일요일과 공휴일 대부분 휴무, 다만 공공심야, 휴일지킴이 약국처럼 날마다 돌아가며 문을 여는 당번 약국이 있다(DUTY). 시각은 게임 시각, 날짜는 실제 KST 날짜.
 // openDay.lunar: 설날, 추석 당일에만 더 바뀌는 업종 (동네 식당, 미용실, 옷가게 등은 쉬고 치킨, 빵집, 카페는 짧게; 편의점, PC방은 그대로, 추정).
 import { bokOf, holidayOf, isSuneung, kstDate, lunarEve, lunarPhase, schoolCeremony, summerPeak } from './kr-holidays.js';
+import { closesOn, martRule, SUNDAY } from './mart-days.js';
 
 // 'wd' 평일, 'sat' 토요일, 'rest' 일요일과 공휴일(토요일인 공휴일 포함). __game.weekday(0 일 .. 6 토)가 있으면 그 요일로 본다 (점검용)
 // 시내 도로 속도(km/h, city-interact.json taxiSpeed): 쉬는 날이면 휴일 값, 평일이면 출퇴근 시간대 값 또는 평일 평균. 여름 휴가 절정(kr-holidays summerPeak,
@@ -111,12 +112,17 @@ export function laundryService(name = '') {
 
 // 같은 간판 분류 안에서 시간이 다른 곳 (J.byName: 분류 -> [[이름 조각, 시간 분류]]): 은행 분류의 우체국은 우편 창구 시간(post)
 export const subKind = (k, J, id = '') => (id && J?.byName?.[k]?.find(([w]) => id.split('@')[0].includes(w))?.[1]) || k;
-// 대형마트, 준대규모점포(기업형 슈퍼) 의무휴업(유통산업발전법 12조의2): 한 달 두 번, 대부분 시군구가 둘째, 넷째 일요일 (몇 곳은 평일로
-// 바꿨으나 시군구별 표가 없어 모두 일요일, 추정). 영업시간 제한 0~10시는 J.open.martBig. __game.weekday로 요일을 고정하면 몇째 주인지 몰라 false
-export const MART_OFF = { kinds: ['martBig'], weeks: [2, 4], wd: 0 };
-export function martOff(k, t = Date.now(), g = globalThis.__game?.weekday) {
+// 대형마트, 준대규모점포(기업형 슈퍼) 의무휴업: 한 달 두 번, 대부분 둘째, 넷째 일요일이고 대구, 부산, 청주, 서초구 등은 평일 (lib/mart-days.js 시군구 표).
+// 가게 열쇠(id: 이름@x,z)의 자리로 시군구를 알고(__game.areaAt), 모르면 일요일. 영업시간 제한 0~10시는 J.open.martBig.
+// __game.weekday로 요일을 고정하면 몇째 주인지 몰라 false
+export const MART_OFF = { kinds: ['martBig'] };
+export function martRuleOf(id = '') {
+  const m = /^(.*)@(-?\d+),(-?\d+)$/.exec(id || ''), a = m && globalThis.__game?.areaAt?.(+m[2], +m[3]);
+  return a ? martRule(a.sido, a.gu, m[1]) : SUNDAY;
+}
+export function martOff(k, t = Date.now(), g = globalThis.__game?.weekday, id = '') {
   if (!MART_OFF.kinds.includes(k) || Number.isInteger(g)) return false;
-  const d = kstDate(t); return d.wd === MART_OFF.wd && MART_OFF.weeks.includes(Math.ceil(d.d / 7));
+  const d = kstDate(t); return closesOn(martRuleOf(id), d.d, d.wd);
 }
 // 이름에 '24시'(24h)나 '무인'이 든 가게는 날마다 24시간 (간판에 그렇게 써 붙인 가게: 24시 동물의료센터, 24시 빨래방, 무인 아이스크림 할인점 등).
 // 관공서, 도서관은 빼고, 대형마트(영업시간 제한 0~10시와 의무휴업, 법)는 빼고 그대로
@@ -131,7 +137,7 @@ export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.w
   if (k === 'pharm' && id && fnv(id + ':npm') < NIGHT_PHARM.share) { const o = J?.openDay?.[dayType(t, g)]?.pharm, b = o === undefined ? J?.open?.pharm : o; return [b ? b[0] : NIGHT_PHARM.restStart, NIGHT_PHARM.end]; }
   if (k === 'pharm' && id && dayType(t, g) === 'rest' && dutyPharm(id, t)) return DUTY.h;
   if (weeklyOff(k, id, t, g)) return null;
-  if (martOff(k, t, g)) return null;
+  if (martOff(k, t, g, id)) return null;
   if (k === 'bank') { const b = bankDay(t, g); if (b === 'closed') return null; if (b === 'late') { const o = J?.open?.bank; return o ? [BANK_DAY.late, o[1]] : o; } }
   if (NIGHT_OFF[k] && id && fnv(id + ':24') < NIGHT_OFF[k].share) return NIGHT_OFF[k].h;
   const m = lunarDay(t) && J?.openDay?.lunar;
