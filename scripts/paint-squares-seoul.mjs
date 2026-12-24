@@ -6,6 +6,7 @@
  *   Lawn, wood, field and plain urban ground inside a square -> 6 paved square (the few asphalt ones too: worn asphalt is as light as stone from above).
  *   Only places at least two points (20 m) wide: a narrower strip would come out as a row of dots. Water, bare soil, school yards, campuses and car parks stay.
  *   TRACED adds squares that the map data leaves out.
+ *   A point under a tree whose stone surround is part of a plaza model keeps its wood, or the surround would stand empty (tests/station-artium-plaza.mjs).
  *   Idempotent.
  * Usage: node scripts/paint-squares-seoul.mjs [--check], afterwards node scripts/build-playgrounds.mjs
  */
@@ -30,6 +31,8 @@ const TRACED = [
   ['s', [[126.97144, 37.55534, 126.97173, 37.55534, 126.97173, 37.55664, 126.97205, 37.55664, 126.97209, 37.55492, 126.97197, 37.55454, 126.9717, 37.55437, 126.97133, 37.55437, 126.97133, 37.55504]]], // Seoul Station, east plaza
   ['s', [[126.97001, 37.55599, 126.97134, 37.55599, 126.97134, 37.55383, 126.97001, 37.55383]]], // floor under the raised Seoul Station halls
 ];
+const TREES = [[7400, 6350]]; // COEX north plaza
+
 const want = new Uint8Array(nx * nz);
 for (const [, raw] of [...read('data/overture-squares.json').rows, ...TRACED]) {
   const rings = raw.map(r => { const p = []; for (let i = 0; i < r.length; i += 2) p.push([(r[i] - O.lon) * O.kx, (O.lat - r[i + 1]) * O.kz]); return p; });
@@ -45,6 +48,7 @@ for (const [, raw] of [...read('data/overture-squares.json').rows, ...TRACED]) {
     if (hit[q] && hit[q + 1] && hit[q + w] && hit[q + w + 1]) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) want[(j0 + j + b) * nx + i0 + i + a] = 6;
   }
 }
+for (const [x, z] of TREES) want[Math.round((z - z0) / cell) * nx + Math.round((x - x0) / cell)] = 0;
 
 const OPEN = new Set([0, 1, 2, 11, 15, 32]), was = {};
 let changed = 0;
