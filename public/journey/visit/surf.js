@@ -1,6 +1,7 @@
 // The surf of a beach. One can wade in: the body sinks with the depth, the water slows the legs, and every few seconds a wave runs in
 // that shoves towards the sand and pulls back a little. A jump at the right moment clears it. Farther out swim/swim.js takes over.
 // Slope, period and heights are estimates of a sand beach on a fair day (core.js).
+import { byHand } from './kit.js';
 import { sinkAt, dragAt, waveOf, crestAt, shoveAt, meet, surfReward, WAVE, WADE } from './core.js';
 const { sin, cos, hypot, min, max, PI, abs, exp } = Math;
 const HALF = 34, STEP = 2, ROW = [[-2.6, 0, 0], [-1.0, .45, .55], [-.25, .95, .95], [.15, 1, 1], [.55, .45, 1], [1.7, .06, .75], [3.2, .02, 0]];          // across the crest: metres to the beach, height, foam
@@ -43,7 +44,7 @@ export function createSurf(kit, site) {
       else kit.say(`🌊 파도 넘기 ${run}번째`); if (run > best) { best = run; kit.best('surf:' + site.id, run); }
     } else {
       hitH = wave.h; const s = sin(st.yaw), c = cos(st.yaw), nx = wave.nx, nz = wave.nz; G.hands?.react?.('bumped', { seconds: .9, arg: { x: nx * c - nz * s, z: nx * s + nz * c, hard: .35 + .6 * wave.h } });
-      if (run >= 3) kit.say(`💦 파도에 맞았어요. ${run}번에서 끝`); else if (!told) { told = true; kit.say('💦 파도가 밀어내요! 물마루가 닿을 때 뛰면(Space) 넘을 수 있어요'); } run = 0;
+      if (run >= 3) kit.say(`💦 파도에 맞았어요. ${run}번에서 끝`); else if (!told) { told = true; kit.say(byHand('💦 파도가 밀어내요! 물마루가 닿을 때 뛰면(Space) 넘을 수 있어요', '💦 파도가 밀어내요! 물마루가 닿을 때 점프 단추로 넘을 수 있어요')); } run = 0;
     }
   }
   function frame(dt) {
@@ -59,13 +60,13 @@ export function createSurf(kit, site) {
   walked.visit = true;
   function chill() { const m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1; if (cold || !(wet > 3)) return; cold = true; if (m <= 5 || m >= 11) { kit.say(m <= 3 || m === 12 ? '🥶 겨울 바다예요. 발이 시려요! 물 온도는 10도에서 14도쯤(추정)' : '🥶 아직 물이 차요 (수온 추정)'); G.hands?.react?.('rub', { seconds: 2.6 }); } }
   return {
-    id: 'surf', icon: '🌊', name: '바다에 들어가 파도 넘기', hint: '물마루가 닿을 때 뛰면(Space) 넘어요', at: { x: site.x, z: site.z },
+    id: 'surf', icon: '🌊', name: '바다에 들어가 파도 넘기', hint: byHand('물마루가 닿을 때 뛰면(Space) 넘어요', '물마루가 닿을 때 점프하면 넘어요'), at: { x: site.x, z: site.z },
     step() {
       if (dead) return; const had = shore; shore = kit.afoot() || st.swimP ? find() : null; if (shore) { const e = edge(P.x, P.z, shore.nx, shore.nz, 26); d = e ?? d; } if (!shore) { if (mesh) mesh.visible = false; if (!had) return void (st.sink = 0); }
       if (shore && !had) { lx = P.x; lz = P.z; kit.loop(frame); } if (shore && !st.bike) { if (!mine || st.swim !== mine) { swim = st.swim; mine = (dt, ...a) => !st.swimP && kit.afoot() && wading() ? false : swim?.(dt, ...a); st.swim = mine; } st.onWalk = walked; } else release();
       wet = shore && d > .6 ? wet + 1 : max(0, wet - 1); chill();
     },
-    near(out) { if (shore && d > -14 && d <= 0 && !over && !wet) out.push({ kind: 'visit', x: P.x, z: P.z, d: 1, r: 2, low: 1, icon: '🌊', label: '바다로 걸어 들어가기', run: () => { const goal = 3.2; kit.say('🌊 파도가 오면 뛰어요(Space). 이어서 5번 넘으면 보상'); let left = 14; kit.hold(dt => { left -= dt; if (kit.moving() || left < 0 || !shore || d > goal) return false; const v = 1.3 * dragAt(waist()); kit.turn(Math.atan2(-shore.nx, -shore.nz), dt); P.x -= shore.nx * v * dt; P.z -= shore.nz * v * dt; d += v * dt; lx = P.x; lz = P.z; const g = G.surfaceAt(P.x, P.z, P.y, 1.2); if (Number.isFinite(g)) P.y = g; st.walkPhase += dt * v * 1.7; G.velVec.set(-shore.nx * v, 0, -shore.nz * v); return true; }); } }); },
+    near(out) { if (shore && d > -14 && d <= 0 && !over && !wet) out.push({ kind: 'visit', x: P.x, z: P.z, d: 1, r: 2, low: 1, icon: '🌊', label: '바다로 걸어 들어가기', run: () => { const goal = 3.2; kit.say(byHand('🌊 파도가 오면 뛰어요(Space). 이어서 5번 넘으면 보상', '🌊 파도가 오면 점프 단추를 눌러요. 이어서 5번 넘으면 보상')); let left = 14; kit.hold(dt => { left -= dt; if (kit.moving() || left < 0 || !shore || d > goal) return false; const v = 1.3 * dragAt(waist()); kit.turn(Math.atan2(-shore.nx, -shore.nz), dt); P.x -= shore.nx * v * dt; P.z -= shore.nz * v * dt; d += v * dt; lx = P.x; lz = P.z; const g = G.surfaceAt(P.x, P.z, P.y, 1.2); if (Number.isFinite(g)) P.y = g; st.walkPhase += dt * v * 1.7; G.velVec.set(-shore.nx * v, 0, -shore.nz * v); return true; }); } }); },
     info: () => ({ d: +d.toFixed(2), sink: +(st.sink || 0).toFixed(2), t: +t.toFixed(1), run, over, crest: line && crestAt(t) }),
     dispose() { dead = true; release(); st.sink = 0; if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); } },
   };

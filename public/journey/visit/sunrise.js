@@ -1,5 +1,6 @@
 // Waiting for the sun with other people. The clock of the game runs through the last minutes of the night in half a minute, so what
 // comes up is the real sun of today at its real place on the horizon (sun-core.js, environment.js). A wish can be made as it rises.
+import { byHand } from './kit.js';
 import { RISE, riseClock, riseBearing, waitTill } from './core.js';
 import { sunTimes, kstDate, hhmm } from '../sun-core.js';
 const { sin, cos, PI, min, max, atan2 } = Math, pick = a => a[Math.random() * a.length | 0];
@@ -18,14 +19,14 @@ export function createSunrise(kit, site, ll) {
   }
   function begin() {
     if (on || G.online?.hour != null) { if (!on) kit.say('🌅 함께하기에서는 시간이 실제와 같이 흘러 기다리기를 할 수 없어요'); return; }
-    const run = on = { u: 0, people: [], up: false, wish: false, talk: 1.5, set: 0 }; const left = waitTill(T.rise, G.clockH?.() ?? 5); kit.say(`🌅 해 뜨는 시각 ${hhmm(T.rise)}. ${left > 30 && left < 1380 ? '새벽까지 기다렸어요' : '곧 해가 떠요'}`);
+    const run = on = { u: 0, people: [], up: false, wish: false, talk: 1.5, set: 0 }; const left = waitTill(T.rise, G.clockH?.() ?? 5); kit.say(left > 30 && left < 1380 ? `🌅 새벽까지 기다렸어요. 오늘 해는 ${hhmm(T.rise)}에 떠요` : `🌅 곧 해가 떠요. 오늘 해는 ${hhmm(T.rise)}에 떠요`);
     G.setClockH?.(riseClock(T.rise, 0)); G.env.applyTod(3); G.setClockH?.(riseClock(T.rise, 0)); G.env.applyTod(3); void crowd(run); let y0 = st.camYaw, p0 = st.camPitch, k = 0; run.set = 0;
     const free = kit.hold(dt => { if (kit.moving() && run.u > .02) { stop(); return false; } kit.turn(yaw, dt, 3); return on === run; }); run.free = free;
     kit.loop(dt => {
       if (on !== run) return false; run.u = min(1.25, run.u + dt / RISE.seconds); k = min(1, k + dt / 2.5); const e = k * k * (3 - 2 * k), dy = atan2(sin(cam - y0), cos(cam - y0)); if (k < 1) { st.camYaw = y0 + dy * e; st.camPitch = p0 + (.02 - p0) * e; }
       if (run.u <= 1 && (run.set -= dt) <= 0) { run.set = .25; G.setClockH?.(riseClock(T.rise, run.u)); if ((run.sky = (run.sky || 0) + 1) % 8 === 0) G.env.applyTod(3); }
       if ((run.talk -= dt) <= 0 && run.people.length) { run.talk = run.up ? 2.2 : 4.6; kit.speak(pick(run.people), pick(!run.up ? WAIT : clear() ? UP : GREY)); }
-      if (!run.up && run.u > .68) { run.up = true; run.talk = .1; kit.cue('ripple_chime', .4); run.people.forEach((A, i) => { kit.stopAct(A, 'warm'); setTimeout(() => A.d && kit.act(A, ['photo', 'cheer', 'point', 'clap'][i % 4], { seconds: i % 4 ? 3 : 9 }), 300 + i * 500); }); if (!clear()) kit.say('☁️ 구름이 많아 해는 안 보이지만 날이 밝았어요'); else kit.say('🌅 해가 올라와요. E를 눌러 소원을 빌어요'); }
+      if (!run.up && run.u > .68) { run.up = true; run.talk = .1; kit.cue('ripple_chime', .4); run.people.forEach((A, i) => { kit.stopAct(A, 'warm'); setTimeout(() => A.d && kit.act(A, ['photo', 'cheer', 'point', 'clap'][i % 4], { seconds: i % 4 ? 3 : 9 }), 300 + i * 500); }); if (!clear()) kit.say('☁️ 구름이 많아 해는 안 보이지만 날이 밝았어요'); else kit.say(byHand('🌅 해가 올라와요. E를 눌러 소원을 빌어요', '🌅 해가 올라와요. 단추를 눌러 소원을 빌어요')); }
       if (run.wish && (run.wishT -= dt) <= 0) finish(run); else if (run.u >= 1.25) finish(run);
     });
   }

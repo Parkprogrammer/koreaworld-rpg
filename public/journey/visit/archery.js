@@ -1,6 +1,7 @@
 // Korean archery at the drill ground of the fortress. E draws the bow, E again lets go; the view is the aim. Gravity, the wind that
 // turns slowly and arms that tire decide the rest (core.js). The range is shorter than the 145 m of the sport, as for visitors.
 import './moves.js';
+import { byHand } from './kit.js';
 import { BOW, flight, lift, power, tremble, points, why, windAt, archeryReward } from './core.js';
 const { sin, cos, PI, hypot, min, max, abs, atan2 } = Math, LEAN = .262;
 const WORD = { short: '짧았어요. 끝까지 당겨요', left: '왼쪽으로 빗나갔어요', right: '오른쪽으로 빗나갔어요', high: '조금 높았어요', low: '조금 낮았어요' };
@@ -37,7 +38,7 @@ export function createArchery(kit, site, ll) {
     hud = document.createElement('div'); hud.id = 'visit-bow'; hud.innerHTML = '<i></i><p><span class="w"></span><b class="n"></b></p>'; document.body.append(hud); run.doing = { do: 'draw_bow', side: 'R', still: true, arg: { k: 0, up: 0, tired: 0 }, fresh: true };
     run.free = kit.hold(() => { if (kit.moving() && run.state === 'rest' && run.t > .6) { end(); return false; } st.yaw = PI + st.camYaw; return on === run; }); st.seat.doing = run.doing;
     run.view = kit.view((cam, tgt) => { const y = st.camYaw, p = st.camPitch, k = run.k, f = [-sin(y) * cos(p), -sin(p), -cos(y) * cos(p)], r = [cos(y), 0, -sin(y)]; cam.position.set(P.x + r[0] * .42 - f[0] * (1.25 - .45 * k), P.y + 1.62 + .10, P.z + r[2] * .42 - f[2] * (1.25 - .45 * k)); const D = 30; tgt.set(P.x + f[0] * D, P.y + 1.55 + f[1] * D, P.z + f[2] * D); const fov = 46 - 16 * k; if (abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); } });
-    kit.say('🏹 E로 시위를 당기고, 한 번 더 누르면 쏴요. 화면을 움직여 겨눠요'); kit.loop(frame); wind();
+    kit.say(byHand('🏹 E로 시위를 당기고, 한 번 더 누르면 쏴요. 화면을 움직여 겨눠요', '🏹 단추로 시위를 당기고, 한 번 더 누르면 쏴요. 화면을 밀어 겨눠요')); kit.loop(frame); wind();
   }
   function wind() { if (!hud || !on) return; const w = windAt(performance.now()), a = abs(w[0]); hud.querySelector('.w').textContent = `${a < .4 ? '🍃 바람 잔잔' : w[0] > 0 ? '바람 ➡️' : '바람 ⬅️'}${a < .4 ? '' : ' ' + a.toFixed(1) + ' m/s'}`; hud.querySelector('.n').textContent = `${on.left}발 남음, ${on.total}점`; }
   function press() { const r = on; if (!r || r.down) return; r.down = G.keys.has('KeyE');          // a key held down draws once and does not shoot by itself
@@ -62,7 +63,7 @@ export function createArchery(kit, site, ll) {
   }
   function end() {
     const r = on; if (!r) return; on = null; r.free?.(); r.view?.(); hud?.remove(); hud = null; for (const m of [bow, sticks]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); } bow = sticks = null; if (r.left === BOW.arrows) return;
-    const [xp, won] = archeryReward(r.total), first = kit.done('bow:' + site.id, xp, won), rec = kit.best('bow:' + site.id, r.total); kit.say(`🏹 ${BOW.arrows - r.left}발 가운데 ${r.hits}발 명중, ${r.total}점${rec ? ' (최고 기록)' : ''}${first ? `. +${xp} XP` : ''}`); kit.cue('reward', .4); if (r.total >= 18) setTimeout(() => G.hands?.react?.('cheer', { seconds: 1.8 }), 400);
+    const [xp, won] = archeryReward(r.total), first = kit.done('bow:' + site.id, xp, won), rec = kit.best('bow:' + site.id, r.total); const shot = BOW.arrows - r.left; kit.say(rec ? `🏹 새 기록 ${r.total}점! ${shot}발 가운데 ${r.hits}발 명중${first ? `. +${xp} XP` : ''}` : `🏹 ${r.total}점, ${shot}발 가운데 ${r.hits}발 명중`); kit.cue('reward', .4); if (r.total >= 18) setTimeout(() => G.hands?.react?.('cheer', { seconds: 1.8 }), 400);
   }
   return {
     id: 'archery', icon: '🏹', name: '국궁 체험', hint: `화살 ${BOW.arrows}발 ${BOW.price.toLocaleString()}원`, at, step, start: begin, press, end,

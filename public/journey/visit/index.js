@@ -1,6 +1,6 @@
 // What a visitor can do at the sights outside Seoul. city-discovery.js loads this near one of SITES and calls step() twice a second.
 // One word on arrival, then the E prompt opens the list; the stands stand in the world. Nothing stays on the screen.
-import { createKit } from './kit.js';
+import { createKit, byHand, L } from './kit.js';
 import { siteAt } from './core.js';
 import { SITES } from './sites.js';
 import { createSurf } from './surf.js';
@@ -18,13 +18,13 @@ const CSS = `#visit-bow{position:fixed;inset:0;pointer-events:none;z-index:5}#vi
 export function createVisit(o) {
   const { G, toXZ } = o, sites = SITES.map(s => { const [x, z] = toXZ(...s.at); return { ...s, x, z }; }); let site = null, kit = null, acts = [], since = 0, seen = false, quiet = false, lx = 0, lz = 0, still = 0;
   if (!document.getElementById('visit-css')) { const c = document.createElement('style'); c.id = 'visit-css'; c.textContent = CSS; document.head.append(c); }
-  const names = () => acts.map(a => a.name);
+  const names = () => acts.map(a => L(a.name));
   function enter(s) {
     site = s; kit = createKit(o); acts = Object.keys(MAKE).filter(k => s.do[k]).map(k => { try { return MAKE[k](kit, s, s.do[k]); } catch (e) { console.warn('[visit]', k, e); return null; } }).filter(Boolean); since = 0; seen = false; quiet = false; still = 0;
   }
   function leave() { for (const a of acts) try { a.dispose?.(); } catch (e) { console.warn('[visit]', e); } kit.dispose(); site = kit = null; acts = []; }
   function open() {
-    seen = true; const P = G.st.pos; G.interact.show(`${site.name}에서 할 일`, '고르면 지도에 표시해요. 표지판 앞에서 E를 눌러 시작해요', acts.map(a => { const d = Math.hypot(a.at.x - P.x, a.at.z - P.z); return [`${a.icon} ${a.name}`, a.id === 'surf' ? a.hint : [a.hint, d > 30 && a.id !== 'tour' ? `${Math.round(d / 10) * 10} m` : ''].filter(Boolean).join(', '), () => go(a)]; }));
+    seen = true; const P = G.st.pos; G.interact.show(`${site.name}에서 할 일`, byHand('고르면 지도에 표시해요. 표지판 앞에서 E를 눌러 시작해요', '고르면 지도에 표시해요. 표지판 앞에서 단추를 눌러 시작해요'), acts.map(a => { const d = Math.hypot(a.at.x - P.x, a.at.z - P.z); return [`${a.icon} ${a.name}`, a.id === 'surf' ? a.hint : [L(a.hint), d > 30 && a.id !== 'tour' ? `${Math.round(d / 10) * 10} m` : ''].filter(Boolean).join(', '), () => go(a)]; }));
   }
   function go(a) {
     const P = G.st.pos; if (a.id === 'tour') return void a.start(); if (a.id === 'surf') return void kit.say('🌊 바다 쪽으로 걸어가면 돼요'); const d = Math.hypot(a.at.x - P.x, a.at.z - P.z);

@@ -13,7 +13,7 @@ export function createTour(kit, site, id) {
     if (busy) return; busy = true; const w = { x: s.x + Math.sin(s.yaw) * .06, y: s.y + 1.0, z: s.z + Math.cos(s.yaw) * .06 }, stamp = () => {
       kit.cue('switch', .5); const first = kit.done(`${id}:${s.id}`, TOUR.xp, TOUR.won), st = tourState(stops, got()); card(first && s.id); if (!first) { kit.say(`🔖 ${s.name} 도장은 이미 찍었어요 (${st.n}/${st.of})`); return; }
       if (st.done && kit.done(id + ':all', ...TOUR.all)) { kit.cue('race_fanfare', .4); kit.say(`🏯 ${T.name} 완주! +${TOUR.all[0]} XP, ${TOUR.all[1].toLocaleString()}원`); setTimeout(() => G.hands?.react?.('cheer', { seconds: 2 }), 600); return; }
-      const n = guide(); kit.say(`🔖 ${s.name} 도장 (${st.n}/${st.of}) +${TOUR.xp} XP${n ? `. 다음은 ${n.stop.name} ${Math.round(n.d / 10) * 10} m` : ''}`); }; let hit = false;
+      const n = guide(); kit.say(n ? `🔖 ${s.name} 도장 (${st.n}/${st.of}) +${TOUR.xp} XP. 다음은 ${n.stop.name}, ${Math.round(n.d / 10) * 10} m` : `🔖 ${s.name} 도장 (${st.n}/${st.of}) +${TOUR.xp} XP`); }; let hit = false;
     Promise.resolve(G.hands?.do?.('use_at', w, { stand: { x: s.x + Math.sin(s.yaw) * .62, z: s.z + Math.cos(s.yaw) * .62 }, facing: s.yaw + Math.PI, palm: [0, -1, 0], fingers: [-.2, 0, 1], hand: 'cup', push: 0, hold: .5, touch: () => { hit = true; stamp(); } })).then(ok => { busy = false; if (!ok && !hit) stamp(); });
   }
   // the card with its fields fills for a moment, then goes

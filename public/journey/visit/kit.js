@@ -5,6 +5,8 @@ import { speak, bubble } from '../../street/encounters.js';
 import { createProps } from './props.js';
 
 const { sin, cos, atan2, hypot, min, max, PI, abs, random } = Math;
+/** Words for the keyboard, and others for a phone */
+export const byHand = (keys, touch) => document.body?.classList.contains('mb-touch') ? touch : keys;
 export const L = s => globalThis.__i18n?.tr?.(s) ?? s;
 const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
