@@ -64,12 +64,17 @@ export function skipStillMatrices(code) {
 }
 // Finished colour pictures can be packed into compressed blocks later (public/lib/tex-pack.js, phones only). Immutable storage could not change
 // its format, so while the page keeps an upload list, plain RGBA pictures are allocated with texImage2D and noted there.
+// A picture already given fixed storage is never sent with texImage2D again (GL_INVALID_OPERATION "Texture is immutable").
 const STORE_AT = '\t\t\tconst useTexStorage = ( texture.isVideoTexture !== true );\n\t\t\tconst allocateMemory = ( sourceProperties.__version === undefined ) || ( forceUpload === true );\n\t\t\tconst dataReady = source.dataReady;\n\t\t\tconst levels = getMipLevels( texture, image );\n';
 const STORE_NEW = '\t\t\tconst dataReady = source.dataReady;\n\t\t\tconst levels = getMipLevels( texture, image );\n' +
-  '\t\t\tconst packs = globalThis.__koopTexUp !== undefined && textureType === _gl.TEXTURE_2D && dataReady && texture.format === 1023 && texture.type === 1009 && texture.magFilter === 1006 && texture.internalFormat === null &&\n' +
+  '\t\t\tconst packable = globalThis.__koopTexUp !== undefined && textureType === _gl.TEXTURE_2D && dataReady && texture.format === 1023 && texture.type === 1009 && texture.magFilter === 1006 && texture.internalFormat === null &&\n' +
   '\t\t\t\ttexture.mipmaps.length === 0 && image.width * image.height >= 32768 && ! ( texture.isVideoTexture || texture.isRenderTargetTexture || texture.isFramebufferTexture || texture.isHTMLTexture );\n' +
+  // A texture first given fixed storage (sent empty, then filled in strips) keeps it: a later whole send with texImage2D would fail there.
+  '\t\t\tconst allocateMemory = ( sourceProperties.__version === undefined ) || ( forceUpload === true );\n' +
+  '\t\t\tconst packs = packable && ( allocateMemory || textureProperties.__koopFixed !== true );\n' +
   '\t\t\tif ( packs ) globalThis.__koopTexUp.push( [ texture, image.width, image.height, texture.generateMipmaps ? Math.floor( Math.log2( Math.max( image.width, image.height ) ) ) + 1 : 1 ] );\n' +
-  '\t\t\tconst useTexStorage = ( texture.isVideoTexture !== true && ! packs );\n\t\t\tconst allocateMemory = ( sourceProperties.__version === undefined ) || ( forceUpload === true );\n';
+  '\t\t\tconst useTexStorage = ( texture.isVideoTexture !== true && ! packs );\n' +
+  '\t\t\tif ( allocateMemory ) textureProperties.__koopFixed = useTexStorage;\n';
 function noteUploads(code) {
   if (code.split(STORE_AT).length !== 2) throw new Error('vite-three-lean: uploadTexture changed, recheck the texture packing');
   return code.replace(STORE_AT, STORE_NEW);
