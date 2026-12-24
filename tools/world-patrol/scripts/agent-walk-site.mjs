@@ -9,6 +9,9 @@ const rows = f => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').fil
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SEV = { high: '높음', mid: '중간', low: '낮음' }, STATUS = { open: '조사 전', confirmed: '실제와 다름 확인', rejected: '오류 아님', 'needs-info': '자료 부족', fixed: '고침, PR 없음', 'pr-draft': 'PR 초안', pr: 'PR 열림', 'pr-merged': 'PR merge 됨', 'pr-closed': 'PR 닫힘 (merge 안 됨)', gone: '다른 commit 으로 사라짐', 'needs-decision': '확인됨, 고칠 방향 결정 필요', doubted: '고쳤으나 의문' };
 
+// 영상이 수백 개로 쌓이면 복사는 느리고 자리를 두 배로 쓴다: 같은 디스크면 hard link, 안 되면 복사
+const place = (src, dst) => { try { fs.linkSync(src, dst); } catch { fs.copyFileSync(src, dst); } };
+
 export function buildSite(OUT) {
   const SITE = path.join(OUT, 'site');
   fs.rmSync(SITE, { recursive: true, force: true });
@@ -17,10 +20,10 @@ export function buildSite(OUT) {
   // 영상: 파일 이름의 한글을 빼고 v01.webm 처럼 옮긴다
   const vids = rows(path.join(OUT, 'videos', 'index.jsonl')).filter(v => fs.existsSync(path.join(OUT, 'videos', v.file))).map((v, i) => {
     const as = `video/v${String(i + 1).padStart(2, '0')}.webm`;
-    fs.copyFileSync(path.join(OUT, 'videos', v.file), path.join(SITE, as)); files.push(as);
+    place(path.join(OUT, 'videos', v.file), path.join(SITE, as)); files.push(as);
     return { ...v, as, n: i + 1 };
   });
-  const put = (src, as) => { if (!src || !fs.existsSync(src)) return null; fs.copyFileSync(src, path.join(SITE, as)); files.push(as); return as; };
+  const put = (src, as) => { if (!src || !fs.existsSync(src)) return null; place(src, path.join(SITE, as)); files.push(as); return as; };
   const finds = readFindings().map(f => ({ ...f, img: put(f.shot, `img/${f.id}.jpg`), before: put(f.fix?.before, `img/${f.id}-before.jpg`), after: put(f.fix?.after, `img/${f.id}-after.jpg`), vid: vids.find(v => v.file === f.video) || null }));
   const bySev = L => [...L].sort((a, b) => ['high', 'mid', 'low'].indexOf(a.sev) - ['high', 'mid', 'low'].indexOf(b.sev));
   const live = f => !['pr-merged', 'rejected', 'gone'].includes(f.status), isPr = f => f.status.startsWith('pr') || f.status === 'fixed', n = s => finds.filter(f => f.sev === s && live(f)).length, open = finds.filter(live).length, count = st => finds.filter(f => f.status === st).length;
@@ -46,7 +49,7 @@ export function buildSite(OUT) {
 </article>`;
   };
   const walk = v => `<figure class="walk" id="walk-${v.n}">
-  <video controls preload="metadata" src="${v.as}"></video>
+  <video controls preload="none" src="${v.as}"></video>
   <figcaption><b>순찰 ${v.n}. ${esc(v.place || '')}</b><span>${v.walked} m, 영상 ${v.seconds}초 (${v.speed}배로 감음), ${esc(v.tod)}, ${esc(String(v.at).slice(0, 16).replace('T', ' '))} UTC</span><span>${v.from.join(', ')} 에서 ${v.to.join(', ')} 까지</span></figcaption>
 </figure>`;
   const html = `<!DOCTYPE html>

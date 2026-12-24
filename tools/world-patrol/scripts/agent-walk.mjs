@@ -263,7 +263,9 @@ async function serve(o) {
   const W = num(o.width, 960), H = num(o.height, 540), RUN = new Date().toISOString().slice(5, 19).replace(/[-:]/g, '').replace('T', '-'); // 순찰마다 다른 머리말: 앞선 순찰의 화면을 덮어쓰지 않는다
   const game = await serveGame(!!o.dist), { chromium } = await loadPw();
   const errors = []; let errSeen = 0, shotN = 0, vidN = 0, last = null, lastVideo = null, browser, page, gl = '';
-  for (const mode of o.gl === 'sw' ? ['sw'] : ['hw', 'sw']) {
+  // --gl 또는 AGENT_WALK_GL: sw(소프트웨어만), hw(GPU 만: 안 되면 켜지 않는다. 소프트웨어로 본 것은 기록으로 믿기 어렵고 걷기가 매우 느리다), 없으면 GPU 먼저
+  const glWant = o.gl && o.gl !== true ? o.gl : process.env.AGENT_WALK_GL;
+  for (const mode of glWant === 'sw' ? ['sw'] : glWant === 'hw' ? ['hw'] : ['hw', 'sw']) {
     try {
       browser = await chromium.launch({ headless: true, args: GL[mode] });
       page = await browser.newPage({ viewport: { width: W, height: H } });
