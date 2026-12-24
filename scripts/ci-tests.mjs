@@ -357,7 +357,9 @@ const owners = [
   [/^(?:scripts\/paint-yards-seoul\.mjs|data\/overture-yards\.json|public\/chunks\/height_7_[56]\.bin)$/, ['station-gbc']],
   [/^(?:scripts\/(?:paint-yards-seoul|grade-river-lanes)\.mjs|data\/overture-yards\.json|public\/chunks\/height_(?:-4_3|12_2)\.bin)$/, ['han-levee', 'korea-school-grounds', 'park-planting']],
   [/^public\/props\/hill-cover\.js$/, ['villa-windows']],
-  [/^(?:scripts\/paint-squares-seoul\.mjs|data\/overture-squares\.json)$/, ['korea-school-grounds', 'park-planting']],
+  [/^(?:scripts\/paint-squares-seoul\.mjs|data\/overture-squares\.json)$/, ['korea-school-grounds', 'park-planting', 'station-artium-plaza']],
+  // The tree surrounds of the COEX north plaza need their trees, which grow where this tile says wood. PR 1207 paved one of them.
+  [/^public\/chunks\/height_7_6\.bin$/, ['station-artium-plaza']],
   [/^(?:scripts\/fix-dem-seams\.mjs|public\/chunks\/(?:height_4_1|terrain_overview)\.bin)$/, ['urban-spikes']],
   [/^(?:public\/chunks\/terrain_overview\.bin|data\/osm-school-fields\.json)$/, ['regress-playgrounds']],
   // Everything scripts/build-repo-context.mjs reads.
