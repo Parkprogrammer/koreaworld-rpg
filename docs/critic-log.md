@@ -1237,6 +1237,44 @@
 - '전국' 목록(2,400명이 아닌 서울 이름 있는 시민 125명, 얼굴 없음, 창 제목), 'Local resident'와 'Unemployed'의 차이, 'age 43 Male'의 대문자, 비슷한 젊은 남성 얼굴, 도착 장면 겹침 2건, #hud-me 잘림, 밤 넘긴 아침의 욕구 100, 시작 전 받은 양 11 ~ 12 MB는 그대로다.
 - `pc:source:check -- --trace`는 a78bdbc39에서도 같은 곳(replay 7320 !== 10700)에서 실패해 `pc:impact`의 비교 기록이 만들어지지 않는다. `test:clients`의 pc-compat, pc-life(두 번 몸 바꾸기)는 통과, browser-check는 main에서도 같은 'economy.js 가져오기 실패'로 멈춘다.
 
+## 27차: 연결도 안 된 함께하기가 무너뜨린 욕구, 서울 밖의 지금 동, 다시 묻는 소개 카드
+
+### 약점 (claude/project-thread-puupf4 7aacecec0, SwiftShader, 영어 화면)
+- 함께하기를 누르면 연결 중(conn)에 벌써 시계가 실제 서울 시각으로 바뀌었다 (`src/univ-online.js` hour가 offline이 아니면 실제 시각). 일과 게임 시간(`gameTime`)은 3시간 넘게 뒤로 간 시계를 앞으로 건너뛴 것으로 세어 켤 때 +19시간, 끌 때 +5시간, 1분에 게임 24시간이 쌓였다. 끄는 순간 욕구 needStep이 5시간 몫을 한 번에 빼 배고픔 0, 친구 0, 기분 'A mess', 'Missed: Grocery shopping'. 서버가 막혀도 안내가 없었다.
+- 서울 밖 10곳 도착에서 장소판(#where)에 동, 읍, 면이 보인 곳 0. 대전, 부산은 동 자리에 'Daejeon Station', 'Busan Station'. 동 경계는 서울(`seoul-dongs.json`)뿐이었다.
+- 시작 화면에서 'Live a day as ...'를 누른 사람에게 소개 카드가 'Live as this person / Start as myself'를 한 번 더 물었고, 로딩이 걷힌 뒤 36초 넘게 몸이 묶여 있다 카드가 떴다. 가로 폰에서는 큰 지도 위에 떴다.
+- 작은 것: 직업 이름 414/480이 사전에 없어 폰 목표 'Gwalli Biseo', 소개 줄이 자료 한 줄('Seongchaeran (28) Seoul ... / Unemployed (성채란 ...)'), 주소의 '목5동'이 'Mok Bldg 5'.
+
+### 고친 것
+- 함께하기 시계(`public/online/univ-online.js`, `src/univ-online.js`): 실제 시각은 방에 들어간(welcome) 뒤부터 나갈 때까지만 (다시 붙는 중 포함). 8초 안에 못 들어가면 '함께하기 서버에 연결하지 못했어요. 혼자 계속하며 다시 시도해요'를 한 번 알린다.
+- 시계 출처 바뀜은 건너뛰기가 아니다 (`daily-life.js` gameTime, syncDay, `life.js` needStep, `npc-ui.js`): 혼자 시계와 실제 시각 사이를 오간 걸음은 앞뒤 어느 쪽이든 게임 시간, 욕구, 일한 시간 모두 0시간이고, 그 칸의 '놓친 일과'를 세지 않는다. 하루 마감(주거비)도 다시 오지 않는다. `tests/online-clock-switch.mjs`.
+- 서울 밖 지금 동: `scripts/build-kr-dong-points.mjs`가 `data/npc-4m/buildings.parquet` 전국 건물 대표점(행정동은 admdongkor 2025-04-01 경계와 대조한 값)을 동마다 1 ~ 10개 대표점으로 묶어 `public/data/kr-dong-points.json`(3,128개 동, 13,848점, gzip 86 KB)을 만든다. `public/app-ext/kr-dongs.js`가 가장 가까운 대표점의 동을 읽고, 서울 밖에 처음 들어설 때만 받는다 (번들 밖). 건물 대조 93.7%라 경계 근처는 틀릴 수 있는 근사다. 장소판과 폰 운전 줄은 '동, 구, 시, 도', 모르면 시, 군, 구만 (역 이름 없음). 영어: '의정부2동'은 'Uijeongbu 2-dong'(건물 동 Bldg 아님), '서구동'은 'Seogu-dong', 묶인 동('율량.사천동', 원래 가운뎃점)은 사전. `tests/kr-dongs.mjs`.
+- 소개 카드(`npc-spawn.js`): 다시 묻는 두 단추 대신 '하루 시작' 하나와 작은 '내 모습으로 하기'. 바깥 누르기, Esc, 움직이기도 그 사람으로 시작. 큰 지도, 메뉴, 폰이 열리면 닫는다. 자료 한 줄 소개는 쓰지 않는다.
+- 깃든 몸 세우기(`life-spawn.js` placeAt): 가까운 자리는 teleport의 구역, 표지물 받기를 기다리지 않고(몸은 이미 옮겨짐), 도로 칸 기다림은 횟수(60번) 대신 실제 6초. 기다리는 동안 걸어간 플레이어를 되돌리지 않는다.
+- 직업 이름 영어 414개 (`data/who-jobs-en.json`과 같은 자료의 oe).
+
+### 잰 값
+| 항목 | 고치기 전 (7aacecec0) | 고친 뒤 |
+|---|---:|---:|
+| 함께하기 켜고(서버 없음) 40 ~ 60초, 연결 중 시계 (net2, net3 데스크톱) | 19:22 > 14:16 (실제 시각) | 19:34 > 19:36, 그대로 흐름 |
+| 같은 동안 욕구 hun/ene/fun/soc/hyg | 30/61/77/30/47 > 29/74/89/30/82 | 92/63/76/35/46 > 92/64/76/34/45 |
+| 끈 뒤 욕구, 기분 | 0/42/25/0/45, 14 'A mess' | 91/64/76/34/45, 51 'So so' |
+| 'Missed' 알림, 0이 된 욕구 | 1, 2 | 0, 0 |
+| 연결 실패 안내 | 없음 ('Cancel connection' 40초) | 10 ~ 20초에 한 번 (토스트 대기열 포함), 재시도 끝에 'Together disconnected' |
+| 서울 밖 11곳 #where에 동, 읍, 면 + 시, 군, 구 (dong2, 세로 폰) | 0/10 (+ 경주 1) | 11/11, 역 이름 0 |
+| 11곳 예 | 'Daejeon Station, Dong-gu, Daejeon' | 'Jungang-dong, Dong-gu, Daejeon', 'Ua 1-dong, Deokjin-gu, Jeonju-si, Jeonbuk', 'Geoncheon-eup, Gyeongju, Gyeongbuk' |
+| 시작을 누르고 소개 카드까지 (w, 데스크톱 SwiftShader) | 61 ~ 68초 (로딩 걷힌 뒤 36초 묶임) | 39초 (깃든 몸 세우기에서 카드까지 3초) |
+| 폰 목표의 직업 이름 | 'Gwalli Biseo' | 'Executive secretary' |
+| JS gzip 합 (perf-budget) | 441.5 KB | 441.7 KB |
+| `ui:overlap` (6 화면) | | 0건 |
+
+### 남은 것
+- 시작 전 받은 양: 거리 재질 scan_relief.webp, scan_tint.webp 4.3 MB는 그대로다. 시작 전 셰이더 예열이 이 재질을 쓰므로 뒤로 미루면 첫 거리에서 셰이더를 다시 만드는 멈춤이 생길 수 있어 이번에는 건드리지 않았다.
+- '이동'(안산, 포항)은 UI 낱말 '이동 Move'와 겹쳐 'Move'로 읽힌다. '중동', '평동'은 'Jungdong', 'Pyeongdong'. 폰 비행 줄에서 'Choryang 2-dong (초량2동)'이 137 px 칸에 잘린다 (경고).
+- 도착 장면 겹침(#journey-cat과 #city-quiz, #npc-life-btn과 #city-banner, .npc-bub와 #city-banner), 지하철 앱 첫 열기, 밤 넘긴 아침 욕구, 폰 힙, 한국어 위치판 순서는 그대로다.
+- 방에 실제로 들어갔다 나오는 경우는 node 시험(시계를 바꿔)으로만 봤다. 이 환경은 방 서버가 막혀 있다.
+- `pc:source:check -- --trace`는 7aacecec0에서도 같은 곳(replay 7320 !== 10700)에서 실패해 `pc:impact` 비교 기록이 만들어지지 않는다. `test:clients`는 고치기 전에 통과.
+
 ## 20차 추가 기록: 멀티플레이 택시는 실제로 타고 간다
 
 ### 약점. 시계는 현실인데 택시는 순간이동
