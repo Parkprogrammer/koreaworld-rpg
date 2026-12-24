@@ -137,7 +137,12 @@ export function createMaterials(THREE) {
       ['#include <color_fragment>', `#include <color_fragment>\n${DETAIL} diffuseColor.rgb *= uTint * (1. + fine.z * .22 * uAmt * fineK);`],
       ['#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP('.7 * uAmt')}`],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.5); reflectedLight.indirectDiffuse *= 1. + rim * uFuzz * 1.6; reflectedLight.directDiffuse *= 1. + rim * uFuzz * .9; }`]]);
+        { float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.5); reflectedLight.indirectDiffuse *= 1. + rim * uFuzz * 1.6; reflectedLight.directDiffuse *= 1. + rim * uFuzz * .9; }
+        // A fold or the seam between two padded tubes is shaded in the points (vColor, below one there). That shade only darkened the
+        // cloth's own colour: the sheen of the sky and the glint of the sun stayed at full strength down in the seam, which lifted dark
+        // cloth towards grey. They are closed off with the fold, faster than the colour is, because a seam hides more of the sky's
+        // mirror image than of its light from all sides (how much faster is an estimate, 추정).
+        { float seam = smoothstep(.72, 1., vColor.g); reflectedLight.directSpecular *= seam; reflectedLight.indirectSpecular *= seam; }`]]);
   });
 
   // forceSinglePass: three.js otherwise draws a blended two-sided surface twice, once with its normals turned inside out.

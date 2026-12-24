@@ -17,6 +17,13 @@ import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, con
 const ARMS = body => body.bones.map(n => /Arm|Hand|Wrist|Thumb|Index|Middle|Ring|Pinky|Finger|Shoulder/.test(n)); // sleeves are no part of what hangs around the legs
 const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 255].map(x => (x / 255 <= .04045 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) : c);
 
+// The shell of a padded jacket. The packs give it the gloss of smooth leather (roughness .52, scripts/people/fabric.py), so with the
+// sun low in front or behind, as it stands all winter, the glint on every tube outshone the cloth's own colour: a khaki jacket
+// (#4d4f3c) read bright olive at noon, about twice as light as its dye, and a black one grey. Most padded jackets on a Korean
+// street are matt or half-matt woven polyester or nylon; the wet-look ones are the few. .74 is an estimate (추정, no measured
+// source): the sheen stays, broad and low, as on the real cloth. Simplification: one finish for all padded jackets.
+const SHELL = /^(puffer|vest$)/, SHELL_ROUGH = .74;
+export const shellRough = p => (SHELL.test(p.name) ? Math.max(p.fx.rough, SHELL_ROUGH) : p.fx.rough);
 // pictures: the shared pictures of the game (pictures.js). image: a loader of one's own, for the worker and the tests
 // lets a frame be drawn between two pieces of work
 const breathe = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(); }; c.port2.postMessage(0); }));
@@ -52,7 +59,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
       hem = hemOf(body, pieces); if (needsShorts(pieces)) { pieces.unshift(shortsFrom(await pack(`leggings-${s}`), body, hem)); wear.unshift({ name: 'leggings', tint: INK }); }
     }
     const [skinMap, oldMap, eyeMap, lineMap, strand, pores, marks, close] = await Promise.all([texture(`skin-${look.skinSmooth ? 'f' : s}`, { colour: true }), look.skinAge > .02 ? texture(`skin-${s}-old`, { colour: true }) : null, texture('eye', { colour: true }), texture('hairline'), texture('strand'), texture('weave-pores', { repeat: true }), texture('marks'), texture('close')]);
-    const cloths = await Promise.all(pieces.map(async (p, i) => { const t = `${wear[i].name}-${s}`; const [map, normalMap, fine] = await Promise.all([texture(`${t}-c`, { colour: true }), texture(`${t}-n`), texture(`weave-${p.fx.weave}`, { repeat: true })]); return mats.cloth({ map, normalMap, fine, tile: p.fx.tile, amount: p.fx.amt, fuzz: p.fx.fuzz, rough: p.fx.rough, lift: Math.max(0, p.layer - 1) * .006, tint: hexLin(wear[i].tint ?? [1, 1, 1]) }); }));
+    const cloths = await Promise.all(pieces.map(async (p, i) => { const t = `${wear[i].name}-${s}`; const [map, normalMap, fine] = await Promise.all([texture(`${t}-c`, { colour: true }), texture(`${t}-n`), texture(`weave-${p.fx.weave}`, { repeat: true })]); return mats.cloth({ map, normalMap, fine, tile: p.fx.tile, amount: p.fx.amt, fuzz: p.fx.fuzz, rough: shellRough(p), lift: Math.max(0, p.layer - 1) * .006, tint: hexLin(wear[i].tint ?? [1, 1, 1]) }); }));
 
     await rest(); const { v, joint, moved } = shapeBody(body, faces, look), list = fitBones(body, joint), group = new THREE.Group(), bones = {}, disposables = [];
     for (const b of list) { const o = new (THREE.Bone || THREE.Group)(); o.name = b.name; o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); bones[b.name] = o; (b.parent ? bones[b.parent] : group).add(o); }
