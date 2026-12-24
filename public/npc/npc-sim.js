@@ -6,11 +6,13 @@ import { censusTie } from './citizen-ties.js';
 import { planOutings } from './daily-life.js';
 import { sampleKoPersona } from './ko-personas.js';
 import { isSchoolBreak, dayOfYearMs, kstDate } from '../lib/kr-holidays.js';
-import { streetWage, shopIncome } from '../lib/kr-wage.js';
+import { streetWage, shopIncome, occOf } from '../lib/kr-wage.js';
+import { SEEKING } from '../lib/kr-occupation.js';
 // 시민 일과에 학교 방학 달력 (day = 올해 day-of-year, 아래 prep): 방학인 날 학생과 아이는 등교하지 않는다
 setTerm((day, uni) => isSchoolBreak(dayOfYearMs(day), uni));
 // 가게 쉬는 날에 쓰는 요일 (citizen-sim.js shopOff). 요일을 고정한 점검(__game.weekday)에서는 그 요일을 쓴다
-setWeekendDow(day => { const p = globalThis.__game?.weekday; return Number.isInteger(p) ? p : new Date(dayOfYearMs(day)).getUTCDay(); });
+const weekdayOf = day => { const p = globalThis.__game?.weekday; return Number.isInteger(p) ? p : new Date(dayOfYearMs(day)).getUTCDay(); };
+setWeekendDow(weekdayOf);
 // 평일 연차 휴가: 직장인의 5.1%가 그날 쉰다 (citizen-sim.js LEAVE_DAY, 근로자 휴가조사에서 계산한 추정)
 setLeave(LEAVE_DAY);
 setShopOff(SHOP_OFF);
@@ -145,9 +147,15 @@ export function idleJob(id, age, female, members) {
 }
 // A saved walker and a newly streamed walker must agree on identity,
 // family, work and the location attached to each activity.
+// 현장 작업복을 입고 거리에 나오는 사람: 짓고, 고치고, 나르고, 조작하는 직업. 승객을 태우는 기사와 식당 일은 뺀다.
+// 일터에서 점심을 먹으러 나온 길에는 절반, 출퇴근길에는 갈아입는 사람이 많아 열에 하나 반만 입는다. 볼일을 볼 때는 입지 않는다 (모두 추정)
+const FIELD = { 기능원: 1, 장치조작: 1, 단순노무: 1 }, NOT_FIELD = /버스|택시|승용차|기관사|철도운송|주방|패스트푸드|매장|판매|서비스|가사|검표|수금|대리 주차|검침/;
+export const WEAR_LUNCH = .5, WEAR_TRIP = .15;
+export const fieldJob = job => !!FIELD[occOf(job || '')] && !NOT_FIELD.test(job);
+export const inWorkwear = (id, job, act) => fieldJob(job) && (mix(id, 71) >>> 8) / 16777216 < (act === 'lunch_local' ? WEAR_LUNCH : act === 'commute_transit' ? WEAR_TRIP : 0);
 export function censusCitizen(r) {
   const {id,name,age,female,school,anchors,plan} = r;
-  const job = school ? JOB[ROLE.STUDENT] : r.work ? r.job : idleJob(id,age,female,r.members);
+  const job = school ? JOB[ROLE.STUDENT] : r.work || SEEKING.test(r.job) ? r.job : idleJob(id,age,female,r.members);
   const role = school ? (age<13 ? ROLE.CHILD : ROLE.STUDENT) : r.work ? ROLE.WORKER : job==='대학생' ? ROLE.STUDENT : job==='은퇴' ? ROLE.RETIREE : ROLE.HOMEMAKER;
   const home = anchors.home.label, work = school || r.work ? anchors.work.label : '';
   return {
@@ -188,11 +196,11 @@ export function create(capBuf, o = {}) {
   }
   function requestCensus(tiles, hour, weekend) {
     const slot = Math.floor(hour * 4) % 96;
-    const key = [day, slot, +weekend, ...tiles.map(t => t.join(',')).sort()].join('|');
+    const dow = weekdayOf(day), key = [day, dow, slot, +weekend, ...tiles.map(t => t.join(',')).sort()].join('|');
     pickReunion = undefined; // A new set of vacancies, even if the worker data is unchanged.
     if (key === censusKey) return;
     censusKey = key;
-    W.postMessage({t:'census', key, tiles, day, slot, weekend, vacation:isSchoolBreak(dayOfYearMs(day),false)});
+    W.postMessage({t:'census', key, tiles, day, dow, slot, weekend, vacation:isSchoolBreak(dayOfYearMs(day),false)});
   }
   let PS = nsOn || W ? null : mkP(), PSn = null, P = PS, nsList = null, nsH = 12, nsWe = false, wSeoul = false, wReg = null;
   const seoul = () => PS || (W ? (askSeoul(), null) : (PS = mkP()));
@@ -460,7 +468,7 @@ export function create(capBuf, o = {}) {
   function resident(r) {
     const {age,female,school,act} = r;
     const npc = censusCitizen(r);
-    const grp = school ? (age<13 ? 3 : 1) : r.work ? 0 : 4;
+    const grp = school ? (age<13 ? 3 : 1) : r.work ? (inWorkwear(r.id,r.job,act) ? 2 : 0) : 4;
     return {npc,grp,ar:arOf(age,female,grp),act};
   }
   function who(tx, tz, s, hour, weekend, pool, reserved) {

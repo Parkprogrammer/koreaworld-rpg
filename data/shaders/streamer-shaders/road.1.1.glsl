@@ -287,6 +287,19 @@ col*=(1.-.19*wt-.05*boxW)*(1.+stGrain*1.85)*(1.-stWear);\
 rdRough=clamp(.93-.15*wt-.03*boxW+(grit-.5)*.05-.34*age.seam,.55,.96);\
 rdAsp=1.;\
 rdWt=max(wt,boxW*.6);
+// Streets with a kerb end in a concrete channel .3 m wide that carries rain to the drains. Which streets have one is an
+// estimate: those with more than two lanes, away from junctions and expressways.
+if(uRoadAge>.5&&hw>4.6&&isExp<.5){
+  float inset=hw-absA,soft=max(rdFw,.004),lip=.3+.018*(mac-.5);
+  float channel=(1.-S(lip-soft,lip+soft,inset))*step(-.02,inset)*S(1.,3.,jDist)*(1.-step(.5,vRdControl.y))*(1.-S(.06,.2,rdFw));
+  if(channel>.001){
+    // Silt darkens the middle of the channel, tyres and water leave it paler or browner in long stretches
+    vec3 slab=vec3(.31,.302,.283)*(.72+.34*mac+.5*stGrain)*(1.-.30*gtr)*(1.-.22*S(.35,.75,trN(vec2(al*.31,3.7+step(0.,ac)*9.))));
+    slab*=1.-.45*(1.-S(.006,.012+soft,abs(inset-lip+.012)))*(1.-S(.01,.04,rdFw));
+    col=mix(col,slab,channel);
+    wt*=1.-channel;
+  }
+}
 if(hw<8.&&inRoad>.5){float sz=rdSZ(vR01W.xz);if(sz>.001)col=mix(col,vec3(.46,.12,.1)*agg*(1.-.12*wt),sz*.9);}
 if(inRoad>.5&&jDist>3.){\
 float mhN=floor(al/23.),mhL=floor(laneF),mhI=isOne<.5&&ac<0.?-mhL-1.:mhL,mhH=trH(vec2(mhN,mhI)+floor(vR01W.xz/400.));\
@@ -407,16 +420,19 @@ diffuseColor.rgb=col;\
 }
 else if(rdDet>=-.5&&rdDet<=.5){\
 if(rdDet>.005){\
-float pe=rdDet*25.-abs(vRdUv.x)*5.,pn=trN(r03(vR01L.xz,.9,1024.))*.6+trN(r03(vR01L.xz,3.7,1024.)+2.3)*.4;\
-pathEdge=pe-(pn*.9-.12);\
+float pe=rdDet*25.-abs(vRdUv.x)*5.,pn=trN(r03(vR01L.xz,.9,1024.))*.72+trN(r03(vR01L.xz,3.7,1024.)+2.3)*.28;\
+pathEdge=pe-(pn*.3-.06);\
 if(pathEdge<0.)discard;\
 }\
+// Asphalt that fills a rounded junction corner (sidewalk-corners.js) belongs to the carriageways it joins: same tone and age.
+bool fillet=rdDet>=-.005&&rdDet<=.005&&vRdUv.y<-8.;
 diffuseColor.rgb=vColor.rgb*.68;\
 float grit=stNear>.99&&stRoad>.5?.5+stGrain:rdGrit(rdFw);\
-diffuseColor.rgb*=(.76+.08*mac)*(.94+.12*grit);\
+if(fillet)diffuseColor.rgb=vec3(1.03,1.,.96)*(vColor.r*.78*(uRoadAge>.5?1.32:1.)*(.90+.14*mac)*(.93+.14*grit));
+else diffuseColor.rgb*=(.76+.08*mac)*(.94+.12*grit);
 if(uRoadAge>.5&&rdDet>=-.005){
-  vec2 rp=vRdUv*5.;
-  RoadAge age=roadAge(rp,uvDx,uvDy,-1.7,1.7,rp.x,3.,step(rdDet,.005));
+  vec2 rp=fillet?stPos:vRdUv*5.;
+  RoadAge age=roadAge(rp,fillet?stDx:uvDx,fillet?stDy:uvDy,-1.7,1.7,fillet?9.:rp.x,3.,step(rdDet,.005));
   diffuseColor.rgb*=age.tone;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026),.75*age.seam);
   diffuseColor.rgb*=1.-.72*age.crack;

@@ -127,6 +127,15 @@ function unpackProfile(a, bi) {
   // Dongho south: the east entry and west exit cross opposite deck
   // edges at different stations. Share both openings with hanriver.js.
   if (bi===15) decks[0].exits=[[156,191],[51,82]];
+  // Seongsu. Mean A2 lane heights every 40 to 60 m (NGII HD Map, KOGL Type 1).
+  // The four riverside slips cross the side rails, and the two southern loops
+  // run beside the first 50 m at deck level. Openings fit the ramp axes.
+  if (bi===16) {
+    const d=decks[0];
+    d.grade=[[d.sA,d.yA],[60,29.07],[100,29.9],[140,30.38],[180,30.58],[260,30.94],
+      [340,31.17],[420,31.32],[500,d.D+.08],[620,31.28],[700,31.1],[780,30.9],[d.sB,d.yB]];
+    d.exits=[[d.sA,56,180,212,694,728],[d.sA,50,180,214,686,722]];
+  }
   // Cheongdam upper ramps only. The two carriageway edges cross the
   // barrier at different stations. The median and railway remain closed.
   if (bi===18) decks[0].exits=[[959,977],[955,984]];
