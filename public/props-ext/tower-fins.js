@@ -1,5 +1,7 @@
 // Real mullions and floor bars on glass towers near the camera.
 //   The glass shader paints a grid of bays (about 1.6 m) and storeys on flat walls, in one of five styles picked by the tint.
+//   By day the shader (px.1.1.glsl, office skins) also gives each tower its own glass tint, slab panels and piers. The panels end at
+//   the painted rail (.27 of a storey, .195 on green glass), where the floor bars below sit. Estimates (추정).
 //   This module reads the same walls and puts one long box along each painted mullion line, so the grid stands out from the glass.
 //   The painted grid stays underneath. Beyond RANGE only it remains.
 //   At street level the grid used to run straight into the pavement. The ground storey now has a stone foot, stone piers every five
