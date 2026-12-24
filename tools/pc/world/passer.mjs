@@ -222,7 +222,7 @@ export async function fitPasser(arch,boneNames) {
     poses};
 }
 
-// The same record as faces.mjs writes for the first crowd (KGF1).
+// One record of the face table (KGF1), see KoopFaces.h.
 export function passerFace(id,{classes,things:{points,index},pivot}) {
   const out=Buffer.alloc(56+28*points.length+4*index.length+classes.length+points.length);
   out.write(id,0,31);

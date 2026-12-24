@@ -7,6 +7,7 @@
 // Simplified on purpose: hair follows the head only, cloth is sampled at its
 // own vertices, and grain, pores and weave are left to the UE materials.
 import { readFileSync } from 'node:fs';
+import { inflateRawSync } from 'node:zlib';
 import * as THREE from 'three';
 import { createParts } from '../../../public/people/parts.js';
 import { createStore,createShelf } from '../../../public/people/pack.js';
@@ -39,6 +40,7 @@ const SHEEN=1.9;
 // into fewer hairs.
 export const DETAIL=Object.freeze({
   crowd:{face:0,eyes:0,lines:1,headOnly:true}, // the head for passer.mjs, which has hair and clothes of its own
+  rink:{face:1,eyes:1,lines:1,columns:1,least:1,tips:2,rows:1,hair:26000}, // the head of a skater, two activity models (skate-face.mjs)
   mini:{face:1,eyes:2,lines:2,columns:3,tips:5,rows:1,hair:60000},
   full:{face:2,eyes:3,lines:3,columns:5,tips:14,rows:2,hair:220000},
   ultra:{face:2,eyes:3,lines:3,columns:8,tips:24,rows:3,hair:480000}
@@ -222,6 +224,18 @@ function eyeColour(u,map) {
 
 // ---- one person
 
+// The browser unpacks in a stream. Node aborts the whole process when a worker
+// is stopped while such a stream opens, so here the packs are unpacked at once.
+const Streamed=globalThis.DecompressionStream;
+globalThis.DecompressionStream=class {
+  constructor(format) {
+    if (format!=='deflate-raw') return new Streamed(format);
+    const parts=[];
+    return new TransformStream({transform(x){parts.push(x);},
+      flush(out){out.enqueue(new Uint8Array(inflateRawSync(Buffer.concat(parts))));}});
+  }
+};
+
 // Loaded once and shared by the detailed people and the crowd (passer.mjs).
 let shared;
 export const kit=()=>shared??=open();
@@ -383,6 +397,10 @@ export async function fitPerson(raw,level='full') {
       look[i*6]=.00256*step(1.2,.5,r);
     }
     m.a.Look=[look,6];
+    // Behind closed lids the ball sinks back a little, so a sideways glance
+    // never shows it through the corner.
+    const shutting=m.a.Blink[0];
+    for (let i=0;i<n;i++) shutting[i*6+2]-=.0015;
     onHead('eyes',m,paint(m,(i,c)=>colour(uvOf(m,i),pointOf(m,i),c)),{rough:.14});
   }
 
@@ -429,7 +447,7 @@ export async function fitPerson(raw,level='full') {
     };
     for (let i=0;i<m.index.length;i+=6) {
       const quad=[m.index[i],m.index[i+2],m.index[i+1],m.index[i+5]],thin=Math.max(...quad.map(v=>uv[v*2+1]))>.4 || quad.some(v=>uv[v*2]>.5);
-      const [C,R]=thin?[Math.round(detail.tips*columns),detail.rows]:[Math.max(2,Math.round(detail.columns*columns)),1],grid=new Int32Array((C+1)*(R+1)).fill(-1);
+      const [C,R]=thin?[Math.round(detail.tips*columns),detail.rows]:[Math.max(detail.least??2,Math.round(detail.columns*columns)),1],grid=new Int32Array((C+1)*(R+1)).fill(-1);
       const v=(x,y)=>{ const at=y*(C+1)+x;return grid[at]<0?grid[at]=put(quad,x/C,y/R):grid[at]; };
       for (let y=0;y<R;y++) for (let x=0;x<C;x++) {
         const a=v(x,y),b=v(x+1,y),c=v(x,y+1),d=v(x+1,y+1);

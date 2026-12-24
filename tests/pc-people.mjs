@@ -33,9 +33,9 @@ for (const [i, more, level] of people) {
 const look = who(1, { season: 'm' }); assert.equal(checkPerson(look), look);
 for (const bad of [null, {}, { ...look, sex: 'x' }, { ...look, wear: [{ name: '../secret' }] }, { ...look, hair: { style: 'a/b' } }, { ...look, more: Array(700).fill(1) }, { ...look, iris: [NaN] }]) assert.throws(() => checkPerson(bad), /Unsupported/);
 await assert.rejects(fitPerson({ ...look, wear: [{ name: 'no-such-shirt' }] }));
-// the wider street: the realistic crowd takes the places of the first one, on the same joints and in the same 48 rows
-const table = async earlier => {
-  const out = []; for await (const { body, bones, poses, index, prim, person } of citizenRigs({ earlier })) {
+// the wider street: a crowd on 20 joints and in 48 rows. standing: how tall each kind is, metres (public/models/citizens/manifest.json)
+const table = async () => {
+  const out = []; for await (const { body, bones, poses, index, prim, person } of citizenRigs()) {
     const [p, u] = ['POSITION', 'TEXCOORD_0'].map(k => prim.getAttribute(k).getArray()), n = p.length / 3, first = index * 48 * bones.bones * 12;
     const rows = Array.from({ length: 48 }, (_, row) => {
       let low = 9, top = -9, hip = 0, hips = 0; const foot = { 16: [0, 0], 19: [0, 0] };
@@ -47,19 +47,21 @@ const table = async earlier => {
     }); out.push({ id: body.id, n, triangles: prim.getIndices().getCount() / 3, rows, person });
   } return out;
 };
-const [first, crowd] = await Promise.all([table(true), table(false)]);
+const crowd = await table();
+const SITS = [1.33, 1.19, 1.31, 1.18, 1.31, 1.06, .99, 1.27, 1.12]; // top of the head on a bench of the game, in the order of the manifest
+const kinds = JSON.parse(readFileSync(new URL('../public/models/citizens/manifest.json', import.meta.url))).archetypes; assert.deepEqual(crowd.map(c => c.id), kinds.map(k => k.id));
 crowd.forEach((c, i) => {
-  const f = first[i]; assert(c.person, c.id + ' fell back to the earlier model'); assert(c.triangles > 2000 && c.triangles < 4000 && c.n < 3500, `${c.id} ${c.triangles} ${c.n}`);
+  assert(c.triangles > 2000 && c.triangles < 4000 && c.n < 3500, `${c.id} ${c.triangles} ${c.n}`);
   assert([1, 2, 3, 4].every(k => c.person.classes.includes(k)), c.id + ' cannot be dyed'); assert([7, 8].every(k => c.person.things.points.some(x => x.kind === k)));
   for (const row of [...Array(20).keys(), 20, 28]) assert(Math.abs(c.rows[row].low) < .05, `${c.id} ${row} stands at ${c.rows[row].low}`); assert(c.rows.every(r => r.low > -.06));
-  assert(Math.abs(c.rows[16].top - f.rows[16].top) < .16, `${c.id} ${c.rows[16].top} was ${f.rows[16].top}`); assert(Math.abs(c.rows[24].top - f.rows[24].top) < .16, `${c.id} sits ${c.rows[24].top} was ${f.rows[24].top}`);
-  for (const row of [0, 8, 32, 40]) assert(c.rows[row].step * f.rows[row].step > 0, `${c.id} ${row} other foot first`); assert(c.rows[28].top > c.rows[16].top + .05, c.id + ' does not wave');
+  assert(Math.abs(c.rows[16].top - kinds[i].heightM) < .16, `${c.id} ${c.rows[16].top} is ${kinds[i].heightM}`); assert(Math.abs(c.rows[24].top - SITS[i]) < .16, `${c.id} sits ${c.rows[24].top}`);
+  for (const [row, side] of [[0, 1], [8, -1], [32, 1], [40, -1]]) assert(c.rows[row].step * side > .05, `${c.id} ${row} other foot first ${c.rows[row].step}`); assert(c.rows[28].top > c.rows[16].top + .05, c.id + ' does not wave');
 });
-// the way back: with ?people=0, an edited face or a person that cannot be built, the earlier character is published instead
+// there is one kind of people: an edited face stays theirs, and a garment that cannot be built gives way to the saved clothes
 const dir = mkdtempSync(join(tmpdir(), 'koop-people-')), d = dresser(dir, 5, 'full'), { label, ...base } = collection[1], warn = console.warn, said = []; console.warn = (...a) => said.push(a.join(' '));
 try {
-  const body = async (...a) => { d.set(base, ...a); await d.idle(); return readFileSync(join(dir, 'Outfit.kwo')).readUInt32LE(12); };
-  const now = await body({}), off = await body({}, null, null), edited = await body({ jaw: .5 }), broken = await body({}, null, { ...look, wear: [{ name: 'no-such-shirt' }] });
-  assert(now > 15000, `realistic ${now}`); assert.deepEqual([off, edited, broken], [off, off, off]); assert(off < 15000); assert.equal(said.filter(x => /earlier character/.test(x)).length, 1);
+  const body = async (...a) => { d.set(base, ...a); await d.idle(); return readFileSync(join(dir, 'Outfit.kwo')); }, size = b => b.readUInt32LE(12), rest = b => b.subarray(12);
+  const now = await body({}), edited = await body({ jaw: .5 }), broken = await body({}, { ...look, wear: [{ name: 'no-such-shirt' }] });
+  assert(size(now) > 15000, `realistic ${size(now)}`); assert.equal(edited.length, now.length); assert(!rest(edited).equals(rest(now)), 'the edit is lost'); assert(rest(broken).equals(rest(now))); assert.equal(said.filter(x => /plain wardrobe/.test(x)).length, 1);
 } finally { console.warn = warn; await d.close(); rmSync(dir, { recursive: true, force: true }); }
 console.log('[PASS] Realistic people for the PC version: sizes, surfaces, stance, steps in time with the crowd');

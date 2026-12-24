@@ -103,29 +103,18 @@ export async function cars(add, detail) {
   }
 }
 
-// The crowd. The realistic people take the places of the first characters: the
-// same ids, 20 joints and 48 rows. `earlier` reads the original files, and a
-// person that cannot be built keeps them too.
-export async function* citizenRigs({earlier=false}={}) {
+// The crowd: one realistic person for each kind of citizen in the manifest, on
+// its 20 joints and in its 48 rows. A person that cannot be built stops the
+// bake, so nobody else ever stands in for them unnoticed.
+export async function* citizenRigs() {
   const manifest = json('models/citizens/manifest.json'), bones = manifest.boneAnimation;
   const poses = read(bones.file);
   if (digest(poses) !== bones.sha256 || bones.framesPerArchetype !== 48 ||
       bones.format !== 'int16-3x4-rowmajor' || bones.bones !== 20 ||
       poses.length !== manifest.archetypes.length * bones.framesPerArchetype * bones.bones * 24)
     throw Error('Unknown citizen pose pack');
-  for (const [index,body] of manifest.archetypes.entries()) {
-    const glb = read(body.file);
-    if (digest(glb) !== body.sha256) throw Error('Citizen mesh changed ' + body.id);
-    const root = (await io.readBinary(glb)).getRoot();
-    const node = root.listNodes()[0], prim = node.getMesh().listPrimitives()[0];
-    if (!earlier) try {
-      yield await passer({manifest,body,bones,poses,index,node});
-      continue;
-    } catch (error) {
-      console.warn('이전 군중 사용 / Keeping the earlier crowd model',body.id,error.message);
-    }
-    yield {manifest,body,bones,poses,index,node,prim,bag:[1,3,8].includes(index)};
-  }
+  for (const [index,body] of manifest.archetypes.entries())
+    yield await passer({manifest,body,bones,poses,index});
 }
 
 const credit='KO-OP people: MakeHuman data and garments (CC0, CC BY), FreeSewing patterns (MIT), motion 100STYLE (CC BY 4.0). See LICENSE-DATA.md';
@@ -140,7 +129,7 @@ async function passer({manifest,body,bones,poses,index}) {
   const node=doc.createNode(body.id).setMesh(doc.createMesh(body.id).addPrimitive(prim)),rows=Buffer.from(poses),size=p.poses.length;
   p.poses.copy(rows,index*size);
   const sha256=digest(Buffer.concat([p.position,p.normal,p.colour,joints,p.index].map(a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength))));
-  return {manifest:{...manifest,sourceAttribution:credit},body:{...body,sha256},bones:{...bones,sha256:digest(p.poses)},poses:rows,index,node,prim,bag:false,person:p};
+  return {manifest:{...manifest,sourceAttribution:credit},body:{...body,sha256},bones:{...bones,sha256:digest(p.poses)},poses:rows,index,node,prim,person:p};
 }
 
 export async function citizens(add) {

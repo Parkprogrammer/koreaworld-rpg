@@ -1,9 +1,7 @@
 // KWO1 holds a fitted wardrobe, not player state. A dynamic body is sampled
 // from the source rig. Rigid attachments use the same head transform rather
 // than copying every hair or eyelash into each pose. Coordinates are UE cm.
-import { BufferGeometry,Float32BufferAttribute,Matrix3,Matrix4,Vector3 } from 'three';
-import { sections,sample,normals,headBound } from './fitting.mjs';
-import { fitPortrait } from './portrait.mjs';
+import { Matrix3,Matrix4,Vector3 } from 'three';
 import { encodeExpression,hasMotion } from './expressive-outfit.mjs';
 import { palette } from './palette.mjs';
 
@@ -23,43 +21,16 @@ function colourAndIndices(out,at,layers,base) {
   }
   return base;
 }
-export function encodeOutfit(model,session,serial,{level='full',sculpt={}}={}) {
-  const live=['full','ultra'].includes(level);
-  const hd=['mini','full','ultra'].includes(level) && fitPortrait(model,sculpt,level,live);
-  const head=model.fittings.head;
-  const body=[],rigid=[];
-  for(const part of sections(model.obj,level))
-    (headBound(part.mesh,head) ? rigid:body).push(part);
-  if(live && hd) rigid.sort((a,b)=>Number(hasMotion(b))-Number(hasMotion(a)));
-  const inv=head?.matrixWorld.clone().invert();
-  const geos=body.map(l=>{
-    const g=new BufferGeometry();
-    g.setAttribute('position',new Float32BufferAttribute(new Float32Array(l.colours.length),3));
-    g.setIndex(l.index);
-    return g;
-  });
-  try {
-    return write(body,rigid,{session,serial,inverse:inv,face:!!hd,live:live && !!hd,
-      pose(kind,phase) { model.pose(kind,phase);return head?.matrixWorld; },
-      sample(k,p,n) {
-        const g=geos[k];
-        g.attributes.position.array.set(sample(body[k]));
-        normals(body[k],g);
-        p.set(g.attributes.position.array);
-        n.set(g.attributes.normal.array);
-      }});
-  } finally { for(const g of geos) g.dispose(); }
-}
 // The realistic people bring their own mesh, already cut for this format.
 export function encodePerson(person,session,serial,level='full') {
   const {body,rigid}=person;
   rigid.sort((a,b)=>Number(hasMotion(b))-Number(hasMotion(a)));
-  return write(body,rigid,{session,serial,inverse:new Matrix4(),face:true,live:['full','ultra'].includes(level),
+  return write(body,rigid,{session,serial,inverse:new Matrix4(),live:['full','ultra'].includes(level),
     pose:person.pose,sample:(k,p,n)=>person.place(body[k],p,n)});
 }
 // pose() moves the body and returns where the head is. sample() then fills
 // in the points and directions of one part.
-function write(body,rigid,{session,serial,inverse,face,live,pose,sample}) {
+function write(body,rigid,{session,serial,inverse,live,pose,sample}) {
   const [b,bi]=count(body),[h,hi]=count(rigid);
   const bytes=32+4*(b+bi+h+hi)+h*24+48*(48+b*24);
   if (!session || !serial || !b || !bi || b>48000 || h>950000 || bytes>96*1024*1024)
@@ -105,8 +76,8 @@ function write(body,rigid,{session,serial,inverse,face,live,pose,sample}) {
   }
   if(at!==bytes) throw Error('Mismatched outfit size');
   const expression=live ? encodeExpression(rigid,inverse,session,serial,h,hi) : undefined;
-  const finish=face ? palette(body,rigid,out) : undefined;
-  return {out,expression,finish,summary:{vertices:b+h,rigid:h,triangles:(bi+hi)/3,bytes,face,
-    paletteBytes:finish?.length??0,
+  const finish=palette(body,rigid,out);
+  return {out,expression,finish,summary:{vertices:b+h,rigid:h,triangles:(bi+hi)/3,bytes,
+    paletteBytes:finish.length,
     movementBytes:expression?.length??0,deforming:expression?.readUInt32LE(20)??0}};
 }

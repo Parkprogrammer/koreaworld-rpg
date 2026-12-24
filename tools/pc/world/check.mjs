@@ -189,7 +189,7 @@ try {
       const current=await stream.tick(!source);
       assert.equal(current.frame,changing.frame);
       const outfit=readFileSync(join(temp,'Outfit.kwo'));
-      assert.ok(stream.outfits.summary?.face);
+      assert.ok(stream.outfits.summary?.paletteBytes);
       assert.equal(current.player.outfit,stream.outfits.ready);
       assert.ok(current.player.outfit>previous);
       previous=current.player.outfit;

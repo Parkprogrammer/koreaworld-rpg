@@ -43,7 +43,7 @@ As of 2026-12-21, the scope is the whole game. Beon is the river regression site
 | 지형, 도로, 일반 건물 / Terrain, roads, ordinary buildings | `pc:sync`가 같은 원본에서 다시 변환 / Converted again from the same source by `pc:sync` |
 | 랜드마크와 큰 건물 1,959곳 / 1,959 landmarks and large buildings | 같은 모델과 위치로 변환. 새 공용 그림은 `tools/pc/hero-images.mjs`에 등록 / Same models and places. Register a new shared picture in `tools/pc/hero-images.mjs` |
 | 차와 시민의 움직임, 날씨, 임금, 저장 / Traffic, citizen movement, weather, pay, saves | 개발 연결이 게임 코드를 그대로 실행 / The development link runs the game's own code |
-| 가까운 시민과 플레이어의 실사풍 외형 (`public/people`) / Realistic look of nearby citizens and the player | `tools/pc/world/person.mjs`가 웹과 같은 팩과 옷차림으로 몸, 옷, 머리카락과 기록된 걸음을 변환. 만들 수 없으면 이전 인물을 사용 / Bodies, clothes, hair and recorded walks are converted from the browser's own packs and wardrobe. A person that cannot be built falls back to the earlier character |
+| 가까운 시민과 플레이어의 실사풍 외형 (`public/people`) / Realistic look of nearby citizens and the player | `tools/pc/world/person.mjs`가 웹과 같은 팩과 옷차림으로 몸, 옷, 머리카락과 기록된 걸음을 변환. 예전 시민은 PC에서 쓰지 않는다. 만들 수 없는 옷은 저장된 옷이나 기본 옷으로 바꾼다 / Bodies, clothes, hair and recorded walks are converted from the browser's own packs and wardrobe. The earlier characters are gone from the PC version. A garment that cannot be built gives way to the saved or the plain clothes |
 | 멀리 있는 시민 / Citizens further away | 실사풍 (`tools/pc/world/passer.mjs`, 종류마다 한 사람을 구움, 언리얼 화면은 미확인) / Realistic (one baked person per kind, not yet seen in Unreal) |
 | 나무 / Trees | 실제 가지와 껍질, 철에 맞는 잎 (`tools/pc/world/tree-art.mjs`, 언리얼 화면은 미확인). 잎은 팩을 만든 날의 서울 날짜를 따름 / Real branches, bark and leaves of the season (not yet seen in Unreal). The leaves follow the Seoul date on which the pack is made |
 | 거리 시설물의 낡은 표면 / Worn street furniture | 모델 153개에 녹, 빗물 자국, 먼지와 밑동 때 (`tools/pc/world/wear-art.mjs`, 언리얼 화면은 미확인) / Rust, rain streaks, dust and dirt on 153 models (not yet seen in Unreal) |
@@ -67,7 +67,6 @@ npm run test:pc-detail
 npm run test:pc-city -- --place seoul --profile ultra --crossings
 npm run test:pc-city -- --place busan --profile ultra
 npm run test:pc-minds
-node tests/pc-tailoring.mjs
 node tests/pc-people.mjs
 npm run test:pc-outfit -- --all --sanitize
 npm run test:pc-expression
