@@ -38,7 +38,7 @@ export function createFlightFx(THREE, scene) {
   function ring0(P, up) {
     ringT = 0; ringUp = up; rC.copy(P).y += 1.1;
     const n = up ? Y : dir; rU.set(n.y, n.z, n.x).cross(n).normalize(); if (rU.lengthSq() < .5) rU.set(1, 0, 0); rV.crossVectors(n, rU).normalize();
-    for (let i = 0; i < M; i++) { ra[i * 2] = (i + Rn() * .6) / M * 6.2832; ra[i * 2 + 1] = .82 + Rn() * .36; }
+    for (let i = 0; i < M; i++) { ra[i * 2] = (i + Rn() * .6) / M * 6.2832; ra[i * 2 + 1] = .93 + Rn() * .14; }
   }
 
   // 문맥과 붐 소리 버퍼는 날기 시작하는 순간(슈트를 입는 장면) 미리 만든다(붐 순간에 만들면 70 ms 멈췄다)
@@ -82,7 +82,7 @@ export function createFlightFx(THREE, scene) {
           rp[j] = rC.x + rU.x * c + rV.x * s2; rp[j + 1] = rC.y + rU.y * c + rV.y * s2 + t * 3; rp[j + 2] = rC.z + rU.z * c + rV.z * s2;
         }
         rg.attributes.position.needsUpdate = true;
-        ring.material.size = (ringUp ? 2 : 3) + t * (ringUp ? 5 : 8); ring.material.opacity = .8 * (1 - t) * Mn(1, ringT * 12);
+        ring.material.size = (ringUp ? 2 : 3) + t * (ringUp ? 5 : 8); ring.material.opacity = (ringUp ? .8 : .42) * (1 - t) ** (ringUp ? 1 : 1.6) * Mn(1, ringT * 12);
       }
       // 빛 궤적: 밤에 시속 150km 넘게 날 때
       const tr = on && night && sp > 42;
