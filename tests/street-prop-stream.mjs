@@ -94,7 +94,7 @@ try {
 
   // A neighbour that arrives farther away than the layer shows does not lay out this tile again. It does once the player is near.
   let laid = 0;
-  const far = make({ *compute({ tx }) { if (tx === 1) laid++; return tx === 1 ? batch(1) : null; /* an empty chunk */ } });
+  const far = make({ *compute({ tx }) { if (tx === 1) laid++; return tx === 1 ? batch(1) : []; } });
   pos.x = 520;
   for (let i = 0; i < 6; i++) await frame(far);
   assert.equal(laid, 1);
