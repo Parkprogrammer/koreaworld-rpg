@@ -13,10 +13,10 @@ export const MODES = [64.06, 64.38], BEAT_HZ = MODES[1] - MODES[0];
 export const SERVICES = [['새벽 예불', 3.5, 5, 28], ['저녁 예불', 17.5, 19.5, 33]];
 const SKIP = /묘|사당|향교|서원/;
 
-// 절 이름: 'OO사'(두 글자 넘게; 청사, 역사(역 건물), 객사, 당사 아님) 낱말. 'OO사지'(절터)는 낱말 끝이 '지'라 안 걸림
+// 절 이름: 'OO사'(두 글자 넘게; 청사, 역사(역 건물), 객사, 당사, 기숙사 아님) 낱말. 'OO사지'(절터)는 낱말 끝이 '지'라 안 걸림
 export function templeName(name) {
   if (typeof name !== 'string' || SKIP.test(name)) return null;
-  for (const w of name.split(/[\s,()]+/)) if (/^[가-힣]{2,6}사$/.test(w) && !/(청|역|객|당|귀빈|현충)사$/.test(w)) return w;
+  for (const w of name.split(/[\s,()]+/)) if (/^[가-힣]{2,6}사$/.test(w) && !/(청|역|객|당|숙|귀빈|현충)사$/.test(w)) return w;
   return null;
 }
 // heroLandmarks -> [{ id, name, x, z }]: 같은 이름 절이 400 m 안에 여러 항목(대웅전, 일주문)이면 하나로
@@ -75,8 +75,8 @@ export const TEMPLES = [
   ["ganghwa-jeondeungsa-daeungbojeon","전등사",37.63213,126.48480],["pyeongchang-woljeongsa-pagoda","월정사",37.73156,128.59208],
   ["suncheon-songgwangsa-daeungbojeon","송광사",35.00219,127.27614],["buyeo-muryangsa-pagoda","무량사",36.31695,126.69333],
   ["suncheon-seonamsa-seungseongyo","선암사",34.99187,127.34510],["haenam-daeheungsa-daeungbojeon","대흥사",34.47636,126.61595],
-  ["npark-odaesan-woljeongsa","월정사",37.72422,128.59874],["npark-songnisan-beopjusa","법주사",36.53308,127.82229],
-  ["npark-gyeryongsan-donghaksa","동학사",36.35858,127.23892],["npark-naejangsan-naejangsa","내장사",35.48793,126.90746],
+  ["npark-odaesan-woljeongsa","월정사",37.72422,128.59874],["npark-songnisan-beopjusa","법주사",36.53899,127.83046],
+  ["npark-gyeryongsan-donghaksa","동학사",36.35680,127.23249],["npark-naejangsan-naejangsa","내장사",35.48793,126.90746],
   ["npark-mudeungsan-jeungsimsa","증심사",35.13405,126.95652],["npark-palgongsan-donghwasa","동화사",35.98486,128.69926],
   ["npark-byeonsanbando-naesosa","내소사",35.61226,126.58947],["namwon-baekjangam-pagoda","실상사",35.44294,127.62005],
   ["jeongseon-sumanotap","정암사",37.15722,128.90228],["gangjin-muwisa-geungnakbojeon","무위사",34.73881,126.68674],

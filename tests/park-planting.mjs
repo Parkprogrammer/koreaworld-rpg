@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BIG, T, plantSeason, sampler, stretches, treatOf, wayIndex, groveAt, planter, plantGeometry, viewPlanes, inWide, readTrees, readGreen, greenAt, RIVER, TILE } from '../public/props-ext/park-planting.js';
+import { BIG, T, plantSeason, sampler, stretches, treatOf, wayIndex, groveAt, planter, plantGeometry, viewPlanes, inWide, joined, readTrees, readGreen, greenAt, RIVER, TILE } from '../public/props-ext/park-planting.js';
 import { bench, bins, board, BENCH_BOXES } from '../public/props-ext/park-furniture.js';
 
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -38,6 +38,12 @@ for (let i = 0; i < A.trees.length; i++) for (let j = 0; j < i; j++) assert.ok(M
 // small park edge: inside the outline
 const Q = [0, 0, 60, 0, 60, 40, 0, 40], e = planter({ free: (x, z) => x > 0 && x < 60 && z > 0 && z < 40, H }); for (const _ of e.edge(Q)); assert.ok(e.out.fol.length > 40 && e.out.lamps.length >= 1); for (const f of e.out.fol) assert.ok(f[1] > 0 && f[1] < 60 && f[3] > 0 && f[3] < 40 && Math.min(f[1], 60 - f[1], f[3], 40 - f[3]) < 4);
 let g = 0; for (let i = 0; i < 4000; i++) g += groveAt(i * 13.7, i * 7.9) > .59; assert.ok(g > 700 && g < 1900, 'open lawn between groves ' + g);
+// far away one piece of a hedge or bed stands for itself and the next, so a run never falls apart into single boxes
+{
+  const run = (type, step, n) => new Float32Array(Array.from({ length: n }, (_, i) => { const f = new Array(18).fill(0); f[12] = i * step; f[17] = type; return f; }).flat());
+  assert.deepEqual([joined(run(T.hedge, 1, 2), 0), joined(run(T.yew, 1, 2), 0), joined(run(T.azalea, .78, 2), 0)], [true, true, true]);
+  assert.deepEqual([joined(run(T.hedge, 1, 1), 0), joined(run(T.hedge, 3, 2), 0), joined(run(T.ball, 1, 2), 0), joined(run(T.silver, 1, 2), 0)], [false, false, false, false]);
+}
 // geometry: light enough to repeat, every vertex has its three places
 const G = plantGeometry(THREE), tri = G.index.count / 3; assert.ok(tri <= 120, tri + ' triangles'); for (const k of ['aP1', 'aP2', 'uv', 'aUv2', 'aCard', 'normal']) assert.equal(G.attributes[k].count, G.attributes.position.count);
 for (const k of ['position', 'aP1', 'aP2']) for (const v of G.attributes[k].array) assert.ok(Number.isFinite(v) && Math.abs(v) < 1.6);
@@ -70,6 +76,7 @@ const given = [[10, 0, -8, 1, 8, 0], [25, 0, 5, 0, 8, 0], [40, 0, -9, 0, 9, 0]],
 assert.deepEqual(rv.out.trees, [given[0], given[2]], 'only the given trees that stand free'); assert.ok(rv.out.fol.length > 60 && !rv.out.fol.some(f => f[0] === T.hedge || f[0] === T.ball), 'no clipped beds by the river'); assert.ok(RIVER.hedge);
 // estate lawn lies in the terrain wherever plain ground was listed
 assert.match((await import('node:child_process')).execFileSync(process.execPath, ['scripts/paint-estate-green.mjs', '--check'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }), / 0 points/);
+assert.match((await import('node:child_process')).execFileSync(process.execPath, ['scripts/paint-park-lawn.mjs', '--check'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }), / 0 points/);
 // Apartment estates: beds and trees only on the measured ground, the same every time, and nothing of a wide park
 const raw = fs.readFileSync(new URL('../public/data/seoul-estate-green.bin', import.meta.url)), yards = readGreen(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
 assert.equal(raw.length, 2 + yards.size * 84); assert.ok(yards.size > 3000);

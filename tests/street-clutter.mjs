@@ -141,3 +141,8 @@ console.log('PASS street-clutter', { food: food.map(v => +v.toFixed(2)), shop: s
     mesh.dispose();
   }
 }
+
+// Placed things live in a Map of 1.25 m cells: every reader goes through the cell helpers (a leftover list read threw on each rebuild).
+{ const src = readFileSync(new URL('../public/props-ext/street-clutter.js', import.meta.url), 'utf8');
+  assert.ok(!/\bused\.(some|find|filter|forEach|length|push)\b/.test(src), 'used is a Map of cells, not a list');
+  assert.match(src, /taken: \(x, z\) => near08\(used, x, z\)/); }

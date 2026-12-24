@@ -30,6 +30,14 @@ const direct = createBlockShade({ THREE, renderer }), many = { byChunk: new Map(
 let calls = 0, built = 0;
 for (; calls < 50; calls++) { direct.update(0, 5, 0, sky(.6), many, calls * 16); const n = direct.tiles.get('0,0').next; assert.ok(n - built <= 100, 'a full tile is spread over frames'); built = n; }
 assert.ok(built >= 1000);
+// A shot or a memory count waits until every building of the near tiles has its shade (perf-budget.mjs took the parts still
+// being made for a leak of the avatar).
+const waits = createBlockShade({ THREE, renderer });
+assert.equal(waits.prepare(many), false, 'nothing is made while no shade is drawn');
+waits.update(0, 5, 0, sky(.6), many, 0); let steps = 0; while (waits.prepare(many)) assert.ok(++steps < 50, 'comes to an end');
+const parts = waits.tiles.get('0,0').parts.length; assert.equal(parts, 12); assert.equal(waits.prepare(many), false);
+for (let i = 1; i < 9; i++) waits.update(0, 5, 0, sky(.6), many, i * 2000);
+assert.equal(waits.tiles.get('0,0').parts.length, parts, 'and no part is added after that');
 
 const glow = createStreetGlow({ THREE, scene, sun, renderer }), light = glow.light, lights = { glow: 0, version: 1, lamps: [], lowLamps: [[], []] };
 const game = { streetlights: lights, clockH: () => 13, streamer: { collider } };
@@ -49,6 +57,10 @@ step(70, .1); assert.ok(light.distance > 0 && light.distance < 1);
 lights.glow = 1;
 step(70, .02); assert.equal(light.decay, -1); assert.equal(light.map, glow.target.texture); assert.ok(light.intensity > 1);
 assert.equal(glow.shade.tiles.size, 0, 'nothing kept overnight');
+// The night light comes from the moon, high in the sky or not: the lamps keep the slot.
+game.env = { tod: 'night' };
+step(70, .6); assert.equal(light.decay, -1); assert.ok(light.intensity > 1);
+delete game.env;
 // With shadow maps the slot is never used for this.
 sun.castShadow = renderer.shadowMap.enabled = true;
 step(70, .6); assert.equal(light.decay, -1);

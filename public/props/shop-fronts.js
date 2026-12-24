@@ -6,6 +6,7 @@ const GAP = 0.01, DEEP = 50;
 import { sample } from '../props-ext/facade-relief.js';
 import { shuttered, stairOf, taken } from '../props-ext/shop-frames.js';
 import { roomOf, WORDS } from '../props-ext/shop-words.js';
+import { keepClear } from '../app-ext/keep-clear.js';
 import { clockHour, closesAt, shopKey, isOpen } from './shop-hours.js';
 // 상가 1층 앞: 셔터(밤에 닫힌 가게), 유리 출입문, 낮 진열대, 밤 플라스틱 탁자,의자(식당,편의점 앞), 배달 오토바이. 절차적 추정(실측 아님: 업종,영업시간,설비 데이터 없음)
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o), 노드 검사는 src/shop-fronts.js가 같은 L로 묶음
@@ -74,6 +75,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     for (const b of ctx.coll || []) if (b.porch) porches.push(b.porch);
     occ.push(...porches);
     const S7 = Array.from({ length: 7 }, () => [0, 0]); // the points free() asks about, used again for each spot
+    const S5 = S7.slice(0, 5); // the first five of them, for the ground test, without a new list each time
     let k = 0;
     for (const f of faces) {
       if (++k % 8 === 0) yield;
@@ -88,7 +90,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
         set(0, t, a0, d0); set(1, t, a1, d0); set(2, t, a1, d1); set(3, t, a0, d1); set(4, t, (a0 + a1) / 2, (d0 + d1) / 2); set(5, t, a0, d1 + 0.3); set(6, t, a1, d1 + 0.3);
         for (let i = 0; i < 7; i++) if (onRoad(S7[i][0], S7[i][1]) || i < 5 && inB(S7[i][0], S7[i][1])) return NaN;
         for (let i = 0; i < 5; i++) for (let j = 0; j < boards.length; j++) if (Mhypot(boards[j][0] - S7[i][0], boards[j][1] - S7[i][1]) < 1.2) return NaN;
-        return G(S7.slice(0, 5));
+        return G(S5);
       };
       for (let j = 0; j < sb; j++) {
         const t = (j + 0.5) * w, [cx, cz] = P(t, 0, 0.2), h = i => hash(cx * (0.71 + i * 0.13) + i, cz * (0.53 + i * 0.07) - i);
@@ -194,7 +196,9 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     let all, L = [], hi, night = -1, last = [];
     const isNight = () => +(o.streamer.mats?.shop?.emissiveIntensity > 0.8);
     // facade 소품 충돌 영역(편의점 정면 등) 0.5m 안 항목은 숨김
-    const blocked = it => (o.coll.propObstacles || []).some(b => it.x > b.x0 - 0.5 && it.x < b.x1 + 0.5 && it.z > b.z0 - 0.5 && it.z < b.z1 + 0.5);
+    // The collider's 32 m grid (boxes with 8 m to spare) holds every box that can be this near; the whole list, 20 ms a redraw in the
+    // city centre, only without it
+    const blocked = it => (o.coll.nearbyProps?.(it) || o.coll.propObstacles || []).some(b => it.x > b.x0 - 0.5 && it.x < b.x1 + 0.5 && it.z > b.z0 - 0.5 && it.z < b.z1 + 0.5);
     // [gpu-a shots-1213-y 충장로 2, 동성로 2] 게임 시계가 있으면 셔터(t 1, ph 1)는 그 가게가 닫힌 시각에만(public/props/shop-hours.js, 도심 시각), 없으면 예전처럼 밤에
     //   밤 탁자(t 2)는 밤이고 연 시각, 낮 진열대(ph 2)는 낮이고 연 시각. 시계 15분 단위가 바뀌면 다시 그림
     let hb = -1, sb = '';
@@ -219,7 +223,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       return up > 0 && up < .4 ? up : 0;
     };
     // Real signs on the ground floor, by 8 m cell. They load after the shops are laid out, so what stands outside is settled here.
-    let signs = 0, look = 0;
+    let signs = 0, look = 0, step = 0;
     const signMeshes = function* () { for (const g of o.streamer.root?.children || []) for (const c of g.children || []) if (c.userData?.signInfo) yield c.userData.signInfo; };
     const signCount = () => { let n = 0; for (const s of signMeshes()) n += s.length; return n; };
     const cell = (x, z) => Math.floor(x / 8) * 65536 + Math.floor(z / 8);
@@ -251,6 +255,24 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       const [first, kinds, share] = SHARE[trade];
       return it.pick < share ? 4 + first + Math.floor(it.pick / share * 7919) % kinds : -1;
     };
+    // What stands on the pavement leaves the guide strip and the stairs of the subway free. There is no room to move it back between
+    // the strip and the wall, so it stays inside. Places within 120 m are asked 2 ms at a time, again when exits or tiles arrive.
+    const clear = o.coll?.kindAt && keepClear(o.scene, o.coll), kept = new WeakMap();
+    // points over the footprint: a motorbike and a table set are long, goods stand half a metre off the wall
+    const spread = it => it.t === 3 ? [[-.65, 0], [0, 0], [.65, 0]] : it.t === 2 ? [[-.6, 0], [.6, 0]] : [[-.45, .5], [.45, .5]];
+    const survey = () => {
+      const P = globalThis.__game?.st?.pos, end = performance.now() + 2, v = clear.version;
+      let moved = false;
+      if (P) for (const it of last) {
+        if (!it.r || Mhypot(it.x - P.x, it.z - P.z) > 120 || kept.get(it)?.v === v) continue;
+        if (performance.now() > end || o.coll.warmAt?.(it.x, it.z, .3) === false) break;
+        const yaw = it.t === 3 ? it.yaw - Math.PI / 2 : it.yaw, s = Math.sin(yaw), c = Math.cos(yaw), r = it.t === 2 ? .45 : .35;
+        const hit = spread(it).some(([a, d]) => { const x = it.x + c * a + s * d, z = it.z - s * a + c * d; return clear.tactile(x, z, r) || clear.stairs(x, z, r); });
+        moved ||= hit !== !!kept.get(it)?.hit;
+        kept.set(it, { v, hit });
+      }
+      return moved;
+    };
     // The bay is the way up to the other floors, unless a real shop has its sign there.
     const wayUp = (it, signs) => {
       if (!it.stair) return false;
@@ -279,6 +301,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
         }
         if (stairs && !(it.door && it.stair[4])) continue;
         if (it.bay && !stairs && shuttered(...it.bay, 0, dark, rate)) continue;
+        if (kept.get(it)?.hit) continue;
         const k = it.t === 1 && it.ph === 2 ? goodsOf(it, signs) : it.t;
         if (k < 0 || n[k] >= MAX[k] || blocked(it)) continue;
         const m = all[k], i = n[k]++;
@@ -297,7 +320,8 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       up(dt, p);
       const read = (look += dt) > 2 && signCount() !== signs; // signs of a street arrive some time after its shops
       if (look > 2) look = 0;
-      if (night >= 0 && (read || isNight() !== night || hbNow() !== hb || shadeKey() !== sb)) draw(last);
+      const freed = clear && (step += dt) > .25 && (step = 0, survey());
+      if (night >= 0 && (freed || read || isNight() !== night || hbNow() !== hb || shadeKey() !== sb)) draw(last);
     }; // 낮,밤이나 시계 15분이 바뀌면 같은 배치로 다시 그림
     api.meshes = all = [api.mesh, ...extra];
     // 메시 이름(gpu-a 촬영,__game 장면 검색용): shop-fronts, shop-fronts-1 … shop-fronts-9(종류 순서, 4부터 GOODS)

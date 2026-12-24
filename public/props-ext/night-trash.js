@@ -8,9 +8,11 @@
 //   district and are not modelled. General waste goes in the white printed bag (no district name or logo), recycling in a clear one.
 //   Where: the pavement point nearest the shop (collider sidewalk, outside buildings), piles at least 1.6 m apart.
 //   Drawing: 3 instanced meshes (bags, cardboard, food bins), only within 230 m and only while some pile is out (+0 draw calls by day).
+//   Households put theirs out too, at gates and poles: house-goods.js.
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js), it follows the player and the game clock by itself.
 import { drawBagPrint } from './street-clutter.js';
 import { restCanvas } from '../lib/canvas-rest.js';
+import { streetLit } from '../app-ext/prop-wear.js';
 const R = 230, MAX = { bag: 900, box: 260, bin: 260 };
 
 // deterministic 0..1
@@ -52,8 +54,8 @@ function merge(THREE, parts) {
   return g;
 }
 // a full bag: a soft lump, flat where it sits, gathered into a tied neck. Local y = 0 on the ground, about 0.45 m wide.
-export function bagGeometry(THREE) {
-  const body = new THREE.SphereGeometry(.24, 14, 10), p = body.attributes.position;
+export function bagGeometry(THREE, w = 14, h = 10) {
+  const body = new THREE.SphereGeometry(.24, w, h), p = body.attributes.position;
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const lump = 1 + .1 * Math.sin(x * 23 + z * 7) * Math.cos(y * 19 - z * 11) + .06 * Math.sin(z * 31 + y * 5);
@@ -62,9 +64,9 @@ export function bagGeometry(THREE) {
     x *= 1 - .55 * top; z *= 1 - .55 * top;
     p.setXYZ(i, x, y + .15, z);
   }
-  const knot = new THREE.SphereGeometry(.045, 8, 6);
+  const knot = new THREE.SphereGeometry(.045, ...w > 12 ? [8, 6] : [w >> 1, 3]);
   knot.translate(0, .41, 0);
-  const ear = new THREE.SphereGeometry(.035, 6, 4);
+  const ear = new THREE.SphereGeometry(.035, ...w > 12 ? [6, 4] : [3, 2]);
   ear.scale(1.6, .7, .8); ear.translate(.05, .44, 0);
   for (const g of [knot, ear]) g.attributes.uv.array.fill(0); // the print is on the body only
   return merge(THREE, [body, knot, ear]).translate(0, -.035, 0); // the lowest lump touches the ground
@@ -89,7 +91,7 @@ float bagH(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719
   vec3 c = abs(fract(g) - .5);
   diffuseColor.rgb = clear > .5 ? mix(it * (.75 + .4 * v), diffuseColor.rgb, .38 + .4 * smoothstep(.3, .5, max(c.x, max(c.y, c.z)))) : diffuseColor.rgb * mix(vec3(1.), pr / vec3(.716, .723, .686), e.x * e.y); }`);
   };
-  m.customProgramCacheKey = () => 'night-bag-1';
+  m.customProgramCacheKey = () => 'night-bag-2';
   return m;
 }
 function printTexture(THREE) {
@@ -118,7 +120,7 @@ export function createNightTrash({ THREE }, scene) {
   const G = () => globalThis.__game, shops = new Map(), meshes = {}, o3 = new THREE.Object3D(), col = new THREE.Color();
   let key = '', dead = 0, built = false, print = null;
   const mk = (name, geo, rough, mat = new THREE.MeshStandardMaterial({ roughness: rough, metalness: 0 })) => {
-    const m = new THREE.InstancedMesh(geo, mat, MAX[name]);
+    const m = new THREE.InstancedMesh(geo, streetLit(mat), MAX[name]);
     m.name = 'night-trash-' + name; m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true;
     return m;
   };

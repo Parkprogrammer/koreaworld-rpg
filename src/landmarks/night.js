@@ -1,5 +1,6 @@
 import * as THREE from '../three-ns.js';
 import { facade, officeNight, windowRates } from '../surface-highlights.js';
+import { modelModule } from '../model-module.js';
 
 // Night look of a few landmark GLBs, loaded with them. No lights are added: the floodlighting
 // is worked out in the shader from height and facing, and office rooms follow the hour like
@@ -273,8 +274,29 @@ export function openRooms(scene, tower) {
   return index.length / 6;
 }
 
-export function prepareNight(e, scene) {
+const campus = modelModule('app-ext/campus-draw.js');
+
+const grounds = modelModule('app-ext/campus-ground.js');
+
+// The trees of a campus. Each terrain tile brings its own, together with the height of the ground (public/app-ext/campus-ground.js).
+async function plantCampus(e, streamer) {
+  if (!e.nearPromise) return; // left again while the model was loading
+  const gen = e.nearGen, [G, { plantGroves }] = await Promise.all([grounds(), import('./groves.js')]), tiles = new Map();
+  if (gen !== e.nearGen) return;
+  const list = e.groves = [];
+  const stop = G.onTrees((key, treePts) => {
+    if (gen !== e.nearGen) return stop?.();
+    for (const g of tiles.get(key) || []) { g.free(); list.splice(list.indexOf(g), 1); }
+    const now = plantGroves({ x: 0, z: 0, treePts }, streamer);
+    tiles.set(key, now); list.push(...now);
+  });
+  list.push({ free: stop, bs: [0, 0, 0, 0] });
+}
+
+export function prepareNight(e, scene, streamer) {
   const { id } = e, lit = [];
+  if (id === 'kaist-campus' && streamer?.addTrees) plantCampus(e, streamer).catch(console.warn);
+  if (id === 'kaist-campus') return campus().then(M => M.prepareCampus(THREE, scene));
   if (TOWERS[id]) return openRooms(scene, TOWERS[id]);
   scene.traverse(o => {
     if (!o.isMesh) return;

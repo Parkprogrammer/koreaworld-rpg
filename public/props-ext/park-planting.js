@@ -264,23 +264,26 @@ export function planter(env) {
 // ---- drawing --------------------------------------------------------------------------------------------------------------------------
 const rngOf = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 // atlas, 4 x 2 tiles of 256: 0 small oval leaves, 1 azalea leaves, 2 azalea flowers, 3 dense foliage, 4 grass, 5 grass with plumes, 6 muhly, 7 liriope
-export function drawAtlas(cv) {
+export function drawAtlas(cv) { const steps = atlasSteps(cv, false); let r; do r = steps.next(); while (!r.done); return r.value; }
+// The same picture a tile per step. The canvas draws only when read, so a one pixel read after each tile spreads the
+// 30 to 40 ms that the whole atlas took on a phone over eight frames (frame-work.js).
+export function* atlasSteps(cv, flush = true) {
   cv.width = 1024; cv.height = 512; const g = cv.getContext('2d', { willReadFrequently: true }); if (!g) return null;
   const r = rngOf(7), grey = (v, a = 1) => `rgba(${v * 255 | 0},${v * 255 | 0},${v * 238 | 0},${a})`;
   const leaf = (x, y, a, l, w, v) => { g.save(); g.translate(x, y); g.rotate(a); for (const s of [1, -1]) { g.fillStyle = grey(Math.min(1, v * (s > 0 ? 1 : .8))); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .45, s * w, l, 0); g.closePath(); g.fill(); } g.strokeStyle = grey(Math.min(1, v * 1.2), .7); g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.lineTo(l * .9, 0); g.stroke(); g.restore(); };
-  const tile = (i, f) => { g.save(); g.translate(i % 4 * 256, i >> 2 << 8); g.beginPath(); g.rect(3, 3, 250, 250); g.clip(); f(); g.restore(); };
+  const tile = (i, f) => { g.save(); g.translate(i % 4 * 256, i >> 2 << 8); g.beginPath(); g.rect(3, 3, 250, 250); g.clip(); f(); g.restore(); if (flush) g.getImageData(i % 4 * 256, i >> 2 << 8, 1, 1); };
   // sprig cards: twigs from the middle outwards, leaves in pairs (small and oval) or in whorls at the tips (azalea)
   const sprig = (l, w, n, step) => { for (let k = 0; k < n; k++) { const a = k / n * 6.283 + r() * .5, L = l < 20 ? 78 + r() * 30 : 66 + r() * 46; g.strokeStyle = grey(.35); g.lineWidth = 2.5; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * L, 128 + Math.sin(a) * L); g.stroke(); for (let t = .18; t <= 1; t += step) for (const s of [1, -1]) leaf(128 + Math.cos(a) * L * t, 128 + Math.sin(a) * L * t, a + s * (.55 + r() * .5), l * (.8 + r() * .4), w, .5 + .42 * t * r() + .18 * t); leaf(128 + Math.cos(a) * L, 128 + Math.sin(a) * L, a, l, w, .95); } };
-  tile(0, () => sprig(18, 9.5, 19, .085));
-  tile(1, () => { sprig(38, 12, 6, .13); for (let k = 0; k < 9; k++) { const x = 40 + r() * 176, y = 40 + r() * 176; for (let j = 0; j < 6; j++) leaf(x, y, j * 1.05 + r() * .3, 34, 11, .62 + r() * .36); } });
-  tile(2, () => { for (let k = 0; k < 30; k++) { const x = 32 + r() * 192, y = 32 + r() * 192, a0 = r() * 6, R = 21 + r() * 7; if ((x - 128) ** 2 + (y - 128) ** 2 > 104 ** 2) continue; const v = .72 + r() * .28; for (let j = 0; j < 5; j++) { const a = a0 + j * 1.2566; g.fillStyle = grey(v * (.9 + .1 * (j % 2))); g.beginPath(); g.ellipse(x + Math.cos(a) * R * .5, y + Math.sin(a) * R * .5, R * .58, R * .36, a, 0, 6.3); g.fill(); } g.fillStyle = grey(.45); g.beginPath(); g.arc(x, y, 3.4, 0, 6.3); g.fill(); } });
-  tile(3, () => { g.fillStyle = grey(.2); g.fillRect(0, 0, 256, 256); for (let k = 0; k < 900; k++) leaf(r() * 256, r() * 256, r() * 6.3, 20 + r() * 10, 9, .25 + .7 * (k / 900) * r() + .1); });
+  tile(0, () => sprig(18, 9.5, 19, .085)); yield;
+  tile(1, () => { sprig(38, 12, 6, .13); for (let k = 0; k < 9; k++) { const x = 40 + r() * 176, y = 40 + r() * 176; for (let j = 0; j < 6; j++) leaf(x, y, j * 1.05 + r() * .3, 34, 11, .62 + r() * .36); } }); yield;
+  tile(2, () => { for (let k = 0; k < 30; k++) { const x = 32 + r() * 192, y = 32 + r() * 192, a0 = r() * 6, R = 21 + r() * 7; if ((x - 128) ** 2 + (y - 128) ** 2 > 104 ** 2) continue; const v = .72 + r() * .28; for (let j = 0; j < 5; j++) { const a = a0 + j * 1.2566; g.fillStyle = grey(v * (.9 + .1 * (j % 2))); g.beginPath(); g.ellipse(x + Math.cos(a) * R * .5, y + Math.sin(a) * R * .5, R * .58, R * .36, a, 0, 6.3); g.fill(); } g.fillStyle = grey(.45); g.beginPath(); g.arc(x, y, 3.4, 0, 6.3); g.fill(); } }); yield;
+  tile(3, () => { g.fillStyle = grey(.2); g.fillRect(0, 0, 256, 256); for (let k = 0; k < 900; k++) leaf(r() * 256, r() * 256, r() * 6.3, 20 + r() * 10, 9, .25 + .7 * (k / 900) * r() + .1); }); yield;
   const blades = (n, wide, spread, lo, hi, tip) => { for (let k = 0; k < n; k++) { const x0 = 128 + (r() - .5) * 60, dx = (r() - .5) * spread, h = lo + r() * (hi - lo), x1 = Math.max(12, Math.min(244, x0 + dx)), v = .55 + r() * .45, droop = Math.abs(dx) * .35; const gr = g.createLinearGradient(0, 252, 0, 252 - h); gr.addColorStop(0, grey(v * .6)); gr.addColorStop(1, grey(v)); g.fillStyle = gr; g.beginPath(); g.moveTo(x0 - wide, 253); g.quadraticCurveTo(x0 + dx * .1 - wide, 252 - h * .8, x1, 252 - h + droop); g.quadraticCurveTo(x0 + dx * .1 + wide, 252 - h * .74, x0 + wide, 253); g.fill(); tip?.(x1, 252 - h + droop, dx, r); } };
   const plume = (x, y, dx) => { const a = -1.57 + dx * .004; for (let k = 0; k < 26; k++) { const t = k / 26, L = 46 * (1 - t), px = x + Math.cos(a) * L, py = y + 26 + Math.sin(a) * L; g.strokeStyle = grey(.86 + r() * .14, .95); g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (r() - .5) * 24 + (dx > 0 ? 5 : -5), py - 10 - r() * 12); g.stroke(); } };
-  tile(4, () => blades(46, 2.6, 190, 90, 236));
-  tile(5, () => { blades(36, 2.6, 190, 80, 180); blades(9, 1.6, 150, 190, 238, plume); });
-  tile(6, () => { blades(44, 1.6, 170, 60, 140); for (let k = 0; k < 300; k++) { const x = 128 + (r() - .5) * 190, y = 20 + r() * 120; g.strokeStyle = grey(.8 + r() * .2, .95); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 10, y + 14 + r() * 14); g.stroke(); } });
-  tile(7, () => blades(54, 4.2, 220, 110, 236));
+  tile(4, () => blades(46, 2.6, 190, 90, 236)); yield;
+  tile(5, () => { blades(36, 2.6, 190, 80, 180); blades(9, 1.6, 150, 190, 238, plume); }); yield;
+  tile(6, () => { blades(44, 1.6, 170, 60, 140); for (let k = 0; k < 300; k++) { const x = 128 + (r() - .5) * 190, y = 20 + r() * 120; g.strokeStyle = grey(.8 + r() * .2, .95); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 10, y + 14 + r() * 14); g.stroke(); } }); yield;
+  tile(7, () => blades(54, 4.2, 220, 110, 236)); yield;
   // clear pixels take a mid grey so mipmaps do not pull a dark rim into the leaves
   const img = g.getImageData(0, 0, 1024, 512), d = img.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) d[i] = d[i + 1] = d[i + 2] = 150;
   return img;
@@ -383,6 +386,9 @@ export function inWide(V, x, y, z, ex, ey, ez) {
 }
 const WRAP = .029; // sleeve width by tree height
 const F = 18; // floats per stored plant: matrix, tint, type
+// Is the plant after i, which is left out further off, the next piece of the same hedge or bed? Then this one is drawn twice as long and stands for
+// both. Without that a hedge fell apart into a row of single dark boxes 24 m away.
+export const joined = (f, i) => i + F < f.length && f[i + 17] < 2.5 && f[i + 17] === f[i + F + 17] && (f[i + 12] - f[i + F + 12]) ** 2 + (f[i + 14] - f[i + F + 14]) ** 2 < 1.4;
 export function createParkPlanting({ THREE }, scene) {
   const G = () => globalThis.__game, done = new Map(), wait = new Map(), jobs = new Map(), far = new Map(), Z = [];
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -403,8 +409,12 @@ export function createParkPlanting({ THREE }, scene) {
 
   get2('seoul-estate-green.bin').then(b => { yards = readGreen(b); }, () => {});
 
+  // The atlas is drawn a tile per frame first. Without the frame allowance (tests) it is drawn at once.
+  let atlas = null;
   function build() {
-    const cv = document.createElement('canvas'), img = drawAtlas(cv); if (!img) return false;
+    const work = globalThis.__koopWork;
+    if (!atlas) { const cv = document.createElement('canvas'); atlas = work ? { img: undefined } : { img: drawAtlas(cv) }; if (work) work.run(atlasSteps(cv)).then(img => { atlas.img = img; }, () => { atlas.img = null; }); }
+    const img = atlas.img; if (img === undefined) return false; atlas = null; if (!img) return false; // used once: the rows are flipped in place below
     tex = new THREE.DataTexture(new Uint8Array(img.data.buffer), 1024, 512, THREE.RGBAFormat); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 4;
     // DataTexture rows start at v = 0: flip them so tile row 0 is on top, as the shader expects
     const w = 4096, d = tex.image.data, t = new Uint8Array(w); for (let a = 0, b = 511; a < b; a++, b--) { t.set(d.subarray(a * w, a * w + w)); d.copyWithin(a * w, b * w, b * w + w); d.set(t, b * w); }
@@ -462,7 +472,7 @@ export function createParkPlanting({ THREE }, scene) {
       if (deck) for (const [a, b] of r > 1 ? [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]] : [[0, 0]]) if (deck(x + a, z + b) > -1e3) return false;
       return true;
     };
-    const COVER = job.P || green ? null : { 1: 1, 2: 1, 5: 1, 6: 1 }, at = { x: 0, z: 0 };
+    const COVER = job.P || green ? null : { 1: 1, 2: 1, 5: 1 }, at = { x: 0, z: 0 };
     const free = (x, z, r) => {
       if (!job.P && (x < x0 || x >= x1 || z < z0 || z >= z1)) return false; // a way crosses tiles: each tile keeps its own part
       if (wayD(x, z) < r + .12 || !inside(x, z)) return false;
@@ -548,10 +558,11 @@ export function createParkPlanting({ THREE }, scene) {
         const f = d.f; for (let i = 0; i < f.length && n < cap; i += F) {
           const q = (f[i + 12] - px) ** 2 + (f[i + 14] - pz) ** 2; if (q <= a || q > b) continue;
           if (thin && k > 1 && i / F & 1) continue; // every other plant beyond 24 m
-          const w = k > 1 || isTuft(f[i + 17]) ? 1 : 0, L = layers[w], [m, c, ty] = to[w];
+          const w = k > 1 || isTuft(f[i + 17]) ? 1 : 0, L = layers[w], [m, c, ty] = to[w], long = thin && k > 1 && joined(f, i);
           for (let e = 0; e < copies[k] && n < cap; e++, n++, L.n++) {
             const o = L.n * 16, s = SGN[e][0], t = SGN[e][1];
             for (let j = 0; j < 16; j++) m[o + j] = f[i + j] * (j < 4 ? s : j > 7 && j < 12 ? t : 1);
+            if (long) for (let j = 0; j < 3; j++) { m[o + j] *= 2; m[o + 12 + j] = (f[i + 12 + j] + f[i + F + 12 + j]) / 2; }
             c[L.n * 3] = c[L.n * 3 + 1] = c[L.n * 3 + 2] = f[i + 16]; ty[L.n] = f[i + 17] + (e ? 8 : 0);
           }
         }

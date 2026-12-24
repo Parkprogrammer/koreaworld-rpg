@@ -5,31 +5,47 @@
 //   - its footprint centre lies on a carriageway (road class 0 to 4, inside the kerb by 0.2 m) and it starts lower than 4.5 m
 //     above the ground (posts, stalls, low canopies; signs and arches high over the road stay): the piece is folded away
 //   - a post that stays (taller than 2 m, under 0.7 m wide, standing on the ground) gets a small solid collider
-//   The simple cafe tables among the pieces are replaced by proper ones, whole sets at a time (cafe-terraces.js).
+//   The simple cafe tables among the pieces are replaced by proper ones, whole sets at a time (cafe-terraces.js),
+//   and so are the planters and standing signs at the shop doors (street-planters.js).
+//   What stands on the pavement at the shop doors of the model (planter boxes, stools, the new cafe sets) is listed in
+//   scene.userData.streetGoods, so that air conditioners and shop tables (shop-ac.js) do not stand in it.
 //   Pieces larger than 20 m across are left alone (a whole welded canopy is not cut in half).
 // Out of the main bundle (public/props-ext, loaded by sign-extras.js); it polls the hero landmark group every 2 s.
-import { drawSets, findSets, settle } from './cafe-terraces.js';
+import { drawSets, findSets, SERVES, settle, warmSets } from './cafe-terraces.js';
+import { drawPlanters, dress, findPlanters } from './street-planters.js';
 const NAME = /^lm-near-.*-street$/, MAXW = 20, LOW = 4.5;
 
 export function createStreetClear({ THREE }, scene) {
   const G = () => globalThis.__game, active = new Map(), stats = scene.userData.streetClear = {};
+  const goods = scene.userData.streetGoods = { v: 0, by: new Map() };
   let root = null, dead = 0;
   const v = new THREE.Vector3();
   // Pieces on the same stall often ask about the same few metres of
   // street. Share a candidate list within one job. The original 30 m
   // window and the final kerb distance still apply per piece.
+  // cache: { cells, q }; q counts the road queries, so the caller can
+  // end its slice after one. A shared list keeps each segment's extent.
   function onCar(st, cache, x, z) {
     const cx = Math.floor(x / 10) * 10 + 5, cz = Math.floor(z / 10) * 10 + 5;
     const key = cx + ',' + cz;
-    let roads = cache.get(key);
+    let roads = cache.cells.get(key), box;
     if (!roads) {
+      cache.q++;
       // The upper edge of this cell can touch a new 500 m tile. Avoid
       // pulling in a neighbouring tile the original query did not see.
       if ((cx + 35) % 500 === 0 || (cz + 35) % 500 === 0) roads = st.roadSegsAround(x, z, 30, 4);
-      else { roads = st.roadSegsAround(cx, cz, 35, 4); cache.set(key, roads); }
+      else {
+        roads = st.roadSegsAround(cx, cz, 35, 4);
+        box = new Float64Array(roads.length * 4);
+        roads.forEach((s, i) => box.set([Math.min(s.ax, s.bx), Math.max(s.ax, s.bx), Math.min(s.az, s.bz), Math.max(s.az, s.bz)], i * 4));
+        cache.cells.set(key, roads = { roads, box });
+      }
     }
-    for (const s of roads) {
-      if (Math.min(s.ax, s.bx) > x + 30 || Math.max(s.ax, s.bx) < x - 30 ||
+    if (roads.box) ({ roads, box } = roads);
+    for (let i = 0; i < roads.length; i++) {
+      const s = roads[i];
+      if (box) { if (box[i * 4] > x + 30 || box[i * 4 + 1] < x - 30 || box[i * 4 + 2] > z + 30 || box[i * 4 + 3] < z - 30) continue; }
+      else if (Math.min(s.ax, s.bx) > x + 30 || Math.max(s.ax, s.bx) < x - 30 ||
           Math.min(s.az, s.bz) > z + 30 || Math.max(s.az, s.bz) < z - 30) continue;
       const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L));
       if (Math.hypot(s.ax + dx * t - x, s.az + dz * t - z) < s.w / 2 - .2) return true;
@@ -82,6 +98,17 @@ export function createStreetClear({ THREE }, scene) {
     }
     return { collect, match };
   }
+  // Shops of one chunk: undefined while they load, null where there is no list (then no table set is judged by it)
+  const shopLists = new Map();
+  function shopsOf(st, tx, tz) {
+    if (!st.shopsAt) return null;
+    const k = tx + ',' + tz;
+    if (!shopLists.has(k)) {
+      shopLists.set(k, undefined);
+      Promise.resolve(st.shopsAt(tx, tz)).then(a => shopLists.set(k, Array.isArray(a) ? a : null), () => shopLists.set(k, null));
+    }
+    return shopLists.get(k);
+  }
   // returns false while the roads under the model are not loaded yet. A generator: a big street model has tens of thousands of
   //   vertices and hundreds of pieces, so the work runs in slices of a few ms (pump) instead of one long frame; same result
   function* cleanG(o, entry) {
@@ -102,9 +129,16 @@ export function createStreetClear({ THREE }, scene) {
       return true;
     };
     if (!under()) return false;
+    // the shops under the model and a little beyond, for the cafe tables; one chunk without a list leaves the question open
+    let shops = [], pending = false;
+    for (let tx = Math.floor((bx.min.x - SERVES) / 500); tx <= Math.floor((bx.max.x + SERVES) / 500); tx++) for (let tz = Math.floor((bx.min.z - SERVES) / 500); tz <= Math.floor((bx.max.z + SERVES) / 500); tz++) {
+      const a = shopsOf(st, tx, tz);
+      if (a === undefined) pending = true; else if (!a) shops = null; else if (shops) shops = shops.concat(a);
+    }
+    if (pending) return false;
     let cut = 0, kept = 0;
-    const boxes = [], seen = new Set(), roads = new Map();
-    const parts = [], terraces = [], lamps = lampParts();
+    const boxes = [], seen = new Set(), roads = { cells: new Map(), q: 0 };
+    const parts = [], terraces = [], planters = [], low = [], lamps = lampParts();
     for (const m of meshes) {
       const P = m.geometry.attributes.position, I = m.geometry.index, n = P.count, par = new Int32Array(n);
       // Large GLBs can have a single mesh spanning an entire market.
@@ -131,13 +165,18 @@ export function createStreetClear({ THREE }, scene) {
       }
       yield;
       const drop = new Set();
+      // a slice ends after 32 pieces, or sooner after a road query
       let np = 0;
       for (const [r, b] of bb) {
-        if ((++np & 31) === 0) yield;
-        const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2, w = Math.max(b[3] - b[0], b[5] - b[2]), gy = g.heightAt(x, z);
+        if (np >= 32) { np = 0; yield; }
+        np++;
+        const q0 = roads.q, x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2, w = Math.max(b[3] - b[0], b[5] - b[2]), gy = g.heightAt(x, z);
         if (w > MAXW || !Number.isFinite(gy)) continue;
         lamps.collect(b, x, z, drop, r);
-        if (b[1] - gy < LOW && onCar(st, roads, x, z)) { drop.add(r); continue; }
+        const car = b[1] - gy < LOW && onCar(st, roads, x, z);
+        if (roads.q !== q0) np = 32;
+        if (car) { drop.add(r); continue; }
+        if (w > .25 && w < 2.6 && b[4] - b[1] > .2 && b[4] - b[1] < 1.4 && b[1] - gy < .3) low.push([drop, r, [x, z, (b[3] - b[0]) / 2, (b[5] - b[2]) / 2, 0]]);
         // one collider per post (a post is often several pieces: shaft, collar, lamp arm)
         const key = Math.round(x * 3) + ',' + Math.round(z * 3);
         if (b[4] - b[1] > 2 && w < .7 && b[1] - gy < .5 && !seen.has(key)) {
@@ -148,16 +187,21 @@ export function createStreetClear({ THREE }, scene) {
       }
       const paint = m.geometry.attributes.color, sets = paint ? yield* findSets(bb, i => [paint.getX(i), paint.getY(i), paint.getZ(i)]) : [];
       for (const s of sets) {
-        const at = drop.has(s.post) ? null : settle(s, st.collider, g.heightAt);
+        yield;
+        const at = drop.has(s.post) ? null : settle(s, st.collider, g.heightAt, shops);
         if (at) terraces.push(at);
         for (const r of s.roots) drop.add(r);
       }
-      parts.push({ P, n, f, bb, drop, sets, g3: m.geometry });
+      const pots = paint ? yield* findPlanters(bb, i => [paint.getX(i), paint.getY(i), paint.getZ(i)]) : [];
+      yield;
+      planters.push(...dress(pots, q => drop.has(q), st.collider, g.heightAt, shops, boxes).filter(e => !terraces.some(s => Math.hypot(s.x - e.x, s.z - e.z) < .8 + e.r)));
+      for (const s of pots) for (const r of s.roots) drop.add(r);
+      parts.push({ P, n, f, bb, drop, whole: sets.length + pots.length, g3: m.geometry });
     }
     // Emissive faces can precede the shaft in a different mesh.
     yield* lamps.match();
     const edits = [];
-    for (const { P, n, f, bb, drop, sets, g3 } of parts) {
+    for (const { P, n, f, bb, drop, whole, g3 } of parts) {
       if (!drop.size) continue;
       const moves = [];
       for (let i = 0; i < n; i++) {
@@ -166,9 +210,9 @@ export function createStreetClear({ THREE }, scene) {
         if (drop.has(r)) moves.push(i, bb.get(r)[6]);
       }
       cut += drop.size;
-      // Folded pieces still cost their triangles. With whole table sets gone it pays to list only what is left.
+      // Folded pieces still cost their triangles. With whole sets gone it pays to list only what is left.
       let index = null, left = 0;
-      if (sets.length && g3.drawRange.start === 0 && g3.drawRange.count === Infinity && !g3.groups.length) {
+      if (whole && g3.drawRange.start === 0 && g3.drawRange.count === Infinity && !g3.groups.length) {
         const I = g3.index; index = new I.array.constructor(I.count);
         for (let t = 0; t < I.count; t += 3) {
           if (t && t % (3 * 2048) === 0) yield;
@@ -178,13 +222,20 @@ export function createStreetClear({ THREE }, scene) {
       }
       edits.push({ P, moves, g3, index, left });
     }
+    if (terraces.length) yield* warmSets(THREE, terraces);
     // Commit together. If road detail was evicted between slices, a
     // retry still sees the original model. Moving to an existing vertex
     // keeps the original bounding sphere valid.
     if (!under()) return false;
     for (const { P, moves, g3, index, left } of edits) {
       if (index) { g3.index.array.set(index); g3.index.needsUpdate = true; g3.setDrawRange(0, left); }
-      for (let i = 0; i < moves.length; i += 2) {
+      // a plain attribute is copied straight in its array (the same
+      // numbers); interleaved or normalized ones go through get/set as before
+      const A = !P.isInterleavedBufferAttribute && !P.normalized && P.array, w = P.itemSize;
+      if (A) for (let i = 0; i < moves.length; i += 2) {
+        const o = moves[i] * w, k = moves[i + 1] * w;
+        A[o] = A[k]; A[o + 1] = A[k + 1]; A[o + 2] = A[k + 2];
+      } else for (let i = 0; i < moves.length; i += 2) {
         const k = moves[i + 1];
         P.setXYZ(moves[i], P.getX(k), P.getY(k), P.getZ(k));
       }
@@ -195,9 +246,12 @@ export function createStreetClear({ THREE }, scene) {
       entry.collider.addExtra(boxes);
       entry.boxes = boxes;
     }
+    goods.by.set(o, [...low.filter(([drop, r]) => !drop.has(r)).map(q => q[2]), ...terraces.map(s => [s.x, s.z, .45, .95, s.yaw]), ...planters.map(s => [s.x, s.z, s.r, s.r, 0])]); goods.v++;
     if (terraces.length) entry.terraces = drawSets(THREE, scene, terraces);
+    if (planters.length) entry.planters = drawPlanters(THREE, scene, planters);
     stats[o.name] = { cut, posts: kept };
     if (terraces.length) stats[o.name].terraces = terraces.length;
+    if (planters.length) stats[o.name].planters = planters.length;
     return true;
   }
   // clearNear empties a persistent group. A quick trip away and back can
@@ -208,7 +262,8 @@ export function createStreetClear({ THREE }, scene) {
   }
   function release(o, entry) {
     if (entry.boxes) entry.collider.removeExtra(entry.boxes);
-    entry.terraces?.dispose();
+    entry.terraces?.dispose(); entry.planters?.dispose();
+    if (goods.by.delete(o)) goods.v++;
     active.delete(o);
     delete stats[o.name];
   }
@@ -217,6 +272,7 @@ export function createStreetClear({ THREE }, scene) {
     if (root?.parent !== scene) root = scene.getObjectByName('seoul-hero-landmarks') || null;
     for (const [o, entry] of active) if (!current(o, entry)) release(o, entry);
     if (!root) return;
+    for (const e of active.values()) e.planters?.room(G()?.boards?.items, G()?.boards?.life?.items);
     for (const o of root.children) {
       if (!NAME.test(o.name) || !o.children.length || active.has(o)) continue;
       const entry = { parts: o.children.slice(), collider: G()?.streamer?.collider };

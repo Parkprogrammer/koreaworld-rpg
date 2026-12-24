@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { createZeroHitch, warmObj } from '../src/zero-hitch.js';
+import { createZeroHitch, registerCutaway, warmObj } from '../src/zero-hitch.js';
 
 const realNow = performance.now.bind(performance);
 let skew = 0;
@@ -89,6 +89,79 @@ await test('landmark warmup polls both shadow programs after yielding', async ()
   assert.equal(renderer.shadowMap.enabled, true);
   await waiting;
   assert.deepEqual(checked, [true, false]);
+  zh.dispose();
+});
+
+await test('a landmark and its first draw share preparation after submission', async () => {
+  let busy = true, polls = 0, reads = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, scene, zh } = rig({ gl });
+  renderer.isWebGLRenderer = true;
+  zh.renderFrame();
+  const p = { program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } };
+  renderer.info.programs.push(p);
+  let alternatePolls = 0;
+  const alternate = { program: {}, isReady() { alternatePolls++; return true; } };
+  renderer.properties.get = () => ({ currentProgram: renderer.shadowMap.enabled ? p : alternate });
+  renderer.compile = () => [{}];
+  zh.renderFrame(); // the GPU still has the previous frame
+  const waiting = warmObj(new THREE.Group());
+  renderer.list = [['scene', { name: 'new', p }]];
+  zh.renderFrame();
+  await new Promise(resolve => setTimeout(resolve, 24));
+  assert.equal(polls, 0);
+  assert.equal(reads, 0);
+  busy = false;
+  zh.beginFrame();
+  assert.equal(reads, 1);
+  zh.renderFrame();
+  await waiting;
+  assert.equal(polls, 1);
+  assert.equal(alternatePolls, 0, 'the inactive variant compiles without blocking the landmark');
+  const mesh = new THREE.Mesh(), state = {};
+  renderer.properties.get = () => state;
+  renderer.compile = () => { state.currentProgram = p; return [mesh.material]; };
+  scene.add(mesh);
+  assert.equal(mesh.visible, true);
+  assert.equal(polls, 1, 'adding a prepared landmark does not query readiness again');
+  assert.equal(zh.info.skips, 0);
+  zh.dispose();
+});
+
+await test('an older fence does not pay for unused uniforms while newer frames are queued', () => {
+  let busy = true, reads = 0, polls = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh } = rig({ gl });
+  zh.renderFrame();
+  renderer.info.programs.push({ program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } });
+  zh.renderFrame(); zh.renderFrame();
+  busy = false;
+  zh.renderFrame();
+  assert.equal(polls, 0, 'work behind the old fence is still in flight');
+  zh.renderFrame();
+  assert.equal(reads, 1, 'use the next fresh fence for background work');
+  zh.dispose();
+});
+
+await test('a first appearance after an old GPU signal reads uniforms before a later draw', () => {
+  let busy = true, reads = 0, polls = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh, log } = rig({ gl });
+  zh.renderFrame();
+  zh.renderFrame();
+  zh.renderFrame();
+  const fresh = { program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } };
+  renderer.list = [['scene', { name: 'tree', fresh }]];
+  busy = false;
+  zh.renderFrame();
+  assert.equal(polls, 0, 'no program query mid-draw');
+  assert.equal(reads, 0);
+  assert.equal(zh.info.skips, 1);
+  zh.beginFrame();
+  assert.equal(polls, 1);
+  assert.equal(reads, 1);
+  zh.renderFrame();
+  assert.deepEqual(log.drawn, ['tree']);
   zh.dispose();
 });
 
@@ -296,6 +369,59 @@ await test('가려진 동안 뗐다 다시 붙인 물체(프로필 사진을 찍
   assert.equal(body.visible, false); state.currentProgram = null; // 사진 장면은 조명이 달라 셰이더를 또 만든다
   new THREE.Scene().add(body); host.add(body); ready = true;
   await new Promise(r => setTimeout(r, 40)); assert.equal(body.visible, true); assert.equal(Object.getOwnPropertyDescriptor(body, 'visible').get, undefined); zh.dispose();
+});
+
+await test('cutaway warming follows the world target, shares programs and leaves live materials intact', () => {
+  const { scene, camera, renderer, zh } = rig();
+  const material = name => {
+    const m = new THREE.MeshStandardMaterial({ name, side: THREE.DoubleSide, opacity: .91 });
+    m.ready = true;
+    m.obj = new THREE.Mesh(undefined, m);
+    m.obj.parent = scene;
+    return m;
+  };
+  const a = material('wall'), b = material('same program'), c = material('skyline'), d = material('removed');
+  registerCutaway([a, b, d]);
+  registerCutaway([c], .25);
+  let target = null, interrupted = false;
+  const programs = new Map([a, b, c, d].map(m => [m, { program: {} }]));
+  programs.set(b, programs.get(a));
+  const calls = [];
+  renderer.isWebGLRenderer = true;
+  renderer.getRenderTarget = () => target;
+  renderer.properties.get = m => ({ currentProgram: programs.get(m) });
+  renderer.compile = (slice, cam, world) => {
+    slice.traverse(o => {
+      const m = o.material;
+      calls.push([m.name, m.transparent, m.depthWrite, m.opacity, target, cam === camera, world === scene]);
+      if (interrupted) { m.side = THREE.BackSide; throw Error('link interrupted'); }
+    });
+  };
+  renderer.list = [a, b, c, d].map(m => ['scene', m]);
+  const frames = n => { for (let i = 0; i < n; i++) zh.renderFrame(); };
+  frames(93);
+  assert.equal(calls.length, 0);
+  d.obj.parent = null;
+  frames(1);
+  assert.deepEqual(calls, [['wall', true, false, .34, null, true, true]]);
+  frames(2);
+  assert.equal(calls.length, 1);
+  frames(10);
+  assert.deepEqual(calls[1], ['skyline', true, false, .25, null, true, true]);
+  assert.equal(calls.length, 2);
+  target = { texture: { colorSpace: '' } };
+  frames(12);
+  assert.deepEqual(calls.slice(2).map(v => [v[0], v[4]]), [['wall', target], ['skyline', target]]);
+  target = { texture: { colorSpace: 'srgb' } };
+  const warn = console.warn;
+  let errors = 0;
+  interrupted = true;
+  try { console.warn = () => errors++; frames(12); } finally { console.warn = warn; }
+  assert.equal(errors, 2);
+  for (const m of [a, b, c, d]) {
+    assert.deepEqual([m.transparent, m.depthWrite, m.opacity, m.side], [false, true, .91, THREE.DoubleSide]);
+  }
+  zh.dispose();
 });
 
 // 본 루프가 이 경로로 그리고, three가 이 방식이 기대는 구조를 그대로 갖고 있는지
