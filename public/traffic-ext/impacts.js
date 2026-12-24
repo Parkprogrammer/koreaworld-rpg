@@ -264,7 +264,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         car.pitch = (car.pitch || 0) + clamp((a.fx * hit.nx + a.fz * hit.nz) * j / a.mass * .009, -.2, .2);
         globalThis.__koopSfx?.impact?.('car', hit.closing, b.x, b.z); // public/sfx, when sound effects are on
         car.onHit?.(j / a.mass, hit.nx, hit.nz, damage(j / a.mass));
-        if (hit.closing > 2.5) globalThis.__koopStreet?.post('crash', b.x, b.z, { y: b.y, power: Math.min(1, hit.closing / 14), who: ag }); // public/npc/street-events.js
+        if (hit.closing > 2.5) globalThis.__koopStreetEvents?.post('crash', b.x, b.z, { y: b.y, power: Math.min(1, hit.closing / 14), who: ag }); // public/npc/street-events.js
         if (copRam && ramming?.() && hit.closing > 2) {
           car.speed *= .6;
           if (Math.abs(hit.nx * b.fz - hit.nz * b.fx) > .7)

@@ -14,6 +14,9 @@ export const KINDS = {
   hit:    { r: 45,  run: 5,  ring: 3.2, life: 40, fear: .6 },   // a person has been run over
   crash:  { r: 55,  run: 6,  ring: 7,  life: 30, fear: .45 },   // vehicles or a vehicle and a post
   chase:  { r: 40,  run: 0,  ring: 9,  life: 5,  fear: .25 },   // police run after somebody, renewed
+  land:   { r: 45,  run: 5,  ring: 8,  life: 14, fear: .5 },    // the suit comes down hard
+  pass:   { r: 60,  run: 0,  ring: 0,  life: 1.5, fear: .2, brief: true }, // something flies past fast and low, renewed
+  boom:   { r: 220, run: 0,  ring: 0,  life: 3,  fear: .35, brief: true }, // a bang from the sky
   shock:  { r: 30,  run: 0,  ring: 7,  life: 14, fear: .3 },    // stun gun, arrest, a fight
 };
 const MAX = 12;
@@ -57,6 +60,7 @@ export function respond(e, seed, d, age = 35, b5 = null) {
   const [, , E = 0, A = 0, N = 0] = b5 || [], near = 1 - d / R, kid = age < 13, old = age >= 70;
   const q = roll(seed, e.id, 0), run = K.run * (.6 + .4 * e.power) * (1 + .25 * N);
   const delay = .15 + .45 * roll(seed, e.id, 1) + (old ? .25 : 0) + d / 340;   // sound first, then a moment to understand
+  if (K.brief) return q < .35 + .5 * near ? { act: 'glance', delay, dur: 1.2 + 2 * roll(seed, e.id, 6), ring: 0, speed: 0 } : null;
   if (d < run) {
     const speed = (kid ? 3 : old ? 1.9 : 3.6) * (.88 + .24 * roll(seed, e.id, 2));
     // very near a blast most people drop first
@@ -82,5 +86,5 @@ export function away(e, x, z, out = {}) {
   const n = hypot(dx, dz) || 1; out.x = dx / n; out.z = dz / n; return out;
 }
 
-// one list for the whole page. Producers may run before this file has arrived: they call globalThis.__koopStreet?.post(...)
-export const street = globalThis.__koopStreet ||= createStreetEvents();
+// one list for the whole page. Producers may run before this file has arrived: they call globalThis.__koopStreetEvents?.post(...)
+export const street = globalThis.__koopStreetEvents ||= createStreetEvents();

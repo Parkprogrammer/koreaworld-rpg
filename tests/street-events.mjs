@@ -16,6 +16,7 @@ assert.ok(h.help > .03 && h.help < .3 && h.call > .03, 'a few help or call, most
 assert.ok(!share(hit, 9, 4000, 8).help && !share(hit, 9, 4000, 8).film, 'children neither help nor film');
 assert.deepEqual(respond(hit, 77, 9), respond(hit, 77, 9), 'same person, same event, same answer');
 for (let i = 0; i < 500; i++) { const r = respond(b, i, 10, 75); assert.ok(r.speed < 2.6, 'old people do not sprint'); assert.ok(r.delay > 0 && r.delay < 1.6); }
+const boom = share(S.post('boom', 0, 900), 80); assert.ok(boom.glance > .5 && !boom.film && !boom.flee, 'a bang from the sky only turns heads');
 const c = S.post('danger', 0, 0, { vx: 0, vz: 12, who: 1 }), a = away(c, .5, 8); assert.ok(a.x > .85 && a.z < .5, 'sideways out of the path of a car, not along it');
 const q = away(b, 3, 4); assert.ok(Math.abs(q.x - .6) < 1e-9 && Math.abs(q.z - .8) < 1e-9);
 for (let i = 0; i < 40; i++) S.post('crash', i * 50, 500); assert.ok(S.list.length <= 12);
