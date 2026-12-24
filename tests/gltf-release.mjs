@@ -24,8 +24,10 @@ const freed = [], transfer = ArrayBuffer.prototype.transfer;
 ArrayBuffer.prototype.transfer = function (n) { freed.push(this.byteLength); return transfer.call(this, n); };
 
 let seen;
+const parsers = []; // a loading step that keeps the parser, as picture-release.js does
 const loader = new GLTFLoader().register(parser => ({
   name: 'look', async afterRoot() {
+    parsers.push(parser);
     const bytes = await parser.viewBytes(1);
     seen = { text: Buffer.from(bytes).toString(), whole: bytes.buffer.byteLength };
   },
@@ -38,6 +40,11 @@ assert.equal(seen.text, 'picture!');
 assert.equal(seen.whole, bin.length, 'the picture is read in place, not copied');
 assert.equal(freed.filter(n => n === bin.length).length, 2, 'both bodies are let go');
 assert.ok(freed.includes(glb.length), 'the file is let go');
+assert.equal(parsers.length, 2);
+for (const p of parsers) {
+  assert.equal(p.cache.get('bufferView:0'), undefined, 'a kept parser does not keep the numbers of the shapes');
+  assert.deepEqual([Object.keys(p.nodeCache), Object.keys(p.primitiveCache)], [[], []]);
+}
 
 // Bytes given by the caller stay the caller's.
 const own = new Uint8Array(glb).buffer;

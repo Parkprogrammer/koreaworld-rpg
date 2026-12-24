@@ -23,6 +23,7 @@ const ROOT = process.cwd();
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')), O = manifest.origin;
 globalThis.fetch = async url => {
   const s = String(url).replace(/^\.?\//, ''), fp = path.join(ROOT, 'public', s);
+  if (s.startsWith('bus/')) return { ok: false, status: 404 }; // 추정 노선의 표시를 본다
   if (!s.includes('://') && fs.existsSync(fp)) { const b = fs.readFileSync(fp); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
   return { ok: false, status: 404 };
 };

@@ -93,6 +93,20 @@ export function setSeoulHeroLandmarks(list) {
 }
 
 // 히어로 랜드마크 배제 영역 (원 r 또는 실측 외곽 다각형 poly), audit-conflicts,build-chunks,build-seoul-25gu 공용
+// Covered market streets (Mangwon market, Gwangjang market food alley): the arcade roofs of their hero models follow these
+//   centrelines at their width (scripts/gwanghwamun/gen_streets.py stall_streets, arcade_w; Overture lines, lat, lon pairs).
+//   No utility pole stands under the roof (judge, Mangwon market): arcadeIndex(toX, toZ)(x, z) is true within
+//   half the width + 1.5 m of a centreline.
+const ARCADES = [[7,[37.55655,126.906054,37.556598,126.906278,37.556616,126.906367,37.556719,126.906858,37.556753,126.90703,37.556789,126.907205]],[7,[37.556719,126.906858,37.556498,126.906931]],[7,[37.556616,126.906367,37.556399,126.906436]],[7,[37.556598,126.906278,37.556893,126.906181]],[7,[37.5564,126.905347,37.556834,126.905209]],[7,[37.556278,126.904772,37.556325,126.904995,37.5564,126.905347,37.55655,126.906054]],[8,[37.56973,126.9979,37.56975,126.998008,37.569778,126.998249,37.5698,126.998442,37.569848,126.998825,37.569872,126.999021,37.569878,126.999172,37.56988,126.999226,37.569883,126.999323,37.569895,126.999876,37.569895,126.999903,37.569895,126.999915,37.569897,126.999956,37.5699,127.000008,37.569912,127.000277,37.569921,127.000423,37.569927,127.000508,37.569972,127.000859,37.56998,127.000917,37.569996,127.001041,37.570021,127.001232]],[8,[37.569705,127.001538,37.569741,127.001503,37.569813,127.001433,37.569926,127.001323,37.570021,127.001232,37.570146,127.001101,37.570269,127.000972,37.570338,127.000899,37.570423,127.00081,37.570754,127.000462,37.570759,127.000458,37.570775,127.000444,37.570832,127.000396]]];
+
+export function arcadeIndex(toX, toZ) {
+  const S = ARCADES.flatMap(([w, P]) => { const r = []; for (let i = 2; i < P.length; i += 2) r.push([toX(P[i - 1]), toZ(P[i - 2]), toX(P[i + 1]), toZ(P[i]), w / 2 + 1.5]); return r; });
+  return (x, z) => S.some(([ax, az, bx, bz, h]) => {
+    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(x - ax - t * dx, z - az - t * dz) < h;
+  });
+}
+
 export function heroLandmarkExclusion(l, toX, toZ) {
   const x = toX(l.lon), z = toZ(l.lat);
   let poly = null;
