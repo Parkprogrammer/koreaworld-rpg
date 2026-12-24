@@ -25,4 +25,8 @@ assert.ok(Math.abs(share(-100, -1400, 'f', 24, 13) - .62) < .04); assert.ok(shar
 assert.deepEqual(R.passer('citizen-3', 'f', 20, -100, -1400, 13), R.passer('citizen-3', 'f', 20, -90, -1300, 11));
 // the body and the street really read these rules,
 const text = f => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8'); assert.match(text('people/player.js'), /hanbok-core\.js/); assert.match(text('people/street.js'), /passer\(/); assert.ok(!/[\u2013\u2014\u00b7]/.test(text('visit/hanbok.js') + text('visit/hanbok-core.js')));
+// the shops: four, each within 80 m of a real rental shop of the shop data, so that nobody finds one where there are none
+const { SHOPS } = await import('../public/visit/hanbok.js'); assert.equal(SHOPS.length, 4); const real = [];
+for (let a = -2; a < 3; a++) for (let b = -4; b < 0; b++) { const f = new URL(`../public/chunks/s_${a}_${b}.json`, import.meta.url); if (existsSync(f)) for (const s of JSON.parse(readFileSync(f, 'utf8'))) if (/한복/.test(s[4])) real.push(s); }
+for (const s of SHOPS) assert.ok(real.some(q => Math.hypot(q[0] - s.x, q[1] - s.z) < 80), `a rental shop near ${s.x}, ${s.z}`);
 console.log(`visit-hanbok ok: ${R.SETS.length} sets, ${R.HOURS.map(h => R.price(h)).join(' / ')} won`);

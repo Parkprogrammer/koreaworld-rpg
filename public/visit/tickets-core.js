@@ -1,7 +1,7 @@
 // Rules of a palace visit: hours, last entry, closing days, fares, combined ticket, stamp booklet. Pure, no browser.
 // Checked in December 2026 against Seoul city articles (mediahub.seoul.go.kr 2007521, 2011526, 2019035) and press reports on the
 // free Wednesdays (Segye 2026-05-26). Not confirmed on the palaces' own pages: treat special openings and event days as missing.
-//   Fares are unchanged since 2005 (a rise is discussed, nothing decided). The Secret Garden has its own ticket and is not sold here.
+//   Fares are unchanged since 2005 (a rise planned for January 2027 was put on hold in October 2026). The Secret Garden has its own ticket and is not sold here.
 //   A closing day that falls on a public holiday is open, and the first ordinary day after it is closed instead.
 //   Free: hanbok, up to 24, from 65, the culture day, the days of Seollal and Chuseok.
 import { yearHolidays } from '../lib/kr-holidays.js';

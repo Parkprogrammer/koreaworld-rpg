@@ -9,7 +9,11 @@
  *   chunk roads:   footways and service roads -> class 7 with flag 4, which the chunk worker leaves to the ground. People still walk along them.
  *                  One that crosses the wall is cut there, the part outside goes to the end of the list, so other roads keep their number.
  *                  The king's ways are added as class 7 with flag 8 (stone).
+ *   terrain height: the surface model left heaps 2.5 m high, one or two points wide, in the level courts where a filter stopped at 2.5 m above
+ *                  the ground (one stood in front of Injeongjeon). On open earth and paving they get the height of the points around them.
  *   parked cars:   taken out inside the walls.
+ *   station-paint: measured crossings and lane lines there hold only while the roads of their tile are the ones they were measured with
+ *                  (a checksum). The streets outside the walls did not move, so a checksum that held before is brought up to date.
  *   Kept: the car park at the south-east corner of Gyeongbokgung, which is really there.
  *   Idempotent. Usage: node scripts/paint-palace-grounds.mjs [--check]
  *   Afterwards: node scripts/build-playgrounds.mjs, node scripts/sync-chunk-index.mjs --write
@@ -18,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { decodeChunk, encodeChunk } from '../src/chunk-format.js';
+import { QUANT as UNIT } from '../src/chunk-decode.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), PUB = path.join(ROOT, 'public'), CHECK = process.argv.includes('--check');
 const read = f => fs.readFileSync(path.join(ROOT, f)), json = f => JSON.parse(read(f));
@@ -59,23 +64,78 @@ const WAYS = [
   // Jongmyo: the way of the spirits from the front gate to the two shrines
   [4.2, 1469, -632, 1473, -660, 1477, -692, 1473, -728, 1477, -756, 1486, -800, 1484, -845, 1452, -866],
 ];
-let points = 0, retired = 0, added = 0, cars = 0, dirty = false;
+let heaps = 0, points = 0, retired = 0, added = 0, cars = 0, dirty = false;
 const put = (file, bytes) => { dirty = true; if (!CHECK) fs.writeFileSync(file, bytes); };
 
+// Heights are stored in steps of 1 / UNIT m. The tiles overlap, so the heaps are found on one shared grid and written to every tile that has the point.
+const tiles = [], high = new Map(), at = (x, z) => x * 65536 + z;
 for (const key of man.terrain.tiles) {
   const [tx, tz] = key.split(',').map(Number);
   if (tx < -2 || tx > 2 || tz < -4 || tz > 1) continue;
   const file = path.join(PUB, man.terrain.template.replace('{tx}', tx).replace('{tz}', tz)), b = fs.readFileSync(file);
-  const step = b.readUInt16LE(10), n = b.readUInt16LE(12), halo = b.readUInt16LE(14), at = 16 + n * n * 2;
-  let changed = 0;
+  const step = b.readUInt16LE(10), n = b.readUInt16LE(12), halo = b.readUInt16LE(14), own = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = tx * 1000 + (i - halo) * step, z = tz * 1000 + (j - halo) * step, was = b[at + j * n + i];
-    if (!within(x, z)) continue;
-    const bare = !was || was === 6 || was === 12 || was === 34 || was >= 14 && was < 32 && was !== 15;
-    const now = was === 11 ? 2 : !bare ? was : PAVED.some(p => inside(p, x, z)) ? 6 : 34;
-    if (now !== was) { b[at + j * n + i] = now; changed++; }
+    const x = tx * 1000 + (i - halo) * step, z = tz * 1000 + (j - halo) * step;
+    high.set(at(x, z), b.readInt16LE(16 + (j * n + i) * 2));
+    if (within(x, z)) own.push([j * n + i, x, z]);
   }
-  if (changed) { points += changed; put(file, b); }
+  tiles.push({ file, b, own, n, step, changed: 0 });
+}
+for (const t of tiles) for (const [q, x, z] of t.own) {
+  const o = 16 + t.n * t.n * 2 + q, was = t.b[o];
+  const bare = !was || was === 6 || was === 12 || was === 34 || was >= 14 && was < 32 && was !== 15;
+  const now = was === 11 ? 2 : !bare ? was : PAVED.some(p => inside(p, x, z)) ? 6 : 34;
+  if (now !== was) { t.b[o] = now; t.changed++; }
+}
+// A model stands as high as the ground at its anchor, and all its walls were made for that height, so a heap under an anchor has to stay.
+const anchors = [];
+JSON.parse(fs.readFileSync(path.join(PUB, 'data/world-static.json'), 'utf8'), (k, v) => {
+  if (v && typeof v.id === 'string' && v.lat && v.lon) anchors.push([(v.lon - O.lon) * O.kx, (O.lat - v.lat) * O.kz]);
+  return v;
+});
+for (let more = true; more;) {
+  more = false;
+  for (const t of tiles) for (const [q, x, z] of t.own) {
+    const cover = t.b[16 + t.n * t.n * 2 + q], h = high.get(at(x, z)), near = (dx, dz) => high.get(at(x + dx * t.step, z + dz * t.step)) ?? h;
+    if (cover !== 6 && cover !== 34) continue;
+    // Level on both sides, west and east or north and south: a heap may stand on the edge of a terrace.
+    const sides = [[near(-1, 0), near(1, 0)], [near(0, -1), near(0, 1)]].find(([a, b]) => Math.abs(a - b) <= .4 * UNIT && h - Math.max(a, b) > 1.8 * UNIT && h - Math.min(a, b) < 2.7 * UNIT);
+    if (!sides || anchors.some(([ax, az]) => Math.abs(ax - x) < 1.5 * t.step && Math.abs(az - z) < 1.5 * t.step)) continue;
+    const level = Math.round((sides[0] + sides[1]) / 2);
+    high.set(at(x, z), level); heaps++; more = true;
+  }
+}
+for (const t of tiles) {
+  for (const [q, x, z] of t.own) {
+    const o = 16 + q * 2, h = high.get(at(x, z));
+    if (t.b.readInt16LE(o) !== h) { t.b.writeInt16LE(h, o); t.changed++; }
+  }
+  if (t.changed) { points += t.changed; put(t.file, t.b); }
+}
+
+// Checksums of public/structs/station-paint.js that fit the tile before and are different after.
+globalThis.fetch = async f => new Response(fs.readFileSync(f));
+const { stationSignature, streetSignature, medianSignature, stripeSignature } = await import('../public/structs/road-paint.js');
+const { hdChunk } = await import('../public/traffic-ext/hd-roads.js');
+const PAINT = path.join(PUB, 'structs/station-paint.js'), paintText = fs.readFileSync(PAINT, 'utf8');
+const { STATIONS, SIDE_STREETS } = await import('../public/structs/station-paint.js');
+const known = [stationSignature, medianSignature, streetSignature, (c, hd) => streetSignature(c, hd, true)];
+let paint = paintText, sums = 0;
+async function renew(tx, tz, was, now) {
+  const key = tx + ',' + tz, rows = [STATIONS[key], SIDE_STREETS[key]];
+  if (!rows.some(Boolean)) return;
+  const hd = await hdChunk({ tx, tz }), swap = (v, f) => {
+    if (typeof v !== 'number' || v < 1e4 || v !== f(was, hd)) return;
+    const next = f(now, hd);
+    if (next !== v && next) { paint = paint.replaceAll(String(v), String(next)); sums++; }
+  };
+  const walk = v => {
+    if (!v || typeof v !== 'object') return known.forEach(f => swap(v, f));
+    if (Array.isArray(v.paths)) swap(v.sig, (c, h) => stripeSignature(c, h, v.paths));
+    if (Array.isArray(v)) for (const n of [1, 2]) if (Array.isArray(v[n])) swap(v[0], (c, h) => stripeSignature(c, h, v.slice(n)));
+    Object.values(v).forEach(walk);
+  };
+  rows.forEach(walk);
 }
 
 const ARCH = path.join(PUB, 'data/arch-map/index.json'), archText = fs.readFileSync(ARCH, 'utf8'), arch = JSON.parse(archText);
@@ -114,6 +174,7 @@ for (const [key, meta] of Object.entries(man.chunks)) {
   }
   const out = Buffer.from(encodeChunk(tx, tz, ch.buildings, roads));
   if (out.equals(raw)) continue;
+  await renew(tx, tz, { tx, tz, roads: ch.roads }, { tx, tz, roads: decodeChunk(Uint8Array.from(out).buffer).roads });
   put(file, out);
   const digest = createHash('sha256').update(out).digest(), inst = path.join(PUB, `data/arch-inst/${tx}_${tz}.bin`);
   if (fs.existsSync(inst)) { const a = fs.readFileSync(inst); digest.copy(a, 16); put(inst, a); }
@@ -143,5 +204,6 @@ const save = (file, was, value) => {
 };
 save(ARCH, archText, arch);
 save(MAN, manText, man);
-console.log(`[paint-palace-grounds] ${points} terrain points, ${retired} paths, ${added} stone ways, ${cars} parked cars${CHECK && dirty ? ' DIFFER' : ''}`);
+if (paint !== paintText) put(PAINT, paint);
+console.log(`[paint-palace-grounds] ${points} terrain points, ${heaps} heaps, ${retired} paths, ${added} stone ways, ${cars} parked cars, ${sums} checksums${CHECK && dirty ? ' DIFFER' : ''}`);
 if (CHECK && dirty) process.exit(1);

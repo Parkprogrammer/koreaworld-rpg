@@ -9,10 +9,10 @@ import { current } from '../god/body.js';
 
 // x, z on the wall line in map metres and the way the shop faces (0: south, turning to the east)
 export const SHOPS = [
-  { x: 1e6, z: 1e6, yaw: 0 },
-  { x: 1e6, z: 1e6, yaw: 0 },
-  { x: 1e6, z: 1e6, yaw: 0 },
-  { x: 1e6, z: 1e6, yaw: 0 },
+  { x: -354.95, z: -1074.09, yaw: -1.509 },          // west of Gwanghwamun, a side street of Sajik-ro
+  { x: 153.49, z: -1196.7, yaw: -1.6 },              // Sagan-dong, across from the east wall of Gyeongbokgung
+  { x: 578.87, z: -1411.44, yaw: 1.31 },             // Bukchon-ro
+  { x: 591.16, z: -814.6, yaw: .778 },               // by Insadong-gil
 ];
 const FAR = 230, WIDE = 5, RAIL = 1.62, PITCH = .37, FIRST = -1.93, OUT = .62;          // metres; rail height at the shoulders of the clothes
 const COUNTER = 1.52, CARDS = [-.27, 0, .27];
@@ -25,7 +25,7 @@ export function create(K) {
   let dead = false, held = null, tick = 1, busy = false, was = null, told = false, staff = null, talk = null, tex = null;
   const glow = { value: 0 }, wearing = () => R.worn(K.kept, current());
   import('../street/encounters.js').then(m => { talk = m; }).catch(() => {});
-  const me = () => G().getPerson?.()?.getObjectByName('seoul-quaternius-avatar')?.userData.look, sex = () => me()?.sex || G().avatar?.profile?.body || 'm';
+  const me = () => G().getPerson?.()?.children.find(o => o.userData.look)?.userData.look, sex = () => me()?.sex || G().avatar?.profile?.body || 'm';
   const cue = (n, g = .4) => globalThis.__koopSfx?.cue?.(n, g), won = n => n.toLocaleString('ko-KR');
   // from the shop's own metres (x to the right hand of somebody who looks at it, z out of the wall) to the map
   const W = (s, x, z) => [s.x + cos(s.yaw) * x + sin(s.yaw) * z, s.z - sin(s.yaw) * x + cos(s.yaw) * z];
@@ -65,7 +65,7 @@ export function create(K) {
     const base = () => S.at(s.x, s.y, s.z, s.yaw);
     // what stays: panel, sign with lamps, price board, mirror
     base(); S.box(CREAM, 0, -.35, .045, WIDE, 2.95, .05); for (const x of [-WIDE / 2, WIDE / 2]) S.box(WOOD, x, -.35, .07, .11, 3.05, .12); S.box(WOOD, 0, 2.52, .07, WIDE + .1, .07, .12); S.box(WOOD, 0, -.35, .08, WIDE, .5, .05);
-    S.box(PLUM, 0, 2.60, .10, WIDE + .12, .66, .16).add(new THREE.PlaneGeometry(WIDE, .645), 0xffffff, 0, 2.93, .184, { uv: uv(0, 0, CW, 132) }); for (const x of [-1.7, 0, 1.7]) S.box(0x2a2426, x, 3.27, .22, .30, .05, .12);
+    S.box(PLUM, 0, 2.60, .17, WIDE + .12, .66, .30).add(new THREE.PlaneGeometry(WIDE, .645), 0xffffff, 0, 2.93, .324, { uv: uv(0, 0, CW, 132) }); for (const x of [-1.7, 0, 1.7]) S.box(0x2a2426, x, 3.27, .34, .30, .05, .14);
     S.box(WOOD, 2.02, .92, .08, .66, 1.52, .03).add(new THREE.PlaneGeometry(.60, .56), 0xffffff, 2.02, 2.08, .1, { uv: uv(0, 140, 400, 372) }).add(new THREE.PlaneGeometry(.60, .82), 0xaebbc2, 2.02, 1.36, .1);
     S.box(WOOD, 1.0, .14, .09, .60, 2.02, .04).box(0xb9c7cd, 1.0, .19, .105, .52, 1.92, .02);
     s.fixed = S.triangles * 3; await pause();
@@ -80,14 +80,13 @@ export function create(K) {
     CARDS.forEach((x, i) => S.box(WHITE, x, .935, .02, .205, .25, .012, { rx: -.2 }).add(new THREE.PlaneGeometry(.196, .24), 0xffffff, x, 1.06, .0275, { rx: -.2, uv: uv(410 + i * 204, 140, 196, 240) })); S.box(0x2b2d33, .43, .935, .06, .085, .035, .16);
     if (dead) return; tex ||= writing(); const m = S.mesh('visit-hanbok', { map: tex, side: THREE.DoubleSide, roughness: .8 }), first = m.material.onBeforeCompile;
     // the lamps over the sign light it, and a little of the front below
-    m.material.onBeforeCompile = q => { first(q); q.uniforms.uGlow = glow; q.fragmentShader = 'uniform float uGlow;\n' + q.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.9,.74)*uGlow*(vMapUv.x>=-.5?.75:.3);'); }; m.material.customProgramCacheKey = () => 'visit-hanbok';
+    m.material.onBeforeCompile = q => { first(q); q.uniforms.uGlow = glow; q.fragmentShader = 'uniform float uGlow;\n' + q.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.9,.74)*uGlow*(vMapUv.x>=-.5?1.5:.5);'); }; m.material.customProgramCacheKey = () => 'visit-hanbok';
     s.pos = m.geometry.attributes.position.array.slice(); s.count = m.geometry.attributes.position.count; s.mesh = K.show(m);
     const block = (x, z, w, d, h) => solid([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => W(s, x + a * w / 2, z + b * d / 2)), s.y + h);
     s.walls = [block(mid, OUT, long, .24, 1.5), block(COUNTER, .66, 1, .4, 1), block(-2.85, .72, .5, .5, 1.6), block(2.72, .72, .4, .3, 1.6)]; s.open = null; s.wait = false;
   }
   function tidy(s, open) {          // goods out or in
-    if (s.open === open) return; s.open = open; s.mesh.geometry.setDrawRange(0, open ? s.count : s.fixed); const ex = G().streamer?.collider?.extra; if (!ex) return;
-    for (const w of s.walls) { const i = ex.indexOf(w); if (open && i < 0) ex.push(w); else if (!open && i >= 0) ex.splice(i, 1); }
+    if (s.open === open) return; s.open = open; s.mesh.geometry.setDrawRange(0, open ? s.count : s.fixed); const c = G().streamer?.collider; if (open) c?.addExtra(s.walls); else c?.removeExtra(s.walls);
   }
   function hang(s, i, on) { const a = s.mesh?.geometry.attributes.position; if (!a) return; const [p, q] = s.range[i]; if (on) a.array.set(s.pos.subarray(p * 3, q * 3), p * 3); else a.array.fill(0, p * 3, q * 3); a.needsUpdate = true; }
 
@@ -114,10 +113,13 @@ export function create(K) {
     if (!await K.pay(cost)) { cue('switch', .2); K.say('돈이 모자라요. {n}원이 필요해요', { n: won(cost) }); return; }
     cue('card_pay', .5); const i = held.i; held.mesh.visible = false; G().hands?.carry(null); K.drop(held.mesh); hang(held.shop, i, false); const shop = held.shop; held = null; setTimeout(() => !dead && hang(shop, i, true), 60000);          // the next one is hung up after a while
     R.rent(K.kept, { set: set.id, hours, h: K.hour(), sex: sex(), body: current(), now: Date.now() }); K.save(); was = set.id; told = false; K.say('{n}원을 냈어요. 옷을 갈아입는 중이에요', { n: won(cost) });
-    for (let t = 0; t < 120 && !dead && !dressed(); t++) await new Promise(r => setTimeout(r, 100)); if (dead || !dressed()) return;
+    changed(set);          // not waited for: the counter answers again at once
+  });
+  async function changed(set) {
+    const end0 = K.kept.on; for (let t = 0; t < 400 && !dead && K.kept.on === end0 && !dressed(); t++) await new Promise(r => setTimeout(r, 100)); if (dead || K.kept.on !== end0 || !dressed()) return;
     cue('shop_chime', .35); const end = new Date(K.kept.on + 9 * 36e5).toISOString().slice(11, 16); K.say('{name}, 다 입었어요. {t}까지 돌려주세요. 고궁은 무료입장이에요', { name: L(set.name), t: end });
     greet(set.sex === 'f' ? '어머, 정말 잘 어울리세요! 궁에서 사진 많이 찍으세요.' : '맵시가 좋으시네요! 궁에서 사진 많이 찍으세요.', 'clap'); K.reward(20); G().hands?.react('sleeve', { seconds: 2.4 });
-  });
+  }
   const dressed = () => /jeogori|durumagi/.test((me()?.wear || []).map(w => w.name).join(' '));
   const giveBack = s => one(async () => {
     let got = false; const ok = await reach(s, COUNTER, s.cy - .1, .60, { hand: 'flat', palm: [0, -1, 0], touch: () => { got = true; cue('switch', .2); } }); if (!ok && !got || dead) return;
@@ -159,7 +161,7 @@ export function create(K) {
     },
     dispose() {
       dead = true; if (held) { G().hands?.carry(null); held = null; } if (staff) { staff.gone = true; staff.A?.el?.remove(); staff = null; }
-      const ex = G().streamer?.collider?.extra; if (ex) for (const s of shops) for (const w of s.walls || []) { const i = ex.indexOf(w); if (i >= 0) ex.splice(i, 1); } K.clear(); tex?.dispose();
+      for (const s of shops) if (s.open) G().streamer?.collider?.removeExtra(s.walls); K.clear(); tex?.dispose();
     },
   };
 }

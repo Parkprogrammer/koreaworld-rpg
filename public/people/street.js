@@ -6,7 +6,7 @@ import { createHabits, DRAWN } from './habits.js';
 import { createFooting, createWeight } from './feet.js';
 import { lookFrom, piece } from './wardrobe.js';
 import { getStage, air } from './stage.js';
-import { passer } from '../visit/hanbok-core.js';
+import { passer, under } from '../visit/hanbok-core.js';
 
 const WAIT = 4; // seconds of the list for a new shape
 const IN = 1.4, OUT = .9, NEAR = 25; // seconds somebody takes to show or to be gone when that happens in view, further away than NEAR metres (estimated)
@@ -32,7 +32,7 @@ export function createNearAvatars({ scene, THREE, slots, ground, foot }) {
 
   function enter(id, a) {
     const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), age = +a.npc.age || undefined, hanbok = !a.duty && !a.inside && passer(id, raw.body, age ?? 30, a.x, a.z, globalThis.__game?.clockH?.()); // visitors round the palaces in rented hanbok
-    const look = lookFrom(a.duty ? work(raw) : raw, { id, age, ...(hanbok ? { gear: { outfit: hanbok } } : dressFor(a)) });
+    const look = lookFrom(a.duty ? work(raw) : hanbok ? under(raw) : raw, { id, age, ...(hanbok ? { gear: { outfit: hanbok } } : dressFor(a)) });
     if (a.inside === 'home') look.shoes = piece('slides', SLIPPERS[seedOf(id) % SLIPPERS.length]); // no street shoes in a Korean home
     let body = levels.add(look, id); if (!body && forget()) body = levels.add(look, id); if (!body) return null;
     const e = { id, body, raw, duty: a.duty, inside: a.inside || false, size: look.scale || 1, driver: createDriver(stage.bank, look, seedOf(id)), a: null, at: clock, born: clock, dt: 0, deep: a.deep || 0, hands: null, posed: false, turn: seedOf(id) % REST, owed: 0, k: 0, weight: createWeight() };

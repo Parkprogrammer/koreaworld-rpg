@@ -26,7 +26,7 @@ for (const end of [1200, 310]) {
 }
 for (const n of R.PHRASES) { const w = R.SIGNALS[n]; assert.equal(R.judge(n, w.map(t => t + .3)).grade, 2); assert.equal(R.judge(n, w.slice(1)).grade, 0); }
 assert.equal(R.judge('first', [0, 1.5, 2.6, 4.5, 4.9, 6.3]).grade, 1); assert.equal(R.judge('first', [0, .4, .8, 1.2, 1.6, 2]).grade, 0);
-assert.equal(R.salute(.3), 2); assert.equal(R.salute(1), 1); assert.equal(R.salute(3), 0); assert.equal(R.rating({ line: 1, salutes: [2, 2, 2, 2], moved: 0 }), 3); assert.equal(R.rating({ line: .2, salutes: [0, 1, 0, 0], moved: 2 }), 1);
-assert.ok(R.BEAT_LEN > 50 && R.BEAT_LEN < 90); for (let d = 0; d < R.BEAT_LEN; d += .5) { const p = R.beatAt(d); assert.ok(Math.abs(p.x) < 13 && p.z > 14 && p.z < 45); assert.ok(Math.hypot(p.x - R.DRUM[0], p.z - R.DRUM[1]) > 1.6); }
+assert.equal(R.setAt(12), 1); assert.equal(R.setAt(15), 0); assert.equal(R.swing(0), 1); assert.equal(R.swing(1), 0); assert.ok(R.swing(-.08) > .4);
+assert.equal(R.program(3, 9.6).on, false, 'the drill in the morning is held elsewhere');
 const src = ['guards.js', 'guards-core.js'].map(f => 'public/visit/' + f).filter(f => fs.existsSync(f)).map(f => fs.readFileSync(f, 'utf8')).join(''); assert.ok(!/[\u2014\u2013\u00B7]/.test(src));
 console.log('visit guards ok');

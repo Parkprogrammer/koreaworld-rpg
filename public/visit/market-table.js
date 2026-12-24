@@ -15,6 +15,8 @@ export const signUv = i => [((i & 1) * 320 + 1) / W, 1 - ((i >> 1) * 64 + 63) / 
 export const cellUv = i => [(640 + i % 6 * 64 + 1.5) / W, 1 - ((i / 6 | 0) * 64 + 62.5) / H, (640 + i % 6 * 64 + 62.5) / W, 1 - ((i / 6 | 0) * 64 + 1.5) / H];
 export const PIC = { cake: 0, batter: 1, gimbap: 2, seaweed: 3, tteok: 4, sundae: 5, noodle: 6, mandu: 7, namul: 8, carrot: 9, japchae: 10, chicken: 11, jeon: 12, egg: 13, pumpkin: 14, rice: 15, blanket: 16, foil: 17, cloth: 18, member: 19, flag: 24 };
 const FLAGS = 18;
+// the last six pictures are one long strip: three rows of eighteen gimbap ends each, so that a heap keeps round rolls at any width
+const rolls = (w, row) => { const u = Math.min(18, Math.round(w / .036)) * 21.33 / W; return [(640 + 1) / W, 1 - (448 + row * 21.33 + 21) / H, 640 / W + u, 1 - (448 + row * 21.33 + .5) / H]; };
 /** signs: [text, ground, ink][] */
 export function sheet(K, signs) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), F = 'px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
@@ -25,7 +27,7 @@ export function sheet(K, signs) {
   const pic = (i, bg, n, inks, draw) => { const X = 640 + i % 6 * 64, Y = (i / 6 | 0) * 64; x.save(); x.beginPath(); x.rect(X, Y, 64, 64); x.clip(); x.fillStyle = bg; x.fillRect(X, Y, 64, 64); for (let k = 0; k < n; k++) { x.fillStyle = x.strokeStyle = inks[r() * inks.length | 0]; draw(X + r() * 64, Y + r() * 64, X, Y, k); } x.restore(); };
   const dot = (a, b) => (X, Y) => { x.globalAlpha = .75; x.beginPath(); x.ellipse(X, Y, a + r() * b, a * .7 + r() * b, r() * 3, 0, 7); x.fill(); };
   const line = (w, l) => (X, Y) => { const a = r() * 7; x.globalAlpha = .9; x.lineWidth = w; x.beginPath(); x.moveTo(X, Y); x.quadraticCurveTo(X + cos(a) * l * .5 + r() * 8 - 4, Y + sin(a) * l * .5 + r() * 8 - 4, X + cos(a) * l, Y + sin(a) * l); x.stroke(); };
-  pic(0, '#d79a35', 90, ['#b56c1c', '#e8b954', '#8d4d14', '#f0cb72', '#c98328', '#6f8a35'], dot(2, 4)); pic(1, '#e6d49a', 50, ['#d8c27d', '#f1e4b8', '#8a9a4a', '#c9ae66'], dot(1, 3));
+  pic(0, '#d79a35', 90, ['#b56c1c', '#e8b954', '#8d4d14', '#f0cb72', '#c98328', '#a9601a', '#e0a63e', '#c07a24', '#dcae58', '#8f8a3a'], dot(2, 4)); pic(1, '#e6d49a', 50, ['#d8c27d', '#f1e4b8', '#8a9a4a', '#c9ae66'], dot(1, 3));
   pic(2, '#1d2417', 9, ['#f4efe2'], (_, __, X, Y, k) => { const a = X + 11 + k % 3 * 21, b = Y + 11 + (k / 3 | 0) * 21; x.beginPath(); x.arc(a, b, 9, 0, 7); x.fill(); for (const [q, w, e] of [['#e8a21e', -3, 0], ['#d9622a', 3, -2], ['#4f8a34', 1, 4]]) { x.fillStyle = q; x.fillRect(a + w - 2, b + e - 2, 5, 5); } });
   pic(3, '#1b2318', 40, ['#2c3a26', '#11160f', '#e9dfc0'], dot(.7, .8)); pic(4, '#b22a10', 26, ['#e2542c', '#cf3a17', '#f07a4a', '#8d1c08'], line(7, 26)); pic(5, '#3a2824', 14, ['#4b322c', '#2b1c1a', '#8f7a6c', '#5b4038'], dot(6, 5));
   pic(6, '#e9dcbb', 60, ['#f6ecd2', '#d9c795', '#fbf4e2', '#cdb780'], line(3, 34)); pic(7, '#e7e0cf', 12, ['#f5f0e4', '#d6cbb2', '#efe8d6'], dot(8, 5)); pic(8, '#27491a', 60, ['#3f6d25', '#1a3512', '#5c8a35', '#86a04c'], line(2.5, 18)); pic(9, '#c65a14', 60, ['#e67b22', '#a8460c', '#f3994a'], line(2.5, 22));
@@ -38,11 +40,14 @@ export function sheet(K, signs) {
   const B = [[0, ['#fff']], [1, ['#1f3d8f', '#fff', '#d2222d']], [0, ['#fff']], [1, ['#0a7a3f', '#fff', '#d2222d']], [0, ['#222', '#d2222d', '#f0c020']], [0, ['#d2222d', '#fff', '#1f3d8f']], [0, ['#d2222d']], [0, ['#fff', '#1f3d8f', '#d2222d']], [1, ['#0a7a3f', '#f0c020', '#d2222d']], [0, ['#f0a030', '#fff', '#0a7a3f']], [0, ['#7ab4e0', '#fff', '#7ab4e0']], [0, ['#d2222d', '#fff']], [1, ['#0a7a3f', '#fff', '#f0803a']], [0, ['#1f5fa8', '#f0c020']], [0, ['#d2222d', '#fff', '#d2222d', '#fff', '#d2222d', '#fff', '#d2222d']], [0, ['#0a7a3f']], [0, ['#d2222d', '#fff', '#1f3d8f', '#fff', '#d2222d']], [1, ['#d2222d', '#fff', '#d2222d']]];
   B.forEach(([v, q], k) => band(24 + k, v, q)); disc(24, '#cf2b36', 15); x.fillStyle = '#1f4a9c'; x.beginPath(); x.ellipse(640 + 32, 4 * 64 + 32, 10.5, 15, 0, 0, PI); x.fill(); x.fillStyle = '#222'; for (const [a, b] of [[8, 10], [46, 10], [8, 48], [46, 48]]) for (let k = 0; k < 3; k++) x.fillRect(640 + a, 256 + b + k * 3, 10, 1.6);
   disc(26, '#bc1c2c', 17); disc(30, '#f0c020', 13); disc(33, '#1f3d8f', 6); disc(34, '#f0c020', 7); disc(39, '#f0c020', 16); x.fillStyle = '#1f3d8f'; x.fillRect(640 + 2 * 64, 6 * 64, 30, 36);
+  x.globalAlpha = 1; x.fillStyle = '#10150d'; x.fillRect(640, 448, 384, 64);
+  for (let k = 0; k < 54; k++) { const a = 650.6 + k % 18 * 21.33, b = 458.6 + (k / 18 | 0) * 21.33; x.fillStyle = '#1f2a18'; x.beginPath(); x.arc(a, b, 10.4, 0, 7); x.fill(); x.fillStyle = '#f3ecdc'; x.beginPath(); x.arc(a, b, 8.6, 0, 7); x.fill(); for (const [q, w, e] of [['#e8a21e', -3, -1], ['#d9622a', 3, -2], ['#4f8a34', 0, 4]]) { x.fillStyle = q; x.beginPath(); x.arc(a + w + r() * 2 - 1, b + e + r() * 2 - 1, 2.4, 0, 7); x.fill(); } }
   const t = new K.THREE.CanvasTexture(c); t.colorSpace = K.THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-// ---- the material: uv.x below 0 plain colour, 0..1 picture, 3 a bulb, 5 roof sheet, 10..11 steam (turned to the eye, size in the colour)
-const VERT = `if(uv.x>9.5){vec3 mb=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float ph=color.b*40.;float hh=uv.y;mvPosition=viewMatrix*modelMatrix*vec4(transformed,1.);mvPosition.xyz+=mb*(hh*color.g*2.)+vec3((uv.x-10.5)*color.r*2.*(.55+.6*hh)+sin(uT*.9+ph+hh*3.)*.09*hh,0.,0.);gl_Position=projectionMatrix*mvPosition;}`;
+// ---- the material: uv.x below 0 plain colour, 0..1 picture, 3 a bulb, 5 roof sheet, 10..11 steam (turned to the eye, size in the colour), 20..21 the shine round a bulb
+const VERT = `if(uv.x>19.5){mvPosition=viewMatrix*modelMatrix*vec4(transformed,1.);mvPosition.xyz+=vec3((uv.x-20.5)*color.r*2.,(uv.y-.5)*color.r*2.,.06);gl_Position=projectionMatrix*mvPosition;}
+else if(uv.x>9.5){vec3 mb=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float ph=color.b*40.;float hh=uv.y;mvPosition=viewMatrix*modelMatrix*vec4(transformed,1.);mvPosition.xyz+=mb*(hh*color.g*2.)+vec3((uv.x-10.5)*color.r*2.*(.55+.6*hh)+sin(uT*.9+ph+hh*3.)*.09*hh,0.,0.);gl_Position=projectionMatrix*mvPosition;}`;
 const NOISE = `float mtH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float mtN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mtH(i),mtH(i+vec2(1,0)),f.x),mix(mtH(i+vec2(0,1)),mtH(i+1.),f.x),f.y);}
 `;
@@ -54,14 +59,16 @@ export function paint(K, map, U) {
     s.fragmentShader = 'uniform float uT;uniform float uN;uniform float uSkin;\n' + NOISE + s.fragmentShader
       .replace('#include <map_fragment>', 'float mtU=vMapUv.x;if(mtU>=-.5&&mtU<1.5){vec4 tx=texture2D(map,vMapUv);diffuseColor*=tx;}')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        if(mtU>9.5){vec2 q=vec2(mtU-10.,vMapUv.y);float e=smoothstep(0.,.35,q.x)*smoothstep(1.,.65,q.x);float n=mtN(vec2(q.x*3.+vColor.b*50.,q.y*3.-uT*1.1+vColor.b*30.))*.65+mtN(vec2(q.x*7.,q.y*7.-uT*2.))*.35;
-          diffuseColor=vec4(vec3(.86),e*smoothstep(0.,.12,q.y)*pow(1.-q.y,1.3)*smoothstep(.25,.85,n)*.55);if(diffuseColor.a<.01)discard;}
+        if(mtU>19.5){float d=length(vec2(mtU-20.5,vMapUv.y-.5))*2.;diffuseColor=vec4(vec3(0.),max(uN,0.)*pow(max(0.,1.-d),2.4)*.75-.035);if(diffuseColor.a<.004)discard;}
+        else if(mtU>9.5){vec2 q=vec2(mtU-10.,vMapUv.y);float e=smoothstep(0.,.35,q.x)*smoothstep(1.,.65,q.x);float n=mtN(vec2(q.x*3.+vColor.b*50.,q.y*3.-uT*1.1+vColor.b*30.))*.65+mtN(vec2(q.x*7.,q.y*7.-uT*2.))*.35;
+          diffuseColor=vec4(vec3(.95),e*smoothstep(0.,.18,q.y)*pow(1.-q.y,1.2)*smoothstep(.1,1.,n)*.5);if(diffuseColor.a<.01)discard;}
         else if(mtU>4.5)diffuseColor.a=uSkin;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        {vec3 wn=inverseTransformDirection(normal,viewMatrix);if(mtU>2.5&&mtU<3.5)totalEmissiveRadiance+=vec3(1.,.8,.5)*mix(.55,2.4,uN);
-        else totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.55)*(max(uN,0.)*(mtU>9.5?.35:mtU>4.5?.16:mtU>-.5?.5:.20+.55*max(wn.y,0.)));}`);
+        {vec3 wn=inverseTransformDirection(normal,viewMatrix);if(mtU>2.5&&mtU<3.5)totalEmissiveRadiance+=vec3(1.,.76,.42)*mix(.55,4.5,uN);
+        else totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.55)*(max(uN,0.)*(mtU>9.5?.35:mtU>4.5?.16:mtU>-.5?1.25:.55+1.1*max(wn.y,0.)));
+        if(mtU>19.5)totalEmissiveRadiance=vec3(1.,.60,.24)*1.9;else if(mtU>9.5)totalEmissiveRadiance+=vec3(.30);}`);
   };
-  m.customProgramCacheKey = () => 'visit-market-1'; return m;
+  m.customProgramCacheKey = () => 'visit-market-2'; return m;
 }
 /** how much the lamps of a market street burn: dusk, night, or a dark sky */
 export function nightOf(g = G()) {
@@ -81,17 +88,17 @@ export function builder(K) {
     ring(hex, x, y, z, r0, r1, h, n = 10, o) { S.add(new THREE.CylinderGeometry(r1, r0, h, n, 1, true), hex, x, y + h / 2, z, o); return T; },
     disc(hex, x, y, z, r, n = 10, o) { S.add(new THREE.CircleGeometry(r, n), hex, x, y, z, { rx: -PI / 2, ...o }); return T; },
     face(hex, x, y, z, w, h, o) { S.add(new THREE.PlaneGeometry(w, h), hex, x, y, z, o); return T; },
-    cake(x, y, z, r = .085, p = PIC.cake, side = 0xb27a2c) { return T.ring(side, x, y, z, r * .97, r, .018, 9).disc(0xffffff, x, y + .018, z, r, 9, pic(p)); },
-    stack(x, y, z, n, r = .085) { for (let k = 0; k < n; k++) T.ring(k & 1 ? 0xc68d38 : 0x9a6526, x + sin(k * 5) * .004, y + k * .028, z + cos(k * 3) * .004, r * .88, r, .028, 7); return T.disc(0xffffff, x, y + n * .028, z, r, 7, pic(PIC.cake)); },
-    heap(p, x, y, z, r, h, n = 9) { S.add(new THREE.SphereGeometry(r, n, n > 7 ? 3 : 2, 0, 2 * PI, 0, PI / 2), 0xffffff, x, y, z, { sy: h / r, ...pic(p) }); return T; },
-    bowl(hex, x, y, z, r, h, p, high = .03) { T.ring(hex, x, y, z, r * .62, r, h, 9); return p == null ? T : T.heap(p, x, y + h * .72, z, r * .93, high, 7); },
+    cake(x, y, z, r = .085, p = PIC.cake, side = 0xb27a2c) { return T.ring(side, x, y, z, r * .97, r, .018, 8).disc(0xffffff, x, y + .018, z, r, 8, pic(p)); },
+    stack(x, y, z, n, r = .085) { for (let k = 0; k < n; k++) T.ring(k & 1 ? 0xc68d38 : 0x9a6526, x + sin(k * 5) * .004, y + k * .028, z + cos(k * 3) * .004, r * .97, r, .028, 7); return T.disc(0xffffff, x, y + n * .028, z, r, 7, pic(PIC.cake)); },
+    heap(p, x, y, z, r, h, n = 9) { S.add(new THREE.SphereGeometry(r, n, n > 8 ? 3 : 2, 0, 2 * PI, 0, PI / 2), 0xffffff, x, y, z, { sy: h / r, ...pic(p) }); return T; },
+    bowl(hex, x, y, z, r, h, p, high = .03) { T.ring(hex, x, y, z, r * .62, r, h, 8); return p == null ? T : T.heap(p, x, y + h * .72, z, r * .88, high + h * .1, 8); },
     plate(x, y, z, r = .1, hex = 0xece9e1) { return T.ring(hex, x, y, z, r * .7, r, .016, 9).disc(hex, x, y + .008, z, r * .92, 9); },
     pan(p, x, y, z, w, d, high = .05) { S.add(new THREE.BoxGeometry(w, .06, d), 0xb4b8bb, x, y + .03, z); S.add(new THREE.SphereGeometry(.5, 8, 2, 0, 2 * PI, 0, PI / 2), 0xffffff, x, y + .035, z, { sx: w * .92, sy: high * 2, sz: d * .92, ...pic(p) }); return T; },
     roll(x, y, z, l = .1, r = .013) { S.add(new THREE.CylinderGeometry(r, r, l, 6, 1, true), 0xffffff, x, y, z, { rx: PI / 2, uv: cellUv(PIC.seaweed) }); for (const s of [-1, 1]) S.add(new THREE.CircleGeometry(r, 6), 0xf0eadb, x, y, z + s * l / 2, { ry: s < 0 ? PI : 0 }); return T; },
     /** small gimbap piled up, w metres wide */
-    gimbap(x, y, z, w, rows = 4) { for (let q = 0; q < rows; q++) { const a = w * (1 - q / rows * .75); S.add(new THREE.BoxGeometry(a, .034, .2 - q * .012), 0xffffff, x, y + .017 + q * .034, z, pic(q === rows - 1 ? PIC.seaweed : PIC.gimbap)); } for (let k = 0; k < 3; k++) T.roll(x + (k - 1) * .036, y + rows * .034 + .012 + (k % 2) * .004, z + sin(k * 7) * .02, .13, .015); return T; },
+    gimbap(x, y, z, w, rows = 4) { for (let q = 0; q < rows; q++) { const a = w * (1 - q / rows * .75); S.add(new THREE.BoxGeometry(a, .034, .2 - q * .012), 0xffffff, x, y + .017 + q * .034, z, { uv: rolls(a, q % 3) }); } for (let k = 0; k < 3; k++) T.roll(x + (k - 1) * .036, y + rows * .034 + .012 + (k % 2) * .004, z + sin(k * 7) * .02, .13, .015); return T; },
     /** a bulb with its flex */
-    bulb(x, y, z, up = .35, r = .035) { S.add(new THREE.SphereGeometry(r, 5, 3), 0xfff0cf, x, y, z, { sy: 1.25, uv: [3, 0, 3, 0] }); S.add(new THREE.CylinderGeometry(.006, .006, up, 3, 1, true), 0x1c1c1c, x, y + up / 2 + r, z); return T; },
+    bulb(x, y, z, up = .35, r = .035) { S.add(new THREE.SphereGeometry(r, 5, 3), 0xfff0cf, x, y, z, { sy: 1.25, uv: [3, 0, 3, 0] }); S.add(new THREE.CylinderGeometry(.006, .006, up, 3, 1, true), 0x1c1c1c, x, y + up / 2 + r, z); return T.steam(x, y, z, .95, -1); },
     /** a sign with writing on the side(s) towards z */
     sign(i, x, y, z, w, h, both = true) { S.box(0x3a3a3a, x, y, z, w + .04, h + .04, .05); T.face(0xffffff, x, y + h / 2 + .02, z + .028, w, h, { uv: signUv(i) }); if (both) T.face(0xffffff, x, y + h / 2 + .02, z - .028, w, h, { ry: PI, uv: signUv(i) }); return T; },
     /** a string of flags from a to b, both in the world */
@@ -106,9 +113,10 @@ export function builder(K) {
     finish(name, material, mark = 0) {
       const m = S.mesh(name, { map: material.map, shadow: false }); m.material.dispose(); m.material = material; m.receiveShadow = true;
       if (vapour.length) {
+        vapour.sort((a, b) => b[4] - a[4]);          // the shine of the bulbs last: it hides nothing
         const g = m.geometry, o = m.position, k = g.attributes.position.count, n = vapour.length * 6, grow = (a, T2, size) => { const r = new T2((k + n) * size); r.set(a.array); return r; };
         const p = grow(g.attributes.position, Float32Array, 3), nn = grow(g.attributes.normal, Int8Array, 3), c = grow(g.attributes.color, Uint16Array, 3), u = grow(g.attributes.uv, Float32Array, 2);
-        vapour.forEach(([x, y, z, w, h], i) => [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]].forEach(([a, b], j) => { const v = k + i * 6 + j; p.set([x - o.x, y - o.y, z - o.z], v * 3); nn.set([0, 127, 0], v * 3); c.set([w / 2, h / 2, (i * .37) % 1].map(q => q * 65535), v * 3); u.set([10 + a, b], v * 2); }));
+        vapour.forEach(([x, y, z, w, h], i) => [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]].forEach(([a, b], j) => { const v = k + i * 6 + j; p.set([x - o.x, y - o.y, z - o.z], v * 3); nn.set([0, 127, 0], v * 3); c.set([w / 2, abs(h) / 2, (i * .37) % 1].map(q => q * 65535), v * 3); u.set([(h < 0 ? 20 : 10) + a, b], v * 2); }));
         g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(c, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2));
       }
       m.userData.fixed = mark || Infinity; return m;
@@ -118,7 +126,7 @@ export function builder(K) {
 }
 
 // ---- things that move: small shapes put together again every frame while there are any
-export function hand(K, material, cap = 7000) {
+export function hand(K, material, cap = 9000) {
   const { THREE } = K, P = new Float32Array(cap * 3), N = new Float32Array(cap * 3), C = new Float32Array(cap * 3), U = new Float32Array(cap * 2); let mesh = null, n = 0, O = [0, 0, 0];
   const M = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
   function make() { const g = new THREE.BufferGeometry(); for (const [k, a, i] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', U, 2]]) { const b = new THREE.BufferAttribute(a, i); b.setUsage?.(THREE.DynamicDrawUsage); g.setAttribute(k, b); } mesh = new THREE.Mesh(g, material); mesh.name = 'visit-market-hand'; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false; K.show(mesh); }
@@ -178,6 +186,8 @@ export function toWorld(p, dir = false) {
   return [x * c + z * s + (dir ? 0 : host.position.x), y + (dir ? 0 : host.position.y), -x * s + z * c + (dir ? 0 : host.position.z)];
 }
 
+const EAT = 'spoon';
+export const POINT = ['table', 'use_at'];          // the other hand lies on the table meanwhile
 // ---- chopsticks: one bite at a time, from the plate over the dip to the mouth
 export function chopsticks(H) {
   const stick = H.shape(T => T.ring(0xc3c7ca, 0, 0, 0, .0022, .0036, .235, 5)); let b = null, pick = [0, 0, 0], w = 0;
@@ -188,14 +198,14 @@ export function chopsticks(H) {
     bite(from, dip, shape, done, size = 1) { if (b) return false; b = { t: 0, from, dip, shape, done, size, got: false, eaten: false }; return true; },
     /** the arm. rest: where the sticks wait over the plate */
     step(dt, job, rest) {
-      if (!b) { w = min(1, w + dt * 3); pick = lerp(pick, rest, 1 - exp(-9 * dt)); job.do = 'spoon'; job.arg.lift = 0; job.arg.weight = w; } else {
+      if (!b) { w = min(1, w + dt * 3); pick = lerp(pick, rest, 1 - exp(-9 * dt)); job.do = EAT; job.arg.lift = 0; job.arg.weight = w; } else {
         const t = b.t += dt, d = b.dip ? .75 : 0; if (t < .4) pick = lerp(pick, b.from, smooth(t / .4)); else if (d && t < .4 + d) { if (!b.got) { b.got = true; cue('kiosk_tap', .05, undefined, undefined, { rate: 1.7 }); } const k = (t - .4) / d; pick = lerp(b.from, b.dip, smooth(k * 1.5)); pick[1] += .05 * sin(PI * min(1, k * 1.5)); } else b.got = true;
-        const u = t - .4 - d, up = u < 0 ? 0 : u < .75 ? smooth(u / .75) : u < 1.15 ? 1 : 1 - smooth((u - 1.15) / .6); job.do = 'spoon'; job.arg.lift = up; job.arg.weight = 1; if (u > .95 && !b.eaten) { b.eaten = true; b.done?.(); } if (u > 1.75) b = null;
+        const u = t - .4 - d, up = u < 0 ? 0 : u < .75 ? smooth(u / .75) : u < 1.15 ? 1 : 1 - smooth((u - 1.15) / .6); job.do = EAT; job.arg.lift = up; job.arg.weight = 1; if (u > .95 && !b.eaten) { b.eaten = true; b.done?.(); } if (u > 1.75) b = null;
       }
       job.at = { tip: { x: pick[0], y: pick[1], z: pick[2] } }; job.arg.dir ||= [0, 0, 1];
     },
     draw(job) {
-      const a = job.arg; if (!a.grip || !a.axis || job.do !== 'spoon') return; const g = toWorld(a.grip), d = toWorld(a.axis, true); if (!g) return; const l = hypot(...d) || 1, x = d[0] / l, y = d[1] / l, z = d[2] / l, tx = g[0] + x * .135, ty = g[1] + y * .135, tz = g[2] + z * .135, n = hypot(x, z) || 1, sx = z / n, sz = -x / n, open = b && b.got && !b.eaten ? .007 : .012;
+      const a = job.arg; if (!a.grip || !a.axis || job.do !== EAT) return; const g = toWorld(a.grip), d = toWorld(a.axis, true); if (!g) return; const l = hypot(...d) || 1, x = d[0] / l, y = d[1] / l, z = d[2] / l, tx = g[0] + x * .135, ty = g[1] + y * .135, tz = g[2] + z * .135, n = hypot(x, z) || 1, sx = z / n, sz = -x / n, open = b && b.got && !b.eaten ? .007 : .012;
       for (const s of [-1, 1]) H.along(stick, tx + sx * s * open * .6, ty, tz + sz * s * open * .6, g[0] - x * .1 + sx * s * open, g[1] - y * .1, g[2] - z * .1 + sz * s * open);
       if (b?.got && !b.eaten && b.shape) H.put(b.shape, tx, ty - .006, tz, a.lift * 2, 0, 0, b.size);
     },
@@ -209,9 +219,9 @@ export function crowd() {
   let list = [], mine = null, open = null; const coll = () => G()?.streamer?.collider;
   return {
     /** list of { id, x, y, z, yaw, age, sex, seat height or 0, task, eat } */
-    set(q) { list = q.map(p => ({ id: p.id, uid: p.id, age: p.age, sex: p.sex, x: p.x, z: p.z, floor: p.y, y: -1e4, yaw: p.yaw, mode: p.seat ? 'sit' : 'stand', task: p.task, duty: p.duty, ...(p.seat && { seatHeight: p.seat, tableYaw: p.yaw }), ...(p.eat && { spoon: { weight: 0 } }), p: p.p ?? .5 })); mine = null; },
+    set(q) { list = q.map(p => ({ id: p.id, uid: p.id, age: p.age, sex: p.sex, x: p.x, z: p.z, floor: p.y, y: -1e4, yaw: p.yaw, mode: p.seat ? 'sit' : 'stand', task: p.task, duty: p.duty, ...(p.col && { col: p.col }), ...(p.seat && { seatHeight: p.seat, tableYaw: p.yaw }), ...(p.eat && { spoon: { weight: 0 } }), p: p.p ?? .5 })); mine = null; },
     /** now and then: only people near the player stand there */
-    step(on) { const c = coll(), P = G()?.st?.pos; if (!c || !P) return; open = on; if (!mine && on && !c.outdoorVisitors) c.outdoorVisitors = mine = list; if (mine && (!on || c.outdoorVisitors !== mine)) { if (c.outdoorVisitors === mine) delete c.outdoorVisitors; mine = null; } for (const q of list) q.y = on && !q.away && hypot(q.x - P.x, q.z - P.z) < SEEN ? q.floor : -1e4; },
+    step(on) { const c = coll(), P = G()?.st?.pos; if (!c || !P) return; open = on; if (!mine && on && !c.outdoorVisitors) c.outdoorVisitors = mine = list; if (mine && (!on || c.outdoorVisitors !== mine)) { if (c.outdoorVisitors === mine) delete c.outdoorVisitors; mine = null; } for (const q of list) { if (q.lk && q.task === 'prep') q.lk.taskY = .80; q.y = on && !q.away && hypot(q.x - P.x, q.z - P.z) < SEEN ? q.floor : -1e4; } },
     get list() { return list; }, get open() { return open; }, clear() { const c = coll(); if (c && mine && c.outdoorVisitors === mine) delete c.outdoorVisitors; mine = null; },
   };
 }

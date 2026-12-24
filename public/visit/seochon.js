@@ -9,8 +9,9 @@ import * as R from './market-food-core.js';
 import { sheet, paint, builder, hand, takeSeat, chopsticks, crowd, solids, block, voices, route, chance, nightOf, smooth, cue, won, PIC, signUv, cellUv } from './market-table.js';
 
 const { sin, cos, PI, hypot, min, max, abs, floor } = Math;
-const LANE = [[-757.2, -1565.9], [-754.2, -1566.3], [-736.2, -1568.9], [-717.7, -1571.3], [-703.4, -1573.4], [-682.2, -1575.8], [-635.6, -1585.8], [-625.6, -1587.9], [-614.1, -1591.0]];
-const HALF = 2.3, EAVE = 4.3, RISE = 1.5, A0 = 6, A1 = 140, STEP = 4.5;          // arcade: half width, eaves, height of the arch, ends along the lane
+// the middle between the house fronts of the map on both sides (they stand 6 to 7.5 m apart): the line of the street itself touches the southern houses
+const LANE = [[-754.4, -1569.5], [-750.4, -1570.25], [-734.75, -1572.9], [-715, -1575.25], [-703.4, -1576.7], [-690.75, -1578.1], [-677.9, -1580.1], [-668.4, -1581.3], [-651.4, -1584.6], [-632, -1587.9], [-621.25, -1589.9], [-614, -1590.9]];
+const HALF = 2.9, EAVE = 4.3, RISE = 1.6, A0 = 6, A1 = 129, STEP = 4.5;          // arcade: half width, eaves, height of the arch, ends along the lane
 export const SHOPS = [[22, 1, 'japchae'], [33, -1, 'egg'], [57, 1, 'tteok'], [69, -1, 'jeon'], [81, 1, 'chicken'], [93, -1, 'pumpkin'], [105, 1, 'mandu']];
 const DESK = [45, 1], TABLES = [[9.5, 1], [13.0, 1], [16.5, 1]], TOP = .82;
 const SIGNS = [['잡채 나물 반찬', '#2f6b3c', '#fffbe8'], ['달걀말이 김밥', '#f1b81c', '#26201a'], ['원조 기름떡볶이', '#c4251e', '#fff3d0'], ['김치전 모둠전', '#e06a14', '#ffffff'], ['닭강정', '#8b1f22', '#ffe08a'], ['호박전 동그랑땡', '#54702a', '#ffffff'], ['손만두 찐빵', '#23508f', '#ffffff'], ['엽전 도시락 카페', '#5a3a20', '#ffd97a'], ['엽전 1냥 500원', '#fffaf0', '#8b1f22'], ['스무 냥 10,000원', '#fffaf0', '#1c1c1c'], ['평일 11~15 주말 11~16', '#fffaf0', '#1c1c1c'],
@@ -52,8 +53,8 @@ export function create(K) {
   function shop(T, s, food) {
     T.at(s.x, s.y, s.z, face(s)); const back = HALF - .06, i = s.i;
     if (!food) {
-      T.box(0x8f9497, 0, .06, CZ, 3.4, TOP - .10, .60).box(0xb9bdc0, 0, TOP - .04, CZ, 3.5, .03, .66).face([0x8f2b24, 0x2d6a47, 0x2b4a86][i % 3], 0, .40, CZ - .305, 3.4, .5, { ry: PI });
-      T.sign(i, 0, 2.55, back - .06, 3.3, .62).box([0xa8362c, 0x2f6b3c, 0x2b4a86][i % 3], 0, 2.46, back - .42, 3.5, .03, .8, { rx: .22 });
+      T.box(0x82898d, 0, .06, CZ, 3.4, TOP - .10, .60).box(0x989fa3, 0, TOP - .04, CZ, 3.5, .03, .66).face([0x8f2b24, 0x2d6a47, 0x2b4a86][i % 3], 0, .40, CZ - .305, 3.4, .5, { ry: PI });
+      T.sign(i, 0, 2.74, back - .06, 3.3, .62).box([0xa8362c, 0x2f6b3c, 0x2b4a86][i % 3], 0, 2.42, back - .42, 3.5, .03, .8, { rx: .22 });
       T.box(0xffffff, 1.45, TOP, CZ + .1, .02, .62, .02).face(0xffffff, 1.45, TOP + .62, CZ + .08, .34, .34, { ry: PI, uv: cellUv(PIC.member) }).box(0xf4f0e6, 1.45, TOP + .44, CZ + .095, .36, .36, .01);
       T.sign(TAG[s.d.coins], -1.30, TOP + .02, CZ - .22, .50, .12); for (const x of [-.9, .9]) T.bulb(x, 1.95, CZ, .45, .05).ring(0x23282a, x, 2.0, CZ, .16, .03, .13, 8); return;
     }
@@ -76,31 +77,41 @@ export function create(K) {
     for (const s of [...shops, desk, ...tables]) s.y = K.ground(s.x, s.z); if (![...shops, desk, ...tables].every(s => Number.isFinite(s.y))) return false;
     const T = builder(K), a = arcade(T); await pause(); for (const s of shops) shop(T, s, false); counter(T, false); for (const t of tables) bench(T, t);
     // boards of the market across the lane, crates of the grocers in between
-    for (const s of [A0, 76, A1]) { const p = lane.at(s); T.at(p.x, K.ground(p.x, p.z), p.z, p.yaw + PI / 2); T.sign(11, 0, 3.75, 0, 2.7, .54); }
-    for (const [s, side] of [[27.5, 1], [39, -1], [51, -1], [63, -1], [75, 1], [87, 1], [99, -1], [111, -1], [118, 1], [127, -1]]) { const q = at([s, side]); q.y = K.ground(q.x, q.z); T.at(q.x, q.y, q.z, face(q)); for (let k = 0; k < 3; k++) { const c = floor(chance(s, k) * 5), x = (k - 1) * .72; T.box([0x2d6a47, 0x8f2b24, 0x2b4a86, 0xb58a58][floor(chance(k, s) * 4)], x, 0, HALF - .5, .66, .42 + (k % 2) * .08, .5).heap([PIC.namul, PIC.carrot, PIC.noodle, PIC.namul, PIC.sundae][c], x, .41 + (k % 2) * .08, HALF - .5, .29, .15, 7); } if (s % 2) T.sign(15, 0, 2.5, HALF - .1, 2.6, .5); }
+    for (const s of [A0, 74, A1 - 1]) { const p = lane.at(s); T.at(p.x, K.ground(p.x, p.z), p.z, p.yaw + PI / 2); T.sign(11, 0, 3.75, 0, 2.7, .54); }
+    const stands = [], taken = (q, side, w) => [...SHOPS, [...DESK, ''], ...TABLES].some(([a, b]) => b === side && abs(a - q) < w);
+    for (const side of [1, -1]) for (let s = side > 0 ? 6.6 : 8.6, k = 0; s < A1; s += 5, k++) {          // the other shops: board, awning, crates and basins of goods in front
+      const c = floor(chance(s, side) * 97), q = at([s, side]); q.y = K.ground(q.x, q.z); T.at(q.x, q.y, q.z, face(q)); if (taken(s, side, 3.3)) continue;
+      T.face(0xffffff, 0, 3.08, HALF - .1, 3.8, .6, { ry: PI, uv: signUv([15, 3, 0, 15, 5, 1, 6, 4][c % 8]) }).face([0x2f6b3c, 0xa8362c, 0x2b4a86, 0xc9862a][c % 4], 0, 2.42, HALF - .5, 4.2, .85, { rx: PI / 2 + .26 });
+      if (taken(s, side, 5)) continue;
+      stands.push(q); const y = .5 + c % 3 * .08; T.box([0x9a8f7c, 0x7c8287, 0x8a6a48][c % 3], 0, 0, HALF - .55, 3.1, y, .8);
+      for (let i = 0; i < 3; i++) { const x = -1.02 + i * 1.02, f = [PIC.namul, PIC.carrot, PIC.jeon, PIC.pumpkin, PIC.namul, PIC.chicken, PIC.seaweed, PIC.rice][(c + i * 3) % 8]; if ((c + i) % 4) T.add(new THREE.CylinderGeometry(.68, .64, .16, 4, 1, true), [0x2d6a47, 0x8f2b24, 0x2b4a86, 0xb58a58][(c + i) % 4], x, y + .08, HALF - .58, { ry: PI / 4, sz: .72 }).add(new THREE.SphereGeometry(.5, 7, 2, 0, 2 * PI, 0, PI / 2), 0xffffff, x, y + .1, HALF - .58, { sx: .92, sy: .34, sz: .66, uv: cellUv(f) }); else T.bowl(0xe3e1da, x, y, HALF - .58, .34, .14, f, .1); }
+      if (k % 2) T.bulb(0, 2.0, HALF - .7, .45, .05);
+    }
     { // the east gate on the main road: timber posts, a small tiled gable and the market's name in a pointed steel arch above it
       const p = lane.at(A1 + 1.6), y = K.ground(p.x, p.z); T.at(p.x, y, p.z, p.yaw + PI / 2); for (const x of [-1.95, 1.95]) for (const z of [-.45, .45]) T.box(0x9a6a3c, x, 0, z, .24, 3.35, .24); T.box(0x8a5a30, 0, 3.0, .45, 4.3, .28, .2).box(0x8a5a30, 0, 3.0, -.45, 4.3, .28, .2).box(0xb07a44, 0, 3.3, 0, 4.8, .12, 1.2);
       for (const z of [-1, 1]) { T.box(0x3e4347, 0, 3.72, z * .62, 5.4, .1, 1.45, { rx: z * .5 }); for (let k = 0; k < 9; k++) T.box(0x565c60, -2.5 + k * .625, 3.80, z * .62, .10, .07, 1.45, { rx: z * .5 }); } T.box(0x33383b, 0, 4.13, 0, 5.4, .16, .24);
       for (const s of [-1, 1]) { T.box(0x4d5a58, s * 1.95, 4.0, 0, .12, 2.0, .12).box(0x4d5a58, s * 1.0, 6.35, 0, 2.35, .12, .12, { rz: -s * .56 }); for (let k = 0; k < 3; k++) T.box(0x4d5a58, s * (.5 + k * .5), 4.2, 0, .04, 2.6 - k * .36, .04); } T.box(0x4d5a58, 0, 5.75, 0, 3.9, .08, .08).sign(11, 0, 4.72, 0, 3.4, .86); }
     // hanging lamps with dark shades along the middle
-    for (let s = A0 + STEP * 1.5; s < A1; s += STEP * 2) { const p = lane.at(s), y = K.ground(p.x, p.z); T.at(p.x, y, p.z, p.yaw); T.bulb(0, 3.35, 0, 1.05, .07).ring(0x23282a, 0, 3.38, 0, .24, .04, .2, 8); lamps.push([p.x, p.z, y + 2.9, '', 0, 0, 0, 1, 1.1, .9, 1]); }
-    await pause(); roof(T, a); const mark = T.triangles * 3; await pause(); for (const s of shops) shop(T, s, true); counter(T, true); if (dead) return true;
+    for (let s = A0 + STEP * 1.5; s < A1; s += STEP * 2) { const p = lane.at(s), y = K.ground(p.x, p.z); T.at(p.x, y, p.z, p.yaw); T.bulb(0, 3.35, 0, 1.05, .07).ring(0x23282a, 0, 3.38, 0, .24, .04, .2, 8); lamps.push([p.x, p.z, y + 2.9, '', 0, 0, 0, 1, 2, .9, 1]); }
+    await pause(); roof(T, a); const mark = T.S.triangles * 3; await pause(); for (const s of shops) shop(T, s, true); counter(T, true); if (dead) return true;
     mesh = K.show(T.finish('visit-tongin', mat, mark));
     const wall = (s, w, z0, z1, h) => block([[-w, z0], [w, z0], [w, z1], [-w, z1]].map(([x, z]) => { const p = W(s, x, 0, z); return [p[0], p[2]]; }), s.y + h);
-    unblock = solids([...shops.map(s => wall(s, 1.75, CZ - .33, CZ + .33, 1)), wall(desk, 1.55, CZ - .34, CZ + .34, 1), ...tables.map(t => wall(t, .95, 1.0, 1.64, .75))]);
+    unblock = solids([...shops.map(s => wall(s, 1.75, CZ - .33, CZ + .33, 1)), wall(desk, 1.55, CZ - .34, CZ + .34, 1), ...stands.map(q => wall(q, 1.55, HALF - .97, HALF - .15, .7)), ...tables.map(t => wall(t, .95, 1.0, 1.64, .75))]);
     const who = (id, s, x, z, turn, o) => { const p = W(s, x, 0, z); return { id: 'tongin-' + id, x: p[0], y: s.y, z: p[2], yaw: face(s) + turn, ...o }; };
-    folk.set([...shops.map(s => who('shop' + s.i, s, -.1, HALF - .32, PI, { age: 48 + s.i * 5 % 22, sex: s.i % 4 === 3 ? '남자' : '여자', task: 'serve', duty: 1 })), who('desk', desk, 0, HALF - .32, PI, { age: 57, sex: '여자', task: 'till', duty: 1 }),
+    folk.set([...shops.map(s => who('shop' + s.i, s, -.1, HALF - .32, PI, { age: 48 + s.i * 5 % 22, sex: s.i % 4 === 3 ? '남자' : '여자', task: 'prep', duty: 'cook', col: [0xb3202a, 0x23407a, 0x2f6b3c, 0xa8322a][s.i % 4] })), who('desk', desk, 0, HALF - .32, PI, { age: 57, sex: '여자', task: 'till', duty: 1 }),
       who('e1', tables[1], -.45, 1.92, PI, { age: 27, sex: '여자', seat: .45, eat: 1 }), who('e2', tables[1], .4, 1.92, PI, { age: 29, sex: '남자', seat: .45, eat: 1 }), who('e3', tables[1], 0, .72, 0, { age: 24, sex: '여자', seat: .45, eat: 1 }), who('e4', tables[2], .3, 1.92, PI, { age: 44, sex: '남자', seat: .45, eat: 1 })]);
     for (const s of shops) s.who = folk.list.find(q => q.id === 'tongin-shop' + s.i); desk.who = folk.list.find(q => q.id === 'tongin-desk'); return true;
   }
 
   // ---- what is in the hands
   const TRAY = H.shape(T => { T.box(0x17181a, 0, 0, 0, .31, .008, .215); for (const z of [-.106, .106]) T.box(0x202224, 0, 0, z, .315, .032, .006); for (const x of [-.155, .155]) T.box(0x202224, x, 0, 0, .006, .032, .215); T.box(0x202224, 0, 0, 0, .31, .024, .005); for (const x of [-.05, .05]) T.box(0x202224, x, 0, 0, .005, .024, .21); });
-  const COIN = H.shape(T => T.ring(0xb58a36, 0, 0, 0, .0145, .0145, .0032, 9).disc(0xd9ad50, 0, .0032, 0, .0145, 9).box(0x2a2118, 0, .0033, 0, .006, .0004, .006)), CORD = H.shape(T => T.ring(0xa8322a, 0, -.13, 0, .0015, .0015, .15, 3)), DISH = H.shape(T => T.plate(0, 0, 0, .085, 0xf5f2ea));
-  const PORTION = Object.fromEntries(R.DISHES.map(d => [d.id, H.shape(T => { if (d.id === 'pumpkin' || d.id === 'jeon') T.cake(-.008, .006, .004, .036, PICOF[d.id], 0xcfa040).cake(.012, .018, -.006, .034, PICOF[d.id], 0xcfa040); else if (d.id === 'egg') for (const x of [-.022, .006, .034]) T.add(new THREE.CylinderGeometry(.02, .02, .022, 8), 0xffffff, x - .006, .026, 0, { rz: PI / 2, uv: cellUv(PIC.egg) }); else if (d.id === 'mandu') for (const [x, z] of [[-.02, .012], [.022, .008], [0, -.02]]) T.heap(PIC.mandu, x, .006, z, .024, .026, 6); else T.heap(PICOF[d.id], 0, .006, 0, .043, d.id === 'rice' ? .026 : .032, 8); })]));
+  const COIN = H.shape(T => T.ring(0xb58a36, 0, 0, 0, .0145, .0145, .0034, 8).disc(0xd9ad50, 0, .0034, 0, .0145, 8).disc(0x2a2118, 0, .0037, 0, .0045, 4)), CORD = H.shape(T => T.ring(0xa8322a, 0, -.13, 0, .0015, .0015, .15, 3)), DISH = H.shape(T => T.plate(0, 0, 0, .085, 0xf5f2ea));
+  const PORTION = Object.fromEntries(R.DISHES.map(d => [d.id, H.shape(T => { if (d.id === 'pumpkin' || d.id === 'jeon') T.cake(-.008, .006, .004, .036, PICOF[d.id], 0xcfa040).cake(.012, .018, -.006, .034, PICOF[d.id], 0xcfa040); else if (d.id === 'egg') for (const x of [-.022, .006, .034]) T.add(new THREE.CylinderGeometry(.02, .02, .022, 8), 0xffffff, x - .006, .026, 0, { rz: PI / 2, uv: cellUv(PIC.egg) }); else if (d.id === 'tteok') { T.heap(PIC.tteok, 0, .006, 0, .040, .016, 8); for (let k = 0; k < 11; k++) T.add(new THREE.CylinderGeometry(.0068, .0068, .040, 6), k % 3 ? 0xc8421c : 0xb02e12, sin(k * 2.4) * .024 * (k > 7 ? .4 : 1), .016 + (k > 7 ? .012 : 0) + k % 2 * .003, cos(k * 2.4) * .024 * (k > 7 ? .4 : 1), { ry: k * 1.9, rz: PI / 2 }); } else if (d.id === 'chicken') for (let k = 0; k < 7; k++) T.add(new THREE.SphereGeometry(.0165, 7, 5), k % 2 ? 0xffd2b0 : 0xffffff, k < 6 ? sin(k * 1.047) * .025 : 0, k < 6 ? .017 : .034, k < 6 ? cos(k * 1.047) * .025 : 0, { sx: 1 + k % 3 * .12, sy: .85, ry: k, uv: cellUv(PIC.chicken) });
+    else if (d.id === 'japchae') { T.heap(PIC.japchae, 0, .006, 0, .041, .024, 9); for (let k = 0; k < 16; k++) T.box([0xa98450, 0x8d6a3c, 0x3f6d25, 0xd2691e, 0xb9925a][k % 5], sin(k * 2.4) * .021, .021 + k % 4 * .003, cos(k * 2.4) * .021, .034, .0032, .0034, { ry: k * 1.7, rz: sin(k * 5) * .35 }); }
+    else if (d.id === 'mandu') for (const [x, z] of [[-.02, .012], [.022, .008], [0, -.02]]) T.heap(PIC.mandu, x, .006, z, .024, .026, 6); else T.heap(PICOF[d.id], 0, .006, 0, .043, d.id === 'rice' ? .026 : .032, 8); })]));
   const BIT = Object.fromEntries(R.DISHES.map(d => [d.id, H.shape(T => { if (d.id === 'tteok') T.add(new THREE.CylinderGeometry(.007, .007, .045, 6), 0xc23c18, 0, 0, 0, { rz: PI / 2 }); else T.add(new THREE.SphereGeometry(.013, 6, 4), 0xffffff, 0, 0, 0, { sy: .8, uv: cellUv(PICOF[d.id]) }); })]));
-  const holding = () => { const P = G().st.pos, y = G().st.yaw, high = (G().getPerson?.()?.getObjectByName('seoul-quaternius-avatar')?.userData.look?.height || 1.68) * .60; return [P.x + sin(y) * .37, P.y + high, P.z + cos(y) * .37, y]; };
-  const onTable = t => W(t, 0, .742, 1.09);          // the player sits on the lane side and looks away from the lane
+  const holding = () => { const P = G().st.pos, y = G().st.yaw, high = (G().getPerson?.()?.getObjectByName('seoul-quaternius-avatar')?.userData.look?.height || 1.68) * .685; return [P.x + sin(y) * .31, P.y + high, P.z + cos(y) * .31, y]; };
+  const onTable = t => W(t, 0, .742, 1.19);          // the player sits on the lane side and looks away from the lane
   function drawBox(b, p, yaw) {
     const c = cos(yaw), n = sin(yaw), put = (q, x, y, z, k = 1) => H.put(q, p[0] + c * x + n * z, p[1] + y, p[2] - n * x + c * z, yaw, 0, 0, k); put(TRAY, 0, 0, 0);
     b.food.forEach((f, i) => { if (!f.left || fly?.i === i) return; const [x, z] = SLOT(i); put(PORTION[f.id], x, .008, z, f.left > 1 ? 1 : .72); });

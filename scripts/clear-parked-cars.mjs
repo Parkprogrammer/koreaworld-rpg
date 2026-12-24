@@ -1,10 +1,10 @@
-// Takes out the baked kerbside cars (public/data/parking/p_X_Z.bin, 6 bytes a car) that touch a building or stand on the
-//   carriageway of an arterial (class 0 to 2, where traffic drives), and leaves every other car as it
-//   is. Run it after new footprints are added (scripts/add-seoul-gap-buildings.mjs); a full bake-alley-parking.mjs would move all the cars.
-//   Tiles outside the Seoul chunks are not touched. --check only counts.
+// Takes out the baked kerbside cars (public/data/parking/p_X_Z.bin, 6 bytes a car) that touch a building or stand on the carriageway
+//   of an arterial (class 0 to 2, where traffic drives), and leaves every other car as it is. Run it after new footprints are added
+//   (scripts/add-seoul-gap-buildings.mjs); a full bake-alley-parking.mjs would move all the cars.
+//   Tiles outside the Seoul chunks are not touched. --check only counts. Names of tiles (p_5_-3) limit it to those.
 import fs from 'node:fs';
 import { decodeChunk } from '../src/chunk-decode.js';
-const DIR = 'public/data/parking/', check = process.argv.includes('--check'), cache = new Map();
+const DIR = 'public/data/parking/', check = process.argv.includes('--check'), only = process.argv.slice(2).filter(a => a.startsWith('p_')), cache = new Map();
 const load = (tx, tz) => {
   const k = tx + ',' + tz;
   if (!cache.has(k)) {
@@ -28,7 +28,7 @@ const onRoad = (x, z, { w, pts: P }) => {
 let all = 0, out = 0, files = 0;
 for (const f of fs.readdirSync(DIR)) {
   const [, X, Z] = f.match(/^p_(-?\d+)_(-?\d+)\.bin$/)?.map(Number) || [];
-  if (X === undefined) continue;
+  if (X === undefined || only.length && !only.includes(f.slice(0, -4))) continue;
   const b = fs.readFileSync(DIR + f), n = b.readUInt32LE(4), keep = [];
   for (let i = 0; i < n; i++) {
     const o = 8 + i * 6, x = X * 2000 + b.readUInt16LE(o) * .05, z = Z * 2000 + b.readUInt16LE(o + 2) * .05, yaw = b[o + 4] * Math.PI / 128;

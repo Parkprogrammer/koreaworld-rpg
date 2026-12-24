@@ -3,7 +3,7 @@
 const { min, max, hypot, exp, round, floor } = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v));
 
 // ---- the brush. Lengths are shares of the sheet's height, time in seconds.
-export const THICK = .092, THIN = .011, FAST = 1.5, REACH = 3.4;          // widest and thinnest line, the speed that gives the thinnest, how far one dip of ink carries
+export const THICK = .092, THIN = .011, FAST = 1.5, REACH = 2.1;          // widest and thinnest line, the speed that gives the thinnest, how far one dip of ink carries
 export function createBrush() {
   let ink = 1, w = 0, x = 0, y = 0, t = 0, down = false, held = 0;
   return {
@@ -15,7 +15,7 @@ export function createBrush() {
     move(px, py, pt, p = null) {
       if (!down) return null; const dt = max(.001, pt - t), d = hypot(px - x, py - y), v = d / dt; held = d < .002 ? held + dt : 0;
       const slow = 1 - clamp(v / FAST) ** .6, want = p == null ? THIN + (THICK - THIN) * slow : THIN + (THICK - THIN) * clamp(p * 1.15);
-      w += (want - w) * (1 - exp(-dt * (want > w ? 9 : 16))); if (held > .25) w = min(THICK * 1.22, w + dt * .012 * ink);
+      w += (want - w) * (1 - exp(-dt * (want > w ? 6 : 16))); if (held > .25) w = min(THICK * 1.22, w + dt * .012 * ink);
       ink = max(0, ink - d / REACH * (.35 + .9 * w / THICK) - (held > 0 ? dt * .02 : 0)); x = px; y = py; t = pt;
       return { x, y, w: w * (.55 + .45 * clamp(ink * 5)), wet: ink };
     },
@@ -44,7 +44,7 @@ export function remark(strokes) {
 
 // ---- the name seal: a square of GRID x GRID cells. want: cells of the letters as they print, cut: what the knife took away.
 // The knife works on the stone, which shows everything the wrong way round.
-export const GRID = 48;
+export const GRID = 72;
 export const face = () => new Uint8Array(GRID * GRID);
 export const mirror = i => floor(i / GRID) * GRID + GRID - 1 - i % GRID;
 /** The knife at x, y (0..1 on the stone) with radius r. Gives the number of fresh cells */

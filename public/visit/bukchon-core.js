@@ -4,7 +4,7 @@
 //   to 10:00. In force since 1 November 2024, fines since 1 March 2025 (news.seoul.go.kr/culture/archives/526017).
 //   Views: the names and what each shows follow the city's walking leaflet (hanok.seoul.go.kr, TOUR_1705032369675.pdf). It calls the
 //   fifth the way down and the sixth the way up; other pages of the city swap the two. The leaflet gives no coordinates, so the spots
-//   and headings are estimates on the lanes of the map.
+//   and headings are estimates on the lanes of the map. Views 5 and 7 stand where N Seoul Tower (bearing 173) clears the roofs.
 export const OPEN = [10, 17];
 export const visitors = h => h >= OPEN[0] && h < OPEN[1];
 
@@ -14,9 +14,9 @@ export const VIEWS = [
   { n: 2, x: 966, z: -1713, h: 345, name: '원서동 공방길', see: '궁궐 담을 따라 공방이 이어지는 길이에요' },
   { n: 3, x: 711, z: -1806, h: 262, name: '가회동 11번지', see: '건너편 언덕에 가회동 31번지의 지붕이 모여 있어요' },
   { n: 4, x: 467.5, z: -1964, h: 176, red: 1, name: '가회동 31번지 언덕', see: '기와지붕이 물결처럼 겹쳐 보여요' },
-  { n: 5, x: 477.8, z: -1857, h: 166, red: 1, name: '가회동 골목길 내림', see: '처마 사이로 시내와 남산이 내려다보여요' },
+  { n: 5, x: 482.05, z: -1848.6, h: 169, red: 1, name: '가회동 골목길 내림', see: '처마 사이로 시내와 남산이 내려다보여요' },
   { n: 6, x: 500.6, z: -1784, h: 343, red: 1, name: '가회동 골목길 오름', see: '골목을 따라 처마가 하늘로 이어져요' },
-  { n: 7, x: 511, z: -1861, h: 163, red: 1, name: '가회동 31번지', see: '사는 분들의 하루가 흐르는 조용한 골목이에요' },
+  { n: 7, x: 510.4, z: -1868.2, h: 169, red: 1, name: '가회동 31번지', see: '사는 분들의 하루가 흐르는 조용한 골목이에요' },
   { n: 8, x: 370, z: -1807, h: 275, name: '삼청동 돌계단길', see: '삼청동과 인왕산 쪽이 한눈에 들어와요' }
 ];
 const wrap = a => ((a + 540) % 360) - 180;
@@ -46,7 +46,7 @@ export function createQuiet() {
 
 // ---- the knot (매듭): a loop to the left, a loop to the right through it, then both cords drawn tight in turn, little by little.
 // Too fast, or the same cord again and again, and it twists: it has to be loosened a little and evened out.
-export const KNOT = { price: 10000, open: [10, 17], pull: .125, soon: .55 };          // price: estimate. The craft centre closes at 17:00 from November to February (mediahub.seoul.go.kr/archives/2020133)
+export const KNOT = { price: 10000, open: [10, 17], pull: .17, soon: .55 };          // price: estimate. The craft centre closes at 17:00 from November to February (mediahub.seoul.go.kr/archives/2020133)
 export const CORDS = [['쪽빛', 0x274b86], ['다홍', 0xb8302c], ['치자', 0xd69a22], ['옥빛', 0x4f9a86], ['자주', 0x7a2a52]];          // dye colours, estimate
 export function createKnot() {
   const K = { step: 0, L: 0, R: 0, worst: 0, last: -9, done: false };
@@ -113,7 +113,7 @@ export function* dressing(rows, polys, { from = 0, no = 1, max = 7 } = {}) {    
     // pots and planters in groups against the plain walls, with bare wall between them
     for (let i = 3, gap = 0; i < rows.length - 3; i++) {
       if (gap-- > 0 || !free(i) || !flat(i)) continue; const u = rnd(i + from, sd + 5);
-      put(i, u < .3 ? 'planter' : u < .62 ? 'pots' : u < .8 ? 'jars' : 'kale', .2, i + sd * 97 + Math.round(from)); gap = 5 + Math.floor(rnd(i, sd + 9) * 9);
+      put(i, u < .3 ? 'planter' : u < .62 ? 'pots' : u < .8 ? 'jars' : 'kale', .2, i + sd * 97 + Math.round(from)); gap = 4 + Math.floor(rnd(i, sd + 9) * 7);
     }
   }
   return { walls, items };

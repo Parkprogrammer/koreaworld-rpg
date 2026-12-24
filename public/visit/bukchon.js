@@ -1,9 +1,10 @@
-// Bukchon Hanok Village: the lanes of Gahoe-dong 31 paved in stone from wall to wall, what stands along the walls, and what a guest does here.
-//   Seen in general pictures of the place, never stored: stone blocks in rows across the lane, a gutter of longer slabs, iron covers and
-//   gratings, blue number plates, pots and ornamental cabbage at the walls in winter, boards that ask for quiet and give the hours.
+// Bukchon Hanok Village: the lanes of Gahoe-dong 31 dressed from wall to wall, what stands along the walls, and what a guest does here.
+//   Seen in photographs of Bukchon-ro 11-gil (Wikimedia Commons, looked at, never stored): the middle of the lane is dark asphalt between two
+//   bands of pale granite slabs, a kerb stone and a stone strip run on to the walls, and a band of granite blocks crosses the lane now and
+//   then. Iron covers and gratings, number plates, pots at the walls, boards that ask for quiet and give the hours.
 //   Facts: visiting hours 10:00 to 17:00 on Bukchon-ro 11-gil (news.seoul.go.kr/culture/archives/526017), boards about the hours all
 //   along the lanes, wardens in yellow vests who put a finger to their lips (m.seoul.co.kr 2024-12-04).
-//   Estimates: size and colour of the stones, every board, pot, plate number and lamp, the words on the boards, the spot of the foot marks
+//   Estimates: size and colour of the stones, how far apart the bands are, the gentle slope (the terrain data is flatter than the real hill), every board, pot, plate number and lamp, the words on the boards, the spot of the foot marks
 //   and of the workshop, the pull and price of the knot lesson. People live here: nobody is named, no door leads inside.
 //   Drawing: one mesh (paving, things at the walls, foot marks), no shadow pass, hidden beyond SHOW metres of the nearest part.
 import { lin, newPart, shaper, smooth, solid, vert } from '../props-ext/red-road.js';
@@ -57,27 +58,29 @@ const HEAD_F = `varying vec4 vG;varying vec2 vS;varying vec3 vSW;uniform sampler
 float sH(vec2 p){p=mod(p,997.);vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float sN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sH(i),sH(i+vec2(1.,0.)),f.x),mix(sH(i+vec2(0.,1.)),sH(i+1.),f.x),f.y);}
 vec3 stone(out float iron){
-  float s=vS.x,d=vS.y,fw=max(length(fwidth(vS)),.0004),near=1.-smoothstep(.02,.09,fw),aa=clamp(fw*.7,.002,.1);
-  float edge=min(d+vG.y,vG.z-d),big=sN(vS*.13),mid=sN(vS*vec2(.9,1.1)+7.),fine=sN(vS*5.),grit=sN(vS*70.);
-  // rows of blocks across the lane, 140 mm deep, 200 to 300 mm long, never in line
-  float r=s/.14,row=floor(r),jx=fract(r),len=mix(.20,.30,sH(vec2(row,5.))),b=d/len+sH(vec2(row,2.))*7.,jy=fract(b);
-  vec2 id=vec2(row,floor(b)+400.);float gap=min(min(jx,1.-jx)*.14,min(jy,1.-jy)*len);
-  // along the walls a gutter of long slabs
-  float gut=smoothstep(.10-aa,.10+aa,edge)*(1.-smoothstep(.40-aa,.40+aa,edge));
-  if(gut>.5){float g=s/.8;id=vec2(floor(g)+900.,step(0.,d)+2.);gap=min(min(fract(g),1.-fract(g))*.8,min(edge-.10,.40-edge));}
-  float tone=sH(id),warm=sH(id+31.);
-  vec3 c=mix(vec3(.205,.205,.203),vec3(.300,.296,.284),mix(.5,tone,mix(.35,1.,near)));
-  c=mix(c,vec3(.300,.262,.215),step(.86,warm)*.6*mix(.4,1.,near));c=mix(c,vec3(.135,.138,.145),step(warm,.09)*.6*mix(.4,1.,near));
-  c*=.86+.18*big+.12*mid;c*=1.+.22*(grit-.5)*near+.1*(fine-.5);
-  c*=1.-gut*.10;
-  float joint=(1.-smoothstep(.004,.009+fw*.7,gap));c=mix(c,vec3(.085,.082,.076),joint*mix(.25,.72,near));
-  c*=1.+.12*smoothstep(.030,.012,gap)*(1.-joint)*near*(jx<.5?1.:-1.); // the rounded shoulder of a block
-  // iron: a grating in the gutter every 17 m, a drain across every 33 m, a round cover now and then
+  // vG: y, z metres from the middle to the road's edge, left and right. w: 0 middle, 1 that edge, 1.3 foot of the kerb, 2 the wall
+  float s=vS.x,d=vS.y,t=vG.w,fw=max(length(fwidth(vS)),.0004),near=1.-smoothstep(.02,.09,fw),aa=clamp(fw*.7,.002,.1);
+  float in_=(d<0.?vG.y:vG.z)-abs(d),big=sN(vS*.13),mid=sN(vS*vec2(.9,1.1)+7.),fine=sN(vS*5.),grit=sN(vS*70.);
+  float bandS=mod(s+3.,17.),cross=step(bandS,1.76),slab=step(in_,.70),out_=step(1.,t),kerb=out_*step(t,1.3);
+  vec2 id;float gap,shoulder=.5;vec3 c;
+  // dark asphalt in the middle: chips, old damp, a seam along the slabs
+  vec3 tar=vec3(.074,.075,.079)*(.80+.30*big+.16*mid);tar*=1.+(.55*(grit-.5)+.35*(sH(floor(vS*140.))-.5))*near+.14*(fine-.5);
+  tar*=1.-.35*(1.-smoothstep(.70,.76+aa,in_));
+  if(kerb>.5){float g=s/.95;id=vec2(floor(g)+900.,step(0.,d)+2.);gap=min(min(fract(g),1.-fract(g))*.95,(t-1.)*1.07);gap=min(gap,(1.3-t)*1.07);}
+  else if(out_>.5){float r=s/.30,row=floor(r),jx=fract(r),len=.42,b=d/len+.5*mod(row,2.),jy=fract(b);id=vec2(row,floor(b)+400.);gap=min(min(jx,1.-jx)*.30,min(jy,1.-jy)*len);}
+  else if(slab>.5){float g=s/.31;id=vec2(floor(g)+300.,step(0.,d)+7.);gap=min(min(fract(g),1.-fract(g))*.31,.70-in_);}
+  else{float r=bandS/.22,row=floor(r),jx=fract(r),len=.36,b=d/len+.5*mod(row,2.),jy=fract(b);id=vec2(row+floor((s+3.)/17.)*13.,floor(b)+600.);gap=min(min(jx,1.-jx)*.22,min(jy,1.-jy)*len);}
+  float tone=sH(id),warm=sH(id+31.),k=mix(.4,1.,near);
+  c=mix(vec3(.265,.264,.258),vec3(.365,.360,.345),mix(.5,tone,k));c=mix(c,vec3(.350,.312,.262),step(.86,warm)*.5*k);c=mix(c,vec3(.200,.202,.206),step(warm,.10)*.6*k);
+  c*=(.84+.18*big+.14*mid)*(1.-.20*kerb-.10*out_);c*=1.+.24*(grit-.5)*near+.12*(fine-.5);
+  float joint=1.-smoothstep(.004,.009+fw*.7,gap);c=mix(c,vec3(.085,.082,.076),joint*mix(.18,.70,near));
+  if(out_+slab+cross<.5)c=tar;
+  // iron: a grating in the slabs every 17 m, a drain beside the cross band every 34 m, a round cover now and then
   iron=0.;float q=mod(s+4.,17.)-8.5,side=step(0.,d);
-  if(edge>.09&&edge<.41&&abs(q)<.3&&side==mod(floor((s+4.)/17.),2.)){iron=1.;c=vec3(.10,.103,.108)*(.35+.9*smoothstep(.25,.45,abs(fract(s*22.)-.5)));}
-  float t=mod(s+11.,33.)-16.5;if(abs(t)<.13){iron=1.;float e=smoothstep(.13,.115,abs(t));c=mix(vec3(.24),vec3(.115,.118,.12)*mix(.65,.3+1.1*smoothstep(.2,.4,abs(fract(d*28.)-.5)),near),e);}
-  vec2 m=vec2(mod(s,23.)-11.5,d-(mod(floor(s/23.),2.)*1.5-.75));float mr=length(m);if(mr<.36&&vG.y+vG.z>3.){iron=1.;c=vec3(.105,.100,.095)*(.75+.5*step(.5,fract(mr*13.))*near+.3*step(.5,fract(atan(m.y,m.x)*1.9))*near);if(mr>.32)c=vec3(.20);}
-  c*=1.-.42*(1.-smoothstep(0.,.55,edge+.35*(fine-.5)))*(.6+.4*mid);          // damp and moss at the foot of the wall
+  if(in_>.06&&in_<.46&&abs(q)<.32&&side==mod(floor((s+4.)/17.),2.)){iron=1.;c=vec3(.10,.103,.108)*(.35+.9*smoothstep(.25,.45,abs(fract(s*22.)-.5)));}
+  float u=mod(s+1.,34.)-.15;if(abs(u)<.14&&out_<.5){iron=1.;float e=smoothstep(.14,.125,abs(u));c=mix(vec3(.24),vec3(.115,.118,.12)*mix(.65,.3+1.1*smoothstep(.2,.4,abs(fract(d*28.)-.5)),near),e);}
+  vec2 m=vec2(mod(s,23.)-11.5,d-(mod(floor(s/23.),2.)*1.1-.55));float mr=length(m);if(mr<.36&&in_>.75&&cross<.5){iron=1.;c=vec3(.105,.100,.095)*(.75+.5*step(.5,fract(mr*13.))*near+.3*step(.5,fract(atan(m.y,m.x)*1.9))*near);if(mr>.32)c=vec3(.20);}
+  c*=1.-.45*smoothstep(1.45,2.,t+.25*(fine-.5))*(.6+.4*mid);          // damp and moss at the foot of the wall
   return c*.93;
 }
 `;
@@ -87,17 +90,19 @@ function* assemble(K, polys, top, blocked) {
   const o = newPart(), solids = [], gates = [], plates = [], lanes = []; let from = 0;
   for (const lane of R.LANES) {
     const L = rows(lane.pts, STEP), { walls, items } = yield* R.dressing(L, polys, { from, no: lane.no }); yield;
-    // ---- paving, as in sharosu-gil.js: edge, both sides of the kerb, middle, both sides of the kerb, edge
-    const E = walls.map((w, k) => smooth(w.map((d, i) => { let e = max(0, min(LIM, d + .03)); if (blocked(L[i][0], L[i][1])) return 0; const [x, z, ux, uz] = L[i], sd = k ? 1 : -1, Y = []; for (let q = 1.8; q < e + .12; q += .15) { Y.push(top(x - uz * q * sd, z + ux * q * sd)); if (max(...Y.slice(-4)) - Y.at(-1) > .09) return q - .2; } return e; }), 1)); yield;
+    // ---- paving: wall, foot of the kerb, edge of the drawn road, middle, and the same again. The road lies about 10 cm above the ground
+    //      beside it: one kerb stone goes down (or up) that step, so the paving follows what the feet stand on
+    const E = walls.map(w => smooth(w.map((d, i) => { return blocked(L[i][0], L[i][1]) ? 0 : max(0, min(LIM, d + .03)); }), 1)); yield;
     const n = L.length, w = COLS + 1, P = new Float32Array(n * w * 2), id = new Int32Array(n * w), kerb = [1.9, 1.9];
     for (let i = 0; i < n; i++) {
       const [x, z, ux, uz, s] = L[i], e = [E[0][i], E[1][i]], ds = [-e[0], 0, 0, 0, 0, 0, e[1]];
       for (const q of [0, 1]) {
         const sd = q ? 1 : -1, y = d => top(x - uz * d * sd, z + ux * d * sd); let y0 = y(.9);
-        for (let d = 1.05; d < e[q]; d += .15) { const y1 = y(d); if (y1 - y0 > .05) { kerb[q] = d - .07; break; } y0 = y1; }
-        const k = min(kerb[q], max(0, e[q] - .2)); ds[q ? 4 : 2] = sd * max(0, k - .15); ds[q ? 5 : 1] = sd * max(0, k + .09);
+        for (let d = 1.05; d < e[q]; d += .15) { const y1 = y(d); if (abs(y1 - y0) > .05) { let a = d - .15, b = d; for (let j = 0; j < 4; j++) { const m = (a + b) / 2; if (abs(y(m) - y0) > .05) b = m; else a = m; } kerb[q] = y1 > y0 ? a - .3 : a; break; } y0 = y1; }
+        const k = min(kerb[q], max(0, e[q] - .2)); ds[q ? 4 : 2] = sd * k; ds[q ? 5 : 1] = sd * min(e[q], k + .32);
       }
-      ds.forEach((d, k) => { const j = i * w + k, px = x - uz * d, pz = z + ux * d; P[j * 2] = px; P[j * 2 + 1] = pz; id[j] = vert(o, px, top(px, pz) + LIFT, pz, 0, 1, 0, WHITE, s + from, d, [0, e[0], e[1], 1], NOL); });
+      const kl = -ds[2], kr = ds[4];
+      ds.forEach((d, k) => { const j = i * w + k, px = x - uz * d, pz = z + ux * d; P[j * 2] = px; P[j * 2 + 1] = pz; id[j] = vert(o, px, top(px, pz) + LIFT, pz, 0, 1, 0, WHITE, s + from, d, [0, kl, kr, [2, 1.3, 1, 0, 1, 1.3, 2][k]], NOL); });
       if (!(i % 3)) yield;
     }
     const up = new Float32Array(n * w);
@@ -164,7 +169,7 @@ export function create(K) {
 
   // ---- building, a few milliseconds at a time
   function solids() {          // outlines of houses and gates near the lanes, landmarks and ordinary buildings
-    const c = K.G().streamer.collider, out = [], add = b => { if (b.x1 > 380 && b.x0 < 560 && b.z1 > -1910 && b.z0 < -1740 && b.pts?.length >= 6 && !b.visit) out.push({ pts: b.pts, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, h: b.top - K.G().heightAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) }); };
+    const c = K.G().streamer.collider, out = [], add = b => { if (!(b.x1 > 380 && b.x0 < 560 && b.z1 > -1910 && b.z0 < -1740 && b.pts?.length >= 6) || b.visit) return; const h = b.top - K.G().heightAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2); if (h > 1.75) out.push({ pts: b.pts, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, h }); };          // walls are 1.9 m, a parked car is no wall
     for (const b of c.extra) add(b); for (const t of ['0,-4', '1,-4']) for (const b of c.byChunk?.get(t) || []) add(b); return out;
   }
   function start() {
@@ -173,7 +178,7 @@ export function create(K) {
     for (const v of R.VIEWS) coll.warmAt?.(v.x, v.z, 1);
     const polys = solids(); if (polys.filter(R.isGate).length < 6 && tries++ < 20) return false;          // the houses have not arrived yet
     const top = (x, z) => { const h = g.heightAt(x, z), t = coll.roadAt(x, z, h + .6); return max(h, t > h - .2 ? t : h); };
-    job = assemble(K, polys, top, (x, z) => polys.some(p => p.h > 1.2 && x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1 && R.inside(x, z, p.pts))); pump(); return true;
+    job = assemble(K, polys, top, (x, z) => polys.some(p => p.h > 3.4 && (p.x1 - p.x0) * (p.z1 - p.z0) > 30 && x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1 && R.inside(x, z, p.pts))); pump(); return true;
   }
   function pump() {
     if (dead || !job) return; const t = performance.now(); let r; try { do r = job.next(); while (!r.done && performance.now() - t < 4); } catch (e) { job = null; console.warn('[bukchon]', e); return; }
@@ -193,10 +198,10 @@ if(sK<.5)diffuseColor.rgb=stone(sI);
 else if(sK>1.5&&sK<2.5){vec4 p=texture2D(uAtlas,vS);if(p.a<.5)discard;diffuseColor.rgb=p.rgb;}
 else if(sK>3.5)diffuseColor.rgb*=.45+1.1*sN(vSW.xz*38.+vSW.y*41.);
 else diffuseColor.rgb*=.86+.24*sN(vSW.xz*9.+vSW.y*11.);`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-if(sK<.5){float side=exp(-(vS.y+vG.y)*.6)+exp(-(vG.z-vS.y)*.6);totalEmissiveRadiance+=uFill*min(diffuseColor.rgb/.17,vec3(1.3))+uGlow*diffuseColor.rgb*(vec3(.13,.10,.07)+vec3(.45,.32,.18)*side*smoothstep(.45,.8,sN(vS*vec2(.12,.1)+3.)));}
+if(sK<.5){float side=exp(-(vS.y+vG.y)*.6)+exp(-(vG.z-vS.y)*.6);totalEmissiveRadiance+=uFill*min(diffuseColor.rgb/.17,vec3(1.3))+uGlow*diffuseColor.rgb*(vec3(.13,.10,.07)+vec3(.75,.52,.29)*side*smoothstep(.45,.8,sN(vS*vec2(.12,.1)+3.)));}
 else if(sK>2.5&&sK<3.5)totalEmissiveRadiance+=vec3(1.,.72,.38)*uGlow*1.5;
 else totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(sK>1.5&&sK<2.5?.22:.06);`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(sI>.5)roughnessFactor=.55;else if(sK<.5)roughnessFactor=.80+.14*sN(vS*3.);');
-    }; m.customProgramCacheKey = () => 'bukchon-1';
+    }; m.customProgramCacheKey = () => 'bukchon-2';
     mesh = new THREE.Mesh(geo, m); mesh.position.set(...c); mesh.name = 'bukchon-lanes'; mesh.receiveShadow = true; mesh.visible = false; K.show(mesh); K.scene.userData.bukchon = { tris: o.I.length / 3, verts: nv, gates: B.gates.length, solids: B.solids.length };
     B.solids.forEach(s => { s.visit = 1; }); K.G().streamer.collider.addExtra(listed = B.solids); B.o = null; shut();
   }
@@ -233,8 +238,14 @@ else totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(sK>1.5&&sK<2.5?.22:.06);`).r
   const quiet = R.createQuiet(), WARDEN = { x: 498.4, z: -1779.6 }; let warden = null, calling = 0, home = null, shouted = false, talkT = 0;
   const onShout = e => { if (e.target?.closest?.('[data-echo="shout"]')) shouted = true; }; D.addEventListener('click', onShout, true);
   function nearestGate(p, r = 99) { let b = null, bd = r; for (const g of B?.gates || []) { const d = hypot(g.x - p.x, g.z - p.z); if (d < bd) { bd = d; b = g; } } return b && { g: b, d: bd }; }
-  /** the open gate: warm light in the doorway and the two leaves turned in */
-  function door(g) { const s = K.shapes(); s.at(g.x + sin(g.yaw) * .03, g.y, g.z + cos(g.yaw) * .03, g.yaw).box(0xd8a765, 0, .1, 0, 1.3, 1.95, .02).box(0x4a2f1b, -.6, .1, .03, .12, 1.95, .05).box(0x4a2f1b, .6, .1, .03, .12, 1.95, .05).box(0x3b2616, 0, 2.05, .03, 1.34, .08, .06); return K.show(s.mesh('bukchon-open-gate', { shadow: false, emissive: new THREE.Color(0x6b4a22), emissiveIntensity: R.visitors(K.hour()) ? .15 : .9 })); }
+  /** the open gate: a lit yard behind the doorway, a papered lattice door at its far side, the two leaves turned in */
+  function door(g) {
+    const s = K.shapes().at(g.x + sin(g.yaw) * .03, g.y, g.z + cos(g.yaw) * .03, g.yaw).box(0x8a6238, 0, .1, 0, 1.3, 1.95, .02).box(0x5f5a52, 0, .1, .012, 1.3, .34, .004).box(0xf0d9a4, 0, .72, .012, .74, 1.02, .004).box(0x6b4526, 0, .44, .012, .74, .28, .004);
+    for (const x of [-.37, -.185, 0, .185, .37]) s.box(0x4a2f1b, x, .44, .018, x % .37 ? .014 : .03, 1.3, .006); for (let i = 0; i < 6; i++) s.box(0x4a2f1b, 0, .72 + i * .2, .018, .74, .014, .006);
+    for (const q of [-1, 1]) s.box(0x3b2616, q * .59, .1, .04, .14, 1.95, .06); s.box(0x3b2616, 0, 2.05, .04, 1.34, .08, .07);
+    const m = s.mesh('bukchon-open-gate', { shadow: false }), k = { value: R.visitors(K.hour()) ? .05 : .62 };          // every colour shines by itself, as lit from inside
+    m.material.onBeforeCompile = q => { q.uniforms.uK = k; q.fragmentShader = 'uniform float uK;\n' + q.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.52)*uK;'); }; m.material.customProgramCacheKey = () => 'bukchon-gate'; return K.show(m);
+  }
   const LINES = ['죄송하지만 조금만 조용히 부탁드려요. 저희가 사는 집이라서요.', '아이가 막 잠들었어요. 살살 걸어 주시면 고맙겠습니다.', '밤에는 골목 소리가 방까지 다 들려요. 조금만 부탁드릴게요.'];
   async function neighbour(g) {
     if (home) return; const me = home = { g, t: 0, s: {} }, night = !R.visitors(K.hour()), n = (K.kept.asked = (K.kept.asked || 0) + 1); K.save(); me.door = door(g); cue('door_open', .4, g.x, g.z);
@@ -257,16 +268,30 @@ else totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(sK>1.5&&sK<2.5?.22:.06);`).r
   }
   async function learn() {
     const s = shop; if (!s?.A || s.knot || s.busy) return; s.busy = 1; const ok = await K.pay(R.KNOT.price); s.busy = 0; if (dead || shop !== s) return; if (!ok) { K.say('돈이 모자라요. 재료비는 {w}원이에요', { w: R.KNOT.price.toLocaleString() }); return; }
-    cue('card_pay', .35); s.col = R.CORDS[Math.floor(K.kst().getTime() / 864e5) % R.CORDS.length]; s.knot = R.createKnot(); draw(); const cj = K.G().cj; if (cj?.setFp && !cj.fp) { cj.setFp(true, true); s.fp = 1; }
-    const [bx, bz] = SHOP.bench; K.G().st.camYaw = PI / 2; K.G().st.camPitch = .75; void bx; void bz; speak(s.A, K.L('{c} 끈이에요. 왼쪽 끈으로 먼저 고리를 지으세요.', { c: K.L(s.col[0]) }), 9);
+    cue('card_pay', .35); s.col = R.CORDS[Math.floor(K.kst().getTime() / 864e5) % R.CORDS.length]; s.knot = R.createKnot(); draw(); watch(s); K.say('시선을 왼쪽이나 오른쪽으로 돌려 당길 끈을 고르세요');
+    speak(s.A, K.L('{c} 끈이에요. 왼쪽 끈으로 먼저 고리를 지으세요.', { c: K.L(s.col[0]) }), 9);
   }
+  /** a round cord along the points, six sides, one frame carried along so that it does not twist */
+  function tube(Q, r, n = 6) {
+    const P = [], N = [], I = []; let u = [0, 1, 0];
+    Q.forEach((q, i) => {
+      const a = Q[max(0, i - 1)], b = Q[min(Q.length - 1, i + 1)], t = b.map((v, k) => v - a[k]), l = hypot(...t) || 1; t.forEach((v, k) => { t[k] = v / l; });
+      const f = u[0] * t[0] + u[1] * t[1] + u[2] * t[2], w = u.map((v, k) => v - f * t[k]), m = hypot(...w); u = m > 1e-4 ? w.map(v => v / m) : u; const s = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]];
+      for (let j = 0; j < n; j++) { const c = cos(j / n * 2 * PI), e = sin(j / n * 2 * PI), d = [0, 1, 2].map(k => u[k] * c + s[k] * e); N.push(...d); P.push(...d.map((v, k) => q[k] + v * r)); if (i) { const o = (i - 1) * n, k = (j + 1) % n; I.push(o + j, o + n + j, o + n + k, o + j, o + n + k, o + k); } }
+    });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); geo.setIndex(new THREE.BufferAttribute(new Uint16Array(I), 1)); geo.computeBoundingSphere(); return geo;
+  }
+  /** the camera close at the learner's left shoulder: both hands and the cord are in view. unwatch gives the old view back */
+  const VIEW = { yaw: .05, pitch: .82, dist: 1.35 };
+  function watch(s) { const st = K.G().st, cj = K.G().cj; s.view = [st.camYaw, st.camPitch, st.camDist, cj?.fp]; if (cj?.fp) cj.setFp?.(false, true); st.camYaw = VIEW.yaw; st.camPitch = VIEW.pitch; st.camDist = VIEW.dist; st.lastMouse = performance.now(); }
+  function unwatch(s) { const v = s?.view, st = K.G()?.st; if (!v || !st) return; s.view = null; st.camYaw = v[0]; st.camPitch = v[1]; st.camDist = max(2.5, v[2]); if (v[3]) K.G().cj?.setFp?.(true, true); }
   function draw() {
-    const s = shop, [bx, bz] = SHOP.bench, U = .115; if (s.mesh) { s.mesh.geometry.dispose(); } const pts = R.cordLine(s.knot).map(p => new THREE.Vector3(p[0] * U, p[1] * U + .012, (p[2] - .35) * U)), geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, .0075, 6);
+    const s = shop, [bx, bz] = SHOP.bench, U = .16; if (s.mesh) { s.mesh.geometry.dispose(); } const geo = tube(R.cordLine(s.knot).map(p => [p[0] * U, p[1] * U + .014, (p[2] - .35) * U]), .0105);
     if (!s.mesh) { s.mesh = K.show(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: s.col[1], roughness: .55 }))); s.mesh.name = 'bukchon-knot'; s.mesh.position.set(bx, SHOP.top, bz); s.mesh.rotation.y = SHOP.yaw; s.mesh.castShadow = true; } else s.mesh.geometry = geo;
   }
   const TIP = { loop: ['잘했어요. 이제 오른쪽 끈을 그 고리 사이로 넣으세요.', '두 고리가 걸렸어요. 양쪽 끈을 번갈아 조금씩 당기세요.'], wrong: '순서가 바뀌면 풀려요. 다른 쪽 끈이에요.', fast: '천천히요. 한 번에 세게 당기면 틀어져요.', skew: '한쪽만 당겼어요. 반대쪽 끈도 따라오게 해 주세요.' };
   async function pull(side) {
-    const s = shop; if (!s?.knot || s.busy || s.knot.done) return; s.busy = 1; const [bx, bz] = SHOP.bench, off = side === 'L' ? .06 : -.06, ends = { x: bx + .13, y: SHOP.top + .02, z: bz + off };
+    const s = shop; if (!s?.knot || s.busy || s.knot.done) return; s.busy = 1; const [bx, bz] = SHOP.bench, off = side === 'L' ? .066 : -.066, ends = { x: bx + .18, y: SHOP.top + .02, z: bz + off };
     let r = null; const touch = () => { r = s.knot.hand(side, performance.now() / 1e3); draw(); cue(r === 'wrong' || r === 'skew' ? 'switch' : 'note', .14); };
     const went = await K.G().hands?.do('use_at', ends, { stand: { x: P().x, z: P().z }, side, hand: 'pinch', via: 'index', palm: [-.3, -.9, .1], reach: .16, hold: .12, back: .12, touch }); if (dead || shop !== s) return; if (!went && !r) touch(); s.busy = 0; s.t = 0;
     const say = r === 'loop' ? TIP.loop[s.knot.step - 1] : TIP[r]; if (say) speak(s.A, K.L(say), 5); if (r === 'done') finish(s);
@@ -275,7 +300,7 @@ else totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(sK>1.5&&sK<2.5?.22:.06);`).r
     const n = s.knot.stars(), first = !K.kept.knot; K.kept.knot = max(K.kept.knot || 0, n); K.kept.knots = (K.kept.knots || 0) + 1; K.save(); K.reward([0, 25, 40, 60][n]); s.A.d?.acts?.start?.(n > 1 ? 'clap' : 'nod', { side: 'R' });
     speak(s.A, K.L(['', '조금 비뚤어도 손맛이 있어요. 다음엔 더 천천히 해 봐요.', '단단하게 잘 지었어요. 조금만 더 고르면 되겠어요.', '좌우가 꼭 같네요. 처음 하는 솜씨가 아니에요.'][n]), 8); K.say(first ? '첫 매듭을 지었어요. {c} 매듭을 가져가세요' : '{c} 매듭을 하나 더 지었어요', { c: K.L(s.col[0]) }); s.end = 9;
   }
-  function closeShop() { const s = shop; if (!s) return; shop = null; const cj = K.G()?.cj; if (s.fp && cj?.fp) cj.setFp(false, true); s.A?.el?.remove(); s.A?.leave(); if (s.mesh) K.drop(s.mesh); cue('door_close', .3, SHOP.x, SHOP.z); }
+  function closeShop() { const s = shop; if (!s) return; shop = null; unwatch(s); s.A?.el?.remove(); s.A?.leave(); if (s.mesh) K.drop(s.mesh); cue('door_close', .3, SHOP.x, SHOP.z); }
 
   return {
     get mesh() { return mesh; }, get built() { return B; }, knock, learn, pull, neighbour: g => neighbour(g || nearestGate(P())?.g), stand: n => stand(R.VIEWS[n - 1]), shoot, get shop() { return shop; }, get home() { return home; }, get cam() { return cam; },
@@ -288,7 +313,7 @@ else totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(sK>1.5&&sK<2.5?.22:.06);`).r
       if (!shop && dg < 1.9) out.push({ kind: 'visit', s: shopKey, x: SHOP.x + .5, z: SHOP.z, d: dg, r: 1.9, low: -1, icon: '✊', label: K.L('공방 문 두드리기'), run: knock });
       if (shop?.A && db < 1.9) {
         if (!shop.knot) out.push({ kind: 'visit', s: benchKey, x: bx, z: bz, d: db, r: 1.9, low: -1, icon: '🪢', label: K.L('매듭 배우기 ({w}원)', { w: R.KNOT.price.toLocaleString() }), run: learn });
-        else if (!shop.knot.done) { const a = K.G().st.camYaw, side = sin(a - PI / 2) >= 0 ? 'L' : 'R', loop = shop.knot.step < 2; out.push({ kind: 'visit', s: HAND[side], x: bx, z: bz, d: db, r: 1.9, low: -1, icon: side === 'L' ? '🫲' : '🫱', label: K.L(loop ? (side === 'L' ? '왼쪽 끈으로 고리 짓기' : '오른쪽 끈으로 고리 짓기') : side === 'L' ? '왼쪽 끈 당기기' : '오른쪽 끈 당기기'), run: () => pull(side) }); }
+        else if (!shop.knot.done) { const a = K.G().st.camYaw, side = sin(a - VIEW.yaw) >= 0 ? 'L' : 'R', loop = shop.knot.step < 2; out.push({ kind: 'visit', s: HAND[side], x: bx, z: bz, d: db, r: 1.9, low: -1, icon: side === 'L' ? '🫲' : '🫱', label: K.L(loop ? (side === 'L' ? '왼쪽 끈으로 고리 짓기' : '오른쪽 끈으로 고리 짓기') : side === 'L' ? '왼쪽 끈 당기기' : '오른쪽 끈 당기기'), run: () => pull(side) }); }
       }
     },
     step(dt) {
@@ -305,7 +330,7 @@ else totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(sK>1.5&&sK<2.5?.22:.06);`).r
       if (warden?.step) { const A = warden; if (dw < 9) { const y = Math.atan2(p.x - A.x, p.z - A.z); A.yaw += Math.atan2(sin(y - A.yaw), cos(y - A.yaw)) * min(1, dt * 3); if ((talkT -= dt) < 0) { talkT = 45; speak(A, K.L(h >= 16.5 ? '곧 17시예요. 이제 천천히 내려가 주세요.' : '어서 오세요. 주민이 사는 골목이니 작은 소리로 걸어 주세요.'), 6); } } A.step(dt); bubble(A, dt); }
       if (home) { const q = home; q.t += dt; if (q.A) { const d = hypot(p.x - q.A.x, p.z - q.A.z), y = Math.atan2(p.x - q.A.x, p.z - q.A.z); let e = Math.atan2(sin(y - q.g.yaw), cos(y - q.g.yaw)); e = max(-.9, min(.9, e)); q.A.yaw += (q.g.yaw + e - q.A.yaw) * min(1, dt * 4); q.A.step(dt); bubble(q.A, dt); if (q.t > (q.ok ? 5 : 11) || d > 26) away(); } else if (q.t > 15) away(); }
       if (shop?.A) { const s = shop, A = s.A, d = hypot(p.x - SHOP.x, p.z - SHOP.z); s.t += dt; let v = 0; if (s.to && s.t > 2) { const dx = s.to[0] - A.x, dz = s.to[1] - A.z, l = hypot(dx, dz); if (l < .08) s.to = null; else { v = min(.9, .3 + l * 2); A.x += dx / l * v * dt; A.z += dz / l * v * dt; A.y = K.ground(A.x, A.z, A.y); A.yaw = Math.atan2(dx, dz); } } else if (!s.to) { const y = s.knot && !s.knot.done ? Math.atan2(SHOP.bench[0] - A.x, SHOP.bench[1] - A.z) : Math.atan2(p.x - A.x, p.z - A.z); A.yaw += Math.atan2(sin(y - A.yaw), cos(y - A.yaw)) * min(1, dt * 4); }
-        A.step(dt, v); bubble(A, dt); if (s.end && (s.end -= dt) <= 0 || d > 14 || s.t > 90) closeShop(); }
+        A.step(dt, v); bubble(A, dt); if (s.view && hypot(p.x - SHOP.bench[0], p.z - SHOP.bench[1]) > 2) unwatch(s); if (s.end && (s.end -= dt) <= 0 || d > 14 || s.t > 90) closeShop(); }
     },
     dispose() { dead = true; job = null; D.removeEventListener('click', onShout, true); shut(); away(); closeShop(); warden?.el?.remove(); warden?.leave?.(); if (listed.length) K.G()?.streamer?.collider?.removeExtra?.(listed); tex?.dispose(); K.clear(); }
   };

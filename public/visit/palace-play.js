@@ -7,6 +7,7 @@
 // Racks, cats and the widths of the lanes are placed by eye (estimates). One mesh for each place, made near it and given back.
 import * as R from './palace-play-core.js';
 import { GESTURES } from '../people/gestures.js';
+import { solidsOf } from '../traffic-ext/moving-solids.js';
 
 const { sin, cos, PI, hypot, min, max, abs, floor, exp, atan2 } = Math;
 const smooth = t => { t = max(0, min(1, t)); return t * t * (3 - 2 * t); }, lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
@@ -106,19 +107,19 @@ export function create(K) {
   }
 
   // ---- 3. the lantern
-  const RED = 0xc8281e, BLUE = 0x1c3f9e, WOOD = 0x5a3a22, glow = { value: 0 }; let rack = null, held = null;
+  const RED = 0xb8322a, BLUE = 0x2a4fa6, WOOD = 0x5a3a22, glow = { value: 0 }; let rack = null, held = null;
   // the body of a lantern as rows of [radius, height, colour, brightness], hung at y 0. Red silk above, blue below, as the palaces lend them now
   const ROWS = [[.030, -.02, WOOD, .0], [.092, -.035, WOOD, .0], [.092, -.055, WOOD, .0], [.100, -.058, RED, .75], [.112, -.13, RED, 1.25], [.114, -.235, RED, 1.15], [.114, -.236, BLUE, 1.5], [.110, -.33, BLUE, 1.3], [.098, -.395, BLUE, .8], [.092, -.397, WOOD, .0], [.092, -.42, WOOD, .0], [.02, -.42, WOOD, .0]], SIDES = 10;
   const isNight = () => R.lending(K.hour(), K.kst().getUTCDay());
   function makeRack(r) {
     const S = K.shapes(), y = K.ground(r.x, r.z), lx = cos(r.yaw), lz = -sin(r.yaw), g = u => K.ground(r.x + lx * u, r.z + lz * u) - y; S.at(r.x, y, r.z, r.yaw);
-    for (const u of [-1.25, 1.25]) { const b = g(u); S.box(0x6f675c, u, b - .1, 0, .34, .16, .5); S.box(WOOD, u, b, 0, .075, 1.72, .075); for (const s of [-1, 1]) S.add(new THREE.BoxGeometry(.05, .62, .05), WOOD, u, b + .27, s * .13, { rx: s * .42 }); }
+    for (const u of [-1.25, 1.25]) { const b = g(u); S.box(0x6f675c, u, b - .1, 0, .34, .16, .66); S.box(WOOD, u, b, 0, .075, 1.72, .075); for (const s of [-1, 1]) S.add(new THREE.BoxGeometry(.05, .62, .05), WOOD, u, b + .30, s * .15, { rx: -s * .42 }); }
     S.box(WOOD, 0, 1.66, 0, 2.86, .07, .09); S.box(0x3f2917, 0, 1.73, 0, 2.95, .03, .16);
     r.hooks = [-.96, -.48, 0, .48, .96]; r.top = 1.60;
     for (const u of r.hooks) { S.box(0x2a2a2a, u, r.top - .03, 0, .008, .09, .008); for (let i = 0; i + 1 < ROWS.length; i++) { const [r1, y1, c] = ROWS[i], [r0, y0, d] = ROWS[i + 1]; if (y1 - y0 < .003) continue; S.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, SIDES, 1, true), c === d ? c : i === 2 ? RED : i === 8 ? BLUE : c, u, r.top - .02 + (y0 + y1) / 2, 0); } S.box(0xb3261c, u, r.top - .60, 0, .022, .16, .022); }
     // a small board: where the lanterns come back to
     S.box(0x8a7f70, 1.72, g(1.72), .1, .05, 1.0, .05); r.tri = S.triangles; const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#2c3a33'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#f0ead8'; x.textAlign = 'center'; x.font = 'bold 50px serif'; x.fillText('청사초롱', 128, 58); x.font = '26px sans-serif'; x.fillText('빌리는 곳 18-21시', 128, 100);
-    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; S.add(new THREE.BoxGeometry(.62, .34, .03), 0x2c3a33, 1.72, g(1.72) + 1.1, .1).add(new THREE.PlaneGeometry(.6, .3), 0xffffff, 1.72, g(1.72) + 1.1, .118, { uv: [0, 0, 1, 1] });
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; S.add(new THREE.BoxGeometry(.62, .34, .03), 0x2c3a33, 1.72, g(1.72) + 1.1, .1).add(new THREE.PlaneGeometry(.6, .3), 0xffffff, 1.72, g(1.72) + 1.1, .118, { uv: [0, 0, 1, 1] }).add(new THREE.PlaneGeometry(.6, .3), 0xffffff, 1.72, g(1.72) + 1.1, .082, { ry: PI, uv: [0, 0, 1, 1] });
     const m = S.mesh('visit-lantern-rack', { map, roughness: .7 }), first = m.material.onBeforeCompile;
     m.material.onBeforeCompile = s => { first(s); s.uniforms.uGlow = glow; s.fragmentShader = 'uniform float uGlow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float hi=max(vColor.r,max(vColor.g,vColor.b)),lo=min(vColor.r,min(vColor.g,vColor.b));totalEmissiveRadiance+=(vColor.rgb+vec3(.05,.03,.01))*smoothstep(.27,.33,hi-lo)*uGlow;}'); }; m.material.customProgramCacheKey = () => 'visit-lantern'; return K.show(m);
   }
@@ -144,7 +145,7 @@ export function create(K) {
   const RINGS = [0, .5, 1.1, 1.9, 3, 4.6], ARC = 14, STICK = .46;
   function light(r) {
     const nd = 1 + (RINGS.length - 1) * ARC, nl = ROWS.length * SIDES, nt = 12, N = nd + nl + nt, pos = new Float32Array(N * 3), col = new Float32Array(N * 4), ix = [], paint = (i, hex, k, a) => { col[i * 4] = lin(hex >> 16 & 255) * k; col[i * 4 + 1] = lin(hex >> 8 & 255) * k; col[i * 4 + 2] = lin(hex & 255) * k; col[i * 4 + 3] = a; };
-    for (let j = 0; j < RINGS.length; j++) for (let i = 0; i < (j ? ARC : 1); i++) { const n = j ? 1 + (j - 1) * ARC + i : 0, q = RINGS[j], h = .75, f = (h / hypot(h, q)) ** 2.2 * smooth(1 - q / RINGS.at(-1)); paint(n, 0xffb060, .34 * f, 0); }
+    for (let j = 0; j < RINGS.length; j++) for (let i = 0; i < (j ? ARC : 1); i++) { const n = j ? 1 + (j - 1) * ARC + i : 0, q = RINGS[j], h = .75, f = (h / hypot(h, q)) ** 2.2 * smooth(1 - q / RINGS.at(-1)); paint(n, 0xffb060, .5 * f, 0); }
     for (let i = 0; i < ARC; i++) { const b = (i + 1) % ARC; ix.push(0, 1 + i, 1 + b); for (let j = 1; j + 1 < RINGS.length; j++) { const a0 = 1 + (j - 1) * ARC, a1 = a0 + ARC; ix.push(a0 + i, a1 + i, a1 + b, a0 + i, a1 + b, a0 + b); } }
     const s0 = nd + nl; for (const [a, b, c, d] of [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [3, 2, 6, 7]]) ix.push(s0 + a, s0 + b, s0 + c, s0 + a, s0 + c, s0 + d); ix.push(s0 + 8, s0 + 9, s0 + 10, s0 + 8, s0 + 10, s0 + 11); for (let i = 0; i < nt; i++) paint(s0 + i, i < 8 ? 0x6b4426 : 0xb3261c, i < 8 ? .5 : .9, 1);
     ROWS.forEach(([, , c, k], j) => { for (let i = 0; i < SIDES; i++) { paint(nd + j * SIDES + i, c, k ? k * 1.9 : .35, 1); if (k) { col[(nd + j * SIDES + i) * 4] += .10 * k; col[(nd + j * SIDES + i) * 4 + 1] += .05 * k; } if (j + 1 < ROWS.length) { const a = nd + j * SIDES + i, b = nd + j * SIDES + (i + 1) % SIDES; ix.push(a, a + SIDES, b + SIDES, a, b + SIDES, b); } } });
@@ -170,32 +171,53 @@ export function create(K) {
   const way = { mesh: null, job: null, tri: 0 }, tmp = {}, pil = R.pilgrim(); let lane = '';
   const nearWay = () => min(R.along(R.WAY, P().x, P().z, tmp).d, R.along(R.SPIRIT, P().x, P().z, tmp).d);
   function* pave() {
-    const pos = [], col = [], O = { x: 1420, y: K.ground(1440, -683), z: -745 }, SLAB = [0x7f8180, 0x8b8c88, 0x747778, 0x92918a, 0x83827c], tri = (a, b, c, hex, k) => { for (const p of [a, b, c]) { pos.push(p[0] - O.x, p[1] - O.y, p[2] - O.z); col.push(lin(hex >> 16 & 255) * k, lin(hex >> 8 & 255) * k, lin(hex & 255) * k); } }, quad = (a, b, c, d, hex, k = 1) => { tri(a, b, c, hex, k); tri(a, c, d, hex, k); };
+    way.strips = []; const pos = [], col = [], dome = [], O = { x: 1420, y: K.ground(1440, -683), z: -745 }, SLAB = [0x787872, 0x85837b, 0x6e706b, 0x8b887e, 0x7d7a72], tri = (a, b, c, hex, k) => { for (const p of [a, b, c]) { pos.push(p[0] - O.x, p[1] - O.y, p[2] - O.z); col.push(lin(hex >> 16 & 255) * k, lin(hex >> 8 & 255) * k, lin(hex & 255) * k); } }, quad = (a, b, c, d, hex, k = 1) => { tri(a, b, c, hex, k); tri(a, c, d, hex, k); };
     const W = R.LANE.w, F = W + R.LANE.gap; let seed = 0;
     function* strip(line, lanes, cob, ends) {          // lanes: [middle, height] of each, cob: middle of every row of cobbles
       const total = R.along(line, 0, 0, {}).length, pitch = .72, rows = floor((total - ends) / pitch), lo = min(...cob) - .1, hi = max(...cob) + .1, cuts = [lo, ...lanes.flatMap(([m]) => [m - W / 2 - .05, m + W / 2 + .05]), hi];
       const at = s => { let i = 0; for (; i + 2 < line.length; i++) { const l = hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]); if (s <= l) break; s -= l; } const [ax, az] = line[i], [bx, bz] = line[i + 1], l = hypot(bx - ax, bz - az); return [ax + (bx - ax) * s / l, az + (bz - az) * s / l, (bx - ax) / l, (bz - az) / l]; };
       const lift = u => { let h = .012; for (const [m, y] of lanes) if (abs(u - m) <= W / 2 + .06) h = y; return h; };
-      const cross = s => { const [x, z] = at(s), e = at(min(total, s + .5)), b = at(max(0, s - .5)); let tx = e[2] + b[2], tz = e[3] + b[3]; const l = hypot(tx, tz) || 1; tx /= l; tz /= l; const f = u => [x - tz * u, z + tx * u]; const g = [lo, 0, hi].map(u => K.ground(...f(u))); return { f, y: u => u < 0 ? g[1] + (g[0] - g[1]) * u / (lo || -1) : g[1] + (g[2] - g[1]) * u / (hi || 1) }; };
-      let a = cross(0);
+      const cross = s => { const [x, z] = at(s), e = at(min(total, s + .5)), b = at(max(0, s - .5)); let tx = e[2] + b[2], tz = e[3] + b[3]; const l = hypot(tx, tz) || 1; tx /= l; tz /= l; const f = u => [x - tz * u, z + tx * u]; const g = cuts.map(u => K.ground(...f(u))), c = { f, up: 0, y: u => { let i = 0; while (i + 2 < cuts.length && u > cuts[i + 1]) i++; return c.up + g[i] + (g[i + 1] - g[i]) * (u - cuts[i]) / (cuts[i + 1] - cuts[i]); } }; return c; };
+      // the ground is folded every 10 m: where a fold would come through between two rows, both are laid that much higher
+      const X = [cross(0)], ups = [];
       for (let r = 0; r < rows; r++) {
-        const b = cross((r + 1) * pitch), p = (c, u, h) => { const q = c.f(u); return [q[0], c.y(u) + h, q[1]]; }, mix = (u, t, h) => { const m = p(a, u, h), q = p(b, u, h); return m.map((v, i) => v + (q[i] - v) * t); };
+        const a = X[r], b = X[r + 1] = cross((r + 1) * pitch); let up = 0;
+        for (let i = 0; i + 1 < cuts.length; i++) for (const w of [.33, .67]) { const u = cuts[i] + (cuts[i + 1] - cuts[i]) * w, A = a.f(u), B = b.f(u), ya = a.y(u), yb = b.y(u); for (const t of [0, .33, .67]) up = max(up, K.ground(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t) - ya - (yb - ya) * t); }
+        ups.push(min(.14, up)); yield 1;
+      }
+      X.forEach((c, r) => { c.up = max(ups[r - 1] || 0, ups[r] || 0); }); way.strips.push({ line, lo, hi, X, pitch, lift }); let a = X[0];
+      for (let r = 0; r < rows; r++) {
+        const b = X[r + 1], p = (c, u, h) => { const q = c.f(u); return [q[0], c.y(u) + h, q[1]]; }, mix = (u, t, h) => { const m = p(a, u, h), q = p(b, u, h); return m.map((v, i) => v + (q[i] - v) * t); };
         for (let i = 0; i + 1 < cuts.length; i++) { const u0 = cuts[i], u1 = cuts[i + 1], h = lift((u0 + u1) / 2); quad(p(a, u0, lift(u0 - .001) * .8), p(a, u1, lift(u1 + .001) * .8), p(b, u1, lift(u1 + .001) * .8), p(b, u0, lift(u0 - .001) * .8), 0x9d907a, .72 + .1 * noise(r, i)); }
-        for (const [m, h] of lanes) { const j = k => (noise(++seed, k) - .5) * .09, t0 = .05 + .07 * noise(seed, 5), t1 = .95 - .07 * noise(seed, 6), y = h + .022 + .012 * noise(seed, 7), k = .82 + .3 * noise(seed, 8); quad(mix(m - W / 2 + abs(j(1)), t0 + j(9) * .4, y), mix(m + W / 2 - abs(j(2)), t0, y), mix(m + W / 2 - abs(j(3)), t1, y), mix(m - W / 2 + abs(j(4)), t1 + j(10) * .4, y), SLAB[floor(noise(seed, 3) * 5)], k); }
-        for (const u of cob) { const w = .075 + .04 * noise(++seed, 1), t0 = .06 + .1 * noise(seed, 2), t1 = .84 + .12 * noise(seed, 4), top = mix(u + (noise(seed, 5) - .5) * .05, (t0 + t1) / 2, .075 + .05 * noise(seed, 6)), c = [0x8d877b, 0x7b7a76, 0x97907f][floor(noise(seed, 7) * 3)], q = [mix(u - w, t0, .0), mix(u + w, t0, .0), mix(u + w, t1, .0), mix(u - w, t1, .0)]; for (let i = 0; i < 4; i++) tri(q[i], q[(i + 1) % 4], top, c, .85 + .25 * noise(seed, i)); }
+        for (const [m, h] of lanes) { const j = k => (noise(++seed, k) - .5) * .14, t0 = .03 + .10 * noise(seed, 5), t1 = .97 - .10 * noise(seed, 6), y = h + .014 + .012 * noise(seed, 7), k = .84 + .24 * noise(seed, 8); quad(mix(m - W / 2 + abs(j(1)), t0 + j(9) * .4, y), mix(m + W / 2 - abs(j(2)), t0, y), mix(m + W / 2 - abs(j(3)), t1, y), mix(m - W / 2 + abs(j(4)), t1 + j(10) * .4, y), SLAB[floor(noise(seed, 3) * 5)], k); }
+        for (const u of cob) { const w = .075 + .04 * noise(++seed, 1), t0 = .06 + .1 * noise(seed, 2), t1 = .84 + .12 * noise(seed, 4), top = mix(u + (noise(seed, 5) - .5) * .05, (t0 + t1) / 2, .06 + .04 * noise(seed, 6)), c = [0x8d877b, 0x7b7a76, 0x97907f][floor(noise(seed, 7) * 3)], q = [mix(u - w, t0, .0), mix(u + w, t0, .0), mix(u + w, t1, .0), mix(u - w, t1, .0)]; dome.push(pos.length / 3, top[0] - O.x, top[2] - O.z); for (let i = 0; i < 4; i++) tri(q[i], q[(i + 1) % 4], top, c, .85 + .25 * noise(seed, 1)); }
         a = b; if (r % 6 === 5) yield 1;
       }
     }
-    yield* strip(R.WAY, [[-F, .03], [0, .075], [F, .03]], [-1.5 * F - .02, -F / 2, F / 2, 1.5 * F + .02], 0); yield* strip(R.SPIRIT, [[0, .06]], [-F / 2, F / 2], 0); yield* strip(R.ROYAL, [[-F / 2, .03], [F / 2, .03]], [-F, F], 0);
+    yield* strip(R.WAY, [[-F, .03], [0, .06], [F, .03]], [-1.5 * F - .02, -F / 2, F / 2, 1.5 * F + .02], 0); yield* strip(R.SPIRIT, [[0, .045]], [-F / 2, F / 2], 0); yield* strip(R.ROYAL, [[-F / 2, .03], [F / 2, .03]], [-F, F], 0);
     for (let i = 0; i < pos.length; i += 9) {          // every face looks up
       const ny = (pos[i + 5] - pos[i + 2]) * (pos[i + 6] - pos[i]) - (pos[i + 3] - pos[i]) * (pos[i + 8] - pos[i + 2]); if (ny < 0) for (let k = 0; k < 3; k++) { [pos[i + 3 + k], pos[i + 6 + k]] = [pos[i + 6 + k], pos[i + 3 + k]]; [col[i + 3 + k], col[i + 6 + k]] = [col[i + 6 + k], col[i + 3 + k]]; } if (i % 9000 === 0) yield 1;
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); yield 1; geo.computeVertexNormals(); geo.computeBoundingSphere();
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, metalness: 0, envMapIntensity: .6 })); m.position.set(O.x, O.y, O.z); m.name = 'visit-jongmyo-way'; m.receiveShadow = true; way.tri = pos.length / 9; way.mesh = K.show(m);
+    const nn = geo.attributes.normal; for (let i = 0; i < dome.length; i += 3) for (let k = dome[i]; k < dome[i] + 12; k++) { const x = (pos[k * 3] - dome[i + 1]) * 5, z = (pos[k * 3 + 2] - dome[i + 2]) * 5, l = hypot(x, 1, z); nn.setXYZ(k, x / l, 1 / l, z / l); }          // the cobbles look round
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0, envMapIntensity: .3 })); m.position.set(O.x, O.y, O.z); m.name = 'visit-jongmyo-way'; m.receiveShadow = true; way.tri = pos.length / 9; way.mesh = K.show(m);
   }
+  // the soles stand on the slabs: one small invisible plate under the player, as high as the paving there
+  const spot = {}; let plate = null;
+  function lift(on) {
+    if (on === -1) { if (plate) plate.on = false; return; } const p = P(); let y = -1e9;
+    if (way.mesh && K.onFoot() && p.x > 1350 && p.x < 1475 && p.z < -625 && p.z > -872) for (const w of way.strips) {
+      const a = R.along(w.line, p.x, p.z, spot); if (a.u <= w.lo || a.u >= w.hi || a.d > abs(a.u) + .3) continue; const q = max(0, min(w.X.length - 1.001, a.s / w.pitch)), i = floor(q), y0 = w.X[i].y(a.u); y = max(y, y0 + (w.X[i + 1].y(a.u) - y0) * (q - i) + w.lift(a.u) + .02);
+    }
+    if (y < p.y - .5 || y > p.y + .4) { if (plate) plate.on = false; return; }
+    if (!plate) { const reg = solidsOf(); if (!reg) return; plate = reg.add([{ low: -.3, top: 0, see: true, pts: [[-.6, -.6], [.6, -.6], [.6, .6], [-.6, .6]] }]); }
+    plate.x = p.x; plate.y = y; plate.z = p.z; plate.on = true;
+  }
+  const CHECK = [[1456, -644], [1446, -669], [1430.5, -706], [1418, -736], [1405, -766], [1383, -806], [1373, -845], [1424, -785]], levels = () => CHECK.map(([x, z]) => G().heightAt(x, z));
   function wayStep() {
-    const d = nearWay(); if (way.mesh) { if (d > 260) { K.drop(way.mesh); way.mesh = null; } else way.mesh.visible = d < 230; return; }
-    if (d > 190) way.job = null; else if (!way.job && loaded(1460, -640) && loaded(1390, -800) && loaded(1390, -1001)) way.job = pave();
+    const d = nearWay(); if (way.mesh && d < 230) { const y = levels(); if (y.some((v, i) => abs(v - way.level[i]) > .015)) { K.drop(way.mesh); way.mesh = null; lift(-1); } }          // the finer ground has come: laid again on it
+    if (way.mesh) { if (d > 260) { K.drop(way.mesh); way.mesh = null; lift(-1); } else way.mesh.visible = d < 230; return; }
+    if (d > 190) way.job = null; else if (!way.job && loaded(1460, -640) && loaded(1390, -800) && loaded(1390, -1001)) { way.level = levels(); way.job = pave(); }
   }
   function feetStep(m) {
     const p = P(); if (!way.mesh || p.x < 1350 || p.x > 1475 || p.z > -625 || p.z < -870 || !K.onFoot()) { lane = ''; return; } const was = lane; lane = R.laneAt(p.x, p.z, tmp); if (m <= 0 || m > 3) return;
@@ -243,9 +265,9 @@ export function create(K) {
       if (closed) return; clock += dt; const p = P(), m = hypot(p.x - at0.x, p.z - at0.z); at0.x = p.x; at0.z = p.z;
       if ((slow -= dt) <= 0) { slow = .5; findCourt(); findHall(); rackStep(); wayStep(); catStep().catch(e => console.warn('[visit] cat', e)); }
       if (way.job) { const t = performance.now(); while (performance.now() - t < 2.5) if (way.job.next().done) { way.job = null; break; } }
-      feetStep(m); riteStep(dt); lookStep(dt); lanternStep(dt); catFrame(dt); wordsStep(dt);
+      feetStep(m); lift(); riteStep(dt); lookStep(dt); lanternStep(dt); catFrame(dt); wordsStep(dt);
       if (rack?.mesh && !busy && K.onFoot() && !G().hands?.busy) { const r = rack, c = cos(r.yaw), s = -sin(r.yaw), dx = p.x - r.x, dz = p.z - r.z, u = dx * c + dz * s, w = -dx * s + dz * c; if (abs(u) < 1.5 && abs(w) < .34) { const q = (w < 0 ? -.34 : .34) - w; p.x -= s * q; p.z += c * q; } }
     },
-    dispose() { closed = true; if (held) { held = null; G().hands?.carry?.(null); } say?.el.remove(); css.remove(); K.clear(); },
+    dispose() { closed = true; if (plate) solidsOf()?.remove(plate); if (held) { held = null; G().hands?.carry?.(null); } say?.el.remove(); css.remove(); K.clear(); },
   };
 }

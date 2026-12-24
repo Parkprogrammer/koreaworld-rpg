@@ -126,13 +126,16 @@ export function village(M, V, { solid, anchor, toXZ, heightAt, report }) {
   const pine = (F, y, s, lean = rnd() * TAU) => {
     let u = 0, v = 0, h = y - .4, r = .19 * s; const L = [Math.cos(lean), Math.sin(lean)], tops = [];
     for (let i = 0; i < 4; i++) { const k = [.55, .95, .3, -.5][i] * s, w = rnd() * .5 - .25, d = [L[0] * k + w, L[1] * k - w], t = (i ? 1.25 : 1.5) * s; pole(M, F, u, v, r, r * .78, h, h + t, i > 1 ? 0x9c4a2e : BARK, 6, d); u += d[0]; v += d[1]; h += t; r *= .78; tops.push([u, h, v]); }
-    const tuft = (cu, cy, cv, R, H) => { const n = 8, a0 = rnd() * TAU, ring = (q, y1, k) => { const a = a0 + k / n * TAU, w = q * R * (.82 + .3 * Math.abs(Math.sin(k * 2.3 + a0))); return [F.p(cu + Math.cos(a) * w, y1, cv + Math.sin(a) * w), pic('needle', k * .5 % 4, 0)]; };
-      for (let k = 0; k < n; k++) { const m = a0 + (k + .5) / n * TAU, out = F.d(Math.cos(m), Math.sin(m)), A = ring(1, cy, k % n), B = ring(1, cy, (k + 1) % n), C = ring(.72, cy + H * .62, (k + 1) % n), D = ring(.72, cy + H * .62, k % n), x = k * .5;
-        M.face('atlas', [A[0], B[0], C[0], D[0]], [pic('needle', x, .1), pic('needle', x + .5, .1), pic('needle', x + .45, .7), pic('needle', x + .05, .7)], COL.white, [out[0], .5, out[2]]);
-        M.face('atlas', [D[0], C[0], F.p(cu, cy + H, cv)], [pic('needle', x, .7), pic('needle', x + .5, .7), pic('needle', x + .25, 1)], COL.white, [0, 1, 0]);
-        M.face('atlas', [A[0], B[0], F.p(cu, cy + H * .22, cv)], [pic('needle', x, .02), pic('needle', x + .5, .02), pic('needle', x + .25, .2)], COL.white, [0, -1, 0]); } };
-    tuft(...tops[3], 1.35 * s, .8 * s);
-    for (let i = 0; i < 6; i++) { const [a, b, c] = tops[1 + (i >> 1)], m = lean + i * 2.4 + rnd(), R = (1.7 - .22 * (i >> 1) - rnd() * .3) * s; const q = [a + Math.cos(m) * R, b + .1 * s, c + Math.sin(m) * R]; pole(M, F, a, c, .07 * s, .04 * s, b - .25 * s, q[1] + .1, BARK, 4, [q[0] - a, q[2] - c]); tuft(q[0], q[1], q[2], (1.25 - .12 * (i >> 1)) * s, .62 * s); }
+    // A cloud of needles: a low uneven cushion with a jagged rim, hollow below, so that no two edges look alike
+    const tuft = (cu, cy, cv, R, H, n = 12) => { const a0 = rnd() * TAU, J = Array.from({ length: n }, (_, k) => [(k & 1 ? .68 : 1) * (.80 + .34 * rnd()), (rnd() - .6) * .34 * H]), ring = (q, y1, k, wob = 1) => { const a = a0 + k / n * TAU, w = R * (q < 1 ? q * (.86 + .14 * J[k][0]) : J[k][0]); return F.p(cu + Math.cos(a) * w, y1 + J[k][1] * wob, cv + Math.sin(a) * w); };
+      const top = F.p(cu + (rnd() - .5) * .3 * R, cy + H * (.9 + .3 * rnd()), cv + (rnd() - .5) * .3 * R), dip = F.p(cu, cy + H * .30, cv);
+      for (let k = 0; k < n; k++) { const m = a0 + (k + .5) / n * TAU, out = F.d(Math.cos(m), Math.sin(m)), j = (k + 1) % n, A = ring(1, cy, k), B = ring(1, cy, j), C = ring(.62, cy + H * .66, j, -.8), D = ring(.62, cy + H * .66, k, -.8), x = k * .37, w = .37;
+        M.face('atlas', [A, B, C, D], [pic('needle', x, .06), pic('needle', x + w, .06), pic('needle', x + w * .8, .6), pic('needle', x + w * .2, .6)], COL.white, [out[0], .5, out[2]]);
+        M.face('atlas', [D, C, top], [pic('needle', x, .6), pic('needle', x + w, .6), pic('needle', x + w / 2, .98)], COL.white, [0, 1, 0]);
+        M.face('atlas', [A, B, dip], [pic('needle', x, .02), pic('needle', x + w, .02), pic('needle', x + w / 2, .2)], 0x8a9a88, [0, -1, 0]); } };
+    tuft(...tops[3], 1.0 * s, .72 * s); tuft(tops[3][0] + .55 * s, tops[3][1] - .28 * s, tops[3][2] - .4 * s, .8 * s, .5 * s, 10);
+    for (let i = 0; i < 6; i++) { const [a, b, c] = tops[1 + (i >> 1)], m = lean + i * 2.4 + rnd(), R = (1.75 - .24 * (i >> 1) - rnd() * .3) * s; const q = [a + Math.cos(m) * R, b + (.05 + .3 * rnd()) * s, c + Math.sin(m) * R]; pole(M, F, a, c, .07 * s, .04 * s, b - .25 * s, q[1] + .1, BARK, 4, [q[0] - a, q[2] - c]);
+      const w = (.92 - .1 * (i >> 1)) * s, e = m + 1.2 + rnd(); tuft(q[0], q[1], q[2], w, .46 * s, 10); tuft(q[0] + Math.cos(e) * w * .75, q[1] + (rnd() - .35) * .4 * s, q[2] + Math.sin(e) * w * .75, w * .72, .36 * s, 8); }
   };
   for (const [lat, lon, s] of V.pines) { const F = frame([lat, lon]), y = ground(F, 0, 0); firm(F, -.2, .2, -.2, .2, y + 2.5); pine(F, y, s); }
 

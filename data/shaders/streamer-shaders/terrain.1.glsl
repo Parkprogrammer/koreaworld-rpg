@@ -5,6 +5,8 @@ if(b.x>0.&&abs(dot(d,a.zw))<b.x&&abs(dot(d,vec2(-a.w,a.z)))<b.y)discard;\
 }\
 vec3 tN=normalize(vTrN);\
 float wB=vColor.b-max(vColor.r,vColor.g),w0=S(.004,.078,wB),tW=w0*mix(S(.94,.99,tN.y),1.,S(.068,.085,wB)),tG=clamp((vColor.g-max(vColor.r,vColor.b))*9.,0.,1.),tGs=1.-S(.04,.25,length(fwidth(vTrL.xz))),tGq=tG+(trN(r03(vTrL.xz,.6,1024.))*.7+trN(r03(vTrL.xz,2.3,1024.)+5.1)*.3-.5)*.04-.5,tGw=max(fwidth(tGq),1e-4),tGx=(tG=mix(tG,clamp(tGq/tGw+.5,0.,1.),tGs*step(.02,tG)*step(tG,.98))),tFd=clamp((vColor.r-vColor.b-.12)*7.,0.,1.)*(1.-tG)*(1.-w0),tU=(1.-tG)*(1.-w0)*(1.-tFd),tMc=trFL(vTrL.xz,.032,vec2(0.)),tMs=trFL(vTrL.xz,.18,vec2(31.7)),tMi=trN(r03(vTrL.xz,1.45,1024.))*.62+trN(r03(vTrL.xz,4.2,1024.)+13.1)*.38,tLw=S(.37,.54,vColor.g);\
+// Pale sand of palace courts and beaches stays sand up to the edge of the lawn, without a strip of slabs or a green tint between them.
+tFd=max(tFd,S(.42,.45,vColor.r)*S(.11,.14,vColor.r-vColor.b)*(1.-tG)*(1.-w0));tU=(1.-tG)*(1.-w0)*(1.-tFd);
 vec3 nG=mix(vec3(.048,.056,.028),vec3(.072,.13,.04),clamp(tMc*.82+tMs*.48,0.,1.));\
 nG=mix(nG,vec3(.112,.152,.07),S(.36,.76,tMc*.64+tMs*.36+tLw*.34));\
 nG=mix(nG,vec3(.118,.088,.046),S(.6,.86,tMs)*(1.-tLw*.7)*.52)*(.78+.42*tMi);\
@@ -107,7 +109,7 @@ vec2 turfSlope=vec2(0.);
   }
 }
 vec3 tB=mix(mix(diffuseColor.rgb,nG,tG),vec3(diffuseColor.r,min(diffuseColor.g,max(diffuseColor.r,diffuseColor.b)*1.02),diffuseColor.b)*(.85+.15*tMc)*(.9+.2*tMi),tU);\
-tB=mix(tB,diffuseColor.rgb*(.92+.14*tMc)*(.94+.12*tMi),tFd);
+tB=mix(tB,vec3(diffuseColor.r,min(diffuseColor.g,.86*diffuseColor.r),diffuseColor.b)*(.92+.14*tMc)*(.94+.12*tMi),tFd);
 // Sand and grit of bare earth up close: school yards and the courts of the palaces.
 if(tFd>.01){
   float px=length(fwidth(vTrL.xz));

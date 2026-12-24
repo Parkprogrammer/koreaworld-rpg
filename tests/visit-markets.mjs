@@ -27,7 +27,7 @@ import * as R from '../public/visit/market-food-core.js';
   assert(R.foodOpen(22.9) && !R.foodOpen(23.1) && R.stallOpen(12) && !R.stallOpen(22));
 }
 // the English of every line
-const en = Object.assign({}, ...['public/i18n/en.json', '/tmp/oldseoul/i18n/gwangjang.json', '/tmp/oldseoul/i18n/seochon.json'].filter(f => fs.existsSync(f)).map(f => JSON.parse(fs.readFileSync(f))));
+const en = Object.assign({}, ...[new URL('../public/i18n/en.json', import.meta.url), '/tmp/oldseoul/i18n/gwangjang.json', '/tmp/oldseoul/i18n/seochon.json'].filter(f => fs.existsSync(f)).map(f => JSON.parse(fs.readFileSync(f))));
 const missing = new Set(), names = [...Object.values(R.FOODS).flatMap(f => [f.name, f.unit]), ...R.DISHES.map(d => d.name)];
 for (const n of names) if (!en[n]) missing.add(n);
 for (const f of ['gwangjang', 'seochon', 'market-table']) {

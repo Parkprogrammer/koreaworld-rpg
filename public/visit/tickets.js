@@ -3,7 +3,7 @@
 // player and walks a few steps along. A stamp desk stands at each palace, at Jongmyo and at nine other sights: ink, press, and the
 // page of the booklet unfolds for a few seconds in a free part of the screen. Hours, prices and pages: tickets-core.js.
 // Estimates: which window sells what, where the desks stand, the desk itself, the drawings on the stamps (made here), the Jongmyo booth.
-// Cost: one mesh for the nearest desk (one more for the stamp in it within 14 m), one attendant within 32 m.
+// Cost: one mesh for the nearest desk (508 triangles), one for its stamp within 14 m (284), the Jongmyo booth (1,106), one attendant within 32 m.
 import * as C from './tickets-core.js';
 import { drawStamp, drawPage, drawTicket, drawSign } from './tickets-art.js';
 import { palaceSites } from '../palaces/sites.js';
@@ -23,11 +23,11 @@ const GATES = {
   deoksugung: { x: -120, z: 164.5, in: -1.36, w: 7, post: 4.4 },
   jongmyo: { x: 1467, z: -622, in: PI - .22, w: 7, post: 4.4 },
 };
-const at = (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950];
+// Picked on the game's own map of walls, paving and lanes: off the carriageway and the paths, back to a wall where there is one.
 const DESKS = {
-  gyeongbokgung: [-57, -1103, -PI / 2], changdeokgung: [1031, -1249, 0], changgyeonggung: [1631, -1392, PI / 2], deoksugung: [-108, 150, PI / 2], jongmyo: [1482, -606, 0],
-  bukchon: [...at(37.5822, 126.9838), 0], insadong: [...at(37.5743, 126.985), 0], ikseon: [...at(37.5741, 126.9896), 0], unhyeongung: [...at(37.57577, 126.98659), 0], jogyesa: [...at(37.5739, 126.9829), 0],
-  tongin: [...at(37.58085, 126.97095), 0], gwangjang: [...at(37.5706, 126.9996), 0], namsangol: [...at(37.5597, 126.9942), 0], naksan: [...at(37.5806, 127.0075), 0],
+  gyeongbokgung: [-57, -1103, -PI / 2], changdeokgung: [1031, -1250, 0], changgyeonggung: [1625.8, -1389.5, PI / 2], deoksugung: [-109, 148.3, PI / 2], jongmyo: [1478, -609, 0],
+  bukchon: [530.6, -1790.4, PI], insadong: [644, -809, -PI / 2], ikseon: [1033.4, -796.7, PI], unhyeongung: [800, -1012.7, 0], jogyesa: [395, -834, PI / 2],
+  tongin: [-625.3, -1594.2, 0], gwangjang: [1879.8, -367, PI / 2], namsangol: [1429.5, 754.5, 0], naksan: [2592.1, -1844.3, 1.26],
 };
 export const NAMES = {
   gyeongbokgung: '경복궁', changdeokgung: '창덕궁', changgyeonggung: '창경궁', deoksugung: '덕수궁', jongmyo: '종묘', bukchon: '북촌한옥마을', insadong: '인사동', ikseon: '익선동',
@@ -114,7 +114,7 @@ export function create(K) {
     if (!w.combi && !s.canEnter) { if (await reach(w, { sound: 'kiosk_tap', gain: .2 })) clerk(w, shutWords(s), 7); return; }
     if (s.phase === 'after' || s.phase === 'before') { clerk(w, nextWords(s)); return; }
     let ok = false, paid = null; if (!await reach(w, { touch: () => { paid = K.pay(w.combi ? C.COMBINED.won : f.won).then(v => { ok = v; if (v) cue(f.won || w.combi ? 'card_pay' : 'note', .4); }); } })) return; await paid; if (dead) return;
-    if (!ok) { clerk(w, K.L('돈이 조금 모자라요.')); return; }
+    if (!ok) { clerk(w, K.L('돈이 조금 모자라요.') + ' ' + K.L('한복을 입으면 무료예요.')); return; }
     if (w.combi) C.buyCombi(k, day); else C.buyDay(k, id, day); K.save();
     clerk(w, w.combi ? K.L('네 궁궐과 종묘를 여섯 달 안에 한 번씩 볼 수 있어요.') : f.why ? K.L(WHY[f.why]) : K.L('문에서 표를 보여 주세요. {t}까지 볼 수 있어요.', { t: C.clock(s.close) }), 7); showTicket(id, { s: 3.2, how: w.combi ? 'combi' : f.won ? 'day' : '' });
   });
@@ -165,10 +165,11 @@ export function create(K) {
 
   // ---- desks
   const wood = 0x6d4a30, dark = 0x3a2a1f, stone = 0xa9a49a;
-  const spotFree = (x, z, r) => { const c = coll(); if (!c) return false; for (const list of [c.propObstacles || null, null]) try { if (c.hits?.({ x, z }, r, list)) return false; break; } catch { /* the list is being replaced */ } for (const [a, b] of [[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]]) if (c.kindAt?.(x + a, z + b, true) === 1) return false; return true; };
-  const flat = (x, z) => { const h = [[.6, .3], [-.6, .3], [.6, -.3], [-.6, -.3], [0, 1]].map(([a, b]) => K.ground(x + a, z + b)); return max(...h) - min(...h) < .16; };
+  const spotFree = (x, z, r) => { const c = coll(); if (!c) return false; try { if (c.hits({ x, z }, r)) return false; } catch { return false; /* a list is just being replaced: later */ } for (const [a, b] of [[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]]) if (c.kindAt?.(x + a, z + b, true) === 1) return false; return true; };
+  const corners = (x, z) => [[.6, .3], [-.6, .3], [.6, -.3], [-.6, -.3], [0, 0]].map(([a, b]) => K.ground(x + a, z + b)), flat = (x, z) => { const h = corners(x, z); return max(...h) - min(...h) < .24; };
   const inGate = (x, z) => palaces.some(p => { const [a, b] = into(p), dx = x - p.x, dz = z - p.z; return abs(dx * b - dz * a) < p.post + 1.4 && abs(dx * a + dz * b) < 16; });
   function settle(s) {          // the wished place, or the nearest free one round it
+    const c = coll(), tx = floor(s.x / 500), tz = floor(s.z / 500); if (c.hasRoad && !c.hasRoad(tx, tz) || c.byChunk?.size === 0 || c.roadReady?.(s.x, s.z) === false) return null;          // the town round it is not there yet
     for (let r = 0; r < 16; r += 1) for (let i = 0, n = r ? 6 * r : 1; i < n; i++) {
       const a = i / n * 2 * PI, x = s.x + sin(a) * r, z = s.z + cos(a) * r; if (inGate(x, z) || !spotFree(x, z, .85) || !flat(x, z)) continue;
       for (const t of [0, PI / 2, -PI / 2, PI]) { const yaw = s.yaw + t; if (spotFree(x + sin(yaw) * 1.1, z + cos(yaw) * 1.1, .45)) return { x, z, yaw }; }
@@ -177,11 +178,11 @@ export function create(K) {
   }
   const local = (s, x, y, z) => ({ x: s.X + cos(s.Y) * x + sin(s.Y) * z, y: s.H + y, z: s.Z - sin(s.Y) * x + cos(s.Y) * z });
   function build(s) {
-    const f = settle(s); if (!f) { s.retry = performance.now() + 6000; return; } s.X = f.x; s.Z = f.z; s.Y = f.yaw; s.H = K.ground(f.x, f.z);
+    const f = settle(s); if (!f) { s.retry = performance.now() + 2500; return; } s.X = f.x; s.Z = f.z; s.Y = f.yaw; s.H = max(...corners(f.x, f.z));
     const c = D.createElement('canvas'); c.width = c.height = 512; const ctx = c.getContext('2d'); s.ctx = ctx; drawSign(ctx, s.id, NAMES[s.id]); paper(s); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; s.tex = tex;
     const B = K.shapes().at(s.X, s.H, s.Z, s.Y), box = (...a) => B.box(...a), plane = (w, h) => new THREE.PlaneGeometry(w, h);
     // a low chest of dark wood with brass corners, as in a hanok, and the board behind it under a little tiled roof
-    box(stone, 0, -.12, -.02, 1.24, .17, .62); box(wood, 0, .05, 0, 1.08, .72, .46); box(dark, 0, .77, 0, 1.22, .045, .58);
+    box(stone, 0, -.45, -.02, 1.24, .5, .62); box(wood, 0, .05, 0, 1.08, .72, .46); box(dark, 0, .77, 0, 1.22, .045, .58);
     for (const q of [-1, 1]) { box(dark, q * .27, .12, .232, .47, .56, .012); box(wood, q * .27, .15, .239, .41, .50, .008); box(0xb08a45, q * .06, .37, .245, .035, .07, .012); for (const y of [.06, .69]) box(0xb08a45, q * .505, y, .215, .075, .075, .04); box(dark, q * .52, .815, -.22, .055, 1.33, .055); }
     box(dark, 0, 1.09, -.22, 1.0, .92, .03); B.add(plane(.62, .90), 0xffffff, 0, 1.55, -.203, { uv: [0, 0, .6875, 1] });
     for (const q of [-1, 1]) B.box(0x2d3338, 0, 2.10, -.22 + q * .13, 1.36, .04, .32, { rx: q * .5 }); box(0x23282c, 0, 2.17, -.22, 1.38, .07, .09); for (let i = 0; i < 9; i++) for (const q of [-1, 1]) B.box(0x3b4248, (i - 4) * .155, 2.125, -.22 + q * .135, .045, .035, .33, { rx: q * .5 });
@@ -191,10 +192,10 @@ export function create(K) {
     const m = B.mesh('visit-stamp-desk', { map: tex, side: THREE.DoubleSide }), first = m.material.onBeforeCompile;
     m.material.onBeforeCompile = q => { first(q); q.uniforms.uGlow = glow; q.fragmentShader = 'uniform float uGlow;\n' + q.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.9,.74)*uGlow*(vMapUv.x>=-.5?1.:0.);'); }; m.material.customProgramCacheKey = () => 'visit-desk';
     s.mesh = K.show(m); const e = [[-.62, -.32], [.62, -.32], [.62, .30], [-.62, .30]].map(([x, z]) => { const q = local(s, x, 0, z); return [q.x, q.z]; }), xs = e.map(q => q[0]), zs = e.map(q => q[1]);
-    s.box = { pts: new Float32Array(e.flat()), x0: min(...xs), x1: max(...xs), z0: min(...zs), z1: max(...zs), top: s.H + 1.3 }; coll()?.extra?.push(s.box);
+    s.box = { pts: new Float32Array(e.flat()), x0: min(...xs), x1: max(...xs), z0: min(...zs), z1: max(...zs), top: s.H + 1.3 }; coll()?.addExtra?.([s.box]);
   }
-  function paper(s) { const c = s.ctx, S = K.kept.stamps?.[s.id]; c.fillStyle = '#f2ead8'; c.fillRect(352, 0, 160, 160); if (S) { c.save(); c.translate(432, 80); c.scale(1.45, 1.45); drawStamp(c, s.id, S); c.restore(); } if (s.tex) s.tex.needsUpdate = true; }
-  function unbuild(s) { if (!s.mesh) return; const ex = coll()?.extra, i = ex?.indexOf(s.box) ?? -1; if (i >= 0) ex.splice(i, 1); K.drop(s.mesh); s.mesh = s.box = s.tex = s.ctx = null; }
+  function paper(s) { const c = s.ctx; if (!c) return; const S = K.kept.stamps?.[s.id]; c.fillStyle = '#f2ead8'; c.fillRect(352, 0, 160, 160); if (S) { c.save(); c.translate(432, 80); c.scale(1.45, 1.45); drawStamp(c, s.id, S); c.restore(); } if (s.tex) s.tex.needsUpdate = true; }
+  function unbuild(s) { if (!s.mesh) return; coll()?.removeExtra?.([s.box]); K.drop(s.mesh); s.mesh = s.box = s.tex = s.ctx = null; }
 
   // the stamp itself: a turned handle, one for whichever desk is near
   let tool = null, toolAt = null; const INK = [-.30, .841, .06], PRINT = [.29, .833, .06];
@@ -205,16 +206,17 @@ export function create(K) {
     if (h?.do) {
       if (!await h.do('use_at', from, { ...hold, push: .012, times: 2, hold: .7, back: .06, touch: () => cue('switch', .16, undefined, undefined, { rate: .7 }) }) || dead || !s.mesh) return;
       let t = 0; const p = { x: from.x, y: from.y, z: from.z }, fly = k => { const e = k * k * (3 - 2 * k), up = sin(PI * e) * .13; p.x = from.x + (to.x - from.x) * e; p.y = from.y + (to.y - from.y) * e + up; p.z = from.z + (to.z - from.z) * e; putTool(s, INK[0] + (PRINT[0] - INK[0]) * e, INK[1] + (PRINT[1] - INK[1]) * e + up, INK[2]); };
-      let down = false; toolAt = s; const ok = await h.do('use_at', () => p, { ...hold, reach: .1, hold: 1.25, move: (_, q) => { t = q; fly(min(1, q / .55)); if (q > .62 && !down) { down = true; print(s); } } });
+      let down = false; toolAt = s; const ok = await h.do('use_at', () => p, { ...hold, reach: .1, hold: 1.25, move: (_, q) => { if (!s.mesh) return; t = q; fly(min(1, q / .55)); if (q > .62 && !down) { down = true; print(s); } } });
       if (tool && s.mesh) putTool(s, ...INK); toolAt = null; if (!ok || !down) return;
     } else print(s);
   });
   function print(s) {
     const first = !K.kept.stamps?.[s.id], r = C.press(K.kept, s.id, today(), { tilt: (random() - .5) * .42, ink: .72 + random() * .28 }), P = C.PAGES[r.page]; paper(s); K.save();
-    globalThis.__koopSfx?.thump?.(.35); setTimeout(() => showPage(r.page, r.full ? 7 : 5), 420); s.turn = r.page; if (first && !r.full) K.reward(25);
+    globalThis.__koopSfx?.thump?.(.35); setTimeout(() => showPage(r.page, r.full ? 7 : 5), 420); s.turn = r.page; s.lookT = performance.now(); if (first && !r.full) K.reward(25);
     if (r.full) { K.reward(P.xp + (r.all ? 300 : 0), P.won); setTimeout(() => { if (dead) return; K.say(P.id === 'palace' ? '궁궐 쪽을 다 채웠어요! 한 달 동안 네 궁궐과 종묘에 그냥 들어갑니다.' : P.id === 'town' ? '시장과 성곽 쪽을 다 채웠어요! 전통시장 상품권 {w}원을 받았습니다.' : '골목과 절 쪽을 다 채웠어요! 찻값 {w}원을 받았습니다.', { w: P.won.toLocaleString() }); if (r.all) setTimeout(() => !dead && K.say('도장 열네 개를 모두 모았어요! 옛 서울을 다 걸었습니다.'), 5200); }, 1600); }
   }
-  const look = s => () => { s.turn = s.turn == null || !card ? s.page : (s.turn + 1) % C.PAGES.length; G().hands?.react?.('take', { seconds: .5 }); showPage(s.turn, 5); };
+  const look = s => () => { const now = performance.now(); s.turn = now - (s.lookT ?? -1e9) < 14000 ? (s.turn + 1) % C.PAGES.length : s.page; s.lookT = now;          // again soon after: the next page
+    G().hands?.react?.('take', { seconds: .5 }); showPage(s.turn, 5); };
 
   function jongmyoBooth(d) {
     if (d > 150 || jongmyoMesh || booth?.wait > performance.now()) return; const q = BOOTH; let x = q.x, z = q.z, ok = false;
@@ -226,15 +228,20 @@ export function create(K) {
     for (const u of [-1, 0, 1]) for (const f of [-1, 1]) box(red, u * (W / 2 - .06), .22, f * (v + .01), .14, 2.3, .12);
     for (const u of [-1, 1]) { const m = u * (W / 4 - .02); box(0x2c4148, m, 1.1, v + .012, W / 2 - .34, 1.06, .05); box(0x0f151b, m, 1.1, v + .045, .36, .16, .02); for (let i = -2; i < 3; i++) box(0xa88754, m + i * .28, 1.9, v + .05, .03, .24, .03); box(0x49322a, m, 1.86, v + .05, W / 2 - .34, .05, .04); for (let i = -3; i < 4; i++) box(0xa3866c, m + i * .23, .4, v + .03, .025, .5, .04); }
     for (const f of [-1, 1]) { B.box(tile, 0, 3.0, f * (v + .55) / 2, W + 1.0, .1, v + .72, { rx: f * .42 }); for (let i = 0; i < 22; i++) B.box(0x505661, (i / 21 - .5) * (W + .9), 3.06, f * (v + .55) / 2, .08, .09, v + .74, { rx: f * .42 }); box(0x95634a, 0, 2.68, f * (v + .42), W + .7, .08, .1); }
-    box(tile, 0, 3.3, 0, W + 1.1, .22, .24); for (const f of [-1, 1]) B.add(new THREE.CylinderGeometry(.01, 1.1, .56, 3, 1), 0xe3d8c0, f * (W / 2 - .02), 3.0, 0, { rz: 0, sx: .12, ry: 0 });
-    const c = D.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#153d39'; g.fillRect(0, 0, 512, 96); g.strokeStyle = '#dcbb7c'; g.lineWidth = 4; g.strokeRect(5, 5, 502, 86); g.fillStyle = '#fff4cd'; g.textAlign = 'center'; g.font = 'bold 50px sans-serif'; g.fillText('매 표 소   Tickets', 256, 66, 480); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
-    B.add(new THREE.PlaneGeometry(2.4, .42), 0xffffff, 0, 2.45, v + .15, { uv: [0, 0, 1, 1] }); jongmyoMesh = K.show(B.mesh('visit-jongmyo-booth', { map }));
-    const e = [[-W / 2, -v], [W / 2, -v], [W / 2, v + .3], [-W / 2, v + .3]].map(([u, f]) => [x + u * A + f * S, z - u * S + f * A]), xs = e.map(q => q[0]), zs = e.map(q => q[1]); booth.box = { pts: new Float32Array(e.flat()), x0: min(...xs), x1: max(...xs), z0: min(...zs), z1: max(...zs), top: y + 3.3 }; coll()?.extra?.push(booth.box);
+    box(tile, 0, 3.3, 0, W + 1.1, .22, .24); const g3 = v + .2, end = W / 2, tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 1].flatMap(q => [q * end, 2.66, q * g3, q * end, 2.66, -q * g3, q * end, 3.26, 0])), 3)); tri.computeVertexNormals(); B.add(tri, 0xe3d8c0);
+    const c = D.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#153d39'; g.fillRect(0, 0, 512, 96); g.strokeStyle = '#dcbb7c'; g.lineWidth = 4; g.strokeRect(5, 5, 502, 86); g.fillStyle = '#fff4cd'; g.textAlign = 'center'; g.font = 'bold 50px sans-serif'; g.fillText('매 표 소   Tickets', 256, 66, 480);
+    // the window: sky in the glass and, behind it, the clerk at the counter
+    const sky = g.createLinearGradient(0, 96, 0, 256); for (const [t, k] of [[0, '#22394a'], [.3, '#4b6170'], [.62, '#6d8289'], [1, '#2b434c']]) sky.addColorStop(t, k); g.fillStyle = sky; g.fillRect(0, 96, 512, 160);
+    g.globalAlpha = .62; g.fillStyle = '#1b2a35'; g.beginPath(); g.ellipse(340, 262, 62, 62, 0, 0, 2 * PI); g.fill(); g.fillStyle = '#7d695c'; g.beginPath(); g.ellipse(340, 176, 19, 25, 0, 0, 2 * PI); g.fill(); g.fillStyle = '#15191e'; g.beginPath(); g.ellipse(340, 163, 22, 18, 0, PI, 2 * PI); g.fill(); g.fillRect(318, 160, 6, 22); g.fillRect(356, 160, 6, 22); g.fillStyle = '#0f161c'; g.fillRect(130, 176, 92, 60); g.fillRect(168, 236, 16, 20); g.globalAlpha = 1;
+    g.fillStyle = '#ede7d72a'; for (const i of [96, 132, 420]) { g.beginPath(); g.moveTo(i, 96); g.lineTo(i + 26, 96); g.lineTo(i - 34, 256); g.lineTo(i - 60, 256); g.fill(); }
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    B.add(new THREE.PlaneGeometry(2.4, .42), 0xffffff, 0, 2.45, v + .15, { uv: [0, .63, 1, 1] }); for (const u of [-1, 1]) B.add(new THREE.PlaneGeometry(W / 2 - .36, 1.04), 0xffffff, u * (W / 4 - .02), 1.62, v + .041, { uv: [0, .003, 1, .62] }); jongmyoMesh = K.show(B.mesh('visit-jongmyo-booth', { map }));
+    const e = [[-W / 2, -v], [W / 2, -v], [W / 2, v + .3], [-W / 2, v + .3]].map(([u, f]) => [x + u * A + f * S, z - u * S + f * A]), xs = e.map(q => q[0]), zs = e.map(q => q[1]); booth.box = { pts: new Float32Array(e.flat()), x0: min(...xs), x1: max(...xs), z0: min(...zs), z1: max(...zs), top: y + 3.3 }; coll()?.addExtra?.([booth.box]);
   }
 
   // ---- E key and frame
   function near(x, z, out) {
-    if (busy || !K.onFoot()) return; const y = P().y;
+    if (busy || card || !K.onFoot()) return; const y = P().y;          // no offer under an open page
     if (desk?.mesh) { const s = desk, q = local(s, 0, 0, .6), d = hypot(x - q.x, z - q.z); if (d < 1.5 && abs(y - s.H) < 1.2) { const has = K.kept.stamps?.[s.id]; out.push({ kind: 'visit', s, x: q.x, z: q.z, d, r: 1.4, low: -1, icon: has ? '📖' : '🔖', label: K.L(has ? '도장 수첩 보기' : '기념 도장 찍기'), run: has ? look(s) : stampIt(s) }); } }
     const p = close; if (!p) return;
     for (const w of windowsOf(p)) { const d = hypot(x - w.x, z - w.z); if (d > 1.5 || abs(y - w.y) > 1.6) continue; const label = windowLabel(w); if (label) out.push({ kind: 'visit', s: w, x: w.x, z: w.z, d, r: 1.35, low: -1, icon: w.combi ? '🎫' : '🎟️', label, run: buy(w) }); }
@@ -256,6 +263,6 @@ export function create(K) {
   }
   return {
     near, step, desks, palaces, state, showPage, showTicket, show: { get card() { return card; } }, get booth() { return booth; },          // the rest is for tests and pictures
-    dispose() { dead = true; card?.remove(); if (desk) unbuild(desk); for (const p of palaces) { p.person && (p.person.off = true); p.person?.A?.el?.remove(); for (const w of p.windows || []) w.voice.el?.remove(); } if (booth?.box) { const ex = coll()?.extra, i = ex?.indexOf(booth.box) ?? -1; if (i >= 0) ex.splice(i, 1); } K.clear(); D.getElementById('vt-css')?.remove(); },
+    dispose() { dead = true; card?.remove(); if (desk) unbuild(desk); for (const p of palaces) { p.person && (p.person.off = true); p.person?.A?.el?.remove(); for (const w of p.windows || []) w.voice.el?.remove(); } if (booth?.box) coll()?.removeExtra?.([booth.box]); K.clear(); D.getElementById('vt-css')?.remove(); },
   };
 }

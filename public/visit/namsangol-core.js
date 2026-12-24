@@ -2,8 +2,8 @@
 //   Tuho and jegi are kept in the yards all year (Seoul city news, 2020 and 2023: hoops, tuho and yut in the yards of the houses).
 //   The seesaw is brought out for the Lunar New Year and Chuseok feasts; here it stands every open day (a liberty, not a record).
 //   Houses open Tuesday to Sunday, 9 to 21 from April to October, 9 to 20 from November to March, garden always, entrance free.
-import { fly, ARROWS, POT_D, HAND_H, PERIOD_MS, meterAt } from '../journey/tuho-core.js';
-export { ARROWS, POT_D, HAND_H, PERIOD_MS, meterAt };
+import { fly, ARROWS, POT_D, POT_H, EAR_H, EAR_OFF, HAND_H, PERIOD_MS, meterAt } from '../journey/tuho-core.js';
+export { ARROWS, POT_D, POT_H, EAR_H, EAR_OFF, HAND_H, PERIOD_MS, meterAt };
 const { sin, cos, sqrt, hypot, max, min, abs, PI, atan2 } = Math, G = 9.81;
 
 export const isOpen = (h, day, month) => day !== 1 && h >= 9 && h < (month >= 4 && month <= 10 ? 21 : 20);          // day: 0 Sunday, month: 1 to 12
@@ -11,19 +11,28 @@ export const closing = month => (month >= 4 && month <= 10 ? 21 : 20);
 
 // ---- tuho. The swing of the arm goes back and forth (meterAt); let go inside SPOT and the arrow has the right strength for this distance.
 // Three metres and a mouth of 17 cm forgive nothing, so a throw close to right is helped the rest of the way (both margins are for play).
-export const SPOT = [.51, .73], MID = .62, AIM = .10, GOAL = 5;
-/** speed that drops an arrow into the middle of the mouth */
-export function ideal(hand, pot) {
-  const d = hypot(pot.x - hand[0], pot.z - hand[2]) || 1, dir = [(pot.x - hand[0]) / d, (pot.z - hand[2]) / d]; let a = 2, b = 9;
-  for (let i = 0; i < 22; i++) { const v = (a + b) / 2, r = fly(hand, dir, v, [0, 0], pot), q = r.hit ? 0 : r.short ? -1 : r.long; if (r.hit === 'mouth') { const o = (r.at[0] - pot.x) * dir[0] + (r.at[2] - pot.z) * dir[1]; if (o < 0) a = v; else b = v; } else if (q < 0) a = v; else b = v; }
+// Aim at the pot itself for the mouth. Aim clearly past its side and the arrow is meant for the ear there: two points, half the room for error.
+export const SPOT = [.51, .73], MID = .62, AIM = .08, EAR_AIM = .16, GOAL = 5;
+const turnOf = (a, b) => atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);          // from direction a to b
+/** speed and direction that drop an arrow into the middle of the mouth, or of an ear (e: 1 or -1) */
+export function ideal(hand, pot, e = 0) {
+  // an ear is met like a mouth that stands EAR_OFF to the side and a little lower
+  const q = e ? { ...pot, x: pot.x + e * pot.ex * EAR_OFF, y: pot.y - (POT_H - EAR_H), z: pot.z + e * pot.ez * EAR_OFF } : pot;
+  const d = hypot(q.x - hand[0], q.z - hand[2]) || 1, dir = [(q.x - hand[0]) / d, (q.z - hand[2]) / d]; let a = 2, b = 9;
+  for (let i = 0; i < 22; i++) { const v = (a + b) / 2, r = fly(hand, dir, v, [0, 0], q), o = r.hit === 'mouth' ? (r.at[0] - q.x) * dir[0] + (r.at[2] - q.z) * dir[1] : r.hit ? 0 : r.short ? -1 : r.long; if (o < 0) a = v; else b = v; }
   return { v: (a + b) / 2, dir };
 }
 const past = (x, free) => (abs(x) <= free ? 0 : x - Math.sign(x) * free);
+/** which ear lies on that side of the pot: 1, -1, or 0 for the mouth, null when the eye is nowhere near */
+export function aimOf(hand, look, pot) {
+  const dir = [pot.x - hand[0], pot.z - hand[2]], off = turnOf(dir, look); if (abs(off) <= AIM) return 0; if (abs(off) > EAR_AIM) return null;
+  return turnOf(dir, [dir[0] + pot.ex * EAR_OFF, dir[1] + pot.ez * EAR_OFF]) * off > 0 ? 1 : -1;
+}
 /** hand [x, y, z], look: the way the eye goes [x, z], m: the swing 0..1, pot { x, y, z, ex, ez } */
 export function toss(hand, look, m, pot) {
-  const { v, dir } = ideal(hand, pot), off = past(atan2(dir[0] * look[1] - dir[1] * look[0], dir[0] * look[0] + dir[1] * look[1]), AIM), c = cos(off), s = sin(off), half = (SPOT[1] - SPOT[0]) / 2;
+  const e = aimOf(hand, look, pot), { v, dir } = ideal(hand, pot, e || 0), off = e == null ? past(turnOf(dir, look), AIM) : 0, c = cos(off), s = sin(off), half = (SPOT[1] - SPOT[0]) / (e ? 4 : 2);
   const r = fly(hand, [dir[0] * c - dir[1] * s, dir[0] * s + dir[1] * c], v + past(m - MID, half) * 1.8, [0, 0], pot);
-  r.say = r.hit === 'ear' ? '귀에 걸렸습니다! 두 점' : r.hit ? '들어갔습니다!' : abs(off) > .03 ? '방향이 빗나갔습니다' : m < MID ? '조금 짧았습니다' : '조금 길었습니다'; return r;
+  r.say = r.hit === 'ear' ? '귀에 걸렸습니다! 두 점' : r.hit ? '들어갔습니다!' : e == null ? '방향이 빗나갔습니다' : m < MID ? '조금 짧았습니다' : '조금 길었습니다'; return r;
 }
 export function round() {
   const g = { left: ARROWS, pts: 0, row: 0, best: 0, shots: [], add(r) { g.left--; g.pts += r.pts; g.row = r.pts ? g.row + 1 : 0; g.best = max(g.best, g.row); g.shots.push(r.pts); return g.left === 0; } }; return g;

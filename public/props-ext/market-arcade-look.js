@@ -176,7 +176,8 @@ export function createMarketArcadeLook({ THREE }, scene) {
         const x = (v[0].x + v[1].x + v[2].x) / 3, z = (v[0].z + v[1].z + v[2].z) / 3;
         if (inLane(c, x, z)) {
           const h = (v[0].y + v[1].y + v[2].y) / 3 - (G()?.heightAt?.(x, z) ?? -1e9);
-          if (h > c.low && h < c.high) { const a = I.getX(3 * k); I.setX(3 * k + 1, a); I.setX(3 * k + 2, a); hit = true; cut++; }
+          const tall = Math.max(v[0].y, v[1].y, v[2].y) - Math.min(v[0].y, v[1].y, v[2].y) > .25;          // legs of the stalls reach into the ground
+          if (h > (tall ? -1 : c.low) && h < c.high) { const a = I.getX(3 * k); I.setX(3 * k + 1, a); I.setX(3 * k + 2, a); hit = true; cut++; }
         }
         if (!(k & 2047)) yield;
       }

@@ -12,8 +12,8 @@ for (const d of [2.5, 3, 3.6, 4.2]) for (const y of [1.1, 1.3]) {
   const hand = [.2, y, d], look = [0, -1], at = m => C.toss(hand, look, m, pot);
   assert.equal(at(C.MID).hit, 'mouth', `${d} m`); for (const m of C.SPOT) assert.equal(at(m).hit, 'mouth'); assert.equal(at(.2).hit, null); assert.equal(at(1).hit, null); assert.equal(at(.2).say, '조금 짧았습니다'); assert.equal(at(1).say, '조금 길었습니다');
 }
-{ const hand = [0, 1.2, 3], turn = a => [Math.sin(a), -Math.cos(a)]; assert.equal(C.toss(hand, turn(.09), C.MID, pot).hit, 'mouth'); assert.equal(C.toss(hand, turn(.3), C.MID, pot).say, '방향이 빗나갔습니다');
-  let ears = 0; for (let a = -.2; a <= .2; a += .004) if (C.toss(hand, turn(a), C.MID, pot).hit === 'ear') ears++; assert.ok(ears >= 2, 'the ears can be reached on purpose');
+{ const hand = [0, 1.2, 3], turn = a => [Math.sin(a), -Math.cos(a)]; assert.equal(C.toss(hand, turn(.07), C.MID, pot).hit, 'mouth'); assert.equal(C.toss(hand, turn(.3), C.MID, pot).say, '방향이 빗나갔습니다');
+  let ears = 0; for (let a = -.2; a <= .2; a += .004) if (C.toss(hand, turn(a), C.MID, pot).hit === 'ear') ears++; assert.ok(ears >= 30, 'the ears can be reached on purpose'); assert.equal(C.toss(hand, turn(.12), C.MID, pot).at[0] > 0, true); assert.equal(C.toss(hand, turn(-.12), C.MID, pot).at[0] < 0, true); assert.equal(C.toss(hand, turn(.12), C.SPOT[0], pot).hit, null, 'an ear forgives less');
   let ms = 0; for (let t = 0; t < C.PERIOD_MS; t += 5) if (C.toss(hand, [0, -1], C.meterAt(t, 0), pot).hit) ms += 5; assert.ok(ms > 300 && ms < 700, `time to let go in: ${ms} ms of ${C.PERIOD_MS}`); }
 { const g = C.round(); let end = false; for (let i = 0; i < C.ARROWS; i++) end = g.add({ pts: i % 5 ? 1 : 0 }); assert.ok(end); assert.equal(g.pts, 8); assert.equal(g.best, 4); }
 

@@ -7,22 +7,22 @@
 //   sells what, sizes, colours and signs are estimates after free photographs; no stall's own name is shown.
 //   Hours 9 to 23 every day. Rules and prices: market-food-core.js. One mesh, a second small one only while something moves in it.
 import * as R from './market-food-core.js';
-import { sheet, paint, builder, hand, takeSeat, chopsticks, crowd, solids, block, voices, route, chance, nightOf, smooth, cue, won, PIC, toWorld } from './market-table.js';
+import { sheet, paint, builder, hand, takeSeat, chopsticks, crowd, solids, block, voices, route, chance, nightOf, smooth, cue, won, PIC, POINT } from './market-table.js';
 
 const { sin, cos, PI, hypot, min, max, abs, exp, atan2, floor } = Math;
 // the lane, west to east, and the middle of each stall as metres along it (x of the crossing about 1881)
-const LANE = [[1837.6, -371.4], [1854.9, -374.1], [1868.2, -374.7], [1881.5, -375.4], [1930.3, -376.6], [1937.3, -376.9]];
+const LANE = [[1837.6, -372.4], [1854.9, -375.0], [1868.2, -375.3], [1881.5, -375.7], [1930.3, -377.0], [1937.3, -377.2]];
 export const STALLS = [[20.8, 'sundae'], [26.2, 'mandu'], [31.6, 'gimbap'], [37.0, 'bindae'], [49.6, 'bindae'], [55.0, 'gimbap'], [60.4, 'noodle'], [65.8, 'tteok'], [71.2, 'bindae']];
 const MENU = { bindae: ['bindae', 'tteok'], gimbap: ['gimbap', 'tteok', 'sundae'], noodle: ['noodle', 'mandu', 'gimbap'], mandu: ['mandu', 'noodle'], tteok: ['tteok', 'gimbap', 'sundae'], sundae: ['sundae', 'tteok', 'gimbap'] };
 const LONG = 4.2, SEAT = [-1.55, -1.0, -.1, .75, 1.35], MINE = 2, HB = .42, TOP = .78, ZS = 1.46, ZP = .93, JOB = 4;          // JOB: the stall that takes a helper
 const SIGNS = [['녹두빈대떡', '#d8241c', '#fff3c4'], ['꼬마김밥 전문', '#f4c20d', '#1d1a17'], ['손칼국수 수제비', '#1f5fa8', '#ffffff'], ['고기만두 김치만두', '#0f6b46', '#ffffff'], ['떡볶이 순대 어묵', '#e8590c', '#ffffff'], ['모둠순대 머리고기', '#8f1d2c', '#ffe9b0'], ['광장시장 먹자골목', '#15306b', '#ffd84a'], ['비단 한복 침구', '#7a2a6a', '#ffffff'], ['폐백 이바지 음식', '#b3202a', '#ffffff'], ['건어물 견과', '#f2efe6', '#b3202a'],
-  ['가격표시 빈대떡 6,000원', '#fffdf4', '#1c1c1c'], ['가격표시 김밥 3,000원', '#fffdf4', '#1c1c1c'], ['가격표시 칼국수 7,000원', '#fffdf4', '#1c1c1c'], ['가격표시 만두 6,000원', '#fffdf4', '#1c1c1c'], ['가격표시 떡볶이 5,000원', '#fffdf4', '#1c1c1c'], ['가격표시 순대 5,000원', '#fffdf4', '#1c1c1c']];
+  ['빈대떡 6,000원', '#fffdf4', '#1c1c1c'], ['김밥 3,000원', '#fffdf4', '#1c1c1c'], ['칼국수 7,000원', '#fffdf4', '#1c1c1c'], ['만두 6,000원', '#fffdf4', '#1c1c1c'], ['떡볶이 5,000원', '#fffdf4', '#1c1c1c'], ['순대 5,000원', '#fffdf4', '#1c1c1c']];
 const SIGN = { bindae: [0, 10], gimbap: [1, 11], noodle: [2, 12], mandu: [3, 13], tteok: [4, 14], sundae: [5, 15] };
 const CAKE = i => [-1.0 + i * .27, -.96];          // the row of the helper, seen from the lane
 
 export function create(K) {
   const { THREE, L } = K, G = K.G, lane = route(LANE), U = { t: { value: 0 }, n: { value: 0 }, sheet: { value: .5 } }, tex = sheet(K, SIGNS), mat = paint(K, tex, U), H = hand(K, mat), chop = chopsticks(H), folk = crowd(), talk = voices(L);
-  let dead = false, mesh = null, unblock = null, slow = 0, open = null, near0 = 1e9, busy = false, seat = null, meal = null, job = null, sizzleT = 0, mill = 0, dipped = false;
+  let dead = false, mesh = null, unblock = null, slow = 0, open = null, near0 = 1e9, busy = false, seat = null, meal = null, job = null, sizzleT = 0, mill = 0, lit = false;
   const stalls = STALLS.map(([s, kind], i) => ({ ...lane.at(s), i, kind, menu: MENU[kind], key: {}, act: {}, cook: null }));
   const W = (s, x, y, z) => { const c = cos(s.yaw), n = sin(s.yaw); return [s.x + c * x + n * z, s.y + y, s.z - n * x + c * z]; };
   const own = (s, x, z) => { const a = x - s.x, b = z - s.z, c = cos(s.yaw), n = sin(s.yaw); return [c * a - n * b, n * a + c * b]; };
@@ -31,8 +31,8 @@ export function create(K) {
 
   // ---- food as it stands on the counter (z: the side of the guests is +)
   const GOODS = {
-    bindae: (T, x, z) => { T.box(0xb9bdc0, x, TOP, z, .40, .02, .34); T.stack(x - .09, TOP + .02, z, 4).stack(x + .1, TOP + .02, z - .03, 3); },
-    gimbap: (T, x, z) => T.box(0xb9bdc0, x, TOP, z, .42, .02, .30).gimbap(x, TOP + .02, z, .36),
+    bindae: (T, x, z) => { T.box(0x989fa3, x, TOP, z, .40, .02, .34); T.stack(x - .09, TOP + .02, z, 4).stack(x + .1, TOP + .02, z - .03, 3); },
+    gimbap: (T, x, z) => T.box(0x989fa3, x, TOP, z, .42, .02, .30).gimbap(x, TOP + .02, z, .36),
     tteok: (T, x, z) => T.pan(PIC.tteok, x, TOP, z, .42, .32, .05), sundae: (T, x, z) => T.pan(PIC.sundae, x, TOP, z, .42, .30, .08),
     noodle: (T, x, z) => T.bowl(0xc9ccce, x - .1, TOP, z, .11, .07, PIC.noodle, .03).bowl(0xc9ccce, x + .12, TOP, z - .02, .11, .07, PIC.noodle, .03),
     mandu: (T, x, z) => { T.ring(0xb08a52, x, TOP, z, .19, .19, .07, 12).disc(0xe9e2cf, x, TOP + .06, z, .185, 12); for (let i = 0; i < 5; i++) T.heap(PIC.mandu, x + sin(i * 1.257) * .10, TOP + .055, z + cos(i * 1.257) * .10, .058, .05, 5); },
@@ -40,22 +40,22 @@ export function create(K) {
   // what stands on the side of the passers-by, where it is cooked (z: -)
   const COOK = {
     bindae(T, s) {
-      const gx = s.i === JOB ? -.33 : -.35; T.box(0x92979a, gx, .10, -.82, 1.75, .66, .72).box(0x23190f, gx, .76, -.82, 1.68, .02, .66); for (const z of [-.47, -1.17]) T.box(0xc3c6c8, gx, .76, z, 1.75, .05, .025); for (const x of [-.87, .87]) T.box(0xc3c6c8, gx + x, .76, -.82, .025, .05, .72);
+      const gx = s.i === JOB ? -.33 : -.35; T.box(0x7d8488, gx, .10, -.82, 1.75, .66, .72).box(0x23190f, gx, .76, -.82, 1.68, .02, .66); for (const z of [-.47, -1.17]) T.box(0xa4abaf, gx, .76, z, 1.75, .05, .025); for (const x of [-.87, .87]) T.box(0xa4abaf, gx + x, .76, -.82, .025, .05, .72);
       for (let i = 0; i < (s.i === JOB ? 4 : 7); i++) { const c = s.i === JOB ? [-.95 + i * .4, -.64] : [-1.02 + (i % 5) * .3 + (i > 4 ? .14 : 0), i > 4 ? -.98 : -.66]; T.cake(c[0], .78, c[1], .092, chance(i, s.i) < .25 ? PIC.batter : PIC.cake); }
-      for (let i = 0; i < 5; i++) T.stack(.80 + (i % 3) * .2, .83, i > 2 ? -.98 : -.72, 3 + floor(chance(i, s.i + 3) * 4)); T.box(0x92979a, 1.02, .10, -.85, .78, .70, .6).box(0xc3c6c8, 1.02, .80, -.85, .78, .03, .6);
+      for (let i = 0; i < 5; i++) T.stack(.80 + (i % 3) * .2, .83, i > 2 ? -.98 : -.72, 3 + floor(chance(i, s.i + 3) * 4)); T.box(0x7d8488, 1.02, .10, -.85, .78, .70, .6).box(0xa4abaf, 1.02, .80, -.85, .78, .03, .6);
       // stone mill on its stand at the end, its bowl of beans and the bucket of batter (the grip turns: hand mesh)
       T.box(0x8d9194, -1.62, .0, -.80, .55, .50, .55).ring(0x8b877f, -1.62, .50, -.80, .25, .25, .11, 12).disc(0xddd0a0, -1.62, .605, -.80, .25, 12).ring(0x9b978f, -1.62, .62, -.80, .19, .19, .12, 12).disc(0x9b978f, -1.62, .74, -.80, .19, 12).disc(0x2e2a26, -1.55, .743, -.80, .03, 6);
-      T.bowl(0xc3c6c8, -1.60, 0, -1.3, .19, .24, PIC.batter, .02).steam(gx, .86, -.8, 1.1, 1.1).steam(gx + .4, .86, -.75, .7, .9);
+      T.bowl(0xa4abaf, -1.60, 0, -1.3, .19, .24, PIC.batter, .02).steam(gx, .86, -.8, 1.1, 1.1).steam(gx + .4, .86, -.75, .7, .9);
     },
-    gimbap(T) { T.box(0x92979a, 0, .1, -.82, 3.4, .68, .6).box(0xd8d4c8, 0, .78, -.82, 3.4, .02, .6); for (const x of [-1.1, -.15]) T.gimbap(x, .80, -.84, .88, 6); T.bowl(0xc3c6c8, .75, .80, -.75, .17, .10, PIC.rice, .05).bowl(0xc3c6c8, 1.10, .80, -.68, .17, .09, PIC.carrot, .08).bowl(0xc3c6c8, 1.46, .80, -.72, .17, .09, PIC.namul, .08).bowl(0xc3c6c8, 1.28, .80, -.99, .16, .09, PIC.egg, .07).steam(.75, .9, -.75, .3, .5); },
-    noodle(T) { T.box(0x92979a, 0, .1, -.82, 3.4, .60, .6); for (const x of [-1.15, -.45]) T.ring(0xb7bbbe, x, .70, -.80, .27, .27, .36, 12).disc(0xe8e0c8, x, 1.03, -.80, .255, 12).steam(x, 1.02, -.8, .6, 1.3); T.box(0xd9c49a, .55, .70, -.82, .95, .04, .55); for (let i = 0; i < 4; i++) T.heap(PIC.noodle, .25 + i * .2, .74, -.70 - (i % 2) * .2, .10, .06, 7); T.heap(PIC.rice, .3, .74, -1.0, .1, .08); for (let i = 0; i < 3; i++) T.ring(0xe8e4da, 1.2 + i * .19, .70, -.8, .07, .09, .16 + i * .05, 8).ring(0xf4f1e8, 1.2 + i * .19, .86 + i * .05, -.8, .06, .09, .06, 8); },
-    mandu(T) { T.box(0x92979a, 0, .1, -.82, 3.4, .60, .6); for (const x of [-1.1, -.35]) { for (let k = 0; k < 3; k++) T.ring(k & 1 ? 0xa57e48 : 0xb8925a, x, .70 + k * .13, -.8, .29, .29, .12, 12); T.disc(0xe9e2cf, x, 1.08, -.8, .28, 12); for (let i = 0; i < 6; i++) T.heap(PIC.mandu, x + sin(i * 1.047) * .16, 1.07, -.8 + cos(i * 1.047) * .16, .085, .07, 5); T.steam(x, 1.1, -.8, .65, 1.2); } T.box(0xc9ccce, .85, .70, -.82, 1.1, .02, .56); T.pan(PIC.mandu, .85, .70, -.82, 1.0, .5, .09); },
-    tteok(T) { T.box(0x92979a, 0, .1, -.82, 3.4, .60, .6).pan(PIC.tteok, -1.05, .70, -.82, .95, .55, .08).pan(PIC.tteok, .0, .70, -.82, .9, .55, .06).steam(-1.05, .82, -.8, .9, .9); T.pan(PIC.sundae, 1.05, .70, -.82, .9, .55, .12); for (let i = 0; i < 4; i++) T.box(0xc9a468, .8 + i * .15, .78, -1.0, .008, .26, .008, { rx: -.35 }); },
-    sundae(T) { T.box(0x92979a, 0, .1, -.82, 3.4, .60, .6); for (const x of [-1.1, -.1]) { T.pan(PIC.sundae, x, .70, -.82, .85, .56, .16); T.add(new THREE.TorusGeometry(.16, .045, 5, 9), 0x3b2520, x, .88, -.82, { rx: PI / 2 }); } T.steam(-.6, .95, -.8, .9, 1.0).pan(PIC.tteok, 1.05, .70, -.82, .85, .55, .06); },
+    gimbap(T) { T.box(0x7d8488, 0, .1, -.82, 3.4, .68, .6).box(0xd8d4c8, 0, .78, -.82, 3.4, .02, .6); for (const x of [-1.1, -.15]) T.gimbap(x, .80, -.84, .88, 6); T.bowl(0xa4abaf, .75, .80, -.75, .17, .10, PIC.rice, .05).bowl(0xa4abaf, 1.10, .80, -.68, .17, .09, PIC.carrot, .08).bowl(0xa4abaf, 1.46, .80, -.72, .17, .09, PIC.namul, .08).bowl(0xa4abaf, 1.28, .80, -.99, .16, .09, PIC.egg, .07).steam(.75, .9, -.75, .3, .5); },
+    noodle(T) { T.box(0x7d8488, 0, .1, -.82, 3.4, .60, .6); for (const x of [-1.15, -.45]) T.ring(0xb7bbbe, x, .70, -.80, .27, .27, .36, 12).disc(0xe8e0c8, x, 1.03, -.80, .255, 12).steam(x, 1.02, -.8, .6, 1.3); T.box(0xd9c49a, .55, .70, -.82, .95, .04, .55); for (let i = 0; i < 4; i++) T.heap(PIC.noodle, .25 + i * .2, .74, -.70 - (i % 2) * .2, .10, .06, 7); T.heap(PIC.rice, .3, .74, -1.0, .1, .08); for (let i = 0; i < 3; i++) T.ring(0xe8e4da, 1.2 + i * .19, .70, -.8, .07, .09, .16 + i * .05, 8).ring(0xf4f1e8, 1.2 + i * .19, .86 + i * .05, -.8, .06, .09, .06, 8); },
+    mandu(T) { T.box(0x7d8488, 0, .1, -.82, 3.4, .60, .6); for (const x of [-1.1, -.35]) { for (let k = 0; k < 3; k++) T.ring(k & 1 ? 0xa57e48 : 0xb8925a, x, .70 + k * .13, -.8, .29, .29, .12, 12); T.disc(0xe9e2cf, x, 1.08, -.8, .28, 12); for (let i = 0; i < 6; i++) T.heap(PIC.mandu, x + sin(i * 1.047) * .16, 1.07, -.8 + cos(i * 1.047) * .16, .085, .07, 5); T.steam(x, 1.1, -.8, .65, 1.2); } T.box(0xc9ccce, .85, .70, -.82, 1.1, .02, .56); T.pan(PIC.mandu, .85, .70, -.82, 1.0, .5, .09); },
+    tteok(T) { T.box(0x7d8488, 0, .1, -.82, 3.4, .60, .6).pan(PIC.tteok, -1.05, .70, -.82, .95, .55, .08).pan(PIC.tteok, .0, .70, -.82, .9, .55, .06).steam(-1.05, .82, -.8, .9, .9); T.pan(PIC.sundae, 1.05, .70, -.82, .9, .55, .12); for (let i = 0; i < 4; i++) T.box(0xc9a468, .8 + i * .15, .78, -1.0, .008, .26, .008, { rx: -.35 }); },
+    sundae(T) { T.box(0x7d8488, 0, .1, -.82, 3.4, .60, .6); for (const x of [-1.1, -.1]) { T.pan(PIC.sundae, x, .70, -.82, .85, .56, .16); T.add(new THREE.TorusGeometry(.16, .045, 5, 9), 0x3b2520, x, .88, -.82, { rx: PI / 2 }); } T.steam(-.6, .95, -.8, .9, 1.0).pan(PIC.tteok, 1.05, .70, -.82, .85, .55, .06); },
   };
   function fixed(T, s) {
     T.at(s.x, s.y, s.z, s.yaw); const tone = [0xa8362c, 0x2d6a47, 0x2b4a86][s.i % 3];
-    T.box(0x9da2a5, 0, .08, .78, LONG, TOP - .10, .56).box(0xb9bdc0, 0, TOP - .02, .80, LONG + .06, .02, .64).face(tone, 0, .40, 1.075, LONG, .52); if (s.kind !== 'bindae') T.face([0x2b4a86, 0x8f2b24, 0x2d6a47][s.i % 3], 0, .40, -1.125, 3.36, .54);
+    T.box(0x82898d, 0, .08, .78, LONG, TOP - .10, .56).box(0x989fa3, 0, TOP - .02, .80, LONG + .06, .02, .64).face(tone, 0, .40, 1.075, LONG, .52); T.face([0x2b4a86, 0x8f2b24, 0x2d6a47][s.i % 3], s.kind === 'bindae' ? (s.i === JOB ? -.33 : -.35) : 0, .40, s.kind === 'bindae' ? -1.187 : -1.125, s.kind === 'bindae' ? 1.72 : 3.36, .54);
     for (const x of [-LONG / 2 + .04, LONG / 2 - .04]) for (const z of [-1.08, 1.04]) T.ring(0x8f9497, x, 0, z, .03, .03, 2.62, 4); for (const z of [-1.08, 1.04]) T.box(0x8f9497, 0, 2.02, z, LONG, .04, .04);
     const [a, b] = SIGN[s.kind]; T.sign(a, 0, 2.08, 1.06, 2.5, .48).sign(a, 0, 2.08, -1.10, 2.5, .48); for (const x of [-1.68, 1.68]) T.sign(b, x, 2.14, x > 0 ? 1.06 : -1.10, .80, .26);
     // the heated bench: a long low box, a blanket over the warm mat, its flex
@@ -64,7 +64,7 @@ export function create(K) {
   }
   const blanket = (() => { const u = (640 + 4 * 64) / 1024; return [u + .002, 1 - 190 / 512, u + .06, 1 - 130 / 512]; })();
   function goods(T, s) {
-    T.at(s.x, s.y, s.z, s.yaw); COOK[s.kind](T, s); s.menu.forEach((k, i) => GOODS[k](T, itemX(s, i), .64)); if (s.menu.length < 3) T.bowl(0xc3c6c8, -1.45, TOP, .64, .19, .10, PIC.namul, .10).bowl(0xc3c6c8, 1.25, TOP, .64, .19, .10, PIC.carrot, .10); else T.bowl(0xc3c6c8, -1.7, TOP, .64, .18, .10, PIC.noodle, .08).bowl(0xc3c6c8, 1.65, TOP, .64, .18, .10, PIC.namul, .10);
+    T.at(s.x, s.y, s.z, s.yaw); COOK[s.kind](T, s); s.menu.forEach((k, i) => GOODS[k](T, itemX(s, i), .64)); if (s.menu.length < 3) T.bowl(0xa4abaf, -1.45, TOP, .64, .19, .10, PIC.namul, .10).bowl(0xa4abaf, 1.25, TOP, .64, .19, .10, PIC.carrot, .10); else T.bowl(0xa4abaf, -1.7, TOP, .64, .18, .10, PIC.noodle, .08).bowl(0xa4abaf, 1.65, TOP, .64, .18, .10, PIC.namul, .10);
     SEAT.forEach((x, i) => { if (i === MINE || !sits(s, i)) return; const k = s.menu[i % s.menu.length]; if (k === 'noodle') T.bowl(0xe8e4da, x, TOP, ZP, .095, .065, PIC.noodle, .015).steam(x, TOP + .06, ZP, .22, .4); else T.ring(0xece9e1, x, TOP, ZP, .07, .1, .02, 8).heap({ bindae: PIC.cake, tteok: PIC.tteok, gimbap: PIC.gimbap, sundae: PIC.sundae, mandu: PIC.mandu }[k], x, TOP + .008, ZP, .088, .035, 6); });
     T.ring(0xb42a20, SEAT[MINE] + .52, TOP, .90, .028, .024, .15, 7).ring(0xc7cacc, SEAT[MINE] - .48, TOP, .90, .05, .05, .11, 8);          // ketchup red sauce bottle, the can of chopsticks
   }
@@ -73,12 +73,12 @@ export function create(K) {
   async function build() {
     for (const s of stalls) s.y = K.ground(s.x, s.z); if (stalls.some(s => !Number.isFinite(s.y))) return false; const T = builder(K);
     // above the lane: flag strings from side to side and big boards along both eaves
-    for (let s = 16, i = 0; s < 78; s += 3.6, i++) { const p = lane.at(s), y = K.ground(p.x, p.z) + 5.3 + (i % 3) * .28, a = [p.x + sin(p.yaw) * 3.9, y, p.z + cos(p.yaw) * 3.9], b = [p.x - sin(p.yaw) * 3.9, y + .15, p.z - cos(p.yaw) * 3.9]; T.flags(a, b, 9, i * 4); if (i % 5 === 4) await pause(); }
-    for (const side of [-1, 1]) for (let s = 18, i = 0; s < 76; s += 4.9, i++) { if (s > 40 && s < 47) continue; const p = lane.at(s); T.at(p.x, K.ground(p.x, p.z), p.z, p.yaw); T.sign([6, 1, 8, 0, 7, 2, 9, 5, 3, 4][(i * 3 + (side > 0 ? 4 : 0)) % 10], 0, 3.45, side * 3.75, 4.1, .82, false === (side < 0)).box(0x4d6f5c, 0, 4.36, side * 3.78, 4.6, .10, .10); }
-    for (const s of stalls) fixed(T, s); const mark = T.triangles * 3; await pause(); for (const s of stalls) { goods(T, s); if (s.i % 4 === 3) await pause(); if (dead) return true; }
+    for (let s = 16, i = 0; s < 78; s += 4, i++) { const p = lane.at(s), y = K.ground(p.x, p.z) + 5.3 + (i % 3) * .28, a = [p.x + sin(p.yaw) * 2.75, y, p.z + cos(p.yaw) * 2.75], b = [p.x - sin(p.yaw) * 2.75, y + .15, p.z - cos(p.yaw) * 2.75]; T.flags(a, b, 8, i * 4); if (i % 5 === 4) await pause(); }
+    for (const side of [-1, 1]) for (let s = 18, i = 0; s < 76; s += 4.9, i++) { if (s > 40 && s < 47) continue; const p = lane.at(s); T.at(p.x, K.ground(p.x, p.z), p.z, p.yaw); T.sign([6, 1, 8, 0, 7, 2, 9, 5, 3, 4][(i * 3 + (side > 0 ? 4 : 0)) % 10], 0, 3.45, side * 2.68, 4.1, .82, false === (side < 0)).box(0x4d6f5c, 0, 4.36, side * 2.7, 4.6, .10, .10); }
+    for (const s of stalls) fixed(T, s); const mark = T.S.triangles * 3; await pause(); for (const s of stalls) { goods(T, s); if (s.i % 4 === 3) await pause(); if (dead) return true; }
     mesh = K.show(T.finish('visit-gwangjang', mat, mark));
     unblock = solids(stalls.flatMap(s => [block([[-LONG / 2, -1.18], [LONG / 2, -1.18], [LONG / 2, 1.1], [-LONG / 2, 1.1]].map(([a, b]) => { const p = W(s, a, 0, b); return [p[0], p[2]]; }), s.y + 1.0)]));
-    folk.set(stalls.flatMap(s => { const out = [], add = (id, x, z, yaw, o) => { const p = W(s, x, 0, z); out.push({ id: `gwangjang-${s.i}-${id}`, x: p[0], y: s.y, z: p[2], yaw, ...o }); }; add('cook', s.kind === 'bindae' ? .1 : -.6, -.18, s.yaw + (s.kind === 'bindae' ? PI : 0), { age: 52 + s.i * 3 % 17, sex: '여자', task: 'serve', duty: 1 });
+    folk.set(stalls.flatMap(s => { const out = [], add = (id, x, z, yaw, o) => { const p = W(s, x, 0, z); out.push({ id: `gwangjang-${s.i}-${id}`, x: p[0], y: s.y, z: p[2], yaw, ...o }); }; add('cook', s.kind === 'bindae' ? .1 : -.6, -.18, s.yaw + (s.kind === 'bindae' ? PI : 0), { age: 52 + s.i * 3 % 17, sex: '여자', task: 'prep', duty: 'cook', col: [0xb3202a, 0x23407a, 0xa8322a, 0x6a2a5a][s.i % 4] });
       SEAT.forEach((x, i) => { if (sits(s, i)) add('g' + i, x, ZS, s.yaw + PI, { age: 21 + floor(chance(s.i, i) * 45), sex: chance(i, s.i) < .5 ? '남자' : '여자', seat: HB, eat: 1 }); }); return out; }));
     for (const s of stalls) s.cook = folk.list.find(q => q.id === `gwangjang-${s.i}-cook`); return true;
   }
@@ -144,10 +144,10 @@ export function create(K) {
       const [x, z] = CAKE(i), p = W(s0, x, .78, z), c = job?.on ? job.g.cakes[i] : null; if (!c) { if (i < 6) H.put(DISC, ...p, i); continue; } const age = job.g.t - c.on; if (age <= 0) continue; const size = min(1, .35 + age * .9);
       if (c.turned == null) { const b = R.brown(age); H.put(RAW, p[0], p[1], p[2], i, 0, 0, size, tintOf(b)); } else { const h = job.hop?.i === i ? min(1, job.hop.t / .55) : 1; H.put(h < .5 ? RAW : DISC, p[0], p[1] + .26 * 4 * h * (1 - h), p[2], i, h * PI + (h >= .5 ? PI : 0), 0, 1, h < .5 ? tintOf(R.brown(c.turned - c.on)) : c.grade === 'burnt' ? [.22, .16, .12] : c.grade === 'gold' ? [1.05, .98, .85] : [1.1, 1.12, 1.1]); }
     }
-    if (job?.on) { const j = job, [x, z] = CAKE(min(R.CAKES - 1, j.g.next)); j.at[0] += (x - j.at[0]) * (1 - exp(-9 * dt)); j.dip = max(0, j.dip - dt * 2.2); const p = W(s0, j.at[0], .80 + .05 - .05 * smooth(j.dip) + .10 * sin(PI * j.dip), z - .12); H.put(SPAT, p[0], p[1], p[2], s0.yaw, -.5 * sin(PI * j.dip)); const h = W(s0, j.at[0], .92 + .10 * sin(PI * j.dip), z - .32); j.c.job.do = 'use_at'; j.c.job.arg.k = 1; j.c.job.arg.hand = 'shaft'; j.c.job.arg.palm = [-.3, -.9, .1]; j.c.job.at = { point: { x: h[0], y: h[1], z: h[2] } }; }
+    if (job?.on) { const j = job, [x, z] = CAKE(min(R.CAKES - 1, j.g.next)); j.at[0] += (x - j.at[0]) * (1 - exp(-9 * dt)); j.dip = max(0, j.dip - dt * 2.2); const p = W(s0, j.at[0], .80 + .05 - .05 * smooth(j.dip) + .10 * sin(PI * j.dip), z - .12); H.put(SPAT, p[0], p[1], p[2], s0.yaw, -.5 * sin(PI * j.dip)); const h = W(s0, j.at[0], .92 + .10 * sin(PI * j.dip), z - .32); j.c.job.do = 'use_at'; j.c.job.arg.k = 1; j.c.job.arg.hand = 'shaft'; j.c.job.arg.palm = [-.3, -.9, .1]; const e = W(s0, .12, .90, -1.22); j.c.job.at = { point: { x: h[0], y: h[1], z: h[2] }, other: { x: e[0], y: e[1], z: e[2] } }; }
     if (seat?.c.on) { const jb = seat.c.job, T = table(seat.s), m = meal;
       if (m?.stage === 'eat' || m?.stage === 'done' && m.t < 1.2) { chop.step(dt, jb, [T.plate[0], T.plate[1] + .10, T.plate[2]]); chop.draw(jb); }
-      else if (!m) { const i = aimed(seat.s), p = seat.pay?.at || W(seat.s, itemX(seat.s, i), TOP + .20, .74); jb.do = 'use_at'; jb.arg.k = seat.pay ? 1 : .8; jb.arg.hand = 'point'; jb.arg.palm = null; (seat.aim ||= [...p]).forEach((v, k) => { seat.aim[k] += (p[k] - v) * (1 - exp(-10 * dt)); }); jb.at = { point: { x: seat.aim[0], y: seat.aim[1], z: seat.aim[2] } }; } else { jb.do = 'table'; jb.at = null; }
+      else if (!m) { const i = aimed(seat.s), p = seat.pay?.at || W(seat.s, itemX(seat.s, i), TOP + .20, .74); jb.do = POINT; jb.arg.k = seat.pay ? 1 : .8; jb.arg.hand = 'point'; jb.arg.palm = null; (seat.aim ||= [...p]).forEach((v, k) => { seat.aim[k] += (p[k] - v) * (1 - exp(-10 * dt)); }); jb.at = { point: { x: seat.aim[0], y: seat.aim[1], z: seat.aim[2] } }; } else { jb.do = 'table'; jb.at = null; }
       if (m) plateUp(m, T);
     }
     H.end();
@@ -157,6 +157,9 @@ export function create(K) {
     if (m.f === 'noodle') { H.put(BOWL, ...p); H.put(SOUP, ...p); if (m.left) H.put(NOOD, p[0], p[1], p[2], 0, 0, 0, .55 + .45 * m.left / n); } else H.put(PLATE, ...p); if (m.F.dip) H.put(DIP, ...T.dip);
     if (m.f !== 'noodle') for (let i = 0, k = m.f === 'gimbap' ? m.left * 2 : m.left; i < k; i++) { const o = spotOf(m.f, i, n), c = cos(s.yaw), q = sin(s.yaw); H.put(PC[m.f], p[0] + c * o[0] + q * o[2], p[1] + o[1], p[2] - q * o[0] + c * o[2], s.yaw + (m.f === 'bindae' ? i * 2 * PI / 5 : m.f === 'gimbap' ? 0 : i * 1.3)); }
   }
+
+  const rows = () => stalls.flatMap(s => [[-1.2, 1.9], [1.2, -1.6]].map(([a, b]) => { const p = W(s, a, 0, b); return [p[0], p[2], s.y + 2.9, '', 0, 0, 0, 1, 1.5, .8, 1]; }));
+  function lampsOn(on) { const l = G()?.streetlights; if (!l || on === lit) return; lit = on; if (on) (l.areaFronts ||= new Map()).set('market-gwangjang', rows()); else l.areaFronts?.delete('market-gwangjang'); }
 
   build().catch(e => console.warn('[gwangjang]', e));
   return {
@@ -172,12 +175,12 @@ export function create(K) {
     },
     step(dt) {
       if (dead || !mesh) return; U.t.value = (U.t.value + dt) % 1000; talk.step(dt); const P = G().st.pos;
-      if ((slow -= dt) <= 0) { slow = .5; near0 = min(...stalls.map(s => hypot(s.x - P.x, s.z - P.z))); mesh.visible = near0 < 250; const h = K.hour(), on = R.foodOpen(h); if (on !== open) { open = on; const f = mesh.userData.fixed; mesh.geometry.setDrawRange(0, on ? Infinity : f); } U.n.value = on ? nightOf() : -.3; folk.step(on && near0 < 45);
+      if ((slow -= dt) <= 0) { slow = .5; near0 = min(...stalls.map(s => hypot(s.x - P.x, s.z - P.z))); mesh.visible = near0 < 250; const h = K.hour(), on = R.foodOpen(h); if (on !== open) { open = on; const f = mesh.userData.fixed; mesh.geometry.setDrawRange(0, on ? Infinity : f); } U.n.value = on ? nightOf() : -.3; folk.step(on && near0 < 45); lampsOn(on && U.n.value > .3 && near0 < 200);
         if (on && near0 < 9 && (sizzleT -= .5) <= 0) { sizzleT = 7; const s = stalls.filter(q => q.kind === 'bindae').sort((a, b) => hypot(a.x - P.x, a.z - P.z) - hypot(b.x - P.x, b.z - P.z))[0]; cue('sizzle', .16, s.x, s.z, { dur: 6.5 }); } }
       if (meal) { meal.t += dt; if (meal.stage === 'cook' && meal.t > meal.F.cook) { meal.stage = 'eat'; cue('kiosk_tap', .2, undefined, undefined, { rate: .8 }); } }
       if (job?.on && !job.paid) { if (job.hop) job.hop.t += dt; const b = R.cook(job.g, dt); if (b >= 0) talk.tell(helper.cook, '이건 탔네, 내가 뺄게요!', 2.2); if (R.griddleDone(job.g) && !(job.hop && job.hop.t < .8)) { finishJob(false); const c = job.c; setTimeout(() => { if (!dead && !c.over) { c.end(); } }, 900); } }
       if (near0 < 16) draw(dt); else if (H.triangles) { H.begin(0, 0, 0); H.end(); }
     },
-    dispose() { dead = true; seat?.c.end(); job?.c.end(); unblock?.(); folk.clear(); talk.clear(); K.clear(); tex.dispose(); },
+    dispose() { dead = true; lampsOn(false); seat?.c.end(); job?.c.end(); unblock?.(); folk.clear(); talk.clear(); K.clear(); tex.dispose(); },
   };
 }
