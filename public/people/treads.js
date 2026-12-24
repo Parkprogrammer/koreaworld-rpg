@@ -1,10 +1,10 @@
 // Where the single steps of a stair lie. Stairs of footbridges and hill walks are walked as a smooth slope, half a step off the
-// treads that are drawn. Here the feet of the player find the treads: hill walks leave them here while they are built, those of
+// treads that are drawn. Here the feet of the player find the treads: hill walks leave them in __koopTreads while they are built, those of
 // footbridges follow from the lines in data/road-structures.bin, one every 30 cm as public/structs/road-structs.js draws them. Numbers: middle, direction (unit), half length, half width, height.
 import { get } from './fetch.js';
 import { decodeRoadStructures } from '../lib/road-structures.js';
 const MOST = 6000, SIZE = 2, PART = 64, { floor, abs, hypot } = Math;
-export const rows = []; const cells = new Map(), key = (i, j) => i * 73856093 ^ j * 19349663; let next = 0, total = 0;
+export const rows = [], waiting = globalThis.__koopTreads ||= []; const cells = new Map(), key = (i, j) => i * 73856093 ^ j * 19349663; let next = 0, total = 0;
 const each = (r, f) => { const R = hypot(r[4], r[5]); for (let i = floor((r[0] - R) / SIZE); i <= floor((r[0] + R) / SIZE); i++) for (let j = floor((r[1] - R) / SIZE); j <= floor((r[1] + R) / SIZE); j++) f(key(i, j)); };
 export function addTread(x, z, ux, uz, long, half, y) {
   const r = [x, z, ux, uz, long, half, y], old = rows[next]; if (old) each(old, k => { const c = cells.get(k), i = c ? c.indexOf(old) : -1; if (i >= 0) c.splice(i, 1); if (c && !c.length) cells.delete(k); });          // the oldest make room
@@ -12,6 +12,7 @@ export function addTread(x, z, ux, uz, long, half, y) {
 }
 // Height of the tread at a point, near the height y somebody walks at. NaN where there is none.
 export function treadAt(x, z, y) {
+  if (waiting.length) for (const r of waiting.splice(0)) addTread(...r);
   if (flights) near(x, z);
   const c = cells.get(key(floor(x / SIZE), floor(z / SIZE))); let best = NaN; if (!c) return best;
   for (const r of c) { const dx = x - r[0], dz = z - r[1]; if (abs(dx * r[2] + dz * r[3]) <= r[4] && abs(dx * r[3] - dz * r[2]) <= r[5] && abs(r[6] - y) < .4 && !(best >= r[6])) best = r[6]; }
