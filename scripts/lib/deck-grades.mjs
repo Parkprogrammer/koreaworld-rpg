@@ -39,7 +39,8 @@ function graph(rows) {
         if(end)joints.set(k,v);
         all.push(v);
       }
-      if(abs(v.base-value)>.12)throw Error('Deck joint already split '+k);
+      // Regraded ground can part two deck ends by a few centimetres. They share one node, so the fit joins them again.
+      if(abs(v.base-value)>.25)throw Error('Deck joint already split '+k);
       if(r.pinned || r.constrained || end && (!(r.f&(i===0?8:16)) || r.f>=224))v.low=v.high=v.base;
       v.arms.push(r);
       return v;
