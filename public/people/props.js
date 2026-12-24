@@ -174,6 +174,15 @@ const boxBag = (B, o, [w, h, d], colour, { flap = 0, trim = null, soft = .06, me
   if (trim) B.ink(trim, grain).box(plus(o, [0, -h * .43, 0]), [w + .003, h * .12, d + .003], .010);
 };
 
+// A canvas bag on the shoulder hangs as cloth, not as a box. The two sheets meet in a seam at either side and are pulled together
+// at the mouth by the straps, what is inside rounds the lower third, the bottom sags in the middle, the top corners drop away from
+// the straps, and the cloth lies in a few soft folds. As a box it was a board 7.5 cm thick from top to bottom and edge to edge.
+// Depth of a loaded bag about 10 cm and a mouth 4 cm open: estimates (추정), no measured source. Same points, same triangles.
+export const sack = (w, h, d, deep = .105) => q => {
+  const X = clamp(q[0] / (w / 2), -1, 1), t = clamp(q[1] / h + .5, 0, 1), belly = t < .28 ? mix(.6, 1, smooth(0, 1, t / .28)) : mix(1, .42, ((t - .28) / .72) ** 1.3), lens = .18 + .82 * sqrt(max(0, 1 - X * X)), out = max(0, abs(X) - .45) / .55;
+  return [q[0] * (1 - .07 * t), q[1] - .03 * t * out * out - .018 * (1 - t) * (1 - X * X), q[2] / d * deep * belly * lens + .004 * belly * sin(X * 5 + t * 3)];
+};
+
 const WORN = {
   'glasses-round': (B, s, c, L) => spectacles(B, s, c, { shape: 'round', wide: .046, high: .043, thick: .0010, lens: L, tint: [.85, .92, .95] }),
   'glasses-square': (B, s, c, L) => spectacles(B, s, c, { shape: 'square', wide: .051, high: .036, thick: .0017, lens: L, tint: [.85, .92, .95] }),
@@ -372,7 +381,7 @@ export const HELD = {
   briefcase: ['hang', (B, c) => { const col = c || '#40332b'; B.ink(col, LEATHER).shade(.7); loop(B, .062, -.045, .045, .0068, 0, 1); boxBag(B, [0, -.180, 0], [.385, .270, .082], col, { flap: .42, soft: .02 }); }],
   'shopping-bag': ['hang', (B, c) => { const col = c || '#e9e4d8'; B.ink('#d8d2c4', WOVEN); for (const z of [.048, -.048]) loop(B, .060, -.150, .155, .0028, z, 1); B.ink(col, PAPER).box([0, -.300, 0], [.25, .30, .105], .003); B.ink(lerp(lin(col), [0, 0, 0], .55), PAPER).box([0, -.29, .0530], [.095, .050, .0006], .0002); }],
   'grocery-bag': ['hang', (B, c) => { B.ink(c || '#e8eceb', [.35, 0, 0]); for (const x of [.045, -.045]) B.tube(line(8, u => [x * mix(.25, 1, smooth(0, 1, u)), -.17 * u + .006, 0]), .010, 6, { flat: 1.6 }); B.box([0, -.270, 0], [.225, .22, .150], .060, q => [q[0] * (1 - .22 * (q[1] / .22 + .5)) + .006 * sin(q[1] * 60 + q[2] * 40), q[1] + .008 * sin(q[0] * 45), q[2] * (1 - .25 * (q[1] / .22 + .5)) + .005 * sin(q[0] * 70)]); }],
-  tote: ['shoulder', (B, c) => { const col = c || '#ebe3d2'; B.ink(col, WOVEN).shade(.85); for (const z of [.030, -.030]) B.tube(line(16, u => { const a = PI * u; return [cos(a) * mix(.075, .055, sin(a)), -.30 + sin(a) ** .6 * .315, z * (1 - .7 * sin(a))]; }), .010, 6, { flat: .3 }); boxBag(B, [0, -.475, 0], [.33, .355, .075], col, { soft: .03, grain: WOVEN }); }],
+  tote: ['shoulder', (B, c) => { const col = c || '#ebe3d2'; B.ink(col, WOVEN).shade(.85); for (const z of [.021, -.021]) B.tube(line(16, u => { const a = PI * u; return [cos(a) * mix(.075, .055, sin(a)), -.30 + sin(a) ** .6 * .315, z * (1 - .6 * sin(a))]; }), .010, 6, { flat: .3 }); B.ink(lin(col), WOVEN).box([0, -.475, 0], [.33, .355, .075], .012, sack(.33, .355, .075)); }],
   'paper-bag': ['hug', (B, c) => { B.ink(c || '#b98f62', PAPER).box([0, 0, 0], [.235, .30, .145], .004, q => [q[0] + .004 * sin(q[1] * 40), q[1], q[2] + .004 * sin(q[0] * 50)]).ink('#5d7d3a', [.6, 0, 0]); for (let i = 0; i < 5; i++) B.tube([[-.05 + i * .018, .10, .01], [-.06 + i * .025, .23 + .02 * (i % 2), .01 + .01 * i]], k => .006 * (1 - k * .5), 5); B.ink('#d59a55', PAPER).tube([[.05, .10, -.02], [.075, .26, -.03]], .021, 9); }],
   'bag-roof': ['crown', (B, c) => { boxBag(B, [0, .055, .02], [.36, .075, .27], c || '#2b2f36', { soft: .03 }); }],
   tray: ['both', (B, c) => { B.ink(c || '#6b4a32', WOOD).box([0, .012, .10], [.40, .014, .29], .006); for (const [x, z, w, d] of [[0, -.04, .40, .010], [0, .24, .40, .010], [.195, .10, .010, .29], [-.195, .10, .010, .29]]) B.box([x, .028, z], [w, .024, d], .003); for (const [x, z, r, col] of [[-.085, .10, .070, '#f1ede4'], [.095, .13, .055, '#3a2a22'], [.09, .03, .038, '#f1ede4']]) B.at([x, .020, z]).ink(col, GLOSS).lathe([[r * .5, 0], [r * .55, .004], [r, r * .85], [r * .94, r * .85], [r * .5, .010], [0, .010]], 20).at(); }],
