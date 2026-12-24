@@ -39,6 +39,8 @@ export async function run({ page, url, device, side, capture }) {
       const settled = await page.evaluate(async ([x,z]) => {
         const g = window.__game;
         g.setMode('walk');
+        // Both pictures use the same loaded destination terrain, including its neighbours.
+        await g.streamer.ensureInitial(x,z);
         await g.teleport(x,z);
         const ok = await g.settleScene(55000);
         g.tick(2, 1/60);
