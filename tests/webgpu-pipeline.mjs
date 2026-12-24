@@ -128,6 +128,12 @@ try {
         const { still, creeping } = await small.evaluate(() => api.creep());
         assert.ok(creeping < still + 40, `${mode} ${tier}: a sun that creeps writes the city again, ${creeping} objects in 10 pictures against ${still}`);
       }
+      // The city is not chosen again for a camera at rest, although its lens moves by part of a pixel in every picture.
+      if (mode === 'webgpu') {
+        const { out, drawn } = await small.evaluate(() => api.parked());
+        console.log(`       city chosen ${out} times in 80 and 40 pictures from one place, the same again after a house left`);
+        assert.ok(drawn > 0 && out[0] >= 32 && out[0] < 80 && out[2] >= 32 && out[2] < 80 && !out[1] && !out[3], `the city is chosen again for a camera at rest: ${out}, ${drawn} triangles`);
+      }
       assert.deepEqual(await small.evaluate(() => [api.picture.failed, api.errors.length]), [false, 0], `${mode}: errors while things stood still`);
       await small.close();
       console.log(`[PASS] ${mode}: what stands still looks the same as when it is written and drawn again`);

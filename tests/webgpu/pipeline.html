@@ -165,6 +165,21 @@ window.start = async mode => {
       sun.intensity = was; scene.remove(row); api.draw(2);
       return { still, creeping };
     },
+    // Ten houses in the cluster store. Counts how often it chooses, for the camera and for the shadows, in 80 pictures from a
+    // camera that was moved, in 40 more at rest, after a house was hidden, and at rest again.
+    async parked() {
+      const { createClusterPool } = await import('/src/webgpu/cull/pool.js'), root = new T.Group(), vis = [], handles = []; scene.add(root);
+      const pool = createClusterPool(root, scene, null, null, {}, r), wall = new T.MeshStandardMaterial({ color: 0x907060, roughness: .9 });
+      for (let i = 0; i < 10; i++) {
+        const g = new T.BoxGeometry(3, 8, 3).translate(-18 + i * 4, 4, -16 - i % 3 * 5), v = new T.Object3D(), it = pool.prepare('wall', wall, true, true, { pos: g.attributes.position.array, norm: g.attributes.normal.array, idx: new Uint32Array(g.index.array) }, v, null);
+        let step; do step = it.next(); while (!step.done); vis.push(v); handles.push(step.value);
+      }
+      pool.stage(handles, 0, 0, 100, () => { for (const h of handles) h.ok = 1; });
+      const wait = async () => { do { await new Promise(requestAnimationFrame); api.draw(1); } while (pool.pending || r.asyncPipelines.waiting); }, count = n => { const was = pool.gpu.passes; api.draw(n); return pool.gpu.passes - was; };
+      await wait(); camera.position.x += .5; const out = [count(80), count(40)]; vis[4].visible = false; out.push(count(80), count(40));
+      const drawn = (await pool.stats(camera)).reduce((n, p) => n + p.drawnTriangles, 0); camera.position.x -= .5; scene.remove(root);
+      return { out, drawn };
+    },
     // How red a board is whose texture is blue in full detail and red in every smaller step, with the world drawn at two sizes.
     async steps() {
       const paint = (n, c) => new Uint8Array(Array.from({ length: n * n }, () => c).flat()), sizes = [256, 128, 64, 32, 16, 8, 4, 2, 1], t = new T.DataTexture(null, 256, 256);

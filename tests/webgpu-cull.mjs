@@ -141,7 +141,25 @@ async function start() {
       road.polygonOffset = offset; road.needsUpdate = true; scene.remove(group); scene.background = background; renderer.asyncPipelines.on = true; pool.options.cover = true;
     }
   }
-  return { compare, layers, front, given, errors, pool, add, tiles, whole, pipelines: renderer.asyncPipelines,
+  // A parked camera whose lens moves by part of a pixel in every frame, as light/temporal.js does it. Counts the culls
+  // until they stop, then compares the picture of every shift with the whole city.
+  async function parked(pose, change) {
+    const { computeHaltonOffsets } = await import('three/examples/jsm/tsl/utils/TAAUtils.js'), shifts = computeHaltonOffsets(32), { gpu } = pool;
+    const lens = i => { camera.updateProjectionMatrix(); const o = shifts[i % 32]; camera.setViewOffset(W, H, o[0] - .5, o[1] - .5, W, H); };
+    place(pose); const culls = [];
+    const run = async n => { const before = gpu.passes; for (let i = 0; i < n; i++) { lens(i); await shoot(plain); } return gpu.passes - before; };
+    try {
+      culls.push(await run(64), await run(32));
+      if (change) { change(); culls.push(await run(64), await run(32)); }
+      let differ = 0;
+      const all = [];
+      for (let i = 0; i < 32; i++) { lens(i); all.push(await shoot(plain)); }
+      pool.options.enabled = false;
+      for (let i = 0; i < 32; i++) { lens(i); const b = await shoot(plain), a = all[i]; for (let k = 0; k < a.length; k += 4) if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) differ++; }
+      return { culls, differ };
+    } finally { pool.options.enabled = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); }
+  }
+  return { compare, layers, front, parked, given, errors, pool, add, tiles, whole, pipelines: renderer.asyncPipelines,
     remove(tx, tz) { for (const h of tiles.get(tx + ',' + tz) || []) pool.free(h); tiles.delete(tx + ',' + tz); },
     toggle(tx, tz, on) { for (const h of tiles.get(tx + ',' + tz)) h.vis.visible = on; } };
 }
@@ -207,6 +225,13 @@ try {
     // Some edges of houses stand in front of a car and count as well.
     assert.ok(Math.max(...now.hidden) < 100 && Math.min(...first.hidden) > 1000, 'the city is coloured behind cars');
     assert.ok(Math.min(...now.plates) > 1000); assert.deepEqual(now.plates, first.plates, 'the road covers what lies on it');
+    // A camera at rest stops choosing after every shift of its lens was seen, and starts again when tiles change.
+    for (const [name, pose, change] of [['street', [-3, 20, 1.7, 0]], ['roof', [100, 100, 95, .8, -.5], true]]) {
+      const { culls, differ } = await page.evaluate(([p, c]) => city.parked(p, c ? () => city.toggle(-1, 0, false) : null), [pose, change]);
+      await page.evaluate(async () => { city.toggle(-1, 0, true); await city.whole(); });
+      console.log(`parked, ${name}: ${culls} culls in 64 and 32 pictures${change ? ', the same again after a tile left' : ''}, ${differ} pixels differ over 32 shifts`);
+      assert.ok(culls.every((n, i) => i % 2 ? n === 0 : n >= 32 && n < 45), 'a parked camera goes on choosing: ' + culls); assert.equal(differ, 0);
+    }
     await check('roof', [100, 100, 95, .8, -.5]); await check('bird', [0, 700, 350, 0, -.5]); await check('straight down', [0, 0, 300, 0, -1.5]);
     // Tiles leave and arrive. Freed slots are reused by other tiles.
     await page.evaluate(async () => { city.remove(0, 0); city.remove(-1, -1); city.toggle(-1, 0, false); await city.whole(); });
