@@ -2538,7 +2538,9 @@ export function createNpcManager(
   function finishDraw(low) {
     const av = nearAv; try { av?.finish?.(); } catch (e) { if (!av.ownShade) throw e; giveUp('street', e); }
     for (const { m, c, a, la, fade } of batches) {
-      m.castShadow = !low; m.count = c.k; m.visible = c.k > 0;
+      // While the realistic people stand in for them, all bodies here are scaled to nothing. Their triangles would still be drawn.
+      const M = m.instanceMatrix.array; let o = 0; while (o < c.k * 16 && !M[o] && !M[o + 1] && !M[o + 2]) o += 16;
+      m.castShadow = !low; m.count = o < c.k * 16 ? c.k : 0; m.visible = m.count > 0;
       if (!m.visible) continue;
       uploadTransforms(m, m.count);
       uploadInstances(a, m.count);

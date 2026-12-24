@@ -216,6 +216,14 @@ assert.ok(npc.refreshCount - n < 3, 'quality changes do not rebuild the crowd ea
 lowSpec = false;
 await frames(30);
 assert.ok(npc.countInView().crowd > 7 && npc.meshes.every(m => m.castShadow));
+// The realistic people scale the bodies they stand in for to nothing. A batch of nothing else is not drawn, and is back with the first body.
+{
+  const none = new THREE.Matrix4().makeScale(0, 0, 0), own = npc.meshes.map(m => m.setMatrixAt), hide = test => npc.meshes.forEach((m, j) => { m.setMatrixAt = (k, M) => own[j].call(m, k, test(k) ? none : M); });
+  const full = npc.meshes.map(m => m.count);
+  hide(() => true); await frames(1); assert.ok(full.some(n => n > 1) && npc.meshes.every(m => !m.visible && m.count === 0));
+  hide(k => k === 0); await frames(1); assert.ok(npc.meshes.some(m => m.visible && m.count > 1), 'the whole batch is back');
+  hide(() => false); await frames(1); assert.ok(npc.meshes.some(m => m.visible && m.count));
+}
 console.log('[PASS] 4. low spec: ' + lite.active + ' named, ' + lite.crowd + ' walkers; one upload per mesh, normal density restored');
 console.log('=== KOREA CROWD TIME TESTS PASSED ===');
 process.exit(0);
