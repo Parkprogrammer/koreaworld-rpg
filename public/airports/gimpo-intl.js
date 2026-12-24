@@ -92,7 +92,7 @@ export function gimpoIntl(t, { box, pt, flat, trim, glass, light, label }) {
     box(t, d, 81.7, 8.4, 1.6, 3.5, .3, pale);
   }
   box(t, 3, 81.55, 34, .3, 9.3, 3.2, 0x123553);
-  label('국제선   International', [pt(t, -9.8, 81.74, 9.3), pt(t, 15.8, 81.74, 9.3), pt(t, 15.8, 81.74, 12.5), pt(t, -9.8, 81.74, 12.5)], true);
+  label('국제선 International', [pt(t, -9.8, 81.74, 9.3), pt(t, 15.8, 81.74, 9.3), pt(t, 15.8, 81.74, 12.5), pt(t, -9.8, 81.74, 12.5)], true);
   // Gate piers. The north-east one is cut open for the gate hall.
   const pier = { storey: 5, band: 1.5, solid: true };
   body(-307, -97, -21, 2, 0, 9.6, { ...pier, skip: 'e', roof: 0x7d4038 });
