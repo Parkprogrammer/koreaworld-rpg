@@ -14,7 +14,7 @@ const port = (T, gl, mesh, run) => {
   if (gl) return mesh;
   const from = mesh.material, m = new T.NodeMaterial();
   Object.assign(m, { uniforms: from.uniforms, defines: from.defines, vertexShader: from.vertexShader, fragmentShader: from.fragmentShader, lights: false, fog: from.fog, vertexColors: false });
-  for (const k of ['transparent', 'depthWrite', 'side', 'blending', 'forceSinglePass']) m[k] = from[k];
+  for (const k of ['transparent', 'depthWrite', 'side', 'blending', 'forceSinglePass', 'premultipliedAlpha']) m[k] = from[k];
   run(m);
   const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(mesh.geometry.attributes)) g.setAttribute(k, new T.BufferAttribute(a.array, a.itemSize)); g.setIndex(new T.BufferAttribute(mesh.geometry.index.array, 1));
   const out = new T.Mesh(g, m); out.frustumCulled = false; out.renderOrder = mesh.renderOrder; return out;
