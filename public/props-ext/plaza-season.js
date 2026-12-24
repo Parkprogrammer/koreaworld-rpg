@@ -29,7 +29,7 @@ const turf = (a, i) => inTurf(a.uv.getY(i), a.color.getX(i), a.color.getY(i), a.
 /** 왕릉 봉분은 옆이 가파르므로 면의 방향을 보지 않는다. 단청의 녹색은 푸른 기가 많아 걸리지 않는다 */
 export const isMound = (r, g, b) => g > .13 && g < .4 && g > r * 1.12 && g > b * 2.2;
 const MOUND = { tone: STRAW.mound, pick: a => i => isMound(a.color.getX(i), a.color.getY(i), a.color.getZ(i)) };
-export const isTomb = name => /^lm-near-(tomb-|yeoju-yeongneung)/.test(name);
+export const isTomb = name => /^lm-near-(tomb-|yeoju-yeongneung|kr-hwaseong-wall-)/.test(name);
 const FIELDS = {
   'lm-near-gwanghwamun-square': { tone: STRAW.grass, pick: a => i => isGrass(a.color.getX(i), a.color.getY(i), a.color.getZ(i), a.normal.getY(i)) },
   // 합친 메쉬라 lmI가 재질 번호(0 유리, 1 구조)다. 합치기 전이면 재질 이름으로 고른다
