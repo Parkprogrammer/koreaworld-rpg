@@ -2515,7 +2515,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     loaded.set(k, { walls: lod === 'near' && !ARCH_ON && b.wall ? [b.wall, b.det] : null, towers: lod === 'near' && !ARCH_ON && b.glass || null, waitSources: e.waitSources, ground: e.ground, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
     visual.replace(loaded.get(k), prev, CHUNK_SIZE);
     collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells); if (lod === 'near') { lotQ.delete(k); lotQ.set(k, [m.tx, m.tz, b.coll || [], b.roadSegs || []]); if (i) lotFlush(); }
-    if (lod === 'near' || prev?.lod === 'near') work.run(layWalls(m.tx, m.tz, lod === 'near' && (b.coll || [])));
+    if (lod === 'near' || prev?.lod === 'near') layWalls(m.tx, m.tz, lod === 'near' && (b.coll || []));
     if (ARCH_ON) archSet(k, b.arch);
     if (!i && lod === 'near' && ps !== null) { if (fast) P[3]++; else if (ps && (!hasP || distL(cx, cz) <= 640)) enqSign(k, m.tx, m.tz, ps); }
     e._dd = defD ? pkBytes(b.det) : 0; return true;
@@ -2774,7 +2774,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   function evictChunk(e) {
     cancelSign(e.key); if (e.pd) { e.pd = null; pDets = Mx(0, pDets - 1); }
-    visual.evict(e); loaded.delete(e.key); if (e.lod === 'near') work.run(layWalls(e.tx, e.tz));
+    visual.evict(e); loaded.delete(e.key); if (e.lod === 'near') layWalls(e.tx, e.tz);
     collider.setChunk(e.key, null); collider.setRoad(e.key, null); if (ARCH_ON) archSet(e.key, null); inFl.delete(e.key);
   }
 

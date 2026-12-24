@@ -1,4 +1,5 @@
 import { DataTexture, LinearFilter, RedFormat, RepeatWrapping } from 'three';
+import { work } from './frame-work.js';
 
 // How far each spot of ground is from the nearest building wall, for the shade and dirt along the foot of walls.
 // One texel is 2 m of ground and the texture repeats every 2 km: each of its 16 squares holds the chunk that loaded last.
@@ -26,14 +27,31 @@ function draw(P, i0, i1, j0, j1) {
   }
 }
 
-// Steps for src/frame-work.js. Without a list the tile has lost its near detail: it clears its square, unless another
-// tile 2 km away has taken it over.
-export function* layWalls(tx, tz, list) {
-  const key = slot(tx, tz), mine = { tx, tz, list: list || [] }, was = laid.get(key);
+// Without a list the tile has lost its near detail: it clears its square, unless another tile 2 km away has taken it over.
+// Squares wait in a set and one job draws them all. A slow machine then holds 16 lists of houses at most, never a queue.
+const waiting = new Set();
+let drawing = false;
+export function layWalls(tx, tz, list, run = steps => work.run(steps)) {
+  const key = slot(tx, tz), was = laid.get(key);
   if (!list && (was?.tx !== tx || was.tz !== tz)) return;
-  laid.set(key, mine);
-  yield;
-  if (laid.get(key) !== mine) return;
+  laid.set(key, { tx, tz, list: list || [] });
+  waiting.add(key);
+  if (!drawing) { drawing = true; run(squares()); }
+}
+
+function* squares() {
+  for (const key of waiting) {
+    yield;
+    const mine = laid.get(key);
+    yield* square(mine.tx, mine.tz, mine);
+    // Houses that came meanwhile are drawn at the end of the same job.
+    waiting.delete(key);
+    if (laid.get(key) !== mine) waiting.add(key);
+  }
+  drawing = false;
+}
+
+function* square(tx, tz, mine) {
   const x0 = tx * OWN, z0 = tz * OWN;
   for (let j = 0; j < OWN; j++) { const o = wrap(z0 + j) * N + wrap(x0); data.fill(255, o, o + OWN); }
   let n = 0;
