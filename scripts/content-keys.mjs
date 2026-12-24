@@ -47,6 +47,9 @@ export function rekeyHtml(html, dist) {
       const rest = query.split('&amp;').filter(q => q && !/^[\w-]{6}$/.test(q));
       return head + file + '?' + [...rest, V[file]].join('&amp;') + '"';
     });
+  // pack-chunks-v2.mjs writes the words of the start screen into this script after the page has got its key.
+  const words = path.join(dist, 'i18n/i18n.js');
+  if (fs.existsSync(words)) html = html.replace(/(i18n\/i18n\.js\?)[\w-]{6}/g, (all, head) => head + keyOf(fs.readFileSync(words)));
   const plain = html.replaceAll(old, '');
   return html.replaceAll(old, keyOf(plain));
 }

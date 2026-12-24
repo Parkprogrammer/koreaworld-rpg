@@ -7,8 +7,11 @@
 import { stepsBetween, engineKind, engineMix, rainLevel, rainShelter, crashLevel, groundSurface, windLevel, suitMix, thunderAt, distGain, impactSound, passBy } from './sfx-core.js';
 import { createStreet } from './street.js';
 import { createWorldSounds } from './world-sounds.js';
+import { createReacts } from './street-reacts.js';
 
 const TAU = .12, MASTER = .55;
+/** 사이렌 소리. 2026-12-11 요청으로 끈다. 경광등과 길 비켜 주기는 그대로다. true로 바꾸면 다시 난다 */
+const SIRENS = false;
 // 다른 모듈이 자기 합성음 대신 부르는 짧은 표본: 켤 때 미리 받아 둔다(첫 소리부터 녹음으로)
 export const CUES = ['horn', 'horn_street', 'kiosk_tap', 'card_pay', 'shop_chime', 'lift_ding', 'shop_door', 'home_door', 'shower', 'sizzle', 'suit_clink', 'sonic_boom', 'descend', 'ripple_chime',
   'race_beep', 'race_go', 'race_cp', 'race_fanfare', 'phone_ring', 'firework', 'pond_splash', 'temple_bell', 'yaho', 'laugh_m', 'laugh_f', 'note', 'shutter', 'reward', 'subway_arrive', 'door_open', 'door_close', 'puddle', 'switch', 'wings'];
@@ -16,12 +19,12 @@ export const CUES = ['horn', 'horn_street', 'kiosk_tap', 'card_pay', 'shop_chime
 export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, base = doc?.baseURI, fetchFn = globalThis.fetch?.bind(globalThis), raf = globalThis.requestAnimationFrame?.bind(globalThis) } = {}) {
   let ctx = null, master = null, on = false, frame = 0, manifest = null, noise = null;
   const bufs = new Map(), loading = new Map(), loops = {}, targets = new WeakMap(), lastV = new WeakMap();
-  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, lastRide = false, lastChute = false, heliObj = null, heliLook = 0, lastDoor = -1e9, siren = null, nearT = 0, street = null, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0, roofT = 0, roofed = false, roofX = NaN, roofZ = NaN;
+  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, lastRide = false, lastChute = false, heliObj = null, heliLook = 0, lastDoor = -1e9, siren = null, nearT = 0, street = null, reacts = null, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0, roofT = 0, roofed = false, roofX = NaN, roofZ = NaN, worldAt = 0;
 
   const ensure = () => {
     if (!AC) return null;
     try { ctx ||= globalThis.__koopAC ||= new AC(); } catch { return null; }
-    if (!master) { master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination); }
+    if (!master) { master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination); reacts = createReacts({ ctx, out: master, sample, edges, touch: !!doc?.body?.classList?.contains?.('mb-touch') }); }
     return ctx;
   };
   const wake = () => { if (on && ctx?.state === 'suspended') ctx.resume?.().catch?.(() => {}); };
@@ -57,7 +60,9 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     const end = synth(g, t); setTimeout(() => g.disconnect(), (end - ctx.currentTime) * 1e3 + 200);
   }
   // MP3 는 앞뒤에 인코더 무음을 붙인다. 고리는 이음매가 맞춰져 있으니 그 무음만 빼고 돌린다(초)
-  function edges(b) {
+  const seams = new WeakMap(); // 같은 표본은 한 번만 훑는다
+  function edges(b) { let e = seams.get(b); if (!e) seams.set(b, e = findEdges(b)); return e; }
+  function findEdges(b) {
     const d = b.getChannelData(0), n = d.length; let i = 0, j = n - 1;
     while (i < n && Math.abs(d[i]) < 1e-3) i++;
     while (j > i && Math.abs(d[j]) < 1e-3) j--;
@@ -66,7 +71,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
   // 걸린 고리 소리. 표본이 들어오면 합성 고리를 표본으로 바꾼다
   function loop(name, synth) {
     let L = loops[name];
-    if (!L) { L = loops[name] = { g: ctx.createGain(), src: null, real: false, rate: 1 }; L.g.gain.value = 0; L.g.connect(master); }
+    if (!L) { L = loops[name] = { g: ctx.createGain(), src: null, real: false, rate: 1 }; L.g.gain.value = 0; L.g.connect(reacts.amb); }
     if (!L.src || !L.real) {
       const b = sample(name);
       if (b || !L.src) {
@@ -188,7 +193,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     // 발소리: 걷거나 달릴 때 다리 그림이 땅에 닿는 박자마다. 자전거, 헤엄, 탈것 안에서는 없음
     const swim = !!st.swimP?.on, walk = mode === 'walk' && !riding && !st.bike && !swim;
     const sp = g.velVec ? Math.hypot(g.velVec.x, g.velVec.z) : 0, run = sp > 3, P = st.pos || { x: 0, y: 0, z: 0 };
-    const W = g.weather, indoor = !!(st.home?.active || doc?.body?.classList?.contains?.('ci-inside'));
+    const W = g.weather, indoor = !!(st.home?.active || doc?.body?.classList?.contains?.('ci-inside') && !doc.body.classList.contains('ci-door')); // ci-door: the shop door stands open, the street is heard
     if (walk && st.onGround && sp > .5 && Number.isFinite(lastPhase)) {
       const n = stepsBetween(lastPhase, st.walkPhase);
       if (n) {
@@ -248,6 +253,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     lastSwim = swim; lastStroke = ph; lastVy = st.vy || 0;
 
     // 타고 내리기: 문 닫는 소리, 내연기관은 이어서 시동. 전기차는 문 소리만, 스쿠터는 시동만
+    if (mode === 'drive' && lastMode !== 'drive') for (const n of ['crash_small', 'crash_big', 'glass_side', 'glass_screen']) sample(n); // 첫 충돌에 늦지 않게 미리 받는다
     if (mode !== lastMode && lastMode) {
       const spec = fleet?.currentSpec, kind = engineKind(spec), door = now - lastDoor > 1500; // 탈취 동작이 방금 문 소리를 냈으면 또 내지 않음
       if (mode === 'drive' && kind !== 'air') {
@@ -273,8 +279,9 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       quiet(name === 'heli' ? 'plane' : 'heli');
     } else { quiet('heli'); quiet('plane'); }
 
-    // 여객기와 둘레의 열차, 배, 농기계. 지하철 안에서는 바깥이 들리지 않는다
-    if (st.metro) world.stop(); else world.step(now, dt, driving || flying ? car.pos : P, (indoor || st.hallEye) && !st.airRide ? .2 : driving ? .6 : 1);
+    // 여객기와 둘레의 열차, 배, 농기계. 지하철 안에서는 바깥이 들리지 않는다.
+    // 고리는 천천히 바뀌니 0.05초마다. 항공기를 타면 바퀴가 닿는 일이 한 화면에만 적히므로 화면마다
+    if (st.metro) world.stop(); else if (flying || st.airRide || now >= worldAt) { worldAt = now + 50; world.step(now, dt, driving || flying ? car.pos : P, (indoor || st.hallEye) && !st.airRide ? .2 : driving ? .6 : 1); }
 
     // 부러진 소화전 물줄기: 물보라 그림(road-effects, 6초)과 같은 동안, 가장 가까운 것 하나, 끝 1초는 줄어듦
     let jet = 0;
@@ -327,8 +334,8 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       if (A?.length) for (const a of A) {
         const m = a.motion; if (!m || !a.active) continue;
         const d = Math.hypot(m[4] - L.x, m[6] - L.z);
-        // 사이렌: 출동 중인 구급차, 소방차(sr)와 쫓는 순찰차(pursuit). 가장 가까운 하나, 500 m 안
-        if ((a.sr && !a.quiet || a.pursuit) && d < sb) { sb = d; siren = { d, name: a.kind === 'ambulance' ? 'siren_ambulance' : a.kind === 'firetruck' ? 'siren_fire' : 'siren_police' }; }
+        // 사이렌(SIRENS): 출동 중인 구급차, 소방차(sr)와 쫓는 순찰차(pursuit). 가장 가까운 하나, 500 m 안
+        if (SIRENS && (a.sr && !a.quiet || a.pursuit) && d < sb) { sb = d; siren = { d, name: a.kind === 'ambulance' ? 'siren_ambulance' : a.kind === 'firetruck' ? 'siren_fire' : 'siren_police' }; }
         // 버스와 대형 트럭이 막 섰을 때 공기 브레이크. 35 m 안
         const was = lastV.get(a) || 0, v1 = Math.abs(m[1]); lastV.set(a, v1);
         if (d < 60 && v1 > .5 && passBy(a).air) sample('air_brake');
@@ -336,14 +343,17 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       }
     }
     // 지나가는 차, 번화가, 횡단보도, 물가, 새
-    if (ctx.state === 'running') (street ||= createStreet({ ctx, out: master, sample, edges, load, touch: !!doc?.body?.classList?.contains?.('mb-touch'), say: m => announce(m, .4) })).update(g, now, { indoor: indoor || !!st.hallEye, driving, riding, flying: flying || mode === 'fly' });
+    if (ctx.state === 'running') {
+      if (!street) { street = createStreet({ ctx, out: reacts.amb, running: reacts.running, sample, edges, load, touch: !!doc?.body?.classList?.contains?.('mb-touch'), say: m => announce(m, .4) }); reacts.attach(street); }
+      street.update(g, now, { indoor: indoor || !!st.hallEye, driving, riding, flying: flying || mode === 'fly' }); if (!st.metro && !st.space) reacts.update(g, now); // 거리의 반응: street-reacts.js
+    }
 
-    for (const k of ['siren_ambulance', 'siren_fire', 'siren_police']) {
+    if (SIRENS) for (const k of ['siren_ambulance', 'siren_fire', 'siren_police']) {
       if (siren?.name === k) ramp(loop(k, synthAvas).g.gain, distGain(siren.d, 25, 500) * .45 * (indoor ? .3 : driving ? .7 : 1), .3); else quiet(k);
     }
 
-    // 경찰 헬기: 수배 단계가 높으면 위에서 따라온다(traffic-ext/police-heli.js, 장면 이름 police-heli). 거리만큼 작게
-    if (now >= heliLook) { heliLook = now + 2e3; heliObj = g.scene?.getObjectByName?.('police-heli') || null; }
+    // 경찰 헬기와 응급헬기(traffic-ext/police-heli.js, air-ambulance.js, 장면 이름 police-heli, air-ambulance). 거리만큼 작게
+    if (now >= heliLook) { heliLook = now + 2e3; const up = n => { const o = g.scene?.getObjectByName?.(n); return o?.visible ? o : null; }; heliObj = up('air-ambulance') || up('police-heli'); }
     const hp3 = heliObj?.visible && heliObj.position, Lh = driving ? car.pos : P;
     const hg = hp3 ? distGain(Math.hypot(hp3.x - Lh.x, hp3.y - (Lh.y || 0), hp3.z - Lh.z), 40, 700) : 0;
     if (hg > 0) ramp(loop('heli_outside', synthEngine(22)).g.gain, hg * .45 * (indoor ? .3 : 1), .5); else quiet('heli_outside');
@@ -415,17 +425,19 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     if (on) {
       globalThis.__koopSfx = api;
       if (!ensure()) return;
-      wake(); for (const ev of ['pointerdown', 'keydown', 'touchstart']) doc?.addEventListener?.(ev, wake, { passive: true });
-      for (const n of CUES) sample(n);
+      reacts.set(true); wake(); for (const ev of ['pointerdown', 'keydown', 'touchstart']) doc?.addEventListener?.(ev, wake, { passive: true });
+      // Each cue also comes by itself when it is first needed. The whole set waits for the city, the people and the cars.
+      const cues = () => { if (on) for (const n of CUES) sample(n); }, when = globalThis.__koopWhen;
+      if (when) when('calm', 4e4).then(cues); else cues();
       if (!frame && raf) frame = raf(tick);
     } else {
       if (voice) { globalThis.speechSynthesis?.cancel(); voice=null; }
       if (master && ctx) ramp(master.gain, 0, .1);
       // 다 줄인 뒤 고리를 멈춘다
-      street?.dispose(); street = null;
+      reacts?.set(false); street?.dispose(); street = null;
       setTimeout(() => { if (on) return; for (const L of Object.values(loops)) { try { L.src?.stop(); } catch {} L.src?.disconnect(); L.g.disconnect(); } for (const k in loops) delete loops[k]; }, 600);
     }
   }
-  const api = { set, hit, thump, impact, blast, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; } };
+  const api = { set, hit, thump, impact, blast, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; }, get reacts() { return reacts; } };
   return api;
 }

@@ -76,6 +76,10 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/temporal-light.js')).createTemporal, 'function');
     assert.equal(typeof (await import('../public/app-ext/cinematic-glow.js')).createGlow, 'function');
     assert.equal(typeof (await import('../public/app-ext/skyline-light.js')).createCityLight, 'function');
+  } else if (f === 'public/app-ext/skyline-light.js') {
+    // Large pictures go to the graphics card in strips, as the ground scans do.
+    assert.deepEqual(imps, ['../lib/picture-strips.js']);
+    assert.equal(typeof (await import('../public/lib/picture-strips.js')).sendInStrips, 'function');
   } else if (f === 'public/app-ext/far-shadow.js') {
     // City-wide shade and lamp light patch the same shader text.
     assert.deepEqual(imps, ['./street-glow.js', './lm-shadow.js', './still-shadow.js']);
@@ -98,6 +102,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/flight-fx.js') {
     // Effects of moving craft, and the pose and camera of suit flight.
     assert.deepEqual(imps, ['./vehicle-fx.js', './flight-feel.js']);
+  } else if (f === 'public/app-ext/large-map.js') {
+    // The painter of the Seoul picture, also fetched only with the large map.
+    assert.deepEqual(imps, ['./seoul-atlas.js']);
   } else if (f === 'public/app-ext/campus-draw.js') {
     // Sends its shapes to the graphics card in slices, the way the shadow batch does.
     assert.deepEqual(imps, ['./lm-shadow.js']);

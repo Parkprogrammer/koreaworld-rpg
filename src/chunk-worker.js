@@ -20,7 +20,7 @@ const eachPt = (A, f) => A.every((x, i) => i & 1 || f(x, A[i + 1]));
 const mkC = (pts, x0, z0, x1, z1, top, o) => ({ pts, x0, z0, x1, z1, top, ...o });
 const bounds = () => [INF, INF, INF, -INF, -INF, -INF];
 const bMid = b => [0, 1, 2].map(i => (b[i] + b[i+3]) * .5);
-let I, activeTiles = [], TB = [], PALETTE, PROFILE, KC, AR, SM;
+let I, activeTiles = [], TB = [], PALETTE, PROFILE, KC, AR, SM, finish;
 
 function polyBB(P, ax = 1, az = 0) {
   let x0 = INF, z0 = INF, x1 = -INF, z1 = -INF;
@@ -283,7 +283,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   // 준공연도 연대,구조(public/data/bldg-era.bin을 메인이 푼 Map, 건물 순서대로 1바이트). 청크 건물 수가 다르면 쓰지 않음(src/building-era.js eraRows와 같은 규칙)
   const ERA = aligned(I.bldgEra?.get(key)), hanok = aligned(TB[19]?.[key]);
   // Running sum: the index of each building with a real shop (data/real-shops.json).
-  const RS = TB[21]?.[key]?.map(d => rs += d);
+  // A negative entry ~w after it: on an open yard with no road close by, wall w opens all the same.
+  const yard = {}, RS = TB[21]?.[key]?.map(d => d < 0 ? (yard[rs] = ~d, d) : rs += d);
   const street = (x, z, p, skp = -1) => onRoad(x, z, p, 4, skp);
   const [bgAdd, bgAt] = grid25(), inB = (x, z, S, H) => bgAt(x, z).some(Q => Q !== S && !(Q.h < H) && inPoly(x, z, Q));
   const inR = (x, z, r, S) => [-r, 0, r].some(a => [-r, 0, r].some(b => inB(x + a, z + b, S)));
@@ -374,7 +375,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     let proceduralFacade = hipRise ? gable ? FACADE_GABLE : FACADE_HIP : 0;
 
     const lightV = windowUvOffset(windowBuildingSeed(cx, cz), k != 1 && k != 2 && (glass || k == 3 || k == 7));
-    let per = 0, win = 0, sh = 0, q0 = DQ.length, PG, SG;
+    let per = 0, win = 0, sh = 0, q0 = DQ.length, PG, SG, tops;
     for (let i = 0; i < n; i++) {
       let j = (i + 1) % n, xi = P[i * 2], zi = P[i * 2 + 1], xj = P[j * 2], zj = P[j * 2 + 1];
       const dx = xj - xi, dz = zj - zi, L = hypot(dx, dz);
@@ -398,7 +399,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         const mx = (xi + xj) * .5, mz = (zi + zj) * .5;
         // The road may belong to the next chunk (nbHit: classes up to 4), as on Itaewon-ro.
         const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c) || c > 3 && nbHit(mx + nx * d, mz + nz * d, 2);
-        if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (fr(4) || fr(10) || fr(15, 4) ||
+        if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (yard[bIdx] === i || fr(4) || fr(10) || fr(15, 4) ||
           // Beyond a wide pavement keep the road and obstruction tests.
           // On fitted podiums only open edges with measured shop mounts.
           h < 20 && (!fitted || fitted.shopEdges?.[i]) && fr(22, 4) &&
@@ -410,6 +411,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
           // the bottom of the doorway. Roof and collision bounds stay put.
           const b0 = clamp(ht(mx, mz), base, max(gc, facadeTop - 2.6));
           const st = min(b0 + 4.2, top - .6, facadeTop), sb = max(1, round(L / 4.5));
+          // Upper edge of each shop front, so that nothing is hung over its board (public/props/wall-units.js).
+          (tops ||= {})[i] = st;
           // Old factories with real shops inside (data/real-shops.json) open onto the street.
           if (k == 6 && !open) {
             eq(wallB, base, st - 1.1, PALETTE[7]); eq(wallB, st - 1.1, st, PALETTE[8]);
@@ -593,7 +596,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       }
     }
 
-    coll.push(mkC(P, x0, z0, x1, z1, top + hipRise, { ridge, k, gw, win: win * rows, proceduralFacade, sg: SG, open, fl: !glass && rows, pil: piloti }));
+    coll.push(mkC(P, x0, z0, x1, z1, top + hipRise, { ridge, k, gw, win: win * rows, proceduralFacade, sg: SG, tops, open, fl: !glass && rows, pil: piloti }));
     if (isNear && fitted) structures.mark(coll.at(-1), fitted);
   }
 
@@ -866,10 +869,10 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         flush();
       }
       if (runs.length) { r.s = runs; r.so = offsets; }
-    } else if (isNear && c == 6 && !rCode && w >= 4) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 2); // 넓은 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이
+    } else if (isNear && c == 6 && !rCode && w >= 4) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 3); // 넓은 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이
     else { // 길가 보행로는 보도블록 (road-structs besideRoad): 차도를 건너는 곳만 나눠 그대로 둔다
       const e = c > 6 ? pts.some(p => ht(...p, 1)) && w / 50 : isNear || c < 3 ? rCode : 0; // 산책로: det 0 안에 폭(w*.02)을 실어 셰이더가 가장자리를 잔디에 녹임
-      for (const s of isNear && c > 6 && SM?.fw?.(P, ry) || [P]) s.p ? ribbon(s, w, ry, lin(TB[4][6]), 1, 0, 0, 1, 2) : ribbon(s, w, ry, rCol, e);
+      for (const s of isNear && c > 6 && SM?.fw?.(P, ry) || [P]) s.p ? ribbon(s, w, ry, lin(TB[4][6]), 1, 0, 0, 1, 3) : ribbon(s, w, ry, rCol, e);
     }
   }
   // 교량의 실 렌더 높이가 정해진 뒤 방호벽을 만든다. 다른 층은 그대로 두고
@@ -973,6 +976,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
 
 self.onmessage = async ({ data: m }) => {
   const { type: tp, id, key } = m;
+  if (tp == 'warm') { m.also.map(u => fetch(u)); return import(/* @vite-ignore */ m.sm); } // the road rules, before the tables are here
   if (tp == 'init') {
     // A full init belongs to one world. A later init cannot inherit roads,
     // colour edits or tree clearings from a previous private session.
@@ -980,7 +984,7 @@ self.onmessage = async ({ data: m }) => {
     SM = null;
     if (m.tables) { TB = m.tables; PALETTE = TB[16]; PROFILE = TB[17]; KC = PROFILE[14]; AR = PROFILE[16]; }
     // m.sm: road-structs.js 모듈 URL(streamer가 넘김, 데이터 있을 때만)
-    return m.sm ? import(/* @vite-ignore */ m.sm).then(x => SM = x.mk(I, box, ht)) : self.postMessage({ type: 'ready' }); // mk가 ready를 보낸다
+    return m.sm ? import(/* @vite-ignore */ m.sm).then(x => { finish = x.finish; SM = x.mk(I, box, ht); }) : self.postMessage({ type: 'ready' }); // mk가 ready를 보낸다
   }
   if (tp != 'build') return;
   try {
@@ -991,6 +995,7 @@ self.onmessage = async ({ data: m }) => {
     activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(Boolean).map(b => decodeTerrainTile(b, 1));
     activeTiles.low = m.low;
     const [res, tr] = buildChunkMesh(m);
+    if (I.ready) finish?.(res, tr);
     self.postMessage({ type: 'built', id, key, ...res }, tr);
   } catch (err) {
     self.postMessage({ type: 'error', id, key, message: err.message });

@@ -8,9 +8,10 @@ import { readFileSync } from 'node:fs';
 const sh = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url)));
 const src = ['wall', 'px', 'hlod', 'road'].map(k => JSON.stringify(sh[k])).join('\n');
 const count = re => src.match(re)?.length || 0;
-// Each window shader has one conditional lookup into the live panorama.
+// Each window shader looks into the live panorama once, or four times for panes close to the viewer.
 const localReads = count(/\btextureLod\(panorama,/g);
-assert.equal(localReads, 2);
+assert.equal(localReads, 10);
+assert.equal(count(/span<24\.\?smoothBlock\(/g), 2);
 assert.ok(count(/\btexture(?:Grad|Lod)?\(/g) - localReads <= 8);
 assert.ok(count(/\b(?:pow|exp)\(/g) <= 3);
 assert.ok(count(/\bfwidth\(/g) <= 11);
@@ -80,7 +81,7 @@ const variance = values => { const m = mean(values); return mean(values.map(x =>
 {
   const code = sh.road[1][1];
   assert.ok(code.includes('lanePaint=anyP;stRoad*=1.-anyP;'));
-  assert.ok(code.includes('pathEdge=pe-(pn*.9-.12);if(pathEdge<0.)discard;'));
+  assert.ok(code.includes('pathEdge=pe-(pn*.3-.06);if(pathEdge<0.)discard;'));
   assert.ok(code.includes('edge*(1.-rdSn)*(1.-S(.05,.13,rdFw))'));
   const coatingStart = code.indexOf('if(uTrace>1.5',code.indexOf('float coat=0.'));
   assert.ok(coatingStart>0);

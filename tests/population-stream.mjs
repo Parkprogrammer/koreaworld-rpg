@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { clock, decodeTile, schedule, tileKey, EARLY, RETURN, SCHOOL, HOME } from '../public/npc/population-clock.js';
 import { populationStream } from '../public/npc/population-stream.js';
-import { homeCell, WEEKEND, WORK, sundayWorker, LATE, NIGHT } from '../public/npc/population-clock.js';
+import { homeCell, WEEKEND, WORK, sundayWorker, LATE, NIGHT, OUT, WEEKEND_OUT, dayRows } from '../public/npc/population-clock.js';
 import { occOf } from '../public/lib/kr-wage.js';
 import { restoreCensus } from '../public/npc/census-return.js';
-import { censusCitizen } from '../public/npc/npc-sim.js';
+import { censusCitizen, fieldJob, inWorkwear, WEAR_LUNCH, WEAR_TRIP } from '../public/npc/npc-sim.js';
 import { storyRole } from '../public/npc/npc-story.js';
 import { earns, SEEKING } from '../public/lib/kr-occupation.js';
 
@@ -102,6 +102,30 @@ assert(!unique.has(0));
   assert.equal(censusCitizen({...row,id:7,age:45,female:true,work:9,job:'한식 조리사'}).occupation,'한식 조리사');
   const seek=censusCitizen({...row,id:7,age:45,female:true,work:0,job:'전직 한식 조리사, 현재 구직중'});
   assert(seek.occupation.startsWith('전직') && storyRole(seek)==='j' && !earns(seek) && seek.sim.workplace_id===null);
+}
+// 쉬는 날 외출은 서울 모형이 생활인구에 맞춘 값을 쓴다: 낮 1~2시에 가장 많고 오후 4시에도 거리에 사람이 있다
+{
+  const { WEEKEND: W } = await import('../public/npc/citizen-sim.js');
+  for (const k of ['o1','o2']) assert.deepEqual(WEEKEND_OUT[k],W[k].slice(0,WEEKEND_OUT[k].length),'the same values as citizen-sim.js');
+  const out=Array(24).fill(0);
+  for (let c=0;c<64;c++) {
+    const p=schedule(c,3,true,false,6);
+    assert(p.at(-1)[0]===96 && p.every(([end],i)=>end>(p[i-1]?.[0]||0)));
+    for (let h=0;h<24;h++) out[h]+=(p.find(([end])=>end>h*4+2)[1]===OUT)/64;
+    const rows=dayRows(p);
+    assert(rows.every((r,i)=>r[0]===(rows[i-1]?.[1]??0) && r[1]>r[0]) && rows.at(-1)[1]===24);
+    assert(rows.every(r=>r[2]!=='errand_shop' || r[1]-r[0]<=2.25),'a long outing is more than shopping');
+  }
+  assert(out[13]>.28 && out[13]<.45 && out[16]>.12 && out[9]<.15 && out[19]>.18 && out[3]===0 && out[23]<.05,out.map(x=>x.toFixed(2)).join(' '));
+}
+// 작업복은 현장 직업만, 점심 길에 절반, 출퇴근길에 일부, 볼일 볼 때는 입지 않는다
+{
+  const share=(job,act)=>{ let n=0; for (let id=1;id<=8000;id++) n+=inWorkwear(id,job,act); return n/8000; };
+  for (const job of ['전기 용접원','하역 및 적재 관련 단순 종사원','그 외 택배원']) {
+    assert(fieldJob(job) && Math.abs(share(job,'lunch_local')-WEAR_LUNCH)<.03 && Math.abs(share(job,'commute_transit')-WEAR_TRIP)<.03,job);
+    assert.equal(share(job,'errand_shop'),0);
+  }
+  for (const job of ['경리 사무원','한식 조리사','시내버스 운전원','주방 보조원','변호사']) assert(!fieldJob(job) && !share(job,'lunch_local'),job);
 }
 for (const r of refs) assert(unique.has(r));
 for (const h of households.values()) assert.equal(h.size,h.count);
@@ -275,4 +299,25 @@ try {
   }
   assert.ok(Math.abs(first/workers - EARLY) < .01, 'resident-weighted departure share');
   console.log('Weekday departures before 07:00', first, 'of', workers);
+}
+
+// The built game splits the codes by home tile (scripts/lib/population-codes.mjs): the same people do the same things, without clock.bin
+{
+  const { splitCodes } = await import('../scripts/lib/population-codes.mjs');
+  const buf = k => gunzipSync(readFileSync(new URL('../public/population-v1/'+k+'.bin',import.meta.url)));
+  const { index, blocks } = splitCodes(buf), asked = [];
+  const built = async k => {
+    asked.push(k);
+    if (k === 'index') return new TextEncoder().encode(JSON.stringify(index)).buffer;
+    const b = blocks.get(k); return b ? b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) : load(k);
+  };
+  const run = async (load, at) => { const out=[], ask=populationStream(m=>out.push(m),load); for (const m of at) await ask(m); return out; };
+  const near = (x,z) => [-1,0,1].flatMap(a => [-1,0,1].map(b => [x+a,z+b]));
+  const at = [[sample.x,sample.z],[-5,18],[sample.x,sample.z]].flatMap(([x,z]) => [[36,false,2],[60,true,0],[94,false,5]].map(([slot,weekend,dow]) => ({key:[x,z,slot].join(),day:20000+dow,slot,weekend,vacation:false,dow,tiles:near(x,z)})));
+  const [a,b] = [await run(async k => load(k), at), await run(built, at)];
+  assert.equal(a.length,at.length); assert.ok(a.some(m => Object.keys(m.rows).length));
+  assert.deepEqual(b,a);
+  assert.ok(!asked.includes('clock') && asked.some(k => k[0]==='c'));
+  const failed = await run(async k => { if (blocks.has(k)) throw Error('offline'); return built(k); }, at.slice(0,1));
+  assert.ok(failed[0].error, 'a missing block is reported like a missing tile');
 }

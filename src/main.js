@@ -4,12 +4,12 @@ import { taskTravel } from './task-travel.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import {
   assetUrl, nightUniform, initTerrainOverview, heightAt, sampleTerrainPair, coverAt, buildTerrainOverview,
-  createChunkStreamer, tracePass, cityLight, loadPbr, bounds, KOREA_WORLD_BOUNDS, fmt, ldJ, axes, pickY,
+  createChunkStreamer, headStart, firstFiles, tracePass, cityLight, loadPbr, bounds, KOREA_WORLD_BOUNDS, fmt, ldJ, axes, pickY,
 } from './streamer.js';
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
 import { work as frameWork } from './frame-work.js';
 import { part, piece, fault, faults, throwFaults, steadyBody } from './steady.js';
-import { afterStartPaint, firstFrames, gpuLead, hideStandIn, startWhenReady } from './startup.js';
+import { faceArrival, afterStartPaint, firstFrames, gpuLead, hideStandIn, startWhenReady } from './startup.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
 import { regionTravel } from './region-travel.js';
@@ -36,6 +36,7 @@ import './ui/exploration.css';
 import './ui/panels.css';
 import './ui/map.css';
 
+headStart();
 const D = document, $ = id => D.getElementById(id), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const bar = $('bar').firstElementChild, ldEl = $('loading'), ldPct = $('ld-pct');
 // 로딩 화면: 막대 너비, 퍼센트 글자, 지도 해안선이 그려진 정도(--ld-p)를 함께 올린다.
@@ -43,21 +44,29 @@ const setP = v => { const n = Mn(100, Mr(v * 100)) + '%'; bar.style.width = n; i
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 const qP = new URLSearchParams(location.search), forceLow = qP.get('lowspec') === '1';
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+// The lowest preset (public/lib/lite.js, set in index.html): a cap on the pixels drawn, plainer shaders and no multisampling.
+const lite = !!globalThis.__koopLite;
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !lite, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.setSize(innerWidth, innerHeight);
 // Three asks the driver for these five upload settings at the first copy between textures, unless it has set them itself. Asked in play the answer
 // waits for everything the graphics card still has to do (1.5 s in the first frame on a busy Mac). They all start at 0: said once, never asked.
 for (const setting of [0xcf2, 0xcf3, 0xcf4, 0x806d, 0x806e]) renderer.state?.pixelStorei?.(setting, 0); // UNPACK_ROW_LENGTH, SKIP_ROWS, SKIP_PIXELS, SKIP_IMAGES, IMAGE_HEIGHT
 // The same holds for turning on an extension: the first getExtension of a name waits for the card (5 s when the people opened while the city
 // still loaded). Turn on now, while the card is idle, the ones that modules ask for later; later calls get the kept object.
-{ const gl = renderer.getContext(); for (const n of gl.getSupportedExtensions?.() || []) if (/compression|color_buffer_(half_)?float|parallel_shader|multi_draw|debug_renderer/.test(n)) gl.getExtension(n); }
+{ const gl = renderer.getContext(); for (const n of gl.getSupportedExtensions?.() || []) if (/compression|color_buffer_(half_)?float|parallel_shader|multi_draw|debug_renderer/.test(n)) gl.getExtension(n);
+  renderer.gpuName = String(gl.getParameter?.(gl.getExtension('WEBGL_debug_renderer_info') ? 0x9246 : 0x1f01) || ''); } // public/mobile/mobile.js
+// Before the first shader. Without the module (offline, an old copy) the page still runs, as Low.
+if (lite || renderer.isWebGLRenderer && weakChip(renderer)) await import(/* @vite-ignore */ new URL('lib/lite.js', D.baseURI).href).then(m => m.begin(renderer)).catch(console.warn);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .56;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap was removed in three r18x (it fell back to PCF with a warning)
 const CAMERA_NEAR = .3, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, CAMERA_NEAR, 24e3);
 camera.userData.main = true; // the picture on screen: src/horizon.js leaves out what buildings hide from it
+// A shader is made for the size of the sky's reflection, which environment.js bakes later. Without this empty one of the same size
+// everything added before was made twice: 24 of the 69 shaders a phone made before the start button.
+if (renderer.isWebGLRenderer) scene.environment = Object.assign(new THREE.Texture(), { isPMREMTexture: true, mapping: 301, mipmaps: [128, 64, 32, 16, 8].map(width => ({ width })) }); // CubeReflectionMapping
 const zeroHitch = createZeroHitch({ renderer, scene, camera });
 // 폰에서 입력칸 확대(핀치, 자동 줌) 중에 resize 가 오면 innerWidth 가 확대된 화면 크기라 캔버스가 왼쪽 위 일부로 줄어든 채 남았다. 배율을 곱해 레이아웃 크기로 맞추고 1초마다 어긋남을 다시 본다.
-const fitView = () => { const k = visualViewport?.scale || 1, w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), c = renderer.domElement; if (c.clientWidth === w && c.clientHeight === h) return; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+const fitView = () => { const k = visualViewport?.scale || 1, w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), c = renderer.domElement; if (c.clientWidth === w && c.clientHeight === h) return; globalThis.__koopLite?.refit?.(); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
 addEventListener('resize', fitView); visualViewport?.addEventListener('resize', fitView); setInterval(fitView, 1e3);
 
 // 하늘 상자를 어긋나게 돌려 둔다. 수평 시선이 정확히 45도 방향이면 상자 모서리의 w가 0이 되어
@@ -100,6 +109,14 @@ try {
   setP(.12); await nextFrame();
   [manifest] = await loadSeoulBootData(boot);
   UI = boot.ui;
+  const spawnAt = bs => {
+    const bO = manifest.origin, bY = bs && bs.hd * PI / 180;
+    // Only station exits need a setback. Reapplying it to a saved position
+    // moved a returning citizen north on every load. Keep collision recovery.
+    const setback = bs?.cont ? 0 : 3.2;
+    return bs ? { x: (bs.lon - bO.lon) * bO.kx - Ms(bY) * setback - 18, z: (bO.lat - bs.lat) * bO.kz - Mc(bY) * setback - 6 } : manifest.places.find(p => p.name === UI.st[7]) || { x: 0, z: 0 };
+  };
+  void Promise.resolve(window.__bootSpawnP).catch(() => null).then(bs => { const s = spawnAt(bs); firstFiles(manifest, { x: s.x + 18, z: s.z + 6 }); });
   // The shader pack contains the whole chunk, independent of Vite whitespace.
   if (UI.fogFragment) THREE.ShaderChunk.fog_fragment = UI.fogFragment;
   await step(UI.st[6], .35);
@@ -127,23 +144,22 @@ try {
     }));
   }
   // 첫 시작 기본값: 랜덤 시민 빙의 (index.html이 시작 화면의 시민 묶음 public/npc/who-deck.js에서 고른 자리). 없으면 서울대입구역
-  const bs = window.__bootSpawn = await window.__bootSpawnP?.catch(() => null), bO = manifest.origin, bY = bs && bs.hd * PI / 180;
-  // Only station exits need a setback. Reapplying it to a saved position
-  // moved a returning citizen north on every load. Keep collision recovery.
-  const setback = bs?.cont ? 0 : 3.2;
-  spawn = bs ? { x: (bs.lon - bO.lon) * bO.kx - Ms(bY) * setback - 18, z: (bO.lat - bs.lat) * bO.kz - Mc(bY) * setback - 6 } : manifest.places.find(p => p.name === UI.st[7]) || { x: 0, z: 0 };
+  const bs = window.__bootSpawn = await window.__bootSpawnP?.catch(() => null);
+  spawn = spawnAt(bs);
   await step(UI.st[2], .72);
   P.set(spawn.x + 18, 0, spawn.z + 6);
-  await streamer.ensureInitial(P.x, P.z, f => setP(.72 + f * .16));
-  await step(UI.st[3], .9);
-  map = makeMap(manifest, streamer, UI.map);
+  // The sky bakes its reflection while the first tiles arrive, ahead of their shaders in the queue of the graphics card.
+  const tiles = streamer.ensureInitial(P.x, P.z, f => setP(.72 + f * .16));
   env = createEnvironment({
     renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial: terrainOverview?.mat,
     landmarks: { setTod: p => R.landmarks?.setTod?.(p), setCutaway: on => R.landmarks?.setCutaway?.(on) }, onToast: toast, here: () => toLL(P.x, P.z),
   });
+  await tiles;
+  await step(UI.st[3], .9);
+  map = makeMap(manifest, streamer, UI.map);
   // Apply the requested preset before shader warm-up, even on desktop
   // where the touch module remains lazy.
-  if (forceLow) env.setQuality('low');
+  if (forceLow || lite) env.setQuality('low');
   else { // The menu (public/ui/menu.js) loads only after Start. Make its choice of a saved preset, or Low on touch screens and weak Intel
     // chips, here, so the shaders built while loading already have its lights and shadows; otherwise Low built them all twice.
     let q = ''; try { q = JSON.parse(localStorage.getItem('seoulworld.ui.v1') || '{}').q || ''; } catch {}
@@ -209,11 +225,12 @@ const C = st.car;
 P.y = heightAt(P.x, P.z); C.pos.y = heightAt(C.pos.x, C.pos.z);
 
 const keys = new Set(); let streetProps = [], univOnline, npcP = null;
-const isLow = () => forceLow || !!R.mobile?.lowSpecActive;
+const isLow = () => forceLow || lite || !!R.mobile?.lowSpecActive;
 const noop = () => {}, noF = () => false, noN = () => null, once = fn => { let p; return () => (p ||= fn()); };
 const mkP = ([k, def, af, nf, ff, nn, ef, s0, ep], ens) => {
   const S = s => new Set(s ? s.split(',') : []), A = S(af), N = S(nf), F = S(ff), U = S(nn), E = S(ef), t = { ...def };
   if (s0) t.stats = () => ({ ...s0 }); if (ep) t[ep] = () => Promise.resolve([]);
+  if (k === 'mobile' && lite) t.lowSpecActive = true; // modules outside the bundle ask here whether to stay small
   if (k === 'fleet') t.root = { position: V3(), rotation: { y: 0 } };
   if (k === 'zones') Object.defineProperty(t, 'ready', { get: () => ens().then(z => z.ready) });
   return new Proxy(t, {
@@ -509,7 +526,7 @@ function setMode(m, launching = false) {
     if (m !== 'drive' && Ma(camera.fov - 65) > 1e-3) { camera.fov = 65; upCam(); }
   }
   if (STALE.test(toastCur)) { clearTimeout(toastT); toastNext(1); } // 변신이 끝나면 '건너뛰기' 안내는 바로 내린다
-  if (m === 'fly') { suitUp(true); flightFx?.burst(P); st.flyVel.set(0, launching ? 0 : 14, 0); if (st.flight) st.flight.clear = 0; st.camDist = Mx(st.camDist, 8.5); const ft = tch() ? UI.tc[1] : T[3]; toast('🦾 슈트 변신! ' + (window.__i18n?.tr(ft) ?? ft).replace(/^\S+ /, '')); } // 영어 화면: 키가 이모지까지 맞아야 하므로 떼기 전에 번역
+  if (m === 'fly') { suitUp(true); flightFx?.burst(P); st.flyVel.set(0, launching ? 0 : 14, 0); if (st.flight) st.flight.clear = 0; st.camDist = Mx(st.camDist, 7.2); const ft = tch() ? UI.tc[1] : T[3]; toast('🦾 슈트 변신! ' + (window.__i18n?.tr(ft) ?? ft).replace(/^\S+ /, '')); } // 영어 화면: 키가 이모지까지 맞아야 하므로 떼기 전에 번역
   else if (st.mode === 'fly') { suitUp(false); flightFx?.feel.stop(); }
   if (m === 'walk') { st.camDist = 7; if (st.onGround) st.vy = 0; if (bailed) fleet.deployParachute(person, true); else if (st.mode === 'fly') toast('🚶 변신 해제, 다시 걷기'); }
   if (m === 'drive') fleet.setupDriver(tch(),R.mobile?.elements.drive.wheelHint);
@@ -642,7 +659,7 @@ let tour = [], tourN = 0;
 function toggleAutoFly(tr) {
   if (autoFly.on) { stopAF(); toast('🛑 자동 비행 해제'); return; }
   if (tr) {
-    let pool = SEOUL_HERO_LANDMARKS.map(l => { const [x, z] = toXZ(l.lat, l.lon); return { x, z, label: l.name, pass: 1 }; }), cx = P.x, cz = P.z;
+    let pool = SEOUL_HERO_LANDMARKS.filter(l => !l.annex).map(l => { const [x, z] = toXZ(l.lat, l.lon); return { x, z, label: l.name, pass: 1 }; }), cx = P.x, cz = P.z;
     tour = [];
     while (tour.length < 6 && pool.length) { pool.sort((a, b) => Mh(a.x - cx, a.z - cz) - Mh(b.x - cx, b.z - cz)); const n = pool.shift(); if (Mh(n.x - cx, n.z - cz) < 6e3) { tour.push(n); cx = n.x; cz = n.z; pool = pool.filter(q => Mh(q.x - cx, q.z - cz) > 700); } else break; }
     if (!tour.length) return toast('근처 6km 안에 명소가 없어요');
@@ -867,14 +884,25 @@ await step(UI.st[4], .96);
 await streamer.ensurePbrTextures();
 const cA = zones.sharedAssets?.(), M = streamer.mats;
 zeroHitch.prewarmShaders([M.wall, M.glass, M.shop, M.road, M.tree0, M.tree1, M.trunk, streamer.hlod?.mat, cA?.bldgMat],
-  [...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap],
-  [M.wall, M.glass, M.shop, streamer.hlod?.mat, cA?.bldgMat]);
+  [...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
 streamer.update(P, null, true, camera); zones.update(P); updateHud(1);
 
 setP(1);
 $(HP[18]).textContent = fmt(UI.st[5], { b: manifest.stats.buildings.toLocaleString(), c: manifest.stats.chunkCount, k: Mr((manifest.stats?.initialBootBytes || manifest.stats?.initial3x3Bytes || 0) / 1024), m: Mr(performance.now() - bootT0) });
 const stBtn = $(HP[17]); stBtn.style.display = 'block'; ldEl?.classList.add('ld-ready');
+streamer.sharpenGround(renderer);
+// 첫 1분의 파일을 눈에 띄는 순서로 받는다 (번들 밖). later: 앞 파일이 다 오거나 max ms가 지나면 시작한다
+const minuteFiles = modelModule('app-ext/first-files.js')().then(m => (void m.start(), m)).catch(() => {});
+const later = (step, max, f) => () => minuteFiles.then(m => m?.when(step, max)).then(f);
 $('ld-scene').textContent = '준비 완료';
+// Until the press: what the chosen citizen's first picture waits for. Data savers keep the old order.
+setTimeout(() => {
+  const bs = window.__bootSpawn;
+  if (!bs?.u || stBtn.disabled || navigator.connection?.saveData) return;
+  frameWork.cover(8); // the cards on the start screen keep scrolling
+  import(/* @vite-ignore */ new URL('npc/npc-spawn.js', D.baseURI).href)
+    .then(m => m.ahead(window.__game, bs, { avatar: ensureAvatar, places: [ensureZones, ensureLandmarks] }, () => stBtn.disabled)).catch(() => {});
+}, 200);
 stBtn.onclick = () => {
   // 시민을 고르는 동안 가려진 도시를 매 프레임 그리거나 조작하지 않는다.
   const loading = $(HP[16]);
@@ -908,6 +936,7 @@ function enterCity(pk, bs, named, loading) {
   const crossing = pk && $('ld-north').getAttribute('aria-pressed') === 'true';
   if (crossing) $('ld-scene').textContent = '북한 지도와 주변 지형을 불러오는 중입니다.';
   void startWhenReady(async () => {
+    if (pk && !crossing && !streamer.korea?.north) faceArrival(st, pk, qP, toXZ);
     // 첫 렌더가 버퍼를 다시 잡기 전에 선택한 위치의 도로와 건물을 올린다.
     try { await streamer.prime?.(renderer, camera); }
     catch (e) { console.warn('[shell]', e); }
@@ -923,12 +952,12 @@ function enterCity(pk, bs, named, loading) {
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
-  }, prepare, avatar, crossing ? 90000 : undefined).catch(e => console.warn('[spawn]', e));
+  }, prepare, !pk && bs?.u ? { ensureReady: ensureAvatar } : avatar, /* liveAs dresses the citizen, not my own outfit first */ crossing ? 90000 : undefined).catch(e => console.warn('[spawn]', e));
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
-  [ensureZones, ensureFleet, ensureTraffic, ensureSubway, ensureRooftops, ensureLandmarks, ensureUi, ensureInteract, ensureCj, ensureNews, ensureSwim].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(ensureEcon, 4e3);
+  [ensureZones, ensureLandmarks /* the first picture waits for these two */, ensureFleet, ensureUi, ensureInteract, later('body', 8e3, ensureTraffic), later('body', 9e3, ensureSubway), later('cars', 12e3, ensureRooftops), ensureCj, later('calm', 2e4, ensureNews), later('calm', 2e4, ensureSwim)].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(later('calm', 16e3, ensureEcon), 4e3);
   // 인구 시뮬레이션 대시보드와 폰 앱(번들 밖 public/population), 생활 사건은 뉴스가 구독
   if (isCL && qP.get('npc') !== '0' && !R.npc) setTimeout(() => void ensureNpc(), 5e3);
-  setTimeout(() => import(/* @vite-ignore */ new URL('population/population.js', D.baseURI).href).then(m => m.createPopulation({ toast })).catch(() => {}), 6e3);
+  setTimeout(later('calm', 2e4, () => import(/* @vite-ignore */ new URL('population/population.js', D.baseURI).href).then(m => m.createPopulation({ toast })).catch(() => {})), 6e3);
   const ensureLife = once(() => import(/* @vite-ignore */ new URL('life/life.js', D.baseURI).href).then(m => m.createLife({ toast })));
   setTimeout(() => ensureLife().catch(() => {}), bs?.u ? 2e3 : 9e3); // 26차: 깃든 몸으로 시작하면 욕구(생활 모듈)가 18초 동안 비어 있었다
   import(/* @vite-ignore */ new URL('ui/exploration.js', D.baseURI).href)

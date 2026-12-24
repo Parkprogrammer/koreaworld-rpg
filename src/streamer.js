@@ -2,8 +2,8 @@ import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap } from './tile-files.js';
 import { steadyBuffer } from './steady-fetch.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
-import { setSignFinish } from './sign-glyphs.js';
-import { installPbrTextures } from './pbr-textures.js';
+import { setSignFinish, loadSignFaces } from './sign-glyphs.js';
+import { installPbrTextures, startScans } from './pbr-textures.js';
 import { WINDOW_LIGHT_RATES, restRates, windowRatesForHour, occK } from './night-windows.js';
 import { createShopSpill, SHOP_EDGES } from './shop-spill.js';
 // 쉬는 날(토, 일, 공휴일; 번들 밖 public/lib/kr-holidays.js를 처음 쓸 때 받음, 그 전에는 토, 일만): 업무 빌딩 창 불이 대부분 꺼진다.
@@ -25,7 +25,7 @@ import { facadeGrid } from './facade-grid.js';
 import { TILE, wasRead } from './spent.js';
 import { boulevardGrates } from './props/boulevard-grates.js';
 import { roomLayer, useRooms } from './window-interior.js';
-import { lotGrid, layLots } from './lot-grid.js';
+import { lotGrid, lots } from './lot-grid.js';
 import { wallMap, layWalls } from './wall-map.js';
 import { work } from './frame-work.js';
 import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates, eveningFill } from './surface-highlights.js';
@@ -34,7 +34,7 @@ import {
   TERRAIN_TILE_SIZE, terrainTileKey,
   decodeTerrainTile, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
-import { buildSignChunkMesh, createSignChunkTask, setSignBrands } from './signs.js';
+import { buildSignChunkMesh, createSignChunkTask, setSignBrands, setSignFaces } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
 import { disposeObject3D } from './zero-hitch.js';
 import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls, nearDeckWalls } from './han-geo.js';
@@ -82,12 +82,60 @@ const mkO = (ks, vs) => Object.fromEntries(ks.map((k, i) => [k, vs[i]]));
 let pavementLevel;
 let G = null, OV = null, _kr = null, _ovRef = null, SH = null;
 const tDataC = new Map(), tDataN = new Map(), tKey = (tx, tz) => tx * 65536 + tz, MAX_TD = 48;
+// Builders, their road rules and the tables start with the page, while the map itself is still on its way. src/main.js calls this once.
+const roadRules = root => new URL('structs/road-structs.js', root).href;
+// also: the tables the road rules ask for once they run.
+const newBuilder = also => {
+  const w = new Worker(new URL('./chunk-worker.js', import.meta.url), { type: 'module' }), at = f => { const u = new URL(f, document.baseURI).href; return globalThis.__koopKeyed?.(u) ?? u; };
+  w.postMessage({ type: 'warm', sm: roadRules(document.baseURI), also: (also || []).map(at) });
+  return w;
+};
+let early;
+export function headStart() {
+  const load = f => import(/* @vite-ignore */ new URL(f, document.baseURI).href);
+  early = { builders: [newBuilder(['data/deck-ends.json', 'data/pier-veto.json']), newBuilder()], data: loadWorkerData(assetUrl), files: new Map(), hd: load('traffic-ext/hd-roads.js') };
+  early.hd.then(h => h.patience(12000)).catch(() => {});
+  // The ground waits for the airfields. Ask for their whole chain of modules in one step.
+  for (const f of ['airports/runtime', 'airports/sites', 'airports/seats', 'airports/cabin', 'app-ext/interior-kit', 'metro/metro-clock']) load(f + '.js').catch(() => {});
+}
+const ahead = (u, key = '') => { if (early && !early.files.has(u)) early.files.set(u, steadyBuffer(assetUrl(u + key)).catch(() => null)); return early?.files.get(u); };
+// Regional: the builder and its two tables together, then the 16 km packs under the start that the catalogue lists.
+async function firstRegion(tx, tz) {
+  const load = f => import(/* @vite-ignore */ new URL('app-ext/' + f + '.js', document.baseURI).href).catch(() => {});
+  import('./lazy-entry.js').catch(() => {}); for (const f of ['korea-stream', 'earcut', 'campus-ground']) load(f);
+  ahead('data/korea-overview.bin');
+  const b = await ahead('data/korea-atlas.json'); if (!b) return;
+  const at = JSON.parse(new TextDecoder().decode(b)), keys = new Set();
+  for (const a of [-2, 2]) for (const c of [-2, 2]) keys.add([tx + a >> 5, tz + c >> 5] + '');
+  for (const n of ['r', 'xw', 'lc', 'sg', 'm']) for (let i = 0, p = at[n + 'Tiles'] || []; i < p.length; i += 2)
+    if (keys.has([p[i], p[i + 1]] + '')) ahead(`korea/${n}_${p[i]}_${p[i + 1]}.bin`);
+}
+// The map index and the start are known well before the streamer: ask for the files of its first tiles now.
+export function firstFiles(manifest, { x, z }) {
+  const NM = SH.ui.stS.nm, [sx, sz] = chunkCoords(x, z), { tiles = [], template = NM[4] + NM[6] } = manifest.terrain || {}, own = new Set(tiles);
+  const tile = u => ahead(u, manifest.tileKey?.(u.slice(NM[4].length)));
+  ahead('data/seoul-crossings.bin'); ahead('data/sign-brands.json');
+  // Four corners reach every pack of the surveyed paint under the nine tiles.
+  early?.hd.then(h => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => h.hdChunk({ tx: sx + a, tz: sz + b }))).catch(() => {});
+  // Outside Seoul the regional builder comes first.
+  if (!manifest.chunks[chunkKey(sx, sz)]) return firstRegion(sx, sz).catch(() => {});
+  n3((a, b) => n3((c, d) => { const m = manifest.chunks[chunkKey(sx + a + c, sz + b + d)]; if (m) tile(NM[4] + m.file); }));
+  n3((a, b) => {
+    const m = manifest.chunks[chunkKey(sx + a, sz + b)]; if (!m) return;
+    if (m.sFile) tile(NM[4] + m.sFile);
+    for (const [c, d] of chunkTerrainOffsets(m.tx, m.tz)) {
+      const tx = Mf(m.tx / 2) + c, tz = Mf(m.tz / 2) + d;
+      if (own.has(terrainTileKey(tx, tz))) tile(template.replace('{tx}', tx).replace('{tz}', tz));
+    }
+  });
+}
+export const firstFile = u => { const p = early?.files.get(u); early?.files.delete(u); return p; };
 // The browser workers and offline PC renderer take their initial data
 // and derived chunk fields here. Both consumers use the very same worker.
 export function chunkInit(manifest, root, overview, hanBridges, { bldgColors, treeClear, tables, structs, bldgEra }) {
   return { type: 'init', grid: manifest.grid, overview, hanBridges, roofPalette: ROOF_PALETTE,
     bldgColors, treeClear, tables, haloRoads: haloRoadSegs(manifest.mapRoads), structs, bldgEra,
-    sm: structs && new URL('structs/road-structs.js', root).href };
+    sm: structs && roadRules(root) };
 }
 
 // Complete the caller's new message in place. Seoul additions belong to
@@ -808,7 +856,7 @@ export const loadPbr = (rel, srgb, ry, apart) => new Promise(res => {
   img.onerror = () => res(null);
   const plain = () => { apart = 0; const u = assetUrl(rel); img.src = globalThis.__koopKey?.(u) ?? u; }; // the address fetch() uses, with its content key
   if (!apart || !globalThis.createImageBitmap) return plain();
-  fetch(assetUrl(rel)).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(done).catch(plain);
+  fetch(assetUrl(rel), { priority: 'low' }).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(done).catch(plain);
 });
 
 // Shared by Seoul and regional terrain, walls and street chunks. Every layer can fall back independently.
@@ -1922,11 +1970,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // Two city builders on phones for the first tiles, then builder-rest.js decides. Four finished no sooner and took 300 MB more while loading.
   const poolSize = SMALL || globalThis.__koopLean ? 2 : Mx(2, Mn(4, navigator.hardwareConcurrency || 2)), workers = [], pendingJobs = new Map(); let nextJobId = 1;
 
-  const initDataP = loadWorkerData(assetUrl);
+  const initDataP = early?.data || loadWorkerData(assetUrl);
 
   let init; // what every builder is told first
   const builder = () => {
-    const w = new Worker(new URL('./chunk-worker.js', import.meta.url), { type: 'module' }), sl = { w, busy: 0, done: 0 };
+    const w = early?.builders.pop() || newBuilder(), sl = { w, busy: 0, done: 0 };
     sl.ready = new Promise(res => { const f = e => { if (e.data?.type === 'ready') { w.removeEventListener('message', f); res(); } }; w.addEventListener('message', f); });
     w.addEventListener('message', e => {
       const m = e.data; if (m.type !== 'built' && m.type !== 'error') return;
@@ -1949,10 +1997,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     communityData = community; if (commSigns) commSignsMap = commSigns;
     treeClearC = (treeClear || []).map(([x, z, r2]) => [x, z, Msq(r2)]); bvCmt = -1;
     init = chunkInit(manifest,document.baseURI,overviewBuf ? OV : null,hanB,data);
+    init.ready = shell?.ready; // builders finish tiles for the shared buffers (public/lib/tile-ready.js)
     workers.forEach(sl => sl.w.postMessage(init));
   });
   const workersReady = Promise.all(workers.map(sl => sl.ready));
-  if (SMALL) workersReady.then(() => restBuilders(workers, builder, () => !pendingJobs.size && !cQ.length && !tQ.length));
+  // Counted from the end of the first tiles: before them the builders are ready long before their first job.
+  let rested = !SMALL;
+  const rest = () => { if (!rested) rested = true, restBuilders(workers, builder, () => !pendingJobs.size && !cQ.length && !tQ.length); };
 
   const loaded = new Map(), rawC = new Map(), inFl = new Map(), cQ = [];
   const { roadsOfChunk, roadWaysAround, nearestRoad, roadSegsAround } = createRoadQueries(loaded);
@@ -2031,6 +2082,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   let szA = [], szX = 1e9, szZ = 0; fetch(assetUrl('data/school-zones.json')).then(r => r.json()).then(a => { szA = a; }, () => {});
   const noXw = [];
   const seoulPack = tileFiles(1, async (_, signal) => {
+    const first = await firstFile('data/seoul-crossings.bin');
+    if (first) return decodeSeoulCrossings(first);
     const response = await fetch(assetUrl('data/seoul-crossings.bin'), { signal });
     if (!response.ok) throw Error('Crossings unavailable');
     return decodeSeoulCrossings(await response.arrayBuffer());
@@ -2041,7 +2094,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     return map ? map.get(tx + ',' + tz) || noXw : null;
   };
   const tileKey = manifest.tileKey || (() => ''); // the content key behind a tile's address
-  const fetchBuf = (u, cx, cz, ab = true) => withCtrl(cx, cz, ab, sig => steadyBuffer(assetUrl(u + tileKey(u.slice(NM[4].length))), sig));
+  const fetchBuf = (u, cx, cz, ab = true) => withCtrl(cx, cz, ab, async sig => await firstFile(u) || steadyBuffer(assetUrl(u + tileKey(u.slice(NM[4].length))), sig));
 
   let rail;
   const tPools = new Map();
@@ -2215,7 +2268,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     let complete = false;
     try {
       if (near && !ARCH_ON) {
-        built.facadeGrid = yield* facadeGrid([built.wall,built.det,built.glass,built.shop], sliced);
+        built.facadeGrid ||= yield* facadeGrid([built.wall,built.det,built.glass,built.shop], sliced);
         if (sliced && built.facadeGrid) yield;
       }
       // Distant tiles take part too, or the shade of the streets would stop at a tile edge.
@@ -2402,7 +2455,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // failed read stays pending for the next visit, never an empty street.
   const seoulShops = tileFiles(UI.lods.high.cap, async (k, signal) => {
     const {sFile, s} = manifest.chunks[k];
-    const r = await fetch(assetUrl(NM[4] + sFile + tileKey(sFile)), { signal });
+    const b = await firstFile(NM[4] + sFile), r = b ? new Response(b) : await fetch(assetUrl(NM[4] + sFile + tileKey(sFile)), { signal });
     if (!r.ok) throw Error(sFile);
     const rows = await r.json();
     if (!Array.isArray(rows) || (s != null && rows.length !== s) ||
@@ -2452,8 +2505,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // A different sign width can move several tenants to other walls. Keep
   // their rows pending while the widths load, without holding up the street.
   let signWidthsReady = false;
-  fetch(assetUrl('data/sign-brands.json'), { signal: globalThis.AbortSignal?.timeout?.(8000) })
-    .then(r => r.ok && r.json()).then(j => j && setSignBrands(j.brands))
+  Promise.resolve(firstFile('data/sign-brands.json')).then(b => b ? new Response(b) : fetch(assetUrl('data/sign-brands.json'), { signal: globalThis.AbortSignal?.timeout?.(8000) }))
+    .then(r => r.ok && r.json()).then(j => j && (setSignBrands(j.brands, j.look), Promise.race([loadSignFaces(j.look.faces?.files, assetUrl), new Promise(r => setTimeout(r, 6000))])))
     .catch(() => {}).finally(() => { signWidthsReady = true; });
   const sCtx = (g, b, k) => {
     const shop = g.userData.shopGeo;
@@ -2569,11 +2622,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     return true;
   }
 
-  // The ground between houses reads four texels a near tile (src/lot-grid.js). Lay them on the tick after the
+  // The ground between houses reads four texels a near tile (public/app-ext/lot-lay.js). Lay them on the tick after the
   // commit, in commit order: a tile 4 km away shares the texels, so the latest must stay the last one written.
   const lotQ = new Map();
-  const lotNext = () => { for (const [k, j] of lotQ) { lotQ.delete(k); layLots(...j, krMod?.lotOf); return; } };
-  const lotFlush = () => { while (lotQ.size) lotNext(); };
+  const lotNext = () => { if (lots.lay) for (const [k, j] of lotQ) { lotQ.delete(k); lots.lay(lotGrid, ...j, krMod?.lotOf, lmEx); return; } };
+  const lotFlush = () => { while (lots.lay && lotQ.size) lotNext(); };
   let spikeSeq = 0;
   function presentTiles(batch, camera) {
     // Include the deferred mask/swap work in the flight CPU gate, separately
@@ -2683,7 +2736,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     i ? cmtTerr(p) : cmtQ.push(p);
   });
   const runCJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, cClr, async function build(retry = i) {
-    const { k, m, lod } = it, at = s => stage(k, tk, s); at('workers'); await workersReady;
+    const { k, m, lod } = it, at = s => stage(k, tk, s);
     // Regional bridge ends must agree at both LODs. Reuse the same packed
     // distances without requesting any survey geometry in the mid distance.
     // Keep recovery callbacks on the main thread. They can arrive while
@@ -2751,11 +2804,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
     const waitSources = readers && { readers, next: performance.now() + 3000 };
+    at('workers'); await workersReady; await it.walls;
+    if (!i && !cCur(k, lod, tk)) return;
     at('worker');
     const b = await runW(chunkTask(manifest,krMod,m.tx,m.tz,{ key:k, lod, buffer:cp, demBuf:dc,
       extraDemBufs:ex, arch:am?.mask, nbBufs:nb, xw, hd:paint, low:m.kr ? null : lowTiles([dr,...tiles], tSet) },m.kr ? raw : cp), xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
+    await it.land;
     const ground = groundInputs(dr, tiles);
     // Initial loads have no update loop to retry a late worker. Read the
     // replacement once here. Further changes go through the normal queue.
@@ -2872,6 +2928,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const dx = cx - pos.x, dz = cz - pos.z, dn = Mh(dx, dz), d = Mn(dn, Mh(cx - lx, cz - lz));
       return d > lim ? null : { d, s: d / (1 + 1.2 * (hF && dn >= 1 ? Mx(0, Mn(1, (dx * fX + dz * fZ) / Mx(1, dn))) : 0)) };
     };
+    // A tile can wait a while for its turn, and at 280 m/s its place in the line is old by then.
+    for (const it of cmtQ) if (!it.i) it.s = scOf(it.t ? tMid(it.tx) : cMid(it.m.tx), it.t ? tMid(it.tz) : cMid(it.m.tz), Infinity).s;
     if (!krProm && nearKr(pos.x, pos.z)) void enableKorea();
 
     const pttx = Mf(pos.x / TERRAIN_TILE_SIZE), pttz = Mf(pos.z / TERRAIN_TILE_SIZE), tR = lodCfg.midR + 500, tEv = lodCfg.evictR + 500, tSp = Mc(tR / TERRAIN_TILE_SIZE) + 1;
@@ -2951,21 +3009,24 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       // 청크 원본은 지형과 워커 준비를 기다리지 않고 지금 받기 시작한다. runCJ가 같은 요청(initialReads, rawC)을 이어 쓴다.
       for (const j of cJ) if (!j.check) n3((a, b) => { const g = getMeta(j.m.tx + a, j.m.tz + b); if (g) fetchRaw(g[0], g[1], false).catch(() => {}); });
       const tot = Mx(1, tJ.length + cJ.length); let done = 0;
-      // 지형은 메인 스레드에서 만든다. 워커 시작과 겹치되 도로는 지형이 확정된 뒤에 붙인다.
-      await Promise.all([workersReady, krMod?.north?.prime(x, z, collider), ...tJ.map(j => runTJ(j, true).then(() => onP?.(++done / tot)))]);
-      await Promise.all(cJ.map(async j => {
+      // 지형은 메인 스레드에서 만든다. 그동안 도로와 건물은 자료를 받아 워커에서 만들고, 화면에는 지형이 확정된 뒤에 붙인다.
+      const walls = krMod?.north?.prime(x, z, collider);
+      const land = Promise.all([walls, ...tJ.map(j => runTJ(j, true).then(() => onP?.(++done / tot)))]);
+      land.catch(() => {});
+      for (const j of cJ) if (!j.check) Object.assign(j, { walls, land });
+      await Promise.all([land, ...cJ.map(async j => {
         if (!j.check) await runCJ(j, true);
-        else if (loaded.get(j.k) === j.check && staleChunk(j.check)) {
+        else if (await land, loaded.get(j.k) === j.check && staleChunk(j.check)) {
           j.tk = flTok++;
           inFl.set(j.k, { lod: j.lod, tok: j.tk, imm: true });
           await runCJ(j, true);
         }
         onP?.(++done / tot);
-      }));
+      })]);
       if (sH.length) await Promise.all(sH);
       flushCommits(0);
       if (initialAtlas) { zeroHitch?.initTexture?.(initialAtlas); initialAtlas = null; }
-    } finally { pins.delete(pin); }
+    } finally { pins.delete(pin); early?.hd.then(h => h.patience()).catch(() => {}); early = null; rest(); }
   }
 
   const deckHeightAt = createDeckSampler(loaded, () => totCmt);
@@ -3031,7 +3092,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     relief: { roomLayer, tracePass, strips: STRIPS, mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wasRead, wall: mats.wall, night: _px.uNight },
     metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     lampBody,
-    setQuality: lv => { lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
+    setQuality: lv => { lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; setSignFaces(shEn); for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
     // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.
     setSkyCover: o => { o = cl01(o); if (Math.abs(o - skyO) > 2e-3 || (o !== skyO && (o === 0 || o === 1))) { skyO = o; skySync(); } },
@@ -3050,6 +3111,17 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (p?.fogFar != null) u.uFogFar.value = p.fogFar;
     },
     setWeatherPbr, ensurePbrTextures: () => Promise.race([Promise.all([pbrP, tGlbP]), new Promise(r => setTimeout(r, 25000))]).then(() => pbrTexs) /* late pictures and trees take their place by themselves */, getPbrTextures: () => pbrTexs,
+    // Called when the start button is up. A fast line brings the full ground pictures at once, a slow one after the city around the player.
+    sharpenGround(renderer) {
+      if (!renderer.isWebGLRenderer) return;
+      import(/* @vite-ignore */ new URL('lib/ground-scans.js', document.baseURI).href).then(({ fullScans, quietLine, lineRate }) => {
+        const fast = lineRate(performance.getEntriesByType('resource')) > 3000, cover = document.getElementById('loading'); // 24 Mbit/s
+        return fullScans({
+          renderer, street, load: name => loadPbr('textures/' + name + '.webp', false, 1, true), again: () => startScans(loadPbr),
+          quiet: () => fast ? null : quietLine({ playing: () => !cover || getComputedStyle(cover).display === 'none', busy: () => cQ.length + tQ.length + inFl.size + tInFl.size + cmtQ.length > 0 }),
+        });
+      }).catch(e => console.warn('[ground]', e));
+    },
     resetPerfCounters: () => P.fill(0),
     stats() {
       let near = 0, mid = 0, sf = 0; for (const e of loaded.values()) { e.lod === 'near' ? near++ : mid++; if (e.sf) sf++; }

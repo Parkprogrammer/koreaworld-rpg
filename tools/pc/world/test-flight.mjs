@@ -1,9 +1,15 @@
 // Run the web suit at the native player's fixed step, without a renderer.
 // Exercise an empty sky, water, a tower, an overpass and an autopilot route.
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { mkdtempSync,rmSync,writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import * as THREE from 'three';
 import { createFlightStep, createAutoFly, FLY_MAX, FLY_TOP } from '../../../src/autofly.js';
 
+const { Vector3 }=THREE;
 const dt=1/60;
 const up=[0,0,true,1], down=[0,0,false,-1], fast=[1,0,true,0], coast=[0,0,false,0];
 function run({y=3,floor=0,water=false,roof=-Infinity,ceiling=Infinity}={}) {
@@ -75,6 +81,87 @@ assert.equal(route.step().arrived,false);
   assert.equal(flightBlock({...frame,flight:frame.flight.with(0,NaN)}),undefined);
   assert.equal(flightBlock({...frame,player:{...frame.player,mode:'walk'}}),undefined);
   assert.equal(worldFrame({...game,st:{...game.st,mode:'walk',walkPhase:0}}).flight,undefined);
+}
+// The suit in Unreal stands exactly as the browser has posed it: every point of
+// the baked mesh, put through the C++ reader, lands where the browser draws it.
+{
+  const [{ worldFrame },{ encodeFrame },{ flightBlock,poseBlock,withLayers },{ limbs,rest },{ makeSuit,disposeSuit },{ createFlightFeel }]=await Promise.all([
+    import('./frame.mjs'),import('./protocol.mjs'),import('./layers.mjs'),import('./suit-pose.mjs'),
+    import('../../../src/suit.js'),import('../../../public/app-ext/flight-feel.js')]);
+  const dir=mkdtempSync(join(tmpdir(),'koop-suit-')),bin=join(dir,'suit');
+  const suit=makeSuit(),still=makeSuit();
+  try {
+    execFileSync(process.env.CXX||'c++',['-std=c++17','-Wall','-Wextra','-Werror','-O1',
+      fileURLToPath(new URL('../../../apps/unreal/BuildTools/suit.cpp',import.meta.url)),'-o',bin],{stdio:'inherit'});
+    for (const n of limbs) still.userData[n].rotation.set(rest[n][0],0,rest[n][1]);
+    still.updateMatrixWorld(true);
+    const feel=createFlightFeel(THREE),coll={roofAt:()=>-Infinity,lastRoof:0};
+    const seen={bank:0,tilt:0,knee:0,swing:0};
+    let points=0,worst=0;
+    const check=name=>{
+      const {st}=now,camera={position:new Vector3(0,252,12),quaternion:new THREE.Quaternion(),fov:65,aspect:1.6};
+      const frame=worldFrame({worldFrames:9,manifest:{origin:{lat:37.5,lon:127,kx:88200,kz:111000}},
+        st:{...st,mode:'fly'},camera,env:{},flightFx:{feel}});
+      const FLT1=flightBlock(frame),PSE1=poseBlock(frame);
+      assert.ok(FLT1 && PSE1?.length===92,name);
+      const file=join(dir,'frame'),packet=withLayers(encodeFrame(frame,5,1),{FLT1,PSE1});
+      writeFileSync(file,packet);
+      suit.updateMatrixWorld(true);
+      const asked=[],wanted=[];
+      for (const n of ['body',...limbs]) for (const p of [[.03,-.71,.08],[-.05,-.1,.02],[.1,.4,-.2]]) {
+        const at=new Vector3(...p),part=o=>n==='body'?o:o.userData[n];
+        const a=at.clone().applyMatrix4(part(still).matrixWorld),b=at.applyMatrix4(part(suit).matrixWorld);
+        const joint=part(still).position;
+        asked.push([+(n!=='body'),+(n[1]==='l'),-100*joint.z,100*joint.x,100*joint.y,-100*a.z,100*a.x,100*a.y].join(' '));
+        // the frame's tile starts at a whole kilometre
+        wanted.push([-100*(b.z-1000*frame.tile[1]),100*(b.x-1000*frame.tile[0]),100*b.y]);
+      }
+      const got=execFileSync(bin,[file],{input:asked.join('\n'),encoding:'utf8'}).trim().split('\n').map(l=>l.split(' ').map(Number));
+      assert.equal(got.length,wanted.length);
+      for (const [i,w] of wanted.entries()) {
+        const d=Math.hypot(...w.map((v,k)=>v-got[i][k]));
+        worst=Math.max(worst,d);points++;
+        assert.ok(d<.05,name+' '+asked[i]+' is '+d+' cm off');
+      }
+      seen.bank=Math.max(seen.bank,Math.abs(st.flight.bank));seen.tilt=Math.max(seen.tilt,st.flight.tilt);
+      seen.knee=Math.max(seen.knee,st.flight.kneel??0);seen.swing=Math.max(seen.swing,Math.abs(suit.userData.la.rotation.x-.25));
+      return packet;
+    };
+    let now;
+    const fly=(name,keys,count)=>{
+      for (let i=0;i<count;i++) {
+        now.step(keys);
+        feel.step(dt,now.st,coll,{windSpeedMs:9,windDirDeg:285});
+        feel.pose(suit,now.st,dt);
+      }
+      return check(name);
+    };
+    now=run({y:250});
+    now.st.yaw=.7;
+    fly('hover',coast,40);
+    fly('dash',fast,150);
+    const good=fly('turn',[1,1,true,0],60);
+    fly('brake',[-1,0,false,0],25);
+    now.st.flight.touch=45;now.st.flight.wet=false;
+    assert.ok(feel.land(now.st)>0);
+    feel.rise(suit,now.st,0);
+    for (let i=0;i<12;i++) feel.rise(suit,now.st,dt);
+    check('knee');
+    assert.ok(seen.bank>.5 && seen.tilt>.8 && seen.knee>.9 && seen.swing>.4,JSON.stringify(seen));
+    // A turn that is not a turn and a pose outside flight are refused.
+    const bad=Buffer.from(good);
+    bad.writeFloatLE(3,bad.length-4);
+    writeFileSync(join(dir,'frame'),bad);
+    assert.throws(()=>execFileSync(bin,[join(dir,'frame')],{input:'',stdio:'pipe'}),{status:2});
+    feel.stop();
+    assert.equal(feel.body,null);
+    // The baked armour has the finish of the game's own material.
+    const { skySuit }=await import('./suit.mjs'),{ NodeIO }=await import('@gltf-transform/core'),art=new Map();
+    await skySuit(()=>{},art);
+    const paint=suit.userData.la.children[0].material,baked=(await new NodeIO().readBinary([...art.values()][0].glb)).getRoot().listMaterials().filter(m=>m.getName()==='Armour');
+    assert.ok(baked.length>=5 && baked.every(m=>m.getRoughnessFactor()===paint.roughness && m.getMetallicFactor()===paint.metalness),'suit paint');
+    console.log('[PASS] The suit in Unreal stands as in the browser,',points,'points, at most',worst.toFixed(4),'cm off');
+  } finally { disposeSuit(suit);disposeSuit(still);rmSync(dir,{recursive:true,force:true}); }
 }
 console.log('[PASS] Flight, kph', Math.round(low.flyVel.length()*3.6), Math.round(high.flyVel.length()*3.6),
   'roof',tower.hits.roofs,'water',water.pos.y,'arrival m',route.pos.toArray().map(x=>x.toFixed(2)).join(','));

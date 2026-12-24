@@ -100,6 +100,12 @@ const step = () => { cj.update(dt); root.updateMatrixWorld(true); camera.updateM
 const localDirection = () => camera.getWorldDirection(v).applyQuaternion(root.quaternion.clone().invert());
 cj.setFp(true); step();
 assert.ok(camera.position.toArray().every(Number.isFinite), 'no spec or model yet');
+{ // seen from outside while the car's model is still on its way: its stand-in has no seat table
+  cj.setFp(false); await import('../public/carjack/occupants.js'); await new Promise(r => setTimeout(r, 20));
+  const box = new THREE.Group(); box.name = 'player-car-model'; box.userData.ph = 'truck_1t'; root.add(box);
+  const body = new THREE.Group(); body.userData.sits = true; person.add(body);
+  fleet.currentSpec = { kind: 'car', length: 5.1, width: 1.74, height: 2 }; fleet.currentId = 'truck_1t'; camera.position.copy(st.car.pos);
+  assert.doesNotThrow(step); root.remove(box); person.remove(body); fleet.currentSpec = { kind: 'car' }; fleet.currentId = 'avante'; cj.setFp(true); step(); }
 let old = null, count = 0;
 for (const [id, , length, width, height, , , kind] of fleetSpecs) {
   if (kind !== 'car' && kind !== 'bus') continue;
@@ -204,6 +210,14 @@ const start = async () => {
   return pending.shift();
 };
 await Promise.all([import('../public/avatar/look.js'), import('../public/npc/citizen-double.js')]);
+// 두 팔에 짐을 들고 있으면 F로 옆 차에 타지 않는다
+st.mode = 'walk'; st.seat = null; st.pos.set(3, 0, -1.55); agent.active = true; agent.police = true; agent.respawn = 0;
+game.loose = { load: {} }; advance(4);
+assert.ok(cj.f() && !cj.nearCar && !pending.length && st.mode === 'walk' && !st.seat, 'full arms open no car door');
+game.loose = null; game.interact = { current: { kind: 'meet' } }; advance(4);
+assert.equal(cj.nearCar, null, 'the person met on the street comes before the car');
+game.interact = null; advance(4);
+assert.ok(cj.nearCar, 'the car is offered again');
 const late = await start();
 advance(5);
 assert.ok(driver());

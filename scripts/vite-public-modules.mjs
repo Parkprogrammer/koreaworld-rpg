@@ -13,12 +13,14 @@ const thirdParty = new Set(['lib/gltf-loader.js', 'lib/meshopt_decoder.js']);
 // tables, and workers, which read neither, get it in their import strings here.
 const roadEntry = 'structs/road-structs.js';
 const skipped = /(?:^|\/)vendor\/|^(?:contribute|project)\/|^sw\.js$/; // sw.js: its address must never change
-const dataFiles = /^(?:data|props|props-ext|traffic-ext|app-ext|structs|avatar-assets|i18n|models|models\/(?:citizens|fleet-light))\/[^/]+\.(?:json|bin|fmb)$|^data\/(?!arch-inst\/|lm-coll\/).+\.json$|^data\/(?:citizens|economy)\/[^/]+\.bin$|^models\/tree-[a-z]+\.glb$|^textures\/[^/]+\.webp$|^(?:zones|models\/citizens)\/[^/]+\.(?:json|glb)$|^chunks\/(?:manifest\.json|(?:hlod|terrain_overview)\.bin)$/;
+const dataFiles = /^(?:data|props|props-ext|traffic-ext|app-ext|structs|avatar-assets|i18n|models|models\/(?:citizens|fleet-light))\/[^/]+\.(?:json|bin|fmb)$|^data\/(?!arch-inst\/|lm-coll\/).+\.json$|^data\/(?:citizens|economy)\/[^/]+\.bin$|^models\/tree-[a-z]+\.glb$|^textures\/[^/]+\.webp$|^(?:zones|models\/citizens)\/[^/]+\.(?:json|glb)$|^population-v1\/(?:index|clock)\.bin$|^chunks\/(?:manifest\.json|(?:hlod|terrain_overview)\.bin)$/;
 const toolchain = ['pack-chunks-v2', 'meshopt-lite-glbs', 'gzip-lite-glbs'];
 // new URL('./x.js', import.meta.url), except inside import(): those addresses reach a worker.
 const moduleUrl = /(import\s*\(\s*)?new URL\(\s*(['"])((?!\/|\w+:)[\w./-]+\.js)\2\s*,\s*import\.meta\.url/g;
 // Style sheets, tables and pictures a module names the same way.
 const fileUrl = /new URL\(\s*(['"])((?!\/|\w+:)[\w./-]+\.(?:css|json|bin|webp))\1\s*,\s*import\.meta\.url/g;
+// aside(import.meta.url, ...) of lib/aside.js: the module sends itself to the shared helper worker.
+const asides = /\baside\(\s*import\.meta\.url/;
 const digest = (...parts) => parts.reduce((h, p) => h.update(p), createHash('sha256')).digest('base64url').slice(0, 6);
 
 export function publicVersions(dir, salt = '') {
@@ -58,7 +60,7 @@ export function publicVersions(dir, salt = '') {
     return refs.filter(([, v]) => v.startsWith('.')).map(([at, v]) => [at, resolve(file, v)]).filter(([, dep]) => modules.has(dep));
   };
   // Everything a worker can load.
-  const inWorker = new Set(), open = [roadEntry, ...[...modules.keys()].flatMap(f => urls(f).map(([, dep]) => dep))];
+  const inWorker = new Set(), open = [roadEntry, ...[...modules].filter(([, m]) => asides.test(m.text)).map(([f]) => f), ...[...modules.keys()].flatMap(f => urls(f).map(([, dep]) => dep))];
   while (open.length) {
     const file = open.pop();
     if (inWorker.has(file) || !modules.has(file)) continue;
@@ -81,9 +83,11 @@ export function publicVersions(dir, salt = '') {
 // Runs before anything else on the page. The address must match the preload links below.
 // Map chunks, models and other files keep plain addresses, so after a change of build the browser may still hold the old
 // ones for ten minutes. During that time they are revalidated, which costs a short answer when they did not change.
+// A page that hands an address to a worker gives it __koopKeyed(address), or the worker downloads the same file again.
 const versionedFetch = (data, build) => '<script>(()=>{const V=' + JSON.stringify(data) + `,B=new URL('.',document.baseURI).href,f=fetch;let T=0;
 try{const k='koop.build',[b,t]=(localStorage.getItem(k)||'').split(' ');T=b==='${build}'?+t:b?Date.now()+6e5:0;localStorage.setItem(k,'${build} '+T)}catch{}
 const K=window.__koopKey=u=>{const a=new URL(u,B),v=a.href.startsWith(B)&&!/[?&][\\w-]{4,6}$/.test(a.search)&&V[a.pathname.slice(new URL(B).pathname.length)];return v?a.href+(a.search?'&':'?')+v:u};
+window.__koopKeyed=u=>new URL(K(u),B).href;
 window.fetch=function(u,o){try{const q=u instanceof Request,s=q?u.url:u,k=K(s),a=new URL(s,B);if(k!==s)u=q?new Request(k,u):k;else if(a.href.startsWith(B)&&Date.now()<T&&!/[?&][\\w-]{4,6}$/.test(a.search)&&!o?.cache&&(!q||u.cache==='default'))o={...o,cache:'no-cache'}}catch{}return f.call(this,u,o)}})()</script>`;
 
 // Before the page asks for anything: with copies on the device (public/sw.js), three starts in a row that never reached play, or

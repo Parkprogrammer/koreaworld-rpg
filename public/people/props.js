@@ -5,6 +5,7 @@ import { jointsOf, measurePerson } from './poser.js';
 import { mulQ, conj, turn } from './shape.js';
 import { NEARER } from './materials.js';
 import { costumeProps } from './costume-props.js';
+import { GOODS } from './goods.js';
 
 const { sin, cos, PI, min, max, abs, hypot, floor, sqrt } = Math, TAU = 2 * PI;
 const clamp = (x, a, b) => min(b, max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
@@ -192,14 +193,24 @@ const WORN = {
   'glasses-brow': (B, s, c, L) => spectacles(B, s, c, { shape: 'brow', wide: .050, high: .039, thick: .0010, top: .0018, lens: L, tint: [.85, .92, .95] }),
   sunglasses: (B, s, c, L) => spectacles(B, s, c, { shape: 'soft', wide: .0535, high: .042, thick: .0022, lens: L, tint: [.012, .013, .016] }),
   mask(B, s, c) { // pulled tight from the bridge of the nose to below the chin, so it spans the hollows beside nose and mouth
-    const skin = s.layers.skin[0].p, y1 = s.spot('nose')[1] + .17 * s.h, y0 = s.spot('chin')[1] - .035 * s.h, N = 25, M = 13, zc = s.H[2] - .012, tall = y1 - y0, b = new Map(), row = y => Math.round((y - y0) / tall * 18), col = a => Math.round(a * 12), wide = v => 1.0 - .34 * max(0, v - .55) - .30 * max(0, .4 - v);
+    const skin = s.layers.skin[0].p, y1 = s.spot('nose')[1] + .17 * s.h, y0 = s.spot('chin')[1] - .035 * s.h, N = 25, M = 13, zc = s.H[2] - .012, tall = y1 - y0, b = new Map(), row = y => Math.round((y - y0) / tall * 18), col = a => Math.round(a * 12), wide = v => 1.0 - .34 * max(0, v - .55) - .85 * max(0, .45 - v);
     for (let i = 0; i < skin.length; i += 3) { const y = skin[i + 1]; if (y < y0 - .5 * tall || y > y1 + .01 || skin[i + 2] < zc) continue; const a = Math.atan2(skin[i], skin[i + 2] - zc); if (abs(a) > 1.35) continue; const k = `${row(y)},${col(a)}`, r = hypot(skin[i], skin[i + 2] - zc); if (!(b.get(k) > r)) b.set(k, r); }
     const Y = (i, j) => mix(y0, y1, j / (M - 1)) + tall * (i / (N - 1) * 2 - 1) ** 2 * (.20 - .46 * j / (M - 1)), A = (i, j) => (i / (N - 1) - .5) * 2 * wide(j / (M - 1)), R = [];
     for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { let r = 0; for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) r = max(r, (b.get(`${row(Y(i, j)) + y},${col(A(i, j)) + x}`) || 0) - (x || y ? .0015 : 0)); R.push(r || .06 * s.k); }
     const low = R.slice(); for (let t = 0; t < 40; t++) for (let j = 0; j < M; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i, u = R[k - N] ?? R[k], d = R[k + N] ?? R[k]; R[k] = max(low[k], (R[k - 1] + R[k + 1] + u * .8 + d * .8) / 3.6); }
-    const at = (i, j, o) => { const a = A(i, j), r = R[j * N + i] + o * (i === 0 || i === N - 1 ? .5 : 1); return [sin(a) * r, Y(i, j), zc + cos(a) * r]; }; B.on('Head').ink(c, [.92, 0, 1]);
+    // its rim lies on the skin: there the cloth goes in to where the cheek and the underside of the chin really are
+    const face = s.layers.skin[0].ix, near = [], cell = .01 * s.k, low0 = y0 - .5 * tall; // triangles of the lower face, by height
+    for (let t = 0; t < face.length; t += 3) { const v = [face[t] * 3, face[t + 1] * 3, face[t + 2] * 3], ys = v.map(q => skin[q + 1]), lo = Math.min(...ys), hi = Math.max(...ys); if (hi < low0 || lo > y1 + .05 * s.k || skin[v[0] + 2] < zc - .09 * s.k || abs(skin[v[0]]) > .12 * s.k) continue; for (let q = floor((lo - low0) / cell); q <= floor((hi - low0) / cell); q++) (near[q] ||= []).push(...v); }
+    // how far the skin lies from the middle of the head, level and in the direction a
+    const skinAt = (a, y) => { const l = near[floor((y - low0) / cell)] || [], dx = sin(a), dz = cos(a); let r = 0; for (let t = 0; t < l.length; t += 3) { const P = [l[t], l[t + 1], l[t + 2]].map(q => [skin[q] * dz - (skin[q + 2] - zc) * dx, skin[q + 1] - y, skin[q] * dx + (skin[q + 2] - zc) * dz]), [A, B, C] = P, d = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (abs(d) < 1e-12) continue; const u = -(A[0] * (C[1] - A[1]) - (C[0] - A[0]) * A[1]) / d, w = -((B[0] - A[0]) * A[1] - A[0] * (B[1] - A[1])) / d; if (u < -1e-4 || w < -1e-4 || u + w > 1.0001) continue; r = max(r, A[2] + (B[2] - A[2]) * u + (C[2] - A[2]) * w); } return r; };
+    const room = R.map(() => 1); let into = R.map((R0, q) => { const i = q % N, j = floor(q / N), e = min(i, N - 1 - i), k = max(e > 2 ? 0 : 1 - e / 3, j ? 0 : .7), r = k && skinAt(A(i, j), Y(i, j)); if (k) room[q] = r ? max(0, R0 - r) : 0; return r ? min(.010 * s.k, max(0, R0 - r)) * k : 0; });
+    for (let t = 0; t < 4; t++) into = into.map((x, q) => { const e = min(q % N, N - 1 - q % N); return e > 2 ? x : (x * 2 + (into[q - N] ?? x) + (into[q + N] ?? x)) / 4; });
+    for (let q = 0; q < R.length; q++) R[q] -= min(into[q], room[q]); // never below the skin
+    const at = (i, j, o) => { const a = A(i, j), r = R[j * N + i] + o * (i === 0 || i === N - 1 ? .7 : 1); return [sin(a) * r, Y(i, j), zc + cos(a) * r]; }; B.on('Head').ink(c, [.92, 0, 1]);
     for (const o of [.0055, .0040]) B.sheet(N - 1, M - 1, (u, w, i, j) => ({ p: at(i, j, o + (o > .005 && j > 2 && j < M - 2 && j % 3 === 0 ? .0012 : 0)), u: u * .16, w: w * .1 }), { flip: o < .005 });
-    for (const x of [1, -1]) { const e = s.spot(x > 0 ? 'ear.L' : 'ear.R'), i = x > 0 ? N - 1 : 0, back = plus(e, [-x * .012, .006, -.022 * s.k]); B.ink('#f1f1ee', WOVEN).tube([at(i, M - 2, .005), plus(e, [-x * .002, .022 * s.k, .010]), plus(e, [-x * .004, .024 * s.k, -.010]), back, plus(e, [-x * .010, -.024 * s.k, -.010]), at(i, 1, .005)], .0013, 5); }
+    const over = p => { const a = Math.atan2(p[0], p[2] - zc), r = hypot(p[0], p[2] - zc), to = max(r, skinAt(a, p[1]) + .0035); return [sin(a) * to, p[1], zc + cos(a) * to]; };          // the lower loop goes round the jaw
+    for (const x of [1, -1]) { const e = s.spot(x > 0 ? 'ear.L' : 'ear.R'), i = x > 0 ? N - 1 : 0, back = plus(e, [-x * .012, .006, -.022 * s.k]); const up = plus(e, [-x * .002, .022 * s.k, .010]), low = plus(e, [-x * .010, -.024 * s.k, -.010]), along = (a, b, l) => l.map(t => over(lerp(a, b, t)));
+      B.ink('#f1f1ee', WOVEN).tube([at(i, M - 2, .005), ...along(at(i, M - 2, .005), up, [.2, .4, .6, .8]), up, plus(e, [-x * .004, .024 * s.k, -.010]), back, low, ...along(low, at(i, 2, .005), [.15, .3, .45, .6, .75, .9]), at(i, 2, .005)], .0013, 5); }
   },
   'ear-studs': (B, s, c) => { for (const x of 'LR') { const e = lobe(s, x); B.on('Head').ink(c, METAL).ball(plus(e, [x === 'L' ? .002 : -.002, 0, .001]), .0032, 8); } },
   'ear-hoops': (B, s, c) => { for (const x of 'LR') { const e = lobe(s, x), r = .013 * s.k; B.on('Head').ink(c, METAL).tube(Array.from({ length: 20 }, (_, i) => plus(e, [(x === 'L' ? 1 : -1) * .0015, -r + cos(TAU * i / 20) * r, sin(TAU * i / 20) * r])), .0011, 6, { closed: true }); } },
@@ -299,6 +310,17 @@ function lettered(B, s, c, text, { up, high, wide, off = .009, bold = .0042 }) {
 const wrap = (s, y, d, side = 1) => { const m = s.belts ||= new Map(), key = Math.round(y * 200); if (!m.has(key)) m.set(key, s.hull([0, y, s.J.Hips.p[2]], [0, 1, 0], [0, 0, 1], { wide: .022 }).pts); const P = m.get(key), N = P.length; let a = 0; for (let i = 0; i < N; i++) if (P[i][2] * side - abs(P[i][0]) * .5 > P[a][2] * side - abs(P[a][0]) * .5) a = i; const turnLeft = P[(a + 1) % N][0] > P[(a - 1 + N) % N][0] ? 1 : -1, step = hypot(...sub(P[1], P[0])), get = i => P[(i % N + N) % N], x = a + turnLeft * (d - P[a][0]) / step, i = floor(x), p = lerp(get(i), get(i + 1), x - i), t = sub(get(i + 2), get(i - 1)); let n = unit([t[2], 0, -t[0]]); if (dot(n, sub(p, [0, y, s.J.Hips.p[2]])) < 0) n = n.map(v => -v); return { p: [p[0], y, p[2]], n }; };
 const neckLoop = (B, s, x, y) => { const z = [1, -1].map(k => [k * x, y, envelope(s, k * x, y) + .010]), nape = s.spot('nape'); B.tube([z[0], [x * .98, s.J.Neck.p[1] - .01, s.J.Neck.p[2] + .045 * s.k], [.060 * s.k, s.J.Neck.p[1] + .034 * s.k, s.J.Neck.p[2] - .012], [0, s.J.Neck.p[1] + .040 * s.k, nape[2] - .012], [-.060 * s.k, s.J.Neck.p[1] + .034 * s.k, s.J.Neck.p[2] - .012], [-x * .98, s.J.Neck.p[1] - .01, s.J.Neck.p[2] + .045 * s.k], z[1]], .006, 6, { flat: .4 }); };
 const keepArc = (B, ring, w, ok) => { const N = ring.pts.length, on = ring.pts.map(ok); if (!on.includes(false)) return band(B, ring, w); let a = 0, n = 0; for (let i = 0; i < N; i++) if (on[i] && !on[(i - 1 + N) % N]) { let m = 0; while (on[(i + m) % N]) m++; if (m > n) { a = i; n = m; } } if (n < 2) return; band(B, ring, w, .003, { from: a / N, to: (a + n - 1) / N }); };
+// The strap of a pack in one piece: over the shoulder and down the chest, then in a bend under the arm and back to the foot of the pack.
+function carrier(B, s, ring, w, x, low, ends) {
+  const { pts, n, c } = ring, N = pts.length, bend = low + .10 * s.k, on = pts.map(p => ends(p) && !(p[2] > c[2] && p[1] < bend)); let a = -1, many = 0;
+  for (let i = 0; i < N; i++) if (on[i] && !on[(i - 1 + N) % N]) { let m = 0; while (on[(i + m) % N]) m++; if (m > many) { a = i; many = m; } } if (many < 3) return;
+  let path = Array.from({ length: many }, (_, i) => pts[(a + i) % N]); if (path[0][2] > path.at(-1)[2]) path.reverse();          // from the pack to the chest
+  const last = path.at(-1), belt = s.hull([0, low, s.J.Hips.p[2]], [0, 1, 0], [0, 0, 1], { wide: .022 }).pts, round = belt.reduce((t, p, i) => t + hypot(...sub(p, belt[(i + 1) % belt.length])), 0), from = abs(last[0]), to = round * .39, M = 16;
+  for (let i = 1; i <= M; i++) { const t = i / M, u = 1 - t; path.push(wrap(s, u * u * last[1] + 2 * u * t * (low + .012) + t * t * low, x * (u * u * from + 2 * u * t * (from + .01) + t * t * to)).p); }
+  const straight = path.length - M; for (let r = 0; r < 3; r++) path = path.map((p, i) => (i < straight - 3 || !path[i + 1] ? p : lerp(p, lerp(path[i - 1], path[i + 1], .5), .5)));
+  const mid = y => [0, y, c[2]]; let side = n; const frame = path.map((p, i) => { const t = unit(sub(path[i + 1] || p, path[i - 1] || p)); let r = i < straight ? cross(t, n) : cross(t, side); if (dot(r, sub(p, i < straight ? c : mid(p[1]))) < 0) r = r.map(v => -v); r = unit(r); let q = unit(cross(r, t)); if (dot(q, side) < 0) q = q.map(v => -v); side = q; return { r, q }; });
+  const K = path.length - 1; for (const [f, flip] of [[1, 0], [-1, 1]]) B.sheet(K, 2, (u, v, i, j) => { const { r, q } = frame[i], half = (j - 1) * w / 2 * mix(1, .45, smooth(straight - 1, straight + 5, i)); return { p: plus(plus(path[i], r, .0055 + (f > 0 ? .003 : 0)), q, half), u: i * .024, w: half }; }, { flip: x < 0 === !flip });
+}
 function straps(B, s, c, low, w, back, narrow = false) {
   for (const x of [1, -1]) {
     // Keep a narrow strap on the shoulder instead of picking up the
@@ -307,6 +329,7 @@ function straps(B, s, c, low, w, back, narrow = false) {
     const ring = s.hull([x * side, s.J.Chest.p[1] + .08 * s.k, s.J.Chest.p[2]], [1, 0, x * .10], [0, 1, 0],
       { wide: narrow ? .021 * s.k : .032, keep: p => p[1] > low });
     const ends = p => p[1] > low + (narrow ? .004 : .012) && (p[2] > back + .05 || p[1] > low + .20);
+    if (!narrow) { carrier(B.ink(c, WOVEN), s, ring, w, x, low, ends); continue; }
     keepArc(B.ink(c, WOVEN), ring, w, ends);
     const f = ring.pts.reduce((m, p) => (p[1] > low && p[1] < low + .05 && p[2] > m[2] ? p : m), [0, 0, -9]);
     if (f[2] <= -9) continue;
@@ -375,6 +398,7 @@ export const HELD = {
   'cup-iced': ['cup', (B, c, side, G) => { const M = builder(); M.ink('#e9eef0', GLOSS).lathe([[0, -.062], [.0290, -.062], [.0425, .058], [.0440, .058], [.0440, .062], [.0400, .072], [.026, .084], [0, .088]], 26); G.push(M); B.ink([.075, .030, .012], [.15, 0, 0]).lathe([[0, -.060], [.0278, -.060], [.0390, .040], [0, .042]], 24).ink('#eef3f5', GLOSS); for (const [x, y, z] of [[.012, .042, .006], [-.014, .044, -.004], [.002, .040, -.016], [-.004, .045, .017]]) B.box([x, y, z], [.018, .016, .018], .004); B.ink(c || '#23312a', PLASTIC).tube([[.006, -.03, 0], [-.006, .135, .008]], .0036, 7); }],
   cigarette: ['tip', (B) => { B.ink('#f4f2ee', PAPER).tube([[0, .008, 0], [0, .058, 0]], .0038, 7).ink('#c98b4a', PAPER).tube([[0, -.020, 0], [0, .009, 0]], .0039, 7).ink([1.2, .30, .06], GLOW).tube([[0, .058, 0], [0, .062, 0]], .0036, 7); }],
   book: ['both', (B, c) => { const col = c || '#6a2f33'; for (const x of [1, -1]) { for (const f of [1, 0]) B.ink('#f0ebdf', PAPER).sheet(8, 1, (u, w) => [x * (.002 + u * .134), .010 * sin(PI * min(1, u * 1.15)) * (f ? 1 : .0) + u * .022 - (f ? 0 : .003), (w - .5) * .200], { flip: (x > 0) === !!f }); B.ink(col, WOVEN).box([x * .072, .004, 0], [.142, .003, .212], .001, q => [q[0], q[1] + (x * q[0] + .07) * .158 - .004, q[2]]); B.ink('#8f8a80', PAPER); for (let i = 0; i < 9; i++) for (const s of [0]) B.box([x * .070, .0128 + .0095 * sin(1.7), -.076 + i * .019], [.094, .0002, .0022], .0001, q => [q[0], q[1] + x * q[0] * .06, q[2]]); } }],
+  flyer: ['tip', (B, c) => { B.ink('#f4f1e6', PAPER).box([0, .055, 0], [.105, .148, .0016], .0004).ink(c || '#d8552f', PAPER).box([0, .098, 0], [.090, .046, .0020], .0004).ink('#3a3a3c', PAPER); for (let i = 0; i < 3; i++) B.box([-.008, .056 - i * .020, 0], [.068, .006, .0020], .0004); }],
   spoon: ['tip', (B) => { B.ink('#c4c7ca', METAL).tube([[0, -.075, 0], [0, .0, .002], [0, .070, .0]], .0021, 6, { flat: 2.2 }).ball([0, .092, .001], [.0165, .024, .005], 12); }], 
   skewer: ['tip', (B, c) => { B.ink('#d6b987', WOOD).tube([[0, -.060, 0], [0, .165, 0]], .0016, 5); for (let i = 0; i < 4; i++) B.ink(i % 2 ? '#d9cdb4' : c || '#b4552a', [.35, 0, 0]).ball([.001 * (i - 1), .050 + i * .031, 0], [.0145, .0165, .012], 10); }],
   handbag: ['hang', (B, c) => { const col = c || '#7d5643'; B.ink(col, LEATHER).shade(.72); for (const z of [.030, -.030]) loop(B, .075, -.135, .140, .0052, z, 1); boxBag(B, [0, -.225, 0], [.28, .20, .115], col, { flap: 0, trim: null, soft: .16 }); B.ink('#b79a58', METAL).box([0, -.150, .050], [.030, .012, .004], .002); }],
@@ -398,10 +422,13 @@ export const HELD = {
     B.at([0, -.235, 0]); shape(D / 2, false, col); shape(-D / 2, true, col.map(x => x * .35)); B.ink(col.map(x => x * .32), [.22, 0, 0]).sheet(ring.length, 1, (u, w, i) => { const p = ring[i % ring.length]; return [p[0], p[1], (w - .5) * D]; }, { round: true }); B.ink([.006, .004, .003], RUBBER).sheet(24, 1, (u, w) => [sin(TAU * u) * .050 * w, .315 + cos(TAU * u) * .050 * w, D / 2 + .0008], { round: true, flip: true }); B.ink('#e6d9bd', PLASTIC).tube(line(24, u => [sin(TAU * u) * .052, .315 + cos(TAU * u) * .052, D / 2 + .0008]), .0018, 4);
     B.ink('#2a1c14', WOOD).box([0, .665, D / 2 - .002], [.050, .56, .018], .006).box([0, .115, D / 2 + .004], [.150, .024, .008], .003); B.ink(col.map(x => x * .4), WOOD).box([0, 1.02, D / 2 - .010], [.068, .16, .014], .004, q => [q[0], q[1], q[2] - max(0, q[1] + .08) * .22]); B.ink('#c9ccd0', METAL); for (let i = 0; i < 12; i++) B.box([0, .43 + .52 * (1 - 2 ** (-i / 12)) * 1.0, D / 2 + .0076], [.047, .0014, .0014], .0004); for (let i = 0; i < 6; i++) { const x = (i - 2.5) * .0088; B.tube([[x * 1.15, .118, D / 2 + .010], [x * .82, .945, D / 2 + .0095]], .00055, 4); B.ball([(i < 3 ? 1 : -1) * .042, .975 + (i % 3) * .042, D / 2 - .020], [.008, .006, .006], 6); } B.at(); }],
   leash: ['line', (B, c) => { B.ink(c || '#b5402f', WOVEN).sheet(6, 16, (u, w) => [cos(TAU * u) * .0045, -w, 4 * w * (1 - w) + sin(TAU * u) * .035], { round: true }); }],
+  ...GOODS,
 };
 
 // ---- putting it on a person ----------------------------------------------------------------------------------------
 export const NAMES = [...Object.keys(WORN), ...Object.keys(HELD)];
+// One held thing by itself, as plain arrays: a counter, a shelf (interact/till.js).
+export function shapeOf(name, colour, side = 'R') { const B = builder(); HELD[name][1](B, colour, side, [], 0); return { position: B.v, normal: shading(B.v, B.idx), color: B.col, index: B.idx }; }
 // What a prop hangs on: { name, worn, joint, grip }. Spots inside the hand come from the finger joints at run time.
 export function prop(name) {
   if (WORN[name]) return { name, worn: true, joint: /glasses|mask|ear|head|hat|cap|beanie|beret|straw|helmet|crown|pointed|hood|bow|beard/.test(name) ? 'Head' : /belt/.test(name) ? 'Hips' : 'Chest', grip: null };
