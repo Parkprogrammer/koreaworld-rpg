@@ -9,6 +9,11 @@ export async function run({page, url, capture, side}) {
   const $=s=>page.locator(s);
   const action=name=>$('[data-model-action="'+name+'"]').click();
   const open=async (anchor,lang,query) => {
+    // A same-language hash navigation reuses the document.
+    if (after && await $('#model-room').isVisible()) {
+      await action('close');
+      await $('#model-room').waitFor({state:'hidden'});
+    }
     await page.goto(url+'?lang='+lang+'#'+anchor,{waitUntil:'domcontentloaded'});
     await page.evaluate(()=>document.fonts.ready);
     if (query) {
