@@ -189,7 +189,7 @@ const uiFeatures = [
 ];
 // These modules only draw bodies, clothing, movement and contact shadows.
 // Unknown NPC files still get the full route. Evaluate mixed changes per path.
-const npcAppearance = /^public\/npc\/(?:north-wardrobe|citizen-avatar|npc-geo|walk-style|foot-shade)\.js$/;
+const npcAppearance = /^public\/npc\/(?:north-wardrobe|citizen-avatar|walk-style|foot-shade)\.js$/;
 function uiScope(files) {
   const areas = new Set();
   for (const f of files) {
