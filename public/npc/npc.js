@@ -143,7 +143,7 @@ export function createNpcManager(
     return start != null && start === planAt(n, h)?.[0];
   };
   // 지방 도시 시민(npc/regional-citizen.js): 서울 시민 묶음을 그 지역 이름,동네,장소로 바꾼 묶음. refreshActive 가 지역마다 정함
-  let regCur = null, inNorth = false, northClothes = null, streetLook = null;
+  let regCur = null, inNorth = false, northClothes = null, streetLook = null, hanokOn = false, ambHanok = {};
   let tradMk = []; // 전통시장 가운데 (data/seoul-markets.json): 장 본 봉지, 끌개 몫에 쓴다
   const northAt = (x, z) => !!streamer.korea?.north?.has(x, z);
   // The KP layer has only anonymous pavement walkers. Keep the KR residents, their
@@ -2217,10 +2217,15 @@ export function createNpcManager(
 
   // Far street crowd (ambient-crowd.js): many walkers on the same pavement graph, density from the living population fit.
   // People per chunk = outdoor people x pavement share by zone; split over the chunk's chains by l x v x road class; all estimated.
+  const HANOK_AT = [[35.8146, 127.1526], [35.8365, 129.2105]]; // the middle of PLACES in hanok-wardrobe.js
   const AMB_KID = /child/, AMB_OLD = /senior/; let ambAd = [.45, .05];
   // show: how solid people are drawn. air: the player is up in the air, so there are no near citizens and nobody to step round.
   function ambFrame(dt, px, pz, h, wKey, low, show = 1, air = false) {
     if (!ambArs || disposed || globalThis.__koopNoAmbient || !(walkers || peopleOn())) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
+    // hanbok visitors near a hanok quarter (hanok-wardrobe.js): the far crowd is cast again when the player crosses its edge
+    if (hanokOn !== (!inNorth && (ambHanok.near ? ambHanok.near(px, pz, toX, toZ, hanokOn) : HANOK_AT.some(([la, lo]) => abs(px - toX(lo)) < 900 && abs(pz - toZ(la)) < 900)))) {
+      hanokOn = !hanokOn; amb?.dispose(); amb = ambP = null; ambGh.length = 0; ambKey = '';
+    }
     if (!amb) {
       // wait for npc-places (umbrella kit, nightlife districts) a few seconds; without it the crowd still runs, dry and plain
       if (!pl && (ambWait += dt) < 8) return;
@@ -2229,18 +2234,18 @@ export function createNpcManager(
         inNorth ? import('./north-wardrobe.js').catch(e => {
           console.warn('[amb] KP clothing unavailable', e.message);
           return null;
-        }) : null]);
-      loading.then(([m, clothes]) => {
+        }) : null, hanokOn ? import('./hanok-wardrobe.js').catch(() => null) : null]);
+      loading.then(([m, clothes, hanok]) => {
         // A crossing can finish in either direction during the imports.
         if (disposed || !ambArs || ambP !== loading) return;
-        northClothes = clothes;
+        northClothes = clothes; if (hanok) ambHanok = hanok;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), work = ids.map((id, k) => /worker/.test(id) ? k : -1).filter(k => k >= 0), office = ids.map((id, k) => /office/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
         amb = m.createAmbientCrowd({ THREE, scene, away: peopleAway, trouble, load: walkers, max: 600, tail: 800, archs: ambArs, umb: pl?.umbKit?.(),
-          dress: clothes?.dressWalker,
+          dress: (clothes || hanok)?.dressWalker,
           look: (id, sd, hM, garment) => {
             if (streetLook) return streetLook.look(id, sd, garment);
             const hs = .93 + (sd % 15) * .01;
-            return { hs, ...lookFor(null, id, sd, hM * hs) };
+            const got = { hs, ...lookFor(null, id, sd, hM * hs) }; return hanok ? hanok.colour(got, id, sd, garment) : got;
           },
           // seniors and kids by the hour's group mix (citizen-density groupMixAt), else office, youth and workers
           // and by the school gates when school lets out (npc-places schoolOut: children by a primary school, students by a middle
