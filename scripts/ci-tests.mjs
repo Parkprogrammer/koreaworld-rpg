@@ -309,7 +309,7 @@ const owners = [
   // Which houses open as shops decides whether a modelled building gets a second front.
   // The list is made from every chunk and its shops. PR 1092 pruned shops without it, and main failed for an hour.
   [/^(?:public\/chunks\/(?:[cs]_|manifest\.json$)|public\/data\/(?:landmarks-meta|world-static)\.json$|src\/station-spans\.js$)/, ['real-shops']],
-  [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
+  [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'seoullo-walks', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
   // Walls of real buildings: the registry, the pattern code in the worker data, the shader and the relief share one table.
   [/^(?:data\/real-walls\.json|scripts\/add-real-walls\.mjs|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['real-walls', 'facade-relief']],
   [/^scripts\/(?:merge-main|generated-files|lib\/json-merge)\.mjs$/, ['json-merge', 'merge-train', 'project-atlas', 'phone-ai-oracle']],
@@ -444,7 +444,7 @@ const owners = [
   [/^public\/(?:interact\/(?:vault|city-interact)|people\/contact-moves)\.js$/, ['vault']],          // climbing over fences and low walls
   [/^public\/(?:interact\/(?:loose|hands|city-interact)|people\/contact-moves)\.js$/, ['loose-things']],
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
-  [/^public\/(?:npc\/(?:bridge-walks|crosswalk)|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
+  [/^public\/(?:npc\/(?:bridge-walks|crosswalk|regional-crowd|npc-sim)|carjack\/street-traffic|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
   [/^public\/(?:people\/(?:treads|feet)|lib\/road-structures|nature\/hill-walks)\.js$|^public\/data\/road-structures\.bin$/, ['loose-things']],          // where the feet find the steps of stairs
   [/^(?:public\/people\/|scripts\/people\/cast\.py$|tests\/fixtures\/people-rigs\.json$)/, ['people-faces', 'people-mirror', 'people-feet', 'people-levels', 'people-pictures-grow', 'people-worker-memory', 'people-wardrobe', 'people-winter-extras', 'people-street-fit', 'people-gestures', 'people-street', 'people-lap', 'people-places', 'people-swing', 'people-switch', 'people-roles', 'people-fallback', 'people-loading', 'people-winter-legs']],
   [/^public\/traffic-ext\/(?:scooter-people|cycle-rider)\.js$/, ['people-places']],
@@ -456,6 +456,8 @@ const owners = [
   [/^public\/traffic-ext\/(?:nightlife|regional|school-runs)\.js$/, ['traffic-calendar']],
   [/^public\/lib\/(?:canvas-(?:rest|encode)|strip-upload)\.js$/, ['canvas-rest', 'metro-sign-rest', 'strip-upload']],
   [/^public\/lib\/(?:fresh-sheet|strip-upload)\.js$|^public\/app-ext\/subway\.js$/, ['fresh-sheet']],
+  [/^public\/metro\/metro-(?:hall|path)\.js$/, ['metro-entrance-turns']],
+  [/^public\/nav\/nav\.js$/, ['nav', 'nav-routes', 'nav-crosswalk', 'module-versions']],
   [/^public\/metro\/metro-signs\.js$/, ['metro-sign-rest']],
   [/^public\/ui\/read-target\.js$/, ['read-target', 'stripped-three-calls']],          // stills read a frame later on WebGL2
   [/^(?:public\/lib\/geometry-rest\.js|src\/spent\.js|scripts\/vite-three-lean\.mjs)$/, ['geometry-rest', 'webgpu-memory']],
@@ -490,6 +492,7 @@ const owners = [
   [/^public\/app-ext\/(?:fleet|fleet-light|fleet-wheels|fleet-damage|car-dents)\.js$/, ['car-dents', 'fleet-light', 'fleet-wheels', 'car-wreck']],
   [/^public\/(?:traffic-ext\/(?:street-dents|impacts)|app-ext\/car-dents|carjack\/parts)\.js$/, ['street-dents', 'vehicle-impacts', 'carjack']],
   [/^(?:public\/carjack\/parts\.js|src\/fleet\/models\.js|public\/data\/fleet-meta\.json)$/, ['patrol-lettering']],
+  [/^public\/pad\//, ['gamepad']],
   [/^public\/racing\//, ['kr-racing-walking-realism', 'racing-replay']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],

@@ -701,7 +701,7 @@ export function createCarjack(g) {
       skin.phase = (skin.phase + distance / (2 * PI * (skin.m.material.wR || .33))) % 1;
       if (skin.phase < 0) skin.phase += 1;
     }
-    const brake = st.mode === 'drive' && C.speed > .5 && (keys.has('KeyS') || keys.has('ArrowDown') || st.touchDrive?.brake);
+    const brake = st.mode === 'drive' && C.speed > .5 && (keys.has('KeyS') || keys.has('ArrowDown') || (st.padDrive || st.touchDrive)?.brake);
     const steer = Math.round(30 * clamp(C.steer || 0, -.5, .5));
     const siren = F.currentId === 'police_ev' || F.currentId === 'swat' ? F.sirenOn : em;
     if (siren) skin.flash = (skin.flash + lastDt * 7) % 2;
