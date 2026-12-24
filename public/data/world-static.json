@@ -124741,6 +124741,96 @@
       "kr": 1,
       "est": 1,
       "excludeYards": true
+    },
+    {
+      "id": "pangyo-gate-office",
+      "name": "엔씨소프트 판교 R&D센터",
+      "gu": "경기 성남시",
+      "lat": 37.3993977,
+      "lon": 127.1085909,
+      "h": 58,
+      "exclusionRadius": 81,
+      "exclusionPoly": [
+        [
+          37.3997059,
+          127.1078033
+        ],
+        [
+          37.3997059,
+          127.1093842
+        ],
+        [
+          37.3990444,
+          127.1093842
+        ],
+        [
+          37.3990444,
+          127.1078033
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "pangyo-ahnlab",
+      "name": "안랩 판교 사옥",
+      "gu": "경기 성남시",
+      "lat": 37.400354,
+      "lon": 127.1101407,
+      "h": 53,
+      "exclusionRadius": 43,
+      "exclusionPoly": [
+        [
+          37.400701,
+          127.1099339
+        ],
+        [
+          37.400701,
+          127.1103475
+        ],
+        [
+          37.400007,
+          127.1103475
+        ],
+        [
+          37.400007,
+          127.1099339
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "pangyo-solid-space",
+      "name": "쏠리드스페이스",
+      "gu": "경기 성남시",
+      "lat": 37.4003495,
+      "lon": 127.1107833,
+      "h": 53,
+      "exclusionRadius": 43,
+      "exclusionPoly": [
+        [
+          37.400692,
+          127.1105787
+        ],
+        [
+          37.400692,
+          127.1109879
+        ],
+        [
+          37.400007,
+          127.1109879
+        ],
+        [
+          37.400007,
+          127.1105787
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
     }
   ],
   "photoSpots": [
@@ -127348,6 +127438,21 @@
     "daejeon-district-gwanjeo": 64.54,
     "pangyo-department-store": 40.2,
     "pangyo-museum-offices": 42.27,
+    "pangyo-gate-office": 37,
+    "samil-building": 34.86,
+    "four-seasons-seoul": 40.25,
+    "state-tower-namsan": 47.2,
+    "hana-securities-yeouido": 17.16,
+    "jamsil-sofitel": 19.54,
+    "kt-songpa-tower": 21.3,
+    "lescape-hotel": 47.49,
+    "gangnam-landmark-tower": 26.88,
+    "gangnam-kb-life-tower": 26.44,
+    "jonggak-sc-bank": 40.36,
+    "seosomun-ena-center": 44.84,
+    "lina-tower": 38.5,
+    "taepyeongno-building": 44.7,
+    "pangyo-twin-offices": 35.3,
     "constitutional-court": 42,
     "gugak-center": 72.11,
     "dilkusha": 63.8159,
