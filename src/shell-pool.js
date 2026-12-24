@@ -303,11 +303,13 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     return page;
   };
   function free(r) {
-    uncut.delete(r); if (cutting?.r === r) cutting = null;
+    if (cutting?.r === r) cutting = null;
+    settle(r);
     if (r.page.ranges.delete(r)) {
       if (pending.delete(r)) {
         const index = r.q[r.q.length - 1];
         if (index[3]) recycle(index[2]);
+        for (const job of r.q) if (job[4]) spent(job[2]); // never went up, and nobody else reads them
         r.q = r.batch = null;
       }
       give(r.page.vf, r.vs, r.nv); give(r.page.xf, r.is, r.ni);
@@ -336,6 +338,13 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
   // Tiles that came in a flight, one after another once it is over and nothing waits for its upload.
   const uncut = new Map();
   let cutting = null;
+  // No longer to be cut: the numbers kept for it go, where they are ours.
+  function settle(r) {
+    const u = uncut.get(r);
+    if (!u) return;
+    uncut.delete(r);
+    for (const a of u.ours) spent(a);
+  }
   function cutLater() {
     if (!uncut.size || pending.size || fast?.()) return;
     if (!cutting) {
@@ -347,8 +356,8 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     do step = cutting.work.next(); while (!step.done && performance.now() < end);
     if (!step.done) return;
     const { r, flat } = cutting, [idx, cut] = step.value, buffer = r.page.buf.get(r.page.m.geometry.index);
-    cutting = null; uncut.delete(r);
-    if (!buffer) return; // the graphics context is gone, and this tile stays whole
+    cutting = null;
+    if (!buffer) return void settle(r); // the graphics context is gone, and this tile stays whole
     if (flat) { // same triangles in another order
       const own = r.vs ? idx.map(v => v + r.vs) : idx;
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer);
@@ -356,6 +365,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     }
     r.firsts = cut; r.runs = new Float32Array(cut.buffer);
+    settle(r);
   }
 
   // spare: names of the pack's arrays that nobody reads afterwards. They are emptied once the card has them (spent.js).
@@ -389,7 +399,6 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     }
     const G = page.m.geometry, r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], firsts: cut, runs: cut && new Float32Array(cut.buffer) };
     page.ranges.add(r);
-    if (wait) uncut.set(r, { pos: pack.pos, idx: src, flat });
     let indices = src, done = false;
     const rebase = !!vs || !(src instanceof Uint32Array);
     try {
@@ -406,6 +415,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       pack.packed = null;
       const mine = f => !!spare?.includes(f) && whole(pack[f]) && !(wait && f === 'pos');
       r.q = attrs.map(([an, f, sz]) => [G.attributes[an], vs * (WORDS[an] || sz) * 4, WORDS[an] ? norm : pack[f], false, !!WORDS[an] || mine(f)]);
+      if (wait) uncut.set(r, { pos: pack.pos, idx: src, flat, ours: ['pos', 'idx'].filter(f => spare?.includes(f) && whole(pack[f])).map(f => pack[f]) });
       const ours = !wait && (src !== pack.idx || mine('idx')); // the indices, sorted anew or as they came
       r.q.push([G.index, is * 4, indices, rebase, !rebase && ours]);
       if (shared && !wait) r.pack = pack;

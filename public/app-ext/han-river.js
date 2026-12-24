@@ -290,7 +290,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
   const oct = (pr, x, z, y0, y1, r, c) => { const s = r * 1.84; pr([x, y0, z], [x, y1, z], s, s, c, 1, [1, 0, 0]); pr([x, y0, z], [x, y1, z], s, s, c, 1, [0.7, 0, 0.7]); };
   const run = (a, z, sp, fn) => { for (let s = a; s < z; s += sp) fn(s); };
   let fountainGeo = null;
-  const near = [];
+  const near = [], lamps = scene.userData.hanLamps = [];
 
   lib.G.HAN_BRIDGE_PROFILES.forEach((b, bi) => {
     const rail = isRail(bi), lights = !rail, nx = -b.uz, nz = b.ux, ax = [b.ux, 0, b.uz];
@@ -540,12 +540,24 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
           for (let t=-1.4;t<1.4;t+=.35) Dp(turn(t),turn(t+.16),.17,.02,W);
         }
       }
-      if (lights && !di) run(d.sa + 18, (bi===18 ? d.sB - 60 : d.sb) - 14, 52, s => {
-        const y0 = deckYAt(d, s);
-        for (const sg of S) { const pl = sg * (dhw - 0.35), tp = pt(s, pl - sg * 2.2, y0 + 8.3); Ap(pt(s, pl, y0 + 0.5), pt(s, pl, y0 + 7.8), 0.22, 0.22, DK, 0, 0, 0.14, 0.14); as(pt(s, pl, y0 + 7.6), tp, 0.12, DK); Gp(tp, pt(s, pl - sg * 2.8, y0 + 8.2), 0.35, 0.2, 0xffedbc); }
-      });
+      if (lights && !di) {
+        const post = (s, sg) => {
+          const y0 = deckYAt(d, s), pl = sg * (dhw - 0.35), tp = pt(s, pl - sg * 2.2, y0 + 8.3); Ap(pt(s, pl, y0 + 0.5), pt(s, pl, y0 + 7.8), 0.22, 0.22, DK, 0, 0, 0.14, 0.14); as(pt(s, pl, y0 + 7.6), tp, 0.12, DK); Gp(tp, pt(s, pl - sg * 2.8, y0 + 8.2), 0.35, 0.2, 0xffedbc);
+          // Rows for the lamp map (street-glow.js). It knows one height for each spot, so over Jamsu Bridge the light hangs a little lower: that leaves
+          // room for the tubes of the deck below (public/nature/jamsu.js) and both roads stay lit. Over the slopes of the lower road, where the decks draw apart
+          // or its own lamps are few, the lamp keeps to its own edge. h is the spread, not the height: posts 52 m apart throw their light far along the road (estimate).
+          const over = L && bi === 13 && s > L.sA - 20 && s < L.sB + 20, apart = over && (s < 330 || s > 1056 || y0 - deckYAt(L, s) > 9.5);
+          lamps.push({ hx: tp[0], hz: tp[2], y: y0 - (over ? 1.1 : 0), h: apart ? 8.3 : 14, r: apart ? 14 : 46, dim: over ? 1.4 : 2.2 });
+        };
+        const from = d.sa + 18, to = (bi===18 ? d.sB - 60 : d.sb) - 14; let end = from;
+        run(from, to, 52, s => { end = s; for (const sg of S) post(s, sg); });
+        // Ramps at both ends: one side in turn, none where another road joins. That they stand like this is an estimate.
+        const ramp = (s, k) => { const sg = bi === 13 ? 1 : S[k & 1], gap = d.exits?.[sg > 0 ? 1 : 0] || []; for (let j = 0; j < gap.length; j += 2) if (s > gap[j] - 2 && s < gap[j + 1] + 2) return; post(s, sg); };
+        for (let s = from - 46, k = 0; s > Math.max(d.sA, d.junctionEnd ?? -1e9, bi===18 ? -12 : -1e9) + 8; s -= 46) ramp(s, k++);
+        if (bi !== 18) for (let s = end + 46, k = 0; s < d.sB - 8; s += 46) ramp(s, k++);
+      }
       if (lights && (!di || bi === 13)) {
-        const fk = []; for (let i = 0; i + 1 < K.length; i++) { const [s0, y0] = K[i], [s1, y1] = K[i + 1], n = Math.max(1, Math.ceil((s1 - s0) / 42)); for (let j = 0; j < n; j++) fk.push([s0 + (s1 - s0) * j / n, y0 + (y1 - y0) * j / n]); } fk.push(K[K.length - 1]);
+        const fk = []; for (let i = 0; i + 1 < K.length; i++) { const [s0, y0] = K[i], [s1, y1] = K[i + 1], n = Math.max(1, Math.ceil((s1 - s0) / 45)); for (let j = 0; j < n; j++) fk.push([s0 + (s1 - s0) * j / n, y0 + (y1 - y0) * j / n]); } fk.push(K[K.length - 1]);
         if (bi === 18) fk.splice(0, fk.findIndex(([s]) => s > -12)); // south of that the slab is inside the hill
         for (const sg of S) { for (const path of sides(sg,fk,d)) st(Gp, path, 0.12, 0.2, sg * (dhw - 0.25), lc, 1.25); st(Gp, fk, 0.1, Math.min(0.75, d.t * 0.4), sg * (dhw + 0.1), lc, -0.25); }
       }

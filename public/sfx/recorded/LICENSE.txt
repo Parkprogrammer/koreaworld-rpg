@@ -45,6 +45,9 @@ can            276505  empty can on a wooden floor (21)                         
 glass_side     155620  Large window pane smashed with a hammer (two hits)          samueljustice00      CC0
                341070  breaking glass                                              hifijohn             CC0
 glass_screen   118515  Windshield_Hit_02.wav                                       thefsoundman         CC0
+scrape         340510  Steel_Disk_Scraping_Concrete_Fast_2.wav                     mickyman5000         CC0
+               340512  Steel_Disk_Scraping_Concrete_Fast_1.wav                     mickyman5000         CC0
+               340608  Steel_Disk_Scraping_Concrete_2.wav                          mickyman5000         CC0
 ball           88499   ball tap catch basketball.wav                               shakaharu            CC0
 
 Several sources of one sound are its numbered files in order, except "wind",

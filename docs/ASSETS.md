@@ -392,6 +392,7 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 | `boat_wash.mp3` | [capemay_delawarebay_loop.wav](https://freesound.org/s/76007/) | NoiseCollector | CC BY 3.0 | water along a moving boat / 달리는 배의 물살 |
 | `boat_horn.mp3` | [Staten Island Ferry Horn (Close).mp3](https://freesound.org/s/261847/) | nathanvladimirovich | CC0 | boat horn / 배 기적 |
 | `fan.mp3` | [Extractor Fan 03.wav](https://freesound.org/s/219489/) | JarredGibb | CC0 | extractor fans in alleys / 골목 환풍기 |
+| `scrape_1..3.mp3` | [Steel_Disk_Scraping_Concrete_Fast_2](https://freesound.org/s/340510/), [Fast_1](https://freesound.org/s/340512/), [2](https://freesound.org/s/340608/) | mickyman5000 | CC0 | the car's floor on a kerb, its side along a wall / 연석에 긁히는 차 바닥, 벽을 스치는 옆면 |
 
 ## Street sounds / 거리 소리
 

@@ -577,7 +577,12 @@ function displayRoute(room) {
   assert.ok(goods?.geometry.index && goods.layers.isEnabled(LAYER));
   assert.ok(goods.geometry.attributes.position.array.every(Number.isFinite));
   const triangles=meshes.reduce((n,o)=>n+o.geometry.index.count/3*(o.isInstancedMesh?o.count:1),0);
-  return triangles;
+  // The picture in the mirror (room-kit.js reflect) is counted apart: at most half of the smallest room limit again.
+  const M=room.mirror; let mirrored=0;
+  if (M) for (const o of meshes) { const ix=o.geometry.index, p=o.geometry.attributes.position, e=Math.sign(M.at);
+    for (let i=0;i<ix.count;i+=3) if ([0,1,2].some(q=>p.getComponent(ix.getX(i+q),M.axis)*e>M.at*e+.12)) mirrored++; }
+  assert.ok(mirrored<20000,'mirror picture '+[mirrored,triangles]);
+  return triangles-mirrored;
 }
 
 // Storefront coordinates, not the visitor's position or device, select the fit-out.

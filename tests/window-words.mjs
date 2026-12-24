@@ -1,7 +1,7 @@
 // Vinyl words on upper windows (public/props-ext/window-words.js): on real windows, clear of boards, never a shop name, the same on every visit.
 import assert from 'node:assert/strict';
 import { FACE } from '../public/props-ext/facade-relief.js';
-import { bandsOf, kindOf, windowRows, windowWords } from '../public/props-ext/window-words.js';
+import { bandsOf, kindOf, windowRows, windowWords, glassRows, glassNames } from '../public/props-ext/window-words.js';
 
 // A wall of 24 m and five storeys that faces +z, eight bays of 3 m, one storey 3.6 m, brick.
 const F = new Float32Array(FACE);
@@ -41,4 +41,20 @@ assert.ok(walls > 300 && walls < 400, `${walls} of 400 walls carry words`);
 assert.equal(styles.size, 3);
 assert.equal(kindOf('가나다치과의원'), '치과');
 assert.equal(kindOf('가나다상사'), undefined);
+// Glass towers: storeys are whole numbers of the second sheet direction, bays of the first. The lobby gets no name.
+{
+  const f = new Array(FACE).fill(0); // 24 m of glass, bays of 1.5 m, a lobby and nine floors of 4 m
+  [f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[12], f[13]] = [0, 0, 24, 0, 0, 40, 0, 16, 512 + 16, 512 + 26, 0, 1];
+  const wall = { ax: 0, az: 0, rx: 1, rz: 0, nx: 0, nz: 1, len: 24 }, rows = glassRows(f, wall);
+  assert.equal(rows.length, 9); assert.ok(Math.abs(rows[0].y - 4) < 1e-6 && Math.abs(rows[0].bay - 1.5) < 1e-6 && rows[0].n === 16);
+  assert.equal(glassRows(f, { ...wall, nz: -1 }).length, 0);
+  assert.equal(glassNames(rows, [], 5).length, 0, 'no tenant, no name');
+  const names = ['가나치과의원', '다라학원'];
+  for (let seed = 0; seed < 60; seed++) {
+    const out = glassNames(rows, names, seed), read = [...new Map(out.map(s => [s.y, out.filter(o => o.y === s.y).sort((a, b) => a.t - b.t).map(o => o.text).join('')])).values()];
+    assert.ok(read.length && read.every(w => names.includes(w)), 'only real names: ' + read);
+    for (const s of out) assert.ok(s.y > 8 && s.y < 40 && s.t - s.w / 2 >= -1e-6 && s.t + s.w / 2 <= 24 + 1e-6 && (s.text.length > 1 || Math.abs((s.t / 1.5) % 1 - .5) < 1e-6), 'a letter stands in the middle of its bay, from the third floor up');
+    assert.deepEqual(out, glassNames(rows, names, seed));
+  }
+}
 console.log('[PASS] window words: five storeys, three styles, clear of boards');
