@@ -10,6 +10,7 @@ from hashlib import sha256
 import json
 import os
 import re
+import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -90,6 +91,8 @@ for page in [PROJECT / 'index.html', PROJECT / 'tour.html']:
     assert count == 1
     outputs[page] = html.encode()
 
+# The viewer uses names, never row offsets. Keep its lookup table with both sheets.
+subprocess.run(['node', 'scripts/project-atlas/models.mjs'], cwd=ROOT, check=True)
 for path, content in outputs.items():
     path.write_bytes(content)
 print(f"Published {len(models)} models, {data['cols']} columns ({version})")

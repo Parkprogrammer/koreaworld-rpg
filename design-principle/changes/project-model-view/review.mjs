@@ -1,0 +1,88 @@
+// Both project directories must be served at the same subpath.
+import assert from 'node:assert/strict';
+
+export const views = {pc:[1440,900,false],mobile:[390,844,true],landscape:[844,390,true]};
+
+export async function run({page, url, capture, side}) {
+  const after=side==='after', errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const $=s=>page.locator(s);
+  const action=name=>$('[data-model-action="'+name+'"]').click();
+  const open=async (anchor,lang,query) => {
+    await page.goto(url+'?lang='+lang+'#'+anchor,{waitUntil:'domcontentloaded'});
+    await page.evaluate(()=>document.fonts.ready);
+    if (query) {
+      await $('#find').fill(query);
+      await $('#find').blur();
+      await $('#tile').waitFor();
+      await $('#tile').evaluate(async el=>{
+        const image = new Image();
+        image.src = el.style.backgroundImage.split('"')[1];
+        await image.decode();
+      });
+    }
+    const target = anchor==='north' ? '.north-scenes' : '.atlas';
+    await $(target).evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().top-84,behavior:'instant'}));
+    if (anchor==='north') {
+      await $('.north-scenes img').evaluateAll(list=>Promise.all(list.map(el=>{el.loading='eager';return el.decode();})));
+    } else {
+      await $('landmark-atlas').evaluate(el=>el.shadowRoot.querySelector('img').decode());
+    }
+    await page.mouse.move(1,1);
+  };
+  const ready=async()=>{
+    await $('#model-room[aria-busy=false] canvas').waitFor({timeout:40000});
+    const [sx,sy] = await $('#model-room').evaluate(el=>[el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]);
+    assert.deepEqual([sx,sy],[0,0]);
+  };
+  const save=async name=>{
+    await page.evaluate(()=>new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f))));
+    const paper=await page.addStyleTag({content:'html:root,html:root body{background:var(--paper,white)!important}'});
+    try {await capture(name,'body');}
+    finally {await paper.evaluate(el=>el.remove());}
+  };
+  await open('landmarks','ko','광화문');
+  await save('gate-result');
+  if (after) {
+    await $('.atlas .model-launch').click();
+    await ready();
+  }
+  await save('gate');
+  if (after) await action('night');
+  await save('gate-night');
+  if (after) {
+    await action('choose');
+    await $('#model-search').fill('강남');
+    await $('#model-choices button').first().waitFor();
+  }
+  await save('finder');
+  await open('landmarks','en','Boutique Monaco');
+  await save('tower-result');
+  if (after) {
+    await $('.atlas .model-launch').click();
+    await ready();
+    await page.keyboard.press('ArrowLeft');
+  }
+  await save('tower');
+  await open('landmarks','ko','독립문');
+  if (after) {
+    await $('.atlas .model-launch').click();
+    await ready();
+  }
+  await save('independence');
+  await open('north','en');
+  await save('north');
+  for (const [i,name] of ['ryugyong','namdae','puyong'].entries()) {
+    if (after) {
+      await $('.north-scenes .model-launch').nth(i).click();
+      await ready();
+      if (!i) await action('night');
+    }
+    await save(name);
+    if (after) {
+      await action('close');
+      await $('#model-room canvas').waitFor({state:'detached'});
+    }
+  }
+  assert.deepEqual(errors,[]);
+}

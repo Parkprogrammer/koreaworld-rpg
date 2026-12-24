@@ -1,0 +1,55 @@
+// Run with the atlas bake. Names are stable across sheets with different tile orders.
+// Only the models built by the game on the fly need an extra geometry file.
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import '../lib/world-static.mjs';
+import { localLandmarkFiles } from '../../tests/helpers/landmark-meshes.mjs';
+
+const root = new URL('../../public/', import.meta.url);
+const json = file => JSON.parse(readFileSync(new URL(file, root)));
+const translations = { ...json('i18n/en.json'), ...json('../scripts/project-atlas/labels.json') };
+const catalogue = {};
+const checking = process.argv.includes('--check');
+function publish(name, bytes) {
+  const file = new URL('project/' + name, root);
+  if (checking) {
+    if (name.endsWith('.bin')) {
+      // zlib versions can encode the same mesh with different bytes.
+      assert(inflateRawSync(readFileSync(file)).equals(inflateRawSync(bytes)), name);
+    } else assert(readFileSync(file).equals(bytes), name);
+  } else writeFileSync(file, bytes);
+}
+
+const restore = localLandmarkFiles();
+try {
+  const { LandmarkAssembler, heroRegionFor, SEOUL_TOP15_META: models } = await import('../../src/landmarks/index.js');
+  const count = new Map();
+  for (const { name } of models) count.set(name, (count.get(name) || 0) + 1);
+  if (!checking) mkdirSync(new URL('project/geometry/', root), { recursive: true });
+  for (const { id, glb, name, gu } of models) {
+    const label = translations[name];
+    const district = count.get(name) > 1;
+    assert(label && (!district || translations[gu]), id);
+    const entry = catalogue[id] = district ? [name + ' (' + gu + ')', label + ' (' + translations[gu] + ')'] : [name, label];
+    if (glb) {
+      const file = glb.match(/^models\/heroes\/([\w-]+)\.glb$/)?.[1];
+      assert(file, glb);
+      if (file !== id) entry.push(file);
+    } else {
+      entry.push(null);
+      const assembler = new LandmarkAssembler();
+      (await heroRegionFor(id)())[id](assembler);
+      const meshes = [];
+      for (const [bucket, builder] of Object.entries(assembler.b)) {
+        const geometry = builder.toGeometry();
+        if (geometry) meshes.push([bucket, geometry.toJSON().data]);
+      }
+      assert(meshes.length, id);
+      publish('geometry/' + id + '.bin', deflateRawSync(JSON.stringify(meshes)));
+    }
+  }
+  for (const col of [0, 1]) assert.equal(new Set(Object.values(catalogue).map(entry => entry[col])).size, models.length);
+  publish('models.json', Buffer.from(JSON.stringify(catalogue) + '\n'));
+  console.log('Project model catalogue', models.length, 'sites');
+} finally { restore(); }

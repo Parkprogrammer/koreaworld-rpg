@@ -1,0 +1,148 @@
+// Run against a served project directory. Only the selected landmark is requested.
+import assert from 'node:assert/strict';
+import { chromium, firefox, webkit } from 'playwright';
+
+const [root,...engines] = process.argv.slice(2);
+const base = new URL('./',root);
+for (const engine of engines.length ? engines : ['chromium']) {
+  const opts = engine === 'chromium' ? {channel:process.env.UI_BROWSER_CHANNEL,args:['--enable-unsafe-swiftshader']} : {};
+  const browser = await ({chromium,firefox,webkit})[engine].launch(opts);
+  try {
+    for (const [width,height,lang] of [[1366,768,'en'],[320,568,'ko']]) {
+      const touch = width < 500;
+      const page = await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch && engine!=='firefox',locale:lang,reducedMotion:'reduce'});
+      page.setDefaultTimeout(20000);
+      const requests=[], errors=[];
+      page.on('request',r=>requests.push(r.url()));
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.addInitScript(() => Object.defineProperty(navigator,'clipboard',{value:{async writeText(value){ window.copied = value; }},configurable:true}));
+      const q = sel => page.locator(sel);
+      const hit = sel => touch ? q(sel).tap() : q(sel).click();
+      const action = name => hit('[data-model-action="' + name + '"]');
+      const ready = async () => {
+        await q('#model-room[aria-busy=false]').waitFor();
+        await q('#model-room canvas').waitFor();
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+        const dimensions = await q('#model-room').evaluate(r=>[r.scrollWidth-r.clientWidth,r.scrollHeight-r.clientHeight]);
+        assert.deepEqual(dimensions,[0,0]);
+        const sizes=await q('#model-room button:visible').evaluateAll(list=>list.map(b=>[b.offsetWidth,b.offsetHeight]));
+        assert(sizes.every(([w,h]) => w>=44 && h>=44), JSON.stringify(sizes));
+      };
+      const close = async () => {
+        await action('close');
+        await q('#model-room canvas').waitFor({state:'detached'});
+        await q('#model-room').waitFor({state:'hidden'});
+      };
+      await page.goto(base+'?lang='+lang+'#landmarks');
+      await q('#find').fill(lang==='en'?'Gwanghwamun Gate':'광화문');
+      await q('#find').blur();
+      const old = await q('#site-title').textContent();
+      assert.match(old,/광화문|Gwanghwamun/);
+      assert(!requests.some(r=>/\.glb|models\.json|model-stage|three-tools|geometry\//.test(r)));
+      const gl = await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'));
+      await hit('.atlas .model-launch');
+      if (!gl) {
+        await q('[data-model-action=retry]').waitFor();
+        await close();
+        assert.equal(await q('#site-title').textContent(),old);
+        assert.deepEqual(errors,[]);
+        console.log(engine,width,'no WebGL2, retry and return verified');
+        await page.close();
+        continue;
+      }
+      await ready();
+      assert.equal(await q('#model-title').textContent(),old);
+      assert.equal(requests.filter(r=>r.endsWith('.glb')).length,1);
+      assert(requests.some(r=>r.endsWith('/gwanghwamun-gate.glb')));
+      const canvas = q('#model-room canvas');
+      const initial = await canvas.screenshot();
+      const box = await canvas.boundingBox();
+      const x=box.x+box.width/2, y=box.y+box.height/2;
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x+70,y-20,{steps:6});
+      await page.mouse.up();
+      assert(!initial.equals(await canvas.screenshot()),'drag changes view');
+      await page.keyboard.press('ArrowRight');
+      await action('in');
+      await action('night');
+      await action('share');
+      const link = new URL(await page.evaluate(()=>window.copied));
+      assert.equal(link.searchParams.get('model'),'gwanghwamun');
+      assert.equal(link.searchParams.get('studio'),'night');
+      assert.equal(link.searchParams.get('look').split(',').length,6);
+      await close();
+      assert.equal(await q('#site-title').textContent(),old);
+
+      await page.goto(link.href);
+      await ready();
+      await action('share');
+      assert.equal(await page.evaluate(()=>window.copied),link.href);
+      await action('reset');
+      await action('choose');
+      await q('#model-search').fill('강남');
+      await q('#model-choices button').first().waitFor();
+      for (const [w,h] of touch ? [[844,390],[568,320],[320,568]] : [[width,height]]) {
+        await page.setViewportSize({width:w,height:h});
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+        const fits=await page.evaluate(()=>{
+          const rect=sel=>document.querySelector(sel).getBoundingClientRect();
+          const picker=rect('#model-finder'), close=rect('[data-model-action=close]');
+          const list=document.querySelector('#model-choices');
+          return picker.bottom<=rect('.model-controls').top && (picker.right<=close.left || picker.top>=close.bottom)
+            && list.clientHeight>=44 && list.scrollHeight>list.clientHeight;
+        });
+        assert(fits,'Search must scroll above the controls at '+w+' x '+h);
+      }
+      await q('#model-search').fill('does-not-match-123');
+      await q('#model-choices button').first().waitFor({state:'detached'});
+      await page.keyboard.press('Escape');
+      assert(await q('#model-room').isVisible());
+      assert(!await q('#model-finder').isVisible());
+      for (const [term,re] of [['독립문',/독립문|Independence/],['Ryugyong',/류경호텔|Ryugyong/],['개성 남대문',/남대문|Namdaemun/],['Puyong',/부용당|Puyong/],['DDP',/DDP/]]) {
+        await action('choose');
+        await q('#model-search').fill(term);
+        await q('#model-choices button').first().waitFor();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        await ready();
+        assert.match(await q('#model-title').textContent(),re);
+      }
+      assert(requests.some(r=>r.endsWith('geometry/dokripmun.bin')));
+      assert.equal(requests.filter(r=>r.includes('/north/detail/')).length,3);
+      assert.equal(await q('[data-model-action=night]').getAttribute('aria-pressed'),'true');
+      const lost = await canvas.evaluate(c=>{
+        const ext = c.getContext('webgl2').getExtension('WEBGL_lose_context');
+        if (ext) ext.loseContext();
+        return !!ext;
+      });
+      if (lost) {
+        await q('[data-model-action=retry]').waitFor();
+        await action('retry');
+        await ready();
+      }
+      await close();
+      assert(!new URL(page.url()).searchParams.has('model'));
+      await page.route('**/gwanghwamun-gate.glb',r=>r.fulfill({status:503,body:''}),{times:1});
+      await hit('.atlas .model-launch');
+      await q('[data-model-action=retry]').waitFor();
+      await action('retry');
+      await ready();
+      await close();
+      await page.route('**/gwanghwamun-gate.glb',async r=>{
+        await new Promise(done=>setTimeout(done,250));
+        await r.continue().catch(()=>{});
+      },{times:1});
+      await hit('.atlas .model-launch');
+      await close();
+      assert.equal(await canvas.count(),0);
+      await hit('.north-scenes figure:first-child .model-launch');
+      await ready();
+      assert.match(await q('#model-title').textContent(),/류경호텔|Ryugyong/);
+      await close();
+      assert.deepEqual(errors,[]);
+      console.log(engine,width,'drag, lighting, pose link, keyboard, model formats, retry and cancellation passed');
+      await page.close();
+    }
+  } finally { await browser.close(); }
+}
