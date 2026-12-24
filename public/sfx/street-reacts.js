@@ -48,6 +48,9 @@ export const VOICE = {
   shock:  { r: 14, wait: 6, talk: .5, pick: () => 'gasp', gain: .4 },
   fire:   { r: 18, wait: 1e9, talk: .6, pick: () => null, gain: 0 },
   chase:  { r: 0, wait: 1e9, talk: 0, pick: () => null, gain: 0 },
+  land:   { r: 12, wait: 4, talk: .4, pick: (n, p) => (p > .4 ? 'gasp' : null), gain: .5 },
+  pass:   { r: 0, wait: 1e9, talk: 0, pick: () => null, gain: 0 },
+  boom:   { r: 30, wait: 8, talk: 0, pick: () => 'gasp', gain: .45 },
 };
 const STRIDE = 1.25;            // 뛰는 한 걸음(m)
 const FLEE = new Set(['blast', 'danger', 'chase']);

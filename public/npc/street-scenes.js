@@ -1,6 +1,6 @@
 // Little scenes of the street: every 20 to 40 s somebody near the player meets an old friend, asks the way, has a photo taken, runs after
 // a stranger who dropped something. A director casts citizens who are walking past anyway, gives each a place to stand (a.st) and
-// gestures (a.act, people/habits.js), and at the end they walk on along their own way. Nobody is added, moved unseen or removed.
+// gestures (a.act, people/habits.js), and at the end they walk on along their own way. Nobody is added or removed (gather() moves a few along out of sight).
 // Not here because it exists: acquaintances stopping for a chat and walking in pairs (npc-sim.js), queues, stalls, buskers, benches,
 // school gates, delivery riders (npc-places.js), window shopping and smoking (npc.js idle).
 // No THREE and no DOM: tests/street-scenes.mjs runs every scene as it is.
@@ -8,8 +8,9 @@
 // drunk colleague's arms, waving a flyer away) follows everyday Korean manners.
 const { sin, cos, atan2, hypot, min, max, abs, PI, floor } = Math;
 
-export const EVERY = [20, 40], MOST = 3, SEEN = [14, 44], GONE = 110;   // s between two scenes, scenes at once, m from the player (hands and backs move up to about 40 m: people/levels.js), m where one is given up
+export const EVERY = [20, 40], MOST = 3, SEEN = [5, 44], GONE = 110;   // s between two scenes, scenes at once, m from the player (hands and backs move up to about 40 m: people/levels.js), m where one is given up
 const AGAIN = 260, REST = 170;   // s until the same person, and the same kind of scene, may come again
+const KEEP = 12, MOVED = 60;      // people the queues at bus stops and station stairs leave to the street (all of them stood in one before), s until the same person is moved again
 const FEW = 5;                   // fewer free people than this in view: gather() some
 const HEAR = 14;                 // m within which a line is spoken at all (npc.js shows it from 12 m)
 const TWO = new Set(['take', 'hug', 'photo', 'talk_both', 'surprise', 'big_heart', 'cheer']);
@@ -45,7 +46,8 @@ export const free = (a, t) => !!a.npc && !(a.st || a.sit || a.ab || a.kdT || a.x
   !(a.talkT > 0 || a.specT > 0 || a.grT > 0 || a.wv > 0 || a.wt > 0 || a.dgT > 0 || a.gm > t || a._cnT > t - 1 || a._kidT > t - 1) &&
   (!a.isCrowd || a._cid?.startsWith('cr:')) && !a.npc.guardianUuid && a.activity !== 'dog_walk' && a.activity !== 'exercise_run';
 
-// o: ok(x, z, y) a person can stand there, wall(x, z) inside a building, unseen(x, z, y), weekend(), wx() weather mode, harsh() too hot
+// o: ok(x, z, y) a person can stand there, wall(x, z) inside a building, unseen(x, z, y), hidden(x, z, y) also when a
+//    building stands before them, weekend(), wx() weather mode, harsh() too hot
 //    or cold to linger, quiet() no speech bubbles, street the shared events, spots() places on the pavements around as
 //    npc.js starts walkers on them, rand
 export function createStreetScenes(o) {
@@ -119,7 +121,7 @@ export function createStreetScenes(o) {
   const SCENES = {
     // somebody spots a friend from afar, waves, hurries over; they greet by age, talk, and take leave
     friend: {
-      cast: (a, L) => { const b = grown(a) || ageOf(a) >= 15 ? others(a, L, 5, 15, b => like(a, b, ageOf(a) >= 60 ? 14 : 8))[0] : null; if (!b) return null; const p = meetAt([a, b], .55, .6); return p && { cast: [a, b], p }; },
+      cast: (a, L) => { const b = grown(a) || ageOf(a) >= 15 ? others(a, L, 5, 20, b => like(a, b, ageOf(a) >= 60 ? 14 : 8))[0] : null; if (!b) return null; const p = meetAt([a, b], .55, .6); return p && { cast: [a, b], p }; },
       *play(s, [a, b], { p }) {
         const old = ageOf(a) >= 60 && ageOf(b) >= 60, T3 = SAY[old ? 'old' : ageOf(a) < 33 ? 'young' : 'adult'];
         stay(s, a, b); yield .35; act(a, 'wave'); say(a, T3[0][0]); yield .8; stay(s, b, a); yield .5; act(b, 'wave');
@@ -316,18 +318,30 @@ export function createStreetScenes(o) {
     return null;
   }
   // A scene needs two or three people within a few steps of each other in view, and the near citizens are spread over 190 m. So when few
-  // of them are about, two or three from over 50 m off, out of sight, go on with their walk just outside the picture, one behind the
+  // of them are about, two or three from over 25 m off, out of sight, go on with their walk just outside the picture, one behind the
   // other on the same pavement and headed into view (the same quiet move as the pairs of npc-sim.js). Nobody is added or taken away.
+  const hidden = o.hidden || o.unseen;   // out of the picture, or behind a building
   function gather(all) {
-    let here = 0; const far = [];
-    for (const a of all) { const d = hypot(a.x - px, a.z - pz); if (d < SEEN[1]) { if (d > 12 && free(a, T) && !o.unseen(a.x, a.z, a.y)) here++; } else if (d > 50 && a.isCrowd && free(a, T) && T - (moved.get(a) ?? -1e9) > 90 && o.unseen(a.x, a.z, a.y)) far.push(a); }
+    let here = 0, kept = 0, crowd = 0; const far = [];
+    for (const a of all) if (a.isCrowd) { crowd++; if (a._own) kept++; }
+    if (kept < min(KEEP, crowd / 3 | 0)) for (const a of all) if (a.isCrowd && !a._own && free(a, T)) { a._own = 1; if (++kept >= KEEP) break; }   // regional-crowd.js idle() passes them over
+    for (const a of all) { const d = hypot(a.x - px, a.z - pz); if (d < SEEN[1] && !hidden(a.x, a.z, a.y)) { if (d > 5 && free(a, T)) here++; } else if (d > 25 && a.isCrowd && free(a, T) && T - (moved.get(a) ?? -1e9) > MOVED && hidden(a.x, a.z, a.y)) far.push(a); }
     if (here >= FEW || far.length < 2) return false;
     budget = 60;
+    // the pavements whose next 42 m come closest to the player first: along the far edge of the view nobody would get near enough
+    const ways = [];
     for (const p of o.spots?.() || []) {
-      const d = hypot(p.x - px, p.z - pz); if (d < 17 || d > 56 || !o.unseen(p.x, p.z) || !ok(p.x, p.z, p.y ?? 0)) continue;
-      const u = sin(p.yaw), v = cos(p.yaw); if (![7, 12, 18, 26, 34].some(k => { const x = p.x + u * k, z = p.z + v * k; const r = hypot(x - px, z - pz); return r > 13 && r < SEEN[1] && !o.unseen(x, z); })) continue;
-      const first = far.find(a => ageOf(a) >= 19) || far[0], rest = far.filter(a => a !== first).sort((a, b) => abs(ageOf(a) - ageOf(first)) - abs(ageOf(b) - ageOf(first))), at = [[0, 0]], team = [first];
-      for (const [back, side] of [[3.6, .5], [5.4, -.5], [2.4, -.6]]) { const x = p.x - u * back + v * side, z = p.z - v * back - u * side; if (team.length <= (rand() < .5 ? 2 : 1) && rest.length && ok(x, z, p.y ?? 0) && o.unseen(x, z)) { team.push(rest.shift()); at.push([back, side]); } }
+      const d = hypot(p.x - px, p.z - pz), u = sin(p.yaw), v = cos(p.yaw); if (d < 15 || d > 56) continue;
+      let best = 1e9, bx = 0, bz = 0; for (const k of [7, 12, 18, 26, 34, 42]) { const x = p.x + u * k, z = p.z + v * k, r = hypot(x - px, z - pz); if (r > 6 && r < min(best, SEEN[1] - 2) && !o.unseen(x, z)) { best = r; bx = x; bz = z; } }
+      if (best < 1e9) ways.push([best, p, u, v, bx, bz]);
+    }
+    ways.sort((a, b) => a[0] - b[0]);
+    for (const [, p, u, v, bx, bz] of ways) {
+      if (!hidden(p.x, p.z) || hidden(bx, bz) || !ok(p.x, p.z, p.y ?? 0)) continue;
+      // the two nearest in age go together: most scenes are between people who could know each other
+      let first = far[0], gap = 1e9; for (const a of far) if (ageOf(a) >= 19) for (const b of far) if (b !== a && abs(ageOf(a) - ageOf(b)) < gap) { gap = abs(ageOf(a) - ageOf(b)); first = a; }
+      const rest = far.filter(a => a !== first).sort((a, b) => abs(ageOf(a) - ageOf(first)) - abs(ageOf(b) - ageOf(first))), at = [[0, 0]], team = [first];
+      for (const [back, side] of [[3.6, .5], [5.4, -.5], [2.4, -.6]]) { const x = p.x - u * back + v * side, z = p.z - v * back - u * side; if (team.length <= (rand() < .5 ? 2 : 1) && rest.length && ok(x, z, p.y ?? 0) && hidden(x, z)) { team.push(rest.shift()); at.push([back, side]); } }
       if (team.length < 2) continue;
       team.forEach((a, i) => { const [back, side] = at[i], x = p.x - u * back + v * side, z = p.z - v * back - u * side; Object.assign(a, { ch: p.ch, pts: p.pts, vi: p.vi, d: p.d, ln: p.ln, sw: p.sw, zone: p.zone, yaw: p.yaw, x, z, y: null, _tv: -1, _syT: null }); moved.set(a, T); });
       stats.gathered += team.length; return true;
@@ -353,7 +367,7 @@ export function createStreetScenes(o) {
     if (o.harsh?.()) for (const k of KINDS) if (k !== 'late' && k !== 'ask') w[k] *= .3;
     let sum = 0; for (const k of KINDS) { if (T - (last[k] ?? -1e9) < REST || live.some(s => s.kind === k)) w[k] = 0; sum += w[k]; }
     // what does not fit the people at hand gives way to something else, a few tries at a time
-    for (let i = 0; i < 5 && sum > 1e-6; i++) {
+    for (let i = 0; i < 9 && sum > 1e-6; i++) {
       let r = rand() * sum, kind = null; for (const k of KINDS) if (w[k] > 0) { kind = k; if ((r -= w[k]) <= 0) break; }
       if (cast(kind, all)) { next = roll(...EVERY); return; }
       sum -= w[kind]; w[kind] = 0;

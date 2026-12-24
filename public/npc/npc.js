@@ -103,7 +103,7 @@ function Citizen() {
   this._pairNow = undefined; this.restYaw = undefined; this.ph = undefined; this.smk = undefined; this._sk = undefined; this._crossWalk = undefined;
   this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
   this.fadeTime = undefined; this.fadeMode = undefined; this.fadePhase = undefined; this.idlePhase = undefined; this.fadeWeight = undefined;
-  this._sj = undefined; this._rb = undefined; this.ab = undefined; this._rd = undefined; this._pk = undefined; this._sdT = undefined;
+  this._sj = undefined; this._rb = undefined; this.ab = undefined; this._rd = undefined; this._own = undefined; this._pk = undefined; this._sdT = undefined;
   this._paceX = undefined; this._paceZ = undefined; this.restSeed = undefined; this.lastCue = undefined; this.cueEnd = undefined;
   this._g = undefined; this.weight = undefined; this.target = undefined; this.regime = undefined; this.clusterId = undefined;
   this.placeLabel = undefined; this._escort = undefined; this.hl = undefined; this._gk = undefined; this._at = undefined; this._nk = undefined;
@@ -3747,12 +3747,12 @@ export function createNpcManager(
   const stallBody = new THREE.Sphere(new THREE.Vector3(),1.2);
   const stallUnseen = a => !Number.isFinite(a._gy) || ridersUnseen(a.x,a.z,a._gy);
   // little scenes among the people walking past (street-scenes.js)
-  const scenes = createStreetScenes({ ok: (x, z, y) => swOk(x, z) && seatClear(x, z, y), wall: (x, z) => rfA(x, z) > -1e8, unseen: (x, z, y) => ridersUnseen(x, z, y),
+  const scenes = createStreetScenes({ ok: (x, z, y) => swOk(x, z) && seatClear(x, z, y), wall: (x, z) => rfA(x, z) > -1e8, unseen: (x, z, y) => ridersUnseen(x, z, y), hidden: (x, z, y) => ridersUnseen(x, z, y) || behindWall(x, z, y),
     weekend: isWeekend, wx: () => effW() === NK[26] ? 'rain' : weather?.mode, harsh: () => { const c = weather?.feelsC; return c < -12 || c > 33; }, quiet: () => quietMode, street,
     // some places on the pavements within 60 m, as walkers start on them
     spots: () => { const { x, z } = st?.pos || {}, out = []; if (x == null) return out;
       const near = sidewalks.active(floor(x / CS), floor(z / CS)).flatMap(n => n.chs).filter(c => c.c <= 6 && !c.wy && !c.low && !isoCh(c) && hRd(c.tx, c.tz) && abs(c.x - x) < 60 + c.l * .5 && abs(c.z - z) < 60 + c.l * .5);
-      for (let i = 0; i < 160 && near.length && out.length < 40; i++) { const sp = sampleChain(near[floor(Math.random() * near.length)], Math.random(), floor(Math.random() * 1e6), [], 0), d = sp && Math.hypot(sp.x - x, sp.z - z); if (d > 17 && d < 56) out.push(Object.assign(sp, { y: swA(sp.x, sp.z) })); } return out; } });
+      for (let i = 0; i < 260 && near.length && out.length < 60; i++) { const sp = sampleChain(near[floor(Math.random() * near.length)], Math.random(), floor(Math.random() * 1e6), [], 0), d = sp && Math.hypot(sp.x - x, sp.z - z); if (d > 15 && d < 56) out.push(Object.assign(sp, { y: swA(sp.x, sp.z) })); } return out; } });
   const ridersUnseen = (x, z, feet) => {
     if (!camera) return false; // No view to confirm a safe off-screen reposition.
     if (rFt !== simT) { rFt = simT; camera.updateMatrixWorld(); rF.setFromProjectionMatrix(rM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
@@ -3761,6 +3761,12 @@ export function createNpcManager(
       return !rF.intersectsSphere(stallBody);
     }
     return hy(x - camera.position.x, z - camera.position.z) > 70 || !rF.containsPoint(rV.set(x, camera.position.y, z));
+  };
+  // a building stands between the camera and the place. Only for a camera near the ground: from above one looks over the roofs.
+  const behindWall = (x, z, y = swA(x, z)) => {
+    const c = camera?.position; if (!c || c.y - (y ?? 0) > 6) return false;
+    const n = Math.ceil(hy(x - c.x, z - c.z) / 1.5); for (let i = 1; i < n; i++) if (rfA(c.x + (x - c.x) * i / n, c.z + (z - c.z) * i / n) > c.y + 1) return true;
+    return false;
   };
   const inflate = ab => new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
   const regCrowd = () => regC || (regP ||= Promise.all([import('./regional-crowd.js'), import('../journey/market-data.js')])
