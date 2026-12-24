@@ -2500,6 +2500,264 @@ class TestWave2ClimateEnergyAuditAndBridge(unittest.TestCase):
             mind_srv.server_close()
 
 
+class TestWave3HousingAndTransitAuditAndBridge(unittest.TestCase):
+    def _world_snap(self) -> dict:
+        return {
+            "agents": 1000,
+            "clock": {"hour": 14.0, "weekday": 2, "weekend": False},
+            "activities": {"work": 500, "home": 300, "shop": 120, "transit": 80},
+        }
+
+    def _valid_housing(self) -> dict:
+        return {
+            "schema": "koop-housing-credit-live-v1",
+            "week": 4,
+            "guCount": 25,
+            "sidoCount": 17,
+            "macro": {"baseRatePct": 3.25, "cpiYoYPct": 2.7},
+            "seoul": {
+                "jeonseIdx": 0.985,
+                "wolseIdx": 1.021,
+                "divergencePp": 3.6,
+                "conversionRatePct": 4.45,
+                "wolseSharePct": 62.1,
+                "dsrStressPct": 35.8,
+                "highDsrSharePct": 19.8,
+                "youthRirPct": 29.4,
+                "highestStressGu": "강남구",
+                "rateHikeStressActive": False,
+                "estimated": True,
+            },
+            "nation": {
+                "jeonseIdx": 0.99,
+                "wolseIdx": 1.015,
+                "divergencePp": 2.5,
+                "conversionRatePct": 4.6,
+                "wolseSharePct": 68.1,
+                "dsrStressPct": 33.4,
+                "highDsrSharePct": 16.6,
+                "youthRirPct": 24.0,
+                "seoulNonCapitalRirGapPp": 6.5,
+                "rateHikeStressActive": False,
+                "estimated": True,
+            },
+            "estimated": True,
+        }
+
+    def _valid_transit(self) -> dict:
+        return {
+            "schema": "koop-transit-logistics-live-v1",
+            "week": 4,
+            "hubCount": 12,
+            "metroStationCount": 305,
+            "portClusterCount": 3,
+            "portTerminalCount": 7,
+            "portIcCount": 31,
+            "ktxCorridorCount": 8,
+            "regionalRailLineCount": 21,
+            "seoul": {
+                "peakSubwayCrowdingPct": 141.2,
+                "busCrowdingPct": 116.5,
+                "transitDelayMin": 3.8,
+                "crowdingLevel": "elevated",
+                "mostCrowdedHub": "서울역",
+                "estimated": True,
+            },
+            "ports": {
+                "throughputIndex": 99.5,
+                "dwellDays": 3.2,
+                "totalAreaHa": 911,
+                "terminalCount": 7,
+                "icCount": 31,
+                "estimated": True,
+            },
+            "rail": {
+                "ktxReliabilityPct": 96.4,
+                "ktxDelayMin": 2.2,
+                "corridorCount": 8,
+                "regionalLineCount": 21,
+                "estimated": True,
+            },
+            "supplyChain": {
+                "resilienceIndex": 97.5,
+                "freightCostIndex": 100.5,
+                "backlogIndex": 10.4,
+                "logisticsAlertLevel": "normal",
+                "portDisruptionActive": False,
+                "transitStrikeActive": False,
+                "estimated": True,
+            },
+            "estimated": True,
+        }
+
+    def test_presence_gated_housing_credit_audit_and_anti_skip(self):
+        auditor = RealityAuditor(_RESEARCH_DIR.parent)
+
+        # Absent -> 0 housing_credit checks
+        rep_absent = auditor.evaluate(self._world_snap(), macro_state={"week": 1})
+        self.assertEqual([c for c in rep_absent["checks"] if c["domain"] == "housing_credit"], [])
+
+        # Valid -> 4 ok checks, zero -0, allow_nan=False, zero banned punctuation
+        rep_ok = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "housingCredit": self._valid_housing()})
+        hc_checks = {c["id"]: c for c in rep_ok["checks"] if c["domain"] == "housing_credit"}
+        self.assertEqual(set(hc_checks.keys()), {
+            "housing_jeonse_wolse_bounds",
+            "housing_conversion_wolse_shift",
+            "housing_dsr_rir_stress",
+            "housing_credit_provenance",
+        })
+        for cid, chk in hc_checks.items():
+            self.assertEqual(chk["status"], "ok", f"{cid} should be ok: {chk}")
+        wire = json.dumps(rep_ok, ensure_ascii=False, allow_nan=False)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, wire)
+
+        # Non-dict root -> immediate alert provenance check (never silently skipped)
+        rep_bad_root = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "housingCredit": "bad"})
+        bad_root_checks = [c for c in rep_bad_root["checks"] if c["domain"] == "housing_credit"]
+        self.assertEqual(len(bad_root_checks), 1)
+        self.assertEqual(bad_root_checks[0]["status"], "alert")
+
+        # Multi-container anti-skip: valid seoul MUST NOT mask corrupt/OOB sibling nation/national or non-dict macro
+        hostile = self._valid_housing()
+        hostile["nation"]["jeonseIdx"] = 10**5000
+        hostile["national"] = {"conversionRatePct": float("nan"), "dsrStressPct": True}
+        hostile["macro"] = ["not-a-dict"]
+        hostile["guCount"] = 24.5
+        hostile["sidoCount"] = True
+        hostile["estimated"] = 1
+        rep_hostile = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "housingCredit": hostile})
+        h_map = {c["id"]: c for c in rep_hostile["checks"] if c["domain"] == "housing_credit"}
+        self.assertEqual(h_map["housing_jeonse_wolse_bounds"]["status"], "alert")
+        self.assertEqual(h_map["housing_conversion_wolse_shift"]["status"], "alert")
+        self.assertEqual(h_map["housing_dsr_rir_stress"]["status"], "alert")
+        self.assertEqual(h_map["housing_credit_provenance"]["status"], "alert")
+        self.assertIn("invalid_macro_container", h_map["housing_credit_provenance"]["note"])
+        self.assertIn("estimated_flag_not_true", h_map["housing_credit_provenance"]["note"])
+        self.assertIn("guCount_ne_25", h_map["housing_credit_provenance"]["note"])
+        self.assertIn("sidoCount_ne_17", h_map["housing_credit_provenance"]["note"])
+
+        # -0.0 normalization
+        neg_zero = self._valid_housing()
+        neg_zero["seoul"]["divergencePp"] = -0.0
+        neg_zero["seoul"]["jeonseIdx"] = 1.0
+        rep_nz = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "housingCredit": neg_zero})
+        nz_wire = json.dumps(rep_nz, ensure_ascii=False, allow_nan=False)
+        self.assertNotIn("-0.0", nz_wire)
+
+    def test_presence_gated_transit_logistics_audit_and_anti_skip(self):
+        auditor = RealityAuditor(_RESEARCH_DIR.parent)
+
+        # Absent -> 0 transit_logistics checks
+        rep_absent = auditor.evaluate(self._world_snap(), macro_state={"week": 1})
+        self.assertEqual([c for c in rep_absent["checks"] if c["domain"] == "transit_logistics"], [])
+
+        # Valid -> 4 ok checks
+        rep_ok = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "transitLogistics": self._valid_transit()})
+        tl_checks = {c["id"]: c for c in rep_ok["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(set(tl_checks.keys()), {
+            "transit_seoul_crowding_bounds",
+            "logistics_port_throughput_bounds",
+            "logistics_rail_resilience_bounds",
+            "transit_logistics_provenance",
+        })
+        for cid, chk in tl_checks.items():
+            self.assertEqual(chk["status"], "ok", f"{cid} should be ok: {chk}")
+
+        # Non-dict root -> immediate alert
+        rep_bad_root = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "transitLogistics": [1, 2]})
+        bad_root_checks = [c for c in rep_bad_root["checks"] if c["domain"] == "transit_logistics"]
+        self.assertEqual(len(bad_root_checks), 1)
+        self.assertEqual(bad_root_checks[0]["status"], "alert")
+
+        # Tier contradictions (crowdingLevel & logisticsAlertLevel), corrupt sibling containers, wrong integer counts
+        hostile = self._valid_transit()
+        hostile["seoul"]["peakSubwayCrowdingPct"] = 182.0
+        hostile["seoul"]["crowdingLevel"] = "normal"  # contradicts >= 170 severe
+        hostile["supplyChain"]["resilienceIndex"] = 40.0
+        hostile["supplyChain"]["logisticsAlertLevel"] = "normal"  # contradicts < 55 alert
+        hostile["national"] = {"throughputIndex": float("inf")}
+        hostile["nation"] = "not-a-dict"
+        hostile["hubCount"] = 11
+        hostile["metroStationCount"] = 304.5
+        hostile["portTerminalCount"] = True
+        hostile["estimated"] = "true"
+        rep_hostile = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "transitLogistics": hostile})
+        t_map = {c["id"]: c for c in rep_hostile["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(t_map["transit_seoul_crowding_bounds"]["status"], "alert")
+        self.assertIn("crowdingLevel_contradicts_pct", t_map["transit_seoul_crowding_bounds"]["note"])
+        self.assertEqual(t_map["logistics_port_throughput_bounds"]["status"], "alert")
+        self.assertEqual(t_map["logistics_rail_resilience_bounds"]["status"], "alert")
+        self.assertIn("logisticsAlertLevel_contradicts_resilience", t_map["logistics_rail_resilience_bounds"]["note"])
+        self.assertEqual(t_map["transit_logistics_provenance"]["status"], "alert")
+        self.assertIn("invalid_nation_container", t_map["transit_logistics_provenance"]["note"])
+        self.assertIn("hubCount_ne_12", t_map["transit_logistics_provenance"]["note"])
+        self.assertIn("metroStationCount_ne_305", t_map["transit_logistics_provenance"]["note"])
+        self.assertIn("portTerminalCount_ne_7", t_map["transit_logistics_provenance"]["note"])
+        self.assertIn("estimated_flag_not_true", t_map["transit_logistics_provenance"]["note"])
+        wire = json.dumps(rep_hostile, ensure_ascii=False, allow_nan=False)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, wire)
+
+    def test_macro_bridge_housing_and_transit_getters_200_and_404(self):
+        mode = {"allow_w3": True}
+
+        class _Handler(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_GET(self):
+                if self.path == "/housing-credit":
+                    if not mode["allow_w3"]:
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+                    body = json.dumps({"schema": "koop-housing-credit-live-v1", "guCount": 25, "sidoCount": 17, "estimated": True}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                if self.path == "/transit-logistics":
+                    if not mode["allow_w3"]:
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+                    body = json.dumps({"schema": "koop-transit-logistics-live-v1", "hubCount": 12, "estimated": True}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            port = srv.server_address[1]
+            client = MacroHttpClient(f"http://127.0.0.1:{port}")
+            hc = client.get_housing_credit()
+            tl = client.get_transit_logistics()
+            self.assertIsNotNone(hc)
+            self.assertEqual(hc["guCount"], 25)
+            self.assertIsNotNone(tl)
+            self.assertEqual(tl["hubCount"], 12)
+            self.assertTrue(client.connected)
+            self.assertEqual(client.errors, 0)
+
+            # optional_404=True must preserve connected=True and errors=0 on older macro-service
+            mode["allow_w3"] = False
+            self.assertIsNone(client.get_housing_credit())
+            self.assertIsNone(client.get_transit_logistics())
+            self.assertTrue(client.connected)
+            self.assertEqual(client.errors, 0)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+
 class TestPunctuationHygiene(unittest.TestCase):
     def test_no_forbidden_unicode_punctuation(self):
         forbidden = ("\u2014", "\u2013", "\u00b7")

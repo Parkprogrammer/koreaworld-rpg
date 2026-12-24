@@ -64,6 +64,22 @@ import {
   serializeClimateEnergyState,
   restoreClimateEnergyState,
 } from './climate-energy-live.mjs';
+import {
+  loadHousingCreditData,
+  initHousingCreditState,
+  stepHousingCreditWeek,
+  summarizeHousingCredit,
+  serializeHousingCreditState,
+  restoreHousingCreditState,
+} from './housing-credit-live.mjs';
+import {
+  loadTransitLogisticsData,
+  initTransitLogisticsState,
+  stepTransitLogisticsWeek,
+  summarizeTransitLogistics,
+  serializeTransitLogisticsState,
+  restoreTransitLogisticsState,
+} from './transit-logistics-live.mjs';
 import { advisePolicies as runPolicyAdvisor } from './policy-advisor.mjs';
 
 const DEFAULT_NATION_POLICY = govNation.normNation({});
@@ -88,6 +104,7 @@ export const SUPPORTED_SHOCK_KINDS = Object.freeze([
   'influenza_surge',
   'fine_dust',
   'cold_wave',
+  'port_disruption',
 ]);
 
 export const OPINION_TOPICS = Object.freeze(['tax', 'local', 'jobs', 'wfh']);
@@ -128,6 +145,7 @@ const SHOCK_LABELS = Object.freeze({
   influenza_surge: { ko: '계절 독감 유행 급증', en: 'seasonal influenza surge advisory', weather: null, event: 'influenza_surge' },
   fine_dust: { ko: '고농도 미세먼지 비상저감조치', en: 'fine dust air-quality advisory', weather: 'dust', event: 'fine_dust' },
   cold_wave: { ko: '한파 경보', en: 'cold wave advisory', weather: 'cold_wave', event: 'cold_wave' },
+  port_disruption: { ko: '항만 물류 차질', en: 'port freight disruption', weather: null, event: 'port_disruption' },
 });
 
 const SIDO_EN = Object.freeze({
@@ -281,6 +299,8 @@ export function loadDefaultMacroData(root = REPO_ROOT) {
     socialProblemsData: loadSocialProblemsData(root),
     epidemiologyData: loadEpidemiologyData(root),
     climateEnergyData: loadClimateEnergyData(root),
+    housingCreditData: loadHousingCreditData(root),
+    transitLogisticsData: loadTransitLogisticsData(root),
   };
   if (root === REPO_ROOT) cachedDefaultData = data;
   return data;
@@ -978,6 +998,8 @@ export class MacroEngine {
     this.socialProblemsData = data.socialProblemsData || loadSocialProblemsData(options.root || REPO_ROOT);
     this.epidemiologyData = data.epidemiologyData || loadEpidemiologyData(options.root || REPO_ROOT);
     this.climateEnergyData = data.climateEnergyData || loadClimateEnergyData(options.root || REPO_ROOT);
+    this.housingCreditData = data.housingCreditData || loadHousingCreditData(options.root || REPO_ROOT);
+    this.transitLogisticsData = data.transitLogisticsData || loadTransitLogisticsData(options.root || REPO_ROOT);
 
     this.seed = sanitizeSeed(options.seed, DEFAULT_SEED);
     this.week = 0;
@@ -989,6 +1011,8 @@ export class MacroEngine {
     this.socialProblemsState = initSocialProblemsState(this.socialProblemsData);
     this.epidemiologyState = initEpidemiologyState(this.epidemiologyData);
     this.climateEnergyState = initClimateEnergyState(this.climateEnergyData);
+    this.housingCreditState = initHousingCreditState(this.housingCreditData);
+    this.transitLogisticsState = initTransitLogisticsState(this.transitLogisticsData);
 
     this.seoulPolicy = normalizeSeoulPolicyPatch(govModel.DEFAULT_POLICY, options.seoulPolicy || {});
     this.nationPolicy = govNation.normNation(options.nationPolicy || {});
@@ -2003,6 +2027,24 @@ export class MacroEngine {
       socialProblems: this.getSocialProblemsSnapshot(),
       climateEnergy: climateSnap,
     });
+    stepHousingCreditWeek(this.housingCreditState, {
+      seoulPolicy: this.seoulPolicy,
+      nationPolicy: this.nationPolicy,
+      econPolicy: seoulPol,
+      natEconPolicy: natPol,
+      seoulInd: curSeoulInd,
+      natInd: curNatInd,
+      seoulRres: this.seoulEconState.Rres,
+      natRres: this.natEconState.Rres,
+      activeShocks: activeShocksNow,
+      demography: demoSnap,
+    });
+    stepTransitLogisticsWeek(this.transitLogisticsState, {
+      seoulPolicy: this.seoulPolicy,
+      nationPolicy: this.nationPolicy,
+      econPolicy: seoulPol,
+      activeShocks: activeShocksNow,
+    });
     this._updateOpinion(3);
     this._emitWeeklyNews(prevCityInd, prevNatInd, prevCitySat, prevNatSat, seoulEvents, natEvents);
   }
@@ -2310,6 +2352,8 @@ export class MacroEngine {
     const socialSnap = this.getSocialProblemsSnapshot();
     const epiSnap = this.getEpidemiologySnapshot();
     const climateSnap = this.getClimateEnergySnapshot();
+    const housingSnap = this.getHousingCreditSnapshot();
+    const transitSnap = this.getTransitLogisticsSnapshot();
     return {
       name: this.seoulGov.city?.name || '서울특별시',
       week: this.week,
@@ -2375,6 +2419,26 @@ export class MacroEngine {
         airQualityAlertActive: climateSnap.seoul.airQualityAlertActive,
         estimated: true,
       },
+      housingCredit: {
+        jeonseIdx: housingSnap.seoul.jeonseIdx,
+        wolseIdx: housingSnap.seoul.wolseIdx,
+        divergencePp: housingSnap.seoul.divergencePp,
+        conversionRatePct: housingSnap.seoul.conversionRatePct,
+        wolseSharePct: housingSnap.seoul.wolseSharePct,
+        dsrStressPct: housingSnap.seoul.dsrStressPct,
+        highDsrSharePct: housingSnap.seoul.highDsrSharePct,
+        youthRirPct: housingSnap.seoul.youthRirPct,
+        highestStressGu: housingSnap.seoul.highestStressGu,
+        estimated: true,
+      },
+      transitLogistics: {
+        peakSubwayCrowdingPct: transitSnap.seoul.peakSubwayCrowdingPct,
+        busCrowdingPct: transitSnap.seoul.busCrowdingPct,
+        transitDelayMin: transitSnap.seoul.transitDelayMin,
+        crowdingLevel: transitSnap.seoul.crowdingLevel,
+        mostCrowdedHub: transitSnap.seoul.mostCrowdedHub,
+        estimated: true,
+      },
       topStressedGu,
       districts,
       policy: exposeSeoulPolicy(this.seoulPolicy),
@@ -2417,6 +2481,8 @@ export class MacroEngine {
     const demo = this.getDemographySnapshot();
     const epiSnap = this.getEpidemiologySnapshot();
     const climateSnap = this.getClimateEnergySnapshot();
+    const housingSnap = this.getHousingCreditSnapshot();
+    const transitSnap = this.getTransitLogisticsSnapshot();
     return {
       name: this.koreaGov.nation?.name || '대한민국',
       week: this.week,
@@ -2478,6 +2544,28 @@ export class MacroEngine {
         carbonIntensityGPerKwh: climateSnap.grid.carbonIntensityGPerKwh,
         estimated: true,
       },
+      housingCredit: {
+        jeonseIdx: housingSnap.nation.jeonseIdx,
+        wolseIdx: housingSnap.nation.wolseIdx,
+        divergencePp: housingSnap.nation.divergencePp,
+        conversionRatePct: housingSnap.nation.conversionRatePct,
+        wolseSharePct: housingSnap.nation.wolseSharePct,
+        dsrStressPct: housingSnap.nation.dsrStressPct,
+        highDsrSharePct: housingSnap.nation.highDsrSharePct,
+        youthRirPct: housingSnap.nation.youthRirPct,
+        seoulNonCapitalRirGapPp: housingSnap.nation.seoulNonCapitalRirGapPp,
+        estimated: true,
+      },
+      transitLogistics: {
+        portThroughputIndex: transitSnap.ports.throughputIndex,
+        portDwellDays: transitSnap.ports.dwellDays,
+        ktxReliabilityPct: transitSnap.rail.ktxReliabilityPct,
+        ktxDelayMin: transitSnap.rail.ktxDelayMin,
+        resilienceIndex: transitSnap.supplyChain.resilienceIndex,
+        freightCostIndex: transitSnap.supplyChain.freightCostIndex,
+        logisticsAlertLevel: transitSnap.supplyChain.logisticsAlertLevel,
+        estimated: true,
+      },
       sido,
       policy: exposeNationPolicy(this.nationPolicy),
       activeShocks: this._activeShocks().map(s => ({ ...s })),
@@ -2537,6 +2625,8 @@ export class MacroEngine {
     const socialSnap = this.getSocialProblemsSnapshot();
     const epiSnap = this.getEpidemiologySnapshot();
     const climateSnap = this.getClimateEnergySnapshot();
+    const housingSnap = this.getHousingCreditSnapshot();
+    const transitSnap = this.getTransitLogisticsSnapshot();
     if (weather === 'clear' && climateSnap.seoul.airQualityAlertActive) {
       weather = 'dust';
     }
@@ -2592,6 +2682,28 @@ export class MacroEngine {
           warningActive: climateSnap.grid.warningActive,
           alertActive: climateSnap.grid.alertActive,
         },
+        housingCredit: {
+          seoulJeonseIdx: housingSnap.seoul.jeonseIdx,
+          seoulWolseIdx: housingSnap.seoul.wolseIdx,
+          seoulDivergencePp: housingSnap.seoul.divergencePp,
+          seoulConversionRatePct: housingSnap.seoul.conversionRatePct,
+          seoulWolseSharePct: housingSnap.seoul.wolseSharePct,
+          seoulDsrStressPct: housingSnap.seoul.dsrStressPct,
+          seoulYouthRirPct: housingSnap.seoul.youthRirPct,
+          nationDsrStressPct: housingSnap.nation.dsrStressPct,
+          rateHikeStressActive: housingSnap.seoul.rateHikeStressActive,
+        },
+        transitLogistics: {
+          peakSubwayCrowdingPct: transitSnap.seoul.peakSubwayCrowdingPct,
+          busCrowdingPct: transitSnap.seoul.busCrowdingPct,
+          transitDelayMin: transitSnap.seoul.transitDelayMin,
+          crowdingLevel: transitSnap.seoul.crowdingLevel,
+          portThroughputIndex: transitSnap.ports.throughputIndex,
+          ktxReliabilityPct: transitSnap.rail.ktxReliabilityPct,
+          resilienceIndex: transitSnap.supplyChain.resilienceIndex,
+          logisticsAlertLevel: transitSnap.supplyChain.logisticsAlertLevel,
+          portDisruptionActive: transitSnap.supplyChain.portDisruptionActive,
+        },
         activePolicies: {
           seoul: {
             wfh: r3(this.seoulPolicy.wfh),
@@ -2633,6 +2745,14 @@ export class MacroEngine {
     return summarizeClimateEnergy(this.climateEnergyState);
   }
 
+  getHousingCreditSnapshot() {
+    return summarizeHousingCredit(this.housingCreditState);
+  }
+
+  getTransitLogisticsSnapshot() {
+    return summarizeTransitLogistics(this.transitLogisticsState);
+  }
+
   getNews(limit = 20) {
     const n = Math.floor(clamp(finiteOr(limit, 20), 1, MAX_NEWS));
     return this.news.slice(-n).reverse().map(item => ({ ...item }));
@@ -2661,6 +2781,8 @@ export class MacroEngine {
       socialProblems: this.getSocialProblemsSnapshot(),
       epidemiology: this.getEpidemiologySnapshot(),
       climateEnergy: this.getClimateEnergySnapshot(),
+      housingCredit: this.getHousingCreditSnapshot(),
+      transitLogistics: this.getTransitLogisticsSnapshot(),
       opinion: {
         support: { ...this.opinion.support },
         mean: { ...this.opinion.mean },
@@ -2701,6 +2823,8 @@ export class MacroEngine {
       socialProblemsState: serializeSocialProblemsState(this.socialProblemsState),
       epidemiologyState: serializeEpidemiologyState(this.epidemiologyState),
       climateEnergyState: serializeClimateEnergyState(this.climateEnergyState),
+      housingCreditState: serializeHousingCreditState(this.housingCreditState),
+      transitLogisticsState: serializeTransitLogisticsState(this.transitLogisticsState),
       seoulPolicy: { ...this.seoulPolicy, share: { ...this.seoulPolicy.share } },
       nationPolicy: { ...this.nationPolicy, share: { ...this.nationPolicy.share } },
       econPolicy: { ...this.econPolicy },
@@ -2782,6 +2906,8 @@ export class MacroEngine {
     const rawSocialProblemsState = data.socialProblemsState;
     const rawEpidemiologyState = data.epidemiologyState;
     const rawClimateEnergyState = data.climateEnergyState;
+    const rawHousingCreditState = data.housingCreditState;
+    const rawTransitLogisticsState = data.transitLogisticsState;
 
     this.seed = nextSeed;
     this.week = cleanZero(rawWeek);
@@ -2893,6 +3019,14 @@ export class MacroEngine {
     this.climateEnergyState = rawClimateEnergyState
       ? restoreClimateEnergyState(rawClimateEnergyState, this.climateEnergyData)
       : initClimateEnergyState(this.climateEnergyData);
+
+    this.housingCreditState = rawHousingCreditState
+      ? restoreHousingCreditState(rawHousingCreditState, this.housingCreditData)
+      : initHousingCreditState(this.housingCreditData);
+
+    this.transitLogisticsState = rawTransitLogisticsState
+      ? restoreTransitLogisticsState(rawTransitLogisticsState, this.transitLogisticsData)
+      : initTransitLogisticsState(this.transitLogisticsData);
 
     this._reevaluateGovernance();
     this.opinion = this._summarizeOpinion();
@@ -3061,6 +3195,8 @@ export async function serveMacro(engine, options = {}) {
         if (pathname === '/social-problems') return send(res, 200, engine.getSocialProblemsSnapshot());
         if (pathname === '/epidemiology') return send(res, 200, engine.getEpidemiologySnapshot());
         if (pathname === '/climate-energy') return send(res, 200, engine.getClimateEnergySnapshot());
+        if (pathname === '/housing-credit') return send(res, 200, engine.getHousingCreditSnapshot());
+        if (pathname === '/transit-logistics') return send(res, 200, engine.getTransitLogisticsSnapshot());
         if (pathname === '/directives') return send(res, 200, engine.getDirectives());
         if (pathname === '/calibration') return send(res, 200, engine.getCalibrationState());
         if (pathname === '/news') {

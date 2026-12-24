@@ -282,6 +282,12 @@ class MacroHttpClient(_BaseJsonClient):
     def get_climate_energy(self) -> dict | None:
         return self._call("GET", "/climate-energy", optional_404=True)
 
+    def get_housing_credit(self) -> dict | None:
+        return self._call("GET", "/housing-credit", optional_404=True)
+
+    def get_transit_logistics(self) -> dict | None:
+        return self._call("GET", "/transit-logistics", optional_404=True)
+
     def post_policy_advise(self, payload: dict, *, timeout: float = 25.0) -> tuple[int, dict | None, str]:
         body = dict(payload) if isinstance(payload, dict) else {}
         status, data, err = self._call_detailed(
