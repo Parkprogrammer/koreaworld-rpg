@@ -243,7 +243,7 @@ const shared = new Map(Object.entries({
   'public/data/landmarks-meta.json': ['landmark-anchors', 'landmark-skyline', 'project-atlas', 'han-reflections'],
   'public/chunks/manifest.json': ['data-contracts', 'terrain-overview-mask', 'regress-playgrounds', 'twin', 'han-reflections', 'tower-driveways'],
   'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui', 'project-atlas'],
-  'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names'],
+  'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names', 'who-deck'],
   'public/journey/city-discovery.js': ['city-discovery'],
   'public/contribute/asset-checks.mjs': ['validate-assets'],
   'data/roads/approach-sections.json': ['sadang-overpass','han-bank-clearance','noryang-rail-crossing'],
