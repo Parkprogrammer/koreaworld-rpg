@@ -62,11 +62,13 @@ export const femaleShare = (ro, age) => {
 // (1인 19.3, 2인 25.2, 3인 26.3, 4인 22.4, 5인 이상 6.8), 3, 4인 가구에 반씩 넣는 20세 미만(13.8%)을 뺀 성인 몫. 137회차.
 // 가구 기준 비율(1인 40.5%)을 사람에게 그대로 쓰면 혼자 사는 사람이 두 배로 나온다. 20세 미만 배분은 추정.
 export const HH = [[1, 22.4], [2, 29.2], [3, 22.5], [4, 18.0], [5, 7.9]];
-// 나이대별 혼자 사는 성인의 비율(20대부터 70세 이상까지 10세 단위). '2025 통계로 보는 1인 가구'의 1인 가구 연령 구성(전국, 2024:
-// 29세 이하 17.8, 30대 17.4, 40대 12.3, 50대 15.1, 60대 17.6, 70세 이상 19.8%)을 서울 주민등록 연령 구성으로 나누고 성인 평균이 HH 의 22.4% 가
-// 되게 맞춘 값. 전국 구성을 서울에 쓴 추정이다. 141회차.
-export const ALONE_AGE = [.267, .214, .166, .188, .244, .274];
-export const aloneShare = age => ALONE_AGE[Math.min(5, Math.max(0, (age / 10 | 0) - 2))];
+// 나이대(20대 이하부터 80세 이상까지)와 성별에 따라 혼자 사는 성인의 비율 [남, 여]. 2025 인구주택총조사 등록센서스, 169회차.
+//   ALONE_NAT 은 전국: 표 50 성, 연령별 1인 가구 수를 표 12 의 18세 이상 인구로 나눈 값(남녀 인구는 표 12 의 배우자 있음 비율에서 풀었다)
+//   ALONE_AGE 는 서울: 표 52 의 서울 1인 가구 나이 구성(24.3, 24.1, 11.8, 11.2, 13.0, 70세 이상 15.6%)을 서울 주민등록 연령 구성으로 나누고,
+//   성인 평균이 HH 의 22.4% 가 되게 맞춘 값. 성별과 70대, 80세 이상의 나눔은 표 50 의 전국 비를 쓴 추정이다
+export const ALONE_AGE = [[.391, .342], [.370, .224], [.204, .115], [.167, .113], [.180, .180], [.142, .237], [.132, .341]];
+export const ALONE_NAT = [[.208, .225], [.263, .180], [.168, .103], [.177, .119], [.183, .195], [.162, .288], [.160, .348]];
+export const aloneShare = (age, sx, seoul = true) => (seoul ? ALONE_AGE : ALONE_NAT)[Math.min(6, Math.max(0, (age / 10 | 0) - 2))][sx];
 const HH_REST = HH.slice(1);
 // 나이와 성별에 따른 혼인 상태(%): 2025 인구주택총조사 등록센서스 표 12, 20대 이하부터 80세 이상까지 [남, 여]. 168회차.
 // 시도 값은 표 13 의 서울(18세 이상 배우자 있음 남 52.9, 여 49.3 / 미혼 남 39.8, 여 34.6)에 맞춰 두 비율을 함께 옮겼다(나이별 서울 값은 표에 없어 추정)
@@ -85,7 +87,7 @@ export function maritalShare(age, sx, seoul = true) {
 export function maritalOf(id, age, sx, hsz, seoul = true) {
   if (age < 20) return '미혼';
   const [w, un] = maritalShare(age, sx, seoul), u = mix(id, 168) / 2 ** 32;
-  if (hsz > 1 && u < w / (1 - aloneShare(age))) return '배우자있음';
+  if (hsz > 1 && u < w / (1 - aloneShare(age, sx, seoul))) return '배우자있음';
   const v = mix(id, 169) / 2 ** 32, a = un / (1 - w);
   return v < a ? '미혼' : (v - a) / (1 - a) < WIDOW[Math.min(6, (age / 10 | 0) - 2)] ? '사별' : '이혼';
 }
@@ -334,10 +336,10 @@ export function create(capBuf, o = {}) {
     const ro = Math.min(g.archetype >> 3, 5), a = NS_ACT[g.activity] ?? ACT.OUT, ak = ACTK[a], id = g.id * 64 + k, known = g.hx !== undefined, b = known && !k ? Math.min(g.age, 13) : -1;
     // Only the original agent owns the server card. Replicas have their own seeded identities.
     const srvKp = !k && ans?.ko_persona;
-    const I = ident(id, ro, pool, b, srvKp), { r, sx, sex, age, hsz, v } = I;
-    const name = srvKp?.name || I.name;
     let [hd, [la, lo]] = known ? nsChunk(g.hx, g.hz) : nsChunk(g.x, g.z), [wd, [wla, wlo]] = known ? nsChunk(g.wx, g.wz) : [null, [la, lo]];
     if (ans) { hd = nsReg(ans.region, hd); if (known) wd = nsReg(ans.work_region, wd); }
+    const seoulHome = (hd?.sido || '서울') === '서울', I = ident(id, ro, pool, b, srvKp, seoulHome), { r, sx, sex, age, hsz, v } = I;
+    const name = srvKp?.name || I.name;
     const kp = srvKp || koOf(hd?.sido || '서울', sx, age, r, ro);
     const hl = pl(hd), wl = pl(wd), away = wd && wl !== hl, h0 = Math.floor(hour), kid = ro === ROLE.CHILD || ro === ROLE.STUDENT;
     const job = srvKp?.ksic16 ? `${srvKp.ksic16} ${srvKp.ksco7}` : (!kid && kp?.employed ? kp.occupation : jobOf(ro, sx));
@@ -358,7 +360,7 @@ export function create(capBuf, o = {}) {
         + (NOWS[n.act] || NOWT[n.dest] ? ` 지금은 ${n.act === 'transit' ? NOWT[n.dest] + ' 가는 중' : NOWS[n.act]}입니다.` : '');
     }
     const kpHob = kp?.hobbies?.length ? kp.hobbies.join(' ') : '';
-    const ms = maritalOf(id, age, sx, hsz, (hd?.sido || '서울') === '서울');
+    const ms = maritalOf(id, age, sx, hsz, seoulHome);
     const npc = Object.assign({}, v, {
       uuid: 'nsim:' + g.id + ':' + k, displayName: name, age, sex, occupation: job, districtShort: hd?.gu || v.districtShort, marital_status: ms, family_type: houseType(hsz, ms),
       ...(kpHob && (srvKp || !v.hobbies_and_interests) ? { hobbies_and_interests: kpHob } : {}),
@@ -450,7 +452,7 @@ export function create(capBuf, o = {}) {
 
   // 모형 시민 i의 k번째 대표 사람(이름, 나이, 가구, 일과는 id에서 결정적)
   function person(i, k, hour, weekend, pool, moving) {
-    const id = i * 64 + k, ro = P.role[i], I0 = ident(id, ro, pool), { age, sx, sex, hsz } = I0, home = P.home[i], work = P.work[i];
+    const id = i * 64 + k, ro = P.role[i], I0 = ident(id, ro, pool, -1, null, !P.region), { age, sx, sex, hsz } = I0, home = P.home[i], work = P.work[i];
     const hd = dongOf(home), pk = age >= 19 && hd && personaFor(P.region ? `${hd.gu}-${hd.name}` : `서울-${hd.gu}`, sx, age, I0.r), name = pk ? pk.name : I0.name, v = pk ? { ...I0.v, ...pk.v } : I0.v, wd = work !== NO_CHUNK && dongOf(work), [hla, hlo] = chunkLL(home), [wla, wlo] = work !== NO_CHUNK ? chunkLL(work) : [hla, hlo];
     const kp = !pk ? koOf(P.region ? (hd?.prov || hd?.gu) : '서울', sx, age, I0.r, ro) : null;
     const ind = industry(ro, wd, mix(id, 2026), age, sx === 1), job = ind ? ind.job : (kp?.employed ? kp.occupation : jobOf(ro, sx)), hl = `${hd?.gu || ''} ${hd?.name || ''}`.trim();
@@ -475,12 +477,12 @@ export function create(capBuf, o = {}) {
   }
   // id와 역할에서 이름, 나이, 성별, 가구 크기, 말투를 빌릴 페르소나 v (결정적)
   // band >= 0: 서버 나이대(0 = 0-9세, 1 = 10-14세, ..., 13 = 70세 이상) 안에서 고른다 [NSIM]
-  function ident(id, ro, pool, band = -1, card) {
+  function ident(id, ro, pool, band = -1, card, seoul = true) {
     const r = mix(id, 2026), [a0, a1] = band > 0 ? [band * 5 + 5, band < 13 ? band * 5 + 9 : 88] : [0, 9];
     const age = Number.isInteger(card?.age) && card.age >= 0 ? card.age : band < 0 ? AGE_T[ro][r % AGE_N] : a0 + (r % (a1 - a0 + 1));
     const sx = card?.sex === '여자' ? 1 : card?.sex === '남자' ? 0 : band < 0 ? +(((((r >>> 9) & 1) ^ 1) * 512 + ((r >>> 10) & 511)) / 1024 < femaleShare(ro, age)) : (r >>> 9) & 1, sex = sx ? '여자' : '남자';
     const g1 = G1[sx ? 'f' : 'm'], g2 = G2[sx ? 'f' : 'm'], name = wpick(SUR, ((r >>> 11) % 1e4) / 1e4) + g1[(r >>> 3) % g1.length] + g2[(r >>> 17) % g2.length];
-    const hu = ((r >>> 13) % 1e3) / 1e3, pa = aloneShare(age), hsz = age < 20 ? 3 + ((r >>> 5) & 1) : hu < pa ? 1 : wpick(HH_REST, (hu - pa) / (1 - pa));
+    const hu = ((r >>> 13) % 1e3) / 1e3, pa = aloneShare(age, sx, seoul), hsz = age < 20 ? 3 + ((r >>> 5) & 1) : hu < pa ? 1 : wpick(HH_REST, (hu - pa) / (1 - pa));
     const same = (pool || []).filter(p => p.sex === sex), v = (same.length ? same : pool || [])[(r >>> 4) % Math.max(1, (same.length ? same : pool || []).length)] || {};
     return { r, age, sx, sex, name, hsz, v };
   }

@@ -193,16 +193,19 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   console.log('people by household size (%):', pct.map(v => v.toFixed(1)).join(' '), '| census', real.map(v => v.toFixed(1)).join(' '));
 }
 
-// 혼자 사는 비율은 나이에 따라 다르다: 20대와 60대 이상이 높고 40대가 가장 낮다 (1인 가구 연령 구성에서 얻은 추정).
+// 혼자 사는 비율은 나이와 성별에 따라 다르다: 서울은 20대와 30대가 1인 가구의 절반이고, 젊은 남성과 나이 든 여성이 많이 혼자 산다.
 {
-  const n = new Array(6).fill(0), a = new Array(6).fill(0);
+  const n = {}, a = {}, dec = new Array(6).fill(0); let all = 0;
   for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) {
     const p = S.person(i, k, 12, false, []).npc; if (p.age < 20) { assert.notEqual(p.family_type, '1인 가구'); continue; }
-    const d = Math.min(5, (p.age / 10 | 0) - 2); n[d]++; if (p.family_type === '1인 가구') a[d]++;
+    const d = Math.min(6, (p.age / 10 | 0) - 2), q = d * 2 + (p.sex === '여자' ? 1 : 0); n[q] = (n[q] || 0) + 1;
+    if (p.family_type === '1인 가구') { a[q] = (a[q] || 0) + 1; dec[Math.min(5, d)]++; all++; }
   }
-  for (let d = 0; d < 6; d++) assert.ok(Math.abs(a[d] / n[d] - ALONE_AGE[d]) < .035, 'living alone at ' + (d + 2) * 10 + ': ' + (100 * a[d] / n[d]).toFixed(1) + '% against ' + ALONE_AGE[d] * 100);
-  assert.ok(a[2] / n[2] < a[0] / n[0] && a[2] / n[2] < a[5] / n[5], 'people in their forties live alone least');
-  console.log('living alone by decade from the twenties (%):', a.map((v, j) => (100 * v / n[j]).toFixed(1)).join(' '));
+  for (const q in n) assert.ok(Math.abs(a[q] / n[q] - ALONE_AGE[q >> 1][q & 1]) < .05, 'living alone in group ' + q + ': ' + (100 * a[q] / n[q]).toFixed(1));
+  assert.ok(a[2] / n[2] > a[3] / n[3] && a[13] / n[13] > a[12] / n[12], 'men in their thirties and women over eighty live alone more');
+  const mix = dec.map(v => 100 * v / all); /* 표 52 서울 1인 가구의 나이 구성 */
+  [24.3, 24.1, 11.8, 11.2, 13.0, 15.6].forEach((v, d) => assert.ok(Math.abs(mix[d] - v) < 4, 'one person households at ' + (d + 2) * 10 + ': ' + mix[d].toFixed(1) + '% against ' + v));
+  console.log('one person households by decade (%):', mix.map(v => v.toFixed(1)).join(' '));
 }
 
 // 결혼한 사람의 비율은 나이와 성별을 따른다 (2025 등록센서스 표 12, 서울 합계는 표 13: 배우자 있음 남 52.9, 여 49.3 / 미혼 남 39.8, 여 34.6)
