@@ -42,6 +42,6 @@ const dragon = run(SITES.find(q => q.k === 'yongduam').far()); let hi = 0; for (
 const env = { H: (x, z) => ilchul(x, z, 5), free: () => true, cover: () => 0 };
 assert.equal(sites.sites(null, IL.x, 0, 1e5).length, 0); const S = sites.sites(null, IL.x, IL.z, 1e5);
 for (const s of S) {
-  const o = { far: sculpt(), near: sculpt(), solid() {}, text() {}, paths: 0, path() { o.paths++; } }; run(sites.build(s, env, o)); if (s.t !== 'umutgae' && s.t !== 'gate') assert(o.paths, `${s.k} can be walked`);
+  const o = { far: sculpt(), near: sculpt(), solid() {}, text() {}, paths: 0, path() { o.paths++; } }; run(sites.build(s, env, o)); if (!['umutgae', 'gate', 'canola'].includes(s.t)) assert(o.paths, `${s.k} can be walked`);
 }
 assert(S.length > 15); console.log('jeju-rocks ok');
