@@ -99,19 +99,20 @@ export function worldFrame(g = globalThis.__game) {
   // The clock can advance even when the sky direction is below its redraw threshold.
   const clockHour = optional(g.clockH?.()) ?? optional(sun?.h);
   const wind = weather?.getWindVector?.(pos.x,pos.y,pos.z,{});
-  // The live weather group already applies precipitation rates, local
-  // visibility and night exposure. Read the rate, never the particle arrays.
+  // Falling rain and snow as public/app-ext/precip.js draws them. Its uniforms hold the rate and how far the shower has faded in.
+  // The wind is the one the browser moves its drops with, so read it at the same height.
   let atmosphere;
   if (weather?.root) {
-    const snow=weather.mode==='snow', rain=weather.mode==='rain';
-    const emitter=(snow || rain) && weather.root.visible!==false &&
-      weather.root.children?.find(m=>m.visible && (snow ? m.isPoints : m.isLineSegments));
-    const draw=emitter?.geometry?.drawRange, capacity=emitter?.geometry?.attributes?.position?.count;
-    const field=emitter ? weather.getWindVector?.(pos.x,pos.y+(snow?15:20),pos.z,{}) : null;
+    const falling=weather.mode==='snow' || weather.mode==='rain' ? weather.mode : null;
+    const drops=falling && weather.root.visible!==false &&
+      weather.root.children?.find(m=>m.visible && m.name==='precip-'+falling);
+    const u=drops?.material.uniforms, field=drops ? weather.getWindVector?.(pos.x,pos.y+15,pos.z,{}) : null;
     atmosphere={
-      density:capacity>0 && draw?.start===0 && Number.isFinite(draw.count) ? draw.count/capacity : 0,
-      opacity:emitter?.material?.opacity??0, north:-field?.z||0, east:field?.x||0,
-      film:weather.wetCover, falling:weather.snow, frost:weather.frost, flash:weather.flash,
+      // the share of drops at full quality: a phone or a slow browser draws half of them, the PC version need not
+      density:drops ? Math.min(1,Math.max(0,(u.uDense.value-.35)/.65)) : 0,
+      opacity:drops ? .85*Math.min(1,u.uAmt.value) : 0, // .85 by eye, as before the browser's rain moved to the graphics card
+      north:-field?.z||0, east:field?.x||0,
+      film:weather.groundWet, falling:weather.snow, frost:weather.frost, flash:weather.flash,
       dust:weather.dust, yellow:weather.dustY ? 1 : 0
     };
   }
@@ -177,7 +178,7 @@ export function worldFrame(g = globalThis.__game) {
       night: g.env?.tod === 'night', moonAltitude: optional(moon?.alt),
       moonAzimuth: optional(moon?.az), moonFraction: optional(moon?.frac),
       wind: wind && finite(wind.x,wind.y,wind.z) ? [wind.x,wind.y,wind.z] : [0,0,0],
-      weather: symbol(weather?.mode), wet: optional(weather?.wet), snow: optional(weather?.snowCover),
+      weather: symbol(weather?.mode), wet: optional(weather?.wet), snow: optional(weather?.lying ?? weather?.snowCover),
       cloud: optional(weather?.cloudO) },
     actors,gait,faces,...(street && {candidates}),...(atmosphere && {atmosphere}),
     ...(secondary && {secondary}),

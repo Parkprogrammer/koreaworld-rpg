@@ -1,10 +1,13 @@
 // The whole Unreal pack from today's game, once a night. Web changes used to break the conversion without any check noticing
-// (three times by 2026-12-24), because the checks of a PR convert only a few models. It takes about five minutes, so the
+// (three times by 2026-12-24), because the checks of a PR convert only a few models. It takes about six minutes, so the
 // rules in scripts/ci-tests.mjs do not pick it for a PR unless this file changes. Nothing here opens Unreal.
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 
-const env={...process.env,NODE_OPTIONS:'--max-old-space-size=6144'};
+const system='/usr/bin/google-chrome'; // GitHub's runners
+const CHROME_PATH=process.env.CHROME_PATH || process.env.CHROMIUM_PATH || (existsSync(system) ? system : '');
+const env={...process.env,CHROME_PATH,NODE_OPTIONS:'--max-old-space-size=6144'};
 function step(name,args=[]) {
   const from=performance.now();
   return new Promise((ok,fail)=>{
