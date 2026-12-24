@@ -340,7 +340,6 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     // Keep the bay spacing and storefront when the model replaces upper floors.
     const dm = ov?.[13] & ~fitted?.replaced;
     const wc = ov ? os(3) : lin(palaceGate ? PALETTE[4] : gw ? PALETTE[15].map(v => v - r * .05) : pal[fl(r * pal.length)].map((v, i) => clamp(v * tv0 + (i - 1) * tw, 0, 1)));
-    SM?.pf(wc,cx,cz,glass,r,h,norm,ov,roofIsGiwa);
     const ovDet = ov && ov[12] < 4 ? (5 + ov[12]) * 1e3 : 0;
     let rc = ov && ov[6] >= 0 ? os(6) : lin(palaceGate ? PALETTE[5] : rp ? rp.map(v => min(1, v * jt(hr(7, 7)))) : TB[3][k == 2 && r > .35 ? 1 + fl(rnd(round(cz), 7) * 2) : r > .7 ? 3 : 0]);
     const W = glass ? glassB : wallB, b0w = PROFILE[12][k];
@@ -365,6 +364,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       EL.every(([x,z,L],i) => { const prev=EL[i + 3 & 3]; return L>=4 && abs(x*prev[0]+z*prev[1])<=.17; }))
       hipRise = min(gable ? 2 : 2.4, min(EL[0][2], EL[1][2]) * (gable ? .15 : .3));
     if (k == 2 && h < 15 && !hipRise && !roofIsGiwa && (r * 9 % 1 < .28 || roofIdx < 3)) rc = lin(TB[3][roofIdx % 2 + 1]);
+    SM?.pf(wc,cx,cz,glass,r,h,norm,ov,roofIsGiwa,rc);
     const piloti = dfN && k == 2 && r2 < .5 && h9;
     if (skip?.[bIdx >> 3] >> (bIdx & 7) & 1) {
       if (norm && !(ov || glass || gw || hipRise || balc || piloti || isNear && open)) { coll.push(mkC(P, x0, z0, x1, z1, top, { k, gw })); aroof.push(bIdx, max(1, rc.reduce((a, v) => a * 64 + round(min(1, v) ** (1 / 2.2) * 63), 0))); continue; }
@@ -394,7 +394,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       const eq = (B, y0, y1, c, ...r) => wq(B, xi, zi, xj, zj, y0, y1, nx, nz, c, ...r);
       let lo = base;
       const pw = k == 2 && [2, 4].some(o => inB(...ep(.25, o)) && inB(...ep(.75, o)));
-      if (shopOK && L >= 3 && !pw) {
+      if (shopOK && !rc.home && L >= 3 && !pw) {
         const mx = (xi + xj) * .5, mz = (zi + zj) * .5;
         // The road may belong to the next chunk (nbHit: classes up to 4), as on Itaewon-ro.
         const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c) || c > 3 && nbHit(mx + nx * d, mz + nz * d, 2);

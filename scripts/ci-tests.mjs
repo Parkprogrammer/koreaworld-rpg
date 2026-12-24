@@ -437,6 +437,7 @@ const owners = [
   [/^public\/app-ext\/north-skaters\.js$/, ['pc-world']],
   [/^public\/interact\/(?:rooms\/.+|room-(?:kit|goods|fabric|parts)|gym-parts|interiors)\.js$/, ['hair-salons', 'cloth-photo-rooms', 'clinic-kinds', 'clinic-layouts', 'gym-layouts', 'pc-bangs', 'karaoke-rooms', 'pharmacies', 'bookshops']],
   [/^(?:src\/signs|public\/props-ext\/(?:glass-words|floor-signs))\.js$/, ['glass-words']],
+  [/^public\/(?:props-ext\/(?:site-kit|busan-places|gamcheon|yonggungsa|blueline|jagalchi|seaside)|structs\/hill-paint)\.js$/, ['busan-places']],
   [/^public\/interact\/(?:rooms\/.+|room-kit|room-goods|interiors|till|shop-(?:crew|floor|people)|doorway|street-view|city-interact)\.js$/, ['shop-people', 'shop-till', 'shop-doorway', 'indoor-seats', 'indoor-furnishings']],
   // What the PC version makes of the realistic people. The packs and the modules that build a body can change its shape.
   [/^(?:public\/(?:people\/(?:parts|people|pack|pose|faces|props|shape|hands|materials|wardrobe|parts-layout)\.js|people-packs\/|avatar\/(?:motion-clips|look)\.js|models\/citizens\/|avatar-assets\/motion\.bin)|tools\/pc\/world\/(?:person|passer|models|wear|palette|portrait|dresser|dress-worker|nearby|expressive-outfit)\.mjs$)/, ['pc-people']],
