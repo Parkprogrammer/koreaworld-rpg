@@ -291,7 +291,7 @@ export function createNpcManager(
     NP.walk = (!st || st.mode === 'walk') && !st?.bike && !st?.inCar && !globalThis.__game?.traffic?.riding;
     NP.swim = !!st?.swimP; NP.fly = st?.mode === 'fly'; NP.down = doing === 'thrown' || doing === 'sprawl'; NP.cam = (st?.camYaw || 0) + Math.PI;
     const top = globalThis.__game?.cj?.onCar?.who; NP.up = top?.flat && still ? top.h : y > -1e8 ? p.y - y : 0; NP.rideId = car ? car.id : ''; NP.ride = car && !(car.agl > 3) ? showOf(car.id, FleetSpecs[car.id]?.kind) : 0;
-    NP.rain = rain; NP.night = todOf() === 'night' || sunPhase(effH(), oLat - p.z / kz, oLon + p.x / kx) === 'night'; NP.open = open; NP.busy = open || bub.style.display === 'block';
+    NP.clatter = globalThis.__game?.knock?.noise < .3; NP.rain = rain; NP.night = todOf() === 'night' || sunPhase(effH(), oLat - p.z / kz, oLon + p.x / kx) === 'night'; NP.open = open; NP.busy = open || bub.style.display === 'block';
     notice.frame(simT, dt, NP);
   }
   const track = n => { if (!n?.plan || n.npc_id || isKid(n) || trk?.n === n || crowd.some(a => a.npc?.uuid === n.uuid)) return; const o = trk && activeActor(trk.n.uuid); if (o) o._g = 0; trk = { n }; trkT = 9; };
@@ -1007,8 +1007,8 @@ export function createNpcManager(
     const ax = P[si * 2], az = P[si * 2 + 1], dx = P[si * 2 + 2] - ax, dz = P[si * 2 + 3] - az, L = hy(dx, dz) || 1;
     // fl = [ux, uz, bias]: 통근 시간대 보행 방향 편향(업무지구 쪽 +, 주거지 쪽 -). 없으면 기존 해시 50:50
     const bx = ax + dx * t, bz = az + dz * t, d = fl ? (((hs0 >>> 4) % 1e3) / 1e3 < .5 + .5 * cl(fl[2] * (dx * fl[0] + dz * fl[1]) / L, -.9, .9) ? 1 : -1) : hs0 & 2 ? 1 : -1, ux = dx / L * d, uz = dz / L * d;
-    const ln = ch.w >= .3 ? min(ch.w, .38) * (.5 + (hs0 % 5) * .1) : 0;
-    let x = bx - uz * ln, z = bz + ux * ln;
+    const ln = ((hs0 >>> 7) % 97 + 1) / 98, side = asideOf(ch, bx, bz, ux, uz, ln, 0, 0);
+    let x = bx - uz * side, z = bz + ux * side;
     const okP = (x, z) => ch.c > 4 ? rfA(x, z) <= -1e8 : swOk(x, z);
     if (!okP(x, z)) { x = bx; z = bz; if (!okP(x, z)) return null; }
     return placed.every(q => d2(q[0], q[1], x, z) >= gap)
@@ -1843,6 +1843,26 @@ export function createNpcManager(
     const st = .5 * dt; if (swOk(a.x - nx * st, a.z - nz * st, 1)) { a.x -= nx * st; a.z -= nz * st; }
   }
 
+  // How far beside the line of a pavement (metres to the right of the way they walk) somebody keeps. share: their own place between the
+  // right edge (0) and the left (1), pressed a little to the right. The line follows the kerb, so the room is measured on both sides where they are
+  // heading and at x2, z2 on the way there: .5 m off walls, 1.1 m off the carriageway (trees, poles, tactile paving; estimated).
+  function asideOf(c, x, z, ux, uz, share, x2, z2) {
+    if (!c || !coll.kindAt || !(c.c <= 4) || c.trail || c.deck || c.bridge || c.sky || c.wy || coll.kindAt(x, z) !== 2)
+      return c?.w >= .3 ? min(c.w, .38) * (.9 - .4 * share) : 0;
+    const room = (x, z, q) => { let r = 0; const nx = -uz * q, nz = ux * q, ok = u => swOk(x + nx * u, z + nz * u, 1) && coll.kindAt(x + nx * u, z + nz * u) === 2;
+      while (r < 6 && ok(r + .5)) r += .5; if (r < 6 && ok(r + .25)) r += .25;
+      return r - (r < 6 && coll.kindAt(x + nx * (r + .6), z + nz * (r + .6)) === 1 ? 1.1 : .5); };
+    let R = room(x, z, 1), l = room(x, z, -1);
+    if ((x2 || z2) && coll.kindAt(x2, z2) === 2) { R = min(R, room(x2, z2, 1)); l = min(l, room(x2, z2, -1)); }
+    return R + l < .5 ? 0 : R - (R + l) * share ** 1.3;
+  }
+  // nothing but pavement on the straight way there
+  function openWay(x0, z0, x1, z1) {
+    const n = Math.ceil(hy(x1 - x0, z1 - z0) / 1.5);
+    for (let j = 1; j <= n; j++) { const x = x0 + (x1 - x0) * j / n, z = z0 + (z1 - z0) * j / n; if (!swOk(x, z, 2) || coll.kindAt?.(x, z) === 1) return false; }
+    return true;
+  }
+
   function cacheWayTarget(a,visitor) {
     const P = a.pts, nV = P.length >> 1, vi = cl(a.vi, 0, nV - 1);
     if (a._tv === vi) return;
@@ -1853,12 +1873,18 @@ export function createNpcManager(
     } else if (a.ln && nV > 1) {
       let j = cl(vi - (a.d || 1), 0, nV - 1) * 2; if (j === i) j = cl(vi + (a.d || 1), 0, nV - 1) * 2;
       const dx = (j < i ? vx - P[j] : P[j] - vx) * (a.d || 1), dz = (j < i ? vz - P[j + 1] : P[j + 1] - vz) * (a.d || 1), L = hy(dx, dz);
-      if (L > .1) { const sx = vx - dz / L * a.ln, sz = vz + dx / L * a.ln; if (swOk(sx, sz, 2)) { tx = sx; tz = sz; } }
+      if (L > .1) {
+        const ux = dx / L, uz = dz / L, far = hy(vx - a.x, vz - a.z), was = (vz - a.z) * -ux + (vx - a.x) * uz;
+        let o = asideOf(a.ch, vx, vz, ux, uz, a.ln, vx - ux * min(L, far) * .5, vz - uz * min(L, far) * .5);
+        // Nobody cuts across the pavement for it: at most a third of a metre sideways for each metre ahead.
+        o = cl(o, was - far * .33, was + far * .33);
+        for (; ; o = abs(o) > .5 ? o * .5 : 0) { const sx = vx - uz * o, sz = vz + ux * o; if (!o || openWay(a.x, a.z, sx, sz)) { tx = sx; tz = sz; break; } }
+      }
     }
     a._tv = vi; a._tx = tx; a._tz = tz;
     if (a._arc) a._arc=false;
     if (coll.propObstacles?.length && coll.hits && P===a.ch?.p && !a.xg && !a._np && !a._rd && !a.st && !a._cp &&
-        !exits?.some(q=>q[2] || q[4]) && commercialSide(a.ch)) passFixture(a);
+        !exits?.some(q=>q[2] || q[4]) && (a.ch.c<=4 && !a.ch.trail && (tx!==vx || tz!==vz) || commercialSide(a.ch))) passFixture(a);
     if (visitor && a.ch?.trail && P===a.ch.p && tx===vx && tz===vz && !a.xg && !a._np) parkPass(a,visitor,i);
   }
 
@@ -2455,6 +2481,8 @@ export function createNpcManager(
       let a = 0, b = 0;
       while (a < 12 && ambE.pave(x + nx * (a + .7), z + nz * (a + .7), open)) a += .7;
       while (b < 12 && ambE.pave(x - nx * (b + .7), z - nz * (b + .7), open)) b += .7;
+      if (ambE.pave(x + nx * (a + .35), z + nz * (a + .35), open)) a += .35; // a pavement of 4 m loses a third of its room to .7 m steps
+      if (ambE.pave(x - nx * (b + .35), z - nz * (b + .35), open)) b += .35;
       return [a, b];
     },
     pave: (x, z, open) => { const k = coll.kindAt?.(x, z); return k === 2 || open === 2 ? (k === 1 || k === 2) && !(rfA(x, z) > -1e9) && !coll.inTrafficLane?.(x, z, heightAt(x, z)) : !!open && k === 0 && coverAt?.(x, z) === 0 && !(rfA(x, z) > -1e9); },

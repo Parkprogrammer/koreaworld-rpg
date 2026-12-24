@@ -39,4 +39,18 @@ const dir = new URL('../public/places/', import.meta.url), src = f => readFileSy
     assert.ok(near.some(([name]) => en[name]), s.id);
   }
 }
+{ // the fair in the COEX hall: small enough for phones, everything offered can be reached, the wheel stops at the prize under its pointer
+  const { plan, under, STANDS, today } = await import('../public/places/coex-hall-fair.js'), ctx = new Proxy({}, { get: (o, k) => o[k] ?? (() => ({ width: 10, addColorStop() {} })), set: (o, k, v) => (o[k] = v, true) });
+  const old = document.createElement; document.createElement = () => ({ width: 0, height: 0, getContext: () => ctx });
+  const K = { reward() {}, cue() {}, toast() {}, say() {}, tr: s => s }, A = { close() {}, tick() {}, hall: null }, P = plan(THREE, K, A, { low: true, hour: 14 }); document.createElement = old;
+  let sheets = new Set(), tris = 0; P.group.traverse(m => { if (m.isMesh) { sheets.add(m.material.map); tris += m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3; } });
+  assert.equal(sheets.size, 1); assert.ok(tris < 15000, tris); assert.equal(P.hit(P.start.x, P.start.z), false);
+  for (const q of P.test.near) if (q.label !== '앉아 보기') assert.equal(P.hit(q.x, q.z), false, q.label); // a chair is sat on, not walked to
+  for (const q of P.people) assert.ok(Math.abs(q.x) < 16 && q.z > 0 && q.z < 45);
+  assert.equal(Object.keys(STANDS).length, 6); assert.equal(under(0), 0); assert.equal(under(-Math.PI / 4), 1); assert.equal(under(Math.PI / 4 + 40 * Math.PI), 7); assert.equal(today().spun, 0);
+}
+{ // lamp light on the ground belongs to a place that exists
+  const { POOLS } = await import('../public/places/pools.js');
+  for (const id in POOLS) assert.ok(SITES.some(s => s.id === id) && POOLS[id].list.every(q => q.every(Number.isFinite)), id);
+}
 console.log(`[PASS] ${SITES.length} places`);
