@@ -2,7 +2,6 @@
 // air, landing, sitting, swimming, fidgeting); this turns that into recorded clips and gestures. What a place wants done with
 // the hands comes from the place itself: `st.seat.doing`, or `st.doing` at the wheel, as { do: 'stir', side, arg, table, height, sit, lie, upright, still, off }. With `at` = { point, L, R, ... } (spots of
 // the world) the hands go exactly there; `over` is a passing movement laid over the walk (public/interact/hands.js).
-// Today's avatar ignores both.
 import { getStage, air } from './stage.js';
 import { createSolo } from './actor.js';
 import { lookFrom } from './wardrobe.js';
@@ -11,18 +10,31 @@ import { createStroke, STROKE, HOME } from './player-moves.js';
 import './contact-moves.js';
 import { pickCitizenArchetype } from '../npc/core.js';
 import { createWeight } from './feet.js';
+import { treadAt, loadStairs } from './treads.js';
 import { current } from '../god/body.js';
 
 const game = () => globalThis.__game, npc = () => { const n = game()?.npc; return typeof n === 'function' ? n() : n; }, wait = ms => new Promise(r => setTimeout(r, ms));
-const PATIENCE = [30000, 8000]; // ms the earlier body may stay: for the first realistic one, for a change of clothes
+const PATIENCE = [30000, 8000]; // ms a new body may stay hidden: the first one, one in other clothes
 const AIR = 1.6;          // metres above the ground at which nobody shades it any more
 
 export async function createPlayer(host, localSkin) {
-  const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, citizen = '', first = '', tall = 0, rise = 0; const held = new Set(), weight = createWeight(16);
+  const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, citizen = '', first = '', tall = 0, rise = 0; const held = new Set(), carried = new Map(), weight = createWeight(16);
   // gestures that last as long as their reason
   const keep = (name, on, options) => { if (on) { held.add(name); return body.acts.start(name, options); } if (held.delete(name)) body.acts.stop(name); };
-  const heights = (x, z) => game().surfaceAt(x, z, tall, 1.2);
+  if (globalThis.__koopLib?.assetUrl) void loadStairs(globalThis.__koopLib.assetUrl('data/road-structures.bin'));
+  const heights = (x, z) => { const t = treadAt(x, z, tall); return t > (game().heightAt?.(x, z) ?? -1e9) + .08 ? t : game().surfaceAt(x, z, tall, 1.2); };
   const c = { gaitMode: 0, hdY: 0, eyeYaw: 0, chatGaze: { head: 0, eye: 0 }, sit: false, st: { seatHeight: .45 }, talkT: 0, chat: false };
+
+  // What the hands hold while the player walks about: st.seat.hands in a shop (interact/till.js), st.hands in the street. Entries
+  // { key, do, side, need, colour, arg, at }, at: a spot of the world the hand is at instead of an arg. The body walks on as usual.
+  function carry(list) {
+    for (const [key, a] of carried) if (!list?.some(x => x.key === key && x.do === a.g.name) || a.ending) { a.ending = true; carried.delete(key); }
+    if (list) for (const x of list) {
+      const g = gesture(x.do); if (!g) continue; const a = body.acts.start(x.do, { key: x.key, side: x.side || 'R', need: x.need, colour: x.colour, seconds: 1e9 }); carried.set(x.key, a);
+      if (g.seconds && a.t > g.seconds) a.t -= g.seconds;
+      if (x.at) { const p = host.position, s = Math.sin(host.rotation.y), k = Math.cos(host.rotation.y), z = 1 / (body.obj.scale.y || 1), dx = x.at.x - p.x, dz = x.at.z - p.z; a.arg = { p: [(dx * k - dz * s) * z, (x.at.y - p.y) * z, (dx * s + dz * k) * z], how: x.how, lean: x.lean }; } else a.arg = x.arg || null;
+    }
+  }
 
   // Living as a citizen: the same face and the same clothes as the person who was seen in the street (street.js), until the
   // player dresses them otherwise. Their own avatar never gets anything it was not given.
@@ -39,12 +51,12 @@ export async function createPlayer(host, localSkin) {
     try { const { look, id } = await lookOf(profile, indoors); if (mine !== turn) return; next = await createSolo(stage, look, id); } catch (e) { if (mine === turn) worn = ''; throw e; }
     if (mine !== turn) return next.dispose(); if (localSkin) next.obj.traverse(localSkin); next.step(0);
     await rehearse(next, mine); if (mine !== turn) return next.dispose();
-    const seen = body; next.obj.name = 'seoul-quaternius-avatar'; next.obj.userData.settle = () => next.person.settle(0); next.obj.userData.sits = true; next.obj.userData.look = next.look;
-    body = next; held.clear(); jobs = new Set(); cue = ''; layers = 0; shade = next.person.group.getObjectByName('ground'); next.step(0); seen?.dispose();
+    const seen = body; next.obj.name = 'seoul-quaternius-avatar'; next.obj.userData.settle = () => next.person.settle(0); next.obj.userData.sits = true; next.obj.userData.look = next.look; Object.defineProperty(next.obj.userData, 'person', { value: next.person }); /* for mirror.js; hidden, so that copies of the body do not try to copy it */
+    body = next; held.clear(); carried.clear(); jobs = new Set(); cue = ''; layers = 0; shade = next.person.group.getObjectByName('ground'); next.step(0); seen?.dispose();
   }
 
-  // A new body needs shaders of its own, and until those are made nothing of it can be drawn. So the earlier body stays and walks
-  // on, and the new one is drawn a thousand times smaller inside it, until the game has really drawn every part once.
+  // A new body needs shaders of its own, and until those are made nothing of it can be drawn. So the present body, if there is
+  // one, walks on, and the new one is drawn a thousand times smaller inside it, until the game has really drawn every part once.
   // Rooms are drawn separately and cannot tell, so nobody waits there, nor while the player is not to be seen.
   async function rehearse(next, mine) {
     const hitch = game()?.zeroHitch, o = next.obj, size = o.scale.x; if (!hitch?.drawnOnce) return host.add(o);
@@ -84,6 +96,7 @@ export async function createPlayer(host, localSkin) {
       // the place's own movements. Those with an end start over for as long as they are asked for
       const list = job?.do ? [].concat(job.do) : []; if (job?.at) for (const k in job.at) job.arg[k] = own(job.at[k]); for (const x of jobs) if (!list.includes(x)) { jobs.delete(x); body.acts.stop(x); }
       for (const x of list) { const g = gesture(x); if (!g) continue; jobs.add(x); const a = body.acts.start(x, { side: job.side || 'R', arg: job.arg || (job.height ? { height: job.height } : null), seconds: 1e9 }); if (g.seconds && a.t > g.seconds) a.t -= g.seconds; if (job.fresh) a.t = 0; } if (job?.fresh) job.fresh = false;
+      carry(state.mode === 'walk' && !busy && !swim && !fly && !falling && !state.bike ? state.seat?.hands || state.hands : null);
       if (mo.landT > 0 && landed <= 0 && !busy) body.acts.start('land', { arg: { force: mo.landS } }); landed = mo.landT; if (mo.hitT > 0 && hit <= 0) body.acts.start('hit'); hit = mo.hitT;
       const now = mo.fid && !job?.do && !state.inTalk && !state.bike ? mo.fid.k : ''; if (now !== cue) { if (cue) body.acts.stop(cue); if (now) body.acts.start(now, { side: mo.fid.s > 0 ? 'R' : 'L' }); cue = now; }
       const still = swim || fly || air || falling || !!state.bike || state.mode === 'drive' || !!job?.still, high = job?.sit || mo.seatHeight; c.gaitMode = still || sitting ? 0 : gait; c.sit = sitting && !!high; if (c.sit) { c.st.seatHeight = high; c.st.table = job?.table ?? (mo.tableYaw != null ? .72 : undefined); }

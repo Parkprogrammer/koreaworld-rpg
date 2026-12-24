@@ -20,7 +20,7 @@ const END = Symbol('end');
 let V = null, S = null, gap = R.gapOf(random()), sec = 0, walked = 0, last = null, t0 = 0, retry = 0, noTale = 0, going = new Set(), raf = 0, tf = 0;
 
 // ---- 자리와 사람 ----
-const P = () => G().st.pos, coll = () => G().streamer?.collider, onFoot = () => { const st = G().st; return st.mode === 'walk' && !st.seat && !st.home?.active && !G().traffic?.riding && !G().interact?.inside; };
+const P = () => G().st.pos, coll = () => G().streamer?.collider, onFoot = () => { const st = G().st; return st.mode === 'walk' && (!st.seat || arms()?.busy || G().hands?.busy) && !st.home?.active && !G().traffic?.riding && !G().interact?.inside; };
 const ground = (x, z, y) => G().surfaceAt(x, z, y + .6, 1.2);
 const away = (a, b = P()) => hypot(a.x - b.x, a.z - b.z);
 const road = p => coll()?.kindAt?.(p.x, p.z, true); // 2 보도, 1 차도
@@ -86,8 +86,8 @@ function stepPerson(A, dt) {
     const s = q ? yaw : A.yaw; A.x += sin(s) * A.v * dt; A.z += cos(s) * A.v * dt;
     if (away(A) < .55) { const d = away(A) || 1; A.x = P().x + (A.x - P().x) / d * .55; A.z = P().z + (A.z - P().z) / d * .55; }
   }
-  const y = ground(A.x, A.z, A.y); A.y += (y - A.y) * min(1, dt * 12);
-  A.o.position.set(A.x, A.y, A.z); A.o.rotation.y = A.yaw; A.pose.yaw = A.yaw;
+  arms()?.block?.(A); const y = ground(A.x, A.z, A.y); A.y += (y - A.y) * min(1, dt * 12);
+  A.o.position.set(A.x, A.y, A.z); A.o.rotation.y = A.yaw; A.pose.yaw = A.yaw; if (A.in) return;
   A.d.step(dt, A.v, undefined, A.pose);
 }
 // 물건: 지갑, 가방 상자와 귤
@@ -95,6 +95,7 @@ function box(p, w, h, d, color) {
   const { Mesh, BoxGeometry, MeshStandardMaterial } = G().THREE, m = new Mesh(new BoxGeometry(w, h, d), new MeshStandardMaterial({ color, roughness: .7 }));
   m.position.set(p.x, p.y + h / 2 + .01, p.z); m.rotation.y = random() * 6; m.name = 'street-encounter-item'; G().scene.add(m); S.things.push(m); return m;
 }
+const arms = () => G().loose, BOX = { w: .5, h: .36, d: .38 }, BAG = { w: .3, h: .24, d: .13, bag: 1 };          // 두 팔과 손이 정말 든다 (interact/loose.js)
 const drop = m => { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); };
 
 // ---- 말풍선 (사람 머리 위, 많아야 둘) ----
@@ -267,15 +268,15 @@ const SCENES = {
     const k = { uuid: 'thief-' + (random() * 1e6 | 0), age: 24 + (random() * 14 | 0), sex: 'm' }, A = await person(p, n), H = await person({ x: p.x + .7, y: p.y, z: p.z + .4 }, k, { arch: 'kr-youth-m' }); started(); en().th = 1;
     const flee = () => { const a = atan2(H.x - P().x, H.z - P().z); let b = null; for (let i = 0; i < 5 && !b; i++) { const c = spot(50, 120, 0, H); if (c && cos(atan2(c.x - H.x, c.z - H.z) - a) > .2) b = c; } b ||= spot(40, 110, 0, H); if (b) return go(H, b.x, b.z, H.run || 4.9); };
     if (!await until(() => away(A) < 15, 60)) { leave(A); leave(H); return true; }
-    const bag = box(H, .3, .24, .13, '#7a2f35'); bag.rotation.y = 0; S.hold = 1; S.reach = 400; await flee(); speak(A, L(T.tHelp), 6); act(A, 'surprise'); say(L(T.tHint)); H.dot = 1; speak(H, '👜', 80); cue('hit_person_1', .3, A.x, A.z);
+    const bag = box(H, .3, .24, .13, '#7a2f35'); bag.rotation.y = 0; keepDoing(H, 'carry_bag', { side: 'L' }); S.hold = 1; S.reach = 400; await flee(); speak(A, L(T.tHelp), 6); act(A, 'surprise'); say(L(T.tHint)); H.dot = 1; speak(H, '👜', 80); cue('hit_person_1', .3, A.x, A.z);
     let t = 0, asked = 0; const carry = Q => { bag.position.set(Q.x + sin(Q.yaw + 1.3) * .3, Q.y + .95, Q.z + cos(Q.yaw + 1.3) * .3); bag.rotation.y = Q.yaw; };
     S.each = dt => { t += dt; H.run = R.thiefSpeed(t); carry(H); if ((!H.path || H.path.length - H.i < 3) && t > asked) { asked = t + 1.5; flee(); } if (!A.path && t > 2) go(A, P().x, P().z, 2.6); };
     let caught = false; await until(() => (caught = away(H) < 1.4 && Math.abs(H.y - P().y) < 1.6) || away(H) > 85, 75);
     if (!caught) { say(L(T.tLost)); H.sayT = 0; S.each = null; drop(bag); S.things = []; leave(H); H.run = 4; stop(A); leave(A); return true; }
-    H.el?.remove(); H.el = null; H.dot = 0; speak(H, L(T.tGot), 3); cue('hit_person_2', .3, H.x, H.z); S.each = dt => { bag.position.set(P().x + .35, P().y + .75, P().z); }; await flee(); H.run = 4.4; say(L(T.tGotR)); dest(A.x, A.z, T.tDest);
-    S.each = () => { bag.position.set(P().x + cos(G().st.yaw) * .35, P().y + .75, P().z - sin(G().st.yaw) * .35); if (S.mark) { S.mark.x = A.x; S.mark.z = A.z; } if (!A.met) { follow(A, 2.2, 2.4); if (away(A) < 30 && !(A.sayT > 0)) speak(A, L(T.tCome), 4); } };
+    H.el?.remove(); H.el = null; H.dot = 0; speak(H, L(T.tGot), 3); cue('hit_person_2', .3, H.x, H.z); keepDoing(H, null); S.each = null; if (arms()) void arms().lift(bag, BAG, true); else S.each = () => bag.position.set(P().x + .35, P().y + .75, P().z); await flee(); H.run = 4.4; say(L(T.tGotR)); dest(A.x, A.z, T.tDest);
+    S.each = () => { if (!arms()) bag.position.set(P().x + cos(G().st.yaw) * .35, P().y + .75, P().z - sin(G().st.yaw) * .35); if (S.mark) { S.mark.x = A.x; S.mark.z = A.z; } if (!A.met) { follow(A, 2.2, 2.4); if (away(A) < 30 && !(A.sayT > 0)) speak(A, L(T.tCome), 4); } };
     if (!await press(A, '👜', T.tGive, 180, 3)) return true;
-    A.met = 1; S.each = null; stop(A); A.face = 1; drop(bag); S.things = []; act(A, 'take'); await pause(1.2); act(A, 'bow_deep'); speak(A, L(T.tThx)); done(L(T.tR), 150, 0, n); await pause(3.5);
+    A.met = 1; S.each = null; stop(A); A.face = 1; arms()?.letGo(); drop(bag); S.things = []; act(A, 'take'); await pause(1.2); act(A, 'bow_deep'); speak(A, L(T.tThx)); done(L(T.tR), 150, 0, n); await pause(3.5);
     speak(A, L(T.tOk), 8); const r = await ask(name(n), L(T.tOk), [T.tN1, T.tN0], T.tBye, ['shaken', [0, 1]]); if (r >= 0) { act(A, r ? 'cheer' : 'nod'); speak(A, L(r ? T.tNr0 : T.tNr1)); } await pause(3); leave(A); return true;
   },
   sorry: confront,
@@ -292,7 +293,7 @@ const SCENES = {
     const g = G(), n = e.n; if ((g.npc.active || []).some(a => a.npc === n)) return false;
     const q = e.q && { ...e.q, y: g.heightAt(e.q.x, e.q.z) }, p = q && away(q) > 14 && spot(1, 14, 0, q) || spot(12, 24, e.end ? -1 : 0); if (!p) return false;
     S.tale = e.u; const A = await person(p, n), me = { n: n.displayName }; S.on = S.hold = S.own = 1; S.reach = 110; let hey = 0; if (!e.end) { say(fill(T.sHere, me)); dest(A.x, A.z, n.displayName); }
-    const box1 = () => box(spot(1, 2.5, 0, A) || A, .5, .36, .38, '#b08a5a'), pile = e.w === 'carry' ? [box1(), box1()] : [];
+    const box1 = () => { const m = box(spot(1, 2.5, 0, A) || A, .5, .36, .38, '#b08a5a'); arms()?.solid?.(m, BOX); return m; }, pile = e.w === 'carry' ? [box1(), box1()] : e.w === 'bring' ? [box1()] : [], me0 = S;
     S.each = () => { if (away(A) < 16 && !hey) { hey = 1; act(A, 'wave'); } if (e.end) follow(A, 2.2, 1.6); else A.face = away(A) < 16 ? 1 : 0; };
     if (!await press(A, e.end ? '👋' : '💬', fill(T.sTalk, me), 150, 3)) { leave(A); return true; }
     S.each = null; undest(); stop(A); A.face = 1; act(A, 'nod'); speak(A, e.s1, 7);
@@ -320,16 +321,25 @@ const SCENES = {
       if (!await press(it, '✉️', T.sPick, 240, 2)) return true;
       it.el?.remove(); it.el = null; S.items = []; drop(m); S.things = []; cue('note', .3); S.each = () => follow(A, 1.8, 2.2); await until(() => away(A) < 2.6, 12);
     }
-    for (const [i, m] of pile.entries()) {
-      const C = { x: m.position.x, y: m.position.y - .18, z: m.position.z, height: .4 }; if (!i) { S.door = spot(9, 18, 0, A) || spot(5, 12, 0, A) || A; say(fill(T.sBoxH, { m: pile.length })); }
-      if (!await press(C, '📦', T.sBox, 200, 2.2)) return true; cue('note', .2); dest(S.door.x, S.door.z, T.sDoor);
-      S.each = () => { const y = g.st.yaw; m.position.set(P().x + sin(y) * .46, P().y + 1, P().z + cos(y) * .46); m.rotation.y = y; follow(A, 2.4, 1.4); };
-      if (!await press(S.door, '📦', T.sPut, 200, 2.2)) return true;
-      S.each = null; stop(A); A.face = 1; undest(); m.position.set(S.door.x + i * .56, S.door.y + .19, S.door.z); m.rotation.y = .1 * i; cue('hit_person_2', .12, S.door.x, S.door.z);
+    const deed = DEEDS.includes(e.w) && (await import('./deeds.js')).default[e.w]; if (S !== me0) throw END;
+    if (deed && !await deed(e, A, KIT, me)) return true;
+    if (e.w === 'bring') { // 이웃에게 나눠 주기: 상자를 들고 가면 이웃이 받는다
+      const h = spot(30, 55, 0, A) || spot(16, 30, 0, A), k = h && someone(k => k !== n), B = k && await person(h, k); if (B) { S.door = spot(.9, 1.6, 0, B) || B; S.who = B; }
     }
+    for (const [i, m] of pile.entries()) {
+      const C = { get x() { return m.position.x; }, get y() { return m.position.y - .18; }, get z() { return m.position.z; }, height: .4 }; if (!i) { S.door ||= spot(9, 18, 0, A) || spot(5, 12, 0, A) || A; say(S.who ? L(T.sBringH) : fill(T.sBoxH, { m: pile.length })); }
+      if (!await press(C, '📦', T.sBox, 200, 2.2)) return true; cue('note', .2); dest(S.door.x, S.door.z, S.who ? T.sBringD : T.sDoor); const lifts = arms(); S.each = () => follow(A, 2.4, 1.4); await lifts?.lift(m, BOX);
+      if (!lifts) S.each = () => { const y = g.st.yaw; m.position.set(P().x + sin(y) * .46, P().y + 1, P().z + cos(y) * .46); m.rotation.y = y; follow(A, 2.4, 1.4); };
+      if (!await press(S.door, '📦', T.sPut, 200, 2.2)) return true;
+      S.each = null; stop(A); A.face = 1; undest(); await lifts?.put({ x: S.door.x + i * .56, y: S.door.y, z: S.door.z }, .1 * i); m.position.set(S.door.x + i * .56, S.door.y + .19, S.door.z); m.rotation.y = .1 * i; cue('hit_person_2', .12, S.door.x, S.door.z);
+    }
+    if (S.who) { S.who.face = 1; act(S.who, 'bow'); speak(S.who, L(T.sBringR), 5); await pause(1.5); }
     S.each = null; undest(); stop(A); if (!S.people[1]) A.face = 1; act(A, e.w === 'talk' ? 'give' : 'bow'); speak(A, e.s2, 6); cue('reward'); e.did(); await pause(6); for (const x of S.people) leave(x); return true;
   },
 };
+// 직접 하는 일 (deeds.js, 그 일이 있을 때만 받는다)
+const DEEDS = ['feed', 'pet', 'snap', 'ball', 'tidy', 'ride'];
+const KIT = { G, P, S: () => S, T, L, fill, say, speak, act, cue, until, pause, press, away, spot, road, clear, ground, go, stop, follow, dest, undest, box, drop, FW, FH, print: () => print() };
 /** 잘 나온 사진 뒤: 같이 한 장 찍자고 한다 */
 async function together(A, B) {
   await pause(1.6); speak(A, L(T.pUs), 8); const i = await ask(L(T.pUsK), `"${L(T.pUs)}"`, [T.pUs1], T.pUs0, ['photo', [0], 1]); if (i !== 0) return;
@@ -377,7 +387,7 @@ async function begin(k, arg) {
   if (S === me) finish(); if (!ok && k === 'tale') noTale = performance.now() + 60e3; if (!ok) retry = performance.now() + 25e3; else { sec = walked = 0; gap = R.gapOf(random()); }
 }
 function finish() {
-  if (!S) return; undest(); S.frame?.remove(); S.off1?.(); for (const m of S.things) if (m.parent) drop(m);
+  if (!S) return; undest(); arms()?.letGo(); S.frame?.remove(); S.off1?.(); for (const m of S.things) if (m.parent) drop(m);
   for (const A of S.people) { A.t = 0; going.add(A); } for (const q of S.items) q.el?.remove();
   const w = S.wait; S = null; for (const x of w) x.no(END);
 }
@@ -388,7 +398,8 @@ function frame(now) {
 function tick(dt) {
   if (S && !D.hidden) {
     // 차를 타거나, 순간이동하거나, 몸을 바꾸거나, 모른 척 지나가면 끝
-    const far = S.people[0] || S.items[0], jump = last && away(last) > 60, off = S.body !== current() || jump || (S.off = onFoot() ? 0 : (S.off || 0) + dt) > 4;
+    if (S.ride && G().st.mode === 'drive') last = { ...P() }; // 태워 주는 중에는 멀리 가도 된다
+    const far = S.people[0] || S.items[0], jump = last && away(last) > 60, off = S.body !== current() || jump || (S.off = onFoot() || S.ride && G().st.mode === 'drive' ? 0 : (S.off || 0) + dt) > 4;
     if (off || far && (S.hold ? S.reach && !S.people.some(A => away(A) < S.reach) : S.on && away(far) > 60)) { if (S.card) S.card.remove(); if (S.hold && S.body === current()) say(L(T.off)); finish(); }
     else {
       if (S.each) S.each(dt);
@@ -412,7 +423,7 @@ function near(x, z, out) {
   if (!tale && !R.due(R.today(en(), kday()), walked, sec, gap)) return; retry = now + 3000;
   if (!onFoot() || road(P()) === 1 || G().traffic?.wanted?.level || G().zeroHitch?.busy || !G().npc?.citizens?.length || D.querySelector(QUIET)) return;
   // 곁에 다른 시민이 없으면 그리기가 6번쯤 는다: 그리기 예산에 자리가 있을 때만 시작한다
-  if (!R.room(G().renderer?.info?.render?.calls, D.body.classList.contains('mb-touch'))) return;
+  if (!R.room(G().renderer?.info?.render?.calls, D.body.classList.contains('mb-touch'), tale && R.MORE[tale.w])) return;
   if (tale) return void begin('tale', tale);
   const can = Object.keys(R.WEIGHT).filter(k => R.inHours(k, h) && (k !== 'again' || R.thankful(en(), current(), Date.now()).length) && (k !== 'sorry' || R.wronged(en(), current(), Date.now()).length)), k = R.choose(en(), can, random());
   if (k) begin(k);

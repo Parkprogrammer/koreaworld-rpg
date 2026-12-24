@@ -31,7 +31,14 @@ export let warmObj = () => Promise.resolve();
 const _wq = [];
 // 생성 직후(부팅 중)에는 렌더러 설정이 아직 달라 다른 셰이더 키로 컴파일되므로, 게임 프레임이 90번 돈 뒤 모아서 예열한다.
 let _wf = 0;
-export const warmHidden = o => { if (o) { _wq.push(o); _wf = 0; } };
+// The wait starts with the first object of a batch: restarting it on every call let a caller that adds often (car wheels) hold the whole queue back for good.
+export const warmHidden = o => { if (o) { if (!_wq.length) _wf = 0; _wq.push(o); } };
+// Only materials controlled by the building cutaway can use this variant.
+const cutaway = new WeakMap();
+export function registerCutaway(materials, opacity = .34) {
+  for (const m of materials) if (m) cutaway.set(m, opacity);
+}
+
 export function createZeroHitch({ renderer, scene, camera }) {
   const cA = (o, alternate = false) => {
     try {
@@ -86,7 +93,9 @@ export function createZeroHitch({ renderer, scene, camera }) {
   const gate = o => {
     if (gated.has(o)) return; // 가려진 물체를 뗐다 다시 붙이면(프로필 사진) 가림 값 false를 원래 값으로 기억해 영영 안 보였다
     // compileAsync는 경량 three 빌드에서 빠져 있어 compile(제출만, 비차단) 뒤 프로그램 isReady를 직접 확인한다
-    const ms = [...renderer.compile(o, camera, scene)], t0 = performance.now();
+    // Only what is shown: hidden templates, other levels and parts switched on later are built when first drawn (the skip below
+    // covers that). Ordering everything built about a hundred programs that were never drawn in a 30 s walk (cloud, ?hz=1).
+    const ms = [...renderer.compile({ isObject3D: true, traverse: cb => o.traverseVisible(cb), traverseVisible() {} }, camera, scene)], t0 = performance.now();
     let want = o.visible, live = 1, tid = 0;
     Object.defineProperty(o, 'visible', { configurable: true, get: () => false, set: v => { want = v; } });
     const open = () => { if (!live) return; live = 0; clearTimeout(tid); gates.delete(open); gated.delete(o); delete o.visible; o.visible = want; };
@@ -175,7 +184,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
   const hookPrograms = () => {
     const a = renderer?.info?.programs; if (!a || a === hooked) return;
     needed.clear(); pending.clear();
-    if (hooked) { fence = null; behind = backlog = false; submitted = frameN; }
+    if (hooked) { cuts.length = 0; cutSpace = undefined; fence = null; behind = backlog = false; submitted = frameN; }
     hooked = a;
     a.push = (...ps) => { const n = Array.prototype.push.apply(a, ps); ps.forEach(hold); return n; };
   };
@@ -206,7 +215,47 @@ export function createZeroHitch({ renderer, scene, camera }) {
     if (!s) proofs.set(p, s = { a: gl.createQuery(), b: gl.createQuery(), bad: 0 });
     count(s.a, plain); count(s.b, full); s.wait = true;
   };
+  // Compile one visible building variant at a time, with the same lights,
+  // geometry and output target as the real draw. In the postprocessing path
+  // the canvas and the world have different colour spaces and tone mapping.
+  const cuts = [];
+  let cutSpace, observed, queued;
+  function prepareCuts() {
+    const target = renderer.getRenderTarget();
+    const space = target ? target.texture.colorSpace : null;
+    if (space !== cutSpace) {
+      cutSpace = space;
+      cuts.length = 0;
+      observed = new WeakSet();
+      queued = new WeakSet();
+    }
+    // Visible draws take priority. Leave two frames between background links.
+    if (cuts.length && !covered && !needed.size && frameN % 3 === 0) warmCut();
+  }
+  function rememberCut(o, m) {
+    const p = props.get(m).currentProgram;
+    if (!p?.program || m.transparent || o.material !== m || cuts.length >= 48) return;
+    observed.add(m);
+    if (queued.has(p)) return;
+    queued.add(p);
+    cuts.push({ o, m, p });
+  }
+  function warmCut() {
+    const { o, m, p } = cuts.shift();
+    if (!p.program || !inScene(o) || m.transparent || o.material !== m) return;
+    const { side, opacity, depthWrite } = m;
+    try {
+      m.transparent = true; m.depthWrite = false; m.opacity = cutaway.get(m);
+      renderer.compile({ traverse(cb) { cb(o); }, traverseVisible() {} }, camera, scene);
+    } catch (error) {
+      console.warn('Building cutaway warmup skipped', error);
+    } finally {
+      m.transparent = false; m.depthWrite = depthWrite; m.opacity = opacity; m.side = side;
+      m.needsUpdate = true;
+    }
+  }
   const rbd = (cam, sc, geo, mat, obj, grp) => {
+    if (observed && sc === scene && frameOn && cutaway.has(mat) && !observed.has(mat)) rememberCut(obj, mat);
     const seen = capturing ? null : shown.get(obj);
     if (!skipOk || !frameOn || catching || (sc && sc !== scene) || sc && !mat.plain && seen?.has(mat)) return drawn(cam, sc, geo, mat, obj, grp);
     catching = true; patient = !!mat.plain;
@@ -260,6 +309,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
     if (!prepared) beginFrame();
     prepared = false;
     if (!skipOk) { lastSkips = 0; frameN++; return renderer.render(scene, camera); }
+    if (frameN >= 90 && renderer.isWebGLRenderer && renderer.getRenderTarget) prepareCuts();
     skips = 0; frameOn = true;
     try { renderer.render(scene, camera); }
     catch (e) { skipOff(); throw e; }
@@ -286,14 +336,11 @@ export function createZeroHitch({ renderer, scene, camera }) {
   // 부팅 중에 붙은 숨은 물체는 조명이 다 놓이기 전의 셰이더를 갖고 있으므로, 게임이 시작되고 300 프레임 뒤에 장면 전체에서 한 번 모은다.
   let sweepIn = asyncOk ? 300 : 0;
   const todo = [], slice = { traverse(cb) { const t0 = performance.now(); do cb(todo.shift()); while (todo.length && performance.now() - t0 < 2); }, traverseVisible() {} };
-  // Shaders that no first picture needs: single meshes of the shared city materials, and the see-through forms (cutaway). They were a
-  // sixth of all shaders made behind the start screen. Now one at a time, after the same 300 steps.
+  // Single meshes of the shared city materials: no first picture needs these shaders. One at a time, after the same 300 steps.
   const later = [];
   let laterIn = 300, laterGeo = null;
   const warmLater = () => {
-    const [m, cut] = later.shift(), o = new THREE.Mesh(laterGeo ||= probe(), cut ? see(m) : m);
-    try { renderer.compile(o, camera, scene); } catch (e) { later.length = 0; console.warn('warm up skipped', e); }
-    if (cut) o.material.dispose();
+    try { renderer.compile(new THREE.Mesh(laterGeo ||= probe(), later.shift()), camera, scene); } catch (e) { later.length = 0; console.warn('warm up skipped', e); }
     if (!later.length) { laterGeo.dispose(); laterGeo = null; }
   };
   function warmStep() {
@@ -326,9 +373,8 @@ export function createZeroHitch({ renderer, scene, camera }) {
   }
 
   // 같은 일을 재질 하나씩 (src/frame-work.js): 장면은 다시 훑지 않고 넘겨받은 재질만 컴파일을 건다
-  function* prewarmSteps(mats = [], tex = [], cutMats = []) {
+  function* prewarmSteps(mats = [], tex = []) {
     const g = probe();
-    keep(cutMats, 1);
     try {
       for (const m of mats) if (m) {
         try { renderer.compile(new THREE.Mesh(g, m), camera, scene); } catch (e) { console.warn('prewarm skipped:', e); return; }
@@ -343,11 +389,10 @@ export function createZeroHitch({ renderer, scene, camera }) {
       g.setAttribute(k, new THREE.Float32BufferAttribute(a, s));
     return g;
   };
-  const see = m => { const c = m.clone(); c.transparent = true; c.opacity = .34; c.depthWrite = false; c.needsUpdate = true; return c; }; // 건물 투시(cutaway) 변형
-  const keep = (mats, cut) => { for (const m of mats) if (m) later.push([m, cut]); };
-  function prewarmShaders(extraMats = [], extraTex = [], cutMats = []) {
+  // The live materials alone. Cutaway forms are made from the walls they hide (cuts, above).
+  function prewarmShaders(extraMats = [], extraTex = []) {
     const t0 = performance.now();
-    keep(extraMats, 0); keep(cutMats, 1);
+    for (const m of extraMats) if (m) later.push(m);
     try {
       renderer.compile(scene, camera);
       for (const t of extraTex) initTexture(t);
@@ -398,7 +443,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
     if (patchedAdd && Ob.add === patchedAdd) Ob.add = add0;
     for (const fn of [...gates]) fn();
     gates.clear();
-    _wq.length = todo.length = later.length = sweepIn = 0;
+    cuts.length = _wq.length = todo.length = later.length = sweepIn = 0;
     warmObj = () => Promise.resolve();
   }
 

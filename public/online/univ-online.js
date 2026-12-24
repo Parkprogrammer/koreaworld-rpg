@@ -545,15 +545,12 @@ export function createOnline(g) {
         else e.person.position.y = Math.max(0, Math.sin(e.anim.t * 9)) * .3;
       } else if (e.anim) { e.anim = null; if (e.legs.ra) e.legs.ra.rotation.z = 0; if (e.legs.la) e.legs.la.rotation.z = 0; }
       if (e.lineT > 0) e.lineT -= dt;
-      if (e.av?.acts) {   // the realistic people: recorded walking, and gestures instead of hopping about
+      if (e.av) {   // recorded walking, and gestures instead of hopping about
         const o = e.av.obj, A = e.av.acts, fly = e.mode === 'f', fast = fly && sp > 4; if (e.suit) e.suit.visible = false; o.visible = fly || e.person.visible; o.position.set(0, 0, 0); o.rotation.set(0, e.yaw, 0);
         const flight = fast ? 'fly' : fly ? 'hover' : ''; if (flight !== (e.air || '')) { if (e.air) A.stop(e.air); e.air = flight; } if (e.down !== !!e.lies) { e.lies = e.down; if (!e.down) A.stop('knocked_down'); } if (e.down) { A.start('knocked_down'); o.position.set(-Math.sin(e.yaw) * .9, 0, -Math.cos(e.yaw) * .9); }
         if (flight) A.start(flight, { arg: { pitch: Math.min(1.35, sp / 14) } });
         if (e.anim && !e.anim.shown) { e.anim.shown = true; if (o.visible) A.start(EMOTE_GESTURES[e.anim.k] || 'wave'); }
         if (o.visible) e.av.step(dt, e.mode === 'w' && sp > .15 ? Math.min(sp, 9) : 0, undefined, undefined, e.lineT > 0 ? e.line : '');
-      } else if (e.av) {   // 아바타: 캡슐의 자리, 방향, 몸짓 높이를 따르고 걷기와 달리기 클립은 실제 속도로
-        const o = e.av.obj; o.visible = e.person.visible;
-        if (o.visible) { o.position.set(0, e.person.position.y, 0); o.rotation.set(e.down && e.mode === 'w' ? -PI / 2 : 0, e.person.rotation.y, 0, 'YXZ'); e.av.step(dt, e.mode === 'w' && sp > .15 ? Math.min(sp, 9) : 0, e.anim?.k === 0 && e.anim.t > 0 ? 'wave' : undefined); }
       }
       // 친구가 모는 어선의 갑판에도 올라서서 함께 다닌다
       if (e.car && e.carId === 'fishingboat' || e.deck) shipDeck(e, x, y, z);
