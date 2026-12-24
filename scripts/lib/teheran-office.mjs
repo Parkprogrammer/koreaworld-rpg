@@ -194,5 +194,5 @@ export function officeKit(site,facade) {
     }
     return [x-w/2,x+w/2,z-d/2,z+d/2,Y];
   }
-  return {...mesh,uv,sides,rect,circle,nameplate,entry,plant,helipad,finish:async()=>mesh.finish(await png())};
+  return {...mesh,uv,sides,rect,circle,nameplate,entry,plant,helipad,finish:async()=>mesh.finish(await png(site.encodeAtlas))};
 }

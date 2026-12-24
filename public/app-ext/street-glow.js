@@ -152,6 +152,7 @@ const levelNow = tod => {
 // of Gangnam-daero the paving before lit fronts is two to three times as bright as the carriageway under the lamps
 // (https://commons.wikimedia.org/wiki/File:Gangnam-daero.jpg); at .42 it was no brighter than the road. Estimate
 // (추정) from that picture, not a measured illuminance.
+const NONE = [];
 export const FRONT = .75;
 // Painted shops of ordinary buildings, where no sign on the same wall stands for them already.
 export function unsigned(rows, painted = []) {
@@ -198,8 +199,13 @@ export function glowSources(lamps, low, fronts = [], open = 1, out = [], screens
   // Screens stand upright, so they reach far for their strength. Pale blue is what their changing pictures add up to.
   for (const p of screens) out.push({ x: p.x, z: p.z, y: p.y, h: 5, r: 24, k: .55, w: 2 });
   for (const p of lamps) { const x = p.tee ? p.x : p.hx, z = p.tee ? p.z : p.hz; if (!underDeck(deck, x, z, p.y)) out.push({ x, z, y: p.y, h: MAST, r: 50, k: p.tee ? 1.25 : 1, w: lampWhite(p.w, inner) }); }
+<<<<<<< HEAD
   low.forEach((list, i) => { for (const p of list) out.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.h * 3.2, k: p.dim * (i ? 1.3 : ALLEY), w: 0 }); });
   for (const [x, z, y, , , nx, nz, floor, share = 1.2, reach = 1.3, own, bulb] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: FRONT * (own ? 1 : open) * share, w: bulb ? 0 : 1 });
+=======
+  low.forEach((list, i) => { for (const p of list) out.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.r ?? p.h * 3.2, k: p.dim * (i ? 1.3 : ALLEY), w: 0 }); });
+  for (const [x, z, y, , , nx, nz, floor, share = 1.2, reach = 1.3, own] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: FRONT * (own ? 1 : open) * share, w: 1 });
+>>>>>>> origin/main
   return out;
 }
 
@@ -357,21 +363,22 @@ void main() {
       if (light.decay < -1) { light.decay = -1; light.distance = 0; light.map = target.texture; shade.rest(); }
       if (!on) return false;
       // Lamps under rail viaducts (props-ext/viaduct-lights.js) are low lamps too. A new list means they were placed again.
-      const deck = scene.userData.viaductLights?.low, next = deck ? [lights.lowLamps[0], lights.lowLamps[1], deck] : lights.lowLamps;
+      // So are the lamps of the Han River bridges (han-river.js), which draws their heads itself.
+      const deck = scene.userData.viaductLights?.low, han = scene.userData.hanLamps, next = deck || han ? [lights.lowLamps[0], lights.lowLamps[1], deck || NONE, han || NONE] : lights.lowLamps;
       let shops = false;
       if (now - looked > 3000) {
         const found = shopFronts(cx, cz), share = openShare(game.clockH?.()), sum = frontLight(found) + (lights.screens?.length || 0);
         shops = Math.abs(sum - shine) > .01 || Math.abs(share - open) > .05;
         looked = now; open = share; shine = sum;
       }
-      if (!shops && drawn === sun.castShadow && Math.hypot(x - cx, z - cz) < 40 && version === lights.version && next[0] === low[0] && next[1] === low[1] && next[2] === low[2]) return false;
+      if (!shops && drawn === sun.castShadow && Math.hypot(x - cx, z - cz) < 40 && version === lights.version && next[0] === low[0] && next[1] === low[1] && next[2] === low[2] && next[3] === low[3]) return false;
       cx = Math.round(x); cz = Math.round(z); cy = Math.round(y); version = lights.version; low = [...next]; drawn = sun.castShadow;
       light.target.position.set(cx, cy, cz); light.position.set(cx, cy + UP, cz);
       const k = .5 / HALF;
       light.shadow.matrix.set(k, 0, 0, .5 - cx * k, 0, 0, -k, .5 + cz * k, 0, 0, 0, .5, 0, 0, 0, 1);
       // Where the map lies, not where the sun was last worked out (that follows the player only every 30 km).
       const o = game.manifest?.origin, inner = !!o && innerCity(o.lat - cz / o.kz, o.lon + cx / o.kx);
-      heads.set(lampHeads(lights.lamps, low, [], inner));
+      heads.set(lampHeads(lights.lamps, low.slice(0, 3), [], inner));
       fronts = shopFronts(cx, cz); shine = frontLight(fronts) + (lights.screens?.length || 0);
       draw(lights.lamps, low, fronts, open, cx, cy, cz, lights.screens, inner);
       return true;
