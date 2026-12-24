@@ -23250,17 +23250,17 @@
     {
       "path": "models/heroes/kyobo-tower.glb",
       "watermarkId": "models/heroes/kyobo-tower.glb",
-      "sha256": "944648eac15e885ee67f457538c4f348b5272d34c3fe38e3d56ca6966facf76a",
-      "bytes": 743504,
+      "sha256": "8b89ad75d83f1ac130e192b4923a4d11b61b169ec036df5a6b8be14e46c5ae0c",
+      "bytes": 758780,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2009,
-      "matchedBits": 1986,
-      "matchRate": 0.988552,
-      "zScore": 43.7956,
-      "tris": 16234,
+      "geomBits": 2040,
+      "matchedBits": 2017,
+      "matchRate": 0.988725,
+      "zScore": 44.1479,
+      "tris": 16636,
       "quantTransforms": [
         {
           "s": [
