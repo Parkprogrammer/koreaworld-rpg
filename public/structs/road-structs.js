@@ -10,6 +10,7 @@ import {junctionMark,roadMarkings} from './road-markings.js';
 import {busWords} from './bus-words.js';
 import {stripeSignature,setPaint,deckPaint,neighbourCrossings,entrances,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
+import { deckFrame, deckTop, joinDeck, joinHeights } from './han-ramps.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
@@ -360,6 +361,7 @@ export function mk(I, b, h) {
   };
   f.curve = (r,pts,near) => {
     prepareRamp(r,pts,near,han[15]);
+    joinDeck(r,pts,han);
     return outsidePavement(r,pts);
   };
   f.g = (y,d,g,p) => easeGrade(y,d,g,p,han);
@@ -509,12 +511,13 @@ export function mk(I, b, h) {
       if (seongsuRamp(P,r)) r.g=SEONGSU_RED;
       if (r.c===0 && P[0][0]<-1990 && P[0][0]>-2582) noryangWest(P,Y);
       if (before && before.some((h,i)=>h!==Y[i])) I.deckPins.add(deckKey(P,r));
+      if (r.pts?.joins) joinHeights(P,Y,r.w,r.pts.joins,(x,z)=>ht(x,z)+.2,(x,z)=>ht(x,z,1)===3);
       const p=profiles[deckKey(P,r)];
       if (p) applyProfile(P,Y,p);
     }
     if (r.b && r.c<=1) raiseSeaDeck(P,Y,r.w);
   };
-  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
+  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => P.joins || loop(P) || han[15] && donghoArm(P);
   const palaceFootprints=new Set([
     '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
     '-836.9,-499.3,22','-904.5,-575.6,44','-912.1,-530.7,8','-921.6,-552.2,8','-888.1,-569.3,16',
@@ -1900,8 +1903,11 @@ function dressDeck(B, P, ys, r, wi, eAt, hanHit, onGround) {
         if (!Y) return true;
         for (let i=1;i<path.length;i++) { const p=path[i-1],e=path[i],h=onDeck(x,z,p[0],p[1],e[0],e[1],Y[i-1],Y[i],q.w/2); if (h!=null && abs(h-y)<3) return true; }
       }
-      const h=hanHit ? hanHit(x,z,nz,-nx,-.2) : null;
-      return h!=null && abs(h-y)<3;
+      // No rail where the ramp already lies on the deck of a Han bridge.
+      if (hanHit) for (const b of han) if (x>b.x0 && x<b.x1b && z>b.z0 && z<b.z1b) {
+        const [s,l]=deckFrame(b,x,z);
+        if (s>b.sA && s<b.sB && abs(l)<b.w/2-.25 && abs(deckTop(b,s)-y)<3) return true;
+      }
     };
     // Rows with no other deck in their grid cells need no test between them.
     const free=[];

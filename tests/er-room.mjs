@@ -10,7 +10,7 @@ import * as look from '../public/avatar/look.js';
 
 // 병원비: 등급마다 다르고, 모자라면 나라가 먼저 내고 남는다. 빚은 다음에 함께 낸다
 assert.ok(feeOf('권역응급의료센터') > feeOf('지역응급의료센터') && feeOf('지역응급의료센터') > feeOf('지역응급의료기관')); assert.equal(feeOf(''), feeOf('지역응급의료기관'));
-assert.deepEqual([1, 2, 3, undefined].map(feeOf), [130000, 60000, 40000, 40000], '거점 자료의 등급 번호');
+assert.deepEqual([1, 2, 3, 4, undefined].map(feeOf), [130000, 60000, 40000, 40000, 40000], '거점 자료의 등급 번호');
 assert.deepEqual(settle(100000, 60000), { pay: 60000, owe: 0 }); assert.deepEqual(settle(25000, 60000), { pay: 25000, owe: 35000 }); assert.deepEqual(settle(0, 60000, 35000), { pay: 0, owe: 95000 }); assert.deepEqual(settle(1e6, 60000, 35000), { pay: 95000, owe: 0 });
 
 const x = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 10 }) : k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : t[k] ?? (() => {}), set: (t, k, v) => (t[k] = v, true) });
