@@ -70,10 +70,10 @@ layLots(gx >> 2, gz >> 2); assert.equal(texel()[2], 255, 'without buildings it c
 layLots(gx >> 2, gz >> 2, [], [], lotOf); assert.deepEqual(texel(), [...how, 0]);
 
 // one level: a terrain point on the edge of two tiles is raised to the same height by both
-const pads = JSON.parse(read('public/data/korea-atlas.json')).cfg.pads.filter(p => tiles.has(p[0] + ',' + p[1]) && p[5]), level = new Map();
+const pads = JSON.parse(read('public/data/korea-atlas.json')).cfg.pads.filter(p => tiles.has(p[0] + ',' + p[1]) && p[7]), level = new Map();
 assert.equal(pads.length, 4);
 let shared = 0;
-for (const [tx, tz, q, cells, , y] of pads) for (const [d, rise] of cells) {
+for (const [tx, tz, q, cells, , , , y] of pads) for (const [d, rise] of cells) {
   const at = q + d, key = [tx * 100 + at % 105, tz * 100 + (at / 105 | 0)].join(), h = y + rise * .1;
   if (level.has(key)) { shared++; assert.ok(Math.abs(level.get(key) - h) < .101, `${key} torn by ${level.get(key) - h}`); } else level.set(key, h);
 }

@@ -290,7 +290,7 @@ const EN = { E2: 'Industrial Management Building', 'E2-1': 'Knowledge Service En
 
 // How much higher the streamed elevation (Terrarium) reads here than the survey of the campus game: the middle of 200 points.
 const DATUM = 3.7;
-// The levelled ground on the 10 m terrain grid: [tile x, tile z, anchor cell, [[offset, rise in dm]], needs DEM, height of the anchor].
+// The levelled ground on the 10 m terrain grid: [tile x, tile z, anchor cell, [[offset, rise in dm]], needs DEM, river bed, beach, height of the anchor].
 function terrainPads(data, terrain, plans, KX, KZ) {
   const O = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')).origin, N = 105, EDGE = 13;
   const { n, v } = data.hm, [x0, z0, x1, z1] = data.bounds;
@@ -322,7 +322,7 @@ function terrainPads(data, terrain, plans, KX, KZ) {
     }
     if (!cells.length || !free.length) continue;
     const [anchor, y] = free.sort((a, b) => a[2] - b[2])[0];   // open, level and untouched ground
-    out.push([tx, tz, anchor, cells.map(([q, h]) => [q - anchor, Math.round((h - y) * 10)]), 1, +(y + DATUM).toFixed(2)]);
+    out.push([tx, tz, anchor, cells.map(([q, h]) => [q - anchor, Math.round((h - y) * 10)]), 1, [], [], +(y + DATUM).toFixed(2)]);
   }
   return out;
 }

@@ -60,7 +60,9 @@ export function groundOf(tx, tz) {
   if (!site) return null;
   let task = loads.get(site.id);
   if (!task) {
-    loads.set(site.id, task = fetch(new URL(`data/campus-ground-${site.id}.bin`, document.baseURI)).then(async r => {
+    // The PC conversion runs this in Node, without a page to resolve against.
+    const name = `data/campus-ground-${site.id}.bin`;
+    loads.set(site.id, task = fetch(globalThis.document?.baseURI ? new URL(name, document.baseURI) : name).then(async r => {
       if (!r.ok) throw new Error('campus ground ' + r.status);
       const tiles = await inTurns(reading(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())));
       for (const t of tiles.values()) for (const [gx, gz, ...how] of t.lots) lots.set(gx + ',' + gz, how);
