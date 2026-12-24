@@ -15,8 +15,10 @@ const PUB = path.join(import.meta.dirname, '../public');
 const manifest = JSON.parse(fs.readFileSync(path.join(PUB, 'chunks/manifest.json'), 'utf8')), O = manifest.origin;
 const ATLAS = JSON.parse(fs.readFileSync(path.join(PUB, 'data/korea-atlas.json'), 'utf8'));
 const circles = ATLAS.cfg.hanok.filter(c => c[3] === 3).map(([la, lo, r, , paved]) => ({ x: (lo - O.lon) * O.kx, z: (O.lat - la) * O.kz, r, paved }));
-assert.equal(circles.filter(c => !c.paved).length, 2);
-assert.equal(circles.filter(c => c.paved).length, 1);
+// villages with lanes of their own; the yard of the one thatched house in Incheon (15 m) has none
+const villages = circles.filter(c => c.r > 100);
+assert.equal(villages.filter(c => !c.paved).length, 2);
+assert.equal(villages.filter(c => c.paved).length, 1);
 globalThis.fetch = async url => {
   const m = String(url).match(/(korea-overview\.bin|korea-atlas\.json|korea\/.*)$/), f = m && path.join(PUB, m[1].startsWith('korea/') ? m[1] : 'data/' + m[1]);
   if (!f || !fs.existsSync(f)) return { ok: false, status: 404 };
@@ -26,7 +28,7 @@ globalThis.fetch = async url => {
 const kr = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p, seoulOv: null, seoulTilesByNum: new Map() });
 await kr.readyP;
 const inside = (c, x, z) => Math.hypot(x - c.x, z - c.z) < c.r;
-for (const c of circles) {
+for (const c of villages) {
   let earth = 0, paved = 0, through = 0;
   for (let tx = Math.floor((c.x - c.r) / CHUNK_SIZE); tx <= Math.floor((c.x + c.r) / CHUNK_SIZE); tx++) for (let tz = Math.floor((c.z - c.r) / CHUNK_SIZE); tz <= Math.floor((c.z + c.r) / CHUNK_SIZE); tz++) {
     for (const r of decodeChunk((await kr.buildChunk(tx, tz)).raw).roads) {
