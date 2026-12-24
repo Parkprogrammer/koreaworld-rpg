@@ -14,7 +14,7 @@
 // Copy-First: 차단 판정(isBlocked)은 src/props/streetlights.js 구조를 따른다.
 // 청크별 캐시,3×3 무효화,충돌체 색인,프레임당 1청크,InstancedMesh 관리는 공용 src/street-props.js, 여기엔 배치,지오메트리,전선만
 import * as THREE from './three-ns.js';
-import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, heroExclusionIndex, TIME_MACHINE_RECONSTRUCTIONS } from './districts.js';
+import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, heroExclusionIndex, TIME_MACHINE_RECONSTRUCTIONS, arcadeIndex } from './districts.js';
 import { HAN_RIVER_SPINE } from './hanriver.js';
 import { dressRoad } from './props/streetlights.js';
 import { modelModule } from './model-module.js';
@@ -137,6 +137,7 @@ export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새
     for (let i = 1, P = HS.p; i < P.length; i++) if (segD(x, z, P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]) < Mmax(P[i - 1][2], P[i][2])) return heightAt(x, z) < 13;
     return false;
   };
+  const underRoof = arcadeIndex(toX, toZ);
   const inLm = heroExclusionIndex(SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ)));
   const campuses = (manifest.zones || []).map(z => z.poly).filter(p => p?.length >= 6);
   const gates = TIME_MACHINE_RECONSTRUCTIONS.map(g => ({ x: toX(g.lon), z: toZ(g.lat) }));
@@ -155,7 +156,7 @@ export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새
     *compute({ own, roads, bAt, ter }) {
       // 충돌체(0.4m 여유로 안,가장자리, streamer collider.push와 같은 반경),지형,랜드마크,캠퍼스,궁궐 정문
       // Utility lines stop outside the central square and river promenade.
-      const isBlocked = (x, z) => !ter(x, z) || park(x, z) || han(x, z) ||
+      const isBlocked = (x, z) => !ter(x, z) || park(x, z) || han(x, z) || underRoof(x, z) ||
         (Mabs(x + 108084) < 294 && Mabs(z + 161209) < 166) ||
         inLm(x, z, 0.4) ||
         campuses.some(p => pip(x, z, p)) ||
