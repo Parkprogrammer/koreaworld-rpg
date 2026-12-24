@@ -23,7 +23,9 @@ export function fits(n, p, sit = '') {
 /** 이야기가 이어지는 동안 그 사람을 다시 찾지 않아도 되게 적어 두는 것: 이름, 친구, 집, 쉬는 곳, 일터 */
 export function snap(n, friend) {
   const a = n.anchors || {}, q = x => x && Number.isFinite(+x.lat) && Number.isFinite(+x.lon) ? [+(+x.lat).toFixed(5), +(+x.lon).toFixed(5), x.label || ''] : null;
-  return { n: n.displayName, f: friend || '', h: q(a.home), l: q(a.leisure), w: q(a.work) };
+  const h = q(a.home); let l = q(a.leisure);
+  if (h && l && Math.hypot((h[0] - l[0]) * 111, (h[1] - l[1]) * 88) > 3) l = [h[0], h[1], '집 앞 골목']; // 바람 쐬러 3 km 넘게 가지는 않는다
+  return { n: n.displayName, f: friend || '', h, l, w: q(a.work) };
 }
 const done = s => s.std || [];
 /** 새 이야기 하나 (예고부터). people: [{ n, p, sit }] 앞사람부터. 하루에 하나, 모두 MAX개, 한 사람에 하나 */
@@ -57,13 +59,13 @@ export function roll(s, day, J) {
   }
   return out;
 }
-/** 화면에 쓸 글감 (번역 전 틀) */
-export function view(x, J) {
+/** 화면에 쓸 글감 (번역 전 틀). me: 지금 그 사람으로 살고 있다 */
+export function view(x, J, me = false) {
   const K = J.k[x?.k]; if (!K) return null;
   if (x.i < 0) return { i: K.i, title: K.t, wait: 1, t: K.h0, hook: K.h0 };
   if (x.end) return { i: K.i, title: K.t, end: x.end, t: K.end[x.end - 1], e: K.e[x.end - 1], p: K.p[x.end - 1], gift: J.gift[x.end - 1] };
   const c = K.s[x.i], b = x.i ? K.s[x.i - 1] : null;
-  return { i: K.i, title: K.t, at: x.i + 1, of: K.s.length, c, t: c.t, a: c.a, r: c.r, hook: c.h, was: b ? (x.g[x.i - 1] ? b.y : b.n) : '', done: !!x.ok };
+  return { i: K.i, title: K.t, at: x.i + 1, of: K.s.length, c, t: c.t, a: me && c.am || c.a, r: c.r, hook: c.h, was: b ? (x.g[x.i - 1] ? b.y : b.n) : '', done: !!x.ok };
 }
 /** 오늘 일을 해냈다. 이미 했거나 할 일이 없으면 false */
 export function hit(x, day) { if (!x || x.end || x.i < 0 || x.ok) return false; x.ok = day; return true; }

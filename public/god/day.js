@@ -15,15 +15,17 @@ export const T = {
   head: '오늘 할 일', streak: '{0}일 연속', all: '다 하면 +{x} XP, {w}원', allOk: '오늘 할 일 끝! +{x} XP, {w}원 받았어요',
   help: '힘든 사람 3명 돕기', helpR: '+{x} XP, {w}원', dest: '오늘의 목적지', destR: '직접 가면 {a}원, 순간이동은 {b}원', destB: '연속 보너스 +{c}원 포함', destN: '내일도 가면 +{c}원. 하루는 빠져도 이어져요', destOk: '다녀왔어요',
   week: '이번 주 지역 도전', weekR: '하나에 +50 XP, 500원', quest: '퀘스트, 도감', questR: '동네 임무와 모은 기록 보기',
-  hide: '목표 숨기기', show: '홈에 표시', talk: '가까운 사람에게 안내할게요. 다가가 말을 걸어 보세요', none: '가까이에 맞는 가게가 없어요. 큰길 쪽으로 조금 걸어 보세요', stay: '여기서 잠깐 쉬어요. {0}초', walk: '근처를 조금 걸으면 돼요',
+  hide: '목표 숨기기', show: '홈에 표시', talk: '가까운 사람에게 안내할게요. 다가가 말을 걸어 보세요', none: '가까이에 맞는 가게가 없어요. 큰길 쪽으로 조금 걸어 보세요', near: '바로 옆 {p}에서 할 수 있어요. 문 앞으로 가 보세요', stay: '여기서 잠깐 쉬어요. {0}초', walk: '근처를 조금 걸으면 돼요',
+  who: '가까이 사는 이웃이에요. 도와주면 사흘 동안 이야기가 이어져요.',
   tease: '내일 이어져요. {0}', gift: '고맙다며 {w}원을 보냈어요. +{x} XP',
 };
 let J = null, WJ = null, PY = null, H = null, V = null, on = 0, day0 = '', news = [], pend = 0, seen = 0, Q = [], busy = 0, wlT = 0, tpRef = null, plan0 = '';
 const who = u => G()?.npc?.who?.(u);
 const sitOf = n => { try { return PY?.state(n)?.t?.sit || ''; } catch { return ''; } };
+const mine = u => G()?.npc?.life?.n?.uuid === u;
 const names = p => ({ n: p.n, f: p.f || '친구', l: p.l?.[2] || '동네 공원' });
 const xz = q => { const O = G()?.manifest?.origin; return q && O ? { x: (q[1] - O.lon) * O.kx, z: -(q[0] - O.lat) * O.kz } : null; };
-const quiet = () => !D.hidden && !D.querySelector('#koop-bd, #koop-me.on, #god-dn, #god-wake, #ui-coach.open, #god-vg, #ui-menu.open, #ph.on, body.map-open, body.photo-mode, body.ui-modal, body.ci-inside');
+const quiet = () => !D.hidden && !D.querySelector('#koop-bd, #koop-me.on, #god-dn, #god-wake, #ui-coach.open, #god-vg, #ui-menu.open, #ph.on, body.map-open, body.photo-mode, body.ui-modal');
 
 export async function boot() {
   if (on) return; on = 1;
@@ -80,7 +82,7 @@ const pay = (xp, w = 0) => G().ensureQuests?.().then(q => q.addXp?.(xp, w), () =
 
 /** 메뉴의 2초 점검이 부른다 */
 function tick() {
-  const g = G(), P = g?.st?.pos; if (!P || D.hidden) return;
+  const g = G(), P = g?.st?.pos; if (!P || D.hidden || D.getElementById('koop-me')) return; // 누구로 살지 고르는 동안은 기다린다
   if (day0 !== kday()) { if (g.npc?.life?.n || pend || Object.keys(s0().st || {}).length || Object.keys(s0().b || {}).length) sync(); }
   else if (!pend && !s0().stc && g.npc?.life?.n && tried !== g.npc.life.n.uuid) { tried = g.npc.life.n.uuid; sync(); } // 첫 접속: 누구에게든 깃든 뒤에 고른다
   const s = s0(), me = !g.traffic?.riding && g.st.mode === 'walk';
@@ -95,7 +97,7 @@ function tick() {
     if (x.lp) x.t = (x.t || 0) + (c.k === 'stay' ? 2 : Math.min(12, Math.hypot(P.x - x.lp[0], P.z - x.lp[1])));
     else g.toast?.(c.k === 'stay' ? L(T.stay).replace('{0}', c.s) : L(T.walk));
     x.lp = [P.x, P.z];
-    if (x.t >= (c.k === 'stay' ? c.s : x.far ? 4 : 40)) did(u);
+    if ((x.t || 0) >= (c.k === 'stay' ? c.s : x.far ? d < 22 ? 0 : 4 : 40)) did(u);
   }
   if (tpRef !== g.st.tpFrom) { tpRef = g.st.tpFrom; land = [P.x, P.z]; }
   allDone(); tease();
@@ -111,10 +113,11 @@ const onAct = e => {
   for (const [u, x] of Object.entries(s0().st || {})) { const c = x.i >= 0 && !x.end && !x.ok && J.k[x.k].s[x.i]; if (c?.k === 'act' && c.fx.includes(f)) { did(u); break; } }
 };
 function did(u) {
+  css();
   const x = s0().st[u]; if (!S.hit(x, kday())) return;
   delete x.lp; pay(J.xp, J.won); god().sv();
   const v = S.view(x, J), w = names(x.p), more = allDone(true);
-  Q.push(() => V.sideCard(`<div class="k" translate="no">${v.i} ${esc(fill(T.step, { ...w, k: v.title, i: v.at, m: v.of }))} ✓</div><p class="t" translate="no">${esc(fill(v.r, w))}</p><div class="w">+${J.xp} XP, ${esc(won(J.won))}</div><p class="bk" translate="no">${esc(fill(v.hook, w))}</p>${more ? `<div class="w">🎉 ${esc(more)}</div>` : ''}`));
+  Q.push(() => V.sideCard(`<div class="k" translate="no">${v.i} ${esc(fill(T.step, { ...w, k: v.title, i: v.at, m: v.of }))} ✓</div><p class="t" translate="no">${esc(fill(v.r, w))}</p><div class="dw">+${J.xp} XP, ${esc(won(J.won))}</div><p class="dh" translate="no">${esc(fill(v.hook, w))}</p>${more ? `<div class="dw">🎉 ${esc(more)}</div>` : ''}`));
 }
 // 첫 예고: 오늘 누군가를 도왔다면 알림 한 번 (하루 한 번)
 function tease() {
@@ -140,10 +143,10 @@ function items() {
 function allDone(quietly) {
   const s = s0(), dy = kday(); if (s.al === dy || day0 !== dy) return '';
   const it = items(); if (it.length < 2 || !it.every(Boolean)) return '';
-  s.al = dy; god().sv(); pay(...J.all);
+  css(); s.al = dy; god().sv(); pay(...J.all);
   const msg = fill(T.allOk, { x: J.all[0], w: J.all[1].toLocaleString() }); if (quietly) return msg;
   const h = hook(G().npc?.life?.n?.uuid);
-  Q.push(() => V.sideCard(`<div class="k">🎉 ${esc(L(T.head))} ${it.length}/${it.length}</div><p class="t" translate="no">${esc(msg)}</p>${h ? `<p class="bk" translate="no">${esc(h)}</p>` : ''}`));
+  Q.push(() => V.sideCard(`<div class="k">🎉 ${esc(L(T.head))} ${it.length}/${it.length}</div><p class="t" translate="no">${esc(msg)}</p>${h ? `<p class="dh" translate="no">${esc(h)}</p>` : ''}`));
   return msg;
 }
 
@@ -160,7 +163,7 @@ function html(d, set) {
   if (day0 !== kday()) sync();
   const dy = kday(), rows = [], it = items(), n = it.filter(Boolean).length;
   for (const [u, x] of Object.entries(s0().st || {})) {
-    const v = S.view(x, J), w = names(x.p); if (!v) continue;
+    const v = S.view(x, J, mine(u)), w = names(x.p); if (!v) continue;
     if (v.wait) rows.push(`<p class="dt-next" translate="no">${v.i} <b>${esc(fill(T.wait, { ...w, k: v.title }))}</b> ${esc(fill(v.t, w))}</p>`);
     else if (v.end) rows.push(`<p class="dt-next" translate="no">${v.i} <b>${esc(fill(T.end, { ...w, k: v.title }))}</b> ${esc(fill(v.t, w))}</p>`);
     else rows.push(row(`data-day="${esc(u)}"${v.done ? ' disabled' : ''}`, v.i, v.done ? fill(v.r, w) : fill(v.a, w), v.done ? esc(fill(v.hook, w)) : `${esc(fill(T.step, { ...w, k: v.title, i: v.at, m: v.of }))}<br>${esc(fill(v.t, w))}<br><u>+${J.xp} XP, ${esc(won(J.won))}</u>`, '›', v.done));
@@ -188,7 +191,9 @@ function css() {
 #ui-menu #ui-today .dt-row em{font-style:normal;font-weight:800;font-size:14px;color:#ffdc8e;min-width:18px;text-align:right}#ui-menu #ui-today .dt-row.ok em{color:#86efac}#ui-menu #ui-today .dt-row.ok{background:#4ade8012}
 #ui-menu #ui-today .dt-next{margin:0;padding:6px 10px;font-size:12px;line-height:1.5;color:#cbd5e1;word-break:keep-all}#ui-menu #ui-today .dt-next b{font-size:12px;color:#a8deff}
 #ui-menu #ui-today .dt-all{margin:0;font-size:12.5px;font-weight:700;color:#ffdc8e}#ui-menu #ui-today .dt-all.ok{color:#86efac}
-#god-vg.dayc .c{grid-template-columns:1fr 1fr auto}#god-vg.dayc .c kbd{display:none}#god-vg.dayc .c button{padding:7px 9px}#god-vg.dayc .c button+button{border-top:0;border-left:1px solid #ffffff1c}`;
+#god-vg .dw{margin-top:5px;font-size:12.5px;line-height:1.4;font-weight:650;color:#ffdc8e}#god-vg .dh{margin:5px 0 0;font-size:12.5px;line-height:1.45;color:#cbd5e1;word-break:keep-all}
+body.mb-touch #god-vg :is(.dw,.dh){font-size:11px;margin-top:4px}
+#god-vg.dayc .c{grid-template-columns:1.6fr 1fr auto}#god-vg.dayc .c kbd{display:none}#god-vg.dayc .c button{padding:7px 9px}#god-vg.dayc .c button:first-child:not(:nth-last-child(2)){background:#a8deff;color:#0b1622}#god-vg.dayc .c button+button{border-top:0;border-left:1px solid #ffffff1c}`;
   D.head.appendChild(e);
 }
 function onRow(e) {
@@ -203,7 +208,7 @@ function onRow(e) {
 async function go(u) {
   const g = G(), x = s0().st?.[u], c = x && x.i >= 0 && !x.end && J.k[x.k].s[x.i], P = g.st.pos; if (!c) return;
   const ph = await g.phone?.().catch(() => null), nav = (name, x, z) => Math.hypot(x - P.x, z - P.z) > 3000 && g.ui?.preview ? g.ui.preview({ x, z, label: name }, () => {}) : ph?.setNav({ name, x, z, route: true });
-  if (c.k === 'meet' || c.k === 'stay') { const q = xz(x.p[c.to]); return q && nav(fill(c.a, names(x.p)), q.x, q.z); }
+  if (c.k === 'meet' || c.k === 'stay') { const q = xz(x.p[c.to]); return q && nav(x.p[c.to][2] || x.p.n, q.x, q.z); }
   if (c.k === 'earn') { if (ph && !ph.open) ph.toggle(); return ph?.go('job'); }
   if (c.fx.includes('flash')) return g.ui?.photo?.(1);
   if (c.fx.includes('talk')) {
@@ -211,16 +216,16 @@ async function go(u) {
     if (!a) return g.toast?.(L(T.none)); g.toast?.(L(T.talk));
     return ph?.setNav({ live: 1, quiet: 1, name: a.npc.displayName, get x() { return a.x; }, get z() { return a.z; }, present: () => g.npc.active.includes(a), near: () => g.npc.canMeet?.(a) ?? true });
   }
-  const q = await shop(c.fx); if (q) return nav(q.name, q.x, q.z);
+  const q = await shop(c.fx.slice(0, 1), 700) || await shop(c.fx); if (q) return Math.hypot(q.x - P.x, q.z - P.z) < 40 ? g.toast?.(fill(T.near, { p: q.name })) : nav(q.name, q.x, q.z);
   // 가까이에 간판이 없으면 그 사람이 다니는 동네(쉬는 곳)로
   g.toast?.(L(T.none)); const l = xz(x.p.l || x.p.h); if (l && Math.hypot(l.x - P.x, l.z - P.z) > 150) nav(x.p.l?.[2] || x.p.n, l.x, l.z);
 }
 let CI = null;
 // 가까운 맞는 가게: 실제 간판(signInfo) 이름을 가게 종류로 나누고 그 종류 메뉴에 맞는 활동이 있는지 본다 (god/wish.js pickT와 같은 규칙)
-async function shop(fx) {
+async function shop(fx, far = 1500) {
   const g = G(), P = g.st.pos;
   CI ||= await fetch(U('data/city-interact.json')).then(r => r.json()).then(j => ({ m: j.menu, re: j.shop.map(([k, r]) => [k, r && new RegExp(r, 'i')]) })).catch(() => null); if (!CI) return null;
-  const ok = new Set(Object.entries(CI.m).filter(([, m]) => Array.isArray(m) && m.some(r => fx.includes(r[2]))).map(([k]) => k)); let best = null, bd = 1500;
+  const ok = new Set(Object.entries(CI.m).filter(([, m]) => Array.isArray(m) && m.some(r => fx.includes(r[2]))).map(([k]) => k)); let best = null, bd = far;
   for (const grp of g.streamer.root?.children || []) for (const o of grp.children) for (const sg of o.userData.signInfo || []) {
     const d = Math.hypot(sg[0] - P.x, sg[1] - P.z); if (d >= bd || sg[2] - (g.heightAt?.(sg[0], sg[1]) ?? P.y) > 7) continue;
     const m = CI.re.find(([, re]) => !re || re.test(sg[3])), k = m && (m[1] || sg[4] === 0 ? m[0] : ''); // 간판 분류 0 = 음식점
@@ -238,27 +243,30 @@ async function welcome() {
   const lastU = localStorage['seoulworld-rpg.body.v1'] ? (() => { try { return JSON.parse(localStorage['seoulworld-rpg.body.v1']).cur; } catch {} })() : '';
   const n = npc.life?.n || (lastU && lastU !== 'me' && await npc.resolveCitizen?.(lastU).catch(() => null)) || who(Object.keys(s.t || {}).at(-1));
   const st = Object.entries(s.st || {}), act = st.find(([u, x]) => x.end && news.some(c => c.u === u)) || st.find(([, x]) => x.i >= 0 && !x.end && !x.ok);
-  let gift = null;
+  let gift = null, thx = '';
   if (pend === 2 && act) {
-    const [u, x] = act, v = S.view(x, J), w = names(x.p);
+    const [u, x] = act, v = S.view(x, J, mine(u)), w = names(x.p);
     h.push(`<div class="k" translate="no">${v.i} ${esc(fill(v.end ? T.end : T.step, { ...w, k: v.title, i: v.at, m: v.of }))}</div>`);
-    if (v.end) { h.push(esc1('t', fill(v.t, w))); h.push(`<div class="w">${esc(v.gift[1] ? fill(T.gift, { w: v.gift[1].toLocaleString(), x: v.gift[0] }) : `+${v.gift[0]} XP`)}</div>`); }
-    else { h.push(esc1('t', [v.was && fill(v.was, w), fill(v.t, w)].filter(Boolean).join(' '))); ch.push({ t: fill(v.a, w), go: () => go(u) }); }
+    if (v.end) { h.push(esc1('t', fill(v.t, w))); h.push(`<div class="dw">${esc(v.gift[1] ? fill(T.gift, { w: v.gift[1].toLocaleString(), x: v.gift[0] }) : `+${v.gift[0]} XP`)}</div>`); }
+    else { h.push(esc1('t', [v.was && fill(v.was, w), fill(v.t, w)].filter(Boolean).join(' '))); if (!x.i && !mine(u) && !s.b?.[u]) h.push(esc1('dh', L(T.who))); ch.push({ t: fill(v.a, w), go: () => go(u) }); }
   } else if (n) {
     const f = friend(n), v = { n: n.displayName, f, l: n.anchors?.leisure?.label || '' };
     const q = pend === 2 ? A.night(n, { sit: sitOf(n), f }) : A.since(n, (new Date(Date.now() + 9 * 36e5).getUTCHours() + new Date().getUTCMinutes() / 60));
     h.push(`<div class="k" translate="no">${esc(fill(pend === 2 ? A.T.night : A.T.since, v))}</div>`, esc1('t', fill(A.T[q.k], { ...v, ...q.v }) + (q.bed ? ' ' + L(A.BED[q.bed]) : '')));
-    if (act) { const [u, x] = act, v = S.view(x, J), w = names(x.p); h.push(esc1('bk', `${v.i} ${fill(v.t, w)}`)); ch.push({ t: fill(v.a, w), go: () => go(u) }); }
+    if (act) { const [u, x] = act, v = S.view(x, J, mine(u)), w = names(x.p); h.push(esc1('dh', `${v.i} ${fill(v.t, w)}`)); ch.push({ t: fill(v.a, w), go: () => go(u) }); }
   } else {
     h.push(`<div class="k">${esc(L(A.T.me))}</div>`); const at = window.__god?.at; if (at) h.push(esc1('t', fill(A.T.place, { p: at })));
   }
   const us = V.backList(s, dy).filter(u => !act || u !== act[0]);
-  const e = A.helped(us, { day: dy, need: H.NEED, rp: s.rp, sit: u => { const c = who(u); return c ? sitOf(c) : ''; } }), en = e && who(e.u);
+  const tk = u => u + s.b[u][1]; // 도운 날마다 한 번
+  const e = A.helped(us, { day: dy, need: H.NEED, rp: s.rp, told: u => (s.tk || []).includes(tk(u)), sit: u => { const c = who(u); return c ? sitOf(c) : ''; } }), en = e && who(e.u);
   if (e && en && pend === 2) {
-    if (e.k === 'thanks') { gift = e.g[1]; h.push(esc1('r', '💌 ' + fill(e.g[0], { n: en.displayName }))); }
+    if (e.k === 'thanks') { gift = e.g[1]; thx = tk(e.u); h.push(esc1('r', '💌 ' + fill(e.g[0], { n: en.displayName }))); }
     else if (e.k === 'bad') { h.push(esc1('r', fill(A.T.bad, { n: en.displayName, y: PY.why?.(en)?.[0] || '마음이 버거움' }))); if (!ch.length) ch.push({ t: L('💙 {0} 씨 다시 찾아가기').replace('{0}', L(en.displayName)), go: () => V.seekAgain(g, npc, en) }); }
     else h.push(esc1('r', fill(A.T[e.k], e.k === 'rp' ? { n: e.n, v: en.displayName } : { n: en.displayName })));
   }
+  // 도운 사람 소식이 없으면 이야기의 그 사람이 어젯밤 어땠는지
+  if (pend === 2 && act && n?.uuid === act[0] && !h.some(x => x.includes('class="r"'))) { const q = A.night(n, { sit: sitOf(n), f: friend(n) }); h.push(esc1('dh', '🌙 ' + fill(A.T[q.k], { ...names(act[1].p), ...q.v }) + ' ' + L(A.BED[q.bed]))); }
   if (!ch.length && !h[1]) { const d = g.ui?.daily?.(); if (d) h.push(esc1('t', `${L(T.dest)}: ${window.__i18n?.place?.(d.label) ?? d.label}, ${d.distance}`)); }
   ch.push({ t: L(T.see), go: () => g.ui?.open?.('quick') });
   const el = await V.sideCard(h.join(''), ch, i => Promise.resolve(ch[i]?.go()).catch(e => console.warn('[day]', e)), T.close); el?.classList.add('dayc');
@@ -266,6 +274,6 @@ async function welcome() {
   await new Promise(r => setTimeout(r, 1500));
   const hid = D.querySelector('#koop-bd, #koop-me.on, #god-dn, #ui-coach.open, body.map-open, body.photo-mode');
   if (el && !hid && (!el.isConnected || el.getClientRects().length || G().ui?.isOpen)) {
-    pend = 0; s.wb = dy; if (gift) { const w = gift; G().ensureQuests?.().then(q => q.addWon?.(w), () => {}); } stamp(1);
+    pend = 0; s.wb = dy; if (thx) s.tk = [...(s.tk || []), thx].slice(-20); if (gift) { const w = gift; G().ensureQuests?.().then(q => q.addWon?.(w), () => {}); } stamp(1);
   } else { el?.remove(); told = 0; }
 }

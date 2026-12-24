@@ -38,11 +38,11 @@ export function since(n, h) {
   const r = (n.plan || []).filter(r => r[0] <= h && r[2] !== 'commute_transit').at(-1), a = r?.[2] || '', l = n.anchors?.leisure?.label || '';
   return { k: a === 'work_focus' ? 'nWork' : /^(lunch|dinner|breakfast)_local$/.test(a) ? 'nEat' : a === 'cafe_break' ? 'nCafe' : WALK.test(a) && l ? 'nWalk' : a === 'social_chat' ? 'nChat' : a === 'errand_shop' ? 'nShop' : 'nHome', v: { l } };
 }
-/** 도운 사람 소식 하나. us: 어제까지 도운 uuid(최근 순), sit(u), rp: 마음이 번진 기록. 고마움은 사흘에 두 번쯤 */
-export function helped(us, { day, sit, need, rp = {} }) {
+/** 도운 사람 소식 하나. us: 어제까지 도운 uuid(최근 순), sit(u), rp: 마음이 번진 기록, told(u): 이미 고맙다고 한 사람. 고마움은 도운 일 하나에 한 번만 */
+export function helped(us, { day, sit, need, rp = {}, told = () => false }) {
   if (!us.length) return null;
-  const h = hs(us[0] + day), last = us.slice(0, 3);
-  if (h % 3 < 2) return { k: 'thanks', u: us[0], g: THANKS[(h >>> 3) % THANKS.length] };
+  const last = us.slice(0, 3), t = last.find(u => !told(u)), h = hs((t || us[0]) + day);
+  if (t && h % 3 < 2) return { k: 'thanks', u: t, g: THANKS[(h >>> 3) % THANKS.length] };
   const bad = last.find(u => need.has(sit(u))); if (bad) return { k: 'bad', u: bad };
   const r = Object.entries(rp).filter(([u, v]) => us.includes(v?.[1]) && v[0] < day && v[6]).at(-1);
   return r ? { k: 'rp', u: r[1][1], n: r[1][6] } : { k: 'well', u: us[0] };

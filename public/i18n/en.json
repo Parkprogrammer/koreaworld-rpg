@@ -4165,6 +4165,8 @@
   "동그란 러그": "Round rug",
   "동네": "Neighborhood",
   "동네 = 반경 약 1km. 주민 수는 인구 시뮬레이션의 구 추세를 따라 함께 변해요. 초록은 생활이 나아지는 쪽, 주황은 부담이 커지는 쪽입니다.": "Neighborhood = about a 1km radius. Resident counts follow the district trend from the population simulation. Green means life gets better, orange means more burden.",
+  "집 앞 골목": "the lane by home",
+  "가까이 사는 이웃이에요. 도와주면 사흘 동안 이야기가 이어져요.": "They live nearby. Help out and their story goes on for three days.",
   "동네 공원": "Neighborhood park",
   "동네 날씨 연출: 소나기 {0}": "Local weather effect: shower {0}",
   "동네 놀이터 뛰놀기, 간식 사 먹기, 강아지 구경": "Running around the neighborhood playground, buying snacks, watching dogs",
@@ -7840,6 +7842,7 @@
   "🌙 지하철 운행이 끝났어요. 첫차는 {a}, 막차는 보통 {b} 전후예요.": "🌙 The subway has stopped for the night. First train {a}; last trains usually around {b}.",
   "🌙 폭염특보 밤에 주민센터와 도서관 {7}곳 개방": "🌙 Open {7} community centers and libraries on heat warning nights",
   "🌟 인생 목표": "🌟 Life goal",
+  "+{x} XP, {w}원": "+{x} XP, {w} won",
   "🌟 인생 목표 {n} {k}단계 달성! {w}원, 행복 +{h}": "🌟 Life goal {n} stage {k} done! {w} won, happiness +{h}",
   "🌟 커뮤니티 기여 명소, 4대 참여 트랙": "🌟 Community spots, 4 contribution tracks",
   "🌟 커뮤니티가 함께 채워가는 전국 명소": "🌟 Spots across Korea, filled in by the community",
@@ -17956,5 +17959,9 @@
   "혈압이 조금 내려갔대요. 의사 선생님이 칭찬했대요.": "Blood pressure is a little lower. The doctor was pleased.",
   "혼자 있는 밤이 길었대요.": "The night felt long, alone.",
   "힘든 사람 3명 돕기": "Help 3 people having a hard time",
-  "🎉 오늘의 목적지 {0} 도착! {1}원{2}": "🎉 Reached today's destination {0}! {1} won{2}"
+  "🎉 오늘의 목적지 {0} 도착! {1}원{2}": "🎉 Reached today's destination {0}! {1} won{2}",
+  "가게 근처에 가 보기": "Drop by the shop",
+  "집 근처를 걸으며 생각 정리하기": "Walk near home and clear your head",
+  "집 근처로 가서 짐 옮기기": "Head home and move the boxes",
+  "바로 옆 {p}에서 할 수 있어요. 문 앞으로 가 보세요": "{p} is right here. Walk up to the door"
 }

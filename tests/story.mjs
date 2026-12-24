@@ -17,7 +17,7 @@ for (const [k, K] of Object.entries(J.k)) {
   assert.equal(K.s.length, 3, k); for (const f of ['end', 'e', 'p']) assert.equal(K[f].length, 3, k + f);
   texts.push(K.t, K.h0, ...K.end, ...K.e, ...K.p);
   K.s.forEach((c, i) => {
-    texts.push(c.t, c.a, c.r, c.h); if (i < 2) texts.push(c.y, c.n);
+    texts.push(c.t, c.a, c.r, c.h); if (c.am) texts.push(c.am); if (i < 2) texts.push(c.y, c.n);
     if (c.k === 'act') for (const f of c.fx) assert.ok(sold.has(f), `${k} ${f}`); else if (c.k === 'earn') assert.ok(c.v > 0); else assert.ok(['h', 'l', 'w'].includes(c.to));
   });
 }
@@ -75,5 +75,6 @@ assert.equal(A.night(n, { sit: 'st_work', now: at }).k, 'walk'); assert.equal(A.
 assert.equal(A.night(n, { now: Date.parse('2026-11-25T10:00:00+09:00') }).k, 'pay'); assert.equal(A.since(n, 12).k, 'nWork'); assert.equal(A.since(n, 23).k, 'nHome');
 const o = { day: day(3), sit: () => 'lonely', need: new Set(['lonely']) }; assert.equal(A.helped([], o), null);
 const kinds = new Set(); for (let i = 0; i < 60; i++) { const h = A.helped(['p' + i], o); assert.deepEqual(h, A.helped(['p' + i], o)); kinds.add(h.k); } assert.ok(kinds.has('thanks') && kinds.has('bad'));
+for (let i = 0; i < 20; i++) assert.notEqual(A.helped(['p' + i], { ...o, told: () => true }).k, 'thanks'); // 같은 도움에 두 번 고맙다고(돈을) 보내지 않는다
 assert.equal(fill('{f}랑 {n}를', { f: '김하늘', n: '이두리' }), '김하늘이랑 이두리를');
 console.log('[PASS] stories, news while away, streaks, en keys');
