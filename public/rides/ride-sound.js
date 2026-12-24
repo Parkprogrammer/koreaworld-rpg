@@ -46,8 +46,8 @@ export const take = (e, n) => (e.name === 'fall' ? 'fall_' + (1 + mod(n, 2)) : e
  */
 export function createRideSound(host) {
   const bufs = {}, beds = {}, past = {}, stats = { shots: 0, beds: 0 }; let asked = false, ctx = null, bus = null, wait = 0, wind = null, lost = 0;
-  // unpacked for 22,050 samples a second: the recordings hold little above 9 kHz, and it halves the memory
-  let half = null; const unpack = a => { try { half ||= new (globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext)(1, 1, 22050); } catch {} return (half || ctx).decodeAudioData(a); };
+  // unpacked for 20,000 samples a second: the recordings hold little above 9 kHz, and it halves the memory
+  let half = null; const unpack = a => { try { half ||= new (globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext)(1, 1, 20000); } catch {} return (half || ctx).decodeAudioData(a); };
   const load = (name, path) => fetch(host.url(path)).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(path + ' ' + r.status)))).then(unpack).then(b => { bufs[name] = b; }).catch(e => { if (!lost++) console.warn('[ride sound]', e); });
   const set = (p, v, tau = .12) => { if (abs((p.last ?? 1e9) - v) > .004 + abs(v) * .02) { p.last = v; p.setTargetAtTime(v, ctx.currentTime, tau); } };
   const pan = () => ctx.createStereoPanner?.() || ctx.createGain();
