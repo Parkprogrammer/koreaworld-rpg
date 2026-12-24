@@ -5,6 +5,7 @@
  *   Satellite land cover read shaded or light paving as lawn, so the plaza of the Peace Gate and the one of Yeouido Park were meadows with trees.
  *   Lawn, wood, field and plain urban ground inside a square -> 6 paved square (the few asphalt ones too: worn asphalt is as light as stone from above).
  *   Only places at least two points (20 m) wide: a narrower strip would come out as a row of dots. Water, bare soil, school yards, campuses and car parks stay.
+ *   TRACED (lib/squares-mask.mjs) adds squares that the map data leaves out.
  *   A point under a tree whose stone surround is part of a plaza model keeps its wood, or the surround would stand empty (tests/station-artium-plaza.mjs).
  *   Idempotent.
  * Usage: node scripts/paint-squares-seoul.mjs [--check], afterwards node scripts/build-playgrounds.mjs

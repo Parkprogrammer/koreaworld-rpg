@@ -23,7 +23,7 @@ const clk = h => { const m = round(h * 60) % 1440; return `${Math.floor(m / 60)}
 
 // 지나가는 사람은 지금 말이 닿는 거리에서만 고른다. 신호 대기, 기존 대화, 다른 층은 제외한다.
 export function canTalk(a, p, partner, coll) {
-  const close = !!a?.npc && !a.ab && !a.xg && !a._crossWalk && !a.kdT && !a.hl && !a.st && !(a.grT > 0 || a.specT > 0)
+  const close = !!a?.npc && !a.ab && !a.xg && !a._crossWalk && !a.kdT && !a.hl && (!a.st || a.st.scene) && !(a.grT > 0 || a.specT > 0)
     && (partner ? a.w === partner : !(a.talkT > 0))
     && hypot(a.x - p.x, a.z - p.z) <= 2.6 && Math.abs((a.y ?? p.y) - p.y) < 1.5;
   if (!close || !coll?.push) return close;
