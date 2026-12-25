@@ -388,11 +388,12 @@ export function createFarShadow({ THREE, scene, sun, renderer, version }) {
   // Phones start without the sun's shadow, so far-shadow.js and its kept shadow of still things (still-shadow.js) never came, and a
   // phone set to High drew every house, tower and box into the shadow map in every frame (Gangnam: about 240,000 triangles). The kept
   // shadow comes now, the first time the sun casts. It adds no light, so no shader changes; the wide far shadow stays a computer's.
+  // Both maps hold 16 bit depth here: 24 MB in all at 2048 instead of the 32 MB of three's own map (four colour bytes, 24 bit depth).
   const keep = () => {
     if (still) still.update(version?.());
     else if (!asked && sun.castShadow && renderer.isWebGLRenderer) {
       asked = true;
-      import('./still-shadow.js').then(m => { still = m.createStillShadow({ THREE, scene, sun, far: null, renderer }); }).catch(e => console.warn('Kept shadow', e));
+      import('./still-shadow.js').then(m => { still = m.createStillShadow({ THREE, scene, sun, far: null, renderer, bits: 16 }); }).catch(e => console.warn('Kept shadow', e));
     }
   };
   if (!glow && !renderer.isWebGLRenderer) return null;
