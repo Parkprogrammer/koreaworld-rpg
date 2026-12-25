@@ -20,9 +20,9 @@ import { decodeChunk } from '../src/chunk-decode.js';
 import { ALLEYS, LANES, laneDistance } from '../public/props-ext/market-lanes.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), CHUNKS = path.join(ROOT, 'public/chunks'), OUT = path.join(ROOT, 'data/real-shops.json');
-const { chunks, origin, roofParts = {} } = JSON.parse(fs.readFileSync(path.join(CHUNKS, 'manifest.json'), 'utf8')), KINDS = { 1: [0, 4], 2: [0, 4], 3: [0, 1, 4], 4: [0, 4], 6: [0, 1] }, cache = new Map();
+const { chunks, origin, roofParts = {} } = JSON.parse(fs.readFileSync(path.join(CHUNKS, 'manifest.json'), 'utf8')), KINDS = { 1: [0, 2, 4], 2: [0, 4], 3: [0, 1, 4], 4: [0, 4], 6: [0, 1] }, cache = new Map();
 const shops = key => {
-  if (!cache.has(key)) cache.set(key, chunks[key]?.sFile ? JSON.parse(fs.readFileSync(path.join(CHUNKS, chunks[key].sFile), 'utf8')).filter(s => [0, 1, 4].includes(s[3])) : []);
+  if (!cache.has(key)) cache.set(key, chunks[key]?.sFile ? JSON.parse(fs.readFileSync(path.join(CHUNKS, chunks[key].sFile), 'utf8')).filter(s => [0, 1, 2, 4].includes(s[3])) : []);
   return cache.get(key);
 };
 const tiles = new Map(), decode = key => {
@@ -62,7 +62,7 @@ function grid() {
 }
 
 // Private academies are registered as schools (4): a small footprint tells them from real ones. Flats (1) are often a registered address only,
-// so just the mixed towers with several places to eat or services open.
+// so just the mixed towers with several places to eat, services or clinics (2) open. A clinic is never a mere address.
 const enough = { 1: ({ n }) => n > 3, 4: ({ box }) => (box[2] - box[0]) * (box[3] - box[1]) < 900,
   // Shops (3) open onto roads anyway. The list adds those that only a footpath reaches.
   3: ({ pts, roads }) => !walls(pts).some(([x, z]) => roads.at(x, z).some(r => toLine(x, z, r.pts) < r.w / 2 + 12)) };

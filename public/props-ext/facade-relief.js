@@ -309,7 +309,8 @@ float rIn=place.z<0.?1.:0.;
 vec3 rCol=rGlass?iTint.rgb:rK<1.5?iBody.rgb*mix(.74,.5,rIn):rK<2.5?iBody.rgb*mix(.98,.76,rIn):rK<3.5?iBody.rgb*mix(.94,.66,rIn)
 :rK<6.5?vec3(.96,.99,1.02)*min(iBody.w,.5):iRise.y<=iRise.x?iBody.rgb:iBody.r-iBody.b>.125*(iBody.r+iBody.g+iBody.b)?vec3(.27,.245,.215):iBody.rgb*.72+.1;
 vPane=vec4(rS*length(iAt.zw),rT*(iRise.y-iRise.x),length(iAt.zw),iRise.y-iRise.x);
-if(rK>.5&&rK<3.5)vPane=vec4(-rAx.y,0.,rAx.x,-1.); // a reveal: which way its wall faces, for BOUNCE
+// a reveal: which way its wall faces, for BOUNCE, and in y the number and colour of the wall, which pick its bricks
+if(rK>.5&&rK<3.5)vPane=vec4(-rAx.y,floor(max(0.,floor(iUv.y/512.)-1.)*.5)*128.+floor(iBody.r*83.),rAx.x,-1.);
 vJoin=vec4(iBars.xyz,iBody.w<1.||rK>.5&&rK<3.5||rK>6.5?0.:rGlass?iBody.w:-iBody.w);`;
 // The joinery, back to front. p and the profiles are in metres. Layers further back shift with the view.
 const JOINERY = `
@@ -380,7 +381,7 @@ wQb=wQt=stMix=0.;stRough=.5;wallSlope=vec2(0.);sillProfile=vec3(0.);
 // 11 percent of the sun on the wall is an estimate. Whether a neighbour shades the wall is not asked.
 const BOUNCE = `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
-if(vPane.w<-.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*max(0.,dot((viewMatrix*vec4(vPane.xyz,0.)).xyz,directionalLights[0].direction))*.11*diffuseColor.rgb;
+if(vPane.w<-.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*max(0.,dot((viewMatrix*vec4(vPane.x,0.,vPane.z,0.)).xyz,directionalLights[0].direction))*.11*diffuseColor.rgb;
 #endif`;
 const SHAPE = '\n#define position rPos\n#define normal rNor\n', LOOK = '#define uv rUv\n#define color rCol\n#define surfaceDetail rDet\n';
 const main = (src, code) => src.replace(/void main\(\)\s*\{/, m => HEAD + '\n' + m + code);
@@ -423,7 +424,7 @@ export function createFacadeRelief({ THREE }, scene) {
       s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', BOUNCE);
     };
     const key = wall.customProgramCacheKey();
-    mat.customProgramCacheKey = () => key + '-relief4';
+    mat.customProgramCacheKey = () => key + '-relief5';
     let depth = null;
     if (T3?.MeshDepthMaterial) {
       depth = new T3.MeshDepthMaterial({ depthPacking: 3201 });
