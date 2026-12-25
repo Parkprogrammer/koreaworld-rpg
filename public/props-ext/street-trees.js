@@ -32,6 +32,9 @@ export const parkClose = radius => Math.min(CLOSE, Math.max(10, 10 + radius - RI
 // The groves of Gyeongbokgung (scripts/palaces/read-palace-green.py) are such a park: metres to the palace walls, 0 within. x0, z0, x1, z1 of the walls
 const GROVES = [[-352, -1858, 128, -1042]];
 export const groveNear = (x, z) => Math.min(...GROVES.map(([a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - z, 0, z - d))));
+// On a phone the branches there show within 14 m and every twig within 7 m, else its groves go past the budget. Both grow to those of a park over the
+// first 8 m outside the walls.
+export const groveLeast = (phone, grove) => phone && grove < 8 ? [14 + grove, 7 + grove * .375] : [RIVER, CLOSE];
 const STEP = 3; // metres the viewer moves before the trees are sorted again
 const base = new URL('../', import.meta.url).href;
 
@@ -331,8 +334,9 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
   function sort(camera) {
     const { x, z } = camera.position, rows = [], reach = lowSpec() ? FAR_LOW : FAR, phone = !!G()?.mobile?.enabled;
     // Riverside parks: branches in full only within RIVER metres. The radius shrinks step by step on the way there.
-    let radius = Math.min(reach, Math.max(RIVER, Math.min(scene.userData.riverTree?.(x, z) ?? Infinity, groveNear(x, z))));
-    const park = parkClose(radius);
+    const grove = groveNear(x, z), [least, twig] = groveLeast(phone, grove);
+    let radius = Math.min(reach, Math.max(least, Math.min(scene.userData.riverTree?.(x, z) ?? Infinity, grove)));
+    const park = Math.min(twig, parkClose(radius));
     for (const species of SPECIES) {
       if (!kit[species]?.meshes) continue;
       const im = pools[species + 'C'], a = im?.instanceMatrix.array, list = [];
