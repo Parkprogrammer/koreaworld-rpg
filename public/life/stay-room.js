@@ -18,7 +18,7 @@
 //   S.lx, S.lz    where the player is in the room.   S.near(x, z, r)
 //   S.offer({ title, line, button, run } | null)   the card at the bottom with its button (E). Show it every frame or once
 //   S.tick = dt => {}   called every frame before the people move
-//   S.close({ x, z, yaw })   out of the room, standing there in the street. Without a place: where they came in
+//   S.close({ x, z, yaw, cam })   out of the room, standing there in the street. Without a place: where they came in
 import { createCrew } from '../traffic-ext/emergency-crew.js';
 import { card, lock } from './carried.js';
 import { loadRoom } from '../ui/room-transition.js';
@@ -112,7 +112,7 @@ async function enter(g, st, { room, start, lights = [], at = null, hemi = 2.6, s
     R.render = old.render; if (stage) { stage.guest = null; stage.room(g.scene); }
     D?.body?.classList.remove('ci-inside', 'stay-inside'); if (st.seat === seat) st.seat = null; if (st.stay === S) st.stay = null;
     Object.assign(st, { camDist: old.dist, camPitch: old.pitch });
-    if (out) { P.set(out.x, g.surfaceAt?.(out.x, out.z, out.y ?? g.heightAt(out.x, out.z) + .5) ?? g.heightAt(out.x, out.z), out.z); g.streamer?.collider?.push?.(P, .35, P.y + .5); if (out.yaw != null) { st.yaw = out.yaw; st.camYaw = out.yaw + PI; } }
+    if (out) { P.set(out.x, g.surfaceAt?.(out.x, out.z, out.y ?? g.heightAt(out.x, out.z) + .5) ?? g.heightAt(out.x, out.z), out.z); g.streamer?.collider?.push?.(P, .35, P.y + .5); if (out.yaw != null) { st.yaw = out.yaw; st.camYaw = out.cam ?? out.yaw + PI; } }
     st.vy = 0; const p = person(); if (p && st.mode === 'walk') { p.position.copy(P); p.rotation.set(0, st.yaw, 0); }
     room.group.removeFromParent(); room.dispose?.(); D?.getElementById('mini')?.setAttribute('aria-label', globalThis.__i18n?.tr?.('전국 지도') ?? '전국 지도');
   }

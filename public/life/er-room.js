@@ -7,6 +7,7 @@
 // 치료 시간과 회복은 놀이를 위해 몇십 초로 줄였다(실제 응급실에는 보통 몇 시간 머문다).
 import { buildEr, BEDS, BED_Y, DOOR, DESK, TRIAGE, HUB, SEATS } from './er-build.js';
 import { openStay } from './stay-room.js';
+import { doorway } from './building-door.js';
 import { citizenAvatar } from '../npc/citizen-avatar.js';
 import { logSpend } from '../lib/spend-log.js';
 
@@ -49,7 +50,8 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     ward.push({ id: String(e.key), npc, name: e.who === 'citizen' ? e.name : '', base: base.name, at: Date.now() }); if (ward.length > 12) ward.shift();
   }
 
-  // 병원 앞 길가: 지도에 찍힌 자리는 건물 한가운데일 때가 많다
+  // 병원 문 앞. 건물을 못 찾으면 길가: 지도에 찍힌 자리는 건물 한가운데일 때가 많다
+  const gate = base => { const d = doorway(base); return d ? [d.x, d.z] : kerb(...front(base)); };
   function front(base) {
     const g = G(), r = g.streamer?.nearestRoad?.(base.x, base.z, 120); if (!r) return [base.x, base.z];
     const dx = base.x - r.x, dz = base.z - r.z, d = hypot(dx, dz) || 1, k = min(d, 5); return [r.x + dx / d * k, r.z + dz / d * k];
@@ -89,6 +91,8 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     const s = await openStay({ kind: 'er', name: base.name, room: R, hemi: 3.1, sun: .9, start: sick ? { x: lie.x, z: lie.z, yaw: lie.yaw } : { x: DOOR[0], z: DOOR[1] - .3, yaw: PI }, lights: [], onGone: () => done(), ready: setup });
     if (!s) R.dispose();
     return !!s;
+    // 나가면 병원 건물의 문 앞이다: 구급차가 내려 준 길가가 아니라
+    function exit() { const d = doorway(base, true); s.close(d && hypot(d.x - g.st.pos.x, d.z - g.st.pos.z) < 400 ? d : undefined); }
     async function setup(s) {
     S = s;
 
@@ -120,7 +124,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
         debt(owe); J.paid = true;
         toast?.(owe > 0 ? `🏥 지갑이 모자라 나라가 먼저 냈어요(응급의료비 대지급). 남은 ${won(owe)}은 다음에 갚아요` : by === 'heli' ? `🏥 병원비 ${won(n)}을 냈어요. 응급헬기는 무료예요` : `🏥 병원비 ${won(n)}을 냈어요. 구급차는 무료예요`);
       } finally { J.busy = false; }
-      if (out && J.paid) s.close();
+      if (out && J.paid) exit();
     }
     const staff = (m, on) => { m.act('prep', on ? { arg: { height: .74 } } : undefined); };
 
@@ -152,7 +156,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     };
     function free() {
       const hp = CA()?.hp('player') ?? 100, total = J.due + debt();
-      if (s.near(DOOR[0], DOOR[1], 1.5)) return J.paid ? s.offer({ title: base.name, button: '밖으로 나가기', run: () => s.close() }) : s.offer({ title: '아직 병원비를 내지 않았어요', line: `본인 부담 ${won(total)}`, button: '내고 나가기', run: () => pay(true) });
+      if (s.near(DOOR[0], DOOR[1], 1.5)) return J.paid ? s.offer({ title: base.name, button: '밖으로 나가기', run: exit }) : s.offer({ title: '아직 병원비를 내지 않았어요', line: `본인 부담 ${won(total)}`, button: '내고 나가기', run: () => pay(true) });
       if (s.near(...PAY, 1.2)) {
         if (!J.paid) return s.offer({ title: '접수 수납', line: `본인 부담 ${won(total)}`, button: '병원비 내기', run: () => pay(false) });
         if (hp < 95) return s.offer({ title: '접수 수납', line: `다친 곳을 치료받을 수 있어요. 본인 부담 ${won(feeOf(base.grade))}`, button: '진료받기', run: again });
@@ -174,7 +178,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
   // ---- 걸어서 들어가기: 응급의료기관 앞 ----
   function near(x, z, out) {
     if (!free()) return; const now = performance.now();
-    if (now > spotT) { spotT = now + 4000; const L = dispatch?.bases?.('hospital') || []; spots = L.filter(b => hypot(b.x - x, b.z - z) < 400).map(b => { const [px, pz] = kerb(...front(b)); return { b, x: px, z: pz }; }); }
+    if (now > spotT) { spotT = now + 4000; const L = dispatch?.bases?.('hospital') || []; spots = L.filter(b => hypot(b.x - x, b.z - z) < 200).map(b => { const [px, pz] = gate(b); return { b, x: px, z: pz }; }); }
     for (const q of spots) { const d = hypot(q.x - x, q.z - z); if (d < 9) out.push({ kind: 'er', x: q.x, z: q.z, d, r: 9, low: 1, icon: '🏥', name: q.b.name, label: '응급실 들어가기', run: () => { const p = G().st.pos; void arrive({ base: q.b, at: [p.x, p.z], by: 'walk' }); } }); }
   }
   return { arrive, admit, near, ward, get stay() { return S; }, frame() { if (S) { if (!S.over) S.check(); else S = null; } if (!asked) { const I = G()?.interact; if (I?.register) { asked = true; I.register({ near }); } } } };

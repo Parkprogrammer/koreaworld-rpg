@@ -1,6 +1,6 @@
 // 체포된 플레이어를 경찰서로 (번들 밖 모듈, dispatch.js가 부른다)
 // 1) 붙잡은 경찰관이 수갑을 채우고 권리를 알린다. 2) 팔을 잡고 순찰차로 데려가 뒷자리에 태우고 곁에 앉는다. 다른 한 사람이 운전한다.
-// 3) 가장 가까운 실제 경찰서(서울 data/seoul-bases.json, 다른 지역 data/bases)까지 길로 달린다. 4) 유치장(life/custody-room.js)에서 기다렸다가 소지품을 받고 벌금을 내고 나온다.
+// 3) 가장 가까운 실제 경찰서(서울 data/seoul-bases.json, 다른 지역 data/bases)까지 길로 달린다. 4) 유치장(life/custody-room.js)에서 기다렸다가 감시대에서 벌금을 내고 소지품을 받은 뒤 경찰서 문으로 걸어 나온다. 건너뛰어도 경찰서 안이다.
 // 기다리는 시간은 HOLD초(★마다)이고 어디서든 건너뛸 수 있다. 실제 체포, 조사, 유치는 몇 시간에서 48시간이다: 게임적 단순화.
 // FAR 안에 경찰서 자료가 없으면(경찰서 없는 섬도) arrest()가 false를 돌려주고, 부르는 쪽(carjack.js)이 예전처럼 그 자리에서 벌금만 받는다.
 // 차를 못 구하거나 길이 막히면 화면을 덮고 바로 경찰서로 간다. 날아가거나 순간이동하면 끝난다. 어떤 끝이든 벌금은 한 번만 낸다.
@@ -14,6 +14,7 @@ import { createCrew, createWalker, pathSteps } from './emergency-crew.js';
 import { openPatrol, SIT } from './patrol-cabin.js';
 import { carry, card, lock } from '../life/carried.js';
 import { officerWear, releaseCitizen } from '../npc/citizen-double.js';
+import { doorway } from '../life/building-door.js';
 
 const { sin, cos, atan2, hypot, min, max, abs, ceil, PI } = Math;
 export const HOLD = [15, 20, 30, 45, 60, 90];            // 유치장에서 기다리는 초, ★마다 (놀이가 끊기지 않게 줄인 값)
@@ -184,8 +185,9 @@ export function createService(c) {
   function* jump(j) { yield* cell(j); }
 
   // ---- 유치장 ----
-  // 풀려나 서는 자리: 서울 길이 없으면 지방 길, 길 그래프가 아직 없으면 지도의 가장 가까운 길
+  // 걸어 나와 서는 자리: 경찰서 건물의 문 앞. 건물을 못 찾으면 길가: 서울 길이 없으면 지방 길, 길 그래프가 아직 없으면 지도의 가장 가까운 길
   function outside(base) {
+    const at = doorway(base, true); if (at) return at;
     const near = []; c.eachNear(base.x, base.z, e => { if (!e.dead && !e.cf) near.push(e); }, 1);
     const own = near.filter(e => !e.kr); if (near.length) return doorstep(base, own.length ? own : near, c.sample);
     const q = g()?.streamer?.nearestRoad?.(base.x, base.z, 260); if (!q) return doorstep(base, near, c.sample);
@@ -205,22 +207,30 @@ export function createService(c) {
     })().catch(e => console.warn('[custody]', e)).finally(() => { done = true; });
     while (!done) yield;
     if (!S) { over(j, 'lost'); return; }
-    j.S = S; const go = j.SPOT, sec = HOLD[min(HOLD.length - 1, j.lv)]; let left = sec, out = false; j.skip = false;
+    j.S = S; const go = j.SPOT, sec = HOLD[min(HOLD.length - 1, j.lv)]; let left = sec, skip = false, out = false; j.skip = false;
     const free = () => { if (!out) { out = true; leave(j); } };
-    while (left > 0 && !S.over && !out) { left -= j.dt; S.offer({ title: '유치장에서 기다리는 중', line: `${max(1, ceil(left))}초 뒤에 풀려납니다`, button: '건너뛰기', run: free }); yield; }
-    if (out || S.over) return;
+    while (left > 0 && !S.over && !skip) { left -= j.dt; S.offer({ title: '유치장에서 기다리는 중', line: `${max(1, ceil(left))}초 뒤에 풀려납니다`, button: '건너뛰기', run: () => { skip = true; } }); yield; }
+    if (S.over) return;
     // 문을 열어 준다
-    const G2 = j.guard, w = k => S.at(go[k][0], go[k][1]); S.offer({ title: '이제 나갈 수 있습니다', line: '경찰관이 문을 엽니다', button: '바로 나가기', run: free });
+    const G2 = j.guard, w = k => S.at(go[k][0], go[k][1]); S.offer({ title: '이제 나갈 수 있습니다', line: '경찰관이 문을 엽니다' });
     yield* walk(j, G2, w('opener'), { speed: 1.4, near: .15, face: go.opener[2] }, 12); G2.act('open_door', { side: 'R' }); yield* wait(j, .5); for (let t = 0; t < 1; t += j.dt) { S.room.swing(t); yield; } S.room.swing(1); G2.act(null);
     j.also.push((function* () { yield* walk(j, G2, w('escort'), { speed: 1.3, near: .2, face: go.escort[2] }, 12); })());
-    while (!S.over && !out) {
-      const desk = S.near(go.desk[0], go.desk[1], 1.5) || S.near(go.exit[0], go.exit[1], 1.3); j.desk.face(w('desk')); if (desk) j.desk.face([st.pos.x, st.pos.z]);
-      S.offer({ title: desk ? '소지품을 돌려받으세요' : '감시대에서 소지품을 받으세요', line: `벌금 ${j.o.fine.toLocaleString()}원`, button: desk ? '벌금 내고 나가기' : '바로 나가기', run: free }); yield;
+    while (!S.over && !out) { // 감시대에서 내고, 문으로 걸어 나간다
+      const desk = S.near(go.desk[0], go.desk[1], 1.5), exit = S.near(go.exit[0], go.exit[1], 1.3), fine = `벌금 ${j.o.fine.toLocaleString()}원`; j.desk.face(desk ? [st.pos.x, st.pos.z] : w('desk'));
+      if (exit) S.offer({ title: j.base.name, line: j.paid ? '' : fine, button: j.paid ? '밖으로 나가기' : '벌금 내고 나가기', run: () => { pay(j); free(); } });
+      else if (j.paid) S.offer({ title: '이제 나갈 수 있습니다', line: '나가는 문으로 걸어가세요' });
+      else S.offer({ title: desk ? '소지품을 돌려받으세요' : '감시대에서 소지품을 받으세요', line: fine, button: desk ? '벌금 내기' : '', run: desk ? () => pay(j) : null });
+      yield;
     }
   }
+  /** 벌금은 어떤 끝이든 한 번만 */
+  function pay(j) { if (j.paid) return; j.paid = true; try { j.o.settle?.(); } catch (e) { console.warn('[custody]', e); } }
   function leave(j) {
-    const { S } = j; if (!S || S.over) return; const front = j.front = outside(j.base);
-    import('../ui/room-transition.js').then(({ loadRoom }) => loadRoom('custody', j.base.name, async () => { if (!S.over) S.close(front); over(j, 'done'); await g()?.streamer?.ensureInitial?.(front.x, front.z); }));
+    const { S } = j; if (!S || S.over) return;
+    import('../ui/room-transition.js').then(({ loadRoom }) => loadRoom('custody', j.base.name, async () => {
+      for (let t = 0; t < 25 && !S.over && !doorway(j.base, true); t++) await new Promise(ok => setTimeout(ok, 100)); // 건물이 아직 오는 중일 수 있다
+      const front = j.front = outside(j.base); if (!S.over) S.close(front); over(j, 'done'); await g()?.streamer?.ensureInitial?.(front.x, front.z);
+    }));
   }
 
   // ---- 끝 ----
@@ -233,7 +243,7 @@ export function createService(c) {
     if (j.end) return; j.end = why; if (job === j) job = null;
     if (j.S && !j.S.over) j.S.close(j.front); if (j.ride && !j.ride.over) j.ride.end('lost');
     if (j.seat) card.hide(); letGo(j); lock('custody', false); clear(j);
-    try { j.o.settle?.(); } catch (e) { console.warn('[custody]', e); }
+    pay(j);
   }
 
   const api = {
