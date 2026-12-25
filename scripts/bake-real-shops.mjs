@@ -182,7 +182,8 @@ for (const [key, c] of Object.entries(chunks)) {
     // The model of the covered alley holds its roof and stalls, not the houses beside it.
     if (!listed && k !== 3 || (alley.length ? roofParts[key]?.[i] && !lobbies.has(key, i) : modelled(key, i, boxes[i]))) return;
     const wall = listed || k === 3 ? yardWall(b, listed, lanes, built) : -1;
-    const corner = k === 3 && holds.get(i) > 5 ? cornerWalls(b, lanes, built) : [];
+    // Buildings with a model have their signs measured on their own walls already.
+    const corner = k === 3 && holds.get(i) > 5 && !roofParts[key]?.[i] ? cornerWalls(b, lanes, built) : [];
     if (!listed && wall < 0 && !corner.length) return;
     row.push(i - last); last = i;
     if (listed) found[k] = (found[k] || 0) + 1;
