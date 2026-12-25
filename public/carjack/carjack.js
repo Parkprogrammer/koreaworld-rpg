@@ -1791,7 +1791,7 @@ export function createCarjack(g) {
   const mhud = D.createElement('div');
   mhud.style.cssText = css + 'display:none;left:12px;top:118px;padding:7px 11px;border-radius:10px;background:rgba(20,22,28,.8);border:1px solid rgba(255,80,80,.6);pointer-events:none';
   D.body.appendChild(mhud);
-  const emLine = t => { const on = t && workLine(em.kind === 'amb' ? '🚑 119 구급' : '🚒 119 화재', t); mhud.style.display = t && !on ? 'block' : 'none'; mhud.textContent = t; };
+  const emLine = t => { if (em) em.line = t; const on = t && workLine(em.kind === 'amb' ? '🚑 119 구급' : '🚒 119 화재', t); mhud.style.display = t && !on ? 'block' : 'none'; mhud.textContent = t; };
   let em = null, emT = 4, emBlink = 0, emParts = null, emModel = null;
   function emLights(dt, on) {
     const F = fl(), m = F?.root?.children?.find?.(o => o.userData?.fleetId || o.name === F.currentId);
@@ -1960,7 +1960,7 @@ export function createCarjack(g) {
       prints?.street(copR);
       if (globalThis.__koopStreetDents) globalThis.__koopStreetDents.parts = prints, globalThis.__koopStreetDents.step(lastDt); // 거리 차의 문(traffic-ext/street-dents.js)
       guardNaN(); stepSkin(); stepFp(lastDt); stepRider(); st.bikePose?.(g.getPerson());
-      stepTaxi(lastDt); stepEm(lastDt); stepWanted();
+      stepTaxi(lastDt); stepEm(lastDt); st.em119 = em; /* 119 근무의 안내(public/jobs/rescue.js) */ stepWanted();
       street?.update(lastDt); if (st.seat) rollReck(); /* 앉거나 누워 있으면 solid()가 돌지 않는다 */ brakeAfterHit(); stepStunt(lastDt); if ((scanT2 -= dt) <= 0) { scanT2 = 0.5; syncMb(); }
       if (shake > 0) { shake = max(0, shake - dt); const k = shake * 0.25; camera.position.x += (random() - 0.5) * k; camera.position.y += (random() - 0.5) * k; }
       // 걷는 동안 실제로 밀어내는 건 onWalk(walking.js 끝)에서, 여기서는 자세 유지만
