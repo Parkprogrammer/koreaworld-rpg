@@ -882,7 +882,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     } else if (isNear && c == 6 && !rCode && (w >= 4 || pts.some(p => ht(...p, 1) % 6 == 0))) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 3); // 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이. 좁은 길은 도시 바닥(cover 0, 6)에 닿을 때만, 풀밭 안의 길은 그대로
     else { // 길가 보행로는 보도블록 (road-structs besideRoad): 차도를 건너는 곳만 나눠 그대로 둔다
       const e = c > 6 ? pts.some(p => ht(...p, 1)) && w / 50 : isNear || c < 3 ? rCode : 0; // 산책로: det 0 안에 폭(w*.02)을 실어 셰이더가 가장자리를 잔디에 녹임
-      for (const s of isNear && c > 6 && SM?.fw?.(P, ry, r.u) || [P]) ribbon(s, w, ry, ...s.p || [rCol, e]);
+      const bike = c > 6 && w > 2.95 && w < 3.15; // 하천 옆 자전거길 (scripts/add-river-paths.mjs): 차선은 셰이더가 .25 를 더한 값을 보고 그린다
+      if (bike) ribbon(P, w, ry, rCol, .25 + w / 50);
+      else for (const s of isNear && c > 6 && SM?.fw?.(P, ry, r.u) || [P]) ribbon(s, w, ry, ...s.p || [rCol, e]);
     }
   }
   // 교량의 실 렌더 높이가 정해진 뒤 방호벽을 만든다. 다른 층은 그대로 두고
