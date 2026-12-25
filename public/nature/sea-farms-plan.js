@@ -14,7 +14,8 @@ export const CAGES = 4; // fish cages, 11 m each
 export const HUT = 5;
 export const TRAP = 6; // set net
 export const MARK = 7; // yellow marker with a light
-export const KINDS = 8;
+export const WEIR = 8; // bamboo weir of the strait of Jijok: two wings of poles and a round trap
+export const KINDS = 9;
 
 /** Colour of the floats of long lines */
 export const FLOATS = { oyster: 0, mussel: 1, squirt: 2, kelp: 3, scallop: 4 };
@@ -82,6 +83,10 @@ export function layBlock(i, j, kind, angle) {
   } else if (kind === 'cages') {
     for (const [a, b] of [[-40, -30], [40, -30], [-40, 30], [40, 30]]) if (draw(a + b) > .25) out.push(put(CAGES, a, b, 66, 33));
     out.push(put(HUT, 0, -30, 7, 5, { h: 2.9 }));
+  } else if (kind === 'weir') {
+    // ten metre poles in the current between the islands, the mouth open to it (한국의 죽방렴: some 300 oak poles in a V, a round trap of bamboo at the point)
+    out.push(put(WEIR, 0, 40 * draw(1) - 20, 96, 58, { h: 4.2 }));
+    return out;
   } else if (kind === 'setnet') {
     // the leader runs out from the shore to the chamber, so the trap lies across the coast
     out.push({ ...put(TRAP, 0, 0, 250, 62), yaw: angle - PI / 2 });
