@@ -3156,6 +3156,8 @@
   "📱 휴대폰 메모리가 모자라 먼 곳의 건물을 줄였습니다 (메뉴, 설정에서 화질을 고르면 되돌아갑니다)": "📱 This phone ran short of memory, so fewer far buildings are kept (pick a quality in Menu, Settings to undo)",
   "⚙️ 화면이 끊겨 화질을 한 단계 낮췄습니다 (메뉴, 설정)": "⚙️ Frames were dropping, so quality was lowered one step (Menu, Settings)",
   "⚙️ 화질: {0}": "⚙️ Quality: {0}",
+  "지금 화면: {0}, 해상도 {1}%": "Drawn now: {0}, resolution {1}%",
+  "끊기지 않게 잠시 해상도를 낮췄습니다": "Resolution is lowered for now to keep it smooth",
   "⚠️ 함께하기 모듈을 받지 못했어요": "⚠️ Couldn't load the Together module",
   "⚠️ 함께하기 서버에 연결할 수 없어요": "⚠️ Can't connect to the Together server",
   "⚠️ 함께하기 서버에 연결하지 못했어요. 혼자 계속하며 다시 시도해요": "⚠️ Couldn't reach the Together server. Playing solo and retrying",

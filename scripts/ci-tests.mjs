@@ -537,6 +537,7 @@ const owners = [
   [/^public\/metro\/metro-signs\.js$/, ['metro-sign-rest']],
   [/^public\/ui\/read-target\.js$/, ['read-target', 'stripped-three-calls']],          // stills read a frame later on WebGL2
   [/^(?:public\/lib\/geometry-rest\.js|src\/spent\.js|scripts\/vite-three-lean\.mjs)$/, ['geometry-rest', 'webgpu-memory']],
+  [/^public\/mobile\/mobile\.js$/, ['phone-quality']],
   [/^(?:public\/app-ext\/first-files\.js|src\/(?:glb-lite|steady-fetch|props\/rooftop-props)\.js)$/, ['first-files']],
   [/^(?:src\/fleet\/(?:packed-shape|models)\.js|public\/traffic-ext\/sign-wheel\.js|public\/models\/traffic-pack\.fmb)$/, ['packed-shapes', 'car-draw']],
   [/^public\/lib\/(?:ground-scans|picture-strips)\.js$/, ['ground-scans']],
