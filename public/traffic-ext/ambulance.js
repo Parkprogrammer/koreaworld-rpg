@@ -35,7 +35,7 @@ export function medicWear(look, id, { shirt = '#1b2537', cloth = '#161d2b', vest
 }
 
 /** 닥터헬기의 의사와 간호사: 빨간 비행복(추정) */
-const flightWear = (look, id) => medicWear(look, id, { shirt: '#a3231d', cloth: '#8f1f1a', vest: '#b3271f' });
+const flightWear = (look, id) => medicWear(look, id, { shirt: '#a3231d', cloth: '#8f1f1a' });
 /** 응급헬기 조종사: 짙은 비행복(추정) */
 const pilotWear = (look, id) => medicWear(look, id, { shirt: '#26352f', cloth: '#212e29', vest: '#2c3d36' });
 const PATIENCE = [100, 130]; // 구급차가 모두 나가 있을 때 이만큼(초) 기다리고 헬기를, 그다음 걸어오는 구조대를 부른다

@@ -10,6 +10,7 @@ import { getStage, air } from './stage.js';
 import { passer, under } from '../visit/hanbok-core.js';
 
 const IN = 1.4, OUT = .9, NEAR = 25; // seconds somebody takes to show or to be gone when that happens in view, further away than NEAR metres (estimated)
+const FAR_ENOUGH = 40; // metres from the camera at which somebody in the picture may give up their place
 const KEEP = 30; // seconds a person out of the list keeps their shape, in case they come back
 
 // What somebody at work in a shop wears over a shirt: the colour of the shop, an apron where food is made or served.
@@ -30,9 +31,10 @@ const work = av => ({ ...av, trim: null, outer: null, top: av.body === 'f' ? 'f-
 export function createNearAvatars({ scene, THREE, ground, foot }) {
   const cast = new Map(), grip = new THREE.Vector3(), axis = new THREE.Vector3(), tipped = new THREE.Quaternion(); let stage = null, levels = null, off = false, clock = 0, shown = 0;
   let riders = null; // on the scooters of the traffic
-  const ready = getStage().then(s => { stage = s; levels = s.levels; import('../traffic-ext/scooter-people.js').then(m => { if (!off) riders = m.createScooterPeople({ THREE: s.THREE, scene }); }); }).catch(e => console.warn('[people]', e));
+  const ready = getStage().then(s => { stage = s; levels = s.levels; if (!off) s.makeRoom = makeRoom; import('../traffic-ext/scooter-people.js').then(m => { if (!off) riders = m.createScooterPeople({ THREE: s.THREE, scene }); }); }).catch(e => console.warn('[people]', e));
 
   function enter(id, a) {
+    if (!levels.seats.length && !forget()) return null; // full: nothing to work out
     const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), age = +a.npc.age || undefined, hanbok = !a.duty && !a.inside && passer(id, raw.body, age ?? 30, a.x, a.z, globalThis.__game?.clockH?.()); // visitors round the palaces in rented hanbok
     const look = lookFrom(a.duty ? work(raw) : hanbok ? under(raw) : raw, { id, age, ...(hanbok ? { gear: { outfit: hanbok } } : dressFor(a)) });
     if (a.inside === 'home') look.shoes = piece('slides', SLIPPERS[seedOf(id) % SLIPPERS.length]); // no street shoes in a Korean home
@@ -54,6 +56,11 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
   }
   // The person furthest in the past makes room.
   function forget() { let old = null; for (const e of cast.values()) if (!e.listed && (!old || e.at < old.at)) old = e; if (old) leave(old.id, old); return !!old; }
+  // For the people of the story (stage.double): one that nobody lists, then the furthest one out of the picture, then the furthest one far away.
+  function makeRoom() {
+    if (forget()) return true; let far = null, worst = 0; for (const e of cast.values()) { const b = e.body, d = b.distance + (b.seen && b.visible ? 0 : 1000); if (d > FAR_ENOUGH && d > worst) { far = e; worst = d; } }
+    if (far) leave(far.id, far); return !!far;
+  }
   function leave(id, e) { rest(e); e.hands?.dispose(); levels.remove(id); cast.delete(id); }
   function fade(e) { const k = soft * e.k; if (e.soft !== k) { e.soft = k; levels.fade(e.body, k); } }
   function gone(e) { if (e.a) { e.a._av = 0; e.a._held = NOBODY; e.a = null; } }
@@ -99,6 +106,6 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
     for (const [id, e] of cast) if (!e.listed) { const b = e.body; if (b.visible && b.ready && b.seen && b.distance > NEAR && (e.k -= dt / OUT) > .02) { gone(e); fade(e); } else rest(e); if (clock - e.at > KEEP) leave(id, e); }
   }
   function hideAll() { for (const e of cast.values()) rest(e); shown = 0; stage?.dogs.begin(); stage?.dogs.end(); stage?.room(stage.guest || scene); }
-  function dispose() { off = true; riders?.dispose(); if (levels) for (const [id, e] of cast) leave(id, e); }
+  function dispose() { off = true; if (stage?.makeRoom === makeRoom) stage.makeRoom = null; riders?.dispose(); if (levels) for (const [id, e] of cast) leave(id, e); }
   return { step, set soft(k) { soft = k; }, finish: () => { if (stage && !off) { riders?.step(); stage.finish(); } }, hideAll, dispose, ready, ownShade: true, get levels() { return levels; }, get busy() { return !levels || levels.pending > 0; }, get count() { return shown; }, get built() { return cast.size; } };
 }
