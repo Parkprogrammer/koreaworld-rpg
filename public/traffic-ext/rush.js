@@ -11,7 +11,6 @@
 //       ag.leader: the vehicle it follows (a patrol car leading an ambulance). It never passes that one
 //   ahead(ag, sp) -> the speed at which it touches nothing on the way it is about to take. Sets ag._who and ag._wr as aheadLimit does
 //   top(ag, e) -> the speed on an empty road
-//   aside(ag, by, n) -> how far (1 = .9 m) and to which side (- left, + right) a car in a queue leans to when `by` comes up behind it
 //   back(ag, e, dt) -> metres to roll back when it stands too close behind something to steer round it
 //   give(ag, dt): an ordinary car nose to nose with a hurrying one on a narrow road rolls back out of its way
 //   mind(ag, sp, sirs): an ordinary car does not turn or cross into a hurrying one that is in its way
@@ -171,7 +170,7 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
   function mind(ag, sp, sirs) {
     const m = ag.motion, v = m[1];
     for (const w of sirs) {
-      const q = w.motion, dx = q[4] - m[4], dz = q[6] - m[6]; if (!w.ru || w === ag || dx * dx + dz * dz > 900 || abs(q[5] - m[5]) > LEVEL || dx * m[7] + dz * m[8] < -ag.len / 2) continue;
+      const q = w.motion, dx = q[4] - m[4], dz = q[6] - m[6]; if (!w.ru && !w.pursuit || w === ag || dx * dx + dz * dz > 900 || abs(q[5] - m[5]) > LEVEL || dx * m[7] + dz * m[8] < -ag.len / 2) continue;
       if (w._wr === ag && w.rhT > 1 && q[1] < .3 && dx * m[7] + dz * m[8] < 0 && q[7] * m[7] + q[8] * m[8] > .7) continue; // 뒤에 선 급한 차가 나를 기다린다: 앞선 내가 먼저 빠진다
       const near = clear(m[4], m[6], m[7], m[8], ag.len, ag.wid, q[4], q[6], q[7], q[8], w.len, w.wid), pace = max(3, v);
       for (const p of way(ag, ag.edge, 6 + ag.len / 2 + v * v / 6)) {
@@ -188,18 +187,12 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
     for (const w of sirs) {
       const d = lt - ag.lo; if (!(abs(d) > .01)) return lt;
       const q = w.motion, dx = q[4] - m[4], dz = q[6] - m[6], a = dx * m[7] + dz * m[8], s = dz * m[7] - dx * m[8];
-      if (!w.ru || w === ag || s * d <= 0 || abs(a) > (ag.len + w.len) / 2 + 1 + max(0, a < 0 ? q[1] - m[1] : m[1] - q[1]) * .8 || abs(q[5] - m[5]) > LEVEL || q[7] * m[7] + q[8] * m[8] < .8) continue;
+      if (!w.ru && !w.pursuit || w === ag || s * d <= 0 || abs(a) > (ag.len + w.len) / 2 + 1 + max(0, a < 0 ? q[1] - m[1] : m[1] - q[1]) * .8 || abs(q[5] - m[5]) > LEVEL || q[7] * m[7] + q[8] * m[8] < .8) continue;
       lt = ag.lo + sign(d) * min(abs(d), max(0, abs(s) - (ag.wid + w.wid) / 2 - .25));
     }
     return lt;
   }
   const strictNear = ag => ag.em && ag.em.left < 30 && !(ag.rh && abs(ag.rh.lo - ag.lo) > .8); // 곧 설 자리로 바로 들어가는 중
-  const aside = (ag, by, n) => {
-    const m = ag.motion, q = by.motion, k = by.rhT > .8 || by.rhX > 0 ? 1.5 : 1, on = q[7] * m[7] + q[8] * m[8] < 0; if (on) return k; // 마주 오면 오른쪽 가장자리로
-    const side = by.edge === ag.edge ? ag.lo - by.lo : (m[6] - q[6]) * m[7] - (m[4] - q[4]) * m[8];
-    if (abs(side) > (ag.wid + by.wid) / 2 - .3) return side < 0 ? -k : k; // 이미 옆 틈으로 오고 있으면 그 틈을 넓힌다
-    return n > 1 && (ag.lane === 0 || ag.lane < n - 1 && side < 0) ? -k : k; // 바로 뒤에서 막혀 서 있으면 더 바짝 붙는다
-  };
   function back(ag, e, dt) {
     const m = ag.motion, stop = () => { ag.rhG = 0; return 0; };
     const cv = ag.cv, from = cv ? cv[7] ? 0 : max(0, e.L - cv[6]) : 1; // 도는 중에는 곡선이 시작된 자리(이미 다음 길이면 그 길의 처음)까지만 물러난다
@@ -231,5 +224,5 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
     }
     return ag.wild ? 99 : sqrt(225 + 2 * br * max(0, d));
   }
-  return { steer, ahead, top, red, aside, back, give, mind, hold, swing };
+  return { steer, ahead, top, red, back, give, mind, hold, swing };
 }
