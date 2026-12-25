@@ -17128,6 +17128,10 @@
   "침 치료 (본인부담금)": "Acupuncture (copay)",
   "스케일링 (건강보험 한 해 한 번, 본인부담금)": "Scaling (covered once a year, copay)",
   "충치 치료 (본인부담금)": "Cavity treatment (copay)",
+  "추나요법 (건강보험 한 해 20번, 본인부담금)": "Chuna manual therapy (covered 20 times a year, copay)",
+  "추나요법 (비급여)": "Chuna manual therapy (not covered)",
+  "🦴 올해 건강보험 추나가 {n}번 남았어요. 1월 1일에 다시 20번이 돼요": "🦴 Covered chuna sessions left this year: {n}. The count returns to 20 on January 1",
+  "🦴 올해 건강보험 추나 20번을 다 받았어요. 새해 1월 1일까지는 비급여예요": "🦴 You have used all 20 covered chuna sessions this year. Until January 1 you pay the full price",
   "스케일링 (비급여)": "Scaling (not covered)",
   "레진 충전 (건강보험, 본인부담금)": "Resin filling (covered, copay)",
   "레진 충전 (비급여)": "Resin filling (not covered)",
@@ -25281,5 +25285,10 @@
   "마포대로 도화동 고층가": "Towers on Mapo-daero at Dohwa-dong",
   "마포트라팰리스": "Mapo Trapalace",
   "마포 한화 오벨리스크": "Mapo Hanwha Obelisk",
-  "삼창빌딩": "Samchang Building"
+  "삼창빌딩": "Samchang Building",
+  "공덕로터리 고층가": "Towers at Gongdeok junction",
+  "에쓰오일사옥빌딩": "S-OIL Headquarters",
+  "효성빌딩": "Hyosung Building",
+  "KPX빌딩": "KPX Tower",
+  "서울가든호텔": "Seoul Garden Hotel"
 }
