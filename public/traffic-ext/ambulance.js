@@ -19,7 +19,7 @@ const TRIES = 8, PAUSE = 2.5, GIVE_UP = 90;         // 길을 못 찾으면 몇 
 const HIGH = .84, LOW = .34, ABOARD = .30;          // 들것 높이: 밀 때, 옮겨 실을 때, 차 안
 const CARE = 7, CARE_ME = 11;                       // 들것이 온 뒤의 처치(초), 플레이어의 처치(초)
 const OUT = -(2.42 + .75 + BED / 2), IN = -1.16;    // 차 가운데에서 잰 들것 자리: 꺼낸 자리, 실은 자리
-const WALK = 1.7, HURRY = 2.7, ROLL = 1.9;
+const WALK = 3.3, HURRY = 4.2, ROLL = 2.9;         // 뛰는 빠르기(m/s, 추정): 장비를 들고, 환자에게, 들것을 밀며. 2.6을 넘으면 뛰는 걸음이 된다(people/actor.js)
 const ROLL_IN = 32, PAD_WALK = 3.6;                   // 병원 문까지 들것을 미는 시간의 한도(초): 문이 더 멀면 그쯤에서 화면을 덮는다. 옥상 헬기장에서 미는 거리(m)
 const ease = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k;
 

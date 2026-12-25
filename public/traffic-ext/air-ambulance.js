@@ -220,7 +220,7 @@ export function createAir(c) {
     for (let t = 0; t < 1.1; t += job.dt) { van.swing(t / 1.1); m.hold.y = b.y = topY(); yield; } van.swing(1); bed.visible = true; job.bag.o.visible = true; job.carry = true;
     const sec = max(8, min(15, r.plan.hover / 3.4)); for (let t = 0; t < sec; t += job.dt) { ride(mix(topY(), y0, ease(t / sec))); yield; } ride(y0); m.y = y0; m.hold = null; m.act(null); hang(b, y0);
     if (A.alive(job)) { // 반대쪽으로 돌아가 살피고, 들것으로 옮긴다
-      const s = -side, q = A.body(e), [x, z] = A.beside(q, s, .56); yield* A.walk(job, m, x, z, { speed: 1.9, near: .12, face: [q.cx, q.cz] }, 9);
+      const s = -side, q = A.body(e), [x, z] = A.beside(q, s, .56); yield* A.walk(job, m, x, z, { speed: 3.3, near: .12, face: [q.cx, q.cz] }, 9);
       if (A.alive(job) && hypot(m.x - q.cx, m.z - q.cz) < 2.6) {
         A.treat(job); const p = A.body(e); job.carry = false; job.bag.o.position.set(m.x + p.hx * .62, y0, m.z + p.hz * .62);
         for (let t = 0; t < 8 && A.alive(job); t += job.dt) { m.face([p.cx, p.cz]); m.act('tend', { arg: { p: m.local(p.cx, p.y + .17, p.cz), press: t % 6 > 3.5 } }); hang(b, y0); yield; }
@@ -232,7 +232,7 @@ export function createAir(c) {
         m.hold = null; m.act(null); if (A.alive(job)) job.loaded = true;
       }
     }
-    yield* A.walk(job, m, rx, rz, { speed: 1.9, near: .3, face: ry }, 8);
+    yield* A.walk(job, m, rx, rz, { speed: 3.3, near: .3, face: ry }, 8);
     const put = () => { const o = A.onBed(job); lift = { x: o.x, y: o.y, z: o.z, yaw: o.yaw }; }, aboard = job.loaded && A.alive(job);
     if (aboard) { put(); A.board(job); }
     for (let t = 0; t < sec; t += job.dt) { ride(mix(y0, topY(), ease(t / sec))); if (aboard) put(); yield; }
