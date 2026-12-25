@@ -449,6 +449,8 @@ const owners = [
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|ambulance(?:-kit)?)\.js|life\/(?:casualties|carried|building-door)\.js|traffic-ext\/drive-in\.js|models\/traffic-pack\.fmb)$/, ['ambulance-dispatch']],
   // 응급헬기: 병원 목록, 언제 뜨고 어디에 내리나, 태워서 병원까지
   [/^(?:public\/(?:traffic-ext\/(?:air-(?:rules|ambulance|craft)|ambulance|emergency-crew|dispatch)\.js|craft\/heli-(?:medic|119)\.bin|data\/bases\/heli\.json)$|data\/bases\/heli\/)/, ['air-ambulance']],
+  // 쓰러진 플레이어는 반드시 구조된다: 헬기, 섬 구급차, 걸어오는 구조대, 정신을 잃고 병원으로
+  [/^public\/(?:traffic-ext\/(?:air-(?:rules|ambulance)|ambulance(?:-kit)?|rescue-team|emergency-crew|dispatch)|life\/(?:casualties|blackout|carried|er-room))\.js$/, ['rescue-always']],
   // 접촉사고 처리와 뺑소니 신고
   [/^public\/(?:traffic-ext\/(?:accident|car-door|emergency-crew|dispatch|impacts)\.js|god\/visit\.js|npc\/citizen-double\.js|data\/traffic-parts\.json)$/, ['accident']],
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|custody|patrol-cabin|pursuit|police-foot|drive-in)|life\/(?:carried|stay-room|custody-room|building-door))\.js$/, ['police-custody']],
@@ -535,6 +537,7 @@ const owners = [
   [/^public\/lib\/(?:ground-scans|picture-strips)\.js$/, ['ground-scans']],
   [/^public\/textures\/scan_|^src\/pbr-textures\.js$/, ['pbr-textures', 'ground-scans', 'surface-scans']],
   [/^(?:scripts\/pack-chunks-v2\.mjs|public\/i18n\/i18n\.js|src\/districts\.js|index\.html)$/, ['start-pack']],
+  [/^public\/models\/heroes\/palace-gate-/, ['daehanmun']],
   [/^public\/palaces\/(?:wall|entrances|frontages|sites)\.js$|^public\/models\/khs\/fence\.glb$/, ['palace-wall']],
   [/^(?:public\/palaces\/delivery|src\/palace-guide|public\/lib\/picture-release)\.js$/, ['palace-delivery', 'picture-release']],
   [/^public\/(?:lib\/(?:tex-pack|picture-stream)|palaces\/(?:delivery|frontages))\.js$|^src\/palace-guide\.js$/, ['picture-stream', 'palace-delivery', 'webgpu-memory']],
@@ -551,7 +554,7 @@ const owners = [
   [/^public\/models\/heroes\/tex\//, ['pc-source']],
   [/^scripts\/lib\/residential-shell\.mjs$/, ['daegu-zenith', 'beomeo-w', 'opera-w', 'suseong-view']],
   [/^(?:scripts\/gen-suseong-view\.mjs|public\/models\/heroes\/suseong-view-10[1-7]\.glb)$/, ['suseong-view']],
-  [/^(?:scripts\/regional-landmarks\/bespoke\/.+\.json|scripts\/lib\/(?:modern-kit|heritage-park-kit)\.mjs|public\/data\/landmarks-meta\.json)$/, ['bespoke-landmarks']],
+  [/^(?:scripts\/regional-landmarks\/bespoke\/.+\.json|scripts\/regional-landmarks\/build-seoul-kit\.mjs|scripts\/gen-incheon-art-platform\.mjs|scripts\/lib\/(?:modern-kit|heritage-park-kit|level-ground)\.mjs|public\/data\/landmarks-meta\.json)$/, ['bespoke-landmarks']],
   [/^src\/landmarks\/ground-reference\.js$/, ['pc-source']],
   [/^tools\/pc\/(?:source-trace|storage-index|asset-index|coverage|impact|runtime-index|world\/(?:check|check-art|visit-art|landmark-rows|check-services|check-tour|work-trip|metro-trip))\.mjs$/, ['pc-source']],
   [/^tools\/pc\/(?:develop|sync|mesh-cache|unreal|stage|world\/(?:region-cache|region-reach|compile-region|build-inputs|visits))\.mjs$/, ['pc-reuse']],
