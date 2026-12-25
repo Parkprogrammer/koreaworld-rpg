@@ -79,7 +79,6 @@ for(const w of [3.4,5]) {
     .filter(p=>p.v<-8 && Math.hypot(p.x-K[0],p.z-K[1])>4 && Math.hypot(p.x-K[0]-u*6,p.z-K[1]-v*6)<1.5).length);
   assert.ok(halves.every(Boolean),'asphalt fills both sides of a sharp corner: '+halves);
 }
-console.log('street-mouth-tone: ok');
 // The zebra of a side street reaches out to the rounded kerb. Where houses stand right at the street it has no pavement
 // and no kerb there, so the bars stay on the carriageway and do not run up to the doors.
 {
@@ -97,3 +96,16 @@ console.log('street-mouth-tone: ok');
   assert.ok(await reach([])>3.5,'bars run to the rounded kerb');
   assert.ok(await reach([house(-20,-3.6),house(3.6,20)])<3.01,'no bars in front of the doors');
 }
+// A street too short for a pavement of its own. The main road's kerb goes all the way round the corner
+// instead of stopping halfway, where bare ground ran on to a point.
+{
+  const roads=[{c:1,w:13.7,flags:0,pts:[X-120,Z,X,Z,X+120,Z]},{c:4,w:7.2,flags:0,pts:[X,Z,X,Z+14]}];
+  await self.onmessage({data:{type:'build',key:'t',lod:'near',buffer:encodeChunk(tx,tz,[],roads),nbBufs:[],demBuf:null}});
+  assert.equal(msg.type,'built',msg.message);
+  const kerb=shape(msg.road).filter(p=>p.code===1 && p.z>7);
+  for(const s of [-1,1]) {
+    const up=Math.max(0,...kerb.filter(p=>p.x*s>3.5 && p.x*s<3.7).map(p=>p.z-6.85));
+    assert.ok(up>4,'the kerb reaches the straight edge of the short street ('+up.toFixed(1)+' m)');
+  }
+}
+console.log('street-mouth-tone: ok');
