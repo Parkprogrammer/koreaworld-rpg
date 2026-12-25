@@ -1,270 +1,101 @@
 #!/usr/bin/env node
-// 제주: 도가 공개한 노선 파일 다섯(번호, 운행 구간의 경유지, 거리, 평일 횟수, 배차간격)에는 정류장 차례가 없다.
-// 경유지를 공식 정류장 이름으로 옮겨 적고(아래 VIA), 그 사이를 게임 지도의 도로로 이어 채운다. 채운 결과는 공식 거리와 방향별 정류장 수(15129754)와 대조한다.
-// 먼저: node scripts/bus/get.mjs 15051474 15051473 15051472 3083722 15051568 15129754
-// 사용: node scripts/bus/cities/jeju.mjs [--compare]   (--compare: 노선마다 공식 거리, 정류장 수와 비교)
-// Jeju: official files give via points, length and weekday runs but no stop order. The order is filled along roads and marked as an estimate.
-import { clean, hhmm, key, nationalStops, readRaw, writeCity } from '../lib.mjs';
+// 제주: 제주버스정보시스템이 내려주는 공식 시간표(공공데이터포털 3043887이 가리키는 파일, 이용허락 제한 없음)로 만든다.
+// 시간표에는 노선마다 방향별 경유지와 모든 출발 시각이 있다. 급행은 서는 정류장을 모두 적어 그대로 쓰고, 나머지는 경유지 사이를 게임 지도의 도로로 이어 정류장을 채운다(추정).
+// 먼저: node scripts/bus/cities/jeju.mjs --get            시간표 받기 → raw/bus/jeju/
+//       node scripts/bus/get.mjs 15129754                 방향별 정류장 수(대조용)
+// 이 사이트는 중간 인증서를 보내지 않는다. 받기가 인증서에서 막히면 그 인증서를 더한 CA 묶음을 CURL_CA_BUNDLE로 준다(확인을 끄지 않는다)
+// 사용: node scripts/bus/cities/jeju.mjs [--compare]
+// Jeju: official timetables give every departure and the via points of each direction. Stops between via points are filled along roads and marked as an estimate.
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { execFileSync } from 'node:child_process';
+import { RAW, clean, key, nationalStops, readRaw, writeCity } from '../lib.mjs';
 import { xz } from '../../lib/korea-cells.mjs';
 import { roadGraph } from '../path.mjs';
 
-// 정류장 이름의 [동], [남]은 길 어느 쪽인지, (가상정류소), (종점), (하차전용)은 관리용 표시라 뺀다. 마을 이름 등 다른 괄호는 둔다
-const tidy = n => clean(n).replace(/\[(동|서|남|북)\]/g, '').replace(/\((가상정류소|가상|종점|출발지|하차전용)\)/g, '').trim();
-const STOPS = nationalStops().filter(s => s.city.includes('제주특별자치도') && !/가상|시티투어/.test(s.name)).map(s => ({ ...s, name: tidy(s.name), at: xz(s.lon, s.lat) }));
-
-// 번호 | 방식 | 경유지(공식 정류장 이름). R 왕복, L 순환(적은 대로 한 바퀴), O 한 방향, X 급행(적은 곳에만 선다, 왕복), XL 급행 순환, A 공항 리무진, =번호 그 노선을 거꾸로 도는 순환
-const VIA = `
-300|X|번대동 외도초등학교 S중앙병원 한라병원 제주보건소정문 제주시청 동광양 화북초등학교 삼양초등학교 신촌리 조천리 함덕환승정류장 신사동
-301|X|번대동 외도초등학교 S중앙병원 한라병원 제주버스터미널 동광양 화북초등학교 삼양초등학교 신촌리 조천리 함덕환승정류장 신사동
-302|XL|제주국제공항3 용문사거리 관덕정 중앙로 광양 제주시청 제주여자중고등학교 제주대학교 제주국제대학교 제주대학교 제주시청 중앙로 제주국제공항3
-311|R|한라수목원 탐라도서관 노형오거리 한라병원 제원아파트 제주도청신제주로터리 제주보건소정문 제주시청 화북초등학교 삼양초등학교 함덕환승정류장 신사동
-312|R|한라수목원 탐라도서관 노형오거리 한라병원 제원아파트 제주도청신제주로터리 제주보건소정문 광양 동문로터리동문시장 화북초등학교 삼화지구 함덕환승정류장 신사동
-315|R|수산회차지 하귀초등학교 외도초등학교 월광로 백록초등학교 원노형 메종글래드제주 제주도청신제주로터리 제주국제공항입구 제주버스터미널 광양 동문로터리동문시장 국제여객선터미널
-316|R|번대동 하귀초등학교 외도초등학교 오광로 백록초등학교 원노형 메종글래드제주 제주도청신제주로터리 제주국제공항입구 용담사거리 동문로터리동문시장 화북초등학교 삼양종점
-320|R|수산회차지 하귀초등학교 외도초등학교 도평초등학교 제주한라대학교 롯데마트 탐라중학교 한마음병원 거로사거리 삼화지구
-325|R|한라수목원 탐라도서관 한라중학교부영아파트 제주민속오일장 제주도청신제주로터리 제주국제공항입구 용담사거리 동문로터리동문시장 국립제주박물관 화북초등학교 삼양초등학교 함덕환승정류장 신사동
-331|R|한라수목원 제주한라대학교 제주민속오일장 신성마을 제주국제공항입구 제주버스터미널 제주시청 동광초등학교 거로사거리 국립제주박물관 화북초등학교 삼양종점
-332|R|한라수목원 한라중학교부영아파트 연동대림1차아파트 제원아파트 제주도청신제주로터리 제주국제공항입구 제주버스터미널 광양 중앙로 제주여자상업고등학교 국립제주박물관 화북초등학교 삼양종점
-335|R|제주관광대학제주영송학교 백록초등학교 한라병원 제원아파트 제주도청신제주로터리 제주버스터미널 동광양 일도초등학교 화북초등학교 삼양초등학교 봉개동
-336|R|제주관광대학제주영송학교 제주한라대학교 연동대림1차아파트 도호동 제주도청신제주로터리 제주버스터미널 동광양 일도초등학교 화북초등학교 삼화지구 봉개동
-341|R|신사동 함덕환승정류장 삼양초등학교 화북초등학교 일도초등학교 제주시청 제주대학교
-342|R|신사동 함덕환승정류장 삼화지구 화북초등학교 일도초등학교 제주시청 제주대학교
-43-1|R|제주절물자연휴양림 4,3평화공원 봉개동 부록마을 한일베라체 대림아파트 이도2동행정복지센터 제주시청 제주버스터미널 제주국제공항입구
-43-2|R|제주절물자연휴양림 4,3평화공원 봉개동 부록마을 한일베라체 대림아파트 신천동 서해아파트 동문로터리동문시장 용담사거리 월성마을 제주국제공항입구
-43-3|R|제주절물자연휴양림 4,3평화공원 명도암 봉개동 도련반석스위트타운 도련1동 제주자동차검사소 오름중학교 화북휴먼시아 제주동중학교 화북남문 오현중고등학교 천수동 동광양 제주버스터미널 명신마을오라3동 제주국제공항입구
-345|L|제주대학교 제주여자중고등학교 탐라중학교 신설동 거로사거리 삼화지구 거로사거리 신설동 탐라중학교 제주여자중고등학교 제주대학교
-346|L|제주대학교 제주여자중고등학교 한일베라체 대유대림아파트 서해아파트 화북초등학교 삼화지구 화북초등학교 서해아파트 대유대림아파트 한일베라체 제주여자중고등학교 제주대학교
-347|L|월평회차지 제주여자중고등학교 한일베라체 대유대림아파트 거로사거리 삼화지구 거로사거리 대유대림아파트 한일베라체 아라중학교 월평회차지
-351|R|제주대학교 제주시청 중앙로 동문로터리동문시장 인화동 국립제주박물관 화북초등학교 삼양초등학교 봉개동
-355|R|수산회차지 하귀초등학교 외도초등학교 이호동주민센터 월광로 월랑초등학교 한라병원 제주도청신제주로터리 제주버스터미널 제주여자중고등학교 제주대학교
-356|R|수산회차지 하귀초등학교 외도초등학교 이호동주민센터 월광로 월랑초등학교 한라병원 제주도청신제주로터리 제주보건소정문 제주여자중고등학교 제주대학교
-360|R|제주대학교 제주시청 제주버스터미널 제주도청신제주로터리 제원아파트 한라병원 노형오거리 제주제일고등학교 탐라도서관 제주고등학교 부영아파트
-365|R|영주고등학교 제주대학교 제주시청 중앙로 용담사거리 제주국제공항입구 제주도청신제주로터리 제원아파트 한라병원 노형오거리 으뜸마을 제주한라대학교
-370|R|수산회차지 연동주민센터 제주도청신제주로터리 제주국제공항입구 용담사거리 중앙로 제주시청 제주대학교병원정문
-380|R|신사동 함덕환승정류장 삼양초등학교 화북초등학교 일도초등학교 제주시청 제주대학교병원정문
-411|L|국제여객선터미널 탑동입구 중앙로 제주시청 아라초등학교 제주교통방송아라아이파크 신성여자중고등학교 영평상동 용강동 봉개동 삼화지구 화북초등학교 국립제주박물관 동문로터리동문시장 국제여객선터미널
-412|=411
-415|R|한라수목원 노형오거리 한라병원 제원아파트 제주도청신제주로터리 제주보건소정문 남광초등학교 대림아파트 동광초등학교 문예회관 중앙로 탑동입구 국제여객선터미널
-421|L|제주대학교 영평상동 황사평 거로마을 화북주공아파트입구 화북초등학교 국립제주박물관 동문로터리동문시장 중앙로 인화초등학교 서해아파트 경제통상진흥원 제주영지학교 제주여자중고등학교 제주교통방송아라아이파크 신성여자중고등학교 영평상동 제주대학교
-422|=421
-423|L|제주버스터미널 한국병원 동광양 인화초등학교 천수동 제주대학교교육대학 오현중고등학교 화북초등학교 화북남문 제주동중학교 화북주공아파트입구 거로마을 황사평 영평하동 영평상동 신성여자중고등학교 제주여자중고등학교 제주중앙여자고등학교 제주지방법원 제주시청 제주버스터미널
-424|=423
-425|R|국제대학교환승주차장 첨단과기단지입구교학촌아파트 영평상동 한일베라체 한마음병원 근로복지공단 서해아파트 인화동 일도2동주민센터 이화아파트 국제여객선터미널
-426|R|국제대학교환승주차장 첨단과기단지입구교학촌아파트 신성여자중고등학교 아라초등학교 제주여자중고등학교 제주영지학교 영산홍아파트 제주해양경찰서 제일교동문시장입구 국제여객선터미널
-431|L|제주버스터미널 미래컨벤션센터 용담사거리 제주사대부설중학교 탑동입구 동문로터리동문시장 사라봉오거리 제주동여자중학교 제주시청 이도주공아파트 정부제주지방합동청사 제주버스터미널
-432|=431
-434|L|한라도서관 제주버스터미널 제주중앙여자중학교 제주여자상업고등학교 인화동입구 제주시청 제주중앙여자고등학교 제주여자중고등학교 오등동 제주중앙중학교 연미마을 한라도서관
-435|=434
-436|L|한라도서관 정실마을 신제주초등학교 한라중학교부영아파트 탐라도서관 한라중학교부영아파트 연미마을 제주버스터미널 제주보건소정문 한라도서관
-437|=436
-440|R|한라수목원 연동대림1차아파트 제원아파트 제주버스터미널 제주중앙여자중학교 사대부고 중앙로 시민회관 제주중앙여자고등학교 한일베라체 봉개동
-441|L|별빛누리공원난타공연장 제주중앙여자중학교 중앙로 시민회관 제주여자중고등학교 별빛누리공원난타공연장
-442|=441
-444|L|도평동 외도초등학교 이호동주민센터 도두동 용담레포츠공원 제주중앙여자중학교 제주버스터미널 제주도청신제주로터리 남녕고등학교 월랑초등학교 도두동 이호동주민센터 외도초등학교 도평동
-445|=444
-446|R|도평동 이호동주민센터 백록초등학교 제주도청신제주로터리 명신마을오라3동 용담사거리 중앙로 제주시청 제주대학교
-447|R|도평동 이호동주민센터 어영마을 사대부고 관덕정 중앙로 제주시청 제주대학교
-451|L|도리초등학교 이호동주민센터 외도초등학교 도평동 제주한라대학교 신제주초등학교 연동주민센터 신성마을 제주민속오일장 도리초등학교
-452|=451
-453|L|도두동 제주민속오일장 제주서중학교 삼무공원 제주도청신제주로터리 사대부고 용담레포츠공원 어영마을 도두동
-454|=453
-455|R|장전알동네 수산리 하귀초등학교 고성1리 광령1리 월산마을 정존마을 노형오거리 한라병원 수협제주도지회 제주도청신제주로터리 제주국제공항입구 용담사거리 관덕정 중앙로 시민회관 제주시청 제주대학교
-461|L|제주버스터미널 보성시장 중앙로 탑동입구 서문시장 제주도청신제주로터리 한라병원 해안마을회관 한라병원 제주도청신제주로터리 제주버스터미널
-462|L|제주버스터미널 제주중앙여자중학교 용담사거리 사대부고 용문사거리 제주민속오일장 S중앙병원 백록초등학교 해안마을회관 백록초등학교 S중앙병원 제주민속오일장 제주버스터미널
-465|L|신비마을 한라수목원 노형오거리 메종글래드제주 제주도청신제주로터리 제주국제공항입구 용담사거리 제일교동문시장입구 제6부두 이화아파트 인화동 문예회관 제주버스터미널 월성마을 제주국제공항입구 신비마을
-466|=465
-471|R|국제대학교환승주차장 첨단과기단지입구교학촌아파트 영평상동 신성여자중고등학교 제주교통방송아라아이파크 오등동 정실오거리 수협제주도지회 한라병원 노형초등학교 제주한라대학교
-472|R|국제대학교환승주차장 첨단과기단지입구교학촌아파트 영평상동 신성여자중고등학교 제주교통방송아라아이파크 제주여자중고등학교 정부제주지방합동청사 연동주민센터 수협제주도지회 한라병원 노형초등학교 제주한라대학교
-473|R|국제대학교환승주차장 첨단과기단지입구교학촌아파트 제주대학교 죽성마을입구 정실오거리 수협제주도지회 한라병원 노형초등학교 제주한라대학교
-475|L|제주대학교 산천단한국폴리텍대학 관음사 탐라교육원 관음사 산천단한국폴리텍대학 제주대학교
-477|L|제주대학교 도호동 제원아파트 한라병원 광평동로노형성당 백록초등학교 S중앙병원 백록초등학교 노형오거리 한라병원 도호동 제주대학교
-490|L|제주대학교 첨단과기단지입구교학촌아파트 제주대학교
-500|X|모슬포남항여객선터미널 화순환승정류장 중문환승정류장 제주월드컵경기장서귀포버스터미널 중앙로터리 삼성여자고등학교 효돈농협하나로마트 위미2리교차로 남원환승정류장
-510|R|제주국제컨벤션센터 중문초등학교 하원동 용흥동 제주월드컵경기장서귀포버스터미널 서귀포여자고등학교 중앙로터리 비석거리 효돈동 공천포 위미리 남원환승정류장
-520|R|제주국제컨벤션센터 중문초등학교 대포동 약천사 강정초등학교 법환초등학교 수모루 서귀포여자중학교 중앙로터리 칼호텔 보목포구 효돈중학교
-531|R|대평리 하예하동 예래동주민센터 상예2동 중문초등학교 제주월드컵경기장서귀포버스터미널 서귀포여자고등학교 중앙로터리 서귀포고등학교 서귀포향토오일시장 법호촌입구 하례환승정류장
-532|R|화순리 안덕계곡 감산리 창천리 예래동주민센터 중문초등학교 하원동 용흥동 제주월드컵경기장서귀포버스터미널 서귀포여자고등학교 중앙로터리 서귀포고등학교 서귀포향토오일시장 법호촌입구 하례환승정류장
-611|R|천지연폭포 서귀포여자고등학교 서귀포여자중학교 동홍사거리 비석거리 흙통 토평마을회관서귀포교육지원청 법호촌입구 돈내코 충혼묘지광장
-612|R|천지연폭포 중앙로터리 동홍사거리 비석거리 흙통 토평마을회관서귀포교육지원청 예비군훈련장 공업단지 법호촌입구 충혼묘지광장
-615|R|하례2리입구 동상효 토평초등학교 서귀포향토오일시장 남주중고등학교 서귀중앙여자중학교 남성마을 외돌개
-621|L|하례2리입구 신례초등학교 공천포 효돈중학교 토평초등학교 서귀포향토오일시장 동문로터리 서귀포고등학교 주공6단지 서귀포향토오일시장 토평초등학교 공천포 하례2리입구
-622|R|삼매봉중계소입구 서귀포여자고등학교 수모루 서귀포여자중학교 세기아파트 신례초등학교 하례2리입구
-623|L|하례2리입구 서귀포농업기술센터 동상효 비석거리 중앙로터리 천지동주민센터 동문로터리 삼성여자고등학교 효돈중학교 공천포 위미1리사무소 위미중학교 상위미 휴애리자연생활공원 하례2리입구
-624|=623
-625|R|토평마을회관서귀포교육지원청 측골 서귀포향토오일시장 동홍초등학교 동홍대림 동문로터리 서귀중앙여자중학교 서귀포고등학교 한라산교회 남주중고등학교 헬스케어타운리조트
-627|R|외돌개 중앙로터리 효돈동 신례초등학교 공업단지입구
-630|R|토평초등학교 서귀포향토오일시장 주공6단지 서귀포고등학교 중앙로터리 동문로터리 칼호텔 보목포구
-633|R|삼성여자고등학교 세기아파트 동문로터리 서귀포여자중학교 제주월드컵경기장서귀포버스터미널 대천동주민센터 중문고등학교 색달 하예하동 대평리
-635|R|토평초등학교 서귀포향토오일시장 서홍동복지회관 중앙로터리 서귀포보건소 동홍초등학교 남주중고등학교
-641|L|천지연폭포 동문로터리 중앙로터리 주공6단지 고근산 서귀포시중앙도서관 제주월드컵경기장 법환초등학교 수모루 서귀포여자고등학교 서문로터리입구 천지연폭포
-642|=641
-643|L|강창학종합경기장 신시가지 서홍새마을금고 서귀북초등학교 중앙로터리 서귀포여자중학교 수모루 법환초등학교 강정초등학교 대천동주민센터 신시가지 강창학종합경기장
-644|=643
-645|L|약천사 강정초등학교 제주월드컵경기장서귀포버스터미널 서귀포우체국서귀포시청제2청사 서호동마을회관 거문머들 서귀포여자중학교 중앙로터리 서귀포여자중학교 용당 거문머들 서호동마을회관 제주월드컵경기장서귀포버스터미널 강정초등학교 월평마을 약천사
-651|R|회수마을회관 중문환승정류장 중문고등학교 강정초등학교 법환초등학교 수모루 서귀포시구버스터미널 동문로터리 서복전시관
-652|R|회수마을회관 중문환승정류장 강정초등학교 법환초등학교 수모루 삼매봉입구 서귀포시구버스터미널 동문로터리 서복전시관
-655|R|천제연폭포 중문초등학교 회수마을회관 강창학종합경기장 신시가지 동문로터리 서귀포향토오일시장 토평초등학교 신례초등학교 제주공천포전지훈련센터
-680|L|강정크루즈여객터미널 법환우체국 서귀포여자고등학교 중앙파출소 중앙공영주차빌딩 중앙로터리 동문로터리 솔동산입구 서문로터리입구 법환우체국 강정크루즈여객터미널
-690|R|평안전문요양원 서귀포향토오일시장 중앙로터리 서귀포여자고등학교 법환초등학교 하원초등학교 중문고등학교 중문환승정류장 중문관광단지 큰솔동산 대포포구
-880|L|향토오일시장 중앙로터리 외돌개 천지연폭포 향토오일시장
-701-1|L|조천체육관 조천리 함덕환승정류장 신사동 대흘2리 와산리 대흘교차로 남조로검문소 제주돌문화공원 고평동 뒷산길 대흘1리 와흘리 신안동 동수동 조천체육관
-701-2|=701-1
-702-1|L|조천체육관 조천리 함덕환승정류장 대흘2리 와산리 대흘1리 와흘리 신안동 동수동 조천체육관
-702-2|=702-1
-703-1|L|신촌리 조천리 함덕환승정류장 신사동 대흘2리 봉소동 대흘초등학교 양천하동 병디왓 조천리 신촌리
-703-2|=703-1
-704-1|L|조천체육관 억수동 낙선동 선흘 목선동 선인동 선흘2리노인회관 조천만세동산
-704-2|L|조천체육관 대흘2리 와산리 선인동 선흘2리노인회관 조천만세동산
-704-4|R|조천체육관 북촌리해동 열방대학 선흘1리 동백동산습지센터 하덕천 상덕천리 송당로타리
-705|R|월평회차지 영평상동 아라초등학교 제주대학교 첨단과기단지입구교학촌아파트 봉개동 도련1동 신촌초등학교 조천리 함덕환승정류장 신사동
-711-1|R|김녕리 만장굴 덕천리 상덕천리 송당로타리 비자림 평대리사무소 세화환승정류장 해녀박물관
-711-2|R|김녕리 만장굴입구 벌탬못 한라용사촌 용암해수단지 평대리사무소 세화환승정류장 해녀박물관 종달항
-771-1|R|고산환승정류장 신창환승정류장 한원리 조수1리 저지리 명리동 오설록 제주신화월드테마파크 동광육거리
-771-2|R|고산환승정류장 조수2리 산양리 월광동 청수리 명리동 오설록 제주신화월드테마파크 동광육거리
-772-1|L|고산환승정류장 조수2리 산양리 수룡동 저지리 조수1리 낙천리 한원리 한경면사무소 용당리 용수리 고산환승정류장
-772-2|=772-1
-781-1|L|한림2리 한림여자중학교 한림오일시장 대림리 귀덕1리 귀덕리초록마을 귀덕1리사무소 귀덕3리 상대리 한림3리 강구리 한림2리
-781-2|=781-1
-782-1|L|한림2리 강구리 한림3리 귀덕3리 봉성하나로마트 귀덕초등학교 성로동 귀덕1리 입전동 대림리 한림오일시장 한림여자중학교 한림2리
-782-2|=782-1
-783-1|R|한림2리 한림여자중학교 동명리 문수동 금악리 이시돌삼거리 동광육거리
-783-2|R|한림2리 한림여자중학교 동명리 문수동 금악리 양돈단지 이시돌삼거리 동광육거리
-784-1|R|한림체육관후문 한림여자중학교 옹포리 협재리 금능리 더마파크 월림리 방림원 저지리 명리동 오설록 제주신화월드테마파크 동광육거리
-784-2|R|한림체육관후문 한림여자중학교 진근동 명월하동 옹포리 협재리 금능리 조수1리 낙천리 청수리 산양리 오설록 제주신화월드테마파크 동광육거리
-785|R|신창리하나로마트한경농협 한경면사무소 두모리사무소 수장동입구 저지리 월림리 상명리 금악리 고림동 명월리사무소 한림고등학교 한림2리
-791|L|하귀초등학교 상귀리 항몽유적지 유수암리사무소 유수암상동 유수암리사무소 상귀리 하귀초등학교
-792-1|L|하귀초등학교 번대동 신엄리 용흥리 장전리사무소 유수암리사무소 웃거리 유수암상동 유수암리사무소 소길리 장전초등학교 예원동 수산리 하귀초등학교
-792-2|=792-1
-793-1|R|애월하나로마트 고내리 자운당사거리 하가입구 용흥리 장전리사무소 고성1리 광령1리 무수천 하귀하나로마트
-793-2|R|애월하나로마트 고내리 자운당사거리 하가입구 상가리동동 용흥리 신엄리 중엄리 당동산 수산리 하귀하나로마트
-794-1|R|애월하나로마트 고내리 자운당사거리 하가입구 상가리 납읍리 봉성하나로마트 어음1리사무소 어음2리사무소
-794-2|R|애월하나로마트 납읍리 봉성하나로마트 어음1리사무소 어음2리사무소
-795|L|하귀하나로마트 신엄리 애월하나로마트 신엄리 하귀하나로마트
-721-2|R|대천환승정류장 수산초등학교 성산고등학교 고성오일시장 섭지코지 고성환승정류장
-721-3|R|성읍신문화마을 수산초등학교 섭지코지 성산고등학교 고성환승정류장
-722-1|R|성읍신문화마을 온평초등학교 고성환승정류장
-731-1|R|성읍신문화마을 하천하동 제주민속촌
-732-1|R|성읍신문화마을 세화1리마을회관 제주민속촌
-732-2|L|표선생활체육관 향기마을 표선생활체육관
-732-3|R|제주민속촌 농기구수리센터 세화3리삼거리 토산보건소동쪽
-741-1|L|남원 토산초등학교 신흥1리사무소 남원
-741-2|=741-1
-742-1|L|공업단지입구 하례환승정류장 한남리사무소 하례환승정류장 공업단지입구
-742-2|L|남원 한남리사무소 신흥1리사무소 남원
-743|L|남원생활체육관 상위미 한남리사무소 의귀초등학교 한남리사무소 상위미 남원생활체육관
-744|L|신흥2리사무소 한남리사무소 신례초등학교 서귀포향토오일시장 신례초등학교 한남리사무소 신흥2리사무소
-751-1|R|모슬포남항여객선터미널 한국국제학교 덕수초등학교 안덕면사무소
-751-2|R|모슬포남항여객선터미널 인성리 서광서리 화순환승정류장 대평리
-752-1|L|모슬포남항여객선터미널 화순환승정류장 동광육거리 제주신화월드테마파크 모슬포남항여객선터미널
-752-2|=752-1
-753|L|대평리 예래초등학교 색달동 중문초등학교 대포동 제주국제컨벤션센터 대포동 중문초등학교 색달동 예래초등학교 대평리
-761-1|R|고산환승정류장 신도2리 인향동 보성리대정농협 모슬포남항여객선터미널
-761-2|R|고산환승정류장 좌기동 동일1리 모슬포남항여객선터미널
-761-3|R|모슬포남항여객선터미널 신평리 평지동 제주현대미술관김창열미술관
-3001|L|제주국제공항6 제주도청신제주로터리 제원아파트 연동대림1차아파트 제주제일고등학교 노형오거리 제주국제공항6 용문사거리 관덕정 중앙로 광양 제주버스터미널 월성마을 제주국제공항6
-3002|R|영주고등학교 제주중앙고등학교 신성여자중고등학교 제주여자중고등학교 제주중앙여자고등학교 제주시청 중앙로 제주여자상업고등학교 우당도서관 오현중고등학교 삼양초등학교
-3003|R|영주고등학교 제주여자중고등학교 제주중앙여자고등학교 사대부고 남녕고등학교 제주제일고등학교 제주고등학교 제주한라대학교
-3004|R|제주중앙고등학교 신성여자중고등학교 제주여자중고등학교 제주중앙여자고등학교 사대부고 제주제일고등학교 제주고등학교
-3005|R|대기고등학교 서해아파트 이도주공아파트 일도초등학교 남녕고등학교 제주제일고등학교 제주고등학교 제주한라대학교
-3006|R|대기고등학교 오현중고등학교 일도초등학교 제주버스터미널 제주제일고등학교 제주고등학교
-3007|L|우당도서관 제주여자상업고등학교 동문로터리동문시장 제주중앙여자중학교 일도초등학교 화북주공아파트 우당도서관
-3008|L|탐라도서관 백록초등학교 한라병원 용담사거리 제주국제공항입구 제주서중학교 외도초등학교 도평초등학교 탐라도서관
-5001|O|남주중고등학교 서귀포고등학교 중앙로터리 동홍사거리 비석거리 남원환승정류장 표선고등학교
-5002|O|서귀포여자고등학교 서문로터리입구 중앙로터리 동홍사거리 삼성여자고등학교 남원환승정류장 표선고등학교
-5003|O|서귀포여자고등학교 서문로터리입구 중앙로터리 주공5단지 토평초등학교
-5004|O|남주중고등학교 서귀포고등학교 중앙로터리 서문로터리입구 서귀포여자고등학교 신시가지 하원초등학교 강정초등학교 법환초등학교
-5005|O|삼성여자고등학교 중앙로터리 서문로터리입구 서귀포여자고등학교 중문초등학교 제주조각공원
-5006|O|남주중고등학교 서귀포고등학교 중앙로터리 서귀포여자중학교 수모루 중문초등학교 제주조각공원
-`;
-// 도 전체를 잇는 급행, 간선, 리무진: 도의 노선 파일에 없고 국토교통부 파일에 기점, 종점, 정류장 수만 있다. 경유지와 횟수는 추정이다.
-// 끝의 두 칸은 [한 방향 하루 횟수, 첫차, 막차] 추정
-const TRUNK = `
-101|X|제주국제공항2 제주버스터미널 제주시청 삼양초등학교 신촌초등학교 조천환승정류장 함덕환승정류장 김녕환승정류장 세화환승정류장 성산일출봉입구 고성환승정류장 신산환승정류장 표선환승정류장 토산2리사무소 남원환승정류장|20 06:20 20:30
-102|X|제주버스터미널 제주국제공항4 한라병원 외도초등학교 하귀환승정류장 애월환승정류장 한림환승정류장 신창환승정류장 고산환승정류장 하모3리 모슬포남항여객선터미널|20 06:20 20:30
-111|X|제주국제공항1 제주버스터미널 제주시청 제주대학교병원 봉개동 대천환승정류장 수산초등학교 고성환승정류장 성산항|10 06:30 20:00
-121|X|제주국제공항1 제주버스터미널 동광양 봉개동 대천환승정류장 성읍신문화마을 표선환승정류장 제주민속촌|10 06:30 20:30
-122|X|제주국제공항1 제주시청 제주대학교병원 봉개동 대천환승정류장 성읍신문화마을 표선환승정류장 제주민속촌|10 07:00 21:00
-131|X|제주국제공항1 제주버스터미널 동광양 봉개동 제주돌문화공원 교래사거리 붉은오름휴양림입구 수망사거리 남원환승정류장 남원|10 06:30 20:30
-132|X|제주국제공항1 제주시청 제주대학교병원 봉개동 제주돌문화공원 교래사거리 붉은오름휴양림입구 수망사거리 의귀초등학교 남원환승정류장 남원|10 07:00 21:00
-151|X|제주버스터미널 제주국제공항4 한라병원 무수천 유수암리입구 렛츠런파크 동광환승정류장 오설록 보성리대정농협 하모3리 모슬포남항여객선터미널|18 06:20 21:00
-181|X|제주국제공항2 제주시청 제주여자중고등학교 제주대학교 성판악 하례환승정류장 비석거리 중앙로터리 서귀포환승정류장 제주월드컵경기장서귀포버스터미널 중문환승정류장 창천초등학교 동광환승정류장 렛츠런파크 무수천 한라병원 제주버스터미널|16 06:20 20:00
-182|=181|16 06:20 20:00
-201|R|제주버스터미널 제주시청 삼양초등학교 조천환승정류장 함덕환승정류장 김녕환승정류장 세화환승정류장 종달리 성산일출봉입구 고성환승정류장 신산환승정류장 표선환승정류장 토산2리사무소 남원환승정류장 위미리 효돈동 중앙로터리 서귀포여자고등학교 제주월드컵경기장서귀포버스터미널|34 05:40 21:30
-202|R|제주버스터미널 제주도청신제주로터리 한라병원 외도초등학교 하귀환승정류장 애월환승정류장 한림환승정류장 신창환승정류장 고산환승정류장 하모3리 산방산 화순환승정류장 창천리 중문환승정류장 제주월드컵경기장서귀포버스터미널 서귀포환승정류장|34 05:40 21:30
-211|R|제주버스터미널 제주시청 제주대학교병원 봉개동 대천환승정류장 비자림 수산초등학교 고성환승정류장 성산항|14 06:00 20:40
-212|R|제주버스터미널 제주시청 제주대학교병원 봉개동 대천환승정류장 송당로타리 수산초등학교 고성환승정류장 성산항|14 06:20 21:00
-221|R|제주버스터미널 제주시청 제주대학교병원 봉개동 대천환승정류장 성읍신문화마을 표선환승정류장 제주민속촌|14 06:00 21:20
-222|R|제주버스터미널 제주시청 제주대학교병원 봉개동 교래사거리 대천환승정류장 성읍신문화마을 표선환승정류장 제주민속촌|14 06:20 21:40
-231|R|제주버스터미널 제주시청 제주대학교병원 봉개동 제주돌문화공원 교래사거리 수망사거리 남원환승정류장 위미리 효돈동 중앙로터리 서귀포환승정류장|14 06:00 21:00
-232|R|제주버스터미널 제주시청 제주대학교병원 명도암입구 제주돌문화공원 교래사거리 수망사거리 의귀초등학교 남원환승정류장 위미리 효돈동 중앙로터리 서귀포환승정류장|14 06:20 21:20
-240|R|제주버스터미널 제주도청신제주로터리 한라병원 어리목입구 1100고지휴게소 영실입구 거린사슴전망대 회수사거리 중문환승정류장 제주국제컨벤션센터|10 06:30 17:00
-251|R|제주버스터미널 제주도청신제주로터리 한라병원 무수천 유수암리입구 렛츠런파크 동광환승정류장 구억리 보성리대정농협 하모3리 모슬포남항여객선터미널|10 06:00 21:00
-252|R|제주버스터미널 제주도청신제주로터리 한라병원 무수천 렛츠런파크 동광환승정류장 덕수초등학교 사계리사무소 하모3리 모슬포남항여객선터미널|10 06:20 21:20
-253|R|제주버스터미널 제주도청신제주로터리 한라병원 무수천 렛츠런파크 동광환승정류장 서광서리 화순환승정류장 사계리사무소 모슬포남항여객선터미널|10 06:40 21:40
-254|R|제주버스터미널 제주도청신제주로터리 한라병원 무수천 렛츠런파크 동광환승정류장 화순환승정류장 산방산 하모3리 모슬포남항여객선터미널|10 07:00 22:00
-255|R|제주버스터미널 제주도청신제주로터리 한라병원 무수천 렛츠런파크 동광환승정류장 제주신화월드테마파크 한국국제학교 보성리대정농협 모슬포남항여객선터미널|12 06:10 21:40
-260|R|제주버스터미널 제주시청 제주대학교병원 봉개동 와흘리 선흘2리입구 송당로타리 비자림 평대리사무소 세화환승정류장 해녀박물관|16 06:00 21:00
-270|R|애월하나로마트 하귀하나로마트 외도초등학교 제주한라대학교 제주시청 제주대학교|14 06:20 21:00
-281|R|제주버스터미널 제주시청 제주여자중고등학교 제주대학교 성판악 하례환승정류장 비석거리 중앙로터리 제주월드컵경기장서귀포버스터미널|50 06:00 22:00
-282|R|제주버스터미널 제주도청신제주로터리 한라병원 무수천 렛츠런파크 동광환승정류장 창천초등학교 중문환승정류장 제주월드컵경기장서귀포버스터미널 서귀포시구버스터미널|36 06:00 22:00
-291|R|제주버스터미널 제주도청신제주로터리 한라병원 무수천 광령1리 고성1리 장전리사무소 납읍리 어음1리사무소 봉성하나로마트 한림환승정류장 한림체육관후문|12 06:00 21:00
-292|R|제주버스터미널 제주도청신제주로터리 한라병원 외도초등학교 하귀하나로마트 수산리 상가리 납읍리 봉성하나로마트 한림환승정류장 한림체육관후문|12 06:20 21:20
-293|R|제주대학교 제주시청 한라병원 무수천 광령1리 장전리사무소 납읍리 봉성하나로마트 한림환승정류장 한림체육관후문|10 06:40 20:40
-295|R|성산항 고성환승정류장 온평초등학교 신산환승정류장 표선환승정류장 토산1리리사무소 신흥2리 의귀초등학교 한남리사무소 신례초등학교 토평초등학교 중앙로터리 제주월드컵경기장서귀포버스터미널|10 06:20 20:20
-600|A|제주국제공항 제주도청신제주로터리 한라병원 상예입구 중문관광단지입구 제주국제컨벤션센터 약천사 제주월드컵경기장 서귀포여자고등학교 서귀포칼호텔|36 06:00 21:50
-800|A|제주버스터미널 제주국제공항5 제주도청신제주로터리 한라병원 동광환승정류장 제주월드컵경기장서귀포버스터미널 서귀포환승정류장|20 06:00 22:00
-810-1|L|대천환승정류장 송당로타리 비자림 용눈이오름 다랑쉬오름입구 송당로타리 동백동산습지센터 선인동 대천환승정류장|16 08:30 17:30
-810-2|=810-1|16 08:30 17:30
-추자|L|추자항여객선터미널 추자면사무소 영흥리사무소 추자교 묵리 신양2리 신양항대합실 신양1리사무소 예초리 신양1리사무소 묵리 추자교 영흥리사무소 추자항여객선터미널|13 07:00 20:00
-`;
-
-const argv = process.argv.slice(2), COMPARE = argv.includes('--compare');
-const parse = t => t.trim().split('\n').map(l => { const [no, mode, via = '', run] = l.split('|'); const eq = mode[0] === '='; return { no, mode, via: eq ? [] : via.split(' ').filter(Boolean), run: (eq ? via : run)?.split(' ').filter(Boolean) }; });
-const spec = [...parse(VIA), ...parse(TRUNK)], byNo = new Map(spec.map(r => [r.no, r]));
-const files = new Map(); // 번호 → { km, runs, gap: [최소, 최대], first, end, days }
-for (const pk of ['15051474', '15051473', '15051472', '3083722']) for (const r of readRaw(pk)) {
-  const no = r['노선명'].replace(/\(.*$/, ''), day = /\((평일|휴일)운행\)/.exec(r['노선명'])?.[1], g = /(\d+)~(\d*)/.exec(r['배차간격(분)(평일)'] || '') || /^(\d+)$/.exec(r['배차간격(분)(평일)'] || '');
-  const id = pk === '15051472' && /^704/.test(no) ? (/3\)/.test(r['노선명']) && /1/.test(r['노선명'].slice(3)) ? '704-1' : no.length > 3 ? no : '704-2') : no;
-  files.set(id, { km: +r['거리(km)'] || 0, runs: +(r['1일운행횟수(평일)'] || r['1일 운행횟수']), gap: g && +g[1] ? [+g[1], +(g[2] || g[1])] : null, first: hhmm(r['운행시작시간']), end: hhmm(r['운행종료시간']), day });
+const argv = process.argv.slice(2), COMPARE = argv.includes('--compare'), DIR = path.join(RAW, 'jeju');
+if (argv.includes('--get')) {
+  const B = 'https://bus.jeju.go.kr', ask = (...a) => execFileSync('curl', ['-sSf', '-m', '60', '--retry', '4', '--retry-all-errors', '-A', 'Mozilla/5.0', ...a], { maxBuffer: 1 << 26 }), list = {};
+  fs.mkdirSync(DIR, { recursive: true });
+  for (let t = 0; t < 10; t++) for (const r of JSON.parse(ask('-d', 'GROUTE_TYPE=' + t, B + '/publicTrafficInformation/getBusRouteNum'))) list[r.GSCHEDULE_ID] ||= [t, r.GSCHEDULE_NM];
+  for (const id in list) { const f = path.join(DIR, id + '.xlsx'); if (!fs.existsSync(f)) fs.writeFileSync(f, ask(`${B}/data/schedule/downScheduleExcel?gscheduleId=${id}`)); }
+  fs.writeFileSync(path.join(DIR, 'list.json'), JSON.stringify(list)); console.log('시간표', Object.keys(list).length); process.exit(0);
 }
 
+/** xlsx → [{ title, rows: [[글자, ...], ...] }] */
+function sheets(file) {
+  const b = fs.readFileSync(file), end = b.lastIndexOf('PK\x05\x06'), F = new Map();
+  for (let i = 0, p = b.readUInt32LE(end + 16); i < b.readUInt16LE(end + 10); i++) {
+    const n = b.readUInt16LE(p + 28), h = b.readUInt32LE(p + 42), s = h + 30 + b.readUInt16LE(h + 26) + b.readUInt16LE(h + 28), d = b.subarray(s, s + b.readUInt32LE(p + 20));
+    F.set(b.toString('utf8', p + 46, p + 46 + n), (b.readUInt16LE(p + 10) ? zlib.inflateRawSync(d) : d).toString('utf8')); p += 46 + n + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32);
+  }
+  const text = x => x.replace(/<[^>]*>/g, '').replace(/&#(x?)([0-9a-f]+);/gi, (_, h, v) => String.fromCodePoint(parseInt(v, h ? 16 : 10))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const shared = [...(F.get('xl/sharedStrings.xml') || '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => text(m[1]));
+  return [...F.get('xl/workbook.xml').matchAll(/<sheet name="([^"]*)"[^>]*sheetId="(\d+)"/g)].map(m => ({
+    title: text(m[1]), rows: [...F.get(`xl/worksheets/sheet${m[2]}.xml`).matchAll(/<row [^>]*>([\s\S]*?)<\/row>/g)].map(r => {
+      const o = []; for (const c of r[1].matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) { const i = [...c[1]].reduce((a, q) => a * 26 + q.charCodeAt(0) - 64, 0) - 1, v = text(c[3] || ''); o[i] = (/t="s"/.test(c[2]) ? shared[+v] : v).trim(); }
+      return Array.from(o, v => v ?? '');
+    }),
+  }));
+}
+
+// 정류장 이름의 [동], [남]은 길 어느 쪽인지, (가상정류소), (종점), (하차전용)은 관리용 표시라 뺀다
+const tidy = n => clean(n).replace(/\[(동|서|남|북)\]/g, '').replace(/\((가상정류소|가상|종점|출발지|하차전용)\)/g, '').trim();
+const STOPS = nationalStops().filter(s => s.city.includes('제주특별자치도') && !/가상|시티투어/.test(s.name)).map(s => ({ ...s, side: /\[(동|서|남|북)\]/.exec(s.name)?.[1], name: tidy(s.name), k: key(tidy(s.name)), at: xz(s.lon, s.lat) }));
 const dist = (a, b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]);
-const groups = new Map();
-const candidates = n => {
-  if (!groups.has(n)) { const k = key(n); let L = STOPS.filter(s => key(s.name) === k); if (!L.length) L = STOPS.filter(s => key(s.name).startsWith(k)); if (!L.length) L = STOPS.filter(s => key(s.name).includes(k)); groups.set(n, L); }
-  return groups.get(n);
-};
-const lost = new Map();
-/** 이름 목록을 정류장으로: 같은 이름이 여럿이면 이은 거리가 가장 짧은 조합을 고른다 */
-function resolve(names, no) {
-  const C = names.map(n => { const c = candidates(n); if (!c.length) lost.set(n, [...(lost.get(n) || []), no]); return c; }).filter(c => c.length);
-  let cost = C[0].map(() => 0); const back = [];
-  for (let i = 1; i < C.length; i++) { const b = [], next = C[i].map((s, j) => { let m = Infinity; C[i - 1].forEach((p, k) => { const d = cost[k] + dist(p, s); if (d < m) { m = d; b[j] = k; } }); return m; }); back.push(b); cost = next; }
-  let k = cost.indexOf(Math.min(...cost)); const out = [C.at(-1)[k]];
-  for (let i = C.length - 2; i >= 0; i--) { k = back[i][k]; out.push(C[i][k]); }
-  return out.reverse();
+
+// 시간표의 줄임말을 공식 정류장 이름에 맞춘다
+const SAME = { 공항: '제주국제공항입구', 제주공항: '제주국제공항입구', 제주국제공항: '제주국제공항입구', 터미널: '제주버스터미널', 버스터미널: '제주버스터미널', 제주터미널: '제주버스터미널', 시청: '제주시청', 여상: '제주여자상업고등학교', 제대: '제주대학교', 제주대: '제주대학교', 국제부두: '국제여객선터미널', 제주부두: '국제여객선터미널', 신제주로터리: '제주도청신제주로터리', 도청: '제주도청신제주로터리', 제주도청: '제주도청신제주로터리', 운진항: '모슬포남항여객선터미널', 모슬포남항: '모슬포남항여객선터미널', 칼호텔: '서귀포칼호텔', 서귀포터미널: '서귀포버스터미널', 신서귀포터미널: '서귀포버스터미널', 서귀포구터미널: '서귀포시구버스터미널', 구터미널: '서귀포시구버스터미널', 서귀여고: '서귀포여자고등학교', 서귀여중: '서귀포여자중학교', 서귀고: '서귀포고등학교', 중앙여고: '제주중앙여자고등학교', 중앙여중: '제주중앙여자중학교', 제주여고: '제주여자중고등학교', 제주여중고: '제주여자중고등학교', 신성여고: '신성여자중고등학교', 신성여중고: '신성여자중고등학교', 남주고: '남주중고등학교', 삼성여고: '삼성여자고등학교', 컨벤션센터: '제주국제컨벤션센터', 오일장: '제주민속오일장', 서귀포오일시장: '서귀포향토오일시장', 오일시장: '서귀포향토오일시장', 함덕해수욕장: '함덕환승정류장', 함덕서우봉해변: '함덕환승정류장', 조천: '조천환승정류장', 정존마을: '정존마을', 중앙로사거리: '중앙로', 관덕정: '관덕정', 신제주: '제주도청신제주로터리',
+  제주민속오일시장: '제주민속오일장', 외도부영12차아파트: '외도부영1차아파트', 외도부영12차: '외도부영1차아파트', 하귀휴먼시아12단지: '하귀휴먼시아1단지', 한림공고: '한림항공우주고등학교', 법원: '제주지방법원', 오현고: '오현중고등학교', 오현중고교: '오현중고등학교', 첨단과학단지: '첨단과기단지입구교학촌아파트', 남군농협: 'NH농협남제주지점', 제주국제대학교환승주차장: '국제대학교환승주차장', 제주대병원: '제주대학교병원', 제주대학병원: '제주대학교병원', 사대부속고등학교: '사대부고', 사대부중: '제주사대부설중학교', 사대부중고: '제주사대부설중학교', 강창학경기장: '강창학종합경기장', 남원체육관: '남원생활체육관', 금능으뜸원해변: '금능해수욕장', 김녕성세기해변: '김녕해수욕장', 영실지소: '한라산국립공원영실지소', 서광동리보건진료소: '서광동보건진료소', 제주교육대학교: '제주대학교교육대학', 송당: '송당리마을', 구몰리동: '구몰니동', 삼양: '삼양종점', 신례리: '신례초등학교', 동홍동청소년문화의집: '동홍청소년문화의집', 약근천: '켄싱턴리조트악근천', 서광넙개오름: '서광리넙게오름', 서광리넙개오름: '서광리넙게오름', 화북공업단지: '공업단지', 제주여상: '제주여자상업고등학교', 파라나스호텔: '파르나스호텔', 서중: '제주서중학교', 모슬포운진항: '모슬포남항여객선터미널', 곽지과물해변: '곽지해수욕장', 제주여중고등학교: '제주여자중고등학교', 신성여중고등학교: '신성여자중고등학교', 연동대림아파트: '연동대림1차아파트', 제주시보건소: '제주보건소정문', 해병9여단: '해병대제9여단', 용두암현대아파트: '용두암현대1차아파트', 용담로터리: '용담사거리', 출입국관리사무소: '성화마을', 관음사등산로입구: '관음사탐방로입구', 선흘2리마을: '선흘2리노인회관', 광양사거리: '광양', 남주고등학교: '남주중고등학교', 성읍동문동: '성읍동문통', 김녕장례식장: '김녕장례문화센터', 강정크루즈터미널: '강정크루즈여객터미널' };
+const norm = v => key(v).replace(/[\u00b7→※*:]/g, '').replace(/^구\.?/, '').replace(/([가-힣]{2,}?)R$/, '$1로터리').replace(/A$|아파트$/, '아파트').replace(/5거리/, '오거리').replace('로타리', '로터리').replace(/정류소$/, '정류장').replace(/해변$/, '해수욕장').replace(/여중고$/, '여자중고등학교').replace(/여고$/, '여자고등학교').replace(/여중$/, '여자중학교').replace(/([가-힣]{2,})초$|초교$/, (m, a) => (a || '') + '초등학교').replace(/([가-힣]{2,})중$/, '$1중학교').replace(/([가-힣]{2,})고$/, '$1고등학교').replace(/대교$/, '대교');
+const NAMES = new Map(); // 이름(과 빗금으로 나뉜 이름, 괄호 안 이름) → 정류장
+for (const s of STOPS) for (const n of new Set([s.name, ...s.name.split(/[\/,]/), ...[...s.name.matchAll(/\(([^)]*)\)/g)].map(m => m[1])].flatMap(v => { const k = key(v); return [k, k.replace(/환승정류장$/, ''), k.replace(/^제주(시|국제)?/, '')]; }))) if (n.length > 1) { if (!NAMES.has(n)) NAMES.set(n, new Set()); NAMES.get(n).add(s); }
+const KEYS = [...NAMES.keys()], found = new Map(), lost = new Map();
+/** 시간표에 적힌 이름 → { L: 후보 정류장, sure: 이름이 똑같은가 } */
+function candidates(name) {
+  if (found.has(name)) return found.get(name);
+  const side = /[\[(](동|서|남|북)(?:쪽)?[\])]\s*$/.exec(name)?.[1], raw = name.replace(/[\[(](동|서|남|북)(?:쪽)?[\])]\s*$/, '');
+  const inside = [...raw.matchAll(/\(([^)]*)\)/g)].map(m => m[1]), parts = [raw.replace(/\([^)]*\)/g, ''), ...raw.replace(/\([^)]*\)/g, '').split('/'), ...inside].map(v => v.trim()).filter(Boolean);
+  let L = new Set(), sure = false;
+  for (const p of parts) { for (const k of new Set([key(p), norm(p), SAME[key(p)], SAME[norm(p)]].filter(Boolean))) for (const e of [k, k + '리', k + '동', k.replace(/(리|동|마을)$/, '')]) if (e.length > 1) for (const s of NAMES.get(e) || []) L.add(s); if (L.size) { sure = true; break; } }
+  if (!L.size) for (const p of parts) { const k = norm(p); if (k.length < 3) continue; for (const n of KEYS) if (n.includes(k) || n.length > 3 && k.includes(n)) for (const s of NAMES.get(n)) L.add(s); if (L.size) break; }
+  if (side && [...L].some(s => s.side === side)) { L = new Set([...L].filter(s => s.side === side)); }
+  const v = { L: [...L].slice(0, 60), sure, side: !!side }; found.set(name, v); return v;
+}
+/** 경유지 이름들 → 정류장. 이은 거리가 가장 짧은 조합을 고르고, 크게 돌아가게 하는 이름은 다른 곳을 가리킨다고 보고 건너뛴다 */
+function resolve(names) {
+  const C = names.map(candidates), at = C.map((c, i) => c.L.map(s => ({ i, s }))), N = at.flat(), skip = Array(names.length + 1).fill(0);
+  C.forEach((c, i) => { skip[i + 1] = skip[i] + (!c.L.length ? 0 : c.sure ? 15000 : 2500); });
+  at.forEach((Q, i) => { for (const q of Q) { q.c = skip[i]; for (let j = Math.max(0, i - 6); j < i; j++) for (const p of at[j]) { const d = p.c + skip[i] - skip[j + 1] + dist(p.s, q.s); if (d < q.c || !q.from && i && d < q.c + 1) { q.c = d; q.from = p; } } } });
+  let e = null; for (const q of N) { const t = q.c + skip[names.length] - skip[q.i + 1]; if (!e || t < e.t) e = { t, q }; }
+  const out = []; for (let q = e?.q; q; q = q.from) out.push([q.i, q.s, C[q.i].side]); out.reverse();
+  names.forEach((n, i) => { if (!out.some(o => o[0] === i)) lost.set(n, (lost.get(n) || 0) + 1); });
+  return out;
 }
 // 이름에 가는 방향이 적힌 정류장: [동쪽으로, 남쪽으로]
 const WAY = { '아라방면': [0, 1], '광양방면': [0, -1], '노형로 방향': [-1, 0], '동광로 방향': [1, 0] }, wayOf = s => WAY[/\((아라방면|광양방면|노형로 방향|동광로 방향)\)/.exec(s.name)?.[1]];
 /** 가는 방향의 오른쪽 정류장으로 바꾼다: 200 m 안에 이름이 같은 짝이 있으면 */
-function sides(L, namedOnly) {
+function sides(L, namedOnly, fixed) {
   return L.map((s, i) => {
-    if (namedOnly && !wayOf(s)) return s;
+    if (namedOnly && !wayOf(s) || fixed?.has(s)) return s;
     const a = L[i - 1] || s, b = L[i + 1] || s, dx = b.at[0] - a.at[0], dz = b.at[1] - a.at[1];
-    const twins = STOPS.filter(o => o !== s && key(o.name) === key(s.name) && dist(o, s) < 200); if (!twins.length || !(dx || dz)) return s;
+    const twins = (NAMES.get(s.k) ? [...NAMES.get(s.k)] : []).filter(o => o !== s && o.k === s.k && dist(o, s) < 200); if (!twins.length || !(dx || dz)) return s;
     if (wayOf(s)) return [s, ...twins].filter(wayOf).reduce((m, o) => { const f = q => wayOf(q)[0] * dx + wayOf(q)[1] * dz; return f(o) > f(m) ? o : m; });
     const r = o => ((o.at[1] - s.at[1]) * dx - (o.at[0] - s.at[0]) * dz) / Math.hypot(dx, dz); // z는 남쪽: 오른쪽이 +
     return twins.reduce((m, o) => r(o) > r(m) + 3 ? o : m, s);
   });
 }
-const same = L => L.filter((s, i) => !i || key(s.name) !== key(L[i - 1].name) || dist(s, L[i - 1]) > 400);
+const same = L => L.filter((s, i) => !i || s.k !== L[i - 1].k || dist(s, L[i - 1]) > 400);
+/** 골목 안쪽 경유지에 들렀다 되돌아 나오며 같은 정류장을 두 번 지나는 곳은 처음 것만 남긴다 */
+const straight = L => L.filter((s, i) => !L.slice(Math.max(0, i - 3), i).some(o => o.k === s.k && dist(o, s) < 400));
 const MAIN = roadGraph([33.2, 126.14, 33.57, 126.99]), CHUJA = roadGraph([33.93, 126.27, 33.98, 126.36], 200), G = { snap: (x, z) => MAIN.snap(x, z) || CHUJA.snap(x, z), route: (a, b) => MAIN.route(a, b) || CHUJA.route(a, b) }, WIDE = 32; // 제주 큰길은 중앙차로와 넓은 보도가 있어 정류장이 길 가운데에서 25 m 넘게 떨어진 곳이 많다
 const grid = new Map(); for (const s of STOPS) { const k = Math.floor(s.at[0] / 200) + ',' + Math.floor(s.at[1] / 200); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
 /** 게임 지도에서 길이 끊긴 곳(공항 안, 국제여객선터미널)은 길에 닿는 가장 가까운 정류장부터 잇는다 */
 const hooks = new Map();
 const hook = s => { if (!hooks.has(s)) hooks.set(s, G.snap(...s.at) ? s.at : STOPS.filter(o => dist(o, s) < 900 && G.snap(...o.at)).sort((a, b) => dist(a, s) - dist(b, s))[0]?.at || s.at); return hooks.get(s); };
 const legs = new Map(), broken = new Set();
-/** 두 정류장 사이의 길가 정류장을 지나는 차례대로 { mid, m }. 길 양쪽에 짝이 있으면 가는 방향 오른쪽 것만 */
+/** 두 정류장 사이의 길가 정류장을 지나는 차례대로 { mid, m }. 가는 방향 왼쪽 정류장은 300 m 안에 오른쪽 정류장이 없을 때만 */
 function leg(a, b) {
   const k = a.id + '>' + b.id; if (legs.has(k)) return legs.get(k);
   const P = G.route(hook(a), hook(b)), got = new Map(); let at = 0;
@@ -277,60 +108,97 @@ function leg(a, b) {
     }
     at += L;
   }
-  const L = [...got].filter(([s]) => s !== a && s !== b && key(s.name) !== key(a.name) && key(s.name) !== key(b.name)).sort((p, q) => p[1].at - q[1].at);
-  const v = { mid: L.filter(([s, q]) => q.right || !L.some(([o, p]) => p.right && key(o.name) === key(s.name) && Math.abs(p.at - q.at) < 300)).map(([s]) => s), m: at };
+  const L = [...got].filter(([s]) => s !== a && s !== b && s.k !== a.k && s.k !== b.k).sort((p, q) => p[1].at - q[1].at);
+  const v = { mid: L.filter(([s, q]) => q.right || !L.some(([, p]) => p.right && Math.abs(p.at - q.at) < 300)).map(([s]) => s), m: at };
   legs.set(k, v); return v;
 }
-const memo = new Map();
-function trace(names, no, express) {
-  const k = (express ? 'X' : '') + names.join(' ');
-  if (!memo.has(k)) {
-    const v = same(sides(resolve(names, no))), out = [v[0]]; let m = 0;
-    for (let i = 1; i < v.length; i++) { const l = leg(v[i - 1], v[i]); m += l.m; if (!express) out.push(...l.mid); out.push(v[i]); }
-    memo.set(k, { stops: same(sides(out, express)), km: +(m / 1000).toFixed(1) });
-  }
-  return memo.get(k);
-}
 
-const hm = m => String(m / 60 | 0).padStart(2, '0') + ':' + String(Math.round(m) % 60).padStart(2, '0');
-const mins = t => +t.slice(0, 2) * 60 + +t.slice(3), OFF = ['06:00', '06:00', 0];
-const kindOf = (no, mode) => /^(3|5)00\d$/.test(no) ? 'night' : mode === 'A' ? 'airport' : mode[0] === 'X' ? 'express' : /^7/.test(no) ? 'rural' : /^8[12]0/.test(no) || mode === 'L' || mode[0] === '=' ? 'loop' : 'city';
+const mins = v => { const m = /(\d{1,2}):(\d{2})/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; };
+const hm = m => String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'), OFF = ['06:00', '06:00', 0];
 const national = new Map(); // 번호 → 방향별 정류장 수
 for (const r of readRaw('15129754')) if (/제주|^급행버스$|^관광지순환버스$/.test(r['교통수단 상세구분명'])) { const no = r['노선번호'].replace(/-\d+$/, ''); if (+r['경유정류장수'] > 1) national.set(no, [...(national.get(no) || []), +r['경유정류장수']]); }
 
-const routes = [], report = [];
-for (const r of spec) {
-  const src = r.mode[0] === '=' ? byNo.get(r.mode.slice(1)) : r, loop = src.mode === 'L' || src.mode === 'XL' || r.mode[0] === '=', one = r.mode === 'O', names = r.mode[0] === '=' ? [...src.via].reverse() : src.via;
-  const express = src.mode[0] === 'X' || src.mode === 'A';
-  const go = trace(names, r.no, express), ret = loop || one ? null : trace([...names].reverse(), r.no, express);
-  const stops = ret ? same([...go.stops, ...ret.stops]) : go.stops, est = ['stops'], f = files.get(r.no) || files.get(r.no.replace(/-\d$/, ''));
-  let runs, first, last;
-  if (r.run?.length || src.run?.length) { [runs, first, last] = r.run?.length ? r.run : src.run; runs = +runs; est.push('runs', 'hours'); }
-  else if (f?.runs) {
-    // 공식 횟수는 두 방향을 합친 수일 때가 많다. 횟수 x 배차간격이 하루를 훌쩍 넘으면(22시간) 합친 수이므로 반으로 나눈다
-    const gap = f.gap && (f.gap[0] + f.gap[1]) / 2, both = gap ? (f.runs - 1) * gap > 1300 : !loop && !one;
-    runs = Math.max(1, Math.round(f.runs / (both ? 2 : 1)));
-    if (f.first) { first = f.first; last = one || runs < 2 ? first : hm(Math.max(mins(first) + 15 * (runs - 1), mins(f.end) + (mins(f.end) < 720 ? 1440 : 0) - go.km * 2.4)); if (runs > 1) est.push('hours'); }
-    else { const s = /^7/.test(r.no) ? 400 : 370, span = runs < 2 ? 0 : Math.max(780, Math.min(/^7/.test(r.no) ? 840 : 960, gap ? gap * (runs - 1) : 900)); first = hm(s); last = hm(s + span); est.push('hours'); }
-  } else { runs = 8; first = '06:40'; last = '20:00'; est.push('runs', 'hours'); } // 서귀포 읍면: 횟수가 없는 파일(15051568). 같은 구실의 제주시 읍면 노선은 8 ~ 13회
-  const day = [first, last, runs];
-  routes.push({ id: r.no, no: r.no, kind: kindOf(r.no, src.mode), from: stops[0].name, to: (ret ? go.stops : stops).at(-1).name, ...(ret && { turn: go.stops.length - 1 }), stops, wd: f?.day === '휴일' ? OFF : day, ...(f?.day && { sat: f.day === '휴일' ? day : OFF, sun: f.day === '휴일' ? day : OFF }), est });
-  report.push([r.no, go.stops.length, ret?.stops.length ?? '', (national.get(r.no) || national.get(r.no.replace(/-\d$/, '')) || []).sort((a, b) => a - b).join(','), go.km, f?.km || '', day.join(' ')]);
+const list = JSON.parse(fs.readFileSync(path.join(DIR, 'list.json'), 'utf8')), T = new Map(), ends = new Map(), dropped = []; // '번호|경유지' → { no, type, names, rows: { wd, sat, sun } }
+for (const [id, [type, label]] of Object.entries(list)) {
+  if (type === 7) continue; // 시티투어
+  for (const { title, rows } of sheets(path.join(DIR, id + '.xlsx'))) {
+    const no = /^\s*([\d-]*\d)/.exec(title)?.[1], h = rows.findIndex(r => r.some(c => c.replace(/\s/g, '') === '구분'));
+    if (!no || h < 1 || /짝수일/.test(title)) { dropped.push(title); continue; } // 우도의 홀수일과 짝수일 노선은 하루씩 번갈아 다닌다. 홀수일 것만 쓴다
+    const raw = rows.slice(0, h).flat().sort((a, b) => (b.match(/[-→~]/g) || []).length - (a.match(/[-→~]/g) || []).length)[0]; let via = raw;
+    const head = /[\[(](\d{3}(?:-\d+)?(?=번|\])|\d+(?:-\d+)?(?=번))(?![^\])]*종점)[^\])]*[\])]/g, heads = [...via.matchAll(head)], own = heads.findIndex(m => m[1] === no); // 한 칸에 '[251번] ... [252번] ...'처럼 여러 노선이 적혀 있다
+    if (own >= 0) via = via.slice(heads[own].index + heads[own][0].length, heads[own + 1]?.index);
+    via = via.split(/※|\*|\/ ?\*/)[0].replace(/^[\d-]+번\s*:/, '');
+    const last = new RegExp(`\\[${no}번 종점: ([^\\]]*)\\]`).exec(raw)?.[1] || ends.get(no); if (last) ends.set(no, last); // 601번은 600번 길을 가다 먼저 끝난다
+    const names = via.replace(/\[(?!(?:동|서|남|북)\])[^\]]*\]/g, '').replace(/\(([^)]*)\)/g, m => m.replace(/[-→~\n]/g, ',')).split(/[-→>~↔\n]+/).map(v => v.trim()).filter(v => v.length > 1 && !/^\([^()]*\)$/.test(v)); // 이름 전체가 괄호 안이면 일부 시간만 들르는 곳이다
+    if (last && names.includes(last)) names.splice(...(/^공항|^제주/.test(names[0]) ? [names.indexOf(last) + 1, 99] : [0, names.indexOf(last)]));
+    const H = rows[h].map(c => c.replace(/\s/g, '')), nc = H.findIndex(c => c === '노선번호'), cols = H.map((c, i) => i).filter(i => H[i] && !/구분|노선번호|비고/.test(H[i])), note = H.findIndex(c => /비고/.test(c));
+    const trips = [];
+    for (const r of rows.slice(h + 1)) {
+      if (nc >= 0 && r[nc] && r[nc].replace(/번|\s|\([^)]*\)/g, '') !== no) continue;
+      const memo = (r[note] || '').replace(/\s/g, ''), t = cols.map(c => mins(r[c])); if (t.filter(v => v !== null).length < 2 || /크루즈입항일|운행중단/.test(r.join('').replace(/\s/g, ''))) continue;
+      const a = t.findIndex(v => v !== null), b = t.findLastIndex(v => v !== null); let day = 0; // 자정을 넘긴 시각은 24시부터 센다
+      const u = t.map((v, i) => { if (v === null) return null; const p = t.slice(0, i).findLast(q => q !== null); if (p != null && v < p - 600) day = 1440; return v + day; }); if (u[a] < 210) for (let i = 0; i < u.length; i++) if (u[i] !== null) u[i] += 1440;
+      const we = /(주말|공휴일)운행/.test(memo) && !/안함|미운행/.test(memo) || /평일운행안함/.test(memo), wk = !we && /(토|휴일).*(안함|미운행)/.test(memo);
+      trips.push({ u, a, b, days: we ? 'sat sun' : wk ? 'wd' : 'wd sat sun' });
+    }
+    if (!trips.length || names.length < 2) { dropped.push(title); continue; }
+    const day = /토요일/.test(title) ? 'sat' : /휴일/.test(title) ? 'hol' : /평일/.test(title) ? 'wd' : 'all', k = no;
+    if (!T.has(k)) T.set(k, []); T.get(k).push({ no, type, title, names, trips, day, cols: cols.length, label });
+  }
+}
+
+const compact = L => { const v = [...new Set(L)].sort((a, b) => a - b); return v.length ? v.length > 2 ? v.map(hm) : [hm(v[0]), hm(v.at(-1)), v.length] : OFF; };
+const kindOf = (s, loop) => s.type === 9 ? 'night' : s.type === 6 ? 'airport' : s.type === 0 ? 'village' : s.type === 4 || /^50[01]/.test(s.no) || /급행|수요맞춤/.test(s.title + s.label) ? 'express' : s.type === 5 ? 'rural' : loop ? 'loop' : 'city';
+const routes = [], report = [], cuts = [];
+for (const [no, S] of T) {
+  // 평일 시트와 휴일 시트는 같은 방향끼리 한 노선으로 묶는다: 처음과 끝 경유지가 같고 요일이 다르면 짝
+  const dirs = [];
+  for (const s of S) {
+    const same = dirs.find(d => s.day !== 'all' && !d.some(o => o.day === s.day || o.day === 'all') && d[0].cols === s.cols && d[0].names.slice(0, 3).some(n => s.names.slice(0, 3).includes(n)) && d[0].names.slice(-3).some(n => s.names.slice(-3).includes(n)));
+    if (same) same.push(s); else if (!dirs.some(d => d.length === 1 && d[0].day === s.day && d[0].names.join() === s.names.join() && JSON.stringify(d[0].trips) === JSON.stringify(s.trips))) dirs.push([s]);
+  }
+  dirs.forEach((d, di) => {
+    const s = d.find(o => o.day === 'wd') || d[0], R = resolve(s.names), days = new Set(d.map(o => o.day)); if (R.length < 2) { dropped.push(s.title); return; }
+    const loop = R[0][1].k === R.at(-1)[1].k || dist(R[0][1], R.at(-1)[1]) < 400, kind = kindOf(s, loop), fixed = new Set(R.filter(r => r[2]).map(r => r[1]));
+    // 정류장과 처음부터의 거리
+    const via = same(sides(R.map(r => r[1]), false, fixed)); let stops = [via[0]], m = 0, listed = kind === 'express' || kind === 'airport';
+    for (let i = 1; i < via.length; i++) { const l = leg(via[i - 1], via[i]); m += l.m; if (!listed) stops.push(...l.mid); stops.push(via[i]); }
+    if (!listed && s.names.length > stops.length * .75) { listed = true; stops = via; } // 정류장을 거의 다 적어 놓은 시간표는 적힌 것만 쓴다
+    stops = straight(sides(same(stops), listed, fixed)); if (stops.length < 2) { dropped.push(s.title); return; }
+    const D = [0]; for (let i = 1; i < stops.length; i++) D.push(D[i - 1] + dist(stops[i - 1], stops[i]));
+    // 표의 칸마다 처음부터 끝까지의 시간 가운데 어디쯤인지: 중간에서 떠나거나 끝나는 차를 그 자리의 정류장에 맞춘다
+    const all = d.flatMap(o => o.trips), A = Math.min(...all.map(t => t.a)), Z = Math.max(...all.map(t => t.b)), full = all.filter(t => t.a === A && t.b === Z), med = v => v.sort((a, b) => a - b)[v.length >> 1];
+    const spot = c => { if (c === A) return 0; if (c === Z) return stops.length - 1; const q = full.filter(t => t.u[c] !== null).map(t => (t.u[c] - t.u[A]) / Math.max(1, t.u[Z] - t.u[A])); if (!q.length) return null; const x = med(q) * D.at(-1); let b = 0; D.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(D[b] - x)) b = i; }); return b; };
+    const G2 = new Map();
+    for (const o of d) for (const t of o.trips) {
+      const a = spot(t.a), b = spot(t.b), k = a === null || b === null || b - a < 1 ? '0-' + (stops.length - 1) : a + '-' + b; if (a === null || b === null || b - a < 1) cuts.push(no);
+      if (!G2.has(k)) G2.set(k, { wd: [], sat: [], sun: [] });
+      const on = o.day === 'all' ? t.days.split(' ') : o.day === 'sat' ? ['sat'] : o.day === 'hol' ? (days.has('sat') ? ['sun'] : ['sat', 'sun']) : days.has('hol') || days.has('sat') ? ['wd'] : /평일/.test(o.title) && S.some(q => /휴일/.test(q.title)) ? ['wd'] : t.days.split(' ');
+      for (const w of on) G2.get(k)[w].push(t.u[t.a]);
+    }
+    let n = 0;
+    for (const [k, g] of [...G2].sort((a, b) => b[1].wd.length - a[1].wd.length)) {
+      const [a, b] = k.split('-').map(Number), L = stops.slice(a, b + 1), wd = compact(g.wd), sat = compact(g.sat), sun = compact(g.sun), exact = listed && R.length >= s.names.length * .9, part = a > 0 || b < stops.length - 1;
+      const eq = (x, y) => JSON.stringify(x) === JSON.stringify(y), est = exact && !part ? [] : ['stops'];
+      routes.push({ id: no + '-' + 'abcdefgh'[di] + (n++ || ''), no, kind, from: L[0].name, to: L.at(-1).name, stops: L, wd, ...(!eq(sat, wd) && { sat }), ...((!eq(sun, wd) || !eq(sat, wd)) && { sun }), ...(est.length && { est }) });
+    }
+    report.push([no, 'abcdefgh'[di], stops.length, (national.get(no) || national.get(no.replace(/-\d$/, '')) || []).sort((x, y) => x - y).join(','), (m / 1000).toFixed(1), R.length + '/' + s.names.length, G2.size, all.length, s.title]);
+  });
 }
 const L = (n, what) => ({ name: what, license: '이용허락범위 제한 없음', url: `https://www.data.go.kr/data/${n}/fileData.do` });
 writeCity('jeju', 'jeju', {
   city: '제주특별자치도',
   sources: [
-    { ...L(15051474, '제주특별자치도_제주시내버스노선현황'), date: '2025-12-31', for: '번호, 경유지, 평일 횟수, 거리' },
-    { ...L(15051473, '제주특별자치도_서귀포시내버스노선현황'), date: '2025-12-31', for: '번호, 경유지, 평일 횟수, 거리' },
-    { ...L(15051472, '제주특별자치도_읍면지선버스노선현황'), date: '2025-12-31', for: '번호, 경유지, 평일 횟수, 거리' },
-    { ...L(3083722, '제주특별자치도_심야버스노선현황'), date: '2025-12-31', for: '번호, 경유지, 횟수, 운행 시작과 끝' },
-    { ...L(15051568, '제주특별자치도서귀포시_읍면지선버스노선현황'), date: '2026-10-15', for: '서귀포 읍면 노선의 번호와 경유지' },
-    { ...L(15129754, '국토교통부_대중교통 노선현황'), date: '2026-07-03', for: '급행과 간선의 번호, 기점과 종점, 방향별 정류장 수(대조)' },
+    { ...L(3043887, '제주특별자치도_제주버스시간표정보 (제주버스정보시스템 시간표 엑셀)'), date: '2026-12-24', for: '번호, 방향별 경유지, 평일과 휴일의 출발 시각' },
     { ...L(15067528, '국토교통부_전국 버스정류장 위치정보'), date: '2026-11-09', for: '정류장 이름과 자리' },
+    { ...L(15129754, '국토교통부_대중교통 노선현황'), date: '2026-07-03', for: '방향별 정류장 수(대조)' },
   ],
   routes,
 });
-if (lost.size) console.log('못 찾은 이름', [...lost].map(([n, a]) => `${n}(${[...new Set(a)]})`).join(', '));
 if (broken.size) console.log('길로 못 이은 구간', [...broken].join('; '));
-if (COMPARE) console.log(['번호', '갈 때', '올 때', '공식 정류장 수', 'km', '공식 km', '운행'].join('\t') + '\n' + report.map(r => r.join('\t')).join('\n'));
+if (dropped.length) console.log('넣지 않은 시간표', dropped.join('; '));
+if (COMPARE) {
+  console.log('자리를 못 찾은 이름', lost.size, [...lost].sort((a, b) => b[1] - a[1]).map(([n, c]) => n + ' ' + c).join(', '));
+  console.log('중간 출발 자리를 못 정한 차', cuts.length, [...new Set(cuts)].join(' '));
+  console.log(['번호', '방향', '정류장', '공식 정류장 수', 'km', '찾은 경유지', '나눈 수', '편', '시트'].join('\t') + '\n' + report.map(r => r.join('\t')).join('\n'));
+}
