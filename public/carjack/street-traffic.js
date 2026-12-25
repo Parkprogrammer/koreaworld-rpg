@@ -380,8 +380,8 @@ export function createStreetTraffic({ THREE = null } = {}) {
       if (!tbSt) loadTurnBans(tr);
       if (!lnSt) loadLanes(tr);
       if (limSt === 2) limBadge(tr, P, dt);
-      // 긴급차 사이렌은 출동 한 번에 40~90초만 켠다(계속 울리지 않음).
-      for (const ag of tr.agents) if (ag.emg && ag.sr) { if (ag._srN !== ag.spawnN) ag._srN = ag.spawnN, ag._srT = 40 + hash(ag.slot, ag.spawnN) * 50; if ((ag._srT -= dt) <= 0) ag.sr = false; }
+      // 지나가는 긴급차의 사이렌은 40~90초만 켠다(계속 울리지 않음). 출동하거나 싣고 가는 차(ag.em)는 도착할 때까지 켠다.
+      for (const ag of tr.agents) if (ag.emg && ag.sr && !ag.em) { if (ag._srN !== ag.spawnN) ag._srN = ag.spawnN, ag._srT = 40 + hash(ag.slot, ag.spawnN) * 50; if ((ag._srT -= dt) <= 0) ag.sr = false; }
       flow(tr, dt);
       stops(tr, dt);
       garbage(tr, dt);
