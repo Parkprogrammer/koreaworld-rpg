@@ -152,6 +152,17 @@ const released = new Set();
   const c = root.children.find(o => o.name === 'lm-shadow-batch' && o.material.side === THREE.BackSide); assert.notEqual(c, b);
   light.position.x += 300; light.updateMatrixWorld(true); c.onBeforeShadow(renderer, c, null, light);
   assert.ok(c.geometry.drawRange.count > 0 && c.geometry.drawRange.count < all / 3);
+  // Scratch space is shared with the final sort. A second wide part
+  // starts at a nonzero index and must not overwrite the first one.
+  const other = part(new THREE.PlaneGeometry(500, 380, 26, 20), wide.material);
+  other.position.set(-620, 40, -170);
+  scene.updateMatrixWorld(true); for (let i = 0; i < 400; i++) lms.update();
+  const both = root.children.find(o => o.name === 'lm-shadow-batch' && o.material.side === THREE.BackSide);
+  const base = wide.geometry.attributes.position.count;
+  const want = [...wide.geometry.index.array, ...other.geometry.index.array.map(i => i + base)];
+  assert.equal(both.geometry.index.count, want.length);
+  assert.deepEqual(tri(both.geometry.index.array), tri(want));
+  near.remove(other);
   sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(true); near.remove(wide); for (let i = 0; i < 400; i++) lms.update();
 }
 // A part that moves twice goes back to casting by itself.
