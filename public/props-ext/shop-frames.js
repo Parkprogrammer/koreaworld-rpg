@@ -369,7 +369,7 @@ export function createShopFrames({ THREE }, scene) {
     // No word on any board near the camera: they are still loading, so no board counts as one whose sign was taken off.
     const loaded = bays.some(([, f, i]) => worded(f, i) && !isLobby(f[12], f[9] + i * f[10]));
     yield;
-    const list = boxList();
+    const list = boxList(), styled = globalThis.__storefronts;
     const ways = [];          // doors of open shops: x, z, and the way out (interact/shopkeeper.js)
     let count = 0, boards = 0, steps = 0;
     const H = game().heightAt;
@@ -385,6 +385,11 @@ export function createShopFrames({ THREE }, scene) {
       }
       const cx = x + rx * (s + width / 2), cz = z + rz * (s + width / 2), porch = doors.some(p => Math.hypot(p[0] - cx, p[1] - cz) < p[2] + width / 2);
       const stair = porch || real ? null : stairOf(width, seed, bay, height), metal = light ? [.30, .29, .27] : [.052, .058, .064];
+      // This shop has a front of its own (storefronts.js): only the way out of its door is needed here.
+      if (!stair && styled?.owns(cx, cz)) {
+        if (!porch && !shuttered(seed, bay, row, night, rate, open?.has(quad * 4 + (dir > 0 ? i : bays0 - 1 - i)))) { const t = s + leaf(width, bay) + .475; ways.push(x + rx * t, z + rz * t, nx, nz); }
+        continue;
+      }
       const parts = boardParts(width, seed, bay, own, d < CLOSE, porch, stair);
       if (stair) parts.push(...stairParts(width, seed, bay, stair, metal, d < CLOSE));
       if (list.count + parts.length > MAX) break;
@@ -434,7 +439,7 @@ export function createShopFrames({ THREE }, scene) {
     if (!job && ++wait >= 10) {
       wait = 0;
       const dark = st.relief.night?.value ?? 0, rate = st.windowRates?.[3] ?? 1, geos = walls(st.relief.tiles, x, z), near = signsNear(st.relief.tiles, x, z);
-      const k = [Math.round(x / STEP), Math.round(z / STEP), dark > .85 ? rate.toFixed(2) + dark.toFixed(1) : 0, near.rev, ...geos.map(o => o.id)].join();
+      const k = [Math.round(x / STEP), Math.round(z / STEP), dark > .85 ? rate.toFixed(2) + dark.toFixed(1) : 0, near.rev, globalThis.__storefronts?.rev || 0, ...geos.map(o => o.id)].join();
       if (k !== key) { key = k; stats.longest = 0; job = build(x, z, geos, dark, rate, near); }
     }
     stats.busy = !!job;

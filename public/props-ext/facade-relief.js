@@ -55,6 +55,9 @@ export function sample(seed, bay, row) {
 }
 const CHEER = [[.212, .451, .665], [.275, .651, .468], [.888, .637, .147], [.888, .381, .451], [.871, .366, .111], [.485, .381, .693], [.117, .533, .552], [.879, .838, .686]];
 const BRICKS = [[.4, .133, .076], [.279, .071, .043], [.349, .133, .087], [.428, .218, .119]];
+// The stone foot, 1 m high, hides more than half of a window: it is left out. top = its upper edge over the ground at the middle of the bay.
+// The same rule as 'buried windows' in the wall shader (scripts/patches/facade-openings.mjs).
+export const buried = (top, height) => top < 1 + .5 * height;
 // Wall class and body colour, including the regional recolouring outside Seoul (r12Rg). base = world height of the ground there.
 export function wallClass(r, g, b, D, seed, x, z, base) {
   if (D >= 5500 && D < 8500) {
@@ -244,6 +247,7 @@ export function faceWindows(F, o, cx, cz, emit) {
     for (let row = rowA; row <= rowB; row++) {
       if (!named && louvre(c, row)) continue;
       const at = q => y0 + (vb + row + q - v0) * H;
+      if (!over && buried(at(lin) - y0 + D0 + (D1 - D0) * ((bay + .5 - u0) / du), (lin - sill) * H)) continue;
       let ya = at(sill) - EDGE, yb = at(lin) + EDGE, open = 1;
       if (ya < y0) { ya = y0; open = 0; }
       if (ya < foot) ya = foot;
