@@ -1116,6 +1116,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Night sky stars (public/data/stars-bsc5.json) | Yale Bright Star Catalog 5th ed., J2000, V 5.5 and brighter | Public astronomical catalog (NASA ADC, SAO distribution) |
 | District boundaries | Statistics Korea SGIS boundaries via vuski/admdongkor | KOGL Type 1, CC BY 4.0 |
 | Subway stations and lines | Wikidata, OpenStreetMap | CC0-1.0, ODbL-1.0 |
+| Litter bins on the streets of Seoul (`seoul-street-bins.json`, [OA-15069](https://data.seoul.go.kr/dataList/OA-15069/F/1/datasetView.do), November 2025, about 20 m along the street estimated) | Seoul Open Data Plaza (OA-15069, OA-15067, OA-16094, OA-16095) | KOGL Type 1 |
 | Street trees, bus lanes, intersections, safety centres, senior halls, living population | Seoul Open Data Plaza (OA-22904, OA-22396, OA-21072, OA-15052, OA-15439) | KOGL Type 1 |
 | Shop names on signs | Small Enterprise and Market Service commercial district data | KOGL Type 1 |
 | Statistics for the population, economy and governance simulations | Statistics Korea KOSIS, MOIS resident registration population | KOGL Type 1 |
