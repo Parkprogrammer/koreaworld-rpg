@@ -15,31 +15,37 @@
 export const SINK = 0.4;
 // 거리 소품 맞춤(prepareProps): 조각 묶는 틈 PGAP m, 소품 바닥은 지형 최저 − PSINK m, 상자 충돌은 소품에서 PBOX m 안이면 같이 옮김
 export const PGAP = 0.15, PSINK = 0.05, PBOX = 1.5;
-export const FIT_ID = /^palace-(?:kr-hanok-|hanok-bukchon-)/;
+export const FIT_ID = /^palace-(?:kr-hanok-|hanok-(?:bukchon|namsangol))/;
 // Fine parts of a village (userData.strips, scripts/bukchon) follow the standard part in the index, sorted in strips. Those within
-// 60 m of the camera are copied right behind the standard part, so house and fine parts are one draw and the rest never goes to the card.
+// `reach` (60 m unless the village says otherwise) of the camera on both axes are copied right behind the standard part, so house and fine parts are one draw and the rest never goes to the card.
 // dx, dz: model centre minus camera, metres.
 export function nearStrips(o, dx, dz) {
-  const G = o.geometry, u = o.userData, { z, p0, w, at, q0, q1, most } = u.strips, S = at[0], p = z ? -dz : -dx, q = z ? -dx : -dz;
-  const off = k => q < q0[k] - 60 || q > q1[k] + 60;
-  let a = Math.max(0, Math.floor((p - 60 - p0) / w)), b = Math.min(q0.length - 1, Math.floor((p + 60 - p0) / w));
-  while (a <= b && off(a)) a++;
-  while (b >= a && off(b)) b--;
+  const G = o.geometry, u = o.userData, { z, p0, w, at, most, reach: R = 60 } = u.strips, S = at[0], p = z ? -dz : -dx, q = z ? -dx : -dz;
   if (!u.all) {
-    const old = G.index;
-    G.dispose(); u.all = old.array;
-    G.setIndex(new old.constructor(u.all.slice(0, S + most), 1));
+    o.updateMatrix?.(); const old = G.index, all = old.array.slice(), P = G.attributes.position, m = o.matrix.elements, side = new Float32Array((all.length - S) / 3);
+    // The triangles of each strip in the order in which they lie along it, so that one piece of it is one run
+    for (let t = 0; t < side.length; t++) for (let j = 0; j < 3; j++) { const i = all[S + 3 * t + j]; side[t] += (z ? m[0] * P.getX(i) + m[12] : m[10] * P.getZ(i) + m[14]) / 3; }
+    u.side = new Float32Array(side.length);
+    for (let k = 0; k + 1 < at.length; k++) {
+      const a = (at[k] - S) / 3, order = Array.from({ length: (at[k + 1] - at[k]) / 3 }, (_, i) => a + i).sort((i, j) => side[i] - side[j]);
+      order.forEach((t, i) => { u.side[a + i] = side[t]; all.set(old.array.subarray(S + 3 * t, S + 3 * t + 3), at[k] + 3 * i); });
+    }
+    G.dispose(); u.all = all;
+    G.setIndex(new old.constructor(all.slice(0, S + most), 1));
     // Rafters and hip ridges sit under or on a roof that casts the shadow already
     o.onBeforeShadow = () => G.setDrawRange(0, S);
     o.onBeforeRender = () => G.setDrawRange(0, u.n);
   }
-  const n = a > b ? 0 : at[b + 1] - at[a], ix = G.index;
-  if (n && (u.a !== a || u.b !== b)) {
-    u.a = a; u.b = b;
-    ix.array.set(u.all.subarray(at[a], at[a] + n), S);
-    ix.addUpdateRange(S, n); ix.needsUpdate = true;
+  const a = Math.max(0, Math.floor((p - R - p0) / w)), b = Math.min(at.length - 2, Math.floor((p + R - p0) / w)), c = Math.round(q / 4) * 4, ix = G.index;
+  if (u.a !== a || u.b !== b || u.c !== c) {
+    u.a = a; u.b = b; u.c = c; let n = S;
+    // first triangle of strip k that lies at v or beyond it
+    const find = (k, v) => { let l = (at[k] - S) / 3, h = (at[k + 1] - S) / 3; while (l < h) { const m = l + h >> 1; if (u.side[m] < v) l = m + 1; else h = m; } return S + 3 * l; };
+    for (let k = a; k <= b; k++) { const f = find(k, c - R - 2), t = find(k, c + R + 2); if (t > f) { ix.array.set(u.all.subarray(f, t), n); n += t - f; } }
+    if (n > S) { ix.addUpdateRange(S, n - S); ix.needsUpdate = true; }
+    u.n = n;
   }
-  G.setDrawRange(0, u.n = S + n);
+  G.setDrawRange(0, u.n);
 }
 // Kept as long as the model stands: only the coordinates that move with the ground (nearly always y alone), and piece numbers in 16 bits.
 const axes = (orig, dv) => [dv.x, dv.y, dv.z].map((step, k) => step && [k, step, Float32Array.from({ length: orig.length / 3 }, (_, i) => orig[i * 3 + k])]).filter(Boolean);
