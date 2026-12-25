@@ -3,29 +3,29 @@
 //   into: express-terminal-hall.js. All of it is one multi-draw. Sources and estimates: scripts/express-terminal.md
 import { solidsOf } from '../traffic-ext/moving-solids.js';
 import { toWorld, toLocal, yardLevel, YARDS, BAYS, MOVING, moves, berth, outline, touch, LEN, REAR, HALF, C, S as SN, RY } from './express-terminal-plan.js';
-import { batch } from './express-terminal-batch.js';
-import { signs, buildYard, farCoach, TOP, KERB_H } from './express-terminal-yard.js';
+import { batch, upLast } from './express-terminal-batch.js';
+import { signs, nightAt, buildYard, farCoach, TOP, KERB_H } from './express-terminal-yard.js';
 const { hypot, sin, cos, atan2, min, max, abs, random, PI, floor } = Math;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const rnd = (...a) => { let h = 2166136261; for (const v of a) h = Math.imul(h ^ (v * 7919 | 0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
 /** Share of the bays with a coach, by hour (estimate, the same curve as terminal lots in src/traffic) */
 const FULL = [.4, .4, .4, .4, .45, .6, .85, .9, .85, .7, .65, .65, .7, .65, .65, .7, .8, .9, .9, .8, .7, .6, .5, .45];
 const PAINT = ['#e8eaec', '#eceded', '#dfe3e6', '#e9e2d2', '#c7ccd1', '#d9dde2', '#4a1c24', '#1d2d4a', '#25463a']; // mostly white, as coaches are; no colours of a company
-const NEAR = 6, SHARP = 95, OFF = [51, 50, 49, 48, 1, 2]; // coaches drawn with the fine model, within so many metres; bays kept clear for the lane
+const NEAR = 4, SHARP = 60, OFF = [51, 50, 49, 48, 1, 2]; // coaches drawn with the fine model, within so many metres; bays kept clear for the lane
 const DWELL = [60, 130], GAP = [14, 40];
 
 export async function create(K) {
-  const { THREE, g } = K, P = g.st.pos, pic = signs(THREE);
+  const { THREE, g } = K, P = g.st.pos, pic = signs(THREE, K.low ? .5 : .7);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: pic.map, emissiveMap: pic.glow, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, roughness: .8 });
-  const built = YARDS.map(y => buildYard(THREE, y.id, pic.cell)), geos = built.map(b => b.S.geometry()), low = farCoach(THREE);
+  const built = YARDS.map(y => buildYard(THREE, y.id, pic.cell)), geos = built.map(b => upLast(b.S.geometry())), low = farCoach(THREE);
   let fine = null; for (let i = 0; i < 20 && !fine && !K.closed; i++) { g.scene.traverse(m => { if (m.name === 'traffic-coach-far') fine = m.geometry; }); if (!fine) await wait(250); }
   if (K.closed) { [...geos, low, mat].forEach(q => q.dispose()); return {}; }
   if (fine) { const q = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) q.setAttribute(k, new THREE.BufferAttribute(Float32Array.from({ length: fine.attributes[k].count * 3 }, (_, i) => fine.attributes[k].getComponent(i / 3 | 0, i % 3)), 3)); q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(fine.attributes.position.count * 2), 2)); const c = q.attributes.color.array; for (let i = 0; i < c.length; i += 3) { if (c[i + 2] < 0) c[i + 2] = c[i]; } /* wheels are marked by a blue below zero for the traffic shader */ q.setIndex(fine.index ? [...fine.index.array] : [...Array(fine.attributes.position.count).keys()]); fine = q; }
 
   // ---- everything in one draw. Coaches have no picture: one spot of the sheet that is plain white, and faintly lit by the lamps at night
   for (const q of [low, fine]) if (q) { const a = q.attributes.uv.array, [u0, v0, u1, v1] = pic.cell.dim; for (let i = 0; i < a.length; i += 2) { a[i] = (u0 + u1) / 2; a[i + 1] = (v0 + v1) / 2; } }
-  const all = [...geos, low, ...(fine ? [fine] : [])], LOW = 2, FINE = fine ? 3 : 2, one = new THREE.Matrix4(); let made = 2;
-  const draw = batch(THREE, all, YARDS.reduce((n, y) => n + BAYS[y.id].length, 2), mat), { mesh } = draw; mesh.name = 'place-express-terminal'; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.place = K.site.id;
+  const all = [...geos, low, ...(fine ? [fine] : [])], LOW = 2, FINE = fine ? 3 : 2, one = new THREE.Matrix4(); let made = 2; if (fine) fine.userData.shade = LOW;
+  const draw = batch(THREE, all, YARDS.reduce((n, y) => n + BAYS[y.id].length, 2), mat, nightAt), { mesh } = draw; mesh.name = 'place-express-terminal'; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.place = K.site.id;
   for (const k of [0, 1]) { draw.shape(k, k); draw.set(k, one); draw.show(k, true); } all.forEach(q => q.dispose()); K.add(mesh);
 
   // ---- what stops a walker
@@ -69,7 +69,7 @@ export async function create(K) {
     const t = r.k - floor(r.k), c = way[floor(r.k)], e = way[min(n, floor(r.k) + 1)]; pose(q, c[0] + (e[0] - c[0]) * t, c[1] + (e[1] - c[1]) * t, c[2] + atan2(sin(e[2] - c[2]), cos(e[2] - c[2])) * t); show(q, true);
   }
   let lod = 0;
-  function sharpen() { const near = coaches.filter(q => q.on).map(q => [hypot(q.x - P.x, q.z - P.z), q]).sort((a, b) => a[0] - b[0]); near.forEach(([d, q], i) => { const f = i < (K.low ? 4 : NEAR) && d < SHARP; if (f !== q.fine) { q.fine = f; draw.shape(q.i, f ? FINE : LOW); } }); }
+  function sharpen() { const near = coaches.filter(q => q.on).map(q => [hypot(q.x - P.x, q.z - P.z), q]).sort((a, b) => a[0] - b[0]); near.forEach(([d, q], i) => { const f = i < (K.low ? 2 : NEAR) && d < SHARP; if (f !== q.fine) { q.fine = f; draw.shape(q.i, f ? FINE : LOW); } }); }
 
   // ---- people at the gates where coaches leave: they wait, walk to the door and are gone with the coach
   const folk = [], place = (q, u, v, face) => { [q.x, q.z] = toWorld(u, v); q.u = u; q.v = v; q.y = yardLevel(q.bay.y, u) + (inYard(q) ? TOP : KERB_H); q.yaw = q.face = face + RY; };

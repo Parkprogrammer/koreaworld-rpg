@@ -8,9 +8,12 @@ const PAVE = '#a9a69f', KERB = '#c9c6be', TACTILE = '#d8b23c', PAINT = '#d9dad6'
 export const TOP = .09, KERB_H = .16, ROOF = { gyeongbu: 5, honam: 4.6 };
 const SW = 256, SH = 72, W = 2048, H = 1024;
 
-/** Picture with a sign for every bay, and the same places again dimly for the night */
-export function signs(THREE) {
-  const cell = {}, make = f => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); if (g) f(g); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+/** Picture with a sign for every bay. The night light is the same picture read at other places (uv1): a sign shines with its own letters,
+ *  everything else with the lamp colour DUSK to the right of its cell. small: fraction of the full size */
+const DUSK = 600;
+export const nightAt = (u, v) => 1 - v < 952 / H ? [u, v] : [u + DUSK / W, v];
+export function signs(THREE, small = .7) {
+  const cell = {}, make = f => { const c = document.createElement('canvas'); c.width = Math.round(W * small / 4) * 4; c.height = Math.round(H * small / 4) * 4; const g = c.getContext('2d'); if (g) { g.scale(c.width / W, c.height / H); f(g); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   const put = (k, x, y, w, h) => { cell[k] = [(x + 1) / W, 1 - (y + h - 1) / H, (x + w - 1) / W, 1 - (y + 1) / H]; };
   const rows = []; let i = 0; for (const yard of ['gyeongbu', 'honam']) for (const b of BAYS[yard]) { const x = (i % 8) * SW, y = (i / 8 | 0) * SH; i++; put(yard + b.n, x, y, SW, SH); rows.push([yard, b.n, x, y]); }
   const NAMES = [['name-gyeongbu', '경부 영동선 승차장', '#17457e'], ['name-honam', '호남선 승차장', '#1c6a46'], ['name-hall', '센트럴시티터미널', '#1c6a46'], ['name-in', '고속버스 타는 곳', '#17457e']]; NAMES.forEach(([k], j) => put(k, j * 512, 880, 512, 72));
@@ -25,9 +28,10 @@ export function signs(THREE) {
       if (q[3]) { text(g, q[2], x + 76, y + 21, 28, 172); text(g, q[3], x + 76, y + 49, 21, 172); } else text(g, q[2], x + 76, y + 34, 36, 172);
     }
     for (let k = 0; k < 420; k++) { const v = 150 + Math.random() * 90 | 0, a = Math.random() * 7; g.fillStyle = `rgba(${v},${v},${v},${.05 + Math.random() * .14})`; g.fillRect(360 + Math.random() * 60, 956 + Math.random() * 60, 1 + Math.random() * a, 1 + Math.random() * 3); }
+    g.fillStyle = '#000'; g.fillRect(DUSK, 952, W - DUSK, 72); for (const [x, c] of [[40, '#8a8478'], [104, '#fff4dc'], [168, '#686257'], [232, '#b7a682'], [296, '#34322e'], [360, '#2e2c28']]) { g.fillStyle = c; g.fillRect(DUSK + x - 8, 952, 80, 72); }
     NAMES.forEach(([, t, c], j) => { g.fillStyle = c; g.fillRect(j * 512, 880, 512, 72); g.fillStyle = '#fff'; text(g, t, j * 512 + 256, 917, 46, 480, 'center'); });
   });
-  const glow = make(g => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = '#8d8d8d'; for (const [, , x, y] of rows) g.fillRect(x, y, SW, SH); g.fillRect(0, 880, 2048, 72); g.drawImage(map.image, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#d2d2d2'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 952, W, 72); g.fillRect(0, 864, W, 16); for (const [x, c] of [[40, '#8a8478'], [104, '#fff4dc'], [168, '#686257'], [232, '#b7a682'], [296, '#34322e'], [360, '#2e2c28']]) { g.fillStyle = c; g.fillRect(x, x === 360 ? 956 : 968, 64, x === 360 ? 64 : 48); }  });
+  const glow = map.clone(); glow.channel = 1; // the same picture in memory
   return { map, glow, cell };
 }
 
