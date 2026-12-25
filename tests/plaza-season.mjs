@@ -62,7 +62,8 @@ assert.ok(tomb.n > 500 && tomb.n < tomb.all / 4 && isTomb('lm-near-tomb-namyangj
 
 // Royal tombs in Seoul: mound and terrace turf is found by the same colour rule, in a shader put behind the one the model already has
 const { growTurf, SUMMER: G, WINTER: W } = await import('../public/palaces/turf.js');
-for (const id of ['heoninneung', 'seonjeongneung', 'taereung', 'gangneung', 'uireung', 'jeongneung']) { const t = await field('palace-' + id, c => isMound(c[0], c[1], c[2])); assert.ok(t.n > 100 && t.n < t.all / 4, id + ' turf ' + JSON.stringify(t)); }
+const called = new RegExp(/const grass = \/(.+?)\/\.test/.exec(fs.readFileSync(new URL('../src/landmarks/index.js', import.meta.url), 'utf8'))[1]);
+for (const id of ['heoninneung', 'seonjeongneung', 'taereung', 'gangneung', 'uireung', 'jeongneung']) { assert.ok(called.test('palace-' + id), id + ' is left without turf'); const t = await field('palace-' + id, c => isMound(c[0], c[1], c[2])); assert.ok(t.n > 100 && t.n < t.all / 4, id + ' turf ' + JSON.stringify(t)); }
 {
   const mesh = (r, g, b) => ({ isMesh: true, geometry: { attributes: { color: { count: 1, getX: () => r, getY: () => g, getZ: () => b } } }, material: { vertexColors: true, userData: {}, onBeforeCompile: s => { s.first = 1; }, customProgramCacheKey: () => 'k' } });
   const turf = mesh(.107, .178, .036), stone = mesh(.6, .6, .55), group = { traverse: f => [turf, stone].forEach(f) };

@@ -1568,7 +1568,7 @@ export function* landmarkSteps({
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
           const grow = e.treePts?.length && pbrSource?.addTrees && await import('./groves.js').catch(console.warn);
           const g = gltf.scene;
-          const grass = /^palace-\w+(neung|unmyo)$/.test(e.id) && await turf().catch(console.warn); // 왕릉 봉분과 단의 잔디
+          const grass = /^palace-\w+(neung|reung|unmyo)$/.test(e.id) && await turf().catch(console.warn); // 왕릉 봉분과 단의 잔디
           if (!MM) grass?.growTurf?.(g);
           if (!MM) await warmObj(g);
           if (disposed || gen !== e.nearGen) { disposeGlb(g); return e; }
