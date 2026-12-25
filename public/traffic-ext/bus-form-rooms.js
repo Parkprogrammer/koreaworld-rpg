@@ -10,7 +10,8 @@ const { min, max, abs, hypot, PI, sin, cos } = Math;
 
 // ---- village bus ----
 // Lengths taken out of the city bus room [from, to]: one row of priority seats and one of paired seats
-const CUTS = [[-3.16, -2.19], [0.90, 1.75]];
+// The front cut takes 0.975 m, half of what the body lost, so the windscreen and the front door stay in line with it
+const CUTS = [[-3.16, -2.19], [0.85, 1.825]];
 const drop = z => CUTS.some(([a, b]) => z > a && z < b);
 /** Where a place of the city bus ends up in the short one. The rear door keeps its place */
 export const short = z => { const [[a0, a1], [b0, b1]] = CUTS; return z >= b1 ? z - (b1 - b0) : z > b0 ? b0 : z >= a1 ? z : z > a0 ? a1 : z + (a1 - a0); };
