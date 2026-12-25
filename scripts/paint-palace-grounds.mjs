@@ -4,6 +4,7 @@
  *   The city rules gave them asphalt footways with tar cracks, service roads with parked cars, and concrete lots. Really the courts are pale
  *   sandy earth, the throne hall courts rough granite, and the king's way is laid with granite slabs. Nobody drives or parks there.
  *   Input: data/palaces/regions.json (outlines, OSM via Overture, ODbL). Paths, widths and cover limits are estimates.
+ *   Gyeongbokgung: data/palaces/gyeongbokgung-green.json, classes read from Copernicus Sentinel-2 and ESA WorldCover (estimates).
  *   terrain cover: urban, bare, car park and paved points -> 34 earth, stray fields -> 2 lawn. Courts of the throne halls and forecourts of
  *                  the museums, and the pavement before a wall -> 6 paving. Wood, lawn, water and playing fields stay.
  *   chunk roads:   footways and service roads -> class 7 with flag 4, which the chunk worker leaves to the ground. People still walk along them.
@@ -116,7 +117,7 @@ const gardenWood = (x, z) => inside(GARDEN, x, z) || z < -1540 && inside(GROVE, 
 // where the halls are, long narrow ones are walls.
 const HALLS = [], places = {};
 JSON.parse(fs.readFileSync(path.join(PUB, 'data/world-static.json'), 'utf8'), (k, v) => { if (v && typeof v.id === 'string' && v.lat && v.lon) places[v.id] = [(v.lon - O.lon) * O.kx, (O.lat - v.lat) * O.kz]; return v; });
-for (const e of json('public/data/landmarks-meta.json').meta) if (/^palace-(huwon|changgyeonggung|changdeokgung|jongmyo)$/.test(e.id)) for (const { pts } of e.coll) {
+for (const e of json('public/data/landmarks-meta.json').meta) if (/^palace-(huwon|changgyeonggung|changdeokgung|jongmyo|gyeongbokgung)$/.test(e.id)) for (const { pts } of e.coll) {
   if (!pts) continue;
   let area = 0, side = 0;
   pts.forEach(([x, z], i) => { const [a, b] = pts.at(i - 1); area += (a * z - x * b) / 2; side = Math.max(side, Math.hypot(x - a, z - b)); });
@@ -124,6 +125,18 @@ for (const e of json('public/data/landmarks-meta.json').meta) if (/^palace-(huwo
 }
 const away = (p, x, z) => inside(p, x, z) ? 0 : Math.min(...p.map(([a, b], i) => { const [c, d] = p.at(i - 1), u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); return Math.hypot(a + u * t - x, b + v * t - z); }));
 const byHall = (x, z) => HALLS.some(p => Math.abs(p[0][0] - x) < 80 && Math.abs(p[0][1] - z) < 80 && away(p, x, z) < 9);
+// Gyeongbokgung: a satellite tells its lawns, groves and bare yards apart (scripts/palaces/read-palace-green.py). A full wood grows only in the heart
+// of a grove, and on every other point there: the palace groves are mown and airy, about half as dense as a hill wood. At the edge of a grove
+// and in the open single trees stand on the grass. Beside a hall the grass stays, without a tree.
+const GREEN = json('data/palaces/gyeongbokgung-green.json');
+const green = (x, z) => GREEN.rows[(z - GREEN.z0) / GREEN.step]?.[(x - GREEN.x0) / GREEN.step] ?? '.';
+const crown = (x, z) => 'tw'.includes(green(x, z));
+const yard = (x, z) => {
+  const c = green(x, z);
+  if (c === '.' || c === 'g') return c === 'g' ? 2 : 34;
+  if (byHall(x, z)) return 2;
+  return c === 'w' && (x + z) / 10 % 2 && [-10, 0, 10].every(a => [-10, 0, 10].every(b => crown(x + a, z + b) && !byHall(x + a, z + b))) ? 1 : 15;
+};
 // The coarse terrain drops up to 9 m beside a hall. The floors of the models (read-hall-floors.mjs) are the better measure: the ground reaches up to
 // STEP below the floor for APRON metres round a hall and falls off gently from there. It stays below the floor of every neighbour and does not
 // bury a palace wall. A paved court stays level, and a point beside the
@@ -177,9 +190,11 @@ for (const t of tiles) for (const [q, x, z] of t.own) {
   if (donLift(x, z) === 37.95) { if (was !== 6) { t.b[o] = 6; t.changed++; } continue; }
   if (square(x, z)) { const now = squareCover(x, z, was); if (was !== now) { t.b[o] = now; t.changed++; } continue; }
   if (inside(LESSER, x, z)) { if (was !== 34) { t.b[o] = 34; t.changed++; } continue; }
+  const paved = PAVED.some(p => inside(p, x, z));
+  if (inside(walls[0], x, z) && was !== 3 && (!paved || green(x, z) === '.')) { const now = paved ? 6 : yard(x, z); if (was !== now) { t.b[o] = now; t.changed++; } continue; }
   if ([1, 2, 15].includes(was) && byHall(x, z)) { t.b[o] = 34; t.changed++; continue; }
   const bare = !was || was === 6 || was === 12 || was === 34 || was >= 14 && was < 32 && was !== 15;
-  const now = [2, 4, 11, 15].includes(was) && (shrineWood(x, z) || gardenWood(x, z)) ? 1 : (was === 2 || was === 11) && LAWNS.some(p => inside(p, x, z)) ? 15 : was === 11 ? 2 : !bare ? was : PAVED.some(p => inside(p, x, z)) ? 6 : 34;
+  const now = [2, 4, 11, 15].includes(was) && (shrineWood(x, z) || gardenWood(x, z)) ? 1 : (was === 2 || was === 11) && LAWNS.some(p => inside(p, x, z)) ? 15 : was === 11 ? 2 : !bare ? was : paved ? 6 : 34;
   if (now !== was) { t.b[o] = now; t.changed++; }
 }
 // A model stands as high as the ground at its anchor, and all its walls were made for that height, so a heap under an anchor has to stay.
