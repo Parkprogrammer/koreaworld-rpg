@@ -269,7 +269,7 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
         else if (SO.mode === 'resist' && !SU.phase && stunT <= 0) { // 삼단봉: 팔이 닿는 데까지 다가가 친다
           if (o.blow) {
             o.blow += dt; spd = 0;
-            if (!o.struck && o.blow >= LAND.baton_swing) { o.struck = true; if (dP < RULE.land && abs(py - o.y) < 1.2) { fight()?.hurt((o.swat ? RULE.swat : RULE.harm) * (.85 + random() * .3), (px - o.x) / (dP || 1), (pz - o.z) / (dP || 1)); globalThis.__koopStreetEvents?.post('shock', px, pz, { y: py }); } }
+            if (!o.struck && o.blow >= LAND.baton_swing) { o.struck = true; if (dP < RULE.land && abs(py - o.y) < 1.2) { fight()?.hurt((o.swat ? RULE.swat : RULE.harm) * (.85 + random() * .3), (px - o.x) / (dP || 1), (pz - o.z) / (dP || 1), { from: o.swat ? '' : 'police' }); globalThis.__koopStreetEvents?.post('shock', px, pz, { y: py }); } }
             if (o.blow >= LENGTH.baton_swing) o.blow = 0;
           } else if (dP < RULE.reach && abs(py - o.y) < 1.2) {
             spd = dP < 1.1 ? 0 : 1.2;
