@@ -1,7 +1,7 @@
 // Shaders of the last visit are built on the start screen (public/lib/shader-shelf.js). No browser. node tests/shader-shelf.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createNotes, hash, openShelf, unpack } from '../public/lib/shader-shelf.js';
+import { createNotes, hash, openShelf, storeFor, unpack } from '../public/lib/shader-shelf.js';
 import { askShelf } from '../scripts/vite-three-lean.mjs';
 
 const text = (name, n = 400) => Array.from({ length: n }, (_, i) => i === 200 ? `void ${name}() {}` : `float line${i % 90};`).join('\n');
@@ -43,6 +43,13 @@ const keep = shelfOf(null);
 { // Without storage the game goes on.
   const gl = card(), s = await openShelf({ gl, hurry: never, done: never, keep: { read() { throw Error('private'); } }, pause: async () => {} }).catch(() => 'broken');
   assert.notEqual(s, 'broken');
+}
+{ // Two renderers share the cache and not the list.
+  const kept = new Map(), cache = { match: async k => kept.get(k), put: async (k, r) => { kept.set(k, r); }, delete: async k => kept.delete(k) };
+  globalThis.caches = { open: async () => cache };
+  const a = storeFor('last'), b = storeFor('other');
+  await a.write({ n: 1 }); await b.write({ n: 2 }); await b.forget();
+  assert.deepEqual(await a.read(), { n: 1 }); assert.equal(await b.read(), null);
 }
 const three = askShelf(readFileSync('node_modules/three/src/renderers/webgl/WebGLProgram.js', 'utf8'));
 assert.ok(three.indexOf('__koopShelf?.take(') < three.indexOf('gl.linkProgram( program )') && three.split('gl.createProgram()').length === 2);

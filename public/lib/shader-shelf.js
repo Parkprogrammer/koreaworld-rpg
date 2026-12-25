@@ -4,7 +4,7 @@
 // writes down which ones it needed, and the next one has them built before they are asked for. What is asked for is compared in full
 // (by hash), so a text that changed with a new version is simply built as always.
 // scripts/vite-three-lean.mjs lets three.js ask here first: take(gl, vertex, fragment, first) gives { program, vs, fs } or nothing.
-const NAME = 'seoulworld-rpg-shaders', KEY = 'last', FORM = 1, MOST = 220;
+const NAME = 'seoulworld-rpg-shaders', FORM = 1, MOST = 220;
 const wait = ms => new Promise(ok => setTimeout(ok, ms));
 
 // 53 bits of a text (cyrb53).
@@ -29,14 +29,15 @@ export function createNotes() {
 }
 export const unpack = (data, [first, v, f]) => [v.map(i => data.lines[i]).join('\n'), f.map(i => data.lines[i]).join('\n'), first];
 
-export const store = {
-  async read() { const r = await (await caches.open(NAME)).match(KEY); return r ? r.json() : null; },
-  async write(data) { await (await caches.open(NAME)).put(KEY, new Response(JSON.stringify(data))); },
-  forget() { return caches.delete(NAME); },
-};
+// One list per renderer: 'last' is WebGL's.
+export const storeFor = key => ({
+  async read() { const r = await (await caches.open(NAME)).match(key); return r ? r.json() : null; },
+  async write(data) { await (await caches.open(NAME)).put(key, new Response(JSON.stringify(data))); },
+  async forget() { return (await caches.open(NAME)).delete(key); },
+});
 
 // hurry: resolves at the press of Start, from then on nothing is spread out. done: resolves when play has begun.
-export async function openShelf({ gl, hurry, done, keep = store, pause = wait, rest = 20000 }) {
+export async function openShelf({ gl, hurry, done, keep = storeFor('last'), pause = wait, rest = 20000 }) {
   const ready = new Map(), asked = new Set(), notes = createNotes(), stats = { known: 0, built: 0, taken: 0, late: 0, thrown: 0 };
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
   let open = true, pressed = false;
