@@ -75,9 +75,16 @@ const KINDS = [
   ['const ArrayType = geometryAttribute.array.constructor;', 'const ArrayType = geometryAttribute.kind.constructor;', 1],
   ['		if ( attribute.array ) {\n\n			return attribute.array.byteLength;', '		if ( attribute._r?.asleep || attribute._r?.mine ) return attribute._r.bytes || attribute._r.mine.byteLength;\n		if ( attribute.array ) {\n\n			return attribute.array.byteLength;', 1],
 ];
+// The same shader must come out as the same text, or it is built again. Two things changed places between two builds of the walls and
+// roads: shared values, listed by when their node was made (`place` gives the nodes of a new picture chain a fixed one), and functions,
+// listed by which was met first. WGSL does not care about the order of functions, GLSL does.
+const ORDER = [
+  ['a.nodeUniform.node.id - b.nodeUniform.node.id', '( a.nodeUniform.node.place || a.nodeUniform.node.id ) - ( b.nodeUniform.node.place || b.nodeUniform.node.id )', 1],
+  ['for ( const nodeCode of codes ) {', 'for ( const nodeCode of this.renderer.backend.isWebGPUBackend === true ? [ ...codes ].sort( ( a, b ) => a.code < b.code ? - 1 : a.code > b.code ? 1 : 0 ) : codes ) {', 1],
+];
 export const askKinds = code => {
-  for (const [from, to, n] of KINDS) {
-    if (code.split(from).length !== n + 1) throw new Error('WebGPU build: Three changed, recheck the resting shapes: ' + from);
+  for (const [from, to, n] of [...KINDS, ...ORDER]) {
+    if (code.split(from).length !== n + 1) throw new Error('WebGPU build: Three changed, recheck the resting shapes and the order of shader texts: ' + from);
     code = code.replaceAll(from, to);
   }
   return code;

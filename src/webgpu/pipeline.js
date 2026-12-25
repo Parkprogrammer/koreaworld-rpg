@@ -156,7 +156,14 @@ export function createPicture(renderer) {
     renderer.applyPixelRatio(ratio());
     glass?.follow(name);
   }
-  const choose = () => use(pickTier({ quality: globalThis.__game?.env?.quality, handheld, webgpu }));
+  // A phone starts with the look it will have (public/mobile/mobile.js, which comes a little later). It used to start with High, and
+  // the shaders made for that went on being built for a picture that was already gone.
+  const quality = () => {
+    const game = globalThis.__game;
+    if (!handheld || game?.mobile) return game?.env?.quality;
+    try { const { q } = JSON.parse(localStorage.getItem('seoulworld.ui.v1')) || {}; return q === 'high' || q === 'med' ? q : 'low'; } catch { return 'low'; }
+  };
+  const choose = () => use(pickTier({ quality: quality(), handheld, webgpu }));
   choose();
   // Three keeps the values of an object that did not change. Some of them have to be written all the same.
   const nodes = renderer._nodes;
