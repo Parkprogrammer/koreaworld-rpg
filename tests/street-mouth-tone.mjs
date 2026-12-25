@@ -108,4 +108,15 @@ for(const w of [3.4,5]) {
     assert.ok(up>4,'the kerb reaches the straight edge of the short street ('+up.toFixed(1)+' m)');
   }
 }
+// An alley under 5 m carries no lane code, so the shader paints it in another branch than the street it opens on.
+// Same asphalt, same tone: it was half as bright there and lay on the street as a dark square.
+{
+  const alley=shape(await build(4,4.3)).filter(p=>p.z>30 && Math.abs(Math.abs(p.x)-2.15)<.01 && (p.code===0 || p.code>=10));
+  assert.ok(alley.length && alley.every(p=>p.code===0 && same(p.red,tone(4))));
+  const glsl=fs.readFileSync(new URL('../data/shaders/streamer-shaders/road.1.1.glsl',import.meta.url),'utf8');
+  const street=glsl.match(/vec3 col=(vec3\([^)]*\))\*\(vColor\.r\*(\.\d+)\*agg\)/),aged=glsl.match(/col\*=(1\.\d+)\*age\.tone/);
+  const lane=glsl.match(/if\(lane\)diffuseColor\.rgb=(vec3\([^)]*\))\*\(min\(vColor\.r,\.2\)\*(\.\d+)\*\(uRoadAge>\.5\?(1\.\d+):1\.\)/);
+  assert.ok(street && aged && lane,'the asphalt formulas are found');
+  assert.deepEqual([lane[1],lane[2],lane[3]],[street[1],street[2],aged[1]],'alleys and streets share one asphalt');
+}
 console.log('street-mouth-tone: ok');
