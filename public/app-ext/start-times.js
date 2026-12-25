@@ -36,6 +36,23 @@ export function watch(list, clock = now) {
   };
 }
 
+// Which calls to the graphics card held the page during each long freeze. A call that waits for the card (a shader being built, a picture
+// being sent) shows up by name, everything else is the page's own code.
+export function calls(proto, clock = now) {
+  const spent = new Map(), whole = new Map();
+  for (const k of Object.getOwnPropertyNames(proto)) {
+    const d = Object.getOwnPropertyDescriptor(proto, k), f = d.value;
+    if (typeof f !== 'function' || !d.writable || k === 'constructor') continue;
+    proto[k] = function (...a) {
+      const t = clock();
+      try { return f.apply(this, a); }
+      finally { const ms = clock() - t; if (ms > 0) { spent.set(k, (spent.get(k) || 0) + ms); whole.set(k, (whole.get(k) || 0) + ms); } }
+    };
+  }
+  const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
+  return { take(n) { const r = top(spent, n); spent.clear(); return r; }, whole: n => top(whole, n) };
+}
+
 if (D) {
   const w = watch(steps), box = D.createElement('div');
   box.id = 'start-times';
@@ -48,8 +65,22 @@ if (D) {
     return b;
   };
   const cells = w.rows.map(r => line(r.name, '...')), info = line('지금', '...');
-  const tick = () => { w.frame(); requestAnimationFrame(tick); };
+  const gl = globalThis.WebGL2RenderingContext && calls(WebGL2RenderingContext.prototype), names = list => list.filter(x => x[1] >= 50).map(([k, ms]) => `${k} ${sec(ms)}`).join(', ');
+  const freezes = [], shaders = () => g()?.renderer?.info?.programs?.length || 0;
+  let before = now(), had = 0;
+  const longest = D.createElement('div'); longest.translate = false; longest.style.cssText = 'margin-top:6px;white-space:pre-wrap;font-size:10px;line-height:1.4';
+  const tick = () => {
+    w.frame();
+    const t = now(), ms = t - before, used = gl?.take(3) || [], n = shaders();
+    if (ms > 400) {
+      freezes.push([before, ms, names(used), n - had]);
+      freezes.sort((a, b) => b[1] - a[1]).length = Math.min(freezes.length, 9);
+    }
+    before = t; had = n;
+    requestAnimationFrame(tick);
+  };
   requestAnimationFrame(tick);
+  box.append(longest); box.style.maxWidth = 'calc(100vw - 36px)';
   let whole = false;
   const id = setInterval(() => {
     if (!box.isConnected) D.body?.append(box);
@@ -58,6 +89,7 @@ if (D) {
     whole = w.look();
     w.rows.forEach((r, i) => { if (r.at) cells[i].textContent = `${sec(r.at)} s, gap ${sec(r.gap)}`; });
     const G = g(), r = G?.renderer;
+    longest.textContent = freezes.slice().sort((a, b) => a[0] - b[0]).map(([at, ms, by, n]) => `${sec(at)} +${sec(ms)}: ${by || 'script'}${n > 0 ? `, ${n} new shaders` : ''}`).join('\n') + (gl ? '\nall: ' + names(gl.whole(6)) : '');
     info.textContent = [sec(now()) + ' s', r?.isWebGPURenderer ? 'WebGPU' : 'WebGL', G?.env?.quality, r && 'x' + r.getPixelRatio().toFixed(2), (r?.info?.programs?.length ?? '?') + ' shaders'].filter(Boolean).join(', ');
   }, 100);
 }
