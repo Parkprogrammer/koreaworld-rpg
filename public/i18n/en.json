@@ -10166,6 +10166,7 @@
   "🚌 버스 기사": "🚌 Bus driver",
   "🚌 버스를 타고 {0}(으)로 갔어요 (약 {1}분)": "🚌 Took the bus to {0} (about {1} min)",
   "🚌 삑! {n}원, 승차했어요. 내릴 땐 B": "🚌 Beep! {n} won, you're on board. B to get off",
+  "🚌 삑! 심야 요금 {n}원, 승차했어요. 내릴 땐 B": "🚌 Beep! Late-night fare {n} won, you're on board. B to get off",
   "🚌 서울 시내버스 노선 투어": "🚌 Seoul city bus route tour",
   "🚌 서울 시내버스 투어 완료! +220 XP, ₩3,000": "🚌 Seoul city bus tour complete! +220 XP, ₩3,000",
   "🚌 시내버스 노선 승무": "🚌 City bus route crew",
