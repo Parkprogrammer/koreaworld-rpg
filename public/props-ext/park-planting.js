@@ -21,7 +21,7 @@
 import { hash, pip } from './alley-life.js';
 import { steady } from '../props/hill-view.js';
 import { boxPool } from './box-pool.js';
-import { edgeD, edgeWalk, area, OPEN_LAWN } from './small-parks-seoul.js';
+import { edgeD, edgeWalk, area, isSmallPark } from './small-parks-seoul.js';
 import { bench, bins, board } from './park-furniture.js';
 
 export const BIG = ['seoul-forest', 'olympic', 'boramae', 'childrens-grand', 'dream-forest'];
@@ -406,7 +406,7 @@ export function createParkPlanting({ THREE }, scene) {
   let raw = null;
   get('seoul-park-boundaries.json').then(j => { raw = j.parks; }, () => {});
   fetch(new URL('data/han-parks.json', document.baseURI)).then(r => r.json()).then(j => { hanRaw = j.parks; }, () => {});
-  get('seoul-small-parks.json').then(j => { small = j.p.map(([nm, , P], i) => ({ i, nm, ...box2(P) })).filter(p => !OPEN_LAWN.has(p.nm) && !/한강|서울함/.test(p.nm)); }, () => {});
+  get('seoul-small-parks.json').then(j => { small = j.p.map(([nm, , P], i) => ({ i, nm, ...box2(P) })).filter(p => isSmallPark(p) && !/한강|서울함/.test(p.nm)); }, () => {});
 
   get2('seoul-estate-green.bin').then(b => { yards = readGreen(b); }, () => {});
 
