@@ -1,8 +1,8 @@
 // Pangyo Inno Valley Cluster: ten storeys above ground, three below, 151,345 m2, 11,966 m2 of footprint, finished 2011 (Junglim Architecture, POSCO A&C).
 // The six footprints add up to that built-up area, the POSCO office included. After the architect's published photographs, looked at only: a silver band runs
 // round each front and dips under the raised bridges, glass boxes stand out of the street side, brown louvres and a dark slanted line mark the park side,
-// end walls are white metal with round windows. Outlines are mapped (OpenStreetMap, ODbL). Seen in a photograph: blocks A to C. D to F follow the same pattern.
-// Which letter belongs to which block (E and F are mapped), storey height, places of the boxes, the bridge between E and F and the low hall beside D are estimates.
+// end walls are white metal with round windows. Outlines are mapped (OpenStreetMap, ODbL). Seen in a photograph: blocks A to C. E, F and the POSCO office (Pangyo-ro 255) follow the same pattern.
+// Storey height, places of the boxes, the bridge between E and F and the low hall beside the POSCO office are estimates.
 import { edge, ringArea, offset, along, fin, GLASS, GLOW } from '../../site.mjs';
 import { shopfront, columns, rail } from '../../../lib/district/facades.mjs';
 
@@ -141,7 +141,7 @@ const D = { S: [[11041.7, 18020.3], [11069, 18076.3]], P: [[10996.1, 18037.5], [
 const E = { S: [[10972, 17960], [11017, 17994.6]], P: [[10951.3, 17989], [10992.4, 18018.1]] };
 const F = { S: [[10932.2, 17931.3], [10956.7, 17949.2]], P: [[10912, 17960], [10936.2, 17977.9]] };
 const lot = (b, m = 3) => offset([b.S[0], b.S[1], b.P[1], b.P[0]], m);
-export const lots = { a: lot(A), b: lot(B), c: lot(C), d: offset([[11041.7, 18020.3], [11049.1, 18029], [11062.9, 18048.5], [11069.6, 18063], [11069, 18076.3], [11015.6, 18085.1], [10996.1, 18037.5]], 3), e: offset([[10972, 17960], [11017, 17994.6], [11041.7, 18020.3], [11026, 18025.7], [11006.2, 18005.7], [10992.4, 18018.1], [10951.3, 17989]], 3), f: offset([[10932.2, 17931.3], [10972, 17960], [10951.3, 17989], [10912, 17960]], 3) };
+export const lots = { a: lot(A), b: lot(B), c: lot(C), posco: offset([[11041.7, 18020.3], [11049.1, 18029], [11062.9, 18048.5], [11069.6, 18063], [11069, 18076.3], [11015.6, 18085.1], [10996.1, 18037.5]], 3), e: offset([[10972, 17960], [11017, 17994.6], [11041.7, 18020.3], [11026, 18025.7], [11006.2, 18005.7], [10992.4, 18018.1], [10951.3, 17989]], 3), f: offset([[10932.2, 17931.3], [10972, 17960], [10951.3, 17989], [10912, 17960]], 3) };
 export const build = {
   a: a => ({ h: block(a, { ...A, G: S, ends: [{ glass: true }, cut], boxes: [[.45, 3, 2]], louvres: [.2, .6], discs: 0 }) }),
   b(a) {
@@ -150,7 +150,7 @@ export const build = {
     return { h: block(a, { ...B, G: S, ends: [cut, up], boxes: [[.08, 5, 1], [.3, 4, -1], [.34, 6, 1], [.55, 4, -1], [.7, 8, -2], [.8, 3, -1]], slant: .08, louvres: [.52, .72] }) };
   },
   c: a => ({ h: block(a, { ...C, G: S, ends: [dip, up], boxes: [[.24, 7, 1], [.13, 4, 2], [.76, 6, -1]], slant: .6, louvres: [.28, .4, .74] }) }),
-  d(a) {
+  posco(a) {
     hall(a, [[11017, 17994.6], [11041.7, 18020.3], [11026, 18025.7], [11006.2, 18005.7]], N); a.mass([[11017, 17994.6], [11041.7, 18020.3], [11026, 18025.7], [11006.2, 18005.7]], N - 3, N + 5.2, 0x8c9b86);
     const bow = [[11041.7, 18020.3], [11049.1, 18029], [11062.9, 18048.5], [11069.6, 18063], [11064.3, 18065.7]]; hall(a, bow, N - 1); a.mass(bow, N - 4, N + 4.2, 0x8c9b86);
     return { h: block(a, { ...D, G: 45.6, ends: [dip, { glass: true }], boxes: [[.2, 6, 1], [.5, 4, 2], [.72, 7, -1]], slant: .55, louvres: [.2, .34, .7], discs: 9 }) };
