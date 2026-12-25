@@ -769,7 +769,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
-  SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt);
+  SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt, crossing);
   const node = {};
   // Complete portal cuts and ramp inserts before ranking overlaps.
   ways.forEach((r,wi)=>{
@@ -1006,7 +1006,6 @@ self.onmessage = async ({ data: m }) => {
     // Only KP chunks carry this URL. Await before binding the job's DEM.
     if (m.walls) m.walls = (await import(/* @vite-ignore */ m.walls)).default;
     const { tx, tz } = m.ch = decodeChunk(m.buffer), [x,z] = PROFILE[6][0];
-    m.ch.bores = m.bores;
     if (m.roofParts || tx === x && tz === z) m.structures = await import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url));
     activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(b => b).map(b => decodeTerrainTile(b, 1));
     activeTiles.low = m.low;

@@ -181,7 +181,7 @@ export function mk(I, b, h) {
   const ranges=[];
   let pavilion;
   let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank;
-  const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
+  const f = (ch, B, ways, hd, neighbours, dist, nearby, handed) => {
     ranges.length=0;
     deckWays=decksNear=null;
     homes=ways ? homeGrid(ch.buildings) : null;
@@ -382,7 +382,7 @@ export function mk(I, b, h) {
       };
     }
     mouths = []; noTree = null;
-    const rg = ch.bores?.length ? regionalBores(ch) : null;
+    const rg = handed?.bores ? regionalBores(ch, handed.bores) : null;
     build(rg ? items.concat(rg) : items,ch,[B,ways],rg);
     bored = [];
     if (ch.tx === -13 && ch.tz === 7) yeouiPortal(B,box);
@@ -1081,7 +1081,7 @@ function localOverpass(P, Y, r, crossing) {
   if (P.approach) return supportSpan(P, Y, ht, TB[5][0]);
   // Sinuiju. Keep the carriageway inside the shared railway truss.
   // w218437324 is 2.33 to 2.52 m off its centre line.
-  if (crossing && r.c === 1 && P.every(([x,z]) => {
+  if (crossing && !crossing.bores && r.c === 1 && P.every(([x,z]) => {
     const a=x-crossing.x, b=z-crossing.z;
     return abs(a*crossing.c+b*crossing.s)<485 && abs(b*crossing.c-a*crossing.s+2.45)<.48;
   })) return Y.fill(crossing.y);
@@ -1386,11 +1386,11 @@ const ichonPortal = p => near(p,-959.7,5187) || near(p,-1037.4,5153.7);
 // Road pieces of this chunk inside a tunnel outside Seoul (korea-tunnels.js cutBores), taken out of the ground roads by
 // f.curve. The bores themselves come with the chunk: they are cut and levelled on the page, where the DEM is.
 let bored = [], mouths = [], noTree = null;
-function regionalBores(ch) {
+function regionalBores(ch, bores) {
   const cx = ch.tx * 500 + 250, cz = ch.tz * 500 + 250;
   // Past this the terrain tile of a mouth may not be with the worker. The floor there no longer depends on it.
   const ground = (x, z) => max(abs(x - cx), abs(z - cz)) < 500 ? ht(x, z) : null;
-  const list = ch.bores.map(t => {
+  const list = bores.map(t => {
     const [P, Y] = boreFloor(t, t.ya, t.yb, ground), it = { t: 2, kr: 1, w: t.w, P, Y, src: t, op: [0, 0] };
     it.x0 = min(...P.map(p => p[0])); it.x1 = max(...P.map(p => p[0])); it.z0 = min(...P.map(p => p[1])); it.z1 = max(...P.map(p => p[1]));
     return it;
