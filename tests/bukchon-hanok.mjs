@@ -11,9 +11,9 @@ import { FIT_ID, nearStrips } from '../public/props/landmark-ground.js';
 const json = p => JSON.parse(fs.readFileSync('public/data/' + p + '.json'));
 const world = json('world-static'), lm = json('landmarks-meta');
 assert.equal(fs.readFileSync('public/data/landmarks-meta.json', 'utf8').match(/[:,[]-0(?=[,\]}])/g)?.length, 4, 'the build must keep the -0 of other landmarks');
-const houses = world.heroLandmarks.filter(h => h.id.startsWith('palace-hanok-bukchon-'));
-assert.equal(houses.length, 4);
-const centers = [], sets = Object.assign({}, ...['gahoe', 'gyedong', 'samcheong', 'jaedong'].map(a => JSON.parse(fs.readFileSync(`data/palaces/bukchon/${a}.json`)).houses)), listed = Object.keys(sets);
+const houses = world.heroLandmarks.filter(h => /^palace-hanok-(bukchon-|namsangol$)/.test(h.id));
+assert.equal(houses.length, 5);
+const centers = [], sets = Object.assign({}, ...['gahoe', 'gyedong', 'samcheong', 'jaedong', 'namsangol'].map(a => JSON.parse(fs.readFileSync(`data/palaces/bukchon/${a}.json`)).houses)), listed = Object.keys(sets);
 assert.deepEqual(WORKER_TABLES[19], mask(), 'run node scripts/bukchon/build.mjs after changing data/palaces/bukchon');
 for (const h of houses) {
   const m = lm.meta.find(v => v.id === h.id);
@@ -28,15 +28,19 @@ for (const h of houses) {
   const { w, at, q0, q1 } = fine[0].extras.strips; assert.ok(w > 0 && q0.length === at.length - 1 && q1.length === q0.length);
   assert.ok(at[0] === fine[0].extras.standardCount && at.every((v, i) => v % 3 === 0 && (!i || v >= at[i - 1])));
   assert.equal(at.at(-1), glb.accessors[glb.meshes[fine[0].mesh].primitives[0].indices].count, 'strips must cover every fine triangle');
-  // From any place the copied strips must be whole, fit behind the standard part and match what the area holds there
-  const { z, p0, most } = fine[0].extras.strips, all = Uint32Array.from({ length: at.at(-1) }, (_, k) => k), o = { userData: fine[0].extras, geometry: { index: new BufferAttribute(all, 1), dispose() {}, setIndex(v) { this.index = v; }, setDrawRange(_, n) { this.n = n; } } };
-  for (let k = -9; k < q0.length + 9; k++) {
-    const p = p0 + (k + .5) * w, q = (q0[k] + q1[k]) / 2 || 0; nearStrips(o, z ? -q : -p, z ? -p : -q);
-    const n = o.geometry.n - at[0], from = o.geometry.index.array[at[0]]; assert.ok(n >= 0 && n <= most, `strip ${k}: ${n} of ${most}`);
-    if (k < 0 || k >= q0.length || at[k] === at[k + 1]) continue;
-    assert.ok(from <= at[k] && from + n >= at[k + 1] && o.geometry.index.array[at[0] + n - 1] === from + n - 1, `strip ${k} must be drawn around the camera`);
+  // From any place exactly the fine triangles in reach on both axes are copied, each once, behind the standard part. The corners stand
+  // in for the model's own: spread over the width of their strip, in a mixed order.
+  const { z, p0, most, reach = 60 } = fine[0].extras.strips, S = at[0], all = Uint32Array.from({ length: at.at(-1) }, (_, k) => k), P = new Float32Array(all.length * 3), side = [], strip = [];
+  for (let k = 0; k < q0.length; k++) for (let t = (at[k] - S) / 3, n = (at[k + 1] - at[k]) / 3, i = 0; i < n; i++, t++) { side[t] = q0[k] + (q1[k] - q0[k]) * (i * 7919 % n) / n; strip[t] = k; for (let c = 0; c < 3; c++) P[(S + 3 * t + c) * 3 + (z ? 0 : 2)] = side[t]; }
+  const o = { matrix: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, userData: fine[0].extras, geometry: { attributes: { position: new BufferAttribute(P, 3) }, index: new BufferAttribute(all, 1), dispose() {}, setIndex(v) { this.index = v; }, setDrawRange(_, n) { this.n = n; } } };
+  for (let k = -9; k < q0.length + 9; k++) for (const e of [0, .5, 1]) {
+    const p = p0 + (k + .5) * w, m = Math.min(q0.length - 1, Math.max(0, k)), q = Math.round((q0[m] + (q1[m] - q0[m]) * e) / 4) * 4; nearStrips(o, z ? -q : -p, z ? -p : -q);
+    const n = o.geometry.n - S, got = Array.from({ length: n / 3 }, (_, i) => (o.geometry.index.array[S + 3 * i] - S) / 3); assert.ok(n >= 0 && n <= most, `strip ${k}: ${n} of ${most}`);
+    const want = side.map((_, t) => t).filter(t => Math.abs(side[t] - q) < reach - 1 && Math.abs(p0 + (strip[t] + .5) * w - p) <= reach - w);
+    assert.equal(new Set(got).size, got.length); const have = new Set(got); assert.ok(want.every(t => have.has(t)), `strip ${k} must be drawn around the camera`);
+    assert.ok(got.every(t => Math.abs(side[t] - q) < reach + 3 && Math.abs(p0 + (strip[t] + .5) * w - p) <= reach + w), `strip ${k}: nothing further off`);
   }
-  nearStrips(o, 1e5, 1e5); assert.equal(o.geometry.n, at[0], 'far away only the standard part is left');
+  nearStrips(o, 1e5, 1e5); assert.equal(o.geometry.n, S, 'far away only the standard part is left');
   for (const {pts} of m.coll) {
     centers.push([(h.lon - 126.978) * 88237.38064104556 + pts.reduce((s,p) => s+p[0], 0) / pts.length,
       (37.5665 - h.lat) * 110950 + pts.reduce((s,p) => s+p[1], 0) / pts.length]);
@@ -75,4 +79,4 @@ for (const [key, mask] of Object.entries(WORKER_TABLES[19])) {
 }
 assert.equal(total, listed.length);
 execFileSync(process.execPath, ['scripts/bukchon/clear-gates.mjs', '--check'], { stdio: 'inherit' }); // no old street prop gate in front of a new house
-console.log(`[PASS] Bukchon hanok, four models, ${total} matched buildings, ${centers.length} collision surfaces`);
+console.log(`[PASS] Bukchon hanok, five models, ${total} matched buildings, ${centers.length} collision surfaces`);

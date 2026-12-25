@@ -41,6 +41,12 @@ if(isWalk>.5&&vRdUv.x< -8.){
   float grain=trN(vRdUv*vec2(1.4,31.));
   float tone=wood ? .89+.22*grain : .94+.12*trN(vR01L.xz*11.);
   diffuseColor.rgb=vColor.rgb*mix(1.,tone,1.-S(.014,.055,rdFw));
+  if(vRdUv.x< -40.){
+    // The king's stone way in a palace (chunk-worker.js): granite slabs a metre long, a raised middle lane marked by its two seams.
+    vec2 foot=max(.2*vec2(rdAx,rdAz),vec2(.0001)),at=vec2(vRdUv.x+60.,mod(vRdUv.y,4096.));
+    vec2 slab=pavers(at*.6,2.,foot*.6);
+    diffuseColor.rgb=vColor.rgb*(.9+.2*mac)*slab.x*(1.-.45*slab.y);
+  }
   stPaved=0.;
   rdRough=wood ? .71 : .85;
   rdSn=(.75+.25*mac);

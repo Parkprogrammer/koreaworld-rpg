@@ -112,3 +112,26 @@ assert.equal(I.tr('🚌 운행 중인 5528번 버스'), '🚌 Bus 5528 in servic
   assert.equal(I.tr('광화문,경복궁'), 'Gwanghwamun, Gyeongbokgung Palace'); // 검색, 홈 위젯 이름의 쉼표 뒤 빈칸
   console.log('i18n-names-en regional places ok:', kd.names.length, 'dong labels');
 }
+// 29차 비평: 폰 날씨 'Gureummaneum 8° (구름많음)', 지도 'Sillak Children Gongwon', 'Haengbokhan Sogong Won', 'World Keomno',
+//   검색 'KTX Gyeongbuseon (🚄 KTX 경부선)', 'Busan Dong-gu Busan Station (부산 동구 부산역)', 같은 가게가 'Beuresbrueos (브레스브루어스)'와 'Beures Brew Eoseu'
+{
+  for (const [ko, en] of [['구름많음', 'Mostly cloudy'], ['맑음', 'Clear'], ['흐림', 'Cloudy'], ['안개', 'Fog'], ['비', 'Rain'], ['눈', 'Snow'], ['⛅ 구름많음', '⛅ Mostly cloudy']]) assert.equal(I.tr(ko), en, ko);
+  // 폰 홈은 하늘 말과 온도를 따로 옮긴다 (한 글 마디면 '⛅ 구름많음 8°'가 이름 읽기로 샌다)
+  assert.match(fs.readFileSync(new URL('public/phone/phone.js', root), 'utf8'), /<b><span>\$\{esc\(sky\)\}<\/span> \$\{weather\}<\/b>/);
+  for (const [ko, en] of [['신락어린이공원', /^Sillak Children's Park/], ['행복한소공원', /^Haengbokhan Pocket Park/], ['월드컵로', /^World Cup-ro$/], ['세종대로', /^Sejong-daero$/],
+    ['주교7호어린이공원', /^Jugyo 7 Children's Park/], ['미사소공원1', /^Misa Pocket Park 1/], ['서울특별시립어린이병원', /^Seoul Metropolitan/]]) assert.match(I.place(ko), en, ko);
+  // 큰 지도 이름표(public/data/seoul-labels.json) 전부: 종류 말 로마자 없이
+  const labels = [...new Set(J('public/data/seoul-labels.json').map(r => r[1]))], half = labels.map(n => [n, I.place(n)]).filter(([, e]) => /Gongwon|Sogong(?!-ro)|Keomno|Teukbyeol/.test(e));
+  assert.deepEqual(half.slice(0, 8), [], half.length + ' map labels half romanized');
+  // 검색 부제와 주소 순서
+  assert.equal(I.name('🚄 KTX 경부선', 'place'), '🚄 KTX Gyeongbu Line');
+  assert.equal(I.name('부산 동구 부산역', 'place'), 'Busan Station, Dong-gu, Busan');
+  assert.doesNotMatch(I.name('서울 종로구 경복궁', 'place'), /\(/);
+  // 가게 이름: 아는 조각이 외래어 가운데 끼인 두 글자뿐이면 지명 읽기와 같게. F 단추(nearby.js caption)는 원래 이름(data-n)으로 같은 읽기
+  assert.equal(I.name('브레스브루어스', 'shop'), I.name('브레스브루어스', 'place'));
+  assert.doesNotMatch(I.shop('브레스브루어스'), /Brew/);
+  assert.equal(I.name('메가엠지씨커피', 'shop'), 'Mega MGC Coffee');
+  assert.match(fs.readFileSync(new URL('public/ui/nearby.js', root), 'utf8'), /n\.dataset\?\.n && I\?\.on && I\.name \? I\.name\(n\.dataset\.n/);
+  assert.match(fs.readFileSync(new URL('public/interact/city-interact.js', root), 'utf8'), /<span data-ps data-ko data-n="/);
+  console.log('i18n-names-en round 29 ok:', labels.length, 'map labels');
+}

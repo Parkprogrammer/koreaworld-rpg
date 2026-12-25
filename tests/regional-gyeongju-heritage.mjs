@@ -183,7 +183,7 @@ const expected = layer.items.slice();
 const lit = layer.items.filter(it => it.lh).length, wallKey = new Map();
 for (const it of layer.items) if (it.s[0] === 0.45) { const k = `${it.x.toFixed(2)},${it.z.toFixed(2)}`; wallKey.set(k, (wallKey.get(k) || 0) + 1); }
 assert.ok([...wallKey.values()].every(n => n === 1), 'no doubled wall pieces (plain quarter dropped)');
-assert.ok(layer.mesh.count === layer.items.length && lit >= 100 && !layer.heads.visible, `runtime boxes ${layer.mesh.count} items ${layer.items.length} lanterns ${lit}`);
+assert.ok(layer.mesh.count === layer.items.length - lit && lit >= 100 && !layer.heads.visible, `runtime boxes ${layer.mesh.count} items ${layer.items.length} lanterns ${lit}`);
 const tm = scene.getObjectByName('tumuli');
 assert.ok(tm && tm.count >= 8, `tumuli mesh ${tm?.count}`);
 srcMat.uniforms.uGlow.value = 1; layer.update(1 / 60, { x: hx, y: 0, z: hz });

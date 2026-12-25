@@ -126,7 +126,7 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   const RATE = { hun: has => (has('belly') ? 0.7 : 1) * ease(), ene: has => (has('iron') ? 0.6 : 1) * ease(), hyg: has => has('clean') ? 0.6 : 1 };
   // 21차 비평: 빨리 감기(npc-ui skipBand)가 한 칸(15분)마다 불러 욕구가 일과 사이사이 줄고 찬다 (한꺼번에 6시간을 빼면 식사로 채운 몫이 100에서 잘렸다)
   const needStep = (moving = false) => {
-      const N = G.npc, sh = N?.simH, lk = N?.life?.k || '', inSlot = N?.life?.done?.has?.(lk), slp = inSlot && (N.life.atBed || /sleep/.test(lk)), rest = inSlot && /home_rest/.test(lk);
+      const N = G.npc, sh = N?.simH, lk = N?.life?.k || '', inSlot = N?.life?.done?.has?.(lk), sy = N?.life?.sleeping && N.life.stay, slp = inSlot && (N.life.atBed || /sleep/.test(lk)) || !!sy, rest = inSlot && /home_rest/.test(lk), eq = !inSlot && sy ? sy.q : 1; // 29차: 집 밖 찜질방(q 1)이나 밖에서 지새운 밤(q .5)도 잠 (npc-ui awayDo)
       // 27차 비평: 함께하기를 켜고 끌 때 시계 출처가 바뀌어 끄는 순간 5시간 몫이 한 번에 빠졌다 (배고픔 0). 출처가 바뀐 걸음은 0시간
       const on = G?.online?.hour != null; if (on !== lastOn) { lastSh = NaN; lastOn = on; }
       let gh = 0; if (Number.isFinite(sh)) { if (Number.isFinite(lastSh)) gh = (sh - lastSh + 24) % 24; lastSh = sh; if (gh > 12) gh = 0; } else lastSh = NaN;
@@ -134,7 +134,7 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
         const f = (RATE[k]?.(has) ?? 1) * (moving && (k === 'ene' || k === 'hyg') ? 1.3 : 1);
         if (!Number.isFinite(sh) || !hr) { sv.n[k] = cl(sv.n[k] - 100 / sec * f); continue; }
         // 19차 비평: 저녁 내내 집에서 쉬는데 재미가 0에 머물렀다. 집에서 쉬는 칸에는 TV, 가족과 지내며 재미가 조금 차고 친구 욕구는 절반만 준다 (단순화)
-        sv.n[k] = cl(sv.n[k] + (k === 'ene' && slp ? 100 / 7 : k === 'ene' && rest ? 4 : k === 'fun' && rest ? 3 : -100 / hr * f * (slp ? (k === 'hun' ? .15 : k === 'ene' ? 0 : k === 'hyg' ? .3 : .1) : rest && k === 'soc' ? .5 : 1)) * gh);
+        sv.n[k] = cl(sv.n[k] + (k === 'ene' && slp ? 100 / 7 * eq : k === 'ene' && rest ? 4 : k === 'fun' && rest ? 3 : -100 / hr * f * (slp ? (k === 'hun' ? .15 : k === 'ene' ? 0 : k === 'hyg' ? .3 : .1) : rest && k === 'soc' ? .5 : 1)) * gh);
       }
   };
   setInterval(() => {
@@ -242,5 +242,5 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
     const h = home(); if (!h || G.home?.active || st.mode !== 'walk') return;
     const d = hypot(h.x - x, h.z - z); if (d < 30) out.push({ kind: 'home', d, r: 30, low: 1, icon: '🏠', label: T.homeIn, run: () => G.enterHome() });
   } }), () => {});
-  return (G.life = { needStep, open: show, close, toggle, act, apply, enterHome: () => G.enterHome(), state: sv, save, mood: () => ({ score: moodScore(), label: (t => window.__i18n?.on ? window.__i18n.tr(t) : t)(moodOf(moodScore())[2]) }), get isOpen() { return !!ui?.isOpen; } });
+  return (G.life = { needStep, hush: (k, ms = 6e5) => { lastWarn[k] = performance.now() + ms; }, /* 29차: 시간 넘기기 요약에 이미 알린 욕구 */ open: show, close, toggle, act, apply, enterHome: () => G.enterHome(), state: sv, save, mood: () => ({ score: moodScore(), label: (t => window.__i18n?.on ? window.__i18n.tr(t) : t)(moodOf(moodScore())[2]) }), get isOpen() { return !!ui?.isOpen; } });
 }
