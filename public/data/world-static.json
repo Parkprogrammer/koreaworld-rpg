@@ -129254,6 +129254,47 @@
       "est": 1
     },
     {
+      "id": "everland-aesop-village",
+      "name": "에버랜드 이솝 빌리지 가게와 식당",
+      "gu": "경기 용인시",
+      "lat": 37.293739,
+      "lon": 127.199809,
+      "h": 17.67,
+      "exclusionRadius": 77,
+      "exclusionOutline": [
+        [
+          -48,
+          -58
+        ],
+        [
+          48,
+          -60
+        ],
+        [
+          50,
+          -30
+        ],
+        [
+          24,
+          -16
+        ],
+        [
+          22,
+          66
+        ],
+        [
+          -24,
+          66
+        ],
+        [
+          -48,
+          32
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
       "id": "everland-amazon-express",
       "name": "에버랜드 아마존 익스프레스",
       "gu": "경기 용인시",
@@ -129321,6 +129362,100 @@
         [
           -86,
           17
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "everland-american-adventure",
+      "name": "에버랜드 아메리칸 어드벤처 건물",
+      "gu": "경기 용인시",
+      "lat": 37.291107,
+      "lon": 127.20305,
+      "h": 12.97,
+      "exclusionRadius": 94,
+      "exclusionOutline": [
+        [
+          -58,
+          -68
+        ],
+        [
+          36,
+          -78
+        ],
+        [
+          46,
+          -30
+        ],
+        [
+          32,
+          -25
+        ],
+        [
+          64,
+          32
+        ],
+        [
+          62,
+          70
+        ],
+        [
+          -58,
+          70
+        ],
+        [
+          -60,
+          -25
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "everland-central-shops",
+      "name": "에버랜드 카니발 광장 가게",
+      "gu": "경기 용인시",
+      "lat": 37.292225,
+      "lon": 127.200557,
+      "h": 15.78,
+      "exclusionRadius": 86,
+      "exclusionOutline": [
+        [
+          -68,
+          22
+        ],
+        [
+          -22,
+          18
+        ],
+        [
+          -22,
+          -28
+        ],
+        [
+          8,
+          -32
+        ],
+        [
+          74,
+          -18
+        ],
+        [
+          72,
+          12
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          -14,
+          52
+        ],
+        [
+          -68,
+          52
         ]
       ],
       "kr": 1,
@@ -129573,6 +129708,133 @@
         [
           -68,
           0
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "everland-global-fair",
+      "name": "에버랜드 글로벌 페어",
+      "gu": "경기 용인시",
+      "lat": 37.294532,
+      "lon": 127.203673,
+      "h": 23.48,
+      "exclusionRadius": 191,
+      "exclusionOutline": [
+        [
+          -177,
+          24
+        ],
+        [
+          -119,
+          20
+        ],
+        [
+          -117,
+          -86
+        ],
+        [
+          -65,
+          -112
+        ],
+        [
+          -27,
+          -118
+        ],
+        [
+          33,
+          -112
+        ],
+        [
+          38,
+          -62
+        ],
+        [
+          57,
+          0
+        ],
+        [
+          57,
+          95
+        ],
+        [
+          -25,
+          110
+        ],
+        [
+          -81,
+          126
+        ],
+        [
+          -123,
+          126
+        ],
+        [
+          -135,
+          78
+        ],
+        [
+          -175,
+          76
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "everland-grand-stadium",
+      "name": "에버랜드 그랜드 스타디움",
+      "gu": "경기 용인시",
+      "lat": 37.290819,
+      "lon": 127.201531,
+      "h": 11.79,
+      "exclusionRadius": 73,
+      "exclusionOutline": [
+        [
+          -46,
+          -46
+        ],
+        [
+          48,
+          -54
+        ],
+        [
+          48,
+          48
+        ],
+        [
+          -46,
+          50
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "everland-holland-village",
+      "name": "에버랜드 홀랜드 빌리지",
+      "gu": "경기 용인시",
+      "lat": 37.291504,
+      "lon": 127.200217,
+      "h": 12.59,
+      "exclusionRadius": 60,
+      "exclusionOutline": [
+        [
+          -42,
+          -16
+        ],
+        [
+          54,
+          -18
+        ],
+        [
+          58,
+          14
+        ],
+        [
+          -46,
+          14
         ]
       ],
       "kr": 1,
@@ -130033,268 +130295,6 @@
         [
           -17,
           5
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
-      "id": "everland-aesop-village",
-      "name": "에버랜드 이솝 빌리지 가게와 식당",
-      "gu": "경기 용인시",
-      "lat": 37.293739,
-      "lon": 127.199809,
-      "h": 17.67,
-      "exclusionRadius": 77,
-      "exclusionOutline": [
-        [
-          -48,
-          -58
-        ],
-        [
-          48,
-          -60
-        ],
-        [
-          50,
-          -30
-        ],
-        [
-          24,
-          -16
-        ],
-        [
-          22,
-          66
-        ],
-        [
-          -24,
-          66
-        ],
-        [
-          -48,
-          32
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
-      "id": "everland-american-adventure",
-      "name": "에버랜드 아메리칸 어드벤처 건물",
-      "gu": "경기 용인시",
-      "lat": 37.291107,
-      "lon": 127.20305,
-      "h": 12.97,
-      "exclusionRadius": 94,
-      "exclusionOutline": [
-        [
-          -58,
-          -68
-        ],
-        [
-          36,
-          -78
-        ],
-        [
-          46,
-          -30
-        ],
-        [
-          32,
-          -25
-        ],
-        [
-          64,
-          32
-        ],
-        [
-          62,
-          70
-        ],
-        [
-          -58,
-          70
-        ],
-        [
-          -60,
-          -25
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
-      "id": "everland-central-shops",
-      "name": "에버랜드 카니발 광장 가게",
-      "gu": "경기 용인시",
-      "lat": 37.292225,
-      "lon": 127.200557,
-      "h": 15.78,
-      "exclusionRadius": 86,
-      "exclusionOutline": [
-        [
-          -68,
-          22
-        ],
-        [
-          -22,
-          18
-        ],
-        [
-          -22,
-          -28
-        ],
-        [
-          8,
-          -32
-        ],
-        [
-          74,
-          -18
-        ],
-        [
-          72,
-          12
-        ],
-        [
-          4,
-          4
-        ],
-        [
-          -14,
-          52
-        ],
-        [
-          -68,
-          52
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
-      "id": "everland-global-fair",
-      "name": "에버랜드 글로벌 페어",
-      "gu": "경기 용인시",
-      "lat": 37.294532,
-      "lon": 127.203673,
-      "h": 23.48,
-      "exclusionRadius": 191,
-      "exclusionOutline": [
-        [
-          -177,
-          24
-        ],
-        [
-          -119,
-          20
-        ],
-        [
-          -117,
-          -86
-        ],
-        [
-          -65,
-          -112
-        ],
-        [
-          -27,
-          -118
-        ],
-        [
-          33,
-          -112
-        ],
-        [
-          38,
-          -62
-        ],
-        [
-          57,
-          0
-        ],
-        [
-          57,
-          95
-        ],
-        [
-          -25,
-          110
-        ],
-        [
-          -81,
-          126
-        ],
-        [
-          -123,
-          126
-        ],
-        [
-          -135,
-          78
-        ],
-        [
-          -175,
-          76
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
-      "id": "everland-grand-stadium",
-      "name": "에버랜드 그랜드 스타디움",
-      "gu": "경기 용인시",
-      "lat": 37.290819,
-      "lon": 127.201531,
-      "h": 11.79,
-      "exclusionRadius": 73,
-      "exclusionOutline": [
-        [
-          -46,
-          -46
-        ],
-        [
-          48,
-          -54
-        ],
-        [
-          48,
-          48
-        ],
-        [
-          -46,
-          50
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
-      "id": "everland-holland-village",
-      "name": "에버랜드 홀랜드 빌리지",
-      "gu": "경기 용인시",
-      "lat": 37.291504,
-      "lon": 127.200217,
-      "h": 12.59,
-      "exclusionRadius": 60,
-      "exclusionOutline": [
-        [
-          -42,
-          -16
-        ],
-        [
-          54,
-          -18
-        ],
-        [
-          58,
-          14
-        ],
-        [
-          -46,
-          14
         ]
       ],
       "kr": 1,
@@ -132966,15 +132966,22 @@
     "pangyo1-avenue-south": 49.2,
     "pangyo1-avenue-north": 55.6,
     "pangyo1-avenue-hill": 58.7,
+    "sungnyemun-towers": 46.12,
     "caribbean-bay-aqua-loop": 173.06,
     "caribbean-bay-mega-storm": 180.79,
     "caribbean-bay-tower-slides": 182.79,
     "caribbean-bay-wave-pool": 162.32,
+    "everland-aesop-village": 141.17,
     "everland-amazon-express": 102.92,
+    "everland-american-adventure": 109.42,
+    "everland-central-shops": 129.47,
     "everland-columbus": 160.09,
     "everland-family-rides": 126.95,
     "everland-festival-train": 112.53,
     "everland-flume-ride": 142.81,
+    "everland-global-fair": 155.85,
+    "everland-grand-stadium": 112.38,
+    "everland-holland-village": 116.22,
     "everland-hurricane": 108.68,
     "everland-lets-twist": 146.8,
     "everland-loop-coaster": 154.01,
@@ -132982,13 +132989,7 @@
     "everland-panda-world": 146.53,
     "everland-racing-coaster": 150.03,
     "everland-rodeo": 152.68,
-    "everland-top-spin": 151.81,
-    "everland-aesop-village": 141.17,
-    "everland-american-adventure": 109.42,
-    "everland-central-shops": 129.47,
-    "everland-global-fair": 155.85,
-    "everland-grand-stadium": 112.38,
-    "everland-holland-village": 116.22
+    "everland-top-spin": 151.81
   },
   "jumpSpots": [
     [
