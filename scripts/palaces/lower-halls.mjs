@@ -33,15 +33,16 @@ const all = JSON.parse(meta), swap = (a, b) => { if (meta.split(a).length !== 2)
 const line = (p, x) => { const i = Math.max(1, p.findIndex(q => q[0] >= x)), k = x > p.at(-1)[0] ? p.length - 1 : i, [a, b] = [p[k - 1], p[k]]; return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0]))); };
 const rise = (r, z, x) => r.x ? line(r.x, x) : Array.isArray(r) ? r[1] + (r[3] - r[1]) * Math.max(0, Math.min(1, (z - r[0]) / (r[2] - r[0]))) : r;
 const middle = p => [0, 1].map(k => p.reduce((s, q) => s + q[k], 0) / p.length);
-const inside = (p, x, z) => { // or less than one metre beside it: garden walls are thin
+const gap = (p, x, z) => { // metres from the outline of a box, 0 inside
   let c = false, beside = Infinity;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
     const [[a, b], [u, v]] = [p[i], p[j]], t = Math.max(0, Math.min(1, ((x - a) * (u - a) + (z - b) * (v - b)) / (Math.hypot(u - a, v - b) ** 2 || 1)));
     beside = Math.min(beside, Math.hypot(a + (u - a) * t - x, b + (v - b) * t - z));
     if ((b > z) !== (v > z) && x < (u - a) * (z - b) / (v - b) + a) c = !c;
   }
-  return c || beside < 1;
+  return c ? 0 : beside;
 };
+const inside = (p, x, z) => gap(p, x, z) < 1; // garden walls are thin
 const KIND = { 5122: ['Int16LE', 2, 32767], 5123: ['UInt16LE', 2, 65535], 5125: ['UInt32LE', 4, 1] };
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
@@ -86,7 +87,9 @@ for (const [id, moves] of Object.entries(MOVES)) {
     let least = Infinity, most = -Infinity;
     for (const part of parts.values()) {
       const mid = c => { let lo = Infinity, hi = -Infinity; for (const k of part) { const q = pos(k, c); lo = Math.min(lo, q); hi = Math.max(hi, q); } return (lo + hi) / 2; };
-      const x = mid(0), z = mid(2), hit = boxes.map((q, i) => [q, i]).filter(([q]) => inside(q.box.pts, x, z)).sort((p, q) => Math.hypot(...middle(p[0].box.pts).map((c, i) => c - [x, z][i])) - Math.hypot(...middle(q[0].box.pts).map((c, i) => c - [x, z][i])))[0];
+      // The box that holds the part, else the nearest: a corner column of a gallery stands less than one metre from the garden wall
+      const x = mid(0), z = mid(2), away = p => { const [u, v] = middle(p); return Math.hypot(u - x, v - z); };
+      const hit = boxes.map((q, i) => [q, i, gap(q.box.pts, x, z), away(q.box.pts)]).filter(q => q[2] < 1).sort((p, q) => p[2] - q[2] || p[3] - q[3])[0];
       if (!hit) continue;
       changed.add(a.bufferView); count[hit[1]] += part.length;
       for (const k of part) b['write' + kind](b['read' + kind](off(k, 1)) + Math.round(rise(hit[0].r, pos(k, 2), pos(k, 0)) / S), off(k, 1));
