@@ -539,6 +539,7 @@ const owners = [
   [/^public\/(?:(?:sights|nature)\/seoulsup(?:-\w+)?\.js|data\/(?:sights|nature)\/seoulsup\.json)$/, ['sights-seoulsup']],
   [/^public\/(?:sights|nature)\/insecthouse(?:-room)?\.js$/, ['sights-insecthouse']],
   [/^public\/(?:sights|nature)\/windhill\.js$/, ['nature-windhill']],
+  [/^(?:public\/nature\/sea-farms(?:-\w+)?\.js|public\/data\/nature\/sea-farms\.json)$/, ['nature-sea-farms', 'data-contracts']],
   [/^(?:public\/nature\/(?:tides|tidal-flats|sea)\.js|public\/data\/nature\/tides\.json|scripts\/fit-tides\.mjs|data\/sea\/tide-tables\.json|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)$/, ['nature-tides', 'nature-tidal-flats', 'sea-map', 'data-contracts']],
   [/^(?:data\/shaders\/streamer-shaders\/terrain\.1\.glsl|src\/chunk-format\.js)$/, ['farmland-soil']],
   [/^(?:public\/nature\/wind-farms\.js|public\/data\/nature\/wind-farms\.json|scripts\/bake-wind-farms\.mjs|data\/energy\/turbines-\w+\.csv|src\/tree-wind\.js)$/, ['nature-wind-farms']],

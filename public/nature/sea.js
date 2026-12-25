@@ -230,6 +230,14 @@ export function createSea({ THREE, json }) {
   }
   return {
     stats,
+    /** Metres from a point of the open sea to the shore, 0 on land and on rivers, or null where no map reaches */
+    at(x, z) {
+      const u = U?.uSea.value; if (!tex || !stats.on) return null;
+      const d = tex.image.data, i = round((x - u[0]) / CELL), j = round((z - u[1]) / CELL);
+      if (i >= 0 && j >= 0 && i < N && j < N) { const o = (j * N + i) * 4; if (d[o + 3] < 128) return 0; if (d[o] < 250) return max(0, d[o] / 2 - 24); }
+      const a = round((x - u[4]) / WIDE), b = round((z - u[5]) / WIDE); if (a < 0 || b < 0 || a >= M || b >= M) return null;
+      const o = ((N + b) * N + a) * 4; return d[o + 3] < 128 ? 0 : max(d[o] * 10, 100);
+    },
     tick(x, z) {
       const st = G()?.streamer, now = performance.now();
       if (stats.on && U && !dead) U.uSea.value.set(flats.now(G()), 16);
