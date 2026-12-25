@@ -8,7 +8,10 @@ import { ageFareOf, flatBusAt, sggOf } from '../lib/age-fare.js';
 import { outShare, outFare } from '../lib/taxi-out.js';
 import { LUNAR, lunarLate } from '../lib/kr-holidays.js';
 import { termDay } from '../lib/sun-times.js';
+import { cinemaWon } from '../lib/cinema-fare.js';
 import { clinicWon } from '../lib/clinic-copay.js';
+import { hospitalWon, outpatientOpen } from '../lib/hospital-tier.js';
+import { rxHas, rxPaid, rxWon } from '../lib/prescription.js';
 import { logSpend } from '../lib/spend-log.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
 import { restEv, restFront } from '../lib/ev-charge.js';
@@ -25,7 +28,7 @@ import { createContact } from './contact.js';
 import { createVault } from './vault.js';
 export { restEv };
 export { lunarLate };
-const { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, martRuleOf, subKind, weeklyOff } = shopHours;
+const { busEtaMin, crowdDayMul, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, martRuleOf, subKind, weeklyOff } = shopHours;
 // 차에 맞는 연료(J.fuelPrice.kind: 1톤 탑차 경유, 택시 LPG, 나머지 휘발유)와 그 시도 평균값
 // 셀프 주유소(J.fuelPrice.self): 이름에 셀프가 있거나 이름 해시가 share 안이면 셀프(평균 - gap x (1 - share)), 아니면 직원 주유(평균 + gap x share). LPG는 직원만
 export { selfStation } from '../lib/fuel-self.js'; /* 주유소 사람(npc/npc-places.js)도 같은 규칙 */
@@ -235,8 +238,8 @@ export async function createCityInteract(g) {
     return { nt, af, ez, fw, free, std, xs, fare: xs.n };
   }
   async function busEnter(no, active, coach) {
-    // 고속, 시외, 공항버스: 거리로 어림한 운임(bus-net.js coachFare). 환승할인과 K-패스가 없다
-    if (coach) { let broke = false; const ok = await pay(coach, fmt(T.busBoard, { n: coach.toLocaleString() }), active, null, null, () => (broke = true)); if (!ok && broke) g.toast(T.busPoor); return ok || broke; }
+    // 고속, 시외, 공항버스: 거리, 나이, 시각으로 셈한 운임 { n, night }(bus-net.js coachQuote). 환승할인과 K-패스가 없다
+    if (coach) { let broke = false; const ok = await pay(coach.n, fmt(coach.night ? T.coachNight : T.busBoard, { n: coach.n.toLocaleString() }), active, null, null, () => (broke = true)); if (!ok && broke) g.toast(T.busPoor); return ok || broke; }
     const { fare, xs } = busQuote(no); let broke = false;
     // 처음 시작한 사람은 지갑이 비어 있다. 예전처럼 탈 수는 있게 기사님이 태워 준다(게임적 허용, 환승할인과 K-패스 적립은 없음)
     if (!await pay(fare, fmt(T.busBoard, { n: fare.toLocaleString() }), active, null, null, () => (broke = true))) {
@@ -615,10 +618,7 @@ export async function createCityInteract(g) {
   // ['T', 절기, 앞 날, 뒤 날]: 그 해 절기(lib/sun-times.js termDay, 태양 황경) 날짜에서 며칠 (동지 팥죽)
   const termNear = (t, n, a, b) => { const d = new Date(t + 9 * 36e5), y = d.getUTCFullYear(), md = termDay(y, n); if (!md) return false; const g = (Date.UTC(y, d.getUTCMonth(), d.getUTCDate()) - Date.UTC(y, +md.slice(0, 2) - 1, +md.slice(2))) / 864e5; return g >= a && g <= b; };
   const inSeason = (name, t = Date.now()) => { const r = J.season?.[name]; if (!Array.isArray(r)) return true; if (r[0] === 'L') return lunarNear(t, r[1], r[2], r[3]); if (r[0] === 'T') return termNear(t, r[1], r[2], r[3]); const d = new Date(t + 9 * 36e5), m = typeof r[0] === 'string' ? String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0') : d.getUTCMonth() + 1; return r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]; };
-  // 요일 값(J.dayPrice: 이름 -> { wd|sat|rest: 값 }): 영화 관람권은 주중이 1,000원 싸다 (lib/shop-hours.js dayType, 없으면 menu 값). 시각 값(J.timePrice: 이름 -> [[시작, 끝, 값]]): 조조 할인
-  // 문화가 있는 날(lib/shop-hours.js cultureDay, J.cultureDay 이름들): 그 수요일 17~21시 영화는 정한 값 (만 18세 이하는 청소년 값)
-  const dayPrice = (name, n) => { const h = hourNow(), tp = J.timePrice?.[name]?.find(([a, b]) => h >= a && h < b), v = Math.min(J.dayPrice?.[name]?.[dayType()] ?? n, tp ? tp[2] : Infinity), c = J.cultureDay?.items?.includes(name) && cultureDay(hourNow()); return c ? Math.min(v, ageCat() && ageCat() !== 'elder' ? c.youth : c.adult) : v; };
-  // 나이 값(J.agePrice: 이름 -> { baby 만 6세 미만, child 6~12, youth 13~18, elder 65 이상 }): 깃든 시민의 나이. 의원 본인부담, 예방접종 등
+  // 나이 값(J.agePrice: 이름 -> { baby 만 6세 미만, child 6~12, youth 13~18, elder 65 이상 }): 깃든 시민의 나이. 예방접종 등. 의원 본인부담금과 영화 관람료(lib/cinema-fare.js)는 셈이 따로 있다
   const ageCat = () => { const a = +g.npc?.()?.life?.n?.age; return !(a >= 0) ? null : a < 6 ? 'baby' : a <= 12 ? 'child' : a <= 18 ? 'youth' : a >= 65 ? 'elder' : null; };
   // 청소년보호법 (만 19세 미만, 깃든 시민의 나이): 술은 팔지 않고(J.minor.drinks), PC방, 노래방은 22시부터 9시까지 출입 금지
   const minor = () => { const a = +g.npc?.()?.life?.n?.age; return a >= 0 && a < 19; };
@@ -656,12 +656,14 @@ export async function createCityInteract(g) {
   };
   // 의원, 한의원 본인부담금(lib/clinic-copay.js): 해마다 바뀌는 진찰료, 토요일, 휴일, 밤 가산, 65세 이상 정액제 구간. 생계급여로 지내는 시민은 의료급여 값
   let onAid = null; import('../god/body.js').then(m => { onAid = m.onLivelihood; }, () => {});
-  const agePrice = (name, n) => { const p = g.npc?.()?.life?.n, w = clinicWon(name, { age: +p?.age, aid: !!p && !!onAid?.(p), h: hourNow() }); if (w != null) return w; const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
+  const agePrice = (name, n, id) => { const p = g.npc?.()?.life?.n, who = { age: +p?.age, aid: !!p && !!onAid?.(p), h: hourNow() }, w = clinicWon(name, who) ?? rxWon(name, who) ?? cinemaWon(name, who) ?? hospitalWon(name, id, who); if (w != null) return w; const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
   // 국가건강검진(J.checkup, 국민건강보험공단 일반건강검진): 만 20세 이상, 2년마다 출생 연도 짝홀이 그해와 같은 사람(사무직 기준), 본인부담 없음.
   //   깃든 시민의 나이로 출생 연도를 어림(생일 모름, 단순화). 그해 받았으면 다시 안 보임
   const CK_KEY = 'seoulworld-rpg.checkup.v1', yNow = () => new Date(Date.now() + 9 * 36e5).getUTCFullYear();
   const checkOk = name => { const C = J.checkup; if (!C || name !== C.name) return true; const a = +g.npc?.()?.life?.n?.age; if (!(a >= C.minAge)) return false; let d = null; try { d = JSON.parse(localStorage.getItem(CK_KEY)); } catch {} return (yNow() - a) % 2 === yNow() % 2 && d?.[g.npc?.()?.life?.n?.uuid] !== yNow(); };
-  const checkDone = name => { if (name !== J.checkup?.name) return; try { const d = JSON.parse(localStorage.getItem(CK_KEY)) || {}; d[g.npc?.()?.life?.n?.uuid || 'me'] = yNow(); localStorage.setItem(CK_KEY, JSON.stringify(d)); } catch {} };
+  // 의원 진료를 받으면 처방전, 약국에서 한 번 쓴다(lib/prescription.js). 누른 일의 답이라 알림 예산에 걸리지 않게 true
+  const rxId = () => g.npc?.()?.life?.n?.uuid || 'me';
+  const checkDone = name => { if (rxPaid(name, rxId())) g.toast(T.rxGot, true); if (name !== J.checkup?.name) return; try { const d = JSON.parse(localStorage.getItem(CK_KEY)) || {}; d[g.npc?.()?.life?.n?.uuid || 'me'] = yNow(); localStorage.setItem(CK_KEY, JSON.stringify(d)); } catch {} };
   // 지방 개인서비스 값(J.svcRegion.kinds: 미용, 목욕, 세탁, 노래방 등): 서울 값 x 그 시도 외식 물가 비(MEAL_BY, 추정). 공공 요금, 진료비, 물건 값은 그대로
   //   시도 표(J.svcRegion.by: 참가격 개인서비스요금 2026-07 [세탁, 숙박, 이용, 미용, 목욕])가 있으면 그 비(svcRatio), 없으면 외식 물가 비
   // 종량제 봉투: 시도 값(J.bagRegion, 참가격 공공요금 2026-07) x 묶음 장수. 서울 모드와 표에 없는 곳은 서울 값
@@ -726,7 +728,7 @@ export async function createCityInteract(g) {
       }
     };
   }
-  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, bagWon(name, n0))), name), fx]).map(([name, n, fx]) => [name, n, async () => {
+  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).filter(([name]) => k !== 'er' || !J.erInfo.day.includes(name) || outpatientOpen(hourNow(), dayType())).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, bagWon(name, n0), id), name), fx]).map(([name, n, fx]) => [name, n, async () => {
     const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.(name) : active?.ticket?.(name);
     const card = active && panel.firstChild;
     const label = kind === 'street' && shopName ? fmt(shopName, {s:name}) : shopName;
@@ -1114,6 +1116,7 @@ export async function createCityInteract(g) {
       const { menu: mk2, rows } = serviceMenu(c, J, buy, atm);
       if (k === 'hosp' && mk2 === 'hosp') rows.push([T.hospAsk, null, () => { g.toast(T.hospTip); return true; }]); // 달빛어린이병원, 119 병원 안내, 경증 응급실 90 %
       if (k === 'hosp' && (mk2 === 'hosp' || mk2 === 'er') && fluOn()) rows.push([T.fluAsk, null, () => { g.toast(T.fluTip); return true; }]); // 인플루엔자 유행주의보 기간(J.flu, 질병관리청)
+      if (k === 'pharm' && rxHas(rxId())) rows.unshift(...buy('rx', c.icon, '', k, c.name)); // 쓸 수 있는 처방전이 있을 때만
       if (k === 'pharm') rows.push([T.pharmAsk, null, () => { g.toast(T.pharmTip); return true; }]); // 처방전 사용기간(흔히 3일), 공공심야약국(NIGHT_PHARM)
       if (k === 'lib') rows.push([T.libAsk, null, () => { g.toast(T.libTip); return true; }]); // 책이음 서비스(국립중앙도서관), 흔한 대출 규칙
       if (k === 'civic') rows.push([T.civicAsk, null, () => { g.toast(T.civicTip); return true; }]); // 주민등록법: 전입신고 14일 안
@@ -1307,6 +1310,7 @@ export async function createCityInteract(g) {
   const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
   // walking.js가 매 프레임 st.seat(dt)를 부르고, true면 기본 걷기를 건너뜁니다(앉음, 실내 걷기)
   const control = dt => { const own = steer(dt); inside?.outlook?.toStreet(); return own; }; // from here on the frame is about the street
+  control.walks = () => !!inside && !seatAt && !inside.out2; // on their own feet in a shop: npc/room-reacts.js
   const steer = dt => {
     if (door.step(dt)) return true;
     // A trip accepted indoors (search, taxi, random trip) ends the visit at the destination, not back at this door.
@@ -1624,7 +1628,7 @@ export async function createCityInteract(g) {
           const face = out ? 0 : d > .4 ? Math.atan2(dx, dz) : st.yaw, e = face - st.yaw; st.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * 12);
           if (out) { const c = Math.PI - st.camYaw; st.camYaw += Math.atan2(Math.sin(c), Math.cos(c)) * Math.min(1, dt * 7); st.camPitch += (.16 - st.camPitch) * Math.min(1, dt * 5); }
         } else if (f || sd) {
-          const a = st.camYaw + Math.PI - Math.atan2(sd, f), vx = Math.sin(a) * sp, vz = Math.cos(a) * sp;
+          const a = st.camYaw + Math.PI - Math.atan2(sd, f), go = sp * (g.npc?.()?.room?.ease(Math.sin(a), Math.cos(a)) ?? 1), vx = Math.sin(a) * go, vz = Math.cos(a) * go; // people in the way: npc/room-reacts.js
           if (!hit(lx + vx * dt, lz)) lx += vx * dt;
           if (!hit(lx, lz + vz * dt)) lz += vz * dt;
           g.velVec.set(vx, 0, vz); const d = a - st.yaw; st.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 12);
