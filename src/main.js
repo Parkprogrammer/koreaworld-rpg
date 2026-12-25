@@ -902,7 +902,20 @@ function updateHud(dt) {
     const wm = weather.mode; shel = wm === 'rain' ? T[22] : wm === 'snow' ? T[23] : env.tod === 'night' ? '' : T[24];
   }
   const nL = ns ? `${ns.regional ? HP[3] + ns.name : ns.name + '역'} ${nd < 1e3 ? Mr(nd) + 'm' : (nd / 1e3).toFixed(1) + 'km'}` : '';
-  const nr = $(HP[13]), nk = shel + bn + nL; if (nr.k !== nk) { nr.k = nk; nr.classList.toggle('station', !!ns && !ns.regional && !shel && !bn); nr.replaceChildren(shel, bn ? HP[5] + bn + ', ' : '', nL); } // 조각마다 따로 번역
+  const nr = $(HP[13]), nk = shel + bn + nL;
+  if (nr.k !== nk) {
+    nr.k = nk;
+    // 거리만 달라졌을 때 자식을 갈아 끼우면 장소판 전체를 다시 잰다.
+    // 번역기는 기존 텍스트 노드의 변경도 읽는다.
+    const station = ns && !ns.regional && !shel && !bn ? ns.name : null;
+    if (station && nr.stationName === station && nr.lastChild?.nodeType === 3) {
+      nr.lastChild.data = nL;
+    } else {
+      nr.stationName = station;
+      nr.classList.toggle('station', station !== null);
+      nr.replaceChildren(shel, bn ? HP[5] + bn + ', ' : '', nL);
+    }
+  }
   setReading($(HP[14]), `${HP[2]}${Mr(P.y)}m`);
   zeroHitch.updateLabels(labels, camera, !!photo || !!st.hallEye || !!st.airView?.dark || !!st.window, vistaT > 0 || st.mode === 'fly' ? 10 : 8, st.mode === 'fly');
 }
