@@ -4,12 +4,12 @@
 
 | Area | Buildings |
 |---|---|
-| `northwest` | SK C&C A and B, Soulbrain, DHK, I&C, Wonik, Ciz Tower |
-| `west` | Crucialtec, Iconix, Ubiquoss, Top Engineering, Bridge Tower, Samsung Heavy Industries, the block north of it |
-| `innovalley` | Pangyo Inno Valley C to F, Woorim W-City, the twin blocks on Pangyo-ro 255beon-gil 21, POSCO ICT |
+| `northwest` | SK campus A and B, Soulbrain, DHK, I&C, Wonik, C's Tower |
+| `west` | PharmaResearch (mapped as CrucialTec), Iconix, Ubiquoss, Top Engineering, Bridge Tower, Samsung Heavy Industries, Silicon Park |
+| `innovalley` | Pangyo Inno Valley A to C, E and F, Woorim W-City, Mando Global R&D Center (Pangyo-ro 255beon-gil 21), POSCO DX (mapped as POSCO ICT) |
 | `campus` | Global R&D Center, Institut Pasteur Korea, Startup Campus, Korea Bio Park, Atec |
-| `seven` | Digital centre A and B, SK Planet, NS Home Shopping, Seven Venture Valley 1 and 2 |
-| `southwest` | Midas IT, Elentec, Innowireless, NS annex, lot 631 A to C, GB1 Tower, Neowiz, Gyeonggi creative economy centre |
+| `seven` | Digital centre A and B, SK Planet, NS Home Shopping, Seven Venture Valley 1 (lot 625) |
+| `southwest` | Seven Venture Valley 2 (lot 633: Midas IT, Elentec, Innowireless), NS annex, lot 631 A to C, GB1 Tower, Neowiz, Gyeonggi creative economy centre |
 | `uspace` | Uspace 1 A and B, the five offices of lot 671, Twosun World, Medipost and the office beside it |
 | `square` | H Square N and S, Samhwan Hipex A and B |
 | `eastrow` | W Square, IDIS, Wemade, Dasan, Hancom, DTC |
@@ -33,6 +33,7 @@ node tests/pangyo1.mjs
 - `scripts/lib/district` is shared with Pangyo 2: `site.mjs` places things in world metres and metres above sea level, `facades.mjs` holds walls (`lattice`, `louvres`, `finned`, `shopfront`), decks, stairs, columns, planters and roof parts, `offices.mjs` a whole office tower (`office` with the skins `ribbons`, `uprights`, `punched`) and roofs. A wall that only you need goes in your own folder. Changes to the shared files go through the lead thread and must leave Pangyo 2 as it is, byte for byte.
 - `lot` is the outline kept free of the plain map block, parked cars and street furniture. Give every mapped block you replace a lot that covers it, its low annexes included. A lot must not reach over a street.
 - Limits an area: 12,000 triangles standard, 20,000 detailed, 2 MB, 2 draws. Spend them on what the street sees. An area that cannot fit is split into two area files with ids of their own.
+- Sources that helped: the architects' own pages (junglim.com, m.haeahn.com), listings with a photograph and the building register (officefind.co.kr), and for roofs the public Esri World Imagery tiles, where the roof of a 45 m block leans about 5 m east and 10 m south of its outline.
 - Photographs are looked at, never stored or used as textures. No logos, no tenant signs, no brand names on walls. Say in `notes` and in the building's file what follows a photograph or a record and what is an estimate.
 - Text shown in the game needs Korean and English: `name` and `title` of each building do that.
 
@@ -42,7 +43,7 @@ node tests/pangyo1.mjs
 
 ## What is known
 
-`outlines.json` is written by `outlines.py`: outlines, names, heights and storeys as mapped (OpenStreetMap contributors, ODbL, by way of Overture Maps). Names may be out of date. The last column holds wall notes made earlier from photographs. Everything it does not mention still has to be looked up.
+`outlines.json` is written by `outlines.py`: outlines, names, heights and storeys as mapped (OpenStreetMap contributors, ODbL, by way of Overture Maps). Names may be out of date; the table of areas above has the corrected ones. The last column holds wall notes made earlier from photographs. Everything it does not mention still has to be looked up.
 
 | Area | At x, z | Mapped name | m2 | Height m / storeys | Seen in a photograph (data/pangyo-lots.json) |
 |---|---|---|---|---|---|
