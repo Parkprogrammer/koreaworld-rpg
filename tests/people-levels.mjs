@@ -181,6 +181,13 @@ if (packs) {
     const { position: p, index: t } = (await P.build({ ...look, hair: { ...look.hair, style: hair } }, level)).kinds.hair; let top = -9, area = 0; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]);
     for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(q => p[t[i + k] * 3 + q])); if ((a[1] + b[1] + c[1]) / 3 > top - .10) continue; const u = b.map((v, q) => v - a[q]), w = c.map((v, q) => v - a[q]); area += Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2; }
     assert(area > .013, `${hair}, level ${level}: ${(area * 1e4).toFixed()} square cm of hair below the crown`); }
+  // the closed sheet of hair for distance has no hole at the whorl: its columns once ended at the first spot with few strands,
+  // so a quarter of a perm and more than a third of `leaf` were missing on the crown
+  for (const style of ['perm', 'leaf', 'shag', 'short', 'part-perm']) {
+    const m = (await P.harvest({ ...look, hair: { ...look.hair, style } }, '', true)).kinds.hair, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(m.position), 3)); g.setIndex([...m.shells[0]]);
+    const sheet = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), used = [...new Set(m.shells[0])], y = Math.max(...used.map(i => m.position[i * 3 + 1])), high = used.filter(i => m.position[i * 3 + 1] > y - .13), mean = c => high.reduce((k, i) => k + m.position[i * 3 + c], 0) / high.length, from = new THREE.Vector3(mean(0), y - .105, mean(2)); let gone = 0, all = 0;
+    for (let up = 41; up < 90; up += 8) for (let a = 0; a < 360; a += 10 / Math.cos(up / 57.3)) { all++; const e = up / 57.3, d = new THREE.Vector3(Math.sin(a / 57.3) * Math.cos(e), Math.sin(e), Math.cos(a / 57.3) * Math.cos(e)); if (!new THREE.Raycaster(from, d).intersectObject(sheet).length) gone++; }
+    assert(gone < all * .12, `${style} from afar: ${(gone / all * 100).toFixed()} % of the crown is open`); }
   // a wide skirt is gathered under a long coat, but on the lap it lies as wide as without one (the knees came through), and past the thighs it is folded in
   for (const skirt of ['skirt-pleats', 'skirt-long']) for (const light of [true, false]) {
     const seated = async over => { const h = await P.harvest({ ...look, wear: ['leggings', skirt, 'sweater', over].map(name => ({ name })) }, 'sit', light), c = h.kinds.cloth, s = h.slots.findIndex(u => u.map?.startsWith?.(skirt)), x = []; for (let i = 0; i < c.slot.length; i++) if (c.slot[i] === s) x.push(c.position.slice(i * 3, i * 3 + 3)); assert(x.length > 100, `${skirt}: ${x.length} points found`); return x; };

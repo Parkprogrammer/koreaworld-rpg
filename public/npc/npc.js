@@ -22,6 +22,7 @@ import { witness } from '../life/witness.js';
 import { createCallers } from '../life/callers.js';
 import { createReacts } from './street-reacts.js';
 import { createStreetScenes } from './street-scenes.js';
+import { createShopDoor } from '../interact/shop-door.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
 import { casualties as CA, harmOf } from '../life/casualties.js';
@@ -3778,12 +3779,12 @@ export function createNpcManager(
   const watched = (a, px, pz) => { const d = d2(a.x, a.z, px, pz); return d < 120 && (d < 25 || !stallUnseen(a)); };
   const stallUnseen = a => !Number.isFinite(a._gy) || ridersUnseen(a.x,a.z,a._gy);
   // little scenes among the people walking past (street-scenes.js)
-  const scenes = createStreetScenes({ ok: (x, z, y) => swOk(x, z) && seatClear(x, z, y), wall: (x, z) => rfA(x, z) > -1e8, unseen: (x, z, y) => ridersUnseen(x, z, y), hidden: (x, z, y) => ridersUnseen(x, z, y) || behindWall(x, z, y),
-    weekend: isWeekend, wx: () => effW() === NK[26] ? 'rain' : weather?.mode, harsh: () => { const c = weather?.feelsC; return c < -12 || c > 33; }, quiet: () => quietMode, street,
+  const scenes = createStreetScenes({ ok: (x, z, y) => swOk(x, z) && seatClear(x, z, y), lot: (x, z, y) => okW(x, z) && seatClear(x, z, y), wall: (x, z) => rfA(x, z) > -1e8, unseen: (x, z, y) => ridersUnseen(x, z, y), hidden: (x, z, y) => ridersUnseen(x, z, y) || behindWall(x, z, y),
+    weekend: isWeekend, wx: () => effW() === NK[26] ? 'rain' : weather?.mode, harsh: () => { const c = weather?.feelsC; return c < -12 || c > 33; }, quiet: () => quietMode, street, leaf: createShopDoor({ THREE }), shop: (x, z, y) => globalThis.__game?.openShop?.(x, z, y),
     // some places on the pavements within 60 m, as walkers start on them
-    spots: () => { const { x, z } = st?.pos || {}, out = []; if (x == null) return out;
-      const near = sidewalks.active(floor(x / CS), floor(z / CS)).flatMap(n => n.chs).filter(c => c.c <= 6 && !c.wy && !c.low && !isoCh(c) && hRd(c.tx, c.tz) && abs(c.x - x) < 60 + c.l * .5 && abs(c.z - z) < 60 + c.l * .5);
-      for (let i = 0; i < 260 && near.length && out.length < 60; i++) { const sp = sampleChain(near[floor(Math.random() * near.length)], Math.random(), floor(Math.random() * 1e6), [], 0), d = sp && Math.hypot(sp.x - x, sp.z - z); if (d > 15 && d < 56) out.push(Object.assign(sp, { y: swA(sp.x, sp.z) })); } return out; } });
+    spots: (cx, cz) => { const { x = cx, z = cz } = cx == null ? st?.pos || {} : {}, out = [], r0 = cx == null ? 15 : 0, r1 = cx == null ? 56 : 9; if (x == null) return out;
+      const near = sidewalks.active(floor(x / CS), floor(z / CS)).flatMap(n => n.chs).filter(c => c.c <= 6 && !c.wy && !c.low && !isoCh(c) && hRd(c.tx, c.tz) && abs(c.x - x) < r1 + 4 + c.l * .5 && abs(c.z - z) < r1 + 4 + c.l * .5);
+      for (let i = 0; i < 260 && near.length && out.length < 60; i++) { const sp = sampleChain(near[floor(Math.random() * near.length)], Math.random(), floor(Math.random() * 1e6), [], 0), d = sp && Math.hypot(sp.x - x, sp.z - z); if (d > r0 && d < r1) out.push(Object.assign(sp, { y: swA(sp.x, sp.z) })); } return out; } });
   const ridersUnseen = (x, z, feet) => {
     if (!camera) return false; // No view to confirm a safe off-screen reposition.
     if (rFt !== simT) { rFt = simT; camera.updateMatrixWorld(); rF.setFromProjectionMatrix(rM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }

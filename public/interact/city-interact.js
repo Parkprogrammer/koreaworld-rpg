@@ -13,6 +13,7 @@ import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from
 import { restEv, restFront } from '../lib/ev-charge.js';
 import { selfStation } from '../lib/fuel-self.js';
 import { AIR_COST, services } from './air-service.js';
+import { createShopDoor } from './shop-door.js';
 import { createDoorway, doorOf, shadersReady, warmView, ZOOM } from './doorway.js';
 import { createStreetView } from './street-view.js';
 import { createLoose } from './loose.js';
@@ -279,7 +280,7 @@ export async function createCityInteract(g) {
   // 길에 놓인 물건: 줍고, 던지고, 발에 차인다 (loose.js)
   const loose = createLoose({ st, g, coll: g.coll, hands, find: n => (g.scene ? objNamed(n, 7) : null), T: { toss: '던지기', bin: '쓰레기통에 버리기', shoot: '슛', scored: '🏀 골인!' } });
   const knock = createKnock({ st, g, coll: g.coll, hands }); // 가게 앞 간판, 상자, 봉투, 킥보드: 부딪히면 흔들리고 넘어진다
-  if (window.__game) window.__game.loose = loose, window.__game.knock = knock;
+  if (window.__game) window.__game.loose = loose, window.__game.knock = knock, window.__game.openShop = (x, z, y) => shopFor(x, z, y);
   // 넘어진 간판이나 상자는 그 가게 사람이 나와 다시 세운다. 처음 넘어졌을 때 받는다 (shopkeeper.js)
   let keeper = null, keeperMod = null;
   const shopFor = (x, z, y) => { const out = []; shopNear(x, z, out); let best = null; for (const c of out) if (c.signY - y > -1 && c.signY - y < 5.5 && hypot(c.nx || 0, c.nz || 0) > .5 && (x - c.x) * c.nx + (z - c.z) * c.nz > -.5 && (!best || c.d < best.d) && c.sk !== 'info' && isOpen(c.sk, c)) best = c; if (!best) return null;
@@ -1431,7 +1432,7 @@ export async function createCityInteract(g) {
   // 들어가는 0.5초 동안 한 번 더 누르면 가게가 두 번 만들어져, 나간 뒤에도 카메라가 실내 층만 보고(검은 화면) 그리기가 실내에 묶이던 문제가 있었다.
   // 그래서 들어가는 중에는 다시 들어가지 않고, 바깥 카메라 층과 원래 그리기 함수는 실내가 아닐 때 한 번만 기억한다.
   let entering = null, baseMask = null, baseRender = null, leaving = false;
-  const door = createDoorway({ D, g, st });
+  const door = createDoorway({ D, g, st, leaf: createShopDoor({ THREE: g.THREE }) });
   const idle = f => (globalThis.requestIdleCallback || (f => setTimeout(f, 200)))(f, { timeout: 2500 });
   // Fetch what every room needs as soon as a shop door is close, and warm up the furniture of the one in front of the player,
   // so that the door opens without a wait. A failed fetch is tried again at the door.
@@ -1486,7 +1487,7 @@ export async function createCityInteract(g) {
     const loading = g.npc?.() || (!/[?&]npc=0(?:&|$)/.test(location.search) && window.__game?.ensureNpc?.().catch(() => null));
     const real = !!loading, lowDev = /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
     // Up to the door while everything loads. The hand stays on the door until the room is ready.
-    const at = doorOf(c, st.pos), outside = { camYaw: st.camYaw, camPitch: st.camPitch, camDist: st.camDist, yaw: st.yaw };
+    const at = door.front(doorOf(c, st.pos), c), outside = { camYaw: st.camYaw, camPitch: st.camPitch, camDist: st.camDist, yaw: st.yaw };
     st.seat = control; prompt.style.display = 'none'; lastPh = null;
     const walked = door.approach(at);
     const [mod, spm] = await Promise.all([roomMod ||= import(new URL('interact/interiors.js', D.baseURI).href + retry), real ? loadPeople() : null, indoor()]);
@@ -1527,6 +1528,8 @@ export async function createCityInteract(g) {
     mine.ready = true;
     await walked;
     if (gone()) { scrap(); return; }
+    await door.pull();
+    if (gone()) { scrap(); return; }
     // The door gives way: a short dip, under which the street is looked at once more and the room takes its place.
     D.body.classList.add('ci-door'); sfx(kind === 'conv' ? 'chime' : 'door');
     await door.cover();
@@ -1538,7 +1541,7 @@ export async function createCityInteract(g) {
     const windows = !!GR && (room.openFront || kind === 'cafe' || kind === 'rest');
     if (windows && await street.capture(lookout, hourNow(), sky())) street.attach(room);
     if (gone()) { scrap(); street.drop(); return; }
-    door.release();
+    door.release(); door.shut();
     const ent = { x: st.pos.x, y: st.pos.y, z: st.pos.z }, arrival = st.tpFrom;
     if (baseMask == null) baseMask = cam.layers.mask; if (!baseRender && GR && !GR.render.__ci) baseRender = GR.render;
     const mask = baseMask, person = g.getPerson(), R0 = GR?.render?.__ci ? baseRender : GR?.render;
@@ -1767,7 +1770,7 @@ export async function createCityInteract(g) {
     critic: async () => (await indoor()).critic(['.ci-prompt', '#ci-prompt', '#life-pill']), // run: 다른 모듈,테스트가 상호작용 하나를 바로 실행
     update(dt) {
       sites?.step(dt);
-      hands.step(dt); contact.step(dt); vault.step(); loose.step(dt, !!inside || !!st.home?.active || !!st.stay); knock.step(dt, !!inside || !!st.home?.active || !!st.stay || !!st.metro); keeper?.step(dt, !!inside || !!st.home?.active || !!st.stay || !!st.metro); talking();
+      if (!inside) door.tick(dt); hands.step(dt); contact.step(dt); vault.step(); loose.step(dt, !!inside || !!st.home?.active || !!st.stay); knock.step(dt, !!inside || !!st.home?.active || !!st.stay || !!st.metro); keeper?.step(dt, !!inside || !!st.home?.active || !!st.stay || !!st.metro); talking();
       if (st.metro || st.stay) { cur = waitBus = null; prompt.style.display = 'none'; lastPh = null; return; }
       if (inside && st.mode !== 'walk') exit();
       if (!inside) outOfShop(dt);

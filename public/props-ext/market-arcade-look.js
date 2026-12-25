@@ -17,9 +17,10 @@
 //   street box pool (box-pool.js, no draw call of its own), ribs, seams and tubes are drawn by box-surface.js. Shape and sizes are estimates.
 //   Gwangjang food alley (judge round 40, 37.569883,126.999323): the carts there are food stalls, not goods stands. The lumps of food the
 //   model puts on each cart (bare 20-face balls, larger than anything on a real counter) are taken out, the bulb over each cart is made a
-//   small bulb on a cord, the striped awnings go (the market roof keeps the rain off; the frame stays with rails and a small black menu board), and
+//   small bulb on a cord, the striped awnings go (the market roof keeps the rain off; the frame stays with rails and a small chalk menu board), and
 //   the top is a cooking counter: a griddle with mung bean pancakes and a stack of them, plates with heaps of rice rolls, bowls, and a
 //   steel pan of rice cakes in red sauce. The front is tiled. Benches on thin legs stand along both long sides (box pool, with collision).
+//   After dark each counter glows warm round its bulb and the front takes a little of it; the roof sheet dims away from its lamps.
 //   What sits on which counter, and the sizes, are estimates by eye.
 //   Both renderers draw it, the WebGPU one through its general port. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { LANES, joints } from './market-lanes.js';
@@ -36,7 +37,7 @@ const same = (c, t) => Math.abs(c[0] - t[0]) < 4 && Math.abs(c[1] - t[1]) < 4 &&
 //   height, across, linear colour]: a steel pan of rice cakes in red sauce (rim and sauce) and a stack of steel bowls. Sizes by eye (추정).
 const FOOD = { gwangjang: 1 }, BULB = .42, BENCH = { off: 1.02, len: 2.0, h: .437, d: .27 };
 const STEEL_P = [.3, .31, .32], STEEL_D = [.05, .05, .05], WOOD = [.2, .09, .035], LEG = [.12, .12, .12];
-const PANCAKE = [[.36, .16, .03], [.3, .12, .02]], ROLL = [.012, .02, .012], BOWL = [.45, .45, .43], MENU = [.025, .025, .022]; // a black board (written in chalk in life; blank here)
+const PANCAKE = [[.36, .16, .03], [.3, .12, .02]], ROLL = [.012, .02, .012], BOWL = [.45, .45, .43], MENU = [.03, .05, .04];
 const FOOD_KIT = [
   [.64, 0, 0, .66, .07, .48, STEEL_P], [.64, 0, .004, .6, .07, .42, [.13, .011, .003]],
 ];
@@ -309,21 +310,21 @@ export function createMarketArcadeLook({ THREE }, scene) {
       // food with height: a stack of pancakes on the griddle (square layers turned 30 degrees apart read round), heaps of rice rolls
       //   on one or two plates, three bowls by the pan. How much is out varies by stall.
       const layers = r < .5 ? 3 : 5;
-      for (let i = 0; i < layers; i++) put(-.35, -.12, top + i * .026, .3, .026, .3, PANCAKE[i & 1], i * Math.PI / 6);
+      for (let i = 0; i < layers; i++) put(-.35, -.12, top + i * .026, .3, .0261, .3, PANCAKE[i & 1], i * Math.PI / 6);
       for (const v of r < .35 ? [-.37] : [-.37, .37]) {
-        put(.18, v, top, .17, .045, .1, ROLL); put(.17, v + .01, top + .045, .13, .04, .07, ROLL, .2);
+        put(.18, v, top, .17, .0451, .1, ROLL); put(.17, v + .01, top + .045, .13, .0401, .07, ROLL, .2);
       }
       for (const v of [-.4, 0, .4].slice(r < .7 ? 1 : 0)) put(1.0, v, top, .14, .06, .14, BOWL, Math.PI / 4);
       // the frame above: rails along both sides and across the ends at the post tops, a menu board hanging from the near end, the cord
       for (const v of [-.6, .6]) put(0, v, top + 1.22, 2.13, .03, .032, STEEL_P);
       put(1.05, 0, top + 1.22, .032, .03, 1.23, STEEL_P);
-      put(1.06, 0, top + .96, .02, .24, .42, MENU);
+      put(1.06, 0, top + .96, .0207, .24, .42, MENU); // chalk lines drawn by box-surface.js
       put(0, 0, top + 1.08, .012, .15, .014, STEEL_D); // the bulb's cord up to a bar across the frame
       put(0, 0, top + 1.22, .032, .03, 1.23, STEEL_P);
       for (const v of [-1, 1]) {
         const foot = groundAt(x0 - v * BENCH.off * sa, z0 + v * BENCH.off * ca);
         // a long bench on each side: seat plank on two legs (lengths by eye)
-        put(0, v * BENCH.off, foot + BENCH.h - .045, BENCH.len, .045, BENCH.d, WOOD);
+        put(0, v * BENCH.off, foot + BENCH.h - .048, BENCH.len, .048, BENCH.d, WOOD); // not 45.1 mm: that is a heap of rolls to box-surface.js
         for (const u of [-.82, .82]) for (const w of [-.09, .09]) put(u, v * BENCH.off + w, foot, .035, BENCH.h - .045, .035, LEG);
         const cx = x0 - v * BENCH.off * sa, cz = z0 + v * BENCH.off * ca, hu = BENCH.len / 2, hv = BENCH.d / 2;
         const pts = [[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]].map(([a, b]) => [cx + a * ca - b * sa, cz + a * sa + b * ca]);
@@ -380,7 +381,9 @@ if (mkCode > .5 && mkCode < 2.5) {
     c = mix(c, mix(bc, lc, lt), inB);
     // night: warm light round each lamp (every 8 m, under every other rib) through the sheet, plus the lit boards
     float dl = abs(fract(al / 8. + .5) - .5) * 8.;
-    mkGlow = (vec3(1., .78, .5) * (.14 + .9 * exp(-dl * dl / 6.)) * (1. - .9 * max(rib, pur)) * vMkB.z + mix(bc, lc, lt) * inB * .35) * uMkN;
+    // after dark the sheet is lit only round its lamps: the rest goes dim (judge round 42: it was the brightest thing at 20:00)
+    c *= 1. - .85 * uMkN * (1. - exp(-dl * dl / 2.));
+    mkGlow = (vec3(1., .78, .5) * (.03 + .55 * exp(-dl * dl / 1.6)) * (1. - .9 * max(rib, pur)) * vMkB.z + mix(bc, lc, lt) * inB * .35) * uMkN;
   } else {
     // top: light ribs and gutters, grime along the purlins
     c *= .9 + .1 * dust - .12 * pur;
@@ -417,6 +420,7 @@ if (mkCode > .5 && mkCode < 2.5) {
     float digits = step(abs(h - top + .075), .022) * step(.3, cq) * step(cq, .7) * step(.4, mkH(floor(vec2(cq * 14., cell + seed * 50.))));
     c = mix(c, mix(cc, vec3(.05, .04, .04), digits), card);
     diffuseColor.rgb = c;
+    if (vMkB.w > .5) mkGlow = c * vec3(1., .8, .55) * .35 * smoothstep(0., top, h) * uMkN; // the food stall front, in the bulb's spill
   } else if (abs(gn.y) > .7 && vMkB.w > .5) {
     // food stall top (Gwangjang): steel counter, a black griddle with three mung bean pancakes, plates of sliced rice rolls
     float br = .85 + .15 * mkN(vec2(u * 60., v * 3. + seed * 9.));
@@ -442,6 +446,8 @@ if (mkCode > .5 && mkCode < 2.5) {
     vec3 rc = mix(vec3(.02, .03, .02), mix(vec3(.75, .55, .1), vec3(.55, .15, .05), step(.5, mkH(floor(pf / .045) + pcell))), step(length(rf), .16));
     c = mix(c, mix(vec3(.82, .82, .8), rc, roll), plate);
     diffuseColor.rgb = mix(diffuseColor.rgb, c, step(abs(u), 1.15) * step(abs(v), .7));
+    // the bulb over the middle of the counter: a warm pool on the food after dark (the material's own glow, no real light)
+    mkGlow = (c * 2. + vec3(.05, .03, .015)) * vec3(1., .82, .6) * exp(-(u * u * .9 + v * v * 2.)) * uMkN * step(abs(u), 1.15) * step(abs(v), .7);
   } else if (abs(gn.y) > .7) {
     // top: 4 x 2 baskets of goods, each with a price card stuck in one corner
     vec2 q = vec2(u + 1.15, v + .7), cell = floor(q / vec2(.575, .7)), f = q - cell * vec2(.575, .7);
@@ -462,7 +468,7 @@ if (mkCode > .5 && mkCode < 2.5) {
 `)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mkGlow;');
     };
-    m.customProgramCacheKey = () => (pk ? pk.call(base) : '') + '|market-arcade-3';
+    m.customProgramCacheKey = () => (pk ? pk.call(base) : '') + '|market-arcade-4';
     mats.set(key, m);
     return m;
   }

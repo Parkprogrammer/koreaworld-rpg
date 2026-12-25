@@ -1,10 +1,11 @@
 // Smooth edges and full resolution from several jittered frames.
 // Adapted from TAAUNode in Three r187 (three/addons/tsl/display/TAAUNode.js, MIT, Three.js authors). Changes:
 // history remembers which pixels moved on their own, so ground that a walker or car just left does not keep its colour,
+// and how dark a thin bar was that some frame hit a moment ago, so it stays while single frames miss it,
 // taps stop at the border of the picture, and a resolution step keeps the history. Two targets take turns as result and
 // history, so the full-size picture is never copied.
 import { DepthTexture, HalfFloatType, LinearFilter, Matrix4, Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarget, RendererUtils, Vector2, WebGLCoordinateSystem } from 'three/webgpu';
-import { Fn, OnAfterRenderPipeline, OnBeforeRenderPipeline, context, exp, float, getViewPosition, ivec2, luminance, max, min, mix, passTexture, texture, uniform, uv, vec2, vec4, viewZToPerspectiveDepth } from 'three/tsl';
+import { Fn, OnAfterRenderPipeline, OnBeforeRenderPipeline, context, exp, float, getViewPosition, ivec2, luminance, max, min, mix, passTexture, perspectiveDepthToViewZ, step, texture, uniform, uv, vec2, vec4, viewZToPerspectiveDepth } from 'three/tsl';
 import { clipAABB, computeHaltonOffsets, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
 
 const quad = new QuadMesh(), canvas = new Vector2(), offsets = computeHaltonOffsets(32);
@@ -98,36 +99,43 @@ export class Temporal extends Node {
       const point = vec4(spot.x.mul(2).sub(1), spot.y.mul(-2).add(1), z, 1).toVar();
       const here = this.here.mul(point), there = this.there.mul(point);
       const own = here.xy.div(here.w).sub(there.xy.div(there.w)).mul(vec2(.5, -.5)).sub(shift).mul(size).length().sub(.1).max(0).toVar();
-      const before = viewZToPerspectiveDepth(this.back.mul(vec4(getViewPosition(was, lastDepth.sample(was).r, this.lastUnproject), 1)).z, this.nearFar.x, this.nearFar.y);
+      const far = this.back.mul(vec4(getViewPosition(was, lastDepth.sample(was).r, this.lastUnproject), 1)).z.toVar(), before = viewZToPerspectiveDepth(far, this.nearFar.x, this.nearFar.y);
       const inside = was.greaterThanEqual(0).all().and(was.lessThanEqual(1).all());
       const gap = close.sub(before).toVar();
       const known = inside.and(this.fresh.lessThan(.5)), same = deep.sub(close).greaterThan(.001).or(gap.lessThanEqual(.0005));
 
       // Rebuild the current picture from nine samples, and learn which colours are possible here.
-      const sum = vec4(0).toVar(), weight = float(0).toVar(), m1 = vec4(0).toVar(), m2 = vec4(0).toVar();
+      const taps = [], sum = vec4(0).toVar(), weight = float(0).toVar(), m1 = vec4(0).toVar(), m2 = vec4(0).toVar();
       for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
         const tap = nearest.add(vec2(x, y)).clamp(vec2(0), size.sub(1)).toVar();
         const d = pixel.sub(tap.add(.5).add(this.jitter)), w = exp(d.dot(d).mul(-2.29)).toVar();
         // This order turns an undefined colour into black. One such pixel would white out the whole glow.
         const c = min(vec4(512), max(vec4(0), image.load(ivec2(tap)))).toVar();
-        sum.addAssign(c.mul(w)); weight.addAssign(w); m1.addAssign(c); m2.addAssign(c.mul(c));
+        taps.push(luminance(c.rgb).toVar()); sum.addAssign(c.mul(w)); weight.addAssign(w); m1.addAssign(c); m2.addAssign(c.mul(c));
       }
       const now = sum.div(weight.max(1e-5)).toVar(), mean = m1.div(9).toVar();
       const fast = speed.div(128).saturate().toVar();
       const spread = m2.div(9).sub(mean.mul(mean)).max(0).sqrt().mul(mix(.5, 1, fast.oneMinus().pow(2))).toVar();
-      const past = max(vec4(0), history.sample(was)).toVar(), old = vec4(past.rgb, 1).toVar();
-      const clipped = clipAABB(vec4(mean.rgb, 1), old, mean.sub(spread), mean.add(spread)).toVar();
+      const kept = history.sample(was).toVar(), past = max(vec4(0), kept).toVar(), old = vec4(past.rgb, 1).toVar();
       // Something else crossed this place a moment ago and is gone. The memory fades over a few frames.
-      const uncovered = past.a.sub(own).smoothstep(.1, .5).toVar();
+      const uncovered = past.a.sub(own).smoothstep(.1, .5).toVar(), still = uncovered.oneMinus().mul(speed.smoothstep(.02, 1).oneMinus()).toVar();
+      // A dark bar thinner than a pixel is missed by most frames. The alpha of the memory, below zero, keeps by which share
+      // it was darker than both its sides, a little less every frame, and so much darker the old colour may be. The edge of
+      // a wider thing has one light side only. It does not count, or people who set off would leave their outline behind.
+      // And where something else stands now, more than 30 cm nearer or farther, nothing is kept.
+      const light = luminance(mean.rgb).toVar(), sides = [[3, 5], [1, 7], [0, 8], [2, 6]].map(([a, b]) => min(taps[a], taps[b])).reduce((a, b) => max(a, b)).toVar();
+      const dark = max(sides.sub(taps[4]).div(sides.max(1e-4)), kept.a.negate().mul(.78).mul(step(perspectiveDepthToViewZ(close, this.nearFar.x, this.nearFar.y).sub(far).abs(), .3))).saturate().mul(still).toVar();
+      const clipped = clipAABB(vec4(mean.rgb, 1), old, min(mean.sub(spread), mean.mul(dark.oneMinus())), mean.add(spread)).toVar();
       // A wire or lane line thinner than a pixel is missed by some frames. Do not clip it away while all is still.
-      const thin = luminance(now.rgb).sub(luminance(mean.rgb)).abs().div(luminance(mean.rgb).max(1e-4)).smoothstep(0, .2);
-      const lock = inside.and(gap.abs().lessThan(.0005)).select(thin, float(0)).mul(uncovered.oneMinus()).mul(speed.smoothstep(.02, 1).oneMinus());
+      const thin = luminance(now.rgb).sub(light).abs().div(light.max(1e-4)).smoothstep(0, .2);
+      const lock = inside.and(gap.abs().lessThan(.0005)).select(thin, float(0)).mul(still);
       // Another depth means something new came into view, but only when the picture moves. Between the leaves of a tree
       // each frame hits a leaf or the wall behind it, and starting over every time would leave grains.
       const other = same.select(float(0), speed.smoothstep(.05, 2).mul(.9).add(.08));
       const amount = max(float(.03).add(fast), uncovered.mul(.9), other).saturate();
       const out = flickerReduction(vec4(now.rgb, 1), mix(clipped, old, lock), known.select(amount, float(1)));
-      return vec4(out.rgb, max(own, past.a.mul(.6)).mul(this.fresh.oneMinus()));
+      const moved = max(own, past.a.mul(.6)).toVar();
+      return vec4(out.rgb, moved.greaterThan(.05).select(moved, dark.negate()).mul(this.fresh.oneMinus()));
     })();
     this.material.needsUpdate = true;
     return this.textureNode;
