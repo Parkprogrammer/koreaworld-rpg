@@ -985,9 +985,13 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   }, transfers];
 }
 
+// The road rules read their tables before they are done. Safari answers a second import() of such a module while the first still
+// waits, with nothing in it yet: the builder died without a word and the page stayed at 77 %. So there is one import for all.
+let rules;
 self.onmessage = async ({ data: m }) => {
   const { type: tp, id, key } = m;
-  if (tp == 'warm') { m.also.map(u => fetch(u)); return import(/* @vite-ignore */ m.sm); } // the road rules, before the tables are here
+  if (m.sm) rules ||= import(/* @vite-ignore */ m.sm);
+  m.also?.map(u => fetch(u)); // 'warm': the road rules, before the tables are here
   if (tp == 'init') {
     // A full init belongs to one world. A later init cannot inherit roads,
     // colour edits or tree clearings from a previous private session.
@@ -995,7 +999,7 @@ self.onmessage = async ({ data: m }) => {
     SM = null;
     if (m.tables) { TB = m.tables; PALETTE = TB[16]; PROFILE = TB[17]; KC = PROFILE[14]; AR = PROFILE[16]; }
     // m.sm: road-structs.js 모듈 URL(streamer가 넘김, 데이터 있을 때만)
-    return m.sm ? import(/* @vite-ignore */ m.sm).then(x => { finish = x.finish; SM = x.mk(I, box, ht); }) : self.postMessage({ type: 'ready' }); // mk가 ready를 보낸다
+    return m.sm ? rules.then(x => { finish = x.finish; SM = x.mk(I, box, ht); }) : self.postMessage({ type: 'ready' }); // mk가 ready를 보낸다
   }
   if (tp != 'build') return;
   try {
@@ -1003,12 +1007,12 @@ self.onmessage = async ({ data: m }) => {
     if (m.walls) m.walls = (await import(/* @vite-ignore */ m.walls)).default;
     const { tx, tz } = m.ch = decodeChunk(m.buffer), [x,z] = PROFILE[6][0];
     if (m.roofParts || tx === x && tz === z) m.structures = await import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url));
-    activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(Boolean).map(b => decodeTerrainTile(b, 1));
+    activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(b => b).map(b => decodeTerrainTile(b, 1));
     activeTiles.low = m.low;
     const [res, tr] = buildChunkMesh(m);
     if (I.ready) finish?.(res, tr);
     self.postMessage({ type: 'built', id, key, ...res }, tr);
-  } catch (err) {
-    self.postMessage({ type: 'error', id, key, message: err.message });
+  } catch ({ message }) {
+    self.postMessage({ type: 'error', id, key, message });
   }
 };

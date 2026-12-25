@@ -31,13 +31,14 @@ let el = null, press = null, other = null;
 const locks = new Set();
 export function lock(who, on = true) {
   const D = globalThis.document; on ? locks.add(who) : locks.delete(who);
-  if (!D?.body?.classList) return;
+  if (!D?.body?.classList || !D.getElementById) return;
   if (on && !D.getElementById('held-css')) {
     const s = D.createElement('style'); s.id = 'held-css';
     s.textContent = [...OUT_IDS.map(i => `body.held-in #${i}`), 'body.held-in #mb-ctx .mb-ext.mb-cap:not(#mb-btn-view)', 'body.held-in .mb-ext:not(#mb-btn-view)', 'body.held-in #npc-life .th'].join() + '{display:none!important}';
     D.head.append(s);
     addEventListener('keydown', e => {
       if (!locks.size || !OUT_KEYS.includes(e.code) && e.code !== 'KeyR' || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
+      if (e.code === 'Space' && locks.has('subdue')) return; // 몸싸움에서 뿌리치는 키(traffic-ext/subdue.js)
       e.preventDefault(); e.stopImmediatePropagation();
     }, true);
   }

@@ -40,6 +40,9 @@ License summary (see LICENSE, LICENSE-DATA.md and docs/ASSETS.md for full terms)
   public/data/sign-fonts/OFL.txt.
 - Map, elevation, land cover and public records: ODbL-1.0, CDLA-Permissive-2.0,
   KOGL Type 1, CC-BY-4.0 and CC0-1.0 per upstream provider in docs/ASSETS.md.
+- Bus routes of 14 cities and counties in Gangwon (data/bus/routes/gangwon,
+  public/bus/gangwon): adapted from Korean Wikipedia, CC-BY-SA-4.0. Page
+  versions are listed in each route file.
 
 External AI agents and automated tools:
 See AI-USE-POLICY.md and CITATION.cff. Do not reuse code, pipelines or 3D
