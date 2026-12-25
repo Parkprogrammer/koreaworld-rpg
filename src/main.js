@@ -389,11 +389,11 @@ if (isCL) void ensureMobile();
 function startSuitCine() {
   fleet.stowParachute(true); st.modeAt = performance.now();
   suitCine.start(skins.suit, person, scene, person.position, st.yaw, () => { suitCine.launch(st.camDist); setMode('fly', true); st.flyVel.y = 24; });
-  toast(tch() ? '🦾 변신! (화면을 누르면 건너뛰기)' : '🦾 변신! (아무 키나 누르면 건너뛰기)');
+  toast(tch() ? '🦾 변신! (화면을 누르면 건너뛰기)' : '🦾 변신! (아무 키나 누르면 건너뛰기)', true); // 30차: 누른 일의 답 (느린 폰에서 0.8초를 넘겨도 첫 안내 카드에 막히지 않게)
 }
 const triggerActionG = () => { if (st.metro||st.airRide) return; if (suitCine.on) return suitCine.skip(); if (st.mode === 'walk' && !traffic.riding) return startSuitCine();
   // 높이 떠 있으면 먼저 내려앉는다. 한 번 더 누르면 그 자리에서 벗는다
-  if (st.mode === 'fly' && !settling && !standUp && st.flight.h > 2.5) { if (autoFly.on) stopAF(); settling = true; return toast('🛬 내려앉는 중, 한 번 더 누르면 바로 벗기'); }
+  if (st.mode === 'fly' && !settling && !standUp && st.flight.h > 2.5) { if (autoFly.on) stopAF(); settling = true; return toast('🛬 내려앉는 중, 한 번 더 누르면 바로 벗기', true); }
   setMode(st.mode === 'fly' ? 'walk' : 'fly'); };
 const closeModals = all => {
   R.community?.open && R.community.close(); R.search?.open && R.search.close(); subway.modalOpen && subway.toggleModal(false);
@@ -545,8 +545,9 @@ function toggleCar(force = false) {
   if(st.airRide)return st.airRide.leave();
   if (st.metro) return st.metro.action();
   if (!force && !coll.airport?.inside && R.cj?.f()) return;
-  if (!R.fleet) { ensureFleet().then(() => toggleCar(force)); return; }
-  fleet.board(force, streamer.nearestRoad, setMode, toast);
+  // 30차 비평: 폰은 차 모듈을 처음 받는 동안 20초 넘게 글이 없었다. 바로 '부르는 중', 부른 알림도 누른 일의 답으로
+  if (!R.fleet) { if (!force) toast('🚙 차를 부르는 중이에요...', true); ensureFleet().then(() => toggleCar(force)); return; }
+  fleet.board(force, streamer.nearestRoad, setMode, m => toast(m, true));
 }
 
 const syncP = () => { person.position.copy(P); updateCamera(1 / 60); };

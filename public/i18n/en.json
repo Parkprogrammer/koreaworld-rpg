@@ -24339,5 +24339,8 @@
   "손기정기념관": "Sohn Kee-chung Memorial Hall",
   "손기정문화도서관": "Sohn Kee-chung Culture Library",
   "경동교회": "Kyungdong Presbyterian Church",
-  "영락교회": "Youngnak Presbyterian Church"
+  "영락교회": "Youngnak Presbyterian Church",
+  "⚠️ 함께하기 서버에 연결하지 못했어요 ({0}번째 시도). 혼자 계속하며 다시 시도해요": "⚠️ Couldn't reach the Together server (try {0}). Playing solo and retrying",
+  "🌐 함께하기 서버에 연결 중이에요...": "🌐 Connecting to the Together server...",
+  "🚙 차를 부르는 중이에요...": "🚙 Calling your car..."
 }
