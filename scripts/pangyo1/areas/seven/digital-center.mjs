@@ -3,7 +3,7 @@
 // After photographs: flush blue glass, round steel columns two storeys high under the ends, greenish glass with white floor bands at the east end of B,
 // and its north wall standing in front of the building with a slanting edge. After an aerial picture: roof gardens, white service blocks, the open frames at the roof ends.
 // Storey height, the walls away from Pangyo-ro, the low link and the lights are estimates. Which name belongs to B and which to C is not known.
-import { groundSpan, GLASS } from '../../site.mjs';
+import { groundSpan, GLASS, GLOW } from '../../site.mjs';
 import { office, ribbons } from '../../../lib/district/offices.mjs';
 import { columns, shopfront } from '../../../lib/district/facades.mjs';
 import { clear, pergola, machines, part, offset, roof, high } from './parts.mjs';
@@ -42,7 +42,7 @@ export const east = { lot: [[10843, 18203], [10847, 18199], [10868, 18188], [108
     a.b.pushQuad(GLASS, e.p(0, y1, o), e.p(0, y2, o), e.p(s2, y2, o), e.p(s1, y1, o), 0x2a7199, e.p(1, 0, 1).map((v, k) => v - e.p(1, 0, 0)[k]));
     for (const [y, m] of [[y1, -1], [y2, 1]]) a.b.pushQuad(0, e.p(0, y, 0), e.p(0, y, o), e.p(m < 0 ? s1 : s2, y, o), e.p(m < 0 ? s1 : s2, y, 0), 0x54646c, [0, m, 0]);
     if (i) a.b.pushQuad(0, e.p(s1, y1, -.1), e.p(s2, y2, -.1), e.p(s2, y2, o), e.p(s1, y1, o), 0x54646c, [e.dx, 0, e.dz]);
-    for (let f = 1; f <= F; f++) { const y = y1 + (f - 1) * H, s = s1 + (s2 - s1) * (y - y1) / (y2 - y1); if (f > 1) e.quad(a.b, 0, s, y - .05, y + .05, o + .03, 0x86a6b4); e.quad(a.b, 0, s, y, Math.min(y2, y + .95), o + .02, 0x215a7c, GLASS); }
+    for (let f = 1; f <= F; f++) { const y = y1 + (f - 1) * H, s = s1 + (s2 - s1) * (y - y1) / (y2 - y1); if (f > 1) e.quad(a.b, 0, s, y - .05, y + .05, o + .03, 0x86a6b4); e.quad(a.b, 0, s, y, Math.min(y2, y + .95), o + .02, 0x215a7c, GLASS); for (let c = 0; c + 2 < s / 1.5 - 1; c++) if (a.rnd() < .07) { e.quad(a.b, c * 1.5 + .06, c * 1.5 + 2.94, y + 1, y + H - .1, o + .02, 0x3c6478, GLOW); c += 2; } }
     for (let c = 0; c <= n; c++) e.quad(c % 4 ? a.d : a.b, Math.max(.03, c * s1 / n) - .03, Math.max(.03, c * s1 / n) + .03, y1, y2, o + .05, 0x86a6b4);
   });
   const E = [[10949, 18157.6], [10962.6, 18154.8], [10963.6, 18185.4], [10951, 18187]]; pergola(a, E, top + 2.4, 9, { hex: 0xc9cdcd, w: .4 }); columns(a, part(E, .1, .9, .04, .96), top, top + 2.4, .3, 0xc9cdcd);
