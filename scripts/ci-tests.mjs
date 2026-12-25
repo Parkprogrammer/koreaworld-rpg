@@ -244,7 +244,7 @@ const shared = new Map(Object.entries({
   'public/data/korea-overview.bin': ['korea-stream'],
   'public/data/traffic-meta.json': ['traffic-signals', 'traffic-smooth', 'regional-night-lights'],
   'public/data/world-static.json': ['data-contracts', 'landmark-anchors', 'regional-station-halls-v77', 'project-atlas', 'han-reflections', 'regional-night-lights'],
-  'public/data/landmarks-meta.json': ['landmark-anchors', 'landmark-skyline', 'project-atlas', 'han-reflections'],
+  'public/data/landmarks-meta.json': ['landmark-anchors', 'hanyang-gate-walk', 'landmark-skyline', 'project-atlas', 'han-reflections'],
   'scripts/paint-palace-grounds.mjs': ['palace-earth', 'palace-woods', 'palace-ponds', 'palace-grounds', 'landmark-anchors'],
   'public/palaces/survey.js': ['survey-models', 'palace-earth'],
   'src/landmarks/palace-detail.js': ['survey-models'],
