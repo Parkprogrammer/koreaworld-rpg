@@ -4,9 +4,9 @@ import { decodeDecks, deckIndex, handOver, TILE, REACH } from './index.js';
 const { floor } = Math, CHUNK = 500, AROUND = 1500; // a deck record is kept with its first point
 
 export function createDeckSurvey({ assetUrl, tileFiles }) {
-  const read = async (file, signal) => { const r = await fetch(assetUrl('data/regional-decks/' + file), { signal }); if (!r.ok) throw Error('Missing deck tile'); return r; };
-  const list = tileFiles(1, async (_, signal) => { const { size, tiles } = await (await read('index.json', signal)).json(); if (size !== TILE) throw Error('Other deck tiles'); return new Set(tiles); });
-  const files = tileFiles(12, async (k, signal) => deckIndex(decodeDecks(await (await read(k + '.bin', signal)).arrayBuffer())));
+  const good = r => { if (!r.ok) throw Error('Missing deck tile'); return r; };
+  const list = tileFiles(1, async (_, signal) => { const { size, tiles } = await good(await fetch(assetUrl('data/regional-decks/index.json'), { signal })).json(); if (size !== TILE) throw Error('Other deck tiles'); return new Set(tiles); });
+  const files = tileFiles(12, async (k, signal) => deckIndex(decodeDecks(await good(await fetch(assetUrl(`data/regional-decks/${k}.bin`), { signal })).arrayBuffer())));
   const names = (tx, tz, has) => { const out = [], x = tx * CHUNK, z = tz * CHUNK, r = AROUND + REACH; for (let i = floor((x - r) / TILE); i <= floor((x + CHUNK + r) / TILE); i++) for (let j = floor((z - r) / TILE); j <= floor((z + CHUNK + r) / TILE); j++) if (has.has(i + '_' + j)) out.push(i + '_' + j); return out; };
   return {
     async ready(tx, tz) { const has = await list('all'); if (has) await Promise.all(names(tx, tz, has).map(k => files(k))); },
