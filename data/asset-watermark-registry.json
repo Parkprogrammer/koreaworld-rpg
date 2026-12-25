@@ -7525,6 +7525,35 @@
       "tris": 18504
     },
     {
+      "path": "models/heroes/bonte-museum.glb",
+      "watermarkId": "models/heroes/bonte-museum.glb",
+      "sha256": "bf9874fc0ea1c99f5ff057233ae00369ca7a3461c8750ddfeb1f91a78fbb1b88",
+      "bytes": 486672,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1419,
+      "matchedBits": 1318,
+      "matchRate": 0.928823,
+      "zScore": 32.3072,
+      "tris": 9778,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002380952380952381,
+            0.002380952380952381,
+            0.002380952380952381
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/boryeong-cheongso-station.glb",
       "watermarkId": "models/heroes/boryeong-cheongso-station.glb",
       "sha256": "b31d1ffd8e97f53b77dc69d27d7d03b4b738615c78f6335649843e405beff1ca",
@@ -14288,6 +14317,35 @@
             0.005,
             0.005,
             0.005
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/cheongnamdae.glb",
+      "watermarkId": "models/heroes/cheongnamdae.glb",
+      "sha256": "b8b040fa45dddd35be10e753c929331209b6237c0e7b644d43dde7da07e97287",
+      "bytes": 566228,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1181,
+      "matchedBits": 1104,
+      "matchRate": 0.934801,
+      "zScore": 29.8845,
+      "tris": 11593,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0020833333333333333,
+            0.0020833333333333333,
+            0.0020833333333333333
           ],
           "t": [
             0,
@@ -35977,17 +36035,17 @@
     {
       "path": "models/heroes/juklim-cathedral.glb",
       "watermarkId": "models/heroes/juklim-cathedral.glb",
-      "sha256": "6d993cc6c7f2c2def0dab1cecf1eb784447da4104470d7b18f3f70197610c6fe",
-      "bytes": 491844,
+      "sha256": "9cea8c6515e7ce809bebc20adddcc0c2e4918da3449f9073ce8da9ee5df41b25",
+      "bytes": 496492,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1016,
-      "matchedBits": 988,
-      "matchRate": 0.972441,
-      "zScore": 30.1179,
-      "tris": 9989,
+      "geomBits": 976,
+      "matchedBits": 943,
+      "matchRate": 0.966189,
+      "zScore": 29.1284,
+      "tris": 10131,
       "quantTransforms": [
         {
           "s": [
