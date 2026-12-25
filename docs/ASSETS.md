@@ -513,6 +513,13 @@ turned by about 41 degrees to its real bearing. The front line of the gate, the 
 [OpenStreetMap](https://www.openstreetmap.org/way/767663127) (contributors, ODbL 1.0) and an aerial photograph on Wikimedia Commons that was looked at only.
 Heights, merlons, steps, stone courses and the beds of shrubs are estimates. The stone base of the gate stays 13 m deep where the real one has about 21 m.
 
+### Heunginjimun and its bailey / 흥인지문과 옹성
+
+[The bailey, wall stubs and stairs](../scripts/lib/heunginjimun-walls.mjs) `heunginjimun-walls.glb`, one draw, stand beside the gate, which [a data step](../scripts/fit-heunginjimun.mjs)
+turned by 10.6 degrees and widened: base 27 by 17 m instead of 28 by 12 m, pavilion 1.15 times as large about its floor. The bailey was half its real size.
+Lines follow [OpenStreetMap](https://www.openstreetmap.org/way/320783808) (contributors, ODbL 1.0). Photographs on Wikimedia Commons were looked at only.
+Heights, merlons, steps, stone courses and shrubs are estimates. The elevation grid held a false hollow of 2.4 m under the gate, which the same step fills. The iron gate in the opening of the bailey is not modelled.
+
 ### Four towers around Sungnyemun / 숭례문을 둘러싼 네 고층 건물
 
 [One model](../scripts/lib/sungnyemun-towers.mjs) `sungnyemun-towers.glb`, one draw, in place of four plain blocks. Outlines and floors:
