@@ -53,12 +53,12 @@ const PONDS = [
   { box: [-145, -115, 65, 105], water: 40, shore: [40.5, 40.7], south: 105 },
 ];
 
-// The two ponds of Gyeongbokgung have an exact outline of stone (public/palaces/ponds.js): the points in it are water, those next to it lie level at the
+// These ponds have an exact outline of stone (public/palaces/ponds.js): the points in it are water, those next to it lie level at the
 // height of the bank and carry earth.
 const RINGED = new Map();
 for (const p of LAID) {
-  const { wet, rim } = soil(p), X = rim.map(q => q[0]), Z = rim.map(q => q[1]);
-  for (let x = Math.min(...X); x <= Math.max(...X); x += 10) for (let z = Math.min(...Z); z <= Math.max(...Z); z += 10) if (rim.some(q => q[0] === x && q[1] === z)) RINGED.set(x + ',' + z, [34, p.bank]);
+  const { wet, dry } = soil(p);
+  for (const q of dry) if (RINGED.get(q.join())?.[0] !== 3) RINGED.set(q.join(), [34, p.bank]);
   for (const [x, z, h] of wet) RINGED.set(x + ',' + z, [3, Math.round(h * 10) / 10]);
 }
 

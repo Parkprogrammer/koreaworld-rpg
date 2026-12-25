@@ -43422,17 +43422,17 @@
     {
       "path": "models/heroes/palace-huwon.glb",
       "watermarkId": "models/heroes/palace-huwon.glb",
-      "sha256": "b0b6c5977abc24505344dd7aba2a13ada5cdd9390bb3dd0bd59cbf763963aceb",
-      "bytes": 1271124,
+      "sha256": "dbb4837ae409fb60bd8d2bf7e24c66b8e906136004987c420aaae9552cec82b1",
+      "bytes": 1256372,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3673,
-      "matchedBits": 2769,
-      "matchRate": 0.75388,
-      "zScore": 30.7729,
-      "tris": 32847,
+      "geomBits": 3661,
+      "matchedBits": 2804,
+      "matchRate": 0.765911,
+      "zScore": 32.1785,
+      "tris": 30763,
       "quantTransforms": [
         {
           "s": [
