@@ -176,7 +176,7 @@ export function createRoadImpacts(ctx, surface, blocked) {
         const hit = touch(b,p,.52,dt,vx,vz);
         if (!hit || hit.speed < 2.2) continue;
         const driving = b.vx*hit.nx + b.vz*hit.nz > .7;
-        effects.bicycle(p,strikePerson(car,b,hit,.09,vx,vz),{vx,vz});
+        effects.bicycle(p,strikePerson(car,b,hit,.09,vx,vz),{vx,vz},hit.speed);
         if (driving && car === st.car) ctx.onCyclist(hit.speed);
       }
     }

@@ -12,7 +12,7 @@
 // Fillet radius by the wider road: 12 m (25 m and wider), 10 m, 8 m, 6 m, and smaller for sharp corners so the curve
 // starts the same distance back. Typical urban design values, not surveyed per corner (estimate).
 import {sejongKerb} from './road-paint.js';
-const { min, max, hypot, ceil, abs, atan2, cos, sin, tan, acos, sign, round, PI } = Math;
+const { min, max, hypot, ceil, floor, abs, atan2, cos, sin, tan, acos, sign, round, PI } = Math;
 const MAX_REACH = 24, STEP = 1.2;
 const rOf = W => W >= 25 ? 12 : W >= 15 ? 10 : W >= 9 ? 8 : 6;
 // sidewalk width where two halves meet, from the road width only so both sides agree (the worker's class widths 4, 3, 1.8)
@@ -594,8 +594,7 @@ export function cornerFace(i) {
 
 // A zebra (crossing pad from the worker: start p0, along dx dz, half width hw across, lift dy) whose end lands where a drawn
 // fillet has pulled the kerb back would stop short of the kerb on bare asphalt. Real markings run to the kerb, so the pad gets
-// a piece as deep as the pad on that side reaching under the curved kerb. Its stripe phase matches the pad's (the shader phases stripes
-// from the half width, so the piece's half width grows by whole 0.96 m stripe pairs), and it has no stop bar or arrows.
+// a piece as deep as the pad on that side reaching under the curved kerb. Its bars continue those of the pad, and it has no stop bar or arrows.
 export function zebra(p0x, p0z, dx, dz, hw, dy, dLen, count) {
   // The worker has just finished the centre strip. Register it before
   // testing for optional wings, including corners with no flared kerb.
@@ -624,14 +623,19 @@ export function zebra(p0x, p0z, dx, dz, hw, dy, dLen, count) {
       }
     }
     if (!ext) continue;
-    const E = ceil((ext + .2) / .96) * .96, H = hw + E, col = [H / 30, 0, 0], u0 = hw - .5;
+    // The road shader stretches the bars of the pad by s. In units of s this piece has the same bars with s = 1:
+    // its number k of half steps grows by whole pairs until it reaches under the kerb.
+    let k = floor((hw + .385) / .48);
+    const S = (hw - .1) / (.48 * k - .24), u0 = hw - .5;
+    while ((.48 * k - .24) * S < hw + ext + .2) k += 2;
+    const w = .48 * k - .14, H = w * S, col = [w / 30, 0, 0];
     // Follow the ground like the main pad and clear the kerb-side asphalt. The first row
     // starts at v 0.001, not 0: hd-paint.js finds worker pads by rows starting at v 0, and this is not one
     const nz = ceil(dLen), nx = ceil(H - u0);
     fitWalk?.(B.p.length / 3, (nz + 1) * (nx + 1), dy + .02);
     for (let iz = 0; iz <= nz; iz++) for (let ix = 0; ix <= nx; ix++) {
       const wv = max(1e-3, dLen * iz / nz), u = sd * (u0 + (H - u0) * ix / nx), x = p0x + dx * wv + rx * u, z = p0z + dz * wv + rz * u;
-      const v = B.v(x, ht(x, z) + dy + .02, z, 0, 1, 0, col, 2, u, wv);
+      const v = B.v(x, ht(x, z) + dy + .02, z, 0, 1, 0, col, 2, u / S, wv);
       if (iz && ix) B.q(v - nx - 2, v - nx - 1, v, v - 1);
     }
   }
