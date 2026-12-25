@@ -26,9 +26,9 @@ const lots={'0_0':[6,7,42],'-1_-1':[70,77]}, inner={'0_0':new Set([6,7,42]),'-1_
 for(const tile of ['0_0','-1_-1','0_-1','-1_0']) {
   const c=decodeChunk(read(`chunks/c_${tile}.bin`));
   for(const i of lots[tile]??[]){const b=c.buildings[i], shops=fronts.has(tile+'#'+i);assert.ok(b.h<=9,'the old block is gone');
-    // Shop fronts stand a hand outside the wall, the other blocks stay hidden.
+    // Shop fronts stand a hand outside the wall, the other blocks stay hidden. The low wing of the brown block covers its southern walls.
     for(let k=0;k<b.pts.length;k+=2){const [x,z]=[b.pts[k],b.pts[k+1]],close=[-.8,.8].some(e=>[-.8,.8].some(f=>top(x+e,z+f)>0));assert.ok(shops?close:top(x,z)>b.h-1.8,`old wall of ${tile}#${i}`);}
-    if(shops){let free=0;const n=b.pts.length;for(let k=0;k<n;k+=2)free+=top((b.pts[k]+b.pts[(k+2)%n])/2,(b.pts[k+1]+b.pts[(k+3)%n])/2)===0;assert.ok(free>=3,`the street keeps the shop fronts of ${tile}#${i}`);}}
+    if(shops){let free=0;const n=b.pts.length;for(let k=0;k<n;k+=2)free+=top((b.pts[k]+b.pts[(k+2)%n])/2,(b.pts[k+1]+b.pts[(k+3)%n])/2)===0;assert.ok(free>=(i===7?2:4),`the street keeps the shop fronts of ${tile}#${i}`);}}
   for(const r of c.roads)if(r.c<=5&&!r.b)for(let k=2;k<r.pts.length;k+=2)for(let t=0;t<=1;t+=.1){
     const a=r.pts[k-2]+(r.pts[k]-r.pts[k-2])*t,b=r.pts[k-1]+(r.pts[k+1]-r.pts[k-1])*t;assert.equal(top(a,b),0,`a road runs through a building at ${a}, ${b}`);}
   // Middles of the other lots are not built over.
