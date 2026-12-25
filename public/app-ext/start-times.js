@@ -53,6 +53,14 @@ export function calls(proto, clock = now) {
   return { take(n) { const r = top(spent, n); spent.clear(); return r; }, whole: n => top(whole, n) };
 }
 
+// The WebGPU page builds its shaders beside the drawing, so no freeze shows them: how many, how long, how many are left or were refused.
+export function builds(r) {
+  const s = r?.shaders;
+  if (!s) return '';
+  const h = r.shelf?.stats;
+  return `built ${s.made} of ${s.asked} in ${sec(s.busy)}, slowest ${sec(s.slowest)}, left ${r.unfinished}, refused ${s.failed}` + (h ? `, from last visit ${h.taken}` : '');
+}
+
 if (D) {
   const w = watch(steps), box = D.createElement('div');
   box.id = 'start-times';
@@ -85,11 +93,13 @@ if (D) {
   const id = setInterval(() => {
     if (!box.isConnected) D.body?.append(box);
     if (box.showPopover) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } // the last one opened is on top
-    if (whole) return void (now() - w.rows.at(-1).at > 60000 && clearInterval(id)); // stays above the citizen card, which opens later
+    const end = whole && now() - w.rows.at(-1).at > 60000;
+    if (whole && !g()?.renderer?.shaders) return void (end && clearInterval(id));
+    if (end) clearInterval(id); // stays above the citizen card, which opens later
     whole = w.look();
     w.rows.forEach((r, i) => { if (r.at) cells[i].textContent = `${sec(r.at)} s, gap ${sec(r.gap)}`; });
     const G = g(), r = G?.renderer;
-    longest.textContent = freezes.slice().sort((a, b) => a[0] - b[0]).map(([at, ms, by, n]) => `${sec(at)} +${sec(ms)}: ${by || 'script'}${n > 0 ? `, ${n} new shaders` : ''}`).join('\n') + (gl ? '\nall: ' + names(gl.whole(6)) : '');
+    longest.textContent = freezes.slice().sort((a, b) => a[0] - b[0]).map(([at, ms, by, n]) => `${sec(at)} +${sec(ms)}: ${by || 'script'}${n > 0 ? `, ${n} new shaders` : ''}`).join('\n') + (gl ? '\nall: ' + names(gl.whole(6)) : '') + (r?.shaders ? '\n' + builds(r) : '');
     info.textContent = [sec(now()) + ' s', r?.isWebGPURenderer ? 'WebGPU' : 'WebGL', G?.env?.quality, r && 'x' + r.getPixelRatio().toFixed(2), (r?.info?.programs?.length ?? '?') + ' shaders'].filter(Boolean).join(', ');
   }, 100);
 }
