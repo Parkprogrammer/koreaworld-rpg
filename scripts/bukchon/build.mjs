@@ -20,7 +20,7 @@ import { Mesh, Frame, COL, HW, lin, box, doorway, gateHouse, roof, side, steps, 
 import { flyingEaves, terrace } from './shapes-south.mjs';
 import { village } from './shapes-namsangol.mjs';
 
-export const AREAS = { gahoe: 1, gyedong: 2, samcheong: 3, jaedong: 4, namsangol: 0 };
+export const AREAS = { gahoe: 1, gyedong: 2, samcheong: 3, jaedong: 4, ikseon: 5, namsangol: 0 };
 export const idOf = name => AREAS[name] ? `palace-hanok-bukchon-${AREAS[name]}` : `palace-hanok-${name}`;
 const DATA = path.join(ROOT, 'data/palaces/bukchon'), r2 = v => Math.round(v * 100) / 100;
 export const load = area => JSON.parse(fs.readFileSync(path.join(DATA, area + '.json'), 'utf8'));
@@ -33,6 +33,8 @@ export const along = (F, w) => w.axis === 'u' ? { f: F, U0: w.u0, U1: w.u1, V0: 
 export function buildArea(name) {
   const A = load(name), [ox, oz] = toXZ(A.center), oy = r2(heightAt(ox, oz)), M = new Mesh(), coll = [], far = [], report = { houses: 0, wings: 0, walls: 0, gates: 0, lane: [], gone: [] };
   const all = Object.keys(AREAS).filter(a => fs.existsSync(path.join(DATA, a + '.json'))).flatMap(a => Object.keys(load(a).houses));
+  // `lanes` of the area file stand in for the lanes of the chunks where those run through the houses
+  const own = A.lanes?.flatMap(({ w, line }) => { const P = line.map(toXZ); return P.slice(1).map((q, i) => ({ a: P[i], b: q, w })); });
   const hidden = others(all), H0 = Object.entries(A.houses).flatMap(([k, v]) => v.parts ? v.parts.map(q => [k, q]) : [[k, v]]);
   // Fine parts deep inside a block: nobody in a lane looks up at the eaves there
   let open = false; // a house with `parts` has a yard to walk in
@@ -76,7 +78,7 @@ export function buildArea(name) {
     }
     const xs = b.pts.map(p => p[0]), zs = b.pts.map(p => p[1]), R = around(Math.min(...xs) - 30, Math.min(...zs) - 30, Math.max(...xs) + 30, Math.max(...zs) + 30), mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2;
     const close = R.buildings.filter(q => q.key !== key && q.pts.some(([x, z]) => Math.hypot(x - mx, z - mz) < 40)).flatMap(q => { const h = A.houses[q.key] ?? {}; return h.hide ? [] : (h.parts ?? [h]).map(v => v.outline?.map(toXZ) ?? q.pts); });
-    const p = plan(b, set, { others: close, lanes: R.lanes.filter(l => Math.hypot((l.a[0] + l.b[0]) / 2 - mx, (l.a[1] + l.b[1]) / 2 - mz) < 45 + Math.hypot(l.a[0] - l.b[0], l.a[1] - l.b[1]) / 2) });
+    const p = plan(b, set, { others: close, lanes: (own ?? R.lanes).filter(l => Math.hypot((l.a[0] + l.b[0]) / 2 - mx, (l.a[1] + l.b[1]) / 2 - mz) < 45 + Math.hypot(l.a[0] - l.b[0], l.a[1] - l.b[1]) / 2) });
     if (p.notes.length) report[p.notes[0]].push(key);
     if (!p.wings.length) continue;
     report.houses++;
