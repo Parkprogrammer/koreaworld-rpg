@@ -24,7 +24,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { decodeChunk, encodeChunk } from '../src/chunk-format.js';
 import { QUANT as UNIT } from '../src/chunk-decode.js';
-import { PONDS as LAID, soil } from '../public/palaces/pond-plan.js';
+import { PONDS as LAID, soil, cover as bankCover } from '../public/palaces/pond-plan.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), PUB = path.join(ROOT, 'public'), CHECK = process.argv.includes('--check');
 const read = f => fs.readFileSync(path.join(ROOT, f)), json = f => JSON.parse(read(f));
@@ -59,7 +59,7 @@ const PONDS = [
 const RINGED = new Map();
 for (const p of LAID) {
   const { wet, dry } = soil(p);
-  for (const q of dry) if (RINGED.get(q.join())?.[0] !== 3) RINGED.set(q.join(), [34, p.bank]);
+  for (const q of dry) if (RINGED.get(q.join())?.[0] !== 3) RINGED.set(q.join(), [bankCover(p, q[0]), p.bank, p.bent]);
   for (const [x, z, h] of wet) RINGED.set(x + ',' + z, [3, Math.round(h * 10) / 10]);
 }
 
@@ -152,6 +152,16 @@ const byFloors = (x, z, h) => {
   const least = Math.min(...halls.map(([f, d]) => f - .3 + .45 * Math.max(0, d - 6)), ...round(FENCED, x, z, 24).map(([t, d]) => t - 2.2 + .3 * Math.max(0, d - 10)));
   return Math.min(Math.max(h, Math.min(up, least)), ...halls.filter(q => q[1] < 3).map(([f]) => f - .3)); // no soil above the floor inside a hall
 };
+// Gwallamji (Secret Garden) lies in a valley. The coarse terrain has a slope of 9 m in its place, from which its water ran down. The hillside comes down
+// to the bank, the low side comes up to it as far as the garden wall allows. Slopes are estimates.
+const VALLEY = LAID.find(p => p.id === 'gwallamji'), VALE = VALLEY.line.map(([a, b]) => [a + VALLEY.x, b + VALLEY.z]);
+const valeAway = (x, z) => Math.hypot(x - VALLEY.x, z - VALLEY.z) < 80 ? away(VALE, x, z) : Infinity;
+const byValley = (x, z, h) => {
+  const d = valeAway(x, z);
+  if (d > 45) return h;
+  const low = Math.min(VALLEY.bank - .35 * d, ...round(FENCED, x, z, 24).map(([t, q]) => t - 2.2 + .3 * Math.max(0, q - 10)));
+  return Math.min(Math.max(h, low), VALLEY.bank + .45 * d, ...round(BUILT, x, z, 25).map(([f, q]) => f - STEP + .45 * Math.max(0, q - 5)));
+};
 const shrineWood = (x, z) => inside(SHRINE, x, z) && !OPEN.some(b => box(x, z, b));
 // Gate to gate, [width, x, z, ...]. Gaps where a measured bridge or terrace carries its own stone.
 const WAYS = [
@@ -190,6 +200,10 @@ for (const t of tiles) for (const [q, x, z] of t.own) {
   if (donLift(x, z) === 37.95) { if (was !== 6) { t.b[o] = 6; t.changed++; } continue; }
   if (square(x, z)) { const now = squareCover(x, z, was); if (was !== now) { t.b[o] = now; t.changed++; } continue; }
   if (inside(LESSER, x, z)) { if (was !== 34) { t.b[o] = 34; t.changed++; } continue; }
+  if (valeAway(x, z) < 45 && (was === 3 || was === 15 || was === 34 && x < VALLEY.x || byHall(x, z))) { // where its water ran down the slope, and grass between the pavilions with trodden earth round each
+    const now = HALLS.some(p => Math.hypot(p[0][0] - x, p[0][1] - z) < 40 && away(p, x, z) < 4) ? 34 : byHall(x, z) ? 2 : was === 3 ? 1 : 15;
+    if (was !== now) { t.b[o] = now; t.changed++; } continue;
+  }
   const paved = PAVED.some(p => inside(p, x, z));
   if (inside(walls[0], x, z) && was !== 3 && (!paved || green(x, z) === '.')) { const now = paved ? 6 : yard(x, z); if (was !== now) { t.b[o] = now; t.changed++; } continue; }
   if ([1, 2, 15].includes(was) && byHall(x, z)) { t.b[o] = 34; t.changed++; continue; }
@@ -205,7 +219,7 @@ JSON.parse(fs.readFileSync(path.join(PUB, 'data/world-static.json'), 'utf8'), (k
 });
 for (const t of tiles) for (const [, x, z] of t.own) {
   if (!within(x, z) || square(x, z) || PAVED.some(p => inside(p, x, z)) || anchors.some(([ax, az, id]) => !/^palace-/.test(id) && Math.abs(ax - x) < t.step && Math.abs(az - z) < t.step)) continue;
-  const k = at(x, z); high.set(k, Math.round(byFloors(x, z, high.get(k) / UNIT) * UNIT));
+  const k = at(x, z); high.set(k, Math.round(byValley(x, z, byFloors(x, z, high.get(k) / UNIT)) * UNIT));
 }
 for (let more = true; more;) {
   more = false;
@@ -226,9 +240,9 @@ for (const t of tiles) for (const [q, x, z] of t.own) for (const p of PONDS) if 
 for (const t of tiles) for (const [, x, z] of t.own) { const k = at(x, z), h = Math.round(Math.max(donLift(x, z), squareLift(x, z), galleryLift(x, z)) * UNIT); high.set(k, Math.min(Math.max(h, high.get(k)), Math.round(Math.min(donCap(x, z), OPEN.some(b => box(x, z, b)) ? 31.5 : Infinity) * UNIT))); }
 // The points one step further out must not lie lower than the bank: the old water had pulled some of them down.
 // The square before Jongmyo lies outside its wall, 1.5 m lower than the pond behind it.
-for (const [k, [cover, h]] of RINGED) {
+for (const [k, [cover, h, bent]] of RINGED) {
   const [x, z] = k.split(',').map(Number);
-  if (cover === 34) for (let i = -10; i <= 10; i += 10) for (let j = -10; j <= 10; j += 10) if (!RINGED.has((x + i) + ',' + (z + j)) && !square(x + i, z + j)) high.set(at(x + i, z + j), Math.max(high.get(at(x + i, z + j)), Math.round((h - .2) * UNIT)));
+  if (cover !== 3 && !bent) for (let i = -10; i <= 10; i += 10) for (let j = -10; j <= 10; j += 10) if (!RINGED.has((x + i) + ',' + (z + j)) && !square(x + i, z + j)) high.set(at(x + i, z + j), Math.max(high.get(at(x + i, z + j)), Math.round((h - .2) * UNIT)));
   high.set(at(x, z), Math.round(h * UNIT));
 }
 for (const t of tiles) {
