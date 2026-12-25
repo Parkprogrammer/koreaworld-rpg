@@ -341,7 +341,8 @@ export function createPursuit(ctx) {
     if (SQ[lvl] && !swSaid) { swSaid = 1; onToast?.(lifeText('swat')); }
     if (!lvl) rbSaid = swSaid = 0;
     // 걸어서 달아나면 경찰관이 내려 뛰어서 쫓는다(police-foot.js, 처음 걸어서 수배될 때 받는다)
-    if (lvl && !car && !FTp) FTp = import('./police-foot.js').then(m => { FT = m.createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeText, onToast, WS, unseen, lowSpec }); }, () => {});
+    // 멈춰 가는 차에서도 받아 둔다: 세운 차에서 내리게 한 뒤 바로 이어서 붙잡는다(carjack.js)
+    if (lvl && (!car || Mabs(car.speed) < 6) && !FTp) FTp = import('./police-foot.js').then(m => { FT = m.createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeText, onToast, WS, unseen, lowSpec }); }, () => {});
     FT?.frame(dt, px, py, pz, lvl, car);
     const on = lvl >= (WS.heli ?? 9);
     if (on && !HE) HE = createPoliceHeli({ THREE, scene, heightAt, coll, spec: WS, lowSpec });
@@ -360,7 +361,11 @@ export function createPursuit(ctx) {
     get heli() { return HE; },
     // 걸어서 달아나는 동안 체포는 손이 닿은 경찰관만 한다(순찰차가 곁에 서는 것으로는 아니다)
     get foot() { return !!FT && !carNow; },
-    get hold() { return FT?.hold || null; },
+    // 따르거나 제압된 뒤에만 체포 시간이 간다(subdue.js)
+    get hold() { return FT?.secured || null; },
+    get subdue() { return FT?.subdue || null; },
+    room: ag => !!FT?.room(ag),
+    receive: (ag, n) => !!FT?.receive(ag, n, plX, plZ),
     get near() { return !!FT?.near; },
     // 순찰차나 걸어서 쫓는 경찰관이 플레이어를 보는가(src/traffic/index.js wanted.tick)
     get sees() { return sees || !!FT?.near; },

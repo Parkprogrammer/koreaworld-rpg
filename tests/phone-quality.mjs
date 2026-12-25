@@ -1,36 +1,5 @@
-// The loading screen stays until the street stands (public/app-ext/near-ready.js), and a phone keeps the picture quality its
-// player picked (public/mobile/mobile.js). No browser. node tests/near-ready.mjs
+// A phone keeps the picture quality its player picked (public/mobile/mobile.js). No browser. node tests/phone-quality.mjs
 import assert from 'node:assert/strict';
-import { CALM, nearReady } from '../public/app-ext/near-ready.js';
-
-function city({ tiles = 0, shaders = 0, busy = 0 } = {}) {
-  let frame = 0;
-  const left = { tiles, shaders, busy }, game = { get worldFrames() { return ++frame; }, streamer: {
-    stats: () => ({ inFlight: 0, queued: 0, commitQueueLen: left.tiles }), flushCommits() { left.tiles--; },
-  } };
-  const renderer = { get unfinished() { return left.shaders && left.shaders--; } };
-  return { left, game, renderer, busy: () => !!left.busy && !!left.busy--, work: { pending: 0 } };
-}
-{
-  const c = city({ tiles: 5, shaders: 12, busy: 8 }), said = []; let built;
-  const wait = nearReady({ ...c, built: new Promise(ok => { built = ok; }), step: 1, max: 5000, say: p => said.push(p) });
-  setTimeout(built, 60);
-  const r = await wait;
-  assert.ok(r.whole && r.ms >= 55, 'opened before the modules of the street were made');
-  assert.deepEqual(c.left, { tiles: 0, shaders: 0, busy: 0 }, 'opened with something left to do');
-  assert.ok(said.length && said.every((p, i) => p < 1 && p >= (said[i - 1] ?? 0)), 'progress goes backwards');
-}
-{ // A line that never ends must not lock the player out.
-  const c = city(), r = await nearReady({ ...c, built: new Promise(() => {}), step: 1, max: 60 });
-  assert.ok(!r.whole && r.left > 0 && r.ms < 1000);
-}
-{ // Without new pictures nothing says that the street is whole. A module that failed does not hold the screen.
-  const r = await nearReady({ game: { worldFrames: 3 }, built: Promise.resolve(), step: 1, max: 60 });
-  assert.equal(r.whole, false);
-  const c = city(), ok = await nearReady({ ...c, built: Promise.reject(new Error('x')), step: 1, max: 2000 });
-  assert.ok(ok.whole && CALM > 1);
-}
-console.log('[PASS] the loading screen waits for tiles, shaders and modules, tells its progress, and ends in any case');
 
 class Element extends EventTarget {
   dataset = {}; style = { setProperty() {} }; classList = { toggle() {}, add() {}, remove() {}, contains: () => false };
