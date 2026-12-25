@@ -15,7 +15,7 @@ export function createBreakables({ THREE, scene, st, onHit }) {
   let ci = 0, broken = 0;
   const col = new THREE.Color();
 
-  function setLayers(list) { layers.length = 0; for (const l of list) if (l?.mesh && 'items' in l) layers.push({ l, hidden: new Set(), seen: null }); }
+  function setLayers(list) { layers.length = 0; for (const l of list) if (l && 'items' in l) layers.push({ l, hidden: new Set(), seen: null }); }
 
   function hide(L) {
     const items = L.l.items, mesh = L.l.mesh;
@@ -67,7 +67,7 @@ export function createBreakables({ THREE, scene, st, onHit }) {
     if (st?.mode === 'drive' && car?.pos && spd > 3.5 && !car.wrecked) {
       const fx = -sin(car.yaw), fz = -cos(car.yaw), cx = car.pos.x + fx * 1.4 * Math.sign(car.speed), cz = car.pos.z + fz * 1.4 * Math.sign(car.speed);
       for (const L of layers) {
-        const items = L.l.items, n = min(items.length, L.l.mesh.count);
+        const items = L.l.items, n = min(items.length, L.l.mesh?.count || 0); // a layer from outside the bundle has no mesh until it arrives
         for (let i = 0; i < n; i++) {
           const it = items[i];
           if (abs(it.x - cx) > 2.6 || abs(it.z - cz) > 2.6 || abs((it.y ?? car.pos.y) - car.pos.y) > 2.5) continue;

@@ -4,7 +4,7 @@
 // (cabin box per model as uCab, roof line beside each car as the instanced attribute aStreet).
 //
 // Simplifications, all estimates: seats and sitters are flat rounded cut-outs on two crossed planes per row; one driver in every moving
-// car, a front passenger in 30%, rear passengers in about 20%, 42% of bus seats taken; side and rear glass lets 32% of the light
+// car (until they get out), a front passenger in 30%, rear passengers in about 20%, 42% of bus seats taken; side and rear glass lets 32% of the light
 // through, a windscreen 62%, bus glass 60%, the pane on the far side 28%; building fronts stand 14 m from the car, 16 m wide, with a floor every 3.3 m; their
 // height is the measured roof line, their colour is not. Parked vehicles are empty. Low-spec devices skip all of it (no CAR_CABIN).
 // City buses do not use the cut-outs: busRay() below traces seats, poles, straps, cockpit, driver and passengers as solids (46% of the
@@ -32,6 +32,7 @@ mat3 cq=mat3(modelViewMatrix)*mat3(instanceMatrix);
 vCabQ=.5*sqrt(max(vec4(0.),1.+vec4(cq[0][0]-cq[1][1]-cq[2][2],cq[1][1]-cq[0][0]-cq[2][2],cq[2][2]-cq[0][0]-cq[1][1],cq[0][0]+cq[1][1]+cq[2][2])));
 vCabQ.xyz*=vec3(cq[1][2]<cq[2][1]?-1.:1.,cq[2][0]<cq[0][2]?-1.:1.,cq[0][1]<cq[1][0]?-1.:1.);
 vStreet=vec3(aStreet.xy*4.,mod(dot(instanceMatrix[3].xyz,instanceMatrix[2].xyz),256.));
+if(aStreet.z>.5)vStreet.z=-1.-vStreet.z; // the driver has got out (traffic-ext/street-dents.js)
 }
 #endif`),
   // 2 fragment declarations and helpers that need nothing from the lighting code
@@ -46,7 +47,7 @@ vec4 cabStreet(vec3 r,float blur){
   float top=r.x>0.?vStreet.x:vStreet.y;
   if(top<.03)return vec4(0.);
   float a=max(abs(r.x),.03),e=r.y/a;
-  float s=vStreet.z+14.*r.z/a,side=r.x>0.?3.:7.;
+  float s=max(vStreet.z,-1.-vStreet.z)+14.*r.z/a,side=r.x>0.?3.:7.;
   float b=mod(floor(s/16.+side*.11),16.);
   // neighbouring houses differ in height, so the mirrored skyline has steps that slide past (the average is the measured roof line)
   top*=.72+.56*cabH(vec2(b,side+11.));
@@ -62,7 +63,7 @@ vec4 cabStreet(vec3 r,float blur){
 // Clothes: half black, charcoal and navy, the rest beige, white and a few colours (estimated)
 vec3 cabWear(vec2 v){
   float h=cabH(v),g=cabH(v+3.7);
-  return h<.5?mix(vec3(.03,.032,.036),vec3(.07,.09,.15),g):h<.8?mix(vec3(.34,.27,.19),vec3(.62,.61,.58),g):.06+.36*pow(.5+.5*cos(6.283*(g+vec3(0.,.33,.67))),vec3(2.));
+  return h<.5?mix(vec3(.03,.032,.036),vec3(.07,.09,.15),g):h<.8?mix(vec3(.34,.27,.19),vec3(.62,.61,.58),g):.07+.17*pow(.5+.5*cos(6.283*(g+vec3(0.,.33,.67))),vec3(1.4)); // dark street clothes, beige and white, and a muted colour on one in five
 }
 // A seat and its sitter from the side: q = (metres ahead of the seat back, metres above the belt line).
 // 0 nothing, 1 seat, 2 clothes, 3 skin, 4 hair; up to .3 more or less says how much light the rounded shape catches there
@@ -273,7 +274,9 @@ if(uCab[3]>1.5&&k>2.5&&k<3.5){
 }
 if(uCab[3]<.5)pane=0.;
 // the black print around the panes and the destination signs are behind glass too
-if(uCab[3]>1.5&&uCab[3]<2.5&&(k==5.||k==6.)&&max(diffuseColor.r,diffuseColor.b)<.013&&p.y>1.24&&(abs(p.x)>1.215&&abs(p.z)<5.25?abs(p.x)<1.27&&p.y<2.58:abs(p.z)>5.2&&p.y<2.9)||uCab[3]==2.&&k==6.&&max(diffuseColor.r,diffuseColor.b)<.013&&abs(p.z)>5.2&&abs(p.x)>.5&&p.y>.57&&p.y<1.34)pane=9.; // and the lamp housings
+// a shorter bus (bus-forms.js) is stretched to the length of the city bus room: kz
+float kz=5.2/max(uCab[5],.1),az=abs(p.z)*kz;
+if(uCab[3]>1.5&&uCab[3]<2.5&&(k==5.||k==6.)&&max(diffuseColor.r,diffuseColor.b)<.013&&p.y>1.24&&(abs(p.x)>1.215&&az<5.25?abs(p.x)<1.27&&p.y<2.58:az>5.2&&p.y<2.9)||uCab[3]==2.&&k==6.&&max(diffuseColor.r,diffuseColor.b)<.013&&az>5.2&&abs(p.x)>.5&&p.y>.57&&p.y<1.34)pane=9.; // and the lamp housings
 #ifdef CAR_BUS
 if(pane>1.5&&uCab[3]<2.5){
   // city bus: a lit interior behind tinted glass, the street and the sky mirrored in panes that never hang quite flat
@@ -293,8 +296,9 @@ if(pane>1.5&&uCab[3]<2.5){
   vec3 inside=vec3(.05)*amb+lit*vec3(.42,.38,.31);
   if(pane>8.)inside=vec3(.004)*amb+totalEmissiveRadiance*1.4;
   else if(lod>0.){
-    float t=busRay(p,-Vo,slot,pkd,max(.017,far*.0006),m,c,g);
-    vec3 h=p-t*Vo,see;
+    vec3 bp=vec3(p.xy,p.z*kz);
+    float t=busRay(bp,-Vo,slot,pkd,max(.017,far*.0006),m,c,g);
+    vec3 h=bp-t*Vo,see;
     if(g<-.5){
       vec3 sky=vec3(0.);
 #ifdef USE_ENVMAP
@@ -349,13 +353,15 @@ if(pane>0.){
   }
   if(pane>0.){
     vec3 d=-Vo,o=p;
+    if(uCab[3]>3.5)o.y+=p.y>2.35?-.85:.75; // each deck of a double-decker, moved to the window band of the coach
     float hw=uCab[0],yb=uCab[1],yr=uCab[2],zr=uCab[4],zf=uCab[5];
     float seed=cabH(vec2(slot,hw*9.)),tb=1e3,kind=0.,who=0.;
     float lod=1.-smoothstep(30.,60.,length(vViewPosition));
     if(lod>0.&&uCab[3]<1.5){
       // car: front seats half way along the glass, a rear bench near its end
       float xs=clamp(.5*hw,.34,.41),zs=mix(zr,zf,.54),zb=mix(zr,zf,.14),rear=step(2.,zf-zr);
-      float oL=pkd,oR=pkd*step(seed,.3),bL=pkd*rear*step(fract(seed*7.3),.18),bR=pkd*rear*step(fract(seed*13.7),.22);
+      float crewed=pkd*step(slot,2047.5); // slot 2048 and up: everybody has got out (traffic-ext/ambulance-kit.js)
+      float oL=crewed*step(-.5,vStreet.z),oR=crewed*step(seed,.3),bL=crewed*rear*step(fract(seed*7.3),.18),bR=crewed*rear*step(fract(seed*13.7),.22);
       for(int i=0;i<2;i++){
         float t=abs(d.x)>abs(d.z)?((i==0?xs:-xs)-o.x)/d.x:-1.; // one card at a time: the side card edge on cut a dark slit through the face
         if(t>0.&&t<tb){
@@ -379,7 +385,7 @@ if(pane>0.){
         }
       }
       // the driver's hands on the wheel, in front of the left seat
-      if(pkd>.5&&abs(d.z)>=abs(d.x)){ // from the side cabSide draws them
+      if(oL>.5&&abs(d.z)>=abs(d.x)){ // from the side cabSide draws them
         float t=(zs+.43-o.z)/d.z;
         if(t>0.&&t<tb){
           vec3 h=o+t*d;vec2 q=vec2(abs(h.x-xs),h.y-yb+.06);
@@ -412,15 +418,15 @@ if(pane>0.){
       if(No.z>.45){
         // through the windscreen: the driver on the left, then rows of high-backed seats
         for(int i=0;i<3;i++){
-          float t=((i==0?4.8:4.4-.86*float(i))-o.z)/d.z;
+          float t=((i==0?uCab[5]-.8:uCab[5]-1.2-.86*float(i))-o.z)/d.z;
           if(t>0.&&t<tb){
             vec3 h=o+t*d;
-            float a=h.y<yr&&abs(h.x)<hw?cabFront(vec2(i==0?h.x-.7:abs(abs(h.x)-.78)-.24,h.y-(i==0?1.78:1.86)),i==0?pkd:0.):0.;
+            float a=h.y<yr&&abs(h.x)<hw?cabFront(vec2(i==0?h.x-.7:abs(abs(h.x)-.78)-.24,h.y-(i==0?1.78:1.86)),i==0?pkd*step(p.y,2.35+3.*step(uCab[3],3.5)):0.):0.;
             if(a>.5){tb=t;kind=a;who=float(i);far=i==0?a<1.5?.12:.75:.3;}
           }
         }
         // the printed border, the dark sun shade across the top with the route sign in it, and the top of the dashboard
-        if(o.y>2.74||o.y<1.36||abs(o.x)>1.14){kind=9.;led=cabInk(vec2(o.x/.84+.5,(2.965-o.y)/.17));}
+        if(o.y>2.74||o.y<1.36||abs(o.x)>1.14){kind=9.;led=route?0.:cabInk(vec2(o.x/.84+.5,(2.965-o.y)/.17));}
         else if(o.y+d.y/max(-d.z,.05)*.35<1.5)kind=8.;
       }else if(abs(No.x)>.6&&o.z<4.42){
         // the side glass is one band: pillars and border are printed on it, curtains hang gathered beside each pillar

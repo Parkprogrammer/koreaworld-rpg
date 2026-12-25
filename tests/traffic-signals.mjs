@@ -91,6 +91,11 @@ import { epsg5186ToWgs84 } from '../scripts/build-seoul-signals.mjs';
   assert.equal(lights[estimate.dup][0],95,'prefer the nearer survey across the grid boundary');
 }
 
+// Seconds at which a lamp turns to this state on an axis. The share of each light differs (signal-plan.js).
+const turns = (L, ax, veh) => {
+  for (let t = 168.02; t < 280; t += .02) if (signalPhaseState(L, t, ax, {}).veh === veh && signalPhaseState(L, t - .02, ax, {}).veh !== veh) return t;
+  assert.fail(`no ${veh} on axis ${ax}`);
+};
 const trafficMeta = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8'));
 const worldStatic = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
 const manifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8'));
@@ -195,12 +200,15 @@ const sigBytes = fs.readFileSync('public/data/seoul-signals.bin');
 
 // 3) Live runtime fusion, 6-lens shader, MAX_HEADS=120 (2 DC), 0-intrusion placement, AI braking, and 0 GPU leaks
 const origFetch = globalThis.fetch;
+let openNames; // the name tiles come late, as on a slow connection
+const namesOpen = new Promise(r => { openNames = r; });
 globalThis.fetch = async url => {
   const s = String(url);
   if (s.includes('traffic-pack.fmb')) return { ok: true, arrayBuffer: async () => fmbBytes.buffer.slice(fmbBytes.byteOffset, fmbBytes.byteOffset + fmbBytes.byteLength) };
   if (s.includes('seoul-signal.glb')) return { ok: true, arrayBuffer: async () => glbBytes.buffer.slice(glbBytes.byteOffset, glbBytes.byteOffset + glbBytes.byteLength) };
   if (s.includes('seoul-signals.bin')) return { ok: true, arrayBuffer: async () => sigBytes.buffer.slice(sigBytes.byteOffset, sigBytes.byteOffset + sigBytes.byteLength) };
   if (s.includes('traffic-meta.json')) return { ok: true, json: async () => trafficMeta };
+  if (s.includes('data/road-names/')) { if (s.endsWith('.bin')) await namesOpen; return new Response(fs.readFileSync('public/' + s)); }
   return { ok: false, status: 404 };
 };
 
@@ -351,28 +359,38 @@ try {
   assert.equal(goAt(23, ...ax1), true, 'crossing parallel to axis 1 goes on axis-1 green');
   assert.equal(goAt(18, ...ax0), false, 'nobody crosses on yellow');
   assert.equal(fakeNpc.pedGo(gangnam.x + 5000, gangnam.z + 5000, 1, 0), true, 'no signal nearby means free crossing');
+  // Until the names of the place are in, a plate is hidden: the nearest of 64 arterials at any distance put 서초대로 in Suyu.
+  assert.ok(traffic.getSignalState().heads.every(h => !h.plate && !h.roadKo), 'no guessed road name while the names load');
+  assert.equal(await traffic.readyRoadNames, true, 'road name index');
+  openNames();
+  for (let k = 0; k < 40 && !traffic.getSignalState().heads.some(h => h.plate); k++) { await new Promise(r => setTimeout(r, 25)); for (let i = 0; i < 12; i++) traffic.update(0.3, gangnam, null); }
   const state = traffic.getSignalState();
   assert.ok(state.activeHeads >= 60 && state.activeHeads <= 120, `Expected 60..120 active heads at Gangnam, got ${state.activeHeads}`);
   assert.equal(ims['traffic-road-signs'].count, state.activeHeads, 'Active road sign instances must match activeHeads');
   const gangnamRoads = new Set(state.heads.map(h => h.roadKo));
   assert.ok(gangnamRoads.has('강남대로') && gangnamRoads.has('테헤란로'), `Expected 강남대로 & 테헤란로 at Gangnam, saw ${[...gangnamRoads]}`);
+  assert.ok(state.heads.filter(h => h.plate).length > state.heads.length * .8, 'most heads name a road');
   for (const h of state.heads) {
     assert.equal(traffic.graph.clearRoad(h.x, h.z), true, `Signal pole at (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) intrudes into road carriageway`);
     assert.equal(coll.push({ x: h.x, z: h.z }, 0.55), null, `Signal pole at (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) intrudes into building`);
     assert.ok(Math.abs(h.y - 0.16) < 0.01, `Signal pole should sit flush on sidewalk curb y=0.16, got ${h.y}`);
-    assert.ok(h.roadKo.length > 0 && h.roadEn.length > 0, 'Every active head must have bilingual road sign label');
+    assert.equal(h.plate, h.roadKo.length > 0 && h.roadEn.length > 0, 'A plate shows exactly where the road has a name in both languages');
   }
 
   // Verify live instanceColor updates across phases & noon/night TOD
   const col = new THREE.Color();
   const seenVeh = new Set(), seenPed = new Set();
+  const heads = traffic.getSignalState().heads.length;
   for (let t = 0; t < 42; t += 0.25) {
     traffic.setSimTime(t);
-    ims['traffic-light-lamps'].getColorAt(0, col);
-    seenVeh.add(Math.round(col.r * 4) / 4);
-    seenPed.add(Math.round(col.g % 2 * 2) / 2); // above that, 2 x seconds left to cross
+    for (let i = 0; i < heads; i++) {
+      ims['traffic-light-lamps'].getColorAt(i, col);
+      seenVeh.add(Math.round(col.r * 4) / 4);
+      seenPed.add(Math.round(col.g % 2 * 2) / 2); // above that, 2 x seconds left to cross
+    }
   }
-  assert.ok(seenVeh.has(0) && seenVeh.has(0.25) && seenVeh.has(0.5) && seenVeh.has(0.75) && seenVeh.has(1), `Expected all 5 vehicle aspects, saw ${[...seenVeh]}`);
+  // Green with an arrow shows only at the stem of a T junction (signal-plan.js): opposing sides never hold it together.
+  assert.ok(seenVeh.has(0) && seenVeh.has(0.5) && seenVeh.has(0.75) && seenVeh.has(1), `Expected green, yellow, red with arrow and red, saw ${[...seenVeh]}`);
   assert.ok(seenPed.has(0) && seenPed.has(0.5) && seenPed.has(1), `Expected all 3 ped states (red/blinkOff/green), saw ${[...seenPed]}`);
   globalThis.__game.env.tod = 'night';
   traffic.setSimTime(2.0);
@@ -383,7 +401,7 @@ try {
   // 정지선은 교차로 끝 노드에서 (가장 넓은 팔 반폭 + 횡단보도 7m) 앞(src/traffic/index.js stopRem). 차 중심 기준으로 그 앞 거리에 둔다.
   const { nodes: gN, edges: gE } = traffic.graph;
   const stopRem = e => gN[e.v][3].reduce((r, id) => Math.max(r, gE[id].w * 0.5), e.w * 0.5) + 7;
-  const signalEdge = gE.find(e => e.el >= 0 && e.L - stopRem(e) > 45);
+  const signalEdge = gE.find(e => e.el >= 0 && e.L - stopRem(e) > 45 && traffic.graph.lights[e.el].s1 === 21 && traffic.graph.lights[e.el][6] & SIGNAL_FLAG.LEFT_ARROW);
   assert.ok(signalEdge, 'Expected a signal-controlled road edge');
   const testAgent = traffic.agents.find(a => !a.isBus);
   const SL = signalEdge.L - stopRem(signalEdge) - testAgent.len * 0.5;
@@ -394,12 +412,10 @@ try {
   testAgent.edge = signalEdge;
   const L = traffic.graph.lights[signalEdge.el];
   const ax = signalEdge.ea;
-  const cyc = (L[6] & SIGNAL_FLAG.DIAGONAL) ? 55 : 42;
-  const baseT = (ax === 0 ? 0 : 21) - L[4] + cyc * 4;
   const farPlayer = new THREE.Vector3(signalEdge.mx + 250, 0, signalEdge.mz + 250);
 
   // Put agent 15m before stop line during solid RED (opposite axis active) -> must brake to complete stop
-  traffic.setSimTime(baseT + 24.0);
+  traffic.setSimTime(turns(L, 1 - ax, SIGNAL_VEH.GREEN) + 3);
   testAgent.edge = signalEdge;
   testAgent.motion[0] = SL - 15;
   testAgent.motion[1] = 10;
@@ -409,8 +425,8 @@ try {
   for (let k = 0; k < 120; k++) traffic.update(0.05, farPlayer, null); // 정지선 15m 앞, 2.5m/s² 안팎으로 부드럽게 선다
   assert.ok(testAgent.motion[1] < 0.25, `AI vehicle must brake to stop on Red, speed=${testAgent.motion[1].toFixed(2)}`);
 
-  // During YELLOW (17.0..19.5s) -> must brake to stop before stop line
-  traffic.setSimTime(baseT + 17.1);
+  // During YELLOW -> must brake to stop before stop line
+  traffic.setSimTime(turns(L, ax, SIGNAL_VEH.YELLOW) + .1);
   testAgent.edge = signalEdge;
   testAgent.motion[0] = SL - 14;
   testAgent.motion[1] = 9;
@@ -419,9 +435,9 @@ try {
   for (let k = 0; k < 120; k++) traffic.update(0.05, farPlayer, null); // 정지선 15m 앞, 2.5m/s² 안팎으로 부드럽게 선다
   assert.ok(testAgent.motion[1] < 0.25, `AI vehicle must brake to stop on Yellow, speed=${testAgent.motion[1].toFixed(2)}`);
 
-  // During RED+LEFT_ARROW (14.5..17.0s, straight traffic stopped) -> must brake
+  // During RED+LEFT_ARROW (straight traffic stopped) -> must brake
   if (L[6] & SIGNAL_FLAG.LEFT_ARROW) {
-    traffic.setSimTime(baseT + 14.6);
+    traffic.setSimTime(turns(L, ax, SIGNAL_VEH.RED_LEFT) + .1);
     testAgent.edge = signalEdge;
     testAgent.motion[0] = SL - 13.5;
     testAgent.motion[1] = 9;
@@ -432,7 +448,7 @@ try {
   }
 
   // During GREEN -> must accelerate smoothly
-  traffic.setSimTime(baseT + 1.0);
+  traffic.setSimTime(turns(L, ax, SIGNAL_VEH.GREEN) + 1);
   testAgent.edge = signalEdge;
   testAgent.motion[0] = SL - 22;
   testAgent.motion[1] = 0;
@@ -452,18 +468,17 @@ try {
     const exit = gE[gN[link.v][3][0]], light = g.lights[link.el];
     const line = incoming.L + link.L - stopRem(link) - testAgent.len / 2;
     assert.ok(line < incoming.L && (light[6] & SIGNAL_FLAG.LEFT_ARROW));
-    const zero = link.ea * 21 - light[4] + 4 * (light[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42);
     const viewer = new THREE.Vector3(incoming.mx + 120, 0, incoming.mz + 120);
     Object.assign(testAgent, {edge:incoming, nf:incoming, nx:link, n2e:link, n2:exit, turn:0, lane:0, cv:null});
     testAgent.motion[0] = line - 14;
     testAgent.motion[1] = 8;
     testAgent.motion[4] = incoming.mx;
     testAgent.motion[6] = incoming.mz;
-    traffic.setSimTime(zero + 1);
+    traffic.setSimTime(turns(light, link.ea, SIGNAL_VEH.RED) + 1);
     for (let k = 0; k < 120; k++) traffic.update(1/30, viewer, null);
     assert.ok(testAgent.edge === incoming && testAgent.motion[0] <= line && testAgent.motion[1] < .3,
-      'Konkuk connector must wait at the upstream stop line on straight-only green');
-    traffic.setSimTime(zero + 11);
+      'Konkuk connector must wait at the upstream stop line on red');
+    traffic.setSimTime(turns(light, link.ea, SIGNAL_VEH.GREEN_LEFT) + .2);
     for (let k = 0; k < 90; k++) traffic.update(1/30, viewer, null);
     assert.ok(testAgent.edge === link || testAgent.edge === exit, 'Left arrow must release the waiting car');
   }
@@ -474,20 +489,19 @@ try {
     const exit = gE[gN[entry.v][3][0]], light = g.lights[entry.el];
     const viewer = new THREE.Vector3(entry.mx + 120, 0, entry.mz + 120);
     const line = entry.L - stopRem(entry) - testAgent.len / 2;
-    const offset = (1 - entry.ea) * 21 - light[4] + 4 * (light[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42);
-    const ownOffset = entry.ea * 21 - light[4] + 4 * (light[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42);
+    const cross = veh => turns(light, 1 - entry.ea, veh);
     Object.assign(testAgent, {edge:entry, nf:entry, nx:exit, n2e:exit, n2:null, turn:2, lane:1, cv:null, rtW:0, rw:0});
     testAgent.motion[0] = line - .4;
     testAgent.motion[1] = 0;
     testAgent.motion[4] = entry.mx;
     testAgent.motion[6] = entry.mz;
-    traffic.setSimTime(offset + 19.5);
+    traffic.setSimTime(cross(SIGNAL_VEH.RED));
     for (let k = 0; k < 42; k++) traffic.update(1/30, viewer, null);
     assert.equal(testAgent.motion[1], 0, 'A fresh arrival still owes a stop when cross traffic clears');
-    traffic.setSimTime(offset + 10.5);
+    traffic.setSimTime(cross(SIGNAL_VEH.RED_LEFT) + .1);
     for (let k = 0; k < 102; k++) traffic.update(1/30, viewer, null);
     assert.ok(testAgent.motion[0] < line && testAgent.motion[1] === 0, 'Yield to crossing traffic after stopping');
-    traffic.setSimTime(offset + 19.5);
+    traffic.setSimTime(cross(SIGNAL_VEH.RED));
     // 44프레임에서 60프레임으로 늘림: 출발 반응 뒤 발진 가속도 2.6 m/s²(추정)로 정지선을 1 m 넘기까지 2초쯤 걸린다.
     for (let k = 0; k < 60; k++) {
       traffic.update(1/30, viewer, null);
@@ -495,13 +509,13 @@ try {
     }
     assert.ok(testAgent.edge === entry && testAgent.motion[0] > line + 1 && testAgent.motion[1] > 1,
       'A stopped right turn must clear the line without repeated stop and go');
-    // Own YELLOW (0.5, 17.0..19.5s) must NOT allow right-turn-on-red even though cross-axis is RED, and must reset rtW.
+    // Own YELLOW (0.5) must NOT allow right-turn-on-red even though cross-axis is RED, and must reset rtW.
     Object.assign(testAgent, {edge:entry, nf:entry, nx:exit, n2e:exit, n2:null, turn:2, lane:1, cv:null, rtW:2, rw:0});
     testAgent.motion[0] = line - .4;
     testAgent.motion[1] = 0;
     testAgent.motion[4] = entry.mx;
     testAgent.motion[6] = entry.mz;
-    traffic.setSimTime(ownOffset + 17.1);
+    traffic.setSimTime(turns(light, entry.ea, SIGNAL_VEH.YELLOW) + .1);
     for (let k = 0; k < 60; k++) traffic.update(1/30, viewer, null);
     assert.ok(testAgent.motion[0] < line && testAgent.motion[1] < 0.1 && testAgent.rtW === 0,
       'Right-turn-on-red must not trigger on own YELLOW phase and must reset rtW');
@@ -567,7 +581,8 @@ try {
     Object.assign(testAgent, {edge:entry, nf:entry, nx:exit, n2e:exit, n2:null, turn:1, lane:0,
       cv:null, bx:-1, bxE:null, bt:1e9, rtW:0, rw:0});
     testAgent.motion.set([line-.25, 4, 0, 0, entry.mx, 0, entry.mz, entry.dx1, entry.dz1]);
-    city.setSimTime(entry.ea * 21 - light[4] + 4 * (light[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42) + 11);
+    const arrow = L => (L.na ? SIGNAL_VEH.GREEN_LEFT : SIGNAL_VEH.RED_LEFT);
+    city.setSimTime(turns(light, entry.ea, arrow(light)) + .5);
     let first, frames = 0;
     for (let k=0;k<18;k++) {
       city.update(1/30, viewer, null);
@@ -595,15 +610,14 @@ try {
     const next = gE[gN[link.v][3][0]], lamp = lights[incoming.el];
     assert.ok(lamp && (lamp[6] & SIGNAL_FLAG.LEFT_ARROW));
     const limit = incoming.L - stop(incoming) - testAgent.len / 2;
-    const zero = incoming.ea * 21 - lamp[4] + 4 * (lamp[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42);
     viewer.set(incoming.mx + 120, 0, incoming.mz + 120);
     Object.assign(testAgent, {edge:incoming, nf:incoming, nx:link, n2e:link, n2:next, turn:1, lane:0, cv:null, bx:-1, bxE:null, bt:1e9});
     testAgent.motion.set([limit-14, 8, 0, 0, incoming.mx, 0, incoming.mz, incoming.dx1, incoming.dz1]);
-    city.setSimTime(zero + 1);
+    city.setSimTime(turns(lamp, incoming.ea, lamp.na ? SIGNAL_VEH.RED : SIGNAL_VEH.GREEN) + 1);
     for (let k=0;k<120;k++) city.update(1/30, viewer, null);
     assert.ok(testAgent.edge === incoming && testAgent.motion[0] <= limit && testAgent.motion[1] < .3,
-      'The production approach must wait at the left-turn line on straight-only green');
-    city.setSimTime(zero + 11);
+      'The production approach must wait at the left-turn line until its arrow');
+    city.setSimTime(turns(lamp, incoming.ea, arrow(lamp)) + .2);
     for (let k=0;k<90;k++) city.update(1/30, viewer, null);
     assert.ok(testAgent.edge === incoming && testAgent.motion[0] > limit, 'Arrow releases before the connector');
     for (let k=0;k<90;k++) city.update(1/30, viewer, null);

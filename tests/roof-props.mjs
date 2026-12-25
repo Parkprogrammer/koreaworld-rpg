@@ -83,8 +83,8 @@ for (const [name, make] of Object.entries(MODELS)) {
   assert.ok(n[0] < n[1] && n[1] < n[2]);
   rows.push(`${name} ${n.join('/')}`);
 }
-for (const [name, kind] of Object.entries({ tank: 'ordinary', stair: 'ordinary', condenser: 'ordinary', dish: 'small', rail: 'small', bed: 'ordinary' })) for (const dry of name === 'bed' ? [false, true] : [false]) {
-  const n = [0, 1, 2].map(L => { const s = shape(name, LOW[name](L, dry), `${name} L${L}`); assert.ok(s.box[0][1] >= -1e-6, 'rests on the roof'); assert.ok(s.tris <= KIND[kind][L], `${name} L${L}: ${s.tris} triangles over the ${kind} budget`); return s.tris; });
+for (const [name, kind] of Object.entries({ tank: 'ordinary', stair: 'ordinary', condenser: 'ordinary', dish: 'small', rail: 'small', bed: 'ordinary', coping: 'small', room: 'ordinary', lid: 'small', yard: 'ordinary' })) for (const dry of name === 'bed' ? [false, true] : [false]) {
+  const n = [0, 1, 2].map(L => { const s = shape(name, LOW[name](L, dry), `${name} L${L}`); assert.ok(s.box[0][1] >= (name === 'coping' ? -.901 : -1e-6), 'rests on the roof') /* a coping sits .9 m up and reaches down to the foot of the parapet */; assert.ok(s.tris <= KIND[kind][L], `${name} L${L}: ${s.tris} triangles over the ${kind} budget`); return s.tris; });
   rows.push(`${name}${dry ? ' (winter)' : ''} ${n.join('/')}`);
 }
 console.log(`[PASS] roof-props far/standard/detailed ${rows.join(', ')}`);

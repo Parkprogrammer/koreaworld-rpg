@@ -1,6 +1,13 @@
 #if NUM_HEMI_LIGHTS>0
 reflectedLight.indirectDiffuse+=BRDF_Lambert(diffuseColor.rgb)*dot(hemisphereLights[0].skyColor,vec3(.8,1.1,.8))*clamp(-vR01N.y,0.,1.);
 #endif
+/* dry sheen */
+{
+  float graze=1.-clamp(dot(normalize(mat3(viewMatrix)*vR01N),normalize(vViewPosition)),0.,1.);
+  float hide=.7*graze*graze*graze*clamp(stRoad,0.,1.)*(1.-coat)*(1.-max(max(uWet,uSnow),uNight));
+  reflectedLight.directSpecular*=1.-hide;
+  reflectedLight.indirectSpecular*=1.-hide;
+}
 /* rain film */
 if(rdWater>.001){
   vec3 v=normalize(cameraPosition-vR01W);
@@ -22,9 +29,11 @@ if(rdWater>.001){
   #endif
   float horizonWeight=1.-S(.025,.54,ray.y);
   sky=mix(sky,max(sky,horizon),.68*horizonWeight);
-  vec3 ref=sky*mix(.16,1.,facade)*(.93+.19*stGrain);
+  // At night a low reflected ray ends on the dark street and its fronts, not on the sky glow: standing water is dark between
+  // the lamp streaks. .3 of the sky probe at the horizon is an estimate.
+  vec3 ref=sky*mix(.16,1.,facade)*(.93+.19*stGrain)*(1.-.7*uNight*(1.-S(.2,.75,ray.y)));
   ref+=vec3(.11,.14,.17)*length(rdRing)*(1.-.76*uNight);
-  if(uNight>.2&&rdWater>.15&&uShopEdge[0].w>0.){
+  if(uNight>.2&&rdWater>.15&&isWalk<.5&&uShopEdge[0].w>0.){
     float strength=S(.15,.33,rdWater)*(1.-S(22.,44.,length(vViewPosition)));
     if(strength>.001)ref+=wetShop(ray)*(.86*S(.2,.75,uNight)*strength);
   }
@@ -34,7 +43,7 @@ if(rdWater>.001){
   // Keep the screen reflection and the fallback probe on the same mask.
   if(uTrace>1.5){
     float film=stRoad*(1.-coat)*S(.045,.48,rdFresnel);
-    rdWater=mix(rdWater,max(rdWater,uWet*(.52+.36*rdPud)*(1.-rdSn)),film*(1.-S(.08,.38,rdFw)));
+    rdWater=mix(rdWater,max(rdWater,wetHere*(.52+.36*rdPud)*(1.-rdSn)),film*(1.-S(.08,.38,rdFw)));
   }
   float reflected=min(1.,rdWater*rdFresnel*reflectance);
   reflectedLight.directDiffuse*=1.-reflected;

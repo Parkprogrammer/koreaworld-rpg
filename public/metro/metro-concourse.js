@@ -2,6 +2,8 @@ import { stationPath } from './metro-path.js';
 import { lobbyApproach } from './rail-hubs.js';
 import { bends, passage, measure, shift, platformFlight } from './metro-rail.js';
 import { structure } from './metro-surface.js';
+import { hallFits } from './metro-hall-fits.js';
+import { fitBelts } from './metro-escalator.js';
 
 export const vestibule=2;
 const {sin,cos,abs,hypot,PI}=Math;
@@ -121,7 +123,11 @@ export function stationAccess(station,dock,exits,room,surfaceAt) {
 
 // A rectangular public floor with numbered openings on all four walls. Keep street pins in world space and project the landings
 // along the railway, independently of which entrance is used first.
-export function concourse(exits,surfaceAt,path,dock) {
+export function concourse(exits,surfaceAt,path,dock,fit) {
+  // A few halls are shorter or stand a little farther along the platform,
+  // where the street stairs would otherwise come down inside them.
+  const {s:station,number,pin}=exits[0];
+  fit ??= !path.levelGate && hallFits[station.id+'/'+entryLine(station,number,pin)];
   const up=path.approach>=0;
   const lips=exits.map(exit=>{
     const p=shift(exit,0,-2.6*exit.scale);
@@ -136,6 +142,9 @@ export function concourse(exits,surfaceAt,path,dock) {
   // roof clears the road bridge without adding steps at gate 7.
   const origin=straight ? shift(top,path.levelGate?-5:0,-path.platform-(path.levelGate?0:4))
     : shift({...top,yaw:dock.yaw+PI},4.9,-path.platform);
+  // Each fit is measured with the stairs either folded or straight.
+  if(fit && !!fit[3]!==straight) fit=null;
+  if(fit) Object.assign(origin,shift(origin,fit[1],fit[2]));
   origin.y=path.datum;
   const depth=path.gate-path.hall-1.3;
   const mouths=exits.map((exit,i)=>{
@@ -148,39 +157,48 @@ export function concourse(exits,surfaceAt,path,dock) {
   // The hall sits wherever the platform stairs land, so an exit can be on
   // any side of it. A rear door also needs a bay clear of the office.
   const rear=!path.levelGate && mouths.some(m=>m.across>depth);
-  const half=path.levelGate ? 6 : Math.max(rear?rearDoor+rearOffice+.2:12,
+  const half=path.levelGate ? 6 : fit?.[0] || Math.max(rear?rearDoor+rearOffice+.2:12,
     Math.min(up && dock.id==='konkuk'?54:82,Math.max(...mouths.map(m=>abs(m.along)))*.74),
     2.4*mouths.length+2);
-  placeDoors({origin,half,mouths,depth},path);
-  return {origin,half,mouths,depth,up};
+  const walks=placeDoors({origin,half,mouths,depth},path);
+  return {origin,half,mouths,depth,up,walks,straight};
 }
 
 // Numbers of the four walls: ends -1 and 1, front 0, rear 2. The gates and
 // the paid passage stand in the middle of the rear wall.
 export const rearDoor=6.6;
 const rearOffice=6.9, doorPitch=4.4, neck=4.55;
+const loop=3.4;
 const doorTurn=(from,to)=>abs(Math.atan2(sin(to-from),cos(to-from)));
+
+// Whether a passage at p would cut through the hall or the paid landing.
+function insideHall({origin,half,depth},{hall,landing}) {
+  const back=hall+depth;
+  return p=>{
+    if(abs(p.y-origin.y+5.1)>3.4) return false;
+    const dx=p.x-origin.x,dz=p.z-origin.z;
+    const x=abs(dx*cos(origin.yaw)-dz*sin(origin.yaw)),z=dx*sin(origin.yaw)+dz*cos(origin.yaw);
+    return z>hall-1 && z<back+1 && x<half+1 || x<neck+1.7 && z>=back && z<landing+3;
+  };
+}
 
 // Give each exit a door on the wall that faces it. Compare the walks to all
 // four walls. Never run a passage through the hall to a door on its far side.
 function placeDoors(room,path) {
-  const {origin,half,depth,mouths}=room, {hall}=path;
+  const {half,depth,mouths}=room, {hall}=path;
   const back=hall+depth;
   const limit=side=>half-(side>0?rearOffice:4);
-  function inside(p) {
-    if(abs(p.y-origin.y+5.1)>3.4) return false;
-    const dx=p.x-origin.x,dz=p.z-origin.z;
-    const x=abs(dx*cos(origin.yaw)-dz*sin(origin.yaw)),z=dx*sin(origin.yaw)+dz*cos(origin.yaw);
-    return z>hall-1 && z<back+1 && x<half+1 || x<neck+1.7 && z>=back && z<path.landing+3;
-  }
+  const inside=insideHall(room,path);
   function cost(m,door) {
-    const {points,length}=entranceRoute(path,room,{...m,...door});
+    const {points,length}=measure(flightRoute(path,room,{...m,...door}));
     let turn=0,hit=0;
     for(let i=1;i<points.length;i++) {
       turn+=doorTurn(points[i-1].yaw,points[i].yaw);
       if(length-points[i].d>3.6 && inside(points[i])) hit++;
     }
-    return length+9*turn+(hit?400+hit:0);
+    // Past a right angle and a half the walk starts to feel like a loop.
+    const cost=length+9*turn+(hit?400+hit:0)+(turn>loop?80*(turn-loop):0);
+    return {cost,length,turn,hit};
   }
   // Every opening the four walls have room for.
   const doors=[];
@@ -205,7 +223,7 @@ function placeDoors(room,path) {
         .filter(p=>p[1]<Infinity).sort((a,b)=>a[1]-b[1]);
       near.forEach(([i,gap],n)=>{
         const base=near[Math.min(n,8)];
-        out[i]=n<9?cost(m,doors[i]):out[base[0]]+1.5*(gap-base[1]);
+        out[i]=n<9?cost(m,doors[i]).cost:out[base[0]]+1.5*(gap-base[1]);
       });
     }
     return out;
@@ -237,11 +255,12 @@ function placeDoors(room,path) {
     }
   }
   mouths.forEach((m,i)=>Object.assign(m,doors[pick[i]]));
+  return pick.map((j,i)=>cost(mouths[i],doors[j]));
 }
 
 // Straight flights, then a level landing to the nearest numbered doorway.
 // Short tangent sections keep turns out of the treads and avoid loopbacks.
-export function entranceRoute(path,room,mouth) {
+function flightRoute(path,room,mouth) {
   const {lip,x,z,side}=mouth;
   const end=shift(room.origin,x,z);
   end.y=room.origin.y-5.1;
@@ -304,7 +323,15 @@ export function entranceRoute(path,room,mouth) {
     for(const p of points) p.y=lip.y+rise*clamp((p.d-2)/(total-2),0,1);
   }
   points.push(end);
-  return measure(points);
+  return points;
+}
+
+// The walk with its escalators. They cut the corner over the landings, so
+// keep the flights as they are where that would bring them into the hall.
+export function entranceRoute(path,room,mouth) {
+  if(mouth.exit.s.intercity) return flightRoute(path,room,mouth);
+  const inside=insideHall(room,path);
+  return fitBelts(flightRoute(path,room,mouth),inside);
 }
 
 export function joinConcourse(path,room) {

@@ -2,6 +2,7 @@
 // the shipped text stays the only one and this file walks its syntax tree.
 import * as TSL from 'three/tsl';
 import { DataArrayTexture, DataTexture, Matrix3, Matrix4, UniformArrayNode, Vector2, Vector3, Vector4 } from 'three/webgpu';
+import { pixelStep } from '../light/pixel.js';
 import { walk } from './facade-glsl-parse.js';
 import { asksMaterial } from '../still.js';
 
@@ -46,6 +47,8 @@ function binary(op, a, b) {
 
 const LIKE_FIRST = new Set('radians degrees sin cos tan asin acos atan sinh cosh tanh exp log exp2 log2 sqrt abs sign floor ceil round trunc fract normalize dFdx dFdy fwidth min max clamp mix step smoothstep pow mod reflect refract cross'.split(' '));
 const RENAME = { inversesqrt: 'inverseSqrt', dFdxCoarse: 'dFdx', texture2D: 'texture', textureLodEXT: 'textureLod', texture2DLodEXT: 'textureLod', textureGradEXT: 'textureGrad', texture2DGradEXT: 'textureGrad' };
+// Steps from pixel to pixel are measured in finished pixels, see light/pixel.js. The name cannot stand in GLSL text.
+const SLOPE = /^(dFd[xy]|fwidth)/, STEP = 'pixel step';
 const COMPARE = new Set(['lessThan', 'lessThanEqual', 'greaterThan', 'greaterThanEqual', 'equal', 'notEqual']);
 const TEXTURE = new Set(['texture', 'textureLod', 'textureGrad', 'textureSize', 'texelFetch']);
 
@@ -175,14 +178,25 @@ function makeUniform(t, read, size, shared) {
 const returns = list => list.some(s => { let r = false; walk(s, x => { r ||= x.k === 'return'; }); return r; });
 // True when every path through the list ends in a return.
 const leaves = list => { const s = list.at(-1); return !!s && (s.k === 'return' || s.k === 'block' && leaves(s.body) || s.k === 'if' && s.b.length > 0 && leaves(s.a) && leaves(s.b)); };
-let serial = 0;
+// Names of functions and counters come from their text. With a running number the same wall got another shader text, and with it
+// another shader, each time it was built.
+const named = new WeakMap();
+function nameOf(node, text) {
+  let n = named.get(node);
+  if (n === undefined) {
+    let a = 0x811c9dc5, b = 0x1505;
+    for (const c of JSON.stringify(text)) { const k = c.charCodeAt(0); a = Math.imul(a ^ k, 0x01000193); b = Math.imul(b, 33) + k | 0; }
+    named.set(node, n = (a >>> 0).toString(36) + (b >>> 0).toString(36));
+  }
+  return n;
+}
 
 export class Program {
   // names(name) supplies what the renderer owns: attributes, matrices, varyings, material values.
   constructor(tree, names) {
     this.tree = tree;
     this.names = names;
-    this.root = new Map();
+    this.root = new Map([[STEP, { t: 'float', n: pixelStep }]]);
     this.vars = new Map(tree.globals.map(g => [g.n, g]));
     this.functions = new Map(); // compiled ones
   }
@@ -325,6 +339,7 @@ export class Program {
     walk(f.body, x => { if (x.k === 'let') for (const v of x.vars) own.add(v.n); });
     walk(f.body, x => {
       if (x.k === 'id' && !own.has(x.n)) { const v = this.global(x.n); if (v.lit === undefined && this.vars.get(x.n)?.kind !== 'const') found.set(x.n, { n: x.n, v, size: v.size }); }
+      if (x.k === 'call' && SLOPE.test(x.n)) found.set(STEP, { n: STEP, v: this.root.get(STEP) });
       if (x.k === 'call') for (const g of this.tree.functions.get(x.n) || []) if (g !== f) for (const u of this.uses(g)) found.set(u.n, u);
     });
     return f.uses = [...found.values()];
@@ -334,7 +349,7 @@ export class Program {
     if (this.tree.structs.has(e.n)) return { t: e.n, f: Object.fromEntries(this.tree.structs.get(e.n).map(([n, t], i) => [n, wide(as2(args[i], t), t)])) };
     if (SIZE[e.n]) return construct(e.n, args);
     const all = this.tree.functions.get(e.n);
-    if (!all) { const v = builtin(e.n, args) || this.names(e.n + '()', null, args); if (v) return v; throw new Error('GLSL: unknown function ' + e.n); }
+    if (!all) { const v = builtin(e.n, args) || this.names(e.n + '()', null, args); if (v) return SLOPE.test(e.n) ? { t: v.t, n: v.n.mul(N(this.find(scope, STEP))) } : v; throw new Error('GLSL: unknown function ' + e.n); }
     const f = all.find(g => g.params.length === args.length && g.params.every((p, i) => p.t === args[i].t)) || all.find(g => g.params.length === args.length);
     if (this.inlined(e.n)) return this.expand(f, args);
     const make = f.made ||= this.compile(f);
@@ -348,7 +363,7 @@ export class Program {
       f.params.forEach((p, i) => top.set(p.n, changed.has(p.n) ? { t: p.t, n: list[i].toVar() } : { t: p.t, n: list[i] }));
       extra.forEach((g, i) => top.set(g.n, { t: g.v.t, n: list[f.params.length + i] }));
       return N(this.body(f, top));
-    }, { name: `kg_${f.n}_${++serial}`, type: f.t, inputs: [...f.params.map((p, i) => ({ name: 'p' + i, type: p.t })), ...extra.map((g, i) => ({ name: 'g' + i, type: g.v.t }))] });
+    }, { name: `kg_${f.n}_${nameOf(f, [f.t, f.params, f.body])}`, type: f.t, inputs: [...f.params.map((p, i) => ({ name: 'p' + i, type: p.t })), ...extra.map((g, i) => ({ name: 'g' + i, type: g.v.t }))] });
   }
   expand(f, args) {
     const top = this.scope(null), changed = reassigned(f.body);
@@ -442,7 +457,7 @@ export class Program {
       }
     }
     if (simple) {
-      const read = e => N(as2(this.value(e, scope), s.init.t)), by = this.value(step.r, scope), name = 'kg_i' + ++serial;
+      const read = e => N(as2(this.value(e, scope), s.init.t)), by = this.value(step.r, scope), name = 'kg_i' + nameOf(s, s);
       Loop({ name, type: s.init.t, start: read(i.init), end: read(c.b), condition: c.op, update: `${step.op}= ${by.t === 'one' ? 1 : by.lit}${s.init.t === 'uint' ? 'u' : s.init.t === 'float' ? '.' : ''}` }, inputs => {
         top.set(i.n, { t: s.init.t, n: inputs[name] });
         this.run(s.body, this.scope(top), ret);

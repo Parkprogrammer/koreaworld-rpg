@@ -21,11 +21,14 @@ export const STOP_KIND = [
   [/아트|회관|센터|기술원|공사|공단|쉼터/, '공공시설'],
 ];
 export const stopName = raw => placeName(raw) || STOP_KIND.find(([re]) => re.test(String(raw || '')))?.[1] || '정류장';
-// r: traffic.riding 의 { seq, i, e, s, loop }: 노선 가장자리 차례, 지금 가장자리의 차례 번호, 지금 가장자리, 가장자리 위 거리(m), 끝 다음 이어질 차례
+// r: traffic.riding 의 { seq, calls, i, e, s, loop }: 노선 가장자리 차례, 지금 가장자리의 차례 번호, 지금 가장자리, 가장자리 위 거리(m), 끝 다음 이어질 차례(-1: 끝이 종점).
+// calls: 실제 노선이면 이 노선이 서는 길들. 다른 노선만 서는 정류장은 그냥 지나간다.
+// ahead: 실제 노선이면 bus-service.js가 센 앞 정류장들(길이 아직 안 온 먼 곳까지)
 // 돌려줌: [{ name, d }] 앞으로 설 정류장(지금 가장자리에서 이미 지난 정류장은 빼고, 끝까지 가면 loop 부터 다시).
 // 이미 보인 이름과 같은 정류장은 건너뜀(일반 말 '공공시설' 이 두 줄 잇따라 보였음, gpu-a shots-1213-l): 서로 다른 이름 n 곳
 export function nextStops(r, n = NEXT_N, withRoute = false) {
   const S = r?.seq;
+  if (r?.ahead && !withRoute) return r.ahead.slice(0, n);
   if (!Array.isArray(S) || !S.length || !r.e) return [];
   let i = S[r.i] === r.e ? r.i : S.indexOf(r.e);
   if (i < 0) return [];
@@ -34,9 +37,9 @@ export function nextStops(r, n = NEXT_N, withRoute = false) {
   for (let k = 0; k <= S.length && out.length < n; k++) {
     const e = S[i];
     // 지금 가장자리의 정류장은 아직 앞에 있을 때만(2 m 넘게 남음)
-    if (e && e.stopS >= 0 && e.sn && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
+    if (e && e.stopS >= 0 && e.sn && (!r.calls || r.calls.has(e)) && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
       seen.add(e);
-      const name = stopName(e.sn);
+      const name = r.calls ? e.sn : stopName(e.sn); // 실제 노선은 공식 정류장 이름 그대로
       if (!names.has(name)) {
         names.add(name);
         const stop = { name, d: Math.max(0, Math.round(acc + e.stopS)) };
@@ -47,9 +50,24 @@ export function nextStops(r, n = NEXT_N, withRoute = false) {
       }
     }
     acc += e?.L || 0;
-    i = i + 1 < S.length ? i + 1 : (r.loop | 0);
+    if (++i >= S.length) { if (r.loop < 0) break; i = r.loop | 0; }
   }
   return out;
+}
+
+// 탄 버스의 다음 정류장: 지금 가장자리에서 버스가 고른 다음 가장자리, 그 뒤는 가장 곧게 이어지는 길을 따라 3 km 안 (서울 버스는 노선 차례가 없어 추정).
+//   지방 노선(seq)이 있으면 그 차례대로, 남은 정류장 수는 노선 끝까지
+export function aheadStop(rd, tr) {
+  const ag = tr?.busTrip?.bus, E = tr?.graph?.edges, N = tr?.graph?.nodes, s0 = +rd.s || 0;
+  let e = rd.e, acc = -s0;
+  for (let k = 0; e && k < 16 && acc < 3000; k++) {
+    if (e.stopS >= 0 && e.sn && !(k === 0 && e.stopS <= s0 + 2)) return { name: e.sn, d: Math.max(0, Math.round(acc + e.stopS)) };
+    acc += e.L || 0;
+    let nx = k === 0 && ag?.nf === e ? ag.nx : null;
+    if (!nx) { let bd = -2; for (const id of N?.[e.v]?.[3] || []) { const o = E?.[id]; if (!o || o.v === e.u) continue; const c = o.dx0 * e.dx1 + o.dz0 * e.dz1; if (c > bd) { bd = c; nx = o; } } }
+    e = nx;
+  }
+  return null;
 }
 
 // Seoul buses choose streets as they go, with no stable future stop list.
@@ -105,7 +123,7 @@ export function createBusRide(saved) {
   let ride = null;
   // 돌려줌: { boarded, ride } boarded 는 이번에 새로 탐(도장)
   function step(riding, cityId, now = Date.now()) {
-    if (!riding || !BUS_CITIES.includes(cityId)) { ride = null; return { boarded: false, ride: null }; }
+    if (!riding || riding.coach /* 시내버스 요금과 도장이 아니다 */ || !BUS_CITIES.includes(cityId)) { ride = null; return { boarded: false, ride: null }; }
     const no = riding.showNo ?? riding.lineNo ?? '';
     if (ride && ride.city === cityId && ride.no === no) return { boarded: false, ride };
     S[cityId] = (Number.isInteger(S[cityId]) && S[cityId] > 0 ? S[cityId] : 0) + 1;

@@ -77,7 +77,7 @@ export function createFarShadow({ THREE, scene, sun, renderer, version }) {
   if (!patchChunks(THREE.ShaderChunk)) { console.warn('Far shadow: shader text changed'); return null; }
   // By day the glow's light is free and carries the shade of the clouds (cloud-shade.js).
   let clouds;
-  try { clouds = glow?.light && patchCloud(THREE.ShaderChunk) && createCloudShade({ THREE, scene, carrier: glow }); } catch (e) { console.warn('Cloud shade', e); }
+  try { clouds = glow?.light && patchCloud(THREE.ShaderChunk) && createCloudShade({ THREE, scene, carrier: glow, shadows: () => sun.castShadow && renderer.shadowMap.enabled }); } catch (e) { console.warn('Cloud shade', e); }
   const light = new THREE.DirectionalLight(0, 0), shadow = light.shadow, cam = shadow.camera;
   light.name = 'far-shadow';
   // Quality changes and touch devices switch the sun's shadow. Follow it, so
@@ -114,7 +114,7 @@ export function createFarShadow({ THREE, scene, sun, renderer, version }) {
     get count() { return count; },
     update(x, y, z, altitude, dir, now = performance.now()) {
       clouds?.update(x, z, altitude, dir, now);
-      glow?.update?.(x, y, z, now);
+      glow?.update?.(x, y, z, now, undefined, dir);
       lms.update();
       still?.update(version(), now);
       shadow.intensity = sun.shadow.intensity;

@@ -12,7 +12,7 @@ const NEAR = 230, INSIDE = 190, MOUTH = 90, STEP = 45;
 // Names the road-structures file does not carry. Portal position (either end, x, z in metres) and the public name.
 const NAMES = [
   ['남산3호터널', 439.5, 1212.8, 462.1, 1179.1], ['남산1호터널', 2056.3, 2637.8, 2030.2, 2648.3],
-  ['남산2호터널', 1066, 2430.8, 1063.2, 2427.5], ['홍지문터널', -533.1, -4384.6, -514, -4361.6],
+  ['남산2호터널', 1052.9, 2445.9, 1050.1, 2442.6], ['홍지문터널', -533.1, -4384.6, -514, -4361.6],
   ['정릉터널', 1243.9, -4815.3, 1249.6, -4787.3], ['북악터널', 212.3, -5010.1, 228.5, -5034],
   ['구기터널', -2043.9, -4689.2, -2054.4, -4671.1], ['자하문터널', -1242.9, -2946, -1233.7, -2948.9],
   ['금화터널', -2566.4, -259.8, -2577.2, -275.9], ['상도터널', -2195.3, 6174.4, -2177.4, 6183.1],
@@ -386,7 +386,7 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
     g.boundingSphere.radius = r ** .5; mesh.position.set(ox, oy, oz); mesh.updateMatrix(); mesh.matrixWorldNeedsUpdate = true; mesh.visible = ni > 0;
   }
 
-  let ready = false;
+  let ready = false, more = null;
   function* prepare(portals, tunnels, special) {
     const tubes = tunnels.filter(t => t.t === 2);
     for (const tu of tunnels) if (tu.t !== 8) tu.ends = [null, null];
@@ -400,7 +400,7 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
       yield;
       if (a.tu.t === 8 || !a.tu.ends[0] || !a.tu.ends[1]) { a.plain = true; continue; }
       // two bores joined under ground: no face between them
-      a.face = !portals.some(b => b !== a && b.tu !== a.tu && hypot(b.x - a.x, b.z - a.z) < 4 && b.ux * a.ux + b.uz * a.uz < -.5);
+      a.face = !portals.some(b => abs(b.x - a.x) < 4 && b !== a && b.tu !== a.tu && hypot(b.x - a.x, b.z - a.z) < 4 && b.ux * a.ux + b.uz * a.uz < -.5);
     }
     for (const tu of tunnels) { if (tu.ends) tu.pair = tu.t === 2 ? borePair(tubes, tu) : null; yield; }
     for (const a of portals) {
@@ -418,13 +418,17 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
   return {
     get mesh() { return mesh; }, get busy() { return !!job; }, get ready() { return ready && !job?.first; },
     // special(a): metres of bore to leave alone behind a hand-fitted mouth, Infinity for the whole bore, 0 elsewhere
+    // Tunnels that come and go with the country around the player. Give all of them each time: pairs are found among them.
+    add(portals, tunnels) { more = [portals, tunnels]; },
+    relevel() { at = null; },
     update(dt, P, inT, portals, tunnels, special) {
       if (!ready) { ready = true; job = prepare(portals, tunnels, special); job.first = true; }
       if (job) {
         const t0 = performance.now(); let r; do r = job.next(); while (!r.done && performance.now() - t0 < .8);
-        if (r.done) { if (!job.first) show(); job = null; }
+        if (r.done) { if (!job.first && !job.more) show(); job = null; }
         return;
       }
+      if (more) { job = prepare(...more, special); job.more = true; more = at = null; return; }
       if ((cd -= dt) > 0) return; cd = .25;
       if (inT && (inT.t === 8 || inT.bare || !inT.ends[0] || !inT.ends[1])) inT = null;
       if (at && inT === wasIn && hypot(P.x - at[0], P.z - at[1]) < STEP) return;

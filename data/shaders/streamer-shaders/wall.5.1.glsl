@@ -1,10 +1,21 @@
+vec3 wTone=vec3(0.);
 if(wFc>.01&&wWs>.5){\
 int wSd=wCl.x;\
 float il=r11Lit(wSd,wCl.y,wCl.z,wCl.w),nSc=mix(.38,1.,S(.42,.92,uNight))*step(.16,uNight);\
 vec3 wLt=r11Col(wSd,wCl.y,wCl.z,wCl.w);
+// Most homes here burn daylight-white panels. Half of the amber flats join them, the rest are warm white, not orange (estimated).
+bool homeTv=wCl.w!=1&&wLt.g<.6;
+// Upper floors of small shop and office blocks: about half of the suites have gone home by evening, and half of the cool ones burn warm (estimated).
+if(wCl.w==1&&uNight>.5){
+  float suite=t45Sample(wSd,int(floor(float(wCl.y)/3.)),wCl.z+419);
+  il*=step(.55,suite);
+  if(wLt.b>.9)wLt=mix(wLt,vec3(1.,.82,.58),step(suite,.78));
+}
+if(wCl.w!=1&&wLt.b<.7&&!homeTv)wLt=mix(wLt,t45Sample(wSd,wCl.y>>1,wCl.z+307)<.5?vec3(.93,.96,1.):vec3(1.,.78,.51),uNight*(wLt.b<.4?.8:.6));
 /* eveningRoom */
 if(uNight>.5&&il>.01&&wRim>0.)wSpill=wLt*emissive.r*wRim;
 il*=wWm;
+wTone=wLt*il*nSc*(homeTv?2.:1.);
 if(uNight>.5&&il>.01){
   float office=float(wCl.w);
   float phase=float(wSd)*.73+float(wCl.z)*.271;
@@ -43,6 +54,14 @@ float center=1.-S(.04,.32,abs(wFu.x-mix(.28,.72,w1)));
 totalEmissiveRadiance*=1.+(lamp*(.25+.72*center)-.27*(1.-S(.21,.52,wFu.y)))*S(.32,.84,uNight)*(1.-wLod);
 }
 /* /windowLights */
+/* litRoom */
+if(wNr>.001&&wTone.r+wTone.g>.002){
+  vec2 slope=vec2(dot(wEye,wT),wEye.y)/max(.35,dot(wEye,rN));
+  float level=t45Sample(wCl.x,wCl.y>>1,wCl.z+59);
+  vec3 room=nightRoom(wFu,slope,level,t45Sample(wCl.x,wCl.y,wCl.z+401),float(wCl.w),wCl.w!=1&&wTone.b>1.3*wTone.r?1.:0.,wAa,wCov);
+  totalEmissiveRadiance=mix(totalEmissiveRadiance,emissive.r*wTone*room*(1.+.45*level)*(wCl.w==1?.85:1.),wNr*(1.-wLod));
+}
+/* /litRoom */
 if(uNight>.32&&wWs>.5){
   float office=float(wCl.w);
   float duty=mix(uWindowRates.x+.5*uWindowRates.y,uWindowRates.z,office);
@@ -74,7 +93,7 @@ if(uNight>.5&&wFc>.01&&wWs>.5){
   if(wWm>.001&&wLod<1.){
     float horizon=1.-S(.09,.48,abs(wEye.y+.17));
     float shade=(.63+.64*w2)*(.7+.43*wFu.y+.62*horizon);
-    vec3 glass=mix(vec3(.45,1.,1.02),vec3(.62,.72,1.29),salt);
+    vec3 glass=mix(vec3(.30,.40,.44),vec3(.34,.38,.50),salt);
     wLight*=1.+glass*(.22+.78*urban)*shade*dusk/max(.04,1.-.96*uNight);
   }
 }

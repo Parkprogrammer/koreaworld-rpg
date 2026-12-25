@@ -67,6 +67,56 @@ assert.equal(n, wall.geometry.attributes.position.count + fins.geometry.attribut
   at(105, 47); assert.deepEqual(seen(), all, 'a part in the box was left out');
 }
 
+const released = new Set();
+// Resting data must not be read during a periodic check. A rebuild waits
+// for both arrays and keeps the last complete shadow until then.
+{
+  await import('../public/lib/geometry-rest.js');
+
+  for (const b of batches) b.material.addEventListener('dispose', () => released.add(b.material));
+  const g = wall.geometry, pos = g.attributes.position, ix = g.index;
+  const data = new THREE.InterleavedBuffer(pos.array, 3);
+  g.setAttribute('position', new THREE.InterleavedBufferAttribute(data, 3, 0));
+  const sleep = a => {
+    const array = a.array;
+    let finish;
+    a._a = null;
+    a._r = { asleep: true, length: array.length, read: () => new Promise(resolve => { finish = () => resolve(array); }) };
+    Object.defineProperty(a, 'array', { configurable: true, get() { assert.ok(a._a, 'synchronous read'); return a._a; } });
+    return () => finish();
+  };
+  const wakePos = sleep(data), wakeIndex = sleep(ix), normal = g.attributes.normal;
+  normal._r = { asleep: true, read() { assert.fail('shadow loaded unrelated data'); } };
+  const tick = () => { for (let i = 0; i < 100; i++) lms.update(); };
+  tick();
+  assert.equal(data._r.loading, undefined);
+  assert.equal(ix._r.loading, undefined);
+  glow.castShadow = true;
+  tick();
+  assert.equal(lms.parts, 2);
+  assert.ok(batches.every(b => b.parent === root));
+  wakePos();
+  await data._r.loading;
+  tick();
+  assert.equal(lms.parts, 2);
+  wakeIndex();
+  await ix._r.loading;
+  await Promise.resolve();
+  tick();
+  assert.equal(lms.parts, 3);
+  assert.equal(glow.castShadow, false);
+  assert.ok(batches.every(b => b.parent === null));
+  assert.equal(released.size, 0);
+  for (const b of batches) assert.ok(root.children.some(o => o.material === b.material), 'retained program for same side');
+  g.setAttribute('position', pos);
+  Object.defineProperty(ix, 'array', { writable: true, value: ix._a });
+  for (const a of [data, ix, normal]) { globalThis.__koopRest.queue.delete(a); delete a._r; }
+  glow.visible = false;
+  tick();
+  assert.equal(lms.parts, 2);
+  delete globalThis.__koopRest;
+}
+
 // A model whose points are rewritten after loading (props set down on the ground) casts from where they are now.
 {
   const p = wall.geometry.attributes.position;
@@ -78,6 +128,43 @@ assert.equal(n, wall.geometry.attributes.position.count + fins.geometry.attribut
   assert.ok(low() < was - 2, 'the shadow stayed where the points had been');
 }
 
+// A model with fine parts behind the standard part (scripts/bukchon) casts with the standard part only.
+{
+  const fine = part(new THREE.BoxGeometry(6, 6, 6, 8, 8, 8), new THREE.MeshStandardMaterial()), g = fine.geometry, before = lms.parts;
+  fine.userData.standardCount = 36; fine.userData.standardVerts = g.attributes.position.count - 81; g.setDrawRange(0, 36);
+  const size = () => { let n = 0; scene.traverse(o => { if (o.name === 'lm-shadow-batch') n += o.geometry.index.count; }); return n; }, was = size();
+  scene.updateMatrixWorld(true); for (let i = 0; i < 400; i++) lms.update();
+  assert.equal(lms.parts, before + 1); assert.equal(size() - was, 36, 'fine parts must not cast');
+  near.remove(fine); for (let i = 0; i < 400; i++) lms.update();
+}
+// A wide part goes in as cells: the sun draws those near its box only, and every triangle once.
+{
+  const wide = part(new THREE.PlaneGeometry(900, 900, 90, 90).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ side: THREE.BackSide })), all = wide.geometry.index.count;
+  scene.updateMatrixWorld(true); for (let i = 0; i < 400; i++) lms.update();
+  const b = root.children.find(o => o.name === 'lm-shadow-batch' && o.material.side === THREE.BackSide), light = new THREE.OrthographicCamera(-70, 70, 70, -70, 1, 400);
+  assert.equal(b.geometry.index.count, all);
+  const tri = a => { const s = new Set(); for (let i = 0; i < a.length; i += 3) s.add([a[i], a[i + 1], a[i + 2]].join()); return s; };
+  assert.deepEqual(tri(b.geometry.index.array), tri(wide.geometry.index.array), 'cells must keep every triangle');
+  const p = sun.target.position; light.position.set(p.x, 200, p.z); light.lookAt(p.x, 0, p.z); light.updateMatrixWorld(true); b.onBeforeShadow(renderer, b, null, light);
+  assert.ok(b.geometry.drawRange.count > 0 && b.geometry.drawRange.count < all / 3, `the sun draws ${b.geometry.drawRange.count} of ${all}`);
+  // Far from where the cells were sorted the order is made again.
+  sun.target.position.set(p.x + 300, 0, p.z); sun.target.updateMatrixWorld(true); for (let i = 0; i < 2000; i++) lms.update();
+  const c = root.children.find(o => o.name === 'lm-shadow-batch' && o.material.side === THREE.BackSide); assert.notEqual(c, b);
+  light.position.x += 300; light.updateMatrixWorld(true); c.onBeforeShadow(renderer, c, null, light);
+  assert.ok(c.geometry.drawRange.count > 0 && c.geometry.drawRange.count < all / 3);
+  // Scratch space is shared with the final sort. A second wide part
+  // starts at a nonzero index and must not overwrite the first one.
+  const other = part(new THREE.PlaneGeometry(500, 380, 26, 20), wide.material);
+  other.position.set(-620, 40, -170);
+  scene.updateMatrixWorld(true); for (let i = 0; i < 400; i++) lms.update();
+  const both = root.children.find(o => o.name === 'lm-shadow-batch' && o.material.side === THREE.BackSide);
+  const base = wide.geometry.attributes.position.count;
+  const want = [...wide.geometry.index.array, ...other.geometry.index.array.map(i => i + base)];
+  assert.equal(both.geometry.index.count, want.length);
+  assert.deepEqual(tri(both.geometry.index.array), tri(want));
+  near.remove(other);
+  sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(true); near.remove(wide); for (let i = 0; i < 400; i++) lms.update();
+}
 // A part that moves twice goes back to casting by itself.
 wall.position.x += 1; scene.updateMatrixWorld(true);
 for (let i = 0; i < 400; i++) lms.update();
@@ -91,6 +178,7 @@ globalThis.__koopLmShadow = 0;
 lms.update();
 assert.equal(fins.castShadow, true);
 assert.equal(lms.draws, 0);
+assert.equal(released.size, 2, 'materials released when both sides retire');
 delete globalThis.__koopLmShadow;
 near.removeFromParent();
 for (let i = 0; i < 400; i++) lms.update();

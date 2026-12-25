@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { checkoutPaths } from '../tools/review/fresh.mjs';
-import { shards, testsFor, splitChecks, browserChecks, executionPlan, plan as buildPlan, phaseFor, regressionGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
+import { shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, overnight, plan as buildPlan, phaseFor, regressionGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
 
 // The suite on disk stays the same across all these change sets. Read it
@@ -41,7 +44,17 @@ assert.deepEqual(splitChecks({ selected: pick('regional-beach-nights') }), ['tes
 const everything = readdirSync('tests').filter(f => f.endsWith('.mjs') && !['asset-audit.mjs', 'perf-budget.mjs'].includes(f));
 for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'), main.selected, new Map(everything.map(n => [n, 1]))]) {
   const jobs = ['build', ...splitChecks({ selected })];
-  assert.deepEqual(jobs.flatMap(job => testsFor(job, { selected })).sort(), [...selected.keys()].sort());
+  const ran = jobs.flatMap(job => testsFor(job, { selected }));
+  assert.equal(new Set(ran).size, ran.length, 'no run twice');
+  assert.deepEqual([...new Set(ran.map(n => n.split(' ')[0]))].sort(), [...selected.keys()].sort());
+}
+{
+  // The ten runs of the pipeline test took 12 minutes on one runner of a merge train. They are shared between all three, none left out.
+  const selected = new Map([...main.selected, ...pick('webgpu-pipeline', 'webgpu-parity', 'webgpu-cull')]), jobs = splitChecks({ selected }).filter(j => j.startsWith('tests-'));
+  const runs = jobs.map(job => executionPlan(testsFor(job, { selected })).filter(e => e.name === 'webgpu-pipeline.mjs').map(e => e.args.join(' ')));
+  assert.equal(jobs.length, 3);
+  assert.ok(runs.every(r => r.length >= 2 && r.length <= 4), 'pipeline runs on each runner: ' + runs.map(r => r.length));
+  assert.deepEqual(runs.flat().sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)));
 }
 const groups = shards(everything);
 assert.equal(groups.length, 3);
@@ -147,9 +160,13 @@ for (const [file, expected] of [
   assert.deepEqual(derived.filter(name => picked.has(name + '.mjs')), expected, file);
 }
 assert.ok(names(['public/data/world-static.json']).includes('regional-station-halls-v77.mjs'));
-for (const file of ['scripts/build-bank-heights.mjs', 'public/structs/bank-heights.js', 'public/structs/pavement.js']) {
-  assert.ok(names([file]).includes('road-banks.mjs'), file);
+for (const file of ['scripts/build-bank-heights.mjs', 'scripts/lib/bank-heights-fresh.mjs', 'public/structs/bank-heights.js', 'public/structs/pavement.js',
+  'public/chunks/height_2_-3.bin', 'public/chunks/height_-12_38.bin', 'public/data/han-river.json', 'scripts/lib/displayed-ground.mjs']) {
+  const selected = names([file]);
+  assert.ok(selected.includes('road-banks.mjs'), file);
+  assert.ok(selected.includes('bank-heights.mjs'), file);
 }
+assert(!names(['public/chunks/height_notes.txt']).includes('bank-heights.mjs'));
 for (const file of ['scripts/vite-glsl-minify.mjs', 'src/surface-highlights.js']) {
   assert.ok(names([file]).includes('vite-glsl-minify.mjs'), file);
 }
@@ -166,14 +183,14 @@ assert.ok(names(['public/app-ext/fleet.js']).includes('online-taxi-live.mjs'));
 assert.ok(names(['src/korea-stream.js']).includes('fast-terrain-sea.mjs'));
 
 for (const [file, test] of [
-  ['north-wardrobe', 'north-wardrobe'], ['citizen-avatar', 'citizen-avatar'], ['npc-avatars', 'citizen-avatar'],
-  ['npc-geo', 'npc-look'], ['walk-style', 'walk-style'], ['foot-shade', 'foot-shade'],
+  ['north-wardrobe', 'north-wardrobe'], ['citizen-avatar', 'citizen-avatar'],
+  ['walk-style', 'walk-style'], ['foot-shade', 'foot-shade'],
 ]) {
   const appearance = plan(['public/npc/' + file + '.js']);
   assert.ok(!appearance.ui && appearance.selected.has(test + '.mjs'), file);
 }
 assert.equal(plan(['public/npc/north-wardrobe.js', 'public/npc/npc-ui.js']).areas, 'all');
-assert.equal(plan(['public/npc/npc-geo.js', 'public/phone/phone.js']).areas, 'phone');
+assert.equal(plan(['public/npc/foot-shade.js', 'public/phone/phone.js']).areas, 'phone');
 assert.equal(plan(['public/npc/new-feature.js']).areas, 'all');
 
 assert.deepEqual(names(['scripts/share-ngii-layer.mjs']), ['ngii-hdmap-importer.mjs']);
@@ -208,10 +225,15 @@ assert.equal(plan(['README.md', 'docs/guide.md']).docsOnly, true);
 assert.equal(plan(['public/new.js']).docsOnly, false);
 assert.ok(names(['public/npc/npc.js']).includes('npc-sim.mjs'));
 assert.ok(names(['public/chunks/c_-1_1.bin']).includes('traffic-smooth.mjs'), 'road tables follow the roads in the chunks');
-// A test that checks the text of a shared file runs with it. Main broke when tree-lamps.mjs was left out for npc.js.
-assert.ok(names(['public/npc/npc.js']).includes('tree-lamps.mjs'));
+// A test that checks the text of a shared file runs with it. tree-lamps.mjs reads people/materials.js.
+assert.ok(names(['public/people/materials.js']).includes('tree-lamps.mjs'));
 assert.ok(names(['src/streamer.js']).includes('app-ext-diet2.mjs'), 'also when the test reads it through a short helper (PR 817)');
 assert.ok(!names(['public/npc/npc.js']).includes('regional-hwaseong-walls.mjs'), 'a minute of simulation stays with the nightly run');
+// The long PC checks stopped a group of twenty PRs (PR 1267). Nothing but the nightly run may start them.
+for (const name of overnight) {
+  assert.deepEqual(names(['tests/' + name]), [], name);
+  assert.ok(verifySerial.some(e => e.name === name), name + ' runs every night');
+}
 assert.ok(names(['public/racing/racing.css']).includes('kr-racing-walking-realism.mjs'));
 assert.deepEqual(names(['tests/phone.mjs', 'AGENTS.md']), ['phone.mjs']);
 assert.ok(names(['public/npc/npc-ui.js']).includes('citizen-drawer.mjs'));
@@ -234,6 +256,10 @@ for (const path of ['public/props/hanok-lanes.js', 'src/landmarks/index.js', 'sr
   const selected = names([path]);
   assert.ok(selected.includes('regional-hanok-lanes-jeonju.mjs') && selected.includes('regional-gyeongju-heritage.mjs'), path);
 }
+for (const path of ['scripts/blender/station_severance.py', 'scripts/blender/station_square.py',
+                    'public/models/heroes/seoul-square.glb', 'public/models/heroes/yonsei-severance.glb'])
+  assert.ok(names([path]).includes('seoul-station-plaza.mjs'), path);
+assert.ok(names(['scripts/lib/sogong-windows.mjs']).includes('sogong-lotte.mjs'));
 for (const path of ['public/props-ext/station-halls.js', 'public/props-ext/station-halls.json'])
   assert.ok(names([path]).includes('station-hall-recovery.mjs'), path);
 for (const path of ['src/props/guide-signs.js', 'public/app-ext/guide-signs.js', 'public/props-ext/station-halls.js', 'public/props-ext/sign-extras.js']) {
@@ -254,12 +280,19 @@ assert.ok(names(['tools/pc/runtime-index.mjs']).includes('pc-offline.mjs'));
 assert.ok(names(['public/share/share.js']).includes('pc-life.mjs'));
 assert.ok(names(['tools/pc/variants.json']).includes('pc-compat.mjs'));
 assert.ok(!names(['src/streamer.js']).includes('aloft-footway.mjs'));
-assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs', 'project-atlas.mjs']);
+// who-deck (1 s): the start screen's English place names come from en.json and the romaniser, so a dictionary change can leave public/who stale
+assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs', 'project-atlas.mjs', 'who-deck.mjs']);
 assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.mjs'));
+// Shop files and chunks feed the list of real shops, and tests name shop files by tile.
+for (const name of ['real-shops.mjs', 'pharmacies.mjs', 'facade-signs.mjs', 'station-facades.mjs', 'will.mjs', 'data-contracts.mjs'])
+  assert.ok(names(['public/chunks/s_0_-1.json']).includes(name), name);
+assert.ok(names(['public/chunks/c_0_-1.bin']).includes('real-shops.mjs'));
+assert.ok(names(['data/real-shops.json']).includes('seoullo-walks.mjs')); // a new entry gives the shelter by the station a front
 const taxi = 'regional-taxi-stands.mjs', queue = 'regional-ktx-taxi-queue.mjs';
 assert.equal(phaseFor(queue), phaseFor(taxi));
 assert.deepEqual(executionPlan([taxi, queue]), [{ name: taxi, args: ['--with-queue'] }]);
 assert.deepEqual(executionPlan(['webgpu-pipeline.mjs']).map(e => e.args.join(' ')).sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)), 'every part runs on both backends, each with its own time limit');
+assert.deepEqual(executionPlan(['webgpu-hooks.mjs']).map(e => e.args.join(' ')).sort(), ['--gl --thin', '--gl --usual', '--target --thin', '--target --usual']);
 {
   // No part may be named in one file only.
   const known = /\^--\(([\w|]+)\)\$/.exec(readFileSync('tests/webgpu-pipeline.mjs', 'utf8'))[1].split('|');
@@ -309,4 +342,31 @@ assert.ok(!plan(['public/i18n/en.json']).selected.has('scene-cost.mjs'));
 assert.ok(testsFor('build', plan(['public/nav/nav.js'])).includes('memory-growth.mjs'));
 assert.ok(!plan(['public/i18n/en.json']).selected.has('memory-growth.mjs'));
 assert.ok(testsFor('build', plan(['public/app-ext/block-draw.js'])).includes('scene-cost.mjs'));
+// Nothing lands without the slow checks: the train's combined check runs them, and what the train does not carry keeps them.
+for (const [files, left] of [[['public/nav/nav.js'], ['memory-growth.mjs']], [['public/nav/nav.js', '.github/workflows/ci.yml'], []],
+  [['public/nav/nav.js', 'tests/memory-growth.mjs'], []], [['public/i18n/en.json'], ['ui']],
+  [['src/main.js'], ['memory-growth.mjs', 'render', 'flight', 'ui']], [['src/main.js', 'tests/perf-budget.mjs'], ['memory-growth.mjs', 'ui']],
+  [['src/streamer.js'], ['memory-growth.mjs', 'flight']], [['public/phone/phone.js', 'scripts/ui-overlap-check.mjs'], []]])
+  assert.deepEqual(leftToTrain(files, plan(files)), left, files.join());
+const labels = (...names) => ({ pull_request: { labels: names.map(name => ({ name })) } });
+assert.ok(rides(labels()) && rides(labels('ready to merge')));
+assert.ok(!rides(labels('ready to merge', 'full check')));
+assert.ok(!rides({ inputs: null, ref: 'refs/heads/merge-train/1' }) && !rides({}), 'the combined check runs everything');
+{ // The real command, as the workflows start it, on a base with another src/main.js.
+  const dir = mkdtempSync(join(tmpdir(), 'koop-plan-')), at = name => join(dir, name);
+  const env = { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: '', GITHUB_EVENT_PATH: at('event'), GITHUB_OUTPUT: at('out'), QUICK: '', GIT_INDEX_FILE: at('index') };
+  const git = (...args) => execFileSync('git', args, { env, encoding: 'utf8' }).trim();
+  try {
+    git('read-tree', 'HEAD');
+    git('update-index', '--cacheinfo', '100644,' + git('rev-parse', 'HEAD:package.json') + ',src/main.js');
+    const base = git('-c', 'user.name=test', '-c', 'user.email=test@localhost', 'commit-tree', git('write-tree'), '-m', 'test');
+    const jobs = event => {
+      writeFileSync(at('event'), JSON.stringify(event)); writeFileSync(at('out'), '');
+      execFileSync('node', ['scripts/ci-tests.mjs', 'plan', base], { env, stdio: ['ignore', 'ignore', 'inherit'] });
+      return JSON.parse(/^jobs=(.*)$/m.exec(readFileSync(at('out'), 'utf8'))[1]).filter(j => !j.startsWith('tests-'));
+    };
+    assert.deepEqual(jobs(labels('ready to merge')), []);
+    for (const event of [{}, labels('full check')]) assert.deepEqual(jobs(event), ['render', 'flight', 'ui']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
 console.log('[PASS] PR test selection, assets, renamed files, docs, deduplication and stale rules');

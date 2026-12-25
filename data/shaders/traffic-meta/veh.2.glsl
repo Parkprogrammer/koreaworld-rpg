@@ -5,7 +5,7 @@ uniform float uNight;\
 varying vec3 vW;\
 flat varying vec4 vB;\
 varying float vLv;
-uniform sampler2D uBusText;uniform vec2 uBusRows;
+uniform sampler2D uBusText;uniform vec2 uBusRows;uniform float uBusAt[6];
 #ifndef TGLB
 // the word on the roof lamp of a taxi: 17 x 9 cells, one bit each
 float taxiBit(vec2 c){
@@ -79,7 +79,7 @@ vec4 cabStreet(vec3 r,float blur){
 float top=r.x>0.?vStreet.x:vStreet.y;
 if(top<.03)return vec4(0.);
 float a=max(abs(r.x),.03),e=r.y/a;
-float s=vStreet.z+14.*r.z/a,side=r.x>0.?3.:7.;
+float s=max(vStreet.z,-1.-vStreet.z)+14.*r.z/a,side=r.x>0.?3.:7.;
 float b=mod(floor(s/16.+side*.11),16.);
 top*=.72+.56*cabH(vec2(b,side+11.));
 float m=(1.-smoothstep(top-blur,top+blur,e))*smoothstep(-.12-blur,-.02,e);
@@ -93,7 +93,7 @@ return vec4(c,m);
 }
 vec3 cabWear(vec2 v){
 float h=cabH(v),g=cabH(v+3.7);
-return h<.5?mix(vec3(.03,.032,.036),vec3(.07,.09,.15),g):h<.8?mix(vec3(.34,.27,.19),vec3(.62,.61,.58),g):.06+.36*pow(.5+.5*cos(6.283*(g+vec3(0.,.33,.67))),vec3(2.));
+return h<.5?mix(vec3(.03,.032,.036),vec3(.07,.09,.15),g):h<.8?mix(vec3(.34,.27,.19),vec3(.62,.61,.58),g):.07+.17*pow(.5+.5*cos(6.283*(g+vec3(0.,.33,.67))),vec3(1.4));
 }
 float cabBar(vec2 q,vec2 a,vec2 b,float r){vec2 d=b-a;return length(q-a-d*clamp(dot(q-a,d)/dot(d,d),0.,1.))-r;}
 float cabSide(vec2 q,float occ,float drive){

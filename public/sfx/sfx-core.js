@@ -40,7 +40,8 @@ export function engineKind(spec) {
 export const AVAS_MS = 20 / 3.6;
 
 // 엔진 소리 재생 속도(표본 원래 높이 = 1)와 크기. throttle 0..1
-export function engineMix(kind, speed, maxSpeed, throttle = 0) {
+// eng: 손으로 모는 차의 실제 회전수 0..1(app-ext/fleet-drive.js). 없으면 속도로 어림한다
+export function engineMix(kind, speed, maxSpeed, throttle = 0, eng) {
   const v = Math.abs(Number(speed) || 0), t = Math.max(0, Math.min(1, throttle));
   if (kind === 'air') return { rate: 1, gain: 0, avas: 0, road: 0 };
   const road = Math.min(1, v / 30) ** 1.4 * .5; // 타이어, 바람
@@ -48,8 +49,8 @@ export function engineMix(kind, speed, maxSpeed, throttle = 0) {
     const avas = v > .3 && v < AVAS_MS ? 1 - v / AVAS_MS * .5 : 0;
     return { rate: .9 + Math.min(1, v / AVAS_MS) * .35, gain: 0, avas, road };
   }
-  const { rpm } = gearRpm(v, maxSpeed), base = kind === 'diesel' ? .62 : kind === 'moto' ? .9 : .75, span = kind === 'diesel' ? .7 : kind === 'moto' ? 1.4 : 1.1;
-  return { rate: base + rpm * span, gain: .35 + .4 * t + .25 * rpm, avas: 0, road };
+  const rpm = eng ?? gearRpm(v, maxSpeed).rpm, base = kind === 'diesel' ? .62 : kind === 'moto' ? .9 : .75, span = kind === 'diesel' ? .7 : kind === 'moto' ? 1.4 : 1.1;
+  return { rate: base + rpm * span, gain: .35 + .4 * t + .25 * rpm, avas: 0, road, rpm, throttle: t };
 }
 
 // 비: 날씨 모드와 강수량(mm/h)으로 세기 0..1. weather.js 의 rainK 와 같은 곡선. 강수량을 모르면 보통 비(0.6)
@@ -78,7 +79,7 @@ export function crashLevel(imp) {
 // 발밑: 실내(가게 안, 우리 집) > 눈 덮임 > 젖은 길 > 흙,풀(지표 피복) > 콘크리트(''). 피복 번호는 chunk-format COVER_COL.
 // 숲, 공원,잔디, 캠퍼스 잔디, 습지, 농경지, 나무 밑 잔디는 풀, 운동장 마사토, 모래, 갯벌, 맨땅도 무른 땅이라 같은 소리로 둔다(단순화).
 // 지붕, 다리, 데크 위(ground 가 아님)는 피복과 상관없이 단단한 바닥
-export const SOFT_COVER = new Set([1, 2, 4, 5, 7, 8, 9, 10, 11, 12, 15]);
+export const SOFT_COVER = new Set([1, 2, 4, 5, 7, 8, 9, 10, 11, 12, 15, 34]);
 export function groundSurface({ indoor = false, cover = 0, ground = true, snow = 0, wet = 0 } = {}) {
   if (indoor) return 'indoor';
   if (snow > .35) return 'snow';
@@ -91,6 +92,12 @@ export function groundSurface({ indoor = false, cover = 0, ground = true, snow =
 export function windLevel(ms, mode) {
   const w = Math.max(0, Math.min(1, ((Number(ms) || 0) - 4) / 10));
   return mode === 'wind' ? Math.max(.5, w) : w;
+}
+
+// 슈트 비행: 귀를 스치는 바람, 등 뒤 분사, 물 스침의 크기와 빠르기. 바람은 속도의 제곱에 가깝게 커지고, 옆 건물이 가까우면 되울려 더 커진다(크기는 추정)
+export function suitMix({ speed = 0, thrust = 0, near = 0, skim = 0 } = {}) {
+  const c = v => (v > 0 ? Math.min(1, v) : 0), k = c(speed / 230);
+  return { air: c(.62 * k ** 1.4 * (1 + .7 * c(near)) + .02), airRate: .75 + .75 * k + .12 * c(near), jet: .05 + .3 * c(thrust) * (1 - .35 * k), jetRate: .85 + .5 * c(thrust), skim: c(skim) * c(speed / 60) * .5 };
 }
 
 // 천둥: 번개가 친 뒤 소리가 오는 시간(초). 소리는 초속 343 m, 번개는 0.7 ~ 4 km 밖이라고 어림(추정). 멀수록 작게
@@ -124,7 +131,7 @@ export function impactSound(kind, speed, breaks = false) {
 
 
 // 지나가는 차의 엔진 종류(재생은 street.js). 차종은 traffic-meta agentSpec 의 kind. 전기차는 바퀴 소리만(시내버스의 전기 비중은 배기 김과 같은 값). air: 공기 브레이크를 쓰는 큰 차
-const MOTO = new Set(['delivery', 'moto', 'meal', 'post']), HEAVY = new Set(['coach', 'dump', 'container', 'mixer', 'garbage', 'firetruck', 'sweeper', 'crane', 'excav']), LIGHT_DIESEL = new Set(['truck', 'tow', 'ambulance', 'schoolvan']);
+const MOTO = new Set(['delivery', 'moto', 'meal', 'post']), HEAVY = new Set(['coach', 'dump', 'container', 'mixer', 'garbage', 'firetruck', 'swat', 'sweeper', 'crane', 'excav']), LIGHT_DIESEL = new Set(['truck', 'tow', 'ambulance', 'schoolvan']);
 export function passBy(a) {
   const big = !!a.isBus || HEAVY.has(a.kind);
   if (electric(a)) return { kind: 'ev', air: big };

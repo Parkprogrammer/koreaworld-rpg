@@ -104,6 +104,8 @@ export function bareSkin(t, from, pieces) {
   const n = Math.max(...pieces.map(p => p.a.hides.length), 0), hide = new Uint8Array(n), out = new Uint8Array(n), seen = new Uint8Array(n);
   for (const p of pieces) { const h = p.a.hides; for (let i = 0; i < h.length; i++) { hide[i] |= h[i] & 1; out[i] |= h[i] >> 1 & 1; seen[i] |= h[i] & 8; } }
   for (let i = 0; i < n; i++) if (seen[i]) hide[i] = out[i] = 0;          // beside a neckline or cuff of any layer skin stays
+  // but not inside trousers: a sweater's hem ends over them, and the skin kept there came through their seat.
+  for (const p of pieces) if (p.layer === 1 && !p.skirt) { const h = p.a.hides; for (let i = 0; i < h.length; i++) if (h[i] & 1 && !(h[i] & 8)) hide[i] = 1; }
   const keep = []; for (let i = 0; i < t.length; i += 3) { const a = from[t[i]], b = from[t[i + 1]], c = from[t[i + 2]]; if (!(hide[a] && hide[b] && hide[c]) && !(out[a] || out[b] || out[c])) keep.push(t[i], t[i + 1], t[i + 2]); }
   return keep;
 }
@@ -116,6 +118,52 @@ export function bareCloth(t, piece, above) {
   for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (under[tie[i * 4 + k]]) w += tieWeight[i * 4 + k]; gone[i] = w > 235; }
   const keep = []; for (let i = 0; i < t.length; i += 3) if (!(gone[t[i]] && gone[t[i + 1]] && gone[t[i + 2]])) keep.push(t[i], t[i + 1], t[i + 2]);
   return keep;
+}
+// Sleeves end round the forearm. Cloth that also follows the hand is torn open at the cuff as soon as the hand bends or turns,
+// so what a sleeve gave to the hand and its fingers goes to the forearm, and a cuff that lay on the ball of the hand is drawn
+// in to the width it has at the wrist. at: points of the piece, list: fitBones(). Changes the lists it gets.
+export function cuffs(at, joints, weights, list) {
+  const up = list.map(b => list.findIndex(o => o.name === b.parent)), wrist = list.map((b, i) => { while (i >= 0 && !/^Wrist/.test(list[i].name)) i = up[i]; return i; });
+  const sides = new Map(), side = w => { if (!sides.has(w)) { const p = list[w].bindP, a = list[up[w]].bindP; sides.set(w, { p, along: unit(sub(p, a)), near: [], past: [] }); } return sides.get(w); };
+  for (let i = 0; i < joints.length; i += 4) {
+    let hand = 0, w = -1, slot = -1;
+    for (let k = i; k < i + 4; k++) if (weights[k] && wrist[joints[k]] >= 0) { hand += weights[k]; w = wrist[joints[k]]; weights[k] = 0; slot = k; }
+    if (!hand) continue;
+    for (let k = i; k < i + 4; k++) if (weights[k] && joints[k] === up[w]) slot = k;
+    joints[slot] = up[w]; weights[slot] += hand; side(w);
+  }
+  for (let w = 0; w < list.length; w++) if (/^Wrist/.test(list[w].name)) side(w);
+  for (const [w, s] of sides) {
+    for (let i = 0; i < at.length; i += 3) {
+      let lead = i / 3 * 4; for (let k = lead + 1; k < i / 3 * 4 + 4; k++) if (weights[k] > weights[lead]) lead = k;
+      if (joints[lead] !== up[w]) continue;
+      const d = [at[i] - s.p[0], at[i + 1] - s.p[1], at[i + 2] - s.p[2]], t = dot(d, s.along), r = [d[0] - s.along[0] * t, d[1] - s.along[1] * t, d[2] - s.along[2] * t], l = Math.hypot(...r);
+      if (t > -.035 && t < -.008) s.near.push(l); if (t > -.008) s.past.push([i, t, r, l]);
+    }
+    if (s.near.length < 8 || !s.past.length) continue; const most = s.near.sort((a, b) => a - b)[Math.floor(s.near.length * .8)];
+    for (const [i, t, r, l] of s.past) { const k = Math.min(1, most / (l || 1)), e = t > 0 ? t * .5 : t; for (let c = 0; c < 3; c++) at[i + c] = s.p[c] + s.along[c] * e + r[c] * k; }
+  }
+}
+// Trousers that reach the shoes lie on the instep. When the foot tilts up at each step the front of the hem has to rise with it, or the
+// shoe comes through in a torn line. Points in front of the ankle follow the foot more the lower and the further forward they are.
+export function hems(at, joints, weights, list) {
+  const ease = x => (x = Math.min(1, Math.max(0, x))) * x * (3 - 2 * x);
+  for (const [foot, { name, bindP: a }] of list.entries()) {
+    if (!/^Foot/.test(name)) continue;
+    const near = []; let low = 9;
+    for (let i = 0; i < at.length; i += 3) if (at[i] * a[0] > 0 && at[i + 1] < a[1] + .06) { near.push(i); low = Math.min(low, at[i + 1]); }
+    if (low > a[1] - .02) continue; // ends above the shoe
+    for (const i of near) {
+      const w = i / 3 * 4, share = Math.round(255 * .95 * ease((at[i + 2] - a[2] + .01) / .05) * ease((a[1] + .06 - at[i + 1]) / .06));
+      let slot = w, least = w; for (let k = w; k < w + 4; k++) { if (weights[k] && joints[k] === foot) { slot = k; least = -1; break; } if (weights[k] < weights[least]) least = k; }
+      const had = least < 0 ? weights[slot] : 0; if (least >= 0) slot = least;
+      if (share <= had) continue;
+      let rest = 0; for (let k = w; k < w + 4; k++) if (k !== slot) rest += weights[k];
+      if (!rest) continue;
+      let left = 255 - share, lead = -1; for (let k = w; k < w + 4; k++) if (k !== slot) { weights[k] = Math.floor(weights[k] * (255 - share) / rest); left -= weights[k]; if (lead < 0 || weights[k] > weights[lead]) lead = k; }
+      weights[lead] += left; joints[slot] = foot; weights[slot] = share;
+    }
+  }
 }
 // Light that still reaches every body point after hair and clothes are on.
 export function shadeOf(body, pieces) {

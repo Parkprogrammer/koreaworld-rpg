@@ -1,5 +1,5 @@
 // Waiting for a walk signal and crossing on green are separate movement states.
-export const canStop = a => !(a.ab || a.kdT || a.xg || a._crossWalk);
+export const canStop = a => !(a.ab || a.kdT || a.xg || a._crossWalk || a.re?.hot);
 
 // Both census and local cast members can be drawn by the crowd renderer.
 // Only an unoccupied adult on a break may pause for a conversation.
@@ -117,7 +117,7 @@ export function introductionTie(a,b) {
 export function canApologize(contact, a, p, now) {
   return !!(a && p && contact && a.npc?.uuid === contact.id && a.bkT === contact.hit &&
     now >= contact.hit && now - contact.hit < 7 && a.npc.age >= 19 &&
-    !a.hl && !a.sit && canStop(a) && sameLevel(a,p) &&
+    !a.hl && !a.sit && (canStop(a) || a.shv?.fall && a.kdT > 1.5 && !a.xg && !a._crossWalk) && sameLevel(a,p) &&
     Math.hypot(a.x - p.x, a.z - p.z) <= 4.5);
 }
 

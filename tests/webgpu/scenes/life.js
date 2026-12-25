@@ -52,7 +52,7 @@ async function car(T) {
   vehicleData(T, g, C);
   g.setAttribute('aSig', instanced(T, [5.3, 2.6], 1));
   const mesh = new T.InstancedMesh(g, converted(T, m), 2);
-  [[-1.4, 0xd04020], [1.4, 0x3060c0]].forEach(([x, c], i) => { mesh.setMatrixAt(i, new T.Matrix4().makeRotationY(i * .5).setPosition(x, 0, 0)); mesh.setColorAt(i, new T.Color(c)); });
+  [[-1.4, 0xd04020], [1.4, 0x3060c0]].forEach(([x, c], i) => { mesh.setMatrixAt(i, new T.Matrix4().makeRotationY(i * .5).scale(new T.Vector3(1 + i * .0004, 1 - i * .0004, 1)).setPosition(x, 0, 0)); mesh.setColorAt(i, new T.Color(c)); });
   const scene = new T.Scene(); light(T, scene); scene.add(mesh);
   const set = (night, snow, wet = 0) => () => { u.uNight.value = night; u.uVSnow.value = snow; u.uWet.value = wet; };
   const back = look(T, [4, 3, -7], [0, .7, 0]), front = look(T, [-3, 2, 7], [0, .7, 0]);
@@ -137,6 +137,15 @@ function snowShrub(T) {
   return { scene, views: [['bare', eye, set(0, 0)], ['thin', eye, set(.3, .2)], ['deep', eye, set(1, 0)]] };
 }
 
+// The trodden lines across a snowy square (snow-cover.js TROD).
+function snowSquare(T) {
+  const eye = look(T, [0, 9, 26], [0, 0, 0]), u = { uSnCov: n(0), uSnWet: n(0), uSnFoot: n(0), uSnEye: n(new T.Vector3(0, 9, 26)) };
+  const m = converted(T, coverMaterial(new T.MeshStandardMaterial({ color: 0x8c857b, roughness: .8 }), u, '', false, true));
+  const scene = new T.Scene(); light(T, scene); scene.add(new T.Mesh(new T.PlaneGeometry(70, 70).rotateX(-Math.PI / 2), m));
+  const set = (cover, wet) => () => { u.uSnCov.value = cover; u.uSnWet.value = wet; };
+  return { scene, views: [['thin', eye, set(.4, .2)], ['deep', eye, set(1, 0)]] };
+}
+
 // Worn street furniture: painted steel, zinc, concrete and plastic side by side, and the plain material of the small boxes.
 async function props(T) {
   const wear = n(await new T.TextureLoader().loadAsync('/public/textures/prop_wear.webp')), on = n(1);
@@ -186,4 +195,4 @@ async function clutter(T) {
   page.sync(); page.show(true);
   return { scene, views: [['near', look(T, [1.5, 2.2, 5], [0, .6, -1])], ['all', look(T, [6, 5, 12], [0, .5, 1])]] };
 }
-export default { car, bus, rider, tree, snowTree, snowShrub, props, clutter };
+export default { car, bus, rider, tree, snowTree, snowShrub, snowSquare, props, clutter };

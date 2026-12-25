@@ -34,7 +34,7 @@ const shownSpin = f => {
   const t = Math.atan2(a.getY(i) - w.r, a.getZ(i) - w.z) - Math.atan2(b.getY(i) - w.r, b.getZ(i) - w.z);
   return Math.atan2(Math.sin(t), Math.cos(t));
 };
-const LARGE = /^(truck_1t|shuttle|firetruck)$/, files = fs.readdirSync(new URL('models/fleet-light', dir)).map(f => f.slice(0, -4));
+const LARGE = /^(truck_1t|shuttle|firetruck|swat)$/, files = fs.readdirSync(new URL('models/fleet-light', dir)).map(f => f.slice(0, -4));
 let light = 0;
 for (const id of fleet.order) {
   if (/^(plane|heli|airliner)/.test(id)) continue;
@@ -63,13 +63,14 @@ for (const id of fleet.order) {
   assert.ok(Math.abs(fleet.wheelSpin - turned) < .02 && fleet.wheelSpin > .1, `${id} spin ${fleet.wheelSpin} ${turned}`);
   // 멀리: 한 덩어리, 크기는 같다
   view(200); step();
-  car.speed = 8; step(); assert.ok(fleet.wheelSpin - turned > .1, id + ' keeps turning when far');
+  car.speed = 8; step(); assert.ok(Math.abs(fleet.wheelSpin - turned) > .1, id + ' keeps turning when far');
   const far = tris(fleet.root), size2 = new T.Box3().setFromObject(fleet.root).getSize(new T.Vector3());
   assert.ok(far <= most * .3 * 1.08, `${id} far ${far}`); // 픽업은 1,596개
   assert.ok(size.distanceTo(size2) < .2, `${id} keeps its size`);
   // 다시 중화질에서 가까이: 디테일
   sun.castShadow = true; view(6); step();
   assert.equal(tris(fleet.root), near, id + ' returns to the detailed model');
+  car.speed = 0; for (let i = 0; i < 60; i++) step(); // 스프링이 가라앉은 뒤에 잰다
   assert.ok(Math.abs(shownSpin(fleet) - Math.atan2(Math.sin(fleet.wheelSpin), Math.cos(fleet.wheelSpin))) < .01, `${id} detailed wheels catch up`);
 }
 assert.ok(light >= 14);

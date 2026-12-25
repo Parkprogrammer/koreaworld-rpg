@@ -1,7 +1,8 @@
-import { createNightlife, NIGHT_TAXI, NIGHT_RANK, weekday } from './nightlife.js';
+import { createNightlife, NIGHT_TAXI, NIGHT_RANK, perDay, weekday } from './nightlife.js';
 import { lunarPhase, suneungNow, summerPeak, holidayOf } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
 import { connectRamps, trafficDeck } from './ramp-traffic.js';
+import { formOf, gateZ, oneDoor } from './bus-doors.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
 // [BLDG-B] 2026-12-11: noderizeWays (regional ways joined at crossings and T junctions), planRegionalBuses (estimated routes through stops).
@@ -195,26 +196,33 @@ export const estRouted = (graph, stops) => stops.filter(s => { const e = graph.e
 // polylines. A point on a bent road is at most half the path length from
 // the midpoint of its endpoints. Keep the original cell and edge order
 // for equally close stops on overlapping carriageways.
-function snapStop(st, edges, edgeBuckets, e0) {
+// e1: only edges below this id. st.tx, st.tz: the way the road runs at the stop, when known (a stop between two carriageways, or on a
+// two-way street, belongs to the edge going that way). extra(e): metres added to the distance of a road less likely to carry buses,
+// Infinity for one no bus can use. st.free: take the stop on either side of the line (a median stop, or a wide road), but only on a road
+// running within 60 degrees of tx, tz. wide: metres to search, for a terminal set back from the road.
+export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null, wide = 20) {
   const x = st.x, z = st.z, gx = Mfloor(x/250), gz = Mfloor(z/250);
-  let be, bd = 400, bs;
+  let be, bd = extra ? Infinity : 400, bs;
   for (let u = gx-1; u <= gx+1; u++) for (let v = gz-1; v <= gz+1; v++) {
     const ids = edgeBuckets.get(cellKey(u,v));
     if (!ids) continue;
     for (let i=0; i<ids.length; i++) {
       const id = ids[i];
-      if (id < e0) continue;
+      if (id < e0 || id >= e1) continue;
       const e = edges[id];
-      const reach = e.L*.5+20;
+      const reach = e.L*.5+wide;
       if (Mabs(x-e.mx)>reach || Mabs(z-e.mz)>reach || e.L<25 || e.dead) continue;
-      const radius = Mmin(20,e.w*.5+9);
+      const radius = wide>20 ? wide : Mmin(20,e.w*.5+9);
       const P = e.pts;
       for (let j=0; j+3<P.length; j+=2) {
         const dx = P[j+2]-P[j], dz = P[j+3]-P[j+1];
-        if ((z-P[j+1])*dx <= (x-P[j])*dz) continue;
+        if (e1 < Infinity && dx*st.tx + dz*st.tz < 0) continue;
+        if (st.free ? !st.any && dx*st.tx + dz*st.tz < .5*Mhypot(dx,dz) : (z-P[j+1])*dx <= (x-P[j])*dz) continue;
         const p = segProj(x,z,P[j],P[j+1],P[j+2],P[j+3]);
-        if (p[3]<bd && p[3]<radius*radius) {
-          bd = p[3]; be = e; bs = e.cumLen[j>>1]+p[0]*Msqrt(p[4]);
+        if (!(p[3]<radius*radius)) continue;
+        const far = extra ? (Msqrt(p[3]) + extra(e))**2 : p[3];
+        if (far<bd) {
+          bd = far; be = e; bs = e.cumLen[j>>1]+p[0]*Msqrt(p[4]);
         }
       }
     }
@@ -224,8 +232,8 @@ function snapStop(st, edges, edgeBuckets, e0) {
 
 // Directed Dijkstra, capped at 4 km. Share the search code across streamed
 // graph rebuilds, but keep distances and visit stamps local to each plan.
-function busPath(a, b, heap, rejoin = false) {
-  const { seen, dist, prev, costs, ids, base, edges, nodes, e0 } = heap;
+export function busPath(a, b, heap, rejoin = false) {
+  const cap = heap.cap || 4000, { seen, dist, prev, costs, ids, base, edges, nodes, e0 } = heap;
   if (a === b) return [];
   const stamp = ++heap.stamp;
   seen[a.v - base] = stamp; dist[a.v - base] = 0;
@@ -255,7 +263,7 @@ function busPath(a, b, heap, rejoin = false) {
       const e = edges[id]; if (!e || e.dead || id < e0) continue;
       if (rejoin && (e.cf || u === a.v && e.v === a.u)) continue;
       const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
-      if (nd > 4000 || seen[v] === stamp && nd >= dist[v]) continue;
+      if (nd > cap || seen[v] === stamp && nd >= dist[v]) continue;
       seen[v] = stamp; dist[v] = nd; prev[v] = id;
       let j = count++;
       while (j) {
@@ -272,12 +280,12 @@ function busPath(a, b, heap, rejoin = false) {
 // Vehicles without an exact match use the usual 5 m, same-heading
 // projection onto rebuilt regional roads. Search neighbouring cells
 // only. Match first, then update progress once, without a tuple per
-// segment on each vehicle's search.
-export function remapRoad(graph, start, a) {
+// segment on each vehicle's search. any: a bus on its real route finds its way back from any road (bus-service.js back)
+export function remapRoad(graph, start, a, any) {
   // A wide outer lane can fall outside the search radius or project onto
   // a parallel road. Reuse the exact directed path and its arc length first.
   const same = a.edge?.dead && sameRoad(a.edge, graph, start);
-  if (same && (!a.isBus || same.b)) {
+  if (same && (!a.isBus || same.b || any)) {
     // Stacked roads can share a plan view. Check the height profile too.
     const ys = a.edge.ys, next = same.ys;
     if (ys === next || ys && next && ys.length === next.length && ys.every((y,i) => y === next[i])) return same;
@@ -302,7 +310,7 @@ export function remapRoad(graph, start, a) {
       dist = d2; best = edge; at = edge.cumLen[j >> 1] + t * Msqrt(l2);
     }
   });
-  if (!best || a.isBus && !best.b) return;
+  if (!best || a.isBus && !best.b && !any) return;
   m[0] = at;
   return best;
 }
@@ -539,7 +547,7 @@ let doorIM = null;
 // doorway from the floor line (0.45 m; the side skirt ends 0.30 to 0.34 m up) to 2.3 m, 1.2 cm thick, its centre 0.8 cm outside the flank of
 // the shuttle model both share (|x| 1.25 m bus, 1.24 m coach; gpu-a 1211-f: a 6 cm thick board 3 cm out, down to 0.35 m, read as a plank)
 const DOOR_H = 1.85, DOOR_Y = 0.45, DOOR_W = 1.1, DOOR_OPEN = 0.7, DOOR_T = 0.012, FLANK_BUS = 1.25, FLANK_COACH = 1.24;
-export function busDoors(T, scene, agents, now = Infinity) {
+export function busDoors(T, scene, agents, now = Infinity, inside = null) { // inside: the bus the player is in, drawn by ./bus-cabin.js
   if (!agents) { if (doorIM) doorIM.count = 0; return; }
   if (!doorIM) {
     doorIM = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ color: 0x16191d }), 64);
@@ -549,17 +557,18 @@ export function busDoors(T, scene, agents, now = Infinity) {
   let n = 0;
   for (const a of agents) {
     const m = a.motion;
-    if (!(a.isBus || a.hw) || !a.active || !(m[2] > 0) || !a._dw || n + 2 > 64) continue;
+    if (!(a.isBus || a.hw) || a === inside || !a.active || !(m[2] > 0) || !a._dw || a._leaf || n + 2 > 64) continue; // _leaf: 가까운 버스는 bus-doors.js가 문짝을 접는다
     // A passenger can flag a bus as the doors are closing. The driver
     // keeps them open without restarting the scheduled boarding clock.
     const left = a.waitUntil > now ? Mmax(m[2], a.waitUntil - now) : m[2];
     const f = Mmin(1, (a._dw - m[2]) / DOOR_OPEN, left / DOOR_OPEN);
     if (f <= 0.02) continue;
     // forward (m[7], m[8]) = (sin yaw, cos yaw), right of travel (-cos, sin); box: x across the bus, y up, z along it
-    const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.hw ? FLANK_COACH : FLANK_BUS) + 0.008, w = DOOR_W * f;
+    const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.kind === 'coach' ? FLANK_COACH : FLANK_BUS) + 0.008, F = formOf(a), H = F ? F.top - DOOR_Y : DOOR_H;
     // a coach has one door, ahead of the front axle
-    for (const o of a.hw ? [a.len * 0.4] : [a.len * 0.36, -a.len * 0.04]) {
-      A.splice(0, 16, fz * DOOR_T, 0, -fx * DOOR_T, 0, 0, DOOR_H, 0, 0, fx * w, 0, fz * w, 0, m[4] + fx * o + rx * hw, m[5] + DOOR_Y + DOOR_H / 2, m[6] + fz * o + rz * hw, 1);
+    for (const g of oneDoor(a) ? [0] : [0, 1]) {
+      const o = gateZ(a, g), w = (F ? F.gates[g][1] - F.gates[g][0] : DOOR_W) * f;
+      A.splice(0, 16, fz * DOOR_T, 0, -fx * DOOR_T, 0, 0, H, 0, 0, fx * w, 0, fz * w, 0, m[4] + fx * o + rx * hw, m[5] + DOOR_Y + H / 2, m[6] + fz * o + rz * hw, 1);
       doorIM.setMatrixAt(n++, M.fromArray(A));
     }
   }
@@ -791,7 +800,8 @@ export const SEOUL_BUS_NIGHT = [[0, 0.35], [1, 0.02], [4, 0.02], [5, 0.7], [6, 1
 // 연말 막차 연장(서울시 연말 심야 교통대책, 2025-12-15~31 월~토, 공휴일 빼고): 홍대입구, 강남역 등 11곳을 지나는 87개 노선 1,931대가
 //   새벽 1시까지 -> 0~1시에 버스 YE_SHARE(1,931 / 7,400 = 0.26)는 다님. 해마다 비슷한 날짜로 봄(추정). 요일을 고정한 점검은 __game.yearEnd만
 export const YE_BUS = ['1215', '1231'], YE_SHARE = 0.26;
-export const busYearEnd = (t = Date.now(), g = globalThis.__game) => { if (g?.weekday != null) return !!g.yearEnd; const d = t - 2 * 36e5, md = new Date(d + 9 * 36e5).toISOString().slice(5, 10).replace('-', ''); return md >= YE_BUS[0] && md <= YE_BUS[1] && new Date(d + 9 * 36e5).getUTCDay() !== 0 && !holidayOf(d); }; /* 0~2시는 전날 밤 운행 */
+const yearEnd = perDay(t => { const d = t - 2 * 36e5, md = new Date(d + 9 * 36e5).toISOString().slice(5, 10).replace('-', ''); return md >= YE_BUS[0] && md <= YE_BUS[1] && new Date(d + 9 * 36e5).getUTCDay() !== 0 && !holidayOf(d); }, 2 * 36e5); /* 0~2시는 전날 밤 운행 */
+export const busYearEnd = (t = Date.now(), g = globalThis.__game) => (g?.weekday != null ? !!g.yearEnd : yearEnd(t));
 export const seoulBusShare = (h, ye = busYearEnd()) => {
   if (!Number.isFinite(h)) return 1;
   const x = ((h % 24) + 24) % 24, P = SEOUL_BUS_NIGHT;
@@ -875,11 +885,13 @@ export const snowRoads = (wd = weekday(), mode = globalThis.__game?.weather?.mod
 // 여름 휴가 절정(kr-holidays summerPeak 7/25~8/10) 시내 교통량: 서울시 2018 주간 교통량(만 대) 6월 평균 307에서 8월 1주 286, 2주 292로
 //   줄어든 비의 평균 약 0.94(내손안에서울 2019-07-25). 지방 도시도 같은 비(단순화). __game.weekday로 요일을 정한 점검에서는 __game.summer가 있을 때만
 export const SUMMER_ROADS = 0.94;
-export const summerRoads = (now = Date.now(), g = globalThis.__game) => (g?.weekday != null ? !!g.summer : summerPeak(now)) ? SUMMER_ROADS : 1;
+const summerDay = perDay(summerPeak);
+export const summerRoads = (now = Date.now(), g = globalThis.__game) => (g?.weekday != null ? !!g.summer : summerDay(now)) ? SUMMER_ROADS : 1;
 // 미세먼지 비상저감조치 날 교통량: 서울시 2019-03-02~08 발령 주와 평상 주 비교(104 지점, 내손안에서울 2019-04-03) 평일 -0.8%, 주말 -4.4%.
 //   발령 날은 weather liveData.planDay(한국 날짜, 실황 예보나 평년 모형). 지방 도시도 같은 비(단순화). __game.weekday로 고정한 점검은 __game.dustPlan만
 export const PLAN_ROADS = { wd: 0.992, we: 0.956 };
-export const planDay = (now = Date.now(), g = globalThis.__game) => g?.weekday != null ? !!g.dustPlan : g?.weather?.liveData?.planDay === new Date(now + 9 * 36e5).toISOString().slice(0, 10);
+const isoDay = perDay(t => new Date(t + 9 * 36e5).toISOString().slice(0, 10));
+export const planDay = (now = Date.now(), g = globalThis.__game) => g?.weekday != null ? !!g.dustPlan : g?.weather?.liveData?.planDay === isoDay(now);
 export const planRoads = (wd = weekday(), now = Date.now(), g = globalThis.__game) => planDay(now, g) ? (wd === 0 || wd === 6 ? PLAN_ROADS.we : PLAN_ROADS.wd) : 1;
 export const LUNAR_ROADS = { seoul: [1, 0.75, 0.55], kr: [1, 0.95, 0.8] };
 let lpT = -1e9, lpV = 0;
@@ -1328,7 +1340,7 @@ export function regionalWays(ways) {
 
 // A city's queues are built with its street graph. Reuse the manager's driver,
 // lane and signal rules and keep a private scratch object for phase readings.
-export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, unseen }) {
+export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, throughEnd, unseen }) {
   const { nodes, edges, lights, edgeBuckets } = graph, _sigOut = {};
   function attach(W, origin, CF, KB, krJC, krJA, krJR, krJB) {
     const [WR, WO] = regionalWays(W), g = buildRoadGraph(WR, null, null, WO, undefined, { arms: 1 }), E1 = edges.length, N1 = nodes.length, by = g.lights.map(() => []), map = [];
@@ -1415,7 +1427,7 @@ export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, a
     for (const e of krJB) if (!e.dead && e.refused!==simTime && ok(e) && e.jup?.el < 0 && (e.queued===simTime || signalPhaseState(lights[e.el], simTime, e.ea, _sigOut).veh >= .45)) {
       const room = e.jup.L-(lights[nodes[e.jup.u][4]]?.[7]||0);
       // Count at most a green phase of movement, excluding both junction pads.
-      const d=e.outlet, n=laneCount(e), green=lights[e.el][6]&1 ? 14.5 : 17;
+      const d=e.outlet, n=laneCount(e), green=throughEnd(lights[e.el], e.ea);
       const roomOut=d?.el>=0 ? d.L-stopRem(d)-lights[e.el][7] : d?.L||e.L;
       const outlet=Mmax(1,Mmin(JAM_V*green,roomOut)) * (d ? Mmin(n,laneCount(d))/n : 1);
       const q = ((e.flowT===simTime ? e.flow : 0)-n) * outlet/(n*Mmax(1,room));
@@ -1922,7 +1934,7 @@ export function devTraffic(toast) {
     else if (fast > 15000 && k < 1) { k = Math.round(k * 10 + 1) / 10; fast = 0; }
     if (k !== told && now - tT > 60000) {
       tT = now; told = k;
-      toast(k < 1 ? '기기 성능에 맞춰 도로의 차를 {0}% 줄였어요.'.replace('{0}', Math.round((1 - k) * 100)) : '기기에 여유가 생겨 도로의 차를 다시 모두 보여 줘요.');
+      toast(k < 1 ? '기기 성능에 맞춰 도로의 차를 {0}% 줄였어요.'.replace('{0}', Math.round((1 - k) * 100)) : '기기에 여유가 생겨 도로의 차를 다시 모두 보여 줘요.', 'tip');
     }
     return k;
   };

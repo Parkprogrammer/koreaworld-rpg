@@ -84,6 +84,34 @@ console.log('[PASS] 1. placeSteps: shrubs, rocks and tufts by cover, rocks grow 
   }
 }
 
+// Very coarse forest cover can include the summit. Neither a base plant
+// nor one of its five detail offsets may grow out of the plaza paving.
+{
+  const {x,z,east,north} = HCM.NAMSAN_PAVING;
+  const tx=Math.floor(x/C0), tz=Math.floor(z/C0);
+  const rings=[east.flat(),north.flat()];
+  const paved=(u,v)=>rings.some(p=>sp.pip(u-x,v-z,p));
+  for(const [u,v] of [...east,...north]) {
+    assert.equal(Math.floor((x+u)/C0),tx);
+    assert.equal(Math.floor((z+v)/C0),tz);
+  }
+  assert(paved(x+43,z-3) && paved(x-18,z-48));
+  const test=HC.placeSteps({tx,tz,seoul:true,H:u=>270+(u-x)*.32,cover:()=>1});
+  let outside=0,offsets=0;
+  for(const p of test) {
+    if (Math.abs(p.x-x)>70 || Math.abs(p.z-z)>105) continue;
+    assert(!paved(p.x,p.z),'plant on stone');
+    outside++;
+    for(let j=0;j<5;j++) if (p.grass & (1<<j)) {
+      const a=p.yaw+j*2.4,d=.57+sp.hash(p.x+j,p.z)*1.76;
+      assert(!paved(p.x+Math.cos(a)*d,p.z+Math.sin(a)*d),'shoot on stone');
+      offsets++;
+    }
+  }
+  assert(outside>700 && offsets>3000,'keep surrounding woods');
+  console.log('Summit woods',outside,'clumps,',offsets,'offsets');
+}
+
 // 2. Yudalsan with offline data
 {
   const man = JSON.parse(rd('public/chunks/manifest.json')), O = man.origin, xz = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
@@ -130,16 +158,65 @@ console.log('[PASS] 1. placeSteps: shrubs, rocks and tufts by cover, rocks grow 
   }
   // onRebuild path through the module: place a synthetic chunk and fill the meshes as the layer would
   const items = run(0.8, 1);
-  const before = added.length; api.dispose?.(); assert.equal(before, 6); assert.equal(added.length, 0, 'all meshes removed on dispose');
+  const before = added.length; api.dispose?.(); assert.equal(before, 7); assert.equal(added.length, 0, 'all meshes removed on dispose');
   assert.ok(items.length > 0);
 }
 console.log('[PASS] 3. create: five instanced meshes (shrubs, rocks, double-sided tufts, saplings, fallen boughs), coloured, no shadows, removed on dispose');
 
+// 3b. Only what is in view is drawn: every instance that any later camera sees is in the buffer, in list order with its own colour,
+//     another camera gets the whole list, and a resting camera uploads nothing.
+{
+  const { onlyInView } = await import('../public/props/hill-view.js');
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 16 / 9, .1, 9000), other = cam.clone();
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 3000); mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+  let first = 0; scene.onBeforeRender = () => first++;
+  const view = onlyInView(scene, [mesh], {}, () => ({ camera: cam })), items = [], M = new THREE.Matrix4(), c = new THREE.Color();
+  view.begin();
+  for (let i = 0; i < 3000; i++) { const a = sp.hash(i, 1) * 7, d = 250 * sp.hash(2, i) ** .5; items.push([Math.cos(a) * d, sp.hash(i, i + 3) * 20 - 10, Math.sin(a) * d]); view.push(0, M.makeTranslation(...items[i]), c.setRGB(i, 0, 0)); }
+  view.end();
+  const draw = who => { who.updateMatrixWorld(); who.matrixWorldInverse.copy(who.matrixWorld).invert(); scene.onBeforeRender({}, null, who); };
+  const F = new THREE.Frustum(), P = new THREE.Matrix4(), S = new THREE.Sphere(), rows = () => Array.from({ length: mesh.count }, (_, k) => mesh.instanceColor.array[k * 3]);
+  let least = 1e9, fills = 0, version = -1;
+  for (let k = 0; k < 400; k++) {
+    cam.rotation.set(.3 * Math.sin(k * .07), k * .026, .05 * Math.sin(k), 'YXZ'); cam.position.set(k * .11, 1.7, 5 * Math.sin(k * .02));
+    draw(cam);
+    if (mesh.instanceMatrix.version !== version) { version = mesh.instanceMatrix.version; fills++; }
+    const got = rows(), has = new Set(got);
+    assert.ok(got.every((v, i) => !i || v > got[i - 1]), 'in list order');
+    for (let i = 0; i < got.length; i += 37) assert.ok(Math.abs(mesh.instanceMatrix.array[i * 16 + 12] - items[got[i]][0]) < 1e-3, 'colour and place belong together');
+    F.setFromProjectionMatrix(P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    items.forEach((at, i) => { if (!has.has(i)) assert.ok(!F.intersectsSphere(S.set(new THREE.Vector3(...at), .866)), `instance ${i} in view but not drawn, frame ${k}`); });
+    least = Math.min(least, mesh.count);
+  }
+  assert.ok(least < 1200 && fills < 200, `least ${least} fills ${fills}`);
+  draw(cam); assert.equal(mesh.instanceMatrix.version, version, 'nothing to upload while the camera rests');
+  draw(other); assert.equal(mesh.count, 3000); assert.equal(rows().join(), items.map((_, i) => i).join());
+  draw(cam); assert.ok(mesh.count < 1200); assert.equal(first, 403, 'the hook of the scene still runs');
+  // WebGPU draws no more. It shifts the picture by another part of a pixel each time: that is no new view, and nothing is sent for it.
+  const still = mesh.count, held = mesh.instanceMatrix.version, plain = cam.projectionMatrix.elements[8];
+  for (let i = 0; i < 16; i++) {
+    cam.setViewOffset(640, 360, (i * .37) % 1 - .5, (i * .61) % 1 - .5, 640, 360); assert.notEqual(cam.projectionMatrix.elements[8], plain);
+    scene.onBeforeRender({ drawsLists: true }, null, cam); assert.deepEqual([mesh.count, mesh.instanceMatrix.version], [still, held]);
+  }
+  cam.clearViewOffset(); draw(cam); assert.equal(mesh.instanceMatrix.version, held);
+  view.dispose(); scene.onBeforeRender(); assert.equal(first, 421);
+  // A mesh that ends at 40 m leaves out what lies beyond it, and nothing nearer.
+  mesh.name = 'near'; scene.onBeforeRender = () => {};
+  const near = onlyInView(scene, [mesh], { near: 40 }, () => ({ camera: cam })), seen = new Set(rows());
+  near.begin(); items.forEach((at, i) => near.push(0, M.makeTranslation(...at), c.setRGB(i, 0, 0))); near.end(); draw(cam);
+  const kept = new Set(rows()), far = i => Math.hypot(...items[i].map((v, k) => v - cam.position.getComponent(k)));
+  F.setFromProjectionMatrix(P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  assert.ok(kept.size && kept.size < seen.size / 4 && [...kept].every(i => far(i) < 44));
+  items.forEach((at, i) => { if (far(i) < 40 && F.containsPoint(new THREE.Vector3(...at))) assert.ok(kept.has(i)); });
+  near.dispose();
+  console.log(`[PASS] 3b. in view: ${least} to 3000 instances drawn, ${fills} fills in 400 turning frames, none lost`);
+}
+
 // 4. wiring
 const bundle = rd('src/street-props-bundle.js'), worker = rd('src/chunk-worker.js');
-assert.ok(bundle.includes("['alleyPots', o => both(createAlleyPots(o), ext(o, 'hill-cover.js'))]"), 'alleyPots.life');
+assert.ok(bundle.includes("['alleyPots', o => both(ext(o, 'alley-pots.js'), ext(o, 'hill-cover.js'))]"), 'alleyPots.life');
 assert.ok(worker.includes('const x = gx + (rnd(j, u) - .5) * 14, z = gz + (rnd(u + 7, j) - .5) * 14,'), 'worker tree jitter ±7 m');
-for (const s of [rd('public/props/hill-cover.js'), bundle, worker, rd('tests/regional-hill-cover.mjs')]) assert.ok(!/[\u00b7\u2013\u2014]/.test(s));
+for (const s of [rd('public/props/hill-cover.js'), rd('public/props/hill-view.js'), bundle, worker, rd('tests/regional-hill-cover.mjs')]) assert.ok(!/[\u00b7\u2013\u2014]/.test(s));
 console.log('[PASS] 4. wiring: alleyPots.life loads hill-cover.js, worker tree jitter ±7 m');
 console.log('=== REGIONAL HILL COVER TESTS PASSED ===');
 process.exit(0);

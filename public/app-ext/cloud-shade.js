@@ -10,15 +10,18 @@
 //
 // The map travels in the street glow's light (street-glow.js), which is black by day: its map and its projection
 // are free then, and every lit material already has them bound. So there is no new uniform, sampler or light, and
-// by night nothing changes. A positive `distance` on that light marks the map as cloud shade.
+// by night nothing changes. A positive `distance` on that light, with its `decay` at -1, marks the map as cloud shade.
+// Where no shadow map is drawn the same slot carries the shade of buildings by day (block-shade.js, decay -2): there
+// this module stays out.
 //
-// What is seen is the sun's light relative to the place of the viewer, whose own shade the scene already has.
+// The scene's sun already has the shade of the viewer's own place (environment.js cloudShade, env.sunShade). The map
+// holds each place's own share of the sun, and `distance` is one over the viewer's share, so the two cancel and what
+// is left is the sun of the place. Towards the edge of the map and towards sunset the viewer's share speaks for all.
 // Estimates: the height of the cloud base, and that all cloud lies in one flat layer. The sky has no position, it
 // travels with the viewer, and so do the patches: they move over the ground with the wind, and with the viewer.
 
 export const SIZE = 48, ROWS = 6, HALF = 2400, BASE = 1500;   // texels, rows worked out a frame, metres to the edge near the ground, cloud base in metres
-export const DIM = .43;                                        // share of the sun a cloud takes (environment.js cloudShade)
-const TOP = 2;                                                 // the map holds 0 to 2 times the viewer's sun
+export const DIM = .9;                                         // share of the sun a cloud takes (environment.js cloudShade)
 
 const fract = v => v - Math.floor(v), mix = (a, b, t) => a + (b - a) * t, ease = x => x * x * (3 - 2 * x);
 const smooth = (a, b, x) => ease(Math.min(1, Math.max(0, (x - a) / (b - a))));
@@ -58,7 +61,9 @@ export const reach = altitude => altitude < 150 ? HALF : altitude < 600 ? 2 * HA
 
 const GATE = 'if (any(greaterThan(spotLight.color, vec3(0.)))) {', SUN = 'sunShade(all(equal(directionalLights[1].color, vec3(0.)))) : 1.;';
 // The glow's light is black by day and its part of the text is skipped. Then, with cloud shade in its map, only the
-// map is read: one texel a pixel. The index of the map is worked out as three does it a few lines above.
+// map is read: one texel a pixel. Red is the share of the sun at that place times how far the map is trusted there,
+// green is the rest of that trust, which goes to the viewer's own share. The index of the map is worked out as three
+// does it a few lines above.
 const READ = `
 #if ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS )
 #define CLOUD_MAP_INDEX UNROLLED_LOOP_INDEX
@@ -68,44 +73,57 @@ const READ = `
 #define CLOUD_MAP_INDEX ( UNROLLED_LOOP_INDEX - NUM_SPOT_LIGHT_SHADOWS + NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS )
 #endif
 #if ( CLOUD_MAP_INDEX < NUM_SPOT_LIGHT_MAPS )
-else if (spotLight.decay < 0. && spotLight.distance > 0.) cloudK = ${TOP}. * texture2D( spotLightMap[ CLOUD_MAP_INDEX ], vSpotLightCoord[ i ].xy ).r;
+else if (spotLight.decay < 0. && spotLight.decay > -1.5 && spotLight.distance > 0.) { vec4 cloudT = texture2D( spotLightMap[ CLOUD_MAP_INDEX ], vSpotLightCoord[ i ].xy ); cloudK = cloudT.g + cloudT.r * spotLight.distance; }
 #endif
 #undef CLOUD_MAP_INDEX
 `;
 
 // After street-glow.js patchGlow and far-shadow.js patchChunks. Leaves the text alone unless every place is found.
+// The brace that closes the block opened by the brace at `open`, or -1. Line comments are skipped.
+export function closeOf(s, open) {
+  for (let i = open, deep = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '/' && s[i + 1] === '/') { i = s.indexOf('\n', i); if (i < 0) return -1; }
+    else if (ch === '{') deep++;
+    else if (ch === '}' && !--deep) return i;
+  }
+  return -1;
+}
 export function patchCloud(chunk) {
   const s = chunk.lights_fragment_begin;
   if (s.includes('cloudK')) return true;
-  const a = s.indexOf(GATE), direct = /RE_Direct\s*\([^;]*;\s*\}/g, c = s.indexOf(SUN, a);
+  const a = s.indexOf(GATE), c = s.indexOf(SUN, a);
   if (a < 0 || c < 0 || s.indexOf(GATE, a + 1) >= 0 || s.indexOf(SUN, c + 1) >= 0) return false;
-  direct.lastIndex = a; const m = direct.exec(s), end = m ? m.index + m[0].length : -1; // the brace that closes the glow's gate
-  if (end < 0 || end > c) return false;
+  // straight after the brace that closes the glow's gate, whatever the glow keeps inside it: the read is the gate's other branch
+  const end = closeOf(s, a + GATE.length - 1) + 1, inside = s.slice(a, end), loop = s.indexOf('#pragma unroll_loop_end', end), rest = loop < 0 ? '' : s.slice(end, loop);
+  // and still inside the loop of the spot lights, where three writes the index of the light: one brace left to close before its end
+  if (!end || end > c || !/RE_Direct\s*\(/.test(inside) || inside.includes('unroll_loop_end') || rest.split('}').length - rest.split('{').length !== 1) return false;
   chunk.lights_fragment_begin = 'float cloudK = 1.;\n' + s.slice(0, end) + READ + s.slice(end, c + SUN.length) + '\ndirectLight.color *= cloudK;' + s.slice(c + SUN.length);
   return true;
 }
 
-// carrier: what street-glow.js createStreetGlow returns ({ light }). sky: the uniforms of the sky, found in the scene when not given.
-export function createCloudShade({ THREE: T, scene, carrier, sky = null }) {
-  const light = carrier.light, px = new Uint8Array(SIZE * SIZE * 4).fill(Math.round(255 / TOP)), map = new T.DataTexture(px, SIZE, SIZE);
+// carrier: what street-glow.js createStreetGlow returns ({ light, target }). sky: the uniforms of the sky, found in the scene when
+// not given. shadows: whether the sun draws shadow maps now (without them the slot belongs to block-shade.js by day).
+export function createCloudShade({ THREE: T, scene, carrier, sky = null, shadows = () => true }) {
+  const light = carrier.light, px = new Uint8Array(SIZE * SIZE * 4), map = new T.DataTexture(px, SIZE, SIZE);
+  for (let i = 0; i < px.length; i += 4) { px[i + 1] = px[i + 3] = 255; } // nothing trusted yet: the viewer's own sun everywhere
   map.name = 'cloud-shade'; map.magFilter = map.minFilter = T.LinearFilter; map.needsUpdate = true;
   const night = { map: null, matrix: new T.Matrix4() }, stats = { on: false, half: 0, shade: 0, rows: 0 };
   let mine = false, row = 0, shade = 0, half = 0, looked = -1e9, before = 0;
   const find = () => { scene.traverse(o => { const u = o.material?.uniforms; if (!sky && u?.cloudCoverage && u.cloudSpeed && u.time && u.sunPosition) sky = u; }); return sky; };
   function release() {
     if (!mine) return false;
-    mine = stats.on = false; light.map = night.map; light.shadow.matrix.copy(night.matrix); light.distance = 0;
+    mine = stats.on = false; light.map = carrier.target?.texture || night.map; light.shadow.matrix.copy(night.matrix); light.distance = 0;
     return false;
   }
   function rows(from, n, up, dir, cover, fade) {
-    const under = 1 - DIM * shade;
     for (let j = from; j < from + n; j++) {
       const v = (j + .5) / SIZE * 2 - 1, oz = -v * half;
       for (let i = 0; i < SIZE; i++) {
         const w = (i + .5) / SIZE * 2 - 1, c = coverAt(sky, w * half, oz, up, dir.x, dir.y, dir.z) * cover;
         // towards the edge of the map and towards sunset the place of the viewer speaks for all
-        const k = 1 + ((1 - DIM * c) / under - 1) * fade * (1 - smooth(.78, 1, Math.max(Math.abs(v), Math.abs(w))));
-        px[(j * SIZE + i) * 4] = Math.max(0, Math.min(255, Math.round(k * 255 / TOP)));
+        const trust = fade * (1 - smooth(.78, 1, Math.max(Math.abs(v), Math.abs(w)))), at = (j * SIZE + i) * 4;
+        px[at] = Math.round(255 * trust * (1 - DIM * c)); px[at + 1] = Math.round(255 * (1 - trust));
       }
     }
     stats.rows += n; map.needsUpdate = true;
@@ -117,14 +135,18 @@ export function createCloudShade({ THREE: T, scene, carrier, sky = null }) {
       if (!sky && now - looked > 2000) { looked = now; find(); }
       const dt = Math.min(.25, Math.max(0, (now - before) / 1000)); before = now;
       const lit = (game?.streetlights?.glow || 0) > .01, cover = sky ? 1 - (sky.uOvc?.value || 0) : 0, fade = smooth(.1, .3, dir.y); // gone before the lamps come on
-      if (!sky || lit || !light.visible || !(fade > 0) || !(cover > .05) || !sky.cloudCoverage.value) return release();
+      if (!sky || lit || !light.visible || !shadows() || light.decay < -1.5 || !(fade > 0) || !(cover > .05) || !sky.cloudCoverage.value) return release();
       const own = skyCover(sky, dir.x, dir.y, dir.z) * cover;
-      if (!mine) { mine = stats.on = true; night.map = light.map; night.matrix.copy(light.shadow.matrix); light.map = map; shade = own; half = 0; }
+      if (!mine) { mine = stats.on = true; night.map = light.map; night.matrix.copy(light.shadow.matrix); shade = own; half = 0; }
       else shade += (own - shade) * Math.min(.16, dt * 1.6); // as environment.js eases the shade of the viewer
+      // the scene's own number where it is given: it was set for the frame that is drawn next, and at a low sun it is 0
+      const seen = game?.env?.sunShade;
+      if (seen >= 0) shade = Math.min(1, seen);
+      light.map = map;
       // the reach changes only well past a step, or hovering there would work the whole map out every frame
       const up = Math.max(0, altitude || 0), far = half && reach(up - 25) !== reach(up + 25) ? half : reach(up), k = .5 / far;
       light.shadow.matrix.set(k, 0, 0, .5 - x * k, 0, 0, -k, .5 + z * k, 0, 0, 0, .5, 0, 0, 0, 1);
-      light.distance = 1; stats.shade = shade; stats.half = far;
+      light.distance = 1 / (1 - DIM * shade); stats.shade = shade; stats.half = far;
       if (far !== half) { half = far; row = 0; rows(0, SIZE, up, dir, cover, fade); } // the whole map at once: at the start and when the reach changes
       else { rows(row, ROWS, up, dir, cover, fade); row = (row + ROWS) % SIZE; }
       return true;

@@ -5,6 +5,7 @@ import { jointsOf, measurePerson } from './poser.js';
 import { mulQ, conj, turn } from './shape.js';
 import { NEARER } from './materials.js';
 import { costumeProps } from './costume-props.js';
+import { GOODS } from './goods.js';
 
 const { sin, cos, PI, min, max, abs, hypot, floor, sqrt } = Math, TAU = 2 * PI;
 const clamp = (x, a, b) => min(b, max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
@@ -74,19 +75,21 @@ const directions = a => (a.itemSize > 3 ? Float32Array.from({ length: a.count * 
 // ---- the person as points: skin, clothes and hair in the modelled pose
 const ARM = /Arm|Wrist|Index|Middle|Ring|Pinky|Thumb/;
 // What a fitting needs of a person, as plain arrays, so it can also run in a worker: names of the joints in order, J (joints
-// in the modelled pose, see jointsOf), marks, and layers { skin, cloth, hair, eyes } of { name, p, j, w, n, no, ix, pt }.
+// in the modelled pose, see jointsOf), marks, and layers { skin, cloth, hair, eyes } of { name, p, up, j, w, n, no, ix, pt }.
+// up: where the points lie on somebody upright. Clothes draped for a seat keep theirs in g.upright, because their front is laid
+// out far ahead of the body there, and a strap or belt drawn round it would stand off the person by as much.
 export function sourceOf(person) {
-  const layers = {}; person.group.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry.attributes, kind = o.name === 'skin' ? 'skin' : /^cloth-/.test(o.name) ? 'cloth' : o.name === 'hair' ? 'hair' : o.name === 'eyes' ? 'eyes' : null; if (!kind) return; (layers[kind] ||= []).push({ mesh: o, name: o.name, p: g.position.array, j: g.skinIndex.array, w: g.skinWeight.array, n: g.position.count, no: directions(g.normal), ix: o.geometry.index.array || o.geometry.index, pt: g.point ? Array.from({ length: g.point.count }, (_, i) => g.point.getX(i)) : null }); });
+  const layers = {}; person.group.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry.attributes, kind = o.name === 'skin' ? 'skin' : /^cloth-/.test(o.name) ? 'cloth' : o.name === 'hair' ? 'hair' : o.name === 'eyes' ? 'eyes' : null; if (!kind) return; (layers[kind] ||= []).push({ mesh: o, name: o.name, p: g.position.array, up: o.geometry.upright || g.position.array, j: g.skinIndex.array, w: g.skinWeight.array, n: g.position.count, no: directions(g.normal), ix: o.geometry.index.array || o.geometry.index, pt: g.point ? Array.from({ length: g.point.count }, (_, i) => g.point.getX(i)) : null }); });
   return { names: person.skeleton.bones.map(b => b.name), J: jointsOf(person), marks: person.marks ||= measurePerson(person), layers };
 }
 function study({ names, J, marks, layers }) {
-  let body = [];
+  const bodies = {}; // points of the trunk and thighs: upright, and as the clothes lie now
   const worn = [...(layers.skin || []), ...(layers.cloth || [])], lead = l => l.lead ||= Array.from({ length: l.n }, (_, i) => { let b = 0; for (let k = 1; k < 4; k++) if (l.w[i * 4 + k] > l.w[i * 4 + b]) b = k; return names[l.j[i * 4 + b]]; });
-  const torso = () => { if (!body.length) for (const l of worn) { const b = lead(l); for (let i = 0; i < l.n; i++) if (!ARM.test(b[i]) && !/Head|Foot|Toe|LowerLeg/.test(b[i])) body.push([l.p[i * 3], l.p[i * 3 + 1], l.p[i * 3 + 2]]); } return body; };
+  const torso = (at = 'up') => { let body = bodies[at]; if (!body) { body = bodies[at] = []; for (const l of worn) { const b = lead(l); for (let i = 0; i < l.n; i++) if (!ARM.test(b[i]) && !/Head|Foot|Toe|LowerLeg/.test(b[i])) body.push([l[at][i * 3], l[at][i * 3 + 1], l[at][i * 3 + 2]]); } } return body; };
   const grid = new Map(), cell = .03, cube = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512; let filled = false; // nearest dressed point, for its joints
   const nearest = p => {
-    if (!filled) { filled = true; for (const l of worn) { const b = lead(l); for (let i = 0; i < l.n; i++) { if (ARM.test(b[i])) continue; const k = cube(floor(l.p[i * 3] / cell), floor(l.p[i * 3 + 1] / cell), floor(l.p[i * 3 + 2] / cell)); grid.has(k) ? grid.get(k).push(l, i) : grid.set(k, [l, i]); } } }
-    const c = p.map(x => floor(x / cell)); let best = null, d = 1e9; for (let r = 0; r < 6 && !(best && r > 1); r++) for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) { if (max(abs(x), abs(y), abs(z)) !== r) continue; const g = grid.get(cube(c[0] + x, c[1] + y, c[2] + z)); if (g) for (let k = 0; k < g.length; k += 2) { const l = g[k], i = g[k + 1], e = (l.p[i * 3] - p[0]) ** 2 + (l.p[i * 3 + 1] - p[1]) ** 2 + (l.p[i * 3 + 2] - p[2]) ** 2; if (e < d) { d = e; best = [l, i]; } } }
+    if (!filled) { filled = true; for (const l of worn) { const b = lead(l); for (let i = 0; i < l.n; i++) { if (ARM.test(b[i])) continue; const k = cube(floor(l.up[i * 3] / cell), floor(l.up[i * 3 + 1] / cell), floor(l.up[i * 3 + 2] / cell)); grid.has(k) ? grid.get(k).push(l, i) : grid.set(k, [l, i]); } } }
+    const c = p.map(x => floor(x / cell)); let best = null, d = 1e9; for (let r = 0; r < 6 && !(best && r > 1); r++) for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) { if (max(abs(x), abs(y), abs(z)) !== r) continue; const g = grid.get(cube(c[0] + x, c[1] + y, c[2] + z)); if (g) for (let k = 0; k < g.length; k += 2) { const l = g[k], i = g[k + 1], e = (l.up[i * 3] - p[0]) ** 2 + (l.up[i * 3 + 1] - p[1]) ** 2 + (l.up[i * 3 + 2] - p[2]) ** 2; if (e < d) { d = e; best = [l, i]; } } }
     return best;
   };
   const spot = n => { const m = marks[n], b = J[m.bone]; return plus(b.p, turn(b.q, m.p)); }, H = J.Head.p, k = marks.size, h = spot('crown')[1] - H[1];
@@ -106,8 +109,8 @@ function study({ names, J, marks, layers }) {
     const N = max(24, Math.round(all / .024)), out = []; let i = 0, run = 0; for (let k2 = 0; k2 < N; k2++) { const t = all * k2 / N; while (run + long[i] < t) run += long[i++]; const q = (t - run) / long[i], p = ring[i], z = ring[(i + 1) % ring.length], x = mix(p[0], z[0], q), y = mix(p[1], z[1], q); out.push(plus(plus(o, a, x), b, y)); }
     return { pts: out, n, a, b, c: o };
   }
-  // height of the clothes in front (or at the back) of a spot of the chest
-  const front = (x, y, s = 1, r = .022) => { let z = -9; for (const p of torso()) if (abs(p[0] - x) < r && abs(p[1] - y) < r && p[2] * s > z) z = p[2] * s; return z > -9 ? z * s : s * .11 * k; };
+  // height of the clothes in front (or at the back) of a spot of the chest; at 'p' as they lie on a lap
+  const front = (x, y, s = 1, r = .022, at = 'up') => { let z = -9; for (const p of torso(at)) if (abs(p[0] - x) < r && abs(p[1] - y) < r && p[2] * s > z) z = p[2] * s; return z > -9 ? z * s : s * .11 * k; };
   return { names, J, marks, layers, worn, lead, nearest, spot, H, h, k, head, hull, front };
 }
 
@@ -174,6 +177,15 @@ const boxBag = (B, o, [w, h, d], colour, { flap = 0, trim = null, soft = .06, me
   if (trim) B.ink(trim, grain).box(plus(o, [0, -h * .43, 0]), [w + .003, h * .12, d + .003], .010);
 };
 
+// A canvas bag on the shoulder hangs as cloth, not as a box. The two sheets meet in a seam at either side and are pulled together
+// at the mouth by the straps, what is inside rounds the lower third, the bottom sags in the middle, the top corners drop away from
+// the straps, and the cloth lies in a few soft folds. As a box it was a board 7.5 cm thick from top to bottom and edge to edge.
+// Depth of a loaded bag about 10 cm and a mouth 4 cm open: estimates (추정), no measured source. Same points, same triangles.
+export const sack = (w, h, d, deep = .105) => q => {
+  const X = clamp(q[0] / (w / 2), -1, 1), t = clamp(q[1] / h + .5, 0, 1), belly = t < .28 ? mix(.6, 1, smooth(0, 1, t / .28)) : mix(1, .42, ((t - .28) / .72) ** 1.3), lens = .18 + .82 * sqrt(max(0, 1 - X * X)), out = max(0, abs(X) - .45) / .55;
+  return [q[0] * (1 - .07 * t), q[1] - .03 * t * out * out - .018 * (1 - t) * (1 - X * X), q[2] / d * deep * belly * lens + .004 * belly * sin(X * 5 + t * 3)];
+};
+
 const WORN = {
   'glasses-round': (B, s, c, L) => spectacles(B, s, c, { shape: 'round', wide: .046, high: .043, thick: .0010, lens: L, tint: [.85, .92, .95] }),
   'glasses-square': (B, s, c, L) => spectacles(B, s, c, { shape: 'square', wide: .051, high: .036, thick: .0017, lens: L, tint: [.85, .92, .95] }),
@@ -183,14 +195,24 @@ const WORN = {
   'glasses-brow': (B, s, c, L) => spectacles(B, s, c, { shape: 'brow', wide: .050, high: .039, thick: .0010, top: .0018, lens: L, tint: [.85, .92, .95] }),
   sunglasses: (B, s, c, L) => spectacles(B, s, c, { shape: 'soft', wide: .0535, high: .042, thick: .0022, lens: L, tint: [.012, .013, .016] }),
   mask(B, s, c) { // pulled tight from the bridge of the nose to below the chin, so it spans the hollows beside nose and mouth
-    const skin = s.layers.skin[0].p, y1 = s.spot('nose')[1] + .17 * s.h, y0 = s.spot('chin')[1] - .035 * s.h, N = 25, M = 13, zc = s.H[2] - .012, tall = y1 - y0, b = new Map(), row = y => Math.round((y - y0) / tall * 18), col = a => Math.round(a * 12), wide = v => 1.0 - .34 * max(0, v - .55) - .30 * max(0, .4 - v);
+    const skin = s.layers.skin[0].p, y1 = s.spot('nose')[1] + .17 * s.h, y0 = s.spot('chin')[1] - .035 * s.h, N = 25, M = 13, zc = s.H[2] - .012, tall = y1 - y0, b = new Map(), row = y => Math.round((y - y0) / tall * 18), col = a => Math.round(a * 12), wide = v => 1.0 - .34 * max(0, v - .55) - .85 * max(0, .45 - v);
     for (let i = 0; i < skin.length; i += 3) { const y = skin[i + 1]; if (y < y0 - .5 * tall || y > y1 + .01 || skin[i + 2] < zc) continue; const a = Math.atan2(skin[i], skin[i + 2] - zc); if (abs(a) > 1.35) continue; const k = `${row(y)},${col(a)}`, r = hypot(skin[i], skin[i + 2] - zc); if (!(b.get(k) > r)) b.set(k, r); }
     const Y = (i, j) => mix(y0, y1, j / (M - 1)) + tall * (i / (N - 1) * 2 - 1) ** 2 * (.20 - .46 * j / (M - 1)), A = (i, j) => (i / (N - 1) - .5) * 2 * wide(j / (M - 1)), R = [];
     for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { let r = 0; for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) r = max(r, (b.get(`${row(Y(i, j)) + y},${col(A(i, j)) + x}`) || 0) - (x || y ? .0015 : 0)); R.push(r || .06 * s.k); }
     const low = R.slice(); for (let t = 0; t < 40; t++) for (let j = 0; j < M; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i, u = R[k - N] ?? R[k], d = R[k + N] ?? R[k]; R[k] = max(low[k], (R[k - 1] + R[k + 1] + u * .8 + d * .8) / 3.6); }
-    const at = (i, j, o) => { const a = A(i, j), r = R[j * N + i] + o * (i === 0 || i === N - 1 ? .5 : 1); return [sin(a) * r, Y(i, j), zc + cos(a) * r]; }; B.on('Head').ink(c, [.92, 0, 1]);
+    // its rim lies on the skin: there the cloth goes in to where the cheek and the underside of the chin really are
+    const face = s.layers.skin[0].ix, near = [], cell = .01 * s.k, low0 = y0 - .5 * tall; // triangles of the lower face, by height
+    for (let t = 0; t < face.length; t += 3) { const v = [face[t] * 3, face[t + 1] * 3, face[t + 2] * 3], ys = v.map(q => skin[q + 1]), lo = Math.min(...ys), hi = Math.max(...ys); if (hi < low0 || lo > y1 + .05 * s.k || skin[v[0] + 2] < zc - .09 * s.k || abs(skin[v[0]]) > .12 * s.k) continue; for (let q = floor((lo - low0) / cell); q <= floor((hi - low0) / cell); q++) (near[q] ||= []).push(...v); }
+    // how far the skin lies from the middle of the head, level and in the direction a
+    const skinAt = (a, y) => { const l = near[floor((y - low0) / cell)] || [], dx = sin(a), dz = cos(a); let r = 0; for (let t = 0; t < l.length; t += 3) { const P = [l[t], l[t + 1], l[t + 2]].map(q => [skin[q] * dz - (skin[q + 2] - zc) * dx, skin[q + 1] - y, skin[q] * dx + (skin[q + 2] - zc) * dz]), [A, B, C] = P, d = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (abs(d) < 1e-12) continue; const u = -(A[0] * (C[1] - A[1]) - (C[0] - A[0]) * A[1]) / d, w = -((B[0] - A[0]) * A[1] - A[0] * (B[1] - A[1])) / d; if (u < -1e-4 || w < -1e-4 || u + w > 1.0001) continue; r = max(r, A[2] + (B[2] - A[2]) * u + (C[2] - A[2]) * w); } return r; };
+    const room = R.map(() => 1); let into = R.map((R0, q) => { const i = q % N, j = floor(q / N), e = min(i, N - 1 - i), k = max(e > 2 ? 0 : 1 - e / 3, j ? 0 : .7), r = k && skinAt(A(i, j), Y(i, j)); if (k) room[q] = r ? max(0, R0 - r) : 0; return r ? min(.010 * s.k, max(0, R0 - r)) * k : 0; });
+    for (let t = 0; t < 4; t++) into = into.map((x, q) => { const e = min(q % N, N - 1 - q % N); return e > 2 ? x : (x * 2 + (into[q - N] ?? x) + (into[q + N] ?? x)) / 4; });
+    for (let q = 0; q < R.length; q++) R[q] -= min(into[q], room[q]); // never below the skin
+    const at = (i, j, o) => { const a = A(i, j), r = R[j * N + i] + o * (i === 0 || i === N - 1 ? .7 : 1); return [sin(a) * r, Y(i, j), zc + cos(a) * r]; }; B.on('Head').ink(c, [.92, 0, 1]);
     for (const o of [.0055, .0040]) B.sheet(N - 1, M - 1, (u, w, i, j) => ({ p: at(i, j, o + (o > .005 && j > 2 && j < M - 2 && j % 3 === 0 ? .0012 : 0)), u: u * .16, w: w * .1 }), { flip: o < .005 });
-    for (const x of [1, -1]) { const e = s.spot(x > 0 ? 'ear.L' : 'ear.R'), i = x > 0 ? N - 1 : 0, back = plus(e, [-x * .012, .006, -.022 * s.k]); B.ink('#f1f1ee', WOVEN).tube([at(i, M - 2, .005), plus(e, [-x * .002, .022 * s.k, .010]), plus(e, [-x * .004, .024 * s.k, -.010]), back, plus(e, [-x * .010, -.024 * s.k, -.010]), at(i, 1, .005)], .0013, 5); }
+    const over = p => { const a = Math.atan2(p[0], p[2] - zc), r = hypot(p[0], p[2] - zc), to = max(r, skinAt(a, p[1]) + .0035); return [sin(a) * to, p[1], zc + cos(a) * to]; };          // the lower loop goes round the jaw
+    for (const x of [1, -1]) { const e = s.spot(x > 0 ? 'ear.L' : 'ear.R'), i = x > 0 ? N - 1 : 0, back = plus(e, [-x * .012, .006, -.022 * s.k]); const up = plus(e, [-x * .002, .022 * s.k, .010]), low = plus(e, [-x * .010, -.024 * s.k, -.010]), along = (a, b, l) => l.map(t => over(lerp(a, b, t)));
+      B.ink('#f1f1ee', WOVEN).tube([at(i, M - 2, .005), ...along(at(i, M - 2, .005), up, [.2, .4, .6, .8]), up, plus(e, [-x * .004, .024 * s.k, -.010]), back, low, ...along(low, at(i, 2, .005), [.15, .3, .45, .6, .75, .9]), at(i, 2, .005)], .0013, 5); }
   },
   'ear-studs': (B, s, c) => { for (const x of 'LR') { const e = lobe(s, x); B.on('Head').ink(c, METAL).ball(plus(e, [x === 'L' ? .002 : -.002, 0, .001]), .0032, 8); } },
   'ear-hoops': (B, s, c) => { for (const x of 'LR') { const e = lobe(s, x), r = .013 * s.k; B.on('Head').ink(c, METAL).tube(Array.from({ length: 20 }, (_, i) => plus(e, [(x === 'L' ? 1 : -1) * .0015, -r + cos(TAU * i / 20) * r, sin(TAU * i / 20) * r])), .0011, 6, { closed: true }); } },
@@ -199,22 +221,54 @@ const WORN = {
     for (let i = 0; i <= 24; i++) { const a = PI * i / 24; path.push([cos(a) * max(X, R * .82) * (1 - .0 * sin(a)), ears.L[1] + .012 + (C[1] + R - ears.L[1] - .012) * sin(a) ** .85, C[2] + zz]); }
     B.on('Head').ink(c, [.35, 0, 0]).tube(path, .0055, 8, { flat: 1.8 }); for (const x of 'LR') { const e = ears[x], k = x === 'L' ? 1 : -1, q = basis([0, 0, 1], [k, 0, 0], [0, k, 0]); B.at(plus(e, [-k * .004, 0, .001]), q).ink('#1b1c1f', [.7, 0, 3]).lathe([[.016, 0], [.033, .001], [.037, .008], [.034, .016]], 22).ink(c, [.35, 0, 0]).lathe([[.031, .014], [.033, .016], [.033, .026], [.028, .031], [0, .032]], 22).at(); }
   },
+  // A knitted scarf wound twice round the neck. It is one cloth: it starts close to the throat, rolls over and comes to lie on the
+  // collar and the shoulders, and the turns show as folds that climb slowly round it. The ends hang down in front.
   scarf(B, s, c) {
-    const y0 = s.J.Neck.p[1], C = [0, y0, s.J.Neck.p[2]], N = 40, rad = []; for (let i = 0; i < N; i++) rad.push([]); for (const l of s.worn) for (let i = 0; i < l.n; i++) { const x = l.p[i * 3], y = l.p[i * 3 + 1] - y0, z = l.p[i * 3 + 2] - C[2]; if (y < -.045 * s.k || y > .075 * s.k) continue; const r = hypot(x, z); if (r < .13 * s.k) rad[floor((Math.atan2(x, z) / TAU + 1) % 1 * N) % N].push([y, r]); }
-    const R = (a, y) => { let m = .055 * s.k; for (let d = -1; d <= 1; d++) for (const [q, r] of rad[(floor((a / TAU + 1) % 1 * N) + d + N) % N]) if (abs(q - y) < .016 && r > m) m = r; return min(m, .105 * s.k); }; B.on('neck').ink(c, KNIT);
-    for (const [y, t, ph] of [[-.012, .021, 0], [.020, .020, 2.1]]) { const base = Array.from({ length: 36 }, (_, i) => R(TAU * i / 36, y * s.k)), sm = base.map((_, i) => { let q = 0; for (let d = -4; d <= 4; d++) q += base[(i + d + 36) % 36]; return q / 9; }); B.sheet(36, 12, (u, w) => { const a = TAU * u, b = TAU * w, r0 = sm[Math.round(u * 36) % 36] + t * s.k * .62, k = 1 + .14 * sin(a * 3 + ph) + .08 * sin(a * 7 + b * 2), q = t * s.k * k, r = r0 + cos(b) * q * .8 + .0016 * sin(b * 14); return { p: [sin(a) * r, y0 + y * s.k + .010 * cos(a + ph) - .016 * s.k * max(0, cos(a)) + sin(b) * q * 1.15, C[2] + cos(a) * r], u: u * .5, w: w * .12 }; }, { round: true, flip: false }); }
-    B.on('follow'); for (const [x, len, dz] of [[.030, .30, .010], [-.012, .24, .022]]) for (const f of [1, 0]) B.sheet(6, 12, (u, w) => { const X = (x + (u - .5) * .075 * mix(.75, 1, w)) * s.k, Y = y0 - .025 * s.k - w * len * s.k, z = envelope(s, X, Y); return { p: [X, Y, z + dz + .004 * sin(u * 9 + w * 3) + (f ? .008 : 0)], u: u * .08, w: w * len }; }, { flip: !!f });
-    for (const [x, len] of [[.030, .30], [-.012, .24]]) for (let i = 0; i < 9; i++) { const X = (x + (i / 8 - .5) * .072) * s.k, Y = y0 - (.025 + len) * s.k, z = envelope(s, X, Y) + (len < .3 ? .026 : .014); B.tube([[X, Y + .003, z], [X + .001, Y - .034, z - .001]], .0021, 4); }
+    const k = s.k, N = 40, [, y0, z0] = s.J.Neck.p, around = Array.from({ length: N }, () => []), slot = a => (floor((a / TAU + 1) % 1 * N) + N) % N;
+    for (const l of s.worn) for (let i = 0; i < l.n; i++) { const x = l.up[i * 3], y = (l.up[i * 3 + 1] - y0) / k, z = l.up[i * 3 + 2] - z0, r = hypot(x, z) / k; if (y > -.10 && y < .08 && r < .17) around[slot(Math.atan2(x, z))].push([y, r, l.name === 'skin']); }
+    const table = f => { const raw = around.map((_, i) => f([-1, 0, 1].flatMap(d => around[(i + d + N) % N]))), even = raw.map((_, i) => { let t = 0; for (let d = -3; d <= 3; d++) t += raw[(i + d + N) % N] * (4 - abs(d)); return t / 16; }); return a => { const q = ((a / TAU + 1) % 1) * N - .5, i = floor(q); return mix(even[(i + N) % N], even[(i + 1) % N], q - i); }; };
+    const wide = (list, y, skin) => list.reduce((m, [h, r, bare]) => (abs(h - y) < .014 && r < .10 && (bare || !skin) ? max(m, r) : m), .050);
+    const throat = table(l => wide(l, .040, true)), collar = table(l => min(wide(l, .012), wide(l, .040, true) + .020)), rest = table(l => clamp(l.reduce((m, [h, r]) => (abs(r - .100) < .012 && h < .015 ? max(m, h) : m), -.10), -.060, .004) - .012); // where it lies on the shoulders
+    const roll = [[.001, .26], [.004, .06], [.012, -.01], [.021, .10], [.027, .30], [.031, .52], [.035, .74], [.034, .92], [.018, 1.02]], cut = w => { const q = w * (roll.length - 1), i = min(roll.length - 2, floor(q)); return [0, 1].map(n => mix(roll[i][n], roll[i + 1][n], q - i)); };
+    B.on('neck').ink(c, KNIT).sheet(44, 18, (u, w) => {
+      const a = TAU * u, front = max(0, cos(a)), [out, down] = cut(w), high = .056 - .014 * front + .004 * sin(a * 2 + 1), low = mix(rest(a), -.062, front ** 2), seen = smooth(.12, .3, w) * smooth(1, .9, w);
+      const turnOf = w * 2.6 + u + .10 * sin(a * 2 + .6), fold = abs(sin(PI * turnOf)) ** .7, r = mix(throat(a), collar(a), smooth(0, .7, down)) + out + seen * (.013 * fold - .005 + .002 * sin(a * 5 + w * 6)) + .008 * front ** 3 * down;
+      return { p: [sin(a) * r * k, y0 + mix(high, low, down) * k, z0 + cos(a) * r * k], u: u * .5, w: w * .16 };
+    }, { round: true });
+    B.on('follow'); for (const [x, lean, len, off] of [[.026, .012, .30, .010], [-.014, -.016, .23, .020]]) {
+      const top = y0 - .046 * k, at = (u, w) => { const X = (x + lean * w + (u - .5) * mix(.052, .086, smooth(0, .5, w))) * k, Y = top - w * len * k; return [X, Y, envelope(s, X, Y) + off + .005 * sin(u * TAU * 1.5 + x * 90) * mix(1, .35, w) - .026 * smooth(.14, 0, w)]; }; // comes out from under the turns, gathered at the neck, flat at the end
+      for (const f of [1, 0]) B.sheet(8, 10, (u, w) => ({ p: plus(at(u, w), [0, 0, f ? .007 : 0]), u: u * .08, w: w * len }), { flip: !!f });
+      for (let i = 0; i < 9; i++) { const [X, Y, Z] = at(.03 + i / 8 * .94, 1); B.tube([[X, Y + .003, Z + .003], [X + .001, Y - .034, Z + .002]], .0021, 4); }
+    }
   },
   backpack(B, s, c, lens, options = {}) {
-    const y1 = s.J['UpperArm.L'].p[1] + .035 * s.k, w = .29 * s.k, h = .40 * s.k, d = .13 * s.k, top = y1, mid = top - h / 2; let z = 0; for (const y of [.2, .5, .8]) z = min(z, s.front(0, top - h * y, -1, .06)); const o = [0, mid, z - d / 2 - .004], col = lin(c); B.on('Chest');
+    const y1 = s.J['UpperArm.L'].p[1] + .035 * s.k, w = .29 * s.k, h = .40 * s.k, d = .13 * s.k, top = y1, mid = top - h / 2; let z = 0; for (const [y, soft] of [[.2, 0], [.5, 0], [.8, .025 * s.k]]) z = min(z, s.front(0, top - h * y, -1, .06) + soft); // the foot of the pack presses the flare of a coat in
+    const o = [0, mid, z - d / 2 - .004], col = lin(c); B.on('Chest');
     B.ink(col, WOVEN).box(o, [w, h, d], .038 * s.k, q => [q[0] * (1 - .10 * smooth(.2, .5, q[1] / h)), q[1], q[2] * (1 - .28 * smooth(-.1, .5, q[1] / h)) + .10 * d * smooth(-.1, .5, q[1] / h)]);
     B.ink(lerp(col, [0, 0, 0], .16), WOVEN).box(plus(o, [0, -h * .20, -d * .46]), [w * .82, h * .44, d * .34], .022 * s.k); B.ink('#8d9094', METAL).tube(Array.from({ length: 9 }, (_, i) => plus(o, [mix(-.36, .36, i / 8) * w, h * .035, -d * .625])), .0014, 5);
     B.ink(lerp(col, [0, 0, 0], .3), WOVEN).tube([plus(o, [-.025, h * .5 - .004, d * .30]), plus(o, [-.018, h * .5 + .025, d * .32]), plus(o, [.018, h * .5 + .025, d * .32]), plus(o, [.025, h * .5 - .004, d * .30])], .005, 6, { flat: .5 }); straps(B.on('follow'), s, lerp(col, [0, 0, 0], .25), top - h * .80, (options.narrow ? .032 : .046) * s.k, z, options.narrow);
   },
+  // The bag lies on the front of the thigh and goes with it, so somebody who sits down has it on the lap and not under the seat.
+  // A wide coat holds it away from the leg; the hips then hold it a little too, or it would float over the lap by as much.
+  // The strap runs from the inner corner over the shoulder and down the back round the hip to the outer one. It goes with the
+  // upper body ('trunk'), as the front of an open coat goes with the legs; its last hand's breadth changes over to the bag.
   crossbody(B, s, c, L, o = {}) {
-    const k = o.side === 'R' ? 1 : -1, a = plus(s.J[`Shoulder.${k > 0 ? 'L' : 'R'}`].p, [k * .055 * s.k, 0, 0]), hip = [-k * abs(s.J['UpperLeg.L'].p[0]) * 1.6, s.J.Hips.p[1] - .010 * s.k, s.J.Hips.p[2] + .02], mid = lerp(a, hip, .5), along = unit(sub(a, hip)), n = unit(cross(along, [0, 0, 1])), ring = s.hull(mid, n, [0, 1, 0], { wide: .022, keep: p => dot(sub(p, hip), along) > -.02 });
-    B.on('follow').ink(lerp(lin(c), [0, 0, 0], .2), LEATHER); band(B, ring, .022 * s.k, .0026); const side = ring.pts.reduce((m, p) => (dot(sub(p, hip), along) < dot(sub(m, hip), along) || p[0] * -k > m[0] * -k && p[1] < hip[1] + .06 ? p : m)), at = plus(side, [-k * .020 * s.k, -.055 * s.k, .060 * s.k]); B.on('Hips').at(at, facing([0, 1, 0], [-k * .78, 0, .62])); boxBag(B, [0, 0, 0], [.21 * s.k, .15 * s.k, .062 * s.k], c, { flap: .55 }); B.at();
+    const k = o.side === 'R' ? 1 : -1, m = s.k, leg = `UpperLeg.${k > 0 ? 'R' : 'L'}`, a = plus(s.J[`Shoulder.${k > 0 ? 'L' : 'R'}`].p, [k * .055 * m, 0, 0]), hip = [-k * abs(s.J['UpperLeg.L'].p[0]) * 1.6, s.J.Hips.p[1] - .010 * m, s.J.Hips.p[2] + .02];
+    const none = s.front(9, 9), cloth = (x, y, r0 = .022) => { for (const r of [r0, .050, .080]) { const z = s.front(x, y, 1, r, 'p'); if (z !== none) return z; } return s.J[leg].p[2] + .08 * m; };
+    const [w, h, d] = [.21 * m, .15 * m, .062 * m], x = -k * .115 * m, y = s.J[leg].p[1] - .155 * m, z = cloth(x, y), fall = (dx, dy) => (cloth(x + dx, y + dy, .035) - cloth(x - dx, y - dy, .035)) / 2 / hypot(dx, dy); // how the cloth there slopes
+    const n = unit([-k * clamp(-fall(-k * .06 * m, 0), .15, .6), clamp(-fall(0, .05 * m), -.35, .35), 1]), at = plus([x, y, z], n, d * .5 + .010 * m), q = facing([0, 1, 0], n), loop = f => plus(at, turn(q, [f * w * .42, h * .47, 0]));
+    const flare = max(0, z - s.J[leg].p[2] - .10 * m) / m, held = min(.45, flare / (flare + .26)), tie = { [leg]: 1 - held, Hips: held }, W = .022 * m, low = hip[1] + .05 * m;
+    B.on('trunk').ink(lerp(lin(c), [0, 0, 0], .2), LEATHER);
+    for (const [ahead, end] of [[true, loop(k)], [false, loop(-k)]]) {
+      const foot = ahead ? end : hip, along = unit(sub(a, foot)), ring = s.hull(lerp(a, foot, .5), unit(cross(along, [0, 0, 1])), [0, 1, 0], { wide: .022, keep: p => dot(sub(p, foot), along) > -.02 }), P = ring.pts, N = P.length;
+      let i = P.reduce((b, p, i) => (p[1] > P[b][1] ? i : b), 0); const top = i, step = (P[(i + 1) % N][2] > P[i][2]) === ahead ? 1 : -1; while (P[(i + step + N) % N][1] > low && (i - top) * step < N) i += step; // from the shoulder down to the hip
+      band(B, ring, W, .0026, { from: min(i, top) / N, to: max(i, top) / N });
+      const last = plus(P[(i + N) % N], unit(sub(P[(i - step + N) % N], P[(i + N) % N])), W * .4), out0 = unit([last[0], 0, last[2] - hip[2]]), out1 = ahead ? n : unit([-k, 0, .3]), start = plus(last, out0, .008), rows = 6, line = t => lerp(start, end, t);
+      let bulge = ahead ? 0 : .03 * m; if (ahead) for (const t of [.3, .5, .7]) { const p = line(t); bulge = max(bulge, min(.05 * m, cloth(p[0], p[1]) + .008 - p[2])); }
+      const way = Array.from({ length: rows + 1 }, (_, j) => { const t = j / rows, out = unit(lerp(out0, out1, t)); return [plus(line(t), out, bulge * sin(PI * t)), out]; });
+      B.sheet(4, rows, (u, v, g, j) => { const [p, out] = way[j], across = unit(cross(unit(sub(way[min(rows, j + 1)][0], way[max(0, j - 1)][0])), out)); B.on({ tie, k: smooth(.1, .9, j / rows) }); return { p: plus(plus(p, across, (g % 4 < 2 ? -.5 : .5) * W), out, g % 4 === 1 || g % 4 === 2 ? .003 : -.002), u: v * .15, w: u * W }; }, { round: true }); B.on('trunk');
+    }
+    B.on({ tie, k: 1 }).at(at, q); boxBag(B, [0, 0, 0], [w, h, d], c, { flap: .55 }); B.at().on('follow');
   },
   belt(B, s, c) { const y = s.J.Hips.p[1] + .055 * s.k, ring = s.hull([0, y, s.J.Hips.p[2]], [0, 1, 0], [0, 0, 1], { wide: .026 }); B.on('follow').ink(c, LEATHER); band(B, ring, .036 * s.k, .003); const p = ring.pts.reduce((m, q) => (q[2] - abs(q[0]) > m[2] - abs(m[0]) ? q : m)); B.on('follow').ink('#b9bbbd', METAL).box([0, y, p[2] + .007], [.046, .036, .004], .003); },
   'duty-belt'(B, s, c) { WORN.belt(B, s, c); for (const [x, h] of [[.13, .12], [-.13, .10], [-.09, .07]]) B.on('follow').ink('#17181b', LEATHER).box([x * s.k * 1.05, s.J.Hips.p[1] + .02, s.front(x * s.k * .8, s.J.Hips.p[1] + .05) + .006], [.045, h, .032], .008); },
@@ -225,7 +279,19 @@ const WORN = {
   badge: (B, s, c) => { const p = s.spot('breast.L'); B.on('Chest').at(plus(p, [0, 0, .004]), arc([0, 0, 1], unit([.18, .12, 1]))).ink(c, METAL).sheet(12, 3, (u, w) => { const a = TAU * u, r = .017 * (1 - w * .98) * (1 + .12 * cos(a * 5)); return [sin(a) * r, cos(a) * r * 1.15, .001 + .004 * sqrt(w)]; }, { round: true, flip: true }).at(); },
   'name-tag': (B, s, c) => { const p = s.spot('breast.R'); B.on('Chest').at(plus(p, [0, -.012, .003]), arc([0, 0, 1], unit([-.18, .12, 1]))).ink(c, [.4, 0, 0]).box([0, 0, 0], [.056, .018, .003], .001).ink('#26282c', PLASTIC); for (let i = 0; i < 3; i++) B.box([-.014 + i * .014, 0, .0017], [.009, .009, .0006], .0002); B.at(); },
   radio: (B, s, c) => { const p = s.spot('strap.L'); B.on('Chest').at(plus(p, [.012, -.028, .016]), arc([0, 0, 1], unit([.2, .15, 1]))).ink(c, PLASTIC).box([0, 0, 0], [.048, .072, .024], .006).tube([[.016, .034, 0], [.016, .10, 0]], .0042, 7).ink('#3a3d42', RUBBER); for (let i = 0; i < 4; i++) B.box([0, .018 - i * .007, .0125], [.032, .0025, .001], .0004); B.ink('#c2452d', GLOW).ball([-.014, .037, .002], .003, 6).at(); },
-  'police-mark': (B, s, c) => { const y = s.J.Chest.p[1] + .085 * s.k, G = { P: [[0, 0, 0, 1], [0, 1, .8, 1], [.8, 1, .8, .5], [.8, .5, 0, .5]], O: [[0, 0, 0, 1], [0, 1, .8, 1], [.8, 1, .8, 0], [.8, 0, 0, 0]], L: [[0, 1, 0, 0], [0, 0, .8, 0]], I: [[.4, 0, .4, 1]], C: [[.8, 1, 0, 1], [0, 1, 0, 0], [0, 0, .8, 0]], E: [[.8, 1, 0, 1], [0, 1, 0, 0], [0, 0, .8, 0], [0, .5, .65, .5]] }, H = .046 * s.k, W = .040 * s.k; B.on('follow').ink(c, [.35, 0, 0]); [...'POLICE'].forEach((ch, n) => { for (const [a, b, d, e] of G[ch]) { const X = q => (2.9 - n - q * .8) * W, Y = q => y + (q - .5) * H, t = .0042 * s.k, hz = abs(e - b) < .01, i = B.v.length / 3; for (const [q, r] of hz ? [[a, -t], [a, t], [d, -t], [d, t]] : [[a, 0], [a, 1], [d, 2], [d, 3]]) { const x = hz ? X(q) + (q === a ? t : -t) : X(a) + (r % 2 ? t : -t), yy = hz ? Y(b) + r : (r < 2 ? min(Y(b), Y(e)) - t : max(Y(b), Y(e)) + t); { const g = wrap(s, yy, x, -1); B.put(plus(g.p, g.n, .009)); }; } hz ? B.tri(i, i + 2, i + 1, i + 1, i + 2, i + 3) : B.tri(i + 1, i, i + 2, i + 1, i + 2, i + 3); } }); },
+  'rescue-mark': (B, s, c) => lettered(B, s, c, '119', { up: .070, high: .075, wide: .072, off: .021, bold: .0065 }), // over a work vest
+  'police-mark': (B, s, c) => policeMark(B, s, c, -1),
+  // the special unit: white letters on the front and back plates of the vest, above the magazine pouches
+  'swat-mark': (B, s, c) => { for (const side of [1, -1]) policeMark(B, s, c, side, { y: side > 0 ? .150 : .115, size: side > 0 ? .80 : 1.05, lift: .024 }); },
+  // a carbine slung across the front, muzzle down to the person's left (only worn: nobody fires it)
+  carbine(B, s, c) {
+    const k = s.k, y = s.J.Hips.p[1] + .165 * k, X = unit([.80, -.56, .02]), Z = unit(plus([0, .03, 1], X, -dot([0, .03, 1], X))), Y = cross(Z, X);
+    B.on('Chest').at([.015 * k, y, envelope(s, 0, y) + .050 * k], basis(X, Y, Z)).ink(c, RUBBER)
+      .box([-.02, 0, 0], [.21, .052, .034], .006).box([.165, .004, 0], [.17, .040, .036], .008).box([-.215, -.006, 0], [.13, .066, .028], .010).box([-.13, .008, 0], [.09, .024, .022], .004)
+      .box([-.055, -.052, 0], [.032, .076, .026], .007).box([.022, -.072, 0], [.048, .115, .022], .006).box([.01, .042, 0], [.075, .032, .028], .006)
+      .ink('#24262a', METAL).tube([[.24, .006, 0], [.335, .006, 0]], .0085, 8).tube([[.325, .006, 0], [.365, .006, 0]], .0125, 8).at();
+    neckLoop(B.ink('#1c1e21', WOVEN), s, .085 * k, y + .17 * k);
+  },
   // A folded square. Fit the two rolled edges and unequal pointed ends
   // over the shirt before binding all four strips to the chest.
   neckerchief(B, s, c) {
@@ -253,22 +319,51 @@ const WORN = {
 for (const n in HATS) WORN[n] = HATS[n];
 let dressing = null; // costumes are made with the tools above, once they are all there
 const costume = n => (dressing ||= costumeProps({ clamp, smooth, mix, sub, plus, dot, cross, unit, lin, lerp, basis, facing, press, shell, level, brim, chinStrap, band, keepArc, METAL, GLOSS, WOVEN, RUBBER, PLASTIC, LEATHER, GLOW }))[n];
-for (const n of ['plate-armour', 'space-rig', 'helmet-space', 'helmet-tactical', 'pouches', 'knee-pads']) WORN[n] = (...a) => costume(n)(...a);
+for (const n of ['plate-armour', 'space-rig', 'helmet-space', 'helmet-tactical', 'pouches', 'knee-pads', 'helmet-open', 'helmet-full', 'gloves', 'turnout-bands', 'air-tank', 'helmet-fire']) WORN[n] = (...a) => costume(n)(...a);
+// POLICE in strokes, bent round the chest (side 1) or the back (side -1)
+const POLICE = { P: [[0, 0, 0, 1], [0, 1, .8, 1], [.8, 1, .8, .5], [.8, .5, 0, .5]], O: [[0, 0, 0, 1], [0, 1, .8, 1], [.8, 1, .8, 0], [.8, 0, 0, 0]], L: [[0, 1, 0, 0], [0, 0, .8, 0]], I: [[.4, 0, .4, 1]], C: [[.8, 1, 0, 1], [0, 1, 0, 0], [0, 0, .8, 0]], E: [[.8, 1, 0, 1], [0, 1, 0, 0], [0, 0, .8, 0], [0, .5, .65, .5]] };
+function policeMark(B, s, c, side, { y: up = .085, size = 1, lift = .009 } = {}) {
+  const y = s.J.Chest.p[1] + up * s.k, H = .046 * s.k * size, W = .040 * s.k * size, t = .0042 * s.k * size, X = (n, q) => (2.9 - n - q * .8) * W, Y = q => y + (q - .5) * H;
+  B.on('follow').ink(c, [.35, 0, 0]);
+  [...'POLICE'].forEach((ch, n) => { for (const [a, b, d, e] of POLICE[ch]) {
+    const hz = abs(e - b) < .01, i = B.v.length / 3;
+    for (const [q, r] of hz ? [[a, -t], [a, t], [d, -t], [d, t]] : [[a, 0], [a, 1], [d, 2], [d, 3]]) {
+      const x = hz ? X(n, q) + (q === a ? t : -t) : X(n, a) + (r % 2 ? t : -t), yy = hz ? Y(b) + r : (r < 2 ? min(Y(b), Y(e)) - t : max(Y(b), Y(e)) + t), g = wrap(s, yy, -side * x, side);
+      B.put(plus(g.p, g.n, lift));
+    }
+    for (const [p, q, r] of hz ? [[0, 2, 1], [1, 2, 3]] : [[1, 0, 2], [1, 2, 3]]) side < 0 ? B.tri(i + p, i + q, i + r) : B.tri(i + p, i + r, i + q);
+  } });
+}
 const lobe = (s, x) => { const l = s.layers.skin[0].p, k = x === 'L' ? 1 : -1, ear = s.spot(`ear.${x}`); let best = null; for (let i = 0; i < l.length; i += 3) if (l[i] * k > abs(ear[0]) * .80 && l[i + 1] < ear[1] - .024 * s.k && l[i + 1] > ear[1] - .05 * s.k && abs(l[i + 2] - ear[2]) < .03 && (!best || l[i + 1] < best[1])) best = [l[i], l[i + 1], l[i + 2]]; return best || plus(ear, [-k * .008, -.034 * s.k, .008]); };
 // a cloth in front of the body touches only what stands out most around it
 const envelope = (s, x, y, side = 1) => { const key = `${Math.round(x * 100)},${Math.round(y * 100)},${side}`, m = s.env ||= new Map(); if (!m.has(key)) { let z = -9; for (const [dx, dy, d] of [[0, 0, 0], [.03, 0, .004], [-.03, 0, .004], [0, .03, .004], [0, -.03, .004]]) z = max(z, s.front(x + dx, y + dy, side, .018) * side - d); m.set(key, z * side); } return m.get(key); };
 // a place on the outline at height y, `d` metres round from the middle of the front (or back) towards the person's left
+// letters on the back of a garment, drawn as strokes [x0, y0, x1, y1] in a box one high and .8 wide
+const GLYPHS = { P: [[0, 0, 0, 1], [0, 1, .8, 1], [.8, 1, .8, .5], [.8, .5, 0, .5]], O: [[0, 0, 0, 1], [0, 1, .8, 1], [.8, 1, .8, 0], [.8, 0, 0, 0]], L: [[0, 1, 0, 0], [0, 0, .8, 0]], I: [[.4, 0, .4, 1]], C: [[.8, 1, 0, 1], [0, 1, 0, 0], [0, 0, .8, 0]], E: [[.8, 1, 0, 1], [0, 1, 0, 0], [0, 0, .8, 0], [0, .5, .65, .5]], 1: [[.4, 0, .4, 1], [.15, 1, .42, 1]], 9: [[.8, 1, 0, 1], [0, 1, 0, .5], [0, .5, .8, .5], [.8, 1, .8, 0], [0, 0, .8, 0]] };
+function lettered(B, s, c, text, { up, high, wide, off = .009, bold = .0042 }) { const y = s.J.Chest.p[1] + up * s.k, H = high * s.k, W = wide * s.k, mid = (text.length - .2) / 2; B.on('follow').ink(c, [.35, 0, 0]); [...text].forEach((ch, n) => { for (const [a, b, d, e] of GLYPHS[ch]) { const X = q => (mid - n - q * .8) * W, Y = q => y + (q - .5) * H, t = bold * s.k, hz = abs(e - b) < .01, i = B.v.length / 3; for (const [q, r] of hz ? [[a, -t], [a, t], [d, -t], [d, t]] : [[a, 0], [a, 1], [d, 2], [d, 3]]) { const x = hz ? X(q) + (q === a ? t : -t) : X(a) + (r % 2 ? t : -t), yy = hz ? Y(b) + r : (r < 2 ? min(Y(b), Y(e)) - t : max(Y(b), Y(e)) + t); { const g = wrap(s, yy, x, -1); B.put(plus(g.p, g.n, off)); }; } hz ? B.tri(i, i + 2, i + 1, i + 1, i + 2, i + 3) : B.tri(i + 1, i, i + 2, i + 1, i + 2, i + 3); } }); }
 const wrap = (s, y, d, side = 1) => { const m = s.belts ||= new Map(), key = Math.round(y * 200); if (!m.has(key)) m.set(key, s.hull([0, y, s.J.Hips.p[2]], [0, 1, 0], [0, 0, 1], { wide: .022 }).pts); const P = m.get(key), N = P.length; let a = 0; for (let i = 0; i < N; i++) if (P[i][2] * side - abs(P[i][0]) * .5 > P[a][2] * side - abs(P[a][0]) * .5) a = i; const turnLeft = P[(a + 1) % N][0] > P[(a - 1 + N) % N][0] ? 1 : -1, step = hypot(...sub(P[1], P[0])), get = i => P[(i % N + N) % N], x = a + turnLeft * (d - P[a][0]) / step, i = floor(x), p = lerp(get(i), get(i + 1), x - i), t = sub(get(i + 2), get(i - 1)); let n = unit([t[2], 0, -t[0]]); if (dot(n, sub(p, [0, y, s.J.Hips.p[2]])) < 0) n = n.map(v => -v); return { p: [p[0], y, p[2]], n }; };
 const neckLoop = (B, s, x, y) => { const z = [1, -1].map(k => [k * x, y, envelope(s, k * x, y) + .010]), nape = s.spot('nape'); B.tube([z[0], [x * .98, s.J.Neck.p[1] - .01, s.J.Neck.p[2] + .045 * s.k], [.060 * s.k, s.J.Neck.p[1] + .034 * s.k, s.J.Neck.p[2] - .012], [0, s.J.Neck.p[1] + .040 * s.k, nape[2] - .012], [-.060 * s.k, s.J.Neck.p[1] + .034 * s.k, s.J.Neck.p[2] - .012], [-x * .98, s.J.Neck.p[1] - .01, s.J.Neck.p[2] + .045 * s.k], z[1]], .006, 6, { flat: .4 }); };
 const keepArc = (B, ring, w, ok) => { const N = ring.pts.length, on = ring.pts.map(ok); if (!on.includes(false)) return band(B, ring, w); let a = 0, n = 0; for (let i = 0; i < N; i++) if (on[i] && !on[(i - 1 + N) % N]) { let m = 0; while (on[(i + m) % N]) m++; if (m > n) { a = i; n = m; } } if (n < 2) return; band(B, ring, w, .003, { from: a / N, to: (a + n - 1) / N }); };
+// The strap of a pack in one piece: over the shoulder and down the chest, then in a bend under the arm and back to the foot of the pack.
+function carrier(B, s, ring, w, x, low, ends) {
+  const { pts, n, c } = ring, N = pts.length, bend = low + .10 * s.k, on = pts.map(p => ends(p) && !(p[2] > c[2] && p[1] < bend)); let a = -1, many = 0;
+  for (let i = 0; i < N; i++) if (on[i] && !on[(i - 1 + N) % N]) { let m = 0; while (on[(i + m) % N]) m++; if (m > many) { a = i; many = m; } } if (many < 3) return;
+  let path = Array.from({ length: many }, (_, i) => pts[(a + i) % N]); if (path[0][2] > path.at(-1)[2]) path.reverse();          // from the pack to the chest
+  const last = path.at(-1), belt = s.hull([0, low, s.J.Hips.p[2]], [0, 1, 0], [0, 0, 1], { wide: .022 }).pts, round = belt.reduce((t, p, i) => t + hypot(...sub(p, belt[(i + 1) % belt.length])), 0), from = abs(last[0]), to = round * .39, M = 16;
+  for (let i = 1; i <= M; i++) { const t = i / M, u = 1 - t; path.push(wrap(s, u * u * last[1] + 2 * u * t * (low + .012) + t * t * low, x * (u * u * from + 2 * u * t * (from + .01) + t * t * to)).p); }
+  const straight = path.length - M; for (let r = 0; r < 3; r++) path = path.map((p, i) => (i < straight - 3 || !path[i + 1] ? p : lerp(p, lerp(path[i - 1], path[i + 1], .5), .5)));
+  const mid = y => [0, y, c[2]]; let side = n; const frame = path.map((p, i) => { const t = unit(sub(path[i + 1] || p, path[i - 1] || p)); let r = i < straight ? cross(t, n) : cross(t, side); if (dot(r, sub(p, i < straight ? c : mid(p[1]))) < 0) r = r.map(v => -v); r = unit(r); let q = unit(cross(r, t)); if (dot(q, side) < 0) q = q.map(v => -v); side = q; return { r, q }; });
+  const K = path.length - 1; for (const [f, flip] of [[1, 0], [-1, 1]]) B.sheet(K, 2, (u, v, i, j) => { const { r, q } = frame[i], half = (j - 1) * w / 2 * mix(1, .45, smooth(straight - 1, straight + 5, i)); return { p: plus(plus(path[i], r, .0055 + (f > 0 ? .003 : 0)), q, half), u: i * .024, w: half }; }, { flip: x < 0 === !flip });
+}
 function straps(B, s, c, low, w, back, narrow = false) {
   for (const x of [1, -1]) {
-    // Keep a narrow strap on the shoulder instead of picking up the
-    // raised edge of a shirt collar. Let the waist strap overlap it.
-    const side = (narrow ? .108 : .094) * s.k;
+    // Keep the strap on the shoulder instead of picking up the raised
+    // edge of a collar. Let the waist strap overlap a narrow one.
+    const side = (narrow ? .108 : .114) * s.k;
     const ring = s.hull([x * side, s.J.Chest.p[1] + .08 * s.k, s.J.Chest.p[2]], [1, 0, x * .10], [0, 1, 0],
-      { wide: narrow ? .021 * s.k : .032, keep: p => p[1] > low });
+      { wide: (narrow ? .021 : .024) * s.k, keep: p => p[1] > low });
     const ends = p => p[1] > low + (narrow ? .004 : .012) && (p[2] > back + .05 || p[1] > low + .20);
+    if (!narrow) { carrier(B.ink(c, WOVEN), s, ring, w, x, low, ends); continue; }
     keepArc(B.ink(c, WOVEN), ring, w, ends);
     const f = ring.pts.reduce((m, p) => (p[1] > low && p[1] < low + .05 && p[2] > m[2] ? p : m), [0, 0, -9]);
     if (f[2] <= -9) continue;
@@ -279,7 +374,7 @@ function straps(B, s, c, low, w, back, narrow = false) {
 }
 function panel(B, s, c, { top, waist, bottom, chest, hip, loose = 1 }) { // the front of an apron, laid round the body; below the hips it goes with the trousers or skirt under it
   const crotch = s.J['UpperLeg.L'].p[1] - .02; B.ink(c, WOVEN);
-  for (const f of [1, 0]) B.sheet(16, 24, (u, w) => { const y = mix(top, bottom, w), half = (y > waist ? mix(hip * .80, chest, smooth(waist, top, y) ** .6) : mix(hip * .80, hip, smooth(waist, waist - .03, y))) * s.k, d = (u - .5) * 2 * half, q = wrap(s, max(y, crotch - .02), d), low = smooth(waist, bottom, y), hang = .006 + (.010 + .006 * sin(u * 15 + 1)) * low * loose; const p = plus(q.p, q.n, hang + (f ? .003 : 0)); return { p: [p[0], y, p[2]], u: d, w: y }; }, { flip: !f }); B.on('follow');
+  for (const f of [1, 0]) B.sheet(16, 24, (u, w) => { const y = mix(top, bottom, w), half = (y > waist ? mix(hip * .80, chest, smooth(waist, top, y) ** .6) : mix(hip * .80, hip, smooth(waist, waist - .03, y))) * s.k, d = (u - .5) * 2 * half, q = wrap(s, max(y, crotch - .02), d), low = smooth(waist, bottom, y), hang = .006 + (.010 + .006 * sin(u * 15 + 1)) * low * loose; const p = plus(q.p, q.n, hang + (f ? .003 : 0)); B.on(y < waist ? 'lap' : 'follow'); return { p: [p[0], y, p[2]], u: d, w: y }; }, { flip: !f }); B.on('follow');
 }
 // a sleeveless vest with reflective bands: the garment below, a little larger, cut by distance to the armholes, neck and hem
 function overlay(B, s, c) {
@@ -337,13 +432,14 @@ export const HELD = {
   'cup-iced': ['cup', (B, c, side, G) => { const M = builder(); M.ink('#e9eef0', GLOSS).lathe([[0, -.062], [.0290, -.062], [.0425, .058], [.0440, .058], [.0440, .062], [.0400, .072], [.026, .084], [0, .088]], 26); G.push(M); B.ink([.075, .030, .012], [.15, 0, 0]).lathe([[0, -.060], [.0278, -.060], [.0390, .040], [0, .042]], 24).ink('#eef3f5', GLOSS); for (const [x, y, z] of [[.012, .042, .006], [-.014, .044, -.004], [.002, .040, -.016], [-.004, .045, .017]]) B.box([x, y, z], [.018, .016, .018], .004); B.ink(c || '#23312a', PLASTIC).tube([[.006, -.03, 0], [-.006, .135, .008]], .0036, 7); }],
   cigarette: ['tip', (B) => { B.ink('#f4f2ee', PAPER).tube([[0, .008, 0], [0, .058, 0]], .0038, 7).ink('#c98b4a', PAPER).tube([[0, -.020, 0], [0, .009, 0]], .0039, 7).ink([1.2, .30, .06], GLOW).tube([[0, .058, 0], [0, .062, 0]], .0036, 7); }],
   book: ['both', (B, c) => { const col = c || '#6a2f33'; for (const x of [1, -1]) { for (const f of [1, 0]) B.ink('#f0ebdf', PAPER).sheet(8, 1, (u, w) => [x * (.002 + u * .134), .010 * sin(PI * min(1, u * 1.15)) * (f ? 1 : .0) + u * .022 - (f ? 0 : .003), (w - .5) * .200], { flip: (x > 0) === !!f }); B.ink(col, WOVEN).box([x * .072, .004, 0], [.142, .003, .212], .001, q => [q[0], q[1] + (x * q[0] + .07) * .158 - .004, q[2]]); B.ink('#8f8a80', PAPER); for (let i = 0; i < 9; i++) for (const s of [0]) B.box([x * .070, .0128 + .0095 * sin(1.7), -.076 + i * .019], [.094, .0002, .0022], .0001, q => [q[0], q[1] + x * q[0] * .06, q[2]]); } }],
+  flyer: ['tip', (B, c) => { B.ink('#f4f1e6', PAPER).box([0, .055, 0], [.105, .148, .0016], .0004).ink(c || '#d8552f', PAPER).box([0, .098, 0], [.090, .046, .0020], .0004).ink('#3a3a3c', PAPER); for (let i = 0; i < 3; i++) B.box([-.008, .056 - i * .020, 0], [.068, .006, .0020], .0004); }],
   spoon: ['tip', (B) => { B.ink('#c4c7ca', METAL).tube([[0, -.075, 0], [0, .0, .002], [0, .070, .0]], .0021, 6, { flat: 2.2 }).ball([0, .092, .001], [.0165, .024, .005], 12); }], 
   skewer: ['tip', (B, c) => { B.ink('#d6b987', WOOD).tube([[0, -.060, 0], [0, .165, 0]], .0016, 5); for (let i = 0; i < 4; i++) B.ink(i % 2 ? '#d9cdb4' : c || '#b4552a', [.35, 0, 0]).ball([.001 * (i - 1), .050 + i * .031, 0], [.0145, .0165, .012], 10); }],
   handbag: ['hang', (B, c) => { const col = c || '#7d5643'; B.ink(col, LEATHER).shade(.72); for (const z of [.030, -.030]) loop(B, .075, -.135, .140, .0052, z, 1); boxBag(B, [0, -.225, 0], [.28, .20, .115], col, { flap: 0, trim: null, soft: .16 }); B.ink('#b79a58', METAL).box([0, -.150, .050], [.030, .012, .004], .002); }],
   briefcase: ['hang', (B, c) => { const col = c || '#40332b'; B.ink(col, LEATHER).shade(.7); loop(B, .062, -.045, .045, .0068, 0, 1); boxBag(B, [0, -.180, 0], [.385, .270, .082], col, { flap: .42, soft: .02 }); }],
   'shopping-bag': ['hang', (B, c) => { const col = c || '#e9e4d8'; B.ink('#d8d2c4', WOVEN); for (const z of [.048, -.048]) loop(B, .060, -.150, .155, .0028, z, 1); B.ink(col, PAPER).box([0, -.300, 0], [.25, .30, .105], .003); B.ink(lerp(lin(col), [0, 0, 0], .55), PAPER).box([0, -.29, .0530], [.095, .050, .0006], .0002); }],
   'grocery-bag': ['hang', (B, c) => { B.ink(c || '#e8eceb', [.35, 0, 0]); for (const x of [.045, -.045]) B.tube(line(8, u => [x * mix(.25, 1, smooth(0, 1, u)), -.17 * u + .006, 0]), .010, 6, { flat: 1.6 }); B.box([0, -.270, 0], [.225, .22, .150], .060, q => [q[0] * (1 - .22 * (q[1] / .22 + .5)) + .006 * sin(q[1] * 60 + q[2] * 40), q[1] + .008 * sin(q[0] * 45), q[2] * (1 - .25 * (q[1] / .22 + .5)) + .005 * sin(q[0] * 70)]); }],
-  tote: ['shoulder', (B, c) => { const col = c || '#ebe3d2'; B.ink(col, WOVEN).shade(.85); for (const z of [.030, -.030]) B.tube(line(16, u => { const a = PI * u; return [cos(a) * mix(.075, .055, sin(a)), -.30 + sin(a) ** .6 * .315, z * (1 - .7 * sin(a))]; }), .010, 6, { flat: .3 }); boxBag(B, [0, -.475, 0], [.33, .355, .075], col, { soft: .03, grain: WOVEN }); }],
+  tote: ['shoulder', (B, c) => { const col = c || '#ebe3d2'; B.ink(col, WOVEN).shade(.85); for (const z of [.021, -.021]) B.tube(line(16, u => { const a = PI * u; return [cos(a) * mix(.075, .055, sin(a)), -.30 + sin(a) ** .6 * .315, z * (1 - .6 * sin(a))]; }), .010, 6, { flat: .3 }); B.ink(lin(col), WOVEN).box([0, -.475, 0], [.33, .355, .075], .012, sack(.33, .355, .075)); }],
   'paper-bag': ['hug', (B, c) => { B.ink(c || '#b98f62', PAPER).box([0, 0, 0], [.235, .30, .145], .004, q => [q[0] + .004 * sin(q[1] * 40), q[1], q[2] + .004 * sin(q[0] * 50)]).ink('#5d7d3a', [.6, 0, 0]); for (let i = 0; i < 5; i++) B.tube([[-.05 + i * .018, .10, .01], [-.06 + i * .025, .23 + .02 * (i % 2), .01 + .01 * i]], k => .006 * (1 - k * .5), 5); B.ink('#d59a55', PAPER).tube([[.05, .10, -.02], [.075, .26, -.03]], .021, 9); }],
   'bag-roof': ['crown', (B, c) => { boxBag(B, [0, .055, .02], [.36, .075, .27], c || '#2b2f36', { soft: .03 }); }],
   tray: ['both', (B, c) => { B.ink(c || '#6b4a32', WOOD).box([0, .012, .10], [.40, .014, .29], .006); for (const [x, z, w, d] of [[0, -.04, .40, .010], [0, .24, .40, .010], [.195, .10, .010, .29], [-.195, .10, .010, .29]]) B.box([x, .028, z], [w, .024, d], .003); for (const [x, z, r, col] of [[-.085, .10, .070, '#f1ede4'], [.095, .13, .055, '#3a2a22'], [.09, .03, .038, '#f1ede4']]) B.at([x, .020, z]).ink(col, GLOSS).lathe([[r * .5, 0], [r * .55, .004], [r, r * .85], [r * .94, r * .85], [r * .5, .010], [0, .010]], 20).at(); }],
@@ -352,6 +448,8 @@ export const HELD = {
   trolley: ['ground', (B, c, side, G, len) => { const col = c || '#5d3f63', h = .52; B.ink('#9a9da1', METAL); for (const x of [.13, -.13]) B.tube([[x, 0, 0], [x, -len + .07, 0]], .0065, 7); B.ink('#1f2125', RUBBER).tube([[-.135, 0, 0], [.135, 0, 0]], .0125, 9); boxBag(B, [0, -len + .10 + h / 2, -.105], [.32, h, .19], col, { flap: .24, soft: .04, grain: WOVEN }); for (const x of [.17, -.17]) wheel(B, [x, -len + .075, -.03], .075, .022); }, { reach: -.42 }],
   stroller: ['push', (B, c) => { const col = c || '#3a4656', M = '#a7abaf'; B.ink(M, METAL); for (const x of [.23, -.23]) { B.tube([[x, .98, -.02], [x, .80, .10], [x, .50, .38], [x, .10, .74]], .0095, 8); B.tube([[x, .62, .27], [x, .32, .22], [x, .11, .10]], .0085, 8); B.tube([[x, .34, .22], [x, .30, .55]], .0085, 8); } B.ink('#1f2125', RUBBER).tube([[-.23, .98, -.02], [.23, .98, -.02]], .0135, 9); B.ink(col, WOVEN).box([0, .40, .40], [.34, .045, .30], .015).box([0, .59, .235], [.34, .40, .045], .015, q => [q[0], q[1], q[2] - q[1] * .30]).box([0, .24, .62], [.28, .025, .16], .008); for (const f of [1, 0]) B.sheet(12, 8, (u, w) => { const a = mix(-.15, 1.75, u), x = (w - .5) * 2, r = .30 * (1 - .10 * x * x); return [x * .20, .74 + sin(a) * r * .62, .20 + cos(a) * r * 1.02 - .01 * (f ? 0 : 1)]; }, { flip: !!f }); B.ink(col, WOVEN).shade(.7).box([0, .20, .30], [.32, .10, .26], .03); for (const x of [.235, -.235]) { wheel(B, [x, .10, .10], .10, .032); wheel(B, [x, .085, .74], .085, .030); } B.ink('#1f2125', RUBBER).tube([[-.19, .52, .54], [0, .535, .60], [.19, .52, .54]], .012, 8); }],
   baton: ['grip', (B, c) => { B.ink('#1b1c1f', PLASTIC).tube([[0, -.065, 0], [0, .070, 0]], .0165, 12).ink([1.5, .10, .05], GLOW).tube([[0, .070, 0], [0, .40, 0], [0, .415, 0]], k => (k > .98 ? .010 : .0175), 12); }],
+  // an extending steel baton, open: a rubber grip and two thinner tubes. About .6 m long (estimated)
+  'police-baton': ['grip', (B, c) => { B.ink(c || '#17181a', RUBBER).tube([[0, -.085, 0], [0, .100, 0]], .0150, 12).ink('#2a2c30', METAL).tube([[0, .100, 0], [0, .300, 0]], .0110, 10).tube([[0, .300, 0], [0, .500, 0]], .0085, 10).ball([0, .505, 0], [.0115, .0115, .0115], 8); }],
   // no maker's shape or mark: a yellow body, a black grip, two dark cartridges in front
   'stun-gun': ['grip', (B, c) => { B.ink('#1a1b1e', RUBBER).box([0, -.012, -.006], [.030, .104, .040], .009, q => [q[0], q[1], q[2] + q[1] * .16]); B.ink(c || '#d8b21c', PLASTIC).box([0, .062, .040], [.034, .044, .150], .010); B.ink('#1a1b1e', PLASTIC).box([0, .062, .118], [.030, .038, .022], .004).box([0, .036, .034], [.008, .006, .056], .002).box([0, .022, .060], [.008, .030, .006], .002).box([0, .088, .030], [.010, .008, .070], .002); }],
   broom: ['pole', (B, c) => { B.ink('#b08a55', WOOD).tube([[0, .42, 0], [0, -.80, 0]], .0125, 8); B.ink('#8d2f2f', PLASTIC).box([0, -.81, 0], [.12, .05, .035], .008); B.ink(c || '#c9a65a', STRAW); for (let i = 0; i < 26; i++) { const x = (i % 13 - 6) / 6, z = i < 13 ? .008 : -.008; B.tube([[x * .055, -.82, z], [x * .125, -1.10 + .012 * sin(i * 5), z * 2.4]], .0045, 4); } }],
@@ -360,10 +458,13 @@ export const HELD = {
     B.at([0, -.235, 0]); shape(D / 2, false, col); shape(-D / 2, true, col.map(x => x * .35)); B.ink(col.map(x => x * .32), [.22, 0, 0]).sheet(ring.length, 1, (u, w, i) => { const p = ring[i % ring.length]; return [p[0], p[1], (w - .5) * D]; }, { round: true }); B.ink([.006, .004, .003], RUBBER).sheet(24, 1, (u, w) => [sin(TAU * u) * .050 * w, .315 + cos(TAU * u) * .050 * w, D / 2 + .0008], { round: true, flip: true }); B.ink('#e6d9bd', PLASTIC).tube(line(24, u => [sin(TAU * u) * .052, .315 + cos(TAU * u) * .052, D / 2 + .0008]), .0018, 4);
     B.ink('#2a1c14', WOOD).box([0, .665, D / 2 - .002], [.050, .56, .018], .006).box([0, .115, D / 2 + .004], [.150, .024, .008], .003); B.ink(col.map(x => x * .4), WOOD).box([0, 1.02, D / 2 - .010], [.068, .16, .014], .004, q => [q[0], q[1], q[2] - max(0, q[1] + .08) * .22]); B.ink('#c9ccd0', METAL); for (let i = 0; i < 12; i++) B.box([0, .43 + .52 * (1 - 2 ** (-i / 12)) * 1.0, D / 2 + .0076], [.047, .0014, .0014], .0004); for (let i = 0; i < 6; i++) { const x = (i - 2.5) * .0088; B.tube([[x * 1.15, .118, D / 2 + .010], [x * .82, .945, D / 2 + .0095]], .00055, 4); B.ball([(i < 3 ? 1 : -1) * .042, .975 + (i % 3) * .042, D / 2 - .020], [.008, .006, .006], 6); } B.at(); }],
   leash: ['line', (B, c) => { B.ink(c || '#b5402f', WOVEN).sheet(6, 16, (u, w) => [cos(TAU * u) * .0045, -w, 4 * w * (1 - w) + sin(TAU * u) * .035], { round: true }); }],
+  ...GOODS,
 };
 
 // ---- putting it on a person ----------------------------------------------------------------------------------------
 export const NAMES = [...Object.keys(WORN), ...Object.keys(HELD)];
+// One held thing by itself, as plain arrays: a counter, a shelf (interact/till.js).
+export function shapeOf(name, colour, side = 'R') { const B = builder(); HELD[name][1](B, colour, side, [], 0); return { position: B.v, normal: shading(B.v, B.idx), color: B.col, index: B.idx }; }
 // What a prop hangs on: { name, worn, joint, grip }. Spots inside the hand come from the finger joints at run time.
 export function prop(name) {
   if (WORN[name]) return { name, worn: true, joint: /glasses|mask|ear|head|hat|cap|beanie|beret|straw|helmet|crown|pointed|hood|bow|beard/.test(name) ? 'Head' : /belt/.test(name) ? 'Hips' : 'Chest', grip: null };
@@ -467,13 +568,22 @@ export function fit(source, list) {
   for (const x of list) { B.at().on('follow').ink('#808080', PLASTIC); WORN[x.name](B, s, x.colour || '#30343a', lens, x, F); }
   const whole = l => l.whole ||= l.w[0] + l.w[1] + l.w[2] + l.w[3] > 4 ? 1 : 255;
   const tied = b => {
-    if (!b.idx.length) return null; const n = b.rig.length, j = new Uint16Array(n * 4), w = new Uint8Array(n * 4), a = packed(b, r => (r === 'follow' || r === 'neck' ? .034 : r.l ? .026 : 0));
+    if (!b.idx.length) return null; const n = b.rig.length, j = new Uint16Array(n * 4), w = new Uint8Array(n * 4), a = packed(b, r => (r === 'follow' || r === 'trunk' || r === 'lap' || r === 'neck' || r.k < 1 ? .034 : r.l ? .026 : 0));
     for (let i = 0; i < n; i++) {
       const r = b.rig[i], p = [b.v[i * 3], b.v[i * 3 + 1], b.v[i * 3 + 2]], o = i * 4;
       if (typeof r === 'string' && at[r] != null) { j[o] = at[r]; w[o] = 255; continue; }
       if (r === 'neck') { const k = smooth(-.01, .05, p[1] - s.J.Neck.p[1]); j[o] = at.Chest; j[o + 1] = at.Neck; w[o + 1] = Math.round(k * 200); w[o] = 255 - w[o + 1]; continue; }
       const q = r.l ? [r.l, r.i] : s.nearest(p); if (!q) { j[o] = at.Chest; w[o] = 255; continue; }
       const [l, k] = q; let left = 255, top = 0; for (let c = 0; c < 4; c++) { j[o + c] = l.j[k * 4 + c]; w[o + c] = Math.round(l.w[k * 4 + c] * whole(l)); left -= w[o + c]; if (w[o + c] > w[o + top]) top = c; } w[o + top] += left;
+      if (r === 'lap' && ![0, 1, 2, 3].some(c => w[o + c] && /Skirt/.test(s.names[j[o + c]]))) { // over trousers: a flat cloth that bends at the hips, not two legs of it
+        const hip = s.J['UpperLeg.L'].p, leg = smooth(hip[1] + .06 * s.k, hip[1] - .10 * s.k, p[1]), left = smooth(-.10, .10, p[0] * Math.sign(hip[0])); w[o + 3] = 0;
+        for (const [c, name, k] of [[0, 'Hips', 1 - leg], [1, 'UpperLeg.L', leg * left], [2, 'UpperLeg.R', 0]]) { j[o + c] = at[name]; w[o + c] = c < 2 ? Math.round(k * 255) : 255 - w[o] - w[o + 1]; }
+      }
+      if (r === 'trunk' || r.tie) for (let c = 0; c < 4; c++) if (/Leg|Foot|Toe|Skirt/.test(s.names[j[o + c]])) j[o + c] = at.Hips;
+      if (r.tie) { // partly the clothes there (1 - k), partly joints of its own: the four that count most
+        const all = {}; for (let c = 0; c < 4; c++) all[j[o + c]] = (all[j[o + c]] || 0) + w[o + c] / 255 * (1 - r.k); for (const b in r.tie) all[at[b]] = (all[at[b]] || 0) + r.tie[b] * r.k;
+        const four = Object.entries(all).sort((x, y) => y[1] - x[1]).slice(0, 4), sum = four.reduce((t, x) => t + x[1], 0); let rest = 255; for (let c = 3; c >= 0; c--) { j[o + c] = four[c]?.[0] ?? 0; rest -= w[o + c] = c ? Math.round((four[c]?.[1] || 0) / sum * 255) : rest; }
+      }
     }
     a.attributes.skinIndex = [j, 4]; a.attributes.skinWeight = [w, 4, true]; return a;
   };

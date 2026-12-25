@@ -49,6 +49,21 @@ const load = code => import('data:text/javascript,' + encodeURIComponent(code));
   const once = { ...mesh, count: 10, geometry: {}, instanceMatrix: dropped, instanceColor: null };
   objects.update(once); once.count = 50; objects.instances(once, true);
   assert.equal(attributes.get(dropped).buffer.data.length, 800, 'a mesh that drops its own copy is uploaded whole');
+  const full = attr(5000, 16), matrices = full.array;
+  let reads = 0, uploads = 0;
+  full.onUploadCallback = () => { uploads++; };
+  Object.defineProperty(full, 'array', { get() { reads++; return matrices; } });
+  attributes.instances(full, gl.ARRAY_BUFFER, 10, false);
+  assert.equal(attributes.get(full).buffer.data.at(-1), 1);
+  reads = 0;
+  attributes.instances(full, gl.ARRAY_BUFFER, 5000, true);
+  attributes.instances(full, gl.ARRAY_BUFFER, 5000, false);
+  assert.equal(reads, 0, 'a new pass or count does not scan an unchanged full buffer');
+  matrices.fill(0, 0, 16); matrices[28] = 7; full.version++;
+  attributes.instances(full, gl.ARRAY_BUFFER, 5000, false);
+  assert.equal(uploads, 2);
+  assert.equal(attributes.get(full).buffer.data[15], 1, 'empty matrices are still filled on a later upload');
+  assert.equal(attributes.get(full).buffer.data[28], 7);
 }
 { // A large room is not filled at the start. Slots nobody set still read, and arrive, as identity matrices.
   const id = 'node_modules/three/src/objects/InstancedMesh.js', url = f => new URL('../node_modules/three/src/' + f, import.meta.url).href;
@@ -126,23 +141,38 @@ assert.match(lean('webgl/WebGLShadowMap.js'), /new WebGLRenderTarget\( _shadowMa
   workers[0].done = USED; await run(20); assert.equal(made.length, 2, 'no swap while tiles wait');
   quiet = true; await run(10); assert.equal(made.length, 3); made[2].start(); await null; await run(30);
   assert.deepEqual([names(), made.length], ['new2', 3], 'a fresh one stays');
+  // A fast flight: the second one goes as soon as its hands are empty, and does not come back before the flight slows down.
+  workers.push(one('second')); quiet = false; workers[0].busy = workers[1].busy = 2; globalThis.__koopRush = true;
+  try {
+    await run(3); assert.equal(workers.length, 2, 'never with a tile in hand');
+    workers[1].busy = 0; await run(1); assert.equal(names(), 'new2');
+    workers[0].busy = PILE; workers[0].done = 0; await run(9); assert.deepEqual([names(), made.length], ['new2', 3], 'a pile calls nobody');
+  } finally { delete globalThis.__koopRush; }
+  await run(2); made[3].start(); await null; await run(1); assert.equal(names(), 'new2,new3', 'and then it does');
 }
 { // The tree worker leaves when idle, never with a job open, and reads the trees again when it comes back.
   const realT = globalThis.setTimeout, realC = globalThis.clearTimeout, W0 = globalThis.Worker, O0 = globalThis.OffscreenCanvas; let due = [];
   const later = () => { const d = due; due = []; for (const x of d) if (x.f) x.f(); }, all = [], settle = () => new Promise(ok => setImmediate(ok));
   class Fake { constructor() { this.got = []; this.gone = false; all.push(this); } postMessage(m) { assert(!this.gone, 'asked after it left'); this.got.push(m); } terminate() { this.gone = true; } }
   globalThis.setTimeout = f => { const t = { f }; due.push(t); return t; }; globalThis.clearTimeout = t => { if (t) t.f = null; };
+  const oldPage = globalThis.document;
+  const page = globalThis.document = Object.assign(new EventTarget(), { hidden: false });
   globalThis.Worker = Fake; globalThis.OffscreenCanvas ||= class {};
   try {
     const { treeWork } = await import('../public/props-ext/street-tree-work.js'), work = treeWork(), reply = (w, k, v) => w.onmessage({ data: [w.got[k][0], v] });
     const heads = work.run('open', 'trees.bin'); await settle(); reply(all[0], 0, ['h']); assert.deepEqual(await heads, ['h']);
     const g = work.run('grow', 'plan', 'close'); await settle(); later(); assert(!all[0].gone, 'a tree is growing'); reply(all[0], 1, 'tree'); assert.equal(await g, 'tree');
-    later(); assert(all[0].gone, 'the tree worker leaves');
+    later(); assert(!all[0].gone, 'no teardown while playing');
+    page.hidden = true; page.dispatchEvent(new Event('visibilitychange'));
+    assert(all[0].gone, 'the idle tree worker leaves in the background');
+    page.hidden = false;
     const two = [work.run('grow', 'gink', 'close'), work.run('grow', 'zelk', 'close')]; await settle();
     assert.equal(all.length, 2, 'one comes back for both'); assert.deepEqual(all[1].got.map(m => m[1]), ['open'], 'and reads the trees first');
+    page.hidden = true; page.dispatchEvent(new Event('visibilitychange'));
+    assert(!all[1].gone, 'never terminate while reading the tree book');
     reply(all[1], 0, ['h']); await settle(); assert.deepEqual(all[1].got.map(m => m[2]), ['trees.bin', 'gink', 'zelk']); reply(all[1], 1, 'a'); reply(all[1], 2, 'b'); assert.deepEqual(await Promise.all(two), ['a', 'b']); work.close();
 
-  } finally { Object.assign(globalThis, { setTimeout: realT, clearTimeout: realC }); W0 ? globalThis.Worker = W0 : delete globalThis.Worker; O0 ? globalThis.OffscreenCanvas = O0 : delete globalThis.OffscreenCanvas; }
+  } finally { if (oldPage) globalThis.document = oldPage; else delete globalThis.document; Object.assign(globalThis, { setTimeout: realT, clearTimeout: realC }); W0 ? globalThis.Worker = W0 : delete globalThis.Worker; O0 ? globalThis.OffscreenCanvas = O0 : delete globalThis.OffscreenCanvas; }
   console.log('resting tree worker ok');
 }
 console.log('instanced buffers ok');
@@ -172,6 +202,7 @@ try {
     let target = original, face = 4, mip = 2;
     const renderer = {
       getContext: () => gl, properties: { has: t => props.has(t), get: t => props.get(t) },
+      initTexture(t) { if (!props.has(t)) throw Error('missing sheet'); },
       resetState() { unpack.clear(); target = null; face = mip = 0; },
       state: { pixelStorei(k, v) { unpack.set(k, v); gl.pixelStorei(k, v); } },
       setRenderTarget(t, f, l) { target = t; face = f; mip = l; },
@@ -224,14 +255,25 @@ try {
     };
     const third = level(large, 2, 64, 48), skipped = [await stats.now(large, 2), off(third, level(large, 0, 64, 48)), await stats.now(large, 2)];
     // A sheet of fixed storage with cells that are drawn again: every level must equal the one of a whole sheet drawn anew.
-    const cell = (hue, word) => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); g.fillStyle = `hsl(${hue} 60% 35%)`; g.fillRect(0, 0, 128, 32); g.fillStyle = '#fff'; g.font = '20px sans-serif'; g.fillText(word, 6, 23); return c; };
+    const cell = (hue, word) => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); g.fillStyle = `hsl(${hue} 60% 35%)`; g.fillRect(0, 0, 128, 32); g.fillStyle = '#fff'; g.font = '20px Arial, sans-serif'; g.fillText(word, 6, 23); return c; };
     const sheet = (t, cells) => {
       const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); cells.forEach((k, i) => g.drawImage(k, (i & 1) * 128, (i >> 1) * 32));
       props.set(t, { __webglTexture: gl.createTexture() }); gl.bindTexture(T, props.get(t).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); t === names ? (gl.texStorage2D(T, 9, gl.SRGB8_ALPHA8, 256, 256), gl.texSubImage2D(T, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c)) : gl.texImage2D(T, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(T); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
     };
     const words = Array.from({ length: 16 }, (_, i) => cell(i * 20, 'Road ' + i)), names = { name: 'names', colorSpace: 'srgb', image: { width: 256, height: 256 } }, want = { name: 'want', colorSpace: 'srgb' };
+    const prior = reads;
     sheet(names, words); const old = props.get(names).__webglTexture, write = await stats.cells(names, 128, 32);
+    noise.image = { width: 128, height: 128 };
+    const originalNoise = props.get(noise).__webglTexture;
+    if (await stats.sheet(noise) || props.get(noise).__webglTexture !== originalNoise) throw Error('replaced a noisy sheet');
+    if (reads !== prior) throw Error('sheet read its score before inspection');
+    const records = stats.list.slice(-2);
+    for (const [i, name] of [names.name, noise.name].entries()) {
+      const row = records[i];
+      if (row[0] !== name || !Number.isFinite(row[3]) || (row[3] >= 30) !== row[4] || row[4] !== (i === 0)) throw Error('wrong sheet score ' + row);
+    }
+    if (reads !== prior + 1) throw Error('expected one page of quality scores');
     const next = [...words]; next[5] = cell(200, 'New name'); next[14] = cell(90, 'Other'); sheet(want, next);
     for (const i of [5, 14]) write(next[i], (i & 1) * 128, 224 - (i >> 1) * 32);
     const cells = Array.from({ length: 9 }, (_, l) => off(level(names, l, 256 >> l, 256 >> l), level(want, l, 256 >> l, 256 >> l)));
@@ -248,6 +290,39 @@ try {
     encoder.ready(); encoder.ready();
     if (polls !== complete) throw Error('ready shader polled again');
     upload(plain, 128, 128, (x, y) => [x, y, 90, 255]); up.length = 0;
+    const room = stats.array(128, 2, true), firstRead = reads;
+    for (const [image, layer, accept] of [[plain, 0, true], [noise, 1, false]]) {
+      const task = room.put(image, layer);
+      while (!task.done()) await new Promise(r => setTimeout(r, 5));
+      if (task.finish() !== accept) throw Error('wrong quality decision for ' + image.name);
+    }
+    if (reads !== firstRead) throw Error('array layers read back their scores');
+    // The block can leave between two encoding turns. The second turn must
+    // not bind a released source or leave a rejected layer in the atlas.
+    const moved = { name: 'moved', colorSpace: 'srgb' };
+    const big = stats.array(1024, 1, true);
+    upload(moved, 1024, 1024, () => [128, 80, 50, 255]); up.length = 0;
+    const pending = big.put(moved, 0);
+    gl.deleteTexture(props.get(moved).__webglTexture); props.delete(moved);
+    if (!pending.done() || pending.finish() || !pending.stale || gl.getError()) throw Error('encoding continued after removal');
+    gl.deleteTexture(big.tex);
+    upload(moved, 128, 128, () => [128, 80, 50, 255]); up.length = 0;
+    const retired = room.put(moved, 1);
+    while (!retired.done()) await new Promise(r => setTimeout(r, 5));
+    const obsolete = props.get(moved).__webglTexture;
+    props.delete(moved); upload(moved, 128, 128, () => [60, 140, 80, 255]); up.length = 0;
+    gl.deleteTexture(obsolete);
+    if (retired.finish() || !retired.stale) throw Error('committed a replaced source');
+    const retry = room.put(moved, 1);
+    while (!retry.done()) await new Promise(r => setTimeout(r, 5));
+    if (!retry.finish() || retry.stale || reads !== firstRead || gl.getError()) throw Error('layer not reusable');
+    gl.deleteTexture(props.get(moved).__webglTexture);
+    const changed = room.put(plain, 1);
+    while (!changed.done()) await new Promise(r => setTimeout(r, 5));
+    const limit = stats.limit; stats.limit = 0;
+    if (changed.finish() || reads !== firstRead + 1) throw Error('ignored a new quality limit');
+    stats.limit = limit;
+    gl.deleteTexture(room.tex);
     const e = encoder.encode(props.get(plain).__webglTexture, 128, 128, 8, true, 'bytes'); while (!e.done()) await new Promise(r => setTimeout(r, 5));
     e.finish(); props.set(twin, { __webglTexture: gl.createTexture() }); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, props.get(twin).__webglTexture);
     e.levels.forEach((l, i) => gl.compressedTexImage2D(T, i, encoder.format(true), l.width, l.height, 0, l.data));
@@ -284,7 +359,7 @@ try {
     assert.equal(out.stacked, true); assert.equal(out.format, 8);
     assert.equal(out.skipped[0], true); assert.ok(out.skipped[1] < 2, 'the small levels stay the same: ' + out.skipped[1]); assert.equal(out.skipped[2], false, 'nothing to pack without an upload');
     assert.ok(out.after[4] < 1.5, 'encoded in turns: ' + out.after[4]);
-    assert.equal(out.repacked, 8); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
+    assert.equal(out.repacked, 9); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
     assert.equal(out.gl, 0);
     console.log(`texture packer ok, ${bc7 ? 'BC7' : 'ASTC'}, rms error ` + out.after.map(x => x.toFixed(2)));
   }

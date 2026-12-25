@@ -67,11 +67,11 @@ async function visit({place,vehicle,weather,index,capture}) {
     assert.equal(play.st.mode,'walk');
     const takeoff=await step(1,'KeyG');
     assert.equal(takeoff.player.model,'sky_suit');
-    assert.equal(takeoff.player.thrust,0);
+    assert.ok(takeoff.player.thrust<.1,"the jets build up");
     await step(12,'KeyG','Space');
     assert.equal(play.st.mode,'fly','holding G must not retract the suit');
     const lift=await step(18,'Space','ShiftLeft');
-    assert.ok(lift.player.thrust>0 && lift.player.pitch===0);
+    assert.ok(lift.player.thrust>0 && Math.abs(lift.player.pitch)<.05);
     save('lift');
     const forward=await step(16,'KeyW','Space');
     assert.ok(forward.player.thrust>0 && forward.player.pitch>0);
@@ -85,6 +85,17 @@ async function visit({place,vehicle,weather,index,capture}) {
       play.flyTo(0,0);
       await play.step(1);
       assert.ok(play.autoFly.on && play.st.mode==='fly');
+      // The browser's flight camera: a wider lens at speed, closer to the suit and further above it.
+      const seen=()=>{
+        const {camera:c,player:p}=play.frame(),[x,y,z]=c.position.map((v,i)=>v-p.position[i]-(i===1?1.6:0));
+        return {fov:c.verticalFov,far:Math.hypot(x,y,z)*Math.tan(c.verticalFov*Math.PI/360),rise:y/Math.hypot(x,y,z)};
+      };
+      const slow=seen();
+      await play.step(420);
+      const fast=seen();
+      assert.ok(play.autoFly.on && play.st.flyVel.length()>70);
+      assert.ok(fast.fov>slow.fov+1 && fast.far<slow.far*.85 && fast.rise>slow.rise+.15,JSON.stringify({slow,fast}));
+      assert.deepEqual(seen(),fast,'reading a frame does not move the camera');
     }
     assert.ok(play.ground.chunks.size<=9 && play.ground.tiles.size<=4);
     assert.ok(!globalThis.document && !globalThis.window);

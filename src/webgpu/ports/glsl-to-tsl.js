@@ -6,6 +6,7 @@
 //   any are emitted as real functions. The others are expanded where they are called.
 // - An early return cannot be expanded in place, so the rest of the body moves into the other branch.
 // - Every local and every argument becomes a variable of its own, because a node is evaluated where it is first used.
+import { pixelStep } from '../light/pixel.js';
 import * as TSL from 'three/tsl';
 import { Color, DataArrayTexture, DataTexture, Matrix3, Matrix4, Vector2, Vector3, Vector4 } from 'three/webgpu';
 
@@ -159,7 +160,7 @@ class Parser {
       }
       const d = this.declarators(type);
       if (q.has('uniform')) for (const v of d.list) g.uniforms.set(v.name, { type, size: v.size && v.size.v });
-      else if (q.has('varying') || q.has('in') || q.has('out') || q.has('attribute')) for (const v of d.list) g.varyings.set(v.name, { type, attribute: q.has('attribute') });
+      else if (q.has('varying') || q.has('in') || q.has('out') || q.has('attribute')) for (const v of d.list) g.varyings.set(v.name, { type, size: v.size && v.size.v, attribute: q.has('attribute') });
       else g.consts.push(d);
     }
     return g;
@@ -254,6 +255,8 @@ export class Shader {
     return type === 'bool' ? val(TSL.bool(false), type) : isMat(type) ? val(TSL[type](TSL.float(0)), type) : val(TSL[type](TSL.float(0)), type);
   }
 
+  // Whether the text reads or writes a varying that is a list.
+  lists(body) { let found = false; walk(body, x => { found ||= x.k === 'index' && x.a.k === 'name' && !!this.g.varyings.get(x.a.v)?.size; }); return found; }
   statement(s, scope) {
     switch (s.k) {
       case 'declare': for (const d of s.list) scope.vars.set(d.name, this.store(d.init ? this.eval(d.init, scope) : this.zero(s.type), this.g.structs.has(s.type) ? undefined : s.type)); return;
@@ -265,8 +268,14 @@ export class Shader {
         return;
       }
       case 'for': {
+        const from = this.eval(s.from, scope), to = this.eval(s.to, scope);
+        // The stages pass no lists. Each entry travels on its own and is reached by number, so such a loop is written out.
+        if (s.op === '<' && from.c !== undefined && to.c !== undefined && this.lists(s.body)) {
+          for (let k = from.c; k < to.c; k++) { const turn = this.child(scope); turn.vars.set(s.v, num(k, s.type)); this.statement(s.body, turn); }
+          return;
+        }
         const name = 'k' + this.loops++;
-        Loop({ start: this.eval(s.from, scope).n, end: this.eval(s.to, scope).n, type: s.type, condition: s.op, name }, args => {
+        Loop({ start: from.n, end: to.n, type: s.type, condition: s.op, name }, args => {
           const inner = this.child(scope); inner.vars.set(s.v, val(args[name], s.type)); this.statement(s.body, inner);
         });
         return;
@@ -400,7 +409,8 @@ export class Shader {
     }
     if (f in SAME) {
       if (f === 'atan' && args.length === 2) return val(TSL.atan(n[0], n[1]), args[0].t);
-      return val(TSL[f](...n), wide(args));
+      const out = TSL[f](...n);
+      return val(/^(dFd|fwidth)/.test(f) ? out.mul(pixelStep) : out, wide(args));
     }
     if (f in COMPARE) return val(n[0][COMPARE[f]](n[1]), vecOf('bool', size(args[0].t)));
     switch (f) {

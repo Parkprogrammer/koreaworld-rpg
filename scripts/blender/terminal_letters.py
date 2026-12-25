@@ -68,6 +68,20 @@ TYPE = {
     '혼': [R(2.8,9,4.4,1),R(.6,7.65,8.8,1.04),O(5,6,3.89,1.45,.98),
            R(4.2,3.52,1.6,1.03),R(0,2.47,10,1.05),R(.74,0,1.58,2.22),R(2.32,0,7.12,1.08)],
     '수': [[chevron(.35,5.16,9.3,4.84)],R(0,3.1,10,1.54),R(4.15,0,1.7,3.1)],
+    '센': [[chevron(0,4.6,5.4,5.2)],R(6.3,3.2,1.3,6.8),R(4.9,6.5,1.4,1.3),R(8.6,3.2,1.4,6.8),
+           [[(1.6,0),(10,0),(10,1.6),(3.3,1.6),(3.3,3.4),(1.6,3.4)]]],
+    '트': [[[(.6,3),(9.4,3),(9.4,4.4),(2.5,4.4),(2.5,5.8),(9,5.8),(9,7.1),(2.5,7.1),
+             (2.5,8.5),(9.4,8.5),(9.4,10),(.6,10)]],R(0,0,10,1.7)],
+    '럴': [[[(x*.5,4.9+y*1.24) for x,y in RIEUL]],
+           [[(8,4.7),(10,4.7),(10,10),(8,10),(8,8.2),(5.7,8.2),(5.7,6.9),(8,6.9)]], [RIEUL]],
+    '시': [[chevron(0,.6,7.4,9)],R(8.1,0,1.9,10)],
+    '티': [[[(0,.5),(6.7,.5),(6.7,2.25),(1.8,2.25),(1.8,4.26),(6,4.26),(6,6),(1.8,6),
+             (1.8,8.03),(6.7,8.03),(6.7,9.78),(0,9.78)]],R(8.1,0,1.9,10)],
+    '호': [R(2.8,9,4.4,1),R(.6,7.5,8.8,1.1),O(5,5.4,3.6,1.75,1.1),R(4.1,1.6,1.8,1.9),R(0,0,10,1.6)],
+    '남': [[[(0,5.2),(6.4,5.2),(6.4,6.7),(1.8,6.7),(1.8,10),(0,10)]],R(7.2,4.6,1.7,5.4),R(8.9,6.6,1.1,1.5),
+           [rect(1,0,8,4),rect(2.7,1.3,4.6,1.4)[::-1]]],
+    '선': [[chevron(0,4.4,6.4,5.4)],R(8.2,3.2,1.8,6.8),R(6,6.5,2.2,1.4),
+           [[(1.6,0),(10,0),(10,1.6),(3.3,1.6),(3.3,3.4),(1.6,3.4)]]],
     'mark': [[chevron(-1,0,8,10)], O(8.4,5.1,4.7,4.7,1.56)],
 }
 NAME = '서울고속버스터미널'
@@ -138,20 +152,20 @@ def detail(lime, glass, skirt, conc, warm_glow, transit_glow):
     store = lambda u,y,d: (-73.1-u, y, -99.32-d)
     latin(warm_glow, hotel, 'JW MARRIOTT', 0, 143.13, 23.4, 1.92, .26, 0x433e40)
     latin(warm_glow, store, 'SHINSEGAE', 0, 38.12, 14.2, 1.8, .24, 0xf3dfc1)
-    # From the northern frontage: negative local X reads left to right. From the
-    # boarding ramps east of the building it is negative local Z.
-    north = lambda u,y,d: (63.0-u,y,-98.55-d)
-    east = lambda u,y,d: (82+d,y,-15.5-u)
-    glyph(skirt,north,'mark',-.15,38.79,2.04,1.79,.26,color=0xBE3D45)
+    # On the south tower local X reads left to right. From the boarding ramps
+    # east of the building it is negative local Z.
+    south = lambda u,y,d: (63.0+u,y,79.66+d)
+    east = lambda u,y,d: (76.02+d,y,-15.5-u)
+    glyph(skirt,south,'mark',-.15,38.79,2.04,1.79,.26,color=0xBE3D45)
     glyph(skirt,east,'mark',-40.5,44.13,4.64,3.8,.38,color=0xBE3D45)
     for i,char in enumerate(NAME):
-        glyph(transit_glow,north,char,0,36.12-i*2.16,2.01,1.53,.24,.105)
+        glyph(transit_glow,south,char,0,36.12-i*2.16,2.01,1.53,.24,.105)
         glyph(transit_glow,east,char,-31.6+i*8.97,44.08,6.17,3.83,.37,.19)
     latin(transit_glow,east,'SEOUL EXPRESS BUS TERMINAL',4.28,40.67,60.3,1.67,.21)
     for i,char in enumerate('의류도매상가'):
-        glyph(skirt,north,char,(i-2.5)*1.03,15.85,.94,.96,.14,color=0x244565)
-    latin(skirt,north,'6.7.8',-.47,14.45,3.17,.84,.13)
-    glyph(skirt,north,'층',1.72,14.45,.96,.89,.13,color=0x244565)
+        glyph(skirt,south,char,(i-2.5)*1.03,15.85,.94,.96,.14,color=0x244565)
+    latin(skirt,south,'6.7.8',-.47,14.45,3.17,.84,.13)
+    glyph(skirt,south,'층',1.72,14.45,.96,.89,.13,color=0x244565)
 
     # Condensed retail directions on the projecting east fascia. The red
     # flower syllable stands out from the dark blue floor and category names.

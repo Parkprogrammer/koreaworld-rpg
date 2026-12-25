@@ -98,7 +98,7 @@ const uniforms = new WeakMap();
 function uniformsOf(material) {
   if (!uniforms.has(material)) {
     const s = { uniforms: {}, vertexShader: '', fragmentShader: '', defines: {} };
-    material.onBeforeCompile(s);
+    material.onBeforeCompile(s, globalThis.__koopRenderer); // some patches ask which renderer it is
     uniforms.set(material, s.uniforms);
   }
   return uniforms.get(material);
@@ -184,7 +184,8 @@ export function portPatched(node, shader, material, each = false) {
       if (n === 'color') return { t: color, n: geometry.attributes.color && material.vertexColors ? attribute('color', color) : TSL[color](1) };
       if (n === 'instanceColor') return { t: 'vec3', n: vec3(TSL.referenceAttribute('instanceColor', 'vec3')) };
       if (n === 'instanceMatrix') return { t: 'mat4', n: instance || (own ||= object.isInstancedMesh ? TSL.referenceAttribute('instanceMatrix', 'mat4') : TSL.mat4(1)) };
-      if (n === 'batchingMatrix' && object.isBatchedMesh) return batchPlace ||= { t: 'mat4', n: placeOf(object._matricesTexture, entry(object._indirectTexture, TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex))).toVar() };
+      if (loose && n === 'getBatchingMatrix()') return { t: 'mat4', n: placeOf(object._matricesTexture, args[0].n) };
+      if ((n === 'batchingMatrix' || n === 'getBatchingMatrix()') && object.isBatchedMesh) return batchPlace ||= { t: 'mat4', n: placeOf(object._matricesTexture, entry(object._indirectTexture, TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex))).toVar() };
       if (loose && n === 'gl_DrawID') return { t: 'int', n: TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex) };
       if (loose && n === 'getIndirectIndex()') return { t: 'float', n: entry(object._indirectTexture, args[0].n) };
       if (n === 'getIndirectIndex()') return { t: 'int', lit: 0 };
@@ -222,15 +223,16 @@ export function portPatched(node, shader, material, each = false) {
     program.run([...late, ...after], scope);
     return position;
   });
-  if (loose) {
+  if (loose || shader.casts) {
     // Shadows use a plain material. Without this every entry of the list would be drawn at one spot.
     material.castShadowPositionNode = TSL.Fn((_, builder) => {
       casting = true;
       try {
-        const { program, before, scope } = vertexProgram(builder);
+        const { program, before, scope, instance } = vertexProgram(builder);
         program.begin();
         program.run(before, scope);
-        return scope.get('transformed').n;
+        const at = scope.get('transformed').n;
+        return instance ? instance.mul(vec4(at, 1)).xyz : at;
       } finally { casting = false; }
     })();
     node.castShadowPositionNode = material.castShadowPositionNode;
@@ -254,7 +256,7 @@ export function portPatched(node, shader, material, each = false) {
   const ownLight = /#define\s+RE_Direct\s+(\w+)/.exec(shader.fragmentShader)?.[1];
   node.setupDiffuseColor = orPlain(node.setupDiffuseColor, function (builder) {
     const defines = definesFor(material, builder), found = lightsOf(builder), sheds = {}, environment = node.setupEnvironment(builder) || builder.environmentNode;
-    program = new Program(treeOf(shader.fragmentShader.replace(COMMON, LIGHT + COMMON), defines), (n, g, args) => {
+    program = new Program(treeOf(shader.fragmentShader.replace(COMMON, LIGHT + COMMON).replaceAll('gl_FragCoord.w', 'kgNear'), defines), (n, g, args) => {
       switch (n) {
         case 'BRDF_Lambert()': return { t: 'vec3', n: args[0].n.mul(1 / Math.PI) };
         case 'RE_Direct_Physical()': usual(args[0], args[6]); return { t: 'void' };
@@ -267,6 +269,7 @@ export function portPatched(node, shader, material, each = false) {
         case 'vNormal': return { t: 'vec3', n: defines.FLIP_SIDED ? normalViewGeometry.negate() : normalViewGeometry };
         case 'vFogDepth': return { t: 'float', n: positionView.z.negate() };
         case 'gl_FrontFacing': return { t: 'bool', n: frontFacing };
+        case 'kgNear': return { t: 'float', n: positionView.z.negate().reciprocal() }; // one over the distance along the view
         case 'gl_FragCoord': return { t: 'vec4', n: vec4(screenCoordinate, 0, 1) };
         case 'fogColor': return uniformValue('vec3', fogSource(builder.scene, 'color'));
         case 'fogNear': case 'fogFar': case 'fogDensity': return uniformValue('float', fogSource(builder.scene, n[3].toLowerCase() + n.slice(4)));

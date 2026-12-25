@@ -30,6 +30,11 @@ const style = `
   display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
 }
 #room-transition [role=status] { color:#d0deef; }
+#room-transition button {
+  margin-top:12px; min-width:112px; min-height:46px; border:0; border-radius:11px; cursor:pointer;
+  color:#24221d; background:#ffdc8e; font:700 15px system-ui,sans-serif;
+}
+#room-transition button[hidden] { display:none; }
 #room-transition .track {
   margin-top:12px; width:120px; height:3px; background:#d1e6ff29; border-radius:3px; overflow:hidden;
 }
@@ -37,6 +42,11 @@ const style = `
   content:""; display:block; width:40%; height:100%; background:#ffdc8e; border-radius:inherit;
   animation:room-travel 1.15s ease-in-out infinite alternate;
 }
+/* A trip knows how far along it is: the same track, longer, filled from the left. */
+#room-transition .track[data-at] { width:min(280px,64vw); height:4px; }
+#room-transition .track[data-at]:before { animation:none; width:100%; transform-origin:0; transform:scaleX(var(--at,0)); }
+#room-transition .pct { color:#a9bbcf; font-size:13px; font-variant-numeric:tabular-nums; }
+#room-transition .pct:empty { display:none; }
 @keyframes room-travel { to { transform:translateX(150%); } }
 @media (max-height:420px) {
   #room-transition .arrival { gap:4px; }
@@ -88,6 +98,10 @@ const skyline = `<svg aria-hidden="true" class="skyline" viewBox="0 0 1200 240" 
   <path stroke="#ffcf7f" opacity=".5" stroke-width="2" d="M396 192h64m-51 6h36m-32 8h18m302-16h80m-72 7h44m-35 11h21M124 196h26m814-4h65"/>
 </svg>`;
 
+// prepare receives a test that turns false once the player has called the visit off, and show(share done, line) for a
+// job that can tell how far along it is. A request that never
+// answers would otherwise keep every key behind this screen until the page is reloaded.
+const PATIENCE = 12000;
 let pending;
 export function loadRoom(kind, name, prepare) {
   if (typeof HTMLDialogElement === 'undefined') return prepare();
@@ -103,16 +117,34 @@ async function present(kind, name, prepare) {
   panel.id = 'room-transition';
   panel.setAttribute('aria-labelledby', 'room-destination');
   panel.setAttribute('aria-describedby', 'room-state');
-  const icon = kind === 'home' ? 'M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9'
+  const icon = kind === 'home' ? 'M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9' : kind === 'custody' ? 'M12 2.5 20 5.5v6c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10v-6zM8.5 12l2.5 2.5 4.5-5'
+    : kind === 'er' ? 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'
+    : kind === 'travel' ? 'M12 21.5c4.6-4.8 7-8.6 7-12a7 7 0 0 0-14 0c0 3.4 2.4 7.2 7 12zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'
     : 'M4 4h16l2 6a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-2zM4 14v7h16v-7M9 21v-5h5v5';
   panel.innerHTML = `<style>${style}</style>${skyline}
     <div class="arrival"><div class="sign" aria-hidden="true">
     <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${icon}"/></svg></div>
     <strong id="room-destination"></strong><span id="room-state" role="status"></span>
-    <div class="track" aria-hidden="true"></div></div>`;
+    <div class="track" aria-hidden="true"></div><span class="pct" translate="no" aria-hidden="true"></span><button type="button" hidden></button></div>`;
   panel.querySelector('strong').textContent = tr(name);
-  panel.querySelector('[role=status]').textContent = tr('실내를 준비하고 있어요');
-  const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  const state = panel.querySelector('[role=status]'), track = panel.querySelector('.track'), pct = panel.querySelector('.pct');
+  state.textContent = tr(kind === 'travel' ? '그곳의 땅과 건물을 불러오고 있어요' : '실내를 준비하고 있어요');
+  const show = (at, line) => {
+    track.dataset.at = ''; track.style.setProperty('--at', at.toFixed(3));
+    pct.textContent = Math.round(at * 100) + '%';
+    if (line) state.textContent = tr(line);
+  };
+  if (kind === 'travel') show(0);
+  let live = true, leave;
+  const left = new Promise((_, fail) => { leave = () => fail(Error('called off')); });
+  const out = panel.querySelector('button');
+  out.textContent = tr('취소');
+  out.onclick = () => leave();
+  const patience = setTimeout(() => { out.hidden = false; out.focus(); }, PATIENCE);
+  const block = e => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!out.hidden && (e.type === 'cancel' || /^(Escape|Enter|Space)$/.test(e.code))) leave();
+  };
   panel.addEventListener('cancel', block);
   document.body.append(panel);
   try {
@@ -121,7 +153,8 @@ async function present(kind, name, prepare) {
     window.__game?.mobile?.clearVirtualInputs?.();
     panel.showModal();
     window.addEventListener('keydown', block, true);
-    const result = await prepare();
+    const result = await Promise.race([prepare(() => live, show), left]);
+    clearTimeout(patience); out.hidden = true;
     // Let the game paint the new camera view before revealing it.
     if (!document.hidden) await new Promise(resolve => {
       const done = () => {
@@ -135,6 +168,7 @@ async function present(kind, name, prepare) {
       await panel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out' }).finished.catch(() => {});
     return result;
   } finally {
+    live = false; clearTimeout(patience);
     window.removeEventListener('keydown', block, true);
     panel.close();
     panel.remove();

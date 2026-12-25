@@ -155,6 +155,32 @@ export function createFreight({ assetUrl, origin: O, region }) {
   //   to one of the 5 nearest ICs ahead (any of them when none is ahead; with no heading, by slot and spawn count); within 500 m of
   //   its target it turns round.
   const ahead = (p, x, z, hx, hz) => (p[0] - x) * hx + (p[1] - z) * hz > 0;
+  // [BLDG-A] V51 container truck route: metres to the trip target from each node over the open regional c 0..2 edges (backward
+  // Dijkstra, one field per target, dropped when the graph changes). On the one-way carriageways a truck that only took the edge
+  // heading most towards its target drove away from it half the time (Gamman 52 %); trucks follow the road route as drivers do
+  const portFld = new Map();
+  function portField(t, edges, nodes) {
+    const key = t[0] + ',' + t[1]; let F = portFld.get(key); if (F) return F;
+    F = new Map(); portFld.set(key, F);
+    const inE = new Map();
+    for (const e of edges) {
+      if (e.dead || !e.kr || e.c > 2 || e.cf) continue;
+      const a = inE.get(e.v); if (a) a.push(e); else inE.set(e.v, [e]);
+    }
+    if (!inE.size) return F;
+    // the target is often past the loaded graph (an IC 4 km off): every node starts at 1.4 x its straight line to the target (a typical
+    // road detour factor, estimate), so the field is the best road route to a node plus the rest as the crow flies times 1.4
+    const H = [];
+    for (const u of inE.keys()) { const n = nodes[u], d0 = 1.4 * Math.hypot(n[0] - t[0], n[1] - t[1]); F.set(u, d0); H.push([d0, u]); }
+    H.sort((a, b) => a[0] - b[0]);
+    while (H.length) {
+      const [d, u] = H[0], last = H.pop();
+      if (H.length) { H[0] = last; for (let i = 0; ;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[i], H[m]] = [H[m], H[i]]; i = m; } }
+      if (d > F.get(u)) continue;
+      for (const e of inE.get(u) || []) { const nd = d + e.L; if (nd < (F.get(e.u) ?? Infinity)) { F.set(e.u, nd); H.push([nd, e.u]); for (let i = H.length - 1; i; ) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } } }
+    }
+    return F;
+  }
   const portTrip = (ag, x, z, hx = 0, hz = 0) => {
     if (!TERM.length || !ICS.length || !inPort(x, z, HAUL_PORT_R)) return ag.pT = null;
     let t = ag.pT;
@@ -197,6 +223,6 @@ export function createFreight({ assetUrl, origin: O, region }) {
     on(z, x, y, h = 12, slot = 0) { return z === 'port' ? (inPort(x, y) ? lunarPhase() !== 2 && (h >= 6 && h < 20 || slot % 3 === 0) : haulOn(h, slot)) : z === 'site' ? h >= 7 && h < 19 && !restDay() && !wetWx() && !heatStop(h) && nearSite(x, y, 1500) : z === 'rural' ? rural && h >= 7 && h < 19 && !dlvStop() /* 눈, 언 길엔 시골 오토바이도 쉼(배달과 같은 규칙, 추정) */ : z === 'meal' ? !dlvStop() && (slot * 0.381966 + 0.1) % 1 < Math.max(mealI = mealW(h) * Math.min(1, (stats.mealFood || 0) / 300), (homeI = homeAt(h)) * HOME_SHARE) : z === 'down' ? !rural && h >= 9 && h < 19 && (stats.mealFood || 0) >= DOWN_FOOD : z === 'post' ? postOn(h, slot, Math.max(stats.homeHh || 0, popKAt(x, y, O) * POPK_FULL * POP_HH)) : true; },
     // 이 간선에서 나타날 수 있는가
     edgeOk(z, e) { return !!e.kr && (z === 'port' ? (inPort(e.mx, e.mz, 1000) ? e.c <= 2 : !e.c) : z === 'site' ? e.c >= 2 && e.c <= 4 && nearSite(e.mx, e.mz, 800) : z === 'rural' ? e.c >= 4 && rural : z === 'meal' ? e.c >= 2 && e.c <= 4 && (nearHub(e.mx, e.mz, 250) || homeI > 0 && nearHome(e.mx, e.mz, 200)) : z === 'home' ? e.c >= 3 && nearHome(e.mx, e.mz, 150) : z === 'down' ? e.c >= 2 && e.c <= 4 && nearHub(e.mx, e.mz, 300) : z === 'post' ? e.c >= 2 && e.c <= 4 && (e.c >= 3 || nearHome(e.mx, e.mz, 200)) : true); },
-    inPort, nearSite, nearHub, foodNear, mealW, portTrip, mealRoad, nearHome, homeNear, eveW, vanW, get homeI() { return homeI; }, homeAt, moveAt, get mealI() { return mealI; }, get sites() { return sites; }, get rural() { return rural; },
+    inPort, nearSite, nearHub, foodNear, mealW, portTrip, portFld, portField, mealRoad, nearHome, homeNear, eveW, vanW, get homeI() { return homeI; }, homeAt, moveAt, get mealI() { return mealI; }, get sites() { return sites; }, get rural() { return rural; },
   };
 }

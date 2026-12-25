@@ -184,7 +184,10 @@ function load(a) {
     if (r.form) r.sum = sum(data); // exact again, no longer the rounded numbers from the card
     if (a._r !== r) return;
     if (a._a === null) { awake(r); r.weak = null; a._a = data; r.at = performance.now(); queue.add(a); plan(1000); }
-    else if (r.hole === a._a) { r.hole.set(data); a.version++; r.version = a.version; }
+    else if (r.hole === a._a) {
+      r.hole.set(data); a.version++; r.version = a.version;
+      r.life = -1; // the card has the stand-in until the next draw: no rest before that, or the stand-in would be read back as the real one
+    }
   }).catch(e => console.warn('Shape not restored', e)).finally(() => { r.loading = r.hole = null; r.wakes = 0; });
 }
 
@@ -215,14 +218,16 @@ async function restoreShapes() {
 }
 
 // For code that copies numbers right after a lost context: true when all of them can be read now, else they are on their way.
-function whole(g) {
+// A caller about to copy on the CPU can collect the reads and wait for them. Even a live GPU buffer would stall that copy.
+function whole(g, pending) {
   let all = true;
   const look = a => {
     if (a?.isInterleavedBufferAttribute) a = a.data;
     const r = a?._r;
-    if (!r || onCard(r) && !r.hole) return;
+    if (!r || !pending && onCard(r) && !r.hole) return;
+    if (pending && r.asleep && r.weak?.deref()) { wake(a); return; } // keep a live, possibly edited array
     r.at = performance.now(); r.laid = false;
-    if (r.hole || r.asleep) { load(a); all = false; }
+    if (r.hole || r.asleep) { const ready = load(a); pending?.push(ready); all = false; }
   };
   for (const k in g.attributes) look(g.attributes[k]);
   look(g.index);
@@ -269,7 +274,14 @@ function layDown() {
 // The kind of numbers, without waking them.
 const type = a => (a._r?.asleep ? a._r.Type : (a._r?.mine || a.array).constructor);
 
-globalThis.__koopRest = { up, wake, remove, whole, lay, type, stats, queue };
+// Inspecting a candidate for copying must not bring it back from the card.
+function hasData(a) {
+  if (a.isInterleavedBufferAttribute) a = a.data;
+  const r = a._r;
+  return (r?.asleep ? r.length : (r?.mine || a.array).length) > 0;
+}
+
+globalThis.__koopRest = { up, wake, remove, whole, lay, type, hasData, stats, queue };
 
 // Only once three has sent the latest bytes. Asks again every second until then.
 function putPixels(t) {

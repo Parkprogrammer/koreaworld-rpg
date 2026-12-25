@@ -8,9 +8,11 @@ import * as FleetRoadster from './roadster.js';
 import { passenger, intake, valance } from './passenger.js';
 import * as FleetDetails from './details.js';
 import * as FleetPoliceModel from './police-model.js';
+import { swat } from './swat.js';
 import * as Trucks from './trucks.js';
 import { lightTruck } from './light-truck.js';
 import * as Buses from './buses.js';
+import { doubleDeck } from './double-deck.js';
 import { Car, build as buildCar, isCar } from './cars.js';
 const T = THREE;
 const zShuttle = u => 10 * ((u - 1) / 1022 - 0.5);
@@ -758,10 +760,15 @@ function template(id,finish){
   if(car)slots=buildCar(id,root,spec,finish,{shape,tri,quad,beam,box,part,seatList,specs,plain:level==='~plain'});
   else if(id==="shuttle"&&/^city/.test(finish))slots=Buses.shuttle(root,spec,finish,{part:solidPart,seatList,...FleetShuttle,city:true,fine:finish==="city-fine"});
   else if(id==="shuttle"&&finish==="coach")slots=Buses.coach(root,{part:solidPart});
+  // 노선 종류별 버스(scripts/bake-bus-forms.mjs): 광역버스, 2층 광역버스, 짧은 마을버스
+  else if(id==="shuttle"&&finish==="metro")slots=Buses.coach(root,{part:solidPart,route:true});
+  else if(id==="shuttle"&&finish==="double")slots=doubleDeck(root,{part:solidPart});
+  else if(id==="shuttle"&&finish==="village")slots=Buses.shuttle(root,spec,finish,{part:solidPart,seatList,...FleetShuttle,gates:Buses.SHORT.gates,city:true,fine:!level,Q:Buses.SHORT});
   else if(id==="shuttle")slots=Buses.shuttle(root,spec,finish,{part:solidPart,seatList,...FleetShuttle});
   else if(id==="scooter_125")slots=scooter(root,finish,{shape,part,tri,quad});
   else if(WORK[finish])slots=WORK[finish](root,{part:solidPart});
   else if(id==="firetruck")slots=Trucks.firetruck(root,spec,finish,{part:solidPart});
+  else if(id==="swat")slots=swat(root,spec,finish,{part:solidPart});
   else if(id==="truck_1t"){const [q,w]=lightTruck(root,finish,seatList,spec,{part:solidPart});w.material=laminatedGlass;slots=q;}
   root.userData.seats=slots;
   if(!car&&!solidRoots.has(root))paintNormals(root);

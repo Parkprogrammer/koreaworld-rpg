@@ -165,8 +165,10 @@ const catalog = readJsonClean('scripts/regional-landmarks/reusable/technoparks-r
 assert.equal(catalog.catalog, 'reusable-kr-technoparks-rd');
 assert.equal(catalog.batch, 'reusable-kr-technoparks-rd');
 assert.equal(catalog.testFile, 'tests/reusable-kr-technoparks-rd.mjs');
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values({ ...catalog.own, ...catalog.standalone });
 assert.ok(Array.isArray(catalog.landmarks), 'technoparks-rd.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 18, `technoparks-rd.json: expected 18 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 18, `technoparks-rd.json: expected 18 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -272,8 +274,9 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
     assert.ok(d >= 250, `${id} vs ${other.hero.id}: distance ${d.toFixed(1)} m < 250 m`);
   }
 
-  // Clearance >= 250 m vs all other landmarks in world-static.json.
-  for (const h of existingHeroes) {
+  // Clearance >= 250 m vs all other landmarks in world-static.json. A site with a model of its own
+  // (Uspace 2 in Pangyo) stands on its surveyed outline, so its real neighbours may be nearer.
+  if (sharedOnly([catalog.landmarks[i]]).length) for (const h of existingHeroes) {
     if (catalogIdSet.has(h.id) || !sharedOnly([{ hero: h }]).length) continue;
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
     if (d < minHeroClearance) minHeroClearance = d;
@@ -281,6 +284,7 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
+for (const variant of own) variantCounts[variant]++;
 assert.equal(variantCounts['glass-rd'], 6, `expected 6 technopark glass R&D hubs, got ${variantCounts['glass-rd']}`);
 assert.equal(variantCounts['bio-hq'], 6, `expected 6 biomedical research HQs, got ${variantCounts['bio-hq']}`);
 assert.equal(variantCounts['ind-biz'], 6, `expected 6 national industrial business plazas, got ${variantCounts['ind-biz']}`);

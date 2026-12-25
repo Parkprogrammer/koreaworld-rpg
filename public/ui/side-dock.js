@@ -22,6 +22,32 @@ const CSS = `
 #ui-nearby, #ui-nearby > div > [id] button{font-family:KoopActivity,Pretendard Variable,system-ui,sans-serif}
 body:has(#ui-nearby[open],#journey-yut-board.on) :is(#life-pill,.gov-chip,#toast,#god-q,#god-vg,#god-wish,#ph-nav,.nw-here,#ui-tips,#city-banner){visibility:hidden!important}
 body:has(#ui-nearby[open]) #ui-nearby{z-index:27}
+/* 29차 비평: 폰 왼쪽 줄 카드는 장소 묶음(--plan-b: 장소 카드, 목표 줄, Follow, 펼친 카드, public/ui/exploration.js) 아래에서 시작한다.
+   묶음이 화면 55%를 넘게 덮으면(가로 폰에서 카드를 펼친 때) 잠시 숨기고, 카드를 접으면 그 자리로 돌아온다 */
+body.mb-touch #ui-nearby:not([open]){top:max(44%,calc(var(--plan-b,0px) + 8px))}
+body.mb-port #ui-nearby[open]{top:calc(var(--plan-b,58px) + 8px)}
+html body.explore.mb-land #ui-nearby[open]{left:max(calc(50% - 160px),calc(var(--plan-r,0px) + 8px));transform:none}
+body.mb-port #ui-nearby[open] > div{max-height:max(132px,calc(100dvh - var(--plan-b,58px) - 300px))}
+body.mb-port #journey-radio{top:max(calc(200px + var(--mb-t,0px)),calc(var(--plan-b,0px) + 8px))!important;max-height:30dvh;overflow:hidden}
+html body.explore.mb-port #city-quiz{top:max(calc(var(--follow-y,var(--hud-top)) + 12px),calc(var(--plan-b,0px) + 8px))!important}
+body.mb-touch.plan-tall #ui-nearby:not([open]),body.mb-touch.plan-tall:has(#hud.xp) :is(#journey-radio,#city-quiz){visibility:hidden!important}
+/* 저사양 안내 창도 장소 묶음 아래에서 (펼친 카드의 생각 줄을 덮었다). 낮은 가로 화면에서 카드가 길면 오른쪽으로, 그동안 접힌 소원은 잠시 숨김 */
+body.mb-touch #ui-lite{top:max(40%,calc(var(--plan-b,0px) + 8px))}
+body.mb-land #ui-lite{left:max(calc(50% - 200px),calc(var(--plan-r,0px) + 8px));transform:none;width:min(400px,calc(100vw - var(--plan-r,0px) - 20px - var(--mb-r,0px)))}
+body.mb-land.plan-tall #ui-lite{top:calc(8px + var(--mb-t,0px))}
+/* 30차: 폰에서는 작게 (자리는 public/ui/menu.js placeLite가 위 막대, 사람 알약, 첫 안내, 장소 묶음을 피해 고른다) */
+body.mb-touch #ui-lite.lite-m{padding:9px 11px;font-size:12.5px;line-height:1.4;width:min(340px,calc(100vw - 24px));border-radius:12px}
+body.mb-touch #ui-lite.lite-m p{margin:0 0 7px}
+body.mb-touch #ui-lite.lite-m .ui-b{padding:6px 10px;min-height:34px;font-size:12.5px}
+/* 29차: 가로 폰 알림 기본 자리(왼쪽 위)는 장소 카드 줄과 같은 높이라 'Bujeon 2-dong' 글을 덮었다. 카드 오른쪽으로 */
+html body.mb-land:not(#_r29c) #toast{left:calc(var(--plan-r,0px) + 8px)!important;max-width:min(420px,calc(100vw - var(--plan-r,0px) - 186px - var(--mb-r,0px)))!important}
+/* 도시 퀴즈는 폰 화면의 20% 안: 보기를 한 줄에 나란히, 여백을 줄인다 (세로 폰 234x317, 29%였다) */
+html body.explore.mb-touch #city-quiz{padding:8px 10px 7px;max-height:min(32dvh,calc(100dvh - var(--plan-b,0px) - 16px))}
+html body.explore.mb-land #city-quiz{max-height:54dvh}
+body.mb-touch #city-quiz .qz-q{margin:2px 0 6px;font-size:12.5px;line-height:1.35}
+body.mb-touch #city-quiz .qz-o{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:5px}
+body.mb-touch #city-quiz .qz-o button{padding:5px 7px;min-height:34px;justify-content:center}
+body.mb-touch #city-quiz .qz-f{margin-top:3px}
 body.mb-touch:has(#toast[style*='opacity: 1']) #ui-nearby:not([open]){visibility:hidden}
 #journey-post:not(.on){display:none}
 #journey-post.on{padding:8px 12px;border-radius:10px}
@@ -68,6 +94,8 @@ body.mb-touch #god-me-peek p{display:none}
 body.mb-touch #god-wish:not(.framing){font-size:10.5px!important;padding:4px 9px!important;max-width:48vw!important}
 /* 낮은 가로 화면의 소원은 오른쪽 장면 카드 앞에서 줄바꿈한다. */
 body.mb-land #god-wish.min{max-width:min(300px,36vw)!important}
+/* 28차 비평: 세로 폰 운전 중 접힌 소원(Today's wish)이 속도판 위 13 px를 덮었다. 속도판이 뜨면 한 줄 위로 */
+body.mb-port:has(#speed[style*="block"]) #god-wish.min{bottom:calc(env(safe-area-inset-bottom,0px) + 296px)!important}
 /* 소원을 읽는 동안 생각은 장소 카드에 남겨 두고, 질문은 남은 응답 시간과 함께 보류한다. */
 body.mb-touch:has(#god-wish:not(.min)) :is(#npc-life,#god-q){visibility:hidden!important}
 /* 질문은 역의 결제, 가게의 상호작용과 장소 설명을 읽는 동안 시간을 쓰지 않는다. */
@@ -101,14 +129,20 @@ body.mb-touch #hud.xp #near{white-space:normal;overflow-wrap:anywhere}
     box-sizing:border-box;max-height:calc(100dvh - 238px - var(--mb-t,0px) - var(--mb-b,0px))
   }
   /* Override the expanded citizen HUD top inset in npc.css. Bottom stays fixed. */
-  body.mb-land:has(#npc-life-btn):has(#hud.xp #hud-me) #toast,
-  body.mb-land:has(#npc-life-btn):has(#hud.xp) #toast,
-  body.mb-land:has(#npc-life-btn):not(:has(#hud.xp)) :is(#toast,.nw-here){
-    top:auto!important;bottom:calc(4px + var(--mb-b,0px))!important;left:calc(144px + var(--mb-l,0px))!important;
+  /* 24차: 차, 비행 중 알림 자리(가운데 위, exploration.css)의 translateX(-50%)가 남아 왼쪽 화면 밖으로 나갔다. 그때는 이 자리를 쓰지 않는다 */
+  body.mb-land:has(#npc-life-btn):not(:has(#speed[style*="block"])):has(#hud.xp #hud-me) #toast,
+  body.mb-land:has(#npc-life-btn):not(:has(#speed[style*="block"])):has(#hud.xp) #toast,
+  body.mb-land:has(#npc-life-btn):not(:has(#speed[style*="block"])):not(:has(#hud.xp)) :is(#toast,.nw-here){
+    top:auto!important;bottom:calc(4px + var(--mb-b,0px))!important;left:calc(144px + var(--mb-l,0px))!important;transform:none!important;translate:none!important;
     max-width:min(420px,calc(100vw - 426px - var(--mb-l,0px) - var(--mb-r,0px)))!important;
     font-size:12px;line-height:1.28;padding:5px 10px
   }
   body.mb-land:has(#npc-life-btn):has(#toast[style*="opacity: 1"]) #ui-coach{visibility:hidden!important}
+  /* 29차: 펼친 장소 카드가 화면 아래까지 내려오면 알림이 카드 글(나이, 직업)을 덮었다. 카드 오른쪽으로 비킨다 */
+  html body.mb-land.plan-tall:has(#npc-life-btn):not(:has(#speed[style*="block"])):not(#_r29a):not(#_r29b) :is(#toast,.nw-here){
+    left:max(calc(144px + var(--mb-l,0px)),calc(var(--plan-r,0px) + 8px))!important;
+    max-width:min(420px,calc(100vw - 290px - max(calc(144px + var(--mb-l,0px)),var(--plan-r,0px)) - var(--mb-r,0px)))!important
+  }
 }`;
 
 function place(el, g) {
@@ -184,8 +218,9 @@ function activityTray() {
   D.body.appendChild(tray);
   const update = () => {
     const n = list.querySelectorAll(':scope > .on').length;
-    count.textContent = String(n);
-    tray.hidden = n === 0;
+    // 23차: 놀이 카드 class가 바뀔 때마다(초당 1 ~ 2번) 같은 값을 다시 쓰던 것. 바뀔 때만 쓴다
+    if (count.textContent !== String(n)) count.textContent = String(n);
+    if (tray.hidden !== (n === 0)) tray.hidden = n === 0;
     if (!n || D.getElementById('journey-yut-board')?.classList.contains('on')) tray.open = false;
   };
   const watch = new MutationObserver(update);

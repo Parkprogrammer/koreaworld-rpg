@@ -64,15 +64,26 @@ export function skipStillMatrices(code) {
 }
 // Finished colour pictures can be packed into compressed blocks later (public/lib/tex-pack.js, phones only). Immutable storage could not change
 // its format, so while the page keeps an upload list, plain RGBA pictures are allocated with texImage2D and noted there.
+// A picture that already has immutable storage (sent in bands by public/lib/strip-upload.js, or before there was a list) keeps it and is
+// updated in place: texImage2D would fail on it, and the picture would stay as it was.
 const STORE_AT = '\t\t\tconst useTexStorage = ( texture.isVideoTexture !== true );\n\t\t\tconst allocateMemory = ( sourceProperties.__version === undefined ) || ( forceUpload === true );\n\t\t\tconst dataReady = source.dataReady;\n\t\t\tconst levels = getMipLevels( texture, image );\n';
-const STORE_NEW = '\t\t\tconst dataReady = source.dataReady;\n\t\t\tconst levels = getMipLevels( texture, image );\n' +
-  '\t\t\tconst packs = globalThis.__koopTexUp !== undefined && textureType === _gl.TEXTURE_2D && dataReady && texture.format === 1023 && texture.type === 1009 && texture.magFilter === 1006 && texture.internalFormat === null &&\n' +
+const STORE_NEW = '\t\t\tconst allocateMemory = ( sourceProperties.__version === undefined ) || ( forceUpload === true );\n\t\t\tconst dataReady = source.dataReady;\n\t\t\tconst levels = getMipLevels( texture, image );\n' +
+  '\t\t\tconst packs = globalThis.__koopTexUp !== undefined && ( allocateMemory || sourceProperties.__fixed !== true ) && textureType === _gl.TEXTURE_2D && dataReady && texture.format === 1023 && texture.type === 1009 && texture.magFilter === 1006 && texture.internalFormat === null &&\n' +
   '\t\t\t\ttexture.mipmaps.length === 0 && image.width * image.height >= 32768 && ! ( texture.isVideoTexture || texture.isRenderTargetTexture || texture.isFramebufferTexture || texture.isHTMLTexture );\n' +
   '\t\t\tif ( packs ) globalThis.__koopTexUp.push( [ texture, image.width, image.height, texture.generateMipmaps ? Math.floor( Math.log2( Math.max( image.width, image.height ) ) ) + 1 : 1 ] );\n' +
-  '\t\t\tconst useTexStorage = ( texture.isVideoTexture !== true && ! packs );\n\t\t\tconst allocateMemory = ( sourceProperties.__version === undefined ) || ( forceUpload === true );\n';
-function noteUploads(code) {
-  if (code.split(STORE_AT).length !== 2) throw new Error('vite-three-lean: uploadTexture changed, recheck the texture packing');
-  return code.replace(STORE_AT, STORE_NEW);
+  '\t\t\tconst useTexStorage = ( texture.isVideoTexture !== true && ! packs );\n\t\t\tif ( allocateMemory ) sourceProperties.__fixed = useTexStorage;\n';
+// A packed sheet replaces a texture with fixed storage. Reapply three's own
+// sampler state without a GPU round trip, only if it still matches the upload.
+const SAMPLER_AT = '\tthis.setTexture2D = setTexture2D;';
+const SAMPLER = `	properties.__koopSampler = function ( target, texture ) {
+		if ( properties.get( texture ).__cacheKey !== getTextureCacheKey( texture ) ) return false;
+		setTextureParameters( target, texture );
+		return true;
+	};
+`;
+export function noteUploads(code) {
+  if (code.split(STORE_AT).length !== 2 || code.split(SAMPLER_AT).length !== 2) throw new Error('vite-three-lean: uploadTexture changed, recheck the texture packing');
+  return code.replace(STORE_AT, STORE_NEW).replace(SAMPLER_AT, SAMPLER + SAMPLER_AT);
 }
 // Instanced meshes are made with room for the busiest street (32,000 street boxes for 1,158 in Gangnam), and three put the whole room on the
 // graphics card and sent all of it again at every change. Send only the instances that are drawn, with a little room to grow, and nothing
@@ -91,10 +102,51 @@ export const lazyRooms = (code, least = 1000) => once(once(code, ROOM_AT, ROOM_A
 // Once the program is built nobody reads them again. (Detaching the shaders crashed old iPhones, see three's own note there.)
 const SHADERS_AT = 'gl.deleteShader( glVertexShader );\n\t\tgl.deleteShader( glFragmentShader );\n\n\t\tcachedUniforms';
 const dropShaderText = code => once(code, SHADERS_AT, "gl.shaderSource( glVertexShader, '' );\n\t\tgl.shaderSource( glFragmentShader, '' );\n\t\t" + SHADERS_AT, 'WebGLProgram');
+// A shader that public/lib/shader-shelf.js has already built on the start screen is taken from there instead of being built again.
+const BUILD_AT = `	const glVertexShader = WebGLShader( gl, gl.VERTEX_SHADER, vertexGlsl );
+	const glFragmentShader = WebGLShader( gl, gl.FRAGMENT_SHADER, fragmentGlsl );
+
+	gl.attachShader( program, glVertexShader );
+	gl.attachShader( program, glFragmentShader );
+`, LINK_AT = '	gl.linkProgram( program );\n', MADE_AT = '	const program = gl.createProgram();\n';
+export const askShelf = code => {
+  const from = code.indexOf(BUILD_AT), to = code.indexOf(LINK_AT);
+  if (from < 0 || to < from) throw new Error('vite-three-lean: WebGLProgram changed, recheck the shader shelf');
+  const body = code.slice(from + BUILD_AT.length, to), c = code.slice(0, from) + `	const shelved = globalThis.__koopShelf?.take( gl, vertexGlsl, fragmentGlsl, parameters.index0AttributeName ?? ( parameters.hasPositionAttribute === true ? 'position' : '' ) );
+	const program = shelved ? shelved.program : gl.createProgram();
+	const glVertexShader = shelved ? shelved.vs : WebGLShader( gl, gl.VERTEX_SHADER, vertexGlsl );
+	const glFragmentShader = shelved ? shelved.fs : WebGLShader( gl, gl.FRAGMENT_SHADER, fragmentGlsl );
+
+	if ( ! shelved ) {
+
+	gl.attachShader( program, glVertexShader );
+	gl.attachShader( program, glFragmentShader );
+` + body + LINK_AT + '\n	}\n' + code.slice(to + LINK_AT.length);
+  return once(c, MADE_AT, '', 'WebGLProgram');
+};
 // The sun's shadow is read from the depth picture alone, yet each of its two maps also has a full colour picture nobody reads:
 // 16 MB at 2048. One byte a texel instead of four, a colour picture has to be there.
 const SHADOW_AT = 'shadow.map = new WebGLRenderTarget( _shadowMapSize.x, _shadowMapSize.y );';
-const slimShadow = code => once(code, SHADOW_AT, SHADOW_AT.replace(' );', ', { format: 1028 } );'), 'WebGLShadowMap'); // 1028: RedFormat
+// Three draws every shadow with one depth material. Each switch between plain, instanced, batched and skinned objects then looks like a
+// changed material: 16 times a frame at Gangnam it gathered all shader parameters and joined them into a key, to find the same program again.
+// One copy for each kind of object keeps its program.
+const KIND_AT = '\t\t\tresult = ( light.isPointLight === true ) ? _distanceMaterial : _depthMaterial;\n';
+const KIND_FN = `	const _kinds = { sun: new Map(), point: new Map() };
+	function kindOf( object, point ) {
+
+		const m = object.geometry.morphAttributes, base = point ? _distanceMaterial : _depthMaterial, kinds = point ? _kinds.point : _kinds.sun;
+		const key = ( object.isInstancedMesh === true ? 1 + ( object.instanceColor !== null ? 2 : 0 ) + ( object.morphTexture !== null ? 4 : 0 ) : 0 ) +
+			( object.isBatchedMesh === true ? 8 + ( object._colorsTexture !== null ? 16 : 0 ) : 0 ) + ( object.isSkinnedMesh === true ? 32 : 0 ) +
+			64 * ( ( m.position || m.normal || m.color || [] ).length );
+		let kind = kinds.get( key );
+		if ( kind === undefined ) kinds.set( key, kind = kinds.size === 0 ? base : base.clone() );
+		return kind;
+
+	}
+
+`;
+const slimShadow = code => once(once(once(code, SHADOW_AT, SHADOW_AT.replace(' );', ', { format: 1028 } );'), 'WebGLShadowMap'), // 1028: RedFormat
+  KIND_AT, '\t\t\tresult = kindOf( object, light.isPointLight === true );\n', 'WebGLShadowMap'), '\tfunction getDepthMaterial(', KIND_FN + '\tfunction getDepthMaterial(', 'WebGLShadowMap');
 const INST_FN = `
 	function place( array, from, to ) {
 
@@ -111,12 +163,14 @@ const INST_FN = `
 
 	function instances( attribute, bufferType, count, drawing ) {
 
-		const array = attribute.array;
 		let data = buffers.get( attribute );
+		// A full buffer already had its empty slots filled on upload. The draw pass never uploads it again.
+		if ( data !== undefined && data.held === undefined && ( drawing || data.version === attribute.version ) ) return;
+		const array = attribute.array;
 		if ( data === undefined ? ! ( array instanceof Float32Array ) || Object.hasOwn( attribute, 'onUploadCallback' ) : data.held === undefined ) {
 
-			if ( attribute.itemSize === 16 ) place( attribute.array, 0, attribute.array.length );
-			if ( ! drawing || data === undefined ) update( attribute, bufferType );
+			if ( attribute.itemSize === 16 ) place( array, 0, array.length );
+			update( attribute, bufferType );
 			return;
 
 		}
@@ -354,6 +408,16 @@ const tightBindings = code => [
   ['const normalized = geometryAttribute.normalized;\n\t\t\t\t\tconst size = geometryAttribute.itemSize;\n', ''],
   ['\t\t\t\t\tconst buffer = attribute.buffer;', '\t\t\t\t\tconst normalized = attribute.tight || geometryAttribute.normalized;\n\t\t\t\t\tconst size = attribute.tight ? 4 : geometryAttribute.itemSize;\n\t\t\t\t\tconst buffer = attribute.buffer;'],
 ].reduce((c, [from, to]) => once(c, from, to, 'WebGLBindingStates'), code);
+// Three remembers the last value of every uniform in a plain array, and each matrix element stored there became an object of its own:
+// about 6 MB of garbage a second at Gangnam. Vectors and matrices of a known size get a fixed row of doubles. It starts at zero,
+// which is what a uniform holds after linking. Single floats keep the plain array, because an undefined value must still be skipped.
+const UNIFORM_AT = '\t\tthis.cache = [];\n\t\tthis.type = activeInfo.type;\n\t\tthis.setValue = getSingularSetter( activeInfo.type );';
+// Comparing through the shared arraysEqual(), which sees every kind of array, read each number into an object as well. A loop of its own does not.
+const matrixRow = (code, n, k) => once(code, `\t\tif ( arraysEqual( cache, elements ) ) return;\n\n\t\tmat${n}array.set( elements );\n\n\t\tgl.uniformMatrix${n}fv( this.addr, false, mat${n}array );\n\n\t\tcopyArray( cache, elements );\n`,
+  `\t\tlet same = true;\n\t\tfor ( let i = 0; i < ${k}; i ++ ) { const e = elements[ i ]; if ( cache[ i ] !== e ) { same = false; cache[ i ] = e; } mat${n}array[ i ] = e; }\n\t\tif ( ! same ) gl.uniformMatrix${n}fv( this.addr, false, mat${n}array );\n`, 'WebGLUniforms');
+const uniformRows = code => matrixRow(matrixRow(uniformRow(code), 3, 9), 4, 16);
+const uniformRow = code => once(once(code, UNIFORM_AT, UNIFORM_AT.replace('[]', 'ROW[ activeInfo.type ] ? new Float64Array( ROW[ activeInfo.type ] ) : []'), 'WebGLUniforms'),
+  'class SingleUniform {', 'const ROW = { 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 };\n\nclass SingleUniform {', 'WebGLUniforms');
 export function threeLeanPlugin() {
   return {
     name: 'seoul-three-lean',
@@ -374,10 +438,11 @@ export function threeLeanPlugin() {
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLAttributes\.js$/.test(id)) return { code: tightAttributes(instanceAttributes(noteShapes(code))), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLGeometries\.js$/.test(id)) return { code: tightGeometries(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLBindingStates\.js$/.test(id)) return { code: tightBindings(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLUniforms\.js$/.test(id)) return { code: uniformRows(code), map: null };
       const holder = /three[\\/]src[\\/]core[\\/](BufferAttribute|InterleavedBuffer)\.js$/.exec(id);
       if (holder) code = restingArray(code, holder[1]);
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLShadowMap\.js$/.test(id)) return { code: slimShadow(code), map: null };
-      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLProgram\.js$/.test(id)) return { code: dropShaderText(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLProgram\.js$/.test(id)) return { code: askShelf(dropShaderText(code)), map: null };
       if (/three[\\/]src[\\/]objects[\\/]InstancedMesh\.js$/.test(id)) { code = lazyRooms(code); rooms = true; }
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLObjects\.js$/.test(id)) return { code: instanceObjects(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLTextures\.js$/.test(id)) return { code: noteUploads(code), map: null };

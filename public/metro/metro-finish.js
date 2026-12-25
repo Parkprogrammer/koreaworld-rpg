@@ -1,3 +1,5 @@
+import { glideShader } from './metro-escalator.js';
+
 // One local, mipmapped sample holds aggregate, brushed grain, flecks and
 // low-frequency mottling. Never use world coordinates on the moving car.
 function grainMap(T) {
@@ -151,6 +153,8 @@ const surface=/* glsl */`
     traceWeight=.12;
     diffuseColor.rgb*=.94+.07*(grain.g-.5);
     baseShade=.63+.37*smoothstep(.0,.36,y);
+    // The enamel header over the doors faces both rows of platform lights.
+    if(metroCentre>5. && y>2.24 && localAxis.z<-.9) baseShade*=1.42;
   } else if(kind>17.5) {
     // The joints continue along the length of the station across
     // individual facets of the swept vault.
@@ -160,7 +164,9 @@ const surface=/* glsl */`
     float seam=joints(vec2(localPoint.x,across),pitch,ribbed?.011:.004);
     float falloff=smoothstep(3.31,4.73,abs(across));
     float glow=1.-smoothstep(.08,1.62,abs(abs(across)-metroPlatform.w));
-    diffuseColor.rgb*=(.86+.27*glow-.42*falloff)*(.98+.14*micro-.59*seam);
+    // The pale floor and walls light the soffit from below. It reads almost
+    // as bright as the screens in station photographs, never as shade.
+    diffuseColor.rgb*=(1.5+.42*glow-.3*falloff)*(.98+.14*micro-.59*seam);
     roughnessFactor=.47+.34*seam;
     h=.00015*micro-.005*seam;
   } else if(kind>14.5) {
@@ -324,6 +330,7 @@ export function lineBore(material,finishes,walk,detail) {
   material.customProgramCacheKey=()=>detail?'metro-change-'+detail:walk?'metro-passage':'metro-bore';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,finishes.uniforms);
+    if(walk && !detail) glideShader(shader);
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
       attribute vec3 section;
       attribute float daylight;
@@ -382,6 +389,12 @@ function gallery(detail) {
   `;
 }
 const passage=/* glsl */`
+  if(h< -7.) {
+    // Cleats run along the steps. Fade them out before they alias.
+    float cleat=vSection.y*36., soft=1.-smoothstep(.15,.6,fwidth(cleat));
+    float groove=smoothstep(.2,.35,abs(fract(cleat)-.5))*soft;
+    diffuseColor.rgb*=(h< -8.5?.92-.42*groove:.75)+noise*.4;
+  } else {
   float wall=smoothstep(.25,.7,h)*(1.-smoothstep(3.1,3.25,h));
   float seam=joints(grainUV,vec2(.60,mix(.6,.3,wall)),.004);
   float lamp=1.-smoothstep(.0,1.35,abs(mod(d,2.2)-1.1));
@@ -390,6 +403,7 @@ const passage=/* glsl */`
   diffuseColor.rgb*=mix((.75+.29*lamp+noise*.55-.38*seam)*corner,2.45,bright);
   if(h>3.21 && bright<.5) diffuseColor.rgb*=.7;
   if(h<.03 && u<.18) diffuseColor.rgb*=1.-.23*step(.6,fract(u*28.));
+  }
 `;
 const tunnel=/* glsl */`
   if(vDay>.5) {

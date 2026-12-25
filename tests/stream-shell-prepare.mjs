@@ -74,14 +74,14 @@ drain();
 assert.equal(values.size, 1, 'a cancelled preparation must not upload');
 
 const next = pool.prepare('wall', material, true, true, large, proxy, true);
-// Cutting the tile into runs takes short slices of 1024, then come eight of 4096 indices each.
+// Cutting the tile into runs takes short slices of 1024, then come eleven of 3072 indices each.
 let final, slices = 0;
 while (!(final = next.next()).done) {
   slices++;
   drain();
   assert.equal(values.size, 1, 'no partial index uploads while preparation is suspended');
 }
-assert.ok(slices >= 8 && slices <= 24, 'at most 4096 triangles or indices per preparation slice: ' + slices);
+assert.ok(slices >= 8 && slices <= 24, 'at most 3072 indices per preparation slice: ' + slices);
 assert.equal(final.done, true);
 assert.equal(final.value.vs, 3, 'cancelled vertex space is available again');
 drain();
@@ -178,7 +178,7 @@ pool.free(terrStep.value);
   next.forEach(pool.free);
 }
 
-// A tile that comes in a fast flight goes up whole, in as few slices as before. It is cut once the flight is over.
+// A tile that comes in a fast flight goes up whole, in slices of 3072 indices only. It is cut once the flight is over.
 {
   let fast = true;
   const world = new Scene(), group = new Group(), sky = createShellPool(group, world, undefined, () => fast);
@@ -189,7 +189,7 @@ pool.free(terrStep.value);
   do step = other.next(); while (!step.done);
   const job = sky.prepare('terrain', material, true, false, grid, new Object3D(), true); let slices = 0;
   while (!(step = job.next()).done) slices++;
-  assert.equal(slices, 5, 'only the indices are sliced');
+  assert.equal(slices, 7, 'only the indices are sliced');
   const tile = step.value, pass = () => { world.onBeforeRender(renderer, world, camera); for (const m of group.children) { for (const at of [...Object.values(m.geometry.attributes), m.geometry.index]) if (!uploaded.has(at)) { uploaded.add(at); at.onUploadCallback(); } m.onBeforeRender(renderer, world, camera); } };
   values.clear(); pass(); pass(); pass();
   assert.ok(!tile.runs && tile.ok);
@@ -706,5 +706,22 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   wasRead(late); assert.equal(full(late), 0);
   assert.equal(full(unread), 21);
   wasRead(null);
+
+  // Let go before it went up: emptied at once too, and only what was given up.
+  const left = tile(), half = tile(), all = ['pos', 'norm', 'idx'], one = (p, spare) => pool.prepare('wall', material, true, true, p, new Object3D(), false, spare).next().value;
+  pool.free(one(left, all)); pool.free(one(half, ['norm']));
+  assert.deepEqual([full(left), half.pos.length, half.idx.length, half.norm.length], [0, 9, 3, 0]);
+}
+{ // A large tile of a fast flight keeps its corners until it is cut, or until it is left behind.
+  let fast = true; const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene, undefined, () => fast), seen = new Set();
+  const draw = () => { scene.onBeforeRender(renderer, scene, camera); for (const { geometry: g } of root.children) for (const a of [...Object.values(g.attributes), g.index]) if (!seen.has(a)) { seen.add(a); a.onUploadCallback(); } };
+  const big = () => ({ pos: Float32Array.from({ length: 9000 }, (_, i) => i % 90), idx: Uint32Array.from({ length: 6000 }, (_, i) => i % 3000), bs: [0, 0, 0, 90] });
+  const put = p => { const job = pool.prepare('wall', material, true, true, p, new Object3D(), true, ['pos', 'idx']); let s; while (!(s = job.next()).done); return s.value; };
+  const passed = big(), stayed = big(), gone = put(passed), here = put(stayed);
+  for (let i = 0; i < 4; i++) draw();
+  assert.deepEqual([passed.pos.length, stayed.pos.length], [9000, 9000], 'still to be cut');
+  pool.free(gone); assert.deepEqual([passed.pos.length, passed.idx.length], [0, 0]);
+  fast = false; for (let i = 0; i < 400 && !here.runs; i++) draw();
+  assert.ok(here.runs); assert.deepEqual([stayed.pos.length, stayed.idx.length], [0, 0]);
 }
 console.log('stream shell prepare: given up arrays ok');

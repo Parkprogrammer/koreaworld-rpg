@@ -1,5 +1,6 @@
 // S-Map 환경 컨트롤러: 시간대, 건물 투명화, 화질, F3 Zero-GC 성능 계측
 import * as THREE from './three-ns.js';
+import { registerCutaway } from './zero-hitch.js';
 import { SkyProbe } from './sky-probe.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { presetSun, nightMoon, daySun } from './sun-pos.js';
@@ -97,6 +98,9 @@ export function skyLock(presets, current, apply, offline) {
 }
 
 export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial, landmarks = null, onToast, here = null }) {
+  const surfaces = streamer?.mats;
+  registerCutaway([surfaces?.wall, surfaces?.glass, surfaces?.shop]);
+  registerCutaway([streamer?.hlod?.mat], .25);
   let qTok = 0, todIndex = 0, cutaway = false, quality = 'high', envRT = null, disposed = false;
   const skyglow = { value: 0 }, hAmt = { value: .08 }, ovc = { value: 0 }, airK = { value: 0 }, airC = { value: scene.fog?.color }; // colour of rain, snow or fog air, and the layer height over its length
   const su = sky.material.uniforms;
@@ -154,6 +158,10 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     envRT = pmrem.fromScene(envScene, 0, .1, 100, { size: probeSize() });
     scene.environment = envRT.texture;
   }
+
+  // The probe lives on the graphics card only. After a lost context everything stood in its shade until the weather or the hour changed.
+  const probeAgain = () => { if (envRT && !disposed) refreshProbe(); };
+  renderer.domElement?.addEventListener?.('webglcontextrestored', probeAgain);
 
   const _fg = new THREE.Color();
   let lab;
@@ -239,6 +247,9 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       for (const k of ['groundFill', 'vegetationFill']) p[k] = _fg.setHex(dark[k]).multiplyScalar(late).getHex();
       p.facadeFill = dark.facadeFill * late;
     }
+    // Night groundFill (world-static.json) stands for sky glow and stray city light on ground no lamp reaches. It is a
+    // neutral dark grey, not moonlight blue: on night photographs of Seoul streets unlit asphalt has no blue cast.
+    // Colour and level are estimates (추정) by eye; tests/night-street-light.mjs holds them.
     const gf = p.groundFill ?? 0;
     streamer?.setGroundFill?.(gf);
     overviewMaterial?.emissive.setHex(gf);
@@ -269,14 +280,13 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   // 낮(정오 프리셋) 동안 3초마다 게임 시각의 실제 해로 방향만 옮김(src/sun-pos.js daySun): 오전엔 남동, 오후엔 남서에서 비추고 그림자가 돈다.
   //   0.3도 넘게 바뀔 때만 고치고, 빛 세기와 반사(환경맵)는 프리셋 값 그대로(다시 굽지 않음)
   let driftT = 0, dkNow = 0;
-  // 게임 시각 따라 해를 옮기는 프리셋과 고도 묶음: 아침은 presetSun과 같은 8~35도, 노을은 프리셋 고도(골든아워 8도)에서 2도까지
-  const driftRange = p => ({ noon: [15, 90], morning: [8, 35], sunset: [2, 90 - (p?.phi ?? 82)] })[p?.id];
+  // 해를 옮기는 프리셋과 고도 묶음. 낮은 10도까지: 노을로 넘어갈 때 실제 해는 사철 10.7~14.3도
+  const driftRange = p => ({ noon: [10, 90], morning: [8, 35], sunset: [2, 90 - (p?.phi ?? 82)] })[p?.id];
   const lowSun = p => p?.id === 'sunset' || p?.id === 'morning';
-  // Around its own sunrise or sunset the sun goes below the horizon too, down to
-  // where night takes over. The same preset picked at another hour keeps a sun.
+  // Its own morning or evening follows the real sun.
   function realSun(p, lat, lon, h) {
     const R = driftRange(p); if (!R || !(h >= 0)) return null;
-    const own = lowSun(p) && (p.id === 'sunset') === (h > 12), s = daySun(lat, lon, Date.now(), h, own ? -90 : R[0], R[1]);
+    const own = lowSun(p) && (p.id === 'sunset') === (h > 12), s = daySun(lat, lon, Date.now(), h, own ? -90 : R[0], own ? 35 : R[1]);
     return s && s.alt < -11 ? null : s;
   }
   // The sky keeps the real sun below the horizon, so dusk fades and dawn grows.
@@ -284,7 +294,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   const skyAt = q => { su.sunPosition.value.setFromSphericalCoords(1, d2r(q.phi), d2r(q.theta)); };
   // 그림자 대비(해 고도 15~40도에서 0~1, 밤 0)
   const dkOf = p => (1 - (p.nightFactor || 0)) * Math.min(1, Math.max(0, (90 - (p.lightPhi ?? p.phi) - 15) / 25));
-  function sunDrift(dt) {
+  function sunDrift(dt, faced) {
     if ((driftT += dt) < 3) return; driftT = 0;
     // 밤: 게임 시각의 달(nightMoon h). 뜨고 지는 때만 프리셋을 다시 깔고(밝기가 바뀜), 떠 있는 동안은 달빛 방향만 옮김
     if (!disposed && curP?.id === 'night' && sunAt?.moon && Number.isFinite(sunAt.lat)) {
@@ -298,16 +308,19 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (disposed || !driftRange(dp) || !sunAt?.real || curP.lightPhi !== undefined) return;
     const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
     const s = realSun(dp, sunAt.lat, sunAt.lon, gh); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;
+    // The sky light is rebuilt in one go (a cube of the sky and its blur, about 50 draws). Not in a frame that also drew a reflection face.
+    const anew = (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1 || (lowSun(curP) && (Math.abs(lateAt(s.alt) - late) > .08 || s.alt < 8 && s.alt > -1 && Math.abs(s.alt - (curP.alt ?? 9)) > (s.alt < 2.2 ? .5 : 1.5))));
+    if (anew && faced) { driftT = 3; return; }
     sunAt.alt = s.alt; sunAt.az = s.az; sunAt.h = gh;
     // 해 고도가 바뀌어 그림자 대비가 0.1 넘게 달라지면(겨울 오후 해가 낮아짐) 프리셋을 그 시각 해로 다시 깔아 빛 세기도 맞춤(가끔, 환경맵도 다시 구움)
-    if (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1 || (lowSun(curP) && (Math.abs(lateAt(s.alt) - late) > .08 || s.alt < 8 && s.alt > -1 && Math.abs(s.alt - (curP.alt ?? 9)) > (s.alt < 2.2 ? .5 : 1.5)))) { applyTod(todIndex); return; }
+    if (anew) { applyTod(todIndex); return; }
     sunDir.setFromSphericalCoords(1, d2r(Math.min(88, s.phi)), d2r(s.theta)); skyAt(s);
   }
   let B = null, ocv = 0, envO = 0, dsv = 0, dsy = false, envD = 0;
   // The sky probe already contributes blue light. Use a slightly warm fill for
   // light returned by sunlit walls, and warm pavement bounce at noon. Clouds soften the remaining direct
   // shadow. Tints and strength are visual estimates, not measured irradiance.
-  let direct = 0, contrast = 1, shade = 0, high = 0;
+  let direct = 0, fill = 0, shade = 0, high = 0;
   function applyLighting(o, d) {
     // Interpolate the estimated light gain before applying weather. The visible sky
     // and the exposure used by interiors stay on their original scale.
@@ -321,25 +334,28 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     hemi.intensity = B.hemi * (1 + (noon ? GREY_FILL : .5) * o) * gain * (1 + (CLEAR_FILL - 1) * (clear - local)) * (1 + (HIGH_FILL - 1) * above);
     scene.environmentIntensity = B.env * (1 + (noon ? GREY_PROBE : .6) * o) * gain * (1 + (CLEAR_PROBE - 1) * clear) * (1 + (HIGH_PROBE - 1) * above); renderer.toneMappingExposure = B.exp * (1 + (noon ? GREY_EXPOSURE : -.12) * o);
     if (noon) {
-      hemi.color.setHex(0xfff1df).lerp(_fg.setHex(0xf4f5f6), o);
+      // Low sun: the street lies in shade, so its fill is the blue sky (estimate).
+      hemi.color.setHex(0xfff1df).lerp(_fg.setHex(G.noon[2]), .6 * (1 - dkNow)).lerp(_fg.setHex(0xf4f5f6), o);
       if (local) hemi.color.lerp(_fg.setHex(0xc7deff), local * .68);
       hemi.groundColor.setHex(0xad9e8d);
       sun.color.copy(B.sunCol).lerp(_fg.setHex(0xf2f5fa), .85 * o); // cloud light has no warm sun in it
     }
     sun.shadow.intensity = noon ? .94 - .58 * o * o : 1;
     if (import.meta.env?.DEV) lab?.apply(sun, hemi, scene, renderer, G[curP.id]?.[0] || curP.sunColor);
-    direct = sun.intensity; contrast = sun.shadow.intensity;
+    direct = sun.intensity; fill = hemi.intensity;
     if (!noon) shade = 0;
     cloudShade();
   }
-  // A moving cloud dims direct light and softens the remaining shadow. Uniform overcast already
-  // accounts for this in applyLighting. Everything that sets the light anew ends here: a climb through
+  // A moving cloud takes the direct sun and gives part of it back as diffuse light from the whole sky. Uniform overcast
+  // already accounts for this in applyLighting. Everything that sets the light anew ends here: a climb through
   // 30 to 180 m does so many times a second, and each of those frames flashed in full sun.
-  // Cut by half, the shadow of a walker or a car fell below what the eye
-  // picks out on paving while the ground still read as sunlit. Estimate.
+  // Shadows fade because the sun is weak against the sky, not because they let sunlight through: opened to .7 they
+  // put a fifth of the sun into building shade, and a street wholly in shade read as sunlit with no cast shadow.
+  // Under a cumulus the direct beam nearly goes and the cloud scatters part of it down as diffuse light: open ground
+  // keeps a third to a half of its light and shade gets a little brighter. Both factors are estimates (추정).
   function cloudShade() {
-    sun.intensity = direct * (1 - .43 * shade);
-    sun.shadow.intensity = contrast * (1 - .25 * shade);
+    sun.intensity = direct * (1 - .9 * shade);
+    hemi.intensity = fill + .18 * shade * direct * sunDir.y;
   }
 
   // Height of the camera above the ground, every frame.
@@ -394,8 +410,9 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     const q = quality = QO.includes(level) ? level : 'high';
     if (B && !disposed && (previous === 'cinematic') !== (q === 'cinematic') && balanced(curP)) applyLighting(ocv, dsv);
     const [, cap, sm] = QUALITY[q];
-    dpr.set(Math.min(window.devicePixelRatio || 1, cap), automatic);
+    dpr.set(Math.min(window.devicePixelRatio || 1, globalThis.__koopLite?.cap?.() || cap), automatic);
     // 그림자를 켜고 끄면 모든 재질의 셰이더가 바뀐다. 바뀐 셰이더를 먼저 비동기로 컴파일한 뒤 적용해 한 프레임에 수십 개를 컴파일하는 멈춤을 막는다.
+    renderer.shadowMap.never = q === 'low'; // src/zero-hitch.js warms one shadow variant only
     const sh = q !== 'low', tok = ++qTok, sw = v => { renderer.shadowMap.enabled = sun.castShadow = v; }, go = () => {
       if (tok !== qTok) return; sw(sh);
       if (sun.shadow.mapSize.width !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; }
@@ -441,7 +458,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       cloudShade();
     }
     fts[ftIdx] = dt * 1e3; ftIdx = (ftIdx + 1) % BUF; if (ftCount < BUF) ftCount++;
-    if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); moon.frame(camera); stars?.frame(camera, (renderer.getPixelRatio?.() || 1) * (renderer.viewScale || 1)); // 시작 때 위치가 아직 없으면 2초마다
+    if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } const faced = globalThis.__koopFaced; globalThis.__koopFaced = false; sunDrift(dt, faced); moon.frame(camera); stars?.frame(camera, (renderer.getPixelRatio?.() || 1) * (renderer.viewScale || 1)); // 시작 때 위치가 아직 없으면 2초마다
     const now = performance.now(); if (now - lastHud < 350) return;
     lastHud = now;
     if (perfVis && hudEl) {
@@ -457,6 +474,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (disposed) return; disposed = true;
     if (import.meta.env?.DEV) lab?.dispose();
     if (envRT) { if (scene.environment === envRT.texture) scene.environment = null; envRT.dispose(); envRT = null; }
+    renderer.domElement?.removeEventListener?.('webglcontextrestored', probeAgain);
     pmrem.dispose(); scene.remove(moon.mesh); moon.dispose(); if (stars) { scene.remove(stars.points); stars.dispose(); }
     envScene.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
   }

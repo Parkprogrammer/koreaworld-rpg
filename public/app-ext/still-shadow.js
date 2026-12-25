@@ -110,6 +110,9 @@ export function createStillShadow({ THREE, scene, sun, far, renderer }) {
   return globalThis.__koopStill = {
     get enabled() { return enabled; }, set enabled(v) { enabled = !!v; held.half = rest = 0; held.good = false; stale = true; },
     get list() { return list; }, get count() { return count; }, get rest() { return rest; },
+    // The coming shadow pass draws the sun's map anew: the far map was asked for, or what stands still is not held yet or is redrawn.
+    // The window reflections (skyline-light.js) wait a frame or two then, so both never land in one frame (Jongno, PC High: 256 draws).
+    get anew() { return !!far?.needsUpdate || enabled && sun.castShadow && (rest <= 1 || !held.good || stale && performance.now() - drawn > WAIT); },
     // After the game has placed the sun for this frame.
     update(tiles, now = performance.now()) {
       show();

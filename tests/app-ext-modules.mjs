@@ -46,7 +46,8 @@ assert.ok(le.indexOf('const APP_DEPS') < le.indexOf('export function createLazy'
 
 // 3. 게임 쪽에서 옮긴 파일을 가져오지 않음
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]);
-const moved = new Set([...Object.values(MODS), 'src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/wheels.js', 'src/han-river-build.js', 'src/han-parts.js']);
+const moved = new Set([...Object.values(MODS), 'src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/wheels.js', 'src/han-river-build.js', 'src/han-parts.js',
+  'src/civic-props.js', 'src/street-poles.js', 'src/alley-pots.js']);
 for (const f of walk('src').filter(f => f.endsWith('.js'))) {
   if (Object.values(MODS).includes(f)) continue;
   for (const [, spec] of fs.readFileSync(f, 'utf8').matchAll(/(?:from|import\()\s*'(\.{1,2}\/[^']+)'/g)) {
@@ -64,23 +65,34 @@ for (const f of walk('public/app-ext')) {
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
   if (f === 'public/app-ext/fleet.js') {
     // The shared garage lives outside the bundle and loads its public preview on demand.
-    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './fleet-aircraft.js', './fleet-damage.js', '../traffic-ext/vehicle-wear.js', './fleet-contacts.js', './fleet-boat.js']);
+    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './car-dents.js', './fleet-drive.js', './drive-view.js', './tyre-marks.js', './glass-bits.js', './scooter-scars.js', '../sfx/sfx-core.js', './fleet-aircraft.js', './fleet-damage.js', '../traffic-ext/vehicle-wear.js', '../traffic-ext/humps.js', './kerb-ride.js', './fleet-contacts.js', './fleet-boat.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
     assert.ok(fs.existsSync(new URL('../public/ui/turntable.js', import.meta.url)));
   } else if (f === 'public/app-ext/street-ao.js') {
     // Keep the desktop lighting helpers local to the public renderer.
-    assert.deepEqual(imps, ['./meadow.js', './cinematic-glow.js', './skyline-light.js', './temporal-light.js']);
+    assert.deepEqual(imps, ['./meadow.js', './cinematic-glow.js', './skyline-light.js', './temporal-light.js', './rush-blur.js']);
     assert.equal(typeof (await import('../public/app-ext/meadow.js')).createMeadow, 'function');
     assert.equal(typeof (await import('../public/app-ext/temporal-light.js')).createTemporal, 'function');
     assert.equal(typeof (await import('../public/app-ext/cinematic-glow.js')).createGlow, 'function');
     assert.equal(typeof (await import('../public/app-ext/skyline-light.js')).createCityLight, 'function');
+  } else if (f === 'public/app-ext/skyline-light.js') {
+    // Large pictures go to the graphics card in strips, as the ground scans do.
+    assert.deepEqual(imps, ['../lib/picture-strips.js']);
+    assert.equal(typeof (await import('../public/lib/picture-strips.js')).sendInStrips, 'function');
   } else if (f === 'public/app-ext/far-shadow.js') {
     // City-wide shade and lamp light patch the same shader text.
     assert.deepEqual(imps, ['./street-glow.js', './lm-shadow.js', './still-shadow.js', './cloud-shade.js']);
     assert.equal(typeof (await import('../public/app-ext/street-glow.js')).createStreetGlow, 'function');
     assert.equal(typeof (await import('../public/app-ext/cloud-shade.js')).createCloudShade, 'function');
+  } else if (f === 'public/app-ext/shade-eye.js') {
+    // The exposure lift in building shade tests the ground with the outlines of the Low quality shade.
+    assert.deepEqual(imps, ['./block-shade.js']);
+    assert.equal(typeof (await import('../public/app-ext/shade-eye.js')).start, 'function');
+  } else if (f === 'public/app-ext/street-glow.js') {
+    // By day the lamp map's place in the shader carries the shade of buildings.
+    assert.deepEqual(imps, ['./block-shade.js']);
   } else if (f === 'public/app-ext/fleet-aircraft.js') {
     // The baked aircraft shapes, the cockpit instruments and the hull contact points are public siblings.
     assert.deepEqual(imps, ['./craft-pack.js', './fleet-contacts.js', './flight-panel.js', './small-cockpit.js']);
@@ -89,6 +101,18 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/fleet-boat.js') {
     // The drivable fishing boat uses the moored boats' models and outlines.
     assert.deepEqual(imps, ['../traffic-ext/boat-cabins.js', '../traffic-ext/boat-geometry.js', '../traffic-ext/moving-solids.js', '../traffic-ext/boat-details.js', '../npc/role-people.js', '../npc/citizen-double.js', '../traffic-ext/cycle-rider.js']);
+  } else if (f === 'public/app-ext/flight-fx.js') {
+    // Effects of moving craft, and the pose and camera of suit flight.
+    assert.deepEqual(imps, ['./vehicle-fx.js', './flight-feel.js']);
+  } else if (f === 'public/app-ext/large-map.js') {
+    // The painter of the Seoul picture, also fetched only with the large map.
+    assert.deepEqual(imps, ['./seoul-atlas.js']);
+  } else if (f === 'public/app-ext/campus-draw.js') {
+    // Sends its shapes to the graphics card in slices, the way the shadow batch does.
+    assert.deepEqual(imps, ['./lm-shadow.js']);
+  } else if (f === 'public/app-ext/temporal-light.js') {
+    // Fast flight blurs the finished picture the same way with and without the history.
+    assert.deepEqual(imps, ['./rush-blur.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
@@ -168,8 +192,8 @@ for (const f of walk('public/app-ext')) {
       }
     }
   } else if (f === 'public/app-ext/search.js') {
-    // Search may share the public airfield coordinates, never scene or fleet code.
-    assert.deepEqual(imps, ['../airports/search.js']);
+    // Search may share the public airfield coordinates and its own nearby-place ranker, never scene or fleet code.
+    assert.deepEqual(imps, ['../airports/search.js', './search-near.js']);
     const {airportRows}=await import('../public/airports/search.js');
     assert.equal(airportRows().filter(row=>row[0].includes('여객청사')).length,18);
   } else if (f === 'public/app-ext/north-masikryong.js') {
@@ -209,11 +233,12 @@ for (const f of walk('public/app-ext')) {
     assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
   } else if (f === 'public/app-ext/korea-stream.js') {
     // Lakes with islands: the only user of the polygon cutter, which stays out of the bundle with it.
-    assert.deepEqual(imps, ['./earcut.js']);
+    // the painted village, the mapped ground of a campus, the beaches and the ground of Jeju: they import nothing but the kit of public/nature
+    assert.deepEqual(imps, ['./earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', '../traffic-ext/base-rows.js', '../structs/korea-tunnels.js', '../nature/jeju-ground.js']);
     assert.equal(typeof (await import('../public/app-ext/earcut.js')).default, 'function');
   } else if (f === 'public/app-ext/road-models.js') {
     // Road and pavement props: the modelling kit, the switch between their three versions and their weathering.
-    assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js', './prop-wear.js']);
+    assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js', './prop-wear.js', '../props-ext/lane-lamps.js']);
   } else if (f === 'public/app-ext/small-cockpit.js') {
     // Cockpit fittings of the light plane and the helicopter: the interior modelling kit and the switch panels.
     assert.deepEqual(imps, ['./interior-kit.js', './cockpit-panels.js']);
@@ -226,9 +251,21 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/han-river.js') {
     // Han River water and bridges (moved 2026-12-23): the bridge structure parts came along.
     assert.deepEqual(imps, ['./han-parts.js']);
+  } else if (f === 'public/app-ext/fleet-damage.js') {
+    // When and where a vehicle burns is here, how the smoke and fire look is its sibling.
+    assert.deepEqual(imps, ['./damage-fx.js']);
+  } else if (f === 'public/app-ext/fleet-light.js') {
+    // The shown shape carries the turning wheels and the dents.
+    assert.deepEqual(imps, ['./fleet-wheels.js', './car-dents.js']);
+  } else if (f === 'public/app-ext/car-dents.js') {
+    // Fallen two-wheelers and the pieces that drop off broken glass have files of their own.
+    assert.deepEqual(imps, ['./fleet-wheels.js', './scooter-scars.js', './glass-bits.js']);
+  } else if (f === 'public/app-ext/kerb-line.js') {
+    // Fences stop at the same crossings that the walkers use.
+    assert.deepEqual(imps, ['../npc/crosswalk.js']);
   } else if (f === 'public/app-ext/prop-wear.js') {
     // Only the promise of the page's THREE.
-    assert.deepEqual(imps, ['./prop-levels.js']);
+    assert.deepEqual(imps, ['./prop-levels.js', './street-glow.js']);
   } else assert.ok(imps.every(p => /^\.\/fleet-(wheels|aircraft|damage)\.js$/.test(p)), f + ' imports ' + imps);
   assert.ok(!/[\u00b7\u2013\u2014]/.test(rd(f)));
 }

@@ -69,7 +69,13 @@ for (const side of [-1, 1]) {
   assert.ok(!blocked(.1, 3) && blocked(.1, 77), 'missing passage or observation deck');
   // Probe from inside the void, beyond both front faces. Nine eave tips
   // project farther into the building than the shaft immediately below.
-  for (const z of [-5, 5]) {
+  // The middle is a square light shaft open to the sky (aerial view), so the
+  // storeys are cut through the walls in front of and behind it.
+  for (const z of [-5, 5]) for (let y = 5.1; y < 56; y += .2) {
+    const w = hit(0, y, z, side, 0)?.x * side;
+    assert.ok(w > 2 && w < 15.3, `gap in shaft lining at ${y}, ${z}`);
+  }
+  for (const z of [-14, 14]) {
     const span = y => hit(0, y, z, side, 0)?.x * side;
     let eaves = 0, last = -1;
     for (let y = 5.1; y < 56; y += .2) {
@@ -83,7 +89,7 @@ for (const side of [-1, 1]) {
 
 const gn = checkLandmark({
   id: 'gangneung-ktx-station', name: '강릉역 KTX 역사', enName: 'Gangneung Station KTX',
-  gu: '강원 강릉시', h: 22, maxTris: 10000, maxBytes: 400000, colliders: 4
+  gu: '강원 강릉시', h: 26.7, maxTris: 10000, maxBytes: 400000, colliders: 4
 });
 // The old rectangular hall crossed Yongji-ro. Compare the active footprint
 // to the actual road tile, then probe the loaded model at pedestrian height.
@@ -95,7 +101,7 @@ const toWorld = ([x, z]) => [cx + cs * x + sn * z, cz - sn * x + cs * z];
 const roads = cellOf(Math.floor(cx / 500), Math.floor(cz / 500)).r;
 const [hall, ...posts] = station.coll;
 // buildLandmarkFootprints uses ground-relative tops. Only the rendered GLB
-// receives yOff, so the 23.2 m roof lantern with a buried plinth stops at 21.7 m.
+// receives yOff, so the 27.8 m roof lantern with a buried plinth stops at 26.3 m.
 assert.equal(hall.h, gn.height + station.yOff);
 const outline = hall.pts.flat();
 const clearance = ([x, z]) => {

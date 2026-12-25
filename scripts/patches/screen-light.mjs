@@ -13,7 +13,7 @@ if(uTrace>.5)gl_FragColor.a=1.-clamp(${expression},0.,.94);
 for (const [key, expression] of Object.entries({
   road: 'rdWater*rdFresnel*(.72+.46*rdGloss)*stRoad*(1.-.7*min(1.,length(rdRing)))',
   wall: '.61*wWm*(1.-wLod)',
-  shop: '.53*shG',
+  shop: '.53*shG*(1.-shWell)',
   px: '.77*gWm*gPm*(1.-gLod)',
 })) {
   const pairs = data[key], common = pairs[0];
@@ -24,7 +24,7 @@ for (const [key, expression] of Object.entries({
   else pairs.push([tag, body]);
 }
 if (!data.terrain[0].includes(uniform)) data.terrain[0] = uniform + '\n' + data.terrain[0];
-data.terrain[4] = mask('.61*wM');
+data.terrain[4] = mask('.61*wM*(1.-.8*seaK)');
 const next = JSON.stringify(data);
 if (process.argv.includes('--write')) writeFileSync(file,next);
 else assert.ok(next===source,'run node scripts/patches/screen-light.mjs --write');

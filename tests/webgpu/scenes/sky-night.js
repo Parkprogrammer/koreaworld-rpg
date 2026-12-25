@@ -55,7 +55,9 @@ async function weatherLight(T, gl) {
   const pillar = new T.Mesh(new T.CylinderGeometry(2, 1, 6, 24, 1, true), await material(T, gl, pillarOptions));
   const all = [bow, exhaust, breath, pillar]; scene.add(...all);
   const face = camera(T, [0, 0, 4], [0, 0, 0]), show = o => () => all.forEach(x => { x.visible = x === o; });
-  return { scene, views: [['rainbow', face, show(bow)], ['exhaust', face, show(exhaust)], ['breath', face, show(breath)], ['pillar', camera(T, [0, .5, 6], [0, 0, 0]), show(pillar)]] };
+  // From the side too: a normal left in world space looks right only when the camera looks along an axis.
+  const side = camera(T, [3.2, .8, 2.4], [0, 0, 0]);
+  return { scene, views: [['rainbow', face, show(bow)], ['exhaust', face, show(exhaust)], ['breath', face, show(breath)], ['exhaust from the side', side, show(exhaust)], ['breath from the side', side, show(breath)], ['pillar', camera(T, [0, .5, 6], [0, 0, 0]), show(pillar)]] };
 }
 
 async function lightPools(T, gl) {
@@ -64,7 +66,7 @@ async function lightPools(T, gl) {
   const uGlow = val(1), uTrace = val(1), uPool = val(1), plane = () => new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), blend = { transparent: true, depthWrite: false, blending: T.AdditiveBlending };
   const tail = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', src = await (await fetch('/src/props/streetlights.js')).text();
   const body = f => `uniform float uGlow;uniform vec3 uColor;varying vec2 vP;varying vec3 vW;void main(){${f}${tail}`;
-  const trace = src.match(/replace\('#include <tonemapping_fragment>', `([\s\S]*?)`\)/)[1];
+  const trace = src.match(/replace\('#include <tonemapping_fragment>',\s*(?:\/\*.*?\*\/\s*)*`([\s\S]*?)`\)/)[1];
   const place = (geometry, m) => { const im = new T.InstancedMesh(geometry, m, 9), o = new T.Object3D(); for (let i = 0; i < 9; i++) { o.position.set((i % 3 - 1) * 9, 0, (i / 3 | 0) * -14); o.scale.set(5, 1 - i * .06, 6); o.rotation.y = i * .3; o.updateMatrix(); im.setMatrixAt(i, o.matrix); } im.frustumCulled = false; return im; };
   // Same edits as createStreetlights makes on its pool material.
   const lampVert = TM.lampVert.replace('void main(){', 'varying float vK;void main(){vK=1.;').replace('p=instanceMatrix*p;', 'p=instanceMatrix*p;vK=length(instanceMatrix[1].xyz);');
@@ -105,7 +107,11 @@ async function flightLights(T, gl) {
 async function cityLights(T, gl, renderer) {
   const { createStreetGlow, patchGlow } = await import('/public/app-ext/street-glow.js'), scene = backdrop(T, new T.Scene()), add = (...a) => { const m = new T.Mesh(...a); scene.add(m); return m; };
   let THREE = T;
-  if (gl) patchGlow(T.ShaderChunk);
+  if (gl) {
+    patchGlow(T.ShaderChunk);
+    // The scene has no shadow maps, but the port follows the look with shadows on: keep the gloss that phones leave out.
+    T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replaceAll('!defined(USE_SHADOWMAP)', '0');
+  }
   else {
     (await import('/src/webgpu/light/city-lights.js')).useCityLights();
     THREE = { ...T, Points: (await import('/src/webgpu/ports/sky-points.js')).Points, WebGLRenderTarget: T.RenderTarget, ShaderMaterial: (await import('/src/webgpu/glsl-material.js')).GlslMaterial };
@@ -123,6 +129,7 @@ async function cityLights(T, gl, renderer) {
   sun.castShadow = true; glow.update(3, 0, 5, 1e4, game);
   Object.defineProperty(glow.light, 'visible', { get: () => true, set() {} }); renderer.shadowMap.enabled = shadows; sun.castShadow = false;
   const street = camera(T, [2, 1.7, 34], [0, 4, 0]), top = camera(T, [60, 130, 140], [0, 0, 0]);
-  return { scene, views: [['street', street], ['from above', top], ['dusk', street, () => { glow.light.intensity = 3; }], ['day', top, () => { glow.light.intensity = 0; sun.intensity = 2; }]] };
+  return { scene, views: [['street', street], ['from above', top], ['dusk', street, () => { glow.light.intensity = 3; }], ['day', top, () => { glow.light.intensity = 0; sun.intensity = 2; }],
+    ['in a hall', street, () => { const lamp = scene.children.find(o => o.isPointLight); lamp.position.set(3, 4, 14); lamp.intensity = 60; sun.intensity = .3; }]] };
 }
 export default { cityLights, nightSky, stars, weatherLight, lightPools, flightLights };

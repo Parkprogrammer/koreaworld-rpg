@@ -54,7 +54,8 @@ export function bufferedDecoder(load) {
 }
 
 // The world, palace fences and local street props share the same module.
-export const landmarkModule = () => import('./landmarks/index.js');
+// One import() for all: the module reads its table first, and Safari hands it to a second caller before that is done.
+export const landmarkModule = modelTask(() => import('./landmarks/index.js'));
 
 export const meshoptModule = modelModule('lib/meshopt_decoder.js');
 export const bufferedMeshopt = bufferedDecoder(meshoptModule);

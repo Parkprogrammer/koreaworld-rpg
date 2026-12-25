@@ -1,5 +1,6 @@
 // Acting people: which recorded clip plays and how fast, and what the body and the face do on top of it. Shape and drawing live
 // in people.js (one person with all their detail) and levels.js (everybody in the street).
+import { createStance } from './feet.js';
 import { phaseStep, naturalSpeed } from '../avatar/motion-clips.js';
 import { walkClip, standClip, sitClip, timing } from '../npc/motion-pick.js';
 import { STYLES } from '../npc/walk-style.js';
@@ -7,7 +8,7 @@ import { createPoser, jointsOf } from './poser.js';
 import { at as moment, createActor, inPockets } from './gestures.js';
 import { carriesCane } from './habits.js';
 
-const FADE = .28, SETTLE = 14, SEAT_PAD = .09;          // seconds, seconds, metres from the seat to the pelvis joint
+const FADE = .28, SHIFT = .7, SETTLE = 14, SEAT_PAD = .09;          // seconds, the same from one way of standing or sitting to another, seconds, metres from the seat to the pelvis joint
 // 'short' above the knee, true below it: knees stay together
 export const inSkirt = look => { const n = (look.wear || []).map(w => w.name).join(' '); return /skirt-(short|school)/.test(n) ? 'short' : /skirt|dress|chima/.test(n); };
 // skirts, leggings and dresses have none, a coat or jacket over them does
@@ -15,31 +16,37 @@ export const hasPockets = look => { const n = (look.wear || []).map(w => w.name)
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const ease = (a, b, k) => a + (b - a) * Math.min(1, k);
 
+// How long one clip takes to become another: nobody rearranges their whole body in a quarter of a second.
+export const fadeOf = (from, to) => (from && !from.stride && !from.once && !to.stride && !to.once && from.kind === to.kind ? SHIFT : FADE);
+
 // The clip for a moment. `c` is the street citizen when there is one (npc.js fields), otherwise only the speed counts.
-export function pickClip(speed, c, { seed, female, age = 30, slot = 0, talking = 0, skirt = false, pockets = true }) {
+// c.pace: the speed somebody is on their way to, so that a run does not go through every gait below it.
+export function pickClip(speed, c, { seed, female, age = 30, slot = 0, talking = 0, skirt = false, pockets = true, more = false }) {
   const wish = STYLES[(c?.ws ?? 0) & 15]?.[0] || 'plain', style = wish === 'pocket' && !pockets ? 'plain' : wish, cane = c?.cane || carriesCane(c) ? 1 : 0, kid = age < 13;
-  if (seated(c)) return c.spoon || c.cup || c.st.tableYaw != null ? (talking > 1 ? 'sitTalk' : 'sit') : sitClip({ seed, slot, talking, phone: !!c.sph, back: !!c.st.back, skirt });          // at a table the hands have something to do
+  if (seated(c)) return c.spoon || c.cup || c.st.tableYaw != null ? (talking > 1 ? 'sitTalk' : 'sit') : sitClip({ seed, slot, talking, phone: !!c.sph, back: !!c.st.back, skirt, more, female });          // at a table the hands have something to do
   if (c?.transfer && c.transfer.stand < .5) return 'sit';
-  const running = c?.gaitMode === 2 || (c?.gaitMode == null && speed > 2.6), moving = c?.gaitMode == null ? speed > .1 : c.gaitMode > 0;
-  if (running) return walkClip(style, { seed, running: Math.max(speed, 2.2), kid });
+  const running = c?.gaitMode === 2 || (c?.gaitMode == null && speed > 2.6), moving = c?.gaitMode == null ? speed > .1 : c.gaitMode > 0 || speed > .3;
+  if (running) return walkClip(style, { seed, running: Math.max(c?.pace ?? speed, 2.2), kid });
   if (moving) return walkClip(kid && style === 'plain' ? 'kid' : style, { seed, female, cane });
-  const stand = standClip(style, { seed, slot, talking, cane, waiting: !!c?.waiting }); return stand === 'standPocket' && !pockets ? 'stand' : stand;
+  const stand = standClip(style, { seed, slot, talking, cane, waiting: !!c?.waiting, more, female, merry: !!c?.chat && c.mo > 0 }); return stand === 'standPocket' && !pockets ? 'stand' : stand;
 }
 
 // Which clip a person is in and how far through it. Shared by the bodies drawn here and by the crowd in levels.js.
 export function createMind(bank, look, seed) {
-  const own = timing(seed), female = look.sex === 'f', skirt = inSkirt(look), pockets = hasPockets(look); let slot = 0, since = own.phase * SETTLE, fresh = true;
+  const own = timing(seed), female = look.sex === 'f', skirt = inSkirt(look), pockets = hasPockets(look); let slot = 0, since = own.phase * SETTLE, fresh = true, more = false;
   const mind = {
-    clip: null, phase: own.phase, changed: false,
+    clip: null, phase: own.phase, changed: false, close: true,          // close: near enough for the long recordings; asked when somebody settles anew
     // leg: metres from the hip to the ground. talking: 0 no, 1 listening, 2 speaking.
     step(dt, speed, c, talking, leg) {
-      if ((since += dt) > SETTLE && !mind.clip?.stride) { since = 0; slot++; }
-      const next = bank.clips.get(pickClip(speed, c, { seed, female, age: look.age, slot, talking, skirt, pockets })) || bank.clips.get('stand');
+      if ((since += dt) > SETTLE && !mind.clip?.stride) { since = 0; slot++; more = !!bank.more && mind.close; }
+      const slowing = c?.gaitMode === 0 && mind.clip?.stride > 0 && speed > .3 && !seated(c) && !c.transfer;          // the last steps are those of the same gait
+      const next = slowing ? mind.clip : bank.clips.get(pickClip(speed, c, { seed, female, age: look.age, slot, talking, skirt, pockets, more })) || bank.clips.get('stand');
       mind.changed = next !== mind.clip;
       if (mind.changed) {
         // walking clips all start on the same foot, so a change of gait keeps the step; the first step comes from the citizen
         if (next.stride > 0 && fresh && Number.isFinite(c?.p)) mind.phase = c.p - Math.floor(c.p);
         else if (!(mind.clip?.stride > 0 && next.stride > 0)) mind.phase = next.stride > 0 || next.once ? 0 : own.phase;
+        if (mind.clip?.stride > 0 && !next.stride) since = 0;          // a new way to stand comes later, not in the frame after stopping
         mind.clip = next; fresh = false;
       }
       const clip = mind.clip, natural = clip.stride > 0 ? naturalSpeed(clip, leg) : 0;
@@ -85,11 +92,13 @@ export function createDriver(bank, look, seed) {
     return [...['L', 'R'].map(s => { const busy = Math.min(1, list.reduce((m, g) => Math.max(m, g.side === s ? g.w : 0), 0) * 1.5); return moment('pocket', 1, { side: s, w: w * w * (3 - 2 * w) * (1 - busy), arg: lap?.[s].pouch }); }), ...list];
   };
   const driver = {
-    mind, acts, get marks() { return poser?.marks; },
+    mind, acts, get steady() { return k >= 1; }, get marks() { return poser?.marks; },
     // speed in m/s. move: 'wave' and the like. c: the citizen, if there is one. line: the words being said right now.
     think(dt, speed, move, c, line, leg) {
       const before = mind.clip, at = mind.phase; mind.step(dt, speed, c, line ? 2 : c?.talkT > 0 || c?.chat ? 1 : 0, leg);
-      if (mind.changed && before) { last = before; lastPhase = at; k = 0; } k = Math.min(1, k + dt / FADE);
+      // turned round halfway: back the same way
+      if (mind.changed && before) { const back = mind.clip === last && k < 1; if (back) mind.phase = lastPhase; k = back ? 1 - k : 0; last = before; lastPhase = at; }
+      k = Math.min(1, k + dt / fadeOf(last, mind.clip));
       if (/^wave$/i.test(move || '')) { if (!acts.playing('wave')) acts.start('wave'); }
       const on = seated(c), t = c?.transfer; if (on) sitting = { height: c.st.seatHeight / size, table: c.st.table ? c.st.table / size : undefined }; else if (t?.stand < 1 && t.height > 0) sitting = { height: t.height / size };
       seat = !on && t?.stand < 1 ? 1 - t.stand : Math.max(0, Math.min(1, seat + (on ? dt : -dt) * 3));          // getting up from a chair follows the chair's own clock
@@ -114,10 +123,17 @@ export async function createSolo({ THREE, people, props, bank }, look, id = '') 
   await rest(); kit.wear(look.props || []); await rest(); props.patterns(person, look.wear); await rest(); person.bind = jointsOf(person);
   const list = Object.entries(person.bind).map(([name, b]) => ({ name, parent: b.parent, bindP: b.p, bindQ: b.q }));
   obj.add(skeletonView(THREE, person.group, person.bones, list), person.group); obj.scale.setScalar(size);
+  let stance = null;
   return {
+    ground: null, get down() { return stance?.down || 0; },  // heights around for feet on a slope or stairs, and how far the body goes down for them
+    afoot: false,  // on their own feet on the ground: those stay where they are put (feet.js)
     obj, look, person, kit, driver, acts: driver.acts,
     step(dt, speed = 0, move, c, line = '') { if (gone) return; dt = dt > 0 ? Math.min(dt, .25) : 0; driver.think(dt, speed > 0 ? speed : 0, move, c, line, leg); this.pose(dt, c); },
-    pose(dt, c) { person.face.set(driver.pose(person, dt)); person.face.look(...driver.eyes(c)); person.settle(dt); kit.hold(driver.acts.needs()); kit.update(dt); },
+    pose(dt, c) { person.face.set(driver.pose(person, dt)); person.face.look(...driver.eyes(c)); this.stand(dt); person.settle(dt); kit.hold(driver.acts.needs()); kit.update(dt); },
+    stand(dt) {
+      if (!this.afoot) { if (stance) { stance.reset(); stance.down *= Math.exp(-12 * dt); } return; } if (!(dt > 0)) return; stance ||= createStance(THREE, person.bones, list); obj.updateWorldMatrix(true, false); const e = obj.matrixWorld.elements;
+      stance?.step(dt, e[12], e[13], e[14], Math.hypot(e[4], e[5], e[6]), driver.mind.clip.stride > 0, driver.mind.clip.stride > 0 && driver.steady, this.ground);
+    },
     dispose() { if (gone) return; gone = true; kit.dispose(); person.dispose(); obj.removeFromParent(); },
   };
 }

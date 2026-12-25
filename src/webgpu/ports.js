@@ -3,10 +3,11 @@ import * as ground from './ports/ground.js';
 import * as facade from './ports/facade.js';
 import * as water from './ports/water.js';
 import * as life from './ports/life.js';
+import { NodeMaterial } from 'three/webgpu';
 import { float, positionView, uniform } from 'three/tsl';
-import { portEach } from './ports/facade-patch.js';
+import { portEach, portPatched } from './ports/facade-patch.js';
 import { portText } from './ports/water-glsl.js';
-import { ShaderLib } from 'three/src/renderers/shaders/ShaderLib.js';
+import { patchOf } from './ports/patch-source.js';
 
 const areas = [ground, facade, water, life];
 const glsl = areas.flatMap(a => a.glsl), patched = areas.flatMap(a => a.patched);
@@ -18,19 +19,32 @@ export const missing = key => unported.set(key, (unported.get(key) || 0) + 1);
 const portWhole = material => portText(material, { onError: e => { console.warn('[webgpu]', material.name, e.message); missing(material.name || Object.keys(material.uniforms).join(',')); } });
 export const findPort = material => glsl.find(([is]) => is(material))?.[1] || (material.fragmentShader ? portWhole : () => {});
 
-const BASE = { MeshStandardMaterial: 'standard', MeshPhysicalMaterial: 'physical', MeshLambertMaterial: 'lambert', MeshBasicMaterial: 'basic', MeshPhongMaterial: 'phong', MeshToonMaterial: 'toon', PointsMaterial: 'points', SpriteMaterial: 'sprite', LineBasicMaterial: 'basic', MeshDepthMaterial: 'depth' };
 const EACH = new Set(['MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshLambertMaterial', 'MeshBasicMaterial']);
 // The node renderer converts built-in materials and drops onBeforeCompile. Run the patch on Three's own
 // source once, only to collect its uniform objects and to recognise it, then apply the port.
 export function portPatch(node, material, renderer) {
   const thin = material.userData.thinLine; // public/lib/thin-line.js
   if (thin) { node.opacityNode = uniform(1).onObjectUpdate(({ renderer: r, camera }) => thin.at(r, camera)).div(positionView.z.negate().max(1e-3)).min(float(1)); return; }
-  const lib = ShaderLib[BASE[material.type]];
-  if (!lib || !Object.hasOwn(material, 'onBeforeCompile')) return;
-  const shader = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, defines: material.defines || {} };
-  try { material.onBeforeCompile(shader, renderer); } catch (e) { console.warn('[webgpu] patch', material.name, e); }
+  const shader = patchOf(material, renderer);
+  if (!shader) return;
   // A patch no area claims runs from its own GLSL, with uniforms per material: landmarks and many small props.
   const port = patched.find(([is]) => is(shader, material))?.[1] || (EACH.has(material.type) && portEach);
   if (port) port(node, shader, material);
   else missing('patch ' + (material.name || Object.keys(shader.uniforms).join(',') || material.type).slice(0, 80));
+}
+
+// Three draws all shadows with one material and passes customDepthMaterial by. Things that take their shape from it alone get
+// their points from its shader here: the dogs and the parts of windows. The others have a rule in their own port or need none.
+const SHAPED = new Set(['people-dog-shadow', 'facade-relief-depth1', 'signal-pole-shadow']), asked = new WeakSet();
+export function portShadow({ customDepthMaterial: dark }, material, renderer) {
+  if (asked.has(material)) return;
+  asked.add(material);
+  if (!SHAPED.has(dark.customProgramCacheKey())) return;
+  const shader = patchOf(dark, renderer);
+  // There is no way out of the picture for a point here, so copies without a shadow (outer layers of fur) fold into one spot.
+  shader.vertexShader = shader.vertexShader.replace(/(#include <project_vertex>)\s*(if \(.+?\)) gl_Position = vec4\(2\., 2\., 2\., 1\.\);/, '$2 transformed = vec3(0.);\n$1');
+  shader.casts = true;
+  portPatched(new NodeMaterial(), shader, dark);
+  material.castShadowPositionNode = dark.castShadowPositionNode;
+  material.version++; // Three keeps what it found for the shadow of a material until this changes
 }

@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { WORKER_TABLES } from '../src/worker-tables.js';
-import { planChunkSigns, buildSignChunkMesh, createSignChunkTask, countSignVerts, bakeGlyphSign } from '../src/signs.js';
+import { planChunkSigns, buildSignChunkMesh, createSignChunkTask, countSignVerts, bakeGlyphSign, setSignBrands } from '../src/signs.js';
+setSignBrands({}, JSON.parse(fs.readFileSync(new URL('../public/data/sign-brands.json', import.meta.url))).look);
 import { cleanSignName } from '../scripts/lib/sign-names.mjs';
 
 function pip(x, z, P) {
@@ -185,7 +186,7 @@ for (const c of builtChunks) {
   const mesh = buildSignChunkMesh(shops, () => 0, 0.08, ctx);
   assert.ok(mesh && mesh.userData.isSign && !mesh.userData.ownMat && mesh.material.userData.shared, `${c.label}: invalid sign mesh metadata`);
   const pos = mesh.geometry.attributes.position.array;
-  const norm = mesh.geometry.attributes.normal.array;
+  const norm = Array.from(mesh.geometry.attributes.normal.array, v => v / 127).filter((_, i) => i % 4 < 3);
   const [nvAll, niAll] = countSignVerts(placed);
   assert.equal(pos.length, nvAll * 3, `${c.label}: unexpected vertex count`);
   assert.equal(mesh.geometry.index.count, niAll, `${c.label}: unexpected index count`);
@@ -223,20 +224,20 @@ for (const c of builtChunks) {
     let fronts = 0;
     for (let v = v0; v < v0 + nv; v++) {
       const p = v * 3, sd = (pos[p] - ax) * nx + (pos[p + 2] - az) * nz;
-      // 돌출 세로 간판(fl 5)은 외벽에서 0.12..0.74m 내민 판, 그 사이는 벽에 닿는 철물 두 개
-      if (placed[i][6] === 5) { assert.ok(sd >= -0.011 && sd <= 0.741, `${c.label}: projecting sign off bracket (sd=${sd})`); continue; }
+      // 돌출 세로 간판(fl 5)은 외벽에서 0.12m 띄워 폭 0.5..0.74m 로 내민 판, 그 사이는 벽에 닿는 철물 두 개
+      if (placed[i][6] === 5) { assert.ok(sd >= -0.011 && sd <= 0.861, `${c.label}: projecting sign off bracket (sd=${sd})`); continue; }
       assert.ok(sd >= -0.0211 && sd <= 0.211, `${c.label}: sign vertex off wall (sd=${sd})`);
       if (sd < -0.019) maxWallGap = Math.max(maxWallGap, Math.abs(sd + 0.02));
     }
     if (placed[i][6] === 5) {
       // 양면 글자: 법선이 외벽 접선(+/-)인 쿼드가 글자 수 x 2 이상
-      for (let q = v0; q < v0 + nv; q += 4) if (Math.abs(norm[q * 3] * f[8] + norm[q * 3 + 2] * f[9]) > 0.999) fronts++;
+      for (let q = v0; q < v0 + nv; q += 4) if (Math.abs(norm[q * 3] * f[8] + norm[q * 3 + 2] * f[9]) > 0.99) fronts++;
       assert.ok(fronts >= [...placed[i][8]].length * 2, `${c.label}: projecting sign missing double-sided text`);
       v0 += nv; continue;
     }
     for (let q = v0; q < v0 + nv; q += 4) {
       const p0 = q * 3;
-      if (norm[p0] * nx + norm[p0 + 2] * nz < 0.999) continue;
+      if (norm[p0] * nx + norm[p0 + 2] * nz < 0.99) continue;
       fronts++;
       const p1 = (q + 1) * 3, p3 = (q + 3) * 3;
       const e1x = pos[p1] - pos[p0], e1y = pos[p1 + 1] - pos[p0 + 1], e1z = pos[p1 + 2] - pos[p0 + 2];
@@ -317,6 +318,33 @@ for (const c of builtChunks) {
   assert.deepEqual(stacked.map(s => s[6]).sort(), [1, 2]);
 }
 
+// The window film and a normal sign share the quad writer. Verify that
+// the stripe sits above the film and that only the ink uses glyph UVs.
+{
+  const wall = [0, 0, 0, 4, 4, 6.5, 0, 1, 1, 0, 12, { glassLobby: true }];
+  wall[19] = .27;
+  const slot = [wall, 6, 1.75, .7, 4.2, 4.9, 2, 0, '가 가'];
+  const b = { v: 0, i: 0, pos: [], norm: [], uv: [], em: [], col: [], idx: [] };
+  const atlas = {
+    solidUv(a) { a[0] = .1; a[1] = .2; },
+    glyph(c) { return c; },
+    uv(c, a) { a[0] = .3; a[1] = .4; a[2] = .5; a[3] = .6; },
+    adv() { return 1; },
+  };
+  bakeGlyphSign(b, slot, atlas);
+  assert.deepEqual(countSignVerts([slot]), [16, 24]);
+  assert.deepEqual([b.v, b.i], [16, 24]);
+  for (let i = 0; i < 16; i++) {
+    const depth = i < 4 ? .29 : i < 8 ? .299 : .30;
+    assert.ok(Math.abs(b.pos[i * 3 + 2] - depth) < 1e-6);
+    assert.equal(b.em[i], i < 4 ? 0 : i < 8 ? .6 : 1);
+  }
+  const atlasAt = a => Array.from(a, v => +(Math.floor(v) / 65535).toFixed(3)); // 16 bits
+  assert.deepEqual(atlasAt(b.uv.slice(0, 16)), Array(8).fill([.1, .2]).flat());
+  assert.deepEqual(atlasAt(b.uv.slice(16)), Array(2).fill([.3,.6, .5,.6, .5,.4, .3,.4]).flat());
+  assert.ok(b.pos[12 * 3] > b.pos[9 * 3], 'keep the space between the two letters');
+}
+
 // A mounted sign bridges the light mullions with a closed dark tray.
 // Its rear letter layer must stay clear of the front of the tray.
 {
@@ -352,6 +380,49 @@ for (const c of builtChunks) {
   assert.ok(decal.slice(4).every(t => t > .298));
   f[19] = 0;
   assert.deepEqual(bake().map(v => Math.round(v * 1000)), plain.map(v => Math.round(v * 1000) - 270));
+}
+
+// A projecting sign has to clear the column beside a shop, and the next
+// sign in the stack has to clear the canopy. The shop stays in its bay.
+{
+  const host = {pts:[0,0,24,0,24,10,0,10], x0:0,x1:24,z0:0,z1:10,top:36,k:3};
+  const shop = {
+    pos: new Float32Array([0,0,10,24,0,10,24,4.2,10,0,4.2,10]),
+    norm: new Float32Array([0,0,1,0,0,1,0,0,1,0,0,1]),
+  };
+  const rows = ['가나의원','다라안경','동경약국','영주개발','차홍룸','가람부동산']
+    .map((name,i) => [5+i%5*3,10.1,0,0,name]);
+  const plan = cm => planChunkSigns(rows, {shop, blds:[host], heightAt:()=>0, pip, signMountCm:{'0,100':cm}});
+  const before = plan([28,0,0]), after = plan([28,0,0,0,[58,320,660]]);
+  const wall = signs => signs.filter(s => s[6] !== 5).map(s => s.slice(1));
+  assert.deepEqual(wall(after), wall(before));
+  const blades = signs => signs.filter(s => s[6] === 5);
+  const [first, next] = blades(after), [oldFirst, oldNext] = blades(before);
+  assert.equal(first[1], next[1]);
+  assert.equal(first[4], oldFirst[4]);
+  assert.ok(oldNext[4] < first[0][3]+3.2 && oldNext[5] > first[0][3]+3.2);
+  assert.equal(next[4], first[0][3]+6.6, 'move only the upper blade past the canopy');
+  function tip(slot) {
+    const b = {v:0,i:0,pos:[],norm:[],uv:[],em:[],col:[],idx:[]};
+    bakeGlyphSign(b, slot, {solidUv(){}, glyph(){return {};}, uv(){}, adv(){return 1;}});
+    assert.deepEqual(countSignVerts([slot]), [b.v,b.i]);
+    return Math.max(...b.pos.filter((_,i) => i%3 === 2));
+  }
+  assert.ok(Math.abs(tip(first)-tip(oldFirst)-.30) < 1e-5);
+  // A numeric width on a glass lobby and a separate column mount
+  // are both encoded at index 4. Neither may change the other's tip.
+  const glass = { ...host, glassLobby:true };
+  const front = cm => blades(planChunkSigns(rows, {shop, blds:[glass], heightAt:()=>0, pip,
+    signMountCm:{'0,100':cm}}))[0];
+  const plain = front([28,0,0,120]);
+  const narrow = front([28,0,0,120,47,36]);
+  const column = front([28,0,0,0,[58,320,660]]);
+  const tallColumn = front([28,0,0,120,[58,320,660]]);
+  assert.equal(tallColumn[0][21], 1.2);
+  assert.equal(tip(tallColumn), tip(column));
+  assert.ok(Math.abs(tip(narrow)-tip(plain)+.15) < 1e-5);
+  assert.ok(Math.abs(tip(column)-tip(plain)-.30) < 1e-5);
+  assert.equal(tip(column),tip(first));
 }
 
 // An uphill wall can lose its sign band when a streamable high-rise
@@ -468,6 +539,22 @@ for (const c of builtChunks) {
     assert.ok(u[4 * 2] < 0.009 && u[4 * 2 + 1] < 0.035, `createChannelSign(${style}): casing side UV must map to meta corner`);
     sm.geometry.dispose(); sm.material.map.dispose(); sm.material.dispose();
   }
+}
+
+// An office tower of glass without shop fronts keeps its glass clear: small names low on the lobby front, on a slope above
+// people's heads, none on upper floors and no blades. The same walls with rows of windows keep ordinary boards.
+{
+  const pts = [0, 0, 40, 0, 40, 30, 0, 30], tower = { x0: 0, x1: 40, z0: 0, z1: 30, pts, top: 60, k: 3, fl: false, win: 12 };
+  const rows = ['가나식당', '다라의원', '마바커피', '사아약국', '자차학원', '카타분식'].map((n, i) => [6 + i * 5, 31, 0, 0, n]), H = x => x * .03;
+  const plan = b => planChunkSigns(rows, { shop: null, blds: [b], heightAt: H, pip, plain: () => true });
+  const glass = plan(tower), windows = plan({ ...tower, fl: 14 });
+  assert.equal(glass.length, 6, 'every tenant keeps a name to walk up to');
+  for (const [f, t, hw, h, yB, , fl] of glass) {
+    assert.ok(fl === 1 && h < .5 && hw <= 1.3, 'small and on the ground floor');
+    for (const s of [t - hw, t, t + hw]) { const over = yB - H(f[0] + f[8] * s); assert.ok(over > 2.2 && over < 3, 'above heads, below the first floor ' + over); }
+  }
+  assert.deepEqual(planChunkSigns(rows, { shop: null, blds: [tower], heightAt: H, pip, plain: () => false }).map(s => s[3]), planChunkSigns(rows, { shop: null, blds: [tower], heightAt: H, pip }).map(s => s[3]), 'a modelled building keeps its boards');
+  assert.ok(windows.some(s => s[3] > .6 && s[4] - H(20) > 2.8), 'windowed walls keep their boards');
 }
 
 console.log('[PASS] Facade-flush 3D channel-letter signage regression (0 floating signs, 0 overhang, 0 overlap, bar/panel/halo + createChannelSign OK):');

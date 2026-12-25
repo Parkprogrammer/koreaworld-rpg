@@ -64,7 +64,8 @@ if(ctKind>3.5){
 CT_NIGHT
 // less sky reaches the sills and the lower doors, which face the road under the car
 // black plastic and rubber seals still send back a few per cent (estimate)
-if(ctKind<.5)diffuseColor.rgb=max(diffuseColor.rgb,vec3(.034,.035,.037));
+// matte black steel is written in a dark colour with a cool tint and stays as dark as it is
+if(ctKind<.5)diffuseColor.rgb=max(diffuseColor.rgb,vec3(.034,.035,.037)*(diffuseColor.b>1.35*diffuseColor.r&&diffuseColor.b<.05?.2:1.));
 if(ctKind<1.5)diffuseColor.rgb*=mix(.5,1.,smoothstep(.08,.62,ctP.y));
 #ifdef CAR_FINISH
 // no light reaches the bottom of a panel gap
@@ -205,7 +206,7 @@ const street = `
     }
     if(n>.05){
       // after dark the same fronts show lit shops up to 4 m and scattered lit windows above them (estimated, not the real shops)
-      float a=max(abs(Ro.x),.03),e=Ro.y/a,z=vStreet.z+14.*Ro.z/a,q=Ro.x>0.?3.:7.,w=.02+r;
+      float a=max(abs(Ro.x),.03),e=Ro.y/a,z=max(vStreet.z,-1.-vStreet.z)+14.*Ro.z/a,q=Ro.x>0.?3.:7.,w=.02+r;
       float bay=ctH(vec3(floor(z/6.),q,2.)),shop=smoothstep(-.09-w,-.05+w,e)*(1.-smoothstep(.2-w,.2+w,e))*step(.3,bay);
       shop*=mix(.7,smoothstep(.02,.1,abs(fract(z/6.)-.5)),1.-smoothstep(.1,.3,w));
       vec2 g=vec2(z/3.2,e*14./3.3),f=abs(fract(g)-.5);

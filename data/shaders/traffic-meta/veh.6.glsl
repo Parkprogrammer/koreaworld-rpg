@@ -65,7 +65,7 @@ if(n>.05){
 if(totalEmissiveRadiance.r>8.*totalEmissiveRadiance.g&&ctKind!=1.&&vCoat>-.5)totalEmissiveRadiance*=vec3(1.+1.5*n,1.+7.*n,1.+4.*n);
 if(vCoat<-.5&&ctP.z<0.)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.95,.86)*(.55*n*step(.5,pkd));
 }
-if(ctKind<.5)diffuseColor.rgb=max(diffuseColor.rgb,vec3(.034,.035,.037));
+if(ctKind<.5)diffuseColor.rgb=max(diffuseColor.rgb,vec3(.034,.035,.037)*(diffuseColor.b>1.35*diffuseColor.r&&diffuseColor.b<.05?.2:1.));
 if(ctKind<1.5)diffuseColor.rgb*=mix(.5,1.,smoothstep(.08,.62,ctP.y));
 #ifdef CAR_FINISH
 bool ctGap=ctKind<.5&&vMod.z<-.015;
@@ -152,7 +152,7 @@ float band=smoothstep(.1,3.4,out1)*(1.-.8*smoothstep(2.2,7.,out1))*(.45+1.1*ctN(
 world=mix(world,(.19*sunC*RECIPROCAL_PI*max(So.y,0.)*smoothstep(wide-.4,wide+1.8,out1)*smoothstep(-.2,.3,2.2*So.y/sx-(So.x>0.?vStreet.x:vStreet.y))+.46*fill*vec3(1.,.93,.84))*band,st0*ctInk*(1.-n));
 }
 if(n>.05){
-float a=max(abs(Ro.x),.03),e=Ro.y/a,z=vStreet.z+14.*Ro.z/a,q=Ro.x>0.?3.:7.,w=.02+r;
+float a=max(abs(Ro.x),.03),e=Ro.y/a,z=max(vStreet.z,-1.-vStreet.z)+14.*Ro.z/a,q=Ro.x>0.?3.:7.,w=.02+r;
 float bay=ctH(vec3(floor(z/6.),q,2.)),shop=smoothstep(-.09-w,-.05+w,e)*(1.-smoothstep(.2-w,.2+w,e))*step(.3,bay);
 shop*=mix(.7,smoothstep(.02,.1,abs(fract(z/6.)-.5)),1.-smoothstep(.1,.3,w));
 vec2 g=vec2(z/3.2,e*14./3.3),f=abs(fract(g)-.5);

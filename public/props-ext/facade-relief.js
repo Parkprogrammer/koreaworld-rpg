@@ -5,29 +5,43 @@
 //   The pane's own shader draws the joinery in metres: an outer frame, sashes on two tracks that overlap in the middle, an insect
 //   screen over one half, and a fixed light behind the transom. It costs no triangles. Which building has white PVC, silver or
 //   bronze aluminium frames is an estimate from its seed.
-//   Beyond it the painted windows remain, so far streets cost nothing extra.
+//   Beyond it, and from storey 12 up, the painted windows remain, so far streets and tower tops cost nothing extra.
 //   Estimates: recess, sill and frame sizes come from the wall class, not from a survey of each building.
 //   Drawing: one instance per window, two instanced meshes (full parts close by, fewer parts further away).
 //   The idea of cutting openings and shading the reveals follows the open bikenyc facade code. Everything here is written anew
 //   for this game's window grid.
+//   The flat ground floors of workshops get their bays from workshop-fronts.js, drawn by the same two meshes.
+import { WORK, WORKS, collector, isBay as isWorkBay, workBays } from './workshop-fronts.js';
 export const CELL = 32, STRIDE = 24, FACE = 22;
+// Storeys with real windows. The shader cuts the same ones (fl<12. in the wall shader).
+export const STOREYS = 12;
 const MARGIN = 16, NEAR = 40, MAX_NEAR = 7000, MAX_FAR = 26000, EDGE = .01;
 // Metres to which windows get real depth, by quality level. ?relief=40 (or any number from 16) sets it for a comparison.
 export const reach = (quality, asked) => asked >= 16 ? Math.min(+asked, 120) : quality === 'med' ? 48 : 84;
 const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // Openings per wall class, as fractions of a bay and a storey. The same numbers as in the wall shader.
-// 0 dark curtain wall, 1 render or tile, 2 ribbon window, 3 apartment, 4 brick, 5 office thirds, 6 metal panel
-export const FRAME = [.07, .21, .02, .12, .24, .09, .12]; export const SILL = [.16, .23, .24, .41, .23, .20, .24], LINTEL = [.90, .80, .79, .82, .79, .84, .76];
+// 0 dark curtain wall, 1 render or tile, 2 ribbon window, 3 apartment, 4 brick, 5 office thirds, 6 metal panel, 7 upright piers, 8 columns of a new apartment tower (its bedrooms: openWidth)
+export const FRAME = [.07, .21, .02, .12, .24, .09, .12, .18, .10]; export const SILL = [.16, .23, .24, .41, .23, .20, .24, .24, .26], LINTEL = [.90, .80, .79, .82, .79, .84, .76, .92, .82];
 // recess, sill projection (m), upright bars and rail (fractions of the bay and storey, -1 = none), metal brightness
 const PART = [
   [.12, 0, .5, -1, .245, .05], [.18, .07, .5, -1, .64, .30], [.16, .05, .5, -1, .245, .09], [.17, .06, .37, .63, -1, .34],
-  [.20, .08, .5, -1, -1, .30], [.15, .05, .3333, .6667, .245, .07], [.14, .04, .5, -1, .245, .10]];
+  [.20, .08, .5, -1, -1, .30], [.15, .05, .3333, .6667, .245, .07], [.14, .04, .5, -1, .245, .10], [.24, 0, -1, -1, .245, .05], [.16, 0, .5, -1, -1, .10]];
+// Apartment towers built since about 2015, the same numbers as estateWide and estateTone in the wall shader.
+export const openWidth = (c, bay) => c === 8 && (bay + 1 & 3) > 1 ? .27 : FRAME[c];
+const DARK = [[.088, .093, .10], [.118, .102, .09], [.074, .086, .108]], FOOT = [.23, .215, .195];
+export function estateTone(rgb, D, bay, row) {
+  const plan = Math.round(D % 1000 / 10), q = bay & 3, dark = DARK[D < 6500 ? 0 : D < 7500 ? 1 : 2], edge = q === 0 || q === 3;
+  if (row < 3) return rgb.map((v, i) => v * .2 + FOOT[i] * .8);
+  if (plan === 9) return edge ? rgb : rgb.map(v => v * .6);
+  if (plan === 10) return edge ? dark.map(v => v * 1.35) : rgb;
+  return q === 1 ? dark : rgb;
+}
 
 // Frame finish of a building: 1 white PVC, 2 silver aluminium, 3 bronze aluminium, 4 charcoal. Offices (+8) have fixed panes, not sashes.
 export function frameFinish(c, seed) {
   const q = sample(seed, -53, -59);
-  if (c === 0 || c === 5) return q < .3 ? 10 : 12;
+  if (c === 0 || c === 5 || c === 7) return q < .3 ? 10 : 12;
   if (c === 2 || c === 6) return q < .25 ? 1 : q < .6 ? 2 : 4;
   return q < .5 ? 1 : q < .68 ? 2 : q < .9 ? 3 : 4;
 }
@@ -41,9 +55,15 @@ export function sample(seed, bay, row) {
 }
 const CHEER = [[.212, .451, .665], [.275, .651, .468], [.888, .637, .147], [.888, .381, .451], [.871, .366, .111], [.485, .381, .693], [.117, .533, .552], [.879, .838, .686]];
 const BRICKS = [[.4, .133, .076], [.279, .071, .043], [.349, .133, .087], [.428, .218, .119]];
+// The stone foot, 1 m high, hides more than half of a window: it is left out. top = its upper edge over the ground at the middle of the bay.
+// The same rule as 'buried windows' in the wall shader (scripts/patches/facade-openings.mjs).
+export const buried = (top, height) => top < 1 + .5 * height;
 // Wall class and body colour, including the regional recolouring outside Seoul (r12Rg). base = world height of the ground there.
 export function wallClass(r, g, b, D, seed, x, z, base) {
-  if (D >= 5500 && D < 8500) return [D < 6500 ? 6 : D < 7500 ? 1 : 4, r, g, b];
+  if (D >= 5500 && D < 8500) {
+    const windows = Math.round(D % 1000 / 10); // the registered window pattern, else the usual one of the cladding
+    return [windows > 8 ? 8 : windows ? windows - 1 : D < 6500 ? 6 : D < 7500 ? 1 : 4, r, g, b];
+  }
   const rb = (r - b) / Math.max(r + g + b, 1e-4), px = Math.floor(x / 100), pz = Math.floor(z / 100);
   if (!(px > -194 && px < 188 && pz > -150 && pz < 163)) {
     const i = Math.floor(sample(seed, -37, -41) * 8);
@@ -51,34 +71,54 @@ export function wallClass(r, g, b, D, seed, x, z, base) {
       if (px > 1633 && px < 2067 && pz > 2403 && pz < 2870 && sample(seed, -29, -31) < .7 && base > 18 + sample(seed, -43, -47) * 20) return [1, ...CHEER[i]];
     } else if (rb < -.075 && sample(seed, -29, -31) < .6) return [4, ...BRICKS[i & 3]];
   }
-  return [rb < -.055 ? 0 : rb < .018 ? 5 : rb < .048 ? 3 : rb < .088 ? 1 : rb < .125 ? 2 : 4, r, g, b];
+  return [rb < -.055 ? cladClass(rb) : rb < .018 ? 5 : rb < .048 ? 3 : rb < .088 ? 1 : rb < .125 ? 2 : 4, r, g, b];
 }
 // plant floors with louvres have no windows
 export function louvre(c, row) {
-  if (c === 3 || c === 4 || c === 6) return false;
-  const k = c === 5 ? 4 : (c * 2 + 1) % 5, r0 = 10 + k;
-  return row >= r0 && (row - r0) % (12 + k) < .5;
+  if (c === 3 || c === 4 || c === 6 || c === 8) return false;
+  const k = c === 5 ? 4 : (c * 2 + 1) % 5, r0 = 20 + k;
+  return row >= r0 && (row - r0) % (22 + k) < .5;
 }
 // Shop and office blocks whose base colour is bluish: ivory tile, granite, metal panel, brown tile, charcoal (estimated shares).
 // The colour itself picks the finish, so walls, roof edges and window reveals agree. Same table as claddingOf in the wall shader.
 const CLAD = [[0, .5, .45, .375], [.16, .4, .39, .37], [.34, .44, .455, .47], [.5, .42, .36, .29], [.66, .24, .25, .26], [.8, .2, .135, .095], [.92, .1, .11, .12], [1.15, .09, .112, .144]];
+// Some take another street finish instead, and one of four window layouts, by the fine digits of the same hue (streetFinish and
+// cladClass in the wall shader): white render, bare concrete, near-black tile, perforated sheet in silver and dark, deep green tile.
+const STREET = [[.10, .64, .635, .615], [.19, .37, .365, .35], [.26, .07, .075, .08], [.33, .47, .48, .49], [.36, .13, .135, .14], [.40, .10, .145, .12]];
+const fine = (h, k) => h * k - Math.floor(h * k);
+export const cladClass = h => { const f = fine(h, 611); return f < .4 ? 0 : f < .62 ? 5 : f < .82 ? 1 : 2; };
 export function cladding(r, g, b) {
-  const q = (b - r) * 10 / Math.max(r + g + b, 1e-4) - .55;
+  const h = (r - b) / Math.max(r + g + b, 1e-4), q = -h * 10 - .55, f = fine(h, 1733), s = STREET.find(c => f < c[0]);
+  if (s) return s.slice(1);
   return CLAD.findLast(c => !c[0] || q >= c[0]).slice(1);
 }
+// The other shop buildings: granite slabs, small tile and sheet metal, again picked by the hue of the base colour (estimated
+// colours and shares). Same table as finishOf in the wall shader.
+const FINISH = [[-1, .43, .45, .47], [-.04, .15, .152, .155], [-.015, .46, .455, .445], [.003, .6, .6, .575],
+  [.048, .52, .505, .475], [.062, .58, .555, .495], [.074, .52, .475, .43], [.088, .5, .48, .45],
+  [.1, .26, .165, .125], [.112, .47, .405, .32]];
+export function finish(r, g, b) {
+  const s = r + g + b, h = (r - b) / Math.max(s, 1e-4), k = cl(.45 + .3 * s, .6, 1.1);
+  return FINISH.findLast((c, i) => !i || h >= c[0]).slice(1).map(v => v * k);
+}
 // colour of the wall inside the opening (the shader's body colour without its fine pattern)
-function body(c, r, g, b) {
-  if (c === 0) return cladding(r, g, b);
-  if (c === 5) return [.33 * .25 + r * .5625, .35 * .25 + g * .5625, .38 * .25 + b * .5625];
-  if (c === 2) return [r * .507 + .14, g * .507 + .1365, b * .507 + .1295];
+function body(c, r, g, b, painted) {
+  if (!painted && c !== 4 && (r - b) / Math.max(r + g + b, 1e-4) < -.055) return cladding(r, g, b);
+  if (!painted && (c === 5 || c === 2 || c === 1)) return finish(r, g, b);
   const k = c === 4 ? .88 : 1;
   return c === 1 ? [r * .96, g * .94, b * .9] : [r * k, g * k, b * k];
 }
 
-// Window walls of one tile: upright quads whose u runs along the wall. Vertically stacked quads of one wall become one face.
+// Parking openings of villas on pillars: the same marks as in the wall shader (parking bay in wall.1.1.glsl)
+export const BAY = 9;
+const isBay = (d, v0, v1, col, i) => Math.abs(d - 2) < .01 && Math.abs(v0 - .06) < 1e-3 && Math.abs(v1 - .06) < 1e-3 &&
+  Math.abs(col[i * 3] - col[i * 3 + 1]) < .003 && Math.abs(col[i * 3 + 2] / Math.max(col[i * 3], 1e-3) - 1.053) < .02;
+
+// Window walls of one tile: upright quads whose u runs along the wall. Vertically stacked quads of one wall become one face,
+// unless their storeys differ in height (the row above a shop front, src/chunk-worker.js).
 //   face: x0 z0 x1 z1 y0 y1 u0 u1 v0 v1 D0 D1 (at y0) nx nz, colour at y0, colour at y1, seed, top of the roof edge above (or 0)
 export function* wallFaces(pack, det, step = 4000) {
-  const { pos, uv, col, detail, norm, idx } = pack, out = [], rails = yield* parapets(det, step);
+  const { pos, uv, col, detail, norm, idx } = pack, out = [], works = collector(), rails = yield* parapets(det, step), bays = [], D = v => detail ? detail[v] : 1e4;
   let last = null;
   for (let i = 0, n = 0; i + 5 < idx.length;) {
     if (++n % step === 0) yield;
@@ -100,6 +140,13 @@ export function* wallFaces(pack, det, step = 4000) {
     if (along(L[0]) > along(L[1])) L.reverse();
     if (along(H[0]) > along(H[1])) H.reverse();
     const [A, B] = L, [E, F] = H, u0 = uv[A * 2], u1 = uv[B * 2], v0 = uv[A * 2 + 1], v1 = uv[E * 2 + 1];
+    if (isBay(D(A), v0, v1, col, A)) {
+      // the sheet behind a parking opening: ends, ground height at both (uv.x), how far it stands back from the front of the pillars
+      bays.push(pos[A * 3], pos[A * 3 + 2], pos[B * 3], pos[B * 3 + 2], u0, u1, nx, nz, y1 - Math.min(u0, u1) > 3.2 ? .8 : 0);
+      continue;
+    }
+    if (detail && isWorkBay(col[A * 3], col[A * 3 + 2], u0, u1, detail[A])) { works.bay(pos[A * 3], pos[A * 3 + 2], pos[B * 3], pos[B * 3 + 2], y0, y1, nx, nz); continue; }
+    works.wall(pos[A * 3], pos[A * 3 + 2], pos[B * 3], pos[B * 3 + 2], y0, y1, col[E * 3], col[E * 3 + 1], col[E * 3 + 2]);
     if (last && u1 === u0 && Math.abs(last[5] - y0) < .001 && last[0] === pos[A * 3] && last[1] === pos[A * 3 + 2] && last[2] === pos[B * 3] && last[3] === pos[B * 3 + 2]) {
       last[21] = Math.max(y1, rails((last[0] + last[2]) / 2, (last[1] + last[3]) / 2, y1));
       continue;
@@ -112,7 +159,8 @@ export function* wallFaces(pack, det, step = 4000) {
       col[A * 3], col[A * 3 + 1], col[A * 3 + 2], col[E * 3], col[E * 3 + 1], col[E * 3 + 2], 0, 0];
     const block = Math.floor(v1 / 512);
     f[20] = Math.max(0, block - 1) >> 1;
-    if (last && Math.abs(last[5] - y0) < .001 && last[0] === f[0] && last[1] === f[1] && last[2] === f[2] && last[3] === f[3] && Math.abs(last[9] - v0) < .02) {
+    if (last && Math.abs(last[5] - y0) < .001 && last[0] === f[0] && last[1] === f[1] && last[2] === f[2] && last[3] === f[3] && Math.abs(last[9] - v0) < .02 &&
+      Math.abs((last[5] - last[4]) * (v1 - v0) - (y1 - y0) * (last[9] - last[8])) < .02 * (v1 - v0)) {
       // The lower band is only a darker foot. Keep the upper colour, which the wall class uses.
       last[5] = y1; last[9] = v1;
       for (let k = 17; k < 20; k++) last[k] = f[k];
@@ -120,6 +168,8 @@ export function* wallFaces(pack, det, step = 4000) {
   }
   const F = new Float32Array(out.length * FACE);
   out.forEach((f, i) => F.set(f, i * FACE));
+  F.bays = new Float32Array(bays); // parking openings, BAY numbers each, for bay-guards.js
+  F.works = works.done();
   return F;
 }
 
@@ -170,19 +220,21 @@ export function faceWindows(F, o, cx, cz, emit) {
   };
   const D0 = F[o + 10], D1 = F[o + 11], over = D0 >= 5000, seed = F[o + 20];
   const base = y0 - D0, [c, r, g, b] = wallClass(F[o + 17], F[o + 18], F[o + 19], over ? D0 : 0, seed, x0, z0, base);
-  const finish = frameFinish(c, seed), P = PART[c], fr = FRAME[c], sill = SILL[c], lin = LINTEL[c], R = body(c, r, g, b), H = (y1 - y0) / (v1 - v0);
+  const joinery = frameFinish(c, seed), P = PART[c], sill = SILL[c], lin = LINTEL[c], R = body(c, r, g, b, over || r !== F[o + 17]), H = (y1 - y0) / (v1 - v0);
+  const named = over && D0 % 1000 > 5; // a registered window pattern has no plant floor
   const block = Math.floor(v1 / 512), vb = block > 0 ? block * 512 + 16 : 0, ua = Math.min(u0 + du * s0, u0 + du * s1), ub = Math.max(u0 + du * s0, u0 + du * s1);
   // straight pieces: a ledge from s = a to b with its top at y, and an upright pipe
   const ledge = (a, b, y, out, thick, q) => emit(x0 + dx * a, z0 + dz * a, dx * (b - a), dz * (b - a), y, y, 0, 1e4, .06, .5, .06, .5, 0, 0, 0, out, q[0], q[1], q[2], 0, -1, -1, -1, thick);
   const t0 = Math.max(0, inner(0)), t1 = Math.min(1, inner(1));
   if (F[o + 21] && t1 > t0 && L > .6) ledge(t0, t1, F[o + 21] + .02, .05, 1.7, c === 1 || c === 3 || c === 4 ? STONE : METAL);
   if ((c === 1 || c === 3 || c === 4) && L > 5 && y1 - y0 > 5 && sample(seed, Math.round(x0 * 4), Math.round(z0 * 4)) < .6) {
-    const t = .5 * Math.min(fr * L / Math.abs(du), 1) / L;
+    const t = .5 * Math.min(FRAME[c] * L / Math.abs(du), 1) / L;
     if (t >= t0 && t < t1) emit(x0 + dx * t, z0 + dz * t, dx / L * .001, dz / L * .001, y0, y1, 0, 1e4, .06, .5, .06, .5, 0, 0, 0, 0, 0, 0, 0, c === 4 ? .34 : .52, 0, -1, -1, 1);
   }
-  const rowA = Math.floor(v0 - vb + 1e-3), rowB = Math.floor(v1 - vb - 1e-3);
+  const rowA = Math.floor(v0 - vb + 1e-3), rowB = Math.min(STOREYS - 1, Math.floor(v1 - vb - 1e-3));
   for (let bay = Math.floor(ua); bay <= Math.floor(ub); bay++) {
     // opening edges along the wall, left to right as seen from outside
+    const fr = openWidth(c, bay);
     let sa = (bay + fr - u0) / du, sb = (bay + 1 - fr - u0) / du;
     if (sa > sb) { const t = sa; sa = sb; sb = t; }
     const cutL = sa < 0, cutR = sb > 1;
@@ -193,8 +245,9 @@ export function faceWindows(F, o, cx, cz, emit) {
     // the wall is only cut from 1 m above the ground (the stone foot has no windows)
     const foot = over ? -1e9 : y0 + 1 - Math.max(D0 + (D1 - D0) * pa, D0 + (D1 - D0) * pb);
     for (let row = rowA; row <= rowB; row++) {
-      if (louvre(c, row)) continue;
+      if (!named && louvre(c, row)) continue;
       const at = q => y0 + (vb + row + q - v0) * H;
+      if (!over && buried(at(lin) - y0 + D0 + (D1 - D0) * ((bay + .5 - u0) / du), (lin - sill) * H)) continue;
       let ya = at(sill) - EDGE, yb = at(lin) + EDGE, open = 1;
       if (ya < y0) { ya = y0; open = 0; }
       if (ya < foot) ya = foot;
@@ -209,10 +262,11 @@ export function faceWindows(F, o, cx, cz, emit) {
       // the shader's rail sits at .245 of the opening, the render class has its transom at .64 of the storey
       if (P[4] > 0 && !small) { const y = at(c === 1 ? P[4] : sill + P[4] * (lin - sill)); rail = (y - ya) / (yb - ya); if (rail < .08 || rail > .92) rail = -1; }
       const k = over ? 1 : cl((ya - (y0 + 3.2 - D0)) / 3.2 + 1, 0, 1); // foot shade of the painted wall
+      const tone = c === 8 ? estateTone([r, g, b], D0, bay, row) : R;
       const m = q => F[o + 14 + q] + (F[o + 17 + q] - F[o + 14 + q]) * k;
       emit(x0 + dx * pa, z0 + dz * pa, dx * (pb - pa), dz * (pb - pa), ya, yb, small ? .03 : P[0], over ? D0 : ya - y0 + D0 + (D1 - D0) * (pa + pb) / 2,
         uA, v0 + (ya - y0) / H, uB, v0 + (yb - y0) / H, m(0), m(1), m(2), open && !small ? P[1] : 0,
-        R[0], R[1], R[2], finish, bar(P[2]), bar(P[3]), rail, 1);
+        tone[0], tone[1], tone[2], joinery, bar(P[2]), bar(P[3]), rail, 1);
       // stone head over a brick window
       const top = at(.87), mid = (pa + pb) / 2;
       if (c === 4 && !small && top < y1 && mid >= t0 && mid < t1) { const q = .3 / Math.abs(du); ledge(Math.max(0, mid - q), Math.min(1, mid + q), top, .03, .08 * H / .055, HEADSTONE); }
@@ -269,8 +323,10 @@ vec2 rUv=rGlass?mix(iUv.xy,iUv.zw,vec2(rS,rT)):vec2(.06,.5);
 float rDet=!rGlass?1e4:iRise.w>=5000.?iRise.w:iRise.w+rT*(iRise.y-iRise.x);
 float rIn=place.z<0.?1.:0.;
 vec3 rCol=rGlass?iTint.rgb:rK<1.5?iBody.rgb*mix(.74,.5,rIn):rK<2.5?iBody.rgb*mix(.98,.76,rIn):rK<3.5?iBody.rgb*mix(.94,.66,rIn)
-:rK<6.5?vec3(.96,.99,1.02)*min(iBody.w,.5):iRise.y>iRise.x?iBody.rgb*.72+.1:iBody.rgb;
+:rK<6.5?vec3(.96,.99,1.02)*min(iBody.w,.5):iRise.y<=iRise.x?iBody.rgb:iBody.r-iBody.b>.125*(iBody.r+iBody.g+iBody.b)?vec3(.27,.245,.215):iBody.rgb*.72+.1;
 vPane=vec4(rS*length(iAt.zw),rT*(iRise.y-iRise.x),length(iAt.zw),iRise.y-iRise.x);
+// a reveal: which way its wall faces, for BOUNCE, and in y the number and colour of the wall, which pick its bricks
+if(rK>.5&&rK<3.5)vPane=vec4(-rAx.y,floor(max(0.,floor(iUv.y/512.)-1.)*.5)*128.+floor(iBody.r*83.),rAx.x,-1.);
 vJoin=vec4(iBars.xyz,iBody.w<1.||rK>.5&&rK<3.5||rK>6.5?0.:rGlass?iBody.w:-iBody.w);`;
 // The joinery, back to front. p and the profiles are in metres. Layers further back shift with the view.
 const JOINERY = `
@@ -282,8 +338,7 @@ vec2 d=min(p-r.xy,r.zw-p);
 return vec2(jIn(d.x,a.x)*jIn(d.y,a.y),jIn(d.x-b.x,a.x)*jIn(d.y-b.y,a.y));
 }
 void jLay(inout vec4 c,vec2 s,vec3 tone){c=mix(c,vec4(tone,1.),s.x-s.y);}`;
-const FRAMES = `
-if(abs(vJoin.w)>.5){
+const FRAMES = '\n' + WORKS + `if(abs(vJoin.w)>.5){
 float jT=mod(abs(vJoin.w),8.);
 vec3 tone=jT<1.5?vec3(.7,.69,.66):jT<2.5?vec3(.36,.37,.38):jT<3.5?vec3(.105,.068,.045):vec3(.05,.053,.058);
 vec4 c=vec4(tone,1.);
@@ -325,7 +380,7 @@ vec2 o=min(p,q-p);
 float gap=min(o.x,o.y)-F;
 if(tr)gap=min(gap,abs(p.y-yT)-h);
 if(!slide){if(vJoin.x>=0.)gap=min(gap,abs(p.x-vJoin.x*q.x)-h);if(vJoin.y>=0.)gap=min(gap,abs(p.x-vJoin.y*q.x)-h);}
-float w=max(a.x,a.y),solid=1.-jIn(gap,w),groove=(1.-solid)*(1.-jIn(gap-.007,w));
+float w=max(a.x,a.y),solid=1.-jIn(gap,w),groove=max(0.,1.-solid-jIn(gap-.007,w)); // its share of the pixel, else thin broken black lines from afar
 c.rgb=mix(c.rgb,tone*.22,groove);c.a=max(c.a,groove*.9);
 c=mix(c,vec4(tone*mix(1.,.6,smoothstep(q.y-.12,q.y,p.y)),1.),solid);
 dim*=1.-.45*smoothstep(q.y-.22,q.y-F,p.y);
@@ -338,6 +393,12 @@ wRg=.5;wMt=jT<1.5?0.:.18;
 wQb=wQt=stMix=0.;stRough=.5;wallSlope=vec2(0.);sillProfile=vec3(0.);
 }
 `;
+// In full sun the wall round an opening throws light into it. Without that a reveal turned from the sun is black beside a bright wall.
+// 11 percent of the sun on the wall is an estimate. Whether a neighbour shades the wall is not asked.
+const BOUNCE = `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+if(vPane.w<-.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*max(0.,dot((viewMatrix*vec4(vPane.x,0.,vPane.z,0.)).xyz,directionalLights[0].direction))*.11*diffuseColor.rgb;
+#endif`;
 const SHAPE = '\n#define position rPos\n#define normal rNor\n', LOOK = '#define uv rUv\n#define color rCol\n#define surfaceDetail rDet\n';
 const main = (src, code) => src.replace(/void main\(\)\s*\{/, m => HEAD + '\n' + m + code);
 
@@ -346,7 +407,7 @@ const drain = (R, e) => { for (const pack of e.walls) R.wasRead?.(pack); e.walls
 
 export function createFacadeRelief({ THREE }, scene) {
   const Q = new URLSearchParams(globalThis.location?.search), G = () => globalThis.__game;
-  if (Q.get('relief') === '0') return { dispose() {} };
+  if (Q.get('relief') === '0') return { faces: () => null, dispose() {} };
   const T3 = globalThis.__koopLib?.T3, Inst = new THREE.InstancedMesh(new THREE.BufferGeometry(), undefined, 1).instanceMatrix.constructor;
   const tiles = new Map(), cells = new Map(), queue = [];
   const stats = globalThis.__reliefStats = { faces: 0, cells: 0, near: 0, far: 0, on: 0, ms: 0 };
@@ -373,12 +434,13 @@ export function createFacadeRelief({ THREE }, scene) {
     mat = wall.clone();
     mat.defines = { ...mat.defines, FACADE_RELIEF: 1 };
     mat.onBeforeCompile = (s, r) => { wall.onBeforeCompile(s, r); s.vertexShader = main('varying vec4 vPane,vJoin;\n' + s.vertexShader, PLACE + SURFACE + SHAPE + LOOK);
-      // The wall paints its middle bar 14 cm wide. Here the pane is glass throughout and the joinery is laid over it.
+      // The wall paints its bars in short form (street-facades.mjs). Here the pane is glass throughout and the joinery is laid over it.
       const at = '#include <roughnessmap_fragment>', i = s.fragmentShader.indexOf(at);
       if (i > 0) s.fragmentShader = JOINERY + '\n' + s.fragmentShader.slice(0, i).replace('wWm=gMk*wFc;', 'gMk=1.;wWm=wFc;') + FRAMES + s.fragmentShader.slice(i);
+      s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', BOUNCE);
     };
     const key = wall.customProgramCacheKey();
-    mat.customProgramCacheKey = () => key + '-relief2';
+    mat.customProgramCacheKey = () => key + '-relief5';
     let depth = null;
     if (T3?.MeshDepthMaterial) {
       depth = new T3.MeshDepthMaterial({ depthPacking: 3201 });
@@ -388,7 +450,7 @@ export function createFacadeRelief({ THREE }, scene) {
     sets = [geometry(TEMPLATE.I.length, MAX_NEAR), geometry(TEMPLATE.simple, MAX_FAR)].map((s, i) => {
       const m = new THREE.Mesh(s.g, mat);
       m.name = 'facade-relief-' + (i ? 'far' : 'near');
-      m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !!depth;
+      m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !!depth && !i; // past NEAR a reveal's shadow is thinner than a texel
       if (depth) m.customDepthMaterial = depth;
       m.raycast = () => {};
       m.onBeforeRender = () => { seen = true; };
@@ -424,7 +486,16 @@ export function createFacadeRelief({ THREE }, scene) {
     for (const t of tiles.values()) for (const o of t.by?.get(ck(c.x, c.z)) || []) {
       const F = t.F, first = n;
       faceWindows(F, o, c.x * CELL, c.z * CELL, (...w) => { w.length = STRIDE; for (const v of w) data.push(v); n++; });
-      if (n > first) runs.push(first, n, F[o + 12], F[o + 13], F[o] * F[o + 12] + F[o + 1] * F[o + 13]);
+      if (n > first) runs.push(first, n, F[o + 12], F[o + 13], F[o] * F[o + 12] + F[o + 1] * F[o + 13], 0);
+      yield;
+    }
+    // The bays of workshops. They lie in front of the flat wall, so nothing is cut for them.
+    const H = G()?.heightAt;
+    if (H) for (const t of tiles.values()) for (let W = t.F?.works, o = 0; o < W?.length; o += WORK) {
+      const first = n;
+      if (Math.max(W[o], W[o + 2]) < c.x * CELL || Math.min(W[o], W[o + 2]) > (c.x + 1) * CELL || Math.max(W[o + 1], W[o + 3]) < c.z * CELL || Math.min(W[o + 1], W[o + 3]) > (c.z + 1) * CELL) continue;
+      workBays(W, o, c.x * CELL, c.z * CELL, CELL, H, (...w) => { for (const v of w) data.push(v); n++; });
+      if (n > first) runs.push(first, n, W[o + 7], W[o + 8], W[o] * W[o + 7] + W[o + 1] * W[o + 8], 1); // no bars and rails: the short form will do
       yield;
     }
     c.data = new Float32Array(data); c.runs = runs; c.n = n; c.fresh = true; dirty = true;
@@ -436,19 +507,20 @@ export function createFacadeRelief({ THREE }, scene) {
     // nearest cells first, windows facing away left out. MARGIN covers the camera's own movement until the next pass.
     const list = [...cells.values()].filter(c => c.fresh && c.n >= 0).sort((a, b) => a.d - b.d), fill = [0, 0];
     for (const c of list) {
-      const s = c.d < NEAR && fill[0] + c.n <= MAX_NEAR ? 0 : 1, set = sets[s];
-      let n = fill[s];
-      if (n + c.n > set.max) { drop(c, mask); c.held = false; continue; }
-      for (let i = 0; i < c.runs.length; i += 5) {
-        const a = c.runs[i], b = c.runs[i + 1];
+      const near = c.d < NEAR && fill[0] + c.n <= MAX_NEAR ? 0 : 1;
+      if (fill[1] + c.n > MAX_FAR) { drop(c, mask); c.held = false; continue; }
+      for (let i = 0; i < c.runs.length; i += 6) {
+        const a = c.runs[i], b = c.runs[i + 1], s = c.runs[i + 5] || near, set = sets[s];
+        let n = fill[s];
         if (px * c.runs[i + 2] + pz * c.runs[i + 3] < c.runs[i + 4] - 10) continue;
         for (let j = a; j < b; j++, n++) {
           const o = j * STRIDE;
           for (let k = 0; k < 6; k++) { const A = set.at[k].array, p = n * 4, q = o + k * 4; A[p] = c.data[q]; A[p + 1] = c.data[q + 1]; A[p + 2] = c.data[q + 2]; A[p + 3] = c.data[q + 3]; }
           set.at[0].array[n * 4] -= ox; set.at[0].array[n * 4 + 1] -= oz;
         }
+        fill[s] = n;
       }
-      fill[s] = n; c.held = true;
+      c.held = true;
     }
     sets.forEach((set, i) => {
       set.g.instanceCount = fill[i];
@@ -471,6 +543,7 @@ export function createFacadeRelief({ THREE }, scene) {
       if (!sets) for (const e of R.tiles.values()) if (e.walls) drain(R, e);
       return;
     }
+    if (globalThis.__koopRush) return;
     if (!sets) build(R.wall);
     const range = reach(g.env?.quality, Q.get('relief')), keep = range + MARGIN;
     if (range !== lastRange) { lastRange = range; plan = dirty = true; }
@@ -519,7 +592,7 @@ export function createFacadeRelief({ THREE }, scene) {
       }
       const r = job.it.next();
       if (r.done) {
-        if (job.t) { const t = job.t; t.F = r.value; t.by = indexed(t.F); drain(R, t.e); stats.faces += t.F.length / FACE; touch(t); dirty = true; }
+        if (job.t) { const t = job.t; t.F = r.value; t.by = t.F.by = indexed(t.F); drain(R, t.e); stats.faces += t.F.length / FACE; touch(t); dirty = true; }
         job = null;
         if (cells.size === 0) break;
       }
@@ -548,8 +621,11 @@ export function createFacadeRelief({ THREE }, scene) {
     return before?.call(this, r, s, camera, ...rest);
   };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
+  const facesOf = k => tiles.get(k)?.F || null;
+  stats.of = facesOf; // for floor-signs.js, which is made elsewhere
   return {
     tick, stats,
+    faces: facesOf, // wall faces of a tile "x,z", for house-gates.js
     dispose() {
       dead = true; cancelAnimationFrame?.(raf);
       const mask = G()?.streamer?.relief?.mask;

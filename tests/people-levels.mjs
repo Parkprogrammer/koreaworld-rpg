@@ -1,5 +1,5 @@
 // Distance levels of the realistic people: the shared stores, the rewritten shaders and, where the built packs are at hand
-// (PEOPLE_PACKS=<folder>), the triangle count of every level and the size of the closest one.
+// (public/people-packs, or PEOPLE_PACKS=<folder>), the triangle count of every level and the size of the closest one.
 import { keepsColour } from '../public/people/wardrobe.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,13 +27,23 @@ import { arrival, castLooks } from '../public/people/walkers.js';
   assert.equal(arrival(mid, .2, 14), 1);
 }
 
+// Somebody in a leaning seat, drawn from the baked walks: the stored rotation is the turn of the body times the lean, as people with joints of their own have it
+{
+  const { lean } = await import('../public/people/levels.js'), T = await import('three');
+  for (const [yaw, ax, ay, az, a] of [[0, 1, 0, 0, .9], [2.2, .3, .2, -1, 1.2], [-3, -.4, 1, .5, 2.4], [5.9, 0, 0, 1, -1.05]]) {
+    const tip = new T.Quaternion().setFromAxisAngle(new T.Vector3(ax, ay, az).normalize(), a), place = new Float32Array(32); lean(place, 16, yaw, tip.toArray());
+    const x = place[24] - 4, y = place[25], z = place[23], q = new T.Quaternion(x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z))), want = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw).multiply(tip);
+    assert(place[24] > 2 && Math.abs(q.dot(want)) > .99999, 'yaw ' + yaw);
+  }
+}
+
 // The far crowd: walkers of one shape stand in one unbroken run of rows, and every list covers exactly those it is for
 {
   const room = 600, members = 7, first = 20, place = new Float32Array((first + room) * 16), flock = createFlock({ place, first, room, members }), shapes = Array.from({ length: members }, (_, i) => ({ look: { scale: i ? 1 : .8 }, info: { rig: i % 5, scale: 1 + i / 100 }, mesh: { ni: 1500, solid: 1200, soft: { ni: 300 }, i } }));
   let seed = 3; const R = n => (seed = seed * 16807 % 2147483647) % n, square = {}, c = { origin: { x: 5, y: 0, z: 0 }, eye: { x: 0, y: 1.7, z: 0 }, focal: 850, tiny: 9, shadowRange: 110, ground: 70, square, farMany: [], shadowMany: [], underMany: [], count: { far: 0, shown: [0, 0, 0, 0], triangles: 0 } }, put = [];
   flock.begin(c); for (let i = 0; i < room; i++) { const w = { m: R(members), x: R(400) - 200, z: R(400) - 200, seen: R(3) > 0 }, d = Math.hypot(w.x, .5, w.z), taken = flock.put(w.m, w.x, 0, w.z, 1, 0, 0, 1, 1, [i + 1, 0, 0], w.seen); assert.equal(taken, w.seen || d < 110); if (taken) put[i + 1] = { ...w, d }; }
   const all = put.filter(Boolean); assert.equal(flock.used, all.length); flock.end(shapes);
-  const rows = list => { const out = []; for (let i = 0; i < list.length; i += 3) for (let k = 0; k < list[i + 2]; k++) out.push([list[i], list[i + 1] + k]); return out; }, who = r => put[place[r * 16 + 12]], check = (list, want) => { const got = rows(list); assert.equal(new Set(got.map(g => g[1])).size, got.length, 'nobody twice'); assert.equal(got.length, all.filter(want).length); for (const [mesh, r] of got) { const w = who(r); assert(want(w)); assert(Math.abs(place[r * 16 + 4] - w.x + 5) < 1e-4); if (mesh !== square) assert.equal(mesh, !w.seen || 850 / w.d < 9 ? shapes[w.m].mesh.soft : shapes[w.m].mesh); const s = shapes[w.m]; assert(Math.abs(place[r * 16 + 10] - s.info.scale * s.look.scale) < 1e-6); } };
+  const rows = list => { const out = []; for (let i = 0; i < list.length; i += 3) for (let k = 0; k < list[i + 2]; k++) out.push([list[i], list[i + 1] + k]); return out; }, who = r => put[place[r * 16 + 12]], check = (list, want) => { const got = rows(list); assert.equal(new Set(got.map(g => g[1])).size, got.length, 'nobody twice'); assert.equal(got.length, all.filter(want).length); for (const [mesh, r] of got) { const w = who(r); assert(want(w)); assert(Math.abs(place[r * 16 + 4] - w.x + 5) < 1e-4); if (mesh !== square) assert.equal(mesh, list === c.shadowMany /* a shadow never needs more */ || !w.seen || 850 / w.d < 9 ? shapes[w.m].mesh.soft : shapes[w.m].mesh); const s = shapes[w.m]; assert(Math.abs(place[r * 16 + 10] - s.info.scale * s.look.scale) < 1e-6); } };
   check(c.farMany, w => w.seen); check(c.shadowMany, w => w.d < 110); check(c.underMany, w => w.seen && w.d < 70); assert(c.farMany.length / 3 <= members * 4, 'at most two runs a shape and size'); assert.equal(c.count.far, all.filter(w => w.seen).length);
   // the cast: every body type is there early, everybody can be dyed, and it is the same cast every time
   const ids = ['kr-office-m', 'kr-office-f', 'kr-youth-m', 'kr-youth-f', 'kr-worker', 'kr-senior-m', 'kr-senior-f', 'kr-child-boy', 'kr-child-girl'].map(id => ({ id })), cast = castLooks(ids, 1, { season: 'w' });
@@ -96,7 +106,7 @@ for (const l of [2, 3]) assert(Object.values(SHARE[l]).reduce((a, x) => a + x, 0
   for (let i = 1; i < W; i++) for (let j = 0; j < H; j++) { const q = (i * H + j) * 4, gap = at[q] - at[q - H * 4]; assert(Math.abs(gap - .012) < .0012, `lines ${gap} apart`); assert(Math.abs(at[q] - at[i * H * 4]) < 1e-5, 'a line leaves the grain'); }
 }
 
-const packs = process.env.PEOPLE_PACKS;
+const packs = process.env.PEOPLE_PACKS || (fs.existsSync('public/people-packs/skirt-plaid-f.kpl') ? 'public/people-packs' : '');
 if (packs) {
   const [{ createParts }, { createStore, createShelf }, { openMotion }, { MeshoptSimplifier }, { faceFor }] = await Promise.all([import('../public/people/parts.js'), import('../public/people/pack.js'), import('../public/avatar/motion-clips.js'), import('../public/lib/meshopt_simplifier.js'), import('../public/people/faces.js')]);
   await MeshoptSimplifier.ready; const read = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -110,6 +120,7 @@ if (packs) {
   if (fs.existsSync(`${packs}/skirt-long-f.kpl`) && (await pack('skirt-long-f')).poses) {
     const { createBody } = await import('../public/people/pose.js'), bank = openMotion(read('public/avatar-assets/motion.bin')), dressed = { ...look, wear: [{ name: 'skirt-long' }, { name: 'sweater' }] }, info = await P.build(dressed, 3), body = createBody(THREE, bank, info);
     body.play(bank.clips.get('stand'), 0); assert.equal(body.settle(), ''); body.play(bank.clips.get('sit'), .2); assert.equal(body.settle(), 'sit'); body.play(bank.clips.get('sitBack'), .2); assert.equal(body.settle(), 'crossL');
+    for (const c of openMotion(read('public/avatar-assets/motion-more.bin')).clips.values()) if (c.kind === 'sit') for (const at of [0, .3, .7]) { body.play(c, at); assert.equal(body.settle(), 'sit', `${c.name}: both feet are down, so a coat must not lie as over crossed legs`); }
     const [up, down] = [await P.build(dressed, 0), await P.build(dressed, 0, 'sit')].map(o => o.kinds.cloth.position); assert.equal(up.length, down.length); assert(up.some((x, i) => Math.abs(x - down[i]) > .05), 'the skirt lies differently on a seated person');
   }
   // what people wear is part of every shape, beards included
@@ -119,6 +130,106 @@ if (packs) {
   // the stores hold everybody who may be close at once, dressed for winter with everything on
   { const heavy = Math.max, sizes = [0, 1, 2].map(() => ({})); for (const [i, sex] of ['f', 'm'].entries()) { const q = { ...look, sex, ...faceFor(5 + i, { sex, age: 40 }), wear: [{ name: 'slacks-wide' }, { name: 'sweater' }, { name: 'puffer-long' }] }; for (const l of [0, 1, 2]) for (const [k, a] of Object.entries((await P.build(q, l)).kinds)) { const z = sizes[l][k] ||= [0, 0]; z[0] = heavy(z[0], a.position.length / 3); z[1] = heavy(z[1], a.index.length); } }
     for (const [name, q] of Object.entries(QUALITY)) for (const k of ['skin', 'eyes', 'teeth', 'cloth', 'lash', 'hair']) for (const v of [0, 1]) { const need = q.near.reduce((s, n, l) => s + n * (sizes[l][k]?.[v] || 0), 0); assert(need <= q.stores[k][v], `${name}: ${k} needs ${need} ${v ? 'indices' : 'points'}, the store has ${q.stores[k][v]}`); } }
+  // trousers: no skin is left inside their seat where a top ends over them, and the front of the hem lies on the shoe and rises with it
+  for (const sex of ['f', 'm']) for (const l of [1, 2]) for (const name of ['slacks', 'jeans']) {
+    const { kinds: { skin, cloth }, bones, slots } = await P.harvest({ ...look, sex, ...faceFor(5, { sex, age: 40 }), wear: [{ name }, { name: 'sweater' }, { name: 'puffer-short' }], shoes: { name: 'sneakers' } }, '', l > 1), hip = bones.find(b => b.name === 'Hips').bindP[1], knee = bones.find(b => b.name === 'LowerLeg.L').bindP[1];
+    let left = 0; const top = hip + .05, low = knee + .1; for (const i of skin.index) { const y = skin.position[i * 3 + 1], x = Math.abs(skin.position[i * 3]); if (y < top && y > low && x < .16) left++; } assert.equal(left, 0, `${name}-${sex}: skin inside the trousers`);
+    const foot = bones.findIndex(b => b.name === 'Foot.L'), a = bones[foot].bindP, s = slots.findIndex(u => u.uMap === `${name}-${sex}-c` || u.map === `${name}-${sex}-c`); assert(s > 0, 'the trousers'); let front = 0, most = 0;
+    for (let i = 0; i < cloth.slot.length; i++) if (cloth.slot[i] === s && cloth.position[i * 3] > 0 && cloth.position[i * 3 + 1] < a[1] && cloth.position[i * 3 + 2] > a[2] + .05) { let w = 0, sum = 0; for (let k = i * 4; k < i * 4 + 4; k++) { sum += cloth.weights[k]; if (cloth.joints[k] === foot) w += cloth.weights[k]; } assert.equal(sum, 255); front++; if (w > 200) most++; }
+    assert(front > 1 && most > front * .8, `${name}-${sex}: ${most} of ${front} points of the hem follow the foot`);
+  }
+  // a long coat stays outside the knee that swings ahead: how far trousers stand out of it, along the coat's normal
+  { const { createBody } = await import('../public/people/pose.js'), bank = openMotion(read('public/avatar-assets/motion.bin'));
+    for (const sex of ['f', 'm']) { // the full pack: the light one has too few points for this measure
+      const dressed = { ...look, sex, ...faceFor(5, { sex, age: 40 }), shape: { heavy: .24, tall: .05 }, wear: [{ name: 'slacks' }, { name: 'sweater' }, { name: 'coat-mac' }], shoes: { name: 'derby' } }, h = await P.harvest(dressed), info = await P.build(dressed, 3), body = createBody(THREE, bank, info), m = h.kinds.cloth, n = m.slot.length, M = new Float32Array(200 * 12), at = new Float32Array(n * 3), up = new Float32Array(n * 3);
+      const of = name => h.slots.findIndex(u => (u.uMap || u.map) === `${name}-${sex}-c`), coat = of('coat-mac'), legs = of('slacks'); assert(coat > 0 && legs > 0); let most = 0;
+      for (const phase of [.1, .2, .6, .65, .7, .75]) {
+        body.play(bank.clips.get('callR'), phase); body.settle(); body.world(); body.write(M, 0);
+        for (let i = 0; i < n; i++) for (let r = 0; r < 3; r++) { let p = 0, q = 0; for (let k = i * 4; k < i * 4 + 4; k++) { const w = m.weights[k] / 255, o = m.joints[k] * 12 + r * 4; if (w) { p += w * (M[o] * m.position[i * 3] + M[o + 1] * m.position[i * 3 + 1] + M[o + 2] * m.position[i * 3 + 2] + M[o + 3]); q += w * (M[o] * m.normal[i * 3] + M[o + 1] * m.normal[i * 3 + 1] + M[o + 2] * m.normal[i * 3 + 2]); } } at[i * 3 + r] = p; up[i * 3 + r] = q; }
+        let hem = 9; for (let i = 0; i < n; i++) if (m.slot[i] === coat) hem = Math.min(hem, at[i * 3 + 1]);
+        for (let i = 0; i < n; i++) { if (m.slot[i] !== legs || at[i * 3 + 1] < hem + .08 || at[i * 3 + 1] > hem + .3) continue; let near = .01, out = 0; for (let j = 0; j < n; j++) if (m.slot[j] === coat) { const x = at[i * 3] - at[j * 3], y = at[i * 3 + 1] - at[j * 3 + 1], z = at[i * 3 + 2] - at[j * 3 + 2], d = x * x + y * y + z * z; if (d < near) { near = d; out = (x * up[j * 3] + y * up[j * 3 + 1] + z * up[j * 3 + 2]) / (Math.hypot(up[j * 3], up[j * 3 + 1], up[j * 3 + 2]) || 1); } } most = Math.max(most, out); }
+      }
+      assert(most < .01, `${sex}: the knee is ${(most * 100).toFixed(1)} cm outside the coat`);
+    }
+  }
+  // no garment is lost on the way to the coarse shapes: a skirt of tiers or woven pleats once took the top, the tights and the shoes with it
+  { const area = (m, T = m.index) => { const o = new Map(), p = m.position; for (let t = 0; t < T.length; t += 3) { const [a, b, c] = [0, 1, 2].map(k => T[t + k] * 3), [ux, uy, uz, vx, vy, vz] = [b, c].flatMap(q => [0, 1, 2].map(k => p[q + k] - p[a + k])), s = m.slot[T[t]]; o.set(s, (o.get(s) || 0) + Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)); } return o; };
+    const sewn = fs.readdirSync(packs).map(f => f.match(/^([a-z][\w-]*)-f\.kpl$/)?.[1]).filter(n => /^(skirt|dress|chima|coat|puffer|cardigan|jacket|blazer|jeans|slacks|trousers|leggings)/.test(n || '')); assert(sewn.length > 12, 'clothes to check');
+    for (const name of sewn) { const low = /^(skirt|chima|jeans|slacks|trousers|leggings)/.test(name), full = /^dress/.test(name), wear = low ? ['leggings', name, 'knit-fit'] : full ? [name] : ['slacks', 'shirt', name];
+      for (const l of [1, 2, 3]) { const h = await P.harvest({ ...look, wear: [...new Set(wear)].map(name => ({ name })) }, '', l > 1), all = h.kinds.cloth, whole = area(all), left = l < 3 ? area(P.reduce(h, l).cloth) : area(all, P.garments(all, 1000, [.15, .02, .1, ['Prune']]));
+        for (const [s, a] of whole) assert((left.get(s) || 0) > a * .5, `${wear.join(', ')}: piece ${s} keeps ${((left.get(s) || 0) / a * 100).toFixed()}% of its cloth at level ${l}`); } } }
+  // worn over a skirt of woven pleats, a coat or jacket keeps its whole front and shoulders: every point of the full cloth has cloth of the coarse shape close by
+  { const { holes } = await import('./helpers/cloth-holes.mjs');
+    for (const over of ['coat', 'coat-mac', 'jacket-denim', 'jacket-fur']) for (const l of [1, 2]) { const h = await P.harvest({ ...look, wear: ['leggings', 'skirt-plaid', 'top-crop', over].map(name => ({ name })) }, '', l > 1), cloth = P.reduce(h, l).cloth;
+      for (let s = 1; s < h.slots.length; s++) if (h.slots[s].kind === 'cloth') { const f = holes(h.kinds.cloth, cloth, s, .015); assert(f < .02, `${over} over a pleated skirt: piece ${s} has holes in ${(f * 100).toFixed(1)}% at level ${l}`); } } }
+  // from afar a leg in tights is a leg from the shoe to the hem: no stick, no slit and no gap at the ankle
+  { const width = (parts, y, side) => { let lo = 9, hi = -9; for (const [p, t, k] of parts) for (let i = 0; i < t.length; i += 3) for (let e = 0; e < 3; e++) { const a = t[i + e] * 3, b = t[i + (e + 1) % 3] * 3, u = p[a + 1] * k, v = p[b + 1] * k; if ((u < y) === (v < y)) continue; const x = side * k * (p[a] + (p[b] - p[a]) * (y - u) / (v - u)); if (x > 0) { lo = Math.min(lo, x); hi = Math.max(hi, x); } } return Math.max(0, hi - lo); };
+    const tint = [.02, .021, .027], sock = tint, thin = [];
+    for (const [skirt, shoes] of [['skirt-slim', 'ankle-boots'], ['skirt-slim', 'loafers'], ['skirt-long', 'ankle-boots'], ['skirt-school', 'loafers'], ['skirt-short', 'loafers']]) for (const old of [0, .21]) for (const light of [.1, .77]) {
+      const l = { ...look, shape: { ...look.shape, old, light }, wear: [{ name: 'leggings', tint }, { name: skirt }, { name: 'sweater' }, { name: 'coat-mac' }], shoes: { name: shoes, sock } }, { skin, cloth } = (await P.harvest(l, '', true)).kinds, far = await P.build(l, 3), m = far.mesh;
+      const near = [skin, cloth].map(k => [k.position, k.index, 1]), afar = far.spans.filter(q => q[0] === 'skin' || q[0] === 'cloth').map(([, a, b]) => [m.position, m.index.subarray(a, b), far.scale]);
+      for (const side of [1, -1]) for (let y = .04; y < .3; y += .01) { const a = width(near, y, side), b = width(afar, y, side); if (a > .14) break; /* the skirt begins */ if (b < a * .7) thin.push(`${skirt}, ${shoes}: ${(b * 100).toFixed(1)} of ${(a * 100).toFixed(1)} cm at ${y.toFixed(2)} m`); } }
+    assert.equal(thin.length, 0, `legs from afar: ${thin.slice(0, 4).join('; ')}`); }
+  // from afar nothing light shows through the front of a closed dark coat
+  for (const light of [.1, .77]) { const l = { ...look, shape: { ...look.shape, light }, wear: [{ name: 'leggings' }, { name: 'skirt-school', tint: [.1, .1, .1] }, { name: 'blouse-ribbon', tint: [1.4, 1.4, 1.4] }, { name: 'vest-knit', tint: [.9, .9, .9] }, { name: 'coat-mac', tint: [.02, .02, .02] }] }, { mesh: m, scale, spans } = await P.build(l, 3), [, a, b] = spans.find(q => q[0] === 'cloth'); let dark = 0, pale = 0;
+    for (let t = a; t < b; t += 3) { const v = [0, 1, 2].map(e => m.index[t + e]); if (!v.every(i => { const y = m.position[i * 3 + 1] * scale / 1.65; return y > .62 && y < .8 && m.position[i * 3 + 2] > .05; })) continue; if (Math.min(...v.map(i => m.color[i * 4])) > 120) pale++; else dark++; }
+    assert(dark > 10 && pale === 0, `${pale} pale triangles on the chest of a dark coat, ${dark} dark ones`); }
+  // somebody who sits down in a long coat has the bag on the lap, not under the seat, and the strap stays round the trunk: the
+  // front of the draped coat is laid out up to 70 cm ahead of the body, and a strap drawn round it stood up past the head
+  for (const light of [false, true]) {
+    const seen = async (pose, props) => { const h = await P.harvest({ ...look, wear: ['jeans', 'sweater', 'coat-long'].map(name => ({ name })), props }, pose, light), m = h.kinds.prop, names = h.bones.map(b => b.name), n = m.position.length / 3, led = i => { let b = 0; for (let c = 1; c < 4; c++) if (m.weights[i * 4 + c] > m.weights[i * 4 + b]) b = c; return names[m.joints[i * 4 + b]]; }; return { faces: m.index.length / 3, all: Array.from({ length: n }, (_, i) => ({ p: m.position.slice(i * 3, i * 3 + 3), on: led(i) })) }; };
+    const up = await seen('', ['crossbody']), sat = await seen('sit', ['crossbody']), strap = o => o.all.filter(v => !/Leg/.test(v.on)), top = o => Math.max(...strap(o).map(v => v.p[1])), ahead = o => Math.max(...strap(o).map(v => v.p[2]));
+    for (const o of [up, sat]) assert(o.all.filter(v => /UpperLeg/.test(v.on)).length > 60, 'the bag goes with the thigh'); assert(top(sat) < top(up) + .02, `strap ${((top(sat) - top(up)) * 100).toFixed()} cm higher on a seated person`); assert(ahead(sat) < .36, `strap ${(ahead(sat) * 100).toFixed()} cm ahead of the body`);
+    assert(sat.faces === up.faces && up.faces < 1400, `${up.faces} triangles for a bag`);
+  }
+  // what is worn at the neck and over the chest stays on the body: a tie over a long coat does not follow the coat's front on to
+  // the lap, a scarf lies round the neck and not as a ring on the shoulders, the straps of a pack stay below a high collar
+  for (const light of [false, true]) {
+    const points = async (prop, top, pose = '') => { const h = await P.harvest({ ...look, wear: ['jeans', 'sweater', top].map(name => ({ name })), props: [prop] }, pose, light), m = h.kinds.prop, neck = h.bones.find(b => b.name === 'Neck').bindP; return { neck, p: Array.from({ length: m.position.length / 3 }, (_, i) => m.position.slice(i * 3, i * 3 + 3)) }; };
+    const tie = await points('tie', 'coat-long', 'sit'), out = Math.max(...tie.p.map(p => p[2])); assert(out < .32, `a tie ${(out * 100).toFixed()} cm ahead of a seated body`);
+    for (const top of ['coat', 'puffer']) {
+      const { p, neck } = await points('scarf', top), high = p.filter(q => q[1] > neck[1] + .035), wide = Math.max(...high.map(q => Math.abs(q[0] - neck[0]))); assert(high.length > 40 && wide < .092, `${top}: the top of a scarf is ${(wide * 200).toFixed()} cm wide`);
+      const pack = await points('backpack', top), up = Math.max(...pack.p.filter(q => q[2] > pack.neck[2] - .02).map(q => q[1])) - pack.neck[1]; assert(up < .020, `${top}: a strap stands ${(up * 100).toFixed(1)} cm over the root of the neck`);
+    }
+  }
+  // long hair falls over a hood that hangs down the back: behind the neck no strand lies deeper than the cloth
+  for (const light of [false, true]) for (const [hair, top] of [['long', 'hoodie'], ['wave', 'windbreaker']]) {
+    const h = await P.harvest({ ...look, hair: { ...look.hair, style: hair }, wear: ['jeans', 'sweater', top].map(name => ({ name })) }, '', light), neck = h.bones.find(b => b.name === 'Neck').bindP, c = h.kinds.cloth, own = h.slots.findIndex(u => u.map?.startsWith?.(top)), back = new Map(), cell = (x, y) => `${Math.round((x - neck[0]) / .02)},${Math.round(y / .02)}`; let in_ = 0, all = 0;
+    for (let i = 0; i < c.slot.length; i++) if (c.slot[i] === own) { const [x, y, z] = c.position.slice(i * 3, i * 3 + 3); if (Math.abs(x - neck[0]) < .07 && y > neck[1] - .08 && z < neck[2]) back.set(cell(x, y), Math.min(back.get(cell(x, y)) ?? 0, z)); }
+    const p = h.kinds.hair.position; for (let i = 0; i < p.length; i += 3) { const z = back.get(cell(p[i], p[i + 1])); if (z === undefined || p[i + 2] > neck[2]) continue; all++; if (p[i + 2] > z + .012) in_++; }
+    assert(all > 30 && in_ < all * .04, `${hair} over a ${top}: ${in_} of ${all} points of hair inside the hood`); }
+  // the short cuts of older men have real hair down to the ears and the nape: with a painted side the top looked like a cap
+  for (const hair of ['crop', 'thin-top', 'thin', 'side-part']) for (const level of [0, 1, 2]) {
+    const { position: p, index: t } = (await P.build({ ...look, hair: { ...look.hair, style: hair } }, level)).kinds.hair; let top = -9, area = 0; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]);
+    for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(q => p[t[i + k] * 3 + q])); if ((a[1] + b[1] + c[1]) / 3 > top - .10) continue; const u = b.map((v, q) => v - a[q]), w = c.map((v, q) => v - a[q]); area += Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2; }
+    assert(area > .013, `${hair}, level ${level}: ${(area * 1e4).toFixed()} square cm of hair below the crown`); }
+  // the closed sheet of hair for distance has no hole at the whorl: its columns once ended at the first spot with few strands,
+  // so a quarter of a perm and more than a third of `leaf` were missing on the crown
+  for (const style of ['perm', 'leaf', 'shag', 'short', 'part-perm']) {
+    const m = (await P.harvest({ ...look, hair: { ...look.hair, style } }, '', true)).kinds.hair, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(m.position), 3)); g.setIndex([...m.shells[0]]);
+    const sheet = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), used = [...new Set(m.shells[0])], y = Math.max(...used.map(i => m.position[i * 3 + 1])), high = used.filter(i => m.position[i * 3 + 1] > y - .13), mean = c => high.reduce((k, i) => k + m.position[i * 3 + c], 0) / high.length, from = new THREE.Vector3(mean(0), y - .105, mean(2)); let gone = 0, all = 0;
+    for (let up = 41; up < 90; up += 8) for (let a = 0; a < 360; a += 10 / Math.cos(up / 57.3)) { all++; const e = up / 57.3, d = new THREE.Vector3(Math.sin(a / 57.3) * Math.cos(e), Math.sin(e), Math.cos(a / 57.3) * Math.cos(e)); if (!new THREE.Raycaster(from, d).intersectObject(sheet).length) gone++; }
+    assert(gone < all * .12, `${style} from afar: ${(gone / all * 100).toFixed()} % of the crown is open`); }
+  // a curtain fringe covers the forehead from afar as it does close up; its sheet used to end at the hairline and left single strands afloat on the skin
+  for (const style of ['leaf', 'part-perm']) {
+    const m = (await P.harvest({ ...look, hair: { ...look.hair, style } }, '', true)).kinds.hair, used = [...new Set(m.shells[0])], top = Math.max(...used.map(i => m.position[i * 3 + 1])), z = Math.max(...used.map(i => m.position[i * 3 + 2]));
+    const low = used.filter(i => m.position[i * 3 + 2] > z - .06 && Math.abs(m.position[i * 3]) < .06).map(i => top - m.position[i * 3 + 1]); assert(Math.max(...low) > .1, `${style} from afar: the fringe ends ${(Math.max(...low) * 100).toFixed(1)} cm below the top`); }
+  // tied hair: the sheet stays on the head and spans no web from it to the tail, which its own strands draw
+  for (const style of ['pigtails', 'pony']) {
+    const m = (await P.harvest({ ...look, hair: { ...look.hair, style } }, '', true)).kinds.hair, t = m.shells[0], used = [...new Set(t)], at = (i, c) => m.position[i * 3 + c], top = Math.max(...used.map(i => at(i, 1))), high = used.filter(i => at(i, 1) > top - .13), mean = c => high.reduce((k, i) => k + at(i, c), 0) / high.length, x = mean(0), z = mean(2), out = i => Math.hypot(at(i, 0) - x, at(i, 2) - z); let web = 0;
+    for (let i = 0; i < t.length; i += 3) { const v = [t[i], t[i + 1], t[i + 2]]; if (v.every(i => at(i, 1) < top - .12)) web = Math.max(web, Math.max(...v.map(out)) - Math.min(...v.map(out))); }
+    assert(web < .06, `${style} from afar: the sheet reaches ${(web * 100).toFixed()} cm away from the head`); }
+  // the ends of hanging hair thin out from afar: the lowest points of its sheet carry the ends in the picture of the strands. A hem of full hair looked cut with a knife
+  for (const style of ['bob', 'long', 'mid', 'wolf', 's-wave', 'perm']) {
+    const m = (await P.harvest({ ...look, hair: { ...look.hair, style } }, '', true)).kinds.hair, used = [...new Set(m.shells[0])], end = used.filter(i => m.uv[i * 2 + 1] > .85), y = i => m.position[i * 3 + 1], low = used.sort((a, b) => y(a) - y(b)).slice(0, 3);
+    assert(end.length >= 10 && low.every(i => end.includes(i)), `${style} from afar: only ${end.length} thinning ends`); }
+  // a wide skirt is gathered under a long coat, but on the lap it lies as wide as without one (the knees came through), and past the thighs it is folded in
+  for (const skirt of ['skirt-pleats', 'skirt-long']) for (const light of [true, false]) {
+    const seated = async over => { const h = await P.harvest({ ...look, wear: ['leggings', skirt, 'sweater', over].map(name => ({ name })) }, 'sit', light), c = h.kinds.cloth, s = h.slots.findIndex(u => u.map?.startsWith?.(skirt)), x = []; for (let i = 0; i < c.slot.length; i++) if (c.slot[i] === s) x.push(c.position.slice(i * 3, i * 3 + 3)); assert(x.length > 100, `${skirt}: ${x.length} points found`); return x; };
+    const under = await seated('puffer-long'), free = await seated('puffer-short'), wide = Math.max(...free.map(p => Math.abs(p[0]))); assert.equal(under.length, free.length);
+    // positions are those before the legs bend: the front below y .62 covers the knees. Measured 1.5 cm for 95 of 100 points, 12 to 14 before the fix; the crease at the hip, under the coat, may differ more
+    const off = under.map((p, i) => (free[i][1] < .62 && free[i][2] > 0 ? Math.hypot(...p.map((v, k) => v - free[i][k])) : -1)).filter(d => d >= 0).sort((m, n) => m - n), most = off[Math.floor((off.length - 1) * .95)];
+    assert(off.length > 100 && most < .025, `${skirt} over the knees under a long coat: ${(most * 100).toFixed(1)} cm off the skirt without a coat`); assert(wide < .3, `a seated ${skirt} reaches ${(wide * 100).toFixed()} cm to the side`); }
   // stripes and sleeves of another colour reach every shape
   { const plain = { ...look, wear: [{ name: 'jeans' }, { name: 'hoodie', tint: 0x115533 }] }, dyed = { ...plain, wear: [plain.wear[0], { ...plain.wear[1], pattern: 'varsity' }] };
     for (const l of [0, 1, 2]) { const k = (await P.build(dyed, l)).kinds.cloth, n = k.position.length / 3; let sleeve = 0; assert.equal(k.pat.length, n * 4); for (let i = 0; i < n; i++) if (k.color[i * 4 + 3] >= 128 && k.pat[i * 4 + 3]) sleeve++; assert(sleeve > n * .05 && sleeve < n * .6, `level ${l}: ${sleeve} of ${n} points on sleeves`); assert((await P.build(plain, l)).kinds.cloth.pat.every(x => !x)); }

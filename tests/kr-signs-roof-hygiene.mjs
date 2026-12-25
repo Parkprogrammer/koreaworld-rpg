@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { getSignAtlas, getSignMaterial, disposeSignAtlas } from '../src/sign-glyphs.js';
-import { drawChannelSignCell, planChunkSigns, bakeGlyphSign, countSignVerts, createSignChunkTask, createChannelSign } from '../src/signs.js';
+import { drawChannelSignCell, planChunkSigns, bakeGlyphSign, countSignVerts, createSignChunkTask, createChannelSign, setSignBrands } from '../src/signs.js';
 import makeRooftops from '../public/app-ext/rooftops.js';
+setSignBrands({}, JSON.parse(fs.readFileSync(new URL('../public/data/sign-brands.json', import.meta.url))).look);
 
 let passed = 0;
 async function test(name, fn) {
@@ -144,13 +145,14 @@ await test('placed shop signs key at most ten ground-floor bays without changing
   assert.ok(packed instanceof Float32Array && packed.length === ctx.shop.attributes.color.array.length);
   assert.ok(packed.slice(0, 12).every(x => x === 0));
   assert.ok(ctx.shop.attributes.color.array.every(x => x === .5), 'the planner must not mutate renderer buffers');
-  for (let i = 12; i < 24; i += 3) assert.deepEqual([...packed.slice(i, i + 3)], [-38, 0x54321, 0xb0876]);
+  for (let i = 12; i < 24; i += 3) assert.deepEqual([...packed.slice(i, i + 3)], [-38, 0x54e21, 0xbf876]);
   const other = [[0, '서울식당'], [2, '약국'], [3, '어학원'], [0, '단팥빵'], [0, '골목호프'],
     [1, '패션안경'], [1, '문구잡화'], [0, '왕갈비탕'], [0, '떡볶이'], [1, '떡집']];
+  // An optician has room 15 and a stationer the book room 4, not the pharmacy shelves.
   planChunkSigns(other.map(([cat, name], i) => [(i + .5) * 4.5, 11, 0, cat, name]),
     { ...wall(45, 10), rooms: a => seen.push(a) });
   assert.equal(seen.length, 2);
-  for (let i = 12; i < 24; i += 3) assert.deepEqual([...seen[1].slice(i, i + 3)], [-38, 0xdcba9, 0xc99aa]);
+  for (let i = 12; i < 24; i += 3) assert.deepEqual([...seen[1].slice(i, i + 3)], [-38, 0xdcba9, 0xc994f]);
 
   // Use the final snapped centre, not the POI. On a single narrow wall the
   // second sign goes upstairs, and on a wider one it moves to the next bay.
@@ -168,14 +170,26 @@ await test('placed shop signs key at most ten ground-floor bays without changing
     const [a, b] = planChunkSigns([[x, 11, 0, 0, '카페'], [x2, 11, 0, 2, '병원']],
       { ...wall(9, 2), rooms: a => { out = a; } });
     assert.equal(b[6], 1, 'a full 35 cm gap should keep both signs on the ground floor');
-    assert.ok(Math.abs(Math.abs(b[1] - a[1]) - a[2] - b[2] - .35) < 1e-12);
+    // The boards then move to the middle of their windows, which can only widen the gap.
+    assert.ok(Math.abs(b[1] - a[1]) - a[2] - b[2] > .35 - 1e-12);
     assert.equal(out[13], bits);
+  }
+  // Convenience stores are open all night (kind 14) and also take the free window under the rest of a wide board. Supermarkets close.
+  for (const [rows, bits, bays] of [[[[3.9, 11, 0, 1, '동네편의점24']], 0xee0, [17, 18]], [[[3.9, 11, 0, 1, '동네슈퍼마켓']], 0x30, []],
+    [[[3.9, 11, 0, 1, '동네편의점24'], [7.4, 11, 0, 1, '의류']], 0x7ee0, [17, 18]]]) {
+    let out, open;
+    planChunkSigns(rows, { ...wall(9, 4), rooms: (a, b) => { out = a; open = b; } });
+    assert.equal(out[13], bits);
+    assert.deepEqual([...open], bays);
   }
   const unused = () => assert.fail('no speculative buffer upload');
   for (const [cat, name] of [[6, '카페빌딩'], [4, '종합서비스'], [4, '헤어라인 클리닉'], [3, '태권도'],
     [2, '발달센터'], [1, '스마트'], [1, '전자마트'], [0, '노래주점'], [0, '스터디카페'],
     [1, '무신사킥스'], [3, '음악학원'], [3, '댄스학원']]) {
-    planChunkSigns([[2, 11, 0, cat, name]], { ...ctx, rooms: unused });
+    // No picture for this trade: 15 tells the shader that a real shop stands here, so no stair entrance is put in its bay.
+    let out;
+    const [sign] = planChunkSigns([[2, 11, 0, cat, name]], { ...ctx, rooms: b => { out = b; } });
+    assert.deepEqual(out && [...out.slice(12, 15)], sign[6] === 1 ? [-38, 15, 0] : undefined, name);
   }
   planChunkSigns([shops.at(-1)], { ...ctx, rooms: unused });
   planChunkSigns(pair, { ...ctx, shop: null, rooms: unused });

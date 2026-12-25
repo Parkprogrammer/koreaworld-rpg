@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { hideStandIn, afterStartPaint, startWhenReady, firstFrames } from '../src/startup.js';
+import { faceArrival, hideStandIn, afterStartPaint, startWhenReady, firstFrames, gpuLead } from '../src/startup.js';
 
 for (const background of [false, true]) {
   let frame, started = 0;
@@ -35,6 +35,36 @@ finish();
 await late;
 assert.equal(opens, 4, 'late response cannot start a second game loop');
 
+// The landmark link faces the requested site on a slow first frame too.
+// Finishing late must not turn the camera back after a player looked around.
+{
+  const pick = { lat: 37.5231811, lon: 127.0999102 };
+  const req = bearing => new URLSearchParams({ ...pick, bearing });
+  const st = { pos: { x: -34, z: 76 }, camYaw: 2, yaw: 1, camPitch: .5 };
+  const point = () => [-34, 76];
+  let done;
+  const starting = startWhenReady(() => faceArrival(st, pick, req('163'), point),
+    () => new Promise(resolve => { done = resolve; }), null, 1);
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.equal(st.camYaw, -163 * Math.PI / 180);
+  assert.equal(st.yaw, st.camYaw + Math.PI);
+  assert.equal(st.camPitch, Math.PI / 180);
+  st.camYaw = .25;
+  done();
+  await starting;
+  assert.equal(st.camYaw, .25);
+  for (const value of ['', '3.1', '-1', 'NaN', '360', ' 35', '3e2', '0x5']) {
+    faceArrival(st, pick, req(value), point);
+    assert.equal(st.camYaw, .25);
+  }
+  faceArrival(st, { ...pick, lon: 127 }, req('1'), point);
+  faceArrival(st, pick, req('1'), () => [-30, 76]);
+  faceArrival(st, null, req('1'), point);
+  assert.equal(st.camYaw, .25, 'a different landing keeps its own direction');
+  faceArrival(st, pick, req('0'), point);
+  assert.ok(st.camYaw === 0, 'north is a valid direction');
+}
+
 // A first-time mobile player needs the same immediate request as a saved
 // profile. An unfinished outfit must never hold the first playable frame.
 {
@@ -68,6 +98,48 @@ assert.equal(opens, 4, 'late response cannot start a second game loop');
   avatar.ready = true;
   assert.equal(hideStandIn(host, avatar), undefined);
   assert.equal(host.children[7].visible, true);
+}
+
+// Queue depth is separate from the startup gate. Always poll with a zero
+// timeout, allow the callback to proceed on a stuck fence and retire each once.
+{
+  let clock = 0, id = 0, busy = true, shots = 0;
+  const timers = new Map(), deleted = [];
+  const { setTimeout, clearTimeout, performance } = globalThis;
+  Object.assign(globalThis, {
+    performance: { now: () => clock },
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+  });
+  try {
+    const lead = gpuLead({
+      TIMEOUT_EXPIRED: 1, fenceSync: () => ++id, deleteSync: f => deleted.push(f),
+      clientWaitSync(f, flags, timeout) { assert.deepEqual([flags, timeout], [0, 0]); return +busy; },
+    });
+    const resume = () => lead.later(resume);
+    assert.equal(resume(), false);
+    lead.submitted(); assert.equal(resume(), false);
+    lead.submitted(); assert.ok(resume());
+    assert.equal(timers.get(resume), 2);
+    timers.delete(resume); clock += 17;
+    assert.equal(resume(), false);
+    assert.deepEqual(deleted, [1]);
+    busy = false; lead.submitted(); assert.equal(resume(), false);
+    const photo = lead.portrait(() => ++shots);
+    assert.equal(shots, 0);
+    lead.beforeDraw(); lead.beforeDraw();
+    assert.equal(await photo, 1); assert.equal(timers.size, 0);
+    const stopped = lead.portrait(() => ++shots);
+    const [fallback] = timers.keys(); fallback(); lead.beforeDraw();
+    assert.equal(await stopped, 2); assert.equal(shots, 2);
+    const fails = lead.portrait(() => { throw Error('camera'); });
+    lead.beforeDraw(); await assert.rejects(fails, /camera/);
+    lead.submitted(); lead.reset();
+    assert.deepEqual(deleted, [1, 2, 3, 4]);
+    lead.submitted(); lead.reset(true); assert.equal(resume(), false);
+    assert.equal(deleted.length, 4, 'lost context invalidates the old marker');
+    assert.equal(gpuLead(null).portrait(() => 7), 7);
+  } finally { Object.assign(globalThis, { setTimeout, clearTimeout, performance }); }
 }
 
 let created = 0, freed = 0, status = 1, lost = false;

@@ -80,17 +80,23 @@ export function createWalking(
     }
     if (st.seat?.(dt)) return; // 벤치 등에 앉음(public/interact), 움직이면 일어남
     // 사람 속도: 걷기 1.4 m/s(성인 평균 1.34~1.43, Bohannon and Andrews 2011), 달리기 5 m/s(시속 18 km). 예전 4.2와 9는 실제의 3배, 2배였다
-    const [fwd, side, run] = guided ? [1,0,false] : axes(keys), sp = st.bike ? (run ? 10.5 : 6.5) : (run ? 5 : 1.4) * (st.walkMul || 1), mv = fwd || side;
+    let [fwd, side, run] = guided ? [1,0,false] : axes(keys), sp = st.bike ? (run ? 10.5 : 6.5) : (run ? 5 : 1.4) * (st.walkMul || 1), mv = fwd || side;
     if (st.swim?.(dt, fwd, side, run)) return; // 물에서는 헤엄(public/swim)
     const oldX=P.x,oldZ=P.z;
     velVec.set(0, 0, 0);
-    if (mv) {
+    // 비행에서 뛰어내린 기세: 멈출 때까지 달린다. 지붕 끝에서는 멈춰 선다
+    const co = st.coast, cs = co ? Mh(co.x, co.z) : 0;
+    if (cs > Mx(1.4, mv ? sp : 0)) {
+      P.x += co.x * dt; P.z += co.z * dt; velVec.set(co.x, 0, co.z); st.yaw = Mat(co.x, co.z); st.walkPhase += dt * Mn(cs, 6) * 1.7;
+      const k = Mx(0, 1 - dt * 8 / cs), ax = P.x + co.x * .25, az = P.z + co.z * .25; co.x *= k; co.z *= k; mv = run = true;
+      if (Mx(coll.roofAt(ax, az, P.y + 1), surfaceAt(ax, az, P.y, 1.2)) < P.y - 1.5) st.coast = null;
+    } else if (st.coast = null, mv) {
       const a = st.camYaw + PI - Mat(side, fwd), tx = Ms(a), tz = Mc(a), d = a - st.yaw;
       P.x += tx * sp * dt; P.z += tz * sp * dt; velVec.set(tx * sp, 0, tz * sp);
       st.yaw += Mat(Ms(d), Mc(d)) * Mn(1, dt * 12); st.walkPhase += dt * sp * 1.7;
     } else st.walkPhase *= .85;
     if(mv)avoidPalaceProps(P);
-    const floor=coll.airport?.walk(P,oldX,oldZ,st,toast,dt)??hallStep(P,oldX,oldZ,dt,st,heightAt);
+    const floor=coll.airport?.walk(P,oldX,oldZ,st,toast,dt)??hallStep(P,oldX,oldZ,dt,st,heightAt)??coll.lobbies?.walk(P,oldX,oldZ,dt,st,heightAt,toast)??coll.yard?.walk(P,oldX,oldZ);
     if(floor!=null)P.y=floor;
     else coll.push(P, .35, P.y + .5);
     const terrain = heightAt(P.x, P.z), road = coll.roadAt(P.x, P.z, P.y + .85, P.y);
@@ -103,7 +109,9 @@ export function createWalking(
     }
     const pY = P.y; st.vy -= 20 * dt; P.y += st.vy * dt;
     if (st.vy > 0) { const cl = coll.roadCeilAt(P.x, P.z, pY, P.y + 1.7); if (P.y + 1.7 > cl) { P.y = Mx(g, cl - 1.7); st.vy = 0; } }
-    if (P.y <= g) {
+    // Keep a grounded walker on a descending stair. Never pull a jump or a drop down to the deck.
+    const stepDown = mv && st.onGround && st.vy <= 0 && g === deck && g > terrain && pY - g <= .20;
+    if (P.y <= g || stepDown) {
       P.y = g; st.vy = 0; st.onGround = true; coyoteT = .12;
       if (wasAir && g === roof && roof - terrain > 2) recordRoofLanding(roof, terrain);
       if (g !== roof) endHop();
