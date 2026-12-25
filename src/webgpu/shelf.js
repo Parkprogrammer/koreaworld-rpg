@@ -3,17 +3,10 @@
 // texts are the same from visit to visit, so a visit writes down what it asked the graphics card for, and the next one has it built
 // before the game asks. A pipeline is only handed out when its texts and all its settings are the same as asked for, so what a new
 // version changed is simply built as always. The current renderer does the same with its programs (public/lib/shader-shelf.js).
-const FORM = 1, MOST = 320, STORE = 'seoulworld-rpg-shaders', KEY = 'webgpu';
-const wait = ms => new Promise(ok => setTimeout(ok, ms));
+import { hash, storeFor } from '../../public/lib/shader-shelf.js';
 
-// 53 bits of a text (cyrb53).
-export function hash(text) {
-  let a = 0xdeadbeef, b = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
-  a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909);
-  b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
-  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
-}
+const FORM = 1, MOST = 320;
+const wait = ms => new Promise(ok => setTimeout(ok, ms));
 
 // 7 MB of texts share most of their lines: one list of lines, and for each text their numbers.
 export function createNotes() {
@@ -33,14 +26,10 @@ export function createNotes() {
   };
 }
 
-export const store = {
-  async read() { const r = await (await caches.open(STORE)).match(KEY); return r ? r.json() : null; },
-  async write(data) { await (await caches.open(STORE)).put(KEY, new Response(JSON.stringify(data))); },
-};
 const playing = () => globalThis.document?.getElementById('loading')?.style.display === 'none';
 
 // over: true once play has begun. rest: how long after that new shaders are still written down, ms.
-export function openShelf(device, { keep = store, over = playing, rest = 20000, step = 2000, pause = wait } = {}) {
+export function openShelf(device, { keep = storeFor('webgpu'), over = playing, rest = 20000, step = 2000, pause = wait } = {}) {
   const ready = new Map(), notes = createNotes(), asked = new Set(), stats = { known: 0, built: 0, taken: 0, late: 0 };
   const make = {}, modules = new Map(), groups = new Map(), about = new WeakMap();
   let open = true;
@@ -48,7 +37,7 @@ export function openShelf(device, { keep = store, over = playing, rest = 20000, 
   // The same text gives the same module, and the same entries the same layout. A pipeline then fits the groups the game makes.
   device.createShaderModule = d => {
     if (!open) return make.createShaderModule(d);
-    const name = hash(d.code) + d.code.length.toString(36);
+    const name = `${hash(d.code)}.${d.code.length}`;
     let m = modules.get(name);
     if (!m) { modules.set(name, m = make.createShaderModule(d)); about.set(m, { name, code: d.code }); }
     return m;
