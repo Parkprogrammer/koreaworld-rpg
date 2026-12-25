@@ -212,7 +212,7 @@ export const warm = o => { o.visible = true; o.frustumCulled = false; o.onBefore
 const F = globalThis.__koopF ||= { end: 0, tok: 0, at: 0 };
 // 굶음 방지(재리뷰3 important 4): 예산이 없어 못 돈 모듈이 F.tok(차례표)을 잡으면, 다음 프레임엔 그 모듈이 돌 때까지 다른 모듈은 시작하지 않음
 //   → 호출 순서가 고정이어도 기다리는 모듈들이 차례로 첫 예산을 받음(라운드로빈). 차례 주인이 1초 넘게 update되지 않으면(해제,호출 중단) 차례표 무효
-const frameEnd = ms => F.end || (queueMicrotask(() => { F.end = 0; }), F.end = performance.now() + ms);
+const frameEnd = ms => F.end || (queueMicrotask(() => { F.end = 0; }), F.end = performance.now() + ms + (globalThis.__koopWork?.extra || 0)); // behind the loading screen the street is filled in sooner
 // Advance at least once even if another layer has spent this frame's budget.
 export function stepPlacement(steps, ms) {
   const end = ms === Infinity ? Infinity : frameEnd(ms);
@@ -235,7 +235,7 @@ export function atPorch({ porch }, x, z, pad) {
   return porch && Mhypot(x - porch[0], z - porch[1]) < porch[2] + pad;
 }
 
-export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, geometry, material = new THREE.MeshLambertMaterial({ vertexColors: true }), maxCount, radius: [R_HI, R_LO], move, target = 'road', withShop, ground, compute, write, onRebuild, morph, mo = { morphTargetInfluences: [0] }, col, shadow = true, onDispose }) {
+export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, geometry, material = new THREE.MeshLambertMaterial({ vertexColors: true }), maxCount, radius: [R_HI, R_LO], move, target = 'road', withShop, ground, stamp, compute, write, onRebuild, morph, mo = { morphTargetInfluences: [0] }, col, shadow = true, onDispose }) {
   const useShop = target === 'shop';
   const mesh = new THREE.InstancedMesh(geometry, material, maxCount); // mesh.name 제거(디버그 전용, 코드,테스트 사용처 없음, totalJS)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
@@ -266,7 +266,7 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
   // 6차 재리뷰: 경계 구 중심 키 추정은 소유 청크와 달라 같은 키 충돌로 메시가 빠졌음(c_7_5,c_7_6) → 키 없이 경계 구가 이 청크 ±12m(groundIndex 색인 창)에 닿는 도로 메시 전부.
   //   지면 높이를 쓰는 레이어(ground: 입간판,골목 화분)만, 나머지는 rm 빈 배열(서명 불변)
   function signature(tx, tz, shop, rm) {
-    const sig = [shop];
+    const sig = [stamp ? stamp() : shop]; // stamp: what else a layer without shops depends on (civic-props.js)
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const cx = (tx + dx) * CS + CS / 2, cz = (tz + dz) * CS + CS / 2;
       const R = streamer.roadsOfChunk ? streamer.roadsOfChunk(tx + dx, tz + dz) : [...streamer.roadWaysAround(cx, cz, 1)]; // 복사 없이(같은 첫 길, 길 수)

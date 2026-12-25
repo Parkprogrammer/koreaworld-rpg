@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { hourly, workPay, slotReward, accrue, noteAdvance, paidIv, newWageDay, WAGE_KEY, MIN_WAGE } from '../public/npc/life-pay.js';
 import { swap } from '../public/god/body.js';
 import { settleWallet, monthOf, onLivelihood, pays20 } from '../public/god/body.js';
-import { NOJOB, noWork } from '../public/lib/kr-occupation.js';
+import { NOJOB, earns, noWork } from '../public/lib/kr-occupation.js';
 import { fromNpc } from '../public/npc/psyche.js';
 import { roleDay } from '../public/npc/work-day.js';
 
@@ -142,6 +142,24 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
   assert.equal(minWageAt(Date.parse('2026-12-31T23:59:00+09:00')), 10320); assert.equal(minWageAt(Date.parse('2027-01-01T00:00:00+09:00')), 10700);
   const LAW = (await import('../public/economy/econ-core.js')).LAW; assert.equal(LAW.find(l => l.date === '2027-01-01').patch.minWage, 10700);
   console.log('min wage by date OK'); }
+// 월급도 같은 날 오른다: 하루를 다 일하는 사람의 가장 적은 월급은 시급 x 209시간. 그 위의 월급은 그대로, 짧게 일하는 사람과 가게 사장은 최저 월급이 없다
+{ const { ownWage, streetWage, wageFloorAt } = await import('../public/lib/kr-wage.js');
+  const { payOf, SELF } = await import('../public/god/body.js');
+  const y26 = Date.parse('2026-12-31T23:59:00+09:00'), y27 = y26 + 60000, zs = Array.from({ length: 61 }, (_, i) => (i - 30) / 10);
+  assert.deepEqual([wageFloorAt(y26), wageFloorAt(y27)], [216, 224]);
+  for (const t of [y26, y27]) for (const z of zs) for (const m of [217, 250, 400]) {
+    assert.ok(ownWage(m, z, .9, t) * 1e4 / 209 >= (t === y27 ? 10700 : 10320), `named ${m} ${z}`);
+    assert.ok(streetWage(m, 45, true, z, t) * 1e4 / 209 >= (t === y27 ? 10700 : 10320), `street ${m} ${z}`);
+    if (ownWage(m, z, .9, y26) >= 224) assert.equal(ownWage(m, z, .9, y27), ownWage(m, z, .9, y26), 'pay above the new minimum stays');
+  }
+  assert.equal(ownWage(150, 0, .9, y27), 150, 'short hours stay');
+  const met = (occupation, wageMan) => ({ uuid: 'sim:1', age: 40, occupation, sim: { wageMan } });
+  assert.deepEqual([y26, y27].map(t => payOf(met('음식숙박 직장인', 220), t)), [220, 224], 'someone met last year');
+  assert.equal(payOf(met('음식숙박 가게 사장', 220), y27), 220, 'an owner has no minimum');
+  const all = JSON.parse(fs.readFileSync(new URL('../public/data/npc/seoul-citizens.json', import.meta.url))).citizens.filter(n => earns(n) && !SELF.test(n.occupation || ''));
+  const up = all.filter(n => payOf(n, y27) > payOf(n, y26));
+  assert.ok(up.length > 0 && up.every(n => payOf(n, y26) >= 216 && payOf(n, y27) === 224) && all.every(n => payOf(n, y27) >= payOf(n, y26)));
+  console.log(`[PASS] monthly minimum: 2.16 to 2.24 million won on 1 January 2027, ${up.length} of ${all.length} named citizens rise`); }
 
 // A past or future replay must use KST at the supplied instant, even on a
 // host whose calendar is on the other side of the change.

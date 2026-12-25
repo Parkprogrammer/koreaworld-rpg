@@ -310,7 +310,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
   function renderFrame() {
     if (!prepared) beginFrame();
     prepared = false;
-    if (!skipOk) { lastSkips = 0; frameN++; return renderer.render(scene, camera); }
+    if (!skipOk) { renderer.render(scene, camera); lastSkips = renderer.unfinished || 0; frameN++; return; } // the WebGPU renderer leaves things out by itself
     if (frameN >= 90 && renderer.isWebGLRenderer && renderer.getRenderTarget) prepareCuts();
     skips = 0; frameOn = true;
     try { renderer.render(scene, camera); }

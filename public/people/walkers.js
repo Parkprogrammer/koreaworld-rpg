@@ -7,6 +7,7 @@ import { STYLES } from '../npc/walk-style.js';
 import { packDye } from './batch.js';
 import { gripOf, handAt } from './crowd.js';
 import { createFlock } from './flock.js';
+import { AWAY as APART } from './levels.js';
 import { createActor } from './gestures.js';
 import { createPoser } from './poser.js';
 import { getStage, air } from './stage.js';
@@ -89,7 +90,7 @@ export async function createWalkers({ archs, look: colours, dress }) {
   const stage = await getStage(), { levels, bank } = stage, { walks } = levels, cast = castLooks(archs, levels.room > 1000 ? 1 : .6, air(), dress);
   const byArch = archs.map(a => cast.filter(m => m.arch === a.id)), shapes = cast.map(m => (m.shape = levels.cast(m.look))); cast.forEach((m, i) => { m.at = i; });
   const flock = createFlock({ place: levels.place, first: levels.firstFree, room: levels.room, members: cast.length }), list = [], close = new Set(); let used = 0, before = 0, clock = 0, fit = 1, wantClose = 0, hidden = true, gone = false, above = false;
-  const turned = new stage.THREE.Quaternion(), eye = { x: 0, y: 0, z: 0 }; let focal = 900; const drawn = { seen: 0 };
+  const eye = { x: 0, y: 0, z: 0 }; let focal = 900; const drawn = { seen: 0 };
 
   // ---- things done on top of a walk: an umbrella, an arm up for a taxi
   const posers = new Map(), acting = (key, gesture) => { const a = createActor(); a.start(gesture); a.step(5); const g = a.step(0); return { key, g, pose(rig, body) { let p = posers.get(rig); if (!p) posers.set(rig, p = createPoser(bank, { bones: body.bones, list: walks.rigs[rig].bones, leg: body.leg, bodyY: body.bodyY })); p.apply({}, g); } }; };
@@ -104,7 +105,8 @@ export async function createWalkers({ archs, look: colours, dress }) {
   // When something happens in the street (npc/ambient-events.js) many need the same few moves at once: a run, a crouch with the arms
   // over the head, a telephone held up. They are baked one a frame at the start, so that nobody waits for them then and there is room.
   ACTS.duck = doing('duck', [['pick_up', 1.1], ['bag_shield', 1]]); ACTS.film = doing('film', [['photo', 1.5]]);
-  const kidRig = r => walks.rigs[r].leg < .72, runOf = w => (w.kid || w.m.shape.info && kidRig(w.m.shape.info.rig) ? 'runKid' : 'run'), warm = walks.rigs.flatMap((_, r) => [[r, kidRig(r) ? 'runKid' : 'run'], [r, 'stand', ACTS.duck], ...(kidRig(r) ? [] : [[r, 'stand', ACTS.film]])]);
+  ACTS.lie = doing('lie', [['knocked_down', 3]]); // hit by a car: seen lying from afar as well
+  const kidRig = r => walks.rigs[r].leg < .72, runOf = w => (w.kid || w.m.shape.info && kidRig(w.m.shape.info.rig) ? 'runKid' : 'run'), warm = walks.rigs.flatMap((_, r) => [[r, kidRig(r) ? 'runKid' : 'run'], [r, 'stand', ACTS.duck], [r, 'stand', ACTS.lie], ...(kidRig(r) ? [] : [[r, 'stand', ACTS.film]])]);
 
   // ---- one walker
   function person(archIndex, seed, archId) {
@@ -129,8 +131,8 @@ export async function createWalkers({ archs, look: colours, dress }) {
   // step of this walker: metres in, phase out
   const phase = (w, p, metres, style, run) => { const x = p + metres / ((run && w.e?.clip.kind === 'run' ? w.e.clip : walkOf(w, style, false)).stride * legOf(w)); return x - Math.floor(x); };
 
-  // gait: 1 walking, 2 running, 0 standing, -1 at the phone, -3 arm up, -4 filming, -5 a call, -6 crouched. held: an umbrella is open
-  const DOES = { 2: w => [runOf(w), null], '-4': () => ['stand', ACTS.film], '-5': w => [w.seed & 1 ? 'standCall' : 'standCallR', null], '-6': () => ['stand', ACTS.duck] };
+  // gait: 1 walking, 2 running, 0 standing, -1 at the phone, -3 arm up, -4 filming, -5 a call, -6 crouched, -7 lying. held: an umbrella is open
+  const DOES = { 2: w => [runOf(w), null], '-4': () => ['stand', ACTS.film], '-5': w => [w.seed & 1 ? 'standCall' : 'standCallR', null], '-6': () => ['stand', ACTS.duck], '-7': () => ['stand', ACTS.lie] };
   function does(w, gait) { const [name, act] = DOES[gait](w); if (w.name === name && w.act === act && w.e) return; const e = walks.soon(w.m.shape.info.rig, name, act); if (w.e) { w.was = w.row; w.since = clock; } w.name = name; w.act = act; w.e = e; }
   function choose(w, gait, style, waiting, held, tipsy) {
     if (gait > 1 || gait < -3) return does(w, gait);
@@ -147,31 +149,37 @@ export async function createWalkers({ archs, look: colours, dress }) {
   }
 
   const rows = [0, 0], hand = [0, 0, 0];
+  let outside = false;          // the player looks at them through a shop window
   function release(w) { if (!w.body) return; levels.remove(w.body.id); w.body = null; close.delete(w); }
   function engage(w) {
-    const p = levels.add(w.m.look, w, { shape: w.m.shape, dye: w.dye }); if (!p) return; w.body = p; close.add(w); let poser = null, palm = null;
+    const p = levels.add(w.m.look, w, { shape: w.m.shape, dye: w.dye }); if (!p) return; w.body = p; p.outside = outside; close.add(w); let poser = null, palm = null, fell = null, then = 0;
     p.onPose = bones => {
-      if (w.fall) { const b = bones.Body, k = Math.sin(w.fall / 2), q = turned.set(k, 0, 0, Math.cos(w.fall / 2)); b.position.applyQuaternion(q); b.position.y += .23 * Math.sin(w.fall); b.quaternion.premultiply(q); }
-      if (!w.act && Math.abs(w.lean) < .01) return; poser ||= createPoser(bank, { bones, list: p.info.bones, leg: p.leg, bodyY: p.bodyY }); poser.apply({ look: w.lean ? [w.lean, 0] : null }, w.act ? w.act.g : []); };
+      const make = () => poser ||= createPoser(bank, { bones, list: p.info.bones, leg: p.leg, bodyY: p.bodyY });
+      if (w.fall || fell) { // knocked down by a car, on the stretcher, getting up again: the same moves as the citizens with a body of their own
+        const fresh = !fell; fell ||= createActor(); const name = w.fall ? w.bed ? 'on_stretcher' : 'knocked_down' : ''; for (const a of ['on_stretcher', 'knocked_down']) if (a !== name) fell.stop(a);
+        if (name) fell.start(name, name === 'knocked_down' ? { arg: { k: w.fall } } : undefined); const g = fell.step(fresh ? (w.fall < 1 ? .02 : 1) : Math.min(.1, clock - then)); then = clock; p.falls = !!name;
+        if (g.length) return make().apply({}, g); fell = null;
+      }
+      if (!w.act && Math.abs(w.lean) < .01) return; make(); poser.apply({ look: w.lean ? [w.lean, 0] : null }, w.act ? w.act.g : []); };
     w.palm = () => (p.own && p.body ? handAt(p.body, palm ||= gripOf(p.info.bones)) : null);
   }
 
   const walkers = {
-    person, phase, cast, levels, thing: stage.far.put, get busy() { return cast.some(m => !m.shape.mesh); }, stats: () => ({ cast: cast.filter(m => m.shape.mesh).length + '/' + cast.length, close: close.size, seen: drawn.seen, listed: used }),
-    begin(dt, camera, height) { clock += dt; if (warm.length) walks.bake(warm[0][0], warm[0][1], 9, warm.shift()[2]); before = used; used = 0; hidden = false; camera.getWorldPosition(stage.eye ||= camera.position.clone()); Object.assign(eye, { x: stage.eye.x, y: stage.eye.y, z: stage.eye.z }); focal = height / 2 * camera.projectionMatrix.elements[5]; wantClose = 0; },
+    person, phase, cast, levels, thing: (...a) => (outside ? false : stage.far.put(...a)), get busy() { return cast.some(m => !m.shape.mesh); }, stats: () => ({ cast: cast.filter(m => m.shape.mesh).length + '/' + cast.length, close: close.size, seen: drawn.seen, listed: used }),
+    begin(dt, camera, height) { clock += dt; if (warm.length) walks.bake(warm[0][0], warm[0][1], 9, warm.shift()[2]); before = used; used = 0; hidden = false; outside = !!globalThis.__game?.scene?.userData?.outlook; for (const w of close) w.body.outside = outside; camera.getWorldPosition(stage.eye ||= camera.position.clone()); Object.assign(eye, { x: stage.eye.x, y: stage.eye.y, z: stage.eye.z }); focal = height / 2 * camera.projectionMatrix.elements[5]; wantClose = 0; },
     // One walker of this frame. Returns where the handle of the umbrella is, when `held` and close enough to matter.
-    add(w, x, y, z, yaw, p, gait, style, show, { waiting = false, held = false, tipsy = false, turn = 0, seen = true, fall = 0, plain = false } = {}) {
-      if (!w?.m.shape.mesh) return null; const own = held && w.body && w.palm(), ox = w.x, oy = w.y, oz = w.z; w.x = x; w.y = y; w.z = z; w.yaw = yaw; w.lean = turn; w.phase = p; w.fall = fall; w.seenAt = clock; if (!w.met || clock > w.met && !seen && !w.body && (x - eye.x) ** 2 + (z - eye.z) ** 2 > AWAY * AWAY) meet(w); list[used++] = w; above = plain;
+    add(w, x, y, z, yaw, p, gait, style, show, { waiting = false, held = false, tipsy = false, turn = 0, seen = true, fall = 0, bed = false, plain = false } = {}) {
+      if (!w?.m.shape.mesh) return null; const own = held && w.body && w.palm(), ox = w.x, oy = w.y, oz = w.z; w.x = x; w.y = y; w.z = z; w.yaw = yaw; w.lean = turn; w.phase = p; w.fall = fall; w.bed = bed; w.seenAt = clock; if (!w.met || clock > w.met && !seen && !w.body && (x - eye.x) ** 2 + (z - eye.z) ** 2 > AWAY * AWAY) meet(w); list[used++] = w; above = plain;
       choose(w, gait, style, waiting, held, tipsy);
       const dx = x - eye.x, dy = y + 1.2 - eye.y, dz = z - eye.z;
       const d = Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz)), sharp = focal / d;
       w.show = show * arrival(w, clock, d);
       if (w.show >= .99 && !plain && !stage.guest && (w.body ? sharp > levels.sharp * KEEP * fit : seen && sharp > levels.sharp * .93 * fit)) { wantClose++; if (!w.body) engage(w); } else if (w.body && (plain || stage.guest || w.show < .9 || sharp < levels.sharp * KEEP * fit)) release(w);
-      if (w.body) { const b = w.body; b.position.set(x, y, z); b.yaw = yaw; b.clip = w.e.clip.name; b.phase = rowsOf(w, rows); b.grounded = !fall; }
+      if (w.body) { const b = w.body; b.position.set(x, y, z); b.yaw = yaw; b.clip = w.e.clip.name; b.phase = rowsOf(w, rows); b.grounded = !fall && !b.falls; }
       held ||= gait === -4; // the telephone is a thing in the hand too
       if (!held || !w.e.grip || sharp < 4) return null;
       const c = Math.cos(yaw), s = Math.sin(yaw), g = w.e.grip, o = levels.group.position;
-      if (own) { hand[0] = own[0] + o.x + x - ox; hand[1] = own[1] + o.y + y - oy; hand[2] = own[2] + o.z + z - oz; return hand; } // the hand of the last picture, moved on by the step since
+      if (own) { hand[0] = own[0] + o.x + x - ox; hand[1] = own[1] + o.y + y - oy; hand[2] = own[2] + o.z + z - oz + (outside ? APART : 0); return hand; } // the hand of the last picture, moved on by the step since
       // between two rows, as the body is drawn: the rows of a stand are a second apart
       const f = rowsOf(w, rows) * w.e.n, a = Math.min(w.e.n - 1, Math.floor(f)), t = f - a, at = a * 3, k = sizeOf(w), gx = g[at] + (g[at + 3] - g[at]) * t, gy = g[at + 1] + (g[at + 4] - g[at + 1]) * t, gz = g[at + 2] + (g[at + 5] - g[at + 2]) * t;
       hand[0] = x + (c * gx + s * gz) * k; hand[1] = y + gy * k; hand[2] = z + (c * gz - s * gx) * k; return hand;
@@ -181,7 +189,7 @@ export async function createWalkers({ archs, look: colours, dress }) {
     hide() { if (hidden) return; hidden = true; used = 0; for (const w of [...close]) release(w); },
     // called by levels.update(), after the full people have been placed
     draw(c) {
-      drawn.seen = 0; if (hidden || levels.group.parent !== globalThis.__game?.scene) return; flock.begin(above ? { ...c, tiny: c.tiny * 4 } : c); // from the air everybody is in the plainest shape
+      drawn.seen = 0; if (hidden || !c.out && levels.group.parent !== globalThis.__game?.scene) return; flock.begin(above ? { ...c, tiny: c.tiny * 4 } : c); // from the air everybody is in the plainest shape
       const ball = drawn.ball ||= new stage.THREE.Sphere(new stage.THREE.Vector3(), 1.25);
       for (let i = 0; i < used; i++) {
         const w = list[i]; if (w.body) { drawn.seen++; continue; } if (!w.m.shape.mesh) continue; /* the graphics context came back and the shape is still being built */ ball.center.set(w.x, w.y + .9, w.z); const seen = c.frustum.intersectsSphere(ball); if (!seen && (w.x - c.eye.x) ** 2 + (w.z - c.eye.z) ** 2 > c.shadowRange ** 2) continue;

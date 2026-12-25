@@ -23,6 +23,8 @@ function paint() {
 }
 export const wanted = {
   get level() { return level; },
+  /** 마지막 수배 사유. 체포된 뒤에도 남아 권리 고지(public/traffic-ext/custody.js)가 말한다 */
+  get reason() { return lastReason; },
   get patrol() { return patrol; },
   get held() { return hold > 0 || pinT > 0; },
   // 붙잡히거나 테이저에 맞아 t초 움직이지 못한다(traffic-ext/police-foot.js)
@@ -61,7 +63,7 @@ export const wanted = {
       const prev = Math.floor(heat);
       heat += dt;
       if (heat >= 3 - 1e-6) {
-        bust = Math.max(level, peak); level = peak = heat = 0; hold = 1.6; lastReason = ''; paint();
+        bust = Math.max(level, peak); level = peak = heat = 0; hold = 1.6; paint();
         return true;
       }
       if (Math.floor(heat) !== prev) paint();
@@ -91,5 +93,5 @@ export function honk(dist = 20, x, z, style) {
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.45);
   } catch { /* 오디오 불가 */ }
 }
-// 사이렌 소리는 public/sfx 가 출동 중인 차(sr)와 쫓는 순찰차(pursuit) 가운데 가장 가까운 것으로 낸다(지금은 꺼 둠: sfx.js 의 SIRENS). 이 호출은 아무것도 하지 않는다.
+// 사이렌 소리는 public/sfx 가 출동 중인 차(sr)와 쫓는 순찰차(pursuit) 가운데 가장 가까운 것으로 낸다(sfx.js 의 sirenOf). 이 호출은 아무것도 하지 않는다.
 export function siren() {}

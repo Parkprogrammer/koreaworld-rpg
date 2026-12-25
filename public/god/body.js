@@ -6,11 +6,12 @@
 //     'koop:body-save' : 몸이 바뀌기 직전. 메모리 상태를 즉시 저장하고, 실패하면 preventDefault()로 전환을 멈춘다.
 //     'koop:body' {id, prev, n, fresh, away, at} : 저장소를 새 몸 것으로 바꾼 뒤. 몸 상태를 localStorage 에서 다시 읽는다.
 //   설계와 불변식: docs/GOD-BODY.md
-import { PAY, PAY_SX, payBand, occPayK, ownWage, WAGE_SD } from '../lib/kr-wage.js';
+import { PAY, PAY_SX, payBand, occPayK, ownWage, legalWage, WAGE_SD } from '../lib/kr-wage.js';
 import { earns, UNEMPLOYED, STUDENT, SENIOR_JOB, SENIOR_JOB_PAY } from '../lib/kr-occupation.js';
 import { PAY_DOM, isPayDay, daysSincePay, isBenefitDay, daysSinceBenefit } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
 import { tenureOf, publicRent } from '../lib/tenure.js';
+import { carTax } from '../lib/car-tax.js';
 import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, EITC, npOn, NP_AVG_MAN, workPension, oldPension, OLD_PEN_IDLE, OLD_PEN_NONE, propTax, resTax, childAllow, wageK, oldIncK, dispK } from '../lib/kr-paycheck.js';
 export const STORE = 'seoulworld-rpg.body.v1';
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
@@ -206,11 +207,11 @@ export const STUDENT_ALLOW = 51;
 const withParents = n => /부모|어머니|아버지/.test(n?.family_type || '');
 export function payOf(n, t = Date.now()) {
   const age = +n.age || 35;
-  if (n.sim?.wageMan) return n.sim.wageMan;
+  if (n.sim?.wageMan) return SELF.test(n.occupation || '') ? n.sim.wageMan : legalWage(n.sim.wageMan, t); /* 지난해에 만난 직장인도 새해 최저임금은 받는다 */
   if (n.occupation === SENIOR_JOB) return oldIncome(n) + SENIOR_JOB_PAY; /* 어르신 일자리: 노후 소득에 공익활동 수당을 더함 (추정) */
   if (earns(n)) {
     const m = payBand(age, femOf(n)) * wageK(detectRegion(placeOf(n)).id) * indPayK(n) * jobPayK(n);
-    return Math.round(n.uuid && !SELF.test(n.occupation || '') ? ownWage(m, normal(n.uuid + '|p9')) : m); /* 같은 일을 해도 회사와 경력에 따라 다르다. 'p9' 는 예순 사람만 뽑아도 통계의 구간에 가까운 자리 (추정) */
+    return Math.round(n.uuid && !SELF.test(n.occupation || '') ? ownWage(m, normal(n.uuid + '|p9'), undefined, t) : m); /* 같은 일을 해도 회사와 경력에 따라 다르다. 'p9' 는 예순 사람만 뽑아도 통계의 구간에 가까운 자리 (추정) */
   }
   const fam = () => dispK(detectRegion(placeOf(n)).id); /* 가족이 주는 돈은 시도 가계소득 비(kr-paycheck dispK) */
   if (age < 19) return Math.round(KID_ALLOW.find(k => age < k[0])[1] * fam() * 10) / 10;
@@ -273,7 +274,7 @@ export function spouseOf(n, fam = familyOf(n), t = Date.now()) {
   if (!work) return { work, net: 0 };
   const m = (femOf(n) == null ? PAY.find(q => age < q[0])[1] * (me ? 0.8 : 1) : payBand(age, !femOf(n))) * wageK(detectRegion(placeOf(n)).id); /* 같은 시도 임금 비 */
   /* 직업을 모르는 배우자도 사람마다 월급이 다르다. 폭은 직업까지 퍼진 거리 직장인의 것(WAGE_SD) */
-  return { work, net: netPay((n.uuid ? ownWage(m, normal('sp:' + n.uuid), WAGE_SD) : m) * 1e4, t, age) };
+  return { work, net: netPay((n.uuid ? ownWage(m, normal('sp:' + n.uuid), WAGE_SD, t) : m) * 1e4, t, age) };
 }
 /** 이 몸이 생활비를 대는 몫 (추정): 혼자면 다, 부모와 사는 젊은 사람은 조금,
  *  배우자가 있으면 두 사람 벌이의 비율로 (외벌이면 버는 사람이 거의 다, 벌지 않는 쪽은 용돈만큼) */
@@ -343,7 +344,7 @@ export function monthOf(n, now = null) {
   const ei = eitcOf(gross, sp, job, month);
   // 설날, 추석 앞 월급날이면 회사에 따라 명절 상여(kr-paycheck holBonus, 추정)
   const hb = wj && month ? holBonus(gross, n.uuid || n.name || '', kd(now).y, month, CIVIL.test(n.occupation || '')) : { won: 0, kind: '' }; /* 공무원은 명절휴가비 */
-  return { net, pen, C, save: net + pen - C, stock: kept ? 0 : stockOf(n, inc + (sp?.net || 0)), sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye, hi, hb: hb.won, hbKind: hb.kind, ei, np: !job && npOn(n.age, t), pt: month && share >= .5 ? propTax(tn, reg.rentIdx, n.uuid || n.name || '', month) : 0, rt: month ? resTax(reg.id, month, share >= .5) : 0, rentIdx: reg.rentIdx, regId: reg.id, head: share >= .5, ca: now != null ? caOf(n, fam, reg.id, now) : 0, tenure: tn, pub: publicRent(n, reg.id, tn) }; /* 재산세는 가구 살림을 맡은 사람(head)만 */
+  return { net, pen, C, save: net + pen - C, stock: kept ? 0 : stockOf(n, inc + (sp?.net || 0)), sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye, hi, hb: hb.won, hbKind: hb.kind, ei, np: !job && npOn(n.age, t), pt: month && share >= .5 ? propTax(tn, reg.rentIdx, n.uuid || n.name || '', month) : 0, rt: month ? resTax(reg.id, month, share >= .5) : 0, ct: month && share >= .5 && !kept ? carTax(reg.id, n.uuid || n.name || '', kd(now).y, month) : 0 /* 자동차세: 부모와 살거나 용돈, 생계급여로 지내는 몸은 차가 없다고 봄 */, rentIdx: reg.rentIdx, regId: reg.id, head: share >= .5, ca: now != null ? caOf(n, fam, reg.id, now) : 0, tenure: tn, pub: publicRent(n, reg.id, tn) }; /* 재산세는 가구 살림을 맡은 사람(head)만 */
 }
 /** 가구의 한 달 소득(만원, 세전 어림): 마음 모형(npc/psyche.js)이 지갑과 같은 소득을 보게 한다. 부모와 살거나 용돈으로 지내면 부모 소득을 모르므로 0.
  *  마음의 바탕값은 날마다 바뀌지 않고 시작 화면 카드(public/who)에도 구워 두므로, 요율은 정해 둔 날(MIND_T)의 것을 쓴다. 161회차 */
@@ -400,7 +401,7 @@ export function settleWallet(n, won, h, now = Date.now(), adv = 0) {
     }
     const { net, save, C, housingShare } = mo;
     if (early ? isBenefitDay(t) : isPayDay(t)) {
-      const extra = mo.ye + mo.hi + mo.hb + mo.ei + mo.pt + mo.rt + mo.ca + mo.pen;
+      const extra = mo.ye + mo.hi + mo.hb + mo.ei + mo.pt + mo.rt + mo.ct + mo.ca + mo.pen;
       const advance = Math.min(Math.max(0, adv), net);
       adv -= advance;
       w += net - save + extra - advance;

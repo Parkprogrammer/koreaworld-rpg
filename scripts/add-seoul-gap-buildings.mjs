@@ -46,7 +46,7 @@ import { fitPolygon, mapOvertureKind, resolveHeight, pickRoofAndGlass } from './
 const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'public/chunks'), MAN = path.join(DIR, 'manifest.json');
 const INST = path.join(ROOT, 'public/data/arch-inst'), ARCH = path.join(ROOT, 'public/data/arch-map/index.json');
 const CHECK = process.argv.includes('--check');
-const MIN_A = 300, MAX_COVER = 0.05, MAX_CW = 0.05, SHOP_MIN_A = 30;
+const MIN_A = 300, TOWER_MIN_A = 200, MAX_COVER = 0.05, MAX_CW = 0.05, SHOP_MIN_A = 30;
 const SHOPS = process.argv.find(a => a.startsWith('--shops='))?.slice(8);
 const TOWERS = process.argv.find(a => a.startsWith('--towers='))?.slice(9);
 const LANE_SRC = process.argv.find(a => a.startsWith('--lanes='))?.slice(8);
@@ -184,8 +184,8 @@ const stationHalls = [
 ];
 function accept(b) {
   const P = b.P, A = area(P), bb = bbox(P);
-  if (A < (b.shop ? SHOP_MIN_A : MIN_A)) return false;
-  if (!detectSeoulDistrictStrict(...toLL(bb.cx, bb.cz))) return false;
+  if (A < (b.shop ? SHOP_MIN_A : TOWERS ? TOWER_MIN_A : MIN_A)) return false;
+  if (!b.beyond && !detectSeoulDistrictStrict(...toLL(bb.cx, bb.cz))) return false;
   if (sliverReason(P)) return no('sliver');
   // The empty excavation is deliberate. Its old footprints are archived in
   // station_gbc_survey.json and would otherwise be selected again as gaps.
@@ -367,9 +367,9 @@ if (LANE_SRC) {
   }
 }
 // Towers of estates built after the survey (scripts/clear-old-estates.mjs clears their ground first)
-if (TOWERS) for (const list of Object.values(JSON.parse(fs.readFileSync(TOWERS, 'utf8')).add)) for (const [h, k, , P] of list) {
+if (TOWERS) for (const list of Object.values(JSON.parse(fs.readFileSync(TOWERS, 'utf8')).add)) for (const [h, k, , P, beyond] of list) {
   const bb = bbox(P), { roofIdx, glass } = pickRoofAndGlass(k, h, bb.cx, bb.cz);
-  accept({ h, k, flags: (glass ? 2 : 0) | (roofIdx << 2), P });
+  accept({ h, k, flags: (glass ? 2 : 0) | (roofIdx << 2), P, beyond });
 }
 picked.sort((a, b) => b.A - a.A);
 console.log(`[gap-buildings] picked ${picked.length} (>= ${MIN_A} m2), total ${Math.round(picked.reduce((a, b) => a + b.A, 0))} m2; rejected`, why);

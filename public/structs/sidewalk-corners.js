@@ -12,7 +12,7 @@
 // Fillet radius by the wider road: 12 m (25 m and wider), 10 m, 8 m, 6 m, and smaller for sharp corners so the curve
 // starts the same distance back. Typical urban design values, not surveyed per corner (estimate).
 import {sejongKerb} from './road-paint.js';
-const { min, max, hypot, ceil, abs, atan2, cos, sin, tan, acos, sign, round, PI } = Math;
+const { min, max, hypot, ceil, floor, abs, atan2, cos, sin, tan, acos, sign, round, PI } = Math;
 const MAX_REACH = 24, STEP = 1.2;
 const rOf = W => W >= 25 ? 12 : W >= 15 ? 10 : W >= 9 ? 8 : 6;
 // sidewalk width where two halves meet, from the road width only so both sides agree (the worker's class widths 4, 3, 1.8)
@@ -182,7 +182,11 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     const c = corner(E, local ? (near.length ? local.concat(near) : local) : near);
     // Whether and where to cut the strip uses the radius without surveyed paint (R0, Lt0), so the strips (and the props
     // placed along them) are the same whether or not the chunk's HD tile has arrived; the paint only tightens the arc.
-    if (!c || c.R0 < max(w, c.wm) + .3) continue;
+    // Two roads that part at a sharp angle leave a tight curve. A pavement wider than its radius still turns there if it has room to
+    // narrow on the way: without the corner bare ground ran out to a point between the roads.
+    if (!c || c.R0 < c.wm + .3) continue;
+    const tight = c.R0 < w + .3;
+    if (tight && w - c.wm > c.t - c.Lt0) continue;
     const check = reach > 250;
     if (check && (!c.neighbour || !nbHit.outside)) continue;
     const cut = c.Lt0 - c.t;
@@ -198,7 +202,7 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     if (!g0) continue;
     let g = g0;
     if (c.Lt < c.Lt0) {
-      const R = max(c.R, max(w, c.wm) + .3);
+      const R = max(c.R, (tight ? c.wm : max(w, c.wm)) + .3);
       g = fit(half(E, { ...c, R, Lt: R / c.tn }), street, hitsBldg, nbHit) || g0;
     }
     if (check && (nbHit.outside(c.K,g) || g.some(([x,z,u,v,w]) =>
@@ -465,7 +469,7 @@ function half(E, { t, K, d2, m2, R, Lt, wm, entrance }) {
     P.push([x, z, (cx - x) / R, (cz - z) / R]);
   }
   let s = 0;
-  const tot = max(0, t - Lt) + abs(da) * R;
+  const tot = max(0, t - Lt) + (R < E.w + .3 ? 0 : abs(da) * R); // a tight curve starts at its final width
   const g = P.map((p, i) => {
     if (i) s += hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]);
     return [...p, E.w + (wm - E.w) * min(1, s / (tot || 1)), s];
@@ -474,6 +478,7 @@ function half(E, { t, K, d2, m2, R, Lt, wm, entrance }) {
   g.c = [cx, cz, R, K, Lt];
   // the kerb line this half starts from, and the other one (none where one half draws the whole curve)
   g.c.own = E.d; g.c.other = entrance ? null : d2;
+  g.c.tight = R < E.w + .3;
   return g;
 }
 
@@ -594,8 +599,7 @@ export function cornerFace(i) {
 
 // A zebra (crossing pad from the worker: start p0, along dx dz, half width hw across, lift dy) whose end lands where a drawn
 // fillet has pulled the kerb back would stop short of the kerb on bare asphalt. Real markings run to the kerb, so the pad gets
-// a piece as deep as the pad on that side reaching under the curved kerb. Its stripe phase matches the pad's (the shader phases stripes
-// from the half width, so the piece's half width grows by whole 0.96 m stripe pairs), and it has no stop bar or arrows.
+// a piece as deep as the pad on that side reaching under the curved kerb. Its bars continue those of the pad, and it has no stop bar or arrows.
 export function zebra(p0x, p0z, dx, dz, hw, dy, dLen, count) {
   // The worker has just finished the centre strip. Register it before
   // testing for optional wings, including corners with no flared kerb.
@@ -611,10 +615,13 @@ export function zebra(p0x, p0z, dx, dz, hw, dy, dLen, count) {
       const px = p0x + dx * al + rx * sd * hw, pz = p0z + dz * al + rz * sd * hw;
       for (const f of F) {
         const [cx, cz, R, K, Lt] = f, { own, other } = f;
-        if (hypot(px - K[0], pz - K[1]) > Lt + 1.5) continue;
+        // At the tip of a tight corner the zebras of both roads meet already, and longer ones would cross.
+        if (f.tight || hypot(px - K[0], pz - K[1]) > Lt + 1.5) continue;
         // Where shops stand right at the street its kerb is missing, and only the half from the other road is drawn.
         // Bars beyond the carriageway would then lie in front of the doors.
-        if (other && abs(own[0] * dx + own[1] * dz) < abs(other[0] * dx + other[1] * dz)) continue;
+        // A third road at the junction has no part in this corner: its bars would run on across the mouth of the others.
+        const along = abs(own[0] * dx + own[1] * dz);
+        if (other && (along < .85 || along < abs(other[0] * dx + other[1] * dz))) continue;
         const ox = px - cx, oz = pz - cz, bq = ox * rx * sd + oz * rz * sd, cq = ox * ox + oz * oz - R * R;
         if (cq <= 0) continue;
         const disc = bq * bq - cq;
@@ -624,14 +631,19 @@ export function zebra(p0x, p0z, dx, dz, hw, dy, dLen, count) {
       }
     }
     if (!ext) continue;
-    const E = ceil((ext + .2) / .96) * .96, H = hw + E, col = [H / 30, 0, 0], u0 = hw - .5;
+    // The road shader stretches the bars of the pad by s. In units of s this piece has the same bars with s = 1:
+    // its number k of half steps grows by whole pairs until it reaches under the kerb.
+    let k = floor((hw + .385) / .48);
+    const S = (hw - .1) / (.48 * k - .24), u0 = hw - .5;
+    while ((.48 * k - .24) * S < hw + ext + .2) k += 2;
+    const w = .48 * k - .14, H = w * S, col = [w / 30, 0, 0];
     // Follow the ground like the main pad and clear the kerb-side asphalt. The first row
     // starts at v 0.001, not 0: hd-paint.js finds worker pads by rows starting at v 0, and this is not one
     const nz = ceil(dLen), nx = ceil(H - u0);
     fitWalk?.(B.p.length / 3, (nz + 1) * (nx + 1), dy + .02);
     for (let iz = 0; iz <= nz; iz++) for (let ix = 0; ix <= nx; ix++) {
       const wv = max(1e-3, dLen * iz / nz), u = sd * (u0 + (H - u0) * ix / nx), x = p0x + dx * wv + rx * u, z = p0z + dz * wv + rz * u;
-      const v = B.v(x, ht(x, z) + dy + .02, z, 0, 1, 0, col, 2, u, wv);
+      const v = B.v(x, ht(x, z) + dy + .02, z, 0, 1, 0, col, 2, u / S, wv);
       if (iz && ix) B.q(v - nx - 2, v - nx - 1, v, v - 1);
     }
   }

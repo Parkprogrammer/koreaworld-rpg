@@ -61,7 +61,7 @@ export function make(L) {
       if (!k) continue;
       let b = B.find(o => pip(px, pz, o.pts));
       if (!b) { let bd = 10; for (const o of B) { const d = segD(px, pz, o.pts); if (d < bd) { bd = d; b = o; } } }
-      if (!b || used.has(b)) continue;
+      if (!b || used.has(b) || globalThis.__koopGates?.on?.(b)) continue; // traffic-ext/base-buildings.js
       const P = b.pts, n = P.length >> 1;
       let g = Infinity, s2 = 0;
       for (let i = 0; i < n; i++) { const j = (i + 1) % n; g = Mmin(g, H(P[i * 2], P[i * 2 + 1])); s2 += P[i * 2] * P[j * 2 + 1] - P[j * 2] * P[i * 2 + 1]; }

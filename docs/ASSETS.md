@@ -271,9 +271,9 @@ The original MP3 files were loudness normalized with FFmpeg in two passes (`loud
 
 ## Sound effects / 효과음
 
-The files directly in `public/sfx/` come from ElevenLabs and have their own terms, described below. The files in `public/sfx/own/` (touchdown, landing gear, train horn, crossing bell, tractor, air brake) are KO-OP's own work: [`scripts/sfx-synth.mjs`](../scripts/sfx-synth.mjs) computes them from formulas without recordings or outside samples. They are CC-BY-SA-4.0. Engine speeds and pitches are estimates for each type of machine. Run `node scripts/sfx-synth.mjs` to rebuild them (needs FFmpeg). `public/sfx/recorded/` and `public/sfx/street/` hold free-licence recordings, see [Recorded sounds](#recorded-sounds--녹음한-소리) and [Street sounds](#street-sounds--거리-소리). **For a new sound, look for a free-licence recording first**; generate or compute one only when no usable recording is found.
+The files directly in `public/sfx/` come from ElevenLabs and have their own terms, described below. The files in `public/sfx/own/` (touchdown, landing gear, train horn, crossing bell, tractor, air brake, stretcher, latch, heart monitor, handcuffs, cell door, stun gun, winch, chain, reversing beeper, garage shutter, escalator, lift, card readers, ticket gate, bus stop bell, train doors, heartbeat) are KO-OP's own work: [`scripts/sfx-synth.mjs`](../scripts/sfx-synth.mjs) computes them from formulas without recordings or outside samples. They are CC-BY-SA-4.0. Engine speeds and pitches are estimates for each type of machine. Run `node scripts/sfx-synth.mjs` to rebuild them (needs FFmpeg). `public/sfx/recorded/` and `public/sfx/street/` hold free-licence recordings, see [Recorded sounds](#recorded-sounds--녹음한-소리) and [Street sounds](#street-sounds--거리-소리). **For a new sound, look for a free-licence recording first**; generate or compute one only when no usable recording is found.
 
-`public/sfx/` 바로 아래 파일은 ElevenLabs로 만든 것이고 아래의 별도 조건을 따릅니다. `public/sfx/own/`의 파일(바퀴 닿는 소리, 착륙 장치, 기적, 건널목 종, 트랙터, 공기 브레이크)은 녹음이나 외부 표본 없이 [`scripts/sfx-synth.mjs`](../scripts/sfx-synth.mjs)가 수식으로 만든 자체 에셋이며 CC-BY-SA-4.0입니다. 회전수와 음높이는 같은 급 기계의 추정값입니다. `node scripts/sfx-synth.mjs`로 다시 만듭니다(FFmpeg 필요). `public/sfx/recorded/`와 `public/sfx/street/`는 공개 라이선스 녹음입니다([녹음한 소리](#recorded-sounds--녹음한-소리), [거리 소리](#street-sounds--거리-소리)). **새 소리는 공개 라이선스 녹음을 먼저 찾고**, 쓸 만한 녹음이 없을 때만 만들거나 계산합니다.
+`public/sfx/` 바로 아래 파일은 ElevenLabs로 만든 것이고 아래의 별도 조건을 따릅니다. `public/sfx/own/`의 파일(바퀴 닿는 소리, 착륙 장치, 기적, 건널목 종, 트랙터, 공기 브레이크, 들것, 걸쇠, 심전도, 수갑, 철창문, 테이저건, 윈치, 쇠사슬, 후진 경고음, 차고 셔터, 에스컬레이터, 승강기, 카드 단말기, 개찰구, 하차벨, 전동차 문, 심장 소리)은 녹음이나 외부 표본 없이 [`scripts/sfx-synth.mjs`](../scripts/sfx-synth.mjs)가 수식으로 만든 자체 에셋이며 CC-BY-SA-4.0입니다. 회전수와 음높이는 같은 급 기계의 추정값입니다. `node scripts/sfx-synth.mjs`로 다시 만듭니다(FFmpeg 필요). `public/sfx/recorded/`와 `public/sfx/street/`는 공개 라이선스 녹음입니다([녹음한 소리](#recorded-sounds--녹음한-소리), [거리 소리](#street-sounds--거리-소리)). **새 소리는 공개 라이선스 녹음을 먼저 찾고**, 쓸 만한 녹음이 없을 때만 만들거나 계산합니다.
 
 The MP3 files directly in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs sound effects model (`eleven_text_to_sound_v2`) on a paid plan, then trimmed, level matched and folded into seamless loops with FFmpeg and NumPy. Indoor footsteps were cut from one take. **These files are not covered by CC-BY-SA-4.0 or any other license in this repository.** The ElevenLabs terms allow their use only as part of a combined work, here the KO-OP game. Do not extract, redistribute or relicense them as standalone audio, samples or a sound library. A fork that wants its own sounds should generate its own or keep the synthesized fallback: when a file listed in `public/sfx/manifest.json` is missing, `public/sfx/sfx.js` synthesizes that sound in the browser.
 
@@ -505,6 +505,19 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Playgrounds, school yards and clock towers, parking, public toilets, sports courts, fountains, gas stations | `public/models/{apt-playground,school-*,parking-lot,public-toilet,gas-canopy-*,pitch-*,plaza-fountain-*}.glb` with `-hi` and `-far` versions | Original, `scripts/gen-facility-props.mjs` | Generic shapes, sizes and colours are estimates |
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the AGPL-3.0-or-later or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
+
+### aT Center in Yangjae and Kyung Hee University Medical Center / 양재 aT센터와 경희의료원
+
+[The hall](../scripts/lib/at-center.mjs) `at-center.glb` and [the hospital](../scripts/lib/kyunghee-hospital.mjs) `kyunghee-hospital.glb`
+replace two blocks that filled their whole lots at the height of the tallest part. Outlines:
+[aT Center](https://www.openstreetmap.org/way/182205720) and [main building](https://www.openstreetmap.org/way/329616540)
+(OpenStreetMap contributors, ODbL 1.0). One photograph each guided the fronts. The shadows on Sentinel-2 pictures of 2025 gave the
+place and height of the office slab and of the ward tower (10 m pixels, so estimates). The other sides, roofs and storey heights are
+estimates. The hospital photograph is an older one. Three neighbours of the hospital that threw no long shadow came down from 56 to 94 m to 12 to 26 m.
+
+터 전체가 가장 높은 부분의 높이로 솟아 있던 두 곳을 실제 형태로 바꿨습니다. 앞면은 사진 한 장씩을 눈으로 대조했고, 업무동과 병동 탑의
+자리와 높이는 2025년 Sentinel-2 위성 사진의 그림자로 잰 추정입니다. 나머지 벽, 옥상, 층 높이도 추정이며 병원 사진은 예전 모습입니다.
+긴 그림자가 없던 병원 옆 터 세 곳은 56~94m에서 12~26m로 낮췄습니다.
 
 ### Gwanak Weverpolis in Bongcheon / 봉천동 관악위버폴리스
 

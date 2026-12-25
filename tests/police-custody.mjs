@@ -3,10 +3,12 @@
 // Arrest, cell and release: the fine is taken once whatever happens, no station means the old behaviour, the cell door is solid until opened.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { RIGHTS } from '../public/life/rights.js';
 import { createService, doorstep, HOLD } from '../public/traffic-ext/custody.js';
 import { custodyRoom, SPOT, W, D } from '../public/life/custody-room.js';
 import { decorMaterial, joinMeshes, turnRange } from '../public/traffic-ext/patrol-cabin.js';
 import { inside, pushOut } from '../public/life/stay-room.js';
+import { doorOf, doorway } from '../public/life/building-door.js';
 import { findPath, clear } from '../public/traffic-ext/emergency-crew.js';
 
 const sample = (e, i, o) => { const s = i[0]; o[0] = e.x0 + e.dx0 * s; o[1] = e.z0 + e.dz0 * s; o[2] = e.dx0; o[3] = e.dz0; };
@@ -17,6 +19,28 @@ const road = { L: 200, w: 8, x0: 0, z0: 0, dx0: 1, dz0: 0 };
   const p = doorstep({ x: 100, z: 30 }, [road], sample);
   assert.ok(p.z > road.w / 2 + 1 && p.z < 10 && Math.abs(p.x - 100) < 3, JSON.stringify(p)); assert.ok(Math.abs(Math.cos(p.yaw) + 1) < .02, '길을 바라본다');
   assert.deepEqual(doorstep({ x: 5, z: 7 }, [], sample), { x: 5, z: 7, yaw: 0 }); assert.equal(doorstep({ x: 100, z: 900 }, [road], sample).z, 900, '길이 너무 멀면 건물 자리');
+}
+
+// ---- 걸어 나와 서는 자리: 길이 멀어도 건물 문 앞, 길을 보는 벽, 막힌 안마당이 아니다 ----
+{
+  const inP = (P, x, z) => { let q = false; for (let i = 0, n = P.length, j = n - 2; i < n; j = i, i += 2) if (P[i + 1] > z !== P[j + 1] > z && x < (P[j] - P[i]) * (z - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) q = !q; return q; };
+  const box = (a, b, c, d) => [a, b, c, b, c, d, a, d], town = (...L) => ({ wall: (x, z) => L.find(P => inP(P, x, z)) || null, hits: (x, z, r) => L.some(P => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => inP(P, x + a, z + b))) });
+  const south = (x, z) => ({ x, z: 150 }), main = box(-20, -10, 20, 10), base = { x: 0, z: 0 };
+  const a = doorOf(base, { ...town(main), road: south }); assert.ok(a && Math.abs(a.z - 13.6) < .01 && Math.abs(a.x) < 15 && Math.cos(a.yaw) > .99, '길을 보는 벽 앞 ' + JSON.stringify(a));
+  for (let d = .6; d < 4; d += .3) assert.ok(!inP(main, a.x + Math.sin(a.cam) * d, a.z + Math.cos(a.cam) * d), '카메라가 건물 안에 들어가지 않는다');
+  assert.deepEqual(doorOf({ x: 0, z: 22 }, { ...town(main), road: south }), a, '점이 건물 밖에 찍혔어도 그 건물');
+  const b = doorOf(base, { ...town(main, box(-22, 14, 22, 16), box(-24, -16, -22, 16), box(22, -16, 24, 16), box(-24, -16, 24, -14)), road: south }); assert.equal(b, null, '사방이 막힌 마당에는 세우지 않는다');
+  const c = doorOf(base, { ...town(main, box(-22, 11, 22, 16)), road: south }); assert.ok(c && c.z < 11 && Math.abs(c.x) > 20 || c?.z < -10, '앞이 막히면 다른 벽 ' + JSON.stringify(c));
+  assert.ok(doorOf({ x: 0, z: 0 }, { ...town(box(-2, -2, 2, 2), box(10, -10, 40, 10)), road: south }).x > 9, '초소가 아니라 본관'); assert.equal(doorOf(base, { ...town(), road: south }), null);
+  assert.ok(Math.abs(doorOf(base, { ...town(main), road: south, lane: (x, z) => z > 12 }).z) < 12, '차도 위에는 세우지 않는다');
+}
+
+// ---- 문을 그려 둔 건물은 그 문 앞이 먼저다 ----
+{
+  const base = { x: 0, z: 0 }; let shut = false, door = { x: 5, z: 11, nx: 0, nz: 1, yaw: 0 };
+  globalThis.__game = { heightAt: () => 0, streamer: { collider: { hits: (p, r) => shut && p.z > 12, push: () => null } }, traffic: { dispatch: { doors: { entrance: b => b === base ? door : null } } } };
+  const a = doorway(base, true); assert.ok(a.x === 5 && a.z > 12 && a.z < 14 && a.yaw === 0 && Number.isFinite(a.cam)); shut = true; assert.equal(doorway(base, true).z, 11, '앞이 막히면 문 바로 밖');
+  shut = false; door = null; assert.equal(doorway({ x: 9, z: 9 }, true), null); delete globalThis.__game;
 }
 
 // ---- 감방: 닫힌 문은 막고 열린 문은 지나간다 ----
@@ -47,19 +71,19 @@ const road = { L: 200, w: 8, x0: 0, z0: 0, dx0: 1, dz0: 0 };
 const tick = () => new Promise(r => setImmediate(r));
 function world({ bases = [{ name: '시험경찰서', x: 900, z: 30 }], mode = 'walk' } = {}) {
   const body = () => ({ size: 1, obj: new THREE.Object3D(), dispose() {}, step() {}, acts: { start: name => ({ g: { name } }) } }), person = new THREE.Object3D();
-  globalThis.__game = { avatar: { makeDouble: async () => body() }, getPerson: () => person, velVec: new THREE.Vector3() };
-  const st = { pos: new THREE.Vector3(10, 0, 9), mode, yaw: 0, walkPhase: 0, metro: null, seat: null, stay: null }, calls = [], toasts = [];
+  globalThis.__game = { traffic: { wanted: { reason: '폭행' } }, avatar: { makeDouble: async () => body() }, getPerson: () => person, velVec: new THREE.Vector3() };
+  const st = { pos: new THREE.Vector3(10, 0, 9), mode, yaw: 0, walkPhase: 0, metro: null, seat: null, stay: null }, calls = [], toasts = [], words = [];
   const dispatch = { nearest: (k, x, z, max) => bases.find(b => k === 'police' && Math.hypot(b.x - x, b.z - z) < max) || null, call: o => { calls.push(o); return null; }, adopt: () => null };
   const S = createService({ THREE, scene: new THREE.Scene(), st, dispatch, toast: t => toasts.push(t), agents: [], coll: { push: () => false }, surf: () => 0, sample, eachNear: (x, z, f) => f(road), veil() {}, spawnAgent: () => false });
-  let paid = 0; const go = async (sec, f) => { for (let i = 0; i < sec * 20 && !f?.(); i++) { S.frame(.05, i * .05, () => {}); if (S.busy) st.seat?.(.05); if (i % 10 === 0) await tick(); } };
-  return { S, st, calls, toasts, go, arrest: (o = {}) => S.arrest(1, { fine: 50000, settle: () => paid++, ...o }), get paid() { return paid; } };
+  let paid = 0; const go = async (sec, f) => { for (let i = 0; i < sec * 20 && !f?.(); i++) { S.frame(.05, i * .05, () => {}); if (S.job?.words && words.at(-1) !== S.job.words) words.push(S.job.words); if (S.busy) st.seat?.(.05); if (i % 10 === 0) await tick(); } };
+  return { S, st, calls, toasts, words, go, arrest: (o = {}) => S.arrest(1, { fine: 50000, settle: () => paid++, ...o }), get paid() { return paid; } };
 }
 assert.ok(HOLD.length >= 6 && HOLD.every((s, i) => s <= 90 && (!i || s >= HOLD[i - 1])), '★마다 길어지되 90초를 넘지 않는다');
 for (const o of [{ bases: [] }, { bases: [{ name: '먼 곳', x: 80000, z: 0 }] }, { mode: 'fly' }]) { const w = world(o); assert.equal(w.arrest(), false, '예전처럼 그 자리에서'); assert.equal(w.S.busy, false); assert.equal(w.paid, 0); }
 { // 순찰차가 끝내 오지 않으면 바로 경찰서로. 방을 열 수 없는 곳이어도 갇히지 않고 벌금은 한 번
   const w = world(); assert.equal(w.arrest(), true); assert.equal(w.arrest(), false, '두 번 잡히지 않는다');
   await w.go(12, () => w.S.job?.cuffed); assert.ok(w.S.job?.cuffed, '수갑'); assert.equal(w.paid, 0, '아직 내지 않는다'); assert.ok(w.st.seat && w.st.stay, '움직일 수 없다');
-  await w.go(5); assert.ok(w.toasts.some(t => t.includes('변호인')), '권리 고지'); assert.ok(w.calls.length && w.calls.every(c => c.kind === 'police'), '순찰차를 부른다');
+  await w.go(5); assert.ok(w.words.length >= 1 && w.words.length < 4, '권리는 한 문장씩, 데려가는 동안 이어서'); await w.go(20); assert.deepEqual(w.words, RIGHTS('폭행')); assert.equal(w.S.job.words, ''); assert.ok(w.calls.length && w.calls.every(c => c.kind === 'police'), '순찰차를 부른다');
   await w.go(150, () => !w.S.busy); assert.equal(w.S.busy, false); assert.equal(w.paid, 1); assert.equal(w.st.seat, null); assert.equal(w.st.stay, null); w.S.dispose(); assert.equal(w.paid, 1);
 }
 for (const [name, act] of Object.entries({ fly: w => { w.st.mode = 'fly'; }, teleport: w => { w.st.pos.x += 500; }, dispose: w => w.S.dispose(), skip: w => { w.S.job.skip = true; } })) {
@@ -73,4 +97,4 @@ for (const main of ['void main() {', 'void main(){']) {
   decorMaterial(THREE, null, { value: new THREE.Vector2() }).onBeforeCompile(shader);
   assert.ok(shader.fragmentShader.indexOf('uniform vec2 uLit;') >= 0 && shader.fragmentShader.indexOf('uniform vec2 uLit;') < shader.fragmentShader.indexOf('void main'), main);
 }
-console.log('police custody ok: doorstep, cell door, the fine once in six endings, no station no custody');
+console.log('police custody ok: doorstep, building door, cell door, the fine once in six endings, no station no custody');
