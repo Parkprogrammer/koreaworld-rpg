@@ -104,6 +104,10 @@ class Judge(unittest.TestCase):
             self.assertNotIn("20260316", ref)
             self.assertNotIn("20260309", ref)
             self.assertTrue(all(judge.weekday(d) == 0 for d in ref))
+            sundays = city.reference_days("20260302")                  # a holiday Monday is compared with Sundays
+            self.assertGreater(len(sundays), 3)
+            self.assertTrue(all(judge.weekday(d) == 6 for d in sundays))
+            self.assertNotIn("20260301", sundays)                      # the evening before that holiday
 
 
 class Forecasters(unittest.TestCase):

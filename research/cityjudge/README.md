@@ -28,7 +28,7 @@ Needs Python 3.11 or newer and NumPy. Downloaded files stay on your machine; not
 | `grid.py` | cell names to metres and degrees (EPSG:5179) |
 | `fetch.py`, `build.py` | download and pack the published files |
 | `judge.py` | the ordinary day, the crowd above it, days when the whole city was odd |
-| `arms.py` | five forecasters that need no training |
+| `arms.py` | six forecasters that need no training |
 | `score.py` | size, hour, field and stay-away scores, oldest event first, so nobody sees the future |
 | `live.py` | writes forecasts with a hash before the day is published, checks them afterwards |
 | `data/events.json` | 76 events with sources, the official and announced head counts |
@@ -38,7 +38,7 @@ Needs Python 3.11 or newer and NumPy. Downloaded files stay on your machine; not
 
 The median of the same weekday within five weeks, without public holidays and without other listed events at the place, times
 how the rest of the city (more than 6 km away) moved in that hour. A rainy Saturday is compared with a rainy Saturday's
-total, not with a dry one.
+total, not with a dry one. A public holiday is compared with Sundays, whatever weekday it falls on.
 
 ## How far to trust it
 
@@ -84,7 +84,8 @@ Python 3.11 이상과 NumPy가 필요합니다. 받은 파일은 내 컴퓨터�
 ### 평소를 정하는 법
 
 앞뒤 5주 안의 같은 요일 가운데 공휴일과 그 장소의 다른 행사일을 뺀 날들의 중앙값에, 그 시각 도시의 나머지 지역(6 km 밖)이
-움직인 비율을 곱합니다. 비 오는 토요일은 비 오는 토요일의 도시 전체 인원에 맞춰 비교합니다.
+움직인 비율을 곱합니다. 비 오는 토요일은 비 오는 토요일의 도시 전체 인원에 맞춰 비교합니다. 공휴일은 무슨 요일이든 일요일과
+비교합니다.
 
 ### 얼마나 믿을 수 있나
 
@@ -93,7 +94,7 @@ Python 3.11 이상과 NumPy가 필요합니다. 받은 파일은 내 컴퓨터�
 - `suspect_days`는 도시 전체가 평소보다 두 배 넘게 달랐던 날(파일 오류, 긴 연휴)을 알려 주고, 그런 날의 점수에는 경고가
   붙습니다.
 - 칸별 점수에는 바닥이 있습니다. 평소 날끼리 비교했을 때의 점수로, 어떤 예측도 그 아래로 내려갈 수 없습니다.
-- `arms.py`에서 계획 기반 모델이 사람을 들이고 내보내는 시간은 경기장 자료를 본 뒤에 정했습니다. 결과가 아니라 가정입니다.
+- `arms.py`의 예측기 여섯 개 가운데 계획 기반 모델이 사람을 들이고 내보내는 시간은 경기장 자료를 본 뒤에 정했습니다. 결과가 아니라 가정입니다.
 
 ### 자료 출처
 

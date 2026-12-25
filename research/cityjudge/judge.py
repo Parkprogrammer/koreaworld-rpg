@@ -1,7 +1,7 @@
 """The judge: how many more (or fewer) people were in each cell, each hour, than on an ordinary day.
 
-ordinary day = median of the same weekday within five weeks, leaving out public holidays and other listed event days
-at the venue, scaled by how the rest of the city moved that day and hour (cells more than 6 km from the venue).
+ordinary day = median of the same weekday within five weeks (of Sundays, if the day is a public holiday), leaving out public
+holidays and other listed event days at the venue, scaled by how the rest of the city moved that day and hour (cells more than 6 km from the venue).
 Hours run from 06:00 on the event day to 05:00 the next morning, so a night belongs to the day it started on.
 """
 from __future__ import annotations
@@ -65,11 +65,12 @@ class City:
         return a
 
     def reference_days(self, day, skip=(), weeks=5):
-        """Same weekday, no holiday (nor a holiday the next morning), not in ``skip``."""
+        """Same weekday (Sundays for a public holiday), no holiday (nor a holiday the next morning), not in ``skip``."""
+        shift = weekday(day) - 6 if day in HOLIDAYS else 0
         out = []
         for w in range(-weeks, weeks + 1):
-            d = day_add(day, 7 * w)
-            if w and d in self.at and d not in HOLIDAYS and day_add(d, 1) not in HOLIDAYS and d not in skip:
+            d = day_add(day, 7 * w - shift)
+            if d != day and (w or shift) and d in self.at and d not in HOLIDAYS and day_add(d, 1) not in HOLIDAYS and d not in skip:
                 out.append(d)
         return out
 
