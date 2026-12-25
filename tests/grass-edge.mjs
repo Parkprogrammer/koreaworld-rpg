@@ -51,7 +51,7 @@ assert.ok(sum(before) >= 4, 'the old amplitude made islands (the stains): ' + be
 assert.ok(Math.max(...now.map(p => p.reach)) < 6.2 && Math.max(...before.map(p => p.reach)) > 6.4, 'reach onto paving shorter');
 
 // kerb: kD metres from the edge (negative on the paving side), kP metres per pixel
-const ks = T1.slice(T1.indexOf('{float kP='), T1.indexOf(';\\\n// Edging stones'));
+const ks = T1.slice(T1.indexOf('{float kP='), T1.indexOf(';// Edging stones'));
 const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const kerb = (dM, kP, tGs = 1, tU = 1) => new Function('S', 'tGq', 'tGw', 'tGs', 'tU', 'fwidth', 'length', 'vTrL', ks.slice(1).replace(/\bfloat\s+/, 'let ').replace(/(\d)\.(?!\d)/g, '$1.0') + ';return kB;')(
   S, dM, kP, tGs, tU, () => kP, x => x, { xz: 0 }); // tGq/tGw*kP = dM when tGw = kP (1 unit of tGq per metre)
