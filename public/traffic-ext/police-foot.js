@@ -107,7 +107,7 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
   function dismount(ag, px, pz, n = null) {
     const m = ag.motion, fx = m[7], fz = m[8], w = (ag.wid || 1.9) / 2 + 0.55;
     ag.ofc = []; ag.pk = [m[4], m[6]]; m[1] = 0; m[2] = 1e6;
-    const swat = ag.kind === 'swat';
+    const swat = ag.kind === 'swat'; globalThis.__koopSfx?.cue?.('door_open', .45, m[4], m[6]); globalThis.__koopSfx?.cue?.('door_close', .45, m[4], m[6], { delay: 1.1 });
     for (let i = 0; i < (swat && !lowSpec ? 4 : 2); i++) {
       const s = i % 2 ? -1 : 1, back = 0.4 + (i >> 1) * 1.3; // 특공대 뒷사람은 발판을 따라 뒤쪽에 내린다
       const o = !i && n ? { g: n.o, lim: [], n, path: new Float32Array(TRAIL * 2), head: 0, tail: 0, returnMode: '' } : makeOfficer((swat ? 'swat-foot-' : 'police-foot-') + ag.slot + (s > 0 ? 'r' : 'l') + (i > 1 ? '2' : ''), swat);
@@ -284,7 +284,7 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
           globalThis.__koopStreetEvents?.post('shock', px, pz, { y: py });
           if (random() < 0.7) { stunT = 5; W?.pin?.(5); wires(o, px, py, pz, 5); onToast?.(lifeText('tased')); globalThis.__koopSfx?.impact?.('person', 3, px, pz); }
           else wires(o, px + (random() - 0.5) * 3, py - 0.9, pz + (random() - 0.5) * 3, 0.6);
-          o.v = 0;
+          globalThis.__koopSfx?.cue?.('taser', .55, o.x, o.z, { late: true }); o.v = 0;
         }
         if (o.stand > now && o.n.d?.acts) spd = 0; // 쏜 사람은 잠깐 선 채로 겨눈다
       } else if (carOk) {

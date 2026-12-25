@@ -232,7 +232,7 @@ export function createService(c) {
       for (const p of [a, m]) p.act('push_bed', { arg: { p: p.local(mix(from.x, to.x, k), mix(from.y, to.y, k) + up + .12, mix(from.z, to.z, k)), wide: .26 } });
       yield;
     }
-    if (alive(job)) { job.loaded = true; job.lifting = false; }
+    if (alive(job)) { job.loaded = true; job.lifting = false; click(job.b); }
     m.hold = null; m.act(null); a.act(null);
   }
   const onBed = job => { const b = job.b; return { x: b.x, y: b.y + b.h + .035, z: b.z, yaw: b.yaw + PI }; };
@@ -376,7 +376,9 @@ export function createService(c) {
     if (job.far || job.kit?.foot) toast?.(dispatch.island?.(run.ag.motion[4], run.ag.motion[6]) ? `🚢 섬에서 길로 갈 수 있는 응급실이 없어 해양경찰 배로 ${base.name}까지 옮겼습니다` : `🚑 119 구조대가 ${base.name}까지 옮겼습니다`);
     er().then(q => q ? q.arrive({ base, at, by: job.kit?.by || 'ambulance' }) : st.mode === 'walk' && list()?.setHp('player', 80));
   }
-  function* doors(job, to) { const from = job.van.open; for (let t = 0; t < 1.1; t += job.dt) { job.van.swing(mix(from, to, t / 1.1)); yield; } job.van.swing(to); }
+  // 들것 바퀴가 구르는 소리와 걸쇠 소리
+  const rolling = (b, v) => { if (v > .15) globalThis.__koopSfx?.hold?.('bed_roll', .34 * min(1, v / 1.6), b.x, b.z, { rate: .8 + .25 * min(1, v / 2), far: 45 }); }, click = (b, g = .4) => globalThis.__koopSfx?.cue?.('latch', g, b.x, b.z, { late: true });
+  function* doors(job, to) { const from = job.van.open, m = job.run.ag.motion; if (!job.kit) globalThis.__koopSfx?.cue?.(to ? 'door_open' : 'door_close', .5, m[4], m[6], { rate: .85, delay: to ? 0 : .7 }); for (let t = 0; t < 1.1; t += job.dt) { job.van.swing(mix(from, to, t / 1.1)); yield; } job.van.swing(to); }
   // 들것을 밀고 당기는 손: 발 쪽 손잡이
   const foot = b => [b.x - sin(b.yaw) * (BED / 2 + .17 + .50), b.z - cos(b.yaw) * (BED / 2 + .17 + .50)];
   function push(job, back = 1) {
@@ -394,7 +396,7 @@ export function createService(c) {
     aboard(job, from); { const [x, z] = foot(b), [sx, sz] = from < to ? [x, z] : job.run.place(...(job.kit?.pull || [0, -3.5])); yield* walk(job, a, sx, sz, { speed: WALK, near: .25, face: facing(job) }, 8); }
     const x0 = a.x, z0 = a.z;
     for (let t = 0; t < sec; t += job.dt) {
-      const k = ease(t / sec), was = b.ahead; aboard(job, mix(from, to, k)); b.v = 0; const sp = (b.ahead - was) / max(1e-3, job.dt); b.v = Math.abs(sp); if (b.turned) { if (a.hold) a.hold.v = 0; } else push(job, 1); // 안에서 돌아가는 들것은 받침이 돌린다
+      const k = ease(t / sec), was = b.ahead; aboard(job, mix(from, to, k)); b.v = 0; const sp = (b.ahead - was) / max(1e-3, job.dt); b.v = Math.abs(sp); rolling(b, Math.abs(sp)); if (b.turned) { if (a.hold) a.hold.v = 0; } else push(job, 1); // 안에서 돌아가는 들것은 받침이 돌린다
       if (a.hold && !b.turned) { // 안쪽 깊이 있을 때는 문턱 밖에 서서 팔만 뻗는다
         const m = job.run.ag.motion, d = (a.hold.x - m[4]) * m[7] + (a.hold.z - m[6]) * m[8], over = d + 3.05;
         if (over > 0) { a.hold.x -= m[7] * over; a.hold.z -= m[8] * over; a.hold.v = 0; }
@@ -409,7 +411,7 @@ export function createService(c) {
     const { b } = job; b.inside = false; b.h = HIGH; b.tuck = 0;
     for (let t = 0; t < 60 && on(); t += job.dt) {
       if (job.a.down) { b.v = 0; yield; continue; }
-      b.go(x, z, { speed: ROLL, near: .22, face: yaw }); b.step(job.dt); push(job);
+      b.go(x, z, { speed: ROLL, near: .22, face: yaw }); b.step(job.dt); push(job); rolling(b, b.v);
       if (b.at && Math.abs(atan2(sin(yaw - b.yaw), cos(yaw - b.yaw))) < .06) break;
       yield;
     }
