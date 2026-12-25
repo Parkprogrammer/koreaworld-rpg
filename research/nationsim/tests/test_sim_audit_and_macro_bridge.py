@@ -3482,6 +3482,152 @@ class TestTwinDistortionAuditAndPaperProtocol(unittest.TestCase):
         st_ov, _, _ = mc.get_twin_audit_detailed(timeout=10**5000)
         self.assertEqual(st_ov, 503)
 
+    def test_wave3_iteration3_timeout_and_negative_zero_formatting(self):
+        import re
+        from unittest import mock
+        import nationsim.macro_bridge as mb
+
+        hostile_cases = (
+            ("huge_int", 10**5000),
+            ("bad_str", "bad"),
+            ("bool_true", True),
+            ("bool_false", False),
+            ("nan", float("nan")),
+            ("pos_inf", float("inf")),
+            ("neg_inf", float("-inf")),
+            ("none", None),
+        )
+
+        # 1. _BaseJsonClient.__init__ normalizes hostile constructor timeouts cleanly
+        for label, bad_t in hostile_cases:
+            c_mind = MindSocialClient("http://127.0.0.1:9", timeout=bad_t)
+            self.assertEqual(c_mind.timeout, 2.0, f"init {label} should fall back to 2.0")
+        self.assertEqual(MindSocialClient("http://127.0.0.1:9", timeout=-1).timeout, 0.1)
+        self.assertEqual(MindSocialClient("http://127.0.0.1:9", timeout=120.0).timeout, 90.0)
+        self.assertEqual(MindSocialClient("http://127.0.0.1:9", timeout=4.2).timeout, 4.2)
+
+        # 2. _BaseJsonClient._call_detailed, get_behavioral_history_detailed, post_experiment,
+        #    and post_policy_advise normalize all hostile timeouts without raising or bool coercion
+        seen_timeouts: list[float] = []
+
+        def _fake_json_request(url, method, *, payload=None, token="", timeout=3.0):
+            seen_timeouts.append(timeout)
+            return True, 200, {"ok": True, "estimated": True}, ""
+
+        mc = MindSocialClient("http://127.0.0.1:9", timeout=4.2)
+        mac = MacroHttpClient("http://127.0.0.1:9", timeout=4.2)
+
+        with mock.patch.object(mb, "_json_request_detailed", side_effect=_fake_json_request):
+            for label, bad_t in hostile_cases:
+                seen_timeouts.clear()
+                st_call, _, _ = mc._call_detailed("GET", "/sentiment", timeout=bad_t)
+                self.assertEqual(st_call, 200, f"_call_detailed {label}")
+                self.assertEqual(seen_timeouts[-1], 4.2, f"_call_detailed {label} timeout")
+
+                seen_timeouts.clear()
+                st_bh, _, _ = mc.get_behavioral_history_detailed(timeout=bad_t)
+                self.assertEqual(st_bh, 200, f"get_behavioral_history_detailed {label}")
+                self.assertEqual(seen_timeouts[-1], 4.2, f"get_behavioral_history_detailed {label} timeout")
+
+                seen_timeouts.clear()
+                st_exp, _, _ = mac.post_experiment({"weeks": 4}, timeout=bad_t)
+                self.assertEqual(st_exp, 200, f"post_experiment {label}")
+                self.assertEqual(seen_timeouts[-1], 15.0, f"post_experiment {label} timeout")
+
+                seen_timeouts.clear()
+                st_pa, _, _ = mac.post_policy_advise({"weeks": 4}, timeout=bad_t)
+                self.assertEqual(st_pa, 200, f"post_policy_advise {label}")
+                self.assertEqual(seen_timeouts[-1], 25.0, f"post_policy_advise {label} timeout")
+
+            # Lower and upper bounds clamping
+            seen_timeouts.clear()
+            mc._call_detailed("GET", "/sentiment", timeout=-1)
+            self.assertEqual(seen_timeouts[-1], 0.1)
+            mc._call_detailed("GET", "/sentiment", timeout=120.0)
+            self.assertEqual(seen_timeouts[-1], 90.0)
+
+            mc.get_behavioral_history_detailed(timeout=-1)
+            self.assertEqual(seen_timeouts[-1], 0.1)
+            mc.get_behavioral_history_detailed(timeout=120.0)
+            self.assertEqual(seen_timeouts[-1], 60.0)
+
+            mac.post_experiment({"weeks": 4}, timeout=-1)
+            self.assertEqual(seen_timeouts[-1], 0.1)
+            mac.post_experiment({"weeks": 4}, timeout=120.0)
+            self.assertEqual(seen_timeouts[-1], 90.0)
+
+            mac.post_policy_advise({"weeks": 4}, timeout=-1)
+            self.assertEqual(seen_timeouts[-1], 0.1)
+            mac.post_policy_advise({"weeks": 4}, timeout=120.0)
+            self.assertEqual(seen_timeouts[-1], 90.0)
+
+            # Mutated self.timeout after __init__ still never leaks non-finite timeout
+            mc_mut = MindSocialClient("http://127.0.0.1:9", timeout=4.2)
+            mc_mut.timeout = float("nan")
+            mc_mut._call_detailed("GET", "/sentiment", timeout=None)
+            self.assertEqual(seen_timeouts[-1], 2.0)
+
+        # Direct _json_request_detailed also normalizes hostile timeouts before urlopen
+        urlopen_timeouts: list[float] = []
+
+        class _FakeResp:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, _n=-1):
+                return b'{"ok":true}'
+
+        def _fake_urlopen(req, timeout=None):
+            urlopen_timeouts.append(timeout)
+            return _FakeResp()
+
+        with mock.patch.object(mb.urllib.request, "urlopen", side_effect=_fake_urlopen):
+            for label, bad_t in hostile_cases:
+                ok, st, _, _ = mb._json_request_detailed("http://127.0.0.1:9/healthz", "GET", timeout=bad_t)
+                self.assertTrue(ok, f"_json_request_detailed {label}")
+                self.assertEqual(st, 200)
+                self.assertEqual(urlopen_timeouts[-1], 3.0, f"urlopen {label} timeout")
+            mb._json_request_detailed("http://127.0.0.1:9/healthz", "GET", timeout=-1)
+            self.assertEqual(urlopen_timeouts[-1], 0.1)
+            mb._json_request_detailed("http://127.0.0.1:9/healthz", "GET", timeout=120.0)
+            self.assertEqual(urlopen_timeouts[-1], 90.0)
+
+        # 3. _eval_twin_distortion never emits '-0.000', '-0.00', or '-0.0' for tiny negative floats
+        auditor = RealityAuditor()
+        snap = self._base_snapshot()
+        neg_zero_re = re.compile(r"(?<![0-9])-0\.0+(?![0-9])")
+
+        for tiny_alpha in (-0.0001, -0.00049, -0.00001, -0.0):
+            ta = self._valid_twin_audit()
+            ta["psychometric"] = {
+                "meanCronbachAlpha": tiny_alpha,
+                "cronbachAlpha": tiny_alpha,
+                "constructStructureMatchRate": 0.92,
+            }
+            ta["socialDesirabilitySkew"] = {
+                "desirabilityGap": -0.00001,
+                "absDesirabilityGap": 0.00001,
+            }
+            ta["boundedRationality"]["meanLambda"] = -0.00001
+            rep = auditor.evaluate(snap, twin_audit=ta)
+            raw = json.dumps(rep, allow_nan=False)
+            self.assertIsNone(
+                neg_zero_re.search(raw),
+                f"Found negative-zero string in serialized report for alpha={tiny_alpha}: {raw}",
+            )
+            by_id = {c["id"]: c for c in rep["checks"] if c["domain"] == "twin_distortion"}
+            self.assertEqual(by_id["twin_psychometric_reliability"]["status"], "alert")
+            self.assertIn("alpha=0.000", by_id["twin_psychometric_reliability"]["note"])
+            self.assertNotIn("-0.000", by_id["twin_psychometric_reliability"]["note"])
+            self.assertEqual(by_id["twin_bounded_rationality_fidelity"]["status"], "alert")
+            self.assertIn("meanLambda=0.0", by_id["twin_bounded_rationality_fidelity"]["note"])
+
+
 
 class TestPunctuationHygiene(unittest.TestCase):
     def test_no_forbidden_unicode_punctuation(self):

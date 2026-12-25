@@ -28,6 +28,22 @@ def _reject_json_constant(token: str) -> Any:
     raise ValueError(f"Non-standard JSON constant rejected: {token}")
 
 
+def _normalize_timeout_value(
+    timeout: Any,
+    default_timeout: float | None,
+    max_s: float = 60.0,
+) -> float | None:
+    if timeout is None or isinstance(timeout, bool):
+        return default_timeout
+    try:
+        t_val = float(timeout)
+    except (TypeError, ValueError, OverflowError):
+        return default_timeout
+    if not math.isfinite(t_val):
+        return default_timeout
+    return max(0.1, min(max_s, t_val))
+
+
 def _json_request_detailed(
     url: str,
     method: str,
@@ -50,8 +66,9 @@ def _json_request_detailed(
         headers["Authorization"] = f"Bearer {token}"
 
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    req_timeout = _normalize_timeout_value(timeout, 3.0, 90.0)
     try:
-        with urllib.request.urlopen(req, timeout=float(timeout)) as resp:
+        with urllib.request.urlopen(req, timeout=req_timeout) as resp:
             status = int(getattr(resp, "status", 200) or 200)
             raw_bytes = resp.read(_MAX_HTTP_JSON_BYTES + 1)
             if len(raw_bytes) > _MAX_HTTP_JSON_BYTES:
@@ -106,7 +123,7 @@ class _BaseJsonClient:
     def __init__(self, url: str = "", *, token: str = "", timeout: float = 3.0):
         self.url = str(url or "").strip().rstrip("/")
         self.token = str(token or "")
-        self.timeout = max(0.1, float(timeout))
+        self.timeout = self._normalize_timeout(timeout, 2.0, 90.0)
         self.connected = False
         self.errors = 0
         self.last_ok_mono = 0.0
@@ -130,7 +147,8 @@ class _BaseJsonClient:
                 self.last_error = "client url not configured"
             return None, None, "client url not configured"
         target = self.url + (path if path.startswith("/") else "/" + path)
-        req_timeout = self.timeout if timeout is None else max(0.1, float(timeout))
+        base_timeout = self._normalize_timeout(self.timeout, 2.0, 90.0)
+        req_timeout = self._normalize_timeout(timeout, base_timeout, 90.0)
         ok, status, data, err = _json_request_detailed(
             target,
             method,
@@ -224,15 +242,7 @@ class _BaseJsonClient:
 
     @staticmethod
     def _normalize_timeout(timeout: Any, default_timeout: float | None, max_s: float = 60.0) -> float | None:
-        if timeout is None or isinstance(timeout, bool):
-            return default_timeout
-        try:
-            t_val = float(timeout)
-        except (TypeError, ValueError, OverflowError):
-            return default_timeout
-        if not math.isfinite(t_val):
-            return default_timeout
-        return max(0.1, min(max_s, t_val))
+        return _normalize_timeout_value(timeout, default_timeout, max_s)
 
     def status(self) -> dict:
         with self._lock:
@@ -321,13 +331,14 @@ class MacroHttpClient(_BaseJsonClient):
 
     def post_experiment(self, payload: dict, *, timeout: float = 15.0) -> tuple[int, dict | None, str]:
         body = dict(payload) if isinstance(payload, dict) else {}
+        req_timeout = self._normalize_timeout(timeout, 15.0, 90.0)
         status, data, err = self._call_detailed(
             "POST",
             "/experiment",
             payload=body,
             optional_404=False,
             preserve_conn_on_400=True,
-            timeout=timeout,
+            timeout=req_timeout,
         )
         if status == 200 and isinstance(data, dict):
             return 200, data, ""
@@ -353,13 +364,14 @@ class MacroHttpClient(_BaseJsonClient):
 
     def post_policy_advise(self, payload: dict, *, timeout: float = 25.0) -> tuple[int, dict | None, str]:
         body = dict(payload) if isinstance(payload, dict) else {}
+        req_timeout = self._normalize_timeout(timeout, 25.0, 90.0)
         status, data, err = self._call_detailed(
             "POST",
             "/policy-advise",
             payload=body,
             optional_404=False,
             preserve_conn_on_400=True,
-            timeout=timeout,
+            timeout=req_timeout,
         )
         if status == 200 and isinstance(data, dict):
             return 200, data, ""
@@ -506,13 +518,15 @@ class MindSocialClient(_BaseJsonClient):
             path = f"/behavioral-history?{q}"
         else:
             path = "/behavioral-history"
+        default_t = self._normalize_timeout(self.timeout, 2.0, 60.0)
+        req_timeout = self._normalize_timeout(timeout, default_t, 60.0)
         status, data, err = self._call_detailed(
             "GET",
             path,
             optional_404=True,
             preserve_conn_on_400=True,
             return_error_on_404=True,
-            timeout=timeout,
+            timeout=req_timeout,
         )
         return self._finalize_strict_json_response("behavioral-history", status, data, err, allow_404=True)
 

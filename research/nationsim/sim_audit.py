@@ -3766,13 +3766,13 @@ class RealityAuditor:
                     note = "individuation.sdRatio or individuationRatio is missing or invalid."
                 elif 0.75 <= sd_ratio <= 1.20 and (ind_ratio is None or ind_ratio >= 1.0):
                     st = "ok"
-                    note = f"Twin individuation SD ratio {sd_ratio:.3f} is within [0.75, 1.20] target band."
+                    note = f"Twin individuation SD ratio {_nz(sd_ratio, 3):.3f} is within [0.75, 1.20] target band."
                 elif 0.55 <= sd_ratio <= 1.35 and (ind_ratio is None or ind_ratio >= 0.5):
                     st = "drift"
-                    note = f"Twin individuation SD ratio {sd_ratio:.3f} (ratio={ind_ratio}) shows moderate variance drift."
+                    note = f"Twin individuation SD ratio {_nz(sd_ratio, 3):.3f} (ratio={_nz(ind_ratio, 4)}) shows moderate variance drift."
                 else:
                     st = "alert"
-                    note = f"Twin individuation SD ratio {sd_ratio:.3f} (ratio={ind_ratio}) indicates variance collapse or severe over-dispersion."
+                    note = f"Twin individuation SD ratio {_nz(sd_ratio, 3):.3f} (ratio={_nz(ind_ratio, 4)}) indicates variance collapse or severe over-dispersion."
                 self._add_check(
                     checks,
                     gaps,
@@ -3814,13 +3814,13 @@ class RealityAuditor:
                     note = "antiStereotyping fields are missing or invalid."
                 elif beats_ok and w_ratio >= 0.65:
                     st = "ok"
-                    note = f"Twins beat demographic-only baseline with within-cell SD ratio {w_ratio:.3f}."
+                    note = f"Twins beat demographic-only baseline with within-cell SD ratio {_nz(w_ratio, 3):.3f}."
                 elif w_ratio >= 0.45:
                     st = "drift"
-                    note = f"Within-cell SD ratio {w_ratio:.3f} or demographic comparison shows mild stereotyping drift."
+                    note = f"Within-cell SD ratio {_nz(w_ratio, 3):.3f} or demographic comparison shows mild stereotyping drift."
                 else:
                     st = "alert"
-                    note = f"Within-cell SD ratio {w_ratio:.3f} (beats_demo={beats_ok}) indicates demographic stereotyping."
+                    note = f"Within-cell SD ratio {_nz(w_ratio, 3):.3f} (beats_demo={beats_ok}) indicates demographic stereotyping."
                 self._add_check(
                     checks,
                     gaps,
@@ -3863,13 +3863,13 @@ class RealityAuditor:
                     note = "representationEquity pdpFlatnessScore or maxSubgroupMaeSpread is missing or invalid."
                 elif pdp <= 0.35 and (spread is None or spread <= 0.35):
                     st = "ok"
-                    note = f"Representation equity verified (PDP flatness={pdp:.3f}, subgroup MAE spread={spread})."
+                    note = f"Representation equity verified (PDP flatness={_nz(pdp, 3):.3f}, subgroup MAE spread={_nz(spread, 4)})."
                 elif pdp <= 0.55 and (spread is None or spread <= 0.60):
                     st = "drift"
-                    note = f"Representation equity shows moderate subgroup drift (PDP flatness={pdp:.3f}, MAE spread={spread})."
+                    note = f"Representation equity shows moderate subgroup drift (PDP flatness={_nz(pdp, 3):.3f}, MAE spread={_nz(spread, 4)})."
                 else:
                     st = "alert"
-                    note = f"Representation equity degraded (PDP flatness={pdp:.3f}, MAE spread={spread})."
+                    note = f"Representation equity degraded (PDP flatness={_nz(pdp, 3):.3f}, MAE spread={_nz(spread, 4)})."
                 self._add_check(
                     checks,
                     gaps,
@@ -3920,13 +3920,13 @@ class RealityAuditor:
                         note = "socialDesirabilitySkew gap is missing or invalid."
                     elif abs_gap <= 0.25:
                         st = "ok"
-                        note = f"Social-desirability gap {abs_gap:.3f} is within <= 0.25 Likert point tolerance."
+                        note = f"Social-desirability gap {_nz(abs_gap, 3):.3f} is within <= 0.25 Likert point tolerance."
                     elif abs_gap <= 0.45:
                         st = "drift"
-                        note = f"Social-desirability gap {abs_gap:.3f} shows moderate directional skew."
+                        note = f"Social-desirability gap {_nz(abs_gap, 3):.3f} shows moderate directional skew."
                     else:
                         st = "alert"
-                        note = f"Social-desirability gap {abs_gap:.3f} exceeds 0.45 Likert points."
+                        note = f"Social-desirability gap {_nz(abs_gap, 3):.3f} exceeds 0.45 Likert points."
                 self._add_check(
                     checks,
                     gaps,
@@ -3984,7 +3984,7 @@ class RealityAuditor:
                         note = "Only 2 of 3 bounded-rationality phenomena verified."
                     else:
                         st = "alert"
-                        note = f"Bounded-rationality fidelity degraded (verified={verified_n}/3, meanLambda={mean_lam})."
+                        note = f"Bounded-rationality fidelity degraded (verified={verified_n}/3, meanLambda={_nz(mean_lam, 4)})."
                 self._add_check(
                     checks,
                     gaps,
@@ -4038,13 +4038,13 @@ class RealityAuditor:
                     note = "psychometric.constructStructureMatchRate is invalid or outside [0, 1]."
                 elif alpha_val >= 0.70 and (match_rate is None or match_rate >= 0.75):
                     st = "ok"
-                    note = f"Psychometric reliability verified (mean Cronbach alpha={alpha_val:.3f}, construct match={match_rate})."
+                    note = f"Psychometric reliability verified (mean Cronbach alpha={_nz(alpha_val, 3):.3f}, construct match={_nz(match_rate, 4)})."
                 elif alpha_val >= 0.55 and (match_rate is None or match_rate >= 0.50):
                     st = "drift"
-                    note = f"Psychometric reliability shows moderate drift (alpha={alpha_val:.3f}, construct match={match_rate})."
+                    note = f"Psychometric reliability shows moderate drift (alpha={_nz(alpha_val, 3):.3f}, construct match={_nz(match_rate, 4)})."
                 else:
                     st = "alert"
-                    note = f"Psychometric reliability failed threshold (alpha={alpha_val:.3f}, construct match={match_rate})."
+                    note = f"Psychometric reliability failed threshold (alpha={_nz(alpha_val, 3):.3f}, construct match={_nz(match_rate, 4)})."
                 self._add_check(
                     checks,
                     gaps,
