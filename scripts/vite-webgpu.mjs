@@ -12,7 +12,7 @@ const own = f => path.join(root, 'src/webgpu', f);
 const EDITS = {
   'src/main.js': [
     // src/webgpu/pipeline.js replaces the GLSL passes of street-ao.js.
-    ["const aoMode = qP.get('ao');", "const aoMode = '0'; renderer.setCity({ THREE, renderer, scene, camera, env, cityLight, loadPbr, facadeTiles: streamer.facadeTiles, anchor: v => lightAnchor(v) });"],
+    ["const aoMode = qP.get('ao');", "const aoMode = '0'; renderer.setCity({ THREE, renderer, scene, camera, env, cityLight, loadPbr, facadeTiles: streamer.facadeTiles, anchor: v => lightAnchor(v), streamer });"],
     // src/webgpu/pipeline.js splits this light's shadow into boxes.
     ["scene.add(hemi, sun, sun.target, hallLight);", "scene.add(hemi, sun, sun.target, hallLight); renderer.setSun(sun);"],
     // The city, the river and the far shade look at the graphics card when they are made. A computer that is slow to open the
@@ -57,6 +57,9 @@ export const THREE_EDITS = [
 			if ( renderTarget !== null && renderer.getMRT() !== null && fragmentNode.isOutputStructNode !== true ) {
 				resultNode = renderer.getMRT().merge( { outputNodes: { output: this.setupOutput( builder, vec4( this.fragmentNode ) ) }, blendModes: {}, clearColors: {} } );
 			}`],
+  // The shadow of the sun is set up before or after the fog, depending on what is loaded first. Its values get a fixed place (ORDER below).
+  ['if ( this.name !== null ) node.setName( this.name );', `if ( this.name !== null ) node.setName( this.name );
+		if ( this.reference?.mapSize ) node.place = - 40 + [ 'intensity', 'normalBias', 'bias', 'radius', 'mapSize', 'blurSamples' ].indexOf( this.property );`],
   // An object that was already drawn when a lamp with a shadow joins the scene has no notes for that lamp yet.
   ['const lightData = renderObjectData.lights[ i ];', 'const lightData = renderObjectData.lights[ i ] ||= {};'],
 ];

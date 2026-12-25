@@ -2,8 +2,30 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { ChunkCollider } from '../src/streamer.js';
 import { cellsOf, createRays } from '../public/props-ext/ray-cells.js';
-import { BOARD_H, LETTER, SIDE, clearOf, faded, inside, isChannel, isTenant, layout, lines, streetWall, upstairs, allBoards } from '../public/props-ext/floor-signs.js';
+import { tenantAt, wallBlocked, BOARD_H, LETTER, SIDE, clearOf, faded, inside, isChannel, isTenant, layout, lines, streetWall, upstairs, allBoards } from '../public/props-ext/floor-signs.js';
+
+// A shop belongs to the first matching footprint. A projecting board must
+// still see the wall across the tile boundary, even in another owner's list.
+{
+  const collider = new ChunkCollider();
+  const block = (x, z, w = 4) => ({ x0: x, z0: z, x1: x + w, z1: z + w, top: 20, pts: [x, z, x + w, z, x + w, z + w, x, z + w] });
+  const far = Array.from({ length: 80 }, (_, i) => block(80 + i, 200));
+  const front = block(-35, -3), back = block(-36, -4, 6), next = block(-31, -3);
+  const list = [...far, { ...front, ledge: true }, { ...front, tank: true }, { ...front, bx: 0 }, front, back];
+  const tiles = [{ blds: [...far, front] }, { blds: [...far, next] }];
+  for (const c of [collider, {}]) {
+    assert.equal(tenantAt(c, list, -32, 0), front);
+    assert.equal(tenantAt(c, list, -29, 0), undefined);
+    assert.equal(wallBlocked(c, tiles, front, 10, -32, 0), false);
+    assert.equal(wallBlocked(c, tiles, front, 10, -31, 0), false);
+    assert.equal(wallBlocked(c, tiles, front, 10, -30, 0), true);
+    assert.equal(wallBlocked(c, tiles, front, 15, -30, 0), false);
+  }
+  list.push(next);
+  assert.equal(tenantAt(collider, list, -30, 0), next);
+}
 
 const shop = (cat, name) => [0, 0, 0, cat, name];
 assert.ok(isTenant(shop(2, '가나성형외과의원')) && isTenant(shop(3, '다라영어학원')));
@@ -131,6 +153,9 @@ assert.equal(clearOf(39.9, 38, 38.95, 40), 0);
   }
   assert.ok(met > 200, `${met} rays met something`);
 }
+
+// Shop fronts can arrive after the signs: the words on their boards are then built again.
+assert.match(readFileSync(new URL('../public/props-ext/floor-signs.js', import.meta.url), 'utf8'), /shownFront\(n\[2\]\) \? 's'/);
 
 // The planner hands over its own blade signs so that these keep clear of them.
 assert.match(readFileSync(new URL('../src/signs.js', import.meta.url), 'utf8'), /signInfo, rects, spots, blades \}/);

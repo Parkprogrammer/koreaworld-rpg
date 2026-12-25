@@ -120,11 +120,13 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     box.classList.add('lite-m'); box.style.visibility = 'hidden'; box.style.top = box.style.left = ''; box.style.transform = '';
     const R = e => e.getBoundingClientRect(), W = innerWidth, H = innerHeight, b0 = R(box), w = b0.width, h = b0.height;
     const els = LITE_AVOID.map($).filter(Boolean); els.forEach(e => liteRO?.observe(e)); // 장소 카드를 펼치는 등 크기가 바뀌면 1초를 기다리지 않고 다시 잰다
-    const obs = els.filter(e => e.getClientRects().length && e.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false && getComputedStyle(e).display !== 'none')
+    const obs = els.filter(e => e.getClientRects().length && getComputedStyle(e).display !== 'none') /* 31차: 첫 안내가 막 열려 아직 투명한 동안에도 피한다. 32차: 소개 카드 동안 잠시 숨은 위 막대, 사람 알약도 (카드가 닫히면 바로 겹쳤다) */
       .flatMap(e => [e, ...[...e.querySelectorAll('*')].slice(0, 160).filter(c => c.offsetParent !== null || getComputedStyle(c).position === 'fixed')]).map(R).filter(r => r.width > 4 && r.height > 4); // 상자 밖으로 넘치는 자식 글(펼친 장소 카드의 일정 줄)도 피한다
     const hit = (x, y) => obs.some(r => Math.min(r.right, x + w) - Math.max(r.left, x) > 2 && Math.min(r.bottom, y + h) - Math.max(r.top, y) > 2);
-    const xs = [...new Set([b0.left, W - w - 8 - (parseFloat(getComputedStyle(D.body).getPropertyValue('--mb-r')) || 0), 12].map(Math.round))].filter(x => x >= 0 && x + w <= W);
-    for (const x of xs) for (let y = 8; y + h <= H - 8; y += 4) if (!hit(x, y)) { Object.assign(box.style, { left: x + 'px', top: y + 'px', transform: 'none', visibility: '' }); return; }
+    const sa = D.createElement('i'); sa.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; D.body.append(sa);
+    const q = R(sa), [sl, sr, stp, sb] = [q.left, W - q.right, q.top, H - q.bottom].map(v => Math.max(0, v || 0)); sa.remove(); // 32차: 안전 영역(섬, 노치, 홈 막대) 안쪽에서만 고른다
+    const xs = [...new Set([b0.left, W - w - 8 - Math.max(sr, parseFloat(getComputedStyle(D.body).getPropertyValue('--mb-r')) || 0), 12 + sl].map(Math.round))].filter(x => x >= sl && x + w <= W - sr);
+    for (const x of xs) for (let y = 8 + stp; y + h <= H - 8 - sb; y += 4) if (!hit(x, y)) { Object.assign(box.style, { left: x + 'px', top: y + 'px', transform: 'none', visibility: '' }); return; }
   }
   addEventListener('resize', () => setTimeout(placeLite, 120));
   addEventListener('click', () => $('ui-lite') && placeLite()); // 누름으로 카드가 펼쳐지면 같은 순간에 다시 잰다 (펼친 첫 프레임에도 겹치지 않게)
@@ -169,6 +171,15 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
 
   // 접속을 시작하면 바로 자동으로 돌아간다. 잠금은 이번 세션에만 적용한다.
   const sky = $('ui-sky');
+  // 메시지 받는 정도와 지난 메시지 (ui/messages.js)
+  const MSG_NOTE = { all: '소식과 구경거리 안내까지 모두 띄웁니다', normal: '하는 일과 보상을 띄우고, 소식과 구경거리는 지난 메시지에 모읍니다', min: '내가 누른 일의 답과 경찰, 부상, 사고, 연료만 띄웁니다. 길에서 뜨는 놀이 권유도 쉽니다' };
+  function showMsg() {
+    const M = globalThis.__koopMsg; if (!M) return;
+    $('msg-note').textContent = MSG_NOTE[M.level];
+    for (const b of root.querySelectorAll('[data-msg]')) { const on = b.dataset.msg === M.level; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    const clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    $('msg-past').querySelector('ol').innerHTML = M.log.map(q => `<li><time>${clock(q.at)}</time><span>${esc(q.msg)}</span></li>`).join('') || '<li><span>아직 메시지가 없어요</span></li>';
+  }
   function showSky() {
     const solo = G()?.online?.status().state === 'offline';
     sky.hidden = !solo;
@@ -251,9 +262,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     travel.querySelector('[data-a=vehicle]').hidden = indoor;
     travel.querySelector('[data-a=vehicle] b').textContent = st.mode === 'drive' ? '내리기' : '차 타기';
     travel.querySelector('[data-k=KeyZ]').hidden = indoor || st.mode !== 'walk';
-    const viewButton=travel.querySelector('[data-k=KeyC]');
-    viewButton.hidden = st.mode === 'fly';
-    travel.querySelector('[data-k=KeyV] kbd').textContent=st.airRide?'Shift+V':'V';
+    const suit=st.mode==='fly',viewButton=travel.querySelector('[data-view]'),garage=travel.querySelector('[data-garage]');
+    viewButton.dataset.k=suit?'KeyV':'KeyC';viewButton.querySelector('kbd').textContent=suit?'V':'C';
+    garage.dataset.sh=suit||st.airRide?1:'';garage.querySelector('kbd').textContent=suit||st.airRide?'Shift+V':'V';
     for (const b of root.querySelectorAll('.ui-tabs button')) { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     for (const b of root.querySelectorAll('.ui-body')) b.hidden = b.dataset.p !== t;
     const p = here();
@@ -275,7 +286,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     G()?.screens?.header(root.querySelector('.ui-card'), 4);
     root.classList.toggle('settings-open', t === 'set');
     if (t === 'set') {
-      showSky(); nowDrawn();
+      showSky(); showMsg(); nowDrawn();
       const next = $('ui-next'), on = choice.isNew(), b = next.querySelector('button');
       next.hidden = lite || !choice.offered(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
       G()?.screens?.settings(root, snap);
@@ -492,7 +503,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     next() { $('ui-next').querySelector('button').classList.toggle('on', !choice.isNew()); if (choice.change()) toast('🖥️ 있던 자리에서 다시 엽니다', true); },
     ossJoin() { window.open('https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/OPEN-SOURCE-CREDITS.md', '_blank', 'noopener'); },
     ossAll() { window.open(new URL('../project/#leaderboard', import.meta.url).href, '_blank', 'noopener'); },
-    reset() { env.pinTod(''); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); if (lite) { s.q = 'lite'; return pickLite(''); } save(); follow(); env.setQuality(defaultQuality); apply(); render(); },
+    reset() { env.pinTod(''); globalThis.__koopMsg?.setLevel('normal'); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); if (lite) { s.q = 'lite'; return pickLite(''); } save(); follow(); env.setQuality(defaultQuality); apply(); render(); },
   };
 
   root.addEventListener('click', e => {
@@ -502,6 +513,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (b.classList.contains('ui-x')) return close();
     if (d.t) return render(d.t);
     if (d.sky != null) { env.pinTod(d.sky); return showSky(); }
+    if (d.msg) { globalThis.__koopMsg?.setLevel(d.msg); return showMsg(); }
     if (d.k) {
       close();
       return press(d.k, !!d.sh || !!st.airRide && d.k==='KeyV');
@@ -654,15 +666,15 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const quickTip = $('key-suggestion');
   const showMap = ['M', '전국 지도', 'KeyM'];
   const tipEl = $('ui-tips'), TIPS = {
-    walk: [['/', '장소 검색', 'Slash'], ['R', '내 차 부르기', 'KeyR'], ['G', '슈트 변신 후 비행', 'KeyG'], ['F', '상호작용', 'KeyF']],
-    walkN: [['I', '지하철, 버스 앱', 'KeyI'], ['/', '장소 검색', 'Slash'], ['G', '슈트 변신 후 비행', 'KeyG']],
+    walk: [['C', '1인칭 시점', 'KeyC'], ['/', '장소 검색', 'Slash'], ['R', '내 차 부르기', 'KeyR'], ['G', '슈트 변신 후 비행', 'KeyG'], ['F', '상호작용', 'KeyF']],
+    walkN: [['C', '1인칭 시점', 'KeyC'], ['I', '지하철, 버스 앱', 'KeyI'], ['/', '장소 검색', 'Slash'], ['G', '슈트 변신 후 비행', 'KeyG']],
     st: [['U', '지하철 노선도', 'KeyU'], ['F', '상호작용', 'KeyF'], ['G', '슈트 변신 후 비행', 'KeyG']],
     talk: [['F', '말 걸기', 'KeyF'], ['/', '장소 검색', 'Slash'], showMap],
-    drive: [['Z', '자동 주행', 'KeyZ'], ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
+    drive: [['C', '1인칭 시점', 'KeyC'], ['Z', '자동 주행', 'KeyZ'], ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
     air: [showMap, ['Space', '상승'], ['Shift', '하강'], ['F', '내리기', 'KeyF']],
     boat: [showMap, ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
     ride: [showMap, ['B', '내리기', 'KeyB']],
-    fly: [['Z', '자동 비행', 'KeyZ'], ['Shift', '최고 1000km/h'], ['G', '착지', 'KeyG']],
+    fly: [['V', 'AI 보조 화면', 'KeyV'], ['Z', '자동 비행', 'KeyZ'], ['Shift', '최고 1000km/h'], ['G', '착지', 'KeyG']],
   };
   let tipK = '';
   function currentTip() {

@@ -224,13 +224,14 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     finger.x = e.clientX; finger.y = e.clientY;
     if (pinch.size === 2 && st) {
       const [a, b] = pinch.values(), d = Mh(a.x - b.x, a.y - b.y);
-      if (pinchDist > 4 && d > 4) st.camDist = Mn(st.mode === 'walk' ? 40 : 120, Mx(2.5, st.camDist * (pinchDist / d)));
+      if (pinchDist > 4 && d > 4) st.zoom ? st.zoom(pinchDist / d) : st.camDist = Mn(st.mode === 'walk' ? 40 : 120, Mx(2.5, st.camDist * (pinchDist / d)));
       pinchDist = d;
     }
   };
   const endLook = e => { if (pinch.delete(e.pointerId)) resetLook(); };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) lookZone.addEventListener(ev, endLook);
 
+  const noZoom = e => { if (enabled && e.cancelable) e.preventDefault(); };
   const topBtn = D.getElementById('touch-btn');
   const syncClasses = () => {
     const b = D.body, land = enabled && innerWidth > innerHeight && innerHeight <= 560;
@@ -324,6 +325,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
   addEventListener('pointerdown', onTap2); addEventListener('pointerup', onTap2); addEventListener('click', onOwn, true);
   addEventListener('touchend', onTE, true); addEventListener('touchcancel', onTE, true);
   addEventListener('resize', syncClasses); addEventListener('blur', clearVirtualInputs); addEventListener('pagehide', clearVirtualInputs); D.addEventListener('visibilitychange', onVis);
+  D.addEventListener('gesturestart', noZoom, { passive: false }); // 32차: iOS Safari는 maximum-scale을 무시해 두 손가락 벌리기가 페이지를 확대했다 (게임 핀치는 pointer 이벤트로 따로 받는다)
   cq.addEventListener?.('change', onCq); topBtn?.addEventListener('click', onTop);
   if (forceLow) applyLowSpecSafeguard('query-lowspec', true);
   if (enabled) setEnabled(true, true); else syncClasses();
@@ -334,7 +336,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
       if (disposed) return; disposed = true; adoptMo?.disconnect(); clearVirtualInputs(); drive.show(false); style.remove();
       removeEventListener('pointerdown', onTap2); removeEventListener('pointerup', onTap2); removeEventListener('click', onOwn, true);
       removeEventListener('touchend', onTE, true); removeEventListener('touchcancel', onTE, true);
-      removeEventListener('resize', syncClasses); removeEventListener('blur', clearVirtualInputs); removeEventListener('pagehide', clearVirtualInputs); D.removeEventListener('visibilitychange', onVis);
+      removeEventListener('resize', syncClasses); removeEventListener('blur', clearVirtualInputs); removeEventListener('pagehide', clearVirtualInputs); D.removeEventListener('visibilitychange', onVis); D.removeEventListener('gesturestart', noZoom);
       cq.removeEventListener?.('change', onCq); topBtn?.removeEventListener('click', onTop);
       D.body.classList.remove('mb-touch', 'mb-land', 'mb-port'); rootEl.remove();
     },
