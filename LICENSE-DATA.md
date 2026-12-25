@@ -78,6 +78,13 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Places and facilities: Overture Maps Foundation places/base themes (CDLA-Permissive-2.0,
   OpenStreetMap-derived parts ODbL-1.0)
 - Subway stations and lines (`data/transit/`): Wikidata (CC0-1.0)
+- Bus routes adapted from [Korean Wikipedia](https://ko.wikipedia.org) by its contributors, under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): 14 cities and counties in Gangwon (`data/bus/routes/gangwon/`,
+  `public/bus/gangwon/`) and express, intercity and airport coaches (`data/bus/coach/`, `public/bus/coach/index.json`). KO-OP merged
+  the tables, matched places to official stops and estimated missing values. Share adapted versions under the same license.
+  Page versions: each Gangwon file and `data/bus/coach/pages.tsv`. Coach road points (`public/bus/coach/t_*.json`):
+  (c) OpenStreetMap contributors (ODbL-1.0). Stop places: Ministry of Land, Infrastructure and Transport file 15067528 (no restriction on use).
+  한국어 위키백과를 고쳐 쓴 버스 노선(강원 14개 시군, 고속, 시외, 공항버스)은 CC BY-SA 4.0입니다. 고친 자료도 같은 조건으로 공유합니다.
 - Road names: Ministry of the Interior and Safety road name address map (KOGL Type 1)
 - Citizen persona attributes (`public/data/npc/`): NVIDIA Nemotron-Personas-Korea (CC-BY-4.0)
 - Original procedural 3D models made for KO-OP (`public/models/`, `public/models/heroes/`,
