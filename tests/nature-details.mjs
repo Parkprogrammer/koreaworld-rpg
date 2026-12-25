@@ -136,3 +136,9 @@ for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|silver-field|bird-
   assert.ok(max <= 6000, `${f}: ${max} triangles in one site`);
   console.log(`[PASS] ${f}: ${seen.size} sites, ${n} built, at most ${max} triangles`);
 }
+{ // a nest goes with its tree, a short gap in the list does not take it away, and other sites stay
+  const { left } = await import('../public/nature/index.js'), { follows, id } = await import('../public/nature/tree-details.js'), pre = id + ':' + follows, nest = pre + '1:2z90', built = new Map([[nest, {}], [id + ':w1:2', {}], ['stream-banks:n3', {}]]), none = new Set(), all = new Set([nest]);
+  for (let i = 0; i < 5; i++) assert.deepEqual(left(built, none, pre), []); assert.deepEqual(left(built, all, pre), []);
+  for (let i = 0; i < 5; i++) assert.deepEqual(left(built, none, pre), []); assert.deepEqual(left(built, none, pre), [nest]);
+  console.log('[PASS] nests leave with their trees');
+}
