@@ -8,13 +8,12 @@
 //   여가, 이웃 만남, 출퇴근, 집에서 쉬기: 경험치만, 돈 0원. 식사, 카페, 장보기: 가게에서 낸 값 그대로(결제 때 이미 지갑에서 나감).
 import { payOf, IND_PAY, SELF, jobPayK } from '../god/body.js';
 import { earns, SENIOR_JOB, SENIOR_JOB_PAY, SENIOR_JOB_H } from '../lib/kr-occupation.js';
+import { MONTH_H, minWageAt } from '../lib/kr-wage.js';
 export { NOJOB } from '../lib/kr-occupation.js';
+export { MIN_WAGE, MONTH_H, MIN_WAGES, minWageAt } from '../lib/kr-wage.js';
 import { holidayOf } from '../lib/kr-holidays.js';
 
-export const MIN_WAGE = 10320, MONTH_H = 209, NEAR_WORK = 150;
-// 최저임금 고시(한국 날짜부터): 2026 10,320원, 2027 10,700원(고용노동부 고시 2026-08-05, economy/econ-core.js LAW와 같은 값)
-export const MIN_WAGES = [['2026-01-01', 10320], ['2027-01-01', 10700]];
-export const minWageAt = (t = Date.now()) => { const d = new Date(t + 9 * 36e5).toISOString().slice(0, 10); return [...MIN_WAGES].reverse().find(([f]) => d >= f)?.[1] ?? MIN_WAGE; };
+export const NEAR_WORK = 150;
 // 업종만 아는 사람의 직업 대분류별 시간당 임금 비(전체 평균 1, 추정). 앞에서부터 먼저 맞는 것
 const OCC = [[/관리자|임원|대표이사/, 1.9], [/판매|영업|계산원|점원|모집인|설계사|텔레마케터/, .8], [/단순|경비|청소|포장|배달|운반|가사|돌봄|주차/, .6],
   [/음식|조리|서빙|바텐더|바리스타|미용|숙박|여행|서비스/, .65], [/변호사|의사|약사|회계사|교수|교사|연구원|개발|프로그래머|기술자|전문가|엔지니어|관제사|컨설턴트|보안/, 1.3],

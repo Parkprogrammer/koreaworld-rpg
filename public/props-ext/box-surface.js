@@ -265,9 +265,20 @@ vec3 windowGlass(vec3 c, vec3 p, vec3 S, vec3 v, float k, float px) {
     c = mix(c * (.55 + .9 * h), c.brg * (.6 + .5 * h), step(.8, h));
     c = mix(c, vec3(.02), lead);
   }
+  // a net curtain behind half of the plain panes, drawn to one side
+  float cx = (p.x * (k > .5 ? 1. : -1.)) / S.x + .5, net = step(.08, S.z) * step(S.y, 2.4) * step(.5, fract(k * 7.3)) * (1. - smoothstep(.36, .4, cx));
+  c = mix(c, vec3(.3, .29, .265) * (.7 + .4 * sin(p.x * 70.) * (1. - smoothstep(.01, .03, px))), net * .8);
   // eye below the pane: it mirrors the sky, above it the street
   float up = smoothstep(-.12, .3, -d.y), e = 1. - clamp(d.z, 0., 1.);
   vec3 sky = mix(vec3(.13, .135, .14), mix(vec3(.4, .46, .52), vec3(.24, .36, .54), up), up) * (.86 + .28 * sideN(vec2(p.x * .7 - d.x * 5. + k * 9., p.y * .5 - d.y * 6.)));
+  // the houses across the street, about 23 m off (estimate): a roof line, rows of windows, bent a little by the pane
+  float far = 23. / max(d.z, .25), w = px * far / 5.;
+  vec2 q = vec2(p.x - d.x * far, p.y - d.y * far) + (vec2(sideN(p.xy * 2.1 + k * 31.), sideN(p.xy * 1.7 + k * 17.)) - .5) * 1.1;
+  float lot = floor(q.x / 11.), r = sideH(vec2(lot, k > .5 ? 3. : 8.)), roof = 3. + 7. * r;
+  vec2 g = abs(fract(vec2(q.x / 2.6, q.y / 3.1 + .5 + .3 * r)) - .5);
+  float open = (1. - smoothstep(.2, .27, g.x)) * (1. - smoothstep(.16, .23, g.y)) * (1. - smoothstep(.15, .6, w));
+  vec3 house = mix(vec3(.27, .25, .22), vec3(.15, .115, .1), sideH(vec2(lot, 5.))) * (1. - .7 * open);
+  sky = mix(house, sky, smoothstep(roof - .15 - w, roof + .15 + w, q.y));
   vec3 o = mix(c * .75, sky * (1. - .93 * uBoxNight), (S.z < .08 ? .1 : .2) + .7 * e * e * e);
   // the pane sits back in its frame
   vec2 h = S.xy * .5 - abs(p.xy);
