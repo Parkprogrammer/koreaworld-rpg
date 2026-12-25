@@ -380,6 +380,8 @@ export function createPursuit(ctx) {
     /** 경찰서에서 나온 차들: Map(차 -> { base }) */
     away,
     get officers() { return FT?.officers || []; },
+    get standoff() { return FT?.standoff || null; },
+    strike: (o, harm, nx, nz) => FT?.strike(o, harm, nx, nz) || false,
     take: ag => FT?.take(ag) || [],
     /** 쫓는 차마다 쓰는 거점의 한 대: Map(차 -> { u, eta }) */
     units,
