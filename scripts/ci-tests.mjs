@@ -533,6 +533,7 @@ const owners = [
   [/^public\/(?:(?:sights|nature)\/seoulsup(?:-\w+)?\.js|data\/(?:sights|nature)\/seoulsup\.json)$/, ['sights-seoulsup']],
   [/^public\/(?:sights|nature)\/insecthouse(?:-room)?\.js$/, ['sights-insecthouse']],
   [/^public\/(?:sights|nature)\/windhill\.js$/, ['nature-windhill']],
+  [/^(?:data\/shaders\/streamer-shaders\/terrain\.1\.glsl|src\/chunk-format\.js)$/, ['farmland-soil']],
   [/^(?:public\/nature\/wind-farms\.js|public\/data\/nature\/wind-farms\.json|scripts\/bake-wind-farms\.mjs|data\/energy\/turbines-\w+\.csv|src\/tree-wind\.js)$/, ['nature-wind-farms']],
   [/^public\/nature\/sea-lights\.js$|^public\/data\/world-static\.json$/, ['nature-sea-lights']],
   [/^(?:public\/nature\/solar-parks\.js|public\/data\/solar\/[\w-]+\.bin|public\/data\/nature\/solar-parks\.json|public\/korea\/sg_[\d_-]+\.bin|scripts\/(?:bake-solar-parks|paint-solar-ground)\.mjs|data\/energy\/solar-parks\.json)$/, ['nature-solar-parks', 'data-contracts']],
