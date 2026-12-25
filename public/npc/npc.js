@@ -46,6 +46,7 @@ import { createRegionalCitizens } from './regional-citizen.js';
 import { NOBODY, lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
 import { attachRoutine, dayKey, planForDay, startDay } from './work-day.js';
+import { gameNow } from '../lib/game-day.js';
 import { wanted as peopleOn, onGiveUp, giveUp, trouble, reason as peopleAway } from '../people/switch.js';
 export { lookFor };
 
@@ -228,7 +229,7 @@ export function createNpcManager(
     if (!existing && u?.startsWith('census:')) {
       const { restoreCensus } = await import('./census-return.js');
       const fix = at?.cell ? at : ldJ('seoulworld-rpg.cont.v1');
-      return restoreCensus(u,fix,Date.now(),restOn).catch(() => null);
+      return restoreCensus(u,fix,gameNow(),restOn).catch(() => null); // 31차: 게임 날짜
     }
     if (!existing && u?.startsWith('kr:')) {
       const k = streamer.korea || await streamer.enableKorea?.();
@@ -3963,7 +3964,7 @@ export function createNpcManager(
       return n;
     },
     friendIds: () => friendIds(saved,Date.now()),
-    who: findNpc, resolveCitizen, get unread() { return unread; }, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [],
+    who: findNpc, resolveCitizen, get unread() { return unread; }, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [], occ: n => n ? occOf(n) : '', incoming: (u, t) => { if (!u || !t || !findNpc(u)) return; const m = chatMap.get(u) || []; m.push({ r: 0, t }); if (m.length > 30) m.shift(); chatMap.set(u, m); }, /* 31차: 폰으로 받은 문자(가족)를 그 사람 대화방에 */
     chat: async (u, t) => { if (!ux) await ensureUI(); return ux?.chat(u,t); },
     lm: async o => (await ensureUI(), ux?.lm(o)),
     liveAs: async (...args) => (await readyPromise, await ensureUI(), ux?.liveAs(...args)), get life() { return ux?.life; }, get regionalCrowd() { return lastRc; }, get rcFlows() { return { ride: regRide, metro: regMet, metroSeoul: metS, rideSeoul: rideS, shelterSeoul: shelS }; },
