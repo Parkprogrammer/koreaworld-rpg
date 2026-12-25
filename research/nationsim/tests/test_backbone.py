@@ -3381,16 +3381,49 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 )
                 self.assertEqual(st_f2, 200)
 
-                # Prototype templateId, boolean cohort filter, and empty PPI return 400 (never 500/503)
+                # Prototype templateId, boolean cohort filter, control-char duplicate collision, and empty PPI return 400 (never 500/503)
                 for ep, bad_b in (
                     ("/api/decision-studio", {"templateId": "constructor"}),
                     ("/api/decision-studio", {"cohort": {"gu": True}}),
                     ("/api/decision-studio", {"templateId": "seoul_transit_climate_card", "targetOptionId": "toString"}),
+                    ("/api/decision-studio", {
+                        "arms": [
+                            {"id": "\x01", "options": [{"id": "a", "gain": 0.5}, {"id": "b", "gain": 0.6}]},
+                            {"id": "control", "options": [{"id": "a", "gain": 0.5}, {"id": "b", "gain": 0.6}]},
+                        ],
+                        "waves": 1,
+                        "seeds": [2026],
+                        "maxCitizens": 5,
+                    }),
                     ("/api/ppi-calibrate", {}),
                     ("/api/ppi-calibrate", {"yLab": [0.1, 1e13], "yHatLab": [0.1, 0.2], "yHatUnlab": [0.1]}),
                 ):
                     st_bad, _, body_bad = _http_req(f"{rbase}{ep}", method="POST", body=bad_b)
                     self.assertEqual(st_bad, 400, f"expected 400 for {ep} {bad_b}, got {st_bad}: {body_bad}")
+
+                # Control-char-only arm.id/option.id falls back cleanly to control/opt_1/opt_2 (no empty-string keys)
+                ctrl_payload = {
+                    "arms": [
+                        {"id": "\x01", "options": [{"id": "\x01", "isDefault": True, "gain": 0.5}, {"id": "\x02", "gain": 0.7}]},
+                    ],
+                    "waves": 1,
+                    "seeds": [2026],
+                    "maxCitizens": 5,
+                }
+                self.assertIsNone(backbone._validate_decision_studio_payload(ctrl_payload))
+                self.assertIsNotNone(backbone._validate_decision_studio_payload({
+                    "arms": [
+                        {"id": "\x01", "options": [{"id": "a", "gain": 0.5}, {"id": "b", "gain": 0.6}]},
+                        {"id": "control", "options": [{"id": "a", "gain": 0.5}, {"id": "b", "gain": 0.6}]},
+                    ],
+                }))
+                st_ctrl, _, j_ctrl = _http_req(f"{rbase}/api/decision-studio", method="POST", body=ctrl_payload)
+                self.assertEqual(st_ctrl, 200)
+                self.assertIsInstance(j_ctrl, dict)
+                self.assertNotIn("", j_ctrl["arms"])
+                self.assertIn("control", j_ctrl["arms"])
+                self.assertNotIn("", j_ctrl["arms"]["control"]["wave1"]["optionShares"])
+                self.assertIn("opt_1", j_ctrl["arms"]["control"]["wave1"]["optionShares"])
             finally:
                 close_service(bb_live)
                 close_service(ms_proc)

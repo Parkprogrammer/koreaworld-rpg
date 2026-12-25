@@ -1034,13 +1034,14 @@ def _validate_decision_studio_payload(payload: Any) -> str | None:
             if not isinstance(arm, dict):
                 return _scrub_validation_detail(f"arms[{i}] must be a plain object")
             raw_aid = arm.get("id")
+            arm_id = "control" if i == 0 else f"treatment_{i}"
             if isinstance(raw_aid, str) and raw_aid.strip():
                 trimmed_aid = raw_aid.strip()
-                arm_id = re.sub(r"\s+", "_", _scrub_js_text(trimmed_aid, 48))
-                if trimmed_aid in _FORBIDDEN_JSON_KEYS or arm_id in _FORBIDDEN_JSON_KEYS:
-                    return _scrub_validation_detail(f"arms[{i}].id '{arm_id}' is forbidden")
-            else:
-                arm_id = "control" if i == 0 else f"treatment_{i}"
+                cleaned_aid = re.sub(r"\s+", "_", _scrub_js_text(trimmed_aid, 48))
+                if trimmed_aid in _FORBIDDEN_JSON_KEYS or cleaned_aid in _FORBIDDEN_JSON_KEYS:
+                    return _scrub_validation_detail(f"arms[{i}].id '{cleaned_aid}' is forbidden")
+                if cleaned_aid:
+                    arm_id = cleaned_aid
             if arm_id in seen_arm_ids:
                 return _scrub_validation_detail(f"duplicate arm id: {arm_id}")
             seen_arm_ids.add(arm_id)
@@ -1052,13 +1053,14 @@ def _validate_decision_studio_payload(payload: Any) -> str | None:
                 if not isinstance(opt, dict):
                     return _scrub_validation_detail(f"option[{j}] must be a plain object")
                 raw_oid = opt.get("id")
+                opt_id = f"opt_{j + 1}"
                 if isinstance(raw_oid, str) and raw_oid.strip():
                     trimmed_oid = raw_oid.strip()
-                    opt_id = re.sub(r"\s+", "_", _scrub_js_text(trimmed_oid, 48))
-                    if trimmed_oid in _FORBIDDEN_JSON_KEYS or opt_id in _FORBIDDEN_JSON_KEYS:
-                        return _scrub_validation_detail(f"option[{j}].id '{opt_id}' is forbidden")
-                else:
-                    opt_id = f"opt_{j + 1}"
+                    cleaned_oid = re.sub(r"\s+", "_", _scrub_js_text(trimmed_oid, 48))
+                    if trimmed_oid in _FORBIDDEN_JSON_KEYS or cleaned_oid in _FORBIDDEN_JSON_KEYS:
+                        return _scrub_validation_detail(f"option[{j}].id '{cleaned_oid}' is forbidden")
+                    if cleaned_oid:
+                        opt_id = cleaned_oid
                 if opt_id in seen_opt_ids:
                     return _scrub_validation_detail(f"duplicate option id '{opt_id}' in arm '{arm_id}'")
                 seen_opt_ids.add(opt_id)

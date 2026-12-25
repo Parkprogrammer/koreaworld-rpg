@@ -955,4 +955,153 @@ function httpReq(port, method, reqPath, bodyObj = null, rawBody = null) {
   assertNoNegZero(ppiNeg0, 'ppiNeg0');
 }
 
-console.log(`decision-studio-ppi ok (8/8 sections, ${Date.now() - t0} ms)`);
+// =========================================================================
+// Section 9: Wave 2 Iteration 3 Remediation Regression Tests
+// =========================================================================
+{
+  // 9a. ReDoS linear-time PII detection (< 50 ms total on 20 KB hostile payloads) + compact (02)123-4567
+  const sneakyExtras = [
+    '유선 (02)123-4567',
+    '유선 (031)1234-5678',
+    '유선 (02)1234567',
+    '유선 (02) 123 4567',
+    '국제 +82 (0)10-1234-5678',
+    '국제 +82.10.1234.5678',
+    '국제 +821012345678',
+    '번호 0 1 0  1 2 3 4  5 6 7 8',
+    '번호 010.1234.5678',
+    '주소 역삼동 123번지',
+  ];
+  for (const s of sneakyExtras) {
+    assert.ok(detectPii(s), `detectPii must catch sneaky PII: ${s}`);
+  }
+  assert.equal(detectPii('유선 (02)123-4567'), 'korean_landline');
+
+  const hostileReDoS = [
+    '010' + ' '.repeat(10000) + '1234' + ' '.repeat(10000) + 'x',
+    '02' + ' '.repeat(10000) + '1234' + ' '.repeat(10000) + 'x',
+    '+82 10' + ' '.repeat(10000) + '1234' + ' '.repeat(10000) + 'x',
+    '0 1 0' + ' '.repeat(10000) + '1 2 3 4' + ' '.repeat(10000) + 'x',
+    '가'.repeat(20000) + '로',
+    '가'.repeat(20000) + '대로 100',
+    'a'.repeat(20000) + '@x',
+    'a@' + 'a.'.repeat(10000) + '!',
+  ];
+  const reT0 = Date.now();
+  for (const payload of hostileReDoS) {
+    detectPii(payload);
+  }
+  const reElapsed = Date.now() - reT0;
+  assert.ok(reElapsed < 50, `PII_RULES ReDoS suite must finish in < 50 ms, took ${reElapsed} ms`);
+
+  // 9b. All 9 option bonus fields must differentiate configHash
+  const bonusKeys = [
+    'youthBonus',
+    'commuterBonus',
+    'seoulBonus',
+    'renterBonus',
+    'highDsrBonus',
+    'digitalBonus',
+    'seniorBonus',
+    'lonelyBonus',
+    'capitalRenterBonus',
+  ];
+  const makeBonusSpec = (extra = {}) => ({
+    arms: [
+      { id: 'ctrl', role: 'control', options: [{ id: 'keep', isDefault: true, gain: 0.5, loss: 0.2 }, { id: 'adopt', gain: 0.5, loss: 0.2 }] },
+      { id: 'trt', role: 'treatment', options: [{ id: 'keep', isDefault: true, gain: 0.5, loss: 0.2 }, { id: 'adopt', gain: 0.5, loss: 0.2, ...extra }] },
+    ],
+    waves: 2,
+    seeds: [2026],
+    maxCitizens: 15,
+  });
+  const baseBonusRes = runDecisionStudio(makeBonusSpec());
+  assert.equal(baseBonusRes.ok, true);
+  const seenBonusHashes = new Set([baseBonusRes.configHash]);
+  for (const bk of bonusKeys) {
+    const modRes = runDecisionStudio(makeBonusSpec({ [bk]: 1.25 }));
+    assert.equal(modRes.ok, true, `bonus field ${bk} must succeed`);
+    assert.notEqual(modRes.configHash, baseBonusRes.configHash, `configHash must differ when ${bk} is set`);
+    assert.equal(seenBonusHashes.has(modRes.configHash), false, `configHash for ${bk} collided with another bonus field`);
+    seenBonusHashes.add(modRes.configHash);
+  }
+
+  // 9c. Control-char-only arm.id & option.id never emit empty-string "" keys
+  const ctrlIdRes = runDecisionStudio({
+    arms: [
+      {
+        id: '\x01',
+        role: 'control',
+        labelKo: '\x01',
+        labelEn: '\x02',
+        options: [
+          { id: '\x01', isDefault: true, gain: 0.5, loss: 0.2 },
+          { id: '\x02', gain: 0.7, loss: 0.3 },
+        ],
+      },
+      {
+        id: '\x03',
+        role: 'treatment',
+        options: [
+          { id: '\x04', isDefault: true, gain: 0.5, loss: 0.2 },
+          { id: '\x05', gain: 0.9, loss: 0.1 },
+        ],
+      },
+    ],
+    waves: 2,
+    seeds: [2026],
+    maxCitizens: 10,
+  });
+  assert.equal(ctrlIdRes.ok, true);
+  assert.equal(Object.hasOwn(ctrlIdRes.arms, ''), false, 'empty-string arm id must never be emitted');
+  assert.equal(Object.hasOwn(ctrlIdRes.arms, 'control'), true);
+  assert.equal(Object.hasOwn(ctrlIdRes.arms, 'treatment_1'), true);
+  assert.equal(Object.hasOwn(ctrlIdRes.arms.control.wave1.optionShares, ''), false, 'empty-string option id must never be emitted');
+  assert.equal(Object.hasOwn(ctrlIdRes.arms.control.wave1.optionShares, 'opt_1'), true);
+  assert.equal(Object.hasOwn(ctrlIdRes.arms.control.wave1.optionShares, 'opt_2'), true);
+
+  // Duplicate collision when control-char-only ID falls back to 'control' and another arm is also 'control'
+  const ctrlDupRes = runDecisionStudio({
+    arms: [
+      { id: '\x01', options: [{ id: 'a', gain: 0.5 }, { id: 'b', gain: 0.6 }] },
+      { id: 'control', options: [{ id: 'a', gain: 0.5 }, { id: 'b', gain: 0.6 }] },
+    ],
+    waves: 1,
+    seeds: [2026],
+    maxCitizens: 5,
+  });
+  assert.equal(ctrlDupRes.ok, false);
+  assert.equal(ctrlDupRes.error, 'bad_request');
+
+  // 9d. Hostile JS Proxies (throwing getPrototypeOf, ownKeys, length, revoked) return clean bad_request
+  const proxyProtoThrow = new Proxy({}, { getPrototypeOf() { throw new Error('PROXY_PROTO_BOOM'); } });
+  const proxyKeysThrow = new Proxy({}, { ownKeys() { throw new Error('PROXY_KEYS_BOOM'); } });
+  const proxyDescThrow = new Proxy({ a: 1 }, { getOwnPropertyDescriptor() { throw new Error('PROXY_DESC_BOOM'); } });
+  const proxyArrLenThrow = new Proxy([], { get(t, p) { if (p === 'length') throw new Error('PROXY_LEN_BOOM'); return t[p]; } });
+  const proxyArrHugeLen = new Proxy([], { get(t, p) { if (p === 'length') return 1e9; return t[p]; } });
+  const revocable = Proxy.revocable({}, {});
+  revocable.revoke();
+
+  const hostileProxies = [
+    proxyProtoThrow,
+    proxyKeysThrow,
+    proxyDescThrow,
+    revocable.proxy,
+    { cohort: proxyProtoThrow },
+    { cohort: proxyKeysThrow },
+    { cohort: proxyDescThrow },
+    { cohort: revocable.proxy },
+    { seeds: proxyArrLenThrow },
+    { seeds: proxyArrHugeLen },
+  ];
+  for (const hp of hostileProxies) {
+    const dsR = runDecisionStudio(hp);
+    assert.equal(dsR.ok, false);
+    assert.equal(dsR.error, 'bad_request');
+    const ppiR = runPPICalibration(hp);
+    assert.equal(ppiR.ok, false);
+    assert.equal(ppiR.error, 'bad_request');
+  }
+}
+
+console.log(`decision-studio-ppi ok (9/9 sections, ${Date.now() - t0} ms)`);

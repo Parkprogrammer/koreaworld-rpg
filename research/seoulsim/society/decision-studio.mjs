@@ -135,9 +135,14 @@ function scrubText(raw, maxLen = MAX_TEXT_LEN) {
 }
 
 function isPlainObj(v) {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
-  const proto = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
+  if (!v || typeof v !== 'object') return false;
+  try {
+    if (Array.isArray(v)) return false;
+    const proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+  } catch {
+    return false;
+  }
 }
 
 function cloneAndValidateUntrusted(val, pathStr, depth = 0, counter = { n: 0 }) {
@@ -155,10 +160,31 @@ function cloneAndValidateUntrusted(val, pathStr, depth = 0, counter = { n: 0 }) 
     if (LONE_SURROGATE_RE.test(val)) return { ok: false, error: `${pathStr} contains invalid surrogate characters` };
     return { ok: true, value: val };
   }
-  if (Array.isArray(val)) {
-    const out = new Array(val.length);
-    for (let i = 0; i < val.length; i++) {
-      if (!Object.hasOwn(val, i)) return { ok: false, error: `${pathStr}[${i}] is a sparse array hole` };
+  let isArr;
+  try {
+    isArr = Array.isArray(val);
+  } catch {
+    return { ok: false, error: `${pathStr} threw while inspecting array status` };
+  }
+  if (isArr) {
+    let len;
+    try {
+      len = val.length;
+    } catch {
+      return { ok: false, error: `${pathStr}.length threw while reading` };
+    }
+    if (typeof len !== 'number' || !Number.isInteger(len) || len < 0 || len > 20000 || counter.n + len > 20000) {
+      return { ok: false, error: `${pathStr} exceeds maximum node budget` };
+    }
+    const out = new Array(len);
+    for (let i = 0; i < len; i++) {
+      let hasIdx;
+      try {
+        hasIdx = Object.hasOwn(val, i);
+      } catch {
+        return { ok: false, error: `${pathStr}[${i}] threw while checking index` };
+      }
+      if (!hasIdx) return { ok: false, error: `${pathStr}[${i}] is a sparse array hole` };
       let elem;
       try {
         elem = val[i];
@@ -173,7 +199,15 @@ function cloneAndValidateUntrusted(val, pathStr, depth = 0, counter = { n: 0 }) 
   }
   if (typeof val === 'object') {
     if (!isPlainObj(val)) return { ok: false, error: `${pathStr} must be a plain object` };
-    const keys = Object.keys(val);
+    let keys;
+    try {
+      keys = Object.keys(val);
+    } catch {
+      return { ok: false, error: `${pathStr} threw while enumerating keys` };
+    }
+    if (counter.n + keys.length > 20000) {
+      return { ok: false, error: `${pathStr} exceeds maximum node budget` };
+    }
     const out = {};
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
@@ -1318,10 +1352,11 @@ function sanitizeOption(rawOpt, idx, domain) {
   let id = `opt_${idx + 1}`;
   if (typeof rawId === 'string' && rawId.trim()) {
     const trimmed = rawId.trim();
-    id = scrubText(trimmed, MAX_ID_LEN).replace(/\s+/g, '_');
-    if (FORBIDDEN_OBJECT_KEYS.has(trimmed) || FORBIDDEN_OBJECT_KEYS.has(id)) {
-      return { ok: false, error: `option[${idx}].id '${id}' is forbidden` };
+    const cleaned = scrubText(trimmed, MAX_ID_LEN).replace(/\s+/g, '_');
+    if (FORBIDDEN_OBJECT_KEYS.has(trimmed) || FORBIDDEN_OBJECT_KEYS.has(cleaned)) {
+      return { ok: false, error: `option[${idx}].id '${cleaned}' is forbidden` };
     }
+    if (cleaned) id = cleaned;
   }
   const rawLabelKo = Object.hasOwn(rawOpt, 'labelKo') ? rawOpt.labelKo : undefined;
   const rawLabelEn = Object.hasOwn(rawOpt, 'labelEn') ? rawOpt.labelEn : undefined;
@@ -1331,8 +1366,8 @@ function sanitizeOption(rawOpt, idx, domain) {
 
   const out = {
     id,
-    labelKo: typeof rawLabelKo === 'string' && rawLabelKo.trim() ? scrubText(rawLabelKo, 80) : id,
-    labelEn: typeof rawLabelEn === 'string' && rawLabelEn.trim() ? scrubText(rawLabelEn, 80) : id,
+    labelKo: (typeof rawLabelKo === 'string' && rawLabelKo.trim() ? scrubText(rawLabelKo, 80) : '') || id,
+    labelEn: (typeof rawLabelEn === 'string' && rawLabelEn.trim() ? scrubText(rawLabelEn, 80) : '') || id,
     isDefault: Boolean(Object.hasOwn(rawOpt, 'isDefault') ? rawOpt.isDefault : false),
     domain,
     action: typeof rawAct === 'string' && rawAct.trim() ? scrubText(rawAct, 32).toLowerCase() : '',
@@ -1376,10 +1411,11 @@ function sanitizeCustomArms(rawArms, domain) {
     let id = i === 0 ? 'control' : `treatment_${i}`;
     if (typeof rawId === 'string' && rawId.trim()) {
       const trimmed = rawId.trim();
-      id = scrubText(trimmed, MAX_ID_LEN).replace(/\s+/g, '_');
-      if (FORBIDDEN_OBJECT_KEYS.has(trimmed) || FORBIDDEN_OBJECT_KEYS.has(id)) {
-        return { ok: false, error: `arms[${i}].id '${id}' is forbidden` };
+      const cleaned = scrubText(trimmed, MAX_ID_LEN).replace(/\s+/g, '_');
+      if (FORBIDDEN_OBJECT_KEYS.has(trimmed) || FORBIDDEN_OBJECT_KEYS.has(cleaned)) {
+        return { ok: false, error: `arms[${i}].id '${cleaned}' is forbidden` };
       }
+      if (cleaned) id = cleaned;
     }
     if (seenArmIds.has(id)) return { ok: false, error: `duplicate arm id: ${id}` };
     seenArmIds.add(id);
@@ -1407,8 +1443,8 @@ function sanitizeCustomArms(rawArms, domain) {
     arms.push({
       id,
       role,
-      labelKo: typeof rawLKo === 'string' && rawLKo.trim() ? scrubText(rawLKo, 80) : id,
-      labelEn: typeof rawLEn === 'string' && rawLEn.trim() ? scrubText(rawLEn, 80) : id,
+      labelKo: (typeof rawLKo === 'string' && rawLKo.trim() ? scrubText(rawLKo, 80) : '') || id,
+      labelEn: (typeof rawLEn === 'string' && rawLEn.trim() ? scrubText(rawLEn, 80) : '') || id,
       options,
     });
   }
@@ -2049,6 +2085,15 @@ export function runDecisionStudio(spec = {}, opts = {}) {
           action: o.action || '',
           normAlignment: o.normAlignment ?? null,
           socialSalience: o.socialSalience ?? null,
+          youthBonus: o.youthBonus ?? null,
+          commuterBonus: o.commuterBonus ?? null,
+          seoulBonus: o.seoulBonus ?? null,
+          renterBonus: o.renterBonus ?? null,
+          highDsrBonus: o.highDsrBonus ?? null,
+          digitalBonus: o.digitalBonus ?? null,
+          seniorBonus: o.seniorBonus ?? null,
+          lonelyBonus: o.lonelyBonus ?? null,
+          capitalRenterBonus: o.capitalRenterBonus ?? null,
         })),
       })),
       citizenIds: matched.map(m => m.id),

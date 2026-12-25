@@ -84,9 +84,14 @@ function scrubText(raw, maxLen = 160) {
 }
 
 function isPlainObj(v) {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
-  const proto = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
+  if (!v || typeof v !== 'object') return false;
+  try {
+    if (Array.isArray(v)) return false;
+    const proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+  } catch {
+    return false;
+  }
 }
 
 function cloneAndValidateUntrusted(val, pathStr, depth = 0, counter = { n: 0 }) {
@@ -104,10 +109,31 @@ function cloneAndValidateUntrusted(val, pathStr, depth = 0, counter = { n: 0 }) 
     if (LONE_SURROGATE_RE.test(val)) return { ok: false, error: `${pathStr} contains invalid surrogate characters` };
     return { ok: true, value: val };
   }
-  if (Array.isArray(val)) {
-    const out = new Array(val.length);
-    for (let i = 0; i < val.length; i++) {
-      if (!Object.hasOwn(val, i)) return { ok: false, error: `${pathStr}[${i}] is a sparse array hole` };
+  let isArr;
+  try {
+    isArr = Array.isArray(val);
+  } catch {
+    return { ok: false, error: `${pathStr} threw while inspecting array status` };
+  }
+  if (isArr) {
+    let len;
+    try {
+      len = val.length;
+    } catch {
+      return { ok: false, error: `${pathStr}.length threw while reading` };
+    }
+    if (typeof len !== 'number' || !Number.isInteger(len) || len < 0 || len > 20000 || counter.n + len > 20000) {
+      return { ok: false, error: `${pathStr} exceeds maximum node budget` };
+    }
+    const out = new Array(len);
+    for (let i = 0; i < len; i++) {
+      let hasIdx;
+      try {
+        hasIdx = Object.hasOwn(val, i);
+      } catch {
+        return { ok: false, error: `${pathStr}[${i}] threw while checking index` };
+      }
+      if (!hasIdx) return { ok: false, error: `${pathStr}[${i}] is a sparse array hole` };
       let elem;
       try {
         elem = val[i];
@@ -122,7 +148,15 @@ function cloneAndValidateUntrusted(val, pathStr, depth = 0, counter = { n: 0 }) 
   }
   if (typeof val === 'object') {
     if (!isPlainObj(val)) return { ok: false, error: `${pathStr} must be a plain object` };
-    const keys = Object.keys(val);
+    let keys;
+    try {
+      keys = Object.keys(val);
+    } catch {
+      return { ok: false, error: `${pathStr} threw while enumerating keys` };
+    }
+    if (counter.n + keys.length > 20000) {
+      return { ok: false, error: `${pathStr} exceeds maximum node budget` };
+    }
     const out = {};
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
