@@ -35,6 +35,7 @@ const entry = {
   meta: { id, r: 44, far: true, near: 900, pre: 300, ev: 600, approxFacade: true, approxDims: true, emissiveNight: 1.1, glb, ry: 0, coll, yOff: 0 },
   farShapes: far,
   treeClear: [fix(tlat, 6), fix(tlon, 6), 26, `실제 건물 ${name}`],
+  moreTrees: [14, 22, 30, 38, 46, 54].map((v, i) => [...xzToLatLon(...P(0, v)).map(a => fix(a, 6)), 5, `실제 건물 ${name} ${i + 2}`]),
   pads,
   lawn: [[-17, 11], [17, 11], [17, 58], [-17, 58]].map(p => P(...p).map(v => fix(v, 1))),
   i18n: { [name]: en, [gu]: 'Chuncheon, Gangwon' },

@@ -10,7 +10,7 @@ import { koreaGround } from './korea-ground.mjs';
 // even slope back to the ground at `reach`.
 export async function levelGround(outline, reach, keep = [], flat = null) {
   const xs = outline.map(p => p[0]), zs = outline.map(p => p[1]), low = v => Math.floor((Math.min(...v) - reach - 20) / 10), high = v => Math.ceil((Math.max(...v) + reach + 20) / 10);
-  const i0 = low(xs), j0 = low(zs), n = high(xs) - i0 + 1, m = high(zs) - j0 + 1, { H } = await koreaGround(i0 * 10 - 20, j0 * 10 - 20, (i0 + n) * 10 + 20, (j0 + m) * 10 + 20);
+  const i0 = low(xs), j0 = low(zs), n = high(xs) - i0 + 1, m = high(zs) - j0 + 1, { H } = await koreaGround(i0 * 10 - 20, j0 * 10 - 20, (i0 + n) * 10 + 20, (j0 + m) * 10 + 20, { natural: !!flat });
   const away = (x, z) => {
     let d = Infinity, hit = false;
     for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
