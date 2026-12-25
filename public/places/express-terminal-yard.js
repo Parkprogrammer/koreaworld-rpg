@@ -112,6 +112,6 @@ export const DECK_U = [173, 189, 206, 222.4], DECK_BAY = [174.6, 187.85, 206.35,
 export function farCoach(THREE) {
   const S = shapes(THREE), b = (z0, z1, y0, y1, w, c) => S.box(0, y0, (z0 + z1) / 2, w, y1 - y0, z1 - z0, c);
   b(-5.95, 6.15, .35, 1.75, 2.5, '#ffffff'); b(-5.9, 6.1, 1.75, 2.95, 2.46, '#1d252c'); b(-5.9, 5.95, 2.95, 3.55, 2.5, '#ffffff'); b(-5.97, -5.9, 1.9, 2.8, 2.1, '#1d252c');
-  for (const s of [-1, 1]) { for (const z of [-3.4, 3.4]) { const g = new THREE.CylinderGeometry(.5, .5, .32, 10); S.geo(g, '#15171a', new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(s * 1.12, .5, z)); g.dispose(); } S.box(s * .95, .62, 6.14, .42, .2, .05, '#f3efe2'); S.box(s * 1.05, .9, -5.96, .22, .5, .04, '#a02020'); }
+  for (const s of [-1, 1]) { for (const z of [-3.4, 3.4]) { const g = new THREE.CircleGeometry(.5, 12); S.geo(g, '#15171a', new THREE.Matrix4().makeRotationY(s * Math.PI / 2).setPosition(s * 1.28, .5, z)); g.dispose(); } S.box(s * .95, .62, 6.14, .42, .2, .05, '#f3efe2'); S.box(s * 1.05, .9, -5.96, .22, .5, .04, '#a02020'); }
   return S.geometry();
 }
