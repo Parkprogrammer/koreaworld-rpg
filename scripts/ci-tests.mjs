@@ -246,6 +246,8 @@ const shared = new Map(Object.entries({
   'public/data/world-static.json': ['data-contracts', 'landmark-anchors', 'regional-station-halls-v77', 'project-atlas', 'han-reflections', 'regional-night-lights'],
   'public/data/landmarks-meta.json': ['landmark-anchors', 'landmark-skyline', 'project-atlas', 'han-reflections'],
   'scripts/paint-palace-grounds.mjs': ['palace-earth', 'palace-woods', 'palace-ponds', 'palace-grounds', 'landmark-anchors'],
+  'public/palaces/survey.js': ['survey-models', 'palace-earth'],
+  'src/landmarks/palace-detail.js': ['survey-models'],
   'data/palaces/hall-floors.json': ['palace-earth', 'palace-woods', 'palace-ponds'],
   'public/chunks/manifest.json': ['data-contracts', 'terrain-overview-mask', 'regress-playgrounds', 'twin', 'han-reflections', 'tower-driveways'],
   'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui', 'project-atlas', 'who-deck'],
