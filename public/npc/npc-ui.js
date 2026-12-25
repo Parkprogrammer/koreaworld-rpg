@@ -24,6 +24,7 @@ import { PARK_ACT, parksReady, loadParks, parkFor } from './leisure-places.js';
 import { isAway, skipCredits, awayNote, awayActs, awayPlanned, awayTask, lowNeed, LOW_TIP, goHome, homeNote, homeBound, durText } from './skip-away.js';
 import { setGameDay, nextGameDay, gameDay, dayLabel, gameNow } from '../lib/game-day.js';
 import { planForDay } from './work-day.js';
+import { enAsk, qEcho } from './en-intent.js';
 import { isRestDay } from '../lib/kr-holidays.js';
 const bondNames = {
   friendly:'반가운 이웃', trusted:'마음을 터놓는 사이',
@@ -1430,7 +1431,7 @@ export function create(X) {
       const nx = n.plan?.find(r => r[0] > h && r[2] !== 'home_rest'), an = n.anchors || {};
       const v = { o: occOf(n), d: n.districtShort || n.district, p: c.placeLabel, h: an.home?.label, l: an.leisure?.label || c.placeLabel, k: an.work?.label || c.placeLabel,
         t: CI.tod[h < 5 ? 0 : h < 11 ? 1 : h < 14 ? 2 : h < 18 ? 3 : h < 21 ? 4 : 5], a: ui.ak[c.activity] || c.activity, wx: CI.wxk[c.weather] || T.wk[c.weather] || c.weather,
-        x: nx ? fmtClk(nx[0]) + ' ' + (CI.xk[nx[2]] || ui.ak[nx[2]]) : CI.xk.home_rest, q: u.replace(/["'<>]/g, '').slice(0, 14) };
+        x: nx ? fmtClk(nx[0]) + ' ' + (CI.xk[nx[2]] || ui.ak[nx[2]]) : CI.xk.home_rest, q: qEcho(u) }; // 31차: 낱말 가운데서 자르지 않는다
       // 대화 중간에 다시 인사하는 기본 문장(t0 3번 묶음)은 맞장구 문장으로 바꾼다.
       const hiAgain = u !== ui.gr && rc.length && T.t0[lv]?.[3]?.some(t => rep.startsWith(t.split('{')[0]));
       // The phone fallback can mention texting or ask us to meet up.
@@ -1438,7 +1439,7 @@ export function create(X) {
       const seated = table && T.atTable?.[lv === 'L0' ? 'c' : 'p'];
       if (seated && it === 'eat') v.dish = table.served || table.last;
       const line = seated?.[v.dish ? table.served ? 'served' : 'last' : it];
-      if (it || hiAgain || rc.includes(rep)) rep = fillC(pick(line || P[it] || P.any), v);
+      if (it || hiAgain || rc.includes(rep)) { const pool = line || P[it] || P.any; rep = fillC(pick(v.q ? pool : pool.filter(t => !t.includes('{q}')).concat(pool.length && pool.every(t => t.includes('{q}')) ? P.any : [])), v); } // 되물을 말이 없으면 되묻지 않는 대답
     }
     rc.push(rep); rc.length > 8 && rc.shift(); said.set(n.uuid, rc);
     return rep;
@@ -1549,7 +1550,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     return F[k]();
   }
   // 19차 비평: 영어 화면의 질문 단추는 영어 글을 보내 한국어 의도(하루, 요즘, 사는 얘기)를 못 찾고 빈말로 답했다. 단추 원문(한국어)으로 의도를 찾는다
-  const koOf = s => ui.st?.find(k => k === s || globalThis.__i18n?.tr?.(k) === s) || s;
+  const koOf = s => ui.st?.find(k => k === s || globalThis.__i18n?.tr?.(k) === s) || enAsk(s) || s; // 31차: 영어로 쓴 말도 칩과 같은 뜻으로 (en-intent.js)
   async function sendUtterance(text, met, invite, choice, remote) {
     const n = remote || S.sel;
     if (!n || S.disposed || localSelf(n.uuid)) return;
@@ -1663,7 +1664,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
       await new NemotronBridge({ ...cfg, tier: tr, fetchFn: lf || void 0, apiKey: getKey() }).generateDialogue(mkO(30, [n, ir, {
         ...c, setting:ir.setting, event:evObj, met, ak:ui.ak[c.activity] || c.activity,
         plan:n.plan?.filter(r => r[2] !== 'home_rest').map(r => `${fmtClk(r[0])} ${ui.ak[r[2]]}(${n.anchors[r[3]]?.label})`).join(', '),
-        lt:met && tr === 'tier0' && msgs.slice(-8).findLast(m => m.r === 1 && m.t !== ui.gr)?.t?.slice(0,18),
+        lt:met && tr === 'tier0' && qEcho(msgs.slice(-8).findLast(m => m.r === 1 && m.t !== ui.gr)?.t, 18) || void 0, // 31차: 낱말 경계에서
         lf:sy?.factText(n,sc),
       }, ms.retrieve(mkO(31, [text, Date.now(), c.lat, c.lon, 4])).filter(m => tr === 'tier0' || !m.memory.tags.includes('p')), text]));
     if (S.disposed || journal !== social.journal || needsSpace(book[n.uuid]?.bond,Date.now())) return;

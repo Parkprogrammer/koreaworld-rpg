@@ -3964,7 +3964,7 @@ export function createNpcManager(
       return n;
     },
     friendIds: () => friendIds(saved,Date.now()),
-    who: findNpc, resolveCitizen, get unread() { return unread; }, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [],
+    who: findNpc, resolveCitizen, get unread() { return unread; }, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [], occ: n => n ? occOf(n) : '', incoming: (u, t) => { if (!u || !t || !findNpc(u)) return; const m = chatMap.get(u) || []; m.push({ r: 0, t }); if (m.length > 30) m.shift(); chatMap.set(u, m); }, /* 31차: 폰으로 받은 문자(가족)를 그 사람 대화방에 */
     chat: async (u, t) => { if (!ux) await ensureUI(); return ux?.chat(u,t); },
     lm: async o => (await ensureUI(), ux?.lm(o)),
     liveAs: async (...args) => (await readyPromise, await ensureUI(), ux?.liveAs(...args)), get life() { return ux?.life; }, get regionalCrowd() { return lastRc; }, get rcFlows() { return { ride: regRide, metro: regMet, metroSeoul: metS, rideSeoul: rideS, shelterSeoul: shelS }; },
