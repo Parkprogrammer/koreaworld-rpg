@@ -13,7 +13,7 @@ import { createGround } from './ground.js';
 import { createLap, measureLap } from './lap.js';
 import { lengthen, lifting, resting } from './drape.js';
 import { INK, isSkirt, needsShorts, hemOf, shortsFrom, openBelow, covers, sunk, overShirt, tuckedIn, underCoat, dyedTights } from './shorts.js';
-import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ, panelsOf, cuffs } from './shape.js';
+import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ, panelsOf, cuffs, hems } from './shape.js';
 
 const ARMS = body => body.bones.map(n => /Arm|Hand|Wrist|Thumb|Index|Middle|Ring|Pinky|Finger|Shoulder/.test(n)); // sleeves are no part of what hangs around the legs
 const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 255].map(x => (x / 255 <= .04045 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) : c);
@@ -95,7 +95,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     for (const [i, p] of pieces.entries()) {
       await rest(); const q = tucked(follow(p, moved), p, pieces.filter(o => o.a.tuck && o.layer > p.layer), v, bn, body.a), g = new THREE.BufferGeometry(), f = new Float32Array(p.a.fold);
       if (isSkirt(p)) { const coats = pieces.filter(o => o.legs && o.skirt && o.layer > p.layer); if (coats.length) { const hips = list.find(b => b.name === 'Hips').bindP, cut = q.slice(), over = coats.map(o => ({ at: follow(o, moved), joints: o.a.joints, t: o.a.lod0 })); if (underCoat(q, over, ARMS(body), [hips[0], hips[2]], deep, body.a.joints) && lowest(q) < Math.min(...over.map(o => lowest(o.at))) - .04) q.cut = cut; } } // a wide skirt stays inside a long coat
-      cuffs(q, q.joints ||= p.a.joints.slice(), q.weights ||= p.a.weights.slice(), list);
+      cuffs(q, q.joints ||= p.a.joints.slice(), q.weights ||= p.a.weights.slice(), list); if (p.layer === 1 && !p.skirt) hems(q, q.joints, q.weights, list);
       g.setAttribute('position', attr(q, 3)); g.setAttribute('normal', attr(normals(q, p.a.lod0, p.a.weld), 3)); await rest(); g.setAttribute('uv', attr(p.a.uv, 2)); g.setAttribute('color', attr(f, 3)); g.setAttribute('skinIndex', attr(new Uint16Array(q.joints || p.a.joints), 4)); g.setAttribute('skinWeight', attr(q.weights || p.a.weights, 4, true));
       g.setIndex(Array.from(tuckedIn(bareCloth(p.a.lod0, p, covers(p, pieces)), p, pieces, body)));
       const poses = Object.keys(p.poses || {}); // the same piece draped on a seated person, as differences
@@ -208,7 +208,7 @@ export function unpack(o) { // two bytes to a unit vector
 }
 
 // What comes to rest on the legs of somebody lying down: skirts, and coats that hang below the hips, which lie over what is worn beneath (metres).
-const rests = p => p.skirt && (isSkirt(p) || p.legs), OVER = .018;
+const rests = p => p.skirt && (isSkirt(p) || p.legs), OVER = .018, ROOM = .14;
 // Coat and skirt fronts hang from the leg that is ahead, backs from the leg behind, each pulling the other side along.
 // Seated, they turn with the thighs and fade into the shape they were draped in (scripts/people/sit.py); a skirt keeps the knees within `knees`.
 // lies: a skirt or a long coat with a shape for lying down ('lie'), in which it rests on the legs.
@@ -247,10 +247,11 @@ export function skirts(THREE, bones, list, slack = 0, seats = [], knees = 9, lie
     }
     const front = Math.max(lean.L, lean.R, 0), back = Math.min(lean.L, lean.R), sit = Math.min(1, Math.max(0, (back - .45) / .5)), lie = lies ? lying() : 0;
     for (const s of 'LR') for (const f of 'FB') {
+      const wide = lies ? (s === 'L' ? ROOM : -ROOM) * Math.min(1, Math.max(0, lean[s] / .35)) * (1 - sit) : 0; // the knee that swings ahead pushes a long coat to its side, or it comes through there
       // While walking the cloth leans with the leg but keeps its height: a hem swings forwards, it does not flip up. A wide
       // skirt waits until the thigh has crossed the gap. Sitting, both thighs are up and the cloth turns with them.
       const a = f === 'F' ? Math.max(0, Math.min(.96, Math.max(lean[s], front * .75) * 1.05 + .02 - slack)) : Math.min(0, Math.min(lean[s], near[s], Math.min(back, 0) * .55) * 1.05 - .02 + slack * .7), bone = bones[`Skirt.${f}${s}`];
-      m.set(1, -Math.tan(out[s] * .6), 0, 0, 0, 1, 0, 0, 0, -Math.tan(a), 1, 0, 0, 0, 0, 1); bone.matrixAutoUpdate = false; bone.matrix.multiplyMatrices(up, m);
+      m.set(1, -Math.tan(out[s] * .6 + wide), 0, 0, 0, 1, 0, 0, 0, -Math.tan(a), 1, 0, 0, 0, 0, 1); bone.matrixAutoUpdate = false; bone.matrix.multiplyMatrices(up, m);
       const bulge = (.13 * (1 / Math.cos(a) - 1) + .012 * Math.min(1, Math.abs(a) * 3)) * (f === 'F' ? 1 : -1), push = away; // a turned thigh is thicker, seen level
       bone.matrix.setPosition(bone.position.x + push[0] * bulge, bone.position.y + push[1] * bulge, bone.position.z + push[2] * bulge);
       if (sit) { const L = at[`UpperLeg.${s}`], thigh = bones[L.name], q = conj(bones.Hips.quaternion.toArray()); lap.makeRotationFromQuaternion(q0.fromArray(mulQ(q, mulQ(thigh.quaternion.toArray(), conj(L.bindQ))))).setPosition(...turn(q, thigh.position.toArray().map((x, i) => x - bones.Hips.position.getComponent(i)))); for (let i = 0; i < 16; i++) bone.matrix.elements[i] += (lap.elements[i] - bone.matrix.elements[i]) * sit; } bone.matrixWorldNeedsUpdate = true;
