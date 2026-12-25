@@ -513,6 +513,13 @@ turned by about 41 degrees to its real bearing. The front line of the gate, the 
 [OpenStreetMap](https://www.openstreetmap.org/way/767663127) (contributors, ODbL 1.0) and an aerial photograph on Wikimedia Commons that was looked at only.
 Heights, merlons, steps, stone courses and the beds of shrubs are estimates. The stone base of the gate stays 13 m deep where the real one has about 21 m.
 
+### Heunginjimun and its bailey / 흥인지문과 옹성
+
+[The bailey, wall stubs and stairs](../scripts/lib/heunginjimun-walls.mjs) `heunginjimun-walls.glb`, one draw, stand beside the gate, which [a data step](../scripts/fit-heunginjimun.mjs)
+turned by 10.6 degrees and widened: base 27 by 17 m instead of 28 by 12 m, pavilion 1.15 times as large about its floor. The bailey was half its real size.
+Lines follow [OpenStreetMap](https://www.openstreetmap.org/way/320783808) (contributors, ODbL 1.0). Photographs on Wikimedia Commons were looked at only.
+Heights, merlons, steps, stone courses and shrubs are estimates. The elevation grid held a false hollow of 2.4 m under the gate, which the same step fills. The iron gate in the opening of the bailey is not modelled.
+
 ### Four towers around Sungnyemun / 숭례문을 둘러싼 네 고층 건물
 
 [One model](../scripts/lib/sungnyemun-towers.mjs) `sungnyemun-towers.glb`, one draw, in place of four plain blocks. Outlines and floors:
@@ -1146,6 +1153,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Road names, regional centre lines and footprints | Ministry of the Interior and Safety [road name address map](https://business.juso.go.kr/jst/jstAddressCuration), TL_SPRD_MANAGE and TL_SPRD_RW | KOGL Type 1 |
 | Regional motorway and ramp network, `public/korea/r_*.bin` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Geofabrik](https://download.geofabrik.de/asia/south-korea.html), [rebuild and other layers / 재현과 보완 자료](NGII-HDMAP-GUIDE.md#regional-road-build) | ODbL-1.0 |
 | Road tunnels outside Seoul, `public/data/korea-tunnels.bin` | National Geographic Information Institute (국토지리정보원), continuous digital topographic map N3A_A0110020, Lines follow the national road tiles above (OpenStreetMap contributors). Heights are estimates. [Method / 만드는 법](../data/ngii/README.md#tunnels-outside-seoul) | [KOGL Type 1](https://www.kogl.or.kr/info/licenseType1.do) and ODbL-1.0 |
+| Deck heights outside Seoul, `public/data/regional-decks/` | National Geographic Information Institute (국토지리정보원), HD road map A2, 2026-12-13. Lines follow the national road tiles above (OpenStreetMap contributors). Only height differences are used. [Method / 만드는 법](../data/ngii/README.md#decks-outside-seoul) | [KOGL Type 1](https://www.kogl.or.kr/info/licenseType1.do) and ODbL-1.0 |
 | Regional mid-block crossing positions, `public/korea/xw_*.bin` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Geofabrik South Korea extract 2026-12-19; positions fitted to the regional road network by `scripts/build-korea-crossings.mjs` | ODbL-1.0 |
 | Building completion year and structure (era facade palettes, `public/data/bldg-era.bin`) | V-World GIS building integrated data (AL_D010, approval date and structure from the building register), baked by scripts/bake-building-eras.mjs | KOGL Type 1 |
 | Elevation | AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1) | public domain and open |
