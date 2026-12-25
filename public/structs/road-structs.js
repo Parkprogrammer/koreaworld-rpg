@@ -493,7 +493,10 @@ export function mk(I, b, h) {
     if(forks?.oldForecourt && marks?.undivided)
       marks.undivided=marks.undivided.filter(arm=>arm.paths!==forks.oldForecourt);
     const words=marks && paint && !forks?.fitted && busWords(paint.ribbons,road,marks.crossings,hd?.arrows);
-    if(words?.length)marks={...marks,words};
+    if(words?.length) {
+      marks={...marks,words};
+      road.words=words; // the page reads where the drawn bus lane runs (StreamCollider.busWords)
+    }
     if(hd?.arrows && marks!==hd)marks={...marks,arrows:hd.arrows};
     const cutEnd=road.detail?.length;
     if (marks) hdPaint.applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below,end);
