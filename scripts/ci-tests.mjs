@@ -486,6 +486,8 @@ const owners = [
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|custody(?:-ambulance)?|patrol-cabin|pursuit|police-foot|drive-in)|life\/(?:carried|stay-room|custody-room|building-door))\.js$/, ['police-custody']],
   // 쓰러진 채 체포: 한 팀이 남고, 구급차가 순찰차를 따라 경찰서로
   [/^public\/(?:traffic-ext\/(?:custody(?:-ambulance)?|ambulance|dispatch|emergency-crew)|life\/(?:casualties|carried))\.js$/, ['custody-ambulance']],
+  // 시민의 답인사, 사이렌, 다치게 한 사람 피하기
+  [/^public\/(?:npc\/(?:sirens|dread|greet-back)|life\/greet)\.js$/, ['citizen-answers']],
   // 체포 전의 제압: 따르기, 몸싸움, 바닥
   [/^public\/(?:traffic-ext\/(?:subdue|custody|police-foot)|life\/carried)\.js$/, ['arrest-subdue']],
   [/^public\/(?:life\/(?:fight|rights)|people\/fight-moves|traffic-ext\/(?:police-standoff|police-foot)|npc\/street-reacts)\.js$/, ['fist-fight']],

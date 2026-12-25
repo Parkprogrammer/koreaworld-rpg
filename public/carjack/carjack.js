@@ -42,6 +42,14 @@ export function createCarjack(g) {
       free: () => !jack && !exitA && !knock && !fling && !me && !G().hands?.busy && !G().loose?.load && !tr()?.dispatch?.custody?.pursuit?.subdue?.phase });
     G().ensureUi?.()?.then?.(u => u?.addHelp?.('주먹 싸움', m.HELP));
   }).catch(() => {});
+  // 먼저 인사하기(life/greet.js): 숫자 1~8 몸짓에 앞에 있는 시민이 답한다. 못 받으면 인사가 없을 뿐
+  let hello = null;
+  import(new URL('../life/greet.js', import.meta.url).href).then(m => {
+    hello = m.createGreet({ st, free: () => !jack && !exitA && !knock && !fling && !me && !fight?.busy && !st.doing && !G().hands?.busy && !G().loose?.load && !(tr()?.wanted?.level > 0),
+      people: () => { const N = G().npc, L = []; for (const list of [N?.active, N?.crowd]) for (const a of list || []) if (a.npc && !a.ab && !(a.kdT > 0) && abs(a.x - P.x) < 7 && abs(a.z - P.z) < 7) L.push(a);
+        const S = N?.ambient?.sim; if (S) for (let i = 0; i < S.N; i++) if (S.ch[i] && abs(S.x[i] - P.x) < 7 && abs(S.z[i] - P.z) < 7) L.push({ x: S.x[i], y: S.y[i], z: S.z[i] }); return L; } }); // 이름 없는 행인도 답한다(npc/ambient-events.js)
+    G().ensureUi?.()?.then?.(u => u?.addHelp?.('인사와 몸짓', m.HELP));
+  }).catch(() => {});
   function strikables() {
     const L = [], N = G().npc, PU = tr()?.dispatch?.custody?.pursuit;
     if (N?.strike) for (const list of [N.active, N.crowd]) for (const a of list || []) if (abs(a.x - P.x) < 4 && abs(a.z - P.z) < 4 && N.strikable(a)) L.push({ ref: a, kind: 'citizen', x: a.x, y: a.y, z: a.z, hit: (h, x, z) => N.strike(a, h, x, z) });
@@ -890,7 +898,7 @@ export function createCarjack(g) {
         const p = seg(j.stance, j.reach, e);
         poseAt(person, p, ground(j.stance), j.inside, 0.12 + 0.4 * e); limbs(person, -1.2 - 0.4 * e, -1.2 - 0.4 * e, 0, 0);
         // 운전자 아바타를 아직 받는 중이면 손잡이를 당기며 기다린다(최대 2.5초, 못 받으면 빈 좌석으로)
-        if (f >= 1 && (!npc || npc.d || npc.failed || j.t > j.dur + 2.5)) next('pull', 0.62);
+        if (f >= 1 && (!npc || npc.d || npc.failed || j.t > j.dur + 2.5)) { globalThis.__koopStreetEvents?.post('theft', j.stance.x, j.stance.z, { y: P.y, who: j }); next('pull', 0.62); } // 둘레 시민이 놀란다(npc/street-events.js)
         break;
       }
       case 'pull': {
@@ -943,8 +951,9 @@ export function createCarjack(g) {
       if (j.cop) w.add(2, T.copTheft);
       else if (agents().some(a => a.police && a.active && hypot(a.motion[4] - P.x, a.motion[6] - P.z) < 160)) w.add(1, j.parked ? T.parkedTheft : T.theft);
       // 세워 둔 차: 빼앗긴 운전자는 없지만 도난 경보가 울리면 신고된다(확률 추정)
-      else if (j.parked) { if (random() < 0.3) { toast(T.alarm); w.add(1, T.parkedTheft); } }
-      else if (j.out || random() < 0.35) w.add(1, T.witness);
+      // 본 시민이 112에 전화를 마쳐야 오른다(life/witness.js). 아무도 없으면 차를 잃은 사람이나 창가의 누군가가 뒤늦게 신고한다. 시간은 추정
+      else if (j.parked) { if (random() < 0.3) { toast(T.alarm); report(j, 'parked', () => w.add(1, T.parkedTheft), 12); } }
+      else report(j, 'theft', () => w.add(1, T.witness), 25);
     }
     setTimeout(() => {
       if (st.mode !== 'drive') return;
@@ -952,6 +961,12 @@ export function createCarjack(g) {
       if (r < 0.45) { const won = 1000 * (1 + ((random() * 30) | 0)); G().quests?.addWon?.(won); toast(fmt(T.cash, { w: won.toLocaleString() })); }
       else if (r < 0.7) toast(pick(ITEMS));
     }, 1400);
+  }
+
+  let thefts = 0;
+  function report(j, kind, done, alone) {
+    const w = globalThis.__koopWitness, p = j.stance || P; if (!w) { done(); return; }
+    w.call({ id: 'theft:' + ++thefts, kind: 'theft', to: 112, x: p.x, y: P.y, z: p.z, see: kind === 'theft' ? 40 : 25, alone, done: called => { if (called) done(); } });
   }
 
   // ---- 4. 내리기: 천천히면 문 열고 내림, 빠르면 굴러 뛰어내리고 차는 굴러간다 ----
@@ -2007,7 +2022,7 @@ export function createCarjack(g) {
       if ((obsT -= dt) <= 0 || !fast && hypot(P.x - obsX, P.z - obsZ) > 18) { obsT = 0.4; rebuildObs(); }
       steerNpcs(lastDt);
       if (C.eject) { if (st.mode === 'drive' && !C.eject.out) CA?.hurt(ME, harmOf(C.eject.imp * .8)); ejectRider(); }
-      stepBlast(); stepHealth(lastDt); fight?.step(lastDt); stepCoast(lastDt); stepNpc(lastDt); stepLaid(lastDt); healthHud?.(CA, me, st.mode);
+      stepBlast(); stepHealth(lastDt); fight?.step(lastDt); hello?.step(lastDt); stepCoast(lastDt); stepNpc(lastDt); stepLaid(lastDt); healthHud?.(CA, me, st.mode);
       if (st.mode === 'drive' && !warmed && D.baseURI) prepareRadio();
       if (st.mode !== 'drive' && station >= 0) radioOn(-1);
       if ((scanT -= dt) <= 0) {
