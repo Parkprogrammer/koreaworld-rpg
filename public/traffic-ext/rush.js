@@ -12,6 +12,7 @@
 //   top(ag, e) -> the speed on an empty road
 //   aside(ag, by, n) -> -1 | 0 | 1: which side a car in a queue leans to when `by` comes up behind it
 //   back(ag, e, dt) -> metres to roll back when it stands too close behind something to steer round it
+//   give(ag, dt): an ordinary car nose to nose with a hurrying one on a narrow road rolls back out of its way
 //   red(ag, L, d) -> the speed over the line of a junction whose light is not green, d metres ahead
 const { min, max, abs, hypot, sqrt, sign, floor } = Math;
 const LOOK = 58, STEP = 2;        // 앞을 보는 거리, 훑는 간격 (m)
@@ -158,8 +159,17 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
       const gap = abs((q[4] - m[4]) * m[7] + (q[6] - m[6]) * m[8]) - (ag.len + w.len * abs(q[7] * m[7] + q[8] * m[8])) / 2; if (gap > 4.5) return 0;
       ag.rhG = 5 - max(0, gap);
     }
-    for (const a of agents) if (a !== ag && a.active) { const p = a.motion, x = p[4] - m[4], z = p[6] - m[6], al = x * m[7] + z * m[8]; if (al < 0 && al > -(ag.len + a.len) / 2 - .9 && abs(x * m[8] - z * m[7]) < (ag.wid + a.wid) / 2 + .2 && abs(p[5] - m[5]) < LEVEL) return stop(); }
+    if (!behind(ag)) return stop();
     const d = min(m[0] - 1, 1.1 * dt, ag.rhG); ag.rhG -= d; if (ag.rhG < 1e-3) ag.rhG = 0; return max(0, d);
+  }
+  /** 뒤에 선 차가 없으면 참 */
+  const behind = ag => { const m = ag.motion; for (const a of agents) if (a !== ag && a.active) { const p = a.motion, x = p[4] - m[4], z = p[6] - m[6], al = x * m[7] + z * m[8]; if (al < 0 && al > -(ag.len + a.len) / 2 - .9 && abs(x * m[8] - z * m[7]) < (ag.wid + a.wid) / 2 + .2 && abs(p[5] - m[5]) < LEVEL) return false; } return true; };
+  function give(ag, dt) {
+    const m = ag.motion, w = ag.gvW || ag._wr, q = w?.motion, x = q && q[4] - m[4], z = q && q[6] - m[6], a = q && x * m[7] + z * m[8];
+    if (!w?.active || !w.ru || ag.cv || m[0] < 2 || a < 0 || q[7] * m[7] + q[8] * m[8] > -.6) { ag.gvW = null; return; }
+    if (!ag.gvW) { if (!(w.rhT > 1.5) || w._wr !== ag || m[1] > .3) return; ag.gvW = w; ag.gvT = 0; }
+    const gap = a - (ag.len + w.len) / 2; if ((ag.gvT += dt) > 12 || gap > 14) { ag.gvW = null; return; }
+    m[1] = 0; if (gap < 9 && behind(ag)) m[0] -= min(m[0] - 1, 1.6 * dt);
   }
   const top = (ag, e) => topSpeed(e.w || 6, e.c ?? 4, ag.len);
   /** 녹색이 아닌 교차로: 가로지르는 차나 건너는 사람이 가까우면 시속 30 km로 살피며, 비어 있으면 거의 그대로 지나간다 */
@@ -171,5 +181,5 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
     }
     return sqrt(225 + 2 * BRAKE * max(0, d));
   }
-  return { steer, ahead, top, red, aside, back };
+  return { steer, ahead, top, red, aside, back, give };
 }
