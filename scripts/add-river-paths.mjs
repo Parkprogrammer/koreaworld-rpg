@@ -5,7 +5,7 @@
  * Problem: the chunks hold about half of the paths beside Dorimcheon, Yangjaecheon and other streams, and a cycle path looked the same as a footpath.
  *   1. A ground path (class 7, 2.6 m) that runs along a cycle path of the map becomes 3.1 m wide.
  *   2. Stretches of the map with no way within APART metres are added: 3 m for a cycle path, 2.7 m for a footpath.
- *   The width is the mark: 3 and 3.1 m are cycle paths (src/chunk-worker.js paints their lines), 2.7 and 3 m are the added ones, so a second
+ *   The width is the mark: 3 and 3.1 m are cycle paths (public/structs/road-structs.js marks them, road.1.1.glsl paints their lines), 2.7 and 3 m are the added ones, so a second
  *   run replaces them. Street fits leave added paths out and read 3.1 as 2.6 (public/structs/road-paint.js).
  * A new stretch ends at a street, a building, the water and at a wall or step in the ground. It is cut at the 500 m chunk borders.
  * Estimates: the widths (a two-way cycle path is at least 3 m wide by the rule for cycle facilities), the height (the path lies on the terrain).
