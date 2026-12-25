@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3158,
-  "layer2Assets": 3053,
+  "totalAssets": 3159,
+  "layer2Assets": 3054,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -46577,6 +46577,35 @@
             0.00390625,
             0.00390625,
             0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-campus.glb",
+      "watermarkId": "models/heroes/pangyo1-campus.glb",
+      "sha256": "a5420af50f358e0ae275d443970c7620cf5b3e101e0ae80f418d4bb00ff7638b",
+      "bytes": 574360,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2511,
+      "matchedBits": 2297,
+      "matchRate": 0.914775,
+      "zScore": 41.5686,
+      "tris": 15715,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
           ],
           "t": [
             0,
