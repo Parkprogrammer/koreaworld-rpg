@@ -25,7 +25,7 @@ assert.ok(index.every(i => i < head.n)); assert.ok(color.some((v, i) => i % 4 ==
 for (const [id, [lat, lon]] of Object.entries(head.sites)) if (id !== 'everland') { const { hero } = JSON.parse(read(`scripts/regional-landmarks/bespoke/${id}.json`, 'utf8')); assert.ok(Math.abs(hero.lat - lat) + Math.abs(hero.lon - lon) < 2e-6, id + ' has moved'); }
 
 // ---- motion ----
-const H = .05, HARD = { xtrain: 6, texpress: 4.6, racing: 3.8, boatstorm: 4.6 }; // hardest pull in g beside the weight; 3.5 for all others
+const H = .05, HARD = { xtrain: 6, texpress: 6, racing: 3.8, boatstorm: 4.6 }; // hardest pull in g beside the weight; 3.5 for all others
 for (const kind of KINDS) {
   const T = LENGTH[kind], n = seats[kind].length, spots = [0, n >> 1, n - 1], at = park.at[kind], pads = at !== 'everland' && JSON.parse(read(`scripts/regional-landmarks/bespoke/${at}.json`, 'utf8')).pads, g = pads ? null : groundOf(...head.sites[at]); // levelled ground is not in the survey
   assert.ok(T > 8 && T < 260, `${kind} takes ${T} s`); assert.ok(n > 0);

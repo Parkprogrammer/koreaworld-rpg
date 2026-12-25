@@ -15,7 +15,7 @@ import { rowsOf, clock, bends, wayWith } from './timetable.mjs';
 export function ways() {
   const out = [], X = looper.route(), xf = frames(X.P, X.ups); out.push(wayWith('xtrain', rowsOf(X.P, xf.map(f => f.up), 1.6, true), { floor: 2.8, glide: 8, slow: 16, pull: 4.4 }));
   const E = coasterTrack(expressRoute(), { beam: () => {} }), P = smooth(E.map(f => f.center), 1.8, true), up = P.map(p => { let best = E[0], d = 1e9; for (const f of E) { const e = V(f.center).distanceToSquared(V(p)); if (e < d) { d = e; best = f; } } return best.up; }), ups = up.map((_, i) => [0, 1, 2].map(k => { let s = 0; for (let j = -3; j <= 3; j++) s += up[(i + j + up.length) % up.length][k]; return s / 7; }));
-  out.push(wayWith('texpress', rowsOf(P, ups, 2, true), { floor: 3.4, slow: 20, mu: .014, k: .0007, brake: 3.4 }));
+  out.push(wayWith('texpress', rowsOf(P, ups, 2, true), { floor: 3.4, slow: 20, pull: 3.8, mu: .014, k: .0007, brake: 3.4 }));
   { // once round, a stop in the station, and the same way backwards
     const R = racer(), way = rowsOf(R.P, R.ups, RACE, true), y = way.pts.map(p => p[1]), o = { floor: 3, cap: 11, slow: 6 }, stop = 4, tight = bends(way, 2.2), first = tight[0];
     const there = clock([...y, y[0]], way.step, { ...o, limit: [...tight, first] }), back = clock([y[0], ...y.toReversed()], way.step, { ...o, limit: [first, ...tight.toReversed()] }), T = there.at(-1);

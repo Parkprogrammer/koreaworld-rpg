@@ -23,7 +23,7 @@ export function rowsOf(P, ups, step, closed) {
 export function clock(y, step, { floor: low = 2.4, cap = 99, mu = .018, k = .0009, brake = 2.6, slow = 0, start = .7, limit = [], glide = low }) {
   const crest = y.indexOf(max(...y));
   const n = y.length, v = new Array(n).fill(0); let e = 0;
-  for (let i = 1; i < n; i++) { const dy = y[i] - y[i - 1]; e = max(0, e - 2 * 9.81 * dy - 2 * (mu * 9.81 + k * e) * step); const s = i * step; const least = i > crest ? min(glide, Math.sqrt(low * low + 5 * (i - crest) * step)) : low; e = min(max(e, least * least), cap * cap, limit[i] ?? 1e9, 2 * start * s + .02, s < slow ? low * low : 1e9); v[i] = Math.sqrt(e); }
+  for (let i = 1; i < n; i++) { const dy = y[i] - y[i - 1]; e = max(0, e - 2 * 9.81 * dy - 2 * (mu * 9.81 + k * e) * step); const s = i * step; const least = i > crest ? min(glide, Math.sqrt(low * low + 5 * (i - crest) * step)) : low; e = min(max(e, least * least), cap * cap, limit[i] ?? 1e9, 2 * start * s < low * low ? 2 * start * s + .02 : 1e9, s < slow ? low * low : 1e9); v[i] = Math.sqrt(e); }
   for (let i = n - 2, e2 = 0; i >= 0; i--) { const s = (n - 1 - i) * step; e2 = min(limit[i] ?? 1e9, (s < slow ? max(0, min(low * low, 2 * .7 * s + .02)) : e2 + 2 * brake * step)); v[i] = min(v[i], Math.sqrt(e2)); }
   v[0] = v[n - 1] = 0; const T = [0]; for (let i = 1; i < n; i++) T.push(T[i - 1] + 2 * step / max(.12, v[i] + v[i - 1])); return T;
 }
