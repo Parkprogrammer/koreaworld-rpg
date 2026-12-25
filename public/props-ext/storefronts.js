@@ -3,14 +3,14 @@
 //   A front lies on the game's own shop wall. Room, glass, door and real sign stay, so every shop can still be entered.
 //   shop-frames.js, shop-alley-dress.js (awnings) and shop-fronts.js (goods, bikes) leave a bay with a front of its own alone: owns().
 //   Which front stands where is an estimate unless the data's note names a photograph (scripts/snu-station/FRONTS.md).
-//   Drawing: one mesh for all areas (+1 draw call within RANGE of a front, no shadow pass), at most LIMIT triangles, nearest bays first,
-//   three levels of detail by distance. Built 1.2 ms a frame when the player has moved STEP metres. Out of the main bundle.
+//   Drawing: one mesh for all areas (+1 draw call within RANGE of a front, no shadow pass), at most LIMIT triangles (LOW on low settings, without the
+//   nearest level), nearest bays first, three levels of detail by distance. Built 1.2 ms a frame when the player has moved STEP metres. Out of the main bundle.
 import { shopFronts, stairOf, taken } from './shop-frames.js';
 import { partsOff } from './box-set.js';
 import { front, writer } from './storefront-kit.js';
 
 export const FILES = ['sharosu', 'station-back', 'gwanak-west', 'north', 'nakseongdae'];
-export const BOX = [-2760, -1480, 9120, 9960], RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500;
+export const BOX = [-2760, -1480, 9120, 9960], RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
 const cell = (x, z) => Math.round(x / 4) + ',' + Math.round(z / 4);
 
 /** Finds the entry of a wall by its middle (within 1.2 m) and the way it faces (degrees, 0 = north, 90 = east) */
@@ -87,7 +87,8 @@ else totalEmissiveRadiance+=uSfN*diffuseColor.rgb*vec3(1.,.86,.68)*(.10+sfGlow);
 export function createStorefronts({ THREE }, scene) {
   const G = () => globalThis.__game, Q = new URLSearchParams(globalThis.location?.search), night = { value: 0 };
   let find = null, asked = false, mesh = null, job = null, key = '', dead = false, raf = 0, wait = 0, rev = 0;
-  const listeners = globalThis.__storefrontsChanged ||= new Set(), known = new Map(); // whoever draws things a front replaces
+  const listeners = globalThis.__storefrontsChanged ||= new Set(); // whoever draws things a front replaces
+  let known = new Map();
   const stats = globalThis.__storefronts = {
     bays: 0, triangles: 0, longest: 0, get rev() { return rev; },
     // Does the bay whose middle is near (x, z) have a front of its own?
@@ -96,12 +97,15 @@ export function createStorefronts({ THREE }, scene) {
   const tiles = () => { const t = G().streamer.relief?.tiles; return t ? [...t.values()].filter(e => e.tx >= -6 && e.tx <= -3 && e.tz >= 18 && e.tz <= 19) : []; };
   // Every bay with a front: [x, z, width, the quad, index of the bay, its front]. Worked out once for each loaded wall geometry.
   const read = new WeakMap();
-  function baysOf(e) {
+  function* baysOf(e) {
     const geo = (e.waiting ? e.back : e)?.group?.userData.shopGeo, a = geo?.attributes, rects = e.signMesh?.userData.rects;
     if (!a?.position?.array?.length || !a.normal?.array?.length || !a.uv?.array?.length) return [];
     const was = read.get(geo); if (was && was.signs === e.signMesh?.id) return was.list;
-    const list = [];
-    for (const f of shopFronts(a.position.array, a.normal.array, a.uv.array, 0, 0, Infinity)) {
+    const list = [], quads = shopFronts(a.position.array, a.normal.array, a.uv.array, 0, 0, Infinity);
+    yield;
+    let done = 0;
+    for (const f of quads) {
+      if (!(++done & 63)) yield;
       const [x, z, rx, rz, nx, nz, , height, width, first, dir, n, seed, , , start] = f, w = find(x + rx * width * n / 2, z + rz * width * n / 2, nx, nz);
       if (!w) continue;
       w.bays.forEach((o, i) => {
@@ -121,36 +125,42 @@ export function createStorefronts({ THREE }, scene) {
   }
   function* build(px, pz) {
     const all = [], g = G(), coll = g.streamer.collider;
-    known.clear();
-    for (const e of tiles()) { for (const b of baysOf(e)) { all.push(b); const k = Math.round(b[0] / 2) + ',' + Math.round(b[1] / 2); known.has(k) ? known.get(k).push(b) : known.set(k, [b]); } yield; }
+    const at = new Map();
+    for (const e of tiles()) { for (const b of yield* baysOf(e)) { all.push(b); const k = Math.round(b[0] / 2) + ',' + Math.round(b[1] / 2); at.has(k) ? at.get(k).push(b) : at.set(k, [b]); } yield; }
+    known = at;
     const near = all.map(b => [Math.hypot(b[0] - px, b[1] - pz), b]).filter(([d, b]) => d < RANGE && (px - b[0]) * b[3][4] + (pz - b[1]) * b[3][5] > -9).sort((p, q) => p[0] - q[0]);
-    const W = writer();
+    const W = writer(), low = partsOff(g, Q.get('relief')), limit = low ? LOW : LIMIT;
     let count = 0;
     for (const [d, [mx, mz, width, f, i, o]] of near) {
       const [x, z, rx, rz, nx, nz, y, height, , first, dir] = f, s = i * width, bay = first + i * dir, X = x + rx * s, Z = z + rz * s;
       const ground = (u, v) => { const h = g.surfaceAt?.(u, v, y + .5); return h > y - .8 && h < y + .8 ? h : y; };
       W.put({ x: X, y, z: Z, rx, rz, nx, nz, ky: height / 4.2, ground }, Math.abs(Math.round(mx * 7 + mz * 13)) % 251);
       const can = (a, e) => { const u = X + rx * a + nx * e, v = Z + rz * a + nz * e; return coll.kindAt?.(u, v) !== 1 && !(coll.roofAt?.(u, v, Infinity) > y + 2); };
-      front(W, { s: Math.abs(Math.round(mx * 7 + mz * 13)) % 251, ...o }, width, bay, d < NEAR ? 2 : d < MID ? 1 : 0, can);
+      front(W, { s: Math.abs(Math.round(mx * 7 + mz * 13)) % 251, ...o }, width, bay, d < NEAR && !low ? 2 : d < MID ? 1 : 0, can);
       count++;
-      if (W.triangles > LIMIT) break;
+      if (W.triangles > limit) break;
       if (!(count & 1)) yield;
     }
-    return { W, count, total: all.length };
-  }
-  function show({ W, count, total }, px, pz) {
-    if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); }
-    stats.bays = count; stats.triangles = W.triangles; stats.total = total;
-    if (!count) { mesh = null; return; }
-    const n = W.P.length / 3, geo = new THREE.BufferGeometry(), ox = Math.round(px), oz = Math.round(pz), P = new Float32Array(n * 3), N = new Int8Array(n * 4), C = new Uint16Array(n * 4), U = new Int16Array(n * 2), F = new Uint8Array(n * 4);
+    // Packed into small number types: 32 bytes a corner.
+    const n = W.P.length / 3, ox = Math.round(px), oz = Math.round(pz), P = new Float32Array(n * 3), N = new Int8Array(n * 4), C = new Uint16Array(n * 4), U = new Int16Array(n * 2), F = new Uint8Array(n * 4);
     for (let i = 0; i < n; i++) {
+      if (!(i % 1500)) yield;
       P[i * 3] = W.P[i * 3] - ox; P[i * 3 + 1] = W.P[i * 3 + 1]; P[i * 3 + 2] = W.P[i * 3 + 2] - oz;
       for (let k = 0; k < 3; k++) { N[i * 4 + k] = Math.round(W.N[i * 3 + k] * 127); C[i * 4 + k] = Math.round(Math.max(0, Math.min(1, W.C[i * 3 + k])) * 65535); }
       C[i * 4 + 3] = 65535; U[i * 2] = Math.round(W.U[i * 2] * 100); U[i * 2 + 1] = Math.round(W.U[i * 2 + 1] * 100);
       F[i * 4] = W.F[i * 3]; F[i * 4 + 1] = W.F[i * 3 + 1]; F[i * 4 + 2] = Math.round(W.F[i * 3 + 2] * 255);
     }
+    yield;
+    const I = n < 65536 ? new Uint16Array(W.I) : new Uint32Array(W.I);
+    return { count, total: all.length, triangles: W.triangles, P, N, C, U, F, I, ox, oz };
+  }
+  function show({ count, total, triangles, P, N, C, U, F, I, ox, oz }) {
+    if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); }
+    stats.bays = count; stats.triangles = triangles; stats.total = total;
+    if (!count) { mesh = null; return; }
+    const geo = new THREE.BufferGeometry();
     for (const [k, a, s, norm] of [['position', P, 3], ['normal', N, 4, true], ['color', C, 4, true], ['aUv', U, 2], ['aSf', F, 4, true]]) geo.setAttribute(k, new THREE.BufferAttribute(a, s, !!norm));
-    geo.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(W.I) : new Uint32Array(W.I), 1)); geo.computeBoundingSphere();
+    geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.computeBoundingSphere();
     mesh = new THREE.Mesh(geo, show.m ||= material(THREE, night)); mesh.name = 'storefronts'; mesh.position.set(ox, 0, oz); mesh.receiveShadow = true; mesh.raycast = () => {};
     scene.add(mesh);
   }
@@ -163,18 +173,18 @@ export function createStorefronts({ THREE }, scene) {
       if (!asked) { asked = true; Promise.all(FILES.map(f => fetch(new URL(`../data/storefronts/${f}.json`, import.meta.url)).then(r => r.ok ? r.json() : { walls: [] }))).then(j => { find = wallIndex(j); }, () => { asked = false; }); }
       return;
     }
-    if (partsOff(g, Q.get('relief'))) { if (mesh) drop(); if (known.size) { known.clear(); rev++; for (const f of listeners) f(); } return; }
+    if (Q.get('relief') === '0') { if (mesh) drop(); if (known.size) { known.clear(); rev++; for (const f of listeners) f(); } return; }
     night.value = g.streamer.relief.night?.value ?? 0;
     if (!job && ++wait >= 12) {
       wait = 0;
       const k = [Math.round(p.x / STEP), Math.round(p.z / STEP), ...tiles().map(e => ((e.waiting ? e.back : e)?.group?.userData.shopGeo?.id || 0) + '.' + (e.signMesh?.id || 0))].join();
-      if (k !== key) { key = k; job = { run: build(p.x, p.z), x: p.x, z: p.z }; stats.longest = 0; }
+      if (k !== key) { key = k; job = { run: build(p.x, p.z) }; stats.longest = 0; }
     }
     if (!job) return;
     const t0 = performance.now();
     do {
       const r = job.run.next();
-      if (r.done) { const was = stats.total; show(r.value, job.x, job.z); job = null; if (was !== r.value.total) { rev++; for (const f of listeners) f(); } break; }
+      if (r.done) { const was = stats.total; show(r.value); job = null; if (was !== r.value.total) { rev++; for (const f of listeners) f(); } break; }
     } while (performance.now() - t0 < budget);
     stats.longest = Math.max(stats.longest, performance.now() - t0);
   }

@@ -42,7 +42,7 @@ One line a wall: `{"at":[x,z],"face":degrees,"bays":[front or null, ...],"note":
 
 ## Limits
 
-- One mesh for all areas: +1 draw call in all, none for a further area. At most 19,500 triangles at any place (`LIMIT`), nearest bays first, built 1.2 ms a frame. Phones on the low setting and `?relief=0` keep the plain fronts.
+- One mesh for all areas: +1 draw call in all, none for a further area. At most 19,500 triangles at any place (`LIMIT`), nearest bays first, built 1.2 ms a frame. The low setting (some phones) gets at most 9,000 and no finest level. `?relief=0` keeps the plain fronts.
 - No company logos, chain interiors or brand colours copied from a real chain. No letters on a front: names come from the game's signs. Photographs are looked at, never stored.
 - Bays that are the stairs to the floors above stay as they are, unless a real shop's sign hangs there.
 - Beyond 95 m, and in the PC client, the plain fronts remain.

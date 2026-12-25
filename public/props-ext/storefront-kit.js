@@ -96,6 +96,10 @@ export const KINDS = {
 };
 export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat'], OUT = ['bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
+// Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
+const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
+export const behindSign = (c, trim) => light(c) < .3 ? c : Math.min(...c) < Math.max(...c) * .45 ? mul(c, .42) : light(trim) < .2 ? trim : rgb('#3a3c3f');
+
 /** One bay. w its width, bay its number (which side the door is on), lv 2 near, 1 middle, 0 far.
  *  can(a, d): may something stand there (not on the carriageway). open: false while the shutter is down. */
 export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
@@ -108,7 +112,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
   W.box(0, e, FOOT, H, 0, dep, c, wall, 'b'); W.box(w - e, w, FOOT, H, 0, dep, c, wall, 'b');
   if (left) W.box(e, da - .03, FOOT, H, 0, dep - .02, c, wall, 'btlr'); else W.box(db + .03, w - e, FOOT, H, 0, dep - .02, c, wall, 'btlr');
   W.box(e, w - e, 2.42, H, 0, dep - .01, c, wall, 'lrt');
-  if (k.top) { W.shade = 1; W.box(0, w, H, 4.12, 0, .13, k.tc ? rgb(k.tc) : c, S[k.top] ?? 0, near ? '' : 'b'); if (hood) W.shade = .72; }
+  if (k.top) { W.shade = 1; W.box(0, w, H, 4.12, 0, .13, k.tc ? rgb(k.tc) : behindSign(c, trim), S[k.top] ?? 0, near ? '' : 'b'); if (hood) W.shade = .72; }
   else W.box(0, w, H, 3.2, 0, .12, trim, 0);
   // The window beside the door.
   const win = k.win, sill = Math.min(1.3, k.sill ?? .4), span = x1 - x0;
