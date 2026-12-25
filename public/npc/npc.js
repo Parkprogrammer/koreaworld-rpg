@@ -21,6 +21,9 @@ import { street } from './street-events.js';
 import { witness } from '../life/witness.js';
 import { createCallers } from '../life/callers.js';
 import { createReacts } from './street-reacts.js';
+import { createSirens } from './sirens.js';
+import { createDread } from './dread.js';
+import { createGreetBack, MOST } from './greet-back.js';
 import { createRoomHost } from './room-reacts.js';
 import { createBubble } from './speech-bubble.js';
 import { createStreetScenes } from './street-scenes.js';
@@ -102,6 +105,8 @@ function Citizen() {
   this.ntL = undefined; this.ntF = undefined; this.ntG = undefined; this.ntT = undefined; this.ntV = undefined; this.ntVt = undefined;
   this.ntC = undefined; this.ntP = undefined; this.ntI = undefined; this.ntX = undefined; this.ntZ = undefined; this.ntU = undefined;
   this.ntD = undefined; this.ntB = undefined; this.ntH = undefined; this.ntJ = undefined;
+  // sirens.js, dread.js, greet-back.js
+  this.snR = undefined; this.snT = undefined; this.snN = undefined; this.frN = undefined; this.gbN = undefined; this.gbC = undefined;
   this.gP = undefined; this._cp = undefined; this.gm = undefined; this.gl = undefined; this._wt = undefined; this.rd = undefined;
   this.hs2 = undefined; this._hurryLeft = undefined; this._kidLag = undefined; this._kidSpd = undefined; this._kidT = undefined;
   this._bd = undefined; this._bdT = undefined; this.talkT = undefined; this.w = undefined; this.say = undefined; this.ks = undefined;
@@ -1073,7 +1078,7 @@ export function createNpcManager(
   // 동네 소문: 플레이어가 한 일(태워다 줌 h, 말벗 j, 사람을 침 x)이 그 동네(구, 지역)에 사흘 동안 소문으로 돈다. 모르는 시민도 가끔 아는 척한다
   const repKey = KEY + '.rep', rep = ldJ(repKey, {});
   const repAdd = k => { if (!curGu) return; rep[curGu] = { k, t: Date.now() }; svJ(repKey, rep); };
-  // 시민별로 내가 한 일 하나를 기억한다 (h 태워다 줌, j 말벗, b 부딪힘, x 차로 침, w 사고 목격). 큰 일은 7일 동안 작은 일로 덮이지 않는다. 30일 지나면 잊는다
+  // 시민별로 내가 한 일 하나를 기억한다 (h 태워다 줌, j 말벗, b 부딪힘, x 차로 침, f 주먹으로 때림, w 사고 목격). 큰 일은 7일 동안 작은 일로 덮이지 않는다. 30일 지나면 잊는다
   let contact = null, offering = false, lastPrompt = '';
   const deedKey = KEY + '.deed', deeds = ldJ(deedKey, {});
   const deed = (u, k, l = '') => {
@@ -2194,11 +2199,25 @@ export function createNpcManager(
   const FOE = { get x() { return st.pos.x; }, get z() { return st.pos.z; }, on: () => st.mode === 'walk' && !st.stay && !CA.of('player'), hp: a => CA.hp(a.npc?.uuid), quiet: () => globalThis.__koopFight?.since ?? 99, hit: (harm, nx, nz) => globalThis.__koopFight?.hurt(harm, nx, nz) };
   function strike(a, harm, nx, nz) {
     if (!strikable(a)) return false; const s = sin(a.yaw || 0), c = Math.cos(a.yaw || 0), x = nx * c - nz * s, z = nx * s + nz * c;
-    injure(a, harm * (ageOf(a) >= 65 ? 1.3 : 1)); deed(a.npc.uuid, a.fell ? 'x' : 'b'); a.talkT = 0;
+    injure(a, harm * (ageOf(a) >= 65 ? 1.3 : 1)); deed(a.npc.uuid, 'f'); a.talkT = 0;
     if (a.fell) { if (a.act?.fight) a.act = undefined; throwDown(a, nx * 1.3, nz * 1.3, .3, .5); a.kdT = 9; return 'down'; }
     a.shv = { t: 0, x, z, hard: min(1, .3 + harm / 36), fall: false, front: z > .35, k: 0, rise: false, fresh: false };
     a.x += nx * .12; a.z += nz * .12; coll.push?.(a, .3, a.y + .5); reacts.struck(a, FOE); return 'hit';
   }
+  reacts.foe = FOE;
+  // Sirens (sirens.js), people who are afraid of the player (dread.js), and the answer to a greeting of the player (greet-back.js)
+  const sirenCar = { x: 0, z: 0, fx: 0, fz: 1, v: 0 };
+  const sirens = createSirens({ agents: () => globalThis.__game?.traffic?.agents, own() {
+    const c = st?.mode === 'drive' && st.car, s = sirenCar; if (!c?.pos || !globalThis.__game?.fleet?.sirenOn) return null;
+    s.x = c.pos.x; s.z = c.pos.z; s.fx = -sin(c.yaw); s.fz = -Math.cos(c.yaw); s.v = c.speed; return s;
+  }, crowd: s => amb?.sim.react.siren(s) });
+  const known = a => (pAff.get(a.npc.uuid) || 0) > .1 || !!saved[a.npc.uuid]?.bond, loose = a => canStop(a) && !a.re && !a.hl && !(a.talkT > 0 || a.dgT > 0) && !a.bondUntil && !a.afterMeet && !(open && sel?.uuid === a.npc?.uuid);
+  const dread = createDread({ deed: u => deeds[u], avoid: reacts.avoid, foe: FOE, free: a => loose(a) && !(a.wt > 99) });
+  const greetBack = createGreetBack({ known, free: loose, frighten: (a, d) => dread.step(a, d, simT, true),
+    stop(a, s) { if (a.sit || a.st || a.wt > 99 || a.cmp) return; a.wt = max(a.wt || 0, s); a.ntF = simT + s; },
+    liked(a) { const u = a.npc.uuid; if (known(a) && !(a.gbC > 0)) pAff.set(u, min(1, (pAff.get(u) || 0) + .01)); } });
+  const waved = w => { if (w.what === 'antic') notice.antic(); else if (!guestOnly && !room?.kind) { const n = greetBack.waved(active.concat(crowd), w, simT); amb?.sim.react.greet(w, MOST - n); } };
+  (globalThis.__koopGreet ||= new Set()).add(waved);
   function throwDown(a, vx, vz, vy, spin) {
     a.shv = undefined; a.kdT = 4.5 + min(3, vy * .4); a.kdA = true; a.kdR = 0; a.kdS = -spin; a.kdVx = vx; a.kdVz = vz; a.kdVy = vy; a.y = (a.y ?? PC.y) + .2; a.wt = 0;
   }
@@ -2523,7 +2542,7 @@ export function createNpcManager(
     ground: (x, z) => { const s = swA(x, z), y = s > -1e8 ? s : heightAt(x, z), f = globalThis.__game?.landmarks?.platformAt?.(x, z, y, .6, true); return f > y ? f : y; },
     groundLow: lowY, // walkways below street level (stream-walks.js): not a pavement that overhangs the channel
     walk: (mx, mz, dx, dz, x, z, y, via, speed) => {
-      if (!walkSignal(mx, mz, dx, dz)) return false;
+      if (!walkSignal(mx, mz, dx, dz) || sirens.on && sirens.near(mx, mz)) return false;
       const site = via?.[6]?.site;
       // A single-file landing cannot take a second wave through the
       // foreground walkers. Give those at the same crossing priority.
@@ -2535,7 +2554,7 @@ export function createNpcManager(
       ambCross.spd = site ? speed : 1.35;
       return crossingClear(ambCross, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz, via);
     },
-    red: (mx, mz, dx, dz) => !!pedGo && !pedGo(mx, mz, dx, dz, 0, 0),
+    red: (mx, mz, dx, dz) => !!pedGo && !pedGo(mx, mz, dx, dz, 0, 0) || sirens.on && sirens.near(mx, mz),
   };
   // 사람은 public/people/street.js가 그린다. 문제가 생기면 모두 치우고 잠시 뒤 다시 불러온다(people/switch.js). 그동안에도 시민은 계속 살고 말을 걸 수 있다
   const keepPeople = onGiveUp(() => { const old = nearAv; nearAv = nearP = null; old?.dispose(); amb?.reopen(); });
@@ -2898,7 +2917,7 @@ export function createNpcManager(
       propGh.push(p);
     }
     flow.frame(all, dt, shopper, px-pvX, pz-pvZ, ambGh, propGh);
-    carFrame(dt); casualtyFrame(); hitCd -= dt; reacts.frame(all, simT); callers.frame(all);
+    carFrame(dt); casualtyFrame(); hitCd -= dt; reacts.frame(all, simT); callers.frame(all); sirens.frame(simT, dt, px, pz); if (greetBack.busy) greetBack.frame(simT);
     steps++; stepped = 0; for (const k of kinds.values()) k.n = 0;
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];
@@ -2983,7 +3002,7 @@ export function createNpcManager(
       if (a.xg) a._crossWalk = true; else a._lrOn = a._red = 0;
       if (a.xg && !(a.wt >= .05) && !a.re?.hot) {
         const [mx, mz, dx, dz] = a.xg === 1 ? [(a.x + tx) / 2, (a.z + tz) / 2, tx - a.x, tz - a.z] : a.xg;
-        if (walkSignal(mx,mz,dx,dz) && (!a._np?.via && !a._np?.meal || crossingClear(a, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz))) {
+        if (walkSignal(mx,mz,dx,dz) && !(sirens.on && sirens.near(mx,mz)) && (!a._np?.via && !a._np?.meal || crossingClear(a, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz))) {
           // 파란불로 바뀐 순간 모두 함께 떠나지 않는다: 반응 .4~1.8초, 화면을 보던 사람은 .8초 더 (보행자 출발 지연 관찰의 크기만 따른 추정)
           // 좌우 살피기는 파란불을 본 그 순간(기다리던 사람) 또는 바로 내려설 때 시작한다
           if (a._red) { a._red = 0; a.wt = .4 + ((((g && !g.ab ? g : a).hs0) >>> 3) % 15) * .1 + (a.ws === STY.screen && !g ? .8 : 0); } // 일행은 앞사람과 같은 때 함께 출발
@@ -3080,6 +3099,7 @@ export function createNpcManager(
         a.gw = a.bondLeave = 0;
         a.rainHeard &= ~(OTHER_STREET | SHARED_STREET);
       }
+      if (dp < 11 && a.npc && deeds[a.npc.uuid] && sameLevel(a, playerPos) && dread.step(a, dp, simT)) a.gw = simT + 90;
       // 아는 시민(호감 .1 이상이거나 대화한 적 있음)은 길에서 먼저 알아보고 잠깐 서서 손 흔들며 인사한다. 인사마다 호감이 조금 오른다.
       // 단골 얼굴: 대화하지 않아도 20분 넘게 간격을 두고 세 번 마주친 시민은 얼굴을 익혀 먼저 아는 척한다 (seen, localStorage)
       if (!reserved && !a.afterMeet && walking && dp < 4.5 && !(a.chatGap > 0 || a.gw > simT) && !a.bondLeave && a.npc && canStop(a) && sameLevel(a,playerPos)) {
@@ -3094,7 +3114,7 @@ export function createNpcManager(
           a.gw = simT + 3;
         } else if (dl && !(hello && dd[0] === 'j') && (!dd[3] || (a.hs0 + (simT | 0)) % 2 === 0)) {
           if (!dd[3]) { dd[3] = 1; svJ(deedKey, deeds); } a.gm = simT + 5; a.gl = fmtTpl(dl[a.hs0 % dl.length], [dd[1]]);
-          if (dd[0] === 'x' || dd[0] === 'w') { a.ang = simT + 5; pAff.set(u, max(0, af - .02)); }
+          if (dd[0] === 'x' || dd[0] === 'f' || dd[0] === 'w') { a.ang = simT + 5; pAff.set(u, max(0, af - .02)); }
           else if (dd[0] === 'b') { if (dd[1] === 'sorry') a.wv = 1.5; }
           else { a.wv = 2.2; pAff.set(u, min(1, max(af, .12) + .02)); }
         } else {
@@ -3214,6 +3234,7 @@ export function createNpcManager(
         }
       }
       if (notice.on) notice.step(a, dp);
+      if (sirens.on) sirens.step(a, canStop(a) && !a.sit && !a.st && !a.cmp && !(a.wt > 99));
       if (a.wv > 0) a.wv -= dt;
       const ps = !rw && (glance || linger || a.plazaLook || nc || spc || tk || hl || gr || a.wt > 0 || a.wv > 0 || (g && (g.talkT > 0 || g.grT > 0 || g.wt > 0)));
       let mv = false, lx = 0, lz = 0, lk = 0, keepUp = .35;
@@ -3281,7 +3302,7 @@ export function createNpcManager(
             speed = pair.pace(a, speed, (dxP * lx + dzP * lz) / dt);
           // 건너는 중에 보행등이 깜빡이기 시작하면 걸음을 재촉한다 (1.3배, 초속 2.3 m까지, 추정). 일행은 앞사람을 따라 빨라진다
           if (a._crossWalk && !rw && !g && !a._np?.via?.[6]?.site) {
-            if (!(a.hurN > simT)) { a.hurN = simT + .4; a.hur = pedGo && rem > 2 && !walkSignal(a.x, a.z, lx, lz); }
+            if (!(a.hurN > simT)) { a.hurN = simT + .4; a.hur = rem > 2 && (pedGo && !walkSignal(a.x, a.z, lx, lz) || sirens.on && sirens.near(a.x, a.z)); }
             if (a.hur) speed = max(speed, min(2.3, speed * 1.3));
             if (a.rushT > simT) speed = max(speed, 2.8);
           }
@@ -3555,6 +3576,7 @@ export function createNpcManager(
       }
       if (a.gesture === 'phone' || a.wsPh && a.gaitMode > 0) ht = 0;
       if (a.ntL > simT && !a.sit) ht = notice.head(a);
+      else if (a.snT > simT && a.snR) { const r = atan2(a.snR.x - a.x, a.snR.z - a.z) - a.yaw, q = atan2(sin(r), cos(r)); ht = abs(q) > 2.6 ? 0 : cl(q, -1.15, 1.15); }          // a siren goes by
       if (a.re) { const p = reacts.gaze(a); if (p) { const r = atan2(p.x - a.x, p.z - a.z) - a.yaw; ht = cl(atan2(sin(r), cos(r)), -1.05, 1.05); } else ht = a.re.hot ? 0 : ht; if (a.re.mate) a.chat = 1; }
       if (a.dgL > simT && PC.on) { const r = atan2(PC.x - a.x, PC.z - a.z) - a.yaw; ht = cl(atan2(sin(r), cos(r)), -1.05, 1.05); }
       // 건널목에 내려서는 첫 걸음에 왼쪽(가까운 차로의 차가 오는 쪽), 이어 오른쪽을 본다 (walk-style.js crossLook, 몫은 추정)
@@ -3759,7 +3781,7 @@ export function createNpcManager(
     shade?.dispose();
     busSeats?.reset();
     endMetro();
-    disposed = true; ready = false; removeEventListener('koop:act',rememberSupport); sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); keepPeople(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
+    disposed = true; ready = false; removeEventListener('koop:act',rememberSupport); globalThis.__koopGreet?.delete(waved); sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); keepPeople(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
     kinds.clear(); guMap.clear(); guC.length = subPts.length = hubPts.length = 0; scene.remove(ringMesh);
     amb?.dispose(); amb = null;
     ringGeo.dispose(); ringMat.dispose();

@@ -29,6 +29,9 @@ export const FLOOR = 9, BUMP = 2.2;
 // 거리의 사람들(시민, 경찰관, 운전자, 자전거 탄 사람)은 STREET(시속 22 km)부터 스스로 일어나지 못한다. 크게 다치지 않아도 차에 치여 나가떨어진
 //   사람은 그 자리에 누워 구급차를 기다린다(추정). 플레이어만 놀이를 위해 FLOOR를 쓴다.
 export const STREET = 6;
+// 탈것 사고에서 한 번에 잃은 속도(m/s)로 체력 100이 바닥나는 세기. 오토바이에서 튕겨 나온 사람은 RIDER(시속 43 km), 차 안의 사람은 안전띠와 에어백이
+//   있어 CABIN(시속 65 km). 그보다 약하면 속도의 제곱만큼만 체력이 깎이고, 남은 체력이 있으면 쓰러지지 않는다. 터진 차 안에서는 BLAST만큼 다친다(모두 추정).
+export const RIDER = 12, CABIN = 18, BLAST = 130;
 export const harmOf = (speed, age = 40, floor = FLOOR) => (speed > BUMP ? 100 * (speed / floor) ** 2 * (age >= 65 || age < 13 ? 1.3 : 1) : 0);
 // 치료 뒤 체력, 치료 없이 권능으로 빠져나온 체력, 다치지 않고 REST초가 지나면 1초에 HEAL씩 낫는다 (놀이를 위해 빠르게 둔 값)
 export const TREATED = 80, ALONE = 30, REST = 10, HEAL = 1.5;
@@ -85,7 +88,7 @@ export function createCasualties() {
     // 차가 터졌다(app-ext/fleet-damage.js, traffic-ext/vehicle-wear.js). 저마다의 몸이 n이 큰 것만 골라 blastHarm으로 다친다
     blast(x, y, z) { blasts.push({ n: ++blastN, x, y, z }); if (blasts.length > 4) blasts.shift(); },
     // 터진 자리에서 8 m까지, 가까울수록 크게 (추정)
-    blastHarm(b, p) { const d = Math.hypot(p.x - b.x, (p.y ?? b.y) - b.y, p.z - b.z); return d < 8 ? 130 * (1 - d / 8) ** 2 : 0; },
+    blastHarm(b, p) { const d = Math.hypot(p.x - b.x, (p.y ?? b.y) - b.y, p.z - b.z); return d < 8 ? BLAST * (1 - d / 8) ** 2 : 0; },
     hp, hurt, setHp, collapse, get now() { return now; },
     of: key => list.find(e => e.key === key) || null,
     /** 경찰관이 때려눕힌 사람: 구급차를 부르지 않고 연행하러 올 경찰관을 기다린다 */
