@@ -1044,17 +1044,19 @@ export class MindService {
     return runPPICalibration(payload);
   }
   runTwinAudit(opts = {}) {
-    const o = isPlainObj(opts) ? { ...opts } : opts;
-    if (isPlainObj(o) && o.personaCorpusPath === undefined) {
-      o.personaCorpusPath = this.personaCorpusPath;
-    }
-    const res = runTwinDistortionAudit(this.hot, o);
-    const isDefaultQuery =
-      isPlainObj(opts) &&
-      (opts.source === undefined || opts.source === 'deep_personas') &&
-      (opts.seed === undefined || opts.seed === 2026) &&
-      (opts.maxSample === undefined || opts.maxSample === MAX_AUDIT_SAMPLE);
-    if (res && res.ok === true && isDefaultQuery) {
+    const res = runTwinDistortionAudit(this.hot, opts, {
+      defaultPersonaCorpusPath: this.personaCorpusPath,
+    });
+    const isDefaultQuery = Boolean(
+      res &&
+      res.ok === true &&
+      res.source === 'deep_personas' &&
+      res.seed === 2026 &&
+      res.sampleCount === MAX_AUDIT_SAMPLE &&
+      Array.isArray(res.tierProgression) &&
+      res.tierProgression.length > 0,
+    );
+    if (isDefaultQuery) {
       this.latestTwinAudit = res;
     }
     return res;

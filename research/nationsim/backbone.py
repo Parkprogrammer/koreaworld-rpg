@@ -1297,14 +1297,14 @@ def _validate_twin_audit_query(q_all: dict[str, list[str]]) -> tuple[dict[str, A
                 return {}, _scrub_validation_detail("source must be one of: deep_personas, live_minds, hybrid")
             parsed["source"] = v
         elif k == "seed":
-            if not re.fullmatch(r"-?\d+", v):
+            if not re.fullmatch(r"-?[0-9]+", v):
                 return {}, _scrub_validation_detail("seed must be an integer")
             sv = int(v)
             if abs(sv) > _MAX_SAFE_JS_INT:
                 return {}, _scrub_validation_detail("seed must be a safe integer")
             parsed["seed"] = sv
         elif k == "maxSample":
-            if not re.fullmatch(r"\d+", v):
+            if not re.fullmatch(r"[0-9]+", v):
                 return {}, _scrub_validation_detail("maxSample must be an integer in [12, 360]")
             mv = int(v)
             if mv < 12 or mv > 360:
@@ -1335,9 +1335,14 @@ def _validate_paper_experiments_payload(payload: Any) -> str | None:
         raw_seeds = payload["seeds"]
         if not isinstance(raw_seeds, list) or len(raw_seeds) < 1 or len(raw_seeds) > 5:
             return _scrub_validation_detail("seeds must be an array of 1 to 5 safe integers")
+        seen_s: set[int] = set()
         for idx, sv in enumerate(raw_seeds):
             if not _is_js_int(sv):
                 return _scrub_validation_detail(f"seeds[{idx}] must be a safe integer")
+            iv = int(sv)
+            if iv in seen_s:
+                return _scrub_validation_detail(f"duplicate seed: {iv}")
+            seen_s.add(iv)
     if "weeks" in payload and payload["weeks"] is not None:
         w = payload["weeks"]
         if not _is_js_int(w) or int(w) < 4 or int(w) > 52:
@@ -5073,23 +5078,47 @@ class BackboneServer:
 
             if method == "GET" and path == "/api/paper-protocol":
                 q_all = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
-                live_vals = q_all.get("live")
+                pp_allowed = {"live", "token"}
+                pp_err: str | None = None
                 req_live = False
-                if live_vals is not None:
-                    if len(live_vals) != 1 or live_vals[0].strip().lower() not in ("0", "1", "true", "false", "yes", "no"):
-                        await self._send_http_json(
-                            writer,
-                            400,
-                            {
-                                "ok": False,
-                                "available": bool(self.macro_url and self.macro_client is not None),
-                                "error": "bad_request",
-                                "detail": "live must be boolean",
-                                "estimated": True,
-                            },
-                        )
-                        return
-                    req_live = live_vals[0].strip().lower() in ("1", "true", "yes")
+                for qk, qvals in q_all.items():
+                    if qk == "token":
+                        continue
+                    if qk not in pp_allowed:
+                        pp_err = "unknown query parameter"
+                        break
+                    if len(qvals) != 1:
+                        pp_err = "duplicate live parameter"
+                        break
+                    raw_live = qvals[0]
+                    if not isinstance(raw_live, str) or _utf16_len(raw_live) > 512:
+                        pp_err = "live exceeds maximum length"
+                        break
+                    if (
+                        _has_control_chars(raw_live)
+                        or _has_lone_surrogate(raw_live)
+                        or any(ch in raw_live for ch in ("\u2013", "\u2014", "\u00b7"))
+                    ):
+                        pp_err = "live contains invalid characters"
+                        break
+                    lv = raw_live.strip().lower()
+                    if lv not in ("0", "1", "true", "false", "yes", "no"):
+                        pp_err = "live must be boolean"
+                        break
+                    req_live = lv in ("1", "true", "yes")
+                if pp_err is not None:
+                    await self._send_http_json(
+                        writer,
+                        400,
+                        {
+                            "ok": False,
+                            "available": bool(self.macro_url and self.macro_client is not None),
+                            "error": "bad_request",
+                            "detail": _scrub_validation_detail(pp_err),
+                            "estimated": True,
+                        },
+                    )
+                    return
                 code, res = await self._get_paper_protocol_payload(require_live=req_live)
                 await self._send_http_json(writer, code, res)
                 return

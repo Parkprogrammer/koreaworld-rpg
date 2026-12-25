@@ -3642,6 +3642,16 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
 
                 st_pe_bad, _, _ = _http_req(f"{lbase}/api/paper-experiments", method="POST", body={"weeks": 999})
                 self.assertEqual(st_pe_bad, 400)
+                st_pe_dup, _, _ = _http_req(f"{lbase}/api/paper-experiments", method="POST", body={"seeds": [2026, 2026]})
+                self.assertEqual(st_pe_dup, 400)
+                st_ta_fw, _, _ = _http_req(f"{lbase}/api/twin-audit?seed=%EF%BC%92%EF%BC%90%EF%BC%92%EF%BC%96")
+                self.assertEqual(st_ta_fw, 400)
+                st_ta_fw2, _, _ = _http_req(f"{lbase}/api/twin-audit?maxSample=%EF%BC%92%EF%BC%90")
+                self.assertEqual(st_ta_fw2, 400)
+                st_pp_unk, _, _ = _http_req(f"{lbase}/api/paper-protocol?unknownKey=1")
+                self.assertEqual(st_pp_unk, 400)
+                st_pp_ctrl, _, _ = _http_req(f"{lbase}/api/paper-protocol?live=%0b1")
+                self.assertEqual(st_pp_ctrl, 400)
                 st_pe_ok, _, j_pe = _http_req(
                     f"{lbase}/api/paper-experiments",
                     method="POST",
@@ -3668,6 +3678,13 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                     except Exception:
                         proc.kill()
                         proc.wait(timeout=2.0)
+
+        # Direct validator checks for Arabic-Indic digits and duplicate seeds parity
+        _, err_ar_seed = backbone._validate_twin_audit_query({"seed": ["\u0662\u0660\u0662\u0666"]})
+        self.assertIsNotNone(err_ar_seed)
+        _, err_ar_ms = backbone._validate_twin_audit_query({"maxSample": ["\u0662\u0660"]})
+        self.assertIsNotNone(err_ar_ms)
+        self.assertIsNotNone(backbone._validate_paper_experiments_payload({"seeds": [2026, 2026]}))
 
 
 if __name__ == "__main__":

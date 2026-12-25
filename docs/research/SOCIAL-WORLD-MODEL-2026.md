@@ -43,16 +43,16 @@ KO-OP Round 13은 브라우저 클라이언트에 어떤 번들, 드로우콜, �
 
 ### 4. [모형 추정 / Model Estimate] `npm run bench:swm` 실측 검증 결과 (원문 수치)
 
-재현 명령: `npm run bench:swm -- --json` (`configHash = 82886cdf09a4a234`, 시드 `[2026, 2027, 2028]`, `sample = 360`, `waves = 8`, 실행 시간 `4,946 ms`, `allGatesPassed = true`, 클라이언트 번들 증가 `0 B`).
+재현 명령: `npm run bench:swm -- --json` (`configHash = 82886cdf09a4a234`, 시드 `[2026, 2027, 2028]`, `sample = 360`, `waves = 8`, 실행 시간 `4,825 ms`, `allGatesPassed = true`, 클라이언트 번들 증가 `0 B`).
 
 #### 4.1 Pillar A: 4단계 페르소나 접지 상승 (5대 왜곡 + Cronbach alpha, 3시드 평균)
 
 | 접지 단계 (`estimated: true`) | MAE | 종합 왜곡 점수 | SD 비율 (`sdRatio`) | 개별화 비율 | 셀 내 SD 비율 | PDP 평탄도 | 최대 하위집단 MAE 격차 | 사회적 바람직성 격차 | 제한적 합리성 검증 | 평균 Cronbach alpha | 최소 alpha | 구성타당도 일치율 | 상관 행렬 MAE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `empty` | `0.7976` | `0.8170` | `0.3300` | `0.0000` | `0.4623` | `0.9469` | `0.3589` | `0.7588` | `0 / 3` | `0.0044` | `-0.0957` | `0.5556` | `0.3553` |
-| `demographic_only` | `0.6990` | `0.5305` | `0.4984` | `0.5651` | `0.6006` | `0.4432` | `0.1675` | `0.4536` | `0 / 3` | `0.5532` | `0.3094` | `1.0000` | `0.1488` |
-| `interview_only` | `0.5427` | `0.1708` | `0.7734` | `1.0949` | `0.8896` | `0.1452` | `0.0603` | `0.1614` | `2 / 3` | `0.8667` | `0.8119` | `1.0000` | `0.0487` |
-| `kr_deep_personas_behavioral_history_bounded_rationality` | `0.4457` | `0.0217` | `0.9692` | `1.7423` | `1.0567` | `0.0540` | `0.0398` | `0.0308` | `3 / 3` | `0.9279` | `0.8964` | `1.0000` | `0.0153` |
+| `empty` | `0.7303` | `0.8666` | `0.2451` | `0.0000` | `0.2878` | `0.9626` | `0.4072` | `0.7414` | `0 / 3` | `0.0044` | `-0.0957` | `0.5556` | `0.3792` |
+| `demographic_only` | `0.6068` | `0.5620` | `0.4013` | `0.4952` | `0.3593` | `0.4652` | `0.2089` | `0.4545` | `0 / 3` | `0.7376` | `0.5441` | `1.0000` | `0.1334` |
+| `interview_only` | `0.4071` | `0.2220` | `0.7253` | `1.2822` | `0.6475` | `0.1293` | `0.0802` | `0.1624` | `2 / 3` | `0.9419` | `0.9157` | `1.0000` | `0.0467` |
+| `kr_deep_personas_behavioral_history_bounded_rationality` | `0.2598` | `0.0569` | `0.9511` | `2.7478` | `0.8391` | `0.0426` | `0.0210` | `0.0736` | `3 / 3` | `0.9741` | `0.9622` | `1.0000` | `0.0085` |
 
 전체 접지 단계(Tier 4)에서는 손실회피 거부율 `100%` (평균 `lambda = 2.3018`), 기본값 유지율 `100%`, 비대칭 우위 미끼 상승 효과 `+9.54%p` (초합리 기준선 `0%p`)로 3종 행동경제학 현상이 모두 확인되었습니다.
 
@@ -60,7 +60,7 @@ KO-OP Round 13은 브라우저 클라이언트에 어떤 번들, 드로우콜, �
 
 | 시나리오 (`estimated: true`) | 원시 SD 비율 | 보정 목표 SD 비율 | 경험적 배정 SD 비율 | 보정 분포 대비 TVD | 적용된 보정 |
 | --- | --- | --- | --- | --- | --- |
-| `O(N)` 최빈값 붕괴 입력 | `0.5871` | `0.9746` | `0.9759` | `0.0017` | `mode_collapse_expanded` |
+| `O(N)` 최빈값 붕괴 입력 | `0.5871` | `0.9750` | `0.9759` | `0.0017` | `mode_collapse_expanded` |
 | 원시 Verbalized Sampling 과분산 입력 | `1.6330` | `0.9750` | `0.9733` | `0.0021` | `over_dispersion_damped` |
 
 #### 4.3 Pillar C: PPI++ vs 원시 합성 vs 인간 단독 기준선 (5%, 10%, 20%) 및 2024->2025 시계열 드리프트
@@ -125,16 +125,16 @@ KO-OP Round 13 integrates 2025 to 2026 Social World Model methodologies into the
 
 ### 4. [Model Estimate] Verbatim Verified `npm run bench:swm` Results
 
-Reproduction command: `npm run bench:swm -- --json` (`configHash = 82886cdf09a4a234`, seeds `[2026, 2027, 2028]`, `sample = 360`, `waves = 8`, wall time `4,946 ms`, `allGatesPassed = true`, `0 B` client bundle impact).
+Reproduction command: `npm run bench:swm -- --json` (`configHash = 82886cdf09a4a234`, seeds `[2026, 2027, 2028]`, `sample = 360`, `waves = 8`, wall time `4,825 ms`, `allGatesPassed = true`, `0 B` client bundle impact).
 
 #### 4.1 Pillar A: 4-Tier Persona Grounding Progression (5 Distortions + Cronbach Alpha, 3-Seed Mean)
 
 | Grounding Tier (`estimated: true`) | MAE | Distortion Score | SD Ratio | Individuation Ratio | Within-Cell SD Ratio | PDP Flatness | Max Subgroup MAE Spread | Abs Desirability Gap | Verified BR Effects | Mean Cronbach Alpha | Min Alpha | Construct Sign Match | Construct Corr MAE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `empty` | `0.7976` | `0.8170` | `0.3300` | `0.0000` | `0.4623` | `0.9469` | `0.3589` | `0.7588` | `0 / 3` | `0.0044` | `-0.0957` | `0.5556` | `0.3553` |
-| `demographic_only` | `0.6990` | `0.5305` | `0.4984` | `0.5651` | `0.6006` | `0.4432` | `0.1675` | `0.4536` | `0 / 3` | `0.5532` | `0.3094` | `1.0000` | `0.1488` |
-| `interview_only` | `0.5427` | `0.1708` | `0.7734` | `1.0949` | `0.8896` | `0.1452` | `0.0603` | `0.1614` | `2 / 3` | `0.8667` | `0.8119` | `1.0000` | `0.0487` |
-| `kr_deep_personas_behavioral_history_bounded_rationality` | `0.4457` | `0.0217` | `0.9692` | `1.7423` | `1.0567` | `0.0540` | `0.0398` | `0.0308` | `3 / 3` | `0.9279` | `0.8964` | `1.0000` | `0.0153` |
+| `empty` | `0.7303` | `0.8666` | `0.2451` | `0.0000` | `0.2878` | `0.9626` | `0.4072` | `0.7414` | `0 / 3` | `0.0044` | `-0.0957` | `0.5556` | `0.3792` |
+| `demographic_only` | `0.6068` | `0.5620` | `0.4013` | `0.4952` | `0.3593` | `0.4652` | `0.2089` | `0.4545` | `0 / 3` | `0.7376` | `0.5441` | `1.0000` | `0.1334` |
+| `interview_only` | `0.4071` | `0.2220` | `0.7253` | `1.2822` | `0.6475` | `0.1293` | `0.0802` | `0.1624` | `2 / 3` | `0.9419` | `0.9157` | `1.0000` | `0.0467` |
+| `kr_deep_personas_behavioral_history_bounded_rationality` | `0.2598` | `0.0569` | `0.9511` | `2.7478` | `0.8391` | `0.0426` | `0.0210` | `0.0736` | `3 / 3` | `0.9741` | `0.9622` | `1.0000` | `0.0085` |
 
 At Tier 4, all 3 bounded-rationality phenomena pass: loss-aversion rejection rate `100%` (mean `lambda = 2.3018`), status-quo default retention `100%`, and asymmetric-dominance decoy lift `+9.54 pp` (vs `0 pp` hyper-rational baseline).
 
@@ -142,7 +142,7 @@ At Tier 4, all 3 bounded-rationality phenomena pass: loss-aversion rejection rat
 
 | Case (`estimated: true`) | Raw SD Ratio | Calibrated SD Ratio | Empirical SD Ratio | TVD vs Calibrated | Damping Mode |
 | --- | --- | --- | --- | --- | --- |
-| `O(N)` Modal Collapse Input | `0.5871` | `0.9746` | `0.9759` | `0.0017` | `mode_collapse_expanded` |
+| `O(N)` Modal Collapse Input | `0.5871` | `0.9750` | `0.9759` | `0.0017` | `mode_collapse_expanded` |
 | Raw Verbalized Sampling Overshoot | `1.6330` | `0.9750` | `0.9733` | `0.0021` | `over_dispersion_damped` |
 
 #### 4.3 Pillar C: PPI++ vs Naive Synthetic vs Classical Baselines (`5%`, `10%`, `20%`) and 2024 to 2025 Temporal Drift

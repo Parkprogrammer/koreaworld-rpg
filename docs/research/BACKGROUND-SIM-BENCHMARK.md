@@ -178,11 +178,11 @@ PIANO 인지 제어기 요약 (`Arm B`, 120명, 24주, 중반 폭염 브리핑 �
 
 ### 9. [모형 추정 / Model Estimate] Round 13 소셜 월드 모델 벤치마크(`bench:swm`) 및 논문 프로토콜(`paper:artifacts`)
 
-재현 명령: `npm run bench:swm -- --json` (`configHash = 82886cdf09a4a234`, `4,946 ms`, `allGatesPassed = true`) 및 `npm run paper:artifacts -- --json` (`configHash = 5ae3bb6a81839509`, 프로토콜 해시 `a8102609f8220a1f`, `22,238 ms`, `allPassed = true`, 클라이언트 영향 `0 B`).
+재현 명령: `npm run bench:swm -- --json` (`configHash = 82886cdf09a4a234`, `4,825 ms`, `allGatesPassed = true`) 및 `npm run paper:artifacts -- --json` (`configHash = 5ae3bb6a81839509`, 프로토콜 해시 `a8102609f8220a1f`, `22,131 ms`, `allPassed = true`, 클라이언트 영향 `0 B`).
 
 | 평가 영역 (`estimated: true`, 3시드 `[2026, 2027, 2028]`) | 게이트 | 핵심 검증 결과 |
 | --- | --- | --- |
-| 4단계 페르소나 접지 상승 (5대 왜곡 + Cronbach alpha) | 통과 (`4/4` 단조) | `empty` (`MAE 0.7976`, `SDratio 0.3300`, `alpha 0.0044`, `BR 0/3`) -> `demographic_only` (`0.6990`, `0.4984`, `0.5532`, `0/3`) -> `interview_only` (`0.5427`, `0.7734`, `0.8667`, `2/3`) -> `full` (`0.4457`, `0.9692`, `0.9279`, `3/3`, 미끼 효과 `+9.54 pp`) |
+| 4단계 페르소나 접지 상승 (5대 왜곡 + Cronbach alpha) | 통과 (`4/4` 단조) | `empty` (`MAE 0.7303`, `SDratio 0.2451`, `alpha 0.0044`, `BR 0/3`) -> `demographic_only` (`0.6068`, `0.4013`, `0.7376`, `0/3`) -> `interview_only` (`0.4071`, `0.7253`, `0.9419`, `2/3`) -> `full` (`0.2598`, `0.9511`, `0.9741`, `3/3`, 미끼 효과 `+9.54 pp`) |
 | `O(1)` 분포 우선 보정 (`N = 360`) | 통과 | 최빈값 붕괴 `0.5871 -> 0.9759` (`TVD 0.0017`), 원시 VS 과분산 `1.6330 -> 0.9733` (`TVD 0.0021`) |
 | PPI++ 대체 가능성 및 2024->2025 시계열 드리프트 | 통과 | 삶의 만족도 `6.4` 기준 `5%`/`10%`/`20%` 표본 절감 `63.13%`/`58.75%`/`51.76%` (`95%` 커버리지 `0.9556~0.9639`); 한국미디어패널 생성형 AI(`+17.9 pp`) 및 숏폼(`+16.9 pp`) `high` 드리프트 경보 감지 |
 | 의사결정 스튜디오 (Wave 1 vs Wave 8, `liveMutated=false`) | 통과 | 서울 기후동행카드(`n=67`) `W1 +38.34 pp -> W8 +98.61 pp` (`+60.27 pp` 증폭); 외식 가격/프로모션(`n=360`) `W1 -7.77 pp -> W8 -3.53 pp` (`+4.24 pp` 완화) |
@@ -365,11 +365,11 @@ Across seeds `[2026, 2027, 2028]` at rolling origins `t0 = 4, 8, 12, 16, 20` (`5
 
 ### 9. [Model Estimate] Round 13 Social World Model Benchmark (`bench:swm`) and Paper Protocol (`paper:artifacts`)
 
-Reproduction commands: `npm run bench:swm -- --json` (`configHash = 82886cdf09a4a234`, `4,946 ms`, `allGatesPassed = true`) and `npm run paper:artifacts -- --json` (`configHash = 5ae3bb6a81839509`, protocol hash `a8102609f8220a1f`, `22,238 ms`, `allPassed = true`, `0 B` browser client impact).
+Reproduction commands: `npm run bench:swm -- --json` (`configHash = 82886cdf09a4a234`, `4,825 ms`, `allGatesPassed = true`) and `npm run paper:artifacts -- --json` (`configHash = 5ae3bb6a81839509`, protocol hash `a8102609f8220a1f`, `22,131 ms`, `allPassed = true`, `0 B` browser client impact).
 
 | Evaluation Pillar (`estimated: true`, 3 Seeds `[2026, 2027, 2028]`) | Gate | Verified Headline Result |
 | --- | --- | --- |
-| 4-Tier Persona Grounding Progression (5 Distortions + Cronbach Alpha) | PASS (`4/4` monotonic) | `empty` (`MAE 0.7976`, `SDratio 0.3300`, `alpha 0.0044`, `BR 0/3`) -> `demographic_only` (`0.6990`, `0.4984`, `0.5532`, `0/3`) -> `interview_only` (`0.5427`, `0.7734`, `0.8667`, `2/3`) -> `full` (`0.4457`, `0.9692`, `0.9279`, `3/3`, decoy lift `+9.54 pp`) |
+| 4-Tier Persona Grounding Progression (5 Distortions + Cronbach Alpha) | PASS (`4/4` monotonic) | `empty` (`MAE 0.7303`, `SDratio 0.2451`, `alpha 0.0044`, `BR 0/3`) -> `demographic_only` (`0.6068`, `0.4013`, `0.7376`, `0/3`) -> `interview_only` (`0.4071`, `0.7253`, `0.9419`, `2/3`) -> `full` (`0.2598`, `0.9511`, `0.9741`, `3/3`, decoy lift `+9.54 pp`) |
 | `O(1)` Distribution-First Calibration (`N = 360`) | PASS | Modal collapse `0.5871 -> 0.9759` (`TVD 0.0017`); raw VS overshoot `1.6330 -> 0.9733` (`TVD 0.0021`) |
 | PPI++ Substitutability and 2024 to 2025 Temporal Drift | PASS | Life satisfaction `6.4` (`5%`/`10%`/`20%`): human sample savings `63.13%`/`58.75%`/`51.76%` (`95%` coverage `0.9556 to 0.9639`); Korea Media Panel GenAI (`+17.9 pp`) and short-form video (`+16.9 pp`) flagged `high` drift |
 | Decision Studio (Wave 1 vs Wave 8, `liveMutated=false`) | PASS | Seoul Climate Card (`n=67`) `W1 +38.34 pp -> W8 +98.61 pp` (`+60.27 pp` amplified); dining price/promo (`n=360`) `W1 -7.77 pp -> W8 -3.53 pp` (`+4.24 pp` dampened) |

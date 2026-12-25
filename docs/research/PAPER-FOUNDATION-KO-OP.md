@@ -35,17 +35,17 @@
 재현 명령: `npm run paper:artifacts -- --out .cache/paper-artifacts --seeds 2026,2027,2028 --weeks 24 --ablation-minds 48 --ablation-weeks 12 --json`
 
 - 통합 아티팩트 해시: `configHash = 5ae3bb6a81839509` (도시/국가 프로토콜 해시 `a8102609f8220a1f`, EASE 제거 해시 `62f6091209ad3dcf`, SWM 벤치마크 해시 `82886cdf09a4a234`)
-- 소요 시간 및 클라이언트 영향: `22,238 ms`, `liveMutated = false`, `matchedRng = true`, `bootJsDeltaBytes = 0`, `totalJsDeltaBytes = 0`, `drawCallsDelta = 0`
+- 소요 시간 및 클라이언트 영향: `22,131 ms`, `liveMutated = false`, `matchedRng = true`, `bootJsDeltaBytes = 0`, `totalJsDeltaBytes = 0`, `drawCallsDelta = 0`
 - 전체 게이트: `swmAllGatesPassed = true`, `easeNegativeControlsPassed = true` (`5/5`), `walkForwardZeroLeakage = true`, `cityNationalDirectionalPassed = true` (`40/40`)
 
 #### 3.1 Table 1: 4단계 페르소나 접지 상승 (`table1_persona_grounding_4tier.csv`, `estimated: true`)
 
 | 단계 | MAE (평균 +/- SD) | 종합 왜곡 | SD 비율 | 셀 내 SD 비율 | PDP 평탄도 | 바람직성 격차 | 제한적 합리성 | 평균 Cronbach alpha |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `empty` | `0.7976 +/- 0.0077` | `0.8170` | `0.3300` | `0.4623` | `0.9469` | `0.7588` | `0 / 3` | `0.0044` |
-| `demographic_only` | `0.6990 +/- 0.0037` | `0.5305` | `0.4984` | `0.6006` | `0.4432` | `0.4536` | `0 / 3` | `0.5532` |
-| `interview_only` | `0.5427 +/- 0.0029` | `0.1708` | `0.7734` | `0.8896` | `0.1452` | `0.1614` | `2 / 3` | `0.8667` |
-| `kr_deep_personas_behavioral_history_bounded_rationality` | `0.4457 +/- 0.0034` | `0.0217` | `0.9692` | `1.0567` | `0.0540` | `0.0308` | `3 / 3` | `0.9279` |
+| `empty` | `0.7303 +/- 0.0053` | `0.8666` | `0.2451` | `0.2878` | `0.9626` | `0.7414` | `0 / 3` | `0.0044` |
+| `demographic_only` | `0.6068 +/- 0.0032` | `0.5620` | `0.4013` | `0.3593` | `0.4652` | `0.4545` | `0 / 3` | `0.7376` |
+| `interview_only` | `0.4071 +/- 0.0014` | `0.2220` | `0.7253` | `0.6475` | `0.1293` | `0.1624` | `2 / 3` | `0.9419` |
+| `kr_deep_personas_behavioral_history_bounded_rationality` | `0.2598 +/- 0.0019` | `0.0569` | `0.9511` | `0.8391` | `0.0426` | `0.0736` | `3 / 3` | `0.9741` |
 
 #### 3.2 Table 2: PPI++ 통계적 대체 가능성, 실측 기준선 경합 및 시계열 드리프트 (`table2_ppi_horserace_drift.csv`)
 
@@ -125,17 +125,17 @@ Text-only LLM survey simulators lack 3D spatial bottlenecks, real municipal infr
 Command: `npm run paper:artifacts -- --out .cache/paper-artifacts --seeds 2026,2027,2028 --weeks 24 --ablation-minds 48 --ablation-weeks 12 --json`
 
 - Bundle hashes: `configHash = 5ae3bb6a81839509` (protocol hash `a8102609f8220a1f`, EASE hash `62f6091209ad3dcf`, SWM hash `82886cdf09a4a234`)
-- Runtime and client impact: `22,238 ms`, `liveMutated = false`, `matchedRng = true`, `bootJsDeltaBytes = 0`, `totalJsDeltaBytes = 0`, `drawCallsDelta = 0`
+- Runtime and client impact: `22,131 ms`, `liveMutated = false`, `matchedRng = true`, `bootJsDeltaBytes = 0`, `totalJsDeltaBytes = 0`, `drawCallsDelta = 0`
 - All verification gates: `swmAllGatesPassed = true`, `easeNegativeControlsPassed = true` (`5/5`), `walkForwardZeroLeakage = true`, `cityNationalDirectionalPassed = true` (`40/40`)
 
 #### 3.1 Table 1: 4-Tier Persona Grounding Lift (`table1_persona_grounding_4tier.csv`, `estimated: true`)
 
 | Tier | MAE (Mean +/- SD) | Distortion Score | SD Ratio | Within-Cell SD Ratio | PDP Flatness | Desirability Gap | BR Verified | Mean Cronbach Alpha |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `empty` | `0.7976 +/- 0.0077` | `0.8170` | `0.3300` | `0.4623` | `0.9469` | `0.7588` | `0 / 3` | `0.0044` |
-| `demographic_only` | `0.6990 +/- 0.0037` | `0.5305` | `0.4984` | `0.6006` | `0.4432` | `0.4536` | `0 / 3` | `0.5532` |
-| `interview_only` | `0.5427 +/- 0.0029` | `0.1708` | `0.7734` | `0.8896` | `0.1452` | `0.1614` | `2 / 3` | `0.8667` |
-| `kr_deep_personas_behavioral_history_bounded_rationality` | `0.4457 +/- 0.0034` | `0.0217` | `0.9692` | `1.0567` | `0.0540` | `0.0308` | `3 / 3` | `0.9279` |
+| `empty` | `0.7303 +/- 0.0053` | `0.8666` | `0.2451` | `0.2878` | `0.9626` | `0.7414` | `0 / 3` | `0.0044` |
+| `demographic_only` | `0.6068 +/- 0.0032` | `0.5620` | `0.4013` | `0.3593` | `0.4652` | `0.4545` | `0 / 3` | `0.7376` |
+| `interview_only` | `0.4071 +/- 0.0014` | `0.2220` | `0.7253` | `0.6475` | `0.1293` | `0.1624` | `2 / 3` | `0.9419` |
+| `kr_deep_personas_behavioral_history_bounded_rationality` | `0.2598 +/- 0.0019` | `0.0569` | `0.9511` | `0.8391` | `0.0426` | `0.0736` | `3 / 3` | `0.9741` |
 
 #### 3.2 Table 2: PPI++ Calibration, Real-Data Horse-Race, and Drift Flags (`table2_ppi_horserace_drift.csv`)
 

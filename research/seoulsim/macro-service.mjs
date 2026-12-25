@@ -3106,39 +3106,53 @@ function isAuthorized(req, urlObj, token) {
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let total = 0;
-    const chunks = [];
-    let aborted = false;
+    let chunks = [];
+    let tooLarge = false;
+    let settled = false;
+    const doneResolve = val => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    const doneReject = err => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
     req.on('data', chunk => {
-      if (aborted) return;
+      if (tooLarge) return;
       total += chunk.length;
       if (total > MAX_BODY_BYTES) {
-        aborted = true;
-        reject(Object.assign(new Error('payload too large'), { statusCode: 413 }));
-        req.destroy();
+        tooLarge = true;
+        chunks = [];
+        doneReject(Object.assign(new Error('payload too large'), { statusCode: 413 }));
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
-      if (aborted) return;
+      if (tooLarge) {
+        doneReject(Object.assign(new Error('payload too large'), { statusCode: 413 }));
+        return;
+      }
       const raw = Buffer.concat(chunks).toString('utf8').trim();
       if (!raw) {
-        resolve({});
+        doneResolve({});
         return;
       }
       try {
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          reject(Object.assign(new Error('json body must be an object'), { statusCode: 400 }));
+          doneReject(Object.assign(new Error('json body must be an object'), { statusCode: 400 }));
           return;
         }
-        resolve(parsed);
+        doneResolve(parsed);
       } catch {
-        reject(Object.assign(new Error('invalid json'), { statusCode: 400 }));
+        doneReject(Object.assign(new Error('invalid json'), { statusCode: 400 }));
       }
     });
     req.on('error', err => {
-      if (!aborted) reject(Object.assign(err, { statusCode: 400 }));
+      if (!tooLarge) doneReject(Object.assign(err, { statusCode: 400 }));
     });
   });
 }
@@ -3165,6 +3179,9 @@ export async function serveMacro(engine, options = {}) {
       'access-control-allow-methods': 'GET, POST, OPTIONS',
       'access-control-allow-headers': 'content-type, authorization',
     };
+    if (status === 413) {
+      headers.connection = 'close';
+    }
     if (status === 204) {
       res.writeHead(204, headers);
       res.end();

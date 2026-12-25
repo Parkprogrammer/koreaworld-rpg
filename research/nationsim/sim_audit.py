@@ -107,6 +107,13 @@ def _to_strict_json_float(val: Any) -> float | None:
     return f if math.isfinite(f) else None
 
 
+def _to_clean_float(val: Any) -> float | None:
+    f = _to_strict_json_float(val)
+    if f is None:
+        return None
+    return 0.0 if f == 0.0 else f
+
+
 def _is_finite_num(val: Any) -> bool:
     if isinstance(val, bool) or val is None:
         return False
@@ -3750,11 +3757,13 @@ class RealityAuditor:
                     action="Inspect twin-distortion-audit.mjs individuation output.",
                 )
             else:
-                sd_ratio = _to_strict_json_float(ind.get("sdRatio"))
-                ind_ratio = _to_strict_json_float(ind.get("individuationRatio"))
-                if sd_ratio is None or sd_ratio < 0.0:
+                sd_ratio = _to_clean_float(ind.get("sdRatio"))
+                ind_ratio_present = "individuationRatio" in ind
+                ind_ratio = _to_clean_float(ind.get("individuationRatio")) if ind_ratio_present else None
+                ind_ratio_invalid = ind_ratio_present and (ind_ratio is None or ind_ratio < 0.0)
+                if sd_ratio is None or sd_ratio < 0.0 or ind_ratio_invalid:
                     st = "alert"
-                    note = "individuation.sdRatio is missing or invalid."
+                    note = "individuation.sdRatio or individuationRatio is missing or invalid."
                 elif 0.75 <= sd_ratio <= 1.20 and (ind_ratio is None or ind_ratio >= 1.0):
                     st = "ok"
                     note = f"Twin individuation SD ratio {sd_ratio:.3f} is within [0.75, 1.20] target band."
@@ -3799,7 +3808,7 @@ class RealityAuditor:
             else:
                 beats_raw = stereo.get("beatsDemographicBaseline")
                 beats_ok = beats_raw is True
-                w_ratio = _to_strict_json_float(stereo.get("withinCellSdRatio"))
+                w_ratio = _to_clean_float(stereo.get("withinCellSdRatio"))
                 if not isinstance(beats_raw, bool) or w_ratio is None or w_ratio < 0.0:
                     st = "alert"
                     note = "antiStereotyping fields are missing or invalid."
@@ -3845,11 +3854,13 @@ class RealityAuditor:
                     action="Inspect representationEquity output in twin-distortion-audit.mjs.",
                 )
             else:
-                pdp = _to_strict_json_float(eq.get("pdpFlatnessScore"))
-                spread = _to_strict_json_float(eq.get("maxSubgroupMaeSpread"))
-                if pdp is None or pdp < 0.0 or pdp > 1.0 or (spread is not None and spread < 0.0):
+                pdp = _to_clean_float(eq.get("pdpFlatnessScore"))
+                spread_present = "maxSubgroupMaeSpread" in eq
+                spread = _to_clean_float(eq.get("maxSubgroupMaeSpread")) if spread_present else None
+                spread_invalid = spread_present and (spread is None or spread < 0.0)
+                if pdp is None or pdp < 0.0 or pdp > 1.0 or spread_invalid:
                     st = "alert"
-                    note = "representationEquity pdpFlatnessScore or maxSubgroupMaeSpread is out of range."
+                    note = "representationEquity pdpFlatnessScore or maxSubgroupMaeSpread is missing or invalid."
                 elif pdp <= 0.35 and (spread is None or spread <= 0.35):
                     st = "ok"
                     note = f"Representation equity verified (PDP flatness={pdp:.3f}, subgroup MAE spread={spread})."
@@ -3892,20 +3903,30 @@ class RealityAuditor:
                     action="Inspect socialDesirabilitySkew output in twin-distortion-audit.mjs.",
                 )
             else:
-                gap = _to_strict_json_float(skew.get("desirabilityGap"))
-                abs_gap = abs(gap) if gap is not None else _to_strict_json_float(skew.get("absDesirabilityGap"))
-                if abs_gap is None or abs_gap < 0.0:
+                gap_present = "desirabilityGap" in skew
+                gap = _to_clean_float(skew.get("desirabilityGap")) if gap_present else None
+                gap_invalid = gap_present and gap is None
+                abs_present = "absDesirabilityGap" in skew
+                abs_field = _to_clean_float(skew.get("absDesirabilityGap")) if abs_present else None
+                abs_invalid = abs_present and (abs_field is None or abs_field < 0.0)
+                if gap_invalid or abs_invalid:
+                    abs_gap = None
                     st = "alert"
                     note = "socialDesirabilitySkew gap is missing or invalid."
-                elif abs_gap <= 0.25:
-                    st = "ok"
-                    note = f"Social-desirability gap {abs_gap:.3f} is within <= 0.25 Likert point tolerance."
-                elif abs_gap <= 0.45:
-                    st = "drift"
-                    note = f"Social-desirability gap {abs_gap:.3f} shows moderate directional skew."
                 else:
-                    st = "alert"
-                    note = f"Social-desirability gap {abs_gap:.3f} exceeds 0.45 Likert points."
+                    abs_gap = (0.0 if abs(gap) == 0.0 else abs(gap)) if gap is not None else abs_field
+                    if abs_gap is None or abs_gap < 0.0:
+                        st = "alert"
+                        note = "socialDesirabilitySkew gap is missing or invalid."
+                    elif abs_gap <= 0.25:
+                        st = "ok"
+                        note = f"Social-desirability gap {abs_gap:.3f} is within <= 0.25 Likert point tolerance."
+                    elif abs_gap <= 0.45:
+                        st = "drift"
+                        note = f"Social-desirability gap {abs_gap:.3f} shows moderate directional skew."
+                    else:
+                        st = "alert"
+                        note = f"Social-desirability gap {abs_gap:.3f} exceeds 0.45 Likert points."
                 self._add_check(
                     checks,
                     gaps,
@@ -3942,11 +3963,17 @@ class RealityAuditor:
                 b_loss = br.get("lossAversionVerified")
                 b_def = br.get("defaultBiasVerified")
                 b_dec = br.get("decoyEffectVerified")
-                mean_lam = _to_strict_json_float(br.get("meanLambda"))
+                lam_present = "meanLambda" in br
+                mean_lam = _to_clean_float(br.get("meanLambda")) if lam_present else None
+                lam_invalid = lam_present and mean_lam is None
                 if not (isinstance(b_loss, bool) and isinstance(b_def, bool) and isinstance(b_dec, bool)):
                     st = "alert"
                     verified_n = None
                     note = "boundedRationality verification flags must be strict booleans."
+                elif lam_invalid:
+                    st = "alert"
+                    verified_n = int(b_loss) + int(b_def) + int(b_dec)
+                    note = "boundedRationality.meanLambda is invalid."
                 else:
                     verified_n = int(b_loss) + int(b_def) + int(b_dec)
                     if verified_n == 3 and (mean_lam is None or mean_lam > 1.0):
@@ -3991,16 +4018,24 @@ class RealityAuditor:
                     action="Inspect psychometric output in twin-distortion-audit.mjs.",
                 )
             else:
-                alpha_val = _to_strict_json_float(psy.get("meanCronbachAlpha"))
-                if alpha_val is None and "cronbachAlpha" in psy:
-                    alpha_val = _to_strict_json_float(psy.get("cronbachAlpha"))
-                match_rate = _to_strict_json_float(psy.get("constructStructureMatchRate"))
-                if alpha_val is None or alpha_val < -1.0 or alpha_val > 1.0:
+                mean_alpha_present = "meanCronbachAlpha" in psy
+                mean_alpha_val = _to_clean_float(psy.get("meanCronbachAlpha")) if mean_alpha_present else None
+                mean_alpha_invalid = mean_alpha_present and (mean_alpha_val is None or mean_alpha_val < -1.0 or mean_alpha_val > 1.0)
+                alias_alpha_present = "cronbachAlpha" in psy
+                alias_alpha_val = _to_clean_float(psy.get("cronbachAlpha")) if alias_alpha_present else None
+                alias_alpha_invalid = alias_alpha_present and (alias_alpha_val is None or alias_alpha_val < -1.0 or alias_alpha_val > 1.0)
+                match_present = "constructStructureMatchRate" in psy
+                match_rate = _to_clean_float(psy.get("constructStructureMatchRate")) if match_present else None
+                match_invalid = match_present and (match_rate is None or match_rate < 0.0 or match_rate > 1.0)
+                alpha_val = mean_alpha_val if mean_alpha_present else alias_alpha_val
+                if mean_alpha_invalid or alias_alpha_invalid or alpha_val is None:
+                    if mean_alpha_invalid or alias_alpha_invalid:
+                        alpha_val = None
                     st = "alert"
                     note = "psychometric.meanCronbachAlpha is missing or outside [-1, 1]."
-                elif match_rate is not None and (match_rate < 0.0 or match_rate > 1.0):
+                elif match_invalid:
                     st = "alert"
-                    note = "psychometric.constructStructureMatchRate is outside [0, 1]."
+                    note = "psychometric.constructStructureMatchRate is invalid or outside [0, 1]."
                 elif alpha_val >= 0.70 and (match_rate is None or match_rate >= 0.75):
                     st = "ok"
                     note = f"Psychometric reliability verified (mean Cronbach alpha={alpha_val:.3f}, construct match={match_rate})."
@@ -4032,14 +4067,14 @@ class RealityAuditor:
         if twin_audit.get("estimated") is not True:
             prov_status = "alert"
             prov_issues.append("estimated_flag_not_true")
-        if twin_audit.get("liveMutated") is True:
+        if twin_audit.get("liveMutated") is not False:
             prov_status = "alert"
-            prov_issues.append("live_mutated_true")
+            prov_issues.append("live_mutated_not_false")
         schema_val = twin_audit.get("schema")
         if schema_val is not None and schema_val != "koop-twin-distortion-audit/1":
             prov_status = "alert"
             prov_issues.append("unexpected_schema")
-        sample_c = _to_strict_json_float(twin_audit.get("sampleCount"))
+        sample_c = _to_clean_float(twin_audit.get("sampleCount"))
         if sample_c is None or not sample_c.is_integer() or int(sample_c) < 1:
             prov_status = "alert"
             prov_issues.append("invalid_sample_count")

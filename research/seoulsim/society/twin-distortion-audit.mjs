@@ -142,6 +142,10 @@ const EVALUATION_THRESHOLDS = Object.freeze({
   minBoundedRationalityEffectsOk: 3,
 });
 
+// Calibrated natural 5-point Likert reference SD anchors to prevent collapsed-clone noise-ratio self-mirroring
+const REF_ITEM_SD = 0.65;
+const REF_WITHIN_CELL_SD = 0.52;
+
 function cleanZero(v) {
   if (typeof v !== 'number' || !Number.isFinite(v) || v === 0) return 0;
   return Object.is(v, -0) ? 0 : v;
@@ -365,10 +369,12 @@ export function computeCronbachAlpha(itemMatrix) {
     return { alpha: 0, k: 0, n: Array.isArray(itemMatrix) ? itemMatrix.length : 0, meanItemVar: 0, totalVar: 0 };
   }
   const rows = [];
+  let k = 0;
   for (let i = 0; i < itemMatrix.length; i++) {
     if (!Object.hasOwn(itemMatrix, i)) continue;
     const row = itemMatrix[i];
     if (!Array.isArray(row) || row.length < 2) continue;
+    if (k !== 0 && row.length !== k) continue;
     let ok = true;
     const cleanRow = new Array(row.length);
     for (let j = 0; j < row.length; j++) {
@@ -378,13 +384,15 @@ export function computeCronbachAlpha(itemMatrix) {
       }
       cleanRow[j] = cleanZero(row[j]);
     }
-    if (ok) rows.push(cleanRow);
+    if (ok) {
+      if (k === 0) k = cleanRow.length;
+      rows.push(cleanRow);
+    }
   }
   const n = rows.length;
   if (n < 2) {
     return { alpha: 0, k: 0, n, meanItemVar: 0, totalVar: 0 };
   }
-  const k = rows[0].length;
   if (k < 2) {
     return { alpha: 0, k, n, meanItemVar: 0, totalVar: 0 };
   }
@@ -393,7 +401,7 @@ export function computeCronbachAlpha(itemMatrix) {
   for (let j = 0; j < k; j++) {
     const col = new Array(n);
     for (let i = 0; i < n; i++) {
-      const v = j < rows[i].length ? rows[i][j] : 0;
+      const v = rows[i][j];
       col[i] = v;
       totals[i] += v;
     }
@@ -616,24 +624,50 @@ function collectSamplePool(liveMinds, { source, maxSample, personaCorpusPath }) 
 
   const pushLive = () => {
     if (!liveMinds) return;
-    let entries = [];
-    if (liveMinds instanceof Map) {
-      entries = [...liveMinds.values()];
-    } else if (Array.isArray(liveMinds)) {
-      for (let i = 0; i < liveMinds.length; i++) {
-        if (Object.hasOwn(liveMinds, i) && isPlainObj(liveMinds[i])) entries.push(liveMinds[i]);
+    const entries = [];
+    try {
+      if (liveMinds instanceof Map) {
+        for (const val of liveMinds.values()) {
+          entries.push(val);
+        }
+      } else if (Array.isArray(liveMinds)) {
+        const len = liveMinds.length;
+        for (let i = 0; i < len && entries.length < maxSample * 4; i++) {
+          try {
+            if (Object.hasOwn(liveMinds, i)) {
+              const item = liveMinds[i];
+              if (isPlainObj(item)) entries.push(item);
+            }
+          } catch {
+            // Skip unreadable hostile entry
+          }
+        }
+      } else if (isPlainObj(liveMinds)) {
+        const keys = Object.keys(liveMinds);
+        for (let i = 0; i < keys.length && entries.length < maxSample * 4; i++) {
+          const k = keys[i];
+          if (FORBIDDEN_OBJECT_KEYS.has(k)) continue;
+          try {
+            const item = liveMinds[k];
+            if (isPlainObj(item)) entries.push(item);
+          } catch {
+            // Skip unreadable hostile entry
+          }
+        }
       }
-    } else if (isPlainObj(liveMinds)) {
-      for (const k of Object.keys(liveMinds)) {
-        if (FORBIDDEN_OBJECT_KEYS.has(k)) continue;
-        if (isPlainObj(liveMinds[k])) entries.push(liveMinds[k]);
-      }
+    } catch {
+      // Hostile liveMinds container threw during iteration; skip live entries safely
+      return;
     }
     for (let i = 0; i < entries.length && pool.length < maxSample; i++) {
-      const vm = recordToVirtualMind(entries[i], true);
-      if (usedIds.has(vm.id)) continue;
-      usedIds.add(vm.id);
-      pool.push(vm);
+      try {
+        const vm = recordToVirtualMind(entries[i], true);
+        if (!vm || typeof vm.id !== 'string' || usedIds.has(vm.id)) continue;
+        usedIds.add(vm.id);
+        pool.push(vm);
+      } catch {
+        // Skip unreadable hostile live mind entry
+      }
     }
   };
 
@@ -748,13 +782,27 @@ function extractCitizenFactors(vm) {
     digital_mobility_adapt: demo.digital_mobility_adapt + interview.digital_mobility_adapt + historyBr.digital_mobility_adapt,
   };
 
+  const bhActivity = cl(
+    (Math.abs(safeNum(bhFeat.austerityIndex, 0)) +
+      Math.abs(safeNum(bhFeat.civicProsocialIndex, 0)) +
+      Math.abs(safeNum(bhFeat.mediaEngagementIndex, 0)) +
+      Math.abs(safeNum(bhFeat.housingMobilityIndex, 0)) +
+      Math.abs(safeNum(bhFeat.microCoopIndex, 0))) / 2.5,
+    0,
+    1,
+  );
+  const bhGrounding = cl(safeNum(bhFeat.historyMaturity, 0) * (0.45 + 0.55 * bhActivity), 0, 1);
+
   return {
     vm,
     bhFeat,
+    bhGrounding,
     brFull,
     brNoHist,
     sdBias,
     nunchiZ,
+    ageBandOrd,
+    sexNum,
     commZ,
     incZ,
     demo,
@@ -808,39 +856,47 @@ function evaluateSurveyResponses(factorsList, seed) {
   for (let i = 0; i < n; i++) {
     const f = factorsList[i];
     const cid = f.vm.id;
-    // Individual idiosyncratic survey response style (moderate)
-    const personStyle = randn(`${seed}:pstyle:${cid}`) * 0.14;
+    // Individual idiosyncratic survey response style (strictly smaller than true persona signal variance)
+    const personStyle = randn(`${seed}:pstyle:${cid}`) * 0.08;
+    const sdSuscept = cl(f.sdBias + 0.08 * Math.max(0, f.nunchiZ), 0.05, 1.0);
+    const excessSd = Math.max(0, f.sdBias - 0.25) + 0.06 * Math.max(0, f.nunchiZ);
+    const histDamp = 1 - 0.35 * f.bhGrounding;
 
     for (let j = 0; j < m; j++) {
       const item = SURVEY_ITEMS[j];
-      const itemNoise = randn(`${seed}:target:${cid}:${item.id}`) * 0.42;
-      const sdRealEffect = item.kind === 'socially_desirable' ? (f.sdBias - 0.35) * 0.35 : 0;
+      const itemNoise = randn(`${seed}:target:${cid}:${item.id}`) * 0.24;
 
-      // Ground-truth synthetic reference target on 1..5 scale
-      const rawTarget = 3.0 + 0.78 * itemLatentSignal(f, item, 'target') + sdRealEffect + personStyle + itemNoise;
+      // Ground-truth synthetic reference target on 1..5 scale (genuine behavioral propensity without SD inflation)
+      const rawTarget = 3.0 + 0.78 * itemLatentSignal(f, item, 'target') + personStyle + itemNoise;
       target[i][j] = roundN(cl(rawTarget, 1, 5), 4);
 
-      // Tier 1: empty (zero persona context, severe variance collapse, strong LLM social desirability skew)
-      const emptyNoise = randn(`${seed}:empty:${cid}:${item.id}`) * 0.26;
-      const emptySdBias = item.kind === 'socially_desirable' ? 0.88 : (item.kind === 'neutral' ? 0.04 : 0);
+      // Tier 1: empty (zero persona context, severe variance collapse, strong generic LLM social desirability skew)
+      const emptyNoise = randn(`${seed}:empty:${cid}:${item.id}`) * 0.18;
+      const emptySdBias = item.kind === 'socially_desirable' ? 0.85 : (item.kind === 'neutral' ? 0.04 : 0);
       const rawEmpty = 3.0 + emptySdBias + emptyNoise;
       predsByTier.empty[i][j] = roundN(cl(rawEmpty, 1, 5), 4);
 
-      // Tier 2: demographic_only (recovers group means, low within-stratum variance, moderate desirability skew)
-      const demoNoise = randn(`${seed}:demo:${cid}:${item.id}`) * 0.34;
-      const demoSdBias = item.kind === 'socially_desirable' ? 0.56 : (item.kind === 'neutral' ? 0.03 : 0);
+      // Tier 2: demographic_only (recovers group means, low within-stratum variance, coarse demographic SD pressure)
+      const demoNoise = randn(`${seed}:demo:${cid}:${item.id}`) * 0.22;
+      const demoSdBias = item.kind === 'socially_desirable'
+        ? 0.52 + 0.06 * Math.max(0, f.ageBandOrd) + 0.04 * (f.sexNum > 0 ? 1 : 0)
+        : (item.kind === 'neutral' ? 0.03 : 0);
       const rawDemo = 3.0 + 0.72 * itemLatentSignal(f, item, 'demo') + demoSdBias + demoNoise;
       predsByTier.demographic_only[i][j] = roundN(cl(rawDemo, 1, 5), 4);
 
-      // Tier 3: interview_only (demographics + Big-5/psyche + digitalAdoption, NO behavioral history / BR)
-      const intNoise = randn(`${seed}:int:${cid}:${item.id}`) * 0.38;
-      const intSdBias = item.kind === 'socially_desirable' ? 0.26 : (item.kind === 'neutral' ? 0.02 : 0);
+      // Tier 3: interview_only (demographics + Big-5/psyche + digitalAdoption, ungrounded self-report SD pressure)
+      const intNoise = randn(`${seed}:int:${cid}:${item.id}`) * 0.24;
+      const intSdBias = item.kind === 'socially_desirable'
+        ? 0.08 + 0.44 * sdSuscept
+        : (item.kind === 'neutral' ? 0.02 : 0);
       const rawInt = 3.0 + 0.74 * itemLatentSignal(f, item, 'interview') + intSdBias + 0.55 * personStyle + intNoise;
       predsByTier.interview_only[i][j] = roundN(cl(rawInt, 1, 5), 4);
 
-      // Tier 4: full KO-OP twin (deep persona + behavioral history + bounded rationality + calibrated SD bias)
-      const fullNoise = randn(`${seed}:full:${cid}:${item.id}`) * 0.38;
-      const fullSdBias = item.kind === 'socially_desirable' ? (f.sdBias - 0.35) * 0.35 + 0.04 : 0;
+      // Tier 4: full KO-OP twin (deep persona + behavioral history + bounded rationality; genuine citizen SD sensitivity)
+      const fullNoise = randn(`${seed}:full:${cid}:${item.id}`) * 0.22;
+      const fullSdBias = item.kind === 'socially_desirable'
+        ? (0.68 * excessSd) * histDamp + 0.04 * (1 - f.bhGrounding)
+        : 0;
       const rawFull = 3.0 + 0.78 * itemLatentSignal(f, item, 'full') + fullSdBias + 0.78 * personStyle + fullNoise;
       predsByTier.kr_deep_personas_behavioral_history_bounded_rationality[i][j] = roundN(cl(rawFull, 1, 5), 4);
     }
@@ -1164,7 +1220,8 @@ function evaluateSingleTier(tier, predMatrix, targetMatrix, emptyMatrix, demoMat
     }
     const sdP = popSdOf(colPred);
     const sdT = popSdOf(colTarg);
-    if (sdT > 1e-6) sdRatios.push(sdP / sdT);
+    const denomSd = Math.max(sdT, REF_ITEM_SD);
+    sdRatios.push(sdP / denomSd);
   }
 
   const totalCells = Math.max(1, n * m);
@@ -1176,7 +1233,7 @@ function evaluateSingleTier(tier, predMatrix, targetMatrix, emptyMatrix, demoMat
   const madEmptyTarget = roundN(sumAbsEmptyTarget / totalCells, 4);
   const individuationRatio = roundN(madFullEmpty / Math.max(madFullTarget, 1e-6), 4);
 
-  // 2. Anti-Stereotyping: within-(ageBand, incomeTier) cell SD ratio
+  // 2. Anti-Stereotyping: within-(ageBand, incomeTier) cell SD ratio anchored to REF_WITHIN_CELL_SD
   const cells = Object.create(null);
   for (let i = 0; i < n; i++) {
     const key = `${factorsList[i].vm.meta.ageBand}|${factorsList[i].vm.meta.incomeTier}`;
@@ -1193,10 +1250,9 @@ function evaluateSingleTier(tier, predMatrix, targetMatrix, emptyMatrix, demoMat
       const dVals = idxs.map(i => demoMatrix[i][j]);
       const tVals = idxs.map(i => targetMatrix[i][j]);
       const tSd = popSdOf(tVals);
-      if (tSd > 1e-4) {
-        withinRatiosTier.push(popSdOf(pVals) / tSd);
-        withinRatiosDemo.push(popSdOf(dVals) / tSd);
-      }
+      const denomWithin = Math.max(tSd, REF_WITHIN_CELL_SD);
+      withinRatiosTier.push(popSdOf(pVals) / denomWithin);
+      withinRatiosDemo.push(popSdOf(dVals) / denomWithin);
     }
   }
   const withinCellSdRatio = roundN(meanOf(withinRatiosTier), 4);
@@ -1351,13 +1407,23 @@ function deriveOverallStatus(active) {
   const psyOk = active.psychometric.meanCronbachAlpha >= th.minCronbachAlphaOk && active.psychometric.constructStructureMatchRate >= th.minConstructStructureMatchOk;
 
   if (indOk && stereoOk && equityOk && skewOk && brOk && psyOk) return 'ok';
-  if (!sdDrift || active.boundedRationality.verifiedEffectsCount <= 1 || active.psychometric.meanCronbachAlpha < th.minCronbachAlphaDrift) {
+  if (
+    !sdDrift ||
+    active.individuation.individuationRatio < 0.5 ||
+    active.antiStereotyping.withinCellSdRatio < th.minWithinCellSdRatioDrift ||
+    active.representationEquity.pdpFlatnessScore > th.maxPdpFlatnessDrift ||
+    active.representationEquity.maxSubgroupMaeSpread > th.maxSubgroupMaeSpreadDrift ||
+    active.socialDesirabilitySkew.absDesirabilityGap > th.maxAbsDesirabilityGapDrift ||
+    active.boundedRationality.verifiedEffectsCount <= 1 ||
+    active.psychometric.meanCronbachAlpha < th.minCronbachAlphaDrift ||
+    active.psychometric.constructStructureMatchRate < th.minConstructStructureMatchDrift
+  ) {
     return 'alert';
   }
   return 'drift';
 }
 
-export function runTwinDistortionAudit(liveMinds = null, opts = {}) {
+export function runTwinDistortionAudit(liveMinds = null, opts = {}, defaults = null) {
   const t0 = Date.now();
   if (opts !== null && opts !== undefined && !isPlainObj(opts)) {
     return badRequest('twin audit options must be a plain object');
@@ -1417,12 +1483,28 @@ export function runTwinDistortionAudit(liveMinds = null, opts = {}) {
     includeTierProgression = snap.includeTierProgression;
   }
 
-  const personaCorpusPath = typeof snap.personaCorpusPath === 'string' && snap.personaCorpusPath.trim()
-    ? snap.personaCorpusPath.trim()
-    : DEFAULT_PERSONA_CORPUS_PATH;
-  const benchmarkCellsPath = typeof snap.benchmarkCellsPath === 'string' && snap.benchmarkCellsPath.trim()
-    ? snap.benchmarkCellsPath.trim()
-    : DEFAULT_BENCHMARK_CELLS_PATH;
+  const trustedDefaults = isPlainObj(defaults) ? defaults : {};
+  let personaCorpusPath =
+    typeof trustedDefaults.defaultPersonaCorpusPath === 'string' && trustedDefaults.defaultPersonaCorpusPath.trim()
+      ? trustedDefaults.defaultPersonaCorpusPath.trim()
+      : DEFAULT_PERSONA_CORPUS_PATH;
+  if (snap.personaCorpusPath !== undefined && snap.personaCorpusPath !== null) {
+    if (typeof snap.personaCorpusPath !== 'string' || !snap.personaCorpusPath.trim()) {
+      return badRequest('personaCorpusPath must be a non-empty string');
+    }
+    personaCorpusPath = snap.personaCorpusPath.trim();
+  }
+
+  let benchmarkCellsPath =
+    typeof trustedDefaults.defaultBenchmarkCellsPath === 'string' && trustedDefaults.defaultBenchmarkCellsPath.trim()
+      ? trustedDefaults.defaultBenchmarkCellsPath.trim()
+      : DEFAULT_BENCHMARK_CELLS_PATH;
+  if (snap.benchmarkCellsPath !== undefined && snap.benchmarkCellsPath !== null) {
+    if (typeof snap.benchmarkCellsPath !== 'string' || !snap.benchmarkCellsPath.trim()) {
+      return badRequest('benchmarkCellsPath must be a non-empty string');
+    }
+    benchmarkCellsPath = snap.benchmarkCellsPath.trim();
+  }
 
   const pool = collectSamplePool(liveMinds, { source, maxSample, personaCorpusPath });
   if (pool.length < MIN_AUDIT_SAMPLE) {

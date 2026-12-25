@@ -121,11 +121,21 @@ function r2(v) {
   return roundN(v, 2);
 }
 
+function sliceUtf16Safe(str, maxLen) {
+  if (str.length <= maxLen) return str;
+  let end = maxLen;
+  if (end > 0) {
+    const code = str.charCodeAt(end - 1);
+    if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+  }
+  return str.slice(0, Math.max(0, end));
+}
+
 function scrubText(raw, maxLen = 200) {
   let out = String(raw ?? '');
   if (typeof out.toWellFormed === 'function') out = out.toWellFormed();
   out = out.replace(BANNED_PUNCT_RE, ',').replace(CONTROL_CHAR_RE, ' ').replace(/\s+/g, ' ').trim();
-  return out.slice(0, maxLen).trim();
+  return sliceUtf16Safe(out, maxLen).trim();
 }
 
 function isPlainObj(v) {
@@ -399,7 +409,7 @@ export function validatePaperProtocolSpec(rawSpec = {}) {
     if (snap.seeds.length < MIN_PAPER_SEEDS || snap.seeds.length > MAX_PAPER_SEEDS) {
       return { ok: false, error: `seeds length must be in [${MIN_PAPER_SEEDS}, ${MAX_PAPER_SEEDS}]` };
     }
-    const dedup = [];
+    const parsedSeeds = [];
     const seen = new Set();
     for (let i = 0; i < snap.seeds.length; i++) {
       const s = snap.seeds[i];
@@ -407,12 +417,13 @@ export function validatePaperProtocolSpec(rawSpec = {}) {
         return { ok: false, error: `seeds[${i}] must be a safe integer` };
       }
       const cleanS = cleanZero(s);
-      if (!seen.has(cleanS)) {
-        seen.add(cleanS);
-        dedup.push(cleanS);
+      if (seen.has(cleanS)) {
+        return { ok: false, error: `duplicate seed: ${cleanS}` };
       }
+      seen.add(cleanS);
+      parsedSeeds.push(cleanS);
     }
-    seeds = dedup;
+    seeds = parsedSeeds;
   }
 
   let weeks = DEFAULT_PAPER_WEEKS;
@@ -1035,7 +1046,14 @@ function runE4(liveEngine, spec) {
 }
 
 export function getPaperProtocolMetadata(opts = {}) {
-  const lastSummary = opts && isPlainObj(opts.lastSummary) ? opts.lastSummary : null;
+  let lastSummary = null;
+  try {
+    if (opts && typeof opts === 'object' && isPlainObj(opts.lastSummary)) {
+      lastSummary = opts.lastSummary;
+    }
+  } catch {
+    lastSummary = null;
+  }
   const defaultConfigHash = computeEaseConfigHash({
     schema: PAPER_PROTOCOL_SCHEMA,
     version: PAPER_PROTOCOL_VERSION,

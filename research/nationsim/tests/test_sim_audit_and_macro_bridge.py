@@ -3356,6 +3356,132 @@ class TestTwinDistortionAuditAndPaperProtocol(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def test_wave3_iteration2_audit_and_bridge_hardening(self):
+        auditor = RealityAuditor()
+        snap = {
+            "clock": {"day": 1, "hour": 9.0, "weekday": 1, "weekend": False},
+            "agents": 100,
+            "activities": {"home": 40, "work": 40, "school": 10, "shop": 5, "leisure": 3, "transit": 2},
+        }
+
+        def _base_ta():
+            return {
+                "schema": "koop-twin-distortion-audit/1",
+                "sampleCount": 360,
+                "liveMutated": False,
+                "estimated": True,
+                "individuation": {"sdRatio": 0.95, "individuationRatio": 2.5},
+                "antiStereotyping": {"beatsDemographicBaseline": True, "withinCellSdRatio": 0.84},
+                "representationEquity": {"pdpFlatnessScore": 0.04, "maxSubgroupMaeSpread": 0.02},
+                "socialDesirabilitySkew": {"desirabilityGap": 0.07, "absDesirabilityGap": 0.07},
+                "boundedRationality": {
+                    "lossAversionVerified": True,
+                    "defaultBiasVerified": True,
+                    "decoyEffectVerified": True,
+                    "meanLambda": 2.30,
+                },
+                "psychometric": {
+                    "meanCronbachAlpha": 0.97,
+                    "cronbachAlpha": 0.97,
+                    "constructStructureMatchRate": 1.0,
+                },
+            }
+
+        def _check_map(ta_payload):
+            rep = auditor.evaluate(snap, twin_audit=ta_payload)
+            return {c["id"]: c for c in rep["checks"] if c["domain"] == "twin_distortion"}, rep
+
+        # 1. Hostile values on present secondary/fallback fields MUST alert (never omitted or alias-fallback)
+        hostile_vals = (
+            ("True", True),
+            ("False", False),
+            ("nan", float("nan")),
+            ("inf", float("inf")),
+            ("-inf", float("-inf")),
+            ("10**5000", 10**5000),
+            ("bad_str", "bad"),
+        )
+        targets = (
+            ("individuation", "individuationRatio", "twin_individuation_sd_ratio"),
+            ("representationEquity", "maxSubgroupMaeSpread", "twin_representation_equity"),
+            ("socialDesirabilitySkew", "desirabilityGap", "twin_social_desirability_skew"),
+            ("socialDesirabilitySkew", "absDesirabilityGap", "twin_social_desirability_skew"),
+            ("boundedRationality", "meanLambda", "twin_bounded_rationality_fidelity"),
+            ("psychometric", "meanCronbachAlpha", "twin_psychometric_reliability"),
+            ("psychometric", "cronbachAlpha", "twin_psychometric_reliability"),
+            ("psychometric", "constructStructureMatchRate", "twin_psychometric_reliability"),
+        )
+        for sec, fld, cid in targets:
+            for hlabel, hv in hostile_vals:
+                ta = _base_ta()
+                ta[sec][fld] = hv
+                cmap, _ = _check_map(ta)
+                self.assertEqual(
+                    cmap[cid]["status"],
+                    "alert",
+                    f"Expected alert for {sec}.{fld}={hlabel}, got {cmap[cid]['status']}",
+                )
+
+        # 2. liveMutated MUST be strictly False (omitted, None, 'true', 1, True all alert)
+        for bad_lm in ("__OMIT__", None, "true", 1, True):
+            ta = _base_ta()
+            if bad_lm == "__OMIT__":
+                del ta["liveMutated"]
+            else:
+                ta["liveMutated"] = bad_lm
+            cmap, _ = _check_map(ta)
+            self.assertEqual(cmap["twin_distortion_provenance"]["status"], "alert")
+
+        # 3. Negative zero normalized before note formatting (zero '-0.0' anywhere in JSON)
+        ta_nz = _base_ta()
+        ta_nz["individuation"]["sdRatio"] = -0.0
+        ta_nz["individuation"]["individuationRatio"] = -0.0
+        ta_nz["antiStereotyping"]["withinCellSdRatio"] = -0.0
+        ta_nz["representationEquity"]["pdpFlatnessScore"] = -0.0
+        ta_nz["representationEquity"]["maxSubgroupMaeSpread"] = -0.0
+        ta_nz["socialDesirabilitySkew"]["desirabilityGap"] = -0.0
+        ta_nz["socialDesirabilitySkew"]["absDesirabilityGap"] = -0.0
+        ta_nz["boundedRationality"]["meanLambda"] = -0.0
+        ta_nz["psychometric"]["meanCronbachAlpha"] = -0.0
+        ta_nz["psychometric"]["cronbachAlpha"] = -0.0
+        ta_nz["psychometric"]["constructStructureMatchRate"] = -0.0
+        _, rep_nz = _check_map(ta_nz)
+        raw_nz = json.dumps(rep_nz, allow_nan=False)
+        self.assertNotIn("-0.0", raw_nz)
+
+        # 4. macro_bridge._normalize_timeout rejects bool and catches OverflowError
+        self.assertEqual(MindSocialClient._normalize_timeout(True, 5.0, 60.0), 5.0)
+        self.assertEqual(MindSocialClient._normalize_timeout(False, 5.0, 60.0), 5.0)
+        self.assertEqual(MindSocialClient._normalize_timeout(10**5000, 5.0, 60.0), 5.0)
+        self.assertEqual(MindSocialClient._normalize_timeout(float("nan"), 5.0, 60.0), 5.0)
+        self.assertEqual(MindSocialClient._normalize_timeout(120.0, 5.0, 60.0), 60.0)
+
+        # 5. get_twin_audit_detailed never raises on invalid seed/max_sample/source and does zero network calls
+        dead_port = _unused_local_port()
+        mc = MindSocialClient(f"http://127.0.0.1:{dead_port}", timeout=0.2)
+        mc.connected = True
+        for label, kw in (
+            ("seed_str", {"seed": "bad"}),
+            ("seed_bool", {"seed": True}),
+            ("seed_float", {"seed": 1.5}),
+            ("seed_nan", {"seed": float("nan")}),
+            ("seed_huge", {"seed": 10**5000}),
+            ("ms_str", {"max_sample": "bad"}),
+            ("ms_bool", {"max_sample": True}),
+            ("ms_low", {"max_sample": 5}),
+            ("ms_high", {"max_sample": 999}),
+            ("ms_huge", {"max_sample": 10**5000}),
+            ("src_int", {"source": 123}),
+        ):
+            st, body, _ = mc.get_twin_audit_detailed(**kw)
+            self.assertEqual(st, 400, f"Expected 400 for {label}, got {st}")
+            self.assertEqual(body["error"], "bad_request")
+            self.assertTrue(mc.connected)
+            self.assertEqual(mc.errors, 0)
+        # OverflowError timeout must never raise (returns 503 cleanly on dead port)
+        st_ov, _, _ = mc.get_twin_audit_detailed(timeout=10**5000)
+        self.assertEqual(st_ov, 503)
+
 
 class TestPunctuationHygiene(unittest.TestCase):
     def test_no_forbidden_unicode_punctuation(self):

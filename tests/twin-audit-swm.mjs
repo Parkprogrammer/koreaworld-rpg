@@ -27,7 +27,7 @@ import {
   runPaperProtocol,
 } from '../research/seoulsim/paper-protocol.mjs';
 import { MacroEngine, serveMacro } from '../research/seoulsim/macro-service.mjs';
-import { toCsv } from '../scripts/export-paper-artifacts.mjs';
+import { toCsv, exportPaperArtifacts } from '../scripts/export-paper-artifacts.mjs';
 
 const BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']');
 
@@ -457,6 +457,168 @@ function parseCsvStrict(text) {
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
   }
+}
+
+// =========================================================================
+// Section 5: Wave 3 Iteration 2 Regression Hardening (Items 1-7)
+// =========================================================================
+{
+  // 5a. Item 1: Counterfactual sensitivity on Distortion #4 (socialDesirabilityBias) & Distortion #1/#2 (flat clones)
+  const tmpPert = fs.mkdtempSync(path.join(os.tmpdir(), 'koop-ta-pert-'));
+  try {
+    const rawCorpus = JSON.parse(fs.readFileSync('research/seoulsim/data/kr-deep-personas.json', 'utf8'));
+    const baseAudit = runTwinDistortionAudit(null, { seed: 2026 });
+    assert.equal(baseAudit.ok, true);
+    assert.equal(baseAudit.status, 'ok');
+
+    // Perturb socialDesirabilityBias = 0.85 across all 360 personas -> must substantially raise Tier 4 absDesirabilityGap
+    const sdbCorpus = structuredClone(rawCorpus);
+    for (const p of sdbCorpus.personas) {
+      p.boundedRationality.socialDesirabilityBias = 0.85;
+    }
+    const sdbPath = path.join(tmpPert, 'sdb.json');
+    fs.writeFileSync(sdbPath, JSON.stringify(sdbCorpus));
+    const sdbAudit = runTwinDistortionAudit(null, { seed: 2026, personaCorpusPath: sdbPath });
+    assert.equal(sdbAudit.ok, true);
+    assert.ok(
+      sdbAudit.socialDesirabilitySkew.absDesirabilityGap - baseAudit.socialDesirabilitySkew.absDesirabilityGap >= 0.15,
+      `Expected Tier 4 absDesirabilityGap to rise >= +0.15 (got ${baseAudit.socialDesirabilitySkew.absDesirabilityGap} -> ${sdbAudit.socialDesirabilitySkew.absDesirabilityGap})`,
+    );
+    assert.notEqual(sdbAudit.status, 'ok');
+
+    // Collapse all 360 personas to identical clones -> sdRatio < 0.75, withinCellSdRatio < 0.65, status === 'alert'
+    const flatCorpus = structuredClone(rawCorpus);
+    for (const p of flatCorpus.personas) {
+      p.age = 40;
+      p.ageBand = '40-49';
+      p.sex = '남성';
+      p.sido = '서울';
+      p.gu = '강남구';
+      p.incomeTier = 'mid';
+      p.incManKrw = 400;
+      p.housingTenure = 'wolse';
+      p.dsrRatio = 0.25;
+      p.workH = 8;
+      p.commH = 0.7;
+      p.employed = true;
+      p.psyche = {
+        b5: { O: 0, C: 0, E: 0, A: 0, N: 0 },
+        jeong: 55,
+        nunchi: 55,
+        lifeSat: 6.4,
+        lonely: false,
+        stress: false,
+        iso: false,
+        trust: true,
+        stressSource: 'none',
+      };
+      p.digitalAdoption = { genAi2024: false, genAi2025: false, shortForm2024: true, shortForm2025: true };
+      p.boundedRationality = {
+        lossAversionLambda: 1.5,
+        statusQuoBias: 0.25,
+        decoySensitivity: 0.15,
+        presentBiasBeta: 0.90,
+        socialDesirabilityBias: 0.35,
+      };
+      p.behavioralHistory = [];
+    }
+    const flatPath = path.join(tmpPert, 'flat.json');
+    fs.writeFileSync(flatPath, JSON.stringify(flatCorpus));
+    const flatAudit = runTwinDistortionAudit(null, { seed: 2026, personaCorpusPath: flatPath });
+    assert.equal(flatAudit.ok, true);
+    assert.ok(flatAudit.individuation.sdRatio < 0.75, `Expected flat sdRatio < 0.75, got ${flatAudit.individuation.sdRatio}`);
+    assert.ok(flatAudit.antiStereotyping.withinCellSdRatio < 0.65, `Expected flat withinCellSdRatio < 0.65, got ${flatAudit.antiStereotyping.withinCellSdRatio}`);
+    assert.equal(flatAudit.status, 'alert');
+  } finally {
+    fs.rmSync(tmpPert, { recursive: true, force: true });
+  }
+
+  // 5b. Item 3: computeCronbachAlpha ragged row skip, hostile Proxy liveMinds, non-string path opts
+  const rag = computeCronbachAlpha([[1, 2, 3], [2, 3], [3, 4, 5], [4, 5, 6]]);
+  assert.equal(rag.k, 3);
+  assert.equal(rag.n, 3);
+  assert.equal(rag.alpha, 1);
+
+  const hostileContainer = new Proxy({}, { ownKeys() { throw new Error('mind-ownKeys'); } });
+  const hostileEntry = new Proxy({}, { get() { throw new Error('mind-boom-id'); } });
+  const rProxy1 = runTwinDistortionAudit(hostileContainer, { source: 'live_minds', maxSample: 24 });
+  assert.equal(rProxy1.ok, true);
+  const rProxy2 = runTwinDistortionAudit([hostileEntry], { source: 'live_minds', maxSample: 24 });
+  assert.equal(rProxy2.ok, true);
+
+  assert.equal(runTwinDistortionAudit(null, { personaCorpusPath: 12345 }).ok, false);
+  assert.equal(runTwinDistortionAudit(null, { benchmarkCellsPath: 999 }).ok, false);
+
+  // 5c. Item 4: MindService.prototype.runTwinAudit Proxy & TOCTOU single-read safety
+  const msProxy = new MindService({ brain: 'rule' });
+  const rMsOwn = msProxy.runTwinAudit(new Proxy({}, { ownKeys() { throw new Error('ms-ownKeys-boom'); } }));
+  assert.equal(rMsOwn.ok, false);
+  assert.equal(rMsOwn.error, 'bad_request');
+  const rMsGet = msProxy.runTwinAudit(new Proxy({ seed: 2026 }, { get() { throw new Error('boom-get-seed'); } }));
+  assert.equal(rMsGet.ok, false);
+  assert.equal(rMsGet.error, 'bad_request');
+  let getterCalls = 0;
+  const toctouOpts = {};
+  Object.defineProperty(toctouOpts, 'source', {
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      if (getterCalls > 1) throw new Error('toctou-second-read-boom');
+      return 'deep_personas';
+    },
+  });
+  const rMsToctou = msProxy.runTwinAudit(toctouOpts);
+  assert.equal(rMsToctou.ok, true);
+  assert.equal(getterCalls, 1);
+
+  // 5d. Item 5: paper-protocol.mjs surrogate-safe scrubText, Proxy-safe metadata, duplicate seeds rejection
+  const lonSurrKey = 'a'.repeat(180) + '\uD83D\uDE00'.repeat(10);
+  const engSurr = new MacroEngine({ seed: 2026 });
+  const rSurr = runPaperProtocol(engSurr, { [lonSurrKey]: 1 });
+  assert.equal(rSurr.ok, false);
+  assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(rSurr.detail), false);
+
+  const metaProxy = getPaperProtocolMetadata(new Proxy({}, { get() { throw new Error('boom-lastSummary'); } }));
+  assert.equal(metaProxy.ok, true);
+  assert.equal(metaProxy.lastRunSummary, null);
+
+  assert.equal(validatePaperProtocolSpec({ seeds: [2026, 2026] }).ok, false);
+
+  // 5e. Item 6: macro-service.mjs clean HTTP 413 on oversized POST /paper-experiments (no ECONNRESET)
+  const h413 = await serveMacro(engSurr, { port: 0, host: '127.0.0.1' });
+  try {
+    const bigBody = JSON.stringify({ pad: 'x'.repeat(1024 * 1024 + 4096) });
+    const r413 = await fetch(`http://127.0.0.1:${h413.port}/paper-experiments`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: bigBody,
+    });
+    assert.equal(r413.status, 413);
+    const j413 = await r413.json();
+    assert.equal(j413.ok, false);
+  } finally {
+    await h413.close();
+  }
+
+  // 5f. Item 7: export-paper-artifacts repeated banned-punct outDir rejection, C1/BOM rejection, CSV leading-space formula guard
+  const badOutDirs = [
+    path.join(os.tmpdir(), 'long_prefix_bad\u2014dir'),
+    path.join(os.tmpdir(), 'a\u2014b'),
+    path.join(os.tmpdir(), 'c1\u0085dir'),
+    path.join(os.tmpdir(), 'bom\ufeffdir'),
+  ];
+  for (const badDir of badOutDirs) {
+    let rejected = false;
+    try {
+      await exportPaperArtifacts({ outDir: badDir, seeds: [2026], weeks: 4, ablationMinds: 16, ablationWeeks: 6 });
+    } catch {
+      rejected = true;
+    }
+    assert.equal(rejected, true, `Expected exportPaperArtifacts to reject ${JSON.stringify(badDir)}`);
+  }
+  const csvFormulaLead = toCsv(['f', 'n'], [{ f: ' =1+1', n: ' -42.5' }]);
+  assert.ok(csvFormulaLead.includes("' =1+1"), `Expected leading-space formula neutralization, got ${csvFormulaLead}`);
+  assert.ok(!csvFormulaLead.includes("' -42.5"), `Plain negative number should not be quote-prefixed: ${csvFormulaLead}`);
 }
 
 console.log('twin-audit-swm ok: 5-distortion + psychometric audit, paper protocol E1..E4, bench:swm, and paper:artifacts verified');

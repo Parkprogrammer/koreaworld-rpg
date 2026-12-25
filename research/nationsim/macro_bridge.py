@@ -222,6 +222,18 @@ class _BaseJsonClient:
             return 404, err_dict, err
         return 503, None, err or self.last_error or unavailable_error
 
+    @staticmethod
+    def _normalize_timeout(timeout: Any, default_timeout: float | None, max_s: float = 60.0) -> float | None:
+        if timeout is None or isinstance(timeout, bool):
+            return default_timeout
+        try:
+            t_val = float(timeout)
+        except (TypeError, ValueError, OverflowError):
+            return default_timeout
+        if not math.isfinite(t_val):
+            return default_timeout
+        return max(0.1, min(max_s, t_val))
+
     def status(self) -> dict:
         with self._lock:
             return {
@@ -357,13 +369,7 @@ class MacroHttpClient(_BaseJsonClient):
         return 503, None, err or self.last_error or "macro_unavailable"
 
     def get_paper_protocol_detailed(self, *, timeout: float | None = None) -> tuple[int, dict | None, str]:
-        req_timeout = timeout
-        if req_timeout is not None:
-            try:
-                t_val = float(req_timeout)
-                req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else None
-            except (TypeError, ValueError):
-                req_timeout = None
+        req_timeout = self._normalize_timeout(timeout, None, 60.0)
         status, data, err = self._call_detailed(
             "GET",
             "/paper-protocol",
@@ -397,14 +403,8 @@ class MacroHttpClient(_BaseJsonClient):
         else:
             msg = "paper experiments payload must be a JSON object"
             return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
-        if timeout is None:
-            req_timeout = max(0.1, min(90.0, max(30.0, self.timeout)))
-        else:
-            try:
-                t_val = float(timeout)
-                req_timeout = max(0.1, min(90.0, t_val)) if math.isfinite(t_val) else max(0.1, min(90.0, max(30.0, self.timeout)))
-            except (TypeError, ValueError):
-                req_timeout = max(0.1, min(90.0, max(30.0, self.timeout)))
+        default_t = max(0.1, min(90.0, max(30.0, self.timeout)))
+        req_timeout = self._normalize_timeout(timeout, default_t, 90.0)
         status, data, err = self._call_detailed(
             "POST",
             "/paper-experiments",
@@ -521,13 +521,7 @@ class MindSocialClient(_BaseJsonClient):
         return data if status == 200 and isinstance(data, dict) else None
 
     def get_personas_stats_detailed(self, *, timeout: float | None = None) -> tuple[int, dict | None, str]:
-        req_timeout = timeout
-        if req_timeout is not None:
-            try:
-                t_val = float(req_timeout)
-                req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else None
-            except (TypeError, ValueError):
-                req_timeout = None
+        req_timeout = self._normalize_timeout(timeout, None, 60.0)
         status, data, err = self._call_detailed(
             "GET",
             "/personas/stats",
@@ -550,20 +544,23 @@ class MindSocialClient(_BaseJsonClient):
         refresh: bool = False,
         timeout: float | None = None,
     ) -> tuple[int, dict | None, str]:
-        req_timeout = timeout
-        if req_timeout is not None:
-            try:
-                t_val = float(req_timeout)
-                req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else None
-            except (TypeError, ValueError):
-                req_timeout = None
+        req_timeout = self._normalize_timeout(timeout, None, 60.0)
         params: dict[str, str] = {}
         if source is not None:
-            params["source"] = str(source)
+            if not isinstance(source, str):
+                msg = "source must be a string"
+                return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
+            params["source"] = source
         if seed is not None:
-            params["seed"] = str(int(seed))
+            if isinstance(seed, bool) or not isinstance(seed, int) or abs(seed) > 9007199254740991:
+                msg = "seed must be a safe integer"
+                return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
+            params["seed"] = str(seed)
         if max_sample is not None:
-            params["maxSample"] = str(int(max_sample))
+            if isinstance(max_sample, bool) or not isinstance(max_sample, int) or max_sample < 12 or max_sample > 360:
+                msg = "max_sample must be an integer in [12, 360]"
+                return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
+            params["maxSample"] = str(max_sample)
         if refresh:
             params["refresh"] = "1"
         path = f"/twin-audit?{urllib.parse.urlencode(params)}" if params else "/twin-audit"
@@ -614,14 +611,8 @@ class MindSocialClient(_BaseJsonClient):
         else:
             msg = "decision studio payload must be a JSON object"
             return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
-        if timeout is None:
-            req_timeout = max(0.1, min(60.0, self.timeout))
-        else:
-            try:
-                t_val = float(timeout)
-                req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else max(0.1, min(60.0, self.timeout))
-            except (TypeError, ValueError):
-                req_timeout = max(0.1, min(60.0, self.timeout))
+        default_t = max(0.1, min(60.0, self.timeout))
+        req_timeout = self._normalize_timeout(timeout, default_t, 60.0)
         status, data, err = self._call_detailed(
             "POST",
             "/decision-studio",
@@ -645,14 +636,8 @@ class MindSocialClient(_BaseJsonClient):
         else:
             msg = "ppi calibrate payload must be a JSON object"
             return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
-        if timeout is None:
-            req_timeout = max(0.1, min(60.0, self.timeout))
-        else:
-            try:
-                t_val = float(timeout)
-                req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else max(0.1, min(60.0, self.timeout))
-            except (TypeError, ValueError):
-                req_timeout = max(0.1, min(60.0, self.timeout))
+        default_t = max(0.1, min(60.0, self.timeout))
+        req_timeout = self._normalize_timeout(timeout, default_t, 60.0)
         status, data, err = self._call_detailed(
             "POST",
             "/ppi-calibrate",
