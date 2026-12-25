@@ -1,5 +1,5 @@
 // Aqua Loop of Caribbean Bay: launch tower on the slope, looping pipes and the straight speed lanes beside them.
-import { V, PI, sin, cos, WALL, LIT, GLASS, builder, groundOf, smooth, flume, posts, bar, box, startTower } from './kit.mjs';
+import { V, LIT, builder, groundOf, smooth, flume, posts, bar, box, startTower } from './kit.mjs';
 import { tube } from '../../lib/modern-kit.mjs';
 
 export const id = 'caribbean-bay-aqua-loop', lat = 37.29737, lon = 127.1995;

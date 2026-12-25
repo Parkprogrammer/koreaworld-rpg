@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3179,
-  "layer2Assets": 3074,
+  "totalAssets": 3185,
+  "layer2Assets": 3080,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -20338,6 +20338,35 @@
       ]
     },
     {
+      "path": "models/heroes/everland-aesop-village.glb",
+      "watermarkId": "models/heroes/everland-aesop-village.glb",
+      "sha256": "2822886c95345691281f1b40f93b9d7b3f76b796b079be2ca3491922bfce66f5",
+      "bytes": 155424,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 474,
+      "matchedBits": 474,
+      "matchRate": 1,
+      "zScore": 21.7715,
+      "tris": 3521,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/everland-amazon-express.glb",
       "watermarkId": "models/heroes/everland-amazon-express.glb",
       "sha256": "e18c834368373b17d410e5c9d85e4655401842ac4a4c9fe56ff5fe603049b232",
@@ -20351,6 +20380,35 @@
       "matchRate": 0.963855,
       "zScore": 22.3615,
       "tris": 6176,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005,
+            0.005,
+            0.005
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-american-adventure.glb",
+      "watermarkId": "models/heroes/everland-american-adventure.glb",
+      "sha256": "29ac388bb0bb6c4759b8fed046a0b86ef40181ff4de77cc9b23a1cbf06cc41fb",
+      "bytes": 274792,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 758,
+      "matchedBits": 743,
+      "matchRate": 0.980211,
+      "zScore": 26.4422,
+      "tris": 6232,
       "quantTransforms": [
         {
           "s": [
@@ -20414,6 +20472,35 @@
           "t": [
             0,
             2.585000094026327,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-central-shops.glb",
+      "watermarkId": "models/heroes/everland-central-shops.glb",
+      "sha256": "dd2544da46b532bbe1a7da5391fac5d139956ace8bbc69793c6834b26561214d",
+      "bytes": 119636,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 342,
+      "matchedBits": 308,
+      "matchRate": 0.900585,
+      "zScore": 14.8162,
+      "tris": 2678,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005,
+            0.005,
+            0.005
+          ],
+          "t": [
+            0,
+            0,
             0
           ]
         }
@@ -20526,6 +20613,93 @@
             0.005,
             0.005,
             0.005
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-global-fair.glb",
+      "watermarkId": "models/heroes/everland-global-fair.glb",
+      "sha256": "1b5f13f706addf159200d790cc5d8622a4bbacc92eaa6e793f8aa8d6b19c1167",
+      "bytes": 592208,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1727,
+      "matchedBits": 1493,
+      "matchRate": 0.864505,
+      "zScore": 30.2956,
+      "tris": 14244,
+      "quantTransforms": [
+        {
+          "s": [
+            0.01,
+            0.01,
+            0.01
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-grand-stadium.glb",
+      "watermarkId": "models/heroes/everland-grand-stadium.glb",
+      "sha256": "ed885c828945a396cf9e7b697f04e30bb68c936d8fec2371c23d5e88c52b8a6b",
+      "bytes": 168112,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 445,
+      "matchedBits": 445,
+      "matchRate": 1,
+      "zScore": 21.095,
+      "tris": 3796,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-holland-village.glb",
+      "watermarkId": "models/heroes/everland-holland-village.glb",
+      "sha256": "15b0ecb19bc3d7ed40775a0b01d53a15325b18a5038fcd6c78051a79ab235d96",
+      "bytes": 97160,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 356,
+      "matchedBits": 356,
+      "matchRate": 1,
+      "zScore": 18.868,
+      "tris": 2224,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
           ],
           "t": [
             0,

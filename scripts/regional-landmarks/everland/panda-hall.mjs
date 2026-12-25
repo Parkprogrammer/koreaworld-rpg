@@ -1,5 +1,5 @@
 // Panda World: the glasshouse with its saw-tooth roof on the slope, the planted roof terrace and the entrance block.
-import { PI, sin, cos, WALL, LIT, GLASS, builder, groundOf, bar, box, prism, flat, lathe } from './kit.mjs';
+import { PI, sin, cos, WALL, LIT, GLASS, builder, groundOf, bar, prism, flat, lathe } from './kit.mjs';
 import { windows, parapet, outward } from '../../lib/modern-kit.mjs';
 
 export const id = 'everland-panda-world', lat = 37.29306, lon = 127.2028;

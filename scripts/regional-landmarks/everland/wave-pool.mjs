@@ -1,6 +1,6 @@
 // Outdoor wave pool of Caribbean Bay: pale shallow beach, deep channel with the wave house, rock islands, a wreck and beach cabins.
 import { CARIBBEAN_BAY, world } from './grounds.mjs';
-import { PI, sin, cos, hypot, WALL, LIT, GLASS, builder, groundOf, levelled, insideOf, offEdge, bar, box, prism, flat, lathe, pool, gabled, V } from './kit.mjs';
+import { PI, sin, cos, hypot, WALL, LIT, GLASS, builder, groundOf, levelled, insideOf, offEdge, bar, prism, flat, lathe, pool, gabled } from './kit.mjs';
 
 export const id = 'caribbean-bay-wave-pool', lat = 37.2963, lon = 127.2015;
 const g = groundOf(lat, lon);

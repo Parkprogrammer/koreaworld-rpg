@@ -1,5 +1,5 @@
 // Tower Raft and Tower Boomerang-go of Caribbean Bay: one tall start tower, an orange raft channel to the north and yellow ones around it.
-import { V, PI, sin, cos, WALL, LIT, GLASS, builder, groundOf, smooth, flume, posts, bar, startTower, gabled, pool } from './kit.mjs';
+import { V, PI, sin, cos, builder, groundOf, smooth, flume, posts, bar, startTower, gabled, pool } from './kit.mjs';
 
 export const id = 'caribbean-bay-tower-slides', lat = 37.29845, lon = 127.19925;
 const g = groundOf(lat, lon);

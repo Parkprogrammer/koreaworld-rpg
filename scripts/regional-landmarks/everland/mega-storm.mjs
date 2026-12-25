@@ -1,5 +1,5 @@
 // Mega Storm of Caribbean Bay: a boat slide with uphill runs around the valley and a steep half-pipe wall at the end.
-import { V, PI, sin, cos, WALL, LIT, GLASS, builder, groundOf, smooth, flume, posts, bar, startTower, gabled, pool } from './kit.mjs';
+import { V, PI, sin, cos, LIT, builder, groundOf, smooth, flume, posts, bar, startTower, gabled, pool } from './kit.mjs';
 import { sheet } from '../../lib/modern-kit.mjs';
 
 export const id = 'caribbean-bay-mega-storm', lat = 37.29685, lon = 127.1994;
