@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3153,
-  "layer2Assets": 3048,
+  "totalAssets": 3158,
+  "layer2Assets": 3053,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -46587,6 +46587,122 @@
       ]
     },
     {
+      "path": "models/heroes/pangyo1-innovalley.glb",
+      "watermarkId": "models/heroes/pangyo1-innovalley.glb",
+      "sha256": "218a83f298c86f0b017ccc5f879d24978b8fea6e39cc9c29f9ce7e2e7b9ab8b1",
+      "bytes": 587940,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3158,
+      "matchedBits": 2712,
+      "matchRate": 0.858771,
+      "zScore": 40.3231,
+      "tris": 15638,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-northwest.glb",
+      "watermarkId": "models/heroes/pangyo1-northwest.glb",
+      "sha256": "95a4cac7db75fef18e7bf820662b31dd422847717c6f8f0230d4303ae4163775",
+      "bytes": 465348,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2382,
+      "matchedBits": 2070,
+      "matchRate": 0.869018,
+      "zScore": 36.0204,
+      "tris": 12345,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-seven.glb",
+      "watermarkId": "models/heroes/pangyo1-seven.glb",
+      "sha256": "cefe139e1d05a1aed6bf10ea2221ee98a5e85cba88409e51977bfa73660fc909",
+      "bytes": 706496,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3373,
+      "matchedBits": 3186,
+      "matchRate": 0.94456,
+      "zScore": 51.6379,
+      "tris": 18434,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-southwest.glb",
+      "watermarkId": "models/heroes/pangyo1-southwest.glb",
+      "sha256": "9f5e65e3311d8795dc90a1d6083fc7bf1207022bc6fe6f4186fc81060b1ae098",
+      "bytes": 702936,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3582,
+      "matchedBits": 3536,
+      "matchRate": 0.987158,
+      "zScore": 58.3126,
+      "tris": 18262,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/pangyo1-square.glb",
       "watermarkId": "models/heroes/pangyo1-square.glb",
       "sha256": "e2aff6fd56b44584cfbb8d4ef42ee9adb72bfeb26d468e7a805b8971ac20ec0e",
@@ -46600,6 +46716,35 @@
       "matchRate": 0.962092,
       "zScore": 53.9125,
       "tris": 19876,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-west.glb",
+      "watermarkId": "models/heroes/pangyo1-west.glb",
+      "sha256": "fb38e56be50a5b5dfaa75cfefa72ad96c7a088144d0ad4ba153f50000129e55b",
+      "bytes": 728608,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3654,
+      "matchedBits": 3169,
+      "matchRate": 0.867269,
+      "zScore": 44.4016,
+      "tris": 19464,
       "quantTransforms": [
         {
           "s": [
