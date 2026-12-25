@@ -448,6 +448,8 @@ const owners = [
   // 접촉사고 처리와 뺑소니 신고
   [/^public\/(?:traffic-ext\/(?:accident|car-door|emergency-crew|dispatch|impacts)\.js|god\/visit\.js|npc\/citizen-double\.js|data\/traffic-parts\.json)$/, ['accident']],
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|custody|patrol-cabin|pursuit|police-foot)|life\/(?:carried|stay-room|custody-room))\.js$/, ['police-custody']],
+  // 체포 전의 제압: 따르기, 몸싸움, 바닥
+  [/^public\/(?:traffic-ext\/(?:subdue|custody|police-foot)|life\/carried)\.js$/, ['arrest-subdue']],
   [/^public\/(?:hanriver\/port-boats|traffic-ext\/(?:boat-(?:cabin|details|geometry|models)|coastal-ferry-(?:cabin|worker)|moving-solids))\.js$/, ['ferry-cabin']],
   [/^public\/traffic-ext\/(?:cruise-(?:plan|hull|fittings|details|rooms|worker|ship|material)|boat-(?:cabin|geometry)|coastal-ferry-cabin|moving-solids)\.js$/, ['cruise-ship', 'cruise-aboard']],
   [/^public\/(?:hanriver\/(?:han-water|port-boats)|traffic-ext\/(?:boat-models|ferries|ferry-cars|moving-solids|police-heli))\.js$/, ['moving-solids', 'ferry-deck']],
@@ -487,8 +489,10 @@ const owners = [
   [/^public\/npc\/speech-bubble\.js$/, ['after-crash']],
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
   [/^public\/(?:npc\/(?:bridge-walks|crosswalk|regional-crowd|npc-sim)|carjack\/street-traffic|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
+  [/^(?:public\/traffic-ext\/(?:signal-plan|regional)|src\/traffic\/(?:signals|index|road-graph))\.js$/, ['signal-plan', 'signal-countdown', 'traffic-signals']],
   [/^public\/carjack\/street-traffic\.js$/, ['traffic-uturn-standoff']],
   [/^public\/(?:people\/(?:treads|feet)|lib\/road-structures|nature\/hill-walks)\.js$|^public\/data\/road-structures\.bin$/, ['loose-things']],          // where the feet find the steps of stairs
+  [/^(?:public\/(?:places\/(?:express-terminal(?:-\w+)?|sites|shapes)|traffic-ext\/moving-solids)\.js|scripts\/fit-express-terminal\.mjs|data\/express-terminal\/.+|public\/chunks\/(?:c_[45]_13|height_2_[67])\.bin)$/, ['express-terminal']],
   [/^public\/nature\/(?:jeju(?:-[a-z]+)?|canola-field|kit|index)\.js$/, ['jeju-rocks', 'nature-details']],
   [/^(?:public\/people\/|scripts\/people\/cast\.py$|tests\/fixtures\/people-rigs\.json$)/, ['people-faces', 'people-mirror', 'people-feet', 'people-levels', 'people-pictures-grow', 'people-worker-memory', 'people-wardrobe', 'people-winter-extras', 'people-street-fit', 'people-gestures', 'people-street', 'people-lap', 'people-places', 'people-swing', 'people-switch', 'people-roles', 'people-fallback', 'people-loading', 'people-winter-legs']],
   [/^public\/traffic-ext\/(?:scooter-people|cycle-rider)\.js$/, ['people-places']],
@@ -568,6 +572,7 @@ const owners = [
   [/^(?:public\/sfx\/(?:engines\/|engine-voice\.js|sfx\.js|sfx-core\.js)|public\/app-ext\/fleet-drive\.js|scripts\/sfx\/build_engine_sounds\.py)/, ['engine-voice', 'sfx']],
   [/^public\/racing\//, ['kr-racing-walking-realism', 'racing-replay']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
+  [/^public\/ui\/(?:arrive|room-transition)\.js$/, ['arrive-cover']],
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],
   [/^public\/ui\/(?:transport|instruments|vehicles)/, ['citizen-drawer', 'traffic-render-camera']],
   [/^public\/(?:home|interact)\/(?:home|indoor-ui|city-interact)\./, ['home-indoor-ui', 'home-access']],
