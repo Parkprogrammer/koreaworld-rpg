@@ -2062,6 +2062,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   let krPub = null, krPubOf = null;
   let archD = false, archM = null, krMod = null, krProm = null, lGFill = 0, lodCfg = UI.lods.high;
   const archP = ARCH_ON && import('./arch-instancing.js').then(m => m.loadArchPool().then(() => m)).then(m => (archM = m.createArchPool({ root, mats, assetUrl, heightAt, shadows: () => shEn }))).catch(() => null);
+  const baseP = import(/* @vite-ignore */ new URL('traffic-ext/base-rows.js', document.baseURI).href).then(m => m.seoulFit(assetUrl('data/base-buildings/seoul.json'))).catch(() => null);
   // After the phone's browser closed the page (index.html, koop.lean) the city is held in a smaller circle, whatever the preset.
   // UI.lods.low is changed in place, since other code compares with it. The far city (HLOD) covers the rest.
   // Fast flight (rushT: since when) is where a phone's memory is highest, so there it goes one step lighter, before a first closing.
@@ -2802,7 +2803,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if(extra.length)tiles.push(...await Promise.all(extra.map(dem)));
     }
     at('patch');
-    const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
+    // police, fire and hospital buildings are public ones, without shop fronts
+    const cp = (!m.kr && await baseP || ((x, z, b) => b))(m.tx, m.tz, !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : raw.slice(0)), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
     if (am) xf.push(am.mask.buffer);
     at('neighbours');
     const neighbours = nbP ? (await nbP).filter(Boolean) : [];

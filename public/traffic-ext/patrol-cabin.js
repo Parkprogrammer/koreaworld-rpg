@@ -12,6 +12,7 @@
 //     car.alight(i, height) -> { n, k } whoever sits there gets out to car.stand(i), the way back of board(); k 0: out, n is yours again. null: empty seat
 //     car.sit(i, k, from) -> { x, y, z, yaw, seated }     the same way for the player's own body: k 0 standing ~ 1 seated
 //     car.free()           it starts to drive: the drawn car glides from where it was parked onto the lane
+//     car.roll(path)       drives the drawn car along [[x, z], ...] to where the street car now stands, then free(). car.rolling until it is there
 //     car.step(dt)         call it once a frame, before the bodies are drawn
 import { cabinOf, sitIn, createPanes } from '../carjack/occupants.js';
 import { wheelRig } from '../app-ext/fleet-wheels.js';
@@ -96,22 +97,29 @@ export async function openPatrol({ THREE, scene, g, ag, veil, id = 'police_ev', 
     paneOf = pane ? doorGlass(pane.geometry.attributes.position, j.at.at(-1)[0]) : [];
     rest2 = { position: j.geo.attributes.position.array.slice(), normal: j.geo.attributes.normal.array.slice() }; open.forEach((k, i) => k && swingTrim(i, k));
   }
-  // 문에 달린 유리도 문과 같이 돈다: 모아 만든 유리에서 문마다 자기 정점 구간을 찾는다 (유리는 차체의 삼각형 차례대로 모인다)
+  // 문에 달린 유리도 문과 같이 돈다: 모아 만든 유리에서 문마다 자기 삼각형들의 정점 구간을 모두 찾는다.
+  // 한 문의 유리 사이에 앞뒤 유리와 다른 문의 유리가 끼어 있어, 처음부터 끝까지를 한 구간으로 잡으면 남의 유리까지 돈다
   function doorGlass(P, from) {
-    const key = (x, y, z) => Math.round(x * 2e3) + ',' + Math.round(y * 2e3) + ',' + Math.round(z * 2e3), R = rest.position, coat = whole.geo.attributes.aCoat, own = new Map(), out = [];
-    doors.forEach((d, i) => { const n = parts.indexOf(d); if (d && coat) for (let q = whole.at[n][0]; q < whole.at[n][1]; q++) if (coat.getX(q) === 2) own.set(key(R[q * 3], R[q * 3 + 1], R[q * 3 + 2]), i); });
-    for (let q = 0; q < P.count; q++) { const i = own.get(key(P.getX(q), P.getY(q), P.getZ(q))); if (i == null) continue; const o = out[i] ||= [from + q, 0]; o[1] = from + q + 1; }
+    const R = rest.position, coat = whole.geo.attributes.aCoat, ix = whole.geo.index.array, own = new Map(), out = []; if (!coat) return out;
+    // 세 꼭짓점을 함께 견준다: 앞문과 뒷문의 유리는 가운데 기둥에서 꼭짓점 하나가 겹치기도 한다
+    const key = (get, a, b, c) => [a, b, c].map(q => get(q).map(v => Math.round(v * 2e3)).join()).join(';'), inBody = q => [R[q * 3], R[q * 3 + 1], R[q * 3 + 2]], inPane = q => [P.getX(q), P.getY(q), P.getZ(q)];
+    const doorOf = q => doors.findIndex(d => { const n = d ? parts.indexOf(d) : 0; return n > 0 && q >= whole.at[n][0] && q < whole.at[n][1]; });
+    for (let t = 0; t < ix.length; t += 3) if (coat.getX(ix[t]) === 2) { const i = doorOf(ix[t]); if (i >= 0) own.set(key(inBody, ix[t], ix[t + 1], ix[t + 2]), i); }
+    for (let q = 0; q < P.count; q += 3) {
+      const i = own.get(key(inPane, q, q + 1, q + 2)); if (i == null) continue;
+      const runs = out[i] ||= [], end = runs.at(-1); if (end?.[1] === from + q) end[1] += 3; else runs.push([from + q, from + q + 3]);
+    }
     return out;
   }
   const swingTrim = (i, k) => {
     if (!decor) return; const a = -side(i) * WIDE * ease(k);
     if (base) trimOf.forEach((d, n) => d === i && turnRange(decor.geometry, rest2, base.at[n], hinge[i], a));
-    if (paneOf[i]) turnRange(decor.geometry, rest2, paneOf[i], hinge[i], a);
+    for (const run of paneOf[i] || []) turnRange(decor.geometry, rest2, run, hinge[i], a);
   };
   const spin = wheelRig(model), rest = { position: whole.geo.attributes.position.array, normal: whole.geo.attributes.normal.array }, skin = body.geometry === whole.geo ? (rest.position = rest.position.slice(), rest.normal = rest.normal.slice(), whole.geo) : body.geometry, panes = createPanes(THREE), riders = [], open = [0, 0, 0, 0], v = new THREE.Vector3();
   model.name = 'patrol-ride'; model.traverse(o => { if (o === body) o.castShadow = o.receiveShadow = true; });
   const m = ag.motion, now = () => ({ x: m[4], y: m[5], z: m[6], p: (m[10] || 0) + (ag.bp || 0), yaw: m[9], r: ag.br || 0 });
-  let park = now(), glide = -1, last = null, t = 0;
+  let park = now(), glide = -1, last = null, t = 0, way = null, pace = 0, bend = 0;
   const place = o => { model.position.set(o.x, o.y, o.z); model.rotation.set(o.p, o.yaw, o.r, 'YXZ'); model.updateMatrixWorld(true); };
   place(park); scene.add(model); veil(ag, true);
   const side = i => i % 2 ? -1 : 1, seat = i => model.localToWorld(v.set(cabin.seats[i][0], cabin.seats[i][1] + LIFT - SIT, cabin.seats[i][2]));
@@ -132,9 +140,18 @@ export async function openPatrol({ THREE, scene, g, ag, veil, id = 'police_ev', 
       seat(i); const e = ease((k - .1) / .9), down = ease((k - .25) / .6), yaw = from.yaw + turn(from.yaw, model.rotation.y) * ease(k / .8);
       return { x: mix(from.x, v.x, e), y: mix(from.y, v.y, down), z: mix(from.z, v.z, e), yaw, seated: k > .32 };
     },
-    free() { if (glide < 0) { glide = 0; park = { x: model.position.x, y: model.position.y, z: model.position.z, p: model.rotation.x, yaw: model.rotation.y, r: model.rotation.z }; } },
+    get rolling() { return !!way || glide >= 0 && glide < 1; },
+    roll(path) { way = [car.at(0, 0), ...path]; pace = 0; bend = 0; },
+    free() { way = null; if (glide < 0) { glide = 0; park = { x: model.position.x, y: model.position.y, z: model.position.z, p: model.rotation.x, yaw: model.rotation.y, r: model.rotation.z }; } },
     step(dt) {
       t += dt;
+      if (way) { // 길을 따라 천천히 몬다: 4 m 앞을 보고 꺾고, 다 와서는 차로에 맞춰 들어간다. 맴돌면 그만둔다
+        const p = model.position, to = now(), left = hypot(to.x - p.x, to.z - p.z); while (way.length > 1 && hypot(way[0][0] - p.x, way[0][1] - p.z) < 4) way.shift();
+        const yaw = model.rotation.y, err = turn(yaw, atan2(way[0][0] - p.x, way[0][1] - p.z)), want = left < 9 ? 2.5 : Math.abs(err) > .7 ? 2.4 : 5; bend += dt;
+        pace += max(-5 * dt, min(2.5 * dt, want - pace)); const y2 = yaw + max(-1, min(1, err * 2)) * pace / 5.5 * dt, y = to.y + (p.y - to.y) * max(0, 1 - dt * 2);
+        place({ x: p.x + sin(y2) * pace * dt, y, z: p.z + cos(y2) * pace * dt, p: to.p, yaw: y2, r: 0 }); spin?.(pace * dt, max(-.5, min(.5, err)));
+        if (left < 5.5 || bend > 12) car.free();
+      }
       if (glide >= 0) { // 서 있던 자리에서 차로로 미끄러지지 않고 굴러 들어간다: 방향도 같이 맞춘다
         const to = now(); glide = min(1, glide + dt / GLIDE); const k = ease(glide);
         place(k >= 1 ? to : { x: mix(park.x, to.x, k), y: mix(park.y, to.y, k), z: mix(park.z, to.z, k), p: mix(park.p, to.p, k), yaw: park.yaw + turn(park.yaw, to.yaw) * k, r: mix(park.r, to.r, k) });

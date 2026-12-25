@@ -20,6 +20,8 @@
 //   run.state  'drive' | 'there' | 'haul' | 'end'.   run.ag: the traffic vehicle (ag.motion).   run.left: metres still to drive
 //   run.place(side, ahead) -> [x, z]   a spot by the vehicle in its own axes: side > 0 is its left (road side), ahead from its middle
 //   run.aim(x, z)      the place moved. A new stop is only worked out while it is still driving
+//   run.cap = 8        never faster than this (m/s) while driving, null: no limit. For two vehicles that stay together (custody-ambulance.js)
+//   run.walk = 60       stuck in standing traffic this near the place (m, straight): stop there, the crew walks the rest
 //   run.quiet = true   lights on, siren off (set by itself on arrival)
 //   run.base   { kind, name, x, z, grade, cars, ambulances, people } the station it comes from and goes back to, or null (no station of that kind on file, tow trucks)
 //   run.away   true while it is still too far to be seen: run.ag is reserved but not on the road, so leave run.ag.motion and run.place() alone. run.left is right
@@ -32,6 +34,7 @@
 // dispatch.adopt(ag, { x, z, along, min, reach, siren, onStop, onEnd })   the same for a vehicle already on the road that call() did not send -> run (never ends as 'far')
 // dispatch.strength   how many vehicles and people every station has left (strength.js)
 // dispatch.bases(kind), dispatch.nearest(kind, x, z, max) -> base with d (m, straight) | null.   kind 'fire' | 'hospital' | 'police' | 'box' (police boxes). Empty where no file has rows
+// dispatch.island(x, z)   true on an island no road leads to
 // dispatch.front(base) -> [[e, s, d], ...]   the road spots nearest to a station (d m away), both directions
 // dispatch.startAt(kind, x, z, { max, len }) -> { e, s, x, z, base } | null   a free road spot out of sight at the nearest station, for spawnAgent's at = [e, s]
 // dispatch.why after a null: 'busy' (all vehicles out), 'road' (no road near the place, or none leads there), 'wait' (try again in a few seconds)
@@ -43,7 +46,7 @@ export const KINDS = {
   ambulance: { len: 5.5, siren: true, still: 45, base: ['fire', 'hospital'] }, // 119 구급차는 실제로 119안전센터에 있다. 응급실 병원이 더 가까우면 병원 구급차
   firetruck: { len: 8.5, siren: true, still: 45, base: 'fire' },
   police: { len: 5, siren: true, still: 45, base: ['police', 'box'] }, // 순찰차는 대부분 지구대와 파출소에 있다
-  tow: { len: 8, siren: false, still: 130, base: null },
+  tow: { len: 8, siren: true, still: 130, base: null },
   taxi: { len: 4.95, siren: false, still: 130, base: null, calm: true }, // calm: 신호나 밀린 줄에 서 있는 것을 도착으로 치지 않는다
 };
 const LIMIT = 6;                  // 한꺼번에 나와 있는 출동 차
@@ -53,7 +56,7 @@ const LOST = 700;                 // 플레이어가 현장에서 이만큼 멀�
 const LONG = 16000;               // 거점이나 병원까지 찾아보는 길이(m)
 const UTURN = 150;                // 긴 길에서 유턴 한 번을 몇 m로 치나
 const SLICE = 1.6;                // 긴 길 찾기에 한 프레임에 쓰는 시간(ms)
-const AWAY = 22, CRUISE = 12;     // 플레이어에게서 먼 구간을 줄이는 한도(초), 그 구간의 속도(m/s)
+const AWAY = 22, CRUISE = 18;     // 플레이어에게서 먼 구간을 줄이는 한도(초), 그 구간의 속도(m/s)
 const SIGHT = 800;                // 거점이 플레이어에게서 이 안이면(m) 실제로 거점에서 나온다
 const TURN = 13;                  // 차고 앞에서 길로 꺾어 나오고 들어가는 데 길 따라 쓰는 길이(m)
 const YARD = 48;                  // 거점 건물이 길에서 이 안이면(m) 건물 앞에서 나오고 들어간다
@@ -62,6 +65,7 @@ const INLAND = 1500;              // 받아 둔 길의 끝이 아니라 안쪽 �
 const RIDE = 100;                 // 사람을 태우고 멀리 가는 차가 길이 막힌 것으로 보는 시간(초)
 const KERB = 1.2;                 // 손님을 태우고 내리는 차가 길가에서 이보다(m) 떨어져 있으면 아직 도착이 아니다
 const CIRCLE = 480;               // 태우고 가는 차가 이만큼(초) 목적지에 100 m도 가까워지지 못하면 그만 달린다
+export const HAUL = 22;          // 사고 차를 싣고 가는 견인차의 빠르기 끝 (m/s, 추정)
 const NEARLY = [[5, 28], [14, 75]]; // 막힌 지 이만큼(초) 됐고 이만큼(m) 가까우면 거기서 내린다
 const BESIDE = [8, 24];           // 설 자리로 가는 길을 바로 그 사고 차가 막았다: 이만큼(초) 섰고 신고 자리가 이만큼(m) 안에 보이면 거기서 내린다
 const JAM = 18;                   // 안 보이는 데서 이만큼(초) 막히면 막힌 줄 앞에서 이어 온다
@@ -274,13 +278,15 @@ export function createDispatch(c) {
       place(side, ahead) { const m = ag.motion; return [m[4] + m[7] * ahead + m[8] * side, m[6] + m[8] * ahead - m[7] * side]; },
       aim(x, z) { if (hypot(x - o.x, z - o.z) > 4 && run.state === 'drive') run.look = 1; run.x = o.x = x; run.z = o.z = z; },
       goTo(place, q) { return goTo(run, place, q); },
+      /** 앞장선 차 lead가 설 자리의 gap m 뒤에 선다: 두 차가 서로 다른 길로 찾아가지 않게 */
+      join(lead, gap = 9) { const p = lead.plan; if (run.state !== 'drive' || !p || p.stage) return; run.stops = [[p.e, max(2, p.s - gap), 0]]; run.found = null; again(run); },
       /** 선 자리에서 길을 벗어나 line을 따라 경내로 들어간다(drive-in.js). 서면 onPark. 떠날 때는 섰던 길로 되돌아간다 */
       enter(line, onPark) {
         if (run.state !== 'there' || ag.yard || line.length < 2) return false; const cum = [0]; for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
         ag.yard = { line, cum, dir: -1, s: 0, L: cum.at(-1), v: 0, wait: 0, stay: () => { stand(run); onPark?.(run); } }; run.state = 'enter'; ag.hl = null; ag.motion[2] = 0; return true;
       },
       release({ siren = false, home = true } = {}) { if (run.state !== 'end') { end(run, 'done', siren, home); } },
-      haul() { if (run.state !== 'there') return; run.state = 'haul'; ag.way = ag.hl = null; ag.nf = ag.n2e = null; ag.sig = 0; ag.motion[2] = .6; },
+      haul() { if (run.state !== 'there') return; run.state = 'haul'; ag.quiet = run.quiet = false; ag.way = ag.hl = null; ag.nf = ag.n2e = null; ag.sig = 0; ag.motion[2] = .6; },
       cancel() { end(run, 'cancel'); },
       ...extra,
     };
@@ -507,7 +513,7 @@ export function createDispatch(c) {
     if (d < 0) { if (h.plan) h.found(h.plan); return; }
     if (ag.edge === h.plan.e && !ag.hl && d < 90) ag.hl = { a: h, s: h.plan.s, t: 0 };
     if (abs(d - h.was) > 2) { h.was = d; h.still = 0; } else h.still += dt;
-    if (d < 1.5 && m[1] < .5) { const f = h.stops.find(f => f[0] === h.plan.e); stats.home = (stats.home || 0) + 1; force.back(h.unit, m); h.unit = null; drop(ag); if (f && f[2] < YARD) yard(ag, base, -1); return; }
+    if (d < 1.5 && m[1] < .5) { const f = h.stops.find(f => f[0] === h.plan.e); stats.home = (stats.home || 0) + 1; force.back(h.unit, m); h.unit = null; ag.sr = false; drop(ag); if (f && f[2] < YARD) yard(ag, base, -1); return; }
     if (h.still > 90) drop(ag); // 길이 막혔다: 그냥 다니다가 안 보일 때 사라진다
   }
 
@@ -625,8 +631,8 @@ export function createDispatch(c) {
   }
   /** 교통이 매 걸음 묻는 속도 한도: 설 자리 앞에서 고르게 줄인다 */
   function speed(ag, e, s, sp) {
-    const run = ag.em || ag.home, p = run?.plan;
-    if (!run || run.state && run.state !== 'drive') return run?.state === 'there' ? 0 : run?.state === 'haul' ? min(sp, 11) : sp; // 끌고 가는 차는 시속 40 km까지
+    const run = ag.em || ag.home, p = run?.plan; if (run?.cap != null) sp = min(sp, run.cap);
+    if (!run || run.state && run.state !== 'drive') return run?.state === 'there' ? 0 : run?.state === 'haul' ? min(sp, HAUL) : sp
     if (!p || run.state && run.job) return run.state ? 0 : sp;
     if (e !== p.e) return sp;
     const d = p.s - s;
@@ -690,7 +696,7 @@ export function createDispatch(c) {
       if (run.carry) { if (near < run.best - 100) { run.best = near; run.lag = 0; } else if (near > 260 && (run.lag += dt) > CIRCLE) { failed(run, 'stuck'); continue; } }
       if (run.stage) { if (d < 3 || run.sat > ride) failed(run, 'stuck'); continue; } // 더 갈 길이 없다
       if (calm && ag.edge === run.plan.e && (d < 1.2 && m[1] < .4 || run.still > 40 && d < 15) && offKerb(ag) > KERB && passOn(run)) continue;
-      if (d < 1.2 && m[1] < .4 || calm && run.still > 40 && d < 15 && ag.edge === run.plan.e || !calm && (NEARLY.some(([t, r]) => run.still > t && d < r) && ag.edge === run.plan.e && near >= run.o.min || run.still > BESIDE[0] && near < BESIDE[1] && abs(m[5] - run.y) < 3)) arrive(run);
+      if (d < 1.2 && m[1] < .4 || calm && run.still > 40 && d < 15 && ag.edge === run.plan.e || !calm && (NEARLY.some(([t, r]) => run.still > t && d < r) && ag.edge === run.plan.e && near >= run.o.min || run.still > BESIDE[0] && near < max(BESIDE[1], !run.carry && run.walk || 0) && abs(m[5] - run.y) < 3)) arrive(run);
       else if (run.carry) { if (run.sat > ride) failed(run, 'stuck'); }
       else if (run.still > JAM && d > 90 && c.canRetire(ag, px, pz) && !(run.hop > now)) hop(run, now);
       else if (run.still > (KINDS[run.kind]?.still ?? 45)) end(run, 'stuck');
@@ -701,7 +707,7 @@ export function createDispatch(c) {
   // ---- 맡은 일마다 모듈 하나. frame(dt, now, addOb): 매 프레임, addOb(x, y, z, 반지름, 1, 대상)으로 차들이 피해 갈 자리를 알린다 ----
   const services = [];
   const api = {
-    call, adopt, frame, speed, strength: force, stats, runs, homes, nearest, startAt, front, setBases, yard: yardStep,
+    call, adopt, frame, speed, strength: force, stats, runs, homes, nearest, island: (x, z) => !!isle(x, z), startAt, front, setBases, yard: yardStep,
     bases: kind => DB?.[kind] || [],
     get why() { return why; }, get doors() { return F; }, signals, get now() { return clock; },
     /** 플레이어 둘레에 이 종류의 차가 지금 비어 있나 */
@@ -711,8 +717,8 @@ export function createDispatch(c) {
     dispose() { for (const r of [...runs]) end(r, 'cancel', false, false); for (const h of [...homes]) drop(h.ag); for (const s of services) s.dispose?.(); services.length = 0; F?.dispose(); F = null; },
   };
   const join = p => p.then(m => { if (!c.closed()) services.push(m.createService({ ...c, dispatch: api, G })); }).catch(e => console.warn('[dispatch]', e));
-  let F = null; // 소방서 차고 앞면 (station-front.js)
-  if (c.coll?.hits && c.scene) import('./station-front.js').then(m => { if (!c.closed()) F = m.createStationFronts(c, { bases: () => DB?.fire || [], front, at }); }).catch(e => console.warn('[dispatch]', e));
+  let F = null; // 경찰서, 소방서, 병원의 건물 (base-buildings.js)
+  if (c.coll?.hits && c.scene) import('./base-buildings.js').then(m => { if (!c.closed()) F = m.createBaseBuildings(c, { bases: () => ['fire', 'hospital', 'police', 'box'].flatMap(k => DB?.[k] || []) }); }).catch(e => console.warn('[dispatch]', e));
   join(import('./ambulance.js'));
   join(import('./fires.js'));
   join(import('./accident.js'));
