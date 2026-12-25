@@ -24342,5 +24342,7 @@
   "영락교회": "Youngnak Presbyterian Church",
   "⚠️ 함께하기 서버에 연결하지 못했어요 ({0}번째 시도). 혼자 계속하며 다시 시도해요": "⚠️ Couldn't reach the Together server (try {0}). Playing solo and retrying",
   "🌐 함께하기 서버에 연결 중이에요...": "🌐 Connecting to the Together server...",
-  "🚙 차를 부르는 중이에요...": "🚙 Calling your car..."
+  "🚙 차를 부르는 중이에요...": "🚙 Calling your car...",
+  "🌙 맑음": "🌙 Clear",
+  "🥶 수온 약 {0}도: 겨울 수온이 매우 낮아 오래 헤엄치기 어렵습니다 (추정)": "🥶 Water about {0}°C: very cold for long swimming (estimated)"
 }
