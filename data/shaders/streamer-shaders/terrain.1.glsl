@@ -36,6 +36,21 @@ if(uTrace>1.5 && abs(tGq)<.23 && tGs>.1){
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.155,.108,.072)*(.55+.82*fleck),verge*.85*tGs);
   nG=mix(nG,vec3(.14,.11,.048)*(.62+.81*sand),verge*.82*tGs);
 }
+// Woods and lawn stop short of a house: a strip of poured concrete runs round its walls, as on any Korean lot, so doors and steps
+// do not open onto the forest floor. Its width of about 2.8 m is an estimate. The distance comes from src/wall-map.js.
+float apron=0.,apronEdge=0.;
+if(uRoadAge>.5&&tG>.01&&distance(vTrW,cameraPosition)<900.){
+  float fade=1.-S(600.,900.,distance(vTrW,cameraPosition));
+  vec3 wallAt=surfaceRead(tWall,vTrW.xz/2000.,vec2(0.),vec2(0.));
+  float wallD=wallAt.r*8.-2.;
+  if(wallD<3.2){
+    float edge=2.8-wallD+.22*(tMs-.5)+.1*(tMi-.5),soft=max(length(fwidth(vTrL.xz)),.02);
+    apron=clamp(edge/soft+.5,0.,1.)*tG*(1.-tW)*fade;
+    apronEdge=1.-S(.0,.35,edge);
+    tG-=apron;
+    tFm*=1.-apron;
+  }
+}
 float groundRough=0.;
 vec2 turfSlope=vec2(0.);
 {
@@ -343,6 +358,16 @@ if(tFm>.001){
   tB=mix(tB,litter*mix(1.,tone,.55),tFm*mix(mix(.62,.9,woodFall),.95,woodBare)*(1.-.45*(1.-woodBare)*S(.5,.72,tMs)));
 }
 /* /wood */
+if(apron>.001){
+  // Bays with sawn joints, stained by rain and by soil that washes over the edge.
+  float px=length(fwidth(vTrL.xz)),near=1.-S(.02,.12,px);
+  vec2 bay=mat2(.8,-.6,.6,.8)*(r03(vTrL.xz,1./3.,1024.)),gap=(.5-abs(fract(bay)-.5))*3.;
+  float joint=(1.-S(.006,.014+px,min(gap.x,gap.y)))*near;
+  float sand=(trN(r03(vTrL.xz,61.,1024.))-.5)*(1.-S(.006,.022,px));
+  vec3 slab=vec3(.272,.262,.243)*(.8+.22*tMc+.2*tMi)*(1.+.4*sand)*(1.-.5*joint)*(1.-.22*S(.5,.75,tMs));
+  slab=mix(slab,vec3(.115,.09,.062)*(.7+.6*tMi),apronEdge*S(.3,.62,tMi*.6+tMs*.4)*.85);
+  tB=mix(tB,slab,apron);
+}
 float wetHere=S(0.,.4,uWet*1.4-1.+clamp(.5+3.2*(tCn-.5),0.,1.));
 vec3 tL=mix(tB,mix(vec3(.14,.135,.128),vec3(.3,.29,.27),tSt*.64+tMi*.36)*(.66+.34*tCk),tRk);\
 tL=mix(tL,gMsC,gMs*.84);\
