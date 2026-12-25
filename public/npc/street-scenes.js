@@ -6,6 +6,8 @@
 // No THREE and no DOM: tests/street-scenes.mjs runs every scene as it is.
 // How often, at which hour and with how many people is an estimate, not a measurement; what people do (who bows lower, hands on a
 // drunk colleague's arms, waving a flyer away) follows everyday Korean manners.
+import { purchase } from './purchase.js';
+
 const { sin, cos, atan2, hypot, min, max, abs, PI, floor } = Math;
 
 // Something fell over that belongs to nobody around (interact/knock.js): how likely each passer-by is to stand it up (estimate). 3 scooter, 13 to 15 flower pots, 18 bicycle
@@ -56,7 +58,7 @@ export const free = (a, t) => !!a.npc && !(a.st || a.sit || a.ab || a.kdT || a.x
 //    or cold to linger, quiet() no speech bubbles, street the shared events, spots() places on the pavements around as
 //    npc.js starts walkers on them, rand
 export function createStreetScenes(o) {
-  const rand = o.rand || Math.random, live = [], met = new WeakMap(), said = new WeakMap(), last = {}, stats = { fallen: 0, asked: 0, bought: 0, started: 0, ended: 0, cancelled: 0, gathered: 0, by: {} }, moved = new WeakMap();
+  const rand = o.rand || Math.random, live = [], met = new WeakMap(), said = new WeakMap(), last = {}, stats = { fallen: 0, asked: 0, bought: 0, carried: 0, started: 0, ended: 0, cancelled: 0, gathered: 0, by: {} }, moved = new WeakMap();
   let next = 6 + 10 * rand(), T = 0, D = 0, P = [], px = 0, pz = 0, budget = 0, gatherIn = 3, qx = 0, qz = 0, fast = 0;
   const pick = l => l[floor(rand() * l.length)], roll = (a, b) => a + (b - a) * rand();
   const ok = (x, z, y) => --budget > 0 && o.ok(x, z, y);
@@ -316,6 +318,8 @@ export function createStreetScenes(o) {
   const free1 = () => leaf && !swinging && !live.some(s => s.kind === 'shopin' || s.kind === 'shopout');
   const buyer = a => { if (!a.isCrowd || a.wt > 99 || !grown(a) || ageOf(a) >= 80 || T - (shopped.get(a) ?? -1e9) < 150) return false; const was = a.wt; a.wt = 0; const yes = free(a, T); a.wt = was; return yes; };          // standing about for a moment is no reason not to
   const lot = (x, z, y) => o.lot ? o.lot(x, z, y) : o.ok(x, z, y), over = (a, b) => { const n = max(1, Math.ceil(dist(a, b) / .5)); for (let i = 0; i <= n; i++) if (!lot(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n, a.y)) return false; return true; };
+  // What they bought there, in the free hand from the first step outside. Whoever has a bag, a cup, a pram or a trolley already puts it in there.
+  const goods = (a, d) => { if (a.sbg || a.strl || a.trl || a.buy && a.buy.who === a.npc) return; const b = purchase(d.kind, rand()); if (!b) return; b.who = a.npc; a.buy = b; a.sbg = b.code; stats.carried++; };
   const grip = (a, out) => { const arg = { hand: 'palm', k: 0 }; a.act = { name: 'use_at', hold: true, arg, at: () => leaf.handle(out, a._gy ?? a.y) || { x: a.x + sin(a.yaw) * .5, y: (a._gy ?? a.y) + 1, z: a.z + cos(a.yaw) * .5 } }; return arg; };
   const take = d => leaf.take(d.x, d.z, d.nx, d.nz) && (pushed = 0, swinging = true);
   SCENES.shopin = {
@@ -341,15 +345,15 @@ export function createStreetScenes(o) {
     }
     for (let i = buying.length; i--;) {
       const { a, d, at } = buying[i], n = hypot(d.x - px, d.z - pz); if (!a.ab || !all.includes(a)) { buying.splice(i, 1); continue; }          // needed elsewhere meanwhile
-      if (T < at) continue; if (n > SEEN[1]) { if (hidden(d.front.x, d.front.z, a.y)) { buying.splice(i, 1); a.x = d.front.x; a.z = d.front.z; a.ab = 0; } continue; }
+      if (T < at) continue; if (n > SEEN[1]) { if (hidden(d.front.x, d.front.z, a.y)) { buying.splice(i, 1); a.x = d.front.x; a.z = d.front.z; a.ab = 0; goods(a, d); } continue; }
       if (!free1() || live.length >= MOST + 1 || !open(d.front.x, d.front.z, [a], .5) || !take(d)) continue;
-      buying.splice(i, 1); a.ab = 0; begin('shopout', { cast: [a], d });
+      buying.splice(i, 1); a.ab = 0; goods(a, d); begin('shopout', { cast: [a], d });
     }
     if ((nextShop -= dt) > 0) return; nextShop = 1.2; if (fast || !free1() || buying.length >= 6 || live.length >= MOST) return;
     const L = leaf.near(px, pz, SHOPS[1]).filter(d => hypot(d.x - px, d.z - pz) > SHOPS[0]); if (!L.length) { nextShop = 4; return; }
     for (let n = 0; n < 4 && L.length; n++) {
       const d = L.splice(floor(rand() * L.length), 1)[0], f = d.front = { x: d.x + d.nx * .74 - d.nz * .22, z: d.z + d.nz * .74 + d.nx * .22 }, w = d.way = { x: d.x + d.nx * 1.4, z: d.z + d.nz * 1.4, y: d.y };
-      if (leaf.busy(d.x, d.z, d.nx, d.nz) || !o.shop?.(w.x, w.z, d.y)) continue;
+      if (leaf.busy(d.x, d.z, d.nx, d.nz)) continue; const shop = o.shop?.(w.x, w.z, d.y); if (!shop) continue; d.kind = shop.sk;
       const near = all.filter(a => dist(a, w) < 16 && abs((a.y ?? d.y) - d.y) < .9 && buyer(a)).sort((a, b) => dist(a, w) - dist(b, w));
       const a = open(f.x, f.z, near, .6) && near.slice(0, 4).find(a => over(w, a)); if (a) begin('shopin', { cast: [a], d }); else if (!within(all, d)) continue;
       nextShop = roll(...CUSTOM); return;

@@ -112,6 +112,7 @@ const consumers = {
   'gov/korea-gov.json': ['public/phone/phone.js'],
   'arch-shaders.json': ['src/arch-instancing.js'],
   'avatar-meta.json': ['public/avatar/avatar.js'],
+  'base-buildings/seoul.json': ['src/streamer.js'], // the same file is read by public/traffic-ext/base-buildings.js
   'building-archetypes.json': ['src/arch-instancing.js'],
   'building-colors.json': ['public/props-ext/sign-extras.js', 'src/worker-init-data.js'],
   'cheonggyecheon.json': ['public/npc/npc.js', 'src/seoul-boot.js'], // npc.js: far crowd lines on the stream walkways (stream-walks.js)
@@ -226,7 +227,7 @@ for (const name of natureJson) assert.ok(readFileSync(`public/${name.replace(/js
 const sightJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => name.startsWith('sights/'));
 for (const name of sightJson) assert.ok(readFileSync(`public/${name.replace(/json$/, 'js')}`, 'utf8').includes(name), `${name} is read by its module`);
 const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => !natureJson.includes(name) && !sightJson.includes(name));
-assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), ...REGIONS.map(r => `bases/${r.id}.json`) /* tests/regional-bases.mjs */, 'bases/heli.json' /* tests/air-ambulance.mjs */, 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'lane-arrows/index.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), ...REGIONS.map(r => `bases/${r.id}.json`) /* tests/regional-bases.mjs */, ...['seoul', ...REGIONS.map(r => r.id)].map(id => `base-buildings/${id}.json`) /* tests/base-buildings.mjs */, 'bases/heli.json' /* tests/air-ambulance.mjs */, 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'lane-arrows/index.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.

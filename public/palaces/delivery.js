@@ -119,7 +119,7 @@ export function warm(renderer,obj,signal){
 // Preserve surrounding halls, courtyards, lights and gardens in shared meshes.
 // Rebuild the index only on a detail transition, never on ordinary frames.
 export function swap(T,e){
-  const group=e.nearGroup,active=[...(e.khs||[]).filter(s=>s.obj),...(e.surveyCuts||[])];
+  const group=e.nearGroup,active=[...(e.khs||[]).filter(s=>s.obj||s.copy),...(e.surveyCuts||[])];
   const cuts=active.map(({spec:[name,x,z,,yaw,w,d]})=>({name,x,z,w,d,cs:Math.cos(yaw),sn:Math.sin(yaw)}));
   for(const o of group.children){
     if(!o.isMesh)continue;
@@ -128,7 +128,10 @@ export function swap(T,e){
     const {base}=o.khsIndex;
     if(!active.length){g.setIndex(base);g.setDrawRange(0,Infinity);continue;}
     if(['gwanghwamun','daehanmun','changdeokgung-donhwamun'].includes(e.id)){
-      g.setDrawRange(0,0);continue;
+      g.setDrawRange(0,0);
+      // The survey stands now: the picture of its light copy leaves the graphics card and comes back by itself when drawn again
+      if(e.id!=='gwanghwamun')o.material?.map?.dispose();
+      continue;
     }
     o.updateMatrix();
     const v=new T.Vector3(),count=base?base.count:p.count;
