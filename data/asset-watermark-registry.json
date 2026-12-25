@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3151,
-  "layer2Assets": 3046,
+  "totalAssets": 3152,
+  "layer2Assets": 3047,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -46577,6 +46577,35 @@
             0.00390625,
             0.00390625,
             0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-innovalley.glb",
+      "watermarkId": "models/heroes/pangyo1-innovalley.glb",
+      "sha256": "218a83f298c86f0b017ccc5f879d24978b8fea6e39cc9c29f9ce7e2e7b9ab8b1",
+      "bytes": 587940,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3158,
+      "matchedBits": 2712,
+      "matchRate": 0.858771,
+      "zScore": 40.3231,
+      "tris": 15638,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
             0,
