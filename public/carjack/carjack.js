@@ -312,7 +312,7 @@ export function createCarjack(g) {
     if (v > 1.5 || o.a < o.hl * .1) return;
     // 보닛이나 앞유리에 사람이 있으면 앞이 안 보인다: 서서 기다리며 항의한다
     m[2] = max(m[2], .4);
-    if (!minded.has(who)) { minded.add(who); globalThis.__koopHorn?.(m[4], m[6], { style: 'double', kind: who }); toast(pick(MIND)); }
+    if (!minded.has(who)) { minded.add(who); globalThis.__koopHorn?.(m[4], m[6], { style: 'double', kind: who }); toast(pick(MIND), 'tip'); }
   }
   function alarmAt(q) { const m = q.motion, kind = q.im && imKind(q.im)?.kind; toast(T.alarm); for (let i = 0; i < 9; i++) setTimeout(() => globalThis.__koopHorn?.(m[4], m[6], { style: 'tap', kind }), 250 + i * 850); }
   // 걸어서 다가가 손으로 짚고 올라갈 수 있는 차(interact/vault.js). 서 있는 차만. now(): 차가 움직이면 자리도 따라간다
