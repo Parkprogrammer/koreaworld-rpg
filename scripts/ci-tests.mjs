@@ -539,6 +539,7 @@ const owners = [
   [/^public\/(?:sights|nature)\/windhill\.js$/, ['nature-windhill']],
   [/^(?:data\/shaders\/streamer-shaders\/terrain\.1\.glsl|src\/chunk-format\.js)$/, ['farmland-soil']],
   [/^(?:public\/nature\/wind-farms\.js|public\/data\/nature\/wind-farms\.json|scripts\/bake-wind-farms\.mjs|data\/energy\/turbines-\w+\.csv|src\/tree-wind\.js)$/, ['nature-wind-farms']],
+  [/^(?:public\/props-ext\/power-(?:lines|tiles)\.js|public\/data\/power(?:-grid\.json|\/[\w-]+\.bin)|scripts\/bake-power-grid\.mjs|data\/energy\/power-metro\.json)$/, ['power-lines', 'data-contracts']],
   [/^public\/nature\/sea-lights\.js$|^public\/data\/world-static\.json$/, ['nature-sea-lights']],
   [/^(?:public\/nature\/solar-parks\.js|public\/data\/solar\/[\w-]+\.bin|public\/data\/nature\/solar-parks\.json|public\/korea\/sg_[\d_-]+\.bin|scripts\/(?:bake-solar-parks|paint-solar-ground)\.mjs|data\/energy\/solar-parks\.json)$/, ['nature-solar-parks', 'data-contracts']],
   [/^(?:public\/nature\/farmland(?:-\w+)?\.js|public\/data\/nature\/farmland\.json|scripts\/bake-farm-regions\.mjs|data\/farm\/.+|data\/gov\/korea-sigungu-2025\.json)$/, ['nature-farmland', 'data-contracts']],
