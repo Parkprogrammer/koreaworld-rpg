@@ -50,7 +50,7 @@ edit('landmarks-meta.json',d=>{const g=d.specs.HANYANG_GATE_SPECS.heunginjimun;i
 edit('world-static.json',d=>{
   const g=d.heroLandmarks.find(e=>e.id==='heunginjimun');
   g.lat=+(37.5665-GATE[1]/110950).toFixed(7);g.lon=+(126.978+GATE[0]/88237.38).toFixed(7);g.h=23;
-  d.landmarkDemY.heunginjimun=LEVEL;
+  d.landmarkDemY.heunginjimun=+heightAt(...GATE).toFixed(2);
 });
 
 // ---- the ground: the elevation grid holds a false hollow of 2.4 m under the gate and its lawn ----
