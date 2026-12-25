@@ -390,10 +390,14 @@ class MindSocialClient(_BaseJsonClient):
             return_error_on_404=True,
             timeout=timeout,
         )
-        if status == 200 and not err:
-            if isinstance(data, dict) and data:
+        if status is not None and 200 <= status < 300 and not err:
+            if status == 200 and isinstance(data, dict) and data:
                 return 200, data, ""
-            msg = "unexpected behavioral-history JSON payload"
+            msg = (
+                "unexpected behavioral-history JSON payload"
+                if status == 200
+                else f"unexpected behavioral-history HTTP {status}"
+            )
             with self._lock:
                 self.connected = False
                 self.errors += 1

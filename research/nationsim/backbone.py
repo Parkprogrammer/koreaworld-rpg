@@ -1058,16 +1058,23 @@ def _validate_policy_advise_payload(payload: Any) -> str | None:
     return _scrub_validation_detail(err) if err is not None else None
 
 
+def _sanitize_surrogates(s: str) -> str:
+    if any(0xD800 <= ord(ch) <= 0xDFFF for ch in s):
+        return s.encode("utf-8", errors="replace").decode("utf-8")
+    return s
+
+
 def _sanitize_json_numbers(obj: Any, depth: int = 0, *, scrub_banned_punct: bool = False) -> Any:
-    """Recursively sanitize floats (NaN/Inf/-Inf -> None, -0.0 -> 0.0) and optionally scrub banned punctuation."""
+    """Recursively sanitize floats (NaN/Inf/-Inf -> None, -0.0 -> 0.0), lone surrogates, and optionally banned punctuation."""
     if depth > 32:
         return None
     if isinstance(obj, bool) or obj is None:
         return obj
     if isinstance(obj, str):
+        clean_s = _sanitize_surrogates(obj)
         if scrub_banned_punct:
-            return obj.replace("\u2013", ",").replace("\u2014", ",").replace("\u00b7", ",")
-        return obj
+            return clean_s.replace("\u2013", ",").replace("\u2014", ",").replace("\u00b7", ",")
+        return clean_s
     if isinstance(obj, float):
         if not math.isfinite(obj):
             return None
@@ -1080,11 +1087,12 @@ def _sanitize_json_numbers(obj: Any, depth: int = 0, *, scrub_banned_punct: bool
     if isinstance(obj, dict):
         out = {}
         for k, v in obj.items():
-            clean_k = (
-                k.replace("\u2013", ",").replace("\u2014", ",").replace("\u00b7", ",")
-                if scrub_banned_punct and isinstance(k, str)
-                else k
-            )
+            if isinstance(k, str):
+                clean_k = _sanitize_surrogates(k)
+                if scrub_banned_punct:
+                    clean_k = clean_k.replace("\u2013", ",").replace("\u2014", ",").replace("\u00b7", ",")
+            else:
+                clean_k = k
             out[clean_k] = _sanitize_json_numbers(v, depth + 1, scrub_banned_punct=scrub_banned_punct)
         return out
     if isinstance(obj, (list, tuple)):
@@ -3783,7 +3791,7 @@ class BackboneServer:
         else:
             try:
                 payload = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
-            except ValueError:
+            except (ValueError, UnicodeEncodeError):
                 payload = json.dumps(_sanitize_json_numbers(body), ensure_ascii=False, allow_nan=False).encode("utf-8")
             head = (
                 f"HTTP/1.1 {status} {reason}\r\n"

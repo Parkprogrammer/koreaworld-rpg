@@ -131,6 +131,18 @@ function isForbiddenKey(k) {
   return false;
 }
 
+function sliceUtf16Safe(s, maxLen) {
+  if (typeof s !== 'string' || maxLen <= 0) return '';
+  if (s.length <= maxLen) return s;
+  let end = maxLen;
+  const prev = s.charCodeAt(end - 1);
+  const next = s.charCodeAt(end);
+  if (prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+    end -= 1;
+  }
+  return s.slice(0, end);
+}
+
 function allocateUniqueOptionId(rawId, fallbackBase, usedIds) {
   const cleaned = scrubText(rawId, 48);
   let base = cleaned && !isForbiddenKey(cleaned) ? cleaned : fallbackBase;
@@ -139,7 +151,7 @@ function allocateUniqueOptionId(rawId, fallbackBase, usedIds) {
   if (usedIds.has(candidate) || isForbiddenKey(candidate)) {
     let suffix = 2;
     while (suffix < 1000) {
-      const stem = base.slice(0, Math.max(1, 48 - String(suffix).length - 1));
+      const stem = sliceUtf16Safe(base, Math.max(1, 48 - String(suffix).length - 1));
       candidate = `${stem}_${suffix}`;
       if (!usedIds.has(candidate) && !isForbiddenKey(candidate)) break;
       suffix += 1;
@@ -204,7 +216,11 @@ function safeStr(v, fallback = '') {
 function scrubText(v, maxLen = 40) {
   const s = safeStr(v, '');
   if (!s) return '';
-  return s.replace(AI_PUNCT_RE, ',').replace(CONTROL_CHAR_RE, ' ').trim().slice(0, maxLen);
+  const cleaned = s.replace(AI_PUNCT_RE, ',').replace(CONTROL_CHAR_RE, ' ').trim();
+  const sliced = sliceUtf16Safe(cleaned, maxLen);
+  return typeof sliced.toWellFormed === 'function'
+    ? sliced.toWellFormed()
+    : sliced.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
 }
 
 function sig(x) {
@@ -420,18 +436,49 @@ export function ensureBehavioralHistory(mind, saved = null, worldBrief = null) {
     isPlainObj(existingCounts) &&
     isPlainObj(existingMeans)
   ) {
-    const evLen = existingEvents.length;
     const maxRaw = strictFiniteNum(existing.maxEvents);
-    existing.maxEvents = Number.isFinite(maxRaw)
+    const maxEvents = Number.isFinite(maxRaw)
       ? Math.max(4, Math.min(64, Math.floor(maxRaw)))
       : MAX_BEHAVIORAL_EVENTS;
+    existing.maxEvents = maxEvents;
+
+    let eventsArr = existingEvents;
+    if (eventsArr.length > MAX_SCAN_EVENTS) {
+      const compacted = [];
+      const scanStart = Math.max(0, eventsArr.length - MAX_SCAN_EVENTS);
+      for (let i = scanStart; i < eventsArr.length; i++) {
+        if (!Object.hasOwn(eventsArr, i)) continue;
+        const ev = normalizeEventRecord(eventsArr[i], i);
+        if (ev) compacted.push(ev);
+      }
+      if (compacted.length > maxEvents) {
+        compacted.splice(0, compacted.length - maxEvents);
+      }
+      existing.events = compacted;
+      eventsArr = compacted;
+    }
+
+    const evLen = eventsArr.length;
     const seqRaw = strictFiniteNum(existing.nextSeq);
     const safeSeq = Number.isFinite(seqRaw) && seqRaw >= 0 ? Math.min(1e9, Math.floor(seqRaw)) : 0;
     existing.nextSeq = Math.max(evLen, safeSeq);
     const totRaw = strictFiniteNum(existing.totalRecorded);
     const safeTot = Number.isFinite(totRaw) && totRaw >= 0 ? Math.min(1e9, Math.floor(totRaw)) : 0;
     existing.totalRecorded = Math.max(evLen, safeTot);
-    if (!Array.isArray(existing.recentDedupKeys)) existing.recentDedupKeys = [];
+
+    const existingDedup = existing.recentDedupKeys;
+    if (!Array.isArray(existingDedup)) {
+      existing.recentDedupKeys = [];
+    } else if (existingDedup.length > MAX_DEDUP_KEYS * 2) {
+      const compactedDedup = [];
+      const dStart = Math.max(0, existingDedup.length - MAX_DEDUP_KEYS);
+      for (let i = dStart; i < existingDedup.length; i++) {
+        if (!Object.hasOwn(existingDedup, i)) continue;
+        const dk = typeof existingDedup[i] === 'string' ? scrubText(existingDedup[i], 64) : '';
+        if (dk) compactedDedup.push(dk);
+      }
+      existing.recentDedupKeys = compactedDedup;
+    }
     return existing;
   }
   const created = createBehavioralHistory(mind, saved, worldBrief);
@@ -629,7 +676,7 @@ function captureBriefForBehavior(worldBrief) {
 }
 
 function readMindTraits(mind) {
-  const id = scrubText(mind?.id, 64) || 'unknown';
+  const id = scrubText(mind?.id, 128) || 'unknown';
   const rawP = mind?.p;
   const p = isPlainObj(rawP) ? rawP : {};
   const rawPs = mind?.psyche;
@@ -1156,17 +1203,12 @@ export function detectAsymmetricDominance(options) {
   return results;
 }
 
-export function computeHistoryAffinity(mind, option, domain = '') {
-  if (!isPlainObj(mind) || !isPlainObj(option)) return 0;
-  const rawBh = mind.behavioralHistory;
-  const bh = isPlainObj(rawBh) ? rawBh : null;
-  const rawEventsVal = bh ? bh.events : null;
-  const rawEvents = Array.isArray(rawEventsVal) ? rawEventsVal : [];
-  if (rawEvents.length === 0) return 0;
+function computeHistoryAffinityFromEvents(rawEvents, feat, option, domain = '') {
+  if (!Array.isArray(rawEvents) || rawEvents.length === 0 || !isPlainObj(option)) return 0;
 
   const optAction = typeof option.action === 'string' ? scrubText(option.action, 32).toLowerCase() : '';
   const optDomain = resolveDomain(domain || option.domain);
-  const feat = extractFeaturesFromRawEvents(rawEvents);
+  const f = feat || extractFeaturesFromRawEvents(rawEvents);
 
   let actionScore = 0;
   let actionWeightSum = 0;
@@ -1194,29 +1236,38 @@ export function computeHistoryAffinity(mind, option, domain = '') {
 
   // Domain-attitude alignment from structured longitudinal features.
   const optAusterity = strictFiniteNum(option.austerity);
-  if (Number.isFinite(optAusterity) && feat.domains.spending?.count > 0) {
-    score += 0.55 * cl(optAusterity, -1, 1) * feat.austerityIndex;
+  if (Number.isFinite(optAusterity) && f.domains.spending?.count > 0) {
+    score += 0.55 * cl(optAusterity, -1, 1) * f.austerityIndex;
   }
   const optRemote = strictFiniteNum(option.remote);
-  if (Number.isFinite(optRemote) && feat.domains.commute?.count > 0) {
-    score += 0.55 * cl(optRemote, -1, 1) * (feat.remoteCommutePropensity * 2 - 1);
+  if (Number.isFinite(optRemote) && f.domains.commute?.count > 0) {
+    score += 0.55 * cl(optRemote, -1, 1) * (f.remoteCommutePropensity * 2 - 1);
   }
   const optProsocial = strictFiniteNum(option.prosocial);
-  if (Number.isFinite(optProsocial) && feat.domains.civic?.count > 0) {
-    score += 0.55 * cl(optProsocial, -1, 1) * feat.civicProsocialIndex;
+  if (Number.isFinite(optProsocial) && f.domains.civic?.count > 0) {
+    score += 0.55 * cl(optProsocial, -1, 1) * f.civicProsocialIndex;
   }
   const optRisk = strictFiniteNum(option.riskLevel);
   if (Number.isFinite(optRisk) && domainMatches > 0) {
-    const domOut = optDomain && feat.domains[optDomain] ? feat.domains[optDomain].recencyWeightedOutcome : 0;
+    const domOut = optDomain && f.domains[optDomain] ? f.domains[optDomain].recencyWeightedOutcome : 0;
     // Recent losses push against high-risk options; austerity also favors low-risk options.
-    score += 0.35 * cl(optRisk, -1, 1) * (domOut - 0.5 * feat.austerityIndex);
+    score += 0.35 * cl(optRisk, -1, 1) * (domOut - 0.5 * f.austerityIndex);
   }
 
   return round4(cl(score, -1, 1));
 }
 
-function computeDemographicAffinity(mind, option) {
-  const tr = readMindTraits(mind);
+export function computeHistoryAffinity(mind, option, domain = '') {
+  if (!isPlainObj(mind) || !isPlainObj(option)) return 0;
+  const rawBh = mind.behavioralHistory;
+  const bh = isPlainObj(rawBh) ? rawBh : null;
+  const rawEventsVal = bh ? bh.events : null;
+  const rawEvents = Array.isArray(rawEventsVal) ? rawEventsVal : [];
+  if (rawEvents.length === 0) return 0;
+  return computeHistoryAffinityFromEvents(rawEvents, null, option, domain);
+}
+
+function computeDemographicAffinityFromTraits(tr, option) {
   let score = 0;
   const optAusterity = strictFiniteNum(option.austerity);
   if (Number.isFinite(optAusterity)) {
@@ -1243,7 +1294,8 @@ export function evaluateBoundedRationalChoice(mind, choiceSet, opts = {}) {
   const cs = isPlainObj(choiceSet) ? choiceSet : {};
   const o = isPlainObj(opts) ? opts : {};
 
-  // Single-read capture of top-level choiceSet properties.
+  // Single-read capture of top-level choiceSet & opts properties.
+  const historyEnabled = o.historyEnabled !== false;
   const rawDomain = cs.domain;
   const rawRefPt = cs.referencePoint;
   const rawValScale = cs.valueScale;
@@ -1264,9 +1316,32 @@ export function evaluateBoundedRationalChoice(mind, choiceSet, opts = {}) {
   const histScale = cl(safeNum(rawHistScale, 1.45), 0, 10) * valueScale;
   const demoScale = cl(safeNum(rawDemoScale, 0.65), 0, 10) * valueScale;
 
-  const profile = computeBoundedRationalityProfile(mind, {
-    historyEnabled: o.historyEnabled !== false,
-  });
+  // Capture mind traits and behavioralHistory snapshot once so profile and per-option affinities share one view.
+  const tr = readMindTraits(mind);
+  let capturedEvents = [];
+  let bhFeat = {
+    totalEvents: 0,
+    historyMaturity: 0,
+    repeatInertia: 0,
+    switchPropensity: 0,
+    austerityIndex: 0,
+    remoteCommutePropensity: 0,
+    civicProsocialIndex: 0,
+    mediaEngagementIndex: 0,
+    housingMobilityIndex: 0,
+    microCoopIndex: 0,
+    domains: {},
+  };
+  if (historyEnabled && isPlainObj(mind)) {
+    const rawBh = mind.behavioralHistory;
+    const bh = isPlainObj(rawBh) ? rawBh : null;
+    const rawEventsVal = bh ? bh.events : null;
+    if (Array.isArray(rawEventsVal) && rawEventsVal.length > 0) {
+      capturedEvents = rawEventsVal;
+      bhFeat = extractFeaturesFromRawEvents(capturedEvents);
+    }
+  }
+  const profile = computeBoundedRationalityProfileFromFeatures(tr, bhFeat);
 
   // Capture options safely with sparse-array guards, single-read property access, and unique sanitized IDs.
   const cleanOpts = [];
@@ -1414,8 +1489,8 @@ export function evaluateBoundedRationalChoice(mind, choiceSet, opts = {}) {
 
     const statusQuoComp = opt.isDefault ? round4(profile.statusQuoBias * sqScale) : 0;
     const decoyComp = round4(profile.decoySensitivity * (dInfo.attractionBonus + 0.65 * dInfo.compromiseBonus) * decoyScale);
-    const histAff = o.historyEnabled === false ? 0 : computeHistoryAffinity(mind, opt, opt.domain);
-    const demoAff = computeDemographicAffinity(mind, opt);
+    const histAff = !historyEnabled ? 0 : computeHistoryAffinityFromEvents(capturedEvents, bhFeat, opt, opt.domain);
+    const demoAff = computeDemographicAffinityFromTraits(tr, opt);
     const historyComp = round4(profile.historyWeight * histAff * histScale);
     const demographicComp = round4(profile.demographicWeight * demoAff * demoScale);
 
@@ -1834,7 +1909,7 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
       refSd = isStandardLikert ? 1.05 : Math.max(0.25, 0.28 * valSpan);
     }
   }
-  refSd = cl(refSd, 0.05, 1e6);
+  refSd = cl(refSd, Math.max(1e-6, 0.05 * Math.min(1, valSpan)), 1e6);
 
   // Parse sdRatio bounds (default [0.85, 1.10] per Ozkan 2026 calibration window).
   let sdRatioLo = 0.85;
@@ -1982,7 +2057,7 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
           .map((opt, k) => ({ k, prob: safeNum(res.probabilities[opt.id], 0) }))
           .sort((a, b) => (b.prob - a.prob) || (a.k - b.k));
         const margin = ranked.length >= 2 ? ranked[0].prob - ranked[1].prob : 1;
-        const cid = scrubText(m.id, 64) || `mind_${idx}`;
+        const cid = scrubText(m.id, 128) || `mind_${idx}`;
         return { idx, id: cid, ranked, margin, tie: u01(`${seed}:cat:${cid}`) };
       });
       evals.sort((a, b) => (b.margin - a.margin) || (b.tie - a.tie) || a.id.localeCompare(b.id));
@@ -2015,7 +2090,7 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
       for (let i = 0; i < N; i++) assignments.push(byIdx[i]);
     } else {
       const scored = minds.map((m, idx) => {
-        const cid = scrubText(m.id, 64) || `mind_${idx}`;
+        const cid = scrubText(m.id, 128) || `mind_${idx}`;
         let sc = NaN;
         if (rawScoreFn) {
           try {

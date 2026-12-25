@@ -972,6 +972,155 @@ await section('10. Adversarial hardening matrix (TOCTOU, sparse arrays, -0, prot
   assert.equal(({}).polluted, undefined);
   assertFiniteNoNegZero(chExt, 'chExt');
   assertFiniteNoNegZero(computeBoundedRationalityProfile(nullProto), 'nullProto');
+
+  // (f) Surrogate-safe scrubText truncation, 128-unit ID preservation, single-read opts.historyEnabled &
+  //     mind.behavioralHistory in evaluateBoundedRationalChoice, fractional-span K=2 [0, 0.05],
+  //     and 10M sparse bh.events / recentDedupKeys compaction in ensureBehavioralHistory.
+  const idStraddle1 = 'x'.repeat(63) + '😀'; // 64 code points, 65 UTF-16 code units (straddles offset 64)
+  const idStraddle2 = 'a' + '😀'.repeat(32); // 33 code points, 65 UTF-16 code units
+  const idMax128Ascii = 'a'.repeat(128);
+  const idMax128Emoji = '😀'.repeat(64);
+  for (const cid of [idStraddle1, idStraddle2, idMax128Ascii, idMax128Emoji]) {
+    const mCid = makeTestMind(cid);
+    const profCid = computeBoundedRationalityProfile(mCid);
+    assert.equal(profCid.id, cid, `128-unit citizen ID must be preserved intact: len=${cid.length}`);
+    assert.equal(profCid.id.isWellFormed(), true, 'citizen ID must remain well-formed UTF-16');
+    const inspCid = inspectBehavioralHistory(mCid);
+    assert.equal(inspCid.id, cid);
+    assert.equal(inspCid.id.isWellFormed(), true);
+  }
+  // Truncation across astral emoji boundary in scrubText (context maxLen=40, option id maxLen=48, raw lone surrogate)
+  const mSurr = makeTestMind('x'.repeat(127) + '😀'); // 129 UTF-16 units -> safely sliced to 127 without lone surrogate
+  const profSurr = computeBoundedRationalityProfile(mSurr);
+  assert.equal(profSurr.id, 'x'.repeat(127), '129-unit straddling astral ID must slice cleanly to 127 without lone surrogate');
+  assert.equal(profSurr.id.isWellFormed(), true);
+  const evSurr = recordBehavioralEvent(mSurr, {
+    t: 1,
+    domain: 'spending',
+    action: 'cut_discretionary',
+    outcome: 0,
+    magnitude: 0.5,
+    context: 'c'.repeat(39) + '😀',
+  });
+  assert.equal(evSurr.recorded, true);
+  assert.equal(evSurr.event.context, 'c'.repeat(39), 'context straddling maxLen=40 must not split surrogate pair');
+  assert.equal(evSurr.event.context.isWellFormed(), true);
+  const evLone = recordBehavioralEvent(mSurr, {
+    t: 2,
+    domain: 'spending',
+    action: 'cut_discretionary',
+    outcome: 0,
+    magnitude: 0.5,
+    context: 'bad' + String.fromCharCode(0xd83d) + 'surrogate',
+  });
+  assert.equal(evLone.recorded, true);
+  assert.equal(evLone.event.context.isWellFormed(), true, 'raw lone surrogate in context must be replaced to well-formed UTF-16');
+  const chAstralOpt = evaluateBoundedRationalChoice(mT, {
+    domain: 'micro_econ',
+    options: [
+      { id: 'o'.repeat(47) + '😀', netValue: 5 },
+      { id: 'o'.repeat(47) + '😀', netValue: 2 },
+    ],
+  });
+  assert.equal(chAstralOpt.ok, true);
+  for (const k of Object.keys(chAstralOpt.probabilities)) {
+    assert.equal(k.isWellFormed(), true, `option key must be well-formed UTF-16: ${JSON.stringify(k)}`);
+  }
+
+  // Single-read opts.historyEnabled & mind.behavioralHistory inside evaluateBoundedRationalChoice
+  const mEvalTrap = makeTestMind('eval_single_read');
+  recordBehavioralEvent(mEvalTrap, { t: 10, domain: 'spending', action: 'cut_discretionary', outcome: 0.4, magnitude: 0.7, context: 'cpi' });
+  const bhSnap = mEvalTrap.behavioralHistory;
+  const fEvalBh = flipOnce(bhSnap);
+  const evilChoiceMind = { id: mEvalTrap.id, p: mEvalTrap.p, psyche: mEvalTrap.psyche };
+  Object.defineProperty(evilChoiceMind, 'behavioralHistory', { enumerable: true, get: fEvalBh.get });
+  let histFlagReads = 0;
+  const evilChoiceOpts = {};
+  Object.defineProperty(evilChoiceOpts, 'historyEnabled', {
+    enumerable: true,
+    get() {
+      histFlagReads += 1;
+      return histFlagReads === 1;
+    },
+  });
+  const evalTrapRes = evaluateBoundedRationalChoice(
+    evilChoiceMind,
+    {
+      domain: 'spending',
+      options: [
+        { id: 'cut', action: 'cut_discretionary', austerity: 0.9, netValue: 1 },
+        { id: 'spend', action: 'impulse_spend', austerity: -0.9, netValue: 1 },
+        { id: 'hold', action: 'maintain_budget', austerity: 0.1, netValue: 1 },
+      ],
+    },
+    evilChoiceOpts,
+  );
+  assert.equal(evalTrapRes.ok, true);
+  assert.equal(histFlagReads, 1, `opts.historyEnabled must be read exactly once, got ${histFlagReads}`);
+  assert.equal(fEvalBh.count(), 1, `mind.behavioralHistory must be read exactly once in evaluateBoundedRationalChoice, got ${fEvalBh.count()}`);
+  assert.equal(evalTrapRes.historyUsed, true);
+  assert.ok(
+    evalTrapRes.decomposition.some(d => d.historyComponent !== 0),
+    'single-read historyEnabled=true must consistently apply historyComponent across options',
+  );
+
+  // Fractional-span K=2 [0, 0.05] must scale refSd proportionally and preserve [0.7, 0.3] without flattening
+  const fracMinds = Array.from({ length: 100 }, (_, i) => makeTestMind(`frac_${i}`));
+  const fracAlloc = allocateDistributionFirst(
+    fracMinds,
+    {
+      options: [
+        { id: 'lo', value: 0 },
+        { id: 'hi', value: 0.05 },
+      ],
+      targetDistribution: [0.7, 0.3],
+    },
+    { seed: 'frac_span_k2' },
+  );
+  assert.equal(fracAlloc.ok, true);
+  assert.equal(fracAlloc.dampingApplied, 'none', `fractional K=2 [0, 0.05] [0.7,0.3] must not be flattened, got ${fracAlloc.dampingApplied}`);
+  assert.ok(Math.abs(fracAlloc.calibratedShares[0] - 0.7) < 0.01, `expected calibrated share ~0.7, got ${fracAlloc.calibratedShares[0]}`);
+  assert.ok(Math.abs(fracAlloc.calibratedShares[1] - 0.3) < 0.01, `expected calibrated share ~0.3, got ${fracAlloc.calibratedShares[1]}`);
+  assert.ok(fracAlloc.tvdVsRawTarget < 0.01, `expected tvd < 0.01, got ${fracAlloc.tvdVsRawTarget}`);
+  assertFiniteNoNegZero(fracAlloc, 'fracAlloc');
+
+  // Sparse 10M bh.events & bh.recentDedupKeys compaction in ensureBehavioralHistory (fast, zero prototype trap)
+  const mSparse10M = makeTestMind('sparse_10m');
+  ensureBehavioralHistory(mSparse10M);
+  const hugeSparseEvents = new Array(1e7);
+  hugeSparseEvents[1e7 - 1] = { t: 99, domain: 'spending', action: 'cut_discretionary', outcome: 0.2, magnitude: 0.5, context: 'tail' };
+  const hugeSparseDedup = new Array(1e7);
+  hugeSparseDedup[1e7 - 1] = 'tail_dedup_key';
+  mSparse10M.behavioralHistory.events = hugeSparseEvents;
+  mSparse10M.behavioralHistory.recentDedupKeys = hugeSparseDedup;
+  let sparse10MTrap = 0;
+  Object.defineProperty(Array.prototype, 0, {
+    configurable: true,
+    get() {
+      sparse10MTrap += 1;
+      return 'proto_trap';
+    },
+    set(v) {
+      Object.defineProperty(this, 0, { value: v, writable: true, enumerable: true, configurable: true });
+    },
+  });
+  try {
+    const tStart10M = Date.now();
+    const rSp10M = recordBehavioralEvent(
+      mSparse10M,
+      { t: 100, domain: 'spending', action: 'precautionary_save', outcome: 0.3, magnitude: 0.4, context: 'new' },
+      { dedupKey: 'new_key' },
+    );
+    const elapsed10M = Date.now() - tStart10M;
+    assert.equal(rSp10M.recorded, true);
+    assert.ok(elapsed10M < 250, `sparse 10M compaction must be fast (<250ms), took ${elapsed10M} ms`);
+    assert.equal(sparse10MTrap, 0, `sparse 10M compaction must not trigger Array.prototype[0], got ${sparse10MTrap}`);
+    assert.equal(mSparse10M.behavioralHistory.events.length, 2, 'compacted tail event + new event must both be retained');
+    assert.ok(mSparse10M.behavioralHistory.recentDedupKeys.includes('tail_dedup_key'));
+    assert.ok(mSparse10M.behavioralHistory.recentDedupKeys.includes('new_key'));
+  } finally {
+    delete Array.prototype[0];
+  }
 });
 
 // 11. Deterministic Reproducibility & Honest estimated: true Tagging
@@ -1051,9 +1200,15 @@ await section('12. Live MindService HTTP GET /behavioral-history parity & read-o
     assert.equal(unkRes.data.promoted, false);
     assert.equal(unkRes.data.eventCount, 0);
 
-    // Valid Unicode boundary cases: 64 astral emojis (128 UTF-16 code units) & 512-char raw padded ID
-    const emoji64Res = await reqJson(`${base}/behavioral-history?id=${encodeURIComponent('😀'.repeat(64))}`);
-    assert.equal(emoji64Res.status, 200, '64 astral emojis (128 UTF-16 code units) must succeed');
+    // Valid Unicode boundary cases: 64 astral emojis (128 UTF-16 code units), straddling offset-64 astral IDs,
+    // 128-char ASCII ID, and 512-char raw padded ID
+    for (const validUid of ['😀'.repeat(64), 'x'.repeat(63) + '😀', 'a' + '😀'.repeat(32), 'a'.repeat(128)]) {
+      const uidRes = await reqJson(`${base}/behavioral-history?id=${encodeURIComponent(validUid)}`);
+      assert.equal(uidRes.status, 200, `valid 128-unit ID must succeed: len=${validUid.length}`);
+      assert.equal(uidRes.data.id, validUid, 'HTTP response must preserve full 128-unit ID without truncation');
+      assert.equal(uidRes.data.id.isWellFormed(), true, 'HTTP response id must be well-formed UTF-16');
+      assert.ok(!/\\ud[89a-f][0-9a-f]{2}/i.test(uidRes.text), 'HTTP JSON wire must never emit lone surrogate escapes');
+    }
     const pad512Res = await reqJson(`${base}/behavioral-history?id=${'%20'.repeat(506)}http_5`);
     assert.equal(pad512Res.status, 200, '512-char raw whitespace-padded ID must succeed');
     assert.equal(pad512Res.data.id, 'http_5');
