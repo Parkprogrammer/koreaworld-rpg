@@ -11,7 +11,7 @@
  * Never moved: points that carry a street or water, the levee, the ground of modelled buildings and of placed props.
  * This is an ESTIMATE, no survey of the ground at the walls.
  * Writes: int16 heights in every tile that holds the point (halo copies) and the same points of terrain_overview.bin.
- * Afterwards: resnap-baked-ground --from=<rev before>, resnap-street-props, build-playgrounds, then restore-hills --check.
+ * Afterwards: raise-han-levee, grade-road-terrain, resnap-baked-ground --from=<rev before>, resnap-street-props, build-playgrounds, then restore-hills --check.
  * Usage: node scripts/settle-fronts.mjs [--check] [--list]
  */
 import fs from 'node:fs';
