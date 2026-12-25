@@ -42517,16 +42517,16 @@
     {
       "path": "models/heroes/palace-changdeokgung.glb",
       "watermarkId": "models/heroes/palace-changdeokgung.glb",
-      "sha256": "9eba4e44eeb87f72d9e558829910ab3a60744ec559a7b04fd7a23c4c6a9cd63a",
-      "bytes": 657660,
+      "sha256": "3c57643af762c6605ddf23c7dc14bd115ea5fba3d3cb268757b6173533400fb4",
+      "bytes": 657672,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
       "geomBits": 6429,
-      "matchedBits": 5001,
-      "matchRate": 0.777881,
-      "zScore": 44.5617,
+      "matchedBits": 4999,
+      "matchRate": 0.77757,
+      "zScore": 44.5118,
       "tris": 54874,
       "quantTransforms": [
         {
