@@ -4,6 +4,7 @@
 // class and is added at the end of the list, because road numbers must not shift. A second run changes nothing.
 // Side streets ended in the middle of the market. Now their surface ends at the edge of the floor, and a path (class 7), a hand wide,
 // hidden under the paving, keeps them joined for people on foot. A street that crosses the market stays whole.
+// A lane with `was` has its line moved off the line of the map (to the middle between the house fronts): the street goes along with it.
 //   node scripts/pave-market-lanes.mjs [--check]
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -39,11 +40,53 @@ function cut(pts, line) {
 }
 const length = p => { let s = 0; for (let i = 2; i < p.length; i += 2) s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return s; };
 
+// The place on a line nearest to x, z: { d: distance, s: metres along it, x, z }
+function foot(x, z, line) {
+  let best = { d: Infinity }, s0 = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az, l = Math.hypot(dx, dz), t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (l * l)));
+    const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
+    if (d < best.d) best = { d, s: s0 + l * t, x: px, z: pz };
+    s0 += l;
+  }
+  return best;
+}
+// Moves the streets of one tile from the line `was` to `line`. Side streets that an earlier run cut at the old floor are joined again first.
+function move(roads, { was, line }) {
+  const old = (x, z) => foot(x, z, was).d < .3 && foot(x, z, line).d > .2;
+  const on = r => { for (let i = 0; i < r.pts.length; i += 2) if (old(r.pts[i], r.pts[i + 1])) return true; return false; };
+  if (!roads.some(on)) return 0;
+  for (let i = roads.length - 1; i >= 0 && roads[i].c === PATH && roads[i].w < .2; i--) {
+    const p = [...roads[i].pts], [x, z] = p.slice(-2), near = (a, b) => Math.hypot(a - x, b - z) < .1;
+    if (foot(p[0], p[1], was).d > .3) continue;
+    const r = roads.find(q => q.c < WALK && (near(q.pts[0], q.pts[1]) || near(q.pts.at(-2), q.pts.at(-1))));
+    if (!r) continue;
+    if (p.length > 2 && foot(x, z, line).d < NEAR + .1) p.splice(-2); // the old cut lies on the new floor
+    if (near(r.pts[0], r.pts[1])) r.pts = [...p, ...r.pts.slice(2)];
+    else { const back = []; for (let j = p.length - 2; j >= 0; j -= 2) back.push(p[j], p[j + 1]); r.pts = [...r.pts.slice(0, -2), ...back]; }
+    roads.splice(i, 1);
+  }
+  const at = []; { let s = 0; line.forEach((q, i) => { if (i) s += Math.hypot(q[0] - line[i - 1][0], q[1] - line[i - 1][1]); at.push([s, ...q]); }); }
+  for (const r of roads) {
+    if (!on(r)) continue;
+    const pts = []; let last = null;
+    for (let i = 0; i < r.pts.length; i += 2) {
+      const x = r.pts[i], z = r.pts[i + 1], f = foot(x, z, line), hit = foot(x, z, was).d < .3;
+      // between two points of the lane the bends of its line
+      if (hit && last) { const mid = at.filter(q => q[0] > Math.min(last.s, f.s) + .5 && q[0] < Math.max(last.s, f.s) - .5); for (const q of last.s < f.s ? mid : mid.reverse()) pts.push(q[1], q[2]); }
+      pts.push(...hit ? [f.x, f.z] : [x, z]); last = hit ? f : null;
+    }
+    r.pts = pts;
+  }
+  return 1;
+}
+
 for (const k of keys) {
   const f = `public/chunks/c_${k}.bin`;
   if (!fs.existsSync(at(f))) continue;
   const b = fs.readFileSync(at(f)), c = decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), more = [];
   let changed = 0;
+  for (const lane of LANES) if (lane.was && move(c.roads, lane)) { changed++; console.log(`[pave-market-lanes] ${lane.id}: the street moves to the middle between the houses`); }
   for (const r of c.roads) for (const { id, w, line } of LANES) {
     if (r.c < 3 || r.c > 5) continue;
     const parts = cut([...r.pts], line), roof = parts.filter(p => p.inside);

@@ -18,8 +18,10 @@ import { plan, lowest } from './plan.mjs';
 import { hall } from './shapes-west.mjs';
 import { Mesh, Frame, COL, HW, lin, box, doorway, gateHouse, roof, side, steps, stone, tiledWall, wall } from './kit.mjs';
 import { flyingEaves, terrace } from './shapes-south.mjs';
+import { village } from './shapes-namsangol.mjs';
 
-export const AREAS = { gahoe: 1, gyedong: 2, samcheong: 3, jaedong: 4 };
+export const AREAS = { gahoe: 1, gyedong: 2, samcheong: 3, jaedong: 4, namsangol: 0 };
+export const idOf = name => AREAS[name] ? `palace-hanok-bukchon-${AREAS[name]}` : `palace-hanok-${name}`;
 const DATA = path.join(ROOT, 'data/palaces/bukchon'), r2 = v => Math.round(v * 100) / 100;
 export const load = area => JSON.parse(fs.readFileSync(path.join(DATA, area + '.json'), 'utf8'));
 const others = keys => { const s = new Set(keys); return s; };
@@ -90,6 +92,7 @@ export function buildArea(name) {
         const door = w.sides.filter(s => s.style === 'court').sort((a, b) => b.len - a.len)[0], m = door && F.p((door.a[0] + door.b[0]) / 2 + door.d[0] * 1.8, 0, (door.a[1] + door.b[1]) / 2 + door.d[1] * 1.8);
         terrace(M, F, w.w, floor - i * .01, low, { front: door?.k, ground: m ? heightAt(m[0], m[2]) : low }); flyingEaves(M, F, w, eave, y1 + .2);
       }
+      if (set.steps) { const o = .8, q = [[w.w.u0 - o, w.w.v0 - o], [w.w.u1 + o, w.w.v1 + o]], t = solid(F, q[0][0], q[1][0], q[0][1], q[1][1], floor - i * .01); anchor(F, q[0][0] + .1, q[0][1] + .1, t.low); }
       for (const s of w.sides) {
         const L = s.len, P = k => [s.a[0] + (s.b[0] - s.a[0]) * k / L, s.a[1] + (s.b[1] - s.a[1]) * k / L], seed = p.H + i;
         const part = (s0, s1) => { if (s1 - s0 < .1) return; stone(M, F, P(s0), P(s1), low - .4, floor, s.d); side(M, F, P(s0), P(s1), s.d, floor, { style: s.style, base: p.base, seed, hw }); };
@@ -111,6 +114,7 @@ export function buildArea(name) {
     }
   }
   M.bare = false;
+  if (A.village) village(M, A.village, { solid, anchor, tiled, toXZ, heightAt, report });
   // Walls and gates that the area file draws by hand
   for (const q of A.walls ?? []) {
     const pts = q.line.map(toXZ), W = new Frame(0, 0, 0);
@@ -151,7 +155,7 @@ function strips(d, ox, oz) {
   return { idx: order.flatMap(t => [d.idx[t * 3], d.idx[t * 3 + 1], d.idx[t * 3 + 2]]), list: { z, p0, w: STRIP, at: [...at, n * 3], q0, q1 } };
 }
 /** Two draws: the kit picture and the roof tiles, both shared files in heroes/tex. */
-export async function write({ M, ox, oy, oz }, id, picture = 'bukchon-atlas', glow = null) {
+export async function write({ A, M, ox, oy, oz }, id, picture = A?.atlas ?? 'bukchon-atlas', glow = null) {
   await MeshoptEncoder.ready; await MeshoptDecoder.ready;
   const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(id), tx = {}; let tris = 0, verts = 0, reach = 0;
   doc.createExtension(KHRMeshQuantization).setRequired(true);
@@ -165,13 +169,15 @@ export async function write({ M, ox, oy, oz }, id, picture = 'bukchon-atlas', gl
     const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; uv.forEach((v, i) => { lo[i & 1] = Math.min(lo[i & 1], v); hi[i & 1] = Math.max(hi[i & 1], v); });
     // Whole repeats may be dropped from the offset without a change in the picture
     tx[kind] = { offset: [lo[0] - Math.floor(lo[0]), lo[1] - Math.floor(lo[1])], scale: [hi[0] - lo[0], hi[1] - lo[1]] };
+    // An area with its own picture has twice the height of rows
+    if (A?.atlas && kind === 'atlas') tx[kind] = { offset: [lo[0] - Math.floor(lo[0]), lo[1] / 2], scale: [hi[0] - lo[0], (hi[1] - lo[1]) / 2] };
     const mat = doc.createMaterial(kind).setRoughnessFactor(kind === 'giwa' ? .74 : .86).setMetallicFactor(0).setDoubleSided(false).setBaseColorFactor(kind === 'giwa' ? [...lin(COL.tile), 1] : [1, 1, 1, 1]);
     const prim = doc.createPrimitive().setMaterial(mat).setIndices(acc(nv > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 'SCALAR'))
       .setAttribute('POSITION', acc(Int16Array.from(P, v => Math.round(v / ext * 32767)), 'VEC3', true))
       .setAttribute('TEXCOORD_0', acc(Uint16Array.from(uv, (v, i) => Math.round((v - lo[i & 1]) / (hi[i & 1] - lo[i & 1]) * 65535)), 'VEC2', true));
     if (kind === 'giwa') prim.setAttribute('NORMAL', acc(Int8Array.from(nor, v => Math.round(v * 127)), 'VEC3', true));
     const node = doc.createNode(`${id}-${kind}`).setScale([ext, ext, ext]).setMesh(doc.createMesh(kind).addPrimitive(prim));
-    if (cut) node.setExtras({ standardCount: S, standardVerts: base, strips: { ...cut.list, at: cut.list.at.map(v => v + S), most: Math.max(...cut.list.at.map((v, i, t) => t[Math.min(t.length - 1, i + 120 / STRIP + 1)] - v)) } });
+    if (cut) node.setExtras({ standardCount: S, standardVerts: base, strips: { ...cut.list, ...(A?.reach && { reach: A.reach }), at: cut.list.at.map(v => v + S), most: Math.max(...cut.list.at.map((v, i, t) => t[Math.min(t.length - 1, i + 120 / STRIP + 1)] - v)) } });
     scene.addChild(node); tris += idx.length / 3; verts += nv;
   }
   const io = new NodeIO().registerExtensions([KHRMeshQuantization, EXTMeshoptCompression]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
@@ -216,8 +222,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   if (args[0] === '--list') { for (const key of args.slice(2)) { const b = building(key), p = plan(b, load(args[1]).houses[key] ?? {}, { ...{ lanes: around(...[-40, -40].map((d, i) => b.pts[0][i] + d), ...[40, 40].map((d, i) => b.pts[0][i] + d)).lanes }, others: [] }); console.log(key, 'height', b.h, 'front', p.front, 'floor', p.floor?.toFixed(1), 'notes', p.notes.join(), p.wings.map(w => `\n  ${w.axis} ${(w.u1 - w.u0).toFixed(1)} x ${(w.v1 - w.v0).toFixed(1)} ends ${w.ends}`).join('')); } process.exit(); }
   const want = args.length ? args : Object.keys(AREAS);
   for (const name of want) {
-    if (!AREAS[name]) throw Error(`unknown area ${name}`);
-    const id = `palace-hanok-bukchon-${AREAS[name]}`, B = buildArea(name), w = await write(B, id); register(B, id, w.reach);
+    if (!(name in AREAS)) throw Error(`unknown area ${name}`);
+    const id = idOf(name), B = buildArea(name), w = await write(B, id); register(B, id, w.reach);
     const { lane, gone, ...n } = B.report; console.log(name, id, n, { triangles: w.tris, standard: w.standard, vertices: w.verts, colliders: B.coll.length, KB: Math.round(w.bytes / 1024), reach: Math.round(w.reach) }, `lane through the middle: ${lane.length}`, lane.join(' '), gone.length ? `nothing left: ${gone.join(' ')}` : '');
   }
   fs.writeFileSync(path.join(ROOT, 'src/bukchon-mask.js'), `// Built by scripts/bukchon/build.mjs from data/palaces/bukchon/*.json. Do not edit.\n// 1 = this building of the chunk is replaced by a Bukchon hanok model.\nexport default ${JSON.stringify(mask(), null, 1)};\n`);

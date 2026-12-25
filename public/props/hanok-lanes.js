@@ -27,6 +27,27 @@ const HQS = [...HERO_QUARTERS, ...GYEONGJU_HERO_QUARTERS];
 export const SHOP_D = 8, SHOP_W = 4.2;
 // 흙길 구역(골목 바닥을 자갈 대신 다진 흙색으로): 민속 마을 하회
 export const DIRT_Q = new Set(['hahoe']);
+// 마당 구역(전주): 위성사진엔 큰길(등급 3, 넓은 보행로)에도 담이 이어지고 집마다 마당에 나무가 있는데 게임엔 맨 포장판뿐이었음
+//   담: 폭 WIDE_W m까지의 등급 3 ~ 6 길도 보도 바깥(WALK[등급] + 0.35 m)에 6 m 조각 담과 대문. 바닥 판과 등롱은 좁은 골목에만
+//   마당 나무: 히어로 집(YARD_A m² 이상) 둘레 2.6 ~ 4 m, 집 1.6 m, 길 1.2 m(등급 3 이하는 보도 포함) 밖, 서로 7 m 이상. 가로수 풀을 써서 그리기 수 그대로. 자리와 크기는 추정
+export const YARD_Q = new Set(['jeonju']), WIDE_W = 11, WALK = [0, 0, 0, 3, 1.8, 0, 0], YARD_A = 45, YARD_R = 28; // YARD_R: 마당 나무가 잎 한 장씩 보이는 거리(m), 그 밖은 덩어리 나무
+// 담 무늬(텍스처 없음, 추정): 두께 0.45 m 상자는 흙 줄눈에 돌을 켜켜이 박은 담, 폭 0.7 m 상자는 기왓골이 가로지르는 갓. 멀면 평균색으로 흐려짐
+export const masonry = sh => {
+  sh.vertexShader = 'varying vec3 vHw;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  { vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+    // world places are hundreds of km off, where a float steps by 1.5 cm: measured once per piece, plus the way inside it
+    vHw = vec3(mod(dot(instanceMatrix[3].xyz, instanceMatrix[2].xyz / sc.z), 512.) + position.z * sc.z, (.5 - position.y) * sc.y,
+      abs(sc.x - .45) < .004 && sc.y > .9 && abs(normal.x) > .5 ? 1. : abs(sc.x - .7) < .004 && abs(sc.y - .14) < .004 ? 2. : 0.); }`);
+  sh.fragmentShader = 'varying vec3 vHw;\nfloat hw1(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { float fw = max(fwidth(vHw.x), fwidth(vHw.y)), far = smoothstep(.05, .16, fw);
+    if (vHw.z > 1.5) { float r = abs(fract(vHw.x / .3) - .5) * 2.; diffuseColor.rgb *= mix(.55 + 1.1 * smoothstep(.15, .75, r), 1.1, far); }
+    else if (vHw.z > .5) {
+      float row = floor(vHw.y / .19), w = .24 + .1 * hw1(vec2(row, 3.)), x = vHw.x + w * hw1(vec2(row, 7.)) + .02 * sin(vHw.y * 25.), c = floor(x / w), a = hw1(vec2(c, row + 11.));
+      vec2 e = (vec2(fract(x / w), fract(vHw.y / .19)) - .5) * vec2(w, .19), h = vec2(w, .19) * (.34 + .1 * a);
+      vec2 q = abs(e) - h + .045; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .045, aa = max(fw, .006);
+      vec3 clay = vec3(1.32, 1.14, .88) * (.94 + .12 * hw1(floor(vHw.xy * 30.))), stone = mix(vec3(.5, .52, .54), vec3(.98, .93, .86), a) * (1. - .5 * smoothstep(-.05, 0., d));
+      diffuseColor.rgb *= mix(mix(stone, clay, smoothstep(-aa, aa, d)), vec3(.96, .88, .76), far); } }`);
+};
 export const GATE_A = 30, LANT = 15, FROW = 0.7;
 // 경주 고분, 포항 영일대(public/props/heritage-sites.js)도 이 층이 같이 만듦(번들 그대로)
 import { make as makeHeritage } from './heritage-sites.js';
@@ -78,7 +99,7 @@ export function make(L) {
   // 반환 [{ x, y, z, yaw, s, col, p }], 기록 placeSteps.last = { lanes, gravel, walls, gates, gateAt: [[x, z]], quarters: Set }
   // hero = heroesOf 결과(히어로 구역 모드: Q 대신 hero.Q, 집 = 히어로 다각형 + 배제 밖 워커 건물, 등롱 st.lanterns)
   function* placeSteps({ tx, tz, bAt, rd, H, roads = [], coll = [], Q, hero = null, shops = null, cover = null }) {
-    const out = [], st = { lanes: 0, gravel: 0, walls: 0, gates: 0, gateAt: [], quarters: new Set(), ...(hero ? { lanterns: 0 } : {}), ...(hero && shops ? { shops: 0, shopAt: [] } : {}) };
+    const out = [], st = { lanes: 0, gravel: 0, walls: 0, gates: 0, gateAt: [], quarters: new Set(), ...(hero ? { lanterns: 0, trees: [] } : {}), ...(hero && shops ? { shops: 0, shopAt: [] } : {}) };
     const x0 = tx * 500, z0 = tz * 500;
     if (hero) Q = hero.Q;
     if (!Q.some(q => q.x + q.r > x0 && q.x - q.r < x0 + 500 && q.z + q.r > z0 && q.z - q.r < z0 + 500)) { placeSteps.last = st; return out; }
@@ -93,21 +114,22 @@ export function make(L) {
     const walls = [], capAt = new Set();
     let n = 0;
     for (const r of roads) {
-      if (r.c < 4 || r.c > 6 || r.w > 6 || r.bridge || !(r.pts?.length > 1)) continue;
+      const wide = r.c < 4 || r.w > 6;
+      if (r.c < (hero ? 3 : 4) || r.c > 6 || r.w > (hero ? WIDE_W : 6) || r.bridge || !(r.pts?.length > 1)) continue;
       const hw = r.w / 2, ry = (RY[r.c] ?? 0.06) + 0.03;
       for (let i = 1; i < r.pts.length; i++) {
         const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], l = Mhypot(bx - ax, bz - az);
         if (l < 0.5) continue;
         const mx = (ax + bx) / 2, mz = (az + bz) / 2;
         if (Mfloor(mx / 500) !== tx || Mfloor(mz / 500) !== tz) continue;
-        const q = quarterAt(Q, mx, mz); if (!q) continue;
+        const q = quarterAt(Q, mx, mz); if (!q || wide && !YARD_Q.has(q.id)) continue;
         if (q.id === 'jeonju' && r.w > 4 && lineDist(EUNHAENG, mx, mz) < 1.5) continue; // the paved shopping street with its channel (props-ext/jeonju-streets.js)
         if (++n % 16 === 0) yield;
         st.lanes++; st.quarters.add(q.id);
         const ux = (bx - ax) / l, uz = (bz - az) / l, nx = -uz, nz = ux, yaw = Matan2(ux, uz);
-        if (hero) lanes.push({ ax, az, ux, uz, nx, nz, l, hw, yaw });
+        if (hero && !wide) lanes.push({ ax, az, ux, uz, nx, nz, l, hw, yaw });
         // 자갈 바닥
-        const k = Mceil(l / 4);
+        const k = wide ? 0 : Mceil(l / 4);
         for (let j = 0; j < k; j++) {
           const s0 = l * j / k, s1 = l * (j + 1) / k, cx = ax + ux * (s0 + s1) / 2, cz = az + uz * (s0 + s1) / 2;
           if (rd(cx, cz, 0, 3)) continue;
@@ -129,15 +151,15 @@ export function make(L) {
           st.gravel++; st.caps = (st.caps || 0) + 1;
         }
         // 돌담 조각(양쪽)
-        const kw = Mceil(l / 4);
+        const kw = Mceil(l / (wide ? 6 : 4)), walk = wide ? WALK[r.c] : 0;
         for (const sd of [1, -1]) {
-          const d = hw + 0.35, ex = nx * sd, ez = nz * sd;
+          const d = hw + walk + 0.35, ex = nx * sd, ez = nz * sd;
           for (let j = 0; j < kw; j++) {
             const s0 = l * j / kw, s1 = l * (j + 1) / kw, sm = (s0 + s1) / 2, P = [s0 + 0.1, sm, s1 - 0.1].map(s => [ax + ux * s + ex * d, az + uz * s + ez * d]);
-            if (!P.every(([x, z]) => !inB(x, z) && !inB(x + ex * 0.3, z + ez * 0.3) && !inB(x - ex * 0.3, z - ez * 0.3) && !rd(x, z, 0.05, 6))) continue;
+            if (!P.every(([x, z]) => !inB(x, z) && !inB(x + ex * 0.3, z + ez * 0.3) && !inB(x - ex * 0.3, z - ez * 0.3) && !rd(x, z, 0.05, 6) && !(wide && rd(x, z, WALK[3] + 0.1, 3)))) continue;
             const [cx, cz] = P[1];
             if (inB(cx + ex * 0.8, cz + ez * 0.8) || inB(cx + ex * 1.5, cz + ez * 1.5)) continue;
-            walls.push({ x: cx, z: cz, yaw, ex, ez, ux, uz, len: s1 - s0, lo: Mmin(...P.map(([x, z]) => H(x, z))), hi: Mmax(...P.map(([x, z]) => H(x, z))) });
+            walls.push({ wide, row: hero && YARD_Q.has(q.id) && `${n},${sd}`, j, x: cx, z: cz, yaw, ex, ez, ux, uz, len: s1 - s0, lo: Mmin(...P.map(([x, z]) => H(x, z))), hi: Mmax(...P.map(([x, z]) => H(x, z))) });
           }
         }
       }
@@ -150,7 +172,7 @@ export function make(L) {
       if (Mfloor(cx / 500) !== tx || Mfloor(cz / 500) !== tz || !quarterAt(Q, cx, cz) || b.top - H(cx, cz) > 8.5) continue;
       let best = null, bd = 14;
       for (const w of walls) { const d = Mhypot(w.x - cx, w.z - cz); if (d < bd && (cx - w.x) * w.ex + (cz - w.z) * w.ez > 0 && !gateOf.has(w)) { bd = d; best = w; } }
-      if (!best || st.gateAt.some(([x, z]) => Mhypot(x - best.x, z - best.z) < 10)) continue;
+      if (!best || st.gateAt.some(([x, z]) => Mhypot(x - best.x, z - best.z) < (best.wide ? 22 : 10))) continue;
       gateOf.add(best); st.gateAt.push([best.x, best.z]);
     }
     // 히어로 집 대문(히어로 구역): 이 청크 가운데, 면적 GATE_A m² 이상 집마다 같은 규칙
@@ -158,8 +180,26 @@ export function make(L) {
       if (b.A < GATE_A || Mfloor(b.cx / 500) !== tx || Mfloor(b.cz / 500) !== tz || !quarterAt(Q, b.cx, b.cz)) continue;
       let best = null, bd = 14;
       for (const w of walls) { const d = Mhypot(w.x - b.cx, w.z - b.cz); if (d < bd && (b.cx - w.x) * w.ex + (b.cz - w.z) * w.ez > 0 && !gateOf.has(w)) { bd = d; best = w; } }
-      if (!best || st.gateAt.some(([x, z]) => Mhypot(x - best.x, z - best.z) < 10)) continue;
+      if (!best || st.gateAt.some(([x, z]) => Mhypot(x - best.x, z - best.z) < (best.wide ? 22 : 10))) continue;
       gateOf.add(best); st.gateAt.push([best.x, best.z]);
+    }
+    // 마당 나무(마당 구역)
+    if (hero) for (const b of hs) {
+      if (b.A < YARD_A || Mfloor(b.cx / 500) !== tx || Mfloor(b.cz / 500) !== tz) continue;
+      const q = quarterAt(Q, b.cx, b.cz); if (!q || !YARD_Q.has(q.id)) continue;
+      yield;
+      const h0 = hash(Mround(b.cx * 3), Mround(b.cz * 3)), m = b.pts.length / 2;
+      for (let e = 0, put = 0; e < m && put < (h0 < 0.3 || b.A > 200 ? 1 : 0); e++) {
+        const i = (e + Mfloor(h0 * m)) % m * 2, j = (i + 2) % b.pts.length, ax = b.pts[i], az = b.pts[i + 1], l = Mhypot(b.pts[j] - ax, b.pts[j + 1] - az);
+        if (l < 3) continue;
+        const ux = (b.pts[j] - ax) / l, uz = (b.pts[j + 1] - az) / l, t = l * (0.2 + 0.6 * hash(e + 7, Mround(b.cx))), k = 2.6 + 1.4 * hash(e + 3, Mround(b.cz));
+        for (const sd of [1, -1]) {
+          const x = ax + ux * t - uz * sd * k, z = az + uz * t + ux * sd * k;
+          if (inB(x, z) || RING.some(([c, s]) => inB(x + c * 1.6, z + s * 1.6)) || rd(x, z, 1.2, 6) || rd(x, z, WALK[3] + 0.8, 3) || walls.some(w => Mhypot(w.x - x, w.z - z) < 1.2) || st.trees.some(([a, c]) => Mhypot(a - x, c - z) < 7)) continue;
+          const g = H(x, z), size = 3.4 + 2.4 * hash(Mround(x * 2), Mround(z * 2));
+          st.trees.push([x, z]); out.push({ x, y: g, z, yaw: 0, s: [1e-4, 1e-4, 1e-4], col: TIMBER, tree: [size, h0 * 2 * PI] }); put++; break;
+        }
+      }
     }
     // 등롱(히어로 구역): it.lh = 머리 자리(밤 층), 기둥은 상자
     const lantern = (x, z, yaw, g, top) => { out.push({ x, y: top, z, yaw, s: [0.3, 0.42, 0.3], col: LANTC, lh: 1 }); st.lanterns++; };
@@ -178,7 +218,16 @@ export function make(L) {
         }
       }
     }
+    // 마당 구역 담: 같은 줄에서 이어지고 땅 높이가 비슷한 조각은 한 조각으로(골목 12 m, 큰길 30 m까지; 상자 수 절약)
+    const runs = [];
     for (const w of walls) {
+      const a = runs.at(-1);
+      if (w.row && a && !gateOf.has(w) && !gateOf.has(a) && a.row === w.row && a.j + 1 === w.j && a.len + w.len <= (w.wide ? 30 : 12.5) && Mmax(a.hi, w.hi) - Mmin(a.lo, w.lo) < 0.45) {
+        const len = a.len + w.len; a.x += w.ux * w.len / 2; a.z += w.uz * w.len / 2;
+        a.len = len; a.j = w.j; a.lo = Mmin(a.lo, w.lo); a.hi = Mmax(a.hi, w.hi);
+      } else runs.push(w);
+    }
+    for (const w of runs) {
       const hh = 1.3 + 0.4 * hash(Math.round(w.x * 3), Math.round(w.z * 3)), g = w.hi;
       if (!gateOf.has(w)) {
         const base = w.lo - 0.2, t = 0.92 + 0.16 * hash(Math.round(w.x * 5) + 3, Math.round(w.z * 5));
@@ -196,7 +245,7 @@ export function make(L) {
       const yaw2 = Matan2(w.ex, w.ez);
       for (const sb of [1, -1]) { const [x, z] = at(0, sb * 0.42); box(x, g + 2.85, z, yaw2, [3.4, 0.12, 1.0], GIWA, sb * 0.5); }
       box(w.x, g + 3.08, w.z, w.yaw, [0.22, 0.2, 3.5], GIWA);
-      if (hero) for (const a of [-1.2, 1.2]) { const [x, z] = at(a, -0.35); lantern(x, z, w.yaw, g, g + 2.1); }
+      if (hero && !w.wide) for (const a of [-1.2, 1.2]) { const [x, z] = at(a, -0.35); lantern(x, z, w.yaw, g, g + 2.1); }
       st.gates++;
     }
     // 한옥 상가 앞면(히어로 모드 + shops)
@@ -342,9 +391,27 @@ export function make(L) {
       if (!jw && d < JW_ON) jw = JWM.create(o); else if (jw && d > JW_OFF) { jw.dispose(); jw = null; }
       jw?.update(t0, p);
     };
-    let t0 = 0;
+    let t0 = 0, freeT = [];
+    // 마당 나무: 청크 가로수(느티 꼴)와 같은 풀에 넣어 재질과 잎을 나눠 씀
+    const plant = placed => {
+      for (const f of freeT) f(); freeT = [];
+      const T = placed.filter(it => it.tree);
+      if (!o.streamer?.addTrees || !T.length) return;
+      const m = new Float32Array(T.length * 16), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      T.forEach((it, i) => {
+        const h = it.tree[0];
+        M4.compose(V.set(it.x, it.y, it.z), QQ.setFromAxisAngle(UP, it.tree[1]), S.set(h, h, h)).toArray(m, i * 16);
+        [it.x, it.y, it.z].forEach((v, k) => { lo[k] = Mmin(lo[k], v); hi[k] = Mmax(hi[k], v); });
+      });
+      const f = o.streamer.addTrees('zelk', m, [...lo.map((v, k) => (v + hi[k]) / 2), Mhypot(...lo.map((v, k) => hi[k] - v)) / 2 + 8], YARD_R);
+      if (f.group) f.group.name = 'hanok-yard-trees';
+      freeT.push(f);
+    };
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    material.onBeforeCompile = masonry; material.customProgramCacheKey = () => 'hanok-lanes-masonry';
+    let boxes = 0;
     const inner = createStreetProps({
-      ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 12000, radius: [380, 240], move: 60, target: 'coll', col: true,
+      ...o, material, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 12000, radius: [380, 240], move: 60, target: 'coll', col: true,
       compute: function* (ctx) {
         if (!isKr(o, ctx.tx, ctx.tz)) return [];
         ctx = { ...ctx, cover: o.coverAt };
@@ -358,10 +425,18 @@ export function make(L) {
         const a = yield* placeSteps({ ...ctx, Q: Qp }), b = hero ? yield* placeSteps({ ...ctx, Q, hero, shops: ALL_SHOPS }) : [];
         return a.length ? a.concat(b) : b;
       },
-      // 등롱 머리(lh)는 상자 메시에선 0 크기(자리만 차지), 밤 층이 그림
-      write: (it, i, m) => { QQ.setFromAxisAngle(UP, it.yaw); if (it.p) QQ.multiply(QP.setFromAxisAngle(RX, it.p)); m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), QQ, it.lh ? S.set(1e-4, 1e-4, 1e-4) : S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
+      // 등롱 머리(lh)와 나무 자리(tree)는 상자를 그리지 않음: 밤 층과 나무 풀이 그림
+      write: (it, i, m) => {
+        if (!i) boxes = 0;
+        if (it.lh || it.tree) return;
+        QQ.setFromAxisAngle(UP, it.yaw); if (it.p) QQ.multiply(QP.setFromAxisAngle(RX, it.p));
+        m.setMatrixAt(boxes, M4.compose(V.set(it.x, it.y, it.z), QQ, S.set(...it.s))); m.setColorAt(boxes++, CC.setRGB(...it.col));
+      },
+      onDispose: () => { for (const f of freeT) f(); freeT = []; },
       onRebuild: placed => {
-        lit = placed.filter(it => it.lh); dirty = true;
+        if (!placed.length) boxes = 0;
+        if (boxes < placed.length) { inner.mesh.count = boxes; inner.mesh.computeBoundingSphere(); }
+        plant(placed); lit = placed.filter(it => it.lh); dirty = true;
         fronts = placed.filter(it => it.sg !== undefined);
         if (signs) signs.set(fronts); else if (fronts.length && !signsWait && typeof document < 'u') { signsWait = true; import('./hanok-signs.js').then(m => { if (!gone) (signs = m.create(o, THREE)).set(fronts); }, () => {}).finally(() => { signsWait = false; }); }
       },

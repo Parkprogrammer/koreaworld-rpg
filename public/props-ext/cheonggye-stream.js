@@ -448,7 +448,7 @@ export function createCheonggyeStream({ THREE: T0 }, scene) {
   // up to nine draws, because one part of the channel is over a kilometre long. Seen from above everything stays.
   let sunk = false, channel = null; const LANTERNS = /^cheonggye-lanterns/;
   const sink = (d, eye) => {
-    const y = G()?.heightAt?.(eye.x, eye.z), up = Number.isFinite(y) ? eye.y - y : 99; sunk = outOfSight(sunk, d, up);
+    const y = G()?.heightAt?.(eye.x, eye.z), up = Number.isFinite(y) ? eye.y - y : 99; sunk = !!scene.userData.underRoof || outOfSight(sunk, d, up); // underRoof: in the covered lane of a market (visit/market-table.js)
     if (channel) channel.visible = !sunk; for (const o of scene.children) if (LANTERNS.test(o.name)) o.layers.mask = sunk ? 0 : 1;
   };
   const nearest = (x, z) => { const S = C.D.s; let b = -1, d = 1e18; for (let i = 0; i < S.length; i += 2) { const e = (S[i][0] - x) ** 2 + (S[i][1] - z) ** 2; if (e < d) { d = e; b = i; } } return [b * C.D.step, Math.sqrt(d)]; };
@@ -512,7 +512,7 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
       U.uCgWet.value = g.weather?.wet || 0; U.uCgSnow.value = g.weather?.snowCover || 0;
       if (!body) return;
       mural(s);
-      if (d > 160) { body.visible = leaves.visible = false; atS = NaN; return; }
+      if (d > 160 || scene.userData.underRoof) { body.visible = leaves.visible = false; atS = NaN; return; }
       if (!job && !(abs(s - atS) < MOVE)) { atS = s; job = rebuild(s); pump(); }
     },
     dispose() { dead = true; clearInterval(timer); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } U.tCg.value?.dispose(); U.tCgArt.value?.dispose(); unfence(); },
