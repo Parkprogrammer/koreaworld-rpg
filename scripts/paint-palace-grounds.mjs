@@ -5,7 +5,7 @@
  *   sandy earth, the throne hall courts rough granite, and the king's way is laid with granite slabs. Nobody drives or parks there.
  *   Input: data/palaces/regions.json (outlines, OSM via Overture, ODbL). Paths, widths and cover limits are estimates.
  *   terrain cover: urban, bare, car park and paved points -> 34 earth, stray fields -> 2 lawn. Courts of the throne halls and forecourts of
- *                  the museums -> 6 paving. Wood, lawn, water and playing fields stay.
+ *                  the museums, and the pavement before a wall -> 6 paving. Wood, lawn, water and playing fields stay.
  *   chunk roads:   footways and service roads -> class 7 with flag 4, which the chunk worker leaves to the ground. People still walk along them.
  *                  One that crosses the wall is cut there, the part outside goes to the end of the list, so other roads keep their number.
  *                  The king's ways are added as class 7 with flag 8 (stone).
@@ -58,6 +58,10 @@ const PAVED = [
   [[-345, -1172], [-240, -1172], [-240, -1100], [-345, -1100]],
   [[60, -1735], [176, -1735], [176, -1650], [60, -1650]],
 ];
+// Pavement between a palace wall and the street, outside the outlines above: subway exits and walkers stood on garden soil there
+const FRONTS = [
+  [[-109, 112], [-115, 67], [-124, 27], [-130, -1], [-90, -1], [-90, 135], [-102, 135]], // Deoksugung along Sejong-daero (public/palaces/wall.js). The points lie 10 m apart, so it reaches behind the wall, else soil shows before it
+];
 // Gate to gate, [width, x, z, ...]. Gaps where a measured bridge or terrace carries its own stone.
 const WAYS = [
   [6, -102.4, -1064, -97.4, -1149],
@@ -84,12 +88,13 @@ for (const key of man.terrain.tiles) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = tx * 1000 + (i - halo) * step, z = tz * 1000 + (j - halo) * step;
     high.set(at(x, z), b.readInt16LE(16 + (j * n + i) * 2));
-    if (within(x, z) || PONDS.some(p => box(x, z, p.box))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
+    if (within(x, z) || PONDS.some(p => box(x, z, p.box)) || FRONTS.some(p => inside(p, x, z))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
   }
   tiles.push({ file, b, own, n, step, changed: 0 });
 }
 for (const t of tiles) for (const [q, x, z] of t.own) {
   const o = 16 + t.n * t.n * 2 + q, was = t.b[o];
+  if (FRONTS.some(p => inside(p, x, z))) { if (was !== 6) { t.b[o] = 6; t.changed++; } continue; }
   const bare = !was || was === 6 || was === 12 || was === 34 || was >= 14 && was < 32 && was !== 15;
   const now = was === 11 ? 2 : !bare ? was : PAVED.some(p => inside(p, x, z)) ? 6 : 34;
   if (now !== was) { t.b[o] = now; t.changed++; }

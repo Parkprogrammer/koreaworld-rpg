@@ -33689,6 +33689,16 @@
       "est": true
     },
     {
+      "id": "palace-hanok-bukchon-5",
+      "name": "익선동 한옥마을 한옥",
+      "gu": "서울 종로구",
+      "lat": 37.573402,
+      "lon": 126.98988,
+      "h": 5.9,
+      "exclusionRadius": 1,
+      "est": true
+    },
+    {
       "id": "palace-hanok-namsangol",
       "name": "남산골 한옥마을",
       "gu": "서울 중구",
@@ -125600,6 +125610,7 @@
     "palace-hanok-bukchon-2": 58.13,
     "palace-hanok-bukchon-3": 50.61,
     "palace-hanok-bukchon-4": 41.61,
+    "palace-hanok-bukchon-5": 33.89,
     "palace-hanok-namsangol": 45.07,
     "busan-bifc": 10.59,
     "haeundae-lct": 12.26,
@@ -127480,7 +127491,9 @@
     "folk-flea-market": 20.9,
     "sohn-memorial": 57.8577,
     "kyungdong-church": 34.214,
-    "youngnak-church": 49.285
+    "youngnak-church": 49.285,
+    "at-center": 24.04,
+    "kyunghee-hospital": 44.8
   },
   "jumpSpots": [
     [
