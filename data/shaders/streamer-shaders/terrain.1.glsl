@@ -128,12 +128,16 @@ lotAsphalt=tAs;
 float bare=0.,court=0.,far=distance(vTrW,cameraPosition);
 // Railway yards (cover 33 in src/chunk-format.js, dark with r / b = 1.23): crushed stone, browner under brake dust and oil.
 float hue=vColor.r/max(vColor.b,1e-3),ballast=S(1.13,1.18,hue)*(1.-S(1.29,1.36,hue))*(1.-S(.16,.2,vColor.r+.03*(tMi-.5)))*tU;
+// Earth of palace courts and folk villages (cover 34, scripts/paint-palace-grounds.mjs): r / b = 1.53, read only inside their grounds.
+float earth=S(1.36,1.42,hue)*(1.-S(1.58,1.64,hue))*tU;
+if(earth>.001)earth*=S(.0,.06,textureGrad(tLots,vTrW.xz/4000.,vec2(0.),vec2(0.)).a);
 if(uRoadAge>.5&&far<900.&&tU>.01&&tAs<.5&&ballast<.5){
   // Paved squares (cover 6, green 1.2 % above red) are swept: no gravel and weeds, however few houses stand around them.
   vec4 lotAt=textureGrad(tLots,vTrW.xz/4000.,vec2(0.),vec2(0.));
   float swept=tU*(1.-S(550.,900.,far))*(1.-S(1.003,1.009,vColor.g/max(max(vColor.r,vColor.b),1e-3)));
   // Courts of palaces and tombs: raked sand of weathered granite, darker where feet have packed it. The edge is ragged, not a line.
   court=S(.27,.45,lotAt.a+.3*(tMs-.5)+.1*(tMi-.5))*swept;
+  court=max(court,earth*(1.-S(550.,900.,far)));
   bare=S(.12,.5,lotAt.b)*swept*(1.-court);
   if(court>.001){
     // The grain is that of a scanned surface, read twice at sizes and angles that never meet, so no repeat shows and it thins
@@ -187,7 +191,7 @@ if(ballast>.001){
   vec3 bed=mix(vec3(.122,.108,.094),vec3(.09,.076,.062),S(.35,.7,tMs))*(.88+.24*tMi);
   tB=mix(tB,bed*(1.+grit*(.7*chip+.9*lump)+.5*bank),ballast);
 }
-float paving=uStreetGrain*uF*(1.-tAs)*(1.-ballast)*(1.-aged);
+float paving=uStreetGrain*uF*(1.-tAs)*(1.-ballast)*(1.-aged)*(1.-earth);
 if(paving>.001){
   float paver=textureGrad(tStreetGrain,stUv,stDx,stDy).g-.502;
   lotGroove=paving*clamp(-paver*1.2,0.,1.);
@@ -196,7 +200,7 @@ if(paving>.001){
 // Illustrative 750 x 375 mm stone courses on hard forecourts.
 // Keep the road ribbon, parking lines and tactile guidance independent.
 float lotStone=tU*(1.-tAs)*S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));
-lotStone*=(1.-S(0.,.4,max(bare,court)))*(1.-ballast);
+lotStone*=(1.-S(0.,.4,max(bare,max(court,earth))))*(1.-ballast);
 if(lotStone>.001){
   float mortar;
   vec3 stone;
@@ -235,8 +239,12 @@ if(lotStone>.001){
     }else{
       if(uTrace>.5&&uFw<.008)fleck+=.9*step(.74,trH(floor(r03(vTrL.xz,150.,1024.))))*(1.-S(.002,.008,uFw));
       // Blocks around houses. Granite 600 x 300 mm, or 300 mm squares, one kind for a few streets of offices.
-      float kind=lot.y>1.5?0.:1.+step(.36,trH(floor(vTrW.xz/430.)+vec2(17.,3.)));
-      vec2 slab=pavers(at,kind,foot);
+      // Rough granite of the palace courts (public/app-ext/lot-lay.js): wide uneven slabs, some cut short, with open joints.
+      bool rough=lot.y>2.5;
+      float kind=rough?2.:lot.y>1.5?0.:1.+step(.36,trH(floor(vTrW.xz/430.)+vec2(17.,3.)));
+      if(rough)at=at.yx*.7+.05*vec2(trN(at*.9),trN(at*.9+7.));
+      vec2 slab=pavers(at,kind,rough?foot.yx*.7:foot);
+      if(rough){tB*=vec3(1.34,1.27,1.14);slab.x=1.+(slab.x-1.)*1.5;}
       mortar=slab.y;
       stone=vec3(slab.x*(1.+.42*fleck)*(1.-.5*slab.y)*(1.+.46*dirt.r+.3*dirt.b));
     }

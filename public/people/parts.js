@@ -34,8 +34,11 @@ export const TINY = { head: 44, hands: 40, cloth: 160, hair: 60, prop: 30 };
 // the closed sheets of hair for the two far shapes: columns, rows, how far in, how full a hem must be, where it ends.
 // ship.mjs puts them into the light packs, so change them here and ship again.
 const HIGH = .07;            // metres along the skull above the widest ring, about 38 degrees up: over every hairline
+const THICK = 6; // layers of strands over the forehead that close a fringe: a curtain with fewer lets the skin through close up too
+const BROW = .025;           // metres along the skull above the widest ring: a fringe ends below this, a bare forehead begins above
 const DEEP = .75; // how light the sheet is: at .45 white heads looked mottled from afar, pale strands on a dark ground
-export const SHELLS = [[20, 14, .96, .45, .4], [16, 10, .97, .5, .22]];
+const ACROSS = [.285, .36]; // where the columns of the sheet lie across the picture of the strands: the widest stretch without long gaps
+export const SHELLS = [[20, 14, .96, .45, .4, .012], [16, 10, .97, .5, .22]]; // the last number: metres of thinning ends (the farthest sheet is drawn without the picture)
 // hats, glasses, bags: on top for whoever wears any; further away half of it is taken from the clothes
 export const PROP = [1, 4200, 700, 240];          // a suit of armour or a space helmet with its rig gets up to three times as much
 const propRoom = (m, level, most = 3) => Math.round(PROP[level] * Math.min(most, Math.max(1, m.index.length / 3 / 5000)));
@@ -198,7 +201,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   }
   // The outside of a hairstyle as one closed sheet around the head. Every column runs from its own hem to the crown, so fringes, ears and partings stay.
   // A tapered cut gets even rings; other hair keeps to the points of its strands, which hang freely.
-  function shell(m, around, rows, inset, hem, end) {
+  function shell(m, around, rows, inset, hem, end, fray = 0) {
     const short = tapered(m);
     const P = m.position, n = P.length / 3, R = .105, top0 = R * Math.PI / 2; let top = -9, cx = 0, cz = 0; for (let i = 0; i < n; i++) top = Math.max(top, P[i * 3 + 1]);
     let c = 0; for (let i = 0; i < n; i++) if (P[i * 3 + 1] > top - .16) { cx += P[i * 3]; cz += P[i * 3 + 2]; c++; } cx /= c; cz /= c;
@@ -214,20 +217,23 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     for (let a = 0; a < around; a++) {
       id[(rows - 1) * around + a] = 0; const angle = a / around * 2 * Math.PI; let near = peak[2], far = peak[1], open = false; // the last strand of this column and how far out it lies
       for (let r = rows - 2; r >= 0; r--) {
-        const b = cells[r * around + a]; b.sort((p, q) => p[1] - q[1]); if (open && at[r] < HIGH) break; // hair that opens over the forehead stays open
-        if (cover(r, a) < hem) { // Hair leaves a whorl or a parting, so few strands lie there. High on the head the sheet goes on over such a spot; only a tapered cut may be bald.
+        const b = cells[r * around + a]; b.sort((p, q) => p[1] - q[1]); const need = q => { if (open && at[q] < HIGH) while (cover(q, a) < THICK) if (--q < 0) return Infinity; return hem; }; // hair that parts over the forehead ends where nothing thick follows below
+        if (cover(r, a) < need(r)) { // Hair leaves a whorl or a parting, so few strands lie there. High on the head the sheet goes on over such a spot; only a tapered cut may be bald.
           if (short || at[r] < HIGH) break;
           const by = b.length ? b[Math.floor(b.length * .82)] : [0, far, near], e = at[r] / R, q = Math.min(by[1], far) * inset; id[r * around + a] = pick.length; pick.push(by[2]); pos.push(cx + Math.sin(angle) * q * Math.cos(e), cy + Math.sin(e) * q, cz + Math.cos(angle) * q * Math.cos(e)); near = by[2]; open = Math.cos(angle) > .4; continue;
         }
-        const hit = b[Math.floor(b.length * .82)], last = r === 0 || cover(r - 1, a) < hem, h = last ? b.map(q => q[0]).sort((p, q) => p - q)[Math.floor(b.length * end)] : at[r], e = Math.max(0, h / R), q = Math.max(hit[1] * inset, b[Math.floor(b.length * .3)][1]); // never under the roots, or skin shows through
+        const hit = b[Math.floor(b.length * .82)], last = r === 0 || cover(r - 1, a) < need(r - 1), h = last ? b.map(q => q[0]).sort((p, q) => p - q)[Math.floor(b.length * end)] : at[r], e = Math.max(0, h / R), q = Math.max(hit[1] * inset, b[Math.floor(b.length * .3)][1]); // never under the roots, or skin shows through
         id[r * around + a] = pick.length; pick.push(hit[2]); near = hit[2]; far = hit[1];
         if (short) pos.push(cx + Math.sin(angle) * q * Math.cos(e), h < 0 ? cy + h : cy + Math.sin(e) * q, cz + Math.cos(angle) * q * Math.cos(e)); else pos.push(P[hit[2] * 3], P[hit[2] * 3 + 1], P[hit[2] * 3 + 2]);
       }
     }
     const o = take(m, pick), index = []; o.position.set(pos);
+    // The last point of a column of hanging hair is moved on by `fray`: it carries the ends in the picture of the strands, which are thinner than the hair above. Hair combed back from the forehead has its roots there, not its ends.
+    const tips = []; if (fray && !short) for (let a = 0; a < around; a++) { let r = 0; while (r < rows - 2 && id[r * around + a] < 0) r++; const v = id[r * around + a], w = id[(r + 1) * around + a]; if (v <= 0 || w <= 0 || (at[r] > BROW && Math.cos(a / around * 2 * Math.PI) > .4)) continue; const d = [0, 1, 2].map(c => pos[v * 3 + c] - pos[w * 3 + c]), l = Math.hypot(...d) || 1; for (let c = 0; c < 3; c++) o.position[v * 3 + c] += d[c] / l * fray; tips.push([v, w, a]); }
     for (let r = 0; r < rows - 1; r++) for (let a = 0; a < around; a++) { const q = [r * around + a, r * around + (a + 1) % around, (r + 1) * around + a, (r + 1) * around + (a + 1) % around].map(x => id[x]); for (const t of [[q[0], q[1], q[2]], [q[1], q[3], q[2]]]) if (Math.min(...t) >= 0 && t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) index.push(...t); }
-    if (index.length < 180 && hem > .03) return shell(m, around, rows, inset, hem * .7, end); // thinning hair covers little, yet must not vanish further away
-    id.forEach((v, k) => { if (v < 0) return; const r = Math.floor(k / around), a = k % around; o.uv[v * 2] = (a % 2 ? .8 : .2) / 8; o.uv[v * 2 + 1] = r % 2 ? .36 : .12; o.color[v * 3] = .7; o.color[v * 3 + 1] = DEEP; o.strand.set([0, -1, 0, 0], v * 4); });
+    if (index.length < 180 && hem > .03) return shell(m, around, rows, inset, hem * .7, end, fray); // thinning hair covers little, yet must not vanish further away
+    id.forEach((v, k) => { if (v < 0) return; const r = Math.floor(k / around), a = k % around; o.uv[v * 2] = short || !fray ? (a % 2 ? .8 : .2) / 8 : ACROSS[a % 2]; o.uv[v * 2 + 1] = r % 2 ? .36 : .12; o.color[v * 3] = .7; o.color[v * 3 + 1] = DEEP; o.strand.set([0, -1, 0, 0], v * 4); });
+    for (const [v, w, a] of tips) { o.uv[v * 2 + 1] = .9 + .03 * (a * 7 % 4); o.uv[w * 2 + 1] = .5; }
     o.index = Uint32Array.from(index); o.normal.set(smooth(o.position, o.index)); return o;
   }
   const sheet = (m, i) => (m.shells ? compact(m, m.shells[i]) : shell(m, ...SHELLS[i]));

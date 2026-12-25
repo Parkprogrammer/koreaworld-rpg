@@ -388,6 +388,7 @@ const owners = [
   [/^(?:src\/(?!webgpu\/|.*(?:audio|sound|i18n))|public\/(?:app-ext|props|props-ext|traffic-ext|npc|people|lib|nav|metro)\/(?!north-|pyongyang).*\.js$|scripts\/vite-three-lean\.mjs$)/, ['memory-growth']],
   [/^(?:public\/traffic-ext\/autopilot|src\/traffic\/road-names)\.js$/, ['flat-index']],
   [/^public\/npc\/(?:npc|npc-places|instance-uploads|ambient-crowd)\.js$/, ['npc-seoul-crossing', 'crowd-idle', 'crowd-grip', 'ambient-crowd']],
+  [/^public\/npc\/purchase\.js$/, ['purchase', 'street-scenes']],
   [/^public\/npc\/(?:street-scenes|npc|gait)\.js$|^public\/people\/(?:habits|gestures)\.js$/, ['street-scenes']],
   [/^tests\/helpers\/crowd-budget\.mjs$/, ['crowd-budget-gate']],
   [/^public\/data\/parking\/p_-?\d+_-?\d+\.bin$/, ['parking-crossings']],

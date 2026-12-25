@@ -1557,7 +1557,7 @@ export function* landmarkSteps({
           if (/^(gwanghwamun-(square|statues)|cheonggye-plaza|seoul-(plaza|arts-center)|civic-.+-office)$/.test(e.id)) await fountains().then(M => M.prepareFountains(THREE, e, gltf.scene, screenTime, heightAt)).catch(console.warn);
           // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
           // 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
-          const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
+          const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-') || FIT_TILT.has(e.id) || e.fitProps);
           if (e.ride) parkRide ??= await import('./park-motion.js').then(M => M.updateParkRide).catch(console.warn);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
           const grow = e.treePts?.length && pbrSource?.addTrees && await import('./groves.js').catch(console.warn);
@@ -1597,7 +1597,7 @@ export function* landmarkSteps({
           // e.fitRuns = 지형에 다시 앉힌 횟수(gpu-a 확인용), prepare 오류는 e.fitErr
           // [BLDG-D 1213-m] 못 맞춘 까닭도 e.fitErr에 남기고(맞춤 모듈 받기 실패, coll 없음, prepare 빈 결과), 모듈 받기 실패면 가까이 있는 동안 update가 120프레임마다 다시 시도(e.fitMs)
           if (FIT_TILT.has(e.id)) e.fitTilt = 1;
-          if (FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || e.fitTilt || e.fitProps) { if (e.coll?.length > 1 || e.collF) { e.fitMs = ms; tryFit(e, gen); } else e.fitErr = 'coll < 2'; }
+          if (FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-') || e.fitTilt || e.fitProps) { if (e.coll?.length > 1 || e.collF) { e.fitMs = ms; tryFit(e, gen); } else e.fitErr = 'coll < 2'; }
           // Tall GLBs often span the entire vertical frustum despite being
           // off screen horizontally. Reuse loader bounds, never scan vertices.
           else if (shadowMap && !e.water && !e.ride && ms.length && !gltf.animations.length &&

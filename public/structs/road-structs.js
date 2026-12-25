@@ -81,8 +81,10 @@ const VETO = await veto;
 // block paving in Seoul, not asphalt: the worker drew it as a dark alley-asphalt strip down the middle of wide
 // pavements (Hongdae, Yanghwa-ro, 2026-12-19). When 80 % of its points sit within w/2 + 12 m of a parallel ground
 // street (class 4 or lower) of this chunk and none lies in forest cover, it comes back cut into pieces: paved pieces
-// (.p = 1) and the stretches where it crosses a street carriageway, which keep the plain ribbon so zebras and road
+// (.p: colour and the last arguments of the worker's ribbon()) and the stretches where it crosses a street carriageway, which keep the plain ribbon so zebras and road
 // paint stay on top (alley mouths stay paved: Seoul pavements run on across them). Otherwise false.
+const ROYAL = [[.43, .4, .35], 1, 0, 0, 1, -60];
+let PAVED;
 function besideRoad(P, at, dist, dy, fitted) {
   if (P.length < 2 || dy?.[0] != null) return false;
   const on = [], arc = [0];
@@ -107,7 +109,7 @@ function besideRoad(P, at, dist, dy, fitted) {
   const cross = k => on[k] && k > 0 || on[k + 1] && k + 1 < P.length - 1, out = [];
   let s = 0;
   for (let k = 1; k <= P.length - 1; k++) if (k == P.length - 1 || cross(k) != cross(k - 1)) {
-    const piece = P.slice(s, k + 1); piece.arc = (P.arc || 0) + arc[s]; piece.p = cross(s) ? 0 : 1;
+    const piece = P.slice(s, k + 1); piece.arc = (P.arc || 0) + arc[s]; piece.p = cross(s) ? 0 : PAVED;
     if (!bare || !piece.p) out.push(piece);
     s = k;
   }
@@ -139,6 +141,7 @@ function mappedThrough(jx, jz, dirs, ways, xw, hd, segDist) {
 
 export function mk(I, b, h) {
   box = b; ht = h; TB = I.tables; han = I.hanBridges || [];
+  PAVED = [TB[4][6].map(v => v ** 2.2), 1, 0, 0, 1, 3];
   const dv = new DataView(I.structs), items = [];
   for (let k = 0, n = dv.getUint32(4, true), o = 8; k < n; k++) {
     const t = dv.getUint8(o), w = dv.getUint8(o + 1) / 10, m = dv.getUint16(o + 2, true), P = [], Y = [];
@@ -208,7 +211,8 @@ export function mk(I, b, h) {
       });
     }:strip;
     below=null;
-    f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy, forks?.marks?.station?.corridor) : undefined;
+    // Footways inside the palace walls (scripts/paint-palace-grounds.mjs), u 2: bare earth, the ground itself, no ribbon. Else the king's stone way.
+    f.fw = ways && nearby ? (P, dy, u) => u ? u === 2 ? [] : [Object.assign(P, { p: ROYAL })] : besideRoad(P, nearby, dist, dy, forks?.marks?.station?.corridor) : undefined;
     if(ch.tx===11 && ch.tz===-13)f.fw=wolyeongji(ch,ways,B,pavilion,box,f.fw);
     pavilion=null;
     if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);

@@ -2,6 +2,10 @@
 export const LOT_CELL = 125;
 const N = 32, PER = 4, HALF = .4 * LOT_CELL * LOT_CELL;
 
+// Throne hall courts of the palaces lie on rough granite slabs (bakseok): Geunjeongjeon, Injeongjeon, Myeongjeongjeon, Junghwajeon.
+// Their squares get material 3 (terrain.1.glsl). Only ground painted as paving shows it, the earth around does not.
+const ROUGH = new Set(['-2,-11', '-1,-11', '9,-12', '9,-11', '12,-12', '12,-11', '-3,0', '-3,1']);
+
 const inside = (x, z, P) => {
   let on = false;
   for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > z) !== (P[j + 1] > z) && x < (P[j] - P[i]) * (z - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) on = !on;
@@ -35,7 +39,12 @@ export function layLots(lotGrid, tx, tz, list = [], roads = [], known, sites = [
   // Modelled landmarks are not in the list of footprints. The plaza round one is taken as paved stone, the courts of palaces, shrines
   // and tombs as sand of weathered granite, and hanok quarters as small blocks. All three are estimates by the kind of place.
   for (const { id, x, z, r, poly } of sites) {
-    const hanok = /-hanok-(?!street)/.test(id), old = /^(palace|hanyang|kr)-/.test(id), R = hanok ? 190 : r * (old ? 1 : 1.6);
+    // The yards of Namsangol are painted as earth (cover 34), which the shader reads only where the share of sand is above nothing.
+    if (id === 'palace-hanok-namsangol') {
+      for (let q = 0; q < PER * PER; q++) if (Math.hypot(tx * 500 + (q % PER + .5) * LOT_CELL - x, tz * 500 + ((q >> 2) + .5) * LOT_CELL - z) < 230) sand[q] = Math.max(sand[q], .08);
+      continue;
+    }
+    const hanok = /-hanok-(?!street|namsangol)/.test(id), old = /^(palace|hanyang|kr)-/.test(id), R = hanok ? 190 : r * (old ? 1 : 1.6);
     if (Math.abs(x - tx * 500 - 250) > R + 250 || Math.abs(z - tz * 500 - 250) > R + 250) continue;
     if (hanok || !old && r >= 40 && r <= 330) {
       const x0 = x - R, x1 = x + R, z0 = z - R, z1 = z + R;
@@ -76,6 +85,7 @@ export function layLots(lotGrid, tx, tz, list = [], roads = [], known, sites = [
     data[t + 1] = avenue ? 0 : hanok ? 2 : plaza || sum[o + 3] >= .55 * sum[o + 2] ? 0 : pick < 64 ? 1 : 2;
     data[t + 2] = avenue || plaza || hanok ? 0 : Math.max(0, 1 - built[j * PER + i] / (.13 * LOT_CELL * LOT_CELL)) * 255;
     data[t + 3] = Math.min(1, sand[j * PER + i]) * 255;
+    if (ROUGH.has(gx + ',' + gz)) { data[t + 1] = 3; data[t + 2] = 0; }
     const laid = known?.(gx, gz); // mapped ground of a campus: direction and material, never bare
     if (laid) { data[t] = laid[0]; data[t + 1] = laid[1]; data[t + 2] = 0; }
   }

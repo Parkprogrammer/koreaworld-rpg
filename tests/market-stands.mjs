@@ -17,6 +17,11 @@ for (const k of new Set(shops.map(([x, z]) => Math.floor(x / 500) + ',' + Math.f
 }
 const inside = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > z) !== (P[j + 1] > z) && x < (P[j] - P[i]) * (z - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; return c; };
 const off = (x, z, P) => { let m = Infinity; for (let i = 0; i + 3 < P.length; i += 2) { const dx = P[i + 2] - P[i], dz = P[i + 3] - P[i + 1], t = Math.max(0, Math.min(1, ((x - P[i]) * dx + (z - P[i + 1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(P[i] + dx * t - x, P[i + 1] + dz * t - z)); } return m; };
+// the same street running on past an end of the roof (scripts/pave-market-lanes.mjs cuts it there) is no side street
+const onward = P => [[lane.line[0], lane.line[1]], [lane.line.at(-1), lane.line.at(-2)]].some(([end, back]) => [[0, 2], [P.length - 2, P.length - 4]].some(([a, b]) => {
+  const ux = P[b] - P[a], uz = P[b + 1] - P[a + 1], vx = end[0] - back[0], vz = end[1] - back[1];
+  return Math.hypot(P[a] - end[0], P[a + 1] - end[1]) < .5 && (ux * vx + uz * vz) / Math.hypot(ux, uz) / Math.hypot(vx, vz) > .95;
+}));
 for (const s of shops) {
   const foot = standFoot(s), mid = [0, 1].map(k => (foot[0][k] + foot[1][k]) / 2), mid2 = [0, 1].map(k => (foot[2][k] + foot[3][k]) / 2);
   for (const [x, z] of [...foot, mid, mid2]) {
@@ -25,7 +30,7 @@ for (const s of shops) {
     assert.ok(!houses.some(b => inside(x, z, b.pts)), 'no stand in a house');
     // side streets: road pieces that meet the market street but do not run along it
     for (const r of roads) {
-      if (r.c < 4 || r.c > 6) continue;
+      if (r.c < 4 || r.c > 6 || onward(r.pts)) continue;
       let along = 0, n = 0;
       for (let i = 0; i < r.pts.length; i += 2, n++) if (laneDistance(r.pts[i], r.pts[i + 1], lane.line) < 2) along++;
       if (along < n / 2 && off(x, z, r.pts) < r.w / 2) assert.fail(`stand at ${x.toFixed(1)}, ${z.toFixed(1)} blocks a side street`);
