@@ -52,6 +52,7 @@ import { NOBODY, lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
 import { attachRoutine, dayKey, planForDay, startDay } from './work-day.js';
 import { gameNow } from '../lib/game-day.js';
+import { holidays, strongest, students } from '../people/campus.js';
 import { wanted as peopleOn, onGiveUp, giveUp, trouble, reason as peopleAway } from '../people/switch.js';
 export { lookFor };
 
@@ -2288,6 +2289,11 @@ export function createNpcManager(
   // Far street crowd (ambient-crowd.js): many walkers on the same pavement graph, density from the living population fit.
   // People per chunk = outdoor people x pavement share by zone; split over the chunk's chains by l x v x road class; all estimated.
   const HANOK_AT = [[35.8146, 127.1526], [35.8365, 129.2105]]; // the middle of PLACES in hanok-wardrobe.js
+  // How many of the grown up walkers near a university are its students (people/campus.js), looked up again every few metres and minutes.
+  const campusK = { key: '', at: {} }, studentShare = (x, z) => {
+    const h = effH(), key = floor(h * 6) + '/' + isWeekend(); if (campusK.key !== key) { const d = new Date(gameNow() + 324e5); campusK.key = key; campusK.at = { hour: h, weekend: isWeekend(), off: holidays(d.getUTCMonth() + 1, d.getUTCDate()) }; }
+    const k = strongest(x, z); return k ? students(k, campusK.at) : 0;
+  };
   const AMB_KID = /child/, AMB_OLD = /senior/; let ambAd = [.45, .05];
   // show: how solid people are drawn. air: the player is up in the air, so there are no near citizens and nobody to step round.
   function ambFrame(dt, px, pz, h, wKey, low, show = 1, air = false) {
@@ -2329,7 +2335,7 @@ export function createNpcManager(
             const so = !adult && !oldP && pl?.schoolOut && x !== undefined ? pl.schoolOut(x, z, effH(), isWeekend()) : 0, sc = so && ((sd >>> 7) % 1000) / 1000 < (pl.scAr ?? .5);
             const kd = !adult && (so ? sc && so === 1 : ambKids > 0 && (sd % 1000) / 1000 < ambKids), ra = ((sd >>> 13) % 1000) / 1000;
             pick.school = !!so; // children by a school gate at school-out walk with friends, not with a parent
-            const adP = ra < ambAd[1] ? work : ra < ambAd[1] + (1 - ambAd[1]) * ambAd[0] ? office : youth;
+            const adP = ((sd >>> 17) % 1000) / 1000 < studentShare(x ?? ambE.px, z ?? ambE.pz) ? youth : ra < ambAd[1] ? work : ra < ambAd[1] + (1 - ambAd[1]) * ambAd[0] ? office : youth;
             let pool = (oldP ? old : kd ? kids : sc && !adult ? youth : adP).filter(k => usable.includes(k));
             if (!pool.length && !oldP && !kd && !(sc && !adult)) pool = usable.filter(k => !kids.includes(k) && !old.includes(k));
             return (pool.length ? pool : usable)[(sd >>> 4) % (pool.length || usable.length)];
