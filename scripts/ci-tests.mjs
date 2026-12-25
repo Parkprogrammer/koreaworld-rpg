@@ -630,7 +630,7 @@ const owners = [
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
   // 화면 메시지 거르기와 접히는 카드
   [/^public\/(?:ui\/messages|life\/carried|journey\/toast-level)\.js$/, ['screen-messages']],
-  [/^public\/ui\/(?:arrive|room-transition)\.js$/, ['arrive-cover']],
+  [/^(?:index\.html|public\/ui\/(?:arrive|room-transition)\.js)$/, ['arrive-cover', 'loading-quiet']],
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],
   [/^public\/ui\/(?:transport|instruments|vehicles)/, ['citizen-drawer', 'traffic-render-camera']],
   [/^public\/(?:home|interact)\/(?:home|indoor-ui|city-interact)\./, ['home-indoor-ui', 'home-access']],
