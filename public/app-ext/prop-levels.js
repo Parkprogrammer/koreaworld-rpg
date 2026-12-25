@@ -389,7 +389,8 @@ function warm(group, page, go) {
   const t0 = performance.now(); let n = 0;
   const poll = () => {
     if (group.page !== page) return;
-    if ((++n < WARM_FRAMES || p.isReady?.() === false) && performance.now() - t0 < WARM_MS) return void requestAnimationFrame(poll);
+    const ready = globalThis.__game?.zeroHitch?.programReady;
+    if (performance.now() - t0 < WARM_MS && (++n < WARM_FRAMES || (ready ? !ready(p) : p.isReady?.() === false))) return void requestAnimationFrame(poll);
     linked.add(p); go();
   };
   requestAnimationFrame(poll);
