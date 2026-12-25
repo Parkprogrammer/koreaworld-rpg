@@ -108,7 +108,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
   // traffic-ext/impacts.js: closing in m/s, mine: the player's car did it, (x, z) where the other one stood
   function hit(ag, closing, mine, x, z) {
     const tr = G().traffic, m = ag.motion;
-    if (!m || ag.parked || !ag.edge || ag.police || ag.emg || ag.pursuit || ag.fr || ag.sr || ag.em || ag.towed || held.has(ag) || ag === tr?.riding?.agent || !(closing > 1)) return;
+    if (!m || ag.parked || ag.flung /* thrown out: road-effects.js */ || !ag.edge || ag.police || ag.emg || ag.pursuit || ag.fr || ag.sr || ag.em || ag.towed || held.has(ag) || ag === tr?.riding?.agent || !(closing > 1)) return;
     let c = cases.get(ag);
     if (c && c.n !== ag.spawnN) { end(c); c = null; }
     const dx = x - m[4], dz = z - m[6], a = dx * m[7] + dz * m[8], s = dx * m[8] - dz * m[7], hl = ag.len / 2, hw = ag.wid / 2;
@@ -156,6 +156,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
     const { ag } = c, m = ag.motion;
     if (!ag.active || ag.spawnN !== c.n || ag.respawn === 3 || !ag.edge) return end(c);
     if (c.ph === 'taken') return;
+    if (ag.flung && !c.b?.o.visible) return end(c);
     if (c.lid || c.lidUp) lid(c, dt);
     if (!c.b) dents()?.gone?.(ag, false);
     if (c.door && !c.b) setDoor(c, c.doorSide, max(0, c.door - dt * 2)); // nobody is coming back to it
