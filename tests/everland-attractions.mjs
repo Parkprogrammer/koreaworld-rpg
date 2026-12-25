@@ -2,7 +2,7 @@
 // Files, budgets, licences and registration are checked by tests/bespoke-landmarks.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SITES } from '../scripts/regional-landmarks/everland/sites.mjs';
+import { SITES as MODULES } from '../scripts/regional-landmarks/everland/sites.mjs';
 import { groundOf, heightAt, insideOf, lineLength, frames, V } from '../scripts/regional-landmarks/everland/kit.mjs';
 import { latLonToXZ } from '../scripts/lib/heritage-park-kit.mjs';
 import * as coaster from '../scripts/regional-landmarks/everland/loop-coaster.mjs';
@@ -14,6 +14,7 @@ import * as pool from '../scripts/regional-landmarks/everland/wave-pool.mjs';
 import * as gate from '../scripts/regional-landmarks/everland/main-gate.mjs';
 import { smooth } from '../scripts/regional-landmarks/everland/kit.mjs';
 
+const SITES = MODULES.map(m => m.site());
 const read = id => JSON.parse(fs.readFileSync(`scripts/regional-landmarks/bespoke/${id}.json`, 'utf8'));
 const dist = (a, b) => V(a).distanceTo(V(b));
 // Lowest distance of a line above the ground, away from its two ends.
