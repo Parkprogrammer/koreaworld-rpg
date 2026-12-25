@@ -63,7 +63,7 @@ const seconds = {
   'korea-bus-day': 19, 'traffic-smooth': 18, 'bus-stops': 18, 'regional-emergency-livery': 17,
   'hd-zebra-clearance': 16, 'korea-rush-congestion': 16, 'traffic-natural': 16, 'korea-roadworks': 15,
   'regional-expressway-ramps': 15, 'regional-daejeon-eunhaeng': 15, 'road-continuity': 14, 'traffic-snu': 13,
-  'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'police-chase': 40, 'traffic-stop': 10, 'station-strength': 20, 'emergency-rush': 20, 'emergency-bypass': 26, 'korea-night-services': 12,
+  'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'police-chase': 40, 'traffic-stop': 10, 'station-strength': 20, 'emergency-rush': 20, 'bullet-taxi': 60, 'emergency-bypass': 26, 'korea-night-services': 12,
   'korea-rush-queue-depth': 12, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12,
   'webgpu-people': 14, 'webgpu-palace': 300,
   'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 190, 'webgpu-cull': 140, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-hooks': 130, 'webgpu-lamps': 64, 'webgpu-pictures': 1, 'webgpu-shader-room': 1, 'webgpu-memory': 55, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
@@ -450,6 +450,7 @@ const owners = [
   [/^(?:public\/(?:traffic-ext\/base-(?:buildings|shapes|rows)\.js|data\/(?:(?:bases|base-buildings)\/.*|seoul-bases)\.json)|data\/base-buildings\/.*|scripts\/(?:fit-base-buildings|lib\/base-sites)\.mjs)$/, ['base-buildings']],
   [/^(?:public\/(?:traffic-ext\/(?:dispatch|strength|pursuit|bases)\.js|data\/(?:bases\/.*|seoul-bases)\.json)|data\/bases\/strength\/.*|scripts\/lib\/base-strength\.mjs)$/, ['station-strength']],
   [/^public\/traffic-ext\/(?:rush|dispatch|wrecks)\.js$/, ['emergency-rush']],
+  [/^(?:public\/traffic-ext\/(?:rush|dispatch|called-taxi)\.js|tests\/helpers\/real-traffic\.mjs)$/, ['bullet-taxi']],
   [/^public\/traffic-ext\/(?:bypass|rush|dispatch)\.js$/, ['emergency-bypass']],
   // 도착한 순찰차와 구급차가 경내로 들어가 문 가까이 서기
   [/^public\/traffic-ext\/(?:drive-in|dispatch|emergency-crew)\.js$/, ['drive-in']],
