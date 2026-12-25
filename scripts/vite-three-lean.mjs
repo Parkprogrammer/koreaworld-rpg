@@ -72,9 +72,18 @@ const STORE_NEW = '\t\t\tconst allocateMemory = ( sourceProperties.__version ===
   '\t\t\t\ttexture.mipmaps.length === 0 && image.width * image.height >= 32768 && ! ( texture.isVideoTexture || texture.isRenderTargetTexture || texture.isFramebufferTexture || texture.isHTMLTexture );\n' +
   '\t\t\tif ( packs ) globalThis.__koopTexUp.push( [ texture, image.width, image.height, texture.generateMipmaps ? Math.floor( Math.log2( Math.max( image.width, image.height ) ) ) + 1 : 1 ] );\n' +
   '\t\t\tconst useTexStorage = ( texture.isVideoTexture !== true && ! packs );\n\t\t\tif ( allocateMemory ) sourceProperties.__fixed = useTexStorage;\n';
+// A packed sheet replaces a texture with fixed storage. Reapply three's own
+// sampler state without a GPU round trip, only if it still matches the upload.
+const SAMPLER_AT = '\tthis.setTexture2D = setTexture2D;';
+const SAMPLER = `	properties.__koopSampler = function ( target, texture ) {
+		if ( properties.get( texture ).__cacheKey !== getTextureCacheKey( texture ) ) return false;
+		setTextureParameters( target, texture );
+		return true;
+	};
+`;
 export function noteUploads(code) {
-  if (code.split(STORE_AT).length !== 2) throw new Error('vite-three-lean: uploadTexture changed, recheck the texture packing');
-  return code.replace(STORE_AT, STORE_NEW);
+  if (code.split(STORE_AT).length !== 2 || code.split(SAMPLER_AT).length !== 2) throw new Error('vite-three-lean: uploadTexture changed, recheck the texture packing');
+  return code.replace(STORE_AT, STORE_NEW).replace(SAMPLER_AT, SAMPLER + SAMPLER_AT);
 }
 // Instanced meshes are made with room for the busiest street (32,000 street boxes for 1,158 in Gangnam), and three put the whole room on the
 // graphics card and sent all of it again at every change. Send only the instances that are drawn, with a little room to grow, and nothing
