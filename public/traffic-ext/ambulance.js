@@ -95,6 +95,7 @@ export function createService(c) {
     listen(C); const P = st.pos, D = C.down().filter(e => hypot(e.x - P.x, e.z - P.z) < WATCH && !((refused.get(e.id)?.until ?? 0) > now));
     D.sort((a, b) => (b.who === 'player') - (a.who === 'player') || a.t - b.t);
     for (const e of D) {
+      if (e.who === 'player' && C.forPolice(e) && dispatch.custody?.coming) continue; // 경찰관이 때려눕힌 사람은 경찰관이 바로 데려간다(custody.js)
       if (!reported(e, now)) continue;
       const mine = e.who === 'player', f = fails.get(e.id) || { n: 0 }, late = now - since.get(e.id), noRoad = (refused.get(e.id)?.n || 0) >= 2, stuck = noRoad || f.n > 0;
       if (mine && (f.foot || f.n > 2)) { pass(e); continue; }
