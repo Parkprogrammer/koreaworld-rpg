@@ -137,8 +137,9 @@ rdRough=.8;\
 }
 else if(rdDet>1.5&&rdDet<2.5){\
 float ac=vRdUv.x,al=vRdUv.y,hw=vColor.r*30.,ow=step(.5,vColor.g),ha=step(.5,vColor.b),aa=clamp(max(fwidth(ac),.016),.016,.11),pnt=0.;\
-if(al>=0.&&al<=3.6&&abs(ac)<hw-.52){\
-float stripe=ac+(vColor.g<-.5?vColor.g+4.:0.),zf=abs(fract(abs(stripe)/.96+.5*floor((hw-.275)/.48))-.5);\
+// Whole bars, stretched a little so that the outermost ones end 10 cm from the kerb. Negative green brings its own grid (hd-paint.js).
+if(al>=0.&&al<=3.6&&abs(ac)<hw-.1){
+float zn=floor((hw+.385)/.48),zs=vColor.g<-.5?ac+vColor.g+4.:ac*(.48*zn-.24)/(hw-.1),zf=abs(fract(abs(zs)/.96+.5*zn)-.5);
 pnt=max(pnt,(1.-S(.24-aa,.24+aa,zf))*S(0.,.05,al)*(1.-S(3.55,3.6,al)));\
 }\
 if(ha>.5&&al>=5.05&&al<=5.52){\
@@ -158,7 +159,7 @@ pnt=q<.08?step(-.08,q):pnt*step(.3,q);\
 if(vColor.g<-.5&&abs(vColor.b-4.)>1.)discard;\
 // Bars narrower than a pixel cannot be cut out one by one: they would come and go as the view moves. Show their share instead.
 float zFar=S(.6,1.5,rdAx);
-if(al<=3.6)pnt=mix(pnt,.5*S(-.05,.05,al)*(1.-S(3.55,3.65,al))*step(abs(ac),hw-.52),S(1.75,4.,rdAx));
+if(al<=3.6)pnt=mix(pnt,.5*S(-.05,.05,al)*(1.-S(3.55,3.65,al))*step(abs(ac),hw-.1),S(1.75,4.,rdAx));
 if(pnt<mix(.48,.03,zFar))discard;
 float wr=.84+.12*trN(r03(vR01L.xz,1.3,1024.))+.06*trN(r03(vR01L.xz,6.5,1024.));\
 diffuseColor.rgb=vec3(.67,.66,.62)*wr;\
