@@ -1166,7 +1166,7 @@ export function createCarjack(g) {
           if (n.hitT <= 0) {
             n.hitT = 0.9; shake = 0.2; n.d.acts?.start(driving ? 'knock' : 'punch', { side: (n.arm = !n.arm) ? 'R' : 'L' });
             if (st.mode === 'drive') { if (abs(C.speed) < 3) { C.onHit?.(2.5, -dx / d, -dz / d); toast(T.bang); } }
-            else if (!jack && !exitA && !me) { if (fight) fight.hurt(8, dx / d, dz / d); else CA?.hurt(ME, 8); if (!n.said) { n.said = true; toast(T.punch); } }
+            else if (!jack && !exitA && !me) { if (fight) fight.hurt(8, dx / d, dz / d, { from: n.cop ? 'police' : '' }); else CA?.hurt(ME, 8, n.cop ? 'police' : ''); if (!n.said) { n.said = true; toast(T.punch); } }
           }
         }
         if (n.t > 9 || d > 45) { n.ph = 'flee'; n.t = 0; say(n.cop ? '지원 요청!' : '두고 보자!', 2); }
