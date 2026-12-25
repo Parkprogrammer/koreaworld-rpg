@@ -70,6 +70,7 @@ The third valley lies in the triangle between the Yongin-Seoul Expressway, the G
 | A-6, 203 homes | sale planned for 2026 | up to 10 above | not known |
 | Lot 3, an office | contract of 2025-12, 32 months | 5 below / 11 above | not known |
 
+- `areas/p3-core.mjs` holds the techno valley: `p3/north.mjs` (lot 1-3), `p3/west.mjs` (lots 1-1 and 1-2 and the footbridges) and `p3/lot2.mjs`. `p3/parts.mjs` sets the two street grids and the deck level of 80 m that all lots share. Which block carries which lot number is an estimate.
 - Sources: [GH and the consortium](https://www.kyeonggi.com/article/20260528580182), [bird's-eye view](https://www.etoday.co.kr/news/view/2518863), [timetable of 2026-12](http://www.the-biz.co.kr/news/articleView.html?idxno=732771), [A-3](http://www.newstation.co.kr/news/articleView.html?idxno=3949), [A-2](https://www.newsis.com/view/NISX20241129_0002977395), [A-4](https://www.kgnews.co.kr/news/article.html?no=824755), [lot 3](https://www.asiatoday.co.kr/kn/view.php?key=20251209010004771).
 - The camera of the bird's-eye view was fitted to both expressways and the vanishing point of the walls. The buildings then land on the cleared ground of the 2026 Sentinel-2 images, 30 to 60 m off, and were moved onto the lots between the new roads of the official road map. Expect 20 to 30 m.
 - `scripts/patch-pangyo3-roads.mjs` takes the old lane out of the lots. The new Dallaenae-ro and the road beside the expressway were in the official road map already.
