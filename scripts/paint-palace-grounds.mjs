@@ -93,6 +93,12 @@ const donCap = (x, z) => {
   const behind = Math.max(Math.min(-v, 60), .855 * (u - 33) - .52 * v);
   return base + .35 * Math.max(0, v < 0 && u < 33 ? -v : behind);
 };
+// North of the court of Myeongjeongjeon (Changgyeonggung) the coarse terrain has a pit up to 10 m deep that also reaches into the court. Raised to the
+// court under its gallery, from there a gentle slope north to the lawn and east to the street. The gallery: scripts/palaces/lower-changgyeong-gallery.mjs
+const galleryLift = (x, z) => {
+  if (x < 1445 || x > 1605 || z > (x < 1545 ? -1369 : -1372) || z < -1500) return 0;
+  return 37.2 - 4 * Math.max(0, x - 1562) / 46 - .13 * Math.max(0, -1412 - z) - .1 * Math.max(0, 1480 - x);
+};
 // Jongmyo lies in an old wood of oak, alder and pine. The land cover map of 10 m took most of it for lawn, so nothing grew there.
 // The square before its front gate was a pit 8 m deep (the surface model caught the site of the underground car park): filled to a gentle slope from
 // Jongno up to the gate, granite paving along the middle, no farmland and no pools beside it. Slope and widths are estimates.
@@ -183,7 +189,7 @@ for (const t of tiles) for (const [q, x, z] of t.own) for (const p of PONDS) if 
   const wet = t.b[16 + t.n * t.n * 2 + q] === 3 && z < p.south, k = at(x, z), h = high.get(k) / UNIT;
   high.set(k, Math.round((wet ? p.water : Math.min(p.shore[1], Math.max(p.shore[0], h))) * UNIT));
 }
-for (const t of tiles) for (const [, x, z] of t.own) { const k = at(x, z), h = Math.round(Math.max(donLift(x, z), squareLift(x, z)) * UNIT); high.set(k, Math.min(Math.max(h, high.get(k)), Math.round(Math.min(donCap(x, z), OPEN.some(b => box(x, z, b)) ? 31.5 : Infinity) * UNIT))); }
+for (const t of tiles) for (const [, x, z] of t.own) { const k = at(x, z), h = Math.round(Math.max(donLift(x, z), squareLift(x, z), galleryLift(x, z)) * UNIT); high.set(k, Math.min(Math.max(h, high.get(k)), Math.round(Math.min(donCap(x, z), OPEN.some(b => box(x, z, b)) ? 31.5 : Infinity) * UNIT))); }
 // The points one step further out must not lie lower than the bank: the old water had pulled some of them down
 for (const [k, [cover, h]] of RINGED) {
   const [x, z] = k.split(',').map(Number);
