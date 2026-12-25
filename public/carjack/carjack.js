@@ -43,7 +43,7 @@ export function createCarjack(g) {
     G().ensureUi?.()?.then?.(u => u?.addHelp?.('주먹 싸움', m.HELP));
   }).catch(() => {});
   function strikables() {
-    const L = [], N = G().npc, PU = tr()?.dispatch?.custody?.pursuit;
+    const L = [], N = G().npc, PU = tr()?.dispatch?.custody?.pursuit; if (N?.room?.fists()) return N.room.strikables(); // 실내: 벽 너머 거리 사람은 닿지 않는다
     if (N?.strike) for (const list of [N.active, N.crowd]) for (const a of list || []) if (abs(a.x - P.x) < 4 && abs(a.z - P.z) < 4 && N.strikable(a)) L.push({ ref: a, kind: 'citizen', x: a.x, y: a.y, z: a.z, hit: (h, x, z) => N.strike(a, h, x, z) });
     for (const o of PU?.officers || []) if (!o.down && (o.n.d || o.lim.length) && abs(o.x - P.x) < 4 && abs(o.z - P.z) < 4) L.push({ ref: o, kind: 'officer', x: o.x, y: o.y, z: o.z, hit: (h, x, z) => PU.strike(o, h, x, z) });
     for (const n of [npc, officer]) if (n?.d && !n.fl && !n.ca && !/approach|pulled|down/.test(n.ph || '')) { const p = n.o.position; L.push({ ref: n, kind: n === officer || n.cop ? 'officer' : 'driver', x: p.x, y: p.y, z: p.z, hit: (h, x, z) => punched(n, h, x, z) }); }
@@ -1992,9 +1992,11 @@ export function createCarjack(g) {
   let street = null; import('./street-traffic.js').then(m => { street = m.createStreetTraffic({ THREE }); }).catch(() => {});
   return {
     f, board, shut: hideDoor, // 외장의 형상을 바꾸기 전에 문짝을 되돌린다(app-ext/fleet.js 찌그러짐). 다음 프레임에 다시 열린다
-    get busy() { return !!(jack || exitA); }, fitRider, get fp() { return fp; }, setFp, zoom, radio: radioOn, repaint, cycleNeon, get taxi() { return taxi; }, get street() { return street; }, get em() { return em; }, get stats() { return { ...save }; },
+    get busy() { return !!(jack || exitA); }, get pace() { return hypot(velVec.x, velVec.z); }, fitRider, get fp() { return fp; }, setFp, zoom, radio: radioOn, repaint, cycleNeon, get taxi() { return taxi; }, get street() { return street; }, get em() { return em; }, get stats() { return { ...save }; },
     get nearCar() { return full() || met() ? null : near; }, get down() { return me; },
     nearest, pushProps, ledgeAt, get onCar() { return tops.on; }, avoid, get obstacles() { return obs; },
+    // 지하철 안: 거리는 멈춰 있고 주먹, 신고 전화, 체력 표시만 돈다 (metro/metro-walk.js)
+    below(dt) { lastDt = min(dt, 0.05); globalThis.__koopWitness?.step(lastDt); fight?.step(lastDt); healthHud?.(CA, me, st.mode); },
     update(dt) {
       lastDt = min(dt, 0.05);
       guardNaN();
