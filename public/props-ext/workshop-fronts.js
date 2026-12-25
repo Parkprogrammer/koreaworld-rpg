@@ -232,14 +232,32 @@ m=cafe?vec3(.10):vec3(.20,.195,.18);
 m*=1.-.4*step(abs(fract(h.z*.8)-.5),.06);
 em=jIn(.045-abs(abs(h.x)-rw*.45),wide)*step(abs(fract(h.z*.42)-.5),.34);
 }
-}else{nn=vec3(-sign(d.x),0.,0.);m=(cafe?vec3(.40,.38,.34):mix(vec3(.17,.23,.20),vec3(.38,.375,.345),step(1.2,h.y)))*(.7+.4*trN(h.zy*vec2(1.6,1.1)));}
+}else{
+nn=vec3(-sign(d.x),0.,0.);
+m=(cafe?vec3(.40,.38,.34):mix(vec3(.135,.175,.155),vec3(.29,.28,.25),smoothstep(1.2-wide,1.2+wide,h.y)))*(.7+.4*trN(h.zy*vec2(1.6,1.1)));
+if(!cafe){
+// Seen from the pavement at a slant this wall is most of the room: soot and oil, bar stock leaning on it, a shelf of tins, a cable.
+float w0=sign(d.x)+sd*37.,oil=trN(h.zy*vec2(3.1,1.7)+w0),near=1.-smoothstep(.02,.07,wide);
+m*=(1.-.55*smoothstep(.42,.75,oil))*(.62+.38*smoothstep(0.,.8,h.y+.4*oil-.2));
+float bz=h.z-.10*h.y,bi=floor(bz/.085),bk=trH(vec2(bi,floor(w0))),bt=1.5+1.25*bk,bf=abs(fract(bz/.085)-.5);
+float in_=step(.5,bz)*step(bz,2.3)*step(bk,.8)*jIn(bt-h.y,wide);
+vec3 bar=(bk<.3?vec3(.17,.085,.045):bk<.55?vec3(.22,.225,.225):vec3(.12,.10,.085))*mix(.8,1.15-1.9*bf*bf*2.,near);
+m=mix(m*(1.-.35*step(.4,bz)*step(bz,2.45)*step(h.y,2.2)),bar,in_*mix(.7,smoothstep(.46,.40,bf),near));
+float sy=(h.y-1.35)/.5,tin=trH(vec2(floor(h.z/.17),floor(sy)+floor(w0)));
+if(h.z>2.7&&h.z<5.2&&sy>0.&&sy<2.){
+m=mix(m*.5,(tin<.3?vec3(.21,.055,.035):tin<.55?vec3(.07,.11,.17):tin<.8?vec3(.23,.21,.17):vec3(.06))*(.7+.5*fract(tin*13.)),step(fract(sy),.35+.4*fract(tin*7.)));
+m=mix(m,vec3(.10,.10,.095),jIn(.025-fract(sy)*.5,wide));
+}
+m=mix(m,vec3(.03),jIn(.012-abs(h.y-2.62+.05*sin(h.z*2.3)),wide)*min(1.,.024/wide));
+}
+}
 if(em<.5)for(int i=0;i<6;i++){
 if(i>3&&!cafe)break;
 // centre and half size of each block: lathe bed, its head, a drill press, a stack of steel; or counter, machine, two tables on a post
 float s=sd<.5?1.:-1.;
 vec3 bc,bs;
 if(cafe){bc=i==0?vec3(s*.5,.54,3.7):i==1?vec3(s*.9,1.28,3.7):vec3(i==2||i==4?-s*.95:s*.8,i<4?.73:.36,i==2||i==4?1.5:1.9);bs=i==0?vec3(1.3,.54,.32):i==1?vec3(.32,.2,.24):i<4?vec3(.32,.02,.32):vec3(.03,.355,.03);}
-else{bc=i==0?vec3(-s*.55,.48,2.5):i==1?vec3(-s*1.15,1.12,2.5):i==2?vec3(s*.95,.9,3.4):vec3(s*1.1,.22,1.2);bs=i==0?vec3(.95,.40,.30):i==1?vec3(.30,.30,.30):i==2?vec3(.22,.9,.28):vec3(.42,.20,.85);}
+else{bc=i==0?vec3(-s*.35,.62,1.9):i==1?vec3(-s*.95,1.0,1.9):i==2?vec3(s*.95,.9,2.9):vec3(s*1.1,.22,1.2);bs=i==0?vec3(.95,.24,.26):i==1?vec3(.32,.98,.32):i==2?vec3(.22,.9,.28):vec3(.42,.20,.85);}
 vec3 iv=1./(abs(d)+1e-4)*sign(d+1e-6),x0=(bc-bs*sign(iv)-o)*iv,x1=(bc+bs*sign(iv)-o)*iv;
 float t0=max(x0.x,max(x0.y,x0.z)),t1=min(x1.x,min(x1.y,x1.z));
 if(t0>0.&&t0<t1&&t0<t){
@@ -247,8 +265,20 @@ t=t0;h=o+d*t;em=0.;
 nn=t0==x0.z?vec3(0.,0.,-1.):t0==x0.y?vec3(0.,-sign(d.y),0.):vec3(-sign(d.x),0.,0.);
 vec3 b=h-bc;
 if(cafe)m=i==0?mix(vec3(.23,.13,.075)*(.85+.3*step(.5,fract(b.x*5.))),vec3(.42,.41,.38),step(.5,b.y)):i==1?vec3(.40,.41,.41):i<4?vec3(.30,.185,.105):vec3(.04);
-else if(i==3){vec2 k=fract(b.xy/.1)-.5;m=nn.z<-.5?mix(vec3(.035),vec3(.27,.20,.15),1.-smoothstep(.34,.42,length(k))):vec3(.17,.105,.07)*(.7+.5*step(.5,fract(b.x*10.)));}
-else m=(fract(ws*19.)<.6?vec3(.12,.19,.155):vec3(.15,.20,.235))*(1.-.5*jIn(.03-abs(b.y+.08),wide))*(i==0&&b.y>.28?.5:1.);
+else if(i==3){
+// Round bars in rows, each row in the dips of the one below. Sawn ends are grey, older ones brown with rust.
+vec2 g=vec2(b.x,b.y+.2)/vec2(.066,.057);g.x+=.5*mod(floor(g.y),2.);
+float q=trH(floor(g)+floor(sd*83.)),f=length((fract(g)-.5)*vec2(1.,.9)),n=1.-smoothstep(.2,.7,wide/.066);
+vec3 end=q<.55?vec3(.155,.15,.145)*(.75+q):vec3(.105,.066,.045)*(.5+q);
+m=nn.z<-.5?mix(vec3(.105,.085,.07),mix(vec3(.018),end,1.-smoothstep(.40,.50,f)),n):mix(vec3(.10,.07,.05),vec3(.14,.085,.055)*(1.25-1.8*abs(fract(g.x)-.5)),n*step(.5,nn.y));
+}
+else{
+// Cast machines: enamel with oil run down it, a bright slide on the lathe, a dial plate on its head.
+m=fract(ws*19.)<.6?vec3(.21,.255,.24):vec3(.16,.22,.27);
+m*=(1.-.5*jIn(.03-abs(b.y+.08),wide))*(1.-.45*smoothstep(.45,.75,trN(h.xy*vec2(5.,1.6)+sd*11.)));
+if(i==0&&b.y>.13)m=vec3(.30,.30,.29);
+if(i==1){vec2 k=vec2(.17,.10)-abs(b.xy-vec2(0.,.45));m=mix(m,vec3(.045),jIn(min(k.x,k.y),wide)*step(nn.z,-.5));}
+}
 m*=.75+.4*trN(h.xy*5.);
 }
 }
@@ -262,6 +292,11 @@ if(cafe){
 // pendants in a row over the counter
 float tl=(3.35-o.z)/d.z;vec3 l=o+d*tl;
 if(tl<t+.2){vec2 k=vec2(abs(fract(l.x/.8)-.5)*.8,l.y-2.05);float b=jIn(.085-length(k),px*1.6)*step(abs(l.x),1.7);lit+=vec3(1.,.80,.52)*b*mix(.55,1.1,uNight);m*=1.-b*.5;m=mix(m,vec3(.02),jIn(.008-k.x,px)*step(.08,k.y)*step(abs(l.x),1.7)*min(1.,.016/px));}
+}
+else{
+// one enamel lamp on its cable over the machine
+float tl=(1.9-o.z)/d.z;vec3 l=o+d*tl;
+if(tl<t+.1){vec2 k=vec2(abs(l.x),l.y-2.02);float sh=jIn(.05+.55*(.2-k.y)-k.x,px*1.6)*step(0.,k.y)*step(k.y,.2),b=jIn(.055-length(k),px*1.6);m=mix(m,vec3(.045,.07,.06),max(sh,jIn(.008-k.x,px)*step(.2,k.y)*min(1.,.016/px)));lit=lit*(1.-sh)+vec3(1.,.86,.62)*b*on*mix(.6,1.1,uNight);}
 }
 vec3 rc=min(m*sky,vec3(.7));
 c=cafe?mix(c,rc*.82,room):rc;
