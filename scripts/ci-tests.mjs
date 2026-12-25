@@ -745,6 +745,8 @@ const owners = [
   [/^(?:scripts\/blender\/gen_a64_samsung_seocho\.py|public\/models\/heroes\/samsung-seocho\.glb)$/, ['samsung-seocho', 'station-gangnam-towers']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_10_14|c_13_13|height_5_7|height_6_6)\.bin)$/, ['teheran-towers']],
   [/^(?:src\/(?:chunk-|streamer|worker-init)|public\/data\/worker-tables)/, ['data-contracts']],
+  // the simulation server's image copies single files: a new import has to be copied too
+  [/^(?:docker\/|public\/(?:lib|economy|gov|social)\/[^/]+\.js$|public\/(?:god\/body|npc\/(?:npc-sim|psyche))\.js$|research\/(?:seoulsim|nationsim)\/.*\.m?js$|scripts\/refresh-kr-stats-anchors\.mjs$)/, ['server-image']],
 ];
 
 // Only narrow browser coverage for known PC helpers or direct test entries.
