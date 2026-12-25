@@ -86,7 +86,7 @@ const CSS = `
 .dest.on{opacity:1}
 .dest::before{content:"";position:absolute;inset:0;border:2px solid #ff9d6b;background:#ff9d6b55;transform:rotate(45deg)}
 .dest span{position:absolute;left:50%;top:20px;transform:translateX(-50%);font:700 12px/15px system-ui;color:#ffd3bb;white-space:nowrap}
-.say{left:50%;bottom:58px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:min(540px,calc(100vw - 32px));padding:7px 15px 7px 12px;border-radius:10px;background:#04161fc7;border:1px solid #8fe6ff4d;font-size:14px;line-height:20px;font-weight:600;color:#eefaff;opacity:0;transition:opacity .25s}
+.say{left:50%;bottom:58px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:min(540px,calc(100vw - 32px));padding:7px 15px 7px 12px;border-radius:10px;background:#04161fc7;border:1px solid #8fe6ff4d;font-size:14px;line-height:20px;font-weight:600;word-break:keep-all;color:#eefaff;opacity:0;transition:opacity .25s}
 .say.on{opacity:1}
 .say em{flex:none;display:flex;align-items:center;gap:2px;height:16px;font-style:normal}
 .say em i{width:2.5px;height:5px;border-radius:2px;background:var(--c)}
