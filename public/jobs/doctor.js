@@ -22,13 +22,22 @@ export const CASES = [
   ['천식이 있는데 숨쉬기 힘들어요', '숨을 내쉴 때 쌕쌕 소리가 납니다', ['기관지 확장제 들이마시게 하기', '수면제 주기', '똑바로 눕히기']],
   ['끓는 물에 팔을 데었어요', '살갗이 붉고 물집이 잡혔습니다', ['시원한 물로 식히고 덮기', '얼음을 바로 대기', '물집을 모두 터뜨리기']],
   ['밤새 토하고 설사했어요', '입이 마르고 맥박이 빠릅니다', ['수액 놓기', '물도 못 마시게 하기', '설사가 나는 약 주기']],
+  ['코피가 20분째 멈추지 않아요', '코 앞쪽에서 피가 흐릅니다', ['고개를 숙이고 콧방울 누르기', '고개를 뒤로 젖히기', '코를 세게 풀게 하기']],
+  ['땡볕에서 일하다 정신이 흐릿해요', '체온이 40.6도이고 살갗이 뜨겁습니다', ['몸을 빠르게 식히기', '담요로 감싸기', '커피 마시게 하기']],
+  ['찬물에 빠진 뒤로 계속 떨려요', '체온이 33도로 낮습니다', ['젖은 옷을 벗기고 따뜻하게 덮기', '팔다리를 세게 문지르기', '술을 마시게 하기']],
+  ['넘어지면서 어깨가 빠진 것 같아요', '엑스레이에 어깨뼈가 관절에서 벗어나 있습니다', ['통증을 줄이고 제자리에 맞추기', '팔을 크게 돌리게 하기', '파스만 붙이기']],
+  ['개에게 종아리를 물렸어요', '이빨 자국이 깊고 지저분합니다', ['씻어 내고 파상풍 주사 놓기', '씻지 않고 꽉 봉하기', '얼음만 대고 보내기']],
+  ['갑자기 가슴이 찌르듯 아프고 숨이 차요', '엑스레이에 한쪽 폐가 쪼그라들어 있습니다', ['가슴에 관을 넣어 공기 빼기', '기침약 주기', '풍선을 불게 하기']],
+  ['옆구리가 끊어질 듯 아파요', 'CT에 요관을 막은 작은 돌이 보입니다', ['진통제 놓고 비뇨의학과 부르기', '허리 주무르기', '소변을 참게 하기']],
+  ['눈에 세제가 튀었어요', '눈이 빨갛고 눈물이 계속 납니다', ['흐르는 물로 오래 씻기', '눈을 비비게 하기', '안대만 붙이기']],
 ];
 const lying = b => ({ x: b.x - b.head * .04, z: b.z, y: BED_Y - .05, yaw: -b.head * PI / 2 });
 const plain = (look, id, age) => { const f = look.hashOf(id) & 256, p = look.archAvatar({ uuid: id, age }, 'kr-' + (age >= 65 ? 'senior' : age >= 34 ? 'office' : 'youth') + (f ? '-f' : '-m')); delete p.outer; if (p.trim === 'puffer') delete p.trim; return { profile: p, opts: { id, age } }; };
 
 export function create(c, D) {
   const { st } = c, tr = s => globalThis.__i18n?.tr?.(s) ?? s, esc = s => tr(s).replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`);
-  let base = null, look = 0, told = '', shown = '', S = null, busy = false, over = false, P = [], next = 2, serial = 0, last = -1, A = null, el = null; const roll = rng('er' + Date.now());
+  const bag = []; // 섞어 둔 증상: 다 나올 때까지 같은 것이 되풀이되지 않는다
+  let base = null, look = 0, told = '', shown = '', S = null, busy = false, over = false, P = [], next = 2, serial = 0, A = null, el = null; const roll = rng('er' + Date.now());
   function ask(key, o) { if (key === shown) return; shown = key; o ? card.show(o) : card.hide(); }
   const spot = () => { const r = G()?.streamer?.nearestRoad?.(base.x, base.z, 120); if (!r) return [base.x, base.z]; const dx = base.x - r.x, dz = base.z - r.z, d = hypot(dx, dz) || 1, k = min(d, 5); return [r.x + dx / d * k, r.z + dz / d * k]; };
   async function go() { for (let i = 0; i < 2; i++) { const [x, z] = spot(); if (i && hypot(x - st.pos.x, z - st.pos.z) < 8) break; await G().teleport(x, z); await G().streamer?.ensureInitial?.(x, z); } } // 길은 가까이 가야 받는다: 받고 나서 병원 앞 길가로 옮긴다
@@ -47,7 +56,7 @@ export function create(c, D) {
   }
   function admit() {
     const used = P.map(p => p.k), free = [1, 5, 0, 4, 2, 6].filter(k => !used.includes(k)); if (!free.length) return;
-    const k = free[0], b = BEDS[k], id = `duty-pt-${++serial}`, age = 22 + (roll() * 60 | 0); let n = roll() * CASES.length | 0; if (n === last) n = (n + 1) % CASES.length; last = n;
+    const k = free[0], b = BEDS[k], id = `duty-pt-${++serial}`, age = 22 + (roll() * 60 | 0); if (!bag.length) bag.push(...CASES.map((_, i) => [roll(), i]).sort((a, b) => a[0] - b[0]).map(q => q[1])); const n = bag.pop();
     const m = put(id, l => plain(l, id, age), b.x - b.head * .04, b.z, 0); fix(m, lying(b)); P.push({ k, b, m, n, wrong: 0, t: 0 });
   }
   const side = p => [p.b.x - p.b.head * .42, p.b.z + .84]; // 침대 곁에 서는 자리
@@ -65,7 +74,7 @@ export function create(c, D) {
     for (const p of [...P]) { p.t += dt; if (p.gone) { if (p.t > 2.5 && p.m.go(...S.at(DOOR[0], DOOR[1] - .4), { speed: 1.3, near: .5 }) || p.t > 30) { p.m.remove(); P.splice(P.indexOf(p), 1); } } else p.m.act('on_stretcher'); }
     if (A) {
       A.t += dt; const p = A.p; if (A.phase === 'look' && A.t > 1.8) choose();
-      else if (A.phase === 'ask' && A.got == null && A.t > 21) { A = null; S.pose = null; }
+      else if (A.phase === 'ask' && A.got == null && (A.t > 21 || el?.isConnected === false)) { el?.remove(); el = null; A = null; S.pose = null; } // '더 살펴보기'를 누르면 바로 물러선다
       else if (A.phase === 'ask' && A.got != null) { el = null; if (A.got) { p.wrong++; D.say('간호사: 선생님, 그 처치는 맞지 않는 것 같아요'); A.phase = 'look'; A.t = 0; } else { A.phase = 'cure'; A.t = 0; } A.got = null; }
       else if (A.phase === 'cure' && A.t > 3) { A = null; S.pose = null; p.gone = true; p.t = 0; const [x, z] = [p.b.x - p.b.head * .3, p.b.z + 1.05], w = S.at(x, z); p.m.hold = null; p.m.act(null); p.m.x = w[0]; p.m.z = w[1]; p.m.y = S.y; D.done({ base: p.wrong ? LATE : PAY, xp: p.wrong ? 90 : 170, text: `🩺 ${CASES[p.n][2][0]}: 진료 완료` }); }
       return S.offer(A?.phase === 'cure' ? { title: CASES[p.n][2][0], line: '치료하고 있습니다' } : A?.phase === 'look' ? { title: CASES[p.n][0], line: '환자를 진찰하고 있습니다' } : null);

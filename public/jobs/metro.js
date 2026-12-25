@@ -37,7 +37,7 @@ export function create(c, D, role) {
   }
   function cab(t, r) {
     if (!J) J = fresh(); const go = r.speed > 0 || r.age >= DWELL, i = go ? r.index + 1 : r.index, len = t.run.tracks?.[r.index]?.length ?? Infinity;
-    if (i >= t.run.order.length) return ask('', null);
+    if (i >= t.run.order.length) return settle(true); // 종점이다
     if (i !== J.at) { if (J.live) { J.stops++; } J.at = i; J.hit = new Set(); J.live = go; if (J.stops >= N) return finish(); if (J.live) J.all += EACH; } // 정차 중에 앉았으면 다음 역부터 센다
     if (!J.live) return ask('', null);
     const way = fast && r.speed > 0 && midAt(r.distance || 0, len, r.speed); if (fast && len < 6000 && !J.short?.has(i)) { (J.short ||= new Set()).add(i); J.all -= FAST.mid.length; }
@@ -45,13 +45,19 @@ export function create(c, D, role) {
     const k = checkAt({ speed: r.speed, age: r.age, left: len - (r.distance || 0) }), q = k && !J.hit.has(k) && CHECKS.find(x => x[0] === k);
     ask(q ? k + i : '', q ? { title: q[1], line: `${t.run.order[i].labelName || t.run.order[i].name}역`, button: q[2], onPress: () => press(k, i) } : null);
   }
-  function finish() { const { ok, all } = J, done = J.all, right = Math.min(1, ok / done); ask('', null); J = null; D.done({ base: round((fast ? FAST.pay : PAY) * (.4 + .6 * right) / 100) * 100, xp: 120 + round(140 * right), tip: right === 1 ? 4000 : 0, text: `${fast ? '🚄' : '🚇'} ${N}개 역 운행, 확인 ${ok}/${done}` }); }
+  function finish(n = N) { const { ok, all } = J, right = all > 0 ? min(1, ok / all) : 1, part = n / N; ask('', null); J = null; D.done({ base: round((fast ? FAST.pay : PAY) * part * (.4 + .6 * right) / 100) * 100, xp: round((120 + 140 * right) * part), tip: right === 1 && n >= N ? 4000 : 0, text: `${fast ? '🚄' : '🚇'} ${n}개 역 운행, 확인 ${min(ok, all)}/${all}` }); }
+  // 종점에 닿거나 도중에 내리면 지나온 역만큼 받는다. last: 지금 서 있는 역까지 마쳤다. 아직 닿지 못한 역의 확인은 세지 않는다
+  function settle(last = false) {
+    if (!J) return ask('', null); const n = J.stops + (last && J.live ? 1 : 0);
+    if (!last && J.live) { J.all -= J.short?.has(J.at) ? 3 : EACH; J.ok -= J.hit.size; }
+    if (n > 0) finish(n); else { J = null; ask('', null); }
+  }
   return {
     wear: uniform(fast ? { shirt: '#e6e9ee', vest: '#2a3040', hat: '#232a38' } : { shirt: '#dfe5ea', vest: '#1d2b45' }), rest, get run() { return J; },
     step(dt) {
       const t = st.metro, r = t?.ride; if (!t && (look -= dt) <= 0) { look = 2; near = station(); }
       if (t) D.here(); // 열차가 옮겨 준 거리는 순간이동이 아니다
-      if (t && !mine(t)) { J = null; ask('', null); } else if (r?.cab) cab(t, r); else { J = null; ask(r ? 'cab' : '', r ? { title: '열차에 탔습니다', button: '운전실로 가기', onPress: () => { st.metro?.ride && !st.metro.ride.cab && st.metro.front(); } } : null); }
+      if (t && !mine(t)) settle(); else if (r?.cab) cab(t, r); else { if (J) settle(); ask(r ? 'cab' : '', r ? { title: '열차에 탔습니다', button: '운전실로 가기', onPress: () => { st.metro?.ride && !st.metro.ride.cab && st.metro.front(); } } : null); }
       const m = rest(), s = [m.name, m.line, m.x | 0].join('|'); if (s !== told) { told = s; D.show(m); }
     },
     stop() { shown = ''; card.hide(); },

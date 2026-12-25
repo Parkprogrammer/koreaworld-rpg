@@ -12,7 +12,7 @@ export function create(c, D, role) {
     return { name: D.unit || R.name, line: st.mode === 'drive' && G()?.fleet?.currentId === R.car ? D.count ? `처리 ${D.count}건, 신고를 기다리는 중` : '신고를 기다리는 중' : role === 'amb' ? '구급차에 타면 신고를 받습니다' : '소방차에 타면 신고를 받습니다' };
   }
   return {
-    wear: role === 'amb' ? medic : firefighter, rest, hot: () => !!call(),
+    wear: role === 'amb' ? medic : firefighter, rest,
     step() {
       const k = done(); if (k > n) { D.tally(k - n, Math.max(0, won() - purse)); n = k; } else n = k; purse = won();
       const m = rest(), s = [m.name, m.line, m.x | 0, m.z | 0].join('|'); if (s !== told) { told = s; D.show(m); }

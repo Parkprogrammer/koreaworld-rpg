@@ -62,7 +62,7 @@ export function create(c, D) {
   }
   function offer(k) {
     let kind = choose(RULE.kinds, k.roll()); const far = dist(k.x, k.z);
-    if (kind === 'hitrun' || kind === 'drunk') { const ag = suspectCar(k.x, k.z); if (ag) return { kind, ag, spawn: ag.spawnN, title: title(kind), line: NAMES[kind][1], x: ag.motion[4], z: ag.motion[6] }; kind = 'snatch'; }
+    if (kind === 'hitrun' || kind === 'drunk') { const near = st.mode === 'drive' || mine() && dist(st.car.pos.x, st.car.pos.z) < 60, ag = near && suspectCar(k.x, k.z); /* 걸어서는 차를 쫓을 수 없다 */ if (ag) return { kind, ag, spawn: ag.spawnN, title: title(kind), line: NAMES[kind][1], x: ag.motion[4], z: ag.motion[6] }; kind = 'snatch'; }
     if (far > 650) return null;
     const at = kerb(k.x, k.z); return at && { kind, at, title: title(kind), line: NAMES[kind][1], x: at.x, z: at.z };
   }
@@ -75,6 +75,9 @@ export function create(c, D) {
   let asked = '';
   const ask = (key, o) => { if (asked === key) return; asked = key; o ? card.show(o) : card.hide(); };
   const aim = (j, x, z) => { j.x = x; j.z = z; D.move(x, z); };
+
+  // 내 순찰차로 쫓기 시작하면 사이렌이 저절로 켜진다: 휴대폰에는 L 키가 없다. 한 건에 한 번뿐이라 끄면 꺼진 채로 둔다
+  const wail = j => { const F = G()?.fleet; if (j.wail || st.mode !== 'drive' || F?.currentId !== 'police_ev') return; j.wail = true; F.siren?.(true); };
 
   // ---- 함께 오는 순찰차 ----
   function backup(j) {
@@ -104,7 +107,7 @@ export function create(c, D) {
     if (ag.motion[2] > 0) ag.motion[2] = .01; let far = 0, jam = 0, told = '';
     while (j.press < 1) {
       if (!car(j) || ag.em !== j.tok) return D.lost('용의 차량을 놓쳤습니다');
-      const m = ag.motion, d = dist(m[4], m[6]); aim(j, m[4], m[6]); chasing(j); ag.sr = true;
+      const m = ag.motion, d = dist(m[4], m[6]); aim(j, m[4], m[6]); chasing(j); wail(j); ag.sr = true;
       far = d > RULE.lost ? far + j.dt : 0; if (far > 6) return D.lost('용의 차량을 놓쳤습니다');
       if (ag.condition === 0) break;
       jam = m[1] < .5 && d < 70 ? jam + j.dt : 0; if (jam > RULE.jam) { j.fled = true; break; } // 막힌 길: 차를 버리고 뛴다
@@ -246,7 +249,7 @@ export function create(c, D) {
       j.talk = false; yield* until(j, () => { rowing(); const can = st.mode === 'walk' && !st.seat && dist(at.x, at.z) < 3.6; ask(can ? 'talk' : '', can ? { title: '두 사람이 다투고 있습니다', button: '말리기', onPress: () => { j.talk = true; } } : null); return can && j.talk; });
       ask('', null); const order = [0, 1, 2].sort((a, b) => ((a * 7 + j.seed) % 3) - ((b * 7 + j.seed) % 3)); let got = null;
       import('../god/visit.js').then(v => v.sideCard(`<div class="k">${esc('경찰관')}</div><p class="t">${esc('어떻게 말할까요?')}</p>`, order.map(i => ({ t: tr(lines[i][0]) })), i => { got = lines[order[i]][1]; }, tr('지켜보기'))).then(el => { j.el = el; }, () => { got = 1; });
-      yield* until(j, () => { rowing(); return got != null || dist(at.x, at.z) > 12; }, 22); j.el?.remove(); j.el = null; calm += got ?? -1; j.seed++;
+      yield* until(j, () => { rowing(); return got != null || j.el?.isConnected === false || dist(at.x, at.z) > 12; }, 22); j.el?.remove(); j.el = null; calm += got ?? -1; j.seed++;
       yield* until(j, () => { rowing(); return false; }, 1.6);
     }
     if (calm < 0) { // 말이 어긋나 한 사람이 밀치고 달아난다
@@ -259,7 +262,7 @@ export function create(c, D) {
 
   // ---- 끝 ----
   function quit() {
-    const j = J; if (!j) return; J = null; j.end = true; ask('', null); asked = ''; panel(null); j.seat?.free(); j.el?.remove(); release(j);
+    const j = J; if (!j) return; J = null; j.end = true; ask('', null); asked = ''; panel(null); j.seat?.free(); j.el?.remove(); release(j); if (j.wail) G()?.fleet?.siren?.(false);
     if (j.ag) { const { ag } = j; globalThis.__koopAfterCrash?.held?.delete(ag); if (ag.hz === j) ag.hz = null; if (ag.vacant === j) ag.vacant = null; j.door?.dispose(); if (ag.em === j.tok) { ag.em = null; ag.sr = ag.quiet = false; ag.sig = 0; if (ag.motion[2] > 1e5) ag.motion[2] = 4; } } // 빈 차는 잠시 뒤 치운 것으로 친다(단순화)
     for (const m of j.all) m.remove();
   }

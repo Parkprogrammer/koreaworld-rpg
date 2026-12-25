@@ -26,8 +26,8 @@ export function create(c, D) {
     }
     return out;
   }
-  function plan(after = null) { // after: 막 마친 노선의 마지막 정류장. 이어서 돈다
-    const p = after || at(), all = []; for (const r of routes()) { const q = nextStops(r.S, p.x, p.z); if (q && q.list.length >= 3 && q.d < 900) all.push({ ...r, ...q, w: q.d + (after?.key === r.key ? -1e4 : 0) + 40 * ((r.key.length * 7 + serial * 13) % 5) }); }
+  function plan(after = null, skip = '') { // after: 막 마친 노선의 마지막 정류장. 이어서 돈다. skip: 다른 노선을 고를 때 빼는 노선
+    const p = after || at(), all = []; for (const r of routes()) { const q = nextStops(r.S, p.x, p.z); if (q && q.list.length >= 3 && q.d < 900) all.push({ ...r, ...q, w: q.d + (after?.key === r.key ? -1e4 : 0) + (skip === r.key ? 1e4 : 0) + 40 * ((r.key.length * 7 + serial * 13) % 5) }); }
     all.sort((a, b) => a.w - b.w); let r = all[0];
     if (!r) { const S = (G()?.traffic?.graph?.busStops || []).filter(s => hypot(s.x - p.x, s.z - p.z) < 6000), list = []; let q = p; while (list.length < RUN && S.length) { S.sort((a, b) => hypot(a.x - q.x, a.z - q.z) - hypot(b.x - q.x, b.z - q.z)); q = S.shift(); list.push(q); } if (list.length > 1) r = { no: '', name: '', key: '', list }; }
     if (!r) return null; let list = r.list; if (after && list.length > 3 && hypot(list[0].x - after.x, list[0].z - after.z) < 60) list = list.slice(1);
@@ -46,20 +46,23 @@ export function create(c, D) {
   function next(stopped) {
     clear(); if (stopped) L.got++; else { L.miss++; D.say('정류장을 그냥 지나쳤습니다'); } L.k++; L.t = 0; L.near = Infinity; L.open = false;
     if (L.k < L.list.length) return;
-    const n = L.list.length, last = { ...L.list.at(-1), key: L.key }, got = L.got, r = title(); L = null;
-    if (got) D.done({ base: Math.round(PAY * got / RUN / 100) * 100, xp: 40 * got, tip: got === n ? 3000 : 0, text: `🚌 ${r} 정류장 ${got}곳 운행` }); else D.lost('');
-    L = plan(last);
+    const last = { ...L.list.at(-1), key: L.key }; settle(); L = plan(last);
   }
+  function settle() { // 다닌 정류장만큼 받는다
+    const n = L.list.length, got = L.got, r = title(); clear(); L = null;
+    if (got) D.done({ base: Math.round(PAY * got / RUN / 100) * 100, xp: 40 * got, tip: got === n ? 3000 : 0, text: `🚌 ${r} 정류장 ${got}곳 운행` }); else D.lost('');
+  }
+  function other() { if (!L) return; const { key } = L; settle(); L = plan(null, key); } // 너무 멀거나 가기 싫은 노선은 바꾼다
   function rest() {
     if (!L) return { name: '버스 기사', line: first ? '노선을 받고 있습니다' : '근처에 도는 노선이 없습니다' };
-    const s = L.list[L.k]; return { name: `${L.k + 1}/${L.list.length} ${s.name}`, line: !bus() ? '버스에 타세요' : L.open ? '손님이 타고 있습니다. 그대로 기다리세요' : `${title()}, 손님 ${L.on}명`, x: s.x, z: s.z };
+    const s = L.list[L.k]; return { name: `${L.k + 1}/${L.list.length} ${s.name}`, line: !bus() ? '버스에 타세요' : L.open ? '손님이 타고 있습니다. 그대로 기다리세요' : `${title()}, 손님 ${L.on}명`, x: s.x, z: s.z, acts: L.open ? [] : [['other', '다른 노선', other]] };
   }
   return {
     wear: uniform({ shirt: '#b9c7d6', vest: '#22324a' }), crew, rest, get run() { return L; },
     start() { L = null; look = 0; },
     step(dt) {
       if (!L) { if ((look -= dt) <= 0) { look = 2; L = plan(); if (L || serial > 3) first = false; } }
-      const m = rest(), s = [m.name, m.line, m.x | 0, m.z | 0].join('|'); if (s !== told) { told = s; D.show(m); }
+      const m = rest(), s = [m.name, m.line, m.x | 0, m.z | 0, m.acts?.length].join('|'); if (s !== told) { told = s; D.show(m); }
     },
     frame(dt, now, addOb) {
       if (!dt) return; for (const l of [...leavers]) if ((l.t += dt) > 30 || l.t > 9 && hypot(l.m.x - at().x, l.m.z - at().z) > 40) { l.m.remove(); leavers.splice(leavers.indexOf(l), 1); }

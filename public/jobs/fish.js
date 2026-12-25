@@ -4,6 +4,7 @@
 import { pickFish } from '../journey/fish-core.js';
 import { builder } from '../traffic-ext/ambulance-kit.js';
 import { panel } from '../traffic-ext/subdue.js';
+import { grounded } from '../traffic-ext/air-rules.js';
 import { card } from '../life/carried.js';
 import { works } from './wear.js';
 import { rng } from './roles.js';
@@ -28,7 +29,7 @@ export function seaward(x, z, sea, want = RULE.first + RULE.gap * (RULE.buoys - 
 
 export function create(c, D) {
   const { THREE, scene, st } = c, me = D.me, dist = (x, z) => hypot(me().x - x, me().z - z);
-  let told = '', asked = '', T = null, haul = null, near = null, look = 0, clock = 0, mesh = null, mat = null, going = false;
+  let told = '', asked = '', T = null, haul = null, near = null, look = 0, clock = 0, mesh = null, mat = null, going = false, storm = false; /* 풍랑이나 안개로 출항이 막혔다 */
   const boat = () => st.mode === 'drive' && G()?.fleet?.currentId === 'fishing_boat' && !st.car.wrecked ? st.car : null;
   const sea = (x, z) => G()?.coverAt?.(x, z) === 3;
   const ask = (key, o) => { if (asked === key) return; asked = key; o ? card.show(o) : card.hide(); };
@@ -67,6 +68,7 @@ export function create(c, D) {
       const q = T.buoys.find(b => !b.up), n = T.buoys.filter(b => b.up).length; if (!C) return { name: '조업', line: '배의 키를 잡으세요', x: st.car.pos.x, z: st.car.pos.z };
       return q ? { name: `그물 부표 ${n + 1}/${T.buoys.length}`, line: haul ? '그물을 걷는 중' : dist(q.x, q.z) < 90 ? '속도를 줄이고 부표 곁에 멈추세요' : `잡은 고기 ${T.kg}kg`, x: q.x, z: q.z } : { name: '위판장', line: `항구로 돌아가 ${T.kg}kg을 넘기세요`, x: T.home.x, z: T.home.z };
     }
+    if (C && storm) return { name: '조업', line: '풍랑이나 안개로 배가 나가지 못합니다. 날씨를 기다리세요' };
     if (C) return look > 2 ? { name: '조업', line: '다음 조업을 준비하는 중' } : { name: '조업', line: '바다로 트인 항구의 배로 바꿔 타거나 넓은 바다로 나가세요' };
     if (!near) return { name: '어부', line: '가까운 항구를 찾고 있습니다' };
     const d = dist(near.x, near.z); return { name: '항구의 어선', line: d < 60 ? D.keys('어선 곁에서 F를 눌러 타세요', '어선 곁에서 탑승 버튼을 누르세요') : '항구로 가세요', x: near.x, z: near.z, acts: d > 150 && (st.mode === 'walk' || st.mode === 'drive') ? [['go', '바로 가기', go]] : [] };
@@ -87,7 +89,7 @@ export function create(c, D) {
     step(dt) {
       clock += dt; const C = boat(); if ((look -= dt) <= 0) { look = 2; if (!T && !C && !going) near = berths(me().x, me().z)[0] || null; }
       if (T && G()?.fleet && (G().fleet.currentId !== 'fishing_boat' || st.car.wrecked)) { drop(); T = null; ask('', null); D.lost('조업을 마치지 못했습니다'); }
-      if (C && !T && look < 1.9 && (look = 2)) { T = trip(C); if (T) D.here(); else if (G()?.streamer?.hasTerrainAt?.(C.pos.x, C.pos.z) && !shut.some(q => hypot(q.x - C.pos.x, q.z - C.pos.z) < 700)) { shut.push({ x: C.pos.x, z: C.pos.z }); D.say('이 물가는 바다로 나갈 길이 막혀 있습니다'); } }
+      if (C && !T && look < 1.9 && (look = 2)) { storm = /wind|fog/.test(grounded(G()?.weather)); T = storm ? null : trip(C); if (T) D.here(); else if (!storm && G()?.streamer?.hasTerrainAt?.(C.pos.x, C.pos.z) && !shut.some(q => hypot(q.x - C.pos.x, q.z - C.pos.z) < 700)) { shut.push({ x: C.pos.x, z: C.pos.z }); D.say('이 물가는 바다로 나갈 길이 막혀 있습니다'); } }
       if (T && C) {
         const q = T.buoys.find(b => !b.up), at = q && dist(q.x, q.z) < RULE.reach && abs(C.speed) < RULE.slow;
         if (haul && q) pull(dt, C, q); else { drop(); ask(at ? 'haul' : '', at ? { title: '그물 부표에 닿았습니다', button: '그물 걷기', onPress: () => { const b = boat(); if (b && T) { ask('', null); haul = { k: 0, t: 0, slip: 0, press: 0, give: 0 }; } } } : null); }

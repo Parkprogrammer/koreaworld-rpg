@@ -10,7 +10,6 @@
 //   frame?(dt, now, addOb) every frame of the street traffic, as a service of traffic-ext/dispatch.js
 //   offer?(call) -> { title, line, x, z } | null    roles with calls: what the call of roles.js callAt() is about. null: nothing possible there
 //   begin?(call)           the player took it.   away?(call)   nobody took it (another crew goes)
-//   hot?() -> true         on an emergency run without a call of roles.js (siren privileges)
 //   rest?() -> mission     what the panel shows between calls, for roles without calls
 // }
 // D.show({ title, name, line, x, z, acts: [[id, label, fn]], idle })   the panel, the pillar and the map. Without x the pillar is hidden
@@ -26,22 +25,23 @@ const pad = n => String(floor(n)).padStart(2, '0');
 export function createDuty(c) {
   const { st } = c; let now = null, off = null;
   const me = () => st.mode === 'drive' ? st.car.pos : st.pos;
-  const say = t => c.toast?.(t);
+  const say = (t, kind = 'must') => c.toast?.(t, kind); // 근무의 말은 지금 할 일이라 화면 메시지를 줄여도 보인다(ui/messages.js)
 
   // 옷: 빌린 옷(st.costume, people/player.js)으로 근무복을 입는다
   const dress = (id, wear) => { if (wear) { st.costume = { id: 'duty-' + id, dress: wear }; } else if (st.costume?.id?.startsWith('duty-')) st.costume = null; };
 
   // 근무 차: 부른 차와 같은 길로 곁의 길가에 세우고 탄다. 퇴근하면 전에 타던 차로 돌아간다
   function takeCar(id, livery) {
-    const F = G()?.fleet; if (!id || !F) return; now.oldCar = F.currentId;
+    const F = G()?.fleet; if (!id || !F) return; now.oldCar = F.remember?.() || { id: F.currentId };
     if (F.currentId !== id || livery) F.selectVehicle(id, true, livery);
     st.car.hp = 100; st.car.wrecked = false;
     if (st.mode === 'walk') G().toggleCar(true);
   }
   function giveCar() {
     const F = G()?.fleet, R = ROLES[now.role]; if (!R.car || !F) return;
-    if (F.sirenOn) F.toggleSiren();
-    if (F.currentId === R.car && now.oldCar && now.oldCar !== R.car) { if (st.mode === 'drive') st.car.speed = 0; F.selectVehicle(now.oldCar, true); }
+    F.siren?.(false); const old = now.oldCar;
+    if (F.currentId !== R.car || !old || st.mode === 'drive' && (st.car.agl ?? 0) > 2) return; // 하늘에서 퇴근하면 내릴 때까지 그 헬기를 그대로 몬다
+    if (st.mode === 'drive') st.car.speed = 0; F.recall ? F.recall(old) : F.selectVehicle(old.id, true);
   }
 
   const D = {
@@ -89,9 +89,7 @@ export function createDuty(c) {
   function step(dt) {
     if (!now || !dt) return; const n = now;
     const p = me(); if (n.px != null && hypot(p.x - n.px, p.z - n.pz) > JUMP) n.jump = true; n.px = p.x; n.pz = p.z;
-    // 사이렌을 켜고 출동하는 동안은 긴급자동차다(도로교통법 제30조의 특례)
-    const F = G()?.fleet; n.urgent = !!(n.call || n.job.hot?.()) && st.mode === 'drive' && !!F?.sirenOn;
-    if (st.mode === 'drive' && F?.sirenOn) { const m = (n.sir ||= { motion: new Float64Array(14), len: 5 }).motion, C = st.car; m[1] = C.speed; m[4] = C.pos.x; m[5] = C.pos.y; m[6] = C.pos.z; m[7] = -Math.sin(C.yaw); m[8] = -Math.cos(C.yaw); } else n.sir = null;
+    if (st.stay?.id?.startsWith?.('custody')) return stop('체포되어 근무가 끝났습니다');
     try { n.job.step?.(dt); } catch (e) { console.warn('[duty]', e); D.lost(''); }
     if (now !== n) return;
     n.m.clock = clock();
@@ -104,7 +102,7 @@ export function createDuty(c) {
     // 같은 신고를 친구가 먼저 해결했다: 함께 출동한 몫을 받는다
     if (n.call && (n.look = (n.look || 0) + dt) > 1) {
       n.look = 0; const L = mates().filter(m => m.duty.id === n.call.id), solved = L.find(m => m.duty.state === 2), was = n.with || []; n.with = L.filter(m => m.duty.state === 1).map(m => m.name);
-      const came = n.with.find(x => !was.includes(x)); if (came) say(`${came}님이 함께 출동합니다`);
+      const came = n.with.find(x => !was.includes(x)); if (came) say(`${came}님이 함께 출동합니다`, 'info');
       if (solved && !n.job.holding?.()) { n.job.quit?.(); D.done({ base: 15000, xp: 120, text: `${solved.name}님이 함께 해결했습니다` }); }
     }
   }

@@ -320,26 +320,30 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     root.add(activeModel = model);
     if (st.car.dents?.length) levels?.dent(st.car.dents);
   }
+  // 내 차를 잠시 다른 차로 바꿔 탈 때(택시, 근무 차): 부서진 정도와 연료를 적어 두었다가 그대로 되돌린다
+  function remember() { const { hp, wrecked, ev, vid, bent, dents } = st.car; return { id: currentId, hp, wrecked, ev, vid, bent, dents, sirenOn }; }
+  function recall({ id, hp, wrecked, ev, vid, bent, dents, sirenOn: siren }) {
+    sirenOn = siren; selectVehicle(id, true);
+    Object.assign(st.car, { hp, wrecked, ev, vid, bent, dents });
+    if (dents) levels?.dent(dents);
+  }
   // A phone taxi borrows the driving controls, never the parked car or its fuel.
   let parked = null;
   function boardTaxi() {
     if (parked || st.car.raceMode || st.car.raceLock) return false;
-    const { pos, yaw, hp, wrecked, ev, vid, bent, dents } = st.car;
-    parked = { id: currentId, pos: pos.clone(), yaw, hp, wrecked, ev, vid, bent, dents, sirenOn };
+    parked = { ...remember(), pos: st.car.pos.clone(), yaw: st.car.yaw };
     sirenOn = false;
     selectVehicle('sedan_mid', true);
     return true;
   }
   function returnTaxi() {
     if (!parked) return;
-    const { id, pos, yaw, hp, wrecked, ev, vid, bent, dents } = parked;
-    sirenOn = parked.sirenOn;
+    const p = parked;
     parked = null;
-    st.car.pos.copy(pos);
-    st.car.yaw = yaw;
-    selectVehicle(id, true);
-    Object.assign(st.car, { hp, wrecked, ev, vid, bent, dents, ai: null, onTakeover: null });
-    if (dents) levels?.dent(dents);
+    st.car.pos.copy(p.pos);
+    st.car.yaw = p.yaw;
+    recall(p);
+    Object.assign(st.car, { ai: null, onTakeover: null });
   }
   function selectVehicle(id, silent = false, livery = '') {
     // 옛 실제 차명 id(테스트,저장 호환)는 data ui.fltA로 새 일반 id로 바꾼다
@@ -811,7 +815,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       return bail;
     },
     prepareTaxi: () => FleetModels.hasFleetModel('sedan_mid') ? undefined : FleetModels.loadFleetFull(),
-    boardTaxi, returnTaxi, get phoneTaxi() { return !!parked; },
+    remember, recall, boardTaxi, returnTaxi, get phoneTaxi() { return !!parked; },
     get currentId() { return currentId; }, get currentSpec() { return FleetSpecs[currentId]; }, get isAircraft() { return isAir(currentId); }, get isBoat() { return currentId === BOAT_ID; }, boatNear, leaveHelm, get sea() { return boats; },
     get wheelSpin() { return levels?.spin ?? null; },
     get paraOpen() { return paraOpen; }, get garageOpen() { return garageOpen; }, get sirenOn() { return sirenOn && !!SIREN[currentId]; }, /** 이 차의 사이렌 소리 */ get sirenSound() { return SIREN[currentId] || null; }, /** 출동이 시작되거나 끝날 때 알림 없이 켜고 끈다 */ siren(on) { sirenOn = !!on; },

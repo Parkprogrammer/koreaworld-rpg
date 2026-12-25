@@ -61,6 +61,7 @@ export function create(c, D) {
         else {
           const air = (C.agl || 0) > .6; if (air) { wasAir ||= C.agl > 20; touch = max(0, -(C.vy || 0)); still = 0; }
           else if (wasAir && onRunway(F.to, C.pos.x, C.pos.z) && abs(C.speed) < 4) { if ((still += dt) > 1) land(); }
+          else if (wasAir && abs(C.speed) < 4 && km(F.to) > 5000) { if ((still += dt) > 3) { F = null; D.lost('다른 곳에 내려 운항을 마치지 못했습니다'); } }
         }
       }
       ask(!F && st.airCabin && !p ? 'seat' : F && C && (C.agl || 0) > 250 && !F.final && !busy ? 'cruise' : '', !F && st.airCabin ? { title: '기장님을 기다리고 있습니다', button: '조종석에 앉기', onPress: () => G().toggleCar() } : { title: '순항 고도에 올랐습니다', button: '자동조종 순항', onPress: cruise });

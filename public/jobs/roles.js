@@ -1,4 +1,4 @@
-// 플레이어가 맡을 수 있는 근무(번들 밖, DOM 없음, tests/duty.mjs): 무엇을 타고, 어떤 직업의 시민과 맞고, 무엇으로 신고가 정해지나.
+// 플레이어가 맡을 수 있는 근무(번들 밖, DOM 없음, tests/player-duty.mjs): 무엇을 타고, 어떤 직업의 시민과 맞고, 무엇으로 신고가 정해지나.
 // 표 하나가 근무 하나다. 새 직업은 여기에 줄을 더하고 module이 돌려주는 create(c, D)를 만든다(public/jobs/duty.js 머리글).
 //   car     출근하면 몰 차(app-ext/fleet.js id). 없으면 걸어서 일한다
 //   livery  그 차의 도색(응급헬기)
