@@ -219,7 +219,7 @@ export function createService(c) {
     j.spawn = ag.spawnN; if (!ag.veil) c.veil(ag, true);
     j.ride = carry({ id: 'custody', ag, title: j.title, to: base, dist: 8.5, focus: 1, locked: true, pose: (a2, dt) => { car.step(dt); const p = car.sit(3, 1, from); return { ...p, doing: seated }; }, onEnd: w => { why = w; } });
     if (!j.ride) { over(j, 'lost'); return; }
-    ag.motion[2] = .01; j.run = dispatch.adopt(ag, { x: base.x, z: base.z, base, along: 0, reach: 140, siren: false, onStop: () => { there = true; }, onEnd: (r, w) => { j.run = null; if (!there) j.stuck = w; } });
+    ag.motion[2] = .01; j.run = dispatch.adopt(ag, { x: base.x, z: base.z, base, along: 0, reach: 140, siren: true, onStop: () => { there = true; }, onEnd: (r, w) => { j.run = null; if (!there) j.stuck = w; } });
     car.free(); if (!j.run) j.stuck = 'road';
     while (j.ride.step(j.dt) && !there && !j.stuck) { if (j.run) j.ride.left(j.run.left); yield; }
     if (there && !j.ride.over) { // 문이 길에서 멀면 경내로 들어간다
