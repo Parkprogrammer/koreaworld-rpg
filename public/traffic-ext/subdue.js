@@ -25,6 +25,7 @@ background:var(--task-bg,rgb(10 17 28 / 94%));border:1px solid var(--line-hi,rgb
 #subdue div{display:flex;gap:8px;margin-top:10px}#subdue button{flex:1;min-height:48px;padding:0 10px;border:0;border-radius:10px;background:#ffffff1f;color:inherit;font:inherit;font-size:14px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #subdue button:hover{background:#ffffff33}#subdue button.on,#subdue button:active{background:#ffffff59}#subdue kbd{margin-right:7px;padding:1px 6px;border-radius:5px;background:#ffffff26;font:inherit;font-size:12px}body.mb-touch #subdue kbd{display:none}
 body.mb-touch #subdue{bottom:calc(22vh + var(--mb-b,0px))}body.mb-touch:not(.mb-land) #subdue{left:16px;right:76px;width:auto;transform:none}body.mb-land #subdue{bottom:calc(20px + var(--mb-b,0px))}
+body.mb-touch:not(.mb-land) #subdue.up{top:calc(138px + env(safe-area-inset-top,0px));bottom:auto;right:16px}
 body:has(#subdue:not([hidden])) :is(#nw-here,#use-action){visibility:hidden}`;
 // 한 번에 하나뿐인 카드. 키는 제압이 있을 때만 듣는다(Space 뿌리치기, E 따르기)
 let el = null, on = null;
@@ -47,7 +48,7 @@ export function panel(o) {
       e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) go(k === 'pull' ? a : b, k);
     }, true);
   }
-  on = o.onKey || null; el.hidden = false;
+  on = o.onKey || null; el.hidden = false; el.classList.toggle('up', !!o.up);
   for (const [q, t] of [['strong', o.title], ['p', o.line]]) { const n = el.querySelector(q); if (n.dataset.k !== t) n.textContent = n.dataset.k = t; }
   const bar = el.querySelector('i'); bar.hidden = o.k == null; if (o.k != null) bar.firstChild.style.transform = `scaleX(${max(0, min(1, o.k)).toFixed(3)})`;
   el.querySelector('div').hidden = !on;
