@@ -14,6 +14,7 @@ background:var(--task-bg,rgb(10 17 28 / 94%));border:1px solid var(--line-hi,rgb
 #health.down .row{display:none}#health.down strong{display:block;font-size:16px}#health.down p{display:block;margin-top:4px;font-size:14px;font-weight:500;color:var(--task-soft,#bfcee1)}
 body.mb-touch #health.down{bottom:calc(22vh + var(--mb-b,0px))}body.mb-land #health.down{bottom:calc(20px + var(--mb-b,0px))}
 body:has(#health.down:not([hidden])) #nw-here{visibility:hidden}
+body:has(#carried:not([hidden])) #health.down{visibility:hidden}
 body:has(#rc-fin[style*="flex"]) #health{visibility:hidden}`;
 
 export function createHealthHud(D) {
