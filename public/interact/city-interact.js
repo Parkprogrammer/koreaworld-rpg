@@ -308,9 +308,10 @@ export async function createCityInteract(g) {
   // 실제 상호 간판(signs.js userData.signInfo = [[x, z, yBottom, name, cat], ...])
   const shopNear = (x, z, out, drive, stroll) => {
     const R = stroll ? 22 : drive ? 14 : 5, R1 = R + 1;
-    for (const grp of g.streamer.root?.children || []) for (const o of grp.children) {
-      const info = o.userData.signInfo;
-      if (!info) continue;
+    for (const grp of g.streamer.root?.children || []) for (const o of grp.children) if (o.userData.signInfo) shopsOn(o.userData.signInfo, false);
+    // 자료에 상호가 없어 업종만 적은 간판(props-ext/shop-words.js: 국밥, 커피 ...)도 같은 가게로 연다
+    if (!stroll) shopsOn(globalThis.__floorSigns?.shops || [], true);
+    function shopsOn(info, word) {
       for (const s of info) {
         const dx = s[0] - x, dz = s[1] - z;
         if (dx > R1 || dx < -R1 || dz > R1 || dz < -R1) continue; // far signs only (a box 1 m wider than the circle), the distance test below decides
@@ -323,13 +324,14 @@ export async function createCityInteract(g) {
         if (!re) { const bc = catRe.find(([w, c]) => c === s[4] && w.test(s[3])); if (bc) [kind, re, icon, verb] = shopRe.find(r => r[0] === bc[2]); } // 생활 서비스 'OO스튜디오'는 사진관, 교육 분류의 이름 모를 간판은 대개 학원
         if (drive && !J.drive.includes(kind)) continue;
         const k = re || s[4] === 0 ? kind : 'info';
+        if (word && k === 'info') continue;
         if (stroll) {
           const room = J.rooms[k];
           if ((room === 'rest' || room === 'cafe') && isOpen(k, {name:s[3],x:s[0],z:s[1]}))
             out.push({name:s[3],sk:k,x:s[0],z:s[1],d,nx:s[5],nz:s[6]});
           continue;
         }
-        out.push({ kind: 'shop', sk: k, x: s[0], z: s[1], d, r: drive ? 14 : 5, name: s[3], cat: s[4], signY: s[2], nx: s[5], nz: s[6], icon: k === 'info' ? '🏬' : icon, label: s[3] + ' ' + (k === 'info' ? T.info : verb) });
+        out.push({ kind: 'shop', sk: k, x: s[0], z: s[1], d, r: drive ? 14 : 5, name: s[3], word, cat: s[4], signY: s[2], nx: s[5], nz: s[6], icon: k === 'info' ? '🏬' : icon, label: s[3] + ' ' + (k === 'info' ? T.info : verb) });
       }
     }
   };
@@ -460,7 +462,7 @@ export async function createCityInteract(g) {
       else if (!open && seatAt && !seatAt.lean && /^(rest|cafe|pc|hair)$/.test(rk) && (rk !== 'hair' || inSalonChair())) {
         const paired = !!(T.seatOrderTalk && inside.people?.tableTalk?.(true));
         const label = rk === 'pc' ? T.seatPc : rk === 'hair' ? T.seatHair : paired ? T.seatOrderTalk : T.seatOrder;
-        out.push({ kind: 'shop', sk: c.sk, name: c.name, cat: c.cat, x: c.x, z: c.z, inRoom: 1, d: 0, r: 1, icon: c.icon, label, paired });
+        out.push({ kind: 'shop', sk: c.sk, name: c.name, cat: c.cat, x: c.x, z: c.z, word: c.word, inRoom: 1, d: 0, r: 1, icon: c.icon, label, paired });
       }
     }
     else if (st.mode === 'drive' && !open && st.car) { if (globalThis.__game?.fleet?.isAircraft || globalThis.__game?.fleet?.isBoat) { airNear(out); if (globalThis.__game.fleet.isBoat && !st.car.wrecked) out.push({ kind: 'helm', x: st.car.pos.x, z: st.car.pos.z, d: 1, r: 9, icon: '🚶', name: T.seaName, label: T.seaWalk, run: () => Promise.resolve(globalThis.__game.fleet.leaveHelm()) }); } else { shopNear(st.car.pos.x, st.car.pos.z, out, 1); evNear(st.car.pos.x, st.car.pos.z, out); } }
@@ -1059,7 +1061,7 @@ export async function createCityInteract(g) {
   // 종류별 동작
   const act = {
     shop(c) {
-      const k = c.sk, link = naver(c.name, c.x, c.z, k);
+      const k = c.sk, link = c.word ? null : naver(c.name, c.x, c.z, k);
       const limit = shopLimit(k);
       if (limit) return show(c.icon + ' ' + c.name, limit, [], link);
       if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);
@@ -1599,7 +1601,7 @@ export async function createCityInteract(g) {
         const owe = total(inside.tab, true);
         if (L(...room.door) < 1.4) out.push({ kind: 'exit', d: L(...room.door), r: 1.4, icon: '🚪', label: owe ? fmt(T.exitPay, { w: won(owe) }) : T.exit });
         // 15차 비평: 목표 가게 안에서는 '말 걸기'만 떠서 칸을 끝낼 수 없었다. 이 가게가 지금 일과의 목표면 계산대 주문이 E를 먼저 받는다 (low -1)
-        if (room.counter.length && L(...room.counter) < 1.8) out.push({ kind: 'shop', sk: c.sk, name: c.name, cat: c.cat, x: c.x, z: c.z, inRoom: 1, d: L(...room.counter), r: 1.8, low: goalHere() ? -1 : 0, icon: kind === 'kara' ? '🎤' : c.icon, label: T[kind === 'kara' ? 'singHere' : kind === 'pc' ? 'pcHere' : 'order'] });
+        if (room.counter.length && L(...room.counter) < 1.8) out.push({ kind: 'shop', sk: c.sk, name: c.name, cat: c.cat, x: c.x, z: c.z, word: c.word, inRoom: 1, d: L(...room.counter), r: 1.8, low: goalHere() ? -1 : 0, icon: kind === 'kara' ? '🎤' : c.icon, label: T[kind === 'kara' ? 'singHere' : kind === 'pc' ? 'pcHere' : 'order'] });
         for (const [sx, sz, k2, icon, si] of room.spots || []) if (L(sx, sz) < 1.2) out.push({ kind: 'spot', sk: k2, si, d: L(sx, sz), r: 1.2, icon, label: T['sp_' + k2] });
         for (const [sx, sz, yaw, seatHeight] of room.seats) if (L(sx, sz) < 1.1 && !people?.taken(sx, sz)) out.push({ kind: 'seat', x: ox + sx, z: oz + sz, y, seatHeight, yaw, d: L(sx, sz), r: 1.1, icon: '🪑', label: people?.seatLabel?.(sx, sz) || T.sitIn });
       },
