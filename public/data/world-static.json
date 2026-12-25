@@ -125722,6 +125722,44 @@
       "kr": 1,
       "est": 1,
       "excludeYards": true
+    },
+    {
+      "id": "pangyo3-geumto-school",
+      "name": "금토초등학교",
+      "gu": "경기 성남시",
+      "lat": 37.4069279,
+      "lon": 127.0823129,
+      "h": 18.2,
+      "exclusionRadius": 94,
+      "exclusionPoly": [
+        [
+          37.4074714,
+          127.0818116
+        ],
+        [
+          37.407179,
+          127.08243
+        ],
+        [
+          37.4070101,
+          127.0828678
+        ],
+        [
+          37.4068518,
+          127.083086
+        ],
+        [
+          37.4061644,
+          127.0824258
+        ],
+        [
+          37.4068905,
+          127.081256
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
     }
   ],
   "photoSpots": [
@@ -128374,7 +128412,8 @@
     "cheongnamdae": 94.6,
     "pangyo1-square": 47,
     "pangyo3-core": 69.6,
-    "pangyo3-a4": 73
+    "pangyo3-a4": 73,
+    "pangyo3-school": 78.52
   },
   "jumpSpots": [
     [
