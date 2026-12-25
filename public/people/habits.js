@@ -113,6 +113,7 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
           if (does === 'duck') keep('react', 'cover_head', one ? side : 'both', { side: side || 'R', arg });
           else if (does === 'squat') keep('react', 'by_fallen', 'both');
           else if (does === 'puff') keep('react', 'lean_knees', 'both');
+          else if (does === 'part') keep('react', 'calm_down', one ? side : 'both', { side: side || 'R', arg });
           else if (does === 'film' && side) keep('react', 'photo', one ? side : 'both', { side, arg, seconds: Infinity });
           else if (does === 'call' && side) keep('react', 'call', side);
         }

@@ -561,6 +561,16 @@ storeys: address map of the Ministry of the Interior and Safety and OpenStreetMa
 looked at for bays, bands, setbacks and crowns. Roofs, doors, every side that no photograph shows and which arm of the western apartment tower is the
 high one are estimates.
 
+### Towers on Mapo-daero at Dohwa-dong / 마포대로 도화동 고층가
+
+[One model](../scripts/lib/dohwa-towers.mjs) `dohwa-towers.glb`, one draw, in place of seven plain blocks: Mapo Trapalace
+([1](https://www.openstreetmap.org/way/958245083), [2](https://www.openstreetmap.org/way/958245084)), both halves of
+[Mapo Hanwha Obelisk](https://www.openstreetmap.org/way/454993600), [Samchang](https://www.openstreetmap.org/way/336012784),
+[Seongu](https://www.openstreetmap.org/way/958245087), [Iljin](https://www.openstreetmap.org/way/958245086) and
+[Daenong Building](https://www.openstreetmap.org/way/454993599). Outlines, heights and storeys: address map of the Ministry of the Interior and Safety
+and OpenStreetMap contributors, ODbL 1.0. Two photographs on Wikimedia Commons were looked at for bays, bands, setbacks, roofs and crowns. Doors, every
+side that no photograph shows and the height of the podium are estimates.
+
 ### aT Center in Yangjae and Kyung Hee University Medical Center / 양재 aT센터와 경희의료원
 
 [The hall](../scripts/lib/at-center.mjs) `at-center.glb` and [the hospital](../scripts/lib/kyunghee-hospital.mjs) `kyunghee-hospital.glb`
@@ -1190,6 +1200,8 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Building completion year and structure (era facade palettes, `public/data/bldg-era.bin`) | V-World GIS building integrated data (AL_D010, approval date and structure from the building register), baked by scripts/bake-building-eras.mjs | KOGL Type 1 |
 | Elevation | AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1) | public domain and open |
 | Land cover | ESA WorldCover 2021 v200 | CC BY 4.0 |
+| Walks and cycle paths beside the rivers of Seoul (`data/roads/river-paths.json`, `scripts/fetch-river-paths.mjs`) | OpenStreetMap contributors, read from the OpenFreeMap vector tiles. Widths and lines on the ground are estimated | ODbL 1.0 |
+| Lawns, groves and bare yards of Gyeongbokgung (data/palaces/gyeongbokgung-green.json; class limits are estimates) | Copernicus Sentinel-2 L2A 2024 to 2025 and ESA WorldCover 2021 v200, classified by scripts/palaces/read-palace-green.py | Copernicus free and open data licence (contains modified Copernicus Sentinel data); CC BY 4.0 |
 | School and pitch ground (dirt, turf, plants, paved) | Copernicus Sentinel-2 L2A 2024 to 2025, classified by scripts/build-korea-school-grounds.py | Copernicus free and open data licence (contains modified Copernicus Sentinel data) |
 | Planted ground of Seoul apartment estates (seoul-estate-green.bin; single trees and beds are estimates) | Copernicus Sentinel-2 L2A 2025 to 2026, estate outlines from OpenStreetMap through Overture Maps 2026-12-16, scripts/build-estate-green.py | Copernicus free and open data licence (contains modified Copernicus Sentinel data), ODbL 1.0 |
 | Lawns, beds, woods, car parks, courts and trees of the KAIST campus (campus-ground-kaist.bin; single trees, their kinds and heights are estimates) | Outlines OpenStreetMap contributors 2026-12, canopy share from Copernicus Sentinel-2 L2A 2025 to 2026, scripts/build-campus-ground.py | ODbL 1.0; Copernicus free and open data licence (contains modified Copernicus Sentinel data) |
