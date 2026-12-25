@@ -10214,7 +10214,7 @@
   "경찰관이 멈추라고 합니다": "The officers tell you to stop",
   "차를 세웠습니다": "You pulled over",
   "경찰차가 뒤에 섭니다. 그대로 기다리세요": "The patrol car stops behind you. Stay where you are",
-  "경찰이 멈추라고 합니다 ({0}/{1})": "The police tell you to stop ({0}/{1})",
+  "경찰이 멈추라고 합니다 ({0}/{1})": "The police tell you to pull over ({0}/{1})",
   "지금 세우면 벌금만 내고 끝납니다": "Stop now and it ends with a fine",
   "차를 세우면 체포됩니다": "You will be arrested when you stop",
   "“안녕하세요, 경찰입니다. {r} 신고로 차를 세웠습니다. 벌금은 {w}원입니다.”": "“Hello, police. We stopped you over a report: {r}. The fine is {w} won.”",
