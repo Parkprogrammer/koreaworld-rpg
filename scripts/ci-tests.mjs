@@ -364,6 +364,7 @@ const owners = [
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|roof-gear))\.js$/, ['hoehyeon-entrances', 'roof-life', 'regional-hanok-ridge']],
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|sidewalk-corners|pavement))\.js$/, ['stream-bank-walks']],
   [/^(?:src\/chunk-worker|public\/structs\/sidewalk-corners)\.js$/, ['street-mouth-tone']],
+  [/^(?:src\/chunk-worker\.js|public\/(?:structs\/(?:road-structs|sidewalk-corners|zebra-apart)\.js|traffic-ext\/hd-paint\.js|chunks\/c_(?:0_19|16_-21)\.bin))$/, ['zebra-apart']],
   [/^(?:src\/chunk-worker\.js|public\/(?:structs\/(?:road-structs|sidewalk-corners)\.js|props-ext\/market-lanes\.js|chunks\/c_(?:-13_2|-2_-4|-3_-1)\.bin)|scripts\/pave-market-lanes\.mjs)$/, ['market-floors']],
   [/^public\/(?:economy\/(?:econ-core|economy|recovery)\.js|data\/economy\/national\.json)$/, ['economy-recovery']],
   [/^(?:src\/chunk-worker\.js|public\/(?:structs\/(?:road-structs|aewoljeong|wolyeongji)\.js|chunks\/(?:c_11_-13|height_5_-7)\.bin))$/, ['aewoljeong']],
