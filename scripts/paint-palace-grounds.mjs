@@ -83,6 +83,16 @@ const donCap = (x, z) => {
   const behind = Math.max(Math.min(-v, 60), .855 * (u - 33) - .52 * v);
   return base + .35 * Math.max(0, v < 0 && u < 33 ? -v : behind);
 };
+// Jongmyo lies in an old wood of oak, alder and pine. The land cover map of 10 m took most of it for lawn, so nothing grew there.
+// The square before its front gate was a pit 8 m deep (the surface model caught the site of the underground car park): filled to a gentle slope from
+// Jongno up to the gate, granite paving along the middle, no farmland and no pools beside it. Slope and widths are estimates.
+const SHRINE = walls[5];
+const OPEN = [[1400, 1462, -712, -636]]; // round the ponds near the gate only single trees stand
+const LESSER = [[1274, -1070], [1338, -1033], [1307, -978], [1241, -1021]]; // court of the smaller shrine, bare earth
+const square = (x, z) => x > 1396 && x < 1602 && z > -632 && z < -455 && !inside(SHRINE, x, z);
+const squareLift = (x, z) => square(x, z) ? 27.2 + 1.3 * Math.max(0, -500 - z) / 125 : 0;
+const squareCover = (x, z, was) => Math.abs(x - 1469 - (z + 620) * .15) < 22 ? 6 : was === 11 || was === 3 ? 2 : was;
+const shrineWood = (x, z) => inside(SHRINE, x, z) && !OPEN.some(b => box(x, z, b));
 // Gate to gate, [width, x, z, ...]. Gaps where a measured bridge or terrace carries its own stone.
 const WAYS = [
   [6, -102.4, -1064, -97.4, -1149],
@@ -109,7 +119,7 @@ for (const key of man.terrain.tiles) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = tx * 1000 + (i - halo) * step, z = tz * 1000 + (j - halo) * step;
     high.set(at(x, z), b.readInt16LE(16 + (j * n + i) * 2));
-    if (within(x, z) || PONDS.some(p => box(x, z, p.box)) || donLift(x, z) || donCap(x, z) < Infinity || FRONTS.some(p => inside(p, x, z))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
+    if (within(x, z) || PONDS.some(p => box(x, z, p.box)) || donLift(x, z) || donCap(x, z) < Infinity || square(x, z) || FRONTS.some(p => inside(p, x, z))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
   }
   tiles.push({ file, b, own, n, step, changed: 0 });
 }
@@ -117,8 +127,10 @@ for (const t of tiles) for (const [q, x, z] of t.own) {
   const o = 16 + t.n * t.n * 2 + q, was = t.b[o];
   if (FRONTS.some(p => inside(p, x, z))) { if (was !== 6) { t.b[o] = 6; t.changed++; } continue; }
   if (donLift(x, z) === 37.95) { if (was !== 6) { t.b[o] = 6; t.changed++; } continue; }
+  if (square(x, z)) { const now = squareCover(x, z, was); if (was !== now) { t.b[o] = now; t.changed++; } continue; }
+  if (inside(LESSER, x, z)) { if (was !== 34) { t.b[o] = 34; t.changed++; } continue; }
   const bare = !was || was === 6 || was === 12 || was === 34 || was >= 14 && was < 32 && was !== 15;
-  const now = was === 11 ? 2 : !bare ? was : PAVED.some(p => inside(p, x, z)) ? 6 : 34;
+  const now = (was === 2 || was === 4 || was === 11) && shrineWood(x, z) ? 1 : was === 11 ? 2 : !bare ? was : PAVED.some(p => inside(p, x, z)) ? 6 : 34;
   if (now !== was) { t.b[o] = now; t.changed++; }
 }
 // A model stands as high as the ground at its anchor, and all its walls were made for that height, so a heap under an anchor has to stay.
@@ -143,7 +155,7 @@ for (const t of tiles) for (const [q, x, z] of t.own) for (const p of PONDS) if 
   const wet = t.b[16 + t.n * t.n * 2 + q] === 3 && z < p.south, k = at(x, z), h = high.get(k) / UNIT;
   high.set(k, Math.round((wet ? p.water : Math.min(p.shore[1], Math.max(p.shore[0], h))) * UNIT));
 }
-for (const t of tiles) for (const [, x, z] of t.own) { const k = at(x, z), h = Math.round(donLift(x, z) * UNIT); high.set(k, Math.min(Math.max(h, high.get(k)), Math.round(donCap(x, z) * UNIT))); }
+for (const t of tiles) for (const [, x, z] of t.own) { const k = at(x, z), h = Math.round(Math.max(donLift(x, z), squareLift(x, z)) * UNIT); high.set(k, Math.min(Math.max(h, high.get(k)), Math.round(Math.min(donCap(x, z), OPEN.some(b => box(x, z, b)) ? 31.5 : Infinity) * UNIT))); }
 for (const t of tiles) {
   for (const [q, x, z] of t.own) {
     const o = 16 + q * 2, h = high.get(at(x, z));
