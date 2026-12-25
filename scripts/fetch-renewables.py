@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Wind turbines of South Korea out of two open data sets -> data/energy/*.csv
+"""Wind turbines and solar parks of South Korea out of two open data sets -> data/energy/*.csv, solar-parks.json
 
-1. Global Renewables Watch v1.0 (Microsoft, The Nature Conservancy, Planet; MIT): turbines found on satellite pictures of 2024 Q2.
+1. Global Renewables Watch v1.0 (Microsoft, The Nature Conservancy, Planet; MIT): turbines and solar parks found on satellite pictures of 2024 Q2.
    https://github.com/microsoft/global-renewables-watch/releases/tag/v1.0
+   Its solar outlines marked "osm" come from OpenStreetMap contributors (ODbL 1.0); the file keeps that mark.
 2. Korea Energy Agency, places of wind turbines (data.go.kr 15085304, no restriction on use): name of the farm, unit, month of completion, place.
    Read from the copy with coordinates in https://github.com/david-rokmc856/wind-map-korea (780 units), because the file on the portal has no coordinates.
 
-Usage: download wind_all_2024q2_v1.gpkg, clone the map, then
-  python3 -I scripts/fetch-renewables.py wind_all_2024q2_v1.gpkg wind-map-korea/index.html
-Next: node scripts/bake-wind-farms.mjs
+Usage: pip install shapely, download the two .gpkg files, clone the map, then
+  python3 -I scripts/fetch-renewables.py wind_all_2024q2_v1.gpkg wind-map-korea/index.html solar_all_2024q2_v1.gpkg
+Next: node scripts/bake-wind-farms.mjs, node scripts/bake-solar-parks.mjs
 """
-import math, pathlib, re, sqlite3, struct, sys
+import json, math, pathlib, re, sqlite3, struct, sys
+import shapely
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'data/energy'
-R = 6378137
+KX, KZ, LON, LAT, R = 88237.38064104556, 110950, 126.978, 37.5665, 6378137
 
 
 def korean(lon, lat):
@@ -59,6 +61,26 @@ def units(path):
     return len(rows)
 
 
+def parks(path):
+    """Outlines in game metres (whole metres, simplified to 4 m); [source is OpenStreetMap, year, outline, holes...]"""
+    db, name = table(path)
+    out = []
+    for geom, layer, year in db.execute(f"select geom, layer, construction_year from \"{name}\" where COUNTRY = 'South Korea'"):
+        g = shapely.from_wkb(body(geom))
+        c = lonlat(g.centroid.x, g.centroid.y)
+        if not korean(*c):
+            continue
+        g = shapely.transform(g, lambda P: [[(math.degrees(x / R) - LON) * KX, -(lonlat(0, y)[1] - LAT) * KZ] for x, y in P])
+        g = g.simplify(4)
+        if g.geom_type != 'Polygon' or g.area < 5000:
+            continue
+        rings = [[round(v) for p in r.coords[:-1] for v in p] for r in [g.exterior, *g.interiors] if shapely.Polygon(r).area > 300]
+        out.append([int(layer == 'osm'), int(year or 0), *rings])
+    out.sort(key=lambda r: (r[2][1] // 16000, r[2][0] // 16000, r[2][1], r[2][0]))
+    (OUT / 'solar-parks.json').write_text('[\n' + ',\n'.join(json.dumps(r, separators=(',', ':')) for r in out) + '\n]\n', 'utf-8')
+    return len(out)
+
+
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    print('satellite turbines', turbines(sys.argv[1]), 'registered units', units(sys.argv[2]))
+    print('satellite turbines', turbines(sys.argv[1]), 'registered units', units(sys.argv[2]), 'solar parks', parks(sys.argv[3]))
