@@ -197,7 +197,8 @@ export function createPonds(T,scene,list){
   const stone=new T.Mesh(build(P,N,C,I,U),new T.MeshStandardMaterial({map,vertexColors:true,roughness:.92}));
   stone.name='palace-pond-stone';stone.receiveShadow=true;
   // Only the bridges stand high enough for a shadow that is worth a draw of its own
-  stone.castShadow=list.some(p=>p.bridges.length);group.add(stone);
+  const crossed=list.flatMap(p=>p.bridges.map(b=>{const A=world(p,b.a),B=world(p,b.b);return [(A[0]+B[0])/2,(A[1]+B[1])/2,Math.hypot(A[0]-B[0],A[1]-B[1])/2];}));
+  stone.castShadow=crossed.length>0;group.add(stone);
   // The same material as the earth of the palace around it
   const ground=scene.getObjectByName?.('terrain-overview-skirt')?.material||new T.MeshStandardMaterial({vertexColors:true,roughness:.96});
   const earth=new T.Mesh(build(E,EN,EC,EI),ground);
@@ -223,6 +224,8 @@ export function createPonds(T,scene,list){
     update(P){
       const d=Math.min(...list.map(p=>Math.hypot(P.x-p.x,P.z-p.z))),streamer=globalThis.__game?.streamer,collider=streamer?.collider;
       group.visible=d<900;
+      // The shadows of bridges and rails are too thin to be seen from afar
+      if(crossed.length)stone.castShadow=crossed.some(q=>Math.hypot(P.x-q[0],P.z-q[1])<q[2]+60);
       if(!water&&S.length&&group.visible)pour();
       if(d<160&&collider?.addExtra&&held!==collider){collider.addExtra(fence);held=collider;}
       else if(d>190&&held){held.removeExtra(fence);held=null;}
