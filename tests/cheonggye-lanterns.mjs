@@ -1,15 +1,15 @@
-// 청계천 등불 축제: 실제 일정(12월 12일부터 1월 18일, 18시부터 22시), 물 위 등 배치(물 안, 다리 밑 아님, 청계광장부터 삼일교), 산책로 등, 연결과 영어
+// 청계천 등불 축제: 올겨울 공식 일정(12월 11일부터 1월 31일, 18시부터 23시), 물 위 등 배치(물 안, 다리 밑과 징검다리 아님, 청계광장부터 삼일교), 거리별 정밀도, 산책로 등, 연결과 영어
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { layout, frame, litAt, S0, S1, SEASON, HOURS, KINDS } = await import('../public/props-ext/cheonggye-lanterns.js');
+const { layout, frame, litAt, join, cost, detail, CAP, S0, S1, SEASON, HOURS, KINDS, PAINT_F, POOL_F } = await import('../public/props-ext/cheonggye-lanterns.js');
 const { inWindow } = await import('../public/props-ext/winter-festa.js');
 const D = JSON.parse(fs.readFileSync('public/data/cheonggyecheon.json', 'utf8'));
 const ev = JSON.parse(fs.readFileSync('public/data/news/events.json', 'utf8')).fest.find(f => f.id === 'lantern');
 
-// 1. 일정: 소식과 같은 창, 11월에는 없고 12월 19일과 1월 10일에는 있다
+// 1. 일정: 소식과 같은 창, 11월에는 없고 12월 11일부터 1월 31일까지 있다
 assert.deepEqual(ev.d, SEASON); assert.deepEqual(ev.h, HOURS);
-assert.ok(!inWindow('1105', ev.d) && inWindow('1219', ev.d) && inWindow('0110', ev.d) && !inWindow('0119', ev.d));
-assert.ok(!litAt(17.9) && litAt(18) && litAt(21.9) && !litAt(22) && !litAt(3));
+assert.ok(!inWindow('1105', ev.d) && !inWindow('1210', ev.d) && inWindow('1211', ev.d) && inWindow('0131', ev.d) && !inWindow('0201', ev.d));
+assert.ok(!litAt(17.9) && litAt(18) && litAt(22.9) && !litAt(23) && !litAt(3));
 
 // 2. 구간: 삼일교(삼일대로 다리)가 끝. S1 바로 뒤에 넓은 다리 구간이 있다
 assert.ok(D.cross.some(([a, b]) => a > S1 && a < S1 + 15 && b - a > 10), 'S1 ends just before the Samilgyo crossing');
@@ -20,18 +20,30 @@ assert.ok(L.pieces.length >= 20 && L.pieces.length <= 32, `pieces ${L.pieces.len
 for (const [s, kind, x, z] of L.pieces) {
   assert.ok(s > S0 && s < S1 && KINDS.includes(kind));
   assert.ok(!D.cross.some(([a, b]) => s > a - 4 && s < b + 4), `piece under a bridge at ${s}`);
+  assert.ok(!D.rows.some(r => Math.abs(r - s) < 2.6), `piece on the stepping stones at ${s}`);
   const F = frame(D, s), o = (x - F.x) * F.nx + (z - F.z) * F.nz;
   assert.ok(o - 1.5 >= -F.hr - 1e-6 && o + 1.5 <= F.hl + 1e-6 || F.half < 2, `piece float inside the water at ${s}`);
 }
 assert.equal(new Set(L.pieces.map(p => p[1])).size, KINDS.length);
-// 모든 도형: 값이 유한하고, 종이 부분은 물이나 산책로 위, 수로 벽 안쪽
-let paper = 0;
-for (const sh of L.shapes) {
-  assert.ok(sh.slice(0, 9).every(Number.isFinite) && sh[9].length === 3, 'finite shape');
-  assert.ok(sh[6] > 0 && sh[7] > 0 && sh[8] > 0 && Math.max(sh[6], sh[7], sh[8]) < 4.5, 'shape size');
-  paper += sh[10];
+// 모든 점: 값이 유한하고, 법선 길이가 1이고, 조각은 바닥에 선 틀부터 4.6 m 높이까지, 제 물길 폭 안이다
+const { pile } = L, at = i => pile.pos.slice(i * 3, i * 3 + 3);
+assert.ok(pile.pos.every(Number.isFinite), 'finite points');
+for (let i = 0; i < pile.n; i++) { const l = Math.hypot(...pile.nor.slice(i * 4, i * 4 + 3)) / 127; assert.ok(l > .97 && l < 1.03, `normal ${l}`); }
+for (const o of pile.items.filter(o => KINDS.includes(o.kind))) {
+  const s = L.pieces.find(p => p[2] === o.x && p[3] === o.z)[0], F = frame(D, s); let lo = 9, hi = -9, wide = 0;
+  for (const [b, u, v] of o.grids) for (let i = b; i < b + (u + 1) * (v + 1); i++) { const [x, y, z] = at(i); lo = Math.min(lo, y - F.water); hi = Math.max(hi, y - F.water); wide = Math.max(wide, Math.abs((x - F.x) * F.nx + (z - F.z) * F.nz - F.mid)); }
+  assert.ok(lo < -.25 && lo > -.5, `${o.kind} stands on the bed ${lo}`); assert.ok(hi > 1.4 && hi < 4.6, `${o.kind} height ${hi}`); assert.ok(wide < 2.05, `${o.kind} width ${wide}`);
 }
-assert.ok(paper > 150 && paper < L.shapes.length);
+// 거리별 정밀도: 어느 자리에서도 삼각형 상한 안이고, 가까운 조각은 온전하고(옛 공 모양은 조각마다 1,000개 남짓), 이은 점은 모두 있는 점이다
+const idx = new Uint32Array(CAP * 3); let tris = 0;
+for (const [, kind, x, z] of L.pieces) {
+  const n = join(pile.items, idx, x, z); assert.ok(n <= idx.length && n % 3 === 0, `cap at ${kind} ${n / 3}`); tris = Math.max(tris, n / 3);
+  for (let i = 0; i < n; i++) if (idx[i] >= pile.n) assert.fail('index past the points');
+  assert.ok(join(pile.items, idx, x, z, true) < n, 'the low tier joins fewer');
+}
+assert.deepEqual([detail(5), detail(30), detail(90), detail(5, true)], [1, 2, 4, 2]);
+for (const k of KINDS) { const o = pile.items.find(o => o.kind === k); assert.ok(cost(o, 1) > 1900 && cost(o, 4) < 900, `${k} ${cost(o, 1)} ${cost(o, 4)}`); }
+assert.ok(PAINT_F.length === 3 && POOL_F.length === 2);
 // 산책로 등: 물가 턱(산책로 안쪽 12 cm), 양쪽 번갈아, 다리 밑 없음
 assert.ok(L.rows.length > 80, `rows ${L.rows.length}`);
 assert.ok(L.rows.some(r => r[2] > 0) && L.rows.some(r => r[2] < 0));
@@ -41,9 +53,7 @@ const se = fs.readFileSync('public/props-ext/sign-extras.js', 'utf8');
 assert.ok(/import\('\.\/cheonggye-lanterns\.js'\)/.test(se) && /cgl\?\.dispose\(\)/.test(se));
 const en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
 assert.ok(en[ev.b] && en[ev.n]);
-const tris = L.shapes.reduce((n, s) => n + [12, 80, 32, 16, 288][s[0]], 0);
-assert.ok(tris < 60000, `triangles ${tris}`);
 assert.equal(L.pools.length, L.pieces.length + L.rows.length);
 // 번들의 three 이름 공간에 없는 도형은 쓰지 않는다 (ConeGeometry가 없어 처음에 아무것도 안 그려졌다)
-assert.ok(!/ConeGeometry|BufferGeometryUtils/.test(fs.readFileSync('public/props-ext/cheonggye-lanterns.js', 'utf8')));
-console.log(`PASS cheonggye-lanterns ${JSON.stringify({ pieces: L.pieces.length, rows: L.rows.length, shapes: L.shapes.length, tris })}`);
+for (const f of ['public/props-ext/cheonggye-lanterns.js', 'public/props-ext/cheonggye-lantern-shapes.js']) assert.ok(!/(Cone|Sphere|Cylinder|Box|Lathe)Geometry|BufferGeometryUtils/.test(fs.readFileSync(f, 'utf8')));
+console.log(`PASS cheonggye-lanterns ${JSON.stringify({ pieces: L.pieces.length, rows: L.rows.length, points: pile.n, tris })}`);
