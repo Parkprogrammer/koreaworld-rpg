@@ -26,6 +26,7 @@ import { quicken } from './quick.js';
 import { SunCascades } from './light/sun-cascades.js';
 import { createWeather } from './effects/weather.js';
 import { cityLamps } from './light/city-lights.js';
+import { createFarCity } from './far-city.js';
 
 const canvasSize = new Vector2();
 // The fewer pixels the world is drawn with, the more its edges are tightened. Costs nothing: the step runs anyway.
@@ -141,7 +142,7 @@ export function createPicture(renderer) {
   let ticked = 0;
   const tick = now => { if (failed) return; pacer.tick(now - ticked); ticked = now; requestAnimationFrame(tick); };
   if (pacer.tick && !pinnedTier) requestAnimationFrame(tick);
-  let glass = null;
+  let glass = null, far = null;
   let name = '', tier = null, scale = 1, last = 0, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0, spare = true, limit = Infinity, building = 0;
   // Storage buffers in the vertex stage need WebGPU. The WebGL 2 backend keeps the rain and snow of the game.
   const weather = webgpu ? createWeather(renderer) : null;
@@ -209,6 +210,7 @@ export function createPicture(renderer) {
     setCity(city) {
       glass = createStreetGlass(city, handheld, () => chains.get(city.scene)?.aside);
       glass.follow(name);
+      far = createFarCity(city.streamer, { handheld });
     },
     setSun(light) {
       sun = light;
@@ -232,6 +234,7 @@ export function createPicture(renderer) {
       if (scale >= tier.scale) spare = true; else if (scale <= tier.minScale) spare = false;
       renew = scale !== before || frames < 4 ? 3 : renew - 1;
       last = now;
+      if (uncovered && sun?.parent === scene) far?.(camera, now, scale >= tier.scale && limit === Infinity && !(pacer.target > pacer.goal * 1.05));
       // The phone code and the low setting switch shadows off. Here the tier decides how much they cost.
       if (sun) sun.castShadow = this.shadows;
       const auto = scene.matrixWorldAutoUpdate;
