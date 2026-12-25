@@ -936,7 +936,7 @@ if(vHp.x<-560.&&vHp.x>-700.&&vHp.z>1070.&&vHp.z<1572.&&vHp.y<38.75)deckLight(vHp
     // The ceiling below the main hall, just under the beams of its model, with the same trays and tubes as in the south hall (estimated).
     // Along the east side it slopes down below the stairs of the entrance hall to a wall behind the last track.
     if (seoulRange(px, pz)) {
-      const x0 = -610, x1 = -602.6, z0 = 1214, z1 = 1388, y0 = 38.3, y1 = 35.3, at = (x, z) => [x + 690, z - 1214 - 512];
+      const x0 = -612, x1 = -602.6, z0 = 1214, z1 = 1388, y0 = 38.3, y1 = 34.8, at = (x, z) => [x + 690, z - 1214 - 512];
       quad([-690, y0, z0], [x0, y0, z0], [x0, y0, z1], [-690, y0, z1], C_CON2, at(-690, z0), at(x0, z0), at(x0, z1), at(-690, z1));
       quad([x0, y0, z0], [x1, y1, z0], [x1, y1, z1], [x0, y0, z1], C_CON2, at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1));
       quad([x1, 28.6, z0], [x1, 28.6, z1], [x1, y1, z1], [x1, y1, z0], C_CON2, [0, -11.9], [174, -11.9], [174, -5.3], [0, -5.3]);

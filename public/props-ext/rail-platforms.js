@@ -143,15 +143,17 @@ export function createRailPlatforms({ THREE }, scene) {
     near.sort((a, b) => a[0] - b[0]);
     let n = 0;
     for (const [d, p, s, i] of near) {
-      // the pool's boxes take the full sun and no lamp, but these stand below a roof or a deck with tubes
-      const shade = (s.open ? 1 : s.ceiling ? .6 : .38) * (1 + dusk * (s.open ? 2 : 7));
+      // The pool's boxes take the full sun and no lamp, but these stand below a roof or a deck with tubes.
+      // At night the sky lights them blue, which the tint below takes back.
+      const shade = (s.open ? 1 : s.ceiling ? .6 : .38) * (1 + dusk * (s.open ? 2 : 6));
       T.makeRotationY(p.yaw).setPosition(s.x, s.y, s.z);
       // across the platform (the box's x axis) and along it (its z axis) in the world
       const ax = Math.cos(p.yaw), az = -Math.sin(p.yaw), lx = p.ux, lz = p.uz;
       for (const [x, y, z, sx, sy, sz, c, smooth] of fittingBoxes(i, s, d < FULL)) {
         if (n >= MAX) break;
         // upside down: smooth paint without rust (box-surface.js)
-        (smooth ? M.makeRotationZ(Math.PI) : M.identity()).setPosition(x, y, z).premultiply(T).scale(S.set(sx, sy, sz)).toArray(PM, n * 16); for (let k = 0; k < 3; k++) PC[n * 3 + k] = Math.min(3.8, c[k] * shade); // over 4 would be a lamp (box-surface.js)
+        (smooth ? M.makeRotationZ(Math.PI) : M.identity()).setPosition(x, y, z).premultiply(T).scale(S.set(sx, sy, sz)).toArray(PM, n * 16);
+        for (let k = 0; k < 3; k++) PC[n * 3 + k] = Math.min(3.8, c[k] * shade * (1 - dusk * k * .16)); // over 4 would be a lamp (box-surface.js)
         n++;
       }
       if (i % 4 === 1) {
@@ -168,7 +170,8 @@ export function createRailPlatforms({ THREE }, scene) {
     const R = scene.userData.railNear, P = G()?.st?.pos || G()?.camera?.position;
     if (!P || !R) return;
     if (R.version !== version) { version = R.version; plan(R.lowPlatforms || []); key = ''; }
-    dusk = Math.round((G().env?.dark || 0) * 5) / 5;
+    const env = G().env; // as hallNight in railways.js
+    dusk = Math.round(Math.max(env?.tod === 'night' ? 1 : env?.tod === 'sunset' ? .5 : 0, env?.dark || 0) * 5) / 5;
     const next = plans.length ? Math.round(P.x / 20) + ',' + Math.round(P.z / 20) + ',' + !!G().mobile?.lowSpecActive + dusk : 'none';
     if (next !== key) { key = next; draw(P.x, P.z); }
   }
