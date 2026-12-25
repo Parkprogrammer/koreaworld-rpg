@@ -33,12 +33,14 @@ export const harmOf = (speed, age = 40, floor = FLOOR) => (speed > BUMP ? 100 * 
 // 치료 뒤 체력, 치료 없이 권능으로 빠져나온 체력, 다치지 않고 REST초가 지나면 1초에 HEAL씩 낫는다 (놀이를 위해 빠르게 둔 값)
 export const TREATED = 80, ALONE = 30, REST = 10, HEAL = 1.5;
 // 맡은 구급차가 없을 때, 맡았지만 오지 못할 때, 치료가 끝나지 않을 때 기다리는 최대 시간(초)
+// 경찰관에게 맞아 쓰러진 플레이어는 구급차 대신 경찰관이 바로 연행한다. 그래도 경찰이 이만큼(초) 오지 못하면 구급차를 부른다
+export const ARREST = 45;
 export const LIMIT = { player: { down: 300, claimed: 240, treating: 150 /* 들것에 실려 구급차에 탈 때까지 */ }, other: { down: 600, claimed: 240, treating: 90 } };
 
 const SEEN = 80; // 이보다 가까이서 플레이어가 보고 있을 수 있으면(m) 쓰러진 사람을 치우지 않는다
 
 export function createCasualties() {
-  const list = [], health = new Map(), hear = new Set();
+  const list = [], health = new Map(), hear = new Set(), last = new Map(); // last: 마지막 체력을 앗아 간 쪽
   const blasts = [];
   let now = 0, next = 1, blastN = 0;
   const tell = (event, e) => { for (const fn of [...hear]) try { fn(event, e); } catch (err) { console.warn('[casualties]', err); } };
@@ -54,8 +56,8 @@ export function createCasualties() {
     return v;
   }
   function setHp(key, v) { if (v >= 100) health.delete(key); else health.set(key, { v: max(0, v), t: now }); return max(0, min(100, v)); }
-  // 다친다. 남은 체력을 돌려주고, 0이면 부른 쪽이 쓰러뜨린다
-  function hurt(key, amount) { return amount > 0 ? setHp(key, hp(key) - amount) : hp(key); }
+  // 다친다. 남은 체력을 돌려주고, 0이면 부른 쪽이 쓰러뜨린다. from: 누가 때렸나('police' 일반 경찰관, 그 밖에는 비운다). 쓰러뜨린 한 대의 것이 entry.felled가 된다
+  function hurt(key, amount, from = '') { const was = hp(key); if (!(amount > 0)) return was; const left = setHp(key, was - amount); if (was > 0 && left <= 0) last.set(key, from); return left; }
 
   // ---- 쓰러진 사람 ----
   // pos: { x, y, z, yaw }를 돌려주는 함수나 그런 객체. feet: 그 자리가 허리가 아니라 발이다(통째로 눕힌 몸). onUp(entry): 일어날 때, onAway(entry): 실려 갈 때
@@ -64,10 +66,10 @@ export function createCasualties() {
     const own = typeof pos === 'function' ? pos : () => pos, onFeet = typeof feet === 'function' ? feet : () => feet;
     const at = () => { const p = own(); return onFeet() ? hipsOf(p) : p; };
     const e = {
-      id: 'c' + next++, who, key, name, state: 'down', by: null, t: now, at: now, bed: null, onUp, onAway, kdT: 1 /* 교통 차에게는 넘어진 사람 */,
+      id: 'c' + next++, who, key, name, state: 'down', by: null, t: now, at: now, bed: null, felled: last.get(key) || '', onUp, onAway, kdT: 1 /* 교통 차에게는 넘어진 사람 */,
       get x() { return (e.bed || at()).x; }, get y() { return (e.bed || at()).y; }, get z() { return (e.bed || at()).z; }, get yaw() { return (e.bed || at()).yaw || 0; },
     };
-    setHp(key, 0); list.push(e); tell('down', e);
+    last.delete(key); setHp(key, 0); list.push(e); tell('down', e);
     return e;
   }
   function end(e, state, left) {
@@ -86,6 +88,8 @@ export function createCasualties() {
     blastHarm(b, p) { const d = Math.hypot(p.x - b.x, (p.y ?? b.y) - b.y, p.z - b.z); return d < 8 ? 130 * (1 - d / 8) ** 2 : 0; },
     hp, hurt, setHp, collapse, get now() { return now; },
     of: key => list.find(e => e.key === key) || null,
+    /** 경찰관이 때려눕힌 사람: 구급차를 부르지 않고 연행하러 올 경찰관을 기다린다 */
+    forPolice: e => !!e && e.felled === 'police' && e.by == null && now - e.t < ARREST,
     down: () => list.filter(e => e.state === 'down'),
     claim(id, by) { const e = find(id); if (!e || by == null || e.state !== 'down') return !!e && e.by === by && by != null; e.by = by; e.near = false; set(e, 'claimed'); tell('claimed', e); return true; },
     release(id, by) { const e = mine(id, by); if (!e) return false; e.by = null; e.bed = null; set(e, 'down'); tell('released', e); return true; },
