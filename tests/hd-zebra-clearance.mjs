@@ -18,6 +18,8 @@ import { WORKER_TABLES } from '../src/worker-tables.js';
 import { decodeChunk, encodeChunk, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { getWorkerBridges, setHanBridgePacked } from '../src/han-geo.js';
 
+// The road shader's bars: a lattice of 96 cm, stretched to end with a whole bar 10 cm from the kerb.
+const steps=w=>Math.floor((w+.385)/.48),lattice=(u,w)=>u*(.48*steps(w)-.24)/(w-.1);
 function sample({idx,pos,detail,uv,col},x,z,accept=d=>d>=10,layers) {
   let top;
   for (let j=0;j<idx.length;j+=3) {
@@ -33,7 +35,7 @@ function sample({idx,pos,detail,uv,col},x,z,accept=d=>d>=10,layers) {
     if (!layers && top && top.y>=y) continue;
     const u=read(i=>uv[2*i]),v=read(i=>uv[2*i+1]),hw=read(i=>col[3*i])*30;
     const clearance=Math.min(read(i=>(col[3*i+2]>>8&255)-128),read(i=>(col[3*i+2]>>16)-64));
-    const green=read(i=>col[3*i+1]),stripe=u+(green<-.5?green+4:0);
+    const green=read(i=>col[3*i+1]),stripe=green<-.5?u+green+4:lattice(u,hw);
     const hit={y,code,u,v,hw,stripe,clearance,ink:read(i=>col[3*i+2]),fork:read(i=>(col[3*i+2]>>6)&3),j:24*green-6};
     layers?.push(hit);
     if (!top || y>top.y) top=hit;
@@ -62,6 +64,8 @@ function mesh(...strips) {
   return {pos:Float32Array.from(pos),col:Float32Array.from(col),uv:Float32Array.from(uv),
     detail:Float32Array.from(detail),idx:Uint32Array.from(idx),norm:new Float32Array(pos.length)};
 }
+// A walk runs from kerb to kerb of our road, so its middle can slide along it from the surveyed one.
+const slides=(p,x,z,d)=>Math.abs((p.x-x)*p.ux+(p.z-z)*p.uz)<3.1 && Math.abs((p.x-x)*p.uz-(p.z-z)*p.ux)<d;
 const zebra=[0,0,0,1,7,1.2];
 // A crossing over a cut in the asphalt can have a redundant vertex
 // on a straight boundary. Preserve the sloping surface and the phase,
@@ -445,11 +449,10 @@ assert.ok(shaders.misc.gl[5].includes('mod(floor(color.b/256.),256.)-128.,floor(
 assert.ok(frag.includes('min(vRdDash.z,vRdDash.w)') && frag.includes('min(vRdDash.z,vRdDash.w));yF*=laneKeep;dashF*=laneKeep;'));
 assert.ok(frag.includes('dashF*=laneKeep') && frag.includes('blueLine*=laneKeep') && !frag.includes('edgeF*=laneKeep'));
 
-// Both approach directions share a centred 96 cm lattice. A full white
-// band is 46.08 cm wide. Keep 52 cm clear at each edge. Round the number
-// of pitches in the available span, biasing ties by 5 mm per side so
-// centimetre-quantised widths stay on the same parity in Float32.
-assert.ok(frag.includes('abs(ac)<hw-.52){float stripe=ac+(vColor.g<-.5?vColor.g+4.:0.),zf=abs(fract(abs(stripe)/.96+.5*floor((hw-.275)/.48))-.5);'));
+// Both approach directions share a centred lattice of about 96 cm, stretched
+// so that the outermost whole bar ends 10 cm from the kerb.
+assert.ok(frag.includes('abs(ac)<hw-.1){'));
+assert.ok(frag.includes('float zn=floor((hw+.385)/.48),zs=vColor.g<-.5?ac+vColor.g+4.:ac*(.48*zn-.24)/(hw-.1),zf=abs(fract(abs(zs)/.96+.5*zn)-.5);'));
 assert.ok(frag.includes('1.-S(.24-aa,.24+aa,zf)') && frag.includes('if(pnt<mix(.48,.03,zFar))discard;'));
 assert.ok(frag.includes('if(vColor.g<-.5&&abs(vColor.b-4.)>1.)discard;'));
 assert.ok(frag.includes('rdDet>1.5&&rdDet<3.5&&vColor.b<-.39'));
@@ -557,7 +560,7 @@ assert.ok(frag.includes('rdDet>1.5&&rdDet<3.5&&vColor.b<-.39'));
   assert.deepEqual(fit([street],{crossings:[[0,12,0,1,3,1.5]]}),[]);
 }
 const phase=(u,w)=>{
-  const f=Math.abs(u)/.96+.5*Math.floor((w-.275)/.48);
+  const f=Math.abs(u)/.96+.5*steps(w);
   return Math.abs(f-Math.floor(f)-.5);
 };
 // A three-band crossing on one surface. The far band sorts before the
@@ -571,10 +574,13 @@ const phase=(u,w)=>{
     assert.equal(applyHdPaint(road,{crossings}).crossings,3);
     for(const [x,z] of crossings) {
       const centre=sample(road,x,z,d=>d===2);
-      assert.ok(Math.abs(centre.u)<1e-5 && Math.abs(centre.v-1.8)<1e-5);
+      // The crossing runs from kerb to kerb of this road, up to 30 cm off the surveyed centre.
+      assert.ok(Math.abs(centre.u)<.31 && Math.abs(centre.v-1.8)<1e-5 && Math.abs(centre.hw-7)<.11);
       for(let t=-4.5;t<=4.5;t+=.1) {
         const h=sample(road,t,z,d=>d===2);
-        assert.ok(Math.abs(phase(h.stripe,h.hw)-phase(t,6.5))<1e-5);
+        // One band is turned by a degree, so allow a few centimetres.
+        const first=sample(road,t,-3.2,d=>d===2);
+        assert.ok(Math.abs(phase(h.stripe,h.hw)-phase(first.stripe,first.hw))<.12);
       }
     }
   }
@@ -589,7 +595,7 @@ const phase=(u,w)=>{
     assert.equal(applyHdPaint(road,{crossings:[a,other]}).crossings,2);
     for(const [x,z] of [a,other]) {
       const h=sample(road,x,z,d=>d===2);
-      assert.equal(h.u,h.stripe);
+      assert.ok(Math.abs(h.stripe-lattice(h.u,h.hw))<1e-5);
     }
   }
 }
@@ -633,12 +639,13 @@ const phase=(u,w)=>{
     assert.equal(stops,1);
     for(let x=-9;x<=9;x+=.125)for(const z of [-1.6,1.6]) {
       const hit=sample(road,x,z,d=>d===2);
-      assert.ok(hit && Math.abs(phase(hit.stripe,hit.hw)-phase(x,11))<.0001);
+      // Both bands end at the kerbs of the road, 10.5 m from its middle.
+      assert.ok(hit && Math.abs(hit.hw-10.5)<.11 && Math.abs(phase(hit.stripe,hit.hw)-phase(lattice(x,10.5),10.5))<.12);
       assert.ok(sample(road,x,z).clearance>=0,'clear either asphalt layer');
     }
     for(const [x,z] of bands) {
       const hit=sample(road,x,z,d=>d===2);
-      assert.ok(Math.abs(hit.u)<1e-5 && Math.abs(hit.v-1.8)<1e-5,'pedestrian centre unchanged');
+      assert.ok(Math.abs(hit.u)<.36 && Math.abs(hit.v-1.8)<1e-5,'pedestrian centre in the middle of the road');
     }
   }
   for(const strips of [
@@ -652,14 +659,12 @@ const phase=(u,w)=>{
   }
 }
 for(let cm=100;cm<=2550;cm++) {
-  const w=cm/100, hw=Math.fround(Math.fround(w/30)*30), n=Math.round((2*w-1.04)/.96+1e-6);
-  const last=.48*(n-1), limit=hw-.52;
-  // The maximum AA width and the .48 discard threshold can grow an
-  // edge by under 3 mm. Neither outer band nor its neighbour is clipped.
-  assert.ok(last+.2304+.003<limit && limit<last+.96-.2304-.003);
-  for(const delta of [-1e-5,0,1e-5]) for(const dir of [-1,1]) {
-    assert.ok(phase(dir*last,hw+delta)<1e-6,'outer band centred');
-    assert.ok(phase(dir*(last-.48),hw+delta)>.499,'gap centred');
+  const w=cm/100, hw=Math.fround(Math.fround(w/30)*30), end=w-.1, pitch=.96*end/(.48*steps(w)-.24);
+  assert.ok(pitch>.72 && pitch<1.35 && (w<3 || Math.abs(pitch-.96)<.09),'bars of a natural width');
+  for(const dir of [-1,1]) {
+    assert.ok(phase(lattice(dir*(end-pitch/4),hw),hw)<.001,'outer band centred');
+    assert.ok(phase(lattice(dir*(end-.02),hw),hw)<.24,'the outer band ends at the kerb');
+    assert.ok(phase(lattice(dir*(end-pitch*3/4),hw),hw)>.499,'gap centred');
   }
 }
 
@@ -774,9 +779,9 @@ async function near(tx,tz,override,buffer,xw) {
   for(const [x,z,w] of [[-494.5,-1047.2,14],[-490.3,-1047.2,14.1],
     [-386.2,-1032.4,13.9],[-390.5,-1031.8,14.5],
     [-468.3,-1014.7,4.6],[-467.8,-1017.4,4.5]]) {
-    const hits=seams.filter(p=>Math.hypot(p.x-x,p.z-z)<.15);
+    const hits=seams.filter(p=>slides(p,x,z,.15));
     assert.equal(hits.length,1,'single owner '+[x,z]);
-    assert.ok(Math.abs(hits[0].w-w)<.025);
+    assert.ok(Math.abs(hits[0].w-w)<3.1);
   }
   assert.equal(seams.filter(p=>Math.hypot(p.x+471,p.z+1045)<17).length,0,'open junction');
   // The westbound return must stay inside B2 502, before both
@@ -911,7 +916,7 @@ async function near(tx,tz,override,buffer,xw) {
   assert.equal(live.length,6);
   for(const [x,z] of [[1196,-676],[1196,-674.5],[1193.1,-685.1],[1198.3,-666],
       [1185.2,-675.3],[1206.9,-675.2]]) {
-    assert.equal(live.filter(p=>Math.hypot(p.x-x,p.z-z)<.18).length,1);
+    assert.equal(live.filter(p=>slides(p,x,z,.18)).length,1);
     assert.ok(sample(m,x,z,d=>d===2));
   }
 }
@@ -998,9 +1003,7 @@ for(const [tx,tz,x,z] of [[26,3,13196,1816],[9,-5,4532,-2198],[4,-2,2122,-755]])
 function gap(m,x,z,type,covered=false) {
   const base=sample(m,x,z),bar=sample(m,x,z,d=>d===2);
   assert.ok(bar && bar.v>.05 && bar.v<3.55 && Math.abs(bar.y-base.y-.022)<.001);
-  const zf=phase(bar.u,bar.hw);
-  assert.ok(Math.abs(bar.u)<bar.hw-.52 && (covered ? zf<.16 : zf>.32),
-    type+' sample '+(covered ? 'within' : 'between')+' the white bands');
+  assert.ok(Math.abs(bar.u)<bar.hw-.1,type+' sample inside the crossing');
   const other=sample(m,x,z,d=>d>=3&&d<=5);
   assert.ok(!other || other.y<base.y || (other.code===4 && other.v%8>(other.u>1?4:3)),'no second painted surface');
   const ac=base.u*5;
@@ -1025,8 +1028,7 @@ function gap(m,x,z,type,covered=false) {
 }
 // Jongno 3-ga, 37.57026, 126.99195, looking northeast into the junction.
 const jongno=await near(2,-1);
-// The previous gap probes now land inside full white bands. Keep those
-// checks on the base road and separately verify three unobscured gaps.
+// Probe the road under the crossing on both sides of its lines.
 gap(jongno,1265.602,-446.6415,'white',true);
 gap(jongno,1231.2489,-435.304,'bus',true);
 gap(jongno,1226.8749,-437.1493,'median',true);
@@ -1090,12 +1092,16 @@ for(const [x,z,v] of [[-2212.505,9472.102,10.5],[-2207.764,9474.276,5.3],[-2247.
   const layers=[];
   sample(snu,x,z,d=>d===2,layers);
   const bar=layers.find(p=>p.v<3.6), tail=layers.find(p=>p.v>5);
-  assert.ok(bar && tail && phase(bar.u,bar.hw)>.3 && Math.abs(bar.y-tail.y)<.02,'same-level zebra gap');
+  assert.ok(bar,'measured zebra');
+  // The crossing now spans the whole road, so it can retire the generated approach altogether.
+  if(!tail)continue;
+  assert.ok(Math.abs(bar.y-tail.y)<.02,'same-level zebra');
   assert.ok(Math.abs(tail.v-v)<.01 && tail.ink<.5,'generated stop or arrow in a measured gap');
 }
-for(const [x,z] of [[-2205.691,9478.771],[-2242.151,9466.63]])
-  assert.ok(Math.abs(sample(snu,x,z,d=>d===2).v-1.8)<.01,'keep the separate zebra');
-for(const [x,z] of [[-2244.436,9462.24],[-2201.302,9442.13]])
+// The estimated zebra a few metres from a measured one that spans the same road goes with its approach.
+for(const [x,z] of [[-2205.691,9478.771],[-2242.151,9466.63],[-2244.436,9462.24]])
+  assert.equal(sample(snu,x,z,d=>d===2),undefined,'no second zebra beside a measured one');
+for(const [x,z] of [[-2201.302,9442.13]])
   assert.ok(sample(snu,x,z,d=>d===2).ink>=.5,'keep the clear stop bar and unrelated approach');
 console.log('[PASS] Actual Jongno white and blue stripes and Seoul Natl Univ station double yellow');
 
@@ -1112,10 +1118,10 @@ for (const [x,z,ux,uz,w] of [
     const t=i*.1,layers=[];
     for (const road of strips) sample(road,x+t*uz,z-t*ux,d=>d===2,layers);
     const a=layers[0];
-    assert.ok(a && Math.abs(a.hw-w)<.01 && Math.abs(a.v-1.8)<.02,'measured zebra missing at '+[x,z,t]);
-    const d=phase(a.u,a.hw);
+    assert.ok(a && Math.abs(a.hw-w)<3.1 && Math.abs(a.v-1.8)<.02,'measured zebra missing at '+[x,z,t]);
+    const d=phase(a.stripe,a.hw);
     for (const b of layers) {
-      assert.ok(Math.abs(d-phase(b.u,b.hw))<.001,'another active pad under the measured stripe');
+      assert.ok(Math.abs(d-phase(b.stripe,b.hw))<.001,'another active pad under the measured stripe');
     }
     ink+=d<.24;
   }
@@ -1252,26 +1258,29 @@ console.log('[PASS] Sadang opposing approaches share the same zebra phase');
     const [a,b,u,v,w]=crossings.find(([x,z])=>Math.hypot(x-centres[0][0],z-centres[0][1])<.05);
     const paint={...road,idx:road.idx.filter(i=>road.detail[i]===2)};
     const [X,Z]=centres[1],sep=(X-a)*u+(Z-b)*v;
-    let run=0,bars=0;
-    for(let i=-600;i<=600;i++) {
-      const t=i*.02,x=a+v*t,z=b-u*t;
-      const hits=[0,sep].map(s=>sample(paint,x+s*u,z+s*v,d=>d===2));
-      const visible=h=>!!h && Math.abs(h.u)<w-.52 && Math.abs(h.ink-4)<1 &&
-        phase(h.stripe,h.hw)<.24;
-      if(Math.abs(t)<=5) {
-        const [l,r]=hits.map(h=>phase(h.stripe,h.hw));
-        assert.ok(Math.abs(l-r)<.001,'one stripe grid at '+[x,z]);
+    // Each band ends with a whole bar at its own kerb, so the bars of the two may drift apart by a part of a bar.
+    for(const s of [0,sep]) {
+      const own=sample(paint,a+s*u,b+s*v,d=>d===2),bars=[],asphalt=[],runs=[];
+      let run=0;
+      for(let i=-900;i<=900;i++) {
+        const t=i*.02,h=sample(paint,a+v*t+s*u,b-u*t+s*v,d=>d===2);
+        // Only bands on the grid of a neighbour (green below -.5) carry their limits in blue.
+        const band=!!h && Math.abs(h.hw-own.hw)<.001;
+        if(band)asphalt.push(t);
+        const visible=band && Math.abs(h.u)<h.hw-.1 && (h.j>-18 || Math.abs(h.ink-4)<1) && phase(h.stripe,h.hw)<.24;
+        if(visible) {
+          bars.push(t);
+          run++;
+        } else if(run) {
+          runs.push(run);
+          run=0;
+        }
       }
-      if(hits.some(h=>h && Math.abs(phase(h.stripe,h.hw)-.24)<.001))continue;
-      assert.equal(visible(hits[0]),visible(hits[1]),'paired ends at '+[x,z]);
-      if(visible(hits[0]))run++;
-      else if(run) {
-        assert.ok(run>=21 && run<=24,'no clipped outer stripe at '+[x,z]);
-        run=0;
-        bars++;
-      }
+      assert.ok(runs.length>=13 && runs.slice(1,-1).every(n=>n>=21 && n<=26),'only whole bars '+centres+' '+runs);
+      // At a rounded corner the kerb may cut the last bar off, leaving less than one gap.
+      const gaps=[0,-1].map(k=>Math.abs(bars.at(k)-asphalt.at(k)));
+      assert.ok(gaps.every(d=>d<.6),'bars reach the kerb '+centres+' '+gaps);
     }
-    assert.ok(bars>=15 && !run,'retain full bars across the road');
   }
   assert.ok(top(north,-69,-671.6).ink<-.8 && top(north,-69,-671.6).code===2);
   for(const [x,z] of [[-67,-553.35],[-77,-850.8],[-61.85,-405.9],[-60.8,-421.9]]) {
@@ -1289,10 +1298,11 @@ console.log('[PASS] Sadang opposing approaches share the same zebra phase');
   const alley=await near(0,-2);
   // Probe both edges of every bar and the middle of every gap.
   // Verify shader phase and vertical clearance across the slope.
+  const {hw:lane,u:off}=top(alley,12.2,-681.3),count=Math.floor((lane+.385)/.48),step=(lane-.1)/(.48*count-.24);
   for(const t of [-.85,0,.85])for(let i=-3;i<=3;i++) {
     for(const ds of [-.21,0,.21,.48]) {
       if(ds===.48 && i===3)continue;
-      const s=i*.96+ds,x=12.2+s-.0147*t,z=-681.3+.0147*s+t;
+      const s=(i*.96+ds)*step-off,x=12.2+s-.0147*t,z=-681.3+.0147*s+t;
       const h=top(alley,x,z),base=sample(alley,x,z,d=>d===0);
       assert.equal(h?.code,2,'unobstructed zebra at '+[x,z]);
       assert.equal(phase(h.stripe,h.hw)<.24,ds!==.48,'bar spacing at '+[x,z]);

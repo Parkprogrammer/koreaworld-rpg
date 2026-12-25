@@ -11,7 +11,7 @@ const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
 export const TRIPLE_STOP_STEP=.012;
 export const TURN_BAY_FIT=!!stripes.compactPaintEdges;
 export const KERBED_FIT=!!stripes.KERBED_STREET;
-const LIMIT = 4096; // additional vertices per chunk
+const LIMIT = 4608; // additional vertices per chunk
 const ARROWS = 3072; // and at most this many more for lane arrows, which come last
 const lineKey = (x,z,u,v,k,t) => x<u || x===u && z<v ? [x,z,u,v,k,t].join(',') : [u,v,x,z,k,t].join(',');
 const cell = (i, j) => i * 131072 + j;
@@ -203,7 +203,8 @@ function busBar(paths,x,z,ux,uz,hw) {
 // B3 may split one crossing into two or three bands, in either direction.
 // Use the widest band as a stable origin. Walk the connected neighbours
 // so a narrower band can join its peers via a band sorted after it.
-function alignCrossings(out,bands) {
+function alignCrossings(out,rows) {
+  const bands=rows.map(b=>({...b,...b.fit}));
   bands.sort((a,b)=>b.w-a.w || a.x-b.x || a.z-b.z || b.h-a.h || a.u-b.u || a.v-b.v);
   const queue=[];
   for(let j=0;j<bands.length;j++) {
@@ -238,41 +239,31 @@ function alignCrossings(out,bands) {
   }
 }
 
-// Bands of nominally equal length can differ by half a stripe at each
-// kerb. Centre a whole number of stripes on their common span. Keep
-// longer or staggered bands at full length when the ends really differ.
+// Bars of the road shader: n half steps of 48 cm, stretched so that the outermost bars end 10 cm from the kerb.
+// The extra 5 mm keep widths in whole centimetres away from the step between two counts.
+const halfSteps=w=>floor((w+.385)/.48);
+// Neighbouring bands follow the grid of the widest one. Each band ends with a whole bar at its own kerb, so its grid is
+// stretched between the two bars of the shared grid that lie nearest to its ends.
 function stripeGrid(out,bands,r) {
-  let left=-Infinity,right=Infinity;
+  const n=halfSteps(r.w),grid=(.48*n-.24)/(r.w-.1),odd=n%2?0:.48;
   for(const a of bands) {
-    a.delta=(a.x-r.x)*r.v-(a.z-r.z)*r.u;
-    a.dir=a.u*r.u+a.v*r.v;
-    a.reach=abs(a.dir)*(a.w-.52)-abs(a.u*r.v-a.v*r.u)*a.h;
-    left=max(left,a.delta-a.reach);
-    right=min(right,a.delta+a.reach);
-  }
-  const shared=right-left>1.5 && 2*r.reach-(right-left)<1 &&
-    bands.every(a=>r.w-a.w<=.21);
-  const origin=shared?(left+right)/2:0;
-  const count=shared?floor((right-left+.475)/.96):floor((r.w-.275)/.48);
-  for(const a of bands) {
-    if(!shared && a===r)continue;
-    // Even and odd stripe counts differ by half a 96 cm period.
-    const n=floor((a.w-.275)/.48);
-    const shift=a.delta-origin+.48*(count-n);
-    const offset=shift-.96*Math.round(shift/.96);
-    // Project the kerb margins at both ends of the stripe, then trim
-    // in a gap. A shifted grid must not leave a sliver at either edge.
-    const parity=n%2?0:.48,mid=origin-a.delta+offset;
-    const lo=shared?mid-.48*count:.96*Math.ceil((offset-a.reach+.24-parity)/.96)+parity-.48;
-    const hi=shared?mid+.48*count:.96*floor((offset+a.reach-.24-parity)/.96)+parity+.48;
-    if(lo>=hi)continue;
+    if(a===r)continue;
+    const delta=(a.x-r.x)*r.v-(a.z-r.z)*r.u,dir=a.u*r.u+a.v*r.v;
+    const reach=abs(dir)*(a.w-.1)-abs(a.u*r.v-a.v*r.u)*a.h;
+    // Bar centres lie at odd + .96 j on the shared grid. Bands that end within 20 cm of its bars keep it as it is.
+    const from=(delta-reach)*grid,to=(delta+reach)*grid;
+    let left=.96*Math.round((from+.24-odd)/.96)+odd-.24,right=.96*Math.round((to-.24-odd)/.96)+odd+.24;
+    if(abs(left-from)<.2 && abs(right-to)<.2) {left=from;right=to;}
+    if(!(right>left) || !(reach>0))continue;
+    const scale=(right-left)/(2*reach),shift=.48*(n-halfSteps(a.w));
+    const middle=(left+right)/2+shift,rest=middle-.96*Math.round(middle/.96);
     // Keep the pedestrian centre U=0, V=1.8. Negative green holds
-    // the phase correction. The stop flag is unused on these polygons,
+    // the grid, linear in U. The stop flag is unused on these polygons,
     // so blue can delimit the complete stripes without clipping a bar.
     for(let k=a.start;k<a.end;k++) {
-      const u=(out.pos[3*k]-a.x)*r.v-(out.pos[3*k+2]-a.z)*r.u+offset;
-      out.col[3*k+1]=-4+Math.sign(a.dir)*u-out.uv[2*k];
-      out.col[3*k+2]=4+(2*u-lo-hi)/(hi-lo);
+      const u=(out.pos[3*k]-a.x)*r.v-(out.pos[3*k+2]-a.z)*r.u;
+      out.col[3*k+1]=-4+Math.sign(dir)*(scale*u+rest)-out.uv[2*k];
+      out.col[3*k+2]=4+u/(reach+.1);
     }
   }
 }
@@ -320,6 +311,8 @@ function clearJunction({pos,col,detail},deckStart,edges,pads,retire,level) {
   }
 }
 
+const REACH=6; // how far past its measured end a crossing may run on to our kerb
+
 export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources, below, padEnd=road?.detail?.length) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   const raised=hd?.survey?.raised;
@@ -346,8 +339,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       if (!rows[i]) continue;
       const [x,z,a,b,w,depth,split] = rows[i], box = key==='crossings' || key==='walks' || key==='bumps' || key==='bikes' || key==='words';
       const h=key==='walks' && split?2*depth+.2:depth;
+      const reach=key==='crossings'?w+REACH:w;
       const pad=hd.slips && key==='guides' && w===14?20:.25;
-      const rx = box ? abs(b)*w+abs(a)*h : pad, rz = box ? abs(a)*w+abs(b)*h : pad;
+      const rx = box ? abs(b)*reach+abs(a)*h : pad, rz = box ? abs(a)*reach+abs(b)*h : pad;
       const x0 = box ? x-rx : min(x,a)-rx, x1 = box ? x+rx : max(x,a)+rx;
       const z0 = box ? z-rz : min(z,b)-rz, z1 = box ? z+rz : max(z,b)+rz;
       if (!Number.isFinite(x0+x1+z0+z1) || x1-x0>135 || z1-z0>135) continue;
@@ -583,11 +577,57 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       touched.push(a,edge-abs(da),b,edge-abs(db),f,edge-abs(df));
     }
   }
+  // The survey measures a crossing on the real carriageway. Ours can be metres wider or narrower there, and its corners are
+  // rounded, so follow the asphalt from each measured end to the kerb. Returns the new centre and half width, or nothing.
+  function onAsphalt(x,z,y,u,v) {
+    let best;
+    for(const t of grid.get(cell(floor(x/16),floor(z/16)))||[]) {
+      if(x<t.x0 || x>t.x1 || z<t.z0 || z>t.z1 || t.code&8 || !t.corner && (t.code<10 || abs(t.dx*v-t.dz*u)<.82))continue;
+      const a=3*t.a,b=3*t.b,f=3*t.f,bx=p[b]-p[a],bz=p[b+2]-p[a+2],fx=p[f]-p[a],fz=p[f+2]-p[a+2];
+      const det=bx*fz-bz*fx,q=((x-p[a])*fz-(z-p[a+2])*fx)/det,r=(bx*(z-p[a+2])-bz*(x-p[a]))/det;
+      if(!(q>=-1e-6 && r>=-1e-6 && q+r<=1.000001))continue;
+      const h=p[a+1]*(1-q-r)+p[b+1]*q+p[f+1]*r;
+      if(y==null ? !(best>=h) : abs(h-y)<.4 && !(abs(best-y)<=abs(h-y)))best=h;
+    }
+    return best;
+  }
+  function toKerbs(row) {
+    const [x,z,u,v,w,h]=row;
+    if(outlines && outlines.has(crossingKey(row)))return;
+    // Roads are cut at the edges of a tile, every 500 m. That is no kerb: a crossing there keeps its surveyed ends, so that
+    // both tiles draw the same stripes.
+    const near=n=>abs(n-500*Math.round(n/500))<2.5;
+    // The other half of a crossing with a refuge in the middle keeps its own ground.
+    const others=hd.crossings.filter(q=>q && q!==row && abs(q[2]*u+q[3]*v)>.8 && hypot(q[0]-x,q[1]-z)<w+q[4]+REACH);
+    const taken=(X,Z)=>others.some(([a,b,c,d,r,k])=>abs((X-a)*d-(Z-b)*c)<r && abs((X-a)*c+(Z-b)*d)<k);
+    const ends=[-1,1].map(s=>{
+      const edges=[];
+      for(const f of [-.8*h,0,.8*h]) {
+        let y,last,open=true;
+        for(let t=max(.5,w-3);t<w+min(REACH,w);t+=.1) {
+          const X=x+s*t*v+f*u,Z=z-s*t*u+f*v;
+          if(t>w && taken(X,Z))return w;
+          const n=onAsphalt(X,Z,y,u,v);
+          if(n!=null) {y=n;last=t;}
+          else if(last!=null && (t>=w || t-last>.6)) {open=false;break;}
+        }
+        if(last!=null && !open)edges.push(last+.05);
+      }
+      if(edges.length<2)return w;
+      edges.sort((a,b)=>a-b);
+      const end=min(edges.at(-1),edges[edges.length>>1]+1.5);
+      return near(x+s*end*v) && abs(v)>.3 || near(z-s*end*u) && abs(u)>.3 ? NaN : end;
+    });
+    // Whole centimetres, so that rounding in the shader never changes the number of bars.
+    const [a,b]=ends,half=Math.round(50*(a+b))/100,shift=(b-a)/2;
+    if(abs(a-w)<.05 && abs(b-w)<.05 || !(half>=1))return;
+    return [x+shift*v,z-shift*u,half];
+  }
   function rewind(start,startI) {
     out.pos.length=out.col.length=out.norm.length=start*3;
     out.uv.length=start*2; out.detail.length=start; out.idx.length=startI;
   }
-  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending,edgeOnly=false,diagonal=false,part) {
+  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending,edgeOnly=false,diagonal=false,part,wedge=false) {
     // ux,uz along traffic. u is transverse and v longitudinal.
     if (!(hw > .04 && hw <= 45 && hdp > .05 && hdp <= 65 &&
           Number.isFinite(x) && Number.isFinite(z) && abs(ux*ux + uz*uz - 1) < .02)) return false;
@@ -630,7 +670,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         for (const t of bucket) {
           if (t.mark === serial || t.x1 < x-rx || t.x0 > x+rx || t.z1 < z-rz || t.z0 > z+rz) continue;
           if(t.corner) {
-            if(!diagonal?.corner)continue;
+            if(!diagonal?.corner && !wedge)continue;
           } else if(!t.code && !(detail===2 && sides.some(([a,b,w,fit])=>
               (!fit || pending) && abs(x-a)<.05 && abs(z-b)<.05 && abs(t.width-w)<.01)))continue;
           t.mark = serial;
@@ -1088,7 +1128,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       if (key === 'crossings' || key === 'bumps') {
         const zebra = key === 'crossings', first=out.idx.length;
         if (!(w >= 1 && h >= .3 && h <= 10 && w >= h)) continue;
-        if (!stamp(a,b,u,v,w,h,zebra ? 2 : 5,zebra ? [w/30,0,0] : WHITE)) continue;
+        const wide=zebra && toKerbs(row);
+        const lay=(x,z,w,wedge)=>stamp(x,z,u,v,w,h,zebra ? 2 : 5,zebra ? [w/30,0,0] : WHITE,0,0,undefined,false,false,undefined,wedge);
+        // Other marks look the band up by its surveyed place and size. Only its stripes need the fitted ones.
+        if (wide && (lay(...wide,true) || lay(...wide)))Object.assign(bands.at(-1),{x:a,z:b,w,fit:{x:wide[0],z:wide[1],w:wide[2]}});
+        else if (!lay(a,b,w)) continue;
         if (zebra) {
           clearPads(a,b,u,v,w,h,first);
           // Seoul Arts Center. Require painted crossings on both sides of
