@@ -1810,6 +1810,11 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       // A genuine delivery, bus stop or pursuit may still call there.
       if (cur.kr && c.c>=3 && nOpen>1 && nodes[cur.u][3].length===1 && !ag.isBus && !ag.pursuit && !ag.sr && !ag.fz &&
           !nodes[c.v]?.[3].some(id=>edges[id].v!==c.u && !edges[id].dead && !edges[id].cf)) sc -= 2;
+      // Where the village road ends, a rural motorbike takes the street that meets one again, and never a cul-de-sac if another way is open.
+      if (ag.fz === 'rural' && c.c < 4) {
+        let on = -2; for (const id of nodes[c.v]?.[3] || []) { const n = edges[id]; if (n.v !== c.u && !n.cf) on = Mmax(on, n.c >= 4 ? 1 : 0); }
+        sc += on;
+      }
       // A mapped street that ends with no way on: an unseen bus is recycled there, a bus with the player inside would wait for ever.
       if (ag === ridingAgent && !nodes[c.v]?.[3].length) sc -= 4;
       // [BLDG-B] intercity coach: the edge heading most towards its destination city
