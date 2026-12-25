@@ -48,7 +48,7 @@
     "police:강동경찰서": {"wall": "#d6d7d4", "style": "window"},
     "police:강남경찰서": {"wall": "#d3d4d2", "style": "window"},
     "police:금천경찰서": {"wall": "#e3e4e2", "style": "window"},
-    "police:광진경찰서": {"wall": "#8a4a3e", "style": "ribbon"},
+    "police:광진경찰서": {"wall": "#6f4f49", "style": "ribbon"},
     "police:중부경찰서": {"wall": "#d2d3d0", "style": "window"},
     "fire:동작119안전센터": {"form": "fire", "text": "동작소방서"},
     "fire:반포119안전센터": {"form": "fire", "text": "서초소방서"},
