@@ -54,7 +54,17 @@ wEye=normalize(cameraPosition-vR01W);\
 float wR=1.-clamp(dot(rN,wEye),0.,1.);\
 float aa=1.-S(.1,.36,wfw.x),fl=wC.y,st=.94+.08*pxH(vec2(floor(wU*1.4),wB.x)),mc=.96+.08*pxH(floor(vec2(wU,vR01W.y)*5.5)),rK=wA==5?4.:mod(float(wA)*2.+1.,5.),r0=20.+rK,isR=(wPt<1&&wA!=3&&wA!=4&&wA!=6)?step(r0,fl)*(1.-step(.5,mod(fl-r0,22.+rK))):0.,wFr=.04+.96*(wR*wR)*(wR*wR);\
 vec3 wlC=bC*st*mc,gBs=vec3(.04,.055,.075),skT=vec3(.34,.46,.6);\
-float gMk=0.,shd=1.;\
+float gMk=0.,shd=1.;
+/* buried windows */
+#ifndef FACADE_RELIEF
+if(vR01D<4.5&&vR01D>-9.){
+float g=vR01W.y-vR01D,ux=dFdx(vMapUv.x),uy=dFdy(vMapUv.x),vx=dFdx(vMapUv.y),vy=dFdy(vMapUv.y);
+float along=(dFdx(g)*ux+dFdy(g)*uy)/max(1e-12,ux*ux+uy*uy),storey=(dFdx(vR01W.y)*vx+dFdy(vR01W.y)*vy)/max(1e-12,vx*vx+vy*vy);
+vec2 pane=wA==0?vec2(.16,.90):wA==1?vec2(.23,.80):wA==2?vec2(.24,.79):wA==3?vec2(.41,.82):wA==4?vec2(.23,.79):wA==5?vec2(.20,.84):wA==6?vec2(.24,.76):vec2(.24,.92);
+if(vR01D+(pane.y-wFu.y)*storey-along*(.5-wFu.x)<1.+.5*(pane.y-pane.x)*storey)wFu=vec2(.5,.12);
+}
+#endif
+/* /buried windows */
 if(isR>.5){\
 float sl=.7+.3*sin(wFu.y*56.)*aa,tr=clamp(step(wFu.y,.1)+step(.9,wFu.y)+step(wFu.x,.05)+step(.95,wFu.x),0.,1.);\
 wlC=mix(vec3(.145,.162,.186)*sl,vec3(.24,.26,.29),tr)+uSkyTint*.18*wFr*(1.-uNight*.45)*sl;\
