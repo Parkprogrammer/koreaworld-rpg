@@ -7,7 +7,7 @@
 // 고속버스, 시외버스, 공항버스 정류장에서는 행선지를 골라 둘 수 있다(createPicker). 고르면 그리로 가는 버스만 알리고 태운다. 탄 뒤에는 도착지까지 건너뛸 수 있다(편의 기능).
 import { FLANK, FLOOR, SEE, doorOpen, doorPoint, drawDoors, gateZ, isCoach, onBus, stepUp } from './bus-doors.js';
 import { createPicker } from './coach-picker.js';
-import { coachFare } from './bus-net.js';
+import { coachFare, shortStop } from './bus-net.js';
 
 const { min, max, abs, hypot, atan2, sin, cos, ceil, floor, round, exp } = Math;
 const NEAR = 14;                  // 정류장에 서 있다고 보는 거리(m)
@@ -378,6 +378,7 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     dest.addEventListener('click', e => { e.stopPropagation(); dest.blur(); if (c.rider()) fly(); else picker.toggle(reach(), c.service?.()?.wish || ''); });
     row = D.createElement('div'); row.append(jump, dest, btn); bar.append(text, row); D.body.append(bar);
   }
+  const brief = s => place(shortStop(s)); // 단추에는 '시외버스터미널' 같은 뒷말을 뺀다
   const placed = s => s ? place(s) : tr(T.stop);
   function view() {
     const bus = c.rider();
@@ -386,7 +387,7 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
       const o = open(bus) >= .5;
       act = o ? 'off2' : c.trip()?.bell ? 'rung' : 'bell'; on = act === 'rung'; head = say('bus', bus);
       if (o) line = placed(bus.edge?.sn || '');
-      const g = goal(bus); if (g) to = tr(T.fly).replace('{to}', place(g.name));
+      const g = goal(bus); if (g) to = tr(T.fly).replace('{to}', brief(g.name));
     } else if (!step && !busy() && st.mode === 'walk' && !st.seat) {
       const here = offer();
       if (here) { head = placed(here.edge?.sn || ''); line = say('open', here); act = 'on'; }
@@ -401,7 +402,7 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
           line = [call && !call.came ? line : '', ...later.map(coming)].filter(Boolean).join(', ') || tr(T[none ? 'off' : 'look']);
         }
         act = none ? '' : armed ? 'waiting' : 'wait'; on = armed;
-        if (reach().length) { const w = c.service().wish; if (far(w)) { line = tr(T.across).replace('{to}', place(w)); act = ''; skippable = false; } to = w ? tr(T.toSet).replace('{to}', place(w)) : tr(T.to); }
+        if (reach().length) { const w = c.service().wish; if (far(w)) { line = tr(T.across).replace('{to}', brief(w)); act = ''; skippable = false; } to = w ? tr(T.toSet).replace('{to}', brief(w)) : tr(T.to); }
       }
     }
     // 버스 안에서는 실내 막대(bus-cabin.js #bus-walk)에 단추만 보탠다. 막대가 둘이면 겹친다

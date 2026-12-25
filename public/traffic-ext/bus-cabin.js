@@ -141,7 +141,7 @@ const CSS = `#bus-walk{position:fixed;left:50%;bottom:max(32px,env(safe-area-ins
 body.mb-touch #bus-walk kbd{display:none}
 .bus-inside :is(#npc-prompt,#cj-prompt,.ci-prompt,#explore-use,#mb-btn-car,#mb-btn-fly,#mb-btn-subway,#mb-btn-jump,#mb-btn-auto){display:none!important}
 body.mb-touch #bus-walk{bottom:auto;top:max(76px,calc(env(safe-area-inset-top) + 52px));font-size:12px}
-body.mb-port #bus-walk{top:max(132px,calc(env(safe-area-inset-top) + 118px))}
+body.mb-port #bus-walk{flex-wrap:wrap;justify-content:center;padding:6px;top:max(132px,calc(env(safe-area-inset-top) + 118px))}
 body.ui-modal #bus-walk{display:none}`;
 
 let kept = null; // the material stays, so the second ride needs no new shader
