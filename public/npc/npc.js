@@ -2833,8 +2833,10 @@ export function createNpcManager(
     // [BLDG-B] regional bus riders (npc/regional-crowd.js createBusRiders): citizens board and leave dwelling regional buses; outside
     // the regions every borrowed citizen is given back
     rcEnv.h = h; rcEnv.wkEnd = isWeekend();
-    const buses = busFleet();
-    if (regRide && (lastRc || regRide.pending || regRide.pool || regRide.walking || regRide.homing)) regRide.frame(dt, simT, lastRc ? buses : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz });
+    const buses = busFleet(), bays = lastRc && scene.userData.tb;
+    // a coach at a terminal bay takes its people from the bay queue below, not from the shelters and passers-by as well
+    const kerb = bays?.some?.(b => b.real && (b.coach || b.clearing)) ? buses.filter(a => !bays.some(b => (b.coach || b.clearing)?.ag === a)) : buses;
+    if (regRide && (lastRc || regRide.pending || regRide.pool || regRide.walking || regRide.homing)) regRide.frame(dt, simT, lastRc ? kerb : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz });
     // [BLDG-B] regional metro entrances: people come up the stairs and go down (npc/regional-crowd.js createMetroFlow)
     if (regMet && (lastRc || regMet.pool || regMet.walking || regMet.homing)) regMet.frame(dt, simT, lastRc ? scene.userData.mx : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, h, wkEnd: isWeekend() });
     // 서울 지하철 출입구도 같은 흐름(regional-crowd.js SEOUL_METRO_K, 출구 자리는 app-ext/subway.js scene.userData.mxSeoul): 지방이 아닐 때만
@@ -2858,7 +2860,7 @@ export function createNpcManager(
     if (regShel && (lastRc || regShel.pending || regShel.pool || regShel.walking)) {
       const ud = scene.userData, v = (ud.xsPV | 0) + ',' + (ud.xsKV | 0);
       if (v !== shelV) { shelV = v; shelL = [...(ud.xsP || []), ...(ud.xsK || [])]; }
-      regShel.frame(dt, simT, h, lastRc ? shelL : [], lastRc ? buses : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, ok: swOk, we: !!lastRc?.we, liveCrowd });
+      regShel.frame(dt, simT, h, lastRc ? shelL : [], lastRc ? kerb : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, ok: swOk, we: !!lastRc?.we, liveCrowd });
     }
     const all = active.concat(crowd); stepNeighborGreeting(all, simT, dt);
     // 서울에서 모르는 사람끼리는 인사하지 않는다: 관계(동료, 친구, 이웃)가 있거나, 동네 어르신끼리, 아이들끼리, 우연히 아는 사이(8%, 추정)일 때만 멈춰 목례하고 한마디
