@@ -35,7 +35,7 @@ export function medicWear(look, id, { shirt = '#1b2537', cloth = '#161d2b', vest
 }
 
 /** 닥터헬기의 의사와 간호사: 빨간 비행복(추정) */
-const flightWear = (look, id) => medicWear(look, id, { shirt: '#a3231d', cloth: '#8f1f1a', vest: '#b3271f' });
+const flightWear = (look, id) => medicWear(look, id, { shirt: '#a3231d', cloth: '#8f1f1a' });
 /** 응급헬기 조종사: 짙은 비행복(추정) */
 const pilotWear = (look, id) => medicWear(look, id, { shirt: '#26352f', cloth: '#212e29', vest: '#2c3d36' });
 const PATIENCE = [100, 130]; // 구급차가 모두 나가 있을 때 이만큼(초) 기다리고 헬기를, 그다음 걸어오는 구조대를 부른다
@@ -95,6 +95,7 @@ export function createService(c) {
     listen(C); const P = st.pos, D = C.down().filter(e => hypot(e.x - P.x, e.z - P.z) < WATCH && !((refused.get(e.id)?.until ?? 0) > now));
     D.sort((a, b) => (b.who === 'player') - (a.who === 'player') || a.t - b.t);
     for (const e of D) {
+      if (e.who === 'player' && C.forPolice(e) && dispatch.custody?.coming) continue; // 경찰관이 때려눕힌 사람은 경찰관이 바로 데려간다(custody.js)
       if (!reported(e, now)) continue;
       const mine = e.who === 'player', f = fails.get(e.id) || { n: 0 }, late = now - since.get(e.id), noRoad = (refused.get(e.id)?.n || 0) >= 2, stuck = noRoad || f.n > 0;
       if (mine && (f.foot || f.n > 2)) { pass(e); continue; }

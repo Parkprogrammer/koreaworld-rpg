@@ -26,6 +26,7 @@ import {separateZebras} from './zebra-apart.js';
 import * as hdPaint from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 import { borePair } from './tunnel-pairs.js';
+import { deckLeveller } from './deck-survey/worker.js';
 import { isBored, boreFloor, floorAt, arcs, along as alongBore, overBore } from './korea-tunnels.js';
 export { finish } from '../lib/tile-ready.js'; // for the builder that loads this file
 import * as corners from './sidewalk-corners.js';
@@ -85,6 +86,7 @@ const VETO = await veto;
 // street (class 4 or lower) of this chunk and none lies in forest cover, it comes back cut into pieces: paved pieces
 // (.p: colour and the last arguments of the worker's ribbon()) and the stretches where it crosses a street carriageway, which keep the plain ribbon so zebras and road
 // paint stay on top (alley mouths stay paved: Seoul pavements run on across them). Otherwise false.
+const ASPHALT = [.233, .223, .214]; // the lightest street tone of worker-tables.js in linear colour
 const ROYAL = [[.43, .4, .35], 1, 0, 0, 1, -60];
 let PAVED;
 function besideRoad(P, at, dist, dy, fitted, estate) {
@@ -140,6 +142,14 @@ function mappedThrough(jx, jz, dirs, ways, xw, hd, segDist) {
     return true;
   }
   return false;
+}
+
+// Floor of a shop front on a slope: the ground before its middle, up to half a metre higher where the street climbs along the wall.
+// Else the pavement covers the foot of the doors at the upper end. At the lower end props-ext/shop-steps.js adds the steps.
+// ep(t, d): point of the wall, share t of its length, d metres before it.
+export function sill(ep, h = ht) {
+  const mid = h(...ep(.5, 0)), up = max(...[.05, .25, .75, .95].map(t => h(...ep(t, .3))));
+  return mid + max(0, min(.5, up - .15 - mid));
 }
 
 export function mk(I, b, h) {
@@ -216,7 +226,11 @@ export function mk(I, b, h) {
     below=null;
     // Footways inside the palace walls (scripts/paint-palace-grounds.mjs), u 2: bare earth, the ground itself, no ribbon. Else the king's stone way.
     const estate = new Set((ways || []).filter(r => r.c === 7 && r.w > 2.35 && r.w < 2.55).map(r => r.pts[0]));
-    f.fw = ways && nearby ? (P, dy, u) => u ? u === 2 ? [] : [Object.assign(P, { p: ROYAL })] : besideRoad(P, nearby, dist, dy, forks?.marks?.station?.corridor, estate.has(P[0])) : undefined;
+    // Cycle paths of the river banks are 3 or 3.1 m wide (scripts/add-river-paths.mjs). .25 more than a footpath has road.1.1.glsl paint their lines.
+    const cycle = new Map((ways || []).filter(r => r.c === 7 && r.w > 2.95 && r.w < 3.15).flatMap(r => r.pts.map(p => [p, r.w])));
+    const cycleWidth = P => cycle.size && cycle.get(P.find(p => cycle.has(p)));
+    const walks = (P, dy, u) => u ? u === 2 ? [] : [Object.assign(P, { p: ROYAL })] : besideRoad(P, nearby, dist, dy, forks?.marks?.station?.corridor, estate.has(P[0]));
+    f.fw = ways && nearby ? (P, dy, u) => !u && cycleWidth(P) ? [Object.assign(P, { p: [ASPHALT, .25 + cycleWidth(P) / 50] })] : walks(P, dy, u) : undefined;
     if(ch.tx===11 && ch.tz===-13)f.fw=wolyeongji(ch,ways,B,pavilion,box,f.fw);
     pavilion=null;
     if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
@@ -384,6 +398,9 @@ export function mk(I, b, h) {
       };
     }
     mouths = []; noTree = null;
+    // Terrain is at hand 500 m beyond every side of the chunk (streamer.js chunkTerrainOffsets).
+    const cx=ch.tx*500+250, cz=ch.tz*500+250;
+    level=handed?.decks ? deckLeveller(handed.decks,(x,z)=>ht(x,z),(x,z)=>max(abs(x-cx),abs(z-cz))<740) : null;
     const rg = handed?.bores ? regionalBores(ch, handed.bores) : null;
     build(rg ? items.concat(rg) : items,ch,[B,ways],rg);
     bored = [];
@@ -542,7 +559,7 @@ export function mk(I, b, h) {
   };
   f.airTree=(x,z)=>airTree(x,z) || !!noTree?.(x,z);
   f.roof=o=>roofGear(I.tables,o);
-  f.outside = outside; f.sw = strip; f.zx = zebra;
+  f.sill = sill; f.outside = outside; f.sw = strip; f.zx = zebra;
   // A bridge that leads into a tunnel comes down to the ground its mouth stands on. The baked end heights still expect the
   // road to go on over the hill.
   f.deck = (r,P,paint) => {
@@ -565,6 +582,8 @@ export function mk(I, b, h) {
       const p=profiles[deckKey(P,r)];
       if (p) applyProfile(P,Y,p);
     }
+    // Viaducts, bridges and ramps outside Seoul: the heights of the NGII HD road map.
+    if (level && r.b && !(r.f & 128)) level(P,Y,TB[5][0],mouths);
     if (r.b && r.c<=1) raiseSeaDeck(P,Y,r.w);
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => P.joins || loop(P) || han[15] && donghoArm(P);
@@ -1390,7 +1409,7 @@ const ichonPortal = p => near(p,-959.7,5187) || near(p,-1037.4,5153.7);
 
 // Road pieces of this chunk inside a tunnel outside Seoul (korea-tunnels.js cutBores), taken out of the ground roads by
 // f.curve. The bores themselves come with the chunk: they are cut and levelled on the page, where the DEM is.
-let bored = [], mouths = [], noTree = null;
+let bored = [], mouths = [], noTree = null, level = null;
 function regionalBores(ch, bores) {
   const cx = ch.tx * 500 + 250, cz = ch.tz * 500 + 250;
   // Past this the terrain tile of a mouth may not be with the worker. The floor there no longer depends on it.
