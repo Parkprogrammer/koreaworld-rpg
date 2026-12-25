@@ -10,6 +10,7 @@ import { LUNAR, lunarLate } from '../lib/kr-holidays.js';
 import { termDay } from '../lib/sun-times.js';
 import { cinemaWon } from '../lib/cinema-fare.js';
 import { clinicWon } from '../lib/clinic-copay.js';
+import { hospitalWon, outpatientOpen } from '../lib/hospital-tier.js';
 import { rxHas, rxPaid, rxWon } from '../lib/prescription.js';
 import { logSpend } from '../lib/spend-log.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
@@ -655,7 +656,7 @@ export async function createCityInteract(g) {
   };
   // 의원, 한의원 본인부담금(lib/clinic-copay.js): 해마다 바뀌는 진찰료, 토요일, 휴일, 밤 가산, 65세 이상 정액제 구간. 생계급여로 지내는 시민은 의료급여 값
   let onAid = null; import('../god/body.js').then(m => { onAid = m.onLivelihood; }, () => {});
-  const agePrice = (name, n) => { const p = g.npc?.()?.life?.n, who = { age: +p?.age, aid: !!p && !!onAid?.(p), h: hourNow() }, w = clinicWon(name, who) ?? rxWon(name, who) ?? cinemaWon(name, who); if (w != null) return w; const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
+  const agePrice = (name, n, id) => { const p = g.npc?.()?.life?.n, who = { age: +p?.age, aid: !!p && !!onAid?.(p), h: hourNow() }, w = clinicWon(name, who) ?? rxWon(name, who) ?? cinemaWon(name, who) ?? hospitalWon(name, id, who); if (w != null) return w; const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
   // 국가건강검진(J.checkup, 국민건강보험공단 일반건강검진): 만 20세 이상, 2년마다 출생 연도 짝홀이 그해와 같은 사람(사무직 기준), 본인부담 없음.
   //   깃든 시민의 나이로 출생 연도를 어림(생일 모름, 단순화). 그해 받았으면 다시 안 보임
   const CK_KEY = 'seoulworld-rpg.checkup.v1', yNow = () => new Date(Date.now() + 9 * 36e5).getUTCFullYear();
@@ -727,7 +728,7 @@ export async function createCityInteract(g) {
       }
     };
   }
-  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, bagWon(name, n0)), name), fx]).map(([name, n, fx]) => [name, n, async () => {
+  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).filter(([name]) => k !== 'er' || !J.erInfo.day.includes(name) || outpatientOpen(hourNow(), dayType())).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, bagWon(name, n0), id), name), fx]).map(([name, n, fx]) => [name, n, async () => {
     const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.(name) : active?.ticket?.(name);
     const card = active && panel.firstChild;
     const label = kind === 'street' && shopName ? fmt(shopName, {s:name}) : shopName;
@@ -1309,6 +1310,7 @@ export async function createCityInteract(g) {
   const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
   // walking.js가 매 프레임 st.seat(dt)를 부르고, true면 기본 걷기를 건너뜁니다(앉음, 실내 걷기)
   const control = dt => { const own = steer(dt); inside?.outlook?.toStreet(); return own; }; // from here on the frame is about the street
+  control.walks = () => !!inside && !seatAt && !inside.out2; // on their own feet in a shop: npc/room-reacts.js
   const steer = dt => {
     if (door.step(dt)) return true;
     // A trip accepted indoors (search, taxi, random trip) ends the visit at the destination, not back at this door.
@@ -1626,7 +1628,7 @@ export async function createCityInteract(g) {
           const face = out ? 0 : d > .4 ? Math.atan2(dx, dz) : st.yaw, e = face - st.yaw; st.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * 12);
           if (out) { const c = Math.PI - st.camYaw; st.camYaw += Math.atan2(Math.sin(c), Math.cos(c)) * Math.min(1, dt * 7); st.camPitch += (.16 - st.camPitch) * Math.min(1, dt * 5); }
         } else if (f || sd) {
-          const a = st.camYaw + Math.PI - Math.atan2(sd, f), vx = Math.sin(a) * sp, vz = Math.cos(a) * sp;
+          const a = st.camYaw + Math.PI - Math.atan2(sd, f), go = sp * (g.npc?.()?.room?.ease(Math.sin(a), Math.cos(a)) ?? 1), vx = Math.sin(a) * go, vz = Math.cos(a) * go; // people in the way: npc/room-reacts.js
           if (!hit(lx + vx * dt, lz)) lx += vx * dt;
           if (!hit(lx, lz + vz * dt)) lz += vz * dt;
           g.velVec.set(vx, 0, vz); const d = a - st.yaw; st.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 12);
