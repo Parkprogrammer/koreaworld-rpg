@@ -141,8 +141,8 @@ body.mb-touch #toast, body.mb-touch #god-wake, body.mb-touch #god-q, body.mb-por
   top: calc(var(--mb-stack) + var(--mb-nav, 0px)) !important; left: calc(12px + var(--mb-l)) !important; right: auto !important; bottom: auto !important; transform: none !important; translate: none !important;
   max-width: calc(100vw - 124px - var(--mb-l) - var(--mb-r)) !important; min-width: 0 !important; box-sizing: border-box; }
 body.mb-land #toast, body.mb-land #god-wake, body.mb-land #god-q, body.mb-land #seoul-metro-prompt, body.mb-land .nw-here, body.mb-land .gov-chip { max-width: min(420px, calc(100vw - 186px - var(--mb-l) - var(--mb-r))) !important; }
-/* 32차: 가로 폰에서 접힌 일 줄(위 가운데, 최대 272 px)이 보이면 알림은 그 왼쪽 칸 안에서 줄을 바꾼다. */
-body.mb-land:has(#quest-hud[style*="block"]) #toast { max-width: min(420px, calc(50vw - 136px - 20px - var(--mb-l))) !important; }
+/* 32차: 가로 폰에서 접힌 일 줄(위 가운데, 소원 칩 아래 높이 44)이 보이면 위에 붙은 알림은 그 줄 아래로 (아래에 붙은 알림은 그대로) */
+body.mb-land:has(#quest-hud[style*="block"]) #toast { margin-top: max(0px, calc(var(--edge-y, 12px) + 108px - var(--mb-stack) - var(--mb-nav, 0px))); }
 /* 낮은 가로 화면에서 구 발견 카드와 자동 생활 버튼이 동시에 보이게 한다. */
 @media (max-height: 390px) {
   body.mb-land:has(#npc-life-btn) .gov-chip {
