@@ -506,6 +506,13 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the AGPL-3.0-or-later or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
+### City wall and plaza at Sungnyemun / 숭례문 성벽과 광장
+
+[The wall](../scripts/lib/sungnyemun-walls.mjs) `sungnyemun-walls.glb`, one draw, stands beside the gate, which [a data step](../scripts/fit-sungnyemun.mjs)
+turned by about 41 degrees to its real bearing. The front line of the gate, the wall and the [yard, lawn and shrubs](../public/sites/namdaemun-alleys-plaza.js) follow
+[OpenStreetMap](https://www.openstreetmap.org/way/767663127) (contributors, ODbL 1.0) and an aerial photograph on Wikimedia Commons that was looked at only.
+Heights, merlons, steps, stone courses and the beds of shrubs are estimates. The stone base of the gate stays 13 m deep where the real one has about 21 m.
+
 ### Four towers around Sungnyemun / 숭례문을 둘러싼 네 고층 건물
 
 [One model](../scripts/lib/sungnyemun-towers.mjs) `sungnyemun-towers.glb`, one draw, in place of four plain blocks. Outlines and floors:

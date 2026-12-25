@@ -60,6 +60,8 @@ export function createPacer(goal, fallback = goal) {
   const reach = cap => Math.max(goal, refresh, cap ? Math.ceil((1000 / cap - 3) / refresh - .05) * refresh : 0);
   return {
     get target() { return targetMs; },
+    // The time of a frame this screen allows. The target is longer while that is out of reach.
+    get goal() { return aim; },
     get refresh() { return refresh; },
     // Every animation frame, drawn or not: the time since the last one. Whole refreshes, more than one when frames are heavy.
     tick(ms) {
