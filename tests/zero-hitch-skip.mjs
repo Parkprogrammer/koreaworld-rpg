@@ -114,8 +114,11 @@ await test('a reflection does not mark a mesh as seen in the main view', () => {
   zh.dispose();
 });
 
-await test('landmark warmup polls both shadow programs after yielding', async () => {
+// Shadows that are on go off only with a switch to Low, which prepares its own shaders: no off variant then (src/zero-hitch.js warmObj).
+// Shadows still off (a phone before the sun first casts) may come on in play: both are made.
+for (const on of [true, false]) await test(`landmark warmup polls the shadow programs after yielding (shadows ${on ? 'on' : 'off'})`, async () => {
   const { renderer, zh } = rig({ gl: { fenceSync() {} } });
+  renderer.shadowMap.enabled = on;
   const checked = [], state = {}, material = {};
   renderer.isWebGLRenderer = true;
   renderer.properties.get = () => state;
@@ -126,9 +129,35 @@ await test('landmark warmup polls both shadow programs after yielding', async ()
   };
   const waiting = warmObj(new THREE.Group());
   assert.deepEqual(checked, []);
-  assert.equal(renderer.shadowMap.enabled, true);
+  assert.equal(renderer.shadowMap.enabled, on);
   await waiting;
-  assert.deepEqual(checked, [true, false]);
+  assert.deepEqual(checked, on ? [true] : [false, true]);
+  zh.dispose();
+});
+
+await test('car and prop batch checks share the frame budget without polling a busy GPU', () => {
+  let busy = true, polls = 0, reads = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh } = rig({ gl });
+  zh.renderFrame();
+  const p = { program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } };
+  renderer.info.programs.push(p);
+  assert.equal(zh.programReady(p), false);
+  assert.equal(zh.programReady(p), false);
+  zh.renderFrame();
+  assert.equal(polls, 0);
+  busy = false;
+  zh.beginFrame();
+  assert.equal(zh.programReady(p), true);
+  assert.equal(zh.programReady(p), true);
+  assert.equal(polls, 1);
+  assert.equal(reads, 1);
+  const retired = { program: {}, isReady() { assert.fail('retired batch'); }, getUniforms() {} };
+  assert.equal(zh.programReady(retired), false);
+  retired.program = null;
+  zh.renderFrame();
+  zh.beginFrame();
+  assert.equal(zh.programReady(retired), true);
   zh.dispose();
 });
 
