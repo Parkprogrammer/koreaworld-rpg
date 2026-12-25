@@ -563,13 +563,23 @@ high one are estimates.
 
 ### Towers on Mapo-daero at Dohwa-dong / 마포대로 도화동 고층가
 
-[One model](../scripts/lib/dohwa-towers.mjs) `dohwa-towers.glb`, one draw, in place of seven plain blocks: Mapo Trapalace
+[One model](../scripts/lib/dohwa-towers.mjs) `dohwa-towers.glb`, one draw, in place of nine plain blocks: Mapo Trapalace
 ([1](https://www.openstreetmap.org/way/958245083), [2](https://www.openstreetmap.org/way/958245084)), both halves of
 [Mapo Hanwha Obelisk](https://www.openstreetmap.org/way/454993600), [Samchang](https://www.openstreetmap.org/way/336012784),
 [Seongu](https://www.openstreetmap.org/way/958245087), [Iljin](https://www.openstreetmap.org/way/958245086) and
-[Daenong Building](https://www.openstreetmap.org/way/454993599). Outlines, heights and storeys: address map of the Ministry of the Interior and Safety
-and OpenStreetMap contributors, ODbL 1.0. Two photographs on Wikimedia Commons were looked at for bays, bands, setbacks, roofs and crowns. Doors, every
+[Daenong Building](https://www.openstreetmap.org/way/454993599), across the road the [Garden Hotel](https://www.openstreetmap.org/way/490829699) with its
+mapped parts and the [pink block](https://www.openstreetmap.org/way/1468786127) next to it. Outlines, heights and storeys: address map of the Ministry of the Interior and Safety
+and OpenStreetMap contributors, ODbL 1.0. Three photographs on Wikimedia Commons were looked at for bays, bands, setbacks, roofs and crowns. Doors, every
 side that no photograph shows and the height of the podium are estimates.
+
+### Towers at Gongdeok junction / 공덕로터리 고층가
+
+[One model](../scripts/lib/gongdeok-towers.mjs) `gongdeok-towers.glb`, one draw, in place of four plain blocks: the
+[S-OIL headquarters](https://www.openstreetmap.org/way/1275296595), the [Hyosung Building](https://www.openstreetmap.org/way/1368082353), the
+[white building](https://www.openstreetmap.org/way/1368082354) beside it and the [KPX Tower](https://www.openstreetmap.org/way/317903518). Outlines,
+heights and storeys: address map of the Ministry of the Interior and Safety and OpenStreetMap contributors, ODbL 1.0. One photograph on Wikimedia
+Commons (공덕로터리 - panoramio) was looked at for bays, bands, louvres, the slanted edge and the roof box. The wall of S-OIL to the junction, crowns,
+doors and every side that the photograph does not show are estimates.
 
 ### aT Center in Yangjae and Kyung Hee University Medical Center / 양재 aT센터와 경희의료원
 
