@@ -48,6 +48,11 @@ Object.assign(glyphs,{
 Object.assign(glyphs,{
   J:[11,'81 88 7a 3a 18'],프:[14,'21 a1/41 46/81 86/26 a6/0a ca'],레:[16,'11 61 65 15 1a 6a/a0 ab/d0 db/75 a5'],센:[16,'41 06/41 76/a0 a7/d0 d7/74 a4/28 2b db'],터:[15,'71 11 1a 7a/15 65/d0 db/94 d4'],
 });
+// Letters of the buildings along Cheonggyecheon.
+Object.assign(glyphs,{
+  효:[14,'51 91/22 b2/53 83 94 85 55 44 53/47 4a/97 9a/0a da'],령:[15,'11 71 74 14 17 77/93 c3/95 c5/c0 c7/57 88 99 8b 5b 49 57'],
+  예:[16,'31 51 62 65 56 36 25 22 31/a0 ab/d0 db/74 a4/77 a7'],험:[15,'21 61/03 83/34 54 65 56 36 25 34/d0 d6/a4 d4/38 d8 db 3b 38'],
+});
 // Letters of the towers around Sungnyemun.
 Object.assign(glyphs,{신:[14,'41 06/41 76/b0 b7/28 2b bb']});
 export const width=(text,k)=>[...text].reduce((s,c)=>s+glyphs[c][0],0)*k;
