@@ -12,7 +12,7 @@ const root = new URL('../', import.meta.url), json = f => JSON.parse(readFileSyn
 setNpcTemplates(json('public/data/npc/templates.json'));
 
 // 1. the list: one row a school, every campus in Seoul, colours that can be read, and a picture for every jacket and no other
-assert.ok(SCHOOLS.length >= 55); assert.equal(new Set(SCHOOLS.map(s => s.id)).size, SCHOOLS.length); assert.equal(new Set(SCHOOLS.map(s => s.ko)).size, SCHOOLS.length);
+assert.ok(SCHOOLS.length >= 55); assert.equal(new Set(SCHOOLS.map(s => s.id)).size, SCHOOLS.length);
 const light = h => { const [r, g, b] = [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2); return .21 * r + .72 * g + .07 * b; };
 for (const s of SCHOOLS) {
   assert.match(s.id, /^[a-z]+$/); assert.match(s.back + s.under + s.chest, /^[A-Z' -]+$/, s.id); assert.ok(s.at.length, s.id);

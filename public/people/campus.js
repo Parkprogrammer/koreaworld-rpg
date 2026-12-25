@@ -11,64 +11,64 @@
 // the chest, the English name in an arc on the back, most of all in early spring and late autumn
 // (https://en.wikipedia.org/wiki/Gwa-jam). Military cadets wear uniform and graduate schools have no such jacket: not listed.
 const WHITE = '#e9e6de', CREAM = '#ddd3bd', GREY = '#a9abae', BLACK = '#1c1c1f', GOLD = '#cfae62';
-// id, Korean name, letters on the back, on the chest, [lat, lon, r] of every campus, body, sleeves, more
-const row = (id, ko, back, chest, at, body, sleeve = WHITE, more = {}) => ({ id, ko, back, chest, at, body, sleeve, ink: WHITE, under: 'UNIVERSITY', ...more });
+// The Korean name stands behind each row: the game never shows it. id, letters on the back, on the chest, [lat, lon, r] of every campus, body, sleeves, more
+const row = (id, back, chest, at, body, sleeve = WHITE, more = {}) => ({ id, back, chest, at, body, sleeve, ink: WHITE, under: 'UNIVERSITY', ...more });
 export const SCHOOLS = [
-  row('snu', '서울대학교', "SEOUL NAT'L", 'S', [[37.4640, 126.9510, 620], [37.4545, 126.9510, 560], [37.5800, 126.9992, 260]], '#16284f', WHITE, { town: [[37.4812, 126.9527, 260, .5], [37.4705, 126.9370, 240, .6]] }),
-  row('yonsei', '연세대학교', 'YONSEI', 'Y', [[37.5648, 126.9385, 620]], '#123c8f', WHITE, { seen: 'blue, https://namu.moe/w/%EA%B3%BC%EC%9E%A0' }),
-  row('korea', '고려대학교', 'KOREA', 'K', [[37.5893, 127.0325, 560]], '#7d1228', WHITE, { seen: 'crimson, https://namu.moe/w/%EA%B3%BC%EC%9E%A0' }),
-  row('ewha', '이화여자대학교', 'EWHA', 'E', [[37.5618, 126.9468, 420]], '#00462a', WHITE, { women: true, seen: 'https://ewha.ac.kr/ewhaen/intro/ui-si04.do' }),
-  row('sogang', '서강대학교', 'SOGANG', 'SG', [[37.5509, 126.9405, 330]], '#8a1b26', GREY),
-  row('hongik', '홍익대학교', 'HONGIK', 'H', [[37.5510, 126.9252, 300]], '#1b2135', CREAM),
-  row('skku', '성균관대학교', 'SUNGKYUNKWAN', 'S', [[37.5875, 126.9942, 330]], '#11402f', CREAM),
-  row('hanyang', '한양대학교', 'HANYANG', 'HY', [[37.5568, 127.0452, 420]], '#17407c', WHITE),
-  row('cau', '중앙대학교', 'CHUNG-ANG', 'CAU', [[37.5053, 126.9572, 330]], '#1b3f86', WHITE),
-  row('khu', '경희대학교', 'KYUNG HEE', 'KH', [[37.5962, 127.0522, 430]], '#6d1631', CREAM),
-  row('hufs', '한국외국어대학교', 'HUFS', 'H', [[37.5971, 127.0588, 240]], '#15304a', GREY, { under: 'FOREIGN STUDIES' }),
-  row('uos', '서울시립대학교', 'UOS', 'UOS', [[37.5831, 127.0593, 400]], '#123f80', WHITE, { under: 'UNIVERSITY OF SEOUL' }),
-  row('konkuk', '건국대학교', 'KONKUK', 'KU', [[37.5415, 127.0772, 480]], '#0f5236', WHITE),
-  row('dongguk', '동국대학교', 'DONGGUK', 'D', [[37.5580, 126.9997, 330]], '#1f1f22', GREY, { ink: '#e08a3a' }),
-  row('kookmin', '국민대학교', 'KOOKMIN', 'K', [[37.6112, 126.9966, 320]], '#184a8a', WHITE),
-  row('soongsil', '숭실대학교', 'SOONGSIL', 'SSU', [[37.4963, 126.9577, 340]], '#174a66', WHITE),
-  row('sejong', '세종대학교', 'SEJONG', 'SJ', [[37.5507, 127.0740, 290]], '#8c1c33', WHITE),
-  row('kwangwoon', '광운대학교', 'KWANGWOON', 'KW', [[37.6198, 127.0594, 270]], '#5f1c2c', CREAM),
-  row('myongji', '명지대학교', 'MYONGJI', 'MJ', [[37.5805, 126.9232, 260]], '#1a3466', GREY),
-  row('sangmyung', '상명대학교', 'SANGMYUNG', 'SM', [[37.6022, 126.9552, 220]], '#0e207f', WHITE, { seen: 'https://www.smu.ac.kr/kor/intro/uiColor.do' }),
-  row('sungshin', '성신여자대학교', 'SUNGSHIN', 'S', [[37.5911, 127.0217, 220], [37.6306, 127.0252, 170]], '#4a3180', WHITE, { women: true, seen: 'violet, https://www.sungshin.ac.kr/main_eng/15015/subview.do' }),
-  row('sookmyung', '숙명여자대학교', 'SOOKMYUNG', 'SM', [[37.5453, 126.9645, 250]], '#1c3f8c', WHITE, { women: true }),
-  row('dongduk', '동덕여자대학교', 'DONGDUK', 'DD', [[37.6064, 127.0420, 200]], '#6e1f3a', WHITE, { women: true }),
-  row('duksung', '덕성여자대학교', 'DUKSUNG', 'DS', [[37.6518, 127.0160, 280]], '#7a2740', CREAM, { women: true }),
-  row('swu', '서울여자대학교', "SEOUL WOMEN'S", 'SW', [[37.6276, 127.0912, 350]], '#7b2433', WHITE, { women: true }),
-  row('seoultech', '서울과학기술대학교', 'SEOULTECH', 'ST', [[37.6322, 127.0785, 440]], '#1a3a6b', WHITE),
-  row('hansung', '한성대학교', 'HANSUNG', 'HS', [[37.5825, 127.0107, 190]], '#1c3564', WHITE),
-  row('seokyeong', '서경대학교', 'SEOKYEONG', 'SK', [[37.6148, 127.0128, 220]], '#24427a', GREY),
-  row('sahmyook', '삼육대학교', 'SAHMYOOK', 'SYU', [[37.6428, 127.1058, 380]], '#1d4b7d', WHITE),
-  row('catholic', '가톨릭대학교', 'CATHOLIC', 'C', [[37.5861, 127.0050, 180], [37.5006, 127.0060, 200]], '#1c3f7a', WHITE, { seen: 'blue, https://www.catholic.ac.kr/en/about/symbol.do' }),
-  row('snue', '서울교육대학교', 'SNUE', 'S', [[37.4895, 127.0158, 210]], '#22503f', CREAM, { under: 'EDUCATION' }),
-  row('knsu', '한국체육대학교', 'KNSU', 'K', [[37.5195, 127.1311, 240]], '#1b4486', WHITE, { under: 'SPORT UNIVERSITY' }),
-  row('karts', '한국예술종합학교', 'K-ARTS', 'K', [[37.6058, 127.0578, 300]], '#202024', BLACK, { under: 'SCHOOL OF ARTS' }),
-  row('chongshin', '총신대학교', 'CHONGSHIN', 'C', [[37.4895, 126.9665, 180]], '#1d3a66', WHITE),
-  row('skhu', '성공회대학교', 'SKHU', 'S', [[37.4878, 126.8252, 190]], '#4a1f3a', CREAM),
-  row('kgu', '경기대학교', 'KYONGGI', 'K', [[37.5652, 126.9618, 160]], '#1c3f78', GREY),
-  row('mtu', '감리교신학대학교', 'METHODIST', 'M', [[37.5673, 126.9620, 110]], '#3a2233', CREAM),
-  row('gcu', '강서대학교', 'GANGSEO', 'GS', [[37.5489, 126.8540, 160]], '#1f4a5e', WHITE),
-  row('puts', '장로회신학대학교', 'PRESBYTERIAN', 'P', [[37.5498, 127.1035, 170]], '#23324f', CREAM),
-  row('chugye', '추계예술대학교', 'CHUGYE', 'C', [[37.5627, 126.9545, 120]], '#28282c', GREY),
-  row('kbu', '한국성서대학교', 'KOREAN BIBLE', 'KBU', [[37.6485, 127.0640, 130]], '#1f3f63', WHITE),
-  row('scu', '서울기독대학교', 'CHRISTIAN', 'SCU', [[37.6028, 126.9094, 130]], '#2a3558', CREAM, { under: 'SEOUL' }),
-  row('hyu', '서울한영대학교', 'HANYOUNG', 'HY', [[37.4965, 126.8513, 120]], '#21456b', GREY),
-  row('dongyang', '동양미래대학교', 'DONGYANG', 'DY', [[37.5000, 126.8680, 170]], '#1b4a7c', WHITE),
-  row('mjc', '명지전문대학', 'MYONGJI', 'MJC', [[37.5845, 126.9250, 160]], '#24386a', WHITE, { under: 'COLLEGE' }),
-  row('baewha', '배화여자대학교', 'BAEWHA', 'B', [[37.5789, 126.9655, 110]], '#5b2140', WHITE, { women: true }),
-  row('shu', '삼육보건대학교', 'SAHMYOOK', 'SH', [[37.5889, 127.0657, 100]], '#1f5a6b', WHITE, { under: 'HEALTH UNIVERSITY' }),
-  row('snjc', '서울여자간호대학교', "SEOUL WOMEN'S", 'SN', [[37.5966, 126.9480, 100]], '#2a4f7a', WHITE, { women: true, under: 'COLLEGE OF NURSING' }),
-  row('seoil', '서일대학교', 'SEOIL', 'SI', [[37.5868, 127.0975, 180]], '#1f3d70', WHITE),
-  row('sewc', '숭의여자대학교', 'SOONGEUI', 'SE', [[37.5581, 126.9870, 110]], '#5a1d38', CREAM, { women: true }),
-  row('induk', '인덕대학교', 'INDUK', 'ID', [[37.6312, 127.0551, 220]], '#1e4c84', WHITE),
-  row('hywoman', '한양여자대학교', "HANYANG WOMEN'S", 'HY', [[37.5583, 127.0505, 120]], '#23407a', CREAM, { women: true }),
-  row('kopo', '한국폴리텍대학', 'POLYTECH', 'KP', [[37.5499, 126.8425, 140], [37.5311, 126.9983, 120]], '#1f3b66', GREY, { under: 'KOREA' }),
-  row('baekseok', '백석예술대학교', 'BAEKSEOK', 'BU', [[37.4811, 126.9969, 100]], '#1f1f24', GOLD, { under: 'ARTS UNIVERSITY' }),
-  row('jeonghwa', '정화예술대학교', 'JEONGHWA', 'JH', [[37.5597, 126.9833, 90]], '#2a2430', GREY, { under: 'ARTS UNIVERSITY' }),
+  row('snu', "SEOUL NAT'L", 'S', [[37.4640, 126.9510, 620], [37.4545, 126.9510, 560], [37.5800, 126.9992, 260]], '#16284f', WHITE, { town: [[37.4812, 126.9527, 260, .5], [37.4705, 126.9370, 240, .6]] }), // 서울대학교
+  row('yonsei', 'YONSEI', 'Y', [[37.5648, 126.9385, 620]], '#123c8f', WHITE, { seen: 'blue, https://namu.moe/w/%EA%B3%BC%EC%9E%A0' }), // 연세대학교
+  row('korea', 'KOREA', 'K', [[37.5893, 127.0325, 560]], '#7d1228', WHITE, { seen: 'crimson, https://namu.moe/w/%EA%B3%BC%EC%9E%A0' }), // 고려대학교
+  row('ewha', 'EWHA', 'E', [[37.5618, 126.9468, 420]], '#00462a', WHITE, { women: true, seen: 'https://ewha.ac.kr/ewhaen/intro/ui-si04.do' }), // 이화여자대학교
+  row('sogang', 'SOGANG', 'SG', [[37.5509, 126.9405, 330]], '#8a1b26', GREY), // 서강대학교
+  row('hongik', 'HONGIK', 'H', [[37.5510, 126.9252, 300]], '#1b2135', CREAM), // 홍익대학교
+  row('skku', 'SUNGKYUNKWAN', 'S', [[37.5875, 126.9942, 330]], '#11402f', CREAM), // 성균관대학교
+  row('hanyang', 'HANYANG', 'HY', [[37.5568, 127.0452, 420]], '#17407c', WHITE), // 한양대학교
+  row('cau', 'CHUNG-ANG', 'CAU', [[37.5053, 126.9572, 330]], '#1b3f86', WHITE), // 중앙대학교
+  row('khu', 'KYUNG HEE', 'KH', [[37.5962, 127.0522, 430]], '#6d1631', CREAM), // 경희대학교
+  row('hufs', 'HUFS', 'H', [[37.5971, 127.0588, 240]], '#15304a', GREY, { under: 'FOREIGN STUDIES' }), // 한국외국어대학교
+  row('uos', 'UOS', 'UOS', [[37.5831, 127.0593, 400]], '#123f80', WHITE, { under: 'UNIVERSITY OF SEOUL' }), // 서울시립대학교
+  row('konkuk', 'KONKUK', 'KU', [[37.5415, 127.0772, 480]], '#0f5236', WHITE), // 건국대학교
+  row('dongguk', 'DONGGUK', 'D', [[37.5580, 126.9997, 330]], '#1f1f22', GREY, { ink: '#e08a3a' }), // 동국대학교
+  row('kookmin', 'KOOKMIN', 'K', [[37.6112, 126.9966, 320]], '#184a8a', WHITE), // 국민대학교
+  row('soongsil', 'SOONGSIL', 'SSU', [[37.4963, 126.9577, 340]], '#174a66', WHITE), // 숭실대학교
+  row('sejong', 'SEJONG', 'SJ', [[37.5507, 127.0740, 290]], '#8c1c33', WHITE), // 세종대학교
+  row('kwangwoon', 'KWANGWOON', 'KW', [[37.6198, 127.0594, 270]], '#5f1c2c', CREAM), // 광운대학교
+  row('myongji', 'MYONGJI', 'MJ', [[37.5805, 126.9232, 260]], '#1a3466', GREY), // 명지대학교
+  row('sangmyung', 'SANGMYUNG', 'SM', [[37.6022, 126.9552, 220]], '#0e207f', WHITE, { seen: 'https://www.smu.ac.kr/kor/intro/uiColor.do' }), // 상명대학교
+  row('sungshin', 'SUNGSHIN', 'S', [[37.5911, 127.0217, 220], [37.6306, 127.0252, 170]], '#4a3180', WHITE, { women: true, seen: 'violet, https://www.sungshin.ac.kr/main_eng/15015/subview.do' }), // 성신여자대학교
+  row('sookmyung', 'SOOKMYUNG', 'SM', [[37.5453, 126.9645, 250]], '#1c3f8c', WHITE, { women: true }), // 숙명여자대학교
+  row('dongduk', 'DONGDUK', 'DD', [[37.6064, 127.0420, 200]], '#6e1f3a', WHITE, { women: true }), // 동덕여자대학교
+  row('duksung', 'DUKSUNG', 'DS', [[37.6518, 127.0160, 280]], '#7a2740', CREAM, { women: true }), // 덕성여자대학교
+  row('swu', "SEOUL WOMEN'S", 'SW', [[37.6276, 127.0912, 350]], '#7b2433', WHITE, { women: true }), // 서울여자대학교
+  row('seoultech', 'SEOULTECH', 'ST', [[37.6322, 127.0785, 440]], '#1a3a6b', WHITE), // 서울과학기술대학교
+  row('hansung', 'HANSUNG', 'HS', [[37.5825, 127.0107, 190]], '#1c3564', WHITE), // 한성대학교
+  row('seokyeong', 'SEOKYEONG', 'SK', [[37.6148, 127.0128, 220]], '#24427a', GREY), // 서경대학교
+  row('sahmyook', 'SAHMYOOK', 'SYU', [[37.6428, 127.1058, 380]], '#1d4b7d', WHITE), // 삼육대학교
+  row('catholic', 'CATHOLIC', 'C', [[37.5861, 127.0050, 180], [37.5006, 127.0060, 200]], '#1c3f7a', WHITE, { seen: 'blue, https://www.catholic.ac.kr/en/about/symbol.do' }), // 가톨릭대학교
+  row('snue', 'SNUE', 'S', [[37.4895, 127.0158, 210]], '#22503f', CREAM, { under: 'EDUCATION' }), // 서울교육대학교
+  row('knsu', 'KNSU', 'K', [[37.5195, 127.1311, 240]], '#1b4486', WHITE, { under: 'SPORT UNIVERSITY' }), // 한국체육대학교
+  row('karts', 'K-ARTS', 'K', [[37.6058, 127.0578, 300]], '#202024', BLACK, { under: 'SCHOOL OF ARTS' }), // 한국예술종합학교
+  row('chongshin', 'CHONGSHIN', 'C', [[37.4895, 126.9665, 180]], '#1d3a66', WHITE), // 총신대학교
+  row('skhu', 'SKHU', 'S', [[37.4878, 126.8252, 190]], '#4a1f3a', CREAM), // 성공회대학교
+  row('kgu', 'KYONGGI', 'K', [[37.5652, 126.9618, 160]], '#1c3f78', GREY), // 경기대학교
+  row('mtu', 'METHODIST', 'M', [[37.5673, 126.9620, 110]], '#3a2233', CREAM), // 감리교신학대학교
+  row('gcu', 'GANGSEO', 'GS', [[37.5489, 126.8540, 160]], '#1f4a5e', WHITE), // 강서대학교
+  row('puts', 'PRESBYTERIAN', 'P', [[37.5498, 127.1035, 170]], '#23324f', CREAM), // 장로회신학대학교
+  row('chugye', 'CHUGYE', 'C', [[37.5627, 126.9545, 120]], '#28282c', GREY), // 추계예술대학교
+  row('kbu', 'KOREAN BIBLE', 'KBU', [[37.6485, 127.0640, 130]], '#1f3f63', WHITE), // 한국성서대학교
+  row('scu', 'CHRISTIAN', 'SCU', [[37.6028, 126.9094, 130]], '#2a3558', CREAM, { under: 'SEOUL' }), // 서울기독대학교
+  row('hyu', 'HANYOUNG', 'HY', [[37.4965, 126.8513, 120]], '#21456b', GREY), // 서울한영대학교
+  row('dongyang', 'DONGYANG', 'DY', [[37.5000, 126.8680, 170]], '#1b4a7c', WHITE), // 동양미래대학교
+  row('mjc', 'MYONGJI', 'MJC', [[37.5845, 126.9250, 160]], '#24386a', WHITE, { under: 'COLLEGE' }), // 명지전문대학
+  row('baewha', 'BAEWHA', 'B', [[37.5789, 126.9655, 110]], '#5b2140', WHITE, { women: true }), // 배화여자대학교
+  row('shu', 'SAHMYOOK', 'SH', [[37.5889, 127.0657, 100]], '#1f5a6b', WHITE, { under: 'HEALTH UNIVERSITY' }), // 삼육보건대학교
+  row('snjc', "SEOUL WOMEN'S", 'SN', [[37.5966, 126.9480, 100]], '#2a4f7a', WHITE, { women: true, under: 'COLLEGE OF NURSING' }), // 서울여자간호대학교
+  row('seoil', 'SEOIL', 'SI', [[37.5868, 127.0975, 180]], '#1f3d70', WHITE), // 서일대학교
+  row('sewc', 'SOONGEUI', 'SE', [[37.5581, 126.9870, 110]], '#5a1d38', CREAM, { women: true }), // 숭의여자대학교
+  row('induk', 'INDUK', 'ID', [[37.6312, 127.0551, 220]], '#1e4c84', WHITE), // 인덕대학교
+  row('hywoman', "HANYANG WOMEN'S", 'HY', [[37.5583, 127.0505, 120]], '#23407a', CREAM, { women: true }), // 한양여자대학교
+  row('kopo', 'POLYTECH', 'KP', [[37.5499, 126.8425, 140], [37.5311, 126.9983, 120]], '#1f3b66', GREY, { under: 'KOREA' }), // 한국폴리텍대학
+  row('baekseok', 'BAEKSEOK', 'BU', [[37.4811, 126.9969, 100]], '#1f1f24', GOLD, { under: 'ARTS UNIVERSITY' }), // 백석예술대학교
+  row('jeonghwa', 'JEONGHWA', 'JH', [[37.5597, 126.9833, 90]], '#2a2430', GREY, { under: 'ARTS UNIVERSITY' }), // 정화예술대학교
 ];
 export const schoolOf = id => SCHOOLS.find(s => s.id === id) || null;
 
