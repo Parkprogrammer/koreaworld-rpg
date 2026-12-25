@@ -170,8 +170,6 @@
     {"n":"광화문빌딩","lat":37.569581,"lon":126.976141,"r":6,"wall":"#b3aca2","roof":"#8d8b85","accent":"#5c6e70","style":"panel","windows":"ribbon","floors":20,"bayWidth":3,"detail":[],"area":"real-walls"},
     {"n":"정부서울청사 별관","lat":37.573597,"lon":126.975045,"r":6,"wall":"#cbc6bb","roof":"#8d8b85","accent":"#48605f","style":"stone","windows":"grid","floors":18,"bayWidth":3.6,"detail":[],"area":"real-walls"},
     {"n":"센터포인트 광화문","lat":37.573006,"lon":126.974324,"r":6,"wall":"#56636b","roof":"#8d8b85","accent":"#8a9094","style":"glass","floors":20,"detail":[],"area":"real-walls"},
-    {"n":"코리아나호텔","lat":37.568296,"lon":126.976546,"r":4.6,"wall":"#c4c7c8","roof":"#8d8b85","accent":"#46525a","style":"panel","windows":"ribbon","floors":23,"detail":[],"area":"real-walls"},
-    {"n":"한국프레스센터","lat":37.56745,"lon":126.977893,"r":6,"wall":"#bdb8af","roof":"#8d8b85","accent":"#3a3a3c","style":"stone","windows":"piers","floors":20,"detail":[],"area":"real-walls"},
     {"n":"광화문우체국","lat":37.569849,"lon":126.978032,"r":6,"wall":"#c9c1ab","roof":"#5f7f78","accent":"#383b3c","style":"stone","windows":"ribbon","detail":["crown"],"area":"real-walls"},
     {"n":"서울시청 청계청사 (프리미어플레이스)","lat":37.568827,"lon":126.978243,"r":6,"wall":"#b5afa5","roof":"#8d8b85","accent":"#33363a","style":"stone","windows":"piers","floors":17,"detail":[],"area":"real-walls"},
     {"n":"예금보험공사","lat":37.568541,"lon":126.980765,"r":6,"wall":"#a08f7f","roof":"#8d8b85","accent":"#3e5a72","style":"stone","windows":"punched","floors":20,"bayWidth":3,"detail":[],"area":"real-walls"},
