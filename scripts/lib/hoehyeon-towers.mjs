@@ -46,7 +46,7 @@ export const LINK=put2([[229,811.9],[246,810.6],[246.2,817.7],[229.2,819]]);
 // Apartment towers of three arms. The first arm is the high one: end, sides, foot.
 export const EAST=put2([[380.9,879.1,'front'],[395.9,881.3,'flank'],[393.6,896.8,'wing'],[407.5,917.4,'tip'],[388,930.6,'wing'],[374,909.9,'wing'],[359.7,907.8,'tip'],[361.6,894.6,'wing'],[378.3,897,'flank']]);
 export const WEST=put2([[314.5,902.1,'front'],[325.3,897.1,'flank'],[330.1,907.6,'wing'],[334.5,908.4,'wing'],[341.6,898.6,'tip'],[352.3,906.1,'wing'],[344.8,915.5,'wing'],[337.9,939.3,'tip'],[311.8,933.3,'wing'],[319.1,911.6,'flank']]);
-const EARM=put2([[380.9,879.1,'front'],[395.9,881.3,'flank'],[393.6,896.8,'back'],[378.3,897,'flank']]), WARM=put2([[314.5,902.1,'front'],[325.3,897.1,'flank'],[330.1,907.6,'back'],[319.1,911.6,'flank']]);
+export const EARM=put2([[380.9,879.1,'front'],[395.9,881.3,'flank'],[393.6,896.8,'back'],[378.3,897,'flank']]), WARM=put2([[314.5,902.1,'front'],[325.3,897.1,'flank'],[330.1,907.6,'back'],[319.1,911.6,'flank']]);
 export const HEIGHTS={ledge:64,mesaRoof:91.4,main:89.4,upper:102.2,wing:95.5,arm:103.8};
 
 export async function hoehyeon(site) {

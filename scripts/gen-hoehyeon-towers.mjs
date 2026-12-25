@@ -26,7 +26,7 @@ const site={
 };
 site.h=+(ground+L.east-T.BASE+T.IRIS).toFixed(2);
 const {asset,coll}=await T.hoehyeon(site), {buffer,tris,low}=asset;
-const blocks=[far(T.MESARING,L.mesa,H.mesaRoof,0x8f887c),far(T.LEADERA,L.leaders,H.upper,0x7d8a85),far(T.LEADERB,L.leaders,H.upper,0x7d8a85),far(T.EAST,L.east,H.wing,0x98a5a3),far(T.WEST,L.west,H.wing,0x98a5a3)];
+const blocks=[far(T.MESARING,L.mesa,H.mesaRoof,0x8f887c),far(T.LEADERA,L.leaders,H.upper,0x7d8a85),far(T.LEADERB,L.leaders,H.upper,0x7d8a85),far(T.EAST,L.east,H.wing,0x98a5a3),far(T.WEST,L.west,H.wing,0x98a5a3),far(T.EARM,L.east,T.IRIS,0x98a5a3),far(T.WARM,L.west,T.IRIS,0x98a5a3)];
 console.log(site.name,{tris,low,bytes:buffer.length,gzip:gzipSync(buffer).length});
 installSlab(site,asset,coll,blocks,blocks.map(()=>2));
 pruneSigns(site.tile);
