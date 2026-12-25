@@ -1,0 +1,220 @@
+#!/usr/bin/env node
+/**
+ * paint-palace-grounds.mjs, the ground inside the walls of the royal palaces, Jongmyo and Namsangol Hanok Village (data only, no draw call, no download of its own).
+ *   The city rules gave them asphalt footways with tar cracks, service roads with parked cars, and concrete lots. Really the courts are pale
+ *   sandy earth, the throne hall courts rough granite, and the king's way is laid with granite slabs. Nobody drives or parks there.
+ *   Input: data/palaces/regions.json (outlines, OSM via Overture, ODbL). Paths, widths and cover limits are estimates.
+ *   terrain cover: urban, bare, car park and paved points -> 34 earth, stray fields -> 2 lawn. Courts of the throne halls and forecourts of
+ *                  the museums -> 6 paving. Wood, lawn, water and playing fields stay.
+ *   chunk roads:   footways and service roads -> class 7 with flag 4, which the chunk worker leaves to the ground. People still walk along them.
+ *                  One that crosses the wall is cut there, the part outside goes to the end of the list, so other roads keep their number.
+ *                  The king's ways are added as class 7 with flag 8 (stone).
+ *   terrain height: the surface model left heaps 2.5 m high, one or two points wide, in the level courts where a filter stopped at 2.5 m above
+ *                  the ground (one stood in front of Injeongjeon). On open earth and paving they get the height of the points around them.
+ *   parked cars:   taken out inside the walls.
+ *   station-paint: measured crossings and lane lines there hold only while the roads of their tile are the ones they were measured with
+ *                  (a checksum). The streets outside the walls did not move, so a checksum that held before is brought up to date.
+ *   Kept: the car park at the south-east corner of Gyeongbokgung, which is really there.
+ *   Idempotent. Usage: node scripts/paint-palace-grounds.mjs [--check]
+ *   Afterwards: node scripts/build-playgrounds.mjs, node scripts/sync-chunk-index.mjs --write
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { decodeChunk, encodeChunk } from '../src/chunk-format.js';
+import { QUANT as UNIT } from '../src/chunk-decode.js';
+
+const ROOT = path.resolve(import.meta.dirname, '..'), PUB = path.join(ROOT, 'public'), CHECK = process.argv.includes('--check');
+const read = f => fs.readFileSync(path.join(ROOT, f)), json = f => JSON.parse(read(f));
+const MAN = path.join(PUB, 'chunks/manifest.json'), manText = fs.readFileSync(MAN, 'utf8'), man = JSON.parse(manText), O = man.origin;
+const inside = (p, x, z) => {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [ax, az] = p[i], [bx, bz] = p[j];
+    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c;
+  }
+  return c;
+};
+const regions = json('data/palaces/regions.json');
+const walls = ['gyeongbokgung', 'changdeokgung', 'huwon', 'changgyeonggung', 'deoksugung', 'jongmyo']
+  .map(id => regions[id]).concat([json('data/palaces/bukchon/namsangol.json').ground]).map(P => P.map(([lat, lon]) => [(lon - O.lon) * O.kx, (O.lat - lat) * O.kz]));
+const box = (x, z, [x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1;
+const CARPARK = [60, 200, -1168, -1040]; // coaches and cars of visitors, entered from Samcheong-ro
+export const within = (x, z) => walls.some(p => inside(p, x, z)) && !box(x, z, CARPARK);
+
+// Ponds lie level and their banks a little higher. The survey has slopes under the water of Namsangol Hanok Village, and tree tops 5 m
+// above the street in place of the pond of Deoksugung. Box, height of the water, height of the banks. Heights are estimates.
+const PONDS = [
+  { box: [1375, 1425, 745, 805], water: 43.9, shore: [44.2, 99], south: 795 },
+  { box: [-145, -115, 65, 105], water: 40, shore: [40.5, 40.7], south: 105 },
+];
+
+// Courts between the galleries (centre of the outline in OSM), then the paved fronts of the palace museum and the folk museum
+const PAVED = [
+  [[-136, -1372], [-40, -1372], [-38, -1250], [-138, -1250]],
+  [[1134, -1446], [1186, -1440], [1191, -1371], [1140, -1376]],
+  [[1507, -1396], [1562, -1396], [1562, -1334], [1507, -1334]],
+  [[-324, 86], [-274, 86], [-274, 140], [-324, 140]],
+  [[-345, -1172], [-240, -1172], [-240, -1100], [-345, -1100]],
+  [[60, -1735], [176, -1735], [176, -1650], [60, -1650]],
+];
+// Gate to gate, [width, x, z, ...]. Gaps where a measured bridge or terrace carries its own stone.
+const WAYS = [
+  [6, -102.4, -1064, -97.4, -1149],
+  [6, -96.6, -1168, -93.5, -1238],
+  [5, -92.9, -1254, -90.4, -1306],
+  [4, 1053, -1260, 1055.5, -1322, 1057, -1327],
+  [4, 1076, -1330, 1166, -1338, 1163.5, -1359],
+  [4.4, 1628, -1371.4, 1605, -1369.7],
+  [4.4, 1583, -1368.3, 1571, -1367.4],
+  [4.4, 1554, -1364.8, 1524, -1362.8],
+  // Jongmyo: the way of the spirits from the front gate to the two shrines
+  [4.2, 1469, -632, 1473, -660, 1477, -692, 1473, -728, 1477, -756, 1486, -800, 1484, -845, 1452, -866],
+];
+let heaps = 0, points = 0, retired = 0, added = 0, cars = 0, dirty = false;
+const put = (file, bytes) => { dirty = true; if (!CHECK) fs.writeFileSync(file, bytes); };
+
+// Heights are stored in steps of 1 / UNIT m. The tiles overlap, so the heaps are found on one shared grid and written to every tile that has the point.
+const tiles = [], high = new Map(), at = (x, z) => x * 65536 + z;
+for (const key of man.terrain.tiles) {
+  const [tx, tz] = key.split(',').map(Number);
+  if (tx < -2 || tx > 2 || tz < -4 || tz > 1) continue;
+  const file = path.join(PUB, man.terrain.template.replace('{tx}', tx).replace('{tz}', tz)), b = fs.readFileSync(file);
+  const step = b.readUInt16LE(10), n = b.readUInt16LE(12), halo = b.readUInt16LE(14), own = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = tx * 1000 + (i - halo) * step, z = tz * 1000 + (j - halo) * step;
+    high.set(at(x, z), b.readInt16LE(16 + (j * n + i) * 2));
+    if (within(x, z) || PONDS.some(p => box(x, z, p.box))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
+  }
+  tiles.push({ file, b, own, n, step, changed: 0 });
+}
+for (const t of tiles) for (const [q, x, z] of t.own) {
+  const o = 16 + t.n * t.n * 2 + q, was = t.b[o];
+  const bare = !was || was === 6 || was === 12 || was === 34 || was >= 14 && was < 32 && was !== 15;
+  const now = was === 11 ? 2 : !bare ? was : PAVED.some(p => inside(p, x, z)) ? 6 : 34;
+  if (now !== was) { t.b[o] = now; t.changed++; }
+}
+// A model stands as high as the ground at its anchor, and all its walls were made for that height, so a heap under an anchor has to stay.
+const anchors = [];
+JSON.parse(fs.readFileSync(path.join(PUB, 'data/world-static.json'), 'utf8'), (k, v) => {
+  if (v && typeof v.id === 'string' && v.lat && v.lon) anchors.push([(v.lon - O.lon) * O.kx, (O.lat - v.lat) * O.kz]);
+  return v;
+});
+for (let more = true; more;) {
+  more = false;
+  for (const t of tiles) for (const [q, x, z] of t.own) {
+    const cover = t.b[16 + t.n * t.n * 2 + q], h = high.get(at(x, z)), near = (dx, dz) => high.get(at(x + dx * t.step, z + dz * t.step)) ?? h;
+    if (cover !== 6 && cover !== 34) continue;
+    // Level on both sides, west and east or north and south: a heap may stand on the edge of a terrace.
+    const sides = [[near(-1, 0), near(1, 0)], [near(0, -1), near(0, 1)]].find(([a, b]) => Math.abs(a - b) <= .4 * UNIT && h - Math.max(a, b) > 1.8 * UNIT && h - Math.min(a, b) < 2.7 * UNIT);
+    if (!sides || anchors.some(([ax, az]) => Math.abs(ax - x) < 1.5 * t.step && Math.abs(az - z) < 1.5 * t.step)) continue;
+    const level = Math.round((sides[0] + sides[1]) / 2);
+    high.set(at(x, z), level); heaps++; more = true;
+  }
+}
+for (const t of tiles) for (const [q, x, z] of t.own) for (const p of PONDS) if (box(x, z, p.box)) {
+  const wet = t.b[16 + t.n * t.n * 2 + q] === 3 && z < p.south, k = at(x, z), h = high.get(k) / UNIT;
+  high.set(k, Math.round((wet ? p.water : Math.min(p.shore[1], Math.max(p.shore[0], h))) * UNIT));
+}
+for (const t of tiles) {
+  for (const [q, x, z] of t.own) {
+    const o = 16 + q * 2, h = high.get(at(x, z));
+    if (t.b.readInt16LE(o) !== h) { t.b.writeInt16LE(h, o); t.changed++; }
+  }
+  if (t.changed) { points += t.changed; put(t.file, t.b); }
+}
+
+// Checksums of public/structs/station-paint.js that fit the tile before and are different after.
+globalThis.fetch = async f => new Response(fs.readFileSync(f));
+const { stationSignature, streetSignature, medianSignature, stripeSignature } = await import('../public/structs/road-paint.js');
+const { hdChunk } = await import('../public/traffic-ext/hd-roads.js');
+const PAINT = path.join(PUB, 'structs/station-paint.js'), paintText = fs.readFileSync(PAINT, 'utf8');
+const { STATIONS, SIDE_STREETS } = await import('../public/structs/station-paint.js');
+const known = [stationSignature, medianSignature, streetSignature, (c, hd) => streetSignature(c, hd, true)];
+let paint = paintText, sums = 0;
+async function renew(tx, tz, was, now) {
+  const key = tx + ',' + tz, rows = [STATIONS[key], SIDE_STREETS[key]];
+  if (!rows.some(Boolean)) return;
+  const hd = await hdChunk({ tx, tz }), swap = (v, f) => {
+    if (typeof v !== 'number' || v < 1e4 || v !== f(was, hd)) return;
+    const next = f(now, hd);
+    if (next !== v && next) { paint = paint.replaceAll(String(v), String(next)); sums++; }
+  };
+  const walk = v => {
+    if (!v || typeof v !== 'object') return known.forEach(f => swap(v, f));
+    if (Array.isArray(v.paths)) swap(v.sig, (c, h) => stripeSignature(c, h, v.paths));
+    if (Array.isArray(v)) for (const n of [1, 2]) if (Array.isArray(v[n])) swap(v[0], (c, h) => stripeSignature(c, h, v.slice(n)));
+    Object.values(v).forEach(walk);
+  };
+  rows.forEach(walk);
+}
+
+const ARCH = path.join(PUB, 'data/arch-map/index.json'), archText = fs.readFileSync(ARCH, 'utf8'), arch = JSON.parse(archText);
+const EARTH = 4, STONE = 8;
+const long = p => { let l = 0; for (let i = 2; i < p.length; i += 2) l += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return l; };
+for (const [key, meta] of Object.entries(man.chunks)) {
+  const [tx, tz] = key.split(',').map(Number);
+  if (tx < -2 || tx > 4 || tz < -5 || tz > 1) continue;
+  const file = path.join(PUB, 'chunks', meta.file), raw = fs.readFileSync(file), ch = decodeChunk(Uint8Array.from(raw).buffer), extra = [];
+  const roads = ch.roads.map(r => {
+    // Yulgok-ro runs through a tunnel under the wooded bridge between two of the sites, so real streets stay.
+    if (r.c < 5 || r.c > 7 || r.c === 7 && r.flags & (EARTH | STONE)) return r;
+    const parts = [];
+    let cur = null;
+    for (let i = 2; i < r.pts.length; i += 2) {
+      const [ax, az, bx, bz] = r.pts.slice(i - 2, i + 2), k = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
+      for (let s = 0; s < k; s++) {
+        const p = t => [ax + (bx - ax) * t / k, az + (bz - az) * t / k], own = within(...p(s + .5));
+        if (cur?.own !== own) { cur?.pts.push(...p(s)); parts.push(cur = { own, pts: [...p(s)] }); }
+        else if (!s) cur.pts.push(ax, az);
+      }
+    }
+    cur?.pts.push(...r.pts.slice(-2));
+    const mine = parts.filter(p => p.own), rest = parts.filter(p => !p.own && long(p.pts) > 4);
+    if (!mine.length || Math.max(...mine.map(p => long(p.pts))) < 4) return r;
+    const earth = p => ({ ...r, c: 7, flags: r.flags & 1 | EARTH, pts: Float32Array.from(p.pts) });
+    retired++;
+    extra.push(...mine.slice(1).filter(p => long(p.pts) > 1).map(earth), ...rest.map(p => ({ ...r, pts: Float32Array.from(p.pts) })));
+    return earth(mine[0]);
+  });
+  roads.push(...extra);
+  for (const [w, ...pts] of WAYS) {
+    if (Math.floor(pts[0] / 500) !== tx || Math.floor(pts[1] / 500) !== tz) continue;
+    const same = roads.find(r => r.c === 7 && r.flags === STONE && Math.hypot(r.pts[0] - pts[0], r.pts[1] - pts[1]) < 1);
+    if (!same) { roads.push({ c: 7, flags: STONE, w, pts: Float32Array.from(pts) }); added++; }
+  }
+  const out = Buffer.from(encodeChunk(tx, tz, ch.buildings, roads));
+  if (out.equals(raw)) continue;
+  await renew(tx, tz, { tx, tz, roads: ch.roads }, { tx, tz, roads: decodeChunk(Uint8Array.from(out).buffer).roads });
+  put(file, out);
+  const digest = createHash('sha256').update(out).digest(), inst = path.join(PUB, `data/arch-inst/${tx}_${tz}.bin`);
+  if (fs.existsSync(inst)) { const a = fs.readFileSync(inst); digest.copy(a, 16); put(inst, a); }
+  if (arch.chunks[meta.file]) arch.chunks[meta.file].chunkSha256 = digest.toString('hex');
+  meta.r = roads.length;
+  meta.bytes = out.length;
+}
+
+const LOT = path.join(PUB, 'data/parking');
+for (const f of fs.readdirSync(LOT)) {
+  const [, X, Z] = f.match(/^p_(-?\d+)_(-?\d+)\.bin$/)?.map(Number) || [];
+  if (X === undefined || Math.abs(X) > 1 || Z < -2 || Z > 0) continue;
+  const file = path.join(LOT, f), b = fs.readFileSync(file), n = b.readUInt32LE(4), keep = [];
+  for (let i = 0; i < n; i++) {
+    const o = 8 + i * 6;
+    if (!within(X * 2000 + b.readUInt16LE(o) * .05, Z * 2000 + b.readUInt16LE(o + 2) * .05)) keep.push(b.subarray(o, o + 6));
+  }
+  if (keep.length === n) continue;
+  cars += n - keep.length;
+  const head = Buffer.from(b.subarray(0, 8));
+  head.writeUInt32LE(keep.length, 4);
+  put(file, Buffer.concat([head, ...keep]));
+}
+const save = (file, was, value) => {
+  const now = was.startsWith('{\n') ? JSON.stringify(value, null, 2) + '\n' : JSON.stringify(value);
+  if (now !== was) put(file, now);
+};
+save(ARCH, archText, arch);
+save(MAN, manText, man);
+if (paint !== paintText) put(PAINT, paint);
+console.log(`[paint-palace-grounds] ${points} terrain points, ${heaps} heaps, ${retired} paths, ${added} stone ways, ${cars} parked cars, ${sums} checksums${CHECK && dirty ? ' DIFFER' : ''}`);
+if (CHECK && dirty) process.exit(1);

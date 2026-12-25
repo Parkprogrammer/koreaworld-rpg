@@ -255,11 +255,53 @@ const PAGE = (fixedOnly = false) => {
     }
     return o;
   };
-  W.__uo = { boxes, overlaps, offscreen, cover, inner, clipped, heads, shown, press, seen: new Map(), notes: new Map(), off: new Map(), cut: new Map(), t0: performance.now(), tag: 'boot' };
+  // 29차 비평: 배경 없는 HUD 글(장소판 #where, 목표 줄 #hud-me, 펼친 장소 카드, Follow)은 위 상자 검사에서 빠져,
+  //   세로 폰의 주변 활동(#ui-nearby), 도착 라디오, 도시 퀴즈, 알림, 저사양 안내가 그 글 위에 겹쳐도 0건이었다.
+  //   글 줄마다(글 조각의 사각형) 이 카드들의 칠해진 사각형과 2 px 넘게 겹치거나, 글 줄 가운데를 이 카드가 덮으면 실패
+  const TEXT_OWN = ['#hud', '#npc-life-btn'], FLOAT = ['#ui-nearby', '#journey-radio', '#city-quiz', '#toast', '#ui-lite'];
+  const textHits = () => {
+    const o = [], lines = [];
+    for (const q of TEXT_OWN) {
+      const own = D.querySelector(q); if (!own || !vis(own)) continue;
+      const tw = D.createTreeWalker(own, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const pe = n.parentElement; if (!n.textContent.trim() || !pe || !vis(pe) || getComputedStyle(pe).visibility === 'hidden') continue;
+        const rg = D.createRange(); rg.selectNodeContents(n);
+        // 스크롤 상자(펼친 카드의 max-height, overflow) 밖으로 잘려 안 보이는 줄은 보이는 부분만 잰다
+        const clips = []; for (let a = pe; a && a !== own.parentElement; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX !== 'visible' || s.overflowY !== 'visible') { const c = a.getBoundingClientRect(); clips.push([c.left, c.top, c.right, c.bottom]); } }
+        for (const r0 of rg.getClientRects()) {
+          const r = clips.reduce((b, c) => [Math.max(b[0], c[0]), Math.max(b[1], c[1]), Math.min(b[2], c[2]), Math.min(b[3], c[3])], [r0.left, r0.top, r0.right, r0.bottom]);
+          if (r[2] - r[0] > 2 && r[3] - r[1] > 2 && r[3] > 0 && r[1] < innerHeight) lines.push({ own: q, el: pe, r, t: n.textContent.trim().slice(0, 30) });
+        }
+      }
+    }
+    const fl = [];
+    for (const q of FLOAT) {
+      const e = D.querySelector(q); if (!e || !vis(e)) continue;
+      const cs = getComputedStyle(e); if (cs.display === 'none' || parseFloat(cs.opacity) < .05) continue;
+      const pr = paints(e, cs) ? (r => ({ parts: [[r.left, r.top, r.right, r.bottom]] }))(e.getBoundingClientRect()) : paintRect(e, () => {});
+      if (pr) fl.push({ q, e, parts: pr.parts || [[pr.left, pr.top, pr.right, pr.bottom]] });
+    }
+    const rr = a => a.map(Math.round);
+    for (const l of lines) {
+      for (const f of fl) {
+        if (f.e.contains(l.el)) continue;
+        for (const x of f.parts) {
+          const w = Math.min(l.r[2], x[2]) - Math.max(l.r[0], x[0]), h = Math.min(l.r[3], x[3]) - Math.max(l.r[1], x[1]);
+          if (w > 2 && h > 2) { o.push({ a: l.own + ' text', b: f.q, w: Math.round(w), h: Math.round(h), ar: rr(l.r), br: rr(x), at: l.t, bt: (f.e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30) }); break; }
+        }
+      }
+      const cx = (l.r[0] + l.r[2]) / 2, cy = (l.r[1] + l.r[3]) / 2, top = cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight ? D.elementFromPoint(cx, cy) : null, by = top && !l.el.contains(top) && fl.find(f => f.e.contains(top));
+      if (by) o.push({ a: l.own + ' text', b: 'covered by ' + by.q, w: 0, h: 0, ar: rr(l.r), br: [], at: l.t, bt: (by.e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30) });
+    }
+    return o;
+  };
+  W.__uo = { boxes, overlaps, offscreen, cover, inner, clipped, heads, textHits, shown, press, seen: new Map(), notes: new Map(), off: new Map(), cut: new Map(), t0: performance.now(), tag: 'boot' };
   W.__uo.scan = () => {
     const bs = boxes(), t = Math.round((performance.now() - W.__uo.t0) / 100) / 10;
     for (const o of overlaps(bs)) { const k = [o.a, o.b].sort().join(' x '); if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
     for (const o of offscreen(bs)) if (!W.__uo.off.has(o.k)) W.__uo.off.set(o.k, { ...o, t, tag: W.__uo.tag });
+    for (const o of textHits()) { const k = 'text ' + o.a + ' x ' + o.b; if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
     for (const o of fixedOnly ? [] : inner()) {
       const k = 'in ' + [o.a, o.b].sort().join(' x ');
       if (o.windows) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag });
@@ -652,11 +694,55 @@ async function walkWithCitizen(p, touch, sample, setTag, selected, res, log = co
     await setTag('poss-hud+toast'); await p.evaluate(() => { const t = document.getElementById('toast'); if (t) { t.textContent = 'UI overlap check toast message with the place card open'; t.style.opacity = 1; } });
     await p.waitForTimeout(700); await sample('poss-hud+toast');
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; });
+    if (touch) await checkLeftColumn(p, sample, setTag, res);
     const same = await p.evaluate(id => window.__game.npc.life?.n?.uuid === id, selected);
     if (!same) throw new Error('the selected citizen changed during the walk');
     await p.evaluate(() => clearInterval(window.__uoTh));
     if (touch) await checkModes(p, sample, setTag, res, log);
     if (quality) await checkHome(p, touch, sample);
+}
+
+// 29차 비평: 세로 폰 왼쪽 줄에서 주변 활동(접힌 알약, 펼친 목록), 도착 라디오, 도시 퀴즈가 장소 카드 글, 목표 줄, Follow 위에 겹쳤고
+//   퀴즈 하나가 화면의 29%였다. 공원이 아니어도 재도록 놀이 카드 하나를 잠시 붙이고, 카드를 펼친 때, 목록을 펼친 때,
+//   라디오와 퀴즈가 뜬 때를 잰다 (글 줄 검사는 PAGE textHits). 도착 카드 하나가 화면의 20%를 넘으면 실패
+async function checkLeftColumn(p, sample, setTag, res) {
+  // 라디오와 퀴즈 카드는 지방 도시 모듈(서울 밖에 처음 나갈 때 받음)에 있다. 같은 모듈을 미리 받는다 (퀘스트 창 '전국 도시' 탭과 같은 길)
+  await p.evaluate(() => Promise.race([window.__game.loadCities?.(), new Promise(r => setTimeout(r, 20000))])).catch(() => {});
+  const fake = await p.evaluate(() => {
+    if (document.querySelector('#ui-nearby > div > .on')) return null;
+    const ids = 'jegi post yut kite fish busk picnic snow fire stone puddle bubble plane top pinwheel tuho meteor bell boat echo skip'.split(' ').map(k => 'journey-' + k);
+    const id = ids.find(i => !document.getElementById(i)); if (!id) return null;
+    const c = Object.assign(document.createElement('div'), { id, className: 'on' });
+    c.innerHTML = '<b>🌀 팽이치기</b><div>느려질 때 채로 치세요. 너무 자주 치면 넘어져요. 60초 넘게 돌려 보세요</div><button type="button">🌀 돌리기</button>';
+    document.body.appendChild(c);
+    return id;
+  });
+  await p.waitForTimeout(600);
+  const area = tag => p.evaluate(tg => {
+    const u = window.__uo, A = innerWidth * innerHeight;
+    for (const q of ['#journey-radio', '#city-quiz']) {
+      const e = document.querySelector(q); if (!e?.classList.contains('on') || !e.checkVisibility({ visibilityProperty: true })) continue;
+      const r = e.getBoundingClientRect(), f = r.width * r.height / A;
+      if (f > .2) u.seen.set('area ' + q, { a: q, b: 'more than 20% of the screen', w: Math.round(r.width), h: Math.round(r.height), ar: [r.left, r.top, r.right, r.bottom].map(Math.round), br: [], at: Math.round(f * 100) + '%', bt: '', tag: tg });
+    }
+  }, tag);
+  await setTag('left-card');
+  await p.evaluate(() => { if (!document.getElementById('hud').classList.contains('xp')) window.__uo.press('#where'); });
+  await p.waitForTimeout(900); await sample('left-card');
+  await p.evaluate(() => { const h = document.getElementById('hud'); if (h.classList.contains('xp')) h.click(); });
+  await p.waitForTimeout(700);
+  await setTag('left-nearby');
+  const tray = await p.evaluate(() => { const t = document.getElementById('ui-nearby'); if (!t || t.hidden) return false; t.open = true; return true; });
+  if (tray) { await p.waitForTimeout(700); await sample('left-nearby'); await p.evaluate(() => { document.getElementById('ui-nearby').open = false; }); }
+  res.leftTray = tray;
+  await setTag('left-radio');
+  const radio = await p.evaluate(() => { const r = document.getElementById('journey-radio'); if (!r) return false; r.innerHTML = '<b>📻 부산 지역 라디오</b><div>🚗 <span>둘레 도로에 차가 많아요</span></div><div>☀️ <span>맑고 바람이 조금 불어요</span></div><div>🎪 <span>오늘 초량 이바구길에서 작은 장이 열려요</span></div>'; r.classList.add('on'); return true; });
+  if (radio) { await p.waitForTimeout(900); await sample('left-radio'); await area('left-radio'); await p.evaluate(() => document.getElementById('journey-radio').classList.remove('on')); }
+  await setTag('left-quiz');
+  const quiz = await p.evaluate(() => { const q = document.getElementById('city-quiz'); if (!q) return false; q.innerHTML = '<button type="button" class="qz-x" data-i="-1">✕</button><div class="qz-k"><span>부산</span> 퀴즈</div><div class="qz-q">광역시 6곳 가운데 인구 순위는?</div><div class="qz-o"><button type="button" data-i="0"><kbd>1</kbd><span>1위</span></button><button type="button" data-i="1"><kbd>2</kbd><span>2위</span></button><button type="button" data-i="2"><kbd>3</kbd><span>3위</span></button></div><div class="qz-f"><span class="qz-h">1, 2, 3 키로 답, Esc 넘기기</span><button type="button" data-off="1">퀴즈 그만 보기</button></div>'; q.classList.add('on'); return true; });
+  if (quiz) { await p.waitForTimeout(900); await sample('left-quiz'); await area('left-quiz'); await p.evaluate(() => { const q = document.getElementById('city-quiz'); q.classList.remove('on'); q.innerHTML = ''; }); }
+  res.left = { tray, radio, quiz };
+  if (fake) await p.evaluate(id => document.getElementById(id)?.remove(), fake);
 }
 
 // 24차 비평: 걷기 화면만 재서 차, 내린 뒤, 비행, 비행 중 검색 도착의 겹침(소원 칩과 자동 운전, Follow와 장소 줄,

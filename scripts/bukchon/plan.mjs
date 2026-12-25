@@ -183,6 +183,7 @@ export function plan(b, set, { lanes, others }) {
     const c = all.filter(s => s.style === 'street' && s.len > 2.4).sort((p, q) => (q.lane > 3) - (p.lane > 3) || F.d(...q.d)[2] - F.d(...p.d)[2] || q.len - p.len)[0]; if (c && c.lane > 1.4) c.style = 'court';
   }
   if (set.shop) for (const s of all) if (s.style !== 'plain' && facesTo(F, s.d, set.shop) && s.len > 1.5) s.style = 'shop';
+  if (set.doors) for (const s of all) if (s.style === 'street' && s.len > 1.5 && set.doors.some(d => facesTo(F, s.d, d))) s.style = 'court';
   if (!gateRun && set.gate !== false) { const g = all.filter(s => s.style === 'street' && s.len > 2.2).sort((p, q) => p.lane - q.lane)[0]; if (g) g.gate = true; }
   const gmin = Math.min(...ground), gmax = Math.max(...ground), floor = (set.floor ?? 0) + Math.min(gmax + .25, gmin + 2.3);
   const base = set.base ?? ['sago', 'sago', 'brick'][H % 3];
