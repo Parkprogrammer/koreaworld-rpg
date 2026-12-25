@@ -281,7 +281,7 @@ pf.dispose();
 assert.ok(doubles.every(d => d.gone), 'avatars released');
 console.log('[PASS] officers on foot wear the citizen avatar');
 
-// 5. 과속: 제한속도보다 20 km/h 넘게 달리는 것을 70 m 안의 순찰차가 보면 수배 +1 (30초에 한 번)
+// 5. 과속: 순찰차 앞에서 제한속도를 넘겨 달려도 과속만으로는 수배가 오르지 않는다
 {
   const sig = (2166136261).toString(36) + ':0';
   globalThis.innerWidth = 1280;
@@ -300,30 +300,21 @@ console.log('[PASS] officers on foot wear the citizen avatar');
   const ST = createStreetTraffic();
   const run = async s => { for (let i = 0; i < 10 * s; i++) { ST.update(0.1); if (i % 10 === 0) await tick(); } };
   pc.motion[4] = 40;
-  car.speed = 65 / 3.6; await run(2);
-  assert.equal(got.length, 0, '65 in a 50 zone is under the threshold');
-  car.speed = 80 / 3.6; await run(2);
-  assert.equal(got.length, 1, '80 in a 50 zone seen by police: +1');
-  await run(10);
-  assert.equal(got.length, 1, 'once per 30 s');
-  pc.motion[4] = 120; await run(30);
-  assert.equal(got.length, 1, 'no police within 70 m, no star');
-  pc.motion[4] = 40; await run(2);
-  assert.equal(got.length, 2);
-  // 비행기, 헬기, 배는 길 위를 지나가도 제한속도 표지와 과속이 없다. 차로 돌아오면 다시 뜬다
+  car.speed = 80 / 3.6; await run(35);
+  assert.equal(got.length, 0, '80 in a 50 zone seen by police: no star');
+  // 비행기, 헬기, 배는 길 위를 지나가도 제한속도 표지가 없다. 차로 돌아오면 다시 뜬다
   assert.equal(sign.style.display, '', 'the limit sign shows in a car');
   for (const kind of ['plane', 'heli', 'boat']) {
     __game.fleet.currentSpec = { kind };
     await run(35);
     assert.equal(sign.style.display, 'none', 'no road speed limit in a ' + kind);
-    assert.equal(got.length, 2, 'no speeding in a ' + kind);
   }
   __game.fleet.currentSpec = { kind: 'moto' };
   car.speed = 0; await run(1);
   assert.equal(sign.style.display, '', 'the sign is back on a road vehicle');
   document.createElement = make;
   globalThis.__game = g0;
-  console.log('[PASS] speeding seen by police raises the wanted level');
+  console.log('[PASS] speeding alone does not raise the wanted level');
 }
 
 // 6. 순찰차는 1 km 안에서 건물에 가리지 않으면 플레이어를 본다(수배가 식지 않음). 가리면 못 본다
