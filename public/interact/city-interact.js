@@ -8,6 +8,7 @@ import { ageFareOf, flatBusAt, sggOf } from '../lib/age-fare.js';
 import { outShare, outFare } from '../lib/taxi-out.js';
 import { LUNAR, lunarLate } from '../lib/kr-holidays.js';
 import { termDay } from '../lib/sun-times.js';
+import { clinicWon } from '../lib/clinic-copay.js';
 import { logSpend } from '../lib/spend-log.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
 import { restEv, restFront } from '../lib/ev-charge.js';
@@ -651,7 +652,9 @@ export async function createCityInteract(g) {
     const sub = [T.lottoSub, ...(wait.length ? [fmt(T.lottoWait, { n: wait.reduce((a, x) => a + x.n, 0), d: ltDay(wait[0].d) })] : [])];
     return show(c.icon + ' ' + c.name, sub, rows, link);
   };
-  const agePrice = (name, n) => { const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
+  // 의원, 한의원 본인부담금(lib/clinic-copay.js): 해마다 바뀌는 진찰료, 토요일, 휴일, 밤 가산, 65세 이상 정액제 구간. 생계급여로 지내는 시민은 의료급여 값
+  let onAid = null; import('../god/body.js').then(m => { onAid = m.onLivelihood; }, () => {});
+  const agePrice = (name, n) => { const p = g.npc?.()?.life?.n, w = clinicWon(name, { age: +p?.age, aid: !!p && !!onAid?.(p), h: hourNow() }); if (w != null) return w; const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
   // 국가건강검진(J.checkup, 국민건강보험공단 일반건강검진): 만 20세 이상, 2년마다 출생 연도 짝홀이 그해와 같은 사람(사무직 기준), 본인부담 없음.
   //   깃든 시민의 나이로 출생 연도를 어림(생일 모름, 단순화). 그해 받았으면 다시 안 보임
   const CK_KEY = 'seoulworld-rpg.checkup.v1', yNow = () => new Date(Date.now() + 9 * 36e5).getUTCFullYear();
