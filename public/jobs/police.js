@@ -7,7 +7,9 @@ import { createCrew } from '../traffic-ext/emergency-crew.js';
 import { citizenWear, officerWear, policeWear } from '../npc/citizen-double.js';
 import { openCar, readyDoors } from '../traffic-ext/car-door.js';
 import { panel } from '../traffic-ext/subdue.js';
-import { card, lock } from '../life/carried.js';
+import { card } from '../life/carried.js';
+import { hold } from './hold.js';
+import { RIGHTS, spoken } from '../life/rights.js';
 import { choose } from './roles.js';
 
 const { sin, cos, atan2, hypot, min, max, abs, PI, ceil } = Math;
@@ -38,7 +40,7 @@ export const TALK = [
 const ORDINARY = new Set(['sedan', 'hatch', 'sedan_l', 'suv', 'suv_mid', 'kcar_box', 'ev']);
 
 export function create(c, D) {
-  const { THREE, scene, st, dispatch, agents } = c, crew = createCrew(c); const tails = [], leavers = []; /* 마무리를 이어 가는 동료, 제 갈 길을 가는 사람 */ let J = null, clock = 0, serial = 0;
+  const { THREE, scene, st, dispatch, agents } = c, crew = createCrew(c); const tails = [], leavers = []; /* 마무리를 이어 가는 동료, 제 갈 길을 가는 사람 */ let J = null, clock = 0, serial = 0, words = [], said = 0; /* 체포하며 알리는 말(life/rights.js) */
   const me = D.me, dist = (x, z) => { const p = me(); return hypot(p.x - x, p.z - z); };
   const title = k => NAMES[k][0], wall = m => crew.env.test(m.y, .3, crew.env.cars(m.x, m.z, 30));
 
@@ -134,10 +136,7 @@ export function create(c, D) {
     return best;
   }
   // 플레이어가 그 자리에서 붙들고 있다. to: 조금 옮겨 설 자리 [x, z] (누운 사람 곁)
-  function seize(m, to = null) {
-    const P = st.pos, y = P.y, x0 = P.x, z0 = P.z, [x, z] = to || [x0, z0], yaw = atan2(m.x - x, m.z - z), t0 = clock, seat = () => { const u = to ? min(1, (clock - t0) / .4) : 1; P.set(x0 + (x - x0) * u, y, z0 + (z - z0) * u); st.yaw = yaw; st.vy = 0; st.onGround = true; G()?.velVec?.set(0, 0, 0); const b = G()?.getPerson?.(); if (b) { b.position.copy(P); b.rotation.set(0, yaw, 0); b.visible = true; } return true; };
-    st.seat = seat; lock('subdue'); return { seat, yaw, x, z, at: (r = .68) => [x + sin(yaw) * r, z + cos(yaw) * r], do(name, arg) { seat.doing = name ? { do: name, still: true, arg } : null; }, free() { if (st.seat === seat) st.seat = null; lock('subdue', false); } };
-  }
+  const seize = (m, to = null) => hold(st, () => clock, m, to);
   function* arrest(j, m) {
     j.who = m; m.mortal = 'citizen'; const roll = j.roll(); let bolts = j.fled || roll < RULE.bolts[j.kind], tired = 0, broke = 0, told = '';
     for (;;) {
@@ -188,7 +187,7 @@ export function create(c, D) {
     }
     ask('', null); if (j.cuff) { const s = (st.pos.x - m.x) * cos(yaw) - (st.pos.z - m.z) * sin(yaw) < 0 ? -1 : 1, T = j.seat = seize(m, [m.x + cos(yaw) * .58 * s, m.z - sin(yaw) * .58 * s]); T.do('tend', { p: [0, .24, .56] }); }
     for (let t = 0; t < 1.5; t += j.dt) { m.act('pinned', { arg: { k: 1, c: t / 1.5 } }); yield; }
-    D.say('👮 묵비권을 행사할 수 있고, 변호인의 도움을 받을 수 있습니다'); globalThis.__koopSfx?.cue?.('suit_clink', .4, m.x, m.z);
+    words = RIGHTS(''); said = 0; globalThis.__koopSfx?.cue?.('suit_clink', .4, m.x, m.z);
     for (let t = 0; t < 1.6; t += j.dt) { m.act('pinned', { arg: { k: 1 - t / 1.6, c: 1 } }); yield; }
     j.seat?.free(); j.seat = null; m.hold = null; m.act('cuffed_back');
   }
@@ -275,7 +274,7 @@ export function create(c, D) {
     },
     away(k) { if (k.at) dispatch.call({ kind: 'police', x: k.x, z: k.z, y: c.ground(k.x, k.z), along: 6, reach: 140, onStop: r => setTimeout(() => r.release({ siren: false }), 15000) }); }, // 넘긴 신고에는 다른 순찰차가 간다
     frame(dt, now, addOb) {
-      clock = now; if (!dt) return; const j = J;
+      clock = now; if (!dt) return; const j = J; if (words.length && now > said) { const w = words.shift(); D.say(w); said = now + spoken(w); }
       if (j) { j.dt = dt; j.door?.step?.(); if (j.seat && (st.mode !== 'walk' || st.seat !== j.seat.seat)) { const s = j.seat; j.seat = null; s.free(); } try { if (j.tale.next().done && J === j) quit(); } catch (e) { console.warn('[police]', e); quit(); D.lost('신고를 마쳤습니다'); } }
       for (const t of [...tails]) { t.dt = dt; if (t.run.state !== 'there' || t.tale.next().done) tailEnd(t); }
       for (const l of [...leavers]) if ((l.t += dt) > 40 || l.t > 8 && dist(l.m.x, l.m.z) > 45) { l.m.remove(); leavers.splice(leavers.indexOf(l), 1); }

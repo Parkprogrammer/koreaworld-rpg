@@ -339,7 +339,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     Object.assign(st.car, { hp, wrecked, ev, vid, bent, dents, ai: null, onTakeover: null });
     if (dents) levels?.dent(dents);
   }
-  function selectVehicle(id, silent = false) {
+  function selectVehicle(id, silent = false, livery = '') {
     // 옛 실제 차명 id(테스트,저장 호환)는 data ui.fltA로 새 일반 id로 바꾼다
     if (!FleetSpecs[id]) id = UI.fltA[id] || FC[4];
     if (parked && id !== 'sedan_mid') {
@@ -354,7 +354,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     st.car.agl = null; st.car.power = 0; // 새 기체의 계기에 앞 기체 값이 남지 않게
     if (activeModel) { root.remove(activeModel); disposeObject3D(activeModel); }
     if (id !== BOAT_ID) { landId = id; boats.sack(); boats.solid(st.car, false); boats.show(st.car.pos, false); if (berth != null) { ports()?.free(berth); berth = null; } }
-    const model = createAircraft(id) || (id === BOAT_ID ? boats.model() : FleetModels.create(id));
+    const model = createAircraft(id, livery) || (id === BOAT_ID ? boats.model() : FleetModels.create(id));
     attach(model);
     // 아직 안 받은 차(저폴리 대신 모습)면 전체 팩을 받은 뒤 모델만 바꾼다(속도, 내구도, 자리는 그대로, 멈춤 없음)
     if (model.userData.ph) FleetModels.loadFleetFull().then(() => {

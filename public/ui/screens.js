@@ -179,7 +179,7 @@ export function screens(game, ic) {
     const rail = document.createElement('div');
     rail.className = 'job-list';
     body.prepend(rail);
-    const LOOK = { taxi: ['car','택시'], delivery: ['box','배달'], police: ['siren','경찰'], amb: ['pulse','구급'], fire: ['drop','소방'], doctor: ['hand','의사'], bus: ['bus','버스'], metro: ['train','지하철'], pilot: ['fly','여객기'] };
+    const LOOK = { taxi: ['car','택시'], delivery: ['box','배달'], police: ['siren','경찰'], amb: ['pulse','구급'], fire: ['drop','소방'], doctor: ['hand','의사'], bus: ['bus','버스'], metro: ['train','지하철'], pilot: ['fly','여객기'], ktx: ['train','KTX'], air: ['pulse','헬기'], tow: ['car','견인차'], fish: ['drop','어부'] };
     const photo = { police: 'vehicles/police_ev', amb: 'vehicles/ambulance', fire: 'vehicles/firetruck', pilot: 'vehicles/airliner' };
     const choose = i => {
       currentJob = i;
@@ -205,6 +205,7 @@ export function screens(game, ic) {
         const image = new Image();
         image.src = new URL((photo[id] || 'job-' + id) + '.webp', import.meta.url);
         image.alt = '';
+        if (['doctor','metro','ktx','air','tow','fish'].includes(id)) image.className = 'scene'; // a picture of the place, not a cut-out vehicle
         card.querySelector('.qbtn-row').before(image);
       }
       const wallet = document.createElement('span');

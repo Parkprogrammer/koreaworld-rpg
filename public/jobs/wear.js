@@ -26,3 +26,8 @@ export const crew = ({ shirt, vest, slacks = '#1b2029', hat = null }) => (p, loo
   const key = base(p, look, { top: shirt, bottom: slacks });
   return { gear: { ...(hat && { hat: ['duty', hat] }), chest: ['name', ['belt', '#141518']], sleeve: shirt, dye: { top: { [key]: shirt, Worker_Vest: vest, Worker_Yellow: vest }, legs: { Suit: slacks, Black: slacks }, feet: { Skin: '#17181b' } } } };
 };
+/** 현장 작업복: 견인차 기사, 어부. boots: 장화 */
+export const works = ({ cloth, vest, line = '#dfe5e8', hat = null, gloves = '#5a4a34', boots = false }) => (p, look) => {
+  const key = base(p, look, { top: cloth, bottom: cloth, shoes: '#1d1a18' }, false);
+  return { gear: { ...(hat && { hat }), gloves, ...(boots && { boots: 'winter-boots' }), chest: ['name', ['belt', '#141518']], sleeve: cloth, dye: { top: { [key]: cloth, Worker_Vest: vest, Worker_Yellow: line }, legs: { Brown: cloth, Brown_02: cloth, Brown2: '#1d2128' }, feet: { Brown: '#1d1a18', Brown2: '#101012' } } } };
+};

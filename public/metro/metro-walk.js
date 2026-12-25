@@ -1417,6 +1417,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     follow(t,path.frame(t.z).yaw);
     updateView(t,dt,now,train);
   }
+  let sky;
   function draw() {
     finishes.update();
     const t=trip, p=getPerson(), parent=p.parent, visible=p.visible;
@@ -1472,6 +1473,9 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
         // the exterior eye above it without moving the train, passengers
         // or platform. Ease back down after leaving a raised tile.
         const eye=camera.position,y=eye.y,r=t.ride;
+        // The sky follows the walking camera, which rests at the station: a long ride would leave it behind.
+        sky=sky?.parent===scene ? sky : scene.children.find(o => o.isSky);
+        sky?.position.set(eye.x,0,eye.z);
         try {
           if(r && t.station.intercity && r.speed>0) {
             // Regional viaducts are separate meshes above the terrain.

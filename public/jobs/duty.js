@@ -32,9 +32,9 @@ export function createDuty(c) {
   const dress = (id, wear) => { if (wear) { st.costume = { id: 'duty-' + id, dress: wear }; } else if (st.costume?.id?.startsWith('duty-')) st.costume = null; };
 
   // 근무 차: 부른 차와 같은 길로 곁의 길가에 세우고 탄다. 퇴근하면 전에 타던 차로 돌아간다
-  function takeCar(id) {
+  function takeCar(id, livery) {
     const F = G()?.fleet; if (!id || !F) return; now.oldCar = F.currentId;
-    if (F.currentId !== id) F.selectVehicle(id, true);
+    if (F.currentId !== id || livery) F.selectVehicle(id, true, livery);
     st.car.hp = 100; st.car.wrecked = false;
     if (st.mode === 'walk') G().toggleCar(true);
   }
@@ -112,12 +112,12 @@ export function createDuty(c) {
   async function start(role) {
     const R = ROLES[role]; if (!R) return false;
     if (now) { if (now.role === role) { stop('퇴근했습니다'); return false; } stop(''); }
-    if (st.metro && role !== 'metro' || st.airRide || st.stay || st.airCabin || !['walk', 'drive'].includes(st.mode) || c.coll?.airport?.inside && role !== 'pilot') { say('밖에 나와서 출근할 수 있어요'); return false; }
+    if (st.metro && role !== 'metro' && role !== 'ktx' || st.airRide || st.stay || st.airCabin || !['walk', 'drive'].includes(st.mode) || c.coll?.airport?.inside && role !== 'pilot') { say('밖에 나와서 출근할 수 있어요'); return false; }
     const [M, q] = await Promise.all([R.module(), G().ensureQuests(), R.car ? G().ensureFleet?.() : null]); if (now) return false;
     const p = me(), base = R.post?.map(k => c.dispatch.nearest?.(k, p.x, p.z, 60000)).filter(Boolean).sort((a, b) => a.d - b.d)[0];
     now = { role, at: Date.now(), count: 0, earned: 0, wait: 8, slot: -1, call: null, ring: null, unit: base?.name || '', base, m: { kind: 'duty', duty: true, idle: true, x: NaN, z: NaN, step, on: a => { const f = now?.m.acts.find(x => x[0] === a)?.[2]; if (f) { f(); return true; } return a === 'off'; } } };
     now.job = M.create(c, D, role); off = c.dispatch.add({ frame(dt, t, addOb) { const q = G()?.quests; if (now && q && q.dutyNow !== now.m) return stop('', false); /* 다른 일감을 새로 받았다 */ now?.job.frame?.(dt, t, addOb); } }); st.duty = now;
-    dress(role, now.job.wear); if (R.car && !now.job.ownCar) takeCar(R.car);
+    dress(role, now.job.wear); if (R.car && !now.job.ownCar) takeCar(R.car, R.livery);
     now.job.start?.(); idle(); say(`${R.icon} ${now.unit ? now.unit + ' ' : ''}${R.name} 근무를 시작합니다`); return !!q;
   }
   function stop(text, clear = true) {

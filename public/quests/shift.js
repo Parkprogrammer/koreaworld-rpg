@@ -13,7 +13,7 @@ export const JOB = {
   xp: { street: 150, amb: 220, fire: 200 },
 };
 // 출근해서 하는 근무(public/jobs/roles.js). 구급과 소방은 차만 몰아도 신고가 들어오던 119 일과 횟수를 함께 센다
-export const DUTY = ['police', 'amb', 'fire', 'doctor', 'bus', 'metro', 'pilot'];
+export const DUTY = ['police', 'amb', 'fire', 'doctor', 'bus', 'metro', 'pilot', 'ktx', 'air', 'tow', 'fish'];
 export const KINDS = ['taxi', 'delivery', 'street', ...DUTY];
 // 서울 중형택시 (2023.2 ~): 기본 4,800원에 1.6 km, 그 뒤 131 m마다 100원. 직선거리를 길 거리로 바꾸는 1.3배는 추정
 export const ROAD = 1.3;

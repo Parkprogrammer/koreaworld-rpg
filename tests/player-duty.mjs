@@ -109,6 +109,32 @@ for (const act of [(w, d) => d.stop(''), (w, d) => d.now.m.on('drop')]) { const 
   const { CASES } = await import('../public/jobs/doctor.js'); assert.equal(new Set(CASES.map(c => c[0])).size, CASES.length);
   for (const [say, find, opts] of CASES) { assert.equal(opts.length, 3); assert.equal(new Set(opts).size, 3); for (const s of [say, find, ...opts]) assert.ok(en[s], s); }
 }
+// ---- KTX: 달리는 동안의 확인 ----
+{
+  for (const [occ, want] of [['KTX 기관사', 'ktx'], ['응급헬기 기장', 'air'], ['견인차 기사', 'tow'], ['어부', 'fish'], ['항공기 기장', 'pilot'], ['지하철 기관사', 'metro']]) assert.equal(roleOf(occ), want, occ);
+  const { midAt, FAST } = await import('../public/jobs/metro.js'), L = 40000, v = 80, at = k => midAt(L * k + 1, L, v)?.[0]; assert.equal(at(.22), 'alert'); assert.equal(at(.52), 'neutral'); assert.equal(at(.4), undefined);
+  assert.equal(midAt(L * .22 + v * FAST.answer + 1, L, v), null, '늦으면 놓친다'); assert.equal(midAt(1200, 5000, v), null, '짧은 구간에는 없다'); assert.equal(midAt(L * .22 + 1, L, 5), null);
+}
+// ---- 견인차: 고리와 차의 끝 ----
+{
+  const { gripOf, RULE: T } = await import('../public/jobs/tow.js'), w = { x: 0, z: 0, yaw: 0, len: 4.6 }, f = gripOf([0, 3], 0, w), b = gripOf([0, -3], Math.PI, w);
+  assert.equal(f.nose, 1); assert.equal(b.nose, -1); assert.ok(Math.abs(f.d - .7) < 1e-9 && f.d < T.reach); assert.ok(f.skew < 1e-6 && b.skew < 1e-6, '앞뒤 어느 쪽을 보든 나란하면 된다'); assert.ok(gripOf([0, 3], Math.PI / 2, w).skew > T.skew, '가로로 대면 걸지 못한다'); assert.ok(gripOf([0, 9], 0, w).d > T.reach);
+}
+// ---- 응급헬기: 갈 병원과 시간 ----
+{
+  const { hospitalFor, limit } = await import('../public/jobs/air.js'), rows = json('data/bases/heli.json').heli.map(([name, x, z, kind, all]) => ({ name, x, z, kind, all: !!all })), q = rows[3], got = hospitalFor(rows, q.x + 5, q.z, false);
+  assert.ok(got.d <= 5.01 && rows.length > 5); const n = hospitalFor(rows, 0, 0, true); assert.ok(n === null || n.d >= hospitalFor(rows, 0, 0, false).d, '밤에는 뜨는 병원이 더 적다'); assert.equal(hospitalFor([], 0, 0, false), null); assert.ok(limit(9000) > limit(3000) && limit(0) > 60);
+}
+// ---- 어부: 줄 감기와 바다로 트인 쪽 ----
+{
+  const { wind, seaward } = await import('../public/jobs/fish.js'), play = wait => { const s = { k: 0, t: 0, slip: 0 }; let t = 0, r = ''; for (; t < 120 && r !== 'done'; t += .05) r = wind(s, .05, wait(s, t) ? 1 : 0, 0, Math.sin(t * 1.3)); return { ...s, sec: t, r }; };
+  const careful = play(s => s.t < .6), greedy = play(() => true); assert.equal(careful.r, 'done'); assert.equal(careful.slip, 0, '팽팽할 때 쉬면 미끄러지지 않는다'); assert.ok(careful.sec < 30, `${careful.sec}`); assert.ok(greedy.slip > 3, '마구 누르면 미끄러진다');
+  const s = { k: .5, t: .9, slip: 0 }; wind(s, .05, 0, 1); assert.ok(s.t < .45, '풀어 주면 줄이 느슨해진다');
+  const open = seaward(0, 0, (x, z) => z > -40); assert.ok(open && Math.cos(open.a) > 0); assert.equal(seaward(0, 0, (x, z) => Math.hypot(x, z) < 120), null, '막힌 물가');
+}
+{ // 새 일은 신고가 없을 때 퇴근해도 장면에 아무것도 남기지 않는다
+  for (const r of ['tow', 'fish', 'air']) { const fetch0 = globalThis.fetch; globalThis.fetch = async () => ({ json: async () => json('data/bases/heli.json') }); globalThis.document.baseURI = 'http://localhost/'; const w = world(), n = w.c.scene.children.length, d = globalThis.__koopDuty = createDuty(w.c); assert.equal(await d.start(r), true, r); await w.go(1); d.stop(''); assert.equal(d.role, null); assert.equal(w.st.costume, null); assert.equal(w.services.size, 0); assert.equal(w.c.scene.children.length, n, r); assert.equal(w.paid.length, 0); globalThis.fetch = fetch0; }
+}
 for (const R of Object.values(ROLES)) assert.equal(typeof (await R.module()).create, 'function', R.name);
 console.log('player duty OK');
 process.exit(0);
