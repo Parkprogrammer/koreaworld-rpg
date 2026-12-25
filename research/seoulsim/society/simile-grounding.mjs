@@ -815,11 +815,17 @@ export function runCitizenPanel(mindsMap, options = {}) {
   const allMinds = toMindArray(mindsMap);
   const rawMaxSample = safeNum(o.maxSample, safeNum(o.sampleSize, 200));
   const maxSample = Math.max(1, Math.min(2000, Math.round(rawMaxSample)));
-  const seed = typeof o.seed === 'string' && o.seed.trim()
-    ? cleanText(o.seed).slice(0, 64)
-    : Math.floor(safeNum(o.seed, 1));
+  const rawSeed = o.seed;
+  const seed = typeof rawSeed === 'string' && rawSeed.trim()
+    ? cleanText(rawSeed).slice(0, 64)
+    : Math.floor(safeNum(rawSeed, 1));
   const noiseScale = cl(safeNum(o.noise, 0.16), 0, 1);
-  const calibration = o.calibration && typeof o.calibration === 'object' ? o.calibration : null;
+  const rawCalibration = o.calibration;
+  const calibration = rawCalibration && typeof rawCalibration === 'object' ? rawCalibration : null;
+  const rawAllocationMode = o.allocationMode;
+  const rawTruth = o.truth;
+  const rawRetest = o.retest;
+  const rawMarginalTruth = o.marginalTruth;
   const timestampUtcMs = Date.now();
 
   if (!allMinds.length) {
@@ -871,35 +877,56 @@ export function runCitizenPanel(mindsMap, options = {}) {
   const w2 = sample.map(m => respondentWave(m, 'w2', seed, noiseScale, calibration));
 
   let distributionFirst = null;
-  if (o.allocationMode === 'distribution_first') {
-    const rawTargets = o.targetDistributions && typeof o.targetDistributions === 'object' && !Array.isArray(o.targetDistributions)
-      ? o.targetDistributions
+  if (rawAllocationMode === 'distribution_first') {
+    const rawTargetDistributions = o.targetDistributions;
+    const rawWorldBrief = o.worldBrief;
+    const rawSdRatioBounds = o.sdRatioBounds;
+    const rawTargets = rawTargetDistributions && typeof rawTargetDistributions === 'object' && !Array.isArray(rawTargetDistributions)
+      ? rawTargetDistributions
       : null;
     const dfItems = {};
     let sdSum = 0;
     let tvdSum = 0;
     for (const it of PANEL_ITEMS) {
+      const itemDomain = it.id === 'op_wfh' ? 'commute' : (it.id === 'trust' ? 'civic' : 'micro_econ');
       const itemTarget = rawTargets && !DANGEROUS_KEYS.has(it.id) && Object.hasOwn(rawTargets, it.id)
         ? rawTargets[it.id]
         : null;
       const dfRes = allocateDistributionFirst(
         sample,
         {
-          domain: it.id === 'op_wfh' ? 'commute' : (it.id === 'trust' ? 'civic' : 'micro_econ'),
+          domain: itemDomain,
           options: [1, 2, 3, 4, 5],
           refSd: REF_LIKERT_SD,
           ...(itemTarget ? { targetDistribution: itemTarget } : {}),
-          ...(o.worldBrief ? { worldBrief: o.worldBrief } : {}),
+          ...(rawWorldBrief ? { worldBrief: rawWorldBrief } : {}),
         },
         {
           seed: `${seed}:df:${it.id}`,
-          sdRatioBounds: o.sdRatioBounds,
+          sdRatioBounds: rawSdRatioBounds,
           scoreFn: (m, idx) => w1[idx]?.[it.id] ?? 3,
+        },
+      );
+      const dfResW2 = allocateDistributionFirst(
+        sample,
+        {
+          domain: itemDomain,
+          options: [1, 2, 3, 4, 5],
+          refSd: REF_LIKERT_SD,
+          targetDistribution: dfRes.calibratedShares,
+        },
+        {
+          seed: `${seed}:df:w2:${it.id}`,
+          sdRatioBounds: dfRes.sdRatioBounds,
+          scoreFn: (m, idx) => w2[idx]?.[it.id] ?? 3,
         },
       );
       for (let i = 0; i < n; i++) {
         if (dfRes.assignments[i]) {
           w1[i][it.id] = cl(Math.round(dfRes.assignments[i].value), 1, 5);
+        }
+        if (dfResW2.assignments[i]) {
+          w2[i][it.id] = cl(Math.round(dfResW2.assignments[i].value), 1, 5);
         }
       }
       dfItems[it.id] = {
@@ -934,13 +961,13 @@ export function runCitizenPanel(mindsMap, options = {}) {
   const raw = summarizePanelSlice(sample, w1, games, uniformWeights, calibration);
   const weighted = summarizePanelSlice(sample, w1, games, kosisWeights, calibration);
   const diversity = computeDiversity(sample, w1, w2);
-  const normAcc = evaluateNormalizedAccuracy(sample, w1, o.truth, o.retest);
+  const normAcc = evaluateNormalizedAccuracy(sample, w1, rawTruth, rawRetest);
 
   let marginalTvd = null;
-  if (o.marginalTruth && typeof o.marginalTruth === 'object' && !Array.isArray(o.marginalTruth)) {
+  if (rawMarginalTruth && typeof rawMarginalTruth === 'object' && !Array.isArray(rawMarginalTruth)) {
     const panelItemIds = new Set(PANEL_ITEMS.map(it => it.id));
     marginalTvd = {};
-    for (const [itemId, targetDist] of Object.entries(o.marginalTruth)) {
+    for (const [itemId, targetDist] of Object.entries(rawMarginalTruth)) {
       if (DANGEROUS_KEYS.has(itemId) || !panelItemIds.has(itemId)) continue;
       if (!Array.isArray(targetDist) || targetDist.length !== 5) continue;
       const cleanDist = targetDist.map(v => safeNum(v, NaN));

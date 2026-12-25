@@ -601,7 +601,99 @@ await section('9. Calibrated O(1) Distribution-First Allocation (over-dispersion
   const panelDf = runCitizenPanel(minds, { allocationMode: 'distribution_first', seed: 42 });
   assert.equal(panelDf.distributionFirst?.enabled, true);
   assert.ok(panelDf.distributionFirst.sdRatioMean >= 0.85 && panelDf.distributionFirst.sdRatioMean <= 1.10);
+  assert.ok(
+    panelDf.diversity.testRetestConsistency >= 0.65,
+    `distribution_first must calibrate w2 consistently for high testRetestConsistency, got ${panelDf.diversity.testRetestConsistency}`,
+  );
+  const panelDf12 = runCitizenPanel(minds.slice(0, 12), { allocationMode: 'distribution_first', seed: 42 });
+  assert.ok(
+    panelDf12.diversity.testRetestConsistency >= 0.50,
+    `12-mind distribution_first testRetestConsistency must stay high vs uncalibrated ~0.30, got ${panelDf12.diversity.testRetestConsistency}`,
+  );
   assertFiniteNoNegZero(panelDf, 'panelDf');
+
+  // (e) Regression: Equal-value options preserve rawTargetShares, simplex sum=1, sum(quotas)=N, 0 undefined assignments
+  const minds20 = minds.slice(0, 20);
+  for (const eqVal of [0, 1, 3]) {
+    const eqRes = allocateDistributionFirst(minds20, {
+      options: [
+        { id: 'a', value: eqVal },
+        { id: 'b', value: eqVal },
+        { id: 'c', value: eqVal },
+      ],
+      targetDistribution: [0.3, 0.4, 0.3],
+    }, { seed: `eq_${eqVal}` });
+    assert.equal(eqRes.dampingApplied, 'none', `equal-value (${eqVal}) must not damp/expand`);
+    assert.deepStrictEqual(eqRes.calibratedShares, [0.3, 0.4, 0.3]);
+    assert.equal(eqRes.quotas.reduce((a, b) => a + b, 0), 20);
+    assert.equal(eqRes.assignments.length, 20);
+    assert.ok(eqRes.assignments.every(a => a && typeof a.optionId === 'string'), 'zero undefined assignments on equal-value options');
+    const empSum = eqRes.empiricalShares.reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(empSum - 1) < 1e-3, `empiricalShares must sum to 1, got ${empSum}`);
+    assertFiniteNoNegZero(eqRes, `eqRes_${eqVal}`);
+  }
+
+  // (f) Regression: K-aware default refSd (K=2 balanced untouched, K=2 collapsed expands; K=3 uniform untouched, K=3 bimodal damps)
+  const binBal = allocateDistributionFirst(minds20, {
+    options: ['stay', 'switch'],
+    targetDistribution: [0.5, 0.5],
+  }, { seed: 'k2_bal' });
+  assert.equal(binBal.dampingApplied, 'none', `K=2 balanced [0.5,0.5] must not be damped, got ${binBal.dampingApplied}`);
+  assert.equal(binBal.tvdVsRawTarget, 0);
+  assert.deepStrictEqual(binBal.calibratedShares, [0.5, 0.5]);
+
+  const binColl = allocateDistributionFirst(minds20, {
+    options: [0, 1],
+    targetDistribution: [0.98, 0.02],
+  }, { seed: 'k2_coll' });
+  assert.equal(binColl.dampingApplied, 'mode_collapse_expanded', 'K=2 collapsed [0.98,0.02] must still expand');
+  assert.ok(binColl.calibratedSdRatio >= 0.85 && binColl.calibratedSdRatio <= 1.10);
+
+  const triUnif = allocateDistributionFirst(minds.slice(0, 30), {
+    options: [1, 2, 3],
+    targetDistribution: [1 / 3, 1 / 3, 1 / 3],
+  }, { seed: 'k3_unif' });
+  assert.equal(triUnif.dampingApplied, 'none', `K=3 uniform must not be over-damped, got ${triUnif.dampingApplied}`);
+
+  const triBimodal = allocateDistributionFirst(minds.slice(0, 30), {
+    options: [1, 2, 3],
+    targetDistribution: [0.5, 0, 0.5],
+  }, { seed: 'k3_bi' });
+  assert.equal(triBimodal.dampingApplied, 'over_dispersion_damped', 'K=3 bimodal [0.5,0,0.5] must damp cleanly');
+  assert.ok(triBimodal.calibratedSdRatio >= 0.85 && triBimodal.calibratedSdRatio <= 1.10);
+
+  // (g) Regression: Ordered mode sorts options ascending by value (descending options must NOT invert citizen scores)
+  const descRes = allocateDistributionFirst(minds.slice(0, 10), {
+    mode: 'ordered',
+    options: [{ id: 'hi', value: 5 }, { id: 'lo', value: 1 }],
+    targetDistribution: [0.5, 0.5],
+  }, { seed: 'desc_ord', scoreFn: (_m, idx) => idx });
+  assert.equal(descRes.assignments[0].optionId, 'lo', 'lowest-score citizen must receive value=1 (lo)');
+  assert.equal(descRes.assignments[0].value, 1);
+  assert.equal(descRes.assignments[9].optionId, 'hi', 'highest-score citizen must receive value=5 (hi)');
+  assert.equal(descRes.assignments[9].value, 5);
+
+  const desc5 = allocateDistributionFirst(minds.slice(0, 15), {
+    mode: 'ordered',
+    options: [5, 4, 3, 2, 1],
+    targetDistribution: [0.2, 0.2, 0.2, 0.2, 0.2],
+  }, { seed: 'desc_5', scoreFn: (_m, idx) => idx });
+  assert.equal(desc5.assignments[0].value, 1);
+  assert.equal(desc5.assignments[14].value, 5);
+
+  // (h) Regression: Categorical attrs, payoffs, and riskProb passthrough in allocateDistributionFirst
+  const catPass = allocateDistributionFirst(minds.slice(0, 12), {
+    domain: 'micro_econ',
+    options: [
+      { id: 'target', value: 1, attrs: [80, 70], payoffs: [50, 20], riskProb: 0.8 },
+      { id: 'comp', value: 2, attrs: [70, 80], payoffs: [10, 80], riskProb: 0.6 },
+      { id: 'decoy', value: 3, attrs: [75, 65], payoffs: [10, 10], riskProb: 0.5 },
+    ],
+    targetDistribution: [0.5, 0.35, 0.15],
+  }, { seed: 'cat_pass' });
+  assert.equal(catPass.assignmentMode, 'categorical', 'attrs/payoffs/riskProb must auto-activate categorical mode');
+  assert.equal(catPass.assignments.length, 12);
+  assertFiniteNoNegZero(catPass, 'catPass');
 });
 
 // 10. Adversarial Hardening Matrix
@@ -648,6 +740,113 @@ await section('10. Adversarial hardening matrix (TOCTOU, sparse arrays, -0, prot
   assert.equal(allocGainReads, 1, `allocateDistributionFirst must read ro.gain once, read ${allocGainReads} times`);
   assertFiniteNoNegZero(allocT, 'allocT');
 
+  // Single-read TOCTOU traps across toMindArraySafe, readMindTraits, inspectBehavioralHistory, aggregateBehavioralHistory, runCitizenPanel
+  const flipOnce = (val) => {
+    let n = 0;
+    return {
+      get() { n += 1; return n === 1 ? val : null; },
+      count: () => n,
+    };
+  };
+
+  // toMindArraySafe array element getter
+  const evilArr = [];
+  const fArrElem = flipOnce(makeTestMind('evil_arr_0'));
+  Object.defineProperty(evilArr, 0, { enumerable: true, get: fArrElem.get });
+  const aggEvilArr = aggregateBehavioralHistory(evilArr);
+  assert.equal(aggEvilArr.sampleCount, 1);
+  assert.equal(fArrElem.count(), 1, `toMindArraySafe must read mindsMap[0] once, read ${fArrElem.count()} times`);
+
+  const evilArr2 = [];
+  const fArrElem2 = flipOnce(makeTestMind('evil_arr_1'));
+  Object.defineProperty(evilArr2, 0, { enumerable: true, get: fArrElem2.get });
+  const allocEvilArr = allocateDistributionFirst(evilArr2, { options: [1, 2, 3] });
+  assert.equal(allocEvilArr.sampleCount, 1);
+  assert.equal(fArrElem2.count(), 1);
+
+  // readMindTraits getters on p, psyche, grounding, biasProfile
+  const evilMindTraits = { id: 'evil_traits' };
+  const fP = flipOnce({ age: 34, inc: 400, commH: 1.0, workH: 8 });
+  const fPs = flipOnce({ b5: [0.1, 0.2, 0.3, 0.4, 0.5], jeong: 60, nunchi: 55, stress: true, src: 'money', lonely: false });
+  const fBp = flipOnce({ lossAversion: 0.62, statusQuoBias: 0.55, trustPrior: 0.48 });
+  const fGr = flipOnce({});
+  Object.defineProperty(evilMindTraits, 'p', { enumerable: true, get: fP.get });
+  Object.defineProperty(evilMindTraits, 'psyche', { enumerable: true, get: fPs.get });
+  Object.defineProperty(evilMindTraits, 'grounding', {
+    enumerable: true,
+    get() {
+      const g = fGr.get();
+      if (g) Object.defineProperty(g, 'biasProfile', { enumerable: true, get: fBp.get });
+      return g;
+    },
+  });
+  const brEvil = computeBoundedRationalityProfile(evilMindTraits);
+  assert.equal(brEvil.id, 'evil_traits');
+  assert.equal(fP.count(), 1);
+  assert.equal(fPs.count(), 1);
+  assert.equal(fGr.count(), 1);
+  assert.equal(fBp.count(), 1);
+
+  // inspectBehavioralHistory single-read getter traps on behavioralHistory & its fields
+  const bhSample = createBehavioralHistory(makeTestMind('insp_t'));
+  recordBehavioralEvent({ id: 'insp_t', behavioralHistory: bhSample }, { t: 12, domain: 'spending', action: 'cut_discretionary', outcome: -0.3, magnitude: 0.6, context: 'cpi' });
+  const fBhEvents = flipOnce(bhSample.events);
+  const fBhLastT = flipOnce(bhSample.lastRecordedT);
+  const fBhDomCounts = flipOnce(bhSample.domainCounts);
+  const fBhDomMeans = flipOnce(bhSample.domainMeanOutcome);
+  const bhTrapObj = { schema: BEHAVIORAL_HISTORY_SCHEMA, totalRecorded: 1, maxEvents: 24 };
+  Object.defineProperty(bhTrapObj, 'events', { enumerable: true, get: fBhEvents.get });
+  Object.defineProperty(bhTrapObj, 'lastRecordedT', { enumerable: true, get: fBhLastT.get });
+  Object.defineProperty(bhTrapObj, 'domainCounts', { enumerable: true, get: fBhDomCounts.get });
+  Object.defineProperty(bhTrapObj, 'domainMeanOutcome', { enumerable: true, get: fBhDomMeans.get });
+  const fMindBh = flipOnce(bhTrapObj);
+  const evilInspMind = { id: 'insp_t' };
+  Object.defineProperty(evilInspMind, 'behavioralHistory', { enumerable: true, get: fMindBh.get });
+  const inspRes = inspectBehavioralHistory(evilInspMind);
+  assert.equal(inspRes.ok, true);
+  assert.equal(inspRes.eventCount, 1);
+  assert.equal(inspRes.lastRecordedT, 12);
+  assert.ok(fMindBh.count() <= 1, `inspectBehavioralHistory must read behavioralHistory <= 1, read ${fMindBh.count()}`);
+  assert.ok(fBhEvents.count() <= 1, `inspectBehavioralHistory must read bh.events <= 1, read ${fBhEvents.count()}`);
+  assert.ok(fBhLastT.count() <= 1, `inspectBehavioralHistory must read bh.lastRecordedT <= 1, read ${fBhLastT.count()}`);
+  assert.ok(fBhDomCounts.count() <= 1, `inspectBehavioralHistory must read bh.domainCounts <= 1, read ${fBhDomCounts.count()}`);
+  assert.ok(fBhDomMeans.count() <= 1, `inspectBehavioralHistory must read bh.domainMeanOutcome <= 1, read ${fBhDomMeans.count()}`);
+
+  // aggregateBehavioralHistory single-read getter traps
+  const fAggBhEvents = flipOnce(bhSample.events);
+  const fAggDomCounts = flipOnce(bhSample.domainCounts);
+  const aggBhTrap = { schema: BEHAVIORAL_HISTORY_SCHEMA };
+  Object.defineProperty(aggBhTrap, 'events', { enumerable: true, get: fAggBhEvents.get });
+  Object.defineProperty(aggBhTrap, 'domainCounts', { enumerable: true, get: fAggDomCounts.get });
+  const fAggMindBh = flipOnce(aggBhTrap);
+  const evilAggMind = { id: 'agg_t' };
+  Object.defineProperty(evilAggMind, 'behavioralHistory', { enumerable: true, get: fAggMindBh.get });
+  const aggTrapRes = aggregateBehavioralHistory([evilAggMind]);
+  assert.equal(aggTrapRes.sampleCount, 1);
+  assert.equal(aggTrapRes.populatedCount, 1);
+  assert.equal(fAggMindBh.count(), 1);
+  assert.equal(fAggBhEvents.count(), 1);
+  assert.equal(fAggDomCounts.count(), 1);
+
+  // runCitizenPanel single-read getter traps on seed, targetDistributions, worldBrief, sdRatioBounds
+  const panelMinds = [makeTestMind('pm_0'), makeTestMind('pm_1'), makeTestMind('pm_2'), makeTestMind('pm_3')];
+  const fPanelSeed = flipOnce('panel_seed_1');
+  const fPanelTargets = flipOnce({ trust: [0.1, 0.2, 0.4, 0.2, 0.1] });
+  const fPanelBrief = flipOnce({ gameDay: 2, cpiYoY: 3.1 });
+  const fPanelBounds = flipOnce([0.85, 1.10]);
+  const panelOpts = { allocationMode: 'distribution_first' };
+  Object.defineProperty(panelOpts, 'seed', { enumerable: true, get: fPanelSeed.get });
+  Object.defineProperty(panelOpts, 'targetDistributions', { enumerable: true, get: fPanelTargets.get });
+  Object.defineProperty(panelOpts, 'worldBrief', { enumerable: true, get: fPanelBrief.get });
+  Object.defineProperty(panelOpts, 'sdRatioBounds', { enumerable: true, get: fPanelBounds.get });
+  const panelTrapRes = runCitizenPanel(panelMinds, panelOpts);
+  assert.equal(panelTrapRes.ok, true);
+  assert.equal(panelTrapRes.distributionFirst?.enabled, true);
+  assert.ok(fPanelSeed.count() <= 1, `runCitizenPanel must read seed <= 1, read ${fPanelSeed.count()}`);
+  assert.ok(fPanelTargets.count() <= 1, `runCitizenPanel must read targetDistributions <= 1, read ${fPanelTargets.count()}`);
+  assert.ok(fPanelBrief.count() <= 1, `runCitizenPanel must read worldBrief <= 1, read ${fPanelBrief.count()}`);
+  assert.ok(fPanelBounds.count() <= 1, `runCitizenPanel must read sdRatioBounds <= 1, read ${fPanelBounds.count()}`);
+
   // (b) Sparse array prototype trap
   let trapHits = 0;
   Object.defineProperty(Array.prototype, 0, {
@@ -675,7 +874,74 @@ await section('10. Adversarial hardening matrix (TOCTOU, sparse arrays, -0, prot
     delete Array.prototype[0];
   }
 
-  // (c) Extreme numerics, -0, non-coercible objects, whitespace-padded >32-char forbidden keys, banned punct
+  // (c) Duplicate option IDs, forbidden-key collision guards, and extra Object.prototype keys
+  const dupChoice = evaluateBoundedRationalChoice(mT, {
+    domain: 'micro_econ',
+    options: [
+      { id: 'same', netValue: 10 },
+      { id: 'same', netValue: 0 },
+    ],
+  });
+  assert.equal(Object.keys(dupChoice.probabilities).length, 2, 'duplicate IDs must produce 2 distinct keys');
+  assert.equal(Object.keys(dupChoice.utilities).length, 2);
+  assert.equal(Object.keys(dupChoice.hyperRationalUtilities).length, 2);
+  const dupSum = Object.values(dupChoice.probabilities).reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(dupSum - 1) < 0.01, `duplicate ID probabilities must sum to ~1, got ${dupSum}`);
+
+  const collideChoice = evaluateBoundedRationalChoice(mT, {
+    domain: 'micro_econ',
+    options: [
+      { id: 'opt_1', netValue: 10 },
+      { id: '__proto__', netValue: 0 },
+      { id: 'isPrototypeOf', netValue: 2 },
+      { id: 'toLocaleString', netValue: 3 },
+      { id: '__defineGetter__', netValue: 4 },
+      { id: '__lookupSetter__', netValue: 1 },
+    ],
+  });
+  assert.equal(Object.keys(collideChoice.probabilities).length, 6, 'forbidden-key rename must never collide with opt_1');
+  assert.ok(!Object.hasOwn(collideChoice.probabilities, 'isPrototypeOf'));
+  assert.ok(!Object.hasOwn(collideChoice.probabilities, 'toLocaleString'));
+  assert.ok(!Object.hasOwn(collideChoice.probabilities, '__defineGetter__'));
+  assert.ok(!Object.hasOwn(collideChoice.probabilities, '__lookupSetter__'));
+  const colSum = Object.values(collideChoice.probabilities).reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(colSum - 1) < 0.01, `colliding choice probabilities must sum to ~1, got ${colSum}`);
+
+  const domDup = detectAsymmetricDominance([
+    { id: 'opt_1', quality: 80, cost: 40 },
+    { id: '__proto__', quality: 75, cost: 45 },
+    { id: 'opt_1', quality: 60, cost: 20 },
+  ]);
+  assert.equal(new Set(domDup.map(x => x.id)).size, 3, 'detectAsymmetricDominance must deduplicate option IDs');
+
+  const allocCollide = allocateDistributionFirst([mT, makeTestMind('ac_2')], {
+    mode: 'categorical',
+    options: [
+      { id: 'opt_2', value: 1, netValue: 10 },
+      { id: '__proto__', value: 2, netValue: 0 },
+    ],
+    targetDistribution: [0.5, 0.5],
+  }, { seed: 'ac_col' });
+  assert.equal(new Set(allocCollide.options.map(x => x.id)).size, 2, 'allocateDistributionFirst must deduplicate colliding IDs');
+  assert.equal(allocCollide.assignments.length, 2);
+
+  // (d) Corrupted bh metadata hardening in ensureBehavioralHistory
+  const mCorrupt = makeTestMind('corrupt_meta');
+  ensureBehavioralHistory(mCorrupt);
+  mCorrupt.behavioralHistory.maxEvents = NaN;
+  mCorrupt.behavioralHistory.nextSeq = NaN;
+  mCorrupt.behavioralHistory.totalRecorded = NaN;
+  const rCorr = recordBehavioralEvent(mCorrupt, { t: 5, domain: 'spending', action: 'cut_discretionary', outcome: -0.1, magnitude: 0.4, context: 'fix' });
+  assert.equal(rCorr.recorded, true);
+  assert.ok(Number.isFinite(rCorr.event.seq) && rCorr.event.seq === 0);
+  assert.ok(Number.isFinite(rCorr.totalRecorded) && rCorr.totalRecorded === 1);
+  assert.equal(mCorrupt.behavioralHistory.maxEvents, MAX_BEHAVIORAL_EVENTS);
+  for (let i = 0; i < 30; i++) {
+    recordBehavioralEvent(mCorrupt, { t: 10 + i, domain: 'spending', action: 'cut_discretionary', outcome: 0, magnitude: 0.3, context: `ev_${i}` });
+  }
+  assert.equal(mCorrupt.behavioralHistory.events.length, MAX_BEHAVIORAL_EVENTS, 'ring-buffer cap must still evict after metadata repair');
+
+  // (e) Extreme numerics, -0, non-coercible objects, whitespace-padded >32-char forbidden keys, banned punct
   const nonCoercible = { toString: 1, valueOf: 1 };
   const nullProto = Object.create(null);
   nullProto.id = 'np_1';
@@ -785,6 +1051,13 @@ await section('12. Live MindService HTTP GET /behavioral-history parity & read-o
     assert.equal(unkRes.data.promoted, false);
     assert.equal(unkRes.data.eventCount, 0);
 
+    // Valid Unicode boundary cases: 64 astral emojis (128 UTF-16 code units) & 512-char raw padded ID
+    const emoji64Res = await reqJson(`${base}/behavioral-history?id=${encodeURIComponent('😀'.repeat(64))}`);
+    assert.equal(emoji64Res.status, 200, '64 astral emojis (128 UTF-16 code units) must succeed');
+    const pad512Res = await reqJson(`${base}/behavioral-history?id=${'%20'.repeat(506)}http_5`);
+    assert.equal(pad512Res.status, 200, '512-char raw whitespace-padded ID must succeed');
+    assert.equal(pad512Res.data.id, 'http_5');
+
     assert.equal(ms.hot.size, hotBefore, 'read-only GET must not grow ms.hot');
     assert.equal(ms.cold.size, coldBefore, 'read-only GET must not consume ms.cold');
     assert.equal(ms.promotions, promBefore, 'read-only GET must not increment ms.promotions');
@@ -806,6 +1079,12 @@ await section('12. Live MindService HTTP GET /behavioral-history parity & read-o
       '?id=http_5%0d%0a',
       '?id=%09http_5',
       '?id=bad%00id',
+      '?id=%C2%85',
+      '?id=%C2%85http_5',
+      '?id=%EF%BB%BF',
+      '?id=%EF%BB%BFhttp_5',
+      `?id=${encodeURIComponent('😀'.repeat(65))}`,
+      `?id=${'%20'.repeat(507)}http_5`,
       '?id=bad%E2%80%94id',
       '?id=bad%E2%80%93id',
       '?id=bad%C2%B7id',

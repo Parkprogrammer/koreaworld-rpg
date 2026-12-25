@@ -83,7 +83,8 @@ const round4 = v => {
 // en dash, em dash, middle dot (built from char codes so this file stays clean for the repo punctuation check)
 const AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0xb7) + ']', 'g');
 const HAS_AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0xb7) + ']');
-const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f-\x9f\ufeff]/;
+const MAX_RAW_ID_LEN = 512;
 
 function hasAblateTag(o, tag, boolKey, directFalseKeys = []) {
   if (!o || typeof o !== 'object') return false;
@@ -142,7 +143,7 @@ const DANGEROUS_KEYS = new Set([
 ]);
 const parseValidId = v => {
   if (typeof v === 'string') {
-    if (CONTROL_CHAR_RE.test(v)) return '';
+    if (v.length > MAX_RAW_ID_LEN || CONTROL_CHAR_RE.test(v)) return '';
     const s = v.trim();
     if (
       !s ||
@@ -1122,7 +1123,13 @@ export function serve(ms, port = 8787, opts = {}) {
             return send(400, { ok: false, error: 'bad_request', detail: 'duplicate id parameter', estimated: true });
           }
           const rawId = allIds[0];
-          if (typeof rawId !== 'string' || CONTROL_CHAR_RE.test(rawId)) {
+          if (typeof rawId !== 'string') {
+            return send(400, { ok: false, error: 'bad_request', detail: 'valid id required', estimated: true });
+          }
+          if (rawId.length > MAX_RAW_ID_LEN) {
+            return send(400, { ok: false, error: 'bad_request', detail: 'id exceeds maximum raw length', estimated: true });
+          }
+          if (CONTROL_CHAR_RE.test(rawId)) {
             return send(400, { ok: false, error: 'bad_request', detail: 'id contains control characters', estimated: true });
           }
           const id = parseValidId(rawId);

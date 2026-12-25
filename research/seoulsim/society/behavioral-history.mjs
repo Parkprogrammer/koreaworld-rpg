@@ -93,6 +93,13 @@ const FORBIDDEN_OBJECT_KEYS = new Set([
   'toString',
   'valueOf',
   'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  'toLocaleString',
+  '__defineGetter__',
+  '__defineSetter__',
+  '__lookupGetter__',
+  '__lookupSetter__',
 ]);
 
 const MAX_SCAN_EVENTS = 128;
@@ -122,6 +129,24 @@ function isForbiddenKey(k) {
   const firstToken = t.split(/\s+/, 1)[0];
   if (FORBIDDEN_OBJECT_KEYS.has(firstToken)) return true;
   return false;
+}
+
+function allocateUniqueOptionId(rawId, fallbackBase, usedIds) {
+  const cleaned = scrubText(rawId, 48);
+  let base = cleaned && !isForbiddenKey(cleaned) ? cleaned : fallbackBase;
+  if (isForbiddenKey(base)) base = 'opt';
+  let candidate = base;
+  if (usedIds.has(candidate) || isForbiddenKey(candidate)) {
+    let suffix = 2;
+    while (suffix < 1000) {
+      const stem = base.slice(0, Math.max(1, 48 - String(suffix).length - 1));
+      candidate = `${stem}_${suffix}`;
+      if (!usedIds.has(candidate) && !isForbiddenKey(candidate)) break;
+      suffix += 1;
+    }
+  }
+  usedIds.add(candidate);
+  return candidate;
 }
 
 function cleanZero(v) {
@@ -385,13 +410,27 @@ export function createBehavioralHistory(mind, saved = null, _worldBrief = null, 
 export function ensureBehavioralHistory(mind, saved = null, worldBrief = null) {
   if (!isPlainObj(mind)) return createBehavioralHistory(null, saved, worldBrief);
   const existing = mind.behavioralHistory;
+  const existingEvents = isPlainObj(existing) ? existing.events : null;
+  const existingCounts = isPlainObj(existing) ? existing.domainCounts : null;
+  const existingMeans = isPlainObj(existing) ? existing.domainMeanOutcome : null;
   if (
     isPlainObj(existing) &&
     existing.schema === BEHAVIORAL_HISTORY_SCHEMA &&
-    Array.isArray(existing.events) &&
-    isPlainObj(existing.domainCounts) &&
-    isPlainObj(existing.domainMeanOutcome)
+    Array.isArray(existingEvents) &&
+    isPlainObj(existingCounts) &&
+    isPlainObj(existingMeans)
   ) {
+    const evLen = existingEvents.length;
+    const maxRaw = strictFiniteNum(existing.maxEvents);
+    existing.maxEvents = Number.isFinite(maxRaw)
+      ? Math.max(4, Math.min(64, Math.floor(maxRaw)))
+      : MAX_BEHAVIORAL_EVENTS;
+    const seqRaw = strictFiniteNum(existing.nextSeq);
+    const safeSeq = Number.isFinite(seqRaw) && seqRaw >= 0 ? Math.min(1e9, Math.floor(seqRaw)) : 0;
+    existing.nextSeq = Math.max(evLen, safeSeq);
+    const totRaw = strictFiniteNum(existing.totalRecorded);
+    const safeTot = Number.isFinite(totRaw) && totRaw >= 0 ? Math.min(1e9, Math.floor(totRaw)) : 0;
+    existing.totalRecorded = Math.max(evLen, safeTot);
     if (!Array.isArray(existing.recentDedupKeys)) existing.recentDedupKeys = [];
     return existing;
   }
@@ -591,8 +630,10 @@ function captureBriefForBehavior(worldBrief) {
 
 function readMindTraits(mind) {
   const id = scrubText(mind?.id, 64) || 'unknown';
-  const p = isPlainObj(mind?.p) ? mind.p : {};
-  const ps = isPlainObj(mind?.psyche) ? mind.psyche : {};
+  const rawP = mind?.p;
+  const p = isPlainObj(rawP) ? rawP : {};
+  const rawPs = mind?.psyche;
+  const ps = isPlainObj(rawPs) ? rawPs : {};
   const b5Raw = ps.b5;
   const b5 = [0, 0, 0, 0, 0];
   if (Array.isArray(b5Raw)) {
@@ -612,18 +653,19 @@ function readMindTraits(mind) {
   const jeong = cl(safeNum(ps.jeong, 50) / 100, 0, 1);
   const nunchi = cl(safeNum(ps.nunchi, 50) / 100, 0, 1);
   const stress = Boolean(ps.stress);
-  const moneyStress = Boolean(ps.stress && ps.src === 'money');
+  const moneyStress = Boolean(stress && ps.src === 'money');
   const lonely = Boolean(ps.lonely);
-  const gp = isPlainObj(mind?.grounding?.biasProfile) ? mind.grounding.biasProfile : null;
+  const rawGrounding = mind?.grounding;
+  const rawBp = isPlainObj(rawGrounding) ? rawGrounding.biasProfile : null;
+  const gp = isPlainObj(rawBp) ? rawBp : null;
   const baseLoss = gp ? cl(safeNum(gp.lossAversion, 0.55), 0.2, 0.95) : cl(0.52 + 0.18 * (N - 0.5) + (stress ? 0.08 : 0), 0.2, 0.95);
   const baseSq = gp ? cl(safeNum(gp.statusQuoBias, 0.5), 0.15, 0.95) : cl(0.45 + 0.22 * (C - 0.5) + 0.004 * (age - 35), 0.15, 0.95);
   const baseTrust = gp ? cl(safeNum(gp.trustPrior, 0.5), 0.1, 0.95) : cl(0.5 + 0.25 * (A - 0.5) - 0.15 * (N - 0.5), 0.1, 0.95);
   return { id, age, inc, commH, workH, O, C, E, A, N, jeong, nunchi, stress, moneyStress, lonely, baseLoss, baseSq, baseTrust };
 }
 
-export function extractBehavioralHistoryFeatures(mind) {
-  const bh = isPlainObj(mind?.behavioralHistory) ? mind.behavioralHistory : null;
-  const rawEvents = bh && Array.isArray(bh.events) ? bh.events : [];
+function extractFeaturesFromRawEvents(rawEventsInput) {
+  const rawEvents = Array.isArray(rawEventsInput) ? rawEventsInput : [];
   const validEvents = [];
   const scanLimit = Math.min(rawEvents.length, MAX_SCAN_EVENTS);
   const start = Math.max(0, rawEvents.length - scanLimit);
@@ -790,24 +832,14 @@ export function extractBehavioralHistoryFeatures(mind) {
   };
 }
 
-export function computeBoundedRationalityProfile(mind, opts = {}) {
-  const o = isPlainObj(opts) ? opts : {};
-  const historyEnabled = o.historyEnabled !== false;
-  const tr = readMindTraits(mind);
-  const bhFeat = historyEnabled ? extractBehavioralHistoryFeatures(mind) : {
-    totalEvents: 0,
-    historyMaturity: 0,
-    repeatInertia: 0,
-    switchPropensity: 0,
-    austerityIndex: 0,
-    remoteCommutePropensity: 0,
-    civicProsocialIndex: 0,
-    mediaEngagementIndex: 0,
-    housingMobilityIndex: 0,
-    microCoopIndex: 0,
-    domains: {},
-  };
+export function extractBehavioralHistoryFeatures(mind) {
+  const rawBh = mind?.behavioralHistory;
+  const bh = isPlainObj(rawBh) ? rawBh : null;
+  const rawEventsVal = bh ? bh.events : null;
+  return extractFeaturesFromRawEvents(Array.isArray(rawEventsVal) ? rawEventsVal : []);
+}
 
+function computeBoundedRationalityProfileFromFeatures(tr, bhFeat) {
   // Individual deterministic heterogeneity jitter so lambda_i has genuine between-person spread (SD > 0.25).
   const jLambda = (u01(tr.id + ':br:lambda') - 0.5) * 0.72;
   const jAlpha = (u01(tr.id + ':br:alpha') - 0.5) * 0.16;
@@ -894,6 +926,26 @@ export function computeBoundedRationalityProfile(mind, opts = {}) {
     rationalityGap,
     estimated: true,
   };
+}
+
+export function computeBoundedRationalityProfile(mind, opts = {}) {
+  const o = isPlainObj(opts) ? opts : {};
+  const historyEnabled = o.historyEnabled !== false;
+  const tr = readMindTraits(mind);
+  const bhFeat = historyEnabled ? extractBehavioralHistoryFeatures(mind) : {
+    totalEvents: 0,
+    historyMaturity: 0,
+    repeatInertia: 0,
+    switchPropensity: 0,
+    austerityIndex: 0,
+    remoteCommutePropensity: 0,
+    civicProsocialIndex: 0,
+    mediaEngagementIndex: 0,
+    housingMobilityIndex: 0,
+    microCoopIndex: 0,
+    domains: {},
+  };
+  return computeBoundedRationalityProfileFromFeatures(tr, bhFeat);
 }
 
 export function prospectValue(delta, profile = null, opts = {}) {
@@ -997,10 +1049,11 @@ export function detectAsymmetricDominance(options) {
   if (!Array.isArray(options)) return results;
   const cap = Math.min(options.length, MAX_CHOICE_OPTIONS);
   const parsed = [];
+  const usedIds = new Set();
   for (let i = 0; i < cap; i++) {
     if (!Object.hasOwn(options, i)) continue;
     const rawOpt = options[i];
-    const id = isPlainObj(rawOpt) ? (scrubText(rawOpt.id, 48) || `opt_${i}`) : `opt_${i}`;
+    const id = allocateUniqueOptionId(isPlainObj(rawOpt) ? rawOpt.id : '', `opt_${i}`, usedIds);
     const vec = extractOptionAttributes(rawOpt);
     parsed.push({ idx: i, id, vec });
     results.push({
@@ -1105,13 +1158,15 @@ export function detectAsymmetricDominance(options) {
 
 export function computeHistoryAffinity(mind, option, domain = '') {
   if (!isPlainObj(mind) || !isPlainObj(option)) return 0;
-  const bh = isPlainObj(mind.behavioralHistory) ? mind.behavioralHistory : null;
-  const rawEvents = bh && Array.isArray(bh.events) ? bh.events : [];
+  const rawBh = mind.behavioralHistory;
+  const bh = isPlainObj(rawBh) ? rawBh : null;
+  const rawEventsVal = bh ? bh.events : null;
+  const rawEvents = Array.isArray(rawEventsVal) ? rawEventsVal : [];
   if (rawEvents.length === 0) return 0;
 
   const optAction = typeof option.action === 'string' ? scrubText(option.action, 32).toLowerCase() : '';
   const optDomain = resolveDomain(domain || option.domain);
-  const feat = extractBehavioralHistoryFeatures(mind);
+  const feat = extractFeaturesFromRawEvents(rawEvents);
 
   let actionScore = 0;
   let actionWeightSum = 0;
@@ -1213,8 +1268,9 @@ export function evaluateBoundedRationalChoice(mind, choiceSet, opts = {}) {
     historyEnabled: o.historyEnabled !== false,
   });
 
-  // Capture options safely with sparse-array guards and single-read property access.
+  // Capture options safely with sparse-array guards, single-read property access, and unique sanitized IDs.
   const cleanOpts = [];
+  const usedIds = new Set();
   if (Array.isArray(rawOptions)) {
     const cap = Math.min(rawOptions.length, MAX_CHOICE_OPTIONS);
     for (let i = 0; i < cap; i++) {
@@ -1239,8 +1295,7 @@ export function evaluateBoundedRationalChoice(mind, choiceSet, opts = {}) {
       const optProsocial = ro.prosocial;
       const optRiskLevel = ro.riskLevel;
 
-      const oid = scrubText(optIdRaw, 48);
-      const id = oid && !isForbiddenKey(oid) ? oid : `opt_${i}`;
+      const id = allocateUniqueOptionId(optIdRaw, `opt_${i}`, usedIds);
 
       let payoffsClean = null;
       if (Array.isArray(optPayoffs)) {
@@ -1460,7 +1515,8 @@ function toMindArraySafe(mindsMap) {
     const cap = Math.min(mindsMap.length, MAX_ALLOC_MINDS);
     for (let i = 0; i < cap; i++) {
       if (!Object.hasOwn(mindsMap, i)) continue;
-      if (isPlainObj(mindsMap[i])) out.push(mindsMap[i]);
+      const item = mindsMap[i];
+      if (isPlainObj(item)) out.push(item);
     }
     return out;
   }
@@ -1521,16 +1577,38 @@ function gaussianKernel(vals, center, sigma) {
 
 function largestRemainderQuotas(probs, n) {
   const k = probs.length;
-  const exact = probs.map(p => p * n);
+  if (k <= 0) return [];
+  const targetN = Math.max(0, Math.floor(safeNum(n, 0)));
+  if (targetN === 0) return new Array(k).fill(0);
+  let sum = 0;
+  for (let i = 0; i < k; i++) {
+    const p = safeNum(probs[i], 0);
+    if (p > 0) sum += p;
+  }
+  const normProbs = Math.abs(sum - 1) > 1e-9 ? normalizeProbVector(probs, k) : probs;
+  const exact = normProbs.map(p => Math.max(0, safeNum(p, 0)) * targetN);
   const quotas = exact.map(x => Math.floor(x));
   let assigned = quotas.reduce((a, b) => a + b, 0);
   const remainders = exact.map((x, idx) => ({ idx, rem: x - quotas[idx] }));
   remainders.sort((a, b) => (b.rem - a.rem) || (a.idx - b.idx));
   let cursor = 0;
-  while (assigned < n && cursor < k) {
-    quotas[remainders[cursor].idx] += 1;
+  while (assigned < targetN) {
+    quotas[remainders[cursor % k].idx] += 1;
     assigned += 1;
     cursor += 1;
+  }
+  while (assigned > targetN) {
+    let bestIdx = -1;
+    for (let i = k - 1; i >= 0; i--) {
+      const idx = remainders[i].idx;
+      if (quotas[idx] > 0) {
+        bestIdx = idx;
+        break;
+      }
+    }
+    if (bestIdx < 0) break;
+    quotas[bestIdx] -= 1;
+    assigned -= 1;
   }
   return quotas;
 }
@@ -1560,9 +1638,9 @@ function defaultO1Prior(vals, briefInfo, domain) {
 }
 
 function defaultCitizenScore(mind, domain, seed) {
-  const br = computeBoundedRationalityProfile(mind);
-  const feat = extractBehavioralHistoryFeatures(mind);
   const tr = readMindTraits(mind);
+  const feat = extractBehavioralHistoryFeatures(mind);
+  const br = computeBoundedRationalityProfileFromFeatures(tr, feat);
   let latent = 0;
   if (domain === 'spending') {
     latent = -0.55 * feat.austerityIndex - 0.25 * ((br.lossAversionLambda - 2.2) / 1.0) + 0.18 * (tr.inc / 500 - 0.8);
@@ -1575,8 +1653,10 @@ function defaultCitizenScore(mind, domain, seed) {
   } else if (domain === 'media') {
     latent = 0.60 * feat.mediaEngagementIndex + 0.20 * (tr.O - 0.5) + 0.20 * (tr.C - 0.5);
   } else {
-    const opTax = safeNum(mind?.opinions?.tax, 0);
-    const opLocal = safeNum(mind?.opinions?.local, 0);
+    const rawOps = mind?.opinions;
+    const ops = isPlainObj(rawOps) ? rawOps : null;
+    const opTax = ops ? safeNum(ops.tax, 0) : 0;
+    const opLocal = ops ? safeNum(ops.local, 0) : 0;
     latent = 0.40 * feat.microCoopIndex + 0.25 * feat.civicProsocialIndex + 0.20 * (opTax + opLocal) * 0.5 + 0.15 * (tr.baseTrust - 0.5);
   }
   // Tiny deterministic tie-breaker.
@@ -1602,13 +1682,15 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
   const oScoreFn = o.scoreFn;
   const spScoreFn = sp.scoreFn;
   const rawScoreFn = typeof oScoreFn === 'function' ? oScoreFn : (typeof spScoreFn === 'function' ? spScoreFn : null);
+  const historyEnabled = o.historyEnabled !== false;
 
   const domain = resolveDomain(rawDomain) || 'micro_econ';
   const seed = scrubText(rawSeed, 64) || '1';
   const briefInfo = captureBriefForBehavior(rawBrief);
 
-  // Parse options (default: 5-point Likert [1..5]) using single-read property capture.
+  // Parse options (default: 5-point Likert [1..5]) using single-read property capture and unique sanitized IDs.
   const options = [];
+  const usedIds = new Set();
   let hasChoiceAttributes = false;
   if (Array.isArray(rawOptions) && rawOptions.length >= 2) {
     const cap = Math.min(rawOptions.length, MAX_CHOICE_OPTIONS);
@@ -1623,19 +1705,48 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
         const roGain = ro.gain;
         const roLoss = ro.loss;
         const roNetValue = ro.netValue;
+        const roRiskProb = ro.riskProb;
+        const roPayoffs = ro.payoffs;
         const roQuality = ro.quality;
         const roCost = ro.cost;
+        const roAttrs = ro.attrs;
         const roIsDefault = ro.isDefault;
         const roAusterity = ro.austerity;
         const roRemote = ro.remote;
         const roProsocial = ro.prosocial;
         const roRiskLevel = ro.riskLevel;
 
-        const oid = scrubText(roId, 48);
-        const id = oid && !isForbiddenKey(oid) ? oid : `opt_${i + 1}`;
+        const id = allocateUniqueOptionId(roId, `opt_${i + 1}`, usedIds);
         const vRaw = strictFiniteNum(roValue);
         const value = Number.isFinite(vRaw) ? cl(vRaw, -1e6, 1e6) : (i + 1);
         const label = scrubText(roLabel, 64) || id;
+
+        let payoffsClean = null;
+        if (Array.isArray(roPayoffs)) {
+          payoffsClean = [];
+          const pCap = Math.min(roPayoffs.length, MAX_PAYOFF_HORIZON);
+          for (let k = 0; k < pCap; k++) {
+            if (!Object.hasOwn(roPayoffs, k)) continue;
+            const pv = strictFiniteNum(roPayoffs[k]);
+            if (Number.isFinite(pv)) payoffsClean.push(cl(pv, -1e9, 1e9));
+          }
+          if (payoffsClean.length === 0) payoffsClean = null;
+        }
+
+        let attrsClean = null;
+        if (Array.isArray(roAttrs) && roAttrs.length >= 2) {
+          attrsClean = [];
+          const aCap = Math.min(roAttrs.length, MAX_ATTR_DIMS);
+          let okAttrs = true;
+          for (let k = 0; k < aCap; k++) {
+            if (!Object.hasOwn(roAttrs, k)) { okAttrs = false; break; }
+            const av = strictFiniteNum(roAttrs[k]);
+            if (!Number.isFinite(av)) { okAttrs = false; break; }
+            attrsClean.push(cl(av, -1e6, 1e6));
+          }
+          if (!okAttrs || attrsClean.length < 2) attrsClean = null;
+        }
+
         const optCopy = {
           id,
           value,
@@ -1644,8 +1755,11 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
           ...(roGain !== undefined ? { gain: roGain } : {}),
           ...(roLoss !== undefined ? { loss: roLoss } : {}),
           ...(roNetValue !== undefined ? { netValue: roNetValue } : {}),
+          ...(roRiskProb !== undefined ? { riskProb: roRiskProb } : {}),
+          ...(payoffsClean !== null ? { payoffs: payoffsClean } : {}),
           ...(roQuality !== undefined ? { quality: roQuality } : {}),
           ...(roCost !== undefined ? { cost: roCost } : {}),
+          ...(attrsClean !== null ? { attrs: attrsClean } : {}),
           ...(roIsDefault !== undefined ? { isDefault: Boolean(roIsDefault) } : {}),
           ...(roAusterity !== undefined ? { austerity: roAusterity } : {}),
           ...(roRemote !== undefined ? { remote: roRemote } : {}),
@@ -1655,17 +1769,21 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
         if (
           roGain !== undefined ||
           roLoss !== undefined ||
+          roRiskProb !== undefined ||
+          payoffsClean !== null ||
           roQuality !== undefined ||
           roCost !== undefined ||
+          attrsClean !== null ||
           roIsDefault !== undefined
         ) {
           hasChoiceAttributes = true;
         }
         options.push(optCopy);
       } else if (typeof ro === 'string' || (typeof ro === 'number' && Number.isFinite(ro))) {
-        const id = scrubText(ro, 48) || `opt_${i + 1}`;
+        const rawLabel = scrubText(ro, 48) || `opt_${i + 1}`;
+        const id = allocateUniqueOptionId(ro, `opt_${i + 1}`, usedIds);
         const numVal = typeof ro === 'number' ? cl(ro, -1e6, 1e6) : (i + 1);
-        options.push({ id: isForbiddenKey(id) ? `opt_${i + 1}` : id, value: numVal, label: id });
+        options.push({ id, value: numVal, label: rawLabel });
       }
     }
   }
@@ -1681,7 +1799,7 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
   const maxVal = Math.max(...vals);
   const valSpan = Math.max(1e-4, maxVal - minVal);
 
-  // Determine reference SD (matches simile-grounding REF_LIKERT_SD = 1.05 on 5-point 1..5 Likert).
+  // Determine K-aware reference SD (matches simile-grounding REF_LIKERT_SD = 1.05 on 5-point 1..5 Likert).
   let refSd = strictFiniteNum(rawRefSd);
   if (!Number.isFinite(refSd) || refSd <= 0) {
     if (Array.isArray(rawRefDist) && rawRefDist.length === K) {
@@ -1700,8 +1818,21 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
     }
   }
   if (!Number.isFinite(refSd) || refSd <= 0) {
-    const isStandardLikert = K === 5 && vals[0] === 1 && vals[1] === 2 && vals[2] === 3 && vals[3] === 4 && vals[4] === 5;
-    refSd = isStandardLikert ? 1.05 : Math.max(0.25, 0.28 * valSpan);
+    if (K === 2) {
+      refSd = 0.48 * valSpan;
+    } else if (K === 3) {
+      refSd = 0.38 * valSpan;
+    } else {
+      const sortedVals = vals.slice().sort((a, b) => a - b);
+      const isStandardLikert =
+        K === 5 &&
+        sortedVals[0] === 1 &&
+        sortedVals[1] === 2 &&
+        sortedVals[2] === 3 &&
+        sortedVals[3] === 4 &&
+        sortedVals[4] === 5;
+      refSd = isStandardLikert ? 1.05 : Math.max(0.25, 0.28 * valSpan);
+    }
   }
   refSd = cl(refSd, 0.05, 1e6);
 
@@ -1760,7 +1891,11 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
 
   const blend = (p, q, g) => p.map((v, i) => (1 - g) * v + g * q[i]);
 
-  if (rawSdRatio > sdRatioHi) {
+  if (maxVal - minVal <= 1e-9) {
+    // Degenerate equal-value options carry no ordinal variance; preserve target distribution untouched.
+    calibratedShares = rawTargetShares.slice();
+    dampingApplied = 'none';
+  } else if (rawSdRatio > sdRatioHi) {
     // Over-dispersed (e.g. raw Verbalized Sampling overshoot): damp toward unimodal target kernel at rawStats.mean.
     let targetKernel = gaussianKernel(vals, rawStats.mean, 0.92 * refSd);
     if (distMeanSd(targetKernel, vals).sd / refSd > sdRatioMid) {
@@ -1804,8 +1939,9 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
         if (vals[i] > vals[maxIdx]) maxIdx = i;
       }
       spreadKernel = new Array(K).fill(0);
-      spreadKernel[minIdx] = 0.5;
-      spreadKernel[maxIdx] = 0.5;
+      spreadKernel[minIdx] += 0.5;
+      spreadKernel[maxIdx] += 0.5;
+      spreadKernel = normalizeProbVector(spreadKernel, K);
     }
     const maxReachable = distMeanSd(spreadKernel, vals).sd / refSd;
     if (maxReachable >= sdRatioLo) {
@@ -1821,7 +1957,7 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
       calibratedShares = normalizeProbVector(blend(rawTargetShares, spreadKernel, hi), K);
       dampingApplied = 'mode_collapse_expanded';
     } else {
-      calibratedShares = spreadKernel;
+      calibratedShares = normalizeProbVector(spreadKernel, K);
       dampingApplied = 'mode_collapse_expanded';
     }
   }
@@ -1841,7 +1977,7 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
   if (N > 0) {
     if (categoricalMode) {
       const evals = minds.map((m, idx) => {
-        const res = evaluateBoundedRationalChoice(m, { domain, options }, { historyEnabled: o.historyEnabled !== false });
+        const res = evaluateBoundedRationalChoice(m, { domain, options }, { historyEnabled });
         const ranked = options
           .map((opt, k) => ({ k, prob: safeNum(res.probabilities[opt.id], 0) }))
           .sort((a, b) => (b.prob - a.prob) || (a.k - b.k));
@@ -1892,9 +2028,13 @@ export function allocateDistributionFirst(mindsMap, spec = {}, opts = {}) {
         return { idx, id: cid, score: cleanZero(sc) };
       });
       scored.sort((a, b) => (a.score - b.score) || a.id.localeCompare(b.id));
+      const orderByVal = Array.from({ length: K }, (_, i) => i).sort(
+        (a, b) => (options[a].value - options[b].value) || (a - b),
+      );
       const byIdx = new Array(N);
       let cursor = 0;
-      for (let k = 0; k < K; k++) {
+      for (let oi = 0; oi < K; oi++) {
+        const k = orderByVal[oi];
         const q = quotas[k];
         for (let j = 0; j < q && cursor < N; j++) {
           const s = scored[cursor++];
@@ -2253,32 +2393,41 @@ export function recordObservationBehavioralEvent(mind, t, text, kind = 'obs') {
 // Inspection & Population Aggregation (read-only, non-mutating).
 
 export function inspectBehavioralHistory(mind, _worldBrief = null) {
-  const id = scrubText(mind?.id, 64) || 'unknown';
-  const bh = isPlainObj(mind?.behavioralHistory) ? mind.behavioralHistory : createBehavioralHistory(mind, null);
-  const features = extractBehavioralHistoryFeatures(mind);
-  const boundedRationality = computeBoundedRationalityProfile(mind);
+  const tr = readMindTraits(mind);
+  const rawBh = mind?.behavioralHistory;
+  const bh = isPlainObj(rawBh) ? rawBh : createBehavioralHistory(mind, null);
+  const rawEventsVal = bh.events;
+  const rawEvents = Array.isArray(rawEventsVal) ? rawEventsVal : [];
+  const rawTotalRecorded = bh.totalRecorded;
+  const rawMaxEvents = bh.maxEvents;
+  const rawLastRecordedT = bh.lastRecordedT;
+  const rawDomainCounts = bh.domainCounts;
+  const rawDomainMeanOutcome = bh.domainMeanOutcome;
+
+  const features = extractFeaturesFromRawEvents(rawEvents);
+  const boundedRationality = computeBoundedRationalityProfileFromFeatures(tr, features);
   const eventsCopy = [];
-  if (Array.isArray(bh.events)) {
-    const rawLen = bh.events.length;
-    const start = Math.max(0, rawLen - MAX_BEHAVIORAL_EVENTS);
-    const end = Math.min(rawLen, start + MAX_BEHAVIORAL_EVENTS);
-    for (let i = start; i < end; i++) {
-      if (!Object.hasOwn(bh.events, i)) continue;
-      const ev = normalizeEventRecord(bh.events[i], i);
-      if (ev) eventsCopy.push(ev);
-    }
+  const rawLen = rawEvents.length;
+  const start = Math.max(0, rawLen - MAX_BEHAVIORAL_EVENTS);
+  const end = Math.min(rawLen, start + MAX_BEHAVIORAL_EVENTS);
+  for (let i = start; i < end; i++) {
+    if (!Object.hasOwn(rawEvents, i)) continue;
+    const ev = normalizeEventRecord(rawEvents[i], i);
+    if (ev) eventsCopy.push(ev);
   }
 
   return {
     ok: true,
-    id,
+    id: tr.id,
     schema: BEHAVIORAL_HISTORY_SCHEMA,
     eventCount: eventsCopy.length,
-    totalRecorded: Math.max(eventsCopy.length, Math.floor(safeNum(bh.totalRecorded, 0))),
-    maxEvents: Math.max(4, Math.min(64, Math.floor(safeNum(bh.maxEvents, MAX_BEHAVIORAL_EVENTS)))),
-    lastRecordedT: bh.lastRecordedT !== null && Number.isFinite(bh.lastRecordedT) ? round4(bh.lastRecordedT) : null,
-    domainCounts: copyDomainMap(bh.domainCounts),
-    domainMeanOutcome: copyDomainMap(bh.domainMeanOutcome),
+    totalRecorded: Math.max(eventsCopy.length, Math.floor(safeNum(rawTotalRecorded, 0))),
+    maxEvents: Math.max(4, Math.min(64, Math.floor(safeNum(rawMaxEvents, MAX_BEHAVIORAL_EVENTS)))),
+    lastRecordedT: rawLastRecordedT !== null && typeof rawLastRecordedT === 'number' && Number.isFinite(rawLastRecordedT)
+      ? round4(rawLastRecordedT)
+      : null,
+    domainCounts: copyDomainMap(rawDomainCounts),
+    domainMeanOutcome: copyDomainMap(rawDomainMeanOutcome),
     history: eventsCopy,
     features,
     boundedRationality,
@@ -2309,17 +2458,23 @@ export function aggregateBehavioralHistory(mindsMap, opts = {}) {
 
   for (let i = 0; i < n; i++) {
     const m = minds[i];
-    const bh = isPlainObj(m.behavioralHistory) ? m.behavioralHistory : null;
-    const evLen = bh && Array.isArray(bh.events) ? bh.events.length : 0;
+    const rawBh = m.behavioralHistory;
+    const bh = isPlainObj(rawBh) ? rawBh : null;
+    const rawEventsVal = bh ? bh.events : null;
+    const rawEvents = Array.isArray(rawEventsVal) ? rawEventsVal : [];
+    const evLen = rawEvents.length;
     if (evLen > 0) populatedCount += 1;
     totalStoredEvents += evLen;
-    if (bh && isPlainObj(bh.domainCounts)) {
+    const rawDomCounts = bh ? bh.domainCounts : null;
+    if (isPlainObj(rawDomCounts)) {
       for (let d = 0; d < BEHAVIORAL_DOMAINS.length; d++) {
         const key = BEHAVIORAL_DOMAINS[d];
-        domainCounts[key] += Math.max(0, Math.floor(safeNum(bh.domainCounts[key], 0)));
+        domainCounts[key] += Math.max(0, Math.floor(safeNum(rawDomCounts[key], 0)));
       }
     }
-    const br = computeBoundedRationalityProfile(m);
+    const tr = readMindTraits(m);
+    const feat = extractFeaturesFromRawEvents(rawEvents);
+    const br = computeBoundedRationalityProfileFromFeatures(tr, feat);
     lambdas.push(br.lossAversionLambda);
     sumLambda += br.lossAversionLambda;
     sumBeta += br.presentBiasBeta;

@@ -2493,6 +2493,21 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                     if b == "nan":
                         self._send(200, b'{"ok": true, "bad": NaN, "estimated": true}')
                         return
+                    if b == "json_array":
+                        self._send(200, b"[]")
+                        return
+                    if b == "json_str":
+                        self._send(200, b'"ok"')
+                        return
+                    if b == "json_num":
+                        self._send(200, b"123")
+                        return
+                    if b == "json_null":
+                        self._send(200, b"null")
+                        return
+                    if b == "empty_200":
+                        self._send(200, b"")
+                        return
                     if "?" in self.path:
                         qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True)
                         mid = (qs.get("id") or [""])[0]
@@ -2555,14 +2570,26 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             self.assertEqual(client.errors, 0)
             self.assertIsNone(client.get_cognition(), "existing optional_404 _call must still return None on 404")
 
-            # 3. Upstream 502, 503, NaN JSON -> 503, connected=False, errors incremented
-            for bad_mode in ("502", "503", "nan"):
+            # 3. Upstream 502, 503, NaN JSON, non-object 200 ([], "ok", 123, null), and empty 200 b""
+            #    ALL must return (503, None, ...) with connected=False, errors incremented, and never poison coupler cache.
+            stub_bad = backbone.BackboneServer.__new__(backbone.BackboneServer)
+            stub_bad.minds_url = f"http://127.0.0.1:{port}"
+            stub_bad.mind_social_client = client
+            stub_bad.http_pool = None
+            stub_bad.coupler = MacroCoupler(None)
+            for bad_mode in ("502", "503", "nan", "json_array", "json_str", "json_num", "json_null", "empty_200"):
                 mode["behavior"] = bad_mode
-                st_b, d_b, _ = client.get_behavioral_history_detailed()
+                prev_errs = client.errors
+                st_b, d_b, err_b = client.get_behavioral_history_detailed()
                 self.assertEqual(st_b, 503, f"expected 503 for {bad_mode}")
-                self.assertIsNone(d_b)
-                self.assertFalse(client.connected)
-            self.assertGreaterEqual(client.errors, 3)
+                self.assertIsNone(d_b, f"expected None data for {bad_mode}")
+                self.assertFalse(client.connected, f"expected connected=False for {bad_mode}")
+                self.assertEqual(client.errors, prev_errs + 1, f"expected errors += 1 for {bad_mode}")
+                self.assertTrue(bool(err_b))
+                c_b, p_b = asyncio.run(stub_bad._get_behavioral_history_payload(None))
+                self.assertEqual(c_b, 503, f"backbone must return 503 for {bad_mode}")
+                self.assertFalse(p_b["ok"])
+                self.assertIsNone(stub_bad.coupler.behavioral_history, f"coupler.behavioral_history must not be poisoned by {bad_mode}")
 
             # 4. Direct _get_behavioral_history_payload unit tests (hostile IDs offline + numeric/punct sanitization)
             stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
@@ -2583,6 +2610,12 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 123,
                 ["m0"],
                 "a" * 129,
+                " " * 511 + "m0",
+                "😀" * 65,
+                "\x85",
+                "\x85m0",
+                "\ufeff",
+                "\ufeffm0",
                 "__proto__",
                 "constructor",
                 "prototype",
@@ -2607,6 +2640,17 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 self.assertEqual(c400, 400, f"offline hostile id {hid!r} must return 400, got {c400}")
                 self.assertEqual(r400["error"], "bad_request")
                 self.assertTrue(r400["estimated"])
+                st_c400, d_c400, _ = client.get_behavioral_history_detailed(hid)
+                self.assertEqual(st_c400, 400, f"MindSocialClient hostile id {hid!r} must return 400 locally, got {st_c400}")
+                self.assertFalse(d_c400["ok"])
+
+            # Valid boundary IDs in _validate_mind_query_id (64 astral emojis = 128 UTF-16 units; 512 raw padded)
+            mid_emoji64, err_emoji64 = backbone._validate_mind_query_id("😀" * 64)
+            self.assertIsNone(err_emoji64)
+            self.assertEqual(mid_emoji64, "😀" * 64)
+            mid_pad512, err_pad512 = backbone._validate_mind_query_id(" " * 510 + "m0")
+            self.assertIsNone(err_pad512)
+            self.assertEqual(mid_pad512, "m0")
 
             # Sanitization of hostile upstream values (-0.0, NaN, Inf, 10**5000, banned punct in keys & values)
             class _HostileBhClient:
@@ -2656,7 +2700,7 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 self.assertEqual(st_u1, 401)
                 self.assertEqual(st_u2, 401)
 
-                # 200 authenticated aggregate & per-citizen
+                # 200 authenticated aggregate & per-citizen (including 64 astral emojis & 512 raw padded ID)
                 st_ok1, _, b_ok1 = _http_req(f"http://{b_host}:{b_port}/api/behavioral-history", headers=auth_h)
                 self.assertEqual(st_ok1, 200)
                 self.assertTrue(b_ok1["ok"])
@@ -2664,6 +2708,17 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 st_ok2, _, b_ok2 = _http_req(f"http://{b_host}:{b_port}/api/behavioral-history?id=nsim%3A0%3A0", headers=auth_h)
                 self.assertEqual(st_ok2, 200)
                 self.assertEqual(b_ok2["id"], "nsim:0:0")
+                st_ok_e64, _, _ = _http_req(
+                    f"http://{b_host}:{b_port}/api/behavioral-history?id={urllib.parse.quote('😀' * 64)}",
+                    headers=auth_h,
+                )
+                self.assertEqual(st_ok_e64, 200)
+                st_ok_p512, _, b_ok_p512 = _http_req(
+                    f"http://{b_host}:{b_port}/api/behavioral-history?id={'%20' * 510}m0",
+                    headers=auth_h,
+                )
+                self.assertEqual(st_ok_p512, 200)
+                self.assertEqual(b_ok_p512["id"], "m0")
 
                 # Local 400 rejection must send ZERO upstream /behavioral-history calls to mock mind server
                 bh_calls_before = sum(1 for p in seen_paths if p.startswith("/behavioral-history"))
@@ -2674,6 +2729,12 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                     "/api/behavioral-history?id=",
                     "/api/behavioral-history?id=%20%20",
                     f"/api/behavioral-history?id={'x' * 129}",
+                    f"/api/behavioral-history?id={urllib.parse.quote('😀' * 65)}",
+                    f"/api/behavioral-history?id={'%20' * 511}m0",
+                    "/api/behavioral-history?id=%C2%85",
+                    "/api/behavioral-history?id=%C2%85m0",
+                    "/api/behavioral-history?id=%EF%BB%BF",
+                    "/api/behavioral-history?id=%EF%BB%BFm0",
                     "/api/behavioral-history?id=__proto__",
                     "/api/behavioral-history?id=..%2fetc",
                     "/api/behavioral-history?id=m0%0d%0aInjected:1",

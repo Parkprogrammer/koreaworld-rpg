@@ -362,12 +362,15 @@ class MindSocialClient(_BaseJsonClient):
         if mind_id is not None:
             if not isinstance(mind_id, str):
                 return 400, {"ok": False, "error": "bad_request", "detail": "valid id required", "estimated": True}, "valid id required"
-            if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in mind_id):
+            if len(mind_id) > 512 or (len(mind_id.encode("utf-16-le", "surrogatepass")) // 2) > 512:
+                return 400, {"ok": False, "error": "bad_request", "detail": "id exceeds maximum raw length", "estimated": True}, "id exceeds maximum raw length"
+            if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F or ch == "\ufeff" for ch in mind_id):
                 return 400, {"ok": False, "error": "bad_request", "detail": "id contains control characters", "estimated": True}, "id contains control characters"
             mid = mind_id.strip()
             if (
                 not mid
                 or len(mid) > 128
+                or (len(mid.encode("utf-16-le", "surrogatepass")) // 2) > 128
                 or mid in ("__proto__", "constructor", "prototype", "toString", "valueOf", "hasOwnProperty")
                 or any(ch in mid for ch in ("\u2013", "\u2014", "\u00b7"))
                 or ".." in mid
@@ -387,8 +390,15 @@ class MindSocialClient(_BaseJsonClient):
             return_error_on_404=True,
             timeout=timeout,
         )
-        if status == 200 and isinstance(data, dict):
-            return 200, data, ""
+        if status == 200 and not err:
+            if isinstance(data, dict) and data:
+                return 200, data, ""
+            msg = "unexpected behavioral-history JSON payload"
+            with self._lock:
+                self.connected = False
+                self.errors += 1
+                self.last_error = msg
+            return 503, None, msg
         if status == 400:
             err_dict = (
                 dict(data)

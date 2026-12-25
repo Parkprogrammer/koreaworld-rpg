@@ -702,13 +702,15 @@ def _validate_mind_query_id(raw_mid: Any) -> tuple[str | None, str | None]:
         return None, None
     if not isinstance(raw_mid, str):
         return None, "valid id required"
-    # Check ASCII control characters BEFORE strip so trailing CRLF/tab smuggling is rejected.
-    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw_mid):
+    if len(raw_mid) > 512 or (len(raw_mid.encode("utf-16-le", "surrogatepass")) // 2) > 512:
+        return None, "id exceeds maximum raw length"
+    # Check C0/DEL/C1 control characters and BOM BEFORE strip so smuggling and JS/Python trim mismatches are rejected.
+    if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F or ch == "\ufeff" for ch in raw_mid):
         return None, "id contains control characters"
     mid = raw_mid.strip()
     if not mid:
         return None, "valid id required"
-    if len(mid) > 128:
+    if len(mid) > 128 or (len(mid.encode("utf-16-le", "surrogatepass")) // 2) > 128:
         return None, "id exceeds 128 characters"
     if mid in _EXPERIMENT_DANGEROUS_KEYS:
         return None, "invalid id"
@@ -2563,7 +2565,7 @@ class BackboneServer:
             self.http_pool,
             lambda: self.mind_social_client.get_behavioral_history_detailed(clean_mid),
         )
-        if status == 200 and isinstance(res, dict):
+        if status == 200 and isinstance(res, dict) and res:
             out = _sanitize_json_numbers(dict(res), scrub_banned_punct=True)
             out.setdefault("ok", True)
             out["available"] = True
