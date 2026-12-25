@@ -673,7 +673,7 @@ const owners = [
   [/^(?:src\/(?:streamer|chunk-format|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_6_18|height_3_9)\.bin)$/, ['seocho-superville']],
   [/^(?:scripts\/(?:gen-nambu-terminal-towers|lib\/(?:nambu-(?:terminal-towers|glass|fronts|roofs)|kukje-electronics|tower-lobby|highrise-site|retail-install|myeong-retail|roof-terraces|sign-strokes|teheran-(?:office|glass)|yeouido-facades))\.mjs|tests\/helpers\/door-sills\.mjs|public\/models\/heroes\/seocho-(?:kukje-electronics|univill|platinum|the-sharp-(?:west|north|east))\.glb)$/, ['nambu-terminal-towers']],
   [/^(?:src\/(?:streamer|chunk-format|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_[67]_18|height_3_9)\.bin)$/, ['nambu-terminal-towers']],
-  [/^(?:scripts\/(?:(?:build|paint)-estate-green\.(?:py|mjs)|lib\/estate-walls\.mjs)|public\/data\/seoul-estate-green\.bin|data\/regional-estate-lawn\.bin)$/, ['park-planting']],
+  [/^(?:scripts\/(?:(?:build|paint|fill)-estate-green\.(?:py|mjs)|lib\/estate-walls\.mjs)|public\/data\/seoul-estate-green\.bin|data\/(?:regional-estate-lawn\.bin|new-estate-walls\.json))$/, ['park-planting']],
   [/^(?:scripts\/(?:(?:clear-old-estates|add-seoul-gap-buildings)\.mjs|lib\/seoul-new-estates\.json)|public\/chunks\/bake\.json)$/, ['new-estates']],
   [/^(?:scripts\/(?:(?:regional-new-estates|repair-korea-heights-scope)\.mjs|lib\/(?:regional-estates\.mjs|regional-new-estates\.json))|public\/korea\/m_-1_0\.bin)$/, ['new-estates', 'korea-heights-scope', 'korea-overture-buildings', 'korea-overture-nationwide']],
   [/^(?:scripts\/(?:raise-low-lots\.mjs|lib\/seoul-lot-heights\.json)|public\/chunks\/hlod\.bin)$/, ['lot-heights']],

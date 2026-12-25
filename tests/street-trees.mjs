@@ -293,7 +293,7 @@ assert.ok(bytes < 830e3, bytes);
 console.log('[PASS] street trees: 5 species, 4 levels, 4 seasons, ' + Math.round(bytes / 1e3) + ' KB');
 // A dense wood gives fewer trees all their branches, a street row loses none, and the number never jumps
 {
-  const { woodRoom, woodClose, phoneRoom, phoneClose } = await import('../public/props-ext/street-trees.js');
+  const { woodRoom, woodClose, phoneRoom, phoneClose, parkClose } = await import('../public/props-ext/street-trees.js');
   for (let n = 0; n <= 80; n++) assert.ok(woodRoom(n) >= n && woodClose(n) === 24, 'a row of ' + n);
   for (let n = 81; n < 400; n++) { const was = Math.min(n - 1, woodRoom(n - 1)); assert.ok(woodRoom(n) >= 48 && was - woodRoom(n) <= 1 && woodClose(n) >= 16 && woodClose(n - 1) - woodClose(n) <= .25, 'a jump at ' + n); }
   // Phones with the High setting count what stands within 24 m: a street keeps every tree, a wood goes down to 24, step by step.
@@ -301,4 +301,6 @@ console.log('[PASS] street trees: 5 species, 4 levels, 4 seasons, ' + Math.round
   assert.ok(phoneRoom(21) > 128, 'more than a street has');
   for (let m = 22; m < 200; m++) assert.ok(phoneRoom(m) >= 24 && phoneRoom(m - 1) - phoneRoom(m) <= 6 && phoneClose(m) >= 8 && phoneClose(m - 1) - phoneClose(m) <= .71, 'a jump on a phone at ' + m);
   assert.ok(phoneRoom(43) === 24 && phoneClose(43) === 8, 'a wood on a phone');
+  assert.ok(parkClose(60) === 24 && parkClose(22) === 10, 'every twig within 10 m in a park');
+  for (let r = 22; r < 60; r += .5) assert.ok(parkClose(r + .5) - parkClose(r) >= 0 && parkClose(r + .5) - parkClose(r) <= .5, 'no jump on the way into a park');
 }
