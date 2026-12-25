@@ -408,6 +408,8 @@ const owners = [
   [/^(?:public\/(?:traffic-ext|props|props-ext|interact|sites|sights)\/.+\.js|src\/three-ns\.js)$/, ['lazy-three-ns-symbols']],
   [/^public\/chunks\/c_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'twin', 'promote-local-assets', 'tower-driveways', 'alley-parking', 'guide-masts']],
   [/^public\/chunks\/height_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'han-reflections', 'promote-local-assets']],
+  // Surveyed decks outside Seoul follow the same roads.
+  [/^(?:public\/(?:data\/regional-decks\/.+|structs\/(?:deck-survey\/.+|road-structs)\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:build-regional-decks|lib\/regional-decks\/.+)\.mjs)$/, ['regional-decks', 'deck-level']],
   // Tunnels outside Seoul: their table is cut from these roads.
   [/^(?:public\/(?:data\/korea-tunnels\.bin|structs\/(?:korea-tunnels|tunnels|tunnel-detail|road-structs)\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:build-korea-tunnels|lib\/bore-axis)\.mjs|data\/ngii\/tunnels-n3a-a0110020\.geojson\.gz)$/, ['korea-tunnels']],
   // Ground under a portal or beside the old city wall: cars jumped and the wall's bank stood free (PR 1425).
@@ -419,6 +421,7 @@ const owners = [
   [/^public\/(?:nature\/sea\.js|korea\/lc_-?\d+_-?\d+\.bin)$/, ['sea-map']],
   [/^(?:scripts\/settle-fronts\.mjs|public\/chunks\/height_-5_6\.bin)$/, ['settle-fronts', 'han-levee', 'road-terrain', 'restore-hills', 'landmark-anchors', 'street-props-ground', 'station-underpasses']],
   [/^(?:scripts\/close-road-gaps\.mjs|data\/roads\/road-end-links\.json|public\/chunks\/c_[-\d]+_[-\d]+\.bin)$/, ['road-ends']],
+  [/^(?:scripts\/(?:build-station-exits|lib\/(?:station-entrances|drawn-asphalt))\.mjs|public\/data\/subway-(?:stations|meta)\.json|public\/chunks\/c_[-\d]+_[-\d]+\.bin)$/, ['metro-exits-pavement']],
   [/^scripts\/(?:level-rail-yards|lib\/track-points)\.mjs$/, ['rail-yards', 'han-levee', 'road-terrain', 'seoul-railways', 'seoul-station', 'seoul-station-apron', 'station-frontages', 'station-underpasses']],
   [/^(?:scripts\/(?:paint-yards-seoul|grade-river-lanes)\.mjs|data\/overture-yards\.json|public\/chunks\/height_(?:-4_3|12_2)\.bin)$/, ['han-levee', 'korea-school-grounds', 'park-planting']],
   [/^public\/props\/hill-cover\.js$/, ['villa-windows']],
@@ -690,6 +693,7 @@ const owners = [
   [/^(?:scripts\/(?:gen-courts-hospital|lib\/(?:munjeong-courts|mokdong-hospital|district-offices|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:ewha-mokdong-hospital|seoul-eastern-(?:court|prosecution))\.glb|public\/chunks\/c_(?:-17_6|24_18|25_18)\.bin)$/, ['courts-hospital']],
   [/^(?:scripts\/(?:gen-sungnyemun-towers|lib\/(?:sungnyemun-towers|severance-towers|myeong-retail|slab-site|namsan-hotels|sign-strokes|retail-install))\.mjs|public\/models\/heroes\/sungnyemun-towers\.glb|public\/chunks\/c_(?:-1_0|-1_1)\.bin)$/, ['sungnyemun-towers']],
   [/^(?:scripts\/(?:fit-sungnyemun|lib\/(?:sungnyemun-(?:walls|levels)|slab-site))\.(?:mjs|json)|public\/(?:models\/heroes\/sungnyemun(?:-walls)?\.glb|sites\/namdaemun-alleys-(?:gate|plaza)\.js|chunks\/(?:c_-1_1|height_-1_0)\.bin))$/, ['sungnyemun-plaza', 'hanyang-gates', 'site-namdaemun-alleys']],
+  [/^(?:scripts\/(?:fit-heunginjimun|lib\/(?:(?:heunginjimun|sungnyemun)-walls|slab-site))\.mjs|public\/(?:models\/heroes\/heunginjimun(?:-walls)?\.glb|chunks\/(?:height_2_-1|terrain_overview)\.bin))$/, ['heunginjimun-walls', 'hanyang-gates', 'landmark-night']],
   [/^(?:scripts\/lower-water-hills\.mjs|public\/chunks\/(?:height_[-\d_]+|terrain_overview)\.bin)$/, ['water-hills']],
   [/^(?:scripts\/(?:gen-hall-hospital|lib\/(?:at-center|kyunghee-hospital|severance-towers|myeong-retail|slab-site|namsan-hotels|retail-install))\.mjs|public\/models\/heroes\/(?:at-center|kyunghee-hospital)\.glb|public\/chunks\/c_(?:10_21|13_-7|12_-7)\.bin)$/, ['hall-hospital']],
   [/^(?:scripts\/(?:gen-office-towers|lib\/(?:castle-gold|gwanak-weverpolis|sigma-tower|hana-tower|ls-yongsan|sk-seorin|civic-detail|civic-yard|severance-towers|myeong-retail|slab-site|namsan-hotels|retail-install))\.mjs|public\/models\/heroes\/(?:gwanak-weverpolis|hana-bank-hq|jamsil-sigma-tower|lotte-castle-gold|ls-yongsan-tower|sk-seorin)\.glb|public\/chunks\/c_(?:-2_8|-5_18|0_-1|0_0|21_11)\.bin)$/, ['office-towers', 'jamsil-station']],
