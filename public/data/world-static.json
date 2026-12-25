@@ -998,8 +998,8 @@
       "id": "sungnyemun",
       "name": "숭례문(남대문)",
       "gu": "중구",
-      "lat": 37.55998,
-      "lon": 126.9753,
+      "lat": 37.5599376,
+      "lon": 126.975356,
       "h": 22,
       "exclusionRadius": 30
     },
@@ -129462,6 +129462,43 @@
       "est": 1
     },
     {
+      "id": "everland-coaster-shops",
+      "name": "에버랜드 롤링 엑스 트레인 북쪽 건물",
+      "gu": "경기 용인시",
+      "lat": 37.293739,
+      "lon": 127.201441,
+      "h": 18.66,
+      "exclusionRadius": 47,
+      "exclusionOutline": [
+        [
+          -32,
+          -34
+        ],
+        [
+          -6,
+          -34
+        ],
+        [
+          -6,
+          -6
+        ],
+        [
+          38,
+          -6
+        ],
+        [
+          38,
+          10
+        ],
+        [
+          -32,
+          10
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
       "id": "everland-columbus",
       "name": "에버랜드 콜럼버스 대탐험",
       "gu": "경기 용인시",
@@ -129708,6 +129745,43 @@
         [
           -68,
           0
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "everland-garden-west",
+      "name": "에버랜드 포시즌스 가든 서쪽 건물",
+      "gu": "경기 용인시",
+      "lat": 37.290819,
+      "lon": 127.199265,
+      "h": 7.48,
+      "exclusionRadius": 56,
+      "exclusionOutline": [
+        [
+          -24,
+          -50
+        ],
+        [
+          13,
+          -50
+        ],
+        [
+          13,
+          34
+        ],
+        [
+          30,
+          36
+        ],
+        [
+          30,
+          44
+        ],
+        [
+          -24,
+          44
         ]
       ],
       "kr": 1,
@@ -130089,6 +130163,59 @@
       "est": 1
     },
     {
+      "id": "everland-northeast-houses",
+      "name": "에버랜드 판다월드 남동쪽 건물",
+      "gu": "경기 용인시",
+      "lat": 37.292044,
+      "lon": 127.203571,
+      "h": 12.52,
+      "exclusionRadius": 94,
+      "exclusionOutline": [
+        [
+          -39,
+          -42
+        ],
+        [
+          16,
+          -42
+        ],
+        [
+          44,
+          -14
+        ],
+        [
+          84,
+          8
+        ],
+        [
+          84,
+          42
+        ],
+        [
+          22,
+          44
+        ],
+        [
+          22,
+          54
+        ],
+        [
+          -2,
+          54
+        ],
+        [
+          -6,
+          26
+        ],
+        [
+          -39,
+          12
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
       "id": "everland-panda-world",
       "name": "에버랜드 판다월드",
       "gu": "경기 용인시",
@@ -130248,186 +130375,6 @@
       "est": 1
     },
     {
-      "id": "everland-top-spin",
-      "name": "에버랜드 더블 락스핀",
-      "gu": "경기 용인시",
-      "lat": 37.29295,
-      "lon": 127.20197,
-      "h": 10.65,
-      "exclusionRadius": 21,
-      "exclusionOutline": [
-        [
-          -18,
-          -9
-        ],
-        [
-          -9,
-          -17
-        ],
-        [
-          1,
-          -18
-        ],
-        [
-          11,
-          -16
-        ],
-        [
-          18,
-          -7
-        ],
-        [
-          17,
-          3
-        ],
-        [
-          10,
-          14
-        ],
-        [
-          1,
-          17
-        ],
-        [
-          -13,
-          14
-        ],
-        [
-          -17,
-          5
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
-      "id": "everland-coaster-shops",
-      "name": "에버랜드 롤링 엑스 트레인 북쪽 건물",
-      "gu": "경기 용인시",
-      "lat": 37.293739,
-      "lon": 127.201441,
-      "h": 18.66,
-      "exclusionRadius": 47,
-      "exclusionOutline": [
-        [
-          -32,
-          -34
-        ],
-        [
-          -6,
-          -34
-        ],
-        [
-          -6,
-          -6
-        ],
-        [
-          38,
-          -6
-        ],
-        [
-          38,
-          10
-        ],
-        [
-          -32,
-          10
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
-      "id": "everland-garden-west",
-      "name": "에버랜드 포시즌스 가든 서쪽 건물",
-      "gu": "경기 용인시",
-      "lat": 37.290819,
-      "lon": 127.199265,
-      "h": 7.48,
-      "exclusionRadius": 56,
-      "exclusionOutline": [
-        [
-          -24,
-          -50
-        ],
-        [
-          13,
-          -50
-        ],
-        [
-          13,
-          34
-        ],
-        [
-          30,
-          36
-        ],
-        [
-          30,
-          44
-        ],
-        [
-          -24,
-          44
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
-      "id": "everland-northeast-houses",
-      "name": "에버랜드 판다월드 남동쪽 건물",
-      "gu": "경기 용인시",
-      "lat": 37.292044,
-      "lon": 127.203571,
-      "h": 12.52,
-      "exclusionRadius": 94,
-      "exclusionOutline": [
-        [
-          -39,
-          -42
-        ],
-        [
-          16,
-          -42
-        ],
-        [
-          44,
-          -14
-        ],
-        [
-          84,
-          8
-        ],
-        [
-          84,
-          42
-        ],
-        [
-          22,
-          44
-        ],
-        [
-          22,
-          54
-        ],
-        [
-          -2,
-          54
-        ],
-        [
-          -6,
-          26
-        ],
-        [
-          -39,
-          12
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
       "id": "everland-skyway-top",
       "name": "에버랜드 스카이웨이 위쪽 건물",
       "gu": "경기 용인시",
@@ -130496,6 +130443,59 @@
         [
           -54,
           62
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "everland-top-spin",
+      "name": "에버랜드 더블 락스핀",
+      "gu": "경기 용인시",
+      "lat": 37.29295,
+      "lon": 127.20197,
+      "h": 10.65,
+      "exclusionRadius": 21,
+      "exclusionOutline": [
+        [
+          -18,
+          -9
+        ],
+        [
+          -9,
+          -17
+        ],
+        [
+          1,
+          -18
+        ],
+        [
+          11,
+          -16
+        ],
+        [
+          18,
+          -7
+        ],
+        [
+          17,
+          3
+        ],
+        [
+          10,
+          14
+        ],
+        [
+          1,
+          17
+        ],
+        [
+          -13,
+          14
+        ],
+        [
+          -17,
+          5
         ]
       ],
       "kr": 1,
@@ -130800,7 +130800,7 @@
     "sebit": 5.5,
     "worldcup": 15.21,
     "cheongwadae": 78.53,
-    "sungnyemun": 45.79,
+    "sungnyemun": 45,
     "heunginjimun": 28.38,
     "dokripmun": 53.65,
     "gocheok-dome": 11.95,
@@ -133168,6 +133168,7 @@
     "pangyo1-avenue-north": 55.6,
     "pangyo1-avenue-hill": 58.7,
     "sungnyemun-towers": 46.12,
+    "sungnyemun-walls": 45.07,
     "caribbean-bay-aqua-loop": 173.06,
     "caribbean-bay-mega-storm": 180.79,
     "caribbean-bay-tower-slides": 182.79,
@@ -133176,10 +133177,12 @@
     "everland-amazon-express": 102.92,
     "everland-american-adventure": 109.42,
     "everland-central-shops": 129.47,
+    "everland-coaster-shops": 153.01,
     "everland-columbus": 160.09,
     "everland-family-rides": 126.95,
     "everland-festival-train": 112.53,
     "everland-flume-ride": 142.81,
+    "everland-garden-west": 116,
     "everland-global-fair": 155.85,
     "everland-grand-stadium": 112.38,
     "everland-holland-village": 116.22,
@@ -133187,15 +133190,13 @@
     "everland-lets-twist": 146.8,
     "everland-loop-coaster": 154.01,
     "everland-main-gate": 152.52,
+    "everland-northeast-houses": 115.44,
     "everland-panda-world": 146.53,
     "everland-racing-coaster": 150.03,
     "everland-rodeo": 152.68,
-    "everland-top-spin": 151.81,
-    "everland-coaster-shops": 153.01,
-    "everland-garden-west": 116,
-    "everland-northeast-houses": 115.44,
     "everland-skyway-top": 147.09,
-    "everland-southeast-halls": 112.01
+    "everland-southeast-halls": 112.01,
+    "everland-top-spin": 151.81
   },
   "jumpSpots": [
     [
