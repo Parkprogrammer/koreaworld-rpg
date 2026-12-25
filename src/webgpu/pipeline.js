@@ -28,6 +28,8 @@ import { createWeather } from './effects/weather.js';
 import { cityLamps } from './light/city-lights.js';
 
 const canvasSize = new Vector2();
+// The fewer pixels the world is drawn with, the more its edges are tightened. Costs nothing: the step runs anyway.
+const crispAt = scale => .35 + (1 - scale) * .6;
 const pixelRatioOf = tier => Math.min(globalThis.devicePixelRatio || 1, tier.pixelRatio);
 
 // What the shaders of a chain depend on. Between tiers that agree in this the chain stays and only its numbers change.
@@ -76,7 +78,6 @@ function createChain(renderer, scene, camera, tier) {
   const exposure = createExposure(renderer, upscale.latest);
   const haze = createSunHaze(renderer, world, camera);
   const finish = createFinish(renderer, image, glow?.getTextureNode(), exposure.gain, haze.light);
-  finish.sharpen.value = tier.sharpen;
   // The upscale node has to be built, not only its texture, because it owns the camera jitter.
   const pipeline = new RenderPipeline(renderer, finish.node);
   pipeline.outputColorTransform = false;
@@ -91,7 +92,7 @@ function createChain(renderer, scene, camera, tier) {
     retune(next) {
       if (shapeOf(next) !== shapeOf(tier)) return false;
       tier = next;
-      glow?.setResolutionScale(tier.bloom); finish.sharpen.value = tier.sharpen;
+      glow?.setResolutionScale(tier.bloom);
       return true;
     },
     render(scale, sun, draw = null, spare = true) {
@@ -100,6 +101,7 @@ function createChain(renderer, scene, camera, tier) {
       const { width, height } = renderer.domElement;
       world.setResolutionScale(scale);
       pointScale.value = scale; drawnAt(scale);
+      finish.sharpen.value = Math.max(tier.sharpen, crispAt(scale));
       finish.texel.value.set(1 / width, 1 / height);
       threshold.value = 1.25 / Math.max(.05, renderer.toneMappingExposure);
       // Two pictures in one browser frame, as in photo mode, both need fresh passes.
