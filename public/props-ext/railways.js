@@ -146,7 +146,7 @@ const STEP = 5, GAUGE = .7175, CL = 1.3;
 //   rails with a foot on the sleepers (rail top stays at bed + 0.47, where trains.js runs), and level crossings (tile state 2) with a dark
 //   deck and generic crossing posts at both ends (striped post, crossbuck, twin lamps, raised boom). Sizes estimated, no marks.
 export const KR_LIFT = .25, SLEEPER_P = .6, SLEEPER_R = 300, SLEEPER_R_LOW = 150, SLEEPER_MAX = 16000;
-const C_PLAT = [.66, .65, .62], C_YEL = [.86, .70, .12], C_ROOF = [.42, .45, .48], C_COL = [.30, .33, .36], C_BAL = [.118, .104, .09], C_RAIL = [.30, .22, .17], C_RAILT = [.72, .71, .70], C_CON = [.60, .60, .58], C_CON2 = [.50, .50, .49], C_GLS = [.16, .21, .25];
+const C_PLAT = [.66, .65, .62], C_YEL = [.86, .70, .12], C_ROOF = [.42, .45, .48], C_COL = [.30, .33, .36], C_BAL = [.118, .104, .09], C_RAIL = [.30, .22, .17], C_RAILT = [.72, .71, .70], C_CON = [.60, .60, .58], C_CON2 = [.50, .50, .49], C_BACK = [.09, .093, .094], C_SCREEN = [.045, .06, .066], C_GLS = [.16, .21, .25];
 const C_DECK = [.16, .16, .17], C_POST = [.92, .92, .9], C_STRIPE = [.08, .08, .09], C_LAMP = [.35, .04, .03], C_PANEL = [.085, .085, .09], C_HAZ = [.80, .52, .03], C_FENCE = [.035, .10, .065], C_WALL = [.70, .72, .73], C_KERB = [.31, .31, .295], C_SL = [.56, .55, .53];
 
 // 서울역 본관의 원거리 전환 반경 2.3 km에 갱신 간격 여유를 더한다.
@@ -861,7 +861,10 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, ax = X(i), az = Z(i), bx = X(j), bz = Z(j), L = Math.hypot(bx - ax, bz - az) || 1, ix = -(bz - az) / L, iz = (bx - ax) / L;
         const lo = elev ? Y - 3.4 : Math.min(gnd(ax, az, Y - 1.6), gnd(bx, bz, Y - 1.6)) - .3;
-        quad([ax, Y, az], [bx, Y, bz], [bx, lo, bz], [ax, lo, az], C_CON2, conc(0, 0), conc(L, 0), conc(L, Y - lo), conc(0, Y - lo));
+        // away from the track a platform on sloping ground ends in a tall wall: weathered concrete in the sun, and a panel fence on top
+        const back = !elev && em[i] !== '1' && Y - lo > 2.6;
+        quad([ax, Y, az], [bx, Y, bz], [bx, lo, bz], [ax, lo, az], back ? C_BACK : C_CON2, conc(0, 0), conc(L, 0), conc(L, Y - lo), conc(0, Y - lo));
+        if (back && L > 6) quad([ax, Y + 1.3, az], [bx, Y + 1.3, bz], [bx, Y, bz], [ax, Y, az], C_SCREEN);
         if (em[i] == '1' && seoul) quad([ax + ix * .5, Y + .015, az + iz * .5], [bx + ix * .5, Y + .015, bz + iz * .5], [bx + ix * .8, Y + .015, bz + iz * .8], [ax + ix * .8, Y + .015, az + iz * .8], C_YEL);
         else if (em[i] == '1') quad([ax + ix * .1, Y + .015, az + iz * .1], [bx + ix * .1, Y + .015, bz + iz * .1], [bx + ix * .7, Y + .015, bz + iz * .7], [ax + ix * .7, Y + .015, az + iz * .7], C_YEL);
       }
