@@ -26,6 +26,7 @@ background:var(--task-bg,rgb(10 17 28 / 94%));border:1px solid var(--line-hi,rgb
 #subdue button:hover{background:#ffffff33}#subdue button.on,#subdue button:active{background:#ffffff59}#subdue kbd{margin-right:7px;padding:1px 6px;border-radius:5px;background:#ffffff26;font:inherit;font-size:12px}body.mb-touch #subdue kbd{display:none}
 body.mb-touch #subdue{bottom:calc(22vh + var(--mb-b,0px))}body.mb-touch:not(.mb-land) #subdue{left:16px;right:76px;width:auto;transform:none}body.mb-land #subdue{bottom:calc(20px + var(--mb-b,0px))}
 body.mb-touch:not(.mb-land) #subdue.up{top:calc(138px + env(safe-area-inset-top,0px));bottom:auto;right:16px}
+body.mb-land #subdue.up{top:calc(52px + env(safe-area-inset-top,0px));bottom:auto;width:min(440px,calc(100vw - 330px));padding:7px 12px 9px}body.mb-land #subdue.up :is(strong,p){display:inline;font-size:12.5px}body.mb-land #subdue.up p{margin-left:8px}body.mb-land #subdue.up i{height:5px;margin-top:6px}
 body:has(#subdue:not([hidden])) :is(#nw-here,#use-action){visibility:hidden}`;
 // 한 번에 하나뿐인 카드. 키는 제압이 있을 때만 듣는다(Space 뿌리치기, E 따르기)
 let el = null, on = null;
