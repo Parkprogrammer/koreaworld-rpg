@@ -16,7 +16,7 @@
 import { boxPool } from './box-pool.js';
 import { hash, isBldg } from './alley-life.js';
 import { wallReader } from './house-gates.js';
-import { FRAME, SILL, LINTEL, wallClass } from './facade-relief.js';
+import { body, FRAME, SILL, LINTEL, wallClass } from './facade-relief.js';
 import { wallSigns, signsRev } from './wall-signs.js';
 
 const FAR = 110, FAR_LOW = 60, NEAR = 32, MAX = 1600;
@@ -113,11 +113,13 @@ export function frontBoxes(k, half, top, seed, drop = 0, roof = 0, brick = false
   }
   return B;
 }
-// A service door in the back wall of a shop building, drawn like the entrances. fill: half width of the window bay that is walled up for it, or 0.
-export function backBoxes(seed, drop = 0, fill = 0) {
+// Colour of a wall face at its foot as the wall shader paints it
+export const wallTone = (F, o) => { const c = wallClass(F[o + 17], F[o + 18], F[o + 19], 0, F[o + 20], F[o], F[o + 1], F[o + 4] - F[o + 10]); return body(...c, c[1] !== F[o + 17]); };
+// A service door in the back wall of a shop building, drawn like the entrances. fill: half width of the window bay that is walled up for it, or 0. wall: colour of the wall, so that the filled bay belongs to its building
+export function backBoxes(seed, drop = 0, fill = 0, wall = CONCRETE) {
   const B = [], r = q => hash(seed, 130 + q), paint = BACK[Math.floor(r(1) * BACK.length) % BACK.length], foot = -drop - .35;
   const put = (x, y0, y1, z0, z1, w, c, near = 0, roll = 0) => B.push([x, (y0 + y1) / 2, (z0 + z1) / 2, w, y1 - y0, z1 - z0, c, roll, near]);
-  if (fill) put(0, foot, BACK_TOP + .25, 0, .06, fill * 2, CONCRETE);
+  if (fill) put(0, foot, BACK_TOP + .25, 0, .06, fill * 2, wall);
   const z = fill ? .06 : 0;
   put(0, 0, 2.12, z, z + .05, 1.04, DARK);
   // The leaf keeps upright, so that box-surface.js gives it the ribs or panels of a steel gate.
@@ -241,7 +243,7 @@ export function createCivicFronts({ THREE }, scene, relief) {
           })) continue;
           const rd = st.nearestRoad?.(...at(0, 1), 40);
           if (rd && Math.hypot(rd.x - at(0, 1)[0], rd.z - at(0, 1)[1]) < rd.w / 2 + .1) continue;
-          const boxes = back ? backBoxes(seed, drop, fill) : frontBoxes(kind, half, top, seed, drop, under ? -1 : 0, B.brick);
+          const boxes = back ? backBoxes(seed, drop, fill, wallTone(...e.f)) : frontBoxes(kind, half, top, seed, drop, under ? -1 : 0, B.brick);
           out.push({ x, y, z, yaw, k: b.k, back, half, top, B: boxes });
           if (out.length - first === most) break search;
           break;
