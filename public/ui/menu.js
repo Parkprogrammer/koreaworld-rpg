@@ -113,7 +113,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // 30차 비평: 폰에서 이 창이 첫 안내(#ui-coach)와 가로 폰 위 막대, 사람 알약을 덮었다. 폰에서는 작게 하고,
   //   위 막대, 사람 알약, 첫 안내, 장소 묶음, 장소 카드와 겹치지 않는 첫 자리(위에서 아래로, 가로 폰은 오른쪽 자리도)에 둔다.
   //   빈 자리가 없으면(장소 카드를 크게 펼친 때) 잠시 숨겼다가 자리가 나면 다시 보인다 (안내를 버리지 않음). 1초 점검(아래 setInterval)과 화면 돌림에 다시 잰다
-  const LITE_AVOID = ['mb-top', 'life-pill', 'ui-coach', 'explore-plan', 'hud'];
+  const LITE_AVOID = ['mb-top', 'life-pill', 'ui-coach', 'explore-plan', 'hud', 'god-wish', 'mb-actions', 'mb-stick']; // god-wish, mb-actions, mb-stick: 소원 판 머리(접기 단추)와 폰 오른쪽 단추, 스틱을 누르는 손을 막지 않게
   function placeLite() {
     const box = $('ui-lite'); if (!box || !D.body.classList.contains('mb-touch')) return;
     box.classList.add('lite-m'); box.style.visibility = 'hidden'; box.style.top = box.style.left = ''; box.style.transform = '';

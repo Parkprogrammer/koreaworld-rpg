@@ -94,7 +94,8 @@ const PAGE = (fixedOnly = false) => {
   // A script can still .click() a button behind an unfinished introduction.
   const press = selector => {
     const el = shown(selector), r = el.getBoundingClientRect();
-    if (!el.contains(D.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) throw Error('covered ' + selector);
+    const top = D.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    if (!el.contains(top)) throw Error('covered ' + selector + ' by ' + (top ? name(top.closest('[id]') || top) + ' ' + name(top) : 'nothing'));
     el.click();
   };
   const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/)[0] : ''));
