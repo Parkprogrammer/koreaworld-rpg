@@ -30,7 +30,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
     fetch(new URL('data/speed-limits.json', document.baseURI)).then(r => r.json()).then(j => {
       if (roadSig(R.slice(0, j.n)) !== j.sig) return console.warn('[speed-limits] map roads changed, rerun scripts/build-speed-limits.mjs');
       for (const e of E) {
-        if (e.kr || !(e.ri < j.n)) continue;
+        if (e.kr || !(e.ri >= 0 && e.ri < j.n)) continue; // 지도 도로 목록에 없는 길(ri -1)은 parseInt('undefined', 36)이 큰 수가 됨
         const k = parseInt(j.v[e.ri], 36) * 10;
         if (k) { e.vl = k / 3.6; e.vo = j.s[e.ri] === 'o'; const vc = curveKmh(edgeRadius(e.pts)) / 3.6; if (vc < e.vl) e.vc = vc; }
       }

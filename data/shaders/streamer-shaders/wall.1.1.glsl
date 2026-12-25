@@ -390,6 +390,20 @@ view*=mix(vec3(1.),batch,free);
 wLight*=mix(vec3(1.),batch,free);
 }
 }
+if(clear>.01&&wCl.w==1&&wCl.z==0&&(wA==0||wA==2||wA==5||wA==6||wA==7)){
+// Offices at street level keep the looks of passers-by out, day and night: frosted film to eye height that ends in
+// stripes, film over the whole pane, or blinds let down to the sill. One in six stays clear. Shares, sizes and colours are estimates.
+float keep=t45Sample(wCl.x,-71,31),h=yd*3.35,fine=max(.002,abs(wqX.y)+abs(wqY.y)),film=0.,day=1.-.4*uNight;
+if(keep<.55){
+float top=keep<.36?1.85:9.,bar=(.5-abs(fract(h/.07)-.5))*.07;
+film=clamp((top-h)/fine+.5,0.,1.)*mix(1.,mix(.6,clamp((bar-.014)/fine+.5,0.,1.),1.-S(.012,.03,fine)),step(top-.28,h))*.86;
+view=mix(view,vec3(.40,.43,.425)*(.74+.2*wFu.y+.06*sin(wU*.9+keep*9.))*day,film*clear);
+}else if(keep<.84){
+film=(1.-shut)*.9;
+view=mix(view,mix(vec3(.62,.62,.59),vec3(.40,.41,.41),step(.7,keep))*(.80+.2*wFu.y)*(1.-(1.-S(.015,.05,fine))*.34*(1.-S(0.,.35,fract(h/.05))))*day,film*clear);
+}
+wLight*=1.-.62*film*clear;
+}
 // Glass sits behind the projecting head. Occlusion falls off into
 // the reveal and is independent of the street reflection.
 float hood=(1.-S(.008,.095+aw,lintel-wFu.y))*resolved;
@@ -891,7 +905,12 @@ float stFoot=max(length(stFX),length(stFY));
 vec2 wallSlope=vec2(0.);
 float stMix=0.,stRough=.8,stRelief=0.;
 if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
-float seed=trH(vec2(float(wCl.x),floor(vColor.r*83.)));
+vec2 lay=vec2(float(wCl.x),floor(vColor.r*83.));
+#ifdef FACADE_RELIEF
+// A reveal carries the number and the colour of its wall (facade-relief.js), so both are laid with the same bricks.
+if(vPane.w<-.5){lay.y=floor(vPane.y+.5);lay.x=floor(lay.y/128.);lay.y-=lay.x*128.;}
+#endif
+float seed=trH(lay);
 float id;
 if(rPl>.5)id=seed<.52?4.:5.;
 else if(wQb>.5)id=seed<.64?0.:1.;

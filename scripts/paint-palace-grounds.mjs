@@ -65,6 +65,20 @@ const PAVED = [
 const FRONTS = [
   [[-109, 112], [-115, 67], [-124, 27], [-130, -1], [-90, -1], [-90, 135], [-102, 135]], // Deoksugung along Sejong-daero (public/palaces/wall.js). The points lie 10 m apart, so it reaches behind the wall, else soil shows before it
 ];
+// The ground at Donhwamun lay 1.1 m lower than Yulgok-ro before it, so its terrace and stairs were under the soil. Raised to the street, and behind the
+// gate down to the old ground over 33 m. Frame of the gate (public/palaces/terrace.js), estimate.
+// East of the terrace the palace wall stands on a slope whose foot would bury a corner of it: held at 38.2.
+const DON = { x: 1053.29, z: -1260.17, cs: Math.cos(.1819), sn: Math.sin(.1819) };
+const donLift = (x, z) => {
+  const a = x - DON.x, b = z - DON.z, u = a * DON.cs - b * DON.sn, v = a * DON.sn + b * DON.cs;
+  if (v > 2 && v < 46 && u > -48 && u < 18) return 37.95;
+  if (v > -45 && v <= 2 && u > -13 && u < 15) return v > -12 ? 38.2 : 38.2 - 1.6 * (-12 - v) / 33;
+  return 0;
+};
+const donCap = (x, z) => {
+  const a = x - DON.x, b = z - DON.z, u = a * DON.cs - b * DON.sn, v = a * DON.sn + b * DON.cs;
+  return v > 8 && v < 38 && u > 8 && u < 23 ? 38.2 : Infinity;
+};
 // Gate to gate, [width, x, z, ...]. Gaps where a measured bridge or terrace carries its own stone.
 const WAYS = [
   [6, -102.4, -1064, -97.4, -1149],
@@ -91,13 +105,14 @@ for (const key of man.terrain.tiles) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = tx * 1000 + (i - halo) * step, z = tz * 1000 + (j - halo) * step;
     high.set(at(x, z), b.readInt16LE(16 + (j * n + i) * 2));
-    if (within(x, z) || PONDS.some(p => box(x, z, p.box)) || FRONTS.some(p => inside(p, x, z))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
+    if (within(x, z) || PONDS.some(p => box(x, z, p.box)) || donLift(x, z) || donCap(x, z) < 99 || FRONTS.some(p => inside(p, x, z))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
   }
   tiles.push({ file, b, own, n, step, changed: 0 });
 }
 for (const t of tiles) for (const [q, x, z] of t.own) {
   const o = 16 + t.n * t.n * 2 + q, was = t.b[o];
   if (FRONTS.some(p => inside(p, x, z))) { if (was !== 6) { t.b[o] = 6; t.changed++; } continue; }
+  if (donLift(x, z) === 37.95) { if (was !== 6) { t.b[o] = 6; t.changed++; } continue; }
   const bare = !was || was === 6 || was === 12 || was === 34 || was >= 14 && was < 32 && was !== 15;
   const now = was === 11 ? 2 : !bare ? was : PAVED.some(p => inside(p, x, z)) ? 6 : 34;
   if (now !== was) { t.b[o] = now; t.changed++; }
@@ -124,6 +139,7 @@ for (const t of tiles) for (const [q, x, z] of t.own) for (const p of PONDS) if 
   const wet = t.b[16 + t.n * t.n * 2 + q] === 3 && z < p.south, k = at(x, z), h = high.get(k) / UNIT;
   high.set(k, Math.round((wet ? p.water : Math.min(p.shore[1], Math.max(p.shore[0], h))) * UNIT));
 }
+for (const t of tiles) for (const [, x, z] of t.own) { const k = at(x, z), h = Math.round(donLift(x, z) * UNIT); high.set(k, Math.min(Math.max(h, high.get(k)), Math.round(donCap(x, z) * UNIT))); }
 for (const t of tiles) {
   for (const [q, x, z] of t.own) {
     const o = 16 + q * 2, h = high.get(at(x, z));
@@ -172,7 +188,7 @@ for (const [key, meta] of Object.entries(man.chunks)) {
     for (let i = 2; i < r.pts.length; i += 2) {
       const [ax, az, bx, bz] = r.pts.slice(i - 2, i + 2), k = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
       for (let s = 0; s < k; s++) {
-        const p = t => [ax + (bx - ax) * t / k, az + (bz - az) * t / k], own = within(...p(s + .5));
+        const p = t => [ax + (bx - ax) * t / k, az + (bz - az) * t / k], own = within(...p(s + .5)) || !!donLift(...p(s + .5));
         if (cur?.own !== own) { cur?.pts.push(...p(s)); parts.push(cur = { own, pts: [...p(s)] }); }
         else if (!s) cur.pts.push(ax, az);
       }
