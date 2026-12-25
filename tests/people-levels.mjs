@@ -192,6 +192,11 @@ if (packs) {
   for (const style of ['leaf', 'part-perm']) {
     const m = (await P.harvest({ ...look, hair: { ...look.hair, style } }, '', true)).kinds.hair, used = [...new Set(m.shells[0])], top = Math.max(...used.map(i => m.position[i * 3 + 1])), z = Math.max(...used.map(i => m.position[i * 3 + 2]));
     const low = used.filter(i => m.position[i * 3 + 2] > z - .06 && Math.abs(m.position[i * 3]) < .06).map(i => top - m.position[i * 3 + 1]); assert(Math.max(...low) > .1, `${style} from afar: the fringe ends ${(Math.max(...low) * 100).toFixed(1)} cm below the top`); }
+  // tied hair: the sheet stays on the head and spans no web from it to the tail, which its own strands draw
+  for (const style of ['pigtails', 'pony']) {
+    const m = (await P.harvest({ ...look, hair: { ...look.hair, style } }, '', true)).kinds.hair, t = m.shells[0], used = [...new Set(t)], at = (i, c) => m.position[i * 3 + c], top = Math.max(...used.map(i => at(i, 1))), high = used.filter(i => at(i, 1) > top - .13), mean = c => high.reduce((k, i) => k + at(i, c), 0) / high.length, x = mean(0), z = mean(2), out = i => Math.hypot(at(i, 0) - x, at(i, 2) - z); let web = 0;
+    for (let i = 0; i < t.length; i += 3) { const v = [t[i], t[i + 1], t[i + 2]]; if (v.every(i => at(i, 1) < top - .12)) web = Math.max(web, Math.max(...v.map(out)) - Math.min(...v.map(out))); }
+    assert(web < .06, `${style} from afar: the sheet reaches ${(web * 100).toFixed()} cm away from the head`); }
   // the ends of hanging hair thin out from afar: the lowest points of its sheet carry the ends in the picture of the strands. A hem of full hair looked cut with a knife
   for (const style of ['bob', 'long', 'mid', 'wolf', 's-wave', 'perm']) {
     const m = (await P.harvest({ ...look, hair: { ...look.hair, style } }, '', true)).kinds.hair, used = [...new Set(m.shells[0])], end = used.filter(i => m.uv[i * 2 + 1] > .85), y = i => m.position[i * 3 + 1], low = used.sort((a, b) => y(a) - y(b)).slice(0, 3);
