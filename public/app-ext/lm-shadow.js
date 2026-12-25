@@ -86,6 +86,9 @@ function usable(o) {
 const points = o => o.userData.standardVerts || o.geometry.attributes.position.count;
 const indices = o => !o.geometry.index ? points(o) : o.userData.standardVerts ? o.userData.standardCount : o.geometry.index.count;
 
+// A village changes its index as the player walks (levels in landmark-ground.js): the shadow takes the whole standard part, which stays as it is.
+const corners = o => o.userData.levels && o.userData.all || o.geometry.index.array;
+
 export function createLmShadow({ THREE, scene, renderer }) {
   let root = null, parts = [], meshes = [], job = null, sig = '', frame = 0, sun = null, wide = false, builtAt = 0;
   const eyeAt = new THREE.Vector3(), now = new THREE.Vector3(), sunAt = to => sun ? sun.target.getWorldPosition(to) : to.set(0, 0, 0);
@@ -164,7 +167,7 @@ export function createLmShadow({ THREE, scene, renderer }) {
         m4.multiplyMatrices(inv, o.matrixWorld);
         mats.push([o, o.matrixWorld.clone()]);
         for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m4); pos[3 * (vo + i)] = v.x; pos[3 * (vo + i) + 1] = v.y; pos[3 * (vo + i) + 2] = v.z; if (!(i + 1 & 4095) && performance.now() - t > SLICE_MS) { yield; t = performance.now(); } }
-        if (g.index) { const a = g.index.array; for (let i = 0; i < ic; i++) idx[io + i] = a[i] + vo; io += ic; }
+        if (g.index) { const a = corners(o); for (let i = 0; i < ic; i++) idx[io + i] = a[i] + vo; io += ic; }
         else { for (let i = 0; i < n; i++) idx[io + i] = vo + i; io += n; }
         vo += n;
         if (!g.boundingSphere) g.computeBoundingSphere();
