@@ -8,6 +8,7 @@ import { treadAt } from './treads.js';
 import { lookFrom, piece } from './wardrobe.js';
 import { getStage, air } from './stage.js';
 import { passer, under } from '../visit/hanbok-core.js';
+import { schoolAt, strongest, wearing, wearJacket } from './campus.js';
 
 const IN = 1.4, OUT = .9, NEAR = 25; // seconds somebody takes to show or to be gone when that happens in view, further away than NEAR metres (estimated)
 const KEEP = 30; // seconds a person out of the list keeps their shape, in case they come back
@@ -27,6 +28,13 @@ export function dressFor(a) {
 // The plain figure under it: no coat of the season and no trim of the profile.
 const work = av => ({ ...av, trim: null, outer: null, top: av.body === 'f' ? 'f-adventurer-top' : 'm-adventurer-top', legs: av.body === 'f' ? 'f-suit-legs' : 'm-suit-legs', feet: av.body === 'f' ? 'f-casual-feet' : 'm-casual2-feet' });
 
+// A student near their campus may have the department jacket on (campus.js). Somebody with a job is no student.
+export function campusJacket(look, a, id, age, when = air()) {
+  if (a.duty || a.inside || !(age >= 19 && age <= 27) || a.npc?.occupation && !/학생|무직/.test(a.npc.occupation)) return false;
+  const q = seedOf('campus:' + id) >>> 0, k = strongest(a.x, a.z); if (!k || (q % 1000) / 1000 >= wearing(when) * Math.min(1, k * 1.5)) return false;
+  const school = schoolAt(a.x, a.z, look.sex === 'f', (q >>> 10) % 1000 / 1000); return !!school && wearJacket(look, school, q >>> 3, piece, when.season === 'w');
+}
+
 export function createNearAvatars({ scene, THREE, ground, foot }) {
   const cast = new Map(), grip = new THREE.Vector3(), axis = new THREE.Vector3(), tipped = new THREE.Quaternion(); let stage = null, levels = null, off = false, clock = 0, shown = 0;
   let riders = null; // on the scooters of the traffic
@@ -35,6 +43,7 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
   function enter(id, a) {
     const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), age = +a.npc.age || undefined, hanbok = !a.duty && !a.inside && passer(id, raw.body, age ?? 30, a.x, a.z, globalThis.__game?.clockH?.()); // visitors round the palaces in rented hanbok
     const look = lookFrom(a.duty ? work(raw) : hanbok ? under(raw) : raw, { id, age, ...(hanbok ? { gear: { outfit: hanbok } } : dressFor(a)) });
+    if (!hanbok) campusJacket(look, a, id, age);
     if (a.inside === 'home') look.shoes = piece('slides', SLIPPERS[seedOf(id) % SLIPPERS.length]); // no street shoes in a Korean home
     let body = levels.add(look, id); if (!body && forget()) body = levels.add(look, id); if (!body) return null;
     const e = { id, body, raw, duty: a.duty, inside: a.inside || false, size: look.scale || 1, driver: createDriver(stage.bank, look, seedOf(id)), a: null, at: clock, dt: 0, deep: a.deep || 0, hands: null, posed: false, turn: seedOf(id) % REST, owed: 0, k: 0, weight: createWeight() };
