@@ -23,9 +23,11 @@ function veil(a, e, y0, floors, notch, pale) {
 }
 function slabBlock(a, ring, G, floors, parts, notches, pale) {
   const top = G + FOOT + floors * H; a.walls(ring, (e, i) => { if (e.len < 1) return; veil(a, e, a.up(G + FOOT), floors, notches[i], pale); });
-  a.slab(ring, G + FOOT, 0xa9aeb0, { down: true }); roof(a, ring, top, { hex: 0xdfe5e7, floor: 0xc4cbce, h: 1.1 });
+  a.slab(ring, G + FOOT, 0xa9aeb0, { down: true }); roof(a, ring, top, { hex: 0xdfe5e7, floor: pale ? 0x8b9070 : 0x8a6f55, h: 1.1 });
+  // Garden and timber roofs as in aerial photographs, a pale strip of lift houses in the middle.
   const post = offset(ring, -3.2); post.forEach((p, i) => { const q = post[(i + 1) % post.length], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 22)); columns(a, Array.from({ length: n }, (_, k) => along(p, q, k / n)), G - 2, G + FOOT, .45, 0xc9cbc9); });
   for (const p of parts) a.mass(p, G + FOOT, top + 1.1, 0xa3b7c1, { open: true });
+  for (const p of parts) { const [s, t, u, v] = p, m = (i, j) => [s, t, u, v].reduce((c, q, k) => { const w = [(1 - i) * (1 - j), (1 - i) * j, i * j, i * (1 - j)][k]; return [c[0] + q[0] * w, c[1] + q[1] * w]; }, [0, 0]), box = [m(.3, .32), m(.3, .68), m(.72, .68), m(.72, .32)]; a.walls(box, e => e.quad(a.b, 0, e.len, a.up(top), a.up(top + 2.6), 0, 0xbfc2bd)); a.slab(box, top + 2.6, 0xd2d2c8); }
   return top + 1.1 - a.groundSpan(ring)[1];
 }
 /** Brown podium: glass on the street, two storeys of tall windows, a timber deck with planters. */

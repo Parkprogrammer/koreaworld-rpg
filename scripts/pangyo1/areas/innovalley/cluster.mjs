@@ -88,6 +88,7 @@ export function block(a, { S, P, G, ends, boxes = [], slant, louvres = [], discs
   rail(a, [front.park.p(.3, y1 + .5, -.25), front.park.p(front.park.len - .3, y1 + .5, -.25)], { gap: 4 });
   const mid = along(along(S[0], S[1], .5), along(P[0], P[1], .5), .5), core = ring.map(p => lerp(mid, p, .42)), T = G + 10 * H + 1.3;
   a.walls(core, e => { e.quad(a.b, 0, e.len, a.up(T), a.up(T) + 3.6, 0, 0xb9bebf); for (let i = 1; i < 6; i++) e.quad(a.d, 0, e.len, a.up(T) + i * .6, a.up(T) + i * .6 + .07, .02, 0x868d90); });
+  a.slab(ring.map(p => lerp(mid, p, .78)), T + .07, 0x72814f); // roof garden round the machines, as in aerial photographs
   a.slab(core, T + 3.6, 0x999c9b); a.mass(core, T, T + 3.6, 0xb0b5b6, { wall: 10, open: true });
   a.mass(ring, lo, T, 0x8fa3b0);
   return T - a.groundSpan(ring)[1];
