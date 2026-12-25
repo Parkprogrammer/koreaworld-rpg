@@ -1786,16 +1786,57 @@ export function createRoadQueries(loaded) {
       if (Mn(ax, bx) <= x + r && Mx(ax, bx) >= x - r && Mn(az, bz) <= z + r && Mx(az, bz) >= z - r) fn(ax, az, bx, bz, i);
     }
   };
+  // Geometry is immutable for the lifetime of a road list. Ways may extend
+  // across tile edges, so reject on their actual bounds, never the tile grid.
+  const bounds = new WeakMap();
+  function roadBounds(roads) {
+    const box = new Float64Array(4 + 4 * roads.length);
+    box[0] = box[2] = Infinity; box[1] = box[3] = -Infinity;
+    for (let i = 0; i < roads.length; i++) {
+      if (!(roads[i].c <= 5)) continue;
+      const points = roads[i].pts, j = 4 + i * 4;
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const p of points) {
+        x0 = Mn(x0, p[0]); x1 = Mx(x1, p[0]);
+        z0 = Mn(z0, p[1]); z1 = Mx(z1, p[1]);
+      }
+      box[j] = x0; box[j + 1] = x1; box[j + 2] = z0; box[j + 3] = z1;
+      box[0] = Mn(box[0], x0); box[1] = Mx(box[1], x1);
+      box[2] = Mn(box[2], z0); box[3] = Mx(box[3], z1);
+    }
+    bounds.set(roads, box);
+    return box;
+  }
+  const outside = (b, i, x, z, d) => b[i] > x + d || b[i + 1] < x - d || b[i + 2] > z + d || b[i + 3] < z - d;
   function nearestRoad(x, z, maxD = 80) {
-    const [tx, tz] = chunkCoords(x, z); let best = null, bd = maxD;
-    n3((dx, dz) => {
-      for (const s of loaded.get(chunkKey(tx + dx, tz + dz))?.rs || [])
-        if (s.c <= 5) eachSeg(s.pts, x, z, bd, (ax, az, bx, bz) => {
-          const [, cx, cz, d2, L] = segProj(x, z, ax, az, bx, bz), d = Msq(d2);
-          if (d < bd) { bd = d; const l = Msq(L) || 1; best = { x: cx, z: cz, dx: (bx - ax) / l, dz: (bz - az) / l, w: s.w }; }
-        });
-    });
-    return best;
+    const [tx, tz] = chunkCoords(x, z);
+    let bd = maxD, winner, cx, cz, dx, dz, length;
+    // Keep n3 and segment order for ties. Only allocate the winning result,
+    // not a closure per way or an object for every improving projection.
+    for (let iz = -1; iz <= 1; iz++) for (let ix = -1; ix <= 1; ix++) {
+      const roads = loaded.get(chunkKey(tx + ix, tz + iz))?.rs;
+      if (!roads?.length) continue;
+      const box = bounds.get(roads) || roadBounds(roads);
+      if (outside(box, 0, x, z, bd)) continue;
+      for (let i = 0; i < roads.length; i++) {
+        const road = roads[i];
+        if (!(road.c <= 5) || outside(box, 4 + i * 4, x, z, bd)) continue;
+        const pts = road.pts;
+        for (let j = 1; j < pts.length; j++) {
+          const a = pts[j - 1], b = pts[j];
+          if (Mn(a[0], b[0]) > x + bd || Mx(a[0], b[0]) < x - bd ||
+              Mn(a[1], b[1]) > z + bd || Mx(a[1], b[1]) < z - bd) continue;
+          const p = segProj(x, z, a[0], a[1], b[0], b[1]), d = Msq(p[3]);
+          if (d < bd) {
+            bd = d; winner = road; cx = p[1]; cz = p[2]; length = p[4];
+            dx = b[0] - a[0]; dz = b[1] - a[1];
+          }
+        }
+      }
+    }
+    if (!winner) return null;
+    const l = Msq(length) || 1;
+    return { x: cx, z: cz, dx: dx / l, dz: dz / l, w: winner.w };
   }
   function roadSegsAround(x, z, maxR = 80, maxC = 5) {
     const out = [];
