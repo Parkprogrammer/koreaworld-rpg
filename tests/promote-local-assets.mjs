@@ -287,6 +287,7 @@ const batch12Total = BATCH12.reduce((a, p) => a + (counts[p.key] || 0), 0);
 const batch13Total = BATCH13.reduce((a, p) => a + (counts[p.key] || 0), 0);
 const batch14Total = BATCH14.reduce((a, p) => a + (counts[p.key] || 0), 0);
 // 41 places under Euljiro towers built since are gone (scripts/clear-old-estates.mjs, tests/new-estates.mjs)
+// A market shutter and canopy (H7, C7) hung on the wall of the plain block where Youngnak Church stands now
 const totalAll = wave16Total + batch2Total + batch3Total + batch4Total + batch5Total + batch6Total + batch7Total + batch8Total + batch9Total + batch10Total + batch11Total + batch12Total + batch13Total + batch14Total;
 assert.equal(wave16Total, 71, `Wave 16 instances=${wave16Total} must remain intact at 71`);
 assert.equal(batch2Total, 145, `Batch 2 instances=${batch2Total} must remain intact at 145`);
@@ -294,7 +295,7 @@ assert.equal(batch3Total, 164, `Batch 3 instances=${batch3Total} must remain int
 assert.equal(batch4Total, 83, `Batch 4 instances=${batch4Total} must remain intact at 83`);
 assert.equal(batch5Total, 30, `Batch 5 instances=${batch5Total} must remain intact at 30`);
 assert.equal(batch6Total, 86, `Batch 6 instances=${batch6Total} must remain intact at 86`);
-assert.equal(batch7Total, 89, `Batch 7 instances=${batch7Total} must remain intact at 89`);
+assert.equal(batch7Total, 87, `Batch 7 instances=${batch7Total} must remain intact at 87`);
 assert.equal(batch8Total, 15, `Batch 8 instances=${batch8Total} must remain intact at 15`);
 assert.equal(batch9Total, 15, `Batch 9 instances=${batch9Total} must remain intact at 15`);
 assert.equal(batch10Total, 88, `Batch 10 instances=${batch10Total} must remain intact at 88`);
@@ -302,12 +303,12 @@ assert.equal(batch11Total, 14, `Batch 11 instances=${batch11Total} must remain i
 assert.equal(batch12Total, 30, `Batch 12 instances=${batch12Total} must remain intact at 30`);
 assert.equal(batch13Total, 70, `Batch 13 instances=${batch13Total} must remain intact at 70`);
 assert.ok(batch14Total >= 84 && batch14Total <= 96, `Batch 14 instances=${batch14Total} must be within 84..96`);
-assert.equal(totalAll, 984, `Total promoted street instances=${totalAll} must remain 984`);
+assert.equal(totalAll, 982, `Total promoted street instances=${totalAll} must remain 982`);
 for (const p of STREET) assert.ok(counts[p.key] >= 10, `prop ${p.key} (${p.file}) count=${counts[p.key]} must be >= 10`);
 for (const p of STREET.filter(p => BATCH4.includes(p))) assert.ok(counts[p.key] >= 12 && counts[p.key] <= 16, `Batch 4 prop ${p.key} (${p.file}) count=${counts[p.key]} must be within 12..16`);
 for (const p of STREET.filter(p => BATCH5.includes(p))) assert.ok(counts[p.key] >= 14 && counts[p.key] <= 16, `Batch 5 prop ${p.key} (${p.file}) count=${counts[p.key]} must be within 14..16`);
 for (const p of STREET.filter(p => BATCH6.includes(p))) assert.ok(counts[p.key] >= 12 && counts[p.key] <= 16, `Batch 6 prop ${p.key} (${p.file}) count=${counts[p.key]} must be within 12..16`);
-for (const p of STREET.filter(p => BATCH7.includes(p))) assert.ok(counts[p.key] >= 14 && counts[p.key] <= 16, `Batch 7 prop ${p.key} (${p.file}) count=${counts[p.key]} must be within 14..16`);
+for (const p of STREET.filter(p => BATCH7.includes(p))) assert.ok(counts[p.key] >= 13 && counts[p.key] <= 16, `Batch 7 prop ${p.key} (${p.file}) count=${counts[p.key]} must be within 13..16`);
 for (const p of STREET.filter(p => BATCH8.includes(p))) assert.ok(counts[p.key] >= 14 && counts[p.key] <= 16, `Batch 8 prop ${p.key} (${p.file}) count=${counts[p.key]} must be within 14..16`);
 for (const p of STREET.filter(p => BATCH9.includes(p))) assert.ok(counts[p.key] >= 14 && counts[p.key] <= 16, `Batch 9 prop ${p.key} (${p.file}) count=${counts[p.key]} must be within 14..16`);
 for (const p of STREET.filter(p => BATCH10.includes(p))) assert.ok(counts[p.key] >= 13 && counts[p.key] <= 16, `Batch 10 prop ${p.key} (${p.file}) count=${counts[p.key]} must be within 13..16`);
@@ -715,8 +716,8 @@ try {
   const checkSite = (id, all, frames = 60) => {
     const site = community.find(s => s.id === id);
     assert.ok(site, `site ${id} missing`);
-    // These kinds stood at the Euljiro alley where Pine Avenue and other towers now stand
-    const cleared = id === 'euljiro-alley' ? ['a', 'x', 'i', 'm', 'S', 'K', 'E6', 'G8', 'C0', 'W3', 'S3', 'C4', 'B4'] : [];
+    // These kinds stood at the Euljiro alley where Pine Avenue, other towers and Youngnak Church now stand
+    const cleared = id === 'euljiro-alley' ? ['a', 'x', 'i', 'm', 'S', 'K', 'E6', 'G8', 'C0', 'W3', 'S3', 'C4', 'B4', 'C7'] : [];
     const keys = all.filter(k => !FITTING.has(k) && !cleared.includes(k));
     // Use real frame intervals. Also exercise the first frame after a teleport.
     const pos = { x: toX(site.c[1]), z: toZ(site.c[0]) };

@@ -25,4 +25,11 @@ for (const name of [FRAMED, FRAMELESS]) {
   w.lay([1, 0]); for (let i = 0; i < 60 * 8; i++) w.door.swing(0, DT); assert.equal(w.door.open, 0, 'shuts by itself'); assert.deepEqual(w.at(1), was, 'as it was, in its new row'); assert.deepEqual(w.at(0), other);
   w.door.swing(1, .3); w.door.shut(); assert.deepEqual(w.at(1), was); assert.equal(w.scene.children.length, 1, 'nothing is left behind');
 }
+// one leaf, one hand: the shop's own people, the player and customers each have a door object of their own
+{
+  const w = world(FRAMED), G = () => ({ scene: w.scene }), other = createShopDoor({ THREE, G });
+  assert.equal(other.near(3, 0, 1).length, 1, 'the one in reach'); assert.ok(w.door.take(3, 0, 0, 1)); assert.ok(other.busy(3, 0, 0, 1) && !w.door.busy(3, 0, 0, 1)); assert.ok(!other.take(3, 0, 0, 1), 'somebody has it in hand');
+  w.door.swing(1, .3); assert.ok(other.busy(3, 0, 0, 1), 'also while it stands open'); w.door.shut(); assert.ok(other.take(3, 0, 0, 1), 'free again');
+  const p = other.at(.2, 1); w.m.count = 0; other.swing(1, .1); assert.deepEqual(other.at(.2, 1), p, 'the shop went out of the picture meanwhile'); assert.equal(other.handle(true), null); assert.equal(w.scene.userData.doorsInUse.size, 0);
+}
 console.log('shop door ok');

@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { createStreetScenes, KINDS, weights, EVERY, MOST, free } from '../public/npc/street-scenes.js';
 import { createStreetEvents } from '../public/npc/street-events.js';
 import { turnStride } from '../public/npc/gait.js';
+import * as THREE from 'three';
+import { createShopDoor, FRAMELESS } from '../public/interact/shop-door.js';
 
 let seed = 1; const rand = () => (seed = seed * 48271 % 2147483647) / 2147483647;
 const WIDE = 5, LONG = 90, pave = (x, z) => Math.abs(x) < WIDE && Math.abs(z) < LONG, gestures = readFileSync(new URL('../public/people/gestures.js', import.meta.url), 'utf8');
@@ -94,5 +96,30 @@ for (const how of ['helps', 'gone', 'up before']) {
   }
   assert.equal(raised.length, how === 'helps' ? 1 : 0, how); if (how === 'helps') { assert.ok(bent && near < .7, `reaches it from ${near.toFixed(2)} m`); assert.equal(w.scenes.stats.by.upright, 1); }
   for (const a of all) if (!w.scenes.holds(a)) assert.ok(!a.act?.at, how + ': hands are free again');
+}
+// Customers: in through the glass door of an open shop with a hand on its bar, out of sight for a while, and out of the same door.
+// The wall is x = 5, the street lies at x < 5. Nobody jumps where they can be seen, and the door is shut and free afterwards.
+{
+  const doors = new THREE.Scene(), m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 1); m.name = FRAMELESS; m.setMatrixAt(0, new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(WIDE, 0, 8)); doors.add(m);
+  const G = () => ({ scene: doors }), base = [...m.instanceMatrix.array], watch = createShopDoor({ THREE, G });
+  const play = (o, { minutes = 8, gone = () => {}, drawn = true } = {}) => {
+    const held = doors.userData.doorsInUse?.size || 0, all = crowd(12, [26, 45, 60]); let t = 0; const was = new Map(), log = { in: 0, out: 0, hand: 0, most: 0 }, inside = new Set();
+    const scenes = createStreetScenes({ ok: pave, lot: (x, z) => x < WIDE - .3 && Math.abs(z) < LONG, wall: x => x > WIDE, unseen: () => false, weekend: () => false, wx: () => 'clear', harsh: () => false, quiet: () => true, street: createStreetEvents(() => t), rand, leaf: createShopDoor({ THREE, G }), shop: () => true, ...o });
+    for (let i = 0; i < 20 * 60 * minutes; i++) {
+      t += .05; for (const a of all) was.set(a, [a.x, a.z, a.ab]); scenes.step(t, .05, all, 0, 0, 14); gone(scenes, all, t);
+      for (const a of all) { if (!a.ab) move(a, .05); const [x, z, ab] = was.get(a); if (!ab && !a.ab) assert.ok(hypot(a.x - x, a.z - z) < .3, 'nobody jumps'); if (a.ab && !ab && a.x > WIDE - .1) { log.in++; inside.add(a); assert.ok(!drawn || m.instanceMatrix.array[0] !== base[0], 'the door is open'); } if (ab && !a.ab) { log.out++; assert.ok(a.x > WIDE && Math.abs(a.z - 8) < .5, 'out of the same door'); inside.delete(a); } }
+      for (const a of all) if (a.act?.name === 'use_at') { const h = a.act.at(); assert.ok(h.y > .6 && h.y < 1.7); if (a.act.arg.k > .9) { log.hand++; assert.ok(hypot(h.x - a.x, h.z - a.z) < .95, `reaches the bar, ${hypot(h.x - a.x, h.z - a.z).toFixed(2)} m`); } }
+      log.most = Math.max(log.most, scenes.buying.length);
+    }
+    const rest = () => { scenes.cancel(); for (let i = 0; i < 400; i++) scenes.step(t += .05, .05, [], 0, 0, 14); }, left = scenes.buying.length; rest(); assert.equal(doors.userData.doorsInUse?.size || 0, held);
+    return { all, scenes, log, inside, left };
+  };
+  const w = play(); assert.ok(w.log.in >= 3 && w.log.out >= 3 && w.log.hand > 20, JSON.stringify(w.log)); assert.ok(w.log.most <= 6); assert.equal(w.left, w.inside.size); console.log('8 minutes at a shop:', JSON.stringify(w.log));
+  assert.equal(play({ shop: () => null }).log.in, 0, 'nobody walks into a shut shop');
+  const keep = createShopDoor({ THREE, G }); assert.ok(keep.take(WIDE, 8, -1, 0)); assert.equal(play().log.in, 0, 'somebody else has the door in hand'); keep.shut(); assert.ok(watch.take(WIDE, 8, -1, 0)); watch.shut();
+  // called off at any moment: the hand lets go, the door falls shut, the next one can have it
+  let cut = 0; play({}, { gone: (s, all, t) => { const x = s.live.find(s => s.kind === 'shopin'); if (x && t - x.at > 1 + cut % 5) { cut++; s.cancel(); assert.ok(!x.cast[0].act); } } }); assert.ok(cut >= 2); assert.deepEqual([...m.instanceMatrix.array], base, 'shut again'); assert.equal(doors.userData.doorsInUse.size, 0);
+  // the shop goes out of the picture while somebody has its door in hand
+  play({}, { minutes: 3, drawn: false, gone: s => { m.count = s.live.some(s => s.kind === 'shopin' && s.cast[0].act) ? 0 : 1; } });
 }
 console.log('street scenes ok:', KINDS.join(', '));

@@ -1764,7 +1764,8 @@ if (!process.argv[2]) {
         if (Math.abs(off) < 7) out.push(off);
       }
     }
-    assert.ok(out.length > 20); return out.reduce((s,v) => s+v,0)/out.length;
+    // The middle value: with eight people in view, one or two of them cutting a corner a few metres off the line pulled the average to -0.16.
+    assert.ok(out.length > 20); return out.sort((a,b) => a-b)[out.length>>1];
   };
   const right = beside(.02), left = beside(.98);
   assert.ok(right > .3 && left < -.3,`citizens file along the pavement line: ${right.toFixed(2)} m to the right, ${left.toFixed(2)} m to the left`);

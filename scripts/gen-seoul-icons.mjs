@@ -12,7 +12,8 @@ const ids=['council-hall','cheondogyo-temple','jangchung-arena','yoido-gospel-ch
   'baekje-museum','soma-museum','blue-square','assembly-library','gyeonggyojang','baejae-hall','buk-seoul-museum','sewoon-plaza','nam-seoul-museum',
   'constitutional-court','gugak-center','dilkusha','jungmyeongjeon','daehan-hospital',
   'seoul-science-center','heojun-museum','beonsachang','yundongju-hall','craft-museum',
-  'eunpyeong-hanok-museum','jeongdok-library','folk-flea-market'];
+  'eunpyeong-hanok-museum','jeongdok-library','folk-flea-market',
+  'sohn-memorial','kyungdong-church','youngnak-church'];
 const only=process.argv.find(a=>a.startsWith('--only='))?.slice(7).split(',');
 const walls=[];
 for(const id of ids.filter(id=>!only||only.includes(id))) {
