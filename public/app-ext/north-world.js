@@ -132,7 +132,7 @@ export const seatCells=new Set([
 const localProps = new Set(['apt-blocks','apt-grounds','apt-lots','apt-night','block-yards',
   'school-yards','school-yards-clock','rooftop-signs','corner-stores','terminal-bays',
   'hanok-roofs','hanok-lanes','metal-roofs','giwa-ridges','roof-life','shop-fronts',
-  'town-fronts','roof-clutter','villa-windows','rural-stops','market-arcades','ktx-forecourts','station-fronts','station-skins','church-lights-neon']);
+  'town-fronts','roof-clutter','wall-units','window-rails','house-roof-ends','rural-stops','market-arcades','ktx-forecourts','station-fronts','station-skins','church-lights-neon']);
 
 async function inflate(stream) {
   return new Response(stream.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
