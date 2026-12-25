@@ -1,0 +1,109 @@
+// The wall of Deoksugung, 4 m at a time. Close to the player stands the surveyed wall (public/models/khs/fence.glb, 14,736 triangles a piece),
+// farther off a plain form of 32 triangles with the colours of the same survey (scripts/bake-palace-wall.mjs). All pieces of one form are one draw a material.
+import {placed} from '../lib/picture-stream.js';
+
+export const NEAR=14, FAR=17, LOAD=60;   // metres: surveyed from here, plain again from here, fetched from here
+const SINK=.44, TALL=4.465, THICK=.76;    // the foot goes this deep into the ground, height and thickness scale of the surveyed piece
+
+// The pieces of a wall: [x, z, yaw, length, height over the ground].
+export function pieces(walls){
+  const out=[];
+  for(const [x0,z0,x1,z1,h] of walls){
+    const long=Math.hypot(x1-x0,z1-z0),n=Math.ceil(long/4),yaw=Math.atan2(z0-z1,x1-x0);
+    for(let i=0;i<n;i++)out.push([x0+(i+.5)/n*(x1-x0),z0+(i+.5)/n*(z1-z0),yaw,long/n,h]);
+  }
+  return out;
+}
+
+// Cross-section of the survey, metres: [z, y] and where the point is in the picture (u across the wall's length, v from the top of the picture).
+const FRONT=572/828, front=y=>(1-y/TALL)*FRONT, above=z=>FRONT+(1-FRONT)*(z+.985)/1.97;
+export function plainGeometry(T){
+  const P=[],U=[],I=[];
+  const quad=(a,b,va,vb,s)=>{       // a, b: lower and upper edge on the side s
+    const n=P.length/3;
+    for(const [x,[z,y],v] of [[-2*s,a,va],[2*s,a,va],[2*s,b,vb],[-2*s,b,vb]]){P.push(x,y,z*s);U.push(x/4+.5,1-v);}
+    I.push(n,n+1,n+2,n,n+2,n+3);
+  };
+  for(const s of [1,-1]){
+    quad([.765,0],[.6,3.71],front(0),front(3.71),s);
+    quad([.6,3.71],[.97,3.74],front(3.735),front(3.745),s);   // dark wood under the eaves
+    quad([.97,3.74],[.98,3.93],front(3.75),front(3.9),s);
+    quad([.98,3.93],[.15,4.2],above(.97),above(.16),s);
+    quad([.15,4.2],[.13,4.44],front(4.22),front(4.44),s);
+    quad([.13,4.44],[0,4.465],above(.12),above(0),s);
+    // the end of the wall: stone, then the gable
+    const n=P.length/3,v=front(1.2),w=front(3.745);
+    for(const [z,y,t] of [[.765,0,v],[-.765,0,v],[-.6,3.71,v-.12],[.6,3.71,v-.12],[.97,3.74,w],[-.97,3.74,w],[0,4.44,w]]){P.push(2*s,y,z*s);U.push(.3+z*.12,1-t);}
+    I.push(n,n+1,n+2,n,n+2,n+3,n+4,n+5,n+6);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));
+  g.setIndex(I);g.computeVertexNormals();
+  return g;
+}
+
+export function createWall(T,parent,walls,ox,oz,ground,loadFence){
+  const list=pieces(walls),n=list.length,o=new T.Object3D(),full=[],m=new T.Matrix4();
+  o.rotation.order='YXZ';
+  for(const [x,z,yaw,l,h] of list){
+    o.position.set(x,ground(ox+x,oz+z)-SINK,z);o.rotation.y=yaw;o.scale.set(l/4,(h+SINK)/TALL,THICK);o.updateMatrix();full.push(o.matrix.clone());
+  }
+  // one grey point until the picture is here, so that the shader is built once
+  const dot=document.createElement('canvas'),picture=new Image();dot.width=dot.height=1;
+  const pen=dot.getContext('2d');pen.fillStyle='#8b8272';pen.fillRect(0,0,1,1);
+  const map=new T.CanvasTexture(dot);
+  picture.onload=()=>{map.dispose();map.image=picture;map.needsUpdate=true;};
+  picture.crossOrigin='anonymous';picture.src=new URL('deoksu-wall.jpg',import.meta.url).href;
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+  const plain=new T.InstancedMesh(plainGeometry(T),new T.MeshStandardMaterial({map,roughness:.92}),n);
+  plain.name='palace-wall-plain';
+  const fine=[],near=new Uint8Array(n);let state=0;
+  const lay=()=>{
+    let a=0,b=0;
+    for(let i=0;i<n;i++)if(near[i]){for(const [mesh,own] of fine)mesh.setMatrixAt(b,m.multiplyMatrices(full[i],own));b++;}else plain.setMatrixAt(a++,full[i]);
+    plain.count=a;plain.instanceMatrix.needsUpdate=true;plain.visible=a>0;
+    for(const [mesh] of fine){mesh.count=b;mesh.instanceMatrix.needsUpdate=true;mesh.visible=b>0;}
+  };
+  plain.castShadow=plain.receiveShadow=true;plain.frustumCulled=false;parent.add(plain);lay();
+  function fetchFine(){
+    state=1;
+    loadFence().then(model=>{
+      model.position.set(-1.661,4.516,-2.07);model.updateMatrixWorld(true);
+      // where the pieces stand, for the levels of their pictures
+      const places=full.map(f=>{const p=new T.Object3D();p.matrixAutoUpdate=false;p.matrix.multiplyMatrices(f,model.matrixWorld);parent.add(p);return p;});
+      parent.updateMatrixWorld(true);
+      model.traverse(q=>{
+        if(!q.isMesh)return;
+        const mesh=new T.InstancedMesh(q.geometry,q.material,n);
+        mesh.name='palace-wall-fine';mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.count=0;mesh.visible=false;
+        parent.add(mesh);fine.push([mesh,q.matrixWorld.clone()]);
+      });
+      placed(model,places);state=2;
+    }).catch(err=>{state=3;console.warn('KHS fence',err);});
+  }
+  // Solid boxes in map metres for the walker, cars and residents.
+  const solid=list.map(([x,z,yaw,l],i)=>{
+    const c=Math.cos(yaw),s=Math.sin(yaw),pts=new Float32Array([[-l/2,-.58],[l/2,-.58],[l/2,.58],[-l/2,.58]].flatMap(([u,v])=>[ox+x+u*c+v*s,oz+z-u*s+v*c]));
+    const X=[0,2,4,6].map(k=>pts[k]),Z=[1,3,5,7].map(k=>pts[k]);
+    return {pts,x0:Math.min(...X),z0:Math.min(...Z),x1:Math.max(...X),z1:Math.max(...Z),top:full[i].elements[13]+SINK+list[i][4],mgate:1};
+  });
+  let shut=null;
+  return {
+    pieces:n,plain,fine,
+    solid(on){
+      const collider=globalThis.__game?.streamer?.collider;
+      if(on&&collider?.addExtra&&shut!==collider){collider.addExtra(solid);shut=collider;}
+      else if(!on&&shut){shut.removeExtra(solid);shut=null;}
+    },
+    update(P){
+      let least=Infinity,change=false;
+      for(let i=0;i<n;i++){
+        const d=Math.hypot(P.x-ox-list[i][0],P.z-oz-list[i][1]);
+        if(d<least)least=d;
+        if(state===2){const v=d<(near[i]?FAR:NEAR)?1:0;if(v!==near[i]){near[i]=v;change=true;}}
+      }
+      if(!state&&least<LOAD)fetchFine();
+      if(change)lay();
+    },
+  };
+}

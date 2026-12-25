@@ -506,6 +506,19 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the AGPL-3.0-or-later or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
+### aT Center in Yangjae and Kyung Hee University Medical Center / 양재 aT센터와 경희의료원
+
+[The hall](../scripts/lib/at-center.mjs) `at-center.glb` and [the hospital](../scripts/lib/kyunghee-hospital.mjs) `kyunghee-hospital.glb`
+replace two blocks that filled their whole lots at the height of the tallest part. Outlines:
+[aT Center](https://www.openstreetmap.org/way/182205720) and [main building](https://www.openstreetmap.org/way/329616540)
+(OpenStreetMap contributors, ODbL 1.0). One photograph each guided the fronts. The shadows on Sentinel-2 pictures of 2025 gave the
+place and height of the office slab and of the ward tower (10 m pixels, so estimates). The other sides, roofs and storey heights are
+estimates. The hospital photograph is an older one. Three neighbours of the hospital that threw no long shadow came down from 56 to 94 m to 12 to 26 m.
+
+터 전체가 가장 높은 부분의 높이로 솟아 있던 두 곳을 실제 형태로 바꿨습니다. 앞면은 사진 한 장씩을 눈으로 대조했고, 업무동과 병동 탑의
+자리와 높이는 2025년 Sentinel-2 위성 사진의 그림자로 잰 추정입니다. 나머지 벽, 옥상, 층 높이도 추정이며 병원 사진은 예전 모습입니다.
+긴 그림자가 없던 병원 옆 터 세 곳은 56~94m에서 12~26m로 낮췄습니다.
+
 ### Gwanak Weverpolis in Bongcheon / 봉천동 관악위버폴리스
 
 [The model](../scripts/lib/gwanak-weverpolis.mjs) `gwanak-weverpolis.glb` stands at the crossing of Seoul National University Station.

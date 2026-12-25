@@ -1,5 +1,5 @@
 // 체포된 플레이어를 경찰서로 (번들 밖 모듈, dispatch.js가 부른다)
-// 1) 붙잡은 경찰관이 수갑을 채우고 권리를 알린다. 2) 팔을 잡고 순찰차로 데려가 뒷자리에 태우고 곁에 앉는다. 다른 한 사람이 운전한다.
+// 1) 붙잡은 경찰관이 수갑을 채우고 권리를 알린다. 바닥에 제압된 사람(subdue.js)은 이미 뒤로 수갑을 찼으므로 권리를 알리고 일으켜 세운다. 2) 팔을 잡고 순찰차로 데려가 뒷자리에 태우고 곁에 앉는다. 다른 한 사람이 운전한다.
 // 3) 가장 가까운 실제 경찰서(서울 data/seoul-bases.json, 다른 지역 data/bases)까지 길로 달린다. 4) 유치장(life/custody-room.js)에서 기다렸다가 소지품을 받고 벌금을 내고 나온다.
 // 기다리는 시간은 HOLD초(★마다)이고 어디서든 건너뛸 수 있다. 실제 체포, 조사, 유치는 몇 시간에서 48시간이다: 게임적 단순화.
 // FAR 안에 경찰서 자료가 없으면(경찰서 없는 섬도) arrest()가 false를 돌려주고, 부르는 쪽(carjack.js)이 예전처럼 그 자리에서 벌금만 받는다.
@@ -19,6 +19,7 @@ const { sin, cos, atan2, hypot, min, max, abs, ceil, PI } = Math;
 export const HOLD = [15, 20, 30, 45, 60, 90];            // 유치장에서 기다리는 초, ★마다 (놀이가 끊기지 않게 줄인 값)
 const FAR = 60000, MOVE = 600, NEAR_CAR = 40, WAIT_CAR = 60, COMING = 110;         // 경찰서까지, 이보다 멀면 유치장을 열기 전에 그 앞으로 옮긴다, 걸어갈 순찰차까지(m), 부른 순찰차를 기다리는 시간, 오고 있을 때(초)
 const WALK = 1.35;
+const RIGHTS = '👮 묵비권을 행사할 수 있고, 변호인의 도움을 받을 수 있습니다';
 const turn = (a, b) => atan2(sin(b - a), cos(b - a));
 
 /** 경찰서 앞에 설 자리: 가장 가까운 차도 가장자리에서 건물 쪽. { x, z, yaw } (길을 바라본다) */
@@ -44,7 +45,7 @@ export function createService(c) {
       const V = g().velVec, x = w.x, z = w.z; let p = null;
       if (j.boarding) { p = j.boarding(dt); if (p) { w.x = p.x; w.z = p.z; w.y = p.y; w.yaw = p.yaw; } } else w.step(dt);
       const v = p ? 0 : w.v; V?.set(dt && v > .05 ? (w.x - x) / dt : 0, 0, dt && v > .05 ? (w.z - z) / dt : 0);
-      doing = p?.seated ? { sit: SIT, do: 'cuffed', still: true, off: true } : j.cuffed ? { do: 'cuffed', over: true } : null;
+      doing = p?.seated ? { sit: SIT, do: j.cuffs, still: true, off: true } : j.lie > 0 ? { do: 'pinned', still: true, lie: true, arg: { k: j.lie, c: 1 } } : j.cuffed ? { do: j.cuffs, over: true } : null;
       P.set(w.x, w.y, w.z); st.yaw = w.yaw; st.vy = 0; st.onGround = true; st.walkPhase += dt * v * 1.7;
       const b = person(); if (b) { b.position.copy(P); b.rotation.set(0, st.yaw, 0, 'YXZ'); b.visible = true; }
       return true;
@@ -127,15 +128,27 @@ export function createService(c) {
   }
   const arm = (j, m) => { const { me } = j; m.act('lead_by_arm', { side: 'R', arg: { p: m.local(me.x + cos(me.yaw) * .21, me.y + 1.20, me.z - sin(me.yaw) * .21) } }); };
 
+  // 엎드린 채 권리를 듣고, 팔을 잡혀 무릎을 거쳐 일어선다
+  function* raise(j, me, b) {
+    const s = (b.x - me.x) * cos(me.yaw) - (b.z - me.z) * sin(me.yaw) < 0 ? -1 : 1, by = [me.x + cos(me.yaw) * s * .58, me.z - sin(me.yaw) * s * .58];
+    yield* until(j, () => b.ready, 6); yield* walk(j, b, by, { speed: 2, near: .15, face: [me.x, me.z] }, 4); toast?.(RIGHTS);
+    for (let t = 0; t < 1.6; t += j.dt) { b.act('tend', { arg: { p: b.local(me.x, me.y + .24, me.z) } }); yield; }
+    for (; j.lie > 0; yield) { j.lie = max(0, j.lie - j.dt / 1.9); b.act('restrain', { arg: { p: b.local(me.x, me.y + .55 + .57 * (1 - j.lie), me.z) } }); }
+    yield* wait(j, .5); b.act(null);
+  }
+
   function* story(j) {
     if (!(yield* until(j, j.o.ready, 8)) || st.mode !== 'walk' || st.metro || st.stay) { over(j, 'lost'); return; }
-    hold(j); officers(j); const { me, a, b } = j; say(j, '체포되었습니다', '손을 앞으로 내미세요');
+    const down = !!c.pursuit?.()?.subdue?.hand().down; if (down) { j.lie = 1; j.cuffed = true; j.cuffs = 'cuffed_back'; }
+    hold(j); officers(j); const { me, a, b } = j; say(j, '체포되었습니다', down ? '경찰관이 일으켜 세웁니다' : '손을 앞으로 내미세요');
     // 수갑과 권리 고지
+    if (down) yield* raise(j, me, b); else {
     const side = atan2(b.x - me.x, b.z - me.z), front = [me.x + sin(side) * .70, me.z + cos(side) * .70]; me.face(side);
     yield* until(j, () => b.ready, 6); yield* walk(j, b, front, { speed: 2.2, near: .12, face: [me.x, me.z] }, 5);
     const grip = () => b.act('restrain', { arg: { p: b.local(me.x, me.y + 1.12, me.z) } });
     for (let t = 0; t < 1.6; t += j.dt) { grip(); if (t > .8) j.cuffed = true; yield; }
-    j.cuffed = true; toast?.('👮 묵비권을 행사할 수 있고, 변호인의 도움을 받을 수 있습니다'); yield* wait(j, 1.5); b.act(null);
+    j.cuffed = true; toast?.(RIGHTS); yield* wait(j, 1.5); b.act(null);
+    }
     // 곁에 순찰차가 없으면 부른다
     if (!j.ag) {
       say(j, '순찰차를 기다리는 중'); let run = null;
@@ -170,7 +183,7 @@ export function createService(c) {
     yield* until(j, () => !j.also.length, 25); yield* wait(j, .5);
     // 출발
     const { ag, base } = j; if (!ag.active || ag.spawnN !== j.spawn || !toLane(ag)) return yield* jump(j);
-    const seated = { sit: SIT, do: 'cuffed', still: true, off: true }; letGo(j); card.hide(); let there = false, why = null;
+    const seated = { sit: SIT, do: j.cuffs, still: true, off: true }; letGo(j); card.hide(); let there = false, why = null;
     j.spawn = ag.spawnN; if (!ag.veil) c.veil(ag, true);
     j.ride = carry({ id: 'custody', ag, title: j.title, to: base, dist: 8.5, focus: 1, locked: true, pose: (a2, dt) => { car.step(dt); const p = car.sit(3, 1, from); return { ...p, doing: seated }; }, onEnd: w => { why = w; } });
     if (!j.ride) { over(j, 'lost'); return; }
@@ -237,11 +250,11 @@ export function createService(c) {
   }
 
   const api = {
-    crew, get busy() { return !!job; }, get job() { return job; },
+    crew, get pursuit() { return c.pursuit?.() || null; }, get busy() { return !!job; }, get job() { return job; },
     arrest(lv, o) {
       if (job || st.metro || !['walk', 'drive'].includes(st.mode)) return false;
       const base = dispatch.nearest?.('police', st.pos.x, st.pos.z, FAR); if (!base) return false;
-      job = { id: 'custody' + ++serial, lv, o: { ready: () => st.mode === 'walk', fine: 0, ...o }, base, title: `${base.name}로 이동 중`, crew: [], inside: [], also: [], dt: 0, end: null, car: null, skip: false };
+      job = { id: 'custody' + ++serial, lv, o: { ready: () => st.mode === 'walk', fine: 0, ...o }, base, title: `${base.name}로 이동 중`, crew: [], inside: [], also: [], dt: 0, end: null, car: null, skip: false, cuffs: 'cuffed', lie: 0 };
       job.tale = story(job); return true;
     },
     frame(dt, now, addOb) {

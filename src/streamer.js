@@ -1977,15 +1977,31 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   let init; // what every builder is told first
   const builder = () => {
-    const w = early?.builders.pop() || newBuilder(), sl = { w, busy: 0, done: 0 };
-    sl.ready = new Promise(res => { const f = e => { if (e.data?.type === 'ready') { w.removeEventListener('message', f); res(); } }; w.addEventListener('message', f); });
-    w.addEventListener('message', e => {
+    const sl = { w: early?.builders.pop() || newBuilder(), busy: 0, done: 0 };
+    // The start waits for the builders. One that could not load its files (a dropped line) or says nothing for 40 s
+    // is replaced, up to four times.
+    sl.ready = new Promise(res => {
+      let n = 0;
+      const watch = w => {
+        const on = e => { if (e.type === 'error') { off(); again(w, e.message); } else if (e.data?.type === 'ready') { off(); res(); } };
+        const late = setTimeout(() => { off(); again(w, 'no answer'); }, 4e4 * (n + 1));
+        const off = () => { clearTimeout(late); w.removeEventListener('message', on); w.removeEventListener('error', on); };
+        w.addEventListener('message', on); w.addEventListener('error', on); listen(w);
+      };
+      const again = (w, why) => {
+        console.warn('[city builder]', why || 'not loaded');
+        if (++n > 4) return;
+        w.terminate(); setTimeout(() => { watch(sl.w = newBuilder()); if (init) sl.w.postMessage(init); }, 400 * n);
+      };
+      watch(sl.w);
+    });
+    function listen(w) { w.addEventListener('message', e => {
       const m = e.data; if (m.type !== 'built' && m.type !== 'error') return;
       sl.busy = Mx(0, sl.busy - 1); sl.done++; const j = pendingJobs.get(m.id);
       if (j) { pendingJobs.delete(m.id); m.type === 'error' ? j.reject(Error(m.message)) : j.resolve(m); }
       pumpQ();
-    });
-    if (init) w.postMessage(init);
+    }); }
+    if (init) sl.w.postMessage(init);
     return sl;
   };
   for (let i = 0; i < poolSize; i++) workers.push(builder());
@@ -2928,6 +2944,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       // the city behind (2 of 45 tiles around the player at 1000 km/h and 13 fps): two calls for each 60th of a second that has
       // passed keep the pace the same on every machine, and all of them together stay under 2 ms of preparing.
       for (let n = fast ? Mn(9, ((now - lFrT) / 17 | 0) * 2 + 1) : 0; n > 0 && cmtQ.length && performance.now() - now < 2; n--) flushCommits(1.8);
+      // Slower, a frame has one share for each 60th of a second it took, four at most. Else a phone at 30 fps fills the street in half as fast.
+      if (!fast) for (let n = Mn(4, (now - lFrT) / 17 + .5 | 0); n > 1 && cmtQ.length && performance.now() - now < 1.8 * n; n--) flushCommits(1.8);
       lFrT = now;
       if (due && fast) return;
     }
