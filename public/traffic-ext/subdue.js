@@ -29,7 +29,7 @@ body:has(#subdue:not([hidden])) :is(#nw-here,#use-action){visibility:hidden}`;
 // 한 번에 하나뿐인 카드. 키는 제압이 있을 때만 듣는다(Space 뿌리치기, E 따르기)
 let el = null, on = null;
 function panel(o) {
-  const D = globalThis.document; if (!D?.body?.append || !D.head) return;
+  const D = globalThis.document; if (!D?.body?.append || !D.getElementById) return;
   if (!o) { on = null; if (el) el.hidden = true; return; }
   if (!el) {
     const s = D.createElement('style'); s.textContent = CSS; D.head.append(s);
