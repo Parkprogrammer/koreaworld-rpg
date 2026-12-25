@@ -1,5 +1,7 @@
 // Temporary bodies are only allocated after an impact. Shared vehicle and
 // scenery geometry belongs to the original layer, never dispose it here.
+import { casualties as CA, harmOf, STREET } from '../life/casualties.js';
+import { keepDoing } from '../npc/citizen-double.js';
 export function roadEffects({ THREE, scene, riderGeo }, surface, blocked) {
   const { sin, cos, min, max, abs, hypot } = Math;
   const bodies = [], jets = [];
@@ -47,7 +49,8 @@ export function roadEffects({ THREE, scene, riderGeo }, surface, blocked) {
   }
 
   function remove(i) {
-    const { mesh, done } = bodies[i];
+    const { mesh, done, ca } = bodies[i];
+    if (ca) CA.drop(ca.key);
     scene.remove(mesh);
     if (mesh.isInstancedMesh) mesh.dispose();
     done?.();
@@ -64,8 +67,32 @@ export function roadEffects({ THREE, scene, riderGeo }, surface, blocked) {
     mesh.name = rider ? 'ejected-rider' : 'road-impact-debris';
     scene.add(mesh);
     mesh.position.set(p.x, p.y, p.z);
-    bodies.push({ mesh, center, radius, yaw, x: p.x, y: p.y+center.y, z: p.z,
-      vx: v.vx, vy: v.vy, vz: v.vz, spin: v.spin, t: 0, floor: p.y, rider, done });
+    const body = { mesh, center, radius, yaw, x: p.x, y: p.y+center.y, z: p.z,
+      vx: v.vx, vy: v.vy, vz: v.vz, spin: v.spin, t: 0, floor: p.y, rider, done };
+    bodies.push(body);
+    return body;
+  }
+  // A rider thrown off hard stays in the road until the ambulance has been (life/casualties.js). n: the citizen who rode.
+  let laid = 0;
+  function lay(b, n, speed) {
+    if (!n?.d?.acts || harmOf(speed, 40, STREET) < 100) return;
+    const { away } = n.d, back = b.done;
+    b.n = n;
+    b.ca = CA.collapse({ who: 'driver', key: 'rider-' + ++laid, pos: () => ({ x: b.x, y: b.floor, z: b.z, yaw: b.yaw }),
+      onUp: () => { b.ca = null; b.t = 3.2; }, onAway: () => { b.ca = null; b.t = 5; } });
+    b.done = () => { // into the saddle again, as they were
+      if (!n.closed && n.d) { keepDoing(n, null); n.pose?.release?.(); n.pose?.(0); n.d.still?.(); n.d.away = away; }
+      back?.();
+    };
+  }
+  function lies(b, dt) {
+    const n = b.n, bed = b.ca?.bed;
+    n.d.away = null; // the clip and the gesture lead now, not the saddle
+    if (bed) { b.x = bed.x; b.z = bed.z; b.floor = bed.y; b.yaw = bed.yaw; b.vx = b.vz = 0; }
+    b.mesh.rotation.set(0, b.yaw, 0);
+    b.mesh.position.set(b.x, b.floor, b.z);
+    keepDoing(n, bed ? 'on_stretcher' : b.ca ? 'knocked_down' : null, bed || !b.ca ? {} : { arg: { k: 1 } });
+    n.d.step(dt, 0, undefined, { gesture: 'none', yaw: b.yaw, knock: 0 });
   }
   function hydrant(p, hit) {
     const mesh = new THREE.InstancedMesh(p.mesh.geometry, p.mesh.material, 1);
@@ -74,7 +101,7 @@ export function roadEffects({ THREE, scene, riderGeo }, surface, blocked) {
     toss(mesh, p, { vx: hit.nx*u, vz: hit.nz*u, vy: min(6,u), spin: 6 }, 0);
     spray(p);
   }
-  function bicycle(p, motion, before) {
+  function bicycle(p, motion, before, speed = 0) {
     const { mesh, slot, yaw } = p, r = mesh.cyclists[slot], n = r.person;
     r.on = false; r.down = 5;
     mesh.setMatrixAt(slot, m.makeScale(0,0,0));
@@ -89,35 +116,41 @@ export function roadEffects({ THREE, scene, riderGeo }, surface, blocked) {
       const color = new THREE.Color();
       mesh.getColorAt(slot, color); own.setColorAt(0, color);
     }
-    toss(own, p, motion, yaw);
+    const bike = toss(own, p, motion, yaw);
     // The citizen who rode it is thrown and returns to the saddle with the next ride.
     if (!n?.o.visible) return;
     n.thrown = true;
-    toss(n.o, p, {
+    const body = toss(n.o, p, {
       vx: motion.vx*.58 + before.vx*.42, vz: motion.vz*.58 + before.vz*.42,
       vy: motion.vy*1.2, spin: -motion.spin*.6 }, yaw, true, () => {
       n.o.visible = n.thrown = false;
       if (!n.closed) scene.add(n.o);
+      if (r.down === Infinity) r.down = 2;
     });
+    lay(body, n, speed);
+    if (body.ca) { bike.with = body; r.down = Infinity; }
   }
   function scooter(ag, b, dv) {
     if (!riderGeo || ag.parked || ag.unseated) return;
     const person = ag.im.people?.(ag.slot); // a realistic rider (scooter-people.js) is thrown in person
     ag.unseated = true;
     (ag.im.unseated ||= new Set()).add(ag.slot);
-    toss(person?.o || new THREE.Mesh(riderGeo, material()), b, {
+    const body = toss(person?.o || new THREE.Mesh(riderGeo, material()), b, {
       vx: b.vx*.6 + b.fz*1.7, vz: b.vz*.6 - b.fx*1.7,
       vy: min(6, 2 + dv*.23), spin: -4 }, ag.motion[9], true, person?.back);
+    lay(body, person?.n, dv);
   }
   function update(dt) {
     sprayStep(dt);
     for (let i = bodies.length-1; i >= 0; i--) {
-      const b = bodies[i], t = b.t += dt;
-      if (t >= 5) { remove(i); continue; }
+      const b = bodies[i];
+      if (b.ca || b.with?.ca) b.t = min(b.t, 4 - dt);
+      const t = b.t += dt;
+      if (t >= 5 || b.n?.closed) { remove(i); continue; }
       const x = b.x+b.vx*dt, z = b.z+b.vz*dt;
       if (blocked(x,z,b.floor+.55,.18)) { b.vx = b.vz = 0; }
       else { b.x = x; b.z = z; }
-      b.floor = surface(b.x,b.z,b.floor);
+      if (!b.ca?.bed) b.floor = surface(b.x,b.z,b.floor);
       b.vy -= 9.81*dt;
       b.y += b.vy*dt;
       const rest = b.floor+b.radius;
@@ -127,6 +160,7 @@ export function roadEffects({ THREE, scene, riderGeo }, surface, blocked) {
         b.vx *= k; b.vz *= k;
         b.landed ??= t;
       }
+      if (b.n && b.landed) { lies(b, dt); continue; }
       const spin = b.spin*min(t,b.landed ?? Infinity);
       const lean = Math.sign(b.spin)*Math.PI*.5;
       const angle = b.landed ? lean + Math.atan2(sin(spin-lean),cos(spin-lean))*max(0,1-(t-b.landed)*6) : spin;
