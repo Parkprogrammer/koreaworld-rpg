@@ -6,7 +6,7 @@ Decides which building each police station, police box, fire station and hospita
 
 ## 돌아가는 방식 / How it works
 
-1. `scripts/fit-base-buildings.mjs`가 모든 거점마다 실제 건물 윤곽과 정면 벽을 고릅니다(크기, 이름난 자리에서의 거리, 앞에 길이 있는지). 건물이 없으면 가까운 빈 땅에 보통 크기로 새로 놓습니다(서울 제외). 서울 건물은 줄의 `s`(칸과 번호)로 찾아 `src/streamer.js`가 종류와 높이를 맞춥니다. 결과는 `public/data/base-buildings/<region>.json`입니다.
+1. `scripts/fit-base-buildings.mjs`가 모든 거점마다 실제 건물 윤곽과 정면 벽을 고릅니다(크기, 이름난 자리에서의 거리, 앞에 길이 있는지). 건물이 없으면 가까운 빈 땅에 보통 크기로 새로 놓습니다(서울 제외). 서울 건물은 줄의 `s`(칸)와 윤곽으로 찾아 `src/streamer.js`가 종류와 높이를 맞춥니다. 결과는 `public/data/base-buildings/<region>.json`입니다.
 2. `public/app-ext/korea-stream.js`가 서울 밖 칸을 지을 때 그 건물을 공공건물로 바꾸고 높이를 맞추고 새 건물을 넣습니다.
 3. `public/traffic-ext/base-buildings.js`가 가까운 여섯 곳에 외벽, 이름 간판, 차고, 현관을 입힙니다(`base-shapes.js`). 모두 그리기 1회입니다.
 

@@ -6,13 +6,13 @@
 const { min, max, abs, hypot, floor: fl, round, ceil } = Math;
 export const SKIN = .32, GARAGE = { BAY: 4.2, POST: .5, HIGH: 4.1, TOP: 5.4, OUT: 1.5, SINK: 1.2 };
 export const garageWidth = n => n * GARAGE.BAY + (n + 1) * GARAGE.POST;
-// 그림판 512 x 1024: [x, y, 너비, 높이] 픽셀. 이름 간판은 SIGN + 칸 번호 x SIGN_H
-export const PAGE = [512, 1024], SIGN = 544, SIGN_H = 80, SIGNS = 6;
+// 그림판 512 x 896: [x, y, 너비, 높이] 픽셀. 이름 간판은 SIGN + 칸 번호 x SIGN_H
+export const PAGE = [512, 896], SIGN = 512, SIGN_H = 64, SIGNS = 6;
 export const ATLAS = {
   window: [0, 0, 128, 128], windowLit: [128, 0, 128, 128], ribbon: [256, 0, 128, 128], ribbonLit: [384, 0, 128, 128],
   brick: [0, 128, 128, 128], brickLit: [128, 128, 128, 128], glass: [256, 128, 128, 128], glassLit: [384, 128, 128, 128],
   doors: [0, 256, 192, 128], shutter: [192, 256, 128, 128], stone: [320, 256, 96, 128], flag: [416, 256, 96, 64], white: [420, 324, 24, 24], lamp: [450, 324, 24, 24],
-  er: [0, 384, 512, 80], police: [0, 464, 256, 80], fire: [256, 464, 160, 80], beat: [416, 464, 96, 80],
+  er: [0, 384, 320, 64], police: [320, 384, 192, 64], fire: [0, 448, 128, 64], beat: [128, 448, 80, 64],
 };
 const hex = s => [1, 3, 5].map(i => (parseInt(s.slice(i, i + 2), 16) / 255) ** 2.2);
 const NAVY = hex('#1b3869'), RED = hex('#6c1b16'), TRIM = hex('#8b8f92'), DARK = hex('#2a2e33'), STEEL = hex('#d5d8da'), CONC = hex('#a9a7a1'), GREEN = hex('#17784f'), TEAL = hex('#1e6f8f');
@@ -56,7 +56,7 @@ export function entranceOf(r) {
   return { x: r.x + F.x + F.ux * s + F.nx * t, z: r.z + F.z + F.uz * s + F.nz * t, nx: F.nx, nz: F.nz, yaw: Math.atan2(F.nx, F.nz) };
 }
 
-export function baseShape(r, { base, floor, top, roof = null, slot = 0, open = 30, erName = 'er' }) {
+export function baseShape(r, { base, floor, top, roof = null, slot = 0, open = 30 }) {
   const p = [], q = [], c = [], t = [], idx = [], doors = [], S = seedOf(r), { form, F, garage, door } = layout(r), LK = LOOKS[form], pick = (l, i) => l[fl(rnd(S, i) * l.length)];
   const wall = r.wall ? hex(r.wall) : hex(pick(LK.walls, 1)), band = r.band ? hex(r.band) : LK.band || pick([GREEN, TEAL, NAVY], 2), style = r.style || pick(LK.styles, 3), part = r.m === 3, height = top - floor;
   const uvOf = ([x, y, w, h], in_ = .6) => [(x + in_) / PAGE[0], 1 - (y + h - in_) / PAGE[1], (x + w - in_) / PAGE[0], 1 - (y + in_) / PAGE[1]], W = uvOf(ATLAS.white, 6);
@@ -120,7 +120,7 @@ export function baseShape(r, { base, floor, top, roof = null, slot = 0, open = 3
   if (door != null) {
     if (form === 'er') { // 응급실 입구: 빨간 띠 간판을 단 깊은 처마. 긴 정면이면 가운데에 본관 현관도
       const w = min(9, L - .6), out = min(5, max(1.6, open - 1.2)); entry(door, min(4.6, w - .6)); canopy(door, w, floor + 3.5, out, .45, RED, out > 2.6);
-      sign(door, min(w - .2, 7), floor + 3.36, skin + out + .1, uvOf(ATLAS[erName]), [1, 1, 1], min(1.05, min(w - .2, 7) * .15));
+      sign(door, min(w - .2, 5.4), floor + 3.36, skin + out + .1, uvOf(ATLAS.er), [1, 1, 1], min(w - .2, 5.4) * .2);
       if (L > 34) { const m = -door; entry(m, 4.6); canopy(m, 9, floor + 3.9, min(3.4, out), .4, band, out > 2.6); }
     } else if (form === 'hq') { const w = min(9, L - .4), out = min(3.4, max(1.2, open - 1)); entry(door, min(4.8, w)); canopy(door, w, floor + 3.5, out, .75, NAVY, out > 2.4); sign(door, 2.5, floor + 3.5, skin + out + .09, uvOf(ATLAS.police), [1, 1, 1], .78); }
     else if (form === 'box') { entry(door, min(3.4, L - .4)); }

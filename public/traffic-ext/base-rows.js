@@ -30,18 +30,23 @@ export function fitBases(list, blds, paint) {
   }
 }
 
-/** 서울 칸: 줄의 s = [tx, tz, 건물 번호]가 가리키는 건물의 종류와 높이를 워커로 보낼 사본에 바로 고쳐 쓴다(가게 앞면, 차양, 튀어나온 간판이 생기지 않는다). 형식은 src/chunk-decode.js: 항목 머리 [높이 2, 종류, 표시, 점 수 2] */
+/** 서울 칸: 줄의 윤곽과 상자가 같은 건물의 종류와 높이를 워커로 보낼 사본에 바로 고쳐 쓴다(가게 앞면, 차양, 튀어나온 간판이 생기지 않는다). 찾은 수를 센다.
+ * 형식은 src/chunk-decode.js decodeChunk와 같다: 항목 머리 [높이 2, 종류, 표시, 점 수 2]에 점. 'SEO3'(배포판)은 머리를 바이트 자리별로 앞에 모으고 점은 차이의 가변 길이 정수 */
 export function fitChunk(buf, list) {
-  if (!list?.length) return buf;
-  const v = new DataView(buf), kind = v.getUint8(3), n = v.getUint16(10, true), all = n + v.getUint16(12, true); let o = 20;
-  const put = (r, at) => { const h = Math.round(r.h * 10); v.setUint8(at(0), h & 255); v.setUint8(at(1), h >> 8); v.setUint8(at(2), 4 | v.getUint8(at(2)) & 128); v.setUint8(at(3), v.getUint8(at(3)) & 253); };
-  if (kind === 51) { for (const r of list) if (r.s[2] < n) put(r, f => 20 + f * all + r.s[2]); return buf; } // 'SEO3': 머리가 바이트 자리별로 모여 있다
-  if (kind === 50) return buf;
-  const by = new Map(list.map(r => [r.s[2], r])); for (let i = 0; i < n && by.size; i++) { const r = by.get(i), a = o; if (r) { put(r, f => a + f); by.delete(i); } o += 6 + v.getUint16(o + 4, true) * 4; }
-  return buf;
+  if (!list?.length) return 0;
+  const v = new DataView(buf), packed = v.getUint8(3) === 51, n = v.getUint16(10, true), all = n + v.getUint16(12, true), ox = v.getInt16(6, true) * 500 + 250, oz = v.getInt16(8, true) * 500 + 250; if (v.getUint8(3) === 50) return 0;
+  const want = list.map(r => { const [a, b, c, d] = boxOf(r.p); return [a + r.x, b + r.z, c + r.x, d + r.z]; }), vary = () => { let z = 0, s = 1, c; do { c = v.getUint8(o++); z += (c & 127) * s; s *= 128; } while (c & 128); return z >> 1 ^ -(z & 1); };
+  let o = packed ? 20 + 6 * all : 20, fx = 0, fz = 0, hit = 0;
+  for (let i = 0; i < n; i++) {
+    const at = packed ? f => 20 + f * all + i : (a => f => a + f)(o), m = v.getUint8(at(4)) | v.getUint8(at(5)) << 8; if (!packed) o += 6; let x = fx, z = fz, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let j = 0; j < m; j++) { if (packed) { x += vary(); z += vary(); if (!j) { fx = x; fz = z; } } else { x = v.getInt16(o, true); z = v.getInt16(o + 2, true); o += 4; } if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    const k = want.findIndex(w => Math.abs(ox + x0 / 10 - w[0]) < .7 && Math.abs(oz + z0 / 10 - w[1]) < .7 && Math.abs(ox + x1 / 10 - w[2]) < .7 && Math.abs(oz + z1 / 10 - w[3]) < .7); if (k < 0) continue;
+    const h = Math.round(list[k].h * 10); v.setUint8(at(0), h & 255); v.setUint8(at(1), h >> 8); v.setUint8(at(2), 4 | v.getUint8(at(2)) & 128); v.setUint8(at(3), v.getUint8(at(3)) & 253); hit++;
+  }
+  return hit;
 }
 /** src/streamer.js가 서울 칸을 짓기 전에 부른다: (tx, tz, 사본) -> 사본 */
 export async function seoulFit(url) {
   const M = new Map(); for (const r of (await (await fetch(url)).json()).rows) if (r.s) { const k = r.s[0] + ',' + r.s[1]; (M.get(k) || M.set(k, []).get(k)).push(r); }
-  return (tx, tz, buf) => fitChunk(buf, M.get(tx + ',' + tz));
+  return (tx, tz, buf) => (fitChunk(buf, M.get(tx + ',' + tz)), buf);
 }

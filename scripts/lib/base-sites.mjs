@@ -64,7 +64,7 @@ export function around(x, z, R) {
   const B = [], roads = [], water = [], rail = [], seoul = !!cellOf(floor(x / 500), floor(z / 500)).seoul;
   for (let tx = floor((x - R) / 500); tx <= floor((x + R) / 500); tx++) for (let tz = floor((z - R) / 500); tz <= floor((z + R) / 500); tz++) {
     const c = cellOf(tx, tz), K = c.seoul ? seoulKinds(tx, tz) : c.bm;
-    c.b.forEach((P, i) => { if (distTo(x, z, P) < R && abs(area(P)) > 2) B.push({ P, k: K[i]?.[0], h: K[i]?.[1], est: !!K[i]?.[2], A: abs(area(P)), s: c.seoul ? [tx, tz, i] : undefined }); });
+    c.b.forEach((P, i) => { if (distTo(x, z, P) < R && abs(area(P)) > 2) B.push({ P, k: K[i]?.[0], h: K[i]?.[1], est: !!K[i]?.[2], A: abs(area(P)), s: c.seoul ? [tx, tz] : undefined }); });
     for (const [hw, P, cl, bridge] of c.r) for (let i = 0; i + 3 < P.length; i += 2) if (segD(x, z, P[i], P[i + 1], P[i + 2], P[i + 3]) < R + 20) roads.push([P[i], P[i + 1], P[i + 2], P[i + 3], hw, cl, bridge]);
     if (!c.seoul) for (const q of railOf(tx, tz)) if (segD(x, z, ...q) < R) rail.push(q);
   }

@@ -1,6 +1,6 @@
 // 경찰서, 지구대, 소방서, 응급실 병원의 건물 (번들 밖 모듈, dispatch.js가 부른다): 플레이어 가까이 있는 거점의 실제 건물에 그 건물다운 외벽, 이름 간판, 차고, 현관을 입힌다.
 // 어느 건물이고 어느 벽이 정면인지는 미리 고른 표(data/base-buildings/<지역>.json, scripts/fit-base-buildings.mjs), 모양은 base-shapes.js, 이름과 자리는 실제 거점 표(data/bases)다. 생김새는 추정한 일반형이다(estimated).
-// Draw call: 모두 합쳐 1, 텍스처 512 x 1024 한 장. 한꺼번에 SHOW곳까지. 소방차가 드나들 때 셔터가 올라간다.
+// Draw call: 모두 합쳐 1, 텍스처 512 x 896 한 장. 한꺼번에 SHOW곳까지. 소방차가 드나들 때 셔터가 올라간다.
 //   const F = createBaseBuildings({ THREE, scene, coll, ground, night, asset, closed }, { bases: () => 거점들 })
 //   F.frame(dt, now, px, pz)   F.gate(base) -> null | { x, z, nx, nz, open, want }   x, z: 차고 문 앞 벽 자리, nx nz: 벽에서 길 쪽, open 0 ~ 1, want를 now + 초로 적으면 연다
 //   F.entrance(base) -> null | { x, z, nx, nz, yaw }   사람이 드나드는 문 바로 밖(병원은 응급실 입구). 멀리 있어 아직 그리지 않은 건물도 표만 받았으면 답한다
@@ -45,15 +45,15 @@ export function createBaseBuildings({ THREE, scene, coll, ground, night, asset, 
     { const [x, y, w, h] = ATLAS.flag, X = x + w / 2, Y = y + h / 2; R('#fbfbf9', x, y, w, h); g.save(); g.translate(X, Y); g.rotate(.588); const a = 15; g.fillStyle = '#c8202e'; g.beginPath(); g.arc(0, 0, a, Math.PI, 0); g.fill(); g.fillStyle = '#12419a'; g.beginPath(); g.arc(0, 0, a, 0, Math.PI); g.fill(); g.fillStyle = '#c8202e'; g.beginPath(); g.arc(-a / 2, 0, a / 2, 0, 7); g.fill(); g.fillStyle = '#12419a'; g.beginPath(); g.arc(a / 2, 0, a / 2, 0, 7); g.fill(); g.restore();
       for (const [sx, sy, gaps] of [[-1, -1, 0], [1, 1, 7], [1, -1, 2], [-1, 1, 5]]) { g.save(); g.translate(X + sx * 31, Y + sy * 19); g.rotate(sx * sy > 0 ? -.98 : .98); for (let i = 0; i < 3; i++) { R('#1a1a1a', -8, -5 + i * 4, 16, 2.6); if (gaps >> i & 1) R('#fbfbf9', -1, -5 + i * 4, 2, 2.6); } g.restore(); } }
     const plate = ([x, y, w, h], bg, ink, text, size, shine = true) => { R(bg, x, y, w, h); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; do g.font = `800 ${size}px ${FONT}`; while (g.measureText(text).width > w - 14 && --size > 14); g.fillText(text, x + w / 2, y + h / 2 + size * .05); if (shine) glow(x, y, w, h); };
-    plate(ATLAS.er, '#c4231b', '#ffffff', '응급의료센터', 60); plate(ATLAS.police, '#1c3f7c', '#ffffff', 'POLICE', 54); plate(ATLAS.fire, '#dddcd6', '#a81c14', '119', 72); plate(ATLAS.beat, '#1c3f7c', '#ffffff', '경찰', 40);
+    plate(ATLAS.er, '#c4231b', '#ffffff', '응급의료센터', 46); plate(ATLAS.police, '#1c3f7c', '#ffffff', 'POLICE', 44); plate(ATLAS.fire, '#dddcd6', '#a81c14', '119', 58); plate(ATLAS.beat, '#1c3f7c', '#ffffff', '경찰', 32);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.premultiplyAlpha = false;
     return { t, plate, g };
   }
     function nameSign(i, r) {
     const f = formOf(r), at = [0, SIGN + i * SIGN_H, 512, SIGN_H], { g, plate } = page, name = r.text || r.n;
-    if (f === 'hq') plate(at, '#dcdcd8', '#17356b', name, 62); else if (f === 'box') plate(at, '#1c3f7c', '#ffffff', name, 62);
-    else if (f === 'er') plate(at, '#e2e1dc', r.band || ['#0f6d49', '#17637f', '#173f7d'][name.length % 3], name, 62);
-    else { plate(at, '#dddcd6', '#22252b', '', 62, false); const m = /^(.*?)(119)(.*)$/.exec(name), S = m ? [[m[1], '#22252b'], [m[2], '#a81c14'], [m[3], '#22252b']] : [[name, '#22252b']]; let z = 60; const wide = () => { g.font = `800 ${z}px ${FONT}`; return S.reduce((a, [s]) => a + g.measureText(s).width, 0); }; while (wide() > 492 && z > 16) z--; let x = 256 - wide() / 2; g.textAlign = 'left'; g.textBaseline = 'middle'; for (const [s, c] of S) { g.fillStyle = c; g.fillText(s, x, at[1] + SIGN_H / 2 + 3); x += g.measureText(s).width; } const d = g.getImageData(...at); for (let k = 3; k < d.data.length; k += 4) d.data[k] = 128; g.putImageData(d, 0, at[1]); }
+    if (f === 'hq') plate(at, '#dcdcd8', '#17356b', name, 50); else if (f === 'box') plate(at, '#1c3f7c', '#ffffff', name, 50);
+    else if (f === 'er') plate(at, '#e2e1dc', r.band || ['#0f6d49', '#17637f', '#173f7d'][name.length % 3], name, 50);
+    else { plate(at, '#dddcd6', '#22252b', '', 62, false); const m = /^(.*?)(119)(.*)$/.exec(name), S = m ? [[m[1], '#22252b'], [m[2], '#a81c14'], [m[3], '#22252b']] : [[name, '#22252b']]; let z = 50; const wide = () => { g.font = `800 ${z}px ${FONT}`; return S.reduce((a, [s]) => a + g.measureText(s).width, 0); }; while (wide() > 492 && z > 16) z--; let x = 256 - wide() / 2; g.textAlign = 'left'; g.textBaseline = 'middle'; for (const [s, c] of S) { g.fillStyle = c; g.fillText(s, x, at[1] + SIGN_H / 2 + 3); x += g.measureText(s).width; } const d = g.getImageData(...at); for (let k = 3; k < d.data.length; k += 4) d.data[k] = 128; g.putImageData(d, 0, at[1]); }
     page.t.needsUpdate = true;
   }
   const uNight = { value: 0 };
