@@ -87,12 +87,19 @@ export function createPursuit(ctx) {
     let q = units.get(ag); if (q && !q.over) return onRoad || q.eta <= T();
     if (none.get(ag) > T()) return false;
     let n = 0; for (const v of units.values()) if (!v.over) n++;
-    const back = S.recall('police', px, pz, 1500); if (back) { units.set(ag, { u: back, eta: 0, over: false }); return true; } // 방금 돌아가던 차가 먼저 온다
     const hit = S.first('police', px, pz, FAR, ['police', 'box']) || n < MIN && [D.nearest('police', px, pz, 60000), D.nearest('box', px, pz, 60000)].filter(Boolean).sort((a, b) => a.d - b.d).map(({ d, ...base }) => ({ base, d }))[0];
-    if (!hit) { if (n >= MIN) { none.set(ag, T() + 3); if (!shortSaid) { shortSaid = 1; onToast?.('📻 둘레의 순찰차가 모두 출동했습니다'); } return false; } return true; }
+    // 돌아가던 차가 가까이 있거나, 새로 보낼 차보다 가까우면 그 차가 온다
+    const back = S.recall('police', px, pz, Mmax(1500, hit?.d || 0));
+    if (!back && !hit) { if (n >= MIN) { none.set(ag, T() + 3); if (!shortSaid) { shortSaid = 1; onToast?.('📻 둘레의 순찰차가 모두 출동했습니다'); } return false; } return true; }
     if (q) units.delete(ag);
-    units.set(ag, q = { u: S.take(hit.base, 'police'), eta: n < MIN || onRoad ? 0 : T() + Mmin(LATE, Mmax(0, hit.d - 1000) / 22), over: false });
+    const way = n < MIN || onRoad ? 0 : Mmin(LATE, Mmax(0, (back ? back.far : hit.d) - 1000) / 22);
+    units.set(ag, q = { u: back || S.take(hit.base, 'police'), eta: way && T() + way, way, over: false });
     return q.eta <= T();
+  }
+  /** 돌려보낼 때 차가 있는 자리. 아직 화면에 놓이지 않은 차는 거점에서 달려오던 길 위에 있다(추정: 지난 시간만큼). 거점에 있는 것으로 치면 채비하느라 다시 부를 수 없어, 쫓길 때마다 새 차가 더 나온다 */
+  function whereabouts(a, q, px, pz) {
+    const late = q.eta - T(); if (late <= 0 && a.spawnN) return a.motion;
+    const k = late > 0 ? 1 - late / q.way : 1, b = q.u.base; return { x: b.x + (px - b.x) * k, z: b.z + (pz - b.z) * k };
   }
   /** 매 프레임: 이미 길에 있던 차도 센다. 부서진 차는 잃고, 추격에서 빠진 차는 돌려보낸다 */
   function crews(px, pz, lvl) {
@@ -102,7 +109,7 @@ export function createPursuit(ctx) {
     for (const [a, q] of units) {
       if (q.over) { if (!a.pursuit || !a.active && a.condition !== 0) units.delete(a); continue; }
       if (a.active && a.condition === 0) { S.lose(q.u); q.over = true; }
-      else if (!a.pursuit) { S.back(q.u, a.spawnN ? a.motion : null); units.delete(a); }
+      else if (!a.pursuit) { S.back(q.u, whereabouts(a, q, px, pz), q.eta > T() ? 0 : undefined); units.delete(a); }
     }
   }
   function fromStation(ag, px, pz) {
