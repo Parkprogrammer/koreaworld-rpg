@@ -835,7 +835,10 @@ async function checkModes(p, sample, setTag, res, log) {
   await setTag('car-call');
   const t0 = Date.now();
   await p.locator('#mb-btn-car').tap();
-  await until('drive');
+  await until('drive').catch(async e => { // 32차: 가로 폰에서 차가 안 뜬 까닭을 남긴다
+    console.log('[modes] car did not start', JSON.stringify(await p.evaluate(() => { const b = document.getElementById('mb-btn-car'), r = b?.getBoundingClientRect(), h = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { mode: window.__game.st.mode, toast: document.getElementById('toast')?.textContent, car: r && [r.x, r.y, r.width, r.height].map(Math.round), hit: h && (h.id || h.className || h.tagName), parent: h?.closest('[id]')?.id, modal: document.body.className }; })));
+    throw e;
+  });
   res.carMs = Date.now() - t0;
   await p.waitForTimeout(5000); await scan('car');
   if (!await p.locator('#spd-w').isVisible()) throw Error('no place line while driving');
