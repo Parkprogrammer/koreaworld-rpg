@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3185,
-  "layer2Assets": 3080,
+  "totalAssets": 3190,
+  "layer2Assets": 3085,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -20340,17 +20340,17 @@
     {
       "path": "models/heroes/everland-aesop-village.glb",
       "watermarkId": "models/heroes/everland-aesop-village.glb",
-      "sha256": "2822886c95345691281f1b40f93b9d7b3f76b796b079be2ca3491922bfce66f5",
-      "bytes": 155424,
+      "sha256": "1fb51c3a3edf0bf50327c5655f0fde5cffa766a919a7071abf0a866f81003b38",
+      "bytes": 181824,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 474,
-      "matchedBits": 474,
+      "geomBits": 578,
+      "matchedBits": 578,
       "matchRate": 1,
-      "zScore": 21.7715,
-      "tris": 3521,
+      "zScore": 24.0416,
+      "tris": 4121,
       "quantTransforms": [
         {
           "s": [
@@ -20480,23 +20480,52 @@
     {
       "path": "models/heroes/everland-central-shops.glb",
       "watermarkId": "models/heroes/everland-central-shops.glb",
-      "sha256": "dd2544da46b532bbe1a7da5391fac5d139956ace8bbc69793c6834b26561214d",
-      "bytes": 119636,
+      "sha256": "f2b7ff943cc072edb49b9d3df7b757389e484e29e137f1875b0e45e3a6f0bb08",
+      "bytes": 153564,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 342,
-      "matchedBits": 308,
-      "matchRate": 0.900585,
-      "zScore": 14.8162,
-      "tris": 2678,
+      "geomBits": 419,
+      "matchedBits": 376,
+      "matchRate": 0.897375,
+      "zScore": 16.2681,
+      "tris": 3452,
       "quantTransforms": [
         {
           "s": [
             0.005,
             0.005,
             0.005
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-coaster-shops.glb",
+      "watermarkId": "models/heroes/everland-coaster-shops.glb",
+      "sha256": "317be0daa22e8375d47e400e1644f7ff92473d434f790c098e6db3fb5adf3fba",
+      "bytes": 106204,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 353,
+      "matchedBits": 349,
+      "matchRate": 0.988669,
+      "zScore": 18.3625,
+      "tris": 2525,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
           ],
           "t": [
             0,
@@ -20613,6 +20642,35 @@
             0.005,
             0.005,
             0.005
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-garden-west.glb",
+      "watermarkId": "models/heroes/everland-garden-west.glb",
+      "sha256": "51ce1f566ddeaba682e2fb4b2781ec7aeb8396464970f4dc45ae7e2c22e44716",
+      "bytes": 107324,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 285,
+      "matchedBits": 285,
+      "matchRate": 1,
+      "zScore": 16.8819,
+      "tris": 2463,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
           ],
           "t": [
             0,
@@ -20826,6 +20884,35 @@
       ]
     },
     {
+      "path": "models/heroes/everland-northeast-houses.glb",
+      "watermarkId": "models/heroes/everland-northeast-houses.glb",
+      "sha256": "6e9ad9bd908d809590b5f8e063d7e4f345744294a34e55b67e8549a59f892acc",
+      "bytes": 168344,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 506,
+      "matchedBits": 456,
+      "matchRate": 0.901186,
+      "zScore": 18.0489,
+      "tris": 3833,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005,
+            0.005,
+            0.005
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/everland-panda-world.glb",
       "watermarkId": "models/heroes/everland-panda-world.glb",
       "sha256": "38b906ad8513fb8c14ccccc9f2fadcf9169caaaf27fbd90b122c54d850e8df41",
@@ -20903,6 +20990,64 @@
             0.001,
             0.001,
             0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-skyway-top.glb",
+      "watermarkId": "models/heroes/everland-skyway-top.glb",
+      "sha256": "4f2bd22836f7086122eaca73a2aeefc7d478fe9acd6fd7792064c81d6d27d9fc",
+      "bytes": 69924,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 0,
+      "geomBits": 1590,
+      "matchedBits": 1590,
+      "matchRate": 1,
+      "zScore": 39.8748,
+      "tris": 1562,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-southeast-halls.glb",
+      "watermarkId": "models/heroes/everland-southeast-halls.glb",
+      "sha256": "7bc2df288a20002f41669baf837f639cb9c4c7055ae9614a3044ba2764808020",
+      "bytes": 211656,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 597,
+      "matchedBits": 567,
+      "matchRate": 0.949749,
+      "zScore": 21.9779,
+      "tris": 4822,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005,
+            0.005,
+            0.005
           ],
           "t": [
             0,

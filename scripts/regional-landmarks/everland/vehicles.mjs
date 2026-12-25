@@ -10,7 +10,7 @@ function shell(b, S, z0, z1, hex, nose = 0, seat = '#26282c') { // body from a s
 }
 const coasterCar = (hex, trim, len) => (b, c) => {
   const L = len / 2 - .1, S = [[.68, .62], [.72, .3], [.5, .08], [-.5, .08], [-.72, .3], [-.68, .62]]; shell(b, S, -L, L, c ? hex : trim, c ? 0 : .5); bar(b, [-.72, .5, 0], [-.7, .5, .01], .02, trim);
-  for (const z of [.62, -.55]) for (const x of [-.36, .36]) { seatback(b, x, .5, z, '#2a2c31'); bar(b, [x - .2, .86, z + .22], [x + .2, .86, z + .22], .05, '#f0c14a'); }
+  for (const z of [.62, -.55]) for (const x of [-.36, .36]) { seatback(b, x, .5, z, '#2a2c31', null, .24, .56); bar(b, [x - .2, .86, z + .22], [x + .2, .86, z + .22], .05, '#f0c14a'); }
   for (const s of [-1, 1]) { bar(b, [s * .73, .46, -L], [s * .73, .46, L], .05, trim); for (const z of [-L + .3, L - .3]) bar(b, [s * .55, .05, z - .16], [s * .55, .05, z + .16], .12, '#3a3d42', { r2: .07, caps: true }); }
   if (!c) for (const s of [-1, 1]) bar(b, [s * .4, .4, L + .16], [s * .4, .4, L + .24], .1, '#fff0c0', { bucket: LIT, caps: true });
 };

@@ -5,7 +5,7 @@ import { outward } from '../../lib/modern-kit.mjs';
 // walls, roofs, awnings, trim and storey height of each quarter
 export const STYLES = {
   fair: { walls: ['#ead9bd', '#e7c9ad', '#dfe0d2', '#efe4cf', '#d9c3b0'], roofs: ['#e6e3da', '#dcdacf'], tiles: ['#7f9a92', '#6f8b84'], awnings: ['#b9473d', '#3f7f78', '#c98a35', '#5b6f9c'], trim: '#f6efe0', bay: 5.2 },
-  village: { walls: ['#efdcb6', '#e4c7a0', '#d8d9b8', '#ecd0c0'], roofs: ['#c9b48a', '#b9a57f'], tiles: ['#b0563f', '#9c6a3f', '#7c8f52'], awnings: ['#4f9160', '#d9a23a', '#c8574a'], trim: '#7d5a3c', bay: 4.4 },
+  village: { walls: ['#efdcb6', '#e4c7a0', '#d8d9b8', '#ecd0c0'], roofs: ['#c9b48a', '#b9a57f'], tiles: ['#b0563f', '#9c6a3f', '#7c8f52'], awnings: ['#4f9160', '#d9a23a', '#c8574a'], trim: '#7d5a3c', bay: 3.6 },
   holland: { walls: ['#b5533f', '#e8d9b8', '#6f8fa8', '#d99a4f', '#8f4a3c', '#efe6d2', '#7f9a72'], roofs: ['#8f7f70', '#7f7266'], tiles: ['#a84f3a', '#7a4438'], awnings: ['#3f6f9c', '#d9d0b8', '#c8483c'], trim: '#f7f1e3', bay: 6 },
   hall: { walls: ['#d8c6a6', '#c9a98a', '#b98d6c', '#d5cbb4'], roofs: ['#b8b4aa', '#a9a69d'], tiles: ['#8f5a42', '#7a4f3e'], awnings: ['#8f3f2f', '#c98a35', '#4f6a7a'], trim: '#6b4a34', bay: 6.4 },
 };
