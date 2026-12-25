@@ -4,7 +4,9 @@
 // Every size here is an estimate from the usual proportions of 1930s city hanok, not a survey.
 
 /** Rows of bukchon-atlas.jpg in pixels, the same as ROWS in atlas.py. Drawn 1024 px wide = 4 m, stored at half that width. */
-const ROWS = { street: [0, 112], sago: [112, 176], brick: [176, 232], doors: [232, 336], shop: [336, 408], raft: [408, 436], tile: [436, 456], gate: [456, 512], plank: [456, 512], white: [470, 498] };
+const ROWS = { street: [0, 112], sago: [112, 176], brick: [176, 232], doors: [232, 336], shop: [336, 408], raft: [408, 436], tile: [436, 456], gate: [456, 512], plank: [456, 512], white: [470, 498],
+  // Lower half of namsangol-atlas.jpg (scripts/bukchon/atlas-namsangol.py): only for areas with `atlas` in their file
+  rubble: [512, 620], dan: [620, 660], danraft: [660, 688], rail: [688, 740], grid: [740, 780], board: [780, 820], needle: [820, 880], sand: [880, 964], sign: [964, 1000] };
 const AW = 1024, SPAN = 4;
 let AH = 512;
 /** Height of the picture in rows. A place with a picture of its own (Jeonju) keeps these rows on top and adds below. */
@@ -48,12 +50,15 @@ export class Mesh {
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** Atlas place: m metres along the row, f 0 at the foot and 1 at the top of the row. */
-const at = (row, m, f) => { const [a, b] = ROWS[row]; return [m / SPAN, (b - 1.5 - f * (b - a - 3)) / AH]; };
-const PLAIN = [992 / AW, 484 / 512];
+export const at = (row, m, f) => { const [a, b] = ROWS[row]; return [m / SPAN, (b - 1.5 - f * (b - a - 3)) / AH]; };
+export const PLAIN = [992 / AW, 484 / 512];
 /** Plain colours, 16 px swatches at the right end of the last row. Colours live in the picture, so the corners carry none (4 bytes each).
  *  A new colour goes at the end, here and in SWATCHES in atlas.py. */
 const SWATCHES = [0x7a5b40, 0x553d2a, 0x484c51, 0x3d4146, 0xa39d92, 0xd9d3c6, 0xddd5c4, 0xe4ddcd, 0x8f897e, 0xffffff, 0xb3aea3, 0x6e3c2f];
+/** Plain colours of namsangol-atlas.jpg, 64 px swatches in its last row. */
+const MORE = [0x7d2f24, 0x2f6b56, 0x7fae93, 0xc6c1b5, 0x54321f, 0x38241b, 0xcdb694, 0xb59a63, 0x5d4a3c, 0x2b2a28, 0xb8292b, 0x27479b, 0x8d8a83, 0xe9e4d6, 0x9c4a2e, 0x6d6a64];
 function swatch(hex) {
+  const n = MORE.indexOf(hex); if (n >= 0) return [(n * 64 + 32) / AW, 1012 / AH];
   const i = SWATCHES.indexOf(hex); if (i < 0) throw Error(`colour ${hex.toString(16)} has no swatch`);
   return [(968 + i % 4 * 16) / AW, (472 + (i >> 2) * 16) / AH];
 }
@@ -106,7 +111,7 @@ const TILE = 1.35;                                      // metres of roof in one
  * y: eave height, rise: ridge above the eaves, wallIn: eaves to wall, for the underside. foot: wall top below the eaves, where a gable starts.
  * lite: a small roof over a gate.
  */
-export function roof(M, F, { U0, U1, V0, V1, y, rise, ends = ['gable', 'gable'], cut = [null, null], wallIn = .7, lift = .26, thick = .17, lite = false, foot = .2 }) {
+export function roof(M, F, { U0, U1, V0, V1, y, rise, ends = ['gable', 'gable'], cut = [null, null], wallIn = .7, lift = .26, thick = .17, lite = false, foot = .2, raft = 'raft', gable = 'brick' }) {
   const vc = (V0 + V1) / 2, hd = (V1 - V0) / 2, tg = .52, over = .3, W = U1 - U0;
   const hip = ends.map(e => e === 'hip'), gi = Math.min(tg * hd * .92, W / 2 - .35);
   const xg = [U0 + (hip[0] ? gi : 0), U1 - (hip[1] ? gi : 0)];        // ends of the upper roof
@@ -133,7 +138,7 @@ export function roof(M, F, { U0, U1, V0, V1, y, rise, ends = ['gable', 'gable'],
       const ua = Math.max(U0 + (ends[0] === 'join' ? 0 : wallIn), Math.min(U1 - (ends[1] === 'join' ? 0 : wallIn), a)), ub = Math.max(U0 + (ends[0] === 'join' ? 0 : wallIn), Math.min(U1 - (ends[1] === 'join' ? 0 : wallIn), b));
       M.fine = true;
       M.face('atlas', [F.p(a, ya - thick, v), F.p(b, yb - thick, v), F.p(b, yb + .02, v), F.p(a, ya + .02, v)], [at('tile', a, 0), at('tile', b, 0), at('tile', b, 1), at('tile', a, 1)], COL.white, F.d(0, sg));
-      M.face('atlas', [F.p(a, ya - thick, v), F.p(b, yb - thick, v), F.p(hip[1] || ends[1] === 'gable' ? ub : b, y - thick + k, w), F.p(hip[0] || ends[0] === 'gable' ? ua : a, y - thick + k, w)], [at('raft', a, 0), at('raft', b, 0), at('raft', ub, 1), at('raft', ua, 1)], COL.white, [0, -1, 0]); M.fine = false;
+      M.face('atlas', [F.p(a, ya - thick, v), F.p(b, yb - thick, v), F.p(hip[1] || ends[1] === 'gable' ? ub : b, y - thick + k, w), F.p(hip[0] || ends[0] === 'gable' ? ua : a, y - thick + k, w)], [at(raft, a, 0), at(raft, b, 0), at(raft, ub, 1), at(raft, ua, 1)], COL.white, [0, -1, 0]); M.fine = false;
     }
   }
   for (const [e, sg] of [[0, -1], [1, 1]]) {
@@ -148,14 +153,14 @@ export function roof(M, F, { U0, U1, V0, V1, y, rise, ends = ['gable', 'gable'],
         const [a, b] = [S[i], S[i + 1]], A = pt(a, 0), B = pt(b, 0), dn = (p, o) => [p[0], p[1] + o, p[2]], va = a * hd, vb = b * hd, ia = Math.max(-hd + wallIn, Math.min(hd - wallIn, va)), ib = Math.max(-hd + wallIn, Math.min(hd - wallIn, vb));
         M.fine = true;
         M.face('atlas', [dn(A, -thick), dn(B, -thick), dn(B, .02), dn(A, .02)], [at('tile', va, 0), at('tile', vb, 0), at('tile', vb, 1), at('tile', va, 1)], COL.white, F.d(sg, 0));
-        M.face('atlas', [dn(A, -thick), dn(B, -thick), F.p(wu, y - thick + k, vc + ib), F.p(wu, y - thick + k, vc + ia)], [at('raft', va, 0), at('raft', vb, 0), at('raft', ib, 1), at('raft', ia, 1)], COL.white, [0, -1, 0]); M.fine = false;
+        M.face('atlas', [dn(A, -thick), dn(B, -thick), F.p(wu, y - thick + k, vc + ib), F.p(wu, y - thick + k, vc + ia)], [at(raft, va, 0), at(raft, vb, 0), at(raft, ib, 1), at(raft, ia, 1)], COL.white, [0, -1, 0]); M.fine = false;
       }
     }
     // Gable: plaster panel set back under the verge, with a bargeboard
     const t0 = hip[e] ? tg : 0, uo = hip[e] ? ug + sg * over : ue, ui = hip[e] ? ug + sg * .02 : ue - sg * wallIn, zb = hd * (1 - t0) - (hip[e] ? 0 : wallIn), tb = 1 - zb / hd;
     const tm = (tb + 1) / 2, gy = t => y + rise * G(t) - .06, P = [[-zb / 2, tm], [-zb, tb], ...(hip[e] ? [[zb, tb]] : [[-zb, null], [zb, null], [zb, tb]]), [zb / 2, tm], [0, 1]].map(([v, t]) => F.p(ui, t == null ? y - foot : gy(t), vc + v));
     // Tile or brick pattern in the gable, plaster in the plain one
-    M.face('atlas', P, P.map((_, i) => hip[e] ? at('brick', [-zb / 2, -zb, zb, zb / 2, 0][i], [.5, .05, .05, .5, .95][i]) : PLAIN), 0xe4ddcd, F.d(sg, 0));
+    M.face('atlas', P, P.map((_, i) => hip[e] ? at(gable, [-zb / 2, -zb, zb, zb / 2, 0][i], [.5, .05, .05, .5, .95][i]) : PLAIN), 0xe4ddcd, F.d(sg, 0));
     M.fine = true;
     for (const s of [-1, 1]) {
       const v = t => vc + s * hd * (1 - t), Q = t => Y(uo, t);

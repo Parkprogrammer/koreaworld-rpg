@@ -728,6 +728,12 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     tm = setInterval(() => {
       if (D.hidden || isOpen || isBusy() || pm() || $('god-dn') || $('koop-me') ||
           D.body.matches('.hm-in, .ci-inside, .ui-modal') || getComputedStyle(coach).visibility === 'hidden' && !D.querySelector('#city-quiz.on, #journey-radio.on, #city-banner.on')) return reset(); // 23차: 도착 카드에 잠깐 숨은 동안에도 걸으면 다음 단계로
+      // 29차 비평: 가로 폰에서 운전, 비행 중에도 '왼쪽 스틱을 밀어 걸어 보세요'가 가운데에 남았다. 차나 날개로 움직였으면 걷기, 둘러보기 연습은 지난 것으로
+      if (guideStep < steps.length - 1 && /^(?:drive|fly|boat)$/.test(st.mode || '')) {
+        if (G()?.npc?.life?.n) return finishGuide();
+        guideStep = steps.length - 1;
+        return show();
+      }
       const now = performance.now(), dt = Math.min(250, now - last);
       last = now;
       // 15차 비평: 폰 조이스틱과 '일과 따라가기'는 키 입력이 없어 1/3에서 7분 넘게 멈췄다. 몸이 3 m 걸어가도 다음으로 (순간이동은 빼고)

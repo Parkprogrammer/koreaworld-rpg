@@ -1,0 +1,15 @@
+// The sights of old Seoul: where a module wakes (metres from the point). Positions are map coordinates (OpenStreetMap contributors, ODbL).
+import { xz } from './kit.js';
+const at = (id, lat, lon, r, load) => { const [x, z] = xz(lat, lon); return { id, lat, lon, x, z, r, load }; };
+export const PLACES = [
+  at('hanbok', 37.5768, 126.9822, 1500, () => import('./hanbok.js')),        // hanbok shops round Gyeongbokgung, Bukchon and Insadong
+  at('guards', 37.5762, 126.9769, 420, () => import('./guards.js')),        // palace guard at Gwanghwamun
+  at('tickets', 37.5762, 126.985, 2400, () => import('./tickets.js')),       // palace gates: ticket, opening hours, stamps
+  at('palace-play', 37.58, 126.985, 2000, () => import('./palace-play.js')),   // things to look at and do inside the palaces and Jongmyo
+  at('namsangol', 37.5593, 126.9943, 380, () => import('./namsangol.js')),     // Namsangol Hanok Village
+  at('bukchon', 37.5822, 126.9838, 520, () => import('./bukchon.js')),       // Bukchon lanes
+  at('insadong', 37.5737, 126.9857, 420, () => import('./insadong.js')),      // Insadong-gil
+  at('ikseon', 37.5741, 126.9896, 300, () => import('./ikseon.js')),        // Ikseon-dong lanes
+  at('gwangjang', 37.5701, 126.9995, 300, () => import('./gwangjang.js')),     // Gwangjang Market
+  at('seochon', 37.5806, 126.9702, 320, () => import('./seochon.js')),       // Tongin Market and Seochon
+];
