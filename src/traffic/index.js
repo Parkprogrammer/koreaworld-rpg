@@ -457,7 +457,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       ag.hl = ag.run = ag.sch = ag.ns = ag.pT = ag.ru = ag.rh = ag.rhT = ag.rhX = ag.rhG = ag.gvW = ag.gvT = ag.mw = ag.part = ag.leader = ag._whoV = ag._u = ag.spawnN = ag.sr = ag.wild = ag.respawn = ag.bx = ag.bt = ag.jrG = ag._le = ag._hE = ag.nf = ag.nx = ag.n2 = ag.n2e = ag.n3 = ag.n3e = ag._who = ag._fd = ag._wr = ag.bxE = ag.releasePair = ag.sdR = ag.goR = ag.goQ = ag.gw =
         ag._pE = ag._pH = ag._pN = ag._pC = ag.rc = ag.rc0 = ag.doorAt = ag.waitUntil = ag.servedStop = ag.showNo = ag.showName = ag.spT = ag.pk = ag.kb = ag.kri = ag.kro = ag.krt = ag.rkE = ag.rkS = ag.rent = ag.pN =
         ag.icHx = ag.icHz = ag.icN = ag.icS = ag._whoH = ag._srN = ag._srT = ag._rs = ag._gd = ag._gn = ag._ckT = ag._ckZ = ag._rwL = ag._rwP = ag._rwS = ag._rwT = ag._rwZ = ag._ms0 = ag._b = ag._ut = ag._rtX =
-        ag._rtZ = ag._c0 = ag._c0d = ag._dw = ag._bs = ag._ls = ag.reck = ag.skid = ag.condition = ag.draped = ag.fr = ag.pull = ag.box = ag.bump = ag.homeEdge = ag.byHome = ag._ps = ag.hz = undefined;
+        ag._rtZ = ag._c0 = ag._c0d = ag._dw = ag._bs = ag._ls = ag.reck = ag.skid = ag.condition = ag.draped = ag.fr = ag.pull = ag.box = ag.bump = ag.homeEdge = ag.byHome = ag._ps = ag.hz = ag.yard = ag.held = ag.home = ag.veil = undefined;
       if (i < 0) { for (const k in ag) if (typeof ag[k] === 'number' && !WHOLE.has(k)) ag[k] = .5; continue; }
       // [BLDG-B] the intercity coaches go after all other agents, so no other agent's index (spawn salts, hashes) moves
       // extra slots go last so the base fleet keeps its order (spawn salts, pickers) whether or not they run

@@ -127,8 +127,8 @@ export function createService(c) {
     const ag = run.ag, m = ag.motion, job = { run, ch: chainOf(ag.edge, s, edges(s.x, s.z), c.sample) }, [q0, l0] = job.ch.proj(m[4], m[6]), p = job.ch.at(q0);
     // 건너편에서 와서 좁은 길 가운데 섰으면 제 차로도 지나가는 길이므로 사고 차 쪽 차로에 붙는다
     const [qw, lw] = job.ch.proj(s.w.x, s.w.z), over = c.laneCount(p.e) < 2 && lw < min(0, c.laneOffset(p.e, 0, 1.9, p.s)) - 1 && qw - q0 > 3 && qw - q0 < 40, goal = over ? lw : c.laneOffset(p.e, lane(p, l0), ag.wid, p.s), off = goal - l0;
-    const room = min(job.ch.len - 1, end - ag.len / 2, ...wrecks().filter(w => near(w, s, NEXT)).map(w => span(job.ch, w)).filter(k => k[1] > q0).map(k => k[0] - ag.len / 2 - 3.5)) - q0, far = 2 + 3 * abs(off), go = room < far * .6 && q0 > far + 1 ? -far : min(room, far), dir = go < 0 ? -1 : 1; // 앞이 막혔으면 물러나며 옮긴다
-    if (abs(off) > .3 && abs(go) > 2) for (let q = 0, t = dispatch.now; q < abs(go);) {
+    const room = min(job.ch.len - 1, end - ag.len / 2, ...wrecks().filter(w => near(w, s, NEXT)).map(w => span(job.ch, w)).filter(k => k[1] > q0).map(k => k[0] - ag.len / 2 - 3.5)) - q0, far = 2 + 3 * abs(off), go = room < far * .45 && q0 > far + 1 ? -far : min(room, far), dir = go < 0 ? -1 : 1; // 앞이 막혔으면 물러나며 옮긴다
+    if (abs(off) > .3 && abs(go) > 2) for (let q = 0, t = dispatch.now, end = t + 40; q < abs(go) && t < end;) {
       yield; if (ag.skid) break; const d = min(abs(go) - q, min(2, .4 + .8 * (abs(go) - q)) * (dispatch.now - t)); t = dispatch.now; if (busy({ ...job, w: s.w, s }, dir)) continue; q += d;
       const k = q / abs(go); put(job, q0 + q * dir, l0 + off * ease(k), off * 6 * k * (1 - k) / go, d * dir);
     }
@@ -167,7 +167,9 @@ export function createService(c) {
       globalThis.__koopSfx?.cue?.('hit_prop', .12, x, z, { late: true, rate: 1.2 });
       if (on) { props.put(i, q.x, q.y, q.z); q.on = true; stats.cones++; } else { props.take(i); q.on = false; } m.act(null); yield* pause(.1);
     };
-    for (let i = 0; i < s.cones.length; i++) yield* visit(i, true);
+    // 기다리는 차 밑이나 바로 코앞에는 놓지 않는다. 그 차가 꺾어 나갈 수 없게 된다
+    const taken = q => c.agents.some(a => { const k = a.motion, x = q.x - k[4], z = q.z - k[6], f = x * k[7] + z * k[8]; return a.active && a.edge && !a.em && a !== s.w.ag && f > -a.len / 2 - .4 && f < a.len / 2 + 2.5 && abs(x * k[8] - z * k[7]) < a.wid / 2 + .4; });
+    for (let i = 0; i < s.cones.length; i++) if (!taken(s.cones[i])) yield* visit(i, true);
     s.shutAt = dispatch.now;
     { const p = s.ch.at(s.shut.back + 3, s.shut.c0 - s.side * 1.6); yield* walk(m, p.x, p.z, { speed: 3.2, face: [s.x, s.z] }); }
     while (!s.done) { m.face([s.x, s.z]); yield; }
@@ -303,7 +305,7 @@ export function createService(c) {
     for (let q = q0; ok && q < stop + 3.5; q += 2) { const e = ch.at(min(q, ch.len), lat(q)); wall.x = e.x; wall.z = e.z; if (c.coll?.push?.(wall, 1.1, c.surf(e.x, e.z, m[5]) + .8)) ok = false; }
     if (!ok) { s.fails = 9; return fail(job, 'room'); }
     put(job, q0, l0, 0, 0); s.hold = true; yield* pause(1.2);
-    for (const t = dispatch.now + 25; s.busy && dispatch.now < t;) yield; job.moving = true; // 옆을 지나던 차들이 빠질 때까지(past-scene.js)
+    for (const t = dispatch.now + 40; s.busy && dispatch.now < t;) yield; job.moving = true; // 옆을 지나던 차들이 빠질 때까지(past-scene.js)
     if (!(yield* drive(job, stop, 4.5, lat))) return fail(job, 'pass');
     yield* pause(.6); ag.sig = 3; if (!(yield* drive(job, load, 1.5, () => home))) return fail(job, 'back'); // 똑바로 후진
     s.hold = job.moving = false; if (!fresh()) return fail(job, 'gone');

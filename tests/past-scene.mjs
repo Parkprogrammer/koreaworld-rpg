@@ -26,7 +26,7 @@ function world({ half = 4, north = 6, south = 6, pave = true, every = 5, blocks 
     laneCount: () => 1, laneOffset: () => 2, laneMin: () => -half + .3, laneRight: () => half, coll: { kindAt: x => Math.abs(x) <= half ? 1 : 2, push: () => pave ? null : [0, 0] } });
   const ends = { n: 0, s: 0 }, log = { left: 0, touch: 0, beside: 0 }; let sent = [0, 0];
   const overlap = (a, b) => Math.min((a.len + b.len) / 2 - Math.abs(a.motion[6] - b.motion[6]), (a.wid + b.wid) / 2 - Math.abs(a.motion[4] - b.motion[4]));
-  return { agents, scene, service, log, ends, run(secs, each) {
+  return { agents, scene, service, log, ends, block(s) { car(N, s, { condition: 0, lo: 2 }).motion[1] = 0; }, run(secs, each) {
     for (let k = 0; k < secs * 30; k++) {
       const t = k * DT; [[N, north], [S, south]].forEach(([e, n], i) => { if (sent[i] < n && t >= sent[i] * every && !agents.some(a => a.active && a.edge === e && a.motion[0] < 9)) { car(e, 0); sent[i]++; } });
       service.frame(DT, t); each?.(t);
@@ -52,6 +52,10 @@ function world({ half = 4, north = 6, south = 6, pave = true, every = 5, blocks 
   const w = world({ south: 0 }); w.scene.hold = true; w.run(40); assert.equal(w.ends.n, 0, 'held while the tow truck moves'); assert.equal(w.log.touch, 0); w.scene.hold = false; w.run(60); assert.equal(w.ends.n, 6, 'and released afterwards'); }
 { // the wreck is taken away while cars wait or pass
   const w = world({}); w.run(24); w.wrecks[0].active = false; w.run(60); assert.equal(w.service.zones.length, 0, 'no wreck, no zone'); assert.ok(w.agents.every(a => !a.yard)); assert.deepEqual(w.ends, { n: 6, s: 6 }); }
+{ // given back in its own lane, not astride the centre line where it would stop oncoming cars at the next light
+  const w = world({ south: 0 }), held = new Set(); let back = 0; w.run(75, () => { for (const a of w.agents) if (a.yard) held.add(a); else if (held.delete(a) && a.active) { back++; assert.ok(Math.abs(a.lo - 2) < .6, `given back ${(2 - a.lo).toFixed(1)} m off its lane`); } }); assert.equal(back, 6); }
+{ // a second vehicle stops behind the queue: the cars caught between the two get out, and both directions go on
+  const w = world({}); let put = false; w.run(170, () => { const S = w.agents.filter(a => a.active && a.yard && a.edge.d > 0 && a.motion[0] < AT - 6).map(a => a.motion[0]); if (!put && S.length > 1) { put = true; w.block(Math.min(...S) - 9); } }); assert.ok(put); assert.deepEqual(w.ends, { n: 6, s: 6 }, 'nobody stays caught'); assert.equal(w.log.touch, 0); }
 { // nothing in the way: the traffic is left alone
   const w = world({ blocks: [] }); let took = 0; w.run(60, () => { took += w.agents.filter(a => a.yard).length; }); assert.equal(took, 0); assert.deepEqual(w.ends, { n: 6, s: 6 }); }
 console.log('✓ past-scene: over the centre line, on the pavement, in turn, held and released');

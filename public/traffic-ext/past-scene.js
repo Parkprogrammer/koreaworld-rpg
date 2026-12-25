@@ -23,7 +23,7 @@ const BRAKE = 2.4, GAS = 1.8, GAP = 1.5; // 감속, 가속 (m/s²), 앞차 뒤�
 const TURN = 14, MANY = 5;         // 마주 오는 차가 기다리면 이만큼(초) 또는 이만큼(대) 보내고 바꾼다
 const SLOPES = [.3, .5, .75, 1];   // 앞으로 1 m 갈 때 옆으로 옮기는 거리. 될 수 있으면 완만하게
 const AIM = 2.4;                   // 이만큼 앞을 보고 핸들을 돌린다 (m)
-const THINK = .1;                  // 이만큼(초)마다 둘레를 살피고 정한다. 그 사이에는 정한 대로 움직인다
+const THINK = .15;                 // 이만큼(초)마다 둘레를 살피고 정한다. 그 사이에는 정한 대로 움직인다
 const STEP = 2;                    // 폭을 재는 간격 (m)
 const clamp = (v, a, b) => a > b ? (a + b) / 2 : max(a, min(b, v));
 
@@ -52,6 +52,9 @@ export function createService(c) {
   }
   const body = (ch, b) => { const [s, l] = ch.proj(b.x, b.z), p = ch.at(s), a = b.yaw - atan2(p.tx, p.tz), sn = abs(sin(a)), k = abs(cos(a)); return { s, l, hs: (b.len * k + b.wid * sn) / 2, hl: (b.wid * k + b.len * sn) / 2 }; };
 
+  // 서 있는 것은 옮겨지기 전까지 다시 재지 않는다
+  const kept = (z, b) => { let k = z.kept.get(b.id); if (!k || k.x !== b.x || k.z !== b.z || k.yaw !== b.yaw) z.kept.set(b.id, k = { x: b.x, z: b.z, yaw: b.yaw, at: body(z.ch, b) }); return { ...k.at }; };
+
   // ---- 현장 하나 ----
   function open(b) {
     const E = new Set(), e0 = b.e; near(b.x, b.z, e => E.add(e)); E.add(e0);
@@ -63,7 +66,7 @@ export function createService(c) {
     }
     const ch = chainOf(first, b, [...E], c.sample, DOWN); if (!ch.links.some(l => l.e === e0)) return null;
     for (const l of ch.links) l.r = l.e.sep || l.e.ow || l.e.ys ? null : [...E].find(e => e.u === l.e.v && e.v === l.e.u && !e.ow && !e.sep && abs(e.L - l.e.L) < 3) || null;
-    const z = { id: ++serial, seed: b.id, x: b.x, z: b.z, y: b.y, ch, box: [0, 0, 0, 0], rows: [], turn: 0, since: 0, sent: 0, side: 0, cars: new Map(), t: 0 };
+    const z = { id: ++serial, seed: b.id, x: b.x, z: b.z, y: b.y, ch, box: [0, 0, 0, 0], rows: [], turn: 0, since: 0, sent: 0, side: 0, cars: new Map(), kept: new Map(), t: 0 };
     const n = floor(ch.len / STEP) + 1; z.pts = Array.from({ length: n }, (_, i) => ch.at(i * STEP)); z.free = Array(n);
     zones.push(z); stats.zones++; return z;
   }
@@ -82,7 +85,7 @@ export function createService(c) {
 
   function measure(z, all, scene) {
     const ch = z.ch, B = z.blocks = [];
-    for (const b of all) { if (hypot(b.x - z.x, b.z - z.z) > UP || abs(b.y - z.y) > 4) continue; const q = body(ch, b), [l, r] = room(z, clamp(floor(q.s / STEP), 0, z.pts.length - 1)); if (q.s < 1 || q.s > ch.len - 1 || q.l - q.hl > r + .2 || q.l + q.hl < l - .2) continue; q.id = b.id; B.push(q); }
+    for (const b of all) { if (hypot(b.x - z.x, b.z - z.z) > UP || abs(b.y - z.y) > 4) continue; const q = kept(z, b), [l, r] = room(z, clamp(floor(q.s / STEP), 0, z.pts.length - 1)); if (q.s < 1 || q.s > ch.len - 1 || q.l - q.hl > r + .2 || q.l + q.hl < l - .2) continue; q.id = b.id; B.push(q); }
     if (!B.some(b => b.id === z.seed)) { if (!B.length) return false; z.seed = B[0].id; }
     if (scene && hypot(scene.x - z.x, scene.z - z.z) < JOIN) {
       z.scene = scene; for (const q of wrecks()?.props?.cones || []) if (q.on && q.tip < 1) { const [s, l] = local(z, q.x, q.z); if (s > 1 && s < ch.len - 1) B.push({ s, l, hs: .2, hl: .2, cone: true }); }
@@ -115,20 +118,21 @@ export function createService(c) {
   }
   /** S에서 이 차의 제 차로 가운데. d: 길을 따라가면 1, 마주 오면 -1 */
   function lane(z, q, S) {
-    const p = z.ch.at(clamp(S, 0, z.ch.len)); if (q.d > 0) return c.laneOffset(p.e, min(q.lane, c.laneCount(p.e) - 1), q.ag.wid, p.s);
-    const r = z.ch.links.find(k => k.e === p.e)?.r; return r ? -c.laneOffset(r, min(q.lane, c.laneCount(r) - 1), q.ag.wid, r.L - p.s) : q.lo;
+    const L = z.ch.links; S = clamp(S, 0, z.ch.len); let k = L[0]; for (const l of L) if (l.o <= S) k = l;
+    const s = max(0, min(k.e.L, S - k.o)), r = k.r; if (q.d > 0) return c.laneOffset(k.e, min(q.lane, c.laneCount(k.e) - 1), q.ag.wid, s);
+    return r ? -c.laneOffset(r, min(q.lane, c.laneCount(r) - 1), q.ag.wid, r.L - s) : q.lo;
   }
   /** S에서 이 차가 있을 자리 */
   function goal(z, q, S) {
-    let own = lane(z, q, S);
     // 들어갈 때는 미리 비키고, 다 지나면 바로 돌아온다
-    const h = q.ag.len / 2 + 1.2, on = max(h, z.pre - 2), a = q.d > 0 ? S - h : S - on, b = q.d > 0 ? S + on : S + h, wid = q.ag.wid / 2, f = z.box; f[0] = -Infinity; f[1] = f[2] = f[3] = Infinity; let bl = Infinity, br = -Infinity, hl = Infinity, hr = -Infinity;
-    for (const w of z.rows) { if (w.s < a || w.s > b) continue; f[0] = max(f[0], w.f[0]); f[1] = min(f[1], w.f[1]); f[2] = min(f[2], w.f[2]); f[3] = min(f[3], w.f[3]); bl = min(bl, w.l); br = max(br, w.r); if (abs(w.s - S) <= h + STEP) { hl = min(hl, w.l); hr = max(hr, w.r); } }
-    if (bl === Infinity) return own;
+    const h = q.ag.len / 2 + 1.2, on = max(h, z.pre - 2), a = q.d > 0 ? S - h : S - on, b = q.d > 0 ? S + on : S + h, wid = q.ag.wid / 2, f = z.box; f[0] = -Infinity; f[1] = f[2] = f[3] = Infinity; let bl = Infinity, br = -Infinity, hl = Infinity, hr = -Infinity, al = Infinity, ar = -Infinity;
+    for (const w of z.rows) { if (w.s < a) continue; if (w.s > b) break; f[0] = max(f[0], w.f[0]); f[1] = min(f[1], w.f[1]); f[2] = min(f[2], w.f[2]); f[3] = min(f[3], w.f[3]); bl = min(bl, w.l); br = max(br, w.r); if (abs(w.s - S) <= h - .9) { hl = min(hl, w.l); hr = max(hr, w.r); } else if ((w.s - S) * q.d > 0) { al = min(al, w.l); ar = max(ar, w.r); } }
+    if (bl === Infinity) return lane(z, q, S);
     const side = q.d > 0 ? z.side : -1; if (q.aside) return side < 0 ? f[0] - f[2] + wid : f[1] + f[3] - wid; // 사이렌을 켠 차가 마주 온다: 바깥으로 바짝 붙어 길을 낸다
-    if (z.two) { if (q.d < 0) bl -= SIDE + 2.6; else own = bl - SIDE - wid; }
-    // 앞의 것까지 한 번에 비킬 수 없으면(어긋나 서 있으면) 지금 옆에 있는 것부터
-    return gapFor(f, bl, br, side, own, wid) ?? (hl < Infinity ? gapFor(f, hl, hr, side, own, wid) ?? gapFor(f, hl, hr, -side, own, wid) : gapFor(f, bl, br, -side, own, wid));
+    let own = lane(z, q, S); if (z.two) { if (q.d < 0) bl -= SIDE + 2.6; else own = bl - SIDE - wid; }
+    const g = gapFor(f, bl, br, side, own, wid); if (g !== null) return g;
+    // 앞의 것까지 한 번에 비킬 수 없으면(어긋나 서 있으면) 지금 옆에 있는 것부터, 옆이 비었으면 앞의 것을
+    const [l, r] = hl < Infinity ? [hl, hr] : al < Infinity ? [al, ar] : [bl, br]; return gapFor(f, l, r, side, own, wid) ?? gapFor(f, l, r, -side, own, wid);
   }
 
   // ---- 맡아 모는 차 ----
@@ -153,12 +157,11 @@ export function createService(c) {
   }
   /** 이 기울기로 갈 때 처음 닿는 데까지의 거리 [m, 닿은 것의 빠르기]. 갈 자리가 없으면 0 */
   function free(q, slope, reach) {
-    const { z, d, ag } = q, w = ag.wid / 2, h = ag.len / 2; let S = q.S, lo = q.lo, D = 0; const A = z.things;
+    const { z, d, ag } = q, w = ag.wid / 2, h = ag.len / 2; let S = q.S, lo = q.lo, D = 0; const A = q.near;
     while (D < reach) {
       const g = goal(z, q, S + d * AIM * .5); if (g === null) return [D, 0, null];
       const dl = clamp((g - lo) / AIM, -slope, slope) * .6, sn = abs(dl) / .6 / hypot(1, dl / .6), k = sqrt(1 - sn * sn), hs = h * k + w * sn, hl = w * k + h * sn; S += d * .6; lo += dl; D += .6;
       for (const o of A) {
-        if (o.ref === ag) continue;
         if (o.v * d > .5 && abs(o.s - q.S) < h + o.hs + 2.5) { // 나란히 달리는 차 앞으로 끼어들지 않는다. 앞선 차는 그대로 간다
           const at = o.s + o.v * D / max(1.5, q.v), y0 = abs(o.l - q.lo) - w - o.hl; if (abs(at - S) < hs + o.hs + .4 && abs(o.l - lo) - hl - o.hl < .1 && y0 > -.1 && (!o.q || (o.s - q.S) * d > 0)) return [max(0, D - .6), max(0, o.v * d - 1.5), o];
         } const ds = (o.s - S) * d; if (ds < -.5 && !(o.v * d > 0)) { if (ds < -hs - o.hs) continue; }
@@ -172,14 +175,16 @@ export function createService(c) {
   /** 앞을 살펴 얼마나 꺾을지, 어디까지 갈지 정한다 */
   function plan(q) {
     q.plans = (q.plans || 0) + 1; q.wait += q.go || q.v > .1 ? THINK : THINK * 3; const { z, d } = q, h = q.ag.len / 2;
-    const reach = 8 + q.v * q.v / (2 * BRAKE) + q.v; let pick = null; for (const s of q.v > 3 ? SLOPES.slice(0, 2) : SLOPES) { const f = free(q, s, reach); if (!pick || f[0] > pick[1][0] + 1) pick = [s, f]; if (f[0] >= reach) break; }
+    const reach = 8 + q.v * q.v / (2 * BRAKE) + q.v, wide = h + q.ag.wid / 2; q.near = z.things.filter(o => { const a = (o.s - q.S) * d; return o.ref !== q.ag && a > -wide - o.hs - 2.5 && a < reach + 1 + wide + o.hs + 2.5; }); let pick = null; for (const s of q.v > 3 ? SLOPES.slice(0, 2) : SLOPES) { const f = free(q, s, reach); if (!pick || f[0] > pick[1][0] + 1) pick = [s, f]; if (f[0] >= reach) break; }
     if (pick[1][0] < .7 && q.go && pick[1][2]) { const f = free(q, 0, reach); const o = pick[1][2], by = abs(o.s - q.S) < h + o.hs; if (by && o.v * d > .5) pick[0] = 0; else if (f[0] > pick[1][0] + (by ? .5 : 3)) pick = [0, f]; } // 옆에 선 것 때문에 꺾을 수 없으면 곧장 간다. 달리는 차 옆이면 늦추기만 하고 뒤로 빠진 다음 꺾는다
-    q.steer = pick[0]; [q.D, q.u, q.who] = pick[1]; q.g = goal(z, q, q.S + d * AIM * .5) ?? q.lo; q.home = abs((goal(z, q, q.S) ?? 99) - q.lo) < .5; // home: 제자리로 돌아왔다
+    q.steer = pick[0]; [q.D, q.u, q.who] = pick[1]; q.g = goal(z, q, q.S + d * AIM * .5) ?? q.lo; q.home = abs(lane(z, q, q.S) - q.lo) < .5; // home: 제 차로로 돌아왔다. 가운데 선에 걸친 채 놓아주면 신호 앞에서 마주 오는 차를 막는다
   }
   function drive(ag, m, dt) {
     const q = this, { z, d } = q; if (!dt) return;
     if (ag.spawnN !== q.spawn || !ag.edge || shut(ag) || ag.em || ag.pursuit || ag.skid || !zones.includes(z)) { leave(q); return; }
-    q.t += dt; const h = ag.len / 2, nose = q.S + d * h, tail = q.S - d * h, line = d > 0 ? z.a - z.pre : z.b + z.end, toGo = (line - nose) * d;
+    q.t += dt;
+    if (q.idle && q.go === q.idleGo && !q.yield && q.wait > dt) { q.wait -= dt; q.still += dt; q.jam += dt; m[1] = m[2] = 0; c.draw?.(ag); return; } // 서서 기다리는 차는 다음에 살필 때까지 그대로 있다
+    const h = ag.len / 2, nose = q.S + d * h, tail = q.S - d * h, line = d > 0 ? z.a - z.pre : z.b + z.end, toGo = (line - nose) * d;
     const inside = d > 0 ? q.S < z.b + z.pre : q.S > z.a - z.pre, out = d > 0 ? tail > z.b + .5 : tail < z.a - .5;
     let cap = !inside ? 9 : toGo > 0 ? sqrt(FAST * FAST + 2 * BRAKE * toGo) : FAST; cap = min(cap, 11);
     const [l, r] = z.f, lo = q.lo, kerb = max(0, l + .1 + ag.wid / 2 - lo, lo - (r - .1 - ag.wid / 2)); if (kerb > .05) cap = min(cap, WALK);
@@ -191,7 +196,7 @@ export function createService(c) {
     if (cap < .3 || q.yield) cap = 0;
     m[2] = 0; const v0 = q.v; q.v = max(0, q.v + clamp(cap - q.v, -7 * dt, GAS * dt)); if (!cap && q.v < .08) q.v = 0; ag.brk = cap < v0 - .1 || q.v < .3;
     q.still = q.v < .1 ? q.still + dt : 0; if (abs(q.S - (q.mark ?? 1e9)) > 1) { q.mark = q.S; q.jam = 0; } else q.jam += dt; // jam: 1 m도 못 간 시간
-    let ds = q.v * dt;
+    q.idle = !cap && !q.v && q.posed; q.idleGo = q.go; let ds = q.v * dt;
     if (q.yield && q.v < .1 && back(q)) { ds = -1.4 * dt; } // 비켜 나갈 자리가 없으면 조금 물러난다
     if (ds > 0) { const g = q.g, want = clamp((g - q.lo) / AIM, -q.steer, q.steer); q.D = max(0, q.D - ds); q.slope += clamp(want - q.slope, -3 * ds, 3 * ds); const k = ds / hypot(1, q.slope); q.S += d * k; const n = q.lo + q.slope * k; q.lo = (g - q.lo) * (g - n) < 0 ? g : n; }
     else if (ds < 0) { // 물러나며 비킬 쪽으로, 기다릴 차는 제 차로로 옮긴다
@@ -201,11 +206,11 @@ export function createService(c) {
     if (kerb > .05 && !q.up) { q.up = 1; stats.kerb++; }
     c.draw?.(ag);
     const e = ag.edge, fit = ag.lo > c.laneMin(e, ag.wid, m[0]) - .05 && ag.lo < c.laneRight(e, m[0]) - ag.wid / 2 - .25; q.fit = fit;
-    if (out && fit && (q.home || (d > 0 ? q.S > z.b + z.pre + 6 : q.S < z.a - z.pre - 6) || e.el >= 0 && e.L - m[0] < 22)) { stats.passed++; if (z.cross && d > 0) stats.over++; leave(q); }
+    if (out && fit && (q.home || (d > 0 ? q.S > z.b + z.pre + 6 : q.S < z.a - z.pre - 6) || e.el >= 0 && e.L - m[0] < 6)) { stats.passed++; if (z.cross && d > 0) stats.over++; leave(q); }
     else if (q.S < 1 || q.S > z.ch.len - 1) leave(q);
   }
   /** 뒤가 비어 있나 */
-  const back = q => !q.z.things.some(o => { if (o.ref === q.ag) return false; const a = (q.S - o.s) * q.d; return a > 0 && a < q.ag.len / 2 + o.hs + .9 && abs(o.l - q.lo) < q.ag.wid / 2 + o.hl; }) && (q.d > 0 ? q.S > 4 : q.S < q.z.ch.len - 4);
+  const back = q => !q.z.things.some(o => { if (o.ref === q.ag) return false; const a = (q.S - o.s) * q.d, far = a - q.ag.len / 2 - o.hs; if (!(a > 0 && far < .9)) return false; const w = o.still && !q.go ? max(0, far) * .35 : 0, l = q.lo + (w && clamp(lane(q.z, q, q.S) - q.lo, -w, w)); return abs(o.l - l) < q.ag.wid / 2 + o.hl; }) && (q.d > 0 ? q.S > 4 : q.S < q.z.ch.len - 4);
 
   // ---- 한 프레임 ----
   function things(z) {
@@ -220,12 +225,16 @@ export function createService(c) {
     if (c.obs) c.obs(z.x, z.z, 60, o => { if (o.kind !== 1 && o.kind !== 2 && o.kind !== 4 || o.kind === 1 && o.ref === z.scene) return; const w = .5; add(o.x + (o.vx || 0) * w, o.z + (o.vz || 0) * w, o.y, { hs: min(.9, o.r) + abs(o.vx || 0) * .1, hl: min(.9, o.r), v: 0, soft: true, ref: o.ref }); });
   }
   function control(z, dt) {
-    const hold = !!z.scene?.hold; z.end = hold ? max(z.pre, 26) : z.pre;
+    // 마주 오는 차가 기다리는 선: 지나온 긴 차가 제 차로로 다 돌아올 만큼 떨어뜨린다. 안 그러면 현장을 막 벗어난 버스와 코를 맞댄다
+    let long = 0; for (const o of z.things) if (o.ref?.edge && o.ref.len > long && !o.still && o.s > z.a - 25 && o.s < z.b + 25 && (o.q ? o.q.d : linkOf(z, o.ref.edge)?.[1]) > 0) long = o.ref.len;
+    const hold = !!z.scene?.hold; z.end = max(z.pre, hold ? 26 : z.oncoming ? min(26, z.pre + long - 1) : 0);
     const side = { 1: [], [-1]: [] }, in_ = { 1: 0, [-1]: 0 }; let busy = 0;
     for (const q of z.cars.values()) if (q.go) { const h = q.ag.len / 2; if (q.d > 0 ? q.S - h < z.b + 1.5 || !q.fit || q.lo - q.ag.wid / 2 < z.inner : q.S + h > z.a - z.pre) in_[q.d]++; } else side[q.d].push(q);
+    // 견인차와 사고 차 사이에 낀 차들: 견인차가 움직이기 전에 먼저 빠져나간다
+    const tow = hold && !z.scene.tow?.moving && z.scene.tow?.run?.ag, from = tow ? local(z, tow.motion[4], tow.motion[6])[0] : Infinity, boxed = q => q.d > 0 && q.S > from && q.S < z.b;
     side[1].sort((a, b) => b.S - a.S); side[-1].sort((a, b) => a.S - b.S);
     // 사이렌을 켠 차가 오는 쪽을 먼저 비운다. 마주 오는데 아직 맡지 못한 차가 안에 있으면 기다린다
-    if (z.scene) z.scene.busy = in_[1] + in_[-1] > 0; let sir = 0; for (const o of z.things) { const a = o.ref; if (!a?.edge || o.q || z.blocks.some(b => b.id === a)) continue; const d = o.v > .2 ? 1 : o.v < -.2 ? -1 : 0; if ((a.sr || a.pursuit) && a.em?.state !== 'there' && o.s > z.a - 90 && o.s < z.b + 90 && linkOf(z, a.edge)) sir = linkOf(z, a.edge)[1]; if (d < 0 && z.cross && !z.two && o.s > z.a - z.pre && o.s < z.b + z.pre + 4 && o.l + o.hl > (z.f[0] - 1) && linkOf(z, a.edge)) busy = -1; }
+    if (z.scene) z.scene.busy = in_[1] + in_[-1] > 0 || side[1].some(boxed); let sir = 0; for (const o of z.things) { const a = o.ref; if (!a?.edge || o.q || z.blocks.some(b => b.id === a)) continue; const d = o.v > .2 ? 1 : o.v < -.2 ? -1 : 0; if ((a.sr || a.pursuit) && a.em?.state !== 'there' && o.s > z.a - 90 && o.s < z.b + 90 && linkOf(z, a.edge)) sir = linkOf(z, a.edge)[1]; if (d < 0 && z.cross && !z.two && o.s > z.a - z.pre && o.s < z.b + z.pre + 4 && o.l + o.hl > (z.f[0] - 1) && linkOf(z, a.edge)) busy = -1; }
     const room = d => { // 지나간 뒤에 설 자리
       let rear = Infinity; const from = d > 0 ? z.b : z.a, need = [...z.cars.values()].filter(q => q.go && q.d === d && (q.d > 0 ? q.S < z.b + 8 : q.S > z.a - 8)).reduce((n, q) => n + q.ag.len + 2, 0);
       for (const o of z.things) { if (!o.ref?.edge || o.q?.d === d && (o.s - from) * d < 8 || linkOf(z, o.ref.edge)?.[1] !== d) continue; const g = (o.s - from) * d - o.hs; if (g > -2 && o.v * d < 1.5) rear = min(rear, g); }
@@ -236,19 +245,27 @@ export function createService(c) {
     // 이미 안에서 마주 보고 섰다: 물러날 길이 짧은 쪽이 현장 밖까지 물러나고 다른 쪽이 먼저 나간다
     const out = q => (q.S + q.d * q.ag.len / 2 - (q.d > 0 ? z.a - z.pre : z.b + z.end)) * q.d;
     const over = q => out(q) > .3 || out(q) > -9 && abs(q.lo - lane(z, q, q.S)) > .5; // 아직 현장 안이거나 맞은편 차로에 걸쳐 있다
+    // 새로 선 견인차나 순찰차 뒤에 갇힌 줄: 이미 현장 안에 있으므로 먼저 내보낸다
+    const caught = d => side[d].some(q => out(q) > .3);
     if (z.rev) { z.revT += dt; if (z.revT > 45 || ![...z.cars.values()].some(q => q.d === z.rev && over(q))) { z.turn = -z.rev; z.since = z.sent = 0; z.full = false; z.rev = 0; } }
     else for (const q of z.cars.values()) {
+      if (q.go && q.jam > 10 && q.D < 2.5 && (q.who?.still || !q.who) && out(q) > .3 && !in_[-q.d] && side[-q.d].some(o => out(o) > .3 && (o.S - q.S) * q.d > 0)) { z.rev = q.d; z.revT = 0; break; } // 틈이 없어졌는데 안쪽에 갇힌 줄까지 막고 있다
       const o = q.who?.q; if (!o || q.jam < 5 || o.jam < 5 || o.d === q.d || q.D > 2.5 || out(q) < .3 || out(o) < .3) continue;
       const toll = q => { const L = [...z.cars.values()].filter(k => k.d === q.d && out(k) <= out(q)), tail = min(...L.map(k => k.d > 0 ? k.S : z.ch.len - k.S)); return out(q) + 8 * L.length + (tail < out(q) + 6 ? 400 : 0); }; z.rev = toll(q) < toll(o) ? q.d : o.d; z.revT = 0; break;
     }
     for (const q of z.cars.values()) if (q.go && z.cross && out(q) < 1.5 && z.sirens.some(o => o.d === -q.d && (z.a - o.s) * o.d > -40)) q.go = false; // 마주 오는 사이렌: 아직 안 들어갔으면 기다린다
     if (z.rev) for (const q of z.cars.values()) if (q.d === z.rev) q.go = false;
+    if (hold) for (const q of z.cars.values()) if (q.go && out(q) < .3) q.go = false; // 견인차가 움직일 참이다: 아직 안 들어갔으면 기다린다
+    // 안에 갇힌 차 앞에 마주 오는 차가 더 없으면 차례와 상관없이 나간다
+    if (!z.rev && !(hold && z.scene.tow?.moving)) for (const d of [1, -1]) for (const q of side[d]) if (!q.go && out(q) > .3 && (!hold || d < 0 || boxed(q)) && ![...z.cars.values()].some(o => o.d !== d && out(o) > .3 && (o.S - q.S) * d > 0) && !z.sirens.some(o => o.d === -d && (o.s - q.S) * d > 0)) q.go = true;
     for (const d of [1, -1]) {
       let ahead = null; for (const q of [...z.cars.values()].filter(q => q.d === d).sort((a, b) => (b.S - a.S) * d)) {
         const line = d > 0 ? z.a - z.pre : z.b + z.end, far = (line - q.S) * d - q.ag.len / 2;
         q.stuck = q.still > 1.5 && q.D < 1.6 && far < 3 && (d > 0 ? q.S < z.b : q.S > z.a) && !!(q.who?.still || !q.who || q.who.ref?.sr && q.jam > 3); // 사이렌을 켠 차가 앞에서 끼었으면 물러날 자리를 내준다
-        if (q.stuck && !(q.retry > 0)) { q.from = q.S; q.retry = 12; } else if ((q.from - q.S) * d > 3) q.retry = 0; else q.retry -= dt; // 한 번 물러나면 핸들을 꺾을 만큼은 물러난다
-        q.yield = q.d === z.rev && over(q) || !q.go && (in_[-d] > 0 || hold) && far < -.3 || (q.go || far < -.3) && q.retry > 0 || !!ahead?.yield && (ahead.S - q.S) * d - (ahead.ag.len + q.ag.len) / 2 < 2.8 && q.v < .5; if (q.yield) z.push = true; ahead = q;
+        // 기다리는 줄이 마주 나오는 차(구급차, 버스)와 코를 맞댔다: 그 차가 제 차로로 돌아갈 만큼 줄이 물러난다
+        const e = q.who?.ref?.edge; q.face = !q.go && q.D < 2 && q.jam > 5 && !!e && !q.who.still && (q.who.q ? q.who.q.d : linkOf(z, e)?.[1]) === -d; if (q.face) q.stuck = true;
+        if (q.stuck && !(q.retry > 0)) { q.from = q.S; q.retry = 12; q.give = q.face; } else if ((q.from - q.S) * d > 3) q.retry = 0; else q.retry -= dt; // 한 번 물러나면 핸들을 꺾을 만큼은 물러난다
+        q.yield = q.d === z.rev && over(q) || !q.go && (in_[-d] > 0 || hold && !boxed(q)) && far < -.3 || (q.go || far < -.3 || q.stuck || q.give) && q.retry > 0 || !!ahead?.yield && (ahead.S - q.S) * d - (ahead.ag.len + q.ag.len) / 2 < 2.8 && q.v < .5; if (q.yield) z.push = true; ahead = q;
       }
     }
     // 뒤에서 사이렌을 켠 차가 오면 먼저 보낸다. 나란히 들어가면 좁은 데서 서로 낀다
@@ -259,11 +276,11 @@ export function createService(c) {
       z.since += dt; const other = -z.turn, waits = d => side[d]?.length && (side[d][0].t > 1 || side[d][0].v < 2);
       if (!z.turn || !in_[z.turn] && (!side[z.turn].length || sir === other) && (side[other].length || sir === other) || !in_[z.turn] && z.full) { const d = sir || (z.turn && side[other].length ? other : side[1].length ? 1 : side[-1].length ? -1 : 0); if (d) { if (d !== z.turn) stats.turns++; z.turn = d; z.since = z.sent = 0; } z.full = false; }
       const d = z.turn; if (d) {
-        if ((z.since > TURN || z.sent >= MANY) && waits(-d) || sir === -d) z.full = true; else if (!waits(-d)) z.full = false;
+        if ((z.since > TURN || z.sent >= MANY) && waits(-d) || sir === -d || sir !== d && caught(-d) && !caught(d)) z.full = true; else if (!waits(-d)) z.full = false;
         const q = side[d][0], ok = q && !z.full && !in_[-d] && !(d > 0 && busy < 0) && room(d)(q.ag.len) && !after(q); if (ok) { q.go = true; z.sent++; } else if (q && !in_[d] && !z.full && z.since > TURN * 1.5 && waits(-d)) z.full = true; // 앞이 막혀 못 나가면 저쪽부터
       }
       z.wait = !!side[1].length && z.turn < 0;
-    } else z.wait = true;
+    } else { z.wait = true; if (!in_[-1]) { const ok = room(1); for (const q of side[1]) if (boxed(q) && ok(q.ag.len)) q.go = true; else break; } }
     if (z.scene) z.scene.wait = z.wait && z.turn < 0;
   }
   /** 이 차가 현장을 지나며 제 차로에서 가장 멀어지는 자리. 어느 한 곳이라도 좁아 못 지나가면 null */
@@ -290,8 +307,8 @@ export function createService(c) {
       for (const b of all) if (!had.has(b.id) && b.e && !b.e.ys && !b.e.ring && !b.e.cf && zones.length < 4) { const z = open(b); if (z) { if (!measure(z, all, scene)) zones.pop(); else if (z.blocks.some(q => had.has(q.id))) zones.pop(); else for (const q of z.blocks) had.add(q.id); } }
     }
     for (const z of zones) {
-      z.inner = z.cross ? 0 : -Infinity; z.end ??= z.pre; z.t += dt; if (z.t < THINK && z.things) { for (const o of z.things) if (o.q) { o.s = o.q.S; o.l = o.q.lo; o.v = o.q.v * o.q.d; } else if (o.v) o.s += o.v * dt; continue; }
-      things(z); gather(z); control(z, z.t); z.t = 0;
+      z.inner = z.cross ? 0 : -Infinity; z.end ??= z.pre; z.t += dt; if (z.t < THINK && z.things) { for (const o of z.moving) if (o.q) { o.s = o.q.S; o.l = o.q.lo; o.v = o.q.v * o.q.d; } else o.s += o.v * dt; continue; }
+      things(z); z.moving = z.things.filter(o => o.q || o.v); gather(z); control(z, z.t); z.t = 0;
     }
   }
   return { zones, stats, frame, dispose() { for (const z of zones) for (const q of [...z.cars.values()]) leave(q); zones.length = 0; } };
