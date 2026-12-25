@@ -276,7 +276,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   th.style.cssText = 'max-width:min(420px,86vw);padding:8px 14px;border-radius:18px;color:#1f2937;background:#fffffff0;box-shadow:0 4px 14px #0003;opacity:0;transition:opacity .4s';
   D.body.append(box);
   (D.getElementById('explore-plan') || D.body).append(btn);
-  const bs = D.createElement('style'); bs.textContent = 'body.mb-touch #npc-life-btn{left:8px!important;bottom:calc(env(safe-area-inset-bottom,0px) + 244px)!important}body.mb-touch.mb-land #npc-life-btn{bottom:calc(env(safe-area-inset-bottom,0px) + 194px)!important}body.photo-mode #npc-life-btn{display:none}#npc-life-btn .nlb-t{display:inline-block;max-width:26vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}body.mb-touch.mb-land #npc-life-btn:has(.nlb-t){max-width:84px}body.mb-touch.mb-land #npc-life-btn .nlb-t{display:block;max-width:100%}body:has(#toast[style*="opacity: 1"]) #npc-life,body.mb-touch:has(#hud.xp) #npc-life,body.mb-touch:has(:is(#god-vg,#god-q,#god-wake,#god-me-peek,#city-quiz,#koop-me)) #npc-life{visibility:hidden}'; D.head.append(bs);
+  const bs = D.createElement('style'); bs.textContent = 'body.mb-touch #npc-life-btn{left:8px!important;bottom:calc(env(safe-area-inset-bottom,0px) + 244px)!important}body.mb-touch.mb-land #npc-life-btn{bottom:calc(env(safe-area-inset-bottom,0px) + 194px)!important}body.photo-mode #npc-life-btn{display:none}#npc-life-btn .nlb-t{display:inline-block;max-width:26vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}body.mb-touch.mb-land #npc-life-btn .nlb-t{display:none}body:has(#toast[style*="opacity: 1"]) #npc-life,body.mb-touch:has(#hud.xp) #npc-life,body.mb-touch:has(:is(#god-vg,#god-q,#god-wake,#god-me-peek,#city-quiz,#koop-me)) #npc-life{visibility:hidden}'; D.head.append(bs);
   let on = false, last = null, hT = 0, tT = 0, tk = '', pick = 0;
   const U = p => new URL(p, D.baseURI).href;
   let waitS = 0, WL = null, wlP = null, task = null, decT = 0, wallet = null, stn = null;
@@ -296,8 +296,8 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   let btnT = '';
   const paintBtn = () => {
     const b0 = D.body.classList.contains('explore') ? L(on ? '따라가기 중지' : '따라가기') : A.btn[+on];
-    btn.textContent = btnT && !on ? b0 + ': ' : b0;
-    if (btnT && !on) { const t = D.createElement('span'); t.className = 'nlb-t'; t.textContent = btnT; btn.append(t); }
+    btn.textContent = b0; // 가로 폰은 자리가 좁아 대상 이름(.nlb-t)을 숨긴다 (작은 가로 폰에서 'Nearby activities'와 겹침). 쌍점도 이름과 함께 숨도록 span 안에 둔다
+    if (btnT && !on) { const t = D.createElement('span'); t.className = 'nlb-t'; const n = D.createElement('span'); n.textContent = btnT; t.append(': ', n); btn.append(t); }
   };
   const go = v => {
     on = v;
