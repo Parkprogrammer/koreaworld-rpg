@@ -1,10 +1,11 @@
 // The solar parks of South Korea on their real outlines: rows of tables on Jeju, on the old salt ponds of Sinan and Jindo, in Haenam and on fields all over the country.
 //   Outlines: public/data/solar/ with its list public/data/nature/solar-parks.json (scripts/bake-solar-parks.mjs), one 16 km tile at a time, fetched when a player comes near and dropped when he leaves.
-//   One instanced mesh, one draw call, no texture, no shadow pass, at most MOST tables of 14 triangles. Tables grow with the distance: far ones stand for 4 and 16 near ones.
+//   One instanced mesh, one draw call, no texture, no shadow pass, at most MOST tables of 14 triangles. Tables grow with the distance: far ones stand for 4, 16 and 64 near ones, so the largest park (3.8 km) is drawn to its end.
 //   Tables stay off roads, buildings, water and woods of the game; those close to a walker are solid.
-//   ESTIMATED: rows (due south, 8 m apart, tables 4 m deep, tilted 23 degrees), posts, colours. Panels that float on lakes are left out.
+//   A park whose outline lies mostly on water floats: its tables stand level just over the surface.
+//   ESTIMATED: rows (due south, 8 m apart, tables 4 m deep, tilted 23 degrees), posts, colours, the height over the water.
 const { hypot, floor, ceil, min, max, round, abs } = Math;
-export const TILE = 16000, SEEN = 1500, MOST = 1150, PITCH = 8, LONG = 24, STEPS = [230, 640]; // m: where tables become twice and four times as large
+export const TILE = 16000, SEEN = 2600, MOST = 1400, PITCH = 8, LONG = 24, STEPS = [150, 280, 640]; // m: where tables become 2, 4 and 8 times as large
 const SOLID = 60, HOME = 17000;
 
 /** Parks of a tile: [[ring Int32Array x, z, ...], holes ...] */
@@ -15,21 +16,32 @@ export function read(buf) {
 }
 /** Stretches [from, to, ...] of the line z that lie inside a park, holes cut out */
 export function across(rings, z) { const X = []; for (const r of rings) for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z)) X.push(r[i] + (z - r[i + 1]) / (r[j + 1] - r[i + 1]) * (r[j] - r[i])); return X.sort((a, b) => a - b); }
-/** Size of the tables d metres away: 1, 2 or 4 */
-export const sizeAt = d => d < STEPS[0] ? 1 : d < STEPS[1] ? 2 : 4;
-/** Tables of a park round (px, pz): [x of the middle, z of the row, length, size, distance]. A cell of 96 by 32 m has tables of one size only, so rows of two sizes never cross */
+/** Size of the tables d metres away: 1, 2, 4 or 8 */
+export const sizeAt = d => d < STEPS[0] ? 1 : d < STEPS[1] ? 2 : d < STEPS[2] ? 4 : 8;
+/** Tables of a park round (px, pz): [x of the middle, z of the row, length, size, distance]. A block of 192 by 64 m holds tables of size 8, or four cells of 96 by 32 m
+ *  with one smaller size each, so rows of two sizes never cross and little changes at a time while walking */
 export function* tables(rings, box, px, pz, reach = SEEN) {
-  const CX = LONG * 4, CZ = PITCH * 4;
-  for (let j = floor(max(box[1], pz - reach) / CZ); j * CZ < min(box[3], pz + reach); j++) {
-    const lines = new Map();
-    for (let i = floor(max(box[0], px - reach) / CX); i * CX < min(box[2], px + reach); i++) {
-      const s = sizeAt(hypot((i + .5) * CX - px, (j + .5) * CZ - pz));
-      for (let k = 0; k < 4 / s; k++) {
-        const z = j * CZ + (k + .5) * PITCH * s; let X = lines.get(z); if (!X) { lines.set(z, X = across(rings, z)); yield null; } // a breath after each cut through a long outline
-        for (let c = 0; c < 4 / s; c++) { const a0 = i * CX + c * LONG * s, b0 = a0 + LONG * s; for (let q = 0; q + 1 < X.length; q += 2) { const a = max(a0 + .25, X[q] + 1.5), b = min(b0 - .25, X[q + 1] - 1.5); if (b - a > 4) yield [(a + b) / 2, z, b - a, s, hypot((a + b) / 2 - px, z - pz)]; } }
+  const CX = LONG * 4, CZ = PITCH * 4, lines = new Map(), far = (x, z) => sizeAt(hypot(x - px, z - pz));
+  for (let j = floor(max(box[1], pz - reach) / CZ / 2); j * CZ * 2 < min(box[3], pz + reach); j++) {
+    lines.clear();
+    for (let i = floor(max(box[0], px - reach) / CX / 2); i * CX * 2 < min(box[2], px + reach); i++) {
+      const whole = far((i + .5) * CX * 2, (j + .5) * CZ * 2) === 8;
+      for (let q = whole ? 3 : 0; q < 4; q++) {
+        const x0 = (i * 2 + (whole ? 0 : q & 1)) * CX, z0 = (j * 2 + (whole ? 0 : q >> 1)) * CZ, s = whole ? 8 : min(4, far(x0 + CX / 2, z0 + CZ / 2)), n = whole ? 1 : 4 / s;
+        for (let k = 0; k < n; k++) {
+          const z = z0 + (k + .5) * PITCH * s; let X = lines.get(z); if (!X) { lines.set(z, X = across(rings, z)); yield null; } // a breath after each cut through a long outline
+          for (let c = 0; c < n; c++) { const a0 = x0 + c * LONG * s, b0 = a0 + LONG * s; for (let e = 0; e + 1 < X.length; e += 2) { const a = max(a0 + .25, X[e] + 1.5), b = min(b0 - .25, X[e + 1] - 1.5); if (b - a > 4) yield [(a + b) / 2, z, b - a, s, hypot((a + b) / 2 - px, z - pz)]; } }
+        }
       }
     }
   }
+}
+/** Ground of the tables of a floating park, null for a park on land: at least half of the places inside the outline (a 7 by 7 grid) are water.
+ *  The game draws the bed about 1.15 m under the surface (app-ext/korea-stream.js); the front edge of a table ends up some 0.6 m over it */
+export function afloat({ rings, box }, cover, H) {
+  let n = 0, wet = 0, y = -1e9;
+  for (let j = 1; j < 8; j++) { const z = box[1] + (box[3] - box[1]) * j / 8, X = across(rings, z); for (let i = 1; i < 8; i++) { const x = box[0] + (box[2] - box[0]) * i / 8; if (X.filter(v => v > x).length % 2) { n++; if (cover(x, z) === 3) { wet++; y = max(y, H(x, z)); } } } }
+  return n && wet * 2 >= n && Number.isFinite(y) ? y + 1 : null;
 }
 /** A table 1 m long: x -.5 to .5, z and y in metres. aSun: 0 glass, 1 frame and back, 2 posts (cut out by the shader) */
 export function shape() {
@@ -78,13 +90,13 @@ if (glass > 0. && gl_FrontFacing) outgoingLight += fogColor * glass * (.045 + .7
   // one table after the other, so that a frame never waits for a large park
   function* fill(px, pz) {
     const col = globalThis.__game.streamer.collider, at = { x: 0, z: 0 }, L = [], out = []; let parks = 0;
-    for (const T of PARKS.values()) for (const p of T || []) if (near(p.box, px, pz, SEEN)) { parks++; for (const t of tables(p.rings, p.box, px, pz)) { if (t && t[4] < SEEN) L.push(t); if (!t || !(L.length % 24)) yield; } }
+    for (const T of PARKS.values()) for (const p of T || []) if (near(p.box, px, pz, SEEN)) { parks++; const level = afloat(p, env.cover, env.H); for (const t of tables(p.rings, p.box, px, pz)) { if (t && t[4] < SEEN) L.push([...t, level]); if (!t || !(L.length % 24)) yield; } }
     L.sort((a, b) => a[4] - b[4]); yield;
-    const open = (x, z, s) => { const c = env.cover(x, z); if (c === 3 || c === 1 || c === 7 || c === 9 || c === 10) return false; if (s > 2) return true; if (col.kindAt(x, z)) return false; at.x = x; at.z = z; return !col.hits(at, 2.4); };
-    for (const [x, z, l, s, d] of L) {
+    const open = (x, z, s, level) => { const c = env.cover(x, z); if (level !== null) return c === 3; if (c === 3 || c === 1 || c === 7 || c === 9 || c === 10) return false; if (s > 2) return true; if (col.kindAt(x, z)) return false; at.x = x; at.z = z; return !col.hits(at, 2.4); };
+    for (const [x, z, l, s, d, level] of L) {
       if (out.length >= MOST) break;
       const m = max(1, round(l / (LONG / 3))), w = l / m; let from = -1; // the free stretches of the table
-      for (let i = 0; i <= m; i++) { const ok = i < m && open(x - l / 2 + (i + .5) * w, z, s); if (ok && from < 0) from = i; if (!ok && from >= 0) { const a = x - l / 2 + from * w, b = x - l / 2 + i * w, ya = env.H(a, z), yb = env.H(b, z); if (Number.isFinite(ya + yb) && abs(yb - ya) < (b - a) * .22 && abs(env.H((a + b) / 2, z) - (ya + yb) / 2) < .7) out.push([a, b, z, ya, yb, s, d]); from = -1; } }
+      for (let i = 0; i <= m; i++) { const ok = i < m && open(x - l / 2 + (i + .5) * w, z, s, level); if (ok && from < 0) from = i; if (!ok && from >= 0) { const a = x - l / 2 + from * w, b = x - l / 2 + i * w, ya = level ?? env.H(a, z), yb = level ?? env.H(b, z); if (level !== null || Number.isFinite(ya + yb) && abs(yb - ya) < (b - a) * .22 && abs(env.H((a + b) / 2, z) - (ya + yb) / 2) < .5 + s * .2) out.push([a, b, z, ya, yb, s, d]); from = -1; } }
       yield;
     }
     out.length = min(out.length, MOST); if (!out.length && !mesh) { stats.tables = 0; return; } if (!mesh) build();

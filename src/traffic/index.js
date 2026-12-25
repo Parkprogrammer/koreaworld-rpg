@@ -310,7 +310,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   glbLensMat.onBeforeCompile = s => { if (TM.lensVert) ps(s, [['common', TM.lensVert[0]], ['begin_vertex', TM.lensVert[1]]], [['common', TM.lensFrag[0]], ['color_fragment', TM.lensFrag[1]]]); };
 
   const makeIM = (g, m, n, name, recv) => {
-    const im = Object.assign(new THREE.InstancedMesh(g, m, n), { name, frustumCulled: false, sigA: undefined, sigU: 0, hidA: undefined, rIM: undefined, hiIM: undefined, hi: undefined, lo: undefined, fi: undefined, riderSlots: undefined, dent: undefined, fit: undefined, fitR: undefined, wR: undefined, wB: undefined, wear: undefined, unseated: undefined, vehicleModel: undefined, pk0: undefined, pkC: undefined, pkS: undefined }); // every later field now: one hidden class (see the agents below)
+    const im = Object.assign(new THREE.InstancedMesh(g, m, n), { name, frustumCulled: false, sigA: undefined, sigU: 0, hidA: undefined, rIM: undefined, form: undefined, hiIM: undefined, hi: undefined, lo: undefined, fi: undefined, riderSlots: undefined, dent: undefined, fit: undefined, fitR: undefined, wR: undefined, wB: undefined, wear: undefined, unseated: undefined, vehicleModel: undefined, pk0: undefined, pkC: undefined, pkS: undefined }); // every later field now: one hidden class (see the agents below)
     if (recv) im.receiveShadow = true;
     root.add(im); return im;
   };
@@ -487,12 +487,16 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // [BLDG-B] city bus agents (bi 0 .. busN - 1): the regional day service preserves nearby trips when thinning
   const cityBuses = agents.filter(a => a.isBus && !a.c0), busN = cityBuses.length;
   // 고속버스 차량: 실제 고속, 시외, 공항버스 노선(bus-service.js)이 둘레에 있으면 노선버스로 다니고, 없으면 예전의 추정 운행(terminals.js, intercity.js)을 한다
-  const coaches = agents.filter(a => a.kind === 'coach'), allBuses = [...cityBuses, ...coaches]; let coachOn = false;
+  const coaches = agents.filter(a => a.kind === 'coach'); let allBuses = cityBuses, coachOn = false;
   const busFleet = () => coachOn ? allBuses : cityBuses;
+  // 실제 노선 자료는 서는 곳 둘레만 잇는다. 서지 않고 고속도로를 지나가는 버스는 지방 고속도로 곁에서 여전히 추정 운행(intercity.js, kI 4부터)이 맡는다
   const coachMode = () => {
-    if (coachOn === !!BS?.coach) return;
-    coachOn = !coachOn;
-    for (const a of coaches) { a.isBus = coachOn; a.hw = !coachOn; a.ic = !coachOn && a.kI >= 4; a.servedStop = false; a.maxSpeed = coachOn ? 26 : 22 + a.kI % 5 * .6; if (a.active) a.respawn ||= 1; }
+    coachOn = !!BS?.coach; let turned = false; const through = krN && IC?.any();
+    for (const a of coaches) {
+      const bus = coachOn && !(a.kI >= 4 && through); if (!!a.isBus === bus || a === ridingAgent) continue;
+      turned = true; a.isBus = bus; a.hw = !bus; a.ic = !bus && a.kI >= 4; a.servedStop = false; a.maxSpeed = bus ? 26 : 22 + a.kI % 5 * .6; if (a.active) a.respawn ||= 1;
+    }
+    if (turned) allBuses = [...cityBuses, ...coaches.filter(a => a.isBus)];
   };
 
   // 신호등 기둥(약 1,300 삼각형)도 차처럼 poleMesh는 자료(충돌용 행렬), 그리는 것은 시야 안 기둥만 채우는 poleR('-lo', 같은 정점 버퍼).
@@ -741,9 +745,11 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         // 카메라 뒤 차량이 앞쪽 차량의 고정밀 슬롯까지 차지하지 않게 두 단계에 같은 시야 검사를 쓴다.
         if (!live || cam && !_fr.intersectsSphere(_sp.set(_pos.set(M[o + 12], M[o + 13], M[o + 14]), 12 + 0.25 * Mhypot(M[o + 12] - vx, M[o + 14] - vz)))) continue;
         const e = (M[o + 12] - vx) ** 2 + (M[o + 14] - vz) ** 2;
-        if (cast && e < reach) hulls.add(M, o, i < slots && !im.unseated?.has(i) ? im.fitR : im.fit);
-        if (im.dent && e < farD * 2 && im.dent(im, i, M, C, im.sigA[i] + 32 * i)) continue; // dented by a crash: traffic-ext/street-dents.js draws it alone
+        const X = im.form?.[i]; // a bus of another shape: traffic-ext/bus-forms.js
+        if (cast && e < reach) hulls.add(M, o, X ? X.fit : i < slots && !im.unseated?.has(i) ? im.fitR : im.fit);
+        if (im.dent && !X && e < farD * 2 && im.dent(im, i, M, C, im.sigA[i] + 32 * i)) continue; // dented by a crash: traffic-ext/street-dents.js draws it alone
         if (i === cabin) continue; // the player is inside: traffic-ext/bus-cabin.js draws it
+        if (X) { BF.add(X, M, C, i, im.sigA[i] + 32 * (i + r.geometry.busRows[0]), e, midD, farD); continue; }
         // 상세 모델이 비동기 셰이더 준비로 숨겨진 동안은 기존 모델을 계속 그린다.
         const near = !im.unseated?.has(i) && h?.visible && h.material.wR && !farLod && (lowSpec
           ? first?.im === im && first.slot === i || second?.im === im && second.slot === i
@@ -771,6 +777,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       if (h && (j || h.count)) publishCars(h, j);
       if (F) publishCars(F, k);
     }
+    BF?.publish(publishCars);
     for (const b of [riders, riders?.far]) if (b) { uploadPrefix(b.instanceMatrix, b.count); if (b.instanceColor) uploadPrefix(b.instanceColor, b.count); }
     uploadPrefix(hulls.mesh.instanceMatrix, hulls.end());
     const PM = poleMesh.instanceMatrix.array, QM = poleR.instanceMatrix.array;
@@ -870,7 +877,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   const perfN = { graph: 0, buses: 0, spawns: 0 };
   const inNorth = (x, z) => !!streamer?.korea?.north?.has(x, z);
   // 실제 노선 버스 (번들 밖 traffic-ext/bus-service.js): 자료가 있는 곳에서는 추정 노선 대신 시간표대로 다닌다. bsV: 마지막으로 놓은 자료의 판
-  let BS = null, bsV = 0;
+  let BS = null, bsV = 0, BF = null; // BF: 광역, 2층, 마을버스 모델(traffic-ext/bus-forms.js)
   trafficExt('bus-service.js').then(m => { if (!disposed && manifest?.origin) BS = m.createBusService({ origin: manifest.origin, get: u => fetch(assetUrl(u)).then(r => r.ok ? r.json() : null) }); }, () => {});
   // 버스가 길 e에서 설 자리. 실제 노선이 서지 않는 정류장은 지나간다
   const busStop = (ag, e) => BS?.on && !BS.calls(ag, e) ? 0 : e.stopS;
@@ -894,7 +901,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     const o = real || (RX ? RX.planRegionalBuses(graph, E0, xs && [...xs, ...xe], ridingAgent) : { routes: [], stops: 0, edges: 0 });
     if (xe.length) xe = RX.estRouted(graph, xe);
     if (ud && (xe.length || ud.xsE?.length)) { ud.xsE = xe; ud.xsEV = (ud.xsEV | 0) + 1; }
-    krR = o.routes; krB = { ...o, est: xe.length, ms: performance.now() - t0 };
+    BF?.expect(krR = o.routes); krB = { ...o, est: xe.length, ms: performance.now() - t0 };
     // [BLDG-A] V36 night lines among the planned routes (traffic-ext/regional.js nightRoutes)
     krNR = !real && RX?.nightRoutes ? RX.nightRoutes(krR, krX, krZ) : null; nbWas = null;
     // [BLDG-C] a re-plan makes new route objects in a new order, and buses kept their old index (ag.krt): they read another route's order
@@ -905,8 +912,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     for (const a of agents) if (a.isBus && a.active && a.edge?.kr && !a.edge.dead) rebindBus(a);
     // [BLDG-B] the regional intercity terminals (traffic-ext/terminals.js) join the stops the coach planner reads, first, so their loops win
     const oc = RX?.planRegionalCoaches?.(graph, E0, coachOn ? [] : TB && krN ? [...TB.stops(manifest.origin), ...(xs || [])] : xs, krX, krZ); krCS = oc?.spawn || []; krCo = oc;
-    TB?.plan(edges, E0);
-    IC?.plan(edges, E0);
+    TB?.plan(edges, E0, coachOn ? BS.bays() : null);
+    IC?.plan(edges, E0); coachMode();
     let key = '';
     // [BLDG-A] region of the regional graph centre (z is the latitude axis; it used krX before, so cities resolved to the wrong region)
     const O = manifest.origin, R = krN ? streamer?.korea?.detectRegion?.(O.lat - krZ / O.kz, O.lon + krX / O.kx) : null, sido = krR.length ? R?.sido || '' : '';
@@ -920,7 +927,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     for (const a of agents) if (a.isBus && a.kind !== 'coach') {
       if (!busCol.has(a)) busCol.set(a, a.im.getColorAt(a.slot, _col).getHex());
       if (key) packLiv(a.im, a.slot, a.slot % 3 ? L : [L[1], L[0], L[2]]); else a.im.setColorAt(a.slot, _col.setHex(busCol.get(a)));
-      a.im.instanceColor.needsUpdate = true;
+      a.im.instanceColor.needsUpdate = true; BF?.paint(a);
     }
   };
   let krB = null, krCS = [], krJC = [], krJB = [], krJA = [], krJR = [], krAP = [], krCo = null, krNR = null, nbOn = false, nbWas = null, bhWas = -1, dayLimit = -1, sNight = false;
@@ -1360,13 +1367,14 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (tries && !at && (tries>2 && single || e.forkFrom != null && e.el >= 0 && edges[e.forkFrom].el === e.el || noHw(ag, e) || tries > 2 && (ag.police || ag.emg) && e.kr && !e.c))
       return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1);
     const m = ag.motion;
-    if (ag.isBus) { if (bs && !e.kr) BS.paint(ag, _col); if (e.kr && !bs) { ag.krt = krPick(e, ag); ag.kri = krR[ag.krt]?.seq?.indexOf(e) ?? -1; } busLine(ag, e); }
+    if (ag.isBus) { if (e.kr && !bs) { ag.krt = krPick(e, ag); ag.kri = krR[ag.krt]?.seq?.indexOf(e) ?? -1; } busLine(ag, e); }
     // [BLDG-A] V51 container truck trip from where it is placed, the way its road points
     if (ag.fz === 'port') { const k = e.pts.length; FX?.portTrip?.(ag, e.mx, e.mz, e.pts[k - 2] - e.pts[0], e.pts[k - 1] - e.pts[1]); }
     // [BLDG-B] a private car respawning in a rental-car zone (regional.js rentalShare) takes a rental body colour, given back when it
     //   respawns as an own car (rc0: its palette colour)
     if (RENT_K.has(ag.kind) && RX?.rentalShare) { const w = e.kr && hashSeed(salt, 47) < RX.rentalShare(e.mx, e.mz, manifest.origin); if (w || ag.rc0 != null) { if (ag.rc0 == null) ag.rc0 = ag.im.getColorAt(ag.slot, _col).getHex(); ag.im.setColorAt(ag.slot, _col.setHex(w ? RX.RENT_COLS[Mfloor(hashSeed(salt, 53) * RX.RENT_COLS.length)] : ag.rc0)); ag.im.instanceColor.needsUpdate = true; ag.rent = w ? 1 : 0; if (!w) ag.rc0 = null; } }
     ag.edge = e; ag.active = true; ag._u = !e.ys; ag.spawnN = (ag.spawnN || 0) + 1; ag.lane = pickLane(ag, e); ag.rtW = ag.turn = ag.pt = ag.sig = 0; ag.cv = ag.jq = ag.hl = ag.shiftE = ag.rampExit = ag.rtH = null; ag.sr = ag.emg && !anyView && hashSeed(salt, 7) < 0.3; ag.lo = NaN; ag.sa = ag.bp = ag.br = 0; ag.pv = ag.py = NaN; ag.swT = ag.stuckT = ag.blockT = ag.respawn = ag.blockRecycle = 0; ag.bx = -1; ag.bt = 1e9;
+    if (ag.isBus) BF?.dress(ag, !e.kr);
     if (ag.sr) barNow(ag);
     m[0] = spawnS(e, salt, !ag.isBus && !ag.hw && !ag.fz); m[1] = ag.maxSpeed * 0.6; m[2] = 0; m[3] = 5; m[11] = NaN;
     const jq = _jamSp && !at && (e.el >= 0 || e.jr) && !inBox(e);
@@ -1810,6 +1818,11 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       // A genuine delivery, bus stop or pursuit may still call there.
       if (cur.kr && c.c>=3 && nOpen>1 && nodes[cur.u][3].length===1 && !ag.isBus && !ag.pursuit && !ag.sr && !ag.fz &&
           !nodes[c.v]?.[3].some(id=>edges[id].v!==c.u && !edges[id].dead && !edges[id].cf)) sc -= 2;
+      // Where the village road ends, a rural motorbike takes the street that meets one again, and never a cul-de-sac if another way is open.
+      if (ag.fz === 'rural' && c.c < 4) {
+        let on = -2; for (const id of nodes[c.v]?.[3] || []) { const n = edges[id]; if (n.v !== c.u && !n.cf) on = Mmax(on, n.c >= 4 ? 1 : 0); }
+        sc += on;
+      }
       // A mapped street that ends with no way on: an unseen bus is recycled there, a bus with the player inside would wait for ever.
       if (ag === ridingAgent && !nodes[c.v]?.[3].length) sc -= 4;
       // [BLDG-B] intercity coach: the edge heading most towards its destination city
@@ -2608,7 +2621,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && schoolZone(e)) sp = Mmin(sp, SZ_V);
     else if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && ag.nx && ag.nx !== e && e.L - m[0] < 60 && schoolZone(ag.nx)) sp = Mmin(sp, Msqrt(SZ_V * SZ_V + 3 * (e.L - m[0]))); /* 보호구역 앞에서 미리 1.5 m/s²로 */
     const sS = ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0;
-    const bayCap = ag.hw && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40
+    const bayCap = ag.kind === 'coach' && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40
       ? TB.approach(ag, e) : Infinity;
     // One stop per directed edge. A bus can be boxed in at the kerb
     // longer than the cooldown, even after closing its doors.
@@ -2616,7 +2629,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       const s = sS - m[0];
       if (s >= 0 && s < 1.8) {
         if (ag.isBus) { ag.doorAt = simTime; ag.servedStop = true; }
-        m[2] = RX ? (e.kr && ag.hw && TB ? TB.dwell(ag, e, simTime) : RX.busDwell(ag, e)) : 3;
+        m[2] = RX ? (e.kr && TB && (ag.hw || ag.kind === 'coach' && TB.on() && TB.bays.has(e)) ? TB.dwell(ag, e, simTime, ag.isBus && BS?.at(ag, e)) : RX.busDwell(ag, e)) : 3;
         m[3] = e.kr ? m[2] + 4 : 28;
         m[1] = sp = 0;
         if (ag === ridingAgent) {
@@ -3404,7 +3417,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // weekend overrides. Don't turn off a nearby bus just for its slot ID.
     const limit = !north && krN && !nbOn && !BS?.on && rushH === rushH && RX?.setDayRoster ? RX.busesOut(busN,rushH,wd,plK**.5) : -1;
     const period = krN && rushH === rushH ? Mfloor(rushH) * 10 + (wd ?? 0) : -1;
-    if (BS && !krN && !north) { const r = BS.city(graph, E0, px, pz); if (r) { krR = r; coachMode(); if (BS.on) for (const a of busFleet()) if (a.active && a.edge && !a.edge.kr) rebindBus(a); } }
+    if (BS && !krN && !north) { const r = BS.city(graph, E0, px, pz); if (r) { BF?.expect(krR = r); coachMode(); if (BS.on) for (const a of busFleet()) if (a.active && a.edge && !a.edge.kr) rebindBus(a); } }
     if (BS && !north) BS.tick({ real: st.busReal, hour: rushH === rushH ? rushH : trafficHour(npc), wd: RX?.weekdayNow?.(), dt, x: px, z: pz, fleet: busFleet(), rider: ridingAgent, want: BB?.stop, spare: a => canRetire(a, px, pz) });
     if (limit !== dayLimit || krN && period !== bhWas) {
       if (limit >= 0 && limit !== dayLimit) RX.setDayRoster(cityBuses,limit,ridingAgent,a =>
@@ -3901,6 +3914,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   if (st?.pos) yield* initSteps(st.pos.x, st.pos.z);
   // Most kinds and levels are not drawn at any one time: every finished shape waits as the small numbers of its file (fleet/packed-shape.js)
   for (const m of [...meshList.flatMap(im => [im.rIM, im.rIM.far, im.rIM.std]), riders, riders?.far]) if (m) { packTraffic(m.geometry); yield; }
+  trafficExt('bus-forms.js').then(m => { if (!disposed) BF = m.createBusForms({ THREE, buses: cityBuses, base: 11, makeIM, material: (g, name) => wheelMat(trafficMat, g, name), geo: f => readPack(assetUrl(`models/bus-forms/${f}.fmb`), false), pack: packTraffic, warm: warmHidden, hull: hullFit, packLiv, route: a => BS?.of(a), livery: () => krBL, spare: a => a !== ridingAgent && !(a.motion[2] > 0) && canRetire(a, syX, syZ) }); }, () => {});
   if (nearFiles()) trafficExt('near-cars.js').then(m => m.nearCars({ files: nearFiles(), read: f => readPack(assetUrl(`models/traffic-near/${f}.fmb`), false), specs: TM.agentSpec, meshList, makeIM, wheelMat: (g, name) => wheelMat(trafficMat, g, name), pack: packTraffic, warm: warmHidden, sun, gone: () => disposed }), () => {});
 
   // [BLDG-A] V41 shot helper (gpu-a): the nearest active ambulance or fire engine (or police car) to the player runs with its light bar on

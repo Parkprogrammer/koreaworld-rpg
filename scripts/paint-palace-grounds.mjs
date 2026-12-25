@@ -92,6 +92,22 @@ const LESSER = [[1274, -1070], [1338, -1033], [1307, -978], [1241, -1021]]; // c
 const square = (x, z) => x > 1396 && x < 1602 && z > -632 && z < -455 && !inside(SHRINE, x, z);
 const squareLift = (x, z) => square(x, z) ? 27.2 + 1.3 * Math.max(0, -500 - z) / 125 : 0;
 const squareCover = (x, z, was) => Math.abs(x - 1469 - (z + 620) * .15) < 22 ? 6 : was === 11 || was === 3 ? 2 : was;
+// The hills of the Secret Garden and Changgyeonggung north of its halls are the same: old wood that the map took for lawn. Between the halls of
+// Changdeokgung and Changgyeonggung single trees stand on the grass (cover 15). Where one gives way to the other is an estimate.
+const GARDEN = walls[2], GROVE = walls[3], LAWNS = [walls[1], GROVE];
+const gardenWood = (x, z) => inside(GARDEN, x, z) || z < -1540 && inside(GROVE, x, z);
+// No tree grows out of the steps of a hall: the trees stand up to 7 m beside their point. The boxes that stop a person (landmarks-meta.json) tell
+// where the halls are, long narrow ones are walls.
+const HALLS = [], places = {};
+JSON.parse(fs.readFileSync(path.join(PUB, 'data/world-static.json'), 'utf8'), (k, v) => { if (v && typeof v.id === 'string' && v.lat && v.lon) places[v.id] = [(v.lon - O.lon) * O.kx, (O.lat - v.lat) * O.kz]; return v; });
+for (const e of json('public/data/landmarks-meta.json').meta) if (/^palace-(huwon|changgyeonggung|changdeokgung|jongmyo)$/.test(e.id)) for (const { pts } of e.coll) {
+  if (!pts) continue;
+  let area = 0, side = 0;
+  pts.forEach(([x, z], i) => { const [a, b] = pts.at(i - 1); area += (a * z - x * b) / 2; side = Math.max(side, Math.hypot(x - a, z - b)); });
+  if (Math.abs(area) > 12 && Math.abs(area) / side > 2.2) HALLS.push(pts.map(([x, z]) => [x + places[e.id][0], z + places[e.id][1]]));
+}
+const away = (p, x, z) => inside(p, x, z) ? 0 : Math.min(...p.map(([a, b], i) => { const [c, d] = p.at(i - 1), u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); return Math.hypot(a + u * t - x, b + v * t - z); }));
+const byHall = (x, z) => HALLS.some(p => Math.abs(p[0][0] - x) < 80 && Math.abs(p[0][1] - z) < 80 && away(p, x, z) < 9);
 const shrineWood = (x, z) => inside(SHRINE, x, z) && !OPEN.some(b => box(x, z, b));
 // Gate to gate, [width, x, z, ...]. Gaps where a measured bridge or terrace carries its own stone.
 const WAYS = [
@@ -129,8 +145,9 @@ for (const t of tiles) for (const [q, x, z] of t.own) {
   if (donLift(x, z) === 37.95) { if (was !== 6) { t.b[o] = 6; t.changed++; } continue; }
   if (square(x, z)) { const now = squareCover(x, z, was); if (was !== now) { t.b[o] = now; t.changed++; } continue; }
   if (inside(LESSER, x, z)) { if (was !== 34) { t.b[o] = 34; t.changed++; } continue; }
+  if ([1, 2, 15].includes(was) && byHall(x, z)) { t.b[o] = 34; t.changed++; continue; }
   const bare = !was || was === 6 || was === 12 || was === 34 || was >= 14 && was < 32 && was !== 15;
-  const now = (was === 2 || was === 4 || was === 11) && shrineWood(x, z) ? 1 : was === 11 ? 2 : !bare ? was : PAVED.some(p => inside(p, x, z)) ? 6 : 34;
+  const now = [2, 4, 11, 15].includes(was) && (shrineWood(x, z) || gardenWood(x, z)) ? 1 : (was === 2 || was === 11) && LAWNS.some(p => inside(p, x, z)) ? 15 : was === 11 ? 2 : !bare ? was : PAVED.some(p => inside(p, x, z)) ? 6 : 34;
   if (now !== was) { t.b[o] = now; t.changed++; }
 }
 // A model stands as high as the ground at its anchor, and all its walls were made for that height, so a heap under an anchor has to stay.
