@@ -93,6 +93,28 @@ export const lazyRooms = (code, least = 1000) => once(once(code, ROOM_AT, ROOM_A
 // Once the program is built nobody reads them again. (Detaching the shaders crashed old iPhones, see three's own note there.)
 const SHADERS_AT = 'gl.deleteShader( glVertexShader );\n\t\tgl.deleteShader( glFragmentShader );\n\n\t\tcachedUniforms';
 const dropShaderText = code => once(code, SHADERS_AT, "gl.shaderSource( glVertexShader, '' );\n\t\tgl.shaderSource( glFragmentShader, '' );\n\t\t" + SHADERS_AT, 'WebGLProgram');
+// A shader that public/lib/shader-shelf.js has already built on the start screen is taken from there instead of being built again.
+const BUILD_AT = `	const glVertexShader = WebGLShader( gl, gl.VERTEX_SHADER, vertexGlsl );
+	const glFragmentShader = WebGLShader( gl, gl.FRAGMENT_SHADER, fragmentGlsl );
+
+	gl.attachShader( program, glVertexShader );
+	gl.attachShader( program, glFragmentShader );
+`, LINK_AT = '	gl.linkProgram( program );\n', MADE_AT = '	const program = gl.createProgram();\n';
+export const askShelf = code => {
+  const from = code.indexOf(BUILD_AT), to = code.indexOf(LINK_AT);
+  if (from < 0 || to < from) throw new Error('vite-three-lean: WebGLProgram changed, recheck the shader shelf');
+  const body = code.slice(from + BUILD_AT.length, to), c = code.slice(0, from) + `	const shelved = globalThis.__koopShelf?.take( gl, vertexGlsl, fragmentGlsl, parameters.index0AttributeName ?? ( parameters.hasPositionAttribute === true ? 'position' : '' ) );
+	const program = shelved ? shelved.program : gl.createProgram();
+	const glVertexShader = shelved ? shelved.vs : WebGLShader( gl, gl.VERTEX_SHADER, vertexGlsl );
+	const glFragmentShader = shelved ? shelved.fs : WebGLShader( gl, gl.FRAGMENT_SHADER, fragmentGlsl );
+
+	if ( ! shelved ) {
+
+	gl.attachShader( program, glVertexShader );
+	gl.attachShader( program, glFragmentShader );
+` + body + LINK_AT + '\n	}\n' + code.slice(to + LINK_AT.length);
+  return once(c, MADE_AT, '', 'WebGLProgram');
+};
 // The sun's shadow is read from the depth picture alone, yet each of its two maps also has a full colour picture nobody reads:
 // 16 MB at 2048. One byte a texel instead of four, a colour picture has to be there.
 const SHADOW_AT = 'shadow.map = new WebGLRenderTarget( _shadowMapSize.x, _shadowMapSize.y );';
@@ -411,7 +433,7 @@ export function threeLeanPlugin() {
       const holder = /three[\\/]src[\\/]core[\\/](BufferAttribute|InterleavedBuffer)\.js$/.exec(id);
       if (holder) code = restingArray(code, holder[1]);
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLShadowMap\.js$/.test(id)) return { code: slimShadow(code), map: null };
-      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLProgram\.js$/.test(id)) return { code: dropShaderText(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLProgram\.js$/.test(id)) return { code: askShelf(dropShaderText(code)), map: null };
       if (/three[\\/]src[\\/]objects[\\/]InstancedMesh\.js$/.test(id)) { code = lazyRooms(code); rooms = true; }
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLObjects\.js$/.test(id)) return { code: instanceObjects(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLTextures\.js$/.test(id)) return { code: noteUploads(code), map: null };
