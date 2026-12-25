@@ -108,11 +108,33 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (s.q && s.q !== 'low') { crawl = 0; return; }
     if ((crawl = fps < 18 ? crawl + dt : 0) < 20 || isOpen || isBusy()) return;
     crawl = -1;
+    showLite();
+  }
+  // 30차 비평: 폰에서 이 창이 첫 안내(#ui-coach)와 가로 폰 위 막대, 사람 알약을 덮었다. 폰에서는 작게 하고,
+  //   위 막대, 사람 알약, 첫 안내, 장소 묶음, 장소 카드와 겹치지 않는 첫 자리(위에서 아래로, 가로 폰은 오른쪽 자리도)에 둔다.
+  //   빈 자리가 없으면(장소 카드를 크게 펼친 때) 잠시 숨겼다가 자리가 나면 다시 보인다 (안내를 버리지 않음). 1초 점검(아래 setInterval)과 화면 돌림에 다시 잰다
+  const LITE_AVOID = ['mb-top', 'life-pill', 'ui-coach', 'explore-plan', 'hud', 'god-wish', 'mb-actions', 'mb-stick']; // god-wish, mb-actions, mb-stick: 소원 판 머리(접기 단추)와 폰 오른쪽 단추, 스틱을 누르는 손을 막지 않게
+  const liteRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => $('ui-lite') && placeLite()) : null;
+  function placeLite() {
+    const box = $('ui-lite'); if (!box || !D.body.classList.contains('mb-touch')) return;
+    box.classList.add('lite-m'); box.style.visibility = 'hidden'; box.style.top = box.style.left = ''; box.style.transform = '';
+    const R = e => e.getBoundingClientRect(), W = innerWidth, H = innerHeight, b0 = R(box), w = b0.width, h = b0.height;
+    const els = LITE_AVOID.map($).filter(Boolean); els.forEach(e => liteRO?.observe(e)); // 장소 카드를 펼치는 등 크기가 바뀌면 1초를 기다리지 않고 다시 잰다
+    const obs = els.filter(e => e.getClientRects().length && e.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false && getComputedStyle(e).display !== 'none')
+      .flatMap(e => [e, ...[...e.querySelectorAll('*')].slice(0, 160).filter(c => c.offsetParent !== null || getComputedStyle(c).position === 'fixed')]).map(R).filter(r => r.width > 4 && r.height > 4); // 상자 밖으로 넘치는 자식 글(펼친 장소 카드의 일정 줄)도 피한다
+    const hit = (x, y) => obs.some(r => Math.min(r.right, x + w) - Math.max(r.left, x) > 2 && Math.min(r.bottom, y + h) - Math.max(r.top, y) > 2);
+    const xs = [...new Set([b0.left, W - w - 8 - (parseFloat(getComputedStyle(D.body).getPropertyValue('--mb-r')) || 0), 12].map(Math.round))].filter(x => x >= 0 && x + w <= W);
+    for (const x of xs) for (let y = 8; y + h <= H - 8; y += 4) if (!hit(x, y)) { Object.assign(box.style, { left: x + 'px', top: y + 'px', transform: 'none', visibility: '' }); return; }
+  }
+  addEventListener('resize', () => setTimeout(placeLite, 120));
+  addEventListener('click', () => $('ui-lite') && placeLite()); // 누름으로 카드가 펼쳐지면 같은 순간에 다시 잰다 (펼친 첫 프레임에도 겹치지 않게)
+  function showLite() {
+    $('ui-lite')?.remove();
     const box = D.createElement('div'); box.id = 'ui-lite'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', '최저 화질');
     box.innerHTML = '<p>화면이 많이 끊기네요. 최저 화질로 다시 열면 훨씬 가볍습니다. 있던 자리에서 이어집니다.</p><div><button type="button" class="ui-b pri">최저 화질로 열기</button><button type="button" class="ui-b">그대로 하기</button></div>';
     const [yes, no] = box.querySelectorAll('button');
     yes.onclick = () => { yes.disabled = true; pickLite('lite'); }; no.onclick = () => box.remove();
-    D.body.append(box);
+    D.body.append(box); placeLite();
   }
   function pickLite(q) { save(); if (q !== 'lite') globalThis.__koopFull?.(); if (!reopen(q)) toast('이 브라우저가 설정을 저장하지 못해 화질을 바꿀 수 없습니다', true); else toast('🖥️ 있던 자리에서 다시 엽니다', true); }
   const follow = () => G()?.mobile?.followPick?.();
@@ -133,7 +155,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   };
   requestAnimationFrame(watch);
   setInterval(() => {
-    const g = G(); if (g) g.frameGuard = guard;
+    const g = G(); if (g) { g.frameGuard = guard; g.offerLite ||= showLite; } // offerLite: 겹침 검사(scripts/ui-overlap-check.mjs)가 같은 창을 띄워 잰다
+    placeLite();
     if (isOpen && tab === 'set') nowDrawn();
     const gap = med(gaps), work = med(works); gaps.length = works.length = 0;
     if (choice.second(D.hidden || st.fpsCap || !(g?.worldFrames > 0) ? 0 : gap)) toast('🖥️ 새 그래픽이 이 기기에서 더 느려 다음부터 지금 그래픽으로 엽니다. 메뉴, 설정에서 바로 바꿀 수 있습니다', true);

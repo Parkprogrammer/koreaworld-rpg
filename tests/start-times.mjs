@@ -1,7 +1,7 @@
 // Step times of the start (public/app-ext/start-times.js, ?times=1). No browser. node tests/start-times.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { steps, watch } from '../public/app-ext/start-times.js';
+import { calls, steps, watch } from '../public/app-ext/start-times.js';
 
 let t = 0; const on = new Set();
 const w = watch([['a', () => on.has('a')], ['b', () => on.has('b')], ['c', () => { throw Error('not there yet'); }]], () => t);
@@ -10,6 +10,13 @@ t = 900; w.frame(); on.add('b'); w.look(); // steps may end in another order
 t = 950; w.frame(); on.add('a'); w.look();
 assert.deepEqual(w.rows.map(r => [r.at, r.gap]), [[950, 50], [900, 800], [0, 0]]);
 assert.ok(steps.length > 5 && steps.every(([, done]) => { try { return !done(); } catch { return true; } }), 'a step counts as done on an empty page');
+
+{ // Time inside graphics calls is counted by name, and results and errors pass through.
+  let at = 0;
+  const proto = { ask(n) { at += n; return n * 2; }, fail() { throw Error('lost'); }, quick() {} }, c = calls(proto, () => at);
+  assert.equal(proto.ask(300), 600); proto.ask(200); proto.quick(); assert.throws(() => proto.fail(), /lost/);
+  assert.deepEqual(c.take(3), [['ask', 500]]); assert.deepEqual(c.take(3), []); assert.deepEqual(c.whole(3), [['ask', 500]]);
+}
 
 const main = readFileSync('src/main.js', 'utf8'), page = readFileSync('index.html', 'utf8');
 assert.match(main, /made: k => !!R\[k\]/);
