@@ -139,7 +139,7 @@ export function createCivicFronts({ THREE }, scene, relief) {
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) yards.push(...g.manifest?.playgrounds?.[(tx + i) + ',' + (tz + j)] || []);
     yield;
     for (const b of own) {
-      if (!isBldg(b) || ![4, 5, 7].includes(b.k) || b.open || b.porch || b.gw || b.glassLobby) continue;
+      if (!isBldg(b) || ![4, 5, 7].includes(b.k) || b.open || b.porch || b.gw || b.glassLobby || globalThis.__koopGates?.on?.(b)) continue; // police, fire and hospital walls: traffic-ext/base-buildings.js
       const P = b.pts, n = P.length >> 1, edges = [];
       if (b.k === 5 && hasChurchFront(b)) continue;
       if (b.k === 4 && yards.some(y => Math.hypot(y[0] - (b.x0 + b.x1) / 2, y[1] - (b.z0 + b.z1) / 2) < 85)) continue;
@@ -236,7 +236,7 @@ export function createCivicFronts({ THREE }, scene, relief) {
     raf = 0;
     const g = G(), st = g?.streamer, P = g?.camera?.position;
     if (dead || !P || !st?.collider?.byChunk || !g.heightAt || !g.civicProps) return;
-    const t0 = performance.now(), items = g.civicProps.items, rev = signsRev(st);
+    const t0 = performance.now(), items = g.civicProps.items, rev = signsRev(st), bases = globalThis.__koopGates?.tables || 0;
     let changed = false;
     const X0 = Math.floor((P.x - FAR) / 500), X1 = Math.floor((P.x + FAR) / 500), Z0 = Math.floor((P.z - FAR) / 500), Z1 = Math.floor((P.z + FAR) / 500);
     for (const [k, t] of tiles) if (t.tx < X0 || t.tx > X1 || t.tz < Z0 || t.tz > Z1 || relief.faces(k) !== t.F || st.collider.byChunk.get(k) !== t.own) { tiles.delete(k); changed = true; }
@@ -244,7 +244,8 @@ export function createCivicFronts({ THREE }, scene, relief) {
       const k = tx + ',' + tz, F = relief.faces(k), own = st.collider.byChunk.get(k), t = tiles.get(k);
       if (!F || !own || g.manifest?.chunks && !g.manifest.chunks[k]) continue; // schools and offices outside Seoul: props/school-yards.js, civic-sites.js
       // The old entrances stay until the new list is there.
-      if (!t) tiles.set(k, { tx, tz, F, own, items, rev, look: t0 + 3000, sum: sum(tx, tz), job: compute(tx, tz, F, own), list: null });
+      if (!t) tiles.set(k, { tx, tz, F, own, items, rev, look: t0 + 3000, sum: sum(tx, tz), bases, job: compute(tx, tz, F, own), list: null });
+      else if (t.bases !== bases) { t.bases = bases; t.job = compute(tx, tz, F, own); }
       else if (!t.job && (t.items !== items || t.rev !== rev || t0 > t.look)) {
         t.items = items; t.rev = rev; t.look = t0 + 3000; // the models of rooftops.js load on their own
         const v = sum(tx, tz);
