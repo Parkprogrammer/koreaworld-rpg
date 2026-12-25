@@ -22,7 +22,7 @@ import { canResume } from './named-citizen.js';
 import { sunPhase } from '../lib/sun-times.js';
 import { PARK_ACT, parksReady, loadParks, parkFor } from './leisure-places.js';
 import { isAway, skipCredits, awayNote, awayActs, awayPlanned, awayTask, lowNeed, LOW_TIP, goHome, homeNote, homeBound, durText } from './skip-away.js';
-import { setGameDay, nextGameDay, gameDay, dayLabel, gameNow } from '../lib/game-day.js';
+import { setGameDay, nextGameDay, gameDay, dayLabel, gameNow, realKey } from '../lib/game-day.js';
 import { planForDay } from './work-day.js';
 import { enAsk, qEcho } from './en-intent.js';
 import { isRestDay } from '../lib/kr-holidays.js';
@@ -890,7 +890,7 @@ export function create(X) {
     const appearance = g?.avatar?.apply(n.profile ?? findAg(n.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === n.uuid)?.avatar ?? citizenAvatar(n), false);
     { const me0 = D.getElementById?.('hud-me'); if (me0) { me0.dataset.h = ''; me0.innerHTML = ''; } } // 19차 비평: 몸을 바꾼 뒤 몇 초 동안 앞 사람의 목표가 HUD에 남았다
     life = { n, cell, workplace: censusWorkplace(n, X.detectDistrict), done: new Set(), k: '', dest: () => lx?.dest?.() || null,
-      get waypoint() { return lx?.waypoint || null; } }; loadLG(); // dest: 자동 생활이 걸어가는 곳 (경유 역 포함, 탐침과 HUD)
+      get waypoint() { return lx?.waypoint || null; } }; loadLG(); replan(life); // dest: 자동 생활이 걸어가는 곳 (경유 역 포함, 탐침과 HUD)
     pinP ||= import(/* @vite-ignore */ new URL('npc/goal-pin.js', D.baseURI).href).then(m => m.install(G()), () => { pinP = null; }); // 16차: 지금 할 일 핀과 걷는 길 (미니맵, 큰 지도)
     if (S.open && localSelf(S.sel?.uuid)) closeDrawer();
     // 생활 모듈은 부팅 9초 뒤에 도착할 수 있다. 그 사이에도 자동 완료 판정보다 먼저 복구한다.
@@ -1026,8 +1026,13 @@ export function create(X) {
   function newDay(l) {
     const k = nextGameDay();
     if (!G()?.life?.state) try { const lv = ldJ(LIFE_KEY, {}) || {}; lv.gd = k; svJ(LIFE_KEY, lv); } catch {}
-    l.dayK = k; const n = l.n; if (!n) return;
+    l.dayK = k; replan(l, k);
+  }
+  // 그 몸의 게임 날짜에 맞는 일과 (깃들 때도: 저장된 게임 날짜가 월요일이면 월요일 일과)
+  function replan(l, k = gameDay()) {
+    const n = l.n; if (!n) return;
     if (n.planW) { n.plan = planForDay(n, isRestDay(), k); return; }
+    if (k === realKey()) return; // 인구 모형 몸은 깃들 때 이미 오늘(실제 날짜) 것으로 읽었다
     if (n.sim?.pop === 'census' && l.cell) import('./census-return.js').then(m => m.restoreCensus(n.uuid, { u: n.uuid, cell: l.cell, h: storedLifeHour(S.simClockH ?? effH()) }, gameNow()))
       .then(r => { if (life !== l || !r?.plan?.length) return; for (const a in r.anchors || {}) n.anchors[a] ||= r.anchors[a]; n.plan = r.plan; }).catch(() => {});
   }
