@@ -1883,7 +1883,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const terrainMat = mkTerrMat(), lakeMat = mkLakeMat(), seoulLakeY = new Map();
   buildCgcMeshes(root, lakeMat, _px.uNight, _px.uTime);
   const stn = SEOUL_HERO_LANDMARKS.find(l => l.id === NM[3]), stnO = new THREE.Vector2((stn.lon - SEOUL_ORIGIN.lon) * SEOUL_ORIGIN.kx, (SEOUL_ORIGIN.lat - stn.lat) * SEOUL_ORIGIN.kz);
-  // 지면은 불투명 패스에서 건물,도로 뒤(ro 1, 셸 풀 페이지가 이어받음), 원거리 개관 지형은 그 뒤(renderOrder 2)에 그려
+  // 지면은 불투명 패스에서 도로 뒤(ro 1, 셸 풀 페이지가 이어받음), 원거리 개관 지형은 그 뒤(renderOrder 2)에 그려
   // 가려질 픽셀을 조기 깊이 테스트로 버린다. 결과 화면은 같고 겹쳐 그리기만 준다(강남 GPU 프레임 약 19% 감소).
   terrainMat.userData.ro = 1;
   const plazaMat = terrainMat.clone();
@@ -1896,6 +1896,16 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     ...(d.ns && { normalScale: new THREE.Vector2(d.ns, d.ns) }), ...(d.po && roadDepth),
     ...(d.c != null && { color: d.c }), ...(d.tx != null && { map: fT[d.tx], alphaTest: d.at, side: THREE.DoubleSide }),
   })]));
+  // Shade expensive shell walls after opaque street detail has written
+  // depth. Cutaway blends the walls with the shop and glass in normal order.
+  mats.wall.userData.ro = 1;
+  function setWallCutaway(on) {
+    const order = on ? 0 : 1;
+    mats.wall.userData.ro = order;
+    if (shell) for (const pool of shell.pools.values()) {
+      if (pool.mat === mats.wall) for (const { m } of pool.pages) m.renderOrder = order;
+    }
+  }
   { const tt = seasonTint(treeSeason()); mats.tree1.color.setRGB(tt[0], tt[1], tt[2]); } // 활엽 가로수 철 색 (치는 비용 없음: 재질 색 하나)
   const [r01W, r01R] = UI.r01.map(s => Object.fromEntries(s.split(',').map(k => [k, { value: k[0] === 'u' ? 0 : null }])));
   // Bits of the 32 m cells whose window openings public/props-ext/facade-relief.js fills with real parts.
@@ -3184,7 +3194,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return t?sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z,t.cover):_kr?.macroHeightAt(x,z) ?? 0;
     },
     relief: { roomLayer, tracePass, strips: STRIPS, mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wasRead, wall: mats.wall, night: _px.uNight },
-    metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
+    setWallCutaway, metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     lampBody,
     setQuality: lv => { rushT = 0; lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; setSignFaces(shEn); for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     // The wide ground and how its tiles are named (src/webgpu/cull/overview.js).

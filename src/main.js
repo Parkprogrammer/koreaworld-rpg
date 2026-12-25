@@ -249,6 +249,7 @@ const mkP = ([k, def, af, nf, ff, nn, ef, s0, ep], ens) => {
 
 const warmFrames = firstFrames(renderer.getContext());
 const lead = gpuLead(renderer.isWebGLRenderer && renderer.getContext());
+if (renderer.isWebGLRenderer) renderer.deferReadback = lead.deferReadback;
 const clock = { elapsedTime: 0, _t: performance.now(), getDelta() { const n = performance.now(), d = (n - this._t) * 1e-3; this._t = n; this.elapsedTime += d; return d; } };
 const autoFly = createAutoFly(coll, heightAt);
 // 번들 밖 모듈(public/app-ext): 비행 효과. 시작할 때 바로 받고, 받기 전에는 효과만 없다
