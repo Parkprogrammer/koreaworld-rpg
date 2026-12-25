@@ -43,15 +43,17 @@ const walls = ['gyeongbokgung', 'changdeokgung', 'huwon', 'changgyeonggung', 'de
 // The outline of Deoksugung cuts off 10 to 25 m before its wall along the stone wall street (walls in public/palaces/entrances.js).
 // The points lie 10 m apart, so the row under the pavement outside is painted as well, else grey ground shows inside.
 walls.push([[-141, 166], [-142, 181], [-290, 181], [-304, 182], [-345, 186], [-352, 185], [-361, 172], [-377, 148], [-388, 137], [-389.5, 128], [-392, 38], [-392.6, -7], [-335, 6], [-300, 100], [-200, 150]]);
+// East of that outline lie the pond and the garden behind the wall along Sejong-daero
+const GARDEN_EAST = [[-123, 22], [-119, 27], [-110, 67], [-104, 110], [-114, 152], [-124, 155], [-127, 172], [-129, 180], [-142, 181], [-141, 166]];
+walls.push(GARDEN_EAST);
 const box = (x, z, [x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1;
 const CARPARK = [60, 200, -1168, -1040]; // coaches and cars of visitors, entered from Samcheong-ro
 export const within = (x, z) => walls.some(p => inside(p, x, z)) && !box(x, z, CARPARK);
 
-// Ponds lie level and their banks a little higher. The survey has slopes under the water of Namsangol Hanok Village, and tree tops 5 m
-// above the street in place of the pond of Deoksugung. Box, height of the water, height of the banks. Heights are estimates.
+// Ponds lie level and their banks a little higher. The survey has slopes under the water of Namsangol Hanok Village.
+// Box, height of the water, height of the banks. Heights are estimates.
 const PONDS = [
   { box: [1375, 1425, 745, 805], water: 43.9, shore: [44.2, 99], south: 795 },
-  { box: [-145, -115, 65, 105], water: 40, shore: [40.5, 40.7], south: 105 },
 ];
 
 // These ponds have an exact outline of stone (public/palaces/ponds.js): the points in it are water, those next to it lie level at the
@@ -93,6 +95,13 @@ const donCap = (x, z) => {
   const base = 38.2 + .025 * Math.min(20, Math.max(0, u - 16)) * Math.min(1, Math.max(0, 1 - v / 36));
   const behind = Math.max(Math.min(-v, 60), .855 * (u - 33) - .52 * v);
   return base + .35 * Math.max(0, v < 0 && u < 33 ? -v : behind);
+};
+// Deoksugung: south of the pond and the halls the coarse terrain falls into a basin 2 to 4 m under the street on all sides of it. Filled to the level of
+// the gate, a little lower in the west like the stone wall street there (estimate).
+const yardLift = (x, z) => {
+  if (z < 104 || z > 182) return 0;
+  if (box(x, z, [-125, -104, 135, 182])) return 40.6; // Daehanmun stood 3 m under the avenue
+  return [walls[4], walls.at(-2), GARDEN_EAST].some(p => inside(p, x, z)) ? 39 + Math.max(0, Math.min(1, (x + 220) / 80)) : 0;
 };
 // North of the court of Myeongjeongjeon (Changgyeonggung) the coarse terrain has a pit up to 10 m deep that also reaches into the court. Raised to the
 // court under its gallery, from there a gentle slope north to the lawn and east to the street. The gallery: scripts/palaces/lower-changgyeong-gallery.mjs
@@ -189,7 +198,7 @@ for (const key of man.terrain.tiles) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = tx * 1000 + (i - halo) * step, z = tz * 1000 + (j - halo) * step;
     high.set(at(x, z), b.readInt16LE(16 + (j * n + i) * 2));
-    if (within(x, z) || PONDS.some(p => box(x, z, p.box)) || donLift(x, z) || donCap(x, z) < Infinity || square(x, z) || FRONTS.some(p => inside(p, x, z))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
+    if (within(x, z) || RINGED.has(x + ',' + z) || yardLift(x, z) || PONDS.some(p => box(x, z, p.box)) || donLift(x, z) || donCap(x, z) < Infinity || square(x, z) || FRONTS.some(p => inside(p, x, z))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
   }
   tiles.push({ file, b, own, n, step, changed: 0 });
 }
@@ -200,6 +209,7 @@ for (const t of tiles) for (const [q, x, z] of t.own) {
   if (donLift(x, z) === 37.95) { if (was !== 6) { t.b[o] = 6; t.changed++; } continue; }
   if (square(x, z)) { const now = squareCover(x, z, was); if (was !== now) { t.b[o] = now; t.changed++; } continue; }
   if (inside(LESSER, x, z)) { if (was !== 34) { t.b[o] = 34; t.changed++; } continue; }
+  if (yardLift(x, z) && !within(x, z)) continue; // the square before Daehanmun keeps its paving
   if (valeAway(x, z) < 45 && (was === 3 || was === 15 || was === 34 && x < VALLEY.x || byHall(x, z))) { // where its water ran down the slope, and grass between the pavilions with trodden earth round each
     const now = HALLS.some(p => Math.hypot(p[0][0] - x, p[0][1] - z) < 40 && away(p, x, z) < 4) ? 34 : byHall(x, z) ? 2 : was === 3 ? 1 : 15;
     if (was !== now) { t.b[o] = now; t.changed++; } continue;
@@ -237,7 +247,7 @@ for (const t of tiles) for (const [q, x, z] of t.own) for (const p of PONDS) if 
   const wet = t.b[16 + t.n * t.n * 2 + q] === 3 && z < p.south, k = at(x, z), h = high.get(k) / UNIT;
   high.set(k, Math.round((wet ? p.water : Math.min(p.shore[1], Math.max(p.shore[0], h))) * UNIT));
 }
-for (const t of tiles) for (const [, x, z] of t.own) { const k = at(x, z), h = Math.round(Math.max(donLift(x, z), squareLift(x, z), galleryLift(x, z)) * UNIT); high.set(k, Math.min(Math.max(h, high.get(k)), Math.round(Math.min(donCap(x, z), OPEN.some(b => box(x, z, b)) ? 31.5 : Infinity) * UNIT))); }
+for (const t of tiles) for (const [, x, z] of t.own) { const k = at(x, z), h = Math.round(Math.max(donLift(x, z), squareLift(x, z), galleryLift(x, z), yardLift(x, z)) * UNIT); high.set(k, Math.min(Math.max(h, high.get(k)), Math.round(Math.min(donCap(x, z), OPEN.some(b => box(x, z, b)) ? 31.5 : Infinity) * UNIT))); }
 // The points one step further out must not lie lower than the bank: the old water had pulled some of them down.
 // The square before Jongmyo lies outside its wall, 1.5 m lower than the pond behind it.
 for (const [k, [cover, h, bent]] of RINGED) {
