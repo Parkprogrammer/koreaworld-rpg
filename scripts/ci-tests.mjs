@@ -479,6 +479,8 @@ const owners = [
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|ambulance(?:-kit)?)\.js|life\/(?:casualties|carried|building-door)\.js|traffic-ext\/drive-in\.js|models\/traffic-pack\.fmb)$/, ['ambulance-dispatch']],
   [/^public\/(?:carjack\/(?:van-doors|carjack)|app-ext\/fleet|traffic-ext\/ambulance-kit)\.js$|^public\/models\/(?:fleet|traffic)-pack\.fmb$|^public\/data\/world-static\.json$/, ['player-ambulance']],
   // 응급헬기: 병원 목록, 언제 뜨고 어디에 내리나, 태워서 병원까지
+  // 구급대원과 경찰의 몸을 늦게 받을 때: 인형을 세우지 않는다
+  [/^public\/(?:traffic-ext\/(?:emergency-crew|police-foot)|npc\/citizen-double|people\/(?:stage|street))\.js$/, ['crew-bodies']],
   [/^(?:public\/(?:traffic-ext\/(?:air-(?:rules|ambulance|craft)|ambulance|emergency-crew|dispatch)\.js|craft\/heli-(?:medic|119)\.bin|data\/bases\/heli\.json)$|data\/bases\/heli\/)/, ['air-ambulance']],
   // 쓰러진 플레이어는 반드시 구조된다: 헬기, 섬 구급차, 걸어오는 구조대, 정신을 잃고 병원으로
   [/^public\/(?:traffic-ext\/(?:air-(?:rules|ambulance)|ambulance(?:-kit)?|rescue-team|emergency-crew|dispatch)|life\/(?:casualties|blackout|carried|er-room))\.js$/, ['rescue-always']],
