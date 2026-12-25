@@ -100,7 +100,7 @@ body.mb-port:has(#speed[style*="block"]) #god-wish.min{bottom:calc(env(safe-area
    운전 중에는 왼쪽 끝 차 단추 줄(#mb-ctx) 오른쪽으로 비킨다. 첫 안내는 글을 눌러도 스틱이 받도록 단추만 누른다 */
 html body.explore.mb-port #god-wish.min{top:calc(var(--col-top,calc(var(--follow-y,var(--hud-top,150px)) + 12px)) + var(--col-q,0px))!important;bottom:auto!important;left:var(--edge-x)!important;right:auto!important;transform:none!important;max-width:calc(46vw - var(--edge-x,12px) - 6px)!important}
 html body.explore.mb-port:has(#speed[style*="block"]) #god-wish.min{left:calc(var(--edge-x,12px) + 54px)!important;max-width:calc(46vw - var(--edge-x,12px) - 60px)!important}
-body.mb-touch #life-pill::before{content:'';position:absolute;inset:-3px 0}
+body.mb-touch #life-pill::before{content:'';position:absolute;inset:-8px 0}
 body.mb-touch #ui-coach{pointer-events:none}body.mb-touch #ui-coach :is(button,a,[role=button]){pointer-events:auto}
 /* 32차 비평: 가로 폰 첫 안내가 화면 가운데라 오른쪽 시점 단추(#mb-ctx)를 반쯤 가렸다. 오른쪽 조작부 몫만큼 왼쪽으로 */
 @media(min-width:801px){body.mb-land #ui-coach.open{left:calc(50% - 68px + (var(--mb-l,0px) - var(--mb-r,0px)) / 2)}}

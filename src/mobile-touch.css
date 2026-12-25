@@ -21,7 +21,7 @@ body.mb-touch #mini { width: 100px; height: 100px; top: calc(10px + var(--mb-t))
 body.mb-touch #toast { top: calc(132px + var(--mb-t)); max-width: calc(100vw - 32px); font-size: 12.5px; white-space: normal; text-align: center; }
 body.mb-touch #speed { left: calc(14px + var(--mb-l)); right: auto; transform: none; top: calc(88px + var(--mb-t)); bottom: auto; font-size: 24px; }
 /* 상호작용 알약은 캐릭터 발밑을 가리지 않게 기분 표시줄 오른쪽, 큰 버튼 묶음 위 빈칸에 */
-body.mb-touch .ci-prompt { bottom: calc(178px + var(--mb-b)); max-width: calc(100vw - 190px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.mb-touch .ci-prompt { bottom: calc(178px + var(--mb-b)); max-width: calc(100vw - 190px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 44px; align-content: center; box-sizing: border-box; }
 /* 역 이름이 길면 세로 화면에서 두 줄까지 쓸 수 있게 한다. */
 body.mb-port .ci-prompt { white-space: normal; line-height: 1.25; padding: 5px 10px; border-radius: 16px; }
 body.mb-touch .ci-prompt kbd { display: none; }
@@ -40,8 +40,13 @@ body.mb-port { --col-top: calc(var(--follow-y, var(--hud-top)) + 12px); --col-q:
 body.mb-port:has(#speed[style*="block"]) { --col-top: calc(var(--follow-y, var(--hud-top)) + 40px); }
 body.mb-port:has(#quest-hud[style*="block"]) { --col-q: 50px; }
 body.mb-port:has(#god-wish.min) { --col-w: 58px; }
+/* Follow(#npc-life-btn, 27 px, 누름 칸 위아래 9 px)가 장소 카드 밑 왼쪽 끝에 있으면 그 아래부터, 거리 줄 옆으로 밀려 내려간 때도 그 아래부터 */
+body.mb-port:has(#npc-life-btn):not(:has(#speed[style*="block"])) { --col-top: calc(var(--follow-y, calc(var(--hud-top) + 64px)) + 38px); }
+body.mb-port:has(#npc-life-btn):has(#hud-me:not([hidden]) .hm-a[data-route]):not(:has(#speed[style*="block"])) { --col-top: max(calc(var(--follow-y, var(--hud-top)) + 12px), calc(var(--hud-top) + 92px)); }
+/* 운전, 비행 중에는 소원 칩이 차 단추 줄 오른쪽 좁은 칸에서 두 줄이 될 수 있다 */
+body.mb-port:has(#speed[style*="block"]):has(#god-wish.min) { --col-w: 110px; }
 body.mb-land #mb-stickzone { top: min(max(44vh, calc(var(--plan-b, 0px) + 6px)), 60vh); height: auto; }
-body.mb-port #mb-stickzone { top: min(calc(var(--follow-y, calc(var(--hud-top) + 80px)) + 118px), 50%); height: auto; }
+body.mb-port #mb-stickzone { top: min(max(calc(var(--follow-y, calc(var(--hud-top) + 80px)) + 118px), calc(var(--col-top) + var(--col-q) + var(--col-w) + 6px)), 50%); height: auto; }
 body.mb-port:not(:has(#hud.xp, #god-vg)) :is(#toast, #ui-coach) { top: max(calc(var(--mb-stack) + var(--mb-nav, 0px)), calc(var(--col-top, 0px) + var(--col-q, 0px) + var(--col-w, 0px))) !important; }
 #mb-stick {
   position: absolute; left: calc(26px + var(--mb-l)); bottom: calc(30px + var(--mb-b));
