@@ -3,7 +3,8 @@
 // Run: node tests/bus-forms.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FORMS, formFor, isMetro, paintOf } from '../public/traffic-ext/bus-forms.js';
+import * as THREE from 'three';
+import { FORMS, formFor, isMetro, paintOf, sharePoints } from '../public/traffic-ext/bus-forms.js';
 import { planOf, STAIRS, UP } from '../public/traffic-ext/bus-form-rooms.js';
 import { createCompany } from '../public/traffic-ext/bus-cabin.js';
 import { doorPoint, gateZ, onBus, setForm } from '../public/traffic-ext/bus-doors.js';
@@ -33,6 +34,7 @@ assert.equal(paintOf(r('a', '01', 'loop'), true, L).length, 3); assert.equal(pai
 
 // 모델: 실제 길이, 세 단계, 문 자리
 assert.deepEqual(FORMS.village.gates, SHORT.gates); assert.deepEqual(FORMS.double.gates, DECK.gates);
+let bytes = 0;
 const TALL = { metro: [3.2, 3.6], double: [3.9, 4.05], village: [3.1, 3.5] };
 for (const [kind, F] of Object.entries(FORMS)) {
   const p = await readPack(`public/models/bus-forms/${kind}.fmb`, false), n = {};
@@ -43,6 +45,10 @@ for (const [kind, F] of Object.entries(FORMS)) {
     assert.ok(b.max.y > TALL[kind][0] && b.max.y < TALL[kind][1] && Math.abs(b.min.y) < .05, `${kind} ${lod} 높이 ${b.max.y}`);
   }
   assert.ok(n.near > n.std && n.std > n.far); assert.ok(fs.statSync(`public/models/bus-forms/${kind}.fmb`).size < 500e3);
+  // 세 형상이 점을 나눠 써도 삼각형마다 점의 값이 그대로다. 세 종류를 다 받아도 그래픽 메모리 2 MB 아래
+  { const G = ['near', 'std', 'far'].map(k => p.getGeo(p.models[k])), old = G.map(g => { g.setAttribute('aCoat', new THREE.BufferAttribute(new Int8Array(g.attributes.position.count * 4), 4)); return g.clone(); }), t = performance.now(); sharePoints(THREE, G); const ms = performance.now() - t;
+    G.forEach((g, i) => { assert.equal(g.index.count, old[i].index.count); for (let k = 0; k < g.index.count; k++) for (const n of ['position', 'normal', 'color']) for (const c of ['getX', 'getY', 'getZ']) { const a = g.attributes[n][c](g.index.array[k]), b = old[i].attributes[n][c](old[i].index.array[k]); assert.ok(Math.abs(a - b) < 1e-6, n); } });
+    assert.ok(G[0].attributes.position === G[2].attributes.position); const size = Object.values(G[0].attributes).reduce((s, a) => s + a.array.byteLength, 0) + G.reduce((s, g) => s + g.index.array.byteLength, 0); bytes += size; console.log(`${kind} 그래픽 메모리 ${(size / 1e6).toFixed(2)} MB, 모으기 ${ms.toFixed(0)} ms`); }
   const motion = new Float64Array(16); motion[7] = 1; const bus = { kind: 'blueBus', len: F.len, motion }; setForm(bus, F);
   F.gates.forEach((g, k) => { const [out, along] = onBus(bus, ...doorPoint(bus, k, 1.9)); assert.ok(Math.abs(out - 1.9) < 1e-9 && along > g[0] && along < g[1] && Math.abs(along - gateZ(bus, k)) < 1e-9, kind + ' 문'); });
 
@@ -63,6 +69,7 @@ for (const [kind, F] of Object.entries(FORMS)) {
   }
   console.log(`${kind}: ${F.len} m, 삼각형 ${n.near} ${n.std} ${n.far}, 좌석 ${K.SEATS.length}`);
 }
+assert.ok(bytes < 2e6, '그래픽 메모리 ' + bytes);
 // 계단을 걸어서 2층까지, 다시 1층까지
 { const K = planOf(FORMS.double), x = (STAIRS.x0 + STAIRS.x1) / 2, p = { x, z: STAIRS.z0 + .08, deck: 0 }; let last = 0;
   for (let i = 0; i < 60; i++) { K.walk(p, 0, -.04); const y = K.floorAt(p.x, p.z, p); assert.ok(y >= last - 1e-9 && y - last < .2, '한 걸음에 한 칸'); last = y; } assert.equal(p.deck, 2); assert.equal(last, UP);

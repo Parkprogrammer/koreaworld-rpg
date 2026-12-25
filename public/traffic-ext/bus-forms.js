@@ -34,6 +34,34 @@ export function paintOf(r, seoul, L, slot = 0) {
   return r.kind === 'loop' ? [GREEN, YELLOW, 2] : r.kind === 'village' || /^[1-8]\d{3}/.test(r.no) ? GREEN : BLUE;
 }
 
+/** 한 차의 세 형상은 점의 40 % 남짓이 똑같다. 점을 한 벌로 모으고 삼각형 목록만 따로 두면 그래픽 메모리가 거의 절반이 된다. 법선은 파일처럼 한 바이트로 보낸다(값은 그대로).
+ *  The three shapes of a bus keep one list of points and their own triangles; every point keeps its exact values */
+export function sharePoints(THREE, shapes) {
+  const names = ['position', 'color', 'aCoat'], from = [], first = new Map(), next = [], R = Math.round;
+  const same = (a, i, b, j) => { for (const n of ['position', 'normal', 'color', 'aCoat']) { const p = a[n], q = b[n], w = p.itemSize; for (let k = 0; k < w; k++) if (p.array[i * w + k] !== q.array[j * w + k]) return false; } return true; };
+  const lists = shapes.map(g => {
+    const A = g.attributes, P = A.position.array, to = new Uint32Array(A.position.count);
+    for (let i = 0; i < to.length; i++) {
+      const key = ((R(P[i * 3] * 2000) + 32768) * 65536 + R(P[i * 3 + 1] * 2000) + 32768) * 65536 + R(P[i * 3 + 2] * 2000) + 32768;
+      let at = first.get(key) ?? -1; const head = at;
+      while (at >= 0 && !same(from[at][0], from[at][1], A, i)) at = next[at];
+      if (at < 0) { at = from.push([A, i]) - 1; next[at] = head; first.set(key, at); }
+      to[i] = at;
+    }
+    return g.index.array.map(i => to[i]);
+  });
+  if (from.length > 65535) return; // 16비트 목록에 담기지 않으면 원래대로 둔다
+  const one = {}, normal = new Int8Array(from.length * 4); // 네 바이트씩 맞춘다
+  for (const n of names) {
+    const { itemSize: w, normalized, array } = shapes[0].attributes[n], out = new array.constructor(from.length * w);
+    from.forEach(([A, i], at) => { const a = A[n].array; for (let k = 0; k < w; k++) out[at * w + k] = a[i * w + k]; });
+    one[n] = new THREE.BufferAttribute(out, w, normalized);
+  }
+  from.forEach(([A, i], at) => { for (let k = 0; k < 3; k++) normal[at * 4 + k] = R(A.normal.array[i * 3 + k] * 127); });
+  one.normal = new THREE.BufferAttribute(normal, 4, true);
+  shapes.forEach((g, i) => { for (const n in one) g.setAttribute(n, one[n]); g.setIndex(new THREE.BufferAttribute(lists[i], 1)); });
+}
+
 export function createBusForms({ THREE, buses, base, makeIM, material, geo, pack, warm, hull, packLiv, route, livery, spare }) {
   const sets = new Map(), MAX = buses.length, col = new THREE.Color();
   const kindsOf = im => (im.form ||= []);
@@ -47,13 +75,18 @@ export function createBusForms({ THREE, buses, base, makeIM, material, geo, pack
   async function load(kind) {
     const F = FORMS[kind], S = { kind, F, ready: false, made: [], n: [0, 0, 0], fit: null, fails: 0, at: 0 }; sets.set(kind, S);
     try {
-      const p = await geo(kind); let first = null;
+      const p = await geo(kind), shapes = [], turn = () => globalThis.__koopWork?.turn?.() ?? new Promise(ok => setTimeout(ok, 0));
       for (const [k, tag] of [['near', ''], ['std', '-std'], ['far', '-far']]) {
-        await (globalThis.__koopWork?.turn?.() ?? new Promise(ok => setTimeout(ok, 0)));
-        const g = p.getGeo(p.models[k]), sigA = new Float32Array(MAX), I = THREE.InstancedBufferAttribute;
-        S.fit ||= hull(g); g.busRows = [0, MAX]; g.busAt = F.at; g.cabOf = first; first ||= g;
+        await turn();
+        const g = p.getGeo(p.models[k]); S.fit ||= hull(g); g.busRows = [0, MAX]; g.busAt = F.at; g.cabOf = shapes[0]?.g;
+        shapes.push({ g, tag, mat: material(g, 'traffic-' + F.name) });
+      }
+      await turn(); sharePoints(THREE, shapes.map(q => q.g));
+      for (const { g, tag, mat } of shapes) {
+        await turn();
+        const sigA = new Float32Array(MAX), I = THREE.InstancedBufferAttribute;
         g.setAttribute('aPool', new I(new Int16Array(MAX * 4), 4)).setAttribute('aSig', new I(sigA, 1));
-        const m = Object.assign(makeIM(g, material(g, 'traffic-' + F.name), MAX, 'traffic-' + F.name + tag, 1), { sigA, count: 0 });
+        const m = Object.assign(makeIM(g, mat, MAX, 'traffic-' + F.name + tag, 1), { sigA, count: 0 });
         m.setColorAt(0, col.setHex(0xffffff)); pack(g); warm(m); S.made.push(m);
       }
       S.wait = true;
