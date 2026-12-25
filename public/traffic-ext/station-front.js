@@ -121,7 +121,7 @@ export function createStationFronts({ THREE, scene, coll, ground, night }, { bas
       for (const f of shown.values()) {
         const g = f.gate; f.mesh.material.emissiveIntensity = (night?.() || 0) * .9;
         g.open = min(1, max(0, g.open + (g.want > now ? dt / 1.8 : -dt / 2.6)));
-        if (g.open === f.was) continue; f.was = g.open;
+        if (g.open === f.was) continue; f.was = g.open; globalThis.__koopSfx?.hold?.('shutter_roll', .3, g.x, g.z, { ref: 9, far: 90 });
         const P = f.mesh.geometry.attributes.position; for (const [i, , y] of f.doors) P.array[i * 3 + 1] = min(HIGH, max(y, -.5 + g.open * (HIGH + .4))); P.needsUpdate = true;
       }
     },

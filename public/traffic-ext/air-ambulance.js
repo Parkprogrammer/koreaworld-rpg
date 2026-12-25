@@ -194,7 +194,7 @@ export function createAir(c) {
   function open() {
     const inside = new THREE.Mesh(new THREE.BufferGeometry(), null); for (const k of ['position', 'normal', 'color']) inside.geometry.setAttribute(k, new THREE.BufferAttribute(new Float32Array(0), 3)); inside.visible = false;
     const base = new THREE.Group(); base.matrix.makeTranslation(H.x, H.y, H.z);
-    const van = { root: base, inside, open: 0, swing(k) { van.open = H.door = k; }, step() {}, dispose() { H.door = 0; inside.geometry.dispose(); rope?.removeFromParent(); } }; return van;
+    const van = { root: base, inside, open: 0, swing(k) { if (k > 0 && k < 1 && (van.open === 0 || van.open === 1)) globalThis.__koopSfx?.cue?.('metro_door', .35, base.position.x, base.position.z, { late: true, rate: 1.2 }); van.open = H.door = k; }, step() {}, dispose() { H.door = 0; inside.geometry.dispose(); rope?.removeFromParent(); } }; return van;
   }
   let lift = null; // 줄에 매달린 플레이어 { x, y, z, yaw } (허리)
   function pose() {
@@ -215,7 +215,7 @@ export function createAir(c) {
     Object.assign(b, { x: lx, z: lz, yaw: q0.head, h: .30, tuck: 1, v: 0 });
     const R = () => { const q = A.body(e); return [lx + q0.hz * .62 * side, lz - q0.hx * .62 * side, atan2(-q0.hz * side, q0.hx * side), q]; }, [rx, rz, ry] = R(), topY = () => H.y - .55;
     // 구조대원은 들것 곁에 매달려 줄을 잡는다
-    const ride = y => { b.y = y; hang(b, y); m.hold = { x: rx, z: rz, y: y + .02, yaw: ry, v: 0 }; m.act('hold_at', { arg: { p: m.local(lx, y + 1.45, lz), how: 'pole' } }); };
+    const ride = y => { globalThis.__koopSfx?.hold?.('winch', .3, lx, lz, { rate: 1.25, ref: 14, far: 120 }); b.y = y; hang(b, y); m.hold = { x: rx, z: rz, y: y + .02, yaw: ry, v: 0 }; m.act('hold_at', { arg: { p: m.local(lx, y + 1.45, lz), how: 'pole' } }); };
     m.x = rx; m.z = rz; m.y = topY(); m.hold = { x: rx, z: rz, y: m.y, yaw: ry, v: 0 }; b.y = m.y; yield* A.ready(m);
     for (let t = 0; t < 1.1; t += job.dt) { van.swing(t / 1.1); m.hold.y = b.y = topY(); yield; } van.swing(1); bed.visible = true; job.bag.o.visible = true; job.carry = true;
     const sec = max(8, min(15, r.plan.hover / 3.4)); for (let t = 0; t < sec; t += job.dt) { ride(mix(topY(), y0, ease(t / sec))); yield; } ride(y0); m.y = y0; m.hold = null; m.act(null); hang(b, y0);

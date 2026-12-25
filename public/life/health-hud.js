@@ -28,6 +28,7 @@ export function createHealthHud(D) {
   return (CA, me, mode) => {
     if (!CA) return;
     const hp = Math.ceil(CA.hp('player')), state = me && (me.state === 'claimed' && me.near ? 'near' : me.state), key = me ? state : hp < 100 && mode !== 'fly' ? 'hp' + hp : '';
+    if (!me && hp > 0 && hp < 35 && mode !== 'fly') globalThis.__koopSfx?.hold?.('heart', .5 * (1 - hp / 45), undefined, undefined, { rate: 1.25 - hp / 120 }); // 크게 다쳤을 때 제 심장 소리
     if (key === shown) return;
     shown = key; if (!el) make();
     el.hidden = !key; el.classList.toggle('down', !!me);

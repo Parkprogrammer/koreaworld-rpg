@@ -111,7 +111,7 @@ export function createService(c) {
   const wait = function* (j, sec) { for (let t = 0; t < sec; t += j.dt) yield; };
   const until = function* (j, f, sec) { for (let t = 0; t < sec; t += j.dt) { if (f()) return true; yield; } return false; };
   const walk = (j, m, [x, z], o, sec = 30) => until(j, () => !m.down && m.go(x, z, o), sec);
-  const door = function* (j, i, to) { const from = j.car.door(i); for (let t = 0; t < .7; t += j.dt) { j.car.swing(i, from + (to - from) * t / .7); yield; } j.car.swing(i, to); };
+  const door = function* (j, i, to) { const from = j.car.door(i), [x, z] = j.car.at(...j.car.handle(i)); globalThis.__koopSfx?.cue?.(to ? 'door_open' : 'door_close', .5, x, z, { delay: to ? 0 : .5 }); for (let t = 0; t < .7; t += j.dt) { j.car.swing(i, from + (to - from) * t / .7); yield; } j.car.swing(i, to); };
   // 막힌 골목으로 끌고 가지 않게 길을 먼저 다 찾아 본다. 닿지 못하면 null
   function* route(j, from, [x, z]) {
     const wall = crew.env.test(from.y, .3, crew.env.cars((from.x + x) / 2, (from.z + z) / 2, 30 + hypot(x - from.x, z - from.z) / 2)), shut = (a, b) => hypot(a - from.x, b - from.z) > .7 && wall(a, b);
@@ -146,7 +146,7 @@ export function createService(c) {
     const side = atan2(b.x - me.x, b.z - me.z), front = [me.x + sin(side) * .70, me.z + cos(side) * .70]; me.face(side);
     yield* until(j, () => b.ready, 6); yield* walk(j, b, front, { speed: 2.2, near: .12, face: [me.x, me.z] }, 5);
     const grip = () => b.act('restrain', { arg: { p: b.local(me.x, me.y + 1.12, me.z) } });
-    for (let t = 0; t < 1.6; t += j.dt) { grip(); if (t > .8) j.cuffed = true; yield; }
+    for (let t = 0; t < 1.6; t += j.dt) { grip(); if (t > .8 && !j.cuffed) { j.cuffed = true; globalThis.__koopSfx?.cue?.('cuffs', .6, me.x, me.z, { late: true }); } yield; }
     j.cuffed = true; toast?.(RIGHTS); yield* wait(j, 1.5); b.act(null);
     }
     // 곁에 순찰차가 없으면 부른다
@@ -218,13 +218,13 @@ export function createService(c) {
     })().catch(e => console.warn('[custody]', e)).finally(() => { done = true; });
     while (!done) yield;
     if (!S) { over(j, 'lost'); return; }
-    j.S = S; const go = j.SPOT, sec = HOLD[min(HOLD.length - 1, j.lv)]; let left = sec, out = false; j.skip = false;
+    j.S = S; globalThis.__koopSfx?.cue?.('cell_shut', .55, undefined, undefined, { late: true }); const go = j.SPOT, sec = HOLD[min(HOLD.length - 1, j.lv)]; let left = sec, out = false; j.skip = false;
     const free = () => { if (!out) { out = true; leave(j); } };
     while (left > 0 && !S.over && !out) { left -= j.dt; S.offer({ title: '유치장에서 기다리는 중', line: `${max(1, ceil(left))}초 뒤에 풀려납니다`, button: '건너뛰기', run: free }); yield; }
     if (out || S.over) return;
     // 문을 열어 준다
     const G2 = j.guard, w = k => S.at(go[k][0], go[k][1]); S.offer({ title: '이제 나갈 수 있습니다', line: '경찰관이 문을 엽니다', button: '바로 나가기', run: free });
-    yield* walk(j, G2, w('opener'), { speed: 1.4, near: .15, face: go.opener[2] }, 12); G2.act('open_door', { side: 'R' }); yield* wait(j, .5); for (let t = 0; t < 1; t += j.dt) { S.room.swing(t); yield; } S.room.swing(1); G2.act(null);
+    yield* walk(j, G2, w('opener'), { speed: 1.4, near: .15, face: go.opener[2] }, 12); G2.act('open_door', { side: 'R' }); yield* wait(j, .5); globalThis.__koopSfx?.cue?.('cell_open', .5, G2.x, G2.z, { late: true }); for (let t = 0; t < 1; t += j.dt) { S.room.swing(t); yield; } S.room.swing(1); G2.act(null);
     j.also.push((function* () { yield* walk(j, G2, w('escort'), { speed: 1.3, near: .2, face: go.escort[2] }, 12); })());
     while (!S.over && !out) {
       const desk = S.near(go.desk[0], go.desk[1], 1.5) || S.near(go.exit[0], go.exit[1], 1.3); j.desk.face(w('desk')); if (desk) j.desk.face([st.pos.x, st.pos.z]);
