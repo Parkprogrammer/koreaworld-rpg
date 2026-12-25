@@ -10,7 +10,9 @@ import { STAY, fare, opened } from '../public/rides/everland/hours.js';
 import { spin } from '../public/rides/everland/turns.js';
 import { FILES } from '../public/rides/ride-sound.js';
 import { sit } from '../public/rides/visitors.js';
-import { groundOf } from '../scripts/regional-landmarks/everland/kit.mjs';
+import { groundOf, heightAt, insideOf } from '../scripts/regional-landmarks/everland/kit.mjs';
+import { QUARTER_SITES } from '../scripts/regional-landmarks/everland/park-buildings.mjs';
+import { latLonToXZ } from '../scripts/lib/heritage-park-kit.mjs';
 
 const raw = read('public/rides/everland/everland.bin'), file = unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), { head, pos, index, color } = file;
 const park = createPark(file.ways, head.feet), book = createBook(park), { LENGTH, seats } = park, gap = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
@@ -50,6 +52,14 @@ assert.deepEqual(['hurricane', 'rodeo', 'twist', 'topspin'].map(k => seats[k].le
 { let over = 0, was = 1; for (let t = 0; t < LENGTH.xtrain; t += .05) { const up = spin(park.seat('xtrain', 0, t).q, [0, 1, 0])[1]; if (up < 0 && was >= 0) over++; was = up; } assert.equal(over, 4, 'four times upside down'); }
 // The racing coaster goes round forwards and comes back the same way backwards.
 { const T = LENGTH.racing, ahead = t => { const { p, q } = park.seat('racing', 0, t), b = park.seat('racing', 0, t + .1).p, f = spin(q, [0, 0, 1]); return b.reduce((s, v, i) => s + (v - p[i]) * f[i], 0); }; assert.ok(ahead(T * .25) > .2 && ahead(T * .75) < -.2); }
+
+// ---- no ride goes through a house, and nobody has to get on inside one ----
+{
+  const spot = (lat, lon) => { const [x, z] = latLonToXZ(lat, lon); return [x, heightAt(x, z), z]; };
+  const houses = QUARTER_SITES.flatMap(q => { const s = q.site(), [x, y, z] = spot(s.lat, s.lon); return s.coll.map(c => ({ id: s.id, top: y + c.h, P: c.pts.map(p => [p[0] + x, p[1] + z]) })); });
+  for (const kind of KINDS) { const [x, y, z] = spot(...head.sites[park.at[kind]]); for (let t = 0; t < LENGTH[kind]; t += .25) { const { p } = park.seat(kind, 0, t), hit = houses.find(h => p[1] + y < h.top + 1 && insideOf(h.P, p[0] + x, p[2] + z)); assert.ok(!hit, `${kind} runs through ${hit?.id} at ${t} s`); } }
+  for (const r of RIDES) { const [x, , z] = spot(...head.sites[park.at[r.kinds[0]]]), [a, b] = park.gate[r.name]; assert.ok(!houses.some(h => insideOf(h.P, a + x, b + z)), r.name + ': the way in is inside a house'); }
+}
 
 // ---- the day ----
 for (const kind of KINDS) { const D = LENGTH[kind] + STAY; for (let t = 0; t < 2 * D; t += 7.3) { const s = park.stage(kind, 1.7e9 + t), u = park.stage(kind, 1.7e9 + t + D); assert.ok(s.on === u.on && Math.abs(s.t - u.t) < 1e-3 && s.left > 0 && s.left <= D); } }
