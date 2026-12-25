@@ -205,7 +205,7 @@ function uiScope(files) {
 // These files are fixtures for hundreds of unrelated world simulations.
 // Exercise their own contracts on PRs, and all consumers overnight.
 const shared = new Map(Object.entries({
-  'public/npc/street-reacts.js': ['street-reacts', 'street-events', 'witness'],
+  'public/npc/street-reacts.js': ['street-reacts', 'room-reacts', 'street-events', 'witness'],
   'public/life/witness.js': ['witness'], 'public/life/callers.js': ['witness'],
   'public/npc/npc.js': ['street-reacts', 'model-module', 'npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
@@ -486,6 +486,8 @@ const owners = [
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|custody(?:-ambulance)?|patrol-cabin|pursuit|police-foot|drive-in)|life\/(?:carried|stay-room|custody-room|building-door))\.js$/, ['police-custody']],
   // 쓰러진 채 체포: 한 팀이 남고, 구급차가 순찰차를 따라 경찰서로
   [/^public\/(?:traffic-ext\/(?:custody(?:-ambulance)?|ambulance|dispatch|emergency-crew)|life\/(?:casualties|carried))\.js$/, ['custody-ambulance']],
+  // 플레이어의 근무: 직업표와 메뉴, 신고, 체포, 노선, 활주로 접근
+  [/^public\/(?:jobs\/.*|quests\/(?:shift|quests)|traffic-ext\/(?:emergency-crew|subdue|dispatch)|life\/carried|airports\/(?:layout|service|sites)|metro\/metro-rail|data\/(?:phone|world-static))\.js(?:on)?$/, ['player-duty']],
   // 체포 전의 제압: 따르기, 몸싸움, 바닥
   [/^public\/(?:traffic-ext\/(?:subdue|custody|police-foot)|life\/carried)\.js$/, ['arrest-subdue']],
   [/^public\/(?:life\/(?:fight|rights)|people\/fight-moves|traffic-ext\/(?:police-standoff|police-foot)|npc\/street-reacts)\.js$/, ['fist-fight']],
@@ -696,6 +698,7 @@ const owners = [
   [/^(?:scripts\/(?:gen-district-offices|lib\/(?:geumcheon-office|yongsan-office|district-offices|civic-yard|seongbuk-office|seongdong-office|dongjak-office|guro-office|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:geumcheon|yongsan|mapo|dobong|seongbuk|seongdong|dongjak|guro)-gu-office\.glb|public\/chunks\/c_(?:-15_24|2_7|-14_0|-14_-1|12_-23|6_-6|10_0|-7_13|-16_15)\.bin)$/, ['district-offices']],
   [/^(?:scripts\/(?:gen-courts-hospital|lib\/(?:munjeong-courts|mokdong-hospital|district-offices|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:ewha-mokdong-hospital|seoul-eastern-(?:court|prosecution))\.glb|public\/chunks\/c_(?:-17_6|24_18|25_18)\.bin)$/, ['courts-hospital']],
   [/^(?:scripts\/(?:gen-cheonggye-towers|lib\/(?:cheonggye-towers|ring-walls|severance-towers|myeong-retail|slab-site|namsan-hotels|sign-strokes|retail-install))\.mjs|public\/models\/heroes\/cheonggye-(?:south|north)\.glb|public\/chunks\/c_0_-1\.bin)$/, ['cheonggye-towers']],
+  [/^(?:scripts\/(?:gen-hoehyeon-towers|lib\/(?:hoehyeon-towers|cheonggye-towers|ring-walls|severance-towers|myeong-retail|slab-site|namsan-hotels|sign-strokes|retail-install))\.mjs|public\/models\/heroes\/hoehyeon-towers\.glb|public\/chunks\/c_0_1\.bin)$/, ['hoehyeon-towers']],
   [/^(?:scripts\/(?:gen-seoul-plaza-towers|lib\/(?:seoul-plaza-towers|ring-walls|severance-towers|myeong-retail|slab-site|namsan-hotels|sign-strokes|retail-install))\.mjs|public\/models\/heroes\/seoul-plaza-(?:east|north)\.glb|public\/chunks\/c_(?:0_0|-1_-1|0_-1|-1_0)\.bin)$/, ['seoul-plaza-towers']],
   [/^(?:scripts\/(?:gen-sungnyemun-towers|lib\/(?:sungnyemun-towers|severance-towers|myeong-retail|slab-site|namsan-hotels|sign-strokes|retail-install))\.mjs|public\/models\/heroes\/sungnyemun-towers\.glb|public\/chunks\/c_(?:-1_0|-1_1)\.bin)$/, ['sungnyemun-towers']],
   [/^(?:scripts\/(?:fit-sungnyemun|lib\/(?:sungnyemun-(?:walls|levels)|slab-site))\.(?:mjs|json)|public\/(?:models\/heroes\/sungnyemun(?:-walls)?\.glb|sites\/namdaemun-alleys-(?:gate|plaza)\.js|chunks\/(?:c_-1_1|height_-1_0)\.bin))$/, ['sungnyemun-plaza', 'hanyang-gates', 'site-namdaemun-alleys']],
