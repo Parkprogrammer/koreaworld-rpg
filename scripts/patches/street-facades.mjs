@@ -141,9 +141,9 @@ export function applyStreetFacades({ wall, px, ui }, section) {
   between(wall[1], 'int wA=1;', 'ivec4 wCl=', 'vec3 wLight=vec3(0.);float wTrim=0.;vec3 sillProfile=vec3(0.);');
   between(wall[1], 'wWm=gMk*wFc;', '{float fF=S(.14,.46', `
     float edgeX=min(wFu.x,1.-wFu.x);
-    float frame=wA==0?.07:wA==1?.21:wA==2?.02:wA==3||wA==6?.12:wA==4?.24:wA==7?.18:.09;
-    float sill=wA==7?.24:wA==0?.16:wA==1||wA==4?.23:wA==3?.41:wA==5?.20:.24;
-    float lintel=wA==7?.92:wA==0?.90:wA==1?.80:wA==3?.82:wA==6?.76:wA==5?.84:.79;
+    float frame=wA==8?mix(.27,.10,estateWide(wCl.y)):wA==0?.07:wA==1?.21:wA==2?.02:wA==3||wA==6?.12:wA==4?.24:wA==7?.18:.09;
+    float sill=wA==8?.26:wA==7?.24:wA==0?.16:wA==1||wA==4?.23:wA==3?.41:wA==5?.20:.24;
+    float lintel=wA==7?.92:wA==8?.82:wA==0?.90:wA==1?.80:wA==3?.82:wA==6?.76:wA==5?.84:.79;
     float span=lintel-sill;
     float yd=wFu.y-sill;
     float salt=fract(float(wCl.x)*.618+.27);
@@ -348,7 +348,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         if(clear>.01&&wCl.w==1&&wCl.z==0&&(wA==0||wA==2||wA==5||wA==6||wA==7)){
         // Offices at street level keep the looks of passers-by out, day and night: frosted film to eye height that ends in
         // stripes, film over the whole pane, or blinds let down to the sill. One in six stays clear. Shares, sizes and colours are estimates.
-        float keep=t45Sample(wCl.x,-71,31),h=yd*3.35,fine=max(.002,abs(wqX.y)+abs(wqY.y)),film=0.,day=1.-.4*uNight;
+        float keep=t45Sample(wCl.x,-71,31),h=yd*3.35,fine=max(.002,abs(wqX.y)+abs(wqY.y)),film=0.,day=1.+.35*uNight;
         if(keep<.55){
         float top=keep<.36?1.85:9.,bar=(.5-abs(fract(h/.07)-.5))*.07;
         film=clamp((top-h)/fine+.5,0.,1.)*mix(1.,mix(.6,clamp((bar-.014)/fine+.5,0.,1.),1.-S(.012,.03,fine)),step(top-.28,h))*.86;
@@ -357,8 +357,11 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         film=(1.-shut)*.9;
         view=mix(view,mix(vec3(.62,.62,.59),vec3(.40,.41,.41),step(.7,keep))*(.80+.2*wFu.y)*(1.-(1.-S(.015,.05,fine))*.34*(1.-S(0.,.35,fract(h/.05))))*day,film*clear);
         }
-        wLight*=1.-.62*film*clear;
+        // Film scatters what a bare pane would mirror.
+        wLight*=1.-mix(.62,.95,uNight)*film*clear;
         }
+        // After dark, lit windows across the street stand in the panes as pale patches, not as bright as lamps.
+        wLight/=1.+uNight*clear*40.*max(0.,max(wLight.r,max(wLight.g,wLight.b))-.012);
         // Glass sits behind the projecting head. Occlusion falls off into
         // the reveal and is independent of the street reflection.
         float hood=(1.-S(.008,.095+aw,lintel-wFu.y))*resolved;

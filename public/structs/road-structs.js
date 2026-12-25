@@ -524,7 +524,10 @@ export function mk(I, b, h) {
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
+  const registry=I.bldgColors;
   f.fit=({buildings,tx,tz},veto)=>{
+    // Registered walls of this tile and its edges: the list covers the whole city, and every building searches it.
+    I.bldgColors=registry?.filter(c=>Math.max(Math.abs(c[0]-tx*500-250),Math.abs(c[1]-tz*500-250))<900);
     joinAnnexes(buildings,I.tables?.[22]?.[tx+','+tz]);
     metroBuildings(buildings,veto);
     clearBuildings(buildings,veto);

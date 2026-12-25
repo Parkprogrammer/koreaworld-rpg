@@ -930,6 +930,12 @@ streamer.sharpenGround(renderer);
 const minuteFiles = modelModule('app-ext/first-files.js')().then(m => (void m.start(), m)).catch(() => {});
 const later = (step, max, f) => () => minuteFiles.then(m => m?.when(step, max)).then(f);
 $('ld-scene').textContent = '준비 완료';
+// The shaders of the last visit are built from here on, not only after the press (public/lib/shader-shelf.js). ?shelf=0 turns it off.
+let pressStart, playBegins;
+{
+  const hurry = new Promise(ok => { pressStart = ok; }), done = new Promise(ok => { playBegins = ok; });
+  if (renderer.isWebGLRenderer && !/[?&]shelf=0\b/.test(location.search)) modelModule('lib/shader-shelf.js')().then(m => m.openShelf({ gl: renderer.getContext(), hurry, done })).then(s => { globalThis.__koopShelf = s; }).catch(() => {});
+}
 // Until the press: what the chosen citizen's first picture waits for. Data savers keep the old order.
 setTimeout(() => {
   const bs = window.__bootSpawn;
@@ -942,7 +948,7 @@ stBtn.onclick = () => {
   // 시민을 고르는 동안 가려진 도시를 매 프레임 그리거나 조작하지 않는다.
   const loading = $(HP[16]);
   if (stBtn.disabled) return;
-  stBtn.disabled = loading.inert = true;
+  stBtn.disabled = loading.inert = true; pressStart();
   stBtn.textContent = '하루를 준비하는 중…';
   const pk = window.__spawnPick, bs = window.__bootSpawn, named = window.__namedSpawn;
   afterStartPaint(() => enterCity(pk, bs, named, loading));
@@ -1001,7 +1007,7 @@ function enterCity(pk, bs, named, loading) {
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
     const enter = () => {
       frameWork.cover(0);
-      loading.style.display = 'none';
+      loading.style.display = 'none'; playBegins();
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);

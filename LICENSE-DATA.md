@@ -22,6 +22,11 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   (c) OpenStreetMap contributors (ODbL-1.0) and Overture Maps Foundation (ODbL-1.0)
 - Elevation / DEM (`public/chunks/terrain_*.bin`, `public/data/korea-overview.bin`):
   AWS Terrain Tiles (SRTM / ETOPO1 / GMTED2010 public domain sources)
+- Wind turbines and solar parks (`data/energy/`, `public/data/nature/wind-farms.json`, `public/data/solar/`): Korea Energy Agency (data.go.kr 15085304, no restriction on use)
+  and Global Renewables Watch v1.0, Copyright (c) Microsoft Corporation, MIT License
+  (https://github.com/microsoft/global-renewables-watch/blob/main/LICENSE; the permission notice printed below for Rocketbox applies in the same words).
+  Solar outlines marked 1 in `data/energy/solar-parks.json` come from OpenStreetMap contributors (ODbL-1.0).
+  풍력발전기와 태양광 단지 위치: 한국에너지공단 풍력기 위치정보(이용허락범위 제한 없음), Global Renewables Watch(MIT, 일부 외곽선은 OpenStreetMap ODbL).
 - PBR Textures and Modular Citizen / Avatar Meshes (`public/textures/`, `public/avatar-assets/`):
   Poly Haven and Quaternius (CC0-1.0 Public Domain)
 - Realistic people (`scripts/people/`, packs `*.kpl`, in preparation, not shown to visitors yet):
