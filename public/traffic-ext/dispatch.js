@@ -274,6 +274,11 @@ export function createDispatch(c) {
       place(side, ahead) { const m = ag.motion; return [m[4] + m[7] * ahead + m[8] * side, m[6] + m[8] * ahead - m[7] * side]; },
       aim(x, z) { if (hypot(x - o.x, z - o.z) > 4 && run.state === 'drive') run.look = 1; run.x = o.x = x; run.z = o.z = z; },
       goTo(place, q) { return goTo(run, place, q); },
+      /** 선 자리에서 길을 벗어나 line을 따라 경내로 들어간다(drive-in.js). 서면 onPark. 떠날 때는 섰던 길로 되돌아간다 */
+      enter(line, onPark) {
+        if (run.state !== 'there' || ag.yard || line.length < 2) return false; const cum = [0]; for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+        ag.yard = { line, cum, dir: -1, s: 0, L: cum.at(-1), v: 0, wait: 0, stay: () => { stand(run); onPark?.(run); } }; run.state = 'enter'; ag.hl = null; ag.motion[2] = 0; return true;
+      },
       release({ siren = false, home = true } = {}) { if (run.state !== 'end') { end(run, 'done', siren, home); } },
       haul() { if (run.state !== 'there') return; run.state = 'haul'; ag.way = ag.hl = null; ag.nf = ag.n2e = null; ag.sig = 0; ag.motion[2] = .6; },
       cancel() { end(run, 'cancel'); },
@@ -532,8 +537,8 @@ export function createDispatch(c) {
   }
   /** 앞마당을 드나드는 길의 코앞에 다른 차나 사람(플레이어)이 있나 */
   function crossing(ag, Y) {
-    const [x, z] = onPath(Y, min(Y.L, Y.s + ag.len / 2 + 3)), R = 3.2, p = st?.mode === 'drive' && st.car?.pos || st?.pos;
-    if (p && hypot(p.x - x, p.z - z) < R) return true;
+    if (Y.stay && Y.L - Y.s < ag.len / 2 + 3) return false; const [x, z] = onPath(Y, min(Y.L, Y.s + ag.len / 2 + 3)), R = 3.2, p = st?.mode === 'drive' && st.car?.pos || st?.pos;
+    if (p && !(Y.stay && hypot(p.x - ag.motion[4], p.z - ag.motion[6]) < 3) && /* 타고 있는 플레이어 */ hypot(p.x - x, p.z - z) < R) return true;
     for (const a of agents) if (a !== ag && a.active && hypot(a.motion[4] - x, a.motion[6] - z) < R + a.len * .3) return true;
     return false;
   }
@@ -543,11 +548,12 @@ export function createDispatch(c) {
     const rest = Y.L - Y.s, G = Y.gate; let hold = false;
     if (G) { G.want = clock + 1.5; hold = G.open < .92 && (Y.dir > 0 ? Y.s < .5 : rest < ag.len + 5); } // 셔터가 다 올라갈 때까지 기다린다
     Y.shut = !hold && Y.wait < 40 && crossing(ag, Y); if (Y.shut) { Y.wait += dt; hold = true; }
-    Y.v = hold ? 0 : min(Y.dir > 0 ? 6 : max(1, min(3.5, rest * .8)), Y.v + dt * 2.2); Y.s = min(Y.L, Y.s + Y.v * dt);
+    Y.v = hold ? 0 : min(Y.stay ? max(.8, min(8.3, rest * .55)) : Y.dir > 0 ? 6 : max(1, min(3.5, rest * .8)), Y.v + dt * 2.2); Y.s = min(Y.L, Y.s + Y.v * dt);
     // 차체 앞뒤 축 두 점을 잇는 쪽을 보게 해서 꺾을 때 차가 미끄러지지 않는다
     const p = onPath(Y, Y.s), q = onPath(Y, min(Y.L, Y.s + 1.5)), r = onPath(Y, max(0, Y.s - 1.5)), dx = q[0] - r[0] || p[2], dz = q[1] - r[1] || p[3], L = hypot(dx, dz) || 1;
-    m[4] = p[0]; m[6] = p[1]; m[5] = c.surf(p[0], p[1], m[5]); m[7] = dx / L; m[8] = dz / L; m[9] = Math.atan2(dx, dz); m[1] = Y.v; ag.sig = Y.dir > 0 && rest > 3 ? 2 : 0;
+    m[4] = p[0]; m[6] = p[1]; m[5] = c.surf(p[0], p[1], m[5]); if (Y.stay) { const h = k => c.surf(p[0] + dx / L * k, p[1] + dz / L * k, m[5]), up = h(1.5) - h(-1.5); if (abs(up) < 1.5) m[10] = -Math.atan2(up, 3); } m[7] = dx / L; m[8] = dz / L; m[9] = Math.atan2(dx, dz); m[1] = Y.v; ag.sig = Y.dir > 0 && rest > 3 ? 2 : 0;
     if (Y.s < Y.L) { c.draw?.(ag); return; }
+    if (Y.stay) { const f = Y.stay; Y.stay = 1; c.draw?.(ag); f(); return; }
     ag.yard = null; ag.kb = clock + 1.5;
     if (Y.dir < 0) c.hide(ag); else c.draw?.(ag);
   }
@@ -560,7 +566,7 @@ export function createDispatch(c) {
   }
   function end(run, w, siren, home) {
     if (run.state === 'end') return;
-    const { ag } = run, m = ag.motion, mine = ag.em === run;
+    const { ag } = run, m = ag.motion, mine = ag.em === run; if (ag.yard?.stay && mine) ag.yard = null;
     run.state = 'end'; run.why = w; run.job = null; runs.splice(runs.indexOf(run), 1);
     stats.ended[w] = (stats.ended[w] || 0) + 1; if (w === 'done') stats.done++;
     if (mine) {

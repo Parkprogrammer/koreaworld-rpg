@@ -73,7 +73,7 @@ export function createService(c) {
   // ---- 충돌 ----
   function crash(d) {
     const { ag, car, closing } = d;
-    if (!(closing > TOUCH) || !ag || ag.parked || ag.police || ag.emg || ag.em || ag.pursuit || !ag.active || car?.raceMode || car?.raceLock) return null;
+    if (!(closing > TOUCH) || !ag || ag.parked || ag.police || ag.emg || ag.em || ag.pursuit || ag.flung /* 튕겨 나와 쓰러졌다(road-effects.js) */ || !ag.active || car?.raceMode || car?.raceLock) return null;
     if (!roadVehicle()) return null; // 배와 비행기는 빼고
     let job = jobs.find(j => j.ag === ag && j.spawn === ag.spawnN && !j.over);
     if (job && (job.hunt.on || job.hunt.out)) { const n = job.hunt.rams; job.hunt.hit(); stats.rams += job.hunt.rams - n; return job; } // 쫓아와 받은 것은 내 과실이 아니다
@@ -97,7 +97,7 @@ export function createService(c) {
 
   // ---- 상태 ----
   const mine = job => job.ag.active && job.ag.spawnN === job.spawn && job.ag.respawn !== 3; // 치워졌거나 내가 빼앗은 차가 아니다
-  const drives = job => mine(job) && (job.ag.condition ?? 100) >= DEAD;
+  const drives = job => mine(job) && (job.ag.condition ?? 100) >= DEAD && job.ag.vacant !== 'thrown'; // thrown: 운전자가 튕겨 나갔다(road-effects.js)
   const side = (job, s, a) => { const m = job.ag.motion; return [m[4] + m[7] * a + m[8] * s, m[6] + m[8] * a - m[7] * s]; };
   // after-crash.js는 이 차를 서 있는 사고 차로만 보고, 운전자는 여기서 내린다
   function release(job) { if (job.ag.hz === job) job.ag.hz = null; if (!jobs.some(j => j !== job && j.ag === job.ag)) globalThis.__koopAfterCrash?.held?.delete(job.ag); }

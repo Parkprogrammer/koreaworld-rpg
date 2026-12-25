@@ -104,6 +104,7 @@ function world({ won = 1e7, fault = [14, -8], closing = 6, kind = 'car', bus = f
   const drive = v => (w, m) => { const C = w.st.car; C.speed = v; C.pos.z -= v / 30; if (w.job.hunt.on && m[2] <= 0 && Math.abs(m[4] - C.pos.x) < 1.8 && m[6] - C.pos.z < 4.6) { w.S.crash({ ag: w.ag, car: C, closing: m[1] - v, mine: v - m[1], theirs: m[1], lossMe: 9, lossThem: 9 }); m[6] = C.pos.z + 6; m[1] = v * .8; m[2] = 1; } };
   const w = await chase([.05, .99], drive(20)); assert.equal(w.S.stats.raged, 1); assert.equal(w.S.stats.rams, 2); assert.ok(w.top > 27, `${w.top} m/s`); assert.ok(w.toasts.includes(TEXTS.rage)); assert.equal(w.cards.length, 0); assert.equal(w.job.them, 7, 'their ramming is not my bill'); assert.equal(w.ag.yard, null); assert.equal(w.ag.fr, 0); assert.equal(w.ag.edge, w.edge); w.clean();
   const calm = await chase([.5, .99], drive(20)); assert.equal(calm.S.stats.raged, 0); assert.ok(!calm.top); calm.clean();
+  const flung = await chase([.05, .99], (w, m) => { w.ag.vacant ||= 'thrown'; drive(20)(w, m); }); assert.equal(flung.S.stats.raged, 0, 'a driver thrown out of the car cannot drive after me'); flung.ag.vacant = null; flung.clean();
   const hitMe = await chase([.05, .99], drive(20), { fault: [-3, 9] }); assert.equal(hitMe.S.stats.raged, 0, 'whoever hit me does not take revenge'); hitMe.clean();
   const fast = await chase([.05, .99], drive(60)); assert.equal(fast.S.stats.raged, 1); assert.equal(fast.S.stats.rams, 0); assert.equal(fast.ag.yard, null, 'lost: back to its lane'); fast.clean();
   // 벽에 코를 박으면 물러나 돌아 나온다
