@@ -170,7 +170,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // 접속을 시작하면 바로 자동으로 돌아간다. 잠금은 이번 세션에만 적용한다.
   const sky = $('ui-sky');
   // 메시지 받는 정도와 지난 메시지 (ui/messages.js)
-  const MSG_NOTE = { all: '소식과 구경거리 안내까지 모두 띄웁니다', normal: '하는 일과 보상을 띄우고, 소식과 구경거리는 지난 메시지에 모읍니다', min: '내가 누른 일의 답과 경찰, 부상, 사고, 연료만 띄웁니다' };
+  const MSG_NOTE = { all: '소식과 구경거리 안내까지 모두 띄웁니다', normal: '하는 일과 보상을 띄우고, 소식과 구경거리는 지난 메시지에 모읍니다', min: '내가 누른 일의 답과 경찰, 부상, 사고, 연료만 띄웁니다. 길에서 뜨는 놀이 권유도 쉽니다' };
   function showMsg() {
     const M = globalThis.__koopMsg; if (!M) return;
     $('msg-note').textContent = MSG_NOTE[M.level];

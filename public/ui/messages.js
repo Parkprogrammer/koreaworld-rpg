@@ -67,10 +67,11 @@ export function folding(play = false) {
   };
 }
 
-const CSS = `.msg-tuck{box-sizing:border-box!important;display:grid!important;place-items:center!important;place-content:center!important;gap:0!important;width:44px!important;min-width:0!important;height:44px!important;min-height:0!important;max-width:none!important;padding:0!important;border-radius:50%!important;
+const CSS = `.msg-tuck{box-sizing:border-box!important;display:grid;place-items:center!important;place-content:center!important;gap:0!important;width:44px!important;min-width:0!important;height:44px!important;min-height:0!important;max-width:none!important;padding:0!important;border-radius:50%!important;
 border:1px solid rgb(255 255 255 / 22%)!important;background:rgb(10 17 28 / 62%)!important;color:#f6f9fd!important;font-size:0!important;cursor:pointer;pointer-events:auto!important;touch-action:manipulation}
 .msg-tuck>*{display:none!important}.msg-tuck::before{content:attr(data-tuck);font:600 20px/1 system-ui,sans-serif}.msg-tuck:is(:hover,:active){background:rgb(10 17 28 / 88%)!important}
 .msg-tuck:focus-visible{outline:2px solid #9ed0ff;outline-offset:2px}
+body.ui-modal :is(.msg-tuck,#carried){display:none!important}
 body.mb-touch:not(.mb-land) :is(#carried,#bus-bar).msg-tuck{left:16px!important;right:auto!important;transform:none!important}
 body.msg-min :is(#nw-here,#gov-chip,#rail-card,#view-hint,#god-me-peek,#god-wake){display:none!important}`;
 
@@ -88,11 +89,12 @@ export function installMessages(D = document) {
     e.dataset.tuck = c.icon && skip ? c.icon : c.icon ? 'i' : text.match(/\p{Extended_Pictographic}/u)?.[0] || 'i';
     e.setAttribute('role', 'button'); e.tabIndex = 0; e.setAttribute('aria-label', `${word('안내 펼치기')}: ${e.querySelector('strong, b, span')?.textContent || text.slice(0, 40)}`);
   }
+  // '주변 활동' 목록(ui/side-dock.js) 안의 놀이 칸은 목록이 이미 접어 두므로 여기서 접지 않는다
   const look = () => {
     const t = performance.now();
     for (const c of cards) {
       const e = c.el?.isConnected ? c.el : c.el = D.getElementById(c.id); if (!e) continue;
-      const on = c.id[0] === 'j' ? e.classList.contains('on') : !e.hidden && !!e.dataset.fold;
+      const on = c.id[0] === 'j' ? e.classList.contains('on') && !e.closest('#ui-nearby') : !e.hidden && !!e.dataset.fold;
       paint(c, c.f.see(on, on ? e.textContent : '', t) === 'tucked');
     }
   };
