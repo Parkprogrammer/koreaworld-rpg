@@ -20,6 +20,7 @@
 //   Drawing: one instanced box mesh, one draw call. The layout numbers match the 'shop' section of data/streamer-shaders.json.
 import { sample } from './facade-relief.js';
 import { boxList, createBoxSet, partsOff } from './box-set.js';
+import { doorSteps } from './shop-steps.js';
 
 export const RANGE = 46, HEIGHT = 4.2, MAX = 9000;
 const STEP = 6, SHUT_DAY = .05, CLOSE = 26, LOBBY = .72;
@@ -370,7 +371,8 @@ export function createShopFrames({ THREE }, scene) {
     yield;
     const list = boxList();
     const ways = [];          // doors of open shops: x, z, and the way out (interact/shopkeeper.js)
-    let count = 0, boards = 0;
+    let count = 0, boards = 0, steps = 0;
+    const H = game().heightAt;
     for (const [d, f, i, open] of bays) {
       const [x, z, rx, rz, nx, nz, y, height, width, first, dir, bays0, seed, row, quad, start] = f, bay = first + i * dir;
       const ky = height / HEIGHT, light = sample(seed, bay, 31) >= .61, s = i * width, own = [];
@@ -396,6 +398,15 @@ export function createShopFrames({ THREE }, scene) {
         list.add(x + rx * t + nx * d0, y + (y0 + y1) / 2 * ky, z + rz * t + nz * d0, rx, rz, nx, nz, x1 - x0, (y1 - y0) * ky, depth, r, g, b);
       }
       boards++;
+      // Doors that hang above the pavement of a slope get steps.
+      if (!porch && H) {
+        const from = stair ? stair.well[0] : leaf(width, bay), to = stair ? stair.well[1] : from + .95;
+        for (const [x0, x1, y0, y1, d0, depth, [r, g, b]] of doorSteps(s + from, s + to, (t, o) => H(x + rx * t + nx * o, z + rz * t + nz * o) - y, d < CLOSE)) {
+          const t = (x0 + x1) / 2;
+          list.add(x + rx * t + nx * d0, y + (y0 + y1) / 2, z + rz * t + nz * d0, rx, rz, nx, nz, x1 - x0, y1 - y0, depth, r, g, b);
+          steps++;
+        }
+      }
       if (stair) { count++; continue; }
       if (shut) continue;
       if (!porch) { const t = s + leaf(width, bay) + .475; ways.push(x + rx * t, z + rz * t, nx, nz); }
@@ -413,7 +424,7 @@ export function createShopFrames({ THREE }, scene) {
       }
       if (!(++count & 7)) yield;
     }
-    return { list, count, boards, ways };
+    return { list, count, boards, steps, ways };
   }
   function tick(budget = stats.budget) {
     const g = game(), st = g?.streamer;
@@ -429,7 +440,7 @@ export function createShopFrames({ THREE }, scene) {
     stats.busy = !!job;
     if (!job) return;
     const t0 = performance.now();
-    do { const r = job.next(); if (r.done) { set.show(r.value.list); if (g.scene) g.scene.userData.shopDoors = r.value.ways; stats.bays = r.value.count; stats.boards = r.value.boards; stats.bars = r.value.list.count; job = null; stats.busy = false; break; } } while (performance.now() - t0 < budget);
+    do { const r = job.next(); if (r.done) { set.show(r.value.list); if (g.scene) g.scene.userData.shopDoors = r.value.ways; stats.bays = r.value.count; stats.boards = r.value.boards; stats.steps = r.value.steps; stats.bars = r.value.list.count; job = null; stats.busy = false; break; } } while (performance.now() - t0 < budget);
     stats.longest = Math.max(stats.longest, performance.now() - t0);
   }
   stats.tick = tick;
