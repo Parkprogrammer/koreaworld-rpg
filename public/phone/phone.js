@@ -63,6 +63,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     import('./icons.js'), import('./views.js'), style,
   ]);
   const T = J.t, FA = J.fare, f = (k, v) => fmt(T[k], v);
+  // 31차 비평: 터치 화면에는 키보드가 없으니 '내 차 부르기 (F)'의 키 글자를 뺀다
+  if (D.body.classList.contains('mb-touch')) for (const k in T) if (typeof T[k] === 'string') T[k] = T[k].replace(/ \([A-Z]\)$/, '');
   J.apps = J.apps.filter(([id]) => !unavailable(id));
   J.dock = J.dock.filter(id => !unavailable(id));
   const WG = 'seoulworld-rpg.wage.v1', wageOf = () => { try { return JSON.parse(localStorage.getItem(WG)) || {}; } catch { return {}; } }, wageSet = o => { try { localStorage.setItem(WG, JSON.stringify(o)); } catch {} };
