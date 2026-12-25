@@ -69,12 +69,22 @@ export function leanShaders(backend) {
 // A browser may refuse a shader that others take. Three writes a line to the console and the thing is never drawn.
 // refused: called once with the name of the first one.
 export function watchShaders(backend, refused) {
-  const make = backend.createRenderPipeline, stats = { asked: 0, failed: 0, slowest: 0 };
+  const make = backend.createRenderPipeline, stats = { asked: 0, made: 0, failed: 0, slowest: 0, busy: 0 }; // times in ms, busy: with at least one shader being built
+  let open = 0, since = 0;
   backend.createRenderPipeline = function (object, promises) {
     const { pipeline } = object, name = object.material?.name || object.material?.type || '', at = performance.now();
     const look = () => { if (this.get(pipeline).error && !stats.failed++) refused(name); };
     stats.asked++;
-    make.call(this, object, promises && { push: p => { promises.push(p); p.then(() => { stats.slowest = Math.max(stats.slowest, performance.now() - at); look(); }); } });
+    make.call(this, object, promises && { push: p => {
+      promises.push(p);
+      if (!open++) since = at;
+      p.then(() => {
+        const t = performance.now();
+        stats.made++; stats.slowest = Math.max(stats.slowest, t - at);
+        if (!--open) stats.busy += t - since;
+        look();
+      });
+    } });
     if (!promises) setTimeout(look, 3000);
   };
   return stats;

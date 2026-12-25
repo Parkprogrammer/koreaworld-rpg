@@ -38,9 +38,9 @@ export function watch(list, clock = now) {
 
 // Which calls to the graphics card held the page during each long freeze. A call that waits for the card (a shader being built, a picture
 // being sent) shows up by name, everything else is the page's own code.
-export function calls(proto, clock = now) {
+export function calls(protos, clock = now) {
   const spent = new Map(), whole = new Map();
-  for (const k of Object.getOwnPropertyNames(proto)) {
+  for (const proto of [].concat(protos)) for (const k of Object.getOwnPropertyNames(proto)) {
     const d = Object.getOwnPropertyDescriptor(proto, k), f = d.value;
     if (typeof f !== 'function' || !d.writable || k === 'constructor') continue;
     proto[k] = function (...a) {
@@ -51,6 +51,14 @@ export function calls(proto, clock = now) {
   }
   const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
   return { take(n) { const r = top(spent, n); spent.clear(); return r; }, whole: n => top(whole, n) };
+}
+
+// The WebGPU page builds its shaders beside the drawing, so no freeze shows them: how many, how long, how many are left or were refused.
+export function builds(r) {
+  const s = r?.shaders;
+  if (!s) return '';
+  const h = r.shelf?.stats;
+  return `built ${s.made} of ${s.asked} in ${sec(s.busy)}, slowest ${sec(s.slowest)}, left ${r.unfinished}, refused ${s.failed}` + (h ? `, from last visit ${h.taken}` : '');
 }
 
 if (D) {
@@ -65,9 +73,10 @@ if (D) {
     return b;
   };
   const cells = w.rows.map(r => line(r.name, '...')), info = line('지금', '...');
-  const gl = globalThis.WebGL2RenderingContext && calls(WebGL2RenderingContext.prototype), names = list => list.filter(x => x[1] >= 50).map(([k, ms]) => `${k} ${sec(ms)}`).join(', ');
+  const card = ['WebGL2RenderingContext', 'GPUDevice', 'GPUQueue', 'GPUBuffer', 'GPUTexture', 'GPUCanvasContext', 'GPUCommandEncoder', 'GPURenderPassEncoder', 'GPUComputePassEncoder'].map(k => globalThis[k]?.prototype).filter(Boolean),
+    gl = card.length && calls(card), names = list => list.filter(x => x[1] >= 50).map(([k, ms]) => `${k} ${sec(ms)}`).join(', ');
   const freezes = [], shaders = () => g()?.renderer?.info?.programs?.length || 0;
-  let before = now(), had = 0;
+  let before = now(), had = 0, pace = 0; // pace: ms from one picture to the next, lately
   const longest = D.createElement('div'); longest.translate = false; longest.style.cssText = 'margin-top:6px;white-space:pre-wrap;font-size:10px;line-height:1.4';
   const tick = () => {
     w.frame();
@@ -76,6 +85,7 @@ if (D) {
       freezes.push([before, ms, names(used), n - had]);
       freezes.sort((a, b) => b[1] - a[1]).length = Math.min(freezes.length, 9);
     }
+    pace += (ms - pace) * .1;
     before = t; had = n;
     requestAnimationFrame(tick);
   };
@@ -85,11 +95,13 @@ if (D) {
   const id = setInterval(() => {
     if (!box.isConnected) D.body?.append(box);
     if (box.showPopover) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } // the last one opened is on top
-    if (whole) return void (now() - w.rows.at(-1).at > 60000 && clearInterval(id)); // stays above the citizen card, which opens later
+    const end = whole && now() - w.rows.at(-1).at > 60000;
+    if (whole && !g()?.renderer?.shaders) return void (end && clearInterval(id));
+    if (end) clearInterval(id); // stays above the citizen card, which opens later
     whole = w.look();
     w.rows.forEach((r, i) => { if (r.at) cells[i].textContent = `${sec(r.at)} s, gap ${sec(r.gap)}`; });
     const G = g(), r = G?.renderer;
-    longest.textContent = freezes.slice().sort((a, b) => a[0] - b[0]).map(([at, ms, by, n]) => `${sec(at)} +${sec(ms)}: ${by || 'script'}${n > 0 ? `, ${n} new shaders` : ''}`).join('\n') + (gl ? '\nall: ' + names(gl.whole(6)) : '');
-    info.textContent = [sec(now()) + ' s', r?.isWebGPURenderer ? 'WebGPU' : 'WebGL', G?.env?.quality, r && 'x' + r.getPixelRatio().toFixed(2), (r?.info?.programs?.length ?? '?') + ' shaders'].filter(Boolean).join(', ');
+    longest.textContent = freezes.slice().sort((a, b) => a[0] - b[0]).map(([at, ms, by, n]) => `${sec(at)} +${sec(ms)}: ${by || 'script'}${n > 0 ? `, ${n} new shaders` : ''}`).join('\n') + (gl ? '\nall: ' + names(gl.whole(6)) : '') + (r?.shaders ? '\n' + builds(r) : '');
+    info.textContent = [sec(now()) + ' s', r?.isWebGPURenderer ? 'WebGPU' : 'WebGL', G?.env?.quality, r && 'x' + r.getPixelRatio().toFixed(2), !r?.shaders && (r?.info?.programs?.length ?? '?') + ' shaders', `${Math.round(pace)} ms a picture, ${Math.round(G?.workMs || 0)} of it script`].filter(Boolean).join(', ');
   }, 100);
 }

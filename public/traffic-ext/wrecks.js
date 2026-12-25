@@ -152,7 +152,7 @@ export function createService(c) {
     s.cones = spots.map(([a, l]) => { const p = ch.at(a, l); return { x: p.x, z: p.z, y: c.surf(p.x, p.z, s.y), on: false }; });
     const cop = k => { const [x, z] = run.place(k * 1.5, .3), p = crew.add({ id: `crash-cop-${s.id * 37 % 991}-${k > 0 ? 'l' : 'r'}`, dress: copWear, x, z, y: m[5], yaw: m[9], color: 0x283e60 }); s.cops.push(p); return p; };
     s.scripts = [layer(s, cop(1)), waver(s, cop(-1))];
-    if (near(s, st.pos, 120)) toast?.('🚓 경찰이 사고 차 뒤에서 차로를 막습니다');
+    if (near(s, st.pos, 120)) toast?.('🚓 경찰이 사고 차 뒤에서 차로를 막습니다', 'tip');
   }
   const pause = function* (t) { for (const e = dispatch.now + t; dispatch.now < e;) yield; };
   const walk = function* (m, x, z, o = {}, limit = 30) { for (const e = dispatch.now + limit; dispatch.now < e;) { if (m.go(x, z, o) && !m.down) break; yield; } };
@@ -231,7 +231,7 @@ export function createService(c) {
     const on = w.ag?.edge, outer = !!on && laneAt(on, w.ag.motion[0], w.ag.lo) === c.laneCount(on) - 1; // 막힌 차로의 순찰차 뒤에서 기다린다. 열린 차로에 서면 그 길까지 막힌다
     const run = dispatch.call({ kind: 'tow', x: w.x, z: w.z, y: w.y, along, min: 8, reach: 60, side: ours(w, along), lane: (e, q) => outer ? c.laneCount(e) - 1 : laneAt(e, q, sideOf(e, q, w, along)), onStop: () => { if (!job.end) arrive(job); }, onEnd: (r, why) => endTow(job, why) });
     if (!run) { if (refusedTow(s)) giveUp(s, w); return; }
-    job.run = run; s.tow = job; s.tries = 0; if (near(w, st.pos, 150) || w.me) toast?.('🛻 견인차가 사고 차를 실으러 옵니다');
+    job.run = run; s.tow = job; s.tries = 0; if (near(w, st.pos, 150) || w.me) toast?.('🛻 견인차가 사고 차를 실으러 옵니다', w.me ? 'must' : 'tip');
   }
   function giveUp(s, w) { stats.failed++; s.tries = 0; given.set(w.id, dispatch.now + 240); wear().keep?.(w.id, false); }
   function arrive(job) { job.truck = openTruck(THREE, scene, job.run.ag, c.veil); job.t = dispatch.now - job.s.t0; job.script = turn(job); }
@@ -328,7 +328,7 @@ export function createService(c) {
     { const [x, z] = cab(); yield* walk(man, x, z, { speed: 3.2, near: .5 }, 20); } man.remove(); job.man = null; yield* pause(1);
     // 떠난다
     s.hold = true; job.loaded = true; stats.towed++; ag.sig = 1; yield* pause(1.4); hauls.push(job); run.haul(); if (s.tow === job) s.tow = null; s.next = dispatch.now + 5; s.free = dispatch.now + 6;
-    if (near(job.w, st.pos, 120) || job.w.me) toast?.(job.w.me ? '🛻 견인차가 부서진 내 차를 끌고 갔습니다. 차를 다시 부르면 고쳐서 옵니다' : '🛻 견인차가 사고 차를 끌고 떠납니다');
+    if (near(job.w, st.pos, 120) || job.w.me) toast?.(job.w.me ? '🛻 견인차가 부서진 내 차를 끌고 갔습니다. 차를 다시 부르면 고쳐서 옵니다' : '🛻 견인차가 사고 차를 끌고 떠납니다', job.w.me ? 'must' : 'tip');
   }
   // 여기서부터 사고 차의 자리는 이 일이 정한다. 거리의 차는 제 칸에 그대로 그리고, 세워 둔 차는 칸이 다시 묶이므로 따로 그린다
   function seize(job) {
