@@ -278,7 +278,7 @@ const STREET_HAIR = {
   m: age => (age < 13 ? [['boy', 3], ['boy-short', 2]]
     : age < 30 ? [['down', 5], ['comma', 4], ['dandy', 4], ['part-perm', 3], ['shag', 1.5], ['ivy', 1.5], ['leaf', 2], ['curls', 2], ['part', 1], ['side-part', 1], ['up', 1], ['crop', 1], ['slick', 1], ['buzz', .5]]
     : age < 55 ? [['dandy', 4], ['side-part', 4], ['part', 2], ['part-perm', age < 42 ? 1.5 : .3], ['ivy', 2], ['shag', age < 36 ? .3 : 0], ['comma', 2], ['crop', 3], ['up', 2], ['down', 2], ['swept', 2], ['slick', 1], ['thin-top', age < 42 ? .2 : .8]]
-    : [['side-part', 4], ['part', 1], ['crop', 3], ['slick', 2], ['thin-top', age < 65 ? 2 : 4], ['thin', age < 65 ? 1 : 4]]),
+    : [['side-part', 4], ['crop', 4], ['slick', 2], ['thin-top', age < 65 ? 2 : 4], ['thin', age < 65 ? 1 : 4]]),
 };
 
 // profile: a saved avatar, a saved look, a decoded share code or a citizen profile (citizen-avatar.js).
@@ -333,6 +333,13 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye }
     if (topId === 'm-farmer' && p.legs === 'm-farmer-legs') { look.wear[0] = painted('overalls', low); props.set('bib', null); } look.shoes = piece(gear?.boots || (police ? 'ankle-boots' : feet), colours.shoes); // boots one can run in
     for (const x of [...(T.props || []), ...(legsProp ? [legsProp] : [])].map(named)) if (!props.has(x.name)) props.set(x.name, { name: x.name, colour: x.colour === '*' ? colours.top : x.colour }); if (!props.get('bib')) props.delete('bib');
     const costume = [topId, p.legs.slice(0, -5)].map(x => TOPS[x]?.costume).find(Boolean); if (costume) look.costume = costume;
+  }
+
+  // a whole set of clothes for a place or a role (hanbok, palace guard): { wear: ['chima #7c2a3a', 'jeogori #f0e6d8'], shoes: 'gomusin #f4f1ea', props: ['hat-name #colour'] }
+  const outfit = gear?.outfit; if (outfit) {
+    const put = s => { const x = named(s); return x.colour ? piece(x.name, x.colour) : painted(x.name, null); };
+    look.wear = outfit.wear.map(put); if (outfit.shoes) look.shoes = put(outfit.shoes); delete look.costume;
+    for (const x of (outfit.props || []).map(named)) props.set(x.name, x);
   }
 
   // accessories: a chosen hat replaces the one that belongs to the head

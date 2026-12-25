@@ -24,6 +24,12 @@ const detailed = scene => {
   if (!suns.get(scene)?.parent) suns.set(scene, scene.children.find(o => o.isDirectionalLight) || {});
   return !!suns.get(scene).castShadow;
 };
+// One instance of a mesh has moved (a door that swings, a sign that falls): pages then look at the few that did, not at all of them.
+export function touch(list, i) {
+  const m = list.moved, v = list.version;
+  if (m && m.to === v && m.at.size < 12) m.at.add(i); else list.moved = { from: v, to: 0, at: new Set([i]) };
+  list.needsUpdate = true; list.moved.to = list.version;
+}
 const HI = 0, STD = 1, FAR = 2, WAIT = 10000;
 
 function copy(dst, at, a) {
@@ -32,6 +38,14 @@ function copy(dst, at, a) {
 }
 const elements = g => g.index ? g.index.count : g.attributes.position.count;
 const vertices = g => g.attributes.position.count;
+
+function readSources(sources, ready, pending) {
+  for (const s of sources) {
+    ready(s.mesh.geometry, pending);
+    if (s.hi) ready(s.hi, pending);
+    if (s.far) ready(s.far, pending);
+  }
+}
 
 // sources: [{ mesh, far, hi, room: [vertices, indices], load }]
 //   far, hi   geometries with the attributes of mesh.geometry (either may be missing)
@@ -99,11 +113,8 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
     if (ready) {
       const pending = [];
       ready(g, pending);
-      if (rebuild) for (const s of sources) {
-        ready(s.mesh.geometry, pending);
-        if (s.hi) ready(s.hi, pending);
-        if (s.far) ready(s.far, pending);
-      } else ready(page, pending);
+      if (rebuild) readSources(sources, ready, pending);
+      else ready(page, pending);
       if (pending.length) {
         const target = page;
         await Promise.all(pending);
@@ -127,10 +138,11 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
   const active = [], fixed = sources.reduce((n, e) => n + e.mesh.instanceMatrix.count, 0) <= cap;
   const whole = table => { table.whole = true; table.clearUpdateRanges?.(); table.needsUpdate = true; };
   let total = 0;
-  function update(e) {
+  function update(e, only = false) {
     const m = e.mesh, M = transforms.image.data, S = m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere);
-    M.set(m.instanceMatrix.array.subarray(0, m.count * 16), e.offset * 16);
-    for (let j = 0, k = e.offset; j < m.count; j++, k++) {
+    const { moved } = m.instanceMatrix, few = only && moved?.to === m.instanceMatrix.version && moved.from <= e.version && e.version >= 0 && moved.at;
+    const one = j => {
+      const k = e.offset + j;
       sphere.copy(S).applyMatrix4(local.fromArray(M, k * 16));
       mirrored[k] = local.determinant() < 0;
       sphere.center.toArray(bounds, k * 4);
@@ -138,8 +150,14 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
       const r = reach(sphere.radius * 2);
       steps[k * 3] = r.hi ** 2; steps[k * 3 + 1] = r.far ** 2; steps[k * 3 + 2] = r.end ** 2;
       if (colors && m.instanceColor) for (let c = 0; c < 3; c++) colors.image.data[k * 4 + c] = m.instanceColor.array[j * 3 + c];
+    };
+    if (few) for (const j of few) { if (j < m.count) { M.set(m.instanceMatrix.array.subarray(j * 16, j * 16 + 16), (e.offset + j) * 16); one(j); send(transforms, 4, e.offset + j, 1); } }
+    else {
+      M.set(m.instanceMatrix.array.subarray(0, m.count * 16), e.offset * 16);
+      for (let j = 0; j < m.count; j++) one(j);
     }
     e.version = m.instanceMatrix.version; e.tint = m.instanceColor?.version; e.count = m.count;
+    return !!few;
   }
   // Upload only the lines of the table that hold these instances, unless that is most of it.
   function send(table, per, from, count) {
@@ -156,7 +174,7 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
     for (const e of active) {
       const c = e.tint !== e.mesh.instanceColor?.version;
       if (e.version === e.mesh.instanceMatrix.version && !c) continue;
-      update(e);
+      if (update(e, !c)) continue;
       send(transforms, 4, e.offset, e.count);
       if (c && colors) send(colors, 1, e.offset, e.count);
     }
@@ -291,12 +309,38 @@ function join(THREE, scene, source) {
 function leave(group, source) {
   const at = group.sources.indexOf(source); if (at < 0) return;
   group.sources.splice(at, 1); source.other?.dispose();
-  if (group.sources.length) return open(group);
-  clearTimeout(group.timer); group.page?.dispose(); group.page = null;
+  clearTimeout(group.timer); group.timer = 0;
+  group.pending = null;
+  if (group.sources.length) return open(group, true);
+  group.page?.dispose(); group.page = null;
   group.list.splice(group.list.indexOf(group), 1);
 }
-function open(group) {
-  const { THREE, scene, parent } = group, sources = [...group.sources], first = sources[0].mesh;
+function open(group, removed = false) {
+  const sources = [...group.sources], ready = globalThis.__koopRest?.whole;
+  group.pending = null;
+  if (ready) {
+    const pending = [];
+    readSources(sources, ready, pending);
+    if (pending.length) {
+      // Appending keeps the previous batch. On removal it would draw a stale
+      // source, so use the remaining original meshes until the copies arrive.
+      if (removed && group.page) {
+        group.page.dispose(); group.page = null; group.hidden = false;
+        for (const e of sources) if (!e.other) e.mesh.layers.mask = e.mask;
+      }
+      group.pending = sources;
+      Promise.all(pending).then(() => {
+        if (group.pending !== sources) return;
+        group.pending = null;
+        install(group, sources);
+      });
+      return;
+    }
+  }
+  install(group, sources);
+}
+function install(group, sources) {
+  const { THREE, scene, parent } = group, first = sources[0].mesh;
   group.page?.dispose();
   // A new table: place everybody again, and repeat a request the old page can no longer take.
   for (const e of sources) { e.count = undefined; if (!e.hi) e.asked = 0; }
@@ -345,7 +389,8 @@ function warm(group, page, go) {
   const t0 = performance.now(); let n = 0;
   const poll = () => {
     if (group.page !== page) return;
-    if ((++n < WARM_FRAMES || p.isReady?.() === false) && performance.now() - t0 < WARM_MS) return void requestAnimationFrame(poll);
+    const ready = globalThis.__game?.zeroHitch?.programReady;
+    if (performance.now() - t0 < WARM_MS && (++n < WARM_FRAMES || (ready ? !ready(p) : p.isReady?.() === false))) return void requestAnimationFrame(poll);
     linked.add(p); go();
   };
   requestAnimationFrame(poll);
@@ -358,17 +403,25 @@ function splitLevels({ THREE: given, scene, mesh, hi, far, get }) {
   return { dispose() { gone = true; dispose?.(); } };
 }
 function splitMesh({ THREE, scene, mesh, hi, far, get }) {
-  const mask = mesh.layers.mask, cap = mesh.instanceMatrix.count, tiers = [null, null, null], from = new THREE.Vector3(1e9, 0, 0), eye = new THREE.Vector3();
+  const mask = mesh.layers.mask, cap = mesh.instanceMatrix.count, tiers = [], from = new THREE.Vector3(1e9, 0, 0), eye = new THREE.Vector3();
   const m4 = new THREE.Matrix4(), c = new THREE.Color(), s = new THREE.Sphere(), morphs = !!mesh.morphTexture, weights = { morphTargetInfluences: [...mesh.morphTargetInfluences || [0]] };
   let gone = false, seen = [], asked = false;
+  // Of a pair every instance draws its own half here too (tier, tier + BACK): the other one, pushed back behind the wall, would
+  // come out of the far side of a sharp street corner.
+  const BACK = 3, half = (g, from, n) => { const h = new THREE.BufferGeometry(); h.attributes = g.attributes; h.index = g.index; h.setDrawRange(from, n); return h; };
   const tier = (level, g) => {
     if (gone || !g) return;
-    const m = tiers[level] = new THREE.InstancedMesh(g, mesh.material, cap);
+    const pair = g.userData.pair;
+    if (!pair) return add(level, level, g);
+    add(level, level, half(g, 0, pair)); add(level, level + BACK, half(g, pair, elements(g) - pair));
+  };
+  const add = (level, slot, g) => {
+    const m = tiers[slot] = new THREE.InstancedMesh(g, mesh.material, cap);
     if (morphs) m.setMorphAt(0, weights);
     // Panes at the end of the index list (userData.solid) cast no shadow.
     if (g.userData.solid) { m.onBeforeShadow = () => g.setDrawRange(0, g.userData.solid); m.onAfterShadow = () => g.setDrawRange(0, Infinity); }
     if (mesh.instanceColor) m.setColorAt(0, c);
-    m.name = (mesh.name || 'prop') + ['-hi', '-std', '-far'][level]; m.count = 0; m.boundingSphere = new THREE.Sphere(); m.raycast = () => {};
+    m.name = (mesh.name || 'prop') + ['-hi', '-std', '-far'][level] + (slot === level ? '' : '-back'); m.count = 0; m.boundingSphere = new THREE.Sphere(); m.raycast = () => {};
     m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow;
     m.renderOrder = mesh.renderOrder;
     (mesh.parent || scene).add(m); seen = []; ask(m, scene);
@@ -396,7 +449,8 @@ function splitMesh({ THREE, scene, mesh, hi, far, get }) {
       const R = reach(s.radius * 2), d = s.center.distanceToSquared(eye) * zoom;
       if (d > R.end ** 2) continue;
       if (rich && hi && !asked && d < R.hi ** 2 * 2) { asked = true; get(hi).then(g => tier(HI, g)).catch(() => {}); }
-      const m = d > R.far ** 2 && tiers[FAR] || rich && d < R.hi ** 2 && tiers[HI] || tiers[STD], n = m.count++;
+      const k = d > R.far ** 2 && tiers[FAR] ? FAR : rich && d < R.hi ** 2 && tiers[HI] ? HI : STD;
+      const m = tiers[k + BACK] && m4.determinant() < 0 ? tiers[k + BACK] : tiers[k], n = m.count++;
       m.setMatrixAt(n, m4); m.boundingSphere.union(s);
       if (mesh.instanceColor) { mesh.getColorAt(i, c); m.setColorAt(n, c); }
       if (morphs) { mesh.getMorphAt(i, weights); m.setMorphAt(n, weights); }

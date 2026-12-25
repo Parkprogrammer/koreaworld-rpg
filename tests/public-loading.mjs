@@ -47,7 +47,13 @@ for (const file of scripts) {
   if (source === output) continue;
   const input = parseSync(file, source), built = parseSync(file, output);
   assert.deepEqual(built.errors, [], file);
-  assert.deepEqual(signature(built.module), signature(input.module), file);
+  // The builder's file carries what it imports. A name passed on from another file is then its own.
+  const asked = [...built.module.staticImports, ...built.module.staticExports.flatMap(e => e.entries)].map(e => e.moduleRequest?.value.replace(/\?[\w-]{6}$/, ''));
+  const expected = signature(input.module).map(line => {
+    const [kind, name, from] = line.split('|');
+    return from && !asked.includes(from) ? [kind, name, '', ''].join('|') : line;
+  }).sort();
+  assert.deepEqual(signature(built.module), expected, file);
   modules++;
 }
 assert.ok(modules > 0, 'expected minified public modules');

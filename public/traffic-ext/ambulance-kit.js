@@ -68,7 +68,7 @@ function toGeometry(THREE, cut, lists) {
 }
 
 // ---- 색을 칠한 상자와 막대를 한 형상으로 ----
-function builder(THREE) {
+export function builder(THREE) {
   const P = [], N = [], C = [], W = [], m = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), col = new THREE.Color(), e = new THREE.Euler();
   const add = (g, hex, x, y, z, rx = 0, ry = 0, rz = 0, w = 0) => {
     const q = g.index ? g.toNonIndexed() : g; m.makeRotationFromEuler(e.set(rx, ry, rz)).setPosition(x, y, z); nm.getNormalMatrix(m); col.set(hex);
@@ -78,7 +78,7 @@ function builder(THREE) {
   return {
     box: (hex, x, y, z, w, h, d, o = {}) => add(new THREE.BoxGeometry(w, h, d), hex, x, y, z, o.rx, o.ry, o.rz, o.w),
     tube: (hex, a, b, r, w = 0, seg = 7) => { const d = [0, 1, 2].map(k => b[k] - a[k]), l = Math.hypot(...d), rx = Math.atan2(d[2], d[1]), rz = -Math.asin(max(-1, min(1, d[0] / l))); add(new THREE.CylinderGeometry(r, r, l, seg), hex, ...[0, 1, 2].map(k => (a[k] + b[k]) / 2), rx, 0, rz, w); },
-    wheel: (hex, x, y, z, r, w, k = 0) => add(new THREE.CylinderGeometry(r, r, w, 12), hex, x, y, z, 0, 0, PI / 2, k),
+    add, wheel: (hex, x, y, z, r, w, k = 0) => add(new THREE.CylinderGeometry(r, r, w, 12), hex, x, y, z, 0, 0, PI / 2, k),
     done() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.lift = new Float32Array(W); g.computeBoundingSphere(); return g; },
   };
 }
@@ -161,6 +161,12 @@ function writer(geo, rest, restN) {
 // 올린 구간 표시는 올린 뒤에 지운다. 안 지우면 쌓인다
 const once = q => { q.onUpload(function () { this.clearUpdateRanges(); }); return q; };
 
+/** 차 없이 들것만 쓰는 곳(헬기, 걸어온 구조대)에서 openVan 자리에 놓는 빈 껍데기 */
+export function noVan(THREE, x, y, z, { swing, dispose } = {}) {
+  const inside = new THREE.Mesh(new THREE.BufferGeometry(), null); for (const k of ['position', 'normal', 'color']) inside.geometry.setAttribute(k, new THREE.BufferAttribute(new Float32Array(0), 3)); inside.visible = false;
+  const root = new THREE.Group(); root.matrix.makeTranslation(x, y, z);
+  const van = { root, inside, open: 0, swing(k) { van.open = k; swing?.(k); }, step() {}, dispose() { inside.geometry.dispose(); dispose?.(); } }; return van;
+}
 /** 문을 열 수 있는 구급차 한 대. veil(ag, on): 길거리 배치에서 그 차를 숨긴다 */
 export function openVan(THREE, scene, ag, mat, veil) {
   const im = ag.im, src = im.rIM, slot = ag.slot, Inst = src.geometry.attributes.aSig.constructor; // 게임의 THREE 묶음에는 InstancedBufferAttribute가 없다

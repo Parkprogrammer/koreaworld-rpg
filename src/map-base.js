@@ -61,7 +61,8 @@ function pack(list, kind) {
 }
 
 export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
-  const grids = [new Map(), new Map(), new Map()],
+  const grids = [new Map(), null, new Map()],
+    country = [], // The nationwide roads are few but long: a list with [cells, way] instead of a grid of 100,000 cells.
     store = new WeakMap();
   let old = [],
     cur = [],
@@ -76,7 +77,13 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
     markBox,
     extraList,
     extraN,
-    extraLast;
+    extraLast,
+    px = 0,
+    pz = 0,
+    pt = 0,
+    ax = 0,
+    az = 0,
+    sent = 0;
   // Landmarks of the extra list in its order, their bounds four by four (reading them from 10,000 objects takes
   // some milliseconds on a phone), and the list as it was when they were found
   const halls = [],
@@ -131,6 +138,10 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
         v = max(v, r[i + 1]);
       }
       if (max(u - x, v - z) > (layer === 1 ? 224000 : 28000)) continue;
+      if (!grid) {
+        country.push([floor(x / T), floor(z / T), floor(u / T), floor(v / T), r]);
+        continue;
+      }
       cells(x, z, u, v, T, (i, j) => {
         const k = key(i, j);
         if (!grid.has(k)) grid.set(k, []);
@@ -205,18 +216,30 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
     cells(x - r, z - r, x + r, z + r, T, (i, j) => {
       const k = key(i, j);
       for (const a of grids[2].get(k) || []) links.add(a);
-      if (coarse)
-        for (const a of grids[inSeoul(i * T + T / 2, j * T + T / 2) ? 0 : 1].get(k) || []) overview.add(a);
+      if (!coarse) return;
+      if (inSeoul(i * T + T / 2, j * T + T / 2)) for (const a of grids[0].get(k) || []) overview.add(a);
+      else for (const [x0, z0, x1, z1, a] of country) if (x0 <= i && i <= x1 && z0 <= j && j <= z1) overview.add(a);
     });
     return { links, overview };
   }
 
   function paint(ctx, x, z, ppm, rq, fly, overview, local) {
-    const half = ceil(rq * ppm) + 100;
+    // At 1000 km/h the map moves 94 pixels a second. The picture then reaches further and lies ahead of the player,
+    // or it would run out before the next one is painted and every frame would draw the whole road net here.
+    const now = performance.now(), dt = (now - pt) / 1e3, spare = fly ? 220 : 100;
+    if (dt > .015) {
+      const vx = (x - px) / dt, vz = (z - pz) / dt, slow = !fly || dt > 1 || max(abs(vx), abs(vz)) > 1500;
+      ax = slow ? 0 : max(-110, min(110, vx * ppm * 1.2)) / ppm;
+      az = slow ? 0 : max(-110, min(110, vz * ppm * 1.2)) / ppm;
+      px = x; pz = z; pt = now;
+    }
+    const half = ceil(rq * ppm) + spare;
     const gap = (p) => max(abs(x - p.x), abs(z - p.z));
-    const use = ready && ready.ppm === ppm && ready.half === half && gap(ready) * ppm < 66;
-    const cx = use ? ready.x : round(x * ppm) / ppm,
-      cz = use ? ready.z : round(z * ppm) / ppm,
+    const use = ready && ready.ppm === ppm && ready.half === half && gap(ready) * ppm < spare * .66;
+    // New streets arrive all the time in a fast flight. They are gathered for a second, and then the picture moves ahead too.
+    const wait = use && fly && now - sent < 1000, keep = use && (!fly || wait);
+    const cx = keep ? ready.x : round((x + ax) * ppm) / ppm,
+      cz = keep ? ready.z : round((z + az) * ppm) / ppm,
       r = half / ppm;
     const col = streamer?.collider;
     const cover = (t) => {
@@ -231,7 +254,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
         cover(store.get(t));
       }
     });
-    if (!active) {
+    if (!active && !wait) {
       const extra = landmarks(col?.extra, cx, cz, r + 40);
       cur.length = 0;
       cells(cx - r - 100, cz - r - 100, cx + r + 100, cz + r + 100, S, (i, j) => {
@@ -243,6 +266,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
         cur.some((a, i) => old[i] !== a) ||
         extra !== ready.extra
       ) {
+        sent = now;
         const tiles = [],
           holes = [];
         for (let i = 0; i < cur.length; i++) {
@@ -294,7 +318,8 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
     dispose() {
       stop();
       image?.close?.();
-      for (const grid of grids) grid.clear();
+      for (const grid of grids) grid?.clear();
+      country.length = 0;
       old.length = cur.length = 0;
       halls.length = spans.length = seen.length = 0;
       ready = image = buffer = marks = extraList = extraLast = null;

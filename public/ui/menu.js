@@ -4,12 +4,13 @@ import { frameGuard } from '../lib/frame-guard.js';
 import { weakChip } from '../lib/weak-chip.js';
 import { levelInfo } from '../god/levels.js';
 import { nextStreak, alive, streakWon, WARP, GO } from '../lib/streak.js';
+import { reopen, LEAST, PIXELS } from '../lib/lite.js';
 import { graphicsChoice } from '../lib/graphics-choice.js';
 const LS = 'seoulworld.ui.v1', LP = 'seoulworld.lastpos.v1', D = document, $ = id => D.getElementById(id);
 const ld = k => { try { return JSON.parse(localStorage.getItem(k)); } catch {} };
 const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const DEF = { q: '', bat: 0, sens: 1, inv: 0, zoom: 100, mini: 1, mup: 0, dock: 1, tips: 1, guide: 0, snd: 0, fx: 1, oss: 'all', places: [] };
+const DEF = { q: '', bat: 0, sens: 1, inv: 0, zoom: 100, mini: 1, mup: 0, dock: 1, tips: 1, guide: 0, snd: 0, fx: 1, bus: 0, oss: 'all', places: [] };
 const MAXP = 12, MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
 export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad, toLL, toXZ, anyOpen, P, snap, getPerson }) {
@@ -23,7 +24,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   function apply() {
     st.sens = s.sens; st.invY = !!s.inv; st.fpsCap = s.bat ? 30 : 0;
     D.body.classList.toggle('ui-z', s.zoom !== 100); D.body.style.setProperty('--uiz', s.zoom / 100);
-    st.miniUp = s.mup;
+    st.miniUp = s.mup; st.busReal = !!s.bus;
     $('mini')?.classList.toggle('map-off', !s.mini);
     if ($('keys')) $('keys').style.display = s.dock ? '' : 'none';
     // 도시 거리 소리(journey/city-sounds.js, 합성음): 켤 때만 불러옴, 기본 꺼짐
@@ -41,15 +42,22 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // the menu still offers every preset, and a chosen one is kept.
   const weakGpu = !touch && weakChip(window.__game?.renderer);
   const defaultQuality = touch || weakGpu ? 'low' : desktop ? 'ultra' : 'high';
-  if (!levels.includes(s.q)) s.q = '';
-  if (s.q || desktop || weakGpu) env.setQuality(s.q || defaultQuality);
+  // The lowest preset (lib/lite.js) is Low with a cap on pixels, plain shaders and a small city, fixed when the page opens.
+  const lite = !!globalThis.__koopLite;
+  if (lite) s.q = 'lite'; else if (!levels.includes(s.q)) s.q = '';
+  if (s.q || desktop || weakGpu) env.setQuality(lite ? 'low' : s.q || defaultQuality);
   // 끊김 보호 (lib/frame-guard.js): 몇 초 동안 느리면 CPU와 GPU 중 어느 쪽이 막혔는지 보고 한 단계씩 낮추고,
   // 한동안 여유가 있으면 거꾸로 되돌린다. 화질을 직접 고른 경우에는 반사 갱신만 늦춘다.
   let slowSaid = 0;
   const qDown = { ultra: 'high', high: 'med', med: 'low' }, aim = touch ? 28 : 33; // PC: a steady 37 to 45 fps keeps the chosen look; only clearly uneven play steps down
-  const guard = frameGuard({ aim, grace: 20, actions: {
+  const guard = frameGuard({ aim: lite ? 28 : aim, grace: 20, deep: lite, actions: {
     dpr(f) {
-      const r = G()?.renderer; if (s.q || !r) return null;
+      const r = G()?.renderer; if (s.q && !lite && !touch || !r) return null; // a phone may blur a chosen preset a little, never leave it
+      if (lite) {
+        const was = r.getPixelRatio(), now = Math.max(Math.min(was, globalThis.__koopLite.cap?.() * Math.sqrt(LEAST / PIXELS) || .4), was * f); if (now >= was - .01) return null;
+        r.setPixelRatio(now);
+        return () => { if (Math.abs(r.getPixelRatio() - now) < .01) r.setPixelRatio(was); };
+      }
       // The WebGPU renderer lowers the world's resolution itself. Far behind even so, the canvas shrinks too:
       // rebuilding and sharpening the full picture costs a fifth of the frame on a UHD 770.
       if (r.ownsPace) {
@@ -88,6 +96,58 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   if (globalThis.__koopLeaner) toast('📱 휴대폰 메모리가 모자라 먼 곳의 건물을 줄였습니다 (메뉴, 설정에서 화질을 고르면 되돌아갑니다)');
   // The guard judges the typical frame of each second (median gap and work), so a few loading or streaming
   // hitches do not count as a slow device. Those have their own fixes (zero-hitch, sliced jobs).
+  // Still under 18 fps for 20 seconds after the guard had its turn: offer the lowest preset, once a visit. Never switched unasked,
+  // because the page has to open again. Not for who chose a preset above Low.
+  let crawl = 0, age = 0, lastSlow = 0;
+  if (lite && s.lited === 1) { s.lited = 2; save(); if (!globalThis.__koopBack) toast('🪶 최저 화질로 열었습니다. 메뉴, 설정에서 언제든 바꿀 수 있습니다', true); }
+  function offerLite(fps) {
+    if (lite || crawl < 0 || !fps || navigator.webdriver && !/[?&]offer=1/.test(location.search)) return;
+    // seconds by the clock: at one frame a second or less not every tick has a frame to judge
+    const now = performance.now() / 1e3, dt = Math.min(5, now - (lastSlow || now)); lastSlow = now;
+    if ((age += dt) < 45) return;
+    if (s.q && s.q !== 'low') { crawl = 0; return; }
+    if ((crawl = fps < 18 ? crawl + dt : 0) < 20 || isOpen || isBusy()) return;
+    crawl = -1;
+    showLite();
+  }
+  // 30차 비평: 폰에서 이 창이 첫 안내(#ui-coach)와 가로 폰 위 막대, 사람 알약을 덮었다. 폰에서는 작게 하고,
+  //   위 막대, 사람 알약, 첫 안내, 장소 묶음, 장소 카드와 겹치지 않는 첫 자리(위에서 아래로, 가로 폰은 오른쪽 자리도)에 둔다.
+  //   빈 자리가 없으면(장소 카드를 크게 펼친 때) 잠시 숨겼다가 자리가 나면 다시 보인다 (안내를 버리지 않음). 1초 점검(아래 setInterval)과 화면 돌림에 다시 잰다
+  const LITE_AVOID = ['mb-top', 'life-pill', 'ui-coach', 'explore-plan', 'hud', 'god-wish', 'mb-actions', 'mb-stick']; // god-wish, mb-actions, mb-stick: 소원 판 머리(접기 단추)와 폰 오른쪽 단추, 스틱을 누르는 손을 막지 않게
+  const liteRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => $('ui-lite') && placeLite()) : null;
+  function placeLite() {
+    const box = $('ui-lite'); if (!box || !D.body.classList.contains('mb-touch')) return;
+    box.classList.add('lite-m'); box.style.visibility = 'hidden'; box.style.top = box.style.left = ''; box.style.transform = '';
+    const R = e => e.getBoundingClientRect(), W = innerWidth, H = innerHeight, b0 = R(box), w = b0.width, h = b0.height;
+    const els = LITE_AVOID.map($).filter(Boolean); els.forEach(e => liteRO?.observe(e)); // 장소 카드를 펼치는 등 크기가 바뀌면 1초를 기다리지 않고 다시 잰다
+    const obs = els.filter(e => e.getClientRects().length && getComputedStyle(e).display !== 'none') /* 31차: 첫 안내가 막 열려 아직 투명한 동안에도 피한다. 32차: 소개 카드 동안 잠시 숨은 위 막대, 사람 알약도 (카드가 닫히면 바로 겹쳤다) */
+      .flatMap(e => [e, ...[...e.querySelectorAll('*')].slice(0, 160).filter(c => c.offsetParent !== null || getComputedStyle(c).position === 'fixed')]).map(R).filter(r => r.width > 4 && r.height > 4); // 상자 밖으로 넘치는 자식 글(펼친 장소 카드의 일정 줄)도 피한다
+    const hit = (x, y) => obs.some(r => Math.min(r.right, x + w) - Math.max(r.left, x) > 2 && Math.min(r.bottom, y + h) - Math.max(r.top, y) > 2);
+    const sa = D.createElement('i'); sa.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; D.body.append(sa);
+    const q = R(sa), [sl, sr, stp, sb] = [q.left, W - q.right, q.top, H - q.bottom].map(v => Math.max(0, v || 0)); sa.remove(); // 32차: 안전 영역(섬, 노치, 홈 막대) 안쪽에서만 고른다
+    const xs = [...new Set([b0.left, W - w - 8 - Math.max(sr, parseFloat(getComputedStyle(D.body).getPropertyValue('--mb-r')) || 0), 12 + sl].map(Math.round))].filter(x => x >= sl && x + w <= W - sr);
+    for (const x of xs) for (let y = 8 + stp; y + h <= H - 8 - sb; y += 4) if (!hit(x, y)) { Object.assign(box.style, { left: x + 'px', top: y + 'px', transform: 'none', visibility: '' }); return; }
+  }
+  addEventListener('resize', () => setTimeout(placeLite, 120));
+  addEventListener('click', () => $('ui-lite') && placeLite()); // 누름으로 카드가 펼쳐지면 같은 순간에 다시 잰다 (펼친 첫 프레임에도 겹치지 않게)
+  function showLite() {
+    $('ui-lite')?.remove();
+    const box = D.createElement('div'); box.id = 'ui-lite'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', '최저 화질');
+    box.innerHTML = '<p>화면이 많이 끊기네요. 최저 화질로 다시 열면 훨씬 가볍습니다. 있던 자리에서 이어집니다.</p><div><button type="button" class="ui-b pri">최저 화질로 열기</button><button type="button" class="ui-b">그대로 하기</button></div>';
+    const [yes, no] = box.querySelectorAll('button');
+    yes.onclick = () => { yes.disabled = true; pickLite('lite'); }; no.onclick = () => box.remove();
+    D.body.append(box); placeLite();
+  }
+  function pickLite(q) { save(); if (q !== 'lite') globalThis.__koopFull?.(); if (!reopen(q)) toast('이 브라우저가 설정을 저장하지 못해 화질을 바꿀 수 없습니다', true); else toast('🖥️ 있던 자리에서 다시 엽니다', true); }
+  const follow = () => G()?.mobile?.followPick?.();
+  // What is really drawn now. The buttons only show the choice, and a slow device draws fewer pixels than the choice asks for.
+  const NAMES = { low: '낮음', med: '보통', high: '높음', ultra: '최고', cinematic: '시네마틱' };
+  function nowDrawn() {
+    const el = $('pref-now'), r = G()?.renderer; if (!el || !r) return;
+    const p = r.ownsPace && r.picture, share = r.getPixelRatio() * (p ? p.scale : r.viewScale || 1) / (window.devicePixelRatio || 1);
+    el.textContent = `지금 화면: ${lite ? '최저' : NAMES[env.quality]}, 해상도 ${Math.round(Math.min(1, share) * 100)}%`;
+    el.nextElementSibling.hidden = !(p ? p.eased : guard.steps.length);
+  }
   const choice = graphicsChoice(), gaps = [], works = [], med = a => a.length ? a.sort((x, y) => x - y)[a.length >> 1] : 0;
   let lastT = 0;
   const watch = t => {
@@ -97,17 +157,29 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   };
   requestAnimationFrame(watch);
   setInterval(() => {
-    const g = G(); if (g) g.frameGuard = guard;
+    const g = G(); if (g) { g.frameGuard = guard; g.offerLite ||= showLite; } // offerLite: 겹침 검사(scripts/ui-overlap-check.mjs)가 같은 창을 띄워 잰다
+    placeLite();
+    if (isOpen && tab === 'set') nowDrawn();
     const gap = med(gaps), work = med(works); gaps.length = works.length = 0;
     if (choice.second(D.hidden || st.fpsCap || !(g?.worldFrames > 0) ? 0 : gap)) toast('🖥️ 새 그래픽이 이 기기에서 더 느려 다음부터 지금 그래픽으로 엽니다. 메뉴, 설정에서 바로 바꿀 수 있습니다', true);
     // The WebGPU renderer keeps the pace by resolution (src/webgpu/light/tiers.js). Once that is used up the guard helps.
     const r = g?.renderer; if (r?.ownsPace && !r.picture?.spent && !guard.steps.length) return;
     guard.sample(D.hidden || !gap ? 0 : 1000 / gap, work, st.fpsCap || 0);
+    offerLite(D.hidden || !gap || !(g?.worldFrames > 0) ? 0 : 1000 / gap);
   }, 1e3);
   apply();
 
   // 접속을 시작하면 바로 자동으로 돌아간다. 잠금은 이번 세션에만 적용한다.
   const sky = $('ui-sky');
+  // 메시지 받는 정도와 지난 메시지 (ui/messages.js)
+  const MSG_NOTE = { all: '소식과 구경거리 안내까지 모두 띄웁니다', normal: '하는 일과 보상을 띄우고, 소식과 구경거리는 지난 메시지에 모읍니다', min: '내가 누른 일의 답과 경찰, 부상, 사고, 연료만 띄웁니다. 길에서 뜨는 놀이 권유도 쉽니다' };
+  function showMsg() {
+    const M = globalThis.__koopMsg; if (!M) return;
+    $('msg-note').textContent = MSG_NOTE[M.level];
+    for (const b of root.querySelectorAll('[data-msg]')) { const on = b.dataset.msg === M.level; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    const clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    $('msg-past').querySelector('ol').innerHTML = M.log.map(q => `<li><time>${clock(q.at)}</time><span>${esc(q.msg)}</span></li>`).join('') || '<li><span>아직 메시지가 없어요</span></li>';
+  }
   function showSky() {
     const solo = G()?.online?.status().state === 'offline';
     sky.hidden = !solo;
@@ -126,7 +198,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     ['기본 조작', [
       ['이동', '왼쪽 아래를 누른 채 원하는 방향으로 끌어요.'],
       ['시점과 거리', '오른쪽 화면을 끌어 둘러보고 두 손가락으로 거리를 조절해요. 메뉴의 이동과 여행에서 시점을 전환해요.'],
-      ['달리기, 점프', '이동 중 달리기를 누르거나 점프를 탭하세요.'],
+      ['달리기, 점프', '이동 중 달리기를 누르거나 점프를 탭하세요. 낮은 담이나 난간 앞에서 점프하면 손으로 짚고 넘어가요.'],
       ['상호작용', '가까운 대상을 눌러요. 행동이 여러 개면 길게 누르거나 더보기를 눌러 선택해요.'],
       ['위치와 이동 정보', '현재 위치를 누르면 가까운 역과 높이가 보여요.'],
       ['몰입 모드', '설정에서 화면 숨기기를 선택하고 한 번 탭하면 돌아와요.'],
@@ -190,9 +262,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     travel.querySelector('[data-a=vehicle]').hidden = indoor;
     travel.querySelector('[data-a=vehicle] b').textContent = st.mode === 'drive' ? '내리기' : '차 타기';
     travel.querySelector('[data-k=KeyZ]').hidden = indoor || st.mode !== 'walk';
-    const viewButton=travel.querySelector('[data-k=KeyC]');
-    viewButton.hidden = st.mode === 'fly';
-    travel.querySelector('[data-k=KeyV] kbd').textContent=st.airRide?'Shift+V':'V';
+    const suit=st.mode==='fly',viewButton=travel.querySelector('[data-view]'),garage=travel.querySelector('[data-garage]');
+    viewButton.dataset.k=suit?'KeyV':'KeyC';viewButton.querySelector('kbd').textContent=suit?'V':'C';
+    garage.dataset.sh=suit||st.airRide?1:'';garage.querySelector('kbd').textContent=suit||st.airRide?'Shift+V':'V';
     for (const b of root.querySelectorAll('.ui-tabs button')) { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     for (const b of root.querySelectorAll('.ui-body')) b.hidden = b.dataset.p !== t;
     const p = here();
@@ -205,16 +277,18 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     for (const g of root.querySelectorAll('.ui-seg[data-s]')) for (const b of g.children) { const on = b.dataset.v === String(s[g.dataset.s]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
     const hint = $('cinema-hint');
     hint.hidden = s.q !== 'cinematic';
+    $('lite-hint').hidden = !lite;
     hint.previousElementSibling.hidden = !hint.hidden;
+    $('pref-1').nextElementSibling.hidden = lite;
     $('ui-favs').innerHTML = s.places.slice(0, 6).map((q, i) => `<button type="button" class="ui-b" data-go="${i}">⭐ ${esc(q.n)}</button>`).join('');
     for (const b of root.querySelectorAll('[data-g]')) { b.classList.toggle('on', !!s[b.dataset.g]); b.setAttribute('aria-pressed', !!s[b.dataset.g]); }
     const r = root.querySelector('[data-r]'); r.value = s.sens; r.nextElementSibling.textContent = s.sens.toFixed(1);
     G()?.screens?.header(root.querySelector('.ui-card'), 4);
     root.classList.toggle('settings-open', t === 'set');
     if (t === 'set') {
-      showSky();
+      showSky(); showMsg(); nowDrawn();
       const next = $('ui-next'), on = choice.isNew(), b = next.querySelector('button');
-      next.hidden = !choice.offered(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      next.hidden = lite || !choice.offered(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
       G()?.screens?.settings(root, snap);
     }
     if (t === 'quick') hub();
@@ -429,7 +503,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     next() { $('ui-next').querySelector('button').classList.toggle('on', !choice.isNew()); if (choice.change()) toast('🖥️ 있던 자리에서 다시 엽니다', true); },
     ossJoin() { window.open('https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/OPEN-SOURCE-CREDITS.md', '_blank', 'noopener'); },
     ossAll() { window.open(new URL('../project/#leaderboard', import.meta.url).href, '_blank', 'noopener'); },
-    reset() { env.pinTod(''); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); save(); env.setQuality(defaultQuality); apply(); render(); },
+    reset() { env.pinTod(''); globalThis.__koopMsg?.setLevel('normal'); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); if (lite) { s.q = 'lite'; return pickLite(''); } save(); follow(); env.setQuality(defaultQuality); apply(); render(); },
   };
 
   root.addEventListener('click', e => {
@@ -439,6 +513,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (b.classList.contains('ui-x')) return close();
     if (d.t) return render(d.t);
     if (d.sky != null) { env.pinTod(d.sky); return showSky(); }
+    if (d.msg) { globalThis.__koopMsg?.setLevel(d.msg); return showMsg(); }
     if (d.k) {
       close();
       return press(d.k, !!d.sh || !!st.airRide && d.k==='KeyV');
@@ -457,7 +532,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       return;
     }
     if (d.g) { s[d.g] = s[d.g] ? 0 : 1; save(); apply(); return render(); }
-    if (g) { s[g] = g === 'zoom' ? +d.v : d.v; save(); if (g === 'q') { globalThis.__koopFull?.(); env.setQuality(d.v || defaultQuality); } apply(); return render(); }
+    if (g === 'q' && (lite || d.v === 'lite')) return d.v !== s.q && pickLite(d.v);
+    if (g) { s[g] = g === 'zoom' ? +d.v : d.v; save(); if (g === 'q') { globalThis.__koopFull?.(); follow(); env.setQuality(d.v || defaultQuality); } apply(); return render(); }
     if (d.rn) {
       const q = s.places[+d.rn], inp = D.createElement('input'); inp.className = 'ui-in'; inp.value = q.n; inp.maxLength = 30;
       b.parentElement.firstElementChild.replaceWith(inp); inp.focus(); inp.select();
@@ -538,7 +614,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       // 23차 비평: 펼친 소원 카드(옆 패널)에서 Esc를 누르면 패널만 접혀야 하는데 전체 메뉴가 열렸다 (이 듣기가 먼저 받음)
       const side = D.querySelector('#god-wish:not(.min) > .hd');
       if (side && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); side.click(); return; }
-      if (!e.repeat && !D.pointerLockElement && !isBusy()) { e.stopImmediatePropagation(); open(); }
+      if (!e.repeat && !D.pointerLockElement && !G()?.racing?.active && !isBusy()) { e.stopImmediatePropagation(); open(); }
     } else if (isOpen && !e.code.startsWith('F')) e.stopImmediatePropagation();
   }, true);
 
@@ -590,15 +666,15 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const quickTip = $('key-suggestion');
   const showMap = ['M', '전국 지도', 'KeyM'];
   const tipEl = $('ui-tips'), TIPS = {
-    walk: [['/', '장소 검색', 'Slash'], ['R', '내 차 부르기', 'KeyR'], ['G', '슈트 변신 후 비행', 'KeyG'], ['F', '상호작용', 'KeyF']],
-    walkN: [['I', '지하철, 버스 앱', 'KeyI'], ['/', '장소 검색', 'Slash'], ['G', '슈트 변신 후 비행', 'KeyG']],
+    walk: [['C', '1인칭 시점', 'KeyC'], ['/', '장소 검색', 'Slash'], ['R', '내 차 부르기', 'KeyR'], ['G', '슈트 변신 후 비행', 'KeyG'], ['F', '상호작용', 'KeyF']],
+    walkN: [['C', '1인칭 시점', 'KeyC'], ['I', '지하철, 버스 앱', 'KeyI'], ['/', '장소 검색', 'Slash'], ['G', '슈트 변신 후 비행', 'KeyG']],
     st: [['U', '지하철 노선도', 'KeyU'], ['F', '상호작용', 'KeyF'], ['G', '슈트 변신 후 비행', 'KeyG']],
     talk: [['F', '말 걸기', 'KeyF'], ['/', '장소 검색', 'Slash'], showMap],
-    drive: [['Z', '자동 주행', 'KeyZ'], ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
+    drive: [['C', '1인칭 시점', 'KeyC'], ['Z', '자동 주행', 'KeyZ'], ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
     air: [showMap, ['Space', '상승'], ['Shift', '하강'], ['F', '내리기', 'KeyF']],
     boat: [showMap, ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
     ride: [showMap, ['B', '내리기', 'KeyB']],
-    fly: [['Z', '자동 비행', 'KeyZ'], ['Shift', '최고 1000km/h'], ['G', '착지', 'KeyG']],
+    fly: [['V', 'AI 보조 화면', 'KeyV'], ['Z', '자동 비행', 'KeyZ'], ['Shift', '최고 1000km/h'], ['G', '착지', 'KeyG']],
   };
   let tipK = '';
   function currentTip() {
@@ -697,6 +773,12 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     tm = setInterval(() => {
       if (D.hidden || isOpen || isBusy() || pm() || $('god-dn') || $('koop-me') ||
           D.body.matches('.hm-in, .ci-inside, .ui-modal') || getComputedStyle(coach).visibility === 'hidden' && !D.querySelector('#city-quiz.on, #journey-radio.on, #city-banner.on')) return reset(); // 23차: 도착 카드에 잠깐 숨은 동안에도 걸으면 다음 단계로
+      // 29차 비평: 가로 폰에서 운전, 비행 중에도 '왼쪽 스틱을 밀어 걸어 보세요'가 가운데에 남았다. 차나 날개로 움직였으면 걷기, 둘러보기 연습은 지난 것으로
+      if (guideStep < steps.length - 1 && /^(?:drive|fly|boat)$/.test(st.mode || '')) {
+        if (G()?.npc?.life?.n) return finishGuide();
+        guideStep = steps.length - 1;
+        return show();
+      }
       const now = performance.now(), dt = Math.min(250, now - last);
       last = now;
       // 15차 비평: 폰 조이스틱과 '일과 따라가기'는 키 입력이 없어 1/3에서 7분 넘게 멈췄다. 몸이 3 m 걸어가도 다음으로 (순간이동은 빼고)
@@ -722,12 +804,17 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     }, 400);
   }
 
-  return {
-    cycleQuality() { s.q = env.cycleQuality(levels); save(); },
+  const ui = {
+    cycleQuality() { if (lite) return toast('최저 화질입니다. 메뉴, 설정에서 바꿀 수 있습니다', true); s.q = env.cycleQuality(levels); save(); follow(); },
     open, close, startGuide, settings: s, photo, preview, daily, share,
     onMapOpen() { if (guideStep === 2 && coach.classList.contains('open')) finishGuide(); },
     get isOpen() { return isOpen; },
     addHelp(title, rows) { extra.push([title, rows]); if (isOpen && tab === 'help') render(); },
     addBusy: fn => busy.push(fn),
   };
+  // 게임패드(pad/pad.js): 단추를 누르거나 이미 연결되어 있을 때만 불러온다
+  const pad = () => import('../pad/pad.js').then(m => m.startPad(ui, toast)).catch(() => {});
+  let plugged = false; try { plugged = [...(navigator.getGamepads?.() || [])].some(Boolean); } catch {}
+  if (plugged) pad(); else addEventListener('gamepadconnected', pad, { once: true });
+  return ui;
 }

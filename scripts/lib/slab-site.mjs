@@ -18,7 +18,8 @@ const read=path=>readFileSync('public/'+path);
 const hash=raw=>createHash('sha256').update(raw).digest('hex');
 const centre=pts=>[0,1].map(axis=>pts.reduce((s,v,i)=>s+(i%2===axis?v:0),0)*2/pts.length);
 
-// parcels: [{index, was, key, h, pts?}] of one tile. key is the hash of the source record.
+// parcels: [{index, was, key, h, pts?, earlier?}] of one tile. key is the hash of the source record.
+// earlier is the height an older version of the generator gave the lot.
 function lowerParcels({tile,parcels},manifest,updates) {
   const info=manifest.chunks[tile.replace('_',',')], path='chunks/'+info.file;
   const raw=read(path), {tx,tz,buildings,roads}=decodeChunk(raw);
@@ -27,15 +28,15 @@ function lowerParcels({tile,parcels},manifest,updates) {
   const far=manifest.hlod.file, sky=updates.get(far)??read(far), blocks=decodeHLOD(Uint8Array.from(sky).buffer);
   const packed=()=>Buffer.from(encodeHLOD(blocks));
   assert.ok(packed().equals(sky));
-  for(const {index,was,key,h,pts,at,tint} of parcels) {
+  for(const {index,was,key,h,pts,at,tint,earlier=h} of parcels) {
     const b=buildings[index];
     if(hash(JSON.stringify(b))!==key)
-      assert.ok(b.hEst && Math.abs(b.h-h)<.051,'review parcel '+index+' '+hash(JSON.stringify(b)));
+      assert.ok(b.hEst && [h,earlier].some(v=>Math.abs(b.h-v)<.051),'review parcel '+index+' '+hash(JSON.stringify(b)));
     b.h=h;
     b.hEst=1;
     if(pts)b.pts=Float32Array.from(pts.flat());
     // The skyline proxy keeps its place. "at" is the centre of the source outline.
-    const proxies=blocks.filter(t=>Math.hypot(t.cx-at[0],t.cz-at[1])<.2 && [was,h].some(v=>Math.abs(v-t.h)<.06));
+    const proxies=blocks.filter(t=>Math.hypot(t.cx-at[0],t.cz-at[1])<.2 && [was,h,earlier].some(v=>Math.abs(v-t.h)<.06));
     assert.ok(proxies.length<=1);
     for(const proxy of proxies) {
       proxy.h=h;
@@ -81,38 +82,42 @@ function regrade(levels,updates) {
 
 // Houses that made way for the real building. They keep their index as a point.
 // rows: [{index, key, now?}] of one tile. key is the hash of the source record.
-// now is the height of a lot that rebuildParcels has already given to its successor.
-export function hideParcels(tile,rows) {
+// now is the height of a lot that rebuildParcels has already given to its successor, was the one an earlier version gave it.
+// keepSigns false also drops the shop signs that only this lot carried.
+export function hideParcels(tile,rows,keepSigns=true) {
   const manTxt=read('chunks/manifest.json').toString(), manifest=JSON.parse(manTxt), ck=tile.replace('_',',');
   const meta=manifest.chunks[ck], buf=read('chunks/'+meta.file), dec=decodeChunk(buf), targets=[];
-  for(const {index,key,now} of rows) {
+  for(const {index,key,now,was=now} of rows) {
     const b=dec.buildings[index];
-    if(isHiddenFootprint(b.pts) || b.hEst && Math.abs(b.h-now)<.051)continue;
+    if(isHiddenFootprint(b.pts) || b.hEst && [now,was].some(h=>Math.abs(b.h-h)<.051))continue;
     assert.equal(hash(JSON.stringify(b)),key,'review parcel '+index);
     const [cx,cz]=centre(b.pts);
     targets.push({ck,bi:index,h:b.h,P:b.pts,cx,cz});
   }
   if(!targets.length)return;
   assert.ok(process.argv.includes('--write'),'old houses still stand in '+tile);
-  hideBuildings({ROOT:process.cwd(),manifest,manTxt,chunks:new Map([[ck,{ck,meta,buf,dec}]]),targets,tag:'old houses',keepSigns:true});
+  hideBuildings({ROOT:process.cwd(),manifest,manTxt,chunks:new Map([[ck,{ck,meta,buf,dec}]]),targets,tag:'old houses',keepSigns});
 }
 
 // Give a retired parcel the outline and height of the building that replaced it.
 // rows: [{index, pts, h, k, tint, turned?}]. Its far block is added again.
 // turned lots do not follow the street grid, so their block takes the angle of the walls.
+// was: the height an earlier version gave this lot. Its far block follows.
 export function rebuildParcels(tile,rows) {
   const manTxt=read('chunks/manifest.json').toString(), manifest=JSON.parse(manTxt);
   const info=manifest.chunks[tile.replace('_',',')], path='chunks/'+info.file, raw=read(path);
   const {tx,tz,buildings,roads}=decodeChunk(raw), far=manifest.hlod.file, sky=read(far), blocks=decodeHLOD(Uint8Array.from(sky).buffer);
   const before = JSON.stringify(manifest.hlod.centres);
-  for(const {index,pts,h,k,turned,tint:[r,g,b]} of rows) {
+  for(const {index,pts,h,k,turned,was=h,tint:[r,g,b]} of rows) {
     const t=buildings[index], at=centre(t.pts);
-    assert.ok(isHiddenFootprint(t.pts) || t.hEst && Math.abs(t.h-h)<.051 && Math.hypot(...centre(pts.flat()).map((v,i)=>v-at[i]))<.1,'review parcel '+index);
+    assert.ok(isHiddenFootprint(t.pts) || t.hEst && [h,was].some(v=>Math.abs(t.h-v)<.051) && Math.hypot(...centre(pts.flat()).map((v,i)=>v-at[i]))<.1,'review parcel '+index);
     // Boxes of the far city are upright here: these lots follow the street grid.
     const [x0,x1]=[Math.min,Math.max].map(f=>f(...pts.map(p=>p[0]))), [z0,z1]=[Math.min,Math.max].map(f=>f(...pts.map(p=>p[1])));
     const {cx,cz,w,d,yaw}=turned?minAreaRect(pts.flat()):{cx:(x0+x1)/2,cz:(z0+z1)/2,w:x1-x0,d:z1-z0,yaw:0};
     if(h>=40) markFittedBlock(manifest.hlod,blocks,tile.replace('_',',')+'#'+index,t,cx,cz);
     Object.assign(t,{pts:Float32Array.from(pts.flat()),h,k,hEst:1});
+    const old=blocks.find(q=>Math.hypot(q.cx-cx,q.cz-cz)<.1&&Math.abs(q.h-was)<.1);
+    if(old)old.h=h;
     if(!blocks.some(q=>Math.hypot(q.cx-cx,q.cz-cz)<.1&&Math.abs(q.h-h)<.1))
       blocks.push({cx,cz,w,d,h,r,g,b,kind:k,yaw});
   }
@@ -219,13 +224,15 @@ export function installSlab(site,asset,coll,shapes,walls) {
     if(site.oldLabel) {
       const file='data/tower-names.json', text=read(file).toString(), rows=JSON.parse(text);
       assert.equal(JSON.stringify(rows)+'\n',text);
-      const kept=rows.filter(v=>!(v[7]===site.oldLabel && Math.hypot(v[0]-x,v[1]-z)<60));
-      assert.ok(rows.length-kept.length<=1);
+      // One name, or [[name, x, z]] for a model of several towers.
+      const labels=Array.isArray(site.oldLabel)?site.oldLabel:[[site.oldLabel,x,z]];
+      const kept=rows.filter(v=>!labels.some(([n,a,b])=>v[7]===n && Math.hypot(v[0]-a,v[1]-b)<60));
+      assert.ok(rows.length-kept.length<=labels.length);
       updates.set(file,Buffer.from(JSON.stringify(kept)+'\n'));
     }
   };
   installRetail({x,z,dem:heightAt(x,z),fitHeight,origin:manifest.origin,addresses:site.pins},{
-    id,name,gu:site.gu,h,r,near:1250,pre:330,ev:750,emissiveNight:1.05,walkableRoof:true,
+    id,name,gu:site.gu,h,r,near:site.near??1250,pre:site.near?120:330,ev:site.near?350:750,emissiveNight:1.05,walkableRoof:true,yOff:undefined, // a lift of the model it replaces does not fit this one
     coll:coll.map(c=>({...c,pts:c.pts.map(p=>p.map(v=>+v.toFixed(2)))})),
   },asset,shapes.map(([cx,y,cz,w,H,d,ry,color])=>
     ['b',fixed(cx),y,fixed(cz),fixed(w),fixed(H),fixed(d),fixed(ry),color]),english,walls);

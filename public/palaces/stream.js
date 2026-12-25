@@ -1,3 +1,4 @@
+import {gravel} from './footpaths.js';
 import {fetchModel,warm,mobile} from './delivery.js';
 import {survey} from './survey.js';
 import {story} from './stops.js';
@@ -25,10 +26,10 @@ function stoneFinish(T){
 
 // Keep only the nearest surveys resident. Hysteresis keeps doors stable while walking.
 export function surveyStream(T,root,loader,free,ground,prepare,install,release,renderer){
-  // Dense precincts keep the same near detail but release scans sooner.
+  // Dense precincts, and the four ranges round Jinseonmun, keep the same near detail but release scans sooner.
   const slots=survey.map(s=>({
     s,range:Math.hypot(s.size[0],s.size[2])*s.scale/2,
-    near:s.precinct?25:53,far:s.precinct?38:75
+    near:s.dense?20:s.precinct?25:53,far:s.dense?32:s.precinct?38:75
   }));
   let pending=0,closed=false,lastX=Infinity,lastZ=Infinity,dirty=true,revision=0;
   function drop(a){
@@ -49,7 +50,7 @@ export function surveyStream(T,root,loader,free,ground,prepare,install,release,r
       if(closed||signal.aborted||a.distance>a.far){free(scene);return}
       const frame=new T.Group(),model=new T.Group();
       frame.name='survey-'+s.id;
-      frame.position.set(s.x,ground(s.x,s.z)-s.base*s.scale,s.z);
+      frame.position.set(s.x,s.y??ground(s.x,s.z)-s.base*s.scale,s.z);
       frame.rotation.y=s.yaw;frame.scale.setScalar(s.scale);
       scene.position.set(...s.pivot).multiplyScalar(-1);
       scene.traverse(o=>{
@@ -111,11 +112,24 @@ export function surveyStream(T,root,loader,free,ground,prepare,install,release,r
     }catch(e){if(signal.aborted)return;a.retry=performance.now()+30000;console.warn('Survey',s.id,e)}
     finally{a.job=null;a.busy=false;pending--;dirty=true}
   }
+  let westTrail;
+  function removeTrail(){
+    if(!westTrail)return;
+    westTrail.removeFromParent();
+    free(westTrail);
+    westTrail=null;
+  }
   function update(x,z){
     if(closed)return;
     if(!dirty&&Math.hypot(x-lastX,z-lastZ)<1&&performance.now()<next)return;
     next=performance.now()+1200;
     lastX=x;lastZ=z;dirty=false;
+    const distance=Math.hypot(x-1370,z+810);
+    if(distance>370)removeTrail();
+    if(distance<305&&!westTrail){
+      westTrail=gravel(T,ground);
+      root.add(westTrail);
+    }
     for(const a of slots){
       a.distance=Math.hypot(x-a.s.x,z-a.s.z)-a.range;
       if(a.distance>a.far){a.job?.abort();if(a.obj)drop(a)}
@@ -145,5 +159,5 @@ export function surveyStream(T,root,loader,free,ground,prepare,install,release,r
     if(!prior||changed)return e.surveyCuts.length;
     return prior.length!==e.surveyCuts.length||e.surveyCuts.some(c=>!prior.some(p=>p.obj===c.obj));
   }
-  return {update,masks,dispose(){closed=true;for(const a of slots){a.job?.abort();if(a.obj)drop(a)}}};
+  return {update,masks,dispose(){closed=true;removeTrail();for(const a of slots){a.job?.abort();if(a.obj)drop(a)}}};
 }

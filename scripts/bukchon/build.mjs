@@ -12,25 +12,29 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { NodeIO, Document, Format } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
-import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import { ROOT, around, building, chunk, heightAt, inPoly, toLL, toXZ } from './site.mjs';
 import { plan, lowest } from './plan.mjs';
 import { hall } from './shapes-west.mjs';
 import { Mesh, Frame, COL, HW, lin, box, doorway, gateHouse, roof, side, steps, stone, tiledWall, wall } from './kit.mjs';
 import { flyingEaves, terrace } from './shapes-south.mjs';
+import { village } from './shapes-namsangol.mjs';
 
-export const AREAS = { gahoe: 1, gyedong: 2, samcheong: 3, jaedong: 4 };
+export const AREAS = { gahoe: 1, gyedong: 2, samcheong: 3, jaedong: 4, ikseon: 5, namsangol: 0 };
+export const idOf = name => AREAS[name] ? `palace-hanok-bukchon-${AREAS[name]}` : `palace-hanok-${name}`;
 const DATA = path.join(ROOT, 'data/palaces/bukchon'), r2 = v => Math.round(v * 100) / 100;
 export const load = area => JSON.parse(fs.readFileSync(path.join(DATA, area + '.json'), 'utf8'));
 const others = keys => { const s = new Set(keys); return s; };
 
 /** Turns the quarter: a wing whose ridge runs along v is drawn in a frame turned by 90 degrees. */
-const along = (F, w) => w.axis === 'u' ? { f: F, U0: w.u0, U1: w.u1, V0: w.v0, V1: w.v1, lo: 'u0', hi: 'u1' }
+export const along = (F, w) => w.axis === 'u' ? { f: F, U0: w.u0, U1: w.u1, V0: w.v0, V1: w.v1, lo: 'u0', hi: 'u1' }
   : { f: new Frame(F.x, F.z, F.a + Math.PI / 2), U0: w.v0, U1: w.v1, V0: -w.u1, V1: -w.u0, lo: 'v0', hi: 'v1' };
 
 export function buildArea(name) {
   const A = load(name), [ox, oz] = toXZ(A.center), oy = r2(heightAt(ox, oz)), M = new Mesh(), coll = [], far = [], report = { houses: 0, wings: 0, walls: 0, gates: 0, lane: [], gone: [] };
   const all = Object.keys(AREAS).filter(a => fs.existsSync(path.join(DATA, a + '.json'))).flatMap(a => Object.keys(load(a).houses));
+  // `lanes` of the area file stand in for the lanes of the chunks where those run through the houses
+  const own = A.lanes?.flatMap(({ w, line }) => { const P = line.map(toXZ); return P.slice(1).map((q, i) => ({ a: P[i], b: q, w })); });
   const hidden = others(all), H0 = Object.entries(A.houses).flatMap(([k, v]) => v.parts ? v.parts.map(q => [k, q]) : [[k, v]]);
   // Fine parts deep inside a block: nobody in a lane looks up at the eaves there
   let open = false; // a house with `parts` has a yard to walk in
@@ -74,7 +78,7 @@ export function buildArea(name) {
     }
     const xs = b.pts.map(p => p[0]), zs = b.pts.map(p => p[1]), R = around(Math.min(...xs) - 30, Math.min(...zs) - 30, Math.max(...xs) + 30, Math.max(...zs) + 30), mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2;
     const close = R.buildings.filter(q => q.key !== key && q.pts.some(([x, z]) => Math.hypot(x - mx, z - mz) < 40)).flatMap(q => { const h = A.houses[q.key] ?? {}; return h.hide ? [] : (h.parts ?? [h]).map(v => v.outline?.map(toXZ) ?? q.pts); });
-    const p = plan(b, set, { others: close, lanes: R.lanes.filter(l => Math.hypot((l.a[0] + l.b[0]) / 2 - mx, (l.a[1] + l.b[1]) / 2 - mz) < 45 + Math.hypot(l.a[0] - l.b[0], l.a[1] - l.b[1]) / 2) });
+    const p = plan(b, set, { others: close, lanes: (own ?? R.lanes).filter(l => Math.hypot((l.a[0] + l.b[0]) / 2 - mx, (l.a[1] + l.b[1]) / 2 - mz) < 45 + Math.hypot(l.a[0] - l.b[0], l.a[1] - l.b[1]) / 2) });
     if (p.notes.length) report[p.notes[0]].push(key);
     if (!p.wings.length) continue;
     report.houses++;
@@ -90,6 +94,7 @@ export function buildArea(name) {
         const door = w.sides.filter(s => s.style === 'court').sort((a, b) => b.len - a.len)[0], m = door && F.p((door.a[0] + door.b[0]) / 2 + door.d[0] * 1.8, 0, (door.a[1] + door.b[1]) / 2 + door.d[1] * 1.8);
         terrace(M, F, w.w, floor - i * .01, low, { front: door?.k, ground: m ? heightAt(m[0], m[2]) : low }); flyingEaves(M, F, w, eave, y1 + .2);
       }
+      if (set.steps) { const o = .8, q = [[w.w.u0 - o, w.w.v0 - o], [w.w.u1 + o, w.w.v1 + o]], t = solid(F, q[0][0], q[1][0], q[0][1], q[1][1], floor - i * .01); anchor(F, q[0][0] + .1, q[0][1] + .1, t.low); }
       for (const s of w.sides) {
         const L = s.len, P = k => [s.a[0] + (s.b[0] - s.a[0]) * k / L, s.a[1] + (s.b[1] - s.a[1]) * k / L], seed = p.H + i;
         const part = (s0, s1) => { if (s1 - s0 < .1) return; stone(M, F, P(s0), P(s1), low - .4, floor, s.d); side(M, F, P(s0), P(s1), s.d, floor, { style: s.style, base: p.base, seed, hw }); };
@@ -111,6 +116,7 @@ export function buildArea(name) {
     }
   }
   M.bare = false;
+  if (A.village) village(M, A.village, { solid, anchor, tiled, toXZ, heightAt, report });
   // Walls and gates that the area file draws by hand
   for (const q of A.walls ?? []) {
     const pts = q.line.map(toXZ), W = new Frame(0, 0, 0);
@@ -150,28 +156,52 @@ function strips(d, ox, oz) {
   });
   return { idx: order.flatMap(t => [d.idx[t * 3], d.idx[t * 3 + 1], d.idx[t * 3 + 2]]), list: { z, p0, w: STRIP, at: [...at, n * 3], q0, q1 } };
 }
+/** Plainer forms of the standard part for the distance: [metres from which one is drawn, error in metres, smallest triangle in square metres].
+ *  They use the corners of the standard part, so only the index grows. The error stays near one point of a phone screen. */
+const FAR = [[220, .3, .3], [450, .7, 1]], CELL = 48;
+/** The standard part and its plain forms, sorted by cells of CELL metres. A house stands in one cell with all its pieces.
+ *  std: first index of every cell and the end, far: the same for each plain form (counted from the start of the plain forms), box: x0, z0, x1, z1 of every cell. */
+function levels(k, ox, oz) {
+  const n = k.pos.length / 3, P = Float32Array.from(k.pos, (v, i) => v - (i % 3 === 1 ? 0 : i % 3 ? oz : ox)), par = Array.from({ length: n }, (_, i) => i), root = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
+  for (let t = 0; t < k.idx.length; t += 3) { const a = root(k.idx[t]); par[root(k.idx[t + 1])] = a; par[root(k.idx[t + 2])] = a; }
+  const sum = new Map(); for (let i = 0; i < n; i++) { const r = root(i); let s = sum.get(r); if (!s) sum.set(r, s = [0, 0, 0]); s[0] += P[i * 3]; s[1] += P[i * 3 + 2]; s[2]++; }
+  const cells = new Map(), key = i => { const [x, z, m] = sum.get(root(i)); return Math.floor(x / m / CELL) + ',' + Math.floor(z / m / CELL); };
+  for (let t = 0; t < k.idx.length; t += 3) { const c = key(k.idx[t]); if (!cells.has(c)) cells.set(c, [1e9, 1e9, -1e9, -1e9]); const b = cells.get(c); for (let j = 0; j < 3; j++) { const x = P[k.idx[t + j] * 3], z = P[k.idx[t + j] * 3 + 2]; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } }
+  const names = [...cells.keys()], sorted = idx => {
+    const by = new Map(names.map(c => [c, []])); for (let t = 0; t < idx.length; t += 3) by.get(key(idx[t])).push(idx[t], idx[t + 1], idx[t + 2]);
+    const out = [], at = []; for (const list of by.values()) { at.push(out.length); for (const v of list) out.push(v); } return { idx: out, at: [...at, out.length] };
+  };
+  const tri = (I, t) => { const [a, b, c] = [0, 1, 2].map(j => P.subarray(I[t + j] * 3, I[t + j] * 3 + 3)), u = [0, 1, 2].map(j => b[j] - a[j]), w = [0, 1, 2].map(j => c[j] - a[j]), m = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...m); return [l / 2, m[1] / (l || 1)]; };
+  const only = (I, f) => { const o = []; for (let t = 0; t < I.length; t += 3) if (f(...tri(I, t))) o.push(I[t], I[t + 1], I[t + 2]); return o; };
+  // The undersides of eaves are out of sight from far away
+  const std = sorted(k.idx), open = Uint32Array.from(only(k.idx, (_, y) => y > -.35)), idx = [], far = [];
+  for (const [d, error, least] of FAR) { const q = sorted(only(MeshoptSimplifier.simplify(open, P, 3, 0, error, ['ErrorAbsolute', 'Prune', 'Permissive'])[0], a => a > least)); far.push({ d, at: q.at.map(v => v + idx.length) }); for (const v of q.idx) idx.push(v); }
+  return { std: std.idx, idx, list: { std: std.at, far, box: [...cells.values()].flatMap(([a, b, c, d]) => [Math.floor(a), Math.floor(b), Math.ceil(c), Math.ceil(d)]) } };
+}
 /** Two draws: the kit picture and the roof tiles, both shared files in heroes/tex. */
-async function write({ M, ox, oy, oz }, id) {
-  await MeshoptEncoder.ready; await MeshoptDecoder.ready;
+export async function write({ A, M, ox, oy, oz }, id, picture = A?.atlas ?? 'bukchon-atlas', glow = null) {
+  await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
   const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(id), tx = {}; let tris = 0, verts = 0, reach = 0;
   doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   const acc = (a, t, n = false) => doc.createAccessor().setBuffer(buf).setType(t).setArray(a).setNormalized(n);
   // Fine parts follow the standard ones, sorted in strips: the game copies only the strips near the camera behind the standard part
   for (const [kind, raw] of Object.entries(M.parts)) {
-    const flat = kind !== 'giwa', k = weld(raw.s, flat), d = weld(raw.d, flat), S = k.idx.length, base = k.pos.length / 3, cut = d.idx.length && strips(d, ox, oz);
-    const pos = k.pos.concat(d.pos), uv = k.uv.concat(d.uv), nor = k.nor.concat(d.nor), idx = cut ? k.idx.concat(cut.idx.map(v => v + base)) : k.idx, nv = pos.length / 3;
+    const flat = kind !== 'giwa', k = weld(raw.s, flat), d = weld(raw.d, flat), S = k.idx.length, base = k.pos.length / 3, cut = d.idx.length && strips(d, ox, oz), L = levels(k, ox, oz);
+    const pos = k.pos.concat(d.pos), uv = k.uv.concat(d.uv), nor = k.nor.concat(d.nor), fine = cut ? cut.idx.map(v => v + base) : [], F = S + fine.length, idx = L.std.concat(fine, L.idx), nv = pos.length / 3;
     let ext = 0; const P = pos.map((v, i) => v - [ox, oy, oz][i % 3]); for (let i = 0; i < P.length; i++) { ext = Math.max(ext, Math.abs(P[i])); if (i % 3 !== 1) reach = Math.max(reach, Math.abs(P[i])); }
     const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; uv.forEach((v, i) => { lo[i & 1] = Math.min(lo[i & 1], v); hi[i & 1] = Math.max(hi[i & 1], v); });
     // Whole repeats may be dropped from the offset without a change in the picture
     tx[kind] = { offset: [lo[0] - Math.floor(lo[0]), lo[1] - Math.floor(lo[1])], scale: [hi[0] - lo[0], hi[1] - lo[1]] };
+    // An area with its own picture has twice the height of rows
+    if (A?.atlas && kind === 'atlas') tx[kind] = { offset: [lo[0] - Math.floor(lo[0]), lo[1] / 2], scale: [hi[0] - lo[0], (hi[1] - lo[1]) / 2] };
     const mat = doc.createMaterial(kind).setRoughnessFactor(kind === 'giwa' ? .74 : .86).setMetallicFactor(0).setDoubleSided(false).setBaseColorFactor(kind === 'giwa' ? [...lin(COL.tile), 1] : [1, 1, 1, 1]);
     const prim = doc.createPrimitive().setMaterial(mat).setIndices(acc(nv > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 'SCALAR'))
       .setAttribute('POSITION', acc(Int16Array.from(P, v => Math.round(v / ext * 32767)), 'VEC3', true))
       .setAttribute('TEXCOORD_0', acc(Uint16Array.from(uv, (v, i) => Math.round((v - lo[i & 1]) / (hi[i & 1] - lo[i & 1]) * 65535)), 'VEC2', true));
     if (kind === 'giwa') prim.setAttribute('NORMAL', acc(Int8Array.from(nor, v => Math.round(v * 127)), 'VEC3', true));
     const node = doc.createNode(`${id}-${kind}`).setScale([ext, ext, ext]).setMesh(doc.createMesh(kind).addPrimitive(prim));
-    if (cut) node.setExtras({ standardCount: S, standardVerts: base, strips: { ...cut.list, at: cut.list.at.map(v => v + S), most: Math.max(...cut.list.at.map((v, i, t) => t[Math.min(t.length - 1, i + 120 / STRIP + 1)] - v)) } });
+    node.setExtras({ standardCount: S, standardVerts: base, levels: { ...L.list, far: L.list.far.map(q => ({ ...q, at: q.at.map(v => v + F) })) }, ...(cut && { strips: { ...cut.list, ...(A?.reach && { reach: A.reach }), at: cut.list.at.map(v => v + S), most: Math.max(...cut.list.at.map((v, i, t) => t[Math.min(t.length - 1, i + 120 / STRIP + 1)] - v)) } }) });
     scene.addChild(node); tris += idx.length / 3; verts += nv;
   }
   const io = new NodeIO().registerExtensions([KHRMeshQuantization, EXTMeshoptCompression]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
@@ -180,9 +210,11 @@ async function write({ M, ox, oy, oz }, id) {
   const order = [main, ...json.buffers.map((_, i) => i).filter(i => i !== main)], map = new Map(order.map((o, n) => [o, n]));
   json.buffers = order.map(i => json.buffers[i]); delete json.buffers[0].uri; json.buffers[0].byteLength = bin.length;
   for (const v of json.bufferViews) { v.buffer = map.get(v.buffer); const m = v.extensions?.EXT_meshopt_compression; if (m) m.buffer = map.get(m.buffer); }
-  const files = { atlas: 'bukchon-atlas', giwa: 'palace-giwa' }, kinds = json.materials.map(m => m.name);
+  const files = { atlas: picture, giwa: 'palace-giwa' }, kinds = json.materials.map(m => m.name);
   json.images = kinds.map(k => ({ name: files[k], mimeType: 'image/jpeg', uri: `tex/${files[k]}.jpg` })); json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }]; json.textures = kinds.map((_, i) => ({ source: i, sampler: 0 }));
   json.materials.forEach((m, i) => { m.name = `Bukchon_${kinds[i]}`; m.pbrMetallicRoughness.baseColorTexture = { index: i, extensions: { KHR_texture_transform: tx[kinds[i]] } }; });
+  // A picture of what shines at night uses the same places as the kit picture
+  if (glow) { json.images.push({ name: glow, mimeType: 'image/jpeg', uri: `tex/${glow}.jpg` }); json.textures.push({ source: json.images.length - 1, sampler: 0 }); const i = kinds.indexOf('atlas'); Object.assign(json.materials[i], { emissiveFactor: [1, 1, 1], emissiveTexture: { index: json.textures.length - 1, extensions: { KHR_texture_transform: tx.atlas } } }); }
   json.extensionsUsed = [...new Set([...json.extensionsUsed, 'KHR_texture_transform'])];
   const pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, c)]), J = pad(Buffer.from(JSON.stringify(json)), 32), B = pad(bin, 0), h = Buffer.alloc(20), k = Buffer.alloc(8);
   h.writeUInt32LE(0x46546c67, 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + J.length + B.length, 8); h.writeUInt32LE(J.length, 12); h.writeUInt32LE(0x4e4f534a, 16); k.writeUInt32LE(B.length, 0); k.writeUInt32LE(0x004e4942, 4);
@@ -214,8 +246,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   if (args[0] === '--list') { for (const key of args.slice(2)) { const b = building(key), p = plan(b, load(args[1]).houses[key] ?? {}, { ...{ lanes: around(...[-40, -40].map((d, i) => b.pts[0][i] + d), ...[40, 40].map((d, i) => b.pts[0][i] + d)).lanes }, others: [] }); console.log(key, 'height', b.h, 'front', p.front, 'floor', p.floor?.toFixed(1), 'notes', p.notes.join(), p.wings.map(w => `\n  ${w.axis} ${(w.u1 - w.u0).toFixed(1)} x ${(w.v1 - w.v0).toFixed(1)} ends ${w.ends}`).join('')); } process.exit(); }
   const want = args.length ? args : Object.keys(AREAS);
   for (const name of want) {
-    if (!AREAS[name]) throw Error(`unknown area ${name}`);
-    const id = `palace-hanok-bukchon-${AREAS[name]}`, B = buildArea(name), w = await write(B, id); register(B, id, w.reach);
+    if (!(name in AREAS)) throw Error(`unknown area ${name}`);
+    const id = idOf(name), B = buildArea(name), w = await write(B, id); register(B, id, w.reach);
     const { lane, gone, ...n } = B.report; console.log(name, id, n, { triangles: w.tris, standard: w.standard, vertices: w.verts, colliders: B.coll.length, KB: Math.round(w.bytes / 1024), reach: Math.round(w.reach) }, `lane through the middle: ${lane.length}`, lane.join(' '), gone.length ? `nothing left: ${gone.join(' ')}` : '');
   }
   fs.writeFileSync(path.join(ROOT, 'src/bukchon-mask.js'), `// Built by scripts/bukchon/build.mjs from data/palaces/bukchon/*.json. Do not edit.\n// 1 = this building of the chunk is replaced by a Bukchon hanok model.\nexport default ${JSON.stringify(mask(), null, 1)};\n`);

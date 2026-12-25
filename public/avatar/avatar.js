@@ -149,13 +149,15 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   }).catch(e => console.warn('[avatar]', e));
 
   // 몸은 public/people/player.js가 만든다. 프로필은 바로 바뀌고, 옷을 받는 동안에는 입고 있던 몸이 남는다. 첫 몸이 오기 전에는 아무도 보이지 않는다
+  let standing = false; // 몸이 화면에 한 번이라도 섰는가 (로딩 화면이 기다린다)
   let player = null, playerP = null, wornP = null, fitP = null, fit = null, clip = null;
   const wearReal = p => { const mine = playerP ||= import('../people/player.js').then(m => m.createPlayer(skins.casual, localSkin)); return mine.then(x => { if (mine !== playerP) return x.dispose(); player = x; return x.wear(p); }).catch(e => giveUp('player', e)); };
   const offs = [onGiveUp(() => { player?.dispose(); player = playerP = fitP = fit = null; }), onAgain(() => { if (prof) wornP = wearReal(prof); })];
   function wear(p) {
     // 시작할 때 서 있던 간단한 대역은 치운다
     if (!prof) for (const c of skins.casual?.children || []) if (c.name !== AVC[22]) c.visible = false;
-    prof = p; worn++; status = 'ready'; if (wanted()) wornP = wearReal(p);
+    prof = p; worn++; status = 'ready'; if (!wanted()) return;
+    const body = wornP = wearReal(p); void body.finally(() => { if (wornP === body) standing = true; });
   }
 
   let firstLook = null, fails = 0, retryT = 0;
@@ -176,6 +178,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     clearTimeout(retryT); if (fails < 8) retryT = setTimeout(() => { if (!prof) ensureReady(); }, 1500 * 2 ** Mn(5, fails++));
     return false;
   }));
+  // The part list and the module of the body, for apply() later. Nothing is built or worn (npc-spawn.js, behind the start screen).
+  const preload = () => Promise.all([fetch(resA(MPATH)).then(r => r.arrayBuffer()), wanted() && import('../people/player.js')]);
 
 
   function saveProfile(profile) {
@@ -753,7 +757,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   }
   if (D) ensureUI();
   return {
-    get status() { return status; }, get ready() { return status === 'ready'; }, get wardrobeOpen() { return wOpen; },
+    get status() { return status; }, get ready() { return status === 'ready'; }, get standing() { return standing || status === 'ready' && !wanted(); }, get wardrobeOpen() { return wOpen; },
     get wornGeneration() { return worn; },
     get portraitImage() { return portraitProfile === prof ? portrait : null; },
     get profile() { return prof ? structuredClone(prof) : null; },
@@ -761,7 +765,21 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     get parts() { return order.map(id => { const p = parts.get(id); return { id, body: p.body, slot: p.slot, label: lbl(p) }; }); },
     get clip() { return clip; }, get realistic() { return wanted(); }, set motion(v) { motion.force = v; },
     setShadowCast(v) { player?.shadow(!!v); },
-    ensureReady, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, gesture: name => player?.body?.acts.start(name), sit: height => motion.sit(height),
+    // For the hairdresser's chair (public/interact/salon.js): put a cut or a colour on, keep or undo it
+    async hairdresser() {
+      if (!await ensureReady()) return null; if (getPerson?.() === skins.suit) setSkinMode?.('avatar', true); const first = structuredClone(prof);
+      return {
+        styles: [...hairCuts, ...UI.hairStyles].map(([id, name], tile) => ({ id, name, tile })).filter(h => parts.has(hairSource(h.id))), colours: UI.swatch.hair,
+        get now() { return { id: prof.hair || prof.head, colour: prof.colors.hair || null }; }, get changed() { return JSON.stringify(prof) !== JSON.stringify(first); },
+        put({ id, colour }) {
+          const p = structuredClone(prof); if (colour) p.colors.hair = colour;
+          if (id) { if (!UI.hairTargets.has(p.head)) p.head = [...UI.hairTargets].find(h => parts.get(h)?.body === p.body) || p.head; p.hair = id === p.head ? null : id; }
+          wear(normalize(p));
+        },
+        undo: () => wear(first), keep: () => saveProfile(prof),
+      };
+    },
+    ensureReady, preload, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, gesture: name => player?.body?.acts.start(name), sit: height => motion.sit(height),
     dispose() {
       if (D) closeW(true);
       for (const off of offs) off(); player?.dispose(); player = playerP = null;

@@ -14,7 +14,8 @@
 // (Gangnam-daero at 21 h: asphalt 125, paving 197, brighter than the shop windows at 173). At 4.5 asphalt reads 76 and
 // paving 121, against 35 to 69 and 104 to 174 on a night photograph of the same street
 // (https://commons.wikimedia.org/wiki/File:Gangnam-daero.jpg). The value is an estimate fitted to that one photograph.
-// Raise it here (and the copy in src/webgpu/light/city-lights.js) if nights should be brighter.
+// Raise it here (and the copy in src/webgpu/light/city-lights.js) if nights should be brighter. How far the pools under the
+// masts stand out from the road between them is POOL below.
 export const STRENGTH = 4.5;
 import { createBlockShade } from './block-shade.js';
 
@@ -110,7 +111,13 @@ if (spotLight.decay < 0.) {
 // Share of the light left r metres from the foot of a lamp at height h. Street
 // optics throw light sideways to even out the road, so it falls off more slowly
 // than from a bare bulb. The factor .75 is an estimate of that spread.
-export const falloff = (r, h) => (1 + .75 * (r / h) ** 2) ** -1.5;
+//
+// A boulevard mast (its light hangs at MAST) also throws a stronger core below itself: POOL more at its foot, gone about
+// CORE * 2 mast heights away. With the lamp level at a quarter (STRENGTH) the even spread alone left no pool to be seen on
+// Gangnam-daero. The core lifts the ground under the mast by about half and leaves the dark road between masts as it is.
+// Estimates (추정), by eye: real fittings differ, and no photometric file of a Seoul mast was at hand.
+export const MAST = 9.9, POOL = .95, CORE = .8;
+export const falloff = (r, h) => (1 + .75 * (r / h) ** 2) ** -1.5 + (Math.abs(h - MAST) < .01 ? POOL * Math.exp(-((r / h / CORE) ** 2)) : 0);
 
 // Most shops light their front until about ten, then close one by one (estimate).
 export const openShare = hour => {
@@ -139,12 +146,13 @@ const levelNow = tod => {
 // Strengths are relative to a street lamp and estimated, as are the lamp
 // positions themselves. Shop fronts come from the ground floor signs. A ninth
 // entry in a row scales its light, a tenth its reach (floodlit landmark walls). An eleventh
-// says that the list already follows the hour, shop by shop. A front is a large pane, so its light
+// says that the list already follows the hour, shop by shop. A twelfth is for bare bulbs, as warm as an alley lamp. A front is a large pane, so its light
 // falls off slowly: at 4.5 m still about half of what it gives close to the glass.
 // FRONT: light of a lit shop front on the paving before it, against a street lamp at its foot. On night photographs
 // of Gangnam-daero the paving before lit fronts is two to three times as bright as the carriageway under the lamps
 // (https://commons.wikimedia.org/wiki/File:Gangnam-daero.jpg); at .42 it was no brighter than the road. Estimate
 // (추정) from that picture, not a measured illuminance.
+const NONE = [];
 export const FRONT = .75;
 // Painted shops of ordinary buildings, where no sign on the same wall stands for them already.
 export function unsigned(rows, painted = []) {
@@ -190,9 +198,9 @@ export function glowSources(lamps, low, fronts = [], open = 1, out = [], screens
   out.length = 0;
   // Screens stand upright, so they reach far for their strength. Pale blue is what their changing pictures add up to.
   for (const p of screens) out.push({ x: p.x, z: p.z, y: p.y, h: 5, r: 24, k: .55, w: 2 });
-  for (const p of lamps) { const x = p.tee ? p.x : p.hx, z = p.tee ? p.z : p.hz; if (!underDeck(deck, x, z, p.y)) out.push({ x, z, y: p.y, h: 9.9, r: 50, k: p.tee ? 1.25 : 1, w: lampWhite(p.w, inner) }); }
-  low.forEach((list, i) => { for (const p of list) out.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.h * 3.2, k: p.dim * (i ? 1.3 : ALLEY), w: 0 }); });
-  for (const [x, z, y, , , nx, nz, floor, share = 1.2, reach = 1.3, own] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: FRONT * (own ? 1 : open) * share, w: 1 });
+  for (const p of lamps) { const x = p.tee ? p.x : p.hx, z = p.tee ? p.z : p.hz; if (!underDeck(deck, x, z, p.y)) out.push({ x, z, y: p.y, h: MAST, r: 50, k: p.tee ? 1.25 : 1, w: lampWhite(p.w, inner) }); }
+  low.forEach((list, i) => { for (const p of list) out.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.r ?? p.h * 3.2, k: p.dim * (i ? 1.3 : ALLEY), w: 0 }); });
+  for (const [x, z, y, , , nx, nz, floor, share = 1.2, reach = 1.3, own, bulb] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: FRONT * (own ? 1 : open) * share, w: bulb ? 0 : 1 });
   return out;
 }
 
@@ -282,7 +290,8 @@ void main() {
     fragmentShader: `varying vec2 vP; varying vec4 vL; varying float vW;
 void main() {
   float r2 = dot(vP, vP), h = vL.y, edge = max(0., 1. - r2 / (vL.x * vL.x));
-  float e = vL.z * edge * edge * pow(1. + .75 * r2 / (h * h), -1.5);
+  float core = abs(h - ${MAST}) < .01 ? ${POOL} * exp(-r2 / (h * h * ${(CORE * CORE).toFixed(4)})) : 0.;
+  float e = vL.z * edge * edge * (pow(1. + .75 * r2 / (h * h), -1.5) + core);
   gl_FragColor = vec4(e * (vW > 1.5 ? vec3(.80, .89, 1.1) : mix(vec3(1., .80, .58), vec3(1., .91, .78), vW)), e * vL.w);
 }`,
   });
@@ -349,21 +358,22 @@ void main() {
       if (light.decay < -1) { light.decay = -1; light.distance = 0; light.map = target.texture; shade.rest(); }
       if (!on) return false;
       // Lamps under rail viaducts (props-ext/viaduct-lights.js) are low lamps too. A new list means they were placed again.
-      const deck = scene.userData.viaductLights?.low, next = deck ? [lights.lowLamps[0], lights.lowLamps[1], deck] : lights.lowLamps;
+      // So are the lamps of the Han River bridges (han-river.js), which draws their heads itself.
+      const deck = scene.userData.viaductLights?.low, han = scene.userData.hanLamps, next = deck || han ? [lights.lowLamps[0], lights.lowLamps[1], deck || NONE, han || NONE] : lights.lowLamps;
       let shops = false;
       if (now - looked > 3000) {
         const found = shopFronts(cx, cz), share = openShare(game.clockH?.()), sum = frontLight(found) + (lights.screens?.length || 0);
         shops = Math.abs(sum - shine) > .01 || Math.abs(share - open) > .05;
         looked = now; open = share; shine = sum;
       }
-      if (!shops && drawn === sun.castShadow && Math.hypot(x - cx, z - cz) < 40 && version === lights.version && next[0] === low[0] && next[1] === low[1] && next[2] === low[2]) return false;
+      if (!shops && drawn === sun.castShadow && Math.hypot(x - cx, z - cz) < 40 && version === lights.version && next[0] === low[0] && next[1] === low[1] && next[2] === low[2] && next[3] === low[3]) return false;
       cx = Math.round(x); cz = Math.round(z); cy = Math.round(y); version = lights.version; low = [...next]; drawn = sun.castShadow;
       light.target.position.set(cx, cy, cz); light.position.set(cx, cy + UP, cz);
       const k = .5 / HALF;
       light.shadow.matrix.set(k, 0, 0, .5 - cx * k, 0, 0, -k, .5 + cz * k, 0, 0, 0, .5, 0, 0, 0, 1);
       // Where the map lies, not where the sun was last worked out (that follows the player only every 30 km).
       const o = game.manifest?.origin, inner = !!o && innerCity(o.lat - cz / o.kz, o.lon + cx / o.kx);
-      heads.set(lampHeads(lights.lamps, low, [], inner));
+      heads.set(lampHeads(lights.lamps, low.slice(0, 3), [], inner));
       fronts = shopFronts(cx, cz); shine = frontLight(fronts) + (lights.screens?.length || 0);
       draw(lights.lamps, low, fronts, open, cx, cy, cz, lights.screens, inner);
       return true;
@@ -372,10 +382,22 @@ void main() {
 }
 
 // Alone in the place of the wide shadow (far-shadow.js), which loads this file itself.
-export function createFarShadow({ THREE, scene, sun, renderer }) {
-  let glow;
+export function createFarShadow({ THREE, scene, sun, renderer, version }) {
+  let glow, still = null, asked = false;
   try { glow = patchGlow(THREE.ShaderChunk) && createStreetGlow({ THREE, scene, sun, renderer }); } catch (e) { console.warn('Street glow', e); }
-  return glow ? { light: glow.light, count: 0, update: (x, y, z, altitude, dir) => glow.update(x, y, z, undefined, undefined, dir) } : null;
+  // Phones start without the sun's shadow, so far-shadow.js and its kept shadow of still things (still-shadow.js) never came, and a
+  // phone set to High drew every house, tower and box into the shadow map in every frame (Gangnam: about 240,000 triangles). The kept
+  // shadow comes now, the first time the sun casts. It adds no light, so no shader changes; the wide far shadow stays a computer's.
+  // Both maps hold 16 bit depth here: 24 MB in all at 2048 instead of the 32 MB of three's own map (four colour bytes, 24 bit depth).
+  const keep = () => {
+    if (still) still.update(version?.());
+    else if (!asked && sun.castShadow && renderer.isWebGLRenderer) {
+      asked = true;
+      import('./still-shadow.js').then(m => { still = m.createStillShadow({ THREE, scene, sun, far: null, renderer, bits: 16 }); }).catch(e => console.warn('Kept shadow', e));
+    }
+  };
+  if (!glow && !renderer.isWebGLRenderer) return null;
+  return { light: glow?.light, count: 0, update: (x, y, z, altitude, dir) => { glow?.update(x, y, z, undefined, undefined, dir); keep(); } };
 }
 
 // Building shade by day also opens the eye: shade-eye.js lifts the exposure there. It starts itself in the game.

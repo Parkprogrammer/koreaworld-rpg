@@ -280,16 +280,19 @@ assert.ok(names(['tools/pc/runtime-index.mjs']).includes('pc-offline.mjs'));
 assert.ok(names(['public/share/share.js']).includes('pc-life.mjs'));
 assert.ok(names(['tools/pc/variants.json']).includes('pc-compat.mjs'));
 assert.ok(!names(['src/streamer.js']).includes('aloft-footway.mjs'));
-assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs', 'project-atlas.mjs']);
+// who-deck (1 s): the start screen's English place names come from en.json and the romaniser, so a dictionary change can leave public/who stale
+assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs', 'project-atlas.mjs', 'who-deck.mjs']);
 assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.mjs'));
 // Shop files and chunks feed the list of real shops, and tests name shop files by tile.
 for (const name of ['real-shops.mjs', 'pharmacies.mjs', 'facade-signs.mjs', 'station-facades.mjs', 'will.mjs', 'data-contracts.mjs'])
   assert.ok(names(['public/chunks/s_0_-1.json']).includes(name), name);
 assert.ok(names(['public/chunks/c_0_-1.bin']).includes('real-shops.mjs'));
+assert.ok(names(['data/real-shops.json']).includes('seoullo-walks.mjs')); // a new entry gives the shelter by the station a front
 const taxi = 'regional-taxi-stands.mjs', queue = 'regional-ktx-taxi-queue.mjs';
 assert.equal(phaseFor(queue), phaseFor(taxi));
 assert.deepEqual(executionPlan([taxi, queue]), [{ name: taxi, args: ['--with-queue'] }]);
 assert.deepEqual(executionPlan(['webgpu-pipeline.mjs']).map(e => e.args.join(' ')).sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)), 'every part runs on both backends, each with its own time limit');
+assert.deepEqual(executionPlan(['webgpu-hooks.mjs']).map(e => e.args.join(' ')).sort(), ['--gl --thin', '--gl --usual', '--target --thin', '--target --usual']);
 {
   // No part may be named in one file only.
   const known = /\^--\(([\w|]+)\)\$/.exec(readFileSync('tests/webgpu-pipeline.mjs', 'utf8'))[1].split('|');

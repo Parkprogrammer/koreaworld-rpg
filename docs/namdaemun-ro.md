@@ -7,9 +7,9 @@ Stand at Euljiro 1-ga and follow the east pavement south. After sunset the blue 
 <a id="euljiro"></a>
 ## Euljiro 1-ga / 을지로입구
 
-Compare the [intersection at night](https://commons.wikimedia.org/wiki/File:Night_view_of_Euljiro_1-ga_intersection_and_the_Sogong-dong_Lotte_town.jpg) with views from [the station](https://commons.wikimedia.org/wiki/File:Seoul_CBD_along_Euljiro_near_Euljiro_1-ga_Station.jpg) and [the hotel](https://commons.wikimedia.org/wiki/File:Seoul_CBD_along_Euljiro_near_Lotte_Hotel_Seoul.jpg). The hotel slabs step back above the curved shop windows. The [Hana office](https://commons.wikimedia.org/wiki/File:KEB하나은행_을지로_신축본점.png) has narrow fins and a separate roof frame. The 110 m height comes from the game map. The fin spacing and occupied offices are estimates.
+Compare the [intersection at night](https://commons.wikimedia.org/wiki/File:Night_view_of_Euljiro_1-ga_intersection_and_the_Sogong-dong_Lotte_town.jpg) with views from [the station](https://commons.wikimedia.org/wiki/File:Seoul_CBD_along_Euljiro_near_Euljiro_1-ga_Station.jpg) and [the hotel](https://commons.wikimedia.org/wiki/File:Seoul_CBD_along_Euljiro_near_Lotte_Hotel_Seoul.jpg). The hotel slabs step back above the curved shop windows. The [Hana office](https://commons.wikimedia.org/wiki/File:KEB하나은행_을지로_신축본점.png) has panes of mirror glass, a dark slot with one pale fin and an open frame over the round corner. The upright stripes in two of the pictures are the hotel opposite, mirrored in the glass. The 110 m height comes from the game map. Storey heights and occupied offices are estimates.
 
-[호텔과 백화점의 근거 자료](../contributions/assets/sogong-lotte.json)에 건물별 높이 추정을 기록했습니다. 하나은행은 기존 13변 외곽선과 저층 가게를 유지하고 남쪽의 세로 핀과 모서리 유리창을 다듬었습니다. 창 안의 불빛과 반사는 직접 그린 작은 그림 한 장에 담았습니다.
+[호텔과 백화점의 근거 자료](../contributions/assets/sogong-lotte.json)에 건물별 높이 추정을 기록했습니다. 하나은행은 지도의 외곽선을 따라 반사 유리창, 흰 날개가 달린 깊은 세로 홈, 둥근 모서리 위로 솟는 옥상 틀, 초록 유리 로비를 만들었습니다. 사진 속 남쪽 벽의 세로줄은 맞은편 호텔이 유리에 비친 모습이라 외장으로 만들지 않았습니다.
 
 <a id="myeongdong"></a>
 ## Myeongdong-gil / 명동길

@@ -25,13 +25,15 @@ export function disposeObject3D(root) {
 export const dropCpu = (g, ix) => { if (!g?.attributes) return g; for (const a of [...Object.values(g.attributes), ...(ix && g.index ? [g.index] : [])]) a.onUpload(function () { const old = this.array; this.array = new old.constructor(0); spent(old); }); return g; };
 
 // 늦게 불러오는 GLB는 화면에 넣기 전에 병렬 컴파일(KHR_parallel_shader_compile)로 셰이더를 미리 만들어 첫 프레임 끊김을 없앤다
-// 밤에는 해 그림자가 꺼져 셰이더 키가 달라지므로(shadowMapEnabled) 그림자 켬,끔 두 변형을 모두 만든다.
+// 그림자가 아직 꺼져 있고 곧 켜질 수 있으면(폰) 켬,끔 두 변형을 모두 만든다. Shadows that are already on go off only with a switch to Low,
+// which prepares its own shaders (environment.js setQuality): the off variant is then not made (28 of 238 shaders on High at Gangnam, cloud).
 export let warmObj = () => Promise.resolve();
 // 밤에만 보이는 메시(빛 웅덩이 등)도 낮에 미리 컴파일한다. 컴파일은 걸기만 하고 기다리지 않는다.
 const _wq = [];
 // 생성 직후(부팅 중)에는 렌더러 설정이 아직 달라 다른 셰이더 키로 컴파일되므로, 게임 프레임이 90번 돈 뒤 모아서 예열한다.
 let _wf = 0;
-export const warmHidden = o => { if (o) { _wq.push(o); _wf = 0; } };
+// The wait starts with the first object of a batch: restarting it on every call let a caller that adds often (car wheels) hold the whole queue back for good.
+export const warmHidden = o => { if (o) { if (!_wq.length) _wf = 0; _wq.push(o); } };
 // Only materials controlled by the building cutaway can use this variant.
 const cutaway = new WeakMap();
 export function registerCutaway(materials, opacity = .34) {
@@ -58,7 +60,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
         const poll = () => {
           if (!asyncOk || gl.isContextLost?.() || performance.now() - start >= 4000) return resolve();
           try {
-            for (const p of programs) if (!p.program || checked.has(p) || !waiting(p) && p.isReady()) programs.delete(p);
+            for (const p of programs) if (programReady(p)) programs.delete(p);
           } catch { return resolve(); }
           if (programs.size) setTimeout(poll, 16); else resolve();
         };
@@ -69,7 +71,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
   };
   // On Low the sun never casts (environment.js sets shadowMap.never): the other variant would be built for nothing, about a fifth of
   // all shaders at the start (cloud count, Gangnam). It is built on first use if the preset goes up later.
-  warmObj = o => { const sm = renderer.shadowMap, e = sm.enabled, a = cA(o); if (sm.never && !e) return a; sm.enabled = !e; const b = cA(o, true); sm.enabled = e; return Promise.all([a, b]); };
+  warmObj = o => { const sm = renderer.shadowMap, e = sm.enabled, a = cA(o); if (e || sm.never) return a; sm.enabled = !e; const b = cA(o, true); sm.enabled = e; return Promise.all([a, b]); };
   const _pm = new THREE.Matrix4(), _lpm = new THREE.Matrix4(), _fr = new THREE.Frustum();
   let frOk = false, prewarmMs = 0, prewarmed = false;
 
@@ -88,11 +90,16 @@ export function createZeroHitch({ renderer, scene, camera }) {
     needed.add(p);
     return true;
   };
+  // Batches compiled outside renderFrame share the same first-use queue.
+  // If the loop stops, waiting() falls back to polling on the caller's clock.
+  const programReady = p => !p?.program || !p.isReady || checked.has(p) || (!waiting(p) && p.isReady());
   let capturing = false;
   const gate = o => {
     if (gated.has(o)) return; // 가려진 물체를 뗐다 다시 붙이면(프로필 사진) 가림 값 false를 원래 값으로 기억해 영영 안 보였다
     // compileAsync는 경량 three 빌드에서 빠져 있어 compile(제출만, 비차단) 뒤 프로그램 isReady를 직접 확인한다
-    const ms = [...renderer.compile(o, camera, scene)], t0 = performance.now();
+    // Only what is shown: hidden templates, other levels and parts switched on later are built when first drawn (the skip below
+    // covers that). Ordering everything built about a hundred programs that were never drawn in a 30 s walk (cloud, ?hz=1).
+    const ms = [...renderer.compile({ isObject3D: true, traverse: cb => o.traverseVisible(cb), traverseVisible() {} }, camera, scene)], t0 = performance.now();
     let want = o.visible, live = 1, tid = 0;
     Object.defineProperty(o, 'visible', { configurable: true, get: () => false, set: v => { want = v; } });
     const open = () => { if (!live) return; live = 0; clearTimeout(tid); gates.delete(open); gated.delete(o); delete o.visible; o.visible = want; };
@@ -137,14 +144,14 @@ export function createZeroHitch({ renderer, scene, camera }) {
     if (!gl?.fenceSync || !gl.getSyncParameter) return;
     if (fence && (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.UNSIGNALED || performance.now() - fenceAt > 1000)) { gl.deleteSync(fence); fence = null; }
     behind = !!fence;
-    // A signalled fence can belong to a much older frame. Later submissions
-    // are still queued, so don't read back metadata just for hidden objects.
+    // Keep the existing tolerance of one newer frame for first draws and compilation.
     backlog = behind || frameN - submitted > 1;
   };
   const mark = () => { if (!fence && gl?.fenceSync && !gl.isContextLost?.()) { fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); submitted = frameN; fenceAt = performance.now(); } };
   if (renderer?.debug && gl?.getProgramParameter) renderer.debug.checkShaderErrors = false; // 로그 세 번의 동기 왕복 대신 아래에서 링크 결과만 본다
   const linked = p => {
     if (!gl?.getProgramParameter || !p.program || gl.getProgramParameter(p.program, gl.LINK_STATUS) !== false || gl.isContextLost()) return;
+    globalThis.__koopShelf?.forget();
     console.error('THREE.WebGLProgram: Shader Error', p.name, gl.getProgramInfoLog(p.program), ...(gl.getAttachedShaders(p.program) || []).map(s => gl.getShaderInfoLog(s)));
   };
   const hold = p => {
@@ -285,7 +292,10 @@ export function createZeroHitch({ renderer, scene, camera }) {
     hookPrograms(); firstMs = firstN = 0; ask();
     prepared = true; lastBegin = performance.now();
     if (!skipOk || !(pending.size || needed.size) || behind || gl?.isContextLost?.()) return;
-    if (backlog && !covered && !needed.size) {
+    // mark() records frameN after the draw. Even one newer submission can
+    // make an optional readiness query wait for an entire frame of GPU work.
+    // Programs requested by a draw or a landmark still have priority.
+    if (submitted && submitted < frameN && !covered && !needed.size) {
       // Never keep a destroyed prewarm program alive during a long drive.
       for (const p of pending) if (!p.program) pending.delete(p);
       return;
@@ -305,7 +315,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
   function renderFrame() {
     if (!prepared) beginFrame();
     prepared = false;
-    if (!skipOk) { lastSkips = 0; frameN++; return renderer.render(scene, camera); }
+    if (!skipOk) { renderer.render(scene, camera); lastSkips = renderer.unfinished || 0; frameN++; return; } // the WebGPU renderer leaves things out by itself
     if (frameN >= 90 && renderer.isWebGLRenderer && renderer.getRenderTarget) prepareCuts();
     skips = 0; frameOn = true;
     try { renderer.render(scene, camera); }
@@ -333,8 +343,16 @@ export function createZeroHitch({ renderer, scene, camera }) {
   // 부팅 중에 붙은 숨은 물체는 조명이 다 놓이기 전의 셰이더를 갖고 있으므로, 게임이 시작되고 300 프레임 뒤에 장면 전체에서 한 번 모은다.
   let sweepIn = asyncOk ? 300 : 0;
   const todo = [], slice = { traverse(cb) { const t0 = performance.now(); do cb(todo.shift()); while (todo.length && performance.now() - t0 < 2); }, traverseVisible() {} };
+  // Single meshes of the shared city materials: no first picture needs these shaders. One at a time, after the same 300 steps.
+  const later = [];
+  let laterIn = 300, laterGeo = null;
+  const warmLater = () => {
+    try { renderer.compile(new THREE.Mesh(laterGeo ||= probe(), later.shift()), camera, scene); } catch (e) { later.length = 0; console.warn('warm up skipped', e); }
+    if (!later.length) { laterGeo.dispose(); laterGeo = null; }
+  };
   function warmStep() {
     if (covered) return;
+    if (laterIn) laterIn--; else if (later.length && !todo.length && !backlog) warmLater();
     if (sweepIn && !--sweepIn) {
       const mats = new Set(), look = (o, hid) => {
         hid ||= !o.visible;
@@ -362,16 +380,15 @@ export function createZeroHitch({ renderer, scene, camera }) {
   }
 
   // 같은 일을 재질 하나씩 (src/frame-work.js): 장면은 다시 훑지 않고 넘겨받은 재질만 컴파일을 건다
-  function* prewarmSteps(mats = [], tex = [], cutMats = []) {
-    const g = probe(), cuts = [];
+  function* prewarmSteps(mats = [], tex = []) {
+    const g = probe();
     try {
-      for (const [list, cut] of [[mats, 0], [cutMats, 1]]) for (const m of list) if (m) {
-        const o = new THREE.Mesh(g, cut ? see(m) : m); if (cut) cuts.push(o.material);
-        try { renderer.compile(o, camera, scene); } catch (e) { console.warn('prewarm skipped:', e); return; }
+      for (const m of mats) if (m) {
+        try { renderer.compile(new THREE.Mesh(g, m), camera, scene); } catch (e) { console.warn('prewarm skipped:', e); return; }
         yield;
       }
       for (const t of tex) { initTexture(t); yield; }
-    } finally { g.dispose(); for (const c of cuts) c.dispose(); }
+    } finally { g.dispose(); }
   }
   const probe = () => {
     const g = new THREE.BufferGeometry();
@@ -379,24 +396,16 @@ export function createZeroHitch({ renderer, scene, camera }) {
       g.setAttribute(k, new THREE.Float32BufferAttribute(a, s));
     return g;
   };
-  const see = m => { const c = m.clone(); c.transparent = true; c.opacity = .34; c.depthWrite = false; c.needsUpdate = true; return c; }; // 건물 투시(cutaway) 변형
-  function prewarmShaders(extraMats = [], extraTex = [], cutMats = []) {
-    const t0 = performance.now(), tmp = [];
-    let wg = null, tg = null;
+  // The live materials alone. Cutaway forms are made from the walls they hide (cuts, above).
+  function prewarmShaders(extraMats = [], extraTex = []) {
+    const t0 = performance.now();
+    for (const m of extraMats) if (m) later.push(m);
     try {
-      if (extraMats.length || cutMats.length) {
-        wg = new THREE.Group(); tg = probe();
-        const add = m => { const o = new THREE.Mesh(tg, m); o.frustumCulled = false; wg.add(o); };
-        for (const m of extraMats) if (m) add(m);
-        for (const m of cutMats) if (m) { const c = see(m); tmp.push(c); add(c); }
-        // These temporary variants are submitted by the scene compile below.
-        add0.call(scene, wg);
-      }
       renderer.compile(scene, camera);
       for (const t of extraTex) initTexture(t);
+      gl?.flush?.(); // no frame follows behind the start screen: without this the browser may keep the last calls to itself until the first one
       prewarmed = true;
     } catch (e) { console.warn('prewarmShaders skipped:', e); }
-    finally { if (wg) scene.remove(wg); tg?.dispose(); for (const c of tmp) c.dispose(); }
     return (prewarmMs = +(performance.now() - t0).toFixed(1));
   }
 
@@ -405,7 +414,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
   }
 
   function updateLabels(labels, cam = camera, hideAll = false, maxVis = 8, fly = false) {
-    if (_wq.length || todo.length || sweepIn) warmStep();
+    if (_wq.length || todo.length || sweepIn || later.length) warmStep();
     if (!labels?.length) return 0;
     const cap = hideAll ? 0 : Number.isFinite(maxVis) ? Math.max(0, Math.floor(maxVis)) : 8;
     if (!cap) { for (const s of labels) s.visible = false; return 0; }
@@ -441,9 +450,10 @@ export function createZeroHitch({ renderer, scene, camera }) {
     if (patchedAdd && Ob.add === patchedAdd) Ob.add = add0;
     for (const fn of [...gates]) fn();
     gates.clear();
-    cuts.length = _wq.length = todo.length = sweepIn = 0;
+    cuts.length = _wq.length = todo.length = later.length = sweepIn = 0;
+    laterGeo?.dispose(); laterGeo = null;
     warmObj = () => Promise.resolve();
   }
 
-  return { beginFrame, renderFrame, partial, whenWhole, drawnOnce, warmHidden, updateFrustum, prewarmShaders, prewarmSteps, initTexture, createPlaceLabels, updateLabels, cullChunkDetails, disposeObject3D, dispose, get info() { return { prewarmed, prewarmMs, skipping: skipOk, skips: lastSkips }; } };
+  return { beginFrame, renderFrame, partial, programReady, whenWhole, drawnOnce, warmHidden, updateFrustum, prewarmShaders, prewarmSteps, initTexture, createPlaceLabels, updateLabels, cullChunkDetails, disposeObject3D, dispose, get info() { return { prewarmed, prewarmMs, skipping: skipOk, skips: lastSkips }; } };
 }

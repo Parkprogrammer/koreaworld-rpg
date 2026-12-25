@@ -2,6 +2,7 @@ export { createBreakables } from './breakables.js';
 import { createRoadImpacts } from './road-impacts.js';
 import { wear } from './vehicle-wear.js';
 import { createStreetDents } from './street-dents.js';
+import { JOLT } from './road-effects.js';
 
 // Planar rigid bodies, metres, seconds and tonnes. Restitution and damage curve
 // follow the gameplay estimates in yj-yu/kaist-rpg vehicles.js @ 21031d1.
@@ -10,6 +11,9 @@ import { createStreetDents } from './street-dents.js';
 const freight = { dump: 16, container: 24, mixer: 18, crane: 22, excav: 12, garbage: 8, coach: 12, tow: 4 };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const damage = dv => Math.round(1.45 * Math.max(0, dv - 1.2) ** 1.28);
+
+// 차로를 벗어나 직접 모는 순찰차(pursuit.js)는 이보다 약하게 닿으면 미끄러지지 않고 그대로 몬다: 살살 밀고 막는다(속도 변화 m/s, 추정). 8.6톤 장갑차는 더 세게 부딪혀도 버틴다
+const STEADY = { police: 3.2, swat: 9 };
 
 const lift = dv => clamp((dv - 5.4) * .45, 0, 5);
 
@@ -99,11 +103,14 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
   // Smoke, fire, the explosion and the label of a damaged vehicle (vehicle-wear.js).
   function worn(ag, mine) {
     if (ag.condition < 100) wear().traffic(ag, specs[ag.im?.vehicleModel ?? ag.model], mine, burst);
+    if (ag.condition < 15 && ag.condition > 0) road?.ready(ag);
   }
   // The blast jolts the body while it slides on, like the player's own car.
   function burst(ag) {
-    strike(ag, trafficBody(ag, specs), 0, 0, 1);
+    const b = trafficBody(ag, specs);
+    strike(ag, b, 0, 0, 1);
     ag.skid.vy = Math.max(ag.skid.vy, 2);
+    if (twoWheels(ag)) road?.scooter(ag, b, 12, true); else road?.people(ag, b, 0, 0, 0, true); // everybody inside is thrown out (road-effects.js)
   }
 
   // Dent where the bodies met: arm along the contact line from this car's centre, side 1 when the normal points out of it.
@@ -111,11 +118,13 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
     dents?.hit(ag, dv, nz * arm, -nx * arm, side * nx, side * nz, half);
   }
 
+  const twoWheels = ag => specs[ag.im?.vehicleModel ?? ag.model]?.kind === 'moto';
   function strike(ag, b, dv, nx, nz) {
     const m = ag.motion;
     const p = ag.skid ??= { x: m[4], z: m[6], tx: m[7], tz: m[8], height: 0, vy: 0 };
     ag.condition = Math.max(0, (ag.condition ?? 100) - damage(dv));
-    if (dv > 6 && specs[ag.im?.vehicleModel ?? ag.model]?.kind === 'moto') {
+    if (dv > JOLT && !twoWheels(ag)) road?.people(ag, b, dv, nx, nz);
+    if (dv > 6 && twoWheels(ag)) {
       road?.scooter(ag,b,dv);
       p.tip = p.tip || Math.sign(nx*b.fz - nz*b.fx) || 1;
     }
@@ -174,8 +183,10 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         if (blocked(x, z, m[5], ag.wid)) {
           ag.condition = Math.max(0, ag.condition - damage(speed));
           dents?.hit(ag, speed, p.vx / speed, p.vz / speed, p.vx / speed, p.vz / speed);
-          worn(ag);
+          const vx = p.vx, vz = p.vz;
           p.vx = p.vz = p.spin = 0;
+          if (speed > JOLT && !twoWheels(ag)) road?.people(ag, trafficBody(ag, specs), speed, -vx / speed, -vz / speed);
+          worn(ag);
           break;
         }
         m[4] = x; m[6] = z; m[9] += p.spin * dt / steps;
@@ -262,7 +273,11 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
       }
       const fresh = !contacts.has(ag);
       if (fresh) crumple(ag, j / b.mass, hit, -1, hit.armB);
-      strike(ag, b, fresh ? j / b.mass : 0, hit.nx, hit.nz);
+      if (fresh && copRam) ag.bump = (ag.bump || 0) + 1; // 장갑차가 맞힌 것을 안다(chase.js ram)
+      if (ag.fr && ag.pursuit && !ag.skid && j / b.mass < STEADY[ag.kind]) {
+        const m = ag.motion; if (fresh) ag.condition = Math.max(0, (ag.condition ?? 100) - damage(j / b.mass));
+        m[4] = b.x; m[6] = b.z; m[1] = Math.max(0, b.vx * b.fx + b.vz * b.fz); place(ag, 0, 0);
+      } else strike(ag, b, fresh ? j / b.mass : 0, hit.nx, hit.nz);
       worn(ag, fresh);
       car.speed = clamp(a.vx * a.fx + a.vz * a.fz, -12, spec.boostSpeed * 1.08);
       car.drift = 0;
@@ -280,14 +295,18 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         // Contact patch seen from the player's centre, for the dent (app-ext/car-dents.js).
         car.hitAt = { x: hit.nz * hit.armA, z: -hit.nx * hit.armA, half: hit.half };
         car.onHit?.(j / a.mass, hit.nx, hit.nz, damage(j / a.mass));
-        globalThis.__koopAfterCrash?.hit(ag, hit.closing, true, a.x, a.z); // after-crash.js
         if (hit.closing > 2.5) globalThis.__koopStreetEvents?.post('crash', b.x, b.z, { y: b.y, power: Math.min(1, hit.closing / 14), who: ag }); // public/npc/street-events.js
         if (copRam && ramming?.() && hit.closing > 2) {
-          car.speed *= .6;
+          car.speed *= hit.closing < 5 ? .85 : .6; // 살살 미는 것은 덜 늦춘다
           if (Math.abs(hit.nx * b.fz - hit.nz * b.fx) > .7)
             car.yaw += Math.sign((a.x - b.x) * b.fz - (a.z - b.z) * b.fx) * Math.min(.5, hit.closing * .03);
         }
-        if (hit.closing > 3 && !copRam && (!ag.police || approach > .7)) report(ag, hit.closing);
+        // 앞을 막고 선 순찰차에 살살 닿은 것은 경찰관을 친 것으로 세지 않는다(ag.box)
+        // 접촉사고 처리와 뺑소니(accident.js). 경찰이 들이받은 것은 사고가 아니다
+        const crash = { ag, car, closing: hit.closing, mine: approach, theirs: incoming, lossMe: damage(j / a.mass), lossThem: damage(j / b.mass) };
+        if (!copRam && globalThis.dispatchEvent && globalThis.CustomEvent) dispatchEvent(new CustomEvent('koop:crash', { detail: crash }));
+        if (!crash.taken) globalThis.__koopAfterCrash?.hit(ag, hit.closing, true, a.x, a.z); // after-crash.js: every crash accident.js does not settle
+        if (hit.closing > 3 && !copRam && (!ag.police || approach > .7) && !(ag.box && hit.closing < 8)) report(ag, hit.closing);
       }
     });
     road?.update(car,spec,dt);

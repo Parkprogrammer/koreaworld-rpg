@@ -6,14 +6,24 @@ export const PAY_SX = [[20, 103, 88], [30, 286, 255], [40, 428, 354], [50, 544, 
 /** 연령대 평균 임금(만원): 성별을 알면 PAY_SX, 모르면 PAY. fem: true 여자, false 남자, null 모름 */
 export const payBand = (age, fem = null) => { const r = PAY_SX.find(p => age < p[0]); return fem == null ? PAY.find(p => age < p[0])[1] : r[fem ? 2 : 1]; };
 
+// 최저임금 고시(한국 날짜부터): 2026 10,320원, 2027 10,700원(고용노동부 고시 2026-08-05, economy/econ-core.js LAW와 같은 값)
+export const MIN_WAGE = 10320, MONTH_H = 209; // MONTH_H: 주 40시간과 주휴, 월 소정근로시간
+export const MIN_WAGES = [['2026-01-01', 10320], ['2027-01-01', 10700]];
+export const minWageAt = (t = Date.now()) => { const d = new Date(t + 9 * 36e5).toISOString().slice(0, 10); return [...MIN_WAGES].reverse().find(([f]) => d >= f)?.[1] ?? MIN_WAGE; };
+/** 하루를 다 일하는 사람의 가장 적은 월급(만원, 올림): 2026 216(2,156,880원), 2027 224(2,236,300원) */
+export const wageFloorAt = t => Math.ceil(minWageAt(t) * MONTH_H / 1e4);
+
 // 거리 직장인의 월급: 업종과 구의 평균에 나이와 성별의 비를 곱하고(PAY_STREET 로 나누어 전체 평균은 그대로), 사람마다 퍼뜨린다. 151회차.
 //   하루를 다 일하므로 최저임금(2026년 10,320원 x 209시간) 아래는 없고, 그 위의 몫이 평균 1인 로그정규를 따른다. 퍼진 정도 WAGE_SD 는 같은 자료의
 //   소득 구간(월 250만 원 이상에서 250 ~ 350 34.4%, 350 ~ 450 20.0, 450 ~ 550 13.3, 550 ~ 650 9.1, 650 ~ 800 9.6, 800 ~ 1000 6.3, 1000 이상 7.4)에 맞춘 추정.
 export const PAY_STREET = 386, WAGE_FLOOR = 216, WAGE_SD = .7;
 const aboveFloor = (m, z, sd) => WAGE_FLOOR + (m - WAGE_FLOOR) * Math.exp(sd * Math.min(3, Math.max(-3, z)) - sd * sd / 2);
-/** mean: 업종 평균(만원), z: 사람마다 고정된 표준정규 수 -> 월급(만원, 10만 원 단위) */
-export const streetWage = (mean, age, fem, z) => {
-  return Math.round(aboveFloor(Math.max(WAGE_FLOOR, mean * payBand(age, fem) / PAY_STREET), z, WAGE_SD) / 10) * 10;
+/** 하루를 다 일하는 월급(man, 만원)을 그날의 최저임금까지 올린다. WAGE_FLOOR 보다 적은 월급은 짧게 일하는 사람이라 그대로.
+ *  해가 바뀌면 새 최저임금보다 적던 사람만 오르고, 그 위의 월급이 따라 오르는 몫은 넣지 않는다 (단순화) */
+export const legalWage = (man, t) => man < WAGE_FLOOR ? man : Math.max(man, wageFloorAt(t));
+/** mean: 업종 평균(만원), z: 사람마다 고정된 표준정규 수 -> 월급(만원, 10만 원 단위, 최저임금에 걸리면 그 값) */
+export const streetWage = (mean, age, fem, z, t = Date.now()) => {
+  return legalWage(Math.round(aboveFloor(Math.max(WAGE_FLOOR, mean * payBand(age, fem) / PAY_STREET), z, WAGE_SD) / 10) * 10, t);
 };
 
 // 가게 사장의 한 달 소득: 업종과 구의 평균에 사람마다의 차이를 곱한다. 160회차.
@@ -27,7 +37,7 @@ export const shopIncome = (mean, z) => Math.max(SHOP_MIN, Math.round(mean * SHOP
 // 이름 있는 시민의 월급이 같은 직업, 나이, 성별의 평균 둘레로 퍼진 정도. 위와 같은 소득 구간에 맞춘 추정. 165회차.
 export const JOB_SD = .9;
 /** m: 나이, 성별, 지역, 직업으로 셈한 평균(만원), z: 사람마다 고정된 표준정규 수 -> 월급(만원). 하루를 다 일하는 월급 아래(짧게 일하는 어르신 등)는 그대로 */
-export const ownWage = (m, z, sd = JOB_SD) => m <= WAGE_FLOOR ? m : aboveFloor(m, z, sd);
+export const ownWage = (m, z, sd = JOB_SD, t = Date.now()) => m <= WAGE_FLOOR ? m : legalWage(aboveFloor(m, z, sd), t);
 
 // 직업에 따른 월급: 직업 대분류별 월평균 임금(만원). 지역별고용조사 2023년 하반기 '직업대분류별 임금수준'의 구간 비율
 //   (100, 200, 300, 400만 원 미만)에 로그정규를 맞춰 셈한 평균이라 추정이다. 163회차.

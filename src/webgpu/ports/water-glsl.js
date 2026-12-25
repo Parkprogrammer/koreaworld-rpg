@@ -50,7 +50,7 @@ function camera() {
 }
 function stage(material, builder, text, macros, inputs) {
   const g = parse(inline(include(text)), macros), main = g.functions.get('main')[0];
-  for (const [name, v] of g.varyings) if (!(name in inputs)) inputs[name] = v.attribute ? () => attributeOf(name, v.type, builder) : () => val(varyingProperty(v.type, 'g_' + name), v.type);
+  for (const [name, v] of g.varyings) if (!(name in inputs)) inputs[name] = v.attribute ? () => attributeOf(name, v.type, builder) : () => v.size ? listOf(name, v) : val(varyingProperty(v.type, 'g_' + name), v.type);
   for (const [name, type] of [['fogColor', 'color'], ['fogNear', 'float'], ['fogFar', 'float'], ['fogDensity', 'float']]) {
     const fog = builder.scene.fog; if (!fog || !g.uniforms.has(name)) continue;
     g.uniforms.delete(name); inputs[name] = val(reference(name === 'fogColor' ? 'color' : name[3].toLowerCase() + name.slice(4), type, fog), type === 'color' ? 'vec3' : 'float');
@@ -62,6 +62,11 @@ function stage(material, builder, text, macros, inputs) {
     else if (type === 'samplerCube') shader.root.vars.set(name, val(cubeNode(u), type));
   }
   return { shader, main };
+}
+// A varying that is a list, such as the joints of a citizen's shadow under a street lamp (public/npc/lamp-shade.js).
+function listOf(name, { type, size }) {
+  const items = Array.from({ length: size }, (_, i) => val(varyingProperty(type, `g_${name}_${i}`), type));
+  return { t: type + '[]', list: i => items[i] || (() => { throw Error('GLSL: index of varying ' + name); })() };
 }
 function attributeOf(name, type, builder) {
   return val(builder.hasGeometryAttribute(name) ? attribute(name, type) : TSL[type](float(0)), type);
@@ -79,6 +84,10 @@ const macrosOf = (material, builder) => {
 // onError(e) is told about text this cannot run. Such a material draws nothing, never something wrong.
 // options.light: the text writes light already, although it leaves out Three's tone mapping.
 export function portText(material, { vertex, prepare, light = false, onError = e => { throw e; } } = {}) {
+  // gl_FragCoord.w is one over the distance along the view.
+  const away = /gl_FragCoord\s*\.\s*w/.test(material.fragmentShader) ? varyingProperty('float', 'g_away') : null;
+  // Such a text multiplies its colour by the cover itself, unless it asks Three to (premultipliedAlpha). Once more leaves spray and smoke too faint.
+  if (!/#include\s*<premultiplied_alpha_fragment>/.test(material.fragmentShader)) material.setupPremultipliedAlpha = (builder, colour) => colour;
   const guard = (body, nothing) => Fn((_, builder) => { try { prepare?.(builder); return body(builder); } catch (e) { onError(e); return nothing(); } })();
   material.vertexNode = guard(builder => {
     if (vertex) return vertex(builder);
@@ -93,6 +102,7 @@ export function portText(material, { vertex, prepare, light = false, onError = e
     });
     shader.body(main.body, shader.scope(), null);
     if (point) position.assign(vec4(position.xy.add(TSL.positionGeometry.xy.mul(size).mul(pointScale).mul(2).div(TSL.viewportSize).mul(position.w)), position.zw));
+    away?.assign(position.w);
     return position;
   }, () => vec4(2, 2, 2, 1));
   // userData.lone: GLSL that is above .5 where the shader draws something that moves by itself, such as the lens of a car lamp.
@@ -104,13 +114,15 @@ export function portText(material, { vertex, prepare, light = false, onError = e
     return said.x;
   }, () => float(0));
   material.fragmentNode = guard(builder => {
-    const colour = vec4(0, 0, 0, 1).toVar();
+    const colour = vec4(0, 0, 0, 1).toVar(), depth = material.fragmentShader.includes('gl_FragDepth') ? float(1).toVar() : null;
     const { shader, main } = stage(material, builder, material.fragmentShader, macrosOf(material, builder), {
       ...camera(), gl_FragColor: val(colour, 'vec4'), gl_FrontFacing: () => val(TSL.frontFacing, 'bool'),
       gl_PointCoord: () => val(vec2(TSL.uv().x, TSL.uv().y.oneMinus()), 'vec2'),
-      gl_FragCoord: () => val(vec4(TSL.screenCoordinate.x, TSL.screenSize.y.sub(TSL.screenCoordinate.y), 0, 1), 'vec4'),
+      gl_FragCoord: () => val(vec4(TSL.screenCoordinate.x, TSL.screenSize.y.sub(TSL.screenCoordinate.y), 0, away ? away.reciprocal() : 1), 'vec4'),
+      ...depth && { gl_FragDepth: val(depth, 'float') },
     });
     shader.body(main.body, shader.scope(), null);
+    if (depth) TSL.depth.assign(depth);
     if (light || /#include\s*<tonemapping_fragment>/.test(material.fragmentShader)) return colour;
     return screenShader(builder, colour, material, !/linearToOutputTexel|<colorspace_fragment>/.test(material.fragmentShader));
   }, () => vec4(0));

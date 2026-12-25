@@ -8,7 +8,7 @@ const HELMET = ['#eceeee', '#1b1c1f', '#b8201f', '#1f4f9c', '#5d6268'], JACKET =
 
 // Every scooter keeps its rider: a riding helmet (two in five closed, the rest open with the shield up), a dark jacket and gloves of
 // nobody's brand. Ages and shares are estimates.
-function dress(id) {
+export function dress(id) {
   return look => {
     const q = look.hashOf(id), age = 21 + q % 34, female = q % 100 < 8, profile = look.archAvatar({ uuid: id, age }, female ? 'kr-youth-f' : 'kr-youth-m'), top = JACKET[(q >>> 8) % 5];
     if (look.seasonOf(new Date(Date.now() + 324e5).getUTCMonth() + 1) === 'w') profile.trim = 'puffer'; else delete profile.trim; Object.assign(profile, { top: female ? 'f-casual-top' : 'm-casual-top', legs: female ? 'f-casual-legs' : 'm-casual2-legs' }); Object.assign(profile.colors, { top, bottom: '#25272c', shoes: '#1a1b1e' });
@@ -29,7 +29,7 @@ export function createScooterPeople({ THREE, scene }) {
     m.decompose(n.o.position, n.o.quaternion, n.o.scale); n.o.scale.setScalar(1); n.o.visible = true; return true;
   }
   // The rider is knocked off (road-effects.js moves them) and comes back to the saddle afterwards.
-  function take(key) { const n = all.get(key); if (!n?.pose || !n.o.visible) return null; n.thrown = true; return { o: n.o, back() { n.thrown = n.o.visible = false; n.o.rotation.set(0, 0, 0); if (!n.closed) scene.add(n.o); } }; }
+  function take(key) { const n = all.get(key); if (!n?.pose || !n.o.visible) return null; n.thrown = true; return { n, o: n.o, back() { n.thrown = n.o.visible = false; n.o.rotation.set(0, 0, 0); if (!n.closed) scene.add(n.o); } }; }
   return {
     // once a frame: takes the saddles of a new traffic, and hides whoever was not on the road since
     step() {

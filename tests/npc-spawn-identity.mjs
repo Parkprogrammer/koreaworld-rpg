@@ -323,7 +323,8 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
   // A player who opened the phone first keeps control until they close it.
   // While waiting, a walk into town accepts the choice, and re-entering the
   // same citizen must never let the old card act on a new wallet.
-  for (const action of ['close', 'walk', 'switch']) {
+  // 27차 비평: 카드를 기다리는 동안 몇 걸음(3 m 넘게) 걸은 사람에게 늦은 카드를 띄우지 않는다
+  for (const action of ['close', 'walk', 'nudge', 'switch']) {
     const frames = [], raf = globalThis.requestAnimationFrame;
     globalThis.requestAnimationFrame = fn => frames.push(fn);
     let phone = true;
@@ -340,6 +341,7 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     assert.equal(ready, 1);
     ready = 0;
     if (action === 'walk') game.st.pos.x = 31;
+    if (action === 'nudge') game.st.pos.x = 5;
     if (action === 'switch') {
       await ui.liveAs(null);
       const again = ui.liveAs(me, 1);
@@ -525,4 +527,14 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
   }
 }
 console.log('[PASS] Slow clothing, interrupted introductions and the phone preserve the committed life');
+{ // ahead(): what run() waits for, behind the start screen. It never moves or changes anyone, a failure does not end it, a press does.
+  const { ahead } = await import('../public/npc/npc-spawn.js');
+  const seen = [], bs = { u: 'x' }, G = { ensureNpc: async () => { seen.push('npc'); throw Error('offline'); }, npc: { liveAs: () => assert.fail('nobody is entered') }, teleport: () => assert.fail('nobody is moved') };
+  const warn = console.warn; console.warn = () => {};
+  let pressed = false;
+  try {
+    await ahead(G, bs, { avatar: async () => ({ preload: async () => {} }), places: [async () => seen.push('zones'), async () => { seen.push('landmarks'); pressed = true; }, async () => seen.push('late')] }, () => pressed);
+  } finally { console.warn = warn; }
+  assert.deepEqual(seen, ['npc', 'zones', 'landmarks']);
+}
 console.log('[PASS] Rejected switches preserve the active citizen, clock, appearance and save');

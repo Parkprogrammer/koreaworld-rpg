@@ -33,7 +33,12 @@ export const SHARE = [
 export const TINY = { head: 44, hands: 40, cloth: 160, hair: 60, prop: 30 };
 // the closed sheets of hair for the two far shapes: columns, rows, how far in, how full a hem must be, where it ends.
 // ship.mjs puts them into the light packs, so change them here and ship again.
-export const SHELLS = [[20, 14, .96, .45, .4], [16, 10, .97, .5, .22]];
+const HIGH = .07;            // metres along the skull above the widest ring, about 38 degrees up: over every hairline
+const THICK = 6; // layers of strands over the forehead that close a fringe: a curtain with fewer lets the skin through close up too (loose strands count here)
+const AWAY = .045; // metres: hair that much further out than the hair below it is a tail or a bun. Its strands are drawn, so the sheet stays on the head and spans no web to it
+const DEEP = .75; // how light the sheet is: at .45 white heads looked mottled from afar, pale strands on a dark ground
+const ACROSS = [.285, .36]; // where the columns of the sheet lie across the picture of the strands: the widest stretch without long gaps
+export const SHELLS = [[20, 14, .96, .45, .4, .012], [16, 10, .97, .5, .22]]; // the last number: metres of thinning ends (the farthest sheet is drawn without the picture)
 // hats, glasses, bags: on top for whoever wears any; further away half of it is taken from the clothes
 export const PROP = [1, 4200, 700, 240];          // a suit of armour or a space helmet with its rig gets up to three times as much
 const propRoom = (m, level, most = 3) => Math.round(PROP[level] * Math.min(most, Math.max(1, m.index.length / 3 / 5000)));
@@ -113,7 +118,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     }
   }
 
-  function sitDown(g, pose) { const i = Math.max(0, g.poses.indexOf(pose)); for (const k of ['position', 'normal']) { const a = g.attributes[k].array, d = g.morphAttributes[k][i].array; for (let j = 0; j < a.length; j++) a[j] += d[j]; } }
+  function sitDown(g, pose) { g.upright = g.attributes.position.array.slice(); const i = Math.max(0, g.poses.indexOf(pose)); for (const k of ['position', 'normal']) { const a = g.attributes[k].array, d = g.morphAttributes[k][i].array; for (let j = 0; j < a.length; j++) a[j] += d[j]; } }
 
   function merge(kind, list) {
     let n = 0, t = 0; for (const { g } of list) { n += g.attributes.position.count; t += g.index.length; }
@@ -179,8 +184,11 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const out = []; let first = m.index[0], last = first; const end = () => out.push([first, (last - first + 1) / 2]);
     for (let i = 0; i < m.index.length; i += 6) { const a = m.index[i]; if (a !== last - 1 && i) { end(); first = last = a; } last = a + 3; } end(); return out;
   }
+// Cuts from taper() in scripts/people/hair.py: more than half of their strips are clipped hairs of three points, in other styles under a tenth.
+  const tapered = m => { const list = strips(m); return list.filter(x => x[1] < 4).length > list.length * .3; };
   function hairLevel(m, target, rungs, wider) {
-    const list = strips(m), per = (rungs - 1) * 2, count = Math.min(list.length, Math.floor(target / per)), share = count / (m.whole || list.length), grow = 1 + (1 / Math.sqrt(share) - 1) * wider;
+    const list = strips(m), long = list.reduce((k, x) => k + Math.min(rungs, x[1]), 0) / list.length, count = Math.min(list.length, Math.floor(target / (rungs - 1) / 2 * rungs / long)), // short hair has strips of few points: more of them for the same room
+      share = count / (m.whole || list.length), grow = 1 + (1 / Math.sqrt(share) - 1) * wider;
     const pick = [], index = [];
     for (let s = 0; s < count; s++) {
       const [first, n] = list[Math.floor(s * (share > .6 ? 1 / share : 1))], r = Math.min(rungs, n), b = pick.length;
@@ -192,30 +200,42 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     return o;
   }
   // The outside of a hairstyle as one closed sheet around the head. Every column runs from its own hem to the crown, so fringes, ears and partings stay.
-  function shell(m, around, rows, inset, hem, end) {
+  // A tapered cut gets even rings; other hair keeps to the points of its strands, which hang freely.
+  function shell(m, around, rows, inset, hem, end, fray = 0) {
+    const short = tapered(m), away = fray && !short ? AWAY : 9; // the farthest sheet has no strands with it and draws the tail itself
     const P = m.position, n = P.length / 3, R = .105, top0 = R * Math.PI / 2; let top = -9, cx = 0, cz = 0; for (let i = 0; i < n; i++) top = Math.max(top, P[i * 3 + 1]);
     let c = 0; for (let i = 0; i < n; i++) if (P[i * 3 + 1] > top - .16) { cx += P[i * 3]; cz += P[i * 3 + 2]; c++; } cx /= c; cz /= c;
     // Rows sit at the same heights all around, so hair beside the face never gets joined to hair above it.
     const cy = top - R, pick = [], pos = [], cells = Array.from({ length: around * rows }, () => []), all = [], space = (i, j) => Math.hypot(P[i * 3] - P[j * 3], P[i * 3 + 1] - P[j * 3 + 1], P[i * 3 + 2] - P[j * 3 + 2]); let low = 0;
-    for (let i = 0; i < n; i += 2) { const x = P[i * 3] - cx, y = P[i * 3 + 1] - cy, z = P[i * 3 + 2] - cz, flat = Math.hypot(x, z), h = y < 0 ? y : R * Math.atan2(y, flat); all.push([h, y < 0 ? flat : Math.hypot(flat, y), i, Math.floor((Math.atan2(x, z) / (2 * Math.PI) + 1) * around + .5) % around, space(i, i + 1) * (i + 2 < n ? Math.min(.03, space(i, i + 2)) : 0)]); low = Math.min(low, h); }
+    const solid = new Uint8Array(n); for (const i of m.index) solid[i] = 1; // not the fine loose strands, whose blended drawing ends close by: as a sheet they became flaps at the temples
+    for (let i = 0; i < n; i += 2) { const x = P[i * 3] - cx, y = P[i * 3 + 1] - cy, z = P[i * 3 + 2] - cz, flat = Math.hypot(x, z), h = y < 0 ? y : R * Math.atan2(y, flat); all.push([h, y < 0 ? flat : Math.hypot(flat, y), i, Math.floor((Math.atan2(x, z) / (2 * Math.PI) + 1) * around + .5) % around, space(i, i + 1) * (i + 2 < n ? Math.min(.03, space(i, i + 2)) : 0)]); if (solid[i]) low = Math.min(low, h); }
     const down = Math.max(1, Math.min(rows - 5, Math.ceil(-low / .045))), up = rows - 1 - down, at = Array.from({ length: rows }, (_, r) => r < down ? low * (1 - r / down) : top0 * (r - down) / up), id = new Int32Array(around * rows).fill(-1);
-    for (const q of all) { let r = 0; while (r < rows - 1 && q[0] > (at[r] + at[r + 1]) / 2) r++; cells[r * around + q[3]].push(q); }
+    const fine = cells.map(() => []); for (const q of all) { let r = 0; while (r < rows - 1 && q[0] > (at[r] + at[r + 1]) / 2) r++; (solid[q[2]] ? cells : fine)[r * around + q[3]].push(q); }
     const crown = cells.slice((rows - 1) * around).flat().sort((p, q) => p[1] - q[1]), peak = crown[Math.floor(crown.length * .82)] || all[0];
     // how much of a cell the strands there would cover if they lay side by side
-    const cover = (r, a) => { const c = cells[r * around + a]; let area = 0, far = 0; for (const q of c) { area += q[4]; far += q[1]; } return c.length ? area / (far / c.length * 2 * Math.PI / around * (r ? (at[Math.min(rows - 1, r + 1)] - at[r - 1]) / 2 : at[1] - at[0])) : 0; };
+    const cover = (r, a, c = cells[r * around + a]) => { let area = 0, far = 0; for (const q of c) { area += q[4]; far += q[1]; } return c.length ? area / (far / c.length * 2 * Math.PI / around * (r ? (at[Math.min(rows - 1, r + 1)] - at[r - 1]) / 2 : at[1] - at[0])) : 0; };
     pick.push(peak[2]); pos.push(cx, cy + peak[1] * inset, cz);
     for (let a = 0; a < around; a++) {
-      id[(rows - 1) * around + a] = 0; const angle = a / around * 2 * Math.PI;
+      id[(rows - 1) * around + a] = 0; const angle = a / around * 2 * Math.PI; let near = peak[2], far = peak[1], open = false; // the last strand of this column and how far out it lies
       for (let r = rows - 2; r >= 0; r--) {
-        const b = cells[r * around + a]; if (cover(r, a) < hem) break; b.sort((p, q) => p[1] - q[1]);
-        const hit = b[Math.floor(b.length * .82)], last = r === 0 || cover(r - 1, a) < hem, h = last ? b.map(q => q[0]).sort((p, q) => p - q)[Math.floor(b.length * end)] : at[r], e = Math.max(0, h / R), q = hit[1] * inset;
-        id[r * around + a] = pick.length; pick.push(hit[2]);
+        const b = cells[r * around + a]; b.sort((p, q) => p[1] - q[1]); const need = q => { if (open && at[q] < HIGH) while (cover(q, a, cells[q * around + a].concat(fine[q * around + a])) < THICK) if (--q < 0) return Infinity; return hem; }; // hair that parts over the forehead ends where nothing thick follows below
+        if (cover(r, a) < need(r)) { // Hair leaves a whorl or a parting, so few strands lie there. High on the head the sheet goes on over such a spot; only a tapered cut may be bald.
+          if (short || at[r] < HIGH) break;
+          const by = b.length ? b[Math.floor(b.length * .82)] : [0, far, near], e = at[r] / R, q = Math.min(by[1] * 1.06, far) * inset; id[r * around + a] = pick.length; pick.push(by[2]); pos.push(cx + Math.sin(angle) * q * Math.cos(e), cy + Math.sin(e) * q, cz + Math.cos(angle) * q * Math.cos(e)); near = by[2]; open = Math.cos(angle) > .4; continue;
+        }
+        const under = b[Math.floor(b.length * .3)], over = b[Math.floor(b.length * .82)], hit = over[1] - under[1] > away ? under : over, last = r === 0 || cover(r - 1, a) < need(r - 1), h = last ? b.map(q => q[0]).sort((p, q) => p - q)[Math.floor(b.length * end)] : at[r], e = Math.max(0, h / R), q = Math.max(hit[1] * inset, under[1]); // never under the roots, or skin shows through
+        id[r * around + a] = pick.length; pick.push(hit[2]); near = hit[2]; far = hit[1];
+        if (short) pos.push(cx + Math.sin(angle) * q * Math.cos(e), h < 0 ? cy + h : cy + Math.sin(e) * q, cz + Math.cos(angle) * q * Math.cos(e)); else pos.push(P[hit[2] * 3], P[hit[2] * 3 + 1], P[hit[2] * 3 + 2]);
       }
     }
     const o = take(m, pick), index = []; o.position.set(pos);
-    for (let r = 0; r < rows - 1; r++) for (let a = 0; a < around; a++) { const q = [r * around + a, r * around + (a + 1) % around, (r + 1) * around + a, (r + 1) * around + (a + 1) % around].map(x => id[x]); for (const t of [[q[0], q[1], q[2]], [q[1], q[3], q[2]]]) if (Math.min(...t) >= 0 && t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) index.push(...t); }
-    if (index.length < 180 && hem > .03) return shell(m, around, rows, inset, hem * .7, end); // thinning hair covers little, yet must not vanish further away
-    id.forEach((v, k) => { if (v < 0) return; const r = Math.floor(k / around), a = k % around; o.uv[v * 2] = (a % 2 ? .8 : .2) / 8; o.uv[v * 2 + 1] = r % 2 ? .36 : .12; o.color[v * 3] = .7; o.color[v * 3 + 1] = .45; o.strand.set([0, -1, 0, 0], v * 4); });
+    // The last point of a column of hanging hair is moved on by `fray`: it carries the ends in the picture of the strands, which are thinner than the hair above. Hair combed back or tied up only passes there, or has its roots there.
+    const tips = []; if (fray && !short) for (let a = 0; a < around; a++) { let r = 0; while (r < rows - 2 && id[r * around + a] < 0) r++; const v = id[r * around + a], w = id[(r + 1) * around + a]; if (v <= 0 || w <= 0) continue; const b = cells[r * around + a]; if (b.filter(q => m.uv[q[2] * 2 + 1] > .8).length < b.length * .3) continue; const d = [0, 1, 2].map(c => pos[v * 3 + c] - pos[w * 3 + c]), l = Math.hypot(...d) || 1; for (let c = 0; c < 3; c++) o.position[v * 3 + c] += d[c] / l * fray; tips.push([v, w, a]); }
+    const out = v => Math.hypot(pos[v * 3] - cx, Math.max(0, pos[v * 3 + 1] - cy), pos[v * 3 + 2] - cz);
+    for (let r = 0; r < rows - 1; r++) for (let a = 0; a < around; a++) { const q = [r * around + a, r * around + (a + 1) % around, (r + 1) * around + a, (r + 1) * around + (a + 1) % around].map(x => id[x]); for (const t of [[q[0], q[1], q[2]], [q[1], q[3], q[2]]]) if (Math.min(...t) >= 0 && Math.max(...t.map(out)) - Math.min(...t.map(out)) < away && t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) index.push(...t); }
+    if (index.length < 180 && hem > .03) return shell(m, around, rows, inset, hem * .7, end, fray); // thinning hair covers little, yet must not vanish further away
+    id.forEach((v, k) => { if (v < 0) return; const r = Math.floor(k / around), a = k % around; o.uv[v * 2] = short || !fray ? (a % 2 ? .8 : .2) / 8 : ACROSS[a % 2]; o.uv[v * 2 + 1] = r % 2 ? .36 : .12; o.color[v * 3] = .7; o.color[v * 3 + 1] = DEEP; o.strand.set([0, -1, 0, 0], v * 4); });
+    for (const [v, w, a] of tips) { o.uv[v * 2 + 1] = .9 + .03 * (a * 7 % 4); o.uv[w * 2 + 1] = .5; }
     o.index = Uint32Array.from(index); o.normal.set(smooth(o.position, o.index)); return o;
   }
   const sheet = (m, i) => (m.shells ? compact(m, m.shells[i]) : shell(m, ...SHELLS[i]));
@@ -235,7 +255,8 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     for (const k of ['eyes', 'lash', 'teeth']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
     o.cloth = compact(K.cloth, garments(K.cloth, s.cloth - (K.prop && level > 1 ? PROP[level] / 2 : 0), level === 1 ? [.35, .5, .1] : [.25, .2, .1]));
     if (K.prop) o.prop = compact(K.prop, simplify(K.prop, K.prop.index, propRoom(K.prop, level, h.gloved ? 1.3 : 3), level === 1 ? [.3, 0, .2] : [.15, 0, .2, ['Prune']]));
-    if (K.hair) o.hair = level === 1 ? hairLevel(K.hair, s.hair, 6, .95) : join(hairLevel(K.hair, s.hair - 420, 5, .55), sheet(K.hair, 0));
+    // A tapered cut has short hairs all over the head: fewer of them leave holes, so a closed sheet lies below.
+    if (K.hair) o.hair = level === 1 ? (tapered(K.hair) ? join(hairLevel(K.hair, s.hair - 420, 6, .8), shell(K.hair, 20, 14, .95, .9, .7)) : hairLevel(K.hair, s.hair, 6, .95)) : join(hairLevel(K.hair, s.hair - 420, 5, .55), sheet(K.hair, 0));
     if (o.hair && level === 2) o.hair.point.fill(0);          // marks hair that is drawn without its soft edges
     return shave(o, h, level);
   }
@@ -249,7 +270,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   const inward = b => ({ p: b.bindP, q: [-b.bindQ[0], -b.bindQ[1], -b.bindQ[2], b.bindQ[3]] }); // from the body into the space of a joint
   async function far(h, sex) {
     const head = h.bones.find(b => b.name === 'Head').bindP[1]; let rig = 0; rigs.forEach((r, i) => { const d = x => Math.abs(h.leg / head - x.leg / x.head) + (x.sex === sex ? 0 : .02); if (d(r) < d(rigs[rig])) rig = i; }); const ref = rigs[rig], scale = head / ref.head;
-    const K = { ...h.kinds, ...(h.light && { cloth: dense(h.kinds.cloth) }), ...(h.beard && { skin: { ...h.kinds.skin, color: h.beard.tone } }) }, s = SHARE[3], tone = {}, seen = compact(h.kinds.cloth, h.kinds.cloth.index); tuck(seen, h.light ? K.cloth : seen, true, 0); for (const k of ['skin', 'cloth']) tone[k] = compact(k === 'skin' ? K.skin : seen, k === 'skin' ? skinIndex(K.skin, s.skin * (h.gloved ? .7 : 1), .6, [.12, .1, .3]) : garments(seen, s[k], [.15, .02, .1, ['Prune']]));
+    const K = { ...h.kinds, ...(h.light && { cloth: dense(h.kinds.cloth) }), ...(h.beard && { skin: { ...h.kinds.skin, color: h.beard.tone } }) }, s = SHARE[3], tights = h.slots.reduce((a, u) => Math.max(a, sockOf(u.uSock || 0)?.top || 0), 0), coats = new Set(h.slots.flatMap((u, i) => (/^(coat|puffer|jacket)/.test(u.map) ? [i] : []))), tone = {}, seen = compact(h.kinds.cloth, h.kinds.cloth.index); tuck(seen, h.light ? K.cloth : seen, true, 0); for (const k of ['skin', 'cloth']) tone[k] = compact(k === 'skin' ? K.skin : seen, k === 'skin' ? skinIndex(K.skin, s.skin * (h.gloved ? .7 : 1), .6, [.12, .1, .3]) : garments(seen, s[k], [.15, .02, .1, ['Prune']]));
     if (K.prop) tone.prop = compact(K.prop, simplify(K.prop, K.prop.index, propRoom(K.prop, 3, h.gloved ? 1.3 : 3), [.1, 0, .2, ['Prune']]));
     if (K.hair) tone.hair = sheet(K.hair, 1); tone.marks = marks(K.lash, h.slots);
     const names = h.bones.map(b => b.name), order = [...bank.bones, ...names.filter(n => n.startsWith(SHELL))], to = new Int8Array(names.length), move = [];
@@ -259,7 +280,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const parts = []; let n = 0, t = 0; for (const k in tone) { n += tone[k].position.length / 3; t += tone[k].index.length; }
     const o = { position: new Float32Array(n * 3), normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), joints: new Uint8Array(n * 4), index: new Uint16Array(t) }; let v = 0, ti = 0; o.from = tone.skin.position; const P = [0, 0, 0], N = [0, 0, 0], at = [0, 0, 0], d = [0, 0, 0], w = new Float32Array(FAR_BONES), home = h.bones.map(inward);
     for (const k in tone) {
-      const m = tone[k], c = m.position.length / 3; if (k === 'marks') ink(m, o, tone.skin.position.length / 3, v); else if (k === 'hair' || k === 'prop') { await colours(k, m, h.slots, o.color, v); if (k === 'hair') { m.ink = fringe(m); ink(m, o, tone.skin.position.length / 3, v); } } else { const all = h.light && k === 'cloth' ? K.cloth : compact(K[k], K[k].index), n0 = all.position.length / 3, col = new Uint8Array(n0 * 4); await colours(k, all, h.slots, col, 0); average(all, col, m, o.color, v, k === 'skin' ? 1.35 : 1); tuck(m, K.cloth, k === 'cloth'); }
+      const m = tone[k], c = m.position.length / 3; if (k === 'marks') ink(m, o, tone.skin.position.length / 3, v); else if (k === 'hair' || k === 'prop') { await colours(k, m, h.slots, o.color, v); if (k === 'hair') { m.ink = fringe(m); ink(m, o, tone.skin.position.length / 3, v); } } else { const all = h.light && k === 'cloth' ? K.cloth : compact(K[k], K[k].index), n0 = all.position.length / 3, col = new Uint8Array(n0 * 4); await colours(k, all, h.slots, col, 0); average(all, col, m, o.color, v, k === 'skin' ? 1.35 : 1); tuck(m, K.cloth, k === 'cloth', .014, k === 'skin' ? tights : 0, k === 'cloth' ? coats : null); }
       for (let i = 0; i < c; i++) {
         P[0] = P[1] = P[2] = N[0] = N[1] = N[2] = 0; w.fill(0);
         for (let j = 0; j < 4; j++) { const x = m.weights[i * 4 + j] / 255; if (!x) continue; const b = m.joints[i * 4 + j], { p, q } = home[b], e = pose[b], s = e.spin ||= times(e.q, q); for (let k = 0; k < 3; k++) at[k] = m.position[i * 3 + k] - p[k]; rotate(q, at, at); for (let k = 0; k < 3; k++) at[k] /= scale; rotate(e.q, at, at); for (let k = 0; k < 3; k++) { P[k] += x * (at[k] + e.p[k]); d[k] = m.normal[i * 3 + k]; } rotate(s, d, d); for (let k = 0; k < 3; k++) N[k] += x * d[k]; w[to[b]] += x; }
@@ -338,16 +359,30 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     for (let k = 0; k < n; k++) if (!sum[k * 8 + 7]) { let best = -1, near = 9; for (let j = 0; j < n; j++) { if (j === k || !sum[j * 8 + 7]) continue; const a = P[j * 3] - P[k * 3], b = P[j * 3 + 1] - P[k * 3 + 1], c = P[j * 3 + 2] - P[k * 3 + 2], d = a * a + b * b + c * c + (m.slot[j] === m.slot[k] ? 0 : 1); if (d < near) { near = d; best = j; } } if (best >= 0) for (let i = 0; i < 7; i++) sum[k * 8 + i] = sum[best * 8 + i] / sum[best * 8 + 7]; }
     for (let k = 0; k < n; k++) { const o = k * 8, c = sum[o + 7] || 1; for (let i = 0; i < 3; i++) { out[(v + k) * 4 + i] = Math.round(255 * Math.sqrt(Math.min(1, gain * sum[o + i] / c))); m.normal[k * 3 + i] = sum[o + 4 + i]; } out[(v + k) * 4 + 3] = Math.round(sum[o + 3] / c); }
   }
+  const UNDER = .035, LONG = .03, AMONG = [[1 / 3, 1 / 3, 1 / 3], [.5, .5, 0], [0, .5, .5], [.5, 0, .5]]; // a triangle this tall can reach from one garment to the next
   // Coarse layers no longer lie exactly over each other: what is under another garment goes, and its edge steps back.
-  function tuck(m, cloth, own, push = .014) {
+  // coats: outer garments. Cloth under one goes in by UNDER, for the few flat panels of a coarse coat cut deep. What lies level with one is under it too, or a light vest shows through at the bust.
+  // sock: how far up the skin is dyed as tights. Those legs show between boot and skirt: pushed in as deep as the rest, a leg is a stick.
+  function tuck(m, cloth, own, push = .014, sock = 0, coats = null) {
     const P = m.position, N = m.normal, Q = cloth.position, n = P.length / 3, hidden = new Uint8Array(n), step = .02, grid = new Map(), next = new Int32Array(cloth.slot.length), key = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512, cell = v => Math.floor(v / step);
     for (let i = 0; i < cloth.slot.length; i++) { const k = key(cell(Q[i * 3]), cell(Q[i * 3 + 1]), cell(Q[i * 3 + 2])); next[i] = grid.get(k) ?? -1; grid.set(k, i); }
-    for (let i = 0; i < n; i++) {
-      const l = 1 / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1), nx = N[i * 3] * l, ny = N[i * 3 + 1] * l, nz = N[i * 3 + 2] * l, x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = cell(x), b = cell(y), c = cell(z);
-      search: for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (let w = -2; w <= 2; w++) { const ex = (a + u + .5) * step - x, ey = (b + v + .5) * step - y, ez = (c + w + .5) * step - z, along = ex * nx + ey * ny + ez * nz; if (along < -.018 || along > .058 || ex * ex + ey * ey + ez * ez - along * along > .0008) continue; for (let q = grid.get(key(a + u, b + v, c + w)) ?? -1; q >= 0; q = next[q]) { if (own && cloth.slot[q] === m.slot[i]) continue; const dx = Q[q * 3] - x, dy = Q[q * 3 + 1] - y, dz = Q[q * 3 + 2] - z, out = dx * nx + dy * ny + dz * nz; if (out > .0008 && out < .04 && dx * dx + dy * dy + dz * dz - out * out < .00012) { hidden[i] = 1; break search; } } }
-      if (push && hidden[i]) { P[i * 3] -= nx * push; P[i * 3 + 1] -= ny * push; P[i * 3 + 2] -= nz * push; }
+    const under = (x, y, z, nx, ny, nz, slot) => { // is there cloth close above this place?
+      const a = cell(x), b = cell(y), c = cell(z); let found = 0;
+      for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (let w = -2; w <= 2; w++) { const ex = (a + u + .5) * step - x, ey = (b + v + .5) * step - y, ez = (c + w + .5) * step - z, along = ex * nx + ey * ny + ez * nz; if (along < -.018 || along > .058 || ex * ex + ey * ey + ez * ez - along * along > .0008) continue; for (let q = grid.get(key(a + u, b + v, c + w)) ?? -1; q >= 0; q = next[q]) { if (own && cloth.slot[q] === slot) continue; const dx = Q[q * 3] - x, dy = Q[q * 3 + 1] - y, dz = Q[q * 3 + 2] - z, out = dx * nx + dy * ny + dz * nz; if (out > (coats?.has(cloth.slot[q]) && cloth.slot[q] > slot ? -.006 : .0008) && out < .04 && dx * dx + dy * dy + dz * dz - out * out < .00012) { if (coats?.has(cloth.slot[q]) && cloth.slot[q] > slot) return 2; found = 1; } } }
+      return found;
+    };
+    const T = m.index, keep = new Uint32Array(T.length), X = [0, 0, 0], D = [0, 0, 0]; let k = 0;
+    for (let i = 0; i < n; i++) { const l = 1 / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1); hidden[i] = under(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3] * l, N[i * 3 + 1] * l, N[i * 3 + 2] * l, m.slot[i]); }
+    // A long triangle can have its corners in the boot and under the skirt and still be the calf between them: then places inside it are asked too.
+    for (let t = 0; t < T.length; t += 3) {
+      const a = T[t], b = T[t + 1], c = T[t + 2]; if (hidden[a] && hidden[b] && hidden[c]) {
+        const ys = [P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1]]; if (Math.max(...ys) - Math.min(...ys) < LONG) continue;
+        if (AMONG.every(([f, g, e]) => { for (let q = 0; q < 3; q++) { X[q] = P[a * 3 + q] * f + P[b * 3 + q] * g + P[c * 3 + q] * e; D[q] = N[a * 3 + q] * f + N[b * 3 + q] * g + N[c * 3 + q] * e; } const l = 1 / (Math.hypot(...D) || 1); return under(...X, D[0] * l, D[1] * l, D[2] * l, m.slot[a]); })) continue;
+      }
+      keep[k++] = a; keep[k++] = b; keep[k++] = c;
     }
-    const T = m.index, keep = new Uint32Array(T.length); let k = 0; for (let t = 0; t < T.length; t += 3) if (!(hidden[T[t]] && hidden[T[t + 1]] && hidden[T[t + 2]])) { keep[k++] = T[t]; keep[k++] = T[t + 1]; keep[k++] = T[t + 2]; } m.index = keep.slice(0, k);
+    m.index = keep.slice(0, k);
+    if (push) for (let i = 0; i < n; i++) if (hidden[i]) { const d = (P[i * 3 + 1] < sock ? push * .2 : hidden[i] > 1 ? UNDER : push) / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1); for (let q = 0; q < 3; q++) P[i * 3 + q] -= N[i * 3 + q] * d; }
   }
 
   // Colour of every point: what the near materials show there, averaged over a few centimetres.

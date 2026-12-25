@@ -197,6 +197,10 @@ if (gridOnly || !process.argv[2]) {
 }
 
 globalThis.__game = { hour: 10, weekday: 3, env: { tod: 'day' } };
+// The street follows the real calendar (lib/kr-holidays.js: rest days, school breaks, holidays). Keep the walk on an ordinary
+// Wednesday, as weekday 3 above says, so the counts do not change with the day the test runs (it failed on 25 December, a holiday).
+{ const R = Date, off = R.parse('2026-12-23T01:00:00Z') - R.now();
+  globalThis.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } }; }
 const st = { pos: new THREE.Vector3(X,hAt(X,Z),Z), mode: 'walk', yaw: 0, vy: 0, onGround: true, camYaw: 0 };
 const scene = new THREE.Scene(), env = { tod: 'day' };
 const props = createRooftopProps && createRooftopProps({scene,coll,manifest,heightAt:hAt,streamer,isLowSpec:()=>false});
@@ -235,9 +239,10 @@ const weather = weatherRun ? { mode: 'rain', liveData: {tempC:-6} } : { mode:'cl
 let plazaLow = false;
 // The first graph uses a frame budget. Give each setup slice the same
 // amount of work so the social scan reaches the recorded walk at the
-// same time on fast and slow machines. Use the real clock for the walk.
+// same time on fast and slow machines. Use the real clock for the walk at Hongdae.
+// The plain run keeps this clock to its end: on a busy machine other people came into view and the pavement check failed.
 let setupMs = 0;
-const setupClock = hongdae && mock.method(performance, 'now', () => setupMs += .04);
+const setupClock = (hongdae || !process.argv[2]) && mock.method(performance, 'now', () => setupMs += .04);
 const npc = createNpcManager(scene, camera, () => null, manifest, hAt, cAt, streamer, coll, st, env, weather, () => weatherRun || plazaLow, () => {}, farWalkers);
 // Do not advance the frame between a confirmed crossing and these checks.
 const destination = { x: 24000, z: -86000 };
@@ -487,6 +492,25 @@ if (plaza) {
   for (let i=0;i<10;i++) npc.update(1/30,st.pos,'day','rain');
   assert.ok(npc.crowd.includes(stop) && stop.x===stopped && stop.wt>0);
   assert.ok(Math.abs(stop._gy-floor)<.02,'stopped sole '+stop._gy+' vs '+floor);
+  // Start with the full 34.8 cm change between the two plaza surfaces.
+  // This also covers a last footstep that falls between floor samples.
+  for (const hz of [30,60,120]) {
+    for (const sign of [1,-1]) {
+      stop.y = floor + sign * (.478 - .13);
+      stop._syX = stop.x; stop._syZ = stop.z; stop._syT = floor;
+      stop.wt = 6;
+      let gap = Math.abs(stop.y - floor);
+      for (let i=0;i<hz/3;i++) {
+        npc.update(1/hz,st.pos,'day','rain');
+        const next = sign * (stop._gy - floor);
+        assert.ok(next >= -1e-6 && next <= gap + 1e-6,'no bounce on the last step');
+        assert.ok(gap-next <= 4.5/hz+1e-6,'no jump on the last step');
+        gap = next;
+      }
+      assert.equal(stop.x,stopped);
+      assert.ok(gap<.02,'stationary foot clearance at '+hz+' Hz: '+gap);
+    }
+  }
   npc.crowd.splice(0,npc.crowd.length,...group);
   // Floors above the plaza and below grade must not be pulled onto a planter.
   for (const offset of [4,.8,-.3]) {
@@ -1732,6 +1756,25 @@ if (!process.argv[2]) {
   npc.update(1/30,st.pos,env.tod,'clear');
   assert.ok(npc.active.length && npc.crowd.length);
   console.log('[PASS] Citizen region at arrival before and after loading');
+  // On main roads citizens near the player use the pavement on both sides of its line instead of filing along it: the share
+  // decides the place, from the right edge (0) to the left (1) of the way somebody walks.
+  const beside = share => {
+    const out = [];
+    for (let i = 0; i < 600; i++) {
+      npc.update(1/30,st.pos,env.tod,'clear');
+      for (const a of [...npc.active,...npc.crowd]) {
+        if (a.ln !== share) { a.ln = share; a._tv = -1; } if (i < 300 || i % 30) continue;
+        const c = a.ch; if (!c?.p || c.c > 3 || c.trail || a.pts !== c.p || a.st || a.xg || a._crossWalk || a.vi < 1 || a.vi >= c.u.length - 1) continue;
+        const j = a.vi * 2, x0 = c.p[j-2], z0 = c.p[j-1], dx = c.p[j]-x0, dz = c.p[j+1]-z0, off = ((a.z-z0)*dx-(a.x-x0)*dz)/Math.hypot(dx,dz)*(a.d||1);
+        if (Math.abs(off) < 7) out.push(off);
+      }
+    }
+    // The middle value: with eight people in view, one or two of them cutting a corner a few metres off the line pulled the average to -0.16.
+    assert.ok(out.length > 20); return out.sort((a,b) => a-b)[out.length>>1];
+  };
+  const right = beside(.02), left = beside(.98);
+  assert.ok(right > .3 && left < -.3,`citizens file along the pavement line: ${right.toFixed(2)} m to the right, ${left.toFixed(2)} m to the left`);
+  console.log(`[PASS] Citizens spread over the pavement, from ${right.toFixed(2)} to ${left.toFixed(2)} m beside its line`);
   await checkParkWalks();
 }
 process.exit(0);

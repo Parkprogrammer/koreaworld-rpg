@@ -108,7 +108,7 @@ export function createOnline(g) {
   nameIn.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') nameOk.click(); };
 
   // ───────── 연결 상태 ─────────
-  let socket = null, chat = null, state = 'offline', myId = null, token = null, roomKey = CHANNELS[0], myName = '', retry = 0, retryT = null, chatRetryT = null, panelT = 0;
+  let joined = false, failT = 0, attempt = 0, socket = null, chat = null, state = 'offline', myId = null, token = null, roomKey = CHANNELS[0], myName = '', retry = 0, retryT = null, chatRetryT = null, panelT = 0, heard = 0;
   const peers = new Map(), group = new THREE.Group(); group.name = 'mp-peers'; scene.add(group);
   const updateBtn = () => {
     chatBox.hidden = state !== 'online';
@@ -250,6 +250,8 @@ export function createOnline(g) {
       // Walking pose suffixes identify a shared station, carriage or scheduled flight.
       // 'mwdown': 쓰러져 구급대원을 기다린다 (life/casualties.js). 장소가 아니므로 같은 거리에 그대로 보인다
       e.down = mode === 'w' && car === 'down'; if (e.down) car = '';
+      // 'mwdt...': 근무 중이다 (jobs/roles.js packDuty). 이것도 장소가 아니다
+      e.duty = mode === 'w' && /^dt[a-z][012]/.test(car) ? car : ''; if (e.duty) car = '';
       const room = mode === 'w' ? car : '';
       e.flight = mode === 'a' && car.startsWith('jet') ? car : '';
       if (e.flight) car = 'airliner';
@@ -300,7 +302,7 @@ export function createOnline(g) {
     const ry = p.y - yb * YB; if (ry > 950 || ry < -150) yb = clamp(Math.floor((p.y + 100) / YB), 0, 40);
     const m = ride ? 'p' : st.mode === 'drive' ? (isAircraft?.() ? 'a' : 'd') : st.mode === 'fly' ? 'f' : 'w';
     const av = globalThis.__game?.avatar, vt = av?.status === 'ready' && (av.onlineToken?.() || av.tok?.()) || '', more = av?.realistic && vt[0] === 'v' && turnOf(performance.now()) ? myExtra(av) : '';   // 세 번째 토큰: 내 꾸민 외형
-    return ['c' + (cx + 100) + 'x' + (cz + 100) + 'y' + yb, 'm' + m + (m === 'd' || m === 'a' ? plainId(st.airPilot?.net.room || st.car?.id) : p.room || (m === 'w' && globalThis.__koopCasualties?.of('player') ? 'down' : '')), ...(more ? [more] : vt ? [vt] : [])];
+    return ['c' + (cx + 100) + 'x' + (cz + 100) + 'y' + yb, 'm' + m + (m === 'd' || m === 'a' ? plainId(st.airPilot?.net.room || st.car?.id) : p.room || (m === 'w' && globalThis.__koopCasualties?.of('player') ? 'down' : m === 'w' && globalThis.__koopDuty?.token || '')), ...(more ? [more] : vt ? [vt] : [])];
   }
   function publish(dt, force) {
     if (state !== 'online') return;
@@ -334,7 +336,7 @@ export function createOnline(g) {
     let c; try { c = chat = new WebSocket(u); } catch { return; }
     c.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
-      const mine = x => x && x.school === WORLD_ID && String(x.room || '') === roomKey && (!x.id || (!seenChat.has(x.id) && !!seenChat.add(x.id)));
+      const mine = x => x && x.school === WORLD_ID && String(x.room || '') === roomKey && (!x.id || (!seenChat.has(x.id + '@' + x.at) && !!seenChat.add(x.id + '@' + x.at)));   // the server counts ids from 1 again after a restart
       if (m.t === 'history') { for (const x of (m.list || []).filter(mine).slice(-4)) logLine(x.name, x.text, x.color); }
       else if (m.t === 'chat' && mine(m)) {
         logLine(m.name, m.text, m.color);
@@ -361,7 +363,8 @@ export function createOnline(g) {
     clearTimeout(retryT); clearTimeout(chatRetryT);
     if (socket) { socket.onclose = socket.onopen = socket.onmessage = socket.onerror = null; if (socket.readyState < 2) socket.close(); }
     if (chat) { chat.onclose = null; try { chat.close(); } catch {} }
-    socket = chat = myId = null; lastPose = lookSent = ''; state = 'offline'; stopRide(); endRace();
+    socket = chat = myId = null; lastPose = lookSent = ''; state = 'offline'; if (!keepPeers) stopRide(); endRace();   // a passenger stays in the car while the line comes back
+    if (!keepPeers) { joined = false; clearTimeout(failT); failT = 0; }
     invRow.hidden = true; invIn.value = '';
     showPassengers(null);
     if (!keepPeers) for (const e of [...peers.values()]) dropPeer(e);
@@ -377,14 +380,18 @@ export function createOnline(g) {
     const u = new URL(SERVER, location.href); u.searchParams.set('room', WORLD_ID + '-' + roomKey); u.searchParams.set('name', name);
     if (sameRoom) u.searchParams.set('resume', token);
     state = 'connecting'; updateBtn(); renderPanel();
-    let s; try { s = socket = new WebSocket(u); } catch { state = 'offline'; updateBtn(); toast?.('⚠️ 함께하기 서버에 연결할 수 없어요'); return; }
+    // 27차 비평: 서버가 막혀 있으면 'Cancel connection'만 40초 넘게 남았다. 8초 안에 방에 못 들어가면 한 번 알린다 (혼자 하기는 그대로, 재시도는 계속)
+    // 30차: 세션에 한 번이 아니라 누를 때마다 한 번 (fresh()가 새 시도를 연다). 누른 일의 답이라 첫 안내 카드가 떠 있어도 보인다. 몇 번째인지 적어 같은 말 20초 거르기에도 걸리지 않게
+    if (!joined && !failT) { const n = attempt || 1; failT = setTimeout(() => { failT = -1; if (!joined && state === 'connecting') toast?.(`⚠️ 함께하기 서버에 연결하지 못했어요 (${n}번째 시도). 혼자 계속하며 다시 시도해요`, true); }, 8e3); }
+    heard = performance.now(); let s; try { s = socket = new WebSocket(u); } catch { state = 'offline'; updateBtn(); toast?.('⚠️ 함께하기 서버에 연결할 수 없어요'); return; }
     s.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.t === 'welcome' || state === 'online') heard = performance.now();
       if (m.t === 'welcome') {
         const first = retry === 0;
         st.airCrew = aircrew(send, peers, m.id);
         st.airCrew.update(m.claims);
-        myId = m.id; token = m.token; retry = 0; state = 'online';
+        myId = m.id; token = m.token; retry = 0; state = 'online'; joined = true; clearTimeout(failT); failT = 0;
         for (const o of m.players || []) { const e = peers.get(o.id); if (!e && o.id !== myId) (makePeer(o)).quiet = !first; }
         onState(m.players); publish(0, true); connectChat(); send({ t: 'visible', value: !D.hidden });
         if (first) {
@@ -409,14 +416,16 @@ export function createOnline(g) {
         if (next) { join(next, myName); return; }
         state = 'offline'; updateBtn(); toast?.('😥 모든 채널이 가득 찼어요. 잠시 뒤에 다시 눌러 주세요'); return;
       }
-      if (retry >= 6) { leave(); toast?.('🔌 함께하기 연결이 끊겼어요. 버튼을 다시 눌러 주세요'); return; }
+      if (retry >= 6) { leave(); toast?.('🔌 함께하기 연결이 끊겼어요. 버튼을 다시 눌러 주세요', true); return; }
       state = 'connecting'; updateBtn();
       if (was) logLine('', '🔄 연결이 끊겨 다시 붙는 중', '', true);
       retryT = setTimeout(() => join(roomKey, myName), Math.min(8000, 800 * 2 ** retry++));
     };
   }
   D.addEventListener('visibilitychange', () => send({ t: 'visible', value: !D.hidden }));
-  addEventListener('pagehide', () => { if (state !== 'offline') { const on = saved.on; leave(); remember({ on }); } });
+  let away = false;   // the browser may keep the whole page and show it again (Back after a link): return to the same room then
+  addEventListener('pagehide', () => { if (away = state !== 'offline') { const on = saved.on; leave(); remember({ on }); } });
+  addEventListener('pageshow', e => { if (e.persisted && away && state === 'offline') { retry = 1; join(roomKey, myName); } away = false; });
 
   const inviteUrl = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', roomKey); u.searchParams.set('autojoin', '1'); return u.toString(); };
   function renderPanel() {
@@ -428,7 +437,7 @@ export function createOnline(g) {
     chatB.disabled = inviteB.disabled = !on;
     if (!on) invRow.hidden = true;
     outB.textContent = on || state === 'connecting' ? '나가기' : '접속하기';
-    outB.onclick = on || state === 'connecting' ? () => { leave(); remember({ on: false }); panel.hidden = true; toast?.('🔌 혼자 하기로 돌아왔어요'); } : () => join(CHANNELS[0], nameIn.value);
+    outB.onclick = on || state === 'connecting' ? () => { leave(); remember({ on: false }); panel.hidden = true; toast?.('🔌 혼자 하기로 돌아왔어요', true); } : () => { fresh(); join(CHANNELS[0], nameIn.value); };
     who.textContent = '';
     const me = el('li', null, null, who); el('span', 'dot', null, me).style.background = PP().get().color || '#3b82f6';
     el('span', 'nm', `${myName || '나'} (나)`, me); el('span', 'sub', flight() ? '✈️ '+flight().run.number : MODE_TXT[myLook()[1][1]] || '', me);
@@ -478,6 +487,9 @@ export function createOnline(g) {
     const here=st.metro?.net || st.pos;
     if (myBub) { myBub.position.set(here.x, here.y + (st.mode === 'drive' ? 2.9 : 2.5), here.z); if ((myBubT -= dt) <= 0) { dropSprite(myBub); myBub = null; } }
     if (race) raceTick();
+    if (!panel.hidden && (panelT += dt) > 1) { panelT = 0; renderPanel(); }   // before the return below, or the last friend to leave stays in the list
+    // The room talks ten times a second while a friend is in it. Silence means a dead line that has not closed yet (a phone that changed networks)
+    if (socket && (state === 'connecting' || peers.size) && performance.now() - heard > 12000) { const s = socket; s?.close(); s?.onclose?.({}); }
     if ((flight() && peers.size) || manifest) showPassengers(flight());
     if (!peers.size) { crew.step(dt); return; }
     const now = performance.now(), k = 1 - Math.exp(-dt * 12), ky = 1 - Math.exp(-dt * 8), kr = 1 - Math.exp(-dt * 10);
@@ -559,7 +571,6 @@ export function createOnline(g) {
       if (e.bub) { e.bub.position.y = top + .42; if ((e.bubT -= dt) <= 0) { dropSprite(e.bub); e.bub = null; } }
     }
     crew.step(dt, camP);
-    if (!panel.hidden && (panelT += dt) > 1) { panelT = 0; renderPanel(); }
   }
 
   // ───────── 감정표현 ─────────
@@ -567,7 +578,7 @@ export function createOnline(g) {
   function emote(i) {
     if (state !== 'online' || !EMOTES[i]) return;
     const now = performance.now(); if (now - emoAt < 750) return; emoAt = now;
-    send({ t: 'social', kind: 'emote', e: i }); if (st.mode === 'walk') globalThis.__game?.avatar?.gesture?.(EMOTE_GESTURES[i]);
+    send({ t: 'social', kind: 'emote', e: i }); if (st.mode === 'walk') { globalThis.__game?.avatar?.gesture?.(EMOTE_GESTURES[i]); globalThis.__koopHello?.tell(i); } // 시민도 답한다(life/greet.js)
     dropSprite(myBub); myBub = sprite(EMOTES[i][0] + ' ' + EMOTES[i][1], 'rgba(37,99,235,.92)', .001); group.add(myBub); myBubT = 2.6;
   }
   function onSocial(m) {
@@ -656,22 +667,26 @@ export function createOnline(g) {
 
   // 함께하기 버튼은 켜고 끄기만 한다: 꺼져 있으면 채널 1(가득 차면 다음 채널)에 바로 들어가고, 켜져 있으면 나간다.
   // 접속자, 감정표현, 같이 타기, 같이 달리기는 옆의 👥 버튼(켜져 있을 때만 보임)으로 연다.
+  // 사람이 새로 누른 연결 시도: 실패 알림을 다시 한 번 할 수 있게
+  const fresh = () => { if (failT > 0) clearTimeout(failT); failT = 0; attempt++; };
   function button() {
-    if (state === 'offline') { join(CHANNELS[0]); return; }
+    if (state === 'offline') { fresh(); join(CHANNELS[0]); return; }
     if (state === 'online') {
       if (chatBox.classList.contains('open')) closeChat();
       panel.hidden = !panel.hidden;
       renderPanel();
       return;
     }
-    leave(); remember({ on: false }); panel.hidden = true; toast?.('🔌 함께하기를 껐어요. 혼자 하기');
+    leave(); remember({ on: false }); panel.hidden = true; toast?.('🔌 함께하기를 껐어요. 혼자 하기', true);
   }
   updateBtn();
   return {
     join, leave, button, inviteUrl, say, openChat, emote, rideWith: id => rideWith(peers.get(id)), stopRide, startRace,
     update,
     peers: () => [...peers.values()].map(e => ({ id: e.id, name: e.name, mode: e.mode, aboard: !!flight() && (e.flight || e.room) === flight().net.room, car: !!e.car, carId: e.carId, shown: e.root.visible, seat:e.seated, x: e.x, y: e.y, z: e.z, tx: e.tx, tz: e.tz, vx: e.vx, vz: e.vz, av: !!e.av, avTok: e.avTok })),
-    get inSession() { return state !== 'offline'; },
+    // 27차 비평: 연결 중(conn)에 벌써 시계가 실제 시각으로 바뀌어 깃든 시민의 하루가 건너뛰어졌다. 실제로 방에 들어간 뒤부터 나갈 때까지만 (다시 붙는 중은 포함)
+    duties: () => [...peers.values()].filter(e => e.duty).map(e => ({ name: e.name, text: e.duty })),
+    get inSession() { return joined && state !== 'offline'; },
     status: () => ({ state, room: roomKey, count: state === 'online' ? peers.size + 1 : 0, endpoint: SERVER, id: myId, name: myName }),
     _onState: onState, _encode: () => ({ look: myLook(), cx, cz, yb }),
   };

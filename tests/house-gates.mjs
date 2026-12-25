@@ -1,7 +1,8 @@
 // Gates of low houses (public/props-ext/house-gates.js): clear of windows, pipes, shops and neighbours.
 import assert from 'node:assert/strict';
-import { gateBoxes, houseGate, wallGate } from '../public/props-ext/house-gates.js';
-import { FACE, FRAME, wallClass } from '../public/props-ext/facade-relief.js';
+import { readFileSync } from 'node:fs';
+import { FOOT_DEPTH, gateBoxes, houseGate, plinths, wallGate } from '../public/props-ext/house-gates.js';
+import { FACE, FRAME, SILL, wallClass } from '../public/props-ext/facade-relief.js';
 
 const rect = (a, b) => [0, 0, a, 0, a, b, 0, b];
 // wall faces of a footprint as facade-relief.js reads them; bays 0 = a wall without windows (not in the list)
@@ -51,8 +52,26 @@ for (let seed = 0; seed < 300; seed++) for (const [w, k, room, garden] of [[.9, 
   assert.ok(B.every(b => b[2] + b[5] / 2 < .75), 'nothing reaches into the alley');
 }
 assert.ok(far <= 10 && all <= 20, `boxes a gate ${far} ${all}`);
+// painted plinths: outside the wall, steps on a slope, never over a window
+let bands = 0, shares = 0, most = 0;
+for (let seed = 0; seed < 400; seed++) for (const slope of [0, .12]) {
+  const ground = x => x * slope, at = plinths(P, walls(P, [3, 1, 0, 1]), () => true, ground, seed, 9.3);
+  if (!slope && at.length) shares++;
+  most = Math.max(most, at.length);
+  for (const [x, y, z, yaw, l, h] of at) {
+    bands++;
+    const top = y + h / 2, foot = y - h / 2, dx = Math.abs(Math.cos(yaw)) * l / 2;
+    assert.ok(l > .8 && foot < ground(x - dx) && top > ground(x + dx) + .2, 'from the ground to over the lane');
+    assert.ok(Math.min(Math.abs(x), Math.abs(x - 9), Math.abs(z), Math.abs(z - 6)) < 1e-6, 'on a wall');
+    if (z !== 6) assert.ok(top % 3.4 <= 3.4 * SILL[4] || top % 3.4 > 3.4 * .79, 'clear of the windows');
+    assert.ok(top - ground(x - dx) < 1.75);
+  }
+}
+assert.ok(shares > 280 && shares < 350 && most <= 14, `plinths ${shares} ${most}`);
+assert.equal(plinths(P, walls(P, [3, 1, 0, 1]), () => false, () => 0, 2, 5).length, 0, 'none between two houses');
+assert.ok(readFileSync(new URL('../public/props-ext/box-surface.js', import.meta.url), 'utf8').includes(`vBxS.z - ${String(FOOT_DEPTH).slice(1)}`));
 const piece = l => ({ s: [l, 2.1, .19] });
 assert.equal(wallGate([piece(3)]), null);
 assert.ok(wallGate([piece(3), piece(3)]));
 assert.equal(wallGate([piece(1.5), piece(1.5)]), null);
-console.log('PASS house gates', { blind, strip, far, all });
+console.log('PASS house gates', { blind, strip, far, all, bands, shares, most });

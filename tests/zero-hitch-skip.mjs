@@ -35,6 +35,46 @@ function rig({ ext = true, gl = null } = {}) {
 let n = 0;
 const test = async (name, fn) => { skew = 0; await fn(); n++; console.log('[PASS]', name); };
 
+await test('scene and stepped warmup submit live materials only and release their probe geometry', () => {
+  const { zh, scene, renderer } = rig();
+  const wall = new THREE.MeshStandardMaterial(), pane = new THREE.MeshBasicMaterial({ transparent: true });
+  const calls = [], textures = [], released = new Set();
+  renderer.initTexture = t => textures.push(t);
+  renderer.compile = root => root.traverse(o => {
+    if (!o.isMesh) return;
+    calls.push(o.material);
+    o.geometry.addEventListener('dispose', event => released.add(event.target));
+  });
+  const map = new THREE.Texture();
+  zh.prewarmShaders([wall, pane], [map]);
+  // The first picture does not wait for the single materials: they follow one per step, once 300 steps have passed.
+  assert.deepEqual(calls, []);
+  assert.deepEqual(textures, [map]);
+  assert.equal(scene.children.length, 0);
+  for (let i = 0; i < 300; i++) zh.updateLabels([]);
+  assert.deepEqual(calls, []);
+  zh.updateLabels([]);
+  assert.deepEqual(calls, [wall]);
+  zh.updateLabels([]);
+  assert.deepEqual(calls, [wall, pane]);
+  assert.equal(released.size, 1);
+  zh.updateLabels([]);
+  assert.deepEqual(calls, [wall, pane]);
+  const steps = zh.prewarmSteps([wall, pane], [map]);
+  assert.equal(steps.next().done, false);
+  assert.equal(calls.at(-1), wall);
+  assert.equal(steps.next().done, false);
+  assert.equal(calls.at(-1), pane);
+  assert.equal(steps.next().done, false);
+  assert.equal(steps.next().done, true);
+  assert.deepEqual(calls, [wall, pane, wall, pane]);
+  assert.deepEqual(textures, [map, map]);
+  assert.equal(released.size, 2);
+  assert.equal(wall.transparent, false);
+  assert.equal(pane.transparent, true);
+  zh.dispose();
+});
+
 await test('ordinary, shadow and proven vehicle draws preserve the renderer and all six arguments', () => {
   const scene = new THREE.Scene(), camera = new THREE.Camera(), geo = {}, group = {}, obj = { visible: true };
   const surface = {}, car = { plain: {} }, program = {}, draws = [];
@@ -74,8 +114,11 @@ await test('a reflection does not mark a mesh as seen in the main view', () => {
   zh.dispose();
 });
 
-await test('landmark warmup polls both shadow programs after yielding', async () => {
+// Shadows that are on go off only with a switch to Low, which prepares its own shaders: no off variant then (src/zero-hitch.js warmObj).
+// Shadows still off (a phone before the sun first casts) may come on in play: both are made.
+for (const on of [true, false]) await test(`landmark warmup polls the shadow programs after yielding (shadows ${on ? 'on' : 'off'})`, async () => {
   const { renderer, zh } = rig({ gl: { fenceSync() {} } });
+  renderer.shadowMap.enabled = on;
   const checked = [], state = {}, material = {};
   renderer.isWebGLRenderer = true;
   renderer.properties.get = () => state;
@@ -86,9 +129,35 @@ await test('landmark warmup polls both shadow programs after yielding', async ()
   };
   const waiting = warmObj(new THREE.Group());
   assert.deepEqual(checked, []);
-  assert.equal(renderer.shadowMap.enabled, true);
+  assert.equal(renderer.shadowMap.enabled, on);
   await waiting;
-  assert.deepEqual(checked, [true, false]);
+  assert.deepEqual(checked, on ? [true] : [false, true]);
+  zh.dispose();
+});
+
+await test('car and prop batch checks share the frame budget without polling a busy GPU', () => {
+  let busy = true, polls = 0, reads = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh } = rig({ gl });
+  zh.renderFrame();
+  const p = { program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } };
+  renderer.info.programs.push(p);
+  assert.equal(zh.programReady(p), false);
+  assert.equal(zh.programReady(p), false);
+  zh.renderFrame();
+  assert.equal(polls, 0);
+  busy = false;
+  zh.beginFrame();
+  assert.equal(zh.programReady(p), true);
+  assert.equal(zh.programReady(p), true);
+  assert.equal(polls, 1);
+  assert.equal(reads, 1);
+  const retired = { program: {}, isReady() { assert.fail('retired batch'); }, getUniforms() {} };
+  assert.equal(zh.programReady(retired), false);
+  retired.program = null;
+  zh.renderFrame();
+  zh.beginFrame();
+  assert.equal(zh.programReady(retired), true);
   zh.dispose();
 });
 
@@ -128,18 +197,36 @@ await test('a landmark and its first draw share preparation after submission', a
   zh.dispose();
 });
 
-await test('an older fence does not pay for unused uniforms while newer frames are queued', () => {
+for (const newer of [1, 2]) await test(`a fence missing ${newer} newer frame(s) cannot start a background read`, () => {
   let busy = true, reads = 0, polls = 0;
   const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
   const { renderer, zh } = rig({ gl });
   zh.renderFrame();
   renderer.info.programs.push({ program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } });
-  zh.renderFrame(); zh.renderFrame();
+  for (let i = 0; i < newer; i++) zh.renderFrame();
   busy = false;
   zh.renderFrame();
   assert.equal(polls, 0, 'work behind the old fence is still in flight');
   zh.renderFrame();
   assert.equal(reads, 1, 'use the next fresh fence for background work');
+  zh.dispose();
+});
+
+await test('a stale signal does not delay a background program needed by the current draw', () => {
+  let busy = true, polls = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh, log } = rig({ gl });
+  zh.renderFrame();
+  const p = { program: {}, isReady() { polls++; return true; }, getUniforms() {} };
+  renderer.info.programs.push(p);
+  zh.renderFrame();
+  busy = false;
+  zh.beginFrame();
+  assert.equal(polls, 0, 'no speculative read');
+  renderer.list = [['scene', { name: 'facade', p }]];
+  zh.renderFrame();
+  assert.deepEqual(log.drawn, ['facade']);
+  assert.equal(polls, 1);
   zh.dispose();
 });
 
@@ -230,6 +317,17 @@ await test('숨은 물체의 셰이더는 시작 뒤 조금씩, 재질마다 한
   for (let i = 0; i < 100; i++) zh.updateLabels([], camera);
   assert.deepEqual(took, ['lamp a', 'pool', 'late', 'late']); assert.equal(most, 2, 'two at a time when each takes 1.5 ms');
   assert.equal(night.visible, false); assert.equal(late.visible, false);
+  zh.dispose();
+});
+await test('자주 숨은 물체를 더해도 대기열은 첫 물체 뒤 90 프레임에 비워진다', () => {
+  const { scene, camera, renderer, zh } = rig(), took = [];
+  renderer.compile = o => { if (o.isObject3D) return []; o.traverse(c => took.push(c.name)); return []; };
+  const mk = name => Object.assign(new THREE.Mesh(undefined, new THREE.MeshBasicMaterial()), { name, visible: false });
+  for (let i = 0; i < 300; i++) zh.updateLabels([], camera);
+  took.length = 0;
+  const pool = mk('pool'); scene.add(pool); zh.warmHidden(pool);
+  for (let i = 0; i < 200; i++) { if (i % 10 === 5) { const w = mk('wheel'); scene.add(w); zh.warmHidden(w); } zh.updateLabels([], camera); }
+  assert.ok(took.includes('pool'), 'a caller adding every 10 frames (car wheels) no longer holds the street lamp pools back');
   zh.dispose();
 });
 await test('새 셰이더는 한 프레임에 셋까지만 쓰고, 앞 화면이 아직 그려지는 중이면 다음으로 미룬다', () => {

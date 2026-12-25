@@ -71,9 +71,12 @@ export function freeWay(room, tall, x, y, z, dx, dy, dz, len, pad = .18) {
   return max(0, t);
 }
 
-export function createDoorway({ D, g, st, getGame = () => globalThis.__game || g }) {
+const SPOT = .22, REACH = .74, BACK = 1.12, OPEN = 1.3, PULL = .62;          // m towards the handle, m from the wall with a hand on it and after the step back, how far it opens, s
+// leaf: the glass door of the front, if one is drawn there (shop-door.js)
+export function createDoorway({ D, g, st, leaf = null, getGame = () => globalThis.__game || g }) {
   const P = st.pos, veil = D.createElement('div');
   veil.className = 'ci-dip'; (D.body.prepend ? D.body.prepend(veil) : D.body.appendChild(veil));
+  const holding = { do: ['use_at'], side: 'R', arg: { hand: 'palm', k: 1 }, at: { point: null } }; let hold = false;
   let stage = null, look = null, pushing = false, tall = null, tallOf = null, side = 1, shift = 0, boom = 0, zoom = 1;
   const ground = (x, z, y) => { const G = getGame(), v = G.surfaceAt ? G.surfaceAt(x, z, y, 1.2) : g.heightAt(x, z); return Number.isFinite(v) ? v : y; };
 
@@ -103,11 +106,16 @@ export function createDoorway({ D, g, st, getGame = () => globalThis.__game || g
     const goal = d > .8 && (vx || vz) ? atan2(vx, vz) : s.yaw;
     place(turn(st.yaw, goal, min(1, dt * 12)), vx, vz, dt);
     const k = 1 - exp(-6 * dt); st.camYaw = turn(st.camYaw, s.cam, k); st.camPitch += (s.pitch - st.camPitch) * k; st.camDist += (s.dist - st.camDist) * k;
-    s.px = P.x; s.pz = P.z; if (!s.out && d < .9) pushing = true;
-    if (d < .3 || s.stuck || s.t > (s.out ? WALK_OUT : WALK_IN)) { if (s.out) { finish(true); return false; } pushing = true; s.done?.(true); }
+    s.px = P.x; s.pz = P.z; if (!s.out && !s.leaf && d < .9) pushing = true;
+    if (s.leaf) {
+      if (s.pull && s.h >= 1) { const k = min(1, (s.k += dt) / PULL), q = k * k * (3 - 2 * k), a = leaf.at(SPOT, REACH + (BACK - REACH) * q); s.x = a.x; s.z = a.z; leaf.swing(OPEN * q, dt); if (k >= 1) { const f = s.pull; s.pull = null; s.pulled = true; f(); } }
+      else if (s.out) { s.k += dt; leaf.swing(OPEN, dt); }
+      const near = s.out ? s.k < .4 : d < .2 || s.pulled || !!s.pull; if (near) s.h = min(1, (s.h || 0) + dt / .2); holding.at.point = leaf.handle(!s.out, P.y); hold = near && !!holding.at.point; holding.arg.k = s.out ? 1 - s.k / .4 : s.h || 0;
+    }
+    if (d < (s.leaf ? .1 : .3) || s.stuck || s.t > (s.limit || (s.out ? WALK_OUT : WALK_IN))) { if (s.out) { finish(true); return false; } pushing = !s.leaf; s.done?.(true); }
     return true;
   }
-  function finish(ok) { const s = stage; stage = null; pushing = false; g.velVec?.set(0, 0, 0); s?.done?.(ok); }
+  function finish(ok) { const s = stage; stage = null; pushing = hold = false; s?.pull?.(); g.velVec?.set(0, 0, 0); s?.done?.(ok); }
   const go = (s, limit) => new Promise(done => {
     stage = { t: 0, slow: 0, px: P.x, pz: P.z, ...s, done };
     setTimeout(done, limit, true);          // a page that draws no frames still gets in
@@ -178,12 +186,26 @@ export function createDoorway({ D, g, st, getGame = () => globalThis.__game || g
 
   return {
     step, afterCamera, view, aim, get busy() { return !!(stage || look); }, get looking() { return !!look?.keep; },
-    get doing() { return pushing ? PUSH : null; }, push(on) { pushing = on; },
+    get doing() { return hold ? holding : pushing ? PUSH : null; }, push(on) { pushing = on; },
+    // The glass door that belongs to a front: the place to stand moves to its handle. Nothing changes where none is drawn or somebody has it in hand.
+    front(at, c) {
+      if (!leaf || !at.known || !leaf.take(c.x, c.z, at.nx, at.nz, 4.5)) return at; const p = leaf.at(SPOT, REACH), h = leaf.handle(true), y = ground(p.x, p.z, P.y);
+      if (abs((p.x - c.x) * at.nx + (p.z - c.z) * at.nz) > 2.2 || abs(y - P.y) > .8 || h.y - y > 1.7 || h.y - y < .3 || hypot(p.x - P.x, p.z - P.z) > 7) { leaf.shut(); return at; }
+      return { ...at, x: p.x, z: p.z, leaf: true, door: { x: leaf.at(0, 0).x, z: leaf.at(0, 0).z } };
+    },
     // Up to the door. Resolves there, or after the time limit; the hand stays on the door until release().
-    approach(at) { return go({ x: at.x, z: at.z, v: max(1.5, min(4.6, hypot(at.x - P.x, at.z - P.z) / .5)), yaw: at.heading + PI, cam: at.heading, pitch: .16, dist: 3.2 }, 1600); },
+    approach(at) { const d = hypot(at.x - P.x, at.z - P.z), v = max(1.5, min(at.leaf ? 2.6 : 4.6, d / .5)); return go({ x: at.x, z: at.z, v, leaf: at.leaf, k: 0, limit: at.leaf ? min(2, d / v + .35) : 0, yaw: at.heading + PI, cam: at.heading, pitch: .16, dist: 3.2 }, at.leaf ? 2600 : 1600); },
+    // Pulls it open, with a step back as it comes. Resolves when there is room to go in.
+    pull() { const s = stage; if (!s?.leaf || hypot(s.x - P.x, s.z - P.z) > .6) return Promise.resolve(); return new Promise(done => { s.k = 0; s.stuck = false; s.v = 1; s.pull = done; setTimeout(done, 1400); }); },
+    shut() { leaf?.shut(); },
+    // Left to itself it falls shut, unless the player stands in its way
+    tick(dt) { if (!leaf || stage || !leaf.open) return; if (!leaf.swing(leaf.inWay(P.x, P.z, .95) ? leaf.open : 0, dt)) leaf.shut(); },
     release() { finish(true); },
     // Out onto the pavement, facing the street
-    stepOut(at) { return go({ out: true, x: P.x + at.nx * 1.7, z: P.z + at.nz * 1.7, v: 1.7, yaw: at.heading, cam: at.heading + PI, pitch: st.camPitch, dist: st.camDist }, 2500); },
+stepOut(at) {
+      let from = P; const on = at.leaf && leaf.take(at.door.x, at.door.z, at.nx, at.nz); if (on) { leaf.swing(.9, 1); from = leaf.at(.08, .5); const x = P.x, z = P.z; P.x = from.x; P.z = from.z; g.coll?.push?.(P, .3, P.y + .5); if (hypot(P.x - from.x, P.z - from.z) > .5) { P.x = x; P.z = z; } }
+      return go({ out: true, x: from.x + at.nx * 1.7, z: from.z + at.nz * 1.7, v: 1.7, leaf: on, k: 0, yaw: at.heading, cam: at.heading + PI, pitch: st.camPitch, dist: st.camDist }, 2500);
+    },
     async cover(ms = 70) { veil.style.transition = `opacity ${ms}ms ease-in`; veil.style.opacity = '1'; await sleep(ms + 12); veil.style.transition = 'none'; },
     reveal(ms = 180) { veil.style.transition = `opacity ${ms}ms ease-out`; veil.style.opacity = '0'; },
     // One more drawn frame, so that the new view is there before the dip opens

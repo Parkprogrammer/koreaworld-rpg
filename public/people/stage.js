@@ -1,11 +1,11 @@
 // One set of people for the whole game: citizens (street.js), and everybody the game makes one by one through
 // avatar.makeDouble(): police, riders, workers, friends in together mode, portraits. They share the crowd of levels.js.
-import { loadMotion, makePose, samplePose } from '../avatar/motion-clips.js';
+import { loadMotion, addMotion, makePose, samplePose } from '../avatar/motion-clips.js';
 import { plainView } from '../lib/plain-view.js';
 import { createPeople } from './people.js';
 import { createShelf, createStore } from './pack.js';
 import { createPictures } from './pictures.js';
-import { createLevels } from './levels.js';
+import { AWAY, createLevels } from './levels.js';
 import { createProps } from './props.js';
 import { city } from './materials.js';
 import { createHeld } from './held.js';
@@ -16,7 +16,7 @@ import { createDriver, createSolo, skeletonView } from './actor.js';
 import { reason, onGiveUp, giveUp, lacking, lite, starting, createShaderCheck } from './switch.js';
 
 const DOGS = new URL('../avatar-assets/dogs.bin', import.meta.url).href;
-const PACKS = new URL('../people-packs/', import.meta.url).href, MOTION = new URL('../avatar-assets/motion.bin', import.meta.url).href;
+const PACKS = new URL('../people-packs/', import.meta.url).href, MOTION = new URL('../avatar-assets/motion.bin', import.meta.url).href, MORE = new URL('../avatar-assets/motion-more.bin', import.meta.url).href;
 const RUSH = 20000; // ms after the first person: until then pictures start in their small version, so the world loads first
 const CITY = [.2, .18, .145]; // see materials.js; in the units of the game's own lights. More on low quality, which has no light map of the street
 let shared = null;
@@ -39,8 +39,10 @@ export function season() { const t = globalThis.__game?.weather?.liveData?.tempC
 export function air() { const w = globalThis.__game?.weather, t = w?.liveData?.tempC; return { season: season(), temp: Number.isFinite(t) ? t : undefined, wet: /rain|snow/.test(w?.mode || '') }; }
 
 async function open() {
-  const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), shelf = createShelf(PACKS), later = new Promise(ok => setTimeout(ok, RUSH)), pictures = createPictures({ THREE, renderer, base: PACKS, shelf, later, phone: lite() || plainView() }), people = createPeople({ THREE, base: PACKS, pictures, pack: createStore(PACKS, undefined, { shelf, room: 40e6, idle: 15e3, open: pictures.open }) }), props = createProps({ THREE });
-  const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, pictures, quality: lite() ? 'lite' : plainView() ? 'phone' : 'high' }), extras = new Set(), shaders = createShaderCheck(renderer); let before = performance.now(), closed = false;
+  const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), shelf = createShelf(PACKS), later = new Promise(ok => setTimeout(ok, RUSH)), pictures = createPictures({ THREE, renderer, base: PACKS, shelf, later, phone: lite() || plainView() || !!globalThis.__game.mobile?.enabled }), people = createPeople({ THREE, base: PACKS, pictures, pack: createStore(PACKS, undefined, { shelf, room: 40e6, idle: 15e3, open: pictures.open }) }), props = createProps({ THREE });
+  const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: globalThis.__koopKeyed?.(MOTION) ?? MOTION, bank, people, pictures, quality: lite() ? 'lite' : plainView() || globalThis.__game?.mobile?.enabled ? 'phone' : 'high' }), extras = new Set(), shaders = createShaderCheck(renderer); let before = performance.now(), closed = false;
+  // long recordings of standing, talking and sitting. The world comes first, and without them everybody moves as before.
+  if (!lite()) void later.then(() => closed || loadMotion(MORE).then(m => addMotion(bank, m))).catch(e => console.warn('[people] long recordings', e.message));
   const held = createHeld({ THREE, props, group: levels.group, people: 224 + (levels.room >> 1) }), dogs = createDogs({ THREE, group: levels.group, camera, url: DOGS }), far = createFarThings({ THREE, bank, props, held, levels }); scene.add(levels.group);
   // Skin and cloth live from the light that comes back off walls and ceiling. A room without a picture of itself (shops, stations)
   // gets a plain one here, for people only: bright above, warm in the middle, dark below, weaker where the room's own fill is strong.
@@ -52,10 +54,14 @@ async function open() {
       const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat), pm = new THREE.PMREMGenerator(renderer); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; bounce = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); }
     levels.group.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial) return; if (!plain.has(m)) plain.set(m, m.envMapIntensity); m.envMap = k ? bounce : own; m.envMapIntensity = plain.get(m) * (k ? k * 2.5 : own ? room.environmentIntensity * BOUNCES : 1); m.needsUpdate = true; });
   }
+  // The same people in the street before the windows of the room: the plain picture stands for the sky there.
+  const outlook = { group: levels.group, away: AWAY, lit(out) { if (!inRoom || inRoom.environment) return; for (const [m, i] of plain) { if (out) { kept.set(m, m.envMapIntensity); m.envMapIntensity = i * scene.environmentIntensity; } else m.envMapIntensity = kept.get(m) ?? m.envMapIntensity; } } }, kept = new Map();
+  // The plain picture lives on the graphics card only: make it again after a lost context.
+  const again = () => { const room = inRoom; bounce?.dispose(); bounce = null; if (room) { inRoom = null; fill(room); } }; renderer.domElement?.addEventListener?.('webglcontextrestored', again);
   // Height of the hips in a clip, for people who sit on something the far shape knows nothing about: `away` { clip, hips } of a double.
   const pose = makePose(bank), hipsIn = (name, body) => body.bodyY + samplePose(bank.clips.get(name), 0, pose).root[1] * body.leg;
   const stage = {
-    close() { if (closed) return; closed = true; extras.clear(); levels.group.removeFromParent(); held.dispose(); dogs.dispose?.(); far.dispose?.(); levels.dispose(); pictures.dispose(); bounce?.dispose(); },
+    close() { if (closed) return; closed = true; renderer.domElement?.removeEventListener?.('webglcontextrestored', again); extras.clear(); levels.group.removeFromParent(); held.dispose(); dogs.dispose?.(); far.dispose?.(); levels.dispose(); pictures.dispose(); bounce?.dispose(); },
     THREE, bank, people, props, levels, held, dogs, far,
     // The crowd is drawn in one place at a time: the street, or the room the player is in.
     room(parent, layer) { if (closed) return; if (levels.group.parent !== parent) parent.add(levels.group); fill(parent === scene ? null : parent); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
@@ -63,7 +69,7 @@ async function open() {
     finish() {
       if (closed) return;
       const k = ({ night: 1, sunset: .35 }[globalThis.__game?.env?.tod] || 0) * (renderer.shadowMap.enabled ? 1 : 1.8) * (inRoom ? 0 : 1); for (let i = 0; i < 3; i++) city.value[i] = CITY[i] * k;
-      const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; held.begin(dt); far.begin(dt); levels.update(dt); held.end(); shaders();
+      const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; held.begin(dt); far.begin(dt); levels.update(dt); held.end(); shaders(); if (scene.userData.outlook) scene.userData.outlook.people = outlook;
     },
 
     // the player and other single bodies in full detail
@@ -75,8 +81,14 @@ async function open() {
       const d = opts.gear?.dye, first = o => o && Object.values(o)[0], dye = d && { top: first(d.top), legs: first(d.legs), feet: first(d.feet), vest: d.top?.Worker_Vest };
       const id = opts.id, look = lookFrom(raw, { id, age: opts.age, ...(id != null && !opts.gear ? air() : {}), job: opts.job, gear: opts.gear, dye }), extra = { profile: raw, key: JSON.stringify(raw), detailFace: () => true, releaseFace: () => ({ dispose() {} }) };
       if (opts.alone) { const solo = await createSolo(stage, look, id); if (!need()) { solo.dispose(); return null; } solo.step(0); return Object.assign(solo, extra); }
-      const body = levels.add(look); if (!body) return null; body.visible = false; await levels.prepare(body);
-      if (!body.ready || !need()) { levels.remove(body.id); return null; }
+      // Medics, officers and the like come before the passers-by: when the crowd is full, somebody the player does not look at makes room.
+      let body = null;
+      for (let n = 0; n < 3 && !body; n++) {
+        if (n) { await new Promise(ok => setTimeout(ok, 300 * n)); if (closed || !need()) return null; for (let i = 0; i < 4; i++) stage.makeRoom?.(); }
+        const b = levels.add(look) || (stage.makeRoom?.() ? levels.add(look) : null); if (!b) continue;
+        b.visible = false; await levels.prepare(b); if (b.ready && need()) body = b; else { levels.remove(b.id); if (!need()) return null; }
+      }
+      if (!body) return null;
 
       const obj = new THREE.Group(), root = new THREE.Group(), joints = {}, list = body.info.bones, size = look.scale || 1, driver = createDriver(bank, look, opts.seed ?? id), at = new THREE.Vector3(), turned = new THREE.Quaternion(), scale = new THREE.Vector3(), level = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
       for (const b of list) { const o = joints[b.name] = new THREE.Group(); o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); (b.parent ? joints[b.parent] : root).add(o); }
@@ -91,11 +103,12 @@ async function open() {
       };
       const e = {
         away: null, obj, look, body, driver, acts: driver.acts, ...extra,
-        step(dt, speed = 0, move, c, line = '') { dt = dt > 0 ? Math.min(dt, .25) : 0; driver.think(dt, speed > 0 ? speed : 0, move, c, line, body.leg * size); body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; citizen = c; step = { dt: (step?.dt || 0) + dt }; },
+        step(dt, speed = 0, move, c, line = '') { dt = dt > 0 ? Math.min(dt, .25) : 0; driver.mind.close = body.row >= 0; driver.think(dt, speed > 0 ? speed : 0, move, c, line, body.leg * size); body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; body.falls = driver.acts.playing('knocked_down'); citizen = c; step = { dt: (step?.dt || 0) + dt }; },
         still() { step = 0; }, // from now on the joints as somebody else sets them, no clip
         // where the object stands now, whoever moved it
         follow() {
           let o = obj, seen = true; while (o) { seen &&= o.visible; if (o === levels.group.parent) break; o = o.parent; } body.visible = !!(seen && o); if (!body.visible) return; if (e.away) { const far = body.row < 0; body.clip = far ? e.away.clip : driver.mind.clip.name; if (far) body.phase = 0; }
+          const down = body.row < 0 && driver.acts.active().filter(a => (a.name === 'on_stretcher' || a.name === 'knocked_down') && !a.ending); body.farClip = down?.length ? far.show(body, 'stand', down, [], []) : null; // lying is seen from afar as well (street.js does it for the citizens)
           obj.updateWorldMatrix(true, false); obj.matrixWorld.decompose(at, turned, scale); body.position.copy(at); lift = e.away && body.row < 0 ? e.away.hips - hipsIn(e.away.clip, body) * size : 0; body.position.y += lift;
           const x = 2 * (turned.x * turned.z + turned.w * turned.y), z = 1 - 2 * (turned.x * turned.x + turned.y * turned.y); body.yaw = Math.atan2(x, z);
           turned.premultiply(level.setFromAxisAngle(up, -body.yaw)); tilt = Math.abs(turned.w) < .99995;

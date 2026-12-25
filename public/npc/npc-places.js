@@ -1,4 +1,4 @@
-import { dressScooter, scooterPaint, scooterStub, parkingPose } from '../props/parked-scooter.js';
+import { bikeKey, dressScooter, scooterPaint, scooterStub, parkingPose, takenBikes } from '../props/parked-scooter.js';
 import { hypot } from '../lib/hyp.js';
 import { uploadTransforms } from './instance-uploads.js';
 import { breakNow, holyDay, kstDate, lunarEve, lunarPhase, schoolCeremony, suneungNow } from '../lib/kr-holidays.js';
@@ -6,6 +6,7 @@ import * as shopHours from '../lib/shop-hours.js';
 import { TEMPLES } from '../journey/bell-core.js';
 import { restShare } from '../traffic-ext/rest-stops.js';
 import { selfStation } from '../lib/fuel-self.js';
+import { SNOW_UMB } from './pace.js';
 export { holyDay };
 
 // rainWalk.place interpolates from 12 cm beside the head to the midpoint.
@@ -373,7 +374,9 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     return gates.set(k, g), g;
   };
   // 생활 장면 자리 (Overture places, 정수 좌표 평평한 배열): 편의점 cv, 식당 밀집 거리 lu, 시장 mk, 교회와 성당(0), 절(1) ch
-  const pg = (a = [], st = 2) => { const g = new Map(); for (let i = 0; i < a.length; i += st) { const x = toX((a[i + 1] + 12676000) / 1e5), z = toZ((a[i] + 3742000) / 1e5), k = floor(x / G) + ',' + floor(z / G); (g.get(k) || g.set(k, []).get(k)).push([x, z, a[i + 2] | 0]); } return g; };
+  // A spot the list holds twice is one place (places.json: 39 entries repeat another, one church 13 times). The scenes below name
+  //   their people by the spot's whole metres, so a second copy stood the same people again under the same ids
+  const pg = (a = [], st = 2) => { const g = new Map(), at = new Set(); for (let i = 0; i < a.length; i += st) { const x = toX((a[i + 1] + 12676000) / 1e5), z = toZ((a[i] + 3742000) / 1e5), k = floor(x / G) + ',' + floor(z / G), id = (x | 0) + ',' + (z | 0); if (at.has(id)) continue; at.add(id); (g.get(k) || g.set(k, []).get(k)).push([x, z, a[i + 2] | 0]); } return g; };
   const SG = { cv: pg(P.cv), lu: pg(P.lu), mk: pg(P.mk), ch: pg(P.ch, 3) };
   // 지방 교회와 절(서울 밖에는 places.json ch가 없음): 교회는 church-lights가 그린 십자탑 자리(scene.userData.churches, 그 둘레만),
   //   절은 journey/bell-core.js TEMPLES(전국). places.json 자리에서 CH_DUP m 안이면 같은 곳으로 보고 뺀다
@@ -828,6 +831,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           const c = K.dlC[q % K.dlC.length], P = a.pts;
           m4.makeRotationY(a.yaw); if (!seen) m4.makeScale(0, 0, 0); m4.setPosition(a.x, a.y + (a.hM || 1.7) * .97, a.z); pr.rk.setMatrixAt(nr, m4); pr.rk.setColorAt(nr, col.setHex(c));
           if (!parked.has(P)) parked.set(P, parkingPose(THREE, P, a.y, globalThis.__game?.surfaceAt));
+          { const e = parked.get(P).elements; if (e[0] || e[8]) if (takenBikes(scene).has(bikeKey(e[12], e[14]))) parked.get(P).makeScale(0, 0, 0).setPosition(0, -9999, 0); } // the player rode off on it
           pr.sc.setMatrixAt(nr, parked.get(P)); pr.sc.setColorAt(nr++, col.setHex(c));
           continue;
         }
@@ -842,7 +846,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const underAwning = a.stall && a._cid === a.stall;
         // 버스 정류장 지붕 아래 서 있으면 우산을 접는다 (서울 쉘터 7.9 x 1.9 m 지붕, src/props/bus-stops.js xsS. 지나가는 사람은 그대로 쓴다)
         const xs = rain && !(a.gaitMode > 0) && !a.sit && scene.userData?.xsS, underRoof = !!xs && xs.some(r => { const dx = a.x - r.x, dz = a.z - r.z; if (dx * dx + dz * dz > 25) return false; const u = dx * r.tx + dz * r.tz, v = dz * r.tx - dx * r.tz + .1; return Math.abs(u) < 3.9 && Math.abs(v) < .95; });
-        const open=shared || a.passGrip || !underRoof && (rain && (q >>> 5) % 100 < ub || sun || sn && q % 10 < 3 && !a._cid?.startsWith('sn:'));
+        const open=shared || a.passGrip || !underRoof && (rain && (q >>> 5) % 100 < ub || sun || sn && q % 100 < SNOW_UMB && !a._cid?.startsWith('sn:'));
         // Changing weather can interrupt the fold. Reverse from the current
         // phase, but never borrow a chair pose or a two-person exchange.
         const free=!a.sit && !a.snack && a.fadeMode!==-2 && !a.passGrip && !shared;

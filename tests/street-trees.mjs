@@ -194,7 +194,30 @@ assert.ok(!close.geometry.attributes.aNear);
   close.onBeforeShadow(); far.onBeforeShadow(); assert.deepEqual([close.count, far.count], [3, 2]); close.onAfterShadow(); far.onAfterShadow(); assert.deepEqual([close.count, far.count], [2, 0]);
   assert.deepEqual(held(), both, 'no tree lost or doubled');
   scene.onBeforeRender(null, null, new THREE.PerspectiveCamera()); assert.deepEqual([close.count, far.count], [3, 2]);
-  scene.onBeforeRender({ drawsLists: true }, null, camera); assert.deepEqual([close.count, far.count], [3, 2], 'WebGPU keeps the shadow of every tree');
+  // WebGPU draws the shadows before the picture and asks no mesh for a shadow count: whole lists between pictures, the trees in view within one.
+  const gpu = { drawsLists: true }, counts = () => [close.count, far.count], picture = () => { scene.onBeforeRender(gpu, null, camera); const n = counts(); scene.onAfterRender(gpu, null, camera); return n; };
+  assert.deepEqual([picture(), counts()], [[2, 0], [3, 2]], 'every tree casts');
+  assert.deepEqual([picture(), counts(), held()], [[2, 0], [3, 2], both], 'the second picture of a camera at rest too');
+  scene.onBeforeRender(gpu, null, new THREE.PerspectiveCamera()); assert.deepEqual(counts(), [3, 2], 'a mirror gets every tree'); scene.onAfterRender(gpu);
+  assert.deepEqual(picture(), [2, 0]);
+  // Its picture is shifted by another part of a pixel each time. For a camera at rest nothing is sorted or sent, wherever the edge of the view is.
+  {
+    const lists = [close, far, ...['C', 'T'].map(h => scene.getObjectByName('street-tree-pool-gink' + h))], sent = () => lists.map(m => m.instanceMatrix.version).join();
+    const aim = a => { camera.clearViewOffset(); camera.lookAt(15 + Math.cos(a), 1.7, Math.sin(a)); camera.updateMatrixWorld(); return picture().join(); };
+    camera.aspect = 16 / 9; // as the shift sets it
+    let changes = 0, edges = 0;
+    for (let step = 0; step < 40; step++) {
+      let lo = step * Math.PI / 20, hi = lo + Math.PI / 20; const one = aim(lo);
+      if (aim(hi) === one) continue;
+      edges++;
+      for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (aim(mid) === one) lo = mid; else hi = mid; }
+      const n = aim(lo), was = sent();
+      for (const [x, y] of [[-.37, .21], [.44, -.48], [.02, .33]]) { camera.setViewOffset(320, 180, x, y, 320, 180); if (picture().join() !== n || sent() !== was) changes++; }
+    }
+    camera.aspect = 1; camera.clearViewOffset(); assert.ok(edges > 3); assert.equal(changes, 0, 'nothing to upload for a jittered camera at rest');
+    for (let i = 0; i < 60; i++) { camera.lookAt(i & 1 ? 60 : -60, 1.7, 0); camera.updateMatrixWorld(); picture(); }
+    assert.ok(close.instanceMatrix.updateRanges.length < 10, 'the list of ranges does not grow'); assert.deepEqual(held(), both);
+  }
   // The pooled trees: a small twin draws those in view that no detailed tree stands in for, the pool keeps its rows for shadow and collisions.
   look(60, 0); const pool = root.children[0], twin = scene.getObjectByName('street-tree-pool-ginkC'), rows = pool.count;
   assert.deepEqual([rows, twin.count, twin.instanceMatrix.array[12], twin.castShadow], [6, 1, 200, false]);
@@ -203,7 +226,9 @@ assert.ok(!close.geometry.attributes.aNear);
   look(-60, 0); assert.equal(twin.count, 0); pool.onBeforeRender(); assert.equal(pool.count, 0); pool.onAfterRender();
   scene.onBeforeRender(null, null, new THREE.PerspectiveCamera()); assert.equal(twin.visible, false);
   pool.onBeforeRender(); assert.equal(pool.count, rows, 'another camera draws the pool itself'); pool.onAfterRender();
-  scene.onBeforeRender({ drawsLists: true }, null, camera); assert.equal(twin.visible, false, 'WebGPU draws the pool itself');
+  look(60, 0); scene.onBeforeRender(gpu, null, camera); pool.onBeforeRender(); const wide = scene.getObjectByName('street-tree-pool-ginkC');
+  assert.deepEqual([wide.visible, wide.count, wide.castShadow, pool.count], [true, 1, false, 0], 'WebGPU too draws the pooled trees in view'); pool.onAfterRender();
+  scene.onAfterRender(gpu); pool.onBeforeRender(); assert.deepEqual([wide.visible, pool.count], [false, rows], 'and the pool itself in the shadows'); pool.onAfterRender();
   // Casters: a tree behind the viewer still casts when the sun is behind it too, and not when its shadow falls away from the picture.
   const sun = new THREE.DirectionalLight(), cone = new THREE.PerspectiveCamera(), shine = (x, y, z) => { sun.position.set(x, y, z); look(60, 0); };
   sun.castShadow = true; sun.shadow.camera.layers.mask = 1 | 1 << 29; scene.add(sun);
@@ -266,3 +291,19 @@ for (let i = 0; i < 4000; i++) for (const cherry of [true, false]) {
 const bytes = [file, ...['street_twigs', 'bark_gink', 'bark_gink_n', 'bark_zelk', 'bark_zelk_n', 'bark_plan', 'bark_plan_n', 'bark_pine', 'bark_pine_n'].map(n => `public/textures/${n}.webp`)].reduce((n, f) => n + statSync(f).size, 0);
 assert.ok(bytes < 830e3, bytes);
 console.log('[PASS] street trees: 5 species, 4 levels, 4 seasons, ' + Math.round(bytes / 1e3) + ' KB');
+// A dense wood gives fewer trees all their branches, a street row loses none, and the number never jumps
+{
+  const { woodRoom, woodClose, phoneRoom, phoneClose, parkClose, groveNear, groveLeast } = await import('../public/props-ext/street-trees.js');
+  for (let n = 0; n <= 80; n++) assert.ok(woodRoom(n) >= n && woodClose(n) === 24, 'a row of ' + n);
+  for (let n = 81; n < 400; n++) { const was = Math.min(n - 1, woodRoom(n - 1)); assert.ok(woodRoom(n) >= 48 && was - woodRoom(n) <= 1 && woodClose(n) >= 16 && woodClose(n - 1) - woodClose(n) <= .25, 'a jump at ' + n); }
+  // Phones with the High setting count what stands within 24 m: a street keeps every tree, a wood goes down to 24, step by step.
+  for (let m = 0; m <= 20; m++) assert.ok(phoneRoom(m) === Infinity && phoneClose(m) === 24, 'a street on a phone, ' + m);
+  assert.ok(phoneRoom(21) > 128, 'more than a street has');
+  for (let m = 22; m < 200; m++) assert.ok(phoneRoom(m) >= 24 && phoneRoom(m - 1) - phoneRoom(m) <= 6 && phoneClose(m) >= 8 && phoneClose(m - 1) - phoneClose(m) <= .71, 'a jump on a phone at ' + m);
+  assert.ok(phoneRoom(43) === 24 && phoneClose(43) === 8, 'a wood on a phone');
+  assert.ok(parkClose(60) === 24 && parkClose(22) === 10, 'every twig within 10 m in a park');
+  assert.ok(groveNear(-317, -1470) === 0 && groveNear(-396, -1470) === 44 && groveNear(-92, -960) > 60, 'the groves of Gyeongbokgung are a park, the streets round it are not');
+  assert.ok(groveNear(1330, -1920, true) === 0 && groveNear(1330, -1920) > 60, 'the Secret Garden is one on a phone only');
+  assert.deepEqual([[true, 0], [true, 4], [true, 50], [false, 0]].map(a => groveLeast(...a)), [[14, 7], [18, 8.5], [22, 24], [22, 24]], 'closer in on a phone within the palace');
+  for (let r = 22; r < 60; r += .5) assert.ok(parkClose(r + .5) - parkClose(r) >= 0 && parkClose(r + .5) - parkClose(r) <= .5, 'no jump on the way into a park');
+}

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { attachLevels, createLevelPage, reach, useThree } from '../public/app-ext/prop-levels.js';
+import { attachLevels, createLevelPage, reach, touch, useThree } from '../public/app-ext/prop-levels.js';
 import { propLevels } from '../scripts/prop-levels.mjs';
 
 const { list, text, faults } = propLevels();
@@ -94,6 +94,46 @@ const draw = page => { page.onBeforeRender(null, scene, camera); return [...page
   assert.deepEqual(draw(b.page.mesh), [6, 2], 'the other one stays');
   b.dispose(); c.dispose(); scene.remove(A, B, C);
 }
+// A page also needs the resting copies on its first layout and when another kind joins.
+// Until then keep the old page and the unbatched new mesh. A late read cannot undo disposal.
+{
+  const A = make(), B = make(), C = make(), far = box(1);
+  B.material = A.material;
+  const sleepers = new Map();
+  const sleep = g => {
+    let resolve;
+    sleepers.set(g, new Promise(r => { resolve = r; }));
+    return () => { sleepers.delete(g); resolve(); };
+  };
+  globalThis.__koopRest = { whole(g, pending) { if (sleepers.has(g)) pending.push(sleepers.get(g)); } };
+  const wake = sleep(far);
+  const a = attachLevels({ THREE, scene, mesh: A, far });
+  await wait();
+  assert.ok(!a.page && A.layers.test(camera.layers));
+  wake(); await wait();
+  const old = a.page.mesh, restore = sleep(A.geometry);
+  assert.deepEqual(draw(old), [2, 2, 1]);
+  const b = attachLevels({ THREE, scene, mesh: B, far: box(1) });
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(a.page.mesh, old);
+  assert.ok(old.parent && B.layers.test(camera.layers));
+  restore(); await wait();
+  assert.ok(!old.parent && !B.layers.test(camera.layers));
+  assert.deepEqual(draw(a.page.mesh), [2, 2, 1, 2, 2, 1]);
+  const late = sleep(B.geometry), joined = b.page.mesh;
+  a.dispose();
+  assert.ok(!joined.parent && B.layers.test(camera.layers));
+  b.dispose();
+  const last = sleep(C.geometry);
+  const c = attachLevels({ THREE, scene, mesh: C, far: box(1) });
+  await wait(); c.dispose();
+  const count = scene.children.length;
+  late(); last(); await wait();
+  assert.equal(scene.children.length, count);
+  assert.ok(B.layers.test(camera.layers) && C.layers.test(camera.layers));
+  delete globalThis.__koopRest;
+  scene.remove(A, B, C);
+}
 // Model files: the detailed version goes into the space the list keeps for it, without a new page.
 {
   const mesh = make(), hi = box(4);
@@ -130,6 +170,17 @@ const draw = page => { page.onBeforeRender(null, scene, camera); return [...page
   assert.ok(tables.every((t, i) => t.version > was[i]));
   assert.deepEqual([tables[0].image.data[3 * 16 + 14], tables[1].image.data[3 * 4], tables[1].image.data[0]], [-6, .25, .75], 'the second kind moved along with its colour');
   page.dispose();
+}
+// One instance that moves (touch) lands in the page, and its neighbours are not written again; two in one frame both arrive.
+{
+  const mesh = make(), page = createLevelPage({ THREE, scene, material: mesh.material, cap: 16, name: 'touched', sources: [{ mesh }] }); page.sync(); page.show(true); draw(page.mesh);
+  const M = page.mesh._matricesTexture.image.data, e = mesh.instanceMatrix.array, z = M[2 * 16 + 14];
+  const move = (i, x) => { e[i * 16 + 12] = x; touch(mesh.instanceMatrix, i); };
+  e[2 * 16 + 14] = z - 1; move(1, 3); draw(page.mesh); assert.equal(M[16 + 12], 3); assert.equal(M[2 * 16 + 14], z, 'only the one that moved');
+  move(0, 4); move(3, 5); draw(page.mesh); assert.deepEqual([M[12], M[16 + 12], M[3 * 16 + 12]], [4, 3, 5]);
+  move(1, 6); mesh.instanceMatrix.needsUpdate = true; draw(page.mesh); assert.equal(M[2 * 16 + 14], z - 1, 'a change that names nobody is looked at in full');
+  for (let k = 0; k < 40; k++) { move(k % 4, k); draw(page.mesh); assert.equal(M[(k % 4) * 16 + 12], k); }
+  page.dispose(); scene.remove(mesh);
 }
 // One arrival can replace the page while another is waiting for its arrays. A disposed page must never be written again.
 for (const dispose of [false, true]) {
@@ -192,6 +243,19 @@ for (const split of [true, false]) {
   tiers[2].getColorAt(0, c); assert.ok(Math.abs(c.r - 2 / 8) < 1e-6);
   levels.dispose(); scene.remove(mesh);
   assert.ok(tiers.every(m => !m.parent) && mesh.layers.test(camera.layers));
+}
+// A box and the door folded behind it, in one geometry: without the shared page (WebGPU) each instance draws its own half as well.
+{
+  const g = box(2), all = g.index.count, front = all / 2; g.userData.pair = front;
+  const mesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial(), 3); mesh.name = 'pair'; scene.add(mesh);
+  [1, -1, 1].forEach((z, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(1, 1, z).setPosition(0, 0, -3)));
+  const levels = attachLevels({ scene, mesh, split: true, far: g }); await wait();
+  for (let i = 0; i < 2; i++) { scene.onBeforeRender(null, scene, camera); await wait(); }
+  const [a, b] = ['pair-std', 'pair-std-back'].map(n => scene.getObjectByName(n));
+  assert.deepEqual([a.count, a.geometry.drawRange.start, a.geometry.drawRange.count], [2, 0, front]);
+  assert.deepEqual([b.count, b.geometry.drawRange.start, b.geometry.drawRange.count], [1, front, all - front]);
+  assert.equal(g.drawRange.count, Infinity, 'the shared geometry keeps its own range');
+  levels.dispose(); scene.remove(mesh); assert.ok(!a.parent && !b.parent);
 }
 // A page whose lists are replaced (street-clutter.js) sends places and colours again. The card used to keep the old colours: a heap of
 // rubbish bags took over a shop board's tint and turned green.

@@ -38,7 +38,9 @@
  */
 import { fittedBank } from './lib/approach-grade.mjs';
 import { banpoGrade } from './lib/banpo-grade.mjs';
+import { seongsuCeiling } from './lib/seongsu-grade.mjs';
 import { crossingCeiling } from './lib/han-crossing.mjs';
+import { laneCap } from './fit-cheongdam-south.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { RFLAG_BRIDGE, decodeChunk } from '../src/chunk-format.js';
@@ -286,7 +288,7 @@ for (const a of JSON.parse(fs.readFileSync(CACHE, 'utf8')).lines) {
 const T = new Float32Array(N).fill(-Infinity), CREST = new Uint8Array(N), BAND = new Uint8Array(N);
 const RB = new Uint8Array(N), LOW = new Uint8Array(N); // RB: on a crest or ramp carriageway; LOW: on another ground road
 const rampDeck = new Map(); // Ramp carriageway only. The wider shoulders in T can belong to a different road.
-const ceiling = crossingCeiling(hanJ);
+const underBridge = crossingCeiling(hanJ), ceiling = (x, z) => Math.min(underBridge(x, z), seongsuCeiling(x, z), laneCap(x, z));
 function stamp(ax, az, bx, bz, hw, ya, yb, flat, crestBand) {
   const reach = hw + flat, ext = reach + 20 * SLOPE;
   const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - ext - gx0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + ext - gx0) / CELL));
@@ -394,6 +396,7 @@ for (const [g, y] of rampDeck) {
 // Adjacent crest and shoulder stamps can still reach the lower road.
 // Cap their target, in decimetres, for both protection exports and the bake.
 for (const [g, dm] of banpoCeiling) T[g] = Math.min(T[g], dm);
+for (let g = 0; g < N; g++) if (T[g] > -Infinity) T[g] = Math.min(T[g], Math.round(10 * seongsuCeiling(gx0 + g % nx * CELL, gz0 + Math.floor(g / nx) * CELL)));
 const lowKept = g => LOW[g] && !RB[g];
 // --low-out=f: world x,z (m) of those street vertices, for smooth-road-profiles (it levels them with their street)
 const LOWOUT = A.find(a => a.startsWith('--low-out='))?.slice(10);

@@ -30,7 +30,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
     fetch(new URL('data/speed-limits.json', document.baseURI)).then(r => r.json()).then(j => {
       if (roadSig(R.slice(0, j.n)) !== j.sig) return console.warn('[speed-limits] map roads changed, rerun scripts/build-speed-limits.mjs');
       for (const e of E) {
-        if (e.kr || !(e.ri < j.n)) continue;
+        if (e.kr || !(e.ri >= 0 && e.ri < j.n)) continue; // 지도 도로 목록에 없는 길(ri -1)은 parseInt('undefined', 36)이 큰 수가 됨
         const k = parseInt(j.v[e.ri], 36) * 10;
         if (k) { e.vl = k / 3.6; e.vo = j.s[e.ri] === 'o'; const vc = curveKmh(edgeRadius(e.pts)) / 3.6; if (vc < e.vl) e.vc = vc; }
       }
@@ -39,7 +39,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
   }
   // 아침 출근 정체는 평일만, 저녁은 주말 나들이 귀가 차도 막혀 날마다 (lib/shop-hours.js dayType, 추정)
   const rushOf = tod => tod === 'morning' && dayType() === 'wd' || tod === 'sunset';
-  const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
+  const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.ch?.wy && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
   const onWalk = (x, z) => G().streamer?.collider?.sidewalkAt?.(x, z) > -1e8;
   const manners = createManners({ G, onWalk, road: roadVehicle });
   // 속도: 도로 등급에 맞추고, 출퇴근(아침,해질녘)에는 도시고속도로와 간선도로에 정체 파동을 만든다.
@@ -63,7 +63,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
       if (nx && nx !== e) { const vn = min(nx.vl || FREE[Math.min(4, Math.max(0, nx.c | 0))], nx.vc || 1e9) + min(1.5, (ag._b - 13) * 0.5); if (vn < v) v = min(v, Math.sqrt(vn * vn + 3 * max(0, e.L - m[0]))); }
       if (e.kr && !e.c && HEAVY.has(ag.kind)) v = min(v, HEAVY_V);
       if (ag._ps) { ag.maxSpeed = max(1.2, min(v, Math.sqrt(3 * max(0, ag._ps - m[0])))); continue; }
-      if (ag.isBus) v = min(v, 16);
+      if (ag.isBus && ag.kind !== 'coach') v = min(v, 16);
       if (ag.kind === 'garbage') v = c >= 2 ? 2.8 : min(v, 11);
       if (night) v *= 1.08;
       // 지방 길(e.kr)의 막힘은 regional.js(jamZone, jamArterial: 큰 도시 교차로, 간선, 시각별)가 자리에 맞게 한다: 시골 국도에 출퇴근 파동, 한낮 감속을 겹치지 않음
@@ -81,7 +81,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
   // 고속도로(c0)에는 갓길이 없어 차로 한가운데 세우게 되므로 단속하지 않는다 (갓길 정차는 단순화로 뺌)
   function stops(tr, dt) {
     for (const q of pulls) {
-      const { pc, car, e, n1, n2 } = q, done = () => { pulls.delete(q); pc._ps = car._ps = 0; pc.hl = car.hl = null; };
+      const { pc, car, e, n1, n2 } = q, done = () => { pulls.delete(q); pc._ps = car._ps = 0; pc.hl = car.hl = null; if (pc._b) pc.maxSpeed = pc._b; /* flow()는 순찰차를 다시 보지 않는다 */ };
       if (!pc.active || !car.active || pc.spawnN !== n1 || car.spawnN !== n2 || pc.pursuit) { done(); continue; }
       if (q.t) { if ((q.t -= dt) <= 0) { done(); pc.motion[2] = car.motion[2] = 0; pc.sig = car.sig = 0; } continue; }
       if (pc.edge !== e || car.edge !== e) { done(); continue; }
@@ -160,20 +160,26 @@ export function createStreetTraffic({ THREE = null } = {}) {
   const tr0 = () => G().traffic || {};
   // 플레이어 시야 밖(300m 밖이거나 카메라 뒤쪽)인가. 차를 옮기는 일은 시야 밖에서만 한다.
   function unseen(x, z, far = 9e4) { const st = G().st, P = st?.pos; if (!P) return true; const ca = (st.camYaw ?? (st.yaw ?? 0) - Math.PI) + Math.PI, dx = x - P.x, dz = z - P.z, d2 = dx * dx + dz * dz; return far && d2 > far || dx * sin(ca) + dz * cos(ca) < 0.35 * Math.sqrt(d2); }
+  function giveUp(ag) { uturns.delete(ag); ag.motion[2] = 0; ag.nf = ag.nx = ag.n2 = ag.n2e = null; ag.turn = ag.sig = 0; }
   function uturn(tr, dt) {
     for (const [ag, u] of uturns) {
       const m = ag.motion;
-      if (!ag.active || ag.spawnN !== u.n || ag === tr.riding?.agent) { uturns.delete(ag); continue; }
+      if (!ag.active || ag.spawnN !== u.n || ag === tr.riding?.agent || !u.go && (ag.em || ag.home)) { uturns.delete(ag); continue; }
       if (!u.go) {
         if (ag.edge !== u.e || ag.nx !== u.p) { uturns.delete(ag); continue; }
-        if (u.e.L - m[0] > 2.5) continue;
-        // 맞은편에서 오는 차가 있으면 기다린다
+        // 마주 오던 차가 이미 같은 교차로에서 유턴하고 있으면 돌지 않는다. 둘이 서로의 자리를 기다리며 마주 선 채 끝나지 않았다(서울대입구)
+        const rem = u.e.L - m[0], near = rem < (u.e.sr || 16) + 10;
+        if (near && !u.near && [...uturns.values()].some(o => o.near && o.e !== u.e && o.e.el === u.e.el)) { giveUp(ag); continue; }
+        u.near = near;
+        if (rem > 2.5) continue;
+        // 맞은편에서 오는 차가 있으면 기다린다. 제 정지선에 서 있는 차는 오는 차가 아니다
         const p = u.p, sx = p.pts[0], sz = p.pts[1];
-        const busy = tr.agents.some(o => o !== ag && o.active && (() => { const q = o.motion, dx = q[4] - sx, dz = q[6] - sz, al = dx * p.dx0 + dz * p.dz0; return al > -40 && al < 10 && Math.abs(dx * p.dz0 - dz * p.dx0) < 9 && q[7] * p.dx0 + q[8] * p.dz0 > 0.3; })());
+        const busy = tr.agents.some(o => o !== ag && o.active && (() => { const q = o.motion, dx = q[4] - sx, dz = q[6] - sz, al = dx * p.dx0 + dz * p.dz0; return al > (q[1] > 0.5 ? -40 : -o.len * 0.5 - 1) && al < 10 && Math.abs(dx * p.dz0 - dz * p.dx0) < 9 && q[7] * p.dx0 + q[8] * p.dz0 > 0.3; })());
         m[2] = max(m[2], 0.25); m[1] = 0; ag.sig = 1;
-        // 유턴은 신호에 맞춰 한다: 좌회전 화살표가 있으면 화살표일 때, 없으면 초록일 때(적신호,황색엔 기다림)
-        const ph = tr.vehOf?.(u.e) ?? -1, sigOk = ph < 0 || (ph >= 2 ? ph === 2.25 : ph === 0);
-        if (busy || !sigOk || (u.w = (u.w || 0) + dt) < 0.8) { if (u.w > 25) { uturns.delete(ag); m[2] = 0; ag.nf = null; } continue; }
+        // 신호는 정지선에서 이미 지켰다(교통 매니저의 좌회전 신호). 교차로 안에서 다음 신호를 기다리면 가로지르는 차를 모두 막으므로 빈틈만 보고,
+        // 6초 안에 못 돌면(추정) 유턴을 그만두고 갈 수 있는 길로 빠져나간다
+        u.w = (u.w || 0) + dt;
+        if (busy || u.w < 0.8) { if (u.w > 6) giveUp(ag); continue; }
         const x0 = m[4], z0 = m[6], hx = u.e.dx1, hz = u.e.dz1, off = max(0, (p.sep || 0) * 0.5 - 1.7), x1 = sx + p.dz0 * off + p.dx0 * 4, z1 = sz - p.dx0 * off + p.dz0 * 4;
         const D = hypot(x1 - x0, z1 - z0), k = D * 0.67 + 2;
         u.go = 1; u.t = 0; u.v = 1; u.y = m[5]; u.b = [x0, z0, x0 + hx * k, z0 + hz * k, x1 + hx * k, z1 + hz * k, x1, z1]; u.L = D * 1.6 + k;
@@ -197,6 +203,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
       if (hash(ag.slot * 13 + 5, e.id) > (window.__utP ?? 0.12)) continue;
       const P = G().st?.pos;
       if (P && (m[4] - P.x) ** 2 + (m[6] - P.z) ** 2 > 640000) continue;
+      if (ag.em || ag.home) continue; // 부름을 받고 가는 차는 정해진 길로 간다(traffic-ext/dispatch.js)
       const p = partnerOf(e);
       uTry++;
       if (!p) continue;
@@ -234,6 +241,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
     }
   }
   function busRoutes(tr, P) {
+    if (tr.busService?.on) return; // 실제 노선으로 다니는 버스는 번호와 색이 이미 노선의 것이다
     if (!rbAsk) { rbAsk = 1; loadBusReal(new URL('data/seoul-bus-real.json', document.baseURI).href).then(b => { RB = b; }); }
     if (RB) return busRoutesReal(tr, P);
     if (!rtAsk) { rtAsk = 1; fetch(new URL('data/bus-boards.json', document.baseURI)).then(r => r.json()).then(j => { rtIdx = j.s || []; }, () => {}); }
@@ -318,12 +326,12 @@ export function createStreetTraffic({ THREE = null } = {}) {
     }, () => {});
   }
   // 운전 중 제한속도 표지(속도계 위): 차 위치에서 가장 가까운 간선(30 m 안)의 제한속도. OSM 값이 아니면 '추정'을 붙인다.
-  let bEl = null, bT = 0, bG = null, bN = 0, bK = '', limNow = 0;
+  let bEl = null, bT = 0, bG = null, bN = 0, bK = '';
   function limBadge(tr, P, dt) {
     if ((bT -= dt) > 0) return;
     bT = 0.4;
     const st = G().st;
-    if (st?.mode !== 'drive' || !st.car?.pos || !roadVehicle()) { limNow = 0; if (bEl) bEl.style.display = 'none'; return; }
+    if (st?.mode !== 'drive' || !st.car?.pos || !roadVehicle()) { if (bEl) bEl.style.display = 'none'; return; }
     P = st.car.pos;
     // 지방 길(regional.js edgeLimits)은 도로망이 다시 만들어질 때마다 바뀐다
     if (bG && bN !== tr.graph.edges.length) bG = null;
@@ -347,23 +355,12 @@ export function createStreetTraffic({ THREE = null } = {}) {
       document.body.appendChild(bEl);
     }
     const szn = !!(be && (be.szR || be.sz)), kmh = be ? (szn ? 30 : Math.round(be.vl * 3.6)) : 0, key = kmh + (szn ? 's' : be?.vo ? 'o' : be?.kr ? 'k' : 'e'); // 어린이보호구역 길(src/traffic schoolZone, 단속 카메라 traffic-ext/school-cam.js와 같은 구역)은 30
-    bEl.style.display = kmh ? '' : 'none'; limNow = kmh;
+    bEl.style.display = kmh ? '' : 'none';
     if (!kmh || key === bK) return;
     bK = key;
     bEl.firstChild.textContent = kmh;
     bEl.lastChild.textContent = szn ? '어린이보호구역' : be.vo ? '제한속도' : '제한속도 추정';
     bEl.title = szn ? '어린이보호구역 제한속도 30km/h(도로교통법 12조), 구역 경계는 추정' : be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : be.kr ? '제한속도 ' + kmh + 'km/h, 자료가 없어 도로 등급과 시가지 여부로 법정 속도 추정' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
-  }
-  // 과속 단속(추정): 지금 길 제한속도(위 limBadge)보다 20 km/h 넘게(범칙금이 커지는 구간, 도로교통법 시행령 별표 8) 달리는 것을
-  //   70 m 안의 순찰차가 보면 수배 +1. 한 번 걸리면 30초 동안은 다시 올리지 않는다. 보는 거리와 사이 간격은 추정(건물에 가리는 것은 보지 않음).
-  let spT = 0;
-  function speeding(tr, dt) {
-    if ((spT -= dt) > 0 || !limNow) return;
-    const st = G().st, c = st?.car;
-    if (st?.mode !== 'drive' || !c?.pos || !roadVehicle() || Math.abs(c.speed) * 3.6 <= limNow + 20) return;
-    if (!tr.agents.some(a => a.police && a.active && a.edge && Math.abs(a.motion[5] - c.pos.y) < 6 && hypot(a.motion[4] - c.pos.x, a.motion[6] - c.pos.z) < 70)) return;
-    spT = 30;
-    tr.wanted?.add?.(1, globalThis.__koopLib?.lifeText?.('rSpeed') || '과속');
   }
   const after = createAfterCrash({ THREE, G, uturns, unseen });
   return {
@@ -382,9 +379,9 @@ export function createStreetTraffic({ THREE = null } = {}) {
       if (!limSt) loadLimits(tr);
       if (!tbSt) loadTurnBans(tr);
       if (!lnSt) loadLanes(tr);
-      if (limSt === 2) { limBadge(tr, P, dt); speeding(tr, dt); }
-      // 긴급차 사이렌은 출동 한 번에 40~90초만 켠다(계속 울리지 않음).
-      for (const ag of tr.agents) if (ag.emg && ag.sr) { if (ag._srN !== ag.spawnN) ag._srN = ag.spawnN, ag._srT = 40 + hash(ag.slot, ag.spawnN) * 50; if ((ag._srT -= dt) <= 0) ag.sr = false; }
+      if (limSt === 2) limBadge(tr, P, dt);
+      // 지나가는 긴급차의 사이렌은 40~90초만 켠다(계속 울리지 않음). 출동하거나 싣고 가는 차(ag.em)는 도착할 때까지 켠다.
+      for (const ag of tr.agents) if (ag.emg && ag.sr && !ag.em) { if (ag._srN !== ag.spawnN) ag._srN = ag.spawnN, ag._srT = 40 + hash(ag.slot, ag.spawnN) * 50; if ((ag._srT -= dt) <= 0) ag.sr = false; }
       flow(tr, dt);
       stops(tr, dt);
       garbage(tr, dt);
@@ -427,7 +424,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
         const m = ag.motion, e = ag.edge, x = m[4], z = m[6];
         if ((x - P.x) ** 2 + (z - P.z) ** 2 > 360000) continue;
         // 택시 승강장: 역 120m 안을 지나는 빈 택시가 가끔 길가에 비상등 켜고 손님을 기다린다
-        if (ag.kind === 'taxi' && !ag.hl && !ag.sr && !e.ys && m[1] > 3 && e.L - m[0] > 75 && hash(ag.slot * 7 + 3, sl) < 0.05 &&
+        if (ag.kind === 'taxi' && !ag.hl && !ag.em && !ag.sr && !e.ys && m[1] > 3 && e.L - m[0] > 75 && hash(ag.slot * 7 + 3, sl) < 0.05 &&
           stations.some(s => hypot(s.x - x, s.z - z) < 120)) ag.hl = { a: null, s: m[0] + 20, t: 0 };
         // 버스 정류장: 서 있는 동안 근처에서 기다리던 시민 몇 명이 앞문으로 걸어가 타고, 탈 사람이 있으면 그만큼 더 선다
         if (ag.isBus && m[2] > 0 && e.stopS > 0 && Math.abs(m[0] - e.stopS) < 4 && ag._bs !== e.id + ':' + ag.spawnN) {

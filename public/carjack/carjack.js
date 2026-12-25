@@ -3,6 +3,10 @@
 // 탈취 동작 단계(접근, 문 열기, 손 뻗기, 끌어내기, 타기, 문 닫기)와 끌려 나온 운전자가 넘어지는 흐름은
 // yj-yu/kaist-rpg vehicles.js beginEntry/animateEntry, combat.js ejectDriver (@de93cb56) 를 옮겨
 // 이 게임의 교통 인스턴스 차량(src/traffic agents)과 플레이어 차(src/fleet)에 맞게 다시 썼습니다.
+import { createStanding, ledge, local as localOn, spot as spotOn, topOf } from './car-climb.js';
+import { createStreetTops } from './street-tops.js';
+import { createStreetBikes, lightBox } from './street-bikes.js';
+
 export function createCarjack(g) {
   const { THREE, st, keys, camera, velVec, toast } = g, P = st.pos, C = st.car, D = document;
   const { sin, cos, atan2, hypot, abs, min, max, random, PI, exp } = Math;
@@ -19,22 +23,59 @@ export function createCarjack(g) {
   // 차와 사람이 닿는 계산(traffic-ext/street-contact.js): 거리 보행자, 경찰관과 같은 식으로 내린 사람도 치인다. 못 받으면 치이지 않을 뿐
   let sc = null;
   import(new URL('../traffic-ext/street-contact.js', import.meta.url).href).then(m => { sc = m; }).catch(() => {});
+  // 횡단보도 위에 있는가(traffic-ext/manners.js). 못 받으면 어디서나 무단횡단으로 볼 뿐
+  let atZebra = () => 0;
+  import(new URL('../traffic-ext/manners.js', import.meta.url).href).then(m => { atZebra = m.atZebra; }).catch(() => {});
   // 차 안의 사람과 유리(occupants.js). 못 받으면 예전처럼 빈 차로 보일 뿐
   let oc = null, panes = null;
   import(new URL('./occupants.js', import.meta.url).href).then(m => { panes = m.createPanes(THREE); oc = m; }).catch(() => {});
   // 체력과 쓰러진 사람 목록(life/casualties.js), 내 체력 표시(life/health-hud.js). 못 받으면 예전처럼 넘어졌다 일어난다
-  let CA = null, harmOf = () => 0, feetOf = null, healthHud = null;
-  import(new URL('../life/casualties.js', import.meta.url).href).then(m => { ({ harmOf, feetOf } = m); CA = m.casualties; }).catch(() => {});
+  let CA = null, harmOf = () => 0, feetOf = null, STREET = 6, RIDER = 12, CABIN = 18, BLAST = 130, healthHud = null;
+  import(new URL('../life/casualties.js', import.meta.url).href).then(m => { ({ harmOf, feetOf, STREET, RIDER, CABIN, BLAST } = m); CA = m.casualties;
+    // 아무도 구하러 오지 못했다: 정신을 잃은 사이 병원으로 옮겨진다. 교통이 켜져 있으면 ambulance.js가 먼저 맡는다
+    CA.on((k, e) => { if (k === 'unrescued') setTimeout(() => { if (e.state === 'down') import(new URL('../life/blackout.js', import.meta.url).href).then(b => b.faint(e, { toast })).catch(() => {}); }, 0); });
+  }).catch(() => {});
+  // 주먹 싸움(life/fight.js): 시민, 뛰어온 경찰관, 끌려 나온 운전자, 검문 경찰관을 칠 수 있다. 못 받으면 주먹이 없을 뿐
+  let fight = null;
+  import(new URL('../life/fight.js', import.meta.url).href).then(m => {
+    fight = m.createFight({ st, velVec, coll: g.coll, toast, casualties: () => CA, people: strikables, shake: v => { shake = max(shake, v); },
+      free: () => !jack && !exitA && !knock && !fling && !me && !G().hands?.busy && !G().loose?.load && !tr()?.dispatch?.custody?.pursuit?.subdue?.phase });
+    G().ensureUi?.()?.then?.(u => u?.addHelp?.('주먹 싸움', m.HELP));
+  }).catch(() => {});
+  // 먼저 인사하기(life/greet.js): 숫자 1~8 몸짓에 앞에 있는 시민이 답한다. 못 받으면 인사가 없을 뿐
+  let hello = null;
+  import(new URL('../life/greet.js', import.meta.url).href).then(m => {
+    hello = m.createGreet({ st, free: () => !jack && !exitA && !knock && !fling && !me && !fight?.busy && !st.doing && !G().hands?.busy && !G().loose?.load && !(tr()?.wanted?.level > 0),
+      people: () => { const N = G().npc, L = []; for (const list of [N?.active, N?.crowd]) for (const a of list || []) if (a.npc && !a.ab && !(a.kdT > 0) && abs(a.x - P.x) < 7 && abs(a.z - P.z) < 7) L.push(a);
+        const S = N?.ambient?.sim; if (S) for (let i = 0; i < S.N; i++) if (S.ch[i] && abs(S.x[i] - P.x) < 7 && abs(S.z[i] - P.z) < 7) L.push({ x: S.x[i], y: S.y[i], z: S.z[i] }); return L; } }); // 이름 없는 행인도 답한다(npc/ambient-events.js)
+    G().ensureUi?.()?.then?.(u => u?.addHelp?.('인사와 몸짓', m.HELP));
+  }).catch(() => {});
+  function strikables() {
+    const L = [], N = G().npc, PU = tr()?.dispatch?.custody?.pursuit; if (N?.room?.fists()) return N.room.strikables(); // 실내: 벽 너머 거리 사람은 닿지 않는다
+    if (N?.strike) for (const list of [N.active, N.crowd]) for (const a of list || []) if (abs(a.x - P.x) < 4 && abs(a.z - P.z) < 4 && N.strikable(a)) L.push({ ref: a, kind: 'citizen', x: a.x, y: a.y, z: a.z, hit: (h, x, z) => N.strike(a, h, x, z) });
+    for (const o of PU?.officers || []) if (!o.down && (o.n.d || o.lim.length) && abs(o.x - P.x) < 4 && abs(o.z - P.z) < 4) L.push({ ref: o, kind: 'officer', x: o.x, y: o.y, z: o.z, hit: (h, x, z) => PU.strike(o, h, x, z) });
+    for (const n of [npc, officer]) if (n?.d && !n.fl && !n.ca && !/approach|pulled|down/.test(n.ph || '')) { const p = n.o.position; L.push({ ref: n, kind: n === officer || n.cop ? 'officer' : 'driver', x: p.x, y: p.y, z: p.z, hit: (h, x, z) => punched(n, h, x, z) }); }
+    return L;
+  }
+  // 차에서 내린 사람이 주먹에 맞았다: 비틀거리다 맞서거나 달아나고, 체력이 바닥나면 차에 치였을 때처럼 쓰러져 구급차를 기다린다
+  function punched(n, harm, nx, nz) {
+    const cop = n === officer || n.cop, p = n.o.position; n.key ??= 'cj' + ++laidN;
+    if (cop && !n.hitOnce) { n.hitOnce = true; tr()?.wanted?.add?.(1, LT('rObstruct')); }
+    if (CA.hurt(n.key, cop ? harm * .8 : harm) <= 0) { if (cop) tr()?.wanted?.add?.(1, LT('rCopFight')); lay(n, { vx: nx * 1.6, vy: .8, vz: nz * 1.6, spin: .5 }, true, cop); return 'down'; }
+    n.d.acts?.start('hit'); p.x += nx * .15; p.z += nz * .15; g.coll?.push?.(p, .3, p.y + .5); n.hitT = max(n.hitT || 0, .6);
+    if (n === npc && !cop) { if (n.brave ??= random() < .5 || n.kind === 'chase') { if (n.ph !== 'chase') say(pick(ANGRY), 2); n.ph = 'chase'; } else { if (n.ph !== 'flee') say(pick(FLEE), 2); n.ph = 'flee'; } n.t = 0; }
+    return 'hit';
+  }
   import(new URL('../life/health-hud.js', import.meta.url).href).then(m => { healthHud = m.createHealthHud(D); }).catch(() => {});
   const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
   // ---- 문구 ----
   const T = {
-    take: '빼앗기', takeCop: '순찰차 빼앗기', takeParked: '세워 둔 차 훔치기', alarm: '🚨 도난 경보가 울립니다', parkedTheft: '주차 차량 도난', jacked: '🚗 차량 탈취! ({n}대째)', bail: '🤸 달리는 차에서 뛰어내렸습니다',
-    fpOn: '👁 1인칭 시점 (C 키로 되돌리기)', fpOff: '🎥 3인칭 시점', hit: '😵 차에 치였습니다!', healed: '🚑 치료를 받고 일어났어요', helped: '🤝 지나가던 사람의 부축으로 일어났어요', cash: '💰 글러브박스에서 {w}원을 찾았습니다',
+    take: '빼앗기', takeCop: '순찰차 빼앗기', takeParked: '세워 둔 차 훔치기', takeBike: '세워 둔 오토바이 훔치기', alarm: '🚨 도난 경보가 울립니다', parkedTheft: '주차 차량 도난', jacked: '🚗 차량 탈취! ({n}대째)', bail: '🤸 달리는 차에서 뛰어내렸습니다',
+    fpOn: '👁 1인칭 시점 (C 키로 되돌리기)', suitOn: '👁 AI 보조 화면 (V 키로 되돌리기)', fpOff: '🎥 3인칭 시점', hit: '😵 차에 치였습니다!', healed: '🚑 치료를 받고 일어났어요', cash: '💰 글러브박스에서 {w}원을 찾았습니다',
     radioOff: '📻 라디오 끔', theft: '차량 탈취', copTheft: '순찰차 탈취', witness: '목격자 신고', punch: '👊 퍽! 운전자가 반격했습니다', bang: '✊ 쾅쾅! 운전자가 창문을 두드립니다',
     helpT: '차량 탈취, 시점',
-    help: [['가까운 차 빼앗기 (세워 둔 차 포함), 내리기 (달리는 중이면 뛰어내리기)', 'F'], ['1인칭, 3인칭 시점 바꾸기 (걷기, 운전)', 'C'], ['운전 중 라디오 채널 바꾸기', 'R'], ['운전 중 높이 뛰어 0.7초 넘게 날면 스턴트 보너스', ''], ['운전 중 도색 (3,000원, 경찰 없으면 수배 해제)', 'P'], ['택시를 몰면 손님이 노란 기둥에서 기다림', ''], ['차고(V)에서 구급차, 소방차를 고르면 119 출동 임무', ''], ['운전 중 네온 언더글로우 (2,000원, 색 바꾸기)', 'Shift+P'], ['차 지붕에 뛰어올라 타고 가기', 'Space']],
+    help: [['가까운 차 빼앗기 (세워 둔 차 포함), 내리기 (달리는 중이면 뛰어내리기)', 'F'], ['1인칭, 3인칭 시점 바꾸기 (걷기, 운전)', 'C'], ['1인칭 AI 보조 화면 (슈트 비행)', 'V'], ['끝까지 확대하면 1인칭, 축소하면 3인칭', '휠'], ['운전 중 라디오 채널 바꾸기', 'R'], ['운전 중 높이 뛰어 0.7초 넘게 날면 스턴트 보너스', ''], ['운전 중 도색 (3,000원, 경찰 없으면 수배 해제)', 'P'], ['택시를 몰면 손님이 노란 기둥에서 기다림', ''], ['차고(V)에서 구급차, 소방차를 고르면 119 출동 임무', ''], ['운전 중 네온 언더글로우 (2,000원, 색 바꾸기)', 'Shift+P'], ['차 지붕에 뛰어올라 타고 가기', 'Space']],
   };
   const FLEE = ['으악! 내 차!', '경찰 불러요!!', '할부도 안 끝났는데!', '보험 처리 되나...', '거기 서!', '오늘 세차했단 말이야!', '블랙박스 다 찍혔어!'];
   const ANGRY = ['너 거기 안 서?!', '내 차 내놔!', '내려! 당장 내려!', '번호판 외웠어!'];
@@ -59,25 +100,21 @@ export function createCarjack(g) {
   const agents = () => tr()?.agents || [];
 
   // ---- 1. 차는 통과할 수 없음 + 지붕 위에 서서 타고 가기 + 빠른 차에 치이면 날아감 ----
-  let lastDt = 1 / 60, fling = null, roofCar = null;
+  // 차의 실제 겉모양(보닛, 앞유리, 지붕, 트렁크)은 car-climb.js 가 안다. 표에 없는 차종은 평평한 상자로 본다.
+  let lastDt = 1 / 60, fling = null;
+  const tops = createStanding({ P, st }), near8 = []; let nearN = 0, surfed = null;
+  // 벤치, 화분, 탁자, 분수 턱처럼 사람이 올라설 수 있는 거리 물건(street-tops.js). 차와 같은 방법으로 딛고 선다
+  const things = createStreetTops({ P, st, coll: () => G().streamer?.collider, tops, dt: () => lastDt, ground: (x, z) => G().surfaceAt(x, z), moving: velVec });
   // 치이는 것은 차가 제 속도(vx, vz)로 플레이어 쪽으로 HIT(시속 8 km, 추정) 넘게 다가와 부딪힐 때만이다.
   // 서 있거나 슬금슬금 구르는 차, 지나가는 차의 옆면은 플레이어가 뛰어가 부딪혀도 막기만 한다.
   const HIT = 2.2;
-  function solidBox(cx, cy, cz, yaw, hl, hw, h, vx, vz, who) {
+  function solidBox(cx, cy, cz, yaw, hl, hw, h, vx, vz, who, model, pitch = 0) {
     const fx = sin(yaw), fz = cos(yaw), dx = P.x - cx, dz = P.z - cz;
-    if (abs(dx) > hl + hw + 1 || abs(dz) > hl + hw + 1) return;
-    const a = dx * fx + dz * fz, s = dx * -fz + dz * fx, R = 0.36, top = cy + h;
-    const pa = hl + R - abs(a), ps = hw + R - abs(s);
-    if (!(pa > 0 && ps > 0) || P.y + 1.7 < cy || P.y > top + 0.3) return;
-    if (abs(a) < hl + 0.05 && abs(s) < hw + 0.05 && P.y > top - 0.5) {
-      // 지붕: 내려오는 중이면 지붕 위에 서고, 차가 움직인 만큼 같이 간다
-      if (st.vy <= 0.01) {
-        P.y = top; st.vy = 0; st.onGround = true; P.x += vx * lastDt; P.z += vz * lastDt;
-        if (roofCar !== who && hypot(vx, vz) > 1) toast('🏄 차 지붕 서핑!');
-        roofCar = who;
-      }
-      return;
-    }
+    if (abs(dx) > hl + hw + 4 || abs(dz) > hl + hw + 4) return;
+    const c = near8[nearN] ||= {}; nearN++; c.who = who; c.x = cx; c.y = cy; c.z = cz; c.yaw = yaw; c.hl = hl; c.hw = hw; c.h = h; c.vx = vx; c.vz = vz; c.model = model; c.pitch = pitch;
+    const a = dx * fx + dz * fz, s = dx * -fz + dz * fx, R = 0.36, pa = hl + R - abs(a), ps = hw + R - abs(s);
+    if (tops.was !== who && !(pa > 0 && ps > 0)) return;
+    const at = tops.step(c, lastDt); if (at !== 'beside' || !(pa > 0 && ps > 0)) return;
     let nx, nz, pen;
     // 닿은 면: 이번 프레임에 나중에 넘어 들어온 면(street-contact.js touch와 같은 계산). 이미 겹쳐 있었으면 얕은 쪽.
     // 얕은 쪽만 보면 앞 모서리 옆에서 스친 것이 앞 범퍼에 받힌 것으로 잡힌다.
@@ -85,6 +122,7 @@ export function createCarjack(g) {
     const ta = ra * a > 0 ? pa / abs(ra) : Infinity, ts = rs * s > 0 ? ps / abs(rs) : Infinity, tm = lastDt * 2;
     if (min(ta, ts) <= tm ? ta < ts : pa < ps) { const sg = a >= 0 ? 1 : -1; nx = fx * sg; nz = fz * sg; pen = pa; }
     else { const sg = s >= 0 ? 1 : -1; nx = -fz * sg; nz = fx * sg; pen = ps; }
+    if (!st.onGround && st.vy < 0 && !(hypot(vx, vz) > 1)) pen = min(pen, 3 * lastDt); // 보닛에서 내려서는 몸을 한 번에 밀어내지 않는다
     P.x += nx * pen; P.z += nz * pen;
     const riding = st.bike && st.mode === 'walk';
     const closing = rx*nx + rz*nz, struckBy = vx*nx + vz*nz > HIT && closing > HIT;
@@ -105,7 +143,7 @@ export function createCarjack(g) {
   }
   // ---- 1a. 차에 치인 플레이어: 범퍼에서 거리 보행자와 같은 식(street-contact.js strikePerson)으로 받은 속도로 날아가 구르고,
   //   쓰러져 있다가(크게 다치면 더 오래) 일어난다. 그동안 걷기 조작은 멈춘다(st.seat). 사람 몸무게 73 kg, 버스 11 t는 추정.
-  //   보통 운전자는 치고 나서 선다. 플레이어를 못 보고 달리던 차(ag.reck, 아래 roll)는 그대로 지나간다(뺑소니).
+  //   보통 운전자는 치고 나서 선다(아래 brakeAfterHit). 주의를 놓친 운전자(RECK)는 그대로 지나간다(뺑소니).
   let knock = null;
   function knockDown(nx, nz, closing, M, who) {
     const nrm = min(19, 1.08 * closing * M / (M + 0.073)), tg = (random() - 0.5) * min(4, nrm * 0.25);
@@ -113,7 +151,7 @@ export function createCarjack(g) {
       t: 0, land: 0, ang: 0, yaw: st.yaw, hurt: closing > 14 };
     P.y += 0.15; st.vy = 0; st.onGround = false; velVec.set(0, 0, 0); shake = 0.35; toast(T.hit); CA?.hurt('player', harmOf(closing));
     globalThis.__koopSfx?.impact?.('person', closing, P.x, P.z);
-    if (who?.motion && !who.parked && !who.reck) who.motion[2] = max(who.motion[2], 3 + random() * 4);
+    if (who?.motion && !who.parked && reckSeen.get(who) >= RECK) braking.set(who, who.spawnN);
     st.seat = knockCtl;
   }
   // 터진 차에서 내린 운전자: 폭발에 밀려 차 반대쪽으로 넘어졌다가 일어난다(속도는 추정)
@@ -123,36 +161,38 @@ export function createCarjack(g) {
     if (!was || inWreck || st.mode !== 'walk' || knock || jack || exitA || C.boat || P.y > ground(P) + 1) return;
     const dx = P.x - C.pos.x, dz = P.z - C.pos.z, d = hypot(dx, dz) || 1;
     knock = { vx: dx / d * 4.2, vz: dz / d * 4.2, vy: 2.6, spin: 3, roll: random() < .5 ? -1 : 1, t: 0, land: 0, ang: 0, yaw: st.yaw, hurt: false };
-    P.y += .15; st.vy = 0; st.onGround = false; velVec.set(0, 0, 0); shake = .4; st.seat = knockCtl; CA?.hurt('player', 100); // 터진 차 안에 있던 사람은 크게 다친다
+    P.y += .15; st.vy = 0; st.onGround = false; velVec.set(0, 0, 0); shake = .4; st.seat = knockCtl; CA?.hurt('player', BLAST); // 터진 차 안에 있던 사람은 크게 다친다
   }
-  // ---- 1a-2. 내 체력: 바닥나면 쓰러진 채 구급대원을 기다린다 (life/casualties.js). 치료가 끝나거나 기다리는 시간이 지나면 일어난다.
-  //   세게 부딪힌 차 안에서는 다치기만 하고, 내려야 쓰러진다(에어백과 안전띠, 단순화). 권능으로 날거나 순간이동하면 겨우 추스른 것으로 친다.
+  // ---- 1a-2. 내 체력: 바닥나면 쓰러진 채 구급대원을 기다린다 (life/casualties.js). 혼자 일어나지는 않는다.
+  //   세게 부딪힌 차 안에서는 다치기만 하고, 튕겨 나온 뒤에 쓰러진다(에어백과 안전띠, 단순화). 한 번에 잃은 속도의 제곱만큼 깎이고(casualties.js RIDER, CABIN), 0이 될 때만 쓰러진다. 권능으로 날거나 순간이동하면 겨우 추스른 것으로 친다.
   let me = null, meX = 0, meZ = 0, carHp = 100, carId = null, blastN = 0;
   const ME = 'player';
   function stepHealth(dt) {
+    globalThis.__koopWitness?.step(dt); // 누가 보고 신고하는가 (life/witness.js)
     if (!CA) return;
     CA.step(dt);
     if (st.mode === 'drive' && !C.raceMode && !C.raceLock) {
       const now = C.hp ?? 100, imp = (carHp - now) / 2.4 + 3; // fleet-damage.js hit()의 역산: 부딪힌 세기 m/s
-      if (carId === C.id && !C.wrecked && imp > 7) CA.setHp(ME, max(5, CA.hp(ME) - 100 * (imp / 17) ** 2));
+      if (carId === C.id && !C.wrecked && imp > 7 && !/car|bus|truck|moto/.test(curSpec()?.kind) /* 차와 오토바이는 부딪힌 세기를 바로 안다: throwMe, ejectRider */) CA.setHp(ME, max(5, CA.hp(ME) - 100 * (imp / 17) ** 2));
       carHp = now; carId = C.id;
     } else carId = null;
-    for (const b of CA.blasts) if (b.n > blastN) { blastN = b.n; if (st.mode === 'walk' && !me) { const h = CA.blastHarm(b, P); if (h > 0 && !knock && !fling && !jack && !exitA) { const d = hypot(P.x - b.x, P.z - b.z) || 1; knockDown((P.x - b.x) / d, (P.z - b.z) / d, min(6, h / 12), 1.5); } CA.hurt(ME, h); } }
+    for (const b of CA.blasts) if (b.n > blastN) { blastN = b.n; if (st.mode === 'walk' && !me && !st.stay) { const h = CA.blastHarm(b, P); if (h > 0 && !knock && !fling && !jack && !exitA) { const d = hypot(P.x - b.x, P.z - b.z) || 1; knockDown((P.x - b.x) / d, (P.z - b.z) / d, min(6, h / 12), 1.5); } CA.hurt(ME, h); } }
     if (me && (st.mode !== 'walk' || hypot(P.x - meX, P.z - meZ) > 25)) { me = null; CA.drop(ME); CA.setHp(ME, CA.ALONE); }
     meX = P.x; meZ = P.z;
     if (!me && CA.hp(ME) <= 0 && st.mode === 'walk' && !fling && !jack && !exitA && !st.bike && (!st.seat || st.seat === knockCtl)) {
       if (!knock) knock = { vx: 0, vz: 0, vy: 0, spin: 2, roll: 1, t: 0, land: 0, ang: 0, yaw: st.yaw, hurt: true };
       st.seat = knockCtl;
       me = CA.collapse({ who: 'player', key: ME, feet: true, pos: () => ({ x: P.x, y: P.y, z: P.z, yaw: knock?.yaw ?? st.yaw }),
-        onUp: () => { me = null; toast(CA.hp(ME) > CA.ALONE ? T.healed : T.helped); if (knock) { knock.hurt = false; knock.land = knock.t - 2.2; } }, onAway: () => { me = null; } });
+        onUp: () => { me = null; toast(T.healed); if (knock) { knock.hurt = false; knock.land = knock.t - 2.2; } }, onAway: () => { me = knock = null; if (st.seat === knockCtl) st.seat = null; g.getPerson()?.rotation.set(0, st.yaw, 0); } }); // 구급차가 태우고 떠난다: 이어서 life/carried.js가 몸을 맡는다
     }
   }
   function knockCtl(dt) {
     const k = knock, person = g.getPerson();
     if (!k || st.mode !== 'walk' || jack || exitA) { if (k) { knock = null; person?.rotation.set(0, st.yaw, 0); } if (st.seat === knockCtl) st.seat = null; return false; }
     k.t += dt;
-    const bed = me?.bed && feetOf(me.bed); // 들것에 실려 있다
-    if (bed) { P.set(bed.x, bed.y, bed.z); k.yaw = bed.yaw; k.vx = k.vz = k.vy = 0; k.land ||= k.t; k.ang = -PI / 2; }
+    const flat = !!me?.bed && !!G().avatar?.realistic, bed = me?.bed && (flat ? me.bed : feetOf(me.bed)); // 들것에 실려 있다. 실제 비율 몸은 허리를 축으로 스스로 눕는다
+    if (!bed && k.bed) { const p = feetOf(k.bed); k.bed = null; P.x = p.x; P.z = p.z; k.ang = -PI / 2; }
+    if (bed) { P.set(bed.x, bed.y, bed.z); k.yaw = bed.yaw; k.vx = k.vz = k.vy = 0; k.land ||= k.t; k.ang = flat ? 0 : -PI / 2; k.bed = flat ? { ...me.bed } : null; }
     else if (!k.land) {
       P.x += k.vx * dt; P.z += k.vz * dt; k.vy -= 9.8 * dt; P.y += k.vy * dt;
       g.coll?.push?.(P, 0.35, P.y + 0.5);
@@ -175,24 +215,54 @@ export function createCarjack(g) {
     return true;
   }
   Object.defineProperty(knockCtl, 'doing', { get() {
-    const k = knock; if (!k) return null; if (!k.land) return { do: 'thrown', still: true, off: true };
+    const k = knock; if (!k) return null; if (k.bed) return { do: 'on_stretcher', still: true, lie: true }; if (!k.land) return { do: 'thrown', still: true, off: true };
     const up = me ? 0 : clamp((k.t - k.land - (k.hurt ? 6 : 2.2)) / .7, 0, 1); return up ? { do: 'duck', arg: { k: 1 - up }, still: true } : { do: 'sprawl', arg: { hurt: k.hurt }, still: true, lie: true };
   } });
-  // ---- 1b. 걸어가는 플레이어를 못 보고 오는 차: 60 m 안에 처음 들어올 때 한 번 정한다. 그런 차는 플레이어 앞에서 서지 않는다
-  //   (src/traffic/index.js 장애물 kind 2를 건너뜀). 주의를 놓친 운전 비율 RECK는 추정. 경광등을 켠 차, 추격 중인 순찰차, 버스는 빼고,
-  //   멀어지면(80 m) 잊는다. 사람이 탄 차만(세워 둔 차 빼고).
-  const RECK = 0.12, reckSeen = new Set();
+  // ---- 1b. 길에 선 플레이어 앞에서 서지 않는 차: 60 m 안에 처음 들어올 때 차마다 한 번 정하고 80 m 넘게 멀어지면 잊는다.
+  //   ag.reck인 차는 플레이어 앞에서 줄이지 않는다(src/traffic/index.js 장애물 kind 2를 건너뜀, manners.js foot).
+  //   횡단보도 밖이나 빨간불에 차도에 있으면 열에 하나만 선다(GO, 게임 규칙으로 정한 값). 제대로 건너는 사람, 자전거, 붙들려 있거나
+  //   쓰러진 사람은 주의를 놓친 운전(RECK, 추정)만 못 본다. 경광등을 켠 차, 추격 중인 순찰차, 부른 택시(ag.em)는 늘 선다.
+  const GO = 0.9, RECK = 0.12, GRACE = 12, reckSeen = new Map(), braking = new Map();
+  let lawT = 0, lawful = false, onBar = null, redT = 0;
+  // 신호 없는 횡단보도, 보행 신호가 켜진 횡단보도, 켜져 있을 때 들어선 횡단보도(GRACE초 안에 마저 건넌다)
+  function crossing(dt) {
+    let bar = null, at = 0;
+    const fx = sin(st.yaw), fz = cos(st.yaw), v = hypot(velVec.x, velVec.z), ux = v > .5 ? velVec.x / v : fx, uz = v > .5 ? velVec.z / v : fz;
+    for (const n of G().npc?.walkNets || []) for (const p of n?.bars || []) {
+      if (abs(p.x - P.x) > 40 || abs(p.z - P.z) > 40) continue;
+      const k = atZebra(p, P.x, P.z, ux, uz); if (k > at) { at = k; bar = p; }
+    }
+    if (!bar) { onBar = null; return false; }
+    const t = tr();
+    if (!t?.pedLight?.(bar.x, bar.z) || t.pedGo(bar.x, bar.z, bar.ux, bar.uz)) { onBar = bar; redT = 0; return true; }
+    return onBar === bar && (redT += dt) < GRACE;
+  }
   function rollReck() {
-    if (st.mode !== 'walk' || me /* 쓰러진 사람은 모두 보고 선다 */) { for (const ag of reckSeen) ag.reck = false; reckSeen.clear(); return; }
-    for (const ag of reckSeen) if (!ag.active || abs(P.x - ag.motion[4]) > 80 || abs(P.z - ag.motion[6]) > 80) { ag.reck = false; reckSeen.delete(ag); }
+    if (st.mode !== 'walk' || me /* 쓰러진 사람은 모두 보고 선다 */) { for (const ag of reckSeen.keys()) ag.reck = false; reckSeen.clear(); return; }
+    if ((lawT += lastDt) > .2) { lawful = crossing(lawT); lawT = 0; }
+    for (const ag of reckSeen.keys()) if (!ag.active || abs(P.x - ag.motion[4]) > 80 || abs(P.z - ag.motion[6]) > 80) { ag.reck = false; reckSeen.delete(ag); }
+    const share = lawful || st.bike || st.seat ? RECK : GO;
     for (const ag of agents()) {
-      if (!ag.active || !ag.edge || reckSeen.has(ag)) continue;
-      const m = ag.motion; if (abs(P.x - m[4]) > 60 || abs(P.z - m[6]) > 60) continue;
-      reckSeen.add(ag); ag.reck = !ag.isBus && !ag.sr && !ag.pursuit && random() < RECK;
+      if (!ag.active || !ag.edge) continue;
+      let u = reckSeen.get(ag);
+      if (u === undefined) {
+        const m = ag.motion; if (abs(P.x - m[4]) > 60 || abs(P.z - m[6]) > 60) continue;
+        reckSeen.set(ag, u = random());
+      }
+      ag.reck = u < share && !ag.sr && !ag.pursuit && !ag.em;
+    }
+  }
+  // 사람을 친 운전자는 힘껏 밟아(7 m/s², 추정) 그 앞에 서서 3 ~ 7초 머문다. 주의를 놓친 비율만큼은 그대로 달아난다(knockDown).
+  function brakeAfterHit() {
+    for (const [ag, n] of braking) {
+      const m = ag.motion, gone = !ag.active || ag.spawnN !== n || ag.skid;
+      if (!gone && m[1] >= .4) { ag.reck = true; ag.ease = max(0, m[1] - 7 / 12); continue; } // 교통은 속도 차의 12배로 줄인다(manners.js soft). 날아간 사람 앞에서 제자리에 멎지 않게 reck를 켜 둔다
+      if (!gone) { m[1] = 0; m[2] = max(m[2], 3 + random() * 4); }
+      ag.ease = 999; ag.reck = false; if (reckSeen.has(ag)) reckSeen.set(ag, 1); braking.delete(ag); // 이제 앞을 보고 있다
     }
   }
   function solid(person) {
-    roofCar = null; rollReck();
+    tops.begin(); nearN = 0; rollReck();
     const stepping = tr()?.boarding?.stepping; // 문으로 오르내리는 버스는 밀어내지 않는다
     for (const ag of agents()) {
       if (!ag.active || !ag.edge || ag === stepping) continue;
@@ -201,22 +271,70 @@ export function createCarjack(g) {
       const [hl, hw, h] = agDims(ag);
       // 들이받혀 미끄러지는 차는 미끄러지는 속도, 멈춰 기다리는 차(m[2])는 0, 나머지는 달리는 속도
       const k = ag.skid, v = m[2] > 0 ? 0 : m[1];
-      solidBox(m[4], m[5], m[6], m[9], hl, hw, h, k ? k.vx || 0 : sin(m[9]) * v, k ? k.vz || 0 : cos(m[9]) * v, ag);
+      solidBox(m[4], m[5], m[6], m[9], hl, hw, h, k ? k.vx || 0 : sin(m[9]) * v, k ? k.vz || 0 : cos(m[9]) * v, ag, ag.model, m[10]);
     }
     // 골목에 세워 둔 차(traffic.parked)도 통과할 수 없고 지붕에 올라설 수 있다.
-    for (const q of tr()?.parked || []) { const m = q.motion, k = q.skid; solidBox(m[4], m[5], m[6], m[9], q.len * 0.5, q.wid * 0.5, 1.5, k?.vx || 0, k?.vz || 0, q); }
+    for (const q of tr()?.parked || []) { const m = q.motion, k = q.skid; solidBox(m[4], m[5], m[6], m[9], q.len * 0.5, q.wid * 0.5, 1.5, k?.vx || 0, k?.vz || 0, q, abs(P.x - m[4]) + abs(P.z - m[6]) < 12 && q.im ? imKind(q.im)?.model : null, m[10]); }
     const sp = curSpec();
     if (sp && sp.kind !== 'boat' /* 배는 갑판을 걷는다: moving-solids.js */ && st.mode === 'walk' && !(jack && jack.swapped)) {
-      solidBox(C.pos.x, C.pos.y - 0.1, C.pos.z, C.yaw + PI, sp.length * 0.5, (sp.body || sp.width) * 0.5, sp.height || 1.5, coast ? -sin(C.yaw) * coast.v : 0, coast ? -cos(C.yaw) * coast.v : 0, 'me'); // 사양에 길이,폭이 없는 차(기본 차 등)는 승용차 크기로: 없으면 위치가 NaN이 되어 화면이 검게 됨
+      solidBox(C.pos.x, C.pos.y - 0.1, C.pos.z, C.yaw + PI, sp.length * 0.5, (sp.body || sp.width) * 0.5, sp.height || 1.5, coast ? -sin(C.yaw) * coast.v : 0, coast ? -cos(C.yaw) * coast.v : 0, 'me', fl()?.currentId); // 사양에 길이,폭이 없는 차(기본 차 등)는 승용차 크기로: 없으면 위치가 NaN이 되어 화면이 검게 됨
     }
-    if (!G().hands?.within) pushProps(P, 0.36, P.y);
+    if (st.mode === 'walk') things.step();
+    onCar();
+    if (!G().hands?.within) pushProps(P, 0.36, P.y); if (!G().hands?.busy) G().loose?.block?.(P, .26, true);
     if (fling) {
       const k = lastDt; fling.t += k;
       P.x += fling.vx * k; P.z += fling.vz * k; const d = exp(-2.2 * k); fling.vx *= d; fling.vz *= d;
       person.rotation.set(fling.spin * min(1.4, fling.t * 4), st.yaw, 0, 'YXZ');
-      if (fling.t > 0.25 && st.onGround) { fling = null; person.rotation.set(0, st.yaw, 0); }
+      if (fling.t > 0.25 && st.onGround) { const { harm, spin } = fling; fling = null; person.rotation.set(0, st.yaw, 0);
+        if (harm > 30) { knock = { vx: 0, vz: 0, vy: 0, spin, roll: 1, t: 0, land: 0, ang: -PI / 2, yaw: st.yaw, hurt: harm > 60 }; st.seat = knockCtl; } } // 꽤 다쳤으면 바로 서지 못하고 누웠다가 일어난다
     }
     person.position.copy(P);
+  }
+  // 차 위에 올라섰을 때와 달리는 차에서 떨어졌을 때. 철판 소리, 세워 둔 차의 경보, 운전자의 항의. 비율과 문턱은 추정.
+  const MIND = ['운전자: "내려와요! 차 찌그러져요!"', '운전자: "거기서 뭐 하는 거예요?!"', '운전자: "빨리 안 내려와요?"'];
+  const minded = new WeakSet();
+  // v: how hard the feet came down on the metal
+  function tread(who, v) {
+    if (who?.flat) { if (v > .5) globalThis.__koopSfx?.cue?.('step_land', min(.5, .12 + v * .08), P.x, P.z); return; }
+    if (v > 1) globalThis.__koopSfx?.impact?.('prop', v * .6, P.x, P.z);
+    if (v > 1.5 && typeof who === 'object' && !who.maxSpeed && !minded.has(who) && random() < .35) { minded.add(who); alarmAt(who); }
+  }
+  // 달리는 지붕 위에서는 무릎을 굽히고 팔을 벌려 균형을 잡는다. 차가 서거나 도는 힘을 몸을 기울여 받는다
+  const RIDE = { do: 'balance', over: true, still: false, arg: { k: 0, ahead: 0, left: 0, walk: false } }; let rideX = 0, rideZ = 0;
+  function balance() {
+    const v = tops.on ? hypot(tops.vx, tops.vz) : 0, a = RIDE.arg, pace = hypot(velVec.x, velVec.z), wall = !!tops.on?.who.thin, go = wall || v > 2 && pace < .3, e = min(1, lastDt * 6), ax = (tops.vx - rideX) / lastDt, az = (tops.vz - rideZ) / lastDt; rideX = tops.vx; rideZ = tops.vz;
+    if (!go) { if (st.doing === RIDE) st.doing = null; a.k = a.ahead = a.left = 0; return; } if (!st.doing) { st.doing = RIDE; RIDE.fresh = true; }
+    const s = sin(st.yaw), c = cos(st.yaw); a.walk = wall; a.k += ((wall ? .45 + .5 * min(1, pace) : min(1, .35 + v / 14)) - a.k) * e; if (hypot(ax, az) < 15) { a.ahead += (ax * s + az * c - a.ahead) * e; a.left += (ax * c - az * s - a.left) * e; }
+  }
+  function onCar() {
+    const o = tops.on, who = o?.who; if (lastDt > 0) balance();
+    if (!o) {
+      const v = tops.end(lastDt); if (!v) return;
+      if (v > 4.5 && !fling && !knock && !jack) { fling = { vx: tops.vx, vz: tops.vz, t: 0, spin: 1 }; st.vy = 1.5; st.onGround = false; shake = .2; CA?.hurt('player', harmOf(v * .5)); globalThis.__koopSfx?.impact?.('person', v, P.x, P.z); }
+      tops.land(); return;
+    }
+    if (o.fresh) tread(who, o.fall);
+    if (typeof who !== 'object' || !who.maxSpeed) return;
+    const m = who.motion, v = m[2] > 0 ? 0 : m[1];
+    if (v > 1 && surfed !== who) { surfed = who; toast('🏄 차 지붕 서핑!'); }
+    if (v > 1.5 || o.a < o.hl * .1) return;
+    // 보닛이나 앞유리에 사람이 있으면 앞이 안 보인다: 서서 기다리며 항의한다
+    m[2] = max(m[2], .4);
+    if (!minded.has(who)) { minded.add(who); globalThis.__koopHorn?.(m[4], m[6], { style: 'double', kind: who }); toast(pick(MIND), 'tip'); }
+  }
+  function alarmAt(q) { const m = q.motion, kind = q.im && imKind(q.im)?.kind; toast(T.alarm); for (let i = 0; i < 9; i++) setTimeout(() => globalThis.__koopHorn?.(m[4], m[6], { style: 'tap', kind }), 250 + i * 850); }
+  // 걸어서 다가가 손으로 짚고 올라갈 수 있는 차(interact/vault.js). 서 있는 차만. now(): 차가 움직이면 자리도 따라간다
+  function ledgeAt(dx, dz, reach, foot = P.y) {     // foot: height of the ground the jump began on
+    let best = null, B = null; const at = { x: P.x, y: foot, z: P.z };
+    for (let i = 0; i < nearN; i++) { const c = near8[i]; if (hypot(c.vx, c.vz) > .6 || abs(c.y - P.y) > 1.2) continue; const l = ledge(c, P, dx, dz, reach); if (l && !(best?.edge <= l.edge)) { best = l; B = { ...c }; } }
+    // 등받이 뒤에서는 못 올라가고, 누가 앉아 있거나 서 있는 자리도 비켜 둔다
+    for (const c of things.look()) {
+      if (abs(c.y - P.y) > 1.2 || c.back && localOn(c, P.x, P.z).s < -c.hw) continue; const l = ledge(c, at, dx, dz, reach); if (!l || best?.edge <= l.edge) continue;
+      const q = spotOn(c, l.a, l.s); if (!(G().npc?.active || []).some(p => hypot(p.x - q.x, p.z - q.z) < .5)) { best = l; B = c; }
+    }
+    if (!best) return null; const who = B.who, m = typeof who === 'object' ? who.motion : null;
+    return { ...best, now(o = {}) { if (m) { B.x = m[4]; B.y = m[5]; B.z = m[6]; B.yaw = m[9]; m[2] = who.maxSpeed ? max(m[2], .3) : m[2]; } spotOn(B, best.a, best.s, o); o.y = topOf(B, best.a, best.s); return o; }, stand() { tops.put(B, best.a, best.s); tread(who, 2); } };
   }
   // ---- 1b. 길거리 물체 충돌: 가로수 줄기, 가로등, 신호등, 전신주 기둥, 버스 정류장 벽, 지하철 출입구 벽 ----
   // 옥상,보도 소품(rooftop-props)과 건물은 이미 coll.push가 막는다. 나머지 InstancedMesh는 0.4초마다 플레이어 주변 50m만
@@ -277,6 +395,7 @@ export function createCarjack(g) {
       const w = (q.wid || 1.85) / 2, h = max(0, (q.len || 4.7) / 2 - w), s = Math.sin(m[9]), c = Math.cos(m[9]);
       addOb({ ax: x - s * h, az: z - c * h, bx: x + s * h, bz: z + c * h, r: w, y0: m[5] - 0.5, y1: m[5] + 1.8, pk: 1 });
     }
+    G().knock?.bodies?.(R, addOb); // 가게 앞 간판과 상자: 행인은 돌아가고, 플레이어는 부딪혀 넘어뜨린다 (interact/knock.js)
   }
   // 한 점(원 반지름 rr)을 물체 밖으로 밀어낸다. 밀었으면 [nx, nz] 반환. cars: 주차된 차(pk)도 포함
   const _n = [0, 0]; let _pkHit = 0; // _pkHit: 이번 avoid에서 주차된 차를 피했다 (a._pk: 원경 군중이 보도 폭 한계를 차 폭만큼 넓힌다)
@@ -289,7 +408,7 @@ export function createCarjack(g) {
       const qx = o.ax + ex * t, qz = o.az + ez * t; let dx = p.x - qx, dz = p.z - qz; const d = hypot(dx, dz), need = o.r + rr;
       if (d >= need) continue;
       if (d < 1e-4) { dx = -ez || 1; dz = ex; } const k = (need - d) / (hypot(dx, dz) || 1);
-      p.x += dx * k; p.z += dz * k; _n[0] = dx; _n[1] = dz; hit = _n; if (o.pk) _pkHit = 1;
+      p.x += dx * k; p.z += dz * k; _n[0] = dx; _n[1] = dz; hit = _n; if (o.pk === 1) _pkHit = 1;
     }
     return hit;
   }
@@ -311,7 +430,7 @@ export function createCarjack(g) {
           const ex = o.bx - o.ax, ez = o.bz - o.az, L2 = ex * ex + ez * ez, px = a.x + fx * 0.9, pz = a.z + fz * 0.9;
           const t = L2 ? clamp(((px - o.ax) * ex + (pz - o.az) * ez) / L2, 0, 1) : 0, qx = o.ax + ex * t - a.x, qz = o.az + ez * t - a.z;
           const ahead = qx * fx + qz * fz, lat = qx * -fz + qz * fx;
-          if (ahead > 0 && ahead < 1.6 && abs(lat) < o.r + 0.45 && ahead < best) { best = ahead; side = lat >= 0 ? -1 : 1; if (o.pk) _pkHit = 1; }
+          if (ahead > 0 && ahead < 1.6 && abs(lat) < o.r + 0.45 && ahead < best) { best = ahead; side = lat >= 0 ? -1 : 1; if (o.pk === 1) _pkHit = 1; }
         } };
         look(grid.get(cellK(a.x, a.z))); look(grid.get(cellK(a.x + fx * 1.6, a.z + fz * 1.6)));
         // 플레이어도 비켜 간다
@@ -326,7 +445,7 @@ export function createCarjack(g) {
         if ((a._avT = (a._avT || 0) + dt) > 1) { if (hypot(a.x - (a._avX ?? a.x + 9), a.z - (a._avZ ?? 0)) < 0.35 && !a._esc && a._sdT > 0) { a._esc = 1.5; a._ed = a._sd || (random() < 0.5 ? 1 : -1); a._ex = -fz; a._ez = fx; } a._avT = 0; a._avX = a.x; a._avZ = a.z; }
         if (a._esc > 0) { a._esc -= dt; const k = 1.3 * dt; a.x += a._ex * a._ed * k - fx * 0.4 * k; a.z += a._ez * a._ed * k - fz * 0.4 * k; if (a._esc <= 0) a._esc = 0; }
       }
-      pushProps(a, 0.3, a.y ?? P.y, 1); a._pk = _pkHit;
+      pushProps(a, 0.3, a.y ?? P.y, 1); a._pk = _pkHit; G().loose?.block?.(a);
       const body = G().contact;
       if (body && st.mode === 'walk' && !jack && !knock) { const w = dt > 0 ? 1 / dt : 0, hard = abs(a.x - P.x) < 1 && abs(a.z - P.z) < 1 ? body.meet(a, dt, sp < 0.5 ? vx * w : 0, sp < 0.5 ? vz * w : 0) : 0; if (hard) shake = max(shake, 0.16 * hard); }
       else if (st.mode === 'walk') { const dx = a.x - P.x, dz = a.z - P.z, d = hypot(dx, dz); if (d < 0.62 && d > 1e-3 && abs((a.y ?? P.y) - P.y) < 1.5) { a.x += dx / d * (0.62 - d); a.z += dz / d * (0.62 - d); } }
@@ -346,7 +465,7 @@ export function createCarjack(g) {
     if (finite3(P)) goodP.copy(P); else { P.copy(goodP); st.vy = 0; fling = null; g.getPerson()?.position.copy(P); console.warn('[carjack] player position was NaN, restored'); }
     if (finite3(C.pos)) goodC.copy(C.pos); else { C.pos.copy(goodC); C.speed = 0; coast = null; }
   }
-  function onWalk(person, mv) { st.bikeDt = lastDt; otherWalk?.(person, mv); solid(person); if (!jack && !knock && !fling) { G().contact?.walked(lastDt); person.position.copy(P); } guardNaN(); }
+  function onWalk(person, mv) { st.bikeDt = lastDt; otherWalk?.(person, mv); solid(person); if (!jack && !knock && !fling) { G().contact?.walked(lastDt); fight?.walked(lastDt, person); person.position.copy(P); if (st.sink) person.position.y -= st.sink; } guardNaN(); }
 
   // ---- 2. 탈취할 차 찾기 ----
   function nearest(r = 3.4) {
@@ -373,12 +492,15 @@ export function createCarjack(g) {
       const fx = sin(m[9]), fz = cos(m[9]), a = dx * fx + dz * fz, s = dx * -fz + dz * fx, d = hypot(max(0, abs(a) - q.len * 0.5), max(0, abs(s) - q.wid * 0.5));
       if (d < bd) { bd = d; best = parkedAg(q); }
     }
-    return best;
+    const b = bikes.near(P, bd); // 보도와 가게 앞에 세운 오토바이
+    return b ? parkedAg(b.bike) : best;
   }
   // 세워 둔 차를 교통 차와 같은 모양으로 감싼다(begin, swapIn, dressAs가 그대로 쓴다). 탈 때 traffic.takeParked가 자리를 비운다.
   // 훔친 세운 차: 교통 칸을 숨기고 그 자리를 traffic.parked.gone(0.25 m 단위 키)에 적는다. 교통은 칸을 다시 고를 때(30 m마다)
   // 이 자리를 건너뛰므로 세션 동안 빈자리로 남는다(400곳 넘으면 오래된 것부터 지움). 고르는 사이에 항목이 바뀌었으면 같은 자리로 다시 찾는다.
+  const bikes = createStreetBikes({ THREE, game: G });
   function takeParked(q) {
+    if (q.take) return q.take();
     const list = tr()?.parked; if (!list) return false;
     const key = p => p.bayKey ?? (Math.round(p.motion[4] * 4) + ',' + Math.round(p.motion[6] * 4)), k = key(q), gone = list.gone ||= new Set();
     gone.add(k); if (gone.size > 400) gone.delete(gone.values().next().value);
@@ -391,7 +513,7 @@ export function createCarjack(g) {
   const pkAg = new WeakMap(), pkKind = new WeakMap();
   const imKind = im => pkKind.get(im) || pkKind.set(im, agents().find(a => a.im === im)).get(im);
   const parkedAg = q => pkAg.get(q) || pkAg.set(q, { parked: q, active: true, edge: q.edge, motion: q.motion, len: q.len, wid: q.wid,
-    model: imKind(q.im).model, kind: imKind(q.im).kind, isBus: imKind(q.im).isBus, police: false, im: q.im, get slot() { return q.i; } }).get(q);
+    model: imKind(q.im).model, kind: imKind(q.im).kind, isBus: imKind(q.im).isBus, police: false, im: q.im, paint: q.paint, get slot() { return q.i; } }).get(q);
 
   // ---- 운전자 (거리 시민과 같은 아바타, 좌석에서 내릴 때도 한 몸을 유지) ----
   const mats = {};
@@ -424,11 +546,12 @@ export function createCarjack(g) {
       say: '', sayT: 0, seat: 1, speed: 0, pose: { gesture: 'none', yaw: j.yaw } });
     if (!hot) loadCitizen(n, uuid, uniformOf(j.ag));
   }
+  let keep = () => {}; // keepDoing 은 모듈을 받은 뒤에 쓴다
   // 얼굴과 옷은 뛰어 쫓는 경찰관과 같은 모듈이 정한다(npc/citizen-double.js).
   function loadCitizen(n, uuid, uniform) {
     if (!G().avatar?.makeDouble && !G().ensureAvatar) { n.failed = true; return; } // 아바타 관리자가 없는 판: 기다리지 않는다
     // A failed module fetch must neither lock the controls nor leave an invisible pursuer.
-    import('../npc/citizen-double.js').then(m => { if (!n.closed) return m.loadCitizen(n, uuid, uniform, G()); }).catch(() => { n.failed = true; });
+    import('../npc/citizen-double.js').then(m => { keep = m.keepDoing; if (!n.closed) return m.loadCitizen(n, uuid, uniform, G()); }).catch(() => { n.failed = true; });
   }
   function releaseCitizen(n) {
     if (!n || n.closed) return;
@@ -604,8 +727,8 @@ export function createCarjack(g) {
     j.path = pts; j.L = L; j.pace = j.own ? clamp(1.8 + L * .25, 2, 3.6) : 4.6; j.dur = clamp(L / j.pace * (j.own ? 1.1 : 1), 0.12, j.own ? 4 : 2.2); j.yaw0 = st.yaw;
     j.inside = atan2(j.cx - j.stance.x, j.cz - j.stance.z);
     // 세워 둔 차: 끌어낼 운전자가 없다. 문 앞에서 잠금을 따고(open을 길게) 바로 탄다.
-    j.parked = !!ag.parked; if (j.parked) j.retreat = j.stance;
-    jack = j; prompt.style.display = 'none'; dropNpc(); j.empty = j.parked || j.own || empty; if (j.empty) j.retreat = j.stance; else prepareDriver(j); coast = null;
+    j.parked = !!ag.parked; j.out = empty || !!ag.vacant; // out: its driver got out after a crash (after-crash.js, traffic-ext/accident.js)
+    jack = j; prompt.style.display = 'none'; dropNpc(); j.empty = j.parked || j.own || j.out; if (j.empty) j.retreat = j.stance; else prepareDriver(j); coast = null;
     control.reach = 0; st.seat = control; velVec.set(0, 0, 0);
     if (C.ai && !j.own) C.ai = null;
   }
@@ -666,12 +789,12 @@ export function createCarjack(g) {
     if (!source.geometry || !source.material) return;
     const geo = source.geometry.clone(), sa = geo.attributes.aSig;
     if (sa) geo.setAttribute('aSig', new sa.constructor(new Float32Array(1), 1));
-    geo.deleteAttribute('aHid');
+    geo.deleteAttribute('aHid'); if (ag.paint) lightBox(geo);
     const m = new THREE.InstancedMesh(geo, source.material, 1);
     m.name = 'carjack-' + source.name; m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
     m.setMatrixAt(0, new THREE.Matrix4()); m.rotation.y = PI;
     const color = new THREE.Color();
-    if (im.instanceColor) im.getColorAt(i, color);
+    if (ag.paint) color.copy(ag.paint); else if (im.instanceColor) im.getColorAt(i, color);
     m.setColorAt(0, color);
     skin = { m, base: ag.model, prints: ag.police && ag.kind !== 'swat' ? prints?.dress(m) : null, sa: geo.attributes.aSig, id: F.currentId, slot: row(source.geometry),
       x: C.pos.x, z: C.pos.z, phase: ag.wp || 0, flash: 0, signal: im.sigA?.[i] };
@@ -699,9 +822,9 @@ export function createCarjack(g) {
       skin.phase = (skin.phase + distance / (2 * PI * (skin.m.material.wR || .33))) % 1;
       if (skin.phase < 0) skin.phase += 1;
     }
-    const brake = st.mode === 'drive' && C.speed > .5 && (keys.has('KeyS') || keys.has('ArrowDown') || st.touchDrive?.brake);
+    const brake = st.mode === 'drive' && C.speed > .5 && (keys.has('KeyS') || keys.has('ArrowDown') || (st.padDrive || st.touchDrive)?.brake);
     const steer = Math.round(30 * clamp(C.steer || 0, -.5, .5));
-    const siren = F.currentId === 'police_ev' || F.currentId === 'swat' ? F.sirenOn : em;
+    const siren = F.sirenOn;
     if (siren) skin.flash = (skin.flash + lastDt * 7) % 2;
     const lights = siren ? (skin.flash < 1 ? 8 : 16) : 0;
     const signal = jack?.swapped && skin.signal != null ? skin.signal :
@@ -776,7 +899,7 @@ export function createCarjack(g) {
         const p = seg(j.stance, j.reach, e);
         poseAt(person, p, ground(j.stance), j.inside, 0.12 + 0.4 * e); limbs(person, -1.2 - 0.4 * e, -1.2 - 0.4 * e, 0, 0);
         // 운전자 아바타를 아직 받는 중이면 손잡이를 당기며 기다린다(최대 2.5초, 못 받으면 빈 좌석으로)
-        if (f >= 1 && (!npc || npc.d || npc.failed || j.t > j.dur + 2.5)) next('pull', 0.62);
+        if (f >= 1 && (!npc || npc.d || npc.failed || j.t > j.dur + 2.5)) { globalThis.__koopStreetEvents?.post('theft', j.stance.x, j.stance.z, { y: P.y, who: j }); next('pull', 0.62); } // 둘레 시민이 놀란다(npc/street-events.js)
         break;
       }
       case 'pull': {
@@ -829,8 +952,9 @@ export function createCarjack(g) {
       if (j.cop) w.add(2, T.copTheft);
       else if (agents().some(a => a.police && a.active && hypot(a.motion[4] - P.x, a.motion[6] - P.z) < 160)) w.add(1, j.parked ? T.parkedTheft : T.theft);
       // 세워 둔 차: 빼앗긴 운전자는 없지만 도난 경보가 울리면 신고된다(확률 추정)
-      else if (j.parked) { if (random() < 0.3) { toast(T.alarm); w.add(1, T.parkedTheft); } }
-      else if (random() < 0.35) w.add(1, T.witness);
+      // 본 시민이 112에 전화를 마쳐야 오른다(life/witness.js). 아무도 없으면 차를 잃은 사람이나 창가의 누군가가 뒤늦게 신고한다. 시간은 추정
+      else if (j.parked) { if (random() < 0.3) { toast(T.alarm); report(j, 'parked', () => w.add(1, T.parkedTheft), 12); } }
+      else report(j, 'theft', () => w.add(1, T.witness), 25);
     }
     setTimeout(() => {
       if (st.mode !== 'drive') return;
@@ -838,6 +962,12 @@ export function createCarjack(g) {
       if (r < 0.45) { const won = 1000 * (1 + ((random() * 30) | 0)); G().quests?.addWon?.(won); toast(fmt(T.cash, { w: won.toLocaleString() })); }
       else if (r < 0.7) toast(pick(ITEMS));
     }, 1400);
+  }
+
+  let thefts = 0;
+  function report(j, kind, done, alone) {
+    const w = globalThis.__koopWitness, p = j.stance || P; if (!w) { done(); return; }
+    w.call({ id: 'theft:' + ++thefts, kind: 'theft', to: 112, x: p.x, y: P.y, z: p.z, see: kind === 'theft' ? 40 : 25, alone, done: called => { if (called) done(); } });
   }
 
   // ---- 4. 내리기: 천천히면 문 열고 내림, 빠르면 굴러 뛰어내리고 차는 굴러간다 ----
@@ -881,19 +1011,36 @@ export function createCarjack(g) {
     }
     if (f >= 1) { exitA = null; hideDoor(); person.rotation.set(0, x.yaw, 0); limbs(person, 0, 0, 0, 0); st.seat = null; st.yaw = x.yaw; }
   }
+  // 차가 부딪히면 충격만큼 체력이 깎인다. 아주 세거나(OUT, 시속 54 km, 추정) 체력이 바닥나면 차 문 쪽으로 튕겨 나온다. 체력이 남았으면 누웠다가 일어난다. 차는 남은 속도로 굴러간다
+  const OUT = 15;
+  function throwMe({ imp, nx, nz }) {
+    const sp = curSpec(); if (st.mode !== 'drive' || !sp || jack || C.raceLock || C.raceMode) return;
+    const left = CA ? CA.hurt(ME, harmOf(imp, 40, CABIN)) : 0; if (imp <= OUT && left > 0) return;
+    const fx = -sin(C.yaw), fz = -cos(C.yaw), vx = fx*C.speed + (C.kickX || 0) + nx*imp*.5, vz = fz*C.speed + (C.kickZ || 0) + nz*imp*.5, v = C.speed, k = min(1, 12/(hypot(vx, vz) || 1));
+    g.setMode('walk'); radioOn(-1); exitA = null; coast = { v };
+    // 왼쪽 운전석 문, 벽에 막혔으면 오른쪽
+    for (const s of [1, -1]) {
+      const w = s*((sp.body || sp.width)/2 + .5); P.set(C.pos.x + fz*w, C.pos.y + .3, C.pos.z - fx*w);
+      const x = P.x, z = P.z; g.coll?.push?.(P, .35, P.y + .5);
+      if (hypot(P.x - x, P.z - z) > .3 && s > 0) continue;
+      knock = { vx: vx*k*.8 + fz*s*2.6, vz: vz*k*.8 - fx*s*2.6, vy: min(4.5, 1.6 + imp*.14), spin: 4, roll: s, t: 0, land: 0, ang: 0, yaw: st.yaw, hurt: true }; break;
+    }
+    g.getPerson().visible = true; st.vy = 0; st.onGround = false; velVec.set(0, 0, 0); shake = .4; st.seat = knockCtl;
+  }
   function ejectRider() {
     const hit = C.eject; C.eject = null;
+    if (hit?.out) return throwMe(hit);
     if (!hit || st.mode !== 'drive' || curSpec()?.kind !== 'moto' || jack || exitA || C.raceLock) return;
     const fx = -sin(C.yaw), fz = -cos(C.yaw);
     const vx = fx*C.speed + (C.kickX || 0), vz = fz*C.speed + (C.kickZ || 0);
     const dx = vx + hit.imp*hit.nx, dz = vz + hit.imp*hit.nz;
-    const side = Math.sign(hit.nx*fz - hit.nz*fx) || 1;
+    const side = Math.sign(hit.nx*fz - hit.nz*fx) || 1, harm = harmOf(hit.imp, 40, RIDER); CA?.hurt(ME, harm);
     g.setMode('walk'); radioOn(-1);
     coast = { id:C.id, vx, vz, v:0, tip:side, t:0, vy:max(0,C.vy||0) };
     C.vy = 0; C.tipped = true;
     P.set(C.pos.x + side*fz, C.pos.y+.7, C.pos.z-side*fx);
     const person = g.getPerson(); person.visible = true; person.position.copy(P);
-    fling = { vx: clamp(dx*.7+vx*.3,-20,20), vz: clamp(dz*.7+vz*.3,-20,20), t:0, spin:side };
+    fling = { vx: clamp(dx*.7+vx*.3,-20,20), vz: clamp(dz*.7+vz*.3,-20,20), t:0, spin:side, harm };
     st.vy = min(6,2+hit.imp*.23); st.onGround = false; shake = .32;
   }
   function stepCoast(dt) {
@@ -929,8 +1076,15 @@ export function createCarjack(g) {
   }
 
   // ---- 차에서 내린 사람(끌려 나온 운전자, 검문 경찰관)이 플레이어 차에 치임 ----
-  // 거리 보행자(npc.js pedestrianHit), 뛰어 쫓는 경찰관(police-foot.js)과 같은 몸 판정과 튕김. 크게 다치면(14 m/s 넘게) 일어나지 못한다.
+  // 거리 보행자(npc.js pedestrianHit), 뛰어 쫓는 경찰관(police-foot.js)과 같은 몸 판정과 튕김. 시속 22 km(STREET)부터는 일어나지 못한다.
   // 돌아오는 값: 'up'(다시 일어섬), true(날아가거나 쓰러져 있음), false(치이지 않음)
+  // 날아가거나 주저앉는다. hurt: 스스로 일어나지 못한다
+  function lay(n, k, hurt, cop) {
+    const o = n.o, p = o.position; n.fl = { vx: k.vx, vy: k.vy, vz: k.vz, spin: k.spin, t: 0, hurt, yaw: o.rotation.y };
+    if (hurt && CA) n.ca = CA.collapse({ who: cop ? 'officer' : 'driver', key: n.key, feet: true, pos: () => ({ x: p.x, y: p.y, z: p.z, yaw: o.rotation.y }),
+      onUp: () => { n.ca = null; if (n.fl) { n.fl.hurt = false; n.fl.t = 4.5; } }, onAway: () => { n.ca = null; n.away = true; } });
+    if (n === npc) bubble.style.display = 'none', n.sayT = 0;
+  }
   function struck(n, dt, reason) {
     const o = n.o, p = o.position;
     if (!n.fl && n.d && sc && st.mode === 'drive') {
@@ -940,11 +1094,8 @@ export function createCarjack(g) {
         if (hit && hit.speed > 2.2) {
           const k = sc.strikePerson(C, body, hit);
           n.key ??= 'cj' + ++laidN;
-          n.fl = { vx: k.vx, vy: k.vy, vz: k.vz, spin: k.spin, t: 0, hurt: CA ? CA.hurt(n.key, harmOf(hit.speed)) <= 0 : hit.speed > 14, yaw: o.rotation.y };
-          if (n.fl.hurt && CA) n.ca = CA.collapse({ who: reason === 'rCop' ? 'officer' : 'driver', key: n.key, feet: true, pos: () => ({ x: p.x, y: p.y, z: p.z, yaw: o.rotation.y }),
-            onUp: () => { n.ca = null; if (n.fl) { n.fl.hurt = false; n.fl.t = 4.5; } }, onAway: () => { n.ca = null; n.away = true; } });
+          lay(n, k, CA ? CA.hurt(n.key, harmOf(hit.speed, 40, STREET)) <= 0 : hit.speed > 14, reason === 'rCop');
           tr()?.wanted?.add?.(hit.speed > 9 ? 2 : 1, LT(reason)); shake = max(shake, 0.2);
-          if (n === npc) bubble.style.display = 'none', n.sayT = 0;
         }
       }
     }
@@ -958,7 +1109,7 @@ export function createCarjack(g) {
       if (p.y <= gy) { p.y = gy; f.vy = 0; f.vx *= 0.4; f.vz *= 0.4; }
     } else { f.vx *= 0.9; f.vz *= 0.9; p.x += f.vx * dt; p.z += f.vz * dt; p.y = gy; }
     g.coll?.push?.(p, 0.3, p.y + 0.5);
-    const up = f.hurt ? 0 : clamp((f.t - 4.5) / 0.6, 0, 1), a = -min(1.5, f.t * 4 + 0.6) * (1 - ease(up));
+    const up = f.hurt ? 0 : clamp((f.t - 4.5) / 0.9, 0, 1), a = -min(1.5, f.t * 4 + 0.6) * (1 - ease(up));
     p.y += f.lift = 0.105 * abs(sin(a)); o.rotation.set(a, f.yaw + f.spin * min(0.6, f.t), 0, 'YXZ');
     n.speed = 0;
     if (up >= 1) { n.fl = null; o.rotation.set(0, o.rotation.y, 0); return 'up'; }
@@ -970,6 +1121,15 @@ export function createCarjack(g) {
   const laid = []; let laidN = 0;
   function layDown(n) { n.pose.knock = n.pose.talkT = 0; n.walk = 0; laid.push(n); while (laid.length > 6) dropLaid(laid[0]); }
   function dropLaid(n) { laid.splice(laid.indexOf(n), 1); if (n.ca) CA.drop(n.key); releaseCitizen(n); }
+  // The realistic people fall with their own body: the group stays upright and the fall drives the pose. Earlier avatars tip over whole.
+  function bodyPose(n) {
+    const o = n.o, a = -o.rotation.x, bed = n.ca?.bed, low = a > .02, k = min(1, a / 1.5), was = n.lay || 0;
+    n.lay = low ? k : 0;
+    const real = keep(n, bed ? 'on_stretcher' : low && k >= was ? 'knocked_down' : !low && n.seat > .01 ? 'car_seat' : null, { arg: low ? { k } : { k: n.seat } }); // tipping back up: the pose gets up by itself
+    n.d.obj.rotation.x = real && low ? a : 0;
+    // The place is the seat of the car, the feet are below it. Lying down has its own height above the road.
+    n.d.obj.position.y = n.foot - (low ? 0 : (n.seat || 0) * (n.height * .3 - .15)) - (real && low && !bed ? .105 * abs(sin(a)) : 0);
+  }
   function stepLaid(dt) {
     for (const n of [...laid]) {
       const o = n.o, p = o.position, far = hypot(p.x - P.x, p.z - P.z);
@@ -981,7 +1141,7 @@ export function createCarjack(g) {
         g.coll?.push?.(p, 0.3, p.y + 0.5); p.y = ground(p);
       }
       if (!n.d) continue;
-      n.pose.yaw = o.rotation.y; n.d.step(dt, n.speed, undefined, n.pose);
+      bodyPose(n); n.pose.yaw = o.rotation.y; n.d.step(dt, n.speed, undefined, n.pose);
     }
   }
 
@@ -998,7 +1158,7 @@ export function createCarjack(g) {
     else if (n.ph === 'down') {
       const gy = ground(o.position); o.position.y = gy + .105 * abs(sin(o.rotation.x));
       if (n.t > 1.1) {
-        const f = clamp((n.t - 1.1) / 0.5, 0, 1); o.rotation.x = -1.5 * (1 - ease(f));
+        const f = clamp((n.t - 1.1) / 0.9, 0, 1); o.rotation.x = -1.5 * (1 - ease(f));
         if (f >= 1) { n.ph = n.kind; n.t = 0; say(pick(n.cop ? COP : n.kind === 'chase' ? ANGRY : FLEE), 2.4); }
       }
     } else {
@@ -1022,9 +1182,9 @@ export function createCarjack(g) {
           n.speed = 0; n.hitT = (n.hitT || 0) - dt;
           n.pose.knock = .5 + .5 * sin(n.t * 14);
           if (n.hitT <= 0) {
-            n.hitT = 0.9; shake = 0.2;
+            n.hitT = 0.9; shake = 0.2; n.d.acts?.start(driving ? 'knock' : 'punch', { side: (n.arm = !n.arm) ? 'R' : 'L' });
             if (st.mode === 'drive') { if (abs(C.speed) < 3) { C.onHit?.(2.5, -dx / d, -dz / d); toast(T.bang); } }
-            else if (!jack && !exitA && !me) { CA?.hurt(ME, 8); P.x += dx / d * 1.2; P.z += dz / d * 1.2; st.vy = 3; st.onGround = false; toast(T.punch); }
+            else if (!jack && !exitA && !me) { if (fight) fight.hurt(8, dx / d, dz / d, { from: n.cop ? 'police' : '' }); else CA?.hurt(ME, 8, n.cop ? 'police' : ''); if (!n.said) { n.said = true; toast(T.punch); } }
           }
         }
         if (n.t > 9 || d > 45) { n.ph = 'flee'; n.t = 0; say(n.cop ? '지원 요청!' : '두고 보자!', 2); }
@@ -1037,8 +1197,7 @@ export function createCarjack(g) {
     if (hypot(o.position.x - P.x, o.position.z - P.z) > 160) { dropNpc(); return; }
     if (!n.d) return;
     n.pose.yaw = o.rotation.y;
-    n.pose.driverSeat = n.seat;
-    n.d.obj.position.y = n.foot - n.seat * (n.height * .52 - .15);
+    bodyPose(n);
     o.updateWorldMatrix(true, false);
     n.d.step(dt, n.speed, undefined, n.pose);
     // Follow the animated head even while getting up.
@@ -1189,9 +1348,28 @@ export function createCarjack(g) {
   }
   function setFp(on, quiet) {
     if(st.airView)return st.airView.next();
-    if (st.mode === 'fly' || jack || st.metro?.swapView()) return;
-    fp = on; if (!quiet) toast(!fp ? T.fpOff : D.body.classList.contains('mb-touch') ? '1인칭 시점 (시점 버튼으로 되돌리기)' : T.fpOn);
-    if (!fp) restoreFp();
+    if (jack || st.metro?.swapView()) return;
+    fp = on; lent = !!(on && quiet); pinched = 0;
+    if (!quiet) toast(!fp ? T.fpOff : D.body.classList.contains('mb-touch') ? '1인칭 시점 (시점 버튼으로 되돌리기)' : st.mode === 'fly' ? T.suitOn : T.fpOn);
+    if (!fp) { if (closeUp) st.camDist = max(st.camDist, st.mode === 'drive' ? max(7, (curSpec()?.length || 0) * 1.45) : 7.2); restoreFp(); }
+    closeUp = false;
+  }
+  // 휠과 두 손가락 확대. f: 거리에 곱할 값. 가장 가까운 자리에서 한 칸 더 들어가면 1인칭, 1인칭에서 한 칸 물러나면 3인칭.
+  // 처리했으면 true, 아니면 부른 쪽이 거리를 바꾼다. 다른 놀이가 잠시 빌린 1인칭(quiet)과 객실, 승객 시점은 건드리지 않는다
+  let pinched = 0, lent = false, closeUp = false;
+  function zoom(f) {
+    if (!(f > 0) || st.airView || st.airRide || st.metro || st.hallEye || jack || tr()?.riding) return false;
+    const sp = st.mode === 'drive' ? curSpec() : null, near = sp ? max(2.5, (sp.length || 0) * .62) : 2.5;
+    if (fp) {
+      if (lent) return true;
+      if ((pinched = max(0, pinched + Math.log(f))) > .1) { closeUp = false; setFp(false); st.camDist = near * 1.08; }
+      return true;
+    }
+    if (f >= 1 || st.camDist * f > near) { pinched = 0; return false; }
+    if (sp && /plane|heli|boat/.test(sp.kind) && !fl()?.root?.children.some(o => o.userData?.pilot)) return false;
+    st.camDist = near;
+    if ((pinched += Math.log(f)) < -.1) { setFp(true); closeUp = true; }
+    return true;
   }
   function restoreFp() {
     if (hidMe) { const p = g.getPerson(); if (p) p.visible = st.mode !== 'drive' && !st.hallEye; hidMe = false; }
@@ -1280,13 +1458,20 @@ export function createCarjack(g) {
     const bus = sp.kind === 'bus', eye = bus ? 1.78 : sp.height * .78, sit = bus ? .42 : clamp(eye - .98, .2, .42);
     return { x: -.21 * sp.width, y: eye - .74 - sit, z: bus ? -.4 * sp.length : -.02 * sp.length, sit };
   }
+  // 모형의 좌석에 앉고 모형의 운전대를 잡는다. hub는 월드 좌표로 주고, 몸이 제 크기에 맞춰 옮긴다 (people/player.js own)
+  const hub = new THREE.Vector3(); let spot = null, spotOf = '';
+  function sitAtWheel(cabin, model) {
+    if (spotOf !== fl().currentId) { spotOf = fl().currentId; spot = oc.seatSpot(cabin, 0, true); }
+    const { hub: h, ...arg } = spot.arg; Object.assign(AT_WHEEL.arg, arg); AT_WHEEL.sit = spot.sit; model.localToWorld(rv.set(spot.x, spot.y, spot.z));
+    if (h) AT_WHEEL.at = { hub: model.localToWorld(hub.set(spot.x, spot.y + h[1], spot.z + h[2])) };
+  }
   // 차 안이 보이는 동안의 좌석표. 1인칭이거나, 60 m(여객기는 길이의 2.5배) 밖이거나, 부서졌으면 null
   const CABIN_FAR = 60;
   function cabinNow(F) {
     const sp = curSpec();
     if (!oc || st.mode !== 'drive' || jack || exitA || fp || st.airView?.inside || C.wrecked || !sp || camera.position.distanceTo(C.pos) > max(CABIN_FAR, sp.length * 2.5) * camera.projectionMatrix.elements[5] / 1.732) return null;
     const model = F.root.children.find(seatModel);
-    return model && !model.userData.ph && oc.cabinOf(F.currentId, model, sp);
+    return model && !model.userData.ph ? oc.cabinOf(F.currentId, model, sp) : null; // ph: 아직 받는 중인 차의 임시 상자
   }
   // 나 말고 탄 사람: 택시 손님, 부른 택시의 기사
   let chauffeur = null;
@@ -1301,6 +1486,8 @@ export function createCarjack(g) {
     if (chauffeur) ride(chauffeur, F, cabin, 0, true, dt);
     if (taxi?.onboard) ride(taxi.pax.userData.body, F, cabin, cabin ? oc.guestSeat(cabin) : -1, false, dt);
   }
+  // 옆이 눌려 들어온 만큼 운전자도 안쪽으로 밀린다. 그대로 두면 팔꿈치와 신발이 문을 뚫고 나온다. 운전석은 왼쪽(root 의 -x)
+  const shoved = list => { let d = 0; for (const k of list || []) if (abs(k.ox) > .7 && abs(k.z - .2) < k.w + .4) { const q = min(.12, k.d * 1.1) * (k.ox > 0 ? 1 : -.4); if (abs(q) > abs(d)) d = q; } return d; };
   function stepRider() {
     const p = g.getPerson(), F = fl(); if (!p || !F?.root) return;
     const cabin = cabinNow(F);
@@ -1310,8 +1497,10 @@ export function createCarjack(g) {
     const u = p.userData, car = !on && seatInCar(p);
     if (!car && st.doing === AT_WHEEL) st.doing = null;
     if (car) {
-      clearRider(); st.doing = AT_WHEEL; AT_WHEEL.sit = car.sit; F.root.localToWorld(rv.set(car.x, car.y, car.z));
-      p.position.copy(rv); F.root.getWorldQuaternion(p.quaternion).multiply(rq); p.visible = true; riding = true;
+      clearRider(); st.doing = AT_WHEEL; AT_WHEEL.sit = car.sit; AT_WHEEL.at = null; AT_WHEEL.arg = { turn: -(C.steer || 0) * 1.4 };
+      if (cabin?.seats[0]) sitAtWheel(cabin, F.root.children.find(seatModel)); else F.root.localToWorld(rv.set(car.x, car.y, car.z));
+      p.position.copy(rv); F.root.getWorldQuaternion(p.quaternion);
+      const shove = shoved(C.dents); if (shove) p.position.add(rv.set(shove, abs(shove) * .3, 0).applyQuaternion(p.quaternion)); p.quaternion.multiply(rq); p.visible = true; riding = true;
     } else if (on) {
       const w = p.children.find(isRider);
       if (pose && (pose.w !== w || !pose.scale.equals(w.scale))) clearRider();
@@ -1343,6 +1532,7 @@ export function createCarjack(g) {
       if(fp){fp=false;restoreFp();}
       return;
     }
+    // 슈트로 나는 동안의 1인칭은 app-ext/flight-feel.js 가 맡는다
     if (!fp || jack || exitA || st.mode === 'fly' || G().traffic?.riding) { restoreFp(); return; }
     if (st.mode !== 'drive') { leaveCabin(); leaveFlightDeck(); }
     const cp = cos(st.camPitch);
@@ -1413,7 +1603,7 @@ export function createCarjack(g) {
   mbFp.id = 'mb-btn-view';
   const syncMb = () => {
     const cx = D.getElementById?.('mb-ctx'), t = D.body.classList.contains('mb-touch') && !!cx;
-    if (cx && mbFp.parentElement !== cx) cx.append(mbFp, mbRadio); /* 6차: 터치 모듈보다 먼저 오면 body에 붙어 미니맵 위에 보이던 것 (오른쪽 줄이 생기면 옮기고 그 전에는 숨김) */ mbFp.style.display = t && (st.mode === 'walk' || st.mode === 'drive') ? 'block' : 'none'; mbRadio.style.display = t && st.mode === 'drive' ? 'block' : 'none'; };
+    if (cx && mbFp.parentElement !== cx) cx.append(mbFp, mbRadio); /* 6차: 터치 모듈보다 먼저 오면 body에 붙어 미니맵 위에 보이던 것 (오른쪽 줄이 생기면 옮기고 그 전에는 숨김) */ mbFp.style.display = t && (st.mode === 'walk' || st.mode === 'drive' || st.mode === 'fly') ? 'block' : 'none'; mbRadio.style.display = t && st.mode === 'drive' ? 'block' : 'none'; };
 
   // ---- 스턴트 점프: 운전 중 0.7초 넘게 공중에 떠 있다 착지하면 보너스 ----
   let air = 0, airMax = 0;
@@ -1443,8 +1633,9 @@ export function createCarjack(g) {
   const metres = d => d < 1e3 ? `${d | 0}m` : `${(d / 1e3).toFixed(1)}km`;
 
   // ---- 택시 영업: 택시(중형 택시)를 몰면 근처 길가에 손님이 손을 들고, 태워서 목적지에 내려 주면 요금 ----
-  // 요금은 2025 서울 중형택시 기본 4,800원(1.6km) + 131m마다 100원, 빨리 도착하면 팁.
-  let taxi = null, taxiT = 3, beacon = null;
+  // 요금은 손님이 탄 시도의 중형택시 요금표와 심야 할증(public/quests/shift.js taxiMeter), 빨리 도착하면 팁.
+  let taxi = null, taxiT = 3, beacon = null, meter = null;
+  import('../quests/shift.js').then(m => { meter = m.taxiMeter; }).catch(() => {});
   const roadNear = (x, z, r) => G().streamer?.nearestRoad?.(x, z, r);
   function mkBeacon() {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
@@ -1460,7 +1651,7 @@ export function createCarjack(g) {
     if (!isTaxi) { if (taxi) taxiEnd(taxi.onboard ? '🚕 손님이 화를 내며 내렸습니다' : ''); return; }
     const spd = abs(C.speed);
     if (!taxi) {
-      if ((taxiT -= dt) > 0 || G().quests?.activeMission?.kind === 'taxi') return; // 부른 손님을 태우러 가는 동안은 예약
+      if ((taxiT -= dt) > 0 || !meter || G().quests?.activeMission?.kind === 'taxi') return; // 부른 손님을 태우러 가는 동안은 예약
       const a = random() * PI * 2, r = roadNear(C.pos.x + sin(a) * 90, C.pos.z + cos(a) * 90, 60);
       if (!r) { taxiT = 3; return; }
       const lx = -r.dz, lz = r.dx, ll = hypot(lx, lz) || 1, side = (r.w || 8) / 2 + 1.4;
@@ -1485,7 +1676,7 @@ export function createCarjack(g) {
         for (let k = 0; k < 10 && !r; k++) { const a = random() * PI * 2, L = (350 + random() * 650) * (k < 6 ? far : 1); r = roadNear(C.pos.x + sin(a) * L, C.pos.z + cos(a) * L, 120); }
         if (!r) { taxiEnd('🚕 손님이 갈 곳을 못 정했습니다'); return; }
         taxi.onboard = true; taxi.t = 0; taxi.gx = r.x; taxi.gz = r.z;
-        taxi.dist = hypot(r.x - C.pos.x, r.z - C.pos.z); taxi.limit = 25 + taxi.dist / 9;
+        taxi.dist = hypot(r.x - C.pos.x, r.z - C.pos.z); taxi.limit = 25 + taxi.dist / 9; taxi.fare = meter(G(), C.pos.x, C.pos.z, taxi.dist);
         beacon.position.set(r.x, g.surfaceAt(r.x, r.z, C.pos.y + 50) + 30, r.z);
         if (G().map) G().map.dest = taxi.dest = { x: r.x, z: r.z, label: '택시 목적지' };
         toast(`🚕 "${pick(['서울대입구역이요, 아니 저기 노란 기둥까지요', '빨리 좀 가 주세요!', '안전운전 부탁해요', '기사님, 라디오 좀 켜 주세요'])}" 목적지 ${(taxi.dist / 1000).toFixed(1)}km, 제한 ${Math.round(taxi.limit)}초`);
@@ -1494,7 +1685,7 @@ export function createCarjack(g) {
     }
     carry(taxi); const d = hypot(C.pos.x - taxi.gx, C.pos.z - taxi.gz);
     if (d < 14 && spd < 2) {
-      const fare = 4800 + Math.max(0, Math.ceil((taxi.dist * 1.3 - 1600) / 131)) * 100, tip = taxi.t < taxi.limit ? Math.round((taxi.limit - taxi.t) * 40 / 100) * 100 + 1000 : 0;
+      const fare = taxi.fare, tip = taxi.t < taxi.limit ? Math.round((taxi.limit - taxi.t) * 40 / 100) * 100 + 1000 : 0;
       save.fares = (save.fares || 0) + 1; store();
       const r = paid('street', fare, tip, save.fares, taxi, taxi.dist); if (r) { taxiEnd(`🚕 운행 완료! ₩${r.won.toLocaleString()} + ${r.xp} XP (누적 ${save.fares}회)`); return; }
       taxiEnd(`🚕 운행 완료! 요금 ${fare.toLocaleString()}원${tip ? ', 팁 ' + tip.toLocaleString() + '원' : ''} (누적 ${save.fares}회)`);
@@ -1515,6 +1706,7 @@ export function createCarjack(g) {
     }
     if (!m || !ag.active || st.mode === 'fly') return;
     if (!officer) {
+      if (ag.ofc) return; // 이미 내려서 붙잡으러 간다(police-foot.js)
       if (laid.some(n => n.ag === ag)) return; // 내린 경찰관이 쓰러져 있으면 같은 차에서 또 내리지 않는다
       const o = new THREE.Group();
       o.name = 'patrol-officer';
@@ -1530,7 +1722,7 @@ export function createCarjack(g) {
     const n = officer, o = n.o;
     if (!n.d) return;
     if (!o.parent) G().scene.add(o);
-    if (struck(n, dt, 'rCop')) { if (n.ca) { n.cop = true; officer = null; layDown(n); return; } n.pose.yaw = o.rotation.y; n.pose.talkT = 0; n.d.step(dt, 0, undefined, n.pose); return; }
+    if (struck(n, dt, 'rCop')) { if (n.ca) { n.cop = true; officer = null; layDown(n); return; } n.pose.yaw = o.rotation.y; n.pose.talkT = 0; bodyPose(n); n.d.step(dt, 0, undefined, n.pose); return; }
     const p = o.position, target = w.held ? n.origin : P;
     const dx = target.x - p.x, dz = target.z - p.z, d = hypot(dx, dz);
     const padding = w.held ? 0 : st.mode === 'drive' ? 3 : 1.45;
@@ -1551,7 +1743,9 @@ export function createCarjack(g) {
   }
   function stepWanted() {
     const w = tr()?.wanted;
-    if (officer || w?.patrol) stepOfficer(w, lastDt);
+    if (officer || w?.patrol && !tr()?.dispatch?.custody?.busy) stepOfficer(w, lastDt);
+    // 세운 차 곁에 선 경찰관은 먼저 내리게 하고, 붙잡고 제압하는 일은 걸어서 쫓을 때와 같다(traffic-ext/subdue.js)
+    if (st.mode === 'drive') { pulled = false; stopT = w?.patrol?.motion && !w.held && !exitA ? stopT + lastDt : 0; if (stopT > 2.3) orderOut(w.patrol); } else { stopT = 0; if (!w?.level && !w?.held) pulled = false; }
     const peak = w?.takeEscape?.();
     if (peak) {
       const won = peak * 8000;
@@ -1560,23 +1754,42 @@ export function createCarjack(g) {
     }
     if (w?.held && st.mode === 'drive' && !exitA) { C.speed = 0; exitCar(); }
     const bust = w?.takeBust?.();
-    if (bust) payBust(bust);
+    if (bust && !detain(bust)) payBust(bust);
     if (towing && !exitA && st.mode === 'walk') tow();
   }
   // ---- 체포 뒤 (수배 단계별 벌금, 타던 차 견인: traffic-meta wanted.fine, wanted.tow) ----
   // 가진 돈이 모자라면 있는 만큼만 낸다(고지서와 미납 처리는 단순화). 견인된 차는 그 자리에서 사라지고 다시 부르면 새로 온다
-  let towing = false;
+  let towing = false, pulled = false, stopT = 0;
+  function orderOut(ag) {
+    const PU = tr()?.dispatch?.custody?.pursuit; if (!PU?.room?.(ag)) return;
+    C.speed = 0; if (!exitCar()) return;
+    const n = officer?.d && officer.ag === ag && !officer.fl ? officer : null; if (officer && !n) releaseCitizen(officer); officer = null;
+    pulled = PU.receive(ag, n); toast('👮 경찰관이 차에서 내리게 했습니다');
+  }
   const LT = (k, o) => globalThis.__koopLib?.lifeText?.(k, o) || '';
   function pay(won) {
     const q = G().quests, have = q?.stats?.().won ?? 0, p = q?.addWon ? max(0, min(won, have)) : 0;
     if (p && q.addWon(-p) === false) return 0;
     return p;
   }
+  const fineOf = lv => (tr()?.wantedSpec || {}).fine?.[lv] ?? lv * 50000;
+  // 서울에서는 경찰관이 순찰차에 태워 경찰서로 데려간다(traffic-ext/custody.js). 벌금은 풀려날 때 한 번 낸다. 곁에 섰던 경찰관은 그 몸 그대로 넘긴다
+  function detain(lv) {
+    const c = tr()?.dispatch?.custody; if (!c?.arrest) return false;
+    const n = officer?.d && !officer.fl ? officer : null;
+    if (!c.arrest(lv, { officer: n, fine: fineOf(lv), settle: () => payFine(lv, 'freed'), ready: () => st.mode === 'walk' && !exitA })) return false;
+    if (n) officer = null; else if (officer && !officer.d) { releaseCitizen(officer); officer = null; }
+    towing = st.mode === 'drive' || !!exitA || pulled; save.busted = (save.busted || 0) + 1; store();
+    return true;
+  }
   function payBust(lv) {
-    const S = tr()?.wantedSpec || {}, fine = S.fine?.[lv] ?? lv * 50000, paid = pay(fine);
-    towing = st.mode === 'drive' || !!exitA;
+    towing = st.mode === 'drive' || !!exitA || pulled;
     save.busted = (save.busted || 0) + 1; store();
-    const msg = paid < fine && G().quests?.addWon ? LT('bustedShort', { w: fine.toLocaleString(), p: paid.toLocaleString() }) : LT('busted', { w: fine.toLocaleString() });
+    payFine(lv);
+  }
+  function payFine(lv, k = 'busted') {
+    const fine = fineOf(lv), paid = pay(fine);
+    const msg = paid < fine && G().quests?.addWon ? LT(k + 'Short', { w: fine.toLocaleString(), p: paid.toLocaleString() }) : LT(k, { w: fine.toLocaleString() });
     if (msg) toast(msg);
   }
   function tow() {
@@ -1644,14 +1857,18 @@ export function createCarjack(g) {
   const mhud = D.createElement('div');
   mhud.style.cssText = css + 'display:none;left:12px;top:118px;padding:7px 11px;border-radius:10px;background:rgba(20,22,28,.8);border:1px solid rgba(255,80,80,.6);pointer-events:none';
   D.body.appendChild(mhud);
-  const emLine = t => { const on = t && workLine(em.kind === 'amb' ? '🚑 119 구급' : '🚒 119 화재', t); mhud.style.display = t && !on ? 'block' : 'none'; mhud.textContent = t; };
+  const emLine = t => { if (em) em.line = t; const on = t && workLine(em.kind === 'amb' ? '🚑 119 구급' : '🚒 119 화재', t); mhud.style.display = t && !on ? 'block' : 'none'; mhud.textContent = t; };
   let em = null, emT = 4, emBlink = 0, emParts = null, emModel = null;
+  // 경광등: 켜진 쪽은 스스로 빛나고 꺼진 쪽은 어두운 렌즈로 남는다. 사이렌을 끄면 원래 재질로 돌아온다
   function emLights(dt, on) {
     const F = fl(), m = F?.root?.children?.find?.(o => o.userData?.fleetId || o.name === F.currentId);
-    if (m !== emModel) { emModel = m; emParts = m ? [m.getObjectByName('em-red'), m.getObjectByName('em-blue')] : null; }
-    if (!emParts?.[0]) return;
+    if (m !== emModel) { emModel = m; for (const q of emParts || []) q.lit?.dispose(), q.dim?.dispose(); emParts = m ? ['em-red', 'em-blue'].map(n => m.getObjectByName(n)).filter(Boolean).map(o => ({ o, own: o.material })) : null; }
+    if (!emParts?.length) return;
     emBlink += dt * 7; const ph = (emBlink | 0) & 1;
-    emParts[0].visible = !on || ph === 0; if (emParts[1]) emParts[1].visible = !on || ph === 1;
+    emParts.forEach((q, i) => {
+      if (on && !q.lit) { const c = q.o.geometry.attributes.color; q.lit = q.own.clone(); q.dim = q.own.clone(); q.lit.emissive.setRGB(c.getX(0), c.getY(0), c.getZ(0)); q.lit.emissiveIntensity = 1.6; q.dim.color.setScalar(.3); }
+      q.o.material = !on ? q.own : ph === i ? q.lit : q.dim;
+    });
   }
   function fireFx(x, y, z) {
     const grp = new THREE.Group(), flames = [];
@@ -1671,15 +1888,23 @@ export function createCarjack(g) {
     if (em?.fx) { em.fx.grp.removeFromParent(); em.fx.drops.removeFromParent(); em.fx.mats.forEach(m => m.dispose()); em.fx.geos.forEach(g2 => g2.dispose()); }
     em?.pax?.userData.release();
     if (em && G().map && G().map.dest === em.dest) G().map.dest = em.prevDest || null;
-    if (em) workLine(); em = null; mhud.style.display = 'none'; if (beacon) beacon.visible = false; if (msg) toast(msg); emT = 8;
+    if (em) { workLine(); fl()?.siren?.(false); } em = null; mhud.style.display = 'none'; if (beacon) beacon.visible = false; if (msg) toast(msg); emT = 8;
   }
   const setDest = (x, z, label, color) => {
     beacon ||= mkBeacon(); beacon.visible = true; beacon.material.color.setHex(color); beacon.position.set(x, g.surfaceAt(x, z, C.pos.y + 60) + 30, z);
     if (!em.prevDest) em.prevDest = G().map?.dest || null; if (G().map) G().map.dest = em.dest = { x, z, label };
   };
+  // 구급차 뒷문(van-doors.js): 거리의 119 구급차 모습을 빌리므로 교통이 켜져 있을 때만, 차 밖에서 볼 때만 연다
+  let rear = null, hidden = null;
+  import(new URL('./van-doors.js', import.meta.url).href).then(m => { rear = m.createVanDoors({ THREE, scene: G().scene, root: () => fl()?.root, veil: hideCar, source: () => tr()?.agents?.find(a => a.kind === 'ambulance' && a.im?.rIM)?.im }); }).catch(e => console.warn('[van-doors]', e));
+  const rearOpen = o => { if (!fp) rear?.swing(o); };
+  function hideCar(on) {
+    if (on) { hidden = fl().root.children.filter(o => o.visible && (seatModel(o) || o === skin?.m)); for (const o of hidden) o.visible = false; }
+    else { for (const o of hidden || []) o.visible = true; hidden = null; }
+  }
   function stepEm(dt) {
     const id = fl()?.currentId, on = st.mode === 'drive' && (id === 'ambulance' || id === 'firetruck') && !C.raceMode;
-    emLights(dt, !!em || id === 'swat' && fl().sirenOn);
+    emLights(dt, !!fl()?.sirenOn); if (id !== 'ambulance') rear?.stop(); rear?.step(dt, C.speed, fl()?.sirenOn ? (emBlink | 0) & 1 ? 16 : 8 : 0);
     if (!on) { if (em) emEnd(em.kind === 'amb' && em.onboard ? '🚑 환자를 두고 내려 이송이 취소됐습니다' : em ? '🚒 출동이 취소됐습니다' : ''); return; }
     if (em && em.kind !== (id === 'ambulance' ? 'amb' : 'fire')) emEnd();
     const spd = abs(C.speed);
@@ -1688,6 +1913,7 @@ export function createCarjack(g) {
       const a = random() * PI * 2, R = 130 + random() * 170, r = roadNear(C.pos.x + sin(a) * R, C.pos.z + cos(a) * R, 70);
       if (!r) { emT = 2; return; }
       const lx = -r.dz, lz = r.dx, ll = hypot(lx, lz) || 1, sd = random() < 0.5 ? 1 : -1;
+      fl().siren?.(true); // 출동하면 사이렌부터 켠다. L로 끌 수 있다
       if (id === 'ambulance') {
         const off = (r.w || 8) / 2 + 1.6, x = r.x + lx / ll * off * sd, z = r.z + lz / ll * off * sd, y = g.surfaceAt(x, z, C.pos.y + 5);
         const pax = passenger('ambulance-patient', x, z); pax.position.set(x, y + 0.15, z); pax.rotation.set(-1.5, random() * 6, 0, 'YXZ');
@@ -1710,11 +1936,12 @@ export function createCarjack(g) {
         const d = hypot(C.pos.x - em.x, C.pos.z - em.z);
         let line = `🚑 환자 상태 ${Math.max(0, em.hp | 0)}%  현장까지 ${d | 0}m`;
         if (d < 10 && spd < 1.5) {
+          if (!em.load) rearOpen();
           em.load = (em.load || 0) + dt; line = `🚑 환자를 싣는 중... ${Math.min(100, em.load / 2 * 100 | 0)}%`;
           if (em.load >= 2) {
             const h = nearestOf(EM?.hospitals, C.pos.x, C.pos.z);
             if (!h || h.d > 6000) { emEnd('🚑 근처에 병원 정보가 없습니다'); return; }
-            em.pax.userData.release(); em.onboard = true; em.h = h; em.t = 0; em.limit = 30 + h.d / 9;
+            { const o = em.pax, off = () => o.userData.release(); em.pax = null; if (!rear?.lay(o, off)) off(); } em.onboard = true; em.h = h; em.t = 0; em.limit = 30 + h.d / 9;
             setDest(h.x, h.z, h.n, 0xff3030);
             toast(`🚑 환자 탑승! ${h.n}까지 ${(h.d / 1000).toFixed(1)}km, 서둘러요`);
           }
@@ -1727,6 +1954,7 @@ export function createCarjack(g) {
       const d = hypot(C.pos.x - em.h.x, C.pos.z - em.h.z);
       emLine(`🚑 환자 상태 ${Math.max(0, em.hp | 0)}%  ${em.h.n} ${d | 0}m`);
       if (d < 35 && spd < 2) {
+        rearOpen({ empty: true });
         const won = 15000 + Math.round(Math.max(0, em.hp) * 150 / 100) * 100;
         save.rescues = (save.rescues || 0) + 1; store(); const r = paid('amb', won, 0, save.rescues, em); dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'help' } }));
         emEnd(`🏥 ${em.h.n} 도착! 환자를 무사히 이송했습니다 +${(r?.won ?? won).toLocaleString()}원 (누적 ${save.rescues}명)`);
@@ -1771,20 +1999,26 @@ export function createCarjack(g) {
     if (jack?.own && st.mode === 'walk') { const p = g.getPerson(); if (!jack.swapped) swapIn(jack); finish(jack, p); return true; }
     if (jack || exitA || tr()?.wanted?.held) return true;
     if (st.mode === 'drive') return exitCar();
+    if (full()) return true;
     const ag = nearest(); if (!ag || !fl()?.selectVehicle) return false;
     begin(ag); return true;
   }
+  // 두 팔에 짐을 들었거나 길에서 만난 사람의 일이 눈앞에 있으면 F는 차가 아니라 그쪽이다
+  const full = () => !!G().loose?.load, met = () => G().interact?.current?.kind === 'meet';
   let scanT = 0, scanT2 = 0, near = null;
   // 거리 교통 생활(택시 승강장, 버스 승차, 배달 오토바이 가게 앞 정차): 같은 폴더의 번들 밖 모듈
   let street = null; import('./street-traffic.js').then(m => { street = m.createStreetTraffic({ THREE }); }).catch(() => {});
   return {
     f, board, shut: hideDoor, // 외장의 형상을 바꾸기 전에 문짝을 되돌린다(app-ext/fleet.js 찌그러짐). 다음 프레임에 다시 열린다
-    get busy() { return !!(jack || exitA); }, fitRider, get fp() { return fp; }, setFp, radio: radioOn, repaint, cycleNeon, get taxi() { return taxi; }, get street() { return street; }, get em() { return em; }, get stats() { return { ...save }; },
-    get nearCar() { return near; }, get down() { return me; },
-    nearest, pushProps, avoid, get obstacles() { return obs; },
+    get busy() { return !!(jack || exitA); }, get pace() { return hypot(velVec.x, velVec.z); }, fitRider, get fp() { return fp; }, setFp, zoom, radio: radioOn, repaint, cycleNeon, get taxi() { return taxi; }, get street() { return street; }, get em() { return em; }, get stats() { return { ...save }; },
+    get nearCar() { return full() || met() ? null : near; }, get down() { return me; },
+    nearest, pushProps, ledgeAt, get onCar() { return tops.on; }, avoid, get obstacles() { return obs; },
+    // 지하철 안: 거리는 멈춰 있고 주먹, 신고 전화, 체력 표시만 돈다 (metro/metro-walk.js)
+    below(dt) { lastDt = min(dt, 0.05); globalThis.__koopWitness?.step(lastDt); fight?.step(lastDt); healthHud?.(CA, me, st.mode); },
     update(dt) {
       lastDt = min(dt, 0.05);
       guardNaN();
+      if (st.doing === RIDE && (st.mode !== 'walk' || st.seat)) st.doing = null;
       if (jack) { if (st.mode !== 'walk') { hideDoor(); dropNpc(); jack = null; st.seat = null; } else if (jack.own && /^(approach|open)$/.test(jack.ph) && jack.t + (jack.ph === 'open') > .25 && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(k => keys.has(k))) calloff(); else stepJack(lastDt); }
       if (exitA) { if (st.mode !== 'walk') { exitA = null; hideDoor(); } else stepExit(lastDt); }
       // 빠르게 날 때(30 m/s 넘게)는 18 m마다가 아니라 0.4 초마다만 다시 모은다: 매 프레임 장면 전체를 훑어 비행 중 끊겼다.
@@ -1792,24 +2026,26 @@ export function createCarjack(g) {
       const fast = st.mode === 'fly' && st.flyVel && st.flyVel.lengthSq() > 900;
       if ((obsT -= dt) <= 0 || !fast && hypot(P.x - obsX, P.z - obsZ) > 18) { obsT = 0.4; rebuildObs(); }
       steerNpcs(lastDt);
-      if (C.eject) { if (st.mode === 'drive') CA?.hurt(ME, harmOf(C.eject.imp * .8)); ejectRider(); }
-      stepBlast(); stepHealth(lastDt); stepCoast(lastDt); stepNpc(lastDt); stepLaid(lastDt); healthHud?.(CA, me, st.mode);
+      if (C.eject) ejectRider();
+      stepBlast(); stepHealth(lastDt); fight?.step(lastDt); hello?.step(lastDt); stepCoast(lastDt); stepNpc(lastDt); stepLaid(lastDt); healthHud?.(CA, me, st.mode);
       if (st.mode === 'drive' && !warmed && D.baseURI) prepareRadio();
       if (st.mode !== 'drive' && station >= 0) radioOn(-1);
       if ((scanT -= dt) <= 0) {
         const was = near;
-        scanT = 0.15; near = st.mode === 'walk' && !st.seat && !tr()?.wanted?.held ? nearest() : null;
+        scanT = 0.15; near = st.mode === 'walk' && !st.seat && !tr()?.wanted?.held && !full() && !met() ? nearest() : null;
+        if (near?.parked && !near.parked.take && (globalThis.__game?.npc?.life?.n?.age || 0) >= 75) near = null; // 32차: 깃든 75세 이상 시민에게는 세워 둔 차 훔치기를 권하지 않는다
         if (near && pre) pre.idle = 0;
         if (near && near === was && !jack) warmDriver(near); else if (!near && !jack && pre && (pre.idle = (pre.idle || 0) + 0.15) > 2) warmDriver(null);
         prompt.style.display = near ? 'block' : 'none';
-        if (near) prompt.textContent = (D.body.classList.contains('mb-touch') ? '' : 'F  ') + (near.police ? T.takeCop : near.parked ? T.takeParked : T.take); // 터치: 키 글자 없이
+        if (near) prompt.textContent = (D.body.classList.contains('mb-touch') ? '' : 'F  ') + (near.police ? T.takeCop : near.parked ? near.parked.take ? T.takeBike : T.takeParked : T.take); // 터치: 키 글자 없이
       }
       // 길거리 순찰차 무늬: 순찰차 교통 배치를 찾아 둔다(교통을 다시 만들면 새로 찾음)
       if ((copT -= dt) <= 0 || copR && !copR.parent) { copT = 2; copR = agents().find(x => x.police && x.kind !== 'swat' && x.im?.rIM)?.im.rIM || null; }
       prints?.street(copR);
+      if (globalThis.__koopStreetDents) globalThis.__koopStreetDents.parts = prints, globalThis.__koopStreetDents.step(lastDt); // 거리 차의 문(traffic-ext/street-dents.js)
       guardNaN(); stepSkin(); stepFp(lastDt); stepRider(); st.bikePose?.(g.getPerson());
-      stepTaxi(lastDt); stepEm(lastDt); stepWanted();
-      street?.update(lastDt); stepStunt(lastDt); if ((scanT2 -= dt) <= 0) { scanT2 = 0.5; syncMb(); }
+      stepTaxi(lastDt); stepEm(lastDt); st.em119 = em; /* 119 근무의 안내(public/jobs/rescue.js) */ stepWanted();
+      street?.update(lastDt); if (st.seat) rollReck(); /* 앉거나 누워 있으면 solid()가 돌지 않는다 */ brakeAfterHit(); stepStunt(lastDt); if ((scanT2 -= dt) <= 0) { scanT2 = 0.5; syncMb(); }
       if (shake > 0) { shake = max(0, shake - dt); const k = shake * 0.25; camera.position.x += (random() - 0.5) * k; camera.position.y += (random() - 0.5) * k; }
       // 걷는 동안 실제로 밀어내는 건 onWalk(walking.js 끝)에서, 여기서는 자세 유지만
       if (MOVE.some(k => keys.has(k)) && exitA && !exitA.dive && exitA.t > exitA.dur * 0.6) exitA.t = exitA.dur;

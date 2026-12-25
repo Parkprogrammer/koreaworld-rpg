@@ -49,32 +49,45 @@ const runBox = run => {
   return B;
 };
 
+// Use widened segments for clearance. The arterial search needs the
+// original segment indices, with no padding. Restrict streamed grids to
+// cells reachable from a stop and keep the frame breaks between roads.
+function roadGrid(size, need, xMin = -Infinity, zMin = -Infinity, xMax = Infinity, zMax = Infinity) {
+  const grid = new Map();
+  const add = (r, index) => {
+    const m = index === undefined ? r.w / 2 + 1 : 0;
+    for (let i = 1; i < r.pts.length; i++) {
+      const p = r.pts[i - 1], q = r.pts[i], ax = p[0], az = p[1], bx = q[0], bz = q[1];
+      const x0 = Mmin(ax, bx) - m, x1 = Mmax(ax, bx) + m, z0 = Mmin(az, bz) - m, z1 = Mmax(az, bz) + m;
+      if (x0 > xMax || x1 < xMin || z0 > zMax || z1 < zMin) continue;
+      let entry = index === undefined ? null : index * 65536 + i;
+      for (let gi = Mfloor(x0 / size); gi <= Mfloor(x1 / size); gi++) for (let gj = Mfloor(z0 / size); gj <= Mfloor(z1 / size); gj++) {
+        const k = key(gi, gj);
+        if (need && !need.has(k)) continue;
+        entry ??= { w: r.w, ax, az, bx, bz };
+        const b = grid.get(k);
+        if (b) b.push(entry); else grid.set(k, [entry]);
+      }
+    }
+  };
+  const hits = (x, z) => (grid.get(key(Mfloor(x / size), Mfloor(z / size))) || [])
+    .some(s => segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.w / 2 + ROAD_PAD);
+  return { grid, add, hits };
+}
+
 export function* placeBusStopsSteps({ anchors, roads, cx, cz, R, heightAt, coverAt, isBlocked, avoid = [], stats = null }) {
   const localAnchors = anchors.filter(a => (a.x - cx) ** 2 + (a.z - cz) ** 2 <= R * R);
   if (!localAnchors.length) return [];
   // Only cells a shelter can reach are filled: within 56 m of a stop, plus half a shelter.
   const cells = (size, reach) => { const S = new Set(); for (const a of localAnchors) for (let gi = Mfloor((a.x - reach) / size); gi <= Mfloor((a.x + reach) / size); gi++) for (let gj = Mfloor((a.z - reach) / size); gj <= Mfloor((a.z + reach) / size); gj++) S.add(key(gi, gj)); return S; };
-  const need = cells(CELL, 64), grid = new Map(), reach = R + 60, near = Array.from(roads).filter(r => r.c <= 7);
+  const reach = R + 60, near = Array.from(roads).filter(r => r.c <= 7);
+  const { add, hits: onCarriageway } = roadGrid(CELL, cells(CELL, 64), cx - reach, cz - reach, cx + reach, cz + reach);
   let nY = 0;
   for (const r of near) {
     if (!(++nY & 31)) yield; // 차도 격자도 나눠 만든다(넓은 반경의 도로 수백 개를 한 프레임에 칸에 넣으면 10 ms 넘게 멈췄다)
     if (r.c > 5) continue;
-    const m = r.w / 2 + 1;
-    for (let i = 1; i < r.pts.length; i++) {
-      const p = r.pts[i - 1], q = r.pts[i], ax = p[0], az = p[1], bx = q[0], bz = q[1];
-      const x0 = Mmin(ax, bx) - m, x1 = Mmax(ax, bx) + m, z0 = Mmin(az, bz) - m, z1 = Mmax(az, bz) + m;
-      if (x0 > cx + reach || x1 < cx - reach || z0 > cz + reach || z1 < cz - reach) continue;
-      let s = null;
-      for (let gi = Mfloor(x0 / CELL); gi <= Mfloor(x1 / CELL); gi++) for (let gj = Mfloor(z0 / CELL); gj <= Mfloor(z1 / CELL); gj++) {
-        const k = key(gi, gj);
-        if (!need.has(k)) continue;
-        s ||= { w: r.w, ax, az, bx, bz };
-        const b = grid.get(k);
-        if (b) b.push(s); else grid.set(k, [s]);
-      }
-    }
+    add(r);
   }
-  const onCarriageway = (x, z) => (grid.get(key(Mfloor(x / CELL), Mfloor(z / CELL))) || []).some(s => segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.w / 2 + ROAD_PAD);
   const inSidewalk = (x, z, cands) => cands.some(road => {
     const lo = road.w / 2 + 0.15, hi = road.w / 2 + SIDEWALK_W[road.c] - 0.1;
     // 16-segment blocks whose box (grown by hi) misses the point are skipped: a hit needs the foot of the perpendicular on the segment
@@ -93,8 +106,11 @@ export function* placeBusStopsSteps({ anchors, roads, cx, cz, R, heightAt, cover
 
   const placed = [], arterials = near.filter(r => (r.c === 1 || r.c === 2) && !r.bridge && r.sidewalkRuns?.length);
   // 간선 선분 64m 칸 격자: 정류장마다 48m 안 칸의 선분만 본다(전체 간선 x 정류장 수를 매번 훑지 않게). 순서는 간선, 선분 순 그대로.
-  const AG = new Map(), AC = 64, needA = cells(AC, 48);
-  for (let ri = 0; ri < arterials.length; ri++) { const r = arterials[ri]; if (!(ri & 31)) yield; for (let i = 1; i < r.pts.length; i++) { const p = r.pts[i - 1], q = r.pts[i], ax = p[0], az = p[1], bx = q[0], bz = q[1]; for (let gi = Mfloor(Mmin(ax, bx) / AC); gi <= Mfloor(Mmax(ax, bx) / AC); gi++) for (let gj = Mfloor(Mmin(az, bz) / AC); gj <= Mfloor(Mmax(az, bz) / AC); gj++) { const k = key(gi, gj); if (!needA.has(k)) continue; const b = AG.get(k), v = ri * 65536 + i; if (b) b.push(v); else AG.set(k, [v]); } } }
+  const AC = 64, { grid: AG, add: indexRoad } = roadGrid(AC, cells(AC, 48));
+  for (let ri = 0; ri < arterials.length; ri++) {
+    if (!(ri & 31)) yield;
+    indexRoad(arterials[ri], ri);
+  }
   for (const a of localAnchors) {
     yield;
     const matches = [];
@@ -102,17 +118,16 @@ export function* placeBusStopsSteps({ anchors, roads, cx, cz, R, heightAt, cover
     for (let gi = Mfloor((a.x - 48) / AC); gi <= Mfloor((a.x + 48) / AC); gi++) for (let gj = Mfloor((a.z - 48) / AC); gj <= Mfloor((a.z + 48) / AC); gj++) for (const v of AG.get(key(gi, gj)) || []) segs.add(v);
     const sl = [...segs].sort((p, q) => p - q), near48 = new Set();
     for (const v of sl) {
-      const r = arterials[v >> 16], i = v & 65535, [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], [d0, L20, dx0, dz0] = segD(a.x, a.z, { ax, az, bx, bz });
-      if (L20 >= 1 && d0 < 48 && Mabs(dx0 * a.tx + dz0 * a.tz) / Msqrt(L20) > 0.85) near48.add(v >> 16);
-    }
-    for (const v of sl) { const r = arterials[v >> 16], i = v & 65535; {
+      const r = arterials[v >> 16], i = v & 65535;
       const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], [d, L2, dx, dz] = segD(a.x, a.z, { ax, az, bx, bz });
-      if (L2 < 1 || d > Mmax(6, r.w * 0.4)) continue;
+      if (L2 < 1) continue;
       const L = Msqrt(L2), dot = (dx * a.tx + dz * a.tz) / L;
-      if (Mabs(dot) < 0.85) continue;
+      // Only the final match accepts equality at the alignment threshold.
+      if (L2 >= 1 && d < 48 && Mabs(dot) > .85) near48.add(v >> 16);
+      if (d > Mmax(6, r.w * .4) || Mabs(dot) < .85) continue;
       const t = Mmax(0, Mmin(1, ((a.x - ax) * dx + (a.z - az) * dz) / L2));
       matches.push({ road: r, d, fx: ax + dx * t, fz: az + dz * t, tx0: dx / L * Msign(dot), tz0: dz / L * Msign(dot) });
-    } }
+    }
     if (!matches.length) continue;
     matches.sort((p, q) => p.d - q.d);
     const cands = arterials.filter((r, ri) => near48.has(ri));
@@ -161,45 +176,28 @@ for (const v of [-0.95, -0.85]) COMPACT_FP.push([-2.3, v]);
 export function fitFixedStops(fixed, { cx, cz, R, roads = [], isBlocked = () => false, coverAt = () => 0, taken = [], ready = () => true }) {
   // 반경 안에 맞출 정류장이 없으면(서울 안은 늘 그렇다) 차도 격자를 만들지 않는다: 반경 480 m 도로를 칸에 넣는 데 수 ms 걸렸다. 결과는 같다(빈 목록)
   if (!fixed.some(f => !f.v && (f.x - cx) ** 2 + (f.z - cz) ** 2 < R * R)) return { placed: [], compact: [] };
-  const grid = new Map();
-  for (const r of roads) {
-    if (!(r.c <= 5) || !r.pts) continue;
-    const m = r.w / 2 + 1;
-    for (let i = 1; i < r.pts.length; i++) {
-      const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
-      if (Mmax(ax, bx) + m < cx - R - 20 || Mmin(ax, bx) - m > cx + R + 20 || Mmax(az, bz) + m < cz - R - 20 || Mmin(az, bz) - m > cz + R + 20) continue;
-      const s = { w: r.w, ax, az, bx, bz };
-      for (let gi = Mfloor((Mmin(ax, bx) - m) / CELL); gi <= Mfloor((Mmax(ax, bx) + m) / CELL); gi++) for (let gj = Mfloor((Mmin(az, bz) - m) / CELL); gj <= Mfloor((Mmax(az, bz) + m) / CELL); gj++) {
-        const k = key(gi, gj), b = grid.get(k);
-        if (b) b.push(s); else grid.set(k, [s]);
-      }
-    }
-  }
-  const onRoad = (x, z) => (grid.get(key(Mfloor(x / CELL), Mfloor(z / CELL))) || []).some(s => segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.w / 2 + ROAD_PAD);
+  const { add, hits: onRoad } = roadGrid(CELL, null, cx - R - 20, cz - R - 20, cx + R + 20, cz + R + 20);
+  for (const r of roads) if (r.c <= 5 && r.pts) add(r);
   const bad = (x, z) => onRoad(x, z) || coverAt(x, z) === 3 || isBlocked(x, z);
   const fits = (x, z, ux, uz, fp) => { const nx = -uz, nz = ux; for (const [u, v] of fp) if (bad(x + ux * u + nx * v, z + uz * u + nz * v)) return false; return true; };
   // 겹침: 이 쉘터 틀(길 방향 u, 정류장 쪽 v)에서 다른 쉘터 가운데가 길이 + 0.6, 깊이 + 0.6 안이거나 3 m 안
   const hits = (x, z, ux, uz, list, hl, hd) => list.some(p => { const dx = p.x - x, dz = p.z - z, u = Mabs(dx * ux + dz * uz), v = Mabs(-dx * uz + dz * ux); return Mhypot(dx, dz) < 3 || (u < hl && v < hd); });
   const placed = [], compact = [], all = taken.map(p => ({ x: p.x, z: p.z }));
+  const find = (f, ux, uz, hl, hd, fp) => {
+    for (const ds of FIX_SLIDE) {
+      const x = f.x + ux * ds, z = f.z + uz * ds;
+      if (!hits(x, z, ux, uz, all, hl, hd) && fits(x, z, ux, uz, fp)) return { x, z };
+    }
+  };
   for (const f of fixed) {
     if (f.v || (f.x - cx) ** 2 + (f.z - cz) ** 2 >= R * R || !ready(f.x, f.z)) continue;
     const tl = Mhypot(f.tx, f.tz) || 1, ux = f.tx / tl, uz = f.tz / tl;
-    let ok = null;
-    for (const ds of FIX_SLIDE) {
-      const x = f.x + ux * ds, z = f.z + uz * ds;
-      if (hits(x, z, ux, uz, all, SHELTER_LEN + 0.6, SHELTER_DEPTH + 0.6)) continue;
-      if (fits(x, z, ux, uz, FOOTPRINT)) { ok = { x, z }; break; }
-    }
+    const ok = find(f, ux, uz, SHELTER_LEN + .6, SHELTER_DEPTH + .6, FOOTPRINT);
     if (ok) { placed.push({ f, ...ok }); all.push(ok); continue; }
     // 같은 정류장 두 번(가운데 자리에 이미 쉘터)이면 compact도 안 세움
     if (hits(f.x, f.z, ux, uz, all, SHELTER_LEN + 0.6, SHELTER_DEPTH + 0.6)) continue;
-    let c = null;
-    for (const ds of FIX_SLIDE) {
-      const x = f.x + ux * ds, z = f.z + uz * ds;
-      if (hits(x, z, ux, uz, all, 4.6, 2.9)) continue;
-      if (fits(x, z, ux, uz, COMPACT_FP)) { c = { x, z, tx: ux, tz: uz, k: 1 }; break; }
-    }
-    if (!c) c = { x: f.x, z: f.z, tx: ux, tz: uz, k: 2 };
+    const small = find(f, ux, uz, 4.6, 2.9, COMPACT_FP);
+    const c = { x: small ? small.x : f.x, z: small ? small.z : f.z, tx: ux, tz: uz, k: small ? 1 : 2 };
     compact.push(c); all.push(c);
   }
   return { placed, compact };
