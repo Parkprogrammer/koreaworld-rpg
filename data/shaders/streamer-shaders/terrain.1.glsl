@@ -3,8 +3,9 @@ vec4 a=uHo[i*2],b=uHo[i*2+1];\
 vec2 d=vTrW.xz-a.xy;\
 if(b.x>0.&&abs(dot(d,a.zw))<b.x&&abs(dot(d,vec2(-a.w,a.z)))<b.y)discard;\
 }\
+// tFld: farmland (cover 11) is the only ground with red and green both nearly twice its blue. Its yellow patches are soil, never paving.
 vec3 tN=normalize(vTrN);\
-float wB=vColor.b-max(vColor.r,vColor.g),w0=S(.004,.078,wB),tW=w0*mix(S(.94,.99,tN.y),1.,S(.068,.085,wB)),tG=clamp((vColor.g-max(vColor.r,vColor.b))*9.,0.,1.),tGs=1.-S(.04,.25,length(fwidth(vTrL.xz))),tGq=tG+(trN(r03(vTrL.xz,.6,1024.))*.7+trN(r03(vTrL.xz,2.3,1024.)+5.1)*.3-.5)*.04-.5,tGw=max(fwidth(tGq),1e-4),tGx=(tG=mix(tG,clamp(tGq/tGw+.5,0.,1.),tGs*step(.02,tG)*step(tG,.98))),tFd=clamp((vColor.r-vColor.b-.12)*7.,0.,1.)*(1.-tG)*(1.-w0),tU=(1.-tG)*(1.-w0)*(1.-tFd),tMc=trFL(vTrL.xz,.032,vec2(0.)),tMs=trFL(vTrL.xz,.18,vec2(31.7)),tMi=trN(r03(vTrL.xz,1.45,1024.))*.62+trN(r03(vTrL.xz,4.2,1024.)+13.1)*.38,tLw=S(.37,.54,vColor.g);\
+float wB=vColor.b-max(vColor.r,vColor.g),w0=S(.004,.078,wB),tW=w0*mix(S(.94,.99,tN.y),1.,S(.068,.085,wB)),tG=clamp((vColor.g-max(vColor.r,vColor.b))*9.,0.,1.),tGs=1.-S(.04,.25,length(fwidth(vTrL.xz))),tGq=tG+(trN(r03(vTrL.xz,.6,1024.))*.7+trN(r03(vTrL.xz,2.3,1024.)+5.1)*.3-.5)*.04-.5,tGw=max(fwidth(tGq),1e-4),tGx=(tG=mix(tG,clamp(tGq/tGw+.5,0.,1.),tGs*step(.02,tG)*step(tG,.98))),tFld=S(1.82,1.9,vColor.g/max(vColor.b,.001))*S(1.8,1.87,vColor.r/max(vColor.b,.001)),tFd=max(clamp((vColor.r-vColor.b-.12)*7.,0.,1.),tFld)*(1.-tG)*(1.-w0),tU=(1.-tG)*(1.-w0)*(1.-tFd)*(1.-tFld),tMc=trFL(vTrL.xz,.032,vec2(0.)),tMs=trFL(vTrL.xz,.18,vec2(31.7)),tMi=trN(r03(vTrL.xz,1.45,1024.))*.62+trN(r03(vTrL.xz,4.2,1024.)+13.1)*.38,tLw=S(.37,.54,vColor.g);\
 vec3 nG=mix(vec3(.048,.056,.028),vec3(.072,.13,.04),clamp(tMc*.82+tMs*.48,0.,1.));\
 nG=mix(nG,vec3(.112,.152,.07),S(.36,.76,tMc*.64+tMs*.36+tLw*.34));\
 nG=mix(nG,vec3(.118,.088,.046),S(.6,.86,tMs)*(1.-tLw*.7)*.52)*(.78+.42*tMi);\
@@ -30,7 +31,7 @@ if(uTrace>1.5 && abs(tGq)<.23 && tGs>.1){
   float d=tGq+.11*(sand-.5)+.064*(fleck-.5);
   float verge=1.-S(.012,.17,abs(d));
   tG=mix(tG,S(-.084,.084,d),tGs);
-  tU=(1.-tG)*(1.-w0)*(1.-tFd);
+  tU=(1.-tG)*(1.-w0)*(1.-tFd)*(1.-tFld);
   tFm=tG*(1.-S(.38,.44,vColor.g))*(1.-S(1.5,1.8,vColor.r/max(vColor.b,.001)));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.155,.108,.072)*(.55+.82*fleck),verge*.85*tGs);
   nG=mix(nG,vec3(.14,.11,.048)*(.62+.81*sand),verge*.82*tGs);
@@ -447,6 +448,36 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
     seaWet=.8*damp*(1.-film);
     beach*=1.-.2*damp;
   }
+  // The tide: ground above the level of the water is mud or wet sand, cut by creeks that drain it.
+  float bare=0.,overM=0.,flatK=0.;vec3 mud=vec3(.1);
+  if(uSea[4].w>.5&&wM>.001){
+    vec4 fl=flatAt(vTrW.xz);
+    flatK=fl.w*(1.-S(.96,1.,fl.x));
+    if(flatK>.001){
+      float big=trN(r03(l,.0057,1024.)+3.1),mid=trN(r03(l,.037,1024.)+8.7),low=S(.02,.2,fl.x);
+      vec2 bend=vec2(trN(r03(l,.0131,1024.)),trN(r03(l,.0131,1024.)+5.7));
+      float r1=abs(2.*trN(r03(l,.0041,1024.)+bend*.8)-1.),r2=abs(2.*trN(r03(l,.0173,1024.)+bend.yx*1.3+2.9)-1.);
+      float creek=max(1.-S(.01,.05+.09*fl.x,r1),.6*(1.-S(.0,.07,r2))*S(.35,.6,big))*fl.z*low;
+      float up=1.-fl.x+((big-.5)*.2+(mid-.5)*.08)*low-.26*creek,over=up-uSea[4].x;
+      overM=over*uSea[4].y;
+      float soft=.004+.0009*spread;
+      bare=S(-soft,soft,over)*flatK;
+      // Fresh out of the water it shines, higher up it dries. Hollows keep their pools.
+      float fine=1.-S(.12,.7,foot),close=1.-S(.03,.15,foot),grit=mix(trN(r03(l,.83,1024.)+1.7),trN(r03(l,6.3,1024.)+2.2),.55*close),rip=mix(.5,.5+.5*sin(l.x*2.1+l.y*3.3+11.*trN(r03(l,.17,1024.))),S(.4,.65,trN(r03(l,.071,1024.)+4.4)));
+      float wet=1.-S(.0,.34,over),pool=S(.55,.68,mix(mid,trN(r03(l,.19,1024.)+6.1),.5))*(.35+.65*wet);
+      vec3 ooze=mix(vec3(.062,.058,.050),vec3(.112,.103,.086),clamp(.25+.5*mid+.5*S(.05,.4,over),0.,1.));
+      vec3 grains=mix(vec3(.155,.136,.100),vec3(.27,.236,.172),clamp(mid*.6+.6*S(.05,.4,over),0.,1.))*mix(1.,.86+.24*rip,fine);
+      mud=mix(grains,ooze,S(.25,.65,fl.y))*mix(1.,.72+.56*grit,fine)*(1.-.35*S(.05,.0,r2)*fl.z);
+      // Red seepweed on the highest mud
+      float weed=S(.45,.7,fl.y)*(1.-S(.03,.10,fl.x))*S(.5,.62,mix(big,mid,.45))*S(.35,.6,mix(.6,grit,fine));
+      mud=mix(mud,vec3(.17,.062,.048)*(.8+.4*mid),.75*weed);
+      float gleam=pow(1.-clamp(view.y,0.,1.),3.)*mix(.25,1.,pool)*(.35+.65*wet)*bare;
+      mud=mix(mud,uSkyTint*vec3(.80,.84,.88)*mix(.8,.3,uNight),.5*gleam+.13*pool*bare);
+      tL=mix(tL,mud,flatK*S(0.,.1,w0));
+      cover*=1.-bare;
+      seaWet=max(seaWet,bare*(.45+.5*max(wet,pool)));
+    }
+  }
   // Open water: three swells from the south east, then wind waves of 9 m, 3 m and 0.8 m, each until a pixel is wider than the wave.
   float gust=trN(r03(l,.0043,1024.)+vec2(uTime*.011,-uTime*.008))*.6+trN(r03(l,.0171,1024.)+vec2(-uTime*.02,uTime*.013)+5.)*.4;
   float calm=S(-5.,30.,d)*mix(.25,1.,seaS.y),f1=1.-S(3.,9.,foot),f2=1.-S(.9,2.8,foot),f3=1.-S(.25,.8,foot);
@@ -466,8 +497,10 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   float bank=S(.05,.95,seaS.z);
   float bed=max(d+.8,0.)*uSea[2].w*(1.+.35*(gust-.5))*exp2(2.4*(1.-bank));
   bed+=.00012*d*d;
+  bed=mix(bed,max(-overM,0.),flatK);
   vec3 fade=exp(-uSea[3].xyz*bed*2.);
   vec3 floorC=mix(vec3(.075,.078,.06)*(.7+.6*tMs),mix(vec3(.56,.52,.41),beach*.8,S(.0,.2,uSea[3].w)),sandy);
+  floorC=mix(floorC,mud,flatK);
   vec3 deep=uSea[2].xyz*(.84+.34*gust)*(.8+.42*lift);
   deep=mix(deep,vec3(.17,.21,.17),uSea[3].w*(1.-S(10.,150.,d))*sandy*(.55+.45*seaS.y));
   vec3 water=mix(deep,floorC,fade);
@@ -506,6 +539,9 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
     foam=max(foam,mix(rock*.6,S(1.-rock*1.1,1.3-rock,lace+.1),fine)*S(.12,.3,seaS.y));
     foam=max(foam,.8*late*sandy*cover);
   }
+  // A thin seam of foam runs along the edge of the tide.
+  foam*=1.-.8*flatK*(1.-S(.0,1.2,-overM));
+  if(flatK>.001)foam=max(foam,.45*flatK*(1.-S(.02,.11,abs(overM+.05)))*S(.45,.7,trN(r03(l,.9,1024.)+vec2(uTime*.12,0.)))*(1.-S(1.,4.,foot)));
   // A few whitecaps where the wind is stronger.
   if(d>60.&&f2>.001&&seaS.y>.3)foam=max(foam,.7*S(.8,.95,lift)*S(.62,.8,gust)*f2*seaS.y);
   foam=clamp(foam,0.,1.);

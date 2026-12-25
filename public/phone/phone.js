@@ -20,6 +20,7 @@ let EVC = null; import(/* @vite-ignore */ U('lib/ev-charge.js')).then(m => { EVC
 let airfields = []; import(/* @vite-ignore */ U('airports/layout.js')).then(m => { airfields = m.airports; }, () => {}); // 기체 급유할 공항(지도 앱)
 // 최근 결제 내역(lib/spend-log.js): 지갑 앱에 보이고, 폰 앱 결제도 적음
 let SL = null; import(/* @vite-ignore */ U('lib/spend-log.js')).then(m => { SL = m; }, () => {});
+let GD = null; import(/* @vite-ignore */ U('lib/game-day.js')).then(m => { GD = m; }, () => {}); // 31차 비평: 홈 화면 날짜는 게임 날짜 (시계를 밤에서 아침으로 넘기면 다음 날)
 // 안전안내문자(lib/safety-alerts.js): 실황이 폭염, 한파, 대설, 초미세먼지 기준을 넘으면 그 시도 이름으로 하루 한 번씩
 let SA = null; import(/* @vite-ignore */ U('lib/safety-alerts.js')).then(m => { SA = m; }, () => {});
 // 깃든 몸의 다음 월급날(lib/kr-holidays.js daysToPay)과 이번 달 실수령(god/body.js monthOf, 모형 추정)
@@ -55,12 +56,15 @@ const parseSTPT = ab => {
 };
 
 export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport, toggleCar, ws = {} }) {
+  const jobOf = n => { const o = n?.occupation || '', N = typeof G.npc === 'function' ? G.npc() : G.npc; return N?.occ?.(n) ?? (o === '무직' ? '동네 주민' : o); }; // 31차 비평: 직업 글을 사람 창, 프로필, 폰 목록이 같게 ('Local resident'와 'Unemployed'가 엇갈렸다)
   const style = new Promise((onload, onerror) => mkEl('link', { rel: 'stylesheet', href: U('phone/phone.css'), onload, onerror }, D.head));
   const [J, { colors, art, extra }, { streetMap, portraits }] = await Promise.all([
     fetch(new URL('data/phone.json', D.baseURI)).then(r => r.json()),
     import('./icons.js'), import('./views.js'), style,
   ]);
   const T = J.t, FA = J.fare, f = (k, v) => fmt(T[k], v);
+  // 31차 비평: 터치 화면에는 키보드가 없으니 '내 차 부르기 (F)'의 키 글자를 뺀다
+  if (D.body.classList.contains('mb-touch')) for (const k in T) if (typeof T[k] === 'string') T[k] = T[k].replace(/ \([A-Z]\)$/, '');
   J.apps = J.apps.filter(([id]) => !unavailable(id));
   J.dock = J.dock.filter(id => !unavailable(id));
   const WG = 'seoulworld-rpg.wage.v1', wageOf = () => { try { return JSON.parse(localStorage.getItem(WG)) || {}; } catch { return {}; } }, wageSet = o => { try { localStorage.setItem(WG, JSON.stringify(o)); } catch {} };
@@ -193,7 +197,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (!KP) return; const s0 = ldJ('seoulworld-rpg.kpass.v1', null); if (!(w > 0) && !(s0?.trips?.length && s0.m !== KP.monthKey())) return; /* 0이면 달이 바뀌었을 때 정산만 */
     const { s, done } = KP.kpassAdd(s0, w, gameHour() ?? 12, (curReg()?.label || '서울').split(' ')[0]); svJ('seoulworld-rpg.kpass.v1', s);
     if (!done) return;
-    const npc = typeof G.npc === 'function' ? G.npc() : G.npc, r = KP.kpassRefund(done, KP.kpassCat(+npc?.life?.n?.age, done));
+    const npc = typeof G.npc === 'function' ? G.npc() : G.npc, home = KP.kpassHome(npc?.life?.n), r = KP.kpassRefund(done, KP.kpassCat(+npc?.life?.n?.age, done, home), home);
     if (r.won > 0 && data.q?.addWon?.(r.won) !== false) msg(T.kpT, f('kpBack', { k: r.n, n: won(r.won) }));
   };
 
@@ -547,9 +551,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       agreeToMeet(u,n,sp,question);
     })}>${esc(question)}</button>` : '';
     setTimeout(drawChat);
-    return `<button class=chd data-k=${A(() => profile(chatU))}><i>${face(n)}</i><span><b>${esc(n.displayName)}</b><small>${esc(n.occupation || '')}, ${esc(n.districtShort || '')}</small></span><em>${T.pfOpen}</em></button>`
+    return `<button class=chd data-k=${A(() => profile(chatU))}><i>${face(n)}</i><span><b>${esc(n.displayName)}</b><small>${esc(jobOf(n))}, ${esc(n.districtShort || '')}</small></span><em>${T.pfOpen}</em></button>`
       + `<button class="lmb${lmOn ? ' on' : ''}" data-k=${A(lmT)}>${lmOn ? T.aiOn : T.aiOff}</button>`
-      + '<div id=ph-chat></div><div class=chips>' + check + ask + `<button class="ph-dial" data-k=${A(() => startCall(chatU, 'out'))}>${receiver}${T.dial}</button>` + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
+      + '<div id=ph-chat></div><div class=chips>' + check + ask + `<button class="ph-dial" data-k=${A(() => startCall(chatU, 'out'))}>${receiver}${T.dial}</button>` + (String(u).includes(':fam:') && J.qrF || J.qr).map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>' /* 31차: 가족에게는 가족다운 답 */
       + `<div class=cin><input id=ph-say placeholder="${T.sayPh}" autocomplete=off maxlength=120><button data-k=${A(() => say(view.querySelector('#ph-say')?.value))}>${T.send}</button></div>`;
   };
 
@@ -570,7 +574,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       : ll && (() => { const [x, z] = toXZ(ll.lat, ll.lon); setNav({ name: ll.label, x, z }); });
     const rel = (n.rel || []).map(([v, k]) => { const o = npc.who(v); return o ? `<button data-p=${PA(() => profile(v))}>${esc(J.rk[k] || '')} ${esc(o.displayName)}</button>` : ''; }).join('');
     pf.innerHTML = `<div class=hd><b>${T.pfT}</b><button data-p=${PA(pfClose)}>✕</button></div><div class=bd>`
-      + `<div class=top><i>${face(n)}</i><div><b>${esc(n.displayName)}</b><small>${f('pfSub', { a: n.age, s: esc(n.sex), d: esc(n.districtShort) })}</small><small>${esc(n.occupation || '')}</small></div></div>`
+      + `<div class=top><i>${face(n)}</i><div><b>${esc(n.displayName)}</b><small>${f('pfSub', { a: n.age, s: esc(n.sex), d: esc(n.districtShort) })}</small><small>${esc(jobOf(n))}</small></div></div>`
       + `<div class=aff><span>${friend ? J.rk.f : T.relL[a >= .5 ? 2 : a > .08 ? 1 : 0]}</span><div><i style="width:${X(4, R(a * 100))}%"></i></div></div>`
       + '<div class=btns>' + pb(T.pfChat, () => { pfClose(); openChat(u,friend); }, 'b') + (meet ? pb(ag ? T.pfMeet : T.pfLeisure, shut(meet)) : '') + pb(T.pfMore, () => { pfClose(); close(); G.openNpc(u); }) + '</div>'
       + li(T.pfHome, an.home?.label) + li(T.pfWork, an.work?.label) + li(T.pfLeis, ll?.label) + li(T.pfMar, n.marital_status) + li(T.pfFam, n.family_type) + li(T.pfHouse, n.housing_type) + li(T.pfEdu, n.education_level)
@@ -933,15 +937,15 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const ct = sv.ct.filter(c => !seen.has(c.u));
       const known = friends.map(n => {
         const a = npc.active.find(a => a.npc?.uuid === n.uuid);
-        return row(face(n),n.displayName,esc(lastOf(n.uuid) || n.occupation || ''),
+        return row(face(n),n.displayName,esc(lastOf(n.uuid) || jobOf(n)),
           a ? dist(H(a.x-P.x,a.z-P.z)) : esc(n.districtShort),() => npc.who(n.uuid) ? openChat(n.uuid,true) : refresh());
       }).join('');
       // 30분 안에 온 메시지(친구 답장, 결제 알림)는 맨 위에: 주변 시민 목록 아래에 묻혀 못 보던 것 (10차 비평)
       const fresh = x => Date.now() - x.at < 18e5, top = sv.msgs.filter(fresh).slice(0, 3);
-      return filterField('대화 또는 이름 검색') + (top.length ? h4(T.inbox) + top.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') : '') + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || n.occupation || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
+      return filterField('대화 또는 이름 검색') + (top.length ? h4(T.inbox) + top.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') : '') + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || jobOf(n) || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
         + (ct.length ? h4(T.contacts) + ct.map(c => row('💬', c.n, esc(c.l), ago(c.at), () => openChat(c.u))).join('') : '')
         + (npc ? btn(T.npcList, shut(() => G.openNpc()), 'k') : '') + h4(T.inbox)
-        + (sv.msgs.filter(x => !fresh(x)).map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') || note(T.noMsg));
+        + (sv.msgs.filter(x => !fresh(x)).map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') || note(T.noMsg));
     }],
     wx: [() => {
       const w = need('wx', () => G.ensureWeather()); if (!w) return wait;
@@ -959,7 +963,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       return `<div class="card balance"><b>KO-OP　/　${app("pay")[2]}</b>${glyph("pay")}${m(T.bal)}<div style="font-size:30px;font-weight:800;letter-spacing:-.03em">${won(Q.state.won)}</div>${m(f('lv', { l: 1 + F(sqrt(s.xp / 80)), x: s.xp.toLocaleString() }))}${mo?.gross ? m(f('payNext', { d: HD.daysToPay(), v: won(R(Math.max(0, mo.net - (wageOf().adv || 0)) / 1e4) * 1e4) }) + (wageOf().adv > 0 ? ' ' + f('payNextAdv', { v: won(wageOf().adv) }) : '')) : ''}</div>`
         + (gift ? card('개통 지원금', arr(T.telco, '+' + won(FA.gift))) : '')
         + card(T.rec, arr(T.gu, s.visitedDistricts + ' / 25') + arr(T.photos, s.photosTaken) + arr(T.jobN, Object.values(s.jobsDone).reduce((a, b) => a + b, 0) + T.times))
-        + (() => { const k = KP && ldJ('seoulworld-rpg.kpass.v1', null), npc = typeof G.npc === 'function' ? G.npc() : G.npc; if (!k || k.m !== KP.monthKey()) return ''; const c = KP.kpassCat(+npc?.life?.n?.age, k), r = KP.kpassRefund(k, c); return card(T.kpT, arr(T.kpN, k.trips.length + T.times) + arr(T.kpW, won(k.won)) + arr(T.kpR, c ? won(r.won) : T.kpNo) + m(T.kpNote)); })()
+        + (() => { const k = KP && ldJ('seoulworld-rpg.kpass.v1', null), npc = typeof G.npc === 'function' ? G.npc() : G.npc; if (!k || k.m !== KP.monthKey()) return ''; const home = KP.kpassHome(npc?.life?.n), c = KP.kpassCat(+npc?.life?.n?.age, k, home), r = KP.kpassRefund(k, c, home); return card(T.kpT, arr(T.kpN, k.trips.length + T.times) + arr(T.kpW, won(k.won)) + arr(T.kpR, c ? won(r.won) : T.kpNo) + m(T.kpNote)); })()
         + (() => { const M = SL?.monthSpend?.(); const E = M ? Object.entries(M.by).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]) : []; const P = M?.prev; if (!E.length && !P) return ''; /* 이번 달 쓴 돈: 아이콘별 합계, 많은 차례로 6개, 지난달 합계 */ return card(f('spendM', { m: +M.m.slice(5, 7) }), arr(T.spendSum, won(E.reduce((a, e) => a + e[1], 0)) + ' ' + m(f('spendN', { n: M.n }))) + E.slice(0, 6).map(([i, w]) => arr(esc(i), won(w))).join('') + (P ? arr(f('spendPrev', { m: +P.m.slice(5, 7) }), won(P.won) + ' ' + m(f('spendN', { n: P.n }))) : '')); })()
         + (() => { const L = SL?.recentSpend(8) || []; return L.length ? card(T.spendT, L.map(([t, i, n, w]) => arr(esc(i + ' ' + (globalThis.__i18n?.tr?.(n) ?? n)), '-' + won(w) + ' ' + m(((d, k) => d.slice(0, 10) === k ? d.slice(11, 16) : +d.slice(5, 7) + '/' + +d.slice(8, 10))(new Date(t + 9 * 36e5).toISOString(), new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10)))) /* 오늘이면 시각, 아니면 월/일(한국 시각) */).join('')) : ''; })()
         + btn(T.questOpen, shut(() => G.quests.toggle(true)), 'k') + note(f('fares', { s: won(tr?.sub ?? FA.sub), b: won(tr?.bus ?? FA.bus), k: won(FA.bike), t: won(tr?.taxiBase ?? FA.taxi) }));
@@ -1001,7 +1005,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         }, G.npc?.life?.n?.uuid);
       } catch { toast('선택한 시민의 일과를 불러오지 못했어요.'); }
     }, 'b') + '</div>' + h4(T.near) + nearPeople.map(({npc:n,x,z}) =>
-        row(face(n),n.displayName,esc(n.occupation || n.districtShort),dist(H(x-P.x,z-P.z)),() => profile(n.uuid))).join('')
+        row(face(n),n.displayName,esc(jobOf(n) || n.districtShort),dist(H(x-P.x,z-P.z)),() => profile(n.uuid))).join('')
         + btn(T.npcList, shut(() => G.openNpc()), 'k') + btn(app('msg')[2], () => go('msg'), 'k');
     }],
     // 피드: 시뮬레이션 세계를 들여다보는 창(public/phone/feed.js, 처음 열 때 받음)
@@ -1200,7 +1204,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       (G.phoneApps || []).forEach(addApp);
       const w = G.weather?.liveData, Q = data.q;
       const [task, info, run, at, head] = agenda(Q);
-      const date = new Date().toLocaleDateString(globalThis.__i18n?.on ? 'en-US' : 'ko-KR', { timeZone:'Asia/Seoul', month:'long', day:'numeric', weekday:'long' });
+      const date = new Date(GD?.gameNow?.() ?? Date.now()).toLocaleDateString(globalThis.__i18n?.on ? 'en-US' : 'ko-KR', { timeZone:'Asia/Seoul', month:'long', day:'numeric', weekday:'long' });
       const weather = w?.tempC != null ? `${R(w.tempC)}°` : '';
       const sky = skyNow();
       view.innerHTML = (folder >= 0 ? '' : `<div class=ph-w>
@@ -1474,7 +1478,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const tr = x => window.__i18n?.tr?.(x) ?? x; // 영어 모드: 틀을 먼저 옮기고 채운다
     const t = fmt(tr(t0), { me: tr(m.k === 'gc' ? (fem ? '할머니' : '할아버지') : old ? (fem ? '어머니' : '아버지') : (fem ? '엄마' : '아빠')) });
     const fc = me && npc?.citizens?.find(c => c.fam?.of === me.uuid && c.fam.k === m.k), nm = fc ? (window.__i18n?.on ? `${tr(fc.displayName)} (${m.l === '첫째' ? 'eldest child' : String(tr(m.l)).toLowerCase()})` : `${m.l} ${fc.displayName}`) : tr(m.l); /* 18차: 영어는 'Kwon Yunseo (eldest)' ('first Kwon Yunseo'였다) */ /* 가족 시민(family.js)의 이름 */
-    msg(f('famFrom', { n: nm }), t); toast(f('newText', { n: nm })); refresh();
+    msg(f('famFrom', { n: nm }), t, fc?.uuid); remember(fc?.uuid, t); if (fc) npc?.incoming?.(fc.uuid, t); toast(f('newText', { n: nm })); refresh(); // 31차 비평: 가족 문자도 눌러 그 사람 대화방(답장, 전화)으로
   };
   sv.nextF = X(sv.nextF || 0, Date.now() + 15e4);
   G.ensureUi?.().then(u => { u.addBusy?.(() => open || !!pfU || !!AI?.isWideOpen?.()); u.addHelp?.('📱 스마트폰', T.help); }, () => {});
@@ -1549,7 +1553,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, day = payDate();
       const crossed = !!lastPay && !!me?.uuid && lastPay.u === me.uuid && lastPay.day !== day; lastPay = me?.uuid ? { u: me.uuid, day } : null; /* 깃든 채로 자정을 넘긴 그 순간만 (새로 깃든 몸, 돌아온 몸은 walletOf, settleWallet이 이미 셈) */
       /* 19차 비평: 주거비는 실제 달력 1일이 아니라 게임 자정마다 하루 몫으로 낸다 (npc-ui.js dayEnd) */
-      if (crossed && ((BD.pays20 ?? BD.onLivelihood)?.(me) && HD.isBenefitDay ? HD.isBenefitDay() : HD.isPayDay()) && (sv.paid ||= {})[me.uuid] !== day) { /* 생계, 주거급여와 공무원 보수는 20일(kr-holidays benefitDay), 그 밖은 월급날 */ const mo = BD.monthOf(me, Date.now()); sv.paid[me.uuid] = day; save(); { const v = R((mo.net - mo.save + (mo.ye || 0) + (mo.hi || 0) + (mo.hb || 0) + (mo.ei || 0) + (mo.pt || 0) + (mo.rt || 0) + (mo.ct || 0) + (mo.ca || 0) + (mo.pen || 0)) / 100) * 100, pen = !(mo.gross > 0) && (+me.age >= 65 || !!mo.np); /* 일하지 않는 65세 이상은 연금(국민연금, 기초연금도 25일), 그 밖은 가족이 주는 생활비, 용돈 */ const wg = wageOf(), ad = Math.min(Math.max(0, v), wg.adv || 0); /* 13차: 깃들어 일하며 먼저 받은 임금(public/npc/life-pay.js)은 이 월급에서 뺀다 */ if (v > 0 && (v - ad <= 0 || data.q.addWon(v - ad) !== false)) { if (ad) { wg.adv -= ad; wageSet(wg); } const civ = mo.gross > 0 && !!BD.CIVIL?.test(me.occupation || ''), own = mo.gross > 0 && !civ && !!BD.SELF?.test(me.occupation || '') && !!T.ownIn; const farm = own && !!BD.FARM?.test(me.occupation || '') && !!T.farmIn; /* 농사짓는 시민은 농사 수입 */ const kid = !(mo.gross > 0) && !pen && +me.age < 25 && !!T.kidIn; /* 25세 아래 일 없는 몸은 부모님이 주는 용돈(body.js KID_ALLOW, STUDENT_ALLOW) */ /* 공무원은 보수(공무원보수규정) 말로, 가게 사장은 가게 수입 */ msg(civ && T.civFrom ? T.civFrom : farm ? T.farmFrom : own ? T.ownFrom : mo.gross > 0 ? T.payFrom : pen ? ((+me.age >= 65 && T.oldFrom?.[BD.oldSrc?.(me)]) || T.penFrom) : /* 65세 이상은 생활비 원천(body.js OLD_SRC)마다 보낸 이 */ BD.onLivelihood?.(me) ? T.livFrom : kid ? T.kidFrom : T.allowFrom, f(mo.save < 0 && T.dipIn ? 'dipIn' : civ && T.civIn ? 'civIn' : farm ? 'farmIn' : own ? 'ownIn' : mo.gross > 0 ? 'payIn' : kid ? 'kidIn' : 'allowIn', { v: won(v - ad), n: won(R(mo.net / 100) * 100), s: won(R(Math.abs(mo.save) / 100) * 100) })); if (ad) msg(T.payFrom, f('payAdv', { v: won(ad) })); for (const [k, t] of [['ye', 'payYe'], ['hi', 'payHi'], ['hb', (civ && T.payHbCivSeol ? 'payHbCiv' : 'payHb') + (mo.hbKind === '설날' ? 'Seol' : 'Chu')], ['ei', 'payEi'], ['pt', 'payPt'], ['rt', 'payRt'], ['ct', 'payCt'], ['ca', 'payCa'], ['pen', 'payPen']]) if (mo[k]) msg(k === 'pen' ? T.penFrom : T.payFrom, f(mo[k] > 0 || k === 'pt' || k === 'rt' || k === 'ct' ? t : k === 'hi' ? 'payHiOut' : 'payYeOut', { v: won(Math.abs(R(mo[k] / 100) * 100)) })); /* 월급 밖 몫은 따로 한 줄씩(번역이 문장 단위) */ toast(farm ? T.farmT : own ? T.ownT : mo.gross > 0 ? T.payT : kid ? T.kidT : T.allowT); } } }
+      if (crossed && ((BD.pays20 ?? BD.onLivelihood)?.(me) && HD.isBenefitDay ? HD.isBenefitDay() : HD.isPayDay()) && (sv.paid ||= {})[me.uuid] !== day) { /* 생계, 주거급여와 공무원 보수는 20일(kr-holidays benefitDay), 그 밖은 월급날 */ const mo = BD.monthOf(me, Date.now()); sv.paid[me.uuid] = day; save(); { const v = R((mo.net - mo.save + (mo.ye || 0) + (mo.hi || 0) + (mo.hb || 0) + (mo.ei || 0) + (mo.cc || 0) + (mo.pt || 0) + (mo.rt || 0) + (mo.ct || 0) + (mo.ca || 0) + (mo.pen || 0)) / 100) * 100, pen = !(mo.gross > 0) && (+me.age >= 65 || !!mo.np); /* 일하지 않는 65세 이상은 연금(국민연금, 기초연금도 25일), 그 밖은 가족이 주는 생활비, 용돈 */ const wg = wageOf(), ad = Math.min(Math.max(0, v), wg.adv || 0); /* 13차: 깃들어 일하며 먼저 받은 임금(public/npc/life-pay.js)은 이 월급에서 뺀다 */ if (v > 0 && (v - ad <= 0 || data.q.addWon(v - ad) !== false)) { if (ad) { wg.adv -= ad; wageSet(wg); } const civ = mo.gross > 0 && !!BD.CIVIL?.test(me.occupation || ''), own = mo.gross > 0 && !civ && !!BD.SELF?.test(me.occupation || '') && !!T.ownIn; const farm = own && !!BD.FARM?.test(me.occupation || '') && !!T.farmIn; /* 농사짓는 시민은 농사 수입 */ const kid = !(mo.gross > 0) && !pen && +me.age < 25 && !!T.kidIn; /* 25세 아래 일 없는 몸은 부모님이 주는 용돈(body.js KID_ALLOW, STUDENT_ALLOW) */ /* 공무원은 보수(공무원보수규정) 말로, 가게 사장은 가게 수입 */ msg(civ && T.civFrom ? T.civFrom : farm ? T.farmFrom : own ? T.ownFrom : mo.gross > 0 ? T.payFrom : pen ? ((+me.age >= 65 && T.oldFrom?.[BD.oldSrc?.(me)]) || T.penFrom) : /* 65세 이상은 생활비 원천(body.js OLD_SRC)마다 보낸 이 */ BD.onLivelihood?.(me) ? T.livFrom : kid ? T.kidFrom : T.allowFrom, f(mo.save < 0 && T.dipIn ? 'dipIn' : civ && T.civIn ? 'civIn' : farm ? 'farmIn' : own ? 'ownIn' : mo.gross > 0 ? 'payIn' : kid ? 'kidIn' : 'allowIn', { v: won(v - ad), n: won(R(mo.net / 100) * 100), s: won(R(Math.abs(mo.save) / 100) * 100) })); if (ad) msg(T.payFrom, f('payAdv', { v: won(ad) })); for (const [k, t] of [['ye', 'payYe'], ['hi', 'payHi'], ['hb', (civ && T.payHbCivSeol ? 'payHbCiv' : 'payHb') + (mo.hbKind === '설날' ? 'Seol' : 'Chu')], ['ei', 'payEi'], ['cc', 'payCc'], ['pt', 'payPt'], ['rt', 'payRt'], ['ct', 'payCt'], ['ca', 'payCa'], ['pen', 'payPen']]) if (mo[k]) msg(k === 'pen' ? T.penFrom : T.payFrom, f(mo[k] > 0 || k === 'pt' || k === 'rt' || k === 'ct' ? t : k === 'hi' ? 'payHiOut' : 'payYeOut', { v: won(Math.abs(R(mo[k] / 100) * 100)) })); /* 월급 밖 몫은 따로 한 줄씩(번역이 문장 단위) */ toast(farm ? T.farmT : own ? T.ownT : mo.gross > 0 ? T.payT : kid ? T.kidT : T.allowT); } } }
     }
     if (tk % 300 === 50) { /* 12월인데 올해 국가건강검진(city-interact J.checkup, 병원 메뉴)을 안 받은 대상자면 안내 문자 한 번 (연말 검진 몰림) */
       const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, d = new Date(Date.now() + 9 * 36e5), y = d.getUTCFullYear(), a = +me?.age, ck = ldJ('seoulworld-rpg.checkup.v1', {}) || {};

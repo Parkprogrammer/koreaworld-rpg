@@ -1,6 +1,6 @@
 # First Pangyo Techno Valley
 
-판교테크노밸리 (Sampyeong-dong), built the way `scripts/pangyo2` was: eleven areas, each one GLB of 2 draws with a standard and a detailed version, each its own pull request. The merge train takes at most 2 draws, 20,000 triangles and 2 MB from one.
+판교테크노밸리 (Sampyeong-dong), built the way `scripts/pangyo2` was: twelve areas, each one GLB of 2 draws with a standard and a detailed version, each its own pull request. The merge train takes at most 2 draws, 20,000 triangles and 2 MB from one.
 
 | Area | Buildings |
 |---|---|
@@ -13,10 +13,11 @@
 | `uspace` | Uspace 1 A and B, the five offices of lot 671, Twosun World, Medipost and the office beside it |
 | `square` | H Square N and S, Samhwan Hipex A and B |
 | `eastrow` | W Square, IDIS, Wemade, Dasan, Hancom, DTC |
-| `avenue-south` | South side of Pangyo-ro: Pangyo-ro 286, M Tower, Mirae Asset, Yura, SK Chemicals, Pangyo-ro 332, 338 and lot 688-1 |
-| `avenue-north` | North side of Pangyo-ro up to the hill: Pangyo-ro 295, lot next to it, D-Terrace, V Forum, lot 690, Cha Bio Complex, Hanwha R&D, LIG |
+| `avenue-south` | South side of Pangyo-ro: Hankook & Company Technoplex (Pangyo-ro 286), M Tower, Mirae Asset, Yura, SK Chemicals, Eco Hub (Pangyo-ro 332), KTNET (Pangyo-ro 338) |
+| `avenue-north` | North side of Pangyo-ro: Samyang Discovery Center (Pangyo-ro 295), Hanwha Future Technology Institute, D-Terrace, Venture Forum, Areum Broadcasting, Seongnam Pangyo Happy House (not on the map, placed by eye after an aerial picture) |
+| `avenue-hill` | East end of Pangyo-ro: Cha Bio Complex, Hanwha R&D, LIG, Smilegate Campus (Pangyo-ro 344). Split off because an area may be at most 600 m wide |
 
-Already modelled and left alone: Nexon, NHN, AhnLab, Solidspace and the gate shaped R&D center (`scripts/pangyo-towers`), Uspace 2, the fire station, the parks. Streets, trees and shop signs come from the game.
+Already modelled and left alone: Nexon, NHN, AhnLab, Solidspace and the gate shaped R&D center (`scripts/pangyo-towers`), Uspace 2, the fire station, the parks. Streets, trees and shop signs come from the game. Not built yet: the arched footbridge over Pangyoyeok-ro between H Square and Hipex, which an aerial picture shows.
 
 ## Work on one area
 
@@ -161,8 +162,8 @@ node tests/pangyo1.mjs
 | `avenue-south` | 11550, 18166 | SK 케미컬 | 3703 | 42.0 / 9 | clear blue glass, pale screen on the west part left out |
 | `avenue-south` | 11685, 18165 |  | 3500 | 42.0 / 9 |  |
 | `avenue-south` | 11780, 18161 |  | 1659 | 43.0 / 9 |  |
-| `avenue-south` | 11843, 18191 |  | 3528 | 39.0 / 10 |  |
-| `avenue-south` | 11865, 18194 |  | 257 | 8.0 / 2 |  |
+| `avenue-hill` | 11843, 18191 |  | 3528 | 39.0 / 10 |  |
+| `avenue-hill` | 11865, 18194 |  | 257 | 8.0 / 2 |  |
 | `avenue-north` | 11381, 18070 |  | 3001 | 40.0 / 9 |  |
 | `avenue-north` | 11494, 18072 |  | 2737 | 28.0 / 7 |  |
 | `avenue-north` | 11562, 18062 | 디테라스오피스텔 | 1609 | 24.0 / 6 |  |
@@ -170,16 +171,16 @@ node tests/pangyo1.mjs
 | `avenue-north` | 11652, 18068 | V forum | 1179 | 32.0 / 8 | blue glass |
 | `avenue-north` | 11684, 18071 |  | 773 | 28.0 / 7 |  |
 | `avenue-north` | 11701, 18064 |  | 1114 | 32.0 / 8 |  |
-| `avenue-north` | 11777, 18079 |  | 1169 | ? / ? |  |
-| `avenue-north` | 11783, 18026 |  | 1365 | ? / ? |  |
-| `avenue-north` | 11799, 18052 | 차바이오컴플렉스 | 5116 | ? / ? |  |
-| `avenue-north` | 11832, 18055 |  | 1316 | ? / ? |  |
+| `avenue-hill` | 11777, 18079 |  | 1169 | ? / ? |  |
+| `avenue-hill` | 11783, 18026 |  | 1365 | ? / ? |  |
+| `avenue-hill` | 11799, 18052 | 차바이오컴플렉스 | 5116 | ? / ? |  |
+| `avenue-hill` | 11832, 18055 |  | 1316 | ? / ? |  |
 | `avenue-north` | 11523, 17978 |  | 713 | ? / ? | traced outline.  |
 | `avenue-north` | 11530, 18009 |  | 396 | ? / ? | traced outline.  |
 | `avenue-north` | 11563, 17984 |  | 739 | ? / ? | traced outline.  |
-| `avenue-north` | 11635, 17972 | 한화테크윈 R&D센터 | 4367 | 24.0 / 6 |  |
-| `avenue-north` | 11649, 17937 |  | 1083 | 20.0 / 5 |  |
-| `avenue-north` | 11633, 17979 |  | 248 | 8.0 / 2 |  |
-| `avenue-north` | 11763, 17928 | LIG 디펜스 & 에어로스페이스 | 6018 | ? / ? |  |
-| `avenue-north` | 11726, 17955 |  | 166 | ? / ? |  |
-| `avenue-north` | 11784, 17963 |  | 306 | ? / ? |  |
+| `avenue-hill` | 11635, 17972 | 한화테크윈 R&D센터 | 4367 | 24.0 / 6 |  |
+| `avenue-hill` | 11649, 17937 |  | 1083 | 20.0 / 5 |  |
+| `avenue-hill` | 11633, 17979 |  | 248 | 8.0 / 2 |  |
+| `avenue-hill` | 11763, 17928 | LIG 디펜스 & 에어로스페이스 | 6018 | ? / ? |  |
+| `avenue-hill` | 11726, 17955 |  | 166 | ? / ? |  |
+| `avenue-hill` | 11784, 17963 |  | 306 | ? / ? |  |

@@ -1,5 +1,6 @@
 // The terrace before Donhwamun: size, stairs a person can take, the ground beneath it, and the same rows for looks and feet
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as THREE from 'three';
 import { heightAt } from '../scripts/bake-props.mjs';
 import { ChunkCollider } from '../src/streamer.js';
@@ -22,6 +23,19 @@ for (const [a, b, z0, z1, h] of treads) for (const u of [a + .1, 0, b - .1]) {
 for (let v = Z0 + .5; v < Z1; v += 2) for (const u of [-15.2, -8, 8, 15.2]) { const [x, z] = at(u, v); assert.ok(heightAt(x, z) < FLOOR + TOP - .05, `soil on the terrace at ${u}, ${v}`); }
 // From the street through the gate into the palace no step is higher than a stair
 for (const u of [-1, 0, 1]) for (let v = 36, last = foot(u, 36); v > -12; v -= .1) { const y = foot(u, v); assert.ok(Math.abs(y - last) < .3, `a step of ${(y - last).toFixed(2)} at ${v.toFixed(1)}`); last = y; }
+
+// East of the gate: hardly a rise up to the palace wall, which starts at the gate, reaches the street and is higher than a person on both sides
+const palace = lm.get('palace-changdeokgung'), solids = JSON.parse(fs.readFileSync(new URL('../public/data/landmarks-meta.json', import.meta.url))).meta.find(m => m.id === palace.id).coll;
+const inside = (pts, x, z) => { let r = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [a, b] = pts[i], [c, d] = pts[j]; if (b > z !== d > z && x < (c - a) * (z - b) / (d - b) + a) r = !r; } return r; };
+for (let i = 0; i <= 60; i++) {
+  // The bend of the two runs is at 33, -.5
+  const [u, v] = i < 28 ? [15 + i * 17.9 / 28, 0] : [33.2 + (i - 28) * 21.4 / 32, (i - 28) * 34.8 / 32 - .3], [x, z] = at(u, v);
+  const box = solids.find(q => q.pts && [[0, 0], [0, .35], [0, -.35]].some(([a, b]) => { const [X, Z] = at(u + a, v + b); return inside(q.pts, X - palace.x, Z - palace.z); }));
+  assert.ok(box, `a hole in the wall at ${u.toFixed(1)}, ${v.toFixed(1)}`);
+  const high = palace.y + box.h - heightAt(x, z);
+  assert.ok(high > 1.8 && high < 7, `wall ${high.toFixed(1)} m above the soil at ${u.toFixed(1)}, ${v.toFixed(1)}`);
+}
+for (let v = 1; v < 36; v += 2) for (let u = 17; u < 32 + v * .6; u += 2) { const y = heightAt(...at(u, v)); assert.ok(y < 39.7, `a heap of ${y.toFixed(1)} m before the wall at ${u}, ${v}`); }
 
 const scene = new THREE.Group(), mesh = createTerrace(THREE, scene, e.x, e.z), n = mesh.geometry.index.count / 3;
 assert.ok(n < 7000, n + ' triangles');
