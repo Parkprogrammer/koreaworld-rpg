@@ -22,7 +22,9 @@ for(let x=0;x<=350;x+=10)assert.equal(top(x,-290),0,'the stream stays free');
 
 const own=new Set([63,72,75,107,129,131,133,134,137]), c=decodeChunk(read('chunks/c_0_-1.bin'));
 c.buildings.forEach((b,i)=>{const n=b.pts.length/2;
-  if(own.has(i)){assert.ok(b.h<=9,'the old block is gone');for(let k=0;k<n;k++)assert.ok(top(b.pts[2*k],b.pts[2*k+1])>b.h-1.8,`old wall outside the model: #${i}`);return;}
+  if(own.has(i)){assert.ok(b.h<=9,'the old block is gone');
+    // Shop fronts stand a hand outside the wall, the stone foot of the deposit insurance hides its block.
+    for(let k=0;k<n;k++){const [x,z]=[b.pts[2*k],b.pts[2*k+1]],hit=top(x,z)>0,close=[-.5,.5].some(e=>[-.5,.5].some(f=>top(x+e,z+f)>0));assert.ok(i===134?hit:!hit&&close,`shop front of #${i}`);}return;}
   let a=0,d=0,w=0;for(let k=0;k<n;k++){a+=b.pts[2*k]/n;d+=b.pts[2*k+1]/n;w=Math.max(w,Math.abs(b.pts[2*k]-b.pts[0]));}
   if(w>1)assert.equal(top(a,d),0,`lot #${i} stands in a model`);});
 for(const r of c.roads)if(r.c<=5&&!r.b)for(let k=2;k<r.pts.length;k+=2)for(let t=0;t<=1;t+=.1){
