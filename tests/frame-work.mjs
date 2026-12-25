@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { createFrameWork, runAll } from '../src/frame-work.js';
 
-const busy = ms => { const t = performance.now(); while (performance.now() - t < ms); };
+// The clock of this test: only the work itself takes time, so a busy machine cannot change what a frame gets.
+let clock = 1000; performance.now = () => clock;
+const busy = ms => { clock += ms; };
 const tick = () => new Promise(r => setImmediate(r));
 
 // All at once: same value, every step taken.
