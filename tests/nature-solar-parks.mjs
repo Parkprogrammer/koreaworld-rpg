@@ -6,7 +6,7 @@ import { TILE, SEEN, MOST, PITCH, LONG, read, across, tables, shape, sizeAt } fr
 import { write, box } from '../scripts/bake-solar-parks.mjs';
 
 for (const s of ['bake-solar-parks', 'paint-solar-ground']) execFileSync(process.execPath, [`scripts/${s}.mjs`, '--check']);
-const D = 'public/data/solar/', { tiles } = JSON.parse(readFileSync(D + 'index.json', 'utf8')), load = (x, z) => { const b = readFileSync(`${D}p_${x}_${z}.bin`); return read(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+const D = 'public/data/solar/', { tiles } = JSON.parse(readFileSync('public/data/nature/solar-parks.json', 'utf8')), load = (x, z) => { const b = readFileSync(`${D}p_${x}_${z}.bin`); return read(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 let parks = 0, jeju = 0, big = 0; const inside = (R, x, z) => { const X = across(R, z); for (let i = 0; i + 1 < X.length; i += 2) if (x >= X[i] - .01 && x <= X[i + 1] + .01) return true; return false; };
 for (let i = 0; i < tiles.length; i += 3) for (const p of load(tiles[i], tiles[i + 1])) { // the reach in the index covers every park of the tile
   parks++; const [a, b, c, d] = box(p[0]), over = tiles[i + 2]; assert(a >= tiles[i] * TILE - over && c <= (tiles[i] + 1) * TILE + over && b >= tiles[i + 1] * TILE - over && d <= (tiles[i + 1] + 1) * TILE + over); assert(Math.hypot((a + c) / 2, (b + d) / 2) > 18000); if (b > 43e4) jeju++;

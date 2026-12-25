@@ -1,5 +1,5 @@
 // The solar parks of South Korea on their real outlines: rows of tables on Jeju, on the old salt ponds of Sinan and Jindo, in Haenam and on fields all over the country.
-//   Outlines: public/data/solar/ (scripts/bake-solar-parks.mjs), one 16 km tile at a time, fetched when a player comes near and dropped when he leaves.
+//   Outlines: public/data/solar/ with its list public/data/nature/solar-parks.json (scripts/bake-solar-parks.mjs), one 16 km tile at a time, fetched when a player comes near and dropped when he leaves.
 //   One instanced mesh, one draw call, no texture, no shadow pass, at most MOST tables of 14 triangles. Tables grow with the distance: far ones stand for 4 and 16 near ones.
 //   Tables stay off roads, buildings, water and woods of the game; those close to a walker are solid.
 //   ESTIMATED: rows (due south, 8 m apart, tables 4 m deep, tilted 23 degrees), posts, colours. Panels that float on lakes are left out.
@@ -106,7 +106,7 @@ if (glass > 0. && gl_FrontFacing) outgoingLight += fogColor * glass * (.045 + .7
   return {
     stats, get mesh() { return mesh; },
     tick(px, pz, ready, lamp) {
-      if (!index) { if (!asked && hypot(px, pz) > HOME) { asked = true; env.json('solar/index.json').then(d => { index = d.tiles; }, () => { asked = false; }); } return; }
+      if (!index) { if (!asked && hypot(px, pz) > HOME) { asked = true; env.json('nature/solar-parks.json').then(d => { index = d.tiles; }, () => { asked = false; }); } return; }
       if (lamp) U.uSunFill.value.copy(lamp).multiplyScalar(.3);
       const want = new Set(); for (let i = 0; i < index.length; i += 3) { const r = index[i + 2] + SEEN, x = index[i] * TILE, z = index[i + 1] * TILE; if (px > x - r && px < x + TILE + r && pz > z - r && pz < z + TILE + r) want.add(index[i] + '_' + index[i + 1]); }
       for (const k of PARKS.keys()) if (!want.has(k)) PARKS.delete(k); for (const k of want) if (!PARKS.has(k)) fetchTile(k);

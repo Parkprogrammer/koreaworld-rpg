@@ -1,11 +1,11 @@
-// Outlines of the solar parks of South Korea for public/nature/solar-parks.js -> public/data/solar/p_{gx}_{gz}.bin (16 km tiles) and index.json
+// Outlines of the solar parks of South Korea for public/nature/solar-parks.js -> public/data/solar/p_{gx}_{gz}.bin (16 km tiles) and the list public/data/nature/solar-parks.json
 // In: data/energy/solar-parks.json (Global Renewables Watch 2024 Q2, MIT; outlines marked 1 from OpenStreetMap contributors, ODbL). scripts/fetch-renewables.py wrote it.
-// A park lies in the tile of the middle of its box; index.json tells for each tile how far its parks reach over the edge.
+// A park lies in the tile of the middle of its box; the list tells for each tile how far its parks reach over the edge.
 // Tile, little endian: u16 parks, then per park: u8 rings; per ring: u16 corners, i32 x, i32 z of the first in metres, then i16 dx, i16 dz from corner to corner
 // Usage: node scripts/bake-solar-parks.mjs [--check]
 import fs from 'node:fs';
 import { TILE, read } from '../public/nature/solar-parks.js';
-const OUT = 'public/data/solar/', { floor, min, max, ceil } = Math;
+const OUT = 'public/data/solar/', LIST = 'public/data/nature/solar-parks.json', { floor, min, max, ceil } = Math;
 
 export function write(parks) {
   const n = 2 + parks.reduce((s, p) => s + 1 + p.reduce((q, r) => q + 10 + (r.length / 2 - 1) * 4, 0), 0), b = Buffer.alloc(n); let o = b.writeUInt16LE(parks.length, 0);
@@ -23,8 +23,8 @@ if (import.meta.url === 'file://' + process.argv[1]) {
     if (JSON.stringify(read(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length)).map(p => p.map(r => [...r]))) !== JSON.stringify(P)) throw Error(`tile ${k} does not read back`);
     files.set(`p_${k}.bin`, buf); bytes += buf.length; rows.push(gx, gz, ceil(over));
   }
-  files.set('index.json', Buffer.from(JSON.stringify({ source: 'Global Renewables Watch v1.0, 2024 Q2 (MIT; some outlines OpenStreetMap contributors, ODbL)', note: 'gx, gz, metres over the edge. scripts/bake-solar-parks.mjs', tiles: rows }) + '\n'));
-  if (check) { const have = fs.readdirSync(OUT); const bad = [...files].filter(([f, b]) => !have.includes(f) || !fs.readFileSync(OUT + f).equals(b)); if (bad.length || have.length !== files.size) { console.error('[STALE] node scripts/bake-solar-parks.mjs'); process.exit(1); } }
-  else { fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true }); for (const [f, b] of files) fs.writeFileSync(OUT + f, b); }
+  const list = Buffer.from(JSON.stringify({ source: 'Global Renewables Watch v1.0, 2024 Q2 (MIT; some outlines OpenStreetMap contributors, ODbL)', note: 'gx, gz, metres over the edge. scripts/bake-solar-parks.mjs', tiles: rows }) + '\n');
+  if (check) { const have = fs.readdirSync(OUT); const bad = [...files].filter(([f, b]) => !have.includes(f) || !fs.readFileSync(OUT + f).equals(b)); if (bad.length || have.length !== files.size || !fs.readFileSync(LIST).equals(list)) { console.error('[STALE] node scripts/bake-solar-parks.mjs'); process.exit(1); } }
+  else { fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true }); for (const [f, b] of files) fs.writeFileSync(OUT + f, b); fs.writeFileSync(LIST, list); }
   console.log(`${check ? '[OK] ' : ''}${src.length} solar parks in ${tiles.size} tiles, ${bytes} bytes, nearest to Seoul City Hall ${Math.round(min(...src.map(p => { const [a, b, c, d] = box(p[2]); return Math.hypot((a + c) / 2, (b + d) / 2); })))} m`);
 }
