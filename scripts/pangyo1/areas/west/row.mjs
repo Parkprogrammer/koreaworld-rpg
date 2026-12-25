@@ -1,5 +1,6 @@
 // The four offices between the Gyeongbu expressway and Pangyo-ro 255beon-gil, north to south. Mapped outlines (OpenStreetMap, ODbL), corners simplified.
 // Photographs of Ubiquoss by its architect (Haeahn, m.haeahn.com, project 736) were looked at, not copied. One of them shows all four from the expressway.
+// The street corner of no. 62 follows a press photograph of 2020.
 // No. 62, PharmaResearch, once Crucialtec: 10 storeys above ground, 3 below, 12,710 m2, 2014. No. 68, Ubiquoss: 16,486 m2. The storeys of the other three are as mapped.
 import { offset, groundSpan, ringArea, along, fin, slab, GLASS, GLOW } from '../../site.mjs';
 import { columns } from '../../../lib/district/facades.mjs';
@@ -17,17 +18,22 @@ function glassBox(a, ring, y0, floors, h, spec) {
   a.slab(ring, y0, 0x4b5a64, { down: true }); a.slab(ring, y0 + floors * h, 0x5c6a73);
 }
 
-// Deep blue glass. The front to the expressway is curved, with a glass box round two upper floors and a dark screen on the roof.
+// Blue glass. To the street a scatter of white upright panels, to the expressway fine lines on a curved front. A glass box wraps the north corner
+// below the top floor, a dark screen stands on the roof.
 export const pharma = (() => {
-  const R = [[10562, 17963.8], [10557.2, 17971.2], [10550.4, 17978.3], [10538.5, 17988], [10530, 17975.6], [10525.3, 17957.4], [10525.7, 17945.7], [10527, 17936.6], [10536.8, 17938.6]];
+  const R = [[10562, 17963.8], [10557.2, 17971.2], [10550.4, 17978.3], [10538.5, 17988], [10530, 17975.6], [10525.3, 17957.4], [10525.7, 17945.7], [10527, 17936.6], [10536.8, 17938.6]], F = 9, H = 3.95;
   return { lot: offset(R, 3), build(a) {
-    const blue = { band: .9, out: .16, wall: 0x4e6877, glass: 0x3a647f, bay: 2.4, line: 0x89a3b0 };
-    const top = office(a, R, { floors: 9, h: 3.95, lobby: 5.2, back: 1.6, core: [.42, .36], hex: 0x5a6a74, far: 0x4c6f86,
-      skin: (a, e, s) => s.i === 8 ? uprights(a, e, { ...s, bay: 1.8, post: .16, out: .3, group: 0, wall: 0x9db1bc, glass: 0x35617d }) : ribbons(a, e, { ...s, ...blue }) });
-    const y = top - 3 * 3.95, W = [[10527.6, 17966.4], [10525.3, 17957.4], [10525.7, 17945.7], [10527, 17936.6], [10525.5, 17936.2], [10524.1, 17945.5], [10523.7, 17957.6], [10526, 17967]];
-    a.walls(W, (e, i) => { if (i > 2) ribbons(a, e, { y0: y, floors: 2, h: 3.95, band: .35, out: .05, wall: 0x7fa9bd, glass: 0x3f86ab, bay: 1.5, lit: .1 }); });
-    a.slab(W, y, 0x41515b, { down: true }); a.slab(W, y + 7.9, 0x55636c);
-    a.walls(offset(R, -.6), (e, i) => { if (i > 2 && i < 8) { fin(a.b, e, 0, e.len, a.up(top + .6), a.up(top + 3.6), -.4, 0, 0x4d5860); for (let k = 1; k < 5; k++) e.quad(a.d, 0, e.len, a.up(top + .6 + k * .6), a.up(top + .66 + k * .6), .02, 0x353e44); } });
+    const top = office(a, R, { floors: F, h: H, lobby: 5.2, back: 1.6, core: [.42, .36], hex: 0x5a6a74, far: 0x4c7f9f, skin: (a, e, s) => {
+      if (s.i < 3) return ribbons(a, e, { ...s, band: .8, out: .14, wall: 0x6d9bb3, glass: 0x3a7ba3, bay: 2.4 });
+      uprights(a, e, { ...s, bay: 2.2, post: .1, out: s.i === 8 ? .1 : .2, group: 0, wall: 0x9cc0d2, glass: s.i === 8 ? 0x4a90b8 : 0x336c98, line: 0x7aa9c2, lit: .08 });
+      if (s.i !== 8) return;
+      const n = Math.round(e.len / 2.4), w = e.len / n;
+      for (let f = 0; f < F; f++) for (let c = 0; c < n; c++) if ((c * 2 + f * 3) % 5 < 3) { const x = c * w + (f % 2 ? .3 : 1.1); e.quad(a.b, x, x + .75, a.up(s.y0) + f * H + .3, a.up(s.y0) + (f + 1) * H + .25, .14, 0xe6ebee); }
+    } });
+    const y = top - 3 * H, wrap = [R[8], R[7], R[6], along(R[6], R[5], .55)], grown = offset(R, 1.4), W = [along(R[8], R[0], .36), ...wrap, along(grown[6], grown[5], .55), grown[6], grown[7], grown[8], along(grown[8], grown[0], .36)];
+    a.walls(W, (e, i) => { if (i > 3) ribbons(a, e, { y0: y, floors: 2, h: H, band: .3, out: .05, wall: 0x9fc4d6, glass: 0x4a8fbd, bay: 1.5, lit: .08 }); });
+    a.slab(W, y, 0x41515b, { down: true }); a.slab(W, y + 2 * H, 0x6f8b9a);
+    a.walls(offset(R, -.6), (e, i) => { if (i > 2 && i < 7) { fin(a.b, e, 0, e.len, a.up(top + .6), a.up(top + 3.6), -.4, 0, 0x4d5860); for (let k = 1; k < 5; k++) e.quad(a.d, 0, e.len, a.up(top + .6 + k * .6), a.up(top + .66 + k * .6), .02, 0x353e44); } });
     beds(a, R, 8); return { h: high(R, top + 2.4) };
   } };
 })();
@@ -55,7 +61,7 @@ export const ubiquoss = (() => {
       e.quad(a.b, 0, e.len, at(y0), at(y0 + F * H), -.35, 0x55737c, GLASS);
       for (let f = 0; f <= F; f++) {
         const y = y0 + f * H;
-        if (f < F) { fin(a.b, e, -.3, e.len + .3, at(y), at(y + .5), -.35, .3, stone); fin(a.b, e, 0, e.len, at(y + .62), at(y + 1), -.35, .08, 0x4a4b4f); }
+        if (f < F) { fin(a.b, e, -.3, e.len + .3, at(y), at(y + .5), -.35, .3, stone); e.quad(a.b, 0, e.len, at(y + .5), at(y + 1), -.02, 0x4a4b4f); }
         else { fin(a.b, e, 0, e.len, at(y - .2), at(y + 2.4), -.35, .14, stone); fin(a.b, e, -.35, e.len + .35, at(y + 2.1), at(y + 2.4), .14, .35, stone); }
         for (let c = 0; c < n; c++) {
           const s = c * w + w * .08;
