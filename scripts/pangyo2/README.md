@@ -67,7 +67,7 @@ The third valley lies in the triangle between the Yongin-Seoul Expressway, the G
 | A-2, 633 rental homes | under construction, homes ready 2027-01 | towers not published | taken to be the building site at x 9450 to 9660, z 17300 to 17395 (satellite, estimate) |
 | A-4, 1,150 homes | under construction, homes ready 2027-11 | 11 towers with the 766 homes for sale, 9 to 20 above | OpenStreetMap, x 9217 to 9562, z 17516 to 17886 |
 | Geumto elementary school | under construction | | OpenStreetMap, x 9107 to 9276, z 17640 to 17796 |
-| A-6, 203 homes | sale planned for 2026 | up to 10 above | not known |
+| A-6, 203 homes | sale planned, not started | up to 10 above, address Geumto-dong 384 ([listing](https://www.apply1st.co.kr/apt/11598)) | not known, no published plan with the lot was found |
 | Lot 3, an office | contract of 2025-12, 32 months | 5 below / 11 above | not known |
 
 - `areas/p3-core.mjs` holds the techno valley: `p3/north.mjs` (lot 1-3), `p3/west.mjs` (lots 1-1 and 1-2 and the footbridges) and `p3/lot2.mjs`. `p3/parts.mjs` sets the two street grids and the deck level of 80 m that all lots share. Which block carries which lot number is an estimate.
