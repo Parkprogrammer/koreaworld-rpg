@@ -5,7 +5,7 @@
 // tower is the high one are estimates.
 import { hash, pack } from './namsan-hotels.mjs';
 import { mix, pair } from './severance-towers.mjs';
-import { turn } from './ring-walls.mjs';
+import { insetEach, turn } from './ring-walls.mjs';
 import { jitter, shops, tools } from './cheonggye-towers.mjs';
 
 const {abs,floor,hypot,max,min,sin,cos,atan2,PI,tan}=Math;
@@ -25,9 +25,8 @@ const arc=(list,i,r,n,c)=>{const N=list.length,[x,z,k]=list[i],a=list[(i+N-1)%N]
   const out=[];for(let j=0;j<=n;j++){const w=from+turnBy*j/n;out.push([cx+r*cos(w),cz+r*sin(w),j<n?c:k]);}
   return [...list.slice(0,i),...out,...list.slice(i+1)];};
 const along=([a,b],[c,d],m)=>{const l=hypot(c-a,d-b);return [a+(c-a)*m/l,b+(d-b)*m/l];};
-// Every wall of a ring moved in by its own distance.
-const shrink=({q,t},d)=>({t,q:q.map((p,i)=>{const n=q.length,line=(j)=>{const a=q[j],b=q[(j+1)%n],l=hypot(b[0]-a[0],b[1]-a[1]),e=(b[0]-a[0])/l,f=(b[1]-a[1])/l,m=d(t[j],j);return [a[0]-f*m,a[1]+e*m,e,f];};
-  const [a,b,e,f]=line((i+n-1)%n),[c,g,h,k]=line(i),D=e*k-f*h; if(abs(D)<1e-6)return [c,g]; const s=((c-a)*k-(g-b)*h)/D; return [a+e*s,b+f*s];})});
+// Every wall moved in by its own distance, which depends on its kind.
+const shrink=({q,t},d)=>({t,q:insetEach(q,i=>d(t[i]))});
 
 // ---- outlines ----
 export const MESARING=typed(arc([[114.2,673.1,'north'],[170.4,659.2,'east'],[164.1,695.7,'south'],[115.5,693.6,'west']].map(([a,b,k])=>[...local([a,b]),k]),1,6,6,'round'));
