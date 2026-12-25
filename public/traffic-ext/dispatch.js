@@ -704,8 +704,8 @@ export function createDispatch(c) {
     dispose() { for (const r of [...runs]) end(r, 'cancel', false, false); for (const h of [...homes]) drop(h.ag); for (const s of services) s.dispose?.(); services.length = 0; F?.dispose(); F = null; },
   };
   const join = p => p.then(m => { if (!c.closed()) services.push(m.createService({ ...c, dispatch: api, G })); }).catch(e => console.warn('[dispatch]', e));
-  let F = null; // 소방서 차고 앞면 (station-front.js)
-  if (c.coll?.hits && c.scene) import('./station-front.js').then(m => { if (!c.closed()) F = m.createStationFronts(c, { bases: () => DB?.fire || [], front, at }); }).catch(e => console.warn('[dispatch]', e));
+  let F = null; // 경찰서, 소방서, 병원의 건물 (base-buildings.js)
+  if (c.coll?.hits && c.scene) import('./base-buildings.js').then(m => { if (!c.closed()) F = m.createBaseBuildings(c, { bases: () => ['fire', 'hospital', 'police', 'box'].flatMap(k => DB?.[k] || []) }); }).catch(e => console.warn('[dispatch]', e));
   join(import('./ambulance.js'));
   join(import('./fires.js'));
   join(import('./accident.js'));
