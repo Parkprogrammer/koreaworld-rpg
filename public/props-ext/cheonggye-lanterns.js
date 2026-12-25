@@ -32,8 +32,9 @@ export function frame(D, s) {
 const under = (D, s, pad) => (D.cross || []).some(([a, b]) => s > a - pad && s < b + pad);
 const stones = (D, s, pad) => (D.rows || []).some(r => Math.abs(r - s) < pad);
 
+const CORNERS = [[-1, -1], [-1, 1], [1, 1], [1, -1]];
 /** Layout only (no THREE). pile: the points and patches of every object; pieces: [s, kind, x, z]; rows: walkway lantern feet [x, z, side];
- *  pools: light on the water or walkway [x, y, z, height of the light, size of it, rgb, reflects (1 on water)]. */
+ *  pools: light on the water or walkway [x, y, z, height of the light, size of it, rgb, reflects (1 on water), heights of its corners as the water falls]. */
 export function layout(D) { const it = steps(D); for (;;) { const r = it.next(); if (r.done) return r.value; } }
 /** The same in small steps, for the time that frames leave over (src/frame-work.js). */
 export function* steps(D) {
@@ -46,7 +47,7 @@ export function* steps(D) {
     const w = Math.min(1.5, F.half - .5), turn = Math.floor(k / KINDS.length), on = (a, b) => [F.x + F.ux * a + F.nx * (F.mid + b), F.z + F.uz * a + F.nz * (F.mid + b)], [cx, cz] = on(0, 0);
     MAKE[kind](pile.open(cx, F.water, cz, F.ux, F.uz, kind), w, turn);
     yield;
-    const [h, r, c] = shed(kind, turn); pools.push([cx, F.water + .03, cz, h, r, c, 1]);
+    const [h, r, c] = shed(kind, turn); pools.push([cx, F.water + .03, cz, h, r, c, 1, CORNERS.map(([i, j]) => frame(D, at + (i * F.ux + j * F.uz) * (r + 6)).water + .05)]);
     pieces.push([+at.toFixed(1), kind, cx, cz]);
     // a few lotus lamps floating beside the piece
     for (let j = 0; j < 4; j++) {
@@ -129,9 +130,9 @@ export function meshes(THREE, L, U, low = false) {
   const body = new THREE.Mesh(g, m); body.name = 'cheonggye-lanterns-levels'; body.castShadow = body.receiveShadow = true; body.raycast = () => {};
   if (low) return { body, pool: null };
   const P = [], C = [], S = [], I = [];
-  for (const [x, y, z, h, r, c, wet] of L.pools) {
+  for (const [x, y, z, h, r, c, wet, ys] of L.pools) {
     const e = r + (wet ? 6 : 1.6), b = P.length / 3, k = wet ? 1.5 : .8;
-    for (const [i, j] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) { P.push(x + i * e, y, z + j * e); C.push(c[0] * k, c[1] * k, c[2] * k); S.push(i * e, j * e, wet ? h : -h, r); }
+    for (const [q, [i, j]] of CORNERS.entries()) { P.push(x + i * e, ys?.[q] ?? y, z + j * e); C.push(c[0] * k, c[1] * k, c[2] * k); S.push(i * e, j * e, wet ? h : -h, r); }
     I.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
   const pg = new THREE.BufferGeometry(), f = (k, a, s) => pg.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), s)); f('position', P, 3); f('color', C, 3); f('aSpot', S, 4); pg.setIndex(I); pg.computeBoundingSphere();
