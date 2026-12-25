@@ -143,8 +143,9 @@ rdRough=.8;\
 }
 else if(rdDet>1.5&&rdDet<2.5){\
 float ac=vRdUv.x,al=vRdUv.y,hw=vColor.r*30.,ow=step(.5,vColor.g),ha=step(.5,vColor.b),aa=clamp(max(fwidth(ac),.016),.016,.11),pnt=0.;\
-if(al>=0.&&al<=3.6&&abs(ac)<hw-.52){\
-float stripe=ac+(vColor.g<-.5?vColor.g+4.:0.),zf=abs(fract(abs(stripe)/.96+.5*floor((hw-.275)/.48))-.5);\
+// Whole bars, stretched a little so that the outermost ones end 10 cm from the kerb. Negative green brings its own grid (hd-paint.js).
+if(al>=0.&&al<=3.6&&abs(ac)<hw-.1){
+float zn=floor((hw+.385)/.48),zs=vColor.g<-.5?ac+vColor.g+4.:ac*(.48*zn-.24)/(hw-.1),zf=abs(fract(abs(zs)/.96+.5*zn)-.5);
 pnt=max(pnt,(1.-S(.24-aa,.24+aa,zf))*S(0.,.05,al)*(1.-S(3.55,3.6,al)));\
 }\
 if(ha>.5&&al>=5.05&&al<=5.52){\
@@ -164,7 +165,7 @@ pnt=q<.08?step(-.08,q):pnt*step(.3,q);\
 if(vColor.g<-.5&&abs(vColor.b-4.)>1.)discard;\
 // Bars narrower than a pixel cannot be cut out one by one: they would come and go as the view moves. Show their share instead.
 float zFar=S(.6,1.5,rdAx);
-if(al<=3.6)pnt=mix(pnt,.5*S(-.05,.05,al)*(1.-S(3.55,3.65,al))*step(abs(ac),hw-.52),S(1.75,4.,rdAx));
+if(al<=3.6)pnt=mix(pnt,.5*S(-.05,.05,al)*(1.-S(3.55,3.65,al))*step(abs(ac),hw-.1),S(1.75,4.,rdAx));
 if(pnt<mix(.48,.03,zFar))discard;
 float wr=.84+.12*trN(r03(vR01L.xz,1.3,1024.))+.06*trN(r03(vR01L.xz,6.5,1024.));\
 diffuseColor.rgb=vec3(.67,.66,.62)*wr;\
@@ -247,6 +248,7 @@ float med=max(0.,-.05*(vRdLine.w+1.)),origin=.5;\
 isBus-=isCb;\
 isRbt-=isCb;\
 bool sharedRoad=med>=.49&&ow>.5&&isExp<.5;\
+float ribbonX=ac;\
 if(sharedRoad){\
 origin=med;\
 ac=abs(ac+hw-med)-hw+med;\
@@ -281,8 +283,9 @@ if(uWet>.01){
 }
 RoadAge age=RoadAge(1.,0.,0.,0.);
 if(uRoadAge>.5){
-    float jl=(laneF-floor(laneF+.5))*lw;
-  age=roadAge(vec2(ac,al),uvDx,uvDy,-hw+.6,hw-.6,jl,floor(laneF+.5),1.-isExp);
+  // Lanes are counted from the middle on both sides. Keep the side, or cracks and tar on the centre line come out mirrored.
+  float jl=(laneF-floor(laneF+.5))*lw,roadSide=(sharedRoad?ribbonX+hw-med:isOne>.5?1.:ac)<0.?-1.:1.;
+  age=roadAge(vec2(ribbonX,al),uvDx,uvDy,-hw+.6,hw-.6,jl*roadSide,floor(laneF+.5)*roadSide,1.-isExp);
   // Oil drips between the wheels, tyres scrub the stone pale either side.
   float oil=(1.-S(.05,.52,abs(laneU-.5)*lw))*inRoad*S(-1.,2.,jDist)*(1.+1.1*(1.-S(5.,20.,jDist)));
   col*=1.32*age.tone*(1.-(.13+.22*S(.02,.3,-age.loss))*oil)*(1.+.17*wt);
@@ -430,12 +433,16 @@ if(rdDet>.005){\
 float pe=rdDet*25.-abs(vRdUv.x)*5.,pn=trN(r03(vR01L.xz,.9,1024.))*.72+trN(r03(vR01L.xz,3.7,1024.)+2.3)*.28;\
 pathEdge=pe-(pn*.3-.06);\
 if(pathEdge<0.)discard;\
+if(rdDet>.25){pathEdge=pe-6.25;if(pathEdge<0.)discard;}\
 }\
 // Asphalt that fills a rounded junction corner (sidewalk-corners.js) belongs to the carriageways it joins: same tone and age.
 bool fillet=rdDet>=-.005&&rdDet<=.005&&vRdUv.y<-8.;
 diffuseColor.rgb=vColor.rgb*.68;\
 float grit=stNear>.99&&stRoad>.5?.5+stGrain:rdGrit(rdFw);\
-if(fillet)diffuseColor.rgb=vec3(1.03,1.,.96)*(vColor.r*.78*(uRoadAge>.5?1.32:1.)*(.90+.14*mac)*(.93+.14*grit));
+// Alleys under 5 m have no lane code and land here too. They are the same asphalt as the street they open on: at half its tone
+// their ends lay on it as dark squares. Brown lanes for people keep their colour.
+bool lane=fillet||(abs(rdDet)<=.005&&vColor.r-vColor.b<.05);
+if(lane)diffuseColor.rgb=vec3(1.03,1.,.96)*(min(vColor.r,.2)*.78*(uRoadAge>.5?1.32:1.)*(.90+.14*mac)*(.93+.14*grit));
 else diffuseColor.rgb*=(.76+.08*mac)*(.94+.12*grit);
 if(uRoadAge>.5&&rdDet>=-.005){
   vec2 rp=fillet?stPos:vRdUv*5.;
@@ -443,6 +450,17 @@ if(uRoadAge>.5&&rdDet>=-.005){
   diffuseColor.rgb*=age.tone;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026),.75*age.seam);
   diffuseColor.rgb*=1.-.72*age.crack;
+}
+// Cycle path on a river bank (.25 more than a footpath, road-structs.js): dark asphalt, a yellow centre line in 3 m dashes and white lines
+// along both edges. Colours and widths follow the usual Han River cycle path, the dash is an estimate.
+if(rdDet>.25&&rdDet<.5){
+  float across=abs(vRdUv.x)*5.,along=vRdUv.y*5.,soft=max(rdAx,.012),wear=.62+.3*S(.25,.6,mac)+.08*grit;
+  float centre=(1.-S(.05,.05+soft,across))*S(0.,.06,abs(fract(along/6.)-.5)-.25);
+  float rim=1.-S(.05,.05+soft,abs(across-1.36));
+  float thin=min(1.,.1/soft);
+  diffuseColor.rgb*=vec3(.8,.82,.85);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.41,.03),centre*wear*thin);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.56,.54),rim*wear*thin);
 }
 diffuseColor.rgb*=(1.+stGrain*1.85)*(1.-stWear);
 rdRough=.88+.06*(grit-.5);

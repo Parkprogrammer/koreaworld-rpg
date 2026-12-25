@@ -9,6 +9,9 @@ import earcut from './earcut.js';
 import { hillHome, hillTile, hillView } from '../structs/hill-paint.js';
 import { groundOf, coverGround, dressTile, lotOf } from './campus-ground.js';
 import { beachGround, MARGIN as BEACH_M } from './beach-ground.js';
+import { tablesFor, indexRows, freshIn, fitBases } from '../traffic-ext/base-rows.js';
+import { createDeckSurvey } from '../structs/deck-survey/page.js';
+import { decodeTunnels, tunnelIndex, cutBores, gradeMouths } from '../structs/korea-tunnels.js';
 export default function make(__lib) {
 const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, firstFile, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
 const { detectSeoulDistrictStrict, heroLandmarkExclusion, overlapsHeroLandmark } = Dist;
@@ -968,7 +971,36 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       for (let i = 0; i < np * 2; i += 2, o += 4) { pts[i] = ox + dv.getInt16(o, true) * .1; pts[i + 1] = oz + dv.getInt16(o + 2, true) * .1; }
       out[k] = { c, w, flags, pts };
     }
-    return out.flatMap(pedR);
+    const all = out.flatMap(pedR), B = kp ? null : await tunnels('all');
+    return B ? cutBores(all, B.at(tx, tz)) : all;
+  };
+  // Road tunnels outside Seoul (public/structs/korea-tunnels.js). One small table for the country. While it is missing the
+  // roads stay on the ground as before, and a later chunk asks again.
+  const tunnels = tileFiles(1, async (_, signal) => {
+    const r = await fetch(assetUrl('data/korea-tunnels.bin'), { signal });
+    if (!r.ok) throw Error('Missing tunnel table');
+    return tunnelIndex(decodeTunnels(await r.arrayBuffer()));
+  });
+  const deckSurvey = createDeckSurvey({ assetUrl, tileFiles }); // surveyed viaducts and bridges
+  // Ground at both mouths, from the same DEM tiles as the terrain. A sample taken from the 2 km overview is not kept.
+  const mouthGround = async ([x, z], sig) => {
+    const [la, lo] = toLL(x, z), mx = Mf(l2x(lo, 14)), my = Mf(l2y(la, 14)), h16 = await getH16(14, mx, my, sig);
+    return h16 ? [Mx(0, sampleH16(new Map([[`${mx}_${my}`, h16]]), 14, la, lo)), 1] : [macroHeightAt(x, z), 0];
+  };
+  const levelTunnels = async (tx, tz) => {
+    const B = await tunnels('all'); if (!B) return;
+    await Promise.all(B.at(tx, tz).map(async t => {
+      if (t.sure) return;
+      const [[a, sa], [b, sb]] = await Promise.all([mouthGround(t.P[0]), mouthGround(t.P.at(-1))]);
+      t.ya = a; t.yb = b; t.sure = sa && sb;
+    }));
+  };
+  const levelled = t => t.ya != null;
+  const boresOf = (tx, tz) => tunnels.peek('all')?.at(tx, tz).filter(levelled).map(({ id, P, D, L, w, ya, yb }) => ({ id, P, D, L, w, ya, yb }));
+  const tunnelsNear = (x, z, r) => {
+    const B = tunnels.peek('all'), out = new Set(); if (!B) return [];
+    for (let a = Mf((x - r) / CHUNK_SIZE); a <= Mf((x + r) / CHUNK_SIZE); a++) for (let b = Mf((z - r) / CHUNK_SIZE); b <= Mf((z + r) / CHUNK_SIZE); b++) for (const t of B.at(a, b)) if (levelled(t)) out.add(t);
+    return [...out];
   };
   const readSlot = async (tx, tz, missing) => {
     await readyP;
@@ -1292,6 +1324,11 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       if (dh === null && fw[1] < 1) { noDem[q] = 1; anyNoDem = true; }
       if (h <= .12 && mc === 3) cover[q] = 3; else { heights[q] = Mx(0, h); /* no OSM map tiles (offline, blocked): WorldCover water near sea level stands in for the sea */ const l = lcAt(wx, wz); if (l === 13 || l === 14) { lcW[q] = 1; if (!mvts.length && seaFb && (h < 4 || dh === null && l === 14)) { cover[q] = 3; heights[q] = 0; continue; } } cover[q] = l < 13 ? (hasL[q] = 1, l) : mc === 3 ? 2 : mc; }
     } }
+    if (land) { // level ground where a road goes into a tunnel (public/structs/korea-tunnels.js)
+      const B = await tunnels('all'), near = new Set();
+      for (let a = -1; a < 3; a++) for (let b = -1; b < 3; b++) for (const t of B?.at(tx * 2 + a, tz * 2 + b) || []) near.add(t);
+      if (near.size) gradeMouths(heights, n, cell, x0, z0, near, (x, z) => sampleH16(dMap, zm, ...toLL(x, z)), q => cover[q] === 3);
+    }
     await brk();
     // [BLDG-C] Building bumps (gpu-a shots-1215-k: Daegu Dongseongno ds1 63.3 m against 48 to 53 m around, 36 m within 60 m; Gwangju Chungjang-ro
     // cr2 65.9 m against 52 to 56 m, the road rising like a mound). The terrarium DEM here is SRTM, a radar surface model: dense city blocks read
@@ -1743,6 +1780,14 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     return encodeTerrainTile({ tx, tz, cell, n, halo, heights, cover });
   }
 
+  // 경찰서, 소방서, 병원 건물의 표 (traffic-ext/base-rows.js). 받지 못하면 건물은 자료 그대로 서고 다음 칸에서 다시 받는다
+  const baseFiles = tileFiles(8, async (id, signal) => {
+    const r = await fetch(assetUrl('data/base-buildings/' + id + '.json'), { signal });
+    if (!r.ok) throw Error('Missing base buildings');
+    return indexRows((await r.json()).rows);
+  });
+  const basesIn = async (tx, tz) => (await Promise.all(tablesFor(tx * CHUNK_SIZE + 250, tz * CHUNK_SIZE + 250, O).map(baseFiles))).flatMap(m => m?.get(`${tx},${tz}`) || []);
+
   let hEx = null;
   const folkEx = () => [...heroEx().filter(e => FOLK_GROUND.test(e.id)), ...precinctXZ.filter(c => c[3] === 3 && !c[4]).map(folkCircle)];
   const heroEx = () => hEx ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr).map(l => heroLandmarkExclusion(l, lo => (lo - O.lon) * O.kx, la => (O.lat - la) * O.kz));
@@ -1787,9 +1832,9 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     const needsAtlas = !atlas, key = `${tx >> 5}_${tz >> 5}`;
     let gaps;
     const missing = (files, name) => (gaps ??= []).push([files, name]);
-    const [mvts, sk, rSlot] = await Promise.all([
+    const [mvts, sk, rSlot, bases] = await Promise.all([
       vectorMap.box(cx0 - 25, cz0 - 25, cx1 + 25, cz1 + 25, missing),
-      readSlot(tx, tz), readRoadSlot(tx, tz),
+      readSlot(tx, tz), readRoadSlot(tx, tz), basesIn(tx, tz),
     ]);
     await kBrk();
     // same 8 ms breaks as buildTerrain: a dense city chunk (Daegu centre) took 121 ms in one task after its inputs arrived
@@ -1852,6 +1897,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       markB(b.cx, b.cz);
       bCands.push({ h: b.h, k: b.k, hEst: b.hEst, flags: b.flags, outline: b.outline, pts: b.pts, cx: b.cx, cz: b.cz, x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, score: b.h * 4 + Mn(700, b.a) + 25 });
     }
+    for (const b of freshIn(bases, tx, tz)) { bCands.push({ ...b, flags: packRoofFlags(0, 4) }); markB(b.cx, b.cz); }
     const zP = []; for (const m of mvts) for (const z of m.z) if (ovl(z, cx0, cz0, cx1, cz1) && z.zk >= 3) zP.push(z);
     const inH = hanokXZ.some(([hx, hz, r2]) => (cx0 + 250 - hx) ** 2 + (cz0 + 250 - hz) ** 2 <= r2);
     for (const m of mvts) for (const b of m.b) {
@@ -1946,6 +1992,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     }
     // OSM 기독교 예배소(교회,성당) 점이 든 주거,공공 건물(전국 자료엔 종교시설이 k 4)은 종교 k 5로: 옥상 첨탑,십자가(civic-props)와 종교 외벽색. 상가(k 3) 안 교회는 상가 그대로
     for (const m of mvts) for (const p of m.p) if (p[4]) { const b = bCands.find(o => (o.k === 4 || o.k === 2 || o.k === 7 || !o.k) && o.h >= 6 && o.h <= 30 && pip(p[0], p[1], o.pts)); if (b) b.k = 5; }
+    fitBases(bases, bCands, b => { b.flags = packRoofFlags(0, 4); });
     // 청크당 건물 상한: m_ 타일 900동(scripts/patch-korea-buildings-overture.mjs M_CAP) + OSM 빈틈. 서울 청크는 같은 워커로 1,449동까지 짓는다
     if (bCands.length > REGIONAL_BLDG_CAP) bCands.sort((a, b) => b.score - a.score).length = REGIONAL_BLDG_CAP;
     const signs = [], seenP = new Set(), addSign = (px, pz, cat, nm) => {
@@ -1960,6 +2007,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     if (owner !== north && north?.owns(tx, tz)) throw new DOMException('Region changed', 'AbortError');
     // Never retain a temporary MVT or overview substitute as the final
     // source for a listed cell. A successfully decoded empty slot is final.
+    await Promise.all([levelTunnels(tx, tz), deckSurvey.ready(tx, tz)]);
     const result = { raw: encodeRegion(tx, tz, bCands, paths), signs, reach: roadReach(tx,tz,paths) };
     const noBuildings = sk === undefined && mSet.has(key), noRoads = !rSlot && rSet.has(key);
     if (needsAtlas || noBuildings || noRoads || gaps)
@@ -2026,7 +2074,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); north?.relief?.light(hex); },
     buildTerrain, dressTile, lotOf, buildChunk, roofCaps, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
-    roadNamesAt, get nameRev() { return vectorMap.nameRev; },
+    roadNamesAt, boresOf, decksOf: deckSurvey.of, tunnelsNear, get nameRev() { return vectorMap.nameRev; },
     hasLakeEntry: (tx, tz) => lakeC.has(`${tx},${tz}`),
     demMissed: (tx, tz) => demMiss.has(`${tx},${tz}`), demWait,
   };

@@ -7,7 +7,7 @@ import { createCrew } from './emergency-crew.js';
 import { HOSE } from '../people/gestures.js';
 
 const { sin, cos, atan2, hypot, min, max, abs, random, PI } = Math;
-const RUN = 3.4, WALK = 1.7, JET = 17, G = 9.8;          // 장비를 멘 걸음 m/s, 관창을 떠나는 물의 빠르기(추정)
+const RUN = 4.2, WALK = 3, JET = 17, G = 9.8;          // 장비를 메고 뛰는 빠르기, 끄고 돌아갈 때 m/s, 관창을 떠나는 물의 빠르기(추정)
 const RINGS = 58, SIDES = 7, DROPS = 340;
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (x, a, b) => min(b, max(a, x)), turn = a => atan2(sin(a), cos(a));
 
@@ -89,7 +89,7 @@ export function createFireCrew(ctx) {
   let crew = [], S = null;
   function recruit(key) {
     if (crew.length) return;
-    crew = [0, 1, 2].map(i => { const m = people.add({ id: 'fire-' + key + '-' + i, dress: turnout, x: 0, z: 0, color: 0xa48c62 }); m.o.name = 'firefighter'; m.o.visible = false; return Object.assign(m, { i, way: [], out: false, doing: null, wait: 0 }); });
+    crew = [0, 1, 2].map(i => { const m = people.add({ id: 'fire-' + key + '-' + i, dress: turnout, x: 0, z: 0 }); m.o.name = 'firefighter'; m.o.visible = false; return Object.assign(m, { i, way: [], out: false, doing: null, wait: 0 }); });
   }
   const world = (m, p) => { const k = m.n.d?.body?.size || 1, s = sin(m.yaw), c = cos(m.yaw); return [m.x + (p[0] * c + p[2] * s) * k, m.y + p[1] * k, m.z + (p[2] * c - p[0] * s) * k]; };
   const T = (x, z) => [S.t.x + S.t.fz * x + S.t.fx * z, S.t.z - S.t.fx * x + S.t.fz * z]; // 소방차 기준 자리(+x 왼쪽, +z 앞)

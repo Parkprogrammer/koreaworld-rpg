@@ -12,4 +12,5 @@ export const SITES = [
   { id: 'seongsu-shoes', lat: 37.54455, lon: 127.05600, r: 360 },
   { id: 'itaewon-hill', lat: 37.53400, lon: 126.99560, r: 420 },
   { id: 'haebangchon', lat: 37.54570, lon: 126.98360, r: 420 },
+  { id: 'express-terminal', lat: 37.50504, lon: 127.00530, r: 430 },
 ];

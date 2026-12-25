@@ -145,7 +145,10 @@ export function chunkTask(manifest, region, tx, tz, job, source=job.buffer) {
   job.roofParts = manifest.roofParts?.[job.key];
   job.caps = region?.roofCaps?.get(source);
   job.walls = region?.north?.walls(tx,tz);
-  job.crossing = region?.north?.crossing?.(tx,tz);
+  // One field for the structures handed over with a chunk: a rail truss in the north, else the tunnels under this
+  // chunk (public/structs/korea-tunnels.js). The two never share one.
+  const bores = region?.boresOf?.(tx,tz), decks = region?.decksOf?.(tx,tz); // public/structs/deck-survey
+  job.crossing = region?.north?.crossing?.(tx,tz) ?? (bores?.length || decks ? {bores, decks} : undefined);
   return job;
 }
 
@@ -432,6 +435,9 @@ const mkLakeMat = () => new THREE.ShaderMaterial({
   transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
 });
 
+// Tiles where a corner of a river looks like a pond of its own: short, compact and nearly level. Drawn as a pond it lay flat, up to
+// 2.2 m below the sloping water of the next tile. Listed from the whole river: water on the edge of these tiles runs on for over 4 km.
+const RIVER_CORNERS = new Set('-10,8 -9,3 -9,6 -9,9 -8,2 -8,4 -8,14 -8,16 -6,-10 4,-1 4,1 5,2 7,-9 8,1 10,8 12,13 13,-2 16,-4 16,-3'.split(' '));
 function extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) {
   let any = 0;
   for (let q = 0; q < CV.length; q++) if (CV[q] === 3 && H[q] >= 5.8) { any = 1; break; }
@@ -460,6 +466,7 @@ function extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) {
       if (wn === 4) interior++;
     }
     if (low || cells.length < 24) continue;
+    if ((minI <= halo || minJ <= halo || maxI >= stp + halo || maxJ >= stp + halo) && RIVER_CORNERS.has(terrainTileKey(bX / TERRAIN_TILE_SIZE, bZ / TERRAIN_TILE_SIZE))) continue;
     const span = Mx(maxI - minI, maxJ - minJ) * cell;
     const fill = cells.length / Mx(1, (maxI - minI + 1) * (maxJ - minJ + 1));
     ch.sort((a, b) => a - b); shore.sort((a, b) => a - b);
@@ -879,7 +886,7 @@ for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
   facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
 windowRates.value = WINDOW_LIGHT_RATES.noon;
 // The map of the open sea, filled by public/nature/sea.js near a coast. Off (uSea[3] is 0) the water is drawn as before.
-const sea = globalThis.__koopSea ||= { tSea: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uSea: { value: new Float32Array(16) } };
+const sea = globalThis.__koopSea ||= { tSea: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uSea: { value: new Float32Array(20) } };
 const _px = { ...street, ...sea, tLots: { value: lotGrid }, tWall: { value: wallMap }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
@@ -1149,6 +1156,12 @@ export class ChunkCollider {
         owners.add(nk);
       }
     }
+  }
+  // 둘레 청크에 그려진 '버스전용' 노면 글자 [x, z, 진행 방향 u, v, ...]의 목록들(structs/bus-words.js). 버스전용차로 단속이 씀
+  busWords(x, z) {
+    const tx = Mf(x / CHUNK_SIZE), tz = Mf(z / CHUNK_SIZE), out = [];
+    for (let i = 0; i < 9; i++) { const w = this._p.get(cKey(tx + i % 3 - 1, tz + Mf(i / 3) - 1))?.words; if (w) out.push(w); }
+    return out;
   }
   // 도로 충돌 격자는 처음 물을 때 청크 하나를 통째로 만들어 수십 ms 걸렸다. 붙은 청크부터 프레임마다 조금씩(warm) 미리 만들고,
   // 다 안 된 청크를 물으면 이어서 끝까지 만든다(결과 같음)
@@ -1977,15 +1990,31 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   let init; // what every builder is told first
   const builder = () => {
-    const w = early?.builders.pop() || newBuilder(), sl = { w, busy: 0, done: 0 };
-    sl.ready = new Promise(res => { const f = e => { if (e.data?.type === 'ready') { w.removeEventListener('message', f); res(); } }; w.addEventListener('message', f); });
-    w.addEventListener('message', e => {
+    const sl = { w: early?.builders.pop() || newBuilder(), busy: 0, done: 0 };
+    // The start waits for the builders. One that could not load its files (a dropped line) or says nothing for 40 s
+    // is replaced, up to four times.
+    sl.ready = new Promise(res => {
+      let n = 0;
+      const watch = w => {
+        const on = e => { if (e.type === 'error') { off(); again(w, e.message); } else if (e.data?.type === 'ready') { off(); res(); } };
+        const late = setTimeout(() => { off(); again(w, 'no answer'); }, 4e4 * (n + 1));
+        const off = () => { clearTimeout(late); w.removeEventListener('message', on); w.removeEventListener('error', on); };
+        w.addEventListener('message', on); w.addEventListener('error', on); listen(w);
+      };
+      const again = (w, why) => {
+        console.warn('[city builder]', why || 'not loaded');
+        if (++n > 4) return;
+        w.terminate(); setTimeout(() => { watch(sl.w = newBuilder()); if (init) sl.w.postMessage(init); }, 400 * n);
+      };
+      watch(sl.w);
+    });
+    function listen(w) { w.addEventListener('message', e => {
       const m = e.data; if (m.type !== 'built' && m.type !== 'error') return;
       sl.busy = Mx(0, sl.busy - 1); sl.done++; const j = pendingJobs.get(m.id);
       if (j) { pendingJobs.delete(m.id); m.type === 'error' ? j.reject(Error(m.message)) : j.resolve(m); }
       pumpQ();
-    });
-    if (init) w.postMessage(init);
+    }); }
+    if (init) sl.w.postMessage(init);
     return sl;
   };
   for (let i = 0; i < poolSize; i++) workers.push(builder());
@@ -2046,6 +2075,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   let krPub = null, krPubOf = null;
   let archD = false, archM = null, krMod = null, krProm = null, lGFill = 0, lodCfg = UI.lods.high;
   const archP = ARCH_ON && import('./arch-instancing.js').then(m => m.loadArchPool().then(() => m)).then(m => (archM = m.createArchPool({ root, mats, assetUrl, heightAt, shadows: () => shEn }))).catch(() => null);
+  const baseP = import(/* @vite-ignore */ new URL('traffic-ext/base-rows.js', document.baseURI).href).then(m => m.seoulFit(assetUrl('data/base-buildings/seoul.json'))).catch(() => null);
   // After the phone's browser closed the page (index.html, koop.lean) the city is held in a smaller circle, whatever the preset.
   // UI.lods.low is changed in place, since other code compares with it. The far city (HLOD) covers the rest.
   // Fast flight (rushT: since when) is where a phone's memory is highest, so there it goes one step lighter, before a first closing.
@@ -2250,7 +2280,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (h.p) h.p.d = 1;
     }
   };
-  const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .5 : 1);
+  const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .5 : 1, () => globalThis.__game?.mobile?.enabled);
 
   const bare = () => SMALL && lodCfg === UI.lods.low && !/[?&]relief=[1-9]/.test(QS);
   function* assemble(built, skipDet, sliced) {
@@ -2786,7 +2816,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if(extra.length)tiles.push(...await Promise.all(extra.map(dem)));
     }
     at('patch');
-    const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
+    // police, fire and hospital buildings are public ones, without shop fronts
+    const own = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : raw.slice(0), cp = (!m.kr && await baseP || null)?.(m.tx, m.tz, own) || own, dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
     if (am) xf.push(am.mask.buffer);
     at('neighbours');
     const neighbours = nbP ? (await nbP).filter(Boolean) : [];
@@ -2797,7 +2828,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!xa) (readers ||= []).push(seoulAt);
     if (!regionalXw) (readers ||= []).push(krMod.crossings);
     if (krMod) {
-      const missing = partial.get(m.kr ? raw : cp);
+      const missing = partial.get(m.kr ? raw : own);
       if (missing) (readers ||= []).push(krMod.recovered.bind(null, missing));
       // Neighbour roads clip the pavement at the border. The worker
       // needs another pass when a missing road at that edge returns.
@@ -2926,6 +2957,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       // the city behind (2 of 45 tiles around the player at 1000 km/h and 13 fps): two calls for each 60th of a second that has
       // passed keep the pace the same on every machine, and all of them together stay under 2 ms of preparing.
       for (let n = fast ? Mn(9, ((now - lFrT) / 17 | 0) * 2 + 1) : 0; n > 0 && cmtQ.length && performance.now() - now < 2; n--) flushCommits(1.8);
+      // Slower, a frame has one share for each 60th of a second it took, four at most. Else a phone at 30 fps fills the street in half as fast.
+      if (!fast) for (let n = Mn(4, (now - lFrT) / 17 + .5 | 0); n > 1 && cmtQ.length && performance.now() - now < 1.8 * n; n--) flushCommits(1.8);
       lFrT = now;
       if (due && fast) return;
     }
@@ -3058,7 +3091,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     get treeClear() { return treeClearC; },
     yardExclusions: lmEx.filter((e, i) => e.poly && SEOUL_HERO_LANDMARKS[i].excludeYards).map(e => e.poly),
     // Instanced archetypes keep their own bounds outside the tile shells.
-    facadeTiles: ARCH_ON ? null : loaded, root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH,
+    facadeTiles: ARCH_ON ? null : loaded, root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH, groundReady: (x, z) => !!getCachedT(x, z),
     shopsAt, // 청크의 실제 가게 목록 [x, z, 방향, 분류, 이름] (자동 생활 가게 고르기)
     archNear: (cam, normalNear) => archM?.cameraNear(cam, normalNear) ?? normalNear,
     arch: () => ({ chunks: archC.size, ...(archM?.stats() || { on: ARCH_ON }) }),
@@ -3113,7 +3146,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     lampBody,
     setQuality: lv => { rushT = 0; lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; setSignFaces(shEn); for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
+    // The wide ground and how its tiles are named (src/webgpu/cull/overview.js).
+    get overview() { return _ovRef && { ground: _ovRef, tile: TERRAIN_TILE_SIZE, key: tKey }; },
+    // A wider circle than that of the quality, or none again (src/webgpu/far-city.js).
+    get circle() { return lodCfg; }, setReach: f => { const base = lodCfg.base || lodCfg; lodCfg = f ? { ...base, ...f, base } : base; },
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
+    // The wind that bends the trees, for cloth outside the bundle (uWind, uSwayT: tree-wind.js).
+    sway: SWAY_U,
     // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.
     setSkyCover: o => { o = cl01(o); if (Math.abs(o - skyO) > 2e-3 || (o !== skyO && (o === 0 || o === 1))) { skyO = o; skySync(); } },
     setGroundFill: hex => { lGFill = hex; [mats.road, terrainMat, plazaMat].forEach(m => m.emissive.setHex(hex)); krMod?.setGroundFill(hex); },

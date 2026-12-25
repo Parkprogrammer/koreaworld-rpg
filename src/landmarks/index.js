@@ -697,7 +697,7 @@ const builder = id => {
   const load = globalThis.process?.versions?.node ? () => import(/* @vite-ignore */ import.meta.url.replace(/\/src\/.*$/, '/public/' + file)) : modelModule(file);
   return modelTask(() => load().then(m => ({ [id]: m.make(heroLib()) })));
 };
-const BUILDERS = Object.fromEntries('bosingak botanic-greenhouse cgp-gate cheongwadae daehanmun dmc-mbc dokripmun dream-forest-tower eunpyeong-hanok national-museum nodeul-island peace-gate seokjojeon seoul-forest war-memorial'
+const BUILDERS = Object.fromEntries('bosingak botanic-greenhouse cgp-gate cheongwadae dmc-mbc dokripmun dream-forest-tower eunpyeong-hanok national-museum nodeul-island peace-gate seokjojeon seoul-forest war-memorial'
   .split(' ').map(id => [id, builder(id)]));
 
 // The atlas and the game must use the same set of procedural models.
@@ -888,7 +888,7 @@ const FIT_TILT = new Set(['palace-kr-hwaseong-haenggung']);
 let groundFitP = null, groundFitErr = '';
 // 받기 실패는 기억하지 않음(다음 시도 때 다시 받음), 까닭은 groundFitErr(항목 e.fitErr로 보임)
 const groundFit = () => (groundFitP ||= Promise.resolve().then(() => import(/* @vite-ignore */ new URL('props/landmark-ground.js', document.baseURI).href)).then(m => m.make(THREE)).catch(err => { groundFitErr = String(err?.message || err); return (groundFitP = null); }));
-const pictures = modelModule('lib/picture-release.js'), fountains = modelModule('app-ext/fountains.js');
+const pictures = modelModule('lib/picture-release.js'), fountains = modelModule('app-ext/fountains.js'), turf = modelModule('palaces/turf.js');
 export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.js'), meshoptModule()]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
   name: 'shareTex',
   beforeRoot() { schedulePalaceTextures(p); },
@@ -998,13 +998,14 @@ function buildLandmarkFootprints(lm, gy) {
     ];
   }
   if (id === 'changdeokgung-donhwamun') {
-    // -1: 돈화문 중앙 3칸 통로(lx=-6.4..+6.4) 보행 통과 개방, 좌우 외곽 기단 및 내부 원기둥만 분할 충돌
+    // 실측 모델처럼 가운데 칸만 열려 있다. 닫힌 판문 두 칸(가운데 기둥 줄), 막힌 양 끝 칸, 원기둥이 막는다
     const o = DONHWAMUN_SPEC;
     const out = [
-      rotPolyFootprint(x, z, -12.8, -6.4, -6.2, 6.2, o.ry, gy + h),
-      rotPolyFootprint(x, z, 6.4, 12.8, -6.2, 6.2, o.ry, gy + h),
+      rotPolyFootprint(x, z, o.c1x[0] - .3, o.c1x[1], o.c1z[0] - .3, o.c1z[2] + .3, o.ry, gy + h),
+      rotPolyFootprint(x, z, o.c1x[4], o.c1x[5] + .3, o.c1z[0] - .3, o.c1z[2] + .3, o.ry, gy + h),
     ];
-    for (const lx of [-2.2, 2.2]) for (const lz of o.c1z) out.push(rotPolyFootprint(x, z, lx - 0.36, lx + 0.36, lz - 0.36, lz + 0.36, o.ry, gy + 5.2));
+    for (const k of [1, 3]) out.push(rotPolyFootprint(x, z, o.c1x[k], o.c1x[k + 1], -.2, .2, o.ry, gy + 5.2));
+    for (const lx of o.c1x.slice(1, 5)) for (const lz of o.c1z) out.push(rotPolyFootprint(x, z, lx - 0.36, lx + 0.36, lz - 0.36, lz + 0.36, o.ry, gy + 5.2));
     return out;
   }
   if (id === 'changdeokgung') {
@@ -1066,11 +1067,15 @@ function buildLandmarkFootprints(lm, gy) {
     ];
   }
   if (id === 'daehanmun') {
-    // 3칸 판문 통로를 열어 두고 원기둥 12본만 충돌 처리 (기단,계단은 보행)
+    // 실측 모델처럼 가운데 칸만 열려 있다. 원기둥 12본, 닫힌 양옆 판문, 양옆 벽이 막는다 (기단,계단은 보행)
     const o = DAEHANMUN_SPEC, out = [], { R } = localFrame(null, o.ry);
     lm.plat = [[6.9, -3.75, 3.75, .1], [6, 3.74, 5.76, .08]].map(([w, a, b, h]) =>
       ({ pts: R([[-w, a], [w, a], [w, b], [-w, b]]), h }));
     for (const lx of o.colX) for (const lz of o.colZ) out.push(rotPolyFootprint(x, z, lx - 0.38, lx + 0.38, lz - 0.38, lz + 0.38, o.ry, gy + o.D + o.colH));
+    for (const s of [-1, 1]) {
+      out.push(rotPolyFootprint(x, z, Math.min(s * 1.7, s * 6.6), Math.max(s * 1.7, s * 6.6), -.15, .15, o.ry, gy + o.D + o.colH));
+      out.push(rotPolyFootprint(x, z, s * 6.65 - .15, s * 6.65 + .15, -3.3, 3.3, o.ry, gy + o.D + o.colH));
+    }
     return out;
   }
   if (id === 'myeongdong-cathedral') {
@@ -1553,7 +1558,8 @@ export function* landmarkSteps({
               if (e.id.startsWith('gangnam-')) eveningWall(m);
             }
           });
-          if (/^(ifc-parc1|parc1|myeongdong-cathedral|sungnyemun|heunginjimun|gwanghwamun|bongeunsa|kaist-campus|daejeon-district-.+)$/.test(e.id)) await import('./night.js').then(M => M.prepareNight(e, gltf.scene, pbrSource)).catch(console.warn);
+          if (/^(ifc-parc1|parc1|myeongdong-cathedral|sungnyemun|heunginjimun(-walls)?|gwanghwamun|bongeunsa|kaist-campus|daejeon-district-.+)$/.test(e.id)) await import('./night.js').then(M => M.prepareNight(e, gltf.scene, pbrSource)).catch(console.warn);
+          if (/palace-gate-(dae|don)h/.test(e.glb)) await import('./night.js').then(M => M.lightPalace(e.glb.match(/gate-(\w+)/)[1], gltf.scene, undefined, e.nearGroup)).catch(console.warn);
           if (/^(gwanghwamun-(square|statues)|cheonggye-plaza|seoul-(plaza|arts-center)|civic-.+-office)$/.test(e.id)) await fountains().then(M => M.prepareFountains(THREE, e, gltf.scene, screenTime, heightAt)).catch(console.warn);
           // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
           // 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
@@ -1561,20 +1567,20 @@ export function* landmarkSteps({
           if (e.ride) parkRide ??= await import('./park-motion.js').then(M => M.updateParkRide).catch(console.warn);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
           const grow = e.treePts?.length && pbrSource?.addTrees && await import('./groves.js').catch(console.warn);
-          await warmObj(gltf.scene);
           const g = gltf.scene;
-          e.pics = gltf.pics;
+          const grass = /^palace-\w+(neung|reung|unmyo)$/.test(e.id) && await turf().catch(console.warn); // 왕릉 봉분과 단의 잔디
+          if (!MM) grass?.growTurf?.(g);
+          if (!MM) await warmObj(g);
           if (disposed || gen !== e.nearGen) { disposeGlb(g); return e; }
           g.updateMatrixWorld(true);
-          if (e.ry) e.nearGroup.rotation.y = e.ry;
-          if (e.scale) e.nearGroup.scale.setScalar(e.scale);
+          const parts = MM ? new THREE.Group() : e.nearGroup;
           const gMats = new Set(), ms = [];
           g.traverse(o => { if (o.isMesh) ms.push(o); });
           for (const o of ms) {
             o.matrixWorld.decompose(o.position, o.quaternion, o.scale);
             const n = o.userData.standardCount;
             // Fine parts wait for e.fit.strips (landmark-ground.js)
-            if (o.userData.strips) o.geometry.setDrawRange(0, n);
+            if (o.userData.strips || o.userData.levels) o.geometry.setDrawRange(0, n);
             let glow = glowName(o.name);
             for (const m of [].concat(o.material)) {
               if (!m) continue;
@@ -1583,11 +1589,23 @@ export function* landmarkSteps({
             }
             // A baked pool of light on a surface still needs the day shadow pass.
             o.castShadow = o.receiveShadow = !glow || o.material?.userData?.receiveShadow === true;
-            e.nearGroup.add(o);
+            parts.add(o);
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }
-          if (MM) e.merged = MM.mergeLandmarkGlb(e.nearGroup, gMats);
-          const fine = e.nearGroup.children.filter(({ geometry: g, userData: { standardCount: n, strips } }) => !strips && Number.isInteger(n) && n > 0 && n % 3 === 0 && n < g?.index?.count);
+          if (MM) {
+            // Link only the materials that survive merging. Keep this generation
+            // detached until its shaders are ready, even if the site is evicted.
+            const merged = MM.mergeLandmarkGlb(parts, gMats);
+            grass?.growTurf?.(parts);
+            await warmObj(parts);
+            if (disposed || gen !== e.nearGen) { disposeGlb(parts); return e; }
+            for (const o of parts.children.slice()) e.nearGroup.add(o);
+            e.merged = merged;
+          }
+          e.pics = gltf.pics;
+          if (e.ry) e.nearGroup.rotation.y = e.ry;
+          if (e.scale) e.nearGroup.scale.setScalar(e.scale);
+          const fine = e.nearGroup.children.filter(({ geometry: g, userData: { standardCount: n, strips, levels } }) => !strips && !levels && Number.isInteger(n) && n > 0 && n % 3 === 0 && n < g?.index?.count);
           if (fine.length) e.detailParts = fine;
           registerCutaway(gMats);
           e.glbMats = gMats;

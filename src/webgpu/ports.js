@@ -25,6 +25,8 @@ const EACH = new Set(['MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshLambe
 export function portPatch(node, material, renderer) {
   const thin = material.userData.thinLine; // public/lib/thin-line.js
   if (thin) { node.opacityNode = uniform(1).onObjectUpdate(({ renderer: r, camera }) => thin.at(r, camera)).div(positionView.z.negate().max(1e-3)).min(float(1)); return; }
+  const far = material.userData.farLine; // the same file
+  if (far) { node.opacityNode = float(far.metres).div(positionView.z.negate().max(1)).clamp(far.least, 1); return; }
   const shader = patchOf(material, renderer);
   if (!shader) return;
   // A patch no area claims runs from its own GLSL, with uniforms per material: landmarks and many small props.
@@ -35,7 +37,7 @@ export function portPatch(node, material, renderer) {
 
 // Three draws all shadows with one material and passes customDepthMaterial by. Things that take their shape from it alone get
 // their points from its shader here: the dogs and the parts of windows. The others have a rule in their own port or need none.
-const SHAPED = new Set(['people-dog-shadow', 'facade-relief-depth1']), asked = new WeakSet();
+const SHAPED = new Set(['people-dog-shadow', 'facade-relief-depth1', 'signal-pole-shadow']), asked = new WeakSet();
 export function portShadow({ customDepthMaterial: dark }, material, renderer) {
   if (asked.has(material)) return;
   asked.add(material);

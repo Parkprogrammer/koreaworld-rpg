@@ -29,6 +29,8 @@ const hint = key => document.body.classList.contains('mb-touch') ? '' : key+'  '
 const title = s => tr(s.labelName+'역');
 const primary = s => ({s,pin:s.exits?.[0],width:exitProfile(s,s.exits?.[0]).width,number:s.exits?.[0]?.[3] || 1,y:s.y,x:s.exitX,z:s.exitZ,yaw:s.exitYaw,scale:s.exits?.[0]?.[4] || 1});
 const islandAisle=x=>abs(abs(x)-4.8)<1.55;
+const cue = (name,gain) => globalThis.__koopSfx?.cue?.(name,gain,undefined,undefined,{late:true});
+const hold = (name,gain,rate) => globalThis.__koopSfx?.hold?.(name,gain,undefined,undefined,{rate});
 const tone = () => globalThis.__koopSfx?.cue?.('subway_arrive',.55);
 
 // Every street stair feeds the same unpaid room and paid concourse.
@@ -807,6 +809,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
   function rideBelt(t,dt) {
     const {path}=t, belt=onBelt(t);
     if(!belt) return;
+    hold('escalator',.28);
     t.lane ||= 1;
     const d=t.z-path.lip, next=d+carry(belt,d,t.lane,dt);
     // Step off just past the comb. At the street that is out on the pavement.
@@ -893,7 +896,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       if (fwd || side) {
         stand(t);
         r.cab=false;
-        const angle=st.camYaw+PI-Math.atan2(side,fwd),speed=run?4:1.95;
+        const angle=st.camYaw+PI-Math.atan2(side,fwd),speed=(run?4:1.95)*squeeze(angle);
         const dx=sin(angle-t.yaw)*speed*dt,dz=cos(angle-t.yaw)*speed*dt;
         let x=clamp(t.x+dx,-AISLE,AISLE);
         const open=doors===1 && age<DWELL-1 && abs(x-door(x,t.line.brand))<.68;
@@ -964,6 +967,12 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     else message=tr('승강장')+'   '+t.line.name+'   '+title(t.platform.next);
     const offset=z-path.gate;
     const open=(paid && (!t.settle || t.settle.ticket) || t.exited && offset<0 && t.gateDirection<0) && abs(offset)<1.25;
+    if(open && !t.gateWas) { cue('gate_tap',.35); cue('gate_flap',.3); }
+    t.gateWas=open;
+    // Train doors, heard on the platform and from inside the car.
+    const doorsMove=!train.closed && (onPlatform || ride) && train.doors>0 && train.doors<1;
+    if(doorsMove && !t.doorsMoved) cue('metro_door',.4);
+    t.doorsMoved=doorsMove;
     t.gateOpen=clamp(t.gateOpen+(open?1:-1)*dt*7,0,1);
     t.view.readers.update(t.gateLane??0,t.gateOpen,offset,t.gateDirection??1);
     panel.hidden=modal();
@@ -1137,9 +1146,12 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     }
     else Object.assign(t.net,{room:roomFor(t.station),x:passenger.x,y:passenger.y,z:passenger.z,yaw:st.yaw});
   }
+  // people who stand in the way slow the walk (npc/room-reacts.js)
+  const squeeze=angle=>citizens?.()?.room?.ease(sin(angle),cos(angle)) ?? 1;
   function step(dt,[fwd,side,run]) {
     const t=trip, {path}=t, now=clock.now();
     t.frameDt=dt;
+    globalThis.__game?.cj?.below?.(dt);
     const looked=t.look!==st.lastMouse;
     // Letting go of the key is not steering. The next step still follows
     // the view to the gates, not the exit door it happens to pass.
@@ -1171,7 +1183,8 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       if(t.z<path.lip-.42) { leave(t); return; }
     }
     if (t.lift) {
-      if(t.lift.step(dt)) t.lift=null;
+      hold('lift_run',.25);
+      if(t.lift.step(dt)) { t.lift=null; cue('lift_ding',.4); }
       return updateView(t,dt,now,train);
     }
     if (t.alighting) {
@@ -1181,7 +1194,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       t.z=z+(path.edge-1.68-z)*Math.max(0,(u-.3)/.7);
       if (u===1) t.alighting=null;
     } else if (free && (fwd||side)) {
-      const a=st.camYaw+PI-Math.atan2(side,fwd), speed=run?5:2.1;
+      const a=st.camYaw+PI-Math.atan2(side,fwd), speed=(run?5:2.1)*squeeze(a);
       const dx=sin(a-t.yaw)*speed*dt,dz=cos(a-t.yaw)*speed*dt;
       if((t.transfer || t.barrier.ticket) && t.z>path.gate && t.z<path.landing && abs(t.x+dx)>path.width(t.z)) {
         const branch=path.branches.find(p=>dx*p.side>0 && abs(t.z-p.z)<.96);
@@ -1407,6 +1420,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     follow(t,path.frame(t.z).yaw);
     updateView(t,dt,now,train);
   }
+  let sky;
   function draw() {
     finishes.update();
     const t=trip, p=getPerson(), parent=p.parent, visible=p.visible;
@@ -1462,6 +1476,9 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
         // the exterior eye above it without moving the train, passengers
         // or platform. Ease back down after leaving a raised tile.
         const eye=camera.position,y=eye.y,r=t.ride;
+        // The sky follows the walking camera, which rests at the station: a long ride would leave it behind.
+        sky=sky?.parent===scene ? sky : scene.children.find(o => o.isSky);
+        sky?.position.set(eye.x,0,eye.z);
         try {
           if(r && t.station.intercity && r.speed>0) {
             // Regional viaducts are separate meshes above the terrain.

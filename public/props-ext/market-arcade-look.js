@@ -305,10 +305,11 @@ export function createMarketArcadeLook({ THREE }, scene) {
   }
   // Gwangjang: small bulbs on cords, and the pans and benches of each food stall in the box pool (st: stall clusters from the model origin O)
   function* foodStalls(group, st, O) {
-    const w = new THREE.Vector3();
+    const w = new THREE.Vector3(), glow = [];
     let bulbs = 0;
     group.traverse(m => {
       if (!m.isMesh || !(/glow/i.test(m.name) || /glow/i.test(m.material?.name || ''))) return;
+      if (m.material && !glow.includes(m.material)) glow.push(m.material);
       const P = m.geometry.attributes.position, near = new Map();
       for (let i = 0; i < P.count; i++) {
         w.set(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(m.matrixWorld).sub(O);
@@ -369,14 +370,49 @@ export function createMarketArcadeLook({ THREE }, scene) {
     const ex = G()?.streamer?.collider?.extra;
     if (food) for (const c of food.solid) { const i = ex?.indexOf(c) ?? -1; if (i >= 0) ex.splice(i, 1); }
     if (ex) ex.push(...solidF);
-    food = { group, solid: solidF };
+    food = { group, solid: solidF, glow: glow.map(m => [m, m.emissiveIntensity ?? 1]), menus: menuBoards(st, O) };
     scene.userData.marketFood = { stalls: st.length, boxes: C.length / 3, bulbs };
   }
   function dropFood() {
     if (!food) return;
     const ex = G()?.streamer?.collider?.extra;
     if (ex) for (const c of food.solid) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+    for (const [m, e] of food.glow) m.emissiveIntensity = e;
+    if (food.menus) { scene.remove(food.menus); food.menus.geometry.dispose(); food.menus.material.map.dispose(); food.menus.material.dispose(); }
     boxes?.clear('market-food'); food = null; delete scene.userData.marketFood;
+  }
+  // The words on the menu boards: one chalk sheet shared by every board (dishes of the alley, prices 추정 from 2025 menus by eye), on both
+  //   faces of each board; one instanced mesh (one draw call, no shadow), lit warm by the bulb after dark through its emissive map.
+  const MENU_LINES = [['빈대떡', '7,000'], ['마약김밥', '4,000'], ['떡볶이', '5,000'], ['순대', '5,000']];
+  function menuBoards(st, O) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 144;
+    const x = cv.getContext('2d');
+    x.fillStyle = '#0d1a14'; x.fillRect(0, 0, 256, 144);
+    x.fillStyle = 'rgba(200,200,190,.06)'; for (let i = 0; i < 90; i++) x.fillRect((i * 97) % 256, (i * 57) % 144, 18, 2); // smudged chalk
+    x.fillStyle = '#e4e2d6'; x.textBaseline = 'middle';
+    MENU_LINES.forEach(([a, b], i) => {
+      x.font = '700 25px sans-serif'; x.textAlign = 'left'; x.fillText(a, 14, 22 + i * 33, 140);
+      x.font = '600 22px sans-serif'; x.textAlign = 'right'; x.fillText(b, 244, 22 + i * 33, 90);
+    });
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const mat = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: 0x000000 });
+    const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(.38, .21), mat, st.length * 2);
+    mesh.name = 'market-menus'; mesh.castShadow = false; mesh.frustumCulled = false;
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
+    let k = 0;
+    for (const s of st) {
+      const ca = Math.cos(s.yaw), sa = Math.sin(s.yaw), x0 = s.x + O.x, z0 = s.z + O.z, y = s.y1 + O.y + .05 + .96 + .12;
+      for (const f of [1, -1]) {
+        // the plane faces +z; turned so it faces along the cart (out of each face of the 20.7 mm board at u = 1.06)
+        q.setFromAxisAngle(up, -s.yaw + f * Math.PI / 2);
+        const u = 1.06 + f * .0115;
+        m4.compose(at.set(x0 + u * ca, y, z0 + u * sa), q, one);
+        mesh.setMatrixAt(k++, m4);
+      }
+    }
+    mesh.count = k; mesh.instanceMatrix.needsUpdate = true;
+    scene.add(mesh);
+    return mesh;
   }
   const mats = new Map();
   function dressMat(base, area, O) {
@@ -453,7 +489,7 @@ if (mkCode > .5 && mkCode < 2.5) {
     float digits = step(abs(h - top + .075), .022) * step(.3, cq) * step(cq, .7) * step(.4, mkH(floor(vec2(cq * 14., cell + seed * 50.))));
     c = mix(c, mix(cc, vec3(.05, .04, .04), digits), card);
     diffuseColor.rgb = c;
-    if (vMkB.w > .5) mkGlow = c * vec3(1., .8, .55) * .35 * smoothstep(0., top, h) * uMkN; // the food stall front, in the bulb's spill
+    if (vMkB.w > .5) mkGlow = c * vec3(1., .8, .55) * .55 * smoothstep(0., top, h) * uMkN; // the food stall front, in the bulb's spill
   } else if (abs(gn.y) > .7 && vMkB.w > .5) {
     // food stall top (Gwangjang): steel counter, a black griddle with three mung bean pancakes, plates of sliced rice rolls
     float br = .85 + .15 * mkN(vec2(u * 60., v * 3. + seed * 9.));
@@ -480,7 +516,7 @@ if (mkCode > .5 && mkCode < 2.5) {
     c = mix(c, mix(vec3(.82, .82, .8), rc, roll), plate);
     diffuseColor.rgb = mix(diffuseColor.rgb, c, step(abs(u), 1.15) * step(abs(v), .7));
     // the bulb over the middle of the counter: a warm pool on the food after dark (the material's own glow, no real light)
-    mkGlow = (c * 2. + vec3(.05, .03, .015)) * vec3(1., .82, .6) * exp(-(u * u * .9 + v * v * 2.)) * uMkN * step(abs(u), 1.15) * step(abs(v), .7);
+    mkGlow = (c * 3.2 + vec3(.12, .075, .035)) * vec3(1., .82, .6) * exp(-(u * u * .9 + v * v * 2.)) * uMkN * step(abs(u), 1.15) * step(abs(v), .7);
   } else if (abs(gn.y) > .7) {
     // top: 4 x 2 baskets of goods, each with a price card stuck in one corner
     vec2 q = vec2(u + 1.15, v + .7), cell = floor(q / vec2(.575, .7)), f = q - cell * vec2(.575, .7);
@@ -516,6 +552,11 @@ if (mkCode > .5 && mkCode < 2.5) {
     const want = night.value > .3 && rows.length > 0, l = g.streetlights;
     if (l && want !== frontsOn) { frontsOn = want; if (want) (l.areaFronts ||= new Map()).set('market-arcades', rows); else l.areaFronts?.delete('market-arcades'); }
     globalThis.__marketLamps = night.value; // the lamp tubes of the covered streets, read by box-surface.js
+    if (food) {
+      // after dark the stall bulbs burn bright and the chalk takes their light
+      for (const [m, e] of food.glow) m.emissiveIntensity = e * (1 + 2.5 * night.value);
+      food.menus?.material.emissive.setRGB(.55 * night.value, .45 * night.value, .3 * night.value);
+    }
     lanes(g);
     if (job) {
       const t = performance.now();

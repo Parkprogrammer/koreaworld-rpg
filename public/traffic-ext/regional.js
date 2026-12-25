@@ -2,7 +2,7 @@ import { createNightlife, NIGHT_TAXI, NIGHT_RANK, perDay, weekday } from './nigh
 import { lunarPhase, suneungNow, summerPeak, holidayOf } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
 import { connectRamps, trafficDeck } from './ramp-traffic.js';
-import { gateZ } from './bus-doors.js';
+import { formOf, gateZ, oneDoor } from './bus-doors.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
 // [BLDG-B] 2026-12-11: noderizeWays (regional ways joined at crossings and T junctions), planRegionalBuses (estimated routes through stops).
@@ -217,7 +217,7 @@ export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null
       for (let j=0; j+3<P.length; j+=2) {
         const dx = P[j+2]-P[j], dz = P[j+3]-P[j+1];
         if (e1 < Infinity && dx*st.tx + dz*st.tz < 0) continue;
-        if (st.free ? dx*st.tx + dz*st.tz < .5*Mhypot(dx,dz) : (z-P[j+1])*dx <= (x-P[j])*dz) continue;
+        if (st.free ? !st.any && dx*st.tx + dz*st.tz < .5*Mhypot(dx,dz) : (z-P[j+1])*dx <= (x-P[j])*dz) continue;
         const p = segProj(x,z,P[j],P[j+1],P[j+2],P[j+3]);
         if (!(p[3]<radius*radius)) continue;
         const far = extra ? (Msqrt(p[3]) + extra(e))**2 : p[3];
@@ -564,10 +564,11 @@ export function busDoors(T, scene, agents, now = Infinity, inside = null) { // i
     const f = Mmin(1, (a._dw - m[2]) / DOOR_OPEN, left / DOOR_OPEN);
     if (f <= 0.02) continue;
     // forward (m[7], m[8]) = (sin yaw, cos yaw), right of travel (-cos, sin); box: x across the bus, y up, z along it
-    const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.hw ? FLANK_COACH : FLANK_BUS) + 0.008, w = DOOR_W * f;
+    const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.kind === 'coach' ? FLANK_COACH : FLANK_BUS) + 0.008, F = formOf(a), H = F ? F.top - DOOR_Y : DOOR_H;
     // a coach has one door, ahead of the front axle
-    for (const o of a.hw ? [a.len * 0.4] : [gateZ(a, 0), gateZ(a, 1)]) {
-      A.splice(0, 16, fz * DOOR_T, 0, -fx * DOOR_T, 0, 0, DOOR_H, 0, 0, fx * w, 0, fz * w, 0, m[4] + fx * o + rx * hw, m[5] + DOOR_Y + DOOR_H / 2, m[6] + fz * o + rz * hw, 1);
+    for (const g of oneDoor(a) ? [0] : [0, 1]) {
+      const o = gateZ(a, g), w = (F ? F.gates[g][1] - F.gates[g][0] : DOOR_W) * f;
+      A.splice(0, 16, fz * DOOR_T, 0, -fx * DOOR_T, 0, 0, H, 0, 0, fx * w, 0, fz * w, 0, m[4] + fx * o + rx * hw, m[5] + DOOR_Y + H / 2, m[6] + fz * o + rz * hw, 1);
       doorIM.setMatrixAt(n++, M.fromArray(A));
     }
   }
@@ -1339,7 +1340,7 @@ export function regionalWays(ways) {
 
 // A city's queues are built with its street graph. Reuse the manager's driver,
 // lane and signal rules and keep a private scratch object for phase readings.
-export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, unseen }) {
+export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, throughEnd, unseen }) {
   const { nodes, edges, lights, edgeBuckets } = graph, _sigOut = {};
   function attach(W, origin, CF, KB, krJC, krJA, krJR, krJB) {
     const [WR, WO] = regionalWays(W), g = buildRoadGraph(WR, null, null, WO, undefined, { arms: 1 }), E1 = edges.length, N1 = nodes.length, by = g.lights.map(() => []), map = [];
@@ -1426,7 +1427,7 @@ export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, a
     for (const e of krJB) if (!e.dead && e.refused!==simTime && ok(e) && e.jup?.el < 0 && (e.queued===simTime || signalPhaseState(lights[e.el], simTime, e.ea, _sigOut).veh >= .45)) {
       const room = e.jup.L-(lights[nodes[e.jup.u][4]]?.[7]||0);
       // Count at most a green phase of movement, excluding both junction pads.
-      const d=e.outlet, n=laneCount(e), green=lights[e.el][6]&1 ? 14.5 : 17;
+      const d=e.outlet, n=laneCount(e), green=throughEnd(lights[e.el], e.ea);
       const roomOut=d?.el>=0 ? d.L-stopRem(d)-lights[e.el][7] : d?.L||e.L;
       const outlet=Mmax(1,Mmin(JAM_V*green,roomOut)) * (d ? Mmin(n,laneCount(d))/n : 1);
       const q = ((e.flowT===simTime ? e.flow : 0)-n) * outlet/(n*Mmax(1,room));
@@ -1933,7 +1934,7 @@ export function devTraffic(toast) {
     else if (fast > 15000 && k < 1) { k = Math.round(k * 10 + 1) / 10; fast = 0; }
     if (k !== told && now - tT > 60000) {
       tT = now; told = k;
-      toast(k < 1 ? '기기 성능에 맞춰 도로의 차를 {0}% 줄였어요.'.replace('{0}', Math.round((1 - k) * 100)) : '기기에 여유가 생겨 도로의 차를 다시 모두 보여 줘요.');
+      toast(k < 1 ? '기기 성능에 맞춰 도로의 차를 {0}% 줄였어요.'.replace('{0}', Math.round((1 - k) * 100)) : '기기에 여유가 생겨 도로의 차를 다시 모두 보여 줘요.', 'tip');
     }
     return k;
   };

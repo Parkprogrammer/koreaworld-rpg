@@ -31,6 +31,12 @@ const glyphs={
   금:[14,'21 a1 a5/07 c7/29 a9 ac 2c 29'],천:[15,'40 60/12 82/52 16/52 86/d0 d7/a3 d3/29 2c dc'],보:[14,'21 26 a6 a1/23 a3/66 6a/0a ca'],건:[15,'11 71 64 26/d0 d7/94 d4/29 2c dc'],
   용:[14,'50 70 81 82 73 53 42 41 50/45 47/85 87/07 c7/58 88 9a 8b 5b 4a 58'],산:[15,'41 06/41 76/b0 b7/b3 e3/28 2b cb'],
 };
+// Letters of aT Center and Kyung Hee University Medical Center.
+Object.assign(glyphs,{
+  농:[14,'21 25 a5/65 67/07 c7/57 88 99 8b 5b 49 57'],수:[14,'61 26/61 a6/08 c8/68 6c'],품:[14,'20 a0/41 44/81 84/23 a4/06 c6/66 68/28 a8 ac 2c 28'],
+  유:[14,'50 70 81 83 74 54 43 41 50/06 c6/46 4b/86 8b'],통:[14,'a0 20 24 a4/22 92/64 66/06 c6/57 88 99 8b 5b 49 57'],
+  경:[15,'11 71 65 26/83 b3/85 b5/b0 b7/57 88 99 8b 5b 49 57'],희:[15,'31 61/13 83/34 54 65 56 36 25 34/09 99/c0 cb'],
+});
 // Letters of Nakwon Arcade.
 Object.assign(glyphs,{
   위:[14,'40 60 71 72 63 43 32 31 40/06 96/46 49/c0 cb'],버:[14,'11 18 68 61/14 64/85 b5/b0 bb'],폴:[14,'20 a0/41 43/81 83/23 a3/64 66/06 c6/18 a8 aa 1a 1c ac'],
@@ -38,6 +44,19 @@ Object.assign(glyphs,{
   시:[14,'41 08/44 79/b0 bb'],장:[15,'11 81/51 16/51 86/b0 b6/b3 d3/57 87 99 8b 5b 49 57'],허:[15,'21 61/03 83/34 54 65 66 57 37 26 25 34/d0 db/a5 d5'],드:[14,'a1 21 26 a6/0a ca'],
   클:[14,'21 a1 a5/23 a3/06 c6/18 a8 aa 1a 1c ac'],식:[14,'41 06/41 76/b0 b6/28 a8 ac'],빌:[14,'10 15 65 60/12 62/b0 b6/18 b8 ba 1a 1c bc'],딩:[14,'71 11 15 75/b0 b6/57 87 99 8b 5b 49 57'],
 });
+// Letters of the buildings round Seoul Plaza.
+Object.assign(glyphs,{
+  J:[11,'81 88 7a 3a 18'],프:[14,'21 a1/41 46/81 86/26 a6/0a ca'],레:[16,'11 61 65 15 1a 6a/a0 ab/d0 db/75 a5'],센:[16,'41 06/41 76/a0 a7/d0 d7/74 a4/28 2b db'],터:[15,'71 11 1a 7a/15 65/d0 db/94 d4'],
+});
+// Letters of the buildings along Cheonggyecheon.
+Object.assign(glyphs,{
+  효:[14,'51 91/22 b2/53 83 94 85 55 44 53/47 4a/97 9a/0a da'],령:[15,'11 71 74 14 17 77/93 c3/95 c5/c0 c7/57 88 99 8b 5b 49 57'],
+  예:[16,'31 51 62 65 56 36 25 22 31/a0 ab/d0 db/74 a4/77 a7'],험:[15,'21 61/03 83/34 54 65 56 36 25 34/d0 d6/a4 d4/38 d8 db 3b 38'],
+});
+// Letters of the towers at Hoehyeon junction.
+Object.assign(glyphs,{더:[15,'71 11 19 79/d0 db/95 d5'],뷰:[14,'21 25 a5 a1/23 a3/07 c7/47 4c/87 8c']});
+// Letters of the towers around Sungnyemun.
+Object.assign(glyphs,{신:[14,'41 06/41 76/b0 b7/28 2b bb']});
 export const width=(text,k)=>[...text].reduce((s,c)=>s+glyphs[c][0],0)*k;
 // Coverage of a text drawn into a picture: distance in grid units from the nearest stroke at column u, row v.
 export function strokeDistance(text,u,v) {

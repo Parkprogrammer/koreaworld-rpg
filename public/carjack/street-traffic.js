@@ -30,7 +30,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
     fetch(new URL('data/speed-limits.json', document.baseURI)).then(r => r.json()).then(j => {
       if (roadSig(R.slice(0, j.n)) !== j.sig) return console.warn('[speed-limits] map roads changed, rerun scripts/build-speed-limits.mjs');
       for (const e of E) {
-        if (e.kr || !(e.ri < j.n)) continue;
+        if (e.kr || !(e.ri >= 0 && e.ri < j.n)) continue; // 지도 도로 목록에 없는 길(ri -1)은 parseInt('undefined', 36)이 큰 수가 됨
         const k = parseInt(j.v[e.ri], 36) * 10;
         if (k) { e.vl = k / 3.6; e.vo = j.s[e.ri] === 'o'; const vc = curveKmh(edgeRadius(e.pts)) / 3.6; if (vc < e.vl) e.vc = vc; }
       }
@@ -63,7 +63,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
       if (nx && nx !== e) { const vn = min(nx.vl || FREE[Math.min(4, Math.max(0, nx.c | 0))], nx.vc || 1e9) + min(1.5, (ag._b - 13) * 0.5); if (vn < v) v = min(v, Math.sqrt(vn * vn + 3 * max(0, e.L - m[0]))); }
       if (e.kr && !e.c && HEAVY.has(ag.kind)) v = min(v, HEAVY_V);
       if (ag._ps) { ag.maxSpeed = max(1.2, min(v, Math.sqrt(3 * max(0, ag._ps - m[0])))); continue; }
-      if (ag.isBus) v = min(v, 16);
+      if (ag.isBus && ag.kind !== 'coach') v = min(v, 16);
       if (ag.kind === 'garbage') v = c >= 2 ? 2.8 : min(v, 11);
       if (night) v *= 1.08;
       // 지방 길(e.kr)의 막힘은 regional.js(jamZone, jamArterial: 큰 도시 교차로, 간선, 시각별)가 자리에 맞게 한다: 시골 국도에 출퇴근 파동, 한낮 감속을 겹치지 않음
@@ -326,12 +326,12 @@ export function createStreetTraffic({ THREE = null } = {}) {
     }, () => {});
   }
   // 운전 중 제한속도 표지(속도계 위): 차 위치에서 가장 가까운 간선(30 m 안)의 제한속도. OSM 값이 아니면 '추정'을 붙인다.
-  let bEl = null, bT = 0, bG = null, bN = 0, bK = '', limNow = 0;
+  let bEl = null, bT = 0, bG = null, bN = 0, bK = '';
   function limBadge(tr, P, dt) {
     if ((bT -= dt) > 0) return;
     bT = 0.4;
     const st = G().st;
-    if (st?.mode !== 'drive' || !st.car?.pos || !roadVehicle()) { limNow = 0; if (bEl) bEl.style.display = 'none'; return; }
+    if (st?.mode !== 'drive' || !st.car?.pos || !roadVehicle()) { if (bEl) bEl.style.display = 'none'; return; }
     P = st.car.pos;
     // 지방 길(regional.js edgeLimits)은 도로망이 다시 만들어질 때마다 바뀐다
     if (bG && bN !== tr.graph.edges.length) bG = null;
@@ -355,23 +355,12 @@ export function createStreetTraffic({ THREE = null } = {}) {
       document.body.appendChild(bEl);
     }
     const szn = !!(be && (be.szR || be.sz)), kmh = be ? (szn ? 30 : Math.round(be.vl * 3.6)) : 0, key = kmh + (szn ? 's' : be?.vo ? 'o' : be?.kr ? 'k' : 'e'); // 어린이보호구역 길(src/traffic schoolZone, 단속 카메라 traffic-ext/school-cam.js와 같은 구역)은 30
-    bEl.style.display = kmh ? '' : 'none'; limNow = kmh;
+    bEl.style.display = kmh ? '' : 'none';
     if (!kmh || key === bK) return;
     bK = key;
     bEl.firstChild.textContent = kmh;
     bEl.lastChild.textContent = szn ? '어린이보호구역' : be.vo ? '제한속도' : '제한속도 추정';
     bEl.title = szn ? '어린이보호구역 제한속도 30km/h(도로교통법 12조), 구역 경계는 추정' : be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : be.kr ? '제한속도 ' + kmh + 'km/h, 자료가 없어 도로 등급과 시가지 여부로 법정 속도 추정' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
-  }
-  // 과속 단속(추정): 지금 길 제한속도(위 limBadge)보다 20 km/h 넘게(범칙금이 커지는 구간, 도로교통법 시행령 별표 8) 달리는 것을
-  //   70 m 안의 순찰차가 보면 수배 +1. 한 번 걸리면 30초 동안은 다시 올리지 않는다. 보는 거리와 사이 간격은 추정(건물에 가리는 것은 보지 않음).
-  let spT = 0;
-  function speeding(tr, dt) {
-    if ((spT -= dt) > 0 || !limNow) return;
-    const st = G().st, c = st?.car;
-    if (st?.mode !== 'drive' || !c?.pos || !roadVehicle() || Math.abs(c.speed) * 3.6 <= limNow + 20) return;
-    if (!tr.agents.some(a => a.police && a.active && a.edge && Math.abs(a.motion[5] - c.pos.y) < 6 && hypot(a.motion[4] - c.pos.x, a.motion[6] - c.pos.z) < 70)) return;
-    spT = 30;
-    tr.wanted?.add?.(1, globalThis.__koopLib?.lifeText?.('rSpeed') || '과속');
   }
   const after = createAfterCrash({ THREE, G, uturns, unseen });
   return {
@@ -390,9 +379,9 @@ export function createStreetTraffic({ THREE = null } = {}) {
       if (!limSt) loadLimits(tr);
       if (!tbSt) loadTurnBans(tr);
       if (!lnSt) loadLanes(tr);
-      if (limSt === 2) { limBadge(tr, P, dt); speeding(tr, dt); }
-      // 긴급차 사이렌은 출동 한 번에 40~90초만 켠다(계속 울리지 않음).
-      for (const ag of tr.agents) if (ag.emg && ag.sr) { if (ag._srN !== ag.spawnN) ag._srN = ag.spawnN, ag._srT = 40 + hash(ag.slot, ag.spawnN) * 50; if ((ag._srT -= dt) <= 0) ag.sr = false; }
+      if (limSt === 2) limBadge(tr, P, dt);
+      // 지나가는 긴급차의 사이렌은 40~90초만 켠다(계속 울리지 않음). 출동하거나 싣고 가는 차(ag.em)는 도착할 때까지 켠다.
+      for (const ag of tr.agents) if (ag.emg && ag.sr && !ag.em) { if (ag._srN !== ag.spawnN) ag._srN = ag.spawnN, ag._srT = 40 + hash(ag.slot, ag.spawnN) * 50; if ((ag._srT -= dt) <= 0) ag.sr = false; }
       flow(tr, dt);
       stops(tr, dt);
       garbage(tr, dt);

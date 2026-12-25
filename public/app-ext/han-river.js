@@ -31,6 +31,58 @@ float hue=v.x/190.*2.+v.z*.05;vec3 rb=clamp(abs(fract(hue+vec3(0.,.667,.333))*6.
 vec3 day=mix(vec3(.62,.68,.72),vec3(.95,.97,1.),j*br+.25),c=mix(day,rb*(1.5*exp(-t*.42)+.22),uN);a=clamp(a,0.,1.);gl_FragColor=vec4(c*a,a*mix(1.,.45,uN));}`,
   transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
 });
+// Roadway of the decks, drawn in metres like the streets on land. Until 2026-12 it was a picture of 120 pixels across the whole deck, 25 cm
+// each, so every line was a blurred band up close. A road quad carries its kind and width (cm) in the colour, see paved(), and
+// metres across and along in uv, see lanes().
+// Kinds: 0 bare asphalt, 1 the usual deck, 2 Hangang, 3 Mapo, 4 Wonhyo Bridge. The last two follow the A2 lane centres of the road survey
+// (about 3.25 m apart, a little less here so that the edge line stays off the kerb). Lane counts of the others are estimates: as many
+// lanes of about 3.5 m as fit. The carriageway takes 5/6 of the width, as the kerbs of public/nature/han-bridge.js do. Dashes, line widths and paint colours are those of the streets (road.1.1.glsl).
+const ROAD = 256;
+const paved = (kind, w) => kind << 16 | Math.round(w * 100);
+const lanes = (s0, s1, h) => [ROAD + h, s0, ROAD + h, s1, ROAD - h, s1, ROAD - h, s0];
+const ROADWAY = `
+if(vCast.z<-.5){
+  float kind=floor(vColor.r*255.+.5), wide=floor(vColor.g*255.+.5)*2.56+floor(vColor.b*255.+.5)*.01;
+  vec2 px=max(vec2(.001),fwidth(vCast.xy));
+  float x=abs(vCast.x), far=max(px.x,px.y);
+  // First line beside the median, lane width, lanes per direction, kerb, paved median up to here
+  float first=wide<25.9 ? .145 : .42, edge=wide*.41667, n, lane, inner=0.;
+  float span=edge-.52-first;
+  n=max(1.,floor(span/3.5+.5)); lane=span/n;
+  if(kind>1.5){ first=2.8; lane=4.18; n=4.; edge=19.93; }
+  if(kind>2.5){ first=3.5; lane=3.2; n=5.; edge=19.75; inner=3.12; }
+  if(kind>3.5){ first=.7; lane=3.1; n=2.; edge=7.2; inner=.36; }
+  if(kind<.5)edge=99.;
+  float near=1.-smoothstep(.03,.2,far), mid=1.-smoothstep(.4,2.2,far);
+  float patchy=castNoise(vCast.xy*vec2(.33,.045)), worn=castNoise(vCast.xy*vec2(2.1,.7)), grain=castNoise(vCast.xy*19.);
+  float grit=castHash(floor(vCast.xy*90.))*(1.-smoothstep(.006,.03,far))+.5*smoothstep(.006,.03,far);
+  // Asphalt: patches, wheel tracks a little paler, stones up close.
+  float at=(x-first)/lane, wheel=1.-smoothstep(.05,.2,abs(abs(fract(at)-.5)-.24));
+  vec3 base=vec3(.0405,.0410,.0430)*(.92+.2*(patchy-.5)+mid*.12*(worn-.5)+near*.3*(grain-.5)+.5*(grit-.5));
+  if(kind>.5){
+    base*=1.+.06*wheel*mid;
+    // Footway and the paved strip of a wide median: concrete slabs.
+    float path=smoothstep(-.5*px.x,.5*px.x,x-edge);
+    if(inner>0.)path+=1.-smoothstep(-.5*px.x,.5*px.x,x-inner);
+    if(path>.001){
+      vec2 cell=abs(fract(vCast.xy/vec2(.5,1.))-.5)*vec2(.5,1.);
+      float joint=max(castLine(.25-cell.x,.004,px.x),castLine(.5-cell.y,.004,px.y));
+      vec3 slab=vec3(.36,.365,.375)*(.93+.14*patchy+near*.1*(grain-.5)-.35*joint*mid);
+      base=mix(base,slab,min(1.,path));
+    }
+    // Paint, worn a little. A line thinner than a pixel keeps its weight.
+    float wear=.9-.16*worn*mid-.25*near*smoothstep(.62,.9,.6*grain+.4*worn);
+    float k=floor(at+.5), dash=abs(fract(vCast.y/8.)-.5)*8.;
+    float cut=mix(1.-smoothstep(1.5-.5*px.y,1.5+.5*px.y,dash),.375,smoothstep(2.,6.,px.y));
+    float white=castLine(abs(x-first-lane*n),.075,px.x);
+    if(k>.5 && k<n-.5)white=max(white,cut*castLine(abs(at-k)*lane,.075,px.x));
+    float yellow=castLine(abs(x-first),.075,px.x);
+    base=mix(base,vec3(.66,.65,.61),white*wear);
+    base=mix(base,vec3(.70,.44,.03),yellow*wear);
+    castRough=mix(.94,.77,max(white,yellow));
+  }
+  diffuseColor.rgb=base;
+}`;
 export default function make(lib) {
 const { THREE, H, giveUp, spent, warmHidden, SWAY_U, waveHan, tSeoulNight, HAN_PAL, fountainOn, deckHeightAt } = lib;
 const { jamsilSide, jamsilEntryDrop, inTurnGap, turnGaps, offsetAt, deckYAt } = lib.G;
@@ -68,7 +120,9 @@ const mkGeo = (p, ix, n, c, u, tangent = false) => {
 
 // 경량 직접 버퍼 빌더, [quad, prism(균일/테이퍼 공용), toGeo]
 const Q4 = [[-1, 1], [1, 1], [1, -1], [-1, -1]], NG = v => [-v[0], -v[1], -v[2]];
+let _bp = null;
 function mkBuf(hasUv, hasN, size = 8192) {
+  _bp ??= new THREE.Vector3();
   // `size` is the expected vertex count. The arrays double when it is
   // exceeded and go to the GPU without another copy.
   let count = 0, p, n, c, u;
@@ -124,6 +178,12 @@ function mkBuf(hasUv, hasN, size = 8192) {
     for (let i = 0; i < 4; i++) q(a[i], b[i], b[(i + 1) & 3], a[(i + 1) & 3], col, H[i], pier && (pier.length ? pier : pierUV));
     if (caps) { q(a[0], a[1], a[2], a[3], col, NG(T)); q(b[0], b[3], b[2], b[1], col, T, pier && (pier.length ? pier : pierUV)); }
   };
+  // How many corners are written so far, and the box around corners v0..v1 (for drawing only the bridges in view).
+  const n0 = () => count, box = (v0, v1, o) => {
+    o.makeEmpty();
+    for (let k = v0 * 3; k < v1 * 3; k += 3) o.expandByPoint(_bp.set(p[k], p[k + 1], p[k + 2]));
+    return o;
+  };
   return [q, pr, () => {
     if (!count) return null;
     // Three reserves index 65535 for primitive restart.
@@ -138,7 +198,7 @@ function mkBuf(hasUv, hasN, size = 8192) {
     count = 0;
     p = n = c = u = null;
     return giveUp(geo);
-  }];
+  }, n0, box];
 }
 // 289^2 RGBA32F texels, once per context. Keep the procedural path on
 // devices without a renderable float attachment.
@@ -276,7 +336,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
   const riverMesh = new THREE.Mesh(mkGeo(rPos, rIdx, 0, 0, rUv), waterMat); if (mirror) riverMesh.onBeforeRender = mirror.bind; riverMesh.renderOrder = 1; riverMesh.name = 'han-water'; group.add(riverMesh);
 
   const C = 0x9ea4ac, CD = 0x7c828b, WD = 0x5d646d, W = 0xc3c7ca, ST = 0x375678, DK = 0x484f58, GD = 0xd9a844;
-  const [Dq, Dp, Dg] = mkBuf(1, 1, 132e3), [Aq, Ap, Ag] = mkBuf(0, 1, 14e4), [Gq, bulb, Gg] = mkBuf(!!beams, beams ? -1 : 0, 22e3);
+  const [Dq, Dp, Dg, Dn, Db] = mkBuf(1, 1, 132e3), [Aq, Ap, Ag, An, Ab] = mkBuf(0, 1, 14e4), [Gq, bulb, Gg] = mkBuf(!!beams, beams ? -1 : 0, 22e3);
   // One screen-facing ribbon per source. Reuse the builder's normal slot
   // for the tangent. The vertex shader expands the two sides of the line.
   const Gp = !beams ? bulb : (a,b,w,h,c) => {
@@ -292,7 +352,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
   let fountainGeo = null;
   const near = [], lamps = scene.userData.hanLamps = [];
 
-  lib.G.HAN_BRIDGE_PROFILES.forEach((b, bi) => {
+  const build = (b, bi) => {
     const rail = isRail(bi), lights = !rail, nx = -b.uz, nz = b.ux, ax = [b.ux, 0, b.uz];
     const pt = (s, l, y) => { l += offsetAt(b.curve,s); return [b.x1 + b.ux * s + nx * l, y, b.z1 + b.uz * s + nz * l]; };
     const vp = (P, s, l, y0, y1, w0, h0, c, w1 = w0, h1 = h0) => P(pt(s, l, y0), pt(s, l, y1), w0, h0, c, 1, ax, w1, h1, P === Dp);
@@ -409,7 +469,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
       for (let i=1;i<jamsilSide.length;i++) {
         const [a,l,y]=jamsilSide[i-1], [z,r,h]=jamsilSide[i];
         const A=(o,v=0)=>pt(a,l+o,y+v-jamsilEntryDrop(a,o)), B=(o,v=0)=>pt(z,r+o,h+v-jamsilEntryDrop(z,o));
-        Dq(A(-3.6),A(3.6),B(3.6),B(-3.6),0xffffff,[0,1,0],Array(8).fill(.32));
+        Dq(A(-3.6),A(3.6),B(3.6),B(-3.6),paved(0,7.2),[0,1,0],[ROAD-3.6,a,ROAD+3.6,a,ROAD+3.6,z,ROAD-3.6,z]);
         Dq(A(-3.6,-1.4),A(3.6,-1.4),B(3.6,-1.4),B(-3.6,-1.4),CD,[0,-1,0]);
         for (const s of S) {
           const d=3.6*s;
@@ -509,11 +569,10 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
       // 양 끝 8 m를 연장해 지상 도로와 상판 사이의 틈을 덮는다. 한강대교 남단은 주행면과 같은 경사를 쓴다.
       const KR = road ? [d.apron ?? [d.sA - 8, d.yA - 0.06], ...K, [d.sB + 8, d.yB - 0.06]] : K;
       for (let i = 0; i + 1 < KR.length; i++) {
-        const [s0, y0] = KR[i], [s1, y1] = KR[i + 1], v0 = s0 / 20, v1 = s1 / 20;
-        const u0 = (8 + 128 * (bi===11 ? 1 : bi===8 ? 2 : bi===9 ? 3 : 0)) / 512, u1 = u0 + 120/512;
+        const [s0, y0] = KR[i], [s1, y1] = KR[i + 1];
         // Leave junction paint to the approaches until the median starts.
-        const uv = road && (d.junctionEnd != null && s0 < d.junctionEnd ? Array(8).fill(.32) : [u0,v0,u0,v1,u1,v1,u1,v0]);
-        Dq(pt(s0, dhw, y0), pt(s1, dhw, y1), pt(s1, -dhw, y1), pt(s0, -dhw, y0), road ? 0xffffff : DK, [0, 1, 0], uv);
+        const kind = d.junctionEnd != null && s0 < d.junctionEnd ? 0 : bi === 11 ? 2 : bi === 8 ? 3 : bi === 9 ? 4 : 1;
+        Dq(pt(s0, dhw, y0), pt(s1, dhw, y1), pt(s1, -dhw, y1), pt(s0, -dhw, y0), road ? paved(kind, d.w) : DK, [0, 1, 0], road && lanes(s0, s1, dhw));
       }
       for (const [i, dr] of [[0, -1], [KR.length - 1, 1]]) {
         const [s, y] = KR[i];
@@ -532,9 +591,9 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
         if (K[k-1][0] < (d.junctionEnd ?? d.sA)) continue;
         if (!inTurnGap(b,(K[k-1][0]+K[k][0])/2)) st(Ap, [K[k-1],K[k]], .28,.8,0,C,.8);
         else {
-          // Reuse the asphalt texel so the median opening matches the road.
+          // Plain asphalt, so the median opening matches the road.
           const a = K[k-1][0], z = K[k][0], h = d.D+.018;
-          Dq(pt(a,4,h),pt(z,4,h),pt(z,-4,h),pt(a,-4,h),0xffffff,[0,1,0],Array(8).fill(.32));
+          Dq(pt(a,4,h),pt(z,4,h),pt(z,-4,h),pt(a,-4,h),paved(0,8),[0,1,0],lanes(a,z,4));
           const dir = a < 500 ? 1 : -1;
           const turn = t => pt((a+z)/2 + dir*(9*Math.cos(t)-8),dir*9*Math.sin(t),h+.025);
           for (let t=-1.4;t<1.4;t+=.35) Dp(turn(t),turn(t+.16),.17,.02,W);
@@ -696,53 +755,30 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     else if (bi === 10) run(U.sa + 30, U.sb - 132, 112, s0 => truss(s0, s0 + 112, deckY + 0.2, s => deckY + 7.5 + 6.5 * Math.cos((s - s0 - 56) / 56 * 1.45), hw - 0.6, WD, 14, 1));
     else if (bi === 6 || bi === 1) truss(U.sa + 26, U.sb - 26, deckY + 0.2, () => deckY + 10, hw - 0.6, bi === 6 ? ST : C, 15, 1);
     else if (bi === 23) for (const sg of S) vp(Dp, sm, sg * (hw + 2.2), deckY - 1.2, deckY, 5, 26, cS, 5.2, 26);
+  };
+  // Where each bridge lies in the two shared buffers, with a box around it: the decks and the steel of all bridges are one draw each
+  // (about 65,000 and 72,000 triangles), and each draw now covers only the bridges from the first to the last one in view.
+  const spans = [];
+  lib.G.HAN_BRIDGE_PROFILES.forEach((b, bi) => {
+    const d0 = Dn(), a0 = An();
+    build(b, bi);
+    const d1 = Dn(), a1 = An(), box = new THREE.Box3();
+    if (d1 > d0) Db(d0, d1, box);
+    if (a1 > a0) box.union(Ab(a0, a1, new THREE.Box3()));
+    if (!box.isEmpty()) spans.push({ d0, d1, a0, a1, box });
   });
 
-  // 아스팔트,황색복선 중앙선,백색점선 차선,보도 절차 텍스처 (x<8 순백 = 정점색 콘크리트/교각 공용)
-  let deckTex = null;
-  if (typeof document !== 'undefined') {
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
-    const g = cv.getContext?.('2d');
-    if (g) {
-      // 아스팔트는 지상 청크 도로와 같은 톤(접속부 이음새 제거), 차선은 서울 일반도로 규격에 가깝게 6 m 칠,14 m 띄움(텍스처 v 1 = 20 m)
-      for (const [c, w, xs] of [['#fff', 8, [0]], ['#a9abb3', 120, [8]], ['#34383f', 100, [18]], ['#6c6f78', 1, [17, 118]], ['#d9dbe0', 1, [20, 116]], ['#e3b23a', 1, [66, 69]]]) { g.fillStyle = c; xs.forEach(a => g.fillRect(a, 0, w, 128)); }
-      g.fillStyle = '#d9dbe0'; for (const a of [34, 50, 85, 101]) g.fillRect(a, 20, 1, 38);
-      // A second 120 px strip for Hangang Bridge, four lanes per direction.
-      g.drawImage(cv,0,0,128,128,128,0,128,128);
-      g.fillStyle = '#34383f'; g.fillRect(150,0,92,128);
-      g.fillStyle = '#e3b23a'; for (const a of [189,202]) g.fillRect(a,0,1,128);
-      g.fillStyle = '#d9dbe0'; for (const a of [160,170,180,211,221,231]) g.fillRect(a,20,1,38);
-      // A2 centre spacing is about 3.25 m. Four strips share one atlas.
-      // Solid yellow on the median side, white outside, 6 m dashes on a 20 m repeat.
-      for (const [mid,width,n,inside] of [[324,46,5,3.5],[452,22,2,.7]]) {
-        const px=120/width;
-        g.fillStyle='#a9abb3'; g.fillRect(mid-68,0,136,128);
-        for (const side of [-1,1]) {
-          const x=k=>mid+side*(inside+3.25*k)*px;
-          g.fillStyle='#34383f'; g.fillRect(x(0)-side,0,x(n)-x(0)+side*2,128);
-          for (let k=0;k<=n;k++) {
-            g.fillStyle=k ? '#d9dbe0' : '#e3b23a';
-            const dash=k>0 && k<n;
-            g.fillRect(Math.floor(x(k)),dash?20:0,1,dash?38:128);
-          }
-        }
-      }
-      deckTex = new THREE.CanvasTexture(cv);
-      deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping; deckTex.colorSpace = THREE.SRGBColorSpace; deckTex.anisotropy = 4;
-    }
-  }
-
-  const deckMat = new THREE.MeshStandardMaterial({ map: deckTex, vertexColors: true, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.25 }); // 청크 도로 mats.road와 같은 반사(r .94, mt .02, ev .25)
+  const deckMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.25 }); // 청크 도로 mats.road와 같은 반사(r .94, mt .02, ev .25)
   if (H._hanWater?.concrete) {
     const concrete = H._hanWater.concrete;
     deckMat.onBeforeCompile = shader => {
       shader.uniforms.riverLevel = { value: waterY };
       shader.uniforms.riverClock = waterMat.uniforms.uF;
-      // uv.x > 0 is the roadway atlas. Everything else is a wall, a soffit or a cap, see han-parts.js.
+      // uv.x above ROAD / 2 is a roadway (paved, lanes), a small positive one plain colour. Everything else is a wall, a soffit or a cap, see han-parts.js.
       shader.vertexShader = 'varying vec3 vCast;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nbool plan=abs(normal.y)>.7;\nvCast=vec3(uv.x<0. ? -uv.x : plan ? position.x : dot(position.xz,vec2(-normal.z,normal.x)),plan ? position.z : position.y,uv.x>0. ? 0. : 1.+uv.y+(plan ? 8. : 0.));');
+        `#include <begin_vertex>\nbool plan=abs(normal.y)>.7;\nvCast=vec3(uv.x<0. ? -uv.x : plan ? position.x : dot(position.xz,vec2(-normal.z,normal.x)),plan ? position.z : position.y,uv.x>0. ? 0. : 1.+uv.y+(plan ? 8. : 0.));\nif(uv.x>${ROAD / 2}.)vCast=vec3(uv.x-${ROAD}.,uv.y,-1.);`);
       shader.fragmentShader = concrete[0] + shader.fragmentShader.replace('#include <color_fragment>',
-        '#include <color_fragment>\n' + concrete[1]).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + concrete[2]);
+        '#include <color_fragment>\n' + concrete[1] + ROADWAY).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + concrete[2]);
     };
     deckMat.customProgramCacheKey = () => 'cast-concrete';
   }
@@ -786,8 +822,26 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     const g = geo(); nearMesh.visible = !!g;
     if (g) nearMesh.geometry = g;
   };
-  deckMesh.onBeforeRender = (r, s, cam) => { const e = cam.matrixWorld.elements; nearAt(e[12], e[14]); };
-  addM(Ag(), accentMat, { receiveShadow: true });
+  const steelMesh = addM(Ag(), accentMat, { receiveShadow: true });
+  // Before each draw, with the camera of that pass (view, reflections, shadow): only the run of bridges from the first to the last in its
+  // frustum. Every other pass and every ray afterwards sees the whole buffer again.
+  const view = new THREE.Frustum(), vp = new THREE.Matrix4(), wb = new THREE.Box3();
+  const inView = (cam, m, key) => {
+    vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(m.matrixWorld);
+    view.setFromProjectionMatrix(vp, cam.coordinateSystem);
+    let lo = -1, hi = -1;
+    for (let i = 0; i < spans.length; i++) {
+      const s = spans[i];
+      if (s[key + 1] > s[key + 0] && view.intersectsBox(wb.copy(s.box))) { if (lo < 0) lo = i; hi = i; }
+    }
+    // Quads of 4 corners become 6 indices.
+    if (lo < 0) m.geometry.setDrawRange(0, 0);
+    else m.geometry.setDrawRange(spans[lo][key + 0] * 1.5, (spans[hi][key + 1] - spans[lo][key + 0]) * 1.5);
+  };
+  const whole = (r, s, c, g) => g.setDrawRange(0, Infinity);
+  deckMesh.onBeforeRender = (r, s, cam) => { const e = cam.matrixWorld.elements; nearAt(e[12], e[14]); inView(cam, deckMesh, 'd'); };
+  deckMesh.onAfterRender = whole;
+  if (steelMesh) { steelMesh.onBeforeRender = (r, s, cam) => inView(cam, steelMesh, 'a'); steelMesh.onAfterRender = whole; }
   const lightMesh = addM(Gg(), lightMat, { name: 'han-bridge-lights', visible: false, renderOrder: 2 });
   const fountainMesh = addM(fountainGeo, fountainMat, { name: 'banpo-rainbow-fountain', visible: false, renderOrder: 2 });
   scene.add(group); warmHidden(lightMesh); warmHidden(fountainMesh);
@@ -799,7 +853,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
       if (disposed) return;
       disposed = true;
       group.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
-      [deckTex, waterMat, deckMat, accentMat, lightMat, fountainMat].forEach(x => x?.dispose());
+      [waterMat, deckMat, accentMat, lightMat, fountainMat].forEach(x => x?.dispose());
       scene.remove(group);
     },
     update(elapsed, sunDir, todId, lowSpec = false, weather, shade = 0) {

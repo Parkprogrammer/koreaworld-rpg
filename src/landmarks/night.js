@@ -134,7 +134,7 @@ const PALACE = {
   gwanghwamun: [1.5, 15], donhwamun: [1.3, 11], daehanmun: [1.5, 10], honghwamun: [1.3, 10], myeongjeongjeon: [1.1, 9],
   junghwamun: [1.3, 10], junghwajeon: [1.3, 14], seokjojeon: [1.1, 14],
 };
-export function lightPalace(name, model, owner = () => null) {
+export function lightPalace(name, model, owner = () => null, stand = null) {
   const f = PALACE[name];
   if (!f) return 0;
   const lamps = { value: [f[0], f[1], 0] }, done = new Set();
@@ -144,7 +144,7 @@ export function lightPalace(name, model, owner = () => null) {
     o.onBeforeRender = () => {
       const glow = globalThis.__game?.streetlights?.glow || 0;
       o.material.emissiveIntensity = glow * glow; // WebGPU swaps the material
-      lamps.value[2] = (model.parent || model).matrixWorld.elements[13];
+      lamps.value[2] = (stand || model.parent || model).matrixWorld.elements[13];
       owner()?.lampFeet?.();
     };
     if (done.has(m)) return;
@@ -318,6 +318,8 @@ export function prepareNight(e, scene, streamer) {
   if (id.startsWith('daejeon-district-')) return campus().then(M => M.prepareDistrict(THREE, scene));
   if (TOWERS[id]) return openRooms(scene, TOWERS[id]);
   if (id === 'bongeunsa') { scene.traverse(o => { if (o.material?.name === 'Granite_Terrace_Buddha') { statue(o.material, o); lit.push(o); } }); return lit.length; }
+  // The lamps in the grass round the bailey are painted on its wall: here they light the ground.
+  if (id === 'heunginjimun-walls') { scene.traverse(o => { if (o.isMesh) lit.push(o); }); spill(lit, e); return lit.length; }
   const church = id === 'myeongdong-cathedral', gate = /^(sungnyemun|heunginjimun|gwanghwamun)$/.test(id);
   scene.traverse(o => {
     if (!o.isMesh) return;
