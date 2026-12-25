@@ -61,7 +61,9 @@ try {
   assert.equal(await page('window.__koopApp'), 'android');
   const files = await page(`performance.getEntriesByType('resource').length`), net = asked.filter(f => !/\.id$/.test(f));
   console.log(`game: ${files} files, from the site: ${net.length} ${net.slice(0, 5)}`);
-  assert.ok(files > 100 && net.length <= 3, 'the game comes from the phone');
+  // Landmarks of packs left out may come from the site. How many depends on the citizen drawn.
+  const base = new Set(fs.readFileSync('dist/app-files.txt', 'utf8').split('\n').map(l => l.split('\t')).filter(l => l[0] === 'file' && l[4] === '0').map(l => l[1]));
+  assert.ok(files > 100 && base.size > 1000, 'the game has started'); assert.deepEqual(net.filter(f => base.has(f)), [], 'the base pack comes from the phone');
   assert.equal(await page(`koopFiles.call('remove', 'base')`), 'null', 'the page of the game cannot touch the files');
   adb('shell', 'am', 'force-stop', ID); site.close(); site.closeAllConnections(); await wait(1000); start();
   await until('game without the site', `!!window.__game`, 180); await wait(8e3); picture('5-offline');
