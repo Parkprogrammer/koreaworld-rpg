@@ -4,6 +4,7 @@
 //   admit(entry, base)         구급차가 데려간 시민. 그 병원 응급실 침대에 한동안 누워 있다
 // 병원비: 국민건강보험을 적용한 뒤 본인이 내는 평균(보건복지부 2024년 발표를 바탕으로 한 어림값). 권역응급의료센터 13만 원, 지역응급의료센터 6만 원.
 //   지역응급의료기관 4만 원은 추정. 119 구급차는 실제처럼 돈을 받지 않는다. 지갑이 모자라면 응급의료비 대지급 제도처럼 나라가 먼저 내고 다음에 갚는다.
+// 내지 않고 그냥 나갈 수도 있다: 범죄라 수배 ★ 하나가 붙고, 안 낸 돈은 밀린 병원비로 남는다. 돈이 모자란 사람은 해당하지 않는다(위처럼 창구에서 처리하고 나간다).
 // 치료 시간과 회복은 놀이를 위해 몇십 초로 줄였다(실제 응급실에는 보통 몇 시간 머문다).
 import { buildEr, BEDS, BED_Y, DOOR, DESK, TRIAGE, HUB, SEATS } from './er-build.js';
 import { openStay } from './stay-room.js';
@@ -22,6 +23,7 @@ export const feeOf = grade => FEE[rankOf(grade)];
 /** 지갑 b원에서 f원과 밀린 돈 d원을 낸다: { pay 지금 내는 돈, owe 나라가 먼저 내고 남는 빚 } */
 export const settle = (b, f, d = 0) => { const pay = max(0, min(f + d, Math.floor(b) || 0)); return { pay, owe: f + d - pay }; };
 const debt = v => { try { if (v === undefined) return max(0, +localStorage.getItem(DEBT) || 0); v > 0 ? localStorage.setItem(DEBT, String(v)) : localStorage.removeItem(DEBT); } catch {} return 0; };
+const UNPAID = '병원비를 내지 않고 나감';
 const PAY = [DESK.x, DESK.z - .75];
 const won = n => n.toLocaleString('ko-KR') + '원';
 
@@ -93,6 +95,11 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     return !!s;
     // 나가면 병원 건물의 문 앞이다: 구급차가 내려 준 길가가 아니라
     function exit() { const d = doorway(base, true); s.close(d && hypot(d.x - g.st.pos.x, d.z - g.st.pos.z) < 400 ? d : undefined); }
+    /** 병원비를 내지 않고 나간다 */
+    function skipBill() {
+      if (J.busy || J.paid || s.over) return; J.paid = true; debt(debt() + J.due); exit();
+      g.traffic?.wanted?.add?.(1, globalThis.__i18n?.tr?.(UNPAID) ?? UNPAID);
+    }
     async function setup(s) {
     S = s;
 
@@ -156,11 +163,11 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     };
     function free() {
       const hp = CA()?.hp('player') ?? 100, total = J.due + debt();
-      if (s.near(DOOR[0], DOOR[1], 1.5)) return J.paid ? s.offer({ title: base.name, button: '밖으로 나가기', run: exit }) : s.offer({ title: '아직 병원비를 내지 않았어요', line: `본인 부담 ${won(total)}`, button: '내고 나가기', run: () => pay(true) });
+      if (s.near(DOOR[0], DOOR[1], 1.5)) return J.paid ? s.offer({ title: base.name, button: '밖으로 나가기', run: exit }) : s.offer({ title: '아직 병원비를 내지 않았어요', line: `본인 부담 ${won(total)}`, button: '내고 나가기', run: () => pay(true), alt: { button: '그냥 나가기 ★', run: skipBill } });
       if (s.near(...PAY, 1.2)) {
         if (!J.paid) return s.offer({ title: '접수 수납', line: `본인 부담 ${won(total)}`, button: '병원비 내기', run: () => pay(false) });
         if (hp < 95) return s.offer({ title: '접수 수납', line: `다친 곳을 치료받을 수 있어요. 본인 부담 ${won(feeOf(base.grade))}`, button: '진료받기', run: again });
-        if (debt() > 0) return s.offer({ title: '접수 수납', line: `나라가 먼저 낸 응급의료비 ${won(debt())}`, button: '갚기', run: () => { J.due = 0; pay(false); } });
+        if (debt() > 0) return s.offer({ title: '접수 수납', line: `밀린 병원비 ${won(debt())}`, button: '갚기', run: () => { J.due = 0; pay(false); } });
       }
       const q = inBed.find(q => q.p.name && s.near(q.b.x - q.b.head * 1.3, q.b.z, 1.5)); if (q) return s.offer({ title: `${q.p.name} 님이 치료받고 있어요`, line: '119 구급차로 왔어요' });
       s.offer(J.paid ? null : { title: '병원비를 내고 나가세요', line: '접수 수납 창구는 들어오는 문 옆에 있어요' });

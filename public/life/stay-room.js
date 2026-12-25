@@ -16,7 +16,7 @@
 //   S.pose = (dt) => ({ x, y, z, yaw, doing })   the player lies or sits there (room metres, y above the floor); null: free to walk
 //   S.walk(x, z, { speed, yaw }) -> true once there: the player is led there (call it every frame); any key does nothing meanwhile
 //   S.lx, S.lz    where the player is in the room.   S.near(x, z, r)
-//   S.offer({ title, line, button, run } | null)   the card at the bottom with its button (E). Show it every frame or once
+//   S.offer({ title, line, button, run, alt } | null)   the card at the bottom with its button (E). alt { button, run }: a second one (Q). Show it every frame or once
 //   S.tick = dt => {}   called every frame before the people move
 //   S.close({ x, z, yaw, cam })   out of the room, standing there in the street. Without a place: where they came in
 import { createCrew } from '../traffic-ext/emergency-crew.js';
@@ -123,7 +123,7 @@ async function enter(g, st, { room, start, lights = [], at = null, hemi = 2.6, s
     group: { position: { x: ox, y, z: oz } }, W: room.W, D: room.D, solid: room.solid, door: room.door, counter: room.counter,   // 미니맵(ui/indoor-map.js)이 읽는다
     at: (x, z) => [ox + x, oz + z], near: (x, z, r = 1.1) => hypot(lx - x, lz - z) < r,
     walk(x, z, { speed = 1.3, yaw = null } = {}) { lead = { x, z, speed, yaw }; return hypot(lx - x, lz - z) < .1 && (yaw == null || abs(wrap(yaw - st.yaw)) < .15); },
-    offer(q) { const k = q ? q.title + '|' + (q.button || '') : ''; if (q && k === shown) return card.text(q.title, q.line || ''); shown = k; q ? card.show({ title: q.title, line: q.line, button: q.button, onPress: q.run || null }) : card.hide(); },
+    offer(q) { const k = q ? q.title + '|' + (q.button || '') : ''; if (q && k === shown) return card.text(q.title, q.line || ''); shown = k; q ? card.show({ title: q.title, line: q.line, button: q.button, onPress: q.run || null, alt: q.alt || null }) : card.hide(); },
     focus(h) { seat.focusY = h; },
     /** 매 프레임: 다른 것이 몸을 가져갔으면(비행, 순간이동, 차) 방을 닫는다 */
     check() { if (!over && (st.mode !== 'walk' || st.seat !== seat)) gone('left'); return !over; },
