@@ -449,7 +449,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
                 }
               }
             }
-            eq(wallB, base, b0, mul(wc, shade), 0);
+            eq(wallB, base, b0, mul(wc, shade), 2);
           }
           lo = st;
         }
@@ -769,7 +769,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
-  SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt);
+  SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt, crossing);
   const node = {};
   // Complete portal cuts and ramp inserts before ranking overlaps.
   ways.forEach((r,wi)=>{

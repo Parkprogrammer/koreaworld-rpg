@@ -291,3 +291,9 @@ for (let i = 0; i < 4000; i++) for (const cherry of [true, false]) {
 const bytes = [file, ...['street_twigs', 'bark_gink', 'bark_gink_n', 'bark_zelk', 'bark_zelk_n', 'bark_plan', 'bark_plan_n', 'bark_pine', 'bark_pine_n'].map(n => `public/textures/${n}.webp`)].reduce((n, f) => n + statSync(f).size, 0);
 assert.ok(bytes < 830e3, bytes);
 console.log('[PASS] street trees: 5 species, 4 levels, 4 seasons, ' + Math.round(bytes / 1e3) + ' KB');
+// A dense wood gives fewer trees all their branches, a street row loses none, and the number never jumps
+{
+  const { woodRoom, woodClose } = await import('../public/props-ext/street-trees.js');
+  for (let n = 0; n <= 80; n++) assert.ok(woodRoom(n) >= n && woodClose(n) === 24, 'a row of ' + n);
+  for (let n = 81; n < 400; n++) { const was = Math.min(n - 1, woodRoom(n - 1)); assert.ok(woodRoom(n) >= 48 && was - woodRoom(n) <= 1 && woodClose(n) >= 16 && woodClose(n - 1) - woodClose(n) <= .25, 'a jump at ' + n); }
+}

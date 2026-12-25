@@ -348,7 +348,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         if(clear>.01&&wCl.w==1&&wCl.z==0&&(wA==0||wA==2||wA==5||wA==6||wA==7)){
         // Offices at street level keep the looks of passers-by out, day and night: frosted film to eye height that ends in
         // stripes, film over the whole pane, or blinds let down to the sill. One in six stays clear. Shares, sizes and colours are estimates.
-        float keep=t45Sample(wCl.x,-71,31),h=yd*3.35,fine=max(.002,abs(wqX.y)+abs(wqY.y)),film=0.,day=1.-.4*uNight;
+        float keep=t45Sample(wCl.x,-71,31),h=yd*3.35,fine=max(.002,abs(wqX.y)+abs(wqY.y)),film=0.,day=1.+.35*uNight;
         if(keep<.55){
         float top=keep<.36?1.85:9.,bar=(.5-abs(fract(h/.07)-.5))*.07;
         film=clamp((top-h)/fine+.5,0.,1.)*mix(1.,mix(.6,clamp((bar-.014)/fine+.5,0.,1.),1.-S(.012,.03,fine)),step(top-.28,h))*.86;
@@ -357,8 +357,11 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         film=(1.-shut)*.9;
         view=mix(view,mix(vec3(.62,.62,.59),vec3(.40,.41,.41),step(.7,keep))*(.80+.2*wFu.y)*(1.-(1.-S(.015,.05,fine))*.34*(1.-S(0.,.35,fract(h/.05))))*day,film*clear);
         }
-        wLight*=1.-.62*film*clear;
+        // Film scatters what a bare pane would mirror.
+        wLight*=1.-mix(.62,.95,uNight)*film*clear;
         }
+        // After dark, lit windows across the street stand in the panes as pale patches, not as bright as lamps.
+        wLight/=1.+uNight*clear*40.*max(0.,max(wLight.r,max(wLight.g,wLight.b))-.012);
         // Glass sits behind the projecting head. Occlusion falls off into
         // the reveal and is independent of the street reflection.
         float hood=(1.-S(.008,.095+aw,lintel-wFu.y))*resolved;
@@ -616,10 +619,15 @@ function applyCurtainGlass(px,section) {
     // Shares and colours are estimated. The panels end at the painted rail, so the bars of tower-fins.js close them.
     if(!home&&vT45>=256.&&day>.01&&fl>0.){
     int id=t45Cell(vMapUv).x;
-    float skin=t45Sample(id,-31,-31),dye=t45Sample(id,-37,-31),beat=t45Sample(id,-41,-31);
+    // steps of the golden ratio keep neighbours, which follow each other in the tile, apart in tone and panel
+    float skin=fract(float(id)*.754878+.35),dye=fract(float(id)*.618034),beat=t45Sample(id,-41,-31);
     if(gs!=1&&gs!=2){
     vec3 glassDye=dye<.30?vec3(1.02,1.01,.97):dye<.48?vec3(.80,1.,1.2):dye<.64?vec3(.80,1.07,1.02):dye<.76?vec3(1.15,.98,.80):dye<.90?vec3(1.28,1.27,1.25):vec3(.58,.6,.64);
     glassDye=mix(vec3(1.),glassDye,day);
+    // Clear, bronze, silver and smoked glass is grey in itself, only the blue and green panes colour the sky they show.
+    float ash=(dye<.30?.62:dye<.48?.12:dye<.64?.3:.78)*day;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.21,.72,.07))),ash);
+    gReflect=mix(gReflect,vec3(dot(gReflect,vec3(.21,.72,.07))),ash);
     diffuseColor.rgb*=glassDye;
     gReflect*=glassDye;
     }
@@ -628,6 +636,8 @@ function applyCurtainGlass(px,section) {
     if(gs==2&&skin<.40)face=vec4(.30,.265,.225,0.);
     float tall=gs==1?.195:.27;
     float slab=skin<.84?bandShare(gUV.y,tall,gFw.y):0.;
+    // ribbon windows on a third of them: the panel also hangs down from the slab above
+    if(fract(skin*17.)<.34&&skin<.68)slab=max(slab,bandShare(gUV.y+.24,.24,gFw.y));
     float every=beat<.40?0.:beat<.70?2.:3.,wide=skin>=.40&&skin<.56?.36:.24;
     float pier=every<1.||gs==2||skin>=.68&&skin<.84?0.:bandShare((gUV.x+.5*wide)/every,wide/every,gFw.x/every);
     float cover=(1.-(1.-slab)*(1.-pier))*day;

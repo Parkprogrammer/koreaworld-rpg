@@ -217,7 +217,7 @@ export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null
       for (let j=0; j+3<P.length; j+=2) {
         const dx = P[j+2]-P[j], dz = P[j+3]-P[j+1];
         if (e1 < Infinity && dx*st.tx + dz*st.tz < 0) continue;
-        if (st.free ? dx*st.tx + dz*st.tz < .5*Mhypot(dx,dz) : (z-P[j+1])*dx <= (x-P[j])*dz) continue;
+        if (st.free ? !st.any && dx*st.tx + dz*st.tz < .5*Mhypot(dx,dz) : (z-P[j+1])*dx <= (x-P[j])*dz) continue;
         const p = segProj(x,z,P[j],P[j+1],P[j+2],P[j+3]);
         if (!(p[3]<radius*radius)) continue;
         const far = extra ? (Msqrt(p[3]) + extra(e))**2 : p[3];
@@ -564,9 +564,9 @@ export function busDoors(T, scene, agents, now = Infinity, inside = null) { // i
     const f = Mmin(1, (a._dw - m[2]) / DOOR_OPEN, left / DOOR_OPEN);
     if (f <= 0.02) continue;
     // forward (m[7], m[8]) = (sin yaw, cos yaw), right of travel (-cos, sin); box: x across the bus, y up, z along it
-    const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.hw ? FLANK_COACH : FLANK_BUS) + 0.008, w = DOOR_W * f;
+    const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.kind === 'coach' ? FLANK_COACH : FLANK_BUS) + 0.008, w = DOOR_W * f;
     // a coach has one door, ahead of the front axle
-    for (const o of a.hw ? [a.len * 0.4] : [gateZ(a, 0), gateZ(a, 1)]) {
+    for (const o of a.kind === 'coach' ? [gateZ(a, 0)] : [gateZ(a, 0), gateZ(a, 1)]) {
       A.splice(0, 16, fz * DOOR_T, 0, -fx * DOOR_T, 0, 0, DOOR_H, 0, 0, fx * w, 0, fz * w, 0, m[4] + fx * o + rx * hw, m[5] + DOOR_Y + DOOR_H / 2, m[6] + fz * o + rz * hw, 1);
       doorIM.setMatrixAt(n++, M.fromArray(A));
     }
