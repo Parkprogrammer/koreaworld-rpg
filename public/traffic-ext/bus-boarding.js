@@ -376,7 +376,7 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     const key = head + '|' + line + '|' + act + far;
     if (key === shown) return;
     if (!bar) build();
-    shown = key; bar.hidden = !!host || !act && !line;
+    shown = key; bar.hidden = !!host || !act && !line; if (bar.dataset) bar.dataset.fold = act === 'on' || act === 'off2' ? '' : 1; // 문이 열려 있을 때는 접지 않는다(ui/messages.js)
     text.replaceChildren(head); if (line) { const s = document.createElement('small'); s.textContent = line; text.append(s); }
     jump.hidden = !far; if (far) jump.textContent = tr(T.skip);
     btn.hidden = !act; btn.className = on ? 'on' : 'go';
@@ -400,7 +400,7 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
       if (lost) { bus.motion[1] = 0; bus.doorAt ??= now(); hold(bus, 3); }
       const fin = open(bus) >= .5 && (lost ? 2 : c.service?.()?.last(bus));
       if (fin) {
-        if (!t.end) c.toast?.(tr(T.last[fin - 1]));
+        if (!t.end) c.toast?.(tr(T.last[fin - 1]), 'must');
         if ((t.end = (t.end || 0) + dt) > 30) leave(1); else hold(bus);
       }
       if (t.spot?.out && open(bus) >= .5) leave(t.spot.door === 'front' ? 0 : 1);

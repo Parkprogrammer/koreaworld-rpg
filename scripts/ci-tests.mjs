@@ -591,6 +591,8 @@ const owners = [
   [/^(?:public\/sfx\/(?:engines\/|engine-voice\.js|sfx\.js|sfx-core\.js)|public\/app-ext\/fleet-drive\.js|scripts\/sfx\/build_engine_sounds\.py)/, ['engine-voice', 'sfx']],
   [/^public\/racing\//, ['kr-racing-walking-realism', 'racing-replay']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
+  // 화면 메시지 거르기와 접히는 카드
+  [/^public\/(?:ui\/messages|life\/carried|journey\/toast-level)\.js$/, ['screen-messages']],
   [/^public\/ui\/(?:arrive|room-transition)\.js$/, ['arrive-cover']],
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],
   [/^public\/ui\/(?:transport|instruments|vehicles)/, ['citizen-drawer', 'traffic-render-camera']],

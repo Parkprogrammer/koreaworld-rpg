@@ -533,7 +533,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     c.speed *= pow(.06, dt);
     if ((floodT += dt) < FLOOD) return;
     floodT = 0; flooded = false; c.ai = null;
-    onToast?.(FLOOD_MSG); onModeChange?.('wreck');
+    onToast?.(FLOOD_MSG, 'must'); onModeChange?.('wreck');
     if (st.mode !== 'drive') { c.vy = 0; c.pos.y -= 5000; } // 견인된 차와 같은 자리(carjack.js tow). 다시 부르면 새로 온다
   }
 
