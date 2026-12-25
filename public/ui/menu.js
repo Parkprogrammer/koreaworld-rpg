@@ -114,17 +114,20 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   //   위 막대, 사람 알약, 첫 안내, 장소 묶음, 장소 카드와 겹치지 않는 첫 자리(위에서 아래로, 가로 폰은 오른쪽 자리도)에 둔다.
   //   빈 자리가 없으면(장소 카드를 크게 펼친 때) 잠시 숨겼다가 자리가 나면 다시 보인다 (안내를 버리지 않음). 1초 점검(아래 setInterval)과 화면 돌림에 다시 잰다
   const LITE_AVOID = ['mb-top', 'life-pill', 'ui-coach', 'explore-plan', 'hud', 'god-wish', 'mb-actions', 'mb-stick']; // god-wish, mb-actions, mb-stick: 소원 판 머리(접기 단추)와 폰 오른쪽 단추, 스틱을 누르는 손을 막지 않게
+  const liteRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => $('ui-lite') && placeLite()) : null;
   function placeLite() {
     const box = $('ui-lite'); if (!box || !D.body.classList.contains('mb-touch')) return;
     box.classList.add('lite-m'); box.style.visibility = 'hidden'; box.style.top = box.style.left = ''; box.style.transform = '';
     const R = e => e.getBoundingClientRect(), W = innerWidth, H = innerHeight, b0 = R(box), w = b0.width, h = b0.height;
-    const obs = LITE_AVOID.map($).filter(e => e && e.getClientRects().length && e.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false && getComputedStyle(e).display !== 'none')
-      .map(R).filter(r => r.width > 4 && r.height > 4);
+    const els = LITE_AVOID.map($).filter(Boolean); els.forEach(e => liteRO?.observe(e)); // 장소 카드를 펼치는 등 크기가 바뀌면 1초를 기다리지 않고 다시 잰다
+    const obs = els.filter(e => e.getClientRects().length && e.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false && getComputedStyle(e).display !== 'none')
+      .flatMap(e => [e, ...[...e.querySelectorAll('*')].slice(0, 160).filter(c => c.offsetParent !== null || getComputedStyle(c).position === 'fixed')]).map(R).filter(r => r.width > 4 && r.height > 4); // 상자 밖으로 넘치는 자식 글(펼친 장소 카드의 일정 줄)도 피한다
     const hit = (x, y) => obs.some(r => Math.min(r.right, x + w) - Math.max(r.left, x) > 2 && Math.min(r.bottom, y + h) - Math.max(r.top, y) > 2);
     const xs = [...new Set([b0.left, W - w - 8 - (parseFloat(getComputedStyle(D.body).getPropertyValue('--mb-r')) || 0), 12].map(Math.round))].filter(x => x >= 0 && x + w <= W);
     for (const x of xs) for (let y = 8; y + h <= H - 8; y += 4) if (!hit(x, y)) { Object.assign(box.style, { left: x + 'px', top: y + 'px', transform: 'none', visibility: '' }); return; }
   }
   addEventListener('resize', () => setTimeout(placeLite, 120));
+  addEventListener('click', () => $('ui-lite') && placeLite()); // 누름으로 카드가 펼쳐지면 같은 순간에 다시 잰다 (펼친 첫 프레임에도 겹치지 않게)
   function showLite() {
     $('ui-lite')?.remove();
     const box = D.createElement('div'); box.id = 'ui-lite'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', '최저 화질');
