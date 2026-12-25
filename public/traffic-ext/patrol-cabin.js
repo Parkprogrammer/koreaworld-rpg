@@ -9,6 +9,7 @@
 //     car.at(side, ahead) -> [x, z]      a spot beside the car, side > 0 its left
 //     car.stand(i), car.handle(i)        [side, ahead] where somebody stands to get in, and to open that door
 //     car.board(n, i, { drives, seated })  n { o, d } gets in from where they stand and stays seated. seated: already sits there
+//     car.alight(i, height) -> { n, k } whoever sits there gets out to car.stand(i), the way back of board(); k 0: out, n is yours again. null: empty seat
 //     car.sit(i, k, from) -> { x, y, z, yaw, seated }     the same way for the player's own body: k 0 standing ~ 1 seated
 //     car.free()           it starts to drive: the drawn car glides from where it was parked onto the lane
 //     car.step(dt)         call it once a frame, before the bodies are drawn
@@ -122,6 +123,11 @@ export async function openPatrol({ THREE, scene, g, ag, veil, id = 'police_ev', 
     swing(i, k) { open[i] = k; const n = parts.indexOf(doors[i]); if (n > 0) { turnRange(skin, rest, whole.at[n], hinge[i], -side(i) * WIDE * ease(k)); swingTrim(i, k); } },
     door: i => open[i],
     board(n, i, { drives = false, seated = false } = {}) { const r = { n, i, drives, k: +seated, from: n.o.position.clone(), rot: n.o.quaternion.clone() }; riders.push(r); return r; },
+    alight(i, height) {
+      const r = riders.find(q => q.i === i); if (!r || !r.n.d) return null;
+      const [x, z] = car.at(...car.stand(i)), { n } = r; if (n.atWheel) n.d.acts?.stop('drive'); n.atWheel = n.seat = null;
+      r.from = new THREE.Vector3(x, height(x, z, m[5]), z); r.rot = new THREE.Quaternion().setFromAxisAngle(v.set(0, 1, 0), model.rotation.y); r.k = 1; r.out = true; return r;
+    },
     sit(i, k, from) {
       seat(i); const e = ease((k - .1) / .9), down = ease((k - .25) / .6), yaw = from.yaw + turn(from.yaw, model.rotation.y) * ease(k / .8);
       return { x: mix(from.x, v.x, e), y: mix(from.y, v.y, down), z: mix(from.z, v.z, e), yaw, seated: k > .32 };
@@ -137,9 +143,9 @@ export async function openPatrol({ THREE, scene, g, ag, veil, id = 'police_ev', 
       last = [model.position.x, model.position.z];
       const on = car.lights && t * 3 % 1 < .5; lit.value.set(+!!(car.lights && on), +!!(car.lights && !on));
       panes.show(model, id); dress();
-      for (const r of riders) {
+      for (const r of [...riders]) {
         const { n } = r; if (!n.d || n.closed) continue;
-        r.k = min(1, r.k + dt / GET_IN); const o = n.o;
+        r.k = r.out ? max(0, r.k - dt / GET_IN) : min(1, r.k + dt / GET_IN); const o = n.o; if (r.out && !r.k) riders.splice(riders.indexOf(r), 1);
         if (r.k < 1) {
           const from = { x: r.from.x, y: r.from.y, z: r.from.z, yaw: atan2(2 * (r.rot.w * r.rot.y), 1 - 2 * r.rot.y * r.rot.y) }, p = car.sit(r.i, r.k, from);
           o.position.set(p.x, p.y, p.z); o.quaternion.setFromAxisAngle(v.set(0, 1, 0), p.yaw);
