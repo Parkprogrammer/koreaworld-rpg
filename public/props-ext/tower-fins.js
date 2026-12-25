@@ -404,7 +404,8 @@ export function createTowerFins({ THREE }, scene) {
     // canopies and awnings that already stand on walls (public/app-ext/rooftops.js), as far as they are placed around the player
     const fronts = [];
     for (const [name, canopy] of FRONTS) {
-      const m = scene.getObjectByName(name), a = m?.instanceMatrix?.array;
+      // The frontage batches from rooftops.js are direct children.
+      const m = scene.children.find(o => o.name === name), a = m?.instanceMatrix?.array;
       for (let i = 0; i < (m?.count || 0); i++) fronts.push([a[i * 16 + 12], a[i * 16 + 14], canopy]);
     }
     let best = null, score = -Infinity;
