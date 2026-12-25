@@ -441,6 +441,7 @@ const owners = [
   [/^public\/(?:app-ext\/(?:fleet(?:-contacts|-damage)?|damage-fx)|traffic-ext\/(?:vehicle-wear|impacts|moving-solids))\.js$/, ['vehicle-wear', 'vehicle-impacts', 'damage-fx']],
   [/^public\/(?:traffic-ext\/(?:wrecks|tow-kit|dispatch|emergency-crew|ambulance-kit|vehicle-wear)\.js|npc\/citizen-double\.js|models\/traffic-pack\.fmb)$/, ['crash-tow']],
   [/^public\/(?:traffic-ext\/(?:after-crash|street-dents|impacts|street-contact)|carjack\/(?:carjack|street-traffic)|npc\/(?:street-events|citizen-double))\.js$/, ['after-crash']],
+  [/^(?:public\/(?:traffic-ext\/base-(?:buildings|shapes|rows)\.js|data\/(?:(?:bases|base-buildings)\/.*|seoul-bases)\.json)|data\/base-buildings\/.*|scripts\/(?:fit-base-buildings|lib\/base-sites)\.mjs)$/, ['base-buildings']],
   [/^(?:public\/(?:traffic-ext\/(?:dispatch|strength|pursuit|bases)\.js|data\/(?:bases\/.*|seoul-bases)\.json)|data\/bases\/strength\/.*|scripts\/lib\/base-strength\.mjs)$/, ['station-strength']],
   [/^public\/traffic-ext\/(?:rush|dispatch|wrecks)\.js$/, ['emergency-rush']],
   // 도착한 순찰차와 구급차가 경내로 들어가 문 가까이 서기
