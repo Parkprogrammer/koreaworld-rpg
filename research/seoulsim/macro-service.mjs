@@ -31,6 +31,7 @@ import {
   loadKoreanAnchorsStrict,
 } from './korean-calibrator.mjs';
 import { runCounterfactualExperiment } from './experiment-runner.mjs';
+import { runPaperProtocol, getPaperProtocolMetadata } from './paper-protocol.mjs';
 import {
   loadDemographyData,
   initDemographyState,
@@ -3077,6 +3078,10 @@ export class MacroEngine {
   advisePolicies(spec = {}) {
     return runPolicyAdvisor(this, spec);
   }
+
+  runPaperProtocol(spec = {}) {
+    return runPaperProtocol(this, spec);
+  }
 }
 
 function timingSafeTokenMatch(expected, candidate) {
@@ -3147,6 +3152,7 @@ export async function serveMacro(engine, options = {}) {
   const checkpointEveryS = Math.max(0, finiteOr(options.checkpointEveryS, 60));
   const autoTickS = Math.max(0, finiteOr(options.autoTickS, 0));
   const startedAt = Date.now();
+  let lastPaperProtocolSummary = null;
 
   if (checkpointPath) {
     engine.loadCheckpoint(checkpointPath);
@@ -3210,6 +3216,9 @@ export async function serveMacro(engine, options = {}) {
         if (pathname === '/transit-logistics') return send(res, 200, engine.getTransitLogisticsSnapshot());
         if (pathname === '/directives') return send(res, 200, engine.getDirectives());
         if (pathname === '/calibration') return send(res, 200, engine.getCalibrationState());
+        if (pathname === '/paper-protocol') {
+          return send(res, 200, getPaperProtocolMetadata({ lastSummary: lastPaperProtocolSummary }));
+        }
         if (pathname === '/news') {
           const limit = urlObj.searchParams.get('limit');
           const items = engine.getNews(limit === null ? 20 : Number(limit));
@@ -3279,6 +3288,25 @@ export async function serveMacro(engine, options = {}) {
 
         if (pathname === '/policy-advise') {
           const out = engine.advisePolicy(body);
+          return send(res, out.ok ? 200 : 400, out);
+        }
+
+        if (pathname === '/paper-experiments') {
+          const out = engine.runPaperProtocol(body);
+          if (out && out.ok === true) {
+            lastPaperProtocolSummary = {
+              configHash: out.configHash,
+              seeds: out.seeds,
+              weeks: out.weeks,
+              experimentIds: out.experimentIds,
+              allDirectionalChecksPassed: out.allDirectionalChecksPassed,
+              directionalSummary: out.directionalSummary,
+              emergenceSummary: out.emergenceMetrics?.summary || null,
+              durationMs: out.durationMs,
+              liveMutated: false,
+              estimated: true,
+            };
+          }
           return send(res, out.ok ? 200 : 400, out);
         }
 

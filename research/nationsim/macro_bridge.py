@@ -183,6 +183,45 @@ class _BaseJsonClient:
         )
         return data
 
+    def _finalize_strict_json_response(
+        self,
+        label: str,
+        status: int | None,
+        data: Any,
+        err: str,
+        *,
+        allow_404: bool = False,
+        unavailable_error: str = "service_unavailable",
+    ) -> tuple[int, dict | None, str]:
+        if status is not None and 200 <= status < 300 and not err:
+            if status == 200 and isinstance(data, dict) and data:
+                return 200, data, ""
+            msg = (
+                f"unexpected {label} JSON payload"
+                if status == 200
+                else f"unexpected {label} HTTP {status}"
+            )
+            with self._lock:
+                self.connected = False
+                self.errors += 1
+                self.last_error = msg
+            return 503, None, msg
+        if status == 400:
+            err_dict = (
+                dict(data)
+                if isinstance(data, dict)
+                else {"ok": False, "error": "bad_request", "detail": err or "HTTP 400", "estimated": True}
+            )
+            return 400, err_dict, err
+        if allow_404 and status == 404:
+            err_dict = (
+                dict(data)
+                if isinstance(data, dict)
+                else {"ok": False, "error": "not_found", "detail": err or "HTTP 404", "estimated": True}
+            )
+            return 404, err_dict, err
+        return 503, None, err or self.last_error or unavailable_error
+
     def status(self) -> dict:
         with self._lock:
             return {
@@ -317,6 +356,72 @@ class MacroHttpClient(_BaseJsonClient):
             return 400, err_dict, err
         return 503, None, err or self.last_error or "macro_unavailable"
 
+    def get_paper_protocol_detailed(self, *, timeout: float | None = None) -> tuple[int, dict | None, str]:
+        req_timeout = timeout
+        if req_timeout is not None:
+            try:
+                t_val = float(req_timeout)
+                req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else None
+            except (TypeError, ValueError):
+                req_timeout = None
+        status, data, err = self._call_detailed(
+            "GET",
+            "/paper-protocol",
+            optional_404=False,
+            preserve_conn_on_400=True,
+            timeout=req_timeout,
+        )
+        return self._finalize_strict_json_response(
+            "paper-protocol",
+            status,
+            data,
+            err,
+            allow_404=False,
+            unavailable_error="macro_unavailable",
+        )
+
+    def get_paper_protocol(self, *, timeout: float | None = None) -> dict | None:
+        status, data, _err = self.get_paper_protocol_detailed(timeout=timeout)
+        return data if status == 200 and isinstance(data, dict) else None
+
+    def post_paper_experiments_detailed(
+        self,
+        payload: dict | None = None,
+        *,
+        timeout: float | None = None,
+    ) -> tuple[int, dict | None, str]:
+        if payload is None:
+            body: dict = {}
+        elif isinstance(payload, dict):
+            body = payload
+        else:
+            msg = "paper experiments payload must be a JSON object"
+            return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
+        if timeout is None:
+            req_timeout = max(0.1, min(90.0, max(30.0, self.timeout)))
+        else:
+            try:
+                t_val = float(timeout)
+                req_timeout = max(0.1, min(90.0, t_val)) if math.isfinite(t_val) else max(0.1, min(90.0, max(30.0, self.timeout)))
+            except (TypeError, ValueError):
+                req_timeout = max(0.1, min(90.0, max(30.0, self.timeout)))
+        status, data, err = self._call_detailed(
+            "POST",
+            "/paper-experiments",
+            payload=body,
+            optional_404=False,
+            preserve_conn_on_400=True,
+            timeout=req_timeout,
+        )
+        return self._finalize_strict_json_response(
+            "paper-experiments",
+            status,
+            data,
+            err,
+            allow_404=False,
+            unavailable_error="macro_unavailable",
+        )
+
 
 class MindSocialClient(_BaseJsonClient):
     """Stdlib JSON HTTP client for mind-service.mjs background social endpoints (:8787)."""
@@ -361,35 +466,16 @@ class MindSocialClient(_BaseJsonClient):
         err: str,
         *,
         allow_404: bool = False,
+        unavailable_error: str = "minds_unavailable",
     ) -> tuple[int, dict | None, str]:
-        if status is not None and 200 <= status < 300 and not err:
-            if status == 200 and isinstance(data, dict) and data:
-                return 200, data, ""
-            msg = (
-                f"unexpected {label} JSON payload"
-                if status == 200
-                else f"unexpected {label} HTTP {status}"
-            )
-            with self._lock:
-                self.connected = False
-                self.errors += 1
-                self.last_error = msg
-            return 503, None, msg
-        if status == 400:
-            err_dict = (
-                dict(data)
-                if isinstance(data, dict)
-                else {"ok": False, "error": "bad_request", "detail": err or "HTTP 400", "estimated": True}
-            )
-            return 400, err_dict, err
-        if allow_404 and status == 404:
-            err_dict = (
-                dict(data)
-                if isinstance(data, dict)
-                else {"ok": False, "error": "not_found", "detail": err or "HTTP 404", "estimated": True}
-            )
-            return 404, err_dict, err
-        return 503, None, err or self.last_error or "minds_unavailable"
+        return super()._finalize_strict_json_response(
+            label,
+            status,
+            data,
+            err,
+            allow_404=allow_404,
+            unavailable_error=unavailable_error,
+        )
 
     def get_behavioral_history_detailed(
         self,
@@ -453,6 +539,66 @@ class MindSocialClient(_BaseJsonClient):
 
     def get_personas_stats(self) -> dict | None:
         status, data, _err = self.get_personas_stats_detailed()
+        return data if status == 200 and isinstance(data, dict) else None
+
+    def get_twin_audit_detailed(
+        self,
+        *,
+        source: str | None = None,
+        seed: int | None = None,
+        max_sample: int | None = None,
+        refresh: bool = False,
+        timeout: float | None = None,
+    ) -> tuple[int, dict | None, str]:
+        req_timeout = timeout
+        if req_timeout is not None:
+            try:
+                t_val = float(req_timeout)
+                req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else None
+            except (TypeError, ValueError):
+                req_timeout = None
+        params: dict[str, str] = {}
+        if source is not None:
+            params["source"] = str(source)
+        if seed is not None:
+            params["seed"] = str(int(seed))
+        if max_sample is not None:
+            params["maxSample"] = str(int(max_sample))
+        if refresh:
+            params["refresh"] = "1"
+        path = f"/twin-audit?{urllib.parse.urlencode(params)}" if params else "/twin-audit"
+        status, data, err = self._call_detailed(
+            "GET",
+            path,
+            optional_404=False,
+            preserve_conn_on_400=True,
+            timeout=req_timeout,
+        )
+        return self._finalize_strict_json_response(
+            "twin-audit",
+            status,
+            data,
+            err,
+            allow_404=False,
+            unavailable_error="minds_unavailable",
+        )
+
+    def get_twin_audit(
+        self,
+        *,
+        source: str | None = None,
+        seed: int | None = None,
+        max_sample: int | None = None,
+        refresh: bool = False,
+        timeout: float | None = None,
+    ) -> dict | None:
+        status, data, _err = self.get_twin_audit_detailed(
+            source=source,
+            seed=seed,
+            max_sample=max_sample,
+            refresh=refresh,
+            timeout=timeout,
+        )
         return data if status == 200 and isinstance(data, dict) else None
 
     def post_decision_studio_detailed(
@@ -627,6 +773,7 @@ class MacroCoupler:
         audit_every_s: float = 30.0,
         calibrate_every_s: float = 60.0,
         panel_every_s: float = 45.0,
+        twin_audit_every_s: float = 90.0,
         auto_calibrate: bool = True,
         news_limit: int = 20,
     ):
@@ -639,6 +786,7 @@ class MacroCoupler:
         self.audit_every_s = max(0.0, float(audit_every_s))
         self.calibrate_every_s = max(0.0, float(calibrate_every_s))
         self.panel_every_s = max(0.0, float(panel_every_s))
+        self.twin_audit_every_s = max(0.0, float(twin_audit_every_s))
         self.auto_calibrate = bool(auto_calibrate)
         self.news_limit = max(1, int(news_limit))
 
@@ -650,6 +798,8 @@ class MacroCoupler:
         self.cognition: dict | None = None
         self.behavioral_history: dict | None = None
         self.personas_stats: dict | None = None
+        self.twin_audit: dict | None = None
+        self.paper_protocol: dict | None = None
         self.audit_report: dict | None = None
         self.panel_survey: dict | None = None
         self.calibration_result: dict | None = None
@@ -662,6 +812,8 @@ class MacroCoupler:
         self.policy_advise_calls = 0
         self.decision_studio_calls = 0
         self.ppi_calibrate_calls = 0
+        self.twin_audit_calls = 0
+        self.paper_experiments_calls = 0
         self.social_ticks = 0
         self.briefs_pushed = 0
         self.schedule_updates = 0
@@ -673,6 +825,7 @@ class MacroCoupler:
         self._last_social_mono: float | None = None
         self._last_audit_mono: float | None = None
         self._last_panel_mono: float | None = None
+        self._last_twin_audit_mono: float | None = None
         self._last_calibrate_mono: float | None = None
         self._last_game_day: int = 0
         self._applied_overrides: dict[tuple[int, str], tuple] = {}
@@ -832,12 +985,14 @@ class MacroCoupler:
                 post_m = self.macro_state
                 post_s = self.sentiment
                 post_p = self.panel_survey
+                post_ta = self.twin_audit
             try:
                 audit_after = self.auditor.evaluate(
                     snap,
                     macro_state=post_m,
                     sentiment=post_s,
                     panel_survey=post_p,
+                    twin_audit=post_ta,
                 )
             except Exception:
                 audit_after = None
@@ -901,6 +1056,9 @@ class MacroCoupler:
             macro_due = force or self._last_macro_mono is None or (now - self._last_macro_mono >= self.macro_every_s)
             audit_due = force or self._last_audit_mono is None or (now - self._last_audit_mono >= self.audit_every_s)
             panel_due = force or self._last_panel_mono is None or (now - self._last_panel_mono >= self.panel_every_s)
+            twin_audit_due = (
+                force or self._last_twin_audit_mono is None or (now - self._last_twin_audit_mono >= self.twin_audit_every_s)
+            )
             calibrate_due = (
                 force or self._last_calibrate_mono is None or (now - self._last_calibrate_mono >= self.calibrate_every_s)
             )
@@ -935,6 +1093,13 @@ class MacroCoupler:
                         self.panel_survey = panel_res
                         self.panel_runs += 1
                     self._last_panel_mono = now
+            if twin_audit_due:
+                ta_res = self.mind_social_client.get_twin_audit()
+                with self._lock:
+                    if isinstance(ta_res, dict) and ta_res.get("ok") is not False:
+                        self.twin_audit = ta_res
+                        self.twin_audit_calls += 1
+                    self._last_twin_audit_mono = now
 
         # 2-5. Macro-service micro push, state/directives pull, world brief & schedule overrides
         schedule_applied = 0
@@ -1000,12 +1165,14 @@ class MacroCoupler:
                 m_state = self.macro_state
                 c_sent = self.sentiment
                 p_survey = self.panel_survey
+                t_audit = self.twin_audit
             try:
                 report = self.auditor.evaluate(
                     snap,
                     macro_state=m_state,
                     sentiment=c_sent,
                     panel_survey=p_survey,
+                    twin_audit=t_audit,
                     engine=engine,
                     regions_obj=regions_obj,
                 )
@@ -1306,6 +1473,140 @@ class MacroCoupler:
             "estimated": True,
         }
 
+    def get_twin_audit(
+        self,
+        *,
+        source: str | None = None,
+        seed: int | None = None,
+        max_sample: int | None = None,
+        refresh: bool = False,
+        timeout: float | None = None,
+    ) -> tuple[int, dict]:
+        """Fetch read-only 5-distortion and psychometric twin audit from mind-service."""
+        with self._lock:
+            self.twin_audit_calls += 1
+        if self.mind_social_client is None:
+            return 503, {
+                "ok": False,
+                "available": False,
+                "error": "minds_not_configured",
+                "estimated": True,
+            }
+        status, data, err = self.mind_social_client.get_twin_audit_detailed(
+            source=source,
+            seed=seed,
+            max_sample=max_sample,
+            refresh=refresh,
+            timeout=timeout,
+        )
+        if status == 200 and isinstance(data, dict):
+            if data.get("ok") is False:
+                return 503, {
+                    "ok": False,
+                    "available": False,
+                    "error": str(data.get("error") or "minds_upstream_not_ok"),
+                    "estimated": True,
+                }
+            out = dict(data)
+            out["ok"] = True
+            out["available"] = True
+            out["liveMutated"] = False
+            out["estimated"] = True
+            if source in (None, "deep_personas") and seed in (None, 2026) and max_sample in (None, 360):
+                with self._lock:
+                    self.twin_audit = out
+            return 200, out
+        if status == 400:
+            out = dict(data) if isinstance(data, dict) else {"ok": False, "error": "bad_request", "detail": err or "HTTP 400"}
+            out["ok"] = False
+            out["available"] = True
+            out["estimated"] = True
+            return 400, out
+        return 503, {
+            "ok": False,
+            "available": False,
+            "error": err or self.mind_social_client.last_error or "minds_unavailable",
+            "estimated": True,
+        }
+
+    def get_paper_protocol(self, *, timeout: float | None = None) -> tuple[int, dict]:
+        """Fetch read-only paper protocol metadata and cached summary from macro-service."""
+        if self.macro_client is None:
+            return 503, {
+                "ok": False,
+                "available": False,
+                "error": "macro_not_configured",
+                "estimated": True,
+            }
+        status, data, err = self.macro_client.get_paper_protocol_detailed(timeout=timeout)
+        if status == 200 and isinstance(data, dict):
+            if data.get("ok") is False:
+                return 503, {
+                    "ok": False,
+                    "available": False,
+                    "error": str(data.get("error") or "macro_upstream_not_ok"),
+                    "estimated": True,
+                }
+            out = dict(data)
+            out["ok"] = True
+            out["available"] = True
+            out["liveMutated"] = False
+            out["estimated"] = True
+            with self._lock:
+                self.paper_protocol = out
+            return 200, out
+        if status == 400:
+            out = dict(data) if isinstance(data, dict) else {"ok": False, "error": "bad_request", "detail": err or "HTTP 400"}
+            out["ok"] = False
+            out["available"] = True
+            out["estimated"] = True
+            return 400, out
+        return 503, {
+            "ok": False,
+            "available": False,
+            "error": err or self.macro_client.last_error or "macro_unavailable",
+            "estimated": True,
+        }
+
+    def run_paper_experiments(self, payload: dict, *, timeout: float = 30.0) -> tuple[int, dict]:
+        """Run read-only City and National paper protocol counterfactuals on macro-service."""
+        with self._lock:
+            self.paper_experiments_calls += 1
+        if self.macro_client is None:
+            return 503, {
+                "ok": False,
+                "available": False,
+                "error": "macro_not_configured",
+                "estimated": True,
+            }
+        status, data, err = self.macro_client.post_paper_experiments_detailed(payload, timeout=timeout)
+        if status == 200 and isinstance(data, dict):
+            if data.get("ok") is False:
+                return 503, {
+                    "ok": False,
+                    "available": False,
+                    "error": str(data.get("error") or "macro_upstream_not_ok"),
+                    "estimated": True,
+                }
+            out = dict(data)
+            out["ok"] = True
+            out["available"] = True
+            out["liveMutated"] = False
+            out["estimated"] = True
+            return 200, out
+        if status == 400:
+            out = dict(data) if isinstance(data, dict) else {"ok": False, "error": "bad_request", "detail": err or "HTTP 400"}
+            out["ok"] = False
+            out["available"] = True
+            out["estimated"] = True
+            return 400, out
+        return 503, {
+            "ok": False,
+            "available": False,
+            "error": err or self.macro_client.last_error or "macro_unavailable",
+            "estimated": True,
+        }
+
     def status(self) -> dict:
         """Compact telemetry summary suitable for /api/stats and /healthz."""
         with self._lock:
@@ -1325,6 +1626,8 @@ class MacroCoupler:
                 "policy_advise_calls": int(self.policy_advise_calls),
                 "decision_studio_calls": int(self.decision_studio_calls),
                 "ppi_calibrate_calls": int(self.ppi_calibrate_calls),
+                "twin_audit_calls": int(self.twin_audit_calls),
+                "paper_experiments_calls": int(self.paper_experiments_calls),
                 "social_ticks": int(self.social_ticks),
                 "briefs_pushed": int(self.briefs_pushed),
                 "schedule_updates": int(self.schedule_updates),
@@ -1339,6 +1642,8 @@ class MacroCoupler:
                 "has_cognition": self.cognition is not None,
                 "has_behavioral_history": self.behavioral_history is not None,
                 "has_personas_stats": self.personas_stats is not None,
+                "has_twin_audit": self.twin_audit is not None,
+                "has_paper_protocol": self.paper_protocol is not None,
                 "has_panel_survey": self.panel_survey is not None,
                 "auto_calibrate": bool(self.auto_calibrate),
                 "cadence_s": {
@@ -1346,6 +1651,7 @@ class MacroCoupler:
                     "social": self.social_every_s,
                     "audit": self.audit_every_s,
                     "panel": self.panel_every_s,
+                    "twin_audit": self.twin_audit_every_s,
                     "calibrate": self.calibrate_every_s,
                 },
             }
