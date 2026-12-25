@@ -1,0 +1,19 @@
+{
+  "id": "pangyo1-innovalley",
+  "kind": "landmark",
+  "name": "Pangyo Inno Valley (판교이노밸리)",
+  "files": [
+    "models/heroes/pangyo1-innovalley.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.1013038,
+    37.4039944
+  ],
+  "notes": "Offices of the first Pangyo Techno Valley on mapped outlines (OpenStreetMap, ODbL). Inno Valley A to C follow the architect's photographs, D (the POSCO office) to F repeat their pattern. Woorim W-City and the slabs at Pangyo-ro 255beon-gil 21 follow the architect's renderings of 2007, not a photograph of the finished building. Block letters except E and F, storey heights, small openings, the bridge between E and F, levels and lights are estimated. No logos or tenant signs."
+}
