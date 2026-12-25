@@ -22,6 +22,8 @@
 //   Smooth paint (school-blocks.js, church-blocks.js): a box hung upside down (turned half round in the plane of the wall) is a painted part of
 //   a building, without the chips and rust of street furniture. Its depth in centimetres ends in .27 on window glass (the sky or the street
 //   mirrored in a dark pane), and is 7.27 on leaded coloured glass.
+//   Food stalls (market-arcade-look.js): a board 20.7 mm thick is a chalk menu (made-up lines, no words), a slab 26.1 mm high a mung
+//   bean pancake (round, browned rim, rounded edge), 45.1 and 40.1 mm high a heap of sliced rice rolls. Lit by the stall bulb after dark.
 //   Doors (house-walls.js): a depth of 187.3 mm is a pair of glass door leaves: the lobby behind it, the sky in the glass, a frosted strip at eye height.
 //   After dark some of the barred windows are lit: four to six tenths of the share of the front windows of the same hour (wet rooms are used for
 //   minutes, kitchens longer; the shares are 추정). The light of the room stands behind the obscured glass, the bars stay dark.
@@ -290,7 +292,9 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
   // the normals of a face lean out to its long edges, which is the light on a tube
   if (s.x < .13 && abs(s.x - s.z) < .002 && s.y > s.x * 4. && abs(normal.y) < .5) objectNormal = vec3(position.x, 0., position.z);
   else if (s.y < .13 && abs(s.y - s.z) < .002 && s.x > s.y * 4. && abs(normal.x) < .5) objectNormal = vec3(0., position.y, position.z);
-  else if (s.x < .13 && abs(s.x - s.y) < .002 && s.z > s.x * 4. && abs(normal.z) < .5) objectNormal = vec3(position.x, position.y, 0.); }`);
+  else if (s.x < .13 && abs(s.x - s.y) < .002 && s.z > s.x * 4. && abs(normal.z) < .5) objectNormal = vec3(position.x, position.y, 0.);
+  // the rounded edge of a pancake
+  if (abs(s.y - .0261) < .0002 && abs(normal.y) < .5) objectNormal = vec3(position.x, position.y * .6, position.z); }`);
     sh.fragmentShader = HEAD + NUMBERS + MASONRY + SIDE + GARDEN + CIVIC + PLINTH + STAIR + PANE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 vBxF = step(.45, vBxQ); vBxK = (vBxQ - vBxF * .5) * 2.5;
 float boxLamp = max(0., diffuseColor.r - 4.) * .25;
@@ -328,6 +332,35 @@ if (boxLamp > 0.) diffuseColor.rgb = vec3(.6, .62, .6);
     boxLit += under * (1. - steel) * sheet * (.62 * (1. - uBoxNight) * mix(.75, 1.25, crown) + vec3(1., .86, .66) * .3 * uBoxLamps * mix(.6, 1.2, crown));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.85), tube);
     boxLit = mix(boxLit, vec3(1., .95, .85) * (.25 + 1.6 * uBoxLamps), tube);
+  }
+  if (abs(vBxS.x - .0207) < .0002) {
+    // chalk menu: dark green board in a wooden frame, five lines of dish and price on both faces
+    vec2 q = vec2(vBxP.z, vBxP.y), hs = vBxS.zy * .5;
+    float fr = step(min(hs.x - abs(q.x), hs.y - abs(q.y)), .014), t = (hs.y - .03 - q.y) / .04, row = floor(t), ry = fract(t);
+    float line = step(0., row) * step(row, 4.) * step(.3, ry) * step(ry, .72), xl = q.x + hs.x - .035;
+    float dish = step(0., xl) * step(xl, .09 + .12 * sideH(vec2(row, vBxK * 7.))) * step(.42, sideH(floor(vec2(xl / .011, row + vBxK * 31.))));
+    float price = step(hs.x - .1, q.x) * step(q.x, hs.x - .035) * step(.4, sideH(floor(vec2(q.x / .01, row * 3. + 9.))));
+    float chalk = line * max(dish, price) * (.65 + .35 * sideN(q * 90.));
+    vec3 bd = vec3(.03, .05, .04) * (.8 + .4 * sideN(q * 14.)) + vec3(.035) * smoothstep(.55, .9, sideN(q * 30. + 3.));
+    diffuseColor.rgb = abs(vBxN.x) > .5 ? mix(mix(bd, vec3(.5, .5, .44), chalk), vec3(.17, .085, .03), fr) : vec3(.17, .085, .03);
+    boxLit += diffuseColor.rgb * .45 * uBoxLamps;
+  }
+  if (abs(vBxS.y - .0261) < .0002) {
+    // pancake: golden middle, a browned rim and a crisp dark edge; the square's corners are the darker fried edge
+    float r = length(vBxP.xz) / (vBxS.x * .5), top = step(.5, vBxN.y);
+    vec3 c = mix(diffuseColor.rgb * 1.5, diffuseColor.rgb * .75, smoothstep(.55, .95, r)) * (.8 + .4 * sideN(vBxP.xz * 40. + vBxK * 9.));
+    c = mix(c, vec3(.06, .16, .03), step(.88, sideH(floor(vBxP.xz * 36.) + vBxK)) * step(r, .8) * top);
+    diffuseColor.rgb = mix(diffuseColor.rgb * .7, mix(c, diffuseColor.rgb * .45, step(1., r)), top);
+    boxLit += diffuseColor.rgb * .5 * uBoxLamps;
+  }
+  if (abs(vBxS.y - .0451) < .0002 || abs(vBxS.y - .0401) < .0002) {
+    // rice rolls: rows of slices on top (laver ring, rice, a coloured middle), laver on the sides
+    vec2 g = vBxP.xz / .036, i = floor(g), f = fract(g) - .5;
+    float d = length(f), core = sideH(i + vBxK * 13.);
+    vec3 mid = core < .3 ? vec3(.7, .5, .05) : core < .6 ? vec3(.5, .12, .04) : vec3(.12, .3, .05);
+    vec3 slice = d > .44 ? vec3(.02, .03, .02) : d > .38 ? vec3(.03, .05, .03) : d > .17 ? vec3(.72, .7, .64) : mid;
+    diffuseColor.rgb = vBxN.y > .5 ? slice : vec3(.03, .045, .03) * (.8 + .4 * sideN(vBxP.xy * 50.));
+    boxLit += diffuseColor.rgb * .5 * uBoxLamps;
   }
   if (abs(vBxS.z - .3437) < .0002) {
     // every section its own zinc, a shallow cross fold, the flange with its shadow, brown grease and dirt drawn down from the joint

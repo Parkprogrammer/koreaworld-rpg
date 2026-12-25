@@ -17704,6 +17704,10 @@
   "🛣️ {n} 요금소: 약 {km} km, 통행료 {w}원": "🛣️ {n} toll plaza: about {km} km, toll {w} won",
   " (지갑이 모자라 미납, 나중에 고지서)": " (not enough in your wallet, unpaid, a bill comes later)",
   "🛣️ {n} 요금소: 약 {km} km, 명절 연휴라 통행료 면제": "🛣️ {n} toll plaza: about {km} km, no toll during the holiday",
+  "🛣️ {n} 혼잡통행료 {w}원을 냈어요 (평일 7~21시, 도심으로 들어갈 때만)": "🛣️ {n}: paid the {w} won congestion charge (weekdays 7:00 to 21:00, only when driving into downtown)",
+  "🛣️ {n} 혼잡통행료 {w}원, 지갑이 모자라 미납이에요. 나중에 고지서가 와요": "🛣️ {n}: {w} won congestion charge, not enough in your wallet, so it is unpaid. A bill comes later",
+  "🛣️ {n} 혼잡통행료 면제 차량이에요": "🛣️ {n}: this vehicle is exempt from the congestion charge",
+  "남산터널 혼잡통행료": "Namsan tunnel congestion charge",
   "주유 5만원어치": "Fuel, 50,000 won",
   "휘발유": "gasoline",
   "경유": "diesel",
@@ -23731,5 +23735,9 @@
   "항공권": "Flight tickets",
   "직업소개소": "Job agency",
   "간병": "Caregiving",
-  "파출": "Day help"
+  "파출": "Day help",
+  "손기정기념관": "Sohn Kee-chung Memorial Hall",
+  "손기정문화도서관": "Sohn Kee-chung Culture Library",
+  "경동교회": "Kyungdong Presbyterian Church",
+  "영락교회": "Youngnak Presbyterian Church"
 }
