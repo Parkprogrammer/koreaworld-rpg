@@ -18443,6 +18443,7 @@
   "산성터널": "Sanseong Tunnel",
   "미시령터널": "Misiryeong Tunnel",
   " (출퇴근 할인 {p} %)": " (commuter discount {p} %)",
+  " (주말 할증 {p} %)": " (weekend surcharge {p} %)",
   "💳 최근 결제": "💳 Recent payments",
   "교통카드": "Transit card",
   "어린이보호구역 과태료": "School zone fine",
@@ -22412,6 +22413,7 @@
   "교통약자": "Priority users",
   "승강기 먼저": "first at the lift",
   "통화는 작게": "Quiet calls, please",
+  "안전선 뒤로 물러서 주십시오": "Please stand behind the yellow line",
   "안전선 안쪽에서": "Stay behind the safety line",
   "무인민원발급기": "Certificate machine",
   "발급 서비스 선택": "Choose a certificate",
@@ -24726,5 +24728,10 @@
   "내가 누른 일의 답과 경찰, 부상, 사고, 연료만 띄웁니다. 길에서 뜨는 놀이 권유도 쉽니다": "Shows only replies to your actions, police, injuries, accidents and fuel. Street games stop inviting you too",
   "그래픽 장치가 멈춰 화면을 그릴 수 없습니다": "The graphics device stopped, so the picture cannot be drawn",
   "이 자리에서 이어 하기": "Continue from here",
-  "⚙️ 그래픽 메모리가 모자라 화질을 한 단계 낮췄습니다": "⚙️ Graphics memory ran short, so the quality went one step down"
+  "⚙️ 그래픽 메모리가 모자라 화질을 한 단계 낮췄습니다": "⚙️ Graphics memory ran short, so the quality went one step down",
+  "숭례문 업무지구": "Towers around Sungnyemun",
+  "신한은행 본점": "Shinhan Bank Head Office",
+  "부영태평빌딩": "Booyoung Taepyeong Building",
+  "삼성본관빌딩": "Samsung Main Building",
+  "대한상공회의소": "Korea Chamber of Commerce and Industry"
 }
