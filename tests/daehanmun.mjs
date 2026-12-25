@@ -20,7 +20,7 @@ const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDepend
 const root = doc.getRoot(), [node] = root.listNodes(), [prim, ...more] = root.listMeshes()[0].listPrimitives();
 assert.equal(more.length + root.listMeshes().length, 1, 'one draw');
 assert.ok(prim.getIndices().getCount() / 3 < 6500 && fs.statSync(file).size < 420000, 'light');
-const [w, h] = root.listTextures()[0].getSize(); assert.ok(w <= 2048 && h <= 1024);
+const [w, h] = root.listTextures()[0].getSize(); assert.ok(w <= 1536 && h <= 768);
 const P = prim.getAttribute('POSITION'), at = new Float32Array(P.getCount() * 3);
 for (let i = 0, v = []; i < P.getCount(); i++) { P.getElement(i, v); at.set(v, i * 3); }
 const gate = new Mesh(new BufferGeometry().setAttribute('position', new BufferAttribute(at, 3)).setIndex(new BufferAttribute(new Uint32Array(prim.getIndices().getArray()), 1)), new MeshBasicMaterial({ side: DoubleSide }));

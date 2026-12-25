@@ -42606,17 +42606,17 @@
     {
       "path": "models/heroes/palace-gate-daehanmun.glb",
       "watermarkId": "models/heroes/palace-gate-daehanmun.glb",
-      "sha256": "6100e3568fed3b06296fd6fbbc85b73b3addba360db5ad5ac4663c5e6bfc8bc1",
-      "bytes": 357616,
+      "sha256": "84fa5a26f0cfe659497e6aa2d0f3d12166f1b5f2ad3269ed16902fbdd2eaf058",
+      "bytes": 235316,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 476,
-      "matchedBits": 476,
-      "matchRate": 1,
-      "zScore": 21.8174,
-      "tris": 5632,
+      "geomBits": 465,
+      "matchedBits": 464,
+      "matchRate": 0.997849,
+      "zScore": 21.4711,
+      "tris": 5649,
       "quantTransforms": [
         {
           "s": [
@@ -42625,8 +42625,8 @@
             0.0003975960690788846
           ],
           "t": [
-            -0.12912225723266602,
-            5.810677796602249,
+            -0.10995340347290039,
+            5.882943421602249,
             -0.11878776550292969
           ]
         }

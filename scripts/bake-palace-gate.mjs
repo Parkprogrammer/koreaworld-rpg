@@ -56,8 +56,8 @@ const views = [
 ];
 const dot = (a, x, y, z) => a[0] * x + a[1] * y + a[2] * z, corners = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z]);
 for (const w of views) { const a = corners.map(c => dot(w.x, ...c)), b = corners.map(c => dot(w.y, ...c)); w.a = [Math.min(...a), Math.max(...a)]; w.b = w.rows || [Math.min(...b), Math.max(...b)]; }
-// Shelves of a 2048 x 1024 sheet, as many pixels a metre as fit
-const SIZE = 2048, HIGH = 1024, GAP = 6; let scale = 60;
+// Shelves of a 1536 x 768 sheet, as many pixels a metre as fit
+const SIZE = 1536, HIGH = 768, GAP = 6; let scale = 60;
 const place = () => { let x = GAP, y = GAP, h = 0; for (const w of [...views].sort((a, b) => (b.b[1] - b.b[0]) * (b.k || 1) - (a.b[1] - a.b[0]) * (a.k || 1))) { w.s = scale * (w.k || 1); w.w = Math.ceil((w.a[1] - w.a[0]) * w.s); w.h = Math.ceil((w.b[1] - w.b[0]) * w.s); if (x + w.w + GAP > SIZE) { x = GAP; y += h + GAP; h = 0; } w.px = x; w.py = y; x += w.w + GAP; h = Math.max(h, w.h); } return y + h + GAP <= HIGH && views.every(w => w.w + 2 * GAP <= SIZE); };
 while (!place()) scale -= .25;
 console.log('pixels a metre', scale);
