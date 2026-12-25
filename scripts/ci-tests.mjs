@@ -442,6 +442,8 @@ const owners = [
   [/^public\/(?:app-ext\/(?:fleet(?:-contacts|-damage)?|damage-fx)|traffic-ext\/(?:vehicle-wear|impacts|moving-solids))\.js$/, ['vehicle-wear', 'vehicle-impacts', 'damage-fx']],
   // 추격전과 정지 단속
   [/^public\/(?:traffic-ext\/(?:chase|pursuit|traffic-stop|impacts|emergency-crew|car-door)|app-ext\/fleet-drive)\.js$|^data\/shaders\/traffic-meta\//, ['police-chase', 'traffic-stop']],
+  // 막힌 자리를 중앙선이나 보도로 돌아 지나가기
+  [/^public\/traffic-ext\/(?:past-scene|wrecks)\.js$/, ['past-scene']],
   // 보복 운전
   [/^public\/traffic-ext\/road-rage\.js$/, ['accident']],
   [/^public\/(?:traffic-ext\/(?:wrecks|tow-kit|dispatch|emergency-crew|ambulance-kit|vehicle-wear)\.js|npc\/citizen-double\.js|models\/traffic-pack\.fmb)$/, ['crash-tow']],
