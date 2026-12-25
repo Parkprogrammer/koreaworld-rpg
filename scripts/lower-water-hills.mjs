@@ -40,9 +40,11 @@ for (const [start, [, cover]] of nodes) {
   }
   if (body.length > SMALL || !bank.size) continue;
   const mid = a => a.sort((p, q) => p - q)[a.length >> 1], banks = [...bank.values()];
-  if (mid(body.map(k => nodes.get(k)[0])) - mid(banks) <= OVER) continue;
+  // measured from the high side, so that a stream on a hillside is left alone
+  banks.sort((p, q) => p - q);
+  if (mid(body.map(k => nodes.get(k)[0])) - banks[Math.floor(banks.length * .9)] <= OVER) continue;
   bodies++;
-  const level = Math.round((banks[banks.length >> 2] - UNDER) * 10) / 10; // banks are sorted now: the lower quarter, one stray low node does not dig a hole
+  const level = Math.round((banks[banks.length >> 2] - UNDER) * 10) / 10; // the lower quarter: one stray low node does not dig a hole
   for (const k of body) if (nodes.get(k)[0] > level) lower.set(k, level);
 }
 
