@@ -423,6 +423,7 @@ export function mk(I, b, h) {
           flares.shift.push([j+2+6*k,-.8*d,-.6*d]));
       }
     }
+    corners.closeCorners();
     barriers(B,...args);
     if(forks?.marks?.station?.islands)refuges(forks.marks.station.islands);
     if(forks?.marks?.station?.verge?.[4])corners.joinFootway();
