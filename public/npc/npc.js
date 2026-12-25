@@ -1703,6 +1703,8 @@ export function createNpcManager(
       } else {
         if (low && cr.length >= 7) break;
         if (cr.length >= CROWD_MAX + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break;
+        // One id is one person. A second entry with the same id found the first one's citizen below and listed it again
+        if (keptCr.has(e.i)) continue;
       }
       if (!kinds.has(e.a)) continue;
       const old = liveCr.get(e.i); if (!old && !e.stall && !popFree(e.x, e.z)) continue; // a stall has its own rule above
