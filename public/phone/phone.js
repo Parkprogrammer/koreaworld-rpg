@@ -20,7 +20,6 @@ let EVC = null; import(/* @vite-ignore */ U('lib/ev-charge.js')).then(m => { EVC
 let airfields = []; import(/* @vite-ignore */ U('airports/layout.js')).then(m => { airfields = m.airports; }, () => {}); // 기체 급유할 공항(지도 앱)
 // 최근 결제 내역(lib/spend-log.js): 지갑 앱에 보이고, 폰 앱 결제도 적음
 let SL = null; import(/* @vite-ignore */ U('lib/spend-log.js')).then(m => { SL = m; }, () => {});
-const jobOf = n => { const o = n?.occupation || '', N = typeof G.npc === 'function' ? G.npc() : G.npc; return N?.occ?.(n) ?? (o === '무직' ? '동네 주민' : o); }; // 31차 비평: 직업 글을 사람 창, 프로필, 폰 목록이 같게 ('Local resident'와 'Unemployed'가 엇갈렸다)
 let GD = null; import(/* @vite-ignore */ U('lib/game-day.js')).then(m => { GD = m; }, () => {}); // 31차 비평: 홈 화면 날짜는 게임 날짜 (시계를 밤에서 아침으로 넘기면 다음 날)
 // 안전안내문자(lib/safety-alerts.js): 실황이 폭염, 한파, 대설, 초미세먼지 기준을 넘으면 그 시도 이름으로 하루 한 번씩
 let SA = null; import(/* @vite-ignore */ U('lib/safety-alerts.js')).then(m => { SA = m; }, () => {});
@@ -57,6 +56,7 @@ const parseSTPT = ab => {
 };
 
 export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport, toggleCar, ws = {} }) {
+  const jobOf = n => { const o = n?.occupation || '', N = typeof G.npc === 'function' ? G.npc() : G.npc; return N?.occ?.(n) ?? (o === '무직' ? '동네 주민' : o); }; // 31차 비평: 직업 글을 사람 창, 프로필, 폰 목록이 같게 ('Local resident'와 'Unemployed'가 엇갈렸다)
   const style = new Promise((onload, onerror) => mkEl('link', { rel: 'stylesheet', href: U('phone/phone.css'), onload, onerror }, D.head));
   const [J, { colors, art, extra }, { streetMap, portraits }] = await Promise.all([
     fetch(new URL('data/phone.json', D.baseURI)).then(r => r.json()),
