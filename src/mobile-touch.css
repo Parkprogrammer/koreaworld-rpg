@@ -142,7 +142,8 @@ body.mb-touch #toast, body.mb-touch #god-wake, body.mb-touch #god-q, body.mb-por
   max-width: calc(100vw - 124px - var(--mb-l) - var(--mb-r)) !important; min-width: 0 !important; box-sizing: border-box; }
 body.mb-land #toast, body.mb-land #god-wake, body.mb-land #god-q, body.mb-land #seoul-metro-prompt, body.mb-land .nw-here, body.mb-land .gov-chip { max-width: min(420px, calc(100vw - 186px - var(--mb-l) - var(--mb-r))) !important; }
 /* 32차: 가로 폰에서 접힌 일 줄(위 가운데, 소원 칩 아래 높이 44)이 보이면 위에 붙은 알림은 그 줄 아래로 (아래에 붙은 알림은 그대로) */
-body.mb-land:has(#quest-hud[style*="block"]) #toast { margin-top: max(0px, calc(var(--edge-y, 12px) + 108px - var(--mb-stack) - var(--mb-nav, 0px))); }
+html body.mb-land:not(#_r32q):not(#_r32r):has(#quest-hud[style*="block"]):not(:has(#npc-life-btn)) #toast,
+html body.mb-land:not(#_r32q):not(#_r32r):has(#quest-hud[style*="block"]):has(#speed[style*="block"]) #toast { top: max(calc(var(--mb-stack) + var(--mb-nav, 0px)), calc(var(--edge-y, 12px) + 108px)) !important; }
 /* 낮은 가로 화면에서 구 발견 카드와 자동 생활 버튼이 동시에 보이게 한다. */
 @media (max-height: 390px) {
   body.mb-land:has(#npc-life-btn) .gov-chip {
