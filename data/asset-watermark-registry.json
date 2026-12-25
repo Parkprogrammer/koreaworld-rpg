@@ -42751,17 +42751,17 @@
     {
       "path": "models/heroes/palace-gate-donhwamun.glb",
       "watermarkId": "models/heroes/palace-gate-donhwamun.glb",
-      "sha256": "9cb9017c975f335736e4039ef8ae2d4086d8ad4aa932b3b492541b4b3e4c0f7d",
-      "bytes": 362756,
+      "sha256": "f6102e8ad609e0b51ee08a653b5d1ced377c213d65952fcf36e5e43a73092d48",
+      "bytes": 351412,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 921,
-      "matchedBits": 918,
-      "matchRate": 0.996743,
-      "zScore": 30.1503,
-      "tris": 10462,
+      "geomBits": 931,
+      "matchedBits": 928,
+      "matchRate": 0.996778,
+      "zScore": 30.3157,
+      "tris": 10464,
       "quantTransforms": [
         {
           "s": [
@@ -42862,17 +42862,17 @@
     {
       "path": "models/heroes/palace-gate-injeongmun.glb",
       "watermarkId": "models/heroes/palace-gate-injeongmun.glb",
-      "sha256": "282dcef8ed8a8fbc50f2b919cf17056e3e6611a4a6613327b123f5ac85acb3fb",
-      "bytes": 179312,
+      "sha256": "a3d9bd9d519c566ef85687050231cf1c9a66d109d725e907880eb43d5beae059",
+      "bytes": 171784,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 565,
-      "matchedBits": 565,
+      "geomBits": 573,
+      "matchedBits": 573,
       "matchRate": 1,
-      "zScore": 23.7697,
-      "tris": 6375,
+      "zScore": 23.9374,
+      "tris": 6377,
       "quantTransforms": [
         {
           "s": [
@@ -42891,17 +42891,17 @@
     {
       "path": "models/heroes/palace-gate-junghwamun.glb",
       "watermarkId": "models/heroes/palace-gate-junghwamun.glb",
-      "sha256": "b383d50b69a305fc6ea0e7315fac8e4c97aa4a92d1bf6845a0297830d9f7afc4",
-      "bytes": 162088,
+      "sha256": "3b47203504119557dc45e94f536c408a82ad397e6e1e40132b65881a7273494f",
+      "bytes": 153436,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 534,
-      "matchedBits": 534,
+      "geomBits": 545,
+      "matchedBits": 545,
       "matchRate": 1,
-      "zScore": 23.1084,
-      "tris": 6322,
+      "zScore": 23.3452,
+      "tris": 6324,
       "quantTransforms": [
         {
           "s": [
