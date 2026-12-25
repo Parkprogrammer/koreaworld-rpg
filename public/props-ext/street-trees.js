@@ -27,6 +27,8 @@ export const woodRoom = n => n > 80 ? Math.max(48, 160 - n) : CAP[1], woodClose 
 // A phone with the High setting (budget 1.5 million triangles) counts the trees of all species within 24 m, since farther ones of a wood are
 // not in the pools there (PHONE in tree-shadows.js). A street has at most 20 so near. From 43 on it is the nearest 24, every twig within 8 m.
 export const PHONE_NEAR = 24, phoneRoom = m => m > 20 ? Math.max(24, 160 - 6 * (m - 20)) : Infinity, phoneClose = m => Math.min(CLOSE, Math.max(8, CLOSE - (m - 20) * .7));
+// Among the trees of riverside parks and estate yards every twig shows only within 10 m. On the way there the distance shrinks with the radius.
+export const parkClose = radius => Math.min(CLOSE, Math.max(10, 10 + radius - RIVER));
 const STEP = 3; // metres the viewer moves before the trees are sorted again
 const base = new URL('../', import.meta.url).href;
 
@@ -327,6 +329,7 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
     const { x, z } = camera.position, rows = [], reach = lowSpec() ? FAR_LOW : FAR, phone = !!G()?.mobile?.enabled;
     // Riverside parks: branches in full only within RIVER metres. The radius shrinks step by step on the way there.
     let radius = Math.min(reach, Math.max(RIVER, scene.userData.riverTree?.(x, z) ?? Infinity));
+    const park = parkClose(radius);
     for (const species of SPECIES) {
       if (!kit[species]?.meshes) continue;
       const im = pools[species + 'C'], a = im?.instanceMatrix.array, list = [];
@@ -343,7 +346,7 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
     if (all.length > most) radius = Math.min(radius, all[most]);
     for (const [species, a, list] of rows) {
       const [close, street] = kit[species].meshes;
-      const twigs = phone ? phoneClose(thick) : woodClose(list.length);
+      const twigs = Math.min(phone ? phoneClose(thick) : woodClose(list.length), park);
       let c = 0, s = 0;
       for (const [d, i] of list) {
         if (d >= radius) break;

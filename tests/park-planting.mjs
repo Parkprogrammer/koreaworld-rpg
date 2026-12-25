@@ -77,6 +77,8 @@ assert.deepEqual(rv.out.trees, [given[0], given[2]], 'only the given trees that 
 // estate lawn lies in the terrain wherever plain ground was listed
 assert.match((await import('node:child_process')).execFileSync(process.execPath, ['scripts/paint-estate-green.mjs', '--check'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }), / 0 points/);
 assert.match((await import('node:child_process')).execFileSync(process.execPath, ['scripts/paint-park-lawn.mjs', '--check'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }), / 0 points/);
+// the new estates have at least the estimated share of planted ground
+assert.match((await import('node:child_process')).execFileSync(process.execPath, ['scripts/fill-estate-green.mjs', '--check'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }), / 0 points/);
 // Apartment estates: beds and trees only on the measured ground, the same every time, and nothing of a wide park
 const raw = fs.readFileSync(new URL('../public/data/seoul-estate-green.bin', import.meta.url)), yards = readGreen(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
 assert.equal(raw.length, 2 + yards.size * 84); assert.ok(yards.size > 3000);
