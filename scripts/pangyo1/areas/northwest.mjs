@@ -15,6 +15,6 @@ export default async function () {
   add('cs-tower', '씨즈타워', "C's Tower", o.cs);
   return saveArea(a, {
     name: '제1판교 판교로255번길 북쪽', title: 'Pangyo Techno Valley, North Pangyo-ro 255beon-gil', buildings,
-    notes: "Offices of the first Pangyo Techno Valley on mapped outlines (OpenStreetMap, ODbL), simplified. Storey counts of SK campus A, the I&C building and C's Tower are published, the others as mapped. No picture that may be looked at was found, so every wall, colour and entrance is an estimate, as are storey heights, ground levels, roofs and lights. No logos or tenant signs.",
+    notes: "Offices of the first Pangyo Techno Valley on mapped outlines (OpenStreetMap, ODbL), simplified. Storey counts of SK campus A, the I&C building and C's Tower are published, the others as mapped. Two sides of SK campus A and the front of the I&C building follow press photographs (looked at, not copied). Every other wall, colour and entrance is an estimate, as are storey heights, ground levels, roofs and lights. No logos or tenant signs.",
   });
 }
