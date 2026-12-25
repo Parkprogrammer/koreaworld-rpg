@@ -16,6 +16,7 @@ export const ENDS = [
   [...box, none, none], // HUT
   [[-.5, 0, .12, 0], [.12, -.5, .5, -.34], [.5, -.34, .5, .34], [.5, .34, .12, .5], [.12, .5, .12, .08], [.12, -.08, .12, -.5]], // TRAP
   [[-.5, 0, .5, 0], [0, -.5, 0, .5], none, none, none, none], // MARK
+  [[-.5, -.5, .38, -.07], [-.5, .5, .38, .07], [.38, -.07, .44, -.1], [.44, -.1, .5, 0], [.5, 0, .44, .1], [.44, .1, .38, .07]], // WEIR
 ];
 if (ENDS.length !== KINDS) throw Error('a kind without strips');
 
@@ -45,7 +46,7 @@ if (position.y < .5) {
   float lie = sfK < .5 ? .05 : sfK < 1.5 ? max(.12, uSfStand - 1.3) : sfK < 4.5 ? .1 : sfK < 5.5 ? aSf.z : .08;
   transformed = vec3((position.x - .5) * aSf.x, lie, (position.z - .5) * aSf.y);
   if (sfK > 5.5 && sfK < 6.5) transformed.x = position.x * .38 * aSf.x + .12 * aSf.x; // only the chamber has a floor of net
-  if (sfK > 6.5) transformed = vec3(0.);
+  if (sfK > 6.5) transformed = vec3(0.); // no sheet
   vSf = vec3(position.x * aSf.x, position.z * aSf.y, 0.);
 } else {
   vec4 e = uSfEnd[int(sfK + .5) * ${STRIPS} + int(position.y + .5) - 1]; vec2 q = mix(e.xy, e.zw, position.x) * aSf.xy;
@@ -53,7 +54,7 @@ if (position.y < .5) {
   if (e == vec4(0.)) transformed = vec3(0.);
 }
 vec2 sfAt = (modelMatrix * instanceMatrix[3]).xz + transformed.xz;
-if (sfK < .5 || sfK > 1.5) transformed.y += .09 * sin(uSfTime * .9 + sfAt.x * .061 + sfAt.y * .083) + .05 * sin(uSfTime * 1.7 - sfAt.x * .13 + sfAt.y * .17);
+if (sfK < .5 || (sfK > 1.5 && sfK < 7.5)) transformed.y += .09 * sin(uSfTime * .9 + sfAt.x * .061 + sfAt.y * .083) + .05 * sin(uSfTime * 1.7 - sfAt.x * .13 + sfAt.y * .17);
 vSfK = vec4(sfK, aSf.x, aSf.y, 0.); vSfS = vec3(aSfB, sfTop);
 `;
 
@@ -91,6 +92,9 @@ void sfPaint(inout vec3 c) {
     a = 1.; if (sheet) c = seed < .5 ? vec3(.08, .17, .33) : vec3(.38, .40, .40); else { float win = step(abs(fract(u / 2.4) - .5), .22) * step(abs(v - 1.55), .42); c = mix(vec3(.52, .53, .50) * (.85 + .15 * step(.5, fract(u / .3))), vec3(.04, .05, .06), win); sfLamp = win * .8 * step(.4, seed); } }
   else if (k < 6.5) { // floats of the leader and the chamber
     if (sheet) { discard; } else { float big = sfFloat(u, v - .2, 14., .42, px); a = max(big, max(sfFloat(u, v - .12, 2., .15, px), sfLine(v - .06, .04, px))); c = big > .4 ? vec3(.66, .22, .04) : vec3(.62, .55, .12); } }
+  else if (k > 7.5) { // oak poles, a screen of split bamboo between them up to the high water line
+    float trap = step(2.5, vSf.z), id = floor(u / 1.1), tall = vSfS.z * mix(.62, 1., trap) * (.86 + .14 * sfH(vec2(id, vSf.z))), pole = sfLine((fract(u / 1.1) - .5) * 1.1, .17, px) * step(v, tall), slat = step(.32, fract(u / .11)), screen = step(v, tall * .72) * mix(.75, mix(slat, .7, smoothstep(.04, .12, px)), .9), rope = sfLine(v - tall * .8, .07, px);
+    a = max(pole, max(screen, rope)); c = mix(vec3(.23, .19, .13) * (.75 + .4 * sfH(vec2(floor(u / .11), 4.))), vec3(.135, .105, .078), max(pole, rope)); c *= mix(.35, 1., smoothstep(.2, 1.5, v)); }
   else { float x = u - .7; float body = step(abs(x), .32 * (1. - .4 * v / vSfS.z)) * step(v, .75), pole = sfLine(x, .06, px), head = 1. - smoothstep(.15, .15 + px, length(vec2(x, v - vSfS.z + .2))); a = max(body, max(pole, head)); c = vec3(.62, .43, .02); sfLamp = head * step(fract(uSfTime / 4. + seed), .13) * 4.; }
   if (a < mix(.5, .06 + .88 * dither, .92)) discard;
 }

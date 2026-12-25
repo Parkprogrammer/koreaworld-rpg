@@ -13,7 +13,7 @@ const xz = (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950];
 const R = placed(regions, xz);
 const WINTER = 355;
 const SUMMER = 200;
-const known = ['laver', 'poles', 'abalone', 'cages', 'setnet', ...Object.keys(FLOATS)];
+const known = ['laver', 'poles', 'abalone', 'cages', 'setnet', 'weir', ...Object.keys(FLOATS)];
 
 // ---- regions on the real coast ----
 
@@ -49,6 +49,7 @@ for (const g of R) {
 }
 // the west grows laver, Wando abalone, Tongyeong oysters, the east sets nets
 const kinds = (lat, lon) => new Set(R.filter(g => Math.hypot(g.x - xz(lat, lon)[0], g.z - xz(lat, lon)[1]) < g.r).map(g => g.kind));
+assert.deepEqual([...new Set(R.filter(g => g.kind === 'weir').map(g => g.name))].length, 1, 'bamboo weirs stand in one strait only');
 assert(kinds(34.35, 126.47).has('laver') && kinds(34.18, 126.57).has('abalone') && kinds(34.90, 128.47).has('oyster'));
 for (const g of R.filter(q => q.z < 11e4 && q.x > 15e4)) assert(['setnet', 'scallop'].includes(g.kind), `${g.name} on the east coast`);
 
@@ -74,8 +75,8 @@ for (let k = 0; k < 500; k++) assert(chance(k, -k, 3) >= 0 && chance(k, -k, 3) <
 for (const kind of known) {
   for (const angle of [0, .7, 2.2, -1.4]) {
     const P = layBlock(8, -5, kind, angle);
-    assert(P.length > 2, kind);
-    assert.equal(P.filter(p => p.kind === plan.MARK).length, 2, 'two lights');
+    if (kind === 'weir') assert.equal(P.length, 1, 'one trap to a block');
+    else assert.equal(P.filter(p => p.kind === plan.MARK).length, 2, 'two lights');
     for (const p of P) {
       assert(p.kind < plan.KINDS && p.l > 0 && p.w > 0 && p.seed >= 0 && p.seed < 1);
       for (const [x, z] of probes(p)) assert(Math.hypot(x - 8.5 * CELL, z + 4.5 * CELL) < CELL * .56, `${kind} reaches into the next block`);
