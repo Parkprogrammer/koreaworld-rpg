@@ -694,6 +694,29 @@ _EXPERIMENT_DANGEROUS_KEYS = frozenset({
     "valueOf",
     "hasOwnProperty",
 })
+
+
+def _validate_mind_query_id(raw_mid: Any) -> tuple[str | None, str | None]:
+    """Validate optional mind-service ?id= query param with strict JS parseValidId parity."""
+    if raw_mid is None:
+        return None, None
+    if not isinstance(raw_mid, str):
+        return None, "valid id required"
+    # Check ASCII control characters BEFORE strip so trailing CRLF/tab smuggling is rejected.
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw_mid):
+        return None, "id contains control characters"
+    mid = raw_mid.strip()
+    if not mid:
+        return None, "valid id required"
+    if len(mid) > 128:
+        return None, "id exceeds 128 characters"
+    if mid in _EXPERIMENT_DANGEROUS_KEYS:
+        return None, "invalid id"
+    if any(ch in mid for ch in ("\u2013", "\u2014", "\u00b7")):
+        return None, "id contains disallowed punctuation"
+    if ".." in mid or "/" in mid or "\\" in mid:
+        return None, "id contains disallowed path characters"
+    return mid, None
 _EXPERIMENT_SHOCK_KINDS = frozenset({
     "weather",
     "festival",
@@ -2519,6 +2542,69 @@ class BackboneServer:
                 self.coupler.cognition = res
         return 200, res
 
+    async def _get_behavioral_history_payload(self, mid: str | None = None) -> tuple[int, dict]:
+        clean_mid, err = _validate_mind_query_id(mid)
+        if err is not None:
+            return 400, {
+                "ok": False,
+                "error": "bad_request",
+                "detail": _scrub_validation_detail(err),
+                "estimated": True,
+            }
+        if not self.minds_url or self.mind_social_client is None:
+            return 503, {
+                "ok": False,
+                "available": False,
+                "error": "minds_not_configured",
+                "estimated": True,
+            }
+        loop = asyncio.get_running_loop()
+        status, res, up_err = await loop.run_in_executor(
+            self.http_pool,
+            lambda: self.mind_social_client.get_behavioral_history_detailed(clean_mid),
+        )
+        if status == 200 and isinstance(res, dict):
+            out = _sanitize_json_numbers(dict(res), scrub_banned_punct=True)
+            out.setdefault("ok", True)
+            out["available"] = True
+            out["estimated"] = True
+            if clean_mid is None and hasattr(self, "coupler") and self.coupler is not None:
+                with self.coupler._lock:
+                    self.coupler.behavioral_history = out
+            return 200, out
+        if status == 400:
+            raw_detail = (
+                (res.get("detail") or res.get("error"))
+                if isinstance(res, dict)
+                else None
+            ) or up_err or "bad_request"
+            return 400, {
+                "ok": False,
+                "available": True,
+                "error": "bad_request",
+                "detail": _scrub_validation_detail(str(raw_detail)),
+                "estimated": True,
+            }
+        if status == 404:
+            raw_detail = (
+                (res.get("detail") or res.get("error"))
+                if isinstance(res, dict)
+                else None
+            ) or up_err or "not_found"
+            return 404, {
+                "ok": False,
+                "available": True,
+                "error": "not_found",
+                "detail": _scrub_validation_detail(str(raw_detail)),
+                "estimated": True,
+            }
+        return 503, {
+            "ok": False,
+            "available": False,
+            "error": "minds_unavailable",
+            "estimated": True,
+        }
+
     async def _experiment(self, payload: dict) -> tuple[int, dict]:
         err = _validate_experiment_payload(payload)
         if err is not None:
@@ -3869,6 +3955,26 @@ class BackboneServer:
                 has_id = "id" in q_all
                 mid = (q_all.get("id") or [""])[0].strip() if has_id else None
                 code, res = await self._get_cognition_payload(mid)
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/behavioral-history":
+                q_all = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+                id_vals = q_all.get("id")
+                if id_vals is not None and len(id_vals) > 1:
+                    await self._send_http_json(
+                        writer,
+                        400,
+                        {
+                            "ok": False,
+                            "error": "bad_request",
+                            "detail": "duplicate id parameter",
+                            "estimated": True,
+                        },
+                    )
+                    return
+                raw_mid = id_vals[0] if id_vals is not None else None
+                code, res = await self._get_behavioral_history_payload(raw_mid)
                 await self._send_http_json(writer, code, res)
                 return
 
