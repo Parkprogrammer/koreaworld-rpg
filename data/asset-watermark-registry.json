@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3133,
-  "layer2Assets": 3028,
+  "totalAssets": 3134,
+  "layer2Assets": 3029,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -42811,17 +42811,17 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-2.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-2.glb",
-      "sha256": "f5cd3e4421b39c9f8df3f6e8faca297ae308226249dc26ffebf1fb45beece3ff",
-      "bytes": 1347956,
+      "sha256": "9b61b0e70e969361d440ab6db8c2496aa23a798bd62c822de2ffc454eb5826eb",
+      "bytes": 1348188,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 15226,
+      "geomBits": 15223,
       "matchedBits": 14513,
-      "matchRate": 0.953172,
-      "zScore": 111.8372,
-      "tris": 107608,
+      "matchRate": 0.95336,
+      "zScore": 111.8725,
+      "tris": 107607,
       "quantTransforms": [
         {
           "s": [
@@ -42840,17 +42840,17 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-3.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-3.glb",
-      "sha256": "4e957003add22ceb68ae61fcdc99dc003405d65ecb0814d07719d9b98a8e6ae5",
-      "bytes": 1443020,
+      "sha256": "4ea85494b2d53c9391d92ba933b5ddd06fd8501688d8a2818c8e113ff69757e6",
+      "bytes": 1442804,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 16868,
-      "matchedBits": 14250,
-      "matchRate": 0.844795,
-      "zScore": 89.5618,
-      "tris": 124329,
+      "geomBits": 16874,
+      "matchedBits": 14257,
+      "matchRate": 0.844909,
+      "zScore": 89.6074,
+      "tris": 124321,
       "quantTransforms": [
         {
           "s": [
@@ -42869,17 +42869,17 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-4.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-4.glb",
-      "sha256": "116f6d02a91670d0632f0c2e3f1da23b82f2e58edbfb99abf1f78a9962605507",
-      "bytes": 1328712,
+      "sha256": "297a69650ee9d77155a147b7d305fda967b7da2aa59e918d345515d6c6fea72e",
+      "bytes": 1329632,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 15253,
-      "matchedBits": 13686,
-      "matchRate": 0.897266,
-      "zScore": 98.1271,
-      "tris": 107824,
+      "geomBits": 15272,
+      "matchedBits": 13709,
+      "matchRate": 0.897656,
+      "zScore": 98.2846,
+      "tris": 107906,
       "quantTransforms": [
         {
           "s": [
@@ -42898,6 +42898,47 @@
             0.014396189053398286,
             0.014396189053398286,
             0.014396189053398286
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/palace-hanok-namsangol.glb",
+      "watermarkId": "models/heroes/palace-hanok-namsangol.glb",
+      "sha256": "4bed4afb553a0bd09b09d2dc49e0fb6a3298947c740e12180ceca9e721462813",
+      "bytes": 326328,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3379,
+      "matchedBits": 2889,
+      "matchRate": 0.854987,
+      "zScore": 41.2702,
+      "tris": 31489,
+      "quantTransforms": [
+        {
+          "s": [
+            0.007212325554754439,
+            0.007212325554754439,
+            0.007212325554754439
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "s": [
+            0.003490975564601361,
+            0.003490975564601361,
+            0.003490975564601361
           ],
           "t": [
             0,

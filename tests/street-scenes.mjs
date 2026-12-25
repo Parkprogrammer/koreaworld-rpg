@@ -115,6 +115,10 @@ for (const how of ['helps', 'gone', 'up before']) {
     return { all, scenes, log, inside, left };
   };
   const w = play(); assert.ok(w.log.in >= 3 && w.log.out >= 3 && w.log.hand > 20, JSON.stringify(w.log)); assert.ok(w.log.most <= 6); assert.equal(w.left, w.inside.size); console.log('8 minutes at a shop:', JSON.stringify(w.log));
+  // most leave a cafe with a cup in the hand, nobody a bank; what somebody holds already stays, and nobody carries anything in the street before
+  const took = (sk, before) => { const seen = new Set(); let had = 0; const r = play({ shop: () => ({ sk }) }, { minutes: 16, gone: (s, all) => { if (before) for (const a of all) a.sbg = before; for (const a of all) if (a.buy) { assert.ok(a.ab || a.x < WIDE + 1); assert.equal(a.buy.who, a.npc); seen.add(a); } had = s.stats.carried; } }); return { n: seen.size, had, out: r.log.out, all: r.all }; };
+  const cafe = took('cafe'), bank = took('bank'), full = took('cafe', 1); assert.ok(cafe.had === cafe.n && cafe.n >= 6 && cafe.had <= cafe.out, JSON.stringify([cafe.had, cafe.n, cafe.out])); for (const a of cafe.all) if (a.buy) assert.equal(a.sbg, a.buy.code);
+  assert.ok(bank.out >= 3 && !bank.had && !bank.n, 'nothing to carry out of a bank'); assert.ok(full.out >= 3 && !full.had && full.all.every(a => a.sbg === 1), 'one hand, one thing');
   assert.equal(play({ shop: () => null }).log.in, 0, 'nobody walks into a shut shop');
   const keep = createShopDoor({ THREE, G }); assert.ok(keep.take(WIDE, 8, -1, 0)); assert.equal(play().log.in, 0, 'somebody else has the door in hand'); keep.shut(); assert.ok(watch.take(WIDE, 8, -1, 0)); watch.shut();
   // called off at any moment: the hand lets go, the door falls shut, the next one can have it

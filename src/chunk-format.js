@@ -237,6 +237,7 @@ export const COVER_COL = [
 for (let k = 0; k < 16; k++) COVER_COL.push([0.13, 0.13, 0.13 * (1.001 + 0.02 * k / 15)]);
 COVER_COL.push([...COVER_COL[2]]); // 32 아파트 단지 잔디: 공원 잔디와 같은 색, 나무는 park-planting.js가 심어 PROFILE 밀도가 없다
 COVER_COL.push([0.15, 0.142, 0.122]); // 33 railway ballast between and beside tracks (scripts/paint-yards-seoul.mjs): dark with r / b = 1.23, terrain.1.glsl reads that ratio
+COVER_COL.push([0.285, 0.243, 0.186]); // 34 palace earth, sand of weathered granite in royal courts and folk villages (scripts/paint-palace-grounds.mjs): r / b = 1.53, terrain.1.glsl reads that ratio. The tone is the mean of the sand it draws up close
 
 function valueNoise(x, z, cell, s) {
   const fx = x / cell, fz = z / cell, i = Math.floor(fx), j = Math.floor(fz);

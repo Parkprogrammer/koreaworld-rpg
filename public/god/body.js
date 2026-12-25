@@ -6,7 +6,7 @@
 //     'koop:body-save' : 몸이 바뀌기 직전. 메모리 상태를 즉시 저장하고, 실패하면 preventDefault()로 전환을 멈춘다.
 //     'koop:body' {id, prev, n, fresh, away, at} : 저장소를 새 몸 것으로 바꾼 뒤. 몸 상태를 localStorage 에서 다시 읽는다.
 //   설계와 불변식: docs/GOD-BODY.md
-import { PAY, PAY_SX, payBand, occPayK, ownWage, WAGE_SD } from '../lib/kr-wage.js';
+import { PAY, PAY_SX, payBand, occPayK, ownWage, legalWage, WAGE_SD } from '../lib/kr-wage.js';
 import { earns, UNEMPLOYED, STUDENT, SENIOR_JOB, SENIOR_JOB_PAY } from '../lib/kr-occupation.js';
 import { PAY_DOM, isPayDay, daysSincePay, isBenefitDay, daysSinceBenefit } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
@@ -206,11 +206,11 @@ export const STUDENT_ALLOW = 51;
 const withParents = n => /부모|어머니|아버지/.test(n?.family_type || '');
 export function payOf(n, t = Date.now()) {
   const age = +n.age || 35;
-  if (n.sim?.wageMan) return n.sim.wageMan;
+  if (n.sim?.wageMan) return SELF.test(n.occupation || '') ? n.sim.wageMan : legalWage(n.sim.wageMan, t); /* 지난해에 만난 직장인도 새해 최저임금은 받는다 */
   if (n.occupation === SENIOR_JOB) return oldIncome(n) + SENIOR_JOB_PAY; /* 어르신 일자리: 노후 소득에 공익활동 수당을 더함 (추정) */
   if (earns(n)) {
     const m = payBand(age, femOf(n)) * wageK(detectRegion(placeOf(n)).id) * indPayK(n) * jobPayK(n);
-    return Math.round(n.uuid && !SELF.test(n.occupation || '') ? ownWage(m, normal(n.uuid + '|p9')) : m); /* 같은 일을 해도 회사와 경력에 따라 다르다. 'p9' 는 예순 사람만 뽑아도 통계의 구간에 가까운 자리 (추정) */
+    return Math.round(n.uuid && !SELF.test(n.occupation || '') ? ownWage(m, normal(n.uuid + '|p9'), undefined, t) : m); /* 같은 일을 해도 회사와 경력에 따라 다르다. 'p9' 는 예순 사람만 뽑아도 통계의 구간에 가까운 자리 (추정) */
   }
   const fam = () => dispK(detectRegion(placeOf(n)).id); /* 가족이 주는 돈은 시도 가계소득 비(kr-paycheck dispK) */
   if (age < 19) return Math.round(KID_ALLOW.find(k => age < k[0])[1] * fam() * 10) / 10;
@@ -273,7 +273,7 @@ export function spouseOf(n, fam = familyOf(n), t = Date.now()) {
   if (!work) return { work, net: 0 };
   const m = (femOf(n) == null ? PAY.find(q => age < q[0])[1] * (me ? 0.8 : 1) : payBand(age, !femOf(n))) * wageK(detectRegion(placeOf(n)).id); /* 같은 시도 임금 비 */
   /* 직업을 모르는 배우자도 사람마다 월급이 다르다. 폭은 직업까지 퍼진 거리 직장인의 것(WAGE_SD) */
-  return { work, net: netPay((n.uuid ? ownWage(m, normal('sp:' + n.uuid), WAGE_SD) : m) * 1e4, t, age) };
+  return { work, net: netPay((n.uuid ? ownWage(m, normal('sp:' + n.uuid), WAGE_SD, t) : m) * 1e4, t, age) };
 }
 /** 이 몸이 생활비를 대는 몫 (추정): 혼자면 다, 부모와 사는 젊은 사람은 조금,
  *  배우자가 있으면 두 사람 벌이의 비율로 (외벌이면 버는 사람이 거의 다, 벌지 않는 쪽은 용돈만큼) */
