@@ -17,12 +17,27 @@ Revisions of this repository prior to the AGPL-3.0 upgrade were published under 
 Geodata, elevation tiles, textures and 3D assets follow their respective open data and open content licenses (documented in full in [docs/ASSETS.md](docs/ASSETS.md)):
 
 - North Korea / 북한 (`public/north/`) uses OSM and Overture (ODbL-1.0), Copernicus DEM, Sentinel, ESA WorldCover and 3D-GloBFP. See [source credits and terms / 자료 출처와 이용 조건](docs/NORTH.md).
+- Ground of the first Pangyo Techno Valley / 판교테크노밸리 지형 (`scripts/pangyo-towers/north.json`): levels after the Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Map and Vector Footprint Data (`public/chunks/`, `public/data/`, OpenFreeMap MVT):
   (c) OpenStreetMap contributors (ODbL-1.0) and Overture Maps Foundation (ODbL-1.0)
 - Elevation / DEM (`public/chunks/terrain_*.bin`, `public/data/korea-overview.bin`):
   AWS Terrain Tiles (SRTM / ETOPO1 / GMTED2010 public domain sources)
+- Wind turbines and solar parks (`data/energy/`, `public/data/nature/wind-farms.json`, `public/data/solar/`): Korea Energy Agency (data.go.kr 15085304, no restriction on use)
+  and Global Renewables Watch v1.0, Copyright (c) Microsoft Corporation, MIT License
+  (https://github.com/microsoft/global-renewables-watch/blob/main/LICENSE; the permission notice printed below for Rocketbox applies in the same words).
+  Solar outlines marked 1 in `data/energy/solar-parks.json` come from OpenStreetMap contributors (ODbL-1.0).
+  풍력발전기와 태양광 단지 위치: 한국에너지공단 풍력기 위치정보(이용허락범위 제한 없음), Global Renewables Watch(MIT, 일부 외곽선은 OpenStreetMap ODbL).
 - PBR Textures and Modular Citizen / Avatar Meshes (`public/textures/`, `public/avatar-assets/`):
   Poly Haven and Quaternius (CC0-1.0 Public Domain)
+- Realistic people (`scripts/people/`, packs `*.kpl`, in preparation, not shown to visitors yet):
+  bodies, skin, eyes and brows from MakeHuman data 1.1.1 (CC0-1.0), sewing patterns by FreeSewing 4.10.2
+  (MIT, Joost De Cock and contributors), three layered hairstyles rebuilt after hair by Elvaerwyn
+  (MakeHuman asset pack hair02, CC BY, scripts/people/HAIR-CREDITS.md), some garments and shoes by MakeHuman
+  community authors (CC0, CC BY 3.0, CC BY 4.0, changed by KO-OP, listed one by one in docs/ASSETS.md),
+  everything else by KO-OP (CC-BY-SA-4.0).
+  실사풍 인물(준비 중): 몸, 피부, 눈, 눈썹은 MakeHuman(CC0), 재단 패턴은 FreeSewing(MIT),
+  레이어드 머리 세 가지는 Elvaerwyn의 머리(CC BY)를 따라 다시 만든 것, 일부 기성 옷과 신발은
+  MakeHuman 공동체 제작자들(CC0, CC BY, 목록은 docs/ASSETS.md), 나머지는 KO-OP 제작입니다.
 - Recorded human motion (`public/avatar-assets/motion.bin`), retargeted and shortened by KO-OP:
   The 100STYLE Dataset - Ian Mason (Ian Mason, Sebastian Starke, Taku Komura; CC-BY-4.0,
   https://www.ianxmason.com/100style/) and the CMU Graphics Lab Motion Capture Database. "The data used in
@@ -31,6 +46,36 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   motion data itself, even converted. This file is therefore not covered by AGPL or CC-BY-SA-4.0.
   사람 움직임 녹화 자료(100STYLE, CMU)를 KO-OP이 뼈대에 맞춰 옮기고 줄인 파일입니다. CMU 자료는 변환한
   것이라도 움직임 데이터 자체를 팔 수 없습니다.
+- Long recordings of standing, waiting, talking, laughing and sitting (`public/avatar-assets/motion-more.bin`), retargeted,
+  shortened and looped by KO-OP from the animations of the Microsoft Rocketbox Avatar Library
+  (https://github.com/microsoft/Microsoft-Rocketbox, MIT). None of its characters, faces or clothes are used.
+  The rhythm and course of waving, clapping and yawning in `public/people/gestures.js` were measured on the same library. Its licence:
+  서기, 기다리기, 대화, 웃음, 앉기를 길게 녹화한 움직임입니다. Microsoft Rocketbox(MIT)의 동작만 옮겨 다듬었고 인물, 얼굴,
+  옷은 쓰지 않았습니다. `public/people/gestures.js`의 손 흔들기, 박수, 하품도 같은 녹화에서 박자와 흐름을 쟀습니다. 원문 라이선스:
+
+  ```
+  MIT License
+
+  Copyright (c) 2020 Microsoft
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+  ```
 - Korean Public Administrative, Commercial and Building Records (when imported):
   MOLIT V-World, Architecture HUB, SBIZ, Seoul Open Data Plaza (KOGL Type 1 / 공공누리 제1유형)
 - Land cover (`public/korea/lc_*.bin`, Seoul terrain cover): ESA WorldCover 2021 v200
@@ -38,6 +83,13 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Places and facilities: Overture Maps Foundation places/base themes (CDLA-Permissive-2.0,
   OpenStreetMap-derived parts ODbL-1.0)
 - Subway stations and lines (`data/transit/`): Wikidata (CC0-1.0)
+- Bus routes adapted from [Korean Wikipedia](https://ko.wikipedia.org) by its contributors, under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): 14 cities and counties in Gangwon (`data/bus/routes/gangwon/`,
+  `public/bus/gangwon/`) and express, intercity and airport coaches (`data/bus/coach/`, `public/bus/coach/index.json`). KO-OP merged
+  the tables, matched places to official stops and estimated missing values. Share adapted versions under the same license.
+  Page versions: each Gangwon file and `data/bus/coach/pages.tsv`. Coach road points (`public/bus/coach/t_*.json`):
+  (c) OpenStreetMap contributors (ODbL-1.0). Stop places: Ministry of Land, Infrastructure and Transport file 15067528 (no restriction on use).
+  한국어 위키백과를 고쳐 쓴 버스 노선(강원 14개 시군, 고속, 시외, 공항버스)은 CC BY-SA 4.0입니다. 고친 자료도 같은 조건으로 공유합니다.
 - Road names: Ministry of the Interior and Safety road name address map (KOGL Type 1)
 - Citizen persona attributes (`public/data/npc/`): NVIDIA Nemotron-Personas-Korea (CC-BY-4.0)
 - Original procedural 3D models made for KO-OP (`public/models/`, `public/models/heroes/`,
@@ -49,8 +101,8 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   `scripts/gen-*.mjs`) are licensed under `AGPL-3.0-or-later`, same as the source code.
 - Own synthesized sound effects (`public/sfx/own/*.mp3`, generator `scripts/sfx-synth.mjs`): **CC-BY-SA-4.0**,
   attribution `KO-OP (yj-yu/koreaworld-rpg)`.
-- Street sounds (`public/sfx/street/*.mp3`): cut from Freesound recordings, **CC0** or **CC BY 3.0** per file,
-  authors in `public/sfx/street/LICENSE.txt`.
+- Street and recorded sounds (`public/sfx/street/*.mp3`, `public/sfx/recorded/*.mp3`): cut from Freesound recordings,
+  **CC0** or **CC BY 3.0** per file, authors in the `LICENSE.txt` of each folder.
 - Sound effects (`public/sfx/*.mp3`): generated with ElevenLabs on a paid plan. **Not** licensed under
   CC-BY-SA-4.0 or AGPL; they may be used only as part of KO-OP and must not be extracted or redistributed
   as standalone audio, samples or a sound library. Without them `public/sfx/sfx.js` synthesizes each sound.

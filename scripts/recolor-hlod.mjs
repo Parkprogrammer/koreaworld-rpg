@@ -26,6 +26,9 @@
  *       node scripts/recolor-hlod.mjs --check    → 쓰지 않고 통계와 크기만 출력
  *       node scripts/recolor-hlod.mjs --out <경로>
  *       node scripts/recolor-hlod.mjs --dir <청크 폴더>   → 그 폴더의 c_*.bin*hlod.bin(build-seoul-25gu.mjs가 SEOUL_CHUNKS_OUT으로 부를 때)
+ *       node scripts/recolor-hlod.mjs --new      → hlod-add-tall이 회색(128)으로 넣은 새 블록만 칠함. 사진을 보고 고른 색을 지킬 때
+ *       node scripts/recolor-hlod.mjs --area snu-station  → 레지스트리의 그 구역(area) 항목이 정한 건물만 칠함.
+ *                                                전체를 돌리면 랜드마크 작업에서 직접 고른 원거리 색이 지워짐
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,18 +56,22 @@ const toByte = v => Math.max(0, Math.min(255, Math.round(v * HLOD_DIM * 255)));
 
 // 실측 건물색 레지스트리(public/data/building-colors.json) 반영, 원거리 HLOD에서도 에그옐로우,교보타워 등 실제 외벽색 유지
 const bcPath = path.join(ROOT, 'public/data/building-colors.json');
-const BLDG_COL = fs.existsSync(bcPath)
-  ? (JSON.parse(fs.readFileSync(bcPath, 'utf8')).buildings || []).map(b => {
-      const rgb = [1, 3, 5].map(o => parseInt(b.wall.slice(o, o + 2), 16) / 255);
-      const rad = b.r || 18;
-      return [
-        (b.lon - 126.9780) * (111320 * Math.cos(37.5665 * Math.PI / 180)),
-        -(b.lat - 37.5665) * 110950,
-        rad * rad,
-        rgb,
-      ];
-    })
-  : [];
+const BC = fs.existsSync(bcPath) ? JSON.parse(fs.readFileSync(bcPath, 'utf8')) : {};
+const channels = hex => [1, 3, 5].map(o => parseInt(hex.slice(o, o + 2), 16) / 255);
+const BLDG_COL = [
+  ...(BC.buildings || []).map(b => {
+    const rad = b.r || 18;
+    return [
+      (b.lon - 126.9780) * (111320 * Math.cos(37.5665 * Math.PI / 180)),
+      -(b.lat - 37.5665) * 110950,
+      rad * rad,
+      channels(b.wall),
+      b.area || '',
+    ];
+  }),
+  // New apartment estates: the far block is one colour, so it takes the mean of the light and the dark columns.
+  ...(BC.estates || []).flatMap(({ wall, windows, at }) => Array.from({ length: at.length / 2 }, (_, i) => [at[i * 2], at[i * 2 + 1], 9, channels(wall).map(v => v * { frames: .88, columns: .72, stripe: .85 }[windows]), 'new-estates'])),
+];
 
 // 준공연도 연대,구조(public/data/bldg-era.bin, scripts/bake-building-eras.mjs): 워커와 같은 연대 팔레트로 원거리도 칠함
 const eraPath = path.join(ROOT, 'public/data/bldg-era.bin');
@@ -94,7 +101,10 @@ function centers(tx, tz) {
 }
 
 let matched = 0, unmatched = 0, changed = 0, ovCount = 0;
+const NEW = args.includes('--new'), AREA = args.includes('--area') ? args[args.indexOf('--area') + 1] : null;
+if (AREA !== null && !BLDG_COL.some(e => AREA && e[4].split('/')[0] === AREA)) throw new Error(`--area ${AREA}: 레지스트리에 그런 구역이 없음`);
 const out = blocks.map(b => {
+  if (NEW && (b.r !== 128 || b.g !== 128 || b.b !== 128)) return b;
   let best = null, bd = MATCH_R;
   for (const c of centers(Math.floor(b.cx / CHUNK_SIZE), Math.floor(b.cz / CHUNK_SIZE))) {
     if (Math.abs(c.o.h - b.h) > MATCH_DH || c.o.pts.length < 6) continue;
@@ -105,6 +115,7 @@ const out = blocks.map(b => {
   matched++;
   const o = best.o;
   const ov = !(o.flags & BFLAG_FILL) && BLDG_COL.find(e => (best.cx - e[0]) ** 2 + (best.cz - e[1]) ** 2 < e[2]);
+  if (AREA !== null && ov?.[4].split('/')[0] !== AREA) return b;
   let c;
   if (ov) {
     ovCount++;

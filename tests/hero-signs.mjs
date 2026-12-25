@@ -1,8 +1,9 @@
 // Gangnam block details: redrawn name signs and the measured panes behind the recessed narrow windows.
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { LABELS, bareWindows, bars, labelAt, plates } from '../public/props-ext/hero-signs.js';
+import { LABELS, bareWindows, bars, labelAt, litBays, plates, shopBays, soilWalls } from '../public/props-ext/hero-signs.js';
 import { measurePanes, prepareLandmarkMaterial } from '../src/surface-highlights.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -70,6 +71,33 @@ assert.equal(bareWindows(roomAt(0), upright(2, 0, 12), THREE).length, 0, 'an upr
 assert.equal(bareWindows(roomAt(0), upright(2, 3.6, 4.05), THREE).length, 1, 'an awning at the lower edge does not');
 assert.equal(bareWindows(roomAt(0), upright(6, 0, 12), THREE).length, 1, 'nor does the next window');
 
+// Street dirt follows the ground under each corner, also on a slope.
+const base = new THREE.Mesh(quad([[0, 0, 0], [4, 0, 0], [4, 3, 0], [0, 3, 0]], U));
+base.position.set(10, 20, 0); base.updateMatrixWorld(true);
+soilWalls(base, x => 20 + (x - 10) * .1, THREE);
+[100, 100.4, 97.4, 97].forEach((want, i) => near(base.geometry.attributes.aSoil.getX(i), want));
+
+// Shop windows at the pavement light it, room by room as the shader has them, higher floors do not.
+{
+  const front = (y, w, v = .8) => {
+    const m = new THREE.Mesh(quad([[0, y, 0], [w, y, 0], [w, y + 2.6, 0], [0, y + 2.6, 0]], [[.13, v + .05], [.24, v + .05], [.24, v], [.13, v]]));
+    m.material.map = new THREE.Texture(); m.position.set(50, 20, 0); m.updateMatrixWorld(true); measurePanes(m);
+    return m;
+  };
+  const ground = () => 20, bays = shopBays(front(.1, 10), ground, THREE);
+  assert.equal(shopBays(front(4, 10), ground, THREE).length, 0, 'an upper floor');
+  assert.deepEqual(bays.map(b => [b.x, b.rate]), [[52.5, 3], [57.5, 3]]);
+  assert.equal(shopBays(front(.1, 4, .65), ground, THREE)[0].rate, 2, 'an office on the ground floor');
+  const room = Math.floor(front(.1, 10).geometry.attributes.aPane.getZ(0) / 100);
+  near(bays[0].lamp, (room * .618 + .21) % 1);
+  assert.equal(litBays(bays, [0, 0, 0, bays[0].lamp - .01]).length, 0, 'closed');
+  const rows = litBays([...bays, ...bays], [0, 0, 0, 1]);
+  assert.equal(rows.length, 2, 'neighbouring panes share a row');
+  const [x, z, y, , , nx, nz, floor, share, , own] = rows[0];
+  near(x, 52.5); near(z, 0); near(y, 22.9); near(nz, 1); near(nx, 0);
+  assert.ok(floor === 1 && share === 1.2 && own === true);
+}
+
 const compiled = name => {
   const m = new THREE.MeshStandardMaterial({ name, map: new THREE.Texture() });
   prepareLandmarkMaterial(m, undefined, undefined, name === 'Sky glazing' ? m.map : null, 'gangnam-pagoda');
@@ -81,8 +109,32 @@ const glass = compiled('Sky glazing');
 assert.match(glass.vertexShader, /vPane = aPane;/);
 assert.ok(glass.fragmentShader.indexOf('float solid = 0.') < glass.fragmentShader.indexOf('(1.-solid)'));
 // Day and night show the same clear room, and the pane mask survives a dark one.
-assert.match(glass.fragmentShader, /totalEmissiveRadiance = emissive\*lamplit;/);
+assert.match(glass.fragmentShader, /totalEmissiveRadiance = emissive\*lamplit\*mix\(\.05,1\.,step\(.*uRates/);
 assert.match(glass.fragmentShader, /pane = max\(indoor,/);
 assert.equal(glass.uniforms.uCityAtlas.value, false);
-assert.match(compiled('Masonry').fragmentShader, /vec2 ease=/);
+const stone = compiled('Masonry');
+assert.match(stone.fragmentShader, /vec2 ease=/);
+assert.match(stone.vertexShader, /vSoil=aSoil;/);
+assert.match(stone.fragmentShader, /varying float vSoil;/);
 console.log(`[PASS] ${Object.values(LABELS).flat().length} building names, sign directions, pane measurements, window bars and shader joins`);
+
+// The window grid of every glass strip is the one its sheet was painted with, and one rule decides which windows are lit.
+{
+  const code = fs.readFileSync('src/surface-highlights.js', 'utf8').match(/const STRIPS = (\{[\s\S]*?\n\});/)[1], strips = Function('return ' + code)();
+  for (const [name, grid] of Object.entries(strips)) {
+    if (name === 'avenue') continue;
+    const py = fs.readFileSync(`scripts/blender/station_gangnam_${name}.py`, 'utf8');
+    const painted = [...py.matchAll(/^    \d+: \(\([^)]*\), ?\([^)]*\), ?(\d+), ?(\d+), ?\d\),/gm)].flatMap(m => [+m[2], +m[1]]);
+    assert.deepEqual(grid, painted, name);
+    assert.ok(grid.length <= 14);
+  }
+  assert.match(glass.fragmentShader, /emissive\*officeNight\(cell,in1,soft,who,uRates\.z\)/);
+}
+
+// Measuring the blocks is spread over frames: many short steps, same result as in one go.
+{
+  const code = fs.readFileSync('public/props-ext/hero-signs.js', 'utf8');
+  assert.match(code, /while \(!r\.done && performance\.now\(\) - t0 < stats\.budget\)/);
+  assert.match(code, /THREE\.RedFormat/, 'one channel for the names');
+  assert.doesNotMatch(code.slice(code.indexOf('const tick =')), /finish\(|soilWalls\(|bareWindows\(|plates\(/, 'no whole block at once in a tick');
+}

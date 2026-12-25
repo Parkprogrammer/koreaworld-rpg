@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { FILES as STOREFRONTS } from '../public/props-ext/storefronts.js';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
+import { REGIONS } from '../public/traffic-ext/bases.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
 import { CHUNK_MAGIC, CHUNK_VERSION, chunkCoords, chunkKey } from '../src/chunk-format.js';
@@ -47,7 +49,9 @@ const buildConsumers = {
   'twin/validation.json': ['public/twin/twin.js', 'scripts/build-twin-validation.mjs'],
   'turn-bans.json': ['public/carjack/street-traffic.js'],
   'road-lanes.json': ['public/carjack/street-traffic.js', 'scripts/build-road-paint.mjs', 'scripts/match-osm-lanes.mjs'],
+  'seoul-emergency.json': ['public/carjack/carjack.js', 'scripts/bake-seoul-bases.mjs'], // hospitals of the player's own 119 jobs, and the names missing from the city's list
   'stop-signs.json': ['public/props-ext/stop-signs.js'],
+  'median-stops.json': ['public/props-ext/median-stops.js'],
   'height-bars.json': ['public/props-ext/height-bars.js'],
   'lift-gates.json': ['public/props-ext/lift-gates.js'],
   'parking-entrances.json': ['public/props-ext/parking-entrances.js'],
@@ -55,11 +59,11 @@ const buildConsumers = {
   'exit-signs.json': ['public/props-ext/exit-signs.js'],
   'speed-limits.json': ['public/carjack/street-traffic.js'],
   'bus-lane-roads.json': ['public/traffic-ext/autopilot.js'],
-  // 첫 시작 랜덤 시민 빙의 스폰 표 (index.html 부팅 스크립트가 받음, scripts/build-spawn-pool.mjs)
-  'npc/spawn-pool.json': ['index.html', 'public/npc/national-citizens.js'],
+  // 역 가까이에서 낮 일과가 있는 이름 있는 시민 (scripts/build-spawn-pool.mjs)
+  'npc/spawn-pool.json': ['public/npc/national-citizens.js', 'scripts/build-who-deck.mjs'],
   'npc/citizen-areas.json': ['public/npc/national-citizens.js'],
-  // 시작 화면 '누구에게 깃들까' 카드 (public/npc/who-pick.js, scripts/build-who-pick.mjs)
-  'npc/who-pick.json': ['public/npc/who-pick.js'],
+  // 그 시민들의 활동, 직업, 마음 모형 입력 (scripts/build-who-pick.mjs). 시작 화면 묶음 public/who에 들어간다
+  'npc/who-pick.json': ['scripts/build-who-deck.mjs'],
   'junction-gantries.json': ['public/structs/tunnels.js'],
   'npc/places.json': ['public/npc/npc-places.js'],
   // 산책, 운동을 가는 실제 공원 (scripts/bake-npc-parks.mjs)
@@ -79,6 +83,8 @@ const buildConsumers = {
   'god/vignettes.json': ['public/god/vignette.js'],
   // 깃든 사람의 오늘 소원 (번들 밖 public/god/wish.js)
   'god/wishes.json': ['public/god/wish.js'],
+  // 이어지는 이야기 (번들 밖 public/god/day.js)
+  'god/stories.json': ['public/god/day.js'],
   // 폰 피드: 시뮬레이션 세계의 창 (번들 밖 public/phone/feed.js)
   'phone-feed.json': ['public/phone/feed.js'],
   'npc/ko-personas-tables.json': ['public/npc/national-citizens.js', 'public/npc/npc-sim.js'],
@@ -107,9 +113,12 @@ const consumers = {
   'gov/korea-gov.json': ['public/phone/phone.js'],
   'arch-shaders.json': ['src/arch-instancing.js'],
   'avatar-meta.json': ['public/avatar/avatar.js'],
+  'base-buildings/seoul.json': ['src/streamer.js'], // the same file is read by public/traffic-ext/base-buildings.js
   'building-archetypes.json': ['src/arch-instancing.js'],
-  'building-colors.json': ['src/worker-init-data.js'],
+  'building-colors.json': ['public/props-ext/sign-extras.js', 'src/worker-init-data.js'],
   'cheonggyecheon.json': ['public/npc/npc.js', 'src/seoul-boot.js'], // npc.js: far crowd lines on the stream walkways (stream-walks.js)
+  'seoul-metro-hours.json': ['public/npc/npc.js'], // npc.js loads it for regional-crowd stationHourF (Seoul exits by station and hour, OA-12252)
+  'seoul-bus-stop-hours.json': ['public/npc/npc.js'], // npc.js loads it for regional-crowd busStopF (Seoul shelter lines by stop and hour, OA-12913)
   'citizens/curves.json': ['public/npc/npc.js'],
   'tunnel-roads.json': ['src/lazy-entry.js'],
   'road-links.json': ['src/lazy-entry.js'],
@@ -120,13 +129,17 @@ const consumers = {
   'apt-dong-numbers.json': ['public/props-ext/sign-extras.js'],
   'stars-bsc5.json': ['src/environment.js'],
   'guide-sign-dests.json': ['src/props/guide-signs.js'],
+  'guide-masts.json': ['src/props/guide-signs.js'],
   'han-river.json': ['public/props-ext/sign-extras.js', 'src/seoul-boot.js'],
+  'hangang-lanes.json': ['public/hanriver/han-water.js'],
   'hangang-water.json': ['public/hanriver/han-water.js'],
   'hangang-pools.json': ['public/hanriver/han-water.js'],
   'korea-atlas.json': ['public/app-ext/korea-stream.js'],
+  'kr-dong-points.json': ['src/main.js'],
   'landmark-tree-clear.json': ['src/worker-init-data.js'],
   'landmarks-meta.json': ['src/landmarks/index.js'],
   'npc/seoul-citizens.json': ['public/npc/npc.js'],
+  'npc/korea-capacity.json': ['public/npc/npc.js'],
   'npc/routines.json': ['public/npc/npc.js'],
   'npc/templates.json': ['public/npc/npc.js'],
   'phone.json': ['public/phone/phone.js'],
@@ -149,25 +162,27 @@ const consumers = {
   'seoul-community-props.json': ['src/props/rooftop-props.js'],
   'seoul-district-boundaries.json': ['src/seoul-boot.js'],
   'seoul-dongs.json': ['src/seoul-boot.js'],
-  // 서울 소방서, 119안전센터 응급 출동(src/traffic/index.js, 번들 밖 public/carjack/carjack.js 도 읽음)
-  'seoul-emergency.json': ['src/traffic/index.js'],
+  // 서울 소방서, 경찰서, 병원 자리 (번들 밖 public/traffic-ext/dispatch.js 도 읽음)
+  'seoul-bases.json': ['src/traffic/index.js'], // public/traffic-ext/dispatch.js도 읽음
   'seoul-markets.json': ['public/news/news.js', 'public/npc/npc.js', 'src/props/rooftop-props.js'],
   'school-zones.json': ['src/streamer.js', 'src/traffic/index.js'],
+  'estate-gates.json': ['public/props-ext/estate-gates.js'],
   'market-gates-seoul.json': ['public/props-ext/market-gates-seoul.js'],
   'seoul-small-parks.json': ['public/props-ext/small-parks-seoul.js'],
+  'han-parks.json': ['public/props-ext/park-planting.js'],
   'seoul-park-boundaries.json': ['src/props/park-props.js'],
   'seoul-streams.json': ['src/props/rooftop-props.js'],
   'streamer-shaders.json': ['src/seoul-boot.js'],
   'subway-meta.json': ['src/subway.js'],
-  'subway-stations.json': ['src/main.js', 'src/map.js'], // rooftop-props 역 소품은 빌드 단계(scripts/bake-street-props.mjs)로
+  'subway-stations.json': ['public/app-ext/large-map.js', 'src/main.js'], // rooftop-props 역 소품은 빌드 단계(scripts/bake-street-props.mjs)로
   'tower-names.json': ['public/props-ext/sign-extras.js'],
   'power-lines.json': ['public/props-ext/power-lines.js'],
   'port-freight.json': ['public/traffic-ext/freight.js'],
   'korea-highway.json': ['src/traffic/index.js'],
   'peninsula.json': ['src/map.js'],
-  'seoul-labels.json': ['src/map.js'],
-  'regional-names.json': ['src/regional-atlas.js'],
-  'regional/index.json': ['src/regional-atlas.js'],
+  'seoul-labels.json': ['public/app-ext/large-map.js'],
+  'regional-names.json': ['public/app-ext/regional-atlas.js'],
+  'regional/index.json': ['public/app-ext/regional-atlas.js'],
   'lot-gates.json': ['src/traffic/index.js'],
   'bus-boards.json': ['public/props-ext/bus-boards.js'],
   // 서울 실제 버스 노선,배차,정류소 승하차와 지하철 시간표,역 승하차 (scripts/build-seoul-transit-real.mjs, 길거리 버스 번호는 public/carjack/street-traffic.js 도 읽음)
@@ -175,6 +190,9 @@ const consumers = {
   'seoul-subway-real.json': ['public/phone/phone.js'],
   'railways.json': ['public/props-ext/railways.js'],
   'korea-bus-stops.json': ['public/props-ext/korea-stops.js'],
+  'myeongdong-street.json': ['public/props-ext/myeongdong-street.js'],
+  'hongdae-street.json': ['public/props-ext/myeongdong-street.js'],
+  'sharosu-street.json': ['public/props-ext/myeongdong-street.js'],
   'traffic-meta.json': ['src/traffic/index.js'],
   // 길거리,빼앗은 순찰차 무늬 판과 교통 차 운전석 문 (scripts/bake-fleet-models.mjs)
   'traffic-parts.json': ['public/carjack/parts.js'],
@@ -185,16 +203,17 @@ const consumers = {
   'deck-ends.json': ['public/structs/road-structs.js'],
   'pier-veto.json': ['public/structs/road-structs.js'],
 };
-const sources = [...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/app-ext/korea-stream.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/power-lines.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
+const sources = [...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/props-ext/estate-gates.js', 'public/app-ext/korea-stream.js', 'public/app-ext/regional-atlas.js', 'public/app-ext/large-map.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/park-planting.js', 'public/props-ext/power-lines.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/props-ext/myeongdong-street.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
   path, read(path).toString().replace(/^\s*\/\/.*$/gm, ''),
 ]);
 const urls = new Map();
 for (const [, source] of sources) {
-  for (const [, name, file] of source.matchAll(/\bconst\s+(\w+)\s*=\s*['"]data\/([^'"]+\.json)['"]/g)) urls.set(name, file);
+  // A build may read a packed copy (scripts/pack-chunks-v2.mjs): the source file is the contract.
+  for (const [, name, file] of source.matchAll(/\bconst\s+(\w+)\s*=\s*(?:import\.meta\.env\?\.PROD\s*\?\s*['"][^'"]+['"]\s*:\s*)?['"]data\/([^'"]+\.json)['"]/g)) urls.set(name, file);
 }
 const observed = new Map();
 for (const [path, source] of sources) {
-  const calls = /\b(?:fetch|getJ|assetUrl|fetchWorkerJson)\s*\(\s*(?:(?:new\s+URL|assetUrl)\(\s*)?(?:['"`](?:\.\.\/)?data\/([^'"`]+\.json)['"`]|(\w+)\b)/g;
+  const calls = /\b(?:fetch|ask|getJ|assetUrl|fetchWorkerJson)\s*\(\s*(?:(?:new\s+URL|assetUrl)\(\s*)?(?:['"`](?:\.\.\/)?data\/([^'"`]+\.json)['"`]|(\w+)\b)/g;
   for (const [, direct, symbol] of source.matchAll(calls)) {
     const file = direct || urls.get(symbol);
     if (!file) continue;
@@ -203,8 +222,14 @@ for (const [path, source] of sources) {
   }
 }
 assert.deepEqual(Object.fromEntries([...observed].map(([key, paths]) => [key, [...paths].sort()])), consumers);
-const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length));
-assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
+// public/nature modules read data/nature/<module>.json through env.json (public/nature/index.js): every file has its module
+const natureJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => name.startsWith('nature/'));
+for (const name of natureJson) assert.ok(readFileSync(`public/${name.replace(/json$/, 'js')}`, 'utf8').includes(name), `${name} is read by its module`);
+// public/sights modules fetch data/sights/<module>.json when the player comes near: every file has its module
+const sightJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => name.startsWith('sights/'));
+for (const name of sightJson) assert.ok(readFileSync(`public/${name.replace(/json$/, 'js')}`, 'utf8').includes(name), `${name} is read by its module`);
+const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => !natureJson.includes(name) && !sightJson.includes(name));
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), ...STOREFRONTS.map(a => `storefronts/${a}.json`) /* tests/storefronts.mjs */, ...REGIONS.map(r => `bases/${r.id}.json`) /* tests/regional-bases.mjs */, ...['seoul', ...REGIONS.map(r => r.id)].map(id => `base-buildings/${id}.json`) /* tests/base-buildings.mjs */, 'bases/heli.json' /* tests/air-ambulance.mjs */, 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'lane-arrows/index.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.
@@ -233,6 +258,9 @@ for(const [id,rev] of Object.entries(cityIndex)) {
   }
 }
 assert.ok(cityCount>0);
+const {index:arrowIndex}=json('lane-arrows/index.json');
+assert.deepEqual(files('public/data/lane-arrows', /\.bin$/).sort(),
+  Object.keys(arrowIndex).map(id=>'public/data/lane-arrows/'+id+'.bin').sort());
 assert.equal(cityCount,citySource.segments);
 const {ids:guidePacks,totals,survey}=json('hd-guides/index.json');
 assert.match(survey,/^[a-f0-9]{64}$/);

@@ -8,7 +8,7 @@
 // 규칙과 문구: public/data/news/events.json (장소, 날짜는 실제, 배율과 확률은 추정치).
 import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf, mulTtae, summerPeak } from '../lib/kr-holidays.js';
 import { aqGrade, pollenLevel } from '../lib/air-grade.js';
-import { bankDay, cultureDay } from '../lib/shop-hours.js';
+import { cultureDay, stockDay } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
 import { treePeak, bloomAt } from '../lib/tree-season.js';
 import { sunTimes } from '../lib/sun-times.js';
@@ -142,8 +142,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   if (T.suneung && isSuneung(K.t0 + 12 * H)) add({ k: 'suneung', e: T.suneung[0], n: T.suneung[1], b: T.suneung[2], s: at(5), t: at(18), p: 1 });
   // 택배 쉬는 날(8월 14일, traffic-ext/freight.js PARCEL_OFF와 같은 날): 12~14일 전국 안내 한 건
   if (T.parcelOff && K.m === 8 && K.d >= 12 && K.d <= 14) add({ k: 'parcel', e: T.parcelOff[0], n: T.parcelOff[1], b: T.parcelOff[2], s: at(7), t: at(22), p: 1 });
-  // 은행 연말연시(lib/shop-hours.js bankDay): 12월 30~31일엔 31일 휴무 안내, 새해 첫 영업일엔 10시 개점 안내 (전국)
-  { const b31 = K.m === 12 && K.d >= 30, bl = K.m === 1 && bankDay(K.t0 + 12 * H, null) === 'late'; if (T.bankEnd && (b31 || bl)) { const tx = bl ? T.bankNew : T.bankEnd; add({ k: 'bankday', e: tx[0], n: tx[1], b: tx[2], s: at(6), t: at(18), p: 1 }); } }
+  // 증시 연말연시(lib/shop-hours.js stockDay): 휴장일과 그 전날 안내, 새해 첫 거래일엔 10시 개장 안내 (전국). 은행은 두 날 모두 평소대로
+  { const s0 = stockDay(K.t0 + 12 * H), off = s0 === 'closed' || stockDay(K.t0 + 36 * H) === 'closed', tx = off ? T.stockEnd : s0 === 'late' && T.stockNew; if (tx) { add({ k: 'stockday', e: tx[0], n: tx[1], b: tx[2], s: at(6), t: at(18), p: 1 }); } }
   // 12월 30~31일: 31일 밤 도시철도 막차 연장(1월 1일 02:00 무렵) 안내 한 건, 전국 (city-interact.json subwayNye와 같은 일)
   if (T.memorial && K.m === 6 && K.d === 6) add({ k: 'memorial', e: T.memorial[0], n: T.memorial[1], b: T.memorial[2], s: at(6), t: at(10, 30), p: 2 }); /* 현충일 오전 10시 전국 1분 추념 사이렌(국가보훈부) */
   if (T.nyeMetro && K.m === 12 && K.d >= 30) add({ k: 'nye', e: T.nyeMetro[0], n: T.nyeMetro[1], b: T.nyeMetro[2], s: at(7), t: at(26), p: 1 });
@@ -422,7 +422,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     let best = null, bs = 0;
     for (const e of act) if (e.x != null && e.r) { const d = hypot(e.x - P.x, e.z - P.z); if (d < e.r && 1 - d / e.r + (e.p || 1) > bs) { bs = 1 - d / e.r + (e.p || 1); best = e; } }
     const id = best?.id || '';
-    if (id === hereId) { if (best && performance.now() - hereT > 12000) here.classList.remove('on'); return; }
+    if (id === hereId) { if (best && performance.now() - hereT > (globalThis.__koopMsg?.level === 'all' ? 12000 : 5000)) here.classList.remove('on'); return; }
     hereId = id; hereT = performance.now();
     if (best?.k === 'wx') { if (hereWx.has(id)) { here.classList.remove('on'); return; } hereWx.add(id); }
     here.classList.toggle('on', !!best); if (!best) return;
@@ -480,8 +480,20 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
   } catch (e) { console.warn('[news] closures off', e.message); return null; } })();
   const _o = THREE && new THREE.Object3D();
   const put = (m, x, z, yaw, s = 1) => { if (m.count >= m.instanceMatrix.count) return; _o.position.set(x, G.heightAt?.(x, z) ?? 0, z); _o.rotation.set(0, yaw, 0); _o.scale.setScalar(s); _o.updateMatrix(); m.setMatrixAt(m.count++, _o.matrix); };
+  // 상가 화재가 난 자리: 사고 지점에서 가장 가까운 길가 건물 앞면 1층. traffic-ext/fires.js 가 이 불에 소방차를 보내 끈다. 어느 집인지와 크기는 추정(놀이용 소식)
+  function shopFire(e, c) {
+    const L = G.fires ||= [], id = 'news-' + e.id; if (e.fire) return e.fire;
+    const ok = { x: 0, z: 0 };
+    for (let d = c.w * .5 + 1; d < c.w * .5 + 34; d += .5) for (const u of [0, 8, -8, 16, -16]) for (const sd of [1, -1]) {
+      const x = ok.x = c.x - c.dz * sd * d + c.dx * u, z = ok.z = c.z + c.dx * sd * d + c.dz * u, y = G.heightAt?.(x, z) ?? 0;
+      if (!G.streamer?.collider?.hits?.(ok, .1, null)) continue; // 건물만
+      e.fire = { id, x, y, z, nx: c.dz * sd, nz: -c.dx * sd, yaw: atan2(c.dx, c.dz), length: 5, height: 3.6, strength: 1 }; L.push(e.fire); return e.fire;
+    }
+    return null; // 둘레에 건물이 없거나 아직 불러오지 않았다
+  }
   function closureTick() {
     if (!CL) return;
+    if (G.fires?.length) G.fires = G.fires.filter(f => !/^news-/.test(f.id) || act.some(e => e.fire === f));
     CL.cone.count = CL.bar.count = CL.lamp.count = 0; CL.fire = null;
     for (const e of act) {
       const c = e.cp; if (!c || hypot(c.x - P.x, c.z - P.z) > 600) continue;
@@ -491,7 +503,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
         for (let k = 0; k < 9; k++) { const a = -18 + k * 3, off = hw - .5 - min(1, (k + 1) / 5) * min(3.2, hw * .55); put(CL.cone, c.x + c.dx * a + nx * off, c.z + c.dz * a + nz * off, yaw); }
         put(CL.bar, c.x + nx * (hw - 1.6), c.z + nz * (hw - 1.6), yaw); put(CL.bar, c.x + c.dx * 6 + nx * (hw - 1.6), c.z + c.dz * 6 + nz * (hw - 1.6), yaw);
         put(CL.lamp, c.x + nx * (hw - 1.6), c.z + nz * (hw - 1.6) + 0, yaw); put(CL.lamp, c.x - c.dx * 18 + nx * (hw - .5), c.z - c.dz * 18 + nz * (hw - .5), yaw);
-        if (/화재/.test(e.n)) CL.fire = c;
+        if (/화재/.test(e.n)) CL.fire = shopFire(e, c);
       } else {
         // 행사 통제: 양쪽 보도 경계에 바리케이드 줄
         for (const sd of [1, -1]) for (let k = -4; k <= 4; k++) put(CL.bar, c.x + c.dx * k * 2.1 + nx * sd * (hw + .3), c.z + c.dz * k * 2.1 + nz * sd * (hw + .3), yaw);
@@ -505,9 +517,9 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     CL.lm.emissive.setHex((t / 350 | 0) % 2 ? 0xff2020 : 0x2050ff);
     const f = CL.fire;
     CL.smk.forEach((sp, i) => {
-      sp.visible = !!f; if (!f) return;
-      const u = ((t / 1000 + i * .9) % 7.2) / 7.2, y = (G.heightAt?.(f.x, f.z) ?? 0) + 6 + u * 38;
-      sp.position.set(f.x + f.dz * 12 + sin(i * 2.1 + u * 3) * (1 + u * 6), y, f.z - f.dx * 12 + cos(i * 1.7) * (1 + u * 6)); sp.scale.setScalar(4 + u * 16); sp.material.opacity = .75 * (1 - u);
+      sp.visible = f?.strength > 0 && !(f.near > .99); if (!sp.visible) return; // 가까우면 불길과 연기를 fires.js 가 그린다
+      const u = ((t / 1000 + i * .9) % 7.2) / 7.2, y = f.y + 6 + u * 38;
+      sp.position.set(f.x + sin(i * 2.1 + u * 3) * (1 + u * 6), y, f.z + cos(i * 1.7) * (1 + u * 6)); sp.scale.setScalar(4 + u * 16); sp.material.opacity = .75 * (1 - u) * f.strength * (1 - (f.near || 0));
     });
   }
   // 지역 특보 안에 들어가면 하늘도 맞춘다 (비, 태풍 -> 비, 대설 -> 눈). 나가면 들어오기 전 날씨로

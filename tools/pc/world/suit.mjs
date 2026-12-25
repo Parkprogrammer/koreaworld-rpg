@@ -9,11 +9,13 @@ import {
 } from 'three';
 import { makeSuit, disposeSuit } from '../../../src/suit.js';
 import { detailShell } from './tailor.mjs';
+import { limbs,rest as resting } from './suit-pose.mjs';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const suitId='crowd/sky_suit';
+// The armour takes its paint from the game's own material.
 const profile={
-  Armour:[.37,.38], Trim:[.32,.66], Rubber:[.78,.08],
+  Trim:[.32,.66], Rubber:[.78,.08],
   Ice:[.3,.18,[.12,.78,.94]], Amber:[.38,.24,[1,.25,.04]],
   Exhaust:[.21,.1,[.23,.72,1]]
 };
@@ -116,25 +118,26 @@ function hardware(rig,part) {
     arm.hardware(disc(.038,.018),graphite,[side*.071,-.318,.004],[0,0,h],limb.matrixWorld);
     arm.hardware(disc(.026,.019,8),steel,[side*.074,-.318,.004],[0,0,h],limb.matrixWorld);
     arm.hardware(ring(.027,.003),chrome,[side*.084,-.318,.004],[0,h,0],limb.matrixWorld);
-    const leg=(side<0?rig.ll:rig.rl).matrixWorld;
+    const hip=side<0?rig.ll:rig.rl, leg=hip.matrixWorld;
+    const knee=part(side<0?'LeftKnee':'RightKnee','Rubber',hip), boot=part(side<0?'LeftBoot':'RightBoot','Trim',hip);
     for(let i=0;i<3;i++)
-      lining.hardware(box(.111,.012,.014),rubber,[0,-.57-i*.035,-.126],[0,0,.1*side],leg);
+      knee.hardware(box(.111,.012,.014),rubber,[0,-.57-i*.035,-.126],[0,0,.1*side],leg);
     for(let i=0;i<4;i++)
-      trim.hardware(box(.149,.012,.026),graphite,[0,-.88,-.058+i*.052],[],leg);
+      boot.hardware(box(.149,.012,.026),graphite,[0,-.88,-.058+i*.052],[],leg);
   }
   for(let i=0;i<3;i++)
     trim.hardware(ring(.119,.003),i===1?graphite:steel,[0,1.546+i*.008,0],[h,0,0]);
 }
 
 function mesh(doc,buffer,scene,part) {
-  const {name,kind,xyz,normals,colours,indices}=part;
+  const {name,kind,finish,xyz,normals,colours,indices}=part;
   const attr=(type,values)=>doc.createAccessor().setBuffer(buffer).setType(type).setArray(Float32Array.from(values));
   const prim=doc.createPrimitive()
     .setAttribute('POSITION',attr('VEC3',xyz)).setAttribute('NORMAL',attr('VEC3',normals))
     .setAttribute('COLOR_0',attr('VEC4',colours))
     .setIndices(doc.createAccessor().setBuffer(buffer).setType('SCALAR').setArray(Uint32Array.from(indices)));
   if(kind){
-    const [rough,metal,glow=[0,0,0]]=profile[kind];
+    const [rough,metal,glow=[0,0,0]]=finish ?? profile[kind];
     prim.setMaterial(doc.createMaterial(kind).setRoughnessFactor(rough).setMetallicFactor(metal)
       .setEmissiveFactor(glow).setDoubleSided(true).setAlphaMode(kind==='Exhaust'?'BLEND':'OPAQUE'));
   }
@@ -149,10 +152,7 @@ function mesh(doc,buffer,scene,part) {
 
 function rest(suit) {
   const u=suit.userData;
-  u.la.rotation.set(.25,0,-.18);
-  u.ra.rotation.set(.25,0,.18);
-  u.ll.rotation.x=.05;
-  u.rl.rotation.x=.15;
+  for(const name of limbs) u[name].rotation.set(resting[name][0],0,resting[name][1]);
   suit.updateMatrixWorld(true);
   return u;
 }
@@ -174,7 +174,7 @@ export async function skySuit(add,detail){
     const parts=new Map();
     const part=(name,kind,link)=>{
       if(!parts.has(name)){
-        const joint=link && {kind:u.flames.includes(link)?'jet':'shoulder',
+        const joint=link && {kind:u.flames.includes(link)?'jet':[u.la,u.ra].includes(link)?'shoulder':'hip',
           pivot:[-100*link.position.z,100*link.position.x,100*link.position.y]};
         parts.set(name,surface(name,kind,joint));
       }
@@ -182,10 +182,12 @@ export async function skySuit(add,detail){
     };
     suit.traverseVisible(p=>{
       if(!p.geometry) return;
-      const limb=[u.la,u.ra].includes(p.parent)?p.parent:null;
-      const section=limb===u.la?'LeftArm':limb===u.ra?'RightArm':'Shell';
+      const limb=limbs.map(name=>u[name]).find(l=>l===p.parent) ?? null;
+      const section=limb===u.la?'LeftArm':limb===u.ra?'RightArm':limb===u.ll?'LeftLeg':limb===u.rl?'RightLeg':'Shell';
       const kind=p.material.isMeshBasicMaterial?'Ice':'Armour';
-      part(section+kind,kind,limb).append(p.geometry,p.matrixWorld);
+      const shell=part(section+kind,kind,limb);
+      if(kind==='Armour') shell.finish=[p.material.roughness,p.material.metalness];
+      shell.append(p.geometry,p.matrixWorld);
     });
     for(const jet of u.flames){
       jet.scale.set(1,.64,1);
@@ -198,7 +200,7 @@ export async function skySuit(add,detail){
     for(const [name,p] of parts){
       mesh(art,buffer,scene,p);
       if(p.joint) joints[name]=p.joint;
-      if(profile[p.kind][2]) lights.push(name);
+      if(profile[p.kind]?.[2]) lights.push(name);
     }
     detail.set(suitId,{glb:await new NodeIO().writeBinary(art),joints,lights});
   } finally { disposeSuit(suit); }

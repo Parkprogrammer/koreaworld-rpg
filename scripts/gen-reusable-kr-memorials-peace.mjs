@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import { templeName } from '../public/journey/bell-core.js';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -980,18 +981,6 @@ const MEMORIAL_PEACE_SITES = [
     ry: 0.2,
   },
   {
-    id: 'memorial-imsil-hogukwon',
-    variant: 'national-cemetery-gate',
-    name: '국립임실호국원',
-    enName: 'Imsil National Cemetery',
-    gu: '전북 임실군',
-    enGu: 'Imsil, Jeonbuk',
-    lat: 35.53384,
-    lon: 127.14451,
-    scale: 1.0,
-    ry: -0.25,
-  },
-  {
     id: 'memorial-icheon-hogukwon',
     variant: 'national-cemetery-gate',
     name: '국립이천호국원',
@@ -1158,18 +1147,6 @@ const MEMORIAL_PEACE_SITES = [
     lon: 128.44039,
     scale: 1.02,
     ry: -0.3,
-  },
-  {
-    id: 'memorial-haenam-myeongnyang',
-    variant: 'history-memorial-hall',
-    name: '해남 우수영 명량대첩기념공원',
-    enName: 'Haenam Usuyeong Myeongnyang Victory Memorial Park',
-    gu: '전남 해남군',
-    enGu: 'Haenam, Jeonnam',
-    lat: 34.5736,
-    lon: 126.30725,
-    scale: 1.04,
-    ry: 0.45,
   },
 ];
 
@@ -1480,7 +1457,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
 
   console.log('[gen-reusable-kr-memorials-peace] Generated 3 reusable archetype GLBs:');
   console.table(archetypeCatalog.map(a => ({

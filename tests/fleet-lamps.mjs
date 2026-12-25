@@ -35,7 +35,7 @@ for (const id of Object.keys(pack.models)) {
     // The taxi lens strip sits in its dark housing: trim vertices follow within a few centimetres along the entire swept strip.
     // Measured to the trim faces: flat housing is baked with few vertices.
     const trim = [], vertex = i => new T.Vector3().fromBufferAttribute(position, i), ix = body.geometry.index.array, near = new T.Vector3();
-    for (let i = 0; i < ix.length; i += 3) if (!aCoat.getX(ix[i]) && position.getZ(ix[i]) > 1.4) trim.push(new T.Triangle(vertex(ix[i]), vertex(ix[i + 1]), vertex(ix[i + 2])));
+    for (let i = 0; i < ix.length; i += 3) if ([0, 9].includes(aCoat.getX(ix[i])) && position.getZ(ix[i]) > 1.4) trim.push(new T.Triangle(vertex(ix[i]), vertex(ix[i + 1]), vertex(ix[i + 2])));
     for (let i = 0; i < position.count; i++) if (aCoat.getX(i) === 3) {
       const v = vertex(i);
       assert.ok(trim.some(t => t.closestPointToPoint(v, near).distanceTo(v) < .035), 'taxi headlight separated from fascia at ' + v.toArray());
@@ -60,11 +60,11 @@ for (const id of Object.keys(pack.models)) {
     assert.ok((front ? 1 : -1) * position.getZ(i) > .55 * spec.length / 2, id + ' lamp on wrong end');
     if (position.getX(i)) sides.add(front + ':' + Math.sign(position.getX(i)));
   }
-  const both = ['sedan_c','sedan_l','sedan_mid','suv_c','suv_mid','suv_ev','kcar_box','pickup_ev','roadster','roadster_open','cab_2s','police_ev','ambulance'].includes(id);
+  const both = ['sedan_c','sedan_l','sedan_mid','suv_c','suv_mid','suv_ev','kcar_box','pickup_ev','roadster','roadster_open','cab_2s','police_ev','ambulance','swat'].includes(id);
   const frontOnly = id === 'truck_1t';
   assert.equal(plates.size, both ? 8 : frontOnly ? 4 : 0, id + ' plate corners');
   assert.equal(faces.size, +(both || frontOnly), id + ' front and rear series');
-  assert.equal(placeholders, both ? 56 : frontOnly ? 168 : 0, id + ' placeholder vertices');
+  assert.equal(placeholders, id === 'swat' ? 336 : both ? 56 : frontOnly ? 168 : 0, id + ' placeholder vertices');
   assert.equal(sides.size, 4, id + ' front and rear LED coverage');
   assert.equal(pool.visible, false, id + ' reset');
   assert.equal(fleetBrake.value, 0);

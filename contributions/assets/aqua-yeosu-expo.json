@@ -1,0 +1,19 @@
+{
+  "id": "aqua-yeosu-expo",
+  "kind": "landmark",
+  "name": "Yeosu Expo Marine Aquarium (여수 엑스포 해양아쿠아리움)",
+  "files": [
+    "models/heroes/aqua-yeosu-expo.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.748559,
+    34.746294
+  ],
+  "notes": "The satellite picture (looked at for comparison only) shows three sharp-cornered blocks with flat grey roofs, not curved waves. The tall north-west block carries six long solar strips and a white dome, the seaward block has a plant well and a round grey terrace, and the low block by the road has two rows of short panels. Orange entrance portals sit at the road-side joint and at the end facing the Expo square. The plan follows the building outlines mapped in OpenStreetMap (https://www.openstreetmap.org) and the roof features line up with the picture. The address and the count of four storeys come from https://www.ktriptips.com/kor/tourspot/2037230. No outside photo of the building could be opened: the visitkorea page https://korean.visitkorea.or.kr showed an interior only. The wall folds, windows, portal shape and exact heights are therefore estimates; the sign gives the plain place name, not the operator's brand."
+}

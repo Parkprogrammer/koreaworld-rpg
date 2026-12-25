@@ -2,9 +2,11 @@
 // the shipped text stays the only one and this file walks its syntax tree.
 import * as TSL from 'three/tsl';
 import { DataArrayTexture, DataTexture, Matrix3, Matrix4, UniformArrayNode, Vector2, Vector3, Vector4 } from 'three/webgpu';
+import { pixelStep } from '../light/pixel.js';
 import { walk } from './facade-glsl-parse.js';
+import { asksMaterial } from '../still.js';
 
-const { Fn, If, Loop, Break, Continue, Discard, attribute, float, int, uint, bool, renderGroup, select, texture, textureSize, uniform, varyingProperty } = TSL;
+const { Fn, If, Loop, Break, Continue, Discard, attribute, float, int, uint, bool, renderGroup, property, select, texture, textureSize, uniform, varyingProperty } = TSL;
 
 const SIZE = { bool: 1, int: 1, uint: 1, float: 1, vec2: 2, vec3: 3, vec4: 4, ivec2: 2, ivec3: 3, ivec4: 4, uvec2: 2, uvec3: 3, uvec4: 4, bvec2: 2, bvec3: 3, bvec4: 4, mat2: 2, mat3: 3, mat4: 4 };
 const isMat = t => /^mat/.test(t), isSampler = t => /sampler/.test(t);
@@ -14,7 +16,8 @@ const scalar = { float, int, uint, bool };
 
 // A value is { t: GLSL type, n: node }. lit holds a number known now, f the fields of a struct.
 const lit = (t, v) => ({ t, lit: v });
-const N = v => v.n ||= scalar[v.t](v.lit);
+const N = v => v.n ||= scalar[v.t]?.(v.lit) ?? missing(v.t);
+const missing = type => { throw Error('GLSL: a ' + type + ' without a value'); };
 const as = (v, t) => {
   if (v.t === t) return v;
   if (v.t === 'one') return lit(baseOf(t), 1);
@@ -44,6 +47,8 @@ function binary(op, a, b) {
 
 const LIKE_FIRST = new Set('radians degrees sin cos tan asin acos atan sinh cosh tanh exp log exp2 log2 sqrt abs sign floor ceil round trunc fract normalize dFdx dFdy fwidth min max clamp mix step smoothstep pow mod reflect refract cross'.split(' '));
 const RENAME = { inversesqrt: 'inverseSqrt', dFdxCoarse: 'dFdx', texture2D: 'texture', textureLodEXT: 'textureLod', texture2DLodEXT: 'textureLod', textureGradEXT: 'textureGrad', texture2DGradEXT: 'textureGrad' };
+// Steps from pixel to pixel are measured in finished pixels, see light/pixel.js. The name cannot stand in GLSL text.
+const SLOPE = /^(dFd[xy]|fwidth)/, STEP = 'pixel step';
 const COMPARE = new Set(['lessThan', 'lessThanEqual', 'greaterThan', 'greaterThanEqual', 'equal', 'notEqual']);
 const TEXTURE = new Set(['texture', 'textureLod', 'textureGrad', 'textureSize', 'texelFetch']);
 
@@ -71,7 +76,8 @@ function builtin(name, a) {
 
 function sample(name, [s, uv, x, y]) {
   if (name === 'textureSize') return { t: 'ivec2', n: TSL.ivec2(textureSize(s.n, N(uv))) };
-  if (name === 'texelFetch') return { t: 'vec4', n: s.n.load(N(uv)).level(N(x)) };
+  // A depth texture gives one number.
+  if (name === 'texelFetch') { const n = s.n.load(N(uv)).level(N(x)); return { t: 'vec4', n: s.n.value?.isDepthTexture ? TSL.vec4(n, 0, 0, 1) : n }; }
   const layered = s.t === 'sampler2DArray', at = layered ? N(uv).toConst() : N(uv);
   let n = s.n.sample(layered ? at.xy : at);
   n.updateMatrix = false; // the GLSL has already applied the repeat of the texture
@@ -134,9 +140,10 @@ export function uniformValue(t, source, size) {
 export const uniformOf = (t, material, read, size) => makeUniform(t, frame => read(frame?.material || material), size, false);
 
 function makeUniform(t, read, size, shared) {
-  const on = (n, f) => shared ? n.onRenderUpdate(f) : n.onObjectUpdate(f), group = n => shared ? n.setGroup(renderGroup) : n;
+  const on = (n, f) => shared ? n.onRenderUpdate(f) : asksMaterial(n.onObjectUpdate(f), m => isSampler(t) ? f({ material: m }) : read({ material: m })), group = n => shared ? n.setGroup(renderGroup) : n;
   if (isSampler(t)) {
-    const none = t === 'sampler2DArray' ? emptyArray : empty2D, get = frame => { const v = read(frame); return v?.isTexture ? v : none; };
+    // A stand-in of its own: Three takes two nodes that hold the same texture for one uniform, also later.
+    const none = (t === 'sampler2DArray' ? emptyArray : empty2D).clone(), get = frame => { const v = read(frame); return v?.isTexture ? v : none; };
     return { t, n: on(texture(get()), get) };
   }
   if (size) {
@@ -153,7 +160,7 @@ function makeUniform(t, read, size, shared) {
       }
     };
     fill();
-    const n = on(new UniformArrayNode(cells, isMat(t) ? 'vec4' : vecOf(baseOf(t), 4)), fill), part = 'xyzw'.slice(0, width);
+    const n = on(group(new UniformArrayNode(cells, isMat(t) ? 'vec4' : vecOf(baseOf(t), 4))), fill), part = 'xyzw'.slice(0, width);
     return { t, size, item: i => {
       const cell = c => { const v = n.element(cols === 1 ? N(i) : N(i).mul(cols).add(c)); return width === 4 ? v : v[part]; };
       return { t, n: cols > 1 ? TSL[t](...Array.from({ length: cols }, (_, c) => cell(c))) : cell(0) };
@@ -171,14 +178,25 @@ function makeUniform(t, read, size, shared) {
 const returns = list => list.some(s => { let r = false; walk(s, x => { r ||= x.k === 'return'; }); return r; });
 // True when every path through the list ends in a return.
 const leaves = list => { const s = list.at(-1); return !!s && (s.k === 'return' || s.k === 'block' && leaves(s.body) || s.k === 'if' && s.b.length > 0 && leaves(s.a) && leaves(s.b)); };
-let serial = 0;
+// Names of functions and counters come from their text. With a running number the same wall got another shader text, and with it
+// another shader, each time it was built.
+const named = new WeakMap();
+function nameOf(node, text) {
+  let n = named.get(node);
+  if (n === undefined) {
+    let a = 0x811c9dc5, b = 0x1505;
+    for (const c of JSON.stringify(text)) { const k = c.charCodeAt(0); a = Math.imul(a ^ k, 0x01000193); b = Math.imul(b, 33) + k | 0; }
+    named.set(node, n = (a >>> 0).toString(36) + (b >>> 0).toString(36));
+  }
+  return n;
+}
 
 export class Program {
   // names(name) supplies what the renderer owns: attributes, matrices, varyings, material values.
   constructor(tree, names) {
     this.tree = tree;
     this.names = names;
-    this.root = new Map();
+    this.root = new Map([[STEP, { t: 'float', n: pixelStep }]]);
     this.vars = new Map(tree.globals.map(g => [g.n, g]));
     this.functions = new Map(); // compiled ones
   }
@@ -187,10 +205,12 @@ export class Program {
   global(n) {
     if (this.root.has(n)) return this.root.get(n);
     const g = this.vars.get(n);
-    let v = this.names(n, g);
+    let v = g?.kind === 'global' ? null : this.names(n, g);
     if (!v && g) {
-      if (g.kind === 'varying') v = { t: g.t, n: varyingProperty(g.t.startsWith('i') ? 'float' : g.t, 'kg_' + n), set: true };
+      if (g.kind === 'varying' && g.array) v = this.varyings(g);
+      else if (g.kind === 'varying') v = { t: g.t, n: varyingProperty(g.t === 'int' ? 'float' : g.t, 'kg_' + n), set: true };
       else if (g.kind === 'attribute') v = { t: g.t, n: attribute(g.n, g.t) };
+      else if (g.kind === 'global') v = { t: g.t, n: property(g.t, 'kgv_' + n), plain: true };
       else if (g.kind === 'const') v = g.array ? this.list(g) : as(this.value(g.init, this.root), g.t);
       else throw new Error(`GLSL: no value for ${g.kind} ${n}`);
     }
@@ -292,13 +312,23 @@ export class Program {
     return { t, n: start.toVar() };
   }
 
+  // The stages pass no arrays. Each entry travels on its own, so the index has to be a number known now.
+  varyings(g) {
+    const items = Array.from({ length: this.value(g.size, this.root).lit }, (_, i) => ({ t: g.t, n: varyingProperty(g.t, `kg_${g.n}_${i}`), set: true }));
+    return { t: g.t, size: items.length, entries: true, item: i => { if (i.lit === undefined) throw new Error('GLSL: index of varying ' + g.n); return items[i.lit]; } };
+  }
+  // Globals that start with a value get it at the top of main().
+  begin() {
+    for (const g of this.tree.globals) if (g.kind === 'global' && g.init) { const v = this.global(g.n); v.n.assign(N(wide(as2(this.value(g.init, this.root), g.t), g.t))); }
+  }
+
   // ---- functions ----
-  // A function that reads a texture, writes a parameter or returns a struct is expanded where it is called.
+  // A function that reads a texture, writes a parameter or global, or returns a struct is expanded where it is called.
   inlined(n, busy = new Set()) {
     const all = this.tree.functions.get(n);
     if (!all || busy.has(n)) return false;
     return all.some(f => f.inline ??= f.t === 'void' || this.tree.structs.has(f.t) || f.params.some(p => p.out || isSampler(p.t) || this.tree.structs.has(p.t))
-      || this.uses(f).some(g => g.size || isSampler(g.v.t)) || this.calls(f).some(c => TEXTURE.has(RENAME[c] || c) || this.inlined(c, new Set([...busy, n]))));
+      || this.uses(f).some(g => g.size || isSampler(g.v.t) || g.v.plain && reassigned(f.body).has(g.n)) || this.calls(f).some(c => TEXTURE.has(RENAME[c] || c) || this.inlined(c, new Set([...busy, n]))));
   }
   calls(f) { const s = new Set(); walk(f.body, x => { if (x.k === 'call') s.add(x.n); }); return [...s]; }
   // Uniforms and varyings a function reads, also through the functions it calls.
@@ -309,6 +339,7 @@ export class Program {
     walk(f.body, x => { if (x.k === 'let') for (const v of x.vars) own.add(v.n); });
     walk(f.body, x => {
       if (x.k === 'id' && !own.has(x.n)) { const v = this.global(x.n); if (v.lit === undefined && this.vars.get(x.n)?.kind !== 'const') found.set(x.n, { n: x.n, v, size: v.size }); }
+      if (x.k === 'call' && SLOPE.test(x.n)) found.set(STEP, { n: STEP, v: this.root.get(STEP) });
       if (x.k === 'call') for (const g of this.tree.functions.get(x.n) || []) if (g !== f) for (const u of this.uses(g)) found.set(u.n, u);
     });
     return f.uses = [...found.values()];
@@ -318,7 +349,7 @@ export class Program {
     if (this.tree.structs.has(e.n)) return { t: e.n, f: Object.fromEntries(this.tree.structs.get(e.n).map(([n, t], i) => [n, wide(as2(args[i], t), t)])) };
     if (SIZE[e.n]) return construct(e.n, args);
     const all = this.tree.functions.get(e.n);
-    if (!all) { const v = builtin(e.n, args) || this.names(e.n + '()', null, args); if (v) return v; throw new Error('GLSL: unknown function ' + e.n); }
+    if (!all) { const v = builtin(e.n, args) || this.names(e.n + '()', null, args); if (v) return SLOPE.test(e.n) ? { t: v.t, n: v.n.mul(N(this.find(scope, STEP))) } : v; throw new Error('GLSL: unknown function ' + e.n); }
     const f = all.find(g => g.params.length === args.length && g.params.every((p, i) => p.t === args[i].t)) || all.find(g => g.params.length === args.length);
     if (this.inlined(e.n)) return this.expand(f, args);
     const make = f.made ||= this.compile(f);
@@ -332,7 +363,7 @@ export class Program {
       f.params.forEach((p, i) => top.set(p.n, changed.has(p.n) ? { t: p.t, n: list[i].toVar() } : { t: p.t, n: list[i] }));
       extra.forEach((g, i) => top.set(g.n, { t: g.v.t, n: list[f.params.length + i] }));
       return N(this.body(f, top));
-    }, { name: `kg_${f.n}_${++serial}`, type: f.t, inputs: [...f.params.map((p, i) => ({ name: 'p' + i, type: p.t })), ...extra.map((g, i) => ({ name: 'g' + i, type: g.v.t }))] });
+    }, { name: `kg_${f.n}_${nameOf(f, [f.t, f.params, f.body])}`, type: f.t, inputs: [...f.params.map((p, i) => ({ name: 'p' + i, type: p.t })), ...extra.map((g, i) => ({ name: 'g' + i, type: g.v.t }))] });
   }
   expand(f, args) {
     const top = this.scope(null), changed = reassigned(f.body);
@@ -415,8 +446,18 @@ export class Program {
   loop(s, scope, ret) {
     const top = this.scope(scope), i = s.init?.k === 'let' && s.init.vars.length === 1 && s.init.vars[0], c = s.c, step = s.step;
     const simple = i && c?.k === 'bin' && c.a.k === 'id' && c.a.n === i.n && step?.k === 'set' && step.l.n === i.n && (step.op === '+' || step.op === '-') && !reassigned(s.body).has(i.n);
+    // Entries of a varying array can only be reached by number: write such a loop out.
+    if (simple && c.op === '<' && step.op === '+') {
+      let listed = false;
+      walk(s.body, x => { listed ||= x.k === 'at' && x.o.k === 'id' && this.vars.get(x.o.n)?.kind === 'varying'; });
+      const from = this.value(i.init, scope).lit, to = this.value(c.b, scope).lit;
+      if (listed && from !== undefined && to !== undefined) {
+        for (let k = from; k < to; k++) { const turn = this.scope(top); turn.set(i.n, lit(s.init.t, k)); this.run(s.body, this.scope(turn), ret); }
+        return;
+      }
+    }
     if (simple) {
-      const read = e => N(as2(this.value(e, scope), s.init.t)), by = this.value(step.r, scope), name = 'kg_i' + ++serial;
+      const read = e => N(as2(this.value(e, scope), s.init.t)), by = this.value(step.r, scope), name = 'kg_i' + nameOf(s, s);
       Loop({ name, type: s.init.t, start: read(i.init), end: read(c.b), condition: c.op, update: `${step.op}= ${by.t === 'one' ? 1 : by.lit}${s.init.t === 'uint' ? 'u' : s.init.t === 'float' ? '.' : ''}` }, inputs => {
         top.set(i.n, { t: s.init.t, n: inputs[name] });
         this.run(s.body, this.scope(top), ret);
@@ -424,13 +465,15 @@ export class Program {
       return;
     }
     if (s.init) this.run([s.init], top);
+    // In GLSL the step also runs after a continue, so it stands at the start of every round but the first.
     let jumps = false;
     walk(s.body, x => { jumps ||= x.k === 'continue'; });
-    if (jumps && step) throw new Error('GLSL: continue in this loop');
+    const later = jumps && step && bool(false).toVar();
     Loop(() => {
+      if (later) { If(later, () => { this.value(step, top); }); later.assign(true); }
       if (c) If(N(this.value(c, top)).not(), () => Break());
       this.run(s.body, this.scope(top), ret);
-      if (step) this.value(step, top);
+      if (step && !later) this.value(step, top);
     });
   }
 }
@@ -438,6 +481,6 @@ export class Program {
 const as2 = (v, t) => v.t === t || v.f ? v : SIZE[v.t] === 1 && SIZE[t] === 1 ? as(v, t) : SIZE[v.t] === 1 ? as(v, baseOf(t)) : v.t === 'one' ? lit(baseOf(t), 1) : v;
 function reassigned(list) {
   const s = new Set();
-  walk(list, x => { if (x.k === 'set') { let l = x.l; while (l.o) l = l.o; s.add(l.n); } if (x.k === 'call') for (const a of x.args) if (a.k === 'id') s.add(a.n); });
+  walk(list, x => { if (x.k === 'set') { let l = x.l; while (l.o) l = l.o; s.add(l.n); } if (x.k === 'call' && !SIZE[x.n] && !/^(mat\d|sin$|cos$)/.test(x.n)) for (const a of x.args) if (a.k === 'id') s.add(a.n); });
   return s;
 }

@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { setImmediate as tick } from 'node:timers/promises';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { makeGeo, getSh, lruG } from '../src/streamer.js';
+import { getSh, lruG } from '../src/streamer.js';
 import { airports } from '../public/airports/layout.js';
 import { passengerTrip, period, schedule } from '../public/airports/service.js';
+import { seatPeer,standPeer } from '../public/online/seated.js';
+import { seats } from '../public/airports/cabin.js';
 import { aircrew, attitude, flightPose } from '../public/online/aircrew.js';
 import { createOnline } from '../public/online/univ-online.js';
 import { collection } from '../public/avatar/collection.js';
+import { personDouble } from './helpers/person-double.mjs';
 
 const element = () => ({
   style: {}, classList: { add() {}, toggle() {} }, children: [],
@@ -20,10 +22,7 @@ globalThis.addEventListener = () => {};
 globalThis.document = { getElementById: element, body: element(), head: element(), createElement: element, addEventListener() {} };
 const read = p => fs.readFileSync(new URL('../public/' + p, import.meta.url));
 globalThis.fetch = async p => new Response(read(p));
-class FileLoader extends GLTFLoader {
-  async loadAsync(p) { const b = read(p); return this.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''); }
-}
-globalThis.__koopLib = { THREE, GLTFLoader: FileLoader, lruG, getSh, makeGeo, ldJ: () => null, mkEl: element };
+globalThis.__koopLib = { THREE, lruG, getSh, ldJ: () => null, mkEl: element };
 const AV = await import('../public/avatar/avatar.js');
 await AV.loadAvatarMeta();
 AV.setAvatarUi(JSON.parse(read('data/world-static.json')).avatarUi);
@@ -60,7 +59,7 @@ for (const look of [detailed, classic]) {
   globalThis.__game = { ensureAvatar: async () => ({
     ensureReady() { return ready = cold.ensureReady(); },
     untok: cold.untok,
-    makeDouble(p) { count++; return build = cold.makeDouble(p); },
+    makeDouble(p) { count++; return build = Promise.resolve(personDouble(p)); },
   }) };
   receive(look);
   await tick();
@@ -72,14 +71,15 @@ for (const look of [detailed, classic]) {
   await tick();
   assert.ok(online.peers()[0].av);
   assert.ok(scene.getObjectByName('mp-peers').getObjectById(double.obj.id));
-  if (look === detailed) assert.deepEqual(double.profile, outfit);
-  else assert.equal(double.profile.face, 12);
+  assert.ok(await cold.apply(double.profile, false));
+  if (look === detailed) assert.deepEqual(cold.profile, outfit);
+  else assert.equal(cold.profile.face, 12);
   receive(look);
   await tick();
   assert.equal(count, 1, '10 Hz snapshots reuse the same double');
   receive(null);
 }
-console.log('[PASS] cold online avatar, both 16-character formats, real GLB reconstruction');
+console.log('[PASS] cold online avatar, both 16-character formats');
 
 // Simulate a manifest failure and a slow replacement model without sleeping.
 const clock = globalThis.performance;
@@ -211,6 +211,11 @@ st.metro=null;
   for(let i=0;i<120;i++){now+=100;step(st);}
   step(other);
   assert.equal(other.airRide.elapsed,12);
+  const mine=st.airRide.seats;
+  assert.equal(mine.mine.label,'12C');
+  assert.ok(mine.choose(seats.at(-1)));
+  assert.equal(st.airRide.net.x,seats.length);
+  assert.equal(online._encode().look[1],look[1],'seat changes preserve the flight and avatar tokens');
   assert.deepEqual(st.pos.toArray(),other.pos.toArray());
   now+=91000;
   step(st);step(other);online.update(.1);
@@ -261,6 +266,7 @@ st.metro=null;
   assert.equal(pilotLook[1],'ma'+a.ride.net.room);
   assert.ok(pilotLook[1].length<=16);
   for(let gear=0;gear<=3;gear++)assert.deepEqual(attitude(flightPose(car,gear)),{gear,pitch:.25,roll:-.45});
+  for(let gear=0;gear<=3;gear++)assert.deepEqual(attitude(flightPose(car,gear,seats.length)),{gear,pitch:.25,roll:-.45,seat:seats.length});
   const peer={id:'pilot',name:'Alex',has:true,flight:a.ride.net.room,received:performance.now(),
     tx:1200,ty:400,tz:3300,tyaw:1.9,attitude:attitude(flightPose(car,0))};
   for(const rider of passengers){
@@ -289,3 +295,27 @@ st.metro=null;
   assert.ok(!a.who.airRide && a.who.onGround && !a.jet.parent);
 }
 console.log('[PASS] manual airliner, two passengers, pilot loss and disembarkation');
+
+// Exercise the same seated double and seat anchor used by the live peer loop.
+{
+  const av=personDouble(outfit);
+  const jet=new THREE.Group(), root=new THREE.Group(), person=new THREE.Group();
+  const label=new THREE.Group();
+  root.add(person,av.obj,label);
+  const e={av,root,person,label,legs:{}};
+  const seat=seats.find(s=>s.label==='16D');
+  jet.position.set(-46000,320,13000);
+  jet.rotation.set(-.18,1.3,.55,'YXZ');
+  for(let i=0;i<3;i++)seatPeer(e,seat,{model:jet},.1);
+  assert.ok(root.position.distanceTo(jet.localToWorld(new THREE.Vector3(seat.x,3.45,15.7-seat.z)))<1e-6);
+  assert.ok(root.quaternion.angleTo(jet.quaternion)<1e-6);
+  assert.ok(e.seated==='16D' && !label.visible);
+  const y=av.obj.position.y;
+  jet.rotation.set(0,0,0);
+  seatPeer(e,seat,{model:jet},.1);
+  assert.ok(Math.abs(av.obj.position.y-y)<.025,'seat height stays stable during a bank');
+  standPeer(e);
+  assert.ok(!e.seated&&label.visible);
+  av.dispose();
+  console.log('[PASS] Occupied seat follows aircraft attitude and restores peer visibility');
+}

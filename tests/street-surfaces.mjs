@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { ShaderChunk } from 'three';
 import sharp from 'sharp';
 import { checkManifest } from '../scripts/validate-assets.mjs';
+import { FILM } from '../src/webgpu/ports/mirror.js';
 
 const file = name => fileURLToPath(new URL('../' + name, import.meta.url));
 const manifest = file('contributions/assets/street-surfaces-freegameui.json');
@@ -13,6 +14,8 @@ const doc = JSON.parse(readFileSync(manifest));
 assert.deepEqual(checkManifest(manifest, doc).errors, []);
 assert.equal(doc.license, 'CC0-1.0');
 const sh = JSON.parse(readFileSync(file('public/data/streamer-shaders.json')));
+// The WebGPU build turns five lines of the wet road into a real mirror. Reword one here and it has to follow there.
+for (const [line] of FILM) assert.ok(JSON.stringify(sh).includes(JSON.stringify(line).slice(1, -1)), 'src/webgpu/ports/mirror.js looks for ' + line);
 const read = name => readFileSync(file(name), 'utf8');
 const streamer = read('src/streamer.js');
 const road = Object.fromEntries(sh.road);
@@ -27,11 +30,11 @@ assert.match(road.roughnessmap_fragment, /#ifdef USE_ROUGHNESSMAP\s+stPbr=\(texe
 assert.ok(streamer.includes("['worldpos_vertex', SH.misc.gl[5]]"));
 assert.ok(streamer.includes('meta.kr') && !streamer.includes('uStreetCenter'));
 assert.ok(road.color_fragment.includes('seed=mod(floor(cell),1024.)'));
-// Repairs share the existing wear mask. Keep the paint and manhole exclusions
+// No rectangular repairs: they looked like pasted squares. Keep the paint and manhole exclusions
 // and perturb the banked road normal using the same packed material sample.
-assert.match(road.color_fragment, /stRepair=stNear.*\s+stWear=stRepair/);
+assert.ok(!JSON.stringify(road).includes('stRepair') && !JSON.stringify(road).includes('relaid'));
 assert.ok(road.color_fragment.includes('stRoad*=1.-anyP;') && road.color_fragment.includes('stRoad*=1.-mhM;'));
-assert.match(road.roughnessmap_fragment, /polish=.*rdWt.*stRepair/);
+assert.match(road.roughnessmap_fragment, /polish=.*rdWt/);
 assert.match(road.normal_fragment_maps, /bump-normal\*dot\(bump,normal\)/);
 assert.ok(sh.terrain[1].includes('vTrL.xz*vec2(.5,-.5)') && sh.terrain[1].includes('uF*(1.-tAs)'));
 assert.ok(sh.wall[1][1].includes('dot(vR01L.xz,stAxis)') && sh.wall[1][1].includes('wD>.5&&wWm<.99&&uExterior>.5'));

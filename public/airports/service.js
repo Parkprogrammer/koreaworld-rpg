@@ -1,3 +1,4 @@
+import {seatPlan} from './seats.js';
 import {serviceClock} from '../metro/metro-clock.js';
 import {airports,point,local} from './layout.js';
 
@@ -34,15 +35,15 @@ const length=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
 // so going via the apron centre would produce a hairpin in front of T1.
 function taxiway(t) {
   const r=t.runway, link=t.link, stand=point(t,t.door-10,-76);
-  const push=point(t,t.door-10,-128),ramp=point(t,0,-128);
+  const push=point(t,t.door-10,-128),ramp=point(t,0,-t.ramp);
   const attach=point(link,clamp(local(link,...ramp)[0]/link.length)*link.length);
   const pts=[push];
   const via=local(t,...attach)[0];
   // Skip the apron centre only if it lies behind the aircraft on the
   // same connector, or within a few metres of the pushback line.
-  const along=local(t,...attach)[1]+128;
+  const along=local(t,...attach)[1]+t.ramp;
   const hairpin=(t.door-10)*via>0 && Math.abs(via)>Math.abs(along);
-  if(!t.remote && Math.abs(t.door-10)>20 && !hairpin)pts.push(ramp);
+  if(!t.remote && (t.shell || Math.abs(t.door-10)>20 && !hairpin))pts.push(ramp);
   for(const p of [attach,point(link,0),point(r,90),point(r,155)])
     if(length(pts.at(-1),p)>1)pts.push(p);
 
@@ -158,23 +159,25 @@ export const flightRoom=(field,t,run)=>'jet'+field.code.toLowerCase()+field.term
 
 // A passenger borrows only an aircraft mesh, never the player's saved vehicle.
 // This object outlives the origin's streamed geometry.
-export function passengerTrip(st,field,t,run,toast,time=clock) {
+export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking) {
   // Flight numbers repeat. Only this terminal and departure slot share a
   // cabin. Publish a stationary local pose like the train, never a walking
   // avatar crossing hundreds of network cells at cruising speed.
   const room=flightRoom(field,t,run);
-  const net={room,x:0,y:0,z:0,yaw:0};
+  const seats=booking??seatPlan(st,room,run,time,toast), net=seats.net;
+  seats.depart(spot||{x:.4,z:17});
   const route=itinerary(field,t,run.dest),ticket=st.tpFrom;
   let elapsed=0, aircraft,pose=route.pose(0),stage,angle=pose.yaw+.87;
   let captain, lost=0, exit=false;
   const end=()=>{
+    seats.close();
     aircraft?.removeFromParent();
     st.airRide=null;
     st.hallEye=false;
     st.vy=0;
   };
   return {
-    run,route,net,get model(){return aircraft;},get stage(){return stage;},get elapsed(){return elapsed;},
+    run,route,net,seats,field,spot,get manual(){return !!captain;},get model(){return aircraft;},get stage(){return stage;},get elapsed(){return elapsed;},
     get canExit(){return pose.stopped && !lost;},
     leave(){if(this.canExit)exit=true;},
     step(dt,scene,createAircraft,coll,velocity,surfaceAt) {

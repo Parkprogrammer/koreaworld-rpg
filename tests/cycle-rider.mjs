@@ -1,14 +1,13 @@
-// People on bicycles (traffic-ext/cycle-rider.js): the game's avatar sits on the saddle, holds the grips and keeps both feet on the
+// People on bicycles (traffic-ext/cycle-rider.js): a person sits on the saddle, holds the grips and keeps both feet on the
 // turning pedals. Released bodies get their own joints back. Run: node tests/cycle-rider.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { makeGeo, getSh, lruG } from '../src/streamer.js';
-import { archAvatar } from '../public/avatar/look.js';
-import { bikeGeometry, pedalAt, FIT } from '../public/traffic-ext/bicycle.js';
+import { bikeGeometry, bikeShape, pedalAt, FIT } from '../public/traffic-ext/bicycle.js';
 import { fitCyclist, createCycleFleet } from '../public/traffic-ext/cycle-rider.js';
 import { dockBikes } from '../public/traffic-ext/docked-bikes.js';
+import { personDouble } from './helpers/person-double.mjs';
 
 const element = () => ({ style: {}, classList: { toggle() {}, contains() { return false; } },
   append() {}, querySelector: element, remove() {}, appendChild() {}, addEventListener() {} });
@@ -17,18 +16,11 @@ const read = p => fs.readFileSync(new URL('../public/' + p, import.meta.url));
 const buffer = p => { const b = read(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 globalThis.fetch = async p => new Response(read(p));
 class FileLoader extends GLTFLoader { async loadAsync(p) { return this.parseAsync(buffer(p), ''); } }
-globalThis.__koopLib = { THREE, GLTFLoader: FileLoader, lruG, getSh, makeGeo, ldJ: () => null, mkEl: element };
-const AV = await import('../public/avatar/avatar.js');
-await AV.loadAvatarMeta();
-AV.setAvatarUi(JSON.parse(read('data/world-static.json')).avatarUi);
-const st = { mode: 'walk', pos: new THREE.Vector3(), car: { pos: new THREE.Vector3() }, onGround: true, yaw: 0 }, p = new THREE.Group();
-const mgr = AV.createAvatarManager({ st, skins: { casual: p }, getPerson: () => p });
-assert.ok(await mgr.ensureReady());
 
 const at = (o, name) => o.getObjectByName(name).getWorldPosition(new THREE.Vector3());
 let worst = 0, grip = 0;
-for (const [arch, ht] of [['kr-youth-m', 0], ['kr-office-m', 2], ['kr-office-f', -2]]) for (const style of ['city', 'share', 'north']) {
-  const F = FIT[style], d = await mgr.makeDouble({ ...archAvatar({ uuid: 'rider', age: 30 }, arch), ht }), root = d.obj;
+for (const [arch, sex, scale] of [['man', 'm', 1], ['tall man', 'm', 1.05], ['short woman', 'f', .95]]) for (const style of ['city', 'share', 'north']) {
+  const F = FIT[style], d = personDouble({ body: sex }, { scale }), root = d.obj;
   d.step?.(0); root.position.set(0, 0, 0);
   const pose = fitCyclist(THREE, root, F), joint = root.getObjectByName('UpperLegL'), before = joint.quaternion.clone();
   assert.ok(pose, arch);
@@ -50,13 +42,13 @@ for (const [arch, ht] of [['kr-youth-m', 0], ['kr-office-m', 2], ['kr-office-f',
   }
   assert.ok(high - low > F.reach * 1.4, 'the legs follow the crank');
   pose.release();
-  assert.ok(joint.quaternion.angleTo(before) < 1e-4, 'released bodies get their joints back');
+  assert.ok(joint.quaternion.equals(before), 'released bodies get their joints back');
   d.dispose();
 }
 
 // The pool: a bicycle appears together with its rider, rests its pedals with the legs and gives everybody back.
 {
-  globalThis.__game = { avatar: mgr };
+  globalThis.__game = { avatar: { makeDouble: async p => personDouble(p) } };
   const scene = new THREE.Scene(), r = { i: 0, on: true, v: 4 }, fleet = createCycleFleet(THREE, scene, 'pool', [r]);
   fleet.place(r, 5, 1, 7, .4, .1, 20);
   assert.equal(fleet.mesh.instanceMatrix.array[5], 0, 'no riderless bicycle while the rider loads');
@@ -81,9 +73,15 @@ for (const [arch, ht] of [['kr-youth-m', 0], ['kr-office-m', 2], ['kr-office-f',
 // The station keeps its rack and kiosk, and its bikes are the full bicycle.
 {
   const g = (await new FileLoader().loadAsync('models/ddareungi-station.glb')).scene.getObjectByProperty('isMesh', true).geometry;
-  // Nothing stands where the bikes go: in front of the posts, to the right of the rental post.
-  const at = g.attributes.position;
-  for (let i = 0; i < at.count; i++) assert.ok(at.getX(i) < -1.9 || at.getZ(i) < -.36, 'the station model has no bikes of its own');
+  // Nothing but the low wheel cradles stands where the bikes go, to the right of the information board; behind the front axle line.
+  const at = g.attributes.position, tyre = [];
+  for (let i = 0; i < at.count; i++) assert.ok(at.getX(i) < -1.9 || at.getZ(i) < -.36 || at.getZ(i) < -.13 && at.getY(i) < .5, 'the station model has no bikes of its own');
+  // Each docked wheel (45 mm wide, turned by its bike's angle) stands in the slot of its cradle and touches no cheek.
+  for (const [x, yaw] of [[-1.35, .33], [-.45, .30], [1.35, .345]]) for (let i = 0; i < at.count; i++) {
+    const u = at.getX(i) - x, v = at.getZ(i) + .17, along = u * Math.sin(yaw) - v * Math.cos(yaw), side = u * Math.cos(yaw) + v * Math.sin(yaw);
+    if (Math.abs(u) < .4 && Math.hypot(along, at.getY(i) - .33) < .33 && at.getY(i) > .06) tyre.push(Math.abs(side));
+  }
+  assert.ok(tyre.length > 20 && Math.min(...tyre) > .0225, 'docked wheels fit the slots ' + Math.min(...tyre));
   const scene = new THREE.Scene(), mat = new THREE.MeshStandardMaterial(), im = new THREE.InstancedMesh(g, mat, 200), box = new THREE.Box3();
   im.count = 2;
   im.setMatrixAt(0, new THREE.Matrix4()); im.setMatrixAt(1, new THREE.Matrix4().makeTranslation(100, 0, 0));
@@ -99,4 +97,28 @@ for (const [arch, ht] of [['kr-youth-m', 0], ['kr-office-m', 2], ['kr-office-f',
 }
 for (const style of ['city', 'share']) assert.ok(bikeGeometry(THREE, style).boundingBox.max.y < 1.2, 'nobody is part of the bicycle model');
 for (const style of ['city', 'share']) for (const [level, max] of [['far', 1000], ['plain', 5500], ['detail', 10000]]) assert.ok(bikeGeometry(THREE, style, level).index.count <= max * 3, style + ' ' + level);
+// Shaping is left to a worker: not ready until it answers, the same numbers, one worker for all, and shaped on the spot if it fails.
+{
+  const sent = [], jobs = [];
+  let made = 0, ended = 0;
+  globalThis.Worker = class { constructor() { made++; jobs.push(this); } postMessage(m) { sent.push(m); } terminate() { ended++; } };
+  const url = new URL('../public/traffic-ext/bicycle.js', import.meta.url).href;
+  const A = await import(url + '?worker'), B = await import(url + '?broken');
+  assert.equal(A.bikeReady('city', 'far', 'plain'), false);
+  assert.equal(A.bikeReady('city', 'far', 'plain'), false);
+  assert.deepEqual([made, sent.length], [1, 2], 'asked once');
+  const done = A.bikesShaped('city', 'far', 'plain');
+  for (const [style, level] of sent) jobs[0].onmessage({ data: [style, level, bikeShape(style, level)] });
+  await done;
+  assert.equal(A.bikeReady('city', 'far', 'plain'), true);
+  assert.equal(ended, 1, 'the worker ends with its work');
+  assert.deepEqual(A.bikeGeometry(THREE, 'city', 'far').attributes.position.array, bikeGeometry(THREE, 'city', 'far').attributes.position.array);
+  assert.equal(B.bikeReady('share', 'detail'), false);
+  const wait = B.bikesShaped('share', 'detail');
+  jobs[1].onerror();
+  await wait;
+  assert.equal(B.bikeReady('share', 'detail'), true);
+  assert.ok(B.bikeGeometry(THREE, 'share', 'detail').index.count > 0);
+  delete globalThis.Worker;
+}
 console.log(`[PASS] cycle riders: hips on the saddle, hands on the grips, feet on the pedals (ankle within ${(worst * 1000).toFixed(0)} mm, knuckles within ${(grip * 1000).toFixed(0)} mm), pool and station`);

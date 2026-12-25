@@ -166,7 +166,7 @@ try {
 
   // 3) 여러 지점에서 돌려 본다.
   const rows = [], dbg = {};
-  let boarded = 0, sirens = 0, parked = 0, crossN = 0, redRun = 0;
+  let boarded = 0, sirens = 0, parked = 0, crossN = 0, redRun = 0, ranRed = 0;
   for (const [name, [x, z], offMax] of spots.filter(s => !process.env.TD_ONLY || s[0] === process.env.TD_ONLY)) {
     st.pos.set(x, 0, z);
     loadSpot(x, z);
@@ -182,7 +182,7 @@ try {
     let T = traffic.getSignalState().simTime;
     // Crossing the stop line and exiting the junction are separate events.
     // Keep the raw exit metric and log the entry phase to diagnose late exits.
-    const entries = process.env.TD_DEBUG ? new Map() : null;
+    const entries = new Map(); // 정지선을 넘던 순간의 신호: 초록에 들어가 보행자를 기다리다 늦게 빠져나온 차와 빨강에 들어간 차를 가린다
     for (let k = 0; k < 900; k++) {
       if (k % 60 === 2) await new Promise(r => setImmediate(r)); // 정밀도로지도 차로 중심을 읽을 틈(게임은 비동기로 읽는다)
       traffic.update(1 / 30, st.pos, null, npc); T += 1 / 30;
@@ -190,11 +190,11 @@ try {
       for (const a of traffic.agents) {
         const pe = a._pe, sn = a._sn; a._pe = a.active ? a.edge : null; a._sn = a.spawnN;
         const L = pe && G.lights[pe.el];
-        if (entries) {
+        {
           // The stop line of a short connector can fall on its predecessor.
           if (!a.active || sn !== a.spawnN) entries.delete(a);
           if (a.active && a.edge) {
-            const trace = entries.get(a) ?? { last:new Map(), crossed:new Map() };
+            const trace = entries.get(a) ?? { last:new Map(), crossed:new Map(), into:new Map() };
             entries.set(a,trace);
             let base = -a.motion[0] - a.len/2;
             const next = new Map();
@@ -210,8 +210,15 @@ try {
                 edge:e.id, turn:e === a.edge ? a.turn :
                   e === outgoing && a.n2e === e && a.n2?.u === e.v ? turnOf(e,a.n2) : null,
                 phase:signalPhaseState(G.lights[e.el],T,e.ea,{}).veh, time:T,
-                speed:+a.motion[1].toFixed(1), wait:+prev.wait.toFixed(1)
+                since:signalPhaseState(G.lights[e.el],T-2,e.ea,{}).veh, k, speed:+a.motion[1].toFixed(1), wait:+prev.wait.toFixed(1)
               });
+              // A car that turns across a wide junction drives over a second line of the same signal in the middle of it.
+              // It came in on the first one: that phase counts, not the red of the street it turns into.
+              if (prev?.d >= 0 && d < 0) {
+                const now = trace.crossed.get(e.id), first = trace.into.get(e.el);
+                if (first && first.edge !== e.id && T - first.time < 20 && first.phase !== 1) now.inside = true;
+                else trace.into.set(e.el, now);
+              }
               next.set(e.id,{d, wait:a.rtW || 0});
             }
             trace.last = next;
@@ -222,13 +229,16 @@ try {
         if (k < 150) continue;
         if (!a.active || !L || sn !== a.spawnN || pe === a.edge || a.pursuit || a.sr || Math.hypot(pe.pts[0] - L[0], pe.pts[1] - L[1]) < Math.max(10, L[7] * 0.6)) continue;
         crossN++;
+        if (entries.get(a)?.crossed.get(pe.id)?.inside) { entries.get(a).crossed.delete(pe.id); continue; }
         if (signalPhaseState(L, T, pe.ea, {}).veh === 1 && signalPhaseState(L, T - 2, pe.ea, {}).veh === 1) {
           redRun++;
-          const entry = entries?.get(a)?.crossed.get(pe.id);
-          if (entries) console.log('RED',name,a.kind,pe.id,'L',pe.L.toFixed(1),'sr',pe.sr?.toFixed(1),'fb',pe.hd?.fallback?.toFixed?.(1),'ib',inBoxT(pe),'pur',a.pursuit,'cv',!!a.cv,'jq',!!a.jq,'fz',a.fz,'emg',a.emg,'slot',a.slot,'edgeNow',a.edge?.id,'m0',a.motion[0].toFixed(1),entry
+          const entry = entries.get(a)?.crossed.get(pe.id);
+          // 넘은 순간을 못 봤으면 어긴 것으로 센다. 적색 우회전은 멈췄다 가면 된다. 처음 5초는 위와 같은 까닭으로 뺀다.
+          if (!entry || entry.k >= 150 && entry.phase === 1 && entry.since === 1 && !(entry.turn === 2 && entry.wait > 1.5)) ranRed++;
+          if (process.env.TD_DEBUG) console.log('RED',name,a.kind,pe.id,'L',pe.L.toFixed(1),'sr',pe.sr?.toFixed(1),'fb',pe.hd?.fallback?.toFixed?.(1),'ib',inBoxT(pe),'pur',a.pursuit,'cv',!!a.cv,'jq',!!a.jq,'fz',a.fz,'emg',a.emg,'slot',a.slot,'edgeNow',a.edge?.id,'m0',a.motion[0].toFixed(1),entry
             ? JSON.stringify({...entry, time:+(T-entry.time).toFixed(2)}) : 'entry unobserved');
         }
-        entries?.get(a)?.crossed.delete(pe.id);
+        entries.get(a)?.crossed.delete(pe.id);
       }
       for (const c of crowd) if (c.st && c.wt > 0) { const d = Math.hypot(c.st.x - c.x, c.st.z - c.z), s = Math.min(d, 1.4 / 30); if (d > 0.01) { c.x += (c.st.x - c.x) / d * s; c.z += (c.st.z - c.z) / d * s; } c.wt -= 1 / 30; }
       if (traffic.agents.some(a => a.active && a.sr)) sirens++;
@@ -248,7 +258,9 @@ try {
         }
         // 교차로 안(노드 20m 이내)은 모서리가 도로선 사이 빈칸에 걸릴 수 있어 세지 않는다.
         const nearNode = m[0] < 20 || a.edge.L - m[0] < 20;
-        if (bad && !nearNode) { onWalk++; if (process.env.TD_DEBUG && (dbg[name] = (dbg[name] || 0) + 1) < +(process.env.TD_N || 6)) { const e = a.edge, row = []; for (let o = -14; o <= 14; o += 1) row.push(classify(m[4] - fz * (o - a.lo), m[6] + fx * (o - a.lo))); console.log(name, e.crA && Array.from(e.crA).map(v => v.toFixed(1)).join(','), e.clA && Array.from(e.clA).map(v => v.toFixed(1)).join(','), a.kind, e.id, Math.round(m[4]), Math.round(m[6]), Math.round(m[0]), Math.round(e.L), e.w, e.sep | 0, e.cr, e.cl, +a.lo.toFixed(2), row.join('')); } }
+        // 신호를 기다리며 한자리에 서 있는 차는 한 번만 센다(초마다 세면 적색 하나가 차 십여 대로 불어난다).
+        const still = m[1] < 0.05 && a.offAt === a.edge && Math.abs(a.offS - m[0]) < 0.5;
+        if (bad && !nearNode) { a.offAt = a.edge; a.offS = m[0]; if (!still) onWalk++; if (process.env.TD_DEBUG && (dbg[name] = (dbg[name] || 0) + 1) < +(process.env.TD_N || 6)) { const e = a.edge, row = []; for (let o = -14; o <= 14; o += 1) row.push(classify(m[4] - fz * (o - a.lo), m[6] + fx * (o - a.lo))); console.log(name, e.crA && Array.from(e.crA).map(v => v.toFixed(1)).join(','), e.clA && Array.from(e.clA).map(v => v.toFixed(1)).join(','), a.kind, e.id, Math.round(m[4]), Math.round(m[6]), Math.round(m[0]), Math.round(e.L), e.w, e.sep | 0, e.cr, e.cl, +a.lo.toFixed(2), row.join('')); } }
         // Slot numbers are local to a model. Distinct cars may share a
         // slot and a model-name length, so pair them by array index here.
         for (let j = ai + 1; j < A.length; j++) {
@@ -277,10 +289,12 @@ try {
   assert.ok(boarded >= 1, 'no taxi stopped to pick up a waving pedestrian');
   assert.ok(sirens > 0, 'no emergency vehicle ran with its siren on');
   // 적색 이탈: 정지선 너머 스폰, 30m 안 짧은 간선 뒤 신호, 적색 딜레마 통과, 신호 무시 유턴을 고쳐 6.1%에서 0.3%로 내려왔다(2026-12-11).
-  console.log(`[traffic-drive] signalled junction exits ${crossN}, on a red held for 2 s ${redRun}`);
+  console.log(`[traffic-drive] signalled junction exits ${crossN}, on a red held for 2 s ${redRun}, entered on it ${ranRed}`);
   console.log(`[traffic-drive] turns on multi-lane roads ${traffic.tlS[0]}, from the wrong lane ${traffic.tlS[1]}`);
   assert.ok(traffic.tlS[0] > 100 && traffic.tlS[1] <= traffic.tlS[0] * 0.02, `turns from the wrong lane: ${traffic.tlS[1]} of ${traffic.tlS[0]}`);
+  // 앞 값에는 초록에 들어가 횡단보도 앞에서 기다린 우회전도 섞인다. 빨강 2초 뒤에 정지선을 넘은 차는 따로 더 엄하게 본다.
   assert.ok(crossN > 300 && redRun <= crossN * 0.01, `junction exits after 2 s of red: ${redRun} of ${crossN}`);
+  assert.ok(ranRed <= crossN * 0.003, `cars that entered after 2 s of red: ${ranRed} of ${crossN}`);
   assert.ok(rows.reduce((a, r) => a + r.cornering, 0) > 100, 'no corner curves seen');
   for (const r of rows) {
     assert.ok(r.cars >= 5, `${r.name}: too few active cars (${r.cars})`);

@@ -88,6 +88,22 @@ export function threeShaderAssetsPlugin() {
     // They are preprocessor input, so retain a physical line break at both joins.
     return 'threeShaderData[' + add('\n' + minifyGLSL(text, false) + '\n') + ']';
   }));
+  // Keep street and landmark material sources together in the existing hashed preload.
+  // Preserve the shipped text exactly. Weather patches and WebGPU look for lines in it.
+  for (const [name, count] of [
+    ['signs.js', 3], ['window-interior.js', 2], ['landmarks/night.js', 5],
+    ['tree-distance.js', 5], ['tree-wind.js', 7], ['props/streetlights.js', 3],
+    ['props/park-props.js', 3], ['props/sidewalk-props.js', 5], ['props/boulevard-grates.js', 1],
+  ]) {
+    const file = fileURLToPath(new URL('../src/' + name, import.meta.url)).replaceAll('\\', '/');
+    let found = 0;
+    lighting.set(file, fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n').replace(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g, (_, text) => {
+      if (unsafe.test(text)) throw new Error('Unexpected interpolation in ' + name);
+      found++;
+      return 'threeShaderData[' + add(shippedText(text)) + ']';
+    }));
+    if (found !== count) throw new Error('Shader text changed in ' + name + ': found ' + found);
+  }
   // Keep the immutable CSS material palette beside the other renderer
   // lookup tables. Values, key order and Color.NAMES are preserved.
   const colorsPath = path.resolve(root, '../../math/Color.js').replaceAll('\\', '/');

@@ -1,4 +1,5 @@
-import { railKit, toGeometry, curve } from '../props-ext/rail-kit.js';
+import { railKit, toGeometry, curve, label } from '../props-ext/rail-kit.js';
+import { pantograph } from '../props-ext/train-models.js';
 
 // Outside of the coach: domed roof, roof units, underframe, bogies and the
 // two cab ends. Kit space runs +z along the train and x across it. It is
@@ -8,13 +9,15 @@ const { sin, cos, min, max, abs, PI } = Math;
 const HW=1.51, EAVE=2.42, TOP=2.84, AXLE=-.6;
 
 // level: 'fine' beside the train, 'lite' far down the track, else normal.
-export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},level) {
+export function exterior(T,parent,{express,band,keyline,wire=true,number='20124'},{metal,glass,lamps},level) {
   const paint=hex=>{const c=new T.Color(hex);return [c.r,c.g,c.b,.5,0,0];};
   const ivory=paint(0xe4eaec), roof=paint(0xa9b4ba), steel=paint(0x8394a0), dark=paint(0x2b3338),
-    black=paint(0x14191e), iron=paint(0x4a555b), bright=paint(0xb9c3c8), livery=paint(band), key=paint(keyline), white=[1,1,1,.1,0,0];
+    black=paint(0x14191e), rubber=paint(0x33383c), iron=paint(0x3f474c), lid=paint(0x59646b), tyre=paint(0x5a524c), fold=paint(0x24282c), mark=paint(0x2a3238), bright=paint(0xb9c3c8), livery=paint(band), key=paint(keyline), white=[1,1,1,.1,0,0];
   // City lines carry their colour along the eaves as well as the belt.
   const eave=express?ivory:livery;
   const k=railKit({fine:level==='fine',lite:level==='lite'}), panes=railKit(), beams=railKit();
+  // The front bonnet is kept apart: the driver sits behind it and never sees it.
+  const bonnet=railKit({fine:level==='fine',lite:level==='lite'});
   // Eave to eave. sx=1 is the right-hand side seen from the front.
   const arch=(w=HW,h=TOP-EAVE,y=EAVE,n=22)=>Array.from({length:n+1},(_,i)=>{
     const a=PI*i/n,c=cos(a);
@@ -26,11 +29,11 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},lev
   function car(a,b,capA=true,capB=true) {
     const mid=(a+b)/2, len=b-a, ring=arch();
     k.grid([place(ring,b),place(ring,a)],(i,j)=>j<4||j>17?eave:roof);
-    if(capB) k.fan([...place(ring,b),[-HW+.02,EAVE-.1,b],[HW-.02,EAVE-.1,b]],ivory);
-    if(capA) k.fan([...place(ring,a),[-HW+.02,EAVE-.1,a],[HW-.02,EAVE-.1,a]].reverse(),ivory);
+    if(capB) k.fan([...place(ring,b),[-HW+.02,EAVE-.1,b],[HW-.02,EAVE-.1,b]],capB==='fold'?dark:ivory);
+    if(capA) k.fan([...place(ring,a),[-HW+.02,EAVE-.1,a],[HW-.02,EAVE-.1,a]].reverse(),capA==='fold'?dark:ivory);
     k.sides(()=>{
       k.tube([[HW+.005,EAVE-.005,a+.02],[HW+.005,EAVE-.005,b-.02]],.022,steel,8);
-      if(!express) k.box(HW+.01,2.33,mid,.03,.12,len-.04,livery,.004);
+      if(!express) k.box(HW+.02,2.33,mid,.03,.12,len-.04,livery,.004);
       k.box(.93,2.785,mid,.05,.05,len-.5,bright,.012);
       k.box(HW-.03,-.13,mid,.05,.24,len-.06,steel,.015);
       k.box(HW-.005,-.02,mid,.03,.035,len-.06,bright,.008);
@@ -60,10 +63,10 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},lev
         k.rod([1.13,-.73,-.5],[1.13,-.55,-.59],.05,dark,10);
         for(const e of [-1,1]) {
           k.box(1.03,AXLE,e,.2,.26,.3,dark,.05);
-          k.lathe([1.12,AXLE,e],[1,0,0],[[0,.125],[.035,.12],[.05,.07],[.05,0]],bright,18);
+          k.lathe([1.12,AXLE,e],[1,0,0],[[0,.125],[.035,.12],[.05,.07],[.05,0]],lid,18);
           for(const d of [-.24,.24]) k.lathe([1.02,-.66,e+d],[0,1,0],[[0,.045],[.02,.065],[.16,.065],[.18,.045]],iron,8);
           // Tyre, flange towards the track centre, web and hub.
-          k.lathe([.64,AXLE,e],[1,0,0],[[0,.4],[.06,.372],[.18,.366],[.13,.3],[.11,.16],[.18,0]],i=>i<2?bright:i===2?steel:dark,16,28);
+          k.lathe([.64,AXLE,e],[1,0,0],[[0,.4],[.06,.372],[.18,.366],[.13,.3],[.11,.16],[.18,0]],i=>i<2?bright:i===2?tyre:dark,16,28);
         }
       });
       for(const e of [-1,1]) {
@@ -80,7 +83,7 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},lev
       const n=max(2,Math.round(l/.62)), w=l/n;
       for(let i=0;i<n;i++) {
         const c=z-l/2+(i+.5)*w;
-        k.box(1.215,-.45,c,.03,.4,w-.07,steel,.012);
+        k.box(1.215,-.45,c,.03,.4,w-.07,lid,.012);
         if((i+kind)%2) louvres(1.232,-.45,c,w-.17,.3,6);
         else for(const y of [-.33,-.57]) k.box(1.24,y,c+w*.3,.03,.05,.07,bright,.01);
       }
@@ -98,18 +101,37 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},lev
     k.sides(()=>{
       k.grid(zs.map(z=>rear.map((y,j)=>[HW+.002,y+(front[j]-y)*(z-zs[0])/(zs[3]-zs[0]),z])).reverse(),
         (i,j)=>i===1&&j===7?null:paints[j]);
+      // The eave stripe runs on over the crew window to the turned corner.
+      if(!express) k.box(HW+.02,2.33,17.32,.03,.12,.44,livery,.004);
       k.tube([[16.78,y0+.02],[17.45,y0+.02],[17.45,2.03],[16.78,2.03],[16.78,y0+.02]].map(([z,y])=>[HW+.002,y,z]),.024,black,8);
     });
   }
-  car(-6.92,6.92);
+  // Folded gangway between two cars: a rubber hoop that covers the end frames
+  // from the sill over the roof line, set in from the body sides.
+  function bellows(a,b) {
+    const n=level==='lite'?1:5, hoop=d=>[[1.5-d,-.12],[1.5-d,2.3],[1.42-d,2.55],[1.12-d,2.69-d],[-1.12+d,2.69-d],[-1.42+d,2.55],[-1.5+d,2.3],[-1.5+d,-.12]];
+    const rows=[];
+    for(let i=n;i>=0;i--) {
+      rows.push(place(hoop(0),a+(b-a)*i/n));
+      if(i && n>1) rows.push(place(hoop(.055),a+(b-a)*(i-.5)/n));
+    }
+    k.grid(rows,(i,j)=>j===3?rubber:fold,{crease:20});
+  }
+  car(-6.92,6.92,'fold','fold');
+  k.ends(()=>bellows(6.93,7.46));
+  // Single-arm pantograph on the middle car, up to the wire of metro-tunnel
+  // (3.57 m over the floor). Lines with a conductor rail have none.
+  if(wire) k.at({y:-.97},()=>pantograph(k,0,3.8,1,true,4.53));
   chest(0,2.6,0);
   k.ends(sz=>{
     // The first axle pair of each outer coach is shared by both ends.
-    car(7.47,express?17.5:17.12,true,false);
+    car(7.47,express?17.5:17.12,'fold',false);
     bogie(3); bogie(12);
     chest(8.74,2.4,sz>0?1:0); chest(14.75,2.3,0);
     k.sides(()=>k.lathe([.74,-.48,5.15],[0,0,1],[[0,0],[.02,.1],[.07,.16],[1.25,.16],[1.3,.1],[1.32,0]],steel,18));
     cabSide();
+    // Set number low on each side of the end cars (made up, no operator type).
+    k.sides(sx=>label(k,number,(u,v)=>[HW+.012,.29+v,16-sx*sz*u],.13,mark,{flip:sx*sz<0}));
     if(express) nose(sz); else cab();
     if(!express) coupler(17.75);
   });
@@ -129,7 +151,7 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},lev
     k.grid(rows.reverse(),(i,j)=>j<4||j>17?eave:roof);
     k.sides(()=>{
       const pts=Array.from({length:7},(_,i)=>{const a=i/6*PI/2;return [HW-.2+.2*cos(a),17.54+.2*sin(a)];});
-      const ys=[-.3,.02,.38,.54,.58,.62,.78,2.1,EAVE], paintOf=[steel,ivory,livery,ivory,key,ivory,black,ivory];
+      const ys=[-.3,.02,.38,.54,.58,.62,.78,2.1,2.27,2.39,EAVE], paintOf=[steel,ivory,livery,ivory,key,ivory,black,ivory,livery,ivory];
       k.grid(pts.map(([x,z])=>ys.map(y=>[x,y,z])).reverse(),(i,j)=>paintOf[j],{crease:40});
       k.box(1.39,1.06,17.69,.02,.5,.02,steel,.006);
       // Grab rail, step and outside mirror.
@@ -173,13 +195,14 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},lev
     const zs=[17.5,17.62,17.74,17.85,18,18.15,18.3,18.45,18.6,18.75,18.9,19.02,19.15,19.3,19.45,19.6,19.75,19.9,20.02,20.14,20.24,20.32,20.38,20.42];
     const n=nl+nu, g0=zs.indexOf(17.85), g1=zs.indexOf(19.02);
     const open=(i,j)=>i>=g0&&i<g1&&j>=nl+5;
+    const front=fn=>sz>0?bonnet.sides(fn):k.sides(fn), out=sz>0?bonnet:k;
     k.sides(side=>{
       const rows=zs.map(z=>Array.from({length:n+1},(_,j)=>point(z,j)));
       // Close the tip across the centre line with a slight bulge.
       const end=rows.at(-1), reach=max(...end.map(p=>p[0]));
       for(const t of [.3,.65,1]) rows.push(end.map(([x,y,z])=>[x*(1-t),y,z+.05*x/reach*(1-(1-t)**2)]));
       // Rows run towards the tip. From outside on the right the tip is left.
-      k.grid(rows.slice().reverse(),(r,j)=>{
+      const skin=(r,j)=>{
         const i=rows.length-2-r;
         if(open(i,j)) return null;
         if(j<2) return j?roof:iron;
@@ -189,12 +212,15 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},lev
         if(zs[i]>=20.02||i>=zs.length-1) return ivory;
         if(i>=g0-1&&i<g1+1&&j>=nl+4) return black;
         return j<nl+3?livery:ivory;
-      },{crease:30});
+      };
+      const ahead=r=>sz>0 && rows.length-2-r>=g1;
+      k.grid(rows.slice().reverse(),(r,j)=>ahead(r)?null:skin(r,j),{crease:30});
+      if(sz>0) bonnet.at({sx:side},()=>bonnet.grid(rows.slice().reverse(),(r,j)=>ahead(r)?skin(r,j):null,{crease:30}));
       // Black pillar between the windscreen and the cab side light.
-      for(const j of [nl+7]) k.tube(zs.slice(g0,g1+1).map(z=>point(z,j)),.045,black,10);
+      out.at(sz>0?{sx:side}:{},()=>out.tube(zs.slice(g0,g1+1).map(z=>point(z,nl+7)),.045,black,10));
       k.tube(zs.slice(g0,g1+1).map(z=>point(z,nl+5)),.022,black,8);
       // White centre post: the glass is two panes.
-      if(side>0) k.tube(zs.slice(g0,g1+1).map(z=>{const p=point(z,n);return [0,p[1]+.004,p[2]+.004];}),.045,ivory,8);
+      if(side>0) out.tube(zs.slice(g0,g1+1).map(z=>{const p=point(z,n);return [0,p[1]+.004,p[2]+.004];}),.045,ivory,8);
       // Lamp pods on the bonnet corners, either side of the grille.
       const lens=(K,z0,z1,j0,j1,m,off)=>{
         const nz=k.lite?4:8, nj=k.lite?2:4;
@@ -208,8 +234,10 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},lev
         });
         K.grid(out,m,{crease:60});
       };
-      lens(k,19.42,19.94,nl+5.2,nl+10.6,black,.014);
-      for(const x of side>0?[0,.12,.24,.36]:[.12,.24,.36]) k.tube([19.3,19.56].map(z=>[x,point(z,n-1)[1]+.012,z]),.016,black,4);
+      out.at(sz>0?{sx:side}:{},()=>{
+        lens(out,19.42,19.94,nl+5.2,nl+10.6,black,.014);
+        for(const x of side>0?[0,.12,.24,.36]:[.12,.24,.36]) out.tube([19.3,19.56].map(z=>[x,point(z,n-1)[1]+.012,z]),.016,black,4);
+      });
       const glow=paint(sz>0?0xfff8df:0xc31122);
       beams.at({sz},()=>beams.at({sx:side},()=>{
         lens(beams,19.5,19.86,nl+5.8,nl+7.7,glow,.026);
@@ -221,14 +249,27 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},lev
     });
     // Coupler cover split, a lower lip and one long wiper per half.
     const seam=[]; for(let j=0;j<=n;j++) seam.push(point(20.14,j));
-    k.sides(()=>k.tube(seam.map(p=>[p[0]+.002,p[1],p[2]]),.009,black,6));
-    k.sides(()=>{
+    front(()=>out.tube(seam.map(p=>[p[0]+.002,p[1],p[2]]),.009,black,6));
+    front(()=>{
       const p=point(18.95,n-1),q=point(18.35,n-3);
-      k.tube([[.12,p[1]+.02,p[2]+.02],[q[0]+.02,q[1]+.03,q[2]+.03]],.014,black,6);
+      out.tube([[.12,p[1]+.02,p[2]+.02],[q[0]+.02,q[1]+.03,q[2]+.03]],.014,black,6);
     });
   }
-  function add(kit,material,name) {
-    const data=kit.data();
+  function add(kit,material,name,last) {
+    const data=kit.data(), tail=last?.data(), split=data.index.length;
+    if(tail?.index.length) {
+      // One mesh, with the bonnet at the end so a draw range can leave it out.
+      const n=data.position.length/3;
+      for(const key of ['position','normal','color','aE','aF']) {
+        const all=new Float32Array(data[key].length+tail[key].length);
+        all.set(data[key]); all.set(tail[key],data[key].length);
+        data[key]=all;
+      }
+      const index=new (data.position.length/3>65535?Uint32Array:Uint16Array)(split+tail.index.length);
+      index.set(data.index);
+      for(let i=split;i<index.length;i++) index[i]=tail.index[i-split]+n;
+      data.index=index;
+    }
     if(!data.index.length) return;
     const geometry=toGeometry(T,data);
     geometry.deleteAttribute('aE'); geometry.deleteAttribute('aF');
@@ -238,9 +279,10 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},lev
     geometry.translate(0,0,1.7);
     const mesh=new T.Mesh(geometry,material);
     mesh.name=name;
+    mesh.userData.bonnet=tail?.index.length?split:0;
     parent.add(mesh);
   }
-  add(k,metal,express?'express-nose':'metro-train-shell');
+  add(k,metal,express?'express-nose':'metro-train-shell',bonnet);
   add(panes,glass,'express-windscreen');
   add(beams,lamps,'express-lamps');
 }

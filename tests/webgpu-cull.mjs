@@ -8,13 +8,13 @@ import { launch } from './helpers/webgpu-browser.mjs';
 
 const root = process.cwd();
 const html = `<!doctype html><meta charset=utf-8>
-<script type=importmap>{"imports":{"three":"/node_modules/three/build/three.webgpu.js","three/webgpu":"/node_modules/three/build/three.webgpu.js","three/tsl":"/node_modules/three/build/three.tsl.js"}}</script>
+<script type=importmap>{"imports":{"three":"/node_modules/three/build/three.webgpu.js","three/webgpu":"/node_modules/three/build/three.webgpu.js","three/tsl":"/node_modules/three/build/three.tsl.js","three/":"/node_modules/three/"}}</script>
 <script type=module>import { start } from '/scene.js'; start().then(r => window.city = r, e => window.failed = String(e.stack || e));</script>`;
 
 // Runs in the page. A made-up district: streets of boxes with window grids, hills, roads, sun shadow.
 async function start() {
   const T = await import('three/webgpu'), { attribute, positionWorld, normalWorld, float, vec3, sin } = await import('three/tsl');
-  const { createClusterPool } = await import('/src/webgpu/cull/pool.js');
+  const { createClusterPool } = await import('/src/webgpu/cull/pool.js'), { TILE, wasRead } = await import('/src/spent.js');
   const W = 480, H = 270, errors = [], old = console.error;
   console.error = (...a) => { errors.push(a.join(' ').slice(0, 800)); old(...a); };
   const renderer = new T.WebGPURenderer({ canvas: new OffscreenCanvas(W, H), antialias: true });
@@ -27,11 +27,12 @@ async function start() {
   const sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 10, far: 900 }); sun.shadow.bias = -.0005;
   scene.add(sun, sun.target, new T.HemisphereLight(0xffffff, 0x445566, 1));
-  const pool = createClusterPool(cityRoot, scene, null, null, renderer);
+  const pool = createClusterPool(cityRoot, scene, null, null, {}, renderer); // {}: the skyline the game passes in
   // One plain material, one node material reading a custom attribute.
   const wall = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
   const land = new T.MeshStandardNodeMaterial({ roughness: 1 });
   land.colorNode = vec3(.3, .45, .25).mul(attribute('tint', 'float')).mul(sin(positionWorld.x.mul(.4)).mul(.2).add(.8));
+  land.userData.ro = 1; // as in src/streamer.js
   const road = new T.MeshBasicNodeMaterial({ side: T.DoubleSide }); road.colorNode = vec3(.2).add(normalWorld.y.mul(.1));
 
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -43,7 +44,7 @@ async function start() {
     m.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
   const pack = m => ({ pos: new Float32Array(m.pos), norm: new Float32Array(m.norm), col: new Float32Array(m.col), uv: new Float32Array(m.uv), idx: new Uint32Array(m.idx) });
-  const SIZE = 250, tiles = new Map();
+  const SIZE = 250, tiles = new Map(), packs = [];
   function add(tx, tz) {
     const walls = mesh(), roads = mesh(), handles = [], x0 = tx * SIZE, z0 = tz * SIZE;
     for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
@@ -59,7 +60,8 @@ async function start() {
     for (let i = 0; i < 40; i++) for (const at of [46, 146]) {
       const x = x0 + i * 6.25, z = z0 + at, y = height(x, z) + .4; quad(roads, [x, y, z + 5], [6.25, 0, 0], [0, 0, -7], [0, 1, 0], [1, 1, 1]);
     }
-    const run = (...a) => { const it = pool.prepare(...a, new T.Object3D(), false); let s; do s = it.next(); while (!s.done); handles.push(s.value); };
+    // The store may empty all arrays once the card has them, and the pictures below are made after that.
+    const run = (...a) => { packs.push(a[4]); const it = pool.prepare(...a, new T.Object3D(), false, tz % 2 ? TILE : null, !(tz % 2)); let s; do s = it.next(); while (!s.done); handles.push(s.value); };
     run('wall', wall, true, true, pack(walls)); run('road', road, false, false, pack(roads));
     // Stored around the tile corner, with an attribute the store does not know.
     run('terrain', land, true, false, { pos: new Float32Array(pos), norm: new Float32Array(norm), idx: new Uint16Array(idx), offset: [x0, 0, z0], attributes: { tint: { array: new Float32Array(tint), itemSize: 1 } } });
@@ -78,6 +80,8 @@ async function start() {
   const whole = async () => { do await draw(); while (pool.pending || renderer.asyncPipelines.waiting); for (let i = 0; i < 5; i++) await draw(); };
   for (let x = -3; x < 3; x++) for (let z = -3; z < 3; z++) add(x, z);
   place([0, 0, 1.7, 0]); await whole();
+  const full = () => packs.filter(p => p.pos.length || p.idx.length).length, given = [packs.length, full()];
+  packs.forEach(wasRead); given.push(full());
 
   // The culled picture comes first and directly after the camera jump, so stale choices would show.
   async function compare(pose, samples = 1) {
@@ -93,9 +97,82 @@ async function start() {
     const sum = (s, k) => s.reduce((n, p) => n + p[k], 0);
     return { samples, far, differ, pixels: a.length / 4, tones: seen.size, clusters: sum(stats, 'clusters'), drawnClusters: sum(stats, 'drawnClusters'), triangles: sum(stats, 'triangles'), drawnTriangles: sum(stats, 'drawnTriangles'), shadowTriangles: sum(shadow, 'drawnTriangles') };
   }
-  return { compare, errors, pool, add, whole, pipelines: renderer.asyncPipelines,
-    remove(tx, tz) { for (const h of tiles.get(tx + ',' + tz)) pool.free(h); tiles.delete(tx + ',' + tz); },
+  // How often a pixel of the city is coloured: every wall and road adds 1/32 instead of its colour.
+  async function layers(pose, cover) {
+    const add = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, blending: T.AdditiveBlending }), rt = plain, was = new Map(), { background } = scene;
+    add.colorNode = vec3(1 / 32); add.transparent = false; add.toneMapped = false;
+    pool.options.cover = cover; place(pose);
+    cityRoot.traverse(m => { if (/^clusters/.test(m.name)) { was.set(m, m.material); m.material = add; } });
+    scene.background = null; renderer.setClearColor(0, 1); renderer.asyncPipelines.on = false;
+    try {
+      for (let i = 0; i < 4; i++) await shoot(rt);
+      const px = await shoot(rt);
+      let sum = 0, drawn = 0; for (let i = 0; i < px.length; i += 4) { const n = Math.round(px[i] / 255 * 32); sum += n; if (n) drawn++; }
+      return sum / drawn;
+    } finally { for (const [m, a] of was) m.material = a; scene.background = background; renderer.asyncPipelines.on = true; pool.options.cover = true; }
+  }
+  // Pixels of the city that are coloured although a car stands in front of them, with the world's origin behind the camera
+  // and ahead of it. Then the pixels of a plate that lies in the plane of the road, pulled forward like a manhole cover.
+  async function front(order) {
+    const add = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, blending: T.AdditiveBlending, toneMapped: false }), car = add.clone(), group = new T.Group(), out = { cars: 0, hidden: [], plates: [] };
+    add.colorNode = vec3(1 / 32, 0, 0); car.colorNode = vec3(0, 1, 0);
+    const plate = new T.MeshBasicNodeMaterial({ toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); plate.colorNode = vec3(1, 0, 1);
+    const pages = cityRoot.children.filter(m => /^clusters/.test(m.name)), was = pages.map(m => [m, m.material, m.renderOrder]), { background } = scene, offset = road.polygonOffset;
+    scene.background = null; renderer.setClearColor(0, 1); renderer.asyncPipelines.on = false; pool.options.cover = false; scene.add(group);
+    if (order !== undefined) for (const m of pages) if (m.renderOrder < 1) m.renderOrder = order;
+    const count = async test => { for (let i = 0; i < 3; i++) await shoot(plain); const p = await shoot(plain); let n = 0; for (let i = 0; i < p.length; i += 4) if (test(p[i], p[i + 1], p[i + 2])) n++; return n; };
+    try {
+      for (const m of pages) m.material = add;
+      for (const way of [-1, 1]) {
+        const x = -150, z = -60; group.clear(); place([x, z, 1.7, way < 0 ? 0 : Math.PI]);
+        for (let i = 0; i < 6; i++) { const b = new T.Mesh(new T.BoxGeometry(1.8, 1.6, 4), car), at = z + way * (6 + i * 7); b.position.set(x + (i % 2 ? 1.6 : -1.6), height(x, at) + .8, at); group.add(b); }
+        out.hidden.push(await count((r, g) => g > 128 && r > 0)); out.cars += await count((r, g) => g > 128);
+      }
+      for (const [m, a] of was) m.material = a;
+      Object.assign(road, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, needsUpdate: true });
+      for (const [x, z] of [[50, 46], [-500, 146]]) { // near the origin and far from it, the same quad as in add()
+        const y = height(x, z) + .4, shape = new T.BufferGeometry(); group.clear(); place([x + 3, z + 2, 9, 0, -1.5]);
+        shape.setAttribute('position', new T.Float32BufferAttribute([x, y, z + 5, x + 6.25, y, z + 5, x + 6.25, y, z - 2, x, y, z - 2], 3)); shape.setIndex([0, 1, 2, 0, 2, 3]);
+        group.add(new T.Mesh(shape, plate)); out.plates.push(await count((r, g, b) => r > 240 && g < 20 && b > 240));
+      }
+      return out;
+    } finally {
+      for (const [m, a, o] of was) { m.material = a; m.renderOrder = o; }
+      road.polygonOffset = offset; road.needsUpdate = true; scene.remove(group); scene.background = background; renderer.asyncPipelines.on = true; pool.options.cover = true;
+    }
+  }
+  // A parked camera whose lens moves by part of a pixel in every frame, as light/temporal.js does it. Counts the culls
+  // until they stop, then compares the picture of every shift with the whole city.
+  async function parked(pose, change) {
+    const { computeHaltonOffsets } = await import('three/examples/jsm/tsl/utils/TAAUtils.js'), shifts = computeHaltonOffsets(32), { gpu } = pool;
+    const lens = i => { camera.updateProjectionMatrix(); const o = shifts[i % 32]; camera.setViewOffset(W, H, o[0] - .5, o[1] - .5, W, H); };
+    place(pose); const culls = [];
+    const run = async n => { const before = gpu.passes; for (let i = 0; i < n; i++) { lens(i); await shoot(plain); } return gpu.passes - before; };
+    try {
+      culls.push(await run(64), await run(32));
+      if (change) { change(); culls.push(await run(64), await run(32)); }
+      let differ = 0;
+      const all = [];
+      for (let i = 0; i < 32; i++) { lens(i); all.push(await shoot(plain)); }
+      pool.options.enabled = false;
+      for (let i = 0; i < 32; i++) { lens(i); const b = await shoot(plain), a = all[i]; for (let k = 0; k < a.length; k += 4) if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) differ++; }
+      return { culls, differ };
+    } finally { pool.options.enabled = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); }
+  }
+  return { compare, layers, front, parked, given, errors, pool, add, tiles, whole, pipelines: renderer.asyncPipelines,
+    remove(tx, tz) { for (const h of tiles.get(tx + ',' + tz) || []) pool.free(h); tiles.delete(tx + ',' + tz); },
     toggle(tx, tz, on) { for (const h of tiles.get(tx + ',' + tz)) h.vis.visible = on; } };
+}
+
+// The depth pass asks the wall shader itself where a wall is open, and takes nothing of what follows.
+{
+  globalThis.GPUShaderStage ??= {}; globalThis.GPUTextureUsage ??= {}; globalThis.GPUBufferUsage ??= {};
+  const { openings } = await import('../src/webgpu/cull/cover.js'), wall = JSON.parse(fs.readFileSync('public/data/streamer-shaders.json')).wall;
+  const text = name => wall.find(([n]) => n === name)[1], source = text('common') + '\nvoid main() {\nvec4 diffuseColor=vec4(1.);\n#include <color_fragment>\n' + text('color_fragment') + '\n}';
+  const cut = openings(source), main = cut.slice(cut.indexOf('void main'));
+  assert.ok(cut.includes('sill-.002') && cut.includes('(vR01W.xz-.05)') && !cut.includes('/relief openings'), 'the question for the openings is not the one of the wall any more');
+  assert.equal(main.split('{').length, main.split('}').length); assert.equal(main.match(/^#if/gm).length, main.match(/^#endif/gm).length);
+  assert.ok(main.length < text('color_fragment').length / 3, 'more than the openings is asked'); assert.equal(openings('void main() {}'), null);
 }
 
 const server = http.createServer((req, res) => {
@@ -117,6 +194,7 @@ try {
   const skipped = await page.evaluate('city.skipped');
   if (skipped) console.log('[SKIP] ' + skipped);
   else {
+    assert.deepEqual(await page.evaluate('city.given'), [108, 54, 0], 'arrays are emptied after the upload, shared ones once they were read');
     const check = async (name, pose, samples) => {
       const r = await page.evaluate(([p, s]) => city.compare(p, s), [pose, samples]);
       assert.deepEqual(await page.evaluate('city.errors'), [], name);
@@ -137,12 +215,37 @@ try {
     // Half a metre from a wall, then a step past its corner in one frame.
     const near = await check('behind a wall', [15, 1.5, 3, Math.PI]); await check('around the corner', [-3, 1.5, 3, Math.PI]);
     for (let i = 0; i < 6; i++) await check('walk ' + i, [-600 + i * 230, 147 - i * 50, 1.7, i * 1.3, .1]);
+    // The depth of the walls goes first. It must hide pixels before they are coloured, and change none.
+    const [bare, covered] = await page.evaluate(async () => { const p = [100, 100, 95, .8, -.5]; return [await city.layers(p, false), await city.layers(p, true)]; });
+    console.log(`a pixel of the city is coloured ${bare.toFixed(2)} times, ${covered.toFixed(2)} times behind the depth of the walls`);
+    assert.ok(covered < 1 + (bare - 1) * .5, 'walls behind walls are still coloured');
+    // Cars hide the city, whichever way the camera looks, and what lies on the road stays on top of it.
+    const [now, first, last] = await page.evaluate(async () => [await city.front(), await city.front(-1), await city.front(0)]);
+    console.log(`city pixels coloured behind cars, away from the origin and towards it: ${now.hidden} of ${now.cars}, by distance ${last.hidden}, city first ${first.hidden}. Plates ${now.plates}, by distance ${last.plates}, city first ${first.plates}`);
+    // Some edges of houses stand in front of a car and count as well.
+    assert.ok(Math.max(...now.hidden) < 100 && Math.min(...first.hidden) > 1000, 'the city is coloured behind cars');
+    assert.ok(Math.min(...now.plates) > 1000); assert.deepEqual(now.plates, first.plates, 'the road covers what lies on it');
+    // A camera at rest stops choosing after every shift of its lens was seen, and starts again when tiles change.
+    for (const [name, pose, change] of [['street', [-3, 20, 1.7, 0]], ['roof', [100, 100, 95, .8, -.5], true]]) {
+      const { culls, differ } = await page.evaluate(([p, c]) => city.parked(p, c ? () => city.toggle(-1, 0, false) : null), [pose, change]);
+      await page.evaluate(async () => { city.toggle(-1, 0, true); await city.whole(); });
+      console.log(`parked, ${name}: ${culls} culls in 64 and 32 pictures${change ? ', the same again after a tile left' : ''}, ${differ} pixels differ over 32 shifts`);
+      assert.ok(culls.every((n, i) => i % 2 ? n === 0 : n >= 32 && n < 45), 'a parked camera goes on choosing: ' + culls); assert.equal(differ, 0);
+    }
     await check('roof', [100, 100, 95, .8, -.5]); await check('bird', [0, 700, 350, 0, -.5]); await check('straight down', [0, 0, 300, 0, -1.5]);
     // Tiles leave and arrive. Freed slots are reused by other tiles.
     await page.evaluate(async () => { city.remove(0, 0); city.remove(-1, -1); city.toggle(-1, 0, false); await city.whole(); });
     await check('tiles removed', [-3, 20, 1.7, 0]);
     await page.evaluate(async () => { city.add(0, 0); city.add(4, 0); city.toggle(-1, 0, true); await city.whole(); });
     await check('tiles added', [-3, 20, 1.7, 0]);
+    // A page grows by copying itself, and gives memory back once most of its tiles are gone.
+    const room = () => page.evaluate(async () => (await city.pool.stats()).reduce((n, p) => n + p.room, 0));
+    const full = await room();
+    await page.evaluate(async () => { for (let x = -3; x < 3; x++) for (let z = -3; z < 3; z++) if (x || z) city.remove(x, z); city.remove(4, 0); await city.whole(); for (let i = 1; i < 9; i++) { city.pool.trim(i * 1e6); await city.whole(); } });
+    assert.ok(await room() < full * .4, `an almost empty city keeps room for ${await room()} of ${full} vertices`);
+    await check('tiles gone, pages shrunk', [40, 60, 90, .4, -.5]);
+    await page.evaluate(async () => { for (let x = -3; x < 3; x++) for (let z = -3; z < 3; z++) if (!city.tiles.has(x + ',' + z)) city.add(x, z); await city.whole(); });
+    await check('pages grown again', [-3, 20, 1.7, 0]);
     // The game draws one sample per pixel. With four, an edge may round differently, and a gap
     // narrower than a pixel is only as sure as the occluder depth, which has one sample.
     const share = all.reduce((s, r) => s + r.differ, 0) / all.reduce((s, r) => s + r.pixels, 0);

@@ -47,10 +47,24 @@ export async function mountUi(c) {
   /* 이 몸의 한 달 돈 흐름 (public/god/body.js monthOf, 모형 추정): 실수령, 생활비 몫, 저축, 배우자 벌이, 지역 물가와 계절 광열비 */
   function money(n) {
     const m = monthOf(n, Date.now()), w = v => fill(T.manWon, { n: (Math.round(v / 1e4) * 1e4).toLocaleString() });
-    const regNote = m.util?.extraWon > 0
-      ? ' ' + fill(T.bodyRegUtil, { r: m.region, u: m.util.label, v: w(m.util.extraWon) })
-      : (m.region && m.region !== '전국' ? ' ' + fill(T.bodyReg, { r: m.region }) : '');
-    return fill(T.bodyMoney, { i: w(m.net), c: w(m.C), s: w(m.save) }) + (m.gross ? ' ' + fill(T.bodyPay, { g: w(m.gross), a: w(m.ins), t: w(m.tax) }) : '') + (m.ye ? ' ' + fill(m.ye > 0 ? T.bodyYeUp : T.bodyYeDown, { v: w(Math.abs(m.ye)) }) : '') + (m.hi ? ' ' + fill(m.hi > 0 ? T.bodyHiUp : T.bodyHiDown, { v: w(Math.abs(m.hi)) }) : '') + (m.ei ? ' ' + fill(T.bodyEi, { v: w(m.ei) }) : '') + (m.pt ? ' ' + fill(T.bodyPt, { v: w(-m.pt) }) : '') + (m.rt ? ' ' + fill(T.bodyRt, { v: w(-m.rt) }) : '') + (m.ca ? ' ' + fill(T.bodyCa, { v: w(m.ca) }) : '') + (m.hb ? ' ' + fill(m.hbKind === '설날' ? T.bodyHbSeol : T.bodyHbChu, { v: w(m.hb) }) : '') + (m.sp ? ' ' + (m.sp.work ? fill(T.bodyDual, { v: w(m.sp.net) }) : T.bodySingle) : '') + regNote;
+    // 문장마다 따로 span 으로 둔다. 한 덩어리로 이으면 영어 사전(i18n)이 문장을 찾지 못해 낱말만 옮긴다.
+    return [
+      fill(m.save < 0 ? T.bodyMoneyDip : T.bodyMoney, { i: w(m.net), c: w(m.C), s: w(Math.abs(m.save)) }),
+      m.stock && fill(T.bodyStock, { v: w(+m.stock.toPrecision(2)) }),
+      m.gross && fill(T.bodyPay, { g: w(m.gross), a: w(m.ins), t: w(m.tax) }),
+      m.ye && fill(m.ye > 0 ? T.bodyYeUp : T.bodyYeDown, { v: w(Math.abs(m.ye)) }),
+      m.hi && fill(m.hi > 0 ? T.bodyHiUp : T.bodyHiDown, { v: w(Math.abs(m.hi)) }),
+      m.ei && fill(T.bodyEi, { v: w(m.ei) }),
+      m.cc && fill(T.bodyCc, { v: w(m.cc) }),
+      m.pt && fill(T.bodyPt, { v: w(-m.pt) }),
+      m.rt && fill(T.bodyRt, { v: w(-m.rt) }),
+      m.ct && fill(T.bodyCt, { v: w(-m.ct) }),
+      m.ca && fill(T.bodyCa, { v: w(m.ca) }),
+      m.pen && fill(T.bodyPen, { v: w(m.pen) }),
+      m.hb && fill(m.hbKind === '설날' ? T.bodyHbSeol : T.bodyHbChu, { v: w(m.hb) }),
+      m.sp && (m.sp.work ? fill(m.gross ? T.bodyDual : T.bodySpWork, { v: w(m.sp.net) }) : m.sp.net ? fill(T.bodySpOld, { v: w(m.sp.net) }) : T.bodySingle),
+      m.util?.extraWon > 0 ? fill(T.bodyRegUtil, { r: m.region, u: m.util.label, v: w(m.util.extraWon) }) : m.region && m.region !== '전국' && fill(T.bodyReg, { r: m.region }),
+    ].filter(Boolean).map(x => `<span>${x}</span>`).join(' ');
   }
   function body() {
     if (tab === 'me') {
@@ -81,7 +95,7 @@ export async function mountUi(c) {
     if (!h) return `<p class=lf-note>${T.noHome}</p><button class=lf-btn data-a="${on(() => { close(); G.phone?.().then(p => p.go?.('home')); })}">${T.openPhoneHome}</button>`;
     const d = homeD(), here = d <= J.homeR, s = sel != null ? sv.room.it[sel] : null, si = s && ITEM[s[0]], use = si && J.uses[si[9]];
     return `<div class=lf-home-hd><b>${esc(fill(T.homeName, { n: h.name }))}</b><span class=lf-decor>✨ ${fill(T.decor, { s: decor() })}</span></div>`
-      + `<p class=lf-note>${placing ? T.place : here ? T.atHome : fill(T.farHome, { d: d < 1000 ? round(d) + 'm' : (d / 1000).toFixed(1) + 'km' })}${here ? '' : ` <button class=lf-mini data-a="${on(() => { close(); G.teleport?.(h.x, h.z); })}">${T.goHome}</button>`}</p>`
+      + `<p class=lf-note>${placing ? T.place : here ? T.atHome : fill(T.farHome, { d: d < 1000 ? round(d) + 'm' : (d / 1000).toFixed(1) + 'km' })}${here ? '' : ` <button class=lf-mini data-a="${on(() => { close(); (G.safeTeleport || G.teleport)?.(h.x, h.z, h.name); })}">${T.goHome}</button>`}</p>`
       + `<div class=lf-row><button class="lf-btn party" data-a="${on(() => { close(); G.enterHome?.(); })}">${T.goIn3d}</button></div>`
       + `<div class=lf-room><canvas id=lf-cv width=480 height=330></canvas></div>`
       + (s ? `<div class=lf-sel><b>${si[1]} ${si[2]}</b>${use ? `<button class=lf-mini ${here ? '' : 'disabled'} data-a="${on(() => useItem(sel))}">${use[5] === 'zzz' ? '😴' : use[5]} ${use[0]}</button>` : ''}<button class=lf-mini data-a="${on(() => { s[3] = (s[3] + 1) % 2; if (!fits(s[0], s[1], s[2], s[3], sel)) s[3] = (s[3] + 1) % 2; save(); render(); })}">🔄 ${T.rotate}</button><button class=lf-mini data-a="${on(() => { placing = { id: s[0], r: s[3], from: sel }; render(); })}">✋ ${T.move}</button><button class="lf-mini warn" data-a="${on(() => sellItem(sel))}">💸 ${T.sell}</button></div>` : '')
@@ -200,7 +214,11 @@ export async function mountUi(c) {
       if (a[9] === 'cook') { if (!(await addWon(-J.cookCost))) return toast(T.noMoney); toast(fill(T.cooked, { p: J.cookCost.toLocaleString() })); }
       const [verb, need, ml, sk, xp, emo] = u;
       addNeeds(need); if (ml) addMl(ml); gainSk(sk, xp);
-      if (a[9] === 'sleep') { G.env?.applyTod?.(3); toast(T.slept); }
+      if (a[9] === 'sleep') { // 깃든 동안 하늘은 그 사람의 시계를 따른다. 밤이면 시계를 아침까지 넘기고 낮이나 함께하기에서는 그대로 둔다 (public/home/home.js 와 같은 규칙)
+        const N = typeof G.npc === 'function' ? G.npc() : G.npc, h = N?.life ? N.simH : null;
+        if (h == null) { G.env?.applyTod?.(3); toast(T.slept); }
+        else if (G.online?.hour == null && (h >= 18 || h < 5)) { toast(T.slept); N.skipBand(7); }
+      }
       me.bub = emo; me.bt = performance.now() / 1000 + 2.2;
       log(`${a[1]} ${verb}`); save(); pill(); checkGoal(); if (open && tab === 'home') render();
     }, 700);

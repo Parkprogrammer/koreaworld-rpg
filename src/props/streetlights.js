@@ -154,8 +154,9 @@ export function poolOverlapDims(pools) {
 // reads about as bright as the lit paving at its foot (estimate, not a photometric value).
 export const TREE_LAMP_R = 100, TREE_LAMP_K = 80, LED_Y = 9.91;
 // Lower lights that share the list (more): alley security lights on utility poles and the two ends of a bus shelter
-// canopy, as [height above the ground in m, strength against a street lamp]. Estimates fitted to their light pools.
-export const ALLEY_LAMP = [5.2, .3], SHELTER_LAMP = [2.4, .2];
+// canopy, as [height above the ground in m, strength against a street lamp]. Estimates fitted to their light pools: 3 to 5 lx along an alley
+// against about 15 on a street, but the low head puts more of it right below (street-glow.js).
+export const ALLEY_LAMP = [5.2, .42], SHELTER_LAMP = [2.4, .2];
 const _tlD = new Float64Array(17), _tlP = [];
 export function treeLampList(lamps, x, z, k, out, limit = 16, more) {
   let n = 0, cut = TREE_LAMP_R;
@@ -198,6 +199,28 @@ export function makePoolMesh(maxCount, poolMat, name, head = false) {
   return { poolGeo: g, pools: im };
 }
 
+// Foot of an instanced post standing at local y 0 (streetlights here, signal poles in traffic/index.js): rain splash and kerb dirt in an
+//   uneven band over the lowest 30 cm, broom and boot marks, rust blooming from chips at the very foot (amounts are estimates).
+//   Defines vPostY (local height) for later patches. Call after the material's other roughness patches.
+export function postFoot(s) {
+  s.vertexShader = patchShader(s.vertexShader, [
+    ['common', '#include <common>\nvarying float vPostY;\nvarying vec2 vPostA;'],
+    ['begin_vertex', '#include <begin_vertex>\nvPostY=position.y;\n#ifdef USE_INSTANCING\nvPostA=vec2(atan(position.z,position.x),(instanceMatrix[3].x+instanceMatrix[3].z)*.37);\n#else\nvPostA=vec2(atan(position.z,position.x),0.);\n#endif'],
+  ]);
+  s.fragmentShader = patchShader(s.fragmentShader, [
+    ['common', '#include <common>\nvarying float vPostY;\nvarying vec2 vPostA;\nfloat pH(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}'],
+    ['roughnessmap_fragment', /* glsl */ `#include <roughnessmap_fragment>
+        vec2 pa=vec2(vPostA.x*6.,vPostY*14.);
+        float sp=pH(floor(pa)+floor(vPostA.y)),sp2=pH(floor(pa*vec2(2.,3.))+7.);
+        float band=1.-smoothstep(.12+.16*sp,.3+.06*sp2,vPostY);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.1,.085),band*(.55+.35*sp2));
+        float rst=step(.86,sp)*step(.35,sp2)*(1.-smoothstep(.05,.22,vPostY));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.13,.06),rst*.85);
+        roughnessFactor=max(roughnessFactor,band*.9);`],
+    ['metalnessmap_fragment', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-band*.8;'],
+  ]);
+}
+
 export function createStreetlights({ scene, manifest, heightAt, coverAt, streamer, coll, isLowSpec, zones, getPoles }) {
   const maxCount = 600, geo = buildPoleGeometry(), uGlow = { value: 0 };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.55 });
@@ -205,17 +228,11 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     streetLight(s);
     s.uniforms.uGlow = uGlow;
     // Pavement grime fades up the post. Keep it off the light and arm.
-    s.vertexShader = patchShader(s.vertexShader, [
-      ['common', '#include <common>\nvarying float vPostY;'],
-      ['begin_vertex', '#include <begin_vertex>\nvPostY=position.y;'],
-    ]);
-    s.fragmentShader = patchShader(s.fragmentShader, [
-      ['common', '#include <common>\nvarying float vPostY;'],
-      ['roughnessmap_fragment', `#include <roughnessmap_fragment>
+    s.fragmentShader = patchShader(s.fragmentShader, [['roughnessmap_fragment', /* glsl */ `#include <roughnessmap_fragment>
         float grit=1.-smoothstep(.04,.78,vPostY);
         diffuseColor.rgb*=1.-grit*vec3(.39,.45,.51);
-        roughnessFactor=mix(roughnessFactor,.84,grit);`],
-    ]);
+        roughnessFactor=mix(roughnessFactor,.84,grit);`]]);
+    postFoot(s);
     s.fragmentShader = patchShader(s.fragmentShader, [['common', '#include <common>\nuniform float uGlow;'], ['emissivemap_fragment', TM.poleEmissive || '#include <emissivemap_fragment>']]);
   };
   const poles = new THREE.InstancedMesh(geo, mat, maxCount);
@@ -233,7 +250,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   poolMat.uniforms.uTrace = tracePass;
   poolMat.uniforms.uPool = { value: 1 };
   poolMat.fragmentShader = poolMat.fragmentShader.replace('void main(){', 'uniform float uTrace,uPool;varying float vK;void main(){')
-    .replace('#include <tonemapping_fragment>', `
+    .replace('#include <tonemapping_fragment>', /* glsl */ `
       gl_FragColor.rgb*=vK;
       // The city light map (app-ext/street-glow.js) lights the ground
       // and draws the lamp heads.
@@ -253,22 +270,23 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   const { poolGeo, pools } = makePoolMesh(maxCount, poolMat, 'streetlight-pools', !!TM.lampVert);
   const head = typeAttribute(poolGeo, maxCount);
   pools.frustumCulled = true;
-  // 골목 보안등: 골목 전봇대(street-poles, 35 m 간격 추정 배치)의 약 60%에 작은 빛 웅덩이(밤에만, 같은 재질, Draw Call +1).
+  // 골목 보안등: 골목 전봇대(street-poles, 40 m 간격 추정 배치)마다 작은 빛 웅덩이(밤에만, 같은 재질, Draw Call +1).
+  //   전봇대 모양마다 등이 달려 켜지므로(app-ext/road-models.js) 모두 바닥을 비춘다. 웅덩이 판이 안 맞는 비탈도 빛 지도에는 넣는다.
   //   서울 이면도로는 전봇대에 보안등을 다는 경우가 많다(위치는 추정, 실측 아님). 전봇대 목록이 바뀔 때만 다시 쓴다.
   const AL_MAX = 900, { poolGeo: alGeo, pools: alPools } = makePoolMesh(AL_MAX, poolMat, 'alley-light-pools');
   alPools.frustumCulled = true; scene.add(alPools); warmHidden(pools); warmHidden(alPools);
-  let alItems = null, mapped = false;
+  let alItems = null, mapped = false, shelter = [], paths = [], lanes = [];
+  const others = () => { near[1] = [...shelter, ...paths, ...lanes]; tlV = NaN; };
   const near = [[], []];
   const alleyRebuild = items => {
     alItems = items; let n = 0;
     near[0] = []; tlV = NaN;
     for (const q of items || []) {
-      if (n >= AL_MAX) break;
-      if (((Math.sin(q.x * 12.9898 + q.z * 78.233) * 43758.5453) % 1 + 1) % 1 > 0.6) continue;
-      const nx = Mcos(q.yaw), nz = -Msin(q.yaw), pm = tiltPool(q.x - nx * 1.6, q.z - nz * 1.6, q.yaw, 2, 0.27, 4.2, 6, POOL_EDGE, 0.35);
+      const hx = q.x - Mcos(q.yaw) * 1.6, hz = q.z + Msin(q.yaw) * 1.6;
+      near[0].push({ hx, hz, y: q.y, h: ALLEY_LAMP[0], dim: ALLEY_LAMP[1] });
+      const pm = n < AL_MAX && tiltPool(hx, hz, q.yaw, 2, 0.27, 4.2, 6, POOL_EDGE, 0.35);
       if (!pm) continue;
       const e = pm.elements; e[4] *= .62; e[5] *= .62; e[6] *= .62;
-      near[0].push({ hx: e[12], hz: e[14], y: e[13], h: ALLEY_LAMP[0], dim: ALLEY_LAMP[1] });
       alPools.setMatrixAt(n++, pm);
     }
     alPools.count = n; alPools.instanceMatrix.needsUpdate = true; alPools.computeBoundingSphere();
@@ -278,16 +296,18 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   // 작업 공간 둘을 번갈아 쓴다: 계산이 여러 프레임에 걸치는 동안 지금 세운 등(placedLamps, 같은 등 객체)을 건드리지 않게
   const matrix = new THREE.Matrix4(), scratches = [createStreetlightPlacementScratch(), createStreetlightPlacementScratch()];
   let scrI = 0, job = null;
-  const isBlocked = createPropBlocker({ manifest, streamer, coll, heightAt }), tiltPool = createTiltPool({ streamer, heightAt, coverAt });
+  const offLimits = createPropBlocker({ manifest, streamer, coll, heightAt }), tiltPool = createTiltPool({ streamer, heightAt, coverAt });
+  // A 10 m pole would pierce a building that stands over the road.
+  const isBlocked = (x, z, ...a) => coll?.roofAt?.(x, z, 1e9) > -1e8 || offLimits(x, z, ...a);
   // [BLDG-B] pavement at a lamp foot (collider kind 2), for c3 roads with no sidewalk ribbon (streetlight-placement.js pavedAt)
-  const pavedAt = coll?.kindAt ? (x, z) => coll.kindAt(x, z) === 2 : null;
+  const pavedAt = coll?.kindAt ? (x, z) => coll.kindAt(x, z) === 2 : null, asphaltAt = coll?.kindAt ? (x, z) => coll.kindAt(x, z) === 1 : null;
   let bx, bz, lastCommit, lastLit, sinceRebuild = Infinity, disposed = false, radius = 0, placedLamps = [], version = 0, tlV, tlG, tlX, tlZ;
 
   // 다시 놓기는 여러 프레임(프레임당 3 ms)에 나눠 계산하고 다 되면 한 프레임에 바꿔 단다(차 속도로 달리면 0.5 초마다 40 ms쯤 멈췄다).
-  // requestAnimationFrame이 없거나(node 시험) 처음이면 바로 끝낸다
+  // requestAnimationFrame이 없으면(node 시험) 바로 끝낸다
   function rebuild(x, z, sync) {
     scrI ^= 1;
-    job = { x, z, g: placeStreetlightsSteps({ roads: [...streamer.roadWaysAround(x, z, radius + 60), ...(zones?.litRoads?.() ?? [])], cx: x, cz: z, R: radius, maxCount, heightAt, coverAt, isBlocked, requireSidewalk: true, pavedAt }, scratches[scrI]) };
+    job = { x, z, g: placeStreetlightsSteps({ roads: [...streamer.roadWaysAround(x, z, radius + 60), ...(zones?.litRoads?.() ?? [])], cx: x, cz: z, R: radius, maxCount, heightAt, coverAt, isBlocked, requireSidewalk: true, pavedAt, asphaltAt }, scratches[scrI]) };
     stepJob(sync ? Infinity : 3);
   }
   function stepJob(ms) {
@@ -338,15 +358,16 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     sinceRebuild += dt;
     if (job) stepJob(3);
     else if (!streamer?.isFastFlight?.() && (nextRadius !== radius || !(Mhypot(p.x - bx, p.z - bz) < 110) || (commit !== lastCommit && sinceRebuild >= 0.5) || zones?.litVersion !== lastLit)) {
-      lastCommit = commit; lastLit = zones?.litVersion; sinceRebuild = 0; radius = nextRadius; rebuild(p.x, p.z, typeof requestAnimationFrame === 'undefined' || bx === undefined);
+      lastCommit = commit; lastLit = zones?.litVersion; sinceRebuild = 0; radius = nextRadius; rebuild(p.x, p.z, typeof requestAnimationFrame === 'undefined');
     }
     stepTodGlow(uGlow, tod, dt);
     { const g = uGlow.value * uGlow.value; if (tlV !== version || tlG !== g || tlX !== p.x || tlZ !== p.z) { tlV = version; tlG = g; tlX = p.x; tlZ = p.z; treeLampList(placedLamps, p.x, p.z, mapped ? 0 : g * TREE_LAMP_K, treeLamps.value, isLowSpec() ? 8 : 16, near); } }
     poles.visible = poles.count > 0;
-    pools.visible = pools.count > 0 && uGlow.value > 0.01;
+    // The light map replaces the painted pools. Drawing them black would still fill the road.
+    pools.visible = !mapped && pools.count > 0 && uGlow.value > 0.01;
     const it = getPoles?.();
     if (it && it !== alItems && uGlow.value > 0.01) alleyRebuild(it);
-    alPools.visible = alPools.count > 0 && uGlow.value > 0.01;
+    alPools.visible = !mapped && alPools.count > 0 && uGlow.value > 0.01;
   }
 
   return {
@@ -358,7 +379,12 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     set mapped(on) { if (on !== mapped) { mapped = on; poolMat.uniforms.uPool.value = +!on; tlV = NaN; } },
     get version() { return version; },
     // Not a placement change: the version stays, only the lamp list is built again.
-    shelterLamps(list) { near[1] = list; tlV = NaN; },
+    shelterLamps(list) { shelter = list; others(); },
+    // Low lamps along park paths (props-ext/park-planting.js), same row form.
+    pathLamps(list) { paths = list; others(); },
+    // Security lights of lanes without a utility pole (props-ext/lane-lamps.js).
+    laneLamps(list) { lanes = list; others(); },
+    get mapped() { return mapped; },
     dispose() {
       if (disposed) return;
       disposed = true; job = null; scene.remove(poles, pools, alPools); alPools.dispose(); alGeo.dispose();

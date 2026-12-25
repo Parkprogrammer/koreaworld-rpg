@@ -1,10 +1,9 @@
-// Exercise the real interaction and avatar in their in-game update order, without a GPU.
+// Seats indoors: the real interaction and what the player is doing (avatar/avatar-motion.js) in their in-game order, with a citizen's skeleton on the chair.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { makeGeo, getSh, lruG } from '../src/streamer.js';
-import { collection } from '../public/avatar/collection.js';
+import { createMotion } from '../public/avatar/avatar-motion.js';
+import { personDouble } from './helpers/person-double.mjs';
 import { buildInterior, LAYER } from '../public/interact/interiors.js';
 import { createCityInteract, shopEntry } from '../public/interact/city-interact.js';
 
@@ -19,18 +18,43 @@ globalThis.addEventListener = () => {};
 globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, getElementById: element, body: element(), head: element(), createElement: element, addEventListener() {} };
 const read = p => fs.readFileSync(new URL(p, document.baseURI));
 globalThis.fetch = async p => new Response(read(p));
-class FileLoader extends GLTFLoader {
-  async loadAsync(p) { const b = read(p); return this.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''); }
-}
-globalThis.__koopLib = { THREE, GLTFLoader: FileLoader, lruG, getSh, makeGeo, ldJ: () => null, mkEl: element };
-const AV = await import('../public/avatar/avatar.js');
-await AV.loadAvatarMeta();
-AV.setAvatarUi(JSON.parse(read('data/world-static.json')).avatarUi);
 const pos = new THREE.Vector3(), person = new THREE.Group(), keys = new Set(), velVec = new THREE.Vector3();
 const st = { mode: 'walk', pos, onGround: true, vy: 0, yaw: 0 };
 const getPerson = () => person;
-const av = AV.createAvatarManager({ st, skins: { casual: person }, getPerson });
+const motion = createMotion(), mo = motion.mo, av = { ready: true, sit: height => motion.sit(height) };
 const city = await createCityInteract({ st, keys, getPerson, velVec, avatar: () => av, npc: () => null, traffic: () => null, toast() {} });
+
+// A cancelled trip leaves the same arrival marker in place. A successful
+// outdoor trip replaces it and must not snap back during the next walk tick.
+{
+  const bench = { kind: 'seat', x: 11, y: 3, z: 2, yaw: .2, seatHeight: .45 };
+  st.tpFrom = [9, 7, 123, 'travel'];
+  city.run(bench);
+  assert.ok(st.seat(1 / 60));
+  assert.ok(st.seat(1 / 60));
+  assert.deepEqual(pos.toArray(), [11, 3, 2]);
+  st.tpFrom = [11, 2, 904, 'search'];
+  pos.set(1480, 6, -830);
+  assert.equal(st.seat(1 / 60), false);
+  assert.deepEqual(pos.toArray(), [1480, 6, -830]);
+  assert.equal(st.seat, null);
+  city.run({ ...bench, r: 1.75 });
+  assert.equal(st.seat, null, 'stale bench action after travel');
+  pos.set(11, 3, 2.78);
+  city.run({ ...bench, r: 1.75 });
+  assert.equal(st.seat(1 / 60), true);
+  // Close by nobody jumps onto the bench: the body walks, turns and lowers itself, and gets up before it walks off.
+  let last = pos.clone(), sat = 0;
+  for (; sat < 240 && pos.distanceTo(new THREE.Vector3(11, 3, 2)) > .001; sat++) { assert.ok(st.seat(1 / 60)); assert.ok(pos.distanceTo(last) < .06); last.copy(pos); }
+  assert.ok(sat > 30 && sat < 240, `sat down after ${sat} frames`);
+  keys.add('KeyW');
+  let up = 0; while (st.seat?.(1 / 60) && up < 120) up++;
+  assert.ok(up > 10 && up < 60, `stood up after ${up} frames`);
+  keys.delete('KeyW');
+  delete st.tpFrom;
+  pos.set(0, 0, 0);
+  st.yaw = 0;
+}
 
 // The top surface under the center of the seat is measured independently of the action.
 const J = JSON.parse(read('data/city-interact.json')), seats = {};
@@ -61,99 +85,23 @@ for (const sk of new Set([...seated, ...Object.keys(J.rooms)])) {
   room.dispose();
 }
 
-const point = new THREE.Vector3(), inv = new THREE.Matrix4(), dt = 1 / 60;
-const floor = 37.25;
-let maxGap = 0, maxSole = 0, maxHand = 0, tips = 0;
-function probeHands(person, legs, who) {
-  legs.computeBoundingSphere();
-  for (const side of ['L', 'R']) {
-    // Only the skirt has a hem running across both legs. All five distal
-    // joints must land above the folds, including the inward thumb.
-    const names = legs.name === 'Cube016_1'
-      ? ['Middle2', 'Middle3', 'Index3', 'Ring3', 'Pinky3', 'Thumb3'] : ['Middle2'];
-    for (const joint of names) {
-      person.getObjectByName(joint + side).getWorldPosition(ray.ray.origin);
-      ray.ray.origin.y += .15;
-      const distance = ray.intersectObject(legs, false)[0]?.distance - .15;
-      assert.ok(distance >= 0 && distance < .052, who + ' to thigh ' + joint + side + ' ' + distance);
-      maxHand = Math.max(maxHand, distance);
-      if (joint !== 'Middle2') tips++;
-    }
-  }
-}
-function support(person, height, who, settled) {
-  person.updateMatrixWorld(true);
-  inv.copy(person.matrixWorld).invert();
-  let contact = Infinity, legs;
-  const soles = [Infinity, Infinity];
-  person.traverseVisible(m => {
-    if (!m.isSkinnedMesh) return;
-    // The pleated formal garment is a separate shell in its GLB.
-    if (m.name.endsWith('_Legs') || m.name === 'Cube016_1') legs = m;
-    for (let i = 0; i < m.geometry.attributes.position.count; i++) {
-      m.getVertexPosition(i, point).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
-      if (Math.abs(point.x) < .16 && Math.abs(point.z) < .16) contact = Math.min(contact, point.y);
-      const side = point.x < 0 ? 0 : 1;
-      soles[side] = Math.min(soles[side], point.y);
-    }
-  });
-  if (height <= .47) {
-    for (const y of soles) {
-      assert.ok(Math.abs(y) < .012, who + ' sole above/below ground ' + y);
-      maxSole = Math.max(maxSole, Math.abs(y));
-    }
-  } else assert.ok(soles.every(y => y > .1), who + ' feet naturally dangle on a tall stool');
-  if (!settled) return;
-  // Allow for fabric thickness across the different outfits.
-  const gap = Math.abs(contact - height);
-  assert.ok(gap < .03, who + ' contact ' + contact + ' chair ' + height);
-  maxGap = Math.max(maxGap, gap);
-
-  // Probe the deformed garment directly below the middle finger.
-  // Looking only at wrist height misses hands spread on either side of the lap.
-  assert.ok(legs, who + ' needs a visible lap surface');
-  probeHands(person, legs, who);
-}
-ray.layers.set(0);
-const outfits = [...collection.slice(0, 2), collection.find(p => p.legs === 'f-formal-legs')];
-for (const outfit of outfits) for (const ht of [-2, 0, 2]) {
-  assert.ok(await av.apply({ ...outfit, ht }, false));
-  assert.equal(av.profile.ht, ht);
+// The player goes down onto each kind of chair, stays at its height and stands up again when a key is pressed.
+const dt = 1 / 60, floor = 37.25, point = new THREE.Vector3(); let poses = 0, worst = 0;
+for (const [sex, scale] of [['m', .95], ['m', 1.05], ['f', .94], ['f', 1.04]]) {
+  const body = personDouble({ body: sex }, { scale }), c = { gaitMode: 0, st: {} }; body.obj.name = 'seoul-quaternius-avatar'; person.add(body.obj);
+  const step = () => { motion.step(dt, st, null, 0, false); c.sit = mo.sitW > .02 && !!mo.seatHeight; c.st.seatHeight = mo.seatHeight; body.step(dt, 0, undefined, c); };
   for (const [x, z, yaw, seatHeight] of [seats.food[0], seats.meat[2], seats.cafe[0]]) {
     city.run({ kind: 'seat', x, z, y: floor, yaw, seatHeight });
-    for (let i = 0; i < 90; i++) {
-      assert.ok(st.seat(dt));
-      av.update(dt, st, {}, velVec);
-      city.update(dt);
-      if (i === 5 && seatHeight <= .47) support(person, seatHeight, outfit.body + ' lowering', false);
-    }
-    assert.equal(person.position.y, floor, 'interaction must not lower the avatar a second time');
-    assert.equal(person.rotation.y, yaw);
-    support(person, seatHeight, outfit.body + ' ht=' + ht, true);
-    keys.add('KeyW');
-    assert.equal(st.seat(dt), false);
-    keys.clear();
-    for (let i = 0; i < 60; i++) av.update(dt, st, {}, velVec);
-    assert.ok(person.getObjectByName('UpperLegL').getWorldPosition(point).y > floor + .74, 'stands after walking');
+    let part = 0; for (let i = 0; i < 240; i++) { assert.ok(st.seat(dt)); step(); city.update(dt); if (mo.sitW > 0 && mo.sitW < 1) part++; }
+    assert.ok(part > 3, 'sits down, not all at once');
+    assert.deepEqual([mo.sitW, mo.seatHeight], [1, seatHeight]); assert.equal(person.position.y, floor, 'the interaction does not lower the body itself'); assert.equal(person.rotation.y, yaw);
+    person.updateMatrixWorld(true);
+    // the pelvis joint is some 9 cm above what somebody sits on (people/poser.js)
+    const hips = body.obj.getObjectByName('Body').getWorldPosition(point).y - floor - .09, gap = Math.abs(hips - seatHeight); worst = Math.max(worst, gap); assert.ok(gap < .03, `${sex} ${scale}: ${hips.toFixed(3)} on a seat of ${seatHeight}`);
+    if (seatHeight <= .47) for (const n of ['FootL', 'FootR']) { const y = body.obj.getObjectByName(n).getWorldPosition(point).y - floor; assert.ok(y > .03 && y < .16, `${sex} ${scale}: ankle at ${y.toFixed(3)}`); }
+    keys.add('KeyW'); for (let i = 0; st.seat?.(dt); i++) assert.ok(i < 60, 'stands up within a second'); keys.clear(); for (let i = 0; i < 60; i++) step(); person.updateMatrixWorld(true);
+    assert.ok(mo.sitW === 0 && body.obj.getObjectByName('UpperLegL').getWorldPosition(point).y > floor + .7, 'stands after walking'); poses++;
   }
+  body.dispose();
 }
-// Include the citizen path and all four seat styles on the same rig.
-for (const [hs0, heightM] of [1.32, 1.49, 1.76, 1.87].entries()) {
-  const d = await av.makeDouble({ ...outfits[2], heightM, bw: [2,-2,-1,1][hs0] });
-  const state = { x:0, y:0, z:0, yaw:0, _gy:0, hs0, sit:true, st:{ seatHeight:.462 },
-    wt:9, gesture:'none', gaitMode:-2, hdY:0, p:.2, pq:.3 };
-  for (let i = 0; i < 45; i++) d.step(1/30, 0, undefined, state);
-  d.obj.updateMatrixWorld(true);
-  const skirt = d.obj.getObjectByName('Cube016_1');
-  probeHands(d.obj, skirt, 'citizen ' + heightM);
-  // The front edge of the central slat used to show through the rear
-  // panel of the seated garment. Check the fabric below the hands.
-  if (hs0 === 3) for (const x of [-.06, -.05, -.04]) {
-    ray.ray.origin.set(x, .58, .106);
-    const y = ray.intersectObject(skirt, false)[0]?.point.y;
-    assert.ok(y > state.st.seatHeight, 'bench through fabric at ' + x + ', height ' + y);
-  }
-  d.dispose();
-}
-assert.equal(tips, 130);
-console.log('Indoor seats', Object.values(seats).flat().length, 'chair surfaces, 27 player and 4 citizen poses, max gaps in metres', { maxGap, maxSole, maxHand, tips });
+console.log(`Indoor seats: ${Object.values(seats).flat().length} chair surfaces, ${poses} people on them, hips within ${(worst * 1000).toFixed(0)} mm`);

@@ -14,12 +14,16 @@ function lighting(f, rate, shutter) {
   if (rate < 0) return bits;
   for (let j = 0; j < f.n; j++) {
     const bay = f.bay + j * f.dir;
-    if (sample(f.seed, bay, 29) <= shutter || sample(f.seed, bay, 0) > rate) continue;
+    if (!(f.open >> j & 1) && (sample(f.seed, bay, 29) <= shutter || sample(f.seed, bay, 0) > rate)) continue;
     const ct = sample(f.seed, bay, 31);
     bits |= (ct < .38 ? 1 : ct < .70 ? 2 : 3) << (4 + 2 * j);
   }
   return bits;
 }
+
+// Share of shops that keep their shutters down: 5% early in the evening, 22% from about 23:00
+// (estimate). The same curve as "shut" in the shop shader and shutShare in shop-frames.js.
+export const shutShare = rate => .22 - .17 * fade((rate - .8) / .12);
 
 // A coarse extent is enough to skip most adjacent tiles. Keep only
 // the four numbers per geometry, including any long shop overhangs.
@@ -31,13 +35,12 @@ function bounds(p) {
   }
   return { l, h, b, t };
 }
-function gather(geo, x, z, out, seen, cache) {
-  const { position, normal, uv } = geo.attributes;
+function gather(geo, x, z, out, seen, cache, r = RADIUS + 12) {
+  const { position, normal, uv } = geo.attributes, open = geo.userData?.open;
   if (!uv || !normal) return;
   const p = position.array, n = normal.array, t = uv.array;
-  // The broad phase is refreshed after 10 m. Its margin exceeds the
+  // The broad phase is refreshed after 10 m. Its margin of 12 m exceeds the
   // maximum drift of the cached centre in either axis.
-  const r = RADIUS + 12;
   let box = cache.get(geo);
   if (!box) cache.set(geo, box = bounds(p));
   if (box.l > x+r || box.h < x-r || box.b > z+r || box.t < z-r) return;
@@ -63,14 +66,32 @@ function gather(geo, x, z, out, seen, cache) {
       out.n++;
       f.next = prev; seen.set(id, f);
       f.x = cx; f.z = cz; f.y = y; f.h = h; f.nx = nx; f.nz = nz; f.n = bays;
+      f.open = 0;
+      if (open?.size && !k) for (let j = 0; j < bays; j++) if (open.has(i/3*4 + (dir < 0 ? bays - 1 - j : j))) f.open |= 1 << j;
       f.seed = (block-1)>>1; f.dir = dir; f.bay = round(t[j]) + k + (dir < 0 ? bays - 1 : 0);
     }
   }
 }
 
+// Lit fronts as rows for the ground light map (glowSources in public/app-ext/street-glow.js): one for
+// about 5 m of front, as strong as the share of it that is lit. They already follow the hour.
+export function litFronts(faces, n, rate, shutter) {
+  const rows = [];
+  for (let k = 0; k < n; k++) {
+    const f = faces[k], bits = lighting(f, rate, shutter), bay = f.h * 2 / f.n, step = max(1, round(5 / bay));
+    for (let i = 0; i < f.n; i += step) {
+      const end = min(f.n, i + step);
+      let lit = 0, at = 0;
+      for (let j = i; j < end; j++) if (bits >> (4 + 2 * j) & 3) { lit++; at += (j + .5) * bay - f.h; }
+      if (lit) rows.push([f.x - f.nz * at / lit, f.z + f.nx * at / lit, f.y + 2.9, '', 0, f.nx, f.nz, 1, 1.2 * min(1, lit * bay / 4.5), 1.3, true]);
+    }
+  }
+  return rows;
+}
+
 export function createShopSpill(loaded) {
   const value = new Float32Array(SHOP_EDGES * 8);
-  const keys = [], refs = [], faces = [], picks = [], seen = new Map(), cache = new WeakMap();
+  const keys = [], refs = [], opens = [], faces = [], picks = [], seen = new Map(), cache = new WeakMap();
   let lastLimit, px = Infinity, pz = Infinity, tx, tz, oldY, oldX, oldZ, lf, lg, lr, ls;
   function update(cam, night, retail, limit = SHOP_EDGES) {
     const m = cam.matrixWorld.elements, x = m[12], y = m[13], z = m[14], fx = -m[8], fz = -m[10];
@@ -86,7 +107,8 @@ export function createShopSpill(loaded) {
     for (let i = 0; i < keys.length; i++) {
       const e = loaded.get(keys[i]);
       const g = (e?.waiting ? e.back : e)?.group?.userData.shopGeo;
-      if (g !== refs[i]) { refs[i] = g; dirty = true; }
+      const o = g?.userData?.open;
+      if (g !== refs[i] || o !== opens[i]) { refs[i] = g; opens[i] = o; dirty = true; }
     }
     if (dirty) {
       px = x; pz = z;
@@ -94,7 +116,7 @@ export function createShopSpill(loaded) {
       for (const g of refs) if (g) gather(g, px, pz, faces, seen, cache);
     }
     const d = fade((night-.2)/.72), rate = night <= .24 ? -1 : retail*(.26+.74*d*d);
-    const shutter = night > .85 ? .22 : .05;
+    const shutter = night > .85 ? shutShare(retail) : .05;
     if (!dirty && limit === lastLimit && oldX === x && oldZ === z && oldY === y && lf === fx && lg === fz && lr === rate && ls === shutter) return;
     lastLimit = limit; oldX = x; oldZ = z; oldY = y; lf = fx; lg = fz; lr = rate; ls = shutter;
     picks.length = 0;
@@ -131,5 +153,22 @@ export function createShopSpill(loaded) {
     }
     value.fill(0, offset);
   }
-  return { value, update };
+  // Painted shops within 170 m, for the light map.
+  let rows = [], was = '', old = [];
+  function fronts(cx, cz) {
+    if (!(lr > 0)) { was = ''; return rows = []; }
+    const tiles = [];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const e = loaded.get((floor(cx/TILE)+i)+','+(floor(cz/TILE)+j)), g = (e?.waiting ? e.back : e)?.group?.userData.shopGeo;
+      if (g) tiles.push(g);
+    }
+    const key = [cx, cz, lr.toFixed(2), ls.toFixed(2), ...tiles.map(g => g.userData?.open?.size || 0)].join();
+    if (key === was && tiles.length === old.length && tiles.every((g, i) => g === old[i])) return rows;
+    was = key; old = tiles;
+    const all = [], met = new Map();
+    all.n = 0;
+    for (const g of tiles) gather(g, cx, cz, all, met, cache, 170);
+    return rows = litFronts(all, all.n, lr, ls);
+  }
+  return { value, update, fronts };
 }

@@ -261,6 +261,11 @@
           "date": "2026-12-21",
           "ko": "자동차, 가로등, 신호등과 정류장에 햇빛 방향을 따르는 그림자를 더하고 구름 낀 낮에도 사람과 차의 그림자가 보이도록 해 주셔서 감사합니다.",
           "en": "Thank you for casting shadows from vehicles, streetlights, traffic signals and bus stops and keeping people and vehicle shadows visible on cloudy days."
+        },
+        {
+          "date": "2026-12-23",
+          "ko": "밤 가로등 아래 사람과 차의 그림자, 젖은 길에서 차 뒤에 이는 물보라, 비 올 때 우산을 드는 시민과 눈비 속 랜드마크 앞마당을 사실적으로 다듬어 주셔서 감사합니다.",
+          "en": "Thank you for lamp shadows at night, spray behind cars on wet roads, citizens who open umbrellas in the rain, and snow and rain on landmark forecourts."
         }
       ],
       "github": "Parkprogrammer"
@@ -406,6 +411,16 @@
           "date": "2026-12-22",
           "ko": "스카이 슈트로 빠르게 날 때 얇은 벽과 다리 난간을 뚫는 문제를 고쳐 주셨습니다. 비스듬히 다가가면 벽을 따라 날 수 있고 위에서 내려오면 옥상에 착지할 수 있습니다. 고맙습니다.",
           "en": "Thank you for stopping the Sky Suit at thin walls and bridge rails at speed. Pilots can still glide along a wall and land on a roof from above."
+        },
+        {
+          "date": "2026-12-23",
+          "ko": "카이스트 본원의 이름 있는 건물 125개를 캠퍼스 게임에서 옮겨 와 실제 배치와 땅 높이에 맞춰 세워 주셔서 고맙습니다.",
+          "en": "Thank you for bringing the 125 named buildings of the KAIST main campus over from the campus game and setting them on the real ground."
+        },
+        {
+          "date": "2026-12-23",
+          "ko": "주요 장소 이름표, 에셋 제출 화면 수정, 전국 17개 시도의 경기 회복 비교, 레이싱 고스트와 리플레이를 더해 주셔서 고맙습니다.",
+          "en": "Thank you for place name labels, fixes to the asset upload page, a recovery comparison for all 17 regions, and racing ghosts with replays."
         }
       ]
     },
@@ -468,6 +483,25 @@
       ]
     },
     {
+      "id": "eetaekim-heritage-codex",
+      "name": "Codex (PRs #593, #972, #992, #1006 and #1376)",
+      "kind": "machine",
+      "owner": "eetaekim",
+      "match": [],
+      "commitMatch": {
+        "hash": "63dc9f4a8bd6ff91",
+        "commits": [
+          "8c21e04f4322632a9ffa614ba2ab635f24e0bbcf",
+          "a1b227f301aa3e92bf90f8cd522031701690f724",
+          "fa3a74fe3f5ddb3af4df6ff4fd1e7bb5e8ffdc88",
+          "7bc81247cb0e9f95adadcb718696d85a90a167f8",
+          "3eb83b7140fe35e42734a017e513b244df5b81d9",
+          "caad0a81049aeb9594b0356cac939aaf32ba61ce",
+          "6e79a986d56c298780a29fce4217debbeb8ad12a"
+        ]
+      }
+    },
+    {
       "id": "pilab-mac",
       "name": "PILab asset machine",
       "kind": "machine",
@@ -497,6 +531,34 @@
       "name": "GitHub Actions",
       "kind": "bot",
       "match": ["e7cd911927c7d1ac"]
+    },
+    {
+      "id": "usingcolor",
+      "name": "usingcolor",
+      "github": "usingcolor",
+      "kind": "human",
+      "match": [],
+      "notes": [
+        {
+          "date": "2026-12-24",
+          "en": "Thank you for rebuilding Seongsu Bridge with its real wall piers and portals, so the bridge stands where and how it does over the Han.",
+          "ko": "성수대교의 실제 벽식 교각과 출입부를 다시 세워 한강 위 다리가 실제 자리와 모양대로 서도록 해 주셔서 감사합니다."
+        }
+      ]
+    },
+    {
+      "id": "acensia",
+      "name": "acensia",
+      "github": "acensia",
+      "kind": "human",
+      "match": ["dc07b4986a2b0f46"],
+      "notes": [
+        {
+          "date": "2026-12-24",
+          "en": "Thank you for the world patrol, agents that walk the game at eye level, check what they find against real sources and propose fixes with before and after views.",
+          "ko": "사람 눈높이로 게임 세상을 걸으며 찾은 오류를 실제 자료와 대조하고 고치기 전후 화면과 함께 수정을 제안하는 월드 패트롤을 만들어 주셔서 감사합니다."
+        }
+      ]
     }
   ]
 }

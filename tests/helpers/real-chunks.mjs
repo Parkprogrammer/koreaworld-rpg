@@ -26,11 +26,13 @@ export function chunkSourceKey(read = url => readFileSync(url, 'utf8')) {
     if (url.href === workerUrl.href) {
       checked = source.replaceAll('import(/* @vite-ignore */ m.sm)', '')
         .replaceAll('import(/* @vite-ignore */ m.walls)', '')
+        .replace('m.also.map(u => fetch(u))', '') // a browser only asks early for tables of m.sm
         .replaceAll("import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url))", '');
       visit(new URL('./station-spans.js', url));
     }
     if (/\b(?:import|fetch)\s*\(/.test(checked)) throw new Error(`Untracked dynamic dependency: ${url.pathname}`);
     hash.update(url.href).update('\0').update(source).update('\0');
+    if (url.pathname.endsWith('.json')) return;
     for (const { source: dep } of parseAst(source).body) {
       if (!dep) continue;
       if (!dep.value.startsWith('.')) throw new Error(`Untracked worker dependency: ${dep.value}`);

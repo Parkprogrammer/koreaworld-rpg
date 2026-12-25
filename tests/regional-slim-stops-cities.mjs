@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { osmTile } from './helpers/osm-stops.mjs';
 import { pathToFileURL } from 'node:url';
 import * as THREE from 'three';
 import { WORKER_TABLES } from '../src/worker-tables.js';
@@ -56,7 +57,7 @@ for (const [id, x, z, TX, TZ] of SPOTS) {
   const onRoad = (px, pz) => segs.some(g => sd(px, pz, g) < g.w / 2 + 0.2), bad = (px, pz) => inB(px, pz) || onRoad(px, pz);
   const xs = [];
   for (const f of fs.readdirSync('public/korea').filter(f => /^bs_/.test(f))) { const [gx, gz] = f.slice(3, -5).split('_').map(Number); if (x < gx * 16000 - 2000 || x > gx * 16000 + 18000 || z < gz * 16000 - 2000 || z > gz * 16000 + 18000) continue;
-    for (const s of JSON.parse(fs.readFileSync('public/korea/' + f))) { const sx = s[0] / 10, sz = s[1] / 10; if (Math.hypot(sx - x, sz - z) < 1200) xs.push({ name: s[4], x: sx, z: sz, tx: s[2] / 1000, tz: s[3] / 1000 }); } }
+    for (const s of osmTile('korea/' + f)) { const sx = s[0] / 10, sz = s[1] / 10; if (Math.hypot(sx - x, sz - z) < 1200) xs.push({ name: s[4], x: sx, z: sz, tx: s[2] / 1000, tz: s[3] / 1000 }); } }
   for (const s of xs) { const n = xs.filter(q => Math.hypot(q.x - s.x, q.z - s.z) < 400).length; if (n <= 2) s.v = 1; }
   const fit = fitFixedStops(xs, { cx: x, cz: z, R: 700, roads, isBlocked: inB });
   const k2 = fit.compact.filter(c => c.k === 2);

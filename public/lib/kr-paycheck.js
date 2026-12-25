@@ -85,10 +85,42 @@ export function eitc(yearMan, kind = 'single') {
   const [a, b, c, mx] = E, v = yearMan < a ? yearMan * mx / a : yearMan < b ? mx : mx - (yearMan - b) * mx / (c - b);
   return Math.round(v * 1e4 / 1000) * 1000;
 }
+// 자녀장려금(조세특례제한법 100조의27 ~ 29, 근로장려금과 같은 날): 부부 합산 총급여 7,000만 원 미만이고 18세 미만 자녀가 있는 가구, 자녀 한 명에 최대 100만 원.
+//   홑벌이(한부모 포함)는 2,100만, 맞벌이는 2,500만 원부터 곧게 줄어 7,000만 원 바로 아래에서 50만 원. 재산은 빚을 빼지 않고 2.4억 원 미만, 1.7억 원부터는 절반만.
+//   나이는 지난해에 18세 미만인 날이 있었는지로 보므로 받는 8월에는 18세까지로 둔다. 소득은 지난해가 아니라 올해 값, 자녀세액공제와 겹치는 몫은 빼지 않음(단순화).
+export const CTC = { from: { one: 2100, dual: 2500 }, end: 7000, max: 100, min: 50, under: 19 };
+/** 연 총급여(만 원), 가구 유형(one, dual), 자녀 나이(없으면 -1)로 자녀 한 명 몫(원) */
+export function childCredit(yearMan, kind, childAge) {
+  const C = CTC, a = C.from[kind]; if (!a || !(yearMan > 0) || yearMan >= C.end || !(childAge >= 0 && childAge < C.under)) return 0;
+  return Math.round((C.max - (C.max - C.min) * Math.max(0, yearMan - a) / (C.end - a)) * 10) * 1000;
+}
+// 자녀가 있는 가구의 재산 요건: [전액, 절반까지 더한 몫]. 점유 형태별 재산 분포를 찾지 못해, 요건에 든 가구가 자녀장려금을 받은 가구 수와 맞게 고른 추정이다.
+//   2026년 8월 자녀장려금 66만 가구 / 18세 미만 자녀가 있는 부부 378만 5천 가구(2025년 하반기 지역별고용조사) = 17 %. 이 모형에서 7,000만 원 미만은 약 30 %.
+//   절반만 받는 몫은 가구당 평균 약 94만 원(6,190억 / 66만)에서 자녀 1.6명으로 어림했다.
+export const CREDIT_ASSET = { own: [.27, .45], rent: [.74, .87] };
+/** 재산 요건으로 받는 몫: 1, .5, 0 (가구마다 고정). tenure: lib/tenure.js 점유 형태 */
+export function creditAsset(tenure, seed = '') {
+  const [full, half] = CREDIT_ASSET[tenure === '자가' ? 'own' : 'rent'], u = fnv('ctcast' + seed) % 10000 / 10000;
+  return u < full ? 1 : u < half ? .5 : 0;
+}
 // 국민연금 노령연금 받기 시작하는 나이 (국민연금법 부칙, 출생 연도별): 1952년 이전 60, 1953~56 61, 1957~60 62, 1961~64 63, 1965~68 64, 1969년 뒤 65.
 // 2026-01 노령연금 평균 월 70만 원(국민연금공단 공표통계, 세계일보 2026-05-06): 65세 전에는 기초연금 없이 이 값(추정)
 export const NP_START = [[1952, 60], [1956, 61], [1960, 62], [1964, 63], [1968, 64], [9999, 65]];
 export const NP_AVG_MAN = 70;
+// 일하면서 받는 연금: [나이부터, 받는 비율, 받는 사람의 월평균(원)]. 2024년 연금통계(국가데이터처, 2026-08-25 발표, 기초연금 포함): 60 ~ 64세 등록 취업자
+//   47.0%, 101만 8천 원. 65세 이상 등록 취업자는 82만 7천 원이고, 비율은 취업자 값이 없어 65세 이상 전체 91.2% 를 씀(추정). 149회차
+export const WORK_PEN = [[65, .912, 827000], [60, .47, 1018000]];
+/** 일하는 사람이 월급과 따로 받는 연금(원/월), 없으면 0. u: 사람마다 고정된 0 ~ 1 수 */
+export const workPension = (age, u) => { const r = WORK_PEN.find(p => +age >= p[0]); return !r || u >= r[1] ? 0 : r[0] < 65 ? r[2] : oldPension(u / r[1], r[2]); };
+// 65세 이상이 받는 연금은 고르지 않다: 2024년 연금통계 금액 구간 [누적 비율, 아래, 위(만 원)]. 25만 원 미만 3.6, 25 ~ 50 46.7, 50 ~ 100 33.8, 100 ~ 200 9.5,
+//   200만 원 이상 6.3%. 평균 73.7만, 중앙값 49.7만 원. 구간 안은 고르게, 맨 위 구간의 끝은 평균이 맞는 312만 원으로 둠(추정). 150회차
+export const OLD_PEN = [[.036, 5, 25], [.503, 25, 50], [.841, 50, 100], [.936, 100, 200], [1, 200, 312]];
+export const OLD_PEN_MEAN = 737000, OLD_PEN_IDLE = 694000, OLD_PEN_NONE = .088; // 전체 평균, 일하지 않는 사람의 평균(원), 받지 않는 비율
+/** 받는 사람 가운데 u(0 ~ 1) 자리의 연금(원/월). mean: 이 집단의 평균에 맞춰 모든 금액을 같은 비로 늘이고 줄임 (추정) */
+export const oldPension = (u, mean = OLD_PEN_MEAN) => {
+  const i = Math.max(0, OLD_PEN.findIndex(r => u < r[0])), [hi, a, b] = OLD_PEN[i], lo = i ? OLD_PEN[i - 1][0] : 0;
+  return Math.round((a + (b - a) * Math.min(1, Math.max(0, (u - lo) / (hi - lo)))) * mean / OLD_PEN_MEAN * 10) * 1000;
+};
 // 시도별 임금(고용노동부 2026년 4월 시도별 임금, 근로시간 조사, 2026-09-30 발표: 상용근로자 1인당 월 임금총액, 천 원, 특별급여 포함).
 //   연령대 평균 임금(god/body.js PAY, 전국)에 이 시도 값 / 전국 값을 곱한다. 연령과 지역 차이가 서로 겹치지 않는다고 본 단순화(추정).
 //   키는 lib/kr-life-economy.js REGIONS id(강남권은 서울 값). 광주, 전남은 2026-07 통합 전 4월 값을 따로 씀

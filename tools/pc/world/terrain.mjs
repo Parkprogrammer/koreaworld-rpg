@@ -7,13 +7,15 @@ import { crossingMarks } from './markings.mjs';
 import { roadInputs } from './streets.mjs';
 import { inflateRawSync } from 'node:zlib';
 import { grade } from '../../../public/airports/layout.js';
-import { decodeChunk, decodeTerrainTile, encodeTerrainTile, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
+import { COVER_COL, decodeChunk, decodeTerrainTile, encodeTerrainTile, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
 import { SEOUL_DISTRICT_BOUNDARIES_URL,setSeoulDistrictBoundaries } from '../../../src/districts.js';
+import { onTrees } from '../../../public/app-ext/campus-ground.js';
+import { plantGroves } from '../../../src/landmarks/groves.js';
 import { boundary } from '../../../public/app-ext/crossing.js';
 import { possible } from '../../../src/region-travel.js';
 import { createKoreaStreamer } from '../../../src/korea-stream.js';
 import { setHanRiverData } from '../../../src/hanriver.js';
-import { buildTerrainTileMesh, chunkTerrainOffsets, chunkTask, decodeSurfaceTile, sampleTri, settleBankTrees } from '../../../src/streamer.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, chunkTask, decodeSurfaceTile, lowTiles, sampleTri, settleBankTrees } from '../../../src/streamer.js';
 import { WORLD_STATIC } from '../../../scripts/lib/world-static.mjs';
 import '../../../scripts/lib/han-river.mjs';
 
@@ -125,6 +127,17 @@ export async function openMap() {
       if (!seoul && !tile.lake) tile.lake = kr.getLakeData(tx,tz);
       return tile;
     }
+    // Lawns, paths and trees of a mapped campus, as the game lays them on a finished tile. Only for the near ground:
+    // the distant tier merges triangles, and the pieces lie a few centimetres apart.
+    async function dress(tile) {
+      if (local.has(tile.tx+','+tile.tz)) return [];
+      await kr.dressTile(tile,COVER_COL);
+      const stands=[];
+      onTrees((key,treePts)=>{
+        if (key===tile.tx+','+tile.tz) plantGroves({x:0,z:0,treePts},{addTrees:(kind,mats)=>{ stands.push([kind,mats]);return {}; }});
+      })();
+      return stands;
+    }
     const originals=new Map();
     let districtsLoaded=false;
     function seoulCell(entry) {
@@ -157,7 +170,8 @@ export async function openMap() {
       const stripes=!entry && lod==='near' ? await kr.crossings(x,z) : null;
       const {nbBufs,hd}=await roadInputs(x,z,lod,!entry,neighbour);
       return chunkTask(manifest,kr,x,z,{key,lod,buffer:raw,demBuf,extraDemBufs,arch:undefined,
-        nbBufs,xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,hd});
+        nbBufs,xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,hd,
+        low:entry ? lowTiles([demBuf,...extraDemBufs],new Set(manifest.terrain.tiles)) : null});
     }
     let districts;
     async function buildings(tx,tz,close) {
@@ -186,7 +200,7 @@ export async function openMap() {
       kr.north?.clearTrees?.(chunk);
       settleBankTrees(chunk,hasTile,height,cover);
     }
-    return { mesh, ground, cell, prepare, restore, buildings, korea:kr, clearTrees };
+    return { mesh, dress, ground, cell, prepare, restore, buildings, korea:kr, clearTrees };
   } catch (e) {
     restore();
     throw e;

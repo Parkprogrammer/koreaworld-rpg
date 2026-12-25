@@ -17,8 +17,10 @@ let sunT = null, sunTerm = null; import(/* @vite-ignore */ U('lib/sun-times.js')
 // K-패스 이달 기록과 지금까지로 셈한 환급(lib/kpass.js, 개찰과 승차 때 city-interact가 seoulworld-rpg.kpass.v1에 적음)
 let KP = null; import(/* @vite-ignore */ U('lib/kpass.js')).then(m => { KP = m; }, () => {});
 let EVC = null; import(/* @vite-ignore */ U('lib/ev-charge.js')).then(m => { EVC = m; m.restSites?.(); }, () => {}); // 전기차 충전 자리(지도 앱)
+let airfields = []; import(/* @vite-ignore */ U('airports/layout.js')).then(m => { airfields = m.airports; }, () => {}); // 기체 급유할 공항(지도 앱)
 // 최근 결제 내역(lib/spend-log.js): 지갑 앱에 보이고, 폰 앱 결제도 적음
 let SL = null; import(/* @vite-ignore */ U('lib/spend-log.js')).then(m => { SL = m; }, () => {});
+let GD = null; import(/* @vite-ignore */ U('lib/game-day.js')).then(m => { GD = m; }, () => {}); // 31차 비평: 홈 화면 날짜는 게임 날짜 (시계를 밤에서 아침으로 넘기면 다음 날)
 // 안전안내문자(lib/safety-alerts.js): 실황이 폭염, 한파, 대설, 초미세먼지 기준을 넘으면 그 시도 이름으로 하루 한 번씩
 let SA = null; import(/* @vite-ignore */ U('lib/safety-alerts.js')).then(m => { SA = m; }, () => {});
 // 깃든 몸의 다음 월급날(lib/kr-holidays.js daysToPay)과 이번 달 실수령(god/body.js monthOf, 모형 추정)
@@ -54,12 +56,15 @@ const parseSTPT = ab => {
 };
 
 export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport, toggleCar, ws = {} }) {
+  const jobOf = n => { const o = n?.occupation || '', N = typeof G.npc === 'function' ? G.npc() : G.npc; return N?.occ?.(n) ?? (o === '무직' ? '동네 주민' : o); }; // 31차 비평: 직업 글을 사람 창, 프로필, 폰 목록이 같게 ('Local resident'와 'Unemployed'가 엇갈렸다)
   const style = new Promise((onload, onerror) => mkEl('link', { rel: 'stylesheet', href: U('phone/phone.css'), onload, onerror }, D.head));
   const [J, { colors, art, extra }, { streetMap, portraits }] = await Promise.all([
     fetch(new URL('data/phone.json', D.baseURI)).then(r => r.json()),
     import('./icons.js'), import('./views.js'), style,
   ]);
   const T = J.t, FA = J.fare, f = (k, v) => fmt(T[k], v);
+  // 31차 비평: 터치 화면에는 키보드가 없으니 '내 차 부르기 (F)'의 키 글자를 뺀다
+  if (D.body.classList.contains('mb-touch')) for (const k in T) if (typeof T[k] === 'string') T[k] = T[k].replace(/ \([A-Z]\)$/, '');
   J.apps = J.apps.filter(([id]) => !unavailable(id));
   J.dock = J.dock.filter(id => !unavailable(id));
   const WG = 'seoulworld-rpg.wage.v1', wageOf = () => { try { return JSON.parse(localStorage.getItem(WG)) || {}; } catch { return {}; } }, wageSet = o => { try { localStorage.setItem(WG, JSON.stringify(o)); } catch {} };
@@ -83,6 +88,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     return ECO.detectRegion({ lat: +la, lon: +lo });
   };
   const gameHour = () => { const h = G.clockH?.(); return Number.isFinite(h) ? h : null; };
+  // 30차 비평: 해 진 뒤(20:34)에도 하늘 말이 '☀️ 맑음'. 해가 진 동안(게임 시각, 그 자리 일몰 기준)에는 달로
+  const skyNow = () => { const s = G.weather?.skyLabel || G.weather?.label || ''; if (!s.startsWith('☀️') || !sunT) return s; const [la, lo] = llNow().map(Number), t = sunT(la, lo), h = gameHour() ?? ((Date.now() / 36e5 + 9) % 24); return h < t.rise || h >= t.set ? '🌙' + s.slice(2) : s; };
   const sv = ldJ(KEY, {}), save = () => svJ(KEY, sv);
   sv.msgs ||= []; sv.shots ||= [];
   // 연락처, 메시지, 집, 전화번호는 지금 깃든 몸의 것이다 (public/god/body.js). 사진, 소리, 배경 같은 설정은 신(플레이어)의 것으로 남는다
@@ -273,20 +280,24 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   let bikeM = null, fallenBike = null, bikeKit = null, ridePose = null, rolled = 0; const turn = { value: [0, 0] };
   const mkBike = () => {
     const g = new THREE.Group(), lib = G.THREE; G.scene.add(g);
-    Promise.all([import(/* @vite-ignore */ U('traffic-ext/bicycle.js')), import(/* @vite-ignore */ U('traffic-ext/cycle-rider.js'))]).then(([b, r]) => {
+    Promise.all([import(/* @vite-ignore */ U('traffic-ext/bicycle.js')), import(/* @vite-ignore */ U('traffic-ext/cycle-rider.js'))]).then(async ([b, r]) => {
+      const level = b.detailed(G.scene) ? 'detail' : 'plain';
+      await b.bikesShaped('share', level);
       bikeKit = { F: b.FIT.share, fit: r.fitCyclist };
-      const o = new lib.Mesh(b.bikeGeometry(lib, 'share', b.detailed(G.scene) ? 'detail' : 'plain'), b.bikeMaterial(lib, 'share', turn)); o.castShadow = true; g.add(o);
+      const o = new lib.Mesh(b.bikeGeometry(lib, 'share', level), b.bikeMaterial(lib, 'share', turn)); o.castShadow = true; g.add(o);
     }).catch(() => {});
     return g;
   };
   const leaveSaddle = () => { ridePose?.pose.release(); ridePose = null; };
   // 아바타 동작이 끝난 뒤(carjack.js) 불려, 내 아바타를 안장과 손잡이, 도는 페달에 맞춘다
   st.bikePose = person => {
+    if (st.bike && bikeM && !fallenBike && st.mode === 'walk') bikeM.visible = !st.swimP?.on; // 헤엄치는 동안에는 자전거를 거둔다: 아바타가 물가의 안장에 남아 있었다
     const w = st.bike && st.mode === 'walk' && bikeKit && bikeM?.visible && !fallenBike && person?.children.find(o => o.visible && o.getObjectByProperty('isSkinnedMesh', true));
     if (!w) { if (ridePose) leaveSaddle(); return; }
     if (ridePose && (ridePose.w !== w || !ridePose.scale.equals(w.scale))) leaveSaddle();
     if (!ridePose) { const pose = bikeKit.fit(G.THREE, w, bikeKit.F); if (!pose) return; ridePose = { w, pose, scale: w.scale.clone() }; }
     ridePose.pose(turn.value[1]);
+    w.userData.settle?.();
     person.position.copy(bikeM.position); person.position.y -= w.position.y;
   };
   // Keep the rental running during a fall. The rider and bicycle land separately.
@@ -319,7 +330,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const bikeOn = on => { fallenBike = null; if (bikeM) bikeM.rotation.z = 0; st.bike = on; st.onWalk = on ? onWalk : null; if (on) (bikeM ||= mkBike()).visible = true; else { leaveSaddle(); if (bikeM) bikeM.visible = false; } };
   if (sv.bike) bikeOn(true);
 
-  // 택시: 호출, 배차 5초 뒤 탑승, 목적지까지 이동. 지역별 요금표와 심야할증(추정) 반영.
+  // 택시: 부르면 가장 가까운 길가로 실제로 달려온다. 걸어가 뒷문을 열고 타고(traffic-ext/called-taxi.js), 요금은 내릴 때 온 만큼 낸다.
+  // 택시가 올 수 없는 곳(길 자료가 없는 섬 등)에서만 예전처럼 바로 옮겨 준다. 지역별 요금표와 심야할증(추정) 반영.
   let trip = null;
   // 시계외 할증(lib/taxi-out.js, city-interact.json fare.outCity): 탄 시도 밖 몫만 20 %. 시군구 자료는 처음 택시 요금을 볼 때 받음
   let TO = null, GU = null, guL = false;
@@ -351,28 +363,40 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     add('🎯', T.pinGoal, L.goal); add('🏠', T.pinHome, an.home); add('💼', T.pinWork, an.work);
     return out;
   };
-  const callTaxi = p => {
+  const callTaxi = (p, given) => { // given: 길에서 잡은 택시(city-interact.js)가 이미 보여 준 요금과 걸리는 분
     if (trip) return toast(T.taxiBusy);
     if (dd(p) < 300) return void (destination = null, close(), setNav(p)); // 300m 안은 택시 대신 걸어서 길안내: 폰을 닫아 길이 보이게, 답은 화면 알림으로
-    const info = taxiInfo(p), qv = quoted.get(p.name + '|' + R(p.x) + '|' + R(p.z)), fare = qv && performance.now() - qv[3] < 18e4 && H(qv[1] - P.x, qv[2] - P.z) < 50 ? qv[0] : info.fare; if (!pay(fare, T.taxi)) return;
+    if (given?.q) data.q ||= given.q;
+    if (!data.q) { toast(T.noWallet); quests(); return; }
+    const info = taxiInfo(p), qv = quoted.get(p.name + '|' + R(p.x) + '|' + R(p.z)), fare = given?.fare ?? (qv && performance.now() - qv[3] < 18e4 && H(qv[1] - P.x, qv[2] - P.z) < 50 ? qv[0] : info.fare);
+    if (data.q.state.won < fare) return void toast(f('poor', { w: T.taxi, f: won(fare), b: won(data.q.state.won) }));
     const plate = f('plate', { r: info.platePrefix, a: 10 + hash(p.name) % 80, b: 1000 + hash(p.name + 'n') % 9000 });
     // 걸리는 분: 잡는 데 4분 + 도로 거리(직선 x 1.3) / 그 시각 도로 속도(city-interact.json taxiSpeed, 서울시 2024 통행속도). 개찰구 쪽 택시와 같은 셈
     const S = CIJ?.taxiSpeed, h = gameHour() ?? 12, kmh = !S ? 22 : SH?.roadKmh ? SH.roadKmh(S, h, Date.now(), !!SH.inCore && (SH.inCore(S, O.lat - p.z / O.kz, O.lon + p.x / O.kx) || SH.inCore(S, ...llNow().map(Number)))) : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
     destination = null;
-    trip = { p, fare, plate, t: performance.now() + 5e3, min: Math.round(4 + dd(p) * 1.3 / 1e3 / kmh * 60) }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로, 5초 뒤 출발
+    trip = { p, fare, base: N(fare, info.base || FA.taxi), plate, min: given?.min ?? Math.round(4 + dd(p) * 1.3 / 1e3 / kmh * 60) }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로
+    ride(trip); return true;
+  };
+  // 내릴 때 낸다. 도중에 내리면 온 만큼(기본요금부터), 그사이 돈을 써서 모자라면 있는 만큼만
+  const payTaxi = (tp, share = 1) => {
+    const q = data.q, w = N(q?.state.won ?? 0, X(tp.base, R(tp.fare * share / 100) * 100)); if (w > 0 && q.addWon(-w)) SL?.logSpend('🚕', T.taxi, w); return w;
   };
   const fl = mkEl('div', { id: 'ph-fl' }, D.body);
-  const finishTaxi = async (tp, result) => {
-    const { p, fare, plate, min } = tp, left = dd(p);
-    tp.live = null;
+  // The screen is black meanwhile: a file that never answers must not keep it so
+  const arrive = p => Promise.race([safeTeleport(p.x, p.z, p.name), new Promise(r => setTimeout(r, 20000))]);
+  const finishTaxi = async (tp, result, share) => {
+    const { p, plate, min } = tp, left = dd(p), paid = payTaxi(tp, share);
+    tp.live = tp.job = null;
     const hop = result === 'hop';
     if (hop) { fl.style.background = '#000'; fl.style.opacity = 1; close(); }
     try {
       if (hop) await new Promise(r => setTimeout(r, 450));
-      if (hop || (result === 'arrived' && left > 150)) await safeTeleport(p.x, p.z, p.name);
+      if (hop || (result === 'arrived' && left > 150)) await arrive(p);
       if (hop && min && G.online?.hour == null) (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(min);
       if (result !== 'exit' && nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
-      msg('🚕 ' + T.taxi, result === 'exit' ? f('taxiOff', { p: plate, n: p.name, d: dist(left) }) : f('taxiDone', { p: plate, n: p.name, f: won(fare) }));
+      msg('🚕 ' + T.taxi, result === 'exit' ? f('taxiOff', { p: plate, n: p.name, d: dist(left), f: won(paid) }) : f('taxiDone', { p: plate, n: p.name, f: won(paid) }));
+      if (result !== 'exit') toast(f('taxiPaid', { n: p.name, f: won(paid) }));
+      if (result === 'walk' && left > 40 && !nav) setNav(p); // 내린 길가에서 문 앞까지는 걷는다
       cnt('taxi');
     } finally {
       if (hop) fl.style.opacity = 0;
@@ -380,7 +404,19 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }
   };
   const ride = async tp => {
-    close();
+    const T0 = await G.ensureTraffic?.().catch(() => null); let left = 100; while (T0 && !T0.dispatch?.taxi && left--) await new Promise(r => setTimeout(r, 100)); // 출동 모듈을 받는 동안
+    if (trip !== tp) return;
+    tp.job = T0?.dispatch?.taxi?.call({ to: p2(tp.p), plate: tp.plate, onEnd: (why, share) => {
+      if (trip !== tp) return;
+      if (why === 'none') return void oldRide(tp);
+      if (why === 'left') { trip = null; refresh(); return; } // 타지 않았다: 요금이 없다
+      finishTaxi(tp, why === 'skip' ? 'hop' : why === 'arrived' ? 'walk' : 'exit', why === 'exit' ? share : 1);
+    } });
+    if (!tp.job) await oldRide(tp); else refresh();
+  };
+  const p2 = p => ({ x: p.x, z: p.z });
+  const oldRide = async tp => {
+    tp.job = null; close();
     if (G.online?.hour != null) {
       const taxi = await import(/* @vite-ignore */ U('phone/taxi.js')).catch(() => null);
       tp.live = await taxi?.boardPhoneTaxi(G, tp.p, toggleCar);
@@ -434,10 +470,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 시민은 Nemotron-Personas-Korea 합성 페르소나라 실존 인물이 아니다.
   const npcR = () => need('npc', () => G.ensureNpc().then(n => n.readyPromise.then(() => n)));
   const people = new Map();
+  // 25차 비평: 얼굴 칸의 성 한 글자가 영어 화면에서 낱말로 옮겨져 '구'가 'District', '김'이 'Gim (김)'이었다. 영어면 이름의 로마자 첫 글자 (Kim > K)
+  const initial = s => { const I = globalThis.__i18n, t = String(s || ''); return (I?.on && I.person ? String(I.person(t) || '').trim()[0] : '') || t[0] || ''; };
   const face = n => {
     if (!n?.uuid) return glyph('citizens');
     people.set(n.uuid, n);
-    return `<span class=portrait style="--h:${hash(n.uuid) % 360}">${esc(n.displayName?.[0])}<canvas data-face="${esc(n.uuid)}"></canvas></span>`;
+    return `<span class=portrait translate="no" style="--h:${hash(n.uuid) % 360}">${esc(initial(n.displayName))}<canvas data-face="${esc(n.uuid)}"></canvas></span>`;
   };
   const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? T.now : s < 3600 ? F(s / 60) + T.minAgo : s < 86400 ? F(s / 3600) + T.hrAgo : F(s / 86400) + T.dayAgo; };
   sv.ct ||= [];
@@ -513,9 +551,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       agreeToMeet(u,n,sp,question);
     })}>${esc(question)}</button>` : '';
     setTimeout(drawChat);
-    return `<button class=chd data-k=${A(() => profile(chatU))}><i>${face(n)}</i><span><b>${esc(n.displayName)}</b><small>${esc(n.occupation || '')}, ${esc(n.districtShort || '')}</small></span><em>${T.pfOpen}</em></button>`
+    return `<button class=chd data-k=${A(() => profile(chatU))}><i>${face(n)}</i><span><b>${esc(n.displayName)}</b><small>${esc(jobOf(n))}, ${esc(n.districtShort || '')}</small></span><em>${T.pfOpen}</em></button>`
       + `<button class="lmb${lmOn ? ' on' : ''}" data-k=${A(lmT)}>${lmOn ? T.aiOn : T.aiOff}</button>`
-      + '<div id=ph-chat></div><div class=chips>' + check + ask + `<button class="ph-dial" data-k=${A(() => startCall(chatU, 'out'))}>${receiver}${T.dial}</button>` + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
+      + '<div id=ph-chat></div><div class=chips>' + check + ask + `<button class="ph-dial" data-k=${A(() => startCall(chatU, 'out'))}>${receiver}${T.dial}</button>` + (String(u).includes(':fam:') && J.qrF || J.qr).map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>' /* 31차: 가족에게는 가족다운 답 */
       + `<div class=cin><input id=ph-say placeholder="${T.sayPh}" autocomplete=off maxlength=120><button data-k=${A(() => say(view.querySelector('#ph-say')?.value))}>${T.send}</button></div>`;
   };
 
@@ -536,7 +574,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       : ll && (() => { const [x, z] = toXZ(ll.lat, ll.lon); setNav({ name: ll.label, x, z }); });
     const rel = (n.rel || []).map(([v, k]) => { const o = npc.who(v); return o ? `<button data-p=${PA(() => profile(v))}>${esc(J.rk[k] || '')} ${esc(o.displayName)}</button>` : ''; }).join('');
     pf.innerHTML = `<div class=hd><b>${T.pfT}</b><button data-p=${PA(pfClose)}>✕</button></div><div class=bd>`
-      + `<div class=top><i>${face(n)}</i><div><b>${esc(n.displayName)}</b><small>${f('pfSub', { a: n.age, s: esc(n.sex), d: esc(n.districtShort) })}</small><small>${esc(n.occupation || '')}</small></div></div>`
+      + `<div class=top><i>${face(n)}</i><div><b>${esc(n.displayName)}</b><small>${f('pfSub', { a: n.age, s: esc(n.sex), d: esc(n.districtShort) })}</small><small>${esc(jobOf(n))}</small></div></div>`
       + `<div class=aff><span>${friend ? J.rk.f : T.relL[a >= .5 ? 2 : a > .08 ? 1 : 0]}</span><div><i style="width:${X(4, R(a * 100))}%"></i></div></div>`
       + '<div class=btns>' + pb(T.pfChat, () => { pfClose(); openChat(u,friend); }, 'b') + (meet ? pb(ag ? T.pfMeet : T.pfLeisure, shut(meet)) : '') + pb(T.pfMore, () => { pfClose(); close(); G.openNpc(u); }) + '</div>'
       + li(T.pfHome, an.home?.label) + li(T.pfWork, an.work?.label) + li(T.pfLeis, ll?.label) + li(T.pfMar, n.marital_status) + li(T.pfFam, n.family_type) + li(T.pfHouse, n.housing_type) + li(T.pfEdu, n.education_level)
@@ -585,10 +623,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     svg.innerHTML = o;
     if (svg.dataset.on) return; svg.dataset.on = 1;
     let dn = null;
-    svg.onpointerdown = e => { dn = { x: e.clientX, y: e.clientY, mx: mv.x, mz: mv.z, mv: 0 }; svg.setPointerCapture(e.pointerId); };
-    svg.onpointermove = e => { if (!dn) return; const dx = e.clientX - dn.x, dy = e.clientY - dn.y; if (H(dx, dy) > 4) dn.mv = 1; mv.x = dn.mx - dx * mv.s; mv.z = dn.mz - dy * mv.s; const W = svg.clientWidth, Hh = svg.clientHeight; svg.setAttribute('viewBox', `${mv.x - W * mv.s / 2} ${mv.z - Hh * mv.s / 2} ${W * mv.s} ${Hh * mv.s}`); };
+    svg.onpointerdown = e => { if (dn) { dn.mv = 1; return; } dn = { id: e.pointerId, x: e.clientX, y: e.clientY, mx: mv.x, mz: mv.z, mv: 0 }; svg.setPointerCapture(e.pointerId); };
+    svg.onpointermove = e => { if (dn?.id !== e.pointerId) return; const dx = e.clientX - dn.x, dy = e.clientY - dn.y; if (H(dx, dy) > 4) dn.mv = 1; mv.x = dn.mx - dx * mv.s; mv.z = dn.mz - dy * mv.s; const W = svg.clientWidth, Hh = svg.clientHeight; svg.setAttribute('viewBox', `${mv.x - W * mv.s / 2} ${mv.z - Hh * mv.s / 2} ${W * mv.s} ${Hh * mv.s}`); };
+    svg.onpointercancel = e => { if (dn?.id === e.pointerId) dn = null; };
     svg.onpointerup = e => {
-      const d0 = dn; dn = null; if (!d0) return; if (d0.mv) return drawMap();
+      if (dn?.id !== e.pointerId) return; const d0 = dn; dn = null; if (d0.mv) return drawMap();
       const r = svg.getBoundingClientRect(), wx = mv.x + (e.clientX - r.left - r.width / 2) * mv.s, wz = mv.z + (e.clientY - r.top - r.height / 2) * mv.s;
       let best = null, bd = 14 * mv.s; for (const t of data.sub.raw) { const q = H(t.x - wx, t.z - wz); if (q < bd) { bd = q; best = t; } }
       mSel = best?.id || null; refresh();
@@ -658,6 +697,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 연료 차를 몰 때: 남은 연료 %와 3 km 안 가장 가까운 주유소(지방 주유소 앞마당 traffic-ext/fuel-stations.js 그려진 것, 고속도로 휴게소 주유소)
   const fuelCard = () => {
     const c = st.car; if (st.mode !== 'drive' || G.fleet?.phoneTaxi || !c || c.ev || !(c.tank > 0) || !Number.isFinite(c.fuel)) return '';
+    if (G.fleet?.isBoat) return card('⛽ ' + f('fuelLeft', { p: Math.round(Math.max(0, c.fuel) / c.tank * 100) }), note(T.fuelPort));
+    if (G.fleet?.isAircraft) { // 비행기, 헬기: 가장 가까운 공항
+      const far = q => H(q.terminals[0].x - P.x, q.terminals[0].z - P.z), a = airfields.reduce((m, q) => m && far(m) <= far(q) ? m : q, null), t = a?.terminals[0];
+      return card('⛽ ' + f('fuelLeft', { p: Math.round(Math.max(0, c.fuel) / c.tank * 100) }), a ? row('🛬', esc(a.name), `<span>${dir(t)}${T.dirSfx}</span>`, dist(far(a)), () => G.map.preview({ label: a.name, x: t.x, z: t.z, detail: T.fuelAirport }, close)) + note(T.fuelAir) : note(T.fuelAir));
+    }
     let b = null;
     for (const k of ['fuelStations', 'fuelStationsOsm']) for (const q of G[k]?.drawn?.() || []) { const d = dd(q); if (d < 3000 && (!b || d < b.d)) b = { x: q.x, z: q.z, d }; }
     // 받아 둔 청크의 간판(streamer signInfo [x, z, y, 이름, ...])에서 이름에 주유소가 든 곳: 서울과 지방 시내 모두
@@ -735,7 +779,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const RB = rBus(); if (RB === undefined) return wait;
       const OB = RB ? null : osmStops(); if (OB === undefined) return wait; if (!RB && !OB) return card('🚌', m(T.noData));
       const lv = G.traffic.nearestBus?.(P, 700), now = TC ? TC.seoulMin() : 0, h = F(now / 60), seen = new Set();
-      const live = lv ? card(`<img class=job-car alt="" src="${U('ui/vehicles/shuttle.webp')}">` + f('liveBus', { n: esc(lv.showNo ?? lv.lineNo) }), m(`${esc(lv.showName ?? lv.lineName)}, ${dist(lv.dist)}`) +
+      const live = lv ? card(`<img class=job-car alt="" src="${U('ui/vehicles/shuttle.webp')}">` + (String(lv.showNo ?? lv.lineNo ?? '').trim() ? f('liveBus', { n: esc(lv.showNo ?? lv.lineNo) }) : f('liveBusAny')) /* 25차 비평: 번호 없는 버스가 'Bus (운행 중인 번 버스)' */, m(`${esc(lv.showName ?? lv.lineName)}, ${dist(lv.dist)}`) +
         (lv.wave ? btn(T.busWave, shut(lv.wave)) : btn(T.busRide, shut(() => G.traffic.toggleBusRide()), '', lv.dist >= 16)) +
         (lv.dist >= 16 ? note(lv.wave ? T.busWaveHint : T.busNear) : ''), 'live-bus') : '';
       const badge = (no, c) => `<span class=ln style="background:${J.busC[c] || '#64748b'}">${esc(no)}</span>`;
@@ -779,8 +823,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }],
     taxi: [() => {
       if (trip) {
-        const s = (trip.t - performance.now()) / 1e3;
-        return roadView() + card('🚕 ' + trip.plate, m(f('taxiTrip', { n: esc(trip.p.name), f: won(trip.fare) })) + arr(T.eta, `<em>${s > 0 ? F(s) + T.sec : T.riding}</em>`));
+        const J = trip.job, s = J?.state, on = !J || /board|rid|leav/.test(s);
+        return roadView() + card('🚕 ' + trip.plate, m(f('taxiTrip', { n: esc(trip.p.name), f: won(trip.fare) })) + arr(T.eta, `<em>${on ? T.riding : s === 'waiting' ? T.taxiHere : s === 'coming' ? dist(J.left) : T.taxiSeek}</em>`)
+          + (!on ? note(T.taxiDoor) + btn(T.taxiCancel, () => { J.cancel(); toast(T.taxiCancelled); }, 'k') : s === 'riding' ? btn(T.taxiStop, () => { J.stop(); close(); }, 'k') : ''));
       }
       if (destination) {
         const p = destination, price = taxiFare(p);
@@ -797,7 +842,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (trip) return '';
       const pin = q ? [] : taxiPins(), taxiEx = p => dd(p) < 300 ? f('walkMin', { n: X(1, R(dd(p) / 75)) }) : won(taxiFare(p));
       // 맨 위 고정 줄: 깃든 시민의 지금 할 일, 집, 직장 (11차 비평: 실제 택시 앱처럼 집과 회사가 먼저)
-      const pre = pin.map(([e, lb, p]) => row(e, (p.talk && window.__i18n?.on ? window.__i18n.tr(p.name) : nm(p.name, '')) || lb, /* 18차: 사람 목표는 사람 이름 규칙 ('Choeminhyeok' 대신 'Choi Minhyeok') */ `${lb}<span>, </span><span>${dir(p)}${T.dirSfx}</span>`, dist(dd(p)) + '<br>' + taxiEx(p), () => previewTaxi(p), 1)).join('');
+      const pre = pin.map(([e, lb, p]) => row(e, (p.talk && window.__i18n?.on ? window.__i18n.tr(p.name) : nm(p.name, '')) || lb, /* 18차: 사람 목표는 사람 이름 규칙 ('Choeminhyeok' 대신 'Choi Minhyeok') */ `${lb.split(', ').map(x => `<span>${esc(x)}</span>`).join('<span>, </span>')}<span>, </span><span>${dir(p)}${T.dirSfx}</span>` /* 30차: 겹친 이름표('🎯 지금 할 일, 🏠 집')를 조각마다 옮기게 ('Now Hal Il') */, dist(dd(p)) + '<br>' + taxiEx(p), () => previewTaxi(p), 1)).join('');
       // 걸어갈 곳(300 m 안)은 1줄까지, 고정 줄과 같은 곳은 빼고, 5줄이 안 되면 8 km까지 넓혀 찾는다
       const pk = l => { let w = 0; return l.filter(([d, p]) => (d >= 300 || w++ < 1) && !pin.some(([, , a]) => H(a.x - p.x, a.z - p.z) < 50)); };
       // 역 앞처럼 300 m 안에 이름 있는 건물이 30곳 넘게 모인 곳은 가까운 30곳이 모두 걸어갈 곳이라 더 넓게 뽑아 거른다 (11차 비평: 강남역 2줄)
@@ -836,7 +881,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }],
     home: [() => {
       const h = sv.home, S = shops(), hd = h ? dd(h) : 0;
-      const top = h ? card(`${T.myHome} ${m(`<span>${esc(h.name)}</span>, ${dist(hd)}`)}`, btn(T.goHome, async () => { close(); fl.style.background = '#000'; fl.style.opacity = 1; await new Promise(r => setTimeout(r, 400)); await safeTeleport(h.x, h.z, h.name); fl.style.opacity = 0; }, 'g')
+      const top = h ? card(`${T.myHome} ${m(`<span>${esc(h.name)}</span>, ${dist(hd)}`)}`, btn(T.goHome, async () => { close(); fl.style.background = '#000'; fl.style.opacity = 1; await new Promise(r => setTimeout(r, 400)); try { await arrive(h); } finally { fl.style.opacity = 0; } }, 'g')
         + btn(hd < 40 ? T.rest : T.restFar, () => { const ps = ws.todPresets || [], i = (ps.findIndex(t => t.id === G.env.tod) + 1) % ps.length; G.env.applyTod(i); toast(f('rested', { t: ps.find(t => t.id === G.env.tod)?.label || '' })); refresh(); }, 'k', hd >= 40)
         + btn(T.goIn, () => { close(); G.enterHome?.(); }, 'g') + btn(T.homeNav, () => setNav(h), 'k')) : card(T.myHome, m(T.noHome));
       if (S === undefined) return top + wait;
@@ -892,20 +937,20 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const ct = sv.ct.filter(c => !seen.has(c.u));
       const known = friends.map(n => {
         const a = npc.active.find(a => a.npc?.uuid === n.uuid);
-        return row(face(n),n.displayName,esc(lastOf(n.uuid) || n.occupation || ''),
+        return row(face(n),n.displayName,esc(lastOf(n.uuid) || jobOf(n)),
           a ? dist(H(a.x-P.x,a.z-P.z)) : esc(n.districtShort),() => npc.who(n.uuid) ? openChat(n.uuid,true) : refresh());
       }).join('');
       // 30분 안에 온 메시지(친구 답장, 결제 알림)는 맨 위에: 주변 시민 목록 아래에 묻혀 못 보던 것 (10차 비평)
       const fresh = x => Date.now() - x.at < 18e5, top = sv.msgs.filter(fresh).slice(0, 3);
-      return filterField('대화 또는 이름 검색') + (top.length ? h4(T.inbox) + top.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') : '') + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || n.occupation || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
+      return filterField('대화 또는 이름 검색') + (top.length ? h4(T.inbox) + top.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') : '') + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || jobOf(n) || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
         + (ct.length ? h4(T.contacts) + ct.map(c => row('💬', c.n, esc(c.l), ago(c.at), () => openChat(c.u))).join('') : '')
         + (npc ? btn(T.npcList, shut(() => G.openNpc()), 'k') : '') + h4(T.inbox)
-        + (sv.msgs.filter(x => !fresh(x)).map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') || note(T.noMsg));
+        + (sv.msgs.filter(x => !fresh(x)).map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') || note(T.noMsg));
     }],
     wx: [() => {
       const w = need('wx', () => G.ensureWeather()); if (!w) return wait;
       const L0 = w.liveData || {}, F1 = fc(), L = !L0.updatedAt && F1 ? { ...L0, tempC: F1.hourly.temperature_2m[0], updatedAt: 1 } : L0, E = G.env, chip = (on, l, fn) => `<button class="${on ? 'on' : ''}" data-k=${A(() => { fn(); setTimeout(refresh, 60); })}>${esc(l)}</button>`;
-      return `<div class=card style="text-align:center"><strong>${esc($('where')?.textContent)}</strong><div class=ph-temp>${L.tempC != null ? R(L.tempC) + '°' : '-'}</div><b>${esc(w.skyLabel || w.label || '')}</b>${(w.liveOn || !L.live) && w.feelsC != null && L.tempC != null && Math.abs(w.feelsC - L.tempC) >= 1 ? m('<br>' + f(w.liveOn ? 'feels' : 'feelsEst', { t: R(w.feelsC) })) : ''}${m('<br>' + f('wind', { s: L.windSpeedMs?.toFixed?.(1) ?? '-', d: J.dir[R(((L.windDirDeg || 0) % 360) / 45) % 8] }))}${w.rh != null && T.rh ? m('<br>' + f(L.live && L.rhLive != null ? 'rh' : 'rhEst', { v: R(w.rh) })) : ''}${sunT ? ((la, lo, s = sunT(la, lo), k = new Date(Date.now() + 9 * 36e5), md = k.toISOString().slice(5, 10)) => note(f('sunRS', { r: hm(s.rise), s: hm(s.set) })) + (md === '12-31' || md === '01-01' ? note(f('sunNy', { r: hm(sunT(la, lo, Date.UTC(k.getUTCFullYear() + (md === '12-31'), 0, 1, 3)).rise) })) + ((cw => cw && T.sunNyC ? note(T[cw.wet && cw.from < 9 || cw.c >= 70 ? 'sunNyC' : 'sunNyS']) : '')(G.weather?.climOn && G.weather.climWeek ? G.weather.climWeek(Date.UTC(k.getUTCFullYear() + (md === '12-31'), 0, 1, 3), 1, la, lo)[0] : null)) /* 평년 날씨 모형이면 해돋이 하늘(추정) */ : '') + ((n => n && T.terms?.[n] ? note(T.terms[n]) : '')(sunTerm?.(Date.now()))) + ((l => l?.m && T.lunar ? note(f(l.leap ? 'lunarLeap' : 'lunar', { m: l.m, d: l.d }) + (HD.sonEomneun?.() && T.lunarSon ? `<span>${esc(T.lunarSon)}</span>` : '')) : '')(HD?.lunarDate?.())) + ((v => v == null || !T.tideN ? '' : note(v === 'J' ? T.tideJ : v === 'M' ? T.tideM : f('tideN', { n: v })))(HD?.mulTtae?.(Date.now(), HD.tideWest?.(la, lo)))) + ((s => !s || !T.starsM ? '' : note(s.k < .2 ? T.starsCloud : f('starsM', { m: s.nelm.toFixed(1) }) + (s.planets?.length ? '<br>' + esc(T.starsP) + ' ' + s.planets.map(n => `<span>${esc(n)}</span>`).join(', ') : '')))(globalThis.__game?.env?.stars)))(O.lat - P.z / O.kz, O.lon + P.x / O.kx) : ''}${note(L.updatedAt && L.live ? T.live : w.climOn && T.clim ? T.clim : T.dflt)}${L.pm25 != null ? note(`${aqGrade ? esc(J.aqG[aqGrade(L.pm25, L.pm10)]) + ': ' : ''}PM2.5 ${R(L.pm25)}, PM10 ${R(L.pm10 ?? 0)} ㎍/㎥`) : ''}${w.dustY ? note(T.yDust) : ''}${w.liveOn && L.visM > 0 && L.visM < 1e4 ? note(f('visKm', { v: L.visM < 1e3 ? (L.visM / 1e3).toFixed(1) : R(L.visM / 1e3) })) : ''}${w.liveOn && typeof w.anomC === 'number' && Math.abs(w.anomC) >= 2 && T.anomUp ? note(f(w.anomC > 0 ? 'anomUp' : 'anomDn', { d: Math.abs(w.anomC).toFixed(1) })) : ''}${w.icy ? note(T.icyNow) : ((r) => r && r.dryH != null && r.dryH >= 0 && r.dryH < 3 && r.tempLive > 0 && r.tempLive <= 2 && T.bridgeIceNow ? note(T.bridgeIceNow) : '')(w.climRoad || (w.liveOn ? L : null))}${((y) => y > 0 && y < 2000 && T.snowLine ? note(f('snowLine', { m: (Math.round(y / 50) * 50).toLocaleString('en-US') })) : '')(w.snowLine?.())}${((k, t = Date.now()) => k && T.kimjang && t >= k.start - 21 * 864e5 && t < k.start + 14 * 864e5 ? note(f(k.on ? 'kimjangOn' : 'kimjang', { m: k.m, d: k.d })) : '')(w.kimjang?.())}${w.lakeIce >= .3 && T.lakeIce ? note(T.lakeIce) : ''}${w.liveOn && typeof L.sst === 'number' && T.sst ? note(f(typeof L.waveM === 'number' ? 'sstWave' : 'sst', { t: L.sst.toFixed(1), h: typeof L.waveM === 'number' ? L.waveM.toFixed(1) : '' })) : ''}</div>`
+      return `<div class=card style="text-align:center"><strong>${esc($('where')?.textContent)}</strong><div class=ph-temp>${L.tempC != null ? R(L.tempC) + '°' : '-'}</div><b>${esc(skyNow())}</b>${(w.liveOn || !L.live) && w.feelsC != null && L.tempC != null && Math.abs(w.feelsC - L.tempC) >= 1 ? m('<br>' + f(w.liveOn ? 'feels' : 'feelsEst', { t: R(w.feelsC) })) : ''}${m('<br>' + f('wind', { s: L.windSpeedMs?.toFixed?.(1) ?? '-', d: J.dir[R(((L.windDirDeg || 0) % 360) / 45) % 8] }))}${w.rh != null && T.rh ? m('<br>' + f(L.live && L.rhLive != null ? 'rh' : 'rhEst', { v: R(w.rh) })) : ''}${sunT ? ((la, lo, s = sunT(la, lo), k = new Date(Date.now() + 9 * 36e5), md = k.toISOString().slice(5, 10)) => note(f('sunRS', { r: hm(s.rise), s: hm(s.set) })) + (md === '12-31' || md === '01-01' ? note(f('sunNy', { r: hm(sunT(la, lo, Date.UTC(k.getUTCFullYear() + (md === '12-31'), 0, 1, 3)).rise) })) + ((cw => cw && T.sunNyC ? note(T[cw.wet && cw.from < 9 || cw.c >= 70 ? 'sunNyC' : 'sunNyS']) : '')(G.weather?.climOn && G.weather.climWeek ? G.weather.climWeek(Date.UTC(k.getUTCFullYear() + (md === '12-31'), 0, 1, 3), 1, la, lo)[0] : null)) /* 평년 날씨 모형이면 해돋이 하늘(추정) */ : '') + ((n => n && T.terms?.[n] ? note(T.terms[n]) : '')(sunTerm?.(Date.now()))) + ((l => l?.m && T.lunar ? note(f(l.leap ? 'lunarLeap' : 'lunar', { m: l.m, d: l.d }) + (HD.sonEomneun?.() && T.lunarSon ? `<span>${esc(T.lunarSon)}</span>` : '')) : '')(HD?.lunarDate?.())) + ((v => v == null || !T.tideN ? '' : note(v === 'J' ? T.tideJ : v === 'M' ? T.tideM : f('tideN', { n: v })))(HD?.mulTtae?.(Date.now(), HD.tideWest?.(la, lo)))) + ((s => !s || !T.starsM ? '' : note(s.k < .2 ? T.starsCloud : f('starsM', { m: s.nelm.toFixed(1) }) + (s.planets?.length ? '<br>' + esc(T.starsP) + ' ' + s.planets.map(n => `<span>${esc(n)}</span>`).join(', ') : '')))(globalThis.__game?.env?.stars)))(O.lat - P.z / O.kz, O.lon + P.x / O.kx) : ''}${note(L.updatedAt && L.live ? T.live : w.climOn && T.clim ? T.clim : T.dflt)}${L.pm25 != null ? note(`${aqGrade ? esc(J.aqG[aqGrade(L.pm25, L.pm10)]) + ': ' : ''}PM2.5 ${R(L.pm25)}, PM10 ${R(L.pm10 ?? 0)} ㎍/㎥`) : ''}${w.dustY ? note(T.yDust) : ''}${w.liveOn && L.visM > 0 && L.visM < 1e4 ? note(f('visKm', { v: L.visM < 1e3 ? (L.visM / 1e3).toFixed(1) : R(L.visM / 1e3) })) : ''}${w.liveOn && typeof w.anomC === 'number' && Math.abs(w.anomC) >= 2 && T.anomUp ? note(f(w.anomC > 0 ? 'anomUp' : 'anomDn', { d: Math.abs(w.anomC).toFixed(1) })) : ''}${w.icy ? note(T.icyNow) : ((r) => r && r.dryH != null && r.dryH >= 0 && r.dryH < 3 && r.tempLive > 0 && r.tempLive <= 2 && T.bridgeIceNow ? note(T.bridgeIceNow) : '')(w.climRoad || (w.liveOn ? L : null))}${((y) => y > 0 && y < 2000 && T.snowLine ? note(f('snowLine', { m: (Math.round(y / 50) * 50).toLocaleString('en-US') })) : '')(w.snowLine?.())}${((k, t = Date.now()) => k && T.kimjang && t >= k.start - 21 * 864e5 && t < k.start + 14 * 864e5 ? note(f(k.on ? 'kimjangOn' : 'kimjang', { m: k.m, d: k.d })) : '')(w.kimjang?.())}${w.lakeIce >= .3 && T.lakeIce ? note(T.lakeIce) : ''}${w.liveOn && typeof L.sst === 'number' && T.sst ? note(f(typeof L.waveM === 'number' ? 'sstWave' : 'sst', { t: L.sst.toFixed(1), h: typeof L.waveM === 'number' ? L.waveM.toFixed(1) : '' })) : ''}</div>`
         + fcView()
         + h4(T.wxSet) + '<div class=chips>' + (w.modes || []).map(x => chip(x === w.mode, (w.labels || {})[x] || x, () => w.setWeather(x))).join('') + '</div>'
         + h4(T.todSet) + '<div class=chips>' + (ws.todPresets || []).map((t, i) => chip(t.id === E.tod, t.label, () => E.pinnedTod ? E.pinTod(t.id) : E.applyTod(i))).join('') + '</div>';
@@ -960,7 +1005,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         }, G.npc?.life?.n?.uuid);
       } catch { toast('선택한 시민의 일과를 불러오지 못했어요.'); }
     }, 'b') + '</div>' + h4(T.near) + nearPeople.map(({npc:n,x,z}) =>
-        row(face(n),n.displayName,esc(n.occupation || n.districtShort),dist(H(x-P.x,z-P.z)),() => profile(n.uuid))).join('')
+        row(face(n),n.displayName,esc(jobOf(n) || n.districtShort),dist(H(x-P.x,z-P.z)),() => profile(n.uuid))).join('')
         + btn(T.npcList, shut(() => G.openNpc()), 'k') + btn(app('msg')[2], () => go('msg'), 'k');
     }],
     // 피드: 시뮬레이션 세계를 들여다보는 창(public/phone/feed.js, 처음 열 때 받음)
@@ -1123,7 +1168,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     //   (오늘의 목적지는 Esc 메뉴 홈에 그대로 있다)
     const lp = lifePin();
     if (lp) return [lp.label, dist(dd(lp)), () => go('map'), lp.shop ? 'data-ps' : lp.talk ? 'data-pn' : 'data-pl', T.pinGoal];
-    if (g && !g.hidden && !g.done) return [g.label, g.distance, () => G.map.preview({ ...g, daily: true, detail: '도착 보상 10,000원' }, close), 'data-pl'];
+    if (g && !g.hidden && !g.done) return [g.label, g.distance, () => G.map.preview({ ...g, daily: true, detail: '오늘의 목적지' }, close), 'data-pl'];
     return ['다음 퀘스트', '', () => { close(); G.quests.toggle(true); }];
   }
   function render() {
@@ -1159,12 +1204,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       (G.phoneApps || []).forEach(addApp);
       const w = G.weather?.liveData, Q = data.q;
       const [task, info, run, at, head] = agenda(Q);
-      const date = new Date().toLocaleDateString(globalThis.__i18n?.on ? 'en-US' : 'ko-KR', { timeZone:'Asia/Seoul', month:'long', day:'numeric', weekday:'long' });
+      const date = new Date(GD?.gameNow?.() ?? Date.now()).toLocaleDateString(globalThis.__i18n?.on ? 'en-US' : 'ko-KR', { timeZone:'Asia/Seoul', month:'long', day:'numeric', weekday:'long' });
       const weather = w?.tempC != null ? `${R(w.tempC)}°` : '';
-      const sky = G.weather?.skyLabel || G.weather?.label || '';
+      const sky = skyNow();
       view.innerHTML = (folder >= 0 ? '' : `<div class=ph-w>
         <div class=ph-local><div><strong>${kst()}</strong><small>${date}</small></div>
-        <button data-k=${A(() => go('wx'))}><b>${esc(sky)} ${weather}</b><small>${esc($('where')?.textContent || '')}${w && !w.live ? ' (' + T.wxNorm + ')' : ''}</small></button></div>
+        <button data-k=${A(() => go('wx'))}><b><span>${esc(sky)}</span> ${weather}</b><small><span>${esc($('where')?.textContent || '')}</span>${w && !w.live ? ' <span>(' + T.wxNorm + ')</span>' : ''}</small></button></div>
         <div class=ph-agenda><button data-k=${A(run)}>${glyph('star')}<span><small><span>${nav ? '길 안내' : head || '오늘의 일정'}</span>　${esc(info)}</small><b${at ? ' ' + at : ''}>${esc(task || '')}</b></span></button>
         ${Q ? `<button data-k=${A(() => go('pay'))}><small>내 지갑</small><b>${won(Q.state.won)}</b></button>` : ''}</div>
         ${mus ? `<button class=ph-now data-k=${A(() => go('music'))}><i class=mu-art style="background-position:${mus.i*20}% center"></i><span lang=en>${esc(mus.name)}</span></button>` : ''}</div>`) + launcher();
@@ -1175,9 +1220,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const cv = (cur === 'msg' && chatU) || cur === 'ai';
     view.innerHTML = header(app(cur)[2], back) + `<div class="ph-c${cv ? ' cv' : ''}">${fn()}</div>`;
     decorate();
-    const reply = view.querySelector('#ph-reply');
-    if (reply) reply.onkeydown = e => {
-      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); reply.nextElementSibling.click(); }
+    const line = view.querySelector('#ph-reply');
+    if (line) line.onkeydown = e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); line.nextElementSibling.click(); }
     };
     const si = view.querySelector('#ph-say'); if (si) si.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); say(si.value); } };
     const inp = view.querySelector('#ph-q'), L = view.querySelector('#ph-l');
@@ -1427,12 +1472,13 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     // 저장 당시와 가구 구성이 다를 수 있으므로 지금 함께 사는 가족에게서만 받는다.
     const fm = me && BD?.familyOf?.(me);
     if (!fm?.length) return;
-    const ok = fm.flatMap(m => (J.famT?.[m.k] || []).filter(([a, b]) => h >= a && h < b).map(x => [m, x[2]])); if (!ok.length) return;
+    const ka = BD.childAgeOf?.(me, fm) ?? -1; /* 학교에 가기 전 아이는 문자를 보내지 않고, 다 큰 자녀는 학원 이야기를 하지 않는다 */
+    const ok = fm.flatMap(m => (m.k === 'ch' && ka >= 0 && ka < 7 ? [] : J.famT?.[m.k] || []).filter(([a, b, t]) => h >= a && h < b && (m.k !== 'ch' || ka >= 0 || !/학원/.test(t))).map(x => [m, x[2]])); if (!ok.length) return;
     const [m, t0] = ok[F(Math.random() * ok.length)], old = +me?.age >= 60, fem = /여/.test(me?.sex || '');
     const tr = x => window.__i18n?.tr?.(x) ?? x; // 영어 모드: 틀을 먼저 옮기고 채운다
     const t = fmt(tr(t0), { me: tr(m.k === 'gc' ? (fem ? '할머니' : '할아버지') : old ? (fem ? '어머니' : '아버지') : (fem ? '엄마' : '아빠')) });
     const fc = me && npc?.citizens?.find(c => c.fam?.of === me.uuid && c.fam.k === m.k), nm = fc ? (window.__i18n?.on ? `${tr(fc.displayName)} (${m.l === '첫째' ? 'eldest child' : String(tr(m.l)).toLowerCase()})` : `${m.l} ${fc.displayName}`) : tr(m.l); /* 18차: 영어는 'Kwon Yunseo (eldest)' ('first Kwon Yunseo'였다) */ /* 가족 시민(family.js)의 이름 */
-    msg(f('famFrom', { n: nm }), t); toast(f('newText', { n: nm })); refresh();
+    msg(f('famFrom', { n: nm }), t, fc?.uuid); remember(fc?.uuid, t); if (fc) npc?.incoming?.(fc.uuid, t); toast(f('newText', { n: nm })); refresh(); // 31차 비평: 가족 문자도 눌러 그 사람 대화방(답장, 전화)으로
   };
   sv.nextF = X(sv.nextF || 0, Date.now() + 15e4);
   G.ensureUi?.().then(u => { u.addBusy?.(() => open || !!pfU || !!AI?.isWideOpen?.()); u.addHelp?.('📱 스마트폰', T.help); }, () => {});
@@ -1482,10 +1528,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       }
     }
     if (bikeM && st.mode !== 'walk') bikeM.visible = false;
-    if (trip && !trip.go && performance.now() > trip.t) { trip.go = 1; ride(trip); }
     if (trip?.live) {
       const result = trip.live();
-      if (result !== 'riding') finishTaxi(trip, result);
+      if (result !== 'riding') finishTaxi(trip, result, result === 'exit' ? 1 - Math.min(1, dd(trip.p) / X(1, trip.d0 ||= dd(trip.p))) : 1);
     }
     if (open && (G.map?.bigOpen || D.querySelector('#ui-menu.open, #sw-srch.open'))) close(); // 메뉴, 큰 지도, 검색이 열리면 폰은 닫는다 (창 둘이 겹치지 않게)
     if (order && performance.now() > order.t) { toast(f('foodDone', { s: order.s, m: order.m })); msg(T.food, f('foodMsg', { s: order.s, m: order.m, p: won(order.p) })); cnt('food'); order = null; refresh(); }
@@ -1508,7 +1553,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, day = payDate();
       const crossed = !!lastPay && !!me?.uuid && lastPay.u === me.uuid && lastPay.day !== day; lastPay = me?.uuid ? { u: me.uuid, day } : null; /* 깃든 채로 자정을 넘긴 그 순간만 (새로 깃든 몸, 돌아온 몸은 walletOf, settleWallet이 이미 셈) */
       /* 19차 비평: 주거비는 실제 달력 1일이 아니라 게임 자정마다 하루 몫으로 낸다 (npc-ui.js dayEnd) */
-      if (crossed && ((BD.pays20 ?? BD.onLivelihood)?.(me) && HD.isBenefitDay ? HD.isBenefitDay() : HD.isPayDay()) && (sv.paid ||= {})[me.uuid] !== day) { /* 생계, 주거급여와 공무원 보수는 20일(kr-holidays benefitDay), 그 밖은 월급날 */ const mo = BD.monthOf(me, Date.now()); sv.paid[me.uuid] = day; save(); { const v = R((mo.net - mo.save + (mo.ye || 0) + (mo.hi || 0) + (mo.hb || 0) + (mo.ei || 0) + (mo.pt || 0) + (mo.rt || 0) + (mo.ca || 0)) / 100) * 100, pen = !(mo.gross > 0) && (+me.age >= 65 || !!mo.np); /* 일하지 않는 65세 이상은 연금(국민연금, 기초연금도 25일), 그 밖은 가족이 주는 생활비, 용돈 */ const wg = wageOf(), ad = Math.min(Math.max(0, v), wg.adv || 0); /* 13차: 깃들어 일하며 먼저 받은 임금(public/npc/life-pay.js)은 이 월급에서 뺀다 */ if (v > 0 && (v - ad <= 0 || data.q.addWon(v - ad) !== false)) { if (ad) { wg.adv -= ad; wageSet(wg); } const civ = mo.gross > 0 && !!BD.CIVIL?.test(me.occupation || ''), own = mo.gross > 0 && !civ && !!BD.SELF?.test(me.occupation || '') && !!T.ownIn; const farm = own && !!BD.FARM?.test(me.occupation || '') && !!T.farmIn; /* 농사짓는 시민은 농사 수입 */ const kid = !(mo.gross > 0) && !pen && +me.age < 25 && !!T.kidIn; /* 25세 아래 일 없는 몸은 부모님이 주는 용돈(body.js KID_ALLOW, STUDENT_ALLOW) */ /* 공무원은 보수(공무원보수규정) 말로, 가게 사장은 가게 수입 */ msg(civ && T.civFrom ? T.civFrom : farm ? T.farmFrom : own ? T.ownFrom : mo.gross > 0 ? T.payFrom : pen ? ((+me.age >= 65 && T.oldFrom?.[BD.oldSrc?.(me)]) || T.penFrom) : /* 65세 이상은 생활비 원천(body.js OLD_SRC)마다 보낸 이 */ BD.onLivelihood?.(me) ? T.livFrom : kid ? T.kidFrom : T.allowFrom, f(civ && T.civIn ? 'civIn' : farm ? 'farmIn' : own ? 'ownIn' : mo.gross > 0 ? 'payIn' : kid ? 'kidIn' : 'allowIn', { v: won(v - ad), n: won(R(mo.net / 100) * 100), s: won(R(mo.save / 100) * 100) })); if (ad) msg(T.payFrom, f('payAdv', { v: won(ad) })); for (const [k, t] of [['ye', 'payYe'], ['hi', 'payHi'], ['hb', (civ && T.payHbCivSeol ? 'payHbCiv' : 'payHb') + (mo.hbKind === '설날' ? 'Seol' : 'Chu')], ['ei', 'payEi'], ['pt', 'payPt'], ['rt', 'payRt'], ['ca', 'payCa']]) if (mo[k]) msg(T.payFrom, f(mo[k] > 0 || k === 'pt' || k === 'rt' ? t : k === 'hi' ? 'payHiOut' : 'payYeOut', { v: won(Math.abs(R(mo[k] / 100) * 100)) })); /* 월급 밖 몫은 따로 한 줄씩(번역이 문장 단위) */ toast(farm ? T.farmT : own ? T.ownT : mo.gross > 0 ? T.payT : kid ? T.kidT : T.allowT); } } }
+      if (crossed && ((BD.pays20 ?? BD.onLivelihood)?.(me) && HD.isBenefitDay ? HD.isBenefitDay() : HD.isPayDay()) && (sv.paid ||= {})[me.uuid] !== day) { /* 생계, 주거급여와 공무원 보수는 20일(kr-holidays benefitDay), 그 밖은 월급날 */ const mo = BD.monthOf(me, Date.now()); sv.paid[me.uuid] = day; save(); { const v = R((mo.net - mo.save + (mo.ye || 0) + (mo.hi || 0) + (mo.hb || 0) + (mo.ei || 0) + (mo.cc || 0) + (mo.pt || 0) + (mo.rt || 0) + (mo.ct || 0) + (mo.ca || 0) + (mo.pen || 0)) / 100) * 100, pen = !(mo.gross > 0) && (+me.age >= 65 || !!mo.np); /* 일하지 않는 65세 이상은 연금(국민연금, 기초연금도 25일), 그 밖은 가족이 주는 생활비, 용돈 */ const wg = wageOf(), ad = Math.min(Math.max(0, v), wg.adv || 0); /* 13차: 깃들어 일하며 먼저 받은 임금(public/npc/life-pay.js)은 이 월급에서 뺀다 */ if (v > 0 && (v - ad <= 0 || data.q.addWon(v - ad) !== false)) { if (ad) { wg.adv -= ad; wageSet(wg); } const civ = mo.gross > 0 && !!BD.CIVIL?.test(me.occupation || ''), own = mo.gross > 0 && !civ && !!BD.SELF?.test(me.occupation || '') && !!T.ownIn; const farm = own && !!BD.FARM?.test(me.occupation || '') && !!T.farmIn; /* 농사짓는 시민은 농사 수입 */ const kid = !(mo.gross > 0) && !pen && +me.age < 25 && !!T.kidIn; /* 25세 아래 일 없는 몸은 부모님이 주는 용돈(body.js KID_ALLOW, STUDENT_ALLOW) */ /* 공무원은 보수(공무원보수규정) 말로, 가게 사장은 가게 수입 */ msg(civ && T.civFrom ? T.civFrom : farm ? T.farmFrom : own ? T.ownFrom : mo.gross > 0 ? T.payFrom : pen ? ((+me.age >= 65 && T.oldFrom?.[BD.oldSrc?.(me)]) || T.penFrom) : /* 65세 이상은 생활비 원천(body.js OLD_SRC)마다 보낸 이 */ BD.onLivelihood?.(me) ? T.livFrom : kid ? T.kidFrom : T.allowFrom, f(mo.save < 0 && T.dipIn ? 'dipIn' : civ && T.civIn ? 'civIn' : farm ? 'farmIn' : own ? 'ownIn' : mo.gross > 0 ? 'payIn' : kid ? 'kidIn' : 'allowIn', { v: won(v - ad), n: won(R(mo.net / 100) * 100), s: won(R(Math.abs(mo.save) / 100) * 100) })); if (ad) msg(T.payFrom, f('payAdv', { v: won(ad) })); for (const [k, t] of [['ye', 'payYe'], ['hi', 'payHi'], ['hb', (civ && T.payHbCivSeol ? 'payHbCiv' : 'payHb') + (mo.hbKind === '설날' ? 'Seol' : 'Chu')], ['ei', 'payEi'], ['cc', 'payCc'], ['pt', 'payPt'], ['rt', 'payRt'], ['ct', 'payCt'], ['ca', 'payCa'], ['pen', 'payPen']]) if (mo[k]) msg(k === 'pen' ? T.penFrom : T.payFrom, f(mo[k] > 0 || k === 'pt' || k === 'rt' || k === 'ct' ? t : k === 'hi' ? 'payHiOut' : 'payYeOut', { v: won(Math.abs(R(mo[k] / 100) * 100)) })); /* 월급 밖 몫은 따로 한 줄씩(번역이 문장 단위) */ toast(farm ? T.farmT : own ? T.ownT : mo.gross > 0 ? T.payT : kid ? T.kidT : T.allowT); } } }
     }
     if (tk % 300 === 50) { /* 12월인데 올해 국가건강검진(city-interact J.checkup, 병원 메뉴)을 안 받은 대상자면 안내 문자 한 번 (연말 검진 몰림) */
       const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, d = new Date(Date.now() + 9 * 36e5), y = d.getUTCFullYear(), a = +me?.age, ck = ldJ('seoulworld-rpg.checkup.v1', {}) || {};
@@ -1524,5 +1569,5 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   tm.textContent = kst();
 
   // inbox(from, 글, uuid): 다른 모듈이 깃든 몸의 메시지함에 한 통 넣는다 (소원을 들어준 뒤 친구의 답장, god/wish.js)
-  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, inbox: (from, t, u) => msg(from, t, u), get open() { return open; }, get nav() { return nav; }, get trip() { return trip; }, taxiFare };
+  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, inbox: (from, t, u) => msg(from, t, u), get open() { return open; }, get nav() { return nav; }, get trip() { return trip; }, taxiFare, callTaxi };
 }

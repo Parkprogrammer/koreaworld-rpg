@@ -8,6 +8,7 @@
 //   경사: 한 칸에 0.7m 넘게 오르내리면 막힘(옹벽, 절벽), 그보다 완만하면 비탈만큼 비용을 더한다.
 //   계산은 프레임마다 몇 ms씩 나눠 한다(끊김 없게). 길이 막히면 가장 가까이 갈 수 있는 곳까지 간다.
 // API: plan(G, sx, sz, tx, tz, o) -> Promise<{ pts:[[x,z]...], ok, part, grid }>, walker(G) -> { go, stop, step, on }
+import { aside, give } from '../lib/aside.js';
 const { floor, ceil, min, max, abs, hypot, sqrt, atan2, PI, SQRT2 } = Math;
 const CS = 500, NOW = () => performance.now();
 const tick = () => new Promise(r => (globalThis.requestAnimationFrame || setTimeout)(r));
@@ -194,19 +195,26 @@ function chamfer2(g, kind) {
   }
   return [A, B];
 }
+// Cost of every cell from its kind alone. Runs in the shared helper worker (lib/aside.js): a 700 m map took 15 to 60 ms in one go here.
+export function costField(kind, nx, nz, C) {
+  const N = nx * nz, cost = new Uint8Array(N), KQ = KC.map(v => Math.round(v * 20));
+  const [dNon, dSw] = chamfer2({ nx, nz }, kind), q1 = 3.2 * 5 / C, q2 = 8 * 5 / C;
+  for (let i = 0; i < N; i++) cost[i] = kind[i] === 1 ? (dNon[i] <= q1 && dSw[i] > q2 ? 27 : KQ[1]) : KQ[kind[i]];
+  return give(cost, [cost.buffer]);
+}
 async function costLayer(g, painted) {
-  const { nx, nz, C, kind } = g, N = nx * nz, cost = new Uint8Array(N), KQ = KC.map(v => Math.round(v * 20));
+  const { nx, nz, C, kind } = g, N = nx * nz, KQ = KC.map(v => Math.round(v * 20));
+  let cost;
   // Distance to a kerb and the legacy crossing data only affect asphalt.
   // Avoid two full distance fields on empty land and pedestrian-only maps.
   if (!kind.includes(1)) {
+    cost = new Uint8Array(N);
     if (!kind.includes(2) && !kind.includes(3)) cost.fill(KQ[0]);
     else for (let i = 0; i < N; i++) cost[i] = KQ[kind[i]];
     g.cost = cost;
     return;
   }
-  const [dNon, dSw] = chamfer2(g, kind), q1 = 3.2 * 5 / C, q2 = 8 * 5 / C;
-  for (let i = 0; i < N; i++) cost[i] = kind[i] === 1 ? (dNon[i] <= q1 && dSw[i] > q2 ? 27 : KQ[1]) : KQ[kind[i]];
-  g.cost = cost;
+  g.cost = cost = await aside(import.meta.url, 'costField', [kind, nx, nz, C]);
   if (painted) return;
   const x1 = g.x0 + (nx - 1) * C, z1 = g.z0 + (nz - 1) * C;
   // 서울 밖 지방 도시(부산, 대구, 대전, 광주, 제주 등)에서는 서울 전용 횡단보도,교차로 파일을 읽지 않는다 (그려진 det 2 횡단보도 판은 전국 공통으로 작동)
@@ -245,12 +253,13 @@ export function nearestFree(g, id, maxR = 40) {
 // A* (8방향, 대각선은 양옆 칸이 열려 있어야). 시간 예산마다 한 프레임 쉰다.
 //   배열은 다시 쓰고(큰 길마다 수 MB를 새로 잡지 않게) 힙은 형식 배열. 어림값은 x1.3(길 값이 최적보다 3% 안에서 늘고 펼치는 칸은 1/2~1/4로. 강남, 미아 14개 길에서 잼:
 //   비용 1인 보도를 기준으로 한 어림이라 차도, 땅 칸이 섞인 도시에서는 그대로 두면 너무 넓게 퍼진다. 끈 당기기가 남은 굽이를 편다)
-let POOL = null, POOLB = false, PLANNING = 0;
+let POOL = null, POOLB = false, POOLT = 0, PLANNING = 0;
 const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1];
 // Road surfaces may connect over steps. Use the same limit when smoothing
 // a route, including the walker's shortcut to the next bend.
 const cliff = (kind, u, v, dh, length) => dh > .7 * length + .1 && !(kind[v] && kind[u]);
 async function astar(g, s, t, budget, maxExp = 450000, W = 1.3) {
+  const G = g.G;
   if (!g.cost) { g.cost = new Uint8Array(g.nx * g.nz); for (let i = 0; i < g.cost.length; i++) g.cost[i] = Math.round(KC[g.kind[i]] * 20); } // 집 안 칸 지도처럼 값 없이 온 것
   const N = g.nx * g.nz, nx = g.nx, nz = g.nz, C = g.C, blk = g.blk, kind = g.kind, hgt = g.hgt, cost = g.cost, C2 = C * .025, CD = C2 * SQRT2;
   let P = POOL;
@@ -305,7 +314,7 @@ async function astar(g, s, t, budget, maxExp = 450000, W = 1.3) {
       }
     }
     return finish(best, false);
-  } finally { if (mine) POOLB = false; }
+  } finally { if (mine) { POOLB = false; POOLT = NOW(); if (G) sweep(G); } }
 }
 function back(came, t) { const out = [t]; for (let u = came[t]; u >= 0; u = came[u]) out.push(u); return out.reverse(); }
 
@@ -342,6 +351,27 @@ function pull(g, P, gs) {
   const out = [P[0]]; let a = 0;
   while (a < P.length - 1) { let b = P.length - 1; while (b > a + 1 && !los(g, P[a], P[b], (gs[P[b]] - gs[P[a]]) * 1.03 + .5)) b--; out.push(P[b]); a = b; }
   return out;
+}
+// 점 목록을 이 칸 지도에서 걷는 값. 어디든 막혔으면 Infinity (A*와 같은 칸 값과 차도에 들어서는 값)
+export function routeCost(g, pts) {
+  let sum = 0, last = -1, prev = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1], [bx, bz] = pts[i], L = hypot(bx - ax, bz - az), n = max(1, ceil(L / g.C * 2));
+    for (let k = i > 1 ? 1 : 0; k <= n; k++) {
+      const id = cellOf(g, ax + (bx - ax) * k / n, az + (bz - az) * k / n);
+      if (id < 0) return Infinity;
+      // 서 있는 자리는 벽에 바짝 붙어 막힌 칸일 수 있다
+      if (!free(g, id) && last >= 0) return Infinity;
+      const c = cellCost(g, id);
+      if (last >= 0) {
+        if (id !== last && cliff(g.kind, last, id, abs(hAt(g, id) - hAt(g, last)), g.C * SQRT2)) return Infinity;
+        sum += (prev + c) * .5 * L / n;
+        if (c >= 2.2 && prev < 2.2) sum += UNMARKED;
+      }
+      last = id; prev = c;
+    }
+  }
+  return sum;
 }
 const xzOf = (g, id) => { const i = id % g.nx; return [g.x0 + i * g.C, g.z0 + (id - i) / g.nx * g.C]; };
 
@@ -395,7 +425,7 @@ async function pump() {
       if (tileOk(G, TILES.get(k)) || !loaded(G, tx, tz)) continue;
       const t0 = NOW(), T = await buildTile(G, tx, tz).catch(e => { console.warn('[nv] tile', e); return null; }); if (!T) continue;
       if (globalThis.__navDbg) console.log('[nv] tile', tx, tz, Math.round(NOW() - t0));
-      TILES.delete(k); TILES.set(k, T);
+      TILES.delete(k); TILES.set(k, T); sweep(G);
       while (TILES.size > TMAX) TILES.delete(TILES.keys().next().value);
     }
   } finally { pumping = false; }
@@ -407,6 +437,19 @@ export function warm(G, x0, z0, x1 = x0, z1 = z0) {
     if (!tileOk(G, TILES.get(tkey(tx, tz))) && loaded(G, tx, tz) && !TQ.some(q => q[0] === G && q[1] === tx && q[2] === tz)) TQ.push([G, tx, tz]);
   }
   if (TQ.length) void pump();
+}
+// 떠나온 동네의 칸 지도와 길 찾기 작업 배열은 돌려준다 (합쳐서 많게는 15MB). 가까운 청크는 시간이 지나도 둔다
+let sweeping = 0;
+function sweep(G) {
+  if (sweeping) return;
+  sweeping = setTimeout(() => {
+    sweeping = 0;
+    const p = G.st?.pos;
+    if (p) for (const [k, t] of TILES) if (Math.hypot((t.tx + .5) * CS - p.x, (t.tz + .5) * CS - p.z) > 1500) TILES.delete(k);
+    if (POOL && !POOLB && NOW() - POOLT > 30000) POOL = null;
+    if (TILES.size || POOL) sweep(G);
+  }, 15000);
+  sweeping.unref?.();
 }
 let E0 = null;
 const EMPTY = () => E0 ||= { blk: new Uint8Array(CS * CS), kind: new Uint8Array(CS * CS), cost: new Uint8Array(CS * CS).fill(25), hgt: new Float32Array(CS * CS).fill(NaN) };
@@ -575,7 +618,7 @@ function approachKerb(j,p,col) {
 
 /**
  * 걷기 도우미: 경로를 따라 가상 W 키와 카메라 방향으로 걷는다. 막히면(사람, 차, 소품) 그 자리를 막힘으로 표시하고 다시 찾는다.
- * go(x, z, { r }) -> Promise<'arrived'|'stopped'|'failed'|'blocked'>, step(dt)는 프레임마다 부른다.
+ * go(x, z, { r, detour(곧은 거리의 몇 배까지 돌아갈지) }) -> Promise<'arrived'|'stopped'|'failed'|'blocked'>, step(dt)는 프레임마다 부른다.
  */
 export function walker(G, wo = {}) {
   const st = G.st, keys = G.keys;
@@ -594,6 +637,35 @@ export function walker(G, wo = {}) {
       if (w) { keys.delete('KeyW'); w = false; }
     }
   };
+  // 미리 각 꺾임점에서 끝까지의 길이를 합산한다. 직선 단축과 재탐색 뒤에도 남은 길은 O(1).
+  function measure(j) {
+    if (!wo.pace) return;
+    const a = j.pts, tail = j.tail = new Float32Array(a.length);
+    for (let i = a.length - 2; i > 0; i--) tail[i] = tail[i + 1] + hypot(a[i][0] - a[i + 1][0], a[i][1] - a[i + 1][1]);
+  }
+  // 걷는 동안 건물이나 도로가 새로 실렸다: 걸음을 멈추지 않고 뒤에서 다시 찾는다. 걷던 길이 새 지도에서도 열려 있고
+  //   새 길보다 뚜렷이 나쁘지 않으면 그대로 간다. 값이 비슷한 두 길 사이에서 몇 초마다 되돌아서던 것
+  async function refresh(j) {
+    if (j.fresh) return;
+    j.fresh = true;
+    const p = st.pos;
+    let r = null;
+    try { r = await plan(G, p.x, p.z, j.x, j.z, { goalR: j.goalR, budget: wo.budget }); }
+    catch (error) { console.warn('[nv] route', error); }
+    j.fresh = false;
+    if (job !== j || j.busy || !r) return;
+    for (const d of j.grid?.dyn || []) r.grid.dyn.push(d);
+    const left = [[p.x, p.z], ...j.pts.slice(j.i)];
+    // 그동안 걸은 만큼 새 길도 지금 자리에서 잰다
+    let i = 1; while (i < r.pts.length - 1 && hypot(r.pts[i][0] - p.x, r.pts[i][1] - p.z) < 1.3) i++;
+    const next = [[p.x, p.z], ...r.pts.slice(i)], was = routeCost(r.grid, left), now = routeCost(r.grid, next);
+    if (j.part || was === Infinity || !r.part && was > now * 1.25 + 8) {
+      if (r.part && j.settle || r.pts.length < 2) return void replan(j);
+      j.pts = next; j.i = 1; j.part = r.part; j.end = r.part ? next[next.length - 1] : r.end;
+      j.wi = -1; j.st = 0; j.lp = [p.x, p.z]; measure(j);
+    }
+    j.grid = r.grid;
+  }
   const end = res => { const j = job; job = null; press(false); j?.done(res); };
   async function replan(j) {
     j.busy = true; j.canRun = false;
@@ -610,19 +682,21 @@ export function walker(G, wo = {}) {
     // A partial route is not a safe place to wait for a conversation.
     // With no reachable step, never steer straight at the blocked target.
     if (r.part && (j.settle || r.pts.length < 2)) return end('failed');
-    j.grid = r.grid; j.pts = r.pts.length > 1 ? r.pts : [r.pts[0], r.end || [j.x, j.z]]; j.i = 1; j.part = r.part; j.end = r.part ? j.pts[j.pts.length - 1] : r.end; j.busy = false; j.lp = [p.x, p.z]; j.st = 0; j.wi = -1; // 끝까지 못 가는 길이면 갈 수 있는 마지막 점이 끝
-    // 미리 각 꺾임점에서 끝까지의 길이를 합산한다. 직선 단축과 재탐색 뒤에도 남은 길은 O(1).
-    if (wo.pace) {
-      const a = j.pts, tail = j.tail = new Float32Array(a.length);
-      for (let i = a.length - 2; i > 0; i--) tail[i] = tail[i + 1] + hypot(a[i][0] - a[i + 1][0], a[i][1] - a[i + 1][1]);
+    // 산책처럼 꼭 거기가 아니어도 되는 곳은, 길이 곧은 거리보다 한참 길면(큰길 건너편, 담장 너머) 가지 않는다
+    if (j.detour) {
+      let L = 0; const d = hypot(j.x - p.x, j.z - p.z), limit = j.detour; j.detour = 0;
+      for (let i = 1; i < r.pts.length; i++) L += hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
+      if (r.part || L > d * limit + 4) return end('failed');
     }
+    j.grid = r.grid; j.pts = r.pts.length > 1 ? r.pts : [r.pts[0], r.end || [j.x, j.z]]; j.i = 1; j.part = r.part; j.end = r.part ? j.pts[j.pts.length - 1] : r.end; j.busy = false; j.lp = [p.x, p.z]; j.st = 0; j.wi = -1; // 끝까지 못 가는 길이면 갈 수 있는 마지막 점이 끝
+    measure(j);
   }
   return {
     run, get running() { return running; },
     get on() { return !!job; }, get job() { return job; }, get waiting() { return job?.wait === 1; }, get yielding() { return job?.wait === 2; },
     go(x, z, o = {}) {
       if (job) end('stopped');
-      return new Promise(done => { job = { x, z, r: o.r ?? 2, goalR: o.goalR, settle: o.settle, canCross: o.canCross, done, pts: null, i: 1, st: 0, stuck: 0, lp: null, busy: false, grid: null }; void replan(job); });
+      return new Promise(done => { job = { x, z, r: o.r ?? 2, goalR: o.goalR, settle: o.settle, canCross: o.canCross, detour: o.detour, done, pts: null, i: 1, st: 0, stuck: 0, lp: null, busy: false, grid: null }; void replan(job); });
     },
     stop() { if (job) end('stopped'); },
     step(dt) {
@@ -631,7 +705,7 @@ export function walker(G, wo = {}) {
       if (st.mode !== 'walk') return end('stopped');
       const p = st.pos, dGoal = hypot(j.x - p.x, j.z - p.z);
       if (dGoal <= j.r && (!j.settle || j.settle())) return end('arrived');
-      if ((j.wm = (j.wm || 0) - dt) <= 0) { j.wm = 3; warm(G, p.x - 120, p.z - 120, p.x + 120, p.z + 120); if (!j.busy && j.grid && stale(G, j.grid)) { j.grid = null; void replan(j); } } // 다음 길 찾기가 캐시로 바로 되게, 새로 실린 건물이 있으면 다시 찾기
+      if ((j.wm = (j.wm || 0) - dt) <= 0) { j.wm = 3; warm(G, p.x - 120, p.z - 120, p.x + 120, p.z + 120); if (!j.busy && j.grid && stale(G, j.grid)) void refresh(j); } // 다음 길 찾기가 캐시로 바로 되게, 새로 실린 건물이 있으면 다시 찾기
       if (j.busy || !j.pts) { press(false); return; }
       // 갈 수 있는 끝(목적지가 건물 안이면 그 앞 칸)에 닿으면 도착으로 친다
       if (j.end && hypot(j.end[0] - p.x, j.end[1] - p.z) < (j.settle ? .45 : 1.4) && j.i >= j.pts.length - 1) return end(j.part || j.settle ? 'failed' : 'arrived');

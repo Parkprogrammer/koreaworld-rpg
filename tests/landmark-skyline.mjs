@@ -29,6 +29,39 @@ if (data.farShapes['yeongdeungpo-times-square']) {
 if (data.farShapes['yongsan-station'].length === 15) {
   assert.deepEqual(walls['yongsan-station'].slice(1, 4), [0, 0, 0], 'No office lights on the curved roof');
 }
+// The fitted towers can remain visible after their 6.5 m street tiles
+// have gone. Check the entire height range of the standalone silhouette.
+const fitted = data.meta.filter(m => m.walkableRoof && m.far && m.near === 1250 && m.pre === 330 && m.ev === 750);
+for (const id of ['gs-tower', 'tower-palace-f', 'sangbong-amco-b', 'sowol-station']) {
+  assert.ok(fitted.some(m => m.id === id), id);
+}
+for (const { id, h } of fitted) {
+  const blocks = data.farShapes[id].map(([op, , y, , , height]) => {
+    assert.equal(op, 'b', id);
+    return [y, y + height];
+  }).sort((a, b) => a[0] - b[0]);
+  let top = 0;
+  for (const [y, roof] of blocks) {
+    assert.ok(y <= top + .01, id + ' gap in skyline from ' + top + ' to ' + y);
+    top = Math.max(top, roof);
+  }
+  assert.ok(top >= h - 1.5, id + ' missing roof');
+}
+
+// The two angled shops cross a passage. Extending either shop to grade
+// would cover the gap between the columns when the near model unloads.
+const passage = data.farShapes['sangbong-amco-b'];
+function solidAt(u, v) {
+  const theta = Math.atan2(37, 114), c = Math.cos(theta), s = Math.sin(theta);
+  return passage.some(([, x, y, z, w, h, d, angle]) => {
+    const a = u * c + v * s - x, b = v * c - u * s - z;
+    return y < 3 && y + h > 3 && Math.abs(a * Math.cos(angle) - b * Math.sin(angle)) < w / 2 &&
+      Math.abs(a * Math.sin(angle) + b * Math.cos(angle)) < d / 2;
+  });
+}
+assert.ok(solidAt(-82, 18.41) && solidAt(31.9, 11) && solidAt(-57, 17));
+for (const u of [-85, -65, -26, 33]) assert.ok(!solidAt(u, 8), 'blocked arcade ' + u);
+
 const { document, fetch } = globalThis;
 async function sample(doc, version) {
   globalThis.document = { createElement: () => ({ getContext: () => ({
@@ -46,10 +79,48 @@ async function sample(doc, version) {
   return { lm, batch, LandmarkAssembler, scene };
 }
 
+// The skyline uses the same assembler as the close models. At a material seam
+// the two copies of each edge have to match and run in opposite directions.
+function checkShells(Assembler) {
+  function check(make, triangles, boundary = 0) {
+    const a = new Assembler();
+    make(a);
+    const { pos, col, nor, uv } = a.b.stone;
+    assert.equal(pos.length, triangles * 9);
+    assert.equal(nor.length, pos.length);
+    assert.equal(col.length, pos.length);
+    assert.equal(uv.length, triangles * 6);
+    for (const attr of [pos, nor, col, uv]) assert.ok(attr.every(Number.isFinite));
+    const edges = new Map();
+    for (let i = 0; i < pos.length; i += 9) {
+      const vertex = k => pos.slice(i + 3 * k, i + 3 * k + 3).map(v => Math.round(v * 1e6)).join();
+      for (let k = 0; k < 3; k++) {
+        const p = vertex(k), q = vertex((k + 1) % 3);
+        assert.notEqual(p, q);
+        assert.ok(!edges.has(p + '/' + q), 'duplicate directed edge');
+        edges.set(p + '/' + q, q + '/' + p);
+      }
+    }
+    const open = [...edges.values()].filter(e => !edges.has(e));
+    assert.equal(open.length, boundary, 'unexpected open edges at ' + open.slice(0, 2));
+  }
+  check(a => a.frustum('stone', 6, 10, 8, 4, 3, 2, 1, 5, 11, .42, 0xcebca9, 1, 3, true, true), 44);
+  check(a => a.ringShell('stone', 6, 10, 8, 4, 5, 3, 3.5, 2, 11, .76, .42, 0xcebca9), 88);
+  // A raised gallery also needs a soffit. A dome has one rim at the base.
+  check(a => a.splitArcWall('stone', 6, 10, 8, 5, 4, 3, 2, 5, -.3, 2.8, 11, .6, .42, 0xcebca9), 92);
+  check(a => a.dome('stone', 6, 10, 8, 5, 3, 4, 11, 4, 0xcebca9, { ry: .42, ribs: 6 }), 77, 11);
+  for (const panelled of [false, true]) {
+    check(a => a.curvedShell('stone', 6, 10, 8, 12, 8, .4, 4, 3, .42,
+      (u, v) => u * v + v * v, 0xcebca9, (u, v) => .4 + u * v, panelled), 76);
+  }
+}
+
+
 let old, now, disposed = 0;
 try {
   old = await sample(legacy, 'cached');
   now = await sample(data, 'live');
+  checkShells(now.LandmarkAssembler);
   const { lm, batch } = now;
   const trim = now.scene.getObjectByName('lm-roof-lights');
   assert.equal(old.scene.getObjectByName('lm-roof-lights'), undefined);
@@ -178,3 +249,29 @@ try {
   Object.assign(globalThis, { document, fetch });
 }
 assert.equal(disposed, 2);
+
+// The terrain is a triangulated grid. Looking at only the corners misses
+// a dip partway along a wide wall. Test ground-level blocks and piers at
+// half-metre intervals. Suspended shop floors are checked separately.
+const {heightAt} = await import('../scripts/bake-props.mjs');
+const {origin} = JSON.parse(readFileSync(new URL('../public/chunks/manifest.json', import.meta.url)));
+let samples = 0;
+for (const {id,lat,lon} of fitted) {
+  const x = (lon - origin.lon) * origin.kx, z = (origin.lat - lat) * origin.kz;
+  const ground = heightAt(x, z);
+  for (const [, dx, y, dz, w, , d, angle] of data.farShapes[id]) {
+    if (y > 0) continue;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    function probe(u, v) {
+      const h = heightAt(x + dx + c * u + s * v, z + dz + c * v - s * u);
+      if (ground + y > h + .01) assert.fail(id + ' floats ' + (ground + y - h).toFixed(2) + ' m above ground');
+      samples++;
+    }
+    const nx = Math.ceil(w * 2), nz = Math.ceil(d * 2);
+    for (const side of [-.5, .5]) {
+      for (let i = 0; i <= nx; i++) probe(w * (i / nx - .5), d * side);
+      for (let i = 1; i < nz; i++) probe(w * side, d * (i / nz - .5));
+    }
+  }
+}
+console.log('[PASS] Skyline ground clearance', fitted.length, 'landmarks,', samples, 'edge samples');

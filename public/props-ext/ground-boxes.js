@@ -8,8 +8,10 @@
 //   the press: Jung-gu 86.9 %, Gangnam 76.7 %, Jongno 75.5 %, Songpa 72.9 %, Seocho 70.0 % down to Gangbuk 30.8 %; Seoul 58.2 %,
 //   used for districts without a published figure) scales the density. The real locations are not public data, so every position,
 //   the spacing (about 100 m per side at full share) and the cabinet sizes are estimates. No operator logo or asset number.
+//   On a slope the plinth is level and reaches down to the pavement at its low end, like a cast foundation.
 //   Drawing: one instanced mesh (+1 draw call within 300 m). Each box is solid (a rotated collider box in the streamer extra list).
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js), it follows the player by itself.
+import { restCanvas } from '../lib/canvas-rest.js';
 import { roadModel, roadLevels } from '../app-ext/road-models.js';
 import { drawCabinetAtlas, patchCabinet } from './cabinet-wear.js';
 const R = 300, MAX = 320, SLOT = 20, BASE = 100;
@@ -125,7 +127,7 @@ export function createGroundBoxes({ THREE }, scene) {
       ys.push(y);
     }
     if (Math.max(...ys) - Math.min(...ys) > .3) return null;
-    const yaw = Math.atan2(-uz, ux) + (side < 0 ? Math.PI : 0), hl = BOX.l / 2, hd = BOX.d / 2 + .08, y = Math.min(...ys);
+    const yaw = Math.atan2(-uz, ux) + (side < 0 ? Math.PI : 0), hl = BOX.l / 2, hd = BOX.d / 2 + .08, y = Math.max(...ys); // level with the highest corner, so that the plinth shows all round
     const pts = new Float32Array(8);
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => { pts[i * 2] = bx + ux * a * (hl + .08) + nx * b * hd; pts[i * 2 + 1] = bz + uz * a * (hl + .08) + nz * b * hd; });
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -164,7 +166,7 @@ export function createGroundBoxes({ THREE }, scene) {
     if (!mesh) {
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .15 }), cv = document.createElement('canvas');
       // the door leaves stand 1.1 cm proud of the body, the stickers go on them
-      if (drawCabinetAtlas(cv)) { wear = new THREE.CanvasTexture(cv); wear.colorSpace = THREE.SRGBColorSpace; wear.anisotropy = 4; patchCabinet(mat, wear, BOX.l, BOX.d + .022); }
+      if (drawCabinetAtlas(cv)) { wear = restCanvas(new THREE.CanvasTexture(cv)); wear.colorSpace = THREE.SRGBColorSpace; wear.anisotropy = 4; patchCabinet(mat, wear, BOX.l, BOX.d + .022); }
       mesh = new THREE.InstancedMesh(roadModel(THREE, 'cabinet'), mat, MAX);
       mesh.name = 'ground-boxes'; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
       mesh.setColorAt(0, col); levels = roadLevels(THREE, scene, mesh, 'cabinet');

@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    128.5666,
-    35.8533
+    128.566554,
+    35.853314
   ],
-  "notes": "Procedural exterior shell for Daegu 83 Tower (200 Duryugongwon-ro, Dalseo-gu, Daegu). Public height 202 m (octagonal tapered observation tower on Duryu Mountain with double-tier observation pod and broadcasting spire). Plan dimensions, window divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims, est: 1). Generated via scripts/gen-daejeon-daegu-landmarks.mjs in meters, +Y up, base at Y=0, 2 draw calls, zero embedded textures."
+  "notes": "Moved 16 m onto the real tower. Octagonal base in two steps, plain shaft, bowl shaped head, green ribbed roof skirts and colours read from an aerial view (Esri World Imagery, looked at only). 202 m made of a 153 m body and a 49 m mast from https://namu.moe/w/83%ED%83%80%EC%9B%8C . Floor levels, windows, entrance and lights are estimated."
 }

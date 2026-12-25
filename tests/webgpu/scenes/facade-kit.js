@@ -1,5 +1,6 @@
 // The building materials of the streamer, rebuilt from the shipped patch text with small stand-in textures.
 // Both renderers get the same uniform objects and geometry.
+import { lightWithSky } from '/src/webgpu/light/sky-light.js';
 import { W, H, json } from '../kit.js';
 import { ShaderChunk } from 'three/src/renderers/shaders/ShaderChunk.js';
 import { softenHighlights, streetLight } from '/src/surface-highlights.js';
@@ -26,7 +27,7 @@ export const steady = { value: 0 };
 export function steadySlopes(s) {
   const own = ['dFdx', 'dFdy', 'fwidth'].flatMap(f => ['float', 'vec2', 'vec3'].map(t => `${t} own_${f}(${t} x) { return mix(${f}(x), ${t}(.01), uSteady); }`)).join('\n');
   s.uniforms.uSteady = steady;
-  s.fragmentShader = s.fragmentShader.replace(/\b(dFdx|dFdy|fwidth)\(/g, 'own_$1(').replace('#include <common>', '#include <common>\nuniform float uSteady;\n' + own);
+  s.fragmentShader = 'uniform float uSteady;\n' + own + '\n' + s.fragmentShader.replace(/\b(dFdx|dFdy|fwidth)\(/g, 'own_$1(');
 }
 
 export async function streetMaterials(T) {
@@ -99,6 +100,7 @@ export function converted(T, material) {
   for (const k in material) if (k in node && typeof material[k] !== 'function' && !['uuid', 'id', 'type'].includes(k)) node[k] = material[k];
   // Materials with one program share it, as they do in the game.
   const key = material.customProgramCacheKey(); node.customProgramCacheKey = () => key;
+  lightWithSky(node, material);
   portPatch(node, material, null);
   return node;
 }

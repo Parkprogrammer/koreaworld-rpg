@@ -72,7 +72,7 @@ export function createRoadImpacts(ctx, surface, blocked) {
     // These are root layers and the traffic and streamed tree groups only.
     for (const obj of scene.children || []) {
       register(obj);
-      if (obj.name === 'chunk-streamer' || obj === poleMesh.parent)
+      if (obj.name === 'chunk-streamer' || obj === poleMesh?.parent)
         for (const mesh of obj.children) register(mesh);
     }
     for (const [key,p] of fallen) if (hypot(p.x-x,p.z-z) > 400) {
@@ -148,8 +148,10 @@ export function createRoadImpacts(ctx, surface, blocked) {
     const energy = .5*b.mass*speed*speed, strength = resistance(p.kind,p.height);
     const breaks = energy >= strength;
     const dv = breaks ? speed-Math.sqrt(2*(energy-strength)/b.mass)*.94 : speed*1.12;
+    car.hitAt = { x:p.x-b.x, z:p.z-b.z, half:p.radius };
     recoil(car,b,h,dv,round(1.45 * max(0,dv-1.2)**1.28 + (breaks ? min(12,strength*.045/b.mass) : 0)));
     globalThis.__koopSfx?.impact?.(p.kind,speed,p.x,p.z,breaks); // clang, thump or fall (public/sfx, when sound effects are on)
+    if (speed > 4) globalThis.__koopStreetEvents?.post('crash', p.x, p.z, { y: b.y, power: min(1, speed/16) }); // public/npc/street-events.js
     if (!breaks) {
       b.x -= nx*(h.depth+.01); b.z -= nz*(h.depth+.01);
       car.pos.x = b.x; car.pos.z = b.z;
@@ -174,7 +176,7 @@ export function createRoadImpacts(ctx, surface, blocked) {
         const hit = touch(b,p,.52,dt,vx,vz);
         if (!hit || hit.speed < 2.2) continue;
         const driving = b.vx*hit.nx + b.vz*hit.nz > .7;
-        effects.bicycle(p,strikePerson(car,b,hit,.09,vx,vz),{vx,vz});
+        effects.bicycle(p,strikePerson(car,b,hit,.09,vx,vz),{vx,vz},hit.speed);
         if (driving && car === st.car) ctx.onCyclist(hit.speed);
       }
     }
@@ -214,5 +216,5 @@ export function createRoadImpacts(ctx, surface, blocked) {
     if (coll) { coll.impactCar = null; coll.hydrantsDown = null; }
     effects.dispose(); layers.clear(); cycles.clear(); fallen.clear();
   }
-  return { update, skid, dispose, scooter: effects.scooter, fallen };
+  return { update, skid, dispose, scooter: effects.scooter, ready: effects.ready, people: effects.people, fallen };
 }

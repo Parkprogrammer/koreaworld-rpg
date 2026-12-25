@@ -36,7 +36,7 @@ try {
     }
     if (url.endsWith('.glb')) {
       const name = url.split('/').at(-1);
-      if (![13, 15, 27].some(i => name === files[i] + '.glb')) return new Response(null, { status: 404 });
+      if (![13, 15, 22].some(i => name === files[i] + '.glb')) return new Response(null, { status: 404 });
       return new Response(load('models/' + name));
     }
     if (url.endsWith('bake-tiles.json')) return Response.json(mark('index') === 1 ? ['-1_0', 3] : keys);
@@ -54,7 +54,7 @@ try {
       signal = init.signal;
       return new Promise(resolve => { finish = rows => resolve(Response.json(rows)); });
     }
-    return Response.json([[27, parseInt(k, 10) * 1000 + 10, 0, 10, 0]]);
+    return Response.json([[22, parseInt(k, 10) * 1000 + 10, 0, 10, 0]]);
   };
   api = createRooftopProps(options);
   await api.readyPromise;
@@ -97,11 +97,11 @@ try {
   assert.ok(signal.aborted);
   await frame(15005, 1010);
   await frame(15006, 1010);
-  finish([[27, 1012, 0, 10, 0]]);
+  finish([[22, 1012, 0, 10, 0]]);
   await wait();
   await frame(15007, 1010);
-  assert.equal(mesh(27).count, 1);
-  assert.equal(mesh(27).instanceMatrix.array[12], 1010, 'late response did not replace the second visit');
+  assert.equal(mesh(22).count, 1);
+  assert.equal(mesh(22).instanceMatrix.array[12], 1010, 'late response did not replace the second visit');
 
   for (let i = 2; i < 24; i++) await frame(16000 + i, i * 1000 + 10);
   await frame(17000);
@@ -114,11 +114,11 @@ try {
   await frame(18000, 24010);
   api.dispose();
   assert.ok(signal.aborted);
-  finish([[27, 24010, 0, 10, 0]]);
+  finish([[22, 24010, 0, 10, 0]]);
   await wait();
   assert.equal(coll.propObstacles, null);
   assert.equal(api.busy, 0);
-  assert.equal(mesh(27), undefined);
+  assert.equal(mesh(22), undefined);
 
   // A catalogue read can stall before the tile index even exists.
   const otherFetch = globalThis.fetch;
@@ -139,7 +139,7 @@ try {
   // One absent model and one absent placement list must not prevent
   // working neighbours from appearing. Retry even without a tile change.
   const community = 'data/seoul-community-props.json';
-  const slots = [13, 15, 27, 48, 69];
+  const slots = [13, 15, 22, 48, 69];
   const placement = (x, z) => [origin.lat - z / origin.kz, origin.lon + x / origin.kx, 0];
   now = 0;
   globalThis.fetch = async url => {
@@ -148,12 +148,13 @@ try {
       const i = files.indexOf(url.split('/').at(-1).slice(0, -4));
       const n = mark('model' + i);
       if (!slots.includes(i)) return new Response(null, { status: 404 });
-      if (i === 15 && n === 1) return new Response(null, { status: 503 });
-      if (i === 15 && n === 2) throw new TypeError('offline');
+      // A load asks once more by itself after a short rest (src/steady-fetch.js), so two failed loads are four requests.
+      if (i === 15 && n <= 2) return new Response(null, { status: 503 });
+      if (i === 15 && n <= 4) throw new TypeError('offline');
       return new Response(load('models/' + files[i] + '.glb'));
     }
     if (url.endsWith('bake-tiles.json')) return Response.json(['0_0']);
-    if (url.endsWith('bake_0_0.json')) return Response.json([[15,10,0,10,0],[27,20,0,10,0],[13,30,0,10,0]]);
+    if (url.endsWith('bake_0_0.json')) return Response.json([[15,10,0,10,0],[22,20,0,10,0],[13,30,0,10,0]]);
     if (url === community) {
       if (mark(url) === 1) return new Response(null, { status: 502 });
       return Response.json([{ t:[placement(40,10)], B:[placement(10,22)] }]);
@@ -165,22 +166,23 @@ try {
   await frame(0);
   await frame(0);
   assert.equal(api.busy, 0);
-  assert.equal(mesh(27).count, 1);
+  assert.equal(mesh(22).count, 1);
   assert.equal(mesh(15), undefined);
   assert.equal(mesh(48).count, 0);
   assert.ok(!coll.hits({x:10,z:10}, .29));
   const page = scene.getObjectByName('seoul-street-furniture');
   await frame(2999);
-  assert.equal(count('model15'), 1);
-  await frame(3000);
-  await frame(3001);
   assert.equal(count('model15'), 2);
+  await frame(3000);
+  await new Promise(done => setTimeout(done, 1300));
+  await frame(3001);
+  assert.equal(count('model15'), 4);
   assert.equal(mesh(48).count, 1);
   assert.equal(mesh(69).count, 1);
   low = true;
   await frame(8999);
   assert.equal(mesh(69).count, 1);
-  assert.equal(count('model15'), 2);
+  assert.equal(count('model15'), 4);
   await frame(9000);
   await frame(9001);
   assert.equal(mesh(15).count, 1, 'stationary low-spec bench recovered');
@@ -189,8 +191,8 @@ try {
   await frame(9002);
   await frame(69002);
   assert.deepEqual(slots.map(i => mesh(i).count), [1,1,1,1,1]);
-  assert.equal(count('model15'), 3);
-  assert.equal(count('model27'), 1);
+  assert.equal(count('model15'), 5);
+  assert.equal(count('model22'), 1);
   assert.equal(count('model0'), 1, 'permanent 404 is not retried');
   assert.equal(count(community), 2);
   assert.equal(warnings.length, 5, 'one warning per transient failure series');
@@ -200,13 +202,14 @@ try {
 
   // A group of missing models retries in small batches. Even a response
   // that ignores cancellation cannot attach to a disposed scene.
-  const fetchModel = globalThis.fetch, started = new Set(), pendingModels = [];
+  const fetchModel = globalThis.fetch, started = new Map(), pendingModels = [];
   now = 0;
   globalThis.fetch = (url, init) => {
     const slot = slots.find(i => url.endsWith(files[i] + '.glb'));
     if (slot == null) return fetchModel(url, init);
-    if (!started.has(slot)) {
-      started.add(slot);
+    const asked = (started.get(slot) || 0) + 1;
+    started.set(slot, asked);
+    if (asked <= 2) { // the first load and its own second try
       return new Response(null, { status: 503 });
     }
     return new Promise(resolve => pendingModels.push({

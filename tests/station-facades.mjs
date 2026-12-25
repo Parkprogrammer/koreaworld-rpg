@@ -7,7 +7,7 @@ import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '..
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { pointInPoly } from '../src/streamer.js';
 import { clearDoors } from './helpers/clear-doors.mjs';
-import { planChunkSigns } from '../src/signs.js';
+import { planChunkSigns, signMount } from '../src/signs.js';
 import { heightAt } from '../scripts/bake-props.mjs';
 import { fitStationFixtures } from '../scripts/lib/station-fixtures.mjs';
 import { landmarkMeshes } from './helpers/landmark-meshes.mjs';
@@ -194,6 +194,53 @@ for (const [i,h] of [[248,30],[252,39.8]]) {
   assert.equal(lot.hEst,0);
 }
 
+// Sinchon-ro entrance and both runs of folded mirrors. Follow the actual
+// street corner regardless of the starting point or winding of the lot.
+{
+  const { site, anchor, cast, meshes } = await load('sinchon-dept-store');
+  assert.ok(read(site.glb).length <= 51200 && meshes.length <= 2);
+  assert.ok(meshes.reduce((n,m) => n+m.geometry.index.count/3,0) <= 1220);
+  const lot = decodeChunk(raw('c_-8_2')).buildings.find(b =>
+    b.h===57 && b.pts.length===54 && pointInPoly(anchor.x,anchor.z,b.pts));
+  assert.ok(lot);
+  const ring = Array.from({length:lot.pts.length/2}, (_,i) =>
+    [lot.pts[2*i]-anchor.x,lot.pts[2*i+1]-anchor.z]);
+  const corner = ring.reduce((i,p,j) => p[1]>ring[i][1] ? j : i,0);
+  const at = i => ring[(corner+ring.length+i)%ring.length];
+  const step = at(-1)[0]<at(1)[0] ? 1 : -1;
+  function edge([x,z],[u,w]) {
+    const length = Math.hypot(u-x,w-z), c = (u-x)/length, s = (w-z)/length;
+    return (a,y,d,up=0) => {
+      const dir = up ? [0,up,0] : [s,0,-c];
+      const hit = cast(x+a*c-d*s,y,z+a*s+d*c,dir)[0];
+      assert.ok(hit, [a,y,d,up].join(', '));
+      return hit;
+    };
+  }
+  const front = edge(at(-step),at(0)), east = edge(at(0),at(step));
+  // The lamp panels meet both the inner stone and the outer black surround.
+  for (const x of [9.6,11.9,15,21,26,32,34.6,37.5]) {
+    const hit = front(x,3,.64,1);
+    close(hit.point.y,3.44,.008);
+    assert.equal(hit.object.material.name,'Sinchon_glow');
+  }
+  for (const x of [9.6,37.5]) close(2-front(x,3.455,2).distance,1.09,.01);
+  close(2-front(23.45,3.9,2).distance,1.48,.01);
+  close(front(23.45,3,1.61,1).point.y,4.51,.01);
+  for (const x of [15.25,19.4,23.55,27.7,31.85]) {
+    close(2-front(x,8.9,2).distance,.94,.01);
+    close(2-front(x+.2,8.9,2).distance,.84,.01);
+  }
+  // Halfway from wall to fold, the two sloped caps return by 13 cm.
+  for (const [ray,xs,b,t] of [[front,[5.42,40.79],10.4,32.93],
+    [front,[12.74,34.1],15,28.52], [east,[10.9,17.55,29.6,34],15.14,30.28]]) {
+    for (const x of xs) {
+      close(ray(x+.1,b-.4,.51,1).point.y,b+.13,.01);
+      close(ray(x+.1,t+.4,.51,-1).point.y,t-.13,.01);
+    }
+  }
+}
+
 // Load all the GLBs before giving the real worker a local fetch bridge.
 globalThis.fetch = async p => p.endsWith('.json') ? Response.json(JSON.parse(read(p))) :
   new Response(null,{ status:404 });
@@ -337,8 +384,26 @@ for (const [key,heights,owners] of [
     gardenCuts();
   }
   const fitted = built.coll.filter(b=>b.fittedRoof);
-  assert.equal(fitted.length,models.size);
-  clearDoors(key,built,fitted,pins);
+  // POSCO Tower shares the tile but its street door is outside the
+  // station search radius. Verify that one extra lobby independently.
+  const offices = [];
+  if (key === '9,14' && meta.some(s=>s.id==='posco-tower-yeoksam')) {
+    const lot = data.buildings[335], p = lot.pts;
+    assert.equal(lot.h,6.5);
+    const pin = manifest.namedBuildings.filter(r=>r[3]==='포스코타워 역삼');
+    assert.equal(pin.length,1);
+    const lobby = fitted.filter(b=>b.pts.length===p.length && b.pts.every((v,i)=>v===p[i]));
+    assert.equal(lobby.length,1);
+    assert.ok(lobby[0].glassLobby);
+    assert.deepEqual(lobby[0].porch.slice(0,2),pin[0].slice(4));
+    for (const corner of [0,2]) {
+      const id = Math.round(p[2*corner]*10) + ',' + Math.round(p[2*corner+1]*10);
+      assert.equal(manifest.signMountCm[key][id]?.[1],13,'POSCO Tower shop mount '+id);
+    }
+    offices.push(pin[0]);
+  }
+  assert.equal(fitted.length,models.size+offices.length);
+  clearDoors(key,built,fitted,[...pins,...offices]);
   for (const [id,model] of models) {
     const { pts:p } = data.buildings[id];
     const host = fitted.find(b=>b.pts[0]===p[0] && b.pts[1]===p[1]);
@@ -362,17 +427,20 @@ for (const [key,heights,owners] of [
   const signs = planChunkSigns(json('chunks/s_'+name),{ signMountCm:manifest.signMountCm[key],
     blds:built.coll, shop:built.shop, pip:pointInPoly, signFaces:signFaces.get(key),
     heightAt, maxSigns:1200 });
-  for (const [f,t,hw,,low,top,kind] of signs) {
+  for (const sign of signs) {
+    const [f,t,hw,,low,top,kind] = sign;
     const host = f[11], i = data.buildings.findIndex(b => b.pts[0]===host?.pts[0] && b.pts[1]===host?.pts[1]);
     const owner = models.get(i);
     if (!owner) continue;
     const normal = new Vector3(f[6],0,f[7]), along = new Vector3(f[8],0,f[9]);
     const ground = kind===1 || kind===7;
-    const mount = f[ground ? 20 : 19] || 0;
+    const mount = signMount(sign);
     const reach = ground ? 2.12 : 1.24;
-    for (const a of (kind===5 ? [0] : [-.88,-.41,0,.41,.88])) for (const h of [low+.11,(low+top)/2,top-.11]) {
+    // A blade is 17 cm thick. Check both sides as well as its centre.
+    const samples = kind===5 ? [-.085,0,.085] : [-.88,-.41,0,.41,.88].map(a=>a*hw);
+    for (const offset of samples) for (const h of [low+.11,(low+top)/2,top-.11]) {
       const pt = new Vector3(f[0],h,f[1]).sub(owner.anchor)
-        .addScaledVector(along,t+a*hw).addScaledVector(normal,reach);
+        .addScaledVector(along,t+offset).addScaledVector(normal,reach);
       const ray = new Raycaster(pt,normal.clone().negate(),0,reach+.03);
       const hit = ray.intersectObjects(owner.meshes)[0];
       const depth = hit ? reach-hit.distance : 0;

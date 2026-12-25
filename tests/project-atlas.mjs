@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import '../scripts/lib/world-static.mjs';
+import { localLandmarkFiles } from './helpers/landmark-meshes.mjs';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url));
 const json = file => JSON.parse(read(file));
@@ -11,6 +13,20 @@ const models = json('public/data/landmarks-meta.json').meta
   .map(m => m.inline ? m : { ...hero.get(m.id), ...m })
   .sort((a, b) => b.lat - a.lat || a.lon - b.lon);
 assert.equal(new Set(models.map(m => m.id)).size, models.length);
+// Once a procedural model becomes a GLB, its old region may disappear.
+// Import only the modules that the current catalogue needs.
+const restore = localLandmarkFiles();
+try {
+  const { heroRegionFor } = await import('../src/landmarks/index.js');
+  for (const { id, glb } of models) {
+    if (glb) continue;
+    const load = heroRegionFor(id);
+    assert.equal(typeof load, 'function', id);
+    assert.equal(typeof (await load())[id], 'function', id);
+  }
+} finally {
+  restore();
+}
 const translations = { ...json('public/i18n/en.json'), ...json('scripts/project-atlas/labels.json') };
 const names = new Set(), duplicates = new Set();
 for (const { name } of models) {
@@ -20,16 +36,25 @@ for (const { name } of models) {
 const script = read('public/project/atlas.js').toString();
 const [, en, ko] = script.match(/const names = english \? (.+) : (.+);/);
 const columns = Number(script.match(/const cols = (\d+);/)[1]);
-const rows = Math.ceil(models.length / columns);
+// A PR that adds landmarks need not draw the sheet again: a PR of its own does that (scripts/generated-files.mjs --make)
+// and runs this test with --fresh, which also requires the sheet to show exactly the models of the catalogue. Without --fresh the
+// catalogue must be ready to be drawn (every label translated and unique), and the published sheet must be whole
+// (labels, pictures, counts and version belong together), although it may be some models behind.
+const fresh = process.argv.includes('--fresh');
+const tiles = JSON.parse(ko).length, rows = Math.ceil(tiles / columns);
+if (fresh) assert.equal(tiles, models.length, 'Publish one tile for each placed model');
 for (const [english, labels] of [[true, JSON.parse(en)], [false, JSON.parse(ko)]]) {
   const translate = text => english ? translations[text] : text;
-  assert.equal(labels.length, models.length, 'Publish one tile for each placed model');
-  assert.equal(new Set(labels).size, models.length, 'Disambiguate same-name sites');
-  models.forEach(({ name, gu, id }, i) => {
-    const district = duplicates.has(name) ? ' (' + translate(gu) + ')' : '';
-    assert.equal(labels[i], translate(name) + district, id);
-    if (english) assert.doesNotMatch(labels[i], /[가-힣]|undefined/, id);
+  const wanted = models.map(({ name, gu, id }) => {
+    const label = translate(name) + (duplicates.has(name) ? ' (' + translate(gu) + ')' : '');
+    assert.equal(typeof translate(name), 'string', 'No label for ' + id);
+    if (english) assert.doesNotMatch(label, /[가-힣]|undefined/, id);
+    return label;
   });
+  assert.equal(new Set(wanted).size, models.length, 'Disambiguate same-name sites');
+  assert.equal(labels.length, tiles, 'One label for each tile in both languages');
+  assert.equal(new Set(labels).size, tiles, 'Published labels are unique');
+  if (fresh) assert.deepEqual(labels, wanted);
   // Exercise the actual component, including setup order and the last partial row.
   const sheet = {
     clientWidth: columns, clientHeight: rows,
@@ -46,6 +71,8 @@ for (const [english, labels] of [[true, JSON.parse(en)], [false, JSON.parse(ko)]
   const customElements = { define(tag, Component) { atlas = new Component(); atlas.connectedCallback(); } };
   runInNewContext(script, { document, HTMLElement, customElements });
   assert.equal(sheet['aria-valuetext'], labels[0]);
+  const other = atlas.alternateSites();
+  assert.deepEqual(Array.from(other), JSON.parse(english ? ko : en), 'Both languages must index the same tiles');
   const preview = { style: {} };
   const result = atlas.sites.indexOf(labels.at(-1));
   atlas.selectSite(result, preview);
@@ -103,7 +130,7 @@ const stamp = version.digest('hex').slice(0, 12);
 for (const file of ['index.html', 'tour.html']) {
   const html = read('public/project/' + file).toString();
   const counts = Array.from(html.matchAll(/ data-atlas-count>(\d+)/g), m => Number(m[1]));
-  assert.deepEqual(counts, Array(3).fill(models.length), file);
+  assert.deepEqual(counts, Array(3).fill(tiles), file);
   assert.ok(html.includes('atlas.js?v=' + stamp), 'Refresh the atlas version in ' + file);
 }
-console.log('Atlas verified', models.length, 'models,', columns, 'x', rows, 'tiles, EN and KO');
+console.log('Atlas verified', models.length, 'models,', columns, 'x', rows, 'tiles, EN and KO' + (tiles === models.length ? '' : `. The sheet shows ${tiles}: node scripts/generated-files.mjs --make draws it again, in a PR of its own`));

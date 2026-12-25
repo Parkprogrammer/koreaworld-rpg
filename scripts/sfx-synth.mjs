@@ -1,4 +1,5 @@
-// 자체 합성 효과음: 여객기, 기차, 건널목, 배, 트랙터, 공기 브레이크, 새 날갯짓. 녹음이나 외부 표본 없이 수식으로만 만든다.
+// 자체 합성 효과음: 비행기 바퀴와 착륙 장치, 기적, 건널목, 트랙터, 공기 브레이크, 구급과 경찰과 견인 장비, 역과 버스의 단말기와 문. 녹음이나 외부 표본 없이 수식으로만 만든다.
+// 새 소리는 실제 녹음을 먼저 찾는다(scripts/sfx/build_recorded_sounds.py). 여기 남은 것은 쓸 만한 공개 녹음을 찾지 못한 소리다.
 // Own sound effects computed from formulas only (no recordings, no outside samples). Output: public/sfx/own/*.mp3, CC-BY-SA-4.0.
 //   node scripts/sfx-synth.mjs [이름 ...]   (ffmpeg 필요. 이름을 주면 그것만)
 // 고리는 N 표본을 한 주기로 만든다: 소음은 주파수 칸에서 만들어 역변환하고, 음은 고리 안에서 정수 번 떨린다. 그래서 이음매가 없다.
@@ -10,7 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const SR = 44100, N = 1 << 18, T = N / SR; // 고리 5.94초
-const { sin, cos, PI, exp, abs, min, max, sqrt, pow, tanh, round, log2 } = Math, TAU = 2 * PI;
+const { sin, cos, PI, exp, abs, min, max, sqrt, tanh, round, log2 } = Math, TAU = 2 * PI;
 
 export function rng(seed) {
   let s = seed >>> 0 || 1;
@@ -41,17 +42,7 @@ function noise(seed, g, n = N) {
   fft(re, im); return scale(re, 1 / rms(re));
 }
 const bump = (f, c, w) => exp(-((log2(f / c) / w) ** 2) / 2); // 옥타브 폭 w인 언덕
-const q = f => round(f * T) / T; // 고리 안에 정수 번
 const mix = (n, ...p) => { const o = new Float64Array(n); for (const [a, g] of p) for (let i = 0; i < n; i++) o[i] += a[i] * (typeof g === 'function' ? g(i / SR) : g); return o; };
-// 정수 배음 묶음. amp(k) 크기, wob 흔들림 깊이(라디안), wobF 흔들림 빠르기
-function tones(seed, f0, count, amp, { wob = 0, wobF = .5, n = N } = {}) {
-  const r = rng(seed), o = new Float64Array(n), base = q(f0), w = q(wobF);
-  for (let k = 1; k <= count; k++) {
-    const a = amp(k), ph = r() * TAU; if (!a || base * k > SR * .45) continue;
-    for (let i = 0; i < n; i++) { const t = i / SR; o[i] += a * sin(TAU * base * k * t + ph + k * wob * sin(TAU * w * t)); }
-  }
-  return o;
-}
 // 폭발 행정: 초당 hz번, 한 번 한 번 세기가 조금씩 다른 짧은 울림(실린더와 배기관)
 function firing(seed, hz, cyl, ring, decay, uneven = .25) {
   const r = rng(seed), o = new Float64Array(N), n = round(hz * T), each = Array.from({ length: cyl }, () => 1 - uneven + 2 * uneven * r());
@@ -61,19 +52,23 @@ function firing(seed, hz, cyl, ring, decay, uneven = .25) {
   }
   return scale(o, 1 / rms(o));
 }
-// 느린 무작위 물결(0 근처 평균), 주기 고리
-const slow = (seed, f) => noise(seed, x => (x < f ? 1 : 0));
-const swell = (a, d, g = 1) => t => g * max(0, 1 + d * a[round(t * SR) % a.length]);
 const drive = (a, k) => { const m = rms(a); for (let i = 0; i < a.length; i++) a[i] = tanh(a[i] / m * k); return a; };
 const sec = s => round(s * SR);
 
+// 쇠와 나무를 치는 소리: 부분음 [주파수, 크기, 사라지는 시간]. 고리에서는 끝을 넘어 처음으로 이어진다
+function hit(o, t0, g, parts, wrap = false) {
+  const i0 = round(t0 * SR), len = round(max(...parts.map(p => p[2])) * 7 * SR);
+  for (let i = 0; i < len; i++) { const at = i0 + i; if (at >= o.length && !wrap) break; const t = i / SR; let s = 0; for (const [f, a, d] of parts) s += a * sin(TAU * f * t) * exp(-t / d); o[at % o.length] += g * s * min(1, t * 2500); }
+}
+// 짧은 소음 한 번
+function puff(o, a, t0, g, d) { const i0 = round(t0 * SR); for (let i = 0; i < d * 8 * SR && i0 + i < o.length; i++) o[i0 + i] += g * a[(i0 + i) % a.length] * exp(-i / SR / d) * min(1, i / 20); }
+// 전자음 한 번: 끝을 부드럽게 여닫는다
+function beep(o, t0, len, parts) { const i0 = round(t0 * SR), n = round(len * SR); for (let i = 0; i < n && i0 + i < o.length; i++) { const t = i / SR, e = min(1, t / .004, (len - t) / .012); for (const [f, a] of parts) o[i0 + i] += e * a * sin(TAU * f * t); } }
+
+// 소리 사이가 빈 고리에 까는 아주 작은 소음(-54 dB): 재생기가 MP3 앞뒤의 무음을 잘라 낼 때 박자까지 잘리지 않게 한다
+const floor = o => mix(N, [o, 1], [noise(299, f => bump(f, 400, 2)), .022 * rms(o)]);
+
 export const SOUNDS = {
-  // 제트 엔진 공회전: 팬 날개 소리(약 2.3 kHz)와 터빈의 높은 울림, 낮은 배기
-  jet_idle: { loop: 1, make: () => mix(N, [noise(11, f => bump(f, 260, 1.1)), .55], [noise(12, f => bump(f, 2300, .055)), .32], [noise(13, f => bump(f, 4600, .05)), .12],
-    [tones(14, 2290, 2, k => .18 / k, { wob: .5, wobF: 1.3 }), 1], [tones(15, 3410, 1, () => .07, { wob: .8, wobF: .8 }), 1], [noise(16, f => bump(f, 5200, 1)), .2]) },
-  // 이륙 추력: 150 Hz 언저리에서 가장 큰 배기 난류, 팬 끝이 음속을 넘을 때의 톱날 음(축 회전 배음), 타닥거림
-  jet_roar: { loop: 1, make: () => { const a = slow(21, 7), saw = rng(22), h = Array.from({ length: 34 }, () => .3 + saw());
-    return drive(mix(N, [noise(23, f => bump(f, 150, 1.35)), swell(a, .16)], [noise(24, f => bump(f, 900, 1.5)), swell(slow(25, 16), .22)], [tones(26, 74, 34, k => .055 * h[k - 1] * bump(k * 74, 950, 1), { wob: .02, wobF: .7 }), 1], [noise(27, f => bump(f, 3000, .07)), .1]), .7); } },
   // 바퀴가 활주로에 닿는 순간: 멈춰 있던 고무가 끌리는 소리 두 번(좌우 다리)과 다리가 눌리는 낮은 쿵
   touchdown: { make: () => { const n = sec(1.5), o = new Float64Array(n), r = noise(31, f => bump(f, 1250, .3), 1 << 17), low = noise(32, f => bump(f, 70, .7), 1 << 17), air = noise(33, f => bump(f, 500, 1.2), 1 << 17);
     for (const [t0, g, p] of [[0, 1, 1], [.13, .75, .93]]) for (let i = sec(t0); i < n; i++) { const t = i / SR - t0, e = min(1, t * 160) * exp(-t / .13), j = (t * SR * p * (1.25 - .5 * min(1, t / .4))) | 0; o[i] += g * (e * (1.2 * r[j] + .35 * sin(TAU * (1180 * t - 700 * t * t))) + 1.3 * min(1, t * 80) * exp(-t / .11) * low[i] + .3 * min(1, t * 20) * exp(-t / .5) * air[i]); }
@@ -84,11 +79,6 @@ export const SOUNDS = {
       let s = e * (.32 * sin(TAU * f * t) + .2 * sin(TAU * 2 * f * t + 1) + .12 * sin(TAU * 3 * f * t) + .55 * a[i]);
       for (const x of [z, k]) if (x > 0) s += (x === k ? 2.2 : 1.1) * exp(-x / .05) * (.6 * c[i] + sin(TAU * 95 * x) + .4 * sin(TAU * 610 * x) * exp(-x / .03));
       o[i] = s; } return o; } },
-  // 전기 열차: 바퀴가 레일을 구르는 소리와 바람, 주 전동기의 낮은 음, 대차가 지나는 고른 물결
-  train_electric: { loop: 1, make: () => { const b = q(2.2);
-    return mix(N, [noise(51, f => bump(f, 620, .95)), t => .85 + .3 * pow(.5 + .5 * cos(TAU * b * t), 3)], [noise(52, f => bump(f, 110, .9)), .5], [noise(53, f => bump(f, 2600, .9)), swell(slow(54, 4), .15, .24)], [tones(55, 372, 4, k => [.1, .05, .02, .03][k - 1], { wob: .15, wobF: .5 }), 1]); } },
-  // 디젤 기관차: 큰 2행정 16기통이 도는 낮은 울림, 과급기의 휘파람
-  train_diesel: { loop: 1, make: () => drive(mix(N, [firing(61, 118, 16, [[59, 1], [118, .9], [236, .35], [410, .15]], .022, .3), 1], [noise(62, f => bump(f, 190, 1)), .5], [noise(63, f => bump(f, 1500, 1)), .16], [tones(64, 1130, 2, k => .07 / k, { wob: 1, wobF: .4 }), 1]), .8) },
   // 기관차 기적: 세 나팔 화음(공기 나팔), 짧게
   train_horn: { make: () => { const n = sec(1.9), o = new Float64Array(n), a = noise(71, f => bump(f, 1800, 1), 1 << 17);
     for (let i = 0; i < n; i++) { const t = i / SR, e = min(1, t * 14) * min(1, max(0, (1.45 - t) * 6)) + .12 * exp(-max(0, t - 1.4) / .2) * +(t > 1.4), up = 1 - .035 * exp(-t * 14); let s = 0;
@@ -98,23 +88,57 @@ export const SOUNDS = {
   crossing_bell: { loop: 1, make: () => { const o = new Float64Array(N), hits = 12;
     for (let h = 0; h < hits; h++) for (let i = 0; i < sec(1.4); i++) { const t = i / SR; let s = 0; for (const [p, g, d] of [[1, 1, .42], [2.01, .6, .26], [2.76, .5, .18], [4.1, .3, .1], [5.4, .22, .06]]) s += g * sin(TAU * 712 * p * t) * exp(-t / d); o[(round(h / hits * N) + i) % N] += s * min(1, t * 1500); }
     return o; } },
-  // 배: 느린 선박 디젤과 물속 배기의 부글거림
-  boat_engine: { loop: 1, make: () => { const g = slow(81, 9); return drive(mix(N, [firing(82, 52, 6, [[52, 1], [104, .7], [175, .4], [330, .15]], .03, .3), 1], [noise(83, f => bump(f, 210, .8)), swell(g, .4)], [noise(84, f => bump(f, 900, 1)), .16]), .75); } },
-  // 뱃머리가 가르는 물: 고르지 않은 물소리
-  boat_wash: { loop: 1, make: () => mix(N, [noise(91, f => bump(f, 750, 1.1)), swell(slow(92, 1.6), .32)], [noise(93, f => bump(f, 3200, .9)), swell(slow(94, 2.4), .5, .45)], [noise(95, f => bump(f, 170, .8)), swell(slow(96, .9), .4)]) },
-  // 배 기적: 낮은 외나팔
-  boat_horn: { make: () => { const n = sec(3.4), o = new Float64Array(n), a = noise(101, f => bump(f, 700, 1), 1 << 18);
-    for (let i = 0; i < n; i++) { const t = i / SR, e = min(1, t * 5) * min(1, max(0, (2.6 - t) * 3.5)) + .1 * exp(-max(0, t - 2.5) / .35) * +(t > 2.5); let s = 0; for (let k = 1; k < 15; k++) s += bump(k * 147, 420, 1.2) * sin(TAU * 147 * k * t * (1 - .02 * exp(-t * 7)) + k * .7); o[i] = e * (s * .4 + .08 * a[i]); }
-    return o; } },
   // 트랙터: 3기통 디젤의 통통거림과 덜컹이는 쇠
   tractor: { loop: 1, make: () => drive(mix(N, [firing(111, 39, 3, [[78, 1], [156, .6], [310, .35], [720, .12]], .014, .35), 1], [firing(112, 39, 3, [[1900, 1], [2750, .7]], .004, .5), .16], [noise(113, f => bump(f, 300, 1.1)), .3]), .85) },
   // 버스와 트럭이 멈출 때 빠지는 공기
   air_brake: { make: () => { const n = sec(1.1), o = new Float64Array(n), a = noise(121, f => bump(f, 4800, .85), 1 << 17), c = noise(122, f => bump(f, 1500, .6), 1 << 17);
     for (let i = 0; i < n; i++) { const t = i / SR, k = t - .62; o[i] = min(1, t * 90) * exp(-t / .2) * (a[i] + .4 * c[i]) + (k > 0 ? .5 * min(1, k * 200) * exp(-k / .07) * a[i] : 0); } return o; } },
-  // 비둘기 떼가 날아오름: 저마다 다른 박자의 날갯짓
-  wings: { make: () => { const n = sec(2), o = new Float64Array(n), r = rng(131), a = noise(132, f => bump(f, 1100, .9), 1 << 17), len = sec(.05);
-    for (let b = 0; b < 9; b++) { let t = r() * .28; const hz = 7.5 + r() * 2.5, g = .5 + r() * .5; for (let k = 0; t < 1.85; k++, t += (1 + .1 * (r() - .5)) / hz) { const i0 = sec(t), e = g * exp(-t / .7), at = r() * 60000 | 0; for (let i = 0; i < len && i0 + i < n; i++) o[i0 + i] += e * sin(PI * i / len) ** 2 * a[at + i]; } }
-    return o; } },
+  // ---- 구급, 경찰, 견인 ----
+  // 들것 바퀴: 작은 고무 바퀴가 포장의 잔 요철을 구르는 소리와 받침대가 덜그럭거리는 소리
+  bed_roll: { loop: 1, make: () => { const o = mix(N, [noise(201, f => bump(f, 260, .8)), .8], [noise(202, f => bump(f, 1500, .9)), .3]), r = rng(203);
+    for (let k = 0; k < 62; k++) hit(o, r() * T, .25 + .6 * r(), [[1650 + 500 * r(), 1, .012], [2900 + 700 * r(), .6, .008], [420, .5, .02]], true); return o; } },
+  // 들것 다리와 차 안 걸쇠가 잠기는 철컥
+  latch: { make: () => { const o = new Float64Array(sec(.55)), a = noise(211, f => bump(f, 2600, .9), 1 << 15); for (const [t0, g] of [[.01, .6], [.12, 1]]) { hit(o, t0, g, [[780, 1, .03], [1930, .8, .02], [3350, .6, .012], [150, 1.1, .03]]); puff(o, a, t0, g * .8, .012); } return o; } },
+  // 심전도 감시기: 분당 71번의 높은 삑(가운데 높이 소리, 고리 하나에 7번)
+  monitor: { loop: 1, make: () => { const o = new Float64Array(N); for (let k = 0; k < 7; k++) beep(o, k * T / 7, .09, [[960, 1], [1920, .18]]); return floor(o); } },
+  // 수갑: 톱니가 드르륵 물리는 소리 두 번(양 손목)
+  cuffs: { make: () => { const o = new Float64Array(sec(1.35)), r = rng(221), a = noise(222, f => bump(f, 5200, .7), 1 << 15);
+    for (const t0 of [.02, .78]) for (let k = 0; k < 11; k++) { const t = t0 + k * .031 - k * k * .0009, g = .45 + .3 * r() + (k === 10 ? .6 : 0); hit(o, t, g, [[3350 + 180 * r(), 1, .007], [5480, .7, .005], [7900, .35, .003], [1450, k === 10 ? .9 : .2, .012]]); puff(o, a, t, g * .35, .003); } return o; } },
+  // 유치장 철창문: 바퀴와 경첩의 마찰, 끝에 묵직한 철컹
+  cell_open: { make: () => { const n = sec(1.7), o = new Float64Array(n), a = noise(231, f => bump(f, 850, .8), 1 << 17);
+    hit(o, .02, .55, [[1250, 1, .03], [2350, .7, .02], [310, .8, .05]]); hit(o, .16, .8, [[640, 1, .05], [1720, .7, .03], [170, 1, .06]]);
+    for (let i = sec(.3); i < n; i++) { const t = i / SR - .3, e = min(1, t * 6) * min(1, max(0, (1.1 - t) * 5)); o[i] += e * (.16 * a[i] + .05 * sin(TAU * (410 * t + 24 * t * t + .6 * sin(TAU * 7 * t))) * (1 + sin(TAU * 31 * t))); } return o; } },
+  cell_shut: { make: () => { const o = new Float64Array(sec(2.1)), a = noise(241, f => bump(f, 1100, 1.2), 1 << 16); hit(o, .02, 1, [[92, 1.3, .13], [211, 1, .3], [347, .8, .42], [563, .7, .35], [911, .5, .26], [1480, .4, .16], [2390, .3, .08]]); puff(o, a, .02, .8, .02);
+    hit(o, .1, .3, [[347, 1, .2], [1480, .6, .1]]); hit(o, .72, .4, [[1250, 1, .03], [2350, .7, .02], [420, .7, .04]]); return o; } },
+  // 테이저건: 초당 19번 튀는 불꽃
+  taser: { make: () => { const n = sec(1.6), o = new Float64Array(n), a = noise(251, f => (f > 900 ? bump(f, 4200, 1.1) : 0), 1 << 16), r = rng(252); puff(o, noise(253, f => bump(f, 900, 1.2), 1 << 15), .005, 1.4, .02);
+    for (let t = .06; t < 1.5; t += (1 + .06 * (r() - .5)) / 19) puff(o, a, t, .7 + .3 * r(), .006); return o; } },
+  // 견인차 윈치와 유압 펌프: 전동기의 웅 소리에 톱니 울림
+  winch: { loop: 1, make: () => { const a = noise(261, f => bump(f, 700, .9)), o = new Float64Array(N), F = f => round(f * T) / T; for (let i = 0; i < N; i++) { const t = i / SR; let s = .45 * a[i]; for (const [f, g] of [[96, .8], [192, .5], [384, .45], [768, .4], [1152, .22], [1536, .12]]) s += g * sin(TAU * F(f) * t + .5 * sin(TAU * F(6) * t)); o[i] = s * (1 + .18 * sin(TAU * F(12) * t)); } return o; } },
+  // 쇠사슬과 고리를 거는 소리
+  chain: { make: () => { const o = new Float64Array(sec(1.2)), r = rng(271); for (let k = 0, t = .01; k < 15 && t < .85; k++, t += .02 + .07 * r()) hit(o, t, .25 + .5 * r(), [[2100 + 900 * r(), 1, .025], [3900 + 900 * r(), .7, .015], [6100, .3, .008]]); hit(o, .92, 1, [[540, 1, .05], [1370, .9, .05], [2950, .6, .03]]); return o; } },
+  // 대형차 후진 경고음: 1초에 한 번
+  reverse_beep: { loop: 1, make: () => { const o = new Float64Array(N); for (let k = 0; k < 6; k++) beep(o, k * T / 6, .48, [[1250, 1], [2500, .3], [3750, .22]]); return floor(o); } },
+  // 소방서와 경찰서 차고의 말아 올리는 셔터: 쇠 살이 틀에 차례로 부딪힌다
+  shutter_roll: { loop: 1, make: () => { const o = mix(N, [noise(321, f => bump(f, 900, .9)), .5], [noise(322, f => bump(f, 130, .7)), .7]), r = rng(323); for (let k = 0; k < 96; k++) hit(o, (k + .3 * r()) * T / 97, .5 + .5 * r(), [[540 + 90 * r(), 1, .02], [1320 + 200 * r(), .8, .014], [2700, .4, .008]], true); return o; } },
+  // ---- 역과 버스 ----
+  // 에스컬레이터: 전동기와 디딤판 사슬이 도는 낮은 울림
+  escalator: { loop: 1, make: () => { const o = mix(N, [noise(281, f => bump(f, 180, .9)), .9], [noise(282, f => bump(f, 900, .8)), .22]), F = f => round(f * T) / T, r = rng(283); for (let i = 0; i < N; i++) { const t = i / SR; o[i] += .55 * sin(TAU * F(100) * t) + .3 * sin(TAU * F(200) * t + 1) + .12 * sin(TAU * F(300) * t); }
+    for (let k = 0; k < 40; k++) hit(o, k * T / 40, .5 + .25 * r(), [[330, 1, .025], [870, .5, .014]], true); return o; } },
+  // 승강기가 움직이는 동안: 천천히 도는 권상기와 통로 바람
+  lift_run: { loop: 1, make: () => { const a = noise(291, f => bump(f, 240, 1)), o = new Float64Array(N), F = f => round(f * T) / T; for (let i = 0; i < N; i++) { const t = i / SR; o[i] = .8 * a[i] + .4 * sin(TAU * F(74) * t) + .25 * sin(TAU * F(222) * t) + .1 * sin(TAU * F(518) * t); } return o; } },
+  // 카드 단말기: 버스 승차(두 음)와 개찰구(짧은 한 음), 개찰구 날개문
+  bus_tap: { make: () => { const o = new Float64Array(sec(.42)); beep(o, .01, .11, [[1319, 1], [2638, .2]]); beep(o, .14, .2, [[1760, 1], [3520, .2]]); return o; } },
+  gate_tap: { make: () => { const o = new Float64Array(sec(.28)); beep(o, .01, .19, [[1975, 1], [3950, .18]]); return o; } },
+  gate_flap: { make: () => { const n = sec(.6), o = new Float64Array(n), a = noise(301, f => bump(f, 620, .9), 1 << 15); for (let i = 0; i < n; i++) { const t = i / SR; o[i] = min(1, t * 40) * min(1, max(0, (.36 - t) * 14)) * (.5 * a[i] + .3 * sin(TAU * (190 + 160 * t) * t)); } hit(o, .37, 1.1, [[165, 1, .035], [520, .6, .025], [1400, .35, .012]]); return o; } },
+  // 하차벨: 딩동
+  bus_bell: { make: () => { const o = new Float64Array(sec(1.5)); for (const [t0, f] of [[.01, 1047], [.34, 831]]) hit(o, t0, 1, [[f, 1, .3], [f * 2.01, .35, .16], [f * 3.02, .16, .08]]); return o; } },
+  // 전동차 문: 공기가 빠지고 문짝이 미끄러져 닿는다
+  metro_door: { make: () => { const n = sec(1.9), o = new Float64Array(n), a = noise(311, f => bump(f, 3800, .9), 1 << 17), b = noise(312, f => bump(f, 480, .9), 1 << 17); for (let i = 0; i < n; i++) { const t = i / SR; o[i] = .8 * min(1, t * 60) * exp(-t / .16) * a[i] + .4 * min(1, max(0, t - .1) * 8) * min(1, max(0, (1.45 - t) * 9)) * b[i]; }
+    for (const t0 of [1.42, 1.46]) hit(o, t0, .9, [[118, 1.2, .05], [310, .8, .04], [890, .4, .02]]); return o; } },
+  // ---- 몸 ----
+  // 크게 다쳤을 때 귀에 울리는 심장: 고리 하나에 9번(분당 91번)
+  heart: { loop: 1, make: () => { const o = new Float64Array(N); for (let k = 0; k < 9; k++) for (const [d, g] of [[0, 1], [.27, .7]]) hit(o, k * T / 9 + d, g, [[52, 1, .07], [84, .7, .05], [130, .25, .025]], true); return floor(o); } },
 };
 
 // 실효 음량 -20.4 dB(이 폴더의 다른 표본과 같은 크기), 봉우리 -2 dB 아래. 한 번 나는 소리는 봉우리에 맞춘다

@@ -1,4 +1,6 @@
 // 광역시 먹거리 골목,전통시장 발견 데이터 굽기 (public/journey/food-data.js)
+// 칠성시장은 이름만 붙은 정류장이 1 km 에 걸쳐 있어 입구 쪽(앞, 건너, 역)만 센다.
+// 자리가 바뀌면 node scripts/bake-rest-vehicles.mjs --bikes 로 배달 오토바이도 옮긴다.
 // 고른 곳마다 저장소 데이터에서 근거를 찾아야 함(없으면 실패): public/korea/bs_*.json 버스 정류장 이름(OSM via Overture, ODbL)과
 // research/nationsim/data/regional_rail.json 역 이름. 위치 = 그 도시 안 근거 지점들의 중앙값(정류장은 시장 입구 근처라 근사).
 // 소개 글은 사실 주장 없이 일반적으로 쓴 것(한국어, 영어). 영어는 public/i18n/en.json 에도 같은 글이 있어야 함(테스트가 확인).
@@ -19,7 +21,7 @@ const PICKS = [
   ['부산', '바다와 가까운 큰 시장들이 많은 도시예요. 해산물과 따뜻한 국물 요리를 파는 가게가 골목마다 이어져요.', 'A city of big markets close to the sea. Stalls with seafood and warm soups line every alley.',
     [['못골시장', 'm', /^못골시장/], ['동래시장', 'm', /^동래시장/], ['구포시장', 'm', /^구포시장/]]],
   ['대구', '오래된 큰 시장과 이름난 먹거리 골목이 시내 가까이에 모여 있어요. 매콤한 음식을 좋아한다면 들러 볼 만해요.', 'Old big markets and well known food alleys sit close to downtown. Worth a stop if you like spicy food.',
-    [['서문시장', 'm', /^서문시장$/], ['칠성시장', 'm', /^칠성시장/], ['동인동 찜갈비 골목', 'f', /동인찜갈비골목/]]],
+    [['서문시장', 'm', /^서문시장$/], ['칠성시장', 'm', /^칠성시장(앞|건너|역)/], ['동인동 찜갈비 골목', 'f', /동인찜갈비골목/]]],
   ['인천', '항구와 옛 도심을 따라 시장이 자리 잡은 도시예요. 수산물 가게와 오래된 분식집 골목을 찾아보세요.', 'Markets follow the harbour and the old town. Look for fish stalls and old snack alleys.',
     [['신포시장', 'm', /^신포시장$/], ['연안부두 어시장', 'm', /연안부두어시장/], ['부평시장', 'm', /^부평시장/]]],
   ['광주', '시내 곳곳에 동네 시장이 살아 있는 도시예요. 시장 안 밥집에서 푸짐한 한 상을 만나 보세요.', 'Neighbourhood markets are still busy all over town. Try a generous meal at a market diner.',

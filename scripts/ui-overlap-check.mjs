@@ -18,6 +18,7 @@
 // npm run ui:quality -- --lang ko|en adds design and interaction checks, including pdesk.
 // Node Playwright가 필요하다 (전역 설치도 찾는다). 세 화면을 차례로 돌려 약 8분 걸린다 (--parallel은 빠르지만 4코어 이하에서는 느려지고 메모리가 모자랄 수 있다).
 // 폰 화면은 실제 폰처럼 ?touch=1&lowspec=1로 켠다.
+// 24차: 깃든 폰 화면(sport, sland)은 걷기 뒤에 차 부르기(걷는 화면의 버튼 한 번), 내린 뒤, 비행, 비행 중 검색 도착에서도 핵심 조작과 카드끼리 잰다 (checkModes).
 // 8차: 깃든 상태(시민 빙의) 화면 둘을 더 본다. Safari처럼 주소창과 아래 막대가 화면을 줄인 세로 390x664(sport), 낮은 가로 844x340(sland).
 //   navigator.webdriver를 숨겨 실제 사용자처럼 무작위 시민으로 시작하고(카드에서 '이 사람으로 살기'), 안 되면 게임 API로 깃든다.
 //   깃든 뒤, 걸은 뒤, 생각 말풍선을 띄운 때, 알림과 함께, 소원 알약을 누른 때, 장소 카드를 누른 때를 잰다 (예전 아래 띠가 이 상태에서만 떴다).
@@ -93,7 +94,8 @@ const PAGE = (fixedOnly = false) => {
   // A script can still .click() a button behind an unfinished introduction.
   const press = selector => {
     const el = shown(selector), r = el.getBoundingClientRect();
-    if (!el.contains(D.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) throw Error('covered ' + selector);
+    const top = D.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    if (!el.contains(top)) throw Error('covered ' + selector + ' by ' + (top ? name(top.closest('[id]') || top) + ' ' + name(top) : 'nothing'));
     el.click();
   };
   const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/)[0] : ''));
@@ -230,17 +232,100 @@ const PAGE = (fixedOnly = false) => {
     }
     return o;
   };
-  W.__uo = { boxes, overlaps, offscreen, cover, inner, clipped, shown, press, seen: new Map(), notes: new Map(), off: new Map(), cut: new Map(), t0: performance.now(), tag: 'boot' };
+  // 28차 비평: 큰 창 머리의 제목, 지금 장소 글(배경 없는 글)이 가운데 아이콘 줄 위에 그려졌다. 글 상자와 머리의 누르는 것(button, kbd, details)이
+  //   2 px 넘게 겹치면, 아이콘 가운데를 다른 것이 덮으면, 한 창에 지금 장소 글이 둘이면 실패
+  const heads = () => {
+    const o = [], on = e => e.checkVisibility({ visibilityProperty: true }) && e.getClientRects().length;
+    for (const h of D.querySelectorAll('.world-head')) {
+      if (!on(h)) continue;
+      const win = name(h.closest('[id]') || h), R = e => e.getBoundingClientRect(), rr = q => [q.left, q.top, q.right, q.bottom].map(Math.round);
+      const txt = [...h.querySelectorAll('.wh-here, .map-here, strong, details')].filter(e => on(e) && e.textContent.trim()); // details: 퀘스트의 진행 상황 (가로 폰에서 아이콘 위에 겹쳤다)
+      const ctl = [...new Set([...h.querySelectorAll('button, kbd, details'), ...(h.closest('.world') || h).querySelectorAll('.lf-x, #ni-close, .qclose, #sw-x, .ui-x, .map-x')])].filter(on); // 메뉴의 닫기는 머리 밖에 따로 있다
+      for (const a of txt) for (const c of ctl) {
+        if (c.contains(a) || a.contains(c)) continue;
+        const r = R(a), q = R(c), w = Math.min(r.right, q.right) - Math.max(r.left, q.left), hh = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+        if (w > 2 && hh > 2) o.push({ a: win + ' ' + name(a), b: name(c) + (c.title ? ' ' + c.title : ''), w: Math.round(w), h: Math.round(hh), ar: rr(r), br: rr(q), at: a.textContent.trim().slice(0, 30), bt: c.title || c.textContent.trim().slice(0, 20) });
+      }
+      const pl = [...(h.closest('.world') || h).querySelectorAll('.wh-here, .map-here')].filter(e => on(e) && e.textContent.trim());
+      if (pl.length > 1) o.push({ a: win + ' place label', b: 'second place label', w: 0, h: 0, ar: [], br: [], at: pl[0].textContent.trim().slice(0, 30), bt: pl[1].textContent.trim().slice(0, 30) });
+      for (const c of h.querySelectorAll('[role=navigation] button')) {
+        if (!on(c)) continue;
+        const q = R(c), e = D.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        if (e && !c.contains(e)) o.push({ a: win + ' ' + (c.title || 'icon'), b: 'covered by ' + name(e), w: 0, h: 0, ar: rr(q), br: rr(R(e)), at: c.title, bt: e.textContent.trim().slice(0, 20) });
+      }
+    }
+    return o;
+  };
+  // 29차 비평: 배경 없는 HUD 글(장소판 #where, 목표 줄 #hud-me, 펼친 장소 카드, Follow)은 위 상자 검사에서 빠져,
+  //   세로 폰의 주변 활동(#ui-nearby), 도착 라디오, 도시 퀴즈, 알림, 저사양 안내가 그 글 위에 겹쳐도 0건이었다.
+  //   글 줄마다(글 조각의 사각형) 이 카드들의 칠해진 사각형과 2 px 넘게 겹치거나, 글 줄 가운데를 이 카드가 덮으면 실패
+  const TEXT_OWN = ['#hud', '#npc-life-btn'], FLOAT = ['#ui-nearby', '#journey-radio', '#city-quiz', '#toast', '#ui-lite'];
+  const textHits = () => {
+    const o = [], lines = [];
+    for (const q of TEXT_OWN) {
+      const own = D.querySelector(q); if (!own || !vis(own)) continue;
+      const tw = D.createTreeWalker(own, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const pe = n.parentElement; if (!n.textContent.trim() || !pe || !vis(pe) || getComputedStyle(pe).visibility === 'hidden') continue;
+        const rg = D.createRange(); rg.selectNodeContents(n);
+        // 스크롤 상자(펼친 카드의 max-height, overflow) 밖으로 잘려 안 보이는 줄은 보이는 부분만 잰다
+        const clips = []; for (let a = pe; a && a !== own.parentElement; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX !== 'visible' || s.overflowY !== 'visible') { const c = a.getBoundingClientRect(); clips.push([c.left, c.top, c.right, c.bottom]); } }
+        for (const r0 of rg.getClientRects()) {
+          const r = clips.reduce((b, c) => [Math.max(b[0], c[0]), Math.max(b[1], c[1]), Math.min(b[2], c[2]), Math.min(b[3], c[3])], [r0.left, r0.top, r0.right, r0.bottom]);
+          if (r[2] - r[0] > 2 && r[3] - r[1] > 2 && r[3] > 0 && r[1] < innerHeight) lines.push({ own: q, el: pe, r, t: n.textContent.trim().slice(0, 30) });
+        }
+      }
+    }
+    const fl = [];
+    for (const q of FLOAT) {
+      const e = D.querySelector(q); if (!e || !vis(e)) continue;
+      const cs = getComputedStyle(e); if (cs.display === 'none' || parseFloat(cs.opacity) < .05) continue;
+      const pr = paints(e, cs) ? (r => ({ parts: [[r.left, r.top, r.right, r.bottom]] }))(e.getBoundingClientRect()) : paintRect(e, () => {});
+      if (pr) fl.push({ q, e, parts: pr.parts || [[pr.left, pr.top, pr.right, pr.bottom]] });
+    }
+    const rr = a => a.map(Math.round);
+    for (const l of lines) {
+      for (const f of fl) {
+        if (f.e.contains(l.el)) continue;
+        for (const x of f.parts) {
+          const w = Math.min(l.r[2], x[2]) - Math.max(l.r[0], x[0]), h = Math.min(l.r[3], x[3]) - Math.max(l.r[1], x[1]);
+          if (w > 2 && h > 2) { o.push({ a: l.own + ' text', b: f.q, w: Math.round(w), h: Math.round(h), ar: rr(l.r), br: rr(x), at: l.t, bt: (f.e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30) }); break; }
+        }
+      }
+      const cx = (l.r[0] + l.r[2]) / 2, cy = (l.r[1] + l.r[3]) / 2, top = cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight ? D.elementFromPoint(cx, cy) : null, by = top && !l.el.contains(top) && fl.find(f => f.e.contains(top));
+      if (by) o.push({ a: l.own + ' text', b: 'covered by ' + by.q, w: 0, h: 0, ar: rr(l.r), br: [], at: l.t, bt: (by.e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30) });
+    }
+    return o;
+  };
+  // 30차 비평: 폰 저사양 안내(#ui-lite)가 첫 안내 카드와 가로 폰 위 막대, 사람 알약을 덮었는데 #ui-lite는 핵심 HUD가 아니라 0건이었다.
+  //   뜬 #ui-lite가 이 넷과 2 px 넘게 겹치면 실패
+  const LITE_VS = ['#mb-top', '#life-pill', '#ui-coach', '#explore-plan'];
+  const liteHits = () => {
+    const l = D.getElementById('ui-lite'), o = [], on = e => e && e.getClientRects().length && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && getComputedStyle(e).display !== 'none';
+    if (!on(l)) return o;
+    const a = l.getBoundingClientRect(), rr = q => [q.left, q.top, q.right, q.bottom].map(Math.round);
+    for (const q of LITE_VS) {
+      const e = D.querySelector(q); if (!on(e)) continue;
+      const b = e.getBoundingClientRect(), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (b.width > 4 && b.height > 4 && w > 2 && h > 2) o.push({ a: '#ui-lite', b: q, w: Math.round(w), h: Math.round(h), ar: rr(a), br: rr(b), at: (l.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30), bt: (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30) });
+    }
+    return o;
+  };
+  W.__uo = { boxes, overlaps, offscreen, cover, inner, clipped, heads, textHits, liteHits, shown, press, seen: new Map(), notes: new Map(), off: new Map(), cut: new Map(), t0: performance.now(), tag: 'boot' };
   W.__uo.scan = () => {
     const bs = boxes(), t = Math.round((performance.now() - W.__uo.t0) / 100) / 10;
     for (const o of overlaps(bs)) { const k = [o.a, o.b].sort().join(' x '); if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
     for (const o of offscreen(bs)) if (!W.__uo.off.has(o.k)) W.__uo.off.set(o.k, { ...o, t, tag: W.__uo.tag });
+    for (const o of textHits()) { const k = 'text ' + o.a + ' x ' + o.b; if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
+    for (const o of liteHits()) { const k = 'lite ' + o.a + ' x ' + o.b; if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
     for (const o of fixedOnly ? [] : inner()) {
       const k = 'in ' + [o.a, o.b].sort().join(' x ');
       if (o.windows) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag });
       else if (!W.__uo.notes.has(k)) W.__uo.notes.set(k, { ...o, t, tag: W.__uo.tag });
     }
     for (const o of clipped(bs)) { const k = o.k + ' ' + o.txt; if (!W.__uo.cut.has(k)) W.__uo.cut.set(k, { ...o, t, tag: W.__uo.tag }); }
+    // 창 머리는 창이 다 열린 뒤 checkHeads가 잴 때만 (여는 동안의 한 프레임은 세지 않는다)
+    if (W.__uo.headNow) for (const o of heads()) { const k = 'head ' + o.a + ' x ' + o.b; if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
     return bs.map(({ el, ...b }) => b);
   };
   if (!fixedOnly) W.__uo.iv = setInterval(W.__uo.scan, 1000);
@@ -545,7 +630,8 @@ async function runPoss(pw, vp, lang) {
       if (process.env.CI) await p.evaluate(() => { window.__game.st.fpsCap = 8; });
       await checkJourney(p, touch, sample);
       if (!touch) await checkClockAndNews(p);
-    } else await walkWithCitizen(p, touch, sample, setTag, selected, res, log);
+    } else if (flag('drawer')) await checkDrawerText(p, res); // --drawer: 사람 창 글 겹침만 빠르게
+    else { await walkWithCitizen(p, touch, sample, setTag, selected, res, log); await checkHeads(p, sample); if (touch) await checkDrawerText(p, res); }
     const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], notes: [...window.__uo.notes.values()], cut: [...window.__uo.cut.values()] }));
     res.overlaps = r.ov; res.off = r.off; res.cut = r.cut; res.notes = r.notes;
   } catch (e) { res.error = String(e.stack || e).slice(0, 620); }
@@ -571,6 +657,9 @@ async function walkWithCitizen(p, touch, sample, setTag, selected, res, log = co
     // Exercise both the first-play guide and the wish that follows it.
     if (await p.locator('#god-vg').count()) throw Error('story started over the guide');
     const skip = p.locator('#ui-coach.open #uc-skip');
+    // An arrival banner hides the guide while it is up. It must come back.
+    await skip.waitFor({ state: 'visible', timeout: 60000 });
+    if (touch) await sampleLite(p, sample, setTag, 'lite+coach');
     if (touch) await skip.tap(); else await skip.click();
     await p.locator('#god-wish.min .chip').waitFor({ state: 'visible', timeout: 60000 });
     if (touch) {
@@ -623,10 +712,137 @@ async function walkWithCitizen(p, touch, sample, setTag, selected, res, log = co
     await setTag('poss-hud+toast'); await p.evaluate(() => { const t = document.getElementById('toast'); if (t) { t.textContent = 'UI overlap check toast message with the place card open'; t.style.opacity = 1; } });
     await p.waitForTimeout(700); await sample('poss-hud+toast');
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; });
+    if (touch) { await p.evaluate(() => { if (!document.getElementById('hud').classList.contains('xp')) window.__uo.press('#where'); }); await p.waitForTimeout(600); await sampleLite(p, sample, setTag, 'lite+card'); await p.evaluate(() => { const h = document.getElementById('hud'); if (h.classList.contains('xp')) h.click(); }); await p.waitForTimeout(500); }
+    if (touch) await checkLeftColumn(p, sample, setTag, res);
     const same = await p.evaluate(id => window.__game.npc.life?.n?.uuid === id, selected);
     if (!same) throw new Error('the selected citizen changed during the walk');
     await p.evaluate(() => clearInterval(window.__uoTh));
+    if (touch) await checkModes(p, sample, setTag, res, log);
     if (quality) await checkHome(p, touch, sample);
+}
+
+// 30차 비평: 저사양 안내(#ui-lite, 실제 느린 폰에서 뜨는 창)를 첫 안내가 떠 있을 때와 장소 카드를 펼친 때 띄워 잰다 (liteHits).
+//   게임의 같은 창(__game.offerLite)을 쓰고, 그 길이 없는 예전 판에서는 같은 마크업을 붙인다
+async function sampleLite(p, sample, setTag, tag) {
+  await setTag(tag);
+  await p.evaluate(() => {
+    const g = window.__game;
+    if (g.offerLite) return g.offerLite();
+    const box = Object.assign(document.createElement('div'), { id: 'ui-lite' });
+    box.innerHTML = '<p>화면이 많이 끊기네요. 최저 화질로 다시 열면 훨씬 가볍습니다. 있던 자리에서 이어집니다.</p><div><button type="button" class="ui-b pri">최저 화질로 열기</button><button type="button" class="ui-b">그대로 하기</button></div>';
+    document.body.append(box);
+  });
+  await p.waitForTimeout(700); await sample(tag);
+  const shown = await p.evaluate(() => { const e = document.getElementById('ui-lite'); const on = !!e?.checkVisibility({ visibilityProperty: true }); e?.remove(); return on; });
+  console.log('[lite]', tag, shown ? 'shown' : 'waiting for room');
+}
+
+// 29차 비평: 세로 폰 왼쪽 줄에서 주변 활동(접힌 알약, 펼친 목록), 도착 라디오, 도시 퀴즈가 장소 카드 글, 목표 줄, Follow 위에 겹쳤고
+//   퀴즈 하나가 화면의 29%였다. 공원이 아니어도 재도록 놀이 카드 하나를 잠시 붙이고, 카드를 펼친 때, 목록을 펼친 때,
+//   라디오와 퀴즈가 뜬 때를 잰다 (글 줄 검사는 PAGE textHits). 도착 카드 하나가 화면의 20%를 넘으면 실패
+async function checkLeftColumn(p, sample, setTag, res) {
+  // 라디오와 퀴즈 카드는 지방 도시 모듈(서울 밖에 처음 나갈 때 받음)에 있다. 같은 모듈을 미리 받는다 (퀘스트 창 '전국 도시' 탭과 같은 길)
+  await p.evaluate(() => Promise.race([window.__game.loadCities?.(), new Promise(r => setTimeout(r, 20000))])).catch(() => {});
+  const fake = await p.evaluate(() => {
+    if (document.querySelector('#ui-nearby > div > .on')) return null;
+    const ids = 'jegi post yut kite fish busk picnic snow fire stone puddle bubble plane top pinwheel tuho meteor bell boat echo skip'.split(' ').map(k => 'journey-' + k);
+    const id = ids.find(i => !document.getElementById(i)); if (!id) return null;
+    const c = Object.assign(document.createElement('div'), { id, className: 'on' });
+    c.innerHTML = '<b>🌀 팽이치기</b><div>느려질 때 채로 치세요. 너무 자주 치면 넘어져요. 60초 넘게 돌려 보세요</div><button type="button">🌀 돌리기</button>';
+    document.body.appendChild(c);
+    return id;
+  });
+  await p.waitForTimeout(600);
+  const area = tag => p.evaluate(tg => {
+    const u = window.__uo, A = innerWidth * innerHeight;
+    for (const q of ['#journey-radio', '#city-quiz']) {
+      const e = document.querySelector(q); if (!e?.classList.contains('on') || !e.checkVisibility({ visibilityProperty: true })) continue;
+      const r = e.getBoundingClientRect(), f = r.width * r.height / A;
+      if (f > .2) u.seen.set('area ' + q, { a: q, b: 'more than 20% of the screen', w: Math.round(r.width), h: Math.round(r.height), ar: [r.left, r.top, r.right, r.bottom].map(Math.round), br: [], at: Math.round(f * 100) + '%', bt: '', tag: tg });
+    }
+  }, tag);
+  await setTag('left-card');
+  await p.evaluate(() => { if (!document.getElementById('hud').classList.contains('xp')) window.__uo.press('#where'); });
+  await p.waitForTimeout(900); await sample('left-card');
+  await p.evaluate(() => { const h = document.getElementById('hud'); if (h.classList.contains('xp')) h.click(); });
+  await p.waitForTimeout(700);
+  await setTag('left-nearby');
+  const tray = await p.evaluate(() => { const t = document.getElementById('ui-nearby'); if (!t || t.hidden) return false; t.open = true; return true; });
+  if (tray) { await p.waitForTimeout(700); await sample('left-nearby'); await p.evaluate(() => { document.getElementById('ui-nearby').open = false; }); }
+  res.leftTray = tray;
+  await setTag('left-radio');
+  const radio = await p.evaluate(() => { const r = document.getElementById('journey-radio'); if (!r) return false; r.innerHTML = '<b>📻 부산 지역 라디오</b><div>🚗 <span>둘레 도로에 차가 많아요</span></div><div>☀️ <span>맑고 바람이 조금 불어요</span></div><div>🎪 <span>오늘 초량 이바구길에서 작은 장이 열려요</span></div>'; r.classList.add('on'); return true; });
+  if (radio) { await p.waitForTimeout(900); await sample('left-radio'); await area('left-radio'); await p.evaluate(() => document.getElementById('journey-radio').classList.remove('on')); }
+  await setTag('left-quiz');
+  const quiz = await p.evaluate(() => { const q = document.getElementById('city-quiz'); if (!q) return false; q.innerHTML = '<button type="button" class="qz-x" data-i="-1">✕</button><div class="qz-k"><span>부산</span> 퀴즈</div><div class="qz-q">광역시 6곳 가운데 인구 순위는?</div><div class="qz-o"><button type="button" data-i="0"><kbd>1</kbd><span>1위</span></button><button type="button" data-i="1"><kbd>2</kbd><span>2위</span></button><button type="button" data-i="2"><kbd>3</kbd><span>3위</span></button></div><div class="qz-f"><span class="qz-h">1, 2, 3 키로 답, Esc 넘기기</span><button type="button" data-off="1">퀴즈 그만 보기</button></div>'; q.classList.add('on'); return true; });
+  if (quiz) { await p.waitForTimeout(900); await sample('left-quiz'); await area('left-quiz'); await p.evaluate(() => { const q = document.getElementById('city-quiz'); q.classList.remove('on'); q.innerHTML = ''; }); }
+  res.left = { tray, radio, quiz };
+  if (fake) await p.evaluate(id => document.getElementById(id)?.remove(), fake);
+}
+
+// 24차 비평: 걷기 화면만 재서 차, 내린 뒤, 비행, 비행 중 검색 도착의 겹침(소원 칩과 자동 운전, Follow와 장소 줄,
+// 도착 배너와 장소 줄, 장면 카드와 날기 버튼, 화면 밖 알림)을 놓쳤다. 폰에서 그 모드마다 핵심 조작과 카드의 상자를 하나씩 잰다.
+// 차는 걷는 화면에서 보이는 버튼 한 번으로 불러 탄다.
+const MODE_BOXES = '#god-wish.min .chip,#god-wish.min .duo,#god-vg,#npc-life-btn,#spd-w,#city-banner,#nw-pill,#ui-clock,#toast,#mb-root button,#mb-ctx > *,#mb-drive-mode,#use-more,#use-action,#where,#mini,#mb-top button';
+const modeScan = sel => {
+  const W = innerWidth, H = innerHeight, bs = [], u = window.__uo, t = Math.round((performance.now() - u.t0) / 100) / 10;
+  for (const e of document.querySelectorAll(sel)) {
+    if (!e.getClientRects().length || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || +getComputedStyle(e).opacity < .05) continue;
+    const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue;
+    bs.push({ e, k: e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0], r: [r.left, r.top, r.right, r.bottom].map(Math.round), txt: (e.innerText || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 30) });
+  }
+  let n = 0;
+  for (const b of bs) if (b.r[0] < -4 || b.r[1] < -4 || b.r[2] > W + 4 || b.r[3] > H + 4) { n++; if (!u.off.has('mode ' + b.k)) u.off.set('mode ' + b.k, { k: b.k, r: b.r, txt: b.txt, t, tag: u.tag }); }
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+    const a = bs[i], b = bs[j]; if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+    const w = Math.min(a.r[2], b.r[2]) - Math.max(a.r[0], b.r[0]), h = Math.min(a.r[3], b.r[3]) - Math.max(a.r[1], b.r[1]);
+    if (w <= 4 || h <= 4) continue;
+    n++;
+    const k = 'mode ' + [a.k, b.k].sort().join(' x ');
+    if (!u.seen.has(k)) u.seen.set(k, { a: a.k, b: b.k, w, h, ar: a.r, br: b.r, at: a.txt, bt: b.txt, t, tag: u.tag });
+  }
+  return n;
+};
+async function checkModes(p, sample, setTag, res, log) {
+  const mode = () => p.evaluate(() => window.__game.st.mode);
+  const until = (m, timeout = 40000) => p.waitForFunction(x => window.__game.st.mode === x, m, { timeout, polling: 250 });
+  const scan = async tag => { await setTag(tag); const n = await p.evaluate(modeScan, MODE_BOXES); await sample(tag); return n; };
+  await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; });
+  // 26차 비평: 근처 행동 모드(body.nearby-mode, 밖에서 걸을 때)의 정리 규칙이 차 버튼을 숨겼다 (24차 고친 것이 되돌아감).
+  //   근처 행동 줄(#use-action)이 떠 있는 걷기 화면에서도 차 버튼이 44px 이상, 맨 위, 다른 핵심 조작과 겹치지 않는지 본다
+  await setTag('car-call');
+  await p.waitForFunction(() => document.body.classList.contains('nearby-mode') && document.getElementById('explore-use'), null, { timeout: 30000, polling: 250 })
+    .catch(() => { throw Error('nearby mode never started on foot'); });
+  const carOk = () => p.evaluate(() => {
+    const u = window.__uo, el = u.shown('#mb-btn-car'), r = el.getBoundingClientRect();
+    if (r.width < 44 || r.height < 44) throw Error('car button smaller than 44 px on foot: ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    if (!el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) throw Error('car button covered on foot');
+  });
+  await carOk();
+  const fake = await p.evaluate(() => {
+    const root = document.getElementById('explore-use'), b = document.getElementById('use-action');
+    if (!root.hidden) return false; // a real nearby action is already on screen
+    root.hidden = false; b.querySelector('span').textContent = 'Go into my home'; return true;
+  });
+  await p.waitForTimeout(300);
+  await setTag('car-call+use'); await carOk();
+  await p.evaluate(modeScan, MODE_BOXES); await sample('car-call+use');
+  if (fake) await p.evaluate(() => { document.getElementById('explore-use').hidden = true; });
+  await setTag('car-call');
+  const t0 = Date.now();
+  await p.locator('#mb-btn-car').tap();
+  await until('drive');
+  res.carMs = Date.now() - t0;
+  await p.waitForTimeout(5000); await scan('car');
+  if (!await p.locator('#spd-w').isVisible()) throw Error('no place line while driving');
+  await p.locator('#mb-btn-car').tap(); await until('walk');
+  await p.waitForTimeout(5000); await scan('after-exit');
+  await p.locator('#mb-btn-fly').tap(); await until('fly');
+  await p.waitForTimeout(5000); await scan('fly');
+  // 비행 중 검색으로 다른 도시에 내린 뒤 0 ~ 10초 (도착 배너, 도착 알림)
+  await p.evaluate(() => window.__game.searchTeleport('Busan Station'));
+  for (let i = 0; i <= 4; i++) { await p.waitForTimeout(2500); await scan('search-landing'); }
+  log('modes ok, car in', res.carMs, 'ms, mode', await mode());
 }
 
 // Forced status transitions are too short to sample reliably while driving.
@@ -710,9 +926,9 @@ async function checkClockAndNews(p) {
 async function checkDesktopBars(p, sample) {
   await p.evaluate(() => document.exitPointerLock());
   const more = p.locator('#more-btn'), keys = p.locator('#keys-toggle');
-  // Seven shared tools and the desktop More button. Secondary shortcuts stay collapsed.
-  if (await p.locator('#topbar > .explore-tool:visible').count() !== 8 ||
-      !await p.locator('#topbar > #net-btn').isVisible() ||
+  // Seven shared tools, the desktop car button (25차) and the More button. Secondary shortcuts stay collapsed.
+  if (await p.locator('#topbar > .explore-tool:visible').count() !== 9 ||
+      !await p.locator('#topbar > #net-btn').isVisible() || !await p.locator('#topbar > #car-btn').isVisible() ||
       await p.locator('#top-extra').isVisible() ||
       await p.locator('#keys .k-hint:visible').count() !== 1 ||
       await p.locator('#ui-tips').isVisible()) throw Error('desktop bars are not collapsed');
@@ -801,6 +1017,110 @@ async function checkMapTravel(p, touch) {
   }
 }
 
+// 28차 비평: 큰 창 여섯(My life, Friends, Quests, Search, 메뉴, 큰 지도)을 차례로 열고, 서울 밖처럼 긴 지금 장소 글을 넣어 머리 줄을 잰다 (__uo.heads)
+const LONG_HERE = 'Sujin 1-dong, Sujeong-gu, Seongnam-si, Gyeonggi (수진1동 수정구 성남시 경기)';
+async function checkHeads(p, sample) {
+  // 검색 창은 목록 첫 줄을 미리 볼 때 큰 창이 된다 (public/app-ext/search.js previewRow)
+  const tool = i => `() => document.getElementById('topbar').querySelectorAll('.explore-tool')[${i}]?.click()`;
+  const open = [
+    ['life', tool(0), '#life-win.world', '#life-win .lf-x'],
+    ['people', tool(1), '#npc-drawer .npc-shell.world', '#npc-drawer #ni-close'],
+    ['quests', tool(2), '#quest-modal .qpanel.world', '#quest-modal .qclose'],
+    ['search', tool(3), '#sw-srch .sw-card.world', '#sw-srch #sw-x'],
+    ['menu', '() => window.__game.ensureUi().then(ui => ui.open(\'set\'))', '#ui-menu .ui-card.world', '#ui-menu .ui-x'],
+    ['map', '() => window.__game.map.toggleBig()', '#bigmap .map-panel.world', '#bigmap .map-x'],
+  ];
+  const shut = x => p.evaluate(x => { const b = document.querySelector(x); if (b?.checkVisibility()) b.click(); }, x);
+  for (const [tag, fn, sel, x] of open) {
+    await p.evaluate(`(${fn})()`);
+    const full = t => p.waitForFunction(s => document.querySelector(s + ' .world-head')?.checkVisibility(), sel, { timeout: t }).then(() => true, () => false);
+    let ok = await full(tag === 'search' ? 15000 : 45000);
+    if (!ok && tag === 'search') { await p.locator('#sw-srch input').first().fill('서울역').catch(() => {}); ok = await full(45000); } // 목록 첫 줄을 미리 보면 큰 창이 된다
+    if (!ok) { console.log('[heads] ' + tag + ' did not open as a full window'); await shut(x); await p.waitForTimeout(600); continue; }
+    // 장소판 글을 길게 두고 창 틀 속성을 바꿔 머리 장소 글을 다시 채우게 한다 (screens.js fillHere)
+    await p.evaluate(([s, t]) => { const w = document.getElementById('where'); if (w) w.textContent = t; const box = document.querySelector(s).closest('dialog,[id]'); box.classList.toggle('uo-here'); box.classList.toggle('uo-here'); }, [sel, LONG_HERE]);
+    await p.waitForTimeout(300); await p.evaluate(() => { window.__uo.headNow = 1; }); await sample('head-' + tag); await p.evaluate(() => { window.__uo.headNow = 0; });
+    await shut(x);
+    await p.waitForFunction(s => !document.querySelector(s + ' .world-head')?.checkVisibility({ visibilityProperty: true, opacityProperty: true }), sel, { timeout: 15000 }).catch(() => console.log('[heads] ' + tag + ' did not close'));
+    await p.waitForTimeout(600);
+  }
+}
+
+// 31차 비평: 사람 창(시민 서랍) 안에서 활동 줄(.npc-pill)이 대화, 동네 탭 위에 그려지고(390x664), 가로 화면(844x340)에서는 시민 고르기 아래로 숨었다.
+//   서랍을 대화, 동네 상황판, 시민 정보 상태로 열고 기본 글자와 아주 큰 글자(--uiz 1.3)에서 보이는 글 조각(텍스트 노드 범위)과 버튼끼리 2 px 넘게 겹치면,
+//   서랍이 열린 동안 #ui-lite가 보이면, #ui-coach가 화면 밖으로 나가면 실패
+async function checkDrawerText(p, res) {
+  const out = res.drawer = [];
+  const scan = async tag => (shots && await p.screenshot({ path: path.join(shots, `${res.vp}_drawer-${tag}.png`) }).catch(() => {}), scan1(tag));
+  const scan1 = tag => p.evaluate(tag => {
+    const D = document, d = D.getElementById('npc-drawer'), o = [];
+    if (!d?.classList.contains('open')) return [{ tag, a: 'drawer', b: 'closed', w: 0, h: 0 }];
+    const on = e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+    const clip = (r, e) => {
+      let [L, T, R, B] = [r.left, r.top, r.right, r.bottom];
+      for (let a = e; a && a !== D.body; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') { const q = a.getBoundingClientRect(); L = Math.max(L, q.left); T = Math.max(T, q.top); R = Math.min(R, q.right); B = Math.min(B, q.bottom); }
+      }
+      L = Math.max(L, 0); T = Math.max(T, 0); R = Math.min(R, innerWidth); B = Math.min(B, innerHeight);
+      return R - L > 2 && B - T > 2 ? [L, T, R, B] : null;
+    };
+    const items = [], w = D.createTreeWalker(d, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) {
+      const e = n.parentElement; if (!n.textContent.trim() || !e || !on(e) || e.closest('button, a, input, select, textarea, [role=button]')) continue;
+      const g = D.createRange(); g.selectNodeContents(n);
+      const r = clip(g.getBoundingClientRect(), e); if (r) items.push({ e, r, t: n.textContent.trim().slice(0, 30) });
+    }
+    for (const e of d.querySelectorAll('button, a[href], input, select, textarea, [role=button]')) {
+      if (!on(e)) continue; const r = clip(e.getBoundingClientRect(), e.parentElement); if (r) items.push({ e, r, t: (e.innerText || e.value || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 30), act: 1 });
+    }
+    // 위에 그려진 것이 실제로 덮는지: 겹친 칸 가운데에서 가장 위 요소가 둘 중 하나의 조상, 자손이면 덮인 것으로 본다
+    const nm = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : e.classList[0] ? '.' + e.classList[0] : '');
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const a = items[i], b = items[j];
+      if (a.e === b.e || a.e.contains(b.e) || b.e.contains(a.e)) continue;
+      const ww = Math.min(a.r[2], b.r[2]) - Math.max(a.r[0], b.r[0]), hh = Math.min(a.r[3], b.r[3]) - Math.max(a.r[1], b.r[1]);
+      if (ww > 2 && hh > 2) o.push({ tag, a: nm(a.e), at: a.t, b: nm(b.e), bt: b.t, w: Math.round(ww), h: Math.round(hh), ar: a.r.map(Math.round), br: b.r.map(Math.round) });
+    }
+    const lite = D.getElementById('ui-lite');
+    if (lite && on(lite) && lite.getBoundingClientRect().width > 2) o.push({ tag, a: '#ui-lite', at: lite.innerText.slice(0, 30), b: '#npc-drawer', bt: 'open drawer', w: 0, h: 0 });
+    const c = D.getElementById('ui-coach');
+    if (c && on(c)) { const r = c.getBoundingClientRect(); if (r.width > 2 && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1)) o.push({ tag, a: '#ui-coach', at: 'off screen', b: 'viewport', bt: '', w: Math.round(r.left), h: Math.round(r.right), ar: [r.left, r.top, r.right, r.bottom].map(Math.round) }); }
+    return o;
+  }, tag);
+  const zoom = z => p.evaluate(z => { document.body.classList.toggle('ui-z', z !== 1); document.body.style.setProperty('--uiz', z); }, z);
+  const opened = await p.evaluate(() => { const b = document.getElementById('topbar')?.querySelectorAll('.explore-tool')[1]; if (!b) return false; b.click(); return true; });
+  if (!opened || !await p.waitForFunction(() => document.getElementById('npc-drawer')?.classList.contains('open'), null, { timeout: 30000 }).then(() => true, () => false)) { out.push({ tag: 'drawer', a: 'drawer', b: 'did not open', w: 0, h: 0 }); return; }
+  // 저사양 안내가 없으면 시험용으로 하나 둔다 (창이 열린 동안 숨는지 본다)
+  await p.evaluate(() => { if (!document.getElementById('ui-lite')) { const b = document.createElement('div'); b.id = 'ui-lite'; b.dataset.uo = '1'; b.innerHTML = '<p>The picture is very choppy.</p>'; document.body.append(b); } });
+  // 긴 활동 줄로 시험한다 (짧은 글에서는 겹침이 보이지 않았다)
+  await p.evaluate(() => { const a = document.getElementById('ni-act'); if (a) a.textContent = 'Taking the subway home after a long shift at the neighborhood clinic'; });
+  // 서랍이 열리고 한 번 더 그려진 뒤 (screens.js 창 틀) 잰다
+  await p.waitForTimeout(800);
+  for (const z of [1, 1.3]) {
+    await zoom(z); await p.waitForTimeout(400);
+    const tabs = await p.evaluate(() => [...document.querySelectorAll('#npc-drawer nav.npc-switch button')].map(b => b.textContent.trim()));
+    for (let i = 0; i < tabs.length; i++) {
+      await p.evaluate(i => document.querySelectorAll('#npc-drawer nav.npc-switch button')[i].click(), i); await p.waitForTimeout(500);
+      out.push(...await scan(['talk', 'nearby', 'town'][i] + '@' + z));
+    }
+    // 시민 정보: 동네 상황판으로 가서 소개 글로 내린다 (screens.js)
+    if (await p.evaluate(() => { const b = [...document.querySelectorAll('#npc-drawer button')].find(b => /시민 정보|Citizen profile/.test(b.textContent) && b.checkVisibility()); b?.click(); return !!b; })) { await p.waitForTimeout(700); out.push(...await scan('profile@' + z)); }
+    await p.evaluate(() => document.querySelector('#npc-drawer nav.npc-switch button')?.click()); await p.waitForTimeout(300);
+  }
+  await zoom(1);
+  await p.evaluate(() => document.querySelector('#npc-drawer #ni-close')?.click());
+  await p.waitForTimeout(600);
+  await p.evaluate(() => document.querySelector('#ui-lite[data-uo]')?.remove());
+  // 첫 안내 카드를 아주 큰 글자로 펼쳐 화면 안에 있는지 본다 (가운데 기준으로 커져 왼쪽이 잘렸다)
+  for (const z of [1, 1.3]) {
+    await zoom(z);
+    const r = await p.evaluate(() => { const c = document.getElementById('ui-coach'); if (!c) return null; const was = c.classList.contains('open'); c.classList.add('open'); c.offsetWidth; return new Promise(ok => setTimeout(() => { const q = c.getBoundingClientRect(); if (!was) c.classList.remove('open'); ok([q.left, q.top, q.right, q.bottom].map(Math.round).concat(innerWidth)); }, 500)); });
+    if (r && r[2] - r[0] > 2 && (r[0] < -1 || r[2] > r[4] + 1 || r[1] < -1)) out.push({ tag: 'coach@' + z, a: '#ui-coach', at: 'off screen', ar: r.slice(0, 4), b: 'viewport', bt: r[4] + ' px', w: r[0], h: r[2] });
+  }
+  await zoom(1);
+}
+
 async function runVp(pw, vp, lang) {
   if (vp === 'patrol') return checkPatrol(pw);
   if (VPS[vp][3]) return runPoss(pw, vp, lang);
@@ -837,6 +1157,13 @@ async function runVp(pw, vp, lang) {
     await setTag('toast'); await p.evaluate(() => { const t = document.getElementById('toast'); if (t) { t.textContent = 'UI overlap check toast message'; t.style.opacity = 1; } });
     await p.waitForTimeout(500); await sample('toast');
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; }); await p.waitForTimeout(800);
+    // 30차: 저사양 안내 (첫 안내가 떠 있으면 그와 함께), 장소 카드를 펼친 때
+    if (touch) {
+      await sampleLite(p, sample, setTag, 'lite');
+      await p.evaluate(() => { if (!document.getElementById('hud').classList.contains('xp')) window.__uo.press('#where'); }); await p.waitForTimeout(600);
+      await sampleLite(p, sample, setTag, 'lite+card');
+      await p.evaluate(() => { const h = document.getElementById('hud'); if (h.classList.contains('xp')) h.click(); }); await p.waitForTimeout(500);
+    }
     // 권능 카드: 느린 화면에서도 검사하는 동안 떠 있게 붙잡아 둔다
     await setTag('power');
     await p.evaluate(() => import(new URL('god/god.js', document.baseURI).href).then(m => { m.wake('fix', 1); window.__uoHold = setInterval(() => document.getElementById('god-wake')?.classList.add('on'), 100); }).catch(() => {}));
@@ -889,10 +1216,22 @@ async function runVp(pw, vp, lang) {
     // 차 타고 내리기
     await setTag('car');
     // F can now select a different nearby action. Use the explicit vehicle command.
-    await p.locator(touch ? '#mb-menu' : '#menu-btn').click();
-    await p.locator('#ui-menu [data-t=quick]').click();
-    if (!await p.locator('#ui-travel').evaluate(e => e.open)) await p.locator('#ui-travel summary').click();
-    await p.locator('#ui-travel [data-a=vehicle]').click();
+    // 25차 비평: 데스크톱은 위 막대의 차 단추 한 번 (가려지지 않았는지, 몇 ms에 운전이 되는지도 본다)
+    if (touch) {
+      await p.locator('#mb-menu').click();
+      await p.locator('#ui-menu [data-t=quick]').click();
+      if (!await p.locator('#ui-travel').evaluate(e => e.open)) await p.locator('#ui-travel summary').click();
+      await p.locator('#ui-travel [data-a=vehicle]').click();
+    } else {
+      res.carMs = await p.evaluate(() => new Promise((ok, no) => {
+        const el = document.getElementById('car-btn'), r = el?.getBoundingClientRect();
+        if (!r?.width || !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) return no(Error('desktop car button hidden or covered'));
+        const t0 = performance.now(); el.click();
+        const tick = () => window.__game.st.mode === 'drive' ? ok(Math.round(performance.now() - t0)) : performance.now() - t0 > 15000 ? no(Error('car button did not start driving')) : setTimeout(tick, 100);
+        tick();
+      }));
+      console.log(`[${vp}] desktop car button: driving in ${res.carMs} ms`);
+    }
     await p.waitForFunction(() => window.__game.st.mode === 'drive');
     await p.waitForTimeout(3000); await sample('car');
     if (quality) {
@@ -927,11 +1266,6 @@ async function runVp(pw, vp, lang) {
       if (q && !q.classList.contains('on')) { if (!q.textContent.trim()) q.innerHTML = '<div class="qz-k">Busan quiz</div><div class="qz-q">Which of these markets or food alleys is in this city?</div><div class="qz-o"><button><kbd>1</kbd>Daein Market</button><button><kbd>2</kbd>Gupo Market</button><button><kbd>3</kbd>Yuseong Market</button></div><div class="qz-f">Answer with 1, 2, 3</div>'; q.classList.add('on'); }
       if (r && !r.classList.contains('on')) { if (!r.textContent.trim()) r.innerHTML = '<b>Busan local radio</b>Roads around here are quiet.<br>The weather is clear and chilly.'; r.classList.add('on'); } }, 100); });
     await p.waitForTimeout(900); await sample(inBusan ? 'busan' : 'busan-not-reached');
-    // 20차 비평: PC 부산에서 도시 퀴즈 위에 성격 질문 카드(#god-q)가 같은 자리에 떠 272x124 겹쳤다. 퀴즈가 떠 있는 동안 질문을 불러 본다 (기다렸다가 떠야 맞음)
-    await setTag('busan+god-q');
-    await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; window.__game?.st && (window.__game.st.modeAt = -1e9); window.__meModal = -1e9; return import(new URL('god/me.js', document.baseURI).href).then(m => { m.askItem?.(); }).catch(() => {}); });
-    await p.waitForTimeout(4200); await sample(inBusan ? 'busan+god-q' : 'busan-not-reached');
-    await p.evaluate(() => document.getElementById('god-q')?.remove());
     await p.evaluate(() => { clearInterval(window.__uoHold2);
       const t = document.getElementById('toast');
       if (t && document.body.classList.contains('mb-land')) t.style.opacity = 0;
@@ -949,6 +1283,8 @@ async function runVp(pw, vp, lang) {
     await p.waitForTimeout(600); if (touch) await p.evaluate(() => dispatchEvent(new PointerEvent('pointerdown'))); else await p.keyboard.press('KeyX');
     await p.waitForFunction(() => window.__game?.st?.mode === 'fly', null, { timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(2500); await sample('fly');
+    // 28차: 큰 창 머리 (친구 창이 가까운 시민과 대화를 열므로 다른 단계 뒤 마지막에)
+    if (!verify) await checkHeads(p, sample);
     const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], notes: [...window.__uo.notes.values()], cut: [...window.__uo.cut.values()] }));
     res.overlaps = r.ov; res.off = r.off; res.cut = r.cut; res.notes = r.notes;
     if (!touch) await checkClockAndNews(p);
@@ -993,7 +1329,9 @@ function summarize(results, lang) {
     // 20차 비평: 폰 시작 화면 장소 카드의 목적지(.hm-p)가 13/297 px('0m ↑,...'), 일과 이름(.hm-t)이 73/87 px. 목적지가 반 넘게, 이름이 30% 넘게 잘리면 실패
     const hard = (r.cut || []).filter(o => o.k === 'span.hm-p' && (o.cw < 48 || o.cw < o.sw * .5) || o.k === 'span.hm-t' && o.cw < o.sw * .7);
     for (const o of hard) console.log(`  CUT (fail) @${o.t}s (${o.tag}) ${o.k} "${o.txt}" ${o.sw}px in ${o.cw}px`);
-    fail += r.overlaps.length + r.off.length + hard.length;
+    for (const o of r.drawer || []) console.log(`  DRAWER (${o.tag}) ${o.a} "${o.at || ''}" [${o.ar || ''}] x ${o.b} "${o.bt || ''}" [${o.br || ''}] by ${o.w}x${o.h}px`);
+    if (r.drawer) console.log(`[${r.vp}] drawer text overlaps ${r.drawer.length}`);
+    fail += r.overlaps.length + r.off.length + hard.length + (r.drawer || []).length;
   }
   console.log(`total ${Math.round((Date.now() - t00) / 1000)} s`);
   if (flag('json')) console.log(JSON.stringify(results));

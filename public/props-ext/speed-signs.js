@@ -7,6 +7,7 @@
 //   paint or on another solid thing. Real sign positions are not in the data: the spots are estimates.
 //   Drawing: one instanced mesh (+1 draw call within 300 m, 180 m on the low tier); the number cell rides in instance colour r.
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
+import { restCanvas } from '../lib/canvas-rest.js';
 import { roadModel, roadLevels } from '../app-ext/road-models.js';
 const R = 300, RLOW = 180, MAX = 160, AT = 22, MIN_L = 60;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
@@ -38,16 +39,18 @@ function faceTexture(THREE) {
     x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, S / 2 * .78, 0, 7); x.fill();
     x.fillStyle = '#111'; x.font = 'bold ' + (v >= 100 ? 54 : 68) + 'px "Noto Sans KR","Helvetica Neue",Arial,sans-serif'; x.fillText(String(v), cx, cy + 3, S * .66);
   });
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = restCanvas(new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
 
 export function createSpeedSigns({ THREE }, scene) {
   const G = () => globalThis.__game, o3 = new THREE.Object3D(), col = new THREE.Color();
-  let J = null, grid = null, mesh = null, levels = null, key = '', dead = 0, colls = [];
+  const sheen = { value: 0 };
+  let lamps = null, J = null, grid = null, mesh = null, levels = null, key = '', dead = 0, colls = [];
   const per = new Map(), why = { cand: 0, notRoad: 0, noKerb: 0, blocked: 0, near: 0, avoid: 0 };
   fetch(new URL('data/speed-limits.json', document.baseURI)).then(r => r.json()).then(j => { J = j; key = ''; }, () => {});
-  // map roads by 250 m cell of their sign points (built once)
+  // map roads by 250 m cell of their sign points (built once): road number x 2 + direction. The spots of a road are worked out
+  // again when it is near, since those of all 14,579 roads took 3 MB.
   function index() {
     const g = G(), R0 = g.manifest?.mapRoads;
     if (!R0 || !J) return false;
@@ -59,10 +62,19 @@ export function createSpeedSigns({ THREE }, scene) {
       if (k < 0 || !(R0[i][0] >= 1)) continue; // not on expressways (class 0): decks and ramps need their own placement
       signSpots(R0[i], ow[i] === '1').forEach((opts, dir) => {
         const c = Math.floor(opts[0][0] / 250) + ',' + Math.floor(opts[0][1] / 250);
-        (grid.get(c) || grid.set(c, []).get(c)).push([opts, k, i, dir]);
+        (grid.get(c) || grid.set(c, []).get(c)).push(i * 2 + dir);
       });
     }
     return true;
+  }
+  const candidates = new Map(); // of the cells around the viewer: [spots, number cell, road, direction]
+  function inCell(c) {
+    let out = candidates.get(c);
+    if (!out) candidates.set(c, out = (grid.get(c) || []).map(q => {
+      const i = q >> 1, m = G().manifest;
+      return [signSpots(m.mapRoads[i], m.mapOW?.[i] === '1')[q & 1], VALUES.indexOf(parseInt(J.v[i], 36) * 10), i, q & 1];
+    }));
+    return out;
   }
   // the kerb spot for one candidate: [x, y, z, yaw, cell, collider] or false, null while the road is not drawn yet
   function spot(c) {
@@ -94,12 +106,15 @@ export function createSpeedSigns({ THREE }, scene) {
   function make() {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: faceTexture(THREE) });
     mat.onBeforeCompile = s => {
+      s.uniforms.uSheen = sheen;
       s.vertexShader = s.vertexShader
         .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = color.rgb;\n#endif')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n#if defined(USE_MAP) && defined(USE_INSTANCING_COLOR)\nfloat cI = floor(instanceColor.r + .5);\nvMapUv = uv.x >= 0. ? vec2((mod(cI, 3.) + uv.x) / 3., 1. - (floor(cI / 3.) + 1. - uv.y) / 3.) : vec2(-1.);\n#endif');
-      s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif');
+      s.fragmentShader = 'uniform float uSheen;\n' + s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif')
+        // retroreflective sheeting: after dark it sends headlights and street light back, as the big guide signs do (amount by eye)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_MAP\nif (vMapUv.x >= 0.) totalEmissiveRadiance += diffuseColor.rgb * uSheen;\n#endif');
     };
-    mat.customProgramCacheKey = () => 'speed-signs';
+    mat.customProgramCacheKey = () => 'speed-signs-2';
     mesh = new THREE.InstancedMesh(roadModel(THREE, 'speed'), mat, MAX); mesh.name = 'speed-signs'; mesh.frustumCulled = false; mesh.castShadow = true;
     mesh.setColorAt(0, col.setRGB(0, 0, 0));
     levels = roadLevels(THREE, scene, mesh, 'speed', true);
@@ -114,10 +129,11 @@ export function createSpeedSigns({ THREE }, scene) {
     for (const t of g.streamer.boulevardTrees || []) avoid.push([t.x, t.z, .8]);
     for (const l of g.streetlights?.lamps || []) avoid.push([l.x, l.z, .8]);
     for (const s of g.busStops?.stops || []) avoid.push([s.x, s.z, 6]);
+    if (candidates.size > 64) candidates.clear();
     const RR = forceLow || g.mobile?.lowSpecActive ? RLOW : R, placed = [];
     let n = 0, cold = false;
     for (let cx = Math.floor((px - RR) / 250); cx <= Math.floor((px + RR) / 250); cx++) for (let cz = Math.floor((pz - RR) / 250); cz <= Math.floor((pz + RR) / 250); cz++) {
-      for (const c of grid.get(cx + ',' + cz) || []) {
+      for (const c of inCell(cx + ',' + cz)) {
         const o0 = c[0][0];
         if ((o0[0] - px) ** 2 + (o0[1] - pz) ** 2 > RR * RR || n >= MAX) continue;
         const b = spot(c);
@@ -140,6 +156,8 @@ export function createSpeedSigns({ THREE }, scene) {
   const tick = setInterval(() => {
     if (dead || !J) return;
     const g = G(), P = g?.st?.pos, sr = g?.streamer;
+    lamps ||= scene.getObjectByName?.('streetlight-pools') || null;
+    sheen.value = .42 * (lamps?.material?.uniforms?.uGlow?.value || 0);
     if (!P || !sr?.collider?.kindAt || !g.heightAt) return;
     for (const [id, b] of per) if (b && !sr.isChunkLoaded?.(Math.floor(b[0] / 500), Math.floor(b[2] / 500))) per.delete(id);
     const k = Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + (sr.committedCount >> 3) + ',' + (g.streetlights?.version | 0);

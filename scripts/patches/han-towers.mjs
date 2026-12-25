@@ -91,6 +91,40 @@ const highlights=`
 `;
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 const rotate=(x,y,z,yaw=.66)=>[x*Math.cos(yaw)+z*Math.sin(yaw),y,z*Math.cos(yaw)-x*Math.sin(yaw)];
+// Allocate a fixed eight straight lights to one half of the curtain.
+// A uniform angle cuts through the round corners at the base. Measure
+// how far a chord cuts inside each intermediate bay, along its radius,
+// and minimise the worst cut over all partitions of the 64 bays.
+// This runs at data generation time. The draw and vertex counts stay fixed.
+function beltCuts(points){
+  const end=points.length-1;
+  const cross=([x,,z],[u,,v])=>x*v-z*u;
+  const error=points.map((a,i)=>points.map((b,j)=>{
+    if(i>=j)return Infinity;
+    const d=[b[0]-a[0],0,b[2]-a[2]];
+    const area=cross(a,d);
+    let worst=0;
+    for(let k=i+1;k<j;k++){
+      const p=points[k];
+      const ratio=area/cross(p,d);
+      worst=Math.max(worst,(1-ratio)*Math.hypot(p[0],p[2]));
+    }
+    return worst;
+  }));
+  let best=[{gap:0,cuts:[0]}];
+  for(let n=1;n<=8;n++){
+    const next=[];
+    for(let j=n;j<=end-(8-n);j++){
+      for(let i=n-1;i<j && i<best.length;i++){
+        const gap=Math.max(best[i].gap,error[i][j]);
+        if(!next[j] || gap<next[j].gap)next[j]={gap,cuts:[...best[i].cuts,j]};
+      }
+    }
+    best=next;
+  }
+  return best[end].cuts;
+}
+
 function lines(shapes){
   const out={};
   let target;
@@ -160,16 +194,18 @@ function lines(shapes){
   // the gap at the top open, even when seen from the opposite bank.
   target=out['lotte-tower']=[];
   for(const wing of [-1,1]){
-    const at=(u,y)=>{
-      const h=(y-8.7)/(555-8.7), r=35.63-24.8*h**1.87;
+    const at=(u,y,offset=.33)=>{
+      const h=(y-8.7)/(555-8.7), r=35.63-25.3*h**2.2;
       const gap=Math.asin((1.42+1.97*h*h+1.44*Math.max(0,(y-498)/57))/r);
       const a=gap+u*(Math.PI-2*gap)+23*Math.PI/180;
       const dx=Math.cos(a),dz=Math.sin(a),p=2+7.6*(1-h)**3.9;
-      const radius=r/(Math.abs(dx)**p+Math.abs(dz)**p)**(1/p)+.33;
+      const radius=r/(Math.abs(dx)**p+Math.abs(dz)**p)**(1/p)+offset;
       return [wing*dx*radius,y,wing*dz*radius];
     };
     for(const y of [72,256,294,436,498]){
-      for(let i=0;i<8;i++)light(at(i/8,y),at((i+1)/8,y),y>=436?gold:0xc1dbff,.49);
+      const cuts=beltCuts(Array.from({length:65},(_,i)=>at(i/64,y,0)));
+      for(let i=1;i<cuts.length;i++)
+        light(at(cuts[i-1]/64,y),at(cuts[i]/64,y),y>=436?gold:0xc1dbff,.49);
       for(const i of [.01,.5,.99]) beacon(at(i,y+.84),.64);
     }
     for(const u of [0,.12,.32,.5,.68,.88,1]){
@@ -183,11 +219,12 @@ function lines(shapes){
     }
   }
   target=out['namsan-tower']=[];
-  for(const y of [140,151,166]){
-    const p=i=>[19.6*Math.cos(i*Math.PI/8),y,19.6*Math.sin(i*Math.PI/8)];
-    for(let i=0;i<16;i++)light(p(i),p(i+1),y===151?0xe4f5ff:0x2784ff,.89);
+  // Slab edges of the observation drum in gen_hero_namsan_tower.py, centre (2,.3).
+  for(const [y,r] of [[111,13.9],[124.8,14.8],[133.6,11.6]]){
+    const p=i=>[2+r*Math.cos(i*Math.PI/8),y,.3+r*Math.sin(i*Math.PI/8)];
+    for(let i=0;i<16;i++)light(p(i),p(i+1),y===124.8?0xe4f5ff:0x2784ff,.89);
   }
-  beacon([0,236,0],1.1);
+  beacon([2,236,.3],1.1);
   return out;
 }
 
@@ -197,7 +234,7 @@ export function nightTowers(data) {
   const end=lights.indexOf('   totalEmissiveRadiance*=lamp;');
   assert.ok(end>0);
   const base=lights.slice(0,old<0?end:old).trimEnd();
-  const finishes={...walls,'63-building':[-15,-15,-15,0],'namsan-tower':[-16,-16,-16]};
+  const finishes={...walls,'63-building':[-15,-15,-15,0,0],'namsan-tower':[-16,-16,-16]};
   for(const id of ['parc1','lg-twin-towers'])finishes[id]=walls[id].map(t=>t===12?18:t);
   finishes['ifc-parc1']=walls['ifc-parc1'].map(face=>Array.isArray(face)?face.map(t=>t===1?17:t):face);
   return {...data.skyline,walls:finishes,haze,lights:base+highlights+lights.slice(end),

@@ -92,7 +92,8 @@ for (let j=1;j<axis.length;j++) {
   const len = Math.hypot(dx,dz);
   for (let i=0;i<=Math.ceil(len/.4);i++) {
     const t = i/Math.ceil(len/.4);
-    for (const u of [-1.5,0,1.5]) {
+    // 3.8 m free. Its middle lies .4 m off the axis: the east row of carts leaves the yellow guide strip free
+    for (const u of [-1.9,-.4,1.1]) {
       const a = x+dx*t+u*dz/len, b = z+dz*t-u*dx/len;
       if (b<279 || b>628) continue;
       assert.ok(!coll.push({x:a,z:b},.4),'blocked walkway at '+[a,b]);
@@ -118,6 +119,18 @@ for (const [i,[x,z,yaw]] of plan.stalls.entries()) {
   const d = ray(p,away.clone().negate(),1.4)?.distance;
   assert.ok(Math.abs(d-.72)<.012,'counter alignment at '+[i,x,z,d]);
   assert.ok(coll.push(point(0,.38),.28),'missing counter collision '+i);
+  // The body reaches down to a hand's breadth over the paving (.104 m over the terrain) at every corner, on slopes too, and the
+  // wheels stand on the paving: a cart must not hover (scripts/patches/myeongdong-carts.mjs).
+  // One cart on a slope is sunk to its cabinet at the high corner (.76). At the back only the skirt is asked, clear of the gas cylinder.
+  for (const [u,v] of [[-.86,1],[.86,1],[-.45,-1],[.45,-1]]) {
+    const foot = point(u,.51*v), low = h => {
+      const q = point(u,1.3*v);
+      q.y = heightAt(foot.x,foot.z)+.104+h;
+      return ray(q,away.clone().multiplyScalar(-v),1)?.distance;
+    };
+    assert.ok(low(.09)>.74 && low(.09)<.81,'open below the body '+[i,u,v,low(.09)]);
+    if (v>0) assert.ok(low(.03)>.74 && low(.03)<.89,'wheel off the paving '+[i,u,low(.03)]);
+  }
   if (!plan.openCounters.includes(i)) continue;
   for (const [u,v] of [[0,-1.12],[0,1.35],[.78,1.28],[-.78,1.28]]) {
     const q = point(u,v);

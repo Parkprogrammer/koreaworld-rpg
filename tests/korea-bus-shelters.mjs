@@ -105,9 +105,10 @@ for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(global
 const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } = THREE;
 globalThis.__koopLib = { THREE, SEOUL_DONGS: Dist.SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3: { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } };
 const { createNpcManager } = await import('../public/npc/npc.js');
+const { farWalkers } = await import('./helpers/far-walkers.mjs');
 // a camera for the citizens' out-of-view checks (borrowed people appear only where it does not look)
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 3000); camera.position.set(st.pos.x, 1.7, st.pos.z); camera.lookAt(st.pos.x, 1.7, st.pos.z - 10); camera.updateMatrixWorld();
-const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => false, () => {});
+const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => false, () => {}, farWalkers);
 await npc.readyPromise;
 
 
@@ -175,7 +176,7 @@ for (let k = 0; k < 30 * 360; k++) {
     }
     held.set(a, { spawn: a.spawnN, door: a.doorAt, start: tSim, index: over.length });
     over.push(0);
-    const dx = m[4] + m[7] * a.len * 0.36 - m[8] * 1.95, dz = m[6] + m[8] * a.len * 0.36 + m[7] * 1.95;
+    const dx = m[4] + m[7] * 4.2805 - m[8] * 1.95, dz = m[6] + m[8] * 4.2805 + m[7] * 1.95;
     let bd = 1e9;
     for (const s of sh) bd = Math.min(bd, Math.hypot(s.x - dx, s.z - dz));
     if (Math.hypot(m[4] - sv.x, m[6] - sv.z) < 140) {

@@ -1,11 +1,11 @@
 float lanePaint=0.;\
 float pathEdge=1.;\
-float rdDet=vR01D,rdRough=-1.,rdAsp=0.,rdWt=0.,rdPud=0.,rdSn=0.,rdAx=fwidth(vRdUv.x*5.),rdAz=fwidth(vRdUv.y*5.),rdAa=clamp(rdAx,.015,.16),rdFw=length(fwidth(vR01L.xz)),mac=trN(r03(vR01L.xz,.14,1024.))*.65+trN(r03(vR01L.xz,.52,1024.)+7.1)*.35;
+float rdDet=vR01D,rdRough=-1.,rdAsp=0.,rdWt=0.,rdPud=0.,rdGut=0.,rdSn=0.,rdGrime=0.,rdLie=0.,rdShade=1.,rdAx=fwidth(vRdUv.x*5.),rdAz=fwidth(vRdUv.y*5.),rdAa=clamp(rdAx,.002,.9),rdFw=length(fwidth(vR01L.xz)),mac=trN(r03(vR01L.xz,.14,1024.))*.65+trN(r03(vR01L.xz,.52,1024.)+7.1)*.35;
 vec3 rdStud=vec3(0.),rdSpill=vec3(0.);
 vec2 uvDx=dFdx(vRdUv)*5.,uvDy=dFdy(vRdUv)*5.;
 float isWalk=step(.5,rdDet)*(1.-step(1.5,rdDet));
 vec2 stPos=vR01L.xz,stDx=dFdx(stPos),stDy=dFdy(stPos);
-float stNear=1.-S(.045,.16,rdFw),stGrain=0.,stWear=0.,stOil=0.,stRepair=0.;
+float stNear=1.-S(.045,.16,rdFw),stGrain=0.,stWear=0.,stOil=0.;
 float stRoad=step(9.5,rdDet)+step(abs(rdDet),.005),stPaved=0.;
 #ifdef USE_MAP
 vec3 stTex=sampledDiffuseColor.rgb;
@@ -33,16 +33,6 @@ stWear=fade*(pick<.35?mark.r*.49:mark.g*.46);
 stOil=pick<.35?0.:stWear;
 }
 }
-else if(pick>.82){
-  vec2 local=(fract(cell)-.5)*8.+vec2(trH(seed+2.),trH(seed+5.))*2.-1.;
-  vec2 size=vec2(.42,.65)+vec2(trH(seed+7.),trH(seed+11.))*vec2(.74,1.46);
-  vec2 d=abs(local)-size;
-  float edge=max(d.x,d.y)+.08*(mac-.5)+.048*stGrain;
-  float aa=max(rdFw*.46,.012);
-  float seam=(1.-S(.008,.026+aa,abs(edge)))*min(1.,.026/aa);
-  stRepair=stNear*(1.-S(-aa,aa,edge));
-  stWear=stRepair*(.10+.12*mac)+stNear*.23*seam;
-}
 }
 // Sidewalk ribbon in metres. Keep the existing herringbone field.
 float walkHeight=0.,walkSeal=0.;
@@ -51,6 +41,12 @@ if(isWalk>.5&&vRdUv.x< -8.){
   float grain=trN(vRdUv*vec2(1.4,31.));
   float tone=wood ? .89+.22*grain : .94+.12*trN(vR01L.xz*11.);
   diffuseColor.rgb=vColor.rgb*mix(1.,tone,1.-S(.014,.055,rdFw));
+  if(vRdUv.x< -40.){
+    // The king's stone way in a palace (chunk-worker.js): granite slabs a metre long, a raised middle lane marked by its two seams.
+    vec2 foot=max(.2*vec2(rdAx,rdAz),vec2(.0001)),at=vec2(vRdUv.x+60.,mod(vRdUv.y,4096.));
+    vec2 slab=pavers(at*.6,2.,foot*.6);
+    diffuseColor.rgb=vColor.rgb*(.9+.2*mac)*slab.x*(1.-.45*slab.y);
+  }
   stPaved=0.;
   rdRough=wood ? .71 : .85;
   rdSn=(.75+.25*mac);
@@ -66,6 +62,15 @@ if(isWalk>.5&&vRdUv.x< -8.){
     vec2 at=vec2(cl,cw),ax2=uvDx.yx*.2,ay2=uvDy.yx*.2;
     vec3 dirt=surfaceRead(tRoadAge,at/7.3,ax2/7.3,ay2/7.3).rgb-.502;
     block*=1.+.62*dirt.r+.34*dirt.b;
+    // Spilled drinks and leaking bin bags: a torn dark patch every few metres, running off toward the kerb.
+    float spill=floor(cl/3.3),lot=trH(vec2(mod(spill,512.),floor(kind)+61.));
+    if(lot<.4&&rdFw<.25){
+      vec2 q=vec2((fract(cl/3.3)-.5)*3.3-1.2*(trH(vec2(mod(spill,512.),67.))-.5),cw-.8-2.6*trH(vec2(mod(spill,512.),71.)));
+      q.x*=q.y<0.?2.1:1.;
+      q.y*=q.y<0.?.42:1.;
+      float d=length(q)/(.3+1.2*lot)+1.7*dirt.r+1.1*dirt.b;
+      block*=1.-.42*(1.-S(.72,1.08,d))*(1.-S(.12,.25,rdFw))*(.8+.5*S(.6,.9,d));
+    }
     // Soot gathers along the kerb. One slab in fourteen has cracked under a delivery van.
     block*=1.-.24*(1.-S(.2,.75,cw+1.4*dirt.b));
     if(kind>.5&&uTrace>.5&&rdFw<.05){
@@ -74,12 +79,14 @@ if(isWalk>.5&&vRdUv.x< -8.){
     }
   }
   // Trodden chewing gum, a hand's width to a metre apart.
-  if(rdFw<.02){
-    vec2 g=stPos*1.7,gi=mod(floor(g),1024.);
-    float r=length(fract(g)-.2-.6*vec2(trH(gi+5.),trH(gi+13.)))/1.7;
-    block*=1.-.42*step(.55,trH(gi+29.))*(1.-S(.011,.017+rdFw,r))*(1.-S(.008,.02,rdFw));
+  if(rdFw<.03){
+    vec2 g=stPos*2.3,gi=mod(floor(g),1024.);
+    float r=length(fract(g)-.2-.6*vec2(trH(gi+5.),trH(gi+13.)))/2.3;
+    block*=1.-.46*step(.45,trH(gi+29.))*(1.-S(.011,.017+rdFw,r))*(1.-S(.012,.03,rdFw));
   }
-  vec3 wCol=vColor.rgb*(.91+.18*mac)*block;
+  // Trodden concrete block is grey, not cream: aged concrete reflects .20 to .30 of sunlight
+  // (https://www.epa.gov/heatislands/using-cool-pavements-reduce-heat-islands). Granite slab is paler. Both tints are estimates (추정).
+  vec3 wCol=vColor.rgb*(kind<1.5?vec3(.65,.685,.735):vec3(.76,.80,.86))*(.91+.18*mac)*block;
   float isEdge=1.-S(.22-ax,.22+ax,cw);
   float isTac=1.-S(.15-ax,.15+ax,abs(cw-2.35));
   walkHeight=-.11*slab.y;
@@ -111,7 +118,11 @@ if(isWalk>.5&&vRdUv.x< -8.){
   diffuseColor.rgb=wCol;
   rdRough=.84-.11*walkSeal;
   rdAsp=.6;
-  rdSn=(.75+.25*mac)*(1.-.6*isEdge)*(1.-.45*isTac);}
+  rdSn=(.75+.25*mac)*(1.-.6*isEdge)*(1.-.45*isTac);
+  // Old snow: feet and shovels cleared the middle. Heaps stay behind the kerb, scraps along the walls.
+  if(uSnowAge>0.){
+    rdSn=mix(rdSn,1.3*S(.2,.5,cw)*(1.-S(.45,1.4,cw+.9*(trN(vec2(cl*.9,8.3))-.3)))*S(.42,.7,trN(vec2(cl*.21,3.7)))+.75*S(2.9,4.2,cw)*S(.42,.7,mac),uSnowAge);
+  }}
 else if(rdDet<-1.5){\
 float pf=clamp(1.-S(.05,.09,abs(fract(vRdUv.y*.4)-.5)*2.5)+step(.92,vRdUv.x)+step(vRdUv.x,.08),0.,1.);\
 diffuseColor.rgb=mix(vColor.rgb*(.92+.08*sin(vR01W.y*34.)),vec3(.16,.18,.20),pf);\
@@ -119,7 +130,7 @@ rdRough=mix(.4,.55,pf);\
 }
 else if(rdDet<-.5){\
 float gr=.93+.13*trN(r03(vR01L.xz,4.8,1024.)+vR01W.y*6.5),jt=1.-.16*(1.-S(.012,.032,abs(fract(vRdUv.y)-.5)*2.)),ny=normalize(vR01N).y;\
-diffuseColor.rgb=vColor.rgb*gr*jt*(1.+stGrain*.65)*(1.+.10*S(.7,.98,ny)*S(0.,.35,vRdUv.x))*(1.-.24*(1.-S(0.,.34,vRdUv.x))*(1.-abs(ny)))*(1.+.65*max(0.,-ny));\
+diffuseColor.rgb=vColor.rgb*gr*jt*(1.+stGrain*.65*S(.3,.8,ny))*(1.+.10*S(.7,.98,ny)*S(0.,.35,vRdUv.x))*(1.-.24*(1.-S(0.,.34,vRdUv.x))*(1.-abs(ny)))*(1.+.65*max(0.,-ny));\
 rdRough=mix(.84,.72,S(.7,.98,ny));\
 rdSn=S(.55,.9,ny)*.5;\
 }
@@ -132,8 +143,9 @@ rdRough=.8;\
 }
 else if(rdDet>1.5&&rdDet<2.5){\
 float ac=vRdUv.x,al=vRdUv.y,hw=vColor.r*30.,ow=step(.5,vColor.g),ha=step(.5,vColor.b),aa=clamp(max(fwidth(ac),.016),.016,.11),pnt=0.;\
-if(al>=0.&&al<=3.6&&abs(ac)<hw-.52){\
-float stripe=ac+(vColor.g<-.5?vColor.g+4.:0.),zf=abs(fract(abs(stripe)/.96+.5*floor((hw-.275)/.48))-.5);\
+// Whole bars, stretched a little so that the outermost ones end 10 cm from the kerb. Negative green brings its own grid (hd-paint.js).
+if(al>=0.&&al<=3.6&&abs(ac)<hw-.1){
+float zn=floor((hw+.385)/.48),zs=vColor.g<-.5?ac+vColor.g+4.:ac*(.48*zn-.24)/(hw-.1),zf=abs(fract(abs(zs)/.96+.5*zn)-.5);
 pnt=max(pnt,(1.-S(.24-aa,.24+aa,zf))*S(0.,.05,al)*(1.-S(3.55,3.6,al)));\
 }\
 if(ha>.5&&al>=5.05&&al<=5.52){\
@@ -151,20 +163,30 @@ float q=abs(vColor.g-64.)-vColor.b;\
 pnt=q<.08?step(-.08,q):pnt*step(.3,q);\
 }\
 if(vColor.g<-.5&&abs(vColor.b-4.)>1.)discard;\
-if(pnt<.48)discard;\
+// Bars narrower than a pixel cannot be cut out one by one: they would come and go as the view moves. Show their share instead.
+float zFar=S(.6,1.5,rdAx);
+if(al<=3.6)pnt=mix(pnt,.5*S(-.05,.05,al)*(1.-S(3.55,3.65,al))*step(abs(ac),hw-.1),S(1.75,4.,rdAx));
+if(pnt<mix(.48,.03,zFar))discard;
 float wr=.84+.12*trN(r03(vR01L.xz,1.3,1024.))+.06*trN(r03(vR01L.xz,6.5,1024.));\
 diffuseColor.rgb=vec3(.67,.66,.62)*wr;\
 rdRough=.77+.05*(1.-wr);
 if(uRoadAge>.5){
   float tread=1.-S(.05,.52,abs(abs(fract(ac/3.2)-.5)*3.2-.75));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.102,.097),paintLoss(vec2(ac,al)/5.1,uvDx/5.1,uvDy/5.1,.07+.2*tread-1.1*stGrain));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.102,.097)*(1.+1.2*stGrain),zebraLoss(vec2(ac,al)/5.1,uvDx/5.1,uvDy/5.1,tread,stGrain));
 }
+diffuseColor.rgb=mix(vec3(.105,.102,.097),diffuseColor.rgb,mix(1.,clamp(pnt,0.,1.),zFar));
 rdSn=S(hw-1.35,hw-.55,abs(ac))*(1.-S(hw-.4,hw-.2,abs(ac)));}
 else if(rdDet>2.5&&rdDet<5.5){
-if(rdDet>3.5&&rdDet<4.5&&mod(vRdUv.y,8.)>(vRdUv.x>1.?4.:3.))discard;
+float dFar=0.;
+if(rdDet>3.5&&rdDet<4.5){
+  dFar=S(7.5,20.,rdAz);
+  if(dFar<.5&&mod(vRdUv.y,8.)>(vRdUv.x>1.?4.:3.))discard;
+}
 diffuseColor.rgb=rdDet>4.5?mix(vec3(.78,.47,.03),vec3(.68,.67,.63),step(.5,fract((vRdUv.x+vRdUv.y)*.82))):vColor.rgb;
 rdRough=.74;
 if(uRoadAge>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.102,.097),paintLoss(stPos/5.12,stDx/5.12,stDy/5.12,.10-1.1*stGrain));
+// A line drawn wider than it is, because a pixel is (misc.gl.5), covers only its share.
+diffuseColor.rgb=mix(vec3(.105,.102,.097),diffuseColor.rgb,(dFar<.5?1.:.4)/max(1.,vRdControl.z));
 }
 else if(abs(rdDet-9.)<.5){
   // Across from the left and up the lane, as the driver sees it. Four rows of letters fill 9.6 m.
@@ -201,8 +223,8 @@ if(vColor.g<-.45)discard;\
 float code=floor(rdDet+.5),flg=mod(code,16.),ow=step(.5,mod(flg,2.)),isBus=step(.5,mod(floor(flg*.5),2.)),isRbt=step(.5,mod(floor(flg*.25),2.)),isExp=step(.5,floor(flg*.125)),fullW=floor(code/16.)*.1,narrow=max(0.,64.*(rdDet-code-.375)),hw=fullW-.5*narrow,ac=vRdUv.x*5.*(hw/fullW),al=vRdUv.y*5.,aa=rdAa,absA=abs(ac),jDist=vColor.g*24.-6.;
 if(uNight>.3&&hw>3.){
   float distanceToEye=length(vR01W-cameraPosition);
-  float stationMix=uTrace>1.5?S(38.,93.,distanceToEye):1.;
-  vec3 ambient=vec3(.051,.040,.031)*(.84+.32*mac);
+  float stationMix=S(300.,430.,distanceToEye);
+  vec3 ambient=vec3(.013,.010,.008)*(.84+.32*mac);
   rdSpill=ambient;
   if(stationMix>.0){
     float widthK=S(3.,10.,hw),edge=absA/max(hw,1.);
@@ -226,6 +248,7 @@ float med=max(0.,-.05*(vRdLine.w+1.)),origin=.5;\
 isBus-=isCb;\
 isRbt-=isCb;\
 bool sharedRoad=med>=.49&&ow>.5&&isExp<.5;\
+float ribbonX=ac;\
 if(sharedRoad){\
 origin=med;\
 ac=abs(ac+hw-med)-hw+med;\
@@ -246,26 +269,52 @@ float isOne=max(ow,isRbt),island=(1.-isOne)*med*step(.5,vHdPaint.x),sideW=max(2.
 if(sharedRoad)nL=min(nL+max(0.,floor(vRdControl.z/lw+.5)),floor((useW+.5-origin)/lw+.35));\
 float wheel=(abs(laneU-.5)-.23)*3.38,track=max(0.,1.-wheel*wheel),wt=inRoad*mix(track*track*track,.54,S(.22,.82,rdAx))*(1.-max(0.,vRdLine.w))*S(-1.,2.,jDist),boxW=(1.-S(0.,2.,jDist))*(.35+.35*trN(r03(vR01L.xz,.45,1024.)));
 float rdDrain=gtr*(.26+.08*mac);rdPud=wt*.23+rdDrain;
-RoadAge age=RoadAge(1.,0.,0.,0.,0.);
+// Standing water in the gutter. The carriageway falls from the crown to the kerb (cross slope 1.5 to 2.0 % for asphalt in the
+// Rules on Structure and Facilities Standards for Roads, cross slope article, https://www.law.go.kr; article number not
+// rechecked here), so rain runs to the kerb and stands there, deepest at the kerb face. The sheet thins out toward the lane, so its edge is a ragged line that follows the kerb, wide where the gutter sags
+// between two drains and narrow elsewhere. Widths (.2 to 1.5 m), the 20 m sag and the ragged edge are estimates: no survey of
+// gutter levels or drain inlets is packed. As the road dries the sheet narrows and is the last water left.
+if(uWet>.01){
+  float gIn=hw-absA,gSag=trN(vec2(mod(al,4096.)*.05,ac<0.?3.3:11.7)+floor(vR01W.xz/400.));
+  float gW=(.2+1.3*S(.3,.78,.62*gSag+.38*mac))*(.25+.75*uWet);
+  float gRag=.34*(trN(r03(vR01L.xz,1.1,1024.)+5.3)-.5)+.2*(trN(r03(vR01L.xz,4.7,1024.)+1.9)-.5)+.12*stGrain;
+  gRag*=1.-S(.06,.2,rdFw);
+  rdGut=(1.-S(.55,1.,gIn/gW+gRag))*S(1.5,5.,jDist)*S(.02,.22,uWet);
+}
+RoadAge age=RoadAge(1.,0.,0.,0.);
 if(uRoadAge>.5){
-    float jl=(laneF-floor(laneF+.5))*lw;
-  age=roadAge(vec2(ac,al),uvDx,uvDy,-hw+.6,hw-.6,jl,floor(laneF+.5),1.-isExp);
+  // Lanes are counted from the middle on both sides. Keep the side, or cracks and tar on the centre line come out mirrored.
+  float jl=(laneF-floor(laneF+.5))*lw,roadSide=(sharedRoad?ribbonX+hw-med:isOne>.5?1.:ac)<0.?-1.:1.;
+  age=roadAge(vec2(ribbonX,al),uvDx,uvDy,-hw+.6,hw-.6,jl*roadSide,floor(laneF+.5)*roadSide,1.-isExp);
   // Oil drips between the wheels, tyres scrub the stone pale either side.
-  float oil=(1.-S(.05,.52,abs(laneU-.5)*lw))*inRoad*S(-1.,2.,jDist);
-  col*=1.32*age.tone*(1.-(.13+.22*S(.02,.3,-age.loss))*oil*(1.-.7*age.fresh))*(1.+.17*wt);
+  float oil=(1.-S(.05,.52,abs(laneU-.5)*lw))*inRoad*S(-1.,2.,jDist)*(1.+1.1*(1.-S(5.,20.,jDist)));
+  col*=1.32*age.tone*(1.-(.13+.22*S(.02,.3,-age.loss))*oil)*(1.+.17*wt);
   col=mix(col,vec3(.021,.021,.022),.82*age.seam);
   col*=1.-.8*age.crack;
 }
-col*=(1.-.19*wt-.05*boxW)*(1.+stGrain*1.85*(1.-.45*age.fresh))*(1.-stWear);\
+col*=(1.-.19*wt-.05*boxW)*(1.+stGrain*1.85)*(1.-stWear);\
 rdRough=clamp(.93-.15*wt-.03*boxW+(grit-.5)*.05-.34*age.seam,.55,.96);\
 rdAsp=1.;\
 rdWt=max(wt,boxW*.6);
+// Streets with a kerb end in a concrete channel .3 m wide that carries rain to the drains. Which streets have one is an
+// estimate: those with more than two lanes, away from junctions and expressways.
+if(uRoadAge>.5&&hw>4.6&&isExp<.5){
+  float inset=hw-absA,soft=max(rdFw,.004),lip=.3+.018*(mac-.5);
+  float channel=(1.-S(lip-soft,lip+soft,inset))*step(-.02,inset)*S(1.,3.,jDist)*(1.-step(.5,vRdControl.y))*(1.-S(.06,.2,rdFw));
+  if(channel>.001){
+    // Silt darkens the middle of the channel, tyres and water leave it paler or browner in long stretches
+    vec3 slab=vec3(.31,.302,.283)*(.72+.34*mac+.5*stGrain)*(1.-.30*gtr)*(1.-.22*S(.35,.75,trN(vec2(al*.31,3.7+step(0.,ac)*9.))));
+    slab*=1.-.45*(1.-S(.006,.012+soft,abs(inset-lip+.012)))*(1.-S(.01,.04,rdFw));
+    col=mix(col,slab,channel);
+    wt*=1.-channel;
+  }
+}
 if(hw<8.&&inRoad>.5){float sz=rdSZ(vR01W.xz);if(sz>.001)col=mix(col,vec3(.46,.12,.1)*agg*(1.-.12*wt),sz*.9);}
 if(inRoad>.5&&jDist>3.){\
 float mhN=floor(al/23.),mhL=floor(laneF),mhI=isOne<.5&&ac<0.?-mhL-1.:mhL,mhH=trH(vec2(mhN,mhI)+floor(vR01W.xz/400.));\
 if(mhH<.2){\
 float mhD=length(vec2(laneF-mhL-.5-.9*(mhH-.1),(al-(mhN+.3+.4*trH(vec2(mhI,mhN)))*23.)/lw)*lw);\
-float mhM=1.-S(.31-aa,.31+aa,mhD);\
+float mhA=min(aa,.16),mhM=1.-S(.31-mhA,.31+mhA,mhD);\
 if(mhM>.001){\
 col=mix(col,mix(vec3(.105,.1,.095)*(.8+.35*trN(r03(vR01L.xz,11.,1024.))),vec3(.19,.18,.17),S(.23,.27,mhD)),mhM);\
 rdRough=mix(rdRough,.84,mhM);\
@@ -279,7 +328,7 @@ float busActive=isBus*(1.-isRbt)*(1.-isExp)*max(step(6.5,hw),step(1.5,-vRdContro
 if(busActive>.01){\
 float bRef=ow>.5?xL:absA,inBus=max(S(.4,.7,med),S(ow>.5?.14:.30,ow>.5?.20:.36,bRef))*(1.-S(lw-.20,lw-.14,bRef)),dB=abs(bRef-lw);\
 blueLine=max(1.-S(.065-aa,.065+aa,abs(dB-.12)),1.-S(.065-aa,.065+aa,abs(dB+.12)))*busF;\
-col=mix(col,vec3(.28,.085,.072)*agg*(1.-.10*wt),inBus*.44*busF*(1.-clamp(.36*wt+.5*S(.05,.5,age.loss),0.,.55)*step(.5,uRoadAge))*(1.-age.fresh));\
+col=mix(col,vec3(.28,.085,.072)*agg*(1.-.10*wt),inBus*.44*busF*(1.-clamp(.36*wt+.5*S(.05,.5,age.loss),0.,.55)*step(.5,uRoadAge)));\
 }\
 if(isCb>.5&&isExp<.5&&nL>=2.)blueLine=max(blueLine,(1.-S(.075-aa,.075+aa,abs((ow>.5?xL:absA)-(nL-1.)*lw)))*busF);
 float laneKeep=1.-S(-.5,0.,min(vRdDash.z,vRdDash.w));yF*=laneKeep;dashF*=laneKeep;blueLine*=laneKeep;
@@ -306,76 +355,182 @@ yMask=0.;\
 dCStud=99.;\
 wMask=yF*(1.-S(.08-aa,.08+aa,sharedRoad?abs(ac+hw-med):absA))*rdDash(al-.5,4.,.5,rdAz);\
 }
-if((hw>=3.||hw>=2.65&&ow>.5)&&(ow<.5||vRdDash.x+2.*vRdDash.y<1.25)){\
-wMask=max(wMask,(1.-S(.085-aa,.085+aa,abs(ac-(hw-.52))))*edgeF);\
-if(isOne<.5||isRbt>.5||hw<6.5&&!sharedRoad)wMask=max(wMask,(1.-S(.085-aa,.085+aa,abs(ac+(hw-.52))))*edgeF);\
+// The line along the kerb. On a city street of four lanes or more it is the yellow no stopping or parking line (marking 516
+// in attached table 6 of the Enforcement Rule of the Road Traffic Act, https://www.law.go.kr), on expressways, bridges and
+// roundabouts the white edge line (505). Estimates: no survey of kerb lines is packed, so the rule is the width (13 m)
+// inside the Seoul survey box (traffic-ext/hd-roads.js cityLines), always one solid line of the old 17 cm, never double or dashed.
+float kMask=0.;
+if((hw>=3.||hw>=2.65&&ow>.5)&&(ow<.5||vRdDash.x+2.*vRdDash.y<1.25)){
+  float kerbLine=1.-S(.085-aa,.085+aa,abs(ac-(hw-.52)));
+  if(isOne<.5||isRbt>.5||hw<6.5&&!sharedRoad)kerbLine=max(kerbLine,1.-S(.085-aa,.085+aa,abs(ac+(hw-.52))));
+  // It stops before a zebra, estimated (a street of 6 m or more has one at each junction, up to 4.1 m) or surveyed (laneKeep).
+  kerbLine*=hw<6.5&&isExp<.5?min(edgeF,yF):edgeF*laneKeep;
+  if(hw>=6.5&&isExp+isRbt<.5&&abs(vR01W.x)<20100.&&abs(vR01W.z)<16100.)kMask=kerbLine;
+  else wMask=max(wMask,kerbLine);
 }
 if(isOne<.5&&vRdLine.w<-.5&&vHdPaint.x<.5){\
 yMask=0.;\
 dCStud=abs(absA-.52);\
 wMask=max(wMask,(1.-S(.08-aa,.08+aa,dCStud))*yF);\
-float m=1.-S(.3-aa,.3+aa,absA);\
+float mA=min(aa,.16),m=1.-S(.3-mA,.3+mA,absA);\
 col=mix(col,vec3(.21,.17,.12)*(.82+.28*S(.14,.29,absA)),m*yF);\
 }
 float nr=floor(laneF+.5),slot=mod((isOne>.5||ac<0.)?nr-1.:-nr,3.),hdW=slot<.5?vHdPaint.y:slot<1.5?vHdPaint.z:vHdPaint.w;\
-if(vRdLine.w<.5&&hdW<.5&&nL>=2.&&inRoad>.5){\
+if(vRdLine.w<.5&&hdW<.5&&nL>=2.&&inRoad>.5&&abs(laneF-nr)*lw<max(.3,.075+aa)){\
 float style=slot<.5?vRdLine.x:slot<1.5?vRdLine.y:vRdLine.z,isIn=step(.5,nr)*step(nr,nL-.5-narrow/lw),skipB=(1.-isExp)*max(isBus*max(step(6.5,hw),step(1.5,-vRdControl.x))*step(abs(nr-1.),.1),isCb*step(abs(nr-nL+1.),.1)),dLn=abs(laneF-nr)*lw,pt=isRbt>.5?4.4:8.,du=isRbt>.5?.45:.375;\
 wMask=max(wMask,isIn*(1.-skipB)*max(rdDash(al,pt,du,rdAz),style>.5?1.:style<-.5?0.:(1.-isRbt)*(1.-S(11.5,13.5,jDist)))*dashF*(1.-S(.075-aa,.075+aa,dLn)));\
 if(isIn>.5&&skipB<.5)dLnStud=dLn;\
 }
-float pChip=.86+.14*grit-.11*wt,pAlpha=.90+.10*S(.25,.72,grit);
+if(max(max(wMask,blueLine),max(yMask,kMask))>0.){
+// Spread over a pixel wider than itself, a 16 cm line keeps the amount of paint, not its strength.
+float pThin=max(0.,.5-.04/aa);
+float pChip=.86+.14*grit-.11*wt,pAlpha=(.90+.10*S(.25,.72,grit))*(aa>.08?.04/(aa*(.5-pThin+pThin*pThin*pThin*(1.-.5*pThin))):1.);
 if(uRoadAge>.5){
-  // Every dash has its own age. Paint goes first where tyres cross it and where the road was dug up.
+  // Every dash has its own age. Paint goes first where tyres cross it.
   float own=trH(vec2(mod(floor(al/8.),512.),floor(laneF+.5)+40.));
   pAlpha*=1.-clamp(.06-1.1*stGrain+.24*own+.62*S(.05,.5,age.loss)*(.4+own)*(.3+1.4*mac)+.35*age.crack,0.,.8);
-  pAlpha*=1.-.9*age.seam;
+  pAlpha*=1.-.55*age.seam;
 }
 col=mix(col,vec3(.66,.65,.61)*pChip,wMask*pAlpha);
-col=mix(col,vec3(.70,.44,.03)*pChip,yMask*pAlpha);
+col=mix(col,vec3(.70,.44,.03)*pChip,max(yMask,kMask)*pAlpha);
 col=mix(col,vec3(.055,.22,.62)*pChip,blueLine*pAlpha);
-if(hw>=5.5||isExp>.5){\
-float sFw=clamp(max(rdAz,rdAx),.03,.24),alA=abs(fract(al/8.)-.5)*8.,alW=abs(fract(al/8.-.6875)-.5)*8.,dEd=(isExp>.5||hw>=8.5)?abs(absA-(hw-.52)):99.;\
+}
+// Studs show within .3 m of a line.
+float dEd=(isExp>.5||hw>=8.5)?abs(absA-(hw-.52)):99.;
+if((hw>=5.5||isExp>.5)&&min(dCStud,min(dLnStud,dEd))<.3){\
+float sFw=clamp(max(rdAz,rdAx),.03,.24),alA=abs(fract(al/8.)-.5)*8.,alW=abs(fract(al/8.-.6875)-.5)*8.;\
 float sR=.06,sK=sR*sR/((sR+sFw)*(sR+sFw)),cS=(1.-S(.03,sR+sFw,length(vec2(dCStud,alA))))*yF*sK,wS=(1.-S(.03,sR+sFw,length(vec2(min(dLnStud,dEd),alW))))*dashF*sK;\
 col=mix(col,vec3(.22,.23,.25),max(cS,wS)*.4);\
 rdStud=vec3(1.6,.75,.08)*cS+vec3(1.,1.25,1.6)*wS;\
 }
-float anyP=clamp(max(max(wMask,yMask),blueLine),0.,1.);
+float anyP=clamp(max(max(wMask,max(yMask,kMask)),blueLine),0.,1.);
 lanePaint=anyP;\
 stRoad*=1.-anyP;\
 stOil*=1.-anyP;\
-rdSn=max(S(hw-1.35,hw-.55,absA)*(1.-S(hw-.4,hw-.2,absA))*(isRbt>.5?1.:S(.6,3.,jDist)),(1.-wt)*S(.45,.8,mac)*.35)*(1.-.6*anyP);\
+{\
+float edge=S(hw-1.35,hw-.55,absA)*(1.-S(hw-.4,hw-.2,absA))*(isRbt>.5?1.:S(.6,3.,jDist));\
+if(uSnow>.001){
+  // Wheels wander inside the lane, so their tracks widen, fray and refill.
+  float weave=trN(vec2(absA*1.7,mod(al,4096.)*.11)),smear=trN(vec2(absA*5.,mod(al,4096.)*.33)+5.);
+  float tyre=mix(S(.3,.72,wt+.7*(weave-.5)+.3*(smear-.5)),.5,S(.22,.82,rdAx));
+  tyre=max(tyre,min(1.,boxW*(.9+1.1*weave)));
+  // Lanes with more traffic or salt are down to slush. Snow holds longest on the lane lines.
+  float busy=S(.36,.66,trN(vec2(absA*.31,mod(al,4096.)*.012)+3.)),mid=1.-S(.1,.34,abs(laneU-.5));
+  // Beside the lane lines and on the junction the cover follows laidOver, as the paint on top does.
+  busy=mix(busy,.5,S(.36,.47,abs(laneU-.5)));
+  float cross=1.-S(5.,14.,jDist);
+  rdSn=max(edge,mix(mix(.82-.16*mid-.3*busy,.26+.2*smear-.08*busy,tyre),laidOver(vR01L.xz),cross))*(1.-.85*S(hw-.4,hw-.2,absA)*(1.-isRbt));
+  // Old snow: the carriageway is ploughed and salted. What was pushed aside lies behind the kerb, on the pavement.
+  rdSn*=1.-max(uSnowAge,0.);
+  rdGrime=(1.-edge)*mix(clamp(.4+.25*mid+.4*busy+.4*tyre,0.,1.),.7,cross);
+}
+}\
 rdRough=mix(rdRough,.77+.05*(1.-grit),anyP);\
 diffuseColor.rgb=col;\
 }
 else if(rdDet>=-.5&&rdDet<=.5){\
 if(rdDet>.005){\
-float pe=rdDet*25.-abs(vRdUv.x)*5.,pn=trN(r03(vR01L.xz,.9,1024.))*.6+trN(r03(vR01L.xz,3.7,1024.)+2.3)*.4;\
-pathEdge=pe-(pn*.9-.12);\
+float pe=rdDet*25.-abs(vRdUv.x)*5.,pn=trN(r03(vR01L.xz,.9,1024.))*.72+trN(r03(vR01L.xz,3.7,1024.)+2.3)*.28;\
+pathEdge=pe-(pn*.3-.06);\
 if(pathEdge<0.)discard;\
 }\
+// Asphalt that fills a rounded junction corner (sidewalk-corners.js) belongs to the carriageways it joins: same tone and age.
+bool fillet=rdDet>=-.005&&rdDet<=.005&&vRdUv.y<-8.;
 diffuseColor.rgb=vColor.rgb*.68;\
 float grit=stNear>.99&&stRoad>.5?.5+stGrain:rdGrit(rdFw);\
-diffuseColor.rgb*=(.76+.08*mac)*(.94+.12*grit);\
+// Alleys under 5 m have no lane code and land here too. They are the same asphalt as the street they open on: at half its tone
+// their ends lay on it as dark squares. Brown lanes for people keep their colour.
+bool lane=fillet||(abs(rdDet)<=.005&&vColor.r-vColor.b<.05);
+if(lane)diffuseColor.rgb=vec3(1.03,1.,.96)*(min(vColor.r,.2)*.78*(uRoadAge>.5?1.32:1.)*(.90+.14*mac)*(.93+.14*grit));
+else diffuseColor.rgb*=(.76+.08*mac)*(.94+.12*grit);
 if(uRoadAge>.5&&rdDet>=-.005){
-  vec2 rp=vRdUv*5.;
-  RoadAge age=roadAge(rp,uvDx,uvDy,-1.7,1.7,rp.x,3.,step(rdDet,.005));
+  vec2 rp=fillet?stPos:vRdUv*5.;
+  RoadAge age=roadAge(rp,fillet?stDx:uvDx,fillet?stDy:uvDy,-1.7,1.7,fillet?9.:rp.x,3.,step(rdDet,.005));
   diffuseColor.rgb*=age.tone;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026),.75*age.seam);
   diffuseColor.rgb*=1.-.72*age.crack;
 }
-diffuseColor.rgb*=(1.+stGrain*1.85)*(1.-stWear);\
-rdRough=.88+.06*(grit-.5);\
+diffuseColor.rgb*=(1.+stGrain*1.85)*(1.-stWear);
+rdRough=.88+.06*(grit-.5);
+// Hillside alleys. Asphalt creeps on a steep grade and tyres slip on it, so Seoul's hill lanes are cast in concrete and stamped
+// with rings while it is still wet. Estimates (추정): no survey of alley surfacing is packed, so the rule is the plain narrow
+// road (class 5 and below or under 5 m, no lane paint) with a grade from 11 % (all concrete from 14 %); rings 9 cm across in
+// rows 12.5 cm apart, every other row shifted by half, a sawn joint every 3.6 m. Aged concrete reflects .20 to .30 of sunlight
+// (https://www.epa.gov/heatislands/using-cool-pavements-reduce-heat-islands). The grade is read off the drawn surface itself.
+// Wider roads share this branch beyond the near tiles (900 m), so the concrete fades back before them (a limit, not a fact).
+if(abs(rdDet)<.005){
+  vec3 fn=cross(dFdx(vR01L),dFdy(vR01L));
+  float ramp=S(.11,.14,length(fn.xz)/max(abs(fn.y),.0001))*(1.-S(600.,850.,length(vR01W-cameraPosition)));
+  if(ramp>.001){
+    vec2 rp=vec2(vRdUv.x*5.,mod(vRdUv.y*5.,4096.))*8.;
+    rp.x+=.5*mod(floor(rp.y),2.);
+    float rf=max(rdAx,rdAz)*8.,rd=abs(length(fract(rp)-.5)-.36);
+    // A ring thinner than a pixel leaves its share of shade (about a fifth of the cell), not a flicker.
+    float ring=mix(1.-S(.049-.5*rf,.051+.5*rf,rd),.22,S(.22,.6,rf));
+    float saw=1.-S(.008,.008+rdAz,abs(fract(vRdUv.y*5./3.6)-.5)*3.6);
+    // Rain runs down the fall line and leaves long streaks.
+    float run=trN(vec2(vRdUv.x*13.,mod(vRdUv.y*5.,4096.)*.13)+9.);
+    vec3 conc=vec3(.315,.305,.28)*(.84+.3*mac)*(.93+.14*grit)*(.9+.2*run)*(1.-.42*ring)*(1.-.55*saw);
+    diffuseColor.rgb=mix(diffuseColor.rgb,conc,ramp);
+    rdRough=mix(rdRough,.9,ramp);
+    stRoad*=1.-ramp;
+  }
+}
 rdAsp=.7;\
 float rdCx=abs(vRdUv.x)*5.+(mac-.5)*.5,rdTk=1.-S(.12,.36,abs(rdCx-.85));\
 rdSn=(.75+.25*mac)*(rdDet>.005?1.:clamp(1.-.45*(1.-S(.9,2.,rdCx))-.45*rdTk,0.,1.));\
 float sz=rdSZ(vR01W.xz);\
 if(sz>.001)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.12,.1)*(.76+.08*mac)*(.94+.12*grit),sz*.9);\
 }
-rdSn*=uSnow;\
-float rdSl=uSnow*rdAsp*(rdWt*.85+.25)*(1.-rdSn),rdWet=max(uWet,rdSl*.5);\
-rdPud=max(S(.50,.70,mac+rdPud)*uWet,rdSl*.45);
+// Frost whitens no asphalt that cars and salt keep warm, only a breath of it lies on the paving.
+if(uSnowAge<0.){
+  rdSn=isWalk*uSnow*S(.35,.75,mac)*.5;
+}else if(uSnow>.001){
+  bool paint=rdDet>1.5&&rdDet<9.4;
+  // Lane lines lie where few wheels pass.
+  if(paint)rdSn=max(rdSn,(rdDet>2.5&&rdDet<5.5&&abs(vRdUv.x)<.3?.55:.9*laidOver(vR01L.xz))*(1.-uSnowAge));
+  // Snow lies where wheels and feet do not press it away. The noise breaks the
+  // rim of thin cover into patches. Amounts are estimates from winter photographs.
+  float snFar=S(.03,.3,rdFw),lump=mix(trN(r03(vR01L.xz,1.9,1024.)),.5,snFar);
+  float crumb=mix(trN(r03(vR01L.xz,11.,1024.)),.5,S(.012,.06,rdFw));
+  // Feet pack the pavement snow from about a metre off the kerb: thinner and greyer, the blocks showing through in places,
+  // while the strip by the kerb and quiet stretches stay white. Widths and amounts are estimates by eye.
+  float tread=isWalk*S(.7,1.5,vRdUv.x+.6*(lump-.5))*(.5+.5*S(.3,.7,mac)),calm=S(.84,.98,rdSn);
+  float depth=mix(uSnow,.3+.7*uSnow,max(uSnowAge,0.))*rdSn*(1.-.38*tread)+(mac-.5)*.22+(lump-.5)*.26+(crumb-.5)*.2;
+  // Two sizes of grain, each gone before it is smaller than a pixel.
+  float grit=.55*(trN(r03(vR01L.xz,43.,1024.))-.5)*(1.-S(.007,.022,rdFw))+.45*(trN(r03(vR01L.xz+vR01L.zx*vec2(.37,-.37),89.,1024.))-.5)*(1.-S(.003,.011,rdFw));
+  // Up close a rim is crumbs and grains, not a soft shadow.
+  float near=1.-S(.006,.022,rdFw);
+  depth+=grit*.34;
+  rdSn=S(.22+.05*near,.46-.05*near,depth)*S(0.,.06,uSnow*rdSn);
+  // Covered paint gives way to the snow on the asphalt below it, so both show the same tracks.
+  // Its own rim breaks into grains, so no line of paint ends as if cut. Too far for grains, only paint swept bare stays.
+  if(paint&&rdSn+grit*1.1+(crumb-.5)*.5>mix(.12,.45,near))discard;
+  rdGrime=clamp(rdGrime*(.55+.9*lump)*(1.25-.6*rdSn),0.,1.);
+  // Feet press the pavement snow flat and grey along the middle.
+  if(isWalk>.5)rdGrime=max(max(.55*S(.42,.7,lump*.6+crumb*.4),tread*(.75+.25*crumb))*S(.3,1.,uSnow),uSnowAge*S(.35,.7,lump*.5+crumb*.5)*.8);
+  rdShade=mix(1.,.74+.26*lump+.26*crumb+.24*grit,rdSn);
+  rdLie=rdSn*(.035+.03*lump+.014*crumb);
+  // Wheels churn carriageway snow into grey slush, lane lines included, so only deep snow nobody drives on (calm: the band
+  // by the kerb) stays white. The bare tracks run with melt water and are darker than dry asphalt. Frost is dry and keeps out of both.
+  // Tones are estimates: wet asphalt reflects about half of dry, slush lies between it and clean snow.
+  float thaw=S(.25,.6,uSnow)*step(.65,rdAsp),slush=thaw*S(.62,1.,rdAsp)*(1.-mix(.3,1.,calm)*S(.55,.95,depth));
+  rdGrime=mix(rdGrime,1.,slush);
+  rdShade*=1.-max(.3*slush,.22*tread*S(.3,1.,uSnow));
+  diffuseColor.rgb*=1.-.4*thaw*(1.-rdSn);
+}else rdSn=0.;
+// A road dries in patches: wheel tracks first, hollows last. Fully wet and fully dry stay as they are.
+float wetHere=S(0.,.4,uWet*1.4-1.+clamp(.55+3.2*(mac-.5)-.35*rdWt,0.,1.));
+float rdSl=uSnow*max(1.-abs(uSnowAge),0.)*rdAsp*(rdWt*.85+.25)*(1.-rdSn),rdWet=max(wetHere,rdSl*.5);\
+rdPud=max(S(.50,.70,mac+rdPud)*wetHere,rdSl*.45);
 if(isWalk>.5)rdPud*=.45+.25*walkSeal;
-diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,mix(.78,.66,rdPud),rdWet*rdAsp*(1.-.35*uNight)),WSN*(.94+.12*mac),rdSn);
+// The gutter sheet outlasts the lanes as the road dries.
+rdGut*=1.-rdSn;wetHere=max(wetHere,rdGut);rdWet=max(rdWet,rdGut);rdPud=max(rdPud,rdGut);
+// Wet asphalt is clearly darker than dry: water fills the pores, so light scattered in the surface is reflected back down at
+// the water to air boundary and absorbed (Lekner and Dorf 1988, Why some things are darker when wet, Applied Optics 27(7),
+// https://doi.org/10.1364/AO.27.001278). .64 under a film and .52 under standing water are estimates inside the range that
+// model gives for a dark rough surface; .78 left a rained-on lane looking nearly dry from close by.
+diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,mix(.64,.52,rdPud),rdWet*rdAsp*(1.-.35*uNight)),mix(WSN,vec3(.385,.385,.38)*mix(vec3(1.),vec3(.78,.78,.8),uNight),mix(.72,.5,uNight)*rdGrime)*(.94+.12*mac)*rdShade,rdSn);
 /* rain film */
 if(uTrace>1.5 && pathEdge<.5 && rdFw<.13){
   float grit=trN(r03(stPos,21.,1024.));
@@ -410,6 +565,12 @@ float poreMix=uScans*stPaved*(1.-rdSn)*(1.-.8*walkSeal)*(1.-S(.017,.085,rdFw));
 if(poreMix>.001){
   SurfaceSample pores=groundScan(vec2(1.,0.),stPos,stDx,stDy,sight,.92);
   walkSlope=pores.slope*poreMix;
+  if(uTrace>1.5){
+    // Recessed joints retain dirt after the paving faces have worn clean.
+    float joint=1.-S(-.33,-.035,walkHeight);
+    vec3 paving=mix(vec3(.91,.935,.96),vec3(.56,.53,.49),joint);
+    diffuseColor.rgb*=mix(vec3(1.),paving,poreMix);
+  }
   diffuseColor.rgb*=mix(vec3(1.),clamp(pores.tint,.56,1.4),.86*poreMix);
 }
 // Pigment wears off the peaks of the aggregate. Lock pits and scuffs to
@@ -440,13 +601,28 @@ if(uTrace>1.5 && rdFw<.14 && vR01N.y>.85){
     float fines=trN(r03(stPos,7.5,1024.));
     float scar=S(.57,.83,splotch*.67+fines*.33)*rdWt*stNear;
     diffuseColor.rgb*=1.-.32*scar;
-    rdPud=clamp(rdPud+uWet*stNear*(.37*(splotch-.5)+.25*scar),0.,1.);
+    rdPud=clamp(rdPud+wetHere*stNear*(.37*(splotch-.5)+.25*scar),0.,1.);
     rdRough-=.13*scar;
   }
 }
+// Bitumen between the aggregate stays dark. Abrasion exposes mineral
+// faces on the wheel paths. The same filtered grain drives colour and relief.
+if(uTrace>1.5 && stRoad>.001 && rdAsp>.1){
+  float asphalt=clamp(stRoad*(1.-coat)*(1.-rdSn),0.,1.);
+  float exposed=S(-.11,.16,stGrain+.31*roadScan.z);
+  float binder=(1.-exposed)*stNear*(1.-.36*rdWt);
+  float scrub=rdWt*(.05+.12*exposed)*stNear;
+  // Aggregate is close to neutral grey. A cold tint here turned dry asphalt navy in the shade.
+  vec3 stone=vec3(.69,.7,.715)*(.93+.14*mac+scrub-.24*binder);
+  // Night pools and wet patches already absorb some of the skylight.
+  float dry=1.-max(.58*rdWet,.55*uNight);
+  diffuseColor.rgb*=mix(vec3(1.),stone,asphalt*dry);
+  // Water collects between the stones before it covers the high points.
+  rdPud=clamp(rdPud+wetHere*asphalt*(.22*binder+.14*rdWt),0.,1.);
+}
 float rdWater=0.;
 vec2 rdRing=vec2(0.);
-if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
+if(wetHere>.001&&rdAsp>.1&&vR01N.y>.8){
   float edge=(mac-.5)*.4+stGrain+roadScan.z;
   float pool=clamp(rdPud*(1.+edge*1.24+stWear*.7),0.,1.);
   // Micro hollows retain a little water. No standing pools on steep roads.
@@ -458,14 +634,20 @@ if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
     float basin=trN(r03(stPos,.44,1024.)+vec2(17.,4.));
     float worn=trN(r03(stPos,3.25,1024.));
     float fill=S(.48,.68,basin*.49+mac*.24+worn*.27+.14*stWear-.23*roadScan.z);
-    float standing=fill*S(.985,.999,vR01N.y)*S(.18,.77,uWet);
+    float standing=fill*S(.985,.999,vR01N.y)*S(.18,.77,wetHere);
     float ridges=clamp(.77+.65*(worn-.5)+.33*fill-.43*roadScan.z,.38,1.);
     pool=mix(pool,max(standing,S(.22,.87,pool)*(.54+.46*fill))*ridges,rim*.94);
     diffuseColor.rgb*=1.-rim*(.19*pool+.14*(1.-worn));
     rdPud=mix(rdPud,pool,rim*.69);
   }
+  // The gutter sheet is one body of water, not hollows between stones.
+  pool=max(pool,rdGut);rdPud=max(rdPud,rdGut);
   float film=.16+.19*S(-.21,.19,edge);
-  rdWater=uWet*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
+  rdWater=wetHere*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
+  // Rained-on paving blocks carry a film of water over the whole face and more in the joints and low blocks, so the pavement
+  // has a sheen toward the sky and the lit fronts and rain rings like the road, and reads darker (with road.4 about .44 of dry,
+  // .31 in the joints). Film .42, pooled +.30, joint +.28 are estimates: no survey of paving levels is packed.
+  if(isWalk>.5)rdWater=max(rdWater,wetHere*(1.-rdSn)*(.42+.30*rdPud+.28*clamp(-9.*walkHeight,0.,1.))*(1.-S(.14,.65,rdFw)));
   if(uRain>.001&&rdWater>.05&&rdFw<.072){
     rdRing=rainSlope(vR01L.xz,uTime,rdFw*.5)*uRain*(1.-S(.014,.072,rdFw));
   }

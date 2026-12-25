@@ -316,7 +316,7 @@ riding = { showNo: '472', ...r(e0, 10) }; assert.equal(cd.checkBus(0, 0), null);
 // 5. 연결 고정: 0.5 s 폴, traffic.riding 이 노선 차례를 넘김
 const cdSrc = rd('public/journey/city-discovery.js'), tr = rd('src/traffic/index.js');
 assert.ok(cdSrc.includes('safe.checkHaggle(G.st.pos.x, G.st.pos.z); safe.checkBus(G.st.pos.x, G.st.pos.z); safe.checkLegend('));
-assert.ok(tr.includes('seq: r?.seq || null, i: a.kri, e: a.edge, s: a.motion[0], loop: r?.loop | 0 }'));
+assert.ok(tr.includes('seq: r?.seq || (w ? [] : null), calls: r?.real ? r.stop : null, ahead: w, i: a.kri, e: a.edge, s: a.motion[0], loop: r?.loop ?? 0 }'));
 // 영어
 const en = JSON.parse(rd('public/i18n/en.json'));
 for (const k of ['🚌 {0}번 시내버스', '다음 정류장', '노선 정류장 정보 없음', '💳 교통카드 찍음 {0}원', '정류장', ...B.STOP_KIND.map(x => x[1])]) assert.ok(en[k] && !/[가-힣]/.test(en[k]), k);

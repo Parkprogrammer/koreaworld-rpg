@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { attachRoutine, varyDay } from '../public/npc/work-day.js';
-import { commuteMode, modeCommute, commuteKm, walkCommute } from '../public/npc/commute-time.js';
+import { commuteMode, modeCommute, commuteKm, walkCommute, carEvening } from '../public/npc/commute-time.js';
 import { hashString } from '../public/npc/core.js';
 import {
   setNpcTemplates, planAt, computeSpawnWeight, NemotronBridge, evaluateHonorificCompliance, fmtTpl, stepTrack,
@@ -55,9 +55,10 @@ assert.ok(acts.size >= 8, 'routines should mix at least 8 activities');
   for (const raw of C) {
     const c = structuredClone(raw);
     assert.equal(attachRoutine(c, R), c);
-    const km = commuteKm(R.homes?.[raw.uuid] || raw.anchors?.home, raw.anchors?.work), mode = commuteMode('서울', ((hashString('cm' + raw.uuid) >>> 0) % 997) / 997, km), wc = p => (mode === 'walk' ? walkCommute(p, km) : p);
+    const km = commuteKm(R.homes?.[raw.uuid] || raw.anchors?.home, raw.anchors?.work), mode = commuteMode('서울', ((hashString('cm' + raw.uuid) >>> 0) % 997) / 997, km), wc = p => (mode === 'walk' ? walkCommute(p, km) : mode === 'car' ? carEvening(p) : p);
     assert.equal(c.commute, mode);
-    assert.deepEqual(c.planW, wc(modeCommute(varyDay(R.plans[c.uuid], raw), mode)));
+    assert.equal(c.occupation, R.jobs?.[raw.uuid] ?? raw.occupation, 'senior job overrides the occupation');
+    assert.deepEqual(c.planW, wc(modeCommute(varyDay(R.plans[c.uuid], { ...raw, occupation: c.occupation }), mode)));
     assert.equal(c.plan, c.planW);
     assert.deepEqual(c.planR, wc(modeCommute(R.plansRest[c.uuid], mode)));
     if (mode === 'transit') assert.equal(c.planR, R.plansRest[c.uuid]);
@@ -148,6 +149,8 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   const PL = JSON.parse(fs.readFileSync('public/data/npc/places.json', 'utf8'));
   assert.equal(PL.schemaVersion, 'seoulsim.npc-places.v1'); assert.ok(PL.estimated && PL.st.length >= 300 && PL.sc.length > 1000);
   const { create } = await import('../public/npc/npc-places.js');
+  // 오늘이 방학이거나 졸업식 날이어도 평소 수업일로 잰다 (1월과 2월에 등하교와 운동장 시험이 깨졌다). 방학 시험은 저마다 켠다
+  globalThis.__game = { ...(globalThis.__game || {}), schoolBreak: false, ceremony: null };
   const toX = lo => (lo - 126.978) * 88200, toZ = la => -(la - 37.5665) * 111000, AR = T.ar;
   const mk = (cnt, m) => { const a = new Float32Array(cnt * 16); m.forEach(([x, z], i) => { a.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1], i * 16); }); return { visible: true, count: cnt, instanceMatrix: { array: a } }; };
   let day = new Date(2026, 11, 10), wxv = '';
@@ -213,7 +216,7 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     'smaller audience retains original identities and both ends of the arc');
   assert.ok(small.every(x => x.stage === small[0].stage && x.stage.count === 4));
   assert.ok(bks.length === PL.k.buskN + 1 && bks[0].wv > 0 && bks.some(x => x.ph) && !pl.ex(toX(bo), toZ(bl), 11, false, false).some(x => x.i.startsWith('bk:')) && pl.ex(toX(bo), toZ(bl), 15, false, true).some(x => x.i.startsWith('bk:')), 'Hongdae busker evenings, weekend afternoons');
-  const src9 = fs.readFileSync('public/npc/npc.js', 'utf8'); assert.match(src9, /crash = \{ x: a\.x/); assert.match(src9, /a\.wv > 0 \? -3/);
+  const src9 = fs.readFileSync('public/npc/npc.js', 'utf8'); assert.match(src9, /street\.post\('hit', PC\.x, PC\.z/); assert.match(src9, /a\.wv > 0 \? -3/);
   const [nl, no] = PL.nt[0], nx = toX(no), nz = toZ(nl);
   assert.ok(pl.mul(nx, nz, 22, false) >= 2 && pl.mul(nx, nz, 1, true) > pl.mul(nx, nz, 1, false) && pl.mul(nx, nz, 15, false) < 1.5, 'night spots busier 19-2h, weekends more');
   assert.ok(Array.from({ length: 200 }, (_, i) => pl.ar(nx, nz, 22, false, i * 131, 'commercial')).filter(a => a === AR[2] || a === AR[3]).length > 80, 'young crowd at night spots');
@@ -269,6 +272,7 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   }
   {
     // 운동장 축구: 평일 방과 후, 주말 낮, 비 오면 없음. 뛰는 사람은 2점 경로, 골키퍼 2명
+    globalThis.__game = { ...(globalThis.__game || {}), schoolBreak: false };
     const fb = (h, we, rain = false) => pl.ex(250, 250, h, rain, we).filter(x => x.i.startsWith('fb:'));
     const f16 = fb(16, false), run = f16.filter(x => x.pts);
     assert.ok(run.length >= 6 && run.every(x => x.ac === 'exercise_run' && x.pts.length === 4 && x.pts.every(Number.isFinite) && Math.hypot(x.pts[0] - 250, x.pts[1] - 250) < 46) && f16.filter(x => !x.pts).length % 2 === 0 && f16.some(x => !x.pts), 'school field football after class: ' + f16.length);

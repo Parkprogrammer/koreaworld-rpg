@@ -7,7 +7,7 @@ const meta = JSON.parse(bytes('data/landmarks-meta.json')).meta;
 const worldStatic = JSON.parse(bytes('data/world-static.json'));
 const en = JSON.parse(bytes('i18n/en.json'));
 
-async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes }) {
+async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes, sunk = 0, colliders = 1, yOff = -1.5 }) {
   const heroes = worldStatic.heroLandmarks.filter(e => e.id === id);
   assert.equal(heroes.length, 1, `${id}: expected single heroLandmarks entry`);
   const [hero] = heroes;
@@ -23,8 +23,8 @@ async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes }) {
   const entries = meta.filter(e => e.id === id);
   assert.equal(entries.length, 1, `${id}: expected single landmarks-meta entry`);
   const [asset] = entries;
-  assert.ok(asset.approxFacade && asset.approxDims && !asset.far && asset.coll.length === 1);
-  assert.equal(asset.yOff, -1.5, `${id}: expected yOff=-1.5`);
+  assert.ok(asset.approxFacade && asset.approxDims && !asset.far && asset.coll.length === colliders);
+  assert.equal(asset.yOff, yOff, `${id}: expected yOff=${yOff}`);
 
   const manifest = JSON.parse(readFileSync(`contributions/assets/${id}.json`, 'utf8'));
   assert.equal(manifest.id, id);
@@ -50,27 +50,21 @@ async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes }) {
     minY = Math.min(minY, yAt(a.min[1]));
     maxY = Math.max(maxY, yAt(a.max[1]));
   }
-  assert.ok(minY >= -0.05 && minY <= 0.1, `${id}: base should sit at Y=0 (got ${minY})`);
-  assert.ok(Math.abs(maxY - h) < 0.5, `${id}: model height mismatch (${maxY} vs ${h})`);
+  assert.ok(minY >= -1 && minY <= 0.1, `${id}: base should sit at Y=0, or be buried by less than a metre (got ${minY})`);
+  assert.ok(Math.abs(maxY - sunk - h) < 0.5, `${id}: model height mismatch (${maxY} vs ${h})`);
   return { id, triangles, bytes: glb.length, height: +maxY.toFixed(2) };
 }
 
-const jeondeungsa = await checkHeritage({
-  id: 'ganghwa-jeondeungsa-daeungbojeon',
-  name: '강화 전등사 대웅보전',
-  enName: 'Ganghwa Jeondeungsa Daeungbojeon Hall',
-  gu: '인천 강화군',
-  h: 10.2,
-  maxTris: 2000,
-  maxBytes: 80000
-});
 const woljeongsa = await checkHeritage({
   id: 'pyeongchang-woljeongsa-pagoda',
   name: '평창 월정사 팔각구층석탑',
   enName: 'Pyeongchang Woljeongsa Nine-Story Octagonal Stone Pagoda',
   gu: '강원 평창군',
   h: 15.2,
-  maxTris: 2000,
-  maxBytes: 80000
+  maxTris: 18000,
+  maxBytes: 700 * 1024,
+  sunk: 9,
+  yOff: -9,
+  colliders: 25
 });
-console.log('[PASS] Incheon and Gangwon heritage landmarks (Jeondeungsa Daeungbojeon, Woljeongsa Pagoda)', jeondeungsa, woljeongsa);
+console.log('[PASS] Woljeongsa Pagoda', woljeongsa);

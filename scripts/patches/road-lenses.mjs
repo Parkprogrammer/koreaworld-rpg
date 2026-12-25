@@ -17,23 +17,24 @@ const profile = {
   'traffic-suv': [0.768, 0.747, 2.228, 5, 0.811, 0.814, -2.221, 1],
   'traffic-suv_mid': [0.798, 0.747, 2.333, 6, 0.836, 0.792, -2.299, 1],
   'traffic-kcar_box': [0.641, 0.69, 1.736, 6, 0.659, 0.81, -1.742, 1],
-  'traffic-ev': [0.805, 0.77, 2.3, 4, 0.835, 0.89, -2.329, 1],
-  'traffic-truck': [0.63, 0.985, 2.477, 6, 0.74, 0.66, -2.54, 1],
+  'traffic-ev': [0.78, 0.7, 2.26, 4, 0.86, 1.0, -2.32, 1],
+  'traffic-truck': [0.692, 0.895, 2.468, 6, 0.74, 0.66, -2.54, 1],
   'traffic-police': [0.699, 0.774, 2.253, 4, 0.705, 0.877, -2.235, 1],
-  'traffic-ambulance': [0.805, 0.77, 2.3, 2, 0.835, 0.89, -2.329, 1],
+  'traffic-ambulance': [0.78, 0.7, 2.26, 2, 0.86, 1.0, -2.32, 1],
   'traffic-firetruck': [0.83, 0.915, 4.2, 1, 1.02, 1.17, -4.14, 1],
+  'traffic-swat': [0.73, 1.267, 2.8, 0, 0.93, 1.32, -3, 1],
   'traffic-delivery': [0.09, 0.776, 0.8, 6, 0.08, 0.712, -0.94, 0.45],
-  'traffic-garbage': [0.63, 0.985, 2.477, 3, 0.735, 0.95, -2.55, 1],
-  'traffic-coach': [0.9, 1.0, 5.88, 6, 1.05, 1.2, -5.82, 1],
+  'traffic-garbage': [0.692, 0.895, 2.468, 3, 0.735, 1.02, -2.54, 1],
+  'traffic-coach': [0.99, 0.97, 5.87, 6, 1.15, 1.22, -5.81, 1],
   'traffic-dump': [0, 0, 0, 0, 0, 0, 0, 0],
   'traffic-excav': [0, 0, 0, 0, 0, 0, 0, 0],
   'traffic-container': [0.81, 0.895, 8.31, 6, 1.065, 0.98, -8.23, 1],
   'traffic-mixer': [0.81, 0.895, 4.73, 3, 1.065, 0.98, -4.7, 1],
-  'traffic-schoolvan': [0.805, 0.77, 2.3, 4, 0.835, 0.89, -2.329, 1],
-  'traffic-sweeper': [0.63, 0.985, 2.477, 2, 0.735, 0.95, -2.55, 1],
+  'traffic-schoolvan': [0.78, 0.7, 2.26, 4, 0.86, 1.0, -2.32, 1],
+  'traffic-sweeper': [0.692, 0.895, 2.468, 2, 0.735, 1.02, -2.54, 1],
   'traffic-moto': [0.04, 0.982, 0.61, 6, 0.042, 0.612, -0.83, 0.45],
   'traffic-meal': [0.09, 0.776, 0.8, 10, 0.08, 0.712, -0.94, 0.45],
-  'traffic-tow': [0.81, 0.895, 3.61, 2, 1.085, 1.12, -3.27, 1],
+  'traffic-tow': [0.956, 0.876, 3.602, 2, 1.085, 1.12, -3.27, 1],
   'traffic-enforce': [0.707, 0.647, 2.216, 2, 0.728, 0.857, -2.264, 1],
   'traffic-crane': [0, 0, 0, 0, 0, 0, 0, 0],
   'traffic-post': [0.09, 0.776, 0.8, 4, 0.08, 0.712, -0.94, 0.45],
@@ -62,12 +63,14 @@ if(n>.02&&slot<uLens[0].w&&distanceToEye>58.){
 // fragment shader already computes pkd for the close head and tail lights.
 const parked = moving.replace('vec3 led=vNose', 'vec3 led=(vNose')
   .replace('stop*2.3);', 'stop*2.3))*pkd;');
+// The headlamp flash (hf, aSig bit 8 alone) lights the far lenses by day too.
+const flash = parked.replace('if(n>.02', 'if(n+hf>.02').replace('3.15*n:', '3.15*(n+hf):');
 const prior = moving.replace('float distanceToEye=length(vViewPosition);\n', '')
   .replace('/distanceToEye', '/length(vViewPosition)').replaceAll('distanceToEye', 'abs(vNose)')
   .replace('vec3(.98,.98,1.)*3.15*n', 'vec3(1.,.95,.84)*3.15*n');
 export function updateRoadLenses(data) {
   const V = data.veh;
-  const light = V[3].includes('pkd=1.-step(23.5,mod(vS,32.))') ? parked : moving;
+  const light = !V[3].includes('pkd=1.-step(23.5,mod(vS,32.))') ? moving : V[3].includes('hf=mod(') ? flash : parked;
   for (const [kind,,,count] of data.agentSpec) {
     if (profile['traffic-' + kind]?.[3] !== count) throw Error('check lamp profile ' + kind);
   }

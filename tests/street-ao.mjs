@@ -129,6 +129,23 @@ const [[bounceTarget,gather],[,apply]] = frames;
 assert.equal(bounceTarget.texture.type, THREE.HalfFloatType);
 assert.equal(gather.uniforms.image.value,target.texture);
 assert.equal(gather.defines.COLOR_BOUNCE,1);
+// The full-size depth lookup uses the sampler to clamp the outer taps.
+// Keep the selected texel identical for fractional footprints and screen edges.
+const depth = apply.uniforms.sceneDepth.value;
+assert.equal(depth.minFilter, THREE.NearestFilter);
+assert.equal(depth.magFilter, THREE.NearestFilter);
+assert.equal(depth.wrapS, THREE.ClampToEdgeWrapping);
+assert.equal(depth.wrapT, THREE.ClampToEdgeWrapping);
+const f32 = Math.fround;
+for (const [width, cells] of [[1,1], [1201,601], [3456,1120], [2234,724], [3840,1200], [2160,675]]) {
+  const step = f32(1 / width);
+  for (let i = -2; i <= cells + 1; i++) {
+    const pixel = Math.floor(f32(f32((i + .5) * width) / cells));
+    const uv = f32((pixel + .5) * step);
+    const clamp = x => Math.min(width - 1, Math.max(0, x));
+    assert.equal(clamp(Math.floor(uv * width)), clamp(pixel));
+  }
+}
 assert.equal(apply.defines.COLOR_BOUNCE,1);
 assert.equal(ao.defines.COLOR_BOUNCE,undefined);
 assert.equal(bounceTarget.textures.length, 2);
@@ -227,7 +244,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   const lake={uLakeClip:{value:new THREE.Matrix4()},uLakeFrame:{},uLakeValid:{}};
   const city = { lake,
     scene:new THREE.Scene(), env:{cutaway:true, quality:'cinematic'},
-    cityLight:{uBlock:{},uBlockMix:{},uCladding:{}}, loadPbr:async()=>null,
+    cityLight:{uBlock:{},uBlockMix:{},uCladding:{}}, loadPbr:async()=>null, ticks:[24,32,49], restMs:0,
   };
   let linked=false, compiles=0, polls=0, discovered=0;
   gl.checkFramebufferStatus=()=>1;
@@ -344,3 +361,53 @@ console.log('[PASS] Cinematic shader warm-up keeps drawing and respects mode cha
   temporal.dispose();
 }
 console.log('[PASS] Temporal reprojection, history rejection, draw recovery and memory cap');
+
+// renderer.viewScale shrinks the world targets, not the canvas, and asks the driver only about sizes it has not accepted yet.
+{
+  renderer.domElement.width = 1280; renderer.domElement.height = 720;
+  const effect = createStreetAO(THREE, renderer, camera);
+  assert.equal(effect.render(() => {}), true);
+  assert.equal(renderer.worldPass, true);
+  let size; const see = () => { size = [bound.width, bound.height]; };
+  let asked = 0;
+  const status = gl.checkFramebufferStatus;
+  gl.checkFramebufferStatus = () => { asked++; return 1; };
+  for (const [k, w, h] of [[.88, 1126, 633], [.7744, 991, 557], [1, 1280, 720]]) {
+    renderer.viewScale = k;
+    assert.equal(effect.render(see), true);
+    assert.deepEqual(size, [w, h]);
+    assert.deepEqual([renderer.domElement.width, renderer.domElement.height], [1280, 720]);
+    assert.equal(frames.at(-1)[0], null, 'the last pass fills the canvas');
+  }
+  assert.equal(asked, 0, 'a size inside an accepted one is not asked again');
+  renderer.domElement.width = 1400;
+  assert.equal(effect.render(see), true);
+  assert.ok(asked > 0, 'a larger one is');
+  gl.checkFramebufferStatus = status;
+  effect.dispose();
+  assert.equal(renderer.worldPass, false);
+}
+console.log('[PASS] A smaller world picture keeps the canvas');
+
+// A slow computer gets a smaller picture while the street capture may read the depth before the target is bound.
+// The depth texture must have the new size by then, otherwise it keeps storage of the old size and the picture stays black.
+{
+  renderer.domElement.width = 1280; renderer.domElement.height = 720;
+  const slow = createStreetAO(THREE, renderer, camera);
+  assert.equal(slow.render(draw), true);
+  const depth = target.depthTexture, bind = renderer.setRenderTarget;
+  for (const [w, h] of [[1126, 633], [991, 557], [1280, 720]]) {
+    renderer.domElement.width = w; renderer.domElement.height = h;
+    const before = depth.version;
+    let first = true;
+    renderer.setRenderTarget = function (t) {
+      if (first) assert.deepEqual([depth.image.width, depth.image.height, depth.version > before], [w, h, true]);
+      first = false;
+      bind.call(this, t);
+    };
+    assert.equal(slow.render(draw), true);
+  }
+  renderer.setRenderTarget = bind;
+  slow.dispose();
+}
+console.log('[PASS] The depth texture follows a new resolution before anything can read it');

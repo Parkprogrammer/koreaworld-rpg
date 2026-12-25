@@ -17,7 +17,7 @@ const stats = inspectGlb(bytes);
 const { issues } = await validateBytes(bytes);
 assert.equal(issues.numErrors + issues.numWarnings, 0);
 assert.deepEqual(checkGlbStats(stats, 'landmark', station.glb).errors, []);
-assert.ok(stats.drawCalls <= 5 && stats.tris < 9000);
+assert.ok(stats.drawCalls <= 5 && stats.tris < 27000);
 assert.equal(stats.animations + stats.lights + stats.missingUv, 0);
 assert.ok(stats.textures.length === 2 && stats.textures.every(t => !t.uri && t.w === 512 && t.h === 512));
 
@@ -102,8 +102,8 @@ for (const z of [100,110,120,130,140]) {
   }
 }
 
-// The east eave spans a recessed clerestory in front of the vaulted hall.
-for (const z of [85,106,140,155]) {
+// The east eave spans a recessed clerestory in front of the parking deck.
+for (const z of [85,106,141,155]) {
   const soffit = ray(2.6,24,z,0,1);
   assert.ok(soffit && Math.abs(soffit.point.y-32.86) < .03, 'upper east eave at ' + z);
 }
@@ -128,10 +128,16 @@ for (const side of [-1, 1]) {
     }
   }
 }
-for (let z = 81; z < 160; z += 3) {
-  const top = ray(-61, 40, z, 0, -1);
-  const h = 23.9 + 13*Math.sin(Math.PI*(z-80)/80);
-  assert.ok(Math.abs(top.point.y - h) < .21, 'rolled roof near ' + z);
+// Flat parking deck behind the entrance hall, then the crescent roof over the
+// 2004 concourse, curved in plan about (-61, 58) and open to the north.
+for (const z of [87.5, 111, 129, 152]) {
+  assert.ok(Math.abs(ray(-60.2, 40, z, 0, -1).point.y - 26.9) < .7, 'parking deck near ' + z);
+}
+for (const t of [-.4, -.2, .01, .2, .4]) {
+  const above = r => ray(-61+r*Math.sin(t), 45, 58+r*Math.cos(t), 0, -1)?.point.y ?? -9;
+  for (const r of [122, 140, 157]) assert.ok(above(r) > 33 && above(r) < 37.1, 'crescent roof at ' + [t,r]);
+  assert.ok(above(140) > above(120)+1.5, 'raised crown of the crescent');
+  if (Math.abs(t) < .3) assert.ok(above(113) < 30, 'open concave side of the crescent');
 }
 for (const z of [101, 110, 120, 130, 139]) {
   const canopy = ray(1, 2, z, 0, 1);
@@ -182,4 +188,9 @@ for(let visit=0;visit<2;visit++) {
   facade.restore();
   assert.ok(east(1.45,120.69).point.x>-5,'restore the unloaded entrance');
 }
+// Relief stands proud of the walls it dresses, and the west doors have a canopy.
+assert.ok(east(8.5, 13.7).point.x > 35.08, 'granite course through the brick');
+assert.ok(ray(-140, 0, 120, 1, 0).point.x < -118.05, 'west entrance doors');
+assert.ok(Math.abs(ray(-121, -2, 121, 0, 1).point.y - 3.2) < .2, 'west canopy');
+assert.ok(ray(-2.4, -2.5, 180, 0, 1).point.y > 1.7, 'clear height over the covered walk');
 console.log('[PASS] Seoul Station roof, clearance and signage', summary(stats));

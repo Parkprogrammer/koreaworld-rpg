@@ -17,6 +17,8 @@ for (const pack of [s => s, squeeze]) {
   for (const re of [/RE_Direct\s*\(/g, /getShadow\s*\(/g, /unroll_loop_start/g, /unroll_loop_end/g]) {
     assert.equal(count(chunk.lights_fragment_begin, re), count(lights_fragment_begin, re), String(re));
   }
+  // Materials read the sun from directLight after the loop (the car lacquer), so the black light may not fill it in.
+  assert.match(chunk.lights_fragment_begin, /UNROLLED_LOOP_INDEX > 0\nif \(any\(greaterThan\(directionalLight\.color[^\n]*\n#else\n\{\n#endif\s*getDirectionalLightInfo/, 'the test comes before the light is read');
   const balance = s => count(s, /\{/g) - count(s, /\}/g);
   // The two #if branches each open the brace that the loop body closes once.
   assert.equal(balance(chunk.lights_fragment_begin), 1);
@@ -53,6 +55,8 @@ assert.equal(step(120, new THREE.Vector3(.52, .6, .4).normalize()), true, 'the s
 const texel = 2 * reach(0) / shadow.mapSize.x, right = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
 step(500); const a = far.light.target.position.dot(right); step(813.3); const b = far.light.target.position.dot(right);
 assert.ok(Math.abs((b - a) / texel - Math.round((b - a) / texel)) < 1e-6);
+// From the air the avenue is seen for more than a kilometre. A line where all shade stops crossed it at 800 m.
+assert.ok(reach(230) * .72 >= 1000, 'full shade reaches a kilometre from the air');
 sun.castShadow = false;
 assert.equal(far.light.visible, false, 'no second light where shadows are off');
 assert.equal(step(5000), false);

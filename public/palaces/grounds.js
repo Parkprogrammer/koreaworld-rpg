@@ -178,23 +178,15 @@ export function surround(T,obj,name,source,surface,garden){
     solid(cx,z,6.84);
     for(const side of both)solid(cx,z+side*5.85,3.48);
     // Cast animal figures and fine arcing water jets around the central bowl.
-    const sprays=[];
     for(let j=0;j<4;j++){
       const angle=j*Math.PI/2+.7854,dx=Math.sin(angle),dz=Math.cos(angle);
       const put=(r,h,w,b,l)=>part('arch',cx+dx*r,y+h,z+dz*r,w,b,l,bronze,angle);
       round(cx+3.35*dx,y+.26,z+3.35*dz,.97,.42,.97,bronze);
       put(3.35,.81,.52,.87,.54);put(3.21,1.19,.37,.38,.41);put(3.03,1.27,.29,.18,.25);
-      for(let i=0;i<32;i++){
-        const t=i/31,r=2.94-2.03*t,h=1.29+2.58*t-3.62*t*t;
-        sprays.push(cx+dx*r,y+h,z+dz*r);
-      }
     }
-    for(let i=0;i<200;i++){
-      const a=i*2.4,t=rand(),r=t*(.14+rand()*.64);
-      sprays.push(cx+Math.sin(a)*r,y+2.53+4*t*(1-t),z+Math.cos(a)*r);
-    }
-    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(sprays,3));
-    group.add(new T.Points(geo,new T.PointsMaterial({size:.055,color:0xe0f8ff,transparent:true,opacity:.72,depthWrite:false})));
+    let field=null,gone=false;
+    cleanup.push(()=>{gone=true;field?.dispose();});
+    import(new URL('../app-ext/fountains.js',import.meta.url).href).then(F=>{if(!gone)field=F.jetField(T,group,F.gardenJets(cx,y,z),200);}).catch(e=>console.warn('Garden fountain',e));
     for(const [x0,x1,z0,z1] of garden.beds){
       const mx=(x0+x1)/2,mz=(z0+z1)/2;
       // Low, clipped perimeter and a second diamond around a clear centre.
@@ -308,14 +300,7 @@ export function surround(T,obj,name,source,surface,garden){
     grove([[-68,-26,11],[-58,-25,12],[-54,-32,9],[62,-24,10],[69,-19,12]]);
   }
   if(name==='donhwamun'){
-    pave(0,18,32,19,28,18,0xc9b79b,.078,0);
-    for(let i=0;i<5;i++){
-      const z=9+i*.54,h=.56-i*.113;
-      pave(0,z,23,.54,20,1,stone,h);
-      for(const a of both)for(const x of [3.45,11.56])box(a*x,H(a*x,z)+h,z,.28,.29,.56,0x9e9384);
-    }
-    for(let i=0;i<5;i++)pave(0,8.46-i*.54,23,.54,20,1,stone,.56-i*.104);
-    pave(0,16.4,5,9.9,5,12,stone,.113);
+    // The terrace and the stairs stand all the time (terrace.js)
     for(const a of both){
       wall(26*a,1.2,22);
       for(const [x,z,h] of [[15,-18,15],[19,-26,16],[26,-24,14],[34,-34,13]])tree(a*x,z,h);

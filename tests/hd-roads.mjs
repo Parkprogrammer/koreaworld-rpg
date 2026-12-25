@@ -407,14 +407,14 @@ const square=await hdChunk({tx:-1,tz:-2});
     const waiting=[],other=[];
     const gangnam={tx:8,tz:15};
     assert.equal(await open(gangnam,r=>waiting.push(r)),null);
-    assert.equal(waiting.length,4);
+    assert.equal(waiting.length,5);
     assert.equal(await open(gangnam,r=>other.push(r)),null);
-    assert.deepEqual(await Promise.all(waiting.map(r=>r())),[null,null,null,null]);
+    assert.deepEqual(await Promise.all(waiting.map(r=>r())),[null,null,null,null,null]);
     const n=reads;
     await Promise.all(waiting.map(r=>r()));
     assert.equal(reads,n,'failed catalogue checks back off');
     unavailable=false;
-    assert.deepEqual(await Promise.all(other.map(r=>r())),[true,true,true,true]);
+    assert.deepEqual(await Promise.all(other.map(r=>r())),[true,true,true,true,true]);
     assert.deepEqual(await open(gangnam),recovered);
   } finally {globalThis.fetch=real;}
 }
@@ -477,4 +477,16 @@ assert.ok(after.road.detail.length>before.road.detail.length);
 assert.ok(after.road.detail.length-before.road.detail.length<=4096);
 assert.deepEqual(before.roadSegs,after.roadSegs);
 for (const way of after.roadSegs) for (const s of way.sidewalkSurfaces||[]) assert.equal(s.buffer,after.road.pos.buffer);
+// A line slower than the wait: the tile is built without the pack, and the next one who asks takes the same transfer.
+{
+  const slow=await import('../public/traffic-ext/hd-roads.js?slow'), was=globalThis.fetch, asked=new Map();
+  globalThis.fetch=async url=>{ asked.set(url.pathname,(asked.get(url.pathname)||0)+1); await new Promise(r=>setTimeout(r,150)); return new Response(fs.readFileSync(url)); };
+  slow.patience(40);
+  assert.equal((await slow.hdNear(4800,7600,100)).links.length,0,'do not wait for ever');
+  let links=0; // the list first, then one pack after another
+  for(let i=0;i<8 && !links;i++) { await new Promise(r=>setTimeout(r,200)); links=(await slow.hdNear(4800,7600,100)).links.length; }
+  assert.ok(links,'what came in meanwhile is used');
+  assert.ok([...asked.values()].every(n=>n===1),'nothing is started twice');
+  globalThis.fetch=was;
+}
 console.log('[PASS] HD map tiles, fallback and worker transfer');

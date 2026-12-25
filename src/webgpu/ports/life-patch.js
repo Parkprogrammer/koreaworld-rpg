@@ -1,24 +1,11 @@
-// Cars, citizens, the avatar and street props on the node renderer. facade-patch.js runs the shipped GLSL.
+// Cars, the avatar and street props on the node renderer. facade-patch.js runs the shipped GLSL.
 // This file only rewrites the few lines that need something a node material does differently.
-import { Fn, attribute, positionLocal, select, vec3 } from 'three/tsl';
 import { ShaderLib } from 'three/src/renderers/shaders/ShaderLib.js';
 import { getDFGLUT } from 'three/src/renderers/shaders/DFGLUTData.js';
 import { portEach } from './facade-patch.js';
 import { drawsFlat, fitBuffers } from './life-buffers.js';
 
 const cut = (text, from, to) => { if (!text.includes(from)) throw Error('life patch: not found ' + from.slice(0, 60)); return text.replace(from, () => to); };
-
-// Plain globals such as "float wM,wZ;" live in main() here. No function of the game reads them.
-function globalsIntoMain(text) {
-  const at = text.search(/void\s+main\s*\(/);
-  let depth = 0, moved = '', head = '';
-  for (const part of text.slice(0, at).split(/(?<=[;{}\n])/)) {
-    const plain = depth === 0 && /^\s*(?:float|int|bool|vec[234])\s+\w+(?:\s*,\s*\w+)*\s*;$/.test(part);
-    if (plain) moved += part; else head += part;
-    depth += part.endsWith('{') ? 1 : part.endsWith('}') ? -1 : 0;
-  }
-  return moved ? head + text.slice(at).replace('{', () => '{' + moved) : text;
-}
 
 // Street lamps on people and trees work in world space. The node material has that point already, with bones
 // and instances applied, so the instance matrix is not bound a second time.
@@ -30,18 +17,6 @@ vec3 ln=normalize(mat3(modelMatrix)*objectNormal);
 #endif
 `;
 const lampInWorld = text => text.replace(LAMP, 'vec4 lw=worldPosition;').replace('vec3 ln=inverseTransformDirection(transformedNormal,viewMatrix);', () => '\n' + WORLD_NORMAL);
-
-// The merged crowd holds every body in one mesh and leaves main() for the ones a walker does not use.
-// A node vertex stage cannot leave early. Those triangles collapse to a point and skip the bone lookups.
-function foldCrowd(text) {
-  if (!/gl_Position\s*=\s*vec4\([^;]*\);\s*return;/.test(text)) return text;
-  // Blinking takes its seed from the clothes of the walker. The instance number changes when the crowd is sorted.
-  let t = text.replace('float(gl_InstanceID)', 'mod(abs(aLk.x)+abs(aLk.y),997.)').replace(/void\s+main\s*\(\s*\)\s*\{/, '$&bool folded=false;').replace(/gl_Position\s*=\s*vec4\([^;]*\);\s*return;/g, 'folded=true;');
-  t = cut(t, 'bM(_b0,_y0,_y1,_fr,_r0,_r1,_r2);', 'if(!folded)bM(_b0,_y0,_y1,_fr,_r0,_r1,_r2);');
-  t = cut(t, 'if(_w0<.999&&_b1!=_b0){vec4 _s0', 'if(!folded&&_w0<.999&&_b1!=_b0){vec4 _s0');
-  t = cut(t, 'if(aFade.z>0.){', 'if(!folded&&aFade.z>0.){');
-  return cut(t, '#include <project_vertex>', 'if(folded)transformed=vec3(0.);\n#include <project_vertex>');
-}
 
 // WebGL reads zero from a uniform that is declared and never set. Values Three sets by itself are listed here too.
 const OWN = { lightMapIntensity: m => m.lightMapIntensity, dfgLUT: () => getDFGLUT() };
@@ -113,19 +88,13 @@ function keepFlat(node, shader) {
 const STOCK = { MeshStandardMaterial: ShaderLib.standard, MeshLambertMaterial: ShaderLib.lambert, MeshBasicMaterial: ShaderLib.basic, MeshToonMaterial: ShaderLib.toon, MeshPhysicalMaterial: ShaderLib.physical };
 export function portLife(node, shader, material) {
   fillUniforms(shader, material, STOCK[material.type]);
-  shader.vertexShader = plainNames(lampInWorld(foldCrowd(globalsIntoMain(shader.vertexShader))));
-  shader.fragmentShader = keepFinish(globalsIntoMain(shader.fragmentShader));
+  shader.vertexShader = plainNames(lampInWorld(shader.vertexShader));
+  shader.fragmentShader = keepFinish(shader.fragmentShader);
   packVaryings(shader);
   // Shop signs keep night brightness in a light map slot and take its lighting out of the shader.
   if (!shader.fragmentShader.includes('#include <lights_fragment_maps>')) node.setupLightMap = () => null;
   // The basic shader writes its colour itself. No light model may run after it.
   if (material.isMeshBasicMaterial) node.lights = false;
-  // Shadows are drawn with one material for all, so customDepthMaterial of the crowd is not used. Same rule here.
-  // The shadow pass reads the material of the game, not the converted one.
-  if (/attribute float aKd;/.test(shader.vertexShader)) {
-    material.castShadowPositionNode = Fn(() => select(attribute('aKd', 'float').sub(attribute('aAnim', 'vec3').z).abs().greaterThan(.5), vec3(0), positionLocal))();
-    material.version++;
-  }
   portEach(node, shader, material);
   keepFlat(node, shader);
 }

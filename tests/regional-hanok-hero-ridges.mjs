@@ -111,10 +111,12 @@ const H = 'public/models/heroes/', count = async f => {
 const hf = hanokFiles();
 assert.equal(hf.length, 20, 'hanok village GLBs: jeonju 9, hahoe 6, hwangnam 3, gyochon 2');
 let darkN = 0;
-for (const f of hf) { const { w, d } = await count(f); assert.equal(w, 0, `${f}: no white ridge vertices`); assert.ok(d > 0, `${f}: dark ridge vertices`); darkN += d; }
+// Blocks built with the Bukchon kit (scripts/bukchon/jeonju.mjs) take every plain colour from a picture that has no white ridge: tests/jeonju-hanok-houses.mjs
+const kit = g => g.json.materials.some(m => m.name === 'Bukchon_atlas');
+for (const f of hf) { const { w, d, g } = await count(f); assert.equal(w, 0, `${f}: no white ridge vertices`); if (kit(g)) continue; assert.ok(d > 0, `${f}: dark ridge vertices`); darkN += d; }
 // 자리를 덮는 GLB: 짙은 정점이 지붕 위쪽(그 GLB 높이 범위 상위 절반 이상)
 for (const id of cover) {
-  const { g } = await count(id + '.glb'), p = g.json.meshes[0].primitives[0];
+  const { g } = await count(id + '.glb'), p = g.json.meshes[0].primitives[0]; if (kit(g)) continue;
   const pa = g.json.accessors[p.attributes.POSITION], pv = g.json.bufferViews[pa.bufferView].extensions.EXT_meshopt_compression;
   const pos = new Uint8Array(pv.count * pv.byteStride);
   MeshoptDecoder.decodeGltfBuffer(pos, pv.count, pv.byteStride, g.bin.subarray(pv.byteOffset, pv.byteOffset + pv.byteLength), pv.mode, pv.filter);
@@ -126,6 +128,14 @@ for (const id of cover) {
   assert.ok(dl > lo + (hi - lo) * 0.15, `${id}: recoloured vertices sit up on the roofs`);
 }
 // 3. 궁궐,사찰,경기전은 그대로
-for (const f of ['palace-kr-gyeonggijeon.glb', 'palace-kr-bulguksa.glb', 'palace-gyeongbokgung.glb']) assert.ok((await count(f)).w > 0, `${f} keeps its white ridges`);
+for (const f of ['palace-kr-gyeonggijeon.glb', 'palace-kr-bulguksa.glb']) assert.ok((await count(f)).w > 0, `${f} keeps its white ridges`);
+{ // Gyeongbokgung ridges use a weathered lime tone, 0xc9c3b6, linear 149 139 119. They must not turn into hanok ridges either.
+  let lime = 0;
+  for (const [, c, a] of await colorViews(readGlb(fs.readFileSync(H + 'palace-gyeongbokgung.glb')))) for (let i = 0; i < a.count; i++) {
+    const o = (a.byteOffset || 0) + i * 4;
+    if ([149, 139, 119].every((v, k) => Math.abs(c[o + k] - v) <= 2)) lime++;
+  }
+  assert.ok(lime > 0, 'palace-gyeongbokgung.glb keeps its lime ridges');
+}
 
 console.log(`[PASS] regional-hanok-hero-ridges 35.8150 chunk: spot inside ${cover.join(', ')}, worker giwa roofs within 60 m ${nearNo} -> ${nearHero} (hero exclusion), all ${gwHero.length} remaining covered by giwa-ridges | hanok village GLBs ${hf.length}: white ridge vertices 0, dark ${darkN}; palaces keep white`);

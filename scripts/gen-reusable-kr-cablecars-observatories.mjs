@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -865,42 +866,6 @@ const CABLECAR_OBSERVATORY_SITES = [
     scale: 1.02,
   },
   {
-    id: 'cablecar-daedunsan',
-    variant: 'mountain',
-    name: '완주 대둔산 케이블카',
-    enName: 'Wanju Daedunsan Cablecar',
-    gu: '전북 완주군',
-    enGu: 'Wanju, Jeonbuk',
-    lat: 36.1225,
-    lon: 127.3264,
-    ry: -0.90,
-    scale: 1.00,
-  },
-  {
-    id: 'cablecar-naejangsan',
-    variant: 'mountain',
-    name: '정읍 내장산 케이블카',
-    enName: 'Jeongeup Naejangsan Cablecar',
-    gu: '전북 정읍시',
-    enGu: 'Jeongeup, Jeonbuk',
-    lat: 35.4876,
-    lon: 126.8906,
-    ry: 1.15,
-    scale: 1.00,
-  },
-  {
-    id: 'cablecar-haenam-duryunsan',
-    variant: 'mountain',
-    name: '해남 두륜산 케이블카',
-    enName: 'Haenam Duryunsan Cablecar',
-    gu: '전남 해남군',
-    enGu: 'Haenam, Jeonnam',
-    lat: 34.4791,
-    lon: 126.6015,
-    ry: 0.65,
-    scale: 0.96,
-  },
-  {
     id: 'cablecar-miryang-eoreumgol',
     variant: 'mountain',
     name: '밀양 얼음골 케이블카',
@@ -949,18 +914,7 @@ const CABLECAR_OBSERVATORY_SITES = [
     ry: 2.60,
     scale: 1.05,
   },
-  {
-    id: 'cablecar-yeosu-marine',
-    variant: 'marine',
-    name: '여수 해상케이블카 돌산탑승장',
-    enName: 'Yeosu Marine Cablecar Dolsan Station',
-    gu: '전남 여수시',
-    enGu: 'Yeosu, Jeonnam',
-    lat: 34.7310,
-    lon: 127.7478,
-    ry: -0.35,
-    scale: 1.04,
-  },
+  // cablecar-yeosu-marine has its own model: scripts/gen-cablecar-yeosu-marine.mjs
   {
     id: 'cablecar-chuncheon-samaksan',
     variant: 'marine',
@@ -997,18 +951,6 @@ const CABLECAR_OBSERVATORY_SITES = [
     lon: 128.6808,
     ry: 0.25,
     scale: 1.06,
-  },
-  {
-    id: 'obs-gwangju-mudeungsan',
-    variant: 'observatory',
-    name: '광주 무등산 장불재 전망대',
-    enName: 'Gwangju Mudeungsan Observatory',
-    gu: '광주 동구',
-    enGu: 'Dong-gu, Gwangju',
-    lat: 35.1180,
-    lon: 126.9935,
-    ry: -0.80,
-    scale: 1.00,
   },
   {
     id: 'obs-pohang-gonryunsan',
@@ -1357,7 +1299,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
 
   console.log('[gen-reusable-kr-cablecars-observatories] Generated 3 reusable Korean cablecar and observatory GLBs:');
   console.table(archetypeCatalog.map(a => ({

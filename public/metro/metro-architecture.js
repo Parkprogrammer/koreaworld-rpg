@@ -202,7 +202,7 @@ function cladding(parts,from,to,y,z,profile,band) {
   // Directional inlays on the tiled sections of the older lines.
   if((profile.key.endsWith('/5') || profile.key.endsWith('/6') || profile.key.endsWith('/7'))
       && 'ABGHM'.includes(kind) && w>5) {
-    const centre=x+Math.sign(x)*.87;
+    const centre=Math.sign(x)*10.72;
     for(const sign of [-1,1]) for(let j=0;j<8;j++) {
       const size=1.16-j*.14;
       parts.push([size,.093,.021,centre,y+1.76+sign*(.143+j*.097),z+.105,band]);
@@ -226,7 +226,7 @@ function roofStructure(parts,lamps,profile,y,z,band) {
   const {roof,light}=profile;
   const length=2*WALL, span=PLATFORM_SPAN, mid=z+span/2;
   const open='238'.includes(roof), curved=roof==='5', pitched=roof==='4';
-  const skin=walls[profile.tint] ?? (open?0x343b40:roof==='1'?0xd9cbb0:roof==='9'?0x9da6aa:0xd9dcda);
+  const skin=walls[profile.tint] ?? (open?0x343b40:roof==='1'?0xe0dccd:roof==='9'?0x9da6aa:0xd9dcda);
   const rib=profile.key.startsWith('hoegi/')?0x38795a:open?0x59636b:0xaeb2b1;
   // Height is shared by the interior skin, transverse ribs and lamp hangers.
   function height(d) {
@@ -249,7 +249,7 @@ function roofStructure(parts,lamps,profile,y,z,band) {
     const v=mid+(a+b)/2;
     if(roof!=='6') parts.push([length,.124,run+.014,0,y+(h+k)/2,v,skin,angle,0,0,curved||pitched?19:18]);
     if(pitched || curved || open) for(let j=-3;j<=3;j++)
-      parts.push([.095,.167,run+.01,j*4.14,y+(h+k)/2-.115,v,rib,angle]);
+      parts.push([.095,.167,run+.01,j*5.3,y+(h+k)/2-.115,v,rib,angle]);
   }
   if(profile.key==='yeouido/5') {
     // Red ribs curve into the ceiling on the wall side only.
@@ -289,7 +289,7 @@ function roofStructure(parts,lamps,profile,y,z,band) {
         parts.push([length,.068,.074,0,y+3.714,mid+s*d,roof==='3'&&d===.38?(profile.key==='jongno3/1'?0x963942:band):steel]);
       parts.push([length,.219,.52,0,y+3.802,mid+s*1.143,0x4b5054]);
     }
-    for(let x=-12;x<=12;x+=roof==='2'?1.2:3) {
+    for(let x=-15;x<=15;x+=roof==='2'?1.2:3) {
       parts.push([.115,.194,span,x,y+3.493,mid,iron],[.21,.027,span,x,y+3.391,mid,rib]);
     }
   } else if(roof==='7') {
@@ -300,7 +300,7 @@ function roofStructure(parts,lamps,profile,y,z,band) {
   }
   for(const s of [-1,1]) {
     const d=s*profile.lampOffset,b=mid+d,top=height(d);
-    for(let i=-5;i<=5;i++) {
+    for(let i=-6;i<=6;i++) {
       const x=i*2.4,panel=light==='p',spot=light==='d'||profile.key==='ddp/5';
       const len=spot?.388:panel?1.42:2.376, w=spot?.36:panel?.412:.258;
       const h=open||pitched||curved?3.215:3.346;
@@ -346,6 +346,14 @@ function wallFinish(kind) {
   return 17;
 }
 
+// Clear bays of solid wall for the area map. The centre bays hold the stair,
+// seats and hydrant. Open decks and far screens have no wall to hang it on.
+function boardBays(profile,p) {
+  if(p.openAir || profile.observed[0]==='U' || profile.wall==='O') return [];
+  const seat=p.island, diamond='567'.includes(profile.line);
+  return seat || diamond || profile.key==='ov-218/우이신설' ? [-14.4] : [9.6,-14.4];
+}
+
 // The same hall follows the train. Retire only its local architecture
 // when docking, retaining shared materials, screens, signs and passengers.
 export function createArchitecture({T,parent,standard,mesh,lamps,y,platform,line,stripe}) {
@@ -357,18 +365,24 @@ export function createArchitecture({T,parent,standard,mesh,lamps,y,platform,line
       const type=group.userData.profile.column;
       return type==='x'?0:type==='i'?.4:type==='w'?.68:.61;
     },
+    get boards() {return group.userData.boards;},
     endPanel(w,h,d,x,b,z) {
       const kind=group.userData.profile.wall;
       return [w,h,d,x,b,z,walls[kind],0,0,0,wallFinish(kind)];
     },
-    dock(station,p) {
+    dock(station,p,furniture=[]) {
       const profile=architectureFor(station,line,p.openAir);
       const signature=profile.key+'/'+!!p.island+'/'+!!p.openAir;
       if(group.userData.signature===signature) return;
       group.traverse(o=>{if(o.isMesh) o.geometry.dispose();});
       group.clear();
       group.userData={profile,signature};
-      const parts=[],lights=[],{column}=profile;
+      const parts=[...furniture],lights=[],{column}=profile;
+      // Stainless surround of the wall boards, under the printed sheet.
+      const boards=station.exits?.some(e=>e[3])?boardBays(profile,p):[];
+      for(const x of boards) parts.push([2.46,1.46,.1,x,y+1.67,platform+.12,0x70797d],
+        [2.52,.05,.15,x,y+2.41,platform+.13,steel],[2.52,.04,.13,x,y+.935,platform+.13,steel]);
+      group.userData.boards=boards;
       if(!p.openAir) for(const s of [-1,1]) {
         const bays=p.island ? [[1.72,2.94],[6.66,WALL]] : [[1.72,3.5],[3.5,6.1],[6.1,WALL]];
         for(const [a,b] of bays) {

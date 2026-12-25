@@ -7,7 +7,8 @@ export function checkSejong(layers) {
   function at(x,z,k,b) {
     const stack=layers(x,z),name='Sejong-daero '+[x,z];
     if(k===0)assert.ok(stack[0]?.[0]>=10,'clear asphalt at '+name);
-    else if(b==null)assert.equal(stack[0]?.[0],k,name);
+    // A zebra is 2, or 2.25 where it follows the stripes of its neighbour.
+    else if(b==null)assert.equal(k===2 && stack[0]?.[0]===2.25?2:stack[0]?.[0],k,name);
     else assert.deepEqual(stack[0],[k,b],name);
   }
   // B2 501 first, then the actual 503, 505 and 506 dividers.
@@ -87,10 +88,10 @@ export function checkSejong(layers) {
       for(const d of [.55,2,4])at(x,z+side*d,0);
     }
   for(const [x,z] of [[-66.7,-559.1],[-66.2,-555.9],[-68.6,-674.1],[-69.1,-677.4]])
-    for(const d of [-8,0,8])at(x+d,z,2.25);
+    for(const d of [-8,0,8])at(x+d,z,2);
   // Check both ends, including the former gap in the kerb by 530.
   for(const x of [-74.12,-62.45])at(x,-844.55,3,62);
-  for(const z of [-853.8,-858.1])for(const x of [-89.8,-76.3,-62.86])at(x,z,2.25);
+  for(const z of [-853.8,-858.1])for(const x of [-89.8,-76.3,-62.86])at(x,z,2);
   // Both B3 534 strips share the 4096 vertex budget with these lanes.
   for(const [x,z] of [[-66.9,-553.29],[-76.8,-850.74]])
     for(const d of [-8,0,8])at(x+d,z,7);
@@ -144,7 +145,7 @@ export function checkSejong(layers) {
 export function checkSejongEast(layers) {
   function at(x,z,k,b) {
     const top=layers(x,z)[0],name='Sejong-daero east '+[x,z];
-    if(b==null)assert.equal(top?.[0],k,name);
+    if(b==null)assert.equal(k===2 && top?.[0]===2.25?2:top?.[0],k,name);
     else assert.deepEqual(top,[k,b],name);
   }
   for(const x of [7.8,8,9,10])at(x,-697.1,1);
@@ -157,7 +158,7 @@ export function checkSejongEast(layers) {
     const x=12.2+i*.96-.0147*t,z=-681.3+.0147*i*.96+t;
     at(x,z,2);
   }
-  for(const x of [22.3,25.6])for(const z of [-693,-690,-686])at(x,z,2.25);
+  for(const x of [22.3,25.6])for(const z of [-693,-690,-686])at(x,z,2);
   for(const p of [[17,-688.67],[17,-689.04],[19,-688.99]])at(...p,3,3);
   for(const p of [[18.45,-685.85],[15.8,-692.3]])at(...p,3,62);
 }

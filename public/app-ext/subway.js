@@ -1,43 +1,66 @@
 // 번들 밖 모듈(public/app-ext): src 의 같은 이름 파일(번들 안, 작음)이 자료(JSON) 받기 J 와 의존성을 넘겨 make 를 부르고 같은 이름으로 내보냄(게임은 URL, node 는 파일 경로로 불러옴)
+// Setting a font on a canvas that is part of the page makes the browser work out the styles of the whole page first.
+// Whatever the small map writes is therefore drawn once on a small canvas of its own and copied from there.
+const badges = new Map();
+globalThis.document?.fonts?.addEventListener?.('loadingdone', () => badges.clear());
+function plate(id, w, h, draw) {
+  let cv = badges.get(id);
+  if (cv) return cv;
+  if (badges.size > 80) badges.clear();
+  cv = globalThis.OffscreenCanvas ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const c = cv.getContext('2d');
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  draw(c, w / 2, h / 2);
+  badges.set(id, cv);
+  return cv;
+}
+const badge = (number, size, compact) => plate(size + '|' + number, size*2+4, size*2+4, (c, x, y) => {
+  c.beginPath(); c.arc(x,y,size,0,Math.PI*2);
+  c.fillStyle = '#ffda55'; c.fill();
+  c.strokeStyle = '#253248'; c.lineWidth = 2.5; c.stroke();
+  c.font = '800 ' + (compact ? 33 : 24) + 'px system-ui';
+  c.fillStyle = '#162033'; c.fillText(number,x,y+1,2*size-5);
+});
+
 // Walking mode includes the entire capital commuter network.
 // Show the number at the same point as its entrance canopy. Extra exits
 // can belong to a station outside the visible circle. Never move a badge
 // to avoid another marker, keep the nearer one readable.
 export function drawExitNumbers(g, pt, radius, boxes, compact, stations, exits) {
-  const size = compact ? 23 : 17, points = [];
+  const size = compact ? 23 : 17, points = [], far = radius - size - 8;
+  // pt is one turn, scale and shift for the whole drawing: read it once instead of asking it for every exit in the country.
+  const [u0,v0] = pt(0,0), [u1,v1] = pt(1,0), [u2,v2] = pt(0,1), ax = u1-u0, ay = v1-v0, bx = u2-u0, by = v2-v0;
   function add(x, z, e) {
     if (!e?.[3]) return;
+    const dx = u0+ax*x+bx*z-radius, dy = v0+ay*x+by*z-radius;
+    if (dx*dx+dy*dy > (far+1)*(far+1)) return;
     const [u,v] = pt(x,z), d = Math.hypot(u-radius,v-radius);
-    if (d < radius-size-8) points.push({u,v,d,number:e[3]});
+    if (d < far) points.push({u,v,d,number:e[3]});
   }
   for (const s of stations) add(s.exitX,s.exitZ,s.exits?.[0]);
   for (const x of exits) add(x.x,x.z,x.e);
   points.sort((a,b) => a.d-b.d);
-  g.save();
-  g.font = '800 ' + (compact ? 33 : 24) + 'px system-ui';
-  g.textBaseline = 'middle';
-  g.textAlign = 'center';
   let left = compact ? 3 : 5;
   for (const {u,v,number} of points) {
     if (boxes.some(([x,y,w,h]) => Math.abs(u-x)<size+3+w && Math.abs(v-y)<size+3+h)) continue;
     boxes.push([u,v,size+3,size+3]);
-    g.beginPath(); g.arc(u,v,size,0,Math.PI*2);
-    g.fillStyle = '#ffda55'; g.fill();
-    g.strokeStyle = '#253248'; g.lineWidth = 2.5; g.stroke();
-    g.fillStyle = '#162033'; g.fillText(number,u,v+1,2*size-5);
+    const b = badge(number, size, compact);
+    g.drawImage(b, Math.round(u-b.width/2), Math.round(v-b.height/2)); // whole pixels keep the number sharp
     if (!--left) break;
   }
-  g.restore();
 }
 
 export default function make(__lib) {
 const { capitalNetwork, entrances, createMetroWalk, THREE, mergeGeometries, SEOUL_ORIGIN, pip, quadsOf, fmt, segProj, getSh, colGeo, mkCv, mkEl, n3, matchKorean, J } = __lib;
+// an older page hands over none of these
+const { wearProp = m => m, freshSheet = (first, make, show) => { const t = make(); show(t); return { changed() { t.needsUpdate = true; }, dispose() { first.dispose(); t.dispose(); } }; } } = __lib;
 
 let META, metaP, LINE_ROUTES = {}, LINE_LINKS = {};
 let SEOUL_METRO_LINES = {};
 const loadSubwayMeta = () => (metaP ||= J['data/subway-meta.json']().then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => (META = d)));
 
-const { entranceShell, exitProfile, roofVertex } = entrances;
+const { entranceShell, exitProfile, roofVertex, beltPhase = { value: 0 } } = entrances;
 const { min: Mn, max: Mx, abs: Ma, hypot: Mh, floor: Mf, sin: Ms, cos: Mc, atan2: Mat, sqrt: Msq, PI } = Math, D = document;
 // 전국 주요 도시철도 노선 공식 색 (부산, 대구, 대전, 광주, 인천)
 const REGIONAL_METRO_LINES = {
@@ -90,6 +113,8 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   const lineLbl = l => (/^[1-9]$/.test(l) ? l + '호선' : railLines[l]?.name || REGIONAL_METRO_LINES[l]?.name || SEOUL_METRO_LINES[l]?.name || l);
   let O = origin || SEOUL_ORIGIN;
   const SUB = getSh().ui.sub, SI = SUB.id, M = META, { geo: MG, sh: SH, banner: MB } = M, hAt = (x, z, fb = 0) => (heightAt ? heightAt(x, z) : fb);
+  // An entrance stands on the pavement, which lies up to a kerb and its bed (about 25 cm) above the bare terrain. Far ones have no pavement yet.
+  const onWalk = (x, z, h) => { const g = streamer?.collider?.surfaceAt?.(x, z, h); return Ma(g - h) < .5 ? g : h; }, wAt = (x, z, fb) => onWalk(x, z, hAt(x, z, fb));
   const root = Object.assign(new THREE.Group(), { name: SI[13] }); scene.add(root);
   if (walk && stationsRaw.services) stationsRaw=capitalNetwork(stationsRaw);
   const services=stationsRaw.services;
@@ -117,7 +142,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
     fc.fillText(s,x,y);
   };
   fc.textBaseline = 'middle'; fc.lineWidth = 2.4;
-  const plate = (s, i, c) => {
+  const namePlate = (s, i, c) => {
     fc.setTransform(FS, 0, 0, FS, (c % FC) * 512 * FS, Math.floor(c / FC) * 80 * FS);
     if (!s) { fc.fillStyle = '#20272d'; fc.fillRect(0, 0, 512, 80); return; }
     const x = 0, y = 0, ls = s.lines, n = ls.length, r = n > 1 ? 17 : 20, sp = n > 2 ? 36 : 39;
@@ -132,10 +157,10 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
     fTx(nm, t0, y + 36, nm.length > 6 ? 25 : 33, '#fff', 'left', mw);
     if (s.signEn) fTx(s.signEn, t0, y + 62, 16, '#cde', 'left', mw);
     fc.fillStyle = '#013'; fc.beginPath(); fc.roundRect(x + 412, y + 17, 88, 56, 7); fc.fill(); fc.strokeStyle = '#fd0'; fc.stroke();
-    fTx('출구', x + 478, y + 36, 15, '#fff'); fTx('EXIT', x + 478, y + 56, 10, '#fd0');
+    fTx('출구', x + 483, y + 36, 15, '#fff'); fTx('EXIT', x + 483, y + 56, 10, '#fd0');
     fc.setTransform(1, 0, 0, 1, 0, 0);
   };
-  plate(null, 0, BL);
+  namePlate(null, 0, BL);
   // 출구 번호 아틀라스(OSM ref, 8x8 칸 64 px): 캐노피 판의 번호 칸만 이 칸으로 바꿔 그린다. 63은 번호 없음(판 그대로)
   const RF = [...new Set(stations.flatMap(s => (s.exits || []).map(e => e[3]).filter(Boolean)))].slice(0, 63), [nCv, nc] = mkCv(512, 512);
   RF.forEach((r, k) => { const x = (k % 8) * 64, y = Mf(k / 8) * 64; nc.fillStyle = '#ffca32'; nc.fillRect(x, y, 64, 64); nc.fillStyle = '#181e21'; nc.font = '900 ' + (r.length > 2 ? 30 : 46) + ff; nc.textAlign = 'center'; nc.textBaseline = 'middle'; nc.fillText(r, x + 32, y + 34, 60); });
@@ -144,42 +169,74 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   const cellFor = (s, keep) => {
     let c = cell.get(s); if (c != null) return c;
     if (cell.size < BL) c = cell.size; else { const k = lru.findIndex(o => !keep.has(o)); if (k < 0) return BL; const o = lru.splice(k, 1)[0]; c = cell.get(o); cell.delete(o); }
-    cell.set(s, c); lru.push(s); plate(s, s._i, c); fascT.needsUpdate = true; return c;
+    cell.set(s, c); lru.push(s); namePlate(s, s._i, c); names.changed(); return c;
   };
-  const fascT = cTex(fCv, 1), L = 0xff00ff, E = 0x00ff00, K = 0x161b23;
+  // Until the names are on the card (lib/fresh-sheet.js) every board shows the empty plate.
+  const [eCv, ec] = mkCv(4, 4), named = []; ec.fillStyle = '#20272d'; ec.fillRect(0, 0, 4, 4);
+  let nameT = cTex(eCv, 1);
+  const names = freshSheet(nameT, () => cTex(fCv, 1), t => { nameT = t; for (const m of named) m.map = t; });
+  const L = 0xff00ff, E = 0x00ff00;
   const sV = [['common', 'attribute float aIdx,aNo;varying float vIdx,vNo;'], ['begin_vertex', 'vIdx=aIdx;vNo=aNo;'], ...SH.subV];
+  // A constant instance index can interpolate just below an integer.
+  // At the start of a row (8, 16, ...) that samples the *previous* row.
+  // Round before both the remainder and division, including the side plates.
+  const face = `
+    float film=0.,qB=step(.8,vColor.g*vColor.b-vColor.r);
+    float exitCell=floor(vNo+.5);
+    if(qB>.5) {
+      float nameCell=floor(vIdx+.5);
+      vec2 l=vMapUv;
+      vec2 tile=vec2(mod(nameCell,${FC}.),${FR-1}.-floor(nameCell/${FC}.));
+      diffuseColor.rgb=texture2D(map,(tile+clamp(l,.01,.99))/vec2(${FC}.,${FR}.)).rgb;
+      if(exitCell<62.5 && l.x>.805 && l.x<.91 && l.y>.09 && l.y<.79) {
+        vec2 digit=vec2((l.x-.805)/.105,(l.y-.09)/.7);
+        diffuseColor.rgb=texture2D(uNo,(vec2(mod(exitCell,8.),7.-floor(exitCell/8.))+clamp(digit,.012,.988))/8.).rgb;
+      }
+    }
+  `;
   const sideNumber=`
     if(vColor.r>.98 && vColor.g>.98 && vColor.b<.01) {
-      if(vNo>62.5) discard;
-      vec2 uv=(vec2(mod(vNo,8.),7.-floor(vNo/8.))+clamp(vMapUv,.012,.988))/8.;
+      if(exitCell>62.5) discard;
+      film=1.;
+      vec2 uv=(vec2(mod(exitCell,8.),7.-floor(exitCell/8.))+clamp(vMapUv,.012,.988))/8.;
       if(texture2D(uNo,uv).r>.27) discard;
       diffuseColor.rgb=vec3(.94);
     }
   `;
   const sF = [
     ['common', 'varying float vIdx,vNo;uniform sampler2D uNo;'], ['map_fragment', ''],
-    ['color_fragment', 'float qB=step(.8,vColor.g*vColor.b-vColor.r);if(qB>.5)diffuseColor.rgb=texture2D(map,(vec2(mod(vIdx,' + FC + '.),' + (FR - 1) + '.-floor(vIdx/' + FC + '.))+clamp(vMapUv,.01,.99))/vec2(' + FC + '.,' + FR + '.)).rgb;vec2 l=vMapUv;if(qB>.5&&vNo<62.5&&l.x>.805&&l.x<.91&&l.y>.09&&l.y<.79)diffuseColor.rgb=texture2D(uNo,(vec2(mod(vNo,8.),7.-floor(vNo/8.))+vec2((l.x-.805)/.105,(l.y-.09)/.7))/8.).rgb;'+sideNumber],
-    ['metalnessmap_fragment', 'metalnessFactor*=1.-qB;'],
-    ['emissivemap_fragment', 'totalEmissiveRadiance+=diffuseColor.rgb*(qB*(.08+uNight)+vec3(.6,.45,.25)*sbIn*uNight);'],
+    ['color_fragment', face+sideNumber],
+    ['roughnessmap_fragment', 'roughnessFactor=mix(roughnessFactor,.6,film);'], ['metalnessmap_fragment', 'metalnessFactor*=(1.-qB)*(1.-film);'],
+    // The two lamp strips under the roof light the faces turned to the stairs: the inside of the posts and glazing bars, the beams, the
+    // portal and the warning strip at the lip. They stood black beside the burning lamps. Strength by eye (estimate).
+    ['emissivemap_fragment', 'float cLit=uWell*uNight*(1.-qB)*(1.-sbLn)*(1.-sbLd)*(1.-sbIn)*step(abs(vSubP.x),1.72)*smoothstep(-2.99,-2.7,vSubP.z)*step(vSubP.z,2.6)*(.3+.3*smoothstep(0.,2.5,vSubP.y));totalEmissiveRadiance+=diffuseColor.rgb*(qB*(.08+uNight)+vec3(.6,.45,.25)*sbIn*uNight+vec3(1.,.95,.86)*cLit);'],
     ...SH.subF,
   ];
-  const mkM = (r, m, u) => wM(sm({ vertexColors: true, map: fascT, roughness: r, metalness: m }), u ? [...sV,...roofVertex] : sV, sF, SUB.k[0] + u + FC + FR, { uWell: { value: u }, uNo: { value: noT } });
+  const lit = o => (named.push(o), o);
+  const mkM = (r, m, u) => wM(lit(sm({ vertexColors: true, map: nameT, roughness: r, metalness: m })), u ? [...sV,...roofVertex] : sV, sF, SUB.k[0] + 'lit' + u + FC + FR, { uWell: { value: u }, uNo: { value: noT }, beltPhase });
   const bnPl = (w, h, y, z, d) => [0, 1].map(k => colGeo(new THREE.PlaneGeometry(w, h), 0x00ffff).rotateY(k * PI).translate(0, y, z + (k ? -d : d)));
   const {solid:canG,glass:glG} = entranceShell(THREE,mBoxes,MG,
     bnPl(3.94,.564,2.86,-2.88,.111),[-1,1].map(s=>colGeo(new THREE.PlaneGeometry(.915,.915),0xffff00)
       .rotateY(s*PI/2).translate(s*1.757,1.995,-1.667)));
-  const canM = mkM(.45,.3,1), canI = mkI(canG,canM,1,NI);
+  // weather on the frame and the steps, not on the lit name band, the lamps and the exit numbers
+  const worn = m => wearProp(m, { where: '(1.-qB)*(1.-sbLn)*(1.-sbLd)*(1.-step(.98,vColor.r)*step(.98,vColor.g)*step(vColor.b,.01))', amount: .8, rust: false });
+  const canM = worn(mkM(.45,.3,1)), canI = mkI(canG,canM,1,NI);
   const aRoof=aIx(NI);
   for(const geo of [canG,glG]) geo.setAttribute('aRoof',aRoof);
   // Clear, slightly green float glass (was a flat teal tint) with hand smudges, a dust film low on the panes and on the roof, and the
   // frosted dot band Korean glazing carries at eye height so people see the pane (SH.glF in subway-meta.json; band height estimated)
   const glM = wM(sm({ color:0x7d8f8f,roughness:.12,metalness:.3,transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide }),
-    [...SH.glV,...roofVertex], SH.glF, SUB.k[1]+'roof2'), glI = mkI(glG,glM,0,NI);
-  const totG = mBoxes(MG.totem, [
-    ...[[.35, .11, K], [.37, .055, L]].map(([r, l, cl]) => colGeo(new THREE.CylinderGeometry(r, r, l, 20), cl).rotateX(PI * .5).translate(0, 3.66, 0)),
+    [...SH.glV,...roofVertex], SH.glF, SUB.k[1]+'roof2', { beltPhase }), glI = mkI(glG,glM,0,NI);
+  // Round pole sign: a steel tube on a bolted flange, a slim drum with a bright rim and the lit face set inside it (sizes estimated).
+  // Light greys: the shader gives metal only to those.
+  // The tube stops under the drum: the old square post stood in front of the face, and the coloured disc behind showed as a slab.
+  const cyl = (r0, r1, h, n, hex, y, turn) => { const g = colGeo(new THREE.CylinderGeometry(r0, r1, h, n), hex); if (turn) g.rotateX(PI * .5); return g.translate(0, y, 0); };
+  const totG = mBoxes([MG.totem[0], ...MG.totem.slice(4), ...[0, 1, 2, 3].map(k => [.026, .03, .026, .1 * Mc(PI * (k * .5 + .25)), .195, .1 * Ms(PI * (k * .5 + .25)), 0xc6cdd0])], [
+    cyl(.14, .14, .09, 16, 0xc6cdd0, .135), cyl(.047, .047, 3.13, 14, 0xc6cdd0, 1.745), cyl(.052, .052, .07, 14, L, 2.75),
+    cyl(.365, .365, .1, 44, 0xc6cdd0, 3.66, 1),
     ...bnPl(.8, .14, 3.12, 0, .055),
-  ]), totM = mkM(.34, .45, 0), totI = mkI(totG, totM);
-  const bdgG = mBoxes([], [0, 1].map(k => new THREE.CircleGeometry(.305, 20).rotateY(k * PI).translate(0, 3.66, k ? -.059 : .059)));
+  ]), totM = worn(mkM(.34, .45, 0)), totI = mkI(totG, totM);
+  const bdgG = mBoxes([], [0, 1].map(k => new THREE.CircleGeometry(.345, 44).rotateY(k * PI).translate(0, 3.66, k ? -.053 : .053)));
   const bdgT = makeBadgeTex(), bdgM = wM(sm({ map: bdgT, roughness: .3, metalness: .08 }), SH.bdV, SH.bdF, SUB.k[2]), bdgI = mkI(bdgG, bdgM);
   const aI = aIx(NI), aT = aIx(NS), aN = aIx(NI); canG.setAttribute('aIdx', aI); totG.setAttribute('aIdx', aT); canG.setAttribute('aNo', aN); totG.setAttribute('aNo', aIx(NS));
   // 원거리(고도 60 m 위) 캐노피: 가장 큰 상자 8개만(약 100 삼각형, 원본 976). 비행 화면에서 전 역 320개가 31만 삼각형이었다. 토템,배지는 숨김
@@ -290,11 +347,11 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   const upX = (x, k) => { x.k = k; _q.setFromAxisAngle(_yA, x.yw); _m4.compose(_p.set(x.x, x.y, x.z), _q, sizeOf(x.s,x.e,XB+k)); canI.setMatrixAt(XB + k, _m4); glI.setMatrixAt(XB + k, _m4); _c.setStyle(x.s.primaryColor, THREE.SRGBColorSpace); canI.setColorAt(XB + k, _c); aI.array[XB + k] = x.s._c ?? BL; aN.array[XB + k] = noOf(x.e); };
   const syncX = pos => {
     if (pos) xP = { x: pos.x, z: pos.z }; if (!xP) return false;
-    const nn = []; for (const x of XE) if (x.e[4] !== 0 && Mh(x.x - xP.x, x.z - xP.z) < 900) nn.push(x);
+    const nn = []; for (const x of XE) if (x.e[4] !== 0 && Ma(x.x - xP.x) < 900 && Mh(x.x - xP.x, x.z - xP.z) < 900) nn.push(x);
     if (!nn.length) mapExits = links;
     if (nn.length === xN.length && nn.every((x, k) => x === xN[k])) return false;
     mapExits = nn.concat(links);
-    xN = nn; nn.forEach((x, k) => { x.y = hAt(x.x, x.z); upX(x, k); }); canI.count = glI.count = XB + nn.length; aI.needsUpdate = aRoof.needsUpdate = aN.needsUpdate = canI.instanceColor.needsUpdate = true; return true;
+    xN = nn; nn.forEach((x, k) => { x.y = wAt(x.x, x.z); upX(x, k); }); canI.count = glI.count = XB + nn.length; aI.needsUpdate = aRoof.needsUpdate = aN.needsUpdate = canI.instanceColor.needsUpdate = true; return true;
   };
 
   const upInst = st => {
@@ -364,19 +421,24 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   }
 
   const sH = new Float64Array(4);
+  let turn = 0;
   function refreshHeights(pos) {
     // Teleports and moving trains call this directly, before the next
     // street-prop tick. The rail index coalesces nearby requests.
     if(pos) scene.userData.railNear?.prepare?.(pos.x,pos.z);
     let ch = syncS(pos) | syncX(pos);
+    // Stations beyond 2 km are not drawn: an eighth of them each time. syncS has already put the ones that came near in a slot.
+    turn = turn + 1 & 7;
     for (const s of stations) {
+      if (s._slot < 0 && (s._i & 7) !== turn) continue;
       let rs = false;
       if (!s._cs && streamer?.isChunkLoaded?.(Mf(s._rx / 500), Mf(s._rz / 500))) { snapSt(s, 1); s._cs = rs = true; }
-      if (sampleTerrainPair) { sH.set([s.exitX, s.exitZ, s.totemX, s.totemZ]); sampleTerrainPair(sH); }
+      if (sampleTerrainPair) { sH[0] = s.exitX; sH[1] = s.exitZ; sH[2] = s.totemX; sH[3] = s.totemZ; sampleTerrainPair(sH); }
       else { sH[0] = hAt(s.exitX, s.exitZ, s.y); sH[1] = hAt(s.totemX, s.totemZ, s.totemY); }
+      if (xP && Mh(s.exitX - xP.x, s.exitZ - xP.z) < 900) { sH[0] = onWalk(s.exitX, s.exitZ, sH[0]); sH[1] = onWalk(s.totemX, s.totemZ, sH[1]); }
       if (rs || Ma(sH[0] - s.y) > .04 || Ma(sH[1] - s.totemY) > .04) { s.y = sH[0]; s.totemY = sH[1]; upInst(s); ch = true; }
     }
-    for (const x of xN) { const y = hAt(x.x, x.z, x.y); if (Ma(y - x.y) > .04) { x.y = y; upX(x, x.k); ch = true; } }
+    for (const x of xN) { const y = wAt(x.x, x.z, x.y); if (Ma(y - x.y) > .04) { x.y = y; upX(x, x.k); ch = true; } }
     if (ch) insts.forEach(m => { m.instanceMatrix.needsUpdate = true; });
     underground?.refreshExterior(pos,SL,xN);
     return ch;
@@ -634,7 +696,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
         if(marked.some(p=>Math.abs(x-p.x)<90 && Math.abs(y-p.y)<21)) continue;
         marked.push({x,y});
         const end=x>435;
-        svg+='<text x="'+(x+(end?-9:9))+'" y="'+(y+4)+'" text-anchor="'+(end?'end':'start')+
+        svg+='<text data-st x="'+(x+(end?-9:9))+'" y="'+(y+4)+'" text-anchor="'+(end?'end':'start')+
           '" style="font:bold 12px system-ui;pointer-events:none;paint-order:stroke;stroke:#101c2a;stroke-width:3px;fill:#fff">'+s.name+'</text>';
       }
     }
@@ -739,9 +801,9 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   let mxC = null, mxCV = -1;
   scene.userData.mxSeoul = () => {
     if (mxC && mxCV === sxV) return mxC;
-    mxCV = sxV; const o = [], add = (x, z, yaw, y, scale = 1) => { if (Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(yaw)) o.push(Number.isFinite(y) ? { x, z, yaw, mx: x - Ms(yaw) * 2.6 * scale, mz: z - Mc(yaw) * 2.6 * scale, y } : { x, z, yaw, mx: x - Ms(yaw) * 2.6 * scale, mz: z - Mc(yaw) * 2.6 * scale, get y() { return hAt(x, z); } }); }; /* 나머지 출구 높이는 쓸 때 지형에서 */
-    for (const st of stations) add(st.exitX, st.exitZ, st.exitYaw, st.y, st.exits?.[0]?.[4]);
-    for (const x of XE) if (x.e[4] !== 0) add(x.x, x.z, x.yw, null, x.e[4]);
+    mxCV = sxV; const o = [], add = (x, z, yaw, y, scale = 1, s) => { if (Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(yaw)) o.push(Number.isFinite(y) ? { x, z, yaw, mx: x - Ms(yaw) * 2.6 * scale, mz: z - Mc(yaw) * 2.6 * scale, y, s } : { x, z, yaw, s, mx: x - Ms(yaw) * 2.6 * scale, mz: z - Mc(yaw) * 2.6 * scale, get y() { return wAt(x, z); } }); }; /* 나머지 출구 높이는 쓸 때 지형에서 */
+    for (const st of stations) add(st.exitX, st.exitZ, st.exitYaw, st.y, st.exits?.[0]?.[4], st.name);
+    for (const x of XE) if (x.e[4] !== 0) add(x.x, x.z, x.yw, null, x.e[4], x.s.name);
     return (mxC = o);
   };
 
@@ -751,17 +813,16 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
       if(stop) {
         const [x,y]=pt(stop.exitX,stop.exitZ);
         if(Mh(x-r,y-r)<r-42) {
-          g.save();
-          g.fillStyle=stop.primaryColor;
-          g.fillRect(x-36,y-14,72,28);
-          g.fillStyle='#fff';
-          g.font='bold 17px system-ui';
-          g.textAlign='center';
-          g.textBaseline='middle';
-          const brand=railLines[stop.lines[0]].brand;
-          g.fillText(brand==='mugunghwa'?'무궁화호':brand.toUpperCase(),x,y);
+          const brand=railLines[stop.lines[0]].brand, label=brand==='mugunghwa'?'무궁화호':brand.toUpperCase();
+          const sign=plate(stop.primaryColor+'|'+label,160,28,(c,cx,cy)=>{
+            c.fillStyle=stop.primaryColor;
+            c.fillRect(cx-36,0,72,28);
+            c.fillStyle='#fff';
+            c.font='bold 17px system-ui';
+            c.fillText(label,cx,cy);
+          });
+          g.drawImage(sign,Math.round(x-80),Math.round(y-14)); // a long name may run past its plate
           boxes.push([x,y,36,14]);
-          g.restore();
         }
       }
       drawExitNumbers(g,pt,r,boxes,touch,SL,mapExits);
@@ -771,7 +832,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
     setOrigin: projectAll, refreshHeights, getNearestStation,
     interactAtEntrance: pos => { const n = getNearestStation(pos.x, pos.z, 45); return n ? (toggleCutawayPlatform(cutOn ? false : n.station), true) : false; },
     toggleCutawayPlatform, toggleModal, rideTo, departures:underground?.departures, update,
-    dispose: () => { underground?.dispose(); detach(); scene.remove(root); [...insts, canG, canFar, canM, glG, glM, totG, totM, bdgG, bdgT, bdgM, fascT, noT, pG, pM, tG, tM, bG, bTex, bM].forEach(o => o.dispose()); prEl.remove(); mEl.remove(); },
+    dispose: () => { underground?.dispose(); detach(); scene.remove(root); [...insts, canG, canFar, canM, glG, glM, totG, totM, bdgG, bdgT, bdgM, names, noT, pG, pM, tG, tM, bG, bTex, bM].forEach(o => o.dispose()); prEl.remove(); mEl.remove(); },
   };
 }
 return { SEOUL_METRO_LINES, loadSubwayMeta, createSubwaySystem };

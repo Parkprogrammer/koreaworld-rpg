@@ -1,9 +1,10 @@
 // 광역시 사진 명소(전망대, 언덕 위 공원) 데이터 굽기 (public/journey/photo-data.js)
-// 고른 곳마다 저장소 데이터에서 근거를 찾아야 함(없으면 실패): public/korea/bs_*.json 버스 정류장 이름(OSM via Overture, ODbL).
+// 고른 곳마다 저장소 데이터에서 근거를 찾아야 함(없으면 실패): data/bus/official/osm-stops.tsv.gz 버스 정류장 이름(OSM via Overture, ODbL).
 // 근거 정규식이 여럿이면 모두 1 km 안에서 맞아야 함. 위치 = 근거 정류장들의 중앙값(정류장은 입구 쪽이라 전망 지점과 몇백 m 다를 수 있음: 추정).
 // 저장소에 OSM tourism=viewpoint 같은 태그가 없어 정류장 이름으로 확인함. 랜드마크 모형은 만들지 않음.
 // 사용: node scripts/bake-photo-spots.mjs [--check]
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { osmStops } from './lib/osm-stops.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = p => readFileSync(new URL(p, root), 'utf8');
@@ -23,8 +24,8 @@ const PICKS = [
 ];
 
 const ev = [];
-for (const f of readdirSync(new URL('public/korea/', root)).filter(f => /^bs_.*\.json$/.test(f)).sort())
-  for (const s of JSON.parse(read('public/korea/' + f))) { const [la, lo] = toLL(s[0] / 10, s[1] / 10); ev.push({ name: s[4], la, lo }); }
+// The OSM stops as they were before public/bus replaced the stop tiles of whole cities. A sight stands where it stands, whichever stops are drawn.
+for (const [x, z, name] of osmStops()) { const [la, lo] = toLL(x, z); ev.push({ name, la, lo }); }
 
 const dM = (a, b) => { const [x1, z1] = toXZ(a.la, a.lo), [x2, z2] = toXZ(b.la, b.lo); return Math.hypot(x1 - x2, z1 - z2); };
 const med = a => { const s = a.slice().sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -49,7 +50,7 @@ for (const [id, picks] of PICKS) {
 }
 
 const body = `// 자동 생성: node scripts/bake-photo-spots.mjs (손으로 고치지 말 것)
-// 근거: public/korea/bs_*.json 정류장 이름(OSM via Overture, ODbL). 위치는 근거 정류장 중앙값(추정, 전망 지점과 몇백 m 다를 수 있음).
+// 근거: data/bus/official/osm-stops.tsv.gz 정류장 이름(OSM via Overture, ODbL). 위치는 근거 정류장 중앙값(추정, 전망 지점과 몇백 m 다를 수 있음).
 // spots: [이름, 종류(v 전망대, h 언덕 위 공원, c 바닷가 공원), 위도, 경도, 근거 정류장 수] (근거 메모는 scripts/bake-photo-spots.mjs PICKS)
 export const PHOTO_DATA = ${JSON.stringify({ version: 1, estimated: true, cities })};
 `;

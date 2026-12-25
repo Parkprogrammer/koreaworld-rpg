@@ -13,13 +13,13 @@ const J = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json'
 const T = J.terrain, gl = J.misc.gl;
 const once = (s, a) => s.split(a).length - 1 === 1;
 assert.ok(once(T[1], 'vec3 wFo=vec3(0.);float wX=0.,wZ=0.,wD=0.,wM=S(.06,.72,tW),'), 'wFo declared once, before the water branch');
-assert.ok(T[1].indexOf('vec3 wFo') < T[1].indexOf('if(wM>.001){'), 'declared outside the branch: zero on land');
+assert.ok(T[1].indexOf('vec3 wFo') < T[1].indexOf('if(wM>.001&&seaK<1.){'), 'declared outside the branch: zero on land');
 assert.equal(gl[1].split('/* shop spill */')[0].trim(), 'totalEmissiveRadiance*=1.-wM*.94;totalEmissiveRadiance+=wFo;', 'night glow added after the water emissive cut');
 assert.ok(once(gl[1], 'wFo'), 'the shoreline glow is applied only once');
 assert.ok(once(T[2], ',mix(.45,.18,uNight),wM);'), 'water roughness 0.45 by day, 0.18 at night');
 // the foam and sheen statements, between the water colour mix and the end of the branch
-const a = T[1].indexOf('float fN='), b = T[1].indexOf('}diffuseColor.rgb=tL;');
-assert.ok(a > 0 && b > a && T[1].indexOf('if(wM>.001){') < a, 'foam inside the water branch');
+const a = T[1].indexOf('float fN='), b = T[1].indexOf('}/* sea */');
+assert.ok(a > 0 && b > a && T[1].indexOf('if(wM>.001&&seaK<1.){') < a, 'foam inside the water branch');
 const src = T[1].slice(a, b);
 for (const s of ['fB=S(.02,.3,wM)*(1.-S(.45,.9,wM))', 'tL=mix(tL,vec3(.62,.64,.62),fo*.8)', 'wFo=uNight*(']) assert.ok(src.includes(s), s);
 
@@ -61,14 +61,16 @@ function parse(s, env) {
   return add();
 }
 const sky = { night: [0x16, 0x29, 0x48].map(c => (c / 255) ** 2.2), noon: [0x7b, 0xb2, 0xe2].map(c => (c / 255) ** 2.2) };
-const run = (wM, { night = 1, wF = .3, n = .5, t = 0 } = {}) => evalGlsl(src, {
+const run = (wM, { night = 1, wF = .3, n = .5, t = 0, y = 0 } = {}) => evalGlsl(src, {
   wM, wA: 1, wF, uNight: night, uTime: t, uSkyTint: night ? sky.night : sky.noon, tL: [.1, .1, .1], vTrL: { xz: [0, 0] },
-  trN: () => n, r03: () => [0, 0], 'vTrL.xz': [0, 0],
+  trN: () => n, r03: () => [0, 0], 'vTrL.xz': [0, 0], 'vTrW.y': y,
 });
 // no foam on dry sand or open sea, foam in the band (somewhere over the swash phase)
 for (const n of [0, .5, 1]) for (const t of [0, 3, 7]) { assert.equal(run(0, { n, t }).fo, 0, 'dry sand'); assert.equal(run(1, { n, t }).fo, 0, 'open sea'); }
 let peak = 0; for (let w = .05; w < .9; w += .05) for (const t of [0, 2, 4, 6, 8, 10]) peak = Math.max(peak, run(w, { n: .6, t }).fo);
 assert.ok(peak > .5, 'a foam line at the waterline ' + peak);
+// the still Han (water at 3.55 m, bed 2.2 to 3.6 m) has no surf line on its banks
+for (let w = .05; w < .9; w += .05) for (const y of [2.4, 3.2, 3.55]) assert.equal(run(w, { n: .6, y }).fo, 0, 'surf on the Han');
 // by day nothing is added to the emissive; at night the foam glows faintly and the sea has a sheen
 const day = run(.2, { night: 0, n: .6 }); assert.deepEqual(day.wFo.map(v => +v.toFixed(9)), [0, 0, 0]);
 const ft = run(.2, { n: .9 }), fg = Math.max(...ft.wFo);

@@ -15,12 +15,12 @@ import { ChunkCollider } from '../src/streamer.js';
   assert.deepEqual(WINDOW_LIGHT_RATES.night, [0.20, 0.20, 0.22, 0.86]);
 
   const seed = windowBuildingSeed(320, 480);
-  // 평일 업무/상가 위층: 19:30~21:00 밝음 -> 23:00 대부분 소등 -> 02:00 소수 야근 층만 잔류
+  // 평일 업무/상가 위층: 19:30에 절반쯤, 21:00에 4할쯤 (창이 너무 많이 켜지면 가게 불을 이긴다) -> 23:00 대부분 소등 -> 02:00 소수 야근 층만 잔류
   const off1930 = windowRatesForHour(19.5, false)[2];
   const off2100 = windowRatesForHour(21, false)[2];
   const off2300 = windowRatesForHour(23, false)[2];
   const off0200 = windowRatesForHour(2, false)[2];
-  assert.ok(off1930 >= 0.7 && off2100 >= 0.55, `weekday evening office lit: 19:30=${off1930}, 21:00=${off2100}`);
+  assert.ok(off1930 >= 0.5 && off1930 <= 0.6 && off2100 >= 0.35 && off2100 < off1930, `weekday evening office lit: 19:30=${off1930}, 21:00=${off2100}`);
   assert.ok(off2300 <= 0.20 && off2300 < off2100 * 0.35, `office dims by 23:00: ${off2300}`);
   assert.ok(off0200 > 0.03 && off0200 < off2300, `scattered overtime offices at 02:00: ${off0200}`);
 
@@ -129,6 +129,10 @@ import { ChunkCollider } from '../src/streamer.js';
   }
   assert.ok(box && sleeve && transformer, 'fixed pole fittings and optional transformer');
   const wires = scene.children.find(c => c.isLineSegments);
+  // 전선은 실제 굵기(3 cm)만큼만 화소를 채운다: 1080줄 화면에서 1 km 밖이면 1/10도 안 된다
+  wires.material.onBeforeRender({ domElement: { height: 1080 } }, scene, new THREE.PerspectiveCamera(60, 16 / 9, .3, 9000));
+  const thin = wires.material.userData.thinLine.value;
+  assert.ok(wires.material.transparent && thin / 1000 > .01 && thin / 1000 < .1 && thin / 20 > 1, `far wires fade, near ones stay solid (${thin})`);
   let wireDisposed = 0;
   for (const r of [wires.geometry, wires.material]) r.addEventListener('dispose', () => wireDisposed++);
   poles.dispose();
@@ -169,6 +173,30 @@ import { ChunkCollider } from '../src/streamer.js';
   let mirrored = 0;
   for (let i = 0; i < layer.mesh.count; i++) if (det(i) < -0.5) mirrored++;
   assert.ok(mirrored > 0, `security bars preserve negative-Z mirror scale in instanceMatrix (${mirrored} mirrored)`);
+  // A streamed stair mesh can be replaced by another with the same version.
+  // Only the live rooftop batch at scene level must hide the bars.
+  const nested = new THREE.Group();
+  nested.getObjectByProperty = () => { throw Error('searched unrelated descendants for stair entries'); };
+  scene.add(nested);
+  const k = layer.items.findIndex((it, i) => det(i) < -.5);
+  const it = layer.items[k], entry = dx => {
+    const mesh = new THREE.Object3D();
+    mesh.name = 'villa-stair-entry'; mesh.count = 1;
+    mesh.instanceMatrix = { version: 1, array: new THREE.Matrix4().makeTranslation(it.x + dx, it.y, it.z).elements };
+    scene.add(mesh); return mesh;
+  };
+  const update = () => layer.update(1 / 60, p);
+  update();
+  const first = entry(0);
+  update(); assert.equal(det(k), 0);
+  scene.remove(first);
+  const next = entry(30);
+  update(); assert.ok(det(k) < -.5);
+  next.instanceMatrix.array[12] = it.x; next.instanceMatrix.version++;
+  update(); assert.equal(det(k), 0);
+  scene.remove(next);
+  update(); assert.ok(det(k) < -.5);
+  scene.remove(nested);
   layer.dispose();
   layer.dispose();
   assert.equal(scene.children.length, 0);

@@ -1,4 +1,5 @@
 // Shared outdoor HUD. Existing buttons keep their original handlers and keyboard bindings.
+import { levelOf } from '../god/levels.js';
 import { mountNearby } from './nearby.js';
 
 import { instruments } from './instruments.js';
@@ -74,6 +75,40 @@ const label = (el, text) => {
   el.setAttribute('aria-label', text);
 };
 
+// A tap still opens the travel map. While held, show the live canvas clear
+// of the player's thumb. A pointer release must not turn into a teleport tap.
+function mapPreview(button) {
+  let timer, pointer, consumed = false;
+  function end() {
+    clearTimeout(timer);
+    pointer = null;
+    button.classList.remove('map-preview');
+  }
+  button.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || pointer != null) return;
+    consumed = false;
+    pointer = e.pointerId;
+    button.setPointerCapture(pointer);
+    timer = setTimeout(() => {
+      consumed = true;
+      button.classList.add('map-preview');
+    }, 330);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, e => { if (e.pointerId === pointer) end(); });
+  }
+  button.addEventListener('contextmenu', e => { if (pointer != null || consumed) e.preventDefault(); });
+  button.addEventListener('click', e => {
+    if (consumed && e.detail) {
+      consumed = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  window.addEventListener('blur', end);
+  document.addEventListener('visibilitychange', end);
+}
+
 export function mount(game, ensureLife) {
   const body = document.body;
   // Handle Tab only inside the active window. Quests and native dialogs manage their own focus.
@@ -92,6 +127,12 @@ export function mount(game, ensureLife) {
     ['life', '나의 생활', '⇧ J', () => ensureLife().then(l => l.toggle())],
     ['people', '동네 시민', '⇧ N', () => game.ensureNpc().then(n => n.openDrawer())],
     ['quests', '퀘스트, 도감', 'J', () => $('quest-btn').click()],
+    // 25차 비평: 데스크톱에는 내 차를 부르는 보이는 단추가 없었고, F는 근처 행동(택시, 교통카드, 벤치)이 먼저였다.
+    //   폰의 차 버튼(#mb-btn-car)과 같은 toggleCar 길. 차에 탄 동안은 같은 단추가 내리기 (폰은 #mb-btn-car가 맡아 데스크톱만)
+    ['car', '내 차 부르기', 'R', () => {
+      if (body.matches('.ci-inside,.hm-in') || game.cj?.busy || game.traffic?.wanted?.held) return game.toast('밖으로 나가면 차를 부를 수 있어요');
+      game.toggleCar(game.st.mode === 'walk' && !!game.cj?.nearest());
+    }],
     ['search', '장소 검색', '/'],
     ['phone', '스마트폰', 'I'],
     ['net', '함께하기', ''],
@@ -103,7 +144,7 @@ export function mount(game, ensureLife) {
     const bar = $(touch ? 'mb-top' : 'topbar');
     const buttons = document.createDocumentFragment();
     for (const [icon, name, key, activate] of actions) {
-      if (touch && icon === 'more') continue;
+      if (touch && (icon === 'more' || icon === 'car')) continue;
       const mobileNet = touch && icon === 'net';
       const b = mobileNet || activate ? document.createElement('button') : $(touch ? 'mb-' + icon : icon + '-btn');
       if (mobileNet) {
@@ -113,6 +154,7 @@ export function mount(game, ensureLife) {
         if (net.dataset.st) b.dataset.st = net.dataset.st;
         if (net.dataset.n) b.dataset.n = net.dataset.n;
       }
+      if (icon === 'car') b.id = 'car-btn';
       b.type = 'button';
       b.classList.add('explore-tool');
       b.setAttribute('aria-label', name);
@@ -151,6 +193,7 @@ export function mount(game, ensureLife) {
     body.style.setProperty('--icon-' + key, 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
   }
   body.classList.add('explore');
+  mapPreview($('mini'));
   const hud = $('hud');
   // Keep the place card and Follow in one layout, with independent focus targets.
   const plan = document.createElement('div');
@@ -177,6 +220,31 @@ export function mount(game, ensureLife) {
       body.style.setProperty('--follow-y', 'calc(var(--hud-top) + ' + hud.getBoundingClientRect().height + 'px)');
     }
   }).observe(hud);
+  // 29차 비평: 폰 왼쪽 줄 카드(주변 활동, 도착 라디오, 도시 퀴즈)가 장소 카드 글, 목표 줄, Follow, 펼친 카드 위에 겹쳤다.
+  //   장소 묶음의 아래 끝을 --plan-b로 알리고(public/ui/side-dock.js CSS가 그 아래에 둔다), 화면 55%를 넘게 덮으면 plan-tall
+  const planB = () => {
+    let b = 0, r = 0;
+    for (const e of [hud, $('npc-life-btn')]) if (e?.offsetHeight && e.checkVisibility?.({ visibilityProperty: true }) !== false) {
+      // 높이를 고정한 카드에서 넘친 글(overflow visible)도 덮지 않게 내용 끝까지 잰다
+      let q = e.getBoundingClientRect();
+      if (getComputedStyle(e).overflowY === 'visible') { const g = document.createRange(); g.selectNodeContents(e); const c = g.getBoundingClientRect(); if (c.height) q = { bottom: Math.max(q.bottom, c.bottom), right: Math.max(q.right, c.right) }; }
+      b = Math.max(b, q.bottom); r = Math.max(r, q.right);
+    }
+    const v = Math.ceil(b) + 'px', w = Math.ceil(r) + 'px';
+    if (body.style.getPropertyValue('--plan-b') !== v) body.style.setProperty('--plan-b', v);
+    if (body.style.getPropertyValue('--plan-r') !== w) body.style.setProperty('--plan-r', w);
+    body.classList.toggle('plan-tall', b > innerHeight * .55);
+  };
+  const planRo = new ResizeObserver(planB);
+  planRo.observe(hud); planRo.observe(plan);
+  new MutationObserver(() => { const f = $('npc-life-btn'); if (f) planRo.observe(f); planB(); }).observe(plan, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  addEventListener('resize', planB);
+  planB();
+  // 29차 비평: 부산 세로 폰 장소판이 'Choryang 2- / dong'처럼 번호 동의 하이픈에서 두 줄로 갈렸다. 보이는 글만 끊기지 않는 하이픈(U+2011)으로 (Jungnang-gu도)
+  const wh = $('where');
+  if (wh) new MutationObserver(() => {
+    for (const n of wh.childNodes) if (n.nodeType === 3 && /[\da-z]-(?:dong|ga|ri|gu|si|gun|eup|myeon|do)\b/.test(n.data)) n.data = n.data.replace(/([\da-z])-(?=(?:dong|ga|ri|gu|si|gun|eup|myeon|do)\b)/g, '$1\u2011');
+  }).observe(wh, { childList: true, characterData: true, subtree: true });
 
   let lastCount, lastFace, lastName, lastLevel;
   const canvas = document.createElement('canvas');
@@ -187,6 +255,7 @@ export function mount(game, ensureLife) {
   profile.className = 'explore-name';
   profile.innerHTML = '<span data-pn></span><b translate="no"></b>';
   function refresh() {
+    planB(); // 보이기만 바뀌거나 자리만 옮긴 카드는 크기 관찰에 잡히지 않는다
     if (document.hidden) return;
     const count = $('npc-pill')?.dataset.count || '';
     if (count !== lastCount) {
@@ -205,12 +274,12 @@ export function mount(game, ensureLife) {
       lastName = name;
     }
     const xp = game.quests?.stats?.()?.xp || 0;
-    const lv = Math.floor(Math.sqrt(xp / 150)) + 1;
+    const lv = levelOf(xp);
     if (lv !== lastLevel) profile.lastChild.textContent = 'Lv.' + (lastLevel = lv);
     const avatar = game.avatar;
     if (avatar?.ready && !avatar.wardrobeOpen && (canvas.hidden || !avatar.portraitImage || avatar.portraitImage !== lastFace)) {
       canvas.hidden = true;
-      avatar.drawIdPhoto(canvas, game.renderer);
+      avatar.drawIdPhoto(canvas, game.renderer, true);
       lastFace = avatar.portraitImage;
     }
   }

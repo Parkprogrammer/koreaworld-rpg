@@ -6,19 +6,46 @@ const names = ['stops','signals','bumps','crossings','links','lanes'];
 const widths = [4,3,5,5,6,6];
 const cache = new Map();
 
-async function get(name,retry=true) {
-  const signal = typeof globalThis.AbortSignal?.timeout === 'function' ? AbortSignal.timeout(retry?1800:900) : undefined;
+// The first tiles share a slow line with everything else the start needs. Given up too early, they came up without their
+// surveyed paint and were all built a second time.
+let quiet=1800;
+export function patience(ms=1800) { quiet=ms; }
+
+async function load(name,retry=true) {
+  const signal = typeof globalThis.AbortSignal?.timeout === 'function' ? AbortSignal.timeout(30000) : undefined;
   try {
     const res = await fetch(new URL(name,dir), {signal});
-    if(retry && res.status>=500)return get(name,false);
+    if(retry && res.status>=500)return load(name,false);
     if (!res.ok) throw Error('HD road data unavailable');
     return await (name.endsWith('.json')?res.json():res.arrayBuffer());
   } catch(e) {
     // A near mesh is built only once per visit. Recover one transient
     // transport failure while the shared pack promise is still pending.
-    if(retry && (e.name==='TimeoutError' || e.name==='TypeError' || signal?.aborted))return get(name,false);
+    if(retry && (e.name==='TimeoutError' || e.name==='TypeError'))return load(name,false);
     throw e;
   }
+}
+
+// The limit is for the waiting, not for the file. On a slow line the same packs were given up and started again every few
+// seconds, never arrived and kept everything else off the line (17 times in a minute, 5.8 MB). Now the next one who asks joins
+// the transfer that is under way, or takes what has come in meanwhile.
+const flights=new Map();
+function get(name) {
+  let job=flights.get(name);
+  const drop=()=>{ if(flights.get(name)===job)flights.delete(name); };
+  if(!job) {
+    flights.set(name,job=load(name));
+    job.catch(drop);
+  }
+  return new Promise((ok,no)=>{
+    let gone=false;
+    const late=setTimeout(()=>{
+      gone=true;
+      no(new DOMException('slow pack','TimeoutError'));
+      job.then(()=>setTimeout(drop,60000),()=>{});
+    },quiet*1.5);
+    job.then(v=>{ clearTimeout(late); if(!gone)drop(); ok(v); },e=>{ clearTimeout(late); no(e); });
+  });
 }
 
 function tile(id,rev) {
@@ -220,6 +247,51 @@ async function cityLines({tx,tz},defer) {
   return lines.length?lines:undefined;
 }
 
+// Lane arrows of the city survey in 4 km packs, one list for each 500 m cell. A chunk also takes those just over its border,
+// because its own roads run on there.
+const arrowIds=catalogue('../lane-arrows/index.json','index');
+const arrowCache=new Map();
+function arrowPack(id,rev) {
+  let job=arrowCache.get(id);
+  if(job)arrowCache.delete(id);
+  else job=get('../lane-arrows/'+id+'.bin?v='+rev).then(b=>{
+    const d=new DataView(b);
+    if(d.getUint32(0)!==0x4c415231 || 134+6*d.getUint16(132,true)!==b.byteLength)throw Error('Invalid LAR1');
+    return d;
+  }).catch(()=>{if(arrowCache.get(id)===job)arrowCache.delete(id);});
+  arrowCache.set(id,job);
+  if(arrowCache.size>6)arrowCache.delete(arrowCache.keys().next().value);
+  return job;
+}
+async function laneArrows({tx,tz},defer) {
+  const x=tx*500+250,z=tz*500+250;
+  if(Math.abs(x)>22300 || Math.abs(z)>18300)return;
+  const index=await arrowIds();
+  if(!index){missing(defer,arrowIds);return;}
+  const jobs=[],rows=[];
+  for(let i=Math.floor((x-290)/4000);i<=Math.floor((x+290)/4000);i++)
+    for(let j=Math.floor((z-290)/4000);j<=Math.floor((z+290)/4000);j++) {
+      const id=i+'_'+j;
+      if(index[id])jobs.push(arrowPack(id,index[id]).then(d=>{
+        if(!d)missing(defer,()=>arrowPack(id,index[id]));
+        return [d,i,j];
+      }));
+    }
+  for(const [d,i,j] of await Promise.all(jobs))if(d) {
+    const u=tx-8*i,v=tz-8*j;
+    for(let b=Math.max(0,v-1);b<=Math.min(7,v+1);b++)for(let a=Math.max(0,u-1);a<=Math.min(7,u+1);a++) {
+      const end=d.getUint16(6+2*(a+8*b),true);
+      for(let k=134+6*d.getUint16(4+2*(a+8*b),true);k<134+6*end;k+=6) {
+        const X=4000*i+2000+d.getInt16(k,true)/10,Z=4000*j+2000+d.getInt16(k+2,true)/10;
+        if(Math.abs(X-x)>290 || Math.abs(Z-z)>290)continue;
+        const code=d.getUint16(k+4,true),angle=(code>>4)*Math.PI/2048;
+        rows.push([X,Z,Math.cos(angle),-Math.sin(angle),code&15]);
+      }
+    }
+  }
+  return rows;
+}
+
 // HGP1 paths, HGP2 crossings, HGP3 central bus lanes, HGP4 platforms,
 // HGP5 directional clearances, HGP6 raised crossings and HGP7 oblique
 // outlines share a grid.
@@ -378,15 +450,17 @@ async function surveyLines({tx,tz},defer) {
 // so cold-cache chunks also receive their matching stop lines.
 export async function hdChunk(m,defer) {
   const border=[],guards=[];
-  const [{stops,crossings,bumps,lanes,links},paint,city,survey]=await Promise.all([
+  const [{stops,crossings,bumps,lanes,links},paint,city,survey,arrows]=await Promise.all([
     hdNear(500*m.tx+250,500*m.tz+250,250,null,border,guards,defer),paintChunk(m,defer).catch(()=>null),
-    cityLines(m,defer).catch(()=>null),surveyLines(m,defer).catch(()=>null)
+    cityLines(m,defer).catch(()=>null),surveyLines(m,defer).catch(()=>null),
+    laneArrows(m,defer).catch(()=>null)
   ]);
   if(survey?.raised?.length && guards.length) {
     const near=guards.filter(([x,z,,,w,h])=>survey.raised.some(g=>g.some(([a,b,,,W,H])=>
       Math.abs(a-x)<=w+h+W+H+6 && Math.abs(b-z)<=w+h+W+H+6)));
     if(near.length)survey.guards=near;
   }
-  return survey || city || paint || stops.length || crossings.length || bumps.length || lanes.length ?
-    {stops,crossings,bumps,lanes,paint,city,border,survey,movements:city?.some(r=>r[4]===14)?links:undefined} : null;
+  return survey || city || paint || arrows?.length || stops.length || crossings.length || bumps.length || lanes.length ?
+    {stops,crossings,bumps,lanes,paint,city,border,survey,movements:city?.some(r=>r[4]===14)?links:undefined,
+      ...(arrows?.length && {arrows})} : null;
 }

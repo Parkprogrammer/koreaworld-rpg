@@ -1,0 +1,19 @@
+{
+  "id": "civic-busan-city-hall",
+  "kind": "landmark",
+  "name": "Busan Metropolitan City Hall (부산광역시청)",
+  "files": [
+    "models/heroes/civic-busan-city-hall.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.0752051,
+    35.1799424
+  ],
+  "notes": "Original geometry by scripts/gen-seomyeon-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). Placement and heights of the police block and the 95 m tower from OpenStreetMap contributors (ODbL); the tower footprint follows the aerial view, about 33 m behind its map outline. Estimated: podium, council and court heights, facades, entrances, colours, lit rooms."
+}

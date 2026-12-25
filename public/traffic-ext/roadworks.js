@@ -11,6 +11,9 @@
 // guesses, not road-works permits or traffic data.
 import { restDay, wetWx, heatStop } from './freight.js';
 import { createSchoolCam } from './school-cam.js';
+import { createBusLaneCam } from './bus-lane-cam.js';
+import { createRedLightCam } from './red-light-cam.js';
+import { createSpeedCam } from './speed-cam.js';
 import { roadVehicle } from '../lib/road-vehicle.js';
 export const SHARE = 0.45, HOURS = [9, 17], SITE_R = 250, NEAR = 900, FAR = 1300;
 export const EXC_AT = 28, TAPER = 30, WORK = 50, TAPER_OUT = 15, MERGE_AHEAD = 150, VZ = 8.3, STOP_IN = 4, RUN_IN = 90, RUN_OUT = 45;
@@ -207,6 +210,9 @@ export const chainLoc = (ch, S) => { let r = ch[0]; for (const c of ch) { if (c.
 
 export function createRoadworks({ THREE, scene }) {
   const cam = createSchoolCam(); // 어린이보호구역 단속 카메라(플레이어 차, school-cam.js)
+  const busCam = createBusLaneCam(cam.pay); // 버스전용차로 단속(플레이어 차, bus-lane-cam.js)
+  const redCam = createRedLightCam(cam.pay); // 신호위반 단속(플레이어 차, red-light-cam.js)
+  const speedCam = createSpeedCam(cam.pay); // 신호 교차로 과속 단속(플레이어 차, speed-cam.js)
   const zones = new Map(), stats = { zones: 0, merges: 0, waited: 0, zipper: 0, maxWait: 0, through: 0, rebuilds: 0, chains: 0, noRoom: 0, relinks: 0 };
   let mesh = null, px = NaN, pz = NaN, dirty = false, retry = -1e9, ckT = 0, px0 = NaN, pz0 = NaN;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -338,6 +344,9 @@ export function createRoadworks({ THREE, scene }) {
     // sites: [[x, z], ...] (freight.js); h: in-game hour
     update(dt, x, z, h, sites, ctx) {
       cam.update(dt, x, z, h, ctx); stats.cam = cam.stats;
+      busCam.update(dt, x, z, h, ctx); stats.busCam = busCam.stats;
+      redCam.update(dt, x, z, h, ctx); stats.redCam = redCam.stats;
+      speedCam.update(dt, x, z, h, ctx); stats.speedCam = speedCam.stats;
       { const td = globalThis.__game?.env?.tod; U.uGlow.value = td === 'night' ? 1 : td === 'sunset' ? GLOW_DUSK : GLOW_DAY; U.uT.value += dt; }
       const on = workHours(h) && worksDay() && !heatStop(h), ck = checkpointOn(h);
       // drop zones far away, or after hours once out of sight
@@ -425,7 +434,7 @@ export function createRoadworks({ THREE, scene }) {
       ag._rwL = ag.lane;
       sp = zoneSpeed(z, S, ag.lane, hl, sp);
       // 검문: 열린 차로 차는 경찰관(s1 + CHK_AT) 앞에 서서 CHK_STOP초 검사받고 감(차마다 한 번)
-      if (z.chk && ag.lane === L - 1 && ag._ckZ !== z && !ag.emg && !ag.isBus && ag.kind !== 'police') { // 긴급차, 순찰차, 버스는 그냥 지나감(추정)
+      if (z.chk && ag.lane === L - 1 && ag._ckZ !== z && !ag.emg && !ag.isBus && !ag.police) { // 긴급차, 순찰차, 버스는 그냥 지나감(추정)
         const stop = z.s1 + CHK_AT - 1.5;
         if (S + hl < stop + 6) { sp = Math.min(sp, Math.sqrt(3 * Math.max(0, stop - S - hl))); if (m[1] < 0.3 && S + hl > stop - 2 && (ag._ckT = (ag._ckT || 0) + dt) > CHK_STOP) { ag._ckZ = z; ag._ckT = 0; stats.checked = (stats.checked || 0) + 1; } }
       }

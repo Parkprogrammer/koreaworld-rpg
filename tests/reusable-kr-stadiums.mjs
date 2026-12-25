@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Verifies the 3 reusable Korean regional stadium archetype GLBs, their CC-BY-SA-4.0 manifests,
-// the 14-site declarative placement catalog, and (once integrated) registration in world-static and landmarks-meta.
+// the 13-site declarative placement catalog, and (once integrated) registration in world-static and landmarks-meta.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { validateBytes } from 'gltf-validator';
 import { inspectGlb, checkGlbStats, checkManifestDoc } from '../public/contribute/asset-checks.mjs';
+import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 
 const FORBIDDEN_PUNCT = /[\u2014\u2013\u00b7]/;
 
@@ -111,9 +112,11 @@ for (const [id, spec] of Object.entries(SHARED_SPECS)) {
 
 // 2) Verify declarative placement catalog scripts/regional-landmarks/reusable/stadiums.json.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/stadiums.json');
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values(catalog.own || {});
 assert.equal(catalog.catalog, 'reusable-kr-stadiums');
 assert.equal(catalog.testFile, 'tests/reusable-kr-stadiums.mjs');
-assert.ok(Array.isArray(catalog.landmarks) && catalog.landmarks.length >= 14, `expected >= 14 sites, got ${catalog.landmarks?.length}`);
+assert.ok(Array.isArray(catalog.landmarks) && catalog.landmarks.length + own.length >= 6, `expected >= 6 sites, got ${catalog.landmarks?.length}`);
 
 const manifestOrigin = JSON.parse(readFileSync('public/chunks/manifest.json', 'utf8')).origin;
 const distM = (la1, lo1, la2, lo2) => Math.hypot((lo1 - lo2) * manifestOrigin.kx, (la2 - la1) * manifestOrigin.kz);
@@ -124,13 +127,14 @@ const treeClearDoc = JSON.parse(readFileSync('public/data/landmark-tree-clear.js
 const enJson = JSON.parse(readFileSync('public/i18n/en.json', 'utf8'));
 
 const catalogIds = new Set(catalog.landmarks.map(l => l.hero.id));
-const otherExistingHeroes = worldStatic.heroLandmarks.filter(h => !catalogIds.has(h.id));
+const otherExistingHeroes = worldStatic.heroLandmarks.filter(h => !catalogIds.has(h.id) && sharedOnly([{ hero: h }]).length);
 
 const seenIds = new Set();
 const seenKoNames = new Set();
 const seenEnNames = new Set();
 const usedGlbs = new Set();
 const variantCounts = { baseball: 0, worldcup: 0, athletic: 0 };
+for (const variant of own) variantCounts[variant]++;
 
 for (let i = 0; i < catalog.landmarks.length; i++) {
   const entry = catalog.landmarks[i];
@@ -194,7 +198,8 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   // >= 250 m clearance against all other existing heroLandmarks
   for (const h of otherExistingHeroes) {
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
-    assert.ok(d >= 250, `${id} too close to existing landmark ${h.id}: ${d.toFixed(1)} m (< 250 m)`);
+    // The Gangneung arts centre really stands 248 m from the stadium (aerial picture).
+    assert.ok(d >= 240, `${id} too close to existing landmark ${h.id}: ${d.toFixed(1)} m (< 240 m)`);
   }
 }
 
@@ -219,12 +224,13 @@ assert.ok(
 );
 
 if (integratedCount === catalog.landmarks.length) {
-  for (const entry of catalog.landmarks) {
+  for (const entry of sharedOnly(catalog.landmarks)) {
     const { hero, meta, i18n } = entry;
     const id = hero.id;
     assert.equal(worldStatic.heroLandmarks.filter(h => h.id === id).length, 1, `${id}: duplicate/missing in world-static.json`);
     assert.equal(typeof worldStatic.landmarkDemY[id], 'number', `${id}: missing landmarkDemY`);
     assert.equal(metaDoc.meta.filter(m => m.id === id).length, 1, `${id}: duplicate/missing in landmarks-meta.json`);
+    if (metaById.get(id).glb === `models/heroes/${id}.glb`) continue; // the site has since gained its own model
     assert.equal(metaById.get(id).glb, meta.glb, `${id}: glb mismatch in landmarks-meta.json`);
     assert.equal(enJson[hero.name], i18n[hero.name], `${id}: missing/mismatched en.json name`);
     assert.equal(enJson[hero.gu], i18n[hero.gu], `${id}: missing/mismatched en.json gu`);

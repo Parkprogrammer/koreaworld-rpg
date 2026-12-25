@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -906,7 +907,7 @@ const ARCHETYPES = {
 };
 
 // ============================================================================
-// 20 Major Regional Provincial Offices & City Halls (Outside Seoul 25-gu)
+// 19 Major Regional Provincial Offices & City Halls (Outside Seoul 25-gu)
 // ============================================================================
 
 const CITYHALL_SITES = [
@@ -946,18 +947,7 @@ const CITYHALL_SITES = [
     ry: 0.04,
     scale: 1.04,
   },
-  {
-    id: 'civic-gwangju-city-hall',
-    variant: 'metro',
-    name: '광주광역시청',
-    enName: 'Gwangju Metropolitan City Hall',
-    gu: '광주 서구',
-    enGu: 'Seo-gu, Gwangju',
-    lat: 35.1601,
-    lon: 126.8515,
-    ry: -0.52,
-    scale: 1.02,
-  },
+  // Gwangju City Hall has its own model: scripts/gen-civic-gwangju-city-hall.mjs
   {
     id: 'civic-daejeon-city-hall',
     variant: 'metro',
@@ -1043,30 +1033,6 @@ const CITYHALL_SITES = [
     scale: 1.04,
   },
   {
-    id: 'civic-jeonbuk-office',
-    variant: 'province',
-    name: '전북특별자치도청',
-    enName: 'Jeonbuk Provincial Government',
-    gu: '전북 전주시',
-    enGu: 'Jeonju, Jeonbuk',
-    lat: 35.8204,
-    lon: 127.1088,
-    ry: -0.35,
-    scale: 1.02,
-  },
-  {
-    id: 'civic-jeonnam-office',
-    variant: 'province',
-    name: '전라남도청 남악청사',
-    enName: 'Jeonnam Provincial Government Namak',
-    gu: '전남 무안군',
-    enGu: 'Muan, Jeonnam',
-    lat: 34.8161,
-    lon: 126.4629,
-    ry: 0.16,
-    scale: 1.04,
-  },
-  {
     id: 'civic-gyeongbuk-office',
     variant: 'province',
     name: '경상북도청 안동청사',
@@ -1089,18 +1055,6 @@ const CITYHALL_SITES = [
     lon: 128.6924,
     ry: -0.42,
     scale: 1.02,
-  },
-  {
-    id: 'civic-jeju-office',
-    variant: 'province',
-    name: '제주특별자치도청',
-    enName: 'Jeju Provincial Government',
-    gu: '제주 제주시',
-    enGu: 'Jeju City, Jeju',
-    lat: 33.4890,
-    lon: 126.4983,
-    ry: 0.64,
-    scale: 0.98,
   },
   {
     id: 'civic-suwon-city-hall',
@@ -1437,7 +1391,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
 
   console.log('[gen-reusable-kr-cityhalls] Generated 3 reusable Korean city hall archetype GLBs:');
   console.table(archetypeCatalog.map(a => ({

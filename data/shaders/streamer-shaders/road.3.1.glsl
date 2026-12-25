@@ -12,7 +12,8 @@ float rdFade=(1.-S(.025,.11,rdFw))*rdAsp*(1.-.5*rdWt)*(1.-.85*max(rdPud,rdSn));
 if(rdFade>.01){
 #ifdef USE_ROUGHNESSMAP
 vec3 bump=mat3(viewMatrix)*vec3(stPbr.x,0.,-stPbr.y);
-normal=normalize(normal+(bump-normal*dot(bump,normal))*rdFade*1.12);
+float relief=uTrace>1.5 ? mix(1.64,1.08,rdWt) : 1.12;
+normal=normalize(normal+(bump-normal*dot(bump,normal))*rdFade*relief);
 #else
 vec2 ep=r03(vR01L.xz,6.5,1024.);\
 float h0=trN(ep);\
@@ -20,10 +21,16 @@ vec3 pw=normalize(vec3((trN(ep+vec2(.18,0.))-h0)*.32*rdFade,1.,(trN(ep+vec2(0.,.
 normal=normalize(mix(normal,normalize((viewMatrix*vec4(pw,0.)).xyz),.7));
 #endif
 }}
+if(rdSn>.01&&rdFw<.12){
+  vec3 lx=cross(dyP,normal),ly=cross(normal,dxP);
+  float la=dot(dxP,lx);
+  vec3 lg=(dFdx(rdLie)*lx+dFdy(rdLie)*ly)*sign(la)/max(abs(la),.000001);
+  normal=normalize(normal-lg*((1.-S(.03,.12,rdFw))*inversesqrt(1.+4.*dot(lg,lg))));
+}
 /* rain film */
 if(poreMix>.001){
   vec3 bump=mat3(viewMatrix)*vec3(walkSlope.x,0.,walkSlope.y);
-  normal=normalize(normal+(bump-normal*dot(bump,normal))*(1.-.6*uWet));
+  normal=normalize(normal+(bump-normal*dot(bump,normal))*(1.-.6*wetHere));
 }
 float rdFresnel=0.,rdGloss=0.;
 if(coat>.001)normal=normalize(normal+mat3(viewMatrix)*vec3(beadSlope.x,0.,beadSlope.y));

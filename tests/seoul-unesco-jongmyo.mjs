@@ -309,8 +309,8 @@ assert.equal(wsJongmyo.exclusionRadius, 62);
 const lmRaw = fs.readFileSync('public/data/landmarks-meta.json', 'utf8');
 assert.equal(lmRaw.includes('\n'), false, 'public/data/landmarks-meta.json must remain strictly 1 line');
 const negZeroCount = (lmRaw.match(/(?<=[:,\[])-0(?=[,\]\}])/g) || []).length;
-// 8: the seven ring outlines plus the Gyeongbokgung palace slope (5149c99c0, slope [0.36,0,-243.9,-0,-15.5])
-assert.equal(negZeroCount, 8, `public/data/landmarks-meta.json expected 8 -0 tokens, got ${negZeroCount}`);
+// 4: the three ring outlines plus the Gyeongbokgung palace slope (5149c99c0, slope [0.36,0,-243.9,-0,-15.5])
+assert.equal(negZeroCount, 4, `public/data/landmarks-meta.json expected 4 -0 tokens, got ${negZeroCount}`);
 
 const lm = JSON.parse(lmRaw);
 const jMeta = lm.meta.find(m => m.id === 'jongmyo');
@@ -322,6 +322,9 @@ assert.deepEqual(jMeta.coll, [
   [-47.5, 47.5, -9.5, 8.8, 13],
   [-52.7, -44.4, 2.5, 19.6, 8],
   [43.8, 53, 2, 19.6, 8],
+  // The two stone terraces, solid up to their floor (scripts/add-terrace-walls.mjs)
+  { pts: [[-58.052, -2.375], [42.76, 39.336], [34.138, 60.173], [-66.673, 18.462]], h: -.53, ry: 0 },
+  { pts: [[-44.959, -29.965], [52.988, 10.56], [41.327, 38.743], [-56.62, -1.782]], h: 1.42, ry: 0 },
 ]);
 
 console.log(

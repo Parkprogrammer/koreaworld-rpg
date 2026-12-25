@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -1334,30 +1335,6 @@ const ARBORETUM_SITES = [
     scale: 1.00,
   },
   {
-    id: 'arboretum-jeonju',
-    variant: 'korean',
-    name: '전주수목원',
-    enName: 'Jeonju Arboretum',
-    gu: '전북 전주시',
-    enGu: 'Jeonju, Jeonbuk',
-    lat: 35.8705,
-    lon: 127.0554,
-    ry: -0.68,
-    scale: 1.00,
-  },
-  {
-    id: 'arboretum-wando',
-    variant: 'dome',
-    name: '완도수목원 아열대온실',
-    enName: 'Wando Arboretum Subtropical Conservatory',
-    gu: '전남 완도군',
-    enGu: 'Wando, Jeonnam',
-    lat: 34.3612,
-    lon: 126.6979,
-    ry: 1.32,
-    scale: 0.96,
-  },
-  {
     id: 'arboretum-geoje-jungle',
     variant: 'dome',
     name: '거제식물원 정글돔',
@@ -1368,30 +1345,6 @@ const ARBORETUM_SITES = [
     lon: 128.5835,
     ry: -0.94,
     scale: 1.02,
-  },
-  {
-    id: 'arboretum-halla',
-    variant: 'forest',
-    name: '제주 한라수목원',
-    enName: 'Halla Arboretum',
-    gu: '제주 제주시',
-    enGu: 'Jeju City, Jeju',
-    lat: 33.4698,
-    lon: 126.4932,
-    ry: 2.08,
-    scale: 1.00,
-  },
-  {
-    id: 'arboretum-yeomiji',
-    variant: 'dome',
-    name: '제주 여미지식물원 온실',
-    enName: 'Yeomiji Botanical Garden Conservatory',
-    gu: '제주 서귀포시',
-    enGu: 'Seogwipo, Jeju',
-    lat: 33.2535,
-    lon: 126.4150,
-    ry: 0.45,
-    scale: 1.04,
   },
   {
     id: 'arboretum-jade-garden',
@@ -1727,7 +1680,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
 
   console.log('[gen-reusable-kr-arboretums] Generated 3 reusable Korean arboretum archetype GLBs:');
   console.table(archetypeCatalog.map(a => ({
