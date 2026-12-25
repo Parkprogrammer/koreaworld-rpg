@@ -907,8 +907,9 @@ if(vHp.x<-560.&&vHp.x>-700.&&vHp.z>1070.&&vHp.z<1572.&&vHp.y<38.75)diffuseColor.
           if (main) {
             // the stone near the edge is walked dark, fading into the floor. The slab pattern runs on: same numbers as the floor's triangles
             const at = p => { const dx = p[0] - X(0), dz = p[2] - Z(0); return [dx * fx + dz * fz, 650 + dz * fx - dx * fz]; }, o = P.length / 3;
-            for (const [d, end, k] of [[0, 0, .66], [0, 1, .66], [1.35, 1, .8], [1.35, 0, .8], [3.2, 1, 1], [3.2, 0, 1]]) { const p = S(d, end, .006); P.push(...p); N.push(0, 1, 0); C.push(C_LOW[0] * 255 * k, C_LOW[1] * 255 * k, C_LOW[2] * 255 * k); A.push(...at(p)); }
-            for (const [a, b, c, d] of [[0, 1, 2, 3], [3, 2, 4, 5]]) if (out > 0) I.push(o + a, o + c, o + b, o + a, o + d, o + c); else I.push(o + a, o + b, o + c, o + a, o + c, o + d);
+            // It ends a hand's breadth under the yellow tiles, so no floor shows beside them at a slant and nothing can hide them
+            for (const [d, end, k] of [[0, 0, .66], [0, 1, .66], [e + .08, 1, .75], [e + .08, 0, .75], [e + w - .08, 0, .8], [e + w - .08, 1, .8], [3.2, 1, 1], [3.2, 0, 1]]) { const p = S(d, end, .006); P.push(...p); N.push(0, 1, 0); C.push(C_LOW[0] * 255 * k, C_LOW[1] * 255 * k, C_LOW[2] * 255 * k); A.push(...at(p)); }
+            for (const [a, b, c, d] of [[0, 1, 2, 3], [4, 5, 6, 7]]) if (out > 0) I.push(o + a, o + c, o + b, o + a, o + d, o + c); else I.push(o + a, o + b, o + c, o + a, o + c, o + d);
           }
           quad(S(e, 0, .015), S(e, 1, .015), S(e + w, 1, .015), S(e + w, 0, .015), C_YEL, [0, code], [L, code], [L, code + w], [0, code + w]);
         }
