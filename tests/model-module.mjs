@@ -10,6 +10,22 @@ import { bufferedDecoder, modelModule, meshoptModule } from '../src/model-module
 import { GLTFLoader } from '../src/gltf-lazy.js';
 import { loadFleetPack, loadFleetFull, loadTrafficPack, hasFleetModel } from '../src/fleet/models.js';
 
+// Safari answers a second import() of a module that awaits something at its top while the first still waits, with nothing in it yet
+// (WebKitGTK 2.52, 2026-12-25). The builders asked twice, one died without a word and the start stood still at 77 %. A module like
+// that has one import() for all who want it. A new one in this list needs the same care, or better no await at its top.
+{
+  const { parseAst } = await import('vite'), { readdirSync } = await import('node:fs');
+  const files = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(d, e.name)) : /\.js$/.test(e.name) ? [join(d, e.name).replaceAll('\\', '/')] : []);
+  const waits = n => !!n && typeof n === 'object' && (Array.isArray(n) ? n.some(waits) : n.type === 'AwaitExpression' || n.type === 'ForOfStatement' && n.await
+    || !/Function|MethodDefinition|PropertyDefinition/.test(n.type || '') && Object.values(n).some(waits));
+  const found = [...files('src'), ...files('public')].filter(f => { const s = readFileSync(f, 'utf8').replace(/^if \(!import\.meta\.env\?\.PROD\) await .*$/gm, ''); return /\bawait\b/.test(s) && waits(parseAst(s)); });
+  assert.deepEqual(found.sort(), ['src/landmarks/index.js', 'src/main.js', 'public/structs/road-structs.js'].sort());
+  const builder = readFileSync('src/chunk-worker.js', 'utf8');
+  assert.equal(builder.match(/import\([^)]*m\.sm\)/g).length, 1, 'the builder imports the road rules once');
+  assert.match(builder, /rules \|\|= import/);
+  assert.match(readFileSync('src/model-module.js', 'utf8'), /landmarkModule = modelTask\(/);
+}
+
 const dir = mkdtempSync(join(tmpdir(), 'koop-model-')), lib = join(dir,'lib');
 mkdirSync(lib);
 const saved = new Map(['fetch','document','performance','__koopGL','__koopLib'].map(k => [k,Object.getOwnPropertyDescriptor(globalThis,k)]));

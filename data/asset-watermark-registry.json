@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3139,
-  "layer2Assets": 3034,
+  "totalAssets": 3140,
+  "layer2Assets": 3035,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -43043,6 +43043,35 @@
             0.014396189053398286,
             0.014396189053398286,
             0.014396189053398286
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/palace-hanok-bukchon-5.glb",
+      "watermarkId": "models/heroes/palace-hanok-bukchon-5.glb",
+      "sha256": "75debc669cdb3e2a030226dc9a3c199b40a90fdb11e26e41a8d118f2acd6eb8c",
+      "bytes": 668172,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 6917,
+      "matchedBits": 6911,
+      "matchRate": 0.999133,
+      "zScore": 83.0242,
+      "tris": 49584,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0026907198168238267,
+            0.0026907198168238267,
+            0.0026907198168238267
           ],
           "t": [
             0,
