@@ -36,8 +36,8 @@ bool reliefCell(vec2 cell){
 insert(wall[1], 'buried windows', 'float gMk=0.,shd=1.;', `
 #ifndef FACADE_RELIEF
 if(vR01D<4.5&&vR01D>-9.){
-float g=vR01W.y-vR01D,ux=dFdx(vMapUv.x),uy=dFdy(vMapUv.x),vx=dFdx(vMapUv.y),vy=dFdy(vMapUv.y);
-float along=(dFdx(g)*ux+dFdy(g)*uy)/max(1e-12,ux*ux+uy*uy),storey=(dFdx(vR01W.y)*vx+dFdy(vR01W.y)*vy)/max(1e-12,vx*vx+vy*vy);
+float g=vR01L.y-vR01D,ux=dFdx(vMapUv.x),uy=dFdy(vMapUv.x),vx=dFdx(vMapUv.y),vy=dFdy(vMapUv.y);
+float along=(dFdx(g)*ux+dFdy(g)*uy)/max(1e-12,ux*ux+uy*uy),storey=(dFdx(vR01L.y)*vx+dFdy(vR01L.y)*vy)/max(1e-12,vx*vx+vy*vy);
 vec2 pane=wA==0?vec2(.16,.90):wA==1?vec2(.23,.80):wA==2?vec2(.24,.79):wA==3?vec2(.41,.82):wA==4?vec2(.23,.79):wA==5?vec2(.20,.84):wA==6?vec2(.24,.76):vec2(.24,.92);
 if(vR01D+(pane.y-wFu.y)*storey-along*(.5-wFu.x)<1.+.5*(pane.y-pane.x)*storey)wFu=vec2(.5,.12);
 }
