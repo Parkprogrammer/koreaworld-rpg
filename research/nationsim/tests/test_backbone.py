@@ -2870,6 +2870,306 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             except Exception:
                 pass
 
+    def test_wave2_personas_decision_studio_ppi_and_oracle(self):
+        # 1. Unit checks for _infer_oracle_decision_studio_spec (exact 6 template IDs + non-matching)
+        self.assertEqual(
+            backbone._infer_oracle_decision_studio_spec("서울 기후동행카드 교통요금 정기권 반응")["templateId"],
+            "seoul_transit_climate_card",
+        )
+        self.assertEqual(
+            backbone._infer_oracle_decision_studio_spec("외식 가격 인상 10% 소비자 반응과 프로모션 탄력성")["templateId"],
+            "retail_dining_price_promo",
+        )
+        self.assertEqual(
+            backbone._infer_oracle_decision_studio_spec("청년 주거 지원 월세 지원 반응 분석")["templateId"],
+            "youth_housing_jeonse_wolse",
+        )
+        self.assertEqual(
+            backbone._infer_oracle_decision_studio_spec("AI 서비스 구독료 요금제 반응")["templateId"],
+            "digital_ai_subscription",
+        )
+        self.assertEqual(
+            backbone._infer_oracle_decision_studio_spec("어르신 스마트 돌봄 참여율 분석")["templateId"],
+            "senior_smart_care",
+        )
+        self.assertEqual(
+            backbone._infer_oracle_decision_studio_spec("비수도권 지방 이주 정착 지원금 반응")["templateId"],
+            "regional_relocation_incentive",
+        )
+        self.assertIsNone(backbone._infer_oracle_decision_studio_spec("오늘 날씨가 맑네요"))
+        self.assertIsNone(backbone._infer_oracle_decision_studio_spec("현재 도시와 국가 시뮬레이션 상태를 진단해 주세요"))
+
+        # 2. Offline unconfigured backbone: 401 auth, 413 > 262144, 400 invalid JSON / non-dict,
+        #    offline 400 parity matrix (ZERO upstream calls), 503 valid payloads, graceful 200 Oracle fallback
+        token = "wave2-bb-tok"
+        auth_h = {"Authorization": f"Bearer {token}"}
+        proc_off = None
+        try:
+            proc_off, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--token", token,
+                "--oracle-provider", "local",
+            ])
+            base = f"http://{host}:{port}"
+
+            # 401 unauthenticated on all 3 new routes
+            c1, _, _ = _http_req(f"{base}/api/personas/stats")
+            self.assertEqual(c1, 401)
+            c2, _, _ = _http_req(f"{base}/api/decision-studio", method="POST", body={})
+            self.assertEqual(c2, 401)
+            c3, _, _ = _http_req(f"{base}/api/ppi-calibrate", method="POST", body={})
+            self.assertEqual(c3, 401)
+
+            # 413 payload_too_large (> 262144 bytes)
+            huge = ('{"pad":"' + "a" * 270000 + '"}').encode("utf-8")
+            for ep in ("/api/decision-studio", "/api/ppi-calibrate"):
+                req_big = urllib.request.Request(
+                    f"{base}{ep}",
+                    data=huge,
+                    headers={"Content-Type": "application/json", **auth_h},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req_big, timeout=5.0)
+                self.assertEqual(ctx.exception.code, 413)
+
+            # 400 invalid JSON & non-dict
+            for ep in ("/api/decision-studio", "/api/ppi-calibrate"):
+                req_badj = urllib.request.Request(
+                    f"{base}{ep}",
+                    data=b"{broken",
+                    headers={"Content-Type": "application/json", **auth_h},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req_badj, timeout=5.0)
+                self.assertEqual(ctx.exception.code, 400)
+
+                req_arr = urllib.request.Request(
+                    f"{base}{ep}",
+                    data=b"[1,2,3]",
+                    headers={"Content-Type": "application/json", **auth_h},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req_arr, timeout=5.0)
+                self.assertEqual(ctx.exception.code, 400)
+
+            # Offline 400 parity matrix on /api/decision-studio
+            deep_11: dict = {"x": 1}
+            for _ in range(11):
+                deep_11 = {"n": deep_11}
+            for bad_ds in (
+                {"waves": 99},
+                {"waves": True},
+                {"seeds": [1, 2, 3, 4, 5, 6]},
+                {"seeds": [10**400]},
+                {"maxCitizens": 999},
+                {"__proto__": {"polluted": True}},
+                {"constructor": {}},
+                deep_11,
+            ):
+                st, _, body = _http_req(f"{base}/api/decision-studio", method="POST", body=bad_ds, headers=auth_h)
+                self.assertEqual(st, 400, f"expected 400 for {bad_ds}, got {st}: {body}")
+                self.assertEqual(body["error"], "bad_request")
+
+            # Raw JSON NaN / Infinity / lone surrogate on /api/ppi-calibrate -> 400
+            for bad_ppi_raw in (
+                '{"alpha": 0.9}',
+                '{"n": 1}',
+                '{"yLab": [0.1], "yHatLab": [0.1], "yHatUnlab": [0.5]}',
+                '{"yLab": [0.1, 0.2], "yHatLab": [0.1], "yHatUnlab": [0.5]}',
+                '{"yLab": [0.1, NaN], "yHatLab": [0.1, 0.2], "yHatUnlab": [0.5]}',
+                '{"__proto__": {"x": 1}}',
+                '{"benchmarkCellId": "bad\\ud800sur"}',
+            ):
+                req_p = urllib.request.Request(
+                    f"{base}/api/ppi-calibrate",
+                    data=bad_ppi_raw.encode("utf-8"),
+                    headers={"Content-Type": "application/json", **auth_h},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req_p, timeout=5.0)
+                self.assertEqual(ctx.exception.code, 400, f"expected 400 for {bad_ppi_raw}")
+
+            # Valid payloads when minds unconfigured -> 503
+            st503_p, _, b503_p = _http_req(f"{base}/api/personas/stats", headers=auth_h)
+            self.assertEqual(st503_p, 503)
+            self.assertEqual(b503_p["error"], "minds_not_configured")
+            st503_ds, _, _ = _http_req(f"{base}/api/decision-studio", method="POST", body={"templateId": "seoul_transit_climate_card", "waves": 3}, headers=auth_h)
+            self.assertEqual(st503_ds, 503)
+            st503_ppi, _, _ = _http_req(f"{base}/api/ppi-calibrate", method="POST", body={"benchmarkCellId": "kmp_generative_ai_use"}, headers=auth_h)
+            self.assertEqual(st503_ppi, 503)
+
+            # Graceful 200 on consumer/pricing Oracle even when minds offline
+            st_orc, _, b_orc = _http_req(
+                f"{base}/api/oracle",
+                method="POST",
+                body={"prompt": "외식 가격 인상 10% 소비자 반응을 분석해 주세요", "scope": "city"},
+                headers=auth_h,
+            )
+            self.assertEqual(st_orc, 200)
+            self.assertTrue(b_orc["ok"])
+            self.assertNotIn("decision_studio", b_orc)
+        finally:
+            close_service(proc_off)
+
+        # 3. Mock upstream mind-service: hostile 200 sanitization (-0.0, banned punct, lone surrogates) & 2xx non-200 -> 503
+        mock_mode = {"m": "hostile200"}
+
+        class MockWave2Mind(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                return
+
+            def _send(self, code: int, body: bytes):
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                if code != 204 and body:
+                    self.wfile.write(body)
+
+            def _go(self):
+                clen = int(self.headers.get("Content-Length", "0") or 0)
+                if clen > 0:
+                    self.rfile.read(clen)
+                m = mock_mode["m"]
+                if m == "hostile200":
+                    payload = (
+                        '{"ok":true,"count":360,"negZero":-0.0,"note":"테스트\\u2014문자\\u2013점\\u00b7\\ud800끝","estimated":true}'
+                    ).encode("utf-8")
+                    return self._send(200, payload)
+                if m == "400":
+                    return self._send(400, '{"ok":false,"error":"empty_cohort","detail":"코호트\\u2014없음\\ud800"}'.encode("utf-8"))
+                if m == "202":
+                    return self._send(202, b'{"ok":true}')
+                if m == "empty200":
+                    return self._send(200, b"")
+                return self._send(503, b'{"error":"down"}')
+
+            def do_GET(self):
+                self._go()
+
+            def do_POST(self):
+                self._go()
+
+        ms_mock = http.server.ThreadingHTTPServer(("127.0.0.1", 0), MockWave2Mind)
+        threading.Thread(target=ms_mock.serve_forever, daemon=True).start()
+        proc_mock = None
+        try:
+            mock_url = f"http://127.0.0.1:{ms_mock.server_address[1]}"
+            proc_mock, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--minds", mock_url,
+            ])
+            base = f"http://{host}:{port}"
+
+            st, _, b = _http_req(f"{base}/api/personas/stats")
+            self.assertEqual(st, 200)
+            self.assertEqual(b["count"], 360)
+            self.assertFalse(math.copysign(1.0, b["negZero"]) < 0, "-0.0 must be normalized to 0.0")
+            for ch in ("\u2013", "\u2014", "\u00b7"):
+                self.assertNotIn(ch, b["note"])
+            self.assertFalse(any(0xD800 <= ord(ch) <= 0xDFFF for ch in b["note"]))
+
+            mock_mode["m"] = "400"
+            st400, _, b400 = _http_req(f"{base}/api/decision-studio", method="POST", body={"templateId": "seoul_transit_climate_card", "waves": 2})
+            self.assertEqual(st400, 400)
+            self.assertEqual(b400["error"], "empty_cohort")
+            for ch in ("\u2013", "\u2014", "\u00b7"):
+                self.assertNotIn(ch, b400["detail"])
+
+            for bad_m in ("202", "empty200", "503"):
+                mock_mode["m"] = bad_m
+                st_b, _, _ = _http_req(f"{base}/api/ppi-calibrate", method="POST", body={"benchmarkCellId": "kmp_generative_ai_use"})
+                self.assertEqual(st_b, 503, f"upstream {bad_m} must return 503")
+        finally:
+            close_service(proc_mock)
+            ms_mock.shutdown()
+            ms_mock.server_close()
+
+        # 4. Live real mind-service.mjs + backbone.py end-to-end smoke test
+        import shutil
+        node_bin = shutil.which("node")
+        if node_bin:
+            repo_root = Path(RESEARCH_DIR).parent
+            ms_script = str(Path(RESEARCH_DIR) / "seoulsim" / "society" / "mind-service.mjs")
+            ms_proc = subprocess.Popen(
+                [node_bin, ms_script, "--port", "0", "--hot", "32", "--checkpoint-every", "0"],
+                cwd=str(repo_root),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            bb_live = None
+            try:
+                ms_port = None
+                deadline = time.monotonic() + 10.0
+                while time.monotonic() < deadline and ms_proc.stdout is not None:
+                    line = ms_proc.stdout.readline()
+                    if not line:
+                        break
+                    if "mind service on :" in line:
+                        ms_port = int(line.split("mind service on :")[1].split()[0])
+                        break
+                self.assertIsNotNone(ms_port)
+                bb_live, r_host, r_port, _ = self._spawn([
+                    "--profile", "rtx5080-dev",
+                    "--backend", "numpy",
+                    "--synthetic", "2x2",
+                    "--agents", "120",
+                    "--minds", f"http://127.0.0.1:{ms_port}",
+                    "--oracle-provider", "local",
+                ])
+                rbase = f"http://{r_host}:{r_port}"
+
+                st_ps, _, b_ps = _http_req(f"{rbase}/api/personas/stats")
+                self.assertEqual(st_ps, 200)
+                self.assertEqual(b_ps["count"], 360)
+                self.assertEqual(b_ps["sidoCount"], 17)
+                self.assertEqual(b_ps["seoulGuCount"], 25)
+
+                st_ds, _, b_ds = _http_req(
+                    f"{rbase}/api/decision-studio",
+                    method="POST",
+                    body={"templateId": "seoul_transit_climate_card", "cohort": {"sido": "서울"}, "waves": 4, "seeds": [2026], "maxCitizens": 40},
+                )
+                self.assertEqual(st_ds, 200)
+                self.assertTrue(b_ds["ok"])
+                self.assertFalse(b_ds["liveMutated"])
+
+                st_ppi, _, b_ppi = _http_req(
+                    f"{rbase}/api/ppi-calibrate",
+                    method="POST",
+                    body={"benchmarkCellId": "kmp_generative_ai_use", "n": 40, "N": 200},
+                )
+                self.assertEqual(st_ppi, 200)
+                self.assertEqual(b_ppi["temporalDrift"]["shiftPp"], 17.9)
+                self.assertEqual(b_ppi["temporalDrift"]["driftSeverity"], "high")
+
+                st_orc, _, b_orc = _http_req(
+                    f"{rbase}/api/oracle",
+                    method="POST",
+                    body={"prompt": "외식 가격 인상 10% 소비자 반응과 프로모션을 분석해 주세요", "scope": "city"},
+                )
+                self.assertEqual(st_orc, 200)
+                self.assertIn("[모형 추정 / 의사결정 스튜디오]", b_orc["reply"])
+                self.assertIn("decision_studio", b_orc)
+                self.assertEqual(b_orc["decision_studio"]["templateId"], "retail_dining_price_promo")
+                self.assertFalse(b_orc["decision_studio"]["liveMutated"])
+                for ch in ("\u2013", "\u2014", "\u00b7"):
+                    self.assertNotIn(ch, b_orc["reply"])
+            finally:
+                close_service(bb_live)
+                close_service(ms_proc)
+
 
 if __name__ == "__main__":
     unittest.main()
