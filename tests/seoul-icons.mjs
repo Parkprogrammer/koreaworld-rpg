@@ -80,6 +80,9 @@ const GROUP=[
   ['eunpyeong-hanok-museum','은평역사한옥박물관','Eunpyeong History Hanok Museum','-8_-17',[36]],
   ['jeongdok-library','정독도서관','Jeongdok Public Library','0_-4',[430,435,436,437],[438]],
   ['folk-flea-market','서울풍물시장','Seoul Folk Flea Market','8_-2',[326]],
+  ['sohn-memorial','손기정기념관','Sohn Kee-chung Memorial Hall','-3_2',[56,59]],
+  ['kyungdong-church','경동교회','Kyungdong Presbyterian Church','5_0',[21]],
+  ['youngnak-church','영락교회','Youngnak Presbyterian Church','1_0',[309]],
 ];
 for(const [id,name,english,tile,kept,gone=[]] of GROUP) {
   const roof=site(id,name,english), all=lots(tile);

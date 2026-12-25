@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3131,
-  "layer2Assets": 3026,
+  "totalAssets": 3134,
+  "layer2Assets": 3029,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -37315,6 +37315,35 @@
       ]
     },
     {
+      "path": "models/heroes/kyungdong-church.glb",
+      "watermarkId": "models/heroes/kyungdong-church.glb",
+      "sha256": "3949093fdfccc42f7a034790ef6ff3e86bc650eab55d9bf69b525e47f6a650eb",
+      "bytes": 311608,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 616,
+      "matchedBits": 585,
+      "matchRate": 0.949675,
+      "zScore": 22.3213,
+      "tris": 5137,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/l7-hongdae.glb",
       "watermarkId": "models/heroes/l7-hongdae.glb",
       "sha256": "a47437dea0e84b89c08fc40b3671ea00e1ea0b99a216ec6396c7be3acfc745ad",
@@ -55165,6 +55194,35 @@
       ]
     },
     {
+      "path": "models/heroes/sohn-memorial.glb",
+      "watermarkId": "models/heroes/sohn-memorial.glb",
+      "sha256": "6d79861f31a1319007ac2963605246e21b7f40efaa7ab74fb0e41427cefd275e",
+      "bytes": 658744,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1657,
+      "matchedBits": 1330,
+      "matchRate": 0.802655,
+      "zScore": 24.6399,
+      "tris": 13098,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/sokcho-abai-gaetbae.glb",
       "watermarkId": "models/heroes/sokcho-abai-gaetbae.glb",
       "sha256": "b51715f2ed25cf2b10a0e3c1b6fd5381af6978f6f975efe3f2ae46eeb7064446",
@@ -63602,6 +63660,35 @@
             -0.9499998092651367,
             13.639999866485596,
             4.825000047683716
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/youngnak-church.glb",
+      "watermarkId": "models/heroes/youngnak-church.glb",
+      "sha256": "870a8acd60abd0cf2e47183d7248e2449f6f6684c889dd292ff7cc59cd83d30f",
+      "bytes": 731688,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1561,
+      "matchedBits": 1365,
+      "matchRate": 0.874439,
+      "zScore": 29.5878,
+      "tris": 15049,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
