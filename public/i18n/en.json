@@ -24489,5 +24489,9 @@
   "거리의 사람": "People on the street",
   "플레이 시작": "Play begins",
   "본태박물관": "Bonte Museum",
-  "청남대 본관": "Cheongnamdae Main Building"
+  "청남대 본관": "Cheongnamdae Main Building",
+  "⏩ {0} 씨의 시계를 {2} {1}까지 앞당겼어요": "⏩ Moved {0}'s clock ahead to {2}, {1}",
+  "🏠 걸어서 집에 돌아갔어요 (약 {0})": "🏠 Walked home (about {0})",
+  "🏠 지하철, 버스로 집에 돌아갔어요 (약 {0}, {1}원)": "🏠 Went home by subway and bus (about {0}, {1} won)",
+  "🏠 지하철, 버스로 집에 돌아갔어요 (약 {0}, 경로 우대 무임)": "🏠 Went home by subway and bus (about {0}, free senior fare)"
 }

@@ -46,6 +46,7 @@ import { createRegionalCitizens } from './regional-citizen.js';
 import { NOBODY, lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
 import { attachRoutine, dayKey, planForDay, startDay } from './work-day.js';
+import { gameNow } from '../lib/game-day.js';
 import { wanted as peopleOn, onGiveUp, giveUp, trouble, reason as peopleAway } from '../people/switch.js';
 export { lookFor };
 
@@ -228,7 +229,7 @@ export function createNpcManager(
     if (!existing && u?.startsWith('census:')) {
       const { restoreCensus } = await import('./census-return.js');
       const fix = at?.cell ? at : ldJ('seoulworld-rpg.cont.v1');
-      return restoreCensus(u,fix,Date.now(),restOn).catch(() => null);
+      return restoreCensus(u,fix,gameNow(),restOn).catch(() => null); // 31차: 게임 날짜
     }
     if (!existing && u?.startsWith('kr:')) {
       const k = streamer.korea || await streamer.enableKorea?.();
