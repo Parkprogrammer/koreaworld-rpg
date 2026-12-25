@@ -285,7 +285,7 @@ export async function createCityInteract(g) {
   let keeper = null, keeperMod = null;
   const shopFor = (x, z, y) => { const out = []; shopNear(x, z, out); let best = null; for (const c of out) if (c.signY - y > -1 && c.signY - y < 5.5 && hypot(c.nx || 0, c.nz || 0) > .5 && (x - c.x) * c.nx + (z - c.z) * c.nz > -.5 && (!best || c.d < best.d) && c.sk !== 'info' && isOpen(c.sk, c)) best = c; if (!best) return null;
     // the glass door of that front, if it is drawn (props-ext/shop-frames.js)
-    const D = g.scene?.userData.shopDoors; if (!D?.length) return best.signY - y < 4.3 ? best : null; let at = null, bd = 6; for (let i = 0; i < D.length; i += 4) { const dx = D[i] - best.x, dz = D[i + 1] - best.z, d = hypot(dx, dz); if (d < bd && D[i + 2] * best.nx + D[i + 3] * best.nz > .9 && Math.abs(dx * best.nx + dz * best.nz) < 1.2) { bd = d; at = { name: best.name, x: D[i], z: D[i + 1], nx: D[i + 2], nz: D[i + 3] }; } } return at; };
+    const D = g.scene?.userData.shopDoors; if (!D?.length) return best.signY - y < 4.3 ? best : null; let at = null, bd = 6; for (let i = 0; i < D.length; i += 4) { const dx = D[i] - best.x, dz = D[i + 1] - best.z, d = hypot(dx, dz); if (d < bd && D[i + 2] * best.nx + D[i + 3] * best.nz > .9 && Math.abs(dx * best.nx + dz * best.nz) < 1.2) { bd = d; at = { name: best.name, sk: best.sk, x: D[i], z: D[i + 1], nx: D[i + 2], nz: D[i + 3] }; } } return at; };
   // 가게 것이 아니거나 아무도 나오지 않으면 지나가던 사람이 세운다 (npc/street-scenes.js)
   const passers = o => { g.npc?.()?.scenes?.fallen?.(o, knock); }, heard = o => { if (!keeper.fell(o)) passers(o); };
   knock.down = o => { if (!SHOP.has(o.part) || !g.THREE) passers(o); else if (keeper) heard(o); else keeperMod ||= import('./shopkeeper.js').then(m => { keeper = m.createShopkeeper({ THREE: g.THREE, st, knock, coll: g.coll, shopAt: shopFor }); if (window.__game) window.__game.shopkeeper = keeper; heard(o); }, () => { keeperMod = null; }); };
@@ -532,7 +532,7 @@ export async function createCityInteract(g) {
     const ph = !cur || duplicate || cur.kind === 'till' && !cur.label ? '' : cur.kind === 'home'
       ? '<kbd>E</kbd><span>' + esc(cur.label.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')) + '</span>'
       : '<kbd>E</kbd>' + cur.icon + ' ' + (door
-      ? '<span data-ps>' + esc(cur.name) + '</span> <strong>' + esc(action) + '</strong>' : !familiar && cur.kind === 'shop' && cur.label.startsWith(cur.name + ' ') ? '<span data-ps>' + esc(cur.name) + '</span> <span>' + esc(cur.label.slice(cur.name.length + 1)) + '</span>' : esc(familiar || cur.label)); // 17차: 가게 이름과 동사를 따로 옮긴다 ('🏬 타임커넥트 정보 보기')
+      ? '<span data-ps data-ko data-n="' + esc(cur.name) + '">' + esc(cur.name) + '</span> <strong>' + esc(action) + '</strong>' : !familiar && cur.kind === 'shop' && cur.label.startsWith(cur.name + ' ') ? '<span data-ps data-ko data-n="' + esc(cur.name) + '">' + esc(cur.name) + '</span> <span>' + esc(cur.label.slice(cur.name.length + 1)) + '</span>' : esc(familiar || cur.label)); // 17차: 가게 이름과 동사를 따로 옮긴다 ('🏬 타임커넥트 정보 보기'). 29차: data-n 원래 이름 (F 단추가 같은 읽기를 쓴다, public/ui/nearby.js caption)
     if (ph !== lastPh) {
       lastPh = ph;
       prompt.classList.toggle('ci-store', !!door);

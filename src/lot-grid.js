@@ -2,7 +2,7 @@ import { DataTexture, LinearFilter, RepeatWrapping } from 'three';
 
 // How the open ground between the pavement and the buildings is laid: which way its courses run and what it is made of.
 // One texel is 125 m of ground, a quarter of a chunk. The texture repeats every 4 km, far beyond the chunks with footprints.
-// r: direction of the walls around it, 0 to 90 degrees. g: 0 stone, 1 poured concrete, 2 small blocks. The material is an estimate.
+// r: direction of the walls around it, 0 to 90 degrees. g: 0 stone, 1 poured concrete, 2 small blocks, 3 rough palace slabs. The material is an estimate.
 // a: share of the texel inside the grounds of a palace, a shrine or a tomb.
 // b: how bare the ground is, 255 without buildings or avenues. Read between the texels, so a yard has no straight edge.
 const N = 32;

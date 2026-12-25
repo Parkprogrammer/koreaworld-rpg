@@ -188,6 +188,14 @@ if (packs) {
     const sheet = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), used = [...new Set(m.shells[0])], y = Math.max(...used.map(i => m.position[i * 3 + 1])), high = used.filter(i => m.position[i * 3 + 1] > y - .13), mean = c => high.reduce((k, i) => k + m.position[i * 3 + c], 0) / high.length, from = new THREE.Vector3(mean(0), y - .105, mean(2)); let gone = 0, all = 0;
     for (let up = 41; up < 90; up += 8) for (let a = 0; a < 360; a += 10 / Math.cos(up / 57.3)) { all++; const e = up / 57.3, d = new THREE.Vector3(Math.sin(a / 57.3) * Math.cos(e), Math.sin(e), Math.cos(a / 57.3) * Math.cos(e)); if (!new THREE.Raycaster(from, d).intersectObject(sheet).length) gone++; }
     assert(gone < all * .12, `${style} from afar: ${(gone / all * 100).toFixed()} % of the crown is open`); }
+  // a curtain fringe covers the forehead from afar as it does close up; its sheet used to end at the hairline and left single strands afloat on the skin
+  for (const style of ['leaf', 'part-perm']) {
+    const m = (await P.harvest({ ...look, hair: { ...look.hair, style } }, '', true)).kinds.hair, used = [...new Set(m.shells[0])], top = Math.max(...used.map(i => m.position[i * 3 + 1])), z = Math.max(...used.map(i => m.position[i * 3 + 2]));
+    const low = used.filter(i => m.position[i * 3 + 2] > z - .06 && Math.abs(m.position[i * 3]) < .06).map(i => top - m.position[i * 3 + 1]); assert(Math.max(...low) > .1, `${style} from afar: the fringe ends ${(Math.max(...low) * 100).toFixed(1)} cm below the top`); }
+  // the ends of hanging hair thin out from afar: the lowest points of its sheet carry the ends in the picture of the strands. A hem of full hair looked cut with a knife
+  for (const style of ['bob', 'long', 'mid', 'wolf', 's-wave', 'perm']) {
+    const m = (await P.harvest({ ...look, hair: { ...look.hair, style } }, '', true)).kinds.hair, used = [...new Set(m.shells[0])], end = used.filter(i => m.uv[i * 2 + 1] > .85), y = i => m.position[i * 3 + 1], low = used.sort((a, b) => y(a) - y(b)).slice(0, 3);
+    assert(end.length >= 10 && low.every(i => end.includes(i)), `${style} from afar: only ${end.length} thinning ends`); }
   // a wide skirt is gathered under a long coat, but on the lap it lies as wide as without one (the knees came through), and past the thighs it is folded in
   for (const skirt of ['skirt-pleats', 'skirt-long']) for (const light of [true, false]) {
     const seated = async over => { const h = await P.harvest({ ...look, wear: ['leggings', skirt, 'sweater', over].map(name => ({ name })) }, 'sit', light), c = h.kinds.cloth, s = h.slots.findIndex(u => u.map?.startsWith?.(skirt)), x = []; for (let i = 0; i < c.slot.length; i++) if (c.slot[i] === s) x.push(c.position.slice(i * 3, i * 3 + 3)); assert(x.length > 100, `${skirt}: ${x.length} points found`); return x; };

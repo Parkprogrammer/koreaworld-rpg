@@ -81,12 +81,12 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
           else if (sitting) habits.parked.push([mine.name, mine.colour, .34, .02, 0, c.st?.tableYaw == null ? c.st?.seatHeight || 0 : 0]);
           else keep('own', mine.gesture, 'R', { need: mine.name, colour: mine.colour });
         }
-        const sbg = c.sbg | 0;
+        const sbg = c.sbg | 0, buy = c.buy?.code === sbg ? c.buy : null;          // buy: carried out of a shop (npc/purchase.js)
         if (sbg && sbg < 4) {
-          const [name, colour] = sbg === 1 ? ['grocery-bag', '#1b1b1d'] : sbg === 2 ? ['grocery-bag', '#e9e8e2'] : ['shopping-bag', SACKS[(q >>> 9) % 5]];
+          const [name, colour] = buy ? [buy.id, buy.colour] : sbg === 1 ? ['grocery-bag', '#1b1b1d'] : sbg === 2 ? ['grocery-bag', '#e9e8e2'] : ['shopping-bag', SACKS[(q >>> 9) % 5]];
           if (sitting) { habits.parked.push([name, colour, .34, .3, 0, 0]); habits.drawn |= DRAWN.bag; } else if (keep('shopping', 'bag', 'L', { need: name, colour })) habits.drawn |= DRAWN.bag;
-        } else if (sbg && !sitting && keep('cup', 'cup', 'L', { need: sbg === 4 ? 'cup-iced' : 'cup' })) {
-          habits.drawn |= DRAWN.bag; sip -= dt; if (sip < 0 && !c.w) { sip = 16 + (q >>> 3) % 21; acts.start('sip', { side: kept.get('cup').side, need: sbg === 4 ? 'cup-iced' : 'cup' }); }
+        } else if (sbg && !sitting && keep('cup', 'cup', 'L', { need: buy ? buy.id : sbg === 4 ? 'cup-iced' : 'cup', colour: buy?.colour })) {
+          habits.drawn |= DRAWN.bag; sip -= dt; if (sip < 0 && !c.w) { sip = 16 + (q >>> 3) % 21; if (!buy || buy.sip) acts.start('sip', { side: kept.get('cup').side, need: buy ? buy.id : sbg === 4 ? 'cup-iced' : 'cup', colour: buy?.colour }); }
         }
         if (c.smk && !moving && !sitting) { const a = keep('smoke', 'smoke', 'L', { seconds: Infinity }); if (a) { if (c.smP != null) a.t = 3 + 1.6 * c.smP; else if (a.t > 11) a.t = 0; } }          // npc.js breathes out every 11 seconds
         if (c.snack > 0 && !moving) keep('snack', 'snack', 'R');
