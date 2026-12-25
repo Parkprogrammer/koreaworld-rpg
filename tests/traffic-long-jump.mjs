@@ -32,7 +32,9 @@ import { createTrafficManager } from '../src/traffic/index.js';
   // bucket exists), so it is part of the build, not a later writer. It must keep away from the buckets.
   const RAMPS = path.join('public', 'traffic-ext', 'ramp-traffic.js');
   const buildStep = f => f === RAMPS && /mapRoads\?\.ports\?\.connectRamps\(mapRoads,\s*nodes,\s*edges,\s*mkEdge\)/.test(mgr + (fs.existsSync('src/traffic/road-graph.js') ? fs.readFileSync('src/traffic/road-graph.js', 'utf8') : '')) && !/edgeBuckets|\bedges\.push\(/.test(fs.readFileSync(f, 'utf8'));
-  const bad = files.filter(f => /\bgraph\b/.test(fs.readFileSync(f, 'utf8')) && /(edges|nodes)\.push\(|edgeBuckets\b[^;]*\b(push|set)\(/.test(fs.readFileSync(f, 'utf8')) && !delegated(f) && !buildStep(f));
+  // eachNear(edgeBuckets, ...) only reads the buckets: what its callback collects is the caller's own list.
+  const writes = src => /(edges|nodes)\.push\(|edgeBuckets\b[^;]*\b(push|set)\(/.test(src.replace(/\beachNear\(edgeBuckets\b/g, 'eachNear('));
+  const bad = files.filter(f => { const src = fs.readFileSync(f, 'utf8'); return /\bgraph\b/.test(src) && writes(src) && !delegated(f) && !buildStep(f); });
   assert.deepEqual(bad, [], `out-of-bundle modules writing the traffic graph (only refreshRegional, directly or through regional.js createQueues().attach with the manager's KB, may add regional edges): ${bad.join(', ')}`);
   console.log('[PASS] 1. no out-of-bundle writer of the traffic graph besides the manager\'s own regional attach');
 }
