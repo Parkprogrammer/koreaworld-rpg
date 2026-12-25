@@ -109,8 +109,9 @@ export function createDuty(c) {
 
   async function start(role) {
     const R = ROLES[role]; if (!R) return false;
-    if (now) { if (now.role === role) { stop('퇴근했습니다'); return false; } stop(''); }
-    if (st.metro && role !== 'metro' && role !== 'ktx' || st.airRide || st.stay || st.airCabin || !['walk', 'drive'].includes(st.mode) || c.coll?.airport?.inside && role !== 'pilot') { say('밖에 나와서 출근할 수 있어요'); return false; }
+    if (now?.role === role) { stop('퇴근했습니다'); return false; }
+    if (st.metro && role !== 'metro' && role !== 'ktx' || st.airRide || st.stay || st.airCabin || !['walk', 'drive'].includes(st.mode) || c.coll?.airport?.inside && role !== 'pilot') { say('밖에 나와서 출근할 수 있어요'); return false; } // 옮기지 못하면 하던 근무를 그대로 이어 간다
+    if (now) stop('');
     const [M, q] = await Promise.all([R.module(), G().ensureQuests(), R.car ? G().ensureFleet?.() : null]); if (now) return false;
     const p = me(), base = R.post?.map(k => c.dispatch.nearest?.(k, p.x, p.z, 60000)).filter(Boolean).sort((a, b) => a.d - b.d)[0];
     now = { role, at: Date.now(), count: 0, earned: 0, wait: 8, slot: -1, call: null, ring: null, unit: base?.name || '', base, m: { kind: 'duty', duty: true, idle: true, x: NaN, z: NaN, step, on: a => { const f = now?.m.acts.find(x => x[0] === a)?.[2]; if (f) { f(); return true; } return a === 'off'; } } };
