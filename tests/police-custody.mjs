@@ -7,7 +7,7 @@ import { createService, doorstep, HOLD } from '../public/traffic-ext/custody.js'
 import { custodyRoom, SPOT, W, D } from '../public/life/custody-room.js';
 import { decorMaterial, joinMeshes, turnRange } from '../public/traffic-ext/patrol-cabin.js';
 import { inside, pushOut } from '../public/life/stay-room.js';
-import { doorOf } from '../public/life/building-door.js';
+import { doorOf, doorway } from '../public/life/building-door.js';
 import { findPath, clear } from '../public/traffic-ext/emergency-crew.js';
 
 const sample = (e, i, o) => { const s = i[0]; o[0] = e.x0 + e.dx0 * s; o[1] = e.z0 + e.dz0 * s; o[2] = e.dx0; o[3] = e.dz0; };
@@ -32,6 +32,14 @@ const road = { L: 200, w: 8, x0: 0, z0: 0, dx0: 1, dz0: 0 };
   const c = doorOf(base, { ...town(main, box(-22, 11, 22, 16)), road: south }); assert.ok(c && c.z < 11 && Math.abs(c.x) > 20 || c?.z < -10, '앞이 막히면 다른 벽 ' + JSON.stringify(c));
   assert.ok(doorOf({ x: 0, z: 0 }, { ...town(box(-2, -2, 2, 2), box(10, -10, 40, 10)), road: south }).x > 9, '초소가 아니라 본관'); assert.equal(doorOf(base, { ...town(), road: south }), null);
   assert.ok(Math.abs(doorOf(base, { ...town(main), road: south, lane: (x, z) => z > 12 }).z) < 12, '차도 위에는 세우지 않는다');
+}
+
+// ---- 문을 그려 둔 건물은 그 문 앞이 먼저다 ----
+{
+  const base = { x: 0, z: 0 }; let shut = false, door = { x: 5, z: 11, nx: 0, nz: 1, yaw: 0 };
+  globalThis.__game = { heightAt: () => 0, streamer: { collider: { hits: (p, r) => shut && p.z > 12, push: () => null } }, traffic: { dispatch: { doors: { entrance: b => b === base ? door : null } } } };
+  const a = doorway(base, true); assert.ok(a.x === 5 && a.z > 12 && a.z < 14 && a.yaw === 0 && Number.isFinite(a.cam)); shut = true; assert.equal(doorway(base, true).z, 11, '앞이 막히면 문 바로 밖');
+  shut = false; door = null; assert.equal(doorway({ x: 9, z: 9 }, true), null); delete globalThis.__game;
 }
 
 // ---- 감방: 닫힌 문은 막고 열린 문은 지나간다 ----

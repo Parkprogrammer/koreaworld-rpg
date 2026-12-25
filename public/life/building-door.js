@@ -61,6 +61,9 @@ export function doorway(base, fresh = false) {
   const g = globalThis.__game, S = g?.streamer, C = S?.collider; if (!base || !C?.hits || !C.push) return null;
   const key = base.x + ',' + base.z, was = known.get(key); if (was && !fresh) return { ...was };
   const p = { x: 0, z: 0 }, hits = (x, z, r) => { p.x = x; p.z = z; return C.hits(p, r); };
+  // 문을 그려 둔 건물이면 그 문 앞 (dispatch.doors.entrance: { x, z, nx, nz, yaw }, 문 바로 밖)
+  const E = g.traffic?.dispatch?.doors?.entrance?.(base);
+  if (E) { const k = OUT[0] - OUT[1], far = hits(E.x + E.nx * k, E.z + E.nz * k, .5) ? 0 : k, d = look({ x: E.x + E.nx * far, z: E.z + E.nz * far, yaw: E.yaw ?? atan2(E.nx, E.nz) }, hits); known.set(key, d); return { ...d }; }
   const wall = (x, z) => { p.x = x; p.z = z; return C.hits(p, .05, null) ? C.push(p, .05)?.b?.pts || null : null; };
   const d = doorOf(base, { hits, wall, road: (x, z) => S.nearestRoad?.(x, z, 260), lane: (x, z) => !!C.inTrafficLane?.(x, z, g.heightAt(x, z)) });
   if (d) known.set(key, d); const at = d || was; return at ? { ...at } : null;
