@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3158,
-  "layer2Assets": 3053,
+  "totalAssets": 3161,
+  "layer2Assets": 3056,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -46587,6 +46587,64 @@
       ]
     },
     {
+      "path": "models/heroes/pangyo1-campus.glb",
+      "watermarkId": "models/heroes/pangyo1-campus.glb",
+      "sha256": "a5420af50f358e0ae275d443970c7620cf5b3e101e0ae80f418d4bb00ff7638b",
+      "bytes": 574360,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2511,
+      "matchedBits": 2297,
+      "matchRate": 0.914775,
+      "zScore": 41.5686,
+      "tris": 15715,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-eastrow.glb",
+      "watermarkId": "models/heroes/pangyo1-eastrow.glb",
+      "sha256": "ed99e4c1d6b68bc450d0c982caa3b68119b96c4e0ecf6f86ed552fb1f0e38c92",
+      "bytes": 452632,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2211,
+      "matchedBits": 2204,
+      "matchRate": 0.996834,
+      "zScore": 46.7235,
+      "tris": 12344,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/pangyo1-innovalley.glb",
       "watermarkId": "models/heroes/pangyo1-innovalley.glb",
       "sha256": "218a83f298c86f0b017ccc5f879d24978b8fea6e39cc9c29f9ce7e2e7b9ab8b1",
@@ -46716,6 +46774,35 @@
       "matchRate": 0.962092,
       "zScore": 53.9125,
       "tris": 19876,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-uspace.glb",
+      "watermarkId": "models/heroes/pangyo1-uspace.glb",
+      "sha256": "588eb2cb165aa601c5257b02ec9ba77004f4d8fd4fbe50e5c2e2aa384ded9889",
+      "bytes": 572420,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2772,
+      "matchedBits": 2700,
+      "matchRate": 0.974026,
+      "zScore": 49.9147,
+      "tris": 14808,
       "quantTransforms": [
         {
           "s": [
