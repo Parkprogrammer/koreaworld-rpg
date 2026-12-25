@@ -148,7 +148,7 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
         if (deep) { const c = dot0(o, m) > .8 && front > 0 ? max(0, o.v - 2) : 0; if (c < sp) { sp = c; who = o.kind; ag._wr = o.ref; whoV = o.v; } }
         continue;
       }
-      const other = o.ref?.ru && o.ref.slot != null; if (other && o.v < .5 && v < .5 && ag.order < o.ref.order && near > .02) continue; // 급한 차끼리 서로 기다리지 않는다
+      const other = o.ref?.ru && o.ref.slot != null && !o.ref.yard; if (other && o.v < .5 && v < .5 && ag.order < o.ref.order && near > .02) continue; // 급한 차끼리 서로 기다리지 않는다
       const dot = o.tx * m[7] + o.tz * m[8], same = dot > .8 && o.v > .3 && (front > ag.len * .5 || !ag.cv);
       const olen = o.len + (same || o.v < 1.5 || dot < -.8 ? 0 : o.v * 1.4); // 가로지르거나 도는 안쪽으로 오는 차: 먼저 지나가려면 앞뒤로 0.7초씩은 남아야 한다
       let hit = Infinity;
@@ -163,6 +163,7 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
     ag._who = who; ag._whoV = whoV; ag.rhT = sp < .5 ? (ag.rhT || 0) + 1 / 30 : 0;
     if (v > 4 && ag.rh) ag.rh.n = 0; // rh.n: 비집고 나가기를 해 본 횟수
     if (ag.rhT > 6) { ag.rhX = 5; ag.rhT = 1; if (ag.rh) ag.rh.n = min(3, (ag.rh.n || 0) + 1); } else if (ag.rhX > 0) ag.rhX -= 1 / 30;
+    if (ag.em?.search && !ag.yard) return 0; // 빠져나갈 길을 찾는 동안(bypass.js)에는 서 있는다
     if (ag.rhG > 0) return 0; // 물러나는 중에는 다시 다가가지 않는다
     return sp;
   }
@@ -202,7 +203,7 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
   function back(ag, e, dt) {
     const m = ag.motion, stop = () => { ag.rhG = 0; return 0; };
     const cv = ag.cv, from = cv ? cv[7] ? 0 : max(0, e.L - cv[6]) : 1; // 도는 중에는 곡선이 시작된 자리(이미 다음 길이면 그 길의 처음)까지만 물러난다
-    if (cv?.[11] || ag.hl && !cv || m[0] < from + .3 || strictNear(ag)) return stop();
+    if (cv?.[11] || ag.hl && !cv || m[0] < from + .3 || strictNear(ag) || ag.em?.search) return stop();
     if (!(ag.rhG > 0)) {
       const w = ag._wr, q = w?.motion; if (!(ag.rhT > 1.2) || ag._who !== 0 || ag._whoV > .6 || !q) return 0;
       const gap = abs((q[4] - m[4]) * m[7] + (q[6] - m[6]) * m[8]) - (ag.len + w.len * abs(q[7] * m[7] + q[8] * m[8])) / 2; const far = 5 + 4 * (ag.rh?.n || 0); if (gap > far - .5) return 0; // 거듭 막히면 더 멀리 물러나 다른 틈을 찾는다
