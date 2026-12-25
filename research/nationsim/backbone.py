@@ -30,6 +30,7 @@ import importlib.util
 import json
 import math
 import os
+import re
 import signal
 import struct
 import subprocess
@@ -865,6 +866,108 @@ def _check_mind_json_tree(
     return f"{path} has unsupported value type"
 
 
+_DECISION_STUDIO_TEMPLATE_IDS = frozenset({
+    "seoul_transit_climate_card",
+    "retail_dining_price_promo",
+    "youth_housing_jeonse_wolse",
+    "digital_ai_subscription",
+    "senior_smart_care",
+    "regional_relocation_incentive",
+})
+_DECISION_STUDIO_DOMAINS = frozenset({"spending", "commute", "housing", "civic", "media", "micro_econ"})
+_DECISION_STUDIO_NORMS = frozenset({
+    "mutual_aid",
+    "senior_check_in",
+    "heat_safety",
+    "transit_etiquette",
+    "shop_solidarity",
+})
+_COHORT_STRING_FILTER_KEYS = (
+    "sido",
+    "gu",
+    "ageBand",
+    "sex",
+    "incomeTier",
+    "housingTenure",
+    "householdType",
+    "ksic",
+    "ksco",
+    "role",
+    "speechRegister",
+)
+_MAX_ABS_PPI_VALUE = 1e12
+_KNOWN_BENCHMARK_CELL_IDS = frozenset({
+    "kostat_2024_life_satisfaction",
+    "kosis_life_satisfaction",
+    "life_satisfaction",
+    "kostat_2024_loneliness_rate",
+    "kosis_loneliness_rate",
+    "loneliness_rate",
+    "kdca_2024_stress_perception_rate",
+    "kdca_stress_perception",
+    "stress_perception_rate",
+    "son2025_daily_contacts_mean",
+    "son2025_daily_contacts",
+    "daily_contacts_mean",
+    "kmp_2024_2025_generative_ai_use",
+    "kmp_generative_ai_use",
+    "generative_ai_use",
+    "kmp_2024_2025_short_form_video_use",
+    "kmp_short_form_video_use",
+    "short_form_video_use",
+    "mois_2024_adult_age_band_shares",
+    "kosis_adult_age_band_shares",
+    "kostat_2024_one_person_household_share",
+    "one_person_household_share",
+    "kostat_2025_housing_tenure_shares",
+    "housing_tenure_shares",
+    "kostat_2024_fertility_tfr",
+    "fertility_tfr",
+    "kostat_2025_seoul_employment_rate",
+    "seoul_employment_rate",
+    "kostat_2024_affect_by_income",
+    "affect_by_income",
+})
+_JS_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\ufeff]")
+_JS_BANNED_PUNCT_RE = re.compile("[\u2013\u2014\u00b7]")
+_ORACLE_RCT_WORD_RE = re.compile(r"\brct\b")
+
+
+def _utf16_len(s: str) -> int:
+    return len(s.encode("utf-16-le", errors="surrogatepass")) // 2
+
+
+def _is_js_int(val: Any) -> bool:
+    if isinstance(val, bool):
+        return False
+    if isinstance(val, int):
+        return abs(val) <= _MAX_SAFE_JS_INT
+    if isinstance(val, float):
+        return math.isfinite(val) and val.is_integer() and abs(val) <= _MAX_SAFE_JS_INT
+    return False
+
+
+def _slice_utf16_safe(s: str, max_units: int) -> str:
+    if _utf16_len(s) <= max_units:
+        return s
+    units = 0
+    out: list[str] = []
+    for ch in s:
+        u = 2 if ord(ch) > 0xFFFF else 1
+        if units + u > max_units:
+            break
+        out.append(ch)
+        units += u
+    return "".join(out)
+
+
+def _scrub_js_text(raw: str, max_units: int = 160) -> str:
+    cleaned = _JS_BANNED_PUNCT_RE.sub(",", raw)
+    cleaned = _JS_CONTROL_CHAR_RE.sub(" ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return _slice_utf16_safe(cleaned, max_units).strip()
+
+
 def _validate_decision_studio_payload(payload: Any) -> str | None:
     if not isinstance(payload, dict):
         return "decision studio payload must be a JSON object"
@@ -872,14 +975,9 @@ def _validate_decision_studio_payload(payload: Any) -> str | None:
     if tree_err is not None:
         return _scrub_validation_detail(tree_err)
 
-    tpl = payload.get("templateId") if "templateId" in payload else payload.get("template")
-    if tpl is not None:
-        if not isinstance(tpl, str) or not tpl.strip() or len(tpl) > 64 or _has_control_chars(tpl):
-            return _scrub_validation_detail("templateId must be a non-empty string up to 64 characters")
-
     waves = payload.get("waves")
     if waves is not None:
-        if isinstance(waves, bool) or not isinstance(waves, int) or waves < 1 or waves > 12:
+        if not _is_js_int(waves) or int(waves) < 1 or int(waves) > 12:
             return _scrub_validation_detail("waves must be an integer in [1, 12]")
 
     seeds = payload.get("seeds")
@@ -887,44 +985,119 @@ def _validate_decision_studio_payload(payload: Any) -> str | None:
         if not isinstance(seeds, list) or len(seeds) < 1 or len(seeds) > 5:
             return _scrub_validation_detail("seeds must be an array of 1 to 5 integers")
         for i, sv in enumerate(seeds):
-            if isinstance(sv, bool) or not isinstance(sv, int) or abs(sv) > _MAX_SAFE_JS_INT:
+            if not _is_js_int(sv):
                 return _scrub_validation_detail(f"seeds[{i}] must be a safe integer")
+    else:
+        seed = payload.get("seed")
+        if seed is not None:
+            if not _is_js_int(seed):
+                return _scrub_validation_detail("seed must be a safe integer")
 
-    seed = payload.get("seed")
-    if seed is not None:
-        if isinstance(seed, bool) or not isinstance(seed, int) or abs(seed) > _MAX_SAFE_JS_INT:
-            return _scrub_validation_detail("seed must be a safe integer")
+    raw_tpl = payload["templateId"] if "templateId" in payload else payload.get("template")
+    raw_arms = payload.get("arms")
+    has_arms = raw_arms is not None
 
-    max_cit = payload.get("maxCitizens")
-    if max_cit is not None:
-        if isinstance(max_cit, bool) or not isinstance(max_cit, int) or max_cit < 1 or max_cit > 360:
-            return _scrub_validation_detail("maxCitizens must be an integer in [1, 360]")
+    template_id = "seoul_transit_climate_card"
+    if raw_tpl is not None:
+        if not isinstance(raw_tpl, str) or not raw_tpl.strip() or _utf16_len(raw_tpl) > 64:
+            return _scrub_validation_detail("templateId must be a non-empty string up to 64 characters")
+        trimmed_tpl = raw_tpl.strip()
+        template_id = _scrub_js_text(trimmed_tpl, 64)
+        if trimmed_tpl in _FORBIDDEN_JSON_KEYS or template_id in _FORBIDDEN_JSON_KEYS:
+            return _scrub_validation_detail(f"templateId '{template_id}' is forbidden")
+    elif has_arms:
+        template_id = "custom"
 
-    cohort = payload.get("cohort")
-    if cohort is not None:
-        if not isinstance(cohort, dict):
-            return _scrub_validation_detail("cohort must be a plain object")
-        c_max = cohort.get("maxCitizens")
-        if c_max is not None:
-            if isinstance(c_max, bool) or not isinstance(c_max, int) or c_max < 1 or c_max > 360:
-                return _scrub_validation_detail("cohort.maxCitizens must be an integer in [1, 360]")
+    raw_target = payload.get("targetOptionId")
+    if raw_target is not None:
+        if not isinstance(raw_target, str):
+            return _scrub_validation_detail("targetOptionId must be a string")
+        if raw_target.strip():
+            trimmed_tid = raw_target.strip()
+            clean_tid = _scrub_js_text(trimmed_tid, 48)
+            if trimmed_tid in _FORBIDDEN_JSON_KEYS or clean_tid in _FORBIDDEN_JSON_KEYS:
+                return _scrub_validation_detail(f"targetOptionId '{clean_tid}' is forbidden")
 
-    arms = payload.get("arms")
-    if arms is not None:
-        if not isinstance(arms, list) or len(arms) < 1 or len(arms) > 4:
+    if template_id == "custom" or has_arms:
+        raw_domain = payload.get("domain")
+        if raw_domain is not None:
+            if not isinstance(raw_domain, str) or raw_domain not in _DECISION_STUDIO_DOMAINS:
+                return _scrub_validation_detail("domain must be a valid behavioral domain")
+        raw_norm = payload.get("primaryNorm")
+        if raw_norm is not None:
+            if not isinstance(raw_norm, str) or raw_norm not in _DECISION_STUDIO_NORMS:
+                return _scrub_validation_detail("primaryNorm must be a valid civic norm")
+        if not isinstance(raw_arms, list) or len(raw_arms) < 1 or len(raw_arms) > 4:
             return _scrub_validation_detail("arms must be an array of 1 to 4 arm objects")
-        for i, arm in enumerate(arms):
+        seen_arm_ids: set[str] = set()
+        for i, arm in enumerate(raw_arms):
             if not isinstance(arm, dict):
                 return _scrub_validation_detail(f"arms[{i}] must be a plain object")
+            raw_aid = arm.get("id")
+            if isinstance(raw_aid, str) and raw_aid.strip():
+                trimmed_aid = raw_aid.strip()
+                arm_id = re.sub(r"\s+", "_", _scrub_js_text(trimmed_aid, 48))
+                if trimmed_aid in _FORBIDDEN_JSON_KEYS or arm_id in _FORBIDDEN_JSON_KEYS:
+                    return _scrub_validation_detail(f"arms[{i}].id '{arm_id}' is forbidden")
+            else:
+                arm_id = "control" if i == 0 else f"treatment_{i}"
+            if arm_id in seen_arm_ids:
+                return _scrub_validation_detail(f"duplicate arm id: {arm_id}")
+            seen_arm_ids.add(arm_id)
             opts = arm.get("options")
             if not isinstance(opts, list) or len(opts) < 2 or len(opts) > 6:
                 return _scrub_validation_detail(f"arms[{i}].options must contain 2 to 6 options")
+            seen_opt_ids: set[str] = set()
+            for j, opt in enumerate(opts):
+                if not isinstance(opt, dict):
+                    return _scrub_validation_detail(f"option[{j}] must be a plain object")
+                raw_oid = opt.get("id")
+                if isinstance(raw_oid, str) and raw_oid.strip():
+                    trimmed_oid = raw_oid.strip()
+                    opt_id = re.sub(r"\s+", "_", _scrub_js_text(trimmed_oid, 48))
+                    if trimmed_oid in _FORBIDDEN_JSON_KEYS or opt_id in _FORBIDDEN_JSON_KEYS:
+                        return _scrub_validation_detail(f"option[{j}].id '{opt_id}' is forbidden")
+                else:
+                    opt_id = f"opt_{j + 1}"
+                if opt_id in seen_opt_ids:
+                    return _scrub_validation_detail(f"duplicate option id '{opt_id}' in arm '{arm_id}'")
+                seen_opt_ids.add(opt_id)
+    else:
+        if template_id not in _DECISION_STUDIO_TEMPLATE_IDS:
+            return _scrub_validation_detail(f"unknown templateId '{template_id}'")
 
-    for str_key in ("domain", "primaryNorm", "targetOptionId"):
-        v = payload.get(str_key)
-        if v is not None:
-            if not isinstance(v, str) or not v.strip() or len(v) > 48 or _has_control_chars(v):
-                return _scrub_validation_detail(f"{str_key} must be a non-empty string up to 48 characters")
+    cohort = payload.get("cohort")
+    cohort_dict: dict[str, Any] = {}
+    if cohort is not None:
+        if not isinstance(cohort, dict):
+            return _scrub_validation_detail("cohort must be a plain object")
+        cohort_dict = cohort
+        for fk in _COHORT_STRING_FILTER_KEYS:
+            fv = cohort_dict.get(fk)
+            if fv is not None:
+                arr = fv if isinstance(fv, list) else [fv]
+                if len(arr) > 32:
+                    return _scrub_validation_detail(f"cohort.{fk} exceeds 32 items")
+                for idx, item in enumerate(arr):
+                    if not isinstance(item, str):
+                        return _scrub_validation_detail(f"cohort.{fk}[{idx}] must be a string")
+        emp = cohort_dict.get("employed")
+        if emp is not None and not isinstance(emp, bool):
+            return _scrub_validation_detail("cohort.employed must be a boolean")
+        panel = cohort_dict.get("panel")
+        weighting = cohort_dict.get("weighting")
+        w_raw = panel if panel is not None else (weighting if weighting is not None else "kosis_adult")
+        if w_raw not in ("kosis_adult", "unweighted"):
+            return _scrub_validation_detail("cohort.panel must be 'kosis_adult' or 'unweighted'")
+        src_raw = cohort_dict.get("source")
+        s_raw = src_raw if src_raw is not None else "deep_personas"
+        if s_raw not in ("deep_personas", "live_minds", "hybrid"):
+            return _scrub_validation_detail("cohort.source must be 'deep_personas', 'live_minds', or 'hybrid'")
+
+    raw_max = payload.get("maxCitizens") if payload.get("maxCitizens") is not None else cohort_dict.get("maxCitizens")
+    if raw_max is not None:
+        if not _is_js_int(raw_max) or int(raw_max) < 1 or int(raw_max) > 360:
+            return _scrub_validation_detail("maxCitizens must be an integer in [1, 360]")
 
     return None
 
@@ -936,23 +1109,15 @@ def _validate_ppi_calibrate_payload(payload: Any) -> str | None:
     if tree_err is not None:
         return _scrub_validation_detail(tree_err)
 
-    mode = payload.get("mode")
-    if mode is not None and mode not in ("direct", "benchmark"):
-        return _scrub_validation_detail("mode must be 'direct' or 'benchmark'")
-
     alpha = payload.get("alpha")
     if alpha is not None:
         if isinstance(alpha, bool) or not isinstance(alpha, (int, float)) or not _is_finite_num(alpha) or float(alpha) < 0.001 or float(alpha) > 0.5:
             return _scrub_validation_detail("alpha must be a finite number in [0.001, 0.5]")
 
-    cell_id = payload.get("benchmarkCellId") if "benchmarkCellId" in payload else payload.get("cellId")
-    if cell_id is not None:
-        if not isinstance(cell_id, str) or not cell_id.strip() or len(cell_id) > 64 or _has_control_chars(cell_id):
-            return _scrub_validation_detail("benchmarkCellId must be a non-empty string up to 64 characters")
-
-    scale_type = payload.get("scaleType")
-    if scale_type is not None and scale_type not in ("proportion", "percent", "likert10", "continuous"):
-        return _scrub_validation_detail("scaleType must be one of proportion, percent, likert10, continuous")
+    seed = payload.get("seed")
+    if seed is not None:
+        if not _is_js_int(seed):
+            return _scrub_validation_detail("seed must be a safe integer")
 
     inc_cov = payload.get("includeCoverageCheck")
     if inc_cov is not None and not isinstance(inc_cov, bool):
@@ -960,77 +1125,109 @@ def _validate_ppi_calibrate_payload(payload: Any) -> str | None:
 
     cov_trials = payload.get("coverageTrials")
     if cov_trials is not None:
-        if isinstance(cov_trials, bool) or not isinstance(cov_trials, int) or cov_trials < 50 or cov_trials > 500:
+        if not _is_js_int(cov_trials) or int(cov_trials) < 50 or int(cov_trials) > 500:
             return _scrub_validation_detail("coverageTrials must be an integer in [50, 500]")
 
-    seed = payload.get("seed")
-    if seed is not None:
-        if isinstance(seed, bool) or not isinstance(seed, int) or abs(seed) > _MAX_SAFE_JS_INT:
-            return _scrub_validation_detail("seed must be a safe integer")
+    cell_id = payload["benchmarkCellId"] if "benchmarkCellId" in payload else payload.get("cellId")
+    cell_resolved = False
+    if cell_id is not None:
+        if not isinstance(cell_id, str) or not cell_id.strip() or _utf16_len(cell_id) > 64:
+            return _scrub_validation_detail("benchmarkCellId must be a non-empty string up to 64 characters")
+        if cell_id.strip() not in _KNOWN_BENCHMARK_CELL_IDS:
+            return _scrub_validation_detail(f"unknown benchmarkCellId: {cell_id.strip()[:48]}")
+        cell_resolved = True
 
-    small_n = payload.get("n")
-    if small_n is not None:
-        if isinstance(small_n, bool) or not isinstance(small_n, int) or small_n < 2 or small_n > 2000:
-            return _scrub_validation_detail("n must be an integer in [2, 2000]")
+    scale_type = payload.get("scaleType")
+    if scale_type is not None and scale_type not in ("proportion", "percent", "likert10", "continuous"):
+        return _scrub_validation_detail("scaleType must be one of proportion, percent, likert10, continuous")
 
-    big_n = payload.get("N")
-    if big_n is not None:
-        if isinstance(big_n, bool) or not isinstance(big_n, int) or big_n < 1 or big_n > 5000:
-            return _scrub_validation_detail("N must be an integer in [1, 5000]")
-
-    corr = payload.get("correlation")
-    if corr is not None:
-        if isinstance(corr, bool) or not isinstance(corr, (int, float)) or not _is_finite_num(corr) or float(corr) < -1.0 or float(corr) > 1.0:
-            return _scrub_validation_detail("correlation must be a finite number in [-1, 1]")
-
-    for num_key in ("twinBias", "priorWaveMean", "currentWaveMean"):
+    for num_key in ("priorWaveMean", "currentWaveMean"):
         v = payload.get(num_key)
         if v is not None:
-            if isinstance(v, bool) or not isinstance(v, (int, float)) or not _is_finite_num(v):
-                return _scrub_validation_detail(f"{num_key} must be a finite number")
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not _is_finite_num(v) or abs(float(v)) > _MAX_ABS_PPI_VALUE:
+                return _scrub_validation_detail(f"{num_key} must be a finite number within allowed magnitude")
 
-    def _pick_first(keys: tuple[str, ...]) -> tuple[str | None, Any]:
+    def _pick_first(keys: tuple[str, ...]) -> tuple[bool, str | None, Any]:
         for k in keys:
             if k in payload:
-                return k, payload[k]
-        return None, None
+                return True, k, payload[k]
+        return False, None, None
 
-    k_unlab, v_unlab = _pick_first(("yHatUnlab", "unlabeledPredictions", "twinPredictions"))
-    if k_unlab is not None:
-        if not isinstance(v_unlab, list) or len(v_unlab) < 1 or len(v_unlab) > 5000:
-            return _scrub_validation_detail(f"{k_unlab} length must be between 1 and 5000")
-        for i, item in enumerate(v_unlab):
-            if isinstance(item, bool) or not isinstance(item, (int, float)) or not _is_finite_num(item):
-                return _scrub_validation_detail(f"{k_unlab}[{i}] must be a finite number")
+    has_unlab, k_unlab, v_unlab = _pick_first(("yHatUnlab", "unlabeledPredictions", "twinPredictions"))
+    has_ylab, k_ylab, v_ylab = _pick_first(("yLab", "humanObserved", "labeledObserved"))
+    has_yhatlab, k_yhatlab, v_yhatlab = _pick_first(("yHatLab", "labeledPredictions", "twinLabeledPredictions"))
+    has_direct_arrays = has_ylab or has_yhatlab or has_unlab
 
-    k_ylab, v_ylab = _pick_first(("yLab", "humanObserved", "labeledObserved"))
-    if k_ylab is not None:
+    mode = payload.get("mode")
+    if mode is not None:
+        if mode not in ("direct", "benchmark"):
+            return _scrub_validation_detail("mode must be 'direct' or 'benchmark'")
+        resolved_mode = mode
+    elif not has_direct_arrays and cell_resolved:
+        resolved_mode = "benchmark"
+    else:
+        resolved_mode = "direct"
+
+    if resolved_mode == "benchmark" and not has_direct_arrays:
+        small_n = payload.get("n")
+        if small_n is not None:
+            if not _is_js_int(small_n) or int(small_n) < 2 or int(small_n) > 2000:
+                return _scrub_validation_detail("n must be an integer in [2, 2000]")
+
+        big_n = payload.get("N")
+        if big_n is not None:
+            if not _is_js_int(big_n) or int(big_n) < 1 or int(big_n) > 5000:
+                return _scrub_validation_detail("N must be an integer in [1, 5000]")
+
+        corr = payload.get("correlation")
+        if corr is not None:
+            if isinstance(corr, bool) or not isinstance(corr, (int, float)) or not _is_finite_num(corr) or float(corr) < -1.0 or float(corr) > 1.0:
+                return _scrub_validation_detail("correlation must be a finite number in [-1, 1]")
+
+        twin_bias = payload.get("twinBias")
+        if twin_bias is not None:
+            if isinstance(twin_bias, bool) or not isinstance(twin_bias, (int, float)) or not _is_finite_num(twin_bias) or abs(float(twin_bias)) > _MAX_ABS_PPI_VALUE:
+                return _scrub_validation_detail("twinBias must be a finite number within allowed magnitude")
+    else:
+        if not has_ylab or not has_yhatlab:
+            return _scrub_validation_detail("at least 2 paired labeled observations (yLab, yHatLab) are required")
+        if not has_unlab:
+            return _scrub_validation_detail("at least 1 unlabeled twin prediction (yHatUnlab) are required")
+
         if not isinstance(v_ylab, list) or len(v_ylab) < 2 or len(v_ylab) > 2000:
             return _scrub_validation_detail(f"{k_ylab} length must be between 2 and 2000")
         for i, item in enumerate(v_ylab):
-            if isinstance(item, bool) or not isinstance(item, (int, float)) or not _is_finite_num(item):
-                return _scrub_validation_detail(f"{k_ylab}[{i}] must be a finite number")
+            if isinstance(item, bool) or not isinstance(item, (int, float)) or not _is_finite_num(item) or abs(float(item)) > _MAX_ABS_PPI_VALUE:
+                return _scrub_validation_detail(f"{k_ylab}[{i}] must be a finite number within allowed magnitude")
 
-    k_yhatlab, v_yhatlab = _pick_first(("yHatLab", "labeledPredictions", "twinLabeledPredictions"))
-    if k_yhatlab is not None:
         if not isinstance(v_yhatlab, list) or len(v_yhatlab) < 2 or len(v_yhatlab) > 2000:
             return _scrub_validation_detail(f"{k_yhatlab} length must be between 2 and 2000")
         for i, item in enumerate(v_yhatlab):
-            if isinstance(item, bool) or not isinstance(item, (int, float)) or not _is_finite_num(item):
-                return _scrub_validation_detail(f"{k_yhatlab}[{i}] must be a finite number")
+            if isinstance(item, bool) or not isinstance(item, (int, float)) or not _is_finite_num(item) or abs(float(item)) > _MAX_ABS_PPI_VALUE:
+                return _scrub_validation_detail(f"{k_yhatlab}[{i}] must be a finite number within allowed magnitude")
 
-    if k_ylab is not None and k_yhatlab is not None and len(v_ylab) != len(v_yhatlab):
-        return _scrub_validation_detail(f"{k_ylab} length ({len(v_ylab)}) must equal {k_yhatlab} length ({len(v_yhatlab)})")
+        if len(v_ylab) != len(v_yhatlab):
+            return _scrub_validation_detail(f"{k_ylab} length ({len(v_ylab)}) must equal {k_yhatlab} length ({len(v_yhatlab)})")
 
-    demo = payload.get("demographics")
-    if demo is not None:
-        if not isinstance(demo, list) or len(demo) > 2000 or not all(isinstance(x, dict) for x in demo):
-            return _scrub_validation_detail("demographics must be a list of up to 2000 objects")
+        if not isinstance(v_unlab, list) or len(v_unlab) < 1 or len(v_unlab) > 5000:
+            return _scrub_validation_detail(f"{k_unlab} length must be between 1 and 5000")
+        for i, item in enumerate(v_unlab):
+            if isinstance(item, bool) or not isinstance(item, (int, float)) or not _is_finite_num(item) or abs(float(item)) > _MAX_ABS_PPI_VALUE:
+                return _scrub_validation_detail(f"{k_unlab}[{i}] must be a finite number within allowed magnitude")
 
-    unlab_demo = payload.get("unlabeledDemographics")
-    if unlab_demo is not None:
-        if not isinstance(unlab_demo, list) or len(unlab_demo) > 5000 or not all(isinstance(x, dict) for x in unlab_demo):
-            return _scrub_validation_detail("unlabeledDemographics must be a list of up to 5000 objects")
+        demo = payload.get("demographics")
+        if demo is not None:
+            if not isinstance(demo, list) or len(demo) > 2000 or not all(isinstance(x, dict) for x in demo):
+                return _scrub_validation_detail("demographics must be a list of up to 2000 objects")
+            if len(demo) != len(v_ylab):
+                return _scrub_validation_detail(f"demographics length ({len(demo)}) must match labeled sample length ({len(v_ylab)})")
+
+        unlab_demo = payload.get("unlabeledDemographics")
+        if unlab_demo is not None:
+            if not isinstance(unlab_demo, list) or len(unlab_demo) > 5000 or not all(isinstance(x, dict) for x in unlab_demo):
+                return _scrub_validation_detail("unlabeledDemographics must be a list of up to 5000 objects")
+            if len(unlab_demo) != len(v_unlab):
+                return _scrub_validation_detail(f"unlabeledDemographics length ({len(unlab_demo)}) must match unlabeled sample length ({len(v_unlab)})")
 
     return None
 
@@ -1046,23 +1243,18 @@ def _infer_oracle_decision_studio_spec(prompt: str) -> dict | None:
     )):
         return {"templateId": "seoul_transit_climate_card", "cohort": {"sido": "서울"}, "waves": 4, "seeds": [2026], "maxCitizens": 90}
 
+    # Check specific subscription/SaaS tier pricing before generic "pricing"
     if any(k in p for k in (
-        "가격 인상", "가격 탄력", "프로모션", "할인", "소비자 반응", "구매 의향", "외식 가격", "유통", "시장 반응", "매출", "마케팅",
-        "pricing", "price elasticity", "promotion", "consumer reaction", "market reaction", "retail", "willingness to pay",
+        "구독", "구독료", "요금제", "디지털 서비스", "ai 서비스", "멤버십",
+        "subscription", "saas pricing", "tier pricing", "ai service", "membership fee",
     )):
-        return {"templateId": "retail_dining_price_promo", "waves": 4, "seeds": [2026], "maxCitizens": 90}
+        return {"templateId": "digital_ai_subscription", "waves": 4, "seeds": [2026], "maxCitizens": 90}
 
     if any(k in p for k in (
         "청년 주거 지원", "월세 지원", "전세 지원", "청년 임차", "전월세 지원",
         "youth housing support", "rent subsidy", "jeonse subsidy", "wolse subsidy",
     )):
         return {"templateId": "youth_housing_jeonse_wolse", "waves": 4, "seeds": [2026], "maxCitizens": 90}
-
-    if any(k in p for k in (
-        "구독", "구독료", "요금제", "디지털 서비스", "ai 서비스", "멤버십",
-        "subscription", "saas pricing", "tier pricing", "ai service", "membership fee",
-    )):
-        return {"templateId": "digital_ai_subscription", "waves": 4, "seeds": [2026], "maxCitizens": 90}
 
     if any(k in p for k in (
         "스마트 돌봄", "어르신 돌봄", "노인 돌봄 프로그램", "돌봄 참여",
@@ -1077,9 +1269,18 @@ def _infer_oracle_decision_studio_spec(prompt: str) -> dict | None:
         return {"templateId": "regional_relocation_incentive", "waves": 4, "seeds": [2026], "maxCitizens": 90}
 
     if any(k in p for k in (
-        "의사결정 스튜디오", "코호트", "무작위 대조", "rct", "a/b 테스트", "다중 웨이브", "확산 반응", "정책 반응", "시장 실험", "소비자 실험",
-        "decision studio", "cohort rct", "randomized controlled", "a/b test", "multi-wave diffusion", "policy reaction", "consumer panel",
+        "가격 인상", "가격 탄력", "프로모션", "할인", "소비자 반응", "구매 의향", "외식 가격", "유통", "시장 반응", "매출", "마케팅",
+        "pricing", "price elasticity", "promotion", "consumer reaction", "market reaction", "retail", "willingness to pay",
     )):
+        return {"templateId": "retail_dining_price_promo", "waves": 4, "seeds": [2026], "maxCitizens": 90}
+
+    if (
+        _ORACLE_RCT_WORD_RE.search(p) is not None
+        or any(k in p for k in (
+            "의사결정 스튜디오", "코호트", "무작위 대조", "a/b 테스트", "다중 웨이브", "확산 반응", "정책 반응", "시장 실험", "소비자 실험",
+            "decision studio", "cohort rct", "randomized controlled", "a/b test", "multi-wave diffusion", "policy reaction", "consumer panel",
+        ))
+    ):
         return {"templateId": "retail_dining_price_promo", "waves": 4, "seeds": [2026], "maxCitizens": 90}
 
     return None
@@ -3878,15 +4079,22 @@ class BackboneServer:
                     top_sub_val = av
                     top_sub_label = self._sanitize_oracle_text(str(k), 24)
 
-        w1_pct = round(w1_t * 100.0, 1) if w1_t is not None else None
-        wk_pct = round(wk_t * 100.0, 1) if wk_t is not None else None
-        ate_pp = round(wk_ate * 100.0, 1) if wk_ate is not None else None
+        def _nz(v: float | None) -> float | None:
+            if v is None:
+                return None
+            return 0.0 if v == 0.0 else v
+
+        w1_pct = _nz(round(w1_t * 100.0, 1)) if w1_t is not None else None
+        wk_pct = _nz(round(wk_t * 100.0, 1)) if wk_t is not None else None
+        ate_pp = _nz(round(wk_ate * 100.0, 1)) if wk_ate is not None else None
+        delta_pp = _nz(delta_pp)
         parts = [
             f"[모형 추정 / 의사결정 스튜디오] 시나리오: {name_ko} (코호트 {_fmt_oracle_num(matched)}명, {_fmt_oracle_num(waves)}웨이브 확산).",
             f"처치군 목표 선택률: Wave 1 {_fmt_oracle_num(w1_pct)}% -> Wave {_fmt_oracle_num(waves)} {_fmt_oracle_num(wk_pct)}% (동적 ATE {_fmt_oracle_num(ate_pp)}%p, 사회확산 변화 {_fmt_oracle_num(delta_pp)}%p).",
         ]
         if top_sub_label and top_sub_val is not None:
-            parts.append(f"최대 반응 연령층: {top_sub_label} (ATE {round(top_sub_val * 100.0, 1):+.1f}%p).")
+            sub_pp = _nz(round(top_sub_val * 100.0, 1))
+            parts.append(f"최대 반응 연령층: {top_sub_label} (ATE {sub_pp:+.1f}%p).")
         if top_driver:
             parts.append(f"핵심 행동 요인: {top_driver}.")
         parts.append("(실제 예측이 아닌 모형 추정치입니다.)")

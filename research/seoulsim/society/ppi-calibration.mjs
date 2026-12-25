@@ -25,6 +25,7 @@ export const MAX_ALPHA = 0.5;
 export const MIN_COVERAGE_TRIALS = 50;
 export const MAX_COVERAGE_TRIALS = 500;
 export const DEFAULT_COVERAGE_TRIALS = 200;
+export const MAX_ABS_PPI_VALUE = 1e12;
 
 export const PPI_DISCLAIMER =
   'Prediction-Powered Inference (PPI and PPI++) statistical calibration estimate combining digital twin predictions with paired human anchor observations. Outputs are statistical model estimates with asymptotic confidence intervals, not guarantees under unmeasured distribution shift.';
@@ -56,7 +57,9 @@ function cleanZero(v) {
 function roundN(v, digits = 6) {
   if (!Number.isFinite(v)) return 0;
   const f = 10 ** digits;
-  return cleanZero(Math.round(v * f) / f);
+  const scaled = v * f;
+  if (!Number.isFinite(scaled)) return cleanZero(v);
+  return cleanZero(Math.round(scaled) / f);
 }
 
 function cl(v, lo, hi) {
@@ -86,61 +89,58 @@ function isPlainObj(v) {
   return proto === Object.prototype || proto === null;
 }
 
-function safeReadProp(obj, key) {
-  if (!obj || typeof obj !== 'object') return { ok: true, has: false, val: undefined };
-  if (!Object.hasOwn(obj, key)) return { ok: true, has: false, val: undefined };
-  try {
-    return { ok: true, has: true, val: obj[key] };
-  } catch {
-    return { ok: false, has: true, val: undefined };
-  }
-}
-
-function inspectUntrustedTree(val, pathStr, depth = 0, counter = { n: 0 }) {
-  if (depth > 10) return `${pathStr} exceeds maximum nesting depth`;
+function cloneAndValidateUntrusted(val, pathStr, depth = 0, counter = { n: 0 }) {
+  if (depth > 10) return { ok: false, error: `${pathStr} exceeds maximum nesting depth` };
   counter.n += 1;
-  if (counter.n > 20000) return `${pathStr} exceeds maximum node budget`;
-  if (val === null || val === undefined || typeof val === 'boolean') return null;
+  if (counter.n > 20000) return { ok: false, error: `${pathStr} exceeds maximum node budget` };
+  if (val === null || val === undefined || typeof val === 'boolean') {
+    return { ok: true, value: val };
+  }
   if (typeof val === 'number') {
-    if (!Number.isFinite(val)) return `${pathStr} must be a finite number`;
-    return null;
+    if (!Number.isFinite(val)) return { ok: false, error: `${pathStr} must be a finite number` };
+    return { ok: true, value: cleanZero(val) };
   }
   if (typeof val === 'string') {
-    if (LONE_SURROGATE_RE.test(val)) return `${pathStr} contains invalid surrogate characters`;
-    return null;
+    if (LONE_SURROGATE_RE.test(val)) return { ok: false, error: `${pathStr} contains invalid surrogate characters` };
+    return { ok: true, value: val };
   }
   if (Array.isArray(val)) {
+    const out = new Array(val.length);
     for (let i = 0; i < val.length; i++) {
-      if (!Object.hasOwn(val, i)) return `${pathStr}[${i}] is a sparse array hole`;
+      if (!Object.hasOwn(val, i)) return { ok: false, error: `${pathStr}[${i}] is a sparse array hole` };
       let elem;
       try {
         elem = val[i];
       } catch {
-        return `${pathStr}[${i}] threw while reading`;
+        return { ok: false, error: `${pathStr}[${i}] threw while reading` };
       }
-      const err = inspectUntrustedTree(elem, `${pathStr}[${i}]`, depth + 1, counter);
-      if (err) return err;
+      const res = cloneAndValidateUntrusted(elem, `${pathStr}[${i}]`, depth + 1, counter);
+      if (!res.ok) return res;
+      out[i] = res.value;
     }
-    return null;
+    return { ok: true, value: out };
   }
   if (typeof val === 'object') {
+    if (!isPlainObj(val)) return { ok: false, error: `${pathStr} must be a plain object` };
     const keys = Object.keys(val);
+    const out = {};
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
-      if (FORBIDDEN_OBJECT_KEYS.has(k)) return `forbidden key in payload: ${pathStr}.${k}`;
-      if (LONE_SURROGATE_RE.test(k)) return `${pathStr} key contains invalid surrogate characters`;
+      if (FORBIDDEN_OBJECT_KEYS.has(k)) return { ok: false, error: `forbidden key in payload: ${pathStr}.${k}` };
+      if (LONE_SURROGATE_RE.test(k)) return { ok: false, error: `${pathStr} key contains invalid surrogate characters` };
       let propVal;
       try {
         propVal = val[k];
       } catch {
-        return `${pathStr}.${k} threw while reading`;
+        return { ok: false, error: `${pathStr}.${k} threw while reading` };
       }
-      const err = inspectUntrustedTree(propVal, `${pathStr}.${k}`, depth + 1, counter);
-      if (err) return err;
+      const res = cloneAndValidateUntrusted(propVal, `${pathStr}.${k}`, depth + 1, counter);
+      if (!res.ok) return res;
+      out[k] = res.value;
     }
-    return null;
+    return { ok: true, value: out };
   }
-  return `${pathStr} has unsupported value type`;
+  return { ok: false, error: `${pathStr} has unsupported value type` };
 }
 
 function badRequest(detail) {
@@ -236,42 +236,34 @@ function extractNumericArray(raw, name, minLen, maxLen) {
   const out = new Array(raw.length);
   for (let i = 0; i < raw.length; i++) {
     if (!Object.hasOwn(raw, i)) return { ok: false, error: `${name}[${i}] is a sparse array hole` };
-    let v;
-    try {
-      v = raw[i];
-    } catch {
-      return { ok: false, error: `${name}[${i}] threw while reading` };
-    }
+    const v = raw[i];
     if (typeof v !== 'number' || !Number.isFinite(v)) {
       return { ok: false, error: `${name}[${i}] must be a finite number` };
+    }
+    if (Math.abs(v) > MAX_ABS_PPI_VALUE) {
+      return { ok: false, error: `${name}[${i}] exceeds maximum magnitude ${MAX_ABS_PPI_VALUE}` };
     }
     out[i] = cleanZero(v);
   }
   return { ok: true, values: out };
 }
 
-function extractDemographicsArray(raw, expectedLen, maxLen, name) {
+function extractDemographicsArray(raw, expectedLen, maxLen, name, expectedLabel = 'labeled sample') {
   if (!Array.isArray(raw)) return { ok: false, error: `${name} must be an array` };
   if (raw.length > maxLen) return { ok: false, error: `${name} length exceeds ${maxLen}` };
   if (expectedLen !== null && raw.length !== expectedLen) {
-    return { ok: false, error: `${name} length (${raw.length}) must match labeled sample length (${expectedLen})` };
+    return { ok: false, error: `${name} length (${raw.length}) must match ${expectedLabel} length (${expectedLen})` };
   }
   const out = [];
   for (let i = 0; i < raw.length; i++) {
     if (!Object.hasOwn(raw, i)) return { ok: false, error: `${name}[${i}] is a sparse array hole` };
-    let item;
-    try {
-      item = raw[i];
-    } catch {
-      return { ok: false, error: `${name}[${i}] threw while reading` };
-    }
+    const item = raw[i];
     if (!isPlainObj(item)) return { ok: false, error: `${name}[${i}] must be a plain object` };
-    const rAge = safeReadProp(item, 'ageBand');
-    const rSex = safeReadProp(item, 'sex');
-    if (!rAge.ok || !rSex.ok) return { ok: false, error: `${name}[${i}] property threw while reading` };
+    const rawAge = Object.hasOwn(item, 'ageBand') ? item.ageBand : undefined;
+    const rawSex = Object.hasOwn(item, 'sex') ? item.sex : undefined;
     out.push({
-      ageBand: typeof rAge.val === 'string' && rAge.val.trim() ? scrubText(rAge.val, 24) : 'unknown',
-      sex: typeof rSex.val === 'string' && rSex.val.trim() ? scrubText(rSex.val, 16) : 'unknown',
+      ageBand: typeof rawAge === 'string' && rawAge.trim() ? scrubText(rawAge, 24) : 'unknown',
+      sex: typeof rawSex === 'string' && rawSex.trim() ? scrubText(rawSex, 16) : 'unknown',
     });
   }
   return { ok: true, values: out };
@@ -290,7 +282,7 @@ function computeCorePpiStats(yLab, yHatLab, yHatUnlab, alpha) {
   const varYHatLab = sampleVar(yHatLab, meanYHatLab);
   const covYYHat = sampleCov(yLab, meanY, yHatLab, meanYHatLab);
   const varYHatUnlab = N >= 2 ? sampleVar(yHatUnlab, meanYHatUnlab) : 0;
-  const varYHatUnlabEff = (N >= 2 && varYHatUnlab > 1e-12) ? varYHatUnlab : varYHatLab;
+  const varYHatUnlabEff = (N >= 2 && varYHatUnlab > 0) ? varYHatUnlab : varYHatLab;
 
   const evalLambda = lam => {
     const resid = new Array(n);
@@ -313,16 +305,18 @@ function computeCorePpiStats(yLab, yHatLab, yHatUnlab, alpha) {
     };
   };
 
-  // Optimal lambda* minimizing V(lambda) over [0, 1]
+  // Scale-invariant optimal lambda* minimizing V(lambda) over [0, 1]
   const denom = varYHatLab + (n / N) * varYHatUnlabEff;
   let lambdaRaw = 0;
-  if (varYHatLab > 1e-12 && denom > 1e-12) {
-    lambdaRaw = covYYHat / denom;
+  if (varYHatLab > 0 && denom > 0) {
+    const ratio = covYYHat / denom;
+    if (Number.isFinite(ratio)) lambdaRaw = ratio;
   }
-  const lambdaStar = cl(lambdaRaw, 0, 1);
+  let lambdaStar = cl(lambdaRaw, 0, 1);
 
   const denomHom = (1 + n / N) * varYHatLab;
-  const lambdaHom = denomHom > 1e-12 ? cl(covYYHat / denomHom, 0, 1) : 0;
+  const homRatio = denomHom > 0 ? covYYHat / denomHom : 0;
+  const lambdaHom = Number.isFinite(homRatio) ? cl(homRatio, 0, 1) : 0;
 
   // 1. Naive Synthetic
   const naiveSe = Math.sqrt(Math.max(0, varYHatUnlab / N));
@@ -341,29 +335,43 @@ function computeCorePpiStats(yLab, yHatLab, yHatUnlab, alpha) {
   const classical = evalLambda(0);
   // 3. Classic PPI (lambda = 1)
   const classicPpi = evalLambda(1);
-  // 4. Power-Tuned PPI++ (lambda = lambda*)
+  // 4. Power-Tuned PPI++ (lambda = lambda*) with strict variance dominance check
+  let bestPpiEval = evalLambda(lambdaStar);
+  if (classical.rawVariance < bestPpiEval.rawVariance) {
+    lambdaStar = 0;
+    bestPpiEval = classical;
+  }
+  if (classicPpi.rawVariance < bestPpiEval.rawVariance) {
+    lambdaStar = 1;
+    bestPpiEval = classicPpi;
+  }
   const ppiPlusPlus = {
-    ...evalLambda(lambdaStar),
+    ...bestPpiEval,
     lambdaHat: roundN(lambdaStar, 6),
     lambdaRaw: roundN(lambdaRaw, 6),
     lambdaHomoscedastic: roundN(lambdaHom, 6),
   };
 
-  // Paired correlation r
+  // Overflow-safe paired correlation r
   let r = 0;
-  if (varY > 1e-12 && varYHatLab > 1e-12) {
-    r = cl(covYYHat / Math.sqrt(varY * varYHatLab), -1, 1);
+  if (varY > 0 && varYHatLab > 0) {
+    const denomR = Math.sqrt(varY) * Math.sqrt(varYHatLab);
+    if (denomR > 0) {
+      const rRatio = covYYHat / denomR;
+      if (Number.isFinite(rRatio)) r = cl(rRatio, -1, 1);
+    }
   }
 
-  const varReductionPct = classical.rawVariance > 1e-12
+  const varReductionPct = classical.rawVariance > 0 && Number.isFinite(ppiPlusPlus.rawVariance / classical.rawVariance)
     ? cl(100 * Math.max(0, 1 - ppiPlusPlus.rawVariance / classical.rawVariance), 0, 100)
     : 0;
   const theoreticalMaxVarReductionPct = cl((100 * Math.max(0, r) * Math.max(0, r)) / (1 + n / N), 0, 100);
 
   let effectiveHumanSampleSize = n;
-  if (classical.rawVariance > 1e-12 && ppiPlusPlus.rawVariance > 1e-12) {
-    effectiveHumanSampleSize = Math.min(n + N, n * (classical.rawVariance / ppiPlusPlus.rawVariance));
-  } else if (classical.rawVariance > 1e-12 && ppiPlusPlus.rawVariance <= 1e-12) {
+  if (classical.rawVariance > 0 && ppiPlusPlus.rawVariance > 0) {
+    const effRatio = classical.rawVariance / ppiPlusPlus.rawVariance;
+    if (Number.isFinite(effRatio)) effectiveHumanSampleSize = Math.min(n + N, n * effRatio);
+  } else if (classical.rawVariance > 0 && ppiPlusPlus.rawVariance === 0) {
     effectiveHumanSampleSize = n + N;
   }
   const effectiveHumanSamplesSaved = Math.max(0, effectiveHumanSampleSize - n);
@@ -746,52 +754,42 @@ export function listBenchmarkCells(filePath = DEFAULT_BENCHMARK_CELLS_PATH) {
 export function runPPICalibration(payload = {}, opts = {}) {
   const t0 = Date.now();
   if (!isPlainObj(payload)) return badRequest('PPI calibration payload must be a JSON object');
-  const treeErr = inspectUntrustedTree(payload, 'ppi_calibrate', 0);
-  if (treeErr) return badRequest(treeErr);
+  // Strict single-pass validation & snapshot cloning (reads every untrusted property/element strictly once)
+  const snapRes = cloneAndValidateUntrusted(payload, 'ppi_calibrate', 0);
+  if (!snapRes.ok) return badRequest(snapRes.error);
+  const snap = snapRes.value;
 
   const benchmarkPath = opts.benchmarkCellsPath || DEFAULT_BENCHMARK_CELLS_PATH;
   const loadedBench = loadPanelBenchmarkCells(benchmarkPath);
 
-  // Single-read capture of all supported parameters + aliases
-  const pMode = safeReadProp(payload, 'mode');
-  const pAlpha = safeReadProp(payload, 'alpha');
-  const pSeed = safeReadProp(payload, 'seed');
-  const pCellId = safeReadProp(payload, 'benchmarkCellId').has
-    ? safeReadProp(payload, 'benchmarkCellId')
-    : safeReadProp(payload, 'cellId');
-  const pScaleType = safeReadProp(payload, 'scaleType');
-  const pPrior = safeReadProp(payload, 'priorWaveMean');
-  const pCurrent = safeReadProp(payload, 'currentWaveMean');
-  const pIncCov = safeReadProp(payload, 'includeCoverageCheck');
-  const pCovTrials = safeReadProp(payload, 'coverageTrials');
-  const pN = safeReadProp(payload, 'N');
-  const pSmallN = safeReadProp(payload, 'n');
-  const pCorr = safeReadProp(payload, 'correlation');
-  const pBias = safeReadProp(payload, 'twinBias');
+  const hasKey = (obj, k) => Boolean(obj && Object.hasOwn(obj, k));
+  const pickAlias = (obj, keys) => {
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (hasKey(obj, k)) return { has: true, key: k, val: obj[k] };
+    }
+    return { has: false, key: null, val: undefined };
+  };
 
-  const pYHatUnlab = safeReadProp(payload, 'yHatUnlab').has
-    ? safeReadProp(payload, 'yHatUnlab')
-    : safeReadProp(payload, 'unlabeledPredictions').has
-      ? safeReadProp(payload, 'unlabeledPredictions')
-      : safeReadProp(payload, 'twinPredictions');
-  const pYLab = safeReadProp(payload, 'yLab').has
-    ? safeReadProp(payload, 'yLab')
-    : safeReadProp(payload, 'humanObserved').has
-      ? safeReadProp(payload, 'humanObserved')
-      : safeReadProp(payload, 'labeledObserved');
-  const pYHatLab = safeReadProp(payload, 'yHatLab').has
-    ? safeReadProp(payload, 'yHatLab')
-    : safeReadProp(payload, 'labeledPredictions').has
-      ? safeReadProp(payload, 'labeledPredictions')
-      : safeReadProp(payload, 'twinLabeledPredictions');
-  const pDemo = safeReadProp(payload, 'demographics');
-  const pUnlabDemo = safeReadProp(payload, 'unlabeledDemographics');
+  const pMode = pickAlias(snap, ['mode']);
+  const pAlpha = pickAlias(snap, ['alpha']);
+  const pSeed = pickAlias(snap, ['seed']);
+  const pCellId = pickAlias(snap, ['benchmarkCellId', 'cellId']);
+  const pScaleType = pickAlias(snap, ['scaleType']);
+  const pPrior = pickAlias(snap, ['priorWaveMean']);
+  const pCurrent = pickAlias(snap, ['currentWaveMean']);
+  const pIncCov = pickAlias(snap, ['includeCoverageCheck']);
+  const pCovTrials = pickAlias(snap, ['coverageTrials']);
+  const pN = pickAlias(snap, ['N']);
+  const pSmallN = pickAlias(snap, ['n']);
+  const pCorr = pickAlias(snap, ['correlation']);
+  const pBias = pickAlias(snap, ['twinBias']);
 
-  const allProps = [
-    pMode, pAlpha, pSeed, pCellId, pScaleType, pPrior, pCurrent, pIncCov, pCovTrials,
-    pN, pSmallN, pCorr, pBias, pYHatUnlab, pYLab, pYHatLab, pDemo, pUnlabDemo,
-  ];
-  if (allProps.some(p => !p.ok)) return badRequest('payload property getter threw while reading');
+  const pYHatUnlab = pickAlias(snap, ['yHatUnlab', 'unlabeledPredictions', 'twinPredictions']);
+  const pYLab = pickAlias(snap, ['yLab', 'humanObserved', 'labeledObserved']);
+  const pYHatLab = pickAlias(snap, ['yHatLab', 'labeledPredictions', 'twinLabeledPredictions']);
+  const pDemo = pickAlias(snap, ['demographics']);
+  const pUnlabDemo = pickAlias(snap, ['unlabeledDemographics']);
 
   let alpha = DEFAULT_ALPHA;
   if (pAlpha.has && pAlpha.val !== undefined && pAlpha.val !== null) {
@@ -806,7 +804,7 @@ export function runPPICalibration(payload = {}, opts = {}) {
     if (typeof pSeed.val !== 'number' || !Number.isInteger(pSeed.val) || Math.abs(pSeed.val) > Number.MAX_SAFE_INTEGER) {
       return badRequest('seed must be a safe integer');
     }
-    seed = pSeed.val;
+    seed = cleanZero(pSeed.val);
   }
 
   let includeCoverageCheck = false;
@@ -820,7 +818,7 @@ export function runPPICalibration(payload = {}, opts = {}) {
     if (typeof pCovTrials.val !== 'number' || !Number.isInteger(pCovTrials.val) || pCovTrials.val < MIN_COVERAGE_TRIALS || pCovTrials.val > MAX_COVERAGE_TRIALS) {
       return badRequest(`coverageTrials must be an integer in [${MIN_COVERAGE_TRIALS}, ${MAX_COVERAGE_TRIALS}]`);
     }
-    coverageTrials = pCovTrials.val;
+    coverageTrials = cleanZero(pCovTrials.val);
   }
 
   let cell = null;
@@ -843,13 +841,17 @@ export function runPPICalibration(payload = {}, opts = {}) {
 
   let priorWaveMean = null;
   if (pPrior.has && pPrior.val !== undefined && pPrior.val !== null) {
-    if (typeof pPrior.val !== 'number' || !Number.isFinite(pPrior.val)) return badRequest('priorWaveMean must be a finite number');
+    if (typeof pPrior.val !== 'number' || !Number.isFinite(pPrior.val) || Math.abs(pPrior.val) > MAX_ABS_PPI_VALUE) {
+      return badRequest(`priorWaveMean must be a finite number with magnitude <= ${MAX_ABS_PPI_VALUE}`);
+    }
     priorWaveMean = cleanZero(pPrior.val);
   }
 
   let currentWaveMean = null;
   if (pCurrent.has && pCurrent.val !== undefined && pCurrent.val !== null) {
-    if (typeof pCurrent.val !== 'number' || !Number.isFinite(pCurrent.val)) return badRequest('currentWaveMean must be a finite number');
+    if (typeof pCurrent.val !== 'number' || !Number.isFinite(pCurrent.val) || Math.abs(pCurrent.val) > MAX_ABS_PPI_VALUE) {
+      return badRequest(`currentWaveMean must be a finite number with magnitude <= ${MAX_ABS_PPI_VALUE}`);
+    }
     currentWaveMean = cleanZero(pCurrent.val);
   }
 
@@ -880,28 +882,28 @@ export function runPPICalibration(payload = {}, opts = {}) {
       if (typeof pSmallN.val !== 'number' || !Number.isInteger(pSmallN.val) || pSmallN.val < MIN_LABELED || pSmallN.val > MAX_LABELED) {
         return badRequest(`n must be an integer in [${MIN_LABELED}, ${MAX_LABELED}]`);
       }
-      n = pSmallN.val;
+      n = cleanZero(pSmallN.val);
     }
     let N = 360;
     if (pN.has && pN.val !== undefined && pN.val !== null) {
       if (typeof pN.val !== 'number' || !Number.isInteger(pN.val) || pN.val < MIN_UNLABELED || pN.val > MAX_UNLABELED) {
         return badRequest(`N must be an integer in [${MIN_UNLABELED}, ${MAX_UNLABELED}]`);
       }
-      N = pN.val;
+      N = cleanZero(pN.val);
     }
     let correlation = 0.72;
     if (pCorr.has && pCorr.val !== undefined && pCorr.val !== null) {
       if (typeof pCorr.val !== 'number' || !Number.isFinite(pCorr.val) || pCorr.val < -1 || pCorr.val > 1) {
         return badRequest('correlation must be a finite number in [-1, 1]');
       }
-      correlation = pCorr.val;
+      correlation = cleanZero(pCorr.val);
     }
     let twinBias = 0.08;
     if (pBias.has && pBias.val !== undefined && pBias.val !== null) {
-      if (typeof pBias.val !== 'number' || !Number.isFinite(pBias.val)) {
-        return badRequest('twinBias must be a finite number');
+      if (typeof pBias.val !== 'number' || !Number.isFinite(pBias.val) || Math.abs(pBias.val) > MAX_ABS_PPI_VALUE) {
+        return badRequest(`twinBias must be a finite number with magnitude <= ${MAX_ABS_PPI_VALUE}`);
       }
-      twinBias = pBias.val;
+      twinBias = cleanZero(pBias.val);
     }
 
     const gen = generateBenchmarkSamples({ cell: targetCell, n, N, correlation, twinBias, seed });
@@ -941,12 +943,12 @@ export function runPPICalibration(payload = {}, opts = {}) {
     yHatUnlab = extYHatUnlab.values;
 
     if (pDemo.has && pDemo.val !== undefined && pDemo.val !== null) {
-      const extDemo = extractDemographicsArray(pDemo.val, yLab.length, MAX_LABELED, 'demographics');
+      const extDemo = extractDemographicsArray(pDemo.val, yLab.length, MAX_LABELED, 'demographics', 'labeled sample');
       if (!extDemo.ok) return badRequest(extDemo.error);
       demographics = extDemo.values;
     }
     if (pUnlabDemo.has && pUnlabDemo.val !== undefined && pUnlabDemo.val !== null) {
-      const extUnlabDemo = extractDemographicsArray(pUnlabDemo.val, null, MAX_UNLABELED, 'unlabeledDemographics');
+      const extUnlabDemo = extractDemographicsArray(pUnlabDemo.val, yHatUnlab.length, MAX_UNLABELED, 'unlabeledDemographics', 'unlabeled sample');
       if (!extUnlabDemo.ok) return badRequest(extUnlabDemo.error);
     }
   }

@@ -140,61 +140,58 @@ function isPlainObj(v) {
   return proto === Object.prototype || proto === null;
 }
 
-function safeReadProp(obj, key) {
-  if (!obj || typeof obj !== 'object') return { ok: true, has: false, val: undefined };
-  if (!Object.hasOwn(obj, key)) return { ok: true, has: false, val: undefined };
-  try {
-    return { ok: true, has: true, val: obj[key] };
-  } catch {
-    return { ok: false, has: true, val: undefined };
-  }
-}
-
-function inspectUntrustedTree(val, pathStr, depth = 0, counter = { n: 0 }) {
-  if (depth > 10) return `${pathStr} exceeds maximum nesting depth`;
+function cloneAndValidateUntrusted(val, pathStr, depth = 0, counter = { n: 0 }) {
+  if (depth > 10) return { ok: false, error: `${pathStr} exceeds maximum nesting depth` };
   counter.n += 1;
-  if (counter.n > 20000) return `${pathStr} exceeds maximum node budget`;
-  if (val === null || val === undefined || typeof val === 'boolean') return null;
+  if (counter.n > 20000) return { ok: false, error: `${pathStr} exceeds maximum node budget` };
+  if (val === null || val === undefined || typeof val === 'boolean') {
+    return { ok: true, value: val };
+  }
   if (typeof val === 'number') {
-    if (!Number.isFinite(val)) return `${pathStr} must be a finite number`;
-    return null;
+    if (!Number.isFinite(val)) return { ok: false, error: `${pathStr} must be a finite number` };
+    return { ok: true, value: cleanZero(val) };
   }
   if (typeof val === 'string') {
-    if (LONE_SURROGATE_RE.test(val)) return `${pathStr} contains invalid surrogate characters`;
-    return null;
+    if (LONE_SURROGATE_RE.test(val)) return { ok: false, error: `${pathStr} contains invalid surrogate characters` };
+    return { ok: true, value: val };
   }
   if (Array.isArray(val)) {
+    const out = new Array(val.length);
     for (let i = 0; i < val.length; i++) {
-      if (!Object.hasOwn(val, i)) return `${pathStr}[${i}] is a sparse array hole`;
+      if (!Object.hasOwn(val, i)) return { ok: false, error: `${pathStr}[${i}] is a sparse array hole` };
       let elem;
       try {
         elem = val[i];
       } catch {
-        return `${pathStr}[${i}] threw while reading`;
+        return { ok: false, error: `${pathStr}[${i}] threw while reading` };
       }
-      const err = inspectUntrustedTree(elem, `${pathStr}[${i}]`, depth + 1, counter);
-      if (err) return err;
+      const res = cloneAndValidateUntrusted(elem, `${pathStr}[${i}]`, depth + 1, counter);
+      if (!res.ok) return res;
+      out[i] = res.value;
     }
-    return null;
+    return { ok: true, value: out };
   }
   if (typeof val === 'object') {
+    if (!isPlainObj(val)) return { ok: false, error: `${pathStr} must be a plain object` };
     const keys = Object.keys(val);
+    const out = {};
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
-      if (FORBIDDEN_OBJECT_KEYS.has(k)) return `forbidden key in payload: ${pathStr}.${k}`;
-      if (LONE_SURROGATE_RE.test(k)) return `${pathStr} key contains invalid surrogate characters`;
+      if (FORBIDDEN_OBJECT_KEYS.has(k)) return { ok: false, error: `forbidden key in payload: ${pathStr}.${k}` };
+      if (LONE_SURROGATE_RE.test(k)) return { ok: false, error: `${pathStr} key contains invalid surrogate characters` };
       let propVal;
       try {
         propVal = val[k];
       } catch {
-        return `${pathStr}.${k} threw while reading`;
+        return { ok: false, error: `${pathStr}.${k} threw while reading` };
       }
-      const err = inspectUntrustedTree(propVal, `${pathStr}.${k}`, depth + 1, counter);
-      if (err) return err;
+      const res = cloneAndValidateUntrusted(propVal, `${pathStr}.${k}`, depth + 1, counter);
+      if (!res.ok) return res;
+      out[k] = res.value;
     }
-    return null;
+    return { ok: true, value: out };
   }
-  return `${pathStr} has unsupported value type`;
+  return { ok: false, error: `${pathStr} has unsupported value type` };
 }
 
 function badRequest(detail) {
@@ -1005,8 +1002,8 @@ function normalizeSidoVal(raw) {
   const s = scrubText(raw || '', 32);
   if (!s) return '서울';
   const low = s.toLowerCase();
-  if (SIDO_ALIAS[s]) return SIDO_ALIAS[s];
-  if (SIDO_ALIAS[low]) return SIDO_ALIAS[low];
+  if (Object.hasOwn(SIDO_ALIAS, s)) return SIDO_ALIAS[s];
+  if (Object.hasOwn(SIDO_ALIAS, low)) return SIDO_ALIAS[low];
   for (const sido of ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']) {
     if (s.startsWith(sido)) return sido;
   }
@@ -1225,8 +1222,6 @@ function parseFilterList(raw, name) {
     if (typeof v === 'string') {
       const s = scrubText(v, 48);
       if (s) out.push(s);
-    } else if (typeof v === 'boolean') {
-      out.push(v);
     } else {
       return { ok: false, error: `cohort.${name}[${i}] must be a string` };
     }
@@ -1319,59 +1314,50 @@ function computeCitizenWeights(records, weighting) {
 // ---------------------------------------------------------------------------
 function sanitizeOption(rawOpt, idx, domain) {
   if (!isPlainObj(rawOpt)) return { ok: false, error: `option[${idx}] must be a plain object` };
-  const pId = safeReadProp(rawOpt, 'id');
-  const pLabelKo = safeReadProp(rawOpt, 'labelKo');
-  const pLabelEn = safeReadProp(rawOpt, 'labelEn');
-  const pDef = safeReadProp(rawOpt, 'isDefault');
-  const pGain = safeReadProp(rawOpt, 'gain');
-  const pLoss = safeReadProp(rawOpt, 'loss');
-  const pNet = safeReadProp(rawOpt, 'netValue');
-  const pQual = safeReadProp(rawOpt, 'quality');
-  const pCost = safeReadProp(rawOpt, 'cost');
-  const pAttrs = safeReadProp(rawOpt, 'attrs');
-  const pPayoffs = safeReadProp(rawOpt, 'payoffs');
-  const pAust = safeReadProp(rawOpt, 'austerity');
-  const pRem = safeReadProp(rawOpt, 'remote');
-  const pPro = safeReadProp(rawOpt, 'prosocial');
-  const pRisk = safeReadProp(rawOpt, 'riskLevel');
-  const pAct = safeReadProp(rawOpt, 'action');
-  const pNormA = safeReadProp(rawOpt, 'normAlignment');
-  const pSal = safeReadProp(rawOpt, 'socialSalience');
+  const rawId = Object.hasOwn(rawOpt, 'id') ? rawOpt.id : undefined;
+  let id = `opt_${idx + 1}`;
+  if (typeof rawId === 'string' && rawId.trim()) {
+    const trimmed = rawId.trim();
+    id = scrubText(trimmed, MAX_ID_LEN).replace(/\s+/g, '_');
+    if (FORBIDDEN_OBJECT_KEYS.has(trimmed) || FORBIDDEN_OBJECT_KEYS.has(id)) {
+      return { ok: false, error: `option[${idx}].id '${id}' is forbidden` };
+    }
+  }
+  const rawLabelKo = Object.hasOwn(rawOpt, 'labelKo') ? rawOpt.labelKo : undefined;
+  const rawLabelEn = Object.hasOwn(rawOpt, 'labelEn') ? rawOpt.labelEn : undefined;
+  const rawAct = Object.hasOwn(rawOpt, 'action') ? rawOpt.action : undefined;
+  const rawNormA = Object.hasOwn(rawOpt, 'normAlignment') ? rawOpt.normAlignment : undefined;
+  const rawSal = Object.hasOwn(rawOpt, 'socialSalience') ? rawOpt.socialSalience : undefined;
 
-  const all = [pId, pLabelKo, pLabelEn, pDef, pGain, pLoss, pNet, pQual, pCost, pAttrs, pPayoffs, pAust, pRem, pPro, pRisk, pAct, pNormA, pSal];
-  if (all.some(p => !p.ok)) return { ok: false, error: `option[${idx}] property threw while reading` };
-
-  const id = typeof pId.val === 'string' && pId.val.trim()
-    ? scrubText(pId.val, MAX_ID_LEN).replace(/\s+/g, '_')
-    : `opt_${idx + 1}`;
   const out = {
     id,
-    labelKo: typeof pLabelKo.val === 'string' && pLabelKo.val.trim() ? scrubText(pLabelKo.val, 80) : id,
-    labelEn: typeof pLabelEn.val === 'string' && pLabelEn.val.trim() ? scrubText(pLabelEn.val, 80) : id,
-    isDefault: Boolean(pDef.val),
+    labelKo: typeof rawLabelKo === 'string' && rawLabelKo.trim() ? scrubText(rawLabelKo, 80) : id,
+    labelEn: typeof rawLabelEn === 'string' && rawLabelEn.trim() ? scrubText(rawLabelEn, 80) : id,
+    isDefault: Boolean(Object.hasOwn(rawOpt, 'isDefault') ? rawOpt.isDefault : false),
     domain,
-    action: typeof pAct.val === 'string' && pAct.val.trim() ? scrubText(pAct.val, 32).toLowerCase() : '',
-    normAlignment: typeof pNormA.val === 'number' && Number.isFinite(pNormA.val) ? cl(pNormA.val, -1, 1) : 0.35,
-    socialSalience: typeof pSal.val === 'number' && Number.isFinite(pSal.val) ? cl(pSal.val, 0, 1) : 0.45,
+    action: typeof rawAct === 'string' && rawAct.trim() ? scrubText(rawAct, 32).toLowerCase() : '',
+    normAlignment: typeof rawNormA === 'number' && Number.isFinite(rawNormA) ? cl(rawNormA, -1, 1) : 0.35,
+    socialSalience: typeof rawSal === 'number' && Number.isFinite(rawSal) ? cl(rawSal, 0, 1) : 0.45,
   };
-  if (typeof pGain.val === 'number' && Number.isFinite(pGain.val)) out.gain = cl(pGain.val, -10, 10);
-  if (typeof pLoss.val === 'number' && Number.isFinite(pLoss.val)) out.loss = cl(pLoss.val, 0, 10);
-  if (typeof pNet.val === 'number' && Number.isFinite(pNet.val)) out.netValue = cl(pNet.val, -10, 10);
-  if (typeof pQual.val === 'number' && Number.isFinite(pQual.val)) out.quality = cl(pQual.val, 0, 10);
-  if (typeof pCost.val === 'number' && Number.isFinite(pCost.val)) out.cost = cl(pCost.val, 0, 10);
-  if (typeof pAust.val === 'number' && Number.isFinite(pAust.val)) out.austerity = cl(pAust.val, -1, 1);
-  if (typeof pRem.val === 'number' && Number.isFinite(pRem.val)) out.remote = cl(pRem.val, -1, 1);
-  if (typeof pPro.val === 'number' && Number.isFinite(pPro.val)) out.prosocial = cl(pPro.val, -1, 1);
-  if (typeof pRisk.val === 'number' && Number.isFinite(pRisk.val)) out.riskLevel = cl(pRisk.val, -1, 1);
-  if (Array.isArray(pAttrs.val) && pAttrs.val.length >= 2) {
-    out.attrs = pAttrs.val.slice(0, 6).map(v => (typeof v === 'number' && Number.isFinite(v) ? cl(v, -10, 10) : 0));
+  if (Object.hasOwn(rawOpt, 'gain') && typeof rawOpt.gain === 'number' && Number.isFinite(rawOpt.gain)) out.gain = cl(rawOpt.gain, -10, 10);
+  if (Object.hasOwn(rawOpt, 'loss') && typeof rawOpt.loss === 'number' && Number.isFinite(rawOpt.loss)) out.loss = cl(rawOpt.loss, 0, 10);
+  if (Object.hasOwn(rawOpt, 'netValue') && typeof rawOpt.netValue === 'number' && Number.isFinite(rawOpt.netValue)) out.netValue = cl(rawOpt.netValue, -10, 10);
+  if (Object.hasOwn(rawOpt, 'quality') && typeof rawOpt.quality === 'number' && Number.isFinite(rawOpt.quality)) out.quality = cl(rawOpt.quality, 0, 10);
+  if (Object.hasOwn(rawOpt, 'cost') && typeof rawOpt.cost === 'number' && Number.isFinite(rawOpt.cost)) out.cost = cl(rawOpt.cost, 0, 10);
+  if (Object.hasOwn(rawOpt, 'austerity') && typeof rawOpt.austerity === 'number' && Number.isFinite(rawOpt.austerity)) out.austerity = cl(rawOpt.austerity, -1, 1);
+  if (Object.hasOwn(rawOpt, 'remote') && typeof rawOpt.remote === 'number' && Number.isFinite(rawOpt.remote)) out.remote = cl(rawOpt.remote, -1, 1);
+  if (Object.hasOwn(rawOpt, 'prosocial') && typeof rawOpt.prosocial === 'number' && Number.isFinite(rawOpt.prosocial)) out.prosocial = cl(rawOpt.prosocial, -1, 1);
+  if (Object.hasOwn(rawOpt, 'riskLevel') && typeof rawOpt.riskLevel === 'number' && Number.isFinite(rawOpt.riskLevel)) out.riskLevel = cl(rawOpt.riskLevel, -1, 1);
+  if (Object.hasOwn(rawOpt, 'attrs') && Array.isArray(rawOpt.attrs) && rawOpt.attrs.length >= 2) {
+    out.attrs = rawOpt.attrs.slice(0, 6).map(v => (typeof v === 'number' && Number.isFinite(v) ? cl(v, -10, 10) : 0));
   }
-  if (Array.isArray(pPayoffs.val) && pPayoffs.val.length >= 2) {
-    out.payoffs = pPayoffs.val.slice(0, 12).map(v => (typeof v === 'number' && Number.isFinite(v) ? cl(v, -10, 10) : 0));
+  if (Object.hasOwn(rawOpt, 'payoffs') && Array.isArray(rawOpt.payoffs) && rawOpt.payoffs.length >= 2) {
+    out.payoffs = rawOpt.payoffs.slice(0, 12).map(v => (typeof v === 'number' && Number.isFinite(v) ? cl(v, -10, 10) : 0));
   }
   for (const bonusKey of ['youthBonus', 'commuterBonus', 'seoulBonus', 'renterBonus', 'highDsrBonus', 'digitalBonus', 'seniorBonus', 'lonelyBonus', 'capitalRenterBonus']) {
-    const bp = safeReadProp(rawOpt, bonusKey);
-    if (bp.ok && typeof bp.val === 'number' && Number.isFinite(bp.val)) out[bonusKey] = cl(bp.val, -2, 2);
+    if (Object.hasOwn(rawOpt, bonusKey) && typeof rawOpt[bonusKey] === 'number' && Number.isFinite(rawOpt[bonusKey])) {
+      out[bonusKey] = cl(rawOpt[bonusKey], -2, 2);
+    }
   }
   return { ok: true, option: out };
 }
@@ -1386,41 +1372,43 @@ function sanitizeCustomArms(rawArms, domain) {
     if (!Object.hasOwn(rawArms, i)) return { ok: false, error: `arms[${i}] is a sparse array hole` };
     const ra = rawArms[i];
     if (!isPlainObj(ra)) return { ok: false, error: `arms[${i}] must be a plain object` };
-    const pId = safeReadProp(ra, 'id');
-    const pRole = safeReadProp(ra, 'role');
-    const pLKo = safeReadProp(ra, 'labelKo');
-    const pLEn = safeReadProp(ra, 'labelEn');
-    const pOpts = safeReadProp(ra, 'options');
-    if (!pId.ok || !pRole.ok || !pLKo.ok || !pLEn.ok || !pOpts.ok) {
-      return { ok: false, error: `arms[${i}] property threw while reading` };
+    const rawId = Object.hasOwn(ra, 'id') ? ra.id : undefined;
+    let id = i === 0 ? 'control' : `treatment_${i}`;
+    if (typeof rawId === 'string' && rawId.trim()) {
+      const trimmed = rawId.trim();
+      id = scrubText(trimmed, MAX_ID_LEN).replace(/\s+/g, '_');
+      if (FORBIDDEN_OBJECT_KEYS.has(trimmed) || FORBIDDEN_OBJECT_KEYS.has(id)) {
+        return { ok: false, error: `arms[${i}].id '${id}' is forbidden` };
+      }
     }
-    const id = typeof pId.val === 'string' && pId.val.trim()
-      ? scrubText(pId.val, MAX_ID_LEN).replace(/\s+/g, '_')
-      : (i === 0 ? 'control' : `treatment_${i}`);
     if (seenArmIds.has(id)) return { ok: false, error: `duplicate arm id: ${id}` };
     seenArmIds.add(id);
 
-    const role = pRole.val === 'control' || pRole.val === 'treatment'
-      ? pRole.val
+    const rawRole = Object.hasOwn(ra, 'role') ? ra.role : undefined;
+    const role = rawRole === 'control' || rawRole === 'treatment'
+      ? rawRole
       : (i === 0 ? 'control' : 'treatment');
-    if (!Array.isArray(pOpts.val) || pOpts.val.length < MIN_OPTIONS || pOpts.val.length > MAX_OPTIONS) {
+    const rawOpts = Object.hasOwn(ra, 'options') ? ra.options : undefined;
+    if (!Array.isArray(rawOpts) || rawOpts.length < MIN_OPTIONS || rawOpts.length > MAX_OPTIONS) {
       return { ok: false, error: `arms[${i}].options must contain ${MIN_OPTIONS} to ${MAX_OPTIONS} options` };
     }
     const options = [];
     const seenOptIds = new Set();
-    for (let j = 0; j < pOpts.val.length; j++) {
-      if (!Object.hasOwn(pOpts.val, j)) return { ok: false, error: `arms[${i}].options[${j}] is a sparse array hole` };
-      const so = sanitizeOption(pOpts.val[j], j, domain);
+    for (let j = 0; j < rawOpts.length; j++) {
+      if (!Object.hasOwn(rawOpts, j)) return { ok: false, error: `arms[${i}].options[${j}] is a sparse array hole` };
+      const so = sanitizeOption(rawOpts[j], j, domain);
       if (!so.ok) return so;
       if (seenOptIds.has(so.option.id)) return { ok: false, error: `duplicate option id '${so.option.id}' in arm '${id}'` };
       seenOptIds.add(so.option.id);
       options.push(so.option);
     }
+    const rawLKo = Object.hasOwn(ra, 'labelKo') ? ra.labelKo : undefined;
+    const rawLEn = Object.hasOwn(ra, 'labelEn') ? ra.labelEn : undefined;
     arms.push({
       id,
       role,
-      labelKo: typeof pLKo.val === 'string' && pLKo.val.trim() ? scrubText(pLKo.val, 80) : id,
-      labelEn: typeof pLEn.val === 'string' && pLEn.val.trim() ? scrubText(pLEn.val, 80) : id,
+      labelKo: typeof rawLKo === 'string' && rawLKo.trim() ? scrubText(rawLKo, 80) : id,
+      labelEn: typeof rawLEn === 'string' && rawLEn.trim() ? scrubText(rawLEn, 80) : id,
       options,
     });
   }
@@ -1811,63 +1799,80 @@ function computeWhyAndMechanisms(ctrlLastRun, treatLastRun, targetOptionId, reco
 export function runDecisionStudio(spec = {}, opts = {}) {
   const t0 = Date.now();
   if (!isPlainObj(spec)) return badRequest('Decision Studio payload must be a JSON object');
-  const treeErr = inspectUntrustedTree(spec, 'decision_studio', 0);
-  if (treeErr) return badRequest(treeErr);
+  // Strict single-pass validation & snapshot cloning (reads every untrusted property/element strictly once)
+  const snapRes = cloneAndValidateUntrusted(spec, 'decision_studio', 0);
+  if (!snapRes.ok) return badRequest(snapRes.error);
+  const snap = snapRes.value;
 
-  // Single-read capture of all top-level params + aliases
-  const pTpl = safeReadProp(spec, 'templateId').has ? safeReadProp(spec, 'templateId') : safeReadProp(spec, 'template');
-  const pCohort = safeReadProp(spec, 'cohort');
-  const pWaves = safeReadProp(spec, 'waves');
-  const pSeeds = safeReadProp(spec, 'seeds');
-  const pSeed = safeReadProp(spec, 'seed');
-  const pArms = safeReadProp(spec, 'arms');
-  const pDomain = safeReadProp(spec, 'domain');
-  const pNorm = safeReadProp(spec, 'primaryNorm');
-  const pTarget = safeReadProp(spec, 'targetOptionId');
-  const pMaxCit = safeReadProp(spec, 'maxCitizens');
-
-  if ([pTpl, pCohort, pWaves, pSeeds, pSeed, pArms, pDomain, pNorm, pTarget, pMaxCit].some(p => !p.ok)) {
-    return badRequest('payload property getter threw while reading');
-  }
+  const hasKey = (obj, k) => Boolean(obj && Object.hasOwn(obj, k));
+  const rawTpl = hasKey(snap, 'templateId') ? snap.templateId : (hasKey(snap, 'template') ? snap.template : undefined);
+  const rawCohort = hasKey(snap, 'cohort') ? snap.cohort : undefined;
+  const rawWaves = hasKey(snap, 'waves') ? snap.waves : undefined;
+  const rawSeeds = hasKey(snap, 'seeds') ? snap.seeds : undefined;
+  const rawSeed = hasKey(snap, 'seed') ? snap.seed : undefined;
+  const rawArms = hasKey(snap, 'arms') ? snap.arms : undefined;
+  const rawDomain = hasKey(snap, 'domain') ? snap.domain : undefined;
+  const rawNorm = hasKey(snap, 'primaryNorm') ? snap.primaryNorm : undefined;
+  const rawTarget = hasKey(snap, 'targetOptionId') ? snap.targetOptionId : undefined;
+  const rawTopMaxCit = hasKey(snap, 'maxCitizens') ? snap.maxCitizens : undefined;
 
   let waves = DEFAULT_WAVES;
-  if (pWaves.has && pWaves.val !== undefined && pWaves.val !== null) {
-    if (typeof pWaves.val !== 'number' || !Number.isInteger(pWaves.val) || pWaves.val < MIN_WAVES || pWaves.val > MAX_WAVES) {
+  if (rawWaves !== undefined && rawWaves !== null) {
+    if (typeof rawWaves !== 'number' || !Number.isInteger(rawWaves) || rawWaves < MIN_WAVES || rawWaves > MAX_WAVES) {
       return badRequest(`waves must be an integer in [${MIN_WAVES}, ${MAX_WAVES}]`);
     }
-    waves = pWaves.val;
+    waves = cleanZero(rawWaves);
   }
 
   let seeds = DEFAULT_SEEDS.slice();
-  if (pSeeds.has && pSeeds.val !== undefined && pSeeds.val !== null) {
-    if (!Array.isArray(pSeeds.val) || pSeeds.val.length < MIN_SEEDS || pSeeds.val.length > MAX_SEEDS) {
+  if (rawSeeds !== undefined && rawSeeds !== null) {
+    if (!Array.isArray(rawSeeds) || rawSeeds.length < MIN_SEEDS || rawSeeds.length > MAX_SEEDS) {
       return badRequest(`seeds must be an array of ${MIN_SEEDS} to ${MAX_SEEDS} integers`);
     }
     seeds = [];
-    for (let i = 0; i < pSeeds.val.length; i++) {
-      if (!Object.hasOwn(pSeeds.val, i)) return badRequest(`seeds[${i}] is a sparse array hole`);
-      const sv = pSeeds.val[i];
+    for (let i = 0; i < rawSeeds.length; i++) {
+      const sv = rawSeeds[i];
       if (typeof sv !== 'number' || !Number.isInteger(sv) || Math.abs(sv) > Number.MAX_SAFE_INTEGER) {
         return badRequest(`seeds[${i}] must be a safe integer`);
       }
-      seeds.push(sv);
+      seeds.push(cleanZero(sv));
     }
-  } else if (pSeed.has && pSeed.val !== undefined && pSeed.val !== null) {
-    if (typeof pSeed.val !== 'number' || !Number.isInteger(pSeed.val) || Math.abs(pSeed.val) > Number.MAX_SAFE_INTEGER) {
+  } else if (rawSeed !== undefined && rawSeed !== null) {
+    if (typeof rawSeed !== 'number' || !Number.isInteger(rawSeed) || Math.abs(rawSeed) > Number.MAX_SAFE_INTEGER) {
       return badRequest('seed must be a safe integer');
     }
-    seeds = [pSeed.val];
+    seeds = [cleanZero(rawSeed)];
   }
 
   // Resolve template vs custom mode
   let templateId = 'seoul_transit_climate_card';
-  if (pTpl.has && pTpl.val !== undefined && pTpl.val !== null) {
-    if (typeof pTpl.val !== 'string' || !pTpl.val.trim() || pTpl.val.length > 64) {
+  if (rawTpl !== undefined && rawTpl !== null) {
+    if (typeof rawTpl !== 'string' || !rawTpl.trim() || rawTpl.length > 64) {
       return badRequest('templateId must be a non-empty string up to 64 characters');
     }
-    templateId = scrubText(pTpl.val, 64);
-  } else if (pArms.has && pArms.val !== undefined && pArms.val !== null) {
+    const trimmedTpl = rawTpl.trim();
+    templateId = scrubText(trimmedTpl, 64);
+    if (FORBIDDEN_OBJECT_KEYS.has(trimmedTpl) || FORBIDDEN_OBJECT_KEYS.has(templateId)) {
+      return badRequest(`templateId '${templateId}' is forbidden`);
+    }
+  } else if (rawArms !== undefined && rawArms !== null) {
     templateId = 'custom';
+  }
+
+  // Validate targetOptionId upfront when supplied
+  let requestedTargetOptionId = null;
+  if (rawTarget !== undefined && rawTarget !== null) {
+    if (typeof rawTarget !== 'string') {
+      return badRequest('targetOptionId must be a string');
+    }
+    if (rawTarget.trim()) {
+      const trimmedTid = rawTarget.trim();
+      const cleanTid = scrubText(trimmedTid, MAX_ID_LEN);
+      if (FORBIDDEN_OBJECT_KEYS.has(trimmedTid) || FORBIDDEN_OBJECT_KEYS.has(cleanTid)) {
+        return badRequest(`targetOptionId '${cleanTid}' is forbidden`);
+      }
+      requestedTargetOptionId = cleanTid;
+    }
   }
 
   let nameKo;
@@ -1878,90 +1883,83 @@ export function runDecisionStudio(spec = {}, opts = {}) {
   let arms;
   let targetOptionId;
 
-  if (templateId === 'custom' || (pArms.has && pArms.val !== undefined && pArms.val !== null)) {
+  if (templateId === 'custom' || (rawArms !== undefined && rawArms !== null)) {
     templateId = 'custom';
     domain = 'spending';
-    if (pDomain.has && pDomain.val !== undefined && pDomain.val !== null) {
-      if (typeof pDomain.val !== 'string' || !BEHAVIORAL_DOMAINS.includes(pDomain.val)) {
+    if (rawDomain !== undefined && rawDomain !== null) {
+      if (typeof rawDomain !== 'string' || !BEHAVIORAL_DOMAINS.includes(rawDomain)) {
         return badRequest(`domain must be one of: ${BEHAVIORAL_DOMAINS.join(', ')}`);
       }
-      domain = pDomain.val;
+      domain = rawDomain;
     }
     primaryNorm = 'mutual_aid';
-    if (pNorm.has && pNorm.val !== undefined && pNorm.val !== null) {
-      if (typeof pNorm.val !== 'string' || !CIVIC_NORMS.includes(pNorm.val)) {
+    if (rawNorm !== undefined && rawNorm !== null) {
+      if (typeof rawNorm !== 'string' || !CIVIC_NORMS.includes(rawNorm)) {
         return badRequest(`primaryNorm must be one of: ${CIVIC_NORMS.join(', ')}`);
       }
-      primaryNorm = pNorm.val;
+      primaryNorm = rawNorm;
     }
     topic = TOPIC_IDS[0];
-    const san = sanitizeCustomArms(pArms.val, domain);
+    const san = sanitizeCustomArms(rawArms, domain);
     if (!san.ok) return badRequest(san.error);
     arms = san.arms;
     nameKo = '사용자 정의 코호트 의사결정 RCT';
     nameEn = 'Custom Cohort Decision Studio RCT';
-    targetOptionId = typeof pTarget.val === 'string' && pTarget.val.trim()
-      ? scrubText(pTarget.val, MAX_ID_LEN)
-      : (arms[arms.length - 1].options.find(o => !o.isDefault)?.id || arms[0].options[0].id);
+    targetOptionId = requestedTargetOptionId || (arms[arms.length - 1].options.find(o => !o.isDefault)?.id || arms[0].options[0].id);
   } else {
-    const tpl = DECISION_STUDIO_TEMPLATES[templateId];
-    if (!tpl) {
+    if (!Object.hasOwn(DECISION_STUDIO_TEMPLATES, templateId)) {
       return badRequest(`unknown templateId '${templateId}'. Supported: ${Object.keys(DECISION_STUDIO_TEMPLATES).join(', ')}, custom`);
     }
+    const tpl = DECISION_STUDIO_TEMPLATES[templateId];
     nameKo = tpl.nameKo;
     nameEn = tpl.nameEn;
-    domain = pDomain.has && typeof pDomain.val === 'string' && BEHAVIORAL_DOMAINS.includes(pDomain.val) ? pDomain.val : tpl.domain;
-    primaryNorm = pNorm.has && typeof pNorm.val === 'string' && CIVIC_NORMS.includes(pNorm.val) ? pNorm.val : tpl.primaryNorm;
+    domain = typeof rawDomain === 'string' && BEHAVIORAL_DOMAINS.includes(rawDomain) ? rawDomain : tpl.domain;
+    primaryNorm = typeof rawNorm === 'string' && CIVIC_NORMS.includes(rawNorm) ? rawNorm : tpl.primaryNorm;
     topic = tpl.topic;
     arms = tpl.arms.map(a => ({ ...a, options: a.options.map(o => ({ ...o, domain })) }));
-    targetOptionId = typeof pTarget.val === 'string' && pTarget.val.trim() ? scrubText(pTarget.val, MAX_ID_LEN) : tpl.targetOptionId;
+    targetOptionId = requestedTargetOptionId || tpl.targetOptionId;
   }
 
   // Parse cohort filter spec
   let cohortRaw = {};
-  if (pCohort.has && pCohort.val !== undefined && pCohort.val !== null) {
-    if (!isPlainObj(pCohort.val)) return badRequest('cohort must be a plain object');
-    cohortRaw = pCohort.val;
+  if (rawCohort !== undefined && rawCohort !== null) {
+    if (!isPlainObj(rawCohort)) return badRequest('cohort must be a plain object');
+    cohortRaw = rawCohort;
   }
   const cleanFilters = {};
   for (const fk of ['sido', 'gu', 'ageBand', 'sex', 'incomeTier', 'housingTenure', 'householdType', 'ksic', 'ksco', 'role', 'speechRegister']) {
-    const rp = safeReadProp(cohortRaw, fk);
-    if (!rp.ok) return badRequest(`cohort.${fk} threw while reading`);
-    if (rp.has && rp.val !== undefined && rp.val !== null) {
-      const pf = parseFilterList(rp.val, fk);
+    if (hasKey(cohortRaw, fk) && cohortRaw[fk] !== undefined && cohortRaw[fk] !== null) {
+      const pf = parseFilterList(cohortRaw[fk], fk);
       if (!pf.ok) return badRequest(pf.error);
       if (pf.list) cleanFilters[fk] = pf.list;
     }
   }
-  const pEmp = safeReadProp(cohortRaw, 'employed');
-  if (!pEmp.ok) return badRequest('cohort.employed threw while reading');
-  if (pEmp.has && pEmp.val !== undefined && pEmp.val !== null) {
-    if (typeof pEmp.val !== 'boolean') return badRequest('cohort.employed must be a boolean');
-    cleanFilters.employed = pEmp.val;
+  if (hasKey(cohortRaw, 'employed') && cohortRaw.employed !== undefined && cohortRaw.employed !== null) {
+    if (typeof cohortRaw.employed !== 'boolean') return badRequest('cohort.employed must be a boolean');
+    cleanFilters.employed = cohortRaw.employed;
   }
 
-  const pPanel = safeReadProp(cohortRaw, 'panel');
-  const pWeighting = safeReadProp(cohortRaw, 'weighting');
-  const pSource = safeReadProp(cohortRaw, 'source');
-  const pCohortMax = safeReadProp(cohortRaw, 'maxCitizens');
-  if (!pPanel.ok || !pWeighting.ok || !pSource.ok || !pCohortMax.ok) return badRequest('cohort option getter threw');
+  const rawPanel = hasKey(cohortRaw, 'panel') ? cohortRaw.panel : undefined;
+  const rawWeighting = hasKey(cohortRaw, 'weighting') ? cohortRaw.weighting : undefined;
+  const rawSource = hasKey(cohortRaw, 'source') ? cohortRaw.source : undefined;
+  const rawCohortMax = hasKey(cohortRaw, 'maxCitizens') ? cohortRaw.maxCitizens : undefined;
 
-  const weightingRaw = pPanel.val ?? pWeighting.val ?? 'kosis_adult';
+  const weightingRaw = rawPanel ?? rawWeighting ?? 'kosis_adult';
   if (weightingRaw !== 'kosis_adult' && weightingRaw !== 'unweighted') {
     return badRequest("cohort.panel must be 'kosis_adult' or 'unweighted'");
   }
-  const sourceRaw = pSource.val ?? 'deep_personas';
+  const sourceRaw = rawSource ?? 'deep_personas';
   if (sourceRaw !== 'deep_personas' && sourceRaw !== 'live_minds' && sourceRaw !== 'hybrid') {
     return badRequest("cohort.source must be 'deep_personas', 'live_minds', or 'hybrid'");
   }
 
   let maxCitizens = MAX_COHORT_SIZE;
-  const rawMax = pMaxCit.has && pMaxCit.val !== undefined && pMaxCit.val !== null ? pMaxCit.val : pCohortMax.val;
+  const rawMax = rawTopMaxCit !== undefined && rawTopMaxCit !== null ? rawTopMaxCit : rawCohortMax;
   if (rawMax !== undefined && rawMax !== null) {
     if (typeof rawMax !== 'number' || !Number.isInteger(rawMax) || rawMax < 1 || rawMax > MAX_COHORT_SIZE) {
       return badRequest(`maxCitizens must be an integer in [1, ${MAX_COHORT_SIZE}]`);
     }
-    maxCitizens = rawMax;
+    maxCitizens = cleanZero(rawMax);
   }
 
   // Assemble candidate pool (read-only clones, never mutates corpus or liveMinds)
@@ -2031,6 +2029,28 @@ export function runDecisionStudio(spec = {}, opts = {}) {
       source: sourceRaw,
       filters: cleanFilters,
       armIds: arms.map(a => a.id),
+      armsSpec: arms.map(a => ({
+        id: a.id,
+        role: a.role,
+        options: a.options.map(o => ({
+          id: o.id,
+          isDefault: Boolean(o.isDefault),
+          gain: o.gain ?? null,
+          loss: o.loss ?? null,
+          netValue: o.netValue ?? null,
+          quality: o.quality ?? null,
+          cost: o.cost ?? null,
+          attrs: o.attrs ?? null,
+          payoffs: o.payoffs ?? null,
+          austerity: o.austerity ?? null,
+          remote: o.remote ?? null,
+          prosocial: o.prosocial ?? null,
+          riskLevel: o.riskLevel ?? null,
+          action: o.action || '',
+          normAlignment: o.normAlignment ?? null,
+          socialSalience: o.socialSalience ?? null,
+        })),
+      })),
       citizenIds: matched.map(m => m.id),
     }))
     .digest('hex')
@@ -2050,7 +2070,8 @@ export function runDecisionStudio(spec = {}, opts = {}) {
 
   // Run multi-seed multi-arm multi-wave simulation with strictly matched CRN
   // armSeedRuns[armId][seedIdx] = { waveTraj, wave1Chosen, waveKChosen, lastChoices, vms }
-  const armSeedRuns = Object.fromEntries(arms.map(a => [a.id, []]));
+  const armSeedRuns = Object.create(null);
+  for (const a of arms) armSeedRuns[a.id] = [];
 
   for (let sIdx = 0; sIdx < seeds.length; sIdx++) {
     const seed = seeds[sIdx];
@@ -2084,8 +2105,12 @@ export function runDecisionStudio(spec = {}, opts = {}) {
 
         const chosenArr = new Array(vms.length);
         const stepChoices = new Array(vms.length);
-        const weightedShares = Object.fromEntries(optIds.map(oid => [oid, 0]));
-        const unweightedShares = Object.fromEntries(optIds.map(oid => [oid, 0]));
+        const weightedShares = Object.create(null);
+        const unweightedShares = Object.create(null);
+        for (const oid of optIds) {
+          weightedShares[oid] = 0;
+          unweightedShares[oid] = 0;
+        }
         let normSum = 0;
         let peerExpSum = 0;
 
@@ -2094,15 +2119,16 @@ export function runDecisionStudio(spec = {}, opts = {}) {
           vms[i].lastChoiceAction = res.chosenOpt.action || 'maintain_budget';
           chosenArr[i] = res.chosenId;
           stepChoices[i] = res;
-          weightedShares[res.chosenId] = (weightedShares[res.chosenId] || 0) + weights[i];
-          unweightedShares[res.chosenId] = (unweightedShares[res.chosenId] || 0) + (1 / vms.length);
+          weightedShares[res.chosenId] = (Object.hasOwn(weightedShares, res.chosenId) ? weightedShares[res.chosenId] : 0) + weights[i];
+          unweightedShares[res.chosenId] = (Object.hasOwn(unweightedShares, res.chosenId) ? unweightedShares[res.chosenId] : 0) + (1 / vms.length);
           normSum += vms[i].cognitive?.norms?.[primaryNorm] ?? 0.5;
-          peerExpSum += vms[i].peerExposure[targetOptionId] || 0;
+          peerExpSum += Object.hasOwn(vms[i].peerExposure, targetOptionId) ? vms[i].peerExposure[targetOptionId] : 0;
         }
 
-        const targetMean = weightedShares[targetOptionId] || 0;
+        const targetMean = Object.hasOwn(weightedShares, targetOptionId) ? weightedShares[targetOptionId] : 0;
         // Within-seed Bernoulli sampling variance sum w_i^2 * p_i(1-p_i)
-        const optWithinVar = Object.fromEntries(optIds.map(oid => [oid, 0]));
+        const optWithinVar = Object.create(null);
+        for (const oid of optIds) optWithinVar[oid] = 0;
         for (let i = 0; i < vms.length; i++) {
           const wi2 = weights[i] * weights[i];
           for (let oi = 0; oi < optIds.length; oi++) {
@@ -2117,7 +2143,7 @@ export function runDecisionStudio(spec = {}, opts = {}) {
           unweightedShares,
           optWithinVar,
           targetMean,
-          targetWithinVar: optWithinVar[targetOptionId] || 0,
+          targetWithinVar: Object.hasOwn(optWithinVar, targetOptionId) ? optWithinVar[targetOptionId] : 0,
           meanPrimaryNorm: normSum / vms.length,
           meanPeerExposure: peerExpSum / vms.length,
           layerEncounters,

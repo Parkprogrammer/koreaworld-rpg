@@ -59,6 +59,46 @@ function deepFreeze(obj, seen = new Set()) {
   return obj;
 }
 
+function createReadOnlyMapView(internalMap) {
+  const deny = () => {
+    throw new TypeError('Cannot mutate read-only Map view');
+  };
+  const view = {
+    get size() {
+      return internalMap.size;
+    },
+    get(k) {
+      return internalMap.get(k);
+    },
+    has(k) {
+      return internalMap.has(k);
+    },
+    keys() {
+      return internalMap.keys();
+    },
+    values() {
+      return internalMap.values();
+    },
+    entries() {
+      return internalMap.entries();
+    },
+    forEach(cb, thisArg) {
+      internalMap.forEach((v, k) => cb.call(thisArg, v, k, view));
+    },
+    [Symbol.iterator]() {
+      return internalMap[Symbol.iterator]();
+    },
+  };
+  Object.defineProperties(view, {
+    set: { value: deny, writable: false, enumerable: false, configurable: false },
+    delete: { value: deny, writable: false, enumerable: false, configurable: false },
+    clear: { value: deny, writable: false, enumerable: false, configurable: false },
+  });
+  return Object.freeze(view);
+}
+
+const EMPTY_READONLY_MAP = createReadOnlyMapView(new Map());
+
 function normalizePathKey(filePath, fallback) {
   if (filePath === null) return null;
   if (typeof filePath === 'string' && filePath.trim()) return path.resolve(filePath.trim());
@@ -84,7 +124,7 @@ export function loadPersonaCorpus(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
       license: null,
       stratificationSummary: Object.freeze({}),
       personas: Object.freeze([]),
-      byId: new Map(),
+      byId: EMPTY_READONLY_MAP,
     });
   }
   if (corpusCache.has(key)) return corpusCache.get(key);
@@ -102,12 +142,12 @@ export function loadPersonaCorpus(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
         license: null,
         stratificationSummary: Object.freeze({}),
         personas: Object.freeze([]),
-        byId: new Map(),
+        byId: EMPTY_READONLY_MAP,
       });
     } else {
       const parsed = JSON.parse(fs.readFileSync(key, 'utf8'));
       const rawList = Array.isArray(parsed?.personas) ? parsed.personas : [];
-      const byId = new Map();
+      const internalById = new Map();
       const frozenPersonas = [];
       for (let i = 0; i < rawList.length; i++) {
         if (!Object.hasOwn(rawList, i)) continue;
@@ -115,7 +155,7 @@ export function loadPersonaCorpus(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
         if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.id) continue;
         deepFreeze(p);
         frozenPersonas.push(p);
-        byId.set(p.id, p);
+        internalById.set(p.id, p);
       }
       Object.freeze(frozenPersonas);
       const strat = parsed?.stratificationSummary && typeof parsed.stratificationSummary === 'object'
@@ -132,7 +172,7 @@ export function loadPersonaCorpus(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
         provenance: parsed?.provenance ? deepFreeze(parsed.provenance) : Object.freeze({}),
         stratificationSummary: strat,
         personas: frozenPersonas,
-        byId,
+        byId: createReadOnlyMapView(internalById),
       });
     }
   } catch {
@@ -146,7 +186,7 @@ export function loadPersonaCorpus(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
       license: null,
       stratificationSummary: Object.freeze({}),
       personas: Object.freeze([]),
-      byId: new Map(),
+      byId: EMPTY_READONLY_MAP,
     });
   }
   corpusCache.set(key, entry);
@@ -240,7 +280,6 @@ function toFilterList(raw) {
     if (!Object.hasOwn(arr, i)) continue;
     const v = arr[i];
     if (typeof v === 'string' && v.trim()) out.push(v.trim());
-    else if (typeof v === 'boolean') out.push(v);
   }
   return out.length > 0 ? out : null;
 }
@@ -249,7 +288,9 @@ function normalizeSidoFilter(val) {
   const s = String(val || '').trim();
   if (!s) return '';
   const low = s.toLowerCase();
-  return SIDO_NORMALIZE[s] || SIDO_NORMALIZE[low] || s;
+  if (Object.hasOwn(SIDO_NORMALIZE, s)) return SIDO_NORMALIZE[s];
+  if (Object.hasOwn(SIDO_NORMALIZE, low)) return SIDO_NORMALIZE[low];
+  return s;
 }
 
 function normalizeGuFilter(val) {
@@ -360,16 +401,16 @@ export function getPersonaCorpusStats(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
     speechRegisterCounts,
     kosisAgeBandTvd: corpus.stratificationSummary?.kosisAgeBandTvd ?? null,
     kosisSidoTvd: corpus.stratificationSummary?.kosisSidoTvd ?? null,
-    synthetic: true,
-    estimated: true,
-    piiFree: true,
+    synthetic: corpus.synthetic,
+    estimated: corpus.estimated,
+    piiFree: corpus.piiFree,
     license: corpus.license,
   };
 }
 
 export function loadPanelBenchmarkCells(filePath = DEFAULT_BENCHMARK_CELLS_PATH) {
   const key = normalizePathKey(filePath, DEFAULT_BENCHMARK_CELLS_PATH);
-  if (!key) return Object.freeze({ loaded: false, schema: null, measured: true, cells: Object.freeze({}), aliasMap: new Map(), temporalDriftPairs: Object.freeze([]), evaluationThresholds: Object.freeze({ measured: false }) });
+  if (!key) return Object.freeze({ loaded: false, schema: null, measured: true, cells: Object.freeze({}), aliasMap: EMPTY_READONLY_MAP, temporalDriftPairs: Object.freeze([]), evaluationThresholds: Object.freeze({ measured: false }) });
   if (benchmarkCache.has(key)) return benchmarkCache.get(key);
 
   let entry;
@@ -380,19 +421,19 @@ export function loadPanelBenchmarkCells(filePath = DEFAULT_BENCHMARK_CELLS_PATH)
         schema: null,
         measured: true,
         cells: Object.freeze({}),
-        aliasMap: new Map(),
+        aliasMap: EMPTY_READONLY_MAP,
         temporalDriftPairs: Object.freeze([]),
         evaluationThresholds: Object.freeze({ measured: false }),
       });
     } else {
       const parsed = JSON.parse(fs.readFileSync(key, 'utf8'));
       const cells = parsed?.cells && typeof parsed.cells === 'object' ? deepFreeze(parsed.cells) : Object.freeze({});
-      const aliasMap = new Map();
+      const internalAliasMap = new Map();
       for (const [cid, cell] of Object.entries(cells)) {
-        aliasMap.set(cid, cid);
+        internalAliasMap.set(cid, cid);
         if (Array.isArray(cell?.aliases)) {
           for (const al of cell.aliases) {
-            if (typeof al === 'string' && al.trim()) aliasMap.set(al.trim(), cid);
+            if (typeof al === 'string' && al.trim()) internalAliasMap.set(al.trim(), cid);
           }
         }
       }
@@ -402,7 +443,7 @@ export function loadPanelBenchmarkCells(filePath = DEFAULT_BENCHMARK_CELLS_PATH)
         measured: Boolean(parsed?.measured ?? true),
         updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : null,
         cells,
-        aliasMap,
+        aliasMap: createReadOnlyMapView(internalAliasMap),
         temporalDriftPairs: Array.isArray(parsed?.temporalDriftPairs) ? deepFreeze(parsed.temporalDriftPairs) : Object.freeze([]),
         evaluationThresholds: parsed?.evaluationThresholds && typeof parsed.evaluationThresholds === 'object'
           ? deepFreeze(parsed.evaluationThresholds)
@@ -415,7 +456,7 @@ export function loadPanelBenchmarkCells(filePath = DEFAULT_BENCHMARK_CELLS_PATH)
       schema: null,
       measured: true,
       cells: Object.freeze({}),
-      aliasMap: new Map(),
+      aliasMap: EMPTY_READONLY_MAP,
       temporalDriftPairs: Object.freeze([]),
       evaluationThresholds: Object.freeze({ measured: false }),
     });

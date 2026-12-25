@@ -3170,6 +3170,231 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 close_service(bb_live)
                 close_service(ms_proc)
 
+    def test_wave2_it2_remediation_parity_and_oracle_regressions(self):
+        # 1. Oracle routing precedence ("saas pricing" -> digital_ai_subscription) & word boundary ("arctic" -> None)
+        self.assertEqual(
+            backbone._infer_oracle_decision_studio_spec(
+                "Model SaaS pricing tier pricing for an AI service subscription"
+            )["templateId"],
+            "digital_ai_subscription",
+        )
+        self.assertIsNone(
+            backbone._infer_oracle_decision_studio_spec(
+                "How does arctic cold wave impact power grid reserve?"
+            )
+        )
+        self.assertEqual(
+            backbone._infer_oracle_decision_studio_spec(
+                "Run an RCT on neighborhood retail discounts"
+            )["templateId"],
+            "retail_dining_price_promo",
+        )
+
+        # 2. Oracle _format_oracle_decision_studio must never emit "-0.0%p"
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        blk, summary = stub._format_oracle_decision_studio(
+            {
+                "ok": True,
+                "templateId": "seoul_transit_climate_card",
+                "nameKo": "서울 기후동행카드",
+                "waves": 4,
+                "cohort": {"matchedCount": 40},
+                "comparisons": [
+                    {
+                        "wave1Static": {"treatmentMean": -0.0, "ate": -0.0001},
+                        "waveKDynamic": {"treatmentMean": -0.0, "ate": -0.0001},
+                        "socialAmplification": {"deltaPp": -0.0},
+                        "subgroupCATE": {"ageBand": {"30-39": {"ateWaveK": -0.0001}}},
+                        "mechanisms": {"topPositiveDrivers": [{"labelKo": "손실 회피"}]},
+                    }
+                ],
+            }
+        )
+        self.assertIsNotNone(blk)
+        self.assertNotIn("-0.0", blk)
+        self.assertIn("+0.0%p", blk)
+        self.assertFalse(math.copysign(1.0, summary["wave1TreatmentPct"]) < 0)
+        self.assertFalse(math.copysign(1.0, summary["socialDeltaPp"]) < 0)
+
+        # 3. Offline validator 1-to-1 parity with JS (Decision Studio & PPI++)
+        bad_ds_cases = (
+            {"templateId": "nonexistent_tpl"},
+            {"templateId": "constructor"},
+            {"templateId": "toString"},
+            {"templateId": "custom"},
+            {"templateId": "\U0001F600" * 33},
+            {"cohort": {"gu": True}},
+            {"cohort": {"ksic": [False]}},
+            {"cohort": {"role": False}},
+            {"cohort": {"panel": "invalid"}},
+            {"cohort": {"source": "invalid"}},
+            {"cohort": {"employed": "yes"}},
+            {"cohort": {"sido": [123]}},
+            {"cohort": {"sido": ["서울"] * 33}},
+            {"arms": [{"options": ["bad", "bad"]}]},
+            {"arms": [{"id": "__proto__", "options": [{"id": "a"}, {"id": "b"}]}]},
+            {"arms": [{"id": "ctrl", "options": [{"id": "__proto__"}, {"id": "b"}]}]},
+            {"arms": [{"id": "a", "options": [{"id": "x"}, {"id": "x"}]}]},
+            {"arms": [{"id": "dup", "options": [{"id": "a"}, {"id": "b"}]}, {"id": "dup", "options": [{"id": "a"}, {"id": "b"}]}]},
+            {"templateId": "seoul_transit_climate_card", "targetOptionId": "toString"},
+            {"templateId": "custom", "domain": "bogus", "arms": [{"options": [{"id": "a"}, {"id": "b"}]}]},
+            {"templateId": "custom", "primaryNorm": "bogus", "arms": [{"options": [{"id": "a"}, {"id": "b"}]}]},
+        )
+        for bad in bad_ds_cases:
+            self.assertIsNotNone(
+                backbone._validate_decision_studio_payload(bad),
+                f"expected offline 400 error for decision-studio payload: {bad}",
+            )
+
+        good_ds_cases = (
+            {"templateId": "seoul_transit_climate_card\n", "waves": 2.0, "seeds": [2026.0], "maxCitizens": 10.0},
+            {"seeds": [2026], "seed": "ignored_when_seeds_present", "maxCitizens": 5, "cohort": {"maxCitizens": "ignored"}},
+            {"templateId": "seoul_transit_climate_card", "domain": "", "targetOptionId": ""},
+            {"templateId": "seoul_transit_climate_card", "targetOptionId": "x" * 60},
+        )
+        for good in good_ds_cases:
+            self.assertIsNone(
+                backbone._validate_decision_studio_payload(good),
+                f"expected valid decision-studio payload: {good}",
+            )
+
+        bad_ppi_cases = (
+            {},
+            {"mode": "direct"},
+            {"yLab": [0.1, 0.2]},
+            {"yLab": [0.1, 0.2], "yHatLab": [0.1, 0.2]},
+            {"benchmarkCellId": None, "cellId": "kmp_2024_2025_generative_ai_use"},
+            {"benchmarkCellId": "unknown_cell_xyz"},
+            {"benchmarkCellId": "\U0001F600" * 33},
+            {"yLab": [0.1, 1e13], "yHatLab": [0.1, 0.2], "yHatUnlab": [0.1]},
+            {"yLab": [0.1, 0.2], "yHatLab": [0.1, 0.2], "yHatUnlab": [0.1], "demographics": [{"ageBand": "30-39"}]},
+            {"yLab": [0.1, 0.2], "yHatLab": [0.1, 0.2], "yHatUnlab": [0.1], "unlabeledDemographics": [{"ageBand": "30-39"}, {"ageBand": "40-49"}]},
+        )
+        for bad in bad_ppi_cases:
+            self.assertIsNotNone(
+                backbone._validate_ppi_calibrate_payload(bad),
+                f"expected offline 400 error for ppi payload: {bad}",
+            )
+
+        good_ppi_cases = (
+            {"mode": "benchmark", "n": 20.0, "N": 50.0, "seed": 2026.0, "coverageTrials": 50.0},
+            {"yLab": [0.1, 0.2], "yHatLab": [0.1, 0.2], "yHatUnlab": [0.1], "n": "ignored_in_direct"},
+            {"benchmarkCellId": "kmp_2024_2025_generative_ai_use"},
+        )
+        for good in good_ppi_cases:
+            self.assertIsNone(
+                backbone._validate_ppi_calibrate_payload(good),
+                f"expected valid ppi payload: {good}",
+            )
+
+        # 4. macro_bridge.py: timeout inheritance when omitted & HTTP 200 {"ok": false} treated as 503
+        from nationsim.macro_bridge import MacroCoupler, MindSocialClient
+
+        class MockNotOkMind(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                return
+
+            def do_POST(self):
+                clen = int(self.headers.get("Content-Length", "0") or 0)
+                if clen > 0:
+                    self.rfile.read(clen)
+                if self.path == "/decision-studio" and getattr(self.server, "slow", False):
+                    time.sleep(0.35)
+                body = b'{"ok":false,"error":"upstream_failed"}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                try:
+                    self.wfile.write(body)
+                except BrokenPipeError:
+                    pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), MockNotOkMind)
+        srv.slow = False
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{srv.server_address[1]}"
+            mc = MindSocialClient(url, timeout=0.12)
+            coupler = MacroCoupler(None, mind_social_client=mc)
+            st_ds, r_ds = coupler.run_decision_studio({"templateId": "seoul_transit_climate_card"})
+            self.assertEqual(st_ds, 503)
+            self.assertFalse(r_ds["ok"])
+            st_ppi, r_ppi = coupler.run_ppi_calibrate({"benchmarkCellId": "kmp_generative_ai_use"})
+            self.assertEqual(st_ppi, 503)
+            self.assertFalse(r_ppi["ok"])
+
+            # Omitting timeout inherits self.timeout (0.12s < 0.35s server sleep -> 503 timeout)
+            srv.slow = True
+            st_to, data_to, _ = mc.post_decision_studio_detailed({"templateId": "seoul_transit_climate_card"})
+            self.assertEqual(st_to, 503)
+            self.assertIsNone(data_to)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+        # 5. Live online vs offline parity check against real mind-service.mjs for critical cases
+        import shutil
+        node_bin = shutil.which("node")
+        if node_bin:
+            repo_root = Path(RESEARCH_DIR).parent
+            ms_script = str(Path(RESEARCH_DIR) / "seoulsim" / "society" / "mind-service.mjs")
+            ms_proc = subprocess.Popen(
+                [node_bin, ms_script, "--port", "0", "--hot", "16", "--checkpoint-every", "0"],
+                cwd=str(repo_root),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            bb_live = None
+            try:
+                ms_port = None
+                deadline = time.monotonic() + 10.0
+                while time.monotonic() < deadline and ms_proc.stdout is not None:
+                    line = ms_proc.stdout.readline()
+                    if not line:
+                        break
+                    if "mind service on :" in line:
+                        ms_port = int(line.split("mind service on :")[1].split()[0])
+                        break
+                self.assertIsNotNone(ms_port)
+                bb_live, r_host, r_port, _ = self._spawn([
+                    "--profile", "rtx5080-dev",
+                    "--backend", "numpy",
+                    "--synthetic", "2x2",
+                    "--agents", "120",
+                    "--minds", f"http://127.0.0.1:{ms_port}",
+                ])
+                rbase = f"http://{r_host}:{r_port}"
+
+                # Integral floats return 200 online
+                st_f1, _, _ = _http_req(
+                    f"{rbase}/api/decision-studio",
+                    method="POST",
+                    body={"templateId": "seoul_transit_climate_card\n", "waves": 2.0, "seeds": [2026.0], "maxCitizens": 10.0},
+                )
+                self.assertEqual(st_f1, 200)
+                st_f2, _, _ = _http_req(
+                    f"{rbase}/api/ppi-calibrate",
+                    method="POST",
+                    body={"mode": "benchmark", "n": 20.0, "N": 50.0, "seed": 2026.0, "coverageTrials": 50.0},
+                )
+                self.assertEqual(st_f2, 200)
+
+                # Prototype templateId, boolean cohort filter, and empty PPI return 400 (never 500/503)
+                for ep, bad_b in (
+                    ("/api/decision-studio", {"templateId": "constructor"}),
+                    ("/api/decision-studio", {"cohort": {"gu": True}}),
+                    ("/api/decision-studio", {"templateId": "seoul_transit_climate_card", "targetOptionId": "toString"}),
+                    ("/api/ppi-calibrate", {}),
+                    ("/api/ppi-calibrate", {"yLab": [0.1, 1e13], "yHatLab": [0.1, 0.2], "yHatUnlab": [0.1]}),
+                ):
+                    st_bad, _, body_bad = _http_req(f"{rbase}{ep}", method="POST", body=bad_b)
+                    self.assertEqual(st_bad, 400, f"expected 400 for {ep} {bad_b}, got {st_bad}: {body_bad}")
+            finally:
+                close_service(bb_live)
+                close_service(ms_proc)
+
 
 if __name__ == "__main__":
     unittest.main()

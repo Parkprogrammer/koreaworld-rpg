@@ -24,6 +24,8 @@ import {
   scrubPersonaText,
   validatePersonaCorpus,
   importPersonasFromJsonl,
+  isBlockedPoliticianName,
+  BLOCKED_POLITICIAN_NAMES,
 } from '../scripts/import-kr-personas.mjs';
 import {
   loadPersonaCorpus,
@@ -41,6 +43,7 @@ import {
   runPPICalibration,
   listBenchmarkCells,
   PPI_SCHEMA,
+  MAX_ABS_PPI_VALUE,
 } from '../research/seoulsim/society/ppi-calibration.mjs';
 import { MindService, serve } from '../research/seoulsim/society/mind-service.mjs';
 import {
@@ -678,4 +681,278 @@ function httpReq(port, method, reqPath, bodyObj = null, rawBody = null) {
   assert.ok(Math.abs(k2Large.empiricalSdRatio - k2Tiny.empiricalSdRatio) < 0.05, `K=2 empiricalSdRatio must be scale-invariant: ${k2Large.empiricalSdRatio} vs ${k2Tiny.empiricalSdRatio}`);
 }
 
-console.log(`decision-studio-ppi ok (7/7 sections, ${Date.now() - t0} ms)`);
+// =========================================================================
+// Section 8: Wave 2 Iteration 2 Remediation Regression Tests
+// =========================================================================
+{
+  // 8a. Real Korean politician name blocklist in corpus & importer
+  const corpus = loadPersonaCorpus();
+  assert.equal(corpus.personas.length, 360);
+  const blockedHits = corpus.personas.filter(p => isBlockedPoliticianName(p.name));
+  assert.equal(blockedHits.length, 0, `expected 0 blocked politician names in corpus, got ${blockedHits.map(x => `${x.id}:${x.name}`).join(', ')}`);
+  assert.ok(BLOCKED_POLITICIAN_NAMES.size >= 100);
+  for (const blockedName of ['안철수', '강만수', '한동훈', '한덕수', '조정훈', '전혜숙']) {
+    assert.equal(isBlockedPoliticianName(blockedName), true, `expected ${blockedName} in blocklist`);
+  }
+  const polJsonl = [
+    JSON.stringify({ id: 'pol-1', name: '안철수', age: 52, sex: '남성', sido: '서울', gu: '강남구' }),
+    JSON.stringify({ id: 'pol-2', name: '강만수', age: 68, sex: '남성', sido: '서울', gu: '서초구' }),
+    JSON.stringify({ id: 'pol-3', name: '한동훈', age: 51, sex: '남성', sido: '서울', gu: '강남구' }),
+    JSON.stringify({ id: 'clean-1', name: '김도윤', age: 31, sex: '남성', sido: '서울', gu: '마포구' }),
+  ].join('\n');
+  const polImp = importPersonasFromJsonl(polJsonl, { license: 'CC-BY-4.0', source: 'pol-check' });
+  assert.equal(polImp.ok, true);
+  assert.equal(polImp.importedCount, 1);
+  assert.equal(polImp.rejectedPolitician, 3);
+  assert.equal(polImp.corpus.personas[0].id, 'clean-1');
+
+  // validatePersonaCorpus rejects a corpus containing a blocked politician name
+  const badPolCorpus = JSON.parse(JSON.stringify(polImp.corpus));
+  badPolCorpus.personas[0].name = '안철수';
+  const badPolVal = validatePersonaCorpus(badPolCorpus, { strictStratification: false });
+  assert.equal(badPolVal.ok, false);
+  assert.ok(badPolVal.errors.some(e => e.includes('blocked real politician')));
+
+  // 8b. Prototype templateId, boolean cohort filters, and FORBIDDEN_OBJECT_KEYS as string values
+  for (const protoTpl of ['constructor', 'toString', 'valueOf', '__proto__', 'hasOwnProperty']) {
+    const r = runDecisionStudio({ templateId: protoTpl, waves: 1, seeds: [2026], maxCitizens: 5 });
+    assert.equal(r.ok, false, `templateId=${protoTpl} must return bad_request, not throw`);
+    assert.equal(r.error, 'bad_request');
+  }
+  for (const badCohort of [
+    { gu: true },
+    { ksic: [false] },
+    { role: false },
+    { sido: true },
+    { ageBand: [true] },
+    { speechRegister: false },
+  ]) {
+    const r = runDecisionStudio({ templateId: 'seoul_transit_climate_card', cohort: badCohort, waves: 1, seeds: [2026], maxCitizens: 5 });
+    assert.equal(r.ok, false, `boolean cohort filter ${JSON.stringify(badCohort)} must return bad_request`);
+    assert.equal(r.error, 'bad_request');
+  }
+  assert.equal(
+    runDecisionStudio({
+      arms: [{ id: '__proto__', options: [{ id: 'a', gain: 0.5 }, { id: 'b', gain: 0.6 }] }],
+      waves: 1,
+      seeds: [2026],
+      maxCitizens: 5,
+    }).ok,
+    false,
+    'arm.id=__proto__ must be rejected',
+  );
+  assert.equal(
+    runDecisionStudio({
+      arms: [{ id: 'ctrl', options: [{ id: '__proto__', gain: 0.5 }, { id: 'b', gain: 0.6 }] }],
+      waves: 1,
+      seeds: [2026],
+      maxCitizens: 5,
+    }).ok,
+    false,
+    'option.id=__proto__ must be rejected',
+  );
+  assert.equal(
+    runDecisionStudio({
+      templateId: 'seoul_transit_climate_card',
+      targetOptionId: 'toString',
+      waves: 1,
+      seeds: [2026],
+      maxCitizens: 5,
+    }).ok,
+    false,
+    'targetOptionId=toString must be rejected',
+  );
+
+  // Distinct custom payoffs must yield distinct configHash
+  const chA = runDecisionStudio({
+    arms: [
+      { id: 'c', role: 'control', options: [{ id: 'o1', isDefault: true, gain: 0.4, loss: 0.2 }, { id: 'o2', gain: 0.5, loss: 0.3 }] },
+      { id: 't', role: 'treatment', options: [{ id: 'o1', isDefault: true, gain: 0.4, loss: 0.2 }, { id: 'o2', gain: 0.9, loss: 0.1 }] },
+    ],
+    waves: 1,
+    seeds: [2026],
+    maxCitizens: 10,
+  });
+  const chB = runDecisionStudio({
+    arms: [
+      { id: 'c', role: 'control', options: [{ id: 'o1', isDefault: true, gain: 0.4, loss: 0.2 }, { id: 'o2', gain: 0.5, loss: 0.3 }] },
+      { id: 't', role: 'treatment', options: [{ id: 'o1', isDefault: true, gain: 0.4, loss: 0.2 }, { id: 'o2', gain: 0.1, loss: 0.9 }] },
+    ],
+    waves: 1,
+    seeds: [2026],
+    maxCitizens: 10,
+  });
+  assert.equal(chA.ok, true);
+  assert.equal(chB.ok, true);
+  assert.notEqual(chA.configHash, chB.configHash, 'distinct custom payoffs must yield distinct configHash');
+
+  // 8c. Strict single-read TOCTOU getters in decision-studio.mjs & ppi-calibration.mjs
+  {
+    const counts = { templateId: 0, waves: 0, seeds: 0, cohort: 0, sido: 0, arms: 0, arm0: 0, opt0: 0, gain: 0 };
+    const optObj = { id: 'a', isDefault: true };
+    Object.defineProperty(optObj, 'gain', {
+      enumerable: true,
+      get() { counts.gain += 1; return 0.5; },
+    });
+    const optsArr = [undefined, { id: 'b', gain: 0.7 }];
+    Object.defineProperty(optsArr, 0, {
+      enumerable: true,
+      get() { counts.opt0 += 1; return optObj; },
+    });
+    const armObj = { id: 'ctrl', role: 'control', options: optsArr };
+    const armsArr = [];
+    Object.defineProperty(armsArr, 0, {
+      enumerable: true,
+      get() { counts.arm0 += 1; return armObj; },
+    });
+    const cohortObj = {};
+    Object.defineProperty(cohortObj, 'sido', {
+      enumerable: true,
+      get() { counts.sido += 1; return '서울'; },
+    });
+    const specObj = { maxCitizens: 5 };
+    Object.defineProperty(specObj, 'templateId', { enumerable: true, get() { counts.templateId += 1; return 'custom'; } });
+    Object.defineProperty(specObj, 'waves', { enumerable: true, get() { counts.waves += 1; return 1; } });
+    Object.defineProperty(specObj, 'seeds', { enumerable: true, get() { counts.seeds += 1; return [2026]; } });
+    Object.defineProperty(specObj, 'cohort', { enumerable: true, get() { counts.cohort += 1; return cohortObj; } });
+    Object.defineProperty(specObj, 'arms', { enumerable: true, get() { counts.arms += 1; return armsArr; } });
+    const dsSingle = runDecisionStudio(specObj);
+    assert.equal(dsSingle.ok, true);
+    for (const [k, c] of Object.entries(counts)) {
+      assert.equal(c, 1, `decision-studio getter '${k}' must be read strictly once, got ${c}`);
+    }
+
+    // Throwing getter on read 1 returns clean bad_request; read-2 throw is never reached
+    const throwSpec = {};
+    Object.defineProperty(throwSpec, 'waves', { enumerable: true, get() { throw new Error('BOOM_READ_1'); } });
+    const dsThrow = runDecisionStudio(throwSpec);
+    assert.equal(dsThrow.ok, false);
+    assert.equal(dsThrow.error, 'bad_request');
+
+    // PPI++ strict single-read getter count === 1
+    const pCounts = { yLab: 0, yHatLab: 0, yHatUnlab: 0, alpha: 0, elem0: 0 };
+    const yLabArr = [undefined, 0.5, 0.8];
+    Object.defineProperty(yLabArr, 0, { enumerable: true, get() { pCounts.elem0 += 1; return 0.2; } });
+    const ppiSpec = {};
+    Object.defineProperty(ppiSpec, 'yLab', { enumerable: true, get() { pCounts.yLab += 1; return yLabArr; } });
+    Object.defineProperty(ppiSpec, 'yHatLab', { enumerable: true, get() { pCounts.yHatLab += 1; return [0.22, 0.48, 0.79]; } });
+    Object.defineProperty(ppiSpec, 'yHatUnlab', { enumerable: true, get() { pCounts.yHatUnlab += 1; return [0.3, 0.6, 0.7]; } });
+    Object.defineProperty(ppiSpec, 'alpha', { enumerable: true, get() { pCounts.alpha += 1; return 0.05; } });
+    const ppiSingle = runPPICalibration(ppiSpec);
+    assert.equal(ppiSingle.ok, true);
+    for (const [k, c] of Object.entries(pCounts)) {
+      assert.equal(c, 1, `ppi-calibration getter '${k}' must be read strictly once, got ${c}`);
+    }
+    const ppiThrowObj = {};
+    Object.defineProperty(ppiThrowObj, 'yLab', { enumerable: true, get() { throw new Error('BOOM_PPI'); } });
+    const ppiThrow = runPPICalibration(ppiThrowObj);
+    assert.equal(ppiThrow.ok, false);
+    assert.equal(ppiThrow.error, 'bad_request');
+  }
+
+  // 8d. PPI++ extreme numeric cap (1e13 -> 400) & small-scale variance dominance (V(lambda*) <= min(V_classical, V_PPI))
+  assert.equal(MAX_ABS_PPI_VALUE, 1e12);
+  const ppiOver = runPPICalibration({
+    yLab: [0.1, 1e13],
+    yHatLab: [0.1, 0.2],
+    yHatUnlab: [0.1, 0.2],
+  });
+  assert.equal(ppiOver.ok, false);
+  assert.equal(ppiOver.error, 'bad_request');
+
+  const ppiSmall = runPPICalibration({
+    yLab: [0, 1, 0, 1],
+    yHatLab: [0, 1e-6, 0, 1e-6],
+    yHatUnlab: [0, 1e-6, 0, 1e-6, 0, 1e-6, 0, 1e-6],
+  });
+  assert.equal(ppiSmall.ok, true);
+  assert.ok(
+    ppiSmall.estimators.ppiPlusPlus.variance <= Math.min(ppiSmall.estimators.classical.variance, ppiSmall.estimators.classicPpi.variance) + 1e-12,
+    `small-scale V(lambda*)=${ppiSmall.estimators.ppiPlusPlus.variance} must be <= min(V_cls=${ppiSmall.estimators.classical.variance}, V_ppi=${ppiSmall.estimators.classicPpi.variance})`,
+  );
+  assert.ok(ppiSmall.estimators.ppiPlusPlus.lambdaHat > 0, 'small-scale positively correlated twins should tune lambdaHat > 0');
+
+  // 8e. Frozen Map immutability in persona-corpus.mjs
+  assert.throws(() => loadPersonaCorpus().byId.set('__injected__', { id: '__injected__' }), TypeError);
+  assert.throws(() => loadPersonaCorpus().byId.delete('kr-p-001'), TypeError);
+  assert.throws(() => loadPersonaCorpus().byId.clear(), TypeError);
+  assert.equal(lookupDeepPersona('__injected__'), null);
+
+  assert.throws(() => loadPanelBenchmarkCells().aliasMap.set('__poison_cell__', 'kostat_2024_life_satisfaction'), TypeError);
+  assert.throws(() => loadPanelBenchmarkCells().aliasMap.delete('life_satisfaction'), TypeError);
+  assert.throws(() => loadPanelBenchmarkCells().aliasMap.clear(), TypeError);
+  assert.equal(resolveBenchmarkCell('__poison_cell__'), null);
+
+  const statsFlags = getPersonaCorpusStats();
+  assert.equal(statsFlags.synthetic, true);
+  assert.equal(statsFlags.estimated, true);
+  assert.equal(statsFlags.piiFree, true);
+
+  // 8f. All 12 sneaky Korean PII formats + forbidden row.id + depth > 12 + per-row duplicate ID handling
+  const sneakyPiiPayloads = [
+    '연락처 010 - 1234 - 5678 입니다',
+    '전화 010  1234  5678',
+    '번호 0 1 0 - 1 2 3 4 - 5 6 7 8',
+    '국제 +82-10-1234-5678',
+    '국제 +82 10 1234 5678',
+    '유선 (02) 123-4567',
+    '유선 02 - 123 - 4567',
+    '유선 0212345678',
+    '주민 9001011234567',
+    '외국인등록 900101-5234567',
+    '주소 서울 강남구 테헤란로 152',
+    '주소 서울 강남구 강남대로 396-1',
+  ];
+  for (const sample of sneakyPiiPayloads) {
+    assert.ok(detectPii(sample), `detectPii must catch sneaky PII format: ${sample}`);
+    const imp = importPersonasFromJsonl(
+      JSON.stringify({ id: 'pii-s', name: '김도윤', age: 30, sex: '남성', sido: '서울', persona: sample }),
+      { license: 'CC-BY-4.0', source: 'sneaky-pii' },
+    );
+    assert.equal(imp.importedCount, 0, `importer must reject sneaky PII: ${sample}`);
+    assert.equal(imp.rejectedPii, 1);
+  }
+  // Forbidden row.id, nesting depth > 12, and per-row duplicate ID rejection without aborting batch
+  let deepObj = { leaf: '010-9999-8888' };
+  for (let d = 0; d < 14; d++) deepObj = { nest: deepObj };
+  const hardBatch = [
+    JSON.stringify({ id: '__proto__', name: '김도윤', age: 30, sex: '남성', sido: '서울' }),
+    JSON.stringify({ id: 'constructor', name: '김도윤', age: 30, sex: '남성', sido: '서울' }),
+    JSON.stringify({ id: 'deep-row', name: '김도윤', age: 30, sex: '남성', sido: '서울', extra: deepObj }),
+    JSON.stringify({ id: 'dup-row', name: '김도윤', age: 30, sex: '남성', sido: '서울' }),
+    JSON.stringify({ id: 'dup-row', name: '박서연', age: 29, sex: '여성', sido: '부산' }),
+  ].join('\n');
+  const hardImp = importPersonasFromJsonl(hardBatch, { license: 'CC-BY-4.0', source: 'hard-batch' });
+  assert.equal(hardImp.ok, true);
+  assert.equal(hardImp.importedCount, 1);
+  assert.equal(hardImp.rejectedForbiddenKeys, 2);
+  assert.equal(hardImp.rejectedMalformed, 1);
+  assert.equal(hardImp.rejectedDuplicate, 1);
+
+  // 8g. Negative zero (-0) on seed / seeds normalized to +0 in both Decision Studio & PPI++
+  const dsNeg0 = runDecisionStudio({ templateId: 'seoul_transit_climate_card', waves: 1, seed: -0, maxCitizens: 5 });
+  assert.equal(dsNeg0.ok, true);
+  assert.equal(Object.is(dsNeg0.seeds[0], -0), false);
+  assert.equal(Object.is(dsNeg0.seeds[0], 0), true);
+  assertNoNegZero(dsNeg0, 'dsNeg0');
+
+  const dsNeg0Arr = runDecisionStudio({ templateId: 'seoul_transit_climate_card', waves: 1, seeds: [-0], maxCitizens: 5 });
+  assert.equal(dsNeg0Arr.ok, true);
+  assert.equal(Object.is(dsNeg0Arr.seeds[0], -0), false);
+  assertNoNegZero(dsNeg0Arr, 'dsNeg0Arr');
+
+  const ppiNeg0 = runPPICalibration({
+    benchmarkCellId: 'kmp_generative_ai_use',
+    n: 20,
+    N: 60,
+    seed: -0,
+    includeCoverageCheck: true,
+    coverageTrials: 50,
+  });
+  assert.equal(ppiNeg0.ok, true);
+  assert.equal(Object.is(ppiNeg0.benchmarkGenerator.seed, -0), false);
+  assert.equal(Object.is(ppiNeg0.coverageDiagnostics.seed, -0), false);
+  assertNoNegZero(ppiNeg0, 'ppiNeg0');
+}
+
+console.log(`decision-studio-ppi ok (8/8 sections, ${Date.now() - t0} ms)`);

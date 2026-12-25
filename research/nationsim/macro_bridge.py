@@ -459,7 +459,7 @@ class MindSocialClient(_BaseJsonClient):
         self,
         payload: dict | None = None,
         *,
-        timeout: float = 15.0,
+        timeout: float | None = None,
     ) -> tuple[int, dict | None, str]:
         if payload is None:
             body: dict = {}
@@ -468,11 +468,14 @@ class MindSocialClient(_BaseJsonClient):
         else:
             msg = "decision studio payload must be a JSON object"
             return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
-        try:
-            t_val = float(timeout)
-            req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else 15.0
-        except (TypeError, ValueError):
-            req_timeout = 15.0
+        if timeout is None:
+            req_timeout = max(0.1, min(60.0, self.timeout))
+        else:
+            try:
+                t_val = float(timeout)
+                req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else max(0.1, min(60.0, self.timeout))
+            except (TypeError, ValueError):
+                req_timeout = max(0.1, min(60.0, self.timeout))
         status, data, err = self._call_detailed(
             "POST",
             "/decision-studio",
@@ -487,7 +490,7 @@ class MindSocialClient(_BaseJsonClient):
         self,
         payload: dict | None = None,
         *,
-        timeout: float = 10.0,
+        timeout: float | None = None,
     ) -> tuple[int, dict | None, str]:
         if payload is None:
             body: dict = {}
@@ -496,11 +499,14 @@ class MindSocialClient(_BaseJsonClient):
         else:
             msg = "ppi calibrate payload must be a JSON object"
             return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
-        try:
-            t_val = float(timeout)
-            req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else 10.0
-        except (TypeError, ValueError):
-            req_timeout = 10.0
+        if timeout is None:
+            req_timeout = max(0.1, min(60.0, self.timeout))
+        else:
+            try:
+                t_val = float(timeout)
+                req_timeout = max(0.1, min(60.0, t_val)) if math.isfinite(t_val) else max(0.1, min(60.0, self.timeout))
+            except (TypeError, ValueError):
+                req_timeout = max(0.1, min(60.0, self.timeout))
         status, data, err = self._call_detailed(
             "POST",
             "/ppi-calibrate",
@@ -1236,6 +1242,13 @@ class MacroCoupler:
             }
         status, data, err = self.mind_social_client.post_decision_studio_detailed(payload, timeout=timeout)
         if status == 200 and isinstance(data, dict):
+            if data.get("ok") is False:
+                return 503, {
+                    "ok": False,
+                    "available": False,
+                    "error": str(data.get("error") or "minds_upstream_not_ok"),
+                    "estimated": True,
+                }
             out = dict(data)
             out["ok"] = True
             out["available"] = True
@@ -1268,6 +1281,13 @@ class MacroCoupler:
             }
         status, data, err = self.mind_social_client.post_ppi_calibrate_detailed(payload, timeout=timeout)
         if status == 200 and isinstance(data, dict):
+            if data.get("ok") is False:
+                return 503, {
+                    "ok": False,
+                    "available": False,
+                    "error": str(data.get("error") or "minds_upstream_not_ok"),
+                    "estimated": True,
+                }
             out = dict(data)
             out["ok"] = True
             out["available"] = True

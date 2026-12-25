@@ -106,14 +106,59 @@ const HAS_BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014,
 const CONTROL_CHAR_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufeff]/;
 const LONE_SURROGATE_RE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
+// Blocklist of real Korean politicians and major political figures (presidents, PMs,
+// party leaders, cabinet ministers, governors, mayors, prominent sitting/former lawmakers).
+export const BLOCKED_POLITICIAN_NAMES = new Set([
+  '이승만', '윤보선', '박정희', '최규하', '전두환', '노태우', '김영삼', '김대중',
+  '노무현', '이명박', '박근혜', '문재인', '윤석열', '이재명',
+  '한덕수', '김부겸', '정세균', '이낙연', '황교안', '이완구', '정홍원', '김황식',
+  '정운찬', '한승수', '한명숙', '이해찬', '고건', '김석수', '이한동', '박태준',
+  '김종필', '최상목', '홍남기', '강만수', '유일호', '현오석', '박재완', '윤증현',
+  '김동연', '추경호', '원희룡', '한동훈', '박범계', '추미애', '조국', '이상민',
+  '박진', '조태열', '강경화', '정의용', '유은혜', '박영선', '김현미', '전해철',
+  '권영세', '김문수', '신원식', '김용현', '안덕근', '유인촌', '이주호', '조규홍',
+  '박상우', '김완섭', '박성재', '송미령', '유상임', '오영주', '강도형', '김영호',
+  '정진석', '이관섭', '김대기', '노영민', '임종석', '성태윤',
+  '안철수', '오세훈', '홍준표', '이준석', '유승민', '심상정', '나경원', '김기현',
+  '박형준', '유정복', '김진태', '박원순', '안희정', '김경수', '김종인', '송영길',
+  '손학규', '정동영', '이회창', '김무성', '최경환', '우원식', '박찬대', '권성동',
+  '김민석', '정청래', '박지원', '김영록', '이철우', '박완수', '김관영', '김태흠',
+  '김영환', '오영훈', '강기정', '이장우', '김두겸', '최민호', '노회찬', '권영길',
+  '김근태', '이인제', '서병수', '안상수', '송철호', '염태영',
+  '박용진', '주호영', '윤재옥', '천하람', '송언석', '윤상현', '조경태', '이인영',
+  '우상호', '정성호', '고민정', '서영교', '전현희', '강훈식', '이광재', '안규백',
+  '김병기', '진성준', '조정훈', '전혜숙', '김정훈', '최민희', '김태년', '김성환',
+  '한정애', '남인순', '박주민', '김영주', '윤호중', '박홍근', '김교흥', '박광온',
+  '홍익표', '김한규', '이탄희', '장철민', '김용민', '박성준', '이소영', '장경태',
+  '전용기', '안호영', '신정훈', '서삼석', '이개호', '문진석', '어기구', '임호선',
+  '송기헌', '허영', '민형배', '윤건영', '이해식', '최재형', '김태호', '윤한홍',
+  '정점식', '박대출', '김도읍', '장제원', '이철규', '김석기', '김정재', '임이자',
+  '이만희', '윤영석', '성일종', '박덕흠', '이종배', '배현진', '김은혜', '김재섭',
+  '박정훈', '신동욱', '진종오', '유용원', '조은희', '김용태', '용혜인', '한창민',
+  '김선민', '황운하', '신장식', '이해민', '김준형', '차규근', '박은정', '서왕진',
+  '김재연', '윤종오', '정혜경', '전종덕', '하태경', '유의동', '최형두', '배준영',
+  '김미애', '박정하', '김승수', '권영진', '주진우', '곽규택', '이헌승', '조승환',
+  '허은아', '김병민', '김웅', '이언주', '한준호', '김병주', '박정', '윤후덕',
+  '김주영', '박상혁', '권칠승', '이학영', '이재정', '강득구', '민병덕', '김영배',
+  '오기형', '김남국', '최강욱', '김의겸', '류호정', '장혜영', '이은주', '김종대',
+  '조승래', '박수현', '김종민', '황정아', '이성윤', '한병도', '김윤덕', '이춘석',
+  '백혜련', '김승원', '김영진', '소병훈', '송옥주', '박지현', '김상욱', '서범수',
+]);
+
+export function isBlockedPoliticianName(name) {
+  if (typeof name !== 'string') return false;
+  const compact = name.replace(/\s+/g, '').trim();
+  return compact.length > 0 && BLOCKED_POLITICIAN_NAMES.has(compact);
+}
+
 // Strict PII detection patterns (never echo matched values in error messages or logs)
 const PII_RULES = Object.freeze([
   ['email', /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/],
-  ['korean_rrn', /\b\d{6}\s*-\s*[1-4]\d{6}\b/],
-  ['korean_mobile', /\b01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}\b/],
-  ['korean_landline', /\b0(?:2|[3-6]\d)[-\s.]\d{3,4}[-\s.]\d{4}\b/],
+  ['korean_rrn', /(?:(?<!\d)\d{6}\s*-\s*[1-8]\d{6}(?!\d)|(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[1-8]\d{6}(?!\d))/],
+  ['korean_mobile', /(?:(?<!\d)01[016789](?:\s*[-.\s]\s*|\s*)\d{3,4}(?:\s*[-.\s]\s*|\s*)\d{4}(?!\d)|(?<!\d)0\s*1\s*[016789]\s*[-.\s]\s*(?:\d\s*){3,4}[-.\s]\s*(?:\d\s*){3}\d(?!\d)|\+82[\s.-]*0?1[016789](?:\s*[-.\s]\s*|\s*)\d{3,4}(?:\s*[-.\s]\s*|\s*)\d{4}(?!\d))/],
+  ['korean_landline', /(?:(?<!\d)\(?0(?:2|[3-6]\d)\)?\s*[-.\s]\s*\d{3,4}\s*[-.\s]\s*\d{4}(?!\d)|(?<!\d)0(?:2\d{7,8}|[3-6]\d{8,9})(?!\d))/],
   ['url', /(?:https?:\/\/|www\.)\S+/i],
-  ['street_address', /(?:\d{1,5}\s*번지|[가-힣]+(?:로|길)\s*\d{1,4}(?:-\d{1,4})?\s*(?:길\s*\d+|\d+동\s*\d+호)|\d{2,4}동\s*\d{2,4}호)/],
+  ['street_address', /(?:\d{1,5}\s*번지|[가-힣]{2,}(?:대로|로|길)\s*\d{1,4}(?:-\d{1,4})?(?![년개월주일시간분초회명인원만억천%점배])|\d{2,4}동\s*\d{2,4}호)/],
 ]);
 
 function cleanZero(v) {
@@ -343,9 +388,12 @@ export function validatePersonaCorpus(corpus, opts = {}) {
       errors.push(`${tag} is not an object`);
       continue;
     }
-    if (typeof p.id !== 'string' || !p.id || p.id.length > 64) errors.push(`${tag}.id invalid`);
+    if (typeof p.id !== 'string' || !p.id || p.id.length > 64 || FORBIDDEN_OBJECT_KEYS.has(p.id)) errors.push(`${tag}.id invalid`);
     else if (seenIds.has(p.id)) errors.push(`duplicate persona id: ${p.id}`);
     else seenIds.add(p.id);
+
+    if (typeof p.name !== 'string' || !p.name.trim()) errors.push(`${tag}.name missing`);
+    else if (isBlockedPoliticianName(p.name)) errors.push(`${tag}.name matches blocked real politician name`);
 
     if (!Number.isInteger(p.age) || p.age < 18 || p.age > 95) errors.push(`${tag}.age out of [18,95]`);
     if (!AGE_BANDS_6.includes(p.ageBand)) errors.push(`${tag}.ageBand invalid`);
@@ -725,6 +773,8 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
       rejectedMalformed: 0,
       rejectedForbiddenKeys: 0,
       rejectedLicense: 1,
+      rejectedPolitician: 0,
+      rejectedDuplicate: 0,
     };
   }
 
@@ -733,10 +783,13 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
 
   const lines = String(jsonlText || '').split(/\r?\n/);
   const personas = [];
+  const seenIds = new Set();
   let rejectedPii = 0;
   let rejectedMalformed = 0;
   let rejectedForbiddenKeys = 0;
   let rejectedLicense = 0;
+  let rejectedPolitician = 0;
+  let rejectedDuplicate = 0;
   const rejectionReasons = [];
 
   for (let lineNo = 0; lineNo < lines.length; lineNo++) {
@@ -785,13 +838,44 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
       rejectionReasons.push({ line: lineNo + 1, reason: 'forbidden_key' });
       continue;
     }
+    if (rowScan.structuralErrors.length > 0) {
+      rejectedMalformed += 1;
+      rejectionReasons.push({ line: lineNo + 1, reason: 'structural_error' });
+      continue;
+    }
     if (rowScan.piiHits.length > 0) {
       rejectedPii += 1;
       rejectionReasons.push({ line: lineNo + 1, reason: `pii_${rowScan.piiHits[0].kind}` });
       continue;
     }
 
-    personas.push(normalizeExternalRow(parsed, personas.length, psycheParams, tables, sourceName));
+    const rawRowId = typeof parsed.id === 'string' ? parsed.id.trim() : (typeof parsed.uuid === 'string' ? parsed.uuid.trim() : '');
+    if (rawRowId && FORBIDDEN_OBJECT_KEYS.has(rawRowId)) {
+      rejectedForbiddenKeys += 1;
+      rejectionReasons.push({ line: lineNo + 1, reason: 'forbidden_id' });
+      continue;
+    }
+
+    const candName = scrubPersonaText(parsed.name || '', 24);
+    if (candName && isBlockedPoliticianName(candName)) {
+      rejectedPolitician += 1;
+      rejectionReasons.push({ line: lineNo + 1, reason: 'blocked_politician_name' });
+      continue;
+    }
+
+    const normalized = normalizeExternalRow(parsed, personas.length, psycheParams, tables, sourceName);
+    if (FORBIDDEN_OBJECT_KEYS.has(normalized.id)) {
+      rejectedForbiddenKeys += 1;
+      rejectionReasons.push({ line: lineNo + 1, reason: 'forbidden_id' });
+      continue;
+    }
+    if (seenIds.has(normalized.id)) {
+      rejectedDuplicate += 1;
+      rejectionReasons.push({ line: lineNo + 1, reason: 'duplicate_id' });
+      continue;
+    }
+    seenIds.add(normalized.id);
+    personas.push(normalized);
   }
 
   const strat = computeKosisStratificationReport(personas);
@@ -836,6 +920,8 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
     rejectedMalformed,
     rejectedForbiddenKeys,
     rejectedLicense,
+    rejectedPolitician,
+    rejectedDuplicate,
     rejectionReasons: rejectionReasons.slice(0, 50),
     license,
     source: sourceName,

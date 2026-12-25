@@ -215,13 +215,62 @@ const FEMALE_GIVEN_YOUNG = ['서연', '서윤', '지우', '하윤', '민서', '�
 const FEMALE_GIVEN_MID = ['은주', '미영', '지영', '현정', '수진', '혜진', '선영', '정아', '미선', '윤정', '은영', '영미', '경미', '성희', '소영', '진영', '보람', '효진', '민정', '현주'];
 const FEMALE_GIVEN_SENIOR = ['순자', '영숙', '정숙', '미숙', '경숙', '영자', '옥순', '정자', '명숙', '혜숙', '춘자', '말숙', '현숙', '복순', '순희', '영희', '경자', '정희', '숙자', '선희'];
 
+// Blocklist of real Korean politicians and major political figures (presidents, PMs,
+// party leaders, cabinet ministers, governors, mayors, prominent sitting/former lawmakers).
+// Enforced strictly so synthetic personas never collide with real Korean politicians.
+export const BLOCKED_POLITICIAN_NAMES = new Set([
+  // Presidents & former presidents
+  '이승만', '윤보선', '박정희', '최규하', '전두환', '노태우', '김영삼', '김대중',
+  '노무현', '이명박', '박근혜', '문재인', '윤석열', '이재명',
+  // Prime ministers & deputy PMs / prominent ministers
+  '한덕수', '김부겸', '정세균', '이낙연', '황교안', '이완구', '정홍원', '김황식',
+  '정운찬', '한승수', '한명숙', '이해찬', '고건', '김석수', '이한동', '박태준',
+  '김종필', '최상목', '홍남기', '강만수', '유일호', '현오석', '박재완', '윤증현',
+  '김동연', '추경호', '원희룡', '한동훈', '박범계', '추미애', '조국', '이상민',
+  '박진', '조태열', '강경화', '정의용', '유은혜', '박영선', '김현미', '전해철',
+  '권영세', '김문수', '신원식', '김용현', '안덕근', '유인촌', '이주호', '조규홍',
+  '박상우', '김완섭', '박성재', '송미령', '유상임', '오영주', '강도형', '김영호',
+  '정진석', '이관섭', '김대기', '노영민', '임종석', '성태윤',
+  // Party leaders, presidential candidates, metropolitan mayors & governors
+  '안철수', '오세훈', '홍준표', '이준석', '유승민', '심상정', '나경원', '김기현',
+  '박형준', '유정복', '김진태', '박원순', '안희정', '김경수', '김종인', '송영길',
+  '손학규', '정동영', '이회창', '김무성', '최경환', '우원식', '박찬대', '권성동',
+  '김민석', '정청래', '박지원', '김영록', '이철우', '박완수', '김관영', '김태흠',
+  '김영환', '오영훈', '강기정', '이장우', '김두겸', '최민호', '노회찬', '권영길',
+  '김근태', '이인제', '서병수', '안상수', '송철호', '염태영',
+  // Prominent sitting & former National Assembly lawmakers
+  '박용진', '주호영', '윤재옥', '천하람', '송언석', '윤상현', '조경태', '이인영',
+  '우상호', '정성호', '고민정', '서영교', '전현희', '강훈식', '이광재', '안규백',
+  '김병기', '진성준', '조정훈', '전혜숙', '김정훈', '최민희', '김태년', '김성환',
+  '한정애', '남인순', '박주민', '김영주', '윤호중', '박홍근', '김교흥', '박광온',
+  '홍익표', '김한규', '이탄희', '장철민', '김용민', '박성준', '이소영', '장경태',
+  '전용기', '안호영', '신정훈', '서삼석', '이개호', '문진석', '어기구', '임호선',
+  '송기헌', '허영', '민형배', '윤건영', '이해식', '최재형', '김태호', '윤한홍',
+  '정점식', '박대출', '김도읍', '장제원', '이철규', '김석기', '김정재', '임이자',
+  '이만희', '윤영석', '성일종', '박덕흠', '이종배', '배현진', '김은혜', '김재섭',
+  '박정훈', '신동욱', '진종오', '유용원', '조은희', '김용태', '용혜인', '한창민',
+  '김선민', '황운하', '신장식', '이해민', '김준형', '차규근', '박은정', '서왕진',
+  '김재연', '윤종오', '정혜경', '전종덕', '하태경', '유의동', '최형두', '배준영',
+  '김미애', '박정하', '김승수', '권영진', '주진우', '곽규택', '이헌승', '조승환',
+  '허은아', '김병민', '김웅', '이언주', '한준호', '김병주', '박정', '윤후덕',
+  '김주영', '박상혁', '권칠승', '이학영', '이재정', '강득구', '민병덕', '김영배',
+  '오기형', '김남국', '최강욱', '김의겸', '류호정', '장혜영', '이은주', '김종대',
+  '조승래', '박수현', '김종민', '황정아', '이성윤', '한병도', '김윤덕', '이춘석',
+  '백혜련', '김승원', '김영진', '소병훈', '송옥주', '박지현', '김상욱', '서범수',
+]);
+
 function syntheticName(sex, ageBandIdx, slotKey) {
-  const sIdx = hashStr(slotKey + ':sur') % SURNAMES.length;
   const gList = sex === '남성'
     ? (ageBandIdx <= 1 ? MALE_GIVEN_YOUNG : ageBandIdx <= 3 ? MALE_GIVEN_MID : MALE_GIVEN_SENIOR)
     : (ageBandIdx <= 1 ? FEMALE_GIVEN_YOUNG : ageBandIdx <= 3 ? FEMALE_GIVEN_MID : FEMALE_GIVEN_SENIOR);
-  const gIdx = hashStr(slotKey + ':giv') % gList.length;
-  return SURNAMES[sIdx] + gList[gIdx];
+  for (let attempt = 0; attempt < 64; attempt++) {
+    const salt = attempt === 0 ? '' : `:alt${attempt}`;
+    const sIdx = hashStr(slotKey + salt + ':sur') % SURNAMES.length;
+    const gIdx = hashStr(slotKey + salt + ':giv') % gList.length;
+    const candidate = SURNAMES[sIdx] + gList[gIdx];
+    if (!BLOCKED_POLITICIAN_NAMES.has(candidate)) return candidate;
+  }
+  return `시민${(hashStr(slotKey + ':fallback') % 9000) + 1000}`;
 }
 
 const JOB_TITLES_BY_KSCO = Object.freeze({
@@ -700,12 +749,21 @@ export function buildDeepPersonaCorpus(opts = {}) {
   const seoulTotal = sidoQuotas[0];
   const seoulGuWeights = SEOUL_25_GU.map(g => KOSIS_SEOUL_25GU_WEIGHTS[g]);
   const seoulGuQuotas = hamiltonApportion(seoulGuWeights, seoulTotal, seoulTotal >= 50 ? 2 : 1);
-  const seoulGuSlots = [];
+  const seoulGuSlotEntries = [];
   for (let gi = 0; gi < SEOUL_25_GU.length; gi++) {
-    for (let k = 0; k < seoulGuQuotas[gi]; k++) seoulGuSlots.push(SEOUL_25_GU[gi]);
+    const guName = SEOUL_25_GU[gi];
+    for (let k = 0; k < seoulGuQuotas[gi]; k++) {
+      seoulGuSlotEntries.push({
+        gu: guName,
+        gi,
+        occ: k,
+        sortKey: hashStr(`${seed}:gu:${guName}:${k}`) >>> 0,
+      });
+    }
   }
-  // Deterministic interleave of Seoul gu slots across age bands
-  seoulGuSlots.sort((a, b) => hashStr(`${seed}:gu:${a}:${b}`) - hashStr(`${seed}:gu:${b}:${a}`));
+  // Strictly transitive deterministic interleave of Seoul gu slots across age bands
+  seoulGuSlotEntries.sort((a, b) => (a.sortKey - b.sortKey) || (a.gi - b.gi) || (a.occ - b.occ));
+  const seoulGuSlots = seoulGuSlotEntries.map(e => e.gu);
 
   // Build ordered slot list
   const slots = [];
