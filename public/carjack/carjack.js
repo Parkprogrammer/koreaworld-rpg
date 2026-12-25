@@ -129,7 +129,7 @@ export function createCarjack(g) {
     P.y += .15; st.vy = 0; st.onGround = false; velVec.set(0, 0, 0); shake = .4; st.seat = knockCtl; CA?.hurt('player', 100); // 터진 차 안에 있던 사람은 크게 다친다
   }
   // ---- 1a-2. 내 체력: 바닥나면 쓰러진 채 구급대원을 기다린다 (life/casualties.js). 치료가 끝나거나 기다리는 시간이 지나면 일어난다.
-  //   세게 부딪힌 차 안에서는 다치기만 하고, 내려야 쓰러진다(에어백과 안전띠, 단순화). 권능으로 날거나 순간이동하면 겨우 추스른 것으로 친다.
+  //   세게 부딪힌 차 안에서는 다치기만 하고, 내려야 쓰러진다(에어백과 안전띠, 단순화). 시속 61 km 넘게 한 번에 잃으면 튕겨 나와 쓰러진다(throwMe). 권능으로 날거나 순간이동하면 겨우 추스른 것으로 친다.
   let me = null, meX = 0, meZ = 0, carHp = 100, carId = null, blastN = 0;
   const ME = 'player';
   function stepHealth(dt) {
@@ -965,8 +965,23 @@ export function createCarjack(g) {
     }
     if (f >= 1) { exitA = null; hideDoor(); person.rotation.set(0, x.yaw, 0); limbs(person, 0, 0, 0, 0); st.seat = null; st.yaw = x.yaw; }
   }
+  // 아주 세게 박으면(fleet.js OUT) 차 문 쪽으로 튕겨 나와 쓰러진다. 차는 남은 속도로 굴러간다
+  function throwMe({ imp, nx, nz }) {
+    const sp = curSpec(); if (st.mode !== 'drive' || !sp || jack || C.raceLock || C.raceMode) return;
+    const fx = -sin(C.yaw), fz = -cos(C.yaw), vx = fx*C.speed + (C.kickX || 0) + nx*imp*.5, vz = fz*C.speed + (C.kickZ || 0) + nz*imp*.5, v = C.speed, k = min(1, 12/(hypot(vx, vz) || 1));
+    g.setMode('walk'); radioOn(-1); exitA = null; coast = { v };
+    // 왼쪽 운전석 문, 벽에 막혔으면 오른쪽
+    for (const s of [1, -1]) {
+      const w = s*((sp.body || sp.width)/2 + .5); P.set(C.pos.x + fz*w, C.pos.y + .3, C.pos.z - fx*w);
+      const x = P.x, z = P.z; g.coll?.push?.(P, .35, P.y + .5);
+      if (hypot(P.x - x, P.z - z) > .3 && s > 0) continue;
+      knock = { vx: vx*k*.8 + fz*s*2.6, vz: vz*k*.8 - fx*s*2.6, vy: min(4.5, 1.6 + imp*.14), spin: 4, roll: s, t: 0, land: 0, ang: 0, yaw: st.yaw, hurt: true }; break;
+    }
+    g.getPerson().visible = true; st.vy = 0; st.onGround = false; velVec.set(0, 0, 0); shake = .4; st.seat = knockCtl; CA?.hurt(ME, 100);
+  }
   function ejectRider() {
     const hit = C.eject; C.eject = null;
+    if (hit?.out) return throwMe(hit);
     if (!hit || st.mode !== 'drive' || curSpec()?.kind !== 'moto' || jack || exitA || C.raceLock) return;
     const fx = -sin(C.yaw), fz = -cos(C.yaw);
     const vx = fx*C.speed + (C.kickX || 0), vz = fz*C.speed + (C.kickZ || 0);
@@ -1921,7 +1936,7 @@ export function createCarjack(g) {
       const fast = st.mode === 'fly' && st.flyVel && st.flyVel.lengthSq() > 900;
       if ((obsT -= dt) <= 0 || !fast && hypot(P.x - obsX, P.z - obsZ) > 18) { obsT = 0.4; rebuildObs(); }
       steerNpcs(lastDt);
-      if (C.eject) { if (st.mode === 'drive') CA?.hurt(ME, harmOf(C.eject.imp * .8)); ejectRider(); }
+      if (C.eject) { if (st.mode === 'drive' && !C.eject.out) CA?.hurt(ME, harmOf(C.eject.imp * .8)); ejectRider(); }
       stepBlast(); stepHealth(lastDt); stepCoast(lastDt); stepNpc(lastDt); stepLaid(lastDt); healthHud?.(CA, me, st.mode);
       if (st.mode === 'drive' && !warmed && D.baseURI) prepareRadio();
       if (st.mode !== 'drive' && station >= 0) radioOn(-1);
