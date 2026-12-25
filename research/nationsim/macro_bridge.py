@@ -381,7 +381,8 @@ class MacroHttpClient(_BaseJsonClient):
         return 503, None, err or self.last_error or "macro_unavailable"
 
     def get_paper_protocol_detailed(self, *, timeout: float | None = None) -> tuple[int, dict | None, str]:
-        req_timeout = self._normalize_timeout(timeout, None, 60.0)
+        default_t = self._normalize_timeout(self.timeout, 2.0, 60.0)
+        req_timeout = self._normalize_timeout(timeout, default_t, 60.0)
         status, data, err = self._call_detailed(
             "GET",
             "/paper-protocol",
@@ -415,7 +416,8 @@ class MacroHttpClient(_BaseJsonClient):
         else:
             msg = "paper experiments payload must be a JSON object"
             return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
-        default_t = max(0.1, min(90.0, max(30.0, self.timeout)))
+        base_t = self._normalize_timeout(self.timeout, 2.0, 90.0)
+        default_t = max(30.0, base_t)
         req_timeout = self._normalize_timeout(timeout, default_t, 90.0)
         status, data, err = self._call_detailed(
             "POST",
@@ -535,7 +537,8 @@ class MindSocialClient(_BaseJsonClient):
         return data if status == 200 and isinstance(data, dict) else None
 
     def get_personas_stats_detailed(self, *, timeout: float | None = None) -> tuple[int, dict | None, str]:
-        req_timeout = self._normalize_timeout(timeout, None, 60.0)
+        default_t = self._normalize_timeout(self.timeout, 2.0, 60.0)
+        req_timeout = self._normalize_timeout(timeout, default_t, 60.0)
         status, data, err = self._call_detailed(
             "GET",
             "/personas/stats",
@@ -558,7 +561,8 @@ class MindSocialClient(_BaseJsonClient):
         refresh: bool = False,
         timeout: float | None = None,
     ) -> tuple[int, dict | None, str]:
-        req_timeout = self._normalize_timeout(timeout, None, 60.0)
+        default_t = self._normalize_timeout(self.timeout, 2.0, 60.0)
+        req_timeout = self._normalize_timeout(timeout, default_t, 60.0)
         params: dict[str, str] = {}
         if source is not None:
             if not isinstance(source, str):
@@ -625,7 +629,7 @@ class MindSocialClient(_BaseJsonClient):
         else:
             msg = "decision studio payload must be a JSON object"
             return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
-        default_t = max(0.1, min(60.0, self.timeout))
+        default_t = self._normalize_timeout(self.timeout, 2.0, 60.0)
         req_timeout = self._normalize_timeout(timeout, default_t, 60.0)
         status, data, err = self._call_detailed(
             "POST",
@@ -650,7 +654,7 @@ class MindSocialClient(_BaseJsonClient):
         else:
             msg = "ppi calibrate payload must be a JSON object"
             return 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
-        default_t = max(0.1, min(60.0, self.timeout))
+        default_t = self._normalize_timeout(self.timeout, 2.0, 60.0)
         req_timeout = self._normalize_timeout(timeout, default_t, 60.0)
         status, data, err = self._call_detailed(
             "POST",

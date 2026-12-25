@@ -3627,6 +3627,158 @@ class TestTwinDistortionAuditAndPaperProtocol(unittest.TestCase):
             self.assertEqual(by_id["twin_bounded_rationality_fidelity"]["status"], "alert")
             self.assertIn("meanLambda=0.0", by_id["twin_bounded_rationality_fidelity"]["note"])
 
+    def test_wave3_iteration4_mutated_self_timeout_all_detailed_methods(self):
+        from unittest import mock
+        import nationsim.macro_bridge as mb
+
+        mutated_cases = (
+            ("nan", float("nan"), 2.0, 30.0),
+            ("pos_inf", float("inf"), 2.0, 30.0),
+            ("neg_inf", float("-inf"), 2.0, 30.0),
+            ("huge_int", 10**5000, 2.0, 30.0),
+            ("bool_false", False, 2.0, 30.0),
+            ("bool_true", True, 2.0, 30.0),
+            ("bad_str", "bad", 2.0, 30.0),
+            ("none", None, 2.0, 30.0),
+            ("neg_one", -1, 0.1, 30.0),
+            ("zero", 0, 0.1, 30.0),
+            ("eighty", 80.0, 60.0, 80.0),
+            ("one_twenty", 120.0, 60.0, 90.0),
+        )
+        invalid_arg_timeouts = (
+            ("arg_bad_str", "bad"),
+            ("arg_nan", float("nan")),
+            ("arg_inf", float("inf")),
+            ("arg_huge", 10**5000),
+            ("arg_true", True),
+            ("arg_false", False),
+        )
+
+        urlopen_timeouts: list[float] = []
+
+        class _FakeResp:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, _n=-1):
+                return b'{"ok":true,"estimated":true}'
+
+        def _fake_urlopen(req, timeout=None):
+            urlopen_timeouts.append(timeout)
+            return _FakeResp()
+
+        mac = MacroHttpClient("http://127.0.0.1:9", timeout=3.0)
+        mc = MindSocialClient("http://127.0.0.1:9", timeout=3.0)
+
+        capped_60_methods = (
+            ("get_paper_protocol_detailed", mac, lambda t: mac.get_paper_protocol_detailed(timeout=t)),
+            ("get_personas_stats_detailed", mc, lambda t: mc.get_personas_stats_detailed(timeout=t)),
+            ("get_twin_audit_detailed", mc, lambda t: mc.get_twin_audit_detailed(timeout=t)),
+            ("post_decision_studio_detailed", mc, lambda t: mc.post_decision_studio_detailed({"waves": 2}, timeout=t)),
+            ("post_ppi_calibrate_detailed", mc, lambda t: mc.post_ppi_calibrate_detailed({"n": 10}, timeout=t)),
+            ("get_behavioral_history_detailed", mc, lambda t: mc.get_behavioral_history_detailed(timeout=t)),
+        )
+
+        with mock.patch.object(mb.urllib.request, "urlopen", side_effect=_fake_urlopen):
+            for mlabel, mut_val, exp_60, exp_paper_exp in mutated_cases:
+                # 1. All 60s-capped detailed methods
+                for mname, client, invoke in capped_60_methods:
+                    client.timeout = mut_val
+
+                    # timeout=None -> normalized self.timeout (capped at 60s)
+                    urlopen_timeouts.clear()
+                    st, data, err = invoke(None)
+                    self.assertEqual(st, 200, f"{mname} self.timeout={mlabel} timeout=None err={err}")
+                    self.assertIsInstance(data, dict)
+                    self.assertEqual(
+                        urlopen_timeouts[-1],
+                        exp_60,
+                        f"{mname} self.timeout={mlabel} timeout=None expected {exp_60}, got {urlopen_timeouts[-1]}",
+                    )
+
+                    # Invalid timeout args -> fall back to normalized self.timeout
+                    for alabel, bad_arg in invalid_arg_timeouts:
+                        urlopen_timeouts.clear()
+                        st_b, data_b, err_b = invoke(bad_arg)
+                        self.assertEqual(st_b, 200, f"{mname} self.timeout={mlabel} {alabel} err={err_b}")
+                        self.assertIsInstance(data_b, dict)
+                        self.assertEqual(
+                            urlopen_timeouts[-1],
+                            exp_60,
+                            f"{mname} self.timeout={mlabel} {alabel} expected {exp_60}, got {urlopen_timeouts[-1]}",
+                        )
+
+                    # Explicit valid timeout=5.0 -> 5.0 (never crashes even when self.timeout is "bad"/None)
+                    urlopen_timeouts.clear()
+                    st_v, data_v, err_v = invoke(5.0)
+                    self.assertEqual(st_v, 200, f"{mname} self.timeout={mlabel} timeout=5.0 err={err_v}")
+                    self.assertIsInstance(data_v, dict)
+                    self.assertEqual(
+                        urlopen_timeouts[-1],
+                        5.0,
+                        f"{mname} self.timeout={mlabel} timeout=5.0 expected 5.0, got {urlopen_timeouts[-1]}",
+                    )
+
+                    # Over-cap explicit timeout=120.0 -> 60.0
+                    urlopen_timeouts.clear()
+                    st_hi, _, _ = invoke(120.0)
+                    self.assertEqual(st_hi, 200)
+                    self.assertEqual(urlopen_timeouts[-1], 60.0)
+
+                # 2. MacroHttpClient.post_paper_experiments_detailed (30s floor, 90s cap)
+                mac.timeout = mut_val
+
+                urlopen_timeouts.clear()
+                st_pe, data_pe, err_pe = mac.post_paper_experiments_detailed({"weeks": 4}, timeout=None)
+                self.assertEqual(st_pe, 200, f"post_paper_experiments_detailed self.timeout={mlabel} timeout=None err={err_pe}")
+                self.assertIsInstance(data_pe, dict)
+                self.assertEqual(
+                    urlopen_timeouts[-1],
+                    exp_paper_exp,
+                    f"post_paper_experiments_detailed self.timeout={mlabel} timeout=None expected {exp_paper_exp}, got {urlopen_timeouts[-1]}",
+                )
+
+                for alabel, bad_arg in invalid_arg_timeouts:
+                    urlopen_timeouts.clear()
+                    st_pe_b, data_pe_b, err_pe_b = mac.post_paper_experiments_detailed({"weeks": 4}, timeout=bad_arg)
+                    self.assertEqual(st_pe_b, 200, f"post_paper_experiments_detailed self.timeout={mlabel} {alabel} err={err_pe_b}")
+                    self.assertIsInstance(data_pe_b, dict)
+                    self.assertEqual(
+                        urlopen_timeouts[-1],
+                        exp_paper_exp,
+                        f"post_paper_experiments_detailed self.timeout={mlabel} {alabel} expected {exp_paper_exp}, got {urlopen_timeouts[-1]}",
+                    )
+
+                urlopen_timeouts.clear()
+                st_pe_v, data_pe_v, err_pe_v = mac.post_paper_experiments_detailed({"weeks": 4}, timeout=5.0)
+                self.assertEqual(st_pe_v, 200, f"post_paper_experiments_detailed self.timeout={mlabel} timeout=5.0 err={err_pe_v}")
+                self.assertIsInstance(data_pe_v, dict)
+                self.assertEqual(
+                    urlopen_timeouts[-1],
+                    5.0,
+                    f"post_paper_experiments_detailed self.timeout={mlabel} timeout=5.0 expected 5.0, got {urlopen_timeouts[-1]}",
+                )
+
+                urlopen_timeouts.clear()
+                st_pe_hi, _, _ = mac.post_paper_experiments_detailed({"weeks": 4}, timeout=120.0)
+                self.assertEqual(st_pe_hi, 200)
+                self.assertEqual(urlopen_timeouts[-1], 90.0)
+
+                # 3. Also verify post_experiment and post_policy_advise with mutated self.timeout
+                urlopen_timeouts.clear()
+                st_exp, _, _ = mac.post_experiment({"weeks": 4}, timeout=None)
+                self.assertEqual(st_exp, 200)
+                self.assertEqual(urlopen_timeouts[-1], 15.0)
+
+                urlopen_timeouts.clear()
+                st_pa, _, _ = mac.post_policy_advise({"weeks": 4}, timeout=None)
+                self.assertEqual(st_pa, 200)
+                self.assertEqual(urlopen_timeouts[-1], 25.0)
 
 
 class TestPunctuationHygiene(unittest.TestCase):
