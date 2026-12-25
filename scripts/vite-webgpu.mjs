@@ -49,6 +49,9 @@ export const THREE_EDITS = [
   ['1 - object.morphTargetInfluences.reduce(', '1 - ( object.morphTargetInfluences || [] ).reduce('],
   // Crowds are first drawn with zero or one walker and grow later, with the shader already built.
   ['if ( mesh.count > 1 && ( mesh.morphTexture', 'if ( ( mesh.morphTexture'],
+  // Copies that read their shape from a picture never use the list beside it. Three still filled it in at every draw, found no
+  // room for it, and the error turned the whole picture off for the visit.
+  ['influences: mesh.morphTargetInfluences ? uniformArray', 'influences: mesh.morphTargetInfluences && ! mesh.morphTexture ? uniformArray'],
   // A material with its own fragment writes one output. The world pass also needs its motion.
   ['resultNode = this.setupOutput( builder, fragmentNode );', `resultNode = this.setupOutput( builder, fragmentNode );
 			if ( renderTarget !== null && renderer.getMRT() !== null && fragmentNode.isOutputStructNode !== true ) {

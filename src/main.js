@@ -914,6 +914,7 @@ const stBtn = $(HP[17]); stBtn.style.display = 'block'; ldEl?.classList.add('ld-
 streamer.sharpenGround(renderer);
 // 첫 1분의 파일을 눈에 띄는 순서로 받는다 (번들 밖). later: 앞 파일이 다 오거나 max ms가 지나면 시작한다
 const minuteFiles = modelModule('app-ext/first-files.js')().then(m => (void m.start(), m)).catch(() => {});
+const nearModule = modelModule('app-ext/near-ready.js')().catch(() => {});
 const later = (step, max, f) => () => minuteFiles.then(m => m?.when(step, max)).then(f);
 $('ld-scene').textContent = '준비 완료';
 // Until the press: what the chosen citizen's first picture waits for. Data savers keep the old order.
@@ -935,7 +936,7 @@ stBtn.onclick = () => {
 };
 function enterCity(pk, bs, named, loading) {
   // The line belongs to the first picture. What the player only meets while playing is asked for once that is on the screen.
-  let shown; const inPlay = new Promise(ok => { shown = ok; }), then = f => () => inPlay.then(f);
+  let shown, built; const inPlay = new Promise(ok => { shown = ok; }), street = new Promise(ok => { built = ok; }), then = f => () => inPlay.then(f);
   // Somebody who read the start screen for a while has the big files. Then the building starts at once, behind the loading screen.
   const mayBuild = minuteFiles.then(m => m?.arrived('cars') || (m?.hold(inPlay), inPlay));
   frameWork.cover(24); // 로딩 화면이 가리는 동안은 준비 일을 더 크게 나눈다
@@ -970,11 +971,16 @@ function enterCity(pk, bs, named, loading) {
     requestAnimationFrame(loop);
     // 로딩 화면은 셰이더 준비로 빠진 물체 없이 두 번 그리면 걷는다.
     await zeroHitch.whenWhole();
+    shown();
+    // The street around the player is made behind the screen too (public/app-ext/near-ready.js).
+    try {
+      await (await nearModule)?.nearReady({ game: G, renderer, work: frameWork, built: street, busy: () => streetProps.some(p => p.busy) || R.rooftops?.busy || R.busStops?.busy,
+        say: p => { stBtn.textContent = `주변 거리를 짓는 중… ${Mr(p * 100)}%`; } });
+    } catch (e) { console.warn('[near]', e); }
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
     const enter = () => {
       frameWork.cover(0);
       loading.style.display = 'none';
-      shown();
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
@@ -985,10 +991,11 @@ function enterCity(pk, bs, named, loading) {
   void mayBuild.then(async () => {
     const rest = ms => new Promise(ok => setTimeout(ok, ms)), full = () => { const q = streamer.stats(); return !q.inFlight && !q.queued; };
     void ensureUi();
-    if (loading.style.display === 'none') for (let i = 0; i < 8 && !full(); i++) await rest(150);
-    for (const f of [later('body', 8e3, ensureTraffic) /* an empty street is what one sees first */, ensureFleet, ensureInteract, later('cars', 12e3, ensureRooftops), later('body', 9e3, ensureSubway), ensureCj, later('calm', 2e4, ensureNews), later('calm', 2e4, ensureSwim)]) {
-      await Promise.race([Promise.resolve(f()).catch(() => {}), rest(900)]);
-      await rest(120);
+    if (worldFrames) for (let i = 0; i < 8 && !full(); i++) await rest(150);
+    for (const f of [later('body', 8e3, ensureTraffic) /* an empty street is what one sees first */, ensureFleet, ensureInteract, later('cars', 12e3, ensureRooftops), later('body', 9e3, ensureSubway), ensureCj, built, later('calm', 2e4, ensureNews), later('calm', 2e4, ensureSwim)]) {
+      const hidden = loading.style.display !== 'none';
+      await Promise.race([Promise.resolve(f()).catch(() => {}), rest(hidden ? 9e3 : 900)]);
+      if (!hidden) await rest(120);
     }
   });
   setTimeout(later('calm', 16e3, ensureEcon), 4e3);
