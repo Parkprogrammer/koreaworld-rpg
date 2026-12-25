@@ -35,7 +35,7 @@ const varied=put=>(s,l,r,y,Y,d,name,u,U,v,V,seed)=>{const n=floor(seed*4);put(s,
 const jitter=(c,a,b,n=.05)=>c.map(v=>v*(1-n/2+n*hash(a,b)));
 
 export async function plazaEast(site) {
-  const k=tools(site,[['cream',[214,205,186]],['white',[222,220,212]],['tan',[196,160,118]],['screen',[74,76,80]],['brick',[178,112,84]],['umber',[112,86,62]],['stone',[158,142,120]],['rose',[186,160,150]],['bronze',[74,62,54]],['roof',[122,122,118]],['name',[62,70,92],[236,240,255]],['letters',[226,222,214],[255,250,236]],['glass',[96,112,118],[150,140,116]]],142);
+  const k=tools(site,[['cream',[205,194,170]],['white',[222,220,212]],['tan',[196,160,118]],['screen',[74,76,80]],['brick',[178,112,84]],['umber',[112,86,62]],['stone',[158,142,120]],['rose',[186,160,150]],['bronze',[74,62,54]],['roof',[122,122,118]],['name',[62,70,92],[236,240,255]],['letters',[226,222,214],[255,250,236]],['glass',[96,112,118],[150,140,116]]],142);
   const {cell,uv,png,strip,roof,put,world,detail,face,each,deck,plain,wrap,pick,facing,wall,rim,inner,sign,bow}=k, G=site.ground, y0=G-4, at=q=>q.map(world), look=varied(put);
 
   // ---- pictures ----
@@ -69,7 +69,7 @@ export async function plazaEast(site) {
   cell('shops',252,96,124,28,(u,v,i,j)=>{const a=i%31,post=a<2;return pair(j<9?[52,50,50]:post?[60,58,56]:mix([92,108,114],[40,46,52],v),j<9?[8,8,8]:post?[14,13,12]:j<13?[255,246,220]:mix([206,190,150],[96,84,60],v));});
   // Tall panes under the roof: 6.6 m.
   cell('top',376,64,62,30,(u,v,i,j)=>{const post=i<4||i>58,bar=i%9===0||j===9;return pair(post||j<1?[216,208,192]:bar?[176,176,170]:mix([134,152,160],[66,78,86],v),post||j<1?[6,6,6]:bar?[16,15,13]:mix([232,214,170],[128,112,82],v));});
-  cell('blank',440,64,62,30,(u,v,i,j)=>pair(i%21<1||j%10<1?[186,178,160]:jitter([216,207,188],floor(i/21),floor(j/10)),[6,6,5]));
+  cell('blank',440,64,62,30,(u,v,i,j)=>pair(i%21<1||j%10<1?[176,166,144]:jitter([206,195,170],floor(i/21),floor(j/10)),[6,6,5]));
   cell('rosy',378,96,62,30,(u,v,i,j)=>pair(i%31<1||j%15<1?[156,132,124]:jitter([188,162,152],floor(i/31),floor(j/15)),[16,12,11]));
   cell('led',442,96,66,28,(u,v,i,j)=>{const d=v>.74-.1*Math.sin(u*5)?mix([58,112,78],[34,74,60],v):mix([72,150,176],[178,204,204],v);return pair(d,d.map(q=>q*.95));});
 
@@ -164,10 +164,10 @@ export async function plazaEast(site) {
 }
 
 export async function plazaNorth(site) {
-  const k=tools(site,[['tile',[190,186,178]],['joint',[150,146,140]],['black',[34,36,40]],['silver',[196,202,206]],['teal',[84,140,138],[70,120,116]],['steel',[104,110,116]],['roof',[122,122,118]],['name',[52,62,96],[236,240,255]],['letters',[92,88,80],[255,246,226]],['green',[96,116,104]]],116);
+  const k=tools(site,[['tile',[176,171,161]],['joint',[150,146,140]],['black',[34,36,40]],['silver',[196,202,206]],['teal',[84,140,138],[70,120,116]],['steel',[104,110,116]],['roof',[122,122,118]],['name',[52,62,96],[236,240,255]],['letters',[92,88,80],[255,246,226]],['green',[96,116,104]]],116);
   const {cell,uv,png,put,world,detail,each,deck,plain,wrap,facing,wall,rim,inner,sign,column}=k, G=site.ground, y0=G-4, at=q=>q.map(world);
 
-  cell('stone',126,0,124,36,(u,v,i,j)=>{const row=floor(j/6),a=(i+(row%2)*5)%10;return pair(j%6<1||a<1?[166,162,154]:jitter([194,190,182],floor((i+(row%2)*5)/10),row,.07),[7,7,7]);});
+  cell('stone',126,0,124,36,(u,v,i,j)=>{const row=floor(j/6),a=(i+(row%2)*5)%10;return pair(j%6<1||a<1?[152,148,139]:jitter([180,175,165],floor((i+(row%2)*5)/10),row,.07),[7,7,7]);});
   for(let n=0;n<2;n++){
     // Dark glass between the piers of the press centre: one bay, four floors.
     cell('slot'+n,378+n*62,38,60,60,(u,v,i,j)=>{const b=j%15,row=floor(j/15)+n*4,bar=i%20<1,on=hash(row,n+floor(i/20)*3+4)>.45;return pair(b>10?[40,42,46]:bar?[58,60,64]:mix([84,92,100],[42,48,56],b/11),b>10||bar?[7,7,8]:on?(b<3?[255,250,236]:mix([214,206,184],[122,114,92],b/11)):[9,11,15]);});
