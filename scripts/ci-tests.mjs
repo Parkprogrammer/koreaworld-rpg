@@ -63,10 +63,10 @@ const seconds = {
   'korea-bus-day': 19, 'traffic-smooth': 18, 'bus-stops': 18, 'regional-emergency-livery': 17,
   'hd-zebra-clearance': 16, 'korea-rush-congestion': 16, 'traffic-natural': 16, 'korea-roadworks': 15,
   'regional-expressway-ramps': 15, 'regional-daejeon-eunhaeng': 15, 'road-continuity': 14, 'traffic-snu': 13,
-  'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'station-strength': 20, 'emergency-rush': 20, 'korea-night-services': 12,
+  'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'police-chase': 40, 'traffic-stop': 10, 'station-strength': 20, 'emergency-rush': 20, 'bullet-taxi': 60, 'emergency-bypass': 26, 'make-way': 24, 'korea-night-services': 12,
   'korea-rush-queue-depth': 12, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12,
   'webgpu-people': 14, 'webgpu-palace': 300,
-  'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 190, 'webgpu-cull': 140, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-hooks': 130, 'webgpu-lamps': 64, 'webgpu-pictures': 1, 'webgpu-memory': 55, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
+  'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 190, 'webgpu-cull': 140, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-hooks': 130, 'webgpu-lamps': 64, 'webgpu-pictures': 1, 'webgpu-shader-room': 1, 'webgpu-shelf': 1, 'webgpu-webkit': 1, 'webgpu-memory': 55, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'webgpu-street-glass': 1, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
   'webgpu-weather': 98, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240,
@@ -322,6 +322,9 @@ const owners = [
   [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'seoullo-walks', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
   // Walls of real buildings: the registry, the pattern code in the worker data, the shader and the relief share one table.
   [/^(?:data\/real-walls\.json|scripts\/add-real-walls\.mjs|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['real-walls', 'facade-relief']],
+  // New apartment estates: their registry, the columns in shader and relief, their roofs, and the towers they stand for.
+  [/^(?:data\/new-estate-walls\.json|scripts\/add-estate-walls\.mjs|scripts\/lib\/regional-new-estates\.json|public\/chunks\/c_|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|public\/structs\/roof-gear\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['estate-walls']],
+  [/^(?:data\/(?:new-estate-walls|estate-gate-looks)\.json|scripts\/add-estate-gates\.mjs|scripts\/lib\/regional-new-estates\.json|public\/chunks\/(?:c_|manifest)|public\/data\/(?:estate-gates|building-colors)\.json|public\/props-ext\/(?:estate-gates|sign-extras)\.js)/, ['estate-gates']],
   // Ordinary buildings round Pangyo Station: the building tile, their walls and the lots without stalls.
   [/^(?:data\/pangyo-lots\.json|scripts\/pangyo-lots\.mjs|scripts\/patch-korea-buildings-overture\.mjs|public\/korea\/m_0_1\.bin|public\/data\/building-colors\.json|public\/props\/(?:pangyo-lots-data|block-yards)\.js)$/, ['pangyo-lots']],
   [/^scripts\/(?:merge-main|generated-files|lib\/json-merge)\.mjs$/, ['json-merge', 'merge-train', 'project-atlas', 'phone-ai-oracle']],
@@ -351,7 +354,7 @@ const owners = [
   [/^(?:src\/webgpu\/|tests\/webgpu\/people\.html$|public\/people\/(?:materials|batch|ground|art|pictures|squeeze|levels|switch|crowd)\.js$)/, ['webgpu-people']],
   [/^(?:src\/han-geo\.js|public\/data\/han-river\.json)$/, ['han-bridges','han-rail-continuity']],
   [/^public\/people\/(?:materials|batch|ground)\.js$/, ['webgpu-parity']],
-  [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline', 'webgpu-guard', 'webgpu-street-glass', 'webgpu-hooks', 'webgpu-pictures', 'webgpu-memory', 'webgpu-pace', 'webgpu-air']],
+  [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline', 'webgpu-guard', 'webgpu-street-glass', 'webgpu-hooks', 'webgpu-pictures', 'webgpu-shader-room', 'webgpu-shelf', 'webgpu-webkit', 'webgpu-memory', 'webgpu-pace', 'webgpu-air']],
   [/^(?:src\/(?:sign-glyphs|window-interior)|public\/(?:people\/dogs|props-ext\/(?:facade-relief|office-rooms)|lib\/(?:fresh-sheet|strip-upload)))\.js$/, ['webgpu-hooks']],
   [/^public\/(?:lib\/come-back|app-ext\/speed-card)\.js$/, ['webgpu-guard']],
   [/^(?:src\/webgpu\/(?:effects\/weather|light\/motion|pipeline|renderer|three)\.js|public\/app-ext\/precip\.js|tests\/webgpu\/pipeline\.html)$/, ['webgpu-weather']],
@@ -403,6 +406,8 @@ const owners = [
   [/^(?:public\/(?:traffic-ext|props|props-ext|interact|sites|sights)\/.+\.js|src\/three-ns\.js)$/, ['lazy-three-ns-symbols']],
   [/^public\/chunks\/c_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'twin', 'promote-local-assets', 'tower-driveways', 'alley-parking', 'guide-masts']],
   [/^public\/chunks\/height_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'han-reflections', 'promote-local-assets']],
+  // Tunnels outside Seoul: their table is cut from these roads.
+  [/^(?:public\/(?:data\/korea-tunnels\.bin|structs\/(?:korea-tunnels|tunnels|tunnel-detail|road-structs)\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:build-korea-tunnels|lib\/bore-axis)\.mjs|data\/ngii\/tunnels-n3a-a0110020\.geojson\.gz)$/, ['korea-tunnels']],
   // Ground under a portal or beside the old city wall: cars jumped and the wall's bank stood free (PR 1425).
   [/^(?:public\/(?:chunks\/height_-?\d+_-?\d+\.bin|structs\/tunnels\.js|data\/road-structures\.bin)|scripts\/(?:smooth-road-ground|lib\/ground-pins)\.mjs)$/, ['tunnel-drive', 'tunnel-detail', 'hanyang-wall-ground']],
   // Campus paving is a model cut to this ground.
@@ -410,6 +415,8 @@ const owners = [
   [/^(?:scripts\/paint-yards-seoul\.mjs|data\/overture-yards\.json|public\/chunks\/height_7_[56]\.bin)$/, ['station-gbc']],
   [/^src\/wall-map\.js$/, ['wall-map', 'local-anchor-textures']],
   [/^public\/(?:nature\/sea\.js|korea\/lc_-?\d+_-?\d+\.bin)$/, ['sea-map']],
+  [/^(?:scripts\/settle-fronts\.mjs|public\/chunks\/height_-5_6\.bin)$/, ['settle-fronts', 'han-levee', 'road-terrain', 'restore-hills', 'landmark-anchors', 'street-props-ground', 'station-underpasses']],
+  [/^(?:scripts\/close-road-gaps\.mjs|data\/roads\/road-end-links\.json|public\/chunks\/c_[-\d]+_[-\d]+\.bin)$/, ['road-ends']],
   [/^scripts\/(?:level-rail-yards|lib\/track-points)\.mjs$/, ['rail-yards', 'han-levee', 'road-terrain', 'seoul-railways', 'seoul-station', 'seoul-station-apron', 'station-frontages', 'station-underpasses']],
   [/^(?:scripts\/(?:paint-yards-seoul|grade-river-lanes)\.mjs|data\/overture-yards\.json|public\/chunks\/height_(?:-4_3|12_2)\.bin)$/, ['han-levee', 'korea-school-grounds', 'park-planting']],
   [/^public\/props\/hill-cover\.js$/, ['villa-windows']],
@@ -442,6 +449,8 @@ const owners = [
   [/^public\/(?:app-ext\/fleet(?:-boat|-damage)?|interact\/air-service|hanriver\/port-boats)\.js$|^public\/data\/sea-rocks\.bin$/, ['fishing-boat']],
   [/^public\/(?:traffic-ext\/(?:fires|fire-crew|emergency-crew|dispatch|vehicle-wear)|app-ext\/fleet-damage|news\/news|people\/(?:gestures|costume-props|wardrobe))\.js$/, ['fire-engine']],
   [/^public\/(?:app-ext\/(?:fleet(?:-contacts|-damage)?|damage-fx)|traffic-ext\/(?:vehicle-wear|impacts|moving-solids))\.js$/, ['vehicle-wear', 'vehicle-impacts', 'damage-fx']],
+  // 추격전과 정지 단속
+  [/^public\/(?:traffic-ext\/(?:chase|pursuit|traffic-stop|impacts|emergency-crew|car-door)|app-ext\/fleet-drive)\.js$|^data\/shaders\/traffic-meta\//, ['police-chase', 'traffic-stop']],
   // 보복 운전
   [/^public\/traffic-ext\/road-rage\.js$/, ['accident']],
   [/^public\/(?:traffic-ext\/(?:wrecks|tow-kit|dispatch|emergency-crew|ambulance-kit|vehicle-wear)\.js|npc\/citizen-double\.js|models\/traffic-pack\.fmb)$/, ['crash-tow']],
@@ -449,9 +458,14 @@ const owners = [
   [/^(?:public\/(?:traffic-ext\/base-(?:buildings|shapes|rows)\.js|data\/(?:(?:bases|base-buildings)\/.*|seoul-bases)\.json)|data\/base-buildings\/.*|scripts\/(?:fit-base-buildings|lib\/base-sites)\.mjs)$/, ['base-buildings']],
   [/^(?:public\/(?:traffic-ext\/(?:dispatch|strength|pursuit|bases)\.js|data\/(?:bases\/.*|seoul-bases)\.json)|data\/bases\/strength\/.*|scripts\/lib\/base-strength\.mjs)$/, ['station-strength']],
   [/^public\/traffic-ext\/(?:rush|dispatch|wrecks)\.js$/, ['emergency-rush']],
+  [/^(?:public\/traffic-ext\/(?:rush|dispatch|called-taxi)\.js|tests\/helpers\/real-traffic\.mjs)$/, ['bullet-taxi']],
+  [/^public\/traffic-ext\/(?:bypass|rush|dispatch)\.js$/, ['emergency-bypass']],
+  [/^public\/traffic-ext\/(?:make-way|rush|dispatch)\.js$/, ['make-way']],
+  [/^public\/traffic-ext\/make-way\.js$/, ['emergency-rush', 'emergency-bypass', 'police-chase']],
   // 도착한 순찰차와 구급차가 경내로 들어가 문 가까이 서기
   [/^public\/traffic-ext\/(?:drive-in|dispatch|emergency-crew)\.js$/, ['drive-in']],
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|ambulance(?:-kit)?)\.js|life\/(?:casualties|carried|building-door)\.js|traffic-ext\/drive-in\.js|models\/traffic-pack\.fmb)$/, ['ambulance-dispatch']],
+  [/^public\/(?:carjack\/(?:van-doors|carjack)|app-ext\/fleet|traffic-ext\/ambulance-kit)\.js$|^public\/models\/(?:fleet|traffic)-pack\.fmb$|^public\/data\/world-static\.json$/, ['player-ambulance']],
   // 응급헬기: 병원 목록, 언제 뜨고 어디에 내리나, 태워서 병원까지
   [/^(?:public\/(?:traffic-ext\/(?:air-(?:rules|ambulance|craft)|ambulance|emergency-crew|dispatch)\.js|craft\/heli-(?:medic|119)\.bin|data\/bases\/heli\.json)$|data\/bases\/heli\/)/, ['air-ambulance']],
   // 쓰러진 플레이어는 반드시 구조된다: 헬기, 섬 구급차, 걸어오는 구조대, 정신을 잃고 병원으로
@@ -521,6 +535,9 @@ const owners = [
   [/^public\/(?:(?:sights|nature)\/seoulsup(?:-\w+)?\.js|data\/(?:sights|nature)\/seoulsup\.json)$/, ['sights-seoulsup']],
   [/^public\/(?:sights|nature)\/insecthouse(?:-room)?\.js$/, ['sights-insecthouse']],
   [/^public\/(?:sights|nature)\/windhill\.js$/, ['nature-windhill']],
+  [/^(?:public\/nature\/wind-farms\.js|public\/data\/nature\/wind-farms\.json|scripts\/bake-wind-farms\.mjs|data\/energy\/turbines-\w+\.csv|src\/tree-wind\.js)$/, ['nature-wind-farms']],
+  [/^public\/nature\/sea-lights\.js$|^public\/data\/world-static\.json$/, ['nature-sea-lights']],
+  [/^(?:public\/nature\/solar-parks\.js|public\/data\/solar\/[\w-]+\.bin|public\/data\/nature\/solar-parks\.json|public\/korea\/sg_[\d_-]+\.bin|scripts\/(?:bake-solar-parks|paint-solar-ground)\.mjs|data\/energy\/solar-parks\.json)$/, ['nature-solar-parks', 'data-contracts']],
   [/^public\/(?:nature|sights)\/jamsu\.js$/, ['nature-jamsu', 'seoul-cyclists']],
   [/^public\/(?:(?:sights|nature)\/sixtythree(?:-\w+)?\.js|data\/(?:sights|nature)\/sixtythree\.json)$/, ['sights-sixtythree']],
   [/^public\/(?:(?:sights|nature)\/ttukseom(?:-\w+)?\.js|data\/(?:sights|nature)\/ttukseom\.json)$/, ['sights-ttukseom']],
@@ -658,6 +675,7 @@ const owners = [
   [/^(?:scripts\/(?:gen-courts-hospital|lib\/(?:munjeong-courts|mokdong-hospital|district-offices|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:ewha-mokdong-hospital|seoul-eastern-(?:court|prosecution))\.glb|public\/chunks\/c_(?:-17_6|24_18|25_18)\.bin)$/, ['courts-hospital']],
   [/^(?:scripts\/(?:gen-hall-hospital|lib\/(?:at-center|kyunghee-hospital|severance-towers|myeong-retail|slab-site|namsan-hotels|retail-install))\.mjs|public\/models\/heroes\/(?:at-center|kyunghee-hospital)\.glb|public\/chunks\/c_(?:10_21|13_-7|12_-7)\.bin)$/, ['hall-hospital']],
   [/^(?:scripts\/(?:gen-office-towers|lib\/(?:castle-gold|gwanak-weverpolis|sigma-tower|hana-tower|ls-yongsan|sk-seorin|civic-detail|civic-yard|severance-towers|myeong-retail|slab-site|namsan-hotels|retail-install))\.mjs|public\/models\/heroes\/(?:gwanak-weverpolis|hana-bank-hq|jamsil-sigma-tower|lotte-castle-gold|ls-yongsan-tower|sk-seorin)\.glb|public\/chunks\/c_(?:-2_8|-5_18|0_-1|0_0|21_11)\.bin)$/, ['office-towers', 'jamsil-station']],
+  [/^(?:scripts\/(?:pangyo[12]|lib\/district)\/.+|scripts\/pangyo-towers\/north\.json|public\/models\/heroes\/pangyo[12]-[a-z0-9-]+\.glb)$/, ['pangyo1', 'pangyo2']],
   [/^(?:scripts\/(?:pangyo-towers\/.+|lib\/(?:civic-detail|severance-towers|myeong-retail|namsan-hotels)\.mjs)|public\/(?:props\/pangyo-walks-data\.js|models\/heroes\/(?:bundang-green-factory|bundang-1784|pangyo-(?:agit|alphadom|department-store|gate-office|museum-offices|twin-offices))\.glb))$/, ['pangyo-towers']],
   [/^(?:scripts\/(?:gen-seoul-icons|lib\/(?:seoul-icons\/[a-z-]+|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:council-hall|cheondogyo-temple|jangchung-arena|yoido-gospel-church|jeoldusan|photography-museum|robot-museum|kukkiwon|oil-tank-park|ahn-memorial|palgakdang|kkummaru|hangeul-museum|arko-art-center|arko-theater|national-library|aviation-museum|salvation-army-hall|kimkoo-museum|baekje-museum|soma-museum|blue-square|assembly-library|gyeonggyojang|baejae-hall|buk-seoul-museum|sewoon-plaza|nam-seoul-museum|constitutional-court|gugak-center|dilkusha|jungmyeongjeon|daehan-hospital|seoul-science-center|heojun-museum|beonsachang|yundongju-hall|craft-museum|eunpyeong-hanok-museum|jeongdok-library|folk-flea-market|sohn-memorial|kyungdong-church|youngnak-church)\.glb|public\/chunks\/c_(?:-1_-1|1_-2|5_1|-10_7|-12_4|12_-20|9_14|-15_-2|-16_-2|0_2|18_3|17_3|0_10|4_-4|4_15|-30_2|-4_4|25_11|24_10|24_11|4_5|-11_7|-2_-1|-1_0|15_-17|3_-1|0_20|1_-3|5_19|-3_-2|3_-3|0_-3|17_-17|-23_-1|0_-5|-2_-6|-8_-17|0_-4|8_-2|-3_2|5_0|1_0)\.bin)$/, ['seoul-icons']],
   [/^(?:scripts\/(?:gen-gwanak-gu-office|lib\/(?:civic-detail|mapo-office|dobong-office|severance-towers|myeong-retail|slab-site|namsan-hotels))\.mjs|public\/models\/heroes\/gwanak-gu-office\.glb|public\/chunks\/c_-5_19\.bin)$/, ['gwanak-gu-office','district-offices']],
@@ -907,7 +925,7 @@ const nightlyParallel = new Set([
     'autopilot-drive', 'regional-civic-fronts', 'seoul-cyclists', 'korea-cyclists',
     'traffic-drive', 'korea-school-runs', 'regional-late-taxis', 'korea-crowd-connected',
     'korea-rush-hours', 'korea-terminals', 'korea-bus-shelters', 'korea-roadworks',
-    'regional-emergency', 'regional-bases', 'bus-routes', 'bus-service', 'regional-ride', 'regional-lot-gates', 'regional-lot-bay-lines', 'north-map',
+    'regional-emergency', 'regional-bases', 'bus-routes', 'bus-service', 'coach-routes', 'regional-ride', 'regional-lot-gates', 'regional-lot-bay-lines', 'north-map',
     'regional-lamp-density', 'regional-block-yards-rails', 'traffic-fork-clearance',
     'korea-bus-day', 'korea-arterial-rush', 'regional-city-buses', 'regional-roadworks-excavator',
     'regional-fuel-traffic', 'korea-regional-coaches', 'korea-intercity-daejeon',

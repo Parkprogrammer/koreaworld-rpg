@@ -902,7 +902,20 @@ function updateHud(dt) {
     const wm = weather.mode; shel = wm === 'rain' ? T[22] : wm === 'snow' ? T[23] : env.tod === 'night' ? '' : T[24];
   }
   const nL = ns ? `${ns.regional ? HP[3] + ns.name : ns.name + '역'} ${nd < 1e3 ? Mr(nd) + 'm' : (nd / 1e3).toFixed(1) + 'km'}` : '';
-  const nr = $(HP[13]), nk = shel + bn + nL; if (nr.k !== nk) { nr.k = nk; nr.classList.toggle('station', !!ns && !ns.regional && !shel && !bn); nr.replaceChildren(shel, bn ? HP[5] + bn + ', ' : '', nL); } // 조각마다 따로 번역
+  const nr = $(HP[13]), nk = shel + bn + nL;
+  if (nr.k !== nk) {
+    nr.k = nk;
+    // 거리만 달라졌을 때 자식을 갈아 끼우면 장소판 전체를 다시 잰다.
+    // 번역기는 기존 텍스트 노드의 변경도 읽는다.
+    const station = ns && !ns.regional && !shel && !bn ? ns.name : null;
+    if (station && nr.stationName === station && nr.lastChild?.nodeType === 3) {
+      nr.lastChild.data = nL;
+    } else {
+      nr.stationName = station;
+      nr.classList.toggle('station', station !== null);
+      nr.replaceChildren(shel, bn ? HP[5] + bn + ', ' : '', nL);
+    }
+  }
   setReading($(HP[14]), `${HP[2]}${Mr(P.y)}m`);
   zeroHitch.updateLabels(labels, camera, !!photo || !!st.hallEye || !!st.airView?.dark || !!st.window, vistaT > 0 || st.mode === 'fly' ? 10 : 8, st.mode === 'fly');
 }
@@ -930,6 +943,12 @@ streamer.sharpenGround(renderer);
 const minuteFiles = modelModule('app-ext/first-files.js')().then(m => (void m.start(), m)).catch(() => {});
 const later = (step, max, f) => () => minuteFiles.then(m => m?.when(step, max)).then(f);
 $('ld-scene').textContent = '준비 완료';
+// The shaders of the last visit are built from here on, not only after the press (public/lib/shader-shelf.js). ?shelf=0 turns it off.
+let pressStart, playBegins;
+{
+  const hurry = new Promise(ok => { pressStart = ok; }), done = new Promise(ok => { playBegins = ok; });
+  if (renderer.isWebGLRenderer && !/[?&]shelf=0\b/.test(location.search)) modelModule('lib/shader-shelf.js')().then(m => m.openShelf({ gl: renderer.getContext(), hurry, done })).then(s => { globalThis.__koopShelf = s; }).catch(() => {});
+}
 // Until the press: what the chosen citizen's first picture waits for. Data savers keep the old order.
 setTimeout(() => {
   const bs = window.__bootSpawn;
@@ -942,7 +961,7 @@ stBtn.onclick = () => {
   // 시민을 고르는 동안 가려진 도시를 매 프레임 그리거나 조작하지 않는다.
   const loading = $(HP[16]);
   if (stBtn.disabled) return;
-  stBtn.disabled = loading.inert = true;
+  stBtn.disabled = loading.inert = true; pressStart();
   stBtn.textContent = '하루를 준비하는 중…';
   const pk = window.__spawnPick, bs = window.__bootSpawn, named = window.__namedSpawn;
   afterStartPaint(() => enterCity(pk, bs, named, loading));
@@ -1001,7 +1020,7 @@ function enterCity(pk, bs, named, loading) {
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
     const enter = () => {
       frameWork.cover(0);
-      loading.style.display = 'none';
+      loading.style.display = 'none'; playBegins();
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
