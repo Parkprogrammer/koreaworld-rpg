@@ -22,6 +22,7 @@ import { trimPaths } from './bank-paths.js';
 import * as steelwork from './footbridge-detail.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import {fitRaised} from '../traffic-ext/crossing-paint.js';
+import {separateZebras} from './zebra-apart.js';
 import * as hdPaint from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 import { borePair } from './tunnel-pairs.js';
@@ -510,6 +511,7 @@ export function mk(I, b, h) {
     surface?.refresh();
     // Pads are the last ground ranges, emitted after the decks. Skip
     // both index walks when this chunk has no fallback crossings.
+    if(ranges.at(-3)>=deckStart)separateZebras(road,deckStart,end,cutEnd);
     if(ranges.at(-3)>=deckStart)hdPaint.clearPadFaces(road,deckStart,end,cutEnd);
     if(umyeonNorth) openUmyeon(road,deckStart,end);
     paint=forks=null;
