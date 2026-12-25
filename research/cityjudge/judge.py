@@ -32,16 +32,19 @@ def weekday(day: str) -> int:
 
 
 class City:
-    """Hourly headcounts of all built months found in a folder of ``.npz`` files."""
+    """Hourly headcounts of all built months found in a folder of ``.npz`` files.
 
-    def __init__(self, folder, keys=("tot",), months=None):
+    ``people`` says who is counted as ``tot``: "tot", the Korean nationals, or "all", with foreign residents and visitors.
+    """
+
+    def __init__(self, folder, keys=("tot",), months=None, people="tot"):
         files = sorted(p for p in Path(folder).glob("*.npz") if months is None or p.stem in months)
         if not files:
             raise FileNotFoundError(f"no built months in {folder}")
         loaded = []
         for p in files:
             z = np.load(p, allow_pickle=True)
-            loaded.append(([str(c) for c in z["cells"]], [str(d) for d in z["days"]], {k: z[k] for k in keys}))
+            loaded.append(([str(c) for c in z["cells"]], [str(d) for d in z["days"]], {k: z[people if k == "tot" else k] for k in keys}))
         self.cells = np.array(sorted(set.intersection(*[set(c) for c, _, _ in loaded])))
         self.xy = centres(self.cells)
         self.at, self.data = {}, []
@@ -49,6 +52,8 @@ class City:
             take = np.searchsorted(np.array(cells), self.cells) if cells == sorted(cells) else \
                 np.array([{c: i for i, c in enumerate(cells)}[c] for c in self.cells])
             for i, d in enumerate(days):
+                if "tot" in arrays and np.isnan(arrays["tot"][i]).all():
+                    continue                                    # the files of foreigners are missing for this day
                 self.at[d] = len(self.data)
                 self.data.append({k: a[i][:, take] for k, a in arrays.items()})
 
