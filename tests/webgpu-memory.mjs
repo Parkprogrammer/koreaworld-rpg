@@ -31,7 +31,7 @@ import { keepPipelines, HOLD } from '../src/webgpu/keep-pipelines.js';
 // What hangs in no scene and is not drawn is forgotten. What is drawn without a scene, or waits hidden in one, stays.
 {
   let t = 0; const scene = { isScene: true }, list = new Set(), gone = [], backend = { drawn: 0, draw() { this.drawn++; } }, objects = { _renderObjects: list };
-  const add = (name, parent) => { const o = { name, object: { parent }, dispose() { gone.push(name); list.delete(o); } }; list.add(o); return o; };
+  const add = (name, parent) => { const o = { name, attributes: [], object: { parent }, dispose() { gone.push(name); list.delete(o); } }; list.add(o); return o; };
   const { sweep, stats } = forgetStrays(objects, backend, () => t, 1000);
   const hidden = add('hidden', { visible: false, parent: scene }), quad = add('quad', null), away = add('away', null); add('old', { parent: null });
   const run = ms => { for (const end = t + ms; t < end;) { t += 100; sweep(); backend.draw(quad); } };
@@ -40,6 +40,10 @@ import { keepPipelines, HOLD } from '../src/webgpu/keep-pipelines.js';
   run(400); assert.deepEqual([gone, [...list], stats.forgotten], [['old', 'away'], [hidden, quad], 2]); assert.ok(backend.drawn > 10);
   for (let i = 0; i < 500; i++) add('many', null);
   run(15000); assert.equal(list.size, 2);
+  for (let i = 0; i < 50; i++) { t += 100; sweep(); }
+  assert.ok(list.has(quad), 'a shadow batch that rests is kept'); quad.attributes = null;
+  for (let i = 0; i < 30; i++) { t += 100; sweep(); }
+  assert.deepEqual([...list], [hidden], 'and goes with its shape');
   console.log('webgpu strays: ok');
 }
 

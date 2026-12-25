@@ -115,7 +115,7 @@ const LOOSE = 15000, LOOK = 48, MOST = 6; // ms without a scene, objects looked 
 export function forgetStrays(objects, backend, now = () => performance.now(), wait = LOOSE) {
   const list = objects._renderObjects, draw = backend.draw, stats = { forgotten: 0 };
   let clock = now(), at = list.values();
-  backend.draw = function (o, info) { o.koopSeen = clock; return draw.call(this, o, info); };
+  backend.draw = function (o, info) { o.koopSeen = clock; o.koopOwn ??= !hangs(o); return draw.call(this, o, info); };
   const hangs = o => {
     let top = o.object;
     while (top.parent) top = top.parent;
@@ -127,7 +127,8 @@ export function forgetStrays(objects, backend, now = () => performance.now(), wa
     for (let looked = 0, gone = 0; looked < LOOK && gone < MOST; looked++) {
       const { value: o, done } = at.next();
       if (done) { at = list.values(); break; }
-      if (hangs(o)) { o.koopLoose = undefined; continue; }
+      // Shadow batches and steps over the picture never hang in a scene: they stay until their shape is thrown away.
+      if (o.koopOwn && o.attributes !== null || hangs(o)) { o.koopLoose = undefined; continue; }
       o.koopLoose ??= clock;
       if (clock - Math.max(o.koopLoose, o.koopSeen ?? 0) > wait) { o.dispose(); stats.forgotten++; gone++; }
     }
