@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3161,
-  "layer2Assets": 3056,
+  "totalAssets": 3162,
+  "layer2Assets": 3057,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -46577,6 +46577,35 @@
             0.00390625,
             0.00390625,
             0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-avenue-hill.glb",
+      "watermarkId": "models/heroes/pangyo1-avenue-hill.glb",
+      "sha256": "5f380379bca89983ac4990ce88468f36bda12592e07254158613ec94c43416c6",
+      "bytes": 604336,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2986,
+      "matchedBits": 2844,
+      "matchRate": 0.952445,
+      "zScore": 49.4471,
+      "tris": 15506,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
             0,
