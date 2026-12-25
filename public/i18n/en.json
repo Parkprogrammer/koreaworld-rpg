@@ -17128,6 +17128,10 @@
   "침 치료 (본인부담금)": "Acupuncture (copay)",
   "스케일링 (건강보험 한 해 한 번, 본인부담금)": "Scaling (covered once a year, copay)",
   "충치 치료 (본인부담금)": "Cavity treatment (copay)",
+  "스케일링 (비급여)": "Scaling (not covered)",
+  "레진 충전 (건강보험, 본인부담금)": "Resin filling (covered, copay)",
+  "레진 충전 (비급여)": "Resin filling (not covered)",
+  "🦷 올해 건강보험 스케일링을 받았어요. 다음은 새해 1월 1일부터예요": "🦷 You have used this year's covered scaling. The next one is from January 1",
   "당구 치기": "Play billiards",
   "당구 한 시간": "One hour of billiards",
   "안경 맞추기": "Get glasses",
@@ -25273,5 +25277,9 @@
   "다른 곳에 내려 운항을 마치지 못했습니다": "You landed somewhere else, so the flight was not completed",
   "다른 노선": "Another route",
   "체포되어 근무가 끝났습니다": "You were arrested, so your shift is over",
-  "풍랑이나 안개로 배가 나가지 못합니다. 날씨를 기다리세요": "Boats cannot leave because of rough seas or fog. Wait for the weather to clear"
+  "풍랑이나 안개로 배가 나가지 못합니다. 날씨를 기다리세요": "Boats cannot leave because of rough seas or fog. Wait for the weather to clear",
+  "마포대로 도화동 고층가": "Towers on Mapo-daero at Dohwa-dong",
+  "마포트라팰리스": "Mapo Trapalace",
+  "마포 한화 오벨리스크": "Mapo Hanwha Obelisk",
+  "삼창빌딩": "Samchang Building"
 }

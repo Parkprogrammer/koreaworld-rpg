@@ -561,6 +561,16 @@ storeys: address map of the Ministry of the Interior and Safety and OpenStreetMa
 looked at for bays, bands, setbacks and crowns. Roofs, doors, every side that no photograph shows and which arm of the western apartment tower is the
 high one are estimates.
 
+### Towers on Mapo-daero at Dohwa-dong / 마포대로 도화동 고층가
+
+[One model](../scripts/lib/dohwa-towers.mjs) `dohwa-towers.glb`, one draw, in place of seven plain blocks: Mapo Trapalace
+([1](https://www.openstreetmap.org/way/958245083), [2](https://www.openstreetmap.org/way/958245084)), both halves of
+[Mapo Hanwha Obelisk](https://www.openstreetmap.org/way/454993600), [Samchang](https://www.openstreetmap.org/way/336012784),
+[Seongu](https://www.openstreetmap.org/way/958245087), [Iljin](https://www.openstreetmap.org/way/958245086) and
+[Daenong Building](https://www.openstreetmap.org/way/454993599). Outlines, heights and storeys: address map of the Ministry of the Interior and Safety
+and OpenStreetMap contributors, ODbL 1.0. Two photographs on Wikimedia Commons were looked at for bays, bands, setbacks, roofs and crowns. Doors, every
+side that no photograph shows and the height of the podium are estimates.
+
 ### aT Center in Yangjae and Kyung Hee University Medical Center / 양재 aT센터와 경희의료원
 
 [The hall](../scripts/lib/at-center.mjs) `at-center.glb` and [the hospital](../scripts/lib/kyunghee-hospital.mjs) `kyunghee-hospital.glb`
