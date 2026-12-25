@@ -12,8 +12,8 @@ const json = p => JSON.parse(fs.readFileSync('public/data/' + p + '.json'));
 const world = json('world-static'), lm = json('landmarks-meta');
 assert.equal(fs.readFileSync('public/data/landmarks-meta.json', 'utf8').match(/[:,[]-0(?=[,\]}])/g)?.length, 4, 'the build must keep the -0 of other landmarks');
 const houses = world.heroLandmarks.filter(h => /^palace-hanok-(bukchon-|namsangol$)/.test(h.id));
-assert.equal(houses.length, 5);
-const centers = [], sets = Object.assign({}, ...['gahoe', 'gyedong', 'samcheong', 'jaedong', 'namsangol'].map(a => JSON.parse(fs.readFileSync(`data/palaces/bukchon/${a}.json`)).houses)), listed = Object.keys(sets);
+assert.equal(houses.length, 6);
+const centers = [], sets = Object.assign({}, ...['gahoe', 'gyedong', 'samcheong', 'jaedong', 'ikseon', 'namsangol'].map(a => JSON.parse(fs.readFileSync(`data/palaces/bukchon/${a}.json`)).houses)), listed = Object.keys(sets);
 assert.deepEqual(WORKER_TABLES[19], mask(), 'run node scripts/bukchon/build.mjs after changing data/palaces/bukchon');
 for (const h of houses) {
   const m = lm.meta.find(v => v.id === h.id);
@@ -79,4 +79,4 @@ for (const [key, mask] of Object.entries(WORKER_TABLES[19])) {
 }
 assert.equal(total, listed.length);
 execFileSync(process.execPath, ['scripts/bukchon/clear-gates.mjs', '--check'], { stdio: 'inherit' }); // no old street prop gate in front of a new house
-console.log(`[PASS] Bukchon hanok, five models, ${total} matched buildings, ${centers.length} collision surfaces`);
+console.log(`[PASS] Bukchon hanok, six models, ${total} matched buildings, ${centers.length} collision surfaces`);

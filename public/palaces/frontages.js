@@ -1,4 +1,4 @@
-import {placed} from '../lib/picture-stream.js';
+import {createWall} from './wall.js';
 
 // OSM-derived entrance traces and counters, in metres relative to each start.
 // Dimensions and stone courses are estimates. The free site has an information board.
@@ -19,7 +19,8 @@ export function createFrontages(T,scene,ground,routes,entries,loadFence){
       items.push([o.matrix.clone(),color]);
     }
     const tile=0x39424b,red=0x7d392f,green=0x27574e,stone=0xb5ada1;
-    for(const [x0,z0,x1,z1,h] of walls){
+    // Deoksugung has its own surveyed wall (wall.js)
+    for(const [x0,z0,x1,z1,h] of id==='deoksugung'?[]:walls){
       const len=Math.hypot(x1-x0,z1-z0),count=Math.ceil(len/2.15),l=len/count;
       const yaw=Math.atan2(z0-z1,x1-x0);
       for(let j=0;j<count;j++){
@@ -39,7 +40,6 @@ export function createFrontages(T,scene,ground,routes,entries,loadFence){
         box(0,h+.09,0,l+.02,.13,.17,0x323639);
       }
     }
-    const numWall=items.length;
     frame(x,z,a);
     const v=d/2;
     // Keep long wooden counters level and support them below the sloping grade.
@@ -135,41 +135,25 @@ export function createFrontages(T,scene,ground,routes,entries,loadFence){
     items.forEach(([m,color],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c.setHex(color));});
     mesh.castShadow=mesh.receiveShadow=true;
     group.add(mesh);group.name='palace-entry-'+id;scene.add(group);
-    // The detailed wall has 75 MB of pictures. The plain one stands until somebody looks at it from up to 120 m.
-    if(id==='deoksugung'){
-      const points=walls.flatMap(([x0,z0,x1,z1])=>[0,.25,.5,.75,1].map(t=>new T.Vector3(ox+x0+t*(x1-x0),ground(ox+x0,oz+z0)+2,oz+z0+t*(z1-z0))));
-      group.userData.refine=camera=>{
-        if(!camera||!points.some(q=>{if(q.distanceTo(camera.position)>120)return false;const v=q.clone().project(camera);return Math.abs(v.x)<1.1&&Math.abs(v.y)<1.3&&Math.abs(v.z)<1;}))return;
-        group.userData.refine=null;
-        loadFence().then(model=>{
-            const wall=new T.Group(),parts=[];
-            for(const [x0,z0,x1,z1,h] of walls){
-              const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/4);
-              for(let i=0;i<n;i++){
-                const t=(i+.5)/n;
-                frame(x0+t*(x1-x0),z0+t*(z1-z0),Math.atan2(z0-z1,x1-x0));
-                const seg=new T.Group(),part=model.clone();
-                part.position.set(-1.661,4.516,-2.07);
-                seg.position.set(X,Y-.44,Z);seg.rotation.y=A;
-                seg.scale.set(Math.hypot(x1-x0,z1-z0)/(4*n), (h+.44)/4.465,.76);
-                seg.add(part);wall.add(seg);parts.push(part);
-              }
-            }
-            const off=items.slice(numWall);
-            off.forEach(([m,col],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c.setHex(col));});
-            mesh.count=off.length;mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;
-            group.add(wall);placed(model,parts);
-          }).catch(err=>console.warn('KHS fence',err));
-      };
-    }
+    if(id==='deoksugung')group.userData.wall=createWall(T,group,walls,ox,oz,ground,loadFence);
     return group;
   }
+  // A long wall is seen from its far end too.
+  const away=(id,P)=>{
+    const [x,z]=routes[id][0];
+    let d=Math.hypot(P.x-x,P.z-z);
+    for(const w of entries[id].walls)d=Math.min(d,Math.hypot(P.x-x-w[2],P.z-z-w[3]));
+    return d;
+  };
   return P=>{
     for(const id in entries){
-      const [x,z]=routes[id][0],d=Math.hypot(P.x-x,P.z-z);
+      const d=away(id,P);
       if(d<245&&!cache.has(id))cache.set(id,build(id));
       const group=cache.get(id);
-      if(group&&(group.visible=d<280))group.userData.refine?.(globalThis.__game?.camera);
+      if(!group)continue;
+      const wall=group.userData.wall;
+      group.visible=d<280;wall?.solid(d<150);
+      if(group.visible)wall?.update(P);
     }
   };
 }

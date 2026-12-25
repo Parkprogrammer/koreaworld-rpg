@@ -1585,6 +1585,7 @@ export function createCarjack(g) {
     }
     if (!m || !ag.active || st.mode === 'fly') return;
     if (!officer) {
+      if (ag.ofc) return; // 이미 내려서 붙잡으러 간다(police-foot.js)
       if (laid.some(n => n.ag === ag)) return; // 내린 경찰관이 쓰러져 있으면 같은 차에서 또 내리지 않는다
       const o = new THREE.Group();
       o.name = 'patrol-officer';
@@ -1622,6 +1623,8 @@ export function createCarjack(g) {
   function stepWanted() {
     const w = tr()?.wanted;
     if (officer || w?.patrol && !tr()?.dispatch?.custody?.busy) stepOfficer(w, lastDt);
+    // 세운 차 곁에 선 경찰관은 먼저 내리게 하고, 붙잡고 제압하는 일은 걸어서 쫓을 때와 같다(traffic-ext/subdue.js)
+    if (st.mode === 'drive') { pulled = false; stopT = w?.patrol?.motion && !w.held && !exitA ? stopT + lastDt : 0; if (stopT > 2.3) orderOut(w.patrol); } else { stopT = 0; if (!w?.level && !w?.held) pulled = false; }
     const peak = w?.takeEscape?.();
     if (peak) {
       const won = peak * 8000;
@@ -1635,7 +1638,13 @@ export function createCarjack(g) {
   }
   // ---- 체포 뒤 (수배 단계별 벌금, 타던 차 견인: traffic-meta wanted.fine, wanted.tow) ----
   // 가진 돈이 모자라면 있는 만큼만 낸다(고지서와 미납 처리는 단순화). 견인된 차는 그 자리에서 사라지고 다시 부르면 새로 온다
-  let towing = false;
+  let towing = false, pulled = false, stopT = 0;
+  function orderOut(ag) {
+    const PU = tr()?.dispatch?.custody?.pursuit; if (!PU?.room?.(ag)) return;
+    C.speed = 0; if (!exitCar()) return;
+    const n = officer?.d && officer.ag === ag && !officer.fl ? officer : null; if (officer && !n) releaseCitizen(officer); officer = null;
+    pulled = PU.receive(ag, n); toast('👮 경찰관이 차에서 내리게 했습니다');
+  }
   const LT = (k, o) => globalThis.__koopLib?.lifeText?.(k, o) || '';
   function pay(won) {
     const q = G().quests, have = q?.stats?.().won ?? 0, p = q?.addWon ? max(0, min(won, have)) : 0;
@@ -1649,11 +1658,11 @@ export function createCarjack(g) {
     const n = officer?.d && !officer.fl ? officer : null;
     if (!c.arrest(lv, { officer: n, fine: fineOf(lv), settle: () => payFine(lv, 'freed'), ready: () => st.mode === 'walk' && !exitA })) return false;
     if (n) officer = null; else if (officer && !officer.d) { releaseCitizen(officer); officer = null; }
-    towing = st.mode === 'drive' || !!exitA; save.busted = (save.busted || 0) + 1; store();
+    towing = st.mode === 'drive' || !!exitA || pulled; save.busted = (save.busted || 0) + 1; store();
     return true;
   }
   function payBust(lv) {
-    towing = st.mode === 'drive' || !!exitA;
+    towing = st.mode === 'drive' || !!exitA || pulled;
     save.busted = (save.busted || 0) + 1; store();
     payFine(lv);
   }
