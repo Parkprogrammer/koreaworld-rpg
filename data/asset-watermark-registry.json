@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3159,
-  "layer2Assets": 3054,
+  "totalAssets": 3162,
+  "layer2Assets": 3057,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -42517,16 +42517,16 @@
     {
       "path": "models/heroes/palace-changdeokgung.glb",
       "watermarkId": "models/heroes/palace-changdeokgung.glb",
-      "sha256": "9eba4e44eeb87f72d9e558829910ab3a60744ec559a7b04fd7a23c4c6a9cd63a",
-      "bytes": 657660,
+      "sha256": "3c57643af762c6605ddf23c7dc14bd115ea5fba3d3cb268757b6173533400fb4",
+      "bytes": 657672,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
       "geomBits": 6429,
-      "matchedBits": 5001,
-      "matchRate": 0.777881,
-      "zScore": 44.5617,
+      "matchedBits": 4999,
+      "matchRate": 0.77757,
+      "zScore": 44.5118,
       "tris": 54874,
       "quantTransforms": [
         {
@@ -46577,6 +46577,93 @@
             0.00390625,
             0.00390625,
             0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-avenue-hill.glb",
+      "watermarkId": "models/heroes/pangyo1-avenue-hill.glb",
+      "sha256": "5f380379bca89983ac4990ce88468f36bda12592e07254158613ec94c43416c6",
+      "bytes": 604336,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2986,
+      "matchedBits": 2844,
+      "matchRate": 0.952445,
+      "zScore": 49.4471,
+      "tris": 15506,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-avenue-north.glb",
+      "watermarkId": "models/heroes/pangyo1-avenue-north.glb",
+      "sha256": "0c80f0ffdd9cc10def929895b6ef787312cbee8b6330cff7225973247efd1ae9",
+      "bytes": 573860,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2639,
+      "matchedBits": 2576,
+      "matchRate": 0.976127,
+      "zScore": 48.9185,
+      "tris": 15506,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo1-avenue-south.glb",
+      "watermarkId": "models/heroes/pangyo1-avenue-south.glb",
+      "sha256": "62293b388b7f7b82942644cb07e55343c8ccfe8b7ae8111062e50420d12db082",
+      "bytes": 574672,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2892,
+      "matchedBits": 2823,
+      "matchRate": 0.976141,
+      "zScore": 51.2112,
+      "tris": 15686,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
           ],
           "t": [
             0,

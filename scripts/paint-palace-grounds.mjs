@@ -67,7 +67,7 @@ const FRONTS = [
 ];
 // The ground at Donhwamun lay 1.1 m lower than Yulgok-ro before it, so its terrace and stairs were under the soil. Raised to the street, and behind the
 // gate down to the old ground over 33 m. Frame of the gate (public/palaces/terrace.js), estimate.
-// East of the terrace the palace wall stands on a slope whose foot would bury a corner of it: held at 38.2.
+// East of it the coarse terrain has a heap of 4 m on both sides of the palace wall, down to the terrace: capped.
 const DON = { x: 1053.29, z: -1260.17, cs: Math.cos(.1819), sn: Math.sin(.1819) };
 const donLift = (x, z) => {
   const a = x - DON.x, b = z - DON.z, u = a * DON.cs - b * DON.sn, v = a * DON.sn + b * DON.cs;
@@ -77,7 +77,11 @@ const donLift = (x, z) => {
 };
 const donCap = (x, z) => {
   const a = x - DON.x, b = z - DON.z, u = a * DON.cs - b * DON.sn, v = a * DON.sn + b * DON.cs;
-  return v > 8 && v < 38 && u > 8 && u < 23 ? 38.2 : Infinity;
+  if (v > 38 || v < -24 || u < (v > 8 ? 8 : 15) || u > 75) return Infinity;
+  // Nearly level from the street to the wall, then a bank up to the courts behind it (the wall: scripts/palaces/lower-donhwamun-wall.mjs)
+  const base = 38.2 + .025 * Math.min(20, Math.max(0, u - 16)) * Math.min(1, Math.max(0, 1 - v / 36));
+  const behind = Math.max(Math.min(-v, 60), .855 * (u - 33) - .52 * v);
+  return base + .35 * Math.max(0, v < 0 && u < 33 ? -v : behind);
 };
 // Gate to gate, [width, x, z, ...]. Gaps where a measured bridge or terrace carries its own stone.
 const WAYS = [
@@ -105,7 +109,7 @@ for (const key of man.terrain.tiles) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = tx * 1000 + (i - halo) * step, z = tz * 1000 + (j - halo) * step;
     high.set(at(x, z), b.readInt16LE(16 + (j * n + i) * 2));
-    if (within(x, z) || PONDS.some(p => box(x, z, p.box)) || donLift(x, z) || donCap(x, z) < 99 || FRONTS.some(p => inside(p, x, z))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
+    if (within(x, z) || PONDS.some(p => box(x, z, p.box)) || donLift(x, z) || donCap(x, z) < Infinity || FRONTS.some(p => inside(p, x, z))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
   }
   tiles.push({ file, b, own, n, step, changed: 0 });
 }
