@@ -10,6 +10,7 @@
 //     at      { x, z } where the building stands in the world (default: where the player is now)
 //     lights  [{ x, y, z, color, power, reach }] a few point lights. hemi, sun: strength of the light from above
 //     ready(S)   async, before the loading screen fades: add people and set S.pose here
+//     covered()  the loading screen hides the street: let go of whatever still held the player outside
 //     onGone(why)   the room is over without S.close(): 'left' (the player flew off, teleported or drove)
 //   S.crew.add({ id, dress, x, z, yaw })   people of the room, as in traffic-ext/emergency-crew.js, but every x, z is world:
 //   S.at(x, z) -> [x, z] world.   S.y: the floor
@@ -45,7 +46,7 @@ export const staying = () => open;
 
 export async function openStay(o) {
   const g = G(), st = g?.st; if (!st || st.mode !== 'walk' || open || st.metro) return null;
-  let S = null; await loadRoom(o.kind || 'custody', o.name, async () => { S = await enter(g, st, o); if (S) await o.ready?.(S); });
+  let S = null; await loadRoom(o.kind || 'custody', o.name, async () => { o.covered?.(); S = await enter(g, st, o); if (S) await o.ready?.(S); });
   return S;
 }
 

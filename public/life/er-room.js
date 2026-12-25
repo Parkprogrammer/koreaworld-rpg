@@ -1,6 +1,6 @@
 // 응급실 (번들 밖 모듈): 구급차에 실려 온 플레이어가 치료받고 병원비를 내고 걸어 나온다. 응급의료기관 앞에서는 걸어서도 들어간다.
 // 부르는 곳: traffic-ext/ambulance.js. 방의 모양은 er-build.js, 걷기와 카메라와 사람들은 stay-room.js가 맡는다.
-//   arrive({ base, at, by })   base { name, x, z, grade }. at: 내린 자리 [x, z], 없으면 병원 앞으로 옮긴다. by: 'ambulance' | 'heli' | 'walk'
+//   arrive({ base, at, by })   base { name, x, z, grade }. at: 내린 자리 [x, z], 없으면 병원 앞으로 옮긴다. by: 'ambulance' | 'heli' | 'walk'.   covered(): 화면이 가려진 때 한 번
 //   admit(entry, base)         구급차가 데려간 시민. 그 병원 응급실 침대에 한동안 누워 있다
 // 병원비: 국민건강보험을 적용한 뒤 본인이 내는 평균(보건복지부 2024년 발표를 바탕으로 한 어림값). 권역응급의료센터 13만 원, 지역응급의료센터 6만 원.
 //   지역응급의료기관 4만 원은 추정. 119 구급차는 실제처럼 돈을 받지 않는다. 지갑이 모자라면 응급의료비 대지급 제도처럼 나라가 먼저 내고 다음에 갚는다.
@@ -70,7 +70,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     return [x, z];
   }
 
-  async function arrive({ base, at = null, by = 'ambulance' }) {
+  async function arrive({ base, at = null, by = 'ambulance', covered = null }) {
     const g = G(), st = g?.st; if (busy || S || !st || !base) return false;
     busy = true;
     try {
@@ -79,18 +79,18 @@ export function createEr({ dispatch = null, toast = null } = {}) {
       [x, z] = kerb(x, z);
       { st.pos.x = x; st.pos.z = z; st.pos.y = g.surfaceAt?.(st.pos.x, st.pos.z, st.pos.y + 1) ?? st.pos.y; }
       if (st.mode !== 'walk') return false;
-      return await room(base, by);
+      return await room(base, by, covered);
     } catch (e) { console.warn('[er]', e); return false; } finally { busy = false; }
   }
 
-  async function room(base, by) {
+  async function room(base, by, covered) {
     const g = G(), patients = here(base).slice(-3), mine = 1, taken = [4, 6, 2]; // 내 침대는 언제나 비어 있다
     const seedOf = s => { let h = 7; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; }, seed = seedOf(base.name);
     while (patients.length < 2) patients.push({ id: `er-${seed}-${patients.length}`, name: '' });
     const R = buildEr(g.THREE, { full: taken.slice(0, patients.length), mine, name: base.name, rank: rankOf(base.grade) });
     const bed = BEDS[mine], sick = by !== 'walk', lie = lying(bed);
     let J = null;
-    const s = await openStay({ kind: 'er', name: base.name, room: R, hemi: 3.1, sun: .9, start: sick ? { x: lie.x, z: lie.z, yaw: lie.yaw } : { x: DOOR[0], z: DOOR[1] - .3, yaw: PI }, lights: [], onGone: () => done(), ready: setup });
+    const s = await openStay({ kind: 'er', name: base.name, room: R, hemi: 3.1, sun: .9, start: sick ? { x: lie.x, z: lie.z, yaw: lie.yaw } : { x: DOOR[0], z: DOOR[1] - .3, yaw: PI }, lights: [], covered, onGone: () => done(), ready: setup });
     if (!s) R.dispose();
     return !!s;
     // 나가면 병원 건물의 문 앞이다: 구급차가 내려 준 길가가 아니라

@@ -6,6 +6,7 @@
 //     ag      the street vehicle (ag.motion, ag.spawnN)
 //     pose(ag, dt) -> { x, y, z, yaw, doing, visible }   where the player's body is now. doing: what st.seat.doing takes, such as
 //             { sit: .3, still: true, off: true } or { do: 'on_stretcher', lie: true, still: true }. visible: false hides the body
+//             cam: the way the camera follows when that is not the way the body points (a stretcher rolled along)
 //     title   first line of the card (Korean, in i18n/en.json).   to: { x, z }: the card shows the metres left in a straight line
 //     dist    camera distance in metres (default 8).   focus: height of the point the camera looks at (default 1.2)
 //     locked  true: no flying off, no calling a car on the way (an arrest)
@@ -13,7 +14,7 @@
 //     onEnd(why)   called once: 'there' (from c.end('there')), 'skip' (button or E), 'lost' (the vehicle is gone or was replaced, the player
 //             flew off, teleported or something else took the body). The player stands free again when it is called: put them where they belong
 //   c.step(dt)     call it every frame. false once it is over
-//   c.line(text)   second line of the card.   c.left(m): metres left along the road, instead of the straight line
+//   c.title(text), c.line(text)   first and second line of the card.   c.left(m): metres left along the road, instead of the straight line. false: no metres
 //   c.end(why)
 import { OUT_IDS, OUT_KEYS } from '../interact/indoor-ui.js';
 const { sin, cos, atan2, hypot, min, PI, round } = Math;
@@ -94,9 +95,9 @@ export function carry({ id = '', ag, pose, title = '', to = null, dist = 8, focu
     const p = pose(ag, dt); if (!p) return true;
     P.set(p.x, p.y, p.z); last = { x: p.x, z: p.z }; doing = p.doing || null;
     // 카메라는 차가 도는 만큼 같이 돌고, 손을 떼고 있으면 천천히 차 뒤로 간다
-    if (yaw != null) st.camYaw += wrap(p.yaw - yaw);
-    yaw = p.yaw;
-    if (performance.now() - (st.lastMouse || 0) > 2500 && ag.motion[1] > 2) st.camYaw += wrap(yaw + PI - st.camYaw) * min(1, dt * .8);
+    const way = p.cam ?? p.yaw; if (yaw != null) st.camYaw += wrap(way - yaw);
+    yaw = way;
+    if (performance.now() - (st.lastMouse || 0) > 2500 && (ag.motion[1] > 2 || p.cam != null)) st.camYaw += wrap(yaw + PI - st.camYaw) * min(1, dt * .8);
     st.yaw = p.yaw; st.vy = 0; st.onGround = true; g.velVec?.set(0, 0, 0);
     const body = person();
     if (body) { body.position.copy(P); body.rotation.set(0, p.yaw, 0, 'YXZ'); body.visible = p.visible !== false; }
@@ -118,12 +119,12 @@ export function carry({ id = '', ag, pose, title = '', to = null, dist = 8, focu
       if (over) return false;
       if (st.mode !== 'walk' || st.seat !== seat || !ag.active || ag.spawnN !== spawn || ag.condition === 0) { end('lost'); return false; }
       if ((t -= dt) <= 0) {
-        t = .25; const m = road ?? (to ? hypot(to.x - P.x, to.z - P.z) : null);
+        t = .25; const m = road === false ? null : road ?? (to ? hypot(to.x - P.x, to.z - P.z) : null);
         card.text(title, [text, m == null ? '' : metres(m)].filter(Boolean).join(', '));
       }
       return true;
     },
-    line(s) { text = s || ''; t = 0; }, left(m) { road = m; }, end,
+    title(s) { title = s; t = 0; }, line(s) { text = s || ''; t = 0; }, left(m) { road = m; }, end,
   };
   if (locked) lock('carried'); now = st.stay = api; st.seat = seat; st.camDist = dist; g.velVec?.set(0, 0, 0);
   card.show({ title, button: skip, onPress: () => end('skip') });
