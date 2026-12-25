@@ -1,6 +1,6 @@
 // Thunder Falls, the flume ride of 2015: two lifts to one summit, a backward drop to a turntable and the 20 m drop.
 // Order of the channel after OpenStreetMap ways 614543441 and 1214966467.
-import { V, PI, sin, cos, abs, hypot, WALL, LIT, GLASS, builder, groundOf, smooth, flume, posts, bar, lathe, pool, gabled, flat } from './kit.mjs';
+import { PI, sin, cos, WALL, LIT, builder, groundOf, smooth, flume, posts, bar, lathe, pool, gabled } from './kit.mjs';
 
 export const id = 'everland-flume-ride', lat = 37.29358, lon = 127.1981;
 const g = groundOf(lat, lon), up = 1.5;
@@ -20,23 +20,12 @@ function rocks(b, x, z, r, h) {
     b.pushTri(WALL, q[0], q[1], q[2], c); b.pushTri(WALL, q[0], q[2], q[3], c);
   }
 }
-function boat(b, P, i, back = false) {
-  const p = V(P[i]), t = V(P[i + 1]).sub(V(P[i - 1])).normalize().multiplyScalar(back ? -1 : 1), r = t.clone().cross(V([0, 1, 0])).normalize(), u = r.clone().cross(t);
-  const q = (x, y, z) => p.clone().addScaledVector(r, x).addScaledVector(u, y - .55).addScaledVector(t, z).toArray();
-  const S = [[-.6, 0], [-.78, .75], [.78, .75], [.6, 0]], L = [-2.4, 2.1];
-  for (let k = 0; k < 3; k++) b.pushQuad(WALL, q(...S[k], L[0]), q(...S[k], L[1]), q(...S[k + 1], L[1]), q(...S[k + 1], L[0]), k === 1 ? '#3a2c22' : '#7a5232');
-  b.pushQuad(WALL, q(-.6, 0, L[1]), q(.6, 0, L[1]), q(.5, 1, 2.9), q(-.5, 1, 2.9), '#8c6140');
-  b.pushQuad(WALL, q(.78, .75, L[0]), q(-.78, .75, L[0]), q(-.6, 0, L[0]), q(.6, 0, L[0]), '#7a5232');
-  for (const s of [-1, 1]) b.pushTri(WALL, ...(s > 0 ? [q(.78, .75, L[1]), q(.6, 0, L[1]), q(.5, 1, 2.9)] : [q(-.6, 0, L[1]), q(-.78, .75, L[1]), q(-.5, 1, 2.9)]), '#8c6140');
-  for (const z of [-1.6, -.5, .6, 1.6]) bar(b, q(-.6, .95, z), q(.6, .95, z), .07, '#c9a25c');
-}
 export function build() {
   const b = builder(2015), A = first(), B = second();
   for (const P of [A, B]) {
     flume(b, P, { r: 1.25, wall: .52, hex: CONC, inner: IN, lipHex: LIP, sides: 6, floorHex: '#6fb1ba' });
     posts(b, P, g, { gap: 5.6, r: .2, hex: STEEL, drop: 1.2, spread: 1.2 });
   }
-  boat(b, A, 6); boat(b, A, A.findIndex(p => p[0] < -48 && p[2] > -11)); boat(b, B, B.findIndex((p, i) => i > 60 && p[0] > -46 && p[2] > -2)); boat(b, B, B.length - 9);
   // Summit hut in rough timber around the crossing of the two lifts.
   const s = [-59.4, -11.6], y = TOP + 1;
   for (const [x, z] of [[-6, -6.4], [6, -6.4], [-6, 6.4], [6, 6.4], [0, -6.4], [0, 6.4]]) bar(b, [s[0] + x, g(s[0] + x, s[1] + z) - 1.5, s[1] + z], [s[0] + x, y + 3, s[1] + z], .28, '#5d4632');
@@ -54,7 +43,7 @@ export function build() {
   pool(b, pond, g(2, 18.6) + .75, { hex: '#6fb1ba', rim: .3, rimHex: '#9b8b74', w: .8, depth: 5 });
   for (const [x, z, r, h] of [[-46, -1, 4.6, 5.4], [-38, -5.2, 3.4, 4], [-30, -2, 3.8, 4.2], [-24, 1.6, 3, 3], [-51, -22.6, 3.4, 5], [-41, 8.4, 3.4, 4.4], [-28, -10.8, 2, 3], [-9, 1.8, 3.6, 2.4], [15, 2, 3, 1.8], [18, -11, 2.6, 2], [-66, -6, 4, 7], [-65, -18.6, 3.6, 7.6], [27, 21, 2.6, 2.2], [12.6, 14, 2.4, 2]]) rocks(b, x, z, r, h);
   // Boarding hall with a ribbed roof and the long white hall behind it.
-  gabled(b, 38.6, -8, 21, 10.4, g(38.6, -8) + .3, 5, { turn: PI / 2, skirt: 7, roofHex: '#8f9698', wallHex: '#b9ac96', rise: 1.6, beam: '#5d4632' });
+  gabled(b, 38.6, -8, 21, 10.4, g(38.6, -8) + .3, 5, { turn: PI / 2, skirt: 7, roofHex: '#8f9698', wallHex: '#b9ac96', rise: 1.6, beam: '#5d4632', open: true });
   gabled(b, 51.4, -13, 25, 9.6, g(51.4, -13) + .3, 5.4, { turn: PI / 2 + .12, skirt: 7, roofHex: '#e6e4dc', wallHex: '#c9bda6', rise: 1.8, beam: '#8f8574' });
   return b;
 }
@@ -62,5 +51,5 @@ export const site = () => ({
   id, name: '에버랜드 썬더폴스', en: 'Everland Thunder Falls', lat, lon, lines: true, maxTris: 20000,
   footprint: [[-72, -14], [-64, -27], [-42, -31], [-6, -28], [30, -34], [48, -32], [62, -26], [60, 2], [46, 6], [44, 26], [34, 34], [16, 32], [-20, 16], [-46, 6], [-68, 0]],
   coll: [[33.6, 43.6, -18, 2, 4.6], [46.8, 56, -25, -1, 4.6]].map(c => [...c.slice(0, 4), Math.max(.6, c[4])]),
-  notes: 'Original procedural model by scripts/regional-landmarks/everland/flume.mjs. Channel, order of the drops and outline: OpenStreetMap contributors (ODbL), ways 614543441, 614543442, 614543438 and 1214966467, compared with a satellite picture (Esri World Imagery, viewed only). Super flume of 2015 with a turntable, a backward drop and a 20 m drop, boats for eight, as listed at https://coasterpedia.net/wiki/Thunder_Falls_(Everland). The mapped lines cross at the summit; here the channels are set apart by a few metres. Estimates: heights along the channel, section, supports, rocks, summit hut, halls, boats and lights. No logos or lettering.',
+  notes: 'Original procedural model by scripts/regional-landmarks/everland/flume.mjs, the boats by movers.mjs in the same folder. Channel, order of the drops and outline: OpenStreetMap contributors (ODbL), ways 614543441, 614543442, 614543438 and 1214966467, compared with a satellite picture (Esri World Imagery, viewed only). Super flume of 2015 with a turntable, a backward drop and a 20 m drop, boats for eight, as listed at https://coasterpedia.net/wiki/Thunder_Falls_(Everland). The mapped lines cross at the summit; here the channels are set apart by a few metres. Estimates: heights along the channel, section, supports, rocks, summit hut, halls and lights. No logos or lettering.',
 });

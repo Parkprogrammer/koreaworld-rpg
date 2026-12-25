@@ -172,11 +172,15 @@ export function pool(b, P, y, { hex = '#58c4d4', rim = .35, rimHex = '#e6dcc4', 
     b.pushQuad(WALL, [v[0], y - depth, v[1]], [u[0], y - depth, u[1]], [u[0], h, u[1]], [v[0], h, v[1]], rimHex);
   }
 }
-// Hall with a tiled gable roof. The ridge runs along the longer side. at y, walls go down by skirt.
-export function gabled(b, cx, cz, w, d, y, wallH, { rise = 2.2, turn = 0, wallHex = '#e2d6bf', roofHex = '#b5574a', over = .7, door = true, beam = '#6d4a36', skirt = 4 } = {}) {
+// Hall with a tiled gable roof. The ridge runs along the longer side. open: a track or a channel runs through, so both ends stand open. at y, walls go down by skirt.
+export function gabled(b, cx, cz, w, d, y, wallH, { rise = 2.2, turn = 0, wallHex = '#e2d6bf', roofHex = '#b5574a', over = .7, door = true, beam = '#6d4a36', skirt = 4, open = false } = {}) {
   const R = (x, z) => [cx + x * cos(turn) - z * sin(turn), cz + x * sin(turn) + z * cos(turn)], P = (x, h, z) => { const [a, c] = R(x, z); return [a, h, c]; };
   const x = w / 2, z = d / 2, e = y + wallH, X = x + over, Z = z + over, lift = rise / z * over;
-  prism(b, [R(-x, -z), R(x, -z), R(x, z), R(-x, z)], y - skirt, e, wallHex, { top: false });
+  prism(b, [R(-x, -z), R(x, -z), R(x, z), R(-x, z)], y - skirt, open ? y : e, wallHex, { top: false });
+  if (open) for (const s of [-1, 1]) {
+    const q = [P(-x, y, s * z), P(x, y, s * z), P(x, e, s * z), P(-x, e, s * z)]; b.pushQuad(WALL, ...q, wallHex); b.pushQuad(WALL, ...q.reverse(), wallHex);
+    for (const t of [-1, 1]) bar(b, P(s * x, y, t * z), P(s * x, e, t * z), .22, beam);
+  }
   for (const s of [-1, 1]) {
     const tri = [P(s * x, e, -z), P(s * x, e, z), P(s * x, e + rise, 0)]; if (s > 0) tri.reverse(); b.pushTri(WALL, ...tri, wallHex);
     const roof = [P(-X, e - lift, s * Z), P(X, e - lift, s * Z), P(X, e + rise, 0), P(-X, e + rise, 0)]; if (s < 0) roof.reverse();

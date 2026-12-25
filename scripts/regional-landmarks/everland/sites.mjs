@@ -9,5 +9,9 @@ import * as wavePool from './wave-pool.mjs';
 import * as megaStorm from './mega-storm.mjs';
 import * as aquaLoop from './aqua-loop.mjs';
 import * as towerSlides from './tower-slides.mjs';
+import { hurricane, twist, rodeo, ships } from './flat-rides.mjs';
+import { racing } from './racing-coaster.mjs';
+import { rapids } from './river-rapids.mjs';
+import { garden } from './garden-train.mjs';
 
-export const SITES = [loopCoaster, flumeRide, familyTents, topSpin, pandaHall, mainGate, wavePool, megaStorm, aquaLoop, towerSlides];
+export const SITES = [loopCoaster, flumeRide, familyTents, topSpin, pandaHall, mainGate, wavePool, megaStorm, aquaLoop, towerSlides, hurricane, twist, rodeo, ships, racing, rapids, garden];

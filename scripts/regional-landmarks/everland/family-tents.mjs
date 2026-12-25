@@ -1,5 +1,5 @@
 // The round family rides of Magic Land under their striped canopies, the bumper car hall, the fountain and the arcade roofs.
-import { PI, sin, cos, WALL, LIT, GLASS, builder, groundOf, levelled, tent, bar, lathe, pool, prism, flat, rect, box } from './kit.mjs';
+import { PI, sin, cos, WALL, LIT, builder, groundOf, levelled, tent, bar, lathe, pool, prism, box } from './kit.mjs';
 
 export const id = 'everland-family-rides', lat = 37.2927, lon = 127.1992;
 const g = groundOf(lat, lon);
@@ -11,23 +11,8 @@ export const TENTS = [
   [33.9, 17.8, 6.4, 18, 4, 2.4, ['#6c8f86', '#dfe8e2'], 'planes'],
   [12.9, 75.8, 6.4, 18, 4.2, 2.8, ['#7f9dc4', '#eef1f4'], 'planes'],
 ];
-const SEAT = { cars: ['#d23b34', '#f2b632', '#3b83c4', '#4f9f5a'], boats: ['#8a5a34', '#a06c3e'], cups: ['#f3e7d8', '#e79fb4', '#8fbcd4'], planes: ['#f0c23c', '#d8483e', '#4a90c0'] };
+const CAR = ['#d23b34', '#f2b632', '#3b83c4', '#4f9f5a'];
 const POND = [-4.1, 45.8];
-function riders(b, kind, x, z, r, y) {
-  const n = Math.max(6, Math.round(r * 1.1)), q = r * .62, C = SEAT[kind];
-  lathe(b, x, z, [[r * .84, y + .3], [r * .84, y + .5], [r * .22, y + .5]], ['#8f8578', '#c8bca4'], { sides: 24, smooth: false });
-  for (let i = 0; i < n; i++) {
-    const a = i / n * 2 * PI, cx = x + q * cos(a), cz = z + q * sin(a), c = C[i % C.length], t = [-sin(a), cos(a)], at = (u, h, w) => [cx + t[0] * u + cos(a) * w, y + h, cz + t[1] * u + sin(a) * w];
-    if (kind === 'cups') { lathe(b, cx, cz, [[.4, y + .55], [.95, y + 1.35], [.8, y + 1.35], [.3, y + .8]], [c, '#fff6e6', '#b98a5c'], { sides: 10 }); continue; }
-    const lift = kind === 'planes' ? 1.1 + .5 * sin(a * 2) : kind === 'boats' ? 1 + .3 * sin(a * 3) : .55, L = kind === 'boats' ? 1.5 : 1.15, W = .5;
-    if (kind !== 'cars') bar(b, [x + r * .2 * cos(a), y + 1.9, z + r * .2 * sin(a)], at(0, lift + .2, 0), .07, '#d9dcd8');
-    const lo = lift, hi = lift + .55, S = [at(-L * .8, lo, -W), at(L * .7, lo, -W), at(L * .7, lo, W), at(-L * .8, lo, W)], T = [at(-L, hi, -W * 1.1), at(L, hi + .15, -W * .5), at(L, hi + .15, W * .5), at(-L, hi, W * 1.1)];
-    for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; b.pushQuad(WALL, S[k], S[m], T[m], T[k], c); b.pushQuad(WALL, S[m], S[k], T[k], T[m], c); }
-    b.pushQuad(WALL, ...[...T].reverse(), '#3d3a38');
-    if (kind === 'planes') b.pushQuad(WALL, at(.3, lift + .3, 1.3), at(-.3, lift + .3, 1.3), at(-.3, lift + .3, -1.3), at(.3, lift + .3, -1.3), '#f4efe2');
-    if (kind === 'cars') bar(b, at(-.2, 1.1, 0), at(-.5, 1.55, 0), .3, '#2f3034', { caps: true });
-  }
-}
 function bumperHall(b) {
   const [x0, x1, z0, z1] = [18.9, 40.4, 26, 57], y = Math.max(g(x0, z0), g(x1, z0), g(x0, z1), g(x1, z1), g(30, 41)) + .2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   box(b, x0, x1, y - 13, y, z0, z1, '#b3a892', { roofHex: '#54575c' });
@@ -40,14 +25,14 @@ function bumperHall(b) {
   const A = o(1.04), B = o(.12); for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; b.pushQuad(WALL, [A[j][0], y + 6.2, A[j][1]], [A[i][0], y + 6.2, A[i][1]], [B[i][0], y + 8.4, B[i][1]], [B[j][0], y + 8.4, B[j][1]], i % 2 ? '#c9c6bd' : '#e3ded2'); }
   lathe(b, cx, cz, [[1.2, y + 8.3], [1.1, y + 9], [.1, y + 9.8]], ['#efe7d6', '#b7a98e'], { sides: 8 });
   for (let i = 0; i < 14; i++) {
-    const x = x0 + 3 + b.rng() * (x1 - x0 - 6), z = z0 + 3 + b.rng() * (z1 - z0 - 6), c = SEAT.cars[i % 4];
+    const x = x0 + 3 + b.rng() * (x1 - x0 - 6), z = z0 + 3 + b.rng() * (z1 - z0 - 6), c = CAR[i % 4];
     lathe(b, x, z, [[.95, y + .12], [1, y + .42], [.7, y + .8], [.45, y + .8]], ['#2b2b2d', c, '#3a3a3c'], { sides: 8 }); bar(b, [x, y + .8, z], [x, y + 4.4, z], .03, '#c9ccce');
   }
   return { x0, x1, z0, z1, y };
 }
 export function build() {
   const b = builder(1976);
-  for (const [x, z, r, panels, eave, rise, colours, kind] of TENTS) { const y = g(x, z) + .1; tent(b, x, z, y, r, { panels, eave, rise, colours, posts: 10 }); riders(b, kind, x, z, r, y); }
+  for (const [x, z, r, panels, eave, rise, colours, kind] of TENTS) { const y = g(x, z) + .1; tent(b, x, z, y, r, { panels, eave, rise, colours, posts: 10 }); }
   bumperHall(b);
   // Fountain pond in the middle of the walk.
   const f = POND, y = g(...f);

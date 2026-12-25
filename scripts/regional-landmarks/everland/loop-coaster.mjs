@@ -1,6 +1,6 @@
 // Rolling X-Train, the steel coaster of 1988: chain lift, first drop, two vertical loops, double corkscrew, low turns, helix.
 // Plan follows the mapped track (OpenStreetMap ways 614535258, 1215935700 to 1215935702) moved to the satellite picture.
-import { V, PI, sin, cos, round, max, WALL, LIT, GLASS, builder, groundOf, smooth, frames, banked, steelTrack, train, posts, bar, box, flat } from './kit.mjs';
+import { V, PI, sin, cos, round, WALL, LIT, builder, groundOf, smooth, frames, banked, steelTrack, posts, bar, flat } from './kit.mjs';
 
 export const id = 'everland-loop-coaster', lat = 37.29318, lon = 127.20135, STEP = 2;
 const g = groundOf(lat, lon);
@@ -55,7 +55,6 @@ const inStation = ([x, y, z]) => y < 3 && x > -38 && x < 30 && z > 3 && z < 38;
 export function build() {
   const b = builder(1988), { P, ups, upright } = route(), F = frames(P, ups);
   steelTrack(b, F, { gauge: 1.15, rail: .085, spine: .2, hex: TRACK, spineHex: SPINE, tieEvery: 2 });
-  train(b, F, { start: P.findIndex(([x, y, z]) => y < 2.7 && x < -14 && z > 26), cars: 7, length: 2.7, hex: '#24539c', seat: '#26282c' });
   const roofZone = (x, y, z) => inStation([x, y, z]);
   posts(b, P, g, { gap: 7.6, r: .15, hex: POST, drop: .5, spread: 1.7, skip: (x, y, z) => roofZone(x, y, z) || !upright[P.findIndex(p => p[0] === x && p[2] === z)] });
   // Walkway and rail beside the chain lift, cross braces between its trestles.
@@ -98,5 +97,5 @@ export const site = () => ({
   id, name: '에버랜드 롤링 엑스 트레인', en: 'Everland Rolling X-Train', lat, lon, lines: true, maxTris: 20000,
   footprint: [[-70, 2], [-62, -8], [-42, -20], [-20, -26], [-6, -44], [12, -50], [34, -50], [46, -40], [60, -20], [56, -6], [30, 12], [-14, 38], [-44, 42], [-60, 30], [-70, 20]],
   coll: [{ pts: [[-19, 24.6], [25, 2.5], [29, 10], [-14.5, 32]], h: 6.4 }],
-  notes: 'Original procedural model by scripts/regional-landmarks/everland/loop-coaster.mjs. Plan of the lift, helix, low turns and station: OpenStreetMap contributors (ODbL), ways 614535258, 614535259 and 1215935700 to 1215935702, moved about 5 m to the satellite picture (Esri World Imagery, viewed only). Height 30 m, length 700 m, two loops and a double corkscrew as listed at https://coaster.cloud/en/attractions/21bbdb6b-rolling-x-train-lolling-egseu-teulein and https://coasterpedia.net/wiki/Rolling_X-Train. Estimates: the vertical profile, place and size of the four inversions along the straight run, banking, supports, station hall, train colours and lights. No logos or lettering.',
+  notes: 'Original procedural model by scripts/regional-landmarks/everland/loop-coaster.mjs, the train by movers.mjs in the same folder. Plan of the lift, helix, low turns and station: OpenStreetMap contributors (ODbL), ways 614535258, 614535259 and 1215935700 to 1215935702, moved about 5 m to the satellite picture (Esri World Imagery, viewed only). Height 30 m, length 700 m, two loops and a double corkscrew as listed at https://coaster.cloud/en/attractions/21bbdb6b-rolling-x-train-lolling-egseu-teulein and https://coasterpedia.net/wiki/Rolling_X-Train. Estimates: the vertical profile, place and size of the four inversions along the straight run, banking, supports, station hall, lights. No logos or lettering.',
 });
