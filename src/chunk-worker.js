@@ -449,7 +449,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
                 }
               }
             }
-            eq(wallB, base, b0, mul(wc, shade), 0);
+            eq(wallB, base, b0, mul(wc, shade), 2);
           }
           lo = st;
         }
