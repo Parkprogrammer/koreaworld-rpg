@@ -297,6 +297,26 @@ try {
       if (task.finish() !== accept) throw Error('wrong quality decision for ' + image.name);
     }
     if (reads !== firstRead) throw Error('array layers read back their scores');
+    // The block can leave between two encoding turns. The second turn must
+    // not bind a released source or leave a rejected layer in the atlas.
+    const moved = { name: 'moved', colorSpace: 'srgb' };
+    const big = stats.array(1024, 1, true);
+    upload(moved, 1024, 1024, () => [128, 80, 50, 255]); up.length = 0;
+    const pending = big.put(moved, 0);
+    gl.deleteTexture(props.get(moved).__webglTexture); props.delete(moved);
+    if (!pending.done() || pending.finish() || !pending.stale || gl.getError()) throw Error('encoding continued after removal');
+    gl.deleteTexture(big.tex);
+    upload(moved, 128, 128, () => [128, 80, 50, 255]); up.length = 0;
+    const retired = room.put(moved, 1);
+    while (!retired.done()) await new Promise(r => setTimeout(r, 5));
+    const obsolete = props.get(moved).__webglTexture;
+    props.delete(moved); upload(moved, 128, 128, () => [60, 140, 80, 255]); up.length = 0;
+    gl.deleteTexture(obsolete);
+    if (retired.finish() || !retired.stale) throw Error('committed a replaced source');
+    const retry = room.put(moved, 1);
+    while (!retry.done()) await new Promise(r => setTimeout(r, 5));
+    if (!retry.finish() || retry.stale || reads !== firstRead || gl.getError()) throw Error('layer not reusable');
+    gl.deleteTexture(props.get(moved).__webglTexture);
     const changed = room.put(plain, 1);
     while (!changed.done()) await new Promise(r => setTimeout(r, 5));
     const limit = stats.limit; stats.limit = 0;

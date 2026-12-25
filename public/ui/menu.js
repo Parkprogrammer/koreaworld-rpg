@@ -120,7 +120,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     box.classList.add('lite-m'); box.style.visibility = 'hidden'; box.style.top = box.style.left = ''; box.style.transform = '';
     const R = e => e.getBoundingClientRect(), W = innerWidth, H = innerHeight, b0 = R(box), w = b0.width, h = b0.height;
     const els = LITE_AVOID.map($).filter(Boolean); els.forEach(e => liteRO?.observe(e)); // 장소 카드를 펼치는 등 크기가 바뀌면 1초를 기다리지 않고 다시 잰다
-    const obs = els.filter(e => e.getClientRects().length && e.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false && getComputedStyle(e).display !== 'none')
+    const obs = els.filter(e => e.getClientRects().length && (e.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false || e.matches('#ui-coach.open')) && getComputedStyle(e).display !== 'none') /* 31차: 첫 안내가 막 열려 아직 투명한 동안에도 피한다 */
       .flatMap(e => [e, ...[...e.querySelectorAll('*')].slice(0, 160).filter(c => c.offsetParent !== null || getComputedStyle(c).position === 'fixed')]).map(R).filter(r => r.width > 4 && r.height > 4); // 상자 밖으로 넘치는 자식 글(펼친 장소 카드의 일정 줄)도 피한다
     const hit = (x, y) => obs.some(r => Math.min(r.right, x + w) - Math.max(r.left, x) > 2 && Math.min(r.bottom, y + h) - Math.max(r.top, y) > 2);
     const xs = [...new Set([b0.left, W - w - 8 - (parseFloat(getComputedStyle(D.body).getPropertyValue('--mb-r')) || 0), 12].map(Math.round))].filter(x => x >= 0 && x + w <= W);
@@ -169,6 +169,15 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
 
   // 접속을 시작하면 바로 자동으로 돌아간다. 잠금은 이번 세션에만 적용한다.
   const sky = $('ui-sky');
+  // 메시지 받는 정도와 지난 메시지 (ui/messages.js)
+  const MSG_NOTE = { all: '소식과 구경거리 안내까지 모두 띄웁니다', normal: '하는 일과 보상을 띄우고, 소식과 구경거리는 지난 메시지에 모읍니다', min: '내가 누른 일의 답과 경찰, 부상, 사고, 연료만 띄웁니다. 길에서 뜨는 놀이 권유도 쉽니다' };
+  function showMsg() {
+    const M = globalThis.__koopMsg; if (!M) return;
+    $('msg-note').textContent = MSG_NOTE[M.level];
+    for (const b of root.querySelectorAll('[data-msg]')) { const on = b.dataset.msg === M.level; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    const clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    $('msg-past').querySelector('ol').innerHTML = M.log.map(q => `<li><time>${clock(q.at)}</time><span>${esc(q.msg)}</span></li>`).join('') || '<li><span>아직 메시지가 없어요</span></li>';
+  }
   function showSky() {
     const solo = G()?.online?.status().state === 'offline';
     sky.hidden = !solo;
@@ -275,7 +284,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     G()?.screens?.header(root.querySelector('.ui-card'), 4);
     root.classList.toggle('settings-open', t === 'set');
     if (t === 'set') {
-      showSky(); nowDrawn();
+      showSky(); showMsg(); nowDrawn();
       const next = $('ui-next'), on = choice.isNew(), b = next.querySelector('button');
       next.hidden = lite || !choice.offered(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
       G()?.screens?.settings(root, snap);
@@ -492,7 +501,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     next() { $('ui-next').querySelector('button').classList.toggle('on', !choice.isNew()); if (choice.change()) toast('🖥️ 있던 자리에서 다시 엽니다', true); },
     ossJoin() { window.open('https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/OPEN-SOURCE-CREDITS.md', '_blank', 'noopener'); },
     ossAll() { window.open(new URL('../project/#leaderboard', import.meta.url).href, '_blank', 'noopener'); },
-    reset() { env.pinTod(''); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); if (lite) { s.q = 'lite'; return pickLite(''); } save(); follow(); env.setQuality(defaultQuality); apply(); render(); },
+    reset() { env.pinTod(''); globalThis.__koopMsg?.setLevel('normal'); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); if (lite) { s.q = 'lite'; return pickLite(''); } save(); follow(); env.setQuality(defaultQuality); apply(); render(); },
   };
 
   root.addEventListener('click', e => {
@@ -502,6 +511,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (b.classList.contains('ui-x')) return close();
     if (d.t) return render(d.t);
     if (d.sky != null) { env.pinTod(d.sky); return showSky(); }
+    if (d.msg) { globalThis.__koopMsg?.setLevel(d.msg); return showMsg(); }
     if (d.k) {
       close();
       return press(d.k, !!d.sh || !!st.airRide && d.k==='KeyV');

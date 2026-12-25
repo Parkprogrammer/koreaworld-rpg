@@ -126,11 +126,11 @@ export function createService(c) {
     yield* until(j, () => opened || gone(j), 20); if (gone(j) || !j.car) return over(j, 'none');
     const { car } = j; j.spawn = ag.spawnN;
     j.driver = { o: new THREE.Group() }; loadCitizen(j.driver, 'called-taxi-' + (j.o.plate || ag.slot)); scene.add(j.driver.o); car.board(j.driver, 0, { drives: true, seated: true });
-    j.state = 'waiting'; toast?.('🚕 택시가 도착했어요. 걸어가서 오른쪽 뒷문으로 타세요');
+    j.state = 'waiting'; toast?.('🚕 택시가 도착했어요. 걸어가서 오른쪽 뒷문으로 타세요', 'must');
     // 3. 기다린다. 가까이 오면 문을 열 수 있다
     for (let t = 0; ;) {
       t += j.dt; if (gone(j)) return over(j, j.lost === 'far' ? 'left' : 'none');
-      const by = near(j); if (t > WAIT && !by) { toast?.('🚕 기다리던 택시가 떠났어요'); return over(j, 'left'); }
+      const by = near(j); if (t > WAIT && !by) { toast?.('🚕 기다리던 택시가 떠났어요', 'must'); return over(j, 'left'); }
       if (by && !j.asked) { j.asked = true; card.show({ title: '택시가 기다리고 있어요', line: st.bike ? '자전거에서 먼저 내려 주세요' : '', button: '뒷문 열고 타기', onPress: st.bike ? null : () => { j.go = true; } }); }
       else if (!by && j.asked) { j.asked = false; if (!st.stay) card.hide(); }
       if (j.go) { j.go = false; if (by && !st.bike) { card.hide(); j.asked = false; if (yield* board(j)) break; } }

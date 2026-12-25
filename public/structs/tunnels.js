@@ -532,7 +532,7 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
         tu.G ||= toGrid(new Map(), tu.P, tu.Y, tu.w * .5 + 2.5);
         if (progress < .2) { approaching = a; cd = 0; return; }
         inT = tu; outN = 0; cameBy = st.mode === 'drive' ? endNear(tu.P, Q) : null;
-        if (!cd) toast?.(a.nm || (a.t == 8 ? '지하보도' : a.t == 4 ? '지하차도' : '터널'));
+        if (!cd) toast?.(a.nm || (a.t == 8 ? '지하보도' : a.t == 4 ? '지하차도' : '터널'), 'tip');
         cd = 1;
         return;
       }

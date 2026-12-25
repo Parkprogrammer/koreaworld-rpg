@@ -613,14 +613,20 @@ export function start(renderer, uploads, { limit = LIMIT, rest = 1500, now = () 
       // Starts one sheet. Ask finish() once done() is true: false when the sheet would lose too much.
       put(t, layer) {
         renderer.initTexture(t);
-        const e = encoder.encode(handle(t), size, size, levels, srgb, [tex, layer], 0, stats.limit);
+        const old = handle(t), e = encoder.encode(old, size, size, levels, srgb, [tex, layer], 0, stats.limit);
         clean();
-        return { done: e.done, finish() { const ok = e.finish(stats.limit); clean(); return ok; } };
+        // done() may encode more rows. A departing block can dispose its
+        // texture between turns, or after the last poll but before the copy.
+        return {
+          get stale() { return handle(t) !== old; },
+          done() { return this.stale || e.done(); },
+          finish() { const ok = e.finish(this.stale ? -1 : stats.limit); clean(); return ok; },
+        };
       },
     };
   };
   // A finished texture of fixed storage (a DataTexture filled in parts, an array) gets a packed one in its place.
-  const settled = async e => { while (!gl.isContextLost() && !e.done()) await new Promise(f => setTimeout(f, 30)); };
+  const settled = async (e, t, old) => { while (!gl.isContextLost() && handle(t) === old && !e.done()) await new Promise(f => setTimeout(f, 30)); };
   const usable = async t => { while (!gl.isContextLost() && !encoder.ready()) await new Promise(f => setTimeout(f, 200)); return !gl.isContextLost() && globalThis.__koopTexUp !== undefined && handle(t); };
   const adopt = (t, target, tex) => {
     const old = handle(t);
@@ -637,7 +643,7 @@ export function start(renderer, uploads, { limit = LIMIT, rest = 1500, now = () 
   stats.sheet = async (t, before) => {
     const old = await usable(t); if (!old) return false;
     const { width: w, height: h } = t.image, e = encoder.encode(old, w, h, Math.floor(Math.log2(Math.max(w, h))) + 1, t.colorSpace === 'srgb', 'new', 0, stats.limit); clean();
-    await settled(e);
+    await settled(e, t, old);
     if (gl.isContextLost()) return false;
     if (handle(t) !== old) { e.finish(-1); clean(); return false; }
     const ok = e.finish(stats.limit);
@@ -657,8 +663,12 @@ export function start(renderer, uploads, { limit = LIMIT, rest = 1500, now = () 
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, one); gl.texParameteri(T2, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST);
       gl.copyTexImage2D(T2, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, 0, 0, size, size, 0); gl.generateMipmap(T2); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       const e = encoder.encode(one, size, size, levels, srgb, [room.tex, i]); clean();
-      await settled(e);
-      if (gl.isContextLost() || handle(t) !== old) return false;
+      await settled(e, t, old);
+      if (gl.isContextLost()) return false;
+      if (handle(t) !== old) {
+        e.finish(-1); gl.deleteTexture(one); gl.deleteFramebuffer(f); gl.deleteTexture(room.tex); clean();
+        return false;
+      }
       ok = e.finish(stats.limit); clean(); all.push(-10 * Math.log10(e.error + 1e-9) | 0);
     }
     gl.deleteTexture(one); gl.deleteFramebuffer(f);
