@@ -888,7 +888,7 @@ const FIT_TILT = new Set(['palace-kr-hwaseong-haenggung']);
 let groundFitP = null, groundFitErr = '';
 // 받기 실패는 기억하지 않음(다음 시도 때 다시 받음), 까닭은 groundFitErr(항목 e.fitErr로 보임)
 const groundFit = () => (groundFitP ||= Promise.resolve().then(() => import(/* @vite-ignore */ new URL('props/landmark-ground.js', document.baseURI).href)).then(m => m.make(THREE)).catch(err => { groundFitErr = String(err?.message || err); return (groundFitP = null); }));
-const pictures = modelModule('lib/picture-release.js'), fountains = modelModule('app-ext/fountains.js');
+const pictures = modelModule('lib/picture-release.js'), fountains = modelModule('app-ext/fountains.js'), turf = modelModule('palaces/turf.js');
 export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.js'), meshoptModule()]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
   name: 'shareTex',
   beforeRoot() { schedulePalaceTextures(p); },
@@ -1568,6 +1568,8 @@ export function* landmarkSteps({
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
           const grow = e.treePts?.length && pbrSource?.addTrees && await import('./groves.js').catch(console.warn);
           const g = gltf.scene;
+          const grass = /^palace-\w+(neung|reung|unmyo)$/.test(e.id) && await turf().catch(console.warn); // 왕릉 봉분과 단의 잔디
+          if (!MM) grass?.growTurf?.(g);
           if (!MM) await warmObj(g);
           if (disposed || gen !== e.nearGen) { disposeGlb(g); return e; }
           g.updateMatrixWorld(true);
@@ -1594,6 +1596,7 @@ export function* landmarkSteps({
             // Link only the materials that survive merging. Keep this generation
             // detached until its shaders are ready, even if the site is evicted.
             const merged = MM.mergeLandmarkGlb(parts, gMats);
+            grass?.growTurf?.(parts);
             await warmObj(parts);
             if (disposed || gen !== e.nearGen) { disposeGlb(parts); return e; }
             for (const o of parts.children.slice()) e.nearGroup.add(o);
