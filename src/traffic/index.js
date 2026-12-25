@@ -489,7 +489,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
 
   // 신호등 기둥(약 1,300 삼각형)도 차처럼 poleMesh는 자료(충돌용 행렬), 그리는 것은 시야 안 기둥만 채우는 poleR('-lo', 같은 정점 버퍼).
   const MAX_HEADS = 120, poleMesh = makeIM(buildTrafficPoleGeometry(), signalPoleMat, MAX_HEADS, 'traffic-light-poles'), lampMesh = makeIM(new THREE.BoxGeometry(0.28, 0.26, 0.3), lampMat, MAX_HEADS * 3, 'traffic-light-lamps');
-  let polesSent = 0;
+  let polesSent = 0, armScale; // armScale: length of a mast arm (app-ext/road-models.js), in the x scale of the instance
   const poleR = makeIM(poleMesh.geometry, signalPoleMat, MAX_HEADS, 'traffic-light-poles-lo'); poleR.count = 0; poleR.castShadow = true; poleMesh.visible = false;
   const signTex = buildRoadSignAtlas();
   const signGeo = new THREE.BoxGeometry(1.96, 0.57, 0.04).translate(1.62, 5.26, 0);
@@ -622,7 +622,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   lampMesh.instanceColor.needsUpdate = true;
 
   const _candEdges = [], _sampleOut = new Float64Array(6), terrainPair = new Float64Array(4);
-  const headL = new Array(MAX_HEADS), headA = new Uint8Array(MAX_HEADS), headHide = new Uint8Array(MAX_HEADS), headPose = new Float32Array(MAX_HEADS * 4);
+  const headL = new Array(MAX_HEADS), headA = new Uint8Array(MAX_HEADS), headHide = new Uint8Array(MAX_HEADS), headPose = new Float32Array(MAX_HEADS * 4), headArm = new Float32Array(MAX_HEADS).fill(1), _armS = new THREE.Vector3();
   const _sigOut = { veh: 1, ped: 0 }, _probe = { x: 0, z: 0 }, _nearLights = [];
   let flT = '', simTime = 0, ridingAgent = null, busTrip = null, lightRefreshT = 0, lastLightPx = NaN, lastLightPz = NaN, lastLightCommit = -1, lastLightNight = -1, activeHeadCount = 0, realSignalsLoaded = 0;
 
@@ -631,6 +631,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     poleMesh.geometry.dispose(); lampMesh.geometry.dispose();
     stripSignBlade(glb.Structure);
     poleR.geometry = poleMesh.geometry = glb.Structure; lampMesh.geometry = glb.Lenses;
+    poleR.userData.arm = f => { armScale = f; treeHeads = []; lastLightCommit = -3; };
     dressRoad(scene, poleR, 'signal'); dressRoad(scene, lampMesh, 'count');
     lampMesh.material = glbLensMat; glbSignalReady = true;
     if (Number.isFinite(lastLightPx)) { refreshNearbyLights(lastLightPx, lastLightPz); updateLightColors(); }
@@ -768,7 +769,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     let n = 0, fresh = false; // the same poles in the same order are not sent again
     for (let i = 0; i < poleMesh.count; i++) {
       const o = i * 16;
-      if (cam && !_fr.intersectsSphere(_sp.set(_pos.set(PM[o + 12], PM[o + 13] + 3, PM[o + 14]), 9 + 0.15 * Mhypot(PM[o + 12] - vx, PM[o + 14] - vz)))) continue;
+      if (cam && !_fr.intersectsSphere(_sp.set(_pos.set(PM[o + 12], PM[o + 13] + 3, PM[o + 14]), 9 + 6 * (headArm[i] - 1) + 0.15 * Mhypot(PM[o + 12] - vx, PM[o + 14] - vz)))) continue;
       for (let k = 0; k < 16; k++) if (QM[n * 16 + k] !== PM[o + k]) { QM[n * 16 + k] = PM[o + k]; fresh = true; }
       n++;
     }
@@ -1897,11 +1898,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           if (reg) rnReg = true;
         } else rnHead[h] = null;
         const p4 = h * 4; headPose[p4] = mx; headPose[p4 + 1] = my; headPose[p4 + 2] = mz; headPose[p4 + 3] = yaw;
-        setM(poleMesh, h, mx, my, mz, 0, yaw);
+        setM(poleMesh, h, mx, my, mz, 0, yaw, armScale ? _armS.set(headArm[h] = armScale(L, mx, mz, yaw), 1, 1) : _scale);
+        if (glbSignalReady) lampMesh.setMatrixAt(h, _m4);
+        _m4.compose(_pos, _q, _scale);
         headHide[h] = hide ? 1 : 0;
         signMesh.setMatrixAt(h, hide ? _plM.makeScale(0, 0, 0) : _m4);
-        if (glbSignalReady) lampMesh.setMatrixAt(h, _m4);
-        else for (let b = 0, cY = Mcos(yaw), sY = Msin(yaw); b < 3; b++) { const lx = 1.95 + b * 0.4; setM(lampMesh, h * 3 + b, mx + lx * cY - 0.16 * sY, my + 5.45, mz - lx * sY - 0.16 * cY, 0, yaw); }
+        if (!glbSignalReady) for (let b = 0, cY = Mcos(yaw), sY = Msin(yaw); b < 3; b++) { const lx = 1.95 + b * 0.4; setM(lampMesh, h * 3 + b, mx + lx * cY - 0.16 * sY, my + 5.45, mz - lx * sY - 0.16 * cY, 0, yaw); }
       }
     }
     lastLightCommit = budget < 0 ? -3 : commitTag;
@@ -1915,7 +1917,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       if (!r) continue;
       const i = activeHeadCount + plateN++, p4 = h * 4;
       rnHead[i] = { ko: r[0], en: r[1], nums: false, key: 'X|' + r[0] };
-      setM(poleMesh, h, headPose[p4], headPose[p4 + 1], headPose[p4 + 2], 0, headPose[p4 + 3]);
+      _m4.compose(_pos.set(headPose[p4], headPose[p4 + 1], headPose[p4 + 2]), _q.setFromEuler(_euler.set(0, headPose[p4 + 3], 0)), _scale);
       extraSigns[h] = i;
       signMesh.setMatrixAt(i, _plM.multiplyMatrices(_m4, _plT));
     }
@@ -1924,19 +1926,22 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     for (let i = 0; i < activeHeadCount && !moved; i++) moved = headPose[i * 4] !== treeHeads[i * 2] || headPose[i * 4 + 2] !== treeHeads[i * 2 + 1];
     if (moved) {
       treeHeads = Array.from({ length: activeHeadCount * 2 }, (_, i) => headPose[(i >> 1) * 4 + (i & 1) * 2]);
-      streamer?.setTreeSignals?.(Array.from({ length: activeHeadCount }, (_, i) => ({ x: treeHeads[i * 2], z: treeHeads[i * 2 + 1] })));
+      // the head at the end of its arm as well as the post
+      streamer?.setTreeSignals?.(Array.from({ length: activeHeadCount * 2 }, (_, i) => { const h = i >> 1, a = (i & 1) * (5 * headArm[h] - 1); return { x: treeHeads[h * 2] + a * Mcos(headPose[h * 4 + 3]), z: treeHeads[h * 2 + 1] - a * Msin(headPose[h * 4 + 3]) }; }));
     }
     poleMesh.count = activeHeadCount; signMesh.count = activeHeadCount + plateN; lampMesh.count = glbSignalReady ? activeHeadCount : activeHeadCount * 3;
     poleMesh.instanceMatrix.needsUpdate = lampMesh.instanceMatrix.needsUpdate = signMesh.instanceMatrix.needsUpdate = signCellAttr.needsUpdate = true;
   }
 
+  // Walk light and its seconds in one number: k x (value + 2 x seconds)
+  const walkCode = (L, ax, k) => { const { ped } = signalPhaseState(L, simTime, ax, _sigOut); return k * (ped + 2 * Math.ceil(phaseLeft || (ped ? 0 : redLeft(L, simTime, ax)))); };
   function updateLightColors() {
     if (!activeHeadCount) return;
     const nt = uNight.value;
     lastLightNight = nt;
     for (let i = 0; i < activeHeadCount; i++) {
-      const ph = signalPhaseState(headL[i], simTime, headA[i], _sigOut), r = nightFlash && headL[i].fl ? simTime % 1 < 0.5 ? ph.veh ? 1 : 0.5 : 2 : ph.veh; // 점멸: 0.5초 켜짐(황 또는 적), 0.5초 꺼짐(2)
-      if (glbSignalReady) lampMesh.setColorAt(i, _sigCol.setRGB(r, ph.ped + 2 * Math.ceil(phaseLeft || (ph.ped ? 0 : redLeft(headL[i], simTime, headA[i]))), nt));
+      const w2 = walkCode(headL[i], 1 - headA[i], 2), ph = signalPhaseState(headL[i], simTime, headA[i], _sigOut), r = nightFlash && headL[i].fl ? simTime % 1 < 0.5 ? ph.veh ? 1 : 0.5 : 2 : ph.veh; // 점멸: 0.5초 켜짐(황 또는 적), 0.5초 꺼짐(2)
+      if (glbSignalReady) lampMesh.setColorAt(i, _sigCol.setRGB(r, walkCode(headL[i], headA[i], 1) + 128 * w2, nt));
       else {
         const c = r > 1.5 ? -1 : r < 0.45 ? 0 : r < 0.65 ? 1 : 2;
         for (let b = 0; b < 3; b++) lampMesh.setColorAt(i * 3 + b, _bulbs[c === 2 - b ? b + 1 : 0]);
