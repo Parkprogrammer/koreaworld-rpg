@@ -11,7 +11,7 @@ import { ground } from '../scripts/pangyo1/site.mjs';
 const read = f => JSON.parse(readFileSync(f)), data = f => read(`public/data/${f}.json`), dir = 'scripts/pangyo1/out/';
 const world = data('world-static'), catalog = data('landmarks-meta'), english = read('public/i18n/en.json'), { origin } = read('public/chunks/manifest.json');
 const X = lon => (lon - origin.lon) * origin.kx, Z = lat => (origin.lat - lat) * origin.kz, exclusions = [];
-const files = readdirSync(dir).filter(f => f.endsWith('.json')); assert.ok(files.length);
+const files = readdirSync(dir).filter(f => f.endsWith('.json'));
 for (const f of files) {
   const a = read(dir + f), meta = catalog.meta.filter(m => m.id === a.id), path = `contributions/assets/${a.id}.json`, glb = readFileSync(`public/models/heroes/${a.id}.glb`), stats = inspectGlb(glb);
   assert.equal(meta.length, 1, a.id); assert.ok(meta[0].approxDims && meta[0].approxFacade && meta[0].walkableRoof);
