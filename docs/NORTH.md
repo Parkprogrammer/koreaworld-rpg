@@ -487,6 +487,10 @@ Search for `Wonsan sea walk` and cross the first bridge. A seated angler in a pa
 
 The two bridges and the concrete walk between them are traversable. The four projecting bays follow the [map and coastal photographs](NORTH_PHOTOS.md#wonsan-fishing). Both figures, their spots, clothes, equipment, movements and schedules are illustrative. The scene has no playable fishing or catch statistics. Both figures share a single file fetched within 95 m of either spot. Each model and its collision areas are released beyond 126 m. The shared bytes are dropped beyond 500 m from the centre of the walk.
 
+원산 해상산책로의 첫 다리를 건너 약 150m를 걸으면 오른쪽으로 넓어지는 부두에 [해산물 매대](NORTH_PHOTOS.md#wonsan-seafood)가 있다. 대야 두 줄 뒤에서 판매원이 조개를 들어 보이고 옆에서는 손님이 화로 앞에 앉는다. 맑거나 흐린 날 오전 8시부터 오후 8시 30분 전까지 만날 수 있다. 이 시간과 두 사람은 연출이며 물건을 사고파는 기능은 없다.
+
+About 150 m past the first bridge on the Wonsan sea walk, look right for a [seafood table](NORTH_PHOTOS.md#wonsan-seafood) on the wide part of the quay. A vendor lifts a clam behind two rows of bowls and a customer sits by a small grill. The illustrative scene appears from 08:00 until just before 20:30 outside rain, snow and storms. It does not handle purchases.
+
 ### 비무장지대 둘러보기 / The demilitarized zone
 
 지도에서 `비무장지대`로 검색하면 가상의 경관 세 곳으로 갈 수 있다. 서부의 갈대밭을 지나 돌벽 초소로 가거나, 중부의 철문을 지나 오래된 석축을 살펴보거나, 동부 산길의 소나무 사이로 계단을 오를 수 있다. `판문점 판문각과 파란 회담장`의 두 통로에서 [낮은 경계턱](NORTH_PHOTOS.md#conference-court)을 넘으면 남쪽의 자갈과 북쪽의 흙바닥이 갈린다. 창 아래의 배수로는 건물 옆면을 따라 이어진다.

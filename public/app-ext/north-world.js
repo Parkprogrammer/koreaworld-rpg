@@ -1347,6 +1347,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // The two fits share the same vertex stream. Keep just the decoded
   // bytes between the two bays. Each mesh and collider still leaves at 126 m.
   const walkway=sites.find(p=>p.key==='walkway'),tackle={};
+  const fishMarket=streetFigure('walkway',p=>{
+    const spot=land.seafoodBay();
+    return [p.x+spot.x,p.z+spot.z,spot];
+  },'north-seafood.js','wonsan-seafood','seafood',8,20.5,true,null,109,136);
   const anglers=land.pierSpots.map(spot=>streetFigure('walkway',
     p=>[p.x+spot.x,p.z+spot.z,spot],'north-anglers.js','shore-fishing','fishing',6.5,18.5,true,tackle));
 
@@ -1559,6 +1563,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       passengers?.clear();
       garden?.clear();
       corner?.clear();
+      fishMarket?.clear();
       for(const person of anglers)person?.clear();
       tackle.bytes=null;
       cycleJob?.controller.abort();
@@ -1668,6 +1673,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       covers(pos,collider);
       garden?.watch(pos,light,collider);
       corner?.watch(pos,light,collider);
+      fishMarket?.watch(pos,light,collider);
       for(const person of anglers)person?.watch(pos,light,collider);
       if(tackle.bytes && (pos.x-walkway.x)**2+(pos.z-walkway.z)**2>500**2)tackle.bytes=null;
       for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint, light);
