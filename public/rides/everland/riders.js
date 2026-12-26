@@ -15,7 +15,7 @@ export function createRiders({ g, park, gates, gateOf, now, seat, mine, hour, pe
   function riders(dt, P) {
     const N = people(); if (!N) return; const free = !g().home?.room && !N.guestOnly && (!N.guests?.length || N.guests === guests), share = crowd(hour()); if (!free || !share || !gates.some(r => hypot(r.x - P.x, r.z - P.z) < REACH * 2.4)) { if (N.guests === guests) N.guests = []; return; }
     if ((sorted -= dt) < 0) { // a person keeps the seat for as long as it is wanted
-      sorted = .5; posts = []; const near = KINDS.map(k => { const { p } = seat(k, 0); return [k, min(hypot(p.x - P.x, p.z - P.z), hypot(gateOf[k].x - P.x, gateOf[k].z - P.z))]; }).filter(([, d]) => d < REACH).sort((a, b) => a[1] - b[1]);
+      sorted = 1.5; posts = []; const near = KINDS.map(k => { const { p } = seat(k, 0); return [k, min(hypot(p.x - P.x, p.z - P.z), hypot(gateOf[k].x - P.x, gateOf[k].z - P.z))]; }).filter(([, d]) => d < REACH).sort((a, b) => a[1] - b[1]);
       for (const [k] of near) { for (const i of chosen(k)) posts.push(k + '/' + i); if (k === gateOf[k].kinds[0]) for (let i = 0; i < WAIT; i++) if (rnd(i * 7 + KINDS.indexOf(k)) < share) posts.push(k + '/w' + i); } posts = posts.slice(0, MANY);
       for (const [q, job] of jobs) if (!posts.includes(job)) { jobs.delete(q); q.y = -1e4; q.tip = null; } const busy = new Set(jobs.values()), idle = guests.filter(q => !jobs.has(q)); for (const job of posts) if (!busy.has(job) && idle.length) jobs.set(idle.shift(), job);
     }

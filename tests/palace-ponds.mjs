@@ -51,7 +51,7 @@ for (const p of PONDS) {
 const pen = new Proxy({}, { get: () => () => {}, set: () => true });
 globalThis.document ??= {}; document.createElement = () => ({ getContext: () => pen });
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Vector3(), count = {};
-for (const land of ['palace-gyeongbokgung', 'palace-huwon', 'palace-changgyeonggung', 'palace-jongmyo']) for (const { name, geometry: { index: I, attributes: { position: P, normal: N } } } of createPonds(THREE, new THREE.Scene(), PONDS.filter(p => p.land === land)).group.children) {
+for (const land of ['palace-gyeongbokgung', 'palace-huwon', 'palace-changgyeonggung', 'palace-jongmyo', 'palace-deoksugung']) for (const { name, geometry: { index: I, attributes: { position: P, normal: N } } } of createPonds(THREE, new THREE.Scene(), PONDS.filter(p => p.land === land)).group.children) {
   count[land + ' ' + name] = I.count / 3;
   for (let i = 0; i < I.count; i += 3) { A.fromBufferAttribute(P, I.getX(i)); B.fromBufferAttribute(P, I.getX(i + 1)).sub(A); C.fromBufferAttribute(P, I.getX(i + 2)).sub(A); assert.ok(B.cross(C).dot(M.fromBufferAttribute(N, I.getX(i))) > 0, `${name}: face ${i / 3} is turned`); }
 }
