@@ -13,7 +13,7 @@ globalThis.fetch = async url => {
 };
 let running = true;
 globalThis.requestAnimationFrame = f => running ? setTimeout(() => f(performance.now()), 0) : 0; globalThis.cancelAnimationFrame = clearTimeout;
-globalThis.__game = { env: { tod: 'noon' }, weekday: 3, hour: 12 };
+globalThis.__game = { env: { tod: 'noon' }, weekday: 3 }; // no clock: trains at estimated intervals, not the timetable of this line
 
 const t = decodeBores(fs.readFileSync(new URL('data/rail-tunnels.bin', pub))).find(t => t.nm === '괴곡터널'), T = t.tracks[0], [a, b] = [T[0], T.at(-1)];
 const L = hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;

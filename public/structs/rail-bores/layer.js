@@ -19,7 +19,9 @@ function tipOf(t, i, e) {
 }
 
 export function createRailBores({ url, heightAt, onReady }) {
-  const table = createBoreTable(url, onReady), game = () => globalThis.__game;
+  // The rail mesh was built without tunnels while the table was on its way. Build again only where there are some.
+  let seen = null;
+  const table = createBoreTable(url, () => { if (seen && table.near(...seen).length) onReady?.(); }), game = () => globalThis.__game;
   // The terrain as it is without openings, null where none is loaded: a mouth must not see the hole it made itself.
   const ground = (x, z) => {
     const s = game()?.streamer;
@@ -34,7 +36,8 @@ export function createRailBores({ url, heightAt, onReady }) {
     // Before the pieces are drawn: the approaches to every mouth near by. pieces: [[x, z, clearance, state], ...] each.
     begin(x, z, r, pieces) {
       ends = new Map(); ways = new Map(); on = new Map();
-      const near = table.near(x, z, r); if (!near.length) return;
+      seen = [x, z, r];
+      const near = table.near(...seen); if (!near.length) return;
       const index = pieceIndex(pieces);
       for (const t of near) for (const e of t.kind === MOUTH ? [0] : [0, 1]) {
         const made = t.tracks.map((T, i) => {
