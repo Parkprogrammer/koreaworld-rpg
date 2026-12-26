@@ -246,7 +246,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
     scene:new THREE.Scene(), env:{cutaway:true, quality:'cinematic'},
     cityLight:{uBlock:{},uBlockMix:{},uCladding:{}}, loadPbr:async()=>null, ticks:[24,32,49], restMs:0,
   };
-  let linked=false, compiles=0, polls=0, discovered=0;
+  let linked=false, compiles=0, polls=0, discovered=0, clock=0;
   gl.checkFramebufferStatus=()=>1;
   gl.getInternalformatParameter=()=>[4,2];
   renderer.info.programs=[];
@@ -260,7 +260,9 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
     renderer.info.programs.push({isReady(){polls++;return linked;},getUniforms(){
       assert.ok(linked);
       discovered++;
-    }});
+      clock += 3;
+    }}, {isReady:()=>true,getUniforms(){discovered++;}},
+    {isReady(){assert.fail('released program queried');}});
   };
   const world=createStreetAO(THREE,renderer,camera,trace,city);
   const frame=(cinematic,expected,valid=0,indoor=false)=>{
@@ -293,7 +295,15 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   city.env.quality='high';
   frame(false,1);
   assert.equal(gather.uniforms.gatherSize.value.x,400);
-  frame(true,2);
+  const original = performance.now;
+  try {
+    performance.now = () => clock;
+    frame(true,1);
+    assert.equal(discovered,1, 'a slow lookup leaves the next program for another frame');
+    renderer.info.programs.pop();
+    frame(true,2);
+    assert.equal(polls,2, 'a prepared program is never polled again');
+  } finally { performance.now = original; }
   assert.equal(gather.defines.TEMPORAL,1);
   frame(true,2,1);
   camera.position.z+=100;
@@ -304,7 +314,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   frame(true,2,1,true);
   frame(true,2,0,false);
   assert.equal(compiles,1);
-  assert.equal(discovered,1);
+  assert.equal(discovered,2);
   world.dispose();
 }
 console.log('[PASS] Cinematic shader warm-up keeps drawing and respects mode changes');

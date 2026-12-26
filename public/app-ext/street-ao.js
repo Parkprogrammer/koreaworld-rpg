@@ -531,7 +531,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
   // Offscreen linear output selects another Three program for each
   // material. Submit the scene variants once and keep drawing the
   // display path while the driver links them in the background.
-  let warming, ready = false;
+  let warming, nextProgram = 0, ready = false;
   function prepareHDR() {
     if (ready || !city || !renderer.extensions?.has('KHR_parallel_shader_compile')) return true;
     if (!warming) {
@@ -549,12 +549,19 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
         preview.dispose();
       }
     }
-    if (warming.some(p => renderer.info.programs.includes(p) && !p.isReady())) return false;
-    // Three defers link diagnostics and uniform discovery until first use.
-    // Finish those queries before the 4K draw queue builds up. A hidden
-    // bus door or exhaust plume may otherwise flush many frames later.
-    for (const program of warming) {
-      if (renderer.info.programs.includes(program)) program.getUniforms();
+    // Three discovers uniforms on first use. Drain linked programs once,
+    // between frames, keeping the current picture if a driver query runs long.
+    // A program can be released while the player is on another preset.
+    const live = new Set(renderer.info.programs);
+    const until = performance.now() + 2;
+    while (nextProgram < warming.length) {
+      const program = warming[nextProgram];
+      if (live.has(program)) {
+        if (!program.isReady()) return false;
+        program.getUniforms();
+      }
+      nextProgram++;
+      if (nextProgram < warming.length && performance.now() >= until) return false;
     }
     warming = null;
     ready = true;
