@@ -11815,6 +11815,8 @@
   "{0} 로 찌 던지기": "Press {0} to cast",
   "{0} 물고기 도감 ({1}/{2})": "{0} Fish log ({1}/{2})",
   "넓은 물": "Open water",
+  "🧊 얼음이 깨졌습니다. 온 길로 돌아 나가세요": "🧊 The ice gave way. Go back the way you came",
+  "🧊 얼음이 얇습니다. 약 {0}cm (추정)": "🧊 Thin ice, about {0} cm (estimated)",
   "민물": "Fresh water",
   "감성돔": "Black sea bream",
   "고등어": "Mackerel",
