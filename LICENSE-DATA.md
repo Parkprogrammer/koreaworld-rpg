@@ -45,6 +45,10 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Overhead power lines and towers (`data/energy/power-metro.json`, `public/data/power/`, `public/data/power-grid.json`): (c) OpenStreetMap contributors (ODbL-1.0),
   through Overture Maps (Seoul area) and the extract in PyPSA-KR (https://github.com/RogerKwak/PyPSA-KR, rest of the country).
   송전탑과 송전선: OpenStreetMap 기여자 (ODbL-1.0), Overture Maps(수도권)와 PyPSA-KR 추출본(그 밖의 전국).
+- Power plants (`data/energy/power-plants-wri.csv`, `public/data/energy/power-plants.json`): Global Energy Observatory, Google, KTH Royal Institute of Technology in Stockholm,
+  Enipedia, World Resources Institute. 2019. Global Power Plant Database. Published on Resource Watch and Google Earth Engine. Version 1.3.0 (June 2021), CC BY 4.0
+  (https://github.com/wri/global-power-plant-database, commit 7a91cfb). Changed: only the South Korean lines are kept, solar and wind entries are left out, and a province is added by estimate.
+  발전소 (원자력, 석탄, 가스, 석유, 수력, 조력 등): Global Power Plant Database 1.3.0 (2021년 6월, CC BY 4.0). 2021년 자료 그대로이며 그 뒤의 폐지와 신설은 반영하지 않은 추정치입니다.
 - PBR Textures and Modular Citizen / Avatar Meshes (`public/textures/`, `public/avatar-assets/`):
   Poly Haven and Quaternius (CC0-1.0 Public Domain)
 - Realistic people (`scripts/people/`, packs `*.kpl`, in preparation, not shown to visitors yet):
