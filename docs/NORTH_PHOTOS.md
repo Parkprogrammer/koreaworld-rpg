@@ -391,6 +391,13 @@ These photographs show the tenth autumn trade fair at the Three Revolutions Exhi
 
 A [view of Hamhung Station](https://namu.wiki/w/함흥역) shows a white coach by the station building and a loaded bicycle across the square. A [Hamhung cyclist](https://commons.wikimedia.org/?curid=21770688) informed the frame and wire basket. Clothing colours draw on a [bus stop elsewhere in the city](https://commons.wikimedia.org/?curid=75726647). The positions of the vehicles and the spacing of the people are estimates.
 
+<a id="wonsan-seafood"></a>
+### 장덕도 부두의 해산물 매대 / Seafood on Jangdok pier
+
+[2019년 12월 고려투어 글과 사진](https://koryogroup.com/travel-guide/seafood-in-wonsan-north-korea-travel-guide)에서 부두 가장자리의 대야 두 줄, 밝은 조개와 짙은 조개를 나눈 모습, 나란히 놓은 생선과 낮은 걸상을 살폈다. [2014년 7월 28일 원산에서 촬영한 AP 사진](https://www.foxnews.com/world/wonsan-long-a-popular-destination-of-north-korean-vacationers-becomes-focus-of-tourism-push)은 저녁 식사 자리 위의 흰 골조를 보여 준다. [부두 외곽](https://www.openstreetmap.org/way/301136627)을 따라 남쪽으로 넓어지는 부분에 맞췄다. 매대의 정확한 자리와 크기, 붉은 천의 모양, 물건의 수량과 영업시간은 추정이다. 사진을 복제하지 않고 두 사람과 물건을 새로 그렸다.
+
+The [December 2019 Koryo Tours account and photos](https://koryogroup.com/travel-guide/seafood-in-wonsan-north-korea-travel-guide) show two rows of bowls with pale and dark shellfish sorted into separate containers, fish laid side by side and low stools. An [AP photograph from Wonsan on 28 July 2014](https://www.foxnews.com/world/wonsan-long-a-popular-destination-of-north-korean-vacationers-becomes-focus-of-tourism-push) shows a bare white frame over diners at dusk. The table follows a widening on the south side of the [mapped quay](https://www.openstreetmap.org/way/301136627). Its precise spot, dimensions, red canvas, quantities and hours are illustrative. The two people and goods use original geometry.
+
 <a id="wonsan-fishing"></a>
 ### 원산 방파제와 낚시 / Wonsan causeway and angling
 
