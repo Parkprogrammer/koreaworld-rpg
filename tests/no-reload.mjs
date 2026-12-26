@@ -100,9 +100,9 @@ try {
   await page.reload();
   const back = await page.evaluate(() => window.__koopResume);
   assert.deepEqual(back.fly, [412.3, 1.5, 2, -.2, 120, -3, 40.1]); assert.equal(back.go, true);
-  // 닫힌 기록에는 어디서 어떻게 닫혔는지가 남는다: 10 km 칸과 빠르기 (좌표는 남기지 않는다)
+  // 닫힌 기록에는 어떻게 닫혔는지가 남는다: 빠르기 (좌표는 남기지 않는다)
   const end = await page.evaluate(() => JSON.parse(localStorage.getItem('koop.ends')).at(-1));
-  assert.deepEqual([end.why, end.mode, end.area, end.v, end.lat], ['closed-by-browser', 'fly', '37.5,127.0', 127, undefined]);
+  assert.deepEqual([end.why, end.mode, end.v, end.lat], ['closed-by-browser', 'fly', 127, undefined]);
   await page.evaluate(() => {
     window.__game = { worldFrames: 9, st: { pos: { x: 0, y: 30, z: 0 }, mode: 'walk', yaw: 0, camYaw: 0, camPitch: 0, flyVel: { set(x, y, z) { this.v = [x, y, z]; } } }, setMode(m) { this.st.mode = m; } };
     document.getElementById('loading').style.display = 'none';
