@@ -5,7 +5,7 @@
 //   Which front stands where is an estimate unless the data's note names a photograph (scripts/snu-station/FRONTS.md).
 //   Drawing: one mesh for all areas (+1 draw call within RANGE of a front, no shadow pass), at most LIMIT triangles (LOW on low settings, without the
 //   nearest level), nearest bays first, three levels of detail by distance. Built 1.2 ms a frame when the player has moved STEP metres. Out of the main bundle.
-import { shopFronts, stairOf, taken } from './shop-frames.js';
+import { shopFronts, shopShut, shutterKey, stairOf, taken } from './shop-frames.js';
 import { partsOff } from './box-set.js';
 import { front, writer } from './storefront-kit.js';
 
@@ -33,7 +33,7 @@ export function wallIndex(files) {
   };
 }
 
-const HEAD = 'attribute vec2 aUv;attribute vec4 aSf;varying vec2 vQ;flat varying vec4 vF;';
+const HEAD = 'attribute vec2 aUv;attribute vec4 aSf;varying vec2 vQ;flat varying vec4 vF;\n';
 const SURFACE = `
 float sfC=floor(vF.x*255.+.5),sfS=vF.y*255.,sfGlow=0.,sfR=.8,sfM=0.;
 vec2 q=vQ,fw=max(vec2(.0004),fwidth(q));float fa=max(fw.x,fw.y);
@@ -86,7 +86,7 @@ if(sfC>8.5&&sfC<9.5)totalEmissiveRadiance+=diffuseColor.rgb*(.25+uSfN*2.6);
 else if(sfC>5.5&&sfC<6.5)totalEmissiveRadiance+=uSfN*vec3(.30,.17,.07)*(.35+.65*sfN(q*vec2(2.3,1.4)+sfS));
 else totalEmissiveRadiance+=uSfN*diffuseColor.rgb*vec3(1.,.86,.68)*(.10+sfGlow);`);
   };
-  m.customProgramCacheKey = () => 'storefronts-1';
+  m.customProgramCacheKey = () => 'storefronts-2';
   return m;
 }
 
@@ -123,13 +123,13 @@ export function createStorefronts({ THREE }, scene) {
           for (let k = 0; rects && k < rects.length && !real; k += 7) { const dx = rects[k] - x, dz = rects[k + 1] - z, t = dx * rx + dz * rz - i * width; real = Math.abs(dx * nx + dz * nz) < 1.2 && rects[k + 5] * nx + rects[k + 6] * nz > .9 && taken(t, width, bay - start); }
           if (!real) return;
         }
-        list.push([x + rx * m, z + rz * m, width, f, i, o]);
+        list.push([x + rx * m, z + rz * m, width, f, i, o, geo.userData]);
       });
     }
     read.set(geo, { signs: e.signMesh?.id, list });
     return list;
   }
-  function* build(px, pz) {
+  function* build(px, pz, dark, rate) {
     const all = [], g = G(), coll = g.streamer.collider;
     const at = new Map();
     for (const e of tiles()) { for (const b of yield* baysOf(e)) { all.push(b); const k = Math.round(b[0] / 2) + ',' + Math.round(b[1] / 2); at.has(k) ? at.get(k).push(b) : at.set(k, [b]); } yield; }
@@ -137,12 +137,12 @@ export function createStorefronts({ THREE }, scene) {
     const near = all.map(b => [Math.hypot(b[0] - px, b[1] - pz), b]).filter(([d, b]) => d < RANGE && (px - b[0]) * b[3][4] + (pz - b[1]) * b[3][5] > -9).sort((p, q) => p[0] - q[0]);
     const W = writer(), low = partsOff(g, Q.get('relief')), limit = low ? LOW : LIMIT;
     let count = 0;
-    for (const [d, [mx, mz, width, f, i, o]] of near) {
+    for (const [d, [mx, mz, width, f, i, o, data]] of near) {
       const [x, z, rx, rz, nx, nz, y, height, , first, dir] = f, s = i * width, bay = first + i * dir, X = x + rx * s, Z = z + rz * s;
       const ground = (u, v) => { const h = g.surfaceAt?.(u, v, y + .5); return h > y - .8 && h < y + .8 ? h : y; };
       W.put({ x: X, y, z: Z, rx, rz, nx, nz, ky: height / 4.2, ground }, Math.abs(Math.round(mx * 7 + mz * 13)) % 251);
       const can = (a, e) => { const u = X + rx * a + nx * e, v = Z + rz * a + nz * e; return coll.kindAt?.(u, v) !== 1 && !(coll.roofAt?.(u, v, Infinity) > y + 2); };
-      front(W, { s: Math.abs(Math.round(mx * 7 + mz * 13)) % 251, ...o }, width, bay, d < NEAR && !low ? 2 : d < MID ? 1 : 0, can);
+      front(W, { s: Math.abs(Math.round(mx * 7 + mz * 13)) % 251, ...o }, width, bay, d < NEAR && !low ? 2 : d < MID ? 1 : 0, can, !shopShut(f, i, dark, rate, data?.open));
       count++;
       if (W.triangles > limit) break;
       if (!(count & 1)) yield;
@@ -185,8 +185,9 @@ export function createStorefronts({ THREE }, scene) {
     night.value = g.streamer.relief.night?.value ?? 0;
     if (!job && ++wait >= 12) {
       wait = 0;
-      const k = [Math.round(p.x / STEP), Math.round(p.z / STEP), ...tiles().map(e => ((e.waiting ? e.back : e)?.group?.userData.shopGeo?.id || 0) + '.' + (e.signMesh?.id || 0))].join();
-      if (k !== key) { key = k; job = { run: build(p.x, p.z) }; stats.longest = 0; }
+      const dark = night.value, rate = g.streamer.windowRates?.[3] ?? 1;
+      const k = [Math.round(p.x / STEP), Math.round(p.z / STEP), shutterKey(dark, rate), ...tiles().map(e => ((e.waiting ? e.back : e)?.group?.userData.shopGeo?.id || 0) + '.' + (e.signMesh?.id || 0))].join();
+      if (k !== key) { key = k; job = { run: build(p.x, p.z, dark, rate) }; stats.longest = 0; }
     }
     if (!job) return;
     const t0 = performance.now();
