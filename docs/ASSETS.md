@@ -481,6 +481,10 @@ Outside Seoul no positions of acoustic signals were found, so junctions are pick
 - Dogs of the realistic people (`public/avatar-assets/dogs.bin`): own work, sculpted in code by `scripts/people/dogs.mjs`. Sizes follow common breed measures; the share of each breed on the street is an estimate.
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
 
+## Sights of Gyeongsang and Gangwon (public/visit/east)
+
+Shapes, dances, drone pictures and sounds are made in code for this project. Hours, prices, sizes and dates with their sources, and everything that is an estimate, stand at the head of each `plan.js`: Sokcho raft ferry, Jeongdongjin hourglass, Homigot, Ganjeolgot letter box, Gwangalli drone show, Hahoe mask play and rope fire, Jinju lantern festival. Positions come from the landmark models, land cover (ESA WorldCover, CC BY 4.0) and building outlines (OpenStreetMap contributors and Overture Maps, ODbL) of this repository. The raft is the one of the landmark model `sokcho-abai-gaetbae`, taken out of it at run time.
+
 ## Third-party CC0 models
 
 | File | Source | License | Changes |
@@ -1205,6 +1209,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Data | Source | License |
 |---|---|---|
 | Buildings, roads, places, land use, rail, street furniture | OpenStreetMap contributors, Overture Maps Foundation | ODbL-1.0 (Overture non-OSM parts CDLA-Permissive-2.0) |
+| Public service points outside Seoul (`public/data/civic-kr/t_*.json`, `scripts/bake-civic-kr.mjs` from `data/gov/overture-korea-services.json`) | Overture Maps Foundation places 2026-11-18.0. 13,265 points in 466 tiles of 16 km: schools, community centres, hospitals, libraries, health centres, police and fire stations. The kind comes from the Korean name ending; names and school levels are not kept, and only part of the real facilities is listed. Which building a point dresses and the word on its sign are estimates. 이름과 학교급이 없고 실제 시설의 일부만 있으며, 점이 꾸미는 건물과 표지판 낱말은 추정입니다. | CDLA-Permissive-2.0, OpenStreetMap-derived parts ODbL-1.0 |
 | Reefs, shoals and small rocks around the coast (`public/data/sea-rocks.bin`, `scripts/bake-sea-rocks.py`) | OpenStreetMap contributors, through the Overture Maps base theme 2026-12-16.0. Outlines simplified to about 3 m. Rock shapes and heights above water are estimated | ODbL-1.0 |
 | Wind turbines (`public/data/nature/wind-farms.json`, `data/energy/turbines-*.csv`, `scripts/bake-wind-farms.mjs`) | Korea Energy Agency, places of wind turbines (data.go.kr 15085304; coordinates read from the copy in github.com/david-rokmc856/wind-map-korea) checked against and completed with Global Renewables Watch v1.0, turbines seen by satellite in 2024 Q2 (Microsoft, The Nature Conservancy, Planet). Sizes are estimated from capacity or year | No restriction on use (data.go.kr); MIT |
 | Power line towers and wires (`public/data/power/`, `public/data/power-grid.json`, `data/energy/power-metro.json`, `scripts/bake-power-grid.mjs`) | OpenStreetMap contributors, through Overture Maps (Seoul area) and the extract in [PyPSA-KR](https://github.com/RogerKwak/PyPSA-KR) (rest of the country, commit 5c20b27). Corners of the mapped lines are taken as towers; heights by voltage, sag and the shape of the tower are estimated | ODbL-1.0 |
