@@ -10,13 +10,14 @@
 //   Frame: x to the right as seen from the street, y up, z out of the wall. The wall behind a chimney lies on -z.
 //   Drawing: the shared street box pool (box-pool.js), +0 draw calls, 12 triangles a box; view-cull.js drops what is out of view.
 //   A chimney is seen from FAR metres in 5 to 13 boxes, its letters from LETTERS metres, bands and ladder close by. The shaft is solid.
+//   None stands in a tree, lamp, pole, bus stop or street board.
 import { boxPool } from './box-pool.js';
 import { hash, isBldg, pip, swapExtra } from './alley-life.js';
 import { wallSigns, signsRev } from './wall-signs.js';
 import { CHIMNEYS } from './bathhouses-data.js';
 
 const { PI, sin, cos, abs, min, max, hypot, atan2, floor, ceil, round } = Math;
-export const FAR = 900, LETTERS = 260, MID = 110, NEAR = 32, FRONTS = 110, TALL = 23, SLOPE = .4, MAX = 2600;
+export const FAR = 900, LETTERS = 260, MID = 110, NEAR = 32, FRONTS = 110, TALL = 23, SLOPE = .4, MAX = 2600, CHECK = 320, SURE = 120;
 const FAR_LOW = 600, KEY = 'bathhouses', BRICKWORK = .2313; // a depth that box-surface.js lays with bricks, or with pale tiles 390 x 190 mm
 const STEEL = [.34, .345, .34], RUST = [.2, .13, .09], DARK = [.035, .035, .036], CONCRETE = [.36, .35, .32], WHITE = [.6, .6, .57], ALU = [.5, .51, .51], RED = [.5, .05, .04], BLUE = [.045, .13, .36], LIT = [4.35, .9, .9];
 const SKIN = [[.45, .435, .39], [.5, .47, .4], [.4, .42, .42], [.45, .4, .34]], BRICK = [.29, .122, .08], BRICK_FAR = [.178, .102, .08], TILE = [[.7, .74, .72], [.6, .72, .76], [.76, .71, .6], [.62, .73, .64]];
@@ -180,11 +181,17 @@ export function createBathhouses({ THREE }, scene) {
   const low = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
   const stats = globalThis.__bathhouses = { chimneys: [], fronts: [], boxes: 0, ms: 0, off: false }; // off: for comparisons
   const all = CHIMNEYS.map(row => ({ row, x: row[0], y: row[2], z: row[1], yaw: atan2(row[5], -row[4]), R: FAR, B: null, solid: null })), fronts = new Map();
-  let pool = null, key = '', at = '', colls = [], owner = null, dead = false;
+  let pool = null, key = '', at = '', since = 0, colls = [], owner = null, dead = false;
 
   function solidOf([x, z, y, h, ux, uz, w]) {
     const pts = new Float32Array([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [x + (ux * a + uz * b) * w, z + (uz * a - ux * b) * w])), X = [0, 2, 4, 6].map(i => pts[i]), Z = [1, 3, 5, 7].map(i => pts[i]);
     return { pts, x0: min(...X), x1: max(...X), z0: min(...Z), z1: max(...Z), top: y + h, bath: 1 };
+  }
+  // Trees, lamps, poles and street boards come from other layers and stand first. Asked from CHECK metres to SURE metres, so that no
+  //   chimney goes when the player is near, but for the first 15 seconds at a new place.
+  function blocked(q, g) {
+    const m = q.row[6];
+    return [[g.streamer.boulevardTrees, 1.1], [g.streetlights?.lamps, .4], [g.streetPoles?.items, .4], [g.busStops?.stops, 3], [g.boards?.items, .4]].some(([list, r]) => (list || []).some(p => hypot(p.x - q.x, p.z - q.z) < m * 1.2 + r));
   }
   // The bay under the board of a bath: wall edge i of the building, the bay in it
   function layFront([sx, sz, , name, , nx, nz], signs, rects, g) {
@@ -233,6 +240,8 @@ export function createBathhouses({ THREE }, scene) {
     for (const q of stats.off ? [] : [...all, ...fronts.values()]) {
       const d = hypot(q.x - px, q.z - pz);
       if (d > (lowNow ? q.R === FAR ? FAR_LOW : q.R * .7 : q.R)) { if (d > FAR + 200 && q.row) q.B = null; continue; }
+      if (q.row && d < CHECK && (d > SURE || performance.now() - (q.seen ||= performance.now()) < 15000)) q.shut = blocked(q, G());
+      if (q.shut) continue;
       if (q.row) { const [, , , h, , , w, build, turn] = q.row; q.B ||= chimneyBoxes(h, w, build, turn, round(q.x * 4) * 7919 + round(q.z * 4)); if (d < 300) now.push(q.solid ||= solidOf(q.row)); }
       near.push([d, q]);
     }
@@ -261,8 +270,8 @@ export function createBathhouses({ THREE }, scene) {
     if (dead || !P || !st?.collider?.byChunk || !g.heightAt) return;
     const t0 = performance.now(), lowNow = low || !!g.mobile?.lowSpecActive, k = round(P.x / 25) + ',' + round(P.z / 25) + ',' + signsRev(st);
     let changed = false;
-    if (k !== at) { at = k; readFronts(P.x, P.z, g); changed = true; }
-    const next = round(P.x / 8) + ',' + round(P.z / 8) + ',' + stats.off + lowNow;
+    if (k !== at) { at = k; since = t0; readFronts(P.x, P.z, g); changed = true; }
+    const next = round(P.x / 8) + ',' + round(P.z / 8) + ',' + stats.off + lowNow + min(4, floor((t0 - since) / 4000));
     if (changed || next !== key || owner !== st.collider) { key = next; draw(P.x, P.z, lowNow); }
     stats.ms = max(stats.ms, performance.now() - t0);
   }
