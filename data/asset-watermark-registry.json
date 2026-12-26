@@ -28643,8 +28643,8 @@
     {
       "path": "models/heroes/gugak-center.glb",
       "watermarkId": "models/heroes/gugak-center.glb",
-      "sha256": "980eaf74fcdc54041165d720c2a6efc64e36b2e3bdf128d4db5e448701ad2421",
-      "bytes": 238852,
+      "sha256": "4637a4efe6487f91ec2fe3da174aed0dd7f5b887a38194df0aca2646b04897e1",
+      "bytes": 238492,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -37013,17 +37013,17 @@
     {
       "path": "models/heroes/jangchung-arena.glb",
       "watermarkId": "models/heroes/jangchung-arena.glb",
-      "sha256": "2e1072c412d22474aefde9455b66fb808aa8092e6fcf2f8ec1cfe71661963e48",
-      "bytes": 474652,
+      "sha256": "dd76d6323375d8311944377bbd55d0a342aa74bd21aaca6fd5e47ff1207e694f",
+      "bytes": 445564,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 826,
-      "matchedBits": 682,
-      "matchRate": 0.825666,
-      "zScore": 18.7194,
-      "tris": 9841,
+      "geomBits": 785,
+      "matchedBits": 641,
+      "matchRate": 0.816561,
+      "zScore": 17.7387,
+      "tris": 9201,
       "quantTransforms": [
         {
           "s": [
@@ -40430,8 +40430,8 @@
     {
       "path": "models/heroes/kukkiwon.glb",
       "watermarkId": "models/heroes/kukkiwon.glb",
-      "sha256": "68c027bc3965db81f42b09424eccb7f3d78e6dd4295759f425c4e94f84d5bd20",
-      "bytes": 448512,
+      "sha256": "373194ffbe72f5aceebedcecadbab59847cf38481d1298bb5734dbd1af89cc5a",
+      "bytes": 448312,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -41585,6 +41585,35 @@
             11.449999809265137,
             1.6499996185302734,
             -6.416727066040039
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/lotte-adventure.glb",
+      "watermarkId": "models/heroes/lotte-adventure.glb",
+      "sha256": "46c01f15dbab8f39154ed636d5ea873e797c4171ad9654dd6ecdc2deb5398d11",
+      "bytes": 395700,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 809,
+      "matchedBits": 796,
+      "matchRate": 0.983931,
+      "zScore": 27.5288,
+      "tris": 8786,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00625,
+            0.00625,
+            0.00625
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -44332,17 +44361,17 @@
     {
       "path": "models/heroes/national-library.glb",
       "watermarkId": "models/heroes/national-library.glb",
-      "sha256": "ad58d2934af1a103984aedf4b72e5798e4f9fa1b97787fdacfa866e7589c10f1",
-      "bytes": 409892,
+      "sha256": "5ea069ba70e4dbc6372359e111e9a60afb5fbdb34841de3c9411eadf19134a7b",
+      "bytes": 413428,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 911,
-      "matchedBits": 850,
-      "matchRate": 0.933041,
-      "zScore": 26.1407,
-      "tris": 7823,
+      "geomBits": 919,
+      "matchedBits": 858,
+      "matchRate": 0.933624,
+      "zScore": 26.2906,
+      "tris": 7867,
       "quantTransforms": [
         {
           "s": [
