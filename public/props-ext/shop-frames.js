@@ -18,6 +18,7 @@
 //   Estimates: bar depths are common aluminium shop front sizes, board depths and which boards carry lamps are guesses,
 //   not a survey of each shop. The shutter boxes are drawn by public/props/shop-fronts.js.
 //   Converted brick houses (cafe-fronts.js) have no board: a small plate on an arm, a dark or wooden window frame.
+//   Car repair shops (garages.js) have an open bay: only the cap and the drip edge of their sign stay here.
 //   Drawing: one instanced box mesh, one draw call. The layout numbers match the 'shop' section of data/streamer-shaders.json.
 import { sample } from './facade-relief.js';
 import { bayKey, PLATE } from './cafe-fronts.js';
@@ -364,14 +365,14 @@ export function createShopFrames({ THREE }, scene) {
       yield;
     }
     for (const g of geos) {
-      const { position, normal, uv } = g.attributes, cafe = g.userData?.cafe, open = g.userData?.open; // convenience stores, see putRoom in src/signs.js
+      const { position, normal, uv } = g.attributes, cafe = g.userData?.cafe, open = g.userData?.open, garage = g.userData?.garage; // convenience stores, see putRoom in src/signs.js
       if (!position?.array?.length || !normal?.array?.length || !uv?.array?.length) continue;
       for (const f of shopFronts(position.array, normal.array, uv.array, px, pz)) {
         // fronts that face away are hidden by their own building
         if ((px - f[0]) * f[4] + (pz - f[1]) * f[5] < -STEP) continue;
         for (let i = 0; i < f[11]; i++) {
           const mid = (i + .5) * f[8], d = Math.hypot(f[0] + f[2] * mid - px, f[1] + f[3] * mid - pz);
-          if (d < RANGE) bays.push([d, f, i, open, cafe]);
+          if (d < RANGE) bays.push([d, f, i, open, cafe, garage]);
         }
       }
       yield;
@@ -391,7 +392,7 @@ export function createShopFrames({ THREE }, scene) {
     const ways = [];          // doors of open shops: x, z, and the way out (interact/shopkeeper.js)
     let count = 0, boards = 0, steps = 0;
     const H = game().heightAt;
-    for (const [d, f, i, open, cafe] of bays) {
+    for (const [d, f, i, open, cafe, garage] of bays) {
       const [x, z, rx, rz, nx, nz, y, height, width, first, dir, , seed, , , start] = f, bay = first + i * dir;
       const ky = height / HEIGHT, light = sample(seed, bay, 31) >= .61, s = i * width, own = [];
       let real = false;
@@ -422,6 +423,8 @@ export function createShopFrames({ THREE }, scene) {
         continue;
       }
       let parts = boardParts(width, seed, bay, own, d < CLOSE, porch, stair);
+      const work = garage?.has(bayKey(f, i));
+      if (work) parts = parts.filter(p => p[2] > 3.1);
       if (plain) parts = [...parts.filter(p => p[3] < 3.1), ...plateParts(width, bay, look)]; // brick instead of board, caps and lamps
       if (stair) parts.push(...stairParts(width, seed, bay, stair, metal, d < CLOSE));
       if (list.count + parts.length > MAX) break;
@@ -435,6 +438,7 @@ export function createShopFrames({ THREE }, scene) {
         list.add(x + rx * t + nx * d0, y + (y0 + y1) / 2 * ky, z + rz * t + nz * d0, rx, rz, nx, nz, x1 - x0, (y1 - y0) * ky, depth, r, g, b);
       }
       boards++;
+      if (work) { ways.push(cx, cz, nx, nz); continue; }
       climb(stair);
       if (stair) { count++; continue; }
       if (shut) continue;
@@ -463,7 +467,7 @@ export function createShopFrames({ THREE }, scene) {
     if (!job && ++wait >= 10) {
       wait = 0;
       const dark = st.relief.night?.value ?? 0, rate = st.windowRates?.[3] ?? 1, geos = walls(st.relief.tiles, x, z), near = signsNear(st.relief.tiles, x, z);
-      const k = [Math.round(x / STEP), Math.round(z / STEP), shutterKey(dark, rate), near.rev, globalThis.__storefronts?.rev || 0, ...geos.map(o => o.id + (o.userData.cafe?.size ? 'c' : ''))].join();
+      const k = [Math.round(x / STEP), Math.round(z / STEP), shutterKey(dark, rate), near.rev, globalThis.__storefronts?.rev || 0, ...geos.map(o => o.id + (o.userData.cafe?.size ? 'c' : '') + (o.userData.garage?.size ? 'g' : ''))].join();
       if (k !== key) { key = k; stats.longest = 0; job = build(x, z, geos, dark, rate, near); }
     }
     stats.busy = !!job;
