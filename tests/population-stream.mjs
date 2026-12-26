@@ -2,13 +2,13 @@ import { citizenMemory } from '../public/npc/citizen-memory.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { clock, decodeTile, schedule, tileKey, EARLY, RETURN, SCHOOL, HOME } from '../public/npc/population-clock.js';
+import { clock, decodeTile, schedule, tileKey, LEAVE_HOUR, COMMUTE, commuteSlots, LEAVE, ARRIVE, RETURN, SCHOOL, HOME } from '../public/npc/population-clock.js';
 import { populationStream } from '../public/npc/population-stream.js';
 import { homeCell, WEEKEND, WORK, sundayWorker, LATE, NIGHT, OUT, WEEKEND_OUT, WALK, WALK_DAYS, dayRows } from '../public/npc/population-clock.js';
 import { WALK_AGE, WALKERS } from '../scripts/bake-work-hours.mjs';
 import { occOf } from '../public/lib/kr-wage.js';
 import { restoreCensus } from '../public/npc/census-return.js';
-import { censusCitizen, fieldJob, inWorkwear, WEAR_LUNCH, WEAR_TRIP } from '../public/npc/npc-sim.js';
+import { censusCitizen, fieldJob, inWorkwear, WEAR_LUNCH, WEAR_TRIP, inSuit, SUIT_DESK, SUIT_OTHER, SUIT_OFF, ownSurname } from '../public/npc/npc-sim.js';
 import { storyRole } from '../public/npc/npc-story.js';
 import { earns, SEEKING } from '../public/lib/kr-occupation.js';
 
@@ -85,7 +85,7 @@ const employed = !!t.work[i] && !SEEKING.test(meta.job[t.job[i]]); // 구직 중
     const wed=schedule(NIGHT*256+c,4,false,false,3), sat=schedule(NIGHT*256+c,4,true,false,6), mon=schedule(NIGHT*256+c,4,false,false,1), late=schedule(LATE*256+c,4,false,false,3);
     assert(at(wed,3)===WORK && at(wed,12)===HOME && at(wed,23)===WORK);
     assert(at(sat,3)===WORK && at(sat,23)===HOME && at(mon,3)===HOME && at(mon,23)===WORK,'Friday night ends on Saturday, the week starts on Monday night');
-    assert(at(late,12)===HOME && at(late,20)===WORK && at(late,3)===HOME);
+    assert(at(late,9)===HOME && at(late,20)===WORK && at(late,3)===HOME);
   }
 }
 const unique = new Set(ids);
@@ -121,6 +121,22 @@ assert(!unique.has(0));
   }
   assert(out[13]>.28 && out[13]<.45 && out[16]>.12 && out[9]<.15 && out[19]>.18 && out[3]===0 && out[23]<.05,out.map(x=>x.toFixed(2)).join(' '));
 }
+// 평일에 일하지 않는 사람: 모두가 날마다 같은 시간에 두 번 나가지 않는다. 오후 내내 누군가 나와 있고, 열에 하나쯤은 집에만 있다
+{
+  const out=Array(24).fill(0); let stay=0;
+  for (let c=0;c<64;c++) {
+    const p=schedule(c,3,false,false,3);
+    assert(p.at(-1)[0]===96 && p.every(([end],i)=>end>(p[i-1]?.[0]||0)));
+    stay+=!p.some(([,a])=>a===OUT)/64;
+    for (let h=0;h<24;h++) out[h]+=(p.find(([end])=>end>h*4+2)[1]===OUT)/64;
+  }
+  assert(stay>.05 && stay<.25,'home all day '+stay);
+  assert(out[10]>.15 && out[14]+out[15]>.1 && out[16]>.04 && out[18]>.05 && out[6]===0 && out[23]===0,out.map(x=>x.toFixed(2)).join(' '));
+  // 퇴근 뒤 볼일은 한 시각에 몰리지 않고 하루 셋에 한 명이 나간다
+  const starts=new Set(); let went=0;
+  for (let c=64;c<128;c++) { const p=schedule(c,3,false,false,3), k=p.findLastIndex(([,a])=>a===OUT); if (k>0) { went++; starts.add(p[k-1][0]); assert(p[k][0]<=94); } }
+  assert(went/64>.25 && went/64<.4 && starts.size>=8,went+' '+starts.size);
+}
 // 아침 산책: 일하지 않는 65세 이상의 일부가 6~8시에 45~75분 걷고, 그 밖의 하루는 산책하지 않는 이웃과 같다
 {
   assert(Math.abs(elders[1]/elders[0]-WALKERS)<.01,'walkers '+elders);
@@ -145,6 +161,25 @@ assert(!unique.has(0));
     assert.equal(share(job,'errand_shop'),0);
   }
   for (const job of ['경리 사무원','한식 조리사','시내버스 운전원','주방 보조원','변호사']) assert(!fieldJob(job) && !share(job,'lunch_local'),job);
+}
+// 한국은 결혼해도 성을 바꾸지 않는다: 아내는 남편 성을 쓰지 않고, 이름과 다른 가족의 성은 그대로다
+{
+  let same=0, kim=0; const row={plan:[],members:3,job:'무직',age:41,anchors:{home:{label:'서울 마포구 합정동'},work:{label:''}}};
+  for (let id=1;id<=8000;id++) { const n=censusCitizen({...row,id,name:'김서연',female:true,spouse:id+1}).displayName; assert.equal(n.slice(1),'서연'); same+=n[0]==='김'; kim+=ownSurname(id,'박하나')[0]==='이'; }
+  assert(same/8000>.2 && same/8000<.26 && kim/8000>.13 && kim/8000<.18,same+' '+kim);
+  assert.equal(censusCitizen({...row,id:5,name:'김서연',female:true}).displayName,'김서연');
+  assert.equal(censusCitizen({...row,id:5,name:'김서준',female:false,spouse:6}).displayName,'김서준');
+  assert.equal(ownSurname(5,'남궁서연').slice(1),'서연'); assert.equal(ownSurname(5,'선우진').slice(1),'우진');
+}
+// 정장이나 재킷은 사무직의 출퇴근길과 점심에 남 45.8 %, 여 36.7 %(잡코리아 2018, 직장인 1,117명). 볼일을 보거나 일하지 않는 사람은 거의 평상복이다
+{
+  const share=(...a)=>{ let n=0; for (let id=1;id<=8000;id++) n+=inSuit(id,...a); return n/8000; }, near=(a,b,w)=>assert(Math.abs(a-b)<.02,w+' '+a);
+  for (const f of [false,true]) {
+    near(share(f,'경리 사무원','commute_transit',true),SUIT_DESK[+f],'desk'); near(share(f,'경리 사무원','lunch_local',true),SUIT_DESK[+f],'lunch');
+    near(share(f,'한식 조리사','commute_transit',true),SUIT_OTHER,'cook');
+    near(share(f,'경리 사무원','errand_shop',true),SUIT_OFF,'errand'); near(share(f,'전직 경리 사무원, 현재 구직중','errand_shop',false),SUIT_OFF,'no job');
+  }
+  for (let id=1;id<=500;id++) assert(!inSuit(id,true,'경리 사무원','errand_shop',true) || inSuit(id,true,'경리 사무원','commute_transit',true),'who shops in a jacket also works in one');
 }
 for (const r of refs) assert(unique.has(r));
 for (const h of households.values()) assert.equal(h.size,h.count);
@@ -289,35 +324,36 @@ try {
   else delete globalThis.Worker;
 }
 
-// 출근 시각(통계청 통근 근로자 이동 특성 2024: 7시 이전 출근 31.5 %, 5시 전 퇴근은 수도권 2023 32.4 %): 일하는 사람 코드 64개 x 7일
+// 통계청 통근 근로자 이동 특성 2024: 집을 나서는 시(6시대 15.7 %, 7시대 31.5, 8시대 28.7), 퇴근(17시대 25.5, 18시대 28.5, 19시대 19.0), 출근 36.5분
+// 2020 인구주택총조사 통근 시간: 15분 미만 22.0 %, 45분 미만 79.0. 먼 일터일수록 오래 걸리고, 같은 사람은 날마다 같은 시간이 걸린다
 {
-  let n = 0, early = 0, beforeFive = 0, afterSeven = 0;
-  const departing = new Uint8Array(256);
-  for (let c = 64; c < 128; c++) {
-    for (let d = 0; d < 64; d++) {
-      const p = schedule(c, d, false, false);
-      assert.ok(p.every(([end], i) => end > (p[i-1]?.[0] || 0)), 'nonpositive interval ' + c + ' day ' + d);
-      assert.equal(p.at(-1)[0], 96);
-      if (!d) departing[c] = p[0][0];
-      if (d >= 7) continue;
-      n++;
-      if (p[0][0] < 28) early++;
-      const at = p.findIndex(r => r[1] === RETURN);
-      assert.ok(at > 0);
-      const w = p[at-1][0];
-      if (w < 68) beforeFive++;
-      if (w >= 76) afterSeven++;
+  const leave = Array(24).fill(0), quit = Array(24).fill(0); let n = 0;
+  for (let c = 64; c < 128; c++) for (let d = 0; d < 64; d++) {
+    const p = schedule(c, d, false, false), at = k => p.findIndex(r => r[1] === k);
+    assert.ok(p.every(([end], i) => end > (p[i-1]?.[0] || 0)), 'nonpositive interval ' + c + ' day ' + d);
+    assert.equal(p.at(-1)[0], 96);
+    const from = p[at(LEAVE)-1][0], to = p[Math.max(at(LEAVE), at(ARRIVE))][0], off = p[at(RETURN)-1][0];
+    assert.equal(to - from, commuteSlots(c), 'the same trip every day');
+    n++; leave[from >> 2]++; quit[off >> 2]++;
+  }
+  for (const [h, share] of [[6, .157], [7, .315], [8, .287]]) assert.ok(Math.abs(leave[h]/n - share) < .02, 'leaves home at ' + h + ': ' + leave[h]/n);
+  for (const [h, share] of [[17, .255], [18, .285], [19, .19]]) assert.ok(Math.abs(quit[h]/n - share) < .03, 'leaves work at ' + h + ': ' + quit[h]/n);
+  for (const table of [LEAVE_HOUR, COMMUTE]) assert.equal(table.reduce((s, [, k]) => s + k, 0), 64);
+  const trips = Array(8).fill(0), byKm = {}, seen = new Uint8Array(meta.count); let workers = 0, minutes = 0;
+  for (const k of meta.tiles) {
+    const t = decodeTile(load(k));
+    for (let i = 0; i < t.id.length; i++) {
+      const j = t.index[i], role = codes[j] >> 6;
+      if (seen[j] || role !== 1 && role !== WEEKEND) continue;
+      seen[j] = 1;
+      const slots = commuteSlots(codes[j]), km = Math.hypot(t.x[i]-t.dx[i], t.z[i]-t.dz[i])/1000, g = byKm[km < 1 ? 0 : km < 3 ? 1 : km < 6 ? 2 : km < 12 ? 3 : 4] ??= [0, 0];
+      workers++; trips[slots]++; minutes += 15*slots; g[0]++; g[1] += 15*slots;
     }
   }
-  assert.ok(Math.abs(early/n - EARLY) <= .5/64, 'round to the nearest worker code');
-  assert.ok(Math.abs(beforeFive/n - .3) < .05 && afterSeven/n > .08 && afterSeven/n < .2);
-  let workers = 0, first = 0;
-  for (const [i,code] of codes.entries()) if (departing[code] && !shifts[i]) {
-    workers++;
-    if (departing[code] < 28) first++;
-  }
-  assert.ok(Math.abs(first/workers - EARLY) < .01, 'resident-weighted departure share');
-  console.log('Weekday departures before 07:00', first, 'of', workers);
+  const mean = Object.values(byKm).map(([k, m]) => m/k);
+  assert.ok(Math.abs(minutes/workers - 36.5) < 2 && Math.abs(trips[1]/workers - .22) < .03 && Math.abs((trips[1]+trips[2])/workers - .79) < .03, 'commute ' + minutes/workers);
+  assert.ok(mean.every((m, i) => !i || m > mean[i-1]) && mean[0] < 20 && mean[4] > 75, 'by distance ' + mean);
+  console.log('One way commute', (minutes/workers).toFixed(1), 'min; under 1, 3, 6, 12 km and farther:', mean.map(m => m.toFixed(0)).join(' '));
 }
 
 // The built game splits the codes by home tile (scripts/lib/population-codes.mjs): the same people do the same things, without clock.bin
