@@ -481,6 +481,10 @@ Outside Seoul no positions of acoustic signals were found, so junctions are pick
 - Dogs of the realistic people (`public/avatar-assets/dogs.bin`): own work, sculpted in code by `scripts/people/dogs.mjs`. Sizes follow common breed measures; the share of each breed on the street is an estimate.
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
 
+## Sights of Gyeongsang and Gangwon (public/visit/east)
+
+Shapes, dances, drone pictures and sounds are made in code for this project. Hours, prices, sizes and dates with their sources, and everything that is an estimate, stand at the head of each `plan.js`: Sokcho raft ferry, Jeongdongjin hourglass, Homigot, Ganjeolgot letter box, Gwangalli drone show, Hahoe mask play and rope fire, Jinju lantern festival. Positions come from the landmark models, land cover (ESA WorldCover, CC BY 4.0) and building outlines (OpenStreetMap contributors and Overture Maps, ODbL) of this repository. The raft is the one of the landmark model `sokcho-abai-gaetbae`, taken out of it at run time.
+
 ## Third-party CC0 models
 
 | File | Source | License | Changes |
