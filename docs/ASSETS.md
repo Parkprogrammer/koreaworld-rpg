@@ -917,6 +917,8 @@ Wide roofs of elevated stations: Dangsan, Hanyang University, Seongsu, Ttukseom,
 
 - 서울 차량기지 검수고(`public/props-ext/depot-sheds.js`): 창동, 수서, 신정, 군자(용답 포함)의 검수고 12동. 자리와 크기는 청크 건물 바닥면, 지붕 색과 용마루, 환기 지붕, 태양광 줄은 위성사진을 눈으로 대조. 출입문, 벽, 창 띠, 낮은 자료의 처마 높이는 추정. 창동 구내 선로는 공개 선로 자료에 없어 줄 수와 방향만 맞춘 추정 배치.
 - Seoul depot sheds (`public/props-ext/depot-sheds.js`): 12 maintenance sheds at Changdong, Suseo, Sinjeong and Gunja (with Yongdap). Position and size follow the chunk footprints. Roof colour, ridges, ridge vents and solar rows were compared by eye with satellite imagery. Doors, walls, window bands and the raised eaves are estimates. The Changdong yard tracks are missing from the open rail data, so their number and direction are an estimated layout, not a survey.
+- 서울 차량기지에 세워 둔 전동차(`public/props-ext/parked-trains.js`): 구로, 천왕, 고덕, 방화, 수서, 신내, 이문의 도시철도 364량과 수색의 간선 전동차와 객차 27량. 선 자리와 량 수는 위성사진을 눈으로 읽어 공개 선로 자료의 선로에 맞췄다. 사진 찍힌 날의 모습이며 실제 입출고 시각은 따르지 않는다. 노선 색, 문, 창, 지붕 장치는 추정이다. 운행하는 열차 수는 바꾸지 않는다.
+- Trains stabled in Seoul's depots (`public/props-ext/parked-trains.js`): 364 metro cars at Guro, Cheonwang, Godeok, Banghwa, Suseo, Sinnae and Imun, and 27 express and coach cars at Susaek. Positions and train lengths were read by eye from satellite imagery and fitted to the open track data. They show the day of the picture, not the real depot timetable. Line colours, doors, windows and roof equipment are estimates. Running trains are unchanged.
 
 지하철 승강장의 천장과 스크린도어 상부 외함은 수유역 승강장 사진의 밝기에 맞춰 흰색에 가깝게 조정했습니다. 벽면이 막힌 승강장에는 역 주변 안내도를 겁니다. 출구 위치와 방위, 앞뒤 정차역은 게임의 역 자료에서 그리며 도로는 그리지 않습니다. 안내도의 크기와 거는 위치는 추정입니다. 사진은 저장소에 넣지 않습니다.
 
