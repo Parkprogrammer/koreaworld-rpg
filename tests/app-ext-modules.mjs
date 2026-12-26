@@ -247,11 +247,6 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/crags.js' || f === 'public/app-ext/hyeongje-ground.js') {
     // Rock of the mountains: the one noise all of public/nature shares.
     assert.deepEqual(imps, ['../nature/kit.js']);
-  } else if (f === 'public/app-ext/rooftops.js') {
-    // Both quality modes drive the same small proximity check. Activities stay out of the street loader.
-    assert.deepEqual(imps, ['../lib/nearby.js']);
-    const visits = await import('../public/lib/nearby.js');
-    for (const hook of ['stepNearby', 'leaveNearby']) assert.equal(typeof visits[hook], 'function');
   } else if (f === 'public/app-ext/far-hills.js') {
     // Its mesh is worked out in the shared helper worker.
     assert.deepEqual(imps, ['../lib/aside.js']);

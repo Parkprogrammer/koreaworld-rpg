@@ -22,7 +22,7 @@ A player starting in Busan should pay no simulation or drawing cost for a ride i
 
 For a single site, choose an existing list such as [historic Seoul](../public/visit/places.js), [shopping streets](../public/places/sites.js) or [tourist sites](../public/sites/index.js). Keep only locations, approach distances and literal import functions in it.
 
-For a new group on the street layer, call [followNearby](../public/lib/nearby.js) once per scene. Both quality modes call `stepNearby` from the shared street update. Have `scan(position, below)` attach and retire entries and return whether any remain. Check a few times per second. A displacement over 40 m triggers an immediate check. When `below` is true, close street visits without opening activities at passing stations. Only active groups receive `step` and `near`. On removal, call the returned function and dispose of the remaining entries.
+For a new group on the street layer, call [followNearby](../public/lib/nearby.js) once per scene. Both quality modes call `scene.userData.nearby.step` from the shared street update. Have `scan(position, below)` attach and retire entries and return whether any remain. Check a few times per second. A displacement over 40 m triggers an immediate check. When `below` is true, close street visits without opening activities at passing stations. Only active groups receive `step` and `near`. On removal, call the returned function and dispose of the remaining entries.
 
 - Pass the visit signal to requests. Use [defer and pause](../public/visit/pause.js) for a one-off delay in a street visit. Store models and timer handles on the visit. A cached module can outlive many visits.
 - Check the [visitor](../public/lib/visitor.js) and the activity’s own range before charging. Preserve paid tickets, orders, rentals and deposits as their rules require. Only release the seat, hand action, sound and camera still owned by that visit.
@@ -52,7 +52,7 @@ Start far away and inspect network requests and frame work. Approach, board or i
 
 한 곳을 추가할 때는 [고궁과 골목](../public/visit/places.js), [상권](../public/places/sites.js), [관광지](../public/sites/index.js) 등 기존 목록을 먼저 살펴봅니다. 목록에는 위치, 진입 거리와 경로를 코드에 직접 적은 불러오기 함수만 둡니다.
 
-새 기능 묶음은 장면마다 한 번 [followNearby](../public/lib/nearby.js)에 등록합니다. 두 화질 설정 모두 거리 갱신부에서 `stepNearby`를 호출합니다. `scan(position, below)`에서 가까운 항목을 연결하고 멀어진 항목을 정리한 뒤 남은 항목이 있는지 반환합니다. 거리는 초당 몇 번만 확인하고 40m 넘게 움직이면 바로 다시 확인합니다. 지하철을 타서 `below`가 참이면 지상 활동을 닫습니다. 지나가는 역의 지상 시설은 열지 않습니다. 활성 항목이 있을 때만 `step`과 `near`를 실행합니다. 묶음을 제거할 때는 등록 시 받은 함수로 연결을 끊고 남은 항목을 해제합니다.
+새 기능 묶음은 장면마다 한 번 [followNearby](../public/lib/nearby.js)에 등록합니다. 두 화질 설정 모두 거리 갱신부에서 `scene.userData.nearby.step`를 호출합니다. `scan(position, below)`에서 가까운 항목을 연결하고 멀어진 항목을 정리한 뒤 남은 항목이 있는지 반환합니다. 거리는 초당 몇 번만 확인하고 40m 넘게 움직이면 바로 다시 확인합니다. 지하철을 타서 `below`가 참이면 지상 활동을 닫습니다. 지나가는 역의 지상 시설은 열지 않습니다. 활성 항목이 있을 때만 `step`과 `near`를 실행합니다. 묶음을 제거할 때는 등록 시 받은 함수로 연결을 끊고 남은 항목을 해제합니다.
 
 - 요청에 해당 방문의 취소 신호를 전달합니다. 잠깐 기다리는 동작에는 [defer와 pause](../public/visit/pause.js)를 쓸 수 있습니다. 모듈은 캐시에 남을 수 있으므로 모델과 타이머는 방문마다 따로 관리합니다.
 - 결제 직전에는 [방문자](../public/lib/visitor.js)와 이용 거리를 확인합니다. 이용권, 주문, 대여품과 보증금은 기존 규칙대로 보존합니다. 좌석과 손동작, 소리와 카메라는 떠나는 방문이 아직 사용 중인 것만 해제합니다.

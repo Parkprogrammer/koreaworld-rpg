@@ -1,4 +1,3 @@
-import { stepNearby, leaveNearby } from '../public/lib/nearby.js';
 // 순간 이동과 재진입 사이에 이전 방문의 로딩이 끝나는 경우를 재현한다.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -12,7 +11,7 @@ const scene = new THREE.Scene(), pos = new THREE.Vector3(), flush = () => new Pr
 const old = ['__game', '__god', 'document', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame']
   .map(k => [k, globalThis[k]]);
 const sites = PLACES.slice(), timers = new Map(), warn = console.warn;
-const tick = (dt = 1) => stepNearby(scene, dt, pos);
+const tick = (dt = 1) => scene.userData.nearby?.step(dt, pos);
 let n = 0, made = 0, dropped = 0, pending;
 const avatar = { makeDouble() { made++; return { obj: new THREE.Group(), step() {}, dispose() { dropped++; } }; } };
 const game = { st: { pos, mode: 'walk' }, heightAt: () => 0, surfaceAt: () => 0, clockH: () => 15,
@@ -57,10 +56,10 @@ try {
   pos.x = 1000; tick(.016); assert.deepEqual(offered(other), []);
   pos.x = 0; tick(); await flush();
   const active = again.live.get(p.id).kit.signal, count = started;
-  leaveNearby(scene, pos); assert.deepEqual(offered(other), []); assert(active.aborted); assert.equal(again.live.size, 0);
-  pos.x = 126; leaveNearby(scene, pos); assert.equal(again.live.size, 0);
-  pos.x = 0; leaveNearby(scene, pos); assert.equal(started, count); assert.equal(again.live.size, 0);
-  tick(.01); leaveNearby(scene, pos); await flush(); assert.equal(started, count);
+  scene.userData.nearby.below(pos); assert.deepEqual(offered(other), []); assert(active.aborted); assert.equal(again.live.size, 0);
+  pos.x = 126; scene.userData.nearby.below(pos); assert.equal(again.live.size, 0);
+  pos.x = 0; scene.userData.nearby.below(pos); assert.equal(started, count); assert.equal(again.live.size, 0);
+  tick(.01); scene.userData.nearby.below(pos); await flush(); assert.equal(started, count);
   tick(.01); await flush(); assert.equal(started, count + 1);
   again.dispose(); again.dispose(); tick(); assert.equal(game.visit, undefined);
   // An async builder may settle after a second visit. It owns only its first result.
@@ -112,7 +111,7 @@ try {
   assert.equal(await offer()(), true); assert.equal(debit, 100);
   const sameStation = async () => {
     const last = prices.get(p.id);
-    game.st.metro = {}; leaveNearby(scene, pos);
+    game.st.metro = {}; scene.userData.nearby.below(pos);
     assert.equal(prices.live.size, 0); assert.deepEqual(offered(other), []);
     delete game.st.metro; tick(.01); await flush();
     assert(prices.get(p.id)); assert.notEqual(prices.get(p.id), last);

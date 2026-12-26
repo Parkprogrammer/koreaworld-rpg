@@ -2,22 +2,34 @@
 // once per scene. It checks distance occasionally and wakes immediately on travel.
 import { interruptVisitors } from './visitor.js';
 
-const groups = new WeakMap(), actions = new WeakMap();
+const actions = new WeakMap();
 
-export function stepNearby(scene, dt, P) {
-  const list = groups.get(scene);
-  if (!list) return;
-  // The loader may finish its first update while the passenger is below ground.
-  if (globalThis.__game?.st?.metro) return leaveNearby(scene, P);
-  for (const update of list) update(dt, P);
-}
-
-// 같은 장면에서 이미 열린 방문만 정리한다. 지하철에서는 입력과 지상 애니메이션을 멈춘다.
-export function leaveNearby(scene, P) {
-  const list = groups.get(scene);
-  if (!list) return;
-  interruptVisitors(globalThis.__game?.st);
-  for (const update of list) update(0, P, true);
+// The street loader has no imports. It calls this scene's two hooks even
+// when reduced detail skips roof decoration. Remove both with the last group.
+function join(scene, update) {
+  const data = scene.userData ||= {};
+  if (!data.nearby) {
+    const groups = new Set();
+    const below = P => {
+      interruptVisitors(globalThis.__game?.st);
+      for (const fn of groups) fn(0, P, true);
+    };
+    data.nearby = {
+      below,
+      step(dt, P) {
+        // The first update can finish loading when the player is already underground.
+        if (globalThis.__game?.st?.metro) return below(P);
+        for (const fn of groups) fn(dt, P);
+      },
+      register(fn) {
+        groups.add(fn);
+        return () => {
+          if (groups.delete(fn) && !groups.size && data.nearby === this) delete data.nearby;
+        };
+      },
+    };
+  }
+  return data.nearby.register(update);
 }
 
 // interact.register can only append. Leave one empty forwarder when the
@@ -33,8 +45,6 @@ function prompts(service) {
 }
 
 export function followNearby(scene, { period, scan, near, step }) {
-  let list = groups.get(scene);
-  if (!list) groups.set(scene, list = new Set());
   let x = 0, z = 0, left = 0, live = false, input = null, bound = null, warned = false;
   function report(error) {
     if (!warned) { warned = true; console.warn('[nearby]', error); }
@@ -74,6 +84,6 @@ export function followNearby(scene, { period, scan, near, step }) {
       report(error);
     }
   }
-  list.add(update);
-  return () => { list.delete(update); bind(null); };
+  const leave = join(scene, update);
+  return () => { leave(); bind(null); };
 }

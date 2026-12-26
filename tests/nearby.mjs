@@ -1,6 +1,6 @@
 // Two feature groups share the world's existing update and the same E key.
 import assert from 'node:assert/strict';
-import { followNearby, stepNearby } from '../public/lib/nearby.js';
+import { followNearby } from '../public/lib/nearby.js';
 
 const P = { x: 5e4, z: 0 }, scene = {}, service = () => ({
   prompts: [],
@@ -8,7 +8,7 @@ const P = { x: 5e4, z: 0 }, scene = {}, service = () => ({
   ask() { const out = []; for (const p of this.prompts) p.near(P.x, P.z, out); return out; },
 });
 const warn = console.warn, saved = globalThis.__game, game = globalThis.__game = { interact: service() };
-const frame = (dt = 1 / 60) => stepNearby(scene, dt, P);
+const frame = (dt = 1 / 60) => scene.userData?.nearby?.step(dt, P);
 const make = (name, period) => {
   const stats = { frames: 0, scans: 0, dt: null };
   stats.detach = followNearby(scene, {
@@ -57,6 +57,10 @@ try {
   frame(); assert.deepEqual(game.interact.ask(), ['nearby']);
   assert.equal(warnings, 1); assert.equal(c.frames, 2);
   still(); lost(); c.detach();
+  assert.ok(!('nearby' in scene.userData));
+  const again = make('again', 1);
+  c.detach(); frame(); assert.equal(again.frames, 1);
+  again.detach(); assert.ok(!('nearby' in scene.userData));
   console.log('nearby: no distant frames, immediate travel, one shared prompt and independent disposal');
 } finally {
   console.warn = warn;
@@ -75,13 +79,13 @@ try {
   const away = { x: 240000, z: 270000 }, farScene = {}, interact = service();
   globalThis.__game = { st: { pos: away }, heightAt: () => 0, interact };
   const region = createVisit({}, farScene);
-  for (let i = 0; i < 3600; i++) stepNearby(farScene, 1 / 60, away);
+  for (let i = 0; i < 3600; i++) farScene.userData.nearby.step(1 / 60, away);
   assert.equal(region.live.size, 0);
   assert.equal(interact.prompts.length, 0);
   for (const name of ['kit', 'citizen-double', ...PLACES.map(p => p.id)]) {
     assert(!loaded.has(name + '.js'), name);
   }
-  region.dispose();
+  region.dispose(); assert.equal(farScene.userData.nearby, undefined);
 } finally {
   hooks.deregister();
   if (saved === undefined) delete globalThis.__game; else globalThis.__game = saved;
