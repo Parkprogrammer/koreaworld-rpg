@@ -463,6 +463,7 @@ export function createFacadeRelief({ THREE }, scene) {
       m.name = 'facade-relief-' + (i ? 'far' : 'near');
       m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !!depth && !i; // past NEAR a reveal's shadow is thinner than a texel
       if (depth) m.customDepthMaterial = depth;
+      if (m.castShadow) m.userData.still = { version: 0 }; // the sun's shadow of them is kept from frame to frame (still-shadow.js)
       m.raycast = () => {};
       // Bars and rails stand 2 to 3 cm in front of the pane: no shadow in a map of 14 cm points (with it 60 to 150
       // of 680,000 pixels differ, by 5 of 255 at most). The opening and its sill keep theirs.
@@ -555,7 +556,7 @@ export function createFacadeRelief({ THREE }, scene) {
       c.held = true;
     }
     sets.forEach((set, i) => {
-      set.g.instanceCount = fill[i]; set.cull.changed();
+      set.g.instanceCount = fill[i]; set.cull.changed(); if (set.m.userData.still) set.m.userData.still.version++;
       set.m.visible = fill[i] > 0;
       for (const a of set.at) { a.clearUpdateRanges(); a.addUpdateRange(0, fill[i] * 4); a.needsUpdate = true; }
     });
