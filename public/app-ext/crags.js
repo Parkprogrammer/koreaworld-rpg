@@ -2,7 +2,7 @@
 //   model smooths away. Works on the heights and cover of a terrain tile (app-ext/korea-stream.js), so it costs no draw and no triangle.
 // Sources: rock on a 10 m grid from Copernicus Sentinel-2, lower beside mapped paths (OpenStreetMap, ODbL): scripts/nature/crags.py.
 //   ESTIMATED: how far a crag rises (about 8 m, up to 40 m in the middle of a great face), its notches.
-import { hash } from './kit.js';
+import { hash } from '../nature/kit.js';
 const { min, max, floor, sqrt } = Math;
 /** name: tiles (1 km) from tx0, tz0 to tx1, tz1 */
 export const PLACES = { wolchulsan: [-28, 308, -22, 313] };
