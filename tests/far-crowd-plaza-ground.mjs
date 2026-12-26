@@ -32,7 +32,8 @@ const npc = fs.readFileSync(new URL('npc/npc.js', root), 'utf8');
 const src = npc.match(/\n {4}ground: (\(x, z\) => \{[^\n]*\}),\n {4}groundLow: lowY,/)?.[1];
 assert.ok(src, 'ambE.ground in npc.js is no longer where this test reads it');
 let kerb = () => -1e9;
-const ground = new Function('swA', 'heightAt', 'return ' + src)((x, z) => kerb(x, z), heightAt);
+// onSteps lifts people on the stairs that near props register (coll.steps); the square has none, so it hands the height back.
+const ground = new Function('swA', 'heightAt', 'onSteps', 'return ' + src)((x, z) => kerb(x, z), heightAt, (x, z, y) => y);
 // what the player stands on where the collider has no surface (main.js surfaceAt): the terrain or the landmark's top over it
 const shown = (x, z) => Math.max(heightAt(x, z), lm.platformAt(x, z));
 
