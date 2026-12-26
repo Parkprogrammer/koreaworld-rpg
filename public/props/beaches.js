@@ -11,7 +11,7 @@
 import { BEACHES } from './beaches-data.js';
 import { clipBox, ears, NOISE } from './field-kit.js';
 export { BEACHES };
-export const GRID = 5, CELL = 24, REACH = 330, SEA_Y = 0.16, ROCK = 3, ROCK_TRIS = 5500;
+export const GRID = 5, CELL = 24, REACH = 330, SEA_Y = 0.16, ROCK = 3, ROCK_TRIS = 4500;
 // Height of the sand by the distance from the coast (positive on the water side)
 export const bedAt = c => c > 0 ? 0.32 - 0.02 * c : Math.min(0.32 - 0.03 * c, 0.6);
 const SAND = [[0.66, 0.595, 0.485], [0.56, 0.46, 0.345], [0.185, 0.17, 0.16]];
@@ -136,7 +136,7 @@ export function make(L) {
     const cell = (x, z, s) => {
       const V = [at(x, z), at(x + s, z), at(x + s, z + s), at(x, z + s)];
       if (V.every(v => v[2] < -2 || v[3] > REACH)) { if (s < CELL || !V.some(v => v[3] < REACH && v[2] > -CELL)) return; }
-      if (s === CELL && V.some(v => Mabs(v[2]) < CELL * 1.2 && v[3] < 110)) { for (let k = 0; k < 9; k++) cell(x + k % 3 * CELL / 3, z + Mfloor(k / 3) * CELL / 3, CELL / 3); return; }
+      if (s === CELL && V.some(v => Mabs(v[2]) < CELL * 1.2 && v[3] < 70)) { for (let k = 0; k < 9; k++) cell(x + k % 3 * CELL / 3, z + Mfloor(k / 3) * CELL / 3, CELL / 3); return; }
       out.push([V[0], V[3], V[1]], [V[1], V[3], V[2]]);
     };
     for (let z = Mfloor(z0 / CELL) * CELL; z < z1; z += CELL) for (let x = Mfloor(x0 / CELL) * CELL; x < x1; x += CELL) { yield; cell(x, z, CELL); }
