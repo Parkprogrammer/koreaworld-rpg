@@ -22,6 +22,14 @@ export function createSite(K, site) {
     /** the finished shapes become the mesh of the sight. at: world place of its frame */
     mesh(count, x, y, z, options) { S.R = puppet(THREE, T, count, { ...options, name: 'visit-' + K.place.id, x, y, z, night }); S.triangles = T.triangles; K.show(S.R.mesh); S.R.mesh.updateMatrixWorld(); },
     show(o) { S.extra.push(o); K.show(o); o.updateMatrixWorld(); return o; },
+    /** the place nearest to (x, z) with r metres free all round: no wall, parked car, road or water. The place itself when there is none */
+    clear(x, z, r, reach = 45) {
+      for (let i = 0; i < 260; i++) {
+        const d = reach * Math.sqrt(i / 260), a = i * 2.39996, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; let ok = S.free(px, pz);
+        for (let k = 0; ok && k < 12; k++) ok = S.free(px + Math.cos(k * Math.PI / 6) * r, pz + Math.sin(k * Math.PI / 6) * r) && (k % 2 || S.free(px + Math.cos(k * Math.PI / 6) * r * .5, pz + Math.sin(k * Math.PI / 6) * r * .5)); if (ok) return [px, pz];
+      }
+      return [x, z];
+    },
     /** a block nobody walks through: outline in world metres, top height */
     solid(pts, top) {
       const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]), w = { pts: new Float32Array(pts.flat()), x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), top, visit: 1 };

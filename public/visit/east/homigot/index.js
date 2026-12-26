@@ -1,6 +1,6 @@
 // Homigot: countdown, light on the tower and fireworks at midnight; the tiger wakes the sun, soup from the great cauldron; the sun on the hand all year.
 import * as R from './plan.js';
-import { POT, SERVE, STAGE, WATCH, LIGHT } from './place.js';
+import { WATCH, LIGHT, POT as POT0, STAGE as STAGE0 } from './place.js';
 import { cauldron, troupe, lights } from './build.js';
 import { createSite } from '../site.js';
 import { createCrowd, rows, settle } from '../crowd.js';
@@ -17,14 +17,17 @@ const SAY = { left: '해가 손 오른쪽에 있습니다. 왼쪽으로 {m}m 옮
 export function create(K) {
   const { THREE, G } = K, at = K.xz(R.LAT, R.LON), X = u => at[0] + u, Z = v => at[1] + v, show = createShow(), count = createCount(), feel = {};
   let y0 = 0, sun = null, since = null, fire = null, wave = 0, stir = 0, stirred = 0, beat = 0, popped = 0, list = null, ny = '', bowls = 0;
+  const POT = { ...POT0 }, SERVE = {}, STAGE = { ...STAGE0 };          // where there is room on the day: the square is also a car park
   const cast = Array.from({ length: 4 }, (_, i) => ({ x: 0, y: 0, z: 0, yaw: SEA + Math.PI, lean: 0, tilt: 0, dip: 0, nod: [0, 0, 0], arms: [[0, 0], [0, 0]], legs: [0, 0], i })), voice = { x: X(STAGE.x), y: 0, z: Z(STAGE.z), height: 2 };
+  /** looks for free ground for the stage and the cauldron */
+  function settleStage() { const move = (o, want, r) => { const [x, z] = S.clear(X(want.x), Z(want.z), r); o.x = x - at[0]; o.z = z - at[1]; }; move(STAGE, STAGE0, 7); move(POT, Math.hypot(POT0.x - STAGE.x, POT0.z - STAGE.z) < 12 ? { x: STAGE.x - 6, z: STAGE.z + 13 } : POT0, 4.2); SERVE.x = POT.x - 3.4; SERVE.z = POT.z; voice.x = X(STAGE.x); voice.z = Z(STAGE.z); }
 
   const S = createSite(K, {
     at, r: 75, seen: 380,
     phase: S => !!newYear(S.day),
     *build(S, T) {
-      y0 = S.ground(...at); voice.y = S.ground(X(STAGE.x), Z(STAGE.z)); sun = sunAt(R.LAT, R.LON, S.day); ny = newYear(S.day);
-      if (ny) { cauldron(T, POTB, LADLE); yield; lights(T, LAMPS); yield; troupe(T, TROUPE); yield; }
+      y0 = S.ground(...at); if (newYear(S.day)) settleStage(); voice.y = S.ground(X(STAGE.x), Z(STAGE.z)); sun = sunAt(R.LAT, R.LON, S.day); ny = newYear(S.day);
+      if (ny) { cauldron(T, POTB, LADLE, THREE); yield; lights(T, LAMPS); yield; troupe(T, TROUPE); yield; }
       const places = settle([...rows(34, [X(WATCH.x), Z(WATCH.z)], SEA, { wide: 26, gap: 1.05, deep: 1.4 }), ...rows(12, [X(STAGE.x - 10), Z(STAGE.z)], Math.PI / 2, { wide: 10, bend: -.06 })].sort((a, b) => a.k - b.k), S.free, S.ground, y0);
       S.crowd = createCrowd(T, CROWD, places, [at[0], y0, at[1]], { winter: S.day.m > 10 || S.day.m < 4, seed: 5, lit: ny ? .14 : 0 }); yield;
       S.mesh(CROWD + S.crowd.bones, at[0], y0, at[1], { reach: 80 });

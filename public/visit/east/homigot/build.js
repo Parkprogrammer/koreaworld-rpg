@@ -4,7 +4,7 @@ import { player, HEAD, PLAYER } from '../people.js';
 
 const { sin, cos, PI } = Math, IRON = 0x24262a, WOOD = 0x7a5535, FUR = 0xd98a2b, BLACK = 0x17130f;
 /** b: bone at the middle of the pot on the ground; ladle: a bone of its own, its origin over the middle of the soup */
-export function cauldron(T, b, ladle) {
+export function cauldron(T, b, ladle, THREE) {
   const r = POT.r;
   T.skin(b, [[0, .32, 0, r * .55, r * .55, IRON], [0, .6, 0, r * .9, r * .9, IRON], [0, .98, 0, r, r, IRON], [0, 1.12, 0, r * 1.06, r * 1.06, 0x32353a], [0, 1.12, 0, r * .95, r * .95, IRON]], 20);
   T.skin(b, [[0, 1.0, 0, r * .95, r * .95, 0xe9e2cf], [0, 1.02, 0, .01, .01, 0xe9e2cf]], 20);
@@ -13,7 +13,7 @@ export function cauldron(T, b, ladle) {
   T.lit = .9; for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI + .3; T.skin(b, [[cos(a) * .6, .02, sin(a) * .6, .12, .12, 0xff7a1e], [cos(a) * .55, .3, sin(a) * .55, .02, .02, 0xffc04a]], 5); } T.lit = 0;
   // canopy on four posts, table with bowls
   for (const x of [-1, 1]) for (const z of [-1, 1]) T.box(b, 0xd9dcde, x * 2.7, 1.35, z * 2.7, .06, 2.7, .06);
-  T.skin(b, [[0, 2.68, 0, 4.0, 4.0, 0xf2f2ee], [0, 3.75, 0, .05, .05, 0xf2f2ee]], 4); T.box(b, WOOD, -2.7, .74, 0, .8, .05, 4.2); for (const z of [-1.9, 1.9]) T.box(b, WOOD, -2.7, .36, z, .7, .72, .06);
+  T.geo(b, new THREE.CylinderGeometry(.05, 4.0, 1.07, 4, 1, true), 0xf2f2ee, 0, 3.2, 0, { ry: PI / 4 }); T.box(b, WOOD, -2.7, .74, 0, .8, .05, 4.2); for (const z of [-1.9, 1.9]) T.box(b, WOOD, -2.7, .36, z, .7, .72, .06);
   for (let i = 0; i < 18; i++) T.skin(b, [[-2.9 + (i % 3) * .2, .77, -1.8 + (i / 3 | 0) * .55, .05, .05, 0xf6f4ee], [-2.9 + (i % 3) * .2, .85, -1.8 + (i / 3 | 0) * .55, .085, .085, 0xf6f4ee]], 7);
   T.skin(ladle, [[0, 0, 0, .045, .045, WOOD], [.9, 1.05, 0, .04, .04, WOOD]], 5, false).box(ladle, WOOD, -.06, -.1, 0, .34, .06, .26, { rz: .5 });
 }

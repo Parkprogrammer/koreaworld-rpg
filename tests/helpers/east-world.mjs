@@ -1,6 +1,6 @@
 // The map of the regions as the sights of public/visit/east ask for it, without a page: land cover, building outlines, carriageways and rails from
 // the real tiles, flat ground 3 m over the water, a purse, a clock that can be set. For tests/visit-east*.mjs.
-import * as THREE from 'three';
+import * as THREE from '../../src/three-ns.js';          // the part of three.js that the game hands to its modules
 import { near, inPoly, segD } from '../../scripts/lib/korea-cells.mjs';
 import { lcAt } from '../../scripts/lib/korea-landcover.mjs';
 import { xz } from '../../public/visit/kit.js';
@@ -25,7 +25,7 @@ export async function visit(id, load, lat, lon, { entries = [], at = null } = {}
     show: o => (W.shown.add(o), o), drop: o => W.shown.delete(o), ground, hour: () => W.hour, kst: () => new Date(W.date), onFoot: () => true, pay: async won => W.won >= won && ((W.won -= won), true), reward: xp => { W.xp = (W.xp || 0) + xp; }, kept: {}, save() {}, person: async () => null, keepDoing() {}, clear() { W.shown.clear(); } };
   const P = (await load()).create(K);
   Object.assign(W, { P, K, G, pos,
-    set(y, m, d, h) { W.date = Date.UTC(y, m - 1, d, Math.floor(h), (h % 1) * 60); W.hour = h; },
+    set(y, m, d, h) { W.date = Date.UTC(y, m - 1, d, Math.floor(h), (h % 1) * 60); W.hour = h; return W; },
     /** runs s seconds; the clock goes on at `rate` hours a second */
     run(s, rate = 0, dt = .05) { Date.now = () => W.date - 324e5; try { for (let t = 0; t < s; t += dt) { W.hour = (W.hour + rate * dt) % 24; P.step(dt); } } finally { Date.now = real; } return W; },
     offers() { const out = []; Date.now = () => W.date - 324e5; try { P.near(pos.x, pos.z, out); } finally { Date.now = real; } return out; },

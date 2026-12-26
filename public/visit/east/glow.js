@@ -41,7 +41,7 @@ export function createGlow(THREE, n, mode, [x, y, z], { size = .5, reach = 200, 
   const U = { uT: { value: 0 }, uK: { value: 0 }, uPx: { value: 600 }, uSize: { value: size }, uOn: { value: 1 }, uFall: { value: -1 } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, defines: { MODE: MODES[mode] }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   const points = new THREE.Points(g, mat); points.name = name; points.position.set(x, y, z); points.raycast = () => {}; points.renderOrder = 3; points.visible = false;
-  const view = new THREE.Vector4();
+  const view = { w: 0, copy(v) { view.w = v.w; } };
   // the size of a metre in pixels depends on the picture that is being drawn
   points.onBeforeRender = (r, s, camera) => { r.getCurrentViewport(view); U.uPx.value = view.w * camera.projectionMatrix.elements[5] / 2; };
   return { points, U, n, from: from.array, to: to.array, col: col.array, col2: col2.array, seed: seed.array, touch(...names) { for (const k of names.length ? names : ['position', 'aTo', 'aCol', 'aCol2', 'aSeed']) g.attributes[k].needsUpdate = true; } };
