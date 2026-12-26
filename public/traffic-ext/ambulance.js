@@ -47,7 +47,7 @@ const WOUNDED = 40; // 응급실에 닿을 때 플레이어의 체력(추정)
 export function createService(c) {
   const { THREE, scene, st, dispatch, toast } = c, jobs = [], refused = new Map();
   const list = () => globalThis.__koopCasualties;
-  const crew = createCrew(c), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 });
+  const crew = createCrew(c, { blows: () => 'citizen' }), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 });
   let look = 0, serial = 0;
 
   // 병원 이름, 실려 가기, 응급실은 필요할 때 받는다
