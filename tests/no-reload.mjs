@@ -128,6 +128,8 @@ try {
     await tab.close();
     const got = await again(kept);
     assert.equal(Math.round(got?.lat), 39); assert.equal(got.fly[0], 300);
+    const twice = await again(JSON.stringify({ ...JSON.parse(kept), t: Date.now(), crashes: [Date.now() - 60e3] }));
+    assert.deepEqual([Math.round(twice.lat), twice.go, twice.fly], [39, true, undefined], 'closed twice within ten minutes: back at the place, on foot');
     assert.equal(await again(JSON.stringify({ ...JSON.parse(kept), hid: true })), null, 'a tab in the background is left alone');
     assert.equal(await again(JSON.stringify({ ...JSON.parse(kept), end: 1 })), null, 'a page that was left properly is not resumed');
     assert.equal(await again(JSON.stringify({ ...JSON.parse(kept), t: Date.now() - 6 * 60e3 })), null, 'too long ago');

@@ -66,8 +66,9 @@
         run.crashes = (old.crashes || []).filter(t => t0 - t < 6e5);
         if (!old.hid) { run.crashes.push(t0); if (old.t - old.t0 > 5e3) lighter(old.lean | 0); }
         // 10분 안에 세 번째면 저절로 시작하지 않고 그 자리만 골라 둔다. 켜자마자 다시 닫히는 고리를 끊는다.
+        // 10분 안에 두 번째부터는 날던 속도로 잇지 않고 그 자리에 서서 시작한다: 빠르게 날며 불러오던 것이 다시 닫는 일을 줄인다 (2026-12-26 평양, 24초마다 닫힘).
         if (old.play && old.lat && t0 - old.t < (old.hid ? 36e5 : 3e5) && !S.getItem('koop.resume'))
-          S.setItem('koop.resume', JSON.stringify({ lat: old.lat, lon: old.lon, t: t0, go: run.crashes.length < 3, fly: old.fly }));
+          S.setItem('koop.resume', JSON.stringify({ lat: old.lat, lon: old.lon, t: t0, go: run.crashes.length < 3, fly: run.crashes.length < 2 ? old.fly : undefined }));
       }
       // 최저 화질 (public/lib/lite.js): 도시를 올려 두는 범위도 가장 작은 단계로 연다. 모듈이 읽기 전에 정해 둔다. ?lite=1로 시험.
       const Q = new URLSearchParams(location.search), ask = Q.get('lean'), lite = Q.get('lite') || +(read(localStorage, 'seoulworld.ui.v1')?.q === 'lite');
