@@ -338,8 +338,12 @@ export function fishTable(pick=0,taste=0,poseOnly=false){
   return {...data,shell,swatches,fixed,split};
 }
 
+export function bakeSeafood(){
+  return bakeStall(fishTable);
+}
+
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
-  const data=bakeStall(fishTable);
+  const data=bakeSeafood();
   writeFileSync(new URL('../../public/north/wonsan-seafood.bin',import.meta.url),data);
   console.log('Wonsan seafood',data.length,'bytes');
 }

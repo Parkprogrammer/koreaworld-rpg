@@ -8,8 +8,7 @@ import { seaWalk, pierRim, pierSpots, shoreDeck, seafoodBay } from '../public/ap
 import { angler, fishing } from '../public/app-ext/north-anglers.js';
 import { bakeAnglers } from '../scripts/north/shore-fishing.mjs';
 import { seafood, serveCatch } from '../public/app-ext/north-seafood.js';
-import { fishTable } from '../scripts/north/wonsan-seafood.mjs';
-import { bakeStall } from '../scripts/north/fair-stall.mjs';
+import { bakeSeafood } from '../scripts/north/wonsan-seafood.mjs';
 
 const site={key:'walkway',x:40160.32613,y:3.2,z:-178561.17699};
 const deck=shoreDeck([site,{key:'wonsan',x:site.x+95,z:site.z+416,y:3.2,angle:-52.43}]);
@@ -112,7 +111,7 @@ console.log('[PASS] Wonsan pier,',steps,'footing samples, two poses, flexible ti
 
 const pack=readFileSync(new URL('../public/north/wonsan-seafood.bin',import.meta.url));
 const encoded=inflateRawSync(pack);
-assert.deepEqual(inflateRawSync(bakeStall(fishTable)),encoded);
+assert.deepEqual(inflateRawSync(bakeSeafood()),encoded);
 assert(pack.length<34000);
 const spot=seafoodBay(),x=site.x+spot.x,z=site.z+spot.z;
 const c=Math.cos(spot.angle),s=Math.sin(spot.angle);
