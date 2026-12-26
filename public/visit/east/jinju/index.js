@@ -21,10 +21,10 @@ export function create(K) {
       const sign = W(far.s - 6, far.q + 5), rel = ([x, z], y) => [x - mid[0], y - y0, z - mid[1]], sg = rel(sign, S.ground(...sign)); T.box(STILL, 0x6d5238, sg[0], sg[1] + .6, sg[2], .08, 1.2, .08).box(STILL, 0xf3e6c8, sg[0], sg[1] + 1.35, sg[2], 1.2, .7, .05).box(STILL, 0xb8343a, sg[0], sg[1] + 1.55, sg[2] + .03, 1.0, .12, .01);
       if (!season) { S.crowd = createCrowd(T, CROWD, [], [0, 0, 0]); S.mesh(CROWD, mid[0], y0, mid[1], { reach: 160 }); S.R.put(STILL, 0, 0, 0); return; }
       for (const [i, [kind, , , k]] of R.FLOATS.entries()) { lantern(T, BIG + i, kind, k); yield; } for (let i = 0; i < R.KEEP; i++) small(T, OWN + i, i); yield;
-      const p = W(far.s + 4, far.q + 5), q = W(far.s + 46, far.q + 5); hanging(T, STILL, rel(p, S.ground(...p)), rel(q, S.ground(...q)), 18, 2.7); yield; bridge(T, rel); yield;
+      const p = W(far.s + 4, far.q + 5), q = W(far.s + 46, far.q + 5); hanging(T, STILL, rel(p, S.ground(...p)), rel(q, S.ground(...q)), 12, 2.7); yield; bridge(T, rel); yield;
       const places = [...rows(24, W(far.s + 14, far.q + 3.4), Math.PI - R.LINE.yaw, { wide: 34, gap: 1.5, deep: 1.6 }), ...rows(14, W(R.BRIDGE.s + 10, bank.n - 3.5), -R.LINE.yaw, { wide: 20, gap: 1.4 })]; S.crowd = createCrowd(T, CROWD, settle(places, S.free, S.ground, y0, 9), [mid[0], y0, mid[1]], { winter: false, seed: 41, lit: .14 }); yield;
       S.mesh(CROWD + S.crowd.bones, mid[0], y0, mid[1], { reach: 170 }); S.R.put(STILL, 0, 0, 0);
-      if (R.FIRE.on(S.day)) { fire = createGlow(K.THREE, 24 * 100, 'burst', [at[0], y0, at[1]], { size: .8, reach: 320, name: 'visit-fireworks' }); shells(fire, list = R.fires()); S.show(fire.points); }
+      if (R.FIRE.on(S.day)) { fire = createGlow(K.THREE, 24 * 70, 'burst', [at[0], y0, at[1]], { size: .8, reach: 320, name: 'visit-fireworks' }); shells(fire, list = R.fires()); S.show(fire.points); }
     },
     step(S, dt) {
       if (!season) return; const p = S.P, day = S.day, lit = R.LIGHTS(day), near = heard(p, ...mid, 90), was = fire ? show.step(dt, S.wet ? null : program([R.FIRE], day), day, () => 30) : '';
