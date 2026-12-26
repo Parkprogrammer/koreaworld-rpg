@@ -963,7 +963,8 @@ function buildLandmarkFootprints(lm, gy) {
       const t = (i + .5) * Math.PI / 12;
       return [2.05 * Math.cos(t), f.lz + 2.05 * Math.sin(t)];
     });
-    lm.plat = [{ pts: localFrame(null, o.ry).R(deck), h }];
+    const q = o.basin, pan = s => [[s * q.x0, q.z0], [s * q.x1, q.z0], [s * q.x1, q.z1], [s * q.x0, q.z1]];
+    lm.plat = [{ pts: localFrame(null, o.ry).R(deck), h }, ...[-1, 1].map(s => ({ pts: localFrame(null, o.ry).R(pan(s)), h: q.y }))];
     return [
       localPolyFootprint(x, z, peaceGateBlockPts(-1, -0.35), o.ry, gy + o.bodyTop + 0.65),
       localPolyFootprint(x, z, peaceGateBlockPts(1, -0.35), o.ry, gy + o.bodyTop + 0.65),
@@ -1627,7 +1628,7 @@ export function* landmarkSteps({
           if (e.id === 'seoul-forest' && !e.nearFetched) e.pendingDeck = deck;
           for (const mesh of [...built.children]) e.nearGroup.add(mesh);
           if (e.id === 'peace-gate') {
-            for (const mesh of e.nearGroup.children) mesh.castShadow = mesh.material === mats.stone;
+            for (const mesh of e.nearGroup.children) mesh.castShadow = mesh.material === mats.stone || mesh.material === mats.accent;
           }
           if (e.id === 'botanic-greenhouse' || e.id === 'dream-forest-tower') {
             for (const mesh of e.nearGroup.children) mesh.castShadow = mesh.material === mats.accent;
