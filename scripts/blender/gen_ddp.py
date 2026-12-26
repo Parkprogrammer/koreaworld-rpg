@@ -203,13 +203,14 @@ def site_maps():
     day[a:b] = np.stack([lum*1.0, lum*.985, lum*.95], -1)*255
     up = np.exp(-(h-yy)/90)*(.45+.55*np.cos((xx-64)*math.pi/128)**2)
     night[a:b] = np.array([255, 206, 148])*(up*.42*lum/.56)[..., None]
-    # Sedum and lawn.
+    # Sedum and lawn in summer green. The vertex colours halve it, which leaves the winter tint of
+    # public/props-ext/plaza-season.js room above them: stored colours cannot go beyond one.
     a, b = BANDS['turf']
     h = b-a
     fine = RNG.normal(0, .13, (h, 1024))
     big = np.asarray(Image.fromarray((RNG.random((12, 48))*255).astype(np.uint8)).resize((1024, h), Image.BICUBIC), np.float32)/255-.5
     l = np.clip(1+fine+.16*big, .3, 2)
-    day[a:b] = np.stack([106*l*(1+.16*big), 100*l, 64*l], -1)
+    day[a:b] = np.stack([117*l*(1+.16*big), 129*l, 73*l], -1)
     a, b = BANDS['lamp']
     day[a:b] = (214, 206, 190)
     night[a:b] = (255, 222, 176)
@@ -598,7 +599,7 @@ def main():
             batch.add(p, inv.reshape(-1, 3), (1, 1, 1), p[:, [0, 2]]/PANEL/16, np.full((len(p), 2), .01), nn)
         else:
             p[:, 1] += .28
-            lone = .82+.18*np.sin(p[:, 0]/11)*np.sin(p[:, 2]/7)
+            lone = .55*(.82+.18*np.sin(p[:, 0]/11)*np.sin(p[:, 2]/7))
             tv = (p[:, 2]/8.4) % 2
             tv = np.where(tv > 1, 2-tv, tv)
             batch.add(p, inv.reshape(-1, 3), np.c_[lone, lone, lone], np.c_[p[:, 0]/34, band('turf', np.clip(tv, .02, .98))], None, nn)

@@ -19361,8 +19361,8 @@
     {
       "path": "models/heroes/ddp.glb",
       "watermarkId": "models/heroes/ddp.glb",
-      "sha256": "57d0394aafe01b879b976b37782ebae0695c0e8032a7c5eecb9d65ba25b02351",
-      "bytes": 649388,
+      "sha256": "9e1eb397bed5de05a9ddc14de595802c3daaea918f3f1c24cada4a29d1ab2b35",
+      "bytes": 656228,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
