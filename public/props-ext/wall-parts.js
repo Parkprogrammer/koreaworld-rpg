@@ -17,10 +17,11 @@ import { createTowerFins } from './tower-fins.js';
 import { createNurseries } from './nurseries.js';
 import { createGarages } from './garages.js';
 import { createBathhouses } from './bathhouses.js';
+import { createMotels } from './motels.js';
 
 export function createWallParts(deps, scene) {
   const towers = createTowerFins(deps, scene), relief = createFacadeRelief(deps, scene);
   const parts = [relief, createShopFrames(deps, scene), towers,
-    createAreaStreets(deps, scene), createOfficeRooms(deps.THREE, scene, towers), createHouseGates(deps, scene, relief), createCivicFronts(deps, scene, relief), createStairColumns(deps, scene, relief), createHillStairs(deps, scene), createShopBacks(deps, scene, relief), createDropFittings(deps, scene, relief), createBayGuards(deps, scene, relief), createScaffolds(deps, scene, relief), createParkingTowers(deps, scene, relief), createBuildingArt(deps, scene, relief), createNurseries(deps, scene, relief), createGarages(deps, scene), createBathhouses(deps, scene)];
+    createAreaStreets(deps, scene), createOfficeRooms(deps.THREE, scene, towers), createHouseGates(deps, scene, relief), createCivicFronts(deps, scene, relief), createStairColumns(deps, scene, relief), createHillStairs(deps, scene), createShopBacks(deps, scene, relief), createDropFittings(deps, scene, relief), createBayGuards(deps, scene, relief), createScaffolds(deps, scene, relief), createParkingTowers(deps, scene, relief), createNurseries(deps, scene, relief), createGarages(deps, scene), createBathhouses(deps, scene), createMotels(deps, scene, relief), createBuildingArt(deps, scene, relief)];
   return { dispose() { for (const p of parts) p.dispose(); } };
 }

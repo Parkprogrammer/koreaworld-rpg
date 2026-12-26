@@ -186,6 +186,10 @@ Two green taxis and a white checker cab flank the station entrance. The detailed
 
 Search for **Gyenam-ri Riverside Playground** to face south from the bridge by the stock farm in Sinwon County, South Hwanghae. Take the east bank and follow the white railing past the red shelter and swings. Look between the willows for a concrete octopus on a mound of rocks. [Views and placement](NORTH_PHOTOS.md#gyenam)
 
+놀이터 동쪽 약 65m에 [지붕이 긴 축사](https://www.openstreetmap.org/way/588002201)가 있다. 꽃길과 마름모 무늬 담장 사이를 지나면 벽 아래의 작은 통로가 보인다. 맑거나 흐린 날 오전 7시부터 오후 6시 30분 전까지 새끼돼지들이 우리 안에서 바닥 냄새를 맡고 귀를 움직인다. 겨울과 이른 봄에는 꽃이 없다. [농장 사진](NORTH_PHOTOS.md#gyenam)을 보고 재구성한 장면이다. 우리를 붙인 동과 칸 수, 동물의 수와 시간대는 추정했다.
+
+About 65 m east of the playground, a path between the flowers and a pierced concrete fence leads to the [long gable roof](https://www.openstreetmap.org/way/588002201). Small hatches open onto the runs. In dry weather from 7 am until 6.30 pm the piglets sniff the floor and flick their ears. The flowers die back in winter and early spring. This scene follows [farm photographs](NORTH_PHOTOS.md#gyenam). The choice of shed, pen layout, number of animals and hours outside are estimates.
+
 ### 침촌리 철길건널목 / Chimchon-ri Railway Crossing
 
 **침촌리 철길건널목**을 검색하면 황주군 침촌청년역에서 남서쪽으로 약 400 m 떨어진 건널목 앞 보도에 도착합니다. 길 건너 흰 건널목 초소 옆에서 붉은 경보등이 켜지고 줄무늬 차단봉이 내려오면 보도에서 기다리세요. 열차가 어느 쪽에서 오든 마지막 객차가 건널목을 지나면 차단봉이 올라갑니다. 초소 옆 계단 네 단을 올라 문 앞까지 가 볼 수 있습니다. 밤에는 창 안으로 전등이 보입니다. 실제 운행 시각과는 관계가 없습니다. [위치와 복원 근거](NORTH_PHOTOS.md#chimchon-crossing)
@@ -454,6 +458,20 @@ Search for `Electronics Hall` and look to the right of the steps. A pale blue sc
 [2014년 가을 전람회 사진](NORTH_PHOTOS.md#exhibition-stall)을 바탕으로 한 장면이다. 게임에서는 오전 9시부터 오후 5시 30분 전까지 비와 눈, 폭풍이 없을 때 볼 수 있다. 매대의 자리, 시간, 익명의 성인 두 명과 진열 상품은 연출이다. 실제 행사 일정이나 매점 영업 정보를 나타내지 않는다. 상품을 살 수는 없다.
 
 [Photos of the 2014 autumn fair](NORTH_PHOTOS.md#exhibition-stall) informed this scene. It appears in the game from 09:00 to 17:30 outside rain, snow and storms. The position, hours, two fictional adult figures and goods are illustrative. This scene has no sales, operating schedule or connection to a current business.
+
+### 청진 포항광장 바다 쪽 살림집 / Seaward apartments at Pohang Plaza
+
+청진에서 포항광장의 정원을 지나 바다 쪽을 바라보면 양쪽에 둥근 건물과 주황색 날개동이 서 있다. 광장에 가까운 두 옥상에는 경사 받침이 있는 흰 격자 두 단을 얹었다. 창 아래의 띠, 현관 차양과 옥상 구조는 [공사 중과 완공 뒤 사진](NORTH_PHOTOS.md)을 참고했다.
+
+양쪽 15동과 서쪽 뒤편 1동은 지도에 높이나 층수 기록이 없을 때만 28~40.5m로 추정한다. 건물 평면과 낮은 굴곡 건물은 그대로 뒀다. 옆면과 뒤쪽 높이, 각 창의 간격, 옥상과 출입문은 추정한 외관이다.
+
+Walk past the gardens at Pohang Plaza towards the sea. Rounded apartment ends frame the view. Two stepped lattices on angled arms mark the leading roofs. The ribbons around the windows, entrances and crowns follow [construction and street photographs](NORTH_PHOTOS.md).
+
+The fifteen apartment volumes and a block behind the west row have estimated heights of 28 to 40.5 m, subject to mapped height and floor counts. They retain their street outlines. The winding low podium remains separate. Side and rear heights, window intervals, roof fittings and door locations are estimates.
+
+서쪽 해안의 [긴 건물](https://www.openstreetmap.org/way/104016147)은 135m 추정치에 해당하는 긴 그림자가 위성영상에서 보이지 않는다. 인접한 큰 건물들과 같은 10m 기본값을 썼다. 실제 높이와 용도는 확인되지 않았다.
+
+The [long strip](https://www.openstreetmap.org/way/104016147) on the western shore has no shadow consistent with the 135 m match in the overhead views. It uses the same 10 m fallback as its large neighbours. Its height and use remain unverified.
 
 ### 자전거로 오가는 사람들 / Everyday cyclists
 
