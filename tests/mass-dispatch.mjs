@@ -46,7 +46,7 @@ const over = () => { for (const kind of ['fire', 'hospital']) for (const b of D.
     for (const r of R) if (r.base && !r.job) from.add(r.base.name); for (const e of down) if (/treating|gone/.test(e.state)) helped.add(e.id);
     for (let i = 0; i < t.length; i++) for (let j = 0; j < i; j++) { const p = t[i].ag.motion, q = t[j].ag.motion; const dx = p[4] - q[4], dz = p[6] - q[6]; if (Math.abs(dx * p[7] + dz * p[8]) < 4.5 && Math.abs(dz * p[7] - dx * p[8]) < 2.1) clash++; /* 옆 차로에 나란히 서는 것은 겹친 것이 아니다 */ }
   };
-  await run(75, () => amb >= 25, see); console.log(`out: ${amb} ambulances, ${eng} engines from ${from.size} stations`); over();
+  await run(75, () => amb >= 25 && eng >= 3, see); console.log(`out: ${amb} ambulances, ${eng} engines from ${from.size} stations`); over();
   assert.ok(amb >= 20, `구급차 ${amb}`); assert.ok(eng >= 3, `소방차 ${eng}`);
   assert.ok(T.agents.length > rest); assert.equal(new Set(T.agents).size, T.agents.length); { const o = T.agents.filter(a => /ambulance|firetruck/.test(a.kind)).map(a => a.order); assert.equal(new Set(o).size, o.length, '차례가 겹치지 않는다'); }
   await run(300, () => helped.size >= 27, see); console.log(`there at once ${there}, helped ${helped.size} of 30, ${from.size} stations, ${clash} overlaps, refused ${JSON.stringify(D.stats.refused)}, ended ${JSON.stringify(D.stats.ended)}`);
