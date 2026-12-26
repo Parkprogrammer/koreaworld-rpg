@@ -24,12 +24,14 @@ import {
   scrubPersonaText,
   validatePersonaCorpus,
   importPersonasFromJsonl,
+  exportPersonasToNemotronJsonl,
   isBlockedPoliticianName,
   BLOCKED_POLITICIAN_NAMES,
 } from '../scripts/import-kr-personas.mjs';
 import {
   loadPersonaCorpus,
   lookupDeepPersona,
+  filterDeepPersonas,
   getPersonaCorpusStats,
   loadPanelBenchmarkCells,
   resolveBenchmarkCell,
@@ -106,22 +108,38 @@ function httpReq(port, method, reqPath, bodyObj = null, rawBody = null) {
 {
   assert.ok(fs.existsSync(DEFAULT_CORPUS_PATH), 'kr-deep-personas.json must exist');
   const rawDisk = fs.readFileSync(DEFAULT_CORPUS_PATH, 'utf8');
-  assert.ok(Buffer.byteLength(rawDisk, 'utf8') < 1300000, 'kr-deep-personas.json must be < 1.3 MB');
+  const diskBytes = Buffer.byteLength(rawDisk, 'utf8');
+  assert.ok(diskBytes <= 450000, `kr-deep-personas.json must be <= 450 KB (got ${diskBytes} B)`);
   assert.ok(!BANNED_RE.test(rawDisk), 'kr-deep-personas.json must have zero banned punctuation');
 
   const rebuilt = serializeDeepPersonaCorpus(buildDeepPersonaCorpus({ seed: 2026, count: 360 }));
   assert.equal(rawDisk, rebuilt, 'deterministic rebuild must be bit-identical');
 
   const parsed = JSON.parse(rawDisk);
+  assert.equal(parsed.schema, 'koop-kr-deep-personas/2');
+  assert.equal(parsed.version, 2);
   assertNoNegZero(parsed, 'kr-deep-personas');
-  const val = validatePersonaCorpus(parsed, { strictStratification: true, expectedCount: 360 });
+  const val = validatePersonaCorpus(parsed, { strictStratification: true, expectedCount: 360, diskBytes });
   assert.equal(val.ok, true, `corpus validation errors: ${val.errors.join('; ')}`);
+  assert.equal(val.metrics.schemaVersion, 2);
+  assert.equal(val.metrics.diskBytes, diskBytes);
   assert.equal(val.metrics.count, 360);
   assert.equal(val.metrics.sidoCovered, 17);
   assert.equal(val.metrics.seoulGuCovered, 25);
+  assert.equal(val.metrics.uniqueProseCount, 360);
+  assert.equal(val.metrics.pgmViolations, 0);
   assert.ok(val.metrics.kosisAgeBandTvd <= 0.01, `ageBand TVD too high: ${val.metrics.kosisAgeBandTvd}`);
   assert.ok(val.metrics.kosisSidoTvd <= 0.01, `sido TVD too high: ${val.metrics.kosisSidoTvd}`);
   assert.ok(val.metrics.lambdaSd >= 0.30, `lambda SD too narrow: ${val.metrics.lambdaSd}`);
+
+  // Korean housingTenure alias filtering & new v2 PGM filters
+  assert.equal(filterDeepPersonas({ housingTenure: '자가' }).length, filterDeepPersonas({ housingTenure: 'owner' }).length);
+  assert.equal(filterDeepPersonas({ housingTenure: '전세' }).length, filterDeepPersonas({ housingTenure: 'jeonse' }).length);
+  assert.equal(filterDeepPersonas({ housingTenure: '월세' }).length, filterDeepPersonas({ housingTenure: 'wolse' }).length);
+  assert.equal(filterDeepPersonas({ housingTenure: '가족동거' }).length, filterDeepPersonas({ housingTenure: 'family' }).length);
+  assert.ok(filterDeepPersonas({ housingType: '아파트' }).length > 50);
+  assert.ok(filterDeepPersonas({ maritalStatus: '기혼' }).length > 50);
+  assert.ok(filterDeepPersonas({ educationLevel: '대졸' }).length > 50);
 }
 
 // =========================================================================
@@ -191,25 +209,89 @@ function httpReq(port, method, reqPath, bodyObj = null, rawBody = null) {
   assert.equal(imp.rejectedMalformed, 1);
   assert.equal(imp.corpus.personas[0].sido, '서울');
   assert.equal(imp.corpus.personas[0].gu, '강남구');
+  assert.equal(imp.corpus.personas[0].housingType, '원룸고시원');
+  assert.equal(imp.corpus.personas[0].housingTenure, 'wolse');
+  assert.equal(imp.compactCorpus.schema, 'koop-kr-deep-personas/2');
   assert.ok(!BANNED_RE.test(JSON.stringify(imp.corpus)), 'imported corpus must have zero banned punct');
+
+  // Nemotron 26-column rich row import + exportPersonasToNemotronJsonl round-trip
+  const nemotron26Row = JSON.stringify({
+    uuid: 'npk-rich-001',
+    name: '김민수',
+    age: 34,
+    sex: '남성',
+    province: '서울특별시',
+    city: '송파구',
+    marital_status: '기혼',
+    education_level: '대졸',
+    occupation: '데이터 분석가',
+    family_type: '맞벌이 가구',
+    housing_type: '아파트',
+    housing_tenure: '전세',
+    hobbies_and_interests: '러닝, 독서',
+    skills_and_expertise: '데이터 분석, 문서 자동화',
+    career_goals_and_ambitions: '팀장 승진과 주거 안정',
+    persona: '서울 송파구 전세 아파트에 사는 34세 시민이다. 꼼꼼하게 계획을 세우며 주말이면 러닝을 즐긴다.',
+    professional_persona: 'IT 분야 데이터 분석가로 문서 자동화 역량을 쌓아 팀장 승진을 준비한다.',
+    daily_civic_persona: '생활비를 알뜰히 관리하며 이웃과 잘 지내고 생성형 AI로 소식을 챙긴다.',
+  });
+  const impRich = importPersonasFromJsonl(nemotron26Row, { license: 'CC-BY-4.0', source: 'nemotron-26col' });
+  assert.equal(impRich.ok, true);
+  assert.equal(impRich.importedCount, 1);
+  assert.equal(impRich.corpus.personas[0].gu, '송파구');
+  assert.equal(impRich.corpus.personas[0].housingType, '아파트');
+  assert.equal(impRich.corpus.personas[0].housingTenure, 'jeonse');
+  assert.equal(impRich.corpus.personas[0].maritalStatus, '기혼');
+  assert.equal(impRich.corpus.personas[0].educationLevel, '대졸');
+  assert.deepEqual(impRich.corpus.personas[0].skills, ['데이터 분석', '문서 자동화']);
+  const exportedJsonl = exportPersonasToNemotronJsonl(impRich.compactCorpus);
+  assert.ok(!BANNED_RE.test(exportedJsonl), 'exported Nemotron JSONL must have zero banned punct');
+  const expRow = JSON.parse(exportedJsonl.trim());
+  assert.equal(expRow.uuid, 'npk-rich-001');
+  assert.equal(expRow.province, '서울');
+  assert.equal(expRow.city, '송파구');
+  assert.equal(expRow.housing_type, '아파트');
+  assert.equal(expRow.housing_tenure, 'jeonse');
+  assert.ok(expRow.persona && expRow.professional_persona && expRow.daily_civic_persona);
+  const reImp = importPersonasFromJsonl(exportedJsonl, { license: 'CC-BY-4.0', source: 'nemotron-rt' });
+  assert.equal(reImp.ok, true);
+  assert.equal(reImp.importedCount, 1);
 
   // Reject disallowed top-level license
   const badLic = importPersonasFromJsonl(sampleJsonl, { license: 'PROPRIETARY' });
   assert.equal(badLic.ok, false);
   assert.equal(badLic.error, 'unsupported_license');
 
-  // CLI --check and --import --out to temp dir
+  // CLI --check, --import --out (compact v2), and --export-nemotron to temp dir
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'koop-personas-test-'));
   try {
     const tmpIn = path.join(tmpDir, 'in.jsonl');
     const tmpOut = path.join(tmpDir, 'out.json');
+    const tmpExport = path.join(tmpDir, 'exported.jsonl');
     fs.writeFileSync(tmpIn, sampleJsonl, 'utf8');
     const chkOut = JSON.parse(execFileSync('node', ['scripts/import-kr-personas.mjs', '--check'], { cwd: REPO_ROOT, encoding: 'utf8' }));
     assert.equal(chkOut.ok, true);
+    assert.ok(chkOut.bytes <= 450000);
+    assert.equal(chkOut.metrics.schemaVersion, 2);
+    assert.equal(chkOut.metrics.uniqueProseCount, 360);
+    assert.equal(chkOut.metrics.pgmViolations, 0);
+
     const impOut = JSON.parse(execFileSync('node', ['scripts/import-kr-personas.mjs', '--import', tmpIn, '--out', tmpOut], { cwd: REPO_ROOT, encoding: 'utf8' }));
     assert.equal(impOut.ok, true);
+    assert.equal(impOut.schema, 'koop-kr-deep-personas/2');
     assert.equal(impOut.importedCount, 2);
     assert.ok(fs.existsSync(tmpOut));
+    const diskV2 = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
+    assert.equal(diskV2.schema, 'koop-kr-deep-personas/2');
+    assert.equal(validatePersonaCorpus(diskV2, { strictStratification: false }).ok, true);
+
+    const expOut = JSON.parse(execFileSync('node', ['scripts/import-kr-personas.mjs', '--export-nemotron', tmpExport], { cwd: REPO_ROOT, encoding: 'utf8' }));
+    assert.equal(expOut.ok, true);
+    assert.equal(expOut.count, 360);
+    assert.ok(fs.existsSync(tmpExport));
+    const expText = fs.readFileSync(tmpExport, 'utf8');
+    assert.ok(!BANNED_RE.test(expText));
+    assert.equal(expText.trim().split('\n').length, 360);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -535,6 +617,68 @@ function httpReq(port, method, reqPath, bodyObj = null, rawBody = null) {
     assert.equal(ps.json.sidoCount, 17);
     assert.equal(ps.json.seoulGuCount, 25);
     assert.equal(ps.json.promotedHotCount, 1);
+    assert.equal(ps.json.schema, 'koop-kr-deep-personas/2');
+    assert.equal(ps.json.schemaVersion, 2);
+    assert.ok(ps.json.diskBytes > 0 && ps.json.diskBytes <= 450000);
+    assert.ok(ps.json.bytesPerPersona > 0 && ps.json.bytesPerPersona <= 1250);
+    assert.equal(ps.json.hasProseNarratives, true);
+    assert.deepEqual(ps.json.modules, ['pgm', 'psyche', 'bounded', 'history', 'narrative', 'interview', 'prompt']);
+    assert.ok(ps.json.housingTypeCounts && ps.json.maritalStatusCounts && ps.json.educationLevelCounts);
+
+    // GET /personas/sample: read-only, omitted id -> kr-p-001, prose|nemotron|full, 404 unknown, 400 hostile
+    const hotBeforeSample = ms.hot.size;
+    const sampleDefault = await httpReq(port, 'GET', '/personas/sample');
+    assert.equal(sampleDefault.status, 200);
+    assert.equal(sampleDefault.json.ok, true);
+    assert.equal(sampleDefault.json.id, 'kr-p-001');
+    assert.equal(sampleDefault.json.format, 'prose');
+    assert.equal(sampleDefault.json.schemaVersion, 2);
+    assert.equal(sampleDefault.json.liveMutated, false);
+    assert.ok(sampleDefault.json.persona.narratives.persona.length > 20);
+    assert.ok(sampleDefault.json.persona.systemPrompt.length > 30);
+    assert.ok(!BANNED_RE.test(sampleDefault.text));
+
+    const sampleNem = await httpReq(port, 'GET', '/personas/sample?id=kr-p-002&format=nemotron');
+    assert.equal(sampleNem.status, 200);
+    assert.equal(sampleNem.json.ok, true);
+    assert.equal(sampleNem.json.id, 'kr-p-002');
+    assert.equal(sampleNem.json.format, 'nemotron');
+    assert.equal(sampleNem.json.liveMutated, false);
+    assert.equal(sampleNem.json.persona.uuid, 'kr-p-002');
+    assert.ok(sampleNem.json.persona.professional_persona.length > 15);
+    assert.ok(!BANNED_RE.test(sampleNem.text));
+
+    const sampleFull = await httpReq(port, 'GET', '/personas/sample?id=kr-p-003&format=full');
+    assert.equal(sampleFull.status, 200);
+    assert.equal(sampleFull.json.ok, true);
+    assert.equal(sampleFull.json.id, 'kr-p-003');
+    assert.equal(sampleFull.json.format, 'full');
+    assert.equal(sampleFull.json.liveMutated, false);
+    assert.equal(sampleFull.json.persona.interview.questions.length, 10);
+    assert.equal(sampleFull.json.persona.behavioralHistory.length, 6);
+    assert.ok(!BANNED_RE.test(sampleFull.text));
+
+    const sample404 = await httpReq(port, 'GET', '/personas/sample?id=kr-p-999');
+    assert.equal(sample404.status, 404);
+    assert.equal(sample404.json.ok, false);
+    assert.equal(sample404.json.error, 'not_found');
+
+    for (const badPath of [
+      '/personas/sample?format=xml',
+      '/personas/sample?format=',
+      '/personas/sample?id=',
+      '/personas/sample?id=__proto__',
+      '/personas/sample?id=../etc',
+      '/personas/sample?id=kr-p-001&extra=1',
+      '/personas/sample?id=kr-p-001&id=kr-p-002',
+      '/personas/sample?format=prose&format=full',
+      '/personas/sample?id=bad%E2%80%94id',
+    ]) {
+      const badRes = await httpReq(port, 'GET', badPath);
+      assert.equal(badRes.status, 400, `expected 400 for ${badPath}, got ${badRes.status}`);
+      assert.equal(badRes.json.error, 'bad_request');
+    }
+    assert.equal(ms.hot.size, hotBeforeSample, 'GET /personas/sample must never promote minds into ms.hot');
 
     const tpls = await httpReq(port, 'GET', '/decision-studio/templates');
     assert.equal(tpls.status, 200);
@@ -694,16 +838,26 @@ function httpReq(port, method, reqPath, bodyObj = null, rawBody = null) {
   for (const blockedName of ['안철수', '강만수', '한동훈', '한덕수', '조정훈', '전혜숙']) {
     assert.equal(isBlockedPoliticianName(blockedName), true, `expected ${blockedName} in blocklist`);
   }
+  // NFC + Unicode format-character bypass hardening (Hangul NFD, soft-hyphen, word-joiner, LRM, CGJ)
+  for (const obfuscated of [
+    '안철수'.normalize('NFD'),
+    '안\u00AD철\u2060수',
+    '한\u200E동\u034F훈',
+    '이'.normalize('NFD') + '\u00AD' + '재명'.normalize('NFD'),
+  ]) {
+    assert.equal(isBlockedPoliticianName(obfuscated), true, `obfuscated blocked name must be caught`);
+  }
   const polJsonl = [
     JSON.stringify({ id: 'pol-1', name: '안철수', age: 52, sex: '남성', sido: '서울', gu: '강남구' }),
     JSON.stringify({ id: 'pol-2', name: '강만수', age: 68, sex: '남성', sido: '서울', gu: '서초구' }),
     JSON.stringify({ id: 'pol-3', name: '한동훈', age: 51, sex: '남성', sido: '서울', gu: '강남구' }),
+    JSON.stringify({ id: 'pol-4', name: '안\u00AD철\u2060수'.normalize('NFD'), age: 52, sex: '남성', sido: '서울', gu: '강남구' }),
     JSON.stringify({ id: 'clean-1', name: '김도윤', age: 31, sex: '남성', sido: '서울', gu: '마포구' }),
   ].join('\n');
   const polImp = importPersonasFromJsonl(polJsonl, { license: 'CC-BY-4.0', source: 'pol-check' });
   assert.equal(polImp.ok, true);
   assert.equal(polImp.importedCount, 1);
-  assert.equal(polImp.rejectedPolitician, 3);
+  assert.equal(polImp.rejectedPolitician, 4);
   assert.equal(polImp.corpus.personas[0].id, 'clean-1');
 
   // validatePersonaCorpus rejects a corpus containing a blocked politician name

@@ -1,11 +1,21 @@
 // Lazy, read-only, deep-frozen loader for KO-OP deep Korean synthetic persona corpus
-// (research/seoulsim/data/kr-deep-personas.json) and verified measured: true panel benchmark cells
-// (research/seoulsim/data/kr-panel-benchmark-cells.json).
-// Strict leaf module: imports ONLY Node built-ins (node:fs, node:path, node:url).
+// (research/seoulsim/data/kr-deep-personas.json, compact v2 or legacy v1) and verified
+// measured: true panel benchmark cells (research/seoulsim/data/kr-panel-benchmark-cells.json).
 // Never reads disk on module import; zero memory bloat for unpromoted citizen IDs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  SCHEMA_V1,
+  SCHEMA_V2,
+  cleanZero,
+  decodeCompactCorpus,
+} from './persona-modules/codec-compact.mjs';
+import {
+  synthesizeInterview,
+  buildPersonaPrompt,
+} from './persona-modules/narrative-ko.mjs';
+import { PERSONA_MODULE_NAMES } from './persona-modules/index.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(HERE, '../data');
@@ -42,8 +52,24 @@ const SIDO_NORMALIZE = Object.freeze({
   '제주특별자치도': '제주', '제주도': '제주', 'jeju': '제주',
 });
 
+const TENURE_NORMALIZE = Object.freeze(Object.assign(Object.create(null), {
+  owner: 'owner',
+  jeonse: 'jeonse',
+  wolse: 'wolse',
+  family: 'family',
+  '자가': 'owner',
+  '전세': 'jeonse',
+  '월세': 'wolse',
+  '가족동거': 'family',
+  '가족 거주': 'family',
+  '가족거주': 'family',
+  '가족': 'family',
+}));
+
 const corpusCache = new Map();
 const benchmarkCache = new Map();
+const lazyInterviewCache = new WeakMap();
+const lazyPromptCache = new WeakMap();
 
 function deepFreeze(obj, seen = new Set()) {
   if (!obj || typeof obj !== 'object' || seen.has(obj)) return obj;
@@ -111,83 +137,116 @@ export function isPersonaCorpusLoaded(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
   return corpusCache.has(key) && Boolean(corpusCache.get(key)?.loaded);
 }
 
-export function loadPersonaCorpus(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
-  const key = normalizePathKey(filePath, DEFAULT_PERSONA_CORPUS_PATH);
-  if (!key) {
-    return Object.freeze({
-      loaded: false,
-      schema: null,
-      count: 0,
-      synthetic: true,
-      estimated: true,
-      piiFree: true,
-      license: null,
-      stratificationSummary: Object.freeze({}),
-      personas: Object.freeze([]),
-      byId: EMPTY_READONLY_MAP,
+function createUnloadedEntry() {
+  return Object.freeze({
+    loaded: false,
+    schema: null,
+    schemaVersion: 0,
+    diskBytes: 0,
+    hasProseNarratives: false,
+    count: 0,
+    synthetic: true,
+    estimated: true,
+    piiFree: true,
+    license: null,
+    stratificationSummary: Object.freeze({}),
+    personas: Object.freeze([]),
+    byId: EMPTY_READONLY_MAP,
+  });
+}
+
+function attachLazyGetters(p) {
+  if (!Object.hasOwn(p, 'interview')) {
+    Object.defineProperty(p, 'interview', {
+      get() {
+        if (lazyInterviewCache.has(p)) return lazyInterviewCache.get(p);
+        const built = deepFreeze(synthesizeInterview(p));
+        lazyInterviewCache.set(p, built);
+        return built;
+      },
+      enumerable: false,
+      configurable: false,
     });
   }
+  if (p.narratives && typeof p.narratives === 'object' && !Array.isArray(p.narratives)) {
+    if (!Object.hasOwn(p.narratives, 'systemPrompt')) {
+      Object.defineProperty(p.narratives, 'systemPrompt', {
+        get() {
+          if (lazyPromptCache.has(p)) return lazyPromptCache.get(p);
+          const prompt = buildPersonaPrompt(p, { style: 'compact' });
+          lazyPromptCache.set(p, prompt);
+          return prompt;
+        },
+        enumerable: false,
+        configurable: false,
+      });
+    }
+  }
+}
+
+export function loadPersonaCorpus(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
+  const key = normalizePathKey(filePath, DEFAULT_PERSONA_CORPUS_PATH);
+  if (!key) return createUnloadedEntry();
   if (corpusCache.has(key)) return corpusCache.get(key);
 
   let entry;
   try {
     if (!fs.existsSync(key)) {
-      entry = Object.freeze({
-        loaded: false,
-        schema: null,
-        count: 0,
-        synthetic: true,
-        estimated: true,
-        piiFree: true,
-        license: null,
-        stratificationSummary: Object.freeze({}),
-        personas: Object.freeze([]),
-        byId: EMPTY_READONLY_MAP,
-      });
+      entry = createUnloadedEntry();
     } else {
-      const parsed = JSON.parse(fs.readFileSync(key, 'utf8'));
-      const rawList = Array.isArray(parsed?.personas) ? parsed.personas : [];
+      const rawText = fs.readFileSync(key, 'utf8');
+      const diskBytes = Buffer.byteLength(rawText, 'utf8');
+      const parsed = JSON.parse(rawText);
+      const isKnownSchema = parsed?.schema === SCHEMA_V2 || parsed?.schema === SCHEMA_V1;
+      const decoded = isKnownSchema ? decodeCompactCorpus(parsed, { includeInterview: false }) : parsed;
+      const rawList = Array.isArray(decoded?.personas) ? decoded.personas : [];
       const internalById = new Map();
       const frozenPersonas = [];
+      let proseCount = 0;
+
       for (let i = 0; i < rawList.length; i++) {
         if (!Object.hasOwn(rawList, i)) continue;
         const p = rawList[i];
         if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.id) continue;
+        attachLazyGetters(p);
         deepFreeze(p);
+        if (
+          typeof p.narratives?.persona === 'string' && p.narratives.persona.length > 0
+          && typeof p.narratives?.professional === 'string' && p.narratives.professional.length > 0
+          && typeof p.narratives?.dailyCivic === 'string' && p.narratives.dailyCivic.length > 0
+        ) {
+          proseCount += 1;
+        }
         frozenPersonas.push(p);
         internalById.set(p.id, p);
       }
       Object.freeze(frozenPersonas);
-      const strat = parsed?.stratificationSummary && typeof parsed.stratificationSummary === 'object'
-        ? deepFreeze(parsed.stratificationSummary)
+      const strat = decoded?.stratificationSummary && typeof decoded.stratificationSummary === 'object'
+        ? deepFreeze(decoded.stratificationSummary)
         : Object.freeze({});
+      const schemaStr = typeof parsed?.schema === 'string' ? parsed.schema : null;
+      const schemaVersion = schemaStr === SCHEMA_V2
+        ? 2
+        : (schemaStr === SCHEMA_V1 ? 1 : (Number.isInteger(parsed?.version) ? parsed.version : 0));
       entry = Object.freeze({
         loaded: frozenPersonas.length > 0,
-        schema: typeof parsed?.schema === 'string' ? parsed.schema : null,
+        schema: schemaStr,
+        schemaVersion,
+        diskBytes,
+        hasProseNarratives: frozenPersonas.length > 0 && proseCount === frozenPersonas.length,
         count: frozenPersonas.length,
         synthetic: Boolean(parsed?.synthetic ?? true),
         estimated: Boolean(parsed?.estimated ?? true),
         piiFree: Boolean(parsed?.piiFree ?? true),
         license: typeof parsed?.license === 'string' ? parsed.license : 'CC-BY-4.0',
-        provenance: parsed?.provenance ? deepFreeze(parsed.provenance) : Object.freeze({}),
+        provenance: decoded?.provenance ? deepFreeze(decoded.provenance) : Object.freeze({}),
         stratificationSummary: strat,
         personas: frozenPersonas,
         byId: createReadOnlyMapView(internalById),
       });
     }
   } catch {
-    entry = Object.freeze({
-      loaded: false,
-      schema: null,
-      count: 0,
-      synthetic: true,
-      estimated: true,
-      piiFree: true,
-      license: null,
-      stratificationSummary: Object.freeze({}),
-      personas: Object.freeze([]),
-      byId: EMPTY_READONLY_MAP,
-    });
+    entry = createUnloadedEntry();
   }
   corpusCache.set(key, entry);
   return entry;
@@ -206,12 +265,15 @@ export function cloneDeepPersonaForMind(persona) {
   const profile = {
     name: persona.name,
     age: persona.age,
+    birthYear: Number.isFinite(persona.birthYear) ? persona.birthYear : (Number.isFinite(persona.age) ? 2026 - persona.age : null),
     ageBand: persona.ageBand,
     sex: persona.sex === '여성' ? '여' : '남',
     sido: persona.sido,
     gu: persona.gu ?? null,
     region,
     sigunguType: persona.sigunguType || null,
+    maritalStatus: persona.maritalStatus ?? null,
+    educationLevel: persona.educationLevel ?? null,
     job: persona.job,
     ksco: persona.ksco ?? null,
     ksic: persona.ksic ?? null,
@@ -220,6 +282,7 @@ export function cloneDeepPersonaForMind(persona) {
     inc: persona.incManKrw,
     householdType: persona.householdType,
     fz: persona.fz,
+    housingType: persona.housingType ?? null,
     housingTenure: persona.housingTenure,
     dsrRatio: persona.dsrRatio,
     workH: persona.workH,
@@ -227,18 +290,21 @@ export function cloneDeepPersonaForMind(persona) {
     emp: Boolean(persona.employed),
     speechRegister: persona.speechRegister,
     hobbies: Array.isArray(persona.hobbies) ? persona.hobbies.slice() : [],
+    skills: Array.isArray(persona.skills) ? persona.skills.slice() : [],
+    careerGoal: persona.careerGoal ?? null,
     deepPersonaId: persona.id,
     estimated: true,
   };
 
-  const transcript = Array.isArray(persona.interview?.questions)
-    ? persona.interview.questions.map(q => ({ q: q.q, text: q.text, a: q.a }))
+  const iv = persona.interview;
+  const transcript = Array.isArray(iv?.questions)
+    ? iv.questions.map(q => ({ q: q.q, text: q.text, a: q.a }))
     : [];
-  const reflections = persona.interview?.reflections
+  const reflections = iv?.reflections
     ? {
-        psychologist: persona.interview.reflections.psychologist,
-        economist: persona.interview.reflections.economist,
-        sociologist: persona.interview.reflections.sociologist,
+        psychologist: iv.reflections.psychologist,
+        economist: iv.reflections.economist,
+        sociologist: iv.reflections.sociologist,
       }
     : null;
   const behavioralHistory = Array.isArray(persona.behavioralHistory)
@@ -259,6 +325,16 @@ export function cloneDeepPersonaForMind(persona) {
       }
     : null;
   const digitalAdoption = persona.digitalAdoption ? { ...persona.digitalAdoption } : null;
+  const narratives = persona.narratives && typeof persona.narratives === 'object'
+    ? {
+        persona: persona.narratives.persona ?? '',
+        professional: persona.narratives.professional ?? '',
+        dailyCivic: persona.narratives.dailyCivic ?? '',
+        systemPrompt: typeof persona.narratives.systemPrompt === 'string' && persona.narratives.systemPrompt
+          ? persona.narratives.systemPrompt
+          : buildPersonaPrompt(persona, { style: 'compact' }),
+      }
+    : null;
 
   return {
     id: persona.id,
@@ -269,6 +345,7 @@ export function cloneDeepPersonaForMind(persona) {
     boundedRationality,
     psyche,
     digitalAdoption,
+    narratives,
   };
 }
 
@@ -306,6 +383,15 @@ function normalizeSexFilter(val) {
   return s;
 }
 
+function normalizeTenureFilter(val) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  const low = s.toLowerCase();
+  if (Object.hasOwn(TENURE_NORMALIZE, s)) return TENURE_NORMALIZE[s];
+  if (Object.hasOwn(TENURE_NORMALIZE, low)) return TENURE_NORMALIZE[low];
+  return s;
+}
+
 export function filterDeepPersonas(filter = {}, filePath = DEFAULT_PERSONA_CORPUS_PATH) {
   const corpus = loadPersonaCorpus(filePath);
   const f = filter && typeof filter === 'object' ? filter : {};
@@ -326,7 +412,10 @@ export function filterDeepPersonas(filter = {}, filePath = DEFAULT_PERSONA_CORPU
   }
   const sexes = toFilterList(f.sex)?.map(normalizeSexFilter);
   const incomeTiers = toFilterList(f.incomeTier);
-  const housingTenures = toFilterList(f.housingTenure);
+  const housingTenures = toFilterList(f.housingTenure)?.map(normalizeTenureFilter);
+  const housingTypes = toFilterList(f.housingType);
+  const maritalStatuses = toFilterList(f.maritalStatus);
+  const educationLevels = toFilterList(f.educationLevel);
   const householdTypes = toFilterList(f.householdType);
   const ksics = toFilterList(f.ksic || f.ksicCode)?.map(x => String(x).toUpperCase());
   const kscos = toFilterList(f.ksco);
@@ -343,6 +432,9 @@ export function filterDeepPersonas(filter = {}, filePath = DEFAULT_PERSONA_CORPU
     if (sexes && !sexes.includes(p.sex)) continue;
     if (incomeTiers && !incomeTiers.includes(p.incomeTier)) continue;
     if (housingTenures && !housingTenures.includes(p.housingTenure)) continue;
+    if (housingTypes && (!p.housingType || !housingTypes.includes(p.housingType))) continue;
+    if (maritalStatuses && (!p.maritalStatus || !maritalStatuses.includes(p.maritalStatus))) continue;
+    if (educationLevels && (!p.educationLevel || !educationLevels.includes(p.educationLevel))) continue;
     if (householdTypes && !householdTypes.includes(p.householdType)) continue;
     if (ksics) {
       const pCode = (p.ksicCode || '').toUpperCase();
@@ -368,6 +460,9 @@ export function getPersonaCorpusStats(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
   const ageBandCounts = {};
   const incomeTierCounts = {};
   const housingTenureCounts = {};
+  const housingTypeCounts = {};
+  const maritalStatusCounts = {};
+  const educationLevelCounts = {};
   const householdTypeCounts = {};
   const sexCounts = {};
   const speechRegisterCounts = {};
@@ -379,15 +474,28 @@ export function getPersonaCorpusStats(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
     if (p.ageBand) ageBandCounts[p.ageBand] = (ageBandCounts[p.ageBand] || 0) + 1;
     if (p.incomeTier) incomeTierCounts[p.incomeTier] = (incomeTierCounts[p.incomeTier] || 0) + 1;
     if (p.housingTenure) housingTenureCounts[p.housingTenure] = (housingTenureCounts[p.housingTenure] || 0) + 1;
+    if (p.housingType) housingTypeCounts[p.housingType] = (housingTypeCounts[p.housingType] || 0) + 1;
+    if (p.maritalStatus) maritalStatusCounts[p.maritalStatus] = (maritalStatusCounts[p.maritalStatus] || 0) + 1;
+    if (p.educationLevel) educationLevelCounts[p.educationLevel] = (educationLevelCounts[p.educationLevel] || 0) + 1;
     if (p.householdType) householdTypeCounts[p.householdType] = (householdTypeCounts[p.householdType] || 0) + 1;
     if (p.sex) sexCounts[p.sex] = (sexCounts[p.sex] || 0) + 1;
     if (p.speechRegister) speechRegisterCounts[p.speechRegister] = (speechRegisterCounts[p.speechRegister] || 0) + 1;
   }
 
+  const diskBytes = Number.isFinite(corpus.diskBytes) ? corpus.diskBytes : 0;
+  const bytesPerPersona = corpus.count > 0
+    ? cleanZero(Math.round((diskBytes / corpus.count) * 10) / 10)
+    : 0;
+
   return {
     ok: corpus.loaded,
     loaded: corpus.loaded,
     schema: corpus.schema,
+    schemaVersion: corpus.schemaVersion ?? 0,
+    diskBytes,
+    bytesPerPersona,
+    hasProseNarratives: Boolean(corpus.hasProseNarratives),
+    modules: corpus.loaded ? PERSONA_MODULE_NAMES.slice() : [],
     count: corpus.count,
     sidoCount: Object.keys(sidoCounts).length,
     seoulGuCount: Object.keys(seoulGuCounts).length,
@@ -396,6 +504,9 @@ export function getPersonaCorpusStats(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
     ageBandCounts,
     incomeTierCounts,
     housingTenureCounts,
+    housingTypeCounts,
+    maritalStatusCounts,
+    educationLevelCounts,
     householdTypeCounts,
     sexCounts,
     speechRegisterCounts,

@@ -241,6 +241,7 @@ export const BLOCKED_POLITICIAN_NAMES = new Set([
 const BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']', 'g');
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f-\x9f\ufeff]/g;
 const ZERO_WIDTH_RE = /[\u200B-\u200D\uFEFF]/g;
+const FORMAT_CHAR_RE = /[\p{Cf}\u034F]/gu;
 export const VALID_SIGUNGU_TYPES = Object.freeze(['seoul_gu', 'metro_gu', 'city_si', 'county_gun', 'special_city']);
 const WHITE_COLLAR_KSCO = new Set(['관리자', '전문가', '사무']);
 const KSIC_ALLOWED_MACHINE = new Set(['UTIL', 'MFG', 'CON', 'TRANS', 'BIZ']);
@@ -263,10 +264,12 @@ function scrubPgmName(raw) {
   if (typeof raw !== 'string') return '';
   let out = typeof raw.toWellFormed === 'function' ? raw.toWellFormed() : raw;
   return out
+    .replace(FORMAT_CHAR_RE, '')
     .replace(ZERO_WIDTH_RE, '')
     .replace(CONTROL_CHAR_RE, '')
     .replace(BANNED_PUNCT_RE, '')
     .replace(/\s+/g, '')
+    .normalize('NFC')
     .trim();
 }
 
@@ -304,9 +307,11 @@ export function isBlockedPublicFigureName(name) {
   if (typeof name !== 'string') return false;
   const s = typeof name.toWellFormed === 'function' ? name.toWellFormed() : name;
   const compact = s
+    .replace(FORMAT_CHAR_RE, '')
     .replace(CONTROL_CHAR_RE, '')
     .replace(ZERO_WIDTH_RE, '')
     .replace(/[\s\p{P}\p{S}]+/gu, '')
+    .normalize('NFC')
     .trim();
   return compact.length > 0 && BLOCKED_POLITICIAN_NAMES.has(compact);
 }
