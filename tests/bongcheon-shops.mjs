@@ -7,9 +7,9 @@ import { check, small } from '../scripts/snu-station/fronts.mjs';
 import { decodeTerrainTile, decodeTerrainOverview } from '../src/chunk-format.js';
 import { ChunkCollider, pointInPoly, sampleTri } from '../src/streamer.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
-import { planChunkSigns } from '../src/signs.js';
+import { planChunkSigns, setSignBrands } from '../src/signs.js';
 import { wallIndex } from '../public/props-ext/storefronts.js';
-import { shopFronts, taken } from '../public/props-ext/shop-frames.js';
+import { shopFronts, shopShut, taken } from '../public/props-ext/shop-frames.js';
 import { doorOf, writer, front, S } from '../public/props-ext/storefront-kit.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url));
@@ -40,7 +40,11 @@ const collider = new ChunkCollider();
 collider.setChunk(key, coll);
 collider.setRoad(key, road);
 const fronts = shopFronts(shop.pos, shop.norm, shop.uv, 0, 0, Infinity);
+const { brands, look } = json('public/data/sign-brands.json');
+setSignBrands(brands, look);
+let open;
 const signs = planChunkSigns(json('public/chunks/s_-5_18.json'), {
+  rooms: (_, always) => { open = always; },
   blds: coll, shop, pip: pointInPoly, heightAt, signFaces: data.signFaces.get(key), signMountCm: manifest.signMountCm?.[key],
 });
 
@@ -65,6 +69,14 @@ for (const [b, edge, i, name, kind] of cases) {
   const bay = first + i * dir, [a, end] = doorOf(w, bay), o = lookup(X, Z, nx, nz)?.bays[i];
   assert.ok(i < n && Math.abs(end - a - .95) < 1e-6);
   assert.equal(o?.win, kind, name);
+  if (b === 581) {
+    // The all-night store and takeaway occupy different bays on a reversed quad.
+    assert.equal(dir, -1);
+    assert.equal(shopShut(face, 0, 1, .22), true);
+    assert.equal(shopShut(face, 0, 1, .22, open), false);
+    assert.equal(shopShut(face, i, 1, .22, open), true);
+    assert.equal(shopShut(face, i, 0, .22, open), false);
+  }
   // A real ground floor sign also takes priority over the generic stair.
   const own = [];
   for (const [f, t, half, , lo, hi, , , label] of signs) {
