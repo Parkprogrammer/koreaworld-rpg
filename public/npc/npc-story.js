@@ -94,7 +94,8 @@ export function create(J, o = {}) {
   // 우리 동네 사정: 사회문제 실험실(__game.social.near)이 계산한 집 칸의 사실에서 하나 (없으면 null)
   function labOf(n, hm, rl, fz, kid, d) {
     let L; try { L = hm?.lat != null ? G()?.social?.near?.(hm.lat, hm.lon) : null; } catch { L = null; } if (!L) return null;
-    const k = L.floodLow >= 30 ? 'flood' : rl === 'r' && L.heatUncovered > 0 ? 'heat' : rl === 'r' && L.heatUncovered === 0 ? 'heatOk'
+    const old = rl === 'r' || rl === 'h' && +n.age >= 65; // 살림하는 어르신도 무더위 쉼터 이야기를 한다
+    const k = L.floodLow >= 30 ? 'flood' : old && L.heatUncovered > 0 ? 'heat' : old && L.heatUncovered === 0 ? 'heatOk'
       : young(n, fz, kid) && L.publicSeatsPerChild != null && L.publicSeatsPerChild < 0.3 ? 'care' : (rl === 'w' || rl === 'n') && d != null && d > 12 ? 'commute' : null;
     return k ? { k, L } : null;
   }
