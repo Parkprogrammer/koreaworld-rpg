@@ -6,6 +6,8 @@
 //   estimates (추정), and the six shapes are common plain ones made for this game, no copy of a real work.
 //   Where: on open level ground beside the wall that looks at the street, never on a road or pavement, before a shop front, in a building, by a
 //   subway exit, or on a tree, lamp, stop, board or parked car, and never where it would close a way through. Each one is solid.
+//   Offices, shops and hotels also keep a public open space with seats (공개공지, Building Act article 43): one or two granite benches with a
+//   wooden top stand beside the work where there is room. Their number and place are estimates (추정).
 //   Drawing: no draw call of its own, the shared street paint (parked-scooter.js) in one multi-draw page with three versions by distance.
 import { rng, shade, shrubby, toGeometry } from '../props/shop-alley-kit.js';
 import { shape } from '../props/shop-alley-shapes.js';
@@ -68,6 +70,18 @@ function bed(k, w, seed) {
   for (let i = 0; i < n * 4; i++) { const u = (i % n / (n - 1) * 2 - 1) * e * .8, q = i / n | 0, v = q & 1 ? e : -e; shrubby(k, q < 2 ? u : v, h - .1, q < 2 ? v : u, .27, .36 + r() * .07, .27, k.lv > 1 ? 60 : 24, k.lv > 1 ? .062 : .1, shade(BOX, 2.1), seed + i, { n: 5, m: 2 }); }
 }
 
+const WOOD = [[.2, .115, .06], [.23, .135, .072], [.18, .1, .052]];
+// granite block with a slatted top; along x, seen from both sides
+function bench(k) {
+  const [l, d, h] = SEAT, a = l / 2, b = d / 2;
+  if (!k.lv) { k.box(-a, a, -.15, h, -b, b, STONE, 'bt'); k.box(-a + .3, a - .3, h - .01, h, -b, b, WOOD[0], 'lrbfk'); return; }
+  k.box(-a + .05, a - .05, -.15, .07, -b + .06, b - .06, DARK, 'bt'); // set back at the foot
+  k.box(-a, a, .07, h - .05, -b, b, STONE, 't');
+  for (const e of [-1, 1]) k.box(e > 0 ? a - .3 : -a, e > 0 ? a : -a + .3, h - .05, h, -b, b, shade(STONE, 1.12), 'b');
+  k.box(-a + .3, a - .3, h - .05, h - .045, -b + .02, b - .02, DARK, 'lrbfk');
+  const n = k.lv > 1 ? 6 : 3, w = (d - .02) / n;
+  for (let i = 0; i < n; i++) k.box(-a + .305, a - .305, h - .045, h, -b + .01 + i * w, -b + .01 + (i + 1) * w - .008, WOOD[i % 3], 'blr');
+}
 // outline of a standing figure in a long coat, foot to neck: [height, half width]
 const BODY = [[0, .84], [.3, .72], [.55, .7], [.78, .98], [.9, .84], [.97, .36], [1, .24]];
 function along(T, v) {
@@ -76,9 +90,11 @@ function along(T, v) {
 }
 /** The six works: 0 open ring of steel, 1 stacked boulders, 2 twisted painted column, 3 steel balls, 4 bronze family, 5 pierced granite disc.
  *  Front toward +z. */
+export const BENCH = 6, SEAT = [2.4, .56, .45]; // length, depth, height
 export const SIZE = [[3, 3.6], [1.7, 2.7], [3, 4.1], [1.9, 3.1], [1.9, 2.7], [3, 3]]; // width of the base, height
 export function work(k, { kind, part }) {
   const lv = k.lv, n = [6, 10, 16][lv], m = [12, 26, 48][lv], low = part !== 1, top = part !== 0; // the base, the piece on it: made in two steps
+  if (kind === BENCH) { if (low) bench(k); return; }
   if (kind === 0) {
     if (low) { bed(k, 3, 11); base(k, .9, .62); }
     if (!top) return;
@@ -180,6 +196,11 @@ export function* artSpot(b, open, road, seed) {
   return best;
 }
 
+// a solid box for the collider: half length a across the front n, half depth c along it
+function slab(x, z, nx, nz, a, c, top) {
+  const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + nz * u * a + nx * v * c, z - nx * u * a + nz * v * c]), xs = P.map(p => p[0]), zs = P.map(p => p[1]);
+  return { pts: new Float32Array(P.flat()), x0: min(...xs), x1: max(...xs), z0: min(...zs), z1: max(...zs), top, art: 1 };
+}
 const FAR = 240, WAIT = 4000;
 export function createBuildingArt({ THREE }, scene, relief) {
   const G = () => globalThis.__game, tiles = new Map(), o = new THREE.Object3D(), col = new THREE.Color(), mat = sharedPaint(THREE, scene, wearProp);
@@ -203,9 +224,13 @@ export function createBuildingArt({ THREE }, scene, relief) {
       if (!q || out.some(p => hypot(p.x - q.x, p.z - q.z) < APART)) continue;
       const w = SIZE[q.kind][0] / 2, ys = [[-w, -w], [w, -w], [w, w], [-w, w], [0, 0]].map(([a, c]) => H(q.x + a, q.z + c)), y = max(...ys);
       if (y - min(...ys) > .3 || !(yield* keepsWay({ x: q.x, z: q.z, ux: q.nz, uz: -q.nx, nx: q.nx, nz: q.nz, w: w * 2, d: w * 2 }, free))) continue;
-      const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => [q.x + (q.nz * a + q.nx * c) * w, q.z + (-q.nx * a + q.nz * c) * w]), xs = P.map(p => p[0]), zs = P.map(p => p[1]);
-      q.y = y - .02;
-      q.solid = { pts: new Float32Array(P.flat()), x0: min(...xs), x1: max(...xs), z0: min(...zs), z1: max(...zs), top: y + SIZE[q.kind][1], art: 1 };
+      q.y = y - .02; q.seats = [];
+      if (b.k !== 1) for (const e of [-1, 1]) {
+        yield;
+        const g = e * (w + 1 + SEAT[0] / 2), X = q.x + q.nz * g, Z = q.z - q.nx * g, a = SEAT[0] / 2 + .3, P = [[-a, -.6], [0, -.6], [a, -.6], [-a, .6], [0, .6], [a, .6]].map(([u, v]) => [X + q.nz * u + q.nx * v, Z - q.nx * u + q.nz * v]), hs = P.map(p => H(...p));
+        if (P.every(p => open(...p)) && max(...hs) - min(...hs) < .1) q.seats.push({ x: X, y: min(...hs), z: Z, solid: slab(X, Z, q.nx, q.nz, SEAT[0] / 2, SEAT[1] / 2, max(...hs) + SEAT[2]) });
+      }
+      q.solid = slab(q.x, q.z, q.nx, q.nz, w, w, y + SIZE[q.kind][1]);
       out.push(q);
     }
     return out;
@@ -215,13 +240,16 @@ export function createBuildingArt({ THREE }, scene, relief) {
     const coll = g.streamer.collider, r = SIZE[q.kind][0] / 2;
     if (clearOf !== coll) { clear = keepClear(scene, coll); clearOf = coll; }
     if (clear.stairs(q.x, q.z, r + 2)) return true;
-    for (const [list, m] of [[g.streamer.boulevardTrees, 1.1], [g.streetlights?.lamps, .5], [g.streetPoles?.items, .5], [g.busStops?.stops, 4], [g.boards?.items, .6], [g.boards?.life?.items, .4], [g.alleyPots?.items, .7], [scene.userData.parkingTowers?.list, 9]]) for (const p of list || []) if (hypot(p.x - q.x, p.z - q.z) < r + m) return true;
+    const met = (x, z, r) => things.some(([list, m]) => (list || []).some(p => hypot(p.x - x, p.z - z) < r + m));
+    const things = [[g.streamer.boulevardTrees, 1.1], [g.streetlights?.lamps, .5], [g.streetPoles?.items, .5], [g.busStops?.stops, 4], [g.boards?.items, .6], [g.boards?.life?.items, .4], [g.alleyPots?.items, .7], [scene.userData.parkingTowers?.list, 9]];
+    if (met(q.x, q.z, r)) return true;
+    q.seats = q.seats.filter(s => !met(s.x, s.z, 1.1) && !clear.stairs(s.x, s.z, 2) && ![-1.1, 0, 1.1].some(e => coll.hits?.({ x: s.x + q.nz * e, z: s.z - q.nx * e }, .35)));
     for (let i = 0; i < 9; i++) { const a = i * PI / 4, e = i < 8 ? r : 0; if (coll.hits?.({ x: q.x + cos(a) * e, z: q.z + sin(a) * e }, .3)) return true; }
     return false;
   }
   function row(kind) {
     if (rows[kind]) return rows[kind];
-    const mesh = new THREE.InstancedMesh(artGeometry(THREE, kind, 1), mat, 12);
+    const mesh = new THREE.InstancedMesh(artGeometry(THREE, kind, 1), mat, 24);
     mesh.name = 'building-art'; mesh.count = 0; mesh.castShadow = mesh.receiveShadow = true;
     mesh.setColorAt(0, col.setRGB(1, 1, 1));
     scene.add(mesh);
@@ -235,12 +263,13 @@ export function createBuildingArt({ THREE }, scene, relief) {
       if (d > FAR) { q.on = !!q.on && d < FAR + 40; q.at = 0; if (!q.on) continue; }
       if (!q.on && performance.now() - (q.at ||= performance.now()) < WAIT) { waiting = true; continue; }
       if (!q.on && (q.off ??= blocked(q, g))) continue;
-      if (!made[q.kind + '-0'] || !made[q.kind + '-1']) { waiting = true; artLater(THREE, q.kind, 1).then(() => artLater(THREE, q.kind, 0)); continue; }
+      const missing = [q.kind, BENCH].find(k => !made[k + '-0'] || !made[k + '-1']);
+      if (missing !== undefined) { waiting = true; artLater(THREE, missing, 1).then(() => artLater(THREE, missing, 0)); continue; }
       if (shown.some(p => hypot(p.x - q.x, p.z - q.z) < APART)) continue; // an estate over two tiles
       q.on = true; shown.push(q);
     }
-    for (let k = 0; k < KINDS; k++) {
-      const own = shown.filter(q => q.kind === k).slice(0, 12);
+    for (let k = 0; k <= BENCH; k++) {
+      const own = (k === BENCH ? shown.flatMap(q => q.seats.map(s => ({ ...s, nx: q.nx, nz: q.nz, id: 0 }))) : shown.filter(q => q.kind === k)).slice(0, 24);
       if (!own.length && !rows[k]) continue;
       const { mesh } = row(k);
       own.forEach((q, i) => {
@@ -251,7 +280,7 @@ export function createBuildingArt({ THREE }, scene, relief) {
       if (own.length) mesh.computeBoundingSphere();
     }
     if (owner !== g.streamer.collider) { owner?.removeExtra(solid); solid = []; owner = g.streamer.collider; }
-    const now = shown.map(q => q.solid);
+    const now = shown.flatMap(q => [q.solid, ...q.seats.map(s => s.solid)]);
     swapExtra(owner, solid, now); solid = now; stats.list = shown;
   }
   // At most 1 ms at a time

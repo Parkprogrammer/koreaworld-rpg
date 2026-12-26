@@ -9,7 +9,7 @@ import { isBldg, pip, segGrid } from '../public/props-ext/alley-life.js';
 import { wallFaces } from '../public/props-ext/facade-relief.js';
 import { wallReader } from '../public/props-ext/house-gates.js';
 import { beforeShop, seedOf, shopStrips } from '../public/props-ext/parking-towers.js';
-import { artGeometry, artLater, artSpot, FLOOR, floors, KINDS, SIZE, wanted } from '../public/props-ext/building-art.js';
+import { BENCH, SEAT, artGeometry, artLater, artSpot, FLOOR, floors, KINDS, SIZE, wanted } from '../public/props-ext/building-art.js';
 
 let last, done;
 const ready = new Promise(r => { done = r; });
@@ -69,4 +69,6 @@ for (let k = 0; k < KINDS; k++) {
     assert.ok(![...g.attributes.position.array, ...g.attributes.normal.array].some(Number.isNaN));
   }
 }
+const seat = [0, 1, 2].map(lv => artGeometry(THREE, BENCH, lv)); seat[2].computeBoundingBox();
+assert.ok(seat[2].index.count / 3 < 150 && seat[0].index.count < seat[1].index.count && Math.abs(seat[2].boundingBox.max.y - SEAT[2]) < .01);
 console.log('PASS building art', { large, placed });
