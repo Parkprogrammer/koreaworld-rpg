@@ -12,6 +12,7 @@ const build=await roadWorker(), grid=segmentGrid(52), rows=[];
 for (const [tx,tz] of [
   [-5,7],[-5,8],[-5,9],[-4,9],[-3,10],[-2,10],
   [14,7],[-16,1],[-16,0],[-13,4],[-15,2],[-15,1],[17,13],[17,14],[16,14],[16,13],
+  [6,10],[7,10],[7,9], // Sinsa fork and the landing south of Hannam Bridge
   [9,4],[9,5],[9,6],[10,5],[10,6],[9,7],[10,7],[11,7]]) {
   const { roads, roadSegs }=build(tx,tz,true);
   for (const r of roads) if (!(r.flags&1) && r.c<=4) grid.add(r);
@@ -35,7 +36,7 @@ for (const [x,z,y,r,,dx=0,dz=0] of SEONGSU_PIERS) if (r) {
 }
 
 const fitted=rows.map(r=>({...r}));
-assert.equal(applyRiverGrades(fitted),84);
+assert.equal(applyRiverGrades(fitted),87);
 
 function height(s,t,x,z) {
   const y=s.r.Y, i=s.k>>1;
@@ -142,4 +143,4 @@ assert.equal(openings,10); // seven fitted by hand, three from src/han-exits.js
     }
   }
 }
-console.log('Han north bank and Tancheon',joints,'joints',openings,'openings',checks,'crossing directions',probes,'samples',smallest.toFixed(2),'m minimum');
+console.log('Han riverbanks, Sinsa and Tancheon',joints,'joints',openings,'openings',checks,'crossing directions',probes,'samples',smallest.toFixed(2),'m minimum');
