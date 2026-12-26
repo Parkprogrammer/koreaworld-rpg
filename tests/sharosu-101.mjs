@@ -3,9 +3,11 @@
 // signs, including the blade projecting immediately left of the round pane.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { Raycaster, Scene, Vector3 } from 'three';
 import { inspectGlb } from '../public/contribute/asset-checks.mjs';
+import { checkLocalGlb } from '../scripts/validate-assets.mjs';
 import { heightAt } from '../scripts/bake-props.mjs';
 import { sharosu101Site } from '../scripts/gen-sharosu-101.mjs';
 import '../scripts/lib/world-static.mjs';
@@ -30,6 +32,10 @@ assert.ok(!JSON.parse(read('data/world-static.json')).heroLandmarks.some(m => m.
 assert.equal(JSON.parse(read('i18n/en.json'))[hero.name], '101 Gwanak-ro 14-gil');
 
 const glb = read(path), stats = inspectGlb(glb);
+// The retail generator packs the mesh for the landmark decoder. Validate
+// every buffer view with the actual browser decoder as well as the budgets.
+const file = new URL('../public/' + path, import.meta.url);
+assert.deepEqual((await checkLocalGlb(glb, fileURLToPath(file), 'landmark')).errors, []);
 assert.equal(stats.drawCalls, 1);
 assert.equal(stats.materials, 1);
 assert.ok(stats.tris <= 6000 && stats.bytes < 100 * 1024);
