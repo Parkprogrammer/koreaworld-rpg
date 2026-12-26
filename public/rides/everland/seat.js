@@ -1,6 +1,6 @@
 // Getting on, the ride itself and getting off. The player holds a seat of the ride (st.seat) and sees through the rider's eyes (st.airView).
 import { atSeat, releaseSeat } from '../visit.js';
-import { SIT } from '../visitors.js';
+import { SIT } from '../passengers.js';
 const { hypot, sin, cos, atan2, PI, min, max, ceil, abs } = Math;
 const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'], EYE = .72; // the rider's eyes above the seat (estimate)
 
