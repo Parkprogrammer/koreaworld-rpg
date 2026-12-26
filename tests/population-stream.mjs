@@ -27,7 +27,7 @@ const ids = new Uint32Array(meta.count), households = new Map();
 const refs = new Set();
 let sample;
 for (const k of meta.tiles) {
-  const t = decodeTile(load(k));
+  const t = decodeTile(load(k), meta.job);
   for (let i=0; i<t.id.length; i++) {
     const j=t.index[i], id=t.id[i], h=t.household[i];
     assert.ok(id>0 && id<=4000000 && j<ids.length);
@@ -333,6 +333,26 @@ try {
   else delete globalThis.Worker;
 }
 
+// 고령층의 취업 (경제활동인구조사 고령층 부가조사 2026년 5월: 55 ~ 64세 71.5 %, 65 ~ 79세 47.8, 55 ~ 79세 남 68.1, 여 51.5). 60 ~ 74세의 모자란 몫은 decodeTile이 집 가까운 일로 채운다
+{
+  const n = {}, w = {}, seen = new Uint8Array(meta.count), add = (o, k) => o[k] = (o[k] || 0) + 1; let hired = 0;
+  for (const k of meta.tiles) {
+    const raw = decodeTile(load(k)), t = decodeTile(load(k), meta.job);
+    for (let i = 0; i < t.id.length; i++) {
+      const j = t.index[i], age = t.sexage[i] & 127, works = [1, WEEKEND].includes(codes[j] >> 6);
+      if (seen[j]) continue; seen[j] = 1;
+      if (raw.work[i] !== t.work[i]) {
+        hired++; assert.ok(!raw.work[i] && age >= 60 && age < 75 && works && !SEEKING.test(meta.job[t.job[i]]));
+        assert.equal(tileKey(t.dx[i] / 500, t.dz[i] / 500), k, 'the borrowed workplace is in the tile of the home');
+      }
+      if (age < 55 || age > 79) continue;
+      for (const g of [age < 65 ? '55' : '65', t.sexage[i] >> 7 ? 'f' : 'm']) { add(n, g); if (works) add(w, g); }
+    }
+  }
+  for (const [g, rate] of [['55', .715], ['65', .478], ['m', .681], ['f', .515]]) assert.ok(Math.abs(w[g] / n[g] - rate) < .015, 'older workers ' + g + ' ' + w[g] / n[g]);
+  console.log('Older residents given a local job', hired, Object.keys(n).map(g => g + ' ' + (100 * w[g] / n[g]).toFixed(1)).join(', '));
+}
+
 // 통계청 통근 근로자 이동 특성 2024: 집을 나서는 시(6시대 15.7 %, 7시대 31.5, 8시대 28.7), 퇴근(17시대 25.5, 18시대 28.5, 19시대 19.0), 출근 36.5분
 // 2020 인구주택총조사 통근 시간: 15분 미만 22.0 %, 45분 미만 79.0. 먼 일터일수록 오래 걸리고, 같은 사람은 날마다 같은 시간이 걸린다
 {
@@ -350,7 +370,7 @@ try {
   for (const table of [LEAVE_HOUR, COMMUTE]) assert.equal(table.reduce((s, [, k]) => s + k, 0), 64);
   const trips = Array(8).fill(0), byKm = {}, seen = new Uint8Array(meta.count); let workers = 0, minutes = 0;
   for (const k of meta.tiles) {
-    const t = decodeTile(load(k));
+    const t = decodeTile(load(k), meta.job);
     for (let i = 0; i < t.id.length; i++) {
       const j = t.index[i], role = codes[j] >> 6;
       if (seen[j] || role !== 1 && role !== WEEKEND) continue;
