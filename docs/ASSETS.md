@@ -561,6 +561,26 @@ storeys: address map of the Ministry of the Interior and Safety and OpenStreetMa
 looked at for bays, bands, setbacks and crowns. Roofs, doors, every side that no photograph shows and which arm of the western apartment tower is the
 high one are estimates.
 
+### Towers on Mapo-daero at Dohwa-dong / 마포대로 도화동 고층가
+
+[One model](../scripts/lib/dohwa-towers.mjs) `dohwa-towers.glb`, one draw, in place of nine plain blocks: Mapo Trapalace
+([1](https://www.openstreetmap.org/way/958245083), [2](https://www.openstreetmap.org/way/958245084)), both halves of
+[Mapo Hanwha Obelisk](https://www.openstreetmap.org/way/454993600), [Samchang](https://www.openstreetmap.org/way/336012784),
+[Seongu](https://www.openstreetmap.org/way/958245087), [Iljin](https://www.openstreetmap.org/way/958245086) and
+[Daenong Building](https://www.openstreetmap.org/way/454993599), across the road the [Garden Hotel](https://www.openstreetmap.org/way/490829699) with its
+mapped parts and the [pink block](https://www.openstreetmap.org/way/1468786127) next to it. Outlines, heights and storeys: address map of the Ministry of the Interior and Safety
+and OpenStreetMap contributors, ODbL 1.0. Three photographs on Wikimedia Commons were looked at for bays, bands, setbacks, roofs and crowns. Doors, every
+side that no photograph shows and the height of the podium are estimates.
+
+### Towers at Gongdeok junction / 공덕로터리 고층가
+
+[One model](../scripts/lib/gongdeok-towers.mjs) `gongdeok-towers.glb`, one draw, in place of four plain blocks: the
+[S-OIL headquarters](https://www.openstreetmap.org/way/1275296595), the [Hyosung Building](https://www.openstreetmap.org/way/1368082353), the
+[white building](https://www.openstreetmap.org/way/1368082354) beside it and the [KPX Tower](https://www.openstreetmap.org/way/317903518). Outlines,
+heights and storeys: address map of the Ministry of the Interior and Safety and OpenStreetMap contributors, ODbL 1.0. One photograph on Wikimedia
+Commons (공덕로터리 - panoramio) was looked at for bays, bands, louvres, the slanted edge and the roof box. The wall of S-OIL to the junction, crowns,
+doors and every side that the photograph does not show are estimates.
+
 ### aT Center in Yangjae and Kyung Hee University Medical Center / 양재 aT센터와 경희의료원
 
 [The hall](../scripts/lib/at-center.mjs) `at-center.glb` and [the hospital](../scripts/lib/kyunghee-hospital.mjs) `kyunghee-hospital.glb`
@@ -1199,6 +1219,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Night sky stars (public/data/stars-bsc5.json) | Yale Bright Star Catalog 5th ed., J2000, V 5.5 and brighter | Public astronomical catalog (NASA ADC, SAO distribution) |
 | District boundaries | Statistics Korea SGIS boundaries via vuski/admdongkor | KOGL Type 1, CC BY 4.0 |
 | Subway stations and lines | Wikidata, OpenStreetMap | CC0-1.0, ODbL-1.0 |
+| Litter bins on the streets of Seoul (`seoul-street-bins.json`, [OA-15069](https://data.seoul.go.kr/dataList/OA-15069/F/1/datasetView.do), November 2025, about 20 m along the street estimated) | Seoul Open Data Plaza (OA-15069, OA-15067, OA-16094, OA-16095) | KOGL Type 1 |
 | Street trees, bus lanes, intersections, safety centres, senior halls, living population | Seoul Open Data Plaza (OA-22904, OA-22396, OA-21072, OA-15052, OA-15439) | KOGL Type 1 |
 | Shop names on signs | Small Enterprise and Market Service commercial district data | KOGL Type 1 |
 | Statistics for the population, economy and governance simulations | Statistics Korea KOSIS, MOIS resident registration population | KOGL Type 1 |
