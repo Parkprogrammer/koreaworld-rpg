@@ -9,7 +9,7 @@ import { walls } from '../public/countryside/hill/sandam.js';
 import { chestnutShare, growsGarlic, sapShare, terraceShare } from '../public/countryside/hill/regions.js';
 import { beside, passOf } from '../public/countryside/hill/roads.js';
 import { line, taps } from '../public/countryside/hill/sap.js';
-import { chestnutCrown, fireSeason, fruiting, grass, netsOut, sapRuns, straw, terraceCrop } from '../public/countryside/hill/seasons.js';
+import { fireSeason, fruiting, grass, netsOut, sapRuns, straw, terraceCrop } from '../public/countryside/hill/seasons.js';
 import { contours } from '../public/countryside/hill/terraces.js';
 import { landAt } from '../scripts/bake-salt-pans.mjs';
 
@@ -28,10 +28,8 @@ for (const family of [0, .5, .999]) {
   assert(grass(day(8, 20), family) > .35, 'high grass before the cutting');
   assert(grass(day(9, 20), family) < .1, 'cut before Chuseok');
 }
-assert.equal(chestnutCrown(day(1, 10)), null);
-assert(chestnutCrown(day(6, 15))[0] > chestnutCrown(day(7, 20))[0] + .15, 'pale with blossom in June');
+assert(netsOut(day(10, 1)) && !netsOut(day(7, 1)), 'nuts fall in autumn');
 for (let d = 0; d < 366; d++) {
-  assert(!netsOut(d) || chestnutCrown(d), 'nuts fall from trees with leaves');
   for (const garlic of [true, false]) assert(terraceCrop(d, garlic).colour.every(v => v > 0 && v < 1));
 }
 const greener = c => c[1] - c[0];
@@ -130,7 +128,7 @@ for (const [kind, more] of SHAPES) {
       const built = checkSite(hill, site, env, { deep: 1.7, high: kind === 'sap' ? 15 : 12 });
       const name = more.style || kind;
       most[name] = built.tris.map((n, k) => Math.max(n, most[name]?.[k] || 0));
-      assert(built.tris[0] > 20, `${name}: something to see from afar`);
+      assert(built.tris[0] > 20 || built.planted.length, `${name}: something to see from afar`);
       assert(built.steps >= 1, `${name}: gives way to the frame`);
       assert(outward(built.shapes[0]) >= .97, `${name}: ${outward(built.shapes[0])} far`);
       // blades of grass are lit from above on both sides

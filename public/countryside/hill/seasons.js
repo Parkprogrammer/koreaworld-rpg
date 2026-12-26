@@ -33,14 +33,6 @@ export function grass(day, family) {
 /** Flowers are left at the great days: Hansik in early April and Chuseok */
 export const visited = day => between(day, 94, 108) || between(day, 252, 285);
 
-/** Crown of a chestnut: null without leaves */
-export function chestnutCrown(day) {
-  if (day < 112 || day > 322) return null;
-  const summer = [.25, .39, .15];
-  if (between(day, 158, 176)) return mix(summer, [.78, .75, .5], .55);
-  return mix(mix([.47, .58, .25], summer, ramp(day, 112, 145)), [.62, .45, .17], ramp(day, 285, 312));
-}
-
 /** Crop of a terrace: { colour, tall (m) }. Rice in summer, garlic through the winter where it is grown, stubble between */
 export function terraceCrop(day, garlic) {
   if (between(day, 155, 282)) return { colour: mix([.36, .56, .2], [.78, .64, .25], ramp(day, 235, 268)), tall: .2 + .6 * ramp(day, 155, 225) };
