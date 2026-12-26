@@ -193,7 +193,8 @@ check(heads[0][4] === 1 && heads[1][4] === 0 && heads[2][4] === 0 && heads[0][3]
     for (let x = -10; x <= 10; x += .5) for (let z = 0; z < 28; z++) { let e = 0; for (let i = -4; i <= 4; i++) { const r = Math.hypot(x - 9.5, z - i * 28); e += falloff(r, 9.9) * Math.max(0, 1 - (r / 50) ** 2) ** 2; } level += e / (1 + .3 * e); n++; }
     const lamp = STRENGTH * level / n * asphalt / Math.PI;
     check(emitted / lamp > .9 && emitted / lamp < 1.2, `a boulevard beyond the map gives off ${(emitted / lamp).toFixed(2)} of what the lamps give it inside (it was ${(.74 * .74 / lamp).toFixed(1)} times in red, fitted to STRENGTH 18)`);
-    check(lane / wide > 1.55 && lane / wide < 1.95, `a two lane street ${(lane / wide).toFixed(2)} times the boulevard, as measured inside the map (its poles carry alley lamps too)`);
+    // Measured 1.75 before the masts got their core (POOL), which lifts the boulevard's mean by a fifth and leaves the street's alley lamps alone: 1.75 / 1.2.
+    check(lane / wide > 1.3 && lane / wide < 1.65, `a two lane street ${(lane / wide).toFixed(2)} times the boulevard, as measured inside the map (its poles carry alley lamps too)`);
     check(fs.readFileSync('scripts/patches/wet-pavement.mjs', 'utf8').includes(block.slice(0, block.lastIndexOf('}') + 1).trim()), 'the generator copy holds the same estimate');
   }
   check(fs.readFileSync('src/seoul-boot.js', 'utf8').includes("streamer-shaders.json') + '?paint=23'") && fs.readFileSync('tests/regress-seoul-data.mjs', 'utf8').includes('streamer-shaders.json?paint=23'), 'the shader table has a new cache key');
