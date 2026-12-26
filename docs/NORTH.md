@@ -459,6 +459,16 @@ Search for `Electronics Hall` and look to the right of the steps. A pale blue sc
 
 [Photos of the 2014 autumn fair](NORTH_PHOTOS.md#exhibition-stall) informed this scene. It appears in the game from 09:00 to 17:30 outside rain, snow and storms. The position, hours, two fictional adult figures and goods are illustrative. This scene has no sales, operating schedule or connection to a current business.
 
+### 장천원 / Jangchon Health Complex
+
+**장천원**을 찾아 남쪽에서 보면 흰 동그라미 안에 이름이 한 글자씩 적혀 있다. 녹색 띠 끝이 말린 곳을 향해 오른쪽으로 돌면 안뜰로 들어가는 길이 보인다. 수영장 두 곳 사이의 청록색 띠에서 암벽과 빨간 미끄럼틀을 한눈에 볼 수 있다.
+
+건물과 안뜰, 큰 수영장과 작은 수영장, 건물 바깥의 산책로는 [장천리 지도와 사진](NORTH_PHOTOS.md#jangchonwon)을 따랐다. 둥근 건물의 안팎을 두 타원으로 다듬었다. 높이와 간판 글씨, 동남쪽 통로의 위치, 암벽과 미끄럼틀의 방향, 그늘막 배치는 추정이다. 안뜰을 둘러볼 수 있는 외관 모델이다. 물가에서 발걸음이 멈추며 수영과 등반, 실내 영업은 구현하지 않았다.
+
+Find **Jangchon Health Complex**. Each roundel on the south face holds one syllable of the name. Walk to the right towards the curled end of the green band. A passage opens onto the courtyard. The turquoise strip between the pools faces a climbing wall and a red slide.
+
+[The map and photographs](NORTH_PHOTOS.md#jangchonwon) give the building outline, open court, two distinct water lines and surrounding path. Two offset ellipses approximate the walls. The height, lettering, southeast passage, orientation of the wall and slide and positions of the parasols are estimates. The court is open to walkers. Both pools stop foot traffic at the rim. Swimming, climbing and indoor services are outside this exterior model.
+
 ### 장천리 농장마을 / Jangchon-ri Farm Village
 
 지도에서 **장천리 농장마을**을 고르면 평양 사동구역의 주택가에 도착한다. 길 서쪽으로 푸른 기와를 얹은 단층집이 세 줄로 서 있다. 낮은 옆문과 기둥 두 개가 받치는 현관, 줄눈을 낸 벽과 나무 창틀, 지붕 위의 흰 물통과 비스듬한 집열관이 보인다. 마을 양쪽과 남쪽 길 건너에는 주황색 지붕과 삼각 박공을 얹은 발코니가 있다.
