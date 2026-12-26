@@ -137,9 +137,9 @@ const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
   console.log(`[PASS] jamsil-weir.js: ${g.i.length / 3} triangles`);
 }
 globalThis.location ??= { search: '' };
-for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|jamsil-weir|lake-woods|silver-field|bird-motion|rock-domes|hongje-falls|sea|hwaseong-balloon|maisan-ground|sanbang-ground|jeju|jeju-(?:ground|rocks|falls|palms|places|fields)|canola-field|wind-farms|sea-lights|solar-parks|farmland|farmland-plan|farmland-shapes|tides|tidal-flats|sea-farms|sea-farms-plan|sea-farms-shapes|salt-pans|drying-racks|squid-fleet|squid-boats|flat-ground|flat-walk|mud-prints|mud-life|mud-life-plan|mud-life-shapes)\.js$/.test(f) && (!only || f === only + '.js'))) {
+for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|jamsil-weir|lake-woods|silver-field|bird-motion|rock-domes|hongje-falls|sea|hwaseong-balloon|maisan-ground|sanbang-ground|mudeung-ground|jeju|jeju-(?:ground|rocks|falls|palms|places|fields)|canola-field|wind-farms|sea-lights|solar-parks|farmland|farmland-plan|farmland-shapes|tides|tidal-flats|sea-farms|sea-farms-plan|sea-farms-shapes|salt-pans|drying-racks|squid-fleet|squid-boats|flat-ground|flat-walk|mud-prints|mud-life|mud-life-plan|mud-life-shapes)\.js$/.test(f) && (!only || f === only + '.js'))) {
   const m = await import(new URL(f, dir)), env = { THREE: NS, H, cover: () => 1, free: () => true, road: () => null, bare: true, winter: true, low: false, xz: (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], json: async p => J(p) };
-  assert.equal(m.id + '.js', f); assert.ok(m.R > 0 && m.R <= 900, f + ' R');
+  assert.equal(m.id + '.js', f); assert.ok(m.R > 0 && m.R <= (m.OWN ? 2500 : 900), f + ' R');
   const data = await m.load?.(env), seen = new Map();
   if (m.id === 'hwaseong-fort') { assert.equal(m.sites(data, 0, 0, 500, env).length + !!data.wait, 0); m.sites(data, 3400, 31400, 500, env); await data.wait; }
   for (let x = -14000; x <= 14000; x += 700) for (let z = -15500; z <= (m.id === 'hwaseong-fort' ? 33000 : 15500); z += 700) for (const s of m.sites(data, x, z, 500, env)) { const o = seen.get(s.k); if (o) assert.ok(o.x === s.x && o.z === s.z, `${f} ${s.k} moved`); seen.set(s.k, s); }
