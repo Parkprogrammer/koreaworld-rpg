@@ -35,7 +35,7 @@ assert.equal(pieces.length, 1); assert.equal(pieces[0][2].length, STRIDE); asser
 assert.equal(Math.floor(pieces[0][2][19]) - 64, 6, 'the kind the pane material draws as a garage');
 for (const s of [WORKS, GARAGE]) for (const [p, q] of ['{}', '()', '[]']) assert.equal(s.split(p).length, s.split(q).length, 'brackets ' + p + q);
 const relief = readFileSync(new URL('../public/props-ext/facade-relief.js', import.meta.url), 'utf8');
-assert.ok(relief.includes('m => GARAGE + m') && WORKS.includes('garBox(') && WORKS.includes('step(.14,fract(sd*13.))'));
+assert.ok(relief.includes('m => GARAGE + LAUNDRY_KIT + m') && WORKS.includes('garBox(') && WORKS.includes('step(.14,fract(sd*13.))'));
 let down = 0; for (let i = 0; i < 1000; i++) { down += shut({ q: i / 1000 }, 1); assert.ok(!shut({ q: i / 1000 }, 0)); }
 assert.ok(down > 800 && down < 920, 'most have the shutter down after dark');
 
