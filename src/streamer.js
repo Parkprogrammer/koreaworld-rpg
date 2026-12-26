@@ -23,6 +23,9 @@ const sunSetAt = (la, lo) => {
 import * as THREE from './three-ns.js';
 import { facadeGrid } from './facade-grid.js';
 import { TILE, drop, wasRead } from './spent.js';
+// The walkers' own file, not a second copy of it in the bundle: a road waits for it before it is built (runCJ).
+let crossings = null;
+const loadCrossings = () => crossings || import(/* @vite-ignore */ new URL('npc/crosswalk.js', globalThis.process?.versions?.node ? import.meta.url.replace(/\/src\/.*$/, '/public/') : document.baseURI).href).then(m => { crossings = m; }).catch(() => {});
 import { boulevardGrates } from './props/boulevard-grates.js';
 import { roomLayer, useRooms } from './window-interior.js';
 import { lotGrid, lots } from './lot-grid.js';
@@ -369,31 +372,33 @@ export function buildOvMesh(scene, ov, o = {}) {
   const iA = new THREE.BufferAttribute(idx, 1), geo = makeGeo({ pos, col });
   geo.setIndex(iA); geo.setAttribute('normal', new THREE.BufferAttribute(gridNormals(pos, idx), 3));
   const mesh = Object.assign(new THREE.Mesh(geo, mat), { name: o.name || SH.ui.stS.nm[0], renderOrder: 2, ...(o.kr && { frustumCulled: false }) });
-  // One row-major draw for the overview. Bound the *whole* field across
-  // X and height, then reject only complete rows outside a camera plane.
-  // The height array, tile masks, index order and upload ranges stay intact.
-  const stride = (nx - 1) * 6, east = pos[(nx - 1) * 3];
-  const h = p => p.constant + p.normal.y * (p.normal.y > 0 ? top : bottom);
-  let start, end;
-  const clip = (z, support) => {
-    if (Ma(z) < 1e-5) return;
-    const row = (-support / z - z0) / cell;
-    // Guard one row at either end against projection error on the horizon.
-    if (z > 0) start = Mx(start, Mf(row) - 1);
-    else end = Mn(end, Mc(row) + 1);
+  // One row-major draw for the overview. Bound the *whole* field in height, then keep of each row only the cells between
+  // the camera planes. The height array, tile masks, index order and upload ranges stay intact.
+  // With WEBGL_multi_draw the rows go out as one draw of short ranges, otherwise as one range from the first row to the last.
+  const stride = (nx - 1) * 6, east = pos[(nx - 1) * 3], many = o.multi && {
+    isBatchedMesh: true, _colorsTexture: null, _multiDrawStarts: new Int32Array(nz), _multiDrawCounts: new Int32Array(nz), _multiDrawCount: 0,
+    _matricesTexture: new THREE.DataTexture(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), 4, 1, 1023, 1015),
+    _indirectTexture: new THREE.DataTexture(new Uint32Array(nz), nz, 1, 1029, 1014),
   };
+  if (many) { Object.assign(mesh, many); many._matricesTexture.needsUpdate = many._indirectTexture.needsUpdate = true; }
   mesh.onBeforeRender = (r, s, camera) => {
-    start = 0; end = nz - 1;
     const ps = planes(camera, mesh.matrixWorld);
-    for (const p of ps) {
-      const { x, z } = p.normal;
-      clip(z, h(p) + x * (x > 0 ? east : x0));
-      // Two opposite X constraints bound Z even across a 400 km wide
-      // row. Positive weights cancel X without excluding any visible point.
-      if (x > 0) for (const q of ps) if (q.normal.x < 0)
-        clip(x * q.normal.z - q.normal.x * z, x * h(q) - q.normal.x * h(p));
+    let first = nz, last = 0, n = 0;
+    for (let j = 0; j < nz - 1; j++) {
+      let lo = x0, hi = east;
+      const z = z0 + j * cell;
+      for (const { normal: { x, y, z: k }, constant: c } of ps) {
+        // Guard one row at either edge against projection error on the horizon.
+        const d = c + y * (y > 0 ? top : bottom) + k * (k > 0 ? z + 2 * cell : z - cell);
+        if (Ma(x) < 1e-5) { if (d < -cell * 1e-3) hi = -Infinity; } else if (x > 0) lo = Mx(lo, -d / x); else hi = Mn(hi, -d / x);
+      }
+      if (hi < lo) continue;
+      const a = Mx(0, Mf((lo - x0) / cell) - 1), b = Mn(nx - 1, Mc((hi - x0) / cell) + 1);
+      first = Mn(first, j); last = j + 1;
+      if (many) { mesh._multiDrawStarts[n] = (j * stride + a * 6) * 4; mesh._multiDrawCounts[n++] = (b - a) * 6; }
     }
-    geo.setDrawRange(Mn(start, nz - 1) * stride, Mx(0, end - start) * stride);
+    mesh._multiDrawCount = n;
+    if (!many) geo.setDrawRange(Mn(first, last) * stride, Mx(0, last - first) * stride);
   };
   scene.add(mesh);
   return { mesh, mat, idx, sv: new Map(), iA, nx, nz, x0, z0, cell };
@@ -405,9 +410,9 @@ export function ovSeg(o, p, n, hide) {
   o.iA.addUpdateRange(p, n); // 바뀐 구간만 GPU로 (전에는 3 MB 인덱스 전체를 타일 하나 바뀔 때마다 다시 올렸다)
 }
 
-export function buildTerrainOverview(scene) {
+export function buildTerrainOverview(scene, multi) {
   if (!OV) return null;
-  const r = buildOvMesh(scene, OV);
+  const r = buildOvMesh(scene, OV, { multi });
   _ovRef = r;
   return { mesh: r.mesh, mat: r.mat };
 }
@@ -903,8 +908,9 @@ let snT = 0;
 // 정오는 1.78이 나오지만 1에서 자른다. 이 색은 눈 색과 유리 바탕색에도 섞여 들어가므로 1을 넘으면 반사율이 1을 넘는다.
 export const SKY_OVC = { noon: 1, morning: .8, sunset: .31, night: .21 };
 const _skyG = new THREE.Color();
-export const skyTint = (tod, o, out) => { out.setHex(SH.ui.tod[tod] ?? 0x7bb2e2); return o > 0 ? out.lerp(_skyG.setScalar(SKY_OVC[tod] ?? SKY_OVC.noon), cl01(o)) : out; };
-let skyTod, skyO = 0, skyDark = 0;
+// skyEve: the evening preset starts out as the day (environment.js mate), and so does the sky in the glass.
+export const skyTint = (tod, o, out) => { const e = tod === skyTod ? skyEve : 1, n = SKY_OVC.noon; out.setHex(SH.ui.tod[tod] ?? 0x7bb2e2); if (e < 1) out.lerp(_skyG.setHex(0x7bb2e2), 1 - e); return o > 0 ? out.lerp(_skyG.setScalar(n + ((SKY_OVC[tod] ?? n) - n) * e), cl01(o)) : out; };
+let skyTod, skyO = 0, skyDark = 0, skyEve = 1;
 const _skyN = new THREE.Color();
 // Around dusk and dawn the glass mirrors a sky on its way to the night.
 const skySync = () => { const c = skyTint(skyTod, skyO, _px.uSkyTint.value); if (skyDark) c.lerp(skyTint('night', skyO, _skyN), skyDark); };
@@ -1786,16 +1792,57 @@ export function createRoadQueries(loaded) {
       if (Mn(ax, bx) <= x + r && Mx(ax, bx) >= x - r && Mn(az, bz) <= z + r && Mx(az, bz) >= z - r) fn(ax, az, bx, bz, i);
     }
   };
+  // Geometry is immutable for the lifetime of a road list. Ways may extend
+  // across tile edges, so reject on their actual bounds, never the tile grid.
+  const bounds = new WeakMap();
+  function roadBounds(roads) {
+    const box = new Float64Array(4 + 4 * roads.length);
+    box[0] = box[2] = Infinity; box[1] = box[3] = -Infinity;
+    for (let i = 0; i < roads.length; i++) {
+      if (!(roads[i].c <= 5)) continue;
+      const points = roads[i].pts, j = 4 + i * 4;
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const p of points) {
+        x0 = Mn(x0, p[0]); x1 = Mx(x1, p[0]);
+        z0 = Mn(z0, p[1]); z1 = Mx(z1, p[1]);
+      }
+      box[j] = x0; box[j + 1] = x1; box[j + 2] = z0; box[j + 3] = z1;
+      box[0] = Mn(box[0], x0); box[1] = Mx(box[1], x1);
+      box[2] = Mn(box[2], z0); box[3] = Mx(box[3], z1);
+    }
+    bounds.set(roads, box);
+    return box;
+  }
+  const outside = (b, i, x, z, d) => b[i] > x + d || b[i + 1] < x - d || b[i + 2] > z + d || b[i + 3] < z - d;
   function nearestRoad(x, z, maxD = 80) {
-    const [tx, tz] = chunkCoords(x, z); let best = null, bd = maxD;
-    n3((dx, dz) => {
-      for (const s of loaded.get(chunkKey(tx + dx, tz + dz))?.rs || [])
-        if (s.c <= 5) eachSeg(s.pts, x, z, bd, (ax, az, bx, bz) => {
-          const [, cx, cz, d2, L] = segProj(x, z, ax, az, bx, bz), d = Msq(d2);
-          if (d < bd) { bd = d; const l = Msq(L) || 1; best = { x: cx, z: cz, dx: (bx - ax) / l, dz: (bz - az) / l, w: s.w }; }
-        });
-    });
-    return best;
+    const [tx, tz] = chunkCoords(x, z);
+    let bd = maxD, winner, cx, cz, dx, dz, length;
+    // Keep n3 and segment order for ties. Only allocate the winning result,
+    // not a closure per way or an object for every improving projection.
+    for (let iz = -1; iz <= 1; iz++) for (let ix = -1; ix <= 1; ix++) {
+      const roads = loaded.get(chunkKey(tx + ix, tz + iz))?.rs;
+      if (!roads?.length) continue;
+      const box = bounds.get(roads) || roadBounds(roads);
+      if (outside(box, 0, x, z, bd)) continue;
+      for (let i = 0; i < roads.length; i++) {
+        const road = roads[i];
+        if (!(road.c <= 5) || outside(box, 4 + i * 4, x, z, bd)) continue;
+        const pts = road.pts;
+        for (let j = 1; j < pts.length; j++) {
+          const a = pts[j - 1], b = pts[j];
+          if (Mn(a[0], b[0]) > x + bd || Mx(a[0], b[0]) < x - bd ||
+              Mn(a[1], b[1]) > z + bd || Mx(a[1], b[1]) < z - bd) continue;
+          const p = segProj(x, z, a[0], a[1], b[0], b[1]), d = Msq(p[3]);
+          if (d < bd) {
+            bd = d; winner = road; cx = p[1]; cz = p[2]; length = p[4];
+            dx = b[0] - a[0]; dz = b[1] - a[1];
+          }
+        }
+      }
+    }
+    if (!winner) return null;
+    const l = Msq(length) || 1;
+    return { x: cx, z: cz, dx: dx / l, dz: dz / l, w: winner.w };
   }
   function roadSegsAround(x, z, maxR = 80, maxC = 5) {
     const out = [];
@@ -1842,7 +1889,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const terrainMat = mkTerrMat(), lakeMat = mkLakeMat(), seoulLakeY = new Map();
   buildCgcMeshes(root, lakeMat, _px.uNight, _px.uTime);
   const stn = SEOUL_HERO_LANDMARKS.find(l => l.id === NM[3]), stnO = new THREE.Vector2((stn.lon - SEOUL_ORIGIN.lon) * SEOUL_ORIGIN.kx, (SEOUL_ORIGIN.lat - stn.lat) * SEOUL_ORIGIN.kz);
-  // 지면은 불투명 패스에서 건물,도로 뒤(ro 1, 셸 풀 페이지가 이어받음), 원거리 개관 지형은 그 뒤(renderOrder 2)에 그려
+  // 지면은 불투명 패스에서 도로 뒤(ro 1, 셸 풀 페이지가 이어받음), 원거리 개관 지형은 그 뒤(renderOrder 2)에 그려
   // 가려질 픽셀을 조기 깊이 테스트로 버린다. 결과 화면은 같고 겹쳐 그리기만 준다(강남 GPU 프레임 약 19% 감소).
   terrainMat.userData.ro = 1;
   const plazaMat = terrainMat.clone();
@@ -1855,6 +1902,16 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     ...(d.ns && { normalScale: new THREE.Vector2(d.ns, d.ns) }), ...(d.po && roadDepth),
     ...(d.c != null && { color: d.c }), ...(d.tx != null && { map: fT[d.tx], alphaTest: d.at, side: THREE.DoubleSide }),
   })]));
+  // Shade expensive shell walls after opaque street detail has written
+  // depth. Cutaway blends the walls with the shop and glass in normal order.
+  mats.wall.userData.ro = 1;
+  function setWallCutaway(on) {
+    const order = on ? 0 : 1;
+    mats.wall.userData.ro = order;
+    if (shell) for (const pool of shell.pools.values()) {
+      if (pool.mat === mats.wall) for (const { m } of pool.pages) m.renderOrder = order;
+    }
+  }
   { const tt = seasonTint(treeSeason()); mats.tree1.color.setRGB(tt[0], tt[1], tt[2]); } // 활엽 가로수 철 색 (치는 비용 없음: 재질 색 하나)
   const [r01W, r01R] = UI.r01.map(s => Object.fromEntries(s.split(',').map(k => [k, { value: k[0] === 'u' ? 0 : null }])));
   // Bits of the 32 m cells whose window openings public/props-ext/facade-relief.js fills with real parts.
@@ -1937,6 +1994,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   tGeos.farC = midTreeGeometry();
   tGeos.farZ = midTreeGeometry('zelkova');
   tGeos.farG = midTreeGeometry('ginkgo');
+  // Measured now, while the vertices are in memory. Whoever asks for the box of a tree later (the street obstacles of carjack.js
+  // tell trunks by it) would otherwise have the card hand the vertices back, which holds the frame until the card has caught up.
+  for (const g of new Set(Object.values(tGeos))) g.computeBoundingBox();
   // Distant crowns have a picture of their own, whole and round. The branch cards of the near trees read as one giant leaf each from afar.
   const cTex = crownMap(mkCv, szn.k === 'bare');
   pbrTexs.push(cTex); zeroHitch?.initTexture?.(cTex);
@@ -1961,7 +2021,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const tSwap = []; let tGlbDone = false;
   const tGlbP = Promise.all(SS.tr.map(n => loadGlbGeometries(assetUrl(`${NM[5]}${n}.glb?v=2`)).catch(() => null))).then(glbs => {
     // Taper, fluted roots and species-specific UVs are baked together.
-    const old = new Set(), sw = (sl, g) => g && (tGeos[sl] && old.add(tGeos[sl]), tGeos[sl] = g);
+    const old = new Set(), sw = (sl, g) => g && (tGeos[sl] && old.add(tGeos[sl]), g.boundingBox || g.computeBoundingBox(), tGeos[sl] = g);
     glbs.forEach((g, i) => {
       if (!g?.Canopy || !g?.Trunk) return;
       const k = SS.tk[i];
@@ -2252,6 +2312,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const settleBv = (list, px, pz, R) => {
     const mouths=entrancesNear(px,pz,R);
     if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
+    // No trunk in front of a crossing: the grid of the street trees knows where a row runs, not where it is broken for the walkers.
+    list=list.filter(t=>{
+      const [x0,z0]=chunkCoords(t.x-25,t.z-25), [x1,z1]=chunkCoords(t.x+25,t.z+25);
+      for(let tx=x0;tx<=x1;tx++) for(let tz=z0;tz<=z1;tz++) if(crossings?.inMouth(collider.hasRoad(tx,tz)?.bars,t.x,t.z)) return false;
+      return true;
+    });
     list=list.filter(t=>!inCgcBand(t.x,t.z,.9)); // never in the Cheonggyecheon channel or its walls
     if (rail) list=list.filter(t=>!rail.tree(t.x,t.z,t.y,t.h));
     // A trunk never stands inside a baked solid prop (a planter, cabinet or bench drawn through it); low ones such as tree grates are fine.
@@ -2293,8 +2359,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         px.visible = false; g.add(px);
         // Arrays that nobody reads later. The collider and the walkers keep reading roads, signs read shop fronts, and near walls and
         // glass are read once more for the parts on their facades.
-        // A phone on the low preset draws no such parts (partsOff in props-ext/box-set.js), and only the collider reads a road: never its colours.
+        // A phone on the low preset draws no such parts (partsOff in props-ext/box-set.js), and only the collider reads a road: its colours only through keepCrossings.
         const spare = k === 'road' ? ['col'] : ro || built.parts ? null : TILE;
+        if (k === 'road' && crossings) yield* crossings.keepCrossings(built.road);
         const h = yield* shell.prepare(k === 'det' ? 'wall' : k, mat, !!rs, cs, built[k], px, sliced, spare, !ro && !spare);
         if (h) { // 그리기는 풀이 맡고 프록시는 CPU 조회용(도로: 위치+인덱스 groundIndex, 상가 띠: 위치,법선,색 facesFromShop,간판)만, 나머지 속성 사본은 버린다
           if (ro) for (const a in px.geometry.attributes) if (a !== 'position' && (k === 'road' || a !== 'normal' && a !== 'color' && a !== 'uv')) px.geometry.deleteAttribute(a);
@@ -2803,7 +2870,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     at('fetch');
     const [raw, dr, dX, dZ, dXZ, sg] = await Promise.all([
       fetchRaw(k, m, !i), ...chunkTerrainOffsets(m.tx, m.tz).map(dem),
-      lod === 'near' && (i || !isFast()) ? fetchSigns(k, m, !i) : null,
+      lod === 'near' && (i || !isFast()) ? fetchSigns(k, m, !i) : null, loadCrossings(),
     ]);
     if ((tSet.has(tKey2) || m.kr) && !dr) return cClr(k, tk);
     if (!i && !cCur(k, lod, tk)) return;
@@ -3143,7 +3210,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return t?sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z,t.cover):_kr?.macroHeightAt(x,z) ?? 0;
     },
     relief: { roomLayer, tracePass, strips: STRIPS, mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wasRead, wall: mats.wall, night: _px.uNight },
-    metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
+    setWallCutaway, metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     lampBody,
     setQuality: lv => { rushT = 0; lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; setSignFaces(shEn); for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     // The wide ground and how its tiles are named (src/webgpu/cull/overview.js).
@@ -3161,7 +3228,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (p?.nightFactor > .3) nightMap ??= loadPbr('textures/seoul-night.webp', false, 1).then(t => {
         if (t) { t.anisotropy = 1; _px.tSeoulNight.value = t; pbrTexs.push(t); zeroHitch?.initTexture?.(t); }
       });
-      setParallaxNight(p?.nightFactor ?? 0); { const r = WINDOW_LIGHT_RATES[p?.id] ?? WINDOW_LIGHT_RATES.noon; _px.uWindowRates.value = restDayNow() ? restRates(r) : r; } _px.uFacadeFill.value = p?.facadeFill ?? 0; skyTod = p?.id; skyDark = p?.dark || 0; skySync();
+      setParallaxNight(p?.nightFactor ?? 0); { const r = WINDOW_LIGHT_RATES[p?.id] ?? WINDOW_LIGHT_RATES.noon; _px.uWindowRates.value = restDayNow() ? restRates(r) : r; } _px.uFacadeFill.value = p?.facadeFill ?? 0; skyEve = p?.eve ?? 1; skyTod = p?.id; skyDark = p?.dark || 0; skySync();
       const u = lakeMat.uniforms;
       if (p?.phi != null && p?.theta != null) { const ph = p.phi * MPI / 180, th = p.theta * MPI / 180, sp = Ms(ph); u.uSunDir.value.set(sp * Ms(th), Mco(ph), sp * Mco(th)).normalize(); }
       if (p?.sunColor != null) u.uSunCol.value.setHex(p.sunColor);
