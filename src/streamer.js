@@ -527,6 +527,7 @@ function hanSegs() {
   if (_hanS?.spine === HAN_RIVER_SPINE) return _hanS.a;
   const O = SEOUL_ORIGIN, p = HAN_RIVER_SPINE.map(([la, lo, w]) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz, w * .5 + 150]), a = [];
   for (let i = 0; i + 1 < p.length; i++) a.push([p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], Mx(p[i][2], p[i + 1][2])]);
+  if (p.length) a.push([-16800, -4680, -17150, -5080, 350]); // the arm of the river west of Baengma island, below the gates of Singok weir
   _hanS = { spine: HAN_RIVER_SPINE, a }; return a;
 }
 // [HAN-DUNCHI] 한강 띠 안의 물 칸(cover 3)인데 5.8 m 이상인 곳은 강물(3.2 m)이 아니라 둔치 공원과 제방 비탈이다(OSM 하천 구역이 둔치까지 덮음).
