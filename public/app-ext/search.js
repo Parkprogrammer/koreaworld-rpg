@@ -46,6 +46,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     // 지방 여행 발견(도시 도장, 맛 지도, 사진 명소, KTX 역): 번들 밖 public/journey/search-index.js
     //   (without a base URI, as in the node test document, new URL throws: catch it so init goes on)
     try { jp = import(/* @vite-ignore */ new URL('journey/search-index.js', doc.baseURI).href).then(m => { m.journeyRows(xz).map(pushDb); op && draw(); }).catch(() => {}); } catch { jp = Promise.resolve(); }
+    // Real power plants by name, fuel or county (public/energy/plants.js, Global Power Plant Database 2021): fetched here, never at boot
+    try { import(/* @vite-ignore */ new URL('energy/plants.js', doc.baseURI).href).then(m => m.plantSearchRows(xz)).then(rows => { rows.map(pushDb); op && draw(); }).catch(() => {}); } catch { /* no base URI in the node test document */ }
     ds.f.split(',').filter(Boolean).map(u => fj(`data/${u}.json`).then(d => d && (
       (d.stations || d.circuits || d).map(x => x.c ? add(x.name, '', 'p', ...x.c) : x.grid ? pushDb([x.nameKo, '', 'l', x.grid.x, x.grid.z]) : add((x.name + '역').replace('역역', '역'), x.lines.join(', '), 's', x.lat, x.lon)),
       op && draw()
