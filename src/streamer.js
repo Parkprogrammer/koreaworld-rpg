@@ -712,7 +712,10 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
   for (let j = 0; j <= stp; j++) {
     const lj = j + halo, z = bZ + j * cell, gj = Mr(z / cell);
     for (let i = 0; i <= stp; i++, k += 3) {
-      const li = i + halo, x = bX + i * cell, q = lj * n + li, y = sw?.[q] == 1 ? lyg[q] : yq(q);
+      const li = i + halo, x = bX + i * cell, q = lj * n + li;
+      let y = sw?.[q] == 1 ? lyg[q] : yq(q);
+      // Regional tiles hold heights in whole decimetres. Round the rim the same way, or a white crack runs across the river where they meet.
+      if (isSeoul && (!i || !j || i === stp || j === stp)) y = Mr(y * 10) / 10;
       pos[k] = x; pos[k + 1] = y; pos[k + 2] = z;
       x0 = Mn(x0, x); x1 = Mx(x1, x); y0 = Mn(y0, y); y1 = Mx(y1, y); z0 = Mn(z0, z); z1 = Mx(z1, z);
       const dx = (hc(li + 1, lj) - hc(li - 1, lj)) / (2 * cell), dz = (hc(li, lj + 1) - hc(li, lj - 1)) / (2 * cell), inv = 1 / Mh(-dx, 1, -dz);

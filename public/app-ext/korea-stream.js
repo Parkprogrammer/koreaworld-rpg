@@ -416,6 +416,19 @@ function greenhouseGround(n, cell, x0, z0, cover, sks) {
     }
   }
 }
+// The Han below Seoul stands at sea level, but the radar elevation has mud banks and noise in it, so the river rose in hills of water up to 12 m.
+// Middle line of the river and half its width in metres, read off a satellite picture by eye; only water cells within it change.
+const LOW_HAN = [[-22294, -8802, 470], [-21127, -7986, 470], [-19961, -6936, 450], [-18794, -6352, 500], [-17627, -6002, 620], [-16694, -5613, 700], [-15838, -4991, 700]];
+function flatLowHan(n, cell, x0, z0, cover, heights) {
+  for (let q = 0; q < n * n; q++) {
+    if (cover[q] !== 3 || !(heights[q] > 0)) continue;
+    const x = x0 + q % n * cell, z = z0 + Mf(q / n) * cell;
+    for (let k = 1; k < LOW_HAN.length; k++) {
+      const [ax, az, aw] = LOW_HAN[k - 1], [bx, bz, bw] = LOW_HAN[k], dx = bx - ax, dz = bz - az, t = Mx(0, Mn(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < aw + (bw - aw) * t) { heights[q] = 0; break; }
+    }
+  }
+}
 // A tiny foundation profile is sampled once on tile creation. Two open stair
 // sites use the existing 10 m grid, collision surface and terrain shader. Each
 // profile holds a tile, an anchor index in the 105-wide mesh (halo included),
@@ -1786,6 +1799,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       lruS(lakeC, `${tx},${tz}`, { pos: new Float32Array(lPos), idx: new Uint32Array(lIdx), bs: [lcx, lcy, lcz, r2 ** .5] }, 128);
     } else lruS(lakeC, `${tx},${tz}`, null, 128);
 
+    if (tx > -24 && tx < -14 && tz > -11 && tz < -4) flatLowHan(n, cell, x0, z0, cover, heights);
     // Both faces of a shared edge use the same native height. A diagonal
     // neighbour also owns the corner where two regional tiles meet. Only
     // request adjacent Seoul tiles, including on a cold regional arrival.
