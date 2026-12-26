@@ -116,12 +116,17 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
-  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows)\.js$/.test(f)) {
+  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows|gyenam)\.js$/.test(f)) {
     // Share the compact geometry and rotated footprint builders.
     assert.deepEqual(imps, ['./north-display-kit.js']);
     const kit = await import('../public/app-ext/north-display-kit.js');
     assert.equal(typeof kit.workshop, 'function');
     assert.equal(typeof kit.footprint, 'function');
+  } else if (f === 'public/app-ext/north-seafood.js') {
+    // The counter uses the two-person stall format and a rotated footprint.
+    assert.deepEqual(imps, ['./north-fair.js', './north-display-kit.js']);
+    assert.equal(typeof (await import('../public/app-ext/north-fair.js')).decodeKiosk, 'function');
+    assert.equal(typeof (await import('../public/app-ext/north-display-kit.js')).footprint, 'function');
   } else if (f === 'public/app-ext/north-pohang.js') {
     assert.deepEqual(imps, ['./north-homes.js']);
     assert.equal(typeof (await import('../' + f)).default, 'function');
@@ -237,7 +242,7 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/korea-stream.js') {
     // Lakes with islands: the only user of the polygon cutter, which stays out of the bundle with it.
     // the painted village, the mapped ground of a campus, the beaches and the ground of Jeju: they import nothing but the kit of public/nature
-    assert.deepEqual(imps, ['./earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', '../structs/korea-tunnels.js', '../nature/jeju-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/mudeung-ground.js']);
+    assert.deepEqual(imps, ['./earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', '../structs/trackside/page.js', '../structs/korea-tunnels.js', '../nature/jeju-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/mudeung-ground.js']);
     assert.equal(typeof (await import('../public/app-ext/earcut.js')).default, 'function');
   } else if (f === 'public/app-ext/crags.js') {
     // Rock of the mountains: the one noise all of public/nature shares.
