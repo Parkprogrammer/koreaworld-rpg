@@ -18,19 +18,19 @@ for (const f of readdirSync('public/rail')) for (const list of Object.values(JSO
 
 const cars = [];
 for (const yard of PARKED) for (const t of yard.trains) {
-  const run = placeTrain(grid, t);
+  const run = placeTrain(grid, t, yard.pitch);
   assert.ok(run, 'track under the train at ' + t.slice(0, 2));
   assert.equal(run.length, t[4]);
   run.forEach((c, i) => {
-    if (i) { const d = Math.hypot(c[0] - run[i - 1][0], c[1] - run[i - 1][1]); assert.ok(Math.abs(d - PITCH) < .5, 'car spacing ' + d); }
-    cars.push([c, t]);
+    if (i) { const d = Math.hypot(c[0] - run[i - 1][0], c[1] - run[i - 1][1]); assert.ok(Math.abs(d - (yard.pitch || PITCH)) < .5, 'car spacing ' + d); }
+    cars.push([c, t, (yard.pitch || PITCH) / PITCH]);
   });
 }
 assert.ok(cars.length > 300, cars.length + ' cars');
-const spots = ([[x, z, , ux, uz]]) => [-9.7, -5, 0, 5, 9.7].map(s => [x + ux * s, z + uz * s]);
+const spots = ([[x, z, , ux, uz], , k]) => [-9.7, -5, 0, 5, 9.7].map(v => v * k).map(s => [x + ux * s, z + uz * s]);
 for (let i = 0; i < cars.length; i++) {
   for (let j = i + 1; j < cars.length; j++) {
-    if (cars[i][1] === cars[j][1] || Math.hypot(cars[i][0][0] - cars[j][0][0], cars[i][0][1] - cars[j][0][1]) > 24) continue;
+    if (cars[i][1] === cars[j][1] || Math.hypot(cars[i][0][0] - cars[j][0][0], cars[i][0][1] - cars[j][0][1]) > 28) continue;
     for (const a of spots(cars[i])) for (const b of spots(cars[j])) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 3.2, 'trains apart at ' + a + ' ' + cars[i][1] + ' | ' + cars[j][1]);
   }
   for (const { o, u, l, w } of DEPOT_SHEDS) for (const [x, z] of spots(cars[i])) {

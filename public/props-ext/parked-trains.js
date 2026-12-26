@@ -1,7 +1,7 @@
 // 서울 차량기지 유치선에 세워 둔 전동차(번들 밖, railways.js가 선로를 만들 때 함께 놓는다). 보이는 기지마다 그리기 1번, 한 량 약 110 삼각형.
 // 자리와 량 수: 위성사진에서 열차가 서 있는 선로를 눈으로 읽어 게임 선로에 맞췄다. 사진 찍힌 날의 모습이며 실제 입출고 시각은 따르지 않는다(추정).
 // 노선 색은 그 기지를 쓰는 노선의 색(구로와 이문은 1호선으로 둔 추정). 차체 치수는 train-models.js 전동차와 같고 문, 창, 지붕 장치는 단순화한 추정. 상표와 글자 없음.
-// 기관차가 끄는 객차가 서 있는 수색과 용산은 아직 비어 있다. 운행하는 열차 수와는 관계없다.
+// 수색에는 붉은 간선 전동차와 흰 객차가 선다(길이로 센 23.5 m 차, 창과 문은 추정). 용산은 아직 비어 있다. 운행하는 열차 수와는 관계없다.
 export const PARKED = [
   // trains: [첫 량 가운데 x, z, 나아가는 방향 x, z, 량 수]
   // 구로
@@ -18,6 +18,9 @@ export const PARKED = [
   { line: 0xcd7c2f, trains: [[11409.7, -5097.8, 1, 0.013, 8], [11364.8, -5023.8, 0.927, 0.376, 8]] },
   // 이문
   { line: 0x0052a4, trains: [[7960, -4867.3, 0.273, 0.962, 10], [7981, -4708.6, 0.043, 0.999, 8]] },
+  // 수색: look 1 붉은 간선 전동차, 2 흰 객차(운전실 없음)
+  { line: 0xa01c20, look: 1, pitch: 23.5, trains: [[-7785, -1907, 0.762, 0.648, 4], [-7766.4, -1905, 0.789, 0.615, 6], [-7697.6, -1833.9, 0.768, 0.64, 6]] },
+  { line: 0x3a4a66, look: 2, pitch: 23.5, trains: [[-7708.4, -1837.1, 0.763, 0.647, 6], [-7714.4, -1821.2, 0.763, 0.647, 5]] },
 ];
 export const PITCH = 20, HEAD = .47; // 한 량 간격 m, 선로 자료 높이에서 레일 윗면까지 m
 const HALF = 9.75, RANGE = 1500;
@@ -33,12 +36,12 @@ export function onRail(grid, x, z, ux, uz, reach) {
   }
   return best;
 }
-export function placeTrain(grid, [x, z, ux, uz, n]) {
-  const cars = [];
+export function placeTrain(grid, [x, z, ux, uz, n], pitch = PITCH) {
+  const cars = [], steps = Math.round(pitch / 2), step = pitch / steps;
   for (let p = onRail(grid, x, z, ux, uz, 2); p; ) {
     cars.push(p);
     if (cars.length === n) return cars;
-    for (let k = 0; k < PITCH / 2 && p; k++) p = onRail(grid, p[0] + p[3] * 2, p[1] + p[4] * 2, p[3], p[4], .6);
+    for (let k = 0; k < steps && p; k++) p = onRail(grid, p[0] + p[3] * step, p[1] + p[4] * step, p[3], p[4], .6);
   }
   return null; // 선로가 아직 다 오지 않았거나 끊겨 있으면 놓지 않는다
 }
@@ -76,10 +79,10 @@ function carShape(T) {
 function carPaint(T) {
   const m = new T.MeshStandardMaterial({ roughness: .5, metalness: .25 });
   m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aK;\nattribute float iCab;\nvarying float vK;\nvarying float vCab;\nvarying vec3 vO;\nvarying vec3 vQ;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = aK; vCab = iCab; vO = position; vQ = normal;\nif ((aK == 3. && iCab > .5) || (aK == 4. && iCab < -.5)) transformed = vec3(0., 2., 0.);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aK;\nattribute float iCab;\nvarying float vK;\nvarying float vCab;\nvarying float vLook;\nvarying vec3 vO;\nvarying vec3 vQ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook = floor((iCab + 1.5) / 4.); vCab = vLook > 1.5 ? 0. : iCab - vLook * 4.; vK = aK; vO = position; vQ = normal;\nif ((aK == 3. && vCab > .5) || (aK == 4. && vCab < -.5) || (aK == 2. && vLook > .5)) transformed = vec3(0., 2., 0.);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying float vK; varying float vCab; varying vec3 vO; varying vec3 vQ;
+varying float vK; varying float vCab; varying float vLook; varying vec3 vO; varying vec3 vQ;
 float pcGloss;
 float pcBox(vec2 p, vec2 c, vec2 h, float r) { vec2 d = abs(p - c) - h + r; float s = length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r, w = max(fwidth(s), 1e-4); return clamp(.5 - s / w, 0., 1.); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -92,12 +95,21 @@ float pcBox(vec2 p, vec2 c, vec2 h, float r) { vec2 d = abs(p - c) - h + r; floa
   else if (abs(vQ.z) > .7) {
     if (vCab * vQ.z > .5) { // 운전실
       vec2 p = vec2(abs(vO.x), vO.y);
-      c = mix(steel, line, pcBox(p, vec2(0., 1.62), vec2(1.7, .2), .01));
+      c = mix(vLook > .5 ? line : steel, vLook > .5 ? vec3(.5) : line, pcBox(p, vec2(0., 1.62), vec2(1.7, .2), .01));
       float g = pcBox(p, vec2(0., 2.55), vec2(1.3, .62), .12); c = mix(c, glass, g); pcGloss = g;
       c = mix(c, vec3(.8, .8, .74), pcBox(p, vec2(1.05, 1.62), vec2(.2, .09), .05));
     } else c = vec3(.07); // 옆 차에 가려 늘 그늘
-  } else if (vO.y > 3.1 && abs(vQ.x) < .93) c = vec3(.28, .29, .29) * (1. - .16 * smoothstep(.5, .9, vQ.y)); // 지붕
-  else {
+  } else if (vO.y > 3.1 && abs(vQ.x) < .93) c = vLook > 1.5 ? vec3(.46, .45, .43) : vLook > .5 ? line * .8 : vec3(.28, .29, .29) * (1. - .16 * smoothstep(.5, .9, vQ.y)); // 지붕
+  else if (vLook > .5) {
+    // 간선 차: 양 끝 문, 이어진 창 띠
+    float red = 2. - vLook, az = abs(vO.z);
+    c = mix(vec3(.47, .47, .46), line, max(red, pcBox(vec2(0., vO.y), vec2(0., 1.5), vec2(9., .14), .01)));
+    float band = pcBox(vec2(az, vO.y), vec2(0., 2.4), vec2(7.7, .46), .08), post = 1. - pcBox(vec2(abs(fract(vO.z / 1.7) - .5) * 1.7, 0.), vec2(0.), vec2(.72, 9.), .01) * step(az, 7.7);
+    float g = band * (1. - post * (1. - red)); // 붉은 차는 한 줄로 이어진 창
+    c = mix(c, glass, g);
+    float door = pcBox(vec2(az, vO.y), vec2(8.75, 2.05), vec2(.42, 1.), .04), dg = pcBox(vec2(az, vO.y), vec2(8.75, 2.45), vec2(.22, .4), .06);
+    c = mix(mix(c, vec3(.36), door), glass, dg); pcGloss = max(g, dg);
+  } else {
     // 옆면: 한쪽 문 네 짝, 그 사이 창
     float z = vO.z, d = z - (floor(z / 4.9) + .5) * 4.9, ad = abs(d), e = abs(z) < 9.8 ? 1. : 0.;
     float w = z - floor(z / 4.9 + .5) * 4.9;
@@ -134,8 +146,8 @@ export function createParkedTrains(T, scene) {
       for (const yard of PARKED) for (const t of yard.trains) {
         if (Math.hypot(t[0] - px, t[1] - pz) > RANGE) continue;
         if (tick()) yield;
-        const p = placeTrain(grid, t);
-        p?.forEach((c, i) => cars.push([c, i === 0 ? -1 : i === p.length - 1 ? 1 : 0, yard.line]));
+        const p = placeTrain(grid, t, yard.pitch);
+        p?.forEach((c, i) => cars.push([c, i === 0 ? -1 : i === p.length - 1 ? 1 : 0, yard]));
       }
       return cars;
     },
@@ -145,10 +157,10 @@ export function createParkedTrains(T, scene) {
       geo ||= carShape(T); mat ||= carPaint(T);
       const g = geo.clone(), cab = new Float32Array(cars.length), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), v = new T.Vector3(), one = new T.Vector3(1, 1, 1), col = new T.Color();
       mesh = new T.InstancedMesh(g, mat, cars.length); mesh.name = 'parked-trains'; mesh.castShadow = mesh.receiveShadow = true;
-      cars.forEach(([[x, z, y, ux, uz, uy], end, line], i) => {
+      cars.forEach(([[x, z, y, ux, uz, uy], end, { line, look = 0, pitch = PITCH }], i) => {
         e.set(-Math.atan(uy), Math.atan2(ux, uz), 0); q.setFromEuler(e);
-        mesh.setMatrixAt(i, m4.compose(v.set(x, y + HEAD, z), q, one)); mesh.setColorAt(i, col.setHex(line)); cab[i] = end;
-        const pts = new Float32Array([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [x + uz * a * 1.56 + ux * b * 10, z - ux * a * 1.56 + uz * b * 10]));
+        mesh.setMatrixAt(i, m4.compose(v.set(x, y + HEAD, z), q, one.set(1, 1, pitch / PITCH))); mesh.setColorAt(i, col.setHex(line)); cab[i] = look * 4 + end;
+        const pts = new Float32Array([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [x + uz * a * 1.56 + ux * b * pitch / 2, z - ux * a * 1.56 + uz * b * pitch / 2]));
         const X = [0, 2, 4, 6].map(k => pts[k]), Z = [1, 3, 5, 7].map(k => pts[k]);
         solids.push({ pts, x0: Math.min(...X), z0: Math.min(...Z), x1: Math.max(...X), z1: Math.max(...Z), y: y + HEAD, top: y + HEAD + 3.8 });
       });
