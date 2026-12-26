@@ -37,8 +37,9 @@ export function shapes(THREE) {
         a.subVectors(at(...tri[1]), at(...tri[0])); c.subVectors(at(...tri[2]), at(...tri[0])); crossed.crossVectors(a, c); if (crossed.lengthSq() < 1e-14) continue; const m = tri.map(q => normal(...q)), flip = crossed.dot(n.set(m[0][0] + m[1][0] + m[2][0], m[0][1] + m[1][1] + m[2][1], m[0][2] + m[1][2] + m[2][2])) < 0; for (const q of flip ? [0, 2, 1] : [0, 1, 2]) vert(at(...tri[q]).toArray(), m[q], col, NONE, b, -T.lit); } }
       return T;
     },
-    finish() {
-      const g = new THREE.BufferGeometry(), F = (a, k) => new THREE.BufferAttribute(new Float32Array(a), k); g.setAttribute('position', F(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(NO.map(a => round(a * 127))), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(C.map(a => round(a * 65535))), 3, true)); g.setAttribute('uv', F(U, 2)); g.setAttribute('aWave', F(W, 1));
+    /** uv: false leaves the places on a picture out where there is none */
+    finish(uv = true) {
+      const g = new THREE.BufferGeometry(), F = (a, k) => new THREE.BufferAttribute(new Float32Array(a), k); g.setAttribute('position', F(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(NO.map(a => round(a * 127))), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(C.map(a => round(a * 65535))), 3, true)); if (uv) g.setAttribute('uv', F(U, 2)); g.setAttribute('aWave', new THREE.BufferAttribute(new Int8Array(W.map(a => round(a * 127))), 1, true));
       g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(B), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(B.map((_, i) => i % 4 ? 0 : 255)), 4, true)); return g;
     },
   };
@@ -58,7 +59,7 @@ export function puppet(THREE, T, count, { name, x, y, z, reach = 60, map = null,
   mat.customProgramCacheKey = () => 'visit-puppet' + (map ? 1 : 0);
   const list = Array.from({ length: count }, () => new THREE.Object3D()), skel = new THREE.Skeleton(list, list.map(() => new THREE.Matrix4()));
   skel.boneMatrices.fill(0); skel.computeBoneTexture(); skel.update = () => {};
-  const bones = skel.boneMatrices, mesh = new THREE.SkinnedMesh(T.finish(), mat);
+  const bones = skel.boneMatrices, mesh = new THREE.SkinnedMesh(T.finish(!!map), mat);
   mesh.name = name; mesh.bindMode = 'detached'; mesh.bind(skel, new THREE.Matrix4()); mesh.raycast = () => {};
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 0), reach); mesh.geometry.boundingSphere = mesh.boundingSphere.clone();
   mesh.castShadow = mesh.receiveShadow = true; mesh.position.set(x, y, z);
