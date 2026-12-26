@@ -35,16 +35,16 @@ const KIND = {
     if (L.flower) for (let i = 0; i < 9; i++) { const a = i * 2.4, q = r * (.5 + .45 * s(5 + i)); near.rock(sin(a) * q, h * (.75 + .3 * s(20 + i)), cos(a) * q, .09, .07, .09, [.88, .5 + .15 * s(30 + i), .66], { seed: i, sides: 5, rows: 2, sunk: .3 }); }
   },
   eulalia(far, near, s, L) {
-    const n = 7, h = L.straw ? 1.05 : .85; far.mark(0, 0, h);
-    for (let i = 0; i < n; i++) { const a = s(i) * 6.3, d = .3 * s(10 + i), k = h * (.7 + .5 * s(20 + i)); far.blade(sin(a) * d, -.03, cos(a) * d, k, .05, s(30 + i) * 6.3, .25 * s(40 + i), tint(L.leaf, .8 + .4 * s(50 + i))); if (L.flower && i % 2) far.blade(sin(a) * d, k * .8, cos(a) * d, .42, .1, s(30 + i) * 6.3, .2, [.82, .78, .7]); }
+    const n = 16, h = L.straw ? 1.15 : .95; far.mark(0, 0, h);
+    for (let i = 0; i < n; i++) { const a = s(i) * 6.3, d = .42 * s(10 + i), k = h * (.7 + .5 * s(20 + i)); far.blade(sin(a) * d, -.03, cos(a) * d, k, .03, s(30 + i) * 6.3, .25 * s(40 + i), tint(L.leaf, .8 + .4 * s(50 + i))); if (L.flower && i % 2) far.blade(sin(a) * d, k * .8, cos(a) * d, .34, .07, s(30 + i) * 6.3, .16, [.8, .76, .68]); }
     far.mark();
   },
   grass(far, near, s, L) { near.mark(0, 0, .4); for (let i = 0; i < 8; i++) { const a = s(i) * 6.3, d = .35 * s(10 + i); near.blade(sin(a) * d, -.02, cos(a) * d, .22 + .22 * s(20 + i), .035, s(30 + i) * 6.3, .14, tint(L.leaf, .8 + .4 * s(40 + i))); } near.mark(); },
 };
-const COUNT = { eulalia: 4, grass: 5 }; // tufts for each unit in peaks.js
+const COUNT = { eulalia: 5, grass: 6 }; // tufts for each unit in peaks.js
 /** Which plants a summit has: [kind, number, [from, to] metres from the top] */
 export function stand(parts) {
-  const S = parts.sheet || 2, out = []; for (const k of Object.keys(KIND)) if (parts[k]) out.push([k, parts[k] * (COUNT[k] || 1), k === 'snag' ? [S * .5 + 2.5, S * .5 + 4] : [S + 1.5, S + (k === 'yew' ? 34 : 24)]]);
+  const S = parts.sheet || 2, out = []; for (const k of Object.keys(KIND)) if (parts[k]) out.push([k, parts[k] * (COUNT[k] || 1), k === 'snag' ? [S * .5 + 2.5, S * .5 + 4] : [S + 1.5, S + ({ yew: 34, eulalia: 17, grass: 14 }[k] || 24)]]);
   if (parts.yew) out.push(['snag', max(1, parts.yew >> 2), [S + 4, S + 30]]); return out;
 }
 /** s { x, z, seed, parts, month }: everything stands free of rocks, ways and buildings; far fewer on low settings */

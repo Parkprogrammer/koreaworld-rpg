@@ -10,11 +10,12 @@ import * as record from '../public/mountains/record.js';
 import { goals, notice, told } from '../public/mountains/facts.js';
 import { pieces, build, summit } from '../public/mountains/tops.js';
 import { approach, runs, build as trailBuild } from '../public/mountains/approach.js';
+import { near, paint, radii } from '../public/mountains/ground.js';
 import { look } from '../public/mountains/plants.js';
 import { places } from '../public/mountains/hikers.js';
-import { ALTARS, ALTAR_DROP } from '../public/mountains/altar-sites.js';
+import { ALTARS, ALTAR_DROP, SHELTERS } from '../public/mountains/places.js';
 import { altar } from '../public/mountains/drystone.js';
-import { SHELTERS, build as yard } from '../public/mountains/shelters.js';
+import { build as yard } from '../public/mountains/shelters.js';
 import { GATES, gate, reading } from '../public/mountains/gates.js';
 import { decodeTerrainOverview } from '../src/chunk-format.js';
 import { readRegion } from '../scripts/lib/mountain-map.mjs';
@@ -51,7 +52,7 @@ const ok = m => console.log('[PASS] ' + m), O = J('public/chunks/manifest.json')
   const cone = (cx, cz, h, w) => (x, z) => h * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (w * w)), p = { x: 1000, z: -500, near: 'o' };
   const off = topOf(cone(1052, -470, 400, 180), p); assert.ok(hypot(off.x - 1052, off.z + 470) < 4, 'finds a top 60 m off the map');
   const two = (x, z) => max(cone(1000, -500, 300, 120)(x, z), cone(1300, -500, 700, 120)(x, z)), t = topOf(two, p); assert.ok(hypot(t.x - 1000, t.z + 500) < 12 || t.off <= REACH.o, 'stays by its own top'); assert.ok(t.off <= REACH.o + .01);
-  const flat = topOf(() => 250, p); assert.ok(flat.off < .01, 'a flat top keeps its mapped place'); const near = topOf((x, z) => 300 + (hypot(x - 1060, z + 500) < 15 ? LEVEL * .5 : 0), p); assert.ok(near.off < 1, 'a few centimetres do not move it');
+  const flat = topOf(() => 250, p); assert.ok(flat.off < .01, 'a flat top keeps its mapped place'); const small = topOf((x, z) => 300 + (hypot(x - 1060, z + 500) < 15 ? LEVEL * .5 : 0), p); assert.ok(small.off < 1, 'a few centimetres do not move it');
   const slope = topOf((x) => x * .3, p); assert.ok(slope.off <= REACH.o + .01, 'on a slope that goes on it stops at the reach'); assert.ok(topOf(two, { ...p, near: 'w' }).y > 300, 'a coarse position may look farther');
   assert.ok(climb(cone(0, 0, 100, 60), 40, 0, 0, 0, 90)[2] > 99.9);
   // the way down follows the crest: a ridge along +z with steep sides
@@ -59,6 +60,12 @@ const ok = m => console.log('[PASS] ' + m), O = J('public/chunks/manifest.json')
   assert.ok(wayDown(ridge, 0, 0, 0, { ok: (x, z) => z < 60 }).every(q => q[1] < 60), 'ends before what is in the way');
   const kinds = g => new Set(runs({ pts: Array.from({ length: 12 }, (_, i) => [0, i * 8]) }, (x, z) => 500 - z * g, 5, false).map(r => r.t)); assert.ok(![...kinds(.35)].some(t => 'mr'.includes(t)) && ![...kinds(.03)].some(t => 'gst'.includes(t)), 'steps where it is steep, matting where it is not');
   ok('placement rule and the line of the way up');
+}
+{ // the tall wood gives way on a top, roads and water do not, and nothing changes farther out
+  const n = 105, cell = 10, p = byId.get('hwawang'), tx = Math.floor(p.x / 1000), tz = Math.floor(p.z / 1000), x0 = tx * 1000 - 20, z0 = tz * 1000 - 20, cover = new Uint8Array(n * n).fill(1), heights = new Float32Array(n * n); assert.deepEqual(near(tx, tz), [p]); assert.equal(near(0, 0).length, 0);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { heights[j * n + i] = 700 - .3 * hypot(x0 + i * cell - p.x, z0 + j * cell - p.z); if (i % 9 === 0) cover[j * n + i] = i % 2 ? 0 : 3; } const was = cover.slice(), k = paint(near(tx, tz), x0, z0, n, cell, heights, cover);
+  assert.ok(k > 80 && k < 400, `${k} cells`); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, d = hypot(x0 + i * cell - p.x, z0 + j * cell - p.z); if (was[q] !== 1) assert.equal(cover[q], was[q]); if (d > 160) assert.equal(cover[q], was[q]); if (d < 40) assert.notEqual(cover[q], 1); }
+  for (const p of PEAKS) { const [a, b, c] = radii(p); assert.ok(a <= b && b <= c && c < 140, p.id); }
 }
 { // season, hours, weather
   const D = (m, d) => ({ m, d }); assert.equal(S.fireSeason(D(1, 31)), null); assert.equal(S.fireSeason(D(2, 1)).half, 'spring'); assert.equal(S.fireSeason(D(5, 16)), null); assert.equal(S.fireSeason(D(12, 15)).half, 'autumn'); assert.equal(S.fireSeason(D(12, 16)), null);
