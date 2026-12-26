@@ -186,6 +186,10 @@ Two green taxis and a white checker cab flank the station entrance. The detailed
 
 Search for **Gyenam-ri Riverside Playground** to face south from the bridge by the stock farm in Sinwon County, South Hwanghae. Take the east bank and follow the white railing past the red shelter and swings. Look between the willows for a concrete octopus on a mound of rocks. [Views and placement](NORTH_PHOTOS.md#gyenam)
 
+놀이터 동쪽 약 65m에 [지붕이 긴 축사](https://www.openstreetmap.org/way/588002201)가 있다. 꽃길과 마름모 무늬 담장 사이를 지나면 벽 아래의 작은 통로가 보인다. 맑거나 흐린 날 오전 7시부터 오후 6시 30분 전까지 새끼돼지들이 우리 안에서 바닥 냄새를 맡고 귀를 움직인다. 겨울과 이른 봄에는 꽃이 없다. [농장 사진](NORTH_PHOTOS.md#gyenam)을 보고 재구성한 장면이다. 우리를 붙인 동과 칸 수, 동물의 수와 시간대는 추정했다.
+
+About 65 m east of the playground, a path between the flowers and a pierced concrete fence leads to the [long gable roof](https://www.openstreetmap.org/way/588002201). Small hatches open onto the runs. In dry weather from 7 am until 6.30 pm the piglets sniff the floor and flick their ears. The flowers die back in winter and early spring. This scene follows [farm photographs](NORTH_PHOTOS.md#gyenam). The choice of shed, pen layout, number of animals and hours outside are estimates.
+
 ### 침촌리 철길건널목 / Chimchon-ri Railway Crossing
 
 **침촌리 철길건널목**을 검색하면 황주군 침촌청년역에서 남서쪽으로 약 400 m 떨어진 건널목 앞 보도에 도착합니다. 길 건너 흰 건널목 초소 옆에서 붉은 경보등이 켜지고 줄무늬 차단봉이 내려오면 보도에서 기다리세요. 열차가 어느 쪽에서 오든 마지막 객차가 건널목을 지나면 차단봉이 올라갑니다. 초소 옆 계단 네 단을 올라 문 앞까지 가 볼 수 있습니다. 밤에는 창 안으로 전등이 보입니다. 실제 운행 시각과는 관계가 없습니다. [위치와 복원 근거](NORTH_PHOTOS.md#chimchon-crossing)
