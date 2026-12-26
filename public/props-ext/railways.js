@@ -1096,8 +1096,8 @@ if(vHp.x<-560.&&vHp.x>-700.&&vHp.z>1070.&&vHp.z<1572.&&vHp.y<38.75)deckLight(vHp
       C[i * 3] *= SHADE; C[i * 3 + 1] *= SHADE; C[i * 3 + 2] *= SHADE;
     }
     // 곧은 노반과 상판을 잇고, 큰 배열을 형식 배열로 바꾸는 것도 프레임을 나눠서
-    yield; const late = () => performance.now() - sliceT > 3, dead = yield* mergeSpans(P, C, A, bedSpans.concat(deckSpans), late);
-    yield; const { fP, fN, fC, fA, fI } = yield* pack(P, N, C, A, I, dead, late);
+    yield; const late = () => performance.now() - sliceT > 3, joined = yield* mergeSpans(P, C, A, bedSpans.concat(deckSpans), late);
+    yield; const { fP, fN, fC, fA, fI } = yield* pack(P, N, C, A, I, joined, late);
     yield; const along = I.length ? yield* axisOrder(fP, fI) : null;
     yield;
     const stabled = yield* parked.plan(running, px, pz, () => performance.now() - sliceT > 3);
