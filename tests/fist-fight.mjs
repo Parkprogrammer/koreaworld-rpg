@@ -3,16 +3,17 @@
 import assert from 'node:assert/strict';
 import { createFight, COMBO, FEEL } from '../public/life/fight.js';
 import { createStandoff, RULE } from '../public/traffic-ext/police-standoff.js';
+import { noWall, REACH } from '../public/life/blow.js';
 import { LAND, LENGTH, FIGHT_MOVES } from '../public/people/fight-moves.js';
 import { brave } from '../public/npc/street-reacts.js';
 import { RIGHTS } from '../public/life/rights.js';
 
 const dt = 1 / 60;
-function ring(foes = [], { hp = 100, free = true, wanted = 0 } = {}) {
+function ring(foes = [], { hp = 100, free = true, wanted = 0, coll } = {}) {
   const pos = { x: 0, y: 0, z: 0, copy() {} }, st = { pos, yaw: 0, mode: 'walk', doing: null }, velVec = { x: 0, y: 0, z: 0 }, health = { player: hp }, hits = [], stars = [];
   const CA = { hp: k => health[k], of: () => health.player <= 0 ? {} : null, hurt: (k, h) => (health[k] = Math.max(0, health[k] - h)) }, W = { level: wanted, add(n) { this.level += n; stars.push(n); } };
-  const people = () => foes.map(f => ({ ref: f, y: 0, kind: 'citizen', x: f.x, z: f.z, hit: (h, nx, nz) => { hits.push([h, nx, nz]); return (f.hp = (f.hp ?? 100) - h) <= 0 ? 'down' : 'hit'; } }));
-  const F = createFight({ st, velVec, casualties: () => CA, people, free: () => free, G: () => ({ traffic: { wanted: W, agents: [{ police: true, active: true, motion: [0, 0, 0, 0, 20, 0, 0] }] } }) });
+  const people = () => foes.map(f => ({ ref: f, y: 0, kind: 'citizen', x: f.x, z: f.z, reach: f.reach, hit: (h, nx, nz) => { hits.push([h, nx, nz]); return (f.hp = (f.hp ?? 100) - h) <= 0 ? 'down' : 'hit'; } }));
+  const F = createFight({ st, velVec, coll, casualties: () => CA, people, free: () => free, G: () => ({ traffic: { wanted: W, agents: [{ police: true, active: true, motion: [0, 0, 0, 0, 20, 0, 0] }] } }) });
   const run = sec => { for (let i = 0; i < sec / dt; i++) { F.walked(dt, null); F.step(dt); } }, tap = () => { F.press(); F.release(); };
   return { F, st, health, hits, stars, run, tap };
 }
@@ -25,12 +26,28 @@ for (const [m] of COMBO) assert.ok(FIGHT_MOVES.includes(m) && LAND[m] < LENGTH[m
 }
 { const w = ring([{ x: 0, z: 1.9 }]); w.tap(); w.run(.5); assert.equal(w.hits.length, 1, '반걸음 들어가 친다'); assert.ok(w.st.pos.z > .3 && 1.9 - w.st.pos.z >= FEEL.stand - 1e-6); }
 { const w = ring([{ x: 0, z: 4 }, { x: 0, z: -1.8 }]); w.tap(); w.run(.5); assert.equal(w.hits.length, 0, '먼 사람과 등 뒤의 떨어진 사람은 맞지 않는다'); }
+{ // 판매대 뒤의 상인: 판매대에 막혀 더 못 다가가도 몸을 숙여 닿는다
+  const stall = { push: (p, r, y) => p.z > .5 - r && p.z < 1.2 + r && y < .95 };
+  for (const [reach, coll, n] of [[undefined, stall, 0], [REACH.counter, stall, 1], [REACH.counter, undefined, 0]]) { const w = ring([{ x: 0, z: 1.63, reach }], { coll }), P = w.st.pos; w.tap(); for (let i = 0; i < 30; i++) { w.F.walked(dt, null); P.z = Math.min(P.z, .1); w.F.step(dt); } assert.equal(w.hits.length, n, `reach ${reach} ${coll ? 'over a counter' : 'in the open'}`); }
+}
+{ // 벽 너머의 사람은 가까워도 맞지 않는다. 낮은 울타리는 막지 않고, 벽 뒤 사람보다 조금 먼 앞사람을 겨눈다
+  const wall = top => ({ push: (p, r, y) => Math.abs(p.z - .5) < .1 + r && p.x < .4 && y < top });
+  for (const [top, n] of [[3, 0], [.9, 1]]) { const w = ring([{ x: 0, z: 1 }], { coll: wall(top) }); w.tap(); for (let i = 0; i < 30; i++) w.F.step(dt); assert.equal(w.hits.length, n, `wall ${top} m`); }
+  const w = ring([{ x: 0, z: 1, id: 'behind' }, { x: .88, z: .55, id: 'open' }], { coll: wall(3) }); w.tap(); for (let i = 0; i < 30; i++) w.F.step(dt); assert.equal(w.hits.length, 1); assert.ok(w.hits[0][1] > .5, '벽이 없는 쪽 사람');
+  const behind = { x: 0, z: 1 }; assert.ok(!noWall({ x: 0, z: 0 }, behind, 0, 1.25, wall(3)) && noWall({ x: 0, z: 0 }, behind, 0, 1.25, wall(.9)) && !noWall({ x: 0, z: 0 }, behind, 0, .5, wall(.9)));
+}
 { const w = ring([{ x: 0, z: 1, hp: 10 }]); w.tap(); w.run(.5); assert.deepEqual(w.stars, [2], '쓰러뜨리면 더 무겁다'); }
 for (const o of [{ free: false }, { hp: 0 }]) { const w = ring([{ x: 0, z: 1 }], o); w.tap(); w.run(.5); assert.equal(w.hits.length, 0); assert.equal(w.st.doing, null); }
 { const w = ring([{ x: 0, z: 1 }]); w.st.seat = () => true; w.tap(); w.run(.5); assert.equal(w.hits.length, 0, '앉아서는 못 친다'); }
 { // 누르고 있으면 막고, 등 뒤에서 오는 것은 막지 못한다
   const w = ring(); w.F.hurt(20, 0, -1); assert.equal(w.health.player, 80); w.run(1); w.F.press(); w.run(.9); assert.ok(w.F.guarding);
   w.F.hurt(20, 0, -1); assert.ok(Math.abs(w.health.player - (80 - 20 * FEEL.block)) < 1e-9); w.F.hurt(20, 0, 1); assert.ok(Math.abs(w.health.player - (60 - 20 * FEEL.block)) < 1e-9); w.F.release(); assert.ok(!w.F.guarding);
+}
+{ // 판정은 그려진 팔 길이를 따른다: 1.1 m 안은 맞고 조금만 멀어도 헛친다. 판매대 너머로는 몸을 숙이고, 그때는 휘두르지 않는다
+  for (const [z, n] of [[1.05, 1], [1.2, 0], [1.3, 0]]) { const w = ring([{ x: 0, z }]); w.tap(); for (let i = 0; i < 30; i++) w.F.step(dt); assert.equal(w.hits.length, n, `${z} m`); }
+  const stall = { push: (p, r, y) => p.z > .5 - r && p.z < 1.1 + r && y < .95 }, w = ring([{ x: 0, z: 1.53, reach: REACH.counter }], { coll: stall }), did = [];
+  for (let k = 0; k < 3; k++) { w.tap(); did.push([w.F.move, w.st.doing.arg?.lean]); for (let i = 0; i < 40; i++) w.F.step(dt); } assert.deepEqual(did, [['jab', 1], ['cross', 1], ['cross', 1]]); assert.equal(w.hits.length, 3);
+  assert.ok(FEEL.reach === REACH.fist && RULE.land === REACH.baton && RULE.reach < RULE.land && RULE.land < 1.35);
 }
 // ---- 경찰관 ----
 function cops() {
