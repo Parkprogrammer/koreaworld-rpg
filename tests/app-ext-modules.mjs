@@ -239,7 +239,7 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/korea-stream.js') {
     // Lakes with islands: the only user of the polygon cutter, which stays out of the bundle with it.
     // the painted village, the mapped ground of a campus, the beaches and the ground of Jeju: they import nothing but the kit of public/nature
-    assert.deepEqual(imps, ['./earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', '../structs/trackside/page.js', '../structs/korea-tunnels.js', '../nature/jeju-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/mudeung-ground.js']);
+    assert.deepEqual(imps, ['./earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', '../structs/trackside/page.js', '../structs/korea-tunnels.js', '../nature/jeju-ground.js', '../nature/halla-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/ulsan-ground.js', '../nature/mudeung-ground.js']);
     assert.equal(typeof (await import('../public/app-ext/earcut.js')).default, 'function');
   } else if (f === 'public/app-ext/crags.js' || f === 'public/app-ext/hyeongje-ground.js') {
     // Rock of the mountains: the one noise all of public/nature shares.
@@ -257,8 +257,8 @@ for (const f of walk('public/app-ext')) {
     // Cockpit fittings of the light plane and the helicopter: the interior modelling kit and the switch panels.
     assert.deepEqual(imps, ['./interior-kit.js', './cockpit-panels.js']);
   } else if (f === 'public/app-ext/car-draw.js') {
-    // Reads a material's numbers the way the joined blocks do.
-    assert.deepEqual(imps, ['./block-draw.js']);
+    // Reads a material's numbers the way the joined blocks do, and the planes of the view from the helper of the street boxes.
+    assert.deepEqual(imps, ['./block-draw.js', '../props-ext/view-cull.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Sounds and effects read the places and speeds of moving things from one module.
     assert.deepEqual(imps, ['./scene-movers.js']);
