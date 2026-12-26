@@ -223,7 +223,7 @@ export function createCrew(c, { blows = null } = {}) {
     const k = strikePerson(car, PC, hit);
     m.down = { vx: k.vx, vy: k.vy, vz: k.vz, spin: k.spin, t: 0 };
     if (m.mortal && CA.hurt(m.key ??= 'crew-' + m.id, harmOf(hit.speed, 40, STREET)) <= 0) layDown(m);
-    globalThis.__game?.traffic?.wanted?.add?.(hit.speed > 9 ? 2 : 1, c.said?.('hitCrew') || '출동 대원을 차로 침');
+    globalThis.__game?.traffic?.wanted?.add?.(hit.speed > 9 ? 2 : 1, c.said?.('hitCrew', m) || '출동 대원을 차로 침');
   }
   // A fist: they reel and shout. Out of health they fall like somebody run over: who is mortal waits for the paramedics, the others get up again
   function punched(m, kind, harm, nx, nz) {
