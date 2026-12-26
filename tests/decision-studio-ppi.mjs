@@ -1621,6 +1621,56 @@ function httpReq(port, method, reqPath, bodyObj = null, rawBody = null) {
   assert.equal(smuggleImp.rejectedPii, 2);
   assert.equal(smuggleImp.rejectedPolitician, 1);
   assert.equal(smuggleImp.corpus.personas[0].id, 'clean-survivor');
+
+  // 10h. Wave 2 Iteration 4 regressions: invisible format-char PII, multi-control whitespace, punct/invisible-only names, variation/combining politician obfuscation, 무직-휴식중
+  assert.equal(detectPii('010\u200B-1234-5678'), 'korean_mobile');
+  assert.equal(detectPii('900101\u200B-1234567'), 'korean_rrn');
+  assert.equal(detectPii('user\u200B@example.com'), 'email');
+  assert.equal(detectPii('010\u2060-1234-5678'), 'korean_mobile');
+  assert.equal(detectPii('010\uFE0F-1234-5678'), 'korean_mobile');
+  assert.equal(detectPii('1\x00010\x00\x00\x00\x00\x001234\x00\x00\x00\x00\x005678'), 'korean_mobile');
+  assert.equal(detectPii('서울 강남대로\u200B 123'), 'street_address');
+  assert.equal(detectPii('101\u200B동 202\u200B호'), 'street_address');
+  assert.equal(scrubPersonaText('안\u200B녕\u2060\u00AD\u034F\uFE0F하세요'), '안녕하세요');
+
+  const bannedPunctOnly = String.fromCharCode(0x2014, 0x2013, 0x00b7);
+  const w2It4FallbackBatch = [
+    JSON.stringify({ uuid: 'name-banned-punct', name: bannedPunctOnly, age: 30, sex: '여성', province: '서울특별시', city: '마포구', occupation: '일반 사무직' }),
+    JSON.stringify({ uuid: 'name-zw', name: '\u200B\u200C\u200D', age: 32, sex: '남성', province: '부산광역시', occupation: '업무직' }),
+    JSON.stringify({ uuid: 'name-wj-shy', name: '\u2060\u00AD', age: 35, sex: '여성', province: '경기도', occupation: '노무직' }),
+    JSON.stringify({ uuid: 'unemp-hyphen', name: '한서윤', age: 28, sex: '여성', province: '인천광역시', occupation: '무직-휴식중' }),
+    JSON.stringify({ uuid: 'emp-chongmu', name: '오민수', age: 37, sex: '남성', province: '대전광역시', occupation: '총무직' }),
+  ].join('\n');
+  const fbImp = importPersonasFromJsonl(w2It4FallbackBatch, { license: 'CC-BY-4.0', source: 'w2-it4-fallback' });
+  assert.equal(fbImp.ok, true, `fallback/hyphen batch must succeed: ${JSON.stringify(fbImp.validation?.errors)}`);
+  assert.equal(fbImp.importedCount, 5);
+  const fbById = new Map(fbImp.corpus.personas.map(p => [p.id, p]));
+  assert.equal(fbById.get('name-banned-punct').name, '시민1');
+  assert.equal(fbById.get('name-zw').name, '시민2');
+  assert.equal(fbById.get('name-wj-shy').name, '시민3');
+  assert.equal(fbById.get('unemp-hyphen').employed, false, '무직-휴식중 must classify as unemployed');
+  assert.equal(fbById.get('name-banned-punct').employed, true);
+  assert.equal(fbById.get('name-zw').employed, true);
+  assert.equal(fbById.get('name-wj-shy').employed, true);
+  assert.equal(fbById.get('emp-chongmu').employed, true);
+
+  const w2It4SmuggleBatch = [
+    JSON.stringify({ uuid: 'pii-zw-mob', name: '김도윤', age: 31, sex: '남성', province: '서울특별시', persona: '연락처 010\u200B-1234-5678 입니다' }),
+    JSON.stringify({ uuid: 'pii-zw-rrn', name: '이서연', age: 33, sex: '여성', province: '서울특별시', persona: '번호 900101\u200B-1234567 기록' }),
+    JSON.stringify({ uuid: 'pii-zw-mail', name: '박지훈', age: 29, sex: '남성', province: '경기도', persona: '메일 user\u200B@example.com 확인' }),
+    JSON.stringify({ uuid: 'pii-wj-mob', name: '정하은', age: 27, sex: '여성', province: '부산광역시', persona: '전화 010\u2060-1234-5678 메모' }),
+    JSON.stringify({ uuid: 'pii-vs-mob', name: '최민준', age: 35, sex: '남성', province: '대구광역시', persona: '전화 010\uFE0F-1234-5678 메모' }),
+    JSON.stringify({ uuid: 'pii-multi-ctl', name: '윤서진', age: 34, sex: '여성', province: '인천광역시', persona: '코드 1\x00010\x00\x00\x00\x00\x001234\x00\x00\x00\x00\x005678 입력' }),
+    JSON.stringify({ uuid: 'pol-vs', name: '이\uFE0F재\uFE0F명', age: 45, sex: '남성', province: '경기도' }),
+    JSON.stringify({ uuid: 'pol-comb', name: '이\u0301재명', age: 46, sex: '남성', province: '경기도' }),
+    JSON.stringify({ uuid: 'clean-it4-survivor', name: '강유진', age: 31, sex: '여성', province: '광주광역시', occupation: '일반 사무직' }),
+  ].join('\n');
+  const it4Imp = importPersonasFromJsonl(w2It4SmuggleBatch, { license: 'CC-BY-4.0', source: 'w2-it4-smuggle' });
+  assert.equal(it4Imp.ok, true, `mixed invisible/obfuscation batch must keep valid row clean: ${JSON.stringify(it4Imp.validation?.errors)}`);
+  assert.equal(it4Imp.importedCount, 1);
+  assert.equal(it4Imp.rejectedPii, 6);
+  assert.equal(it4Imp.rejectedPolitician, 2);
+  assert.equal(it4Imp.corpus.personas[0].id, 'clean-it4-survivor');
 }
 
 console.log(`decision-studio-ppi ok (10/10 sections, ${Date.now() - t0} ms)`);

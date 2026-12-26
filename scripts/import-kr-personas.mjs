@@ -108,11 +108,12 @@ const WHITE_COLLAR_KSCO = new Set(['관리자', '전문가', '사무']);
 const KSIC_ALLOWED_MACHINE = new Set(['UTIL', 'MFG', 'CON', 'TRANS', 'BIZ']);
 const KSIC_ALLOWED_CRAFT = new Set(['UTIL', 'MFG', 'CON', 'TRADE', 'FOOD', 'PERS']);
 const KSIC_FORBIDDEN_SALES = new Set(['CON', 'PRO', 'PUB', 'EDU', 'HEALTH']);
-const UNEMPLOYED_OCC_RE = /(?:^|[\s,/(])무직(?:자)?(?:$|[\s,/)(])|학생|대학원생|은퇴|주부|가사|구직|취업\s*준비|미취업|\b(?:unemployed|retired|student|homemaker|job\s*seeker|jobseeker)\b/i;
+const UNEMPLOYED_OCC_RE = /(?:^|[\s,/(-])무직(?:자)?(?:$|[\s,/)(-])|학생|대학원생|은퇴|주부|가사|구직|취업\s*준비|미취업|\b(?:unemployed|retired|student|homemaker|job\s*seeker|jobseeker)\b/i;
 
 const BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']', 'g');
 const HAS_BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']');
 const CONTROL_CHAR_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufeff]/;
+const INVISIBLE_FORMAT_RE = /[\p{Cf}\u034F\uFE00-\uFE0F]/gu;
 const LONE_SURROGATE_RE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 // Strict PII detection patterns (bounded quantifiers, linear-time, never echo matched values)
@@ -148,21 +149,26 @@ function sliceUtf16Safe(str, maxLen) {
 export function scrubPersonaText(raw, maxLen = 220) {
   let out = String(raw ?? '');
   if (typeof out.toWellFormed === 'function') out = out.toWellFormed();
-  out = out.replace(BANNED_PUNCT_RE, ',').replace(/[\x00-\x1f\x7f-\x9f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
+  out = out
+    .replace(BANNED_PUNCT_RE, ',')
+    .replace(INVISIBLE_FORMAT_RE, '')
+    .replace(/[\x00-\x1f\x7f-\x9f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return sliceUtf16Safe(out, maxLen).trim();
 }
 
-const PII_CONTROL_STRIP_RE = /[\x00-\x1f\x7f-\x9f\ufeff]/g;
+const PII_CONTROL_STRIP_RE = /[\x00-\x1f\x7f-\x9f\p{Cf}\u034F\uFE00-\uFE0F]/gu;
+const HAS_PII_CONTROL_STRIP_RE = /[\x00-\x1f\x7f-\x9f\p{Cf}\u034F\uFE00-\uFE0F]/u;
 
 export function detectPii(text) {
   if (typeof text !== 'string' || !text) return null;
   for (const [kind, re] of PII_RULES) {
     if (re.test(text)) return kind;
   }
-  if (PII_CONTROL_STRIP_RE.test(text)) {
-    PII_CONTROL_STRIP_RE.lastIndex = 0;
-    const spaced = text.replace(PII_CONTROL_STRIP_RE, ' ');
-    const joined = text.replace(PII_CONTROL_STRIP_RE, '');
+  if (HAS_PII_CONTROL_STRIP_RE.test(text)) {
+    const spaced = text.replace(PII_CONTROL_STRIP_RE, ' ').replace(/\s+/g, ' ').trim();
+    const joined = text.replace(PII_CONTROL_STRIP_RE, '').replace(/\s+/g, ' ').trim();
     for (const [kind, re] of PII_RULES) {
       if (re.test(spaced) || re.test(joined)) return kind;
     }
@@ -1064,9 +1070,10 @@ function normalizeExternalRow(row, idx, psycheParams, tables, sourceName) {
   const behavioralHistory = defaultBh.map(def => bhByDomain.get(def.domain) || def);
 
   const cleanedName = scrubPersonaText(typeof row.name === 'string' ? row.name : '', 24);
+  const safeName = /[\p{L}\p{N}]/u.test(cleanedName) ? cleanedName : `시민${idx + 1}`;
   const baseRecord = {
     id,
-    name: cleanedName || `시민${idx + 1}`,
+    name: safeName,
     age,
     birthYear,
     ageBand,
