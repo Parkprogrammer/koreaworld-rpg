@@ -12,7 +12,7 @@ const puffs = (out, x, y, z, r, k, n, life = 26) => { for (let i = 0; i < n; i++
 export function airOf(kind, a, seed, s, d = 0, q = 0) {
   const out = [], few = d > 2500 ? .4 : d > 900 ? .7 : 1, count = n => max(3, round(n * few)), p = hash(seed, 4);
   const lamps = (h, r, white) => { const L = rings(h); L.forEach((y, i) => { for (let j = 0, n = d > 1500 ? 1 : 3; j < n; j++) { const w = j / n * 2 * PI; out.push([white && !i ? WHITE : RED, d > 1500 ? 0 : sin(w) * (r + 1.5), y, d > 1500 ? 0 : cos(w) * (r + 1.5), 1.1, 1, p, 0]); } }); };
-  const lit = P => { for (const [x, y, z] of P) out.push([LIT, x, y, z, .55, 1, p, 0]); };
+  const lit = P => { for (const [x, y, z] of P) out.push([LIT, x, y, z, 1.3, 1, p, 0]); };
   switch (kind) {
     case 'cracker': lit([[7, a[0] * .3, 9], [-7, a[0] * .5, -9], [7, a[0] * .7, -9], [-7, a[0] * .82, 9]]); break;
     case 'furnace': lit([[6, a[0] * .4, 9], [0, a[0] - 3, 2]]); break;
@@ -39,14 +39,14 @@ float airRnd(float n) { return fract(sin(n) * 43758.5453); }
 `;
 const PLACE = `vec3 transformed = aAt.xyz, at = aAt.xyz; float ty = aHow.x, size = aHow.y, k = aHow.z, ph = aHow.w, alpha = 0., add = 1.; vec3 col = vec3(1.); vec2 stretch = vec2(1.);
 float away = distance((modelMatrix * vec4(at, 1.)).xyz, cameraPosition);
-if (ty < .5) { col = vec3(1., .07, .04); size = max(size, away * .0019); alpha = uAirNight > .3 && mod(uAirT + ph * .4, 2.) < .8 ? 1. : 0.; }
+if (ty < .5) { col = vec3(1., .07, .04); size = max(size, away * .0032); alpha = uAirNight > .3 && mod(uAirT + ph * .4, 2.) < .8 ? 1. : 0.; }
 else if (ty < 1.5) { float on = mod(uAirT + ph * .2, 1.5) < .12 ? 1. : 0.; size = max(size * 1.4, away * mix(.0022, .0034, on)); alpha = on; if (uAirNight > .3) { col = vec3(1., .5, .4); alpha *= .8; } }
 else if (ty < 2.5) { float age = fract(uAirT / aLife + ph), s = age * aLife, w = airRnd(ph * 91.7 + aAt.x);
   at.y += s * mix(2.2, .9, age) * (1. + size * .08) / (1. + uAirWind.z * .12); at.xz += uAirWind.xy * uAirWind.z * s * (.55 + age * .4) + (vec2(w, airRnd(w * 17.)) - .5) * size * (1. + age * 5.); size *= 1. + age * (4.5 + w * 2.) + s * .05;
   alpha = k * smoothstep(0., .05, age) * pow(1. - age, 1.6) * .62; add = 0.; col = mix(vec3(.93, .94, .96), vec3(.20, .17, .15), uAirNight); }
 else if (ty < 3.5) { float age = fract(uAirT / aLife + ph); at.y += size * age * 2.6; at.xz += uAirWind.xy * uAirWind.z * age * size * .16 + (vec2(airRnd(floor(uAirT / aLife + ph) + ph * 7.), airRnd(ph * 13. + floor(uAirT / aLife + ph))) - .5) * size * .4; size *= 1. - age * .7; col = mix(vec3(1., .72, .22), vec3(1., .25, .04), age); alpha = .9 * (1. - age); stretch.y = 1.5; }
 else if (ty < 4.5) { float burst = step(.45, airRnd(floor(uAirT / 3.) + ph * 61.)), flick = airRnd(floor(uAirT * 24.) + ph * 17.); size = max(size, away * .0011) * (.7 + flick); size *= mix(1., 3., uAirNight); alpha = burst * step(.25, flick) * mix(.5, 1., uAirNight); col = vec3(.72, .86, 1.); }
-else if (ty > 5.5) { size = max(size, away * .0012); alpha = uAirNight * .85; col = vec3(1., .84, .58); }
+else if (ty > 5.5) { size = max(size, away * .0028); alpha = uAirNight; col = vec3(1., .84, .58); }
 else { alpha = k * uAirNight * (.55 + .08 * sin(uAirT * 2.3 + ph * 9.)); col = vec3(1., .36, .08); }
 if (alpha < .004) size = 0.;
 vec4 mvPosition = modelViewMatrix * vec4(at, 1.); mvPosition.xy += position.xy * size * stretch; mvPosition.z += min(size, 6.) * (1. - step(1.5, ty) * step(ty, 2.5)); gl_Position = projectionMatrix * mvPosition; vQ = position.xy; vAir = vec4(col, alpha); vSeed = ph + add * 10.;`;

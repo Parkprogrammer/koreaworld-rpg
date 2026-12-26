@@ -21,8 +21,8 @@ export function solids(p) {
 export function choose(pieces, px, pz, cap, size) {
   const L = []; let n = 0;
   for (const p of pieces) { if (p.off) continue; const d = max(1, hypot(p.x - px, p.z - pz) - max(p.w, p.l) * .4), big = (p.h * 1.6 + min(p.w, p.l)) / d; if (d < SEEN && big > .012) L.push({ p, d, big, lod: 0, n: size(p, 0) }); }
-  L.sort((a, b) => b.big - a.big); let k = 0; for (; k < L.length && n + L[k].n <= cap * .62; k++) n += L[k].n; L.length = k;
-  L.sort((a, b) => a.d - b.d); for (const [lod, far] of [[1, 260], [2, FINE], [1, MID]]) for (const e of L) { if (e.d > far + min(300, e.p.h) * (lod > 1 ? .4 : 1.6)) continue; if (e.lod >= lod) continue; const m = size(e.p, lod); if (n - e.n + m > cap) continue; n += m - e.n; e.n = m; e.lod = lod; }
+  L.sort((a, b) => b.big - a.big); let k = 0; for (; k < L.length && n + L[k].n <= cap * .5; k++) n += L[k].n; L.length = k;
+  L.sort((a, b) => a.d - b.d); for (const [lod, far] of [[1, 260], [1, MID], [2, FINE]]) for (const e of L) { if (e.d > far + min(300, e.p.h) * (lod > 1 ? .4 : 1.6)) continue; if (e.lod >= lod) continue; const m = size(e.p, lod); if (n - e.n + m > (far === MID ? cap * .8 : cap)) continue; n += m - e.n; e.n = m; e.lod = lod; }
   return { list: L, tris: n };
 }
 /** A light piece is left out where the running game has a building or a road that the plan did not know */

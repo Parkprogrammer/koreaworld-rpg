@@ -16,7 +16,7 @@ export function createPool(THREE) {
     Object.assign(q.uniforms, U);
     q.vertexShader = HEAD + q.vertexShader.replace('#include <beginnormal_vertex>', 'int indS = int(aInd.z * 255. + .5); vec3 objectNormal = normal; if (indS > 0) objectNormal = indTurn(normal, uIndMove[indS - 1].w);')
       .replace('#include <begin_vertex>', 'vec3 transformed = position; vInd = aInd.xy; if (indS > 0) { vec4 mv = uIndMove[indS - 1]; vec3 pin = vec3(uIndPin[indS - 1].x, 0., uIndPin[indS - 1].y); transformed = indTurn(position - pin, mv.w) + pin + mv.xyz; }');
-    q.fragmentShader = 'uniform vec3 uIndFill; uniform float uIndGlow; varying vec2 vInd;\n' + q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (uIndFill * (.35 + vInd.x * 4.) + vInd.y * uIndGlow * 2.4);');
+    q.fragmentShader = 'uniform vec3 uIndFill; uniform float uIndGlow; varying vec2 vInd;\n' + q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (uIndFill * (.35 + vInd.x * 4.) + vInd.y * uIndGlow * 2.4 + uIndGlow * vec3(.11, .085, .055)); // floodlit steel: the lamps of a plant light the plant');
   };
   mat.customProgramCacheKey = () => 'industry-1';
   const mesh = new THREE.Mesh(geo, mat); mesh.name = 'industry-plants'; mesh.castShadow = mesh.receiveShadow = false; mesh.visible = false;

@@ -3,13 +3,13 @@
 //   column [height, diameter, bands]. sphere [diameter]. tank [diameter, height, floating roof]. rack [length, floors]. furnace [height]. reactor [height]. cooler [cells].
 import { C, beam, dome, drum, frame, lights, sides } from './kit.js';
 import { around } from './stack.js';
-const { max, PI, sin, cos, round } = Math;
+const { max, min, PI, sin, cos, round } = Math;
 export function column(S, [h, d, bands = 5], lod) {
-  const r = d / 2, n = sides(lod, 5, 8, 14); drum(S, 0, 0, r * 1.25, r, -1, 4, n, C.old, 0); drum(S, 0, 0, r, r, 4, h - r * .7, n, C.pipe, lod ? 0 : 1); if (lod) dome(S, 0, h - r * .7, 0, r, r * .7, n, 2, C.pipe);
-  if (!lod) return S;
-  for (let i = 1; i <= bands; i++) { const y = 4 + (h - 8) * i / bands; drum(S, 0, 0, r + 1.3, r + 1.3, y, y + .2, n, C.steel); if (lod > 1) { S.bar([0, y + 1.1, 0], [0, y + 1.2, 0], r + 1.25, r + 1.25, n, C.yellow); } }
-  S.bar([r + .7, 2, 0], [r + .7, h - 1, 0], .4, .4, sides(lod, 3, 4, 7), C.pale); S.bar([r + .7, h - 1, 0], [0, h + .4, 0], .4, .4, 4, C.pale);
-  return lights(S, Array.from({ length: bands * (lod > 1 ? 2 : 1) }, (_, i) => { const a = i * 2.4, y = 4 + (h - 8) * (1 + i % bands) / bands + 1; return [sin(a) * (r + 1.3), y, cos(a) * (r + 1.3)]; }), .55);
+  const r = d / 2, n = sides(lod, 5, 7, 14); drum(S, 0, 0, r * 1.25, r, -1, 4, n, C.old, 0); drum(S, 0, 0, r, r, 4, h - r * .7, n, C.pipe, lod ? 0 : 1); if (lod) dome(S, 0, h - r * .7, 0, r, r * .7, n, 2, C.pipe);
+  // platforms with their row of lamps: far away and across the yard one lit ring stands for both
+  const m = lod > 1 ? bands : lod ? min(4, bands) : 2; for (let i = 1; i <= m; i++) { const y = 4 + (h - 8) * i / m; if (lod > 1) { drum(S, 0, 0, r + 1.3, r + 1.3, y, y + .2, n, C.steel); S.bar([0, y + 1.1, 0], [0, y + 1.2, 0], r + 1.25, r + 1.25, n, C.yellow); } else S.mark(0, .75).box(0, y, 0, d + 2, lod ? .45 : .7, d + 2, C.lamp, { yaw: i }).mark(); }
+  if (!lod) return S; S.bar([r + .7, 2, 0], [r + .7, h - 1, 0], .4, .4, sides(lod, 3, 3, 7), C.pale); S.bar([r + .7, h - 1, 0], [0, h + .4, 0], .4, .4, 3, C.pale); if (lod < 2) return S;
+  return lights(S, Array.from({ length: bands * 2 }, (_, i) => { const a = i * 2.4, y = 4 + (h - 8) * (1 + i % bands) / bands + 1; return [sin(a) * (r + 1.3), y, cos(a) * (r + 1.3)]; }), .55);
 }
 export function sphere(S, [d], lod) {
   const r = d / 2, y = r + 2.6, n = sides(lod, 6, 10, 18); dome(S, 0, y, 0, r, r, n, lod > 1 ? 9 : lod ? 6 : 4, C.white, 1);
@@ -26,9 +26,9 @@ export function tank(S, [d, h, open = 0], lod) {
 }
 const PIPES = [C.pipe, C.pale, C.steel, C.white, C.rust, C.sky, C.pipe, C.yellow];
 export function rack(S, [l, floors, w = 8], lod) {
-  const top = 5 + floors * 3; if (!lod) return S.box(0, top - 3, 0, w, 2.4, l, C.grey, { bottom: true });
-  const n = max(2, round(l / (lod > 1 ? 9 : 18))); for (let i = 0; i <= n; i++) { const z = -l / 2 + l * i / n; for (const s of [-1, 1]) S.box(s * w / 2, -1, z, .45, top + 1, .45, C.steel); if (lod > 1 || !(i % 2)) for (let f = 0; f < floors; f++) S.box(0, 5 + f * 3, z, w, .4, .35, C.steel, { bottom: true }); }
-  for (let f = 0; f < floors; f++) for (let k = 0, m = lod > 1 ? 7 : 3; k < m; k++) { const x = -w / 2 + (k + .7) * w / (m + .4), r = [.32, .5, .24, .42][(k + f * 3) % 4] * (lod > 1 ? 1 : 1.7), y = 5.4 + f * 3 + r; S.bar([x, y, -l / 2], [x, y, l / 2], r, r, lod > 1 ? 6 : 3, PIPES[(k * 3 + f) % 8]); }
+  const top = 5 + floors * 3; if (!lod) { S.box(0, top - 3, 0, w, 2.4, l, C.grey, { bottom: true }); return S.mark(0, .6).box(0, top - 3.6, 0, w + .3, .4, l * .96, C.lamp, { bottom: true }).mark(); } // the row of lamps under the pipes
+  const n = max(2, round(l / (lod > 1 ? 9 : 18))); for (let i = 0; i <= n; i++) { const z = -l / 2 + l * i / n; for (const s of [-1, 1]) S.box(s * w / 2, -1, z, .45, top + 1, .45, C.steel); if (lod > 1) for (let f = 0; f < floors; f++) S.box(0, 5 + f * 3, z, w, .4, .35, C.steel, { bottom: true }); }
+  for (let f = 0; f < floors; f++) for (let k = 0, m = lod > 1 ? 7 : 2; k < m; k++) { const x = -w / 2 + (k + .7) * w / (m + .4), r = [.32, .5, .24, .42][(k + f * 3) % 4] * (lod > 1 ? 1 : 1.7), y = 5.4 + f * 3 + r; S.bar([x, y, -l / 2], [x, y, l / 2], r, r, lod > 1 ? 6 : 3, PIPES[(k * 3 + f) % 8]); }
   return lights(S, Array.from({ length: round(l / 14) }, (_, i) => [(i % 2 ? 1 : -1) * w / 2, top - .5, -l / 2 + 7 + i * 14]), .45);
 }
 export function furnace(S, [h], lod) {
