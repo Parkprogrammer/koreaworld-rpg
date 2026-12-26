@@ -5,27 +5,27 @@
 import { hash } from './kit.js';
 const { min, max, floor, sqrt } = Math;
 /** name: tiles (1 km) from tx0, tz0 to tx1, tz1 */
-export const PLACES = { wolchulsan: [-28, 307, -21, 313] };
+export const PLACES = { daedunsan: [27, 157, 32, 163], dalmasan: [-37, 349, -32, 356], duryunsan: [-34, 340, -29, 346], palyeongsan: [37, 324, 42, 330], seoraksan: [122, -73, 136, -55], songnisan: [75, 108, 82, 117], wolchulsan: [-28, 308, -22, 313] };
 export const place = (tx, tz) => Object.keys(PLACES).find(k => { const [a, b, c, d] = PLACES[k]; return tx >= a && tz >= b && tx <= c && tz <= d; });
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-/** { x, z, nx, nz, low, rise: metres each cell stands up, kind: cover, 12 bare rock, 5 low growth round it (few trees), 0 as it was } */
+/** The rock of a place: { ...file, s: 0 to 7 for each cell }. '!' and two characters stand for a run of characters without rock */
 export function decode(d) {
-  const { nx, nz } = d, s = new Float32Array(nx * nz), rise = new Float32Array(nx * nz), kind = new Uint8Array(nx * nz);
-  for (let i = 0; i < d.rock.length; i++) { const v = ABC.indexOf(d.rock[i]); s[i * 2] = (v >> 3) / 7; s[i * 2 + 1] = (v & 7) / 7; }
-  const at = (i, j) => s[min(nz - 1, max(0, j)) * nx + min(nx - 1, max(0, i))];
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const q = j * nx + i, v = s[q]; let round = 0; for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) round += at(i + a, j + b);
-    round /= 25; // how much rock lies round it: 1 in the middle of a great face
-    kind[q] = v > .15 ? 12 : round > .06 && hash(i, j, 7) < .3 + round * 2 ? 5 : 0;
-    if (v) rise[q] = sqrt(v) * (8 + 26 * round) * (.55 + .9 * hash(floor(d.x / 10) + i, floor(d.z / 10) + j, 23));
-  }
-  return { ...d, rise, kind };
+  const s = new Uint8Array(d.nx * d.nz), v = c => ABC.indexOf(c); let q = 0;
+  for (let i = 0; i < d.rock.length; i++) { const c = d.rock[i]; if (c === 'A') q += 2; else if (c === '!') { q += (v(d.rock[i + 1]) * 64 + v(d.rock[i + 2])) * 2; i += 2; } else { const n = v(c); s[q++] = n >> 3; s[q++] = n & 7; } }
+  if (q !== s.length) throw new Error('crags: ' + q); return { ...d, s };
 }
-/** Heights and cover of a terrain tile, changed in place. Water, towns and fields keep theirs. */
+/** Metres a cell of the 10 m grid stands up, and its cover: 12 bare rock, 5 low growth round it (few trees), 0 as it was */
+export function crag(D, i, j) {
+  const at = (a, b) => D.s[min(D.nz - 1, max(0, b)) * D.nx + min(D.nx - 1, max(0, a))] / 7, v = at(i, j); let round = 0;
+  for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) round += at(i + a, j + b);
+  round /= 25; // how much rock lies round it: 1 in the middle of a great face
+  return [v ? sqrt(v) * (8 + 26 * round) * (.55 + .9 * hash(D.x / 10 + i, D.z / 10 + j, 23)) : 0, v > .15 ? 12 : round > .06 && hash(i, j, 7) < .3 + round * 2 ? 5 : 0];
+}
+/** Heights and cover of a terrain tile, changed in place. Water, towns and fields keep theirs */
 export function paint(D, x0, z0, n, cell, heights, cover) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const a = (x0 + i * cell - D.x) / 10, b = (z0 + j * cell - D.z) / 10, q = j * n + i, k = cover[q]; if (a < 0 || b < 0 || a >= D.nx || b >= D.nz || heights[q] < D.low || k !== 1 && k !== 2 && k !== 12) continue;
-    const p = floor(b) * D.nx + floor(a); heights[q] += D.rise[p]; if (D.kind[p]) cover[q] = D.kind[p];
+    const [up, kind] = crag(D, floor(a), floor(b)); heights[q] += up; if (kind) cover[q] = kind;
   }
 }
 const got = {};
