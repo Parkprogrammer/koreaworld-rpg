@@ -58,7 +58,6 @@ export function* tree(env, out, p, leaf, paper) {
     N.at(0, 0, 0);
     yield* patch(N, env.H, p.x, p.z, r * 1.7, p.crown * (.5 + .4 * leaf.carpet), leaf.fallen, seed, 14);
   }
-  const c = crownOf(p.species, p.x, y, p.z, h, r, seed);
-  out.trees(c.kind, c.mats, c.sphere);
+  for (const stem of crownOf(p.species, p.x, y, p.z, h, r, seed)) out.crown(...stem);
   out.solid(p.x, p.z, r * .95, y + 3);
 }

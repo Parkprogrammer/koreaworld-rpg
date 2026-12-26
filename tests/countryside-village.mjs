@@ -149,13 +149,11 @@ function volume(g, [ox, oy, oz]) {
     for (const crown of [4, 6.2]) {
       const { h, r } = sizeOf(s, crown, 1);
       assert(h > 7 && h < 20 && r > .2 && r < .9, `${s}: ${h} m high, ${r} m`);
-      const { kind, mats, sphere } = crownOf(s, 500, 20, 900, h, r, 3);
-      assert(kind === { zelkova: 'zelk', hackberry: 'zelk', ginkgo: 'gink', pine: 'pine' }[s] && mats.length % 16 === 0);
-      for (let i = 0; i < mats.length; i += 16) {
-        assert(Math.hypot(mats[i + 12] - 500, mats[i + 14] - 900) < r, `${s}: a stem beside the bole`);
-        const top = [0, 1, 2].map(k => mats[i + 4 + k] + mats[i + 12 + k]);
-        assert(Math.hypot(...top.map((v, k) => v - sphere[k])) < sphere[3], `${s}: a stem out of its sphere`);
-        assert(top[1] - 20 <= h + 1e-6 && top[1] - 20 > h * .6);
+      const pool = { zelkova: 'zelk', hackberry: 'zelk', ginkgo: 'gink', pine: 'pine' }[s];
+      const stems = crownOf(s, 500, 20, 900, h, r, 3);
+      for (const [kind, x, y, z, tall, , , a, b] of stems) {
+        assert(kind === pool && y === 20 && Math.hypot(x - 500, z - 900) < r, `${s}: a stem beside the bole`);
+        assert(tall <= h && tall > h * .6 && Math.hypot(a, b) * tall < crown, `${s}: a stem leans out of the crown`);
       }
     }
   }
@@ -226,8 +224,8 @@ assert.equal(empty, 0);
   const place = { x: v.x, z: v.z, room: 9, yaw: 0 };
   const shared = (tree, pavilion, hall) => ({ k: 'y', x: v.x, z: v.z, r: 9, from: v, place, v, town, customs: { region: 'honam', size: 2, tree, pavilion, hall } });
   const old = buildSite(village, shared({ species: 'zelkova', age: 1, seat: 'ring' }, null, []), env);
-  assert.equal(old.planted.length, 1, 'leaves from the trees of the game');
-  assert(Math.hypot(old.planted[0][2][0] - v.x, old.planted[0][2][2] - v.z) < 4 && old.solids.length > 0);
+  assert.equal(old.planted.length, 5, 'five stems with the leaves of the game');
+  assert(old.planted.every(([, x, , z]) => Math.hypot(x - v.x, z - v.z) < 4) && old.solids.length > 0);
   for (const roof of ['hip', 'hipgable', 'gable']) {
     const a = buildSite(village, shared(null, { style: 'mojeong', bays: 2, deep: 1, roof }, []), env);
     assert.equal(a.solids.length, 6, 'six posts');

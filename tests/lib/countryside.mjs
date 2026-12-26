@@ -37,7 +37,7 @@ export async function villagesAt(env, lat, lon, r = 2500) {
 }
 
 export function buildSite(m, site, env) {
-  const out = { far: sculpt(), near: sculpt(), solids: [], texts: [], ways: [], planted: [], solid(...a) { out.solids.push(a); }, text(...a) { out.texts.push(a); }, path(...a) { out.ways.push(a); }, trees(...a) { out.planted.push(a); } };
+  const out = { far: sculpt(), near: sculpt(), solids: [], texts: [], ways: [], planted: [], solid(...a) { out.solids.push(a); }, text(...a) { out.texts.push(a); }, path(...a) { out.ways.push(a); }, crown(...a) { out.planted.push(a); } };
   let steps = 0;
   for (const _ of m.build(site, env, out)) steps++;
   return { ...out, steps, tris: [out.far.tris, out.near.tris], shapes: [out.far.done(), out.near.done()] };
