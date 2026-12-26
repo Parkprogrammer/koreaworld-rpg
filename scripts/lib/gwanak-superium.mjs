@@ -515,6 +515,24 @@ export async function superium(site,raw,groundAt,run){
     [-10,14.4,-24,2,0,h+1,0xd6ccb8,.64],
     [-11.3,.34,-15.1,29.8,base,h+1,0xcfc8b7,-.119],
   ];
+  // Once the street tile unloads the podium has to meet the slope by
+  // itself. Check all four edges in world axes, including the diagonal
+  // south wing. Bury the base slightly without changing the roof line.
+  for(const block of far){
+    const [l,r,a,b,y,,,angle=0]=block;
+    if(y!==0)continue;
+    const c=Math.cos(angle),s=Math.sin(angle),cx=(l+r)/2,cz=(a+b)/2;
+    let low=0;
+    function sample(u,v){
+      low=min(low,ground([cx+c*u+s*v,cz+c*v-s*u]));
+    }
+    const nx=Math.ceil((r-l)*4),nz=Math.ceil((b-a)*4);
+    for(const side of [-.5,.5]){
+      for(let i=0;i<=nx;i++)sample((r-l)*(i/nx-.5),(b-a)*side);
+      for(let i=1;i<nz;i++)sample((r-l)*side,(b-a)*(i/nz-.5));
+    }
+    block[4]=fix(low-.08);
+  }
   const plat=north?publicSteps(k,run):undefined;
   const asset=await mesh.finish(await atlas.png(splitPalette));
   return {asset,coll,porch,plat,far,walls:far.map((_,i)=>i?-14:-1)};

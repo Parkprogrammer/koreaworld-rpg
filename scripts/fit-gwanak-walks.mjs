@@ -6,6 +6,7 @@
 // These offsets are a game fit. Elevation and the step run use the DEM.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { decodeChunk, encodeChunk } from '../src/chunk-format.js';
 
@@ -44,8 +45,12 @@ assert.equal(JSON.stringify(map),source);
 const tile = map.chunks['-5,19'];
 assert.equal(tile.file,name);
 assert.ok(tile.bytes===20496 || tile.bytes===out.length);
-if (tile.bytes!==out.length) {
+const total = Object.values(map.chunks).reduce((n,c)=>n+c.bytes,0) - tile.bytes + out.length;
+assert.ok([total,total-(out.length-20496)].includes(map.stats.totalChunkBytes),
+  'Review the chunk inventory before fitting the walk');
+if (tile.bytes!==out.length || map.stats.totalChunkBytes!==total) {
   tile.bytes=out.length;
+  map.stats.totalChunkBytes=total;
   changes.push([manifest,JSON.stringify(map)]);
 }
 const header = instances.toString('hex',16,48);
@@ -61,4 +66,15 @@ if (ref.chunkSha256 !== to) {
 if (process.argv.includes('--write')) {
   for (const [url,data] of changes) writeFileSync(url,data);
 } else assert.equal(changes.length,0,'Run node scripts/fit-gwanak-walks.mjs --write');
+
+// The school field input sum includes every road polyline. Only that sum
+// should change for this footway, never a goal, platform or field position.
+if (process.argv.includes('--write') || process.argv.includes('--check')) {
+  const args = process.argv.includes('--write') ? [] : ['--check'];
+  execFileSync(process.execPath, ['scripts/build-playgrounds.mjs', '--dir', 'public/chunks', ...args],
+    { cwd: new URL('../', import.meta.url), stdio: 'inherit' });
+  const after = JSON.parse(readFileSync(manifest, 'utf8'));
+  map.playgroundsMeta.inputSum = after.playgroundsMeta.inputSum;
+  assert.deepEqual(after, map, 'Unexpected manifest changes outside the footway and school input sum');
+}
 console.log('Gwanak-ro footway, changed files',changes.length);
