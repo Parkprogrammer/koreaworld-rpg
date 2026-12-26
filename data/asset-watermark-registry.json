@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3181,
-  "layer2Assets": 3076,
+  "totalAssets": 3183,
+  "layer2Assets": 3078,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -14239,6 +14239,35 @@
       ]
     },
     {
+      "path": "models/heroes/cheongju-ballpark.glb",
+      "watermarkId": "models/heroes/cheongju-ballpark.glb",
+      "sha256": "667239530298c702e85116570b898ab2eda76292e11307b51b6555b0a4cf4c09",
+      "bytes": 297292,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 607,
+      "matchedBits": 607,
+      "matchRate": 1,
+      "zScore": 24.6374,
+      "tris": 7051,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0024402535867221,
+            0.0024402535867221,
+            0.0024402535867221
+          ],
+          "t": [
+            -6.408485412597656,
+            13.75,
+            1.1543540954589844
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/cheongju-culture-factory.glb",
       "watermarkId": "models/heroes/cheongju-culture-factory.glb",
       "sha256": "5bc26b1ad82ce15e81c6d5f254730a056c1ebf7619f71d1badd7b9de0dc9a599",
@@ -26985,6 +27014,35 @@
             0,
             0,
             0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gunsan-wolmyeong-ballpark.glb",
+      "watermarkId": "models/heroes/gunsan-wolmyeong-ballpark.glb",
+      "sha256": "ac7700134219d10b3d8b61dc5c08bda5a4b5072ddbd2df7ca5c7be124e148121",
+      "bytes": 266088,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 540,
+      "matchedBits": 540,
+      "matchRate": 1,
+      "zScore": 23.2379,
+      "tris": 6343,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0027171274738694204,
+            0.0027171274738694204,
+            0.0027171274738694204
+          ],
+          "t": [
+            2.070873260498047,
+            13.75,
+            -4.656070709228516
           ]
         }
       ]
