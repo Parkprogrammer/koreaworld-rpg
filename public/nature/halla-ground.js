@@ -1,7 +1,7 @@
 // The summit of Hallasan: Baengnokdam, the crater lake at 1,840 m, the dry grass of the crater floor, the bare south and west walls, and above the
 //   fir wood the dwarf bamboo and azalea scrub. The land cover the game has gives the whole summit a tall wood, and the 30 m elevation model lays
 //   the walls down to a slope. Works on the heights and cover of a terrain tile (app-ext/korea-stream.js): no draw, no triangle.
-//   scripts/nature/halla-rock.mjs bakes the rock of the walls from the same heights, so the two fit.
+//   scripts/nature/rock-skin.mjs bakes the rock of the walls from the same heights, so the two fit.
 // Sources: public/data/nature/halla-ground.json (scripts/nature/halla-ground.py): what grows where from Copernicus Sentinel-2, the lake, the grass and the
 //   rock from mapped outlines (OpenStreetMap, ODbL). ESTIMATED: how far the rock stands up (fins and pinnacles up to about 25 m), their places.
 import { hash } from './kit.js';
@@ -34,6 +34,9 @@ export function rise(D, x, z, h, fin = 0) {
   const s = rock(D, x, z); if (!s) return 0; const t = h / 62 + .35 * vn((x - HL.x) / 90, (z - HL.z) / 90, 5), u = t - floor(t), e = min(1, max(0, (u - .3) / .4));
   return s * (62 * (e * e * (3 - 2 * e) - u) + (fin ? 30 * fins(x - HL.x, z - HL.z) : -7));
 }
+/** Height of the baked rock where the elevation model has h, for scripts/nature/rock-skin.mjs */
+export const skin = (D, x, z, h) => h + rise(D, x, z, h, 1);
+export const MID = HL;
 /** Heights and cover of a terrain tile, changed in place. Roads and anything built keep their ground */
 export function paint(D, x0, z0, n, cell, heights, cover) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {

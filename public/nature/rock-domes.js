@@ -3,7 +3,7 @@
 //   One mesh for all of them, one draw call, no shadow pass, at most 15,000 triangles: the group beside the player is fine, the others coarse.
 //   Shapes come from public/data/nature/rock-domes.json (scripts/nature/rock-domes.mjs): places and metres from OpenStreetMap, planes, joints and
 //   pines ESTIMATED. Two more sets, the gravel stone peaks of Maisan in Jinan (maisan.json) and the lava cliffs of Sanbangsan on Jeju
-//   (sanbangsan.json), and the walls of Hallasan's summit (hallasan-rock.json, sculpted in Blender) are loaded near them only and never drawn together with the first. The stone picture (dark water streaks, joints, edges of shells) is drawn here once, 384 x 384, and is an estimate too.
+//   (sanbangsan.json), the walls of Hallasan's summit and Ulsanbawi of Seoraksan (hallasan-rock.json, ulsanbawi-rock.json, sculpted in Blender) are loaded near them only and never drawn together with the first. The stone picture (dark water streaks, joints, edges of shells) is drawn here once, 384 x 384, and is an estimate too.
 import { hash, sculpt, tint } from './kit.js';
 import { aside, give } from '../lib/aside.js';
 const { hypot, sin, cos, PI, max, min, floor, abs } = Math, FINE = 1300, SOLID = 420, SIZE = 384;
@@ -11,7 +11,8 @@ export const LIMIT = 15000;
 /** The sets: file, middle, how far it is seen, gravel stone or granite, colour of the stone */
 export const SEOUL = { file: 'rock-domes', at: [900, -8300], seen: 26000, gravel: false }, MAISAN = { file: 'maisan', at: [38365, 200464], seen: 22000, gravel: true },
   SANBANG = { file: 'sanbangsan', at: [-58643, 479892], seen: 14000, gravel: false, tone: 'mix(vec3(.15, .14, .12), vec3(.36, .34, .295), .5 * a.b + .5 * wide.b)' },
-  HALLA = { file: 'hallasan-rock', at: [-39239, 466567], seen: 9000, gravel: false, tone: 'mix(vec3(.13, .122, .105), vec3(.31, .29, .255), .5 * a.b + .5 * wide.b)' }; // the walls of the summit crater: scripts/nature/halla-rock.mjs
+  HALLA = { file: 'hallasan-rock', at: [-39239, 466567], seen: 9000, gravel: false, tone: 'mix(vec3(.13, .122, .105), vec3(.31, .29, .255), .5 * a.b + .5 * wide.b)' },
+  ULSAN = { file: 'ulsanbawi-rock', at: [131664, -69934], seen: 9000, gravel: false }; // the walls of Hallasan's summit crater and Ulsanbawi of Seoraksan: scripts/nature/rock-skin.mjs
 const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 // value noise that repeats after nx by ny cells
 const vn = (x, y, nx, ny, s) => { const i = floor(x), j = floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), h = (p, q) => hash((i + p) % nx, (j + q) % ny, s); return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v; };

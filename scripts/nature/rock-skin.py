@@ -1,7 +1,7 @@
-"""Blender half of scripts/nature/halla-rock.mjs (pip install bpy numpy): a rock skin over the painted ground of Hallasan's summit walls.
+"""Blender half of scripts/nature/rock-skin.mjs (pip install bpy numpy): a rock skin over the painted ground of a mountain.
 In: ground.f32 (the terrain of the game on a 2.5 m grid), smooth.f32 (the same surface before it was put on 10 m points), mask.f32 (rock 0 to 1), in.json.
 Out for each group and level: points (int16, 2 cm, round the middle of the group), normals with shade (int8), green (uint8), triangles (uint16).
-The skin lies on the higher of the two surfaces and goes under the ground at its rim. Ledges follow the lava beds every 7 to 11 m, joints cut them
+The skin lies on the higher of the two surfaces and goes under the ground at its rim. Ledges follow beds (style.bed metres apart), joints cut them
 upright; hollows are shaded with Blender's dirty vertex colours; Decimate thins the skin to the two levels. All of that is an estimate."""
 import json, math, os, sys
 import numpy as np
@@ -11,6 +11,7 @@ from mathutils import Vector, noise
 d = sys.argv[-1]
 J = json.load(open(os.path.join(d, 'in.json')))
 NX, NZ, ST = J['nx'], J['nz'], J['step']
+SY = J['style']
 read = lambda n: np.fromfile(os.path.join(d, n), 'f4').reshape(NZ, NX)
 ground, smooth, mask = read('ground.f32'), read('smooth.f32'), read('mask.f32')
 sm = lambda a, b, t: (lambda u: u * u * (3 - 2 * u))(np.clip((t - a) / (b - a), 0, 1))
@@ -33,12 +34,12 @@ for j, i in ids:
     x, h, z = P[j, i]; s = steep[j, i]; m = float(sm(.08, .45, mask[j, i]))
     if m <= 0: continue
     warp = noise.noise(Vector((x / 60, z / 60, h / 90)))
-    bed = (h / 9 + 1.3 * warp) % 1  # one lava bed
+    bed = (h / SY['bed'] + 1.3 * warp) % 1  # one bed of lava, or one shell of granite
     ledge = (1 - bed) ** 2 * 2.4 - .5  # stands out under its upper edge, undercut below
-    joint = max(0, 1 - abs(noise.noise(Vector((x / 7, z / 7, h / 40))) ) * 7)  # upright clefts
+    joint = max(0, 1 - abs(noise.noise(Vector((x / SY['wide'], z / SY['wide'], h / 40)))) * 7)  # upright clefts
     block = noise.ridged_multi_fractal(Vector((x / 22, h / 30, z / 22)), 1, 2, 3, 1, 2) - 1.2
     fine = noise.noise(Vector((x / 3.1, h / 3.1, z / 3.1)))
-    push[j, i] = m * (min(1, s * 2.2) * (ledge * 2.6 - joint * 3 + block * 1.8) + fine * .7)
+    push[j, i] = m * (min(1, s * 2.2) * (ledge * SY['ledge'] - joint * SY['joint'] + block * SY['block']) + fine * .7)
 P += nrm * push[..., None]
 P[..., 1] = np.maximum(P[..., 1], np.where(mask > .2, ground + .6, -1e9))  # never under the terrain where rock shows
 
@@ -63,11 +64,12 @@ except Exception as e:
 # green on shoulders and ledges, kept as a second colour so that it thins with the mesh
 green = me.color_attributes.new('green', 'FLOAT_COLOR', 'POINT')
 for v, g in zip(me.vertices, green.data):
-    w = float(sm(.78, .97, v.normal.z)) * (.35 + .65 * (.5 + .5 * noise.noise(Vector((v.co.x / 13, v.co.y / 13, v.co.z / 13)))))
+    w = float(sm(SY['green'], .97, v.normal.z)) * (.35 + .65 * (.5 + .5 * noise.noise(Vector((v.co.x / 13, v.co.y / 13, v.co.z / 13)))))
     g.color = (w, w, w, 1)
 
-# groups by bearing round the crater: equal shares of the faces
-cen = np.array([(p.center.x, p.center.y) for p in me.polygons]); ang = (np.degrees(np.arctan2(-cen[:, 0], -cen[:, 1])) + 360) % 360  # 0 south, 90 west
+# groups by bearing round the middle, or along the axis of a ridge: equal shares of the faces
+cen = np.array([(p.center.x, p.center.y) for p in me.polygons])
+ang = cen[:, 0] * J['axis'][0] - cen[:, 1] * J['axis'][1] if J['axis'] else (np.degrees(np.arctan2(-cen[:, 0], -cen[:, 1])) + 360) % 360  # metres along the ridge; or degrees: 0 south, 90 west
 cut = np.quantile(ang, np.linspace(0, 1, len(J['groups']) + 1)); cut[0] -= 1; cut[-1] += 1
 out = []
 for g, (name, fine, far) in enumerate(J['groups']):
@@ -75,8 +77,8 @@ for g, (name, fine, far) in enumerate(J['groups']):
     for lv, want in (('fine', fine), ('far', far)):
         c = ob.copy(); c.data = me.copy(); bpy.context.scene.collection.objects.link(c)
         b = bmesh.new(); b.from_mesh(c.data); b.faces.ensure_lookup_table()
-        more = 1.2 if lv == 'far' else .5  # degrees of overlap, so that no gap opens between a fine and a far group
-        bmesh.ops.delete(b, geom=[f for f in b.faces if not cut[g] - more < ang[f.index] <= cut[g + 1] + more], context='FACES'); b.to_mesh(c.data); n = len(b.faces); b.free()
+        more = (1.2 if lv == 'far' else .5) * (5 if J['axis'] else 1)  # degrees or metres of overlap, so that no gap opens between a fine and a far group
+        bmesh.ops.delete(b, geom=[f for f in b.faces if not cut[g] - more < ang[f.index] <= cut[g + 1] + more], context='FACES'); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(c.data); n = len(b.faces); b.free()
         m = c.modifiers.new('thin', 'DECIMATE'); m.ratio = min(1, want / n)
         bpy.context.view_layer.objects.active = c
         ev = c.evaluated_get(bpy.context.evaluated_depsgraph_get()); t = ev.to_mesh(); t.calc_loop_triangles()
@@ -89,8 +91,9 @@ for g, (name, fine, far) in enumerate(J['groups']):
         S = np.array([x.color[0] for x in t.color_attributes['shade'].data]); G = np.array([x.color[0] for x in t.color_attributes['green'].data])
         I = np.array([tr.vertices[:] for tr in t.loop_triangles], 'u4')
         if lv == 'fine':
-            res['o'] = [round(float(V[:, 0].mean()), 1), round(float((V[:, 1].min() + V[:, 1].max()) / 2), 1), round(float(V[:, 2].mean()), 1)]
+            res['o'] = [round(float((V[:, k].min() + V[:, k].max()) / 2), 1) for k in range(3)]
             res['r'] = int(np.ceil(np.hypot(V[:, 0] - res['o'][0], V[:, 2] - res['o'][2]).max()))
+        print(name, lv, 'extent', np.ptp(V, 0).round())
         q = np.round((V - res['o']) * 50); assert np.abs(q).max() < 32767 and len(V) < 65536, name
         q.astype('<i2').tofile(os.path.join(d, f'{name}-{lv}-p.bin'))
         np.concatenate([np.round(N * 127), np.round(np.clip(.3 + .7 * S, 0, 1) * 127)[:, None]], 1).astype('i1').tofile(os.path.join(d, f'{name}-{lv}-a.bin'))
