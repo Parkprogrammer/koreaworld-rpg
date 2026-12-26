@@ -12,8 +12,10 @@ const { hypot, atan2, sin, cos, PI, round, max, min } = Math;
 const BROWN = [.33, .245, .18], CREAM = [.93, .90, .80], STEEL = [.50, .52, .53], STONE = [.47, .455, .43], GREEN = [.16, .30, .22], YELLOW = [.90, .74, .12], RED = [.62, .10, .08], INK = [.10, .10, .10];
 const km = d => `${(d / 10).toFixed(1)}km`;
 
+let file = null; /** the course file, read once for this module and for the stairs of hill-walks.js */
+export const courseFile = env => file ||= env.json('nature/mountain-courses.json');
 export async function load(env) {
-  const d = await env.json('nature/mountain-courses.json'), P = [];
+  const d = await courseFile(env), P = [];
   d.posts.forEach(([x, z, tag, boards], i) => P.push({ k: 'p' + i, t: 'p', x, z, r: 2, tag, boards }));
   d.summits.forEach(([x, z, name, h, kind, tx, tz], i) => P.push({ k: 's' + i, t: kind === 'deck' ? 'd' : 's', x, z, r: 170, name, h, tx: tx / 100, tz: tz / 100, seed: i }));
   d.heads.forEach(([x, z, tx, tz, list], i) => P.push({ k: 'h' + i, t: 'h', x, z, r: 30, tx: tx / 100, tz: tz / 100, rows: list.map(c => d.courses[c]) }));
@@ -102,7 +104,7 @@ function* head(site, env, out) {
   o.box(0, .75, .02, 1.96, 1.3, .05, GREEN, { bottom: true });
   for (const [k, t] of [[1, tint(w, .8)], [-1, tint(w, .68)]]) o.quad([-1.3, 2.42, k * .5], [1.3, 2.42, k * .5], [1.3, 2.68, 0], [-1.3, 2.68, 0], t).quad([1.3, 2.42, k * .5], [-1.3, 2.42, k * .5], [-1.3, 2.68, 0], [1.3, 2.68, 0], tint(t, .7));
   const X = x + nx * .05, Z = z + nz * .05, ax = cos(f), az = -sin(f);
-  out.text(site.rows[0].park, X, Z, nx, nz, .62, y + 1.78, .14, CREAM);
-  site.rows.slice(0, 3).forEach((c, i) => { const v = y + 1.48 - i * .2; out.text(`${c.start} - ${c.end}`, X - ax * .3, Z - az * .3, nx, nz, .5, v, .1, CREAM); out.text(`${(c.len / 1000).toFixed(1)}km`, X + ax * .62, Z + az * .62, nx, nz, .2, v, .1, [.95, .82, .3]); });
-  out.text('정해진 탐방로를 이용합시다', X, Z, nx, nz, .6, y + .86, .07, CREAM);
+  out.text(site.rows[0].park, X, Z, nx, nz, .8, y + 1.76, .18, CREAM);
+  site.rows.slice(0, 3).forEach((c, i) => { const v = y + 1.46 - i * .22; out.text(`${c.start} - ${c.end}`, X - ax * .28, Z - az * .28, nx, nz, .58, v, .135, CREAM); out.text(`${(c.len / 1000).toFixed(1)}km`, X + ax * .62, Z + az * .62, nx, nz, .26, v, .135, [.95, .82, .3]); });
+  out.text('정해진 탐방로를 이용합시다', X, Z, nx, nz, .8, y + .84, .09, CREAM);
 }

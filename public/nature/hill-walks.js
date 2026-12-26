@@ -10,6 +10,7 @@
 //   pavilions (most are mapped with one symbol), everything at the springs, board pictures, the direction of benches.
 //   A deck stands on the highest ground under it: the slope of the real ones is kept by winding, the game's 10 m heights leave some stretches steeper.
 import { hash, tint, mix } from './kit.js';
+import { courseFile } from './mountain-courses.js';
 const TREADS = globalThis.__koopTreads ||= []; // each step built, for the feet of the player (people/treads.js takes them when it is there)
 export const id = 'hill-walks', R = 42, FINE = 3;
 const { hypot, abs, max, min, floor, ceil, sin, cos, PI, atan2, round, sign } = Math, T2 = PI * 2, G = () => globalThis.__game;
@@ -29,7 +30,7 @@ export async function load(env) {
   const guide = []; for (let i = 0; i < d.guide.length; i += 2) guide.push([d.guide[i], d.guide[i + 1]]);
   // decks: line in metres, box; cut into runs when the player first comes near. SEG: every piece by 40 m cells, for whoever has to keep clear of them
   // the mapped stairs of the national park courses (mountain-courses.json) stand as stairs too
-  const far = await env.json('nature/mountain-courses.json').catch(() => null);
+  const far = await courseFile(env).catch(() => null);
   const decks = d.decks.concat((far?.stairs || []).map(([st, ...l]) => [st + 2, ...l])).map(([st, x, z, ...r], i) => { const p = [[x / 10, z / 10]]; for (let k = 0; k < r.length; k += 2) p.push([(x += r[k]) / 10, (z += r[k + 1]) / 10]); const X = p.map(q => q[0]), Z = p.map(q => q[1]); return { i, st, pts: p, box: [min(...X), max(...X), min(...Z), max(...Z)], runs: null }; });
   SEG.clear(); known.clear(); decks.forEach(addSegs); return { P, guide, decks, demo: G() ? null : demo() };
 }

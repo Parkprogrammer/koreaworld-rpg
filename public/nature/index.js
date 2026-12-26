@@ -97,7 +97,7 @@ export function createNature({ THREE, atlas, line }, scene) {
       built.set(j.k, { ways, x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, far: o ? o.far.done() : { n: 0 }, near: o ? o.near.done() : { n: 0 }, coll: o ? o.coll : [], words: o?.words.length && atlas ? letters(o.words) : null });
       if (o?.coll.length) G().streamer.collider.extra.push(...o.coll); ver++;
     }
-    stats.maxMs = Math.max(stats.maxMs, performance.now() - t0);
+    const ms = performance.now() - t0; if (ms > stats.maxMs) { stats.maxMs = ms; stats.slowest = j.k; } // the longest slice and whose it was
     if (jobs.length) raf = requestAnimationFrame(pump);
   };
   const ready = s => { const st = G().streamer, f = Math.floor, r = (s.r || 0) + 20; for (let tx = f((s.x - r) / 500); tx <= f((s.x + r) / 500); tx++) for (let tz = f((s.z - r) / 500); tz <= f((s.z + r) / 500); tz++) if (st.roadsOfChunk(tx, tz, true) === null) return false; return st.collider.warmAt?.(s.x, s.z, 3) !== false; };
