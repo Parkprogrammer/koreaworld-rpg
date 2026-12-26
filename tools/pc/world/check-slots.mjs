@@ -113,6 +113,20 @@ async function visit(slot,byTab) {
       window.__game.env.setQuality('low');
       window.__game.renderer.setPixelRatio(.25);
     });
+    // Observe the first airborne frame. By the time the identity and
+    // portrait checks finish, the simulation has already moved on.
+    if (hover) await page.evaluate(()=>{
+      const g=window.__game, {st,manifest:{origin:o}}=g;
+      const fix=()=>({lat:o.lat-st.pos.z/o.kz,lon:o.lon+st.pos.x/o.kx,alt:st.pos.y});
+      const first=()=>{
+        if (st.mode!=='fly') return requestAnimationFrame(first);
+        window.firstFlightFix={mode:st.mode,...fix(),speed:st.flyVel.length(),yaw:st.yaw};
+      };
+      requestAnimationFrame(first);
+      addEventListener('koop:body-save',()=>{
+        sessionStorage.setItem('test-flight-fix',JSON.stringify(fix()));
+      },{capture:true});
+    });
     await page.click('#start');
     await page.waitForFunction(()=>window.__game.worldFrames>1 &&
       getComputedStyle(document.querySelector('#loading')).display==='none');
@@ -131,22 +145,13 @@ async function visit(slot,byTab) {
       console.log('Walking body',portrait);
     }
     if (hover) {
-      await page.waitForFunction(()=>window.__game.st.mode==='fly',null,{timeout:10000});
-      const pose=await page.evaluate(()=>{
-        const {st,manifest:{origin:o}}=window.__game;
-        const fix=()=>({lat:o.lat-st.pos.z/o.kz,lon:o.lon+st.pos.x/o.kx,alt:st.pos.y});
-        // Wind moves a hovering avatar while the phone and receipts are open.
-        // Check the incoming fix now and the outgoing one at the actual save.
-        addEventListener('koop:body-save',()=>{
-          sessionStorage.setItem('test-flight-fix',JSON.stringify(fix()));
-        },{capture:true});
-        return {mode:st.mode,...fix(),speed:st.flyVel.length(),yaw:st.yaw};
-      });
+      await page.waitForFunction(()=>window.firstFlightFix,null,{timeout:10000});
+      const pose=await page.evaluate(()=>window.firstFlightFix);
       assert.equal(pose.mode,'fly');
       assert.ok(Math.hypot((pose.lat-native.lat)*111000,(pose.lon-native.lon)*91000)<.1);
       assert.ok(Math.abs(pose.alt-hover.alt)<.01 && pose.speed<.01);
       assert.ok(Math.abs(pose.yaw-hover.yaw)<.001);
-      console.log('Resumed above Busan',pose);
+      console.log('Resumed above Busan',pose.alt,'m, speed',pose.speed);
     }
     await page.waitForFunction(key=>window.__game.quests?.state?.xp>=key,expectedXp);
     await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||'{}').cities?.['부산'],JOURNEY);
@@ -245,7 +250,7 @@ async function visit(slot,byTab) {
     if (native) {
       const saved=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('test-flight-fix')));
       const error=Math.hypot((delta.lat-saved.lat)*111000,(delta.lon-saved.lon)*91000);
-      console.log('Moved in flight',Math.hypot((saved.lat-native.lat)*111000,(saved.lon-native.lon)*91000),'m, save error',error,'m');
+      console.log('Flight movement',Math.hypot((saved.lat-native.lat)*111000,(saved.lon-native.lon)*91000),'m, save error',error,'m');
       assert.ok(error<.1);
       const airborne=JSON.parse(rows[FLIGHT]);
       assert.ok(Math.abs(airborne.alt-saved.alt)<.01);
