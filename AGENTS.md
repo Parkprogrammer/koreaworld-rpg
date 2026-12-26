@@ -116,6 +116,7 @@ Ordinary PRs target five minutes. Use `npm run ci:plan` to check whether the sha
 4. Visual or content quality must never drop for the sake of speed, and speed must not drop for new features. If you cannot keep both, say so and propose a way.
 5. UI changes always think of convenience: every tap gets visible feedback, hiding something never loses information the player needs, fewer steps, and `npm run ui:overlap` shows no collisions between essential fixed HUD controls.
 6. Tidying the UI means gathering things into one small place that opens when needed, not deleting them. Before removing a feature or a piece of information, find a compact spot for it (a badge, one line in a card, a tap to expand).
+7. Never load the page again by itself in play: a reload shows the loading screen from the start and the player leaves. Recover in place and wait. If the page really has to open again, do it after a press by the player and call `__koopGo()` first. The guard in `index.html` blocks the rest and `node tests/no-reload.mjs` (test:oss, CI) catches new places.
 
 **PR status**
 
@@ -264,6 +265,7 @@ CI를 추가하거나 확대할 때는 **[최소 검사 원칙](.github/workflow
 4. 속도를 위해 화질이나 콘텐츠 품질을 낮추지 않고, 새 기능 때문에 속도를 낮추지도 않습니다. 둘 다 지킬 수 없으면 그렇다고 말하고 방법을 제안합니다.
 5. UI를 고칠 때는 항상 편의를 생각합니다. 누르면 눈에 보이는 반응이 있고, 숨겨도 필요한 정보는 잃지 않고, 단계는 줄이고, `npm run ui:overlap`에서 고정 핵심 HUD 간 겹침 0건을 확인합니다.
 6. UI 정리는 없애기보다 한곳에 작게 모으고 필요할 때 펼치는 방식으로 합니다. 기능이나 정보를 빼기 전에 작은 자리(배지, 카드 한 줄, 눌러서 펼치기)를 먼저 찾습니다.
+7. 노는 중에는 페이지를 저절로 다시 열지 않습니다. 다시 불러오면 로딩을 처음부터 봐야 해서 사람이 떠납니다. 문제가 생기면 그 자리에서 기다리며 고치고, 꼭 다시 열어야 하면 사람이 단추를 누른 뒤 `__koopGo()`를 부르고 엽니다. `index.html`의 안전장치가 나머지를 막고 `node tests/no-reload.mjs`(test:oss, CI)가 새로 생긴 곳을 잡습니다.
 
 **PR 상태**
 
