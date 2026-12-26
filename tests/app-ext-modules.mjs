@@ -122,6 +122,9 @@ for (const f of walk('public/app-ext')) {
     const kit = await import('../public/app-ext/north-display-kit.js');
     assert.equal(typeof kit.workshop, 'function');
     assert.equal(typeof kit.footprint, 'function');
+  } else if (f === 'public/app-ext/north-pohang.js') {
+    assert.deepEqual(imps, ['./north-homes.js']);
+    assert.equal(typeof (await import('../' + f)).default, 'function');
   } else if (f === 'public/app-ext/north-fronts.js') {
     // The worker can decorate a mapped northern shop with the regional
     // building renderer and its lookup table. Both are public siblings.

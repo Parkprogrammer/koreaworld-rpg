@@ -449,6 +449,16 @@ Search for `Electronics Hall` and look to the right of the steps. A pale blue sc
 
 [Photos of the 2014 autumn fair](NORTH_PHOTOS.md#exhibition-stall) informed this scene. It appears in the game from 09:00 to 17:30 outside rain, snow and storms. The position, hours, two fictional adult figures and goods are illustrative. This scene has no sales, operating schedule or connection to a current business.
 
+### 청진 포항광장 바다 쪽 살림집 / Seaward apartments at Pohang Plaza
+
+청진에서 포항광장의 정원을 지나 바다 쪽을 바라보면 양쪽에 둥근 건물과 주황색 날개동이 서 있다. 광장에 가까운 두 옥상에는 경사 받침이 있는 흰 격자 두 단을 얹었다. 창 아래의 띠, 현관 차양과 옥상 구조는 [공사 중과 완공 뒤 사진](NORTH_PHOTOS.md)을 참고했다.
+
+양쪽 15동과 서쪽 뒤편 1동은 지도에 높이나 층수 기록이 없을 때만 28~40.5m로 추정한다. 건물 평면과 낮은 굴곡 건물은 그대로 뒀다. 옆면과 뒤쪽 높이, 각 창의 간격, 옥상과 출입문은 추정한 외관이다.
+
+Walk past the gardens at Pohang Plaza towards the sea. Rounded apartment ends frame the view. Two stepped lattices on angled arms mark the leading roofs. The ribbons around the windows, entrances and crowns follow [construction and street photographs](NORTH_PHOTOS.md).
+
+The fifteen apartment volumes and a block behind the west row have estimated heights of 28 to 40.5 m, subject to mapped height and floor counts. They retain their street outlines. The winding low podium remains separate. Side and rear heights, window intervals, roof fittings and door locations are estimates.
+
 ### 자전거로 오가는 사람들 / Everyday cyclists
 
 평양과 덕천 일대에서는 자전거를 타고 가는 익명의 행인을 볼 수 있다. 예를 들어 평양의 39.05331° N, 125.74451° E 부근이다. [공개 사진](NORTH_PHOTOS.md)에서 본 바구니와 짐받이, 옷차림을 참고해 직접 모델링했다. 앞뒤 바퀴가 놓인 노면의 높이를 따로 읽고 이동 거리에 맞춰 페달과 발, 바퀴를 움직인다.

@@ -35,6 +35,7 @@ const td = new TextDecoder();
 
 const walls=new URL('north-homes.js',import.meta.url).href;
 const shops=new URL('north-fronts.js',import.meta.url).href;
+const pohangHomes=new URL('./north-pohang.js',import.meta.url).href;
 // OSM shop=kiosk points facing the nearest walk or street. East and south
 // are game metres, angle is clockwise from the x axis. Finishes are estimates.
 export const kioskSites=[
@@ -1567,7 +1568,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       return bridge(tx,tz);
     },
     walls(tx, tz) {
-      if(this.owns(tx,tz))return shopCells.has(tx*65536+tz)?shops:walls;
+      if(!this.owns(tx,tz))return;
+      if(shopCells.has(tx*65536+tz))return shops;
+      if((tx===497 && (tz===-937 || tz===-936)) || (tx===498 && tz===-936))return pohangHomes;
+      return walls;
     },
     has: (x, z) => !!surf.codeAt(x, z),
     capitalAt,
