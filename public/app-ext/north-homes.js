@@ -82,13 +82,29 @@ function slopes(shape, half, run, inset, tunnel) {
 // Faces share the worker's detail batch and disappear at the middle LOD.
 const wash=linear([.88,.87,.83]), blush=linear([.894,.749,.682]);
 const peacock=linear([.18,.395,.476]), recess=linear([.103,.172,.191]);
-function shedWall(detail,face,side,quad,height,front,len,base,eave,tx,tz,nx,nz,edge,joinery){
-  const patch=(l,r,a,b,d,c)=>face(detail,l,r,a,b,d,c);
-  patch(0,len,eave-.31,eave,.033,tint(wash,.56));
-  patch(0,len,eave-.17,eave,.058,joinery);
+function shedWall(detail,face,side,quad,height,front,len,base,eave,tx,tz,nx,nz,edge,joinery,before,after){
+  const patch=(l,r,a,b,d,c)=>face(detail,l,r,a,b,d,c,7000);
+  // Intersect the two offset runs at the corner. With pieced walls a
+  // butt joint otherwise leaves a strip of bare concrete at each turn.
+  patch(before*.033,len+after*.033,eave-.31,eave,.033,tint(wash,.56));
+  patch(before*.058,len+after*.058,eave-.17,eave,.058,joinery);
+  // The plinth follows the grade. Limit the gap between samples on a
+  // long downhill wall, leaving the transoms level above it.
+  const step=min(10,Math.ceil(len/8)),d=.043;
+  function foot(s){
+    const [x,,z]=side(s,0,d);
+    return side(s,min(eave-1.51,height(x,z)+.47),d);
+  }
+  let start=before*d,A=foot(start);
+  for(let i=1;i<=step;i++){
+    const end=i===step?len+after*d:len*i/step,B=foot(end);
+    quad(detail,[side(start,base,d),side(end,base,d),B,A],nx,0,nz,slate,7000);
+    start=end;A=B;
+  }
   if(len<2) return;
   const l=.23, r=len-l;
-  for(const s of [0,r])patch(s,s+l,base,eave-.17,.079,edge);
+  patch(before*.079,l,base,eave-.17,.079,edge);
+  patch(r,len+after*.079,base,eave-.17,.079,edge);
   if(front){
     const sill=eave-1.29;
     patch(l,r,sill-.18,sill,.065,edge);
@@ -116,10 +132,20 @@ function shedWall(detail,face,side,quad,height,front,len,base,eave,tx,tz,nx,nz,e
   const Y=min(eave-.39,y+2.18);
   if(Y-y<1.6)return;
   // Recessed blue door, raised plaster surround and surface bolt.
-  patch(s-.90,s+.90,base,Y+.20,.072,edge);
-  patch(s-.76,s+.76,base,Y+.079,.12,tint(wash,.78));
-  patch(s-.65,s+.65,base,Y,.163,recess);
-  patch(s-.60,s+.60,y+.045,Y-.08,.205,joinery);
+  for(const sign of [-1,1]){
+    const a=s+.89*sign,b=s+.69*sign;
+    patch(min(a,b),max(a,b),base,Y,.257,edge);
+    for(const [l,z,j,c] of [[a,.041,sign,edge],[b,.09,-sign,tint(wash,.63)]]){
+      quad(detail,[side(l,base,z),side(l,base,.257),side(l,Y,.257),side(l,Y,z)],tx*j,0,tz*j,c,7000);
+    }
+  }
+  patch(s-.89,s+.89,Y,Y+.19,.257,edge);
+  for(const [h,up] of [[Y,-1],[Y+.19,1]]){
+    const w=up<0?.69:.89;
+    quad(detail,[side(s-w,h,.025),side(s+w,h,.025),side(s+w,h,.257),side(s-w,h,.257)],0,up,0,edge,7000);
+  }
+  patch(s-.69,s+.69,base,Y,.125,recess);
+  patch(s-.615,s+.615,y+.03,Y-.062,.175,joinery);
   for(const h of [.25,.74])patch(s-.61,s-.35,y+h*(Y-y),y+h*(Y-y)+.07,.244,coal);
   patch(s+.18,s+.65,y+.93,y+1.016,.246,coal);
   patch(s+.32,s+.395,y+.794,y+.973,.286,slate);
@@ -389,12 +415,18 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
       }
     }
     if (!detail || barrel || len<1.1) continue;
-    const skirt=min(eave-.24,max(base+.08,feet+(home ? .4 : .64)));
-    face(detail,0,len,base,skirt,.035,industrial ? slate : dark);
     if (shed) {
-      shedWall(detail,face,side,quad,height,front,len,base,eave,tx,tz,nx,nz,gyenam?blush:band,joinery);
+      const corner=(i,j)=>{
+        const dx=pts[j*2]-pts[i*2],dz=pts[j*2+1]-pts[i*2+1];
+        return orient*(tx*dz-tz*dx)/max(.001,hypot(dx,dz)+tx*dx+tz*dz);
+      };
+      const join=(a,b)=>max(-2,min(2,corner(a,b)));
+      shedWall(detail,face,side,quad,height,front,len,base,eave,tx,tz,nx,nz,
+        gyenam?blush:band,joinery,join((i+n-1)%n,i),join(j,(j+1)%n));
       continue;
     }
+    const skirt=min(eave-.24,max(base+.08,feet+(home ? .4 : .64)));
+    face(detail,0,len,base,skirt,.035,industrial ? slate : dark);
     if (len>3 && home) {
       // Shade the plaster under both projecting and flush eaves, including
       // every return of a courtyard. The timber posts meet the plinth.
@@ -539,6 +571,16 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
               quad(detail,[A,B,offset(B),offset(A)],ax*d*5,.78,az*d*5,ridgeColor);
             }
           }
+        }
+      }
+      if (shed) {
+        // Standing seams in the pale roof sheets run down both pitches.
+        const count=min(22,round(half*.91)), shade=tint(rc,.73),l=hypot(run,rise);
+        for(let i=1;i<count;i++)for(const sign of [-1,1]){
+          const u=U*(2*i/count-1);
+          const rib=(t,v)=>at(u+t,top+.034-rise*v/run,sign*v);
+          quad(detail,[rib(-.044,.09),rib(.044,.09),rib(.044,V),rib(-.044,V)],
+            -sign*az*rise/l,run/l,sign*ax*rise/l,shade,7000);
         }
       }
       if (home && rows<=2 && half>3 && g<.66) {

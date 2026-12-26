@@ -92,12 +92,16 @@ for(const pts of [byre,[18,27,69,27,69,18,18,18],rotated]){
   assert.ok(!mid.det && !mid.coll);
   assert(m.det.idx.length/3<460);
   if(pts===rotated)continue;
-  const windows=new Set(),doors=new Set();
+  const windows=new Set(),doors=new Set(),foot=new Set(),corners=[];
   for(let i=0;i<m.det.pos.length;i+=3){
     const [x,y,z]=m.det.pos.subarray(i,i+3);
+    if(z<18 && Math.abs(y-.47)<.001)foot.add(x.toFixed(3));
+    if(Math.abs(x-17.921)<.001 && Math.abs(z-17.921)<.001)corners.push(y);
     if(z<17.87 && y>2 && y<2.3)windows.add(Math.round(x*100));
     if(y>.75 && y<1 && (x<17.7 || x>69.3))doors.add(Math.sign(x-43));
   }
+  assert.equal(foot.size,8,'sample the grade along each 51 m plinth');
+  assert.equal(corners.length,4,'both corner strips meet');
   assert.equal(windows.size,18,'nine flared sills along the row');
   assert.equal(doors.size,2,'both gable ends have a bolt');
 }
