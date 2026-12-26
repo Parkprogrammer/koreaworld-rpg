@@ -180,6 +180,12 @@ Approach a pale stone bench by a path outside the station to sit. Move to stand 
 
 Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
 
+### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
+
+**계남리 물가놀이터**를 검색하면 황해남도 신원군 계남축산농장 입구 다리에서 개울을 따라 남쪽을 바라본다. 동쪽 둑으로 내려가 흰 난간을 따라가면 빨간 차양, 그네와 버드나무 사이로 바위 위의 문어 조형물이 보인다. [사진과 배치 근거](NORTH_PHOTOS.md#gyenam)
+
+Search for **Gyenam-ri Riverside Playground** to face south from the bridge by the stock farm in Sinwon County, South Hwanghae. Take the east bank and follow the white railing past the red shelter and swings. Look between the willows for a concrete octopus on a mound of rocks. [Views and placement](NORTH_PHOTOS.md#gyenam)
+
 ### 침촌리 철길건널목 / Chimchon-ri Railway Crossing
 
 **침촌리 철길건널목**을 검색하면 황주군 침촌청년역에서 남서쪽으로 약 400 m 떨어진 건널목 앞 보도에 도착합니다. 길 건너 흰 건널목 초소 옆에서 붉은 경보등이 켜지고 줄무늬 차단봉이 내려오면 보도에서 기다리세요. 열차가 어느 쪽에서 오든 마지막 객차가 건널목을 지나면 차단봉이 올라갑니다. 초소 옆 계단 네 단을 올라 문 앞까지 가 볼 수 있습니다. 밤에는 창 안으로 전등이 보입니다. 실제 운행 시각과는 관계가 없습니다. [위치와 복원 근거](NORTH_PHOTOS.md#chimchon-crossing)
@@ -481,6 +487,10 @@ Search for `Wonsan sea walk` and cross the first bridge. A seated angler in a pa
 
 The two bridges and the concrete walk between them are traversable. The four projecting bays follow the [map and coastal photographs](NORTH_PHOTOS.md#wonsan-fishing). Both figures, their spots, clothes, equipment, movements and schedules are illustrative. The scene has no playable fishing or catch statistics. Both figures share a single file fetched within 95 m of either spot. Each model and its collision areas are released beyond 126 m. The shared bytes are dropped beyond 500 m from the centre of the walk.
 
+원산 해상산책로의 첫 다리를 건너 약 150m를 걸으면 오른쪽으로 넓어지는 부두에 [해산물 매대](NORTH_PHOTOS.md#wonsan-seafood)가 있다. 대야 두 줄 뒤에서 판매원이 조개를 들어 보이고 옆에서는 손님이 화로 앞에 앉는다. 맑거나 흐린 날 오전 8시부터 오후 8시 30분 전까지 만날 수 있다. 이 시간과 두 사람은 연출이며 물건을 사고파는 기능은 없다.
+
+About 150 m past the first bridge on the Wonsan sea walk, look right for a [seafood table](NORTH_PHOTOS.md#wonsan-seafood) on the wide part of the quay. A vendor lifts a clam behind two rows of bowls and a customer sits by a small grill. The illustrative scene appears from 08:00 until just before 20:30 outside rain, snow and storms. It does not handle purchases.
+
 ### 비무장지대 둘러보기 / The demilitarized zone
 
 지도에서 `비무장지대`로 검색하면 가상의 경관 세 곳으로 갈 수 있다. 서부의 갈대밭을 지나 돌벽 초소로 가거나, 중부의 철문을 지나 오래된 석축을 살펴보거나, 동부 산길의 소나무 사이로 계단을 오를 수 있다. `판문점 판문각과 파란 회담장`의 두 통로에서 [낮은 경계턱](NORTH_PHOTOS.md#conference-court)을 넘으면 남쪽의 자갈과 북쪽의 흙바닥이 갈린다. 창 아래의 배수로는 건물 옆면을 따라 이어진다.
@@ -639,6 +649,10 @@ At 39 open archaeological sites, ground cover is independent of terrain grading.
 지붕 형태 태그가 있는 입체는 7,732개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
 
 A roof shape is tagged for 7,732 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
+
+계남리의 [축사](https://www.openstreetmap.org/way/588002173) 21동은 지도에 그려진 맞배지붕과 건물 윤곽을 따른다. 북한 전역에서 축사와 농업 부속동으로 확인한 211동은 높이나 층수 기록이 없으면 90㎡ 미만은 3.5m, 나머지는 4.5m로 추정했다. 농가 주택은 따로 둔다. 폭에 비해 긴 4.5m 맞배 작업동에는 높은 환기창과 양 끝 출입문을 그린다. 계남리의 분홍 띠와 파란 문은 [농장 사진](https://qsl.net/ah6hy/haeju.html)을 참고했다. 개별 창의 수와 위치는 추정이다. 이와 별도로 놀이터 뒤와 입구 건너편의 좁은 두 동은 각각 4.5m로 추정했다.
+
+All 21 [livestock buildings](https://www.openstreetmap.org/way/588002173) at Gyenam retain their mapped outlines and gable tags. Across the North, 211 matches for `stable`, `cowshed` and `farm_auxiliary` use an estimated 3.5 m below 90 square metres and 4.5 m otherwise, subject to mapped height or storey count. Farmhouses are separate. Long 4.5 m service buildings with a gable have high vents and doors at the ends. The pink trim and blue doors at Gyenam follow [farm photographs](https://qsl.net/ah6hy/haeju.html). Window counts and spacing are estimates. The two narrow buildings behind the playground and across the gate have separate 4.5 m height estimates.
 
 [장천](https://www.openstreetmap.org/way/1012099183)과 [청산리](https://www.openstreetmap.org/way/1075612285)에 보이는 둥근 온실은 2026년 12월 17일 OpenStreetMap 자료를 따른다. 북한 지도에 온실로 기록된 건물 7,142개 중 맞배지붕으로 명시된 3개는 그 모양을 유지했다. 나머지 7,139개의 외곽선은 게임의 높이를 3.5 m로 추정한 둥근 지붕의 작업용 건물과 하나씩 대응한다. 이 가운데 736개는 둥근 지붕 표시가 있고 6,403개는 용도로 모양을 추정했다. 장천 농장의 남새온실 구역 안에 중심이 있는 것은 294개다. [청산리 사진](https://commons.wikimedia.org/?curid=31661141)에서 반투명한 피복, 가로로 묶은 줄과 아랫단을 참고했다. 높이와 출입문, 골조 간격, 비닐 상태는 추정이다. 재배 작물이나 생산량은 알 수 없다.
 
