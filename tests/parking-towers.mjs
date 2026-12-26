@@ -8,7 +8,7 @@ import { ROOF_PALETTE } from '../src/chunk-format.js';
 import { pip, segGrid } from '../public/props-ext/alley-life.js';
 import { wallFaces } from '../public/props-ext/facade-relief.js';
 import { wallReader } from '../public/props-ext/house-gates.js';
-import { beforeShop, corners, createParkingTowers, HIGH, LOW, REACH, seedOf, shopStrips, suits, towerBoxes, towerSpot, wanted } from '../public/props-ext/parking-towers.js';
+import { beforeShop, corners, createParkingTowers, HIGH, keepsWay, LOW, REACH, seedOf, shopStrips, suits, towerBoxes, towerSpot, wanted } from '../public/props-ext/parking-towers.js';
 
 let last, done;
 const ready = new Promise(r => { done = r; });
@@ -57,11 +57,20 @@ for (const [tx, tz] of [[9, 15], [8, 13], [0, 0], [-9, 2]]) {
     assert.ok(q.reach > 1 && q.reach <= REACH + .01);
     for (let e = .7; e <= q.reach; e += .7) assert.ok(free(q.x + q.nx * (q.d / 2 + e), q.z + q.nz * (q.d / 2 + e)), 'open before the door');
     assert.ok(road(q.x + q.nx * (q.d / 2 + q.reach), q.z + q.nz * (q.d / 2 + q.reach), 0) < 7, 'a street there');
+    assert.ok(run(keepsWay(q, free)), 'the way past it stays open');
     // against its own building
     assert.ok(corners(q, .1).some(c => pip(...c, b.pts)) || pip(q.wall[0] - q.wall[2] * .1, q.wall[1] - q.wall[3] * .1, b.pts), 'against the wall');
   }
 }
 assert.ok(all > 12 && all < houses * .2 && drawn > 4 && drawn < all, `${drawn} of ${all} places at ${houses} buildings`);
+
+// a gap 7 m wide between two long houses: a shaft closes it when it is open behind, not when a wall stands there
+{
+  const q = { x: 0, z: 0, ux: 1, uz: 0, nx: 0, nz: 1, w: 6.6, d: 6.4 }, gap = end => (x, z) => (Math.abs(x) < 3.5 || z > 6) && z > end;
+  assert.equal(run(keepsWay(q, gap(-99))), false);
+  assert.equal(run(keepsWay(q, gap(-4))), true);
+  assert.equal(run(keepsWay(q, (x, z) => x > -3.4)), true); // open ground on one side
+}
 
 const at = (B, k) => B.filter(b => b[7] <= k).length;
 let most = 0;

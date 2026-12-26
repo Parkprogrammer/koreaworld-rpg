@@ -5,7 +5,7 @@
 //   colours and sizes are estimates (추정).
 //   Where: on a free strip of ground against a side or rear wall without a shop front, 6 m or more deep. The door looks along open ground to a
 //   street within REACH metres. Never on a road or pavement, in a building, before a shop front, on a parked car, tree, lamp, pole, bus stop
-//   or another solid thing, and never where a shop sign hangs on the wall behind. Its edges stand on the lines between the windows of that wall where they can.
+//   or another solid thing, never across a passage people walk through, and never where a shop sign hangs on the wall behind. Its edges stand on the lines between the windows of that wall where they can.
 //   Drawing: the shared street box pool (box-pool.js): no draw call. The ribbed skin is the ribbed steel leaf of box-surface.js, hung upside
 //   down, which is its smooth paint with grey rain runs. About 95 boxes within CLOSE metres, 30 to 40 beyond MID. The shaft is solid.
 //   Out of the main bundle (public/props-ext, loaded by wall-parts.js).
@@ -16,6 +16,33 @@ import { signsRev, wallSigns } from './wall-signs.js';
 
 export const SHARE = .5, REACH = 15, LOW = 18, HIGH = 50, DEEP = [5.9, 6.9];
 const lerp = (a, b, t) => a + (b - a) * t;
+
+// Does the ground round a tower stay in one piece? A shaft in a gap between two houses must not close the way through it: every open spot at
+//   its walls that could be reached from the door before must still be reached past it within AWAY metres, on a grid of STEP metres.
+const AWAY = 18, STEP = .9;
+export function* keepsWay({ x, z, ux, uz, nx, nz, w, d }, free) {
+  const R = Math.ceil(AWAY / STEP), N = 2 * R + 1, map = new Uint8Array(N * N); // 0 closed, 1 open, 2 the shaft
+  for (let i = 0; i < N * N; i++) {
+    const u = (i % N - R) * STEP, v = (Math.floor(i / N) - R) * STEP;
+    if (free(x + ux * u + nx * v, z + uz * u + nz * v)) map[i] = Math.abs(u) < w / 2 + .4 && Math.abs(v) < d / 2 + .4 ? 2 : 1;
+    if (i % 200 === 199) yield;
+  }
+  const walk = shut => {
+    const seen = new Uint8Array(N * N), todo = [];
+    for (let v = 0; v < R && !todo.length; v++) { const i = (R + v) * N + R; if (map[i] === 1) { todo.push(i); seen[i] = 1; } }
+    while (todo.length) {
+      const i = todo.pop(), a = i % N;
+      for (const j of [a ? i - 1 : -1, a < N - 1 ? i + 1 : -1, i - N, i + N]) if (map[j] && !seen[j] && !(shut && map[j] === 2)) { seen[j] = 1; todo.push(j); }
+    }
+    return seen;
+  };
+  const before = walk(false);
+  yield;
+  const after = walk(true);
+  let lost = 0; // a corner of one or two cells behind the shaft is no way
+  for (let i = 0; i < N * N; i++) lost += map[i] === 1 && before[i] && !after[i];
+  return lost * STEP * STEP < 6;
+}
 
 // The place for a tower at building b, or null: { x, z (middle), ux, uz (to the right as one looks out of the door), nx, nz (out of the door),
 //   w, d (width and depth), cx, cz (middle of the building) }.
@@ -57,7 +84,9 @@ export function* towerSpot(b, faceAt, free, road, clear, ground, seed) {
         // near the street, but with room for the car to turn off it
         if (!reach || reach < 1.2) continue;
         const score = reach + k * 1.5 + 4 * hash(seed + i * 7 + end, 6);
-        if (!best || score < best.score) best = { x: mx, z: mz, ux: oz, uz: -ox, nx: ox, nz: oz, w: wide, d: half * 2, reach, wall: [bx, bz, nx, nz, w], cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, score };
+        if (best && score >= best.score) continue;
+        const q = { x: mx, z: mz, ux: oz, uz: -ox, nx: ox, nz: oz, w: wide, d: half * 2, reach, wall: [bx, bz, nx, nz, w], cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, score };
+        if (yield* keepsWay(q, free)) best = q;
       }
     }
   }
