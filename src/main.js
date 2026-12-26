@@ -575,7 +575,9 @@ async function teleport(x, z, prepared = false, options) {
   trip.stop();
   if (autoFly.on) stopAF();
   st.flyVel.set(0, 0, 0);
-  st.tpFrom = [P.x, P.z, performance.now(), options?.search ? 'search' : options?.spawn ? 'spawn' : 'travel'];
+  // A walking surface may stream in after snapY. Keep the exact requested
+  // point on this trip so a late deck can tell an arrival from a swimmer.
+  st.tpFrom = [P.x, P.z, performance.now(), options?.search ? 'search' : options?.spawn ? 'spawn' : 'travel', x, z];
   if (st.mode === 'drive') setMode('walk');
   fleet.stowParachute(true);
   if (Mh(x - P.x, z - P.z) > 1800) { warmFrames.rearm(6); streamer.preempt(x, z); }
@@ -657,7 +659,7 @@ async function land(x, z, label, options, onP) {
 map.suggest = q => ensureSearch().then(s => s.suggest(q)).catch(() => []);
 map.preview = (...args) => ensureUi().then(ui => ui.preview(...args));
 map.onPick = async (x, z, label, row) => {
-  // Players choose a destination and jump from its card (public/ui/map-place.js mp-warp). One press that jumps at once stays for development: set __koopTeleport in the console.
+  // Players choose a destination (public/ui/map-place.js). One press that jumps at once stays for development: set __koopTeleport in the console.
   if (!globalThis.__koopTeleport) return void hud?.then(() => window.__game.screens?.place.choose(x, z, label));
   // Suggestion rows come from the already loaded search manager.
   const visit = row && (() => R.search.visit(row));
