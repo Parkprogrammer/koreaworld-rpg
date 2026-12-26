@@ -556,7 +556,9 @@ const owners = [
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
   [/^public\/(?:npc\/(?:bridge-walks|crosswalk|regional-crowd|npc-sim)|carjack\/street-traffic|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
   [/^(?:public\/traffic-ext\/(?:signal-plan|regional)|src\/traffic\/(?:signals|index|road-graph))\.js$/, ['signal-plan', 'signal-plan-regional', 'signal-countdown', 'traffic-signals']],
-  [/^public\/carjack\/street-traffic\.js$/, ['traffic-uturn-standoff']],
+  [/^public\/carjack\/street-traffic\.js$/, ['traffic-uturn-standoff', 'turn-round']],
+  [/^public\/traffic-ext\/turn-round\.js$/, ['traffic-uturn-standoff', 'turn-round', 'alleys', 'traffic-box-yield', 'emergency-rush', 'autopilot-drive']],
+  [/^public\/traffic-ext\/(alleys|dispatch)\.js$/, ['turn-round']],
   [/^public\/(?:people\/(?:treads|feet)|lib\/road-structures|nature\/hill-walks)\.js$|^public\/data\/road-structures\.bin$/, ['loose-things']],          // where the feet find the steps of stairs
   [/^(?:public\/(?:places\/(?:express-terminal(?:-\w+)?|sites|shapes)|traffic-ext\/moving-solids)\.js|scripts\/fit-express-terminal\.mjs|data\/express-terminal\/.+|public\/chunks\/(?:c_[45]_13|height_2_[67])\.bin)$/, ['express-terminal']],
   [/^public\/nature\/(?:jeju(?:-[a-z]+)?|canola-field|kit|index)\.js$/, ['jeju-rocks', 'nature-details']],
