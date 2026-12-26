@@ -9,7 +9,7 @@ import { TYPES } from '../timetable/stock.js';
 import { BESIDE } from '../timetable/platform-track.js';
 import { isRestDay } from '../../lib/kr-holidays.js';
 
-export const NEAR = 130, CAP = 24, CAP_PHONE = 12, PLAN = 1, JOIN = 1.8;
+export const NEAR = 130, CAP = 16, CAP_PHONE = 10, PLAN = 1, JOIN = 1.8;
 const mix = (a, b) => { let h = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0x85ebca77) ^ 0x2545f491) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 
 // 내리는 사람은 차 안(선로 쪽 끝에서 step m 바깥)에서 시작한다
