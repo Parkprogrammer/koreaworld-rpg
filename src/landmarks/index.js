@@ -982,17 +982,6 @@ function buildLandmarkFootprints(lm, gy) {
     const o = BOSINGAK_SPEC, hw = o.baseW * 0.5 + 0.25, hd = o.baseD * 0.5 + 0.25;
     return [rotPolyFootprint(x, z, -hw, hw, -hd, hd, o.ry, gy + h)];
   }
-  if (id === 'war-memorial') {
-    // 평화의 광장을 완전 보행 개방하고 본관,북측 별관,좌우 회랑 날개,6.25 조형탑 기단만 충돌 처리
-    const o = WAR_MEMORIAL_SPEC;
-    return [
-      rotPolyFootprint(x, z, -76, 76, -90, 2, o.ry, gy + h),
-      rotPolyFootprint(x, z, -18, 18, -123, -90, o.ry, gy + 24),
-      rotPolyFootprint(x, z, -73, -62, -2, 101, o.ry, gy + 12),
-      rotPolyFootprint(x, z, 62, 73, -2, 101, o.ry, gy + 12),
-      rotPolyFootprint(x, z, -7.5, 7.5, 76.5, 91.5, o.ry, gy + 19),
-    ];
-  }
   if (id === 'changdeokgung-donhwamun') {
     // 실측 모델처럼 가운데 칸만 열려 있다. 닫힌 판문 두 칸(가운데 기둥 줄), 막힌 양 끝 칸, 원기둥이 막는다
     const o = DONHWAMUN_SPEC;
