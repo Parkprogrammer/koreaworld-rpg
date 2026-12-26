@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3283,
-  "layer2Assets": 3178,
+  "totalAssets": 3284,
+  "layer2Assets": 3179,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -57981,6 +57981,35 @@
       "matchRate": 1,
       "zScore": 39.2046,
       "tris": 2143
+    },
+    {
+      "path": "models/heroes/sharosu-101.glb",
+      "watermarkId": "models/heroes/sharosu-101.glb",
+      "sha256": "8aebf2685af898f8b1c52830728c0540d2bc72bb71e85399f85c41a73c18f2d4",
+      "bytes": 77748,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 405,
+      "matchedBits": 333,
+      "matchRate": 0.822222,
+      "zScore": 12.9692,
+      "tris": 3964,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/shinsegae-main.glb",

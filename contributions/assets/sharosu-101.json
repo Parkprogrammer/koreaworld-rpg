@@ -1,0 +1,19 @@
+{
+  "id": "sharosu-101",
+  "kind": "landmark",
+  "name": "Arched shop house at 101 Gwanak-ro 14-gil (관악로14길 101)",
+  "files": [
+    "models/heroes/sharosu-101.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.95796918469,
+    37.47793488087
+  ],
+  "notes": "Procedural roof trusses, entrance, pier reliefs and side screens from scripts/gen-sharosu-101.mjs. The worker still supplies the address parcel, doors and signs. The 2026-08 building register lists a 1977 two-storey brick house with a basement. Public views of the facade, roof framing and lighting at https://blog.naver.com/woo-ju-like/224229704156, https://blog.naver.com/heegong-a/224446841721, https://blog.naver.com/binsbins26/224478009776 and https://blog.naver.com/ulkeuni96/224034030021 guide the visible forms. Pitch, rear closure, materials and light levels are estimates. Original geometry and textures only."
+}
