@@ -36,6 +36,15 @@ sz=max(sz,1.-smoothstep(-1.,1.,max(q.x,q.y)));\
 }\
 return sz;\
 }\
+// Is a crossing with its middle at w one of a school zone that has its crossings in yellow (zb.z, streamer.js)?
+float rdYellow(vec2 w){\
+for(int i=0;i<12;i++){\
+vec4 za=uSZ[i*2],zb=uSZ[i*2+1];\
+vec2 d=w-za.xy;\
+if(zb.z>.5&&abs(dot(d,za.zw))<zb.x&&abs(dot(d,vec2(-za.w,za.z)))<zb.y)return 1.;\
+}\
+return 0.;\
+}\
 float rdCount(float tag,float span,float pitch){\
 float n=floor((tag-floor(tag+.5))*32.+.5);\
 return n>.5&&n<11.5?n:max(1.,floor(span/pitch+.35));\

@@ -168,7 +168,16 @@ float zFar=S(.6,1.5,rdAx);
 if(al<=3.6)pnt=mix(pnt,.5*S(-.05,.05,al)*(1.-S(3.55,3.65,al))*step(abs(ac),hw-.1),S(1.75,4.,rdAx));
 if(pnt<mix(.48,.03,zFar))discard;
 float wr=.84+.12*trN(r03(vR01L.xz,1.3,1024.))+.06*trN(r03(vR01L.xz,6.5,1024.));\
-diffuseColor.rgb=vec3(.67,.66,.62)*wr;\
+// The bars of a crossing in a school zone are yellow since July 2023, the stop line stays white. The whole crossing goes by its middle,
+// found from this pixel through the slopes of the two maps.
+vec3 bars=vec3(.67,.66,.62);
+if(al<=3.6){
+  vec2 ax=dFdx(vRdUv),ay=dFdy(vRdUv),lx=dFdx(vR01L.xz),ly=dFdy(vR01L.xz);
+  float det=ax.x*ay.y-ax.y*ay.x;
+  vec2 off=vec2(ac,al-1.8),mid=abs(det)<1e-12?vec2(0.):(lx*(off.x*ay.y-off.y*ay.x)+ly*(ax.x*off.y-ax.y*off.x))/det;
+  if(rdYellow(vR01W.xz-mid)>.5)bars=vec3(.74,.43,.04);
+}
+diffuseColor.rgb=bars*wr;\
 rdRough=.77+.05*(1.-wr);
 if(uRoadAge>.5){
   float tread=1.-S(.05,.52,abs(abs(fract(ac/3.2)-.5)*3.2-.75));
