@@ -132,11 +132,11 @@ export function make(L) {
   }
   /** [into the field, off the walk] in metres at a point */
   const edgeAt = (E, x, z) => { const u = (x - E.x0) / GRID, v = (z - E.z0) / GRID, i = floor(u), j = floor(v); if (i < 0 || j < 0 || i >= E.nx - 1 || j >= E.nz - 1) return [-REACH, REACH]; const a = u - i, b = v - j, g = (p, q, c) => E.d[((j + q) * E.nx + i + p) * 2 + c]; return [0, 1].map(c => (((g(0, 0, c) * (1 - a) + g(1, 0, c) * a) * (1 - b) + (g(0, 1, c) * (1 - a) + g(1, 1, c) * a) * b) / 127.5 - 1) * REACH); };
-  /** The grid over the fields: { pos [x, z, row] a corner, idx } */
-  function layout([, [cx, cz], fields], E) {
+  /** The grid over the fields: { pos [x, z, row] a corner, idx }. A generator */
+  function* layout([, [cx, cz], fields], E) {
     const pos = [], idx = [], at = new Map(), rows = fields.map(rowsOf), boxes = fields.map(P => { const b = [1e9, 1e9, -1e9, -1e9]; P.forEach((v, i) => { b[i & 1] = min(b[i & 1], v); b[2 + (i & 1)] = max(b[2 + (i & 1)], v); }); return b; });
     const push = (x, z, r) => { pos.push(x, z, r); return pos.length / 3 - 1; };
-    for (let b = floor((E.z0 + cz) / CELL) * CELL - cz; b < E.z0 + E.nz * GRID; b += CELL) for (let a = floor((E.x0 + cx) / CELL) * CELL - cx; a < E.x0 + E.nx * GRID; a += CELL) {
+    for (let b = floor((E.z0 + cz) / CELL) * CELL - cz; b < E.z0 + E.nz * GRID; b += CELL) { yield; for (let a = floor((E.x0 + cx) / CELL) * CELL - cx; a < E.x0 + E.nx * GRID; a += CELL) {
       let most = -REACH; for (let k = 0; k < 9; k++) most = max(most, edgeAt(E, a + (k % 3) * CELL / 2, b + floor(k / 3) * CELL / 2)[0]);
       if (most < -0.6) continue;
       // The field of the cell: the one that holds its middle, or the nearest
@@ -144,7 +144,7 @@ export function make(L) {
       fields.forEach((P, k) => { const [p, q, r, s] = boxes[k]; if (mx < p - 12 || mx > r + 12 || mz < q - 12 || mz > s + 12) return; let d = Infinity; if (pip(mx, mz, P)) d = -1; else for (let i = 0; i < P.length; i += 2) d = min(d, segD(mx, mz, P[i], P[i + 1], P[(i + 2) % P.length], P[(i + 3) % P.length])); if (d < best) { best = d; f = k; } });
       const [, sx, sz] = rows[f], V = [[a, b], [a + CELL, b], [a, b + CELL], [a + CELL, b + CELL]].map(([x, z]) => { const k = f + ',' + round(x) + ',' + round(z); if (!at.has(k)) at.set(k, push(x, z, x * sx + z * sz)); return at.get(k); });
       idx.push(V[0], V[2], V[1], V[1], V[2], V[3]);
-    }
+    } }
     return { pos, idx };
   }
   const TILE = 8;
@@ -180,7 +180,7 @@ export function make(L) {
     // The state of the ground: corners of the farm by height, null while a piece is missing
     const state = () => { let t = ''; for (const P of site[2]) for (let i = 0; i < P.length; i += 4) { if (!streamer.hasTerrainAt(P[i] + cx, P[i + 1] + cz)) return null; t += round(H(P[i], P[i + 1]) * 5) + ','; } return t; };
     function* start() {
-      E = yield* edges(site); plan = layout(site, E); uBox.value = [E.x0 - GRID / 2, E.z0 - GRID / 2, 1 / (E.nx * GRID), 1 / (E.nz * GRID)]; yield;
+      E = yield* edges(site); plan = yield* layout(site, E); uBox.value = [E.x0 - GRID / 2, E.z0 - GRID / 2, 1 / (E.nx * GRID), 1 / (E.nz * GRID)]; yield;
       if (!doc) return;
       const cv = canvas(E.nx, E.nz), g = cv.getContext('2d'), I = g.createImageData(E.nx, E.nz); for (let i = 0; i < E.nx * E.nz; i++) { I.data[i * 4] = E.d[i * 2]; I.data[i * 4 + 1] = E.d[i * 2 + 1]; I.data[i * 4 + 3] = 255; } g.putImageData(I, 0, 0);
       const t = new THREE.CanvasTexture(cv); t.flipY = false; t.generateMipmaps = false; t.minFilter = 1006; uEdge.value = t; yield;

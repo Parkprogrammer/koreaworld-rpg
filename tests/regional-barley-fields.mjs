@@ -23,7 +23,7 @@ const at = d => ({ ...cropOn(d), ...coloursOf(cropOn(d), d) }), may = at(122), j
 assert.ok(may.h > 0.7 && may.top[1] > may.top[0] * 1.2 && june.top[0] > june.top[2] * 1.7 && june.gold === 1 && sept.buck && Math.min(...sept.top) > 200 && now.h < 0.2 && now.cover < 0.6 && now.cover > 0.3);
 for (let d = 0; d < 366; d++) { const a = cropOn(d), b = cropOn((d + 1) % 366); assert.ok(a.h > 0 && a.h < 1.1 && [a.cover, a.ear, a.gold, a.bloom].every(v => v >= 0 && v <= 1)); if (d !== 159 && d !== 291) assert.ok(Math.abs(a.h - b.h) < 0.1, `day ${d}`); }
 
-const E = all(T.edges(site)), { pos, idx } = T.layout(site, E); let miss = 0;
+const E = all(T.edges(site)), { pos, idx } = all(T.layout(site, E)); let miss = 0;
 const cells = new Set(); for (let i = 0; i < idx.length; i += 6) cells.add(Math.round((pos[idx[i] * 3] + cx) / CELL) + ',' + Math.round((pos[idx[i] * 3 + 1] + cz) / CELL));
 for (let x = -520; x < 520; x += 7) for (let z = -520; z < 520; z += 7) if (inField(x, z) && !cells.has(Math.floor((x + cx) / CELL) + ',' + Math.floor((z + cz) / CELL))) miss++;
 assert.equal(miss, 0, 'ground under every field'); assert.ok(idx.length / 3 < 9000, `${idx.length / 3} triangles`);
