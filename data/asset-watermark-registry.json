@@ -20306,8 +20306,8 @@
     {
       "path": "models/heroes/ewha-ecc.glb",
       "watermarkId": "models/heroes/ewha-ecc.glb",
-      "sha256": "e2a75fcfa37ad2fcca1e8f6fea4f598f65266ca987c6c91453f6ec08b9113b21",
-      "bytes": 116876,
+      "sha256": "4cf9b8e37e8c609d5e0e9da36a372abecce19ea7c2bf1d8885bc5cf8730efca0",
+      "bytes": 116660,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
