@@ -79,7 +79,7 @@ export const sites = [
     before:'175763620325df46360ecb08fd637f97b1c979b0c7ac4174b63adbd509f335c7',
     // settle-lots (8d8e0a3dd) lowered 38 yard vertices elsewhere in this tile; none under this grade.
     // The ground under raised roads (grade-road-terrain --decks, 2026-12-24) lowered 25 vertices 300 m west of it.
-    after:'be6b3ba7b89cc6c2603832a7a6fa46c1387aaa8d8ad45bdca8c8df80bc8b02e2',
+    after:'fe132e1f8b9c53fd0fe010bad348fe4d593ca9933f8c3b183d433e52adccdfb6',
     profile:[
       [-143,12.35,-.035945],[-117,11.58,-.021724],[-92,11.15,0],[-69,11.45,.021141],
       [-45,12.82,.054810],[-32,13.51,.001620],[-20,13.52,0],[0,13.04,-.003692],
