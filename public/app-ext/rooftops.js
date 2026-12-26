@@ -785,7 +785,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   const settle = (x, y, z) => { const g = coll.surfaceAt?.(x, z, y); return Mabs(g - y) < .5 ? g : y; };
   // One signal cabinet in four stood on the asphalt beside the kerb, some bins on the yellow guiding blocks: these move to the nearest free
   // paving within 2.4 m. One that finds none and has its middle on the road is left out.
-  const SHARE = { 'parcel-locker': .02, 'seoul-postbox': .2 }, LITTER = 'park-litter-bin-illustrative-service-hinges', TOTEM = 'seoul-subway-totem', KERBSIDE = new Set(['seoul-signal-box', 'seoul-hydrant', 'seoul-postbox', 'parcel-locker', 'seoul-crosswalk-shade', TOTEM, LITTER]);
+  const SHARE = { 'parcel-locker': .02, 'seoul-postbox': .2 }, LITTER = 'park-litter-bin-illustrative-service-hinges', TOTEM = 'seoul-subway-totem', KERBSIDE = new Set(['seoul-signal-box', 'seoul-hydrant', 'seoul-postbox', 'parcel-locker', 'seoul-crosswalk-shade', 'bike-rack', TOTEM, LITTER]);
   const guides = new WeakMap(), spots = new Map(), EDGE = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
   const guidesOf = (x, z) => {
     const rows = scene.userData.roadCoverRows?.(Math.floor(x / 500), Math.floor(z / 500));
@@ -808,6 +808,24 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     if (!at && coll.kindAt(x, z) !== 1) at = [x, z];
     if (g) spots.set(key, at);
     return at;
+  };
+  // Bike stations and public toilets that stand on a carriageway (roads were drawn again after they were placed: some stood in the middle of
+  // a bus lane): the nearest paving within 30 m that holds the whole of it, clear of the guide strip, of crossings and of other things. null: none, left out.
+  const WIDE = { 'ddareungi-station': [2.7, .95], 'public-toilet': [3.2, 2.2] }, moved = new Map();
+  const ontoPaving = (i, x, y, z, yaw) => {
+    const key = i + ',' + x + ',' + z, old = moved.get(key);
+    if (old !== undefined) return old;
+    if (coll.kindAt?.(x, z) !== 1) return [x, z];
+    const [hx, hz] = WIDE[meta.files[i]], c = Mcos(yaw), s = Msin(yaw), pts = [];
+    for (const u of [0, 1, -1, .5, -.5]) for (let v = -1; v <= 1; v += .25) pts.push([c * u * hx + s * v * hz, c * v * hz - s * u * hx]);
+    const g = line && guidesOf(x, z);
+    for (let d = 1; d <= 30; d += 1) for (let k = 0; k < 24; k++) {
+      const X = x + Mcos(k * Math.PI / 12) * d, Z = z + Msin(k * Math.PI / 12) * d;
+      if (pts.every(([a, b]) => coll.kindAt(X + a, Z + b) === 2) && pts.every(([a, b]) => !(Mabs((coll.walkEdge?.(X + a, Z + b) ?? 9) - 2.35) < .25) && !coll.hits?.({ x: X + a, z: Z + b, y }, .5))
+        && !guidesOf(X, Z)?.some(r => d2(r[0], r[2], X, Z) < (hx + 1) ** 2) && !(line && pts.some(([a, b]) => line.crossing(X + a, Z + b)))) { if (g) moved.set(key, [X, Z]); return [X, Z]; }
+    }
+    if (g) moved.set(key, null);
+    return null;
   };
   // Fences in runs along the kerb and planters in line with the trees (kerb-line.js); the baked places until it is here.
   // Convenience stores on a narrow pavement: the ice cream chest and the water packs of the model (freezer x -1.78, water x 1.75, up to 1 m
@@ -999,6 +1017,15 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     // The baked rows do not know every subway canopy: a planter or hydrant that would stand in its walls or on its stairs is left out.
     const exits = (scene.userData.mxSeoul?.() || []).filter(e => d2(e.x, e.z, px, pz) < 16e4);
     const inExit = (x, z) => exits.some(e => { const u = x - e.x, v = z - e.z, c = Mcos(e.yaw), n = Msin(e.yaw); return Mabs(u * c - v * n) < 1.85 && Mabs(u * n + v * c) < 3.05; });
+    // first of all, so that fences and planters see where they stand now
+    for (let j = 0; j < S.length; j++) {
+      const [i, x, y, z, ...r] = S[j];
+      if (!WIDE[meta.files[i]] || d2(x, z, px, pz) > 4e4) continue;
+      for (let n = 0; n < 60 && coll.warmAt?.(x, z, 3) === false; n++) yield;
+      const at = ontoPaving(i, x, y, z, r[0]);
+      if (!at) S.splice(j--, 1); else if (at[0] !== x || at[1] !== z) S[j] = [i, at[0], settle(at[0], y, at[1]), at[1], ...r];
+      if (over()) yield;
+    }
     // What a fence must leave open: bus stops, bike stations, gates of subway exits. The crossings and side streets are in the road itself.
     const FENCE = 10, PLANTER = 24, open = line ? S.filter(a => a[0] === 13 || a[0] === 20) : [];
     const stops = line && globalThis.__game?.busStops?.stops || [], trees = line && streamer.boulevardTrees || [], L = line && globalThis.__game?.streetlights, lamps = L?.lamps || [];
@@ -1010,7 +1037,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     const gates = globalThis.__koopGates?.spots || [], drive = (x, z) => gates.some(g => d2(g.x, g.z, x, z) < g.r * g.r); seenG = globalThis.__koopGates?.version;
     const free = (x, z) => !inExit(x, z) && !drive(x, z) && !open.some(a => d2(x, z, a[1], a[3]) < 16) && !stops.some(s => d2(x, z, s.x, s.z) < 49);
     const goods = line ? S.filter(a => a[0] === 11 || a[0] === 22 || a[0] === 23 || a[0] === 26 || a[0] === 27) : [];
-    const room = (x, z) => !goods.some(a => d2(x, z, a[1], a[3]) < 1.7);
+    const docksAt = open.filter(a => a[0] === 13), room = (x, z) => !goods.some(a => d2(x, z, a[1], a[3]) < 1.7) && !docksAt.some(a => d2(x, z, a[1], a[3]) < 12);
     for (const a of S) {
       if (!(++k & 3) && over()) yield; // an awning asks every wall of its tile (onShopWall): 64 of them took 46 ms
       let [i, x, y, z, ...r] = a;

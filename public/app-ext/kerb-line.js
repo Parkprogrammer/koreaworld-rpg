@@ -87,6 +87,8 @@ export function kerbLine(coll) {
       spots.set(id, at);
       return at;
     },
+    // in front of a painted crossing
+    crossing: (x, z) => mouth(crossings(x, z), x, z),
     // tag: what clear() can know by now. Another tag forgets the places found so far.
     seen(tag) { if (tag !== last) { last = tag; runs.clear(); spots.clear(); } },
   };
