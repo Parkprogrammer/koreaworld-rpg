@@ -54,16 +54,17 @@ for (let c = BED + RISE; edge.length && c < 260; c += RISE) {
 }
 // ground under roads and paths that lie on it
 const held = new Uint8Array(nx * nz), CH = path.join(PUB, 'chunks'), ground = [];
+const { places, low } = JSON.parse(fs.readFileSync(path.join(PUB, '../data/han-edge-paths.json'), 'utf8')); // low: paths that lie on the bank though the map calls them bridges
 const along = (ax, az, bx, bz, r, fn) => {
   const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
   for (let j = Math.max(0, Math.ceil((Math.min(az, bz) - r - z0) / cell)); j <= Math.min(nz - 1, (Math.max(az, bz) + r - z0) / cell); j++) for (let i = Math.max(0, Math.ceil((Math.min(ax, bx) - r - x0) / cell)); i <= Math.min(nx - 1, (Math.max(ax, bx) + r - x0) / cell); i++) {
     const x = x0 + i * cell, z = z0 + j * cell, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < r) fn(j * nx + i, x, z);
   }
 };
-for (const f of fs.readdirSync(CH)) if (/^c_-?\d+_-?\d+\.bin$/.test(f)) for (const r of decodeChunk(fs.readFileSync(path.join(CH, f))).roads) if (!(r.flags & 1)) ground.push(r);
+for (const f of fs.readdirSync(CH)) if (/^c_-?\d+_-?\d+\.bin$/.test(f)) for (const r of decodeChunk(fs.readFileSync(path.join(CH, f))).roads) if (!(r.flags & 1) || r.c === 7 && low.some(([x, z]) => r.pts.some((v, k) => !(k & 1) && Math.hypot(v - x, r.pts[k + 1] - z) < 20))) ground.push(r);
 for (const { w, pts } of ground) for (let k = 2; k < pts.length; k += 2) along(pts[k - 2], pts[k - 1], pts[k], pts[k + 1], cell * 1.45 + w / 2, q => { held[q] = 1; });
 // paths along the very edge: the game slopes natural ground (2, 6, 8) down to the water and leaves lawn (32) level, so the ground under these is lawn
-const lawn = new Uint8Array(nx * nz), { places } = JSON.parse(fs.readFileSync(path.join(PUB, '../data/han-edge-paths.json'), 'utf8'));
+const lawn = new Uint8Array(nx * nz);
 for (const { w, pts } of ground) for (let k = 2; k < pts.length; k += 2) if (places.some(([x, z]) => Math.hypot(x - (pts[k] + pts[k - 2]) / 2, z - (pts[k + 1] + pts[k - 1]) / 2) < 60 + Math.hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]) / 2))
   along(pts[k - 2], pts[k - 1], pts[k], pts[k + 1], cell * 1.45 + w / 2, (q, x, z) => { if (places.some(p => Math.hypot(p[0] - x, p[1] - z) < 75)) lawn[q] = 1; });
 let changed = 0; const green = new Set(); const points = new Set(); let most = 0;
