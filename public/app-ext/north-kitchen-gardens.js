@@ -237,26 +237,28 @@ function hoops({face},bed,start,end,left,right){
   }
 }
 
-// The visit shows slippers to the side of the steps. Point the toes
-// slightly apart and curl the straps up above the dark inner sole.
+// Slippers at the step. Leave a gap between the thin arched strap
+// and the footbed, and give the two soles slightly different headings.
 function slippers({face},level,id){
   const colour=id%3===1?0x634888:0x39638b;
   for(const s of [-1,1]){
-    const x=-1.032+.074*s,z=.25+.035*s,y=level(x,z)+.047;
+    const x=-1.032+.074*s,z=.25+.035*s,y=level(x,z)+.049;
     const side=(w,h,t)=>[x+w+s*(t-.27)*.107,y+h,z+t];
-    function patch(w,h,t,p,r,v,col){
-      face(side(-w,h,t),side(w,h,t),side(p,r,v),side(-p,r,v),col);
+    const sole=[[.038,.123],[.052,.077],[.059,-.086],[.037,-.134]];
+    for(let i=1;i<sole.length;i++){
+      const [w,t]=sole[i-1],[v,k]=sole[i];
+      face(side(-w,0,t),side(w,0,t),side(v,0,k),side(-v,0,k),0x433952);
     }
-    patch(.036,0,.114,.053,0,.071,0x36303b);
-    patch(.053,0,.071,.053,0,-.086,0x433952);
-    patch(.053,0,-.086,.032,0,-.131,0x36303b);
-    for(const q of [-.053,.053]){
-      face(side(q,.002,.002),side(q,.056,-.023),side(q,.034,-.084),side(q,.002,-.084),colour);
-      face(side(q,-.02,.071),side(q,-.02,-.086),side(q,0,-.086),side(q,0,.071),0x342d3b);
+    const outline=sole.concat(sole.map(([w,t])=>[-w,t]).reverse());
+    for(let i=0;i<outline.length;i++){
+      const [a,t]=outline[i],[b,k]=outline[(i+1)%outline.length];
+      face(side(a,-.021,t),side(b,-.021,k),side(b,0,k),side(a,0,t),0x2e2936);
     }
-    patch(.053,.002,.002,.052,.056,-.023,colour);
-    patch(.052,.056,-.023,.052,.058,-.047,cream);
-    patch(.052,.058,-.047,.049,.034,-.084,colour);
+    const arch=[[-.058,0],[-.041,.044],[0,.056],[.041,.044],[.058,0]];
+    for(let i=1;i<arch.length;i++){
+      const [a,h]=arch[i-1],[b,k]=arch[i];
+      face(side(a,h,.002),side(b,k,.002),side(b,k*.82,-.082),side(a,h*.82,-.082),colour);
+    }
   }
 }
 
