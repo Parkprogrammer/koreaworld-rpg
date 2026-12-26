@@ -6,9 +6,9 @@ const { hypot, sin, cos, max, min, abs, round, floor } = Math;
 export const SEEN = 9000, MID = 750, FINE = 230, SOLID = 380;
 /** Pieces of a file: rows [kind, x, z, heading in degrees, sizes ...] */
 export const read = rows => rows.map(([kind, x, z, turn, ...a], i) => { const [, high, plan] = KINDS[kind], [w, l] = plan(a); return { kind, x, z, yaw: turn * Math.PI / 180, a, h: high(a), w, l, seed: floor(hash(round(x), round(z), i) * 1e6), y: 0, off: false, known: false }; });
-/** Foot of a piece: the sea for ships afloat, the highest ground under a dock and the hull in it, else the lowest under the piece */
+/** Foot of a piece: the drawn water for ships afloat, the highest ground under a dock and the hull in it, else the lowest under the piece */
 export function footOf(p, H) {
-  if (p.kind === 'ship' && p.a[4] === 4) return 0; const s = sin(p.yaw), c = cos(p.yaw), up = p.kind === 'dock' || p.kind === 'ship'; let y = up ? -1e9 : 1e9;
+  if (p.kind === 'ship' && p.a[4] === 4) { const h = H(p.x, p.z); return Number.isFinite(h) ? h : 0; } const s = sin(p.yaw), c = cos(p.yaw), up = p.kind === 'dock' || p.kind === 'ship'; let y = up ? -1e9 : 1e9;
   for (const [u, v] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1]]) { const a = u * min(p.w, 120) * .45, b = v * min(p.l, 300) * .45, h = H(p.x + c * a + s * b, p.z - s * a + c * b); if (Number.isFinite(h)) y = up ? max(y, h) : min(y, h); } return abs(y) < 1e8 ? y : 0;
 }
 /** Solid outlines of a piece as the collider takes them */

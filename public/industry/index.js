@@ -27,7 +27,7 @@ function runtime(M, env, scene, stats, open) {
   const { THREE } = env, pool = M.createPool(THREE), air = M.createAir(THREE, env.low ? M.FEW : M.MOST), shapes = new Map(), solid = new Map(); scene.add(pool.mesh, air.mesh);
   let lx = 1e9, lz = 1e9, ox = 0, oz = 0, job = null, raf = 0, shown = [], slots = [], state = null, looks = 0, wait = 0, last = 0, cooling = '', dead = false;
   const G = () => globalThis.__game, now = () => Date.now();
-  const shape = (p, lod) => { const k = `${p.kind} ${p.a} ${lod}`; let g = shapes.get(k); if (!g) shapes.set(k, g = M.sculptPiece(p.kind, p.a, lod)); g.used = looks; return g; }, size = (p, lod) => shape(p, lod).n / 3;
+  const shape = (p, lod) => { const k = `${p.kind} ${p.a} ${lod}`; let g = shapes.get(k); if (!g) { shapes.set(k, g = M.sculptPiece(p.kind, p.a, lod)); g.used = -1; } return g; }, size = (p, lod) => shape(p, lod).n / 3;
   const extra = () => G()?.streamer?.collider?.extra;
   function block(px, pz) { // hulls, tanks and columns near the player stop walkers and cars
     const X = extra(); if (!X) return; const want = new Set(); for (const s of open.values()) for (const p of s?.pieces || []) if (!p.off && hypot(p.x - px, p.z - pz) - max(p.w, p.l) / 2 < M.SOLID) want.add(p);
@@ -43,7 +43,7 @@ function runtime(M, env, scene, stats, open) {
     } return changed;
   }
   function* build(px, pz) {
-    const all = []; for (const s of open.values()) for (const p of s?.pieces || []) all.push(p); let n = 0; for (const p of all) { shape(p, 0); if (!(++n % 6)) yield; }
+    const all = []; for (const s of open.values()) for (const p of s?.pieces || []) all.push(p); let n = 0; for (const p of all) { const d = hypot(p.x - px, p.z - pz) - max(p.w, p.l) / 2; for (let lod = 0; lod < (d < M.FINE + 130 ? 3 : d < M.MID + 500 ? 2 : 1); lod++) { const g = shape(p, lod), fresh = g.used < 0; g.used = looks; if (fresh || !(++n % 40)) yield; } }
     const { list, tris } = M.choose(all, px, pz, (env.low ? M.LOW : M.CAP) / 3, size); yield; const parts = [], S = []; ox = round(px / 100) * 100; oz = round(pz / 100) * 100;
     for (const { p, lod, d } of list) { const m = M.movers(p), slot = m && d < 2600 && S.length + m <= M.SLOTS ? S.length + 1 : 0; if (slot) for (let i = 0; i < m; i++) S.push([p, i]); parts.push({ g: shape(p, lod), x: p.x, y: p.y, z: p.z, yaw: p.yaw, slot }); }
     yield* pool.fill(parts, ox, oz); shown = list; slots = S; stats.tris = tris; stats.pieces = list.length; move(0); breathe(px, pz); yield; block(px, pz);
@@ -61,7 +61,7 @@ function runtime(M, env, scene, stats, open) {
   const self = {
     pool, air, dirty: true, drop() { self.dirty = true; },
     tick(px, pz, ready, lamp, glow) {
-      if (lamp) pool.U.uIndFill.value.copy(lamp); pool.U.uIndGlow.value = air.U.uAirNight.value = glow || 0; const W = G()?.weather, a = (+W?.liveData?.windDirDeg || 0) * Math.PI / 180; air.U.uAirWind.value.set(-Math.sin(a), Math.cos(a), max(.6, M.wind(W)), 0);
+      if (lamp) pool.U.uIndFill.value.copy(lamp); pool.U.uIndGlow.value = air.U.uAirNight.value = glow || 0; const W = G()?.weather, a = (+W?.liveData?.windDirDeg || 0) * Math.PI / 180; air.U.uAirWind.value.set(-Math.sin(a), Math.cos(a), max(.6, M.wind(W)));
       const st = M.stateOf(G(), now(), M.holiday()), sig = q => q && [q.work, round(q.plume * 10), round(q.hours * 6)].join(), fresh = sig(st) !== sig(state); state = st; stats.sites = [...open.values()].filter(Boolean).length;
       if (fresh || shown.some(({ p }) => p.kind === 'quench') && shown.reduce((q, { p }) => p.kind === 'quench' && M.quenching(p.seed, now() / 1000) ? q + p.seed : q, '') !== cooling) breathe();
       if (job) return; if (--wait <= 0) { wait = 8; if (survey(px, pz, ready)) self.dirty = true; }

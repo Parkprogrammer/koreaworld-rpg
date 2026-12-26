@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import * as THREE from 'three';
+import * as THREE from '../src/three-ns.js'; // the names that the game itself hands out
 import { PLACES, inPlace } from '../public/industry/places.js';
 import { KINDS, OPEN, sculptPiece } from '../public/industry/shapes.js';
 import { SILL } from '../public/industry/crane.js';
@@ -66,7 +66,7 @@ for (let s = -50; s < 900; s += .5) assert(Math.abs(shuttle(s, 40, 1.1, 20)) <= 
 for (const k in MOVERS) assert.equal(moves(k, [100, 100, 100, 90], 5, 77).length, MOVERS[k]); for (let t = 0; t < 4000; t += 30) { const [a, b] = moves('goliath', [165, 128, 1600, 0], 9, t); assert(-.16 * 165 + a[0] < 165 / 2 - 5 && Math.abs(.2 * 165 + b[0]) < 165 / 2); }
 const st = { work: 1, plume: .8, hours: 500000 }, types = (...a) => airOf(...a).map(e => e[0]); assert(types('stack', [153.5, 2.8], 3, st).includes(WHITE) && !types('stack', [120, 3], 3, st).includes(WHITE) && TALL === 150); assert(rings(153.5).length === 2 && rings(153.5)[0] === 151);
 assert(types('flare', [100], 4, st).includes(FIRE)); assert(types('quench', [42], 4, st, 0, 1).includes(STEAM) && !types('quench', [42], 4, st, 0, 0).length); assert(types('ship', [0, 295, 46, 26, 1, 12], 4, st).includes(ARC) && !types('ship', [0, 295, 46, 26, 1, 12], 4, { ...st, work: .03 }).length && !types('ship', [0, 295, 46, 26, 4, 9], 4, st).length, 'no welding on a holiday or on a finished ship');
-const tank = read([['tank', 100, 200, 30, 40, 16, 1]])[0]; tank.y = 5; assert.equal(solids(tank)[0].top, 21); assert(clash(tank, (x, z) => Math.hypot(x - 100, z - 200) < 3) && !clash(tank, () => false)); assert(!clash(read([['stack', 0, 0, 0, 90, 4]])[0], () => true), 'chimneys stay'); assert.equal(footOf(read([['ship', 0, 0, 0, 0, 295, 46, 26, 4, 9]])[0], () => 7), 0);
+const tank = read([['tank', 100, 200, 30, 40, 16, 1]])[0]; tank.y = 5; assert.equal(solids(tank)[0].top, 21); assert(clash(tank, (x, z) => Math.hypot(x - 100, z - 200) < 3) && !clash(tank, () => false)); assert(!clash(read([['stack', 0, 0, 0, 90, 4]])[0], () => true), 'chimneys stay'); assert.equal(footOf(read([['ship', 0, 0, 0, 0, 295, 46, 26, 4, 9]])[0], () => -1), -1);
 assert([...OPEN].every(k => KINDS[k]));
 
 // A run without a browser: nothing in Seoul, both meshes at Ulsan with ground, moving parts and solids, all gone afterwards

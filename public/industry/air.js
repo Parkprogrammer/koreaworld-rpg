@@ -29,10 +29,10 @@ export function airOf(kind, a, seed, s, d = 0, q = 0) {
   }
   return out;
 }
-const HEAD = `attribute vec4 aAt; attribute vec4 aHow; attribute float aLife; uniform float uAirT; uniform vec4 uAirWind; uniform float uAirNight; varying vec2 vQ; varying vec4 vAir; varying float vSeed;
+const HEAD = `attribute vec4 aAt; attribute vec4 aHow; attribute float aLife; uniform float uAirT; uniform vec3 uAirWind; uniform float uAirNight; varying vec2 vQ; varying vec4 vAir; varying float vSeed;
 float airRnd(float n) { return fract(sin(n) * 43758.5453); }
 `;
-const PLACE = `vec3 at = aAt.xyz; float ty = aHow.x, size = aHow.y, k = aHow.z, ph = aHow.w, alpha = 0., add = 1.; vec3 col = vec3(1.); vec2 stretch = vec2(1.);
+const PLACE = `vec3 transformed = aAt.xyz, at = aAt.xyz; float ty = aHow.x, size = aHow.y, k = aHow.z, ph = aHow.w, alpha = 0., add = 1.; vec3 col = vec3(1.); vec2 stretch = vec2(1.);
 float away = distance((modelMatrix * vec4(at, 1.)).xyz, cameraPosition);
 if (ty < .5) { col = vec3(1., .07, .04); size = max(size, away * .0019); alpha = uAirNight > .3 && mod(uAirT + ph * .4, 2.) < .8 ? 1. : 0.; }
 else if (ty < 1.5) { float on = mod(uAirT + ph * .2, 1.5) < .12 ? 1. : 0.; size = max(size * 1.4, away * mix(.0022, .0034, on)); alpha = on; if (uAirNight > .3) { col = vec3(1., .5, .4); alpha *= .8; } }
@@ -45,7 +45,7 @@ else { alpha = k * uAirNight * (.55 + .08 * sin(uAirT * 2.3 + ph * 9.)); col = v
 if (alpha < .004) size = 0.;
 vec4 mvPosition = modelViewMatrix * vec4(at, 1.); mvPosition.xy += position.xy * size * stretch; mvPosition.z += min(size, 6.) * (1. - step(1.5, ty) * step(ty, 2.5)); gl_Position = projectionMatrix * mvPosition; vQ = position.xy; vAir = vec4(col, alpha); vSeed = ph + add * 10.;`;
 export function createAir(THREE, cap = MOST) {
-  const U = { uAirT: { value: 0 }, uAirWind: { value: new THREE.Vector4(1, 0, 2, 0) }, uAirNight: { value: 0 } }, g = new THREE.InstancedBufferGeometry();
+  const U = { uAirT: { value: 0 }, uAirWind: { value: new THREE.Vector3(1, 0, 2) }, uAirNight: { value: 0 } }, g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const A = {}; for (const [k, w] of [['aAt', 4], ['aHow', 4], ['aLife', 1]]) { A[k] = new THREE.InstancedBufferAttribute(new Float32Array(cap * w), w); A[k].usage = THREE.DynamicDrawUsage; g.setAttribute(k, A[k]); }
   const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -55,14 +55,14 @@ export function createAir(THREE, cap = MOST) {
       .replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a * (lit ? 2.2 : 1.), lit ? 0. : gl_FragColor.a);');
   };
   m.customProgramCacheKey = () => 'industry-air-1';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'industry-air'; mesh.renderOrder = 6; g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+  const mesh = new THREE.InstancedMesh(g, m, cap); mesh.name = 'industry-air'; mesh.renderOrder = 6; mesh.count = 0; mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); // its matrices are not read: the shader places the quads
   return {
     mesh, U,
     /** list: [type, x, y, z, size, strength, phase, seconds] relative to the origin of the mesh */
     show(list) {
       const n = min(cap, list.length); let far = 1; for (let i = 0; i < n; i++) { const e = list[i]; A.aAt.setXYZW(i, e[1], e[2], e[3], 0); A.aHow.setXYZW(i, e[0], e[4], e[5], e[6]); A.aLife.setX(i, e[7] || 1); far = max(far, Math.hypot(e[1], e[2], e[3])); }
-      for (const k in A) { A[k].clearUpdateRanges(); A[k].addUpdateRange(0, n * A[k].itemSize); A[k].needsUpdate = true; } g.instanceCount = n; g.boundingSphere.radius = far + 200; mesh.visible = n > 0; return n;
+      for (const k in A) { A[k].clearUpdateRanges(); A[k].addUpdateRange(0, n * A[k].itemSize); A[k].needsUpdate = true; } mesh.count = n; mesh.boundingSphere.radius = far + 200; mesh.visible = n > 0; return n;
     },
-    dispose() { mesh.removeFromParent(); g.dispose(); m.dispose(); },
+    dispose() { mesh.removeFromParent(); g.dispose(); m.dispose(); mesh.dispose(); },
   };
 }

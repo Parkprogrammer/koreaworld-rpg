@@ -3,11 +3,11 @@
 import { MOVERS } from './motion.js';
 const { sin, cos, hypot, min, max } = Math;
 export const CAP = 58500, LOW = 28500, SLOTS = 24; // corners: 19,500 and 9,500 triangles
-const HEAD = `attribute vec4 aInd; uniform vec4 uIndMove[${SLOTS}]; uniform vec4 uIndPin[${SLOTS}]; varying vec2 vInd;
+const HEAD = `attribute vec4 aInd; uniform vec4 uIndMove[${SLOTS}]; uniform vec2 uIndPin[${SLOTS}]; varying vec2 vInd;
 vec3 indTurn(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x); }
 `;
 export function createPool(THREE) {
-  const BA = THREE.BufferAttribute, U = { uIndMove: { value: Array.from({ length: SLOTS }, () => new THREE.Vector4()) }, uIndPin: { value: Array.from({ length: SLOTS }, () => new THREE.Vector4()) }, uIndFill: { value: new THREE.Color(0) }, uIndGlow: { value: 0 } };
+  const BA = THREE.BufferAttribute, U = { uIndMove: { value: new Float32Array(SLOTS * 4) }, uIndPin: { value: new Float32Array(SLOTS * 2) }, uIndFill: { value: new THREE.Color(0) }, uIndGlow: { value: 0 } };
   const at = { position: new BA(new Float32Array(CAP * 3), 3), normal: new BA(new Int8Array(CAP * 4), 4, true), color: new BA(new Uint8Array(CAP * 4), 4, true), aInd: new BA(new Uint8Array(CAP * 4), 4, true) }, geo = new THREE.BufferGeometry();
   const spare = { p: new Float32Array(CAP * 3), v: new Int8Array(CAP * 4), c: new Uint8Array(CAP * 4), k: new Uint8Array(CAP * 4) }, NAME = { p: 'position', v: 'normal', c: 'color', k: 'aInd' };
   for (const k in at) { at[k].usage = THREE.DynamicDrawUsage; geo.setAttribute(k, at[k]); } geo.setDrawRange(0, 0); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
@@ -38,7 +38,7 @@ export function createPool(THREE) {
       return o;
     },
     /** Moving part n (from 1) of a machine that stands at x, z with this heading: m = [dx, dy, dz, turn, px, pz] in its own axes */
-    place(n, m, x, z, yaw, ox, oz) { const s = sin(yaw), c = cos(yaw); U.uIndMove.value[n - 1].set(c * m[0] + s * m[2], m[1], c * m[2] - s * m[0], m[3]); U.uIndPin.value[n - 1].set(x - ox + c * m[4] + s * m[5], z - oz + c * m[5] - s * m[4], 0, 0); },
+    place(n, m, x, z, yaw, ox, oz) { const s = sin(yaw), c = cos(yaw); const V = U.uIndMove.value, P = U.uIndPin.value, i = (n - 1) * 4, k = (n - 1) * 2; V[i] = c * m[0] + s * m[2]; V[i + 1] = m[1]; V[i + 2] = c * m[2] - s * m[0]; V[i + 3] = m[3]; P[k] = x - ox + c * m[4] + s * m[5]; P[k + 1] = z - oz + c * m[5] - s * m[4]; },
     dispose() { mesh.removeFromParent(); geo.dispose(); mat.dispose(); },
   };
 }
