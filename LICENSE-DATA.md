@@ -30,6 +30,10 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Regional passenger train times (`data/transit/regional-trains.json`, `public/data/regional-trains.json`, `public/korea/tt_*.json`): Korail timetable via Mikołaj Kuranowski's GTFS feed
   (https://github.com/MKuranowski/KorailGTFS) and korean-train-stats (https://github.com/Bttlbmb/korean-train-stats), CC BY 4.0, reduced and re-cut into tiles. The routes follow
   OpenStreetMap tracks (`data/transit/korea-rail-tracks.json`, (c) OpenStreetMap contributors, ODbL-1.0).
+- Provincial urban rail times (`public/data/metro-times/*.json`: Busan, Daegu, Daejeon and Gwangju lines, first and last train, trains a day, link running times):
+  national urban rail standard data (도시철도 표준데이터, 운행정보; Ministry of Land, Infrastructure and Transport, Korea National Railway), KOGL Type 1, release 2026-06-30,
+  as reduced by iseohyun/transit (https://github.com/iseohyun/transit, commit 7e18f77, `countries/kr/subway/schedules.json`, source id `kr-subway-standard`).
+  지방 도시철도 첫차, 막차, 운행 횟수, 역간 소요시간: 국토교통부, 국가철도공단 도시철도 표준데이터(공공누리 제1유형), iseohyun/transit 가공본.
 - Overhead power lines and towers (`data/energy/power-metro.json`, `public/data/power/`, `public/data/power-grid.json`): (c) OpenStreetMap contributors (ODbL-1.0),
   through Overture Maps (Seoul area) and the extract in PyPSA-KR (https://github.com/RogerKwak/PyPSA-KR, rest of the country).
   송전탑과 송전선: OpenStreetMap 기여자 (ODbL-1.0), Overture Maps(수도권)와 PyPSA-KR 추출본(그 밖의 전국).
