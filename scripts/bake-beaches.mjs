@@ -4,7 +4,7 @@
 // public/data/landmark-tree-clear.json.
 //   sand: the mapped beach and 24 m of sea bed in front of it, dry: the beach itself, land: the mapped coast round it
 //   Hyeopjae is mapped as a point only: its inland edge was drawn by eye and is estimated, its water line is the mapped coast
-//   TONE: colour of the sand and of the water, sorted by eye from aerial pictures (estimated)
+//   TONE: colour of the sand, sorted by eye from aerial pictures (estimated)
 // Run: node scripts/bake-beaches.mjs [--check]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,13 +13,13 @@ import { clearCircles, inside, segD } from './lib/clear-circles.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..'), RAW = path.join(ROOT, 'raw/osm/jeju-beaches.json');
 const OUT = path.join(ROOT, 'public/props/beaches-data.js'), KEEP = path.join(ROOT, 'public/props/beach-keep.js'), CHECK = process.argv.includes('--check');
 const CLEAR = path.join(ROOT, 'public/data/landmark-tree-clear.json'), NOTE = '모래 해변(OSM natural=beach): 숲 나무가 모래 위에 서지 않음. 반경 추정';
-// [id, latitude, longitude, sand 0 white 1 tan 2 black, water 0 emerald 1 teal 2 dark, basalt along the shore]
+// [id, latitude, longitude, sand 0 white 1 tan 2 black, basalt along the shore]
 const TONE = [
-  ['hamo', 33.2112, 126.2603, 1, 1, 0], ['sagye', 33.2243, 126.2987, 1, 1, 0], ['hwangwuchi', 33.2382, 126.3193, 2, 2, 0], ['hwasun', 33.2403, 126.3329, 2, 2, 0],
-  ['jungmun', 33.245, 126.4104, 1, 1, 0], ['pyoseon', 33.3278, 126.8375, 0, 0, 0], ['hyeopjae', 33.3938, 126.2386, 0, 0, 1], ['sinyang', 33.4353, 126.9239, 1, 1, 0],
-  ['gwakji', 33.4509, 126.3054, 0, 0, 1], ['gwangchigi', 33.4548, 126.9266, 2, 2, 0], ['umutgae', 33.4619, 126.9388, 2, 2, 1], ['iho', 33.4975, 126.4521, 2, 2, 0],
-  ['udo-coral', 33.5025, 126.9428, 0, 1, 1], ['hagosudong', 33.5137, 126.9583, 0, 0, 1], ['hado', 33.5153, 126.9003, 0, 0, 1], ['sehwa', 33.525, 126.8605, 0, 0, 1],
-  ['samyang', 33.5264, 126.5862, 2, 2, 1], ['hamdeok', 33.5433, 126.6701, 0, 0, 1], ['woljeong', 33.5559, 126.7966, 0, 0, 1], ['gimnyeong', 33.5576, 126.7593, 0, 0, 1], ['haengwon', 33.5581, 126.8103, 0, 0, 1],
+  ['hamo', 33.2112, 126.2603, 1, 0], ['sagye', 33.2243, 126.2987, 1, 0], ['hwangwuchi', 33.2382, 126.3193, 2, 0], ['hwasun', 33.2403, 126.3329, 2, 0],
+  ['jungmun', 33.245, 126.4104, 1, 0], ['pyoseon', 33.3278, 126.8375, 0, 0], ['hyeopjae', 33.3938, 126.2386, 0, 1], ['sinyang', 33.4353, 126.9239, 1, 0],
+  ['gwakji', 33.4509, 126.3054, 0, 1], ['gwangchigi', 33.4548, 126.9266, 2, 0], ['umutgae', 33.4619, 126.9388, 2, 1], ['iho', 33.4975, 126.4521, 2, 0],
+  ['udo-coral', 33.5025, 126.9428, 0, 1], ['hagosudong', 33.5137, 126.9583, 0, 1], ['hado', 33.5153, 126.9003, 0, 1], ['sehwa', 33.525, 126.8605, 0, 1],
+  ['samyang', 33.5264, 126.5862, 2, 1], ['hamdeok', 33.5433, 126.6701, 0, 1], ['woljeong', 33.5559, 126.7966, 0, 1], ['gimnyeong', 33.5576, 126.7593, 0, 1], ['haengwon', 33.5581, 126.8103, 0, 1],
 ];
 const STEP = 10, SPACE = 28, KEEP_R = 26;
 
@@ -30,7 +30,7 @@ for (const s of J.sites) {
   const t = TONE.find(q => Math.hypot(q[1] - s.lat, q[2] - s.lon) < 0.004);
   if (!t) throw Error('no tone for ' + s.name + ' ' + s.lat + ',' + s.lon);
   const c = [Math.round((s.lon - O.lon) * O.kx), Math.round(-(s.lat - O.lat) * O.kz)], loc = L => L.map(R => R.flatMap(([x, z]) => [r1(x - c[0]), r1(z - c[1])]));
-  rows.push([t[0], c, t[3], t[4], t[5], loc(s.sand), loc(s.land), loc(s.rocks), [s.box[0] - c[0], s.box[1] - c[1], s.box[2] - c[0], s.box[3] - c[1]].map(r1)]);
+  rows.push([t[0], c, t[3], t[4], loc(s.sand), loc(s.land), loc(s.rocks), [s.box[0] - c[0], s.box[1] - c[1], s.box[2] - c[0], s.box[3] - c[1]].map(r1)]);
   dry.push(...s.dry.map(R => R.flat().map(Math.round)));
   for (const R of s.dry) for (const [x, z, r] of clearCircles(R)) circles.push([+(O.lat - z / O.kz).toFixed(6), +(O.lon + x / O.kx).toFixed(6), Math.round(r), NOTE]);
   for (const R of s.dry) for (let i = 0; i < R.length; i++) {
@@ -45,7 +45,7 @@ for (const s of J.sites) {
 }
 const src = 'scripts/bake-beaches.mjs output (do not edit by hand). Shapes OSM (ODbL); tones and the inland edge of Hyeopjae estimated.';
 const files = [[OUT, `// ${src}
-// BEACHES [id, centre [x, z], sand tone, water tone, basalt shore, sand rings, land rings, rock rings, box [x0, z0, x1, z1]]; rings are [x, z, ...] from the centre (0.1 m)
+// BEACHES [id, centre [x, z], sand tone, basalt shore, sand rings, land rings, rock rings, box [x0, z0, x1, z1]]; rings are [x, z, ...] from the centre (0.1 m)
 export const BEACHES = [
 ${rows.map(r => JSON.stringify(r)).join(',\n')},
 ];
