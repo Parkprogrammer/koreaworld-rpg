@@ -215,7 +215,12 @@ async function world(when, hour, low = false) {
   birds.tick(0, 0);
   await new Promise(r => setTimeout(r, 5));
   const run = (x, z, seconds) => { for (let i = 0; i < seconds * 2; i++) { now += 500; birds.tick(x, z, 0); } return birds.stats; };
-  return { birds, scene, run, mesh: () => scene.getObjectByName('country-birds') };
+  return { birds, env, scene, run, mesh: () => scene.getObjectByName('country-birds') };
+}
+async function theme(when, hour) {
+  const w = await world(when, hour);
+  globalThis.__game.scene = w.scene;
+  return w;
 }
 const camera = new THREE.PerspectiveCamera(65, 1, .3, 24000);
 /** What the shader is told of the first flock: seconds of its flight, when that ends and how long it turns */
@@ -273,5 +278,18 @@ for (const s of sites) {
   const calm = row(w).time;
   w.run(x + 30, z, 3);
   assert(calm > 60 && row(w).time < 4, 'they take off');
+}
+{
+  // as a theme: no sites, a flock while the player is near, gone when he is back in Seoul
+  const { sites: look, away } = await import('../public/countryside/birds/theme.js');
+  const { env, scene } = await theme('2027-01-10', 12);
+  const s = site('Yeongam');
+  assert.deepEqual(look(null, s.x, s.z, 40, env), []);
+  await new Promise(r => setTimeout(r, 5));
+  for (let i = 0; i < 30; i++) { now += 500; look(null, s.x, s.z, 40, env); }
+  assert(scene.getObjectByName('country-birds'));
+  away();
+  away();
+  assert.equal(scene.children.length, 0);
 }
 console.log(`[OK] ${sites.length} sites, geese at ${cruise.map(v => v.toFixed(1)).join(' to ')} m/s, up to ${Math.max(...triangles)} triangles at noon`);
