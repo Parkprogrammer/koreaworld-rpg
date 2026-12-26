@@ -5,11 +5,12 @@
 // 힘은 어른 체력 100에 견준 놀이용 추정이다. 실제 주먹 한 대의 결과는 사람마다 크게 다르다. 미성년자는 칠 수 없다.
 import { LAND, LENGTH } from '../people/fight-moves.js';
 import { witness } from './witness.js';
+import { noWall, REACH } from './blow.js';
 
 const { sin, cos, atan2, hypot, min, max, abs, exp } = Math;
 const wrap = a => atan2(sin(a), cos(a));
 export const COMBO = [['jab', 'L', 12], ['cross', 'R', 14], ['hook', 'L', 24]]; // 동작, 손, 힘
-export const FEEL = { aim: 2.3, cone: 1.25, reach: 1.3, stand: .95, lunge: 4.2, chain: 1.1, next: .74, hold: .26, block: .3, guard: .45, slow: .4, slowT: .5, push: 1.5 };
+export const FEEL = { aim: 2.3, cone: 1.25, reach: REACH.fist, stand: .95, lunge: 5.2, chain: 1.1, next: .74, hold: .26, block: .3, guard: .45, slow: .4, slowT: .5, push: 1.5 };
 // 주먹 아이콘 (Lucide hand-fist, ISC)
 const FIST = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto;pointer-events:none"><path d="M12.035 17.012a3 3 0 0 0-3-3l-.311-.002a.72.72 0 0 1-.505-1.229l1.195-1.195A2 2 0 0 1 10.828 11H12a2 2 0 0 0 0-4H9.243a3 3 0 0 0-2.122.879l-2.707 2.707A4.83 4.83 0 0 0 3 14a8 8 0 0 0 8 8h2a8 8 0 0 0 8-8V7a2 2 0 1 0-4 0v2a2 2 0 1 0 4 0"/><path d="M13.888 9.662A2 2 0 0 0 17 8V5a2 2 0 1 0-4 0"/><path d="M9 5a2 2 0 1 0-4 0v5"/><path d="M9 7V4a2 2 0 1 1 4 0v3.268"/></svg>';
 export const HELP = [['주먹 (잇달아 누르면 연속 공격, 누르고 있으면 막기)', 'Q']];
@@ -29,15 +30,20 @@ export function createFight({ st, velVec, coll, casualties, people, free = () =>
     for (const p of people()) {
       if (abs((p.y ?? P.y) - P.y) > 1.2) continue; const dx = p.x - P.x, dz = p.z - P.z, d = hypot(dx, dz); if (d > range) continue;
       const a = abs(wrap(atan2(dx, dz) - st.yaw)); if (a > FEEL.cone && d > 1.3) continue;
-      const s = d + a * .6; if (s < bs) { bs = s; best = p; }
+      const s = d + a * .6; if (s < bs && clear(p)) { bs = s; best = p; }
     }
     return best;
   }
+  // 벽이나 유리창 너머는 닿지 않는다. 실내 사람은 방이 따로 가려 준다. 판매대(reach)는 정말로 사이에 있을 때만 더 멀리 닿는다
+  const clear = p => indoors() || noWall(P, p, P.y, 1.25, coll);
+  const far = p => p.reach > FEEL.reach && !noWall(P, p, P.y, .5, coll) ? p.reach : FEEL.reach;
   function throwPunch() {
     if (now - lastAt > FEEL.chain) combo = 0;
     const [move, side, harm] = COMBO[combo % COMBO.length]; combo++;
-    const d = { do: move, side, over: true, still: false, fresh: true }; if (!pose(d)) return;
-    blow = { move, harm, t: 0, landed: false, at: target() }; lastAt = now;
+    // 판매대가 막고 있으면 몸을 숙여 뻗는다. 그때 휘두르기는 닿지 않으니 곧게 친다
+    const at = target(), lean = at && far(at) > FEEL.reach && hypot(at.x - P.x, at.z - P.z) > FEEL.reach, act = lean && move === 'hook' ? 'cross' : move;
+    if (!pose({ do: act, side, over: true, still: false, fresh: true, arg: lean ? { lean: 1 } : undefined })) return;
+    blow = { move: act, harm, t: 0, landed: false, at }; lastAt = now;
   }
   function press() {
     if (pressed >= 0) return; pressed = now;
@@ -59,7 +65,7 @@ export function createFight({ st, velVec, coll, casualties, people, free = () =>
 
   function land() {
     const p = blow.at && still(blow.at) || target(FEEL.reach); if (!p) return;
-    const dx = p.x - P.x, dz = p.z - P.z, d = hypot(dx, dz) || 1; if (d > max(FEEL.reach, p.reach || 0) || abs(wrap(atan2(dx, dz) - st.yaw)) > 1.1) return; // reach: 판매대 너머로 몸을 숙여 닿는 거리
+    const dx = p.x - P.x, dz = p.z - P.z, d = hypot(dx, dz) || 1; if (d > far(p) || abs((p.y ?? P.y) - P.y) > 1.2 || abs(wrap(atan2(dx, dz) - st.yaw)) > 1.1 || !clear(p)) return;
     const r = p.hit(blow.harm, dx / d, dz / d); if (!r) return;
     globalThis.__koopSfx?.impact?.('person', blow.harm > 20 ? 5 : 3, p.x, p.z); shake(blow.harm > 20 ? .16 : .08); globalThis.navigator?.vibrate?.(blow.harm > 20 ? 40 : 20);
     if (!indoors()) globalThis.__koopStreetEvents?.post('shock', p.x, p.z, { y: P.y, who: 'fist-fight' }); crime(p, r === 'down');
