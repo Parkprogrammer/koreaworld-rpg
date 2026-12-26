@@ -13,9 +13,9 @@ import { pierSite } from '../metro/metro-clearance.js';
 import { airportRun, approachPier, approachY, keepMast, tileApproach } from './han-tracks.js';
 import { seaRailLevel } from '../structs/sea-decks.js';
 import { RAIL_STATIONS } from './rail-corridors.js';
-import { VIADUCT_FINISH, conc, deckSpan, laneIndex, pierMarks, platformKit, setPier, sideGaps } from './rail-viaduct.js';
+import { VIADUCT_FINISH, conc, deckSpan, laneIndex, pierMarks, platformKit, setPier, sideGaps, spanRoof } from './rail-viaduct.js';
 import { HALL, ROOF, TOP, dressHall, houseSigns, platformRoof, signSpots } from './station-house.js';
-import { PLATFORM_ROOFS, HOUSE_ROOFS } from './platform-roofs.js';
+import { PLATFORM_ROOFS, HOUSE_ROOFS, SPAN_ROOFS } from './platform-roofs.js';
 import { DEPOT_FINISH, depots } from './depot-sheds.js';
 // [BLDG-A] 역 구간 선로 잇기(추정): rw 타일의 지방 일반 선로가 역 안에서 끊긴 곳(동대구: 역 양쪽 160~300 m에서 모든 조각이 끝나 약 380 m 빔, 덮인 역 구간이 OSM
 // 가공에서 빠진 것으로 보임)을 잇는다. 다른 조각과 끝점을 나누지 않는 끝(자유 끝) 두 개가 100~450 m 떨어져 있고, 두 끝의 바깥 방향이 서로 마주 보며(각 끝 방향과
@@ -835,6 +835,11 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
     // 승강장: 윗면(콘크리트), 선로 쪽 변 안쪽 0.6 m 노란 안전선, 옆벽(땅 0.3 m 아래까지, 고가는 3.4 m 아래까지), OSM 지붕 있으면 지붕과 기둥
     const gx0p = Math.floor((px - R) / 1000), gx1p = Math.floor((px + R) / 1000), gz0p = Math.floor((pz - R) / 1000), gz1p = Math.floor((pz + R) / 1000);
     for (let gx = gx0p; gx <= gx1p; gx++) for (let gz = gz0p; gz <= gz1p; gz++) for (const a of SD.p[gx + ',' + gz] || []) { if (performance.now() - sliceT > 3) yield; platform(...a, true); }
+    function platformAt(key) {
+      const [x, z] = key.split(',').map(Number), gx = Math.floor(x / 10000), gz = Math.floor(z / 10000);
+      for (let i = gx - 1; i <= gx + 1; i++) for (let j = gz - 1; j <= gz + 1; j++) for (const q of SD.p[i + ',' + j] || []) if (q[0][0] === x && q[0][1] === z) return q[0];
+      return null;
+    }
     function platform(pp, tri, y10, em, cov, elev, seoul) {
       const n = pp.length / 2, X = i => pp[i * 2] / 10, Z = i => pp[i * 2 + 1] / 10, Y = (elev && platformFloors[pp[0]+","+pp[1]] || y10) / 10, bands = PLATFORM_ROOFS.get(pp[0] + ',' + pp[1]), roof = cov || elev && seoul || !!bands;
       if ((X(0) - px) ** 2 + (Z(0) - pz) ** 2 > R * R) return;
@@ -854,7 +859,10 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       }
       // 고가 승강장 밑면
       if (elev) for (let t = 0; t < tri.length; t += 3) tri3(tri[t], tri[t + 1], tri[t + 2], Y - 3.4, [.105, .108, .106], -1);
-      platformKit(quad, { n, X, Z, em, Y, near: (X(0) - px) ** 2 + (Z(0) - pz) ** 2 < (low ? 300 : 500) ** 2, roof, bands, psd: seoul, walls: elev });
+      // 두 승강장을 한 지붕으로 덮는 역. 짝이 아직 안 실렸으면 승강장마다 따로 덮는다
+      const span = SPAN_ROOFS.get(pp[0] + ',' + pp[1]), pair = span && platformAt(span.other);
+      platformKit(quad, { n, X, Z, em, Y, near: (X(0) - px) ** 2 + (Z(0) - pz) ** 2 < (low ? 300 : 500) ** 2, roof, bands, psd: seoul, walls: elev, spanned: !!pair });
+      if (pair && (span.first === pp[0] + ',' + pp[1] || (pair[0] / 10 - px) ** 2 + (pair[1] / 10 - pz) ** 2 > R * R)) spanRoof(quad, { a: pp.map(v => v / 10), b: pair.map(v => v / 10), Y, near: (X(0) - px) ** 2 + (Z(0) - pz) ** 2 < (low ? 300 : 500) ** 2, ...span });
     }
     // 선로 위 역 건물(선상역사, scripts/build-rail-station-houses.mjs): 청크에서 숨긴 건물을 선로 위 바닥판(밑 = 선로 + 7.8 m, 추정)부터 지붕까지 띄우고 기둥으로 받친다.
     // 밑면(아래를 보는 면, 되비춤 셰이더), 옆벽은 아래 띠 콘크리트 + 유리 띠 + 위 난간, 지붕. 같은 메시라 그리기 호출은 늘지 않는다
