@@ -808,3 +808,13 @@ Street widths follow tags and lane counts where available, with class defaults f
 `--compare-tiles`를 쓰면 게임의 복원 코드로 모든 구역을 읽어 작업 폴더의 `tiles/`와 대조한다. 같은 지도를 반복해서 만들 때는 `KP_PAGE_CACHE`를 작업 폴더 안의 별도 경로로 지정할 수 있다. 재사용하는 자료도 매번 복원해 원본과 대조한다.
 
 With `--compare-tiles`, verification uses the game decoders to check all pages against `tiles/` in the working directory. For repeated builds, optionally set `KP_PAGE_CACHE` to a separate directory in the working folder. The encoder checks every reused file against its source.
+
+### 강계 인풍원 / Inpung Health Complex, Kanggye
+
+**강계 인풍원**에서 흰 난간 사이로 들어서면 화단과 돌계단이 이어진다. 열 단을 올라 현관에 서서 양쪽을 보면 두 곳에서 지붕이 작은 누각처럼 앞으로 나온다. 건물 앞길을 따라 양쪽 날개를 돌아볼 수 있다. 해가 지면 기와 아래가 밝아지고 금색 글씨가 드러난다.
+
+[장자강변에서 본 모습](NORTH_PHOTOS.md#inpungwon)을 기준으로 삼았다. 앞 계단과 현관 바닥까지 걸어갈 수 있다. 사진에 잘 담기지 않은 뒷벽과 날개 사이의 연결부, 높이와 계단의 치수는 추정이다.
+
+At **Inpung Health Complex, Kanggye**, step through the break in the white railing and follow the planting beds to the ten steps. From the landing, look either way for the two small projecting pavilions. Follow the path around the wings or come back in the evening when light picks out the tiles above the gilt lettering.
+
+The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors can walk as far as the entrance doors. The backs of the wings, their connections, the heights and the dimensions of the stairs are estimates.
