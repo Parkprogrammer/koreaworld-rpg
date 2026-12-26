@@ -19,7 +19,7 @@ function twigs(o, h, r, n, seed, col) {
 const KIND = {
   yew(far, near, s, L) { // short, thick, leaning trunk; dark flat clouds of needles, bare stubs on the weather side
     const h = 2.6 + 2 * s(1), lean = (s(2) - .5) * .5, top = [lean, h * .8, lean * .5]; far.bar([0, -.3, 0], top, .2 + .08 * s(3), .07, 6, BARK);
-    for (let i = 0; i < 5; i++) { const a = i * 2.4 + s(4) * 6, y = h * (.38 + .15 * i), r = (.95 - .13 * i) * (.8 + .4 * s(5 + i)); far.rock(lean * y / h + sin(a) * r * .7, y, cos(a) * r * .7, r, r * .42, r * .9, tint(L.leaf, .85 + .35 * s(10 + i)), { seed: i + s.n, rough: .35, sunk: .3, sides: 6, rows: 2, smooth: true }); }
+    for (let i = 0; i < 5; i++) { const a = i * 2.4 + s(4) * 6, y = h * (.34 + .15 * i), r = (1.3 - .17 * i) * (.8 + .4 * s(5 + i)); far.rock(lean * y / h + sin(a) * r * .5, y, cos(a) * r * .5, r, r * .58, r * .9, tint(L.leaf, .85 + .35 * s(10 + i)), { seed: i + s.n, rough: .35, sunk: .3, sides: 6, rows: 2, smooth: true }); }
     near.bar(top, [lean + .3, h * 1.08, .1], .05, .01, 4, DEAD).bar([lean * .5, h * .5, 0], [lean * .5 - .7, h * .62, .3], .05, .012, 4, DEAD);
   },
   snag(far, near, s) { // a dead yew or fir: silver wood, broken top, stubs of limbs
@@ -35,16 +35,16 @@ const KIND = {
     if (L.flower) for (let i = 0; i < 9; i++) { const a = i * 2.4, q = r * (.5 + .45 * s(5 + i)); near.rock(sin(a) * q, h * (.75 + .3 * s(20 + i)), cos(a) * q, .09, .07, .09, [.88, .5 + .15 * s(30 + i), .66], { seed: i, sides: 5, rows: 2, sunk: .3 }); }
   },
   eulalia(far, near, s, L) {
-    const n = 16, h = L.straw ? 1.15 : .95; far.mark(0, 0, h);
+    const n = 9, h = L.straw ? 1.15 : .95; far.mark(0, 0, h);
     for (let i = 0; i < n; i++) { const a = s(i) * 6.3, d = .42 * s(10 + i), k = h * (.7 + .5 * s(20 + i)); far.blade(sin(a) * d, -.03, cos(a) * d, k, .03, s(30 + i) * 6.3, .25 * s(40 + i), tint(L.leaf, .8 + .4 * s(50 + i))); if (L.flower && i % 2) far.blade(sin(a) * d, k * .8, cos(a) * d, .34, .07, s(30 + i) * 6.3, .16, [.8, .76, .68]); }
     far.mark();
   },
   grass(far, near, s, L) { near.mark(0, 0, .4); for (let i = 0; i < 8; i++) { const a = s(i) * 6.3, d = .35 * s(10 + i); near.blade(sin(a) * d, -.02, cos(a) * d, .22 + .22 * s(20 + i), .035, s(30 + i) * 6.3, .14, tint(L.leaf, .8 + .4 * s(40 + i))); } near.mark(); },
 };
-const COUNT = { eulalia: 5, grass: 6 }; // tufts for each unit in peaks.js
+const COUNT = { eulalia: 8, grass: 7 }; // tufts for each unit in peaks.js
 /** Which plants a summit has: [kind, number, [from, to] metres from the top] */
 export function stand(parts) {
-  const S = parts.sheet || 2, out = []; for (const k of Object.keys(KIND)) if (parts[k]) out.push([k, parts[k] * (COUNT[k] || 1), k === 'snag' ? [S * .5 + 2.5, S * .5 + 4] : [S + 1.5, S + ({ yew: 34, eulalia: 17, grass: 14 }[k] || 24)]]);
+  const S = parts.sheet || 2, out = []; for (const k of Object.keys(KIND)) if (parts[k]) out.push([k, parts[k] * (COUNT[k] || 1), k === 'snag' ? [S * .5 + 2.5, S * .5 + 4] : [S + 1.5, k === 'eulalia' || k === 'grass' ? Math.sqrt((S + 1.5) ** 2 + parts[k] * COUNT[k] * (k === 'grass' ? .8 : 1.5)) : S + (k === 'yew' ? 34 : 24)]]);
   if (parts.yew) out.push(['snag', max(1, parts.yew >> 2), [S + 4, S + 30]]); return out;
 }
 /** s { x, z, seed, parts, month }: everything stands free of rocks, ways and buildings; far fewer on low settings */

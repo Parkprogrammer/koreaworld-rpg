@@ -46,7 +46,7 @@ function* soil(s, env, out) {
     rows.push(row);
   }
   for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) {
-    const c = tint(mix(SOIL, GRIT, hash(s.seed * 9 + i, j, 4) * .6 + (j === 1 ? 0 : .3)), .92 + .12 * hash(i, j, s.seed)), Q = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]], up = [0, 1, 0];
+    const c = tint(mix(SOIL, GRIT, hash(s.seed * 9 + i, j, 4) * .3 + (j === 1 ? .1 : .3)), .96 + .06 * hash(i, j, s.seed)), Q = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]], up = [0, 1, 0];
     const turn = (Q[1][2] - Q[0][2]) * (Q[2][0] - Q[0][0]) - (Q[1][0] - Q[0][0]) * (Q[2][2] - Q[0][2]) > 0;
     turn ? o.quad(...Q, c, [up, up, up, up]) : o.quad(...Q.reverse(), c, [up, up, up, up]);
   }

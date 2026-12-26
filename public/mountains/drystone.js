@@ -10,9 +10,12 @@ const { sin, cos, PI, max, min, round, hypot } = Math, T2 = 2 * PI, INK = [.12, 
 const face = (o, a, b, c, d, col, to) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = (u[1] * v[2] - u[2] * v[1]) * to[0] + (u[2] * v[0] - u[0] * v[2]) * to[1] + (u[0] * v[1] - u[1] * v[0]) * to[2]; return n >= 0 ? o.quad(a, b, c, d, col) : o.quad(d, c, b, a, col); };
 /** Wall of unhewn stones along at(t) -> [x, z] from t0 to t1 (steps n), foot(t) and top(t) its heights, thick: metres inwards. Every stone has its own size, tone and bulge */
 export function* wall(o, at, t0, t1, n, rows, foot, top, thick, tones, seed) {
-  const T = (i, r) => t0 + (t1 - t0) * min(1, max(0, (i + (r & 1 ? .5 : 0) + (hash(i, r, seed) - .5) * .34) / n));
+  const T = (i, r) => t0 + (t1 - t0) * min(1, max(0, (i + (r & 1 ? .5 : 0) + (hash(i, r, seed) - .5) * .62) / n));
   const inner = (t, q) => { const p = at(t), e = at(t + .01), l = hypot(e[0] - p[0], e[1] - p[1]) || 1; return [p[0] - (e[1] - p[1]) / l * q, p[1] + (e[0] - p[0]) / l * q]; };
-  const y = (t, r) => { const a = foot(t), b = top(t); return a + (b - a) * r / rows; };
+  const y = (t, r) => { const a = foot(t), b = top(t); return a + (b - a) * r / rows + (r && r < rows ? .045 * sin(t * 7 + r * 2.3) + .03 * sin(t * 17 + r) : 0); };
+  for (let i = 0; i < n; i++) for (const q of [.07, thick - .07]) { // the dark heart of the wall behind the open joints
+    const a = t0 + (t1 - t0) * i / n, b = t0 + (t1 - t0) * (i + 1) / n, A = inner(a, q), B = inner(b, q), m = inner(a, q > .1 ? thick + 1 : -1); face(o, [A[0], foot(a), A[1]], [B[0], foot(b), B[1]], [B[0], top(b), B[1]], [A[0], top(a), A[1]], tint(tones[1], .38), [m[0] - A[0], 0, m[1] - A[1]]);
+  }
   for (let r = 0; r < rows; r++) {
     yield; for (let i = r & 1 ? -1 : 0; i < n; i++) {
       const a = T(i, r), b = T(i + 1, r); if (b - a < 1e-4) continue;
@@ -52,10 +55,11 @@ export const TOWERS = [['용왕탑', 0], ['산신탑', 1], ['칠성탑', 2]];
 export function* tower(s, env, out) {
   const { H } = env, { far, near } = out, h = [3.6, 4.4, 3.8][s.n], r0 = 1.35, y0 = min(...[0, 1, 2, 3].map(i => H(s.x + sin(i * PI / 2) * r0, s.z + cos(i * PI / 2) * r0))) - .15, seed = 41 + s.n * 9;
   const R = t => r0 * (1 - .52 * t ** 1.4), rows = round(h / .3); far.at(s.x, y0, s.z); near.at(s.x, y0, s.z);
+  far.bar([0, 0, 0], [0, h * .5, 0], R(0) * .95, R(.5) * .95, 14, tint(s.tones[1], .38)).bar([0, h * .5, 0], [0, h, 0], R(.5) * .95, R(1) * .93, 14, tint(s.tones[1], .38)); // the dark heart behind the open joints
   for (let r = 0; r < rows; r++) {
     yield; const a0 = r / rows, a1 = (r + 1) / rows, n = max(7, round(T2 * R(a0) / .52));
     for (let i = 0; i < n; i++) {
-      const t0 = (i + (r & 1) * .5 + .3 * (hash(i, r, seed) - .5)) / n * T2, t1 = (i + 1 + (r & 1) * .5 + .3 * (hash((i + 1) % n, r, seed) - .5)) / n * T2, b = 1 + .05 * hash(i, r, seed + 1), p = (t, q, y) => [sin(t) * q * b, y, cos(t) * q * b];
+      const t0 = (i + (r & 1) * .5 + .6 * (hash(i, r, seed) - .5)) / n * T2, t1 = (i + 1 + (r & 1) * .5 + .6 * (hash((i + 1) % n, r, seed) - .5)) / n * T2, b = 1 + .05 * hash(i, r, seed + 1), p = (t, q, y) => [sin(t) * q * b, y + (y > .1 && y < h - .1 ? .04 * sin(t * 5 + y * 7) : 0), cos(t) * q * b];
       const col = tint(mix(s.tones[0], s.tones[1], hash(r, i, seed)), .72 + .36 * hash(i, r, seed + 2)); far.quad(p(t0 + .015, R(a0), a0 * h + .01), p(t1 - .015, R(a0), a0 * h + .01), p(t1 - .015, R(a1) + .02, a1 * h - .015), p(t0 + .015, R(a1) + .02, a1 * h - .015), col);
       if (i % 2 === r % 2) near.quad(p(t0, R(a1) + .05, a1 * h - .02), p(t1, R(a1) + .05, a1 * h - .02), p(t1, R(a1) - .12, a1 * h), p(t0, R(a1) - .12, a1 * h), tint(col, 1.1)); // ledges
     }
