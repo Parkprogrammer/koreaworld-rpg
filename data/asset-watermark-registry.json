@@ -5483,17 +5483,17 @@
     {
       "path": "models/heroes/assembly.glb",
       "watermarkId": "models/heroes/assembly.glb",
-      "sha256": "727496276b6cbe3de422c14b4d2b861bedf8c0a145dad45267de9264f73b8316",
-      "bytes": 942672,
+      "sha256": "548e33b5da85dcfcdc62d671b3bc6ee4b40769f2063ce8be0286d1022b30e8b9",
+      "bytes": 962316,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1413,
-      "matchedBits": 1413,
+      "geomBits": 1458,
+      "matchedBits": 1458,
       "matchRate": 1,
-      "zScore": 37.5899,
-      "tris": 13022,
+      "zScore": 38.1838,
+      "tris": 13406,
       "quantTransforms": [
         {
           "s": [
