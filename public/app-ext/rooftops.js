@@ -1,3 +1,5 @@
+import { stepNearby, leaveNearby } from '../lib/nearby.js';
+
 // 번들 밖 모듈(public/app-ext): src 의 같은 이름 파일(번들 안, 작음)이 자료(JSON) 받기 J 와 의존성을 넘겨 make 를 부르고 같은 이름으로 내보냄(게임은 URL, node 는 파일 경로로 불러옴)
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
 // Does (x, z) stand on a wall that the city itself gave a shop front? list: colliders of the tile. Such a wall has its own boards, awnings
@@ -1127,10 +1129,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
 
   return {
     readyPromise,
+    below(P) { if (!disposed) leaveNearby(scene, P); },
     get busy() { return !!catalogRequest + loading.size + pending.size + (ready && lastC < 0 && !isLowSpec?.()) + !!gen + !!twN.busy; }, // 타일과 배치, 표지판 작업까지 대기
     update(dt, p, tod) {
       if (disposed || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return;
       const sdt = Number.isFinite(dt) && dt > 0 ? Mmin(dt, .25) : 0;
+      stepNearby(scene, sdt, p);
       stallLights(sdt, p);
       updateTiles(p);
       if (!ready) {
