@@ -48,6 +48,25 @@ for (const r of [tornado, klake]) {
 }
 
 const manifest = JSON.parse(read('public/chunks/manifest.json')), o = manifest.origin;
+// Trunk sections crossing the deck and two outside branches in the seat sweep.
+// Worker instance centres in chunk 406,383. Preserve the trees between the gaps.
+const clearings = JSON.parse(read('public/data/landmark-tree-clear.json')).circles
+  .filter(c => c[3].startsWith('경주월드 토네이도 '));
+const cut = ([x,z]) => clearings.some(([lat,lon,r]) =>
+  Math.hypot(x - (lon - o.lon) * o.kx, z - (o.lat - lat) * o.kz) < r);
+assert.ok([
+  [203133.812, 191905.938], [203127.266, 191908.359], [203136.578, 191904.234],
+  [203138.375, 191903.219], [203122.094, 191905.391], [203134.453, 191896.484],
+  [203141.781, 191903.984], [203138.141, 191895.672], [203137.734, 191894.203],
+  [203124.609, 191915.953], [203136.172, 191893.234], [203117.406, 191913.484],
+].every(cut));
+assert.ok(![
+  [203136.703, 191909.250], [203133.422, 191914.328], [203136.469, 191913.953],
+  [203129.609, 191893.469], [203128.938, 191916.094], [203128.797, 191892.484],
+  [203134.688, 191893.062], [203120.266, 191897.641], [203141.094, 191911.875],
+  [203121.141, 191915.922], [203117.406, 191897.609], [203145.281, 191901.031],
+].some(cut));
+
 const world = JSON.parse(read('public/data/world-static.json')), { meta } = JSON.parse(read('public/data/landmarks-meta.json'));
 const h = world.heroLandmarks.find(h => h.id === 'gyeongju-carousel');
 const bytes = read('public/' + meta.find(m => m.id === h.id).glb);
