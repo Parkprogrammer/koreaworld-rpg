@@ -161,9 +161,12 @@ for (const [file, expected] of [
 }
 assert.ok(names(['public/data/world-static.json']).includes('regional-station-halls-v77.mjs'));
 for (const file of ['scripts/build-bank-heights.mjs', 'scripts/lib/bank-heights-fresh.mjs', 'public/structs/bank-heights.js', 'public/structs/pavement.js',
-  'public/chunks/height_2_-3.bin', 'public/data/han-river.json']) {
-  assert.ok(names([file]).includes('road-banks.mjs'), file);
+  'public/chunks/height_2_-3.bin', 'public/chunks/height_-12_38.bin', 'public/data/han-river.json', 'scripts/lib/displayed-ground.mjs']) {
+  const selected = names([file]);
+  assert.ok(selected.includes('road-banks.mjs'), file);
+  assert.ok(selected.includes('bank-heights.mjs'), file);
 }
+assert(!names(['public/chunks/height_notes.txt']).includes('bank-heights.mjs'));
 for (const file of ['scripts/vite-glsl-minify.mjs', 'src/surface-highlights.js']) {
   assert.ok(names([file]).includes('vite-glsl-minify.mjs'), file);
 }
@@ -180,14 +183,14 @@ assert.ok(names(['public/app-ext/fleet.js']).includes('online-taxi-live.mjs'));
 assert.ok(names(['src/korea-stream.js']).includes('fast-terrain-sea.mjs'));
 
 for (const [file, test] of [
-  ['north-wardrobe', 'north-wardrobe'], ['citizen-avatar', 'citizen-avatar'], ['npc-avatars', 'citizen-avatar'],
-  ['npc-geo', 'npc-look'], ['walk-style', 'walk-style'], ['foot-shade', 'foot-shade'],
+  ['north-wardrobe', 'north-wardrobe'], ['citizen-avatar', 'citizen-avatar'],
+  ['walk-style', 'walk-style'], ['foot-shade', 'foot-shade'],
 ]) {
   const appearance = plan(['public/npc/' + file + '.js']);
   assert.ok(!appearance.ui && appearance.selected.has(test + '.mjs'), file);
 }
 assert.equal(plan(['public/npc/north-wardrobe.js', 'public/npc/npc-ui.js']).areas, 'all');
-assert.equal(plan(['public/npc/npc-geo.js', 'public/phone/phone.js']).areas, 'phone');
+assert.equal(plan(['public/npc/foot-shade.js', 'public/phone/phone.js']).areas, 'phone');
 assert.equal(plan(['public/npc/new-feature.js']).areas, 'all');
 
 assert.deepEqual(names(['scripts/share-ngii-layer.mjs']), ['ngii-hdmap-importer.mjs']);
@@ -222,8 +225,8 @@ assert.equal(plan(['README.md', 'docs/guide.md']).docsOnly, true);
 assert.equal(plan(['public/new.js']).docsOnly, false);
 assert.ok(names(['public/npc/npc.js']).includes('npc-sim.mjs'));
 assert.ok(names(['public/chunks/c_-1_1.bin']).includes('traffic-smooth.mjs'), 'road tables follow the roads in the chunks');
-// A test that checks the text of a shared file runs with it. Main broke when tree-lamps.mjs was left out for npc.js.
-assert.ok(names(['public/npc/npc.js']).includes('tree-lamps.mjs'));
+// A test that checks the text of a shared file runs with it. tree-lamps.mjs reads people/materials.js.
+assert.ok(names(['public/people/materials.js']).includes('tree-lamps.mjs'));
 assert.ok(names(['src/streamer.js']).includes('app-ext-diet2.mjs'), 'also when the test reads it through a short helper (PR 817)');
 assert.ok(!names(['public/npc/npc.js']).includes('regional-hwaseong-walls.mjs'), 'a minute of simulation stays with the nightly run');
 // The long PC checks stopped a group of twenty PRs (PR 1267). Nothing but the nightly run may start them.
@@ -277,16 +280,19 @@ assert.ok(names(['tools/pc/runtime-index.mjs']).includes('pc-offline.mjs'));
 assert.ok(names(['public/share/share.js']).includes('pc-life.mjs'));
 assert.ok(names(['tools/pc/variants.json']).includes('pc-compat.mjs'));
 assert.ok(!names(['src/streamer.js']).includes('aloft-footway.mjs'));
-assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs', 'project-atlas.mjs']);
+// who-deck (1 s): the start screen's English place names come from en.json and the romaniser, so a dictionary change can leave public/who stale
+assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs', 'project-atlas.mjs', 'who-deck.mjs']);
 assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.mjs'));
 // Shop files and chunks feed the list of real shops, and tests name shop files by tile.
 for (const name of ['real-shops.mjs', 'pharmacies.mjs', 'facade-signs.mjs', 'station-facades.mjs', 'will.mjs', 'data-contracts.mjs'])
   assert.ok(names(['public/chunks/s_0_-1.json']).includes(name), name);
 assert.ok(names(['public/chunks/c_0_-1.bin']).includes('real-shops.mjs'));
+assert.ok(names(['data/real-shops.json']).includes('seoullo-walks.mjs')); // a new entry gives the shelter by the station a front
 const taxi = 'regional-taxi-stands.mjs', queue = 'regional-ktx-taxi-queue.mjs';
 assert.equal(phaseFor(queue), phaseFor(taxi));
 assert.deepEqual(executionPlan([taxi, queue]), [{ name: taxi, args: ['--with-queue'] }]);
 assert.deepEqual(executionPlan(['webgpu-pipeline.mjs']).map(e => e.args.join(' ')).sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)), 'every part runs on both backends, each with its own time limit');
+assert.deepEqual(executionPlan(['webgpu-hooks.mjs']).map(e => e.args.join(' ')).sort(), ['--gl --thin', '--gl --usual', '--target --thin', '--target --usual']);
 {
   // No part may be named in one file only.
   const known = /\^--\(([\w|]+)\)\$/.exec(readFileSync('tests/webgpu-pipeline.mjs', 'utf8'))[1].split('|');

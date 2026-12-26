@@ -1,5 +1,5 @@
 // 거리 소품 공용부, 메인 스레드 절차 배치(워커 무수정)용 청크 캐시, 격자 색인, InstancedMesh 관리
-// 쓰는 곳: src/street-poles.js, src/projecting-signs.js, src/wall-units.js. 지연 청크 진입점은 src/street-props-bundle.js
+// 쓰는 곳: public/props의 street-poles.js, civic-props.js, alley-pots.js와 src/projecting-signs.js, src/wall-units.js. 지연 청크 진입점은 src/street-props-bundle.js
 //
 // createStreetProps({ scene, streamer, coll, isLowSpec, geometry, material, maxCount, radius: [기본, 저사양], move, target, compute, write, onRebuild })
 //   compute(ctx) → 청크 하나의 배치 결과 배열(또는 null). 청크마다 한 번만 부른다(캐시).
@@ -212,7 +212,7 @@ export const warm = o => { o.visible = true; o.frustumCulled = false; o.onBefore
 const F = globalThis.__koopF ||= { end: 0, tok: 0, at: 0 };
 // 굶음 방지(재리뷰3 important 4): 예산이 없어 못 돈 모듈이 F.tok(차례표)을 잡으면, 다음 프레임엔 그 모듈이 돌 때까지 다른 모듈은 시작하지 않음
 //   → 호출 순서가 고정이어도 기다리는 모듈들이 차례로 첫 예산을 받음(라운드로빈). 차례 주인이 1초 넘게 update되지 않으면(해제,호출 중단) 차례표 무효
-const frameEnd = ms => F.end || (queueMicrotask(() => { F.end = 0; }), F.end = performance.now() + ms);
+const frameEnd = ms => F.end || (queueMicrotask(() => { F.end = 0; }), F.end = performance.now() + ms + (globalThis.__koopWork?.extra || 0)); // behind the loading screen the street is filled in sooner
 // Advance at least once even if another layer has spent this frame's budget.
 export function stepPlacement(steps, ms) {
   const end = ms === Infinity ? Infinity : frameEnd(ms);
@@ -235,7 +235,7 @@ export function atPorch({ porch }, x, z, pad) {
   return porch && Mhypot(x - porch[0], z - porch[1]) < porch[2] + pad;
 }
 
-export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, geometry, material = new THREE.MeshLambertMaterial({ vertexColors: true }), maxCount, radius: [R_HI, R_LO], move, target = 'road', withShop, ground, compute, write, onRebuild, morph, mo = { morphTargetInfluences: [0] }, col, shadow = true, onDispose }) {
+export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, geometry, material = new THREE.MeshLambertMaterial({ vertexColors: true }), maxCount, radius: [R_HI, R_LO], move, target = 'road', withShop, ground, stamp, compute, write, onRebuild, morph, mo = { morphTargetInfluences: [0] }, col, shadow = true, onDispose }) {
   const useShop = target === 'shop';
   const mesh = new THREE.InstancedMesh(geometry, material, maxCount); // mesh.name 제거(디버그 전용, 코드,테스트 사용처 없음, totalJS)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
@@ -266,7 +266,7 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
   // 6차 재리뷰: 경계 구 중심 키 추정은 소유 청크와 달라 같은 키 충돌로 메시가 빠졌음(c_7_5,c_7_6) → 키 없이 경계 구가 이 청크 ±12m(groundIndex 색인 창)에 닿는 도로 메시 전부.
   //   지면 높이를 쓰는 레이어(ground: 입간판,골목 화분)만, 나머지는 rm 빈 배열(서명 불변)
   function signature(tx, tz, shop, rm) {
-    const sig = [shop];
+    const sig = [stamp ? stamp() : shop]; // stamp: what else a layer without shops depends on (civic-props.js)
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const cx = (tx + dx) * CS + CS / 2, cz = (tz + dz) * CS + CS / 2;
       const R = streamer.roadsOfChunk ? streamer.roadsOfChunk(tx + dx, tz + dz) : [...streamer.roadWaysAround(cx, cz, 1)]; // 복사 없이(같은 첫 길, 길 수)
@@ -354,8 +354,8 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
 
   // full: 이동,반경,커밋으로 인한 재배치. 아니면(분할 작업 이어 가기만) 끝난 청크가 없을 때 인스턴스 쓰기를 건너뜀
   function rebuild(x, z, full) {
-    const prev = placed;
-    placed = []; budget = held ? 0 : 1; pending = false; // 미뤄 둔 쓰기 프레임엔 새 청크 진행 없이 쓰기부터
+    const lists = [];
+    budget = held ? 0 : 1; pending = false; // 미뤄 둔 쓰기 프레임엔 새 청크 진행 없이 쓰기부터
     fresh = false; deadline = frameEnd(isLowSpec() ? 2 : 3);
     const shops = useShop || withShop ? new Map() : null, rms = []; // 도로 메시 목록(ground 레이어만, 서명,rm 공용), 상가 띠 Map과 한 번의 순회로(같은 순서,같은 조건)
     for (const g of streamer.root.children) for (const c of g.children) if (c.geometry?.boundingSphere) {
@@ -364,12 +364,14 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     }
     const t0 = Mfloor((x - radius) / CS), t1 = Mfloor((x + radius) / CS), u0 = Mfloor((z - radius) / CS), u1 = Mfloor((z + radius) / CS);
     for (let tz = u0; tz <= u1; tz++) for (let tx = t0; tx <= t1; tx++)
-      for (const it of chunkItems(tx, tz, shops, rms, x, z) || []) if (placed.length < maxCount && Mhypot(it.x - x, it.z - z) < (it.r || radius) && !streamer.rail?.blocked(it.x,it.z,it.y)) placed.push(it); // it.r: 항목별 반경(civic 담장)
+      lists.push(chunkItems(tx, tz, shops, rms, x, z) || []);
     // 반경에서 멀어진 청크 캐시는 버림
     for (const k of cache.keys()) { const [tx, tz] = k.split(','); /* [BLDG-A5ag] 문자열 대 수 비교는 수로 변환, map(Number) 생략 */ if (tx < t0 - 2 || tx > t1 + 2 || tz < u0 - 2 || tz > u1 + 2) cache.delete(k), NB.delete(k); } // 공용 입력도(다른 레이어가 아직 쓰면 다시 만듦, 결과 같음)
-    if (!full && !fresh) { placed = prev; return; }
-    if (late() && !held) { held = due = pending = true; placed = prev; return; } // 재리뷰3 nit 1: 마감 뒤 인스턴스 쓰기,onRebuild는 다음 프레임 첫머리로(연속 두 번은 미루지 않음, 굶음 방지)
-    held = false;
+    if (!full && !fresh) return;
+    if (late() && !held) { held = due = pending = true; return; } // 재리뷰3 nit 1: 마감 뒤 인스턴스 쓰기,onRebuild는 다음 프레임 첫머리로(연속 두 번은 미루지 않음, 굶음 방지)
+    held = false; placed = [];
+    // Picked only when something is written: a layer that waits for its next tile used to go through all its items every frame.
+    for (const l of lists) for (const it of l) if (placed.length < maxCount && Mhypot(it.x - x, it.z - z) < (it.r || radius) && !streamer.rail?.blocked(it.x,it.z,it.y)) placed.push(it); // it.r: 항목별 반경(civic 담장)
     placed.forEach((it, i) => write(it, i, mesh));
     mesh.count = placed.length;
     if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true;

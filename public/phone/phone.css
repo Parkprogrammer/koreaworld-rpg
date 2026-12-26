@@ -226,6 +226,15 @@ body.mb-touch #ph .chips button { min-height: 40px; box-sizing: border-box; disp
 body.mb-touch #ph .smz button { width: 40px; height: 40px; }
 body.mb-touch #ph .nw-tabs button { min-height: 40px; }
 body.mb-touch #ph .ph-hb::before { top: -20px; bottom: -20px; }
+/* 32차: 터치 누름 칸 44 px, 세로에서는 폰 틀을 안전 영역(섬, 홈 막대) 안에 둔다 (홈 화면 앱으로 열면 위 59, 아래 34 px) */
+body.mb-touch #ph :is(.ph-h button, .chips button, .nw-tabs button) { min-height: 44px; }
+body.mb-touch #ph .smz button { width: 44px; height: 44px; }
+body.mb-touch #ph .ph-v button.ph-pill { min-height: 44px; }
+body.mb-touch #ph .ph-hb::before { top: -40px; bottom: -4px; } /* 화면 아래 끝(폰 틀)에서 잘리지 않게 위로 키운다 */
+@media (orientation: portrait) {
+  body.mb-touch #ph { --ph-sa: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px)); width: min(360px, 91vw, (100dvh - 8px - var(--ph-sa)) * 15 / 31); margin-left: max(-180px, -45.5vw, (100dvh - 8px - var(--ph-sa)) * -15 / 62); }
+  body.mb-touch #ph:is(.pending, .on) { translate: 0 calc(-50% + var(--ph-offset, 0px) + (env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2); }
+}
 /* A full label and badge need space even in a narrow phone. App rows
    scroll separately from the fixed dock. */
 #ph .ph-v > .ph-g { grid-template-columns: repeat(auto-fill,minmax(48px,1fr)); align-content: start; gap: 9px 5px; padding: 12px 10px; }
@@ -463,11 +472,19 @@ body.mb-touch #ph:has(#ph-chat) .ph-hb::before { top: -16px; }
 #ph .ph-local button b { font-size:5.5cqw; }
 #ph .ph-w small { font-size:3.6cqw; font-weight:600; line-height:1.32; color:#fff; }
 #ph .ph-agenda { display:flex; gap:10px; margin:3cqw -2cqw 0; padding:3.7cqw; border-radius:5cqw; background:#111d4294; backdrop-filter:blur(12px); }
+/* Use the card's existing padding for both tap targets. */
+#ph .ph-w .ph-agenda button { min-height:44px; margin-block:-5px; padding-block:5px; }
+#ph .ph-w .ph-agenda button+button { min-width:44px; }
 #ph .ph-agenda button:first-child { display:flex; gap:9px; align-items:center; min-width:0; flex:1; }
 #ph .ph-agenda span { min-width:0; }
 #ph .ph-agenda small { margin:0 0 5px; font-size:3.1cqw; color:#e1ebff; }
 #ph .ph-agenda b, #ph .ph-agenda small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #ph .ph-agenda b { font-size:4.1cqw; font-weight:750; }
+/* Keep the destination readable next to the balance on a narrow phone. */
+#ph .ph-agenda button:first-child b {
+  white-space:normal; overflow-wrap:anywhere; word-break:keep-all; text-wrap:balance; line-height:1.22;
+  display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical;
+}
 #ph .ph-agenda button+button { flex:none; text-align:right; }
 #ph .ph-agenda svg { color:#ffdd8b; width:22px; flex:none; }
 #ph .ph-w button.ph-now { margin-top:7px; display:flex; align-items:center; gap:6px; background:#172648b3; padding:5px 12px; border-radius:18px; }

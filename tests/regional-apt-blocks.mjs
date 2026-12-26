@@ -158,9 +158,30 @@ for (const c of built) {
   coll.setChunk(`${c.tx},${c.tz}`, c.coll);
   const bl = c.coll.filter(b => sp.isBldg(b)).flatMap(b => coll.quads(b)), inB = (x, z) => bl.some(b => sp.pip(x, z, b.pts));
   const ctx = { coll: c.coll, bAt: sp.gridIndex(bl, b => [b.x0 - 0.4, b.z0 - 0.4, b.x1 + 0.4, b.z1 + 0.4]), H, rd: () => false };
-  const A = sp.run(AB.placeSeoulSteps(ctx));
-  assert.deepEqual(sp.run(AB.placeSeoulSteps(ctx)), A, 'Seoul parts deterministic');
+  const all = sp.run(AB.placeSeoulSteps(ctx)), A = all.filter(t => !t.fins && !t.gable), walls = all.filter(t => t.fins), gables = all.filter(t => t.gable);
+  // 세대 경계벽: 발코니 띠마다 하나씩, 띠 양끝 안쪽에서만, 간격은 창 칸(약 1.6m)의 5~7배
+  assert.ok(walls.length && walls.every(t => t.fins >= 5 && t.fins <= 7), 'party walls on the balcony bands');
+  for (const t of walls) {
+    const u = t.seoul.map(q => (q.x - t.x) * t.nz - (q.z - t.z) * t.nx).sort((p, q) => p - q);
+    assert.ok(t.seoul.every(q => q.s[1] > 8 && Math.abs((q.x - t.x) * t.nx + (q.z - t.z) * t.nz - 0.17) < 1e-6), 'fins stand on the wall');
+    for (let i = 2; i < u.length - 1; i++) assert.ok(Math.abs((u[i] - u[i - 1]) / t.fins - 1.6) < 0.15, 'fins on the window grid');
+    assert.ok(!bl.some(b => b.top > 6 && sp.pip(t.x + t.nx * 0.7, t.z + t.nz * 0.7, b.pts)), 'fins on the outside');
+  }
+  assert.deepEqual(sp.run(AB.placeSeoulSteps(ctx)), all, 'Seoul parts deterministic');
   assert.ok(A.length, 'Seoul stair towers placed');
+  // 측벽 도장: 벽 밖 0.13m 안, 변의 폭 안, 1층 위 색면은 동 번호 자리(옥상 3.5~6.1m 아래, 폭 6.8m)를 비움
+  assert.ok(gables.length, 'painted end walls placed');
+  for (const t of gables) {
+    const own = bl.find(b => b.k === 1 && b.top > 24 && sp.pip(t.x - t.nx * 0.3, t.z - t.nz * 0.3, b.pts));
+    assert.ok(own && !inB(t.x + t.nx * 0.3, t.z + t.nz * 0.3), 'paint on the outside of an apartment block');
+    for (const q of t.seoul) {
+      const d = (q.x - t.x) * t.nx + (q.z - t.z) * t.nz + q.s[2] / 2, u = Math.abs((q.x - t.x) * t.nz - (q.z - t.z) * t.nx);
+      assert.ok(q.s.every(v => v > 0) && d > 0.05 && d < 0.13, 'paint lies on the wall');
+      assert.ok(u + q.s[0] / 2 <= t.gable / 2 + 1e-6 && q.y + q.s[1] < own.top, 'paint inside the wall');
+      assert.ok(u - q.s[0] / 2 > 3.4 || q.y + q.s[1] < own.top - 6.2, 'number field stays free');
+    }
+  }
+  if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, JSON.stringify({ all, blds: bl.map(b => ({ pts: [...b.pts], top: b.top, lb: b.lb, k: b.k, ledge: b.ledge })) }));
   for (const t of A) {
     assert.ok(Math.cos(t.yaw) < -0.5, 'stair tower on the north side');
     assert.ok(!inB(t.x + t.nx * 2.5, t.z + t.nz * 2.5) && inB(t.x - t.nx * 0.5, t.z - t.nz * 0.5), 'tower stands on the outside of a wall');

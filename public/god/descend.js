@@ -53,7 +53,7 @@ export function play(G, name, active = () => true) {
     if (!THREE || !scene || !st?.pos || D.hidden) return done();
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches, P = st.pos, base = P.y - 1;
     if (!D.getElementById('god-dn-css')) { const s = D.createElement('style'); s.id = 'god-dn-css'; s.textContent = CSS; D.head.appendChild(s); }
-    const ov = D.createElement('div'); ov.id = 'god-dn'; ov.innerHTML = name ? `<div><span>당신이 깃듭니다</span><b>${esc(name)}</b></div>` : '';
+    const ov = D.createElement('div'); ov.id = 'god-dn'; ov.innerHTML = name ? `<div><span>당신이 깃듭니다</span><b data-pn>${esc(name)}</b></div>` : '';
     D.body.appendChild(ov);
 
     // 빛기둥: 위로 갈수록 넓고 옅어지는 원통, 세로로 흐르는 결
@@ -116,7 +116,7 @@ export function play(G, name, active = () => true) {
     orb.position.set(P.x, base + 1.3 + (still ? 40 : 260), P.z);
     const begin = now => {
       if (!active()) return finish();
-      if (D.hidden || loading?.isConnected && loading.style.display !== 'none') return requestAnimationFrame(begin);
+      if (D.hidden || loading?.isConnected && loading.style.display !== 'none' || D.getElementById('room-transition')) return requestAnimationFrame(begin);
       D.addEventListener?.('visibilitychange', pause);
       last = now; ov.classList.add('on'); snd = sound(); step(now);
     };

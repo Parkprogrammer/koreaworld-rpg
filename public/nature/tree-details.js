@@ -11,7 +11,7 @@
 //   the tomb of Yeonsangun), their branching, props, fence and board, height and girth of the Daechi-dong tree. The oak and pine wilt piles stand for the
 //   real ones on Seoul's hills, their places are not surveyed.
 import { hash, tint, mix } from './kit.js';
-export const id = 'tree-details', R = 240, FINE = 42;
+export const id = 'tree-details', R = 240, FINE = 42, follows = 'n'; // a nest goes with its tree: the list of street trees changes while the bus stops and the survey load
 const { hypot, sin, cos, PI, floor, round, min, max, atan2 } = Math, SQ = 31.25, G = () => globalThis.__game;
 const DENSE = 14; // trees in a square from which it counts as a wood
 const BARK = [.38, .33, .28], CUT = [.74, .6, .42], POLE = [.55, .45, .33], COIR = [.45, .32, .2], RUBBER = [.13, .13, .13], IRON = [.13, .2, .17], TWIG = [.25, .2, .165];
@@ -19,6 +19,11 @@ const OLD = [
   { k: 'banghak', lat: 37.6607, lon: 127.02272, sp: 'gink', h: 25, girth: 10.7, words: ['방학동 은행나무', '서울특별시 자연유산', '수종 은행나무', '수령 약 550년', '높이 25m  둘레 10.7m', '도봉구 방학동 546'] },
   { k: 'hwayang', lat: 37.54647, lon: 127.07185, sp: 'zelk', h: 28, girth: 7.5, words: ['화양동 느티나무', '서울특별시 기념물', '수종 느티나무', '수령 약 700년', '높이 28m  둘레 7.5m', '광진구 화양동 110-34'] },
   { k: 'daechi', lat: 37.50182, lon: 127.05163, sp: 'gink', h: 18, girth: 5, words: ['대치동 은행나무', '보호수', '수종 은행나무', '수령 약 580년', '강남구 대치동'] },
+  // Eunhaeng-ro in Jeonju Hanok Village: over 600 years old (jjan.kr/article/20180816647225); height and girth are estimates
+  { k: 'eunhaeng', lat: 35.81698, lon: 127.1522, sp: 'gink', h: 16, girth: 4.8, words: ['은행로 은행나무', '보호수', '수종 은행나무', '수령 약 600년', '전주시 완산구 풍남동'] },
+  // the two in the lecture yard of Jeonju Hyanggyo, places from OpenStreetMap; age, height and girth are estimates
+  { k: 'hyanggyo-e', lat: 35.81252, lon: 127.15736, sp: 'gink', h: 17, girth: 4.4, words: ['전주향교 은행나무', '보호수', '수종 은행나무', '전주시 완산구 교동'] },
+  { k: 'hyanggyo-w', lat: 35.8125, lon: 127.15702, sp: 'gink', h: 16, girth: 4, words: ['전주향교 은행나무', '보호수', '수종 은행나무', '전주시 완산구 교동'] },
 ];
 const NAME = { gink: '은행나무', zelk: '느티나무' };
 
@@ -62,7 +67,7 @@ export function sites(D, x, z, R) {
   const B = g.streamer.boulevardTrees;
   if (B && B !== D.streetRef) {
     D.streetRef = B; D.street.clear();
-    for (const t of B) { const sp = ['gink', 'zelk', 'pine', 'plan', 'chry'][t.k], e = seedOf(t.x, t.z); if (t.h < 8.4 || hash(e, 71) > 1 / 60) continue; const w = t.h * [.92, .84, 1, 1, .85][t.k] * (t.w || 1), c = cos(t.rot) * w, s = sin(t.rot) * w, n = nestAt(D.d, sp, { ...t, m: [c, 0, -s, 0, 0, 0, 0, 0, s, 0, c] }, e); if (n) D.street.set(e, { k: 'n' + round(t.x * 4) + ':' + round(t.z * 4), x: t.x, z: t.z, r: 2, nest: n }); }
+    for (const t of B) { const sp = ['gink', 'zelk', 'pine', 'plan', 'chry'][t.k], e = seedOf(t.x, t.z); if (t.h < 8.4 || hash(e, 71) > 1 / 60) continue; const w = t.h * [.92, .84, 1, 1, .85][t.k] * (t.w || 1), c = cos(t.rot) * w, s = sin(t.rot) * w, n = nestAt(D.d, sp, { ...t, m: [c, 0, -s, 0, 0, 0, 0, 0, s, 0, c] }, e); if (n) D.street.set(e, { k: 'n' + round(t.x * 4) + ':' + round(t.z * 4) + sp[0] + round(t.h * 10), x: t.x, z: t.z, r: 2, nest: n }); }
   }
   D.street.forEach(put);
   return list;

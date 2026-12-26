@@ -15,32 +15,73 @@
 export const SINK = 0.4;
 // 거리 소품 맞춤(prepareProps): 조각 묶는 틈 PGAP m, 소품 바닥은 지형 최저 − PSINK m, 상자 충돌은 소품에서 PBOX m 안이면 같이 옮김
 export const PGAP = 0.15, PSINK = 0.05, PBOX = 1.5;
-export const FIT_ID = /^palace-(?:kr-hanok-|hanok-bukchon-)/;
+export const FIT_ID = /^palace-(?:kr-hanok-|hanok-(?:bukchon|namsangol))/;
 // Fine parts of a village (userData.strips, scripts/bukchon) follow the standard part in the index, sorted in strips. Those within
-// 60 m of the camera are copied right behind the standard part, so house and fine parts are one draw and the rest never goes to the card.
+// `reach` (60 m unless the village says otherwise) of the camera on both axes are copied right behind the standard part, so house and fine parts are one draw and the rest never goes to the card.
 // dx, dz: model centre minus camera, metres.
 export function nearStrips(o, dx, dz) {
-  const G = o.geometry, u = o.userData, { z, p0, w, at, q0, q1, most } = u.strips, S = at[0], p = z ? -dz : -dx, q = z ? -dx : -dz;
-  const off = k => q < q0[k] - 60 || q > q1[k] + 60;
-  let a = Math.max(0, Math.floor((p - 60 - p0) / w)), b = Math.min(q0.length - 1, Math.floor((p + 60 - p0) / w));
-  while (a <= b && off(a)) a++;
-  while (b >= a && off(b)) b--;
+  const G = o.geometry, u = o.userData, { z, p0, w, at, most, reach: R = 60 } = u.strips, S = at[0], E = at[at.length - 1], p = z ? -dz : -dx, q = z ? -dx : -dz;
   if (!u.all) {
-    const old = G.index;
-    G.dispose(); u.all = old.array;
-    G.setIndex(new old.constructor(u.all.slice(0, S + most), 1));
+    o.updateMatrix?.(); const old = G.index, all = old.array.slice(), P = G.attributes.position, m = o.matrix.elements, side = new Float32Array((E - S) / 3);
+    // The triangles of each strip in the order in which they lie along it, so that one piece of it is one run
+    for (let t = 0; t < side.length; t++) for (let j = 0; j < 3; j++) { const i = all[S + 3 * t + j]; side[t] += (z ? m[0] * P.getX(i) + m[12] : m[10] * P.getZ(i) + m[14]) / 3; }
+    u.side = new Float32Array(side.length);
+    for (let k = 0; k + 1 < at.length; k++) {
+      const a = (at[k] - S) / 3, order = Array.from({ length: (at[k + 1] - at[k]) / 3 }, (_, i) => a + i).sort((i, j) => side[i] - side[j]);
+      order.forEach((t, i) => { u.side[a + i] = side[t]; all.set(old.array.subarray(S + 3 * t, S + 3 * t + 3), at[k] + 3 * i); });
+    }
+    G.dispose(); u.all = all;
+    G.setIndex(new old.constructor(all.slice(0, S + most), 1));
     // Rafters and hip ridges sit under or on a roof that casts the shadow already
-    o.onBeforeShadow = () => G.setDrawRange(0, S);
+    o.onBeforeShadow = () => G.setDrawRange(0, u.std ?? S);
     o.onBeforeRender = () => G.setDrawRange(0, u.n);
   }
-  const n = a > b ? 0 : at[b + 1] - at[a], ix = G.index;
-  if (n && (u.a !== a || u.b !== b)) {
-    u.a = a; u.b = b;
-    ix.array.set(u.all.subarray(at[a], at[a] + n), S);
-    ix.addUpdateRange(S, n); ix.needsUpdate = true;
+  const a = Math.max(0, Math.floor((p - R - p0) / w)), b = Math.min(at.length - 2, Math.floor((p + R - p0) / w)), c = Math.round(q / 4) * 4, ix = G.index;
+  if (u.a !== a || u.b !== b || u.c !== c) {
+    u.a = a; u.b = b; u.c = c; const from = u.std ?? S; let n = from;
+    // first triangle of strip k that lies at v or beyond it
+    const find = (k, v) => { let l = (at[k] - S) / 3, h = (at[k + 1] - S) / 3; while (l < h) { const m = l + h >> 1; if (u.side[m] < v) l = m + 1; else h = m; } return S + 3 * l; };
+    for (let k = a; k <= b; k++) { const f = find(k, c - R - 2), t = find(k, c + R + 2); if (t > f) { ix.array.set(u.all.subarray(f, t), n); n += t - f; } }
+    if (n > from) { ix.addUpdateRange(from, n - from); ix.needsUpdate = true; }
+    u.n = n;
   }
-  G.setDrawRange(0, u.n = S + n);
+  G.setDrawRange(0, u.n);
 }
+// A village in its plain forms (userData.levels, scripts/bukchon): each cell of houses is drawn whole near the camera and in a plainer form from
+// `d` metres on. The chosen forms are copied to the front of the index, the fine parts of nearStrips follow, so it stays one draw. dx, dz as above.
+const STEP = 16, WAIT = 400;
+let turn = 0; // when a village last changed: one at a time, for the sake of the upload
+export function levels(o, dx, dz, now = performance.now()) {
+  const G = o.geometry, u = o.userData, { std, far, box } = u.levels, n = std.length - 1;
+  if (!u.all) {
+    const old = G.index; u.all = old.array.slice(); G.dispose();
+    G.setIndex(new old.constructor(u.all.slice(0, u.standardCount), 1));
+    o.onBeforeShadow = o.onBeforeRender = () => G.setDrawRange(0, u.n);
+    u.n = u.standardCount;
+  }
+  if (Math.hypot(dx - u.lx, dz - u.lz) < STEP || now - turn < WAIT) return;
+  u.lx = dx; u.lz = dz;
+  let changed = false; u.form ||= new Uint8Array(n);
+  for (let c = 0; c < n; c++) {
+    const d = Math.hypot(Math.max(box[c * 4] + dx, 0, -dx - box[c * 4 + 2]), Math.max(box[c * 4 + 1] + dz, 0, -dz - box[c * 4 + 3]));
+    let f = 0; while (f < far.length && d > far[f].d) f++;
+    if (u.form[c] !== f) { u.form[c] = f; changed = true; }
+  }
+  if (!changed) return;
+  turn = now; const ix = G.index; let m = 0;
+  for (let c = 0; c < n; c++) { const { at } = u.form[c] ? far[u.form[c] - 1] : { at: std }; ix.array.set(u.all.subarray(at[c], at[c + 1]), m); m += at[c + 1] - at[c]; }
+  ix.addUpdateRange(0, m); ix.needsUpdate = true; u.std = u.n = m; u.a = NaN; // the fine parts are laid behind it again
+}
+function village(o, dx, dz) {
+  const u = o.userData;
+  if (u.strips && !u.all) nearStrips(o, dx, dz); // it makes room for the fine parts
+  if (u.levels) levels(o, dx, dz);
+  if (u.strips) nearStrips(o, dx, dz);
+}
+// Kept as long as the model stands: only the coordinates that move with the ground (nearly always y alone), and piece numbers in 16 bits.
+const axes = (orig, dv) => [dv.x, dv.y, dv.z].map((step, k) => step && [k, step, Float32Array.from({ length: orig.length / 3 }, (_, i) => orig[i * 3 + k])]).filter(Boolean);
+const narrow = (cid, count) => count < 65536 ? Uint16Array.from(cid) : cid;
+
 export function make(THREE) {
   const { min: Mmin, hypot: Mhypot, cos: Mcos, sin: Msin, round: Mround } = Math;
   const inPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
@@ -104,15 +145,15 @@ export function make(THREE) {
       const arr = new Float32Array(orig);
       g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       yield;
-      parts.push({ g, arr, orig, dv, own, cid, n, ...(e.fitTilt ? { gxz: Float32Array.from({ length: n * 2 }, (_, k) => gp[(k >> 1) * 3 + (k & 1 ? 2 : 0)]) } : {}) });
+      parts.push({ g, arr, dv, axes: axes(orig, dv), own, cid: narrow(cid, sums.size), n, ...(e.fitTilt ? { gxz: Float32Array.from({ length: n * 2 }, (_, k) => gp[(k >> 1) * 3 + (k & 1 ? 2 : 0)]) } : {}) });
     }
     for (let b = 0; b < nb; b++) if (base[b] === Infinity) base[b] = anyLow[b];
     if (e.fitTilt) {
       const cen = coll.map(c => [c.pts.reduce((a, q) => a + q[0], 0) / c.pts.length, c.pts.reduce((a, q) => a + q[1], 0) / c.pts.length]);
       return { coll, base, parts, delta: new Float64Array(nb), sig: NaN, conform: conformTilt, cen, D: fitPlane(cen.map(([x, z], b) => [x, z, base[b]])) };
     }
-    const fine = meshes.filter(o => o.userData?.strips);
-    return { coll, base, parts, delta: new Float64Array(nb), sig: NaN, conform, strips: fine.length ? (dx, dz) => fine.forEach(o => nearStrips(o, dx, dz)) : null };
+    const fine = meshes.filter(o => o.userData?.strips || o.userData?.levels);
+    return { coll, base, parts, delta: new Float64Array(nb), sig: NaN, conform, strips: fine.length ? (dx, dz) => fine.forEach(o => village(o, dx, dz)) : null };
   }
   // [gpu-a shots-1213-z 1] 거리 소품 히어로(meta fitProps: 전주 한옥마을 jeonju-hanok-street, 화분,등,의자 395개가 ±400 m에 흩어진 GLB)
   //   이 GLB도 소품마다 만든 쪽 지형 높이에 올라가 있는데 모델 전체를 가운데 한 높이에 둬서 소품 바닥이 지형 위 −6 ~ +22 m(화분 35.817676,127.150383은 10 m 위)
@@ -141,7 +182,7 @@ export function make(THREE) {
       }
       const arr = new Float32Array(orig);
       g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-      parts.push({ g, arr, orig, dv, cid, n });
+      parts.push({ g, arr, dv, axes: axes(orig, dv), cid, n });
     }
     if (P.length < 2) return null;
     // 조각 묶기(2 m 격자)
@@ -160,7 +201,7 @@ export function make(THREE) {
     for (let i = 0; i < N; i++) { const r = root(i); let k = oi.get(r); if (k === undefined) { oi.set(r, k = B.length); B.push([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]); } objOf[i] = k; const b = B[k], p = P[i]; for (let c = 0; c < 3; c++) { if (p[c] < b[c]) b[c] = p[c]; if (p[c + 3] > b[c + 3]) b[c + 3] = p[c + 3]; } }
     const coll = B.map(b => ({ pts: [[b[0], b[2]], [b[3], b[2]], [b[3], b[5]], [b[0], b[5]]] }));
     const base = Float64Array.from(B, b => b[1] + (PSINK - SINK) / (e.scale || 1));
-    for (const p of parts) p.own = objOf;
+    for (const p of parts) { p.own = objOf; p.cid = narrow(p.cid, N); }
     // 상자 충돌 → 소품
     const boxOwn = (e.coll || []).map(c => {
       if (!Array.isArray(c)) return -1;
@@ -198,8 +239,8 @@ export function make(THREE) {
     F.R = Rp;
     for (let b = 0; b < nb; b++) F.delta[b] = d(F.cen[b][0], F.cen[b][1]);
     for (const p of F.parts) {
-      const { arr, orig, dv, n, gxz } = p;
-      for (let i = 0; i < n; i++) { const dd = d(gxz[i * 2], gxz[i * 2 + 1]); arr[i * 3] = orig[i * 3] + dv.x * dd; arr[i * 3 + 1] = orig[i * 3 + 1] + dv.y * dd; arr[i * 3 + 2] = orig[i * 3 + 2] + dv.z * dd; }
+      const { arr, axes, n, gxz } = p;
+      for (let i = 0; i < n; i++) { const dd = d(gxz[i * 2], gxz[i * 2 + 1]); for (const [k, step, from] of axes) arr[i * 3 + k] = from[i] + step * dd; }
       const pa = p.g.attributes.position; pa.needsUpdate = true;
       p.g.computeBoundingSphere(); p.g.computeBoundingBox();
     }
@@ -223,8 +264,8 @@ export function make(THREE) {
     F.sig = sig;
     for (let b = 0; b < nb; b++) F.delta[b] = (g[b] - SINK - gy) / s - F.base[b];
     for (const p of F.parts) {
-      const { arr, orig, dv, own, cid, n } = p;
-      for (let i = 0; i < n; i++) { const d = F.delta[own[cid[i]]]; arr[i * 3] = orig[i * 3] + dv.x * d; arr[i * 3 + 1] = orig[i * 3 + 1] + dv.y * d; arr[i * 3 + 2] = orig[i * 3 + 2] + dv.z * d; }
+      const { arr, axes, own, cid, n } = p;
+      for (let i = 0; i < n; i++) { const d = F.delta[own[cid[i]]]; for (const [k, step, from] of axes) arr[i * 3 + k] = from[i] + step * d; }
       const pa = p.g.attributes.position; pa.needsUpdate = true;
       p.g.computeBoundingSphere(); p.g.computeBoundingBox();
     }

@@ -59,17 +59,18 @@ A high-end PC version is being built in the same repository. It shows the same K
 Press the `Contribute (O)` button at the top of the game screen to report something right where you are standing. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [nationwide roadmap](docs/OPEN-SOURCE-ROADMAP.md) for details. Everyone's share of the work and our thanks are in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 <!-- credits:top:start -->
-Open source leaderboard, 2026-12-24. Points come only from merged work; see [how credit works](docs/OPEN-SOURCE-CREDITS.md) and [everyone](CONTRIBUTORS.md).
+Open source leaderboard, 2026-12-26. Points come only from merged work; see [how credit works](docs/OPEN-SOURCE-CREDITS.md) and [everyone](CONTRIBUTORS.md).
 
 | # | Who | Share | Points | This week | Recognition |
 |---:|---|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 73.1% | 3234.7 | 1255.7 | Pillar |
-| 2 | [lastdefiance20](https://github.com/lastdefiance20) | 13.6% | 601.6 | 550.2 | Pillar |
-| 3 | [eetaekim](https://github.com/eetaekim) | 9.8% | 434.3 | 268.9 | Core contributor |
-| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 2.5% | 109.5 | 77.0 | Core contributor |
-| 5 | [seunghoonator-png](https://github.com/seunghoonator-png) | 0.5% | 24.2 | 24.2 | Thanks list |
-| 6 | Codex | 0.3% | 12.3 | 12.3 | Thanks list |
-| 7 | yj-yu | 0.2% | 8.3 | 8.3 |  |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 70.4% | 3814.2 | 1461.1 | Pillar |
+| 2 | [lastdefiance20](https://github.com/lastdefiance20) | 14.5% | 786.0 | 609.6 | Pillar |
+| 3 | [eetaekim](https://github.com/eetaekim) | 11.3% | 611.7 | 446.3 | Pillar |
+| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 2.6% | 139.8 | 97.0 | Core contributor |
+| 5 | [seunghoonator-png](https://github.com/seunghoonator-png) | 0.4% | 24.2 |  | Thanks list |
+| 6 | [usingcolor](https://github.com/usingcolor) | 0.3% | 17.7 | 17.7 | Thanks list |
+| 7 | [acensia](https://github.com/acensia) | 0.3% | 15.6 | 15.6 | Thanks list |
+| 8 | yj-yu | 0.2% | 8.3 | 8.3 |  |
 <!-- credits:top:end -->
 
 | Way | Good for | What you do |
@@ -124,6 +125,8 @@ External AI coding assistants and automated agents: see [AI-USE-POLICY.md](AI-US
   - Night sky stars: Yale Bright Star Catalog 5th ed. (Hoffleit and Warren 1991, NASA ADC and SAO public distribution), V 5.5 and brighter
   - Places and facilities: Overture Maps places and base themes (CDLA-Permissive-2.0, ODbL-1.0 for parts derived from OSM)
   - Subway stations and lines: Wikidata (CC0-1.0), OpenStreetMap (ODbL-1.0)
+  - Bus routes of 14 cities and counties in Gangwon (`data/bus/routes/gangwon/`, `public/bus/gangwon/`): places passed and daily runs adapted from [Korean Wikipedia](https://ko.wikipedia.org) (CC BY-SA 4.0); page versions are listed in each file
+  - Express, intercity and airport coach routes (`data/bus/coach/`, `public/bus/coach/`): calls, times and runs adapted from [Korean Wikipedia](https://ko.wikipedia.org) (CC BY-SA 4.0); page versions are in `data/bus/coach/pages.tsv`. Road points follow OpenStreetMap (ODbL-1.0)
   - Road names: Ministry of the Interior and Safety road name address map (KOGL Type 1)
   - Building completion year and structure: V-World GIS building integrated data (AL_D010, from the building register, KOGL Type 1), used to pick era facade palettes
   - Seoul Open Data Plaza (KOGL Type 1): intersection locations, street trees (OA-22904), bus lanes (OA-22396), acoustic crossing signals (OA-15543), living population (OA-15439, for simulation comparison) and more
@@ -190,17 +193,18 @@ npm run dev            # http://localhost:5199
 게임 화면 위쪽의 `오픈소스 (O)` 버튼을 누르면 지금 서 있는 자리에서 바로 제보할 수 있습니다. 자세한 안내는 [CONTRIBUTING.md](CONTRIBUTING.md)와 [전국 확장 로드맵](docs/OPEN-SOURCE-ROADMAP.md)에 있습니다. 모두의 기여 비율과 감사 인사는 [CONTRIBUTORS.md](CONTRIBUTORS.md)에 있습니다.
 
 <!-- credits:top:start -->
-오픈소스 리더보드, 2026-12-24 기준. 점수는 머지된 작업에서만 나옵니다. [점수 방식](docs/OPEN-SOURCE-CREDITS.md#한국어), [전체 명단](CONTRIBUTORS.md#기여자).
+오픈소스 리더보드, 2026-12-26 기준. 점수는 머지된 작업에서만 나옵니다. [점수 방식](docs/OPEN-SOURCE-CREDITS.md#한국어), [전체 명단](CONTRIBUTORS.md#기여자).
 
 | # | 누구 | 비율 | 점수 | 이번 주 | 인정 |
 |---:|---|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 73.1% | 3234.7 | 1255.7 | 기둥 |
-| 2 | [lastdefiance20](https://github.com/lastdefiance20) | 13.6% | 601.6 | 550.2 | 기둥 |
-| 3 | [eetaekim](https://github.com/eetaekim) | 9.8% | 434.3 | 268.9 | 핵심 기여자 |
-| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 2.5% | 109.5 | 77.0 | 핵심 기여자 |
-| 5 | [seunghoonator-png](https://github.com/seunghoonator-png) | 0.5% | 24.2 | 24.2 | 감사 명단 |
-| 6 | Codex | 0.3% | 12.3 | 12.3 | 감사 명단 |
-| 7 | yj-yu | 0.2% | 8.3 | 8.3 |  |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 70.4% | 3814.2 | 1461.1 | 기둥 |
+| 2 | [lastdefiance20](https://github.com/lastdefiance20) | 14.5% | 786.0 | 609.6 | 기둥 |
+| 3 | [eetaekim](https://github.com/eetaekim) | 11.3% | 611.7 | 446.3 | 기둥 |
+| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 2.6% | 139.8 | 97.0 | 핵심 기여자 |
+| 5 | [seunghoonator-png](https://github.com/seunghoonator-png) | 0.4% | 24.2 |  | 감사 명단 |
+| 6 | [usingcolor](https://github.com/usingcolor) | 0.3% | 17.7 | 17.7 | 감사 명단 |
+| 7 | [acensia](https://github.com/acensia) | 0.3% | 15.6 | 15.6 | 감사 명단 |
+| 8 | yj-yu | 0.2% | 8.3 | 8.3 |  |
 <!-- credits:top:end -->
 
 | 방법 | 이런 분께 | 하는 일 |
@@ -255,6 +259,8 @@ npm run dev            # http://localhost:5199
   - 밤하늘 별: Yale Bright Star Catalog 5판 (Hoffleit, Warren 1991, NASA ADC와 SAO 공개 배포), 5.5등급까지
   - 장소, 시설: Overture Maps places와 base 테마 (CDLA-Permissive-2.0, OSM 유래 부분은 ODbL-1.0)
   - 지하철역과 노선: Wikidata (CC0-1.0), OpenStreetMap (ODbL-1.0)
+  - 강원 14개 시군의 버스 노선(`data/bus/routes/gangwon/`, `public/bus/gangwon/`): 지나는 곳과 하루 횟수는 [한국어 위키백과](https://ko.wikipedia.org)(CC BY-SA 4.0)를 고쳐 씀. 문서 판은 파일마다 적음
+  - 고속, 시외, 공항버스 노선(`data/bus/coach/`, `public/bus/coach/`): 서는 곳, 시간, 횟수는 [한국어 위키백과](https://ko.wikipedia.org)(CC BY-SA 4.0)를 고쳐 씀. 문서 판은 `data/bus/coach/pages.tsv`. 지나는 길은 OpenStreetMap(ODbL-1.0)
   - 도로 이름: 행정안전부 도로명주소 전자지도 (공공누리 제1유형)
   - 차로 경사와 노면표시, 신호등 위치, 과속방지턱은 국토지리정보원 정밀도로지도(브이월드 WFS, 공공누리 제1유형)를 게임 도로에 맞춰 가공했습니다. [지역별 자료와 적용 범위](docs/NGII-HDMAP-GUIDE.md)
   - 건물 준공연도와 구조: 브이월드 GIS건물통합정보 (AL_D010, 건축물대장 사용승인일자,건축물구조명, 공공누리 제1유형), 연대별 외벽 팔레트에 사용

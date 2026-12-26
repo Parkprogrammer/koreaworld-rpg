@@ -30,6 +30,20 @@ bool reliefCell(vec2 cell){
 }
 #endif
 `);
+// A wall is plain up to 1 m above the ground (the stone foot). Where the ground lies high against it, that line cut the lowest
+// windows to slivers of glass along the whole wall. A window that keeps less than half its height is left out (hidden in facade-relief.js).
+// On a slope the lower edge of a window is level, 1 m above the highest ground of its bay (foot in facade-relief.js), not cut at a slant.
+// Ground and storey height come from the slopes of height over the wall coordinates, measured at the middle of the bay.
+insert(wall[1], 'buried windows', 'float gMk=0.,shd=1.;', `
+#ifndef FACADE_RELIEF
+if(vR01D<4.5&&vR01D>-9.){
+float g=vR01L.y-vR01D,ux=dFdx(vMapUv.x),uy=dFdy(vMapUv.x),vx=dFdx(vMapUv.y),vy=dFdy(vMapUv.y);
+float along=(dFdx(g)*ux+dFdy(g)*uy)/max(1e-12,ux*ux+uy*uy),storey=(dFdx(vR01L.y)*vx+dFdy(vR01L.y)*vy)/max(1e-12,vx*vx+vy*vy);
+vec2 pane=wA==0?vec2(.16,.90):wA==1?vec2(.23,.80):wA==2?vec2(.24,.79):wA==3?vec2(.41,.82):wA==4?vec2(.23,.79):wA==5?vec2(.20,.84):wA==6?vec2(.24,.76):vec2(.24,.92);
+if(vR01D+(pane.y-wFu.y)*storey-along*(.5-wFu.x)<1.+.5*((pane.y-pane.x)*storey+abs(along))||vR01D-max(-along*wFu.x,along*(1.-wFu.x))<1.)wFu=vec2(.5,.12);
+}
+#endif
+`);
 insert(wall[1], 'relief openings', 'float span=lintel-sill;', `
 #ifndef FACADE_RELIEF
 if(isR<.5&&fl<12.&&wFc>.5&&vR01D>1.&&edgeX>frame&&wFu.y>sill&&wFu.y<lintel&&reliefCell(floor(vR01W.xz*.03125))){discard;return;}
@@ -42,8 +56,8 @@ if(isR<.5&&fl<12.&&wFc>.5&&vR01D>1.&&edgeX>frame&&wFu.y>sill&&wFu.y<lintel&&reli
   // Cool strips sum to 1.06 at most, cool walls start at 1.10 on their shaded sides.
   insert(wall[1], 'roof edge', 'else{diffuseColor.rgb*=(.95+.1*pxH(wB+3.1))*(.96+.08*pxH(floor(vec2(wU,vR01W.y)*6.)));', `
 #ifdef FACADE_RELIEF
-// Heads and sills of brick windows: one piece of cast stone, no tile or brick pattern.
-if(abs(vColor.r-.27)+abs(vColor.b-.215)<.004)poured=1.;
+// Heads and sills of brick windows: one piece of cast stone, no tile or brick pattern. So are all parts that are not brick.
+if(abs(vColor.r-.27)+abs(vColor.b-.215)<.004||(vColor.r-vColor.b)<.125*(vColor.r+vColor.g+vColor.b))poured=1.;
 #endif
 if(vR01D>9000.){
 vec3 eB=vColor.rgb,eC=eB;
@@ -62,8 +76,18 @@ eA=eF.a;
 }
 #endif
 diffuseColor.rgb=eC*(.94+.08*pxH(vec2(floor(wU*1.4),wB.x)));
-wRg=wA==3?.84:mix(.74,.42,eA);
-wMt=.24*step(.9,eA);
+wRg=wA==3||eA>1.5?.84:mix(.74,.42,min(eA,1.));
+wMt=eA>1.5?0.:.24*step(.9,eA);
+// The same slabs, tiles or sheets as on the wall below. Reveals, sills and copings are single pieces.
+#ifdef FACADE_RELIEF
+poured=1.;
+#else
+if(wA!=3&&wA!=0){
+wKind=eA;
+wBk=eC;
+if(eA<.3&&uR01Fac>.5)wQt=1.;
+}
+#endif
 }
 }
 `);

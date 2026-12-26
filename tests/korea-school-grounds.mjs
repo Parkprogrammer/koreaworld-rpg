@@ -47,7 +47,7 @@ console.log('korea-school-grounds ok', counts, (bytes / 1e6).toFixed(2) + ' MB')
 
 // 주차 칸 방향 색: 물 판정(b - max(r, g) >= 0.004, 지터 1.08배 포함)에 안 걸리고, 아스팔트 표지(어둡고 b >= r)는 유지
 const { COVER_COL } = await import('../src/chunk-format.js');
-assert.equal(COVER_COL.length, 34); assert.deepEqual(COVER_COL[32], COVER_COL[2], "estate lawn (scripts/paint-estate-green.mjs) looks like park lawn");
+assert.equal(COVER_COL.length, 35); assert.deepEqual(COVER_COL[32], COVER_COL[2], "estate lawn (scripts/paint-estate-green.mjs) looks like park lawn");
 for (let c = 14; c < 32; c++) if (c !== 15) {
   const [r, g, b] = COVER_COL[c].map(v => v * 1.08);
   assert.ok(b - Math.max(r, g) < 0.004, `cover ${c} not water`); assert.ok(b >= r && Math.max(r, g, b) < 0.152 * 1.08 + 0.01, `cover ${c} asphalt marker`);
@@ -64,6 +64,16 @@ assert.ok(sh.includes('pT=clamp(floor((pR-1.001)*750.+.5)/16.,0.,1.)') && sh.inc
 // Railway yards, car parks and building sites of Seoul stay painted into the terrain tiles.
 const yards = (await import('node:child_process')).spawnSync(process.execPath, ['scripts/paint-yards-seoul.mjs', '--check'], { encoding: 'utf8' });
 assert.equal(yards.status, 0, yards.stdout + yards.stderr);
+// Yards that only the satellite shows stay soil, and the shader gives them an edge: its scale from paving (0) to soil (1) fits the two colours.
+const soil = (await import('node:child_process')).spawnSync(process.execPath, ['scripts/paint-school-yards-seoul.mjs', '--check'], { encoding: 'utf8' });
+assert.equal(soil.status, 0, soil.stdout + soil.stderr);
+{
+  const [, off, span] = sh.match(/yardMix=\(vColor\.r-vColor\.b-([\d.]+)\)\/([\d.]+)/).map(Number), [, g0, g1] = sh.match(/vColor\.g-([\d.]+)-([\d.]+)\*yardMix/).map(Number);
+  const way = c => (c[0] - c[2] - off) / span, miss = c => Math.abs(c[1] - g0 - g1 * way(c));
+  assert.ok(Math.abs(way(COVER_COL[0])) < .05 && Math.abs(way(COVER_COL[4]) - 1) < .05, 'paving 0, school soil 1');
+  assert.ok(miss(COVER_COL[0]) < .01 && miss(COVER_COL[4]) < .01, 'both lie on the line');
+  for (const c of [8, 13]) assert.ok(miss(COVER_COL[c]) > .065, `cover ${c} is no school soil`);
+}
 // Seoul's squares stay paved, and their colour is the only one that carries the shader's marker (green 1.2 % above red).
 const squares = (await import('node:child_process')).spawnSync(process.execPath, ['scripts/paint-squares-seoul.mjs', '--check'], { encoding: 'utf8' });
 assert.equal(squares.status, 0, squares.stdout + squares.stderr);

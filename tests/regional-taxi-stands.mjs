@@ -10,6 +10,7 @@ import { sampled } from './helpers/coverage.mjs';
 //      rank refills
 // Reference points below are approximate (public map positions, test only).
 import assert from 'node:assert/strict';
+import { osmStops } from '../scripts/lib/osm-stops.mjs';
 import { STATIONS as QUEUES } from './helpers/taxi-queue.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +27,7 @@ for (const f of fs.readdirSync('public/data/rest-veh')) {
 const ranksOf = L => { const used = new Set(), out = []; L.forEach((s, i) => { if (used.has(i)) return; const mem = [i]; used.add(i); for (let g = true; g;) { g = false; L.forEach((t, j) => { if (used.has(j) || Math.abs(Math.sin(t.yaw - s.yaw)) > 0.2) return; if (mem.some(k => Math.hypot(L[k].x - t.x, L[k].z - t.z) < 7.5)) { mem.push(j); used.add(j); g = true; } }); } if (mem.length >= 3) out.push(mem.map(k => L[k])); }); return out; };
 const near = (x, z, r) => taxis.filter(t => Math.hypot(t.x - x, t.z - z) < r);
 const RR = JSON.parse(fs.readFileSync('research/nationsim/data/regional_rail.json', 'utf8')), byName = n => Object.values(RR.stations).find(s => s.name === n);
-const BS = []; for (const f of fs.readdirSync('public/korea').filter(f => /^bs_-?\d+_-?\d+\.json$/.test(f))) for (const s of JSON.parse(fs.readFileSync(path.join('public/korea', f), 'utf8'))) BS.push([s[0] / 10, s[1] / 10, s[4]]);
+const BS = osmStops(); // the stops the bake reads
 const STATIONS = ['동대구역', '부산역', '광주송정역', '대전역', '울산'], runAt = [], lines = [];
 for (const n of STATIONS) {
   const S = byName(n); assert.ok(S, n); const [x, z] = xz(S.lat, S.lon), base = n.replace(/역$/, '') + '역';

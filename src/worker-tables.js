@@ -2,6 +2,7 @@
 // 워커 번들에서 제외한다. 값,주석은 원래 src/chunk-worker.js 그대로(색은 sRGB, lin()은 선형 변환 v^2.2, 워커와 같은 식).
 // ⚠ GLASS,WALL을 바꾸면 scripts/recolor-hlod.mjs를 다시 실행(원거리 HLOD 외벽색 동기화).
 import REAL_SHOPS from '../data/real-shops.json' with { type: 'json' };
+import ANNEXES from '../data/annexes.json' with { type: 'json' };
 import BUKCHON from './bukchon-mask.js';
 const lin = c => c.map(v => v ** 2.2);
 export const GLASS = [[0.62, 0.74, 0.86], [0.55, 0.70, 0.74], [0.50, 0.54, 0.60], [0.78, 0.82, 0.86], [0.42, 0.56, 0.72]];
@@ -273,4 +274,4 @@ export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, C
   1: dansungEntry(),
   2: { 0: jewelFront(9.02, 4), 1: jewelFront(14.076, 6), 2: jewelFront(8.405, 0) },
   3: severanceEntry(),
-}, REAL_SHOPS]; // scripts/bake-real-shops.mjs
+}, REAL_SHOPS, ANNEXES]; // scripts/bake-real-shops.mjs, scripts/bake-annexes.mjs

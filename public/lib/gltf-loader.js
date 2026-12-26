@@ -2745,6 +2745,9 @@ class GLTFParser {
 
 				const packed = extensions[ EXTENSIONS.KHR_BINARY_GLTF ], buffer = packed && packed.body;
 				if ( buffer ) { packed.body = null; if ( buffer.byteLength && buffer.transfer ) buffer.transfer( 0 ); }
+				parser.cache.removeAll();
+				parser.nodeCache = {};
+				parser.primitiveCache = {};
 
 			} );
 

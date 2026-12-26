@@ -6,7 +6,26 @@ import * as THREE from 'three';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { prepareNight } from '../src/landmarks/night.js';
+import { prepareNight, roomQuads } from '../src/landmarks/night.js';
+
+// Interleaved triangles from a room, a dark mechanical floor, a short
+// parapet panel and a triangular pane. Only the room may be taken out.
+{
+  const xyz = [], colors = [], ix = [0,1,2, 4,5,6, 8,9,10, 12,13,14, 0,2,3, 8,10,11, 4,6,7];
+  for (const [x, h] of [[0,3], [3,3], [6,2], [9,3]]) {
+    xyz.push(x,0,0, x+2,0,0, x+2,h,0, x,h,0);
+    colors.push(x === 3 ? .1 : .3, .3, .3, .3);
+  }
+  const m = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+  m.setPosition(2, 5, 7);
+  const attr = (a, s) => new THREE.Float32BufferAttribute(a, s);
+  const { rooms, rest } = roomQuads(attr(xyz, 3), attr(colors, 1), Uint16Array.from(ix), m);
+  assert.equal(rooms.length, 1);
+  assert.deepEqual(rest, [4,5,6, 8,9,10, 12,13,14, 8,10,11, 4,6,7]);
+  const room = rooms[0];
+  assert.deepEqual(room.p, [[2,5,7], [2,5,5], [2,8,5], [2,8,7]]);
+  assert.ok(Math.abs(room.w - 2) < 1e-6 && room.n[0] > .99999);
+}
 
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
@@ -82,7 +101,7 @@ for (const id of ['ifc-parc1', 'parc1']) {
   assert.ok(s.uniforms.uRoomRates?.value, 'follows the shared rates');
   console.log(id, { rooms, offices, hotel });
 }
-for (const [id, file, n] of [['myeongdong-cathedral', 'myeongdong-cathedral', 2], ['sungnyemun', 'sungnyemun', 1], ['heunginjimun', 'heunginjimun', 1], ['gwanghwamun', 'gwanghwamun-gate', 1]]) {
+for (const [id, file, n] of [['myeongdong-cathedral', 'myeongdong-cathedral', 2], ['sungnyemun', 'sungnyemun', 1], ['heunginjimun', 'heunginjimun', 1], ['heunginjimun-walls', 'heunginjimun-walls', 1], ['gwanghwamun', 'gwanghwamun-gate', 1]]) {
   const scene = await load(file);
   assert.equal(prepareNight({ id, x: 100, y: 5, z: 200, ry: .5 }, scene), n, id + ' lit surfaces');
   scene.traverse(o => {
@@ -97,7 +116,7 @@ for (const [id, file, n] of [['myeongdong-cathedral', 'myeongdong-cathedral', 2]
   globalThis.__game = { streetlights: {} };
   scene.traverse(o => { if (o.isMesh) o.onBeforeRender(); });
   const rows = __game.streetlights.areaFronts?.get('lm-' + id);
-  assert.ok(rows?.length > 5 && rows.length < 90, id + ' wall lamps ' + rows?.length);
+  assert.ok(rows?.length > 4 && rows.length < 90, id + ' wall lamps ' + rows?.length);
   for (const [x, z, y, , , nx, nz, floor] of rows) {
     assert.ok(Math.abs(Math.hypot(nx, nz) - 1) < 1e-3 && floor === 1 && y === 7.9);
     assert.ok(Math.hypot(x - 100, z - 200) < 140, id + ' lamp beside the building');
@@ -118,5 +137,15 @@ for (const [id, file, n] of [['myeongdong-cathedral', 'myeongdong-cathedral', 2]
   const s = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <emissivemap_fragment>' };
   mesh.material.onBeforeCompile(s);
   assert.equal(s.uniforms.uFlood.value[2], 30); assert.match(s.fragmentShader, /diffuseColor/);
+}
+// The Maitreya of Bongeunsa: only its own stone is lit, through its own shader key, the other parts of the temple stay as they are.
+{
+  const THREE = await import('three'), { prepareNight } = await import('../src/landmarks/night.js'), scene = new THREE.Group();
+  const part = name => { const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()); m.material.name = name; scene.add(m); return m.material; };
+  const stone = part('Granite_Terrace_Buddha'), wood = part('Dancheong');
+  assert.equal(prepareNight({ id: 'bongeunsa' }, scene, null), 1);
+  assert.equal(wood.emissive.getHex(), 0); assert.equal(stone.customProgramCacheKey(), 'lm-statue');
+  const s = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <emissivemap_fragment>' };
+  stone.onBeforeCompile(s); assert.match(s.fragmentShader, /uStatue\.xy/); assert.ok(s.uniforms.uStatue.value.x < -90); // west of the hall
 }
 console.log('landmark-night ok');

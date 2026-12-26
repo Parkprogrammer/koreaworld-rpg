@@ -16,7 +16,7 @@ M.set(q); M.frame(cam); const L = M.mesh.material.uniforms.uL.value; assert.ok(L
 // 달이 지평선 아래거나 null이면 숨김, 구름 덮개는 불투명도
 M.set(null); assert.equal(M.mesh.visible, false); M.set(full, .3); assert.equal(M.mesh.material.uniforms.uK.value, .3);
 const env = fs.readFileSync('src/environment.js', 'utf8');
-assert.match(env, /moon\.set\(p0\.id === 'night' \? mn : null, 1 - ocv\);/); assert.match(env, /sunDrift\(dt\); moon\.frame\(camera\);/); assert.match(env, /if \(moon\.on\) moon\.set\(sunAt\?\.moon, 1 - o\);/);
+assert.match(env, /moon\.set\(p0\.id === 'night' \? mn : null, 1 - ocv\);/); assert.match(env, /sunDrift\(dt, faced\); moon\.frame\(camera\);/); assert.match(env, /if \(moon\.on\) moon\.set\(sunAt\?\.moon, 1 - o\);/);
 // At Seoul Plaza, before any animation step, the old disc filled the
 // entire width of City Hall. Exercise both a cold night and a second site.
 const view = new THREE.PerspectiveCamera(65, 16/9, .3, 24e3);

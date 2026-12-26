@@ -8,7 +8,7 @@ import path from 'node:path';
 import { FILES, ON_WALL, onHanok } from '../bake-props.mjs';
 
 const DIR = path.resolve(import.meta.dirname, '../../public/chunks'), check = process.argv.includes('--check'), slots = new Set([...ON_WALL].map(n => FILES.indexOf(n)));
-const files = ['bake.json', ...[-1, 0, 1].flatMap(x => [-3, -2, -1].map(z => `bake_${x}_${z}.json`))].filter(f => fs.existsSync(path.join(DIR, f)));
+const files = ['bake.json', ...[-1, 0, 1].flatMap(x => [-3, -2, -1].map(z => `bake_${x}_${z}.json`)), 'bake_1_0.json'].filter(f => fs.existsSync(path.join(DIR, f)));
 for (const f of files) {
   const p = path.join(DIR, f), rows = JSON.parse(fs.readFileSync(p, 'utf8')), kept = rows.filter(r => !slots.has(r[0]) || !onHanok(DIR, r[1], r[3])), n = rows.length - kept.length;
   if (!n) continue;

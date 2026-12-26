@@ -125,3 +125,54 @@ for(const sign of [-1,1]){
 const eastGate=survey.find(s=>s.id==='15114573');
 const subokbang=survey.find(s=>s.id==='15114577');
 assert(subokbang.z<eastGate.z&&subokbang.x>eastGate.x);
+
+// Compare game positions to map polygon centroids, not to rounded coordinates.
+// This tolerance checks the projection and storage, not survey accuracy.
+const {SEOUL_ORIGIN:origin}=await import('../src/districts.js');
+const footprints=JSON.parse(readFileSync(new URL('../data/palaces/overture-palaces.json',import.meta.url))).buildings;
+function centre(ring){
+  const q=ring.map(([lat,lon])=>[(lon-origin.lon)*origin.kx,(origin.lat-lat)*origin.kz]);
+  let area=0,x=0,z=0;
+  for(let i=0,j=q.length-1;i<q.length;j=i++){
+    const [a,b]=q[j],[u,v]=q[i],w=a*v-b*u;
+    area+=w;x+=(a+u)*w;z+=(b+v)*w;
+  }
+  return [x/(3*area),z/(3*area)];
+}
+const centres=footprints.filter(b=>b.osm).map(b=>centre(b.ring));
+const aligned=survey.filter(s=>s.footprint);
+assert.equal(new Set(aligned.map(s=>s.footprint)).size,22);
+for(const s of aligned){
+  assert(centres.some(([x,z])=>Math.hypot(x-s.x,z-s.z)<.02),s.title);
+}
+const {westPath,gravel}=await import('../public/palaces/footpaths.js');
+const T=await import('three');
+const height=(x,z)=>.025*x-.03*z;
+const mesh=gravel(T,height);
+const {position,normal}=mesh.geometry.attributes;
+assert(mesh.geometry.index.count<10000);
+for(let k=0;k<position.count;k++){
+  const y=height(mesh.position.x+position.getX(k),mesh.position.z+position.getZ(k));
+  assert(Math.abs(position.getY(k)-y)<.06);
+  assert(normal.getY(k)>0);
+}
+for(const [x,z] of westPath){
+  assert(paths.jongmyo.some(([u,v])=>Math.hypot(x-u,z-v)<7));
+}
+for(const [id,path] of Object.entries(paths)){
+  assert.deepEqual(path.at(-1).slice(0,2),path[0].slice(0,2));
+  for(let k=1;k<path.length;k++){
+    const [x,z]=path[k-1],[u,v]=path[k];
+    assert(Math.hypot(x-u,z-v)<75,id+' long leg '+k);
+  }
+}
+
+// A palace that holds measured halls has to hide its plain ones under them (hostPattern). The Secret Garden was missing: two roofs in one place.
+const host=new RegExp(readFileSync(new URL('../src/landmarks/palace-detail.js',import.meta.url),'utf8').match(/hostPattern=\/(.+)\/;/)[1]);
+const {heroLandmarks}=JSON.parse(readFileSync(new URL('../public/data/world-static.json',import.meta.url)));
+for(const e of meta.filter(e=>e.id.startsWith('palace-')&&e.coll)){
+  const at=heroLandmarks.find(q=>q.id===e.id);if(!at)continue;
+  const X=(at.lon-origin.lon)*origin.kx,Z=(origin.lat-at.lat)*origin.kz;
+  const under=survey.find(s=>e.coll.some(q=>q.pts?.length>3&&Math.hypot(q.pts.reduce((a,p)=>a+p[0],0)/q.pts.length+X-s.x,q.pts.reduce((a,p)=>a+p[1],0)/q.pts.length+Z-s.z)<1));
+  if(under&&!e.id.startsWith('palace-gate-'))assert(host.test(e.id),e.id+' does not hide its plain hall under '+under.en);
+}

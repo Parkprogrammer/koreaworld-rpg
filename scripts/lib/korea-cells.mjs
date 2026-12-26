@@ -42,8 +42,8 @@ export const cellOf = (tx, tz) => {
     let o = ms[0]; const nb = m.readUInt16LE(o); o += 2;
     for (let k = 0; k < nb; k++) {
       const hd = m.readUInt16LE(o), ay = m[o + 3], nv = hd & 15, h8 = m[o + 2]; o += 4;
-      // bm: 건물 종류(src/korea-stream.js readSlot과 같은 kd, 2 주택), 높이(m)
-      c.bm.push([hd >>> 4 & 7, h8 <= 180 ? Math.max(3.5, h8 * .5) : 90 + (h8 - 180) * 5]);
+      // bm: 건물 종류(src/korea-stream.js readSlot과 같은 kd, 2 주택), 높이(m), 높이가 추정이면 1
+      c.bm.push([hd >>> 4 & 7, h8 <= 180 ? Math.max(3.5, h8 * .5) : 90 + (h8 - 180) * 5, hd >> 12 & 1]);
       if (!nv) {
         const cx = dc(m.readUInt16LE(o), cx0), cz = dc(m.readUInt16LE(o + 2), cz0), hw = m[o + 4] * .25, hh = m[o + 5] * .25, a = ay * Math.PI / 256; o += 6;
         const ux = Math.cos(a) * hw, uz = Math.sin(a) * hw, nx = -Math.sin(a) * hh, nz = Math.cos(a) * hh;

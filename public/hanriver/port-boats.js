@@ -140,6 +140,8 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
     for (let j = 0; j < nNear[0]; j++) { const i = sel[0][j], d = hypot(D.x[i] - x, D.z[i] - z); if (d < r && d < (best?.d ?? 1e9) && !gone.has(i) && wear().pace('port-' + i)) best = { i, d, x: D.x[i], z: D.z[i], yaw: D.yaw[i], tint: TINT[i & 3] }; }
     return best;
   };
+  /** 가까운 순서의 어선 자리(그려지지 않은 먼 곳도): [{ i, d, x, z, yaw }] */
+  api.nearest = (x, z, n = 1) => { const L = []; if (D) for (let i = 0; i < D.n; i++) if (!D.kind[i] && !gone.has(i)) L.push({ i, d: hypot(D.x[i] - x, D.z[i] - z), x: D.x[i], z: D.z[i], yaw: D.yaw[i] }); return L.sort((a, b) => a.d - b.d).slice(0, n); };
   api.moored = (x, z, r) => { const R = r * r; for (const k of sel) for (const i of k) if ((D.x[i] - x) ** 2 + (D.z[i] - z) ** 2 < R) return true; return false; };
   api.take = i => { gone.add(i); tSel = 0; const b = bodies.get(i); if (b) { solidsOf()?.remove(b); bodies.delete(i); } };
   api.free = i => { gone.delete(i); tSel = 0; };
@@ -149,6 +151,7 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
     const h = steered.get(i); if (!p) { if (h) { [D.x[i], D.z[i], D.yaw[i]] = h; steered.delete(i); tSel = 0; } return; }
     if (!h) { steered.set(i, [D.x[i], D.z[i], D.yaw[i]]); tSel = 0; } D.x[i] = p.x; D.z[i] = p.z; D.yaw[i] = p.yaw;
   };
+  api.sailing = () => [...steered.keys()].map(i => ({ id: 'port-' + i, x: D.x[i], y: 0, z: D.z[i] })); // 정기선(소리: app-ext/scene-movers.js)
   api.clear = (hit, keep = []) => { const out = []; for (let i = 0; i < D.n; i++) if (!gone.has(i) && !keep.includes(i) && hit(D.x[i], D.z[i])) { api.take(i); out.push(i); } return out; };
   api.meshes = [...meshes, ...far, ...fine, ...room];
   api.open = () => ({ i: openI, meshes: [openMesh, openGlass], body: bodies.get(openI) });

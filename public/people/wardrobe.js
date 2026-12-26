@@ -173,6 +173,15 @@ function outdoors(look, props, { id, sex, years, job, temp }) {
   if (back?.name === 'backpack' && job === 'youth') { if (u[6] >= .5) { props.delete('back'); if (u[6] < .76) sling(); } }
   else if (!back && years >= 15 && job !== 'worker' && u[6] < (sex === 'm' ? (years >= 60 ? .25 : .12) : .1)) sling();
 }
+// In the cold a coat is worn buttoned up. Most coats of the street are the one that is closed to the neck; where one stays open,
+// or a jacket shows what is under it, that is more often a dark knit than a white one. The shares are estimates (추정) from
+// winter photographs of Seoul streets. Its own stream of chances, so nothing else about anybody changes.
+const UNDER = ['#1f2024', '#2a2c31', '#3a3c42', '#23304a', '#55585e', '#6b5a49', '#4a3a30', '#5d3338', '#3f4d43', '#8b8d90', '#a99b86'];
+function buttoned(look, { id, job, temp }) {
+  const r = random(hash('closed:' + id)), [shut, dark, which] = [r(), r(), r()], over = look.wear.at(-1), under = look.wear.at(-2); if (!/^(coat|puffer|jacket|fleece|windbreaker)/.test(over?.name)) return;
+  if (/^coat(-long)?$/.test(over.name) && shut < (over.name === 'coat' ? .8 : .55) - (temp > 10 ? .3 : 0)) over.name = 'coat-mac';
+  if (temp < 12 && dark < (job === 'office' ? .5 : .7) && /^(sweater|knit-fit|sweatshirt|top-crop|sweater-aran)$/.test(under?.name)) under.tint = tint(under.name, UNDER[Math.floor(which * UNDER.length)]);
+}
 const named = s => { const [name, colour] = s.split(' '); return { name, colour }; };
 
 // Things a role wears on top (role-people.js, police): hat, chest list, sleeve colour, colours of cloth.
@@ -269,7 +278,7 @@ const STREET_HAIR = {
   m: age => (age < 13 ? [['boy', 3], ['boy-short', 2]]
     : age < 30 ? [['down', 5], ['comma', 4], ['dandy', 4], ['part-perm', 3], ['shag', 1.5], ['ivy', 1.5], ['leaf', 2], ['curls', 2], ['part', 1], ['side-part', 1], ['up', 1], ['crop', 1], ['slick', 1], ['buzz', .5]]
     : age < 55 ? [['dandy', 4], ['side-part', 4], ['part', 2], ['part-perm', age < 42 ? 1.5 : .3], ['ivy', 2], ['shag', age < 36 ? .3 : 0], ['comma', 2], ['crop', 3], ['up', 2], ['down', 2], ['swept', 2], ['slick', 1], ['thin-top', age < 42 ? .2 : .8]]
-    : [['side-part', 4], ['part', 1], ['crop', 3], ['slick', 2], ['thin-top', age < 65 ? 2 : 4], ['thin', age < 65 ? 1 : 4]]),
+    : [['side-part', 4], ['crop', 4], ['slick', 2], ['thin-top', age < 65 ? 2 : 4], ['thin', age < 65 ? 1 : 4]]),
 };
 
 // profile: a saved avatar, a saved look, a decoded share code or a citizen profile (citizen-avatar.js).
@@ -326,9 +335,17 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye }
     const costume = [topId, p.legs.slice(0, -5)].map(x => TOPS[x]?.costume).find(Boolean); if (costume) look.costume = costume;
   }
 
+  // a whole set of clothes for a place or a role (hanbok, palace guard): { wear: ['chima #7c2a3a', 'jeogori #f0e6d8'], shoes: 'gomusin #f4f1ea', props: ['hat-name #colour'] }
+  const outfit = gear?.outfit; if (outfit) {
+    const put = s => { const x = named(s); return x.colour ? piece(x.name, x.colour) : painted(x.name, null); };
+    look.wear = outfit.wear.map(put); if (outfit.shoes) look.shoes = put(outfit.shoes); delete look.costume;
+    for (const x of (outfit.props || []).map(named)) props.set(x.name, x);
+  }
+
   // accessories: a chosen hat replaces the one that belongs to the head
   if (!street && !p.hair && head[2]?.hat) props.set('hat', named(head[2].hat));
   for (const [k, v] of Object.entries(p.acc)) { const name = Array.isArray(v) && accessory(k, v[0]); if (name) props.set(k, { name, colour: isHex(v[1]) ? v[1] : EXTRA_COLOUR[k] }); }
+  if (street && season && !gear) buttoned(look, { id, job, temp: Number.isFinite(temp) ? temp : USUAL[season] });
   if (street) ownLook(look, props, { id, sex, years, job, bw: p.bw });
   if (street && season && !gear) outdoors(look, props, { id, sex, years, job, temp: Number.isFinite(temp) ? temp : USUAL[season] });
   if (gear) roleProps(gear, props);

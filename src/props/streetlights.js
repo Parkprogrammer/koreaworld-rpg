@@ -209,7 +209,7 @@ export function postFoot(s) {
   ]);
   s.fragmentShader = patchShader(s.fragmentShader, [
     ['common', '#include <common>\nvarying float vPostY;\nvarying vec2 vPostA;\nfloat pH(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}'],
-    ['roughnessmap_fragment', `#include <roughnessmap_fragment>
+    ['roughnessmap_fragment', /* glsl */ `#include <roughnessmap_fragment>
         vec2 pa=vec2(vPostA.x*6.,vPostY*14.);
         float sp=pH(floor(pa)+floor(vPostA.y)),sp2=pH(floor(pa*vec2(2.,3.))+7.);
         float band=1.-smoothstep(.12+.16*sp,.3+.06*sp2,vPostY);
@@ -228,7 +228,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     streetLight(s);
     s.uniforms.uGlow = uGlow;
     // Pavement grime fades up the post. Keep it off the light and arm.
-    s.fragmentShader = patchShader(s.fragmentShader, [['roughnessmap_fragment', `#include <roughnessmap_fragment>
+    s.fragmentShader = patchShader(s.fragmentShader, [['roughnessmap_fragment', /* glsl */ `#include <roughnessmap_fragment>
         float grit=1.-smoothstep(.04,.78,vPostY);
         diffuseColor.rgb*=1.-grit*vec3(.39,.45,.51);
         roughnessFactor=mix(roughnessFactor,.84,grit);`]]);
@@ -250,7 +250,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   poolMat.uniforms.uTrace = tracePass;
   poolMat.uniforms.uPool = { value: 1 };
   poolMat.fragmentShader = poolMat.fragmentShader.replace('void main(){', 'uniform float uTrace,uPool;varying float vK;void main(){')
-    .replace('#include <tonemapping_fragment>', `
+    .replace('#include <tonemapping_fragment>', /* glsl */ `
       gl_FragColor.rgb*=vK;
       // The city light map (app-ext/street-glow.js) lights the ground
       // and draws the lamp heads.
@@ -296,7 +296,9 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   // 작업 공간 둘을 번갈아 쓴다: 계산이 여러 프레임에 걸치는 동안 지금 세운 등(placedLamps, 같은 등 객체)을 건드리지 않게
   const matrix = new THREE.Matrix4(), scratches = [createStreetlightPlacementScratch(), createStreetlightPlacementScratch()];
   let scrI = 0, job = null;
-  const isBlocked = createPropBlocker({ manifest, streamer, coll, heightAt }), tiltPool = createTiltPool({ streamer, heightAt, coverAt });
+  const offLimits = createPropBlocker({ manifest, streamer, coll, heightAt }), tiltPool = createTiltPool({ streamer, heightAt, coverAt });
+  // A 10 m pole would pierce a building that stands over the road.
+  const isBlocked = (x, z, ...a) => coll?.roofAt?.(x, z, 1e9) > -1e8 || offLimits(x, z, ...a);
   // [BLDG-B] pavement at a lamp foot (collider kind 2), for c3 roads with no sidewalk ribbon (streetlight-placement.js pavedAt)
   const pavedAt = coll?.kindAt ? (x, z) => coll.kindAt(x, z) === 2 : null, asphaltAt = coll?.kindAt ? (x, z) => coll.kindAt(x, z) === 1 : null;
   let bx, bz, lastCommit, lastLit, sinceRebuild = Infinity, disposed = false, radius = 0, placedLamps = [], version = 0, tlV, tlG, tlX, tlZ;

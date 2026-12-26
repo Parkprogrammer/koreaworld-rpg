@@ -1,7 +1,7 @@
 // 효과음: 걸음 박자, 기어와 회전수, 전기차 경고음, 빗소리 세기, 충돌 세기 계산과, 가짜 WebAudio 로 돌린 재생기(발소리, 엔진, 비, 충돌, 끄기)
 import assert from 'node:assert/strict';
 import { stepsBetween, gearRpm, engineKind, engineMix, rainLevel, rainShelter, crashLevel, AVAS_MS, groundSurface, windLevel, thunderAt, distGain, impactSound } from '../public/sfx/sfx-core.js';
-import { createSfx } from '../public/sfx/sfx.js';
+import { createSfx, sirenOf } from '../public/sfx/sfx.js';
 
 // 걸음: 반 바퀴(π)마다 한 발, 긴 프레임에도 두 발까지
 assert.equal(stepsBetween(0, 3), 0); assert.equal(stepsBetween(3, 3.2), 1); assert.equal(stepsBetween(3, 3 + 10 * Math.PI), 2); assert.equal(stepsBetween(5, 4), 0);
@@ -160,24 +160,27 @@ g4.velVec = { x: 0, y: 0, z: 0 }; S.swimP = null; await run4();
 g4.traffic = { riding: { lineNo: '143' } }; await run4(); assert.ok(asked.includes('bus_door') && sfx4.loops.engine_diesel.g.gain.value > 0, 'bus door and diesel inside');
 g4.traffic = {}; await run4(); assert.equal(sfx4.loops.engine_diesel.g.gain.value, 0, 'off the bus');
 g4.fleet.paraOpen = true; await run4(); assert.ok(asked.includes('chute_open') && sfx4.loops.wind.g.gain.value >= .15 - 1e-9, 'canopy and wind'); g4.fleet.paraOpen = false; await run4();
-const heli = { visible: true, position: { x: 0, y: 80, z: 0 } }; g4.scene = { getObjectByName: n => (n === 'police-heli' ? heli : null) }; await new Promise(r => setTimeout(r, 2100)); await run4(2); // 장면 검색은 2초에 한 번
-assert.ok(sfx4.loops.heli_outside.g.gain.value > 0, 'police helicopter overhead'); heli.visible = false; await run4(); assert.equal(sfx4.loops.heli_outside.g.gain.value, 0);
+const heli = { name: 'police-heli', visible: true, position: { x: 0, y: 80, z: 0 } }, farHeli = { name: 'air-ambulance', visible: true, position: { x: 650, y: 80, z: 0 } }; g4.scene = { children: [farHeli, heli], getObjectByName: () => null }; await new Promise(r => setTimeout(r, 2100)); await run4(2); // 장면 검색은 2초에 한 번
+assert.ok(sfx4.loops.heli_outside.g.gain.value > .1, 'the nearest helicopter, overhead'); heli.visible = farHeli.visible = false; await run4(); assert.equal(sfx4.loops.heli_outside.g.gain.value, 0);
 g4.traffic = { agents: [{ active: true, kind: 'sedan', motion: Float64Array.from([0, 10, 0, 0, 8, 0, 0, 1, 0, 0, 0, 0, 0, 0]) }] }; await new Promise(r => setTimeout(r, 300)); await run4(2); await new Promise(r => setTimeout(r, 300)); await run4(2);
+for (let i = 0; i < 3; i++) { await new Promise(r => setTimeout(r, 80)); await run4(2); } // 엔진 녹음을 못 받은 것을 안 뒤에 예전 고리를 받는다
 const passing = [...sfx4.street.voices.values()][0]; assert.ok(passing.tg.gain.value > 0 && passing.eg.gain.value > 0, 'a car going past');
 g4.traffic.agents[0].motion[4] = 300; await new Promise(r => setTimeout(r, 300)); await run4(2); assert.equal(sfx4.street.voices.size, 0, 'gone once out of earshot'); g4.traffic = {};
 sfx4.cue('shutter'); await run4(); assert.ok(asked.includes('shutter'));
 S.mode = 'walk'; await run4(); sfx4.cue('door_open'); sfx4.cue('door_close'); const s6 = started; S.mode = 'drive'; await run4(); assert.equal(started - s6 <= 2, true, 'no second door right after a carjack');
-// 사이렌: 출동 중인 구급차와 쫓는 순찰차, 가까운 하나만
-g4.traffic = { agents: [{ active: true, kind: 'ambulance', sr: true, motion: Float64Array.from([0, 12, 0, 0, 120, 0, 0, 0, 0, 0, 0, 0, 0, 0]) }, { active: true, kind: 'police', pursuit: true, motion: Float64Array.from([0, 15, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0]) }] };
-await new Promise(r => setTimeout(r, 300)); await run4(2);
-assert.ok(sfx4.loops.siren_police.g.gain.value > 0 && !(sfx4.loops.siren_ambulance?.g.gain.value > 0), 'nearest siren only');
-g4.traffic.agents[1].pursuit = false; await new Promise(r => setTimeout(r, 300)); await run4(2); assert.ok(sfx4.loops.siren_ambulance.g.gain.value > 0 && sfx4.loops.siren_police.g.gain.value === 0);
-g4.traffic = {}; await new Promise(r => setTimeout(r, 300)); await run4(2); assert.equal(sfx4.loops.siren_ambulance.g.gain.value, 0, 'run over');
+// 사이렌: 출동 중인 구급차와 쫓는 순찰차는 종류마다 하나씩 거리만큼 들리고, 도착해 quiet이 되거나 불을 끄면 멎는다
+const amb = { slot: 1, active: true, kind: 'ambulance', sr: true, motion: Float64Array.from([0, 12, 0, 0, 120, 0, 0, 0, 0, 0, 0, 0, 0, 0]) }, cop = { slot: 2, active: true, kind: 'police', pursuit: true, motion: Float64Array.from([0, 15, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0]) };
+const look = async () => { await new Promise(r => setTimeout(r, 300)); await run4(2); await run4(2); return ['ambulance', 'police'].map(k => sfx4.loops['siren_' + k]?.g.gain.value || 0); };
+const m0 = S.mode; S.mode = 'walk'; g4.traffic = { agents: [amb, cop] }; const [aw, pw] = await look();
+assert.ok(aw > .03 && pw > aw, `the nearer siren is louder ${aw} ${pw}`); assert.ok(asked.includes('siren_ambulance') && asked.includes('siren_police'));
+S.stay = { over: false, ag: amb }; amb.motion[4] = S.pos.x; const [inside] = await look(); assert.ok(inside > .1 && inside < .4, 'the siren of the ambulance that carries me, through the roof'); S.stay = null;
+assert.equal(sirenOf({ kind: 'tow', sr: true }), 'siren_tow'); assert.equal(sirenOf({ kind: 'ambulance' }), null);
+amb.quiet = true; cop.pursuit = false; assert.deepEqual(await look(), [0, 0], 'silent on arrival and after the chase'); g4.traffic = {}; S.mode = m0;
 // 다른 모듈의 합성음 바꾸기: 표본이 있으면 소리 내고 참, 효과음을 끄면 거짓(그쪽 합성음)
 assert.ok(sfx4.cue('horn', .5, undefined, undefined, { own: true }), 'recorded horn');
 assert.ok(sfx4.cue('note', .5, undefined, undefined, { own: true, rate: 1.5 }));
 assert.equal(sfx4.cue('no_such_sound', .5, undefined, undefined, { own: true }), false, 'unknown sound leaves the caller its synth');
 sfx4.set(false); assert.equal(sfx4.cue('horn', .5, undefined, undefined, { own: true }), false, 'sound effects off');
-console.log('[PASS] sfx: grass, snow and indoor steps, indoor rain, wind, one thunder per flash, door and ignition, scooter start, rotor, splash and strokes, bike chain, explosion and fire by distance, pedestrian, pole and hydrant impacts, bus, parachute, police helicopter, passing cars and cues, sirens, recorded replacements');
+console.log('[PASS] sfx: grass, snow and indoor steps, indoor rain, wind, one thunder per flash, door and ignition, scooter start, rotor, splash and strokes, bike chain, explosion and fire by distance, pedestrian, pole and hydrant impacts, bus, parachute, police helicopter, passing cars and cues, sirens by distance, recorded replacements');
 console.log('[PASS] sfx: samples listed in the manifest exist and replace synth loops without padding gaps');
 console.log('[PASS] sfx: steps follow the leg swing, 4 upshifts with rpm drops, EV warning under 20 km/h, rain scales with mm/h, crash once per 0.35 s, hidden tab and off stop everything');

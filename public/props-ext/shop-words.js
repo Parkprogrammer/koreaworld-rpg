@@ -13,7 +13,7 @@ export const ROOMS = [[.17, 8], [.29, 0], [.39, 9], [.45, 2], [.51, 6], [.55, 4]
 export const WORDS = {
   8: ['분식', '국밥', '칼국수', '백반', '중화요리', '해장국', '돈까스', '김치찌개', '순대국', '냉면'],
   0: ['커피', '카페', '커피 음료', '차와 커피'],
-  9: ['화장품', '문구', '안경', '잡화', '신발'],
+  9: ['약국', '화장품', '건강식품', '생활용품'],
   2: ['슈퍼', '마트', '식료품'],
   6: ['의류', '옷수선', '양복점', '여성의류'],
   4: ['미용실', '이용원', '헤어'],
@@ -22,6 +22,10 @@ export const WORDS = {
   11: ['베이커리', '제과점', '떡집'],
   5: ['꽃집', '꽃배달'],
 };
+
+// Sign category (signInfo) of a word, so that these shops open like named ones. The entrance board of a building has none.
+const CAT = { 8: 0, 0: 0, 4: 4, 7: 4, 10: 4 }, CATS = new Map(Object.entries(WORDS).flatMap(([room, words]) => words.map(w => [w, CAT[room] ?? 1])));
+export const shopRow = (x, z, nx, nz, word, bottom) => (CATS.has(word) ? [x, z, bottom, word, CATS.get(word), nx, nz] : null);
 
 const ENTRANCE = '정문'; // "main entrance": the board over the building's own doors would stay empty otherwise
 

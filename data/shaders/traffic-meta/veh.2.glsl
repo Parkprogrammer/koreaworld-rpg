@@ -5,7 +5,7 @@ uniform float uNight;\
 varying vec3 vW;\
 flat varying vec4 vB;\
 varying float vLv;
-uniform sampler2D uBusText;uniform vec2 uBusRows;
+uniform sampler2D uBusText;uniform vec2 uBusRows;uniform float uBusAt[6];
 #ifndef TGLB
 // the word on the roof lamp of a taxi: 17 x 9 cells, one bit each
 float taxiBit(vec2 c){
@@ -79,7 +79,7 @@ vec4 cabStreet(vec3 r,float blur){
 float top=r.x>0.?vStreet.x:vStreet.y;
 if(top<.03)return vec4(0.);
 float a=max(abs(r.x),.03),e=r.y/a;
-float s=vStreet.z+14.*r.z/a,side=r.x>0.?3.:7.;
+float s=max(vStreet.z,-1.-vStreet.z)+14.*r.z/a,side=r.x>0.?3.:7.;
 float b=mod(floor(s/16.+side*.11),16.);
 top*=.72+.56*cabH(vec2(b,side+11.));
 float m=(1.-smoothstep(top-blur,top+blur,e))*smoothstep(-.12-blur,-.02,e);

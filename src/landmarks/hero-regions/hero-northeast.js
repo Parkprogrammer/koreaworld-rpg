@@ -1,2 +1,0 @@
-export { buildDreamForestTower as 'dream-forest-tower' } from '../heroes/dream-forest.js';
-export { buildSeoulForest as 'seoul-forest' } from '../heroes/seoul-forest.js';

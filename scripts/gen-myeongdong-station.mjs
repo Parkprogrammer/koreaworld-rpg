@@ -1,7 +1,6 @@
-// 명동역과 을지로입구역 주요 건물 외장 (명동 밀리오레, 하나은행 본점).
+// 명동역 앞 명동 밀리오레 외장. 하나은행 본점은 gen-office-towers.mjs가 만듭니다.
 // 명동 밀리오레: 서울 중구 퇴계로 115 (충무로1가 24-1), 명동역 5, 6번 출구 앞, 지상 17층, 청크 높이 78.0m.
-// 하나은행 본점: 서울 중구 을지로 35 (을지로1가 101-1), 을지로입구역 1, 2번 출구 앞, 지상 26층, 청크 높이 110.0m.
-// 데이터 출처: OpenStreetMap / V-World 기반 게임 청크 외곽선 (public/chunks/c_1_1.bin, public/chunks/c_0_0.bin).
+// 데이터 출처: OpenStreetMap / V-World 기반 게임 청크 외곽선 (public/chunks/c_1_1.bin).
 // 층별 높이, 패널 색, 야간 조명, 창 분할은 공개 건축 정보(층수, 곡면 커튼월, 남측 세로 핀 외관)에 맞춘 추정(approxFacade, approxDims).
 // 위성 사진 (Esri World Imagery, 2026-12-23 눈으로만 대조): 남측 저층부는 작은 네모 창이 줄지은 흰 벽,
 // 그 위 화단 턱, 층마다 옅은 수평 띠가 도는 회녹색 객실부, 동측 원통 위의 뚫린 강재 고리와 가로 보,
@@ -12,7 +11,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import gltfpack from 'gltfpack';
 import { Document, NodeIO } from '@gltf-transform/core';
 import sharp from 'sharp';
-import { hanaFacade } from './lib/hana-facade.mjs';
 import { hotelSkin } from './lib/myeongdong-hotel.mjs';
 import { Color } from 'three';
 import { decodeChunk } from '../src/chunk-decode.js';
@@ -43,12 +41,11 @@ function getRing(b) {
 }
 
 async function exportFacade(buckets,skin,id) {
-  const bank = id === 'hana-bank-hq';
-  const label = bank ? 'HanaBankHq' : 'MiglioreMyeongdong';
+  const label = 'MiglioreMyeongdong';
   const doc = new Document(), scene = doc.createScene(), buffer = doc.createBuffer();
   const png = await sharp(skin.rgb,{raw:{width:skin.side,height:skin.side,channels:3}})
     .png({palette:true,colours:96,dither:0,compressionLevel:9}).toBuffer();
-  const atlas = doc.createTexture(bank ? 'Hana windows' : 'Migliore windows').setImage(png).setMimeType('image/png');
+  const atlas = doc.createTexture('Migliore windows').setImage(png).setMimeType('image/png');
   const attr = (type,a) => doc.createAccessor().setType(type).setArray(a).setBuffer(buffer);
   for (const [lit,faces] of buckets.entries()) {
     const pos=[], norm=[], color=[], idx=[], day=[], night=[];
@@ -67,7 +64,6 @@ async function exportFacade(buckets,skin,id) {
     }
     const name = label + (lit ? '_glow' : '_panel');
     const mat = doc.createMaterial(name).setRoughnessFactor(lit ? .45 : .66).setMetallicFactor(lit ? .11 : .22);
-    if (bank && lit) mat.setRoughnessFactor(.33).setMetallicFactor(.27);
     const prim = doc.createPrimitive()
       .setAttribute('POSITION',attr('VEC3',new Float32Array(pos)))
       .setAttribute('NORMAL',attr('VEC3',new Float32Array(norm)))
@@ -310,15 +306,4 @@ async function buildMiglioreMyeongdong() {
   await exportFacade(buckets,skin,'migliore-myeongdong');
 }
 
-// 2. 하나은행 본점 (을지로입구역 1, 2번 출구 앞). Keep the census footprint,
-// retail bays, roof and sign layer in the ordinary street mesh.
-async function buildHanaBankHq() {
-  const buildings = loadBuildings('public/chunks/c_0_0.bin');
-  const target = buildings.find(b => Math.abs(b.h - 110.0) < 0.2 && b.pts.length === 26);
-  if (!target) throw new Error('Hana Bank HQ footprint changed');
-  const { buckets, skin } = hanaFacade(getRing(target));
-  await exportFacade(buckets,skin,'hana-bank-hq');
-}
-
-if (!process.argv.includes('--hana')) await buildMiglioreMyeongdong();
-if (!process.argv.includes('--migliore')) await buildHanaBankHq();
+await buildMiglioreMyeongdong();

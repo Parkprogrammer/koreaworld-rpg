@@ -6,19 +6,46 @@ const names = ['stops','signals','bumps','crossings','links','lanes'];
 const widths = [4,3,5,5,6,6];
 const cache = new Map();
 
-async function get(name,retry=true) {
-  const signal = typeof globalThis.AbortSignal?.timeout === 'function' ? AbortSignal.timeout(retry?1800:900) : undefined;
+// The first tiles share a slow line with everything else the start needs. Given up too early, they came up without their
+// surveyed paint and were all built a second time.
+let quiet=1800;
+export function patience(ms=1800) { quiet=ms; }
+
+async function load(name,retry=true) {
+  const signal = typeof globalThis.AbortSignal?.timeout === 'function' ? AbortSignal.timeout(30000) : undefined;
   try {
     const res = await fetch(new URL(name,dir), {signal});
-    if(retry && res.status>=500)return get(name,false);
+    if(retry && res.status>=500)return load(name,false);
     if (!res.ok) throw Error('HD road data unavailable');
     return await (name.endsWith('.json')?res.json():res.arrayBuffer());
   } catch(e) {
     // A near mesh is built only once per visit. Recover one transient
     // transport failure while the shared pack promise is still pending.
-    if(retry && (e.name==='TimeoutError' || e.name==='TypeError' || signal?.aborted))return get(name,false);
+    if(retry && (e.name==='TimeoutError' || e.name==='TypeError'))return load(name,false);
     throw e;
   }
+}
+
+// The limit is for the waiting, not for the file. On a slow line the same packs were given up and started again every few
+// seconds, never arrived and kept everything else off the line (17 times in a minute, 5.8 MB). Now the next one who asks joins
+// the transfer that is under way, or takes what has come in meanwhile.
+const flights=new Map();
+function get(name) {
+  let job=flights.get(name);
+  const drop=()=>{ if(flights.get(name)===job)flights.delete(name); };
+  if(!job) {
+    flights.set(name,job=load(name));
+    job.catch(drop);
+  }
+  return new Promise((ok,no)=>{
+    let gone=false;
+    const late=setTimeout(()=>{
+      gone=true;
+      no(new DOMException('slow pack','TimeoutError'));
+      job.then(()=>setTimeout(drop,60000),()=>{});
+    },quiet*1.5);
+    job.then(v=>{ clearTimeout(late); if(!gone)drop(); ok(v); },e=>{ clearTimeout(late); no(e); });
+  });
 }
 
 function tile(id,rev) {
