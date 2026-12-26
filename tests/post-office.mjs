@@ -9,9 +9,9 @@ const J = JSON.parse(readFileSync(new URL('../public/data/city-interact.json', i
 const at = s => Date.parse(s + ':00+09:00'), due = (id, day, h = 12, sido) => dueDay(POST.find(p => p.id === id), { day, h, sido });
 
 // 메뉴와 요금표, 영어가 서로 맞는다
-assert.deepEqual(J.menu.post, POST.map(p => [p.name, p.won])); for (const p of POST) assert.ok(en[p.name], p.name);
+assert.deepEqual(J.menu.post, POST.map(p => [p.name, p.won])); for (const p of POST) { assert.ok(en[p.name], p.name); if (p.track) assert.ok(en[p.track], p.track); }
 for (const k of ['post', 'postSent', 'postTrack', 'postWay', 'postDone']) assert.ok(en[J.t[k]], k);
-const box = J.slots.find(s => s[0] === 'seoul-postbox'); assert.ok(box[5].includes(POST[0].won + '원') && en[box[5]], '우체통 이름표의 값');
+const box = J.slots.find(s => s[0] === 'seoul-postbox'); assert.ok(box[5].includes(POST.find(p => p.id === 'card').won + '원') && en[box[5]], '우체통 이름표의 값');
 assert.equal(postWon('소포 보내기 (등기, 3 kg 이하)', '제주'), 6500); assert.equal(postWon('소포 보내기 (등기, 3 kg 이하)', '부산'), 4000);
 assert.equal(postWon('편지 보내기 (등기)', '제주'), 2900); assert.equal(postWon('소화제'), null);
 
@@ -51,7 +51,7 @@ const subs = async () => { await visit(); return nodes.filter(e => e.className =
 const before = await subs();
 assert.equal(await buy('편지 보내기 (등기)'), 2900); assert.equal(toasts.at(-1), J.t.postTrack.replace('{d}', '12월 31일 (목)'));
 assert.equal(await buy('편지 보내기 (보통우편)'), 500); assert.equal(toasts.at(-1), J.t.postSent.replace('{d}', '1월 4일 (월)'));
-const line = k => J.t[k].replace('{s}', postKind('편지 보내기 (등기)').name).replace('{d}', '12월 31일 (목)');
+const line = k => J.t[k].replace('{s}', postKind('편지 보내기 (등기)').track).replace('{d}', '12월 31일 (목)');
 assert.deepEqual(await subs(), [...before, line('postWay')], '보통우편은 조회되지 않는다');
 await ci.run({ kind: 'post', x: 0, z: 0, label: box[5], icon: '📮' }); assert.equal(wallet, 10000 - 2900 - 500 - 470); assert.equal(toasts.at(-1), J.t.post.replace('{d}', '1월 4일 (월)'));
 now = at('2026-12-31T15:00'); globalThis.__game.hour = 15; const n = toasts.length; for (let i = 0; i < 2; i++) ticks.forEach(f => f());

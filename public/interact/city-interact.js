@@ -689,7 +689,7 @@ export async function createCityInteract(g) {
   // 의원 진료를 받으면 처방전, 약국에서 한 번 쓴다(lib/prescription.js). 누른 일의 답이라 알림 예산에 걸리지 않게 true
   const rxId = () => g.npc?.()?.life?.n?.uuid || 'me';
   // 우체국 창구, 우체통(post-office.js): 부친 우편은 근무일로 세어 닿고, 등기는 배달되면 알린다
-  const post = createPostOffice({ who: rxId, sido: () => regionSido(st.pos), hour: () => hourNow() % 24, say: s => g.toast(s, true), pay: (n, s) => pay(n, s), T });
+  const post = createPostOffice({ who: rxId, sido: () => regionSido(st.pos), hour: () => hourNow() % 24, say: s => g.toast(s, true), pay: (n, s) => pay(n, s, null, null, null, null, true), T });
   setInterval(post.tick, 5000)?.unref?.();
   const checkDone = name => { if (post.sent(name)) return; if (rxPaid(name, rxId())) g.toast(T.rxGot, true); if (scalePaid(name, rxId())) g.toast(T.scaleUsed, true); const left = chunaPaid(name, rxId()); if (left != null) g.toast(left ? fmt(globalThis.__i18n?.tr?.(T.chunaLeft) ?? T.chunaLeft, { n: left }) : T.chunaOut, true); if (name !== J.checkup?.name) return; try { const d = JSON.parse(localStorage.getItem(CK_KEY)) || {}; d[g.npc?.()?.life?.n?.uuid || 'me'] = yNow(); localStorage.setItem(CK_KEY, JSON.stringify(d)); } catch {} };
   // 지방 개인서비스 값(J.svcRegion.kinds: 미용, 목욕, 세탁, 노래방 등): 서울 값 x 그 시도 외식 물가 비(MEAL_BY, 추정). 공공 요금, 진료비, 물건 값은 그대로
