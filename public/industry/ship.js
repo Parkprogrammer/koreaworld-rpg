@@ -1,14 +1,14 @@
 // Hulls under construction and fitting out: ship [type, length, breadth, depth of the hull, stage, sunk]. Types: 0 LNG carrier (membrane), 1 container ship, 2 tanker, 3 bulk carrier.
 //   Stages: 0 bottom blocks, 1 half erected (stern to midships, the top steps down to the open end), 2 hull closed in primer, 3 painted with its deckhouse, 4 afloat at the quay.
-//   sunk: metres of the hull that lie in the dock or in the water, out of sight. Bow towards +z. Sizes are those of the usual class; forms and colours are ESTIMATED.
+//   sunk: metres of the hull that lie in the dock or in the water, out of sight (bottom blocks alone are laid on the floor that is drawn, or they would not be seen). Bow towards +z. Sizes are those of the usual class; forms and colours are ESTIMATED.
 import { C, beam, dome, drum, lights } from './kit.js';
 const { max, min, sin, abs, PI } = Math;
 // share of the full breadth at station t (0 stern, 1 bow), at the keel and at the deck
 const plan = t => { const run = min(1, .55 + t * 3.2), entry = t > .78 ? (1 - t) / .22 : 1; return [max(.02, min(run - .3 * (t < .18 ? 1 - t / .18 : 0), Math.sqrt(max(0, entry)) * entry)), max(.05, min(run + .3, 1) * Math.sqrt(max(.004, t > .84 ? (1 - t) / .16 : 1)))]; };
 export function ship(S, [type, L, B, D, stage, sunk], lod) {
-  const n = lod > 1 ? 16 : lod ? 10 : 6, base = -sunk, side = stage < 3 ? C.primer : [C.blue, C.steel, C.black, C.rust][type], end = stage === 0 ? .92 : stage === 1 ? .55 : 1, full = stage < 1 ? 3.2 : D;
+  const n = lod > 1 ? 16 : lod ? 10 : 6, base = stage ? -sunk : .3, side = stage < 3 ? C.primer : [C.blue, C.steel, C.black, C.rust][type], end = stage === 0 ? .92 : stage === 1 ? .55 : 1, full = stage < 1 ? 3.2 : D;
   const at = t => (t - (stage === 1 ? end / 2 : .5)) * L; // a half ship is centred on what there is of it
-  const ht = t => stage === 1 ? D * max(.3, min(1, 1.5 - t / end * 1.05)) : full, water = stage === 4 ? .4 : stage === 3 ? D * .52 - sunk : -1e3;
+  const ht = t => stage === 1 ? D * max((sunk + 3) / D, min(1, 1.5 - t / end * 1.05)) : full, water = stage === 4 ? .4 : stage === 3 ? D * .52 - sunk : -1e3;
   const row = t => { const [k, d] = plan(t), z = at(t), h = ht(t), y = base + h, wall = k + (d - k) * min(1, h / D), a = [k * B / 2 * .86, base, z], b = [(k + (wall - k) * .4) * B / 2, base + min(h, D * .16), z], m = [(k + (wall - k) * .7) * B / 2, max(base + min(h, D * .16), min(y, water)), z], c = [wall * B / 2, y, z]; return [a, b, m, c]; };
   let last = null; for (let i = 0; i <= n; i++) {
     const t = end * i / n, R = row(i === n ? min(t, .997) : t); if (last) for (const s of [1, -1]) {

@@ -24,7 +24,7 @@ export function groundOf(x, z, r) {
     for (const [ax, az, bx, bz] of railOf(tx, tz)) line(ax, az, bx, bz, 3.5, RAIL);
   }
   const at = (px, pz) => { const i = floor((px - x0) / CELL), j = floor((pz - z0) / CELL); return i < 0 || j < 0 || i >= n || j >= n ? OUTSIDE : G[j * n + i]; };
-  const cells = (q, f) => { const s = sin(q.yaw), c = cos(q.yaw), nu = max(1, ceil(q.w / CELL)), nv = max(1, ceil(q.l / CELL)); for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = (i / nu - .5) * q.w, v = (j / nv - .5) * q.l; if (f(q.x + c * u + s * v, q.z - s * u + c * v)) return true; } return false; };
+  const cells = (q, f) => { const s = sin(q.yaw), c = cos(q.yaw), nu = max(1, ceil(q.w * 1.25 / CELL)), nv = max(1, ceil(q.l * 1.25 / CELL)); for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = (i / nu - .5) * q.w, v = (j / nv - .5) * q.l; if (f(q.x + c * u + s * v, q.z - s * u + c * v)) return true; } return false; };
   const M = {
     at, roads, x, z, r,
     /** Marks what lies in none of these outlines as OUTSIDE */
