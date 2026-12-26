@@ -6,11 +6,14 @@ import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat, kpassHome } from '../lib/kpass.js';
 import { ageFareOf, flatBusAt, sggOf } from '../lib/age-fare.js';
 import { outShare, outFare } from '../lib/taxi-out.js';
-import { LUNAR, lunarLate } from '../lib/kr-holidays.js';
+import { LUNAR, isRestDay, lunarLate } from '../lib/kr-holidays.js';
+import { railGate, railTotal } from '../lib/rail-fare.js';
 import { termDay } from '../lib/sun-times.js';
 import { cinemaWon } from '../lib/cinema-fare.js';
 import { clinicWon } from '../lib/clinic-copay.js';
+import { chunaPaid, chunaShown, chunaWon } from '../lib/chuna.js';
 import { hospitalWon, outpatientOpen } from '../lib/hospital-tier.js';
+import { dentalShown, dentalWon, scalePaid } from '../lib/dental-copay.js';
 import { rxHas, rxPaid, rxWon } from '../lib/prescription.js';
 import { logSpend } from '../lib/spend-log.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
@@ -202,10 +205,27 @@ export async function createCityInteract(g) {
     const n0 = g.npc?.()?.life?.n, home = kpassHome(n0), r = kpassRefund(done, kpassCat(+n0?.age, done, home), home), q = await g.quests();
     if (r.won > 0 && q.addWon) { q.addWon(r.won); g.toast(fmt(globalThis.__i18n?.tr?.(T.kpass) ?? T.kpass, { k: r.n, n: r.won.toLocaleString() })); }
   };
+  // 기차 운임(lib/rail-fare.js): 깃든 사람의 나이, 쉬는 날, KTX 기관사 근무
+  const rider = () => ({ age: g.npc?.()?.life?.n?.age ?? null, rest: isRestDay(), crew: globalThis.__koopDuty?.role === 'ktx' });
+  // 열차에 탄 때 알림: 다음 역과 종점까지의 운임. names: 앞으로 설 역 이름, stops: 그 역들의 노선 안 차례(첫째가 탄 역)
+  function railTell(line, stops, names) {
+    const o = rider(), w = b => railTotal([[line, stops[0], b]], o).toLocaleString();
+    if (stops.length > 1) g.toast(fmt(stops.length > 2 ? T.railBoard : T.railLast, { a: names[1], n: w(stops[1]), b: names.at(-1), m: w(stops.at(-1)) }), true);
+  }
+  async function railExit(ticket, active) {
+    const n = railTotal(ticket.rides || [], rider()) - ticket.paidExtra;
+    if (n <= 0) return active();
+    const all = (n + ticket.paidExtra).toLocaleString(); let left = null;
+    // 돈이 모자라면 있는 만큼만 받고 내보낸다 (역 안에 갇히지 않게, 시내버스와 같은 게임적 허용)
+    if (!await pay(n, fmt(T.railExit, { f: all, n: n.toLocaleString() }), active, null, null, (_, funds) => (left = funds, true), true)
+      && (left == null || !await pay(left, fmt(T.railPoor, { f: all, n: left.toLocaleString() }), active, null, null, null, true))) return false;
+    ticket.paidExtra += n;
+    return true;
+  }
   function metroQuote(station) {
-    // One game fare covers the whole paid rail area. No K-Pass credit
-    // or urban transfer discount on an intercity ticket.
-    if (station.intercity) return {s:station.name,sf:2600};
+    // The lowest rail fare is paid here, the rest at the exit (railExit). No K-Pass
+    // credit or urban transfer discount on an intercity ticket.
+    if (station.intercity) return {s:station.name,sf:railGate(rider().age)};
     const s = station.labelName ?? station.name, h = hourNow(), [h0, h1x] = regionSido(st.pos) && J.subwayHKr ? J.subwayHKr.h : dayType() === 'wd' ? J.subwayH : J.subwayHWe || J.subwayH, nye = !Number.isInteger(globalThis.__game?.weekday) && J.subwayNye && new Date(Date.now() + 3 * 36e5).toISOString().slice(5, 10) === '12-31', h1 = Math.max(h1x, nye ? J.subwayNye.h1 : 0, !regionSido(st.pos) && lunarLate() ? J.subwayLunar?.h1 || 0 : 0), hm = v => String(v % 24 | 0).padStart(2, '0') + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
     // 서울 도시철도는 대략 05:30 첫차, 평일 01:00 막차(2022-06 연장 운행), 토, 일, 공휴일은 자정 막차 (노선,역마다 다름). 그 사이에는 개찰구가 닫혀 탈 수 없다
     if (h >= h1 - 24 && h < h0) return { closed: fmt(T.subwayOff, { a: hm(h0), b: hm(h1) }) };
@@ -221,7 +241,7 @@ export async function createCityInteract(g) {
     if (closed) { g.toast(closed); return null; }
     const receipt = fmt(T.gate, { n:sf.toLocaleString(), s });
     if (station.intercity) {
-      return await pay(sf, receipt, active) ? { origin:station, paidExtra:0 } : null;
+      return await pay(sf, receipt, active) ? { origin:station, paidExtra:sf } : null;
     }
     if (!await pay(sf, receipt, active)) return null;
     kpRide(sf);
@@ -252,6 +272,7 @@ export async function createCityInteract(g) {
   // The exit reader knows the real last stop, including after a transfer.
   async function metroExit(ticket, dest, active) {
     const { origin, D, add } = ticket;
+    if (origin.intercity) return railExit(ticket, active);
     const km = ticket.metres == null ? hypot(dest.x-origin.x, dest.z-origin.z)/1000*(J.fare.dist?.k || 1) : ticket.metres/1000;
     const extra = D ? distExtra(km, add, D) - ticket.paidExtra : 0;
     if (extra > 0) {
@@ -261,7 +282,7 @@ export async function createCityInteract(g) {
     if (ticket.leg && xfer === ticket.leg) xfer.t = Date.now();
     return true;
   }
-  const pay = async (n, okMsg, active, receipt, paid, short) => {
+  const pay = async (n, okMsg, active, receipt, paid, short, tell) => {
     const owner = receipt && g.npc?.()?.life, claim = owner?.manual;
     const shopName = receipt && (receipt[2] || inside?.c?.name);
     let q;
@@ -277,7 +298,7 @@ export async function createCityInteract(g) {
     }
     if (q.addWon) { const c = inside?.c || cur; logSpend(c?.icon || (okMsg?.startsWith?.('🚌') ? '🚌' : okMsg?.startsWith?.('🚇') ? '🚇' : '💳'), shopName || c?.name || c?.label || (okMsg?.startsWith?.('🚌') || okMsg?.startsWith?.('🚇') ? T.spendTransit : ''), n); } // 최근 결제 내역: 가게 이름(카드 이용 내역처럼)
     sfx(n === J.fare.subway || n === J.fare.bus || n === J.fare.busNight || n === J.fare.early.subway || n === J.fare.early.bus || Object.values(J.transitRegion || {}).some(v => v.bus === n || v.subway === n) || okMsg?.startsWith?.('🚇') || okMsg?.startsWith?.('🚌') ? 'tap' : 'pay');
-    if (okMsg) g.toast(okMsg);
+    if (okMsg) g.toast(okMsg, tell); // tell: 큰돈이라 메시지를 줄여도 보인다 (ui/messages.js)
     if (q.addWon && n > 0 && receipt) { paid?.('paid'); claim?.(receipt[0],receipt[1],shopName,n); }
     return true;
   };
@@ -656,14 +677,14 @@ export async function createCityInteract(g) {
   };
   // 의원, 한의원 본인부담금(lib/clinic-copay.js): 해마다 바뀌는 진찰료, 토요일, 휴일, 밤 가산, 65세 이상 정액제 구간. 생계급여로 지내는 시민은 의료급여 값
   let onAid = null; import('../god/body.js').then(m => { onAid = m.onLivelihood; }, () => {});
-  const agePrice = (name, n, id) => { const p = g.npc?.()?.life?.n, who = { age: +p?.age, aid: !!p && !!onAid?.(p), h: hourNow() }, w = clinicWon(name, who) ?? rxWon(name, who) ?? cinemaWon(name, who) ?? hospitalWon(name, id, who); if (w != null) return w; const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
+  const agePrice = (name, n, id) => { const p = g.npc?.()?.life?.n, who = { age: +p?.age, aid: !!p && !!onAid?.(p), h: hourNow() }, w = clinicWon(name, who) ?? rxWon(name, who) ?? cinemaWon(name, who) ?? hospitalWon(name, id, who) ?? dentalWon(name, id, who) ?? chunaWon(name, who); if (w != null) return w; const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
   // 국가건강검진(J.checkup, 국민건강보험공단 일반건강검진): 만 20세 이상, 2년마다 출생 연도 짝홀이 그해와 같은 사람(사무직 기준), 본인부담 없음.
   //   깃든 시민의 나이로 출생 연도를 어림(생일 모름, 단순화). 그해 받았으면 다시 안 보임
   const CK_KEY = 'seoulworld-rpg.checkup.v1', yNow = () => new Date(Date.now() + 9 * 36e5).getUTCFullYear();
   const checkOk = name => { const C = J.checkup; if (!C || name !== C.name) return true; const a = +g.npc?.()?.life?.n?.age; if (!(a >= C.minAge)) return false; let d = null; try { d = JSON.parse(localStorage.getItem(CK_KEY)); } catch {} return (yNow() - a) % 2 === yNow() % 2 && d?.[g.npc?.()?.life?.n?.uuid] !== yNow(); };
   // 의원 진료를 받으면 처방전, 약국에서 한 번 쓴다(lib/prescription.js). 누른 일의 답이라 알림 예산에 걸리지 않게 true
   const rxId = () => g.npc?.()?.life?.n?.uuid || 'me';
-  const checkDone = name => { if (rxPaid(name, rxId())) g.toast(T.rxGot, true); if (name !== J.checkup?.name) return; try { const d = JSON.parse(localStorage.getItem(CK_KEY)) || {}; d[g.npc?.()?.life?.n?.uuid || 'me'] = yNow(); localStorage.setItem(CK_KEY, JSON.stringify(d)); } catch {} };
+  const checkDone = name => { if (rxPaid(name, rxId())) g.toast(T.rxGot, true); if (scalePaid(name, rxId())) g.toast(T.scaleUsed, true); const left = chunaPaid(name, rxId()); if (left != null) g.toast(left ? fmt(globalThis.__i18n?.tr?.(T.chunaLeft) ?? T.chunaLeft, { n: left }) : T.chunaOut, true); if (name !== J.checkup?.name) return; try { const d = JSON.parse(localStorage.getItem(CK_KEY)) || {}; d[g.npc?.()?.life?.n?.uuid || 'me'] = yNow(); localStorage.setItem(CK_KEY, JSON.stringify(d)); } catch {} };
   // 지방 개인서비스 값(J.svcRegion.kinds: 미용, 목욕, 세탁, 노래방 등): 서울 값 x 그 시도 외식 물가 비(MEAL_BY, 추정). 공공 요금, 진료비, 물건 값은 그대로
   //   시도 표(J.svcRegion.by: 참가격 개인서비스요금 2026-07 [세탁, 숙박, 이용, 미용, 목욕])가 있으면 그 비(svcRatio), 없으면 외식 물가 비
   // 종량제 봉투: 시도 값(J.bagRegion, 참가격 공공요금 2026-07) x 묶음 장수. 서울 모드와 표에 없는 곳은 서울 값
@@ -728,7 +749,7 @@ export async function createCityInteract(g) {
       }
     };
   }
-  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).filter(([name]) => k !== 'er' || !J.erInfo.day.includes(name) || outpatientOpen(hourNow(), dayType())).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, bagWon(name, n0), id), name), fx]).map(([name, n, fx]) => [name, n, async () => {
+  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).filter(([name]) => k !== 'dent' || dentalShown(name, rxId(), +g.npc?.()?.life?.n?.age)).filter(([name]) => k !== 'kmed' || chunaShown(name, rxId())).filter(([name]) => k !== 'er' || !J.erInfo.day.includes(name) || outpatientOpen(hourNow(), dayType())).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, bagWon(name, n0), id), name), fx]).map(([name, n, fx]) => [name, n, async () => {
     const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.(name) : active?.ticket?.(name);
     const card = active && panel.firstChild;
     const label = kind === 'street' && shopName ? fmt(shopName, {s:name}) : shopName;
@@ -1785,7 +1806,7 @@ export async function createCityInteract(g) {
   let sites = null;
   import('../sites/index.js').then(m => { sites = m.createSites(g, { register: p => providers.push(p), pay, show, sfx, hour: hourNow }); if (window.__game) window.__game.sites = sites; }).catch(e => console.warn('[sites]', e));
   return {
-    metroQuote, metroEnter, metroExit, busQuote, busEnter, metroHour:hourNow,
+    metroQuote, metroEnter, metroExit, railTell, busQuote, busEnter, metroHour:hourNow,
     register: p => providers.push(p), show,
     mealStops(x,z) {
       const out = [];
