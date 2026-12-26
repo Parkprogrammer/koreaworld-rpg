@@ -5,6 +5,7 @@ import { joinAnnexes } from './annexes.js';
 import { clearPavilions } from './pavilion-lots.js';
 import { metroBuildings } from './metro-buildings.js';
 import {aewoljeong} from './aewoljeong.js';
+import {isTank,storageTank} from './storage-tank.js';
 import {wolyeongji} from './wolyeongji.js';
 import {paintKey} from '../traffic-ext/paint-key.js';
 import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
@@ -592,7 +593,8 @@ export function mk(I, b, h) {
     '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
     '-836.9,-499.3,22','-904.5,-575.6,44','-912.1,-530.7,8','-921.6,-552.2,8','-888.1,-569.3,16',
   ]);
-  f.pr=(key,P,wall,road,coll)=>{
+  f.pr=(key,P,wall,road,coll,b)=>{
+    if(isTank(b)) return storageTank(b,wall,coll,ht);
     if(key==='11,-13') {
       const site=aewoljeong(P,wall,road,coll,box);
       if(site)pavilion=site;
