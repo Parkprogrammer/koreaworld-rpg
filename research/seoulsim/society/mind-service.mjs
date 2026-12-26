@@ -1434,6 +1434,42 @@ export function serve(ms, port = 8787, opts = {}) {
       if (req.method === 'GET' && u.pathname === '/sentiment') return send(200, ms.sentiment());
       if (req.method === 'GET' && u.pathname === '/personas/stats') return send(200, ms.personaCorpusStats());
       if (req.method === 'GET' && u.pathname === '/personas/sample') {
+        const rawUrl = typeof req.url === 'string' ? req.url : '';
+        const qPos = rawUrl.indexOf('?');
+        if (qPos >= 0) {
+          const hashPos = rawUrl.indexOf('#', qPos + 1);
+          const rawQ = hashPos >= 0 ? rawUrl.slice(qPos + 1, hashPos) : rawUrl.slice(qPos + 1);
+          let badEncoding = false;
+          for (let i = 0; i < rawQ.length; i++) {
+            if (rawQ.charCodeAt(i) > 0x7f) {
+              badEncoding = true;
+              break;
+            }
+          }
+          if (!badEncoding && /%(?:$|[^0-9a-fA-F]|[0-9a-fA-F](?:$|[^0-9a-fA-F]))/.test(rawQ)) {
+            badEncoding = true;
+          }
+          if (!badEncoding && rawQ.length > 0) {
+            const segs = rawQ.split('&');
+            for (let i = 0; i < segs.length && !badEncoding; i++) {
+              const seg = segs[i];
+              if (!seg) continue;
+              const eq = seg.indexOf('=');
+              const parts = eq >= 0 ? [seg.slice(0, eq), seg.slice(eq + 1)] : [seg];
+              for (let j = 0; j < parts.length; j++) {
+                try {
+                  decodeURIComponent(parts[j].replace(/\+/g, '%20'));
+                } catch {
+                  badEncoding = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (badEncoding) {
+            return send(400, { ok: false, error: 'bad_request', detail: 'malformed query encoding', estimated: true });
+          }
+        }
         const allowedQ = new Set(['id', 'format']);
         const seenQ = new Set();
         let reqId = null;

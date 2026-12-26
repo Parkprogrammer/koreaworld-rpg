@@ -23,6 +23,7 @@ import {
   detectPii,
   scrubPersonaText,
   validatePersonaCorpus,
+  computeKosisStratificationReport,
   importPersonasFromJsonl,
   exportPersonasToNemotronJsonl,
   isBlockedPoliticianName,
@@ -1258,4 +1259,318 @@ function httpReq(port, method, reqPath, bodyObj = null, rawBody = null) {
   }
 }
 
-console.log(`decision-studio-ppi ok (9/9 sections, ${Date.now() - t0} ms)`);
+// =========================================================================
+// Section 10: Round 14 Wave 2 Iteration 2 Remediation Regression Tests
+// =========================================================================
+{
+  // 10a. 20+ row realistic Nemotron-Personas-Korea 26-column JSONL batch + edge cases
+  const sidos20 = [
+    '서울특별시', '부산광역시', '대구광역시', '인천광역시', '광주광역시',
+    '대전광역시', '울산광역시', '세종특별자치시', '경기도', '강원특별자치도',
+    '충청북도', '충청남도', '전북특별자치도', '전라남도', '경상북도',
+    '경상남도', '제주특별자치도', '서울특별시', '경기도', '부산광역시',
+  ];
+  const occs20 = [
+    '일반 사무직', '소프트웨어 개발자', '간호사', '중등 교사', '제조 공정 기사',
+    '전기 설비 기사', '유통 매장 직원', '시설 원예 농부', '카페 운영자', '물류 센터 직원',
+    '무직', '무직자', '대학생', '전업주부', '은퇴자',
+    '일반 사무직', '회계 담당자', '시내버스 운전기사', '미용 서비스 종사자', '구직자',
+  ];
+  const batchRows = [];
+  for (let i = 0; i < 20; i++) {
+    const isUnemp = ['무직', '무직자', '대학생', '전업주부', '은퇴자', '구직자'].includes(occs20[i]);
+    const age = occs20[i] === '대학생' ? 21 : (occs20[i] === '은퇴자' ? 71 : 25 + (i * 3) % 42);
+    batchRows.push(JSON.stringify({
+      uuid: `npk-batch-${String(i + 1).padStart(2, '0')}`,
+      name: `테스트${String.fromCharCode(0xac00 + i * 28)}민`,
+      age,
+      sex: i % 2 === 0 ? '남성' : '여성',
+      province: sidos20[i],
+      city: sidos20[i] === '서울특별시' ? (i === 0 ? '강남구' : '마포구') : '중앙동',
+      marital_status: age <= 22 ? '미혼' : (occs20[i] === '전업주부' ? '기혼' : (i % 3 === 0 ? '기혼' : '미혼')),
+      education_level: age < 22 ? '고졸' : (i % 4 === 0 ? '전문대졸' : '대졸'),
+      occupation: occs20[i],
+      family_type: occs20[i] === '전업주부' ? '맞벌이 가구' : (i % 3 === 0 ? '1인 가구' : '부부 가구'),
+      housing_type: i % 3 === 0 ? '오피스텔' : '아파트',
+      housing_tenure: i % 4 === 0 ? '자가' : (i % 2 === 0 ? '전세' : '월세'),
+      hobbies_and_interests: '독서, 산책, 영화감상',
+      skills_and_expertise: isUnemp ? '생활 계획, 일정 관리' : '문서 작성, 협업 소통',
+      career_goals_and_ambitions: isUnemp ? '안정된 일상 준비' : '직무 전문성 강화',
+      persona: `배치 시민 ${i + 1}번으로 ${sidos20[i]}에서 성실하게 하루를 보낸다.`,
+      professional_persona: `${occs20[i]} 역할을 수행하며 실무 감각을 기른다.`,
+      daily_civic_persona: '이웃과 안부를 나누고 지역 소식을 꾸준히 살핀다.',
+    }));
+  }
+  // Edge-case rows that previously broke PGM invariants or prose uniqueness
+  batchRows.push(
+    // 19yo teen with impossible hobbies, child goal, high DSR, and remote_wfh
+    JSON.stringify({
+      uuid: 'npk-edge-teen',
+      name: '김도윤',
+      age: 19,
+      sex: '남성',
+      province: '서울특별시',
+      city: '도봉구',
+      marital_status: '미혼',
+      education_level: '고졸',
+      occupation: '구직자',
+      family_type: '부모 동거',
+      housing_type: '아파트',
+      housing_tenure: '가족동거',
+      dsrRatio: 0.45,
+      hobbies_and_interests: '골프, 육아커뮤니티, 부동산관심, 주식투자',
+      career_goals_and_ambitions: '자녀 교육 준비',
+      behavioralHistory: [{ t: -120, domain: 'commute', action: 'remote_wfh', outcome: 0.2, magnitude: 0.5, context: 'bad_wfh' }],
+      persona: '중복 줄글 테스트 문장입니다. 같은 설명이 반복됩니다.',
+    }),
+    // Owner with home-buy/jeonse goal + incompatible ksco/ksic (장치조작 + EDU) + non-white-collar remote_wfh
+    JSON.stringify({
+      uuid: 'npk-edge-owner',
+      name: '박서연',
+      age: 38,
+      sex: '여성',
+      province: '경기도',
+      city: '성남시',
+      marital_status: '기혼',
+      education_level: '대졸',
+      occupation: '제조 공정 기사',
+      ksco: '장치조작',
+      ksicCode: 'EDU',
+      housing_type: '아파트',
+      housing_tenure: '자가',
+      career_goals_and_ambitions: '내 집 마련과 전세 자금 확보',
+      behavioralHistory: [{ t: -120, domain: 'commute', action: 'remote_wfh', outcome: 0.2, magnitude: 0.5, context: 'bad_wfh' }],
+      persona: '중복 줄글 테스트 문장입니다. 같은 설명이 반복됩니다.',
+    }),
+    // 대졸 + 대학생 (age 24 -> 대학원생)
+    JSON.stringify({
+      uuid: 'npk-edge-stu24',
+      name: '이하준',
+      age: 24,
+      sex: '남성',
+      province: '대전광역시',
+      city: '유성구',
+      marital_status: '미혼',
+      education_level: '대졸',
+      occupation: '대학생',
+      employment_status: 'student',
+      persona: '중복 줄글 테스트 문장입니다. 같은 설명이 반복됩니다.',
+    }),
+    // 대졸 + 대학생 (age 28 -> jobseeker)
+    JSON.stringify({
+      uuid: 'npk-edge-stu28',
+      name: '최지우',
+      age: 28,
+      sex: '여성',
+      province: '부산광역시',
+      city: '해운대구',
+      marital_status: '미혼',
+      education_level: '대졸',
+      occupation: '대학생',
+      employment_status: 'student',
+    }),
+    // 대학원 + student -> jobseeker
+    JSON.stringify({
+      uuid: 'npk-edge-grad-stu',
+      name: '정시우',
+      age: 26,
+      sex: '남성',
+      province: '인천광역시',
+      city: '연수구',
+      marital_status: '미혼',
+      education_level: '대학원',
+      occupation: '대학원생',
+      employment_status: 'student',
+    }),
+    // 기능원 + FIN, 판매 + HEALTH, 농림어업 + ICT (all repaired to PGM-compatible KSIC)
+    JSON.stringify({ uuid: 'npk-edge-craft', name: '한서준', age: 41, sex: '남성', province: '울산광역시', occupation: '전기 설비 기사', ksco: '기능원', ksicCode: 'FIN' }),
+    JSON.stringify({ uuid: 'npk-edge-sales', name: '윤하린', age: 33, sex: '여성', province: '대구광역시', occupation: '유통 매장 직원', ksco: '판매', ksicCode: 'HEALTH' }),
+    JSON.stringify({ uuid: 'npk-edge-agri', name: '강현우', age: 52, sex: '남성', province: '전라남도', occupation: '시설 원예 농부', ksco: '농림어업', ksicCode: 'ICT' }),
+  );
+
+  const impBatch = importPersonasFromJsonl(batchRows.join('\n'), { license: 'CC-BY-4.0', source: 'npk-batch-28' });
+  assert.equal(impBatch.ok, true, `expected 28-row Nemotron batch ok, got errors: ${JSON.stringify(impBatch.validation?.errors)}`);
+  assert.equal(impBatch.importedCount, 28);
+  const compactBatchVal = validatePersonaCorpus(impBatch.compactCorpus, { strictStratification: false, maxBytes: null });
+  assert.equal(compactBatchVal.ok, true, `compact validation failed: ${JSON.stringify(compactBatchVal.errors)}`);
+  assert.equal(compactBatchVal.metrics.pgmViolations, 0);
+  assert.equal(compactBatchVal.metrics.uniqueProseCount, 28);
+
+  const byIdBatch = new Map(impBatch.corpus.personas.map(p => [p.id, p]));
+  // Verify '일반 사무직' stays employed without explicit employed boolean!
+  assert.equal(byIdBatch.get('npk-batch-01').employed, true, '일반 사무직 must remain employed');
+  assert.equal(byIdBatch.get('npk-batch-16').employed, true, '일반 사무직 must remain employed');
+  assert.equal(byIdBatch.get('npk-batch-11').employed, false, '무직 must be unemployed');
+  assert.equal(byIdBatch.get('npk-batch-12').employed, false, '무직자 must be unemployed');
+  // Verify edge-case repairs
+  const teen = byIdBatch.get('npk-edge-teen');
+  assert.equal(teen.dsrRatio, 0);
+  assert.ok(!teen.hobbies.includes('골프') && !teen.hobbies.includes('육아커뮤니티') && !teen.hobbies.includes('부동산관심') && !teen.hobbies.includes('주식투자'));
+  assert.ok(!/자녀/.test(teen.careerGoal));
+  assert.ok(teen.behavioralHistory.every(ev => ev.action !== 'remote_wfh'));
+  const ownerRow = byIdBatch.get('npk-edge-owner');
+  assert.ok(!/전세 자금|내 집/.test(ownerRow.careerGoal));
+  assert.ok(['UTIL', 'MFG', 'CON', 'TRANS', 'BIZ'].includes(ownerRow.ksicCode));
+  assert.ok(ownerRow.behavioralHistory.every(ev => ev.action !== 'remote_wfh'));
+  assert.equal(byIdBatch.get('npk-edge-stu24').job, '대학원생');
+  assert.equal(byIdBatch.get('npk-edge-stu24').employmentStatus, 'student');
+  assert.equal(byIdBatch.get('npk-edge-stu28').employmentStatus, 'jobseeker');
+  assert.equal(byIdBatch.get('npk-edge-grad-stu').employmentStatus, 'jobseeker');
+  assert.ok(['UTIL', 'MFG', 'CON', 'TRADE', 'FOOD', 'PERS'].includes(byIdBatch.get('npk-edge-craft').ksicCode));
+  assert.ok(!['CON', 'PRO', 'PUB', 'EDU', 'HEALTH'].includes(byIdBatch.get('npk-edge-sales').ksicCode));
+  assert.equal(byIdBatch.get('npk-edge-agri').ksicCode, 'UTIL');
+
+  // 10b. Full 360-persona CLI round-trip: --export-nemotron -> --import --out -> --check --file
+  const rtDir = fs.mkdtempSync(path.join(os.tmpdir(), 'koop-rt360-'));
+  try {
+    const rtJsonl = path.join(rtDir, 'all360.jsonl');
+    const rtCompact = path.join(rtDir, 'all360-compact.json');
+    const expCli = JSON.parse(execFileSync('node', ['scripts/import-kr-personas.mjs', '--export-nemotron', rtJsonl], { cwd: REPO_ROOT, encoding: 'utf8' }));
+    assert.equal(expCli.ok, true);
+    assert.equal(expCli.count, 360);
+    const impCli = JSON.parse(execFileSync('node', ['scripts/import-kr-personas.mjs', '--import', rtJsonl, '--out', rtCompact, '--license', 'CC-BY-4.0'], { cwd: REPO_ROOT, encoding: 'utf8' }));
+    assert.equal(impCli.ok, true);
+    assert.equal(impCli.importedCount, 360);
+    const chkCli = JSON.parse(execFileSync('node', ['scripts/import-kr-personas.mjs', '--check', '--file', rtCompact], { cwd: REPO_ROOT, encoding: 'utf8' }));
+    assert.equal(chkCli.ok, true);
+    assert.equal(chkCli.metrics.pgmViolations, 0);
+    assert.equal(chkCli.metrics.uniqueProseCount, 360);
+
+    const origCorpus = loadPersonaCorpus();
+    const rtCorpus = loadPersonaCorpus(rtCompact);
+    let empFlips = 0;
+    let officeSeen = 0;
+    for (const origP of origCorpus.personas) {
+      const rtP = rtCorpus.byId.get(origP.id);
+      assert.ok(rtP, `round-trip missing ${origP.id}`);
+      if (origP.job === '일반 사무직') {
+        officeSeen += 1;
+        assert.equal(rtP.employed, true, `일반 사무직 ${origP.id} flipped to unemployed`);
+      }
+      if (Boolean(origP.employed) !== Boolean(rtP.employed)) empFlips += 1;
+    }
+    assert.ok(officeSeen > 0, 'expected 일반 사무직 personas in corpus');
+    assert.equal(empFlips, 0, `expected 0 employment flips across 360 round-trip, got ${empFlips}`);
+  } finally {
+    fs.rmSync(rtDir, { recursive: true, force: true });
+  }
+
+  // 10c. exportPersonasToNemotronJsonl on hydrated v2 corpora (loadPersonaCorpus & buildDeepPersonaCorpus hydrated)
+  const expFromLoaded = exportPersonasToNemotronJsonl(loadPersonaCorpus());
+  const loadedLines = expFromLoaded.trim().split('\n');
+  assert.equal(loadedLines.length, 360);
+  assert.equal(JSON.parse(loadedLines[0]).uuid, 'kr-p-001');
+  assert.ok(!BANNED_RE.test(expFromLoaded));
+
+  const hydratedBuilt = buildDeepPersonaCorpus({ seed: 2026, count: 360, format: 'hydrated' });
+  const expFromHydrated = exportPersonasToNemotronJsonl(hydratedBuilt);
+  const hydratedLines = expFromHydrated.trim().split('\n');
+  assert.equal(hydratedLines.length, 360);
+  assert.equal(JSON.parse(hydratedLines[0]).uuid, 'kr-p-001');
+  assert.ok(!BANNED_RE.test(expFromHydrated));
+
+  // 10d. Non-string parsed.name mixed batch does NOT poison valid rows
+  const nonStrBatch = [
+    JSON.stringify({ uuid: 'pol-arr-1', name: ['이재명'], age: 40, sex: '남성', province: '경기도' }),
+    JSON.stringify({ uuid: 'bad-num-1', name: 12345, age: 32, sex: '여성', province: '서울특별시' }),
+    JSON.stringify({ uuid: 'good-row-1', name: '김서윤', age: 29, sex: '여성', province: '부산광역시', occupation: '일반 사무직' }),
+  ].join('\n');
+  const nonStrImp = importPersonasFromJsonl(nonStrBatch, { license: 'CC-BY-4.0', source: 'non-str-name' });
+  assert.equal(nonStrImp.ok, true);
+  assert.equal(nonStrImp.importedCount, 1);
+  assert.equal(nonStrImp.rejectedPolitician, 1);
+  assert.equal(nonStrImp.rejectedMalformed, 1);
+  assert.equal(nonStrImp.corpus.personas[0].id, 'good-row-1');
+
+  // 10e. persona-corpus.mjs sparse-array DoS, inherited prototype filter, throwing Proxy, prototype-key stats
+  const sparseSido = [];
+  sparseSido[50_000_000] = '서울';
+  const spT0 = Date.now();
+  const spMatched = filterDeepPersonas({ sido: sparseSido });
+  const spElapsed = Date.now() - spT0;
+  assert.equal(spMatched.length, 67);
+  assert.ok(spElapsed < 50, `sparse-array filter must finish in < 50 ms, took ${spElapsed} ms`);
+
+  const inheritedFilter = Object.create({ sido: '서울' });
+  assert.equal(filterDeepPersonas(inheritedFilter).length, 360, 'inherited prototype properties must be ignored');
+
+  const throwingProxyDesc = new Proxy({}, { getOwnPropertyDescriptor() { throw new Error('RAW_PROXY_ERR'); } });
+  const throwingProxyGet = new Proxy({ sido: '서울' }, { get() { throw new Error('RAW_PROXY_GET'); } });
+  const throwingProxyArr = new Proxy([], { ownKeys() { throw new Error('RAW_PROXY_KEYS'); } });
+  const revFilter = Proxy.revocable({}, {});
+  revFilter.revoke();
+  for (const badFilter of [throwingProxyDesc, throwingProxyGet, { sido: throwingProxyArr }, revFilter.proxy]) {
+    assert.throws(
+      () => filterDeepPersonas(badFilter),
+      err => err instanceof TypeError && err.message === 'invalid persona filter',
+      'hostile proxy filter must throw clean TypeError(invalid persona filter)',
+    );
+  }
+
+  const protoStrat = computeKosisStratificationReport([
+    { sido: 'toString', gu: 'constructor', incomeTier: '__proto__', housingTenure: 'valueOf', ageBand: '30-39', sex: '남성' },
+    { sido: '서울', gu: '강남구', incomeTier: 'mid', housingTenure: 'jeonse', ageBand: '30-39', sex: '남성' },
+  ]);
+  assert.equal(Object.hasOwn(protoStrat.sidoCounts, 'toString'), false);
+  assert.equal(Object.hasOwn(protoStrat.seoulGuCounts, 'constructor'), false);
+  assert.equal(Object.hasOwn(protoStrat.incomeTierCounts, '__proto__'), false);
+  assert.equal(protoStrat.sidoCounts['서울'], 1);
+
+  const statsTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'koop-proto-stats-'));
+  try {
+    const statsTmpFile = path.join(statsTmpDir, 'proto.json');
+    fs.writeFileSync(statsTmpFile, JSON.stringify({
+      schema: 'custom/1',
+      personas: [
+        { id: 'p-proto-1', sido: 'toString', gu: 'constructor', incomeTier: 'valueOf' },
+        { id: 'p-proto-2', sido: '부산', gu: null, incomeTier: 'mid' },
+      ],
+    }), 'utf8');
+    const pStats = getPersonaCorpusStats(statsTmpFile);
+    assert.equal(Object.hasOwn(pStats.sidoCounts, 'toString'), false);
+    assert.equal(Object.hasOwn(pStats.seoulGuCounts, 'constructor'), false);
+    assert.equal(pStats.sidoCounts['부산'], 1);
+    for (const v of Object.values(pStats.sidoCounts)) {
+      assert.equal(typeof v, 'number');
+    }
+  } finally {
+    fs.rmSync(statsTmpDir, { recursive: true, force: true });
+  }
+
+  // 10f. Malformed / non-UTF-8 percent-encoding HTTP 400 on mind-service.mjs GET /personas/sample
+  const msEnc = new MindService();
+  const srvEnc = await serve(msEnc, 0);
+  const encPort = srvEnc.address().port;
+  try {
+    for (const badPath of [
+      '/personas/sample?id=%FF',
+      '/personas/sample?id=%C0%AF',
+      '/personas/sample?id=%E2%80',
+      '/personas/sample?id=%ED%A0%80',
+      '/personas/sample?id=%ZZ',
+      '/personas/sample?id=kr-p-001%2',
+      '/personas/sample?id=kr-p-001%',
+      '/personas/sample?%ZZ=1',
+      '/personas/sample?%FF=1',
+    ]) {
+      const rBad = await httpReq(encPort, 'GET', badPath);
+      assert.equal(rBad.status, 400, `expected 400 for ${badPath}, got ${rBad.status}`);
+      assert.equal(rBad.json.error, 'bad_request');
+      assert.equal(rBad.json.detail, 'malformed query encoding');
+    }
+    // Valid percent-encodings must NOT fail with malformed query encoding
+    const rValidHangul = await httpReq(encPort, 'GET', '/personas/sample?id=%ED%95%9C%EA%B8%80');
+    assert.equal(rValidHangul.status, 404);
+    const rValidEmoji = await httpReq(encPort, 'GET', '/personas/sample?id=%F0%9F%98%80');
+    assert.equal(rValidEmoji.status, 404);
+    const rValidEscPct = await httpReq(encPort, 'GET', '/personas/sample?id=%25FF');
+    assert.equal(rValidEscPct.status, 404);
+    const rValidPlus = await httpReq(encPort, 'GET', '/personas/sample?id=kr-p-001+&format=prose&&');
+    assert.equal(rValidPlus.status, 200);
+    assert.equal(rValidPlus.json.id, 'kr-p-001');
+  } finally {
+    srvEnc.close();
+  }
+}
+
+console.log(`decision-studio-ppi ok (10/10 sections, ${Date.now() - t0} ms)`);

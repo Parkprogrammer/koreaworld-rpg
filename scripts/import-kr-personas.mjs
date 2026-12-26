@@ -103,6 +103,12 @@ const VALID_HOUSING_TYPES = new Set(HOUSING_TYPES);
 const VALID_MARITAL_STATUSES = new Set(MARITAL_STATUSES);
 const VALID_EDUCATION_LEVELS = new Set(EDUCATION_LEVELS);
 const VALID_REGISTERS = new Set(['해체', '해요체', '하십시오체', '서비스경어']);
+const VALID_EMPLOYMENT_STATUSES = new Set(['employed', 'student', 'retired', 'homemaker', 'jobseeker']);
+const WHITE_COLLAR_KSCO = new Set(['관리자', '전문가', '사무']);
+const KSIC_ALLOWED_MACHINE = new Set(['UTIL', 'MFG', 'CON', 'TRANS', 'BIZ']);
+const KSIC_ALLOWED_CRAFT = new Set(['UTIL', 'MFG', 'CON', 'TRADE', 'FOOD', 'PERS']);
+const KSIC_FORBIDDEN_SALES = new Set(['CON', 'PRO', 'PUB', 'EDU', 'HEALTH']);
+const UNEMPLOYED_OCC_RE = /(?:^|[\s,/(])무직(?:자)?(?:$|[\s,/)])|학생|대학원생|은퇴|주부|가사|구직|취업\s*준비|미취업|\b(?:unemployed|retired|student|homemaker|job\s*seeker|jobseeker)\b/i;
 
 const BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']', 'g');
 const HAS_BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']');
@@ -215,32 +221,55 @@ function loadKosisReferenceShares() {
   return { provinces: kt.provinces, sidoShares };
 }
 
+function incSafeCount(map, key) {
+  if (typeof key !== 'string' || !key || FORBIDDEN_OBJECT_KEYS.has(key)) return;
+  map[key] = (Object.hasOwn(map, key) ? map[key] : 0) + 1;
+}
+
+function toPlainCountObj(nullProtoMap) {
+  const out = {};
+  for (const k of Object.keys(nullProtoMap)) {
+    if (FORBIDDEN_OBJECT_KEYS.has(k)) continue;
+    out[k] = nullProtoMap[k];
+  }
+  return out;
+}
+
 export function computeKosisStratificationReport(personas) {
   const n = Array.isArray(personas) ? personas.length : 0;
-  const sidoCounts = {};
-  const seoulGuCounts = {};
+  const sidoCountsMap = Object.create(null);
+  const seoulGuCountsMap = Object.create(null);
   const ageBandCounts = Object.fromEntries(AGE_BANDS_6.map(b => [b, 0]));
   const sexCounts = { '남성': 0, '여성': 0 };
-  const incomeTierCounts = {};
-  const housingTenureCounts = {};
-  const housingTypeCounts = {};
-  const maritalStatusCounts = {};
-  const educationLevelCounts = {};
-  const householdTypeCounts = {};
+  const incomeTierCountsMap = Object.create(null);
+  const housingTenureCountsMap = Object.create(null);
+  const housingTypeCountsMap = Object.create(null);
+  const maritalStatusCountsMap = Object.create(null);
+  const educationLevelCountsMap = Object.create(null);
+  const householdTypeCountsMap = Object.create(null);
 
   for (const p of (personas || [])) {
     if (!p || typeof p !== 'object') continue;
-    if (p.sido) sidoCounts[p.sido] = (sidoCounts[p.sido] || 0) + 1;
-    if (p.gu) seoulGuCounts[p.gu] = (seoulGuCounts[p.gu] || 0) + 1;
-    if (p.ageBand && Object.hasOwn(ageBandCounts, p.ageBand)) ageBandCounts[p.ageBand] += 1;
-    if (p.sex && Object.hasOwn(sexCounts, p.sex)) sexCounts[p.sex] += 1;
-    if (p.incomeTier) incomeTierCounts[p.incomeTier] = (incomeTierCounts[p.incomeTier] || 0) + 1;
-    if (p.housingTenure) housingTenureCounts[p.housingTenure] = (housingTenureCounts[p.housingTenure] || 0) + 1;
-    if (p.housingType) housingTypeCounts[p.housingType] = (housingTypeCounts[p.housingType] || 0) + 1;
-    if (p.maritalStatus) maritalStatusCounts[p.maritalStatus] = (maritalStatusCounts[p.maritalStatus] || 0) + 1;
-    if (p.educationLevel) educationLevelCounts[p.educationLevel] = (educationLevelCounts[p.educationLevel] || 0) + 1;
-    if (p.householdType) householdTypeCounts[p.householdType] = (householdTypeCounts[p.householdType] || 0) + 1;
+    incSafeCount(sidoCountsMap, p.sido);
+    incSafeCount(seoulGuCountsMap, p.gu);
+    if (typeof p.ageBand === 'string' && Object.hasOwn(ageBandCounts, p.ageBand)) ageBandCounts[p.ageBand] += 1;
+    if (typeof p.sex === 'string' && Object.hasOwn(sexCounts, p.sex)) sexCounts[p.sex] += 1;
+    incSafeCount(incomeTierCountsMap, p.incomeTier);
+    incSafeCount(housingTenureCountsMap, p.housingTenure);
+    incSafeCount(housingTypeCountsMap, p.housingType);
+    incSafeCount(maritalStatusCountsMap, p.maritalStatus);
+    incSafeCount(educationLevelCountsMap, p.educationLevel);
+    incSafeCount(householdTypeCountsMap, p.householdType);
   }
+
+  const sidoCounts = toPlainCountObj(sidoCountsMap);
+  const seoulGuCounts = toPlainCountObj(seoulGuCountsMap);
+  const incomeTierCounts = toPlainCountObj(incomeTierCountsMap);
+  const housingTenureCounts = toPlainCountObj(housingTenureCountsMap);
+  const housingTypeCounts = toPlainCountObj(housingTypeCountsMap);
+  const maritalStatusCounts = toPlainCountObj(maritalStatusCountsMap);
+  const educationLevelCounts = toPlainCountObj(educationLevelCountsMap);
+  const householdTypeCounts = toPlainCountObj(householdTypeCountsMap);
 
   let kosisAgeBandTvd = 0;
   if (n > 0) {
@@ -740,27 +769,88 @@ function normalizeExternalRow(row, idx, psycheParams, tables, sourceName) {
   const educationLevel = normalizeEducationLevel(row.educationLevel || row.education_level || '', age);
 
   const occ = scrubPersonaText(row.occupation || row.job || '', 48);
-  const employed = row.employed !== undefined
-    ? Boolean(row.employed)
-    : !(occ.includes('학생') || occ.includes('무직') || occ.includes('은퇴') || occ.includes('주부') || occ.includes('구직'));
+  const rawEmpStatus = scrubPersonaText(row.employmentStatus || row.employment_status || '', 24).toLowerCase();
+  const hasExplicitEmpStatus = VALID_EMPLOYMENT_STATUSES.has(rawEmpStatus);
+  let employed;
+  if (typeof row.employed === 'boolean') {
+    employed = row.employed;
+  } else if (hasExplicitEmpStatus) {
+    employed = rawEmpStatus === 'employed';
+  } else {
+    employed = !UNEMPLOYED_OCC_RE.test(occ);
+  }
   let employmentStatus = 'employed';
   if (!employed) {
-    if (occ.includes('학생') && age <= 26) employmentStatus = 'student';
-    else if (occ.includes('은퇴') || age >= 65) employmentStatus = 'retired';
-    else if (occ.includes('주부') || occ.includes('가사')) employmentStatus = maritalStatus === '기혼' ? 'homemaker' : 'jobseeker';
-    else employmentStatus = 'jobseeker';
+    if (hasExplicitEmpStatus && rawEmpStatus !== 'employed') {
+      employmentStatus = rawEmpStatus;
+    } else if (/(?:학생|대학원생|\bstudent\b)/i.test(occ) && (age <= 26 || occ.includes('대학원생'))) {
+      employmentStatus = 'student';
+    } else if (/(?:은퇴|\bretired\b)/i.test(occ) || age >= 65) {
+      employmentStatus = 'retired';
+    } else if (/(?:주부|가사|\bhomemaker\b)/i.test(occ)) {
+      employmentStatus = maritalStatus === '기혼' ? 'homemaker' : 'jobseeker';
+    } else {
+      employmentStatus = 'jobseeker';
+    }
   }
-  const job = occ || (employed ? '직장인' : (employmentStatus === 'retired' ? '은퇴자' : (employmentStatus === 'student' ? '대학생' : '구직자')));
+  let job = occ || (employed ? '직장인' : (employmentStatus === 'retired' ? '은퇴자' : (employmentStatus === 'student' ? '대학생' : (employmentStatus === 'homemaker' ? '주부' : '구직자'))));
+
+  if (employmentStatus === 'student') {
+    if (educationLevel === '중졸이하' || educationLevel === '대학원') {
+      employmentStatus = 'jobseeker';
+      if (job === '대학생' || job === '대학원생') job = '구직자';
+    } else if (educationLevel === '대졸' && job === '대학생') {
+      if (age <= 26) {
+        job = '대학원생';
+      } else {
+        employmentStatus = 'jobseeker';
+        job = '구직자';
+      }
+    } else if (age > 26 && job === '대학생') {
+      employmentStatus = 'jobseeker';
+      job = '구직자';
+    }
+  }
+
   let ksco = employed ? (tables.ksco.includes(row.ksco) ? row.ksco : tables.ksco[hashStr(key + ':ksco') % tables.ksco.length]) : null;
   if (employed && ksco === '관리자' && age < 32) ksco = '사무';
   if (employed && sido === '서울' && ksco === '농림어업') ksco = '서비스';
   const ksicIdx = hashStr(key + ':ksic') % tables.ksic.length;
-  let ksic = employed ? (tables.ksic.includes(row.ksic) ? row.ksic : tables.ksic[ksicIdx]) : null;
-  let ksicCode = employed ? (ksic ? tables.ksicCode[tables.ksic.indexOf(ksic)] || tables.ksicCode[ksicIdx] : tables.ksicCode[ksicIdx]) : null;
-  if (employed && ksco === '농림어업') {
-    ksicCode = 'UTIL';
-    const uIdx = tables.ksicCode.indexOf('UTIL');
-    if (uIdx >= 0) ksic = tables.ksic[uIdx];
+  let ksic = null;
+  let ksicCode = null;
+  if (employed) {
+    if (typeof row.ksic === 'string' && tables.ksic.includes(row.ksic)) {
+      const idxHit = tables.ksic.indexOf(row.ksic);
+      ksic = tables.ksic[idxHit];
+      ksicCode = tables.ksicCode[idxHit];
+    } else if (typeof row.ksicCode === 'string' && tables.ksicCode.includes(row.ksicCode)) {
+      const idxHit = tables.ksicCode.indexOf(row.ksicCode);
+      ksic = tables.ksic[idxHit];
+      ksicCode = tables.ksicCode[idxHit];
+    } else {
+      ksic = tables.ksic[ksicIdx];
+      ksicCode = tables.ksicCode[ksicIdx];
+    }
+    const pickCompatibleKsic = predicate => {
+      const allowedIndices = [];
+      for (let ki = 0; ki < tables.ksicCode.length; ki++) {
+        if (predicate(tables.ksicCode[ki])) allowedIndices.push(ki);
+      }
+      if (allowedIndices.length > 0) {
+        const chosen = allowedIndices[hashStr(key + ':ksic_compat') % allowedIndices.length];
+        ksic = tables.ksic[chosen];
+        ksicCode = tables.ksicCode[chosen];
+      }
+    };
+    if (ksco === '농림어업' && ksicCode !== 'UTIL') {
+      pickCompatibleKsic(c => c === 'UTIL');
+    } else if (ksco === '장치조작' && !KSIC_ALLOWED_MACHINE.has(ksicCode)) {
+      pickCompatibleKsic(c => KSIC_ALLOWED_MACHINE.has(c));
+    } else if (ksco === '기능원' && !KSIC_ALLOWED_CRAFT.has(ksicCode)) {
+      pickCompatibleKsic(c => KSIC_ALLOWED_CRAFT.has(c));
+    } else if (ksco === '판매' && KSIC_FORBIDDEN_SALES.has(ksicCode)) {
+      pickCompatibleKsic(c => !KSIC_FORBIDDEN_SALES.has(c));
+    }
   }
 
   const famStr = String(row.family_type || row.household_type || row.householdType || '');
@@ -774,9 +864,10 @@ function normalizeExternalRow(row, idx, psycheParams, tables, sourceName) {
     else householdType = 'single_earner_family';
   }
   const isSingleHh = householdType === 'single_youth' || householdType === 'single_senior';
+  const rawFz = Number(row.fz ?? row.household_size);
   const fz = isSingleHh
     ? 1
-    : (Number.isInteger(row.fz) && row.fz >= 2 && row.fz <= 8 ? row.fz : 2);
+    : (Number.isInteger(rawFz) && rawFz >= 2 && rawFz <= 8 ? rawFz : 2);
   if (employmentStatus === 'homemaker' && (maritalStatus !== '기혼' || fz === 1)) {
     employmentStatus = 'jobseeker';
   }
@@ -800,26 +891,49 @@ function normalizeExternalRow(row, idx, psycheParams, tables, sourceName) {
 
   const speechRegister = VALID_REGISTERS.has(row.speechRegister) ? row.speechRegister : (age >= 60 ? '하십시오체' : '해요체');
 
-  let hobbies = [];
+  let rawHobbies = [];
   if (Array.isArray(row.hobbies)) {
-    hobbies = row.hobbies.map(h => scrubPersonaText(h, 24)).filter(Boolean);
+    rawHobbies = row.hobbies.map(h => scrubPersonaText(h, 24)).filter(Boolean);
   } else if (typeof row.hobbies_and_interests === 'string' && row.hobbies_and_interests.trim()) {
-    hobbies = row.hobbies_and_interests.split(/[,/]/).map(h => scrubPersonaText(h, 24)).filter(Boolean);
+    rawHobbies = row.hobbies_and_interests.split(/[,/]/).map(h => scrubPersonaText(h, 24)).filter(Boolean);
   }
+  const isAllowedHobby = h => {
+    if (h === '골프' && (age < 28 || incomeTier === 'low' || householdType === 'student_jobseeker' || (!employed && age < 50))) {
+      return false;
+    }
+    if (h === '육아커뮤니티' && (age < 25 || age > 52 || maritalStatus === '미혼' || fz < 3)) {
+      return false;
+    }
+    if (h === '부동산관심' && (age < 25 || (incomeTier === 'low' && age < 30))) {
+      return false;
+    }
+    if (h === '주식투자' && (age < 21 || (employmentStatus === 'student' && incomeTier === 'low') || (age >= 75 && incomeTier === 'low'))) {
+      return false;
+    }
+    return true;
+  };
   const uniqHobbies = [];
-  for (const h of hobbies) {
+  for (const h of rawHobbies) {
+    if (!isAllowedHobby(h)) continue;
     if (!uniqHobbies.includes(h)) uniqHobbies.push(h);
     if (uniqHobbies.length === 3) break;
   }
-  for (const fb of ['독서', '산책']) {
+  for (const fb of ['독서', '산책', '음악감상']) {
     if (uniqHobbies.length >= 2) break;
     if (!uniqHobbies.includes(fb)) uniqHobbies.push(fb);
   }
-  hobbies = uniqHobbies;
+  const hobbies = uniqHobbies;
 
   const skills = normalizeSkills(row, employed);
   const rawGoal = scrubPersonaText(row.careerGoal || row.career_goals_and_ambitions || '', 48);
-  const careerGoal = rawGoal || (employed ? '경력 성장과 생활 안정' : '안정된 일상과 새 기회 준비');
+  let careerGoal = rawGoal || (employed ? '경력 성장과 생활 안정' : '안정된 일상과 새 기회 준비');
+  if (housingTenure === 'owner' && /전세 자금|내 집/.test(careerGoal)) {
+    careerGoal = employed ? '경력 성장과 주거 안정 유지' : '안정된 일상과 자산 관리';
+  }
+  if ((fz === 1 || maritalStatus === '미혼') && /자녀/.test(careerGoal)) {
+    careerGoal = employed ? '직무 전문성 강화와 생활 안정' : '안정된 일상과 자기 계발';
+  }
+  careerGoal = scrubPersonaText(careerGoal, 48) || '안정된 일상과 새 기회 준비';
 
   const workH = employed ? 40 : 0;
   const commH = employed ? (sido === '서울' || sido === '경기' ? 0.9 : 0.5) : 0;
@@ -913,11 +1027,15 @@ function normalizeExternalRow(row, idx, psycheParams, tables, sourceName) {
   for (const ev of rawBh) {
     if (ev && typeof ev === 'object' && BEHAVIORAL_DOMAINS.includes(ev.domain)) {
       const allowed = DOMAIN_ACTIONS[ev.domain] || [];
-      if (allowed.includes(ev.action)) {
+      let action = ev.action;
+      if (ev.domain === 'commute' && action === 'remote_wfh' && (!employed || !WHITE_COLLAR_KSCO.has(ksco))) {
+        action = 'subway_bus';
+      }
+      if (allowed.includes(action)) {
         bhByDomain.set(ev.domain, {
           t: Number.isFinite(Number(ev.t)) ? Number(ev.t) : -60,
           domain: ev.domain,
-          action: ev.action,
+          action,
           outcome: roundN(cl(Number(ev.outcome) || 0, -1, 1), 3),
           magnitude: roundN(cl(Number(ev.magnitude) || 0.5, 0, 1), 3),
           context: scrubPersonaText(ev.context || 'imported_history', 40),
@@ -1012,6 +1130,7 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
   const lines = String(jsonlText || '').split(/\r?\n/);
   const personas = [];
   const seenIds = new Set();
+  const seenProse = new Set();
   let rejectedPii = 0;
   let rejectedMalformed = 0;
   let rejectedForbiddenKeys = 0;
@@ -1084,6 +1203,20 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
       continue;
     }
 
+    if (parsed.name !== undefined && parsed.name !== null && typeof parsed.name !== 'string') {
+      const coercedName = Array.isArray(parsed.name)
+        ? parsed.name.map(x => String(x ?? '')).join('')
+        : String(parsed.name);
+      if (isBlockedPublicFigureName(coercedName) || isBlockedPublicFigureName(scrubPersonaText(coercedName, 40))) {
+        rejectedPolitician += 1;
+        rejectionReasons.push({ line: lineNo + 1, reason: 'blocked_politician_name' });
+      } else {
+        rejectedMalformed += 1;
+        rejectionReasons.push({ line: lineNo + 1, reason: 'non_string_name' });
+      }
+      continue;
+    }
+
     const rawName = typeof parsed.name === 'string' ? parsed.name : '';
     const candName = scrubPersonaText(rawName, 24);
     if ((rawName && isBlockedPublicFigureName(rawName)) || (candName && isBlockedPublicFigureName(candName))) {
@@ -1093,6 +1226,11 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
     }
 
     const normalized = normalizeExternalRow(parsed, personas.length, psycheParams, tables, sourceName);
+    if (isBlockedPublicFigureName(normalized.name)) {
+      rejectedPolitician += 1;
+      rejectionReasons.push({ line: lineNo + 1, reason: 'blocked_politician_name' });
+      continue;
+    }
     if (FORBIDDEN_OBJECT_KEYS.has(normalized.id)) {
       rejectedForbiddenKeys += 1;
       rejectionReasons.push({ line: lineNo + 1, reason: 'forbidden_id' });
@@ -1103,7 +1241,26 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
       rejectionReasons.push({ line: lineNo + 1, reason: 'duplicate_id' });
       continue;
     }
+
+    const baseProse = scrubPersonaText(normalized.narratives?.persona || '', 180)
+      || `${normalized.sido}에 거주하는 ${normalized.age}세 시민입니다.`;
+    let finalProse = baseProse;
+    if (seenProse.has(finalProse)) {
+      const locTag = normalized.gu ? `서울 ${normalized.gu}` : normalized.sido;
+      let suffixIdx = 1;
+      while (seenProse.has(finalProse)) {
+        const suffix = suffixIdx === 1
+          ? ` (${locTag}, ${normalized.age}세 ${normalized.name}, 식별 ${normalized.id})`
+          : ` (${locTag}, ${normalized.name}, 식별 ${normalized.id}, 순번 ${suffixIdx})`;
+        const maxBase = Math.max(16, 180 - suffix.length);
+        finalProse = scrubPersonaText(`${sliceUtf16Safe(baseProse, maxBase).trim()}${suffix}`, 180);
+        suffixIdx += 1;
+      }
+    }
+    normalized.narratives.persona = finalProse;
+
     seenIds.add(normalized.id);
+    seenProse.add(finalProse);
     personas.push(normalized);
   }
 
@@ -1149,8 +1306,27 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
     ? encodeCompactCorpus({ ...corpus, schema: SCHEMA_V2, version: 2 })
     : null;
 
+  const compactValidation = compactCorpus
+    ? validatePersonaCorpus(compactCorpus, { strictStratification: false, maxBytes: null })
+    : { ok: false, errors: ['no valid personas imported'], metrics: { pgmViolations: 0 } };
+
+  const allErrors = [
+    ...(validation.errors || []),
+    ...((compactValidation.errors || []).filter(e => !(validation.errors || []).includes(e))),
+  ];
+  const combinedOk = personas.length > 0
+    && validation.ok
+    && compactValidation.ok
+    && (compactValidation.metrics?.pgmViolations ?? 0) === 0;
+  const mergedValidation = {
+    ...compactValidation,
+    ok: combinedOk,
+    errors: allErrors.slice(0, 30),
+    errorCount: allErrors.length,
+  };
+
   return {
-    ok: personas.length > 0 && validation.ok,
+    ok: combinedOk,
     importedCount: personas.length,
     rejectedPii,
     rejectedMalformed,
@@ -1162,7 +1338,8 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
     license,
     source: sourceName,
     stratification: strat,
-    validation,
+    validation: mergedValidation,
+    compactValidation,
     corpus,
     compactCorpus,
   };
@@ -1172,7 +1349,14 @@ export function exportPersonasToNemotronJsonl(corpus) {
   if (!corpus || typeof corpus !== 'object' || Array.isArray(corpus)) {
     throw new TypeError('corpus must be a plain object');
   }
-  const hydrated = (corpus.schema === SCHEMA_V2 || corpus.schema === SCHEMA_V1)
+  const isCompactEncoded = (
+    corpus.schema === SCHEMA_V2
+    && Object.hasOwn(corpus, 'dict')
+    && corpus.dict
+    && typeof corpus.dict === 'object'
+    && !Array.isArray(corpus.dict)
+  );
+  const hydrated = isCompactEncoded
     ? decodeCompactCorpus(corpus, { includeInterview: false })
     : corpus;
   const list = Array.isArray(hydrated.personas) ? hydrated.personas : [];
@@ -1183,6 +1367,8 @@ export function exportPersonasToNemotronJsonl(corpus) {
     const narr = (p.narratives && p.narratives.persona && p.narratives.professional && p.narratives.dailyCivic)
       ? p.narratives
       : composeKoreanNarratives(p);
+    const isSingleHh = p.householdType === 'single_youth' || p.householdType === 'single_senior';
+    const householdSize = Number.isInteger(p.fz) && p.fz >= 1 ? p.fz : (isSingleHh ? 1 : 2);
     const row = {
       uuid: scrubPersonaText(p.id, 64),
       name: scrubPersonaText(p.name, 40),
@@ -1194,8 +1380,11 @@ export function exportPersonasToNemotronJsonl(corpus) {
       marital_status: p.maritalStatus || '미혼',
       education_level: p.educationLevel || '대졸',
       household_type: p.householdType,
+      household_size: householdSize,
       housing_type: p.housingType || '아파트',
       housing_tenure: p.housingTenure,
+      employed: Boolean(p.employed),
+      employment_status: p.employmentStatus || (p.employed ? 'employed' : 'jobseeker'),
       occupation: p.job,
       ksco: p.ksco ?? null,
       ksic: p.ksic ?? null,

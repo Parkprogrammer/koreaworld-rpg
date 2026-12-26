@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   SCHEMA_V1,
   SCHEMA_V2,
+  FORBIDDEN_OBJECT_KEYS,
   cleanZero,
   decodeCompactCorpus,
 } from './persona-modules/codec-compact.mjs';
@@ -349,16 +350,50 @@ export function cloneDeepPersonaForMind(persona) {
   };
 }
 
+const ARRAY_INDEX_KEY_RE = /^(?:0|[1-9]\d{0,9})$/;
+
 function toFilterList(raw) {
   if (raw === undefined || raw === null) return null;
-  const arr = Array.isArray(raw) ? raw : [raw];
+  let isArr;
+  try {
+    isArr = Array.isArray(raw);
+  } catch {
+    throw new TypeError('invalid persona filter');
+  }
+  if (!isArr) {
+    if (typeof raw === 'string' && raw.trim()) return [raw.trim()];
+    return null;
+  }
+  let keys;
+  try {
+    keys = Object.keys(raw);
+  } catch {
+    throw new TypeError('invalid persona filter');
+  }
   const out = [];
-  for (let i = 0; i < arr.length && out.length < 32; i++) {
-    if (!Object.hasOwn(arr, i)) continue;
-    const v = arr[i];
+  const maxInspect = Math.min(keys.length, 256);
+  for (let i = 0; i < maxInspect && out.length < 32; i++) {
+    const k = keys[i];
+    if (!ARRAY_INDEX_KEY_RE.test(k)) continue;
+    let v;
+    try {
+      if (!Object.hasOwn(raw, k)) continue;
+      v = raw[k];
+    } catch {
+      throw new TypeError('invalid persona filter');
+    }
     if (typeof v === 'string' && v.trim()) out.push(v.trim());
   }
   return out.length > 0 ? out : null;
+}
+
+function readOwnFilterProp(f, key) {
+  try {
+    if (!Object.hasOwn(f, key)) return undefined;
+    return f[key];
+  } catch {
+    throw new TypeError('invalid persona filter');
+  }
 }
 
 function normalizeSidoFilter(val) {
@@ -396,32 +431,53 @@ export function filterDeepPersonas(filter = {}, filePath = DEFAULT_PERSONA_CORPU
   const corpus = loadPersonaCorpus(filePath);
   const f = filter && typeof filter === 'object' ? filter : {};
 
-  const sidos = toFilterList(f.sido)?.map(normalizeSidoFilter);
-  const gus = toFilterList(f.gu)?.map(normalizeGuFilter);
-  const rawAgeBands = toFilterList(f.ageBand);
+  let sidos;
+  let gus;
   let ageBands = null;
-  if (rawAgeBands) {
-    ageBands = [];
-    for (const ab of rawAgeBands) {
-      if (ab === '60+') {
-        ageBands.push('60-69', '70+');
-      } else {
-        ageBands.push(ab);
+  let sexes;
+  let incomeTiers;
+  let housingTenures;
+  let housingTypes;
+  let maritalStatuses;
+  let educationLevels;
+  let householdTypes;
+  let ksics;
+  let kscos;
+  let registers;
+  let roles;
+  let employedFilter;
+  try {
+    sidos = toFilterList(readOwnFilterProp(f, 'sido'))?.map(normalizeSidoFilter);
+    gus = toFilterList(readOwnFilterProp(f, 'gu'))?.map(normalizeGuFilter);
+    const rawAgeBands = toFilterList(readOwnFilterProp(f, 'ageBand'));
+    if (rawAgeBands) {
+      ageBands = [];
+      for (const ab of rawAgeBands) {
+        if (ab === '60+') {
+          ageBands.push('60-69', '70+');
+        } else {
+          ageBands.push(ab);
+        }
       }
     }
+    sexes = toFilterList(readOwnFilterProp(f, 'sex'))?.map(normalizeSexFilter);
+    incomeTiers = toFilterList(readOwnFilterProp(f, 'incomeTier'));
+    housingTenures = toFilterList(readOwnFilterProp(f, 'housingTenure'))?.map(normalizeTenureFilter);
+    housingTypes = toFilterList(readOwnFilterProp(f, 'housingType'));
+    maritalStatuses = toFilterList(readOwnFilterProp(f, 'maritalStatus'));
+    educationLevels = toFilterList(readOwnFilterProp(f, 'educationLevel'));
+    householdTypes = toFilterList(readOwnFilterProp(f, 'householdType'));
+    const rawKsics = toFilterList(readOwnFilterProp(f, 'ksic')) || toFilterList(readOwnFilterProp(f, 'ksicCode'));
+    ksics = rawKsics?.map(x => String(x).toUpperCase());
+    kscos = toFilterList(readOwnFilterProp(f, 'ksco'));
+    registers = toFilterList(readOwnFilterProp(f, 'speechRegister'));
+    roles = toFilterList(readOwnFilterProp(f, 'role'))?.map(x => String(x).toLowerCase());
+    const rawEmployed = readOwnFilterProp(f, 'employed');
+    employedFilter = typeof rawEmployed === 'boolean' ? rawEmployed : null;
+  } catch (err) {
+    if (err instanceof TypeError && err.message === 'invalid persona filter') throw err;
+    throw new TypeError('invalid persona filter');
   }
-  const sexes = toFilterList(f.sex)?.map(normalizeSexFilter);
-  const incomeTiers = toFilterList(f.incomeTier);
-  const housingTenures = toFilterList(f.housingTenure)?.map(normalizeTenureFilter);
-  const housingTypes = toFilterList(f.housingType);
-  const maritalStatuses = toFilterList(f.maritalStatus);
-  const educationLevels = toFilterList(f.educationLevel);
-  const householdTypes = toFilterList(f.householdType);
-  const ksics = toFilterList(f.ksic || f.ksicCode)?.map(x => String(x).toUpperCase());
-  const kscos = toFilterList(f.ksco);
-  const registers = toFilterList(f.speechRegister);
-  const roles = toFilterList(f.role)?.map(x => String(x).toLowerCase());
-  const employedFilter = typeof f.employed === 'boolean' ? f.employed : null;
 
   const matched = [];
   for (let i = 0; i < corpus.personas.length; i++) {
@@ -453,34 +509,60 @@ export function filterDeepPersonas(filter = {}, filePath = DEFAULT_PERSONA_CORPU
   return matched;
 }
 
+function incSafeCount(map, key) {
+  if (typeof key !== 'string' || !key || FORBIDDEN_OBJECT_KEYS.has(key)) return;
+  map[key] = (Object.hasOwn(map, key) ? map[key] : 0) + 1;
+}
+
+function toPlainCountObj(nullProtoMap) {
+  const out = {};
+  for (const k of Object.keys(nullProtoMap)) {
+    if (FORBIDDEN_OBJECT_KEYS.has(k)) continue;
+    out[k] = nullProtoMap[k];
+  }
+  return out;
+}
+
 export function getPersonaCorpusStats(filePath = DEFAULT_PERSONA_CORPUS_PATH) {
   const corpus = loadPersonaCorpus(filePath);
-  const sidoCounts = {};
-  const seoulGuCounts = {};
-  const ageBandCounts = {};
-  const incomeTierCounts = {};
-  const housingTenureCounts = {};
-  const housingTypeCounts = {};
-  const maritalStatusCounts = {};
-  const educationLevelCounts = {};
-  const householdTypeCounts = {};
-  const sexCounts = {};
-  const speechRegisterCounts = {};
+  const sidoCountsMap = Object.create(null);
+  const seoulGuCountsMap = Object.create(null);
+  const ageBandCountsMap = Object.create(null);
+  const incomeTierCountsMap = Object.create(null);
+  const housingTenureCountsMap = Object.create(null);
+  const housingTypeCountsMap = Object.create(null);
+  const maritalStatusCountsMap = Object.create(null);
+  const educationLevelCountsMap = Object.create(null);
+  const householdTypeCountsMap = Object.create(null);
+  const sexCountsMap = Object.create(null);
+  const speechRegisterCountsMap = Object.create(null);
 
   for (let i = 0; i < corpus.personas.length; i++) {
     const p = corpus.personas[i];
-    if (p.sido) sidoCounts[p.sido] = (sidoCounts[p.sido] || 0) + 1;
-    if (p.gu) seoulGuCounts[p.gu] = (seoulGuCounts[p.gu] || 0) + 1;
-    if (p.ageBand) ageBandCounts[p.ageBand] = (ageBandCounts[p.ageBand] || 0) + 1;
-    if (p.incomeTier) incomeTierCounts[p.incomeTier] = (incomeTierCounts[p.incomeTier] || 0) + 1;
-    if (p.housingTenure) housingTenureCounts[p.housingTenure] = (housingTenureCounts[p.housingTenure] || 0) + 1;
-    if (p.housingType) housingTypeCounts[p.housingType] = (housingTypeCounts[p.housingType] || 0) + 1;
-    if (p.maritalStatus) maritalStatusCounts[p.maritalStatus] = (maritalStatusCounts[p.maritalStatus] || 0) + 1;
-    if (p.educationLevel) educationLevelCounts[p.educationLevel] = (educationLevelCounts[p.educationLevel] || 0) + 1;
-    if (p.householdType) householdTypeCounts[p.householdType] = (householdTypeCounts[p.householdType] || 0) + 1;
-    if (p.sex) sexCounts[p.sex] = (sexCounts[p.sex] || 0) + 1;
-    if (p.speechRegister) speechRegisterCounts[p.speechRegister] = (speechRegisterCounts[p.speechRegister] || 0) + 1;
+    incSafeCount(sidoCountsMap, p.sido);
+    incSafeCount(seoulGuCountsMap, p.gu);
+    incSafeCount(ageBandCountsMap, p.ageBand);
+    incSafeCount(incomeTierCountsMap, p.incomeTier);
+    incSafeCount(housingTenureCountsMap, p.housingTenure);
+    incSafeCount(housingTypeCountsMap, p.housingType);
+    incSafeCount(maritalStatusCountsMap, p.maritalStatus);
+    incSafeCount(educationLevelCountsMap, p.educationLevel);
+    incSafeCount(householdTypeCountsMap, p.householdType);
+    incSafeCount(sexCountsMap, p.sex);
+    incSafeCount(speechRegisterCountsMap, p.speechRegister);
   }
+
+  const sidoCounts = toPlainCountObj(sidoCountsMap);
+  const seoulGuCounts = toPlainCountObj(seoulGuCountsMap);
+  const ageBandCounts = toPlainCountObj(ageBandCountsMap);
+  const incomeTierCounts = toPlainCountObj(incomeTierCountsMap);
+  const housingTenureCounts = toPlainCountObj(housingTenureCountsMap);
+  const housingTypeCounts = toPlainCountObj(housingTypeCountsMap);
+  const maritalStatusCounts = toPlainCountObj(maritalStatusCountsMap);
+  const educationLevelCounts = toPlainCountObj(educationLevelCountsMap);
+  const householdTypeCounts = toPlainCountObj(householdTypeCountsMap);
+  const sexCounts = toPlainCountObj(sexCountsMap);
+  const speechRegisterCounts = toPlainCountObj(speechRegisterCountsMap);
 
   const diskBytes = Number.isFinite(corpus.diskBytes) ? corpus.diskBytes : 0;
   const bytesPerPersona = corpus.count > 0

@@ -1322,6 +1322,18 @@ def _validate_twin_audit_query(q_all: dict[str, list[str]]) -> tuple[dict[str, A
 
 
 _PERSONA_SAMPLE_FORMATS = ("prose", "nemotron", "full")
+_BAD_PERCENT_RE = re.compile(r"%(?:$|[^0-9A-Fa-f]|[0-9A-Fa-f](?:$|[^0-9A-Fa-f]))")
+
+
+def _parse_strict_query(raw_query: str) -> tuple[dict[str, list[str]], str | None]:
+    if not raw_query:
+        return {}, None
+    if any(ord(ch) > 0x7F for ch in raw_query) or _BAD_PERCENT_RE.search(raw_query):
+        return {}, _scrub_validation_detail("malformed query encoding")
+    try:
+        return urllib.parse.parse_qs(raw_query, keep_blank_values=True, errors="strict"), None
+    except UnicodeDecodeError:
+        return {}, _scrub_validation_detail("malformed query encoding")
 
 
 def _validate_persona_sample_query(q_all: dict[str, list[str]]) -> tuple[dict[str, Any], str | None]:
@@ -5151,7 +5163,20 @@ class BackboneServer:
                 return
 
             if method == "GET" and path == "/api/personas/sample":
-                q_all = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+                q_all, q_enc_err = _parse_strict_query(parsed.query)
+                if q_enc_err is not None:
+                    await self._send_http_json(
+                        writer,
+                        400,
+                        {
+                            "ok": False,
+                            "available": bool(self.minds_url and self.mind_social_client is not None),
+                            "error": "bad_request",
+                            "detail": q_enc_err,
+                            "estimated": True,
+                        },
+                    )
+                    return
                 ps_params, ps_err = _validate_persona_sample_query(q_all)
                 if ps_err is not None:
                     await self._send_http_json(

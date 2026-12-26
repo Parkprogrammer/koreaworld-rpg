@@ -3012,6 +3012,8 @@ class TestWave2DecisionStudioAndPPIMacroBridge(unittest.TestCase):
                     return self._send(200, b"[1,2,3]")
                 if m == "nan200":
                     return self._send(200, b'{"ok":true,"v":NaN}')
+                if m == "ok_false200":
+                    return self._send(200, b'{"ok":false,"error":"internal_soft_fail","estimated":true}')
                 if m == "502":
                     return self._send(502, b'{"error":"bad_gateway"}')
                 return self._send(503, b'{"error":"unavailable"}')
@@ -3135,6 +3137,35 @@ class TestWave2DecisionStudioAndPPIMacroBridge(unittest.TestCase):
                     self.assertTrue(bool(err_bad))
                     self.assertFalse(mc.connected, f"mode={bad_mode} must flip connected=False")
                     self.assertEqual(mc.errors, expected_err_count)
+
+            # 6. Upstream 200 {"ok": false} on /personas/sample must fail closed to 503 and get_persona_sample() -> None
+            state["mode"] = "ok"
+            st_reset, _, _ = mc.get_persona_sample_detailed("kr-p-001", fmt="prose")
+            self.assertEqual(st_reset, 200)
+            self.assertTrue(mc.connected)
+            err_before_ok_false = mc.errors
+            state["mode"] = "ok_false200"
+            st_of, d_of, err_of = mc.get_persona_sample_detailed("kr-p-001", fmt="prose")
+            self.assertEqual(st_of, 503)
+            self.assertIsNone(d_of)
+            self.assertEqual(err_of, "unexpected personas-sample ok=false payload")
+            self.assertFalse(mc.connected)
+            self.assertEqual(mc.errors, err_before_ok_false + 1)
+            self.assertIsNone(mc.get_persona_sample("kr-p-001", fmt="prose"))
+            self.assertFalse(mc.connected)
+            self.assertEqual(mc.errors, err_before_ok_false + 2)
+
+            # 7. Fresh MindSocialClient hitting upstream JSON 404 sets connected=True with errors=0
+            state["mode"] = "ok"
+            fresh_mc = MindSocialClient(url, token=token, timeout=3.0)
+            self.assertFalse(fresh_mc.connected)
+            self.assertEqual(fresh_mc.errors, 0)
+            st_f404, d_f404, _ = fresh_mc.get_persona_sample_detailed("kr-p-999")
+            self.assertEqual(st_f404, 404)
+            self.assertEqual(d_f404["error"], "not_found")
+            self.assertTrue(fresh_mc.connected)
+            self.assertEqual(fresh_mc.errors, 0)
+            self.assertGreater(fresh_mc.last_ok_mono, 0.0)
         finally:
             srv.shutdown()
             srv.server_close()

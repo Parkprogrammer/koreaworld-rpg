@@ -2935,10 +2935,34 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 "?extra=1",
                 "?id=kr-p-001&id=kr-p-002",
                 "?id=bad%E2%80%94id",
+                "?id=%FF",
+                "?id=%C0%AF",
+                "?id=%E2%80",
+                "?id=%ED%A0%80",
+                "?id=%ZZ",
+                "?id=kr-p-001%2",
+                "?id=kr-p-001%",
+                "?%ZZ=1",
             ):
                 st_ps400, _, b_ps400 = _http_req(f"{base}/api/personas/sample{bad_ps_q}", headers=auth_h)
                 self.assertEqual(st_ps400, 400, f"expected offline 400 for {bad_ps_q}, got {st_ps400}: {b_ps400}")
                 self.assertEqual(b_ps400["error"], "bad_request")
+
+            # Raw non-ASCII byte (\xff) in query string -> offline 400
+            with socket.create_connection((host, port), timeout=5.0) as sock:
+                raw_req = (
+                    b"GET /api/personas/sample?id=\xff HTTP/1.1\r\n"
+                    + f"Host: {host}:{port}\r\nAuthorization: Bearer {token}\r\nConnection: close\r\n\r\n".encode("ascii")
+                )
+                sock.sendall(raw_req)
+                raw_resp = b""
+                while True:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    raw_resp += chunk
+            self.assertTrue(raw_resp.startswith(b"HTTP/1.1 400 "), f"expected 400 for raw 0xff, got {raw_resp[:80]!r}")
+            self.assertIn(b"malformed query encoding", raw_resp)
 
             # 413 payload_too_large (> 262144 bytes)
             huge = ('{"pad":"' + "a" * 270000 + '"}').encode("utf-8")
@@ -3071,6 +3095,8 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                     return self._send(202, b'{"ok":true}')
                 if m == "empty200":
                     return self._send(200, b"")
+                if m == "ok_false200":
+                    return self._send(200, b'{"ok":false,"error":"soft_fail","estimated":true}')
                 return self._send(503, b'{"error":"down"}')
 
             def do_GET(self):
@@ -3131,6 +3157,10 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 self.assertEqual(st_b, 503, f"upstream {bad_m} must return 503")
                 st_bs, _, _ = _http_req(f"{base}/api/personas/sample?id=kr-p-001")
                 self.assertEqual(st_bs, 503, f"upstream {bad_m} on /api/personas/sample must return 503")
+
+            mock_mode["m"] = "ok_false200"
+            st_of, _, _ = _http_req(f"{base}/api/personas/sample?id=kr-p-001")
+            self.assertEqual(st_of, 503, "upstream 200 ok=false on /api/personas/sample must return 503")
         finally:
             close_service(proc_mock)
             ms_mock.shutdown()
@@ -3202,6 +3232,40 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 st_s404, _, b_s404 = _http_req(f"{rbase}/api/personas/sample?id=kr-p-999")
                 self.assertEqual(st_s404, 404)
                 self.assertEqual(b_s404["error"], "not_found")
+
+                # Live malformed / non-UTF-8 percent-encoding -> 400 + valid UTF-8 percent-encoding -> 404/200
+                for bad_live_q in (
+                    "?id=%FF",
+                    "?id=%C0%AF",
+                    "?id=%E2%80",
+                    "?id=%ED%A0%80",
+                    "?id=%ZZ",
+                    "?id=kr-p-001%2",
+                    "?id=kr-p-001%",
+                ):
+                    st_lb, _, b_lb = _http_req(f"{rbase}/api/personas/sample{bad_live_q}")
+                    self.assertEqual(st_lb, 400, f"expected live 400 for {bad_live_q}, got {st_lb}: {b_lb}")
+                    self.assertEqual(b_lb["detail"], "malformed query encoding")
+                with socket.create_connection((r_host, r_port), timeout=5.0) as lsock:
+                    lsock.sendall(
+                        b"GET /api/personas/sample?id=\xff HTTP/1.1\r\n"
+                        + f"Host: {r_host}:{r_port}\r\nConnection: close\r\n\r\n".encode("ascii")
+                    )
+                    lraw = b""
+                    while True:
+                        ch = lsock.recv(4096)
+                        if not ch:
+                            break
+                        lraw += ch
+                self.assertTrue(lraw.startswith(b"HTTP/1.1 400 "), f"expected live 400 for raw 0xff, got {lraw[:80]!r}")
+
+                st_lh, _, _ = _http_req(f"{rbase}/api/personas/sample?id=%ED%95%9C%EA%B8%80")
+                self.assertEqual(st_lh, 404)
+                st_lp, _, _ = _http_req(f"{rbase}/api/personas/sample?id=%25FF")
+                self.assertEqual(st_lp, 404)
+                st_la, _, b_la = _http_req(f"{rbase}/api/personas/sample?id=kr-p-001+&format=prose&&")
+                self.assertEqual(st_la, 200)
+                self.assertEqual(b_la["id"], "kr-p-001")
 
                 st_ds, _, b_ds = _http_req(
                     f"{rbase}/api/decision-studio",
