@@ -983,12 +983,27 @@ function buildLandmarkFootprints(lm, gy) {
   if (id === 'war-memorial') {
     // 평화의 광장을 완전 보행 개방하고 본관,북측 별관,좌우 회랑 날개,6.25 조형탑 기단만 충돌 처리
     const o = WAR_MEMORIAL_SPEC;
+    const q = o.plaza, L = localFrame(null, o.ry), cs = Math.cos(o.ry), k = -5.8 / 26.4, top = q.z + q.r - .6;
+    const ring = (r, n = 32) => Array.from({ length: n }, (_, i) => [r * Math.sin(i * 2 * Math.PI / n), q.z + r * Math.cos(i * 2 * Math.PI / n)]);
+    const disc = (cx, cz, r) => localPolyFootprint(x, z, Array.from({ length: 16 }, (_, i) => [cx + r * Math.cos(i * Math.PI / 8), cz + r * Math.sin(i * Math.PI / 8)]), o.ry, gy + 14.7);
+    // 둥근 광장과 앞마당 위, 남쪽 계단을 걷는다
+    lm.plat = [
+      { pts: L.R(ring(q.r)), h: q.y }, { pts: L.R([[-63, 1], [63, 1], [63, 60], [-63, 60]]), h: .07 },
+      { pts: L.R([[-9, top], [9, top], [9, top + 26.4], [-9, top + 26.4]]), slope: [q.y, k * cs, -top / cs, k * Math.sin(o.ry)] },
+    ];
+    // 광장 남쪽 옹벽 (위에 선 사람은 막지 않는다)
+    const wall = [];
+    for (let i = 3; i < 13; i++) for (const s of [-1, 1]) {
+      const [a, b] = [i * .13 - .16, i * .13 - .03].map(t => s * t), at = (r, t) => [r * Math.sin(t), q.z + r * Math.cos(t)];
+      wall.push(localPolyFootprint(x, z, [at(40.6, a), at(42, a), at(42, b), at(40.6, b)], o.ry, gy - .2));
+    }
     return [
-      rotPolyFootprint(x, z, -76, 76, -90, 2, o.ry, gy + h),
-      rotPolyFootprint(x, z, -18, 18, -123, -90, o.ry, gy + 24),
+      rotPolyFootprint(x, z, -76, 76, -90, 2, o.ry, gy + 29),
+      rotPolyFootprint(x, z, -18, 18, -66, -34, o.ry, gy + h),
+      disc(-2, -109, 18), ...[-1, 1].flatMap(s => [1, 51, 95].map(lz => disc(s * 67.5, lz, 5.7))),
       rotPolyFootprint(x, z, -73, -62, -2, 101, o.ry, gy + 12),
       rotPolyFootprint(x, z, 62, 73, -2, 101, o.ry, gy + 12),
-      rotPolyFootprint(x, z, -7.5, 7.5, 76.5, 91.5, o.ry, gy + 19),
+      rotPolyFootprint(x, z, -7.5, 7.5, q.z - 7.5, q.z + 7.5, o.ry, gy + 21), ...wall,
     ];
   }
   if (id === 'changdeokgung-donhwamun') {
