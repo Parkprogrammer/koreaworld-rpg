@@ -100,17 +100,22 @@ const cyMesh = () => scene.getObjectByName('regional-cyclists');
 const inView = (x, z) => { const ca = (st.camYaw ?? st.yaw - Math.PI) + Math.PI, dx = x - X, dz = z - Z, d = Math.hypot(dx, dz); return d < 300 && dx * Math.sin(ca) + dz * Math.cos(ca) > 0.35 * d; };
 const M4 = new THREE.Matrix4(), V3 = new THREE.Vector3();
 const res = {};
+// Riders on the path when the hour changes ride on until they are out of view: they did not appear, so the record goes on from hour to hour.
+const seen = new Map(); let tick = 0;
 for (const h of [18, 12, 3]) {
   globalThis.__game = { hour: h };
-  const seen = new Map(); let popIn = 0, sum = 0, n = 0, offPath = 0, moved = 0;
-  for (let k = 0; k < 90 * 30; k++) {
+  let popIn = 0, sum = 0, n = 0, offPath = 0, moved = 0;
+  for (let k = 0; k < 90 * 30; k++, tick++) {
     frame();
     if (k % 30 === 0) await new Promise(r => setTimeout(r, 1));
     const m = cyMesh(); if (!m) continue;
     let c = 0;
     for (let i = 0; i < m.count; i++) {
       m.getMatrixAt(i, M4); V3.setFromMatrixPosition(M4); const on = V3.y > -9000;
-      if (on) { c++; const p = seen.get(i); if (!p) { if (inView(V3.x, V3.z)) popIn++; seen.set(i, [V3.x, V3.z, k]); } else if (k - p[2] === 300 && Math.hypot(V3.x - p[0], V3.z - p[1]) > 30) moved++; }
+      if (on) { c++; let p = seen.get(i);
+        // A rider moves about 0.2 m in a frame: one more than 15 m away is a new rider in the same slot.
+        if (!p || Math.hypot(V3.x - p[3], V3.z - p[4]) > 15) { if (inView(V3.x, V3.z)) popIn++; seen.set(i, p = [V3.x, V3.z, tick]); } else if (tick - p[2] === 300 && Math.hypot(V3.x - p[0], V3.z - p[1]) > 30) moved++;
+        p[3] = V3.x; p[4] = V3.z; }
       else seen.delete(i);
     }
     if (k >= 30 * 30 && k % 15 === 0) { sum += c; n++; }
