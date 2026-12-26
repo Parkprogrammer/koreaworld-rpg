@@ -1,7 +1,7 @@
 // Granite crags of regional mountains: the satellite class decodes, tiles agree on their shared edge, only wild land high up changes, mapped peaks are rock
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { PLACES, place, decode, crag, paint } from '../public/nature/crags.js';
+import { PLACES, place, decode, crag, paint } from '../public/app-ext/crags.js';
 const O = JSON.parse(readFileSync(new URL('../public/chunks/manifest.json', import.meta.url))).origin, dir = new URL('../public/data/nature/', import.meta.url);
 assert.deepEqual(readdirSync(dir).filter(f => f.startsWith('crags-')).map(f => f.slice(6, -5)).sort(), Object.keys(PLACES).sort());
 const stream = readFileSync(new URL('../public/app-ext/korea-stream.js', import.meta.url), 'utf8');
@@ -22,4 +22,4 @@ for (const [k, [a, b, c, d]] of Object.entries(PLACES)) {
     const i = Math.round(((lo - O.lon) * O.kx - D.x) / 10), j = Math.round(((O.lat - la) * O.kz - D.z) / 10); let top = 0; for (let a = -6; a < 7; a++) for (let b = -6; b < 7; b++) top = Math.max(top, crag(D, i + a, j + b)[0]); assert(top > 10, `${t}: ${top}`);
   }
 }
-assert(stream.includes("'../nature/crags.js'")); console.log(`[PASS] crags: ${Object.keys(PLACES).join(', ')}`);
+assert(stream.includes("'./crags.js'")); console.log(`[PASS] crags: ${Object.keys(PLACES).join(', ')}`);

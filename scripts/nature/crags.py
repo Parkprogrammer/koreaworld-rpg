@@ -1,4 +1,4 @@
-"""Bare rock on the mountains, for public/nature/crags.js. Run: python scripts/nature/crags.py [name]   (pip: numpy, rasterio, scipy)
+"""Bare rock on the mountains, for public/app-ext/crags.js. Run: python scripts/nature/crags.py [name]   (pip: numpy, rasterio, scipy)
 
 Rock is told from wood by NDVI in the median of the clearest Copernicus Sentinel-2 L2A scenes (10 m, free and open), May to October. Only the class is
 stored, 0 to 7, on the 10 m grid of the terrain tiles, two cells in a character. Mapped paths (raw/osm/crag-paths.json, OpenStreetMap, ODbL) stay passable:
