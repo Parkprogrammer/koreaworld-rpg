@@ -3,7 +3,7 @@ export const views = { pc: [1280, 720, false], mobile: [390, 844, true], landsca
 const SPOT = [37.5895, 126.4300];
 const CARD = '#ui-nearby';
 
-export async function run({ page, url, side, capture }) {
+export async function run({ page, url, device, side, capture }) {
   await page.addInitScript(() => {
     // one day with a low tide around noon, and the same hole every time
     const now = Date.now.bind(Date);
@@ -39,14 +39,16 @@ export async function run({ page, url, side, capture }) {
     await Promise.race([g.streamer.ensureInitial(x, z), wait(60000)]);
     await window.reviewGo(140);
   }, SPOT);
+  await page.evaluate(() => window.__koopPlay); // keys count only once the loading screen is gone
   await page.waitForFunction(() => document.querySelector('#journey-fish'));
   await page.evaluate(() => { const tray = document.querySelector('#ui-nearby'); if (tray) tray.open = true; });
   const ready = { allowMissing: side === 'before' };
   await capture('looking', CARD, ready);
-  await page.evaluate(async () => {
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'F', shiftKey: true, bubbles: true, cancelable: true }));
-    await window.reviewGo(8);
-  });
+  // with the key on a computer, with a finger on a phone
+  const button = page.locator(CARD + ' [data-fish="dig"]');
+  if (device === 'pc') await page.keyboard.press('Shift+KeyF');
+  else if (side === 'after') await button.tap();
+  await page.evaluate(() => window.reviewGo(8));
   await capture('digging', CARD, ready);
   await page.evaluate(() => window.reviewGo(70));
   await capture('found', CARD, ready);
