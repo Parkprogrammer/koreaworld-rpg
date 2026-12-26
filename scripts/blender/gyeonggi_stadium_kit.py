@@ -1,5 +1,5 @@
 """Athletics stadiums from a few measured rings. Used by the gen_hero scripts of Gwangju, Uijeongbu, Paju, Gimpo,
-Chuncheon, Cheonan, Nonsan, Gimcheon, Sokcho, Jecheon, Jeju and Gunsan.
+Chuncheon, Cheonan, Nonsan, Gimcheon, Sokcho, Jecheon, Jeju, Gunsan, Goheung, Yangyang, Seosan, Taean and Gurye.
 
 Metres, Blender +y north, origin at the pivot of the place. Everything is
 drawn in the turned frame of the pitch (local y along the pitch, `turn` in
@@ -150,6 +150,19 @@ class Stadium:
                     self.stone.face('c4c0b5', side if d > 0 else side[::-1])
                 for p, q in zip(prof[1:3], prof[2:4]):
                     self.stone.face(PALE, [(p[0]-c, p[1]-s, p[2]), (p[0]+c, p[1]+s, p[2]), (q[0]+c, q[1]+s, q[2]), (q[0]-c, q[1]-s, q[2])])
+
+    def bank(self, reach=9, colors=('706d50', '6a674c', '767255')):
+        """Grass slope behind the last row, for bowls dug or heaped in earth."""
+        def foot(t, d, h):
+            (x0, y0, _), (x1, y1, _) = self.at(t, .9), self.at(t, 1)
+            n = hypot(x1-x0, y1-y0)
+            return x1+(x1-x0)/n*d, y1+(y1-y0)/n*d, h
+        for i, a, b in self.pairs():
+            crest = lambda t: self.top(t)+1.1
+            c = self.rng.choice(colors)
+            self.stone.face(PALE, [foot(b, 0, crest(b)), foot(a, 0, crest(a)), foot(a, 0, self.top(a)), foot(b, 0, self.top(b))])
+            self.stone.face(c, [foot(b, 0, self.top(b)), foot(a, 0, self.top(a)), foot(a, reach, 0), foot(b, reach, 0)])
+            self.stone.face(c, [foot(b, reach, 0), foot(a, reach, 0), foot(a, reach+4, self.base), foot(b, reach+4, self.base)])
 
     def roof(self, a0, a1, bays, f0, f1, rise, fall, color, edge=PALE, under='a9adad', thick=1.1, taper=0, joints=True, panels=None):
         """Cantilever roof over a sector. f0 pitch edge, f1 back edge, rise and fall their heights over the rim."""
