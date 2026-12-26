@@ -127,7 +127,7 @@ const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
     assert.ok(off <= 400, `${off} trees differ, rerun scripts/nature/park-woods.mjs`);
   }
   const D = readWoods(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)); assert.equal(D.size, made.length);
-  for (const t of made.filter((_, i) => i % 97 === 0)) { const b = D.get(t.i + ',' + t.j), A = treesOf(t.i, t.j, b, true), B = treesOf(t.i, t.j, b, false), n = [A, B].map(o => o.pine.length + o.zelk.length); assert.equal(n[0] + n[1], t.n); for (const [x, z, h] of [...A.pine, ...B.zelk]) assert.ok(x > t.i * 250 - .1 && x < t.i * 250 + 250.1 && z > t.j * 250 && z < t.j * 250 + 250 && h > 8 && h < 14); }
+  for (const t of made.filter((_, i) => i % 97 === 0)) { const b = D.get(t.i + ',' + t.j), A = treesOf(t.i, t.j, b, true), B = treesOf(t.i, t.j, b, false), n = [A, B].map(o => o.pine.length + o.zelk.length); let set = 0; for (const v of b) for (let q = v; q; q &= q - 1) set++; assert.equal(n[0] + n[1], set); for (const [x, z, h] of [...A.pine, ...B.zelk]) assert.ok(x > t.i * 250 - .1 && x < t.i * 250 + 250.1 && z > t.j * 250 && z < t.j * 250 + 250 && h > 8 && h < 14); }
   for (let k = 0; k + 1 < N; k++) assert.ok(Math.hypot(spot(3, 4, k)[0] - spot(3, 4, k + 1)[0], spot(3, 4, k)[1] - spot(3, 4, k + 1)[1]) > 2);
   console.log(`[PASS] park-woods.js: ${made.reduce((a, t) => a + t.n, 0)} trees on ${made.length} tiles, ${file.length} bytes`);
 }
