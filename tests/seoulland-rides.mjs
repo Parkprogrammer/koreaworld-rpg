@@ -16,6 +16,17 @@ const manifest = JSON.parse(read('public/chunks/manifest.json')), o = manifest.o
 const world = JSON.parse(read('public/data/world-static.json')), { meta } = JSON.parse(read('public/data/landmarks-meta.json'));
 const xz = ([lat, lon]) => [(lon - o.lon) * o.kx, (o.lat - lat) * o.kz];
 const [X, Z] = xz(topSpin.at);
+// Chunk 7,29. At full swing the footrest passes beyond the deck. Only the
+// five crowns touching the ride belong inside this gap in the southern grove.
+const treeGap = JSON.parse(read('public/data/landmark-tree-clear.json')).circles
+  .find(c => c[3] === '서울랜드 도깨비바람 남쪽 회전 구간');
+assert.ok(treeGap);
+const [cx, cz] = xz(treeGap);
+const cut = ([x, z]) => Math.hypot(x - cx, z - cz) < treeGap[2];
+assert.ok([[3565.766,14661.219], [3566.973,14661.325], [3560.901,14664.396],
+  [3557.431,14663.876], [3572.304,14663.889]].every(cut));
+assert.ok(![[3553.742,14656.899], [3551.551,14663.665], [3575.164,14666.848],
+  [3573.576,14672.606], [3577.119,14675.395]].some(cut));
 const result = build(), packed = structuredClone(result.value, { transfer: result.move });
 assert.ok(result.move.every(a => a.byteLength === 0));
 assert.ok(packed.index.length / 3 < 10000 && packed.index.every(i => i < packed.head.n));
