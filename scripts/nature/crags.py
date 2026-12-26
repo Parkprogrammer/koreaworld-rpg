@@ -1,6 +1,6 @@
 """Bare granite on the mountains, for public/nature/crags.js. Run: python scripts/nature/crags.py [name]   (pip: numpy, rasterio, scipy)
 
-Rock is told from wood by NDVI in the median of cloud free Copernicus Sentinel-2 L2A scenes (10 m, free and open), May to October. Only the class is
+Rock is told from wood by NDVI in the median of the clearest Copernicus Sentinel-2 L2A scenes (10 m, free and open), May to October. Only the class is
 stored, 0 to 7, on the 10 m grid of the terrain tiles, two cells in a character. Mapped paths (raw/osm/crag-paths.json, OpenStreetMap, ODbL) stay passable:
 the rock is lower within 12 m of them, and there is none round mapped buildings. Another mountain is one more line in PLACES, plus its paths and
 buildings: {name: [[[lon, lat], ...], ...], name-buildings: [[lon, lat], ...]}."""
@@ -12,12 +12,15 @@ import rasterio
 from rasterio.features import rasterize
 from rasterio.warp import transform, transform_bounds
 from rasterio.windows import from_bounds
-from scipy.ndimage import distance_transform_edt, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, maximum_filter
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 COGS = 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/'
 # name: Sentinel-2 square, box (west, south, east, north), lowest height with rock in the game (fields and villages below it stay)
-PLACES = {'wolchulsan': ('52/S/BD', (126.672, 34.742, 126.730, 34.790), 130)}
+PLACES = {
+    'wolchulsan': ('52/S/BD', (126.672, 34.742, 126.730, 34.790), 130),
+}
+CLOUD = [0, 1, 3, 8, 9, 10, 11]  # no data, saturated, cloud shadow, clouds, snow
 
 
 def scenes(square):
@@ -35,6 +38,20 @@ def band(scene, name, box):
         return s.read(1, window=w).astype('f4'), s.window_transform(w), s.crs
 
 
+def ground(lon, lat):
+    """Height from the elevation tiles the game reads (Terrarium, zoom 12)"""
+    fx, fy = (lon + 180) / 360 * 4096, (1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * 4096
+    out = np.zeros(lon.shape)
+    for tx, ty in {(int(a), int(b)) for a, b in zip(fx.ravel()[::50], fy.ravel()[::50])}:
+        png = subprocess.run(['curl', '-sSf', f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/{tx}/{ty}.png'], capture_output=True, check=True).stdout
+        with rasterio.MemoryFile(png) as m, m.open() as t:
+            r, g, b = t.read([1, 2, 3]).astype('f4')
+        here = (fx.astype(int) == tx) & (fy.astype(int) == ty)
+        i, j = ((fx[here] - tx) * 256).astype(int), ((fy[here] - ty) * 256).astype(int)
+        out[here] = (r * 256 + g + b / 256 - 32768)[j, i]
+    return out
+
+
 def bake(name):
     square, box, low = PLACES[name]
     wide = (box[0] - .01, box[1] - .01, box[2] + .01, box[3] + .01)
@@ -42,19 +59,23 @@ def bake(name):
     def cloud(scene):
         try:
             a = band(scene, 'SCL', wide)[0]
-            return float(np.isin(a, [0, 1, 3, 8, 9, 10, 11]).mean()) if a.size else 1
+            return float(np.isin(a, CLOUD).mean()) if a.size else 1
         except rasterio.errors.RasterioError:
             return 1
     found = scenes(square)
     with ThreadPoolExecutor(8) as pool:
-        clear = sorted(zip(pool.map(cloud, found), found))[:8]
-    assert clear[-1][0] < .02, 'eight scenes without clouds'
+        clear = [t for t in sorted(zip(pool.map(cloud, found), found)) if t[0] < .25][:10]
+    assert len(clear) > 4, 'five scenes that are mostly clear'
     stack = []
     for _, scene in clear:
         red, at, crs = band(scene, 'B04', wide)
         nir = band(scene, 'B08', wide)[0]
-        stack.append((nir - red) / np.maximum(nir + red, 1))
-    ndvi = np.median(stack, 0)
+        scl, under, _ = band(scene, 'SCL', wide)
+        r, c = np.mgrid[0:red.shape[0], 0:red.shape[1]]
+        col, row = ~under * (at * (c + .5, r + .5))
+        mask = np.isin(scl[np.clip(row.astype(int), 0, scl.shape[0] - 1), np.clip(col.astype(int), 0, scl.shape[1] - 1)], CLOUD)
+        stack.append(np.where(mask, np.nan, (nir - red) / np.maximum(nir + red, 1)))
+    ndvi = np.nan_to_num(np.nanmedian(stack, 0), nan=1)
 
     o = json.load(open(os.path.join(ROOT, 'public/chunks/manifest.json')))['origin']
     x0, x1 = (math.floor((v - o['lon']) * o['kx'] / 10) * 10 for v in (box[0], box[2]))
@@ -65,6 +86,10 @@ def bake(name):
     col, row = ~at * (np.array(e), np.array(n))
     v = map_coordinates(ndvi, [row - .5, col - .5], order=1, mode='nearest').reshape(nz, nx)
     s = np.clip((.70 - v) / .32, 0, 1)
+    y = ground(o['lon'] + X / o['kx'], o['lat'] - Z / o['kz'])
+    dz, dx = np.gradient(gaussian_filter(y, 2), 10)
+    steep = maximum_filter(np.hypot(dx, dz), 7)
+    s *= np.clip((steep - .35) / .15, 0, 1) * (y >= low)  # tea fields, quarry floors, clearings and coast are no crags
     osm = json.load(open(os.path.join(ROOT, 'raw/osm/crag-paths.json')))
 
     def world(p):
@@ -75,10 +100,13 @@ def bake(name):
     s *= np.clip(.25 + d / 16, 0, 1)
     for a, b in map(world, osm[name + '-buildings']):  # roofs are no rock
         s *= np.clip((np.hypot(X - a, Z - b) - 20) / 20, 0, 1)
+    for h in json.load(open(os.path.join(ROOT, 'public/data/world-static.json')))['heroLandmarks']:  # models stand on the ground they were placed on
+        a, b = world((h['lon'], h['lat']))
+        s *= np.clip((np.hypot(X - a, Z - b) - 70) / 40, 0, 1)
     q = np.round(s * 7).astype(int)
     abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
-    out = {'_note': 'Bare rock 0 to 7 on a 10 m grid, two cells a character, from Copernicus Sentinel-2 (modified, class only) and OpenStreetMap paths (ODbL). scripts/nature/crags.py',
-           'x': x0, 'z': z0, 'nx': int(nx), 'nz': int(nz), 'low': low, 'rock': ''.join(abc[a * 8 + b] for a, b in zip(q[:, ::2].ravel(), q[:, 1::2].ravel()))}
+    out = {'_note': 'Bare rock 0 to 7 on a 10 m grid, two cells a character, ! and two more for a run of A, from Copernicus Sentinel-2 (modified, class only) and OpenStreetMap paths (ODbL). scripts/nature/crags.py',
+           'x': x0, 'z': z0, 'nx': int(nx), 'nz': int(nz), 'low': low, 'rock': re.sub('A{4,4095}', lambda m: '!' + abc[len(m[0]) // 64] + abc[len(m[0]) % 64], ''.join(abc[a * 8 + b] for a, b in zip(q[:, ::2].ravel(), q[:, 1::2].ravel())))}
     path = os.path.join(ROOT, f'public/data/nature/crags-{name}.json')
     with open(path, 'w') as f:
         json.dump(out, f, separators=(',', ':'))
