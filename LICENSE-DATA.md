@@ -38,6 +38,10 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   Express and intercity terminal ids in that file come from the Ministry of Land, Infrastructure and Transport TAGO bus information (KOGL Type 1).
   KO-OP reduced the rows, matched them to its coach terminals and attached province, town and nearby routes by distance (estimates). Share adapted versions of this list under ODbL-1.0.
   버스터미널 목록의 자리와 이름은 OpenStreetMap(ODbL-1.0), 고속, 시외 터미널 번호는 국토교통부 TAGO(공공누리 제1유형)입니다. 고친 목록도 ODbL-1.0으로 공유합니다.
+- Domestic flight timetable (`data/transit/domestic-flights.json`, `public/data/airports/domestic-flights.json`): Ministry of Land, Infrastructure and Transport, TAGO domestic flight
+  information (https://www.data.go.kr/data/15098526/openapi.do, no restriction on use), as collected by iseohyun/transit (https://github.com/iseohyun/transit, commit 7e18f77),
+  which lists it as KOGL Type 1. Reduced to routes, times and flight digits; airline names are left out.
+  국내선 항공 시각표: 국토교통부 TAGO 국내항공운항정보(공공누리 제1유형, 이용허락범위 제한 없음), iseohyun/transit 수집본.
 - Overhead power lines and towers (`data/energy/power-metro.json`, `public/data/power/`, `public/data/power-grid.json`): (c) OpenStreetMap contributors (ODbL-1.0),
   through Overture Maps (Seoul area) and the extract in PyPSA-KR (https://github.com/RogerKwak/PyPSA-KR, rest of the country).
   송전탑과 송전선: OpenStreetMap 기여자 (ODbL-1.0), Overture Maps(수도권)와 PyPSA-KR 추출본(그 밖의 전국).
