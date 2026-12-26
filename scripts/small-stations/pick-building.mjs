@@ -44,8 +44,9 @@ export function frontEdge(P, rails, blocks = []) {
 export const heightFor = A => (A < 600 ? 4.5 : A < 1500 ? 9 : A < 4000 ? 12 : 15);
 // 높이를 모를 때 넣은 기본값(scripts/lower-estimated-heights.mjs 설명 참고). 추정 표시가 빠진 것도 이 값이면 추정으로 본다
 export const GUESSES = new Set([26, 29.5, 33, 36.5]);
-/** 고칠 높이 또는 null: 추정값이고 역사로 보기에 1.5 m 넘게 높을 때만 낮춘다. 실측은 건드리지 않는다 */
-export function lowered(b) { const h = heightFor(b.A); return (b.est || GUESSES.has(b.h)) && b.h > h + 1.5 ? h : null; }
+/** 고칠 높이 또는 null: 추정값이고 역사로 보기에 MARGIN m 넘게 높을 때만 낮춘다. 실측과 비슷한 추정은 건드리지 않는다 */
+export const MARGIN = 5;
+export function lowered(b) { const h = heightFor(b.A); return (b.est || GUESSES.has(b.h)) && b.h > h + MARGIN ? h : null; }
 /** 꼭짓점이 거의 네모를 이루면 { x, z, ux, uz, hl 긴 반변, hw 짧은 반변, fill 채운 비율 } (긴 변 방향의 상자) */
 export function boxOf(P) {
   let best = null; const n = P.length;
