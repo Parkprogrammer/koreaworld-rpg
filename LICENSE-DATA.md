@@ -18,6 +18,8 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 
 - North Korea / 북한 (`public/north/`) uses OSM and Overture (ODbL-1.0), Copernicus DEM, Sentinel, ESA WorldCover and 3D-GloBFP. See [source credits and terms / 자료 출처와 이용 조건](docs/NORTH.md).
 - Ground of the first Pangyo Techno Valley / 판교테크노밸리 지형 (`scripts/pangyo-towers/north.json`): levels after the Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- Rock peaks of Maisan and Sanbangsan / 마이산과 산방산 (`public/nature/maisan-ground.js`, `sanbang-ground.js`, `public/data/nature/`): heights after the Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Outlines and summits from OpenStreetMap (ODbL-1.0)
+- Stone columns of Seoseokdae and Ipseokdae on Mudeungsan / 무등산 서석대와 입석대 (`public/nature/mudeung-ground.js`): cliff lines and bare rock from OpenStreetMap (ODbL-1.0), heights compared with the Copernicus DEM GLO-30 named above
 - Map and Vector Footprint Data (`public/chunks/`, `public/data/`, OpenFreeMap MVT):
   (c) OpenStreetMap contributors (ODbL-1.0) and Overture Maps Foundation (ODbL-1.0)
 - Elevation / DEM (`public/chunks/terrain_*.bin`, `public/data/korea-overview.bin`):
@@ -27,6 +29,9 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   (https://github.com/microsoft/global-renewables-watch/blob/main/LICENSE; the permission notice printed below for Rocketbox applies in the same words).
   Solar outlines marked 1 in `data/energy/solar-parks.json` come from OpenStreetMap contributors (ODbL-1.0).
   풍력발전기와 태양광 단지 위치: 한국에너지공단 풍력기 위치정보(이용허락범위 제한 없음), Global Renewables Watch(MIT, 일부 외곽선은 OpenStreetMap ODbL).
+- Regional passenger train times (`data/transit/regional-trains.json`, `public/data/regional-trains.json`, `public/korea/tt_*.json`): Korail timetable via Mikołaj Kuranowski's GTFS feed
+  (https://github.com/MKuranowski/KorailGTFS) and korean-train-stats (https://github.com/Bttlbmb/korean-train-stats), CC BY 4.0, reduced and re-cut into tiles. The routes follow
+  OpenStreetMap tracks (`data/transit/korea-rail-tracks.json`, (c) OpenStreetMap contributors, ODbL-1.0).
 - Overhead power lines and towers (`data/energy/power-metro.json`, `public/data/power/`, `public/data/power-grid.json`): (c) OpenStreetMap contributors (ODbL-1.0),
   through Overture Maps (Seoul area) and the extract in PyPSA-KR (https://github.com/RogerKwak/PyPSA-KR, rest of the country).
   송전탑과 송전선: OpenStreetMap 기여자 (ODbL-1.0), Overture Maps(수도권)와 PyPSA-KR 추출본(그 밖의 전국).
