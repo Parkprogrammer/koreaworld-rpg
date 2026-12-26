@@ -25,8 +25,9 @@ export function openGround(G, gap = .35) {
 
 /** T: shapes of the mesh, first: bone of the first figure. Places are world metres, the origin of the mesh is [ox, oy, oz] */
 export function createCrowd(T, first, places, [ox, oy, oz], options = {}) {
+  T.lit = options.lit || 0;          // the light of an event on them at night
   const F = places.map((p, i) => { const b = first + i * VISITOR, kind = visitor(T, b, i + (options.seed || 0), { ...options, sit: p.sit ?? options.sit }); return { ...p, x: p.x - ox, y: p.y - oy, z: p.z - oz, b, shoulder: kind.shoulder, sit: p.sit ?? options.sit, on: false }; });
-  let t = 0, turn = 0;
+  T.lit = 0; let t = 0, turn = 0;
   return {
     F, bones: F.length * VISITOR,
     /** share: how many of them are here now, 0 to 1. A third is moved in each frame, all of them while they cheer */

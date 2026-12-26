@@ -17,7 +17,7 @@ export function visitor(T, b, i, { winter = true, sit = false } = {}) {
   T.skin(b, [ring(1.42, .0, .055, .055, winter && i % 2 ? pick(COATS, 5) : SKIN), ring(1.53, .015, .066, .08, SKIN), ring(1.63, .01, .08, .095, SKIN), ring(1.73, 0, .06, .075, HAIR)], 6);
   // hair behind the face, or a knitted cap
   const hat = winter ? pick(HATS, 5) : 0;
-  T.skin(b, [ring(hat ? 1.62 : i % 2 ? 1.44 : 1.56, -.03, .083, .085, hat || HAIR), ring(1.68, -.02, .092, .1, hat || HAIR), ring(1.77, -.01, .03, .035, hat || HAIR)], 6);
+  T.skin(b, [ring(hat ? 1.62 : i % 2 ? 1.44 : 1.56, -.03, .083, .085, hat || HAIR), ring(1.68, -.02, .092, .1, hat || HAIR), ring(1.75, -.01, .062, .07, hat || HAIR), ring(1.78, -.01, .02, .02, hat || HAIR)], 6);
   for (const s of [-1, 1]) {
     const x = s * .085 * child;
     if (sit) T.skin(b, [[x, .1 * child, .02, .075, .075, legs], [x * 1.5, .42 * child, .36 * child, .06, .06, legs], [x * 1.5, .04, .56 * child, .05, .05, 0x1a1a1c]], 4, false);

@@ -18,11 +18,11 @@ export function create(K) {
     phase: S => !!newYear(S.day),
     *build(S, T) {
       y0 = S.ground(...at); sun = sunAt(R.LAT, R.LON, S.day); const eve = newYear(S.day);
-      disc(T, DISC, R.left(S.day)); yield; yard(T, YARD, { base: BASE }); yield;
+      T.lit = .3; disc(T, DISC, R.left(S.day)); T.lit = 0; yield; yard(T, YARD, { base: BASE }); yield;
       treeAt = W(-12.5, 7.5); const ty = S.ground(...treeAt); if (eve) tree(T, TREE, 0, 0, 0); yield;
       // two arcs before the disc, on the side of the land and on the side of the sea
       const L = [...rows(30, W(0, 10.5), FACE + Math.PI, { wide: 19, bend: .05 }), ...rows(18, W(0, -10.5), FACE, { wide: 17, bend: .05 })];
-      const seats = settle(L.sort((a, b) => a.k - b.k), S.free, S.ground, y0); S.crowd = createCrowd(T, CROWD, seats, [at[0], y0, at[1]], { winter: S.day.m > 10 || S.day.m < 4 }); yield;
+      const seats = settle(L.sort((a, b) => a.k - b.k), S.free, S.ground, y0); S.crowd = createCrowd(T, CROWD, seats, [at[0], y0, at[1]], { winter: S.day.m > 10 || S.day.m < 4, lit: eve ? .14 : 0 }); yield;
       S.mesh(CROWD + S.crowd.bones, at[0], y0, at[1], { reach: 34 });
       S.R.put(YARD, 0, 0, 0, FACE); if (eve) S.R.put(TREE, treeAt[0] - at[0], ty - y0, treeAt[1] - at[1]); S.R.put(DISC, 0, BASE, 0, FACE);
       S.block(...at, 2.6, 1.7, FACE, y0 + BASE * 2); voice = { x: at[0], y: y0 + 3.4, z: at[1], height: .1 };

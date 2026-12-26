@@ -19,7 +19,7 @@ export function create(K) {
       T.box(BOARD, 0x2d3f5c, bx, by + .95, bz, .9, 1.5, .07).box(BOARD, 0xf2f4f6, bx, by + 1.2, bz + .04, .74, .7, .01).box(BOARD, 0x9aa4ad, bx - .4, by + .5, bz, .05, 1, .05).box(BOARD, 0x9aa4ad, bx + .4, by + .5, bz, .05, 1, .05);
       T.lit = 1; for (let i = 0; i < 5; i++) T.box(BOARD, [0x7fd8ff, 0xffc23c, 0xff7ab8, 0x35d06a, 0xffffff][i], bx - .26 + i * .13, by + 1.2 + .12 * Math.sin(i * 1.9), bz + .05, .05, .05, .01); T.lit = 0; yield;
       const m = [at[0] + R.WATCH.x, at[1] + R.WATCH.z], places = settle([...rows(26, m, R.VIEW, { wide: 24, gap: 1.35, deep: 1.7 }).map((p, i) => ({ ...p, sit: i % 5 !== 4 })), ...rows(18, [m[0] - 12, m[1] - 11], R.VIEW, { wide: 24, gap: 1.1, deep: 1.4 })].sort((a, b) => a.k - b.k), S.free, S.ground, y0);
-      S.crowd = createCrowd(T, CROWD, places, [at[0], y0, at[1]], { winter: S.day.m > 10 || S.day.m < 4, seed: 11 }); yield; S.mesh(CROWD + S.crowd.bones, at[0], y0, at[1], { reach: 45 }); S.R.put(BOARD, 0, 0, 0);
+      S.crowd = createCrowd(T, CROWD, places, [at[0], y0, at[1]], { winter: S.day.m > 10 || S.day.m < 4, seed: 11, lit: .08 }); yield; S.mesh(CROWD + S.crowd.bones, at[0], y0, at[1], { reach: 45 }); S.R.put(BOARD, 0, 0, 0);
     },
     step(S, dt) {
       const day = S.day, p = S.P, row = S.wet ? null : program(R.PROGRAMME, day), was = show.step(dt, row, day, () => (list ? R.seconds(list) : 1)), near = heard(p, at[0] + R.WATCH.x, at[1] + R.WATCH.z, 40);

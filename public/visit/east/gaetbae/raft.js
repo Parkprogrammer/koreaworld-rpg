@@ -12,11 +12,10 @@ export function takeRaft(entry, THREE) {
   entry.nearObj.traverse(o => {
     const g = o.geometry, ix = g?.index, p = g?.attributes.position, m = g?.attributes.normal, c = g?.attributes.color; if (!ix || !p || !m) return;
     M.multiplyMatrices(I, o.matrixWorld); const keep = [], X = new Float32Array(p.count * 3), kind = new Uint8Array(p.count);
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M).toArray(X, i * 3); kind[i] = wire(v.y, v.z) && Math.abs(v.x) < 23.1 ? 2 : inside(v.x, v.y, v.z) ? 1 : 0; }
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M).toArray(X, i * 3); kind[i] = inside(v.x, v.y, v.z) ? 1 : wire(v.y, v.z) && Math.abs(v.x) < 23.1 ? 2 : 0; }
     for (let i = 0; i < ix.count; i += 3) {
-      const q = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], k = kind[q[0]];
-      if (!k || kind[q[1]] !== k || kind[q[2]] !== k) { keep.push(...q); continue; }
-      if (k === 1) for (const j of q) { pos.push(X[j * 3] - START, X[j * 3 + 1], X[j * 3 + 2]); n.fromBufferAttribute(m, j).transformDirection(M); nor.push(n.x, n.y, n.z); rgb.push(...(c ? [c.getX(j), c.getY(j), c.getZ(j)] : [.6, .6, .6])); }
+      const q = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (q.some(j => !kind[j])) { keep.push(...q); continue; }
+      if (q.every(j => kind[j] === 1)) for (const j of q) { pos.push(X[j * 3] - START, X[j * 3 + 1], X[j * 3 + 2]); n.fromBufferAttribute(m, j).transformDirection(M); nor.push(n.x, n.y, n.z); rgb.push(...(c ? [c.getX(j), c.getY(j), c.getZ(j)] : [.6, .6, .6])); }
     }
     if (keep.length === ix.count) return;
     g.setIndex(keep); undo.push(() => { g.setIndex(ix); });

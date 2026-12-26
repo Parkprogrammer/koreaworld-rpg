@@ -26,7 +26,7 @@ export function create(K) {
       y0 = S.ground(...at); voice.y = S.ground(X(STAGE.x), Z(STAGE.z)); sun = sunAt(R.LAT, R.LON, S.day); ny = newYear(S.day);
       if (ny) { cauldron(T, POTB, LADLE); yield; lights(T, LAMPS); yield; troupe(T, TROUPE); yield; }
       const places = settle([...rows(34, [X(WATCH.x), Z(WATCH.z)], SEA, { wide: 26, gap: 1.05, deep: 1.4 }), ...rows(12, [X(STAGE.x - 10), Z(STAGE.z)], Math.PI / 2, { wide: 10, bend: -.06 })].sort((a, b) => a.k - b.k), S.free, S.ground, y0);
-      S.crowd = createCrowd(T, CROWD, places, [at[0], y0, at[1]], { winter: S.day.m > 10 || S.day.m < 4, seed: 5 }); yield;
+      S.crowd = createCrowd(T, CROWD, places, [at[0], y0, at[1]], { winter: S.day.m > 10 || S.day.m < 4, seed: 5, lit: ny ? .14 : 0 }); yield;
       S.mesh(CROWD + S.crowd.bones, at[0], y0, at[1], { reach: 80 });
       if (ny) {
         const p = [X(POT.x), Z(POT.z)]; S.R.put(POTB, POT.x, S.ground(...p) - y0, POT.z); S.block(...p, POT.r * .8, POT.r * .8, 0, S.ground(...p) + 1.1); S.block(p[0] - 2.7, p[1], .4, 2.1, 0, S.ground(...p) + .8);

@@ -28,7 +28,7 @@ export function createFire(K) {
       for (let i = 0; i < EGGS; i++) spark(n + i, [O.water[0] - O.beach[0] - 40 + (i * 37 % 80), water + .12, O.water[1] - O.beach[1] - 18 + (i * 23 % 40)], 60, 0, 0, 0, rgb(0xffd08a, 1.6), rgb(0xffd08a, 1.6));
       for (let i = 0; i < FALL; i++) spark(n + EGGS + i, [b[0] - 26 + (i % 5) * 13 + 3 * sin(i * 7), top - 1, b[2] + 3], 4.5, 1.5 + (i % 7) * .5, 6 + (i % 4), 1.5, HOT, RED); F.touch(); S.show(F.points); yield;
       boat(T); for (const f of folk) dress(T, 2 + f.i * PLAYER, ['yangban', 'seonbi', 'bearer'][f.i]); yield;
-      const look = Math.atan2(O.water[0] - O.beach[0], O.water[1] - O.beach[1] - 30), L = rows(56, O.beach, look, { wide: 40, gap: 1.2, deep: 1.7 }).map((p, i) => ({ ...p, sit: i % 6 !== 5 })).sort((p, q) => p.k - q.k); S.crowd = createCrowd(T, CROWD, settle(L, S.free, S.ground, y0, 3), [O.beach[0], y0, O.beach[1]], { winter: S.day.m > 9, seed: 23 });
+      const look = Math.atan2(O.water[0] - O.beach[0], O.water[1] - O.beach[1] - 30), L = rows(56, O.beach, look, { wide: 40, gap: 1.2, deep: 1.7 }).map((p, i) => ({ ...p, sit: i % 6 !== 5 })).sort((p, q) => p.k - q.k); S.crowd = createCrowd(T, CROWD, settle(L, S.free, S.ground, y0, 3), [O.beach[0], y0, O.beach[1]], { winter: S.day.m > 9, seed: 23, lit: .1 });
       S.mesh(CROWD + S.crowd.bones, O.beach[0], y0, O.beach[1], { reach: 240 }); S.R.put(LINES, 0, 0, 0);
     },
     step(S, dt) {
@@ -51,6 +51,6 @@ export function createFire(K) {
   function call(mine) {
     thrown = 0; const near = heard(S.P, ...O.beach, 60); sound('cheer', mine ? .7 : near * .6); sound('shell', near * .25, .9); if (!mine) return; called++; const first = called === 1 && S.once('nakhwa', 40); K.say(first ? '🔥 "낙화야!" 절벽 위에서 불붙은 솔가지 더미가 떨어집니다' : '🔥 다시 한번 "낙화야!" 불의 폭포가 쏟아집니다');
   }
-  function dates() { const n = nextOf(R.FIRES, S.day); if (n) K.say(S.day.y === 2026 && n.date.y === 2026 ? '🔥 다음 줄불놀이는 {m}월 {d}일 {t}입니다. 관람료 {w}원' : '🔥 올해 줄불놀이는 끝났습니다. 지난해에는 5월부터 10월까지 열 번 열렸고 관람료는 {w}원이었습니다', { m: n.date.m, d: n.date.d, t: clock(n.row.from), w: R.FIRE_FEE.toLocaleString() }); }
+  function dates() { const n = nextOf(R.FIRES, S.day); if (n) K.say(S.day.y === 2026 && n.date.y === 2026 ? '🔥 다음 줄불놀이는 {m}월 {d}일 {t}입니다. 관람료 {w}원' : '🔥 지금은 줄불놀이 철이 아닙니다. 2026년에는 5월부터 10월까지 열 번 열렸고 관람료는 {w}원이었습니다', { m: n.date.m, d: n.date.d, t: clock(n.row.from), w: R.FIRE_FEE.toLocaleString() }); }
   return S.expose({ programme: show, get thrown() { return thrown; } });
 }
