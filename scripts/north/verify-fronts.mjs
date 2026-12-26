@@ -55,6 +55,11 @@ async function verifyPohang(w,build) {
     [28,31.5,31.5,31.5,31.5,31.5,34.5,34.5,34.5,34.5,37.5,37.5,37.5,40.5,40.5]);
   assert(cost<19000,'seafront geometry budget');
   assert.equal(w.north.walls(496,-936),homes);
+  const coast=decodeChunk((await w.buildChunk(497,-935)).raw).buildings;
+  const strip=coast.find(b=>b.pts.some((x,i)=>!(i%2) &&
+    Math.abs(x-248655.312)<.15 && Math.abs(b.pts[i+1]+466974.182)<.15));
+  assert.ok(strip && strip.h===10 && strip.k===0 && strip.pts.length===8,
+    'keep the west strip at the estimated height of its low neighbours');
   console.log('Pohang Plaza',found.length,'residential volumes',cost,'near triangles');
 }
 

@@ -465,6 +465,10 @@ Walk past the gardens at Pohang Plaza towards the sea. Rounded apartment ends fr
 
 The fifteen apartment volumes and a block behind the west row have estimated heights of 28 to 40.5 m, subject to mapped height and floor counts. They retain their street outlines. The winding low podium remains separate. Side and rear heights, window intervals, roof fittings and door locations are estimates.
 
+서쪽 해안의 [긴 건물](https://www.openstreetmap.org/way/104016147)은 135m 추정치에 해당하는 긴 그림자가 위성영상에서 보이지 않는다. 인접한 큰 건물들과 같은 10m 기본값을 썼다. 실제 높이와 용도는 확인되지 않았다.
+
+The [long strip](https://www.openstreetmap.org/way/104016147) on the western shore has no shadow consistent with the 135 m match in the overhead views. It uses the same 10 m fallback as its large neighbours. Its height and use remain unverified.
+
 ### 자전거로 오가는 사람들 / Everyday cyclists
 
 평양과 덕천 일대에서는 자전거를 타고 가는 익명의 행인을 볼 수 있다. 예를 들어 평양의 39.05331° N, 125.74451° E 부근이다. [공개 사진](NORTH_PHOTOS.md)에서 본 바구니와 짐받이, 옷차림을 참고해 직접 모델링했다. 앞뒤 바퀴가 놓인 노면의 높이를 따로 읽고 이동 거리에 맞춰 페달과 발, 바퀴를 움직인다.

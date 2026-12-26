@@ -125,6 +125,11 @@ def height_of(t, area, estimated, prior, fid=None):
         return SONGDOWON_HEIGHT[fid], 'photoEstimate'
     if fid in POHANG_ROWS:
         return POHANG_ROWS[fid], 'photoEstimate'
+    # The 235 m strip west of the seafront has a 135 m global match.
+    # No comparable tower shadow in the 2025 or 2026 overhead views.
+    # Use the large-building fallback of its neighbours for this strip.
+    if fid == 'w104016147' and prior and prior > 24 and not estimated:
+        return 10, 'size'
     if estimated:
         return estimated, 'calibrated'
     if prior and prior > 24 and fid in TOKWON_CAMPUS:
