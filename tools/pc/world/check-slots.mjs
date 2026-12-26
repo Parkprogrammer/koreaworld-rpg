@@ -318,7 +318,8 @@ try {
     const pc=await open('pc');
     assert.equal(home.revision,pc.revision);
     assert.equal(pc.rows[parkKey],parkDay);
-    assert.equal(JSON.parse(pc.rows[FLIGHT]).alt,hover.alt);
+    // The PC must receive exactly the pose that the browser just saved.
+    assert.equal(pc.rows[FLIGHT],home.rows[FLIGHT]);
     await refusePartialSnapshot(home);
     console.log('[PASS] Web to PC to web to PC through one private folder');
   } else {
