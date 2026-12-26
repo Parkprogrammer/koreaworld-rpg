@@ -22898,17 +22898,17 @@
     {
       "path": "models/heroes/galleria-west.glb",
       "watermarkId": "models/heroes/galleria-west.glb",
-      "sha256": "f5eb7fea018e478af088744dac1df44c0506233874130e9a7fbc1faed4758ca9",
-      "bytes": 1433096,
+      "sha256": "20e75ce35a4c7af1688db846034fd5a8c1aecb5bf547790b534c8ffeae3d2079",
+      "bytes": 1457756,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2506,
-      "matchedBits": 2362,
-      "matchRate": 0.942538,
-      "zScore": 44.3069,
-      "tris": 34796,
+      "geomBits": 2548,
+      "matchedBits": 2403,
+      "matchRate": 0.943093,
+      "zScore": 44.7326,
+      "tris": 35388,
       "quantTransforms": [
         {
           "s": [
