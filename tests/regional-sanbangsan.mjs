@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SB, cliff, rock, soil, foot, ground, polar, onto, paint, near } from '../public/nature/sanbang-ground.js';
 import { near as nearJeju, paint as paintJeju } from '../public/nature/jeju-ground.js';
-import { near as nearHyeongje } from '../public/nature/hyeongje-ground.js';
+import { near as nearHyeongje } from '../public/app-ext/hyeongje-ground.js';
 import { assemble, LIMIT, SANBANG, SEOUL, MAISAN } from '../public/nature/rock-domes.js';
 
 const run = g => { let r; do r = g.next(); while (!r.done); return r.value; };
