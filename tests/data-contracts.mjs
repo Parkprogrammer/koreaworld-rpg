@@ -42,6 +42,7 @@ function files(dir, extensions) {
 const buildConsumers = {
   'credits.json': ['scripts/credits.mjs'], // written there, read by public/ui/menu.js and public/project/index.html
   'ddareungi-parks.json': ['scripts/bake-bike-parks.mjs'],
+  'energy/power-plants.json': ['public/energy/plants.js', 'scripts/bake-power-plants.mjs'], // fetched when the place search first opens
   'hanriver-parks.json': ['scripts/bake-bike-parks.mjs'],
   'seoul-parks.json': ['scripts/bake-bike-parks.mjs', 'scripts/import-nemotron-personas.mjs'],
   // 디지털 트윈 패널(번들 밖, public/twin): 출처 목록은 손으로, 검증표는 scripts/build-twin-validation.mjs 가 굽는다
@@ -180,6 +181,7 @@ const consumers = {
   'tower-names.json': ['public/props-ext/sign-extras.js'],
   'power-grid.json': ['public/props-ext/power-lines.js'],
   'regional-trains.json': ['public/props-ext/timetable/store.js'],
+  'airports/domestic-flights.json': ['public/airports/timetable.js'],
   'port-freight.json': ['public/traffic-ext/freight.js'],
   'korea-highway.json': ['src/traffic/index.js'],
   'peninsula.json': ['src/map.js'],
@@ -208,7 +210,7 @@ const consumers = {
   'deck-ends.json': ['public/structs/road-structs.js'],
   'pier-veto.json': ['public/structs/road-structs.js'],
 };
-const sources = [...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/props-ext/estate-gates.js', 'public/props-ext/bus-depots.js', 'public/app-ext/korea-stream.js', 'public/structs/deck-survey/page.js', 'public/app-ext/regional-atlas.js', 'public/app-ext/large-map.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/park-planting.js', 'public/props-ext/power-lines.js', 'public/props-ext/timetable/store.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/props-ext/myeongdong-street.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
+const sources = [...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/props-ext/estate-gates.js', 'public/props-ext/bus-depots.js', 'public/app-ext/korea-stream.js', 'public/structs/deck-survey/page.js', 'public/app-ext/regional-atlas.js', 'public/app-ext/large-map.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/park-planting.js', 'public/props-ext/power-lines.js', 'public/props-ext/timetable/store.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/props-ext/myeongdong-street.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js', 'public/airports/timetable.js'].map(path => [
   path, read(path).toString().replace(/^\s*\/\/.*$/gm, ''),
 ]);
 const urls = new Map();
