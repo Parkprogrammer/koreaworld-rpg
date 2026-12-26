@@ -112,7 +112,7 @@ export const FRONT_ROOM = 2.6;
 export const beforeShop = (strips, x, z) => strips.some(([a, b, ux, uz, h]) => { const dx = x - a, dz = z - b; return Math.abs(dx * uz - dz * ux) < FRONT_ROOM && Math.abs(dx * ux + dz * uz) < h; });
 
 // Colours in linear light: skin, bands and corners, door
-const SKINS = [[[.72, .73, .72], [.3, .32, .33], [.6, .6, .57]], [[.52, .54, .55], [.2, .22, .24], [.62, .63, .62]], [[.33, .4, .46], [.62, .64, .64], [.6, .61, .6]], [[.7, .67, .58], [.24, .25, .25], [.5, .5, .47]], [[.6, .64, .67], [.09, .17, .32], [.62, .64, .65]]];
+const SKINS = [[[.5, .51, .5], [.3, .32, .33], [.6, .6, .57]], [[.4, .42, .43], [.2, .22, .24], [.62, .63, .62]], [[.33, .4, .46], [.62, .64, .64], [.6, .61, .6]], [[.5, .475, .41], [.24, .25, .25], [.5, .5, .47]], [[.6, .64, .67], [.09, .17, .32], [.62, .64, .65]]];
 const DARK = [.03, .032, .035], STEEL = [.33, .34, .34], CONCRETE = [.36, .35, .32], YELLOW = [.72, .43, .03], BLUE = [.02, .1, .4], PAPER = [.8, .81, .8];
 export const DOOR = [2.7, 2.45]; // the car opening; 2.3 m is a common least width for middle sized cars (추정)
 const SHEET = .099, RIB = .302; // door leaf, and the thickness of the ribbed leaf in box-surface.js
