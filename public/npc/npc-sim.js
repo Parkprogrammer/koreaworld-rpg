@@ -153,6 +153,11 @@ const FIELD = { 기능원: 1, 장치조작: 1, 단순노무: 1 }, NOT_FIELD = /�
 export const WEAR_LUNCH = .5, WEAR_TRIP = .15;
 export const fieldJob = job => !!FIELD[occOf(job || '')] && !NOT_FIELD.test(job);
 export const inWorkwear = (id, job, act) => fieldJob(job) && (mix(id, 71) >>> 8) / 16777216 < (act === 'lunch_local' ? WEAR_LUNCH : act === 'commute_transit' ? WEAR_TRIP : 0);
+// 재킷이나 정장을 입고 나온 30~64세: 잡코리아가 2018년 5월에 물은 직장인 1,117명의 평소 출근복은 정장 14.7 %(남 19.7, 여 10.6), 세미 정장 26.1 %(복수 응답).
+// 둘을 더한 값을 사무, 전문, 관리직의 출퇴근길과 점심에 쓴다. 다른 직업과 볼일 보러 나온 길, 쉬는 날의 몫은 추정이다. 예전엔 주말에도, 일하지 않아도 모두 정장이었다
+const DESK = { 관리자: 1, 전문가: 1, 사무: 1 };
+export const SUIT_DESK = [.458, .367], SUIT_OTHER = .15, SUIT_OFF = .08;
+export const inSuit = (id, female, job, act, works) => (mix(id, 73) >>> 8) / 16777216 < (!works || act !== 'lunch_local' && act !== 'commute_transit' ? SUIT_OFF : DESK[occOf(job || '')] ? SUIT_DESK[+female] : SUIT_OTHER);
 // 33차 비평: 주부(3인 가구)의 토요일 일과가 0 ~ 24시 'home_rest' 한 칸이라 오후 내내 집에서 쉬었다. 인구 모형의 쉬는 날 외출(restDay)이
 //   한 번도 뽑히지 않은 가사 담당 성인의 쉬는 날에는 장보기(오전), 오후의 가족 나들이나 볼일, 저녁 장보기를 넣는다.
 //   시각과 길이, 몫은 통계청 생활시간조사에서 가사 담당자의 쇼핑, 가족 돌봄 시간이 주말에도 있다는 경향만 따른 추정이다 (사람과 날마다 다르게).
@@ -485,7 +490,8 @@ export function create(capBuf, o = {}) {
     const {age,female,school,act} = r;
     const npc = censusCitizen(r);
     const grp = school ? (age<13 ? 3 : 1) : r.work ? (inWorkwear(r.id,r.job,act) ? 2 : 0) : 4;
-    return {npc,grp,ar:arOf(age,female,grp),act};
+    const ar = arOf(age,female,grp);
+    return {npc,grp,ar:/office/.test(ar) && !inSuit(r.id,female,r.job,act,!!r.work) ? (female ? 'kr-youth-f' : 'kr-youth-m') : ar,act};
   }
   function who(tx, tz, s, hour, weekend, pool, reserved) {
     if (nsList) { if (pool) lastPool = pool; const l = nsList.get(tx + ',' + tz); return l?.length ? nsPerson(l[s % l.length], Math.floor(s / l.length), nsH, pool) : null; } // [NSIM]

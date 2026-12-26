@@ -8,7 +8,7 @@ import { homeCell, WEEKEND, WORK, sundayWorker, LATE, NIGHT, OUT, WEEKEND_OUT, W
 import { WALK_AGE, WALKERS } from '../scripts/bake-work-hours.mjs';
 import { occOf } from '../public/lib/kr-wage.js';
 import { restoreCensus } from '../public/npc/census-return.js';
-import { censusCitizen, fieldJob, inWorkwear, WEAR_LUNCH, WEAR_TRIP } from '../public/npc/npc-sim.js';
+import { censusCitizen, fieldJob, inWorkwear, WEAR_LUNCH, WEAR_TRIP, inSuit, SUIT_DESK, SUIT_OTHER, SUIT_OFF } from '../public/npc/npc-sim.js';
 import { storyRole } from '../public/npc/npc-story.js';
 import { earns, SEEKING } from '../public/lib/kr-occupation.js';
 
@@ -161,6 +161,16 @@ assert(!unique.has(0));
     assert.equal(share(job,'errand_shop'),0);
   }
   for (const job of ['경리 사무원','한식 조리사','시내버스 운전원','주방 보조원','변호사']) assert(!fieldJob(job) && !share(job,'lunch_local'),job);
+}
+// 정장이나 재킷은 사무직의 출퇴근길과 점심에 남 45.8 %, 여 36.7 %(잡코리아 2018, 직장인 1,117명). 볼일을 보거나 일하지 않는 사람은 거의 평상복이다
+{
+  const share=(...a)=>{ let n=0; for (let id=1;id<=8000;id++) n+=inSuit(id,...a); return n/8000; }, near=(a,b,w)=>assert(Math.abs(a-b)<.02,w+' '+a);
+  for (const f of [false,true]) {
+    near(share(f,'경리 사무원','commute_transit',true),SUIT_DESK[+f],'desk'); near(share(f,'경리 사무원','lunch_local',true),SUIT_DESK[+f],'lunch');
+    near(share(f,'한식 조리사','commute_transit',true),SUIT_OTHER,'cook');
+    near(share(f,'경리 사무원','errand_shop',true),SUIT_OFF,'errand'); near(share(f,'전직 경리 사무원, 현재 구직중','errand_shop',false),SUIT_OFF,'no job');
+  }
+  for (let id=1;id<=500;id++) assert(!inSuit(id,true,'경리 사무원','errand_shop',true) || inSuit(id,true,'경리 사무원','commute_transit',true),'who shops in a jacket also works in one');
 }
 for (const r of refs) assert(unique.has(r));
 for (const h of households.values()) assert.equal(h.size,h.count);
