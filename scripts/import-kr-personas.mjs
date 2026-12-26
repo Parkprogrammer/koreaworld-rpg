@@ -108,7 +108,7 @@ const WHITE_COLLAR_KSCO = new Set(['관리자', '전문가', '사무']);
 const KSIC_ALLOWED_MACHINE = new Set(['UTIL', 'MFG', 'CON', 'TRANS', 'BIZ']);
 const KSIC_ALLOWED_CRAFT = new Set(['UTIL', 'MFG', 'CON', 'TRADE', 'FOOD', 'PERS']);
 const KSIC_FORBIDDEN_SALES = new Set(['CON', 'PRO', 'PUB', 'EDU', 'HEALTH']);
-const UNEMPLOYED_OCC_RE = /(?:^|[\s,/(])무직(?:자)?(?:$|[\s,/)])|학생|대학원생|은퇴|주부|가사|구직|취업\s*준비|미취업|\b(?:unemployed|retired|student|homemaker|job\s*seeker|jobseeker)\b/i;
+const UNEMPLOYED_OCC_RE = /(?:^|[\s,/(])무직(?:자)?(?:$|[\s,/)(])|학생|대학원생|은퇴|주부|가사|구직|취업\s*준비|미취업|\b(?:unemployed|retired|student|homemaker|job\s*seeker|jobseeker)\b/i;
 
 const BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']', 'g');
 const HAS_BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']');
@@ -152,10 +152,20 @@ export function scrubPersonaText(raw, maxLen = 220) {
   return sliceUtf16Safe(out, maxLen).trim();
 }
 
+const PII_CONTROL_STRIP_RE = /[\x00-\x1f\x7f-\x9f\ufeff]/g;
+
 export function detectPii(text) {
   if (typeof text !== 'string' || !text) return null;
   for (const [kind, re] of PII_RULES) {
     if (re.test(text)) return kind;
+  }
+  if (PII_CONTROL_STRIP_RE.test(text)) {
+    PII_CONTROL_STRIP_RE.lastIndex = 0;
+    const spaced = text.replace(PII_CONTROL_STRIP_RE, ' ');
+    const joined = text.replace(PII_CONTROL_STRIP_RE, '');
+    for (const [kind, re] of PII_RULES) {
+      if (re.test(spaced) || re.test(joined)) return kind;
+    }
   }
   return null;
 }
@@ -1053,9 +1063,10 @@ function normalizeExternalRow(row, idx, psycheParams, tables, sourceName) {
   ];
   const behavioralHistory = defaultBh.map(def => bhByDomain.get(def.domain) || def);
 
+  const cleanedName = scrubPersonaText(typeof row.name === 'string' ? row.name : '', 24);
   const baseRecord = {
     id,
-    name: scrubPersonaText(row.name || `시민${idx + 1}`, 24),
+    name: cleanedName || `시민${idx + 1}`,
     age,
     birthYear,
     ageBand,
@@ -1259,6 +1270,21 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
     }
     normalized.narratives.persona = finalProse;
 
+    const postScan = {
+      bannedPunctPaths: [],
+      surrogatePaths: [],
+      controlCharPaths: [],
+      piiHits: [],
+      forbiddenKeyPaths: [],
+      structuralErrors: [],
+    };
+    scanObjectForIssues(normalized, `normalized[${lineNo + 1}]`, postScan, 0);
+    if (postScan.piiHits.length > 0) {
+      rejectedPii += 1;
+      rejectionReasons.push({ line: lineNo + 1, reason: `pii_${postScan.piiHits[0].kind}` });
+      continue;
+    }
+
     seenIds.add(normalized.id);
     seenProse.add(finalProse);
     personas.push(normalized);
@@ -1302,13 +1328,25 @@ export function importPersonasFromJsonl(jsonlText, opts = {}) {
     ? validatePersonaCorpus(corpus, { strictStratification: false })
     : { ok: false, errors: ['no valid personas imported'] };
 
-  const compactCorpus = personas.length > 0
-    ? encodeCompactCorpus({ ...corpus, schema: SCHEMA_V2, version: 2 })
-    : null;
+  let compactCorpus = null;
+  let compactEncodeError = null;
+  if (personas.length > 0 && validation.ok) {
+    try {
+      compactCorpus = encodeCompactCorpus({ ...corpus, schema: SCHEMA_V2, version: 2 });
+    } catch (err) {
+      compactEncodeError = `compact encode failed: ${scrubPersonaText(err?.message || String(err), 160)}`;
+    }
+  }
 
   const compactValidation = compactCorpus
     ? validatePersonaCorpus(compactCorpus, { strictStratification: false, maxBytes: null })
-    : { ok: false, errors: ['no valid personas imported'], metrics: { pgmViolations: 0 } };
+    : {
+      ok: false,
+      errors: compactEncodeError
+        ? [compactEncodeError]
+        : (personas.length === 0 ? ['no valid personas imported'] : (validation.errors || ['corpus validation failed'])),
+      metrics: { pgmViolations: 0 },
+    };
 
   const allErrors = [
     ...(validation.errors || []),

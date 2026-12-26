@@ -170,9 +170,9 @@ class _BaseJsonClient:
                 self.last_ok_mono = now
                 self.last_error = ""
             elif optional_404 and status == 404:
-                # Optional endpoint or missing entity on peer; structured JSON 404 proves peer is online
-                err_data = data if (return_error_on_404 and isinstance(data, dict)) else None
-                if return_error_on_404 and isinstance(data, dict):
+                # Optional endpoint or missing entity on peer; non-empty JSON 404 proves peer is online
+                err_data = data if (return_error_on_404 and isinstance(data, dict) and bool(data)) else None
+                if return_error_on_404 and isinstance(data, dict) and bool(data):
                     self.connected = True
                     self.last_ok_mono = now
                 return 404, err_data, err
@@ -632,8 +632,8 @@ class MindSocialClient(_BaseJsonClient):
         f_status, f_data, f_err = self._finalize_strict_json_response(
             "personas-sample", status, data, err, allow_404=True
         )
-        if f_status == 200 and isinstance(f_data, dict) and f_data.get("ok") is False:
-            msg = "unexpected personas-sample ok=false payload"
+        if f_status == 200 and isinstance(f_data, dict) and f_data.get("ok") is not True:
+            msg = "unexpected personas-sample ok!=true payload"
             with self._lock:
                 self.connected = False
                 self.errors += 1

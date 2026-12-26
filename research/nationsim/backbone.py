@@ -1328,7 +1328,7 @@ _BAD_PERCENT_RE = re.compile(r"%(?:$|[^0-9A-Fa-f]|[0-9A-Fa-f](?:$|[^0-9A-Fa-f]))
 def _parse_strict_query(raw_query: str) -> tuple[dict[str, list[str]], str | None]:
     if not raw_query:
         return {}, None
-    if any(ord(ch) > 0x7F for ch in raw_query) or _BAD_PERCENT_RE.search(raw_query):
+    if any(ord(ch) < 0x20 or ord(ch) >= 0x7F for ch in raw_query) or _BAD_PERCENT_RE.search(raw_query):
         return {}, _scrub_validation_detail("malformed query encoding")
     try:
         return urllib.parse.parse_qs(raw_query, keep_blank_values=True, errors="strict"), None
@@ -3355,7 +3355,7 @@ class BackboneServer:
             ),
         )
         if status == 200 and isinstance(res, dict) and res:
-            if res.get("ok") is False:
+            if res.get("ok") is not True:
                 return 503, {
                     "ok": False,
                     "available": False,
@@ -5000,6 +5000,18 @@ class BackboneServer:
                     else:
                         headers[lk] = lv
 
+            if any(ord(c) < 0x20 or ord(c) == 0x7F for c in target):
+                await self._send_http_json(
+                    writer,
+                    400,
+                    {
+                        "ok": False,
+                        "error": "bad_request",
+                        "detail": "malformed query encoding",
+                        "estimated": True,
+                    },
+                )
+                return
             parsed = urllib.parse.urlsplit(target)
             path = parsed.path or "/"
             query = urllib.parse.parse_qs(parsed.query)

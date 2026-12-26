@@ -1435,10 +1435,11 @@ export function serve(ms, port = 8787, opts = {}) {
       if (req.method === 'GET' && u.pathname === '/personas/stats') return send(200, ms.personaCorpusStats());
       if (req.method === 'GET' && u.pathname === '/personas/sample') {
         const rawUrl = typeof req.url === 'string' ? req.url : '';
-        const qPos = rawUrl.indexOf('?');
+        const hashIdx = rawUrl.indexOf('#');
+        const beforeHash = hashIdx >= 0 ? rawUrl.slice(0, hashIdx) : rawUrl;
+        const qPos = beforeHash.indexOf('?');
         if (qPos >= 0) {
-          const hashPos = rawUrl.indexOf('#', qPos + 1);
-          const rawQ = hashPos >= 0 ? rawUrl.slice(qPos + 1, hashPos) : rawUrl.slice(qPos + 1);
+          const rawQ = beforeHash.slice(qPos + 1);
           let badEncoding = false;
           for (let i = 0; i < rawQ.length; i++) {
             if (rawQ.charCodeAt(i) > 0x7f) {

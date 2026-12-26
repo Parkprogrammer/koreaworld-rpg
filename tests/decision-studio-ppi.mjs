@@ -1568,9 +1568,59 @@ function httpReq(port, method, reqPath, bodyObj = null, rawBody = null) {
     const rValidPlus = await httpReq(encPort, 'GET', '/personas/sample?id=kr-p-001+&format=prose&&');
     assert.equal(rValidPlus.status, 200);
     assert.equal(rValidPlus.json.id, 'kr-p-001');
+
+    // Fragment (#) before '?' must be ignored per RFC 3986 (empty query -> 200)
+    for (const fragPath of [
+      '/personas/sample#?id=%FF',
+      '/personas/sample#section?foo=%ZZ',
+      '/personas/sample?id=kr-p-002#?foo=%ZZ',
+    ]) {
+      const rFrag = await httpReq(encPort, 'GET', fragPath);
+      assert.equal(rFrag.status, 200, `expected 200 for fragment path ${fragPath}, got ${rFrag.status}`);
+      assert.equal(rFrag.json.ok, true);
+    }
+    const rBadBeforeFrag = await httpReq(encPort, 'GET', '/personas/sample?id=%FF#ok');
+    assert.equal(rBadBeforeFrag.status, 400);
+    assert.equal(rBadBeforeFrag.json.detail, 'malformed query encoding');
   } finally {
     srvEnc.close();
   }
+
+  // 10g. Wave 2 Iteration 3 regressions: blank/control-only names, control-char PII smuggling, 무직(휴식중)
+  const blankNameBatch = [
+    JSON.stringify({ uuid: 'blank-sp', name: '   ', age: 29, sex: '여성', province: '서울특별시', city: '마포구', occupation: '일반 사무직' }),
+    JSON.stringify({ uuid: 'blank-ws', name: '\t\n', age: 34, sex: '남성', province: '부산광역시', occupation: '업무직' }),
+    JSON.stringify({ uuid: 'blank-ctl', name: '\x00\x01\x02', age: 41, sex: '여성', province: '경기도', occupation: '노무직' }),
+    JSON.stringify({ uuid: 'clean-chong', name: '박지훈', age: 36, sex: '남성', province: '대전광역시', occupation: '총무직' }),
+    JSON.stringify({ uuid: 'unemp-paren', name: '김민서', age: 27, sex: '여성', province: '인천광역시', occupation: '무직(휴식중)' }),
+  ].join('\n');
+  const blankImp = importPersonasFromJsonl(blankNameBatch, { license: 'CC-BY-4.0', source: 'w2-it3-blank-names' });
+  assert.equal(blankImp.ok, true, `blank/control name batch must succeed: ${JSON.stringify(blankImp.validation?.errors)}`);
+  assert.equal(blankImp.importedCount, 5);
+  assert.ok(blankImp.compactCorpus && blankImp.compactCorpus.schema === 'koop-kr-deep-personas/2');
+  const blankById = new Map(blankImp.corpus.personas.map(p => [p.id, p]));
+  assert.equal(blankById.get('blank-sp').name, '시민1');
+  assert.equal(blankById.get('blank-ws').name, '시민2');
+  assert.equal(blankById.get('blank-ctl').name, '시민3');
+  assert.equal(blankById.get('blank-sp').employed, true, '일반 사무직 must remain employed');
+  assert.equal(blankById.get('blank-ws').employed, true, '업무직 must remain employed');
+  assert.equal(blankById.get('blank-ctl').employed, true, '노무직 must remain employed');
+  assert.equal(blankById.get('clean-chong').employed, true, '총무직 must remain employed');
+  assert.equal(blankById.get('unemp-paren').employed, false, '무직(휴식중) must classify as unemployed');
+
+  // Control-char PII smuggling & control-char politician obfuscation in mixed batch
+  const ctrlSmuggleBatch = [
+    JSON.stringify({ uuid: 'pii-ctl-mob', name: '김도윤', age: 31, sex: '남성', province: '서울특별시', persona: '연락처 010\x001234\x005678 입니다' }),
+    JSON.stringify({ uuid: 'pii-ctl-rrn', name: '이서연', age: 33, sex: '여성', province: '서울특별시', persona: '주민번호 900101\x00-\x001234567 보관' }),
+    JSON.stringify({ uuid: 'pol-ctl-name', name: '이\x00재\x00명', age: 45, sex: '남성', province: '경기도' }),
+    JSON.stringify({ uuid: 'clean-survivor', name: '최수진', age: 30, sex: '여성', province: '광주광역시', occupation: '일반 사무직' }),
+  ].join('\n');
+  const smuggleImp = importPersonasFromJsonl(ctrlSmuggleBatch, { license: 'CC-BY-4.0', source: 'w2-it3-ctrl-smuggle' });
+  assert.equal(smuggleImp.ok, true, `mixed smuggle batch must keep valid row clean: ${JSON.stringify(smuggleImp.validation?.errors)}`);
+  assert.equal(smuggleImp.importedCount, 1);
+  assert.equal(smuggleImp.rejectedPii, 2);
+  assert.equal(smuggleImp.rejectedPolitician, 1);
+  assert.equal(smuggleImp.corpus.personas[0].id, 'clean-survivor');
 }
 
 console.log(`decision-studio-ppi ok (10/10 sections, ${Date.now() - t0} ms)`);
