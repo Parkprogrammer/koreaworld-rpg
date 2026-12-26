@@ -180,6 +180,12 @@ Approach a pale stone bench by a path outside the station to sit. Move to stand 
 
 Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
 
+### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
+
+**계남리 물가놀이터**를 검색하면 황해남도 신원군 계남축산농장 입구 다리에서 개울을 따라 남쪽을 바라본다. 동쪽 둑으로 내려가 흰 난간을 따라가면 빨간 차양, 그네와 버드나무 사이로 바위 위의 문어 조형물이 보인다. [사진과 배치 근거](NORTH_PHOTOS.md#gyenam)
+
+Search for **Gyenam-ri Riverside Playground** to face south from the bridge by the stock farm in Sinwon County, South Hwanghae. Take the east bank and follow the white railing past the red shelter and swings. Look between the willows for a concrete octopus on a mound of rocks. [Views and placement](NORTH_PHOTOS.md#gyenam)
+
 ### 침촌리 철길건널목 / Chimchon-ri Railway Crossing
 
 **침촌리 철길건널목**을 검색하면 황주군 침촌청년역에서 남서쪽으로 약 400 m 떨어진 건널목 앞 보도에 도착합니다. 길 건너 흰 건널목 초소 옆에서 붉은 경보등이 켜지고 줄무늬 차단봉이 내려오면 보도에서 기다리세요. 열차가 어느 쪽에서 오든 마지막 객차가 건널목을 지나면 차단봉이 올라갑니다. 초소 옆 계단 네 단을 올라 문 앞까지 가 볼 수 있습니다. 밤에는 창 안으로 전등이 보입니다. 실제 운행 시각과는 관계가 없습니다. [위치와 복원 근거](NORTH_PHOTOS.md#chimchon-crossing)

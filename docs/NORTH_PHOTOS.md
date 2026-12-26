@@ -88,6 +88,13 @@ The [northwest canal](https://www.openstreetmap.org/way/671539560) and [southeas
 
 [ESA WorldCover 2021](https://doi.org/10.5281/zenodo.7254221) marks 1,315 of the 1,517 cells in a 41 by 37 window around the crossing as cropland. The [Copernicus Sentinel-2C](https://registry.opendata.aws/sentinel-2-l2a-cogs/) natural colour view of 16 September 2026 (51SYC) and the summer photograph above inform the direction and broad green strips. Individual ridges and crops cannot be identified at 10 m. The 18 plots, rice and seasonal colours are estimates. No imagery is bundled.
 
+<a id="gyenam"></a>
+#### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
+
+[계남축산농장](https://www.openstreetmap.org/way/588002156) 입구의 [다리](https://www.openstreetmap.org/way/588002024)와 [하천](https://www.openstreetmap.org/way/588001979) 동쪽 [놀이터](https://www.openstreetmap.org/way/588002019)를 기준으로 삼았다. [농장 안내도와 방문 사진](https://koryogroup.com/travel-guide/gyenam-farm-north-korea-travel-guide)에서 돌로 쌓은 물가, 흰 난간, 빨강과 파랑 차양, 그네와 나무의 흰 밑동을 확인했다. 문어는 바위에 내려앉은 몸과 팔, 눈 주위의 고리와 이마의 세 선을 따로 만들었다. 하천 수위, 물가 보도 폭, 조형물 크기와 뒷모습, 놀이기구 배치는 추정했다.
+
+The [farm](https://www.openstreetmap.org/way/588002156) entrance [bridge](https://www.openstreetmap.org/way/588002024) and the [playground](https://www.openstreetmap.org/way/588002019) on the east [bank](https://www.openstreetmap.org/way/588001979) anchor this reach. The [visitor map and photographs](https://koryogroup.com/travel-guide/gyenam-farm-north-korea-travel-guide) show the stonework, white rail, red and blue shelters, swing and whitewashed tree trunks. The octopus has a separate stone pedestal, eight bent arms, painted eye rings and three lines across its forehead. The water level, path width, size and unseen back of the sculpture and precise locations of the play equipment are estimates.
+
 <a id="rail-fleet"></a>
 #### 평의선 승강장과 차량 / Pyongui Line platform and rolling stock
 
