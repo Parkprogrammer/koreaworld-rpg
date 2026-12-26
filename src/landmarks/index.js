@@ -792,7 +792,8 @@ function buildFarSilhouette(id, mat) {
   } else if (id === 'national-museum') {
     const o = NMK_SPEC, { box } = localFrame(A, o.ry);
     for (const w of [o.east, o.west]) box('glass', (w.x0 + w.x1) * 0.5, o.skirt, (w.z0 + w.z1) * 0.5, w.x1 - w.x0, w.h - o.skirt, w.z1 - w.z0, 0xd4cec2);
-    box('glass', -30, 30.0, 6, 76, 5.2, 62, 0xdcd6ca);
+    box('glass', o.court.x, 30, 6, o.court.w + 8, 10, 62, 0xb4bab0);
+    A.dome('glass', ...localFrame(A, o.ry).V(o.dome.x, 40, o.dome.z), o.dome.r, 6.5, o.dome.r, 16, 3, 0x6f8a7a);
   } else if (id === 'kspo-dome') {
     const o = KSPO_DOME_SPEC;
     A.frustum('glass', 0, o.skirt, 0, o.drumR, o.drumR, o.eaveR, o.eaveR, o.eaveY - o.skirt, 16, 0, 0xd4d0c8, 0, 0, false);
