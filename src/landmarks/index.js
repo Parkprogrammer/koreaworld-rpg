@@ -1073,10 +1073,6 @@ function buildLandmarkFootprints(lm, gy) {
     }
     return out;
   }
-  if (id === 'myeongdong-cathedral') {
-    const o = MYEONGDONG_SPEC, r = ([x0, x1, z0, z1], h) => rotPolyFootprint(x, z, x0 - 0.5, x1 + 0.5, z0 - 0.5, z1 + 0.5, o.ry, gy + h);
-    return [r(o.nave, 23), r(o.tran, 23), r(o.choir, 23), r(o.tower, 47)];
-  }
   if (id === 'seokjojeon') {
     // 석조전 본체(베란다 열주선 포함),측면/정면 포티코,서관(OSM 기반 41점 다각형),서단 통로 (정면 계단,분수 정원은 보행)
     const o = SEOKJOJEON_SPEC, t = gy + 17.5, r = ([x0, x1, z0, z1], top) => rotPolyFootprint(x, z, x0, x1, z0, z1, o.ry, top);
