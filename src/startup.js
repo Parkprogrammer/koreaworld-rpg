@@ -95,6 +95,18 @@ export function gpuLead(gl) {
   function busy(sync) {
     return gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED;
   }
+  // A timer can arrive after the next paint. Let that paint retry the fence
+  // first, and cancel the losing callback so the game keeps a single loop.
+  const usePaint = typeof requestAnimationFrame === 'function' && typeof cancelAnimationFrame === 'function';
+  let retry, timer, paint;
+  function fromPaint() {
+    clearTimeout(timer);
+    retry();
+  }
+  function fromTimer() {
+    cancelAnimationFrame(paint);
+    retry();
+  }
   function later(resume) {
     if (!supported || !older) return false;
     const now = performance.now();
@@ -102,7 +114,11 @@ export function gpuLead(gl) {
     // While a still is pending, let the queue shrink over several frames.
     if (!deadline) deadline = now + (readback ? 25 : 16);
     if (now < deadline && busy(readback ? latest : older)) {
-      setTimeout(resume, 2);
+      if (usePaint) {
+        retry = resume;
+        timer = setTimeout(fromTimer, 2);
+        paint = requestAnimationFrame(fromPaint);
+      } else setTimeout(resume, 2);
       return true;
     }
     deadline = 0;
