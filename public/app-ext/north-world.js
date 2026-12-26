@@ -60,6 +60,8 @@ export const postBoxes=[
 // Long axis of the mapped stable w588002201. Keep its yard on the
 // slope of the existing terrain.
 export const stockyard={x:-119237.53275,z:-66577.46425,angle:76.422459};
+// Centre of the three rows of low houses east of Jangchonwon.
+export const kitchenGardens={x:-100164,z:-157604};
 
 // OSM n3766185774, at w269143540 and w210350333. The rail page
 // rounds the intersection to decimetres. All heights are estimated
@@ -1214,6 +1216,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     return {refresh,release,get current(){return view;}};
   }
   const farmBank=streetDisplays([gyenam],'north-gyenam.js',268);
+  const vegetables=streetDisplays([kitchenGardens],'north-kitchen-gardens.js',192);
   const fields=streetDisplays([chimchon],'north-furrows.js',306);
   const gates=streetDisplays([chimchon],'north-chimchon.js',355);
   const pens=streetDisplays([stockyard],'north-yard.js',186);
@@ -1447,6 +1450,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(gardens)work.push(gardens);
     const farm=farmBank.refresh(x,z,collider);
     if(farm)work.push(farm);
+    const beds=vegetables.refresh(x,z,collider);
+    if(beds)work.push(beds);
     const plots=fields.refresh(x,z,collider);
     if(plots)work.push(plots);
     const level=gates.refresh(x,z,collider);
@@ -1587,6 +1592,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       releaseSquare();
       shelters?.dispose();
       farmBank.release();
+      vegetables.release();
       fields.release();
       gates.release();
       pens.release();
@@ -1674,6 +1680,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       gates.current?.watch(light);
       pens.current?.watch(treeSeason);
       farmBank.current?.watch(treeSeason);
+      vegetables.current?.watch(treeSeason);
       fields.current?.watch(treeSeason);
       shelters?.watch(pos,light);
       if(seating && !seating.bound)seating.bind(globalThis.__game?.interact);

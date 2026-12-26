@@ -908,6 +908,15 @@ Compare the [square and bank entrance](https://www.38north.org/2014/12/rfrank121
 
 The 10 m true-colour image from [Copernicus Sentinel-2 L2A, 12 September 2026](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_52TFM_20260912_0_L2A) supports only the broad positions of the square and large roofs. No photos or satellite pixels ship with these models.
 
+<a id="jangchon-yards"></a>
+
+### 장천리의 집 앞 / Garden gates at Jangchon
+
+- [Yle, 2016](https://yle.fi/a/3-8860905), 청록색 덮개, 네모난 문기둥, 지지대와 신발 / Turquoise coping, square gateposts, hoops over the greens and shoes at the steps.
+- [2015년 방문 사진 / 2015 farm visit](https://www.kancc.org/bbs/board.php?bo_table=news&page=9&wr_id=9584), 흰 격자 담장과 가는 기둥, 앞마당의 채소 / White pierced panels, slender piers and vegetable beds.
+- [마당과 대문 / Yard and gate](https://www.washingtonpost.com/world/asia_pacific/a-model-farm--with-few-farmers--in-north-korea/2016/05/04/1b6d542c-11fd-11e6-a9b5-bf703a5a7191_story.html), 낮은 철제 대문과 두둑 사이의 길 / Low metal gates and the path by the planting.
+- OpenStreetMap, [단층집 / House](https://www.openstreetmap.org/way/1248926337), [좁은 앞길 / Narrow frontage](https://www.openstreetmap.org/way/1248926372)
+
 <a id="jangchonwon"></a>
 
 ### 장천원 / Jangchon Health Complex

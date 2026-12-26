@@ -475,9 +475,13 @@ Find **Jangchon Health Complex**. Each roundel on the south face holds one sylla
 
 단층집 30동과 뒤채 30동, 공동주택 14동의 바닥 윤곽은 지도에서 따왔다. 사진과 방문 기록에는 단층부터 3층까지 보인다. 동별 층수와 높이, 가려진 문과 창, 집열기 수는 추정이다. 뒤채는 3.5m, 단층집은 5m, 양쪽 11동은 8.5m, 남쪽 3동은 11.5m로 두었다. 건물과 붙은 계단은 외관에 포함된다. 이 거리의 모습은 개별 농장에 한정한다.
 
+단층집 29채 앞에는 흰 삼각 격자 담장과 텃밭을 두었다. 두 짝을 안쪽으로 연 대문 사이로 들어가면 두둑 위의 지지대와 현관 옆 신발을 가까이 볼 수 있다. 게임의 여름과 가을에는 잎채소가 자라고 겨울과 이른 봄에는 두둑이 드러난다. 담장 색과 채소 모양은 [방문 사진](NORTH_PHOTOS.md#jangchon-yards)을 따랐다. 위치와 작물의 종류, 생육 시기는 추정이다. 길이 좁은 한 집 앞은 비우고 보도와 만나는 두 곳은 담장을 짧게 했다.
+
 Select **Jangchon-ri Farm Village** to reach a residential lane in Sadong District, Pyongyang. Look west for three runs of blue tiled roofs. A low side entrance adjoins each columned porch, with incised plaster bands and brown joinery. A white tank sits above inclined tubes. The outer blocks have apricot walls, balcony pediments and orange roofs.
 
 The map gives the outlines of 30 houses, 30 attached service buildings and 14 apartment blocks. The photographs and accounts show one to three storeys. Estimated ridge heights are 3.5 m for the rear rooms, 5 m for the houses, 8.5 m on the two edges and 11.5 m for the three blocks across the southern road. Storeys by address, hidden elevations and collector counts are inferred. Doorsteps are part of the facade. The treatment applies only to this farm.
+
+Twenty-nine of the low houses have gardens with triangular openwork fences. Look through the open gates for wire hoops over the rows and slippers by a few doorsteps. Leaves appear in summer and autumn and the ridges are bare in winter and early spring. The fencing and greens follow the [visit photographs](NORTH_PHOTOS.md#jangchon-yards). The plots, varieties and growing season are estimates. One narrow frontage stays open and two fences stop short of the pavement.
 
 ### 청진극장 / Chongjin Theatre
 
