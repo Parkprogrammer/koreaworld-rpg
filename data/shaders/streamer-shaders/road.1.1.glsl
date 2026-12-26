@@ -172,9 +172,8 @@ float wr=.84+.12*trN(r03(vR01L.xz,1.3,1024.))+.06*trN(r03(vR01L.xz,6.5,1024.));\
 // found from this pixel through the slopes of the two maps.
 vec3 bars=vec3(.67,.66,.62);
 if(al<=3.6){
-  vec2 ax=dFdx(vRdUv),ay=dFdy(vRdUv),lx=dFdx(vR01L.xz),ly=dFdy(vR01L.xz);
-  float det=ax.x*ay.y-ax.y*ay.x;
-  vec2 off=vec2(ac,al-1.8),mid=abs(det)<1e-12?vec2(0.):(lx*(off.x*ay.y-off.y*ay.x)+ly*(ax.x*off.y-ax.y*off.x))/det;
+  float det=uvDx.x*uvDy.y-uvDx.y*uvDy.x;
+  vec2 off=vec2(ac,al-1.8)*5.,mid=abs(det)<1e-12?vec2(0.):(stDx*(off.x*uvDy.y-off.y*uvDy.x)+stDy*(uvDx.x*off.y-uvDx.y*off.x))/det;
   if(rdYellow(vR01W.xz-mid)>.5)bars=vec3(.74,.43,.04);
 }
 diffuseColor.rgb=bars*wr;\

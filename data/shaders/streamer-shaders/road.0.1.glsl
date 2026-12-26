@@ -38,12 +38,13 @@ return sz;\
 }\
 // Is a crossing with its middle at w one of a school zone that has its crossings in yellow (zb.z, streamer.js)?
 float rdYellow(vec2 w){\
+float yes=0.;\
 for(int i=0;i<12;i++){\
 vec4 za=uSZ[i*2],zb=uSZ[i*2+1];\
 vec2 d=w-za.xy;\
-if(zb.z>.5&&abs(dot(d,za.zw))<zb.x&&abs(dot(d,vec2(-za.w,za.z)))<zb.y)return 1.;\
+yes=max(yes,step(.5,zb.z)*step(abs(dot(d,za.zw)),zb.x)*step(abs(dot(d,vec2(-za.w,za.z))),zb.y));\
 }\
-return 0.;\
+return yes;\
 }\
 float rdCount(float tag,float span,float pitch){\
 float n=floor((tag-floor(tag+.5))*32.+.5);\
