@@ -5,7 +5,7 @@
 //     spare: the pack's arrays to empty after the upload. shared: the facade parts read the pack too (src/spent.js)
 //   stage(handles, tx, tz, tileSize, ready)   hold handles back until all of them are uploaded
 //   recolor(handle, colors), free(handle), prime(renderer, camera), advance(renderer, camera), pending
-// createClusterPool returns null on the WebGL 2 backend. The streamer then draws one mesh per
+// createClusterPool returns null on the WebGL 2 backend and in Safari (webkit.js). The streamer then draws one mesh per
 // material and tile, as before.
 //
 // What a material may count on: nothing here is special to it. Each page is one ordinary Mesh with
@@ -27,6 +27,7 @@ import { BufferAttribute, BufferGeometry, IndirectStorageBufferAttribute, Mesh, 
 import { CullGPU } from './gpu.js';
 import { regroup, split } from '../../clusters.js';
 import { asyncPipelines } from './async-pipelines.js';
+import { cardCulls } from '../webkit.js';
 import { COVERS, coverOf } from './cover.js';
 
 const ATTRIBUTES = [['position', 'pos', 3], ['surfaceDetail', 'detail', 1], ['normal', 'norm', 3], ['color', 'col', 3], ['uv', 'uv', 2]];
@@ -59,8 +60,10 @@ const give = (free, at, n) => {
 };
 
 // Same call as createShellPool. The skyline of src/horizon.js is not needed: the depth of the last picture hides more.
-export function createClusterPool(root, scene, present, fast, horizon, renderer = globalThis.__koopRenderer) {
+export function createClusterPool(root, scene, present, fast, horizon, renderer = globalThis.__koopRenderer, cull = cardCulls()) {
   if (!renderer?.backend?.isWebGPUBackend || !renderer.backend.device) return null;
+  asyncPipelines(renderer, scene);
+  if (!cull) return null;
   const { backend } = renderer, { device } = backend, gpu = new CullGPU(renderer);
   const options = {
     enabled: true, occlusion: true,
@@ -71,7 +74,6 @@ export function createClusterPool(root, scene, present, fast, horizon, renderer 
   };
   const pools = new Map(), pages = [], pending = new Set();
   let revision = 0, budgetFrame = NaN, sent = 0, revealed = 0, primed = false;
-  asyncPipelines(renderer, scene);
 
   // A vertex attribute whose data lives only on the GPU. Three asks for a buffer and finds this one.
   const external = (attribute, count, buffer) => { attribute.count = count; backend.get(attribute).buffer = buffer; return attribute; };
@@ -136,20 +138,23 @@ export function createClusterPool(root, scene, present, fast, horizon, renderer 
       name: pool.name, pool, mesh, buffers: new Map(), looseAt: 0,
       vertexFree: [], indexFree: [], clusterFree: [], clusterTop: 0,
       rangeCap: RANGES, rangeFree: Array.from({ length: RANGES }, (_, i) => RANGES - 1 - i), ranges: new Set(),
-      casts: false, solid: !!OCCLUDES[pool.name], doubleSided: pool.material.side === 2,
+      casts: false, covers: COVERS.has(pool.name), solid: !!OCCLUDES[pool.name], doubleSided: pool.material.side === 2,
       wrap(p) {
         p.indexAttribute = external(new BufferAttribute(new Uint32Array(3), 1), page.indexCap, p.index);
         p.argsAttribute = external(new IndirectStorageBufferAttribute(1, 5), 1, p.args);
+        if (p.coverArgs) p.coverAttribute = external(new IndirectStorageBufferAttribute(1, 5), 1, p.coverArgs);
       },
-      unwrap(p) { backend.delete(p.indexAttribute); backend.delete(p.argsAttribute); },
+      unwrap(p) { backend.delete(p.indexAttribute); backend.delete(p.argsAttribute); if (p.coverAttribute) backend.delete(p.coverAttribute); },
     };
     resize(page, vertices, indices, clusters);
-    const outer = [];
+    const outer = [], none = nothing();
     // Three compiles against an index, so there is one even before the first cull.
     geometry.setIndex(new BufferAttribute(new Uint32Array(3), 1));
     Object.assign(mesh, {
       name: 'clusters ' + pool.name, frustumCulled: false, visible: false, castShadow: false, receiveShadow: pool.receive,
-      renderOrder: pool.material.userData.ro | 0, raycast() {},
+      // After cars, people and trees, which hide much of the city, and before the ground (1). A page lies at the world's
+      // origin, so by distance it came before or after them as the camera happened to look. The covers stay first.
+      renderOrder: pool.material.userData.ro || (pool.material.transparent ? 0 : .5), raycast() {},
       onBeforeRender(r, s, camera) {
         const p = gpu.views.get(camera)?.pages.get(page);
         outer.push(geometry.index, geometry.indirect);
@@ -165,13 +170,13 @@ export function createClusterPool(root, scene, present, fast, horizon, renderer 
       drawn.add(context);
       if (mesh.children.length || pool.cover === null) return;
       if (!(pool.cover ||= coverOf(pool.name, pool.material, renderer))) return;
-      const cover = new Mesh(geometry, pool.cover), last = [];
+      const cover = new Mesh(geometry, pool.cover), last = [], none = nothing();
       Object.assign(cover, {
         name: 'cover ' + pool.name, frustumCulled: false, castShadow: false, receiveShadow: false, renderOrder: -1e6, raycast() {},
         onBeforeRender(r, s, camera) {
           const p = options.cover && camera.isPerspectiveCamera && !s.overrideMaterial && drawn.has(r._currentRenderContext) && gpu.views.get(camera)?.pages.get(page);
           last.push(geometry.index, geometry.indirect);
-          geometry.setIndex(p ? p.indexAttribute : none.index); geometry.setIndirect(p ? p.argsAttribute : none.args);
+          geometry.setIndex(p ? p.indexAttribute : none.index); geometry.setIndirect(p ? p.coverAttribute : none.args);
         },
         onAfterRender() { geometry.setIndirect(last.pop()); geometry.setIndex(last.pop()); },
       });
@@ -180,7 +185,8 @@ export function createClusterPool(root, scene, present, fast, horizon, renderer 
     root.add(mesh); pages.push(page); pool.pages.push(page);
     return page;
   }
-  const none = { index: new BufferAttribute(new Uint32Array(3), 1), args: new IndirectStorageBufferAttribute(new Uint32Array(5), 5) };
+  // Draws nothing. One for each mesh, see coverArgs in gpu.js.
+  const nothing = () => ({ index: new BufferAttribute(new Uint32Array(3), 1), args: new IndirectStorageBufferAttribute(new Uint32Array(5), 5) });
 
   function* prepare(name, material, _, cast, pack, proxy, sliced, spare = null, shared = false) {
     // The game keeps far tiles out of the sun shadow. Here the shadow ends by itself at its widest box, and one kind of

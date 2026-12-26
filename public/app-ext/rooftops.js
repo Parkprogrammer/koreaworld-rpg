@@ -1,5 +1,14 @@
 // 번들 밖 모듈(public/app-ext): src 의 같은 이름 파일(번들 안, 작음)이 자료(JSON) 받기 J 와 의존성을 넘겨 make 를 부르고 같은 이름으로 내보냄(게임은 URL, node 는 파일 경로로 불러옴)
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
+// Does (x, z) stand on a wall that the city itself gave a shop front? list: colliders of the tile. Such a wall has its own boards, awnings
+//   and doors, so the loose awning set (board, striped awning, two planters) would cover the neighbour's sign (Gasan, 2026-12),
+//   and so would a glass canopy on posts (Noryangjin, 2026-12).
+export function onShopWall(list, x, z) {
+  return (list || []).some(({ pts: P, tops }) => tops && Object.keys(tops).some(k => {
+    const i = +k * 2, j = (i + 2) % P.length, dx = P[j] - P[i], dz = P[j + 1] - P[i + 1], L = Math.hypot(dx, dz), u = x - P[i], v = z - P[i + 1];
+    return L > 0 && Math.abs(u * dz - v * dx) / L < .8 && u * dx + v * dz > 0 && u * dx + v * dz < L * L;
+  }));
+}
 export default function make(__lib) {
 const { THREE, tex, createLevelPage, attachLevels, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
 const { wearProp = m => m, soften = g => g, importExt } = __lib; // a page kept open over an update hands over neither
@@ -96,17 +105,17 @@ return m;}`;
   const STAIR_GLASS = `
 float stair=step(vStair.x,.5)*step(2.99,vLY)*step(vLY,5.2)*step(.86,vColor.r)*step(.68,vColor.g)*step(.26,vColor.b)*step(vColor.b,.48);
 if(stair>.5){
-float flight=abs(fract((vLP.y-vLP.x*.62)/1.35)-.5);
+float flight=abs(fract((vLP.y+vLP.x*(vLY<4.1?-.62:.62))/1.35)-.5); // the next flight climbs the other way
 diffuseColor.rgb=mix(vec3(.045,.055,.06),vec3(.15,.145,.135),1.-smoothstep(.07,.085,flight))*(.8+.1*(vLY-3.));
 roughnessFactor=.1;metalnessFactor=0.;
-totalEmissiveRadiance*=step(vStair.y,.34)*mix(.62,1.,smoothstep(.07,.085,flight))*mix(.5,1.08,fract((vLY-2.98)/1.3)/.66);
+totalEmissiveRadiance*=max(.03,step(vStair.y,.34))*mix(.62,1.,smoothstep(.07,.085,flight))*mix(.5,1.08,fract((vLY-2.98)/1.3)/.66);
 }
 // Parts only the villa entrance has are told by the ratio of their colour (V in scripts/lib/shop-alley/fronts.mjs).
 vec3 vq=vColor.rgb;vec2 vr=vq.gb/max(vq.r,.001);
 float inPorch=step(abs(vLP.x),1.8)*step(vLY,5.7)*step(.1,vLP.z)*step(.004,vq.r);
 #define VILLA(a,b) (inPorch*step(abs(vr.x-a),.003)*step(abs(vr.y-b),.004))
 float door=VILLA(2.08,2.6)*step(vStair.x,.5),stone=VILLA(.95,.882),frame=VILLA(1.014,1.05),box=VILLA(1.01,1.04),lamp=VILLA(.8278,.4778);
-float sensor=step(fract(vStair.y*5.17),.6);
+float sensor=max(.14,step(fract(vStair.y*5.17),.6)); // at rest such a lamp stays on at a fraction
 // Behind the glass door: a tiled hall, walls painted in two tones, a flight of stairs with a steel rail on the left and a flat's door at
 // the end. The view ray is followed into that hall, so it shifts as one walks past. Lit together with the stairwell windows.
 if(door>.5){
@@ -127,7 +136,7 @@ else if(abs(rise-.82)<.024||rise<.82&&abs(fract((q.z-1.1)/.56)-.5)<.025){c=vec3(
 vec3 l=p-vec3(-.1,2.3,1.3);
 diffuseColor.rgb=vec3(.006,.008,.008)+c*(.02+.3*exp(-.8*p.z));
 roughnessFactor=.1;metalnessFactor=0.;
-totalEmissiveRadiance+=c*vec3(1.35,1.08,.68)*(.22+.95/(.7+dot(l,l)))*step(vStair.y,.34)*uN;
+totalEmissiveRadiance+=c*vec3(1.35,1.08,.68)*(.22+.95/(.7+dot(l,l)))*max(.05,step(vStair.y,.34))*uN;
 }
 // Stone, door frame and mailboxes are ordered building by building: pale, pink, dark or buff stone, silver, bronze, charcoal or white
 // aluminium, steel, charcoal or ivory boxes (shares are estimates).
@@ -182,6 +191,13 @@ if(win*step(abs(z-.19),.0015)>.5&&q.r>.86&&q.b<.7)totalEmissiveRadiance*=mix(.42
   // four generic layouts and one of six inks by a whole number from its position, the same number props-ext/sign-extras.js uses to place the
   // name: band below, emblem panel at the left, large discs, dusk hills. Vinyl seams, faded top, dust runs and the light of the five
   // lamps at night on top. Artwork, colours and dirt are estimates; none of it copies a real advertisement.
+  // Church crosses (church-cross, scripts/lib/roof-props/models.mjs): the tubes stay red. At the strength of the other lamps the red
+  // clipped to pale orange after dark. The metal between them takes up their glow, so that the cross also reads red from far away.
+  const CROSS = `
+if(vLY>3.&&vLY<9.3&&abs(vLP.x)<1.42&&abs(vLP.z)<.24&&min(abs(vLP.x),abs(vLP.y-7.2))<.245){
+if(c.r-max(c.g,c.b)>.6)totalEmissiveRadiance=vec3(1.5,.02,.015)*(.35+.85*uN);
+else if(abs(c.r-.624)<.01&&abs(c.b-.651)<.01){float d=abs(max(.24-abs(vLP.x),.24-abs(vLP.y-7.2))-.075);totalEmissiveRadiance+=vec3(.75,.012,.008)*(.3+.7*exp(-d*d/.003))*uN;}
+}`;
   const BOARD = `
 if(vLP.z>.45&&all(lessThan(abs(vColor.rgb-vec3(.012,.06,.13)),vec3(.004)))){
 float id=floor(vStair.z+.5),lay=mod(id,4.),ink=mod(floor(id/4.),6.);
@@ -252,7 +268,7 @@ diffuseColor.rgb*=.84+.28*n2;
 diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.15,2.2,2.)+vec3(.02,0.,0.),.3*smoothstep(.25,.85,vLY));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.055,.05),step(.97,n)*step(.4,n2)*.8);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22,vLY))*(.55+.3*n2));}}`)
-      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS + STAIR_BRICK + GOODS + BOARD);
+      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS + STAIR_BRICK + GOODS + CROSS + BOARD);
   };
   wearProp(mat, STAIR_WEAR);
 
@@ -698,7 +714,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         x0 = Mmin(x0, wx); x1 = Mmax(x1, wx);
         z0 = Mmin(z0, wz); z1 = Mmax(z1, wz);
       }
-      const box = { pts, x0, x1, z0, z1, top: y + h * sy };
+      const box = { pts, x0, x1, z0, z1, top: y + h * sy, base: y, kind: boxes[0][0] === cx && boxes[0][1] === cz ? meta.files[i] : '' }; // base, kind: carjack/street-tops.js (kind on the first box only)
       if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
       // A fence stops people and cars (push) but not the arm of a street lamp above it (hits, which knows no height): as a rail, with bx and rt.
       if (i === 10) { box.bx = 0; box.rt = y - 1; }
@@ -805,6 +821,27 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     if (at[0] !== x || at[1] !== z) vents.set(key, at); // unmoved: asked again, the roads of the next chunk may still be on their way
     return at;
   };
+  // Litter bins of the streets of Seoul where the city lists them (scripts/build-seoul-street-bins.py), with those baked for parks and gates
+  let bins = null;
+  function streetBins(px, pz, S) {
+    if (Mabs(px) > 25e3 || Mabs(pz) > 25e3) return;
+    if (!bins) {
+      bins = {};
+      fetchJ('data/seoul-street-bins.json').then(r => r.ok ? r.json() : null).then(d => { if (d?.tiles && !disposed) { bins = d.tiles; lastC = -1; } }).catch(() => { });
+      return;
+    }
+    const i = meta.files.indexOf(LITTER), shelters = scene.userData.xsP || [], T = v => Math.floor(v / 500), had = S.filter(a => a[0] === i);
+    for (let tx = T(px - 300); tx <= T(px + 300); tx++) for (let tz = T(pz - 300); tz <= T(pz + 300); tz++) {
+      const t = bins[tx + ',' + tz] || [];
+      for (let k = 0; k < t.length; k += 3) {
+        let x = tx * 500 + t[k] / 10, z = tz * 500 + t[k + 1] / 10;
+        if (d2(x, z, px, pz) > 9e4) continue;
+        const s = shelters.find(s => d2(s.x, s.z, x, z) < 14);          // beside the shelter, not in it
+        if (s) { const e = ((x - s.x) * s.tx + (z - s.z) * s.tz < 0 ? -1 : 1) * 3.9; x = s.x + s.tx * e; z = s.z + s.tz * e; }
+        if (!had.some(a => d2(a[1], a[3], x, z) < 100)) S.push([i, x, heightAt(x, z), z, t[k + 2] * Math.PI / 180]);
+      }
+    }
+  }
   let line = null, waits = 0, seenT, seenL, seenG; // waits: planters left out until the trees and lamps beside them are known
   if (importExt && coll.kindAt && coll.hasRoad) importExt('kerb-line.js').then(K => { if (!disposed) { line = K.kerbLine(coll); lastC = -1; } }).catch(() => {});
   function* rebuildGen(px, pz) {
@@ -828,7 +865,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     for (const list of [...coll.byChunk.values()]) bld: for (const b of list) {
       if (!(++it & 15) && over()) yield;
       const P = b.pts;
-      if (b.fittedRoof || b.tank || b.ledge || b.bx !== undefined || !P || P.length < 6 || Mabs(P[0] - px) > 880 || Mabs(P[1] - pz) > 880) continue;
+      if (b.fittedRoof || b.est || b.tank || b.ledge || b.bx !== undefined || !P || P.length < 6 || Mabs(P[0] - px) > 880 || Mabs(P[1] - pz) > 880) continue;
       const n = P.length >> 1;
       let cx = 0, cz = 0, bestL = 0, ux = 1, uz = 0;
       for (let i = 0; i < n; i++) {
@@ -916,6 +953,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     }
     bD.sort((a, b) => a[0] - b[0]);
     for (const e of bD) S.push(e[1]);
+    streetBins(px, pz, S);
     if (over()) yield;
     let si = 0, community = false;
     for (const [sl, x, z, yaw, o = 0] of streams) {
@@ -951,13 +989,13 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     const stops = line && globalThis.__game?.busStops?.stops || [], trees = line && streamer.boulevardTrees || [], L = line && globalThis.__game?.streetlights, lamps = L?.lamps || [];
     waits = 0; seenT = streamer.boulevardTrees; seenL = L?.version;
     line?.seen([stops.length, stops[0]?.x, stops.at(-1)?.z] + ',' + (scene.userData.mxSeoul?.() || []).length); // runs laid before the stops and exits came in are laid again
-    // The drive of a fire station (public/traffic-ext/station-front.js) stays open for its engine.
+    // The drive of a fire station (public/traffic-ext/base-buildings.js) stays open for its engine.
     const gates = globalThis.__koopGates?.spots || [], drive = (x, z) => gates.some(g => d2(g.x, g.z, x, z) < g.r * g.r); seenG = globalThis.__koopGates?.version;
     const free = (x, z) => !inExit(x, z) && !drive(x, z) && !open.some(a => d2(x, z, a[1], a[3]) < 16) && !stops.some(s => d2(x, z, s.x, s.z) < 49);
     const goods = line ? S.filter(a => a[0] === 11 || a[0] === 22 || a[0] === 23 || a[0] === 26 || a[0] === 27) : [];
     const room = (x, z) => !goods.some(a => d2(x, z, a[1], a[3]) < 1.7);
     for (const a of S) {
-      if (!(++k & 63) && over()) yield;
+      if (!(++k & 3) && over()) yield; // an awning asks every wall of its tile (onShopWall): 64 of them took 46 ms
       let [i, x, y, z, ...r] = a;
       if (i !== FENCE && i !== 7 && drive(x, z)) continue;
       if (line && i === FENCE) {
@@ -983,6 +1021,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       if (share && Mabs(Msin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 > share) continue;
       // a pair of street bins inside a recycling shed stood in its bins
       if (meta.files[i] === LITTER && S.some(b => meta.files[b[0]] === 'recycling-bins' && d2(b[1], b[3], x, z) < 9)) continue;
+      if ((meta.files[i] === 'commercial-awning' || meta.files[i] === 'building-glass-canopy') && onShopWall(coll.byChunk?.get(`${Math.floor(x / 500)},${Math.floor(z / 500)}`), x, z)) continue;
       const own = stands.has(i);
       if (own && inExit(x, z)) continue;
       if (KERBSIDE.has(meta.files[i])) {
@@ -1007,15 +1046,21 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     nearCount = -1;
     obstacles.length = 0; for (const o of obS) obstacles.push(o);
     bInfo.length = 0;
-    meshes.forEach((m, i) => {
-      if (!m) return;
+    // One kind at a time, each with its new bounds, in 4 ms pieces: all of them at once took 57 ms in one frame on a slow computer.
+    const bound = new Set();
+    for (let i = 0; i < meshes.length; i++) {
+      const m = meshes[i]; if (!m) continue;
       const n = Mmin(shN[i] | 0, m.instanceMatrix.count);
       m.count = n; if (n) m.instanceMatrix.array.set(shM[i].subarray(0, n * 16));
       m.instanceMatrix.needsUpdate = true;
-    });
+      if (n && !m.streetBatch) { m.computeBoundingSphere(); bound.add(m); }
+      if (over()) yield;
+    }
     detail?.sync();
+    if (over()) yield;
     streets?.sync();
-    for (const m of meshes) if (m?.count && !m.streetBatch) m.computeBoundingSphere();
+    // Those the pages stopped drawing are drawn by themselves again and need their bounds too.
+    for (const m of meshes) if (m?.count && !m.streetBatch && !bound.has(m)) m.computeBoundingSphere();
     guide.update(gInfo.splice(0), obstacles); obstacles._v = (obstacles._v | 0) + 1;
     lastX = px; lastZ = pz;
     const bi = biS, sn = sNames.slice();

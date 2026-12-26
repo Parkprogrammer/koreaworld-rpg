@@ -1,4 +1,4 @@
-// 저층 옥상 살림 열두 가지의 모양(물탱크, 계단실, 실외기, 위성 안테나, 난간, 텃밭, 네모 물탱크, 작은 실외기, 파라펫 두겁, 옥탑방, 강판 지붕, 장독대와 빨래 건조대). L: 2 디테일, 1 일반, 0 멀리.
+// 저층 옥상 살림 열두 가지의 모양(물탱크, 계단실, 실외기, 위성 안테나, 난간, 텃밭, 네모 물탱크, 작은 실외기, 파라펫 두겁, 옥탑방, 강판 지붕, 장독대와 빨래 건조대)와 파라펫 위 관 난간의 모양. L: 2 디테일, 1 일반, 0 멀리.
 // 크기, 바닥 면적, 충돌은 public/props/roof-life.js의 인스턴스 크기를 그대로 따른다. 실제 제품을 재지 않은 일반형 추정이다.
 // 물탱크, 옥탑방은 흰 바탕에 인스턴스 색을 곱한다. 그래서 철물 색도 함께 물든다.
 // 난간도 칠 색을 인스턴스 색으로 곱한다. 빗물 자국, 바랜 방수 도료, 녹, 밑단 흙때는 꼭짓점 색으로만 칠한다(텍스처, 드로콜 없음). 자국의 자리와 세기는 추정이다.
@@ -426,6 +426,34 @@ export function coping(L) {
   return K.done();
 }
 
+/** 파라펫 위 관 난간 한 토막: 길이 1(인스턴스가 최대 4 m로 늘림), 높이 1(인스턴스가 0.34~0.56 m로). y = 0은 두겁 윗면. 기둥 둘, 손잡이 관과 가운데 관 하나.
+ *  양끝엔 기둥이 없고 손잡이가 모서리에서 이웃 변과 만난다. 관 굵기(손잡이 5 cm), 받침판, 밑동 녹은 추정이다. 늘어나는 X 방향은 미리 줄여 그린다 */
+export function parapetRail(L) {
+  const K = kit(), X = 3.6, Y = .45, rust = hex('#8a5a3c'), c = w(.96), c2 = w(.8), n = [3, 4, 8][L], foot = mix(c2, rust, .6);
+  if (!L) { // 멀리: 관마다 위와 앞뒤만
+    const T = K.wall('f', 0), U = K.wall('k', 0);
+    for (const [y, r, k] of [[1, .028, c], [.52, .018, c2]]) { T.quad(-.5, y - r / Y, .5, y + r / Y, k, .012); U.quad(-.5, y - r / Y, .5, y + r / Y, k, .012); }
+    for (const x of [-.27, .27]) for (const F of [T, U]) F.quad(x - .02 / X, 0, x + .02 / X, 1, c2, .006);
+    return K.done();
+  }
+  // 관은 세로로 줄어들므로 세로 지름을 그만큼 키운다
+  const pipe = (y, d, k) => {
+    for (let i = 0; i < n; i++) {
+      const at = (x, j) => { const a = Math.PI * 2 * (j + .5) / n; return [x, y + Math.sin(a) * d / 2 / Y, Math.cos(a) * d / 2]; };
+      K.poly([at(-.5, i + 1), at(-.5, i), at(.5, i), at(.5, i + 1)], mul(k, .8 + .2 * Math.sin(Math.PI * 2 * (i + 1) / n)));
+    }
+  };
+  pipe(1, .05, c); pipe(.52, .034, c2);
+  for (const x of [-.27, .27]) {
+    K.lathe(x, 0, L > 1 ? [[.019, 0], [.019, .2], [.019, .97]] : [[.02, 0], [.02, .97]], L > 1 ? 6 : 4, L > 1 ? [mix(c2, rust, .35), c2] : c2, { sx: 1 / X });
+    if (L > 1) {
+      K.box(x - .05 / X, 0, -.05, x + .05 / X, .02, .05, foot);
+      K.lathe(x, 0, [[.034, .02], [.024, .07]], 6, foot, { sx: 1 / X }); // 용접 살
+    }
+  }
+  return K.done();
+}
+
 /** 옥탑방 몸통: 1 × 1 × 1(인스턴스가 길이 4.2~7.4 × 높이 2.4~2.6 × 깊이 3~4.4 m로 늘림). 6 × 2.5 × 3.7 m로 그린 뒤 줄인다. 지붕은 lid가 덮는다.
  *  +Z 앞벽에 철문과 큰 미닫이창, 작은 부엌창. 흰 바탕에 인스턴스 색을 곱한다. 창과 문의 자리는 추정 */
 export function room(L) {
@@ -508,3 +536,32 @@ export function yard(L) {
   }
   return K.done();
 }
+
+/** 낮은 집 지붕을 통째로 덮은 색 강판 한 토막: 용마루가 X를 따르는 낮은 박공. 1 x 1(처마 포함), y = 1 용마루, y = 0 처마 윗면. 인스턴스 높이는 0.5 ~ 1.1 m.
+ *  골은 용마루에서 처마로 내려간다. 처마 끝 녹, 이음매 그늘, 빛바램은 꼭짓점 색(추정) */
+export function sheetRoof(L) {
+  const K = kit(), n = [1, 11, 16][L], X = .5, Z = .5, rust = [.5, .38, .29], up = L > 1 ? .045 : 0;
+  const zs = [[0, Z], [0, Z], [0, .2, .4, Z]][L], y = z => 1 - 2 * z;
+  for (const s of [1, -1]) {
+    const tone = (i, z) => { const f = .9 + .14 * noise(i, s), r = z > .39 ? noise(i, s * 5) ** 3 * (z > .45 ? .6 : .25) : 0; return mix(w(f), rust, L ? r : .06); };
+    const strip = (x0, x1, d0, d1, k, i) => { for (let j = 1; j < zs.length; j++) {
+      const p = zs[j - 1], q = zs[j], a = [x0, y(p) + d0, s * p], b = [x1, y(p) + d1, s * p], c = [x1, y(q) + d1, s * q], d = [x0, y(q) + d0, s * q], lo = mul(tone(i, q), k), hi = mul(tone(i, p), k);
+      K.poly(s > 0 ? [d, c, b, a] : [c, d, a, b], each(v => v < 2 ? lo : hi));
+    } };
+    for (let i = 0; i < n; i++) {
+      const x = -X + i / n, e = 1 / n;
+      if (!L) strip(x, x + e, 0, 0, .92, i);
+      else if (L < 2) { strip(x, x + e * .74, 0, 0, 1, i); strip(x + e * .74, x + e, 0, 0, .7, i); }
+      else { strip(x, x + e * .68, 0, 0, .97, i); strip(x + e * .68, x + e * .76, 0, up, .82, i); strip(x + e * .76, x + e * .9, up, up, 1.03, i); strip(x + e * .9, x + e, up, 0, .68, i); }
+    }
+    K.wall(s > 0 ? 'f' : 'k', Z).quad(-X, -.2, X, 0, fade(w(.55), w(.8))); // 처마 물받이
+    if (L) { const F = K.wall(s > 0 ? 'f' : 'k', Z); F.quad(-X, -.03, X, 0, w(1.05), .002); }
+    // 처마 밑면과 박공 끝
+    K.poly(s > 0 ? [[-X, -.2, 0], [X, -.2, 0], [X, -.2, Z], [-X, -.2, Z]] : [[X, -.2, 0], [-X, -.2, 0], [-X, -.2, -Z], [X, -.2, -Z]], w(.3));
+    K.poly(s > 0 ? [[X, -.2, -Z], [X, 0, -Z], [X, 1, 0], [X, 0, Z], [X, -.2, Z]] : [[-X, -.2, Z], [-X, 0, Z], [-X, 1, 0], [-X, 0, -Z], [-X, -.2, -Z]], w(.72));
+  }
+  // 용마루 덮개
+  if (L) for (const s of [1, -1]) { const a = [-X, 1.07, 0], b = [X, 1.07, 0], c = [X, .93, s * .05], d = [-X, .93, s * .05]; K.poly(s > 0 ? [d, c, b, a] : [c, d, a, b], w(s > 0 ? .86 : .8)); }
+  return K.done();
+}
+

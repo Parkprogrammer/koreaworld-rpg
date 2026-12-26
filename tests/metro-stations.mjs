@@ -135,6 +135,7 @@ const citizens={
   },
   endMetro() { guests=null; }
 };
+let priced,told; // what the exit reader and the boarding notice of a train get to price
 const walk={st,citizens:()=>citizens,keys:new Set(),velVec,camera:new THREE.PerspectiveCamera(),renderer:{
     autoClear:true,clearDepth(){passes?.push('depth');},getRenderTarget:()=>null,setRenderTarget(){},
     render(s){guestFrame=guestGroup.parent===s;passes?.push(s);}
@@ -142,9 +143,10 @@ const walk={st,citizens:()=>citizens,keys:new Set(),velVec,camera:new THREE.Pers
   riding:()=>false,getPerson:()=>person,surfaceAt:()=>0,interact:()=>({
     metroQuote:()=>({sf:1550,closed}),metroEnter:async()=>({id:++entries}),metroExit:async(ticket,dest,active)=>{
       assert.equal(ticket.id,entries);
-      settled.push(dest.name);
+      settled.push(dest.name); priced=ticket.rides;
       return active();
-    }
+    },
+    railTell:(line,stops,names)=>{ told=[line,stops,names]; }
   })};
 const metroOpening=new Float32Array(8);
 const system=metro.createSubwaySystem({streamer:{metroOpening},scene,stationsRaw,origin,mapRoads,mapW,walk,heightAt:()=>0,
@@ -255,7 +257,9 @@ assert.equal(exits.length,owners.length);
   assert.ok(!st.metro);
   const near=look(.4,22);
   assert.ok(near && !distant.visible);
-  assert.ok(near.material.uniforms.crop.value.elements[0]>2,'zoomed aperture uses a cropped view');
+  // crop leads from the mouth to the picture: take the way to the screen out, and the enlargement is left.
+  const toScreen=near.matrixWorld.clone().premultiply(camera.matrixWorldInverse).premultiply(camera.projectionMatrix);
+  assert.ok(near.material.uniforms.crop.value.clone().multiply(toScreen.invert()).elements[0]>2,'zoomed aperture uses a cropped view');
   assert.ok(metroOpening[4]>0);
   assert.ok(!st.metro);
   st.bike=true;
@@ -598,6 +602,36 @@ try {
   forward(Math.ceil(publicHall.path.route.length*4)+10);
   assert.ok(!st.metro && st.pos.distanceTo(target.lip)<1.3);
   assert.equal(entries,beforeFares);
+  // Let go of the key anywhere in the hall and walk on. The walker reaches the
+  // gates and is not sent up another stair on the way.
+  const priorEntries=entries;
+  for(const name of ['강남','상수','방학','양원']) {
+    const s=stations.find(s=>s.name===name);
+    for(const pause of [4,10,20,30]) {
+      enter(s._i);
+      const t=st.metro;
+      for(let j=0;j<3000 && st.metro===t && !t.barrier.pending;j++) t.step(.05,[j%pause?1:0,0,true]);
+      assert.ok(st.metro===t && t.barrier.pending,name+' reaches the gates after a pause every '+pause);
+      await tick();
+      t.cancel();
+    }
+  }
+  entries=priorEntries;
+  // Pushing into a front corner of the hall must not leave it.
+  enter(stations.findIndex(s=>s.name==='관악'));
+  const cornered=st.metro;
+  for(let j=0;j<3000 && cornered.z<cornered.path.hall+1;j++) forward(1);
+  for(const side of [-1,1]) {
+    cornered.x=side*(cornered.room.half-1.5);
+    cornered.z=cornered.path.hall+1;
+    st.camYaw=cornered.yaw;
+    for(let j=0;j<40;j++) {
+      const last=st.pos.clone();
+      cornered.step(.05,[1,side,true]);
+      assert.ok(cornered.z>=cornered.path.hall && (!j || st.pos.distanceTo(last)<.6),'held in the corner');
+    }
+  }
+  cornered.cancel();
   // Sadang: 8 is north of the hall. In by 8 and out by 7, both on the wall
   // beside the gates, without ever looping past the far side of the hall.
   const sadang=stations.find(s=>s.id==='sadang');
@@ -1349,6 +1383,12 @@ try {
       await exitStation();
       assert.equal(entries,count+1);
     }
+    // The fare goes by the places of both stations in the stopping order of the line.
+    const stop=k=>system.rail.lines[t.line.id].indices.indexOf(k._i-2000),[from,to]=[s,t.run.order[t.dock+1]].map(stop);
+    assert.deepEqual(priced,[[t.line.id,from,to]],s.name);
+    assert.ok(from>=0 && Math.abs(from-to)===1,s.name);
+    assert.deepEqual([told[0],...told[1].slice(0,2)],[t.line.id,from,to],s.name);
+    assert.deepEqual([told[1].length,told[2][0]],[t.run.order.length-t.dock,s.name],s.name);
     intercityTrips++;
   }
   console.log('[PASS] intercity entrance, platform, boarding, ride and exit',intercityTrips);

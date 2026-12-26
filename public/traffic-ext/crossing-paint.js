@@ -276,8 +276,12 @@ export function cycleStrips(hd,bands,paint) {
     if(depth<.4 || depth<h*.7)continue;
     const pad=sign(t)*(h-depth);
     const a={x:x+pad*u,z:z+pad*v,u,v,w,h:depth};
-    if(avoid.some(q=>overlap(a,q)))continue;
-    if(paint(a.x,a.z,u,v,w,depth,b))avoid.push(a);
+    // Where the pedestrian band was drawn out to our kerbs, this one runs beside it over the same length.
+    const s=t+pad,wide=b.fit && {...a,x:b.fit.x+s*u,z:b.fit.z+s*v,w:b.fit.w};
+    for(const q of wide?[wide,a]:[a])if(!avoid.some(r=>overlap(q,r)) && paint(q.x,q.z,u,v,q.w,depth,b)) {
+      avoid.push(q);
+      break;
+    }
   }
 }
 

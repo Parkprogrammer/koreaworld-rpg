@@ -2,8 +2,30 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { ChunkCollider } from '../src/streamer.js';
 import { cellsOf, createRays } from '../public/props-ext/ray-cells.js';
-import { BOARD_H, LETTER, SIDE, clearOf, faded, inside, isChannel, isTenant, layout, lines, streetWall } from '../public/props-ext/floor-signs.js';
+import { tenantAt, wallBlocked, BOARD_H, LETTER, SIDE, clearOf, faded, inside, isChannel, isTenant, layout, lines, streetWall, upstairs, allBoards } from '../public/props-ext/floor-signs.js';
+
+// A shop belongs to the first matching footprint. A projecting board must
+// still see the wall across the tile boundary, even in another owner's list.
+{
+  const collider = new ChunkCollider();
+  const block = (x, z, w = 4) => ({ x0: x, z0: z, x1: x + w, z1: z + w, top: 20, pts: [x, z, x + w, z, x + w, z + w, x, z + w] });
+  const far = Array.from({ length: 80 }, (_, i) => block(80 + i, 200));
+  const front = block(-35, -3), back = block(-36, -4, 6), next = block(-31, -3);
+  const list = [...far, { ...front, ledge: true }, { ...front, tank: true }, { ...front, bx: 0 }, front, back];
+  const tiles = [{ blds: [...far, front] }, { blds: [...far, next] }];
+  for (const c of [collider, {}]) {
+    assert.equal(tenantAt(c, list, -32, 0), front);
+    assert.equal(tenantAt(c, list, -29, 0), undefined);
+    assert.equal(wallBlocked(c, tiles, front, 10, -32, 0), false);
+    assert.equal(wallBlocked(c, tiles, front, 10, -31, 0), false);
+    assert.equal(wallBlocked(c, tiles, front, 10, -30, 0), true);
+    assert.equal(wallBlocked(c, tiles, front, 15, -30, 0), false);
+  }
+  list.push(next);
+  assert.equal(tenantAt(collider, list, -30, 0), next);
+}
 
 const shop = (cat, name) => [0, 0, 0, cat, name];
 assert.ok(isTenant(shop(2, '가나성형외과의원')) && isTenant(shop(3, '다라영어학원')));
@@ -21,6 +43,13 @@ for (const pts of [box, [0, 0, 0, 10, 20, 10, 20, 0]]) {
   assert.ok(!inside(w.ax + w.rx * 10 + w.nx * .3, w.az + w.rz * 10 + w.nz * .3, pts), 'outward is outside');
 }
 assert.equal(streetWall({ pts: box }, []), null, 'no street signs, no guess');
+assert.ok(streetWall({ pts: box, tops: { 0: 4 } }, []), 'a wall with a shop front will do');
+{ // Shops of the building without a board at street level go upstairs, but not a kind that needs the street door or a cut off name
+  const up = (name, cat = 0) => upstairs([0, 0, 0, cat, name], new Set(['가나식당']));
+  assert.ok(up('다라포차') && up('마바상사', 1)); for (const [n, c] of [['가나식당'], ['사아약국', 1], ['GS25자차점', 1], ['카타빌딩', 6], ['열한글자로잘린상호이름', 0]]) assert.ok(!up(n, c), n);
+}
+
+assert.ok(allBoards(Array(950), Array(1000)) && !allBoards(Array(400), Array(1200)) && !allBoards(undefined, []), 'a phone that draws 400 of 1,200 boards sends no shop upstairs');
 
 const wall = { len: 20 }, names = ['가의원', '나다치과', '라마피부과의원', '바사안과', '아자학원', '차카한의원', '타파내과', '하거네일'];
 const taken = [[2, 9, 3.2, 4], [.2, 1, 4.7, 8]], start = taken.length, out = layout(wall, 40, names, taken);
@@ -125,6 +154,21 @@ assert.equal(clearOf(39.9, 38, 38.95, 40), 0);
   assert.ok(met > 200, `${met} rays met something`);
 }
 
+// Shop fronts can arrive after the signs: the words on their boards are then built again.
+assert.match(readFileSync(new URL('../public/props-ext/floor-signs.js', import.meta.url), 'utf8'), /shownFront\(n\[2\]\) \? 's'/);
+
 // The planner hands over its own blade signs so that these keep clear of them.
 assert.match(readFileSync(new URL('../src/signs.js', import.meta.url), 'utf8'), /signInfo, rects, spots, blades \}/);
+// On a glass front every wide name fills whole fields between two uprights and lies on the panel at the foot of a storey.
+{
+  const bay = 1.6, wall = { len: 40 }, grid = Array.from({ length: 9 }, (_, i) => ({ y: 4 + i * 3.8, h: 3.8, u: .8, n: 24, bay, odd: 1 }));
+  const wide = layout(wall, 40, ['가나다의원', '라마바치과의원', '사아자학원', '차카타헤어', '파하가내과의원', '나다라안과'], [], () => true, 0, 0, [], grid).filter(s => !s.side);
+  assert.ok(wide.length > 3);
+  for (const s of wide) {
+    const from = (s.t - s.w / 2 - .08 - .8 - bay) / (bay * 2), fields = (s.w + .16) / (bay * 2);
+    assert.ok(Math.abs(from - Math.round(from)) < 1e-6 && Math.abs(fields - Math.round(fields)) < 1e-6 && fields > .9, 'board off the uprights');
+    assert.ok(grid.some(r => Math.abs(s.y + s.h / 2 - r.y - r.h * .135) < 1e-6), 'board off the floor band');
+  }
+}
+
 console.log(`[PASS] floor signs: ${out.length} for ${names.length} tenants, none overlapping`);

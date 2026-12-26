@@ -1,4 +1,4 @@
-// D Tower and KT Gwanghwamun Building East in Cheongjin-dong.
+// KT Gwanghwamun Building East in Cheongjin-dong. D Tower next door: d-tower.mjs.
 // Plans, floors and heights follow OpenStreetMap. Window grids, colours,
 // block heights and the roof plant are estimates from photographs.
 import { ShapeUtils, Vector2 } from 'three';
@@ -14,66 +14,6 @@ function triangles(points,fn) {
 }
 const rect=(x0,z0,x1,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
 const each=(ring,strip,fn)=>ring.forEach((p,i)=>{const s=strip(p,ring[(i+1)%ring.length]);fn(s,s.length,i);});
-
-export async function dtower(site) {
-  const k=kit(site,[['copper',[150,96,70]]]), {cell,uv,png,strip,roof,box,tiled,world,detail}=k;
-  // Metal skin with square windows: 12.6 m by one 4.2 m floor, two rows a floor.
-  const skin=(name,X,Y,wall,shade,n)=>cell(name,X,Y,124,46,(u,v,i,j)=>{
-    const c=floor(i/20),r=floor(j/21), a=i%20,b=j%21, open=a>4&&a<15&&b>4&&b<15;
-    const seam=a===0||b===0, edge=a===5||b===5;
-    const glass=mix([150,164,176],[90,104,118],hash(c+n*9,r+n)), lit=hash(floor(c/2)+n*5,n+31)>.5;
-    const day=open?(edge?mix(wall,[20,18,16],.75):glass):mix(wall,shade,hash(c+n*3,r+7)).map(q=>q*(seam?.78:1));
-    return pair(day,open&&!edge?(lit?[232,206,156]:[9,11,16]):[5,4,4]);
-  });
-  for(let n=0;n<2;n++){
-    skin('dark'+n,0,n*48,[84,76,72],[96,87,81],n);
-    skin('tan'+n,128,n*48,[190,152,120],[204,166,132],n+4);
-    cell('glass'+n,256,n*48,124,46,(u,v,i,j)=>{
-      const mull=i%10===0||j%23<2, day=mix([176,192,206],[122,142,160],v), dim=hash(floor(i/10)+n*13,floor(j/23));
-      return pair(mull?[212,212,208]:mix(day,[206,214,218],dim*.4),mull?[10,11,13]:hash(floor(i/20)+n,40)>.5?mix([228,218,190],[136,124,98],v):[9,12,18]);
-    });
-  }
-  cell('louvre',384,0,124,46,(u,v,i,j)=>pair(j%8<4?[196,188,178]:[104,98,92],[5,5,5]));
-  // Street floors: copper bands and shop glass, 12 m by 5.3 m.
-  for(let n=0;n<2;n++)cell('shop'+n,384,48+n*50,124,48,(u,v,i,j)=>{
-    const band=j>35, post=i%31<3, copper=mix([134,78,54],[158,98,68],hash(floor(i/31)+n*4,3)).map(q=>q*(j===36||i%31===0?.7:1));
-    const glass=mix([88,104,112],[46,56,62],v);
-    return pair(band||post?copper:i%31===17?[70,72,74]:glass,band||post?[14,9,6]:mix([240,208,150],[150,112,70],v*.8+.2*hash(floor(i/14),n)));
-  });
-  cell('roof',0,100,80,48,(u,v,i,j)=>pair(mix([140,138,132],[156,154,148],hash(i>>2,j>>2)),[4,4,4]));
-  const g=site.ground, base=g+16;
-  const wrap=(ring,y,Y,name,h)=>each(ring,strip,(s,l)=>tiled(s,0,l,y,Y,0,name,12.6,h));
-  // Podium. The street floor below 5 m belongs to the shops of the city tile.
-  const five=site.five.map(world), three=site.three.map(world);
-  for(const [ring,top] of [[five,base],[three,g+10.4]]) {
-    wrap(ring,g+5,top,(a,b)=>'shop'+(hash(round(a),round(b))>.5?1:0),(top-g-5)/(top===base?2:1));
-    each(ring,strip,(s,l)=>{box(s,0,l,top,top+1.05,-.3,.12,'copper');box(s,0,l,g+4.7,g+5.15,-.1,.35,'copper');});
-    roof(ring,top+.02,uv('roof').slice(0,3));
-  }
-  // Two towers of three stacked blocks. A dark joint and a small shift part the blocks.
-  for(const {plan:[x0,z0,x1,z1],order} of site.towers) {
-    let y=base;
-    order.forEach(([name,h,ox,oz],n)=>{
-      const ring=rect(x0+ox,z0+oz,x1+ox,z1+oz).map(world), foot=y+(n?.7:2.6);
-      wrap(rect(x0+.9,z0+.9,x1-.9,z1-.9).map(world),y-.05,foot,()=>'glass0',4.2);
-      each(ring,strip,(s,l)=>{
-        s.cap(0,l,foot,0,-2,uv('soffit'));
-        const sky=name==='glass', top=y+h;
-        tiled(s,0,l,foot,sky?top-6.4:top,0,(a,b)=>name+(hash(round(a)+n,round(b))>.5?1:0),12.6,4.2);
-        if(sky)tiled(s,0,l,top-6.4,top,0,'louvre',12.6,3.2);
-        box(s,0,l,top-.25,top+.02,-.4,.1,sky?'pale':name==='tan'?'copper':'dark');
-        detail(()=>{for(const e of [0,l-.3])box(s,e,e+.3,foot,top-.25,-.02,.09,sky?'pale':name==='tan'?'copper':'dark');});
-      });
-      roof(ring,y+h,uv('roof').slice(0,3));
-      y+=h;
-    });
-  }
-  const asset=await pack(k,png);
-  return {asset,coll:[
-    {pts:site.five,low:g-3,h:base},{pts:site.three,low:g-3,h:g+10.4},
-    ...site.towers.map(({plan})=>({pts:rect(...plan),low:base-1,h:g+105.5})),
-  ]};
-}
 
 export async function kteast(site) {
   const k=kit(site), {cell,uv,png,strip,roof,box,tiled,world,detail,face}=k, {x,z}=site;

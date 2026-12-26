@@ -20,7 +20,7 @@ const END = Symbol('end');
 let V = null, S = null, gap = R.gapOf(random()), sec = 0, walked = 0, last = null, t0 = 0, retry = 0, noTale = 0, going = new Set(), raf = 0, tf = 0;
 
 // ---- 자리와 사람 ----
-const P = () => G().st.pos, coll = () => G().streamer?.collider, onFoot = () => { const st = G().st; return st.mode === 'walk' && (!st.seat || arms()?.busy) && !st.home?.active && !G().traffic?.riding && !G().interact?.inside; };
+const P = () => G().st.pos, coll = () => G().streamer?.collider, onFoot = () => { const st = G().st; return st.mode === 'walk' && (!st.seat || arms()?.busy || G().hands?.busy) && !st.home?.active && !G().traffic?.riding && !G().interact?.inside; };
 const ground = (x, z, y) => G().surfaceAt(x, z, y + .6, 1.2);
 const away = (a, b = P()) => hypot(a.x - b.x, a.z - b.z);
 const road = p => coll()?.kindAt?.(p.x, p.z, true); // 2 보도, 1 차도
@@ -86,8 +86,8 @@ function stepPerson(A, dt) {
     const s = q ? yaw : A.yaw; A.x += sin(s) * A.v * dt; A.z += cos(s) * A.v * dt;
     if (away(A) < .55) { const d = away(A) || 1; A.x = P().x + (A.x - P().x) / d * .55; A.z = P().z + (A.z - P().z) / d * .55; }
   }
-  const y = ground(A.x, A.z, A.y); A.y += (y - A.y) * min(1, dt * 12);
-  A.o.position.set(A.x, A.y, A.z); A.o.rotation.y = A.yaw; A.pose.yaw = A.yaw;
+  arms()?.block?.(A); const y = ground(A.x, A.z, A.y); A.y += (y - A.y) * min(1, dt * 12);
+  A.o.position.set(A.x, A.y, A.z); A.o.rotation.y = A.yaw; A.pose.yaw = A.yaw; if (A.in) return;
   A.d.step(dt, A.v, undefined, A.pose);
 }
 // 물건: 지갑, 가방 상자와 귤
@@ -99,7 +99,7 @@ const arms = () => G().loose, BOX = { w: .5, h: .36, d: .38 }, BAG = { w: .3, h:
 const drop = m => { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); };
 
 // ---- 말풍선 (사람 머리 위, 많아야 둘) ----
-const CSS = '.sx-say{position:fixed;left:0;top:0;z-index:4;max-width:220px;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.94);color:#16202c;font:600 13px/1.4 system-ui,sans-serif;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25);will-change:transform;word-break:keep-all;text-align:center}.sx-say[hidden]{display:none}.sx-dot{padding:0;background:none;box-shadow:none;font-size:17px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}.sx-vf{position:fixed;left:50%;top:50%;z-index:3;height:80vh;max-width:96vw;aspect-ratio:4/3;transform:translate(-50%,-50%);border:2px solid rgba(255,255,255,.85);border-radius:6px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none}.sx-pic{position:fixed;left:50%;top:46%;z-index:6;max-width:min(300px,60vw);max-height:52vh;border:9px solid #fff;border-bottom-width:30px;border-radius:3px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none;transform:translate(-50%,-50%) rotate(-3deg);animation:sxp 4.5s both}@keyframes sxp{0%{opacity:0;transform:translate(-50%,-30%) rotate(4deg)}8%,88%{opacity:1;transform:translate(-50%,-50%) rotate(-3deg)}100%{opacity:0}}.sx-fl{position:fixed;inset:0;z-index:5;background:#fff;pointer-events:none;animation:sxf .25s forwards}@keyframes sxf{from{opacity:.55}to{opacity:0}}';
+const CSS = '.sx-say{position:fixed;left:0;top:0;z-index:4;max-width:220px;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.94);color:#16202c;font:600 13px/1.4 system-ui,sans-serif;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25);will-change:transform;word-break:keep-all;text-align:center}.sx-say[hidden]{display:none}.sx-dot{padding:0;background:none;box-shadow:none;font-size:17px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}.sx-vf{position:fixed;left:50%;top:50%;z-index:3;height:80vh;max-width:96vw;aspect-ratio:4/3;transform:translate(-50%,-50%);border:2px solid rgba(255,255,255,.85);border-radius:6px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none}.sx-pic{position:fixed;left:50%;top:46%;z-index:6;max-width:min(300px,60vw);max-height:52vh;border:9px solid #fff;border-bottom-width:30px;border-radius:3px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none;transform:translate(-50%,-50%) rotate(-3deg);animation:sxp 4.5s both}@keyframes sxp{0%{opacity:0;transform:translate(-50%,-30%) rotate(4deg)}8%,88%{opacity:1;transform:translate(-50%,-50%) rotate(-3deg)}100%{opacity:0}}.sx-fl{position:fixed;inset:0;z-index:5;background:#fff;pointer-events:none;animation:sxf .25s forwards}@keyframes sxf{from{opacity:.55}to{opacity:0}}.sx-beat{position:fixed;left:50%;bottom:30vh;z-index:4;width:76px;height:76px;margin-left:-38px;pointer-events:none;border-radius:50%;background:rgba(10,18,30,.45)}.sx-beat[hidden]{display:none}.sx-beat i{position:absolute;inset:0;border:4px solid #ffdc8e;border-radius:50%;will-change:transform}.sx-beat b{position:absolute;inset:6px;display:grid;place-items:center;border:3px solid #fff;border-radius:50%;color:#fff;font:700 17px system-ui,sans-serif}.sx-beat.ok b{animation:sxo .35s}.sx-beat.no b{animation:sxn .35s}@keyframes sxo{from{background:#4ade80;transform:scale(1.2)}}@keyframes sxn{from{background:#f87171;transform:scale(.85)}}';
 export function speak(A, text, s = 5) {
   if (!A) return; if (!D.getElementById('sx-css')) { const c = D.createElement('style'); c.id = 'sx-css'; c.textContent = CSS; D.head.append(c); }
   if (!A.el) { A.el = D.createElement('div'); A.el.className = A.dot ? 'sx-say sx-dot' : 'sx-say'; A.el.setAttribute('role', 'status'); A.el.translate = false; A.el.hidden = true; D.body.append(A.el); }
@@ -153,7 +153,7 @@ function done(text, xp, w = 0, n = null) {
 }
 const name = n => L(n.displayName);
 /** 일이 끝난 사람은 제 갈 길을 간다 */
-function leave(A) { A.gone = 1; A.face = 0; keepDoing(A, null); const p = spot(35, 60, 0, A) || spot(12, 30, 0, A); if (p) go(A, p.x, p.z); }
+function leave(A) { A.gone = 1; A.face = 0; if (!A.bag) keepDoing(A, null); const p = spot(35, 60, 0, A) || spot(12, 30, 0, A); if (p) go(A, p.x, p.z); }
 
 // ---- 여덟 가지 일 ----
 const SCENES = {
@@ -293,7 +293,7 @@ const SCENES = {
     const g = G(), n = e.n; if ((g.npc.active || []).some(a => a.npc === n)) return false;
     const q = e.q && { ...e.q, y: g.heightAt(e.q.x, e.q.z) }, p = q && away(q) > 14 && spot(1, 14, 0, q) || spot(12, 24, e.end ? -1 : 0); if (!p) return false;
     S.tale = e.u; const A = await person(p, n), me = { n: n.displayName }; S.on = S.hold = S.own = 1; S.reach = 110; let hey = 0; if (!e.end) { say(fill(T.sHere, me)); dest(A.x, A.z, n.displayName); }
-    const box1 = () => box(spot(1, 2.5, 0, A) || A, .5, .36, .38, '#b08a5a'), pile = e.w === 'carry' ? [box1(), box1()] : [];
+    const box1 = () => { const m = box(spot(1, 2.5, 0, A) || A, .5, .36, .38, '#b08a5a'); arms()?.solid?.(m, BOX); return m; }, pile = e.w === 'carry' ? [box1(), box1()] : e.w === 'bring' ? [box1()] : [], me0 = S;
     S.each = () => { if (away(A) < 16 && !hey) { hey = 1; act(A, 'wave'); } if (e.end) follow(A, 2.2, 1.6); else A.face = away(A) < 16 ? 1 : 0; };
     if (!await press(A, e.end ? '👋' : '💬', fill(T.sTalk, me), 150, 3)) { leave(A); return true; }
     S.each = null; undest(); stop(A); A.face = 1; act(A, 'nod'); speak(A, e.s1, 7);
@@ -321,16 +321,36 @@ const SCENES = {
       if (!await press(it, '✉️', T.sPick, 240, 2)) return true;
       it.el?.remove(); it.el = null; S.items = []; drop(m); S.things = []; cue('note', .3); S.each = () => follow(A, 1.8, 2.2); await until(() => away(A) < 2.6, 12);
     }
+    const deed = DEEDS.includes(e.w) ? (await import('./deeds.js')).default[e.w] : TOWN.includes(e.w) && (await import('./deeds-town.js')).default[e.w]; if (S !== me0) throw END;
+    const did = !deed || await deed(e, A, KIT, me); if (S !== me0) throw END; if (!did) return true;
+    if (e.w === 'bring') { // 이웃에게 나눠 주기: 상자를 들고 가면 이웃이 받는다
+      const h = spot(30, 55, 0, A) || spot(16, 30, 0, A), k = h && someone(k => k !== n), B = k && await person(h, k); if (B) { S.door = spot(.9, 1.6, 0, B) || B; S.who = B; }
+    }
     for (const [i, m] of pile.entries()) {
-      const C = { x: m.position.x, y: m.position.y - .18, z: m.position.z, height: .4 }; if (!i) { S.door = spot(9, 18, 0, A) || spot(5, 12, 0, A) || A; say(fill(T.sBoxH, { m: pile.length })); }
-      if (!await press(C, '📦', T.sBox, 200, 2.2)) return true; cue('note', .2); dest(S.door.x, S.door.z, T.sDoor); const lifts = arms(); S.each = () => follow(A, 2.4, 1.4); await lifts?.lift(m, BOX);
+      const C = { get x() { return m.position.x; }, get y() { return m.position.y - .18; }, get z() { return m.position.z; }, height: .4 }; if (!i) { S.door ||= spot(9, 18, 0, A) || spot(5, 12, 0, A) || A; say(S.who ? L(T.sBringH) : fill(T.sBoxH, { m: pile.length })); }
+      if (!await press(C, '📦', T.sBox, 200, 2.2)) return true; cue('note', .2); dest(S.door.x, S.door.z, S.who ? T.sBringD : T.sDoor); const lifts = arms(); S.each = () => follow(A, 2.4, 1.4); await lifts?.lift(m, BOX); if (S !== me0) throw END;
       if (!lifts) S.each = () => { const y = g.st.yaw; m.position.set(P().x + sin(y) * .46, P().y + 1, P().z + cos(y) * .46); m.rotation.y = y; follow(A, 2.4, 1.4); };
       if (!await press(S.door, '📦', T.sPut, 200, 2.2)) return true;
-      S.each = null; stop(A); A.face = 1; undest(); await lifts?.put({ x: S.door.x + i * .56, y: S.door.y, z: S.door.z }, .1 * i); m.position.set(S.door.x + i * .56, S.door.y + .19, S.door.z); m.rotation.y = .1 * i; cue('hit_person_2', .12, S.door.x, S.door.z);
+      S.each = null; stop(A); A.face = 1; undest(); await lifts?.put({ x: S.door.x + i * .56, y: S.door.y, z: S.door.z }, .1 * i); if (S !== me0) throw END; m.position.set(S.door.x + i * .56, S.door.y + .19, S.door.z); m.rotation.y = .1 * i; cue('hit_person_2', .12, S.door.x, S.door.z);
     }
-    S.each = null; undest(); stop(A); if (!S.people[1]) A.face = 1; act(A, e.w === 'talk' ? 'give' : 'bow'); speak(A, e.s2, 6); cue('reward'); e.did(); await pause(6); for (const x of S.people) leave(x); return true;
+    if (S.who) { S.who.face = 1; act(S.who, 'bow'); speak(S.who, L(T.sBringR), 5); await pause(1.5); }
+    if (e.pick?.o) { // 결말에 남는 선택: 헤어지기 전에 하나 묻는다
+      S.each = () => { follow(A, 2.4, 1.4); }; undest(); act(A, 'think'); const t = fill(e.pick.q, e.p); speak(A, t, 20);
+      const i = await ask(name(n), `"${t}"`, e.pick.o, T.sFree); if (i >= 0) { S.pick = i; act(A, 'nod'); speak(A, fill(e.pick.b[i], e.p), 6); say(L(T.sKeep)); await pause(3.4); }
+    } else if (e.pick && !e.pick.low && S.pick != null) say(L(T.sKeep));
+    S.each = null; undest(); stop(A); if (!S.people[1]) A.face = 1; act(A, e.w === 'talk' ? 'give' : 'bow'); speak(A, e.pick?.low && S.pick === 0 ? L(T.sHmm) : e.s2, 6); cue('reward'); e.did(S.pick ?? null); await pause(6); for (const x of S.people) leave(x); return true;
   },
 };
+// 직접 하는 일 (deeds.js, 그 일이 있을 때만 받는다)
+const DEEDS = ['feed', 'pet', 'snap', 'ball', 'tidy', 'ride'], TOWN = ['photo', 'fetch', 'quiz', 'beat', 'greet', 'dress', 'chase', 'escort', 'race'];
+const KIT = { G, P, S: () => S, T, L, fill, say, speak, act, cue, until, pause, press, away, spot, road, clear, ground, go, stop, follow, dest, undest, box, drop, FW, FH, print: () => print(), person, someone, ask, leave, wear, name: s => L(s), keep: keepDoing };
+/** 다른 겉옷으로 갈아입는다: 같은 얼굴에 색과 종류만 바꾼 몸을 새로 받아 바꿔 끼운다 */
+async function wear(A, top, outer) {
+  const me = S, N = { o: new (G().THREE.Group)() };
+  await loadPerson(N, look => { const arch = pickCitizenArchetype(A.npc), p = look.archAvatar(A.npc, arch, { outer }); delete p.trim; p.colors.top = top; return { profile: p, opts: { id: A.npc.uuid, age: +A.npc.age, job: arch.split('-')[1] } }; }, G());
+  if (S !== me || A.closed) { releaseCitizen(N); throw END; } if (!N.d) return false;
+  keepDoing(A, null); A.d.dispose(); A.d = N.d; A.foot = N.foot; A.height = N.height; A.head = N.head; A.o.add(N.d.obj); return true;
+}
 /** 잘 나온 사진 뒤: 같이 한 장 찍자고 한다 */
 async function together(A, B) {
   await pause(1.6); speak(A, L(T.pUs), 8); const i = await ask(L(T.pUsK), `"${L(T.pUs)}"`, [T.pUs1], T.pUs0, ['photo', [0], 1]); if (i !== 0) return;
@@ -389,7 +409,8 @@ function frame(now) {
 function tick(dt) {
   if (S && !D.hidden) {
     // 차를 타거나, 순간이동하거나, 몸을 바꾸거나, 모른 척 지나가면 끝
-    const far = S.people[0] || S.items[0], jump = last && away(last) > 60, off = S.body !== current() || jump || (S.off = onFoot() ? 0 : (S.off || 0) + dt) > 4;
+    const inShop = S.shop && !!G().interact?.inside; if (S.ride && G().st.mode === 'drive' || inShop || S.inShop) last = { ...P() }; S.inShop = inShop; // 태워 주는 중에는 멀리 가도 된다
+    const far = S.people[0] || S.items[0], jump = last && away(last) > 60, off = S.body !== current() || jump || (S.off = onFoot() || inShop || S.ride && G().st.mode === 'drive' ? 0 : (S.off || 0) + dt) > 4;
     if (off || far && (S.hold ? S.reach && !S.people.some(A => away(A) < S.reach) : S.on && away(far) > 60)) { if (S.card) S.card.remove(); if (S.hold && S.body === current()) say(L(T.off)); finish(); }
     else {
       if (S.each) S.each(dt);
@@ -413,7 +434,7 @@ function near(x, z, out) {
   if (!tale && !R.due(R.today(en(), kday()), walked, sec, gap)) return; retry = now + 3000;
   if (!onFoot() || road(P()) === 1 || G().traffic?.wanted?.level || G().zeroHitch?.busy || !G().npc?.citizens?.length || D.querySelector(QUIET)) return;
   // 곁에 다른 시민이 없으면 그리기가 6번쯤 는다: 그리기 예산에 자리가 있을 때만 시작한다
-  if (!R.room(G().renderer?.info?.render?.calls, D.body.classList.contains('mb-touch'))) return;
+  if (!R.room(G().renderer?.info?.render?.calls, D.body.classList.contains('mb-touch'), tale && R.MORE[tale.w])) return;
   if (tale) return void begin('tale', tale);
   const can = Object.keys(R.WEIGHT).filter(k => R.inHours(k, h) && (k !== 'again' || R.thankful(en(), current(), Date.now()).length) && (k !== 'sorry' || R.wronged(en(), current(), Date.now()).length)), k = R.choose(en(), can, random());
   if (k) begin(k);

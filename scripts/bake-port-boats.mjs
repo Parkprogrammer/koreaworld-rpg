@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 항구에 매어 둔 배(추정 배치, estimated): 지역 여객선 터미널 옆 여객선과 어항,수협 공판장 옆 어선.
-//   항구 자리: public/korea/bs_*.json 정류장 이름(OSM via Overture, ODbL). 여객선(여객(선) 터미널, 선착장)과 어항(항, 어판장,
+//   항구 자리: data/bus/official/osm-stops.tsv.gz 정류장 이름(OSM via Overture, ODbL). 여객선(여객(선) 터미널, 선착장)과 어항(항, 어판장,
 //     위판장, 공판장, 수협), 그리고 m_ 타일 간판(여객선 이름, 400 m 칸에 수산,횟집 6곳 이상)을 종류별로 400 m 안끼리 묶는다.
 //     2 km 개요 격자 바다 칸 6 km 안만(강,호수 뺌). 서울 청크 안은 뺀다(한강은 public/hanriver/han-water.js).
 //   물: 런타임이 실제로 물(cover 3)로 그리는 칸(scripts/lib/render-terrain.mjs가 src/korea-stream.js buildTerrain을 브라우저와 같은
@@ -16,6 +16,7 @@ import zlib from 'node:zlib';
 import { cellOf, hash, seoulChunk, segD } from './lib/korea-cells.mjs';
 import { decodeTerrainOverview } from '../src/chunk-format.js';
 import { renderTerrain } from './lib/render-terrain.mjs';
+import { osmStops } from './lib/osm-stops.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/data/port-boats.bin'), CHECK = process.argv.includes('--check');
 // WorldCover 40 m 칸
@@ -44,9 +45,8 @@ const frac = (x, z) => { let s = 0, w = 0; const gi = Math.round(x / 10), gj = M
 // 1) 항구 자리
 const FERRY = /여객선|여객\s*터미널|여객선터미널|선착장|연안부두/, FISH = /([가-힣]{1,4}항(입구|앞)?$)|([가-힣]{1,4}항[.\s(])|어판장|위판장|공판장|수협|어시장/, NOT = /공항|항공|차고지|종점|버스|고속|시외|화물|국제공항/;
 const sites = [];
-for (const f of fs.readdirSync(path.join(ROOT, 'public/korea')).filter(f => /^bs_-?\d+_-?\d+\.json$/.test(f)).sort())
-  for (const s of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/korea', f), 'utf8'))) {
-    const nm = s[4] || '', x = s[0] / 10, z = s[1] / 10; if (NOT.test(nm) || seoulChunk(Math.floor(x / 500), Math.floor(z / 500))) continue;
+for (const [x, z, nm = ''] of osmStops()) {
+  if (NOT.test(nm) || seoulChunk(Math.floor(x / 500), Math.floor(z / 500))) continue;
     const k = FERRY.test(nm) ? 1 : FISH.test(nm) ? 0 : -1; if (k < 0) continue;
     const g = sites.find(g => g.k === k && Math.hypot(g.x / g.n - x, g.z / g.n - z) < 400);
     if (g) { g.x += x; g.z += z; g.n++; g.names.add(nm); } else sites.push({ x, z, n: 1, k, names: new Set([nm]) });

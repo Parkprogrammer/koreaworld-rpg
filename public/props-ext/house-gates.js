@@ -6,14 +6,18 @@
 //   Estimates (추정): which wall has the gate, sizes, colours and their shares. No public data lists them.
 //   Kept clear: walls with a shop front, houses with a registered shop, hanok, the last 1.1 m of each wall (gas meters, downpipe,
 //   electricity cabinet and flue of alley-life.js) and every window bay. The bays come from the wall faces that facade-relief.js reads.
+//   Plinths (굽도리): around the foot of most of these houses runs a cement band 25 cm to 0.95 m high that stands 23 mm off the brick or
+//   render, left grey or painted brown, grey, dull green or brick red, redone by the owner every few years. On a slope it goes up in steps.
+//   It ends under the lowest window sills. Which houses have one, heights and colours are estimates (추정). One box a piece of wall,
+//   nearest FEET boxes only, 12 triangles each; box-surface.js draws the flaked paint, patches, damp and dirt.
 //   Drawing: the shared street box pool, +0 draw calls. Leaf patterns are drawn by box-surface.js. 6 to 9 boxes a gate within FAR metres,
 //   up to 9 more within NEAR. Nothing here is solid: the wall behind it already is.
 import { boxPool } from './box-pool.js';
 import { hash, isBldg, pip } from './alley-life.js';
 import { wallRuns, wallStyle } from './house-walls.js';
-import { FACE, FRAME, wallClass } from './facade-relief.js';
+import { FACE, FRAME, LINTEL, SILL, wallClass } from './facade-relief.js';
 
-const FAR = 75, FAR_LOW = 50, NEAR = 24, END = 1.1, MAX = 2600;
+const FAR = 75, FAR_LOW = 50, NEAR = 24, END = 1.1, GATES = 2600, FEET = 130, MAX = GATES + FEET;
 // paint in linear RGB, faded: greens, blues, browns, dark red, grey
 const PAINT = [[.05, .115, .075], [.09, .165, .125], [.06, .11, .19], [.11, .17, .23], [.08, .05, .037], [.05, .035, .029], [.135, .036, .03], [.24, .25, .245]];
 const CONCRETE = [.36, .35, .325], TILE = [.085, .09, .1], CLAY = [.24, .085, .05], STEEL = [.42, .43, .43], DARK = [.05, .052, .055], PLATE = [.018, .075, .3], WHITE = [.8, .8, .77], POST = [.3, .13, .05];
@@ -65,6 +69,45 @@ export function houseGate(P, faceAt, free, seed) {
     }
   }
   return best;
+}
+
+// Painted cement bands around the foot of a house. H(x, z): height of the ground, top: height of the roof. Returns [x, y, z, yaw, length, height, colour].
+const BAND = [[.36, .35, .325], [.36, .35, .325], [.3, .295, .28], [.42, .405, .37], [.15, .152, .15], [.23, .235, .235], [.13, .085, .06], [.2, .13, .09], [.23, .085, .06], [.12, .165, .135]];
+export const FOOT_DEPTH = .0457;
+export function plinths(P, faceAt, free, H, seed, top) {
+  const n = P.length >> 1, out = [], r = q => hash(seed, 90 + q);
+  if (r(0) > .8) return out;
+  let s = 0;
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; s += P[i * 2] * P[j * 2 + 1] - P[j * 2] * P[i * 2 + 1]; }
+  const sg = s < 0 ? -1 : 1, c = BAND[Math.min(BAND.length - 1, Math.floor(r(1) * BAND.length))], tone = .88 + .24 * r(2), col = c.map(v => v * tone);
+  const tall = c[0] > .28 ? .25 + .4 * r(3) : .55 + .4 * r(3); // bare cement is lower than paint
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, x = P[i * 2], z = P[i * 2 + 1], dx = P[j * 2] - x, dz = P[j * 2 + 1] - z, L = Math.hypot(dx, dz);
+    if (L < .8) continue;
+    const ux = dx / L, uz = dz / L, nx = sg * uz, nz = -sg * ux, f = faceAt(x + dx / 2, z + dz / 2);
+    let sill = null;
+    if (f) {
+      const [F, o] = f, floor = (F[o + 5] - F[o + 4]) / (F[o + 9] - F[o + 8]);
+      if (F[o + 10] >= 5000 || F[o + 10] > .8 || !(floor > 1.5)) continue; // a modelled facade or a shop front
+      const k = wallClass(F[o + 17], F[o + 18], F[o + 19], 0, F[o + 20], F[o], F[o + 1], F[o + 4] - F[o + 10])[0], y0 = F[o + 4] - (F[o + 8] - Math.floor(F[o + 8])) * floor;
+      sill = y => { const q = (y - y0) / floor, w = Math.floor(q); return q - w > SILL[k] - .012 && q - w < LINTEL[k] + .02 ? y0 + (w + SILL[k] - .012) * floor : y; };
+    }
+    const g = t => H(x + ux * t + nx * .25, z + uz * t + nz * .25), rise = Math.abs(g(.1) - g(L - .1));
+    const k = Math.max(1, Math.min(6, Math.ceil(L / 7), Math.ceil(L / 1.1)), Math.min(6, Math.ceil(rise / .28), Math.floor(L / .9)));
+    for (let q = 0; q < k; q++) {
+      const a = q * L / k, b = (q + 1) * L / k, m = (a + b) / 2;
+      if (!free(x + ux * m + nx * .6, z + uz * m + nz * .6)) continue; // against the next house
+      const h = [g(a + .05), g(m), g(b - .05)], lo = Math.min(...h), hi = Math.max(...h);
+      if (hi - lo > .6) continue;
+      let y = hi + .1 + tall; // lanes lie about .1 m over the ground
+      if (sill) y = sill(y);
+      if (y < hi + .24 || y > top - 1.2) continue;
+      // a little past the corners, so that the bands of two walls meet
+      const e0 = q ? 0 : .021, e1 = q < k - 1 ? 0 : .021, mm = m + (e1 - e0) / 2;
+      out.push([x + ux * mm, (lo - .15 + y) / 2, z + uz * mm, Math.atan2(nx, nz), b - a + e0 + e1, y - lo + .15, col]);
+    }
+  }
+  return out;
 }
 
 // Gate in a garden wall: the middle of the piece nearest to the middle of the run. pieces: civic items of one run
@@ -163,7 +206,7 @@ export function createHouseGates({ THREE }, scene, relief) {
   let pool = null, dead = false, raf = 0, key = '', walls = null, inWalls = [];
 
   function* compute(tx, tz, F, own) {
-    const H = G().heightAt, out = [], { faceAt, free } = yield* wallReader(F, G().streamer.collider, tx, tz);
+    const H = G().heightAt, out = [], feet = out.feet = [], { faceAt, free } = yield* wallReader(F, G().streamer.collider, tx, tz);
     let n = 0;
     for (const b of own) {
       if (++n % 4 === 0) yield;
@@ -171,6 +214,7 @@ export function createHouseGates({ THREE }, scene, relief) {
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, top = b.top - H(cx, cz);
       if (!(top > 2.7 && top < 8.2)) continue;
       const seed = Math.round(cx * 4) * 7919 + Math.round(cz * 4), q = houseGate(b.pts, faceAt, free, seed);
+      if (Math.abs(b.x1 - b.x0) < 30 && Math.abs(b.z1 - b.z0) < 30) feet.push(...plinths(b.pts, faceAt, free, H, seed, b.top));
       if (!q) continue;
       const [x, z, nx, nz, w, k] = q, e = w / 2 + .1, ys = [-e, 0, e].map(t => H(x + nz * t + nx * .3, z - nx * t + nz * .3)), y = Math.max(...ys);
       if (!(y - Math.min(...ys) < .3) || b.top - y < 2.55) continue;
@@ -208,9 +252,17 @@ export function createHouseGates({ THREE }, scene, relief) {
     near.sort((a, b) => a[0] - b[0]);
     let n = 0;
     for (const [d, q] of near) for (const [x, y, z, sx, sy, sz, c, tilt, close] of q.B) {
-      if (n >= MAX || close && d > NEAR) continue;
+      if (n >= GATES || close && d > NEAR) continue;
       T.makeRotationFromEuler(E.set(0, q.yaw, 0)).setPosition(q.x, q.y, q.z);
       M.makeRotationX(tilt).scale(S.set(sx, sy, sz)).setPosition(x, y, z).premultiply(T).toArray(PM, n * 16);
+      PC.set(c, n * 3); n++;
+    }
+    const feet = [];
+    for (const t of tiles.values()) for (const f of t.list?.feet || []) { const d = Math.hypot(f[0] - px, f[2] - pz) - f[4] / 2; if (d < R) feet.push([d, f]); }
+    feet.sort((a, b) => a[0] - b[0]);
+    stats.feet = Math.min(FEET, feet.length);
+    for (const [, [x, y, z, yaw, l, h, c]] of feet.slice(0, FEET)) {
+      M.makeRotationY(yaw).scale(S.set(l, h, FOOT_DEPTH)).setPosition(x, y, z).toArray(PM, n * 16);
       PC.set(c, n * 3); n++;
     }
     stats.gates = near.length; stats.boxes = n; stats.list = near.map(a => a[1]); stats.all = all; // alley-life.js hangs nothing over a gate

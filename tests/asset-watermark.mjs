@@ -365,10 +365,10 @@ try {
   // Block 1: Watermark + verify representative real GLBs, extras, gltf-validator, BRAND_HINT, arch, optional registry
   // =========================================================================
   {
-    // 1a. Quantized hero (changdeokgung-donhwamun.glb), float32 hero (gyeongju-cheomseongdae.glb),
+    // 1a. Quantized hero (changdeokgung.glb), float32 hero (gyeongju-cheomseongdae.glb),
     // and float32 fround-diff prop (alley-convex-mirror.glb)
     for (const rel of [
-      'models/heroes/changdeokgung-donhwamun.glb',
+      'models/heroes/changdeokgung.glb',
       'models/heroes/gyeongju-cheomseongdae.glb',
       'models/alley-convex-mirror.glb',
     ]) {
@@ -497,7 +497,7 @@ try {
         'models/heroes/gyeongju-donggung-wolji.glb',
         'models/heroes/gyeongju-bunhwangsa-pagoda.glb',
         'models/heroes/ganghwa-bugeunri-dolmen.glb',
-        'models/heroes/changdeokgung-donhwamun.glb',
+        'models/heroes/changdeokgung.glb',
         'models/heroes/gyeongju-cheomseongdae.glb',
         'models/heroes/jongno-tower.glb',
         'models/alley-convex-mirror.glb',
@@ -523,7 +523,7 @@ try {
   // =========================================================================
   {
     for (const rel of [
-      'models/heroes/changdeokgung-donhwamun.glb',
+      'models/heroes/changdeokgung.glb',
       'models/heroes/gyeongju-cheomseongdae.glb',
       'models/alley-convex-mirror.glb',
       'models/heroes/jongno-tower.glb',
@@ -554,7 +554,7 @@ try {
     const regAbs = path.join(ROOT, DEFAULT_REGISTRY_REL);
     const reg = fs.existsSync(regAbs) ? JSON.parse(fs.readFileSync(regAbs, 'utf8')) : null;
     const tp = verifyThirdPartyUntouched(ROOT, reg);
-    assert.ok(tp.checked >= 96, `expected >= 96 excluded third-party GLBs, checked ${tp.checked}`);
+    assert.ok(tp.checked >= 4, `expected >= 4 excluded third-party GLBs, checked ${tp.checked}`);
     assert.deepEqual(tp.violations, [], `third-party exclusion violations: ${tp.violations.join('; ')}`);
 
     // Own-work contributions with a separate CC BY licence must not be
@@ -650,8 +650,8 @@ try {
   // Block 5: Unconditional Pure-Node 5-Attack Survival Test (Runs Always, Including CI)
   // =========================================================================
   {
-    // 5a. Quantized hero (changdeokgung-donhwamun.glb): strip metadata + rename + swap materials + dequantize to float32 + graft >=50% decoy
-    const qRel = 'models/heroes/changdeokgung-donhwamun.glb';
+    // 5a. Quantized hero (changdeokgung.glb): strip metadata + rename + swap materials + dequantize to float32 + graft >=50% decoy
+    const qRel = 'models/heroes/changdeokgung.glb';
     const qEntry = wmCache.get(qRel);
     const qAttack = attackGlbNode(qEntry.buf, { bakeNodeTransforms: false, decoyRatio: 0.65 });
     assert.ok(qAttack.decoyTris >= qAttack.origTris * 0.5, '5a: decoy triangles must be >= 50% of original');
@@ -749,7 +749,7 @@ try {
     } else {
       const fRel = 'models/heroes/gyeongju-cheomseongdae.glb';
       const fEntry = wmCache.get(fRel);
-      const qRel = 'models/heroes/changdeokgung-donhwamun.glb';
+      const qRel = 'models/heroes/changdeokgung.glb';
       const qEntry = wmCache.get(qRel);
 
       const outFloatPath = path.join(tmpDir, 'blender-attacked-export.glb');

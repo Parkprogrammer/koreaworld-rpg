@@ -19,8 +19,9 @@
 //   leaves are dense up close and cheap far away. Lamps are one more draw call. Benches, fences, kerbs and boards use the shared box pool.
 //   Planning runs 3 ms a frame. Lamps draw their pool of light on the path in the same call (added light, no real light source). Out of the main bundle (sign-extras.js).
 import { hash, pip } from './alley-life.js';
+import { steady } from '../props/hill-view.js';
 import { boxPool } from './box-pool.js';
-import { edgeD, edgeWalk, area, OPEN_LAWN } from './small-parks-seoul.js';
+import { edgeD, edgeWalk, area, isSmallPark } from './small-parks-seoul.js';
 import { bench, bins, board } from './park-furniture.js';
 
 export const BIG = ['seoul-forest', 'olympic', 'boramae', 'childrens-grand', 'dream-forest'];
@@ -132,7 +133,7 @@ export function planter(env) {
     const at = (s, d) => { const p = line(s); return [p[0] + p[4] * d, p[1] + p[5] * d, Math.atan2(-p[3], p[2]), p]; };
     if (kind === 'hedge' || kind === 'yew') {
       const h = .52 + .36 * hash(seed, 7), w = .5 + .22 * hash(seed, 8);
-      let L = []; const end = () => { if (L.length > 3) for (const [x, z, yaw, sl] of L) { plant(T[kind], x, z, yaw, 1.06, h + sl * .3, w, .05 + sl * .3); take(x, z, .3); } L = []; }; // no stubs under 4 m
+      let L = []; const end = () => { if (L.length > (env.yard ? 7 : 3)) for (const [x, z, yaw, sl] of L) { plant(T[kind], x, z, yaw, 1.06, h + sl * .3, w, .05 + sl * .3); take(x, z, .3); } L = []; }; // no stubs under 4 m, 8 m in a yard
       for (let s = a + .5; s <= b - .4; s++) { yield; const [x, z, yaw, p] = at(s, .32 + w / 2), sl = Math.abs(slope(x, z, p[2], p[3], .6)); if (free(x, z, w / 2) && !taken(x, z, .3) && sl <= .3) L.push([x, z, yaw, sl]); else end(); }
       end();
     } else if (kind === 'azalea' || kind === 'balls' || kind === 'liriope') {
@@ -142,7 +143,8 @@ export function planter(env) {
         yield; const [x, z, , p] = at(a + i + .5, .26), [mx, mz] = at(a + i + .5, .26 + D / 2), [ex, ez] = at(a + i + .5, .1 + D), y = H(x, z);
         good.push(free(x, z, .1) && free(mx, mz, .3) && free(ex, ez, .1) && !taken(mx, mz, .3) && Math.abs(H(ex, ez) - y) < .34 * D && Math.abs(slope(x, z, p[2], p[3], .5)) < .24);
       }
-      for (let i = 0; i < n;) { let j = i; while (good[j]) j++; if (j - i < 4) good.fill(false, i, j); i = Math.max(i + 1, j); }
+      // A yard bed has no kerb, so a short rest of one between paths looks like a dark patch on the paving: 8 pieces there.
+      for (let i = 0; i < n;) { let j = i; while (good[j]) j++; if (j - i < (env.yard ? 8 : 4)) good.fill(false, i, j); i = Math.max(i + 1, j); }
       const inBed = s => good[Math.floor(s - a)];
       // granite kerb on the path side and across both ends, dark soil behind it
       for (let i = 0; i < n; i++) {
@@ -264,25 +266,35 @@ export function planter(env) {
 // ---- drawing --------------------------------------------------------------------------------------------------------------------------
 const rngOf = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 // atlas, 4 x 2 tiles of 256: 0 small oval leaves, 1 azalea leaves, 2 azalea flowers, 3 dense foliage, 4 grass, 5 grass with plumes, 6 muhly, 7 liriope
-export function drawAtlas(cv) {
+export function drawAtlas(cv) { const steps = atlasSteps(cv, false); let r; do r = steps.next(); while (!r.done); return r.value; }
+// The same picture a tile per step. The canvas draws only when read, so a one pixel read after each tile spreads the
+// 30 to 40 ms that the whole atlas took on a phone over eight frames (frame-work.js).
+export function* atlasSteps(cv, flush = true) {
   cv.width = 1024; cv.height = 512; const g = cv.getContext('2d', { willReadFrequently: true }); if (!g) return null;
   const r = rngOf(7), grey = (v, a = 1) => `rgba(${v * 255 | 0},${v * 255 | 0},${v * 238 | 0},${a})`;
   const leaf = (x, y, a, l, w, v) => { g.save(); g.translate(x, y); g.rotate(a); for (const s of [1, -1]) { g.fillStyle = grey(Math.min(1, v * (s > 0 ? 1 : .8))); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .45, s * w, l, 0); g.closePath(); g.fill(); } g.strokeStyle = grey(Math.min(1, v * 1.2), .7); g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.lineTo(l * .9, 0); g.stroke(); g.restore(); };
-  const tile = (i, f) => { g.save(); g.translate(i % 4 * 256, i >> 2 << 8); g.beginPath(); g.rect(3, 3, 250, 250); g.clip(); f(); g.restore(); };
+  const tile = (i, f) => { g.save(); g.translate(i % 4 * 256, i >> 2 << 8); g.beginPath(); g.rect(3, 3, 250, 250); g.clip(); f(); g.restore(); if (flush) g.getImageData(i % 4 * 256, i >> 2 << 8, 1, 1); };
   // sprig cards: twigs from the middle outwards, leaves in pairs (small and oval) or in whorls at the tips (azalea)
   const sprig = (l, w, n, step) => { for (let k = 0; k < n; k++) { const a = k / n * 6.283 + r() * .5, L = l < 20 ? 78 + r() * 30 : 66 + r() * 46; g.strokeStyle = grey(.35); g.lineWidth = 2.5; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * L, 128 + Math.sin(a) * L); g.stroke(); for (let t = .18; t <= 1; t += step) for (const s of [1, -1]) leaf(128 + Math.cos(a) * L * t, 128 + Math.sin(a) * L * t, a + s * (.55 + r() * .5), l * (.8 + r() * .4), w, .5 + .42 * t * r() + .18 * t); leaf(128 + Math.cos(a) * L, 128 + Math.sin(a) * L, a, l, w, .95); } };
-  tile(0, () => sprig(18, 9.5, 19, .085));
-  tile(1, () => { sprig(38, 12, 6, .13); for (let k = 0; k < 9; k++) { const x = 40 + r() * 176, y = 40 + r() * 176; for (let j = 0; j < 6; j++) leaf(x, y, j * 1.05 + r() * .3, 34, 11, .62 + r() * .36); } });
-  tile(2, () => { for (let k = 0; k < 30; k++) { const x = 32 + r() * 192, y = 32 + r() * 192, a0 = r() * 6, R = 21 + r() * 7; if ((x - 128) ** 2 + (y - 128) ** 2 > 104 ** 2) continue; const v = .72 + r() * .28; for (let j = 0; j < 5; j++) { const a = a0 + j * 1.2566; g.fillStyle = grey(v * (.9 + .1 * (j % 2))); g.beginPath(); g.ellipse(x + Math.cos(a) * R * .5, y + Math.sin(a) * R * .5, R * .58, R * .36, a, 0, 6.3); g.fill(); } g.fillStyle = grey(.45); g.beginPath(); g.arc(x, y, 3.4, 0, 6.3); g.fill(); } });
-  tile(3, () => { g.fillStyle = grey(.2); g.fillRect(0, 0, 256, 256); for (let k = 0; k < 900; k++) leaf(r() * 256, r() * 256, r() * 6.3, 20 + r() * 10, 9, .25 + .7 * (k / 900) * r() + .1); });
+  tile(0, () => sprig(18, 9.5, 19, .085)); yield;
+  tile(1, () => { sprig(38, 12, 6, .13); for (let k = 0; k < 9; k++) { const x = 40 + r() * 176, y = 40 + r() * 176; for (let j = 0; j < 6; j++) leaf(x, y, j * 1.05 + r() * .3, 34, 11, .62 + r() * .36); } }); yield;
+  tile(2, () => { for (let k = 0; k < 30; k++) { const x = 32 + r() * 192, y = 32 + r() * 192, a0 = r() * 6, R = 21 + r() * 7; if ((x - 128) ** 2 + (y - 128) ** 2 > 104 ** 2) continue; const v = .72 + r() * .28; for (let j = 0; j < 5; j++) { const a = a0 + j * 1.2566; g.fillStyle = grey(v * (.9 + .1 * (j % 2))); g.beginPath(); g.ellipse(x + Math.cos(a) * R * .5, y + Math.sin(a) * R * .5, R * .58, R * .36, a, 0, 6.3); g.fill(); } g.fillStyle = grey(.45); g.beginPath(); g.arc(x, y, 3.4, 0, 6.3); g.fill(); } }); yield;
+  // the 900 leaves in three steps, in the same order (the heaviest tile, 27 ms at once on a slow computer)
+  for (let k0 = 0; k0 < 900; k0 += 300) { tile(3, () => { if (!k0) { g.fillStyle = grey(.2); g.fillRect(0, 0, 256, 256); } for (let k = k0; k < k0 + 300; k++) leaf(r() * 256, r() * 256, r() * 6.3, 20 + r() * 10, 9, .25 + .7 * (k / 900) * r() + .1); }); yield; }
   const blades = (n, wide, spread, lo, hi, tip) => { for (let k = 0; k < n; k++) { const x0 = 128 + (r() - .5) * 60, dx = (r() - .5) * spread, h = lo + r() * (hi - lo), x1 = Math.max(12, Math.min(244, x0 + dx)), v = .55 + r() * .45, droop = Math.abs(dx) * .35; const gr = g.createLinearGradient(0, 252, 0, 252 - h); gr.addColorStop(0, grey(v * .6)); gr.addColorStop(1, grey(v)); g.fillStyle = gr; g.beginPath(); g.moveTo(x0 - wide, 253); g.quadraticCurveTo(x0 + dx * .1 - wide, 252 - h * .8, x1, 252 - h + droop); g.quadraticCurveTo(x0 + dx * .1 + wide, 252 - h * .74, x0 + wide, 253); g.fill(); tip?.(x1, 252 - h + droop, dx, r); } };
   const plume = (x, y, dx) => { const a = -1.57 + dx * .004; for (let k = 0; k < 26; k++) { const t = k / 26, L = 46 * (1 - t), px = x + Math.cos(a) * L, py = y + 26 + Math.sin(a) * L; g.strokeStyle = grey(.86 + r() * .14, .95); g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (r() - .5) * 24 + (dx > 0 ? 5 : -5), py - 10 - r() * 12); g.stroke(); } };
-  tile(4, () => blades(46, 2.6, 190, 90, 236));
-  tile(5, () => { blades(36, 2.6, 190, 80, 180); blades(9, 1.6, 150, 190, 238, plume); });
-  tile(6, () => { blades(44, 1.6, 170, 60, 140); for (let k = 0; k < 300; k++) { const x = 128 + (r() - .5) * 190, y = 20 + r() * 120; g.strokeStyle = grey(.8 + r() * .2, .95); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 10, y + 14 + r() * 14); g.stroke(); } });
-  tile(7, () => blades(54, 4.2, 220, 110, 236));
+  tile(4, () => blades(46, 2.6, 190, 90, 236)); yield;
+  tile(5, () => { blades(36, 2.6, 190, 80, 180); blades(9, 1.6, 150, 190, 238, plume); }); yield;
+  tile(6, () => { blades(44, 1.6, 170, 60, 140); for (let k = 0; k < 300; k++) { const x = 128 + (r() - .5) * 190, y = 20 + r() * 120; g.strokeStyle = grey(.8 + r() * .2, .95); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 10, y + 14 + r() * 14); g.stroke(); } }); yield;
+  tile(7, () => blades(54, 4.2, 220, 110, 236)); yield;
   // clear pixels take a mid grey so mipmaps do not pull a dark rim into the leaves
-  const img = g.getImageData(0, 0, 1024, 512), d = img.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) d[i] = d[i + 1] = d[i + 2] = 150;
+  // Read back in four bands, one a step: the whole sheet at once was 30 ms in one frame on a slow computer.
+  const img = { width: 1024, height: 512, data: new Uint8ClampedArray(1024 * 512 * 4) };
+  for (let b = 0; b < 4; b++) {
+    if (b) yield;
+    const d = g.getImageData(0, b * 128, 1024, 128).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) d[i] = d[i + 1] = d[i + 2] = 150;
+    img.data.set(d, b * 128 * 4096);
+  }
   return img;
 }
 const CARDS = 32;
@@ -402,19 +414,17 @@ export function createParkPlanting({ THREE }, scene) {
   let raw = null;
   get('seoul-park-boundaries.json').then(j => { raw = j.parks; }, () => {});
   fetch(new URL('data/han-parks.json', document.baseURI)).then(r => r.json()).then(j => { hanRaw = j.parks; }, () => {});
-  get('seoul-small-parks.json').then(j => { small = j.p.map(([nm, , P], i) => ({ i, nm, ...box2(P) })).filter(p => !OPEN_LAWN.has(p.nm) && !/한강|서울함/.test(p.nm)); }, () => {});
+  get('seoul-small-parks.json').then(j => { small = j.p.map(([nm, , P], i) => ({ i, nm, ...box2(P) })).filter(p => isSmallPark(p) && !/한강|서울함/.test(p.nm)); }, () => {});
 
   get2('seoul-estate-green.bin').then(b => { yards = readGreen(b); }, () => {});
 
-  function build() {
-    const cv = document.createElement('canvas'), img = drawAtlas(cv); if (!img) return false;
-    tex = new THREE.DataTexture(new Uint8Array(img.data.buffer), 1024, 512, THREE.RGBAFormat); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 4;
-    // DataTexture rows start at v = 0: flip them so tile row 0 is on top, as the shader expects
-    const w = 4096, d = tex.image.data, t = new Uint8Array(w); for (let a = 0, b = 511; a < b; a++, b--) { t.set(d.subarray(a * w, a * w + w)); d.copyWithin(a * w, b * w, b * w + w); d.set(t, b * w); }
-    tex.needsUpdate = true;
+  // The atlas is drawn a tile per frame first. Without the frame allowance (tests) it is drawn at once.
+  let atlas = null, staging = null, warmed = false;
+  function plantLayers() {
+    tex = new THREE.DataTexture(null, 1024, 512, THREE.RGBAFormat); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 4;
     const mat = patch(new THREE.MeshLambertMaterial({ map: tex, alphaTest: .42, side: THREE.DoubleSide }), U, false);
-    layers = [false, true].map(light => {
-      const geo = plantGeometry(THREE, light), mesh = new THREE.InstancedMesh(geo, mat, MAXF), L = { mesh, near: 0, n: 0, ring: 0, seen: 0, m: new Float32Array(MAXF * 16), c: new Float32Array(MAXF * 3), t: new Float32Array(MAXF) }; mesh.name = light ? 'park-plants-light' : 'park-plants'; mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
+    return [false, true].map(light => {
+      const geo = plantGeometry(THREE, light), mesh = new THREE.InstancedMesh(geo, mat, MAXF), L = { mesh, near: 0, n: 0, ring: 0, seen: 0, sent: 0, m: new Float32Array(MAXF * 16), c: new Float32Array(MAXF * 3), t: new Float32Array(MAXF) }; mesh.name = light ? 'park-plants-light' : 'park-plants'; mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
       const IBA = mesh.instanceMatrix.constructor; mesh.instanceColor = new IBA( /* not in the app's THREE namespace */ new Float32Array(MAXF * 3), 3);
       geo.setAttribute('aType', new IBA(new Float32Array(MAXF), 1));
       // only the nearest plants cast. The depth material is a patched copy of the renderer's own, made at the first shadow draw (skipped)
@@ -422,6 +432,23 @@ export function createParkPlanting({ THREE }, scene) {
       mesh.onBeforeRender = () => { U.uTime.value = performance.now() / 1000 % 1000; };
       return L;
     });
+  }
+  function build() {
+    const work = globalThis.__koopWork;
+    if (!atlas) {
+      const cv = document.createElement('canvas');
+      atlas = work ? { img: undefined } : { img: drawAtlas(cv) };
+      if (work) {
+        staging ||= plantLayers();
+        work.run(atlasSteps(cv)).then(img => { atlas.img = img; }, () => { atlas.img = null; });
+      }
+    }
+    const img = atlas.img; if (img === undefined) return false; atlas = null; if (!img) return false;
+    layers = staging || plantLayers(); staging = null;
+    tex.image.data = new Uint8Array(img.data.buffer);
+    // DataTexture rows start at v = 0: flip them so tile row 0 is on top, as the shader expects
+    const w = 4096, d = tex.image.data, t = new Uint8Array(w); for (let a = 0, b = 511; a < b; a++, b--) { t.set(d.subarray(a * w, a * w + w)); d.copyWithin(a * w, b * w, b * w + w); d.set(t, b * w); }
+    tex.needsUpdate = true;
     // post and light pool in one draw: colour is added as it is, alpha 1 covers (post), alpha 0 only adds (pool, thrown away by day)
     const lm = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor }); lm.onBeforeCompile = s => { s.uniforms.uGlow = uGlow; s.uniforms.uDisc = uDisc; s.vertexShader = 'attribute float aLit;varying float vLit;varying vec2 vPool;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit=aLit;vPool=position.xz/6.5;'); s.fragmentShader = 'uniform float uGlow,uDisc;varying float vLit;varying vec2 vPool;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'if(vLit>1.5){float r2=dot(vPool,vPool);if(uGlow*uDisc<.02||r2>=1.)discard;outgoingLight=vec3(1.,.82,.6)*uGlow*.3*pow(1.-r2,2.)*(.3+.7/(1.+5.*r2));diffuseColor.a=0.;}\n#include <opaque_fragment>').replace('#include <fog_fragment>', 'if(vLit<1.5){\n#include <fog_fragment>\n}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=step(.5,vLit)*uGlow*vec3(2.2,1.75,1.2);'); };
     lm.customProgramCacheKey = () => 'park-lamp-3';
@@ -574,36 +601,53 @@ export function createParkPlanting({ THREE }, scene) {
   // What the camera sees goes to the front of the buffers, the nearest rings (they cast) first. The view is taken wider than it is: by 5 m, for the
   // shadows that fall into it, and by an eighth of the distance, so that the order holds until the camera has turned 3 degrees or gone 2 m.
   let eye = null; const view = new Float64Array(20);
-  function toFront(camera, every) {
-    const p = camera.projectionMatrix.elements, w = camera.matrixWorldInverse.elements, at = camera.matrixWorld.elements;
-    if (eye && eye.every === every) {
+  function toFront(camera) {
+    const p = steady(camera), w = camera.matrixWorldInverse.elements, at = camera.matrixWorld.elements;
+    if (eye) {
       let turn = 0, zoom = 0; for (let i = 0; i < 11; i++) turn = Math.max(turn, Math.abs(w[i] - eye.w[i])); for (let i = 0; i < 16; i++) zoom = Math.max(zoom, Math.abs(p[i] - eye.p[i]));
-      if (every || turn < .05 && zoom < .01 && Math.hypot(at[12] - eye.x, at[13] - eye.y, at[14] - eye.z) < 2) return;
+      if (turn < .05 && zoom < .01 && Math.hypot(at[12] - eye.x, at[13] - eye.y, at[14] - eye.z) < 2) return;
     }
-    eye = { every, w: w.slice(), p: p.slice(), x: at[12], y: at[13], z: at[14] };
+    eye = { w: w.slice(), p: p.slice(), x: at[12], y: at[13], z: at[14] };
     viewPlanes(p, w, view);
     for (const L of layers) {
       const { mesh, m, c, t, n } = L, M1 = mesh.instanceMatrix, C1 = mesh.instanceColor, T1 = mesh.geometry.attributes.aType; let a = 0, b = n;
       for (let i = 0; i < n; i++) {
-        const q = i * 16, o = every || inWide(view, m[q + 12], m[q + 13], m[q + 14], eye.x, eye.y, eye.z) ? a++ : --b;
+        const q = i * 16, o = inWide(view, m[q + 12], m[q + 13], m[q + 14], eye.x, eye.y, eye.z) ? a++ : --b;
         for (let j = 0; j < 16; j++) M1.array[o * 16 + j] = m[q + j];
         C1.array[o * 3] = c[i * 3]; C1.array[o * 3 + 1] = c[i * 3 + 1]; C1.array[o * 3 + 2] = c[i * 3 + 2]; T1.array[o] = t[i];
         if (i === L.ring - 1) L.near = a;
       }
       if (!L.ring) L.near = 0;
-      L.seen = a;
+      L.seen = a; L.sent = n;
       for (const at of [M1, C1, T1]) { at.clearUpdateRanges(); if (n) { at.addUpdateRange(0, n * at.itemSize); at.needsUpdate = true; } }
     }
   }
   const before = scene.onBeforeRender;
   function prepare(renderer, target, camera, ...rest) {
     before?.call(this, renderer, target, camera, ...rest);
+    // The two beds share a shader. Link it while the atlas is drawn, using the
+    // world lights and output, before either mesh is attached to the scene.
+    if (staging && !dead && !warmed && camera === G()?.camera && renderer?.isWebGLRenderer && renderer.worldPass) {
+      const output = renderer.getRenderTarget();
+      if (output && !output.isXRRenderTarget && renderer.extensions.has('KHR_parallel_shader_compile')) {
+        warmed = true;
+        try { renderer.compile(staging[0].mesh, camera, scene); }
+        catch (error) { console.warn('Park plant warmup skipped', error); }
+      }
+    }
     if (!layers) return;
-    // a mirror, or a picture for the phone, looks elsewhere: it gets all of them. The WebGPU renderer (it alone has drawsLists) keeps its shadows, so there too
-    const own = camera === G()?.camera; if (own || !eye) toFront(camera, renderer?.drawsLists !== undefined);
+    // a mirror, or a picture for the phone, looks elsewhere: it gets all of them
+    const own = camera === G()?.camera; if (own || !eye) toFront(camera);
     for (const L of layers) L.mesh.count = own ? L.seen : L.n;
   }
-  scene.onBeforeRender = prepare;
+  // The WebGPU renderer (it alone has drawsLists) does not ask for the shadow's own count, and draws the shadows before the picture.
+  // Between two pictures the lists are therefore whole, and every plant casts.
+  const after = scene.onAfterRender;
+  function restore(renderer, ...rest) {
+    after?.call(this, renderer, ...rest);
+    if (layers && renderer?.drawsLists !== undefined) for (const L of layers) L.mesh.count = L.sent;
+  }
+  scene.onBeforeRender = prepare; scene.onAfterRender = restore;
   function fillBoxes(px, pz) {
     const lo = low(), cap = lo ? 1500 : MAXB, rs = lo ? [30, 70] : [55, 150]; let n = 0;
     for (let k = 0; k < 2; k++) { const a = k ? rs[0] ** 2 : -1, b = rs[k] ** 2; for (const d of done.values()) for (const L of sea.straw ? [d.b, d.w] : [d.b]) for (let i = 0; i < L.length && n < cap; i += 19) { const q = (L[i + 12] - px) ** 2 + (L[i + 14] - pz) ** 2; if (q <= a || q > b) continue; for (let j = 0; j < 16; j++) BM[n * 16 + j] = L[i + j]; BC[n * 3] = L[i + 16]; BC[n * 3 + 1] = L[i + 17]; BC[n * 3 + 2] = L[i + 18]; n++; } }
@@ -625,8 +669,9 @@ export function createParkPlanting({ THREE }, scene) {
   return {
     get count() { return stats.drawn; }, done, stats,
     dispose() {
-      dead = 1; clearInterval(tick); told?.pathLamps?.([]); if (scene.onBeforeRender === prepare) scene.onBeforeRender = before; cancelAnimationFrame(raf); jobs.clear(); for (const k of [...done.keys()]) drop(k); for (const d of far.values()) { d.tr.length = 0; for (const f of d.free) f(); } far.clear();
-      for (const m of [layers?.[0].mesh, layers?.[1].mesh, lamps]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); m.dispose(); }
+      dead = 1; clearInterval(tick); told?.pathLamps?.([]); if (scene.onBeforeRender === prepare) scene.onBeforeRender = before; if (scene.onAfterRender === restore) scene.onAfterRender = after; cancelAnimationFrame(raf); jobs.clear(); for (const k of [...done.keys()]) drop(k); for (const d of far.values()) { d.tr.length = 0; for (const f of d.free) f(); } far.clear();
+      const beds = layers || staging;
+      for (const m of [beds?.[0].mesh, beds?.[1].mesh, lamps]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); m.dispose(); }
       tex?.dispose(); if (pool) { pool.clear('park-planting'); pool.release(); } delete scene.userData.parkPlanting; delete scene.userData.riverTree;
     },
   };

@@ -17,6 +17,12 @@ export function policeWear(profile, look) {
     dye: { top: { [shirt]: cloth, Worker_Vest: '#b4d61e', Worker_Yellow: '#dfe5e8' }, legs: { Suit: slacks, Black: slacks }, feet: { Skin: '#17181b' } } } };
 }
 
+/** 쫓던 경찰관(id 'police-foot-...')과 같은 사람, 같은 근무복: 경찰서 안이나 순찰차 곁에 새로 세울 때 */
+export function officerWear(look, id) {
+  const seed = look.hashOf(id), age = 21 + seed % 42, profile = look.archAvatar({ uuid: id, age }, 'kr-office' + (seed & 256 ? '-f' : '-m'), { ht: (seed >>> 10) % 3 - 1 });
+  return { profile, opts: { ...policeWear(profile, look), id, age } };
+}
+
 /** 경찰특공대 전투복: 위아래와 장갑 조끼, 방탄 헬멧, 얼굴 가리개까지 검은색이고 앞뒤에 흰 POLICE 글자를 단다. 멘 소총은 겉모습이다.
  *  공개된 출동 사진을 보고 그린 일반형이고 부대 표장은 넣지 않는다(추정) */
 export function swatWear(profile, look) {
@@ -32,6 +38,8 @@ export function swatWear(profile, look) {
 
 // n.o(THREE.Group)에 아바타를 붙인다. dress(look)은 { profile, opts }를 돌려준다.
 // 다 되면 n.d(step, dispose), n.foot, n.height, n.head가 생기고, 못 받으면 n.failed.
+// n.keep: 못 받아도 치울 때까지 뒤에서 다시 받는다(구급대원, 경찰처럼 꼭 있어야 하는 사람). 그때는 n.failed 없이 약속만 먼저 풀린다.
+const AGAIN = [1500, 3000, 6000]; // ms
 export function loadPerson(n, dress, game = globalThis.__game || {}) {
   async function load() {
     const [mgr, look] = await Promise.all([game.avatar?.makeDouble ? game.avatar : game.ensureAvatar?.(), import('../avatar/look.js')]);
@@ -41,29 +49,32 @@ export function loadPerson(n, dress, game = globalThis.__game || {}) {
     const d = await mgr.makeDouble(profile, opts);
     if (n.closed) { d?.dispose(); return; }
     if (!d) { n.failed = true; return; }
-    n.d = d;
+    n.d = d; n.failed = false;
     n.foot = d.obj.position.y;
     n.height = look.baseHeight(profile.body) * look.heightScale(profile);
     n.head = d.obj.getObjectByName('Head');
     n.o.add(d.obj);
   }
+  const later = k => setTimeout(() => { if (!n.closed) load().catch(() => {}).then(() => { if (!n.closed && !n.d) later(k + 1); }); }, AGAIN[Math.min(k, AGAIN.length - 1)])?.unref?.();
   return load().catch(() => {
     // 부품 하나를 못 받아도 한 번 더 받아 보고, 그래도 안 되면 부르는 쪽이 대신할 몸을 쓴다.
     if (!n.closed) return load().catch(() => { n.failed = true; });
-  });
+  }).then(() => { if (n.keep && !n.d && !n.closed) { n.failed = false; later(0); } });
 }
 
 // uniform: 없으면 사복, POLICE_TOP이면 경찰 근무복, SWAT_TOP이면 경찰특공대 전투복, 그 밖의 색(버스 기사)이면 그 색 윗옷
-export function loadCitizen(n, uuid, uniform, game) {
-  return loadPerson(n, look => {
+export function loadCitizen(n, uuid, uniform, game) { return loadPerson(n, citizenWear(uuid, uniform), game); }
+/** 그 사람의 얼굴과 옷: loadPerson에 넘기는 dress(look) */
+export function citizenWear(uuid, uniform) {
+  return look => {
+    if (uniform === POLICE_TOP) return officerWear(look, uuid);
     const seed = look.hashOf(uuid), age = 21 + seed % 42;
     const arch = 'kr-' + (uniform || age >= 34 ? 'office' : 'youth') + (seed & 256 ? '-f' : '-m');
     const profile = look.archAvatar({ uuid, age }, arch, { ht: (seed >>> 10) % 3 - 1 });
     if (uniform === SWAT_TOP) return { profile, opts: { ...swatWear(profile, look), id: uuid, age } };
-    if (uniform === POLICE_TOP) return { profile, opts: { ...policeWear(profile, look), id: uuid, age } };
     if (uniform) { delete profile.trim; Object.assign(profile.colors, { top: uniform, bottom: POLICE_BOTTOM }); }
     return { profile, opts: { id: uuid, age, job: uniform ? undefined : arch.split('-')[1] } };
-  }, game);
+  };
 }
 
 // What somebody goes on doing: one gesture of people/gestures.js, or null to stop. True when this body can do it

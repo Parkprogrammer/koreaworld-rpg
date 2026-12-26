@@ -17,12 +17,14 @@ body.explore .world .world-head {
   height: var(--head); box-sizing: border-box; position: relative; flex: none; grid-column: 1/-1;
   display: flex; align-items: center; border-bottom: var(--rule); z-index: 2; color: #f5f9ff;
 }
-.world-head strong { font-size: clamp(20px,2vw,30px); font-weight: 820; letter-spacing: -.04em; display: flex; align-items: center; gap: 14px; }
-.world-head .wh-here { min-width: 0; max-width: min(calc(50% - 300px), 260px); margin-left: 12px; font: 650 12px/1.2 system-ui, sans-serif; color: #d6e6f5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+/* 28차: 제목과 지금 장소를 한 묶음(제목 아래 장소 한 줄)으로. 너비는 screens.js fitHere가 아이콘 줄 앞까지로 맞춘다 */
+.world-head .wh-title { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.world-head strong { display: block; font-size: clamp(20px,2vw,30px); line-height: 1.15; font-weight: 820; letter-spacing: -.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.world-head .wh-here { display: block; min-width: 0; margin: 2px 0 0 26px; font: 650 12px/1.2 system-ui, sans-serif; color: #d6e6f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world-head .wh-here:empty { display: none; }
-#ui-menu .world-head .wh-here { margin-right: 48px; }
-@media (max-width: 760px) { html body .world .world-head .wh-here { max-width: none; flex: 1; text-align: left; } }
-.world-head strong:before { content: ''; width: 6px; height: .85em; background: var(--gold); transform: skew(-22deg); box-shadow: 9px 0 var(--gold); margin: 0 3px; }
+#ui-menu .world-head .wh-title { margin-right: 48px; } /* 메뉴의 닫기(.ui-x)는 머리 밖 오른쪽 위에 따로 있다 */
+@media (max-width: 760px) { html body .world .world-head .wh-title { flex: 1; } }
+.world-head strong:before { content: ''; display: inline-block; vertical-align: -.05em; width: 6px; height: .85em; background: var(--gold); transform: skew(-22deg); box-shadow: 9px 0 var(--gold); margin: 0 17px 0 3px; }
 .world-head [role=navigation] { position: absolute; left: 50%; transform: translateX(-50%); height: 100%; display: flex; gap: clamp(6px,1.4vw,24px); }
 html body .world .world-head [role=navigation] button {
   display: grid; place-items: center; width: clamp(44px,4.2vw,66px); border: 0; border-radius: 0;
@@ -148,12 +150,14 @@ html body.explore #life-win.world nav button:before, #life-win.world .lf-need sp
 /* Job selection */
 html body.explore #quest-modal .qpanel.world { display: flex; flex-direction: column; }
 #quest-modal .world .qhdr { position: absolute; padding: 16px; top: 100%; left: 0; background: #0a1628fa; border-radius: 10px; max-width: min(350px,85vw); }
-#quest-modal .world .job-stats { position: relative; margin-left: 22px; }
+/* 28차: 진행 상황은 머리 오른쪽(Esc 앞)에. 제목 묶음 뒤에 두면 가로 폰에서 아이콘 줄(My life) 위에 겹쳤다. 펼친 표는 머리 오른쪽에 붙는다 */
+#quest-modal .world .job-stats { position: static; margin-left: auto; }
+html body #quest-modal .world .world-head kbd { margin-left: 12px; }
+#quest-modal .world .job-stats .qhdr { left: auto; right: 0; }
 #quest-modal .world .job-stats summary { display: flex; align-items: center; color: var(--soft); min-height: 44px; gap: 6px; font-size: 13px; }
 #quest-modal .world .job-stats summary:after { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
 #quest-modal .world .job-stats .qhdr { width: min(340px,60vw); box-sizing: border-box; }
 @media(max-width: 980px) {
-  #quest-modal .world .job-stats { position: static; margin-left: 12px; }
   #quest-modal .world .job-stats .qhdr { max-height: 180px; overflow: auto; }
 }
 #quest-modal .world #quest-title { display: none; }
@@ -163,6 +167,7 @@ html body.explore #quest-modal .qpanel.world { display: flex; flex-direction: co
 #quest-modal .world .job-list { overflow: auto; }
 #quest-modal .world .job-list button { margin-bottom: 8px; background: #b6d3ff0d; min-height: 72px; }
 #quest-modal .world .job-list button[aria-pressed=true] { background: white; }
+#quest-modal .world .job-list svg { width: 20px; height: 20px; flex: none; }
 .job-list span { display: grid; gap: 4px; }
 .job-list em { display: none; font-style: normal; }
 #quest-modal #q-body[data-section=jobs] .qcard { display: flex; flex-direction: column; gap: 10px; border: none; background: none; padding: 0; min-height: 0; }
@@ -175,11 +180,12 @@ html body.explore #quest-modal .qpanel.world { display: flex; flex-direction: co
 .wallet { margin-right: auto; }
 @media(max-width:760px) {
   #quest-modal .world #q-body[data-section=jobs] { display: flex; flex-direction: column; gap: 4vh; padding-top: 20px; }
-  #quest-modal .world .job-list { display: flex; gap: 7px; flex: none; }
-  #quest-modal .world .job-list button { flex: 1; justify-content: center; margin: 0; min-height: 46px; gap: 6px; }
+  #quest-modal .world .job-list { display: flex; gap: 7px; flex: none; overflow-x: auto; scrollbar-width: none; }
+  #quest-modal .world .job-list button { flex: 0 0 auto; justify-content: center; margin: 0; min-height: 46px; gap: 6px; white-space: nowrap; }
   .job-list span { display: none; }
   .job-list em { display: inline; }
   #quest-modal #q-body[data-section=jobs] .qcard { flex: 1 0 auto; }
+  #quest-modal #q-body[data-section=jobs] .qcard > img { flex-basis: 100px; }
 
 }
 /* Conversation and neighbourhood. Table mode keeps its dedicated meeting layout. */
@@ -244,6 +250,37 @@ body #npc-drawer:not(.at-table) .world .npc-starters button { background: transp
   body #npc-drawer:not(.at-table) .world .people-rail { display: none; }
   body #npc-drawer:not(.at-table) .world .npc-id { left: 0; width: 95%; }
 }
+/* 32차: 대화 판은 세로 줄. 기록만 스크롤하고 말 고르기 칩과 입력 줄은 판 아래에 늘 보인다 (판 전체가 스크롤되어 입력 칸이 잘리거나 아래 버튼줄 밑에 깔렸다) */
+html body #npc-drawer:not(.at-table) .world:not([data-view=town]):not([data-view=people]) .npc-body { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 8px; }
+html body #npc-drawer:not(.at-table) .world:not([data-view=town]):not([data-view=people]) .npc-pane:first-child { flex: 1 1 auto; min-height: 0; gap: 8px; }
+html body #npc-drawer:not(.at-table) .world .npc-pane:first-child > * { flex: none; min-width: 0; }
+html body #npc-drawer:not(.at-table) .world .npc-pane:first-child > #ni-chat { flex: 1 1 0; min-height: 40px; overflow: auto; overscroll-behavior: contain; }
+html body #npc-drawer:not(.at-table) .world .npc-pane:first-child > .npc-bar { display: flex; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; align-items: center; gap: 10px; min-height: 48px; scrollbar-width: none; }
+html body #npc-drawer:not(.at-table) .world .npc-bar > * { flex: none; white-space: nowrap; }
+html body #npc-drawer:not(.at-table) .world .npc-starters { gap: 6px; overscroll-behavior-x: contain; }
+html body #npc-drawer:not(.at-table) .world .npc-starters button { max-width: min(82%,340px); min-height: 44px; white-space: normal; line-height: 1.2; padding: 4px 12px; text-align: left; }
+html body #npc-drawer:not(.at-table) .world .npc-form { gap: 8px; }
+html body #npc-drawer:not(.at-table) .world .npc-form input { flex: 1; min-width: 0; }
+html body #npc-drawer:not(.at-table) .world .npc-form button { min-width: 56px; min-height: 44px; }
+/* 화상 키보드가 뜨면 (public/ui/kb-inset.js) 창 아래를 키보드 높이만큼 비우고, 대화 중에는 얼굴 칸과 아래 버튼줄을 잠깐 접어 입력 칸을 보이는 칸 안에 둔다 */
+html body.explore.kb-open :is(#npc-drawer:not(.at-table) .npc-shell,#sw-srch .sw-card,#bigmap .map-panel,#ui-menu:has(.world) .ui-card,#quest-modal .qpanel).world { padding-bottom: max(var(--kb,0px),env(safe-area-inset-bottom)); }
+html body.explore.kb-open #npc-drawer:not(.at-table) .world:not([data-view=town]):not([data-view=people]) :is(.npc-hdr,.world-foot) { display: none; }
+html body.explore.kb-open #npc-drawer:not(.at-table) .npc-shell.world:not([data-view=town]):not([data-view=people]) { grid-template-rows: auto auto 0 minmax(0,1fr) 0; }
+@media(max-height:540px) {
+  /* 가로 폰: 탭 줄은 왼쪽 칸에만 두고, 대화 판은 그 줄 높이까지 위로 써서 기록 칸을 넓힌다 */
+  html body.explore #npc-drawer:not(.at-table) .world:not([data-view=town]):not([data-view=people]) .npc-switch { grid-area: 2/1/3/2; }
+  body #npc-drawer:not(.at-table) .world:not([data-view=town]):not([data-view=people]) .npc-body { grid-area: 2/2/4/3; padding-top: 6px; }
+  html body #npc-drawer:not(.at-table) .world .npc-pane:first-child { gap: 6px; }
+  html body.explore.kb-open #npc-drawer:not(.at-table) .npc-shell.world:not([data-view=town]):not([data-view=people]) { grid-template-columns: 0 100%; grid-template-rows: auto 0 minmax(0,1fr) 0; }
+  html body.explore.kb-open #npc-drawer:not(.at-table) .world:not([data-view=town]):not([data-view=people]) :is(.npc-switch,.npc-pane:first-child > .npc-bar) { display: none; }
+  html body.explore.kb-open #npc-drawer:not(.at-table) .world:not([data-view=town]):not([data-view=people]) .npc-body { grid-area: 2/2/4/3; }
+}
+/* 32차: 터치 화면에는 키 배지(Esc)를 숨기고, 가로 폰 닫기 단추는 오른쪽 안전 영역(노치) 밖에 둔다 */
+html body.explore.mb-touch .world .world-head kbd { visibility: hidden; width: 0; padding: 0; border: 0; font-size: 0; overflow: hidden; } /* 자리(margin-left: auto)는 남겨 닫기 단추를 오른쪽 끝에 둔다 */
+body.mb-touch #km-stop kbd { display: none; }
+html body.explore.mb-touch :is(#life-win .lf-x,#npc-drawer #ni-close,#quest-modal .qclose,#sw-srch #sw-x,#bigmap .map-x,#ui-menu:has(.world) .ui-x) { margin-right: 0; }
+body.mb-touch #ui-menu .ui-b { min-height: 44px; }
+html body.explore.mb-touch #ui-menu:has(.world) .world .ui-x { right: max(var(--space), env(safe-area-inset-right)); }
 /* Settings */
 html body.explore #ui-menu:not(.settings-open) .world .world-foot { display:none; }
 #ui-menu:has(.world) .world .ui-hd { display: contents; }
@@ -287,9 +324,6 @@ html body #bigmap .world #bigc { display: block; margin: auto; height: auto; max
 html body #bigmap .world .map-view.regional { padding: 0; overflow: hidden; }
 #bigmap .world #bigc:active { cursor: grabbing; }
 #bigmap .world .map-head { display: none; }
-#bigmap .map-here { flex: 0 1 auto; min-width: 0; max-width: min(24vw,300px); margin-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); font-size: 14px; font-weight: 650; }
-#bigmap .map-here:empty { display: none; }
-@media (max-width: 760px) { #bigmap .map-here { max-width: none; flex: 1; } }
 html body.explore #bigmap .world #map-search-bar {
   display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
   position: relative; margin-top: 16px; padding: 0; width: min(710px,100% - 60px);
@@ -401,11 +435,12 @@ body:has(#sw-srch.open,#bigmap[style*="flex"]) #ui-place::backdrop { background:
 #life-win.world summary:after { content: ''; }
 #quest-modal #q-body[data-section=jobs] .qbtn-row { width: 100%; }
 #quest-modal .world #q-body[data-section=jobs] .qcard > img { transform: scale(1.1); pointer-events: none; }
+#quest-modal .world #q-body[data-section=jobs] .qcard > img.scene { transform: none; margin-bottom: 14px; filter: none; }
 #ui-menu:has(.world) .world:before { display: none; }
 @media(max-width:760px) {
   #life-win .lf-hero .world-actor { width: 55%; }
   html body.explore .world .world-head > button:not([hidden]) { margin-left: auto !important; }
-  #quest-modal .world .job-list button { width: 0; min-width: 0; flex: 1 1 0; padding-inline: 4px; }
+  #quest-modal .world .job-list button { width: auto; min-width: 78px; flex: 0 0 auto; padding-inline: 10px; }
   #ui-menu.settings-open .world .ui-row { padding: 9px 0; }
 }
 html body.explore :is(#bigmap,#sw-srch) .world-head:before { content: ''; position: absolute; inset: 0 calc(-1 * var(--space)); z-index: -1; background: #071526a8; }
@@ -556,4 +591,20 @@ html body.explore #life-win.world .lf-bd .lf-btn {min-height:var(--primary-size)
   #ui-menu .world .ui-shortcuts .ui-tile {flex-direction:column}
   #ui-menu .world .ui-seg {width:100%; box-sizing:border-box}
   #ui-menu .world .ui-seg button {padding-inline:4px}
+}
+/* 31차 비평: 폰 사람 창 머리에서 할 일 알약('Taking a walk around the neighborhood', 두 줄)이 이름표 묶음을 위로 밀어 탭(Talk, Nearby,
+   Neighborhood) 위에 겹쳤다. 이름표 묶음은 머리 칸 바닥에 붙인 채 칸 안에서 자리를 차지하고, 글이 길면 머리 칸이 늘어난다.
+   가로 폰(낮은 화면)은 시민 고르기 칸 아래에 차례로 둔다 (고르기 칸 밑에 반쯤 깔리던 것) */
+@media(max-width:760px) {
+  html body.explore #npc-drawer:not(.at-table) .npc-shell.world { grid-template-rows: auto auto auto minmax(0,1fr) auto; }
+  body #npc-drawer:not(.at-table) .world .npc-hdr { min-height: min(26vh,218px); align-content: end; }
+  body #npc-drawer:not(.at-table) .world .npc-id { position: relative; bottom: auto; margin: 8px 0 14px; }
+  /* 말투 글('Speech style: Hasipsio style')이 관계 고르기 칸 밑으로 7 px 들어갔다: 칸 사이를 띄우고 긴 낱말은 줄을 바꾼다 */
+  #npc-drawer:not(.at-table) .npc-pane:first-child > .npc-bar { column-gap: 8px; }
+  #npc-drawer:not(.at-table) #ni-reg { display: block; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+}
+@media(max-height:540px) {
+  body #npc-drawer:not(.at-table) .world .npc-hdr { display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+  body #npc-drawer:not(.at-table) .world .npc-hdr-r { position: relative; top: auto; flex: none; }
+  body #npc-drawer:not(.at-table) .world .npc-id { position: relative; bottom: auto; margin-top: auto; flex: none; }
 }

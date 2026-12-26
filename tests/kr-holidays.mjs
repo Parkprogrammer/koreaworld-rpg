@@ -165,3 +165,27 @@ console.log('ok 5: 학교 방학 (시민 일과, 등하교, 대학가)');
   assert.ok(tideWest(37.45, 126.6) && tideWest(36.3, 126.5) && tideWest(34.8, 126.38)); assert.ok(!tideWest(35.1, 129.03) && !tideWest(37.75, 128.9) && !tideWest(33.5, 126.5) && !tideWest(NaN, 1));
   assert.match(fs.readFileSync('public/phone/phone.js', 'utf8'), /HD\?\.mulTtae\?\.\(Date\.now\(\), HD\.tideWest\?\.\(la, lo\)\)/);
   const P = JSON.parse(fs.readFileSync('public/data/phone.json', 'utf8')).t; assert.ok(P.tideN && P.tideJ && P.tideM); console.log('tide day ok'); }
+
+// 버스와 지하철 승객, 아이 책가방: 평일 공휴일(2026-12-25 금요일)에는 출퇴근 만원도, 등교 책가방도 없다
+{
+  const { ridersAt } = await import('../public/metro/metro-passengers.js');
+  const { lookFor, packShare } = await import('../public/npc/citizen-avatar.js');
+  const { pickCitizenArchetype, hashString } = await import('../public/npc/core.js');
+  assert.deepEqual([8, 18, 14, 23].map(h => [ridersAt(h, false), ridersAt(h, true)]), [[5, 3], [5, 3], [3, 3], [1, 1]]);
+  assert.deepEqual([7, 8, 14, 18, 21].map(h => packShare(h, false, false)), [.15, .9, .9, .5, .15]);
+  assert.deepEqual([8, 14, 18, 21].map(h => packShare(h, false, true)), [.15, .5, .5, .15], '방학인 평일은 학원 가는 아이만');
+  assert.ok([8, 14, 18].every(h => packShare(h, true, false) === .15));
+  const clock = Date.now, game = globalThis.__game, kids = Array.from({ length: 400 }, (_, i) => ({ uuid: 'kid-' + i, age: 9, sex: i % 2 ? '여자' : '남자' }));
+  const packs = t => { Date.now = () => t; return kids.filter(n => lookFor(n, pickCitizenArchetype(n), hashString(n.uuid), 1.3).avatar.acc.back).length / kids.length; };
+  try {
+    globalThis.__game = { hour: 8 };
+    const school = packs(Date.UTC(2026, 11, 17, -1)), xmas = packs(Date.UTC(2026, 11, 25, -1)), winter = packs(Date.UTC(2027, 0, 13, -1));
+    assert.ok(school > .8 && xmas < .25 && winter < .25, [school, xmas, winter].join());
+    globalThis.__game.weekday = 3; assert.equal(packs(Date.UTC(2026, 11, 25, -1)), school, '요일을 정한 점검은 그 요일');
+  } finally { Date.now = clock; globalThis.__game = game; }
+  // 요일만 보고 쉬는 날을 정하면 평일 공휴일을 놓친다
+  for (const f of ['traffic-ext/bus-cabin.js', 'places/forest-park.js', 'metro/metro-passengers.js', 'npc/citizen-avatar.js']) {
+    const s = fs.readFileSync('public/' + f, 'utf8'); assert.ok(/isRestDay\(\)/.test(s) && !/getUTCDay/.test(s), f);
+  }
+  console.log('riders and school packs on days off ok');
+}

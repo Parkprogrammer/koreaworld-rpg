@@ -30,7 +30,7 @@ const HILLS = {
   // hills given by a middle and a radius: the lifted ground is the piece joined to the middle where the source stands well above the game
   // cut: houses get terraces and slopes beside roads are cut back (second batch)
   // low: from how many metres of gap on the ground is lifted, LOW when left out
-  // off: circles x, z, radius round apartment towers and schools at the foot, which the source lifts as if they were ground: left alone
+  // off: circles x, z, radius round apartment towers, offices and schools at the foot, which the source lifts as if they were ground: left alone
   ujangsan: { name: '우장산', at: [-11793, 1484, 620] },
   baebongsan: { name: '배봉산', at: [7612, -1686, 360] },
   godeoksan: { name: '고덕산', at: [14976, 245, 620] },
@@ -47,7 +47,7 @@ const HILLS = {
   gaehwasan: { name: '개화산 북쪽 자락', at: [-15320, -2400, 330], cut: 1 },
   ilwon: { name: '일원동 북쪽 언덕', at: [10000, 8760, 560], cut: 1 },
   sangam: { name: '상암 매봉산 (망봉산)', at: [-7430, -680, 320], cut: 1, off: [-7560, -910, 70, -7675, -790, 40, -7470, -930, 75, -7370, -900, 50, -7280, -870, 50] },
-  seoripul: { name: '서리풀공원 서리골', at: [2660, 7690, 330], cut: 1 },
+  seoripul: { name: '서리풀공원 서리골', at: [2660, 7690, 330], cut: 1, off: [2720, 7915, 40] },
   choansan: { name: '동초안산', at: [6770, -7600, 360], cut: 1 },
   iljasan: { name: '일자산 남쪽 능선', at: [15080, 4700, 600], cut: 1 },
   suseo: { name: '대모산 북동 능선 (수서동)', at: [10760, 9250, 420], cut: 1 },

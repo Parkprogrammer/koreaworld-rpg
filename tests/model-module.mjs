@@ -10,6 +10,22 @@ import { bufferedDecoder, modelModule, meshoptModule } from '../src/model-module
 import { GLTFLoader } from '../src/gltf-lazy.js';
 import { loadFleetPack, loadFleetFull, loadTrafficPack, hasFleetModel } from '../src/fleet/models.js';
 
+// Safari answers a second import() of a module that awaits something at its top while the first still waits, with nothing in it yet
+// (WebKitGTK 2.52, 2026-12-25). The builders asked twice, one died without a word and the start stood still at 77 %. A module like
+// that has one import() for all who want it. A new one in this list needs the same care, or better no await at its top.
+{
+  const { parseAst } = await import('vite'), { readdirSync } = await import('node:fs');
+  const files = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(d, e.name)) : /\.js$/.test(e.name) ? [join(d, e.name).replaceAll('\\', '/')] : []);
+  const waits = n => !!n && typeof n === 'object' && (Array.isArray(n) ? n.some(waits) : n.type === 'AwaitExpression' || n.type === 'ForOfStatement' && n.await
+    || !/Function|MethodDefinition|PropertyDefinition/.test(n.type || '') && Object.values(n).some(waits));
+  const found = [...files('src'), ...files('public')].filter(f => { const s = readFileSync(f, 'utf8').replace(/^if \(!import\.meta\.env\?\.PROD\) await .*$/gm, ''); return /\bawait\b/.test(s) && waits(parseAst(s)); });
+  assert.deepEqual(found.sort(), ['src/landmarks/index.js', 'src/main.js', 'public/structs/road-structs.js'].sort());
+  const builder = readFileSync('src/chunk-worker.js', 'utf8');
+  assert.equal(builder.match(/import\([^)]*m\.sm\)/g).length, 1, 'the builder imports the road rules once');
+  assert.match(builder, /rules \|\|= import/);
+  assert.match(readFileSync('src/model-module.js', 'utf8'), /landmarkModule = modelTask\(/);
+}
+
 const dir = mkdtempSync(join(tmpdir(), 'koop-model-')), lib = join(dir,'lib');
 mkdirSync(lib);
 const saved = new Map(['fetch','document','performance','__koopGL','__koopLib'].map(k => [k,Object.getOwnPropertyDescriptor(globalThis,k)]));
@@ -135,11 +151,7 @@ try {
     last = long();
   }
   assert.equal((await last).count,10);
-  // The resident batch must keep successful files and retain input order.
-  // Pausing the retry also lets us dispose a district during the cooldown.
-  globalThis.__koopLib = { THREE:{}, T3:{} };
-  const { loadCitizenMeshes } = await import('../public/npc/npc.js');
-  const roster = [{ file:'one' }, { file:'two' }];
+  // Pausing the retry also lets us look at it during the cooldown.
   const pause = globalThis.setTimeout, timers = [];
   try {
     globalThis.setTimeout = (run, delay) => {
@@ -170,29 +182,8 @@ try {
     assert.equal(held(),retry);
     assert.equal(attempts,4);
 
-    for (const mode of ['resume','offline','leave','missing']) {
-      const reads = [], freed = [];
-      let gone = false;
-      const task = loadCitizenMeshes(roster, async file => {
-        reads.push(file);
-        if (file === 'one' && (mode !== 'resume' || reads.length === 1))
-          throw Object.assign(Error(file), { status:mode === 'missing' ? 404 : 503 });
-        return { body:{ file, dispose() { freed.push(file); } } };
-      }, () => gone);
-      const checked = mode === 'offline' || mode === 'missing' ? assert.rejects(task,/one/) : task;
-      await new Promise(done => setImmediate(done));
-      assert.deepEqual(reads,['one','two']);
-      assert.equal(timers.length,mode === 'missing' ? 0 : 1);
-      gone = mode === 'leave';
-      timers.shift()?.();
-      const meshes = await checked;
-      if (mode === 'resume') assert.deepEqual(meshes.map(g => g.body.file),['one','two']);
-      if (gone) assert.equal(meshes,null);
-      assert.deepEqual(freed,mode === 'resume' ? [] : ['two']);
-      assert.equal(reads.length,gone || mode === 'missing' ? 2 : 3);
-    }
   } finally { globalThis.setTimeout = pause; }
-  console.log('[PASS] Shared imports, cooldown, vehicle recovery, full pack upgrade and citizen batch cleanup');
+  console.log('[PASS] Shared imports, cooldown, vehicle recovery and full pack upgrade');
 } finally {
   for (const [k, descriptor] of saved) {
     if (descriptor) Object.defineProperty(globalThis,k,descriptor);

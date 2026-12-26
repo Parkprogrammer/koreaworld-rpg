@@ -48,6 +48,7 @@ export function findWheels(model) {
   }
   return wheels.length ? { mesh, wheels, end } : undefined;
 }
+const FLAT = .055; // kerb-ride.js DROP
 export function wheelRig(model) {
   const found = findWheels(model);
   if (!found) return;
@@ -57,8 +58,9 @@ export function wheelRig(model) {
   mesh.userData.sharedGeo = false;
   let dst = mesh.geometry.attributes, angle = 0, last = 0, sprung = 0;
   // ride: 차체가 스프링 위에서 움직인 만큼 {z 높이, p 앞이 들림, q 오른쪽이 들림}. 바퀴는 그만큼 거꾸로 움직여 땅에 남는다
-  const turn = (travel, steer, ride) => {
-    const now = ride ? ride.z + ride.p * 2 + ride.q * 3 : 0;
+  // flat: 터진 바퀴 [앞왼, 앞오, 뒤왼, 뒤오]. 축이 내려앉고 타이어 밑이 땅에 납작하게 눌린다
+  const turn = (travel, steer, ride, flat) => {
+    const now = (ride ? ride.z + ride.p * 2 + ride.q * 3 : 0) + (flat ? flat[0] + flat[1] * 2 + flat[2] * 4 + flat[3] * 8 : 0);
     if (!travel && last === steer && Math.abs(now - sprung) < 2e-4) return;
     last = steer; sprung = now;
     angle = (angle + travel / wheels[0].r) % (2 * Math.PI);
@@ -69,10 +71,12 @@ export function wheelRig(model) {
         const turn = wheel.z > 0 ? steer : 0, u = Math.cos(turn), v = Math.sin(turn);
         const pos = key === 'position', x = pos ? wheel.x : 0, y = pos ? wheel.r : 0, z = pos ? wheel.z : 0;
         const low = pos && ride ? Math.max(-.11, Math.min(.11, ride.z + wheel.z * ride.p - wheel.x * ride.q)) : 0, sag = Math.abs(low) < 5e-4 ? 0 : low;
+        const sunk = pos && flat?.[(wheel.z > 0 ? 0 : 2) + (wheel.x < 0 ? 1 : 0)] ? FLAT : 0;
         for (let i = wheel.i; i < wheel.end; i += 3) {
           const a = src[i] - x, b = src[i + 1] - y, d = src[i + 2] - z, f = b * s + d * c;
           out[i] = x + a * u + f * v;
-          out[i + 1] = y + b * c - d * s - sag;
+          out[i + 1] = y + b * c - d * s - sag - sunk;
+          if (sunk && out[i + 1] < -sag) out[i + 1] = -sag;
           out[i + 2] = z + f * u - a * v;
         }
       }

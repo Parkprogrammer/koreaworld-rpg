@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BIG, T, plantSeason, sampler, stretches, treatOf, wayIndex, groveAt, planter, plantGeometry, viewPlanes, inWide, joined, readTrees, readGreen, greenAt, RIVER, TILE } from '../public/props-ext/park-planting.js';
+import { createParkPlanting, BIG, T, plantSeason, sampler, stretches, treatOf, wayIndex, groveAt, planter, plantGeometry, viewPlanes, inWide, joined, readTrees, readGreen, greenAt, RIVER, TILE } from '../public/props-ext/park-planting.js';
 import { bench, bins, board, BENCH_BOXES } from '../public/props-ext/park-furniture.js';
 
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -77,6 +77,8 @@ assert.deepEqual(rv.out.trees, [given[0], given[2]], 'only the given trees that 
 // estate lawn lies in the terrain wherever plain ground was listed
 assert.match((await import('node:child_process')).execFileSync(process.execPath, ['scripts/paint-estate-green.mjs', '--check'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }), / 0 points/);
 assert.match((await import('node:child_process')).execFileSync(process.execPath, ['scripts/paint-park-lawn.mjs', '--check'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }), / 0 points/);
+// the new estates have at least the estimated share of planted ground
+assert.match((await import('node:child_process')).execFileSync(process.execPath, ['scripts/fill-estate-green.mjs', '--check'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }), / 0 points/);
 // Apartment estates: beds and trees only on the measured ground, the same every time, and nothing of a wide park
 const raw = fs.readFileSync(new URL('../public/data/seoul-estate-green.bin', import.meta.url)), yards = readGreen(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
 assert.equal(raw.length, 2 + yards.size * 84); assert.ok(yards.size > 3000);
@@ -89,7 +91,62 @@ let points = 0; for (let i = 0; i < 25; i++) for (let j = 0; j < 25; j++) points
 assert.ok(Y.trees.length > points * .3 && Y.trees.length < points * 1.5, Y.trees.length + ' trees on ' + points + ' points'); assert.ok(Y.fol.length > points); assert.equal(Y.box.length, 0, 'no kerbs in the lawn');
 for (const [x, , z] of Y.trees) assert.ok(onGreen(x, z)); const nearGreen = (x, z) => [-1, 0, 1].some(a => [-1, 0, 1].some(b => onGreen(x + a, z + b))); // a bed follows its 1 m pieces
 for (const f of Y.fol) assert.ok(nearGreen(f[1], f[3]) && f[0] !== T.silver && f[0] !== T.muhly);
+// A piece of a yard that ends after 6 m gets no clipped bed (it looked like a dark patch on the paving), a park path still does
+for (const [yard, len, want] of [[true, 7, 0], [true, 40, 1], [false, 7, 1]]) { let n = 0; for (let i = 0; i < 30; i++) { const p = planter({ free: x => x > 0 && x < len, H: () => 20, yard }); for (const _ of p.way([[-20, i * 50], [60, i * 50]], 2)); n += p.out.fol.filter(f => f[0] === T.hedge || f[0] === T.yew || f[0] === T.azalea).length; } assert.equal(n > 0, !!want, `${yard ? 'yard' : 'park'} ${len} m: ${n}`); }
 // river paths get lamps too, one row for a walk and a cycle way side by side, and none where a model brings its own
 const L2 = rv.out.lamps.length; assert.ok(L2 >= 4, 'lamps by the river'); for (const _ of rv.way(path.pts.map(([x, z]) => [x, z - 5]), 3)); rv.out.lamps.forEach((a, i) => { for (let j = 0; j < i; j++) assert.ok(Math.hypot(a[0] - rv.out.lamps[j][0], a[2] - rv.out.lamps[j][2]) > 13, 'lamps apart'); });
 const own = planter({ free, H, river: true, trees: [], lit: () => true }); for (const _ of own.way(path.pts, path.w)); assert.equal(own.out.lamps.length, 0);
+// Drawing: the picture takes the plants in view, on both renderers. WebGL asks each mesh for the count of its shadow. WebGPU does not and draws
+// the shadows before the picture, so there the lists are whole between two pictures.
+{
+  const kept = { fetch: globalThis.fetch, document: globalThis.document, setInterval, raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame, __game: globalThis.__game }, jobs = []; let tick;
+  const park = [-60, -60, 60, -60, 60, 60, -60, 60], g2d = new Proxy({}, { get: (_, k) => k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => ({ addColorStop() {} }), set: () => true });
+  Object.assign(globalThis, {
+    fetch: async u => String(u).endsWith('seoul-small-parks.json') ? { json: async () => ({ p: [['', 0, park]] }) } : { ok: false, json: async () => { throw 0; }, status: 404 },
+    document: { baseURI: 'http://x/', createElement: () => ({ getContext: () => g2d }) }, setInterval: f => (tick = f, 0), requestAnimationFrame: f => jobs.push(f), cancelAnimationFrame() {},
+  });
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 16 / 9, .3, 5000), other = new THREE.PerspectiveCamera();
+  scene.userData.smallParkTaken = new Map([[0, []]]);
+  globalThis.__game = { camera, st: { pos: { x: 0, z: 0 } }, heightAt: () => 0, coverAt: () => 2, streamer: { roadWaysAround: () => [], roadsOfChunk: () => [], collider: { kindAt: () => 0, hits: () => false, extra: [] } } };
+  let first = 0; scene.onAfterRender = () => { first++; };
+  const plants = createParkPlanting({ THREE }, scene), run = async n => { while (n--) { await new Promise(r => setTimeout(r, 0)); tick(); while (jobs.length) jobs.shift()(); } };
+  // Keep the atlas pending while the main WebGL picture queues the real plant material.
+  const oldWork = globalThis.__koopWork;
+  let finish;
+  globalThis.__koopWork = { run: steps => new Promise(resolve => {
+    finish = () => { let part; do part = steps.next(); while (!part.done); resolve(part.value); };
+  }) };
+  await run(12);
+  globalThis.__koopWork = oldWork;
+  const warmed = [], renderer = { isWebGLRenderer: true, worldPass: true, extensions: { has: k => k === 'KHR_parallel_shader_compile' },
+    getRenderTarget: () => ({}), compile: (...args) => warmed.push(args) };
+  scene.onBeforeRender(renderer, null, other);
+  scene.onBeforeRender({ ...renderer, worldPass: false }, null, camera);
+  scene.onBeforeRender({ ...renderer, extensions: { has: () => false } }, null, camera);
+  assert.equal(warmed.length, 0);
+  scene.onBeforeRender(renderer, null, camera);
+  scene.onBeforeRender(renderer, null, camera);
+  assert.equal(warmed.length, 1);
+  const [[pending, eye, world]] = warmed;
+  assert.equal(eye, camera); assert.equal(world, scene);
+  assert.equal(pending.parent, null, 'no plants before the atlas is ready');
+  finish(); await run(2);
+  const meshes = ['park-plants', 'park-plants-light'].map(n => scene.getObjectByName(n)), counts = () => meshes.map(m => m ? m.count : 0), sum = L => L.reduce((a, b) => a + b, 0);
+  assert.equal(pending.material, meshes.find(Boolean).material);
+  assert.ok(pending.material.map.image.data);
+  const look = (x, z) => { camera.position.set(0, 1.7, 0); camera.lookAt(x, 1.7, z); camera.updateMatrixWorld(); };
+  const picture = (renderer, eye = camera) => { scene.onBeforeRender(renderer, null, eye); const n = counts(); scene.onAfterRender(renderer, null, eye); return n; }, gl = {}, gpu = { drawsLists: true };
+  look(50, 0); const all = picture(gl, other), seen = picture(gl);
+  assert.ok(sum(all) > 300 && sum(seen) > 20 && sum(seen) < sum(all) * .6, seen + ' of ' + all); assert.deepEqual(counts(), seen);
+  assert.deepEqual([picture(gpu), counts(), picture(gpu), counts(), picture(gpu, other)], [seen, all, seen, all, all]);
+  // The WebGPU picture is shifted by another part of a pixel each time. That is no new view.
+  const sent = meshes.map(m => m?.instanceMatrix.version);
+  for (let i = 0; i < 16; i++) { camera.setViewOffset(160, 90, i * .37 % 1 - .5, i * .61 % 1 - .5, 160, 90); assert.deepEqual(picture(gpu), seen); }
+  camera.clearViewOffset(); assert.deepEqual(meshes.map(m => m?.instanceMatrix.version), sent);
+  look(-50, 0); picture(gpu); const at = m => m ? Array.from({ length: m.count }, (_, i) => [...m.instanceMatrix.array.subarray(i * 16 + 12, i * 16 + 15)].join()).sort().join() : '';
+  const back = meshes.map(at); look(50, 0); picture(gpu); assert.deepEqual(meshes.map(at), back, 'no plant lost or doubled');
+  assert.ok(first > 20, 'the hook of the scene still runs');
+  plants.dispose(); Object.assign(globalThis, { fetch: kept.fetch, document: kept.document, setInterval: kept.setInterval, requestAnimationFrame: kept.raf, cancelAnimationFrame: kept.caf, __game: kept.__game });
+  console.log('plants drawn: ' + seen + ' of ' + all);
+}
 console.log('park-planting: PASS (' + tri + ' triangles a plant, ' + A.fol.length + ' plants and ' + A.trees.length + ' trees on 200 m of path, ' + nt + ' trees in the Han River parks)');

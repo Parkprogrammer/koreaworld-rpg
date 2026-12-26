@@ -64,7 +64,7 @@ const inHero = (x, z) => hero.houses.some(b => x >= b.x0 && x <= b.x1 && z >= b.
 const excluded = o => { let cx = 0, cz = 0; const m = o.pts.length / 2; for (let i = 0; i < o.pts.length; i += 2) { cx += o.pts[i]; cz += o.pts[i + 1]; } return hero.ex.some(P => pipF(cx / m, cz / m, P)); };
 const byKey = new Map(built.map(c => [`${c.tx},${c.tz}`, c]));
 const [qx, qz] = toXZ(QUARTERS[0][1], QUARTERS[0][2]), qr = QUARTERS[0][3];
-const N = { lanes: 0, gravel: 0, walls: 0, gates: 0, lanterns: 0 };
+const N = { lanes: 0, gravel: 0, walls: 0, gates: 0, lanterns: 0, trees: 0 };
 for (const c of built) {
   if (!siteKeys.has(`${c.tx},${c.tz}`)) continue;
   const nb = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const q = byKey.get(`${c.tx + a},${c.tz + b}`); if (q) nb.push(q); }
@@ -76,7 +76,9 @@ for (const c of built) {
   assert.deepEqual(HL.place(ctx), [], 'no hero option: Jeonju empty as before');
   const out = HL.place({ ...ctx, hero }), st = HL.placeSteps.last;
   assert.deepEqual(HL.place({ ...ctx, hero }), out, 'deterministic');
-  for (const k of Object.keys(N)) N[k] += st[k];
+  for (const k of Object.keys(N)) N[k] += k === 'trees' ? st.trees.length : st[k];
+  for (const [x, z] of st.trees) assert.ok(!inB(x, z) && !rd(x, z, 1.2, 6) && !rd(x, z, 3, 3), 'yard tree clear of houses, lanes and pavements');
+  assert.equal(out.filter(it => it.tree).length, st.trees.length);
   for (let i = 0; i < st.gateAt.length; i++) for (let j = i + 1; j < st.gateAt.length; j++) assert.ok(Math.hypot(st.gateAt[i][0] - st.gateAt[j][0], st.gateAt[i][1] - st.gateAt[j][1]) >= 10 - 1e-6, 'gates 10 m apart');
   for (const it of out) {
     assert.ok([it.x, it.y, it.z, it.yaw, it.p || 0, ...it.s, ...it.col].every(Number.isFinite) && it.s.every(v => v > 0), 'finite');
@@ -85,7 +87,7 @@ for (const c of built) {
     if (it.lh) { assert.ok(Math.hypot(it.x - qx, it.z - qz) <= qr + 15 && !inHero(it.x, it.z), 'lantern in the quarter, outside houses'); assert.ok(it.y > H(it.x, it.z) + 1.5 && it.y < H(it.x, it.z) + 2.6, 'lantern height'); }
   }
 }
-assert.ok(N.lanes >= 30 && N.gravel >= 100 && N.walls >= 150 && N.gates >= 15 && N.lanterns >= 60, `jeonju ${JSON.stringify(N)}`);
+assert.ok(N.lanes >= 30 && N.gravel >= 100 && N.walls >= 150 && N.gates >= 15 && N.lanterns >= 60 && N.trees >= 100, `jeonju ${JSON.stringify(N)}`);
 // 2. 런타임
 const cc = new ChunkCollider();
 for (const c of built) cc.setChunk(`${c.tx},${c.tz}`, c.coll);
@@ -98,8 +100,8 @@ const layer = HL.create({ ...layerOptions(), hanokHeroes: hero });
 const p0 = { x: qx, y: 0, z: qz };
 for (let f = 0; f < 4000 && (f < 10 || layer.busy || (!layer.items.length && f < 600)); f++) { layer.update(1 / 60, p0); await new Promise(r => setImmediate(r)); }
 const expected = layer.items.slice();
-const lit = layer.items.filter(it => it.lh).length;
-assert.ok(layer.mesh.count === layer.items.length && layer.items.length > 500 && lit >= 40, `runtime boxes ${layer.mesh.count} items ${layer.items.length} lanterns ${lit}`);
+const lit = layer.items.filter(it => it.lh).length, plain = layer.items.filter(it => !it.lh && !it.tree).length; // 등롱 머리와 나무는 다른 층이 그림
+assert.ok(layer.mesh.count === plain && layer.items.length > 500 && lit >= 40, `runtime boxes ${layer.mesh.count} items ${layer.items.length} lanterns ${lit}`);
 assert.ok(!layer.heads.visible, 'lanterns dark by day');
 srcMat.uniforms.uGlow.value = 1; layer.update(1 / 60, p0);
 assert.ok(layer.heads.visible && layer.heads.count === Math.min(lit, 1200) && layer.heads.material.emissiveIntensity > 1, 'lanterns glow at night');

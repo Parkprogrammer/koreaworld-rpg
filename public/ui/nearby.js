@@ -7,9 +7,11 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // Source labels have already been localized. Drop the old shortcut and emoji,
 // and keep secondary information such as the citizen's job in the tooltip.
+// 29차 비평: 안내가 아직 한국어일 때와 옮긴 뒤 읽기가 달라 같은 가게가 1분 사이 두 이름으로 바뀌었다. 이름은 원래 글(data-n)에서, 나머지는 사전으로
 function caption(el) {
+  const I = globalThis.__i18n;
   return [...el.childNodes].filter(n => n.nodeName !== 'KBD' && !n.classList?.contains('np-sub'))
-    .map(n => n.textContent.trim()).join(' ').replace(/^F\s+/, '')
+    .map(n => n.dataset?.n && I?.on && I.name ? I.name(n.dataset.n, 'ps' in n.dataset ? 'shop' : 'place') : local(n.textContent.trim())).join(' ').replace(/^F\s+/, '')
     .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '').trim();
 }
 

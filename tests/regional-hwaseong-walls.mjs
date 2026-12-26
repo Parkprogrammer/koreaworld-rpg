@@ -56,7 +56,7 @@ if (!process.argv[2]) {
     }
     if (lead) nLead++;
   }
-  assert.ok(total >= 4000, `${Math.round(total)} m of walkway`); assert.ok(inLead >= 600 && nLead >= 6, `${Math.round(inLead)} m in the lead's stretch`);
+  assert.ok(total >= 4000, `${Math.round(total)} m of walkway`); assert.ok(inLead >= 600 && nLead >= 1 && Math.max(...HW.lines.map(q => q.length)) >= 200, `${Math.round(inLead)} m in ${nLead} lines in the lead's stretch`);
   // the north wall west of Hwahongmun (kr-hwaseong-wall-6, landmarkDemY 60.98, GLB walkway 5.02 m; collision top 6.37 m)
   const ws = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8')), dem6 = ws.landmarkDemY['kr-hwaseong-wall-6'];
   const [px, pz] = toXZ(37.28915, 127.0150); let best = [1e9, 0];
@@ -182,12 +182,13 @@ for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(global
 const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } = THREE;
 globalThis.__koopLib = { THREE, SEOUL_DONGS: Dist.SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3: { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } };
 const { createNpcManager } = await import('../public/npc/npc.js');
+const { farWalkers } = await import('./helpers/far-walkers.mjs');
 const { createRegionalCrowd } = await import('../public/npc/regional-crowd.js');
 const RC = createRegionalCrowd({}, (la, lo) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz]);
 // a camera for the citizens' out-of-view checks (borrowed people appear only where it does not look)
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 3000); camera.position.set(st.pos.x, 1.7, st.pos.z); camera.lookAt(st.pos.x, 1.7, st.pos.z - 10); camera.updateMatrixWorld();
 let lowSpec = process.env.NPC_LOW_BOOT === '1';
-const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => lowSpec, () => {});
+const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => lowSpec, () => {}, farWalkers);
 await npc.readyPromise;
 // 3) the citizen manager at the scene
 let tNpc = 0, nNpc = 0;

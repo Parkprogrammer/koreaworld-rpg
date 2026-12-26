@@ -3,28 +3,32 @@
 // 건물에 가리고 벽에 되울리는 소리, 시장, 학교 운동장, 지하철 출입구, 골목 실외기, 분수와 폭포도 여기서 낸다. 계산은 street-core.js 와 street-places.js. 녹음은 street/ 의 CC0, CC BY 파일(출처 street/LICENSE.txt)이고 처음 필요할 때만 받는다. 없으면 그 소리만 빠진다.
 // 소리의 자리는 모두 화면에 보이는 것에서 얻는다. 가까운 것부터 정해진 수만 울려 휴대폰에서도 가볍다.
 import { distGain, groundSurface, passBy } from './sfx-core.js';
-import { vehicleMix, doppler, airCut, panOf, pickVehicles, beds, signalWave, chimeWave, SIGNAL, pressShare, parseSignals, wildlife, GREEN, findWater } from './street-core.js';
+import { bandGains, STREET } from './engine-voice.js';
+import { vehicleMix, streetRev, doppler, airCut, panOf, pickVehicles, beds, signalWave, chimeWave, SIGNAL, pressShare, parseSignals, wildlife, GREEN, findWater } from './street-core.js';
 import { blocked, behind, surround, echoWave, marketLevel, playTime, zoneDist, metroOpen, fanShare, hasSignal, GREEN_SAY, nearestJets } from './street-places.js';
 
 const { hypot, abs, min, max, floor } = Math;
 const ENGINE = { car: 'engine_car', diesel: 'engine_diesel', moto: 'engine_moto', ev: 'ev_avas' };
 const LOUD = 1.7; // 내 발소리, 빗소리(sfx.js)와 견준 거리 소리 전체 크기. 6 m 앞을 시속 50 km 로 지나는 차가 보통 비보다 조금 크게(그려서 잰 값으로 맞춤)
 
-export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd = Math.random, say = null }) {
+export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd = Math.random, say = null, running = null, engines = null }) {
   // 모든 거리 소리는 낮은 통과(실내, 차 안)와 가벼운 눌림(여러 대가 겹쳐도 찢어지지 않게)을 거친다
   const bus = ctx.createGain(), mute = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor?.();
   mute.type = 'lowpass'; mute.frequency.value = 18000; bus.gain.value = 0; bus.connect(mute);
   if (comp) { comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = .01; comp.release.value = .25; mute.connect(comp); comp.connect(out); } else mute.connect(out);
-  const set = new WeakMap(), ramp = (p, v, tau = .1) => { const o = set.get(p); if (o !== undefined && abs(o - v) <= abs(v) * .004) return; p.setTargetAtTime(v, ctx.currentTime, tau); set.set(p, v); };
+  const set = new WeakMap(), ramp = (p, v, tau = .1, near = abs(v) * .004) => { const o = set.get(p); if (o !== undefined && abs(o - v) <= near) return; p.setTargetAtTime(v, ctx.currentTime, tau); set.set(p, v); };
+  // 차 소리는 초에 20번 고친다. 예약(setTargetAtTime)은 소리 스레드와 자물쇠를 나눠 써서 비싸므로 귀에 안 들리는 차이(크기와 높은 소리 2 % = 0.17 dB, 좌우 0.004)는 건너뛴다
+  const FINE = .02;
   const MAX = touch ? 4 : 6, voices = new Map(), loops = {}, ears = { x: 0, y: 0, z: 0, rx: 1, rz: 0 };
   let rankAt = 0, voiceAt = 0, bedAt = 0, waterAt = 0, shopAt = 0, wildAt = 0, green = 0, water = null, walkers = [], signals = null, askedSignals = false, lights = [], lightAt = 0, stepped = 0;
-  let coll = null, room = { echo: 0, alley: 0, side: null, deck: false }, roomAt = 0, shade = 0, places = null, placeAt = 0, dogAt = 0, probeAt = 0, spokeAt = -1e9;
+  let coll = null, room = { echo: 0, alley: 0, side: null, deck: false }, roomAt = 0, places = null, placeAt = 0, dogAt = 0, probeAt = 0, spokeAt = -1e9, inside = false;
+  let clock = 0;
   const heard = new Map(), busWait = new WeakMap(), gait = new WeakMap();
   let sig = null, chime = null;
 
   const source = (b, loop) => { const s = ctx.createBufferSource(); s.buffer = b; if (loop) { s.loop = true; [s.loopStart, s.loopEnd] = edges(b); } return s; };
   const panner = () => ctx.createStereoPanner?.() || ctx.createGain();
-  const pan = (p, v, tau) => { if (p.pan) ramp(p.pan, v, tau); };
+  const pan = (p, v, tau) => { if (p.pan) ramp(p.pan, v, tau, .004); };
   const pickN = (() => { let i = 0; return () => (i += 1 + (rnd() * 3 | 0)); })();
 
   // 벽과 다리 밑의 되울림. 트인 곳에서는 이음을 끊어 계산이 들지 않는다
@@ -67,24 +71,38 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
   const stop = s => { try { s.stop(); } catch {} s.disconnect(); };
 
   // ---- 차 ----
-  function release(a, V) { for (const g of [V.tg, V.eg]) g.gain.setTargetAtTime(0, ctx.currentTime, .1); voices.delete(a); setTimeout(() => { stop(V.t); if (V.e) stop(V.e); V.p.disconnect(); }, 600); }
+  function release(a, V) { for (const g of [V.tg, V.eg]) g.gain.setTargetAtTime(0, ctx.currentTime, .1); voices.delete(a); setTimeout(() => { stop(V.t); if (V.e) stop(V.e); for (const b of V.rec || []) { stop(b.s); b.g.disconnect(); } V.p.disconnect(); }, 600); }
   function addVoice(a, wet) {
-    const { kind, air: big } = passBy(a), tb = sample(wet > .35 ? 'tyres_wet' : 'tyres'), eb = sample(ENGINE[kind]); if (!tb) return;
-    const V = { kind, big, t: source(tb, true), e: eb && source(eb, true), tg: ctx.createGain(), eg: ctx.createGain(), f: ctx.createBiquadFilter(), p: panner(), v: abs(a.motion[1]), d: NaN, at: 0, thr: 0, occ: hidden(a.motion[4], (a.motion[5] || 0) + .6, a.motion[6]), vary: .94 + rnd() * .12 };
+    const { kind, air: big } = passBy(a), tb = sample(wet > .35 ? 'tyres_wet' : 'tyres'), eb = kind === 'ev' ? sample(ENGINE.ev) : null; if (!tb) return;
+    const V = { kind, big, t: source(tb, true), e: eb && source(eb, true), tg: ctx.createGain(), eg: ctx.createGain(), f: ctx.createBiquadFilter(), p: panner(), v: abs(a.motion[1]), d: NaN, at: 0, thr: 0, occ: 0, occAt: 0, vary: .94 + rnd() * .12 };
     V.f.type = 'lowpass'; V.tg.gain.value = V.eg.gain.value = 0;
     V.t.connect(V.tg); V.e?.connect(V.eg); V.tg.connect(V.f); V.eg.connect(V.f); V.f.connect(V.p); V.p.connect(bus);
     for (const s of [V.t, V.e]) if (s) s.start(0, s.loopStart + rnd() * max(0, s.loopEnd - s.loopStart - .1));
-    voices.set(a, V);
+    V.occ = occlude(a); V.occAt = clock; voices.set(a, V);
   }
+  // 엔진: 실제 녹음(engine-voice.js)의 고리 둘. 받는 동안은 타이어 소리만 나고, 못 받았으면 예전 고리 하나로 낸다
+  const mixed = [];
+  function addEngine(V) {
+    const set = engines?.get(V.kind, STREET[V.kind]);
+    if (set === null) return;
+    if (set) { const at = ctx.currentTime + .02 + rnd() * .2; V.set = set; V.rec = set.bands.map((b, i) => engines.start(set, i, V.eg, at)); return; } // 여러 대가 같은 순간에 시작해 한 대처럼 겹치지 않게 조금씩 어긋난다
+    const b = sample(ENGINE[V.kind]); if (!b) return;
+    V.e = source(b, true); V.e.connect(V.eg); V.e.start(0, V.e.loopStart + rnd() * max(0, V.e.loopEnd - V.e.loopStart - .1));
+  }
+  const occlude = a => hidden(a.motion[4], (a.motion[5] || 0) + .6, a.motion[6]);
+  // 울리는 차들이 건물에 가린 정도의 평균
+  const shade = () => { let k = 0; for (const V of voices.values()) k += V.occ / voices.size; return k; };
   function drive(a, V, t, wet) {
     const m = a.motion, dx = m[4] - ears.x, dz = m[6] - ears.z, dy = (m[5] || 0) + .6 - ears.y, d = max(1.5, hypot(dx, dy, dz)), v = abs(m[1]), dt = t - V.at;
     if (V.at && dt > 0) { const acc = (v - V.v) / dt; V.thr += (max(0, min(1, acc / 2.2)) - V.thr) * min(1, dt * 4); }
     // 다가오는 속도: 차의 방향과 자리로 셈한다(화면이 느려도 튀지 않게)
-    const closing = -((m[7] || 0) * dx + (m[8] || 0) * dz) / d * m[1], mix = vehicleMix(V.kind, v, V.thr, wet, V.big), dop = doppler(closing), far = behind(V.occ, airCut(d)), k = distGain(d, 5, 95) * far.gain;
+    const closing = -((m[7] || 0) * dx + (m[8] || 0) * dz) / d * m[1], rev = V.kind === 'ev' ? null : streetRev(V.kind, v, V.thr, V.big, V), mix = vehicleMix(V.kind, v, V.thr, wet, V.big, rev?.rpm), dop = doppler(closing), far = behind(V.occ, airCut(d)), k = distGain(d, 5, 95) * far.gain;
     V.v = v; V.at = t; V.d = d;
-    ramp(V.tg.gain, mix.tyre * k * .55); ramp(V.t.playbackRate, mix.tyreRate * dop * V.vary, .06);
-    if (V.e) { ramp(V.eg.gain, (V.kind === 'ev' ? mix.avas : mix.engine) * k); ramp(V.e.playbackRate, min(2.2, mix.rate * dop * V.vary), .08); }
-    ramp(V.f.frequency, far.lp); pan(V.p, panOf(dx, dz, ears.rx, ears.rz), .06);
+    const tyre = mix.tyre * k * .55; ramp(V.tg.gain, tyre, .1, tyre * FINE); ramp(V.t.playbackRate, mix.tyreRate * dop * V.vary, .06);
+    if (rev && !V.e && !V.rec) addEngine(V);
+    if (V.e || V.rec) { const eng = (V.kind === 'ev' ? mix.avas : mix.engine) * k; ramp(V.eg.gain, eng, .1, eng * FINE); if (V.e) ramp(V.e.playbackRate, min(2.2, mix.rate * dop * V.vary), .08); }
+    if (V.rec) { bandGains(V.set.bands, rev.hz, 1, mixed); V.rec.forEach((b, i) => { ramp(b.g.gain, mixed[i], .1, FINE); ramp(b.s.playbackRate, rev.hz / V.set.bands[i].hz * dop * V.vary, .08); }); }
+    ramp(V.f.frequency, far.lp, .1, far.lp * FINE); pan(V.p, panOf(dx, dz, ears.rx, ears.rz), .06);
   }
 
   // ---- 음향신호기 ----
@@ -156,24 +174,22 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
   const silence = () => { for (const [a, V] of [...voices]) release(a, V); for (const k in loops) bed(k, 0); for (const h of heard.values()) if (h.src) { stop(h.src); h.p.disconnect(); h.src = null; } };
 
   function update(g, now, { indoor = false, driving = false, riding = false, flying = false } = {}) {
-    coll = indoor ? null : g.streamer?.collider; const st = g.st, W = g.weather, P = driving ? st.car.pos : st.pos; if (!P) return;
+    const slow = now - clock > 100; clock = now; coll = indoor ? null : g.streamer?.collider; const st = g.st, W = g.weather, P = driving ? st.car.pos : st.pos; if (!P) return;
     const e = g.camera?.matrixWorld?.elements; ears.x = P.x; ears.y = (P.y || 0) + (driving ? 1.1 : 1.6); ears.z = P.z; if (e) { ears.rx = e[0]; ears.rz = e[2]; }
     const height = max(0, (P.y || 0) - (g.heightAt?.(P.x, P.z) ?? P.y ?? 0)), open = driving && g.fleet?.currentSpec?.kind === 'moto';
     if (st.metro || st.space || height > 1500) { if (voices.size || Object.keys(loops).length) silence(); ramp(bus.gain, 0, .3); return; } // 지하철 안, 우주
-    ramp(bus.gain, LOUD * (indoor ? .28 : open ? .8 : driving ? .5 : riding ? .4 : flying ? .55 : 1), .3); ramp(mute.frequency, indoor ? 650 : open ? 18000 : driving || riding ? 1500 : 18000, .3);
+    inside = indoor || driving || riding; ramp(bus.gain, LOUD * (indoor ? .28 : open ? .8 : driving ? .5 : riding ? .4 : flying ? .55 : 1), .3); ramp(mute.frequency, indoor ? 650 : open ? 18000 : driving || riding ? 1500 : 18000, .3);
     const t = ctx.currentTime, wet = W?.wetCover || 0, rain = W?.mode === 'rain' ? 1 : W?.mode === 'snow' ? .5 : 0, hour = Number(g.hour ?? g.clockH?.()) || 0, A = g.traffic?.agents;
 
-    if (now >= roomAt) {
-      roomAt = now + 1000; room = height < 25 && coll ? surround(coll, P.x, P.y || 0, P.z) : { echo: 0, alley: 0, side: null, deck: false };
-      const out = driving && !open ? .4 : 1; echo('street', room.deck ? 0 : room.echo * .3 * out, .6); echo('deck', room.deck ? .4 * out : 0, 1.7);
-    }
-    if (now >= rankAt) {
+    // 무거운 셈(차 고르기, 벽, 바탕음, 장소, 물가)은 때가 겹쳐도 한 화면에 하나만 한다. 나머지는 다음 화면들에서 차례로
+    //   (초당 10장이 안 되면 밀리지 않게 한 번에)
+    let free = true; const due = at => now >= at && (slow || free && !(free = false));
+    if (due(rankAt)) {
       rankAt = now + 250;
-      const list = pickVehicles(A, ears, MAX, { playing: voices, skip: g.traffic?.riding ? A?.reduce((b, a) => (a.active && a.isBus && (!b || dist(a) < dist(b)) ? a : b), null) : null });
+      const list = pickVehicles(A, ears, MAX, { playing: voices, skip: g.st?.stay?.ag || (g.traffic?.riding ? A?.reduce((b, a) => (a.active && a.isBus && (!b || dist(a) < dist(b)) ? a : b), null) : null) });
       const keep = new Set(list.map(x => x[1]));
       for (const [a, V] of [...voices]) if (!keep.has(a) || !a.active || abs(hypot(a.motion[4] - ears.x, a.motion[6] - ears.z) - V.d) > 60) release(a, V); // 자리가 확 바뀐 차(다시 쓰인 칸)는 새로 시작
       for (const [, a] of list) if (!voices.has(a)) addVoice(a, wet);
-      shade = 0; for (const [a, V] of voices) { V.occ = hidden(a.motion[4], (a.motion[5] || 0) + .6, a.motion[6]); shade += V.occ / voices.size; }
       // 정류장에 선 버스: 문 여는 소리, 떠날 때 닫는 소리
       if (A) for (const a of A) if (a.isBus && a.active) {
         if (dist(a) < 90) sample('bus_door'); // 첫 정차부터 들리게 미리 받는다
@@ -182,8 +198,16 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
       }
       crossing(g, now, hour);
       walkers = [];
-      if (height < 4 && !driving) for (const L of [g.npc?.active, g.npc?.crowd]) if (L) for (const a of L) { const d = hypot(a.x - P.x, a.z - P.z); if (d < 9 && a.gaitMode > 0) walkers.push([d, a]); }
+      if (height < 4 && !driving) for (const L of [g.npc?.active, g.npc?.crowd]) if (L) for (const a of L) { const d = hypot(a.x - P.x, a.z - P.z); if (d < 9 && a.gaitMode > 0 && !running?.has(a)) walkers.push([d, a]); }
       walkers.sort((p, q) => p[0] - q[0]); walkers.length = min(walkers.length, touch ? 2 : 3);
+    } else if (!slow) { // 울리는 차가 건물에 가렸는지는 한 화면에 한 대씩, 저마다 0.25초쯤마다 다시 본다
+      let old = null, car = null; for (const [a, V] of voices) if (now - V.occAt >= 200 && !(old?.occAt <= V.occAt)) { old = V; car = a; }
+      if (old) { old.occ = occlude(car); old.occAt = now; }
+    }
+    if (slow) for (const [a, V] of voices) if (V.occAt < now) { V.occ = occlude(a); V.occAt = now; }
+    if (due(roomAt)) {
+      roomAt = now + 1000; room = height < 25 && coll ? surround(coll, P.x, P.y || 0, P.z) : { echo: 0, alley: 0, side: null, deck: false };
+      const out = driving && !open ? .4 : 1; echo('street', room.deck ? 0 : room.echo * .3 * out, .6); echo('deck', room.deck ? .4 * out : 0, 1.7);
     }
     if (now >= voiceAt) { voiceAt = now + 50; for (const [a, V] of voices) drive(a, V, t, wet); }
     // 이웃의 발소리: 다리 그림의 반 바퀴마다 한 발
@@ -194,17 +218,17 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
       if (shot(s ? 'step_' + s : 'step_walk', .13, a.x, a.z, { ref: 2, reach: 12, vary: .1 })) { stepped = now; stats.steps++; }
     }
 
-    if (now >= bedAt) {
-      bedAt = now + 500;
+    if (due(bedAt)) {
+      bedAt = now + 500; const dim = shade();
       let cars = 0, near = 0, people = 0; const count = (x, z) => { const d = hypot(x - P.x, z - P.z); if (d < 34) people += min(1, 7 / max(1, d)); };
       if (A) for (const a of A) if (a.active && abs(a.motion[1]) > 1.5) { cars++; if (hypot(a.motion[4] - P.x, a.motion[6] - P.z) < 60) near++; }
       for (const L of [g.npc?.active, g.npc?.crowd]) if (L) for (const a of L) count(a.x, a.z);
       const S = g.npc?.ambient?.sim; if (S?.x) for (let i = 0; i < S.N; i++) if (!S.live || S.live[i]) count(S.x[i], S.z[i]);
       const b = beds({ cars, near, people, hour, height });
-      bed('roar', b.roar * .3, { lp: 1400 }); bed('avenue', b.avenue * .34 * (1 - .7 * shade), { lp: shade > .05 ? 9000 - 7800 * shade : 18000 }); bed('crowd', b.crowd * .22 * (rain ? .7 : 1), { lp: 3800 });
+      bed('roar', b.roar * .3, { lp: 1400 }); bed('avenue', b.avenue * .34 * (1 - .7 * dim), { lp: dim > .05 ? 9000 - 7800 * dim : 18000 }); bed('crowd', b.crowd * .22 * (rain ? .7 : 1), { lp: 3800 });
     }
-    if (now >= placeAt) { placeAt = now + 1000; if (indoor || flying) for (const k of ['market', 'children', 'metro_gate', 'fan']) bed(k, 0); else placeSounds(g, now, P, hour, height, 1 - rain * .5); }
-    if (now >= waterAt) {
+    if (due(placeAt)) { placeAt = now + 1000; if (indoor || flying) for (const k of ['market', 'children', 'metro_gate', 'fan']) bed(k, 0); else placeSounds(g, now, P, hour, height, 1 - rain * .5); }
+    if (due(waterAt)) {
       waterAt = now + 1500; let n = 0, k = 0;
       if (g.coverAt) {
         for (const r of [12, 30, 55]) for (let i = 0; i < 8; i++) { const a = i / 4 * Math.PI + r; n++; if (GREEN.has(g.coverAt(P.x + r * Math.cos(a), P.z + r * Math.sin(a)))) k++; }
@@ -233,6 +257,8 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
   }
   const dist = a => hypot(a.motion[4] - ears.x, a.motion[6] - ears.z);
   const where = (x, z) => ({ pan: panOf(x - ears.x, z - ears.z, ears.rx, ears.rz), lp: airCut(hypot(x - ears.x, z - ears.z)) });
-  return { update, where, stats, get voices() { return voices; }, get loops() { return loops; }, get heard() { return heard; }, get lights() { return lights; }, get green() { return green; }, get water() { return water; }, get room() { return room; }, get shade() { return shade; }, get echoes() { return echoes; }, bus,
+  // 자리에서 듣는 크기, 낮은 통과, 좌우(건물에 가린 만큼까지). street-reacts.js 가 쓴다
+  const place = (x, z, ref, reach) => { const d = hypot(x - ears.x, z - ears.z), far = behind(hidden(x, ears.y, z), airCut(d)); return { k: distGain(d, ref, reach) * far.gain, lp: far.lp, pan: panOf(x - ears.x, z - ears.z, ears.rx, ears.rz) }; };
+  return { update, where, place, shot, ears, get inside() { return inside; }, stats, get voices() { return voices; }, get loops() { return loops; }, get heard() { return heard; }, get lights() { return lights; }, get green() { return green; }, get water() { return water; }, get room() { return room; }, get shade() { return shade(); }, get echoes() { return echoes; }, bus,
     dispose() { silence(); setTimeout(() => { for (const k in loops) { stop(loops[k].s); delete loops[k]; } bus.disconnect(); for (const k in echoes) echoes[k].c.disconnect(); mute.disconnect(); comp?.disconnect(); }, 700); } };
 }

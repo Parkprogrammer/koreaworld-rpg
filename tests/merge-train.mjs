@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { judge, lastGood } from '../scripts/live-check.mjs';
-import { admit, answered, assemble, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, shuttle, split, tooCostly, withdrawn, within } from '../scripts/merge-train.mjs';
+import { admit, answered, assemble, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, shuttle, split, tooCostly, withdrawn, within, sayOnce, reserve, clashes } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -292,6 +292,17 @@ try {
   assert.deepEqual([within(p1.head.sha, t.tip), within(p3.head.sha, t.tip)], [true, false], 'a landed PR does not ride again');
   assert.match(git('log', '-1', '--format=%s', t.tip), /^Merge pull request #2 from o\/b2$/);
 
+  // A younger PR waits for an older one that it would send back, but not when it is urgent, joins beside it, or the older one stands still.
+  assert.deepEqual([clashes(base, p1, p3), clashes(base, p1, p2), clashes(base, p4, p1), clashes(base, p1, p3)], [true, false, false, true]);
+  {
+    const pr = (p, ...names) => ({ ...p, labels: names.map(name => ({ name })) }), clash = (a, b) => clashes(base, a, b), now = 1e9;
+    const held = (list, waits, age = 60e3) => [...reserve(list, waits.map(w => ({ pr: w, since: now - age })), clash, now)];
+    assert.deepEqual(held([pr(p2), pr(p3)], [p1]), [[3, 1]]);
+    assert.deepEqual(held([pr(p3, 'urgent')], [p1]), []);
+    assert.deepEqual(held([pr(p1)], [p3]), [], 'the older one does not wait');
+    assert.deepEqual(held([pr(p3)], [p1], 50 * 60e3), []);
+  }
+
   // Shared lists keep the entries of both PRs. A made group that both changed stays as the earlier one has it, whole.
   const list = entries => JSON.stringify({ version: 1, meta: entries }).replace('"Z"', '-0'), meta = 'public/data/landmarks-meta.json';
   const page = (count, stamp, hand = '') => `<h1>${hand}</h1>\n<p>one\n<p>two\n<span data-atlas-count>${count}</span>\n<script src="atlas.js?v=${stamp}"></script>\n`;
@@ -314,6 +325,26 @@ try {
   for (const [file, text] of Object.entries(made(['a', 'b'], 2, 'bb', 'by hand')))
     assert.equal(at(file), file.endsWith('atlas.js') ? sheet(['a', 'b'], 2, 'new') : text, file + ' is the first PR\'s, with what the others wrote by hand');
 
+  // Two changes to one shader file both counted up its name: the train keeps the tip's name and joins the rest. More than the name waits.
+  const shader = (top, key, foot, more = '') => `${top}\nvoid a() {}\nvoid b() {}\nvoid c() {}\nm.customProgramCacheKey = () => 'box-surface-${key}';\n${foot}\n${more}`;
+  git('checkout', '-q', '--detach', old);
+  const glsl = commit({ 's.js': shader('top', 8, 'foot') });
+  const sBranch = (number, files) => { git('checkout', '-q', '--detach', glsl); return { number, title: 'T' + number, head: { sha: commit(files), label: 'o:b' + number } }; };
+  const s1 = sBranch(20, { 's.js': shader('top one', 9, 'foot') }), s2 = sBranch(21, { 's.js': shader('top', 12, 'foot two') });
+  const s3 = sBranch(22, { 's.js': shader('top three', 9, 'foot') }), s4 = sBranch(23, { 's.js': shader('top', 9, 'foot', "n.customProgramCacheKey = () => 'other-1';\n") });
+  const s5 = sBranch(24, { 'n.txt': 'top one\nkey 9\n' }), s6 = sBranch(25, { 'n.txt': 'top\nkey 12\n' });
+  const keyed = assemble(glsl, [s1, s2, s3, s4, s5, s6]);
+  assert.deepEqual([keyed.aboard, keyed.later, keyed.alone].map(l => l.map(p => p.number)), [[20, 21, 24], [22, 23, 25], []]);
+  assert.equal(git('show', keyed.tip + ':s.js'), shader('top one', 9, 'foot two').trim(), 'both changes, the name of the first aboard');
+  // The same new text from two PRs, on two lines git joins without a conflict, stays once. With another English text the second PR waits.
+  assert.deepEqual(sayOnce('{\n "a": "1",\n "b": "2",\n "a": "1"\n}\n'), { text: '{\n "a": "1",\n "b": "2"\n}\n', clash: undefined });
+  assert.equal(sayOnce('{\n "a": "1",\n "a": "2"\n}\n').clash, 'a');
+  git('checkout', '-q', '--detach', old); mkdirSync('public/i18n', { recursive: true });
+  const words = (top, foot) => ({ 'public/i18n/en.json': ['{', top, ...'abcdefgh'].map((s, i) => i > 1 ? `  "${s}": "${s}",` : s).filter(Boolean).concat(foot || [], '  "z": "z"', '}\n').join('\n') });
+  const spoken = commit(words()), say = (number, ...lines) => { git('checkout', '-q', '--detach', spoken); return { number, title: 'T' + number, head: { sha: commit(words(...lines)), label: 'o:b' + number } }; };
+  const said = assemble(spoken, [say(30, '  "산": "Mountain",'), say(31, '', '  "산": "Hill",'), say(32, '', '  "산": "Mountain",')]);
+  assert.deepEqual([said.aboard, said.later, said.alone].map(l => l.map(p => p.number)), [[30, 32], [31], []]);
+  assert.equal(execFileSync('git', ['show', said.tip + ':public/i18n/en.json'], { encoding: 'utf8' }), words('  "산": "Mountain",')['public/i18n/en.json'], 'once, and the rest as it was');
   // Main moved under a group that passed: it rides on from the new main at once, and only when nobody aboard conflicts.
   const d1 = branch(5, { 'x.md': '1' }), d2 = branch(6, { 'y.md': '1' }), docs = assemble(old, [d1, d2]);
   git('checkout', '-q', '--detach', old);

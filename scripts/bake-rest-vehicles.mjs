@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 서 있는 차(주차 외): 택시 승강장과 밤 배달 오토바이 무리. 실제 대기 위치 자료는 없어 추정 배치(estimated).
 //   택시 승강장: KTX,SRT 역(research/nationsim/data/regional_rail.json, kind ktx 노선의 역, 위치는 근사)과 버스 터미널
-//     (public/korea/bs_*.json 정류장 이름에 시외,고속,종합,공용 버스터미널이 든 것을 300 m 안끼리 묶은 중심, OSM via Overture, ODbL).
+//     (data/bus/official/osm-stops.tsv.gz 정류장 이름에 시외,고속,종합,공용 버스터미널이 든 것을 300 m 안끼리 묶은 중심, OSM via Overture, ODbL).
 //     중심 250 m 안 길에(역 위치가 선로 위 근사라 넓게) 한 줄로 역 8대, 터미널 6대(5.6 m 간격, 우측 통행: 길 가운데에서 차 쪽 법선 n이
 //     진행 방향의 오른쪽(-fz, fx)이 되게 앞 방향 f = (nz, -nx), src/traffic/index.js 정류장 규칙과 같음): 서울은 service 길(c 5) 차로 안을 먼저, 없으면 c 3,4 길가 차로
 //     (서울 교통 AI는 c 0~2만 달림), 서울 밖은 c 2~4 차로 밖 갓길(반폭 + 0.45 m부터, 서울 밖 AI는 c 4까지 달리고 세운 차를 피하지 않음).
@@ -9,12 +9,13 @@
 //     2~3곳, 곳마다 3~4대를 연석에 직각으로(1.1 m 간격, 차도 바깥 반폭 + 0.4 m부터, 보도 가장자리).
 //   공통으로 뺌: 건물 안, 자기 길 말고 다른 차도(c 0~5) 반폭 + 2 m 안, 이미 있는 골목,갓길 주차 차(가운데 5 m 안), 다리.
 // 출력: public/data/rest-veh/p_{X}_{Z}.bin (V70: 터미널 목록에서 세운 승강장 택시는 public/data/term-veh/ 같은 형식), 6km 타일, 공사장 차량과 같은 형식(좌표 0.15 m), 차종 번호는 런타임 PK_K: 9 taxi, 10 delivery.
-// 사용: node scripts/bake-rest-vehicles.mjs [--check]
+// 사용: node scripts/bake-rest-vehicles.mjs [--check | --bikes]
 import fs from 'node:fs';
 import path from 'node:path';
 import { xz, hash, inPoly, segD, near, cellOf } from './lib/korea-cells.mjs';
 import { writeParkedTiles } from './lib/parked-tiles.mjs';
 import { TERMINALS } from '../public/traffic-ext/terminals.js';
+import { osmStops } from './lib/osm-stops.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/data/rest-veh'), CHECK = process.argv.includes('--check'), st = {};
 const inc = k => { st[k] = (st[k] || 0) + 1; };
@@ -107,8 +108,7 @@ for (const l of RR.lines) if (l.kind === 'ktx') for (const s of l.stations) ktx.
 //   가운데(역 앞 광장, 택시가 서는 곳)를 중심으로 쓰고, 줄을 3개까지 세워 12대까지(찾는 반경 350 m). 없으면(울산) 선로 근사 위치. 같은 도시 터미널(역 22 km 안)도 줄 2개, 10대까지.
 //   추정 배치(실제 승강장 위치 자료 없음).
 const BS = [];
-for (const f of fs.readdirSync(path.join(ROOT, 'public/korea')).filter(f => /^bs_-?\d+_-?\d+\.json$/.test(f)).sort())
-  for (const s of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/korea', f), 'utf8'))) BS.push([s[0] / 10, s[1] / 10, s[4]]);
+for (const s of osmStops()) BS.push(s);
 const MAJOR = new Set(['동대구역', '부산역', '광주송정역', '대전역', '울산']), majorXZ = [];
 st.forecourt = 0;
 const stXZ = [];
@@ -164,6 +164,16 @@ for (const [name, la, lo] of KTX_TAXI_STANDS) {
 // 3) 맛 지도 장소
 const FD = (await import(path.join(ROOT, 'public/journey/food-data.js'))).FOOD_DATA;
 for (const c of FD.cities) for (const [name, , la, lo] of c.spots) { const [x, z] = xz(lo, la); bikes(name, x, z); }
+// --bikes: the food places moved (food-data.js). The baked taxis stay as they are, only the bikes are set out anew.
+const BIKES = process.argv.includes('--bikes');
+if (BIKES) {
+  const fresh = rows.filter(r => r[3] === 10); rows.length = 0;
+  for (const f of fs.readdirSync(OUT)) {
+    const [X, Z] = f.match(/-?\d+/g).map(Number), b = fs.readFileSync(path.join(OUT, f));
+    for (let o = 8; o < b.length; o += 6) if (b[o + 5] === 9) rows.push([X * 6000 + b.readUInt16LE(o) * .15, Z * 6000 + b.readUInt16LE(o + 2) * .15, b[o + 4], 9]);
+  }
+  rows.push(...fresh.filter(r => !rows.some(t => Math.hypot(t[0] - r[0], t[1] - r[1]) < 3)));
+}
 // 쓰기 ([BLDG-A] V70: rest-veh and term-veh, same format)
 const TERM_OUT = path.join(ROOT, 'public/data/term-veh');
 const tileBufs = R => {
@@ -174,6 +184,6 @@ const tileBufs = R => {
 const bufs = tileBufs(rows), tBufs = tileBufs(termRows);
 const differs = (dir, B) => { const have = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []; return have.length !== B.length || B.some(([f, b]) => !have.includes(f) || !fs.readFileSync(path.join(dir, f)).equals(b)); };
 if (CHECK) { const d1 = differs(OUT, bufs), d2 = differs(TERM_OUT, tBufs); console.log(`[rest-veh] --check: ${rows.length} vehicles, ${bufs.length} tiles, ${d1 ? 'MISMATCH' : 'same'}; term-veh ${termRows.length} taxis, ${tBufs.length} tiles, ${d2 ? 'MISMATCH' : 'same'}`); process.exit(d1 || d2 ? 1 : 0); }
-for (const [dir, B] of [[OUT, bufs], [TERM_OUT, tBufs]]) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); for (const [f, b] of B) fs.writeFileSync(path.join(dir, f), b); }
+for (const [dir, B] of BIKES ? [[OUT, bufs]] : [[OUT, bufs], [TERM_OUT, tBufs]]) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); for (const [f, b] of B) fs.writeFileSync(path.join(dir, f), b); }
 writeParkedTiles();
 console.log(`[rest-veh] ${rows.length} vehicles in ${bufs.length} tiles; term-veh ${termRows.length} taxis in ${tBufs.length} tiles`, JSON.stringify(st));

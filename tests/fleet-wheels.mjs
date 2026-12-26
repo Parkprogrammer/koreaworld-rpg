@@ -32,7 +32,7 @@ const solidWheels = { shuttle: [5664, 2622], truck_1t: [5250, 2532], firetruck: 
 // 2026-12-19 실제 타이어 규격으로 맞춤(scripts/lib/fleet-bake/models.js REAL 표, 셔틀은 275/70R22.5)
 const radii = { sedan_c: .318, sedan_l: .358, police_ev: .371, roadster: .355, shuttle: .478, scooter_125: .252,
   sedan_mid: .334, suv_c: .369, suv_mid: .369, kcar_box: .277, truck_1t: .325, suv_ev: .365,
-  pickup_ev: .45, cab_2s: .34, roadster_open: .348, ambulance: .325, firetruck: .52, swat: .50 };
+  pickup_ev: .45, cab_2s: .34, roadster_open: .348, ambulance: .369, firetruck: .52, swat: .50 };
 const body = root => root.getObjectByName('body').geometry;
 assert.deepEqual(Object.keys(pack.models).sort(), Object.keys(radii).sort());
 for (const [id, r] of Object.entries(radii)) {
@@ -94,6 +94,37 @@ for (const [id, r] of Object.entries(radii)) {
   assert.ok(disposed);
   assert.ok(body(fleet.root).attributes.position.array.every((v, i) => v === p.array[i]));
 }
+fleet.selectVehicle('sedan_c', true);
+for (const shift of ['ShiftLeft', 'ShiftRight']) {
+  Object.assign(car, { speed: 10, nitro: 1, fuel: 10 });
+  step(shift);
+  assert.ok(car.boosting && car.speed > 10 && car.nitro < 1);
+  const { speed, nitro } = car;
+  step();
+  assert.ok(!car.boosting && car.speed < speed && car.nitro > nitro);
+  for (const key of ['KeyS', 'Space']) {
+    car.speed = 10;
+    step(shift, key);
+    assert.ok(!car.boosting && car.speed < 10);
+  }
+  for (const initial of [-5, 0]) {
+    car.speed = initial;
+    step(shift);
+    assert.ok(!car.boosting && car.speed <= 0);
+  }
+  car.speed = 0;
+  step('KeyW', shift);
+  assert.ok(car.boosting && car.speed > 0);
+}
+car.raceMode = true;
+step('ShiftLeft');
+assert.ok(!car.boosting);
+step('KeyW', 'KeyN');
+assert.ok(car.boosting);
+car.raceMode = false;
+car.fuel = 0;
+step('ShiftLeft');
+assert.ok(!car.boosting);
 fleet.dispose();
 // Measure tread clearance from the actual transformed triangles on the terrain,
 // a raised street and a bridge, then test that both turns lean inward.

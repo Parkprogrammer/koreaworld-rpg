@@ -168,7 +168,7 @@ layer.update(1 / 60, p);
 const dayC = layer.meshes.map(m => m.count);
 const ph = layer.items.reduce((a, it) => (a[it.ph]++, a), [0, 0, 0]);
 assert.ok(nightC[1] > 0 && nightC[2] > 0 && dayC[2] === 0, `night shutters and tables, none of the tables by day: night ${nightC} day ${dayC}`);
-assert.ok(nightC.slice(4, fronts.POLE).every(n => !n), 'goods are taken in at night');
+assert.ok(nightC.slice(4, fronts.DOOR).every(n => !n), 'goods are taken in at night');
 // What stands outside fits the trade: the room behind the glass, or the real sign on that bay once it is read.
 {
   const { tradeOf, roomTrade, GOODS } = fronts, { roomOf } = await import('../public/props-ext/shop-words.js'), { shape } = await import('../public/props/shop-alley-shapes.js');
@@ -180,10 +180,10 @@ assert.ok(nightC.slice(4, fronts.POLE).every(n => !n), 'goods are taken in at ni
   const at = [];
   for (let s = 0; s < 40; s++) for (let b = 0; b < 40; b++) { const t = roomTrade(s, b); if (t >= 0) assert.equal(roomOf(s, b), [2, 5, 6, 9, 8][t]); else assert.ok(![2, 5].includes(roomOf(s, b))); at[t] = (at[t] || 0) + 1; }
   assert.ok(at.length === 5, 'every trade occurs');
-  const day = layer.items.filter(it => it.ph === 2 && it.trade >= 0), stood = dayC.slice(4, fronts.POLE).reduce((a, n) => a + n, 0);
+  const day = layer.items.filter(it => it.ph === 2 && it.trade >= 0), stood = dayC.slice(4, fronts.DOOR).reduce((a, n) => a + n, 0);
   assert.ok(stood > 0 && stood <= day.length, `${stood} of ${day.length} places`);
   // The same bays under real signs: all florists, then all dentists.
-  const sign = (name, cat) => { grp.userData = {}; grp.children[0].userData.signInfo = layer.items.filter(it => it.ph === 2).map(it => [it.x, it.z, it.y + 3, name, cat, Math.sin(it.yaw), Math.cos(it.yaw), 1]).concat(name === '꽃집' ? [] : [[0, 0, 0, '', 0, 0, 1, 2]]); layer.update(3, p); return layer.meshes.slice(4, fronts.POLE).map(m => m.count); };
+  const sign = (name, cat) => { grp.userData = {}; grp.children[0].userData.signInfo = layer.items.filter(it => it.ph === 2).map(it => [it.x, it.z, it.y + 3, name, cat, Math.sin(it.yaw), Math.cos(it.yaw), 1]).concat(name === '꽃집' ? [] : [[0, 0, 0, '', 0, 0, 1, 2]]); layer.update(3, p); return layer.meshes.slice(4, fronts.DOOR).map(m => m.count); };
   const florists = sign('꽃집', 1), dentists = sign('바른치과', 2);
   assert.ok(florists[goodsAt.indexOf('flowerBuckets')] > stood && florists.filter(n => n).length === 1, `florists ${florists}`);
   assert.ok(dentists.every(n => !n), `dentists ${dentists}`);
@@ -208,6 +208,7 @@ assert.ok(nightC.slice(4, fronts.POLE).every(n => !n), 'goods are taken in at ni
   delete grp.children[0].userData.signInfo; layer.update(3, p);
   assert.deepEqual(layer.meshes.slice(4).map(m => m.count), dayC.slice(4), 'without signs the room decides');
   for (const [f, o] of GOODS) {
+    if (f.name === 'patchDoor') continue; // a door, below
     const [far, std, hi] = [0, 1, 2].map(l => shape(f, l, o));
     assert.ok(far.tris <= 400 && std.tris <= 3000 && hi.tris <= 6000 && far.tris < std.tris && std.tris < hi.tris, `${f.name} ${far.tris}/${std.tris}/${hi.tris}`);
     for (const k of [far, std, hi]) for (const v of k.v) assert.ok(Math.abs(v[0]) < .76 && v[1] > -.001 && v[1] < 1.7 && v[2] > .03 && v[2] < 1, `${f.name} stays in its place ${v.slice(0, 3)}`);
@@ -226,9 +227,18 @@ assert.ok(dayC[1] <= ph[2] && nightC[1] + nightC[2] <= ph[1], 'phase items only 
   assert.ok(doors.length > 20 && doors.every(it => it.bay));
   const known = new Set([...bays.values()].map(String));
   assert.ok(doors.every(it => known.has(String(it.bay))), 'doors use the bay numbers of the shader');
-  const shown = () => { const m = new THREE.Matrix4(); let n = 0; for (let i = 0; i < layer.meshes[0].count; i++) { layer.meshes[0].getMatrixAt(i, m); n += m.determinant() < 0; } return n; };
+  // Framed doors, and the frameless ones in their own mesh.
+  const shown = () => { const m = new THREE.Matrix4(); let n = layer.meshes[fronts.DOOR].count; for (let i = 0; i < layer.meshes[0].count; i++) { layer.meshes[0].getMatrixAt(i, m); n += m.determinant() < 0; } return n; };
   // Stair bays: an open doorway has no glass door, one with a door keeps it day and night.
   const shows = (it, night, rate) => it.stair ? it.stair[4] : !shuttered(...it.bay, 0, night, rate);
+  {
+    const { patchDoor, glassDoor, shape } = await import('../public/props/shop-alley-shapes.js'), size = k => [0, 1, 2].map(a => [Math.min(...k.v.map(v => v[a])), Math.max(...k.v.map(v => v[a]))]);
+    const [far, std, hi] = [0, 1, 2].map(l => shape(patchDoor, l)), [x, y, z] = size(hi), framed = size(shape(glassDoor, 2));
+    assert.ok(far.tris < 60 && std.tris <= shape(glassDoor, 1).tris && hi.tris <= shape(glassDoor, 2).tris, `frameless door ${far.tris}/${std.tris}/${hi.tris}`);
+    assert.ok(x[1] - x[0] <= framed[0][1] - framed[0][0] + 1e-9 && y[0] >= 0 && Math.abs(y[1] - framed[1][1]) < 1e-9 && z[0] > 0 && z[1] < .14, 'fits the opening of the framed door');
+    const bare = doors.filter(it => fronts.frameless(it.bay)).length / doors.length;
+    assert.ok(bare > .25 && bare < .55, `frameless share ${bare}`);
+  }
   assert.ok(doors.some(it => it.stair?.[4]) && doors.some(it => it.stair && !it.stair[4]));
   const count = (night, rate) => doors.filter(it => shows(it, night, rate)).length;
   streamer.relief = { night: { value: 0 } }; streamer.windowRates = [0, 0, 0, .93];

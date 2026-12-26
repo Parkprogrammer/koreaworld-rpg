@@ -1,5 +1,6 @@
 // S-Map 환경 컨트롤러: 시간대, 건물 투명화, 화질, F3 Zero-GC 성능 계측
 import * as THREE from './three-ns.js';
+import { registerCutaway } from './zero-hitch.js';
 import { SkyProbe } from './sky-probe.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { presetSun, nightMoon, daySun } from './sun-pos.js';
@@ -97,6 +98,9 @@ export function skyLock(presets, current, apply, offline) {
 }
 
 export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial, landmarks = null, onToast, here = null }) {
+  const surfaces = streamer?.mats;
+  registerCutaway([surfaces?.wall, surfaces?.glass, surfaces?.shop]);
+  registerCutaway([streamer?.hlod?.mat], .25);
   let qTok = 0, todIndex = 0, cutaway = false, quality = 'high', envRT = null, disposed = false;
   const skyglow = { value: 0 }, hAmt = { value: .08 }, ovc = { value: 0 }, airK = { value: 0 }, airC = { value: scene.fog?.color }; // colour of rain, snow or fog air, and the layer height over its length
   const su = sky.material.uniforms;
@@ -154,6 +158,10 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     envRT = pmrem.fromScene(envScene, 0, .1, 100, { size: probeSize() });
     scene.environment = envRT.texture;
   }
+
+  // The probe lives on the graphics card only. After a lost context everything stood in its shade until the weather or the hour changed.
+  const probeAgain = () => { if (envRT && !disposed) refreshProbe(); };
+  renderer.domElement?.addEventListener?.('webglcontextrestored', probeAgain);
 
   const _fg = new THREE.Color();
   let lab;
@@ -286,7 +294,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   const skyAt = q => { su.sunPosition.value.setFromSphericalCoords(1, d2r(q.phi), d2r(q.theta)); };
   // 그림자 대비(해 고도 15~40도에서 0~1, 밤 0)
   const dkOf = p => (1 - (p.nightFactor || 0)) * Math.min(1, Math.max(0, (90 - (p.lightPhi ?? p.phi) - 15) / 25));
-  function sunDrift(dt) {
+  function sunDrift(dt, faced) {
     if ((driftT += dt) < 3) return; driftT = 0;
     // 밤: 게임 시각의 달(nightMoon h). 뜨고 지는 때만 프리셋을 다시 깔고(밝기가 바뀜), 떠 있는 동안은 달빛 방향만 옮김
     if (!disposed && curP?.id === 'night' && sunAt?.moon && Number.isFinite(sunAt.lat)) {
@@ -300,9 +308,12 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (disposed || !driftRange(dp) || !sunAt?.real || curP.lightPhi !== undefined) return;
     const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
     const s = realSun(dp, sunAt.lat, sunAt.lon, gh); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;
+    // The sky light is rebuilt in one go (a cube of the sky and its blur, about 50 draws). Not in a frame that also drew a reflection face.
+    const anew = (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1 || (lowSun(curP) && (Math.abs(lateAt(s.alt) - late) > .08 || s.alt < 8 && s.alt > -1 && Math.abs(s.alt - (curP.alt ?? 9)) > (s.alt < 2.2 ? .5 : 1.5))));
+    if (anew && faced) { driftT = 3; return; }
     sunAt.alt = s.alt; sunAt.az = s.az; sunAt.h = gh;
     // 해 고도가 바뀌어 그림자 대비가 0.1 넘게 달라지면(겨울 오후 해가 낮아짐) 프리셋을 그 시각 해로 다시 깔아 빛 세기도 맞춤(가끔, 환경맵도 다시 구움)
-    if (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1 || (lowSun(curP) && (Math.abs(lateAt(s.alt) - late) > .08 || s.alt < 8 && s.alt > -1 && Math.abs(s.alt - (curP.alt ?? 9)) > (s.alt < 2.2 ? .5 : 1.5)))) { applyTod(todIndex); return; }
+    if (anew) { applyTod(todIndex); return; }
     sunDir.setFromSphericalCoords(1, d2r(Math.min(88, s.phi)), d2r(s.theta)); skyAt(s);
   }
   let B = null, ocv = 0, envO = 0, dsv = 0, dsy = false, envD = 0;
@@ -394,12 +405,14 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   }
 
   const dpr = adaptiveDpr(renderer);
-  function setQuality(level, automatic = false) {
+  // now: nothing has been drawn yet (src/main.js while loading). Then the new lights apply at once: preparing them first kept the old
+  // ones on while the new shaders were made, and everything else made in that time was built for the old ones too, never to be drawn.
+  function setQuality(level, automatic = false, now = false) {
     const previous = quality;
     const q = quality = QO.includes(level) ? level : 'high';
     if (B && !disposed && (previous === 'cinematic') !== (q === 'cinematic') && balanced(curP)) applyLighting(ocv, dsv);
     const [, cap, sm] = QUALITY[q];
-    dpr.set(Math.min(window.devicePixelRatio || 1, cap), automatic);
+    dpr.set(Math.min(window.devicePixelRatio || 1, globalThis.__koopLite?.cap?.() || cap), automatic);
     // 그림자를 켜고 끄면 모든 재질의 셰이더가 바뀐다. 바뀐 셰이더를 먼저 비동기로 컴파일한 뒤 적용해 한 프레임에 수십 개를 컴파일하는 멈춤을 막는다.
     renderer.shadowMap.never = q === 'low'; // src/zero-hitch.js warms one shadow variant only
     const sh = q !== 'low', tok = ++qTok, sw = v => { renderer.shadowMap.enabled = sun.castShadow = v; }, go = () => {
@@ -408,7 +421,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       if (envRT && !disposed && envRT.width !== probeSize()) refreshProbe();
       streamer?.setQuality(q === 'cinematic' ? 'ultra' : q);
     };
-    if (camera && sh !== renderer.shadowMap.enabled) { let p; sw(sh); try { p = renderer.compileAsync(scene, camera); } catch (e) {} sw(!sh); Promise.resolve(p).catch(() => {}).then(go); } else go();
+    if (camera && !now && sh !== renderer.shadowMap.enabled) { let p; sw(sh); try { p = renderer.compileAsync(scene, camera); } catch (e) {} sw(!sh); Promise.resolve(p).catch(() => {}).then(go); } else go();
     return q;
   }
   const cycleQuality = (levels = QO) => { const q = setQuality(levels[(levels.indexOf(quality) + 1) % levels.length]); onToast?.(`⚙️ 화질: ${QUALITY[q][0]}`); return q; };
@@ -447,7 +460,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       cloudShade();
     }
     fts[ftIdx] = dt * 1e3; ftIdx = (ftIdx + 1) % BUF; if (ftCount < BUF) ftCount++;
-    if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); moon.frame(camera); stars?.frame(camera, (renderer.getPixelRatio?.() || 1) * (renderer.viewScale || 1)); // 시작 때 위치가 아직 없으면 2초마다
+    if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } const faced = globalThis.__koopFaced; globalThis.__koopFaced = false; sunDrift(dt, faced); moon.frame(camera); stars?.frame(camera, (renderer.getPixelRatio?.() || 1) * (renderer.viewScale || 1)); // 시작 때 위치가 아직 없으면 2초마다
     const now = performance.now(); if (now - lastHud < 350) return;
     lastHud = now;
     if (perfVis && hudEl) {
@@ -463,6 +476,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (disposed) return; disposed = true;
     if (import.meta.env?.DEV) lab?.dispose();
     if (envRT) { if (scene.environment === envRT.texture) scene.environment = null; envRT.dispose(); envRT = null; }
+    renderer.domElement?.removeEventListener?.('webglcontextrestored', probeAgain);
     pmrem.dispose(); scene.remove(moon.mesh); moon.dispose(); if (stars) { scene.remove(stars.points); stars.dispose(); }
     envScene.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
   }
