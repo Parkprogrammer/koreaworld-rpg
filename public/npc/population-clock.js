@@ -84,6 +84,7 @@ function homeDay(v, walk, outs, from) {
 }
 // dow: 0 일요일 ~ 6 토요일. 없으면 평일은 일하는 날, 쉬는 날은 일요일로 본다
 export function schedule(code, day, weekend, vacation, dow) {
+  if (farmer(code)) return farmDay(code, day, weekend, dow);
   if (shiftOf(code) && !walker(code)) return shiftDay(code, day, weekend, dow);
   const work = works(code, weekend, dow), role = work ? 1 : (code >> 6) & 3, v = (code + day * 13) & 63;
   // w: 날마다 다른 0~63. v는 부호를 따라 고르게 늘어나 나서는 시(時)와 맞물리므로 따로 섞는다
@@ -104,6 +105,26 @@ export function schedule(code, day, weekend, vacation, dow) {
   }
   const walk = morningWalk(code, v);
   return weekend ? homeDay(v, walk, [WEEKEND_OUT.o1, WEEKEND_OUT.o2], 28) : homeDay(v, walk, WEEKDAY_OUT, 32);
+}
+
+// 농부의 하루. 역할 2(학생)에 저녁조 부호를 적어 나타낸다. 누구인지는 scripts/bake-work-hours.mjs가 정한다.
+//   하루 농사일: 농번기 6.7시간, 농한기 3.2시간(한국농촌경제연구원 농촌 주민 조사, 농사짓는 응답자 385명). 2023년 여성농업인 실태조사도 여성 6.2와 2.9, 남성 7.2와 3.6시간이다.
+//   농번기는 4 ~ 10월, 농한기는 11 ~ 3월(통계청 고용동향의 구분). 점심은 집에서 먹고, 6 ~ 8월에는 한낮 더위를 피해 늦게 다시 나간다.
+//   시각과 한 주에 하루 쉬는 것은 추정이다. 예전엔 농부도 회사원처럼 1년 내내 평일에 9.6시간씩 일하고 주말에 쉬었다
+export const FARM_BUSY = [90, 304], FARM_HOT = [151, 243];
+export const farmer = code => shiftOf(code) === LATE && ((code >> 6) & 3) === 2;
+function farmDay(code, day, weekend, dow) {
+  const v = (code + day * 13) & 63, u = (v * 27 + 5) & 63, off = (code & 63) % 7, inside = ([a, b]) => day >= a && day < b;
+  // 일요일에 쉬는 사람이 가장 많다: 일곱 가운데 셋은 일요일, 넷은 월요일부터 목요일에 하루
+  const free = off < 3 ? 0 : off - 2, busy = inside(FARM_BUSY);
+  if (Number.isInteger(dow) ? dow === free : weekend && !free) return homeDay(v, [], weekend ? [WEEKEND_OUT.o1, WEEKEND_OUT.o2] : WEEKDAY_OUT, 32);
+  // [나가는 칸, 돌아오는 칸]: 오전과 오후
+  const am = busy ? [24 + v % 6, 41 + (u >> 2) % 4] : [36 + v % 5, 42 + (u >> 2) % 4], back = busy ? inside(FARM_HOT) ? 63 : 57 : 56;
+  const pm = [back + (v >> 2) % 4, back + (busy ? 11 : 7) + (u >> 4)], rows = [];
+  for (const [a, b] of [am, pm]) rows.push([a - 1, HOME], [a, LEAVE], [b, WORK], [b + 1, RETURN]);
+  // 저녁 볼일은 다른 일꾼과 같은 몫
+  if (v % 3 === 0) { const out = pm[1] + 5 + (u >> 3) % 4; rows.push([out, HOME], [out + 3 + (u >> 4), OUT]); }
+  return [...rows, [96, HOME]];
 }
 
 // One resident's day as routine rows: [from h, to h, activity, place, crowd, indoors, activity]
