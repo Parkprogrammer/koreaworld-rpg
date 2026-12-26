@@ -8,7 +8,7 @@ import { create as ikseon } from '../public/visit/ikseon.js';
 import { create as insadong } from '../public/visit/insadong.js';
 
 const scene = new THREE.Scene(), pos = new THREE.Vector3(), flush = () => new Promise(r => setImmediate(r));
-const old = ['__game', '__god', 'document', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame']
+const old = ['__game', '__koopSfx', '__god', 'document', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame']
   .map(k => [k, globalThis[k]]);
 const sites = PLACES.slice(), timers = new Map(), warn = console.warn;
 const tick = (dt = 1) => scene.userData.nearby?.step(dt, pos);
@@ -122,6 +122,21 @@ try {
     assert.equal(await request, false); assert.equal(debit, 100);
     await run(); assert.equal(attempts, calls); delete game.st.metro;
   }
+  // A completed reward belongs to the original player. Its sound belongs to the visit.
+  const earned = [], sounds = [], earning = kit('east');
+  globalThis.__koopSfx = { cue: name => sounds.push(name) };
+  game.ensureQuests = async () => { await wallet.promise; return { addXp(xp, won) { earned.push([xp, won]); } }; };
+  wallet = Promise.withResolvers();
+  const staleReward = earning.reward(7, 300);
+  game.npc.life.n.uuid = 'other'; wallet.resolve(); await staleReward;
+  assert.deepEqual(earned, []); assert.deepEqual(sounds, []);
+  await earning.reward(8, 200);
+  assert.deepEqual(earned, [[8, 200]]); assert.deepEqual(sounds, ['reward']);
+  wallet = Promise.withResolvers();
+  const won = earning.reward(9, 100);
+  earning.clear(); wallet.resolve(); await won;
+  await earning.reward(10, 1000);
+  assert.deepEqual(earned, [[8, 200], [9, 100]]); assert.deepEqual(sounds, ['reward']);
   delete game.ensureQuests; delete game.npc;
   // 인사동의 모의 벽 앞에 노점을 놓고 익선동의 기존 식탁에서도 손님이 오가는지 본다.
   const wall = { x0: 615, x1: 635, z0: -812, z1: -794, top: 7, pts: [619, -812, 635, -799, 631, -794, 615, -807] };

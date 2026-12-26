@@ -1,5 +1,5 @@
 // What the modules of this folder share: map to world, one merged mesh from simple shapes, people, money, words, saved progress.
-import { visitor } from '../lib/visitor.js';
+import { samePlayer, visitor } from '../lib/visitor.js';
 import { loadPerson, releaseCitizen, keepDoing } from '../npc/citizen-double.js';
 
 import { xz } from './places.js';
@@ -66,7 +66,13 @@ export function makeKit({ THREE, scene, place }) {
       if (!q?.addWon) return false;
       return (q.stats?.().won ?? 0) >= won && q.addWon(-won) !== false;
     },
-    async reward(xp, won = 0) { (await G().ensureQuests?.().catch(() => null))?.addXp?.(xp, won); globalThis.__koopSfx?.cue?.('reward', .4); },
+    async reward(xp, won = 0) {
+      const current = visitor(K);
+      if (!current()) return;
+      const owns = samePlayer(K), q = await G().ensureQuests?.().catch(() => null);
+      if (!owns() || !q?.addXp || q.addXp(xp, won) === false) return;
+      if (current()) globalThis.__koopSfx?.cue?.('reward', .4);
+    },
     /** progress of the current body, kept in the god save under `visit`. Change it, then call K.save() */
     get kept() { const s = (globalThis.__god ||= { s: {}, sv() {} }).s; s.visit ||= {}; return s.visit[place.id] ||= {}; },
     save: () => globalThis.__god?.sv?.(),

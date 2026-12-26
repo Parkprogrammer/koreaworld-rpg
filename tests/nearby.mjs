@@ -69,8 +69,9 @@ try {
 
 // A real street registry must not pull in the 3D kits or activities on the other side of the country.
 const { registerHooks } = await import('node:module');
+const root = new URL('../public/', import.meta.url).href, savedDocument = globalThis.document;
 const loaded = new Set(), hooks = registerHooks({ load(url, ctx, next) {
-  loaded.add(url.split('/').at(-1));
+  if (url.startsWith(root)) loaded.add(url.slice(root.length));
   return next(url, ctx);
 } });
 try {
@@ -82,11 +83,25 @@ try {
   for (let i = 0; i < 3600; i++) farScene.userData.nearby.step(1 / 60, away);
   assert.equal(region.live.size, 0);
   assert.equal(interact.prompts.length, 0);
-  for (const name of ['kit', 'citizen-double', ...PLACES.map(p => p.id)]) {
-    assert(!loaded.has(name + '.js'), name);
+  assert.ok(PLACES.length >= 17);
+  // Include nested locations whose entry points have the same basename as the registry.
+  assert.deepEqual([...loaded].sort(), ['visit/east/list.js', 'visit/index.js', 'visit/places.js']);
+  const { EAST } = await import('../public/visit/east/list.js');
+  globalThis.document ??= { baseURI: root };
+  for (const [id] of EAST) {
+    const { x, z, r } = PLACES.find(p => p.id === id);
+    const move = d => farScene.userData.nearby.step(.01, Object.assign(away, { x: x + d, z }));
+    move(0); assert.deepEqual([...region.live.keys()], [id]);
+    move(1.1 * r); assert.equal(region.live.size, 1);
+    move(1.3 * r); assert.equal(region.live.size, 0);
   }
+  // All seven imports may complete after departure. No models or prompts may attach.
+  await Promise.all([...EAST.map(p => p[4]()), import('../public/visit/kit.js')]);
+  assert.equal(region.live.size, 0);
+  assert.deepEqual(interact.ask(), []);
   region.dispose(); assert.equal(farScene.userData.nearby, undefined);
 } finally {
   hooks.deregister();
+  if (savedDocument === undefined) delete globalThis.document; else globalThis.document = savedDocument;
   if (saved === undefined) delete globalThis.__game; else globalThis.__game = saved;
 }
