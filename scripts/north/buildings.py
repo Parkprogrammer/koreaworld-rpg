@@ -55,6 +55,21 @@ SONGDOWON_HEIGHT = {
 # https://www.bulkyo21.com/news/articleView.html?idxno=51670
 RYONGTONG_EAST = {'w1121007713': 6.0, 'w1121007720': 5.5, 'w1121007721': 6.0, 'w1121007722': 5.5}
 RYONGTONG_UPHILL = {'w1121007708': 5.0, 'w1121007709': 5.0, 'w1121007710': 6.5}
+# Three groups on each side of the seaward approach to Pohang Plaza.
+# The two leading drums show about thirteen horizontal bands. Step the
+# adjoining wings down as in the view from the crossing. Heights behind
+# them are estimates as well. Keep the wavy low podium at its own height.
+# https://koryogroup.com/travel-guide/chongjin-central-square-north-korea-travel-guide
+POHANG_ROWS = {
+    'w739667796': 40.5, 'w739667797': 37.5,
+    'w1150527798': 34.5, 'w739667799': 31.5,
+    'w1150527797': 34.5, 'w1150527796': 31.5,
+    'w1083515283': 40.5, 'w1083515284': 37.5, 'w1083515285': 37.5,
+    'w1150527803': 34.5, 'w1150527805': 31.5, 'w1150527804': 31.5,
+    'w1150527800': 34.5, 'w1150527802': 28.0, 'w1150527801': 31.5,
+    # A 125 m match behind the west row. Keep it below the front drum.
+    'w134112908': 34.5,
+}
 # The ridge above Sungyang has no tall silhouette in the gate views.
 # The winter Sentinel-2 scenes do not resolve floors. Keep both footprints
 # and use low-rise estimates only in place of the high raster matches.
@@ -118,6 +133,13 @@ def height_of(t, area, estimated, prior, fid=None):
         return 3.5, 'outbuilding'
     if fid in SONGDOWON_HEIGHT:
         return SONGDOWON_HEIGHT[fid], 'photoEstimate'
+    if fid in POHANG_ROWS:
+        return POHANG_ROWS[fid], 'photoEstimate'
+    # The 235 m strip west of the seafront has a 135 m global match.
+    # No comparable tower shadow in the 2025 or 2026 overhead views.
+    # Use the large-building fallback of its neighbours for this strip.
+    if fid == 'w104016147' and prior and prior > 24 and not estimated:
+        return 10, 'size'
     if estimated:
         return estimated, 'calibrated'
     if prior and prior > 24 and fid in TOKWON_CAMPUS:
