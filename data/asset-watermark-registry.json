@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3167,
-  "layer2Assets": 3062,
+  "totalAssets": 3169,
+  "layer2Assets": 3064,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -15008,6 +15008,64 @@
       "matchRate": 1,
       "zScore": 29.7489,
       "tris": 13952
+    },
+    {
+      "path": "models/heroes/chuncheon-songam-ballpark.glb",
+      "watermarkId": "models/heroes/chuncheon-songam-ballpark.glb",
+      "sha256": "3f05dd9bca9a6beda92aa283e182f1e6e6527996441391ef74b13e3ca3067311",
+      "bytes": 270328,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 620,
+      "matchedBits": 620,
+      "matchRate": 1,
+      "zScore": 24.8998,
+      "tris": 6303,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00273833736296623,
+            0.00273833736296623,
+            0.00273833736296623
+          ],
+          "t": [
+            -6.030925750732422,
+            13.75,
+            12.688770294189453
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/chuncheon-songam-stadium.glb",
+      "watermarkId": "models/heroes/chuncheon-songam-stadium.glb",
+      "sha256": "b0635d0f94729d1a0421b3eff6bd559b41f68fdf85ec7d602d75985a1a2996f7",
+      "bytes": 408696,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 942,
+      "matchedBits": 919,
+      "matchRate": 0.975584,
+      "zScore": 29.1933,
+      "tris": 9375,
+      "quantTransforms": [
+        {
+          "s": [
+            0.003335710200063731,
+            0.003335710200063731,
+            0.003335710200063731
+          ],
+          "t": [
+            -5.157382965087891,
+            15.149999618530273,
+            0.3000030517578125
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/chuncheon-station.glb",
