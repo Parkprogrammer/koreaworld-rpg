@@ -171,6 +171,15 @@ assert(!unique.has(0));
   assert.equal(censusCitizen({...row,id:5,name:'김서준',female:false,spouse:6}).displayName,'김서준');
   assert.equal(ownSurname(5,'남궁서연').slice(1),'서연'); assert.equal(ownSurname(5,'선우진').slice(1),'우진');
 }
+// 아이의 이름은 태어난 해에 많이 지은 이름이다 (kid-names.js, 대법원 출생신고 이름 순위). 성과 어른의 이름은 그대로다
+{
+  const row={plan:[],members:4,job:'',school:1,anchors:{home:{label:'서울 마포구 합정동'},work:{label:'초등학교'}}}, given=(age,female,name='김유진')=>{ const c={}; for (let id=1;id<=8000;id++) { const n=censusCitizen({...row,id,age,female,name}).displayName; assert.equal(n[0],'김'); c[n.slice(1)]=(c[n.slice(1)]||0)+1; } return Object.entries(c).sort((a,b)=>b[1]-a[1]); };
+  assert(given(2,true).slice(0,2).every(([n])=>['이서','서아'].includes(n))); assert.equal(given(15,false,'김지훈')[0][0],'민준');
+  assert(!given(2,true).some(([n])=>n==='유진'), 'a name of another generation'); assert(given(2,true,'김보름').some(([n,k])=>n==='보름' && k>7000), 'a rare name stays');
+  assert.equal(censusCitizen({...row,id:9,age:20,female:true,name:'김유진'}).displayName,'김유진');
+  assert.equal(censusCitizen({...row,id:9,age:3,female:true,name:'남궁유진'}).displayName.slice(0,2),'남궁');
+  const [a,b]=[21,22].map(id=>censusCitizen({...row,id,mother:7,age:7,female:true,name:'김유진'}).displayName); assert.notEqual(a,b,'siblings');
+}
 // 정장이나 재킷은 사무직의 출퇴근길과 점심에 남 45.8 %, 여 36.7 %(잡코리아 2018, 직장인 1,117명). 볼일을 보거나 일하지 않는 사람은 거의 평상복이다
 {
   const share=(...a)=>{ let n=0; for (let id=1;id<=8000;id++) n+=inSuit(id,...a); return n/8000; }, near=(a,b,w)=>assert(Math.abs(a-b)<.02,w+' '+a);
