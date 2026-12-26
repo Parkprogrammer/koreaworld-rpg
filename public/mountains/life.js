@@ -36,7 +36,8 @@ export function createLife({ THREE, env, scene }) {
       const t = top(P, 420); if (t?.id !== here?.id) { leave(); here = t; if (t) { valley = min(...[0, 1, 2, 3, 4, 5, 6, 7].map(i => env.H(t.x + 1800 * Math.sin(i * .785), t.z + 1800 * Math.cos(i * .785)))); if (!t.p.parts.bare) hiker = createHiker(K, t, gentle(env.H, t.x, t.z), env.free); } }
       else if (t) here = t; if (!here) { fog = 0; return; }
       const d = today(), h = hour(), W = G().weather, far = hypot(here.x - P.x, here.z - P.z), rest = resting({ hour: h, month: d.m, weekend: d.week % 6 === 0, mode: W?.mode, temp: tempAt(here.y), fame: FAMOUS.has(here.id) ? 1.2 : .7 });
-      hiker?.want(rest, d.no, far); stood = K.onFoot() && onTop(P, here) ? stood + 1 : 0; if (stood === 4) reach(here.p); // two seconds on the top
+      hiker?.want(rest && !env.low, d.no, far); // on low settings one person is half a millisecond a frame: the top stays empty
+      stood = K.onFoot() && onTop(P, here) ? stood + 1 : 0; if (stood === 4) reach(here.p); // two seconds on the top
       fog = P.y > here.y - 150 && cloudMorning(d.no, here.i, d.m) ? cloudSea({ hour: h, month: d.m, clear: (W?.mode || 'clear') === 'clear', wind: wind().ms, wet: W?.wet || 0, top: here.y }) : 0;
     },
     /** every frame while something here moves */
