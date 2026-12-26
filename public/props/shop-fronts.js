@@ -316,7 +316,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       all.forEach((m, t) => m.material.emissive?.setRGB(...SPILL_TINT.map(c => c * SPILL[t] * night)));
       const h = clockHour();
       for (const it of placed) {
-        if (garages.at(it.x, it.z)) continue; // an open work bay with its own shutter and goods
+        if (garages.at(it.x, it.z) || globalThis.__storefronts?.guest?.at(it.x, it.z)) continue; // an open work bay with its own shutter and goods, or a motel (props-ext/motels.js)
         const always = coins.at(it.x, it.z); // a coin laundry: lit all night, no shutter
         if (always && it.t === 1) continue;
         const open = h === null || !it.ph || isOpen(h, closesAt(shopKey(it), true));
