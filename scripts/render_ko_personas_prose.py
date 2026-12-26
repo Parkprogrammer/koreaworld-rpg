@@ -143,6 +143,7 @@ LIFE_STAGES: tuple[str, ...] = (
     "jobseeker",
     "homemaker",
     "retired_senior",
+    "adult_break",
 )
 
 VOICE_STYLES: tuple[str, ...] = (
@@ -232,6 +233,10 @@ CAREER_GOAL_CATALOG: tuple[str, ...] = (
     "건강을 지키며 오래 일하기",            # 30
     "무리 없는 일과와 생활비 보탬",         # 31
     "동네 일터 유지와 활력 지키기",         # 32
+    # 33..35: adult_break (age 19..59, lfp == 3, non-student, non-homemaker)
+    "생활 리듬 회복과 진로 재정비",         # 33
+    "건강 회복과 새 일자리 탐색",           # 34
+    "자기 계발과 새 출발 기반 마련",        # 35
 )
 
 BEHAVIORAL_HISTORY_DOMAINS: tuple[str, ...] = (
@@ -387,6 +392,12 @@ CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\ufeff]")
 ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200d\ufeff]")
 TRAILING_PUNCT_RE = re.compile(r"[)'\"\]}.,!?]+$")
 MULTI_SPACE_RE = re.compile(r"\s+")
+HANGUL_FILLER_CPS: frozenset[int] = frozenset({0x115F, 0x1160, 0x3164, 0xFFA0})
+COPRIME_STEPS_15: tuple[int, ...] = (1, 2, 4, 7, 8, 11, 13, 14)
+PRESCHOOL_SAFE_HOBBIES: tuple[str, ...] = (
+    "독서", "음악감상", "반려동물", "영화", "여행", "캠핑", "사진",
+)
+PRESCHOOL_SAFE_HOBBY_SET: frozenset[str] = frozenset(PRESCHOOL_SAFE_HOBBIES)
 
 DIGIT_BATCHIM: dict[str, int] = {
     "0": 1,  # 영
@@ -429,25 +440,35 @@ def to_well_formed(raw: Any) -> str:
 
 
 def normalize_name_for_blocklist(name: Any) -> str:
-    """Exact parity with pgm-korea.mjs isBlockedPublicFigureName normalization."""
+    """Normalize name string for blocklist lookup (strips Cf, M*, Hangul fillers, P*, S*, whitespace)."""
     if not isinstance(name, str):
         return ""
     s = to_well_formed(name)
     out_chars: list[str] = []
     for ch in s:
         cp = ord(ch)
-        if cp == 0x034F or (0xFE00 <= cp <= 0xFE0F) or (0x200B <= cp <= 0x200D) or cp == 0xFEFF:
+        if (
+            cp == 0x034F
+            or cp in HANGUL_FILLER_CPS
+            or (0xFE00 <= cp <= 0xFE0F)
+            or (0xE0100 <= cp <= 0xE01EF)
+            or (0x200B <= cp <= 0x200D)
+            or cp == 0xFEFF
+        ):
             continue
         if cp <= 0x1F or (0x7F <= cp <= 0x9F):
             continue
         if ch.isspace():
             continue
         cat = unicodedata.category(ch)
-        if cat == "Cf" or cat.startswith("P") or cat.startswith("S"):
+        if cat == "Cf" or cat.startswith("M") or cat.startswith("P") or cat.startswith("S"):
             continue
         out_chars.append(ch)
     compact = unicodedata.normalize("NFC", "".join(out_chars))
-    compact = "".join(ch for ch in compact if unicodedata.category(ch) != "Mn")
+    compact = "".join(
+        ch for ch in compact
+        if ord(ch) not in HANGUL_FILLER_CPS and not unicodedata.category(ch).startswith("M")
+    )
     compact = unicodedata.normalize("NFC", compact).strip()
     return compact
 
@@ -470,7 +491,7 @@ def scrub_text(raw: Any, max_len: int = 260) -> str:
 
 
 def last_jongseong(word: Any) -> int:
-    s = TRAILING_PUNCT_RE.sub("", to_well_formed(word).strip())
+    s = unicodedata.normalize("NFC", TRAILING_PUNCT_RE.sub("", to_well_formed(word).strip()))
     if not s:
         return 0
     ch = s[-1]
@@ -553,7 +574,7 @@ def resolve_korean_name(
         slot0 = mix32(aid ^ 0x9E3779B9) % 15
 
     pool = GIVEN_NAMES_BUCKETS[bucket_idx][1]
-    step = 1 + (mix32(aid ^ 0x243F6A88) % 14)
+    step = COPRIME_STEPS_15[mix32(aid ^ 0x243F6A88) % len(COPRIME_STEPS_15)]
     for attempt in range(len(pool)):
         cand_given = pool[(slot0 + attempt * step) % len(pool)]
         full = surname + cand_given
@@ -689,6 +710,8 @@ def _end(text: str, polite: bool) -> str:
             return t[:-2] + "뤄요."
         if t.endswith("노린다"):
             return t[:-2] + "려요."
+        if t.endswith("돌린다"):
+            return t[:-2] + "려요."
         if t.endswith("꿈꾼다"):
             return t[:-2] + "꿔요."
         if t.endswith("찾는다"):
@@ -711,7 +734,7 @@ def _end(text: str, polite: bool) -> str:
             return t[:-2] + "워요."
         if t.endswith("꾀한다"):
             return t[:-2] + "해요."
-        if t.endswith("나아간다"):
+        if t.endswith("간다"):
             return t[:-2] + "가요."
         if t.endswith("이다"):
             stem = t[:-2]
@@ -756,9 +779,16 @@ def _decode_hobbies(hobby_mask: int, primary_id: int | None, secondary_id: int |
         h1 = HOBBY_TAGS[secondary_id]
     else:
         h1 = next((HOBBY_TAGS[b] for b in bits if HOBBY_TAGS[b] != h0), "음악감상" if h0 != "음악감상" else "독서")
-    # Extra defense for minors
-    if age < 19:
+    # Strict age-appropriate guards
+    if age <= 6:
+        if h0 not in PRESCHOOL_SAFE_HOBBY_SET:
+            h0 = "독서"
+        if h1 not in PRESCHOOL_SAFE_HOBBY_SET or h1 == h0:
+            h1 = "음악감상" if h0 != "음악감상" else "반려동물"
+    elif age < 19:
         forbidden_minor = {"골프", "주식투자", "부동산관심", "육아커뮤니티"}
+        if age < 10:
+            forbidden_minor = forbidden_minor | {"어학공부", "자격증", "봉사활동", "동호회"}
         if h0 in forbidden_minor:
             h0 = "독서"
         if h1 in forbidden_minor or h1 == h0:
@@ -768,10 +798,14 @@ def _decode_hobbies(hobby_mask: int, primary_id: int | None, secondary_id: int |
 
 def _decode_skills(skill_mask: int, life_stage_id: int) -> tuple[str, str]:
     bits = [i for i in range(32) if (skill_mask >> i) & 1]
+    if life_stage_id == 0:
+        # Never emit club collaboration ("동아리 협업 활동", bit 31) for preschoolers
+        safe_bits = [b for b in bits if b in (29, 27, 30)]
+        if len(safe_bits) >= 2:
+            return SKILL_CATALOG_32[safe_bits[0]], SKILL_CATALOG_32[safe_bits[1]]
+        return "기초 읽기 놀이", "건강 걷기 관리"
     if len(bits) >= 2:
         return SKILL_CATALOG_32[bits[0]], SKILL_CATALOG_32[bits[1]]
-    if life_stage_id == 0:
-        return "기초 읽기 놀이", "동아리 협업 활동"
     if life_stage_id in (1, 2, 3):
         return "교과 기초 탐구", "동아리 협업 활동"
     if life_stage_id == 4:
@@ -782,6 +816,8 @@ def _decode_skills(skill_mask: int, life_stage_id: int) -> tuple[str, str]:
         return "가계 예산 관리", "돌봄 일정 조율"
     if life_stage_id == 10:
         return "건강 걷기 관리", "지역 봉사 참여"
+    if life_stage_id == 11:
+        return "가계 예산 관리", "건강 걷기 관리"
     return "디지털 도구 활용", "민원 응대"
 
 
@@ -806,9 +842,10 @@ def _format_place(sido_id: int, district_name: str | None) -> str:
     if "-" in d:
         parts = [p.strip() for p in d.split("-", 1)]
         if len(parts) == 2 and parts[1]:
-            if parts[0] == prov:
-                return f"{prov} {parts[1]}"
-            return f"{prov} {parts[1]}"
+            sub = parts[1]
+            if sub.startswith(prov):
+                return sub
+            return f"{prov} {sub}"
     if d.startswith(prov):
         return d
     return f"{prov} {d}"
@@ -898,7 +935,41 @@ def _infer_life_stage(age: int, lfp_status: int, marital_id: int, hh_size: int, 
         return 8
     if marital_id == 1 and hh_size >= 2 and age < 65:
         return 9
-    return 10
+    if age >= 60:
+        return 10
+    return 11
+
+
+def _default_career_goal_for_stage(
+    life_stage_id: int,
+    age: int,
+    marital_id: int,
+    hh_size: int,
+    housing_tenure_id: int,
+    nseed: int,
+) -> int:
+    if life_stage_id in (0, 1, 2, 3):
+        return life_stage_id
+    if life_stage_id == 4:
+        return (4, 5, 6)[nseed % 3]
+    if life_stage_id == 5:
+        opts = (20, 22) if housing_tenure_id == 0 else (19, 20, 21, 22)
+        return opts[nseed % len(opts)]
+    if life_stage_id == 6:
+        opts = (23, 24, 25, 26) if (marital_id == 1 and hh_size >= 3) else (23, 25, 26)
+        return opts[nseed % len(opts)]
+    if life_stage_id == 7:
+        opts = (27, 28, 29) if age < 65 else (30, 31, 32)
+        return opts[nseed % len(opts)]
+    if life_stage_id == 8:
+        opts = (7, 8, 9) if age < 35 else (10, 11, 12)
+        return opts[nseed % len(opts)]
+    if life_stage_id == 9:
+        opts = (13, 14, 15) if (marital_id == 1 and hh_size >= 3) else (13, 14)
+        return opts[nseed % len(opts)]
+    if life_stage_id == 10:
+        return (16, 17, 18)[nseed % 3]
+    return (33, 34, 35)[nseed % 3]
 
 
 def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
@@ -947,15 +1018,41 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
     hobby_mask = int(row.get("hobby_mask_clean", row.get("hobby_mask", 0)) or 0)
     skill_mask = int(row.get("skill_mask", 0) or 0)
     civic_role_id = int(row.get("civic_role_id", 5) or 5)
-    career_goal_id = int(row.get("career_goal_id", 0) or 0)
     digital_ai_2025 = float(row.get("digital_ai_2025", 0.2) or 0.0)
     shortform_2025 = float(row.get("shortform_2025", 0.6) or 0.0)
 
     nseed = int(row.get("narrative_seed", mix32(aid ^ 0xA5A55A5A))) & 0xFFFFFFFF
     voice_style_id = int(row.get("voice_style_id", nseed & 3)) & 3
-    life_stage_id = int(row.get("life_stage_id", _infer_life_stage(age, lfp_status, marital_id, hh_size, edu_id)))
-    if age < 19:
-        life_stage_id = _infer_life_stage(age, lfp_status, marital_id, hh_size, edu_id)
+    inferred_stage = _infer_life_stage(age, lfp_status, marital_id, hh_size, edu_id)
+    raw_stage = row.get("life_stage_id")
+    if raw_stage is None:
+        life_stage_id = inferred_stage
+    else:
+        life_stage_id = int(raw_stage)
+        if age < 19:
+            life_stage_id = inferred_stage
+        elif life_stage_id < 4 or life_stage_id >= len(LIFE_STAGES):
+            life_stage_id = inferred_stage
+        elif life_stage_id == 10 and age < 60:
+            life_stage_id = inferred_stage
+
+    raw_goal = row.get("career_goal_id")
+    default_goal = _default_career_goal_for_stage(
+        life_stage_id, age, marital_id, hh_size, housing_tenure_id, nseed
+    )
+    if raw_goal is None:
+        career_goal_id = default_goal
+    else:
+        career_goal_id = int(raw_goal)
+        if age < 19:
+            career_goal_id = life_stage_id
+        elif (
+            career_goal_id < 4
+            or career_goal_id >= len(CAREER_GOAL_CATALOG)
+            or (age < 60 and career_goal_id in (16, 17, 18))
+        ):
+            career_goal_id = default_goal
+
     work_frame_id = int(row.get("work_frame_id", (nseed >> 4) & 7)) & 7
     daily_rhythm_id = int(row.get("daily_rhythm_id", (nseed >> 8) & 7)) & 7
     civic_stance_id = int(row.get("civic_stance_id", civic_role_id % 6)) % 6
@@ -981,7 +1078,12 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
     if htype == "원룸고시원" and (hh_size > 1 or housing_tenure_id in (0, 3)):
         htype = "연립다세대"
     tenure_ko = HOUSING_TENURES[housing_tenure_id] if 0 <= housing_tenure_id < len(HOUSING_TENURES) else "월세"
-    house = f"{tenure_ko} {htype}" if housing_tenure_id in (0, 1, 2) else f"가족 거주 {htype}"
+    if housing_tenure_id in (0, 1, 2):
+        house = f"{tenure_ko} {htype}"
+    elif hh_size == 1:
+        house = f"공공임대 {htype}"
+    else:
+        house = f"가족 거주 {htype}"
     if age < 19:
         house = f"가족과 사는 {htype}"
 
@@ -992,7 +1094,7 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
         age,
     )
     sk0, sk1 = _decode_skills(skill_mask, life_stage_id)
-    goal = CAREER_GOAL_CATALOG[career_goal_id] if 0 <= career_goal_id < len(CAREER_GOAL_CATALOG) else CAREER_GOAL_CATALOG[0]
+    goal = CAREER_GOAL_CATALOG[career_goal_id]
     temp_clause = _temperament_clause(b5, h2_hash)
     flavor = LOCAL_FLAVORS[local_flavor_id]
 
@@ -1001,12 +1103,21 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
     # ------------------------------------------------------------------
     if age < 19:
         stage_title = ("미취학 어린이", "초등학생", "중학생", "고등학생")[min(3, life_stage_id)]
-        s1_pool = [
-            f"{birth_year}년생 {josa(full_name, '은/는')} {place} {htype}에서 {hh_size}인 가족과 자라는 {stage_title}이다.",
-            f"{place} {flavor} {htype}에 사는 {birth_year}년생 {josa(full_name, '은/는')} {hh_size}인 가정의 {stage_title}이다.",
-            f"{birth_year}년 태어난 {josa(full_name, '은/는')} {place} {htype}에서 가족과 함께 지내는 {stage_title}이다.",
-            f"{place} {htype}에서 생활하는 {birth_year}년생 {josa(full_name, '은/는')} 밝은 {stage_title}이다.",
-        ]
+        if hh_size >= 2:
+            s1_pool = [
+                f"{birth_year}년생 {josa(full_name, '은/는')} {place} {htype}에서 {hh_size}인 가족과 자라는 {stage_title}이다.",
+                f"{place} {flavor} {htype}에 사는 {birth_year}년생 {josa(full_name, '은/는')} {hh_size}인 가정의 {stage_title}이다.",
+                f"{birth_year}년 태어난 {josa(full_name, '은/는')} {place} {htype}에서 가족과 함께 지내는 {stage_title}이다.",
+                f"{place} {htype}에서 생활하는 {birth_year}년생 {josa(full_name, '은/는')} 밝은 {stage_title}이다.",
+            ]
+        else:
+            solo_minor_desc = "가족 돌봄을 받는" if age < 13 else "기숙 생활을 하는"
+            s1_pool = [
+                f"{birth_year}년생 {josa(full_name, '은/는')} {place} {htype}에서 지내는 {stage_title}이다.",
+                f"{place} {flavor} {htype}에 사는 {birth_year}년생 {josa(full_name, '은/는')} {solo_minor_desc} {stage_title}이다.",
+                f"{birth_year}년 태어난 {josa(full_name, '은/는')} {place} {htype}에서 생활하는 {stage_title}이다.",
+                f"{place} {htype}에서 생활하는 {birth_year}년생 {josa(full_name, '은/는')} 밝은 {stage_title}이다.",
+            ]
         s1 = _end(s1_pool[h1_hash % len(s1_pool)], polite)
         if age <= 6:
             s2_raw = f"{temp_clause} 가족과 그림책, {josa(h0, '을/를')} 즐긴다."
@@ -1018,7 +1129,14 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
         persona = _pick_first_fit([f"{s1} {s2}", f"{s1_short} {s2}", f"{s1_short} {s2_short}"], 125)
     else:
         edu_short = ("초등", "초등", "중등", "고졸", "전문대", "대졸", "대학원")[min(6, max(0, edu_id))]
-        marital_ko = MARITAL_NAMES[marital_id] if 0 <= marital_id < len(MARITAL_NAMES) else "미혼"
+        if marital_id == 0:
+            marital_ko = "미혼"
+        elif marital_id == 1:
+            marital_ko = "기혼"
+        elif marital_id == 2:
+            marital_ko = "사별" if (age >= 68 or (age >= 58 and (h1_hash & 1) == 1)) else "이혼"
+        else:
+            marital_ko = "미혼"
         if hh_size == 1:
             living = "혼자 지내는" if age >= 60 else "혼자 사는"
         else:
@@ -1027,7 +1145,8 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
             "대학생" if life_stage_id == 4 else
             "구직자" if life_stage_id == 8 else
             "주부" if life_stage_id == 9 else
-            "은퇴 주민"
+            "은퇴 주민" if life_stage_id == 10 else
+            "휴식기 주민"
         )
         s1_pool = [
             f"{birth_year}년생 {josa(full_name, '은/는')} {place} {house}에서 {living} {edu_short} {marital_ko} 주민이다.",
@@ -1048,21 +1167,22 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
     # ------------------------------------------------------------------
     if life_stage_id == 0:
         prof_cands = [
-            _end(f"{place}에서 가족 돌봄 속에 {josa(sk0, '와/과')} 놀이를 하며 {josa(goal, '을/를')} 이룬다.", polite),
+            _end(f"{place}에서 가족 돌봄 속에 {josa(sk0, '와/과')} 생활 습관을 익히며 {josa(goal, '을/를')} 이어간다.", polite),
             _end(f"{age}세 어린이로 {josa(sk0, '을/를')} 즐기며 {josa(goal, '을/를')} 키워간다.", polite),
-            _end(f"{age}세 미취학 일과 속에 놀이와 배움으로 건강히 자란다.", polite),
+            _end(f"{age}세 미취학 일과 속에 그림책과 놀이로 건강히 자란다.", polite),
         ]
     elif life_stage_id in (1, 2, 3):
         sch_label = ("초등학교", "중학교", "고등학교")[life_stage_id - 1]
         prof_cands = [
-            _end(f"{place} {sch_label}에 다니며 {josa(sk0, '와/과')} {josa(sk1, '을/를')} 익혀 {josa(goal, '을/를')} 다진다.", polite),
-            _end(f"{age}세 {sch_label} 생활 속에 {josa(sk0, '을/를')} 배우며 {josa(goal, '을/를')} 준비한다.", polite),
-            _end(f"{sch_label} 수업과 {josa(sk0, '으로/로')} {josa(goal, '을/를')} 키운다.", polite),
+            _end(f"{place} {sch_label}에 다니며 {josa(sk0, '와/과')} {josa(sk1, '을/를')} 익혀 {josa(goal, '을/를')} 목표로 삼는다.", polite),
+            _end(f"{age}세 {sch_label} 생활 속에 {josa(sk0, '을/를')} 배우며 {josa(goal, '을/를')} 차근히 이어간다.", polite),
+            _end(f"{sch_label} 수업과 {josa(sk0, '으로/로')} {josa(goal, '을/를')} 목표로 한다.", polite),
         ]
     elif lfp_status == 1:
         sector = KSIC_KR[ksic_id] if 0 <= ksic_id < len(KSIC_KR) else "지역"
         job_title = _coherent_job(ksco7_id, ksic_id, h1_hash)
-        mode_ko = COMMUTE_MODES[commute_mode] if 0 <= commute_mode < len(COMMUTE_MODES) else "대중교통"
+        raw_mode_ko = COMMUTE_MODES[commute_mode] if 0 <= commute_mode < len(COMMUTE_MODES) else "대중교통"
+        mode_ko = "광역철도" if raw_mode_ko == "광역/고속철" else raw_mode_ko
         if wfh_eligible == 1 and work_frame_id % 2 == 0:
             comm_bit = "재택과 출근을 병행하는"
         elif commute_km >= 1.0 and commute_mode > 0:
@@ -1083,15 +1203,15 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
         ]
     elif life_stage_id == 4:
         prof_cands = [
-            _end(f"{place}에서 공부하는 {age}세 학생으로 {josa(sk0, '와/과')} {josa(sk1, '을/를')} 익혀 {josa(goal, '을/를')} 준비한다.", polite),
+            _end(f"{place}에서 공부하는 {age}세 학생으로 {josa(sk0, '와/과')} {josa(sk1, '을/를')} 익혀 {josa(goal, '을/를')} 목표로 삼는다.", polite),
             _end(f"학업에 힘쓰는 {age}세 학생이며 {josa(sk0, '을/를')} 갈고닦아 {josa(goal, '을/를')} 꿈꾼다.", polite),
-            _end(f"{age}세 학생으로 {josa(sk0, '을/를')} 익히며 {josa(goal, '을/를')} 준비한다.", polite),
+            _end(f"{age}세 학생으로 {josa(sk0, '을/를')} 익히며 {josa(goal, '을/를')} 목표로 한다.", polite),
         ]
     elif life_stage_id == 8:
         prof_cands = [
-            _end(f"{place}에서 취업을 준비하는 {age}세 구직자로 {josa(sk0, '와/과')} {josa(sk1, '을/를')} 다져 {josa(goal, '을/를')} 노린다.", polite),
+            _end(f"{place}에서 새 일자리를 찾는 {age}세 구직자로 {josa(sk0, '와/과')} {josa(sk1, '을/를')} 다져 {josa(goal, '을/를')} 노린다.", polite),
             _end(f"{age}세 구직 활동 속에 {josa(sk0, '을/를')} 보완하며 {josa(goal, '을/를')} 향해 나아간다.", polite),
-            _end(f"{age}세 구직자로 {josa(sk0, '을/를')} 다지며 {josa(goal, '을/를')} 준비한다.", polite),
+            _end(f"{age}세 구직자로 {josa(sk0, '을/를')} 다지며 {josa(goal, '을/를')} 목표로 한다.", polite),
         ]
     elif life_stage_id == 9:
         prof_cands = [
@@ -1099,11 +1219,17 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
             _end(f"{age}세 가사 전담으로 {josa(sk0, '을/를')} 챙기며 {josa(goal, '을/를')} 지향한다.", polite),
             _end(f"{hh_size}인 가구 생활을 꾸리며 {josa(goal, '을/를')} 챙긴다.", polite),
         ]
-    else:
+    elif life_stage_id == 10:
         prof_cands = [
             _end(f"{place}에서 은퇴 뒤 {age}세 일상을 꾸리며 {josa(sk0, '와/과')} {josa(sk1, '을/를')} 이어가 {josa(goal, '을/를')} 챙긴다.", polite),
             _end(f"현업에서 물러난 {age}세 이웃으로 {josa(sk0, '으로/로')} 하루를 채우며 {josa(goal, '을/를')} 가꾼다.", polite),
             _end(f"{age}세 은퇴 일과 속에 {josa(sk0, '으로/로')} {josa(goal, '을/를')} 챙긴다.", polite),
+        ]
+    else:
+        prof_cands = [
+            _end(f"{place}에서 재충전과 {josa(sk0, '을/를')} 챙기며 {josa(goal, '을/를')} 목표로 삼는다.", polite),
+            _end(f"{age}세 일상 정비 속에 {josa(sk0, '을/를')} 익히며 {josa(goal, '을/를')} 향해 나아간다.", polite),
+            _end(f"일상을 정비하며 {josa(goal, '을/를')} 목표로 삼는다.", polite),
         ]
     professional_persona = _pick_first_fit(prof_cands, 95)
 
@@ -1201,6 +1327,44 @@ def _load_districts_lookup(data_dir: Path) -> list[str]:
         return []
 
 
+def _sql_quote_path(path: Path) -> str:
+    return path.as_posix().replace("'", "''")
+
+
+class _BufferedParquetStream:
+    """Slice a PyArrow ParquetFile into exact fixed-size RecordBatch-like Tables."""
+
+    def __init__(self, pf: Any, columns: list[str] | None, read_batch: int) -> None:
+        self._it = pf.iter_batches(batch_size=read_batch, columns=columns)
+        self._buf: Any = None
+
+    def take(self, n: int) -> Any:
+        import pyarrow as pa  # type: ignore
+
+        chunks: list[Any] = []
+        have = 0
+        if self._buf is not None:
+            chunks.append(self._buf)
+            have = self._buf.num_rows
+            self._buf = None
+        while have < n:
+            try:
+                batch = next(self._it)
+            except StopIteration:
+                break
+            tbl = pa.Table.from_batches([batch])
+            chunks.append(tbl)
+            have += tbl.num_rows
+        if not chunks:
+            return None
+        combined = pa.concat_tables(chunks) if len(chunks) > 1 else chunks[0]
+        if combined.num_rows > n:
+            out = combined.slice(0, n)
+            self._buf = combined.slice(n)
+            return out
+        return combined
+
+
 def iter_rendered_batches(
     data_dir: Path,
     *,
@@ -1212,6 +1376,14 @@ def iter_rendered_batches(
     batch_size: int = 50_000,
 ) -> Iterator[list[dict[str, Any]]]:
     """Stream joined KO-Personas rows in bounded batches and yield rendered dicts."""
+    if limit is not None and int(limit) < 0:
+        raise ValueError(f"limit must be >= 0, got {limit}")
+    bs = int(batch_size)
+    if bs < 1:
+        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
+    if limit is not None and int(limit) == 0:
+        return
+
     data_dir = Path(data_dir)
     districts = _load_districts_lookup(data_dir)
     has_swm = (data_dir / "ext_behavioral_swm.parquet").is_file()
@@ -1227,7 +1399,7 @@ def iter_rendered_batches(
     if age_max is not None:
         where_clauses.append(f"c.age <= {int(age_max)}")
     where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
-    limit_sql = f"LIMIT {int(limit)}" if (limit is not None and limit > 0) else ""
+    limit_sql = f"LIMIT {int(limit)}" if (limit is not None and int(limit) > 0) else ""
 
     swm_select = (
         ", b.loss_aversion_lambda, b.housing_type_id, b.dsr_ratio, b.hobby_mask_clean, "
@@ -1235,7 +1407,7 @@ def iter_rendered_batches(
         if has_swm else ""
     )
     swm_join = (
-        f"JOIN read_parquet('{data_dir.as_posix()}/ext_behavioral_swm.parquet') b USING(agent_id)"
+        f"JOIN read_parquet('{_sql_quote_path(data_dir / 'ext_behavioral_swm.parquet')}') b USING(agent_id)"
         if has_swm else ""
     )
     plan_select = (
@@ -1244,7 +1416,7 @@ def iter_rendered_batches(
         if has_plan else ""
     )
     plan_join = (
-        f"JOIN read_parquet('{data_dir.as_posix()}/ext_narrative_plan.parquet') n USING(agent_id)"
+        f"JOIN read_parquet('{_sql_quote_path(data_dir / 'ext_narrative_plan.parquet')}') n USING(agent_id)"
         if has_plan else ""
     )
 
@@ -1252,51 +1424,52 @@ def iter_rendered_batches(
         import duckdb  # type: ignore
 
         con = duckdb.connect()
-        q = f"""
-            SELECT c.agent_id, c.sido_id, c.sigungu_id, c.sex, c.age, c.birth_year,
-                   c.marital_id, c.edu_id, c.lfp_status, c.ksco7_id, c.ksic_id,
-                   c.surname_id, c.given_name_id,
-                   s.hh_size, s.commute_km, s.commute_mode,
-                   e.annual_wage_krw_k, e.hh_disposable_krw_k, e.housing_tenure, e.wfh_eligible,
-                   p.b5_O, p.b5_C, p.b5_E, p.b5_A, p.b5_N, p.loneliness_prob, p.social_trust, p.hobby_mask
-                   {swm_select}
-                   {plan_select}
-            FROM read_parquet('{data_dir.as_posix()}/core_demographics.parquet') c
-            JOIN read_parquet('{data_dir.as_posix()}/spatial_kinship_od.parquet') s USING(agent_id)
-            JOIN read_parquet('{data_dir.as_posix()}/economy_finance.parquet') e USING(agent_id)
-            JOIN read_parquet('{data_dir.as_posix()}/psyche_behavior.parquet') p USING(agent_id)
-            {swm_join}
-            {plan_join}
-            {where_sql}
-            ORDER BY c.agent_id
-            {limit_sql}
-        """
-        rel = con.sql(q)
-        bs = max(1, int(batch_size))
-        reader = rel.to_arrow_reader(batch_size=bs) if hasattr(rel, "to_arrow_reader") else rel.fetch_record_batch(bs)
-        while True:
-            try:
-                batch = reader.read_next_batch()
-            except StopIteration:
-                break
-            rows_out: list[dict[str, Any]] = []
-            for rec in batch.to_pylist():
-                sg_idx = int(rec.get("sigungu_id", 0))
-                if 0 <= sg_idx < len(districts):
-                    rec["sigungu_name"] = districts[sg_idx]
-                rendered = render_persona_prose(rec)
-                rows_out.append({
-                    "agent_id": int(rec["agent_id"]),
-                    "sido_id": int(rec["sido_id"]),
-                    "age": int(rec["age"]),
-                    "full_name": rendered["full_name"],
-                    "persona": rendered["persona"],
-                    "professional_persona": rendered["professional_persona"],
-                    "daily_civic_persona": rendered["daily_civic_persona"],
-                })
-            if rows_out:
-                yield rows_out
-        con.close()
+        try:
+            q = f"""
+                SELECT c.agent_id, c.sido_id, c.sigungu_id, c.sex, c.age, c.birth_year,
+                       c.marital_id, c.edu_id, c.lfp_status, c.ksco7_id, c.ksic_id,
+                       c.surname_id, c.given_name_id,
+                       s.hh_size, s.commute_km, s.commute_mode,
+                       e.annual_wage_krw_k, e.hh_disposable_krw_k, e.housing_tenure, e.wfh_eligible,
+                       p.b5_O, p.b5_C, p.b5_E, p.b5_A, p.b5_N, p.loneliness_prob, p.social_trust, p.hobby_mask
+                       {swm_select}
+                       {plan_select}
+                FROM read_parquet('{_sql_quote_path(data_dir / 'core_demographics.parquet')}') c
+                JOIN read_parquet('{_sql_quote_path(data_dir / 'spatial_kinship_od.parquet')}') s USING(agent_id)
+                JOIN read_parquet('{_sql_quote_path(data_dir / 'economy_finance.parquet')}') e USING(agent_id)
+                JOIN read_parquet('{_sql_quote_path(data_dir / 'psyche_behavior.parquet')}') p USING(agent_id)
+                {swm_join}
+                {plan_join}
+                {where_sql}
+                ORDER BY c.agent_id
+                {limit_sql}
+            """
+            rel = con.sql(q)
+            reader = rel.to_arrow_reader(batch_size=bs) if hasattr(rel, "to_arrow_reader") else rel.fetch_record_batch(bs)
+            while True:
+                try:
+                    batch = reader.read_next_batch()
+                except StopIteration:
+                    break
+                rows_out: list[dict[str, Any]] = []
+                for rec in batch.to_pylist():
+                    sg_idx = int(rec.get("sigungu_id", 0))
+                    if 0 <= sg_idx < len(districts):
+                        rec["sigungu_name"] = districts[sg_idx]
+                    rendered = render_persona_prose(rec)
+                    rows_out.append({
+                        "agent_id": int(rec["agent_id"]),
+                        "sido_id": int(rec["sido_id"]),
+                        "age": int(rec["age"]),
+                        "full_name": rendered["full_name"],
+                        "persona": rendered["persona"],
+                        "professional_persona": rendered["professional_persona"],
+                        "daily_civic_persona": rendered["daily_civic_persona"],
+                    })
+                if rows_out:
+                    yield rows_out
+        finally:
+            con.close()
         return
     except ImportError:
         pass
@@ -1304,73 +1477,122 @@ def iter_rendered_batches(
     # PyArrow-only positional streaming fallback (all modules aligned on agent_id 0..N-1)
     import pyarrow.parquet as pq  # type: ignore
 
-    f_core = pq.ParquetFile(data_dir / "core_demographics.parquet")
-    f_sp = pq.ParquetFile(data_dir / "spatial_kinship_od.parquet")
-    f_ec = pq.ParquetFile(data_dir / "economy_finance.parquet")
-    f_ps = pq.ParquetFile(data_dir / "psyche_behavior.parquet")
-    f_swm = pq.ParquetFile(data_dir / "ext_behavioral_swm.parquet") if has_swm else None
-    f_plan = pq.ParquetFile(data_dir / "ext_narrative_plan.parquet") if has_plan else None
+    opened: list[Any] = []
+    try:
+        f_core = pq.ParquetFile(data_dir / "core_demographics.parquet")
+        opened.append(f_core)
+        f_sp = pq.ParquetFile(data_dir / "spatial_kinship_od.parquet")
+        opened.append(f_sp)
+        f_ec = pq.ParquetFile(data_dir / "economy_finance.parquet")
+        opened.append(f_ec)
+        f_ps = pq.ParquetFile(data_dir / "psyche_behavior.parquet")
+        opened.append(f_ps)
+        f_swm = pq.ParquetFile(data_dir / "ext_behavioral_swm.parquet") if has_swm else None
+        if f_swm is not None:
+            opened.append(f_swm)
+        f_plan = pq.ParquetFile(data_dir / "ext_narrative_plan.parquet") if has_plan else None
+        if f_plan is not None:
+            opened.append(f_plan)
 
-    it_core = f_core.iter_batches(batch_size=batch_size)
-    it_sp = f_sp.iter_batches(batch_size=batch_size, columns=["hh_size", "commute_km", "commute_mode"])
-    it_ec = f_ec.iter_batches(batch_size=batch_size, columns=["annual_wage_krw_k", "hh_disposable_krw_k", "housing_tenure", "wfh_eligible"])
-    it_ps = f_ps.iter_batches(batch_size=batch_size, columns=["b5_O", "b5_C", "b5_E", "b5_A", "b5_N", "loneliness_prob", "social_trust", "hobby_mask"])
-    it_swm = f_swm.iter_batches(batch_size=batch_size) if f_swm else None
-    it_plan = f_plan.iter_batches(batch_size=batch_size) if f_plan else None
+        total_rows = f_core.metadata.num_rows
+        for name, pf in (
+            ("spatial_kinship_od.parquet", f_sp),
+            ("economy_finance.parquet", f_ec),
+            ("psyche_behavior.parquet", f_ps),
+            ("ext_behavioral_swm.parquet", f_swm),
+            ("ext_narrative_plan.parquet", f_plan),
+        ):
+            if pf is not None and pf.metadata.num_rows != total_rows:
+                raise ValueError(f"{name}: row count mismatch ({pf.metadata.num_rows} != {total_rows})")
 
-    emitted = 0
-    for bc in it_core:
-        bsp = next(it_sp)
-        bec = next(it_ec)
-        bps = next(it_ps)
-        bswm = next(it_swm) if it_swm else None
-        bplan = next(it_plan) if it_plan else None
+        s_core = _BufferedParquetStream(f_core, None, bs)
+        s_sp = _BufferedParquetStream(f_sp, ["agent_id", "hh_size", "commute_km", "commute_mode"], bs)
+        s_ec = _BufferedParquetStream(f_ec, ["agent_id", "annual_wage_krw_k", "hh_disposable_krw_k", "housing_tenure", "wfh_eligible"], bs)
+        s_ps = _BufferedParquetStream(f_ps, ["agent_id", "b5_O", "b5_C", "b5_E", "b5_A", "b5_N", "loneliness_prob", "social_trust", "hobby_mask"], bs)
+        s_swm = _BufferedParquetStream(f_swm, None, bs) if f_swm is not None else None
+        s_plan = _BufferedParquetStream(f_plan, None, bs) if f_plan is not None else None
 
-        rows_c = bc.to_pylist()
-        rows_sp = bsp.to_pylist()
-        rows_ec = bec.to_pylist()
-        rows_ps = bps.to_pylist()
-        rows_swm = bswm.to_pylist() if bswm else None
-        rows_plan = bplan.to_pylist() if bplan else None
-
-        rows_out = []
-        for idx, rec in enumerate(rows_c):
-            if sido is not None and int(rec["sido_id"]) != int(sido):
-                continue
-            if sigungu is not None and int(rec["sigungu_id"]) != int(sigungu):
-                continue
-            if age_min is not None and int(rec["age"]) < int(age_min):
-                continue
-            if age_max is not None and int(rec["age"]) > int(age_max):
-                continue
-            merged = dict(rec)
-            merged.update(rows_sp[idx])
-            merged.update(rows_ec[idx])
-            merged.update(rows_ps[idx])
-            if rows_swm:
-                merged.update(rows_swm[idx])
-            if rows_plan:
-                merged.update(rows_plan[idx])
-            sg_idx = int(merged.get("sigungu_id", 0))
-            if 0 <= sg_idx < len(districts):
-                merged["sigungu_name"] = districts[sg_idx]
-            rendered = render_persona_prose(merged)
-            rows_out.append({
-                "agent_id": int(merged["agent_id"]),
-                "sido_id": int(merged["sido_id"]),
-                "age": int(merged["age"]),
-                "full_name": rendered["full_name"],
-                "persona": rendered["persona"],
-                "professional_persona": rendered["professional_persona"],
-                "daily_civic_persona": rendered["daily_civic_persona"],
-            })
-            emitted += 1
-            if limit is not None and emitted >= limit:
+        emitted = 0
+        while True:
+            tc = s_core.take(bs)
+            if tc is None or tc.num_rows == 0:
                 break
-        if rows_out:
-            yield rows_out
-        if limit is not None and emitted >= limit:
-            break
+            n_take = tc.num_rows
+            tsp = s_sp.take(n_take)
+            tec = s_ec.take(n_take)
+            tps = s_ps.take(n_take)
+            tswm = s_swm.take(n_take) if s_swm is not None else None
+            tplan = s_plan.take(n_take) if s_plan is not None else None
+
+            if tsp is None or tec is None or tps is None or tsp.num_rows != n_take or tec.num_rows != n_take or tps.num_rows != n_take:
+                raise ValueError("aligned Parquet stream ended prematurely")
+            if tswm is not None and tswm.num_rows != n_take:
+                raise ValueError("ext_behavioral_swm.parquet stream ended prematurely")
+            if tplan is not None and tplan.num_rows != n_take:
+                raise ValueError("ext_narrative_plan.parquet stream ended prematurely")
+
+            c_ids = tc.column("agent_id").to_pylist()
+            for mod_name, tbl in (
+                ("spatial_kinship_od.parquet", tsp),
+                ("economy_finance.parquet", tec),
+                ("psyche_behavior.parquet", tps),
+                ("ext_behavioral_swm.parquet", tswm),
+                ("ext_narrative_plan.parquet", tplan),
+            ):
+                if tbl is not None and tbl.column("agent_id").to_pylist() != c_ids:
+                    raise ValueError(f"{mod_name}: agent_id alignment mismatch in PyArrow fallback")
+
+            rows_c = tc.to_pylist()
+            rows_sp = tsp.to_pylist()
+            rows_ec = tec.to_pylist()
+            rows_ps = tps.to_pylist()
+            rows_swm = tswm.to_pylist() if tswm is not None else None
+            rows_plan = tplan.to_pylist() if tplan is not None else None
+
+            rows_out = []
+            for idx, rec in enumerate(rows_c):
+                if sido is not None and int(rec["sido_id"]) != int(sido):
+                    continue
+                if sigungu is not None and int(rec["sigungu_id"]) != int(sigungu):
+                    continue
+                if age_min is not None and int(rec["age"]) < int(age_min):
+                    continue
+                if age_max is not None and int(rec["age"]) > int(age_max):
+                    continue
+                merged = dict(rec)
+                merged.update(rows_sp[idx])
+                merged.update(rows_ec[idx])
+                merged.update(rows_ps[idx])
+                if rows_swm is not None:
+                    merged.update(rows_swm[idx])
+                if rows_plan is not None:
+                    merged.update(rows_plan[idx])
+                sg_idx = int(merged.get("sigungu_id", 0))
+                if 0 <= sg_idx < len(districts):
+                    merged["sigungu_name"] = districts[sg_idx]
+                rendered = render_persona_prose(merged)
+                rows_out.append({
+                    "agent_id": int(merged["agent_id"]),
+                    "sido_id": int(merged["sido_id"]),
+                    "age": int(merged["age"]),
+                    "full_name": rendered["full_name"],
+                    "persona": rendered["persona"],
+                    "professional_persona": rendered["professional_persona"],
+                    "daily_civic_persona": rendered["daily_civic_persona"],
+                })
+                emitted += 1
+                if limit is not None and emitted >= int(limit):
+                    break
+            if rows_out:
+                yield rows_out
+            if limit is not None and emitted >= int(limit):
+                break
+    finally:
+        for pf in opened:
+            try:
+                pf.close()
+            except Exception:
+                pass
 
 
 def run_cli(argv: list[str] | None = None) -> int:
@@ -1380,10 +1602,10 @@ def run_cli(argv: list[str] | None = None) -> int:
     ap.add_argument("--sigungu", type=int, default=None, help="Filter by sigungu_id")
     ap.add_argument("--age-min", type=int, default=None, help="Minimum age inclusive")
     ap.add_argument("--age-max", type=int, default=None, help="Maximum age inclusive")
-    ap.add_argument("--limit", type=int, default=None, help="Maximum rows to render")
+    ap.add_argument("--limit", type=int, default=None, help="Maximum rows to render (>= 0)")
     ap.add_argument("--out", default=None, help="Output file path (required for --format parquet; stdout if omitted for jsonl)")
     ap.add_argument("--format", choices=["jsonl", "parquet"], default="jsonl", help="Output format")
-    ap.add_argument("--batch-size", type=int, default=50_000, help="Streaming batch size")
+    ap.add_argument("--batch-size", type=int, default=50_000, help="Streaming batch size (>= 1)")
     args = ap.parse_args(argv)
 
     data_dir = Path(args.dir)
@@ -1391,6 +1613,10 @@ def run_cli(argv: list[str] | None = None) -> int:
         raise FileNotFoundError(f"dataset dir not found: {data_dir}")
     if args.sido is not None and not (0 <= args.sido <= 16):
         raise ValueError(f"--sido must be 0..16, got {args.sido}")
+    if args.limit is not None and args.limit < 0:
+        raise ValueError(f"--limit must be >= 0, got {args.limit}")
+    if args.batch_size < 1:
+        raise ValueError(f"--batch-size must be >= 1, got {args.batch_size}")
 
     total_written = 0
     if args.format == "jsonl":

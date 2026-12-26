@@ -2,21 +2,32 @@
 """Validate, stage, and publish KO-Personas-Full-51M modular Parquet release to Hugging Face.
 
 Security & Integrity Guarantees (enforced fail-closed in BOTH --dry-run and live mode):
-- Strict Hugging Face repo_id validation (no '..', no spaces, org/name format).
-- Strict path-traversal and symlink-escape protection inside --dir and SHA256SUMS.
+- Strict Hugging Face repo_id validation (anchored with \\Z, no '..', no '.git',
+  no trailing '.'/'-', no whitespace/control chars, org/name format).
+- Non-destructive --stage-dir protection: rejects symlink --stage-dir, rejects
+  --stage-dir equal to / ancestor of / inside --dir, and refuses to overwrite or
+  delete any pre-existing non-empty directory.
+- Strict path-traversal and broken/escaping symlink protection across --dir,
+  optional extensions, metadata JSONs, ext_prose_ko/, and SHA256SUMS.
+- Enforces strict Arrow column dtypes (uint32 agent_id, uint8 sido_id, string
+  prose columns, zero NULLs) across all full-population modules, showcase, and
+  prose shards.
 - Verifies all 5 core Parquet modules + ext_behavioral_swm.parquet +
   ext_narrative_plan.parquet (+ optional ext_energy_ev/ext_epidemiology if present)
   have identical row count N and exact positional agent_id == 0..N-1.
-- Verifies showcase_prose_ko.parquet has strictly increasing unique agent_id in
-  0..N-1, all 3 Korean prose columns, 0 banned punctuation (U+2013/U+2014/U+00B7),
-  0 blocked public figures, and 0 "기타" surname leaks.
-- When --include-materialized-prose is set, validates all 17 shards
-  ext_prose_ko/sido_00.parquet .. sido_16.parquet for exact sido_id == XX,
-  exact union of agent_id == 0..N-1 (zero duplicates/gaps, total == N), and
-  zero banned punctuation.
-- Verifies existing SHA256SUMS fail-closed if present, then stages a clean
-  upload directory (README.md from card, render_ko_personas_prose.py,
-  ko_personas_dataset.py, manifests, Parquet files, fresh SHA256SUMS).
+- Scans ALL 3 prose columns (persona, professional_persona, daily_civic_persona)
+  in BOTH showcase_prose_ko.parquet and ext_prose_ko/sido_00..16.parquet for zero
+  NULLs, zero empty strings, zero '...' truncations, zero banned punctuation
+  (U+2013/U+2014/U+00B7), zero PII patterns, zero '기타' leaks, and zero blocked
+  public-figure names (with Unicode Cf/M*/Hangul-filler normalization).
+- Cross-checks ext_prose_ko/sido_XX.parquet rows against core_demographics.parquet
+  sido_id per agent_id so cross-shard swaps are rejected.
+- Verifies SHA256SUMS completeness (rejects empty, duplicate, malformed, broken
+  symlink, or partial SHA256SUMS omitting any staged Parquet file).
+- Validates JSON metadata (ext_swm_narrative_manifest.json total_agents == N,
+  dictionaries.json, extension_manifest.json) and rejects empty/banned-punct cards.
+- Dynamically syncs YAML frontmatter configs: in staged README.md to match the
+  exact staged Parquet files.
 - --dry-run runs 100% offline without requiring huggingface_hub or HF_TOKEN.
 - Live mode lazily imports HfApi and prefers upload_large_folder() with fallback
   to upload_folder().
@@ -41,11 +52,31 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from render_ko_personas_prose import (
     BANNED_PUNCT_RE,
+    BLOCKED_POLITICIAN_NAMES,
     is_blocked_public_figure_name,
+    normalize_name_for_blocklist,
 )
 
-REPO_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
-HEX64_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+REPO_ID_RE = re.compile(
+    r"\A[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\Z"
+)
+HEX64_RE = re.compile(r"\A[0-9a-fA-F]{64}\Z")
+
+PII_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("email", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
+    ("rrn", re.compile(r"\b\d{6}-\d{7}\b")),
+    ("mobile_phone", re.compile(r"\b01[016789]-\d{3,4}-\d{4}\b")),
+    ("landline_phone", re.compile(r"\b0(?:2|[3-6]\d)-\d{3,4}-\d{4}\b")),
+    ("url", re.compile(r"https?://", re.IGNORECASE)),
+    ("street_address", re.compile(r"\d+\s*번지")),
+)
+
+GITA_SURNAME_RE = re.compile(r"(?:^|\s)기타[가-힣]{1,3}")
+
+_JOSA_SUFFIXES: tuple[str, ...] = (
+    "으로서", "로서", "으로", "에게", "께서", "이에요", "예요", "이다", "이며",
+    "이랑", "이나", "은", "는", "이", "가", "을", "를", "의", "와", "과", "도", "로", "랑", "나",
+)
 
 CORE_MODULES: tuple[str, ...] = (
     "core_demographics.parquet",
@@ -75,7 +106,14 @@ PROSE_COLUMNS: tuple[str, ...] = (
 def validate_repo_id(repo_id: str) -> str:
     if not isinstance(repo_id, str):
         raise ValueError("repo_id must be a string")
-    if ".." in repo_id or "\x00" in repo_id or not REPO_ID_RE.match(repo_id):
+    if (
+        len(repo_id) > 96
+        or ".." in repo_id
+        or "\x00" in repo_id
+        or any(ch.isspace() or ord(ch) < 32 for ch in repo_id)
+        or repo_id.lower().endswith(".git")
+        or not REPO_ID_RE.match(repo_id)
+    ):
         raise ValueError(f"invalid Hugging Face repo_id: {repo_id!r}")
     return repo_id
 
@@ -99,6 +137,8 @@ def ensure_within_dir(base_dir: Path, target: Path) -> Path:
     except ValueError as exc:
         raise ValueError(f"path escapes dataset directory: {target} -> {resolved}") from exc
     if not resolved.is_file():
+        if target.is_symlink():
+            raise ValueError(f"broken or non-file symlink rejected: {target}")
         raise FileNotFoundError(f"expected regular file: {target}")
     return resolved
 
@@ -111,10 +151,78 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def verify_sha256sums_file(data_dir: Path) -> dict[str, str]:
+def _is_pure_hangul_syllables(s: str) -> bool:
+    for ch in s:
+        cp = ord(ch)
+        if not (0xAC00 <= cp <= 0xD7A3):
+            return False
+    return bool(s)
+
+
+def _match_blocked_token(norm: str) -> str | None:
+    if not norm:
+        return None
+    if norm in BLOCKED_POLITICIAN_NAMES:
+        return norm
+    for suf in _JOSA_SUFFIXES:
+        if norm.endswith(suf) and len(norm) - len(suf) >= 2:
+            stem = norm[:-len(suf)]
+            if stem in BLOCKED_POLITICIAN_NAMES:
+                return stem
+    return None
+
+
+def find_blocked_public_figure_in_prose(text: str) -> str | None:
+    """Detect any of the 295 blocked public-figure names in prose (including Unicode obfuscations)."""
+    raw_tokens = text.split()
+    norm_tokens: list[str] = []
+    for tok in raw_tokens:
+        norm = tok if _is_pure_hangul_syllables(tok) else normalize_name_for_blocklist(tok)
+        hit = _match_blocked_token(norm)
+        if hit is not None:
+            return hit
+        norm_tokens.append(norm)
+
+    # Also detect space-split single-character obfuscations (e.g. "윤 석 열은", "이 재 명")
+    n_tok = len(norm_tokens)
+    for i in range(n_tok):
+        if len(norm_tokens[i]) != 1:
+            continue
+        if i + 1 < n_tok:
+            hit2 = _match_blocked_token(norm_tokens[i] + norm_tokens[i + 1])
+            if hit2 is not None:
+                return hit2
+        if i + 2 < n_tok:
+            hit3 = _match_blocked_token(norm_tokens[i] + norm_tokens[i + 1] + norm_tokens[i + 2])
+            if hit3 is not None:
+                return hit3
+    return None
+
+
+def _validate_prose_text(source_name: str, col_name: str, agent_id: int, val: Any) -> None:
+    if val is None or not isinstance(val, str):
+        raise ValueError(f"{source_name}: NULL or non-string {col_name} at agent_id={agent_id}")
+    if not val.strip():
+        raise ValueError(f"{source_name}: empty {col_name} at agent_id={agent_id}")
+    if "..." in val:
+        raise ValueError(f"{source_name}: ellipsis truncation in {col_name} at agent_id={agent_id}")
+    if BANNED_PUNCT_RE.search(val):
+        raise ValueError(f"{source_name}: banned punctuation in {col_name} at agent_id={agent_id}")
+    if "기타" in val or GITA_SURNAME_RE.search(val):
+        raise ValueError(f"{source_name}: '기타' leak in {col_name} at agent_id={agent_id}")
+    for pii_label, pat in PII_PATTERNS:
+        if pat.search(val):
+            raise ValueError(f"{source_name}: PII ({pii_label}) in {col_name} at agent_id={agent_id}")
+    blocked = find_blocked_public_figure_in_prose(val)
+    if blocked is not None:
+        raise ValueError(f"{source_name}: blocked public figure name in {col_name} at agent_id={agent_id}")
+
+
+def verify_sha256sums_file(data_dir: Path) -> dict[str, str] | None:
+    """Verify SHA256SUMS fail-closed. Returns None if SHA256SUMS is absent."""
     sums_path = data_dir / "SHA256SUMS"
-    if not sums_path.exists():
-        return {}
+    if not (sums_path.exists() or sums_path.is_symlink()):
+        return None
     ensure_within_dir(data_dir, sums_path)
     verified: dict[str, str] = {}
     for lineno, raw_line in enumerate(sums_path.read_text(encoding="utf-8").splitlines(), start=1):
@@ -126,27 +234,47 @@ def verify_sha256sums_file(data_dir: Path) -> dict[str, str]:
             raise ValueError(f"SHA256SUMS line {lineno}: malformed entry")
         expected_hex = parts[0].lower()
         rel = validate_safe_relpath(parts[1].strip())
+        rel_key = rel.as_posix()
+        if rel_key in verified:
+            raise ValueError(f"SHA256SUMS line {lineno}: duplicate entry for {rel_key}")
         target = ensure_within_dir(data_dir, data_dir / rel)
         actual_hex = sha256_file(target)
         if actual_hex != expected_hex:
-            raise ValueError(f"SHA256SUMS mismatch for {rel.as_posix()}: expected {expected_hex}, got {actual_hex}")
-        verified[rel.as_posix()] = actual_hex
+            raise ValueError(f"SHA256SUMS mismatch for {rel_key}: expected {expected_hex}, got {actual_hex}")
+        verified[rel_key] = actual_hex
+    if not verified:
+        raise ValueError(f"SHA256SUMS is empty: {sums_path}")
     return verified
+
+
+def _is_arrow_string(dtype: Any) -> bool:
+    import pyarrow as pa  # type: ignore
+
+    return pa.types.is_string(dtype) or pa.types.is_large_string(dtype)
 
 
 def _validate_full_population_module(path: Path, expected_rows: int) -> int:
     import numpy as np  # type: ignore
+    import pyarrow as pa  # type: ignore
     import pyarrow.parquet as pq  # type: ignore
 
     with pq.ParquetFile(path) as pf:
-        nrows = pf.metadata.num_rows
+        nrows = int(pf.metadata.num_rows)
         if nrows != expected_rows:
             raise ValueError(f"{path.name}: row count mismatch (got {nrows}, expected {expected_rows})")
         if "agent_id" not in pf.schema_arrow.names:
             raise ValueError(f"{path.name}: missing agent_id column")
+        aid_type = pf.schema_arrow.field("agent_id").type
+        if not pa.types.is_uint32(aid_type):
+            raise ValueError(f"{path.name}: agent_id must be uint32 (got {aid_type})")
         offset = 0
         for batch in pf.iter_batches(columns=["agent_id"], batch_size=250_000):
-            ids = batch.column(0).to_numpy(zero_copy_only=False)
+            col = batch.column(0)
+            if col.null_count != 0:
+                raise ValueError(f"{path.name}: NULL agent_id at row {offset}")
+            ids = col.to_numpy(zero_copy_only=False)
+            if ids.dtype != np.uint32:
+                raise ValueError(f"{path.name}: agent_id numpy dtype mismatch ({ids.dtype})")
             exp = np.arange(offset, offset + len(ids), dtype=np.uint32)
             if not np.array_equal(ids, exp):
                 raise ValueError(f"{path.name}: agent_id positional mismatch at row {offset}")
@@ -156,53 +284,101 @@ def _validate_full_population_module(path: Path, expected_rows: int) -> int:
     return nrows
 
 
+def _load_core_sido_array(core_demo_path: Path, total_rows: int) -> Any:
+    import numpy as np  # type: ignore
+    import pyarrow as pa  # type: ignore
+    import pyarrow.parquet as pq  # type: ignore
+
+    out = np.empty(total_rows, dtype=np.uint8)
+    with pq.ParquetFile(core_demo_path) as pf:
+        if "sido_id" not in pf.schema_arrow.names:
+            raise ValueError("core_demographics.parquet: missing sido_id column")
+        sido_type = pf.schema_arrow.field("sido_id").type
+        if not pa.types.is_uint8(sido_type):
+            raise ValueError(f"core_demographics.parquet: sido_id must be uint8 (got {sido_type})")
+        offset = 0
+        for batch in pf.iter_batches(columns=["sido_id"], batch_size=250_000):
+            col = batch.column(0)
+            if col.null_count != 0:
+                raise ValueError(f"core_demographics.parquet: NULL sido_id at row {offset}")
+            arr = col.to_numpy(zero_copy_only=False)
+            if np.any(arr > 16):
+                raise ValueError(f"core_demographics.parquet: out-of-range sido_id at row {offset}")
+            out[offset:offset + len(arr)] = arr
+            offset += len(arr)
+        if offset != total_rows:
+            raise ValueError(f"core_demographics.parquet: truncated sido_id read ({offset} != {total_rows})")
+    return out
+
+
 def _validate_showcase(path: Path, total_rows: int) -> int:
+    import pyarrow as pa  # type: ignore
     import pyarrow.parquet as pq  # type: ignore
 
     with pq.ParquetFile(path) as pf:
-        nrows = pf.metadata.num_rows
+        nrows = int(pf.metadata.num_rows)
         if nrows < 1 or nrows > total_rows:
             raise ValueError(f"{path.name}: invalid row count {nrows} for population {total_rows}")
-        names = set(pf.schema_arrow.names)
+        schema = pf.schema_arrow
+        names = set(schema.names)
         for req in ("agent_id",) + PROSE_COLUMNS:
             if req not in names:
                 raise ValueError(f"{path.name}: missing required column {req}")
+
+        if not pa.types.is_uint32(schema.field("agent_id").type):
+            raise ValueError(f"{path.name}: agent_id must be uint32 (got {schema.field('agent_id').type})")
+        for col in PROSE_COLUMNS:
+            if not _is_arrow_string(schema.field(col).type):
+                raise ValueError(f"{path.name}: {col} must be string (got {schema.field(col).type})")
         read_cols = ["agent_id", *PROSE_COLUMNS]
         if "full_name" in names:
+            if not _is_arrow_string(schema.field("full_name").type):
+                raise ValueError(f"{path.name}: full_name must be string (got {schema.field('full_name').type})")
             read_cols.append("full_name")
 
         prev_id = -1
         for batch in pf.iter_batches(columns=read_cols, batch_size=50_000):
+            for c_idx, cname in enumerate(read_cols):
+                if batch.column(c_idx).null_count != 0:
+                    raise ValueError(f"{path.name}: NULL value in column {cname}")
             cols = batch.to_pydict()
             aids = cols["agent_id"]
             for i, aid in enumerate(aids):
-                ai = int(aid)
+                if aid is None or not isinstance(aid, int):
+                    raise ValueError(f"{path.name}: invalid agent_id {aid!r}")
+                ai = aid
                 if ai <= prev_id or ai < 0 or ai >= total_rows:
                     raise ValueError(f"{path.name}: agent_id {ai} out of sorted unique range [0, {total_rows - 1}]")
                 prev_id = ai
                 if "full_name" in cols:
-                    fn = str(cols["full_name"][i] or "")
+                    fn = cols["full_name"][i]
+                    if not isinstance(fn, str) or not fn.strip():
+                        raise ValueError(f"{path.name}: empty full_name at agent_id={ai}")
                     if "기타" in fn:
                         raise ValueError(f"{path.name}: '기타' surname leak at agent_id={ai}")
                     if is_blocked_public_figure_name(fn):
                         raise ValueError(f"{path.name}: blocked public figure name at agent_id={ai}")
+                    if BANNED_PUNCT_RE.search(fn):
+                        raise ValueError(f"{path.name}: banned punctuation in full_name at agent_id={ai}")
                 for col in PROSE_COLUMNS:
-                    txt = str(cols[col][i] or "")
-                    if not txt.strip():
-                        raise ValueError(f"{path.name}: empty {col} at agent_id={ai}")
-                    if BANNED_PUNCT_RE.search(txt):
-                        raise ValueError(f"{path.name}: banned punctuation in {col} at agent_id={ai}")
+                    _validate_prose_text(path.name, col, ai, cols[col][i])
     return nrows
 
 
-def _validate_materialized_prose_shards(data_dir: Path, total_rows: int) -> tuple[list[Path], int]:
+def _validate_materialized_prose_shards(
+    data_dir: Path,
+    total_rows: int,
+    core_sido: Any,
+) -> tuple[list[Path], int]:
+    import pyarrow as pa  # type: ignore
     import pyarrow.parquet as pq  # type: ignore
 
     prose_dir = data_dir / "ext_prose_ko"
-    if not prose_dir.is_dir():
+    if not (prose_dir.exists() or prose_dir.is_symlink()):
         raise FileNotFoundError(f"missing ext_prose_ko directory: {prose_dir}")
-    # Ensure prose_dir itself does not escape data_dir
     prose_dir.resolve().relative_to(data_dir.resolve())
+    if not prose_dir.is_dir():
+        raise ValueError(f"ext_prose_ko is not a directory: {prose_dir}")
 
     expected_names = {f"sido_{i:02d}.parquet" for i in range(17)}
     actual_entries = list(prose_dir.iterdir())
@@ -217,27 +393,47 @@ def _validate_materialized_prose_shards(data_dir: Path, total_rows: int) -> tupl
     seen = bytearray((total_rows + 7) // 8)
     seen_count = 0
     shard_paths: list[Path] = []
+    req_cols = ["agent_id", "sido_id", *PROSE_COLUMNS]
 
     for sido in range(17):
         shard_path = prose_dir / f"sido_{sido:02d}.parquet"
         ensure_within_dir(data_dir, shard_path)
         shard_paths.append(shard_path)
         with pq.ParquetFile(shard_path) as pf:
-            names = set(pf.schema_arrow.names)
-            for req in ("agent_id", "sido_id") + PROSE_COLUMNS:
+            schema = pf.schema_arrow
+            names = set(schema.names)
+            for req in req_cols:
                 if req not in names:
                     raise ValueError(f"{shard_path.name}: missing required column {req}")
-            for batch in pf.iter_batches(columns=["agent_id", "sido_id", *PROSE_COLUMNS], batch_size=50_000):
+            if not pa.types.is_uint32(schema.field("agent_id").type):
+                raise ValueError(f"{shard_path.name}: agent_id must be uint32 (got {schema.field('agent_id').type})")
+            if not pa.types.is_uint8(schema.field("sido_id").type):
+                raise ValueError(f"{shard_path.name}: sido_id must be uint8 (got {schema.field('sido_id').type})")
+            for col in PROSE_COLUMNS:
+                if not _is_arrow_string(schema.field(col).type):
+                    raise ValueError(f"{shard_path.name}: {col} must be string (got {schema.field(col).type})")
+
+            for batch in pf.iter_batches(columns=req_cols, batch_size=50_000):
+                for c_idx, cname in enumerate(req_cols):
+                    if batch.column(c_idx).null_count != 0:
+                        raise ValueError(f"{shard_path.name}: NULL value in column {cname}")
                 cols = batch.to_pydict()
                 aids = cols["agent_id"]
                 sids = cols["sido_id"]
                 for i in range(len(aids)):
-                    ai = int(aids[i])
-                    si = int(sids[i])
+                    ai = aids[i]
+                    si = sids[i]
+                    if not isinstance(ai, int) or not isinstance(si, int):
+                        raise ValueError(f"{shard_path.name}: invalid integer types at row {i}")
                     if si != sido:
                         raise ValueError(f"{shard_path.name}: mismatched sido_id={si} (expected {sido}) at agent_id={ai}")
                     if ai < 0 or ai >= total_rows:
                         raise ValueError(f"{shard_path.name}: agent_id={ai} out of bounds [0, {total_rows - 1}]")
+                    # Cross-check against core_demographics.parquet actual sido_id
+                    if int(core_sido[ai]) != sido:
+                        raise ValueError(
+                            f"{shard_path.name}: agent_id={ai} belongs to core sido_id={int(core_sido[ai])}, not {sido}"
+                        )
                     byte_i = ai >> 3
                     bit_m = 1 << (ai & 7)
                     if seen[byte_i] & bit_m:
@@ -245,15 +441,113 @@ def _validate_materialized_prose_shards(data_dir: Path, total_rows: int) -> tupl
                     seen[byte_i] |= bit_m
                     seen_count += 1
                     for col in PROSE_COLUMNS:
-                        txt = str(cols[col][i] or "")
-                        if not txt.strip():
-                            raise ValueError(f"{shard_path.name}: empty {col} at agent_id={ai}")
-                        if BANNED_PUNCT_RE.search(txt):
-                            raise ValueError(f"{shard_path.name}: banned punctuation in {col} at agent_id={ai}")
+                        _validate_prose_text(shard_path.name, col, ai, cols[col][i])
 
     if seen_count != total_rows:
         raise ValueError(f"ext_prose_ko shard union coverage mismatch: {seen_count} != {total_rows}")
     return shard_paths, seen_count
+
+
+def sync_card_yaml_configs(card_text: str, staged_relpaths: list[str]) -> str:
+    """Synchronize YAML frontmatter configs: list to match the exact staged Parquet files."""
+    if not card_text.startswith("---\n"):
+        return card_text
+    end_idx = card_text.find("\n---\n", 4)
+    if end_idx == -1:
+        return card_text
+
+    frontmatter = card_text[4:end_idx]
+    body = card_text[end_idx + 5:]
+    staged_set = set(staged_relpaths)
+
+    config_lines: list[str] = ["configs:"]
+    if "showcase_prose_ko.parquet" in staged_set:
+        config_lines.extend([
+            "- config_name: showcase_prose_ko",
+            "  default: true",
+            "  data_files: showcase_prose_ko.parquet",
+        ])
+    for mod in CORE_MODULES:
+        if mod in staged_set:
+            cname = mod[:-len(".parquet")]
+            config_lines.extend([
+                f"- config_name: {cname}",
+                f"  data_files: {mod}",
+            ])
+    for opt in OPTIONAL_EXTENSIONS:
+        if opt in staged_set:
+            cname = opt[:-len(".parquet")]
+            config_lines.extend([
+                f"- config_name: {cname}",
+                f"  data_files: {opt}",
+            ])
+    for ext in REQUIRED_EXTENSIONS:
+        if ext in staged_set:
+            cname = ext[:-len(".parquet")]
+            config_lines.extend([
+                f"- config_name: {cname}",
+                f"  data_files: {ext}",
+            ])
+    if any(p.startswith("ext_prose_ko/") for p in staged_set):
+        config_lines.extend([
+            "- config_name: ext_prose_ko",
+            "  data_files: ext_prose_ko/sido_*.parquet",
+        ])
+
+    new_configs_block = "\n".join(config_lines)
+    # Replace existing configs: section inside frontmatter (from 'configs:' until next top-level key or EOF)
+    lines = frontmatter.splitlines()
+    out_lines: list[str] = []
+    in_configs = False
+    replaced = False
+    for line in lines:
+        if not in_configs and line.strip() == "configs:":
+            in_configs = True
+            replaced = True
+            out_lines.append(new_configs_block)
+            continue
+        if in_configs:
+            if line and not line[0].isspace() and not line.startswith("-"):
+                in_configs = False
+                out_lines.append(line)
+            continue
+        out_lines.append(line)
+    if not replaced:
+        out_lines.append(new_configs_block)
+
+    return "---\n" + "\n".join(out_lines) + "\n---\n" + body
+
+
+def _validate_stage_dir_safe(stage_dir: Path, data_dir_resolved: Path) -> Path:
+    """Enforce non-destructive --stage-dir checks BEFORE touching disk."""
+    stage_raw = Path(stage_dir)
+    if stage_raw.is_symlink():
+        raise ValueError(f"--stage-dir must not be a symlink: {stage_raw}")
+
+    stage_resolved = stage_raw.resolve()
+    if stage_resolved == data_dir_resolved:
+        raise ValueError("--stage-dir must not equal --dir")
+    try:
+        data_dir_resolved.relative_to(stage_resolved)
+        raise ValueError("--stage-dir must not be an ancestor of --dir")
+    except ValueError as exc:
+        if "ancestor" in str(exc):
+            raise
+    try:
+        stage_resolved.relative_to(data_dir_resolved)
+        raise ValueError("--stage-dir must not be inside --dir")
+    except ValueError as exc:
+        if "inside" in str(exc):
+            raise
+
+    if stage_raw.exists():
+        if not stage_raw.is_dir():
+            raise ValueError(f"--stage-dir exists and is not a directory: {stage_raw}")
+        if any(stage_raw.iterdir()):
+            raise ValueError(
+                f"--stage-dir already exists and is non-empty (refusing to delete existing files): {stage_raw}"
+            )
+    return stage_resolved
 
 
 def _place_file(src: Path, dst: Path, copy_mode: str) -> None:
@@ -281,32 +575,26 @@ def validate_and_stage(
     if copy_mode not in ("symlink", "copy"):
         raise ValueError(f"invalid copy_mode: {copy_mode}")
 
-    data_dir = Path(data_dir).resolve()
-    if not data_dir.is_dir():
-        raise FileNotFoundError(f"dataset directory not found: {data_dir}")
+    data_dir_resolved = Path(data_dir).resolve()
+    if not data_dir_resolved.is_dir():
+        raise FileNotFoundError(f"dataset directory not found: {data_dir_resolved}")
 
-    stage_dir = Path(stage_dir).resolve()
-    if stage_dir == data_dir:
-        raise ValueError("--stage-dir must not equal --dir")
-    try:
-        data_dir.relative_to(stage_dir)
-        raise ValueError("--stage-dir must not be an ancestor of --dir")
-    except ValueError as exc:
-        if "ancestor" in str(exc):
-            raise
+    stage_resolved = _validate_stage_dir_safe(Path(stage_dir), data_dir_resolved)
 
-    card_path = Path(card_path).resolve()
-    if not card_path.is_file():
-        raise FileNotFoundError(f"dataset card not found: {card_path}")
-    card_text = card_path.read_text(encoding="utf-8")
+    card_path_resolved = Path(card_path).resolve()
+    if not card_path_resolved.is_file():
+        raise FileNotFoundError(f"dataset card not found: {card_path_resolved}")
+    card_text = card_path_resolved.read_text(encoding="utf-8")
+    if not card_text.strip():
+        raise ValueError(f"dataset card is empty or whitespace-only: {card_path_resolved}")
     if BANNED_PUNCT_RE.search(card_text):
-        raise ValueError(f"dataset card contains banned punctuation: {card_path}")
+        raise ValueError(f"dataset card contains banned punctuation: {card_path_resolved}")
 
-    # 1. Verify SHA256SUMS fail-closed if present
-    verified_sums = verify_sha256sums_file(data_dir)
+    # 1. Verify SHA256SUMS fail-closed if present (including broken symlink check)
+    verified_sums = verify_sha256sums_file(data_dir_resolved)
 
-    # 2. Verify core 5 modules + required extensions (+ optional extensions if present)
-    core_demo = ensure_within_dir(data_dir, data_dir / "core_demographics.parquet")
+    # 2. Verify core 5 modules + required extensions (+ optional extensions if present/symlinked)
+    core_demo = ensure_within_dir(data_dir_resolved, data_dir_resolved / "core_demographics.parquet")
     with pq.ParquetFile(core_demo) as pf:
         total_rows = int(pf.metadata.num_rows)
     if total_rows <= 0:
@@ -314,83 +602,108 @@ def validate_and_stage(
 
     parquet_to_stage: list[tuple[Path, str]] = []
     for fname in CORE_MODULES + REQUIRED_EXTENSIONS:
-        p = ensure_within_dir(data_dir, data_dir / fname)
+        p = ensure_within_dir(data_dir_resolved, data_dir_resolved / fname)
         _validate_full_population_module(p, total_rows)
         parquet_to_stage.append((p, fname))
 
     for fname in OPTIONAL_EXTENSIONS:
-        cand = data_dir / fname
-        if cand.exists():
-            p = ensure_within_dir(data_dir, cand)
+        cand = data_dir_resolved / fname
+        if cand.exists() or cand.is_symlink():
+            p = ensure_within_dir(data_dir_resolved, cand)
             _validate_full_population_module(p, total_rows)
             parquet_to_stage.append((p, fname))
 
     # 3. Validate showcase_prose_ko.parquet
-    showcase_path = ensure_within_dir(data_dir, data_dir / "showcase_prose_ko.parquet")
+    showcase_path = ensure_within_dir(data_dir_resolved, data_dir_resolved / "showcase_prose_ko.parquet")
     showcase_rows = _validate_showcase(showcase_path, total_rows)
     parquet_to_stage.append((showcase_path, "showcase_prose_ko.parquet"))
 
-    # 4. Optional materialized prose shards
+    # 4. Optional materialized prose shards (cross-checked against core_demographics sido_id)
     prose_rows = 0
     if include_materialized_prose:
-        shard_paths, prose_rows = _validate_materialized_prose_shards(data_dir, total_rows)
+        core_sido = _load_core_sido_array(core_demo, total_rows)
+        shard_paths, prose_rows = _validate_materialized_prose_shards(data_dir_resolved, total_rows, core_sido)
         for sp in shard_paths:
             parquet_to_stage.append((sp, f"ext_prose_ko/{sp.name}"))
 
-    # 5. Validate manifest
-    manifest_path = ensure_within_dir(data_dir, data_dir / "ext_swm_narrative_manifest.json")
-    json.loads(manifest_path.read_text(encoding="utf-8"))
+    # 5. Validate JSON metadata files (required manifest + optional dictionaries/extension_manifest)
+    manifest_path = ensure_within_dir(data_dir_resolved, data_dir_resolved / "ext_swm_narrative_manifest.json")
+    try:
+        manifest_obj = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"malformed JSON in ext_swm_narrative_manifest.json: {exc}") from exc
+    if not isinstance(manifest_obj, dict):
+        raise ValueError("ext_swm_narrative_manifest.json must be a JSON object")
+    m_agents = manifest_obj.get("measured_run", {}).get("total_agents")
+    if m_agents != total_rows:
+        raise ValueError(
+            f"ext_swm_narrative_manifest.json total_agents mismatch ({m_agents} != {total_rows})"
+        )
 
-    # 6. Stage clean upload tree
-    if stage_dir.exists():
-        shutil.rmtree(stage_dir)
-    stage_dir.mkdir(parents=True, exist_ok=True)
+    meta_to_stage: list[tuple[Path, str]] = [(manifest_path, "ext_swm_narrative_manifest.json")]
+    for meta_name in ("dictionaries.json", "extension_manifest.json"):
+        cand = data_dir_resolved / meta_name
+        if cand.exists() or cand.is_symlink():
+            p = ensure_within_dir(data_dir_resolved, cand)
+            try:
+                json.loads(p.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"malformed JSON in {meta_name}: {exc}") from exc
+            meta_to_stage.append((p, meta_name))
+
+    # 6. Enforce SHA256SUMS completeness if SHA256SUMS existed in data_dir
+    if verified_sums is not None:
+        required_in_sums = [rel for _, rel in parquet_to_stage] + ["ext_swm_narrative_manifest.json"]
+        missing_from_sums = [rel for rel in required_in_sums if rel not in verified_sums]
+        if missing_from_sums:
+            raise ValueError(f"SHA256SUMS incomplete; missing staged files: {missing_from_sums}")
+
+    # 7. Stage clean upload tree (never rmtree pre-existing dirs)
+    stage_resolved.mkdir(parents=True, exist_ok=True)
 
     staged_files: list[str] = []
     for src, rel in parquet_to_stage:
-        _place_file(src, stage_dir / rel, copy_mode)
+        _place_file(src, stage_resolved / rel, copy_mode)
         staged_files.append(rel)
 
-    for meta_name in ("ext_swm_narrative_manifest.json", "dictionaries.json", "extension_manifest.json"):
-        cand = data_dir / meta_name
-        if cand.exists():
-            p = ensure_within_dir(data_dir, cand)
-            _place_file(p, stage_dir / meta_name, copy_mode)
-            staged_files.append(meta_name)
+    for src, rel in meta_to_stage:
+        _place_file(src, stage_resolved / rel, copy_mode)
+        staged_files.append(rel)
 
-    # Copy README.md (card) and standalone Python helper modules into staging dir
-    shutil.copy2(card_path, stage_dir / "README.md")
+    # Write YAML-synced README.md (card) and standalone Python helper modules into staging dir
+    synced_card = sync_card_yaml_configs(card_text, staged_files)
+    (stage_resolved / "README.md").write_text(synced_card, encoding="utf-8")
     staged_files.append("README.md")
 
     for helper_name in ("render_ko_personas_prose.py", "ko_personas_dataset.py"):
         helper_src = SCRIPTS_DIR / helper_name
         if not helper_src.is_file():
             raise FileNotFoundError(f"missing helper script: {helper_src}")
-        shutil.copy2(helper_src, stage_dir / helper_name)
+        shutil.copy2(helper_src, stage_resolved / helper_name)
         staged_files.append(helper_name)
 
     # Emit clean SHA256SUMS inside stage_dir covering all staged files
     sum_lines: list[str] = []
     total_staged_bytes = 0
     for rel in sorted(set(staged_files)):
-        fp = stage_dir / rel
+        fp = stage_resolved / rel
         digest = sha256_file(fp)
         total_staged_bytes += fp.stat().st_size
         sum_lines.append(f"{digest}  {rel}\n")
-    sums_out = stage_dir / "SHA256SUMS"
+    sums_out = stage_resolved / "SHA256SUMS"
     sums_out.write_text("".join(sum_lines), encoding="utf-8")
     total_staged_bytes += sums_out.stat().st_size
 
     return {
         "ok": True,
         "repo_id": repo_id,
-        "data_dir": str(data_dir),
-        "stage_dir": str(stage_dir),
+        "data_dir": str(data_dir_resolved),
+        "stage_dir": str(stage_resolved),
         "total_agents": total_rows,
         "showcase_rows": showcase_rows,
         "include_materialized_prose": include_materialized_prose,
         "materialized_prose_rows": prose_rows,
-        "verified_input_sha256sums": len(verified_sums),
+        "verified_input_sha256sums": len(verified_sums) if verified_sums is not None else 0,
         "staged_file_count": len(set(staged_files)) + 1,
         "staged_total_bytes": total_staged_bytes,
         "staged_files": sorted(set(staged_files)) + ["SHA256SUMS"],
@@ -437,7 +750,7 @@ def run_cli(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--dir", required=True, help="Directory containing built KO-Personas Parquet modules")
     ap.add_argument("--repo-id", required=True, help="Target Hugging Face dataset repo_id (org/name)")
-    ap.add_argument("--stage-dir", default=None, help="Staging directory path")
+    ap.add_argument("--stage-dir", default=None, help="Staging directory path (must be non-existent or empty, outside --dir)")
     ap.add_argument(
         "--card",
         default=str(REPO / "research" / "hf" / "KO_PERSONAS_51M_CARD.md"),
@@ -458,7 +771,7 @@ def run_cli(argv: list[str] | None = None) -> int:
         cleanup_tmp = tempfile.TemporaryDirectory(prefix="ko-personas-hf-dryrun-")
         stage_dir = Path(cleanup_tmp.name) / "stage"
     else:
-        stage_dir = data_dir / "hf_stage"
+        stage_dir = Path(tempfile.mkdtemp(prefix="ko-personas-hf-stage-")) / "stage"
 
     try:
         summary = validate_and_stage(

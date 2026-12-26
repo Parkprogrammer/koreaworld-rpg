@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Zero-Copy 51M Extension Builder for KO-Personas (Behavioral SWM + Narrative Plan + Prose).
 
-Follows the exact province-streaming architecture (sido 0..16, Zstd level 3,
-<= 1,000,000-row batches, gc.collect() per province, peak RAM < 2 GB, keyed
-strictly by agent_id uint32 0..N-1) without modifying any of the 5 core
-KO-Personas Parquet modules.
+Streams all 5 immutable core KO-Personas Parquet modules in bounded positional
+chunks (CHUNK_ROWS = 500,000, Zstd level 3, gc.collect() per chunk, peak RAM
+< 1 GB << 2 GB, keyed strictly by agent_id uint32 0..N-1). Works identically
+for BOTH province-contiguous 51M datasets and shuffled-sido 10pct datasets
+without modifying any of the 5 core Parquet files.
 
 Outputs written inside --dir:
 1. ext_behavioral_swm.parquet (22 columns, Zstd level 3):
@@ -13,7 +14,8 @@ Outputs written inside --dir:
      loss_aversion_lambda [1.40, 3.20], status_quo_bias [0.15, 0.95],
      decoy_sensitivity [0.10, 0.85], present_bias_beta [0.55, 0.98],
      social_desirability_bias [0.05, 0.75]
-   - housing_type_id (uint8, 0..4; forbids 4=원룸고시원 for hh_size>1 or owner/other)
+   - housing_type_id (uint8, 0..4; household-consistent via household_id;
+     forbids 4=원룸고시원 for hh_size>1 or owner/other)
    - dsr_ratio (float32, 3-decimal, [0.0, 0.65]; strictly 0.0 for minors/non-earners)
    - hobby_mask_clean (uint32, 2-3 valid age/income/marital-guarded bits)
    - career_goal_id (uint8, coherent with stage/tenure/household)
@@ -23,26 +25,29 @@ Outputs written inside --dir:
      digital_ai_2024, digital_ai_2025, shortform_2024, shortform_2025
    - Pre-sim behavioral history codes: hist_code_0..5 (uint8)
      order: [spending, housing, commute, civic, media, micro_econ]
-2. ext_narrative_plan.parquet (10 columns, ultra-lean ~8-12 B/row at scale):
+2. ext_narrative_plan.parquet (10 columns, ultra-lean ~8-14 B/row at scale):
    - agent_id (uint32), narrative_seed (uint32), voice_style_id (uint8),
      life_stage_id (uint8), work_frame_id (uint8), daily_rhythm_id (uint8),
      civic_stance_id (uint8), hobby_primary_id (uint8), hobby_secondary_id (uint8),
      local_flavor_id (uint8)
 3. showcase_prose_ko.parquet:
-   - Stratified preview across 17 sidos x 7 age bands, ordered by agent_id,
-     with key joined fields + 3 Nemotron-style Korean prose columns.
+   - Stratified preview across 17 sidos x 7 age bands, ordered strictly by
+     agent_id, with key joined fields + 3 Nemotron-style Korean prose columns.
 4. Optional --materialize-prose:
    - Province-sharded ext_prose_ko/sido_00.parquet .. sido_16.parquet covering
      100% of rows with (agent_id, sido_id, persona, professional_persona,
      daily_civic_persona), Zstd level 3.
 5. ext_swm_narrative_manifest.json:
    - Exact measured run bytes/rows/SHA-256 + honest estimated 51,217,221-row
-     GB projections for Compact Modular Mode vs Full Materialized-Prose Mode,
-     plus all lookup catalogs.
+     binary GiB (1024^3) AND decimal GB (10^9) projections (computed from
+     unrounded projected byte totals) for Compact Modular Mode vs Full
+     Materialized-Prose Mode, plus optional ext_energy_ev/ext_epidemiology
+     accounting and all lookup catalogs.
 
-Self-contained --smoke-n <N> mode builds synthetic 5 core KO-Personas Parquet
-modules (exact 67-column schema, intentionally injecting core v1.1 edge cases)
-and runs the identical zero-copy pipeline over them for fast offline CI tests.
+Self-contained --smoke-n <N> mode (requires --dir explicitly) builds synthetic
+5 core KO-Personas Parquet modules (exact 67-column schema, intentionally
+injecting core v1.1 edge cases) and runs the identical zero-copy pipeline over
+them for fast offline CI tests.
 """
 from __future__ import annotations
 
@@ -50,6 +55,7 @@ import argparse
 import gc
 import hashlib
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -69,7 +75,6 @@ from render_ko_personas_prose import (
     CIVIC_ROLES,
     COMMUTE_MODES,
     EDU_NAMES,
-    GIVEN_NAMES_BUCKETS,
     GIVEN_NAMES_FLAT,
     HOBBY_TAGS,
     HOUSING_TENURES,
@@ -88,8 +93,34 @@ from render_ko_personas_prose import (
 )
 
 TARGET_51M_ROWS = 51_217_221
-WRITE_CHUNK = 1_000_000
+CHUNK_ROWS = 500_000
 PROSE_RENDER_CHUNK = 50_000
+BYTES_PER_GIB = float(1024 ** 3)
+BYTES_PER_GB = float(10 ** 9)
+
+CORE_FILES: tuple[str, ...] = (
+    "core_demographics.parquet",
+    "spatial_kinship_od.parquet",
+    "economy_finance.parquet",
+    "psyche_behavior.parquet",
+    "health_policy_civic.parquet",
+)
+
+OPTIONAL_DOMAIN_EXTS: tuple[str, ...] = (
+    "ext_energy_ev.parquet",
+    "ext_epidemiology.parquet",
+)
+
+HEX64_RE = re.compile(r"\A[0-9a-fA-F]{64}\Z")
+
+# Preschool (age <= 6) safe hobby bits: 독서(12), 영화(13), 음악감상(17), 사진(19), 여행(20), 캠핑(21), 반려동물(23)
+PRESCHOOL_SAFE_HOBBY_BITS = np.array([12, 13, 17, 19, 20, 21, 23], dtype=np.uint32)
+PRESCHOOL_ALLOW_MASK = np.uint32(
+    (1 << 12) | (1 << 13) | (1 << 17) | (1 << 19) | (1 << 20) | (1 << 21) | (1 << 23)
+)
+
+# Metro province IDs (0..8: 서울, 부산, 대구, 인천, 광주, 대전, 울산, 세종, 경기)
+METRO_SIDO_MASK = np.array([i <= 8 for i in range(17)], dtype=bool)
 
 # Provincial shares for synthetic smoke mode (MOIS 2024-12 approximation, sums to 1.0)
 SMOKE_SIDO_WEIGHTS = np.array([
@@ -134,25 +165,124 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def hamilton_apportion(weights: np.ndarray, total: int, min_quota: int = 0) -> np.ndarray:
+def _safe_pick(seq: tuple[str, ...], idx: int, default: str) -> str:
+    if 0 <= idx < len(seq):
+        return seq[idx]
+    return default
+
+
+def _hash_u32(keys: np.ndarray, salt: int) -> np.ndarray:
+    """Vectorized Murmur3 fmix32 over uint32 keys -> uint32 (chunk/layout independent)."""
+    with np.errstate(over="ignore"):
+        x = keys.astype(np.uint32, copy=True) ^ np.uint32(salt & 0xFFFFFFFF)
+        x ^= (x >> np.uint32(16))
+        x *= np.uint32(0x85EBCA6B)
+        x ^= (x >> np.uint32(13))
+        x *= np.uint32(0xC2B2AE35)
+        x ^= (x >> np.uint32(16))
+    return x
+
+
+def _u01_f32(keys: np.ndarray, salt: int) -> np.ndarray:
+    """Deterministic uniform [0, 1) float32 derived strictly from uint32 keys."""
+    return (_hash_u32(keys, salt) >> np.uint32(8)).astype(np.float32) * np.float32(1.0 / 16777216.0)
+
+
+def _normal_f32(keys: np.ndarray, salt1: int, salt2: int) -> np.ndarray:
+    """Deterministic standard normal N(0, 1) float32 via Box-Muller on hashed keys."""
+    u1 = np.maximum(_u01_f32(keys, salt1), np.float32(1e-7))
+    u2 = _u01_f32(keys, salt2)
+    return (np.sqrt(np.float32(-2.0) * np.log(u1)) * np.cos(np.float32(2.0 * np.pi) * u2)).astype(np.float32)
+
+
+def _age_band7(age: np.ndarray) -> np.ndarray:
+    return np.where(
+        age < 19, 0,
+        np.where(
+            age < 30, 1,
+            np.where(
+                age < 40, 2,
+                np.where(
+                    age < 50, 3,
+                    np.where(age < 60, 4, np.where(age < 70, 5, 6)),
+                ),
+            ),
+        ),
+    ).astype(np.int64)
+
+
+def hamilton_apportion(
+    weights: np.ndarray,
+    total: int,
+    min_quota: int = 0,
+    capacities: np.ndarray | None = None,
+) -> np.ndarray:
+    """Hamilton apportionment with optional exact per-bin capacity water-filling."""
     n = len(weights)
-    quotas = np.full(n, min_quota, dtype=np.int64)
-    rem_total = int(total) - min_quota * n
-    if rem_total <= 0:
+    if n == 0 or int(total) <= 0:
+        return np.zeros(n, dtype=np.int64)
+
+    w_all = np.maximum(np.asarray(weights, dtype=np.float64), 0.0)
+    if capacities is None:
+        quotas = np.full(n, int(min_quota), dtype=np.int64)
+        rem_total = int(total) - int(min_quota) * n
+        if rem_total <= 0:
+            return quotas
+        s = float(w_all.sum())
+        if s <= 0.0:
+            w_all = np.ones(n, dtype=np.float64)
+            s = float(n)
+        exact = (w_all / s) * rem_total
+        floors = np.floor(exact).astype(np.int64)
+        quotas += floors
+        leftover = rem_total - int(floors.sum())
+        if leftover > 0:
+            fracs = exact - floors
+            order = np.argsort(-fracs, kind="mergesort")
+            quotas[order[:leftover]] += 1
         return quotas
-    w = np.maximum(weights.astype(np.float64), 0.0)
-    s = float(w.sum())
-    if s <= 0.0:
-        w = np.ones(n, dtype=np.float64)
-        s = float(n)
-    exact = (w / s) * rem_total
-    floors = np.floor(exact).astype(np.int64)
-    quotas += floors
-    leftover = rem_total - int(floors.sum())
-    if leftover > 0:
-        fracs = exact - floors
-        order = np.argsort(-fracs, kind="mergesort")
-        quotas[order[:leftover]] += 1
+
+    caps = np.maximum(np.asarray(capacities, dtype=np.int64), 0)
+    cap_sum = int(caps.sum())
+    target = min(int(total), cap_sum)
+    if target <= 0:
+        return np.zeros(n, dtype=np.int64)
+    if target == cap_sum:
+        return caps.copy()
+
+    nonempty = caps > 0
+    if int(min_quota) > 0 and int(np.minimum(caps, int(min_quota)).sum()) <= target:
+        quotas = np.where(nonempty, np.minimum(caps, int(min_quota)), 0).astype(np.int64)
+    else:
+        quotas = np.zeros(n, dtype=np.int64)
+
+    rem = target - int(quotas.sum())
+    while rem > 0:
+        active = quotas < caps
+        if not np.any(active):
+            break
+        act_idx = np.flatnonzero(active)
+        w_act = w_all[act_idx]
+        s = float(w_act.sum())
+        if s <= 0.0:
+            w_act = np.ones(len(act_idx), dtype=np.float64)
+            s = float(len(act_idx))
+        exact = (w_act / s) * rem
+        add = np.floor(exact).astype(np.int64)
+        leftover = rem - int(add.sum())
+        if leftover > 0:
+            fracs = exact - add
+            order = np.argsort(-fracs, kind="mergesort")
+            add[order[:leftover]] += 1
+        spare = caps[act_idx] - quotas[act_idx]
+        actual_add = np.minimum(add, spare)
+        if int(actual_add.sum()) == 0:
+            # Fallback: allocate 1 to first active bin with spare capacity
+            quotas[act_idx[0]] += 1
+            rem -= 1
+        else:
+            quotas[act_idx] += actual_add
+            rem -= int(actual_add.sum())
     return quotas
 
 
@@ -161,7 +291,8 @@ def _popcount32(arr: np.ndarray) -> np.ndarray:
     v = v - ((v >> np.uint32(1)) & np.uint32(0x55555555))
     v = (v & np.uint32(0x33333333)) + ((v >> np.uint32(2)) & np.uint32(0x33333333))
     v = (v + (v >> np.uint32(4))) & np.uint32(0x0F0F0F0F)
-    return ((v * np.uint32(0x01010101)) >> np.uint32(24)).astype(np.uint8)
+    with np.errstate(over="ignore"):
+        return ((v * np.uint32(0x01010101)) >> np.uint32(24)).astype(np.uint8)
 
 
 def _schemas():
@@ -243,6 +374,111 @@ def _schemas():
 # Self-Contained Synthetic Smoke Core Generator (Exact 67-Column Schema)
 # ---------------------------------------------------------------------------
 
+def _assign_smoke_households(
+    age: np.ndarray,
+    marital_id: np.ndarray,
+    rng: np.random.Generator,
+) -> tuple[np.ndarray, np.ndarray, int]:
+    """Partition province agents into realistic households with consistent sizes.
+
+    Guarantees:
+    - Every minor (age < 19) is placed in a multi-member household (hh_size >= 2)
+      whenever province population n >= 2.
+    - hh_size equals the exact member count of each household_id.
+    """
+    n = len(age)
+    if n <= 1:
+        return np.zeros(n, dtype=np.int32), np.ones(n, dtype=np.uint8), max(1, n)
+
+    hh_local = np.full(n, -1, dtype=np.int32)
+    adults = np.flatnonzero(age >= 19)
+    minors = np.flatnonzero(age < 19)
+    married_adults = np.flatnonzero((age >= 19) & (marital_id == 1))
+    other_adults = np.flatnonzero((age >= 19) & (marital_id != 1))
+
+    hh_idx = 0
+    married_hh_ids: list[int] = []
+    # Pair married adults into 2-person core households
+    if len(married_adults) > 0:
+        m_perm = rng.permutation(married_adults)
+        i = 0
+        while i < len(m_perm):
+            if i + 1 < len(m_perm):
+                hh_local[m_perm[i]] = hh_idx
+                hh_local[m_perm[i + 1]] = hh_idx
+                married_hh_ids.append(hh_idx)
+                hh_idx += 1
+                i += 2
+            else:
+                if married_hh_ids:
+                    hh_local[m_perm[i]] = married_hh_ids[-1]
+                else:
+                    hh_local[m_perm[i]] = hh_idx
+                    married_hh_ids.append(hh_idx)
+                    hh_idx += 1
+                i += 1
+
+    # Assign unmarried/divorced/widowed adults into 1-person (~55%) or 2-3 person households
+    other_hh_ids: list[int] = []
+    if len(other_adults) > 0:
+        o_perm = rng.permutation(other_adults)
+        i = 0
+        while i < len(o_perm):
+            r = rng.random()
+            if r < 0.55 or i == len(o_perm) - 1:
+                hh_local[o_perm[i]] = hh_idx
+                other_hh_ids.append(hh_idx)
+                hh_idx += 1
+                i += 1
+            elif r < 0.85 or i + 2 >= len(o_perm):
+                hh_local[o_perm[i]] = hh_idx
+                hh_local[o_perm[i + 1]] = hh_idx
+                other_hh_ids.append(hh_idx)
+                hh_idx += 1
+                i += 2
+            else:
+                hh_local[o_perm[i]] = hh_idx
+                hh_local[o_perm[i + 1]] = hh_idx
+                hh_local[o_perm[i + 2]] = hh_idx
+                other_hh_ids.append(hh_idx)
+                hh_idx += 1
+                i += 3
+
+    # Attach every minor to a family household so hh_size >= 2
+    if len(minors) > 0:
+        if married_hh_ids:
+            pool = np.array(married_hh_ids, dtype=np.int32)
+            hh_local[minors] = rng.choice(pool, size=len(minors))
+        elif other_hh_ids:
+            pool = np.array(other_hh_ids, dtype=np.int32)
+            hh_local[minors] = rng.choice(pool, size=len(minors))
+        else:
+            # All rows are minors (only possible in tiny synthetic slices with n >= 2)
+            for idx_m, m_i in enumerate(minors):
+                hh_local[m_i] = idx_m // 2
+            hh_idx = (len(minors) + 1) // 2
+            if len(minors) % 2 == 1 and hh_idx > 1:
+                hh_local[minors[-1]] = hh_idx - 2
+                hh_idx -= 1
+
+    # Sanity check: ensure no minor is alone if n >= 2
+    counts = np.bincount(hh_local, minlength=max(1, hh_idx))
+    solo_minors = np.flatnonzero((age < 19) & (counts[hh_local] < 2))
+    if len(solo_minors) > 0 and len(adults) > 0:
+        target_hh = int(hh_local[adults[0]])
+        for sm in solo_minors:
+            hh_local[sm] = target_hh
+        counts = np.bincount(hh_local, minlength=max(1, hh_idx))
+
+    # Compact household IDs to 0..n_hh-1
+    uniq_hh, inv = np.unique(hh_local, return_inverse=True)
+    hh_local = inv.astype(np.int32)
+    n_hh = len(uniq_hh)
+    hh_counts = np.bincount(hh_local, minlength=n_hh)
+    hh_size = np.clip(hh_counts[hh_local], 1, 255).astype(np.uint8)
+    return hh_local, hh_size, n_hh
+
+
 def generate_smoke_core_dataset(out_dir: Path, smoke_n: int, seed: int = 20261403) -> dict[str, Any]:
     """Generate 5 core KO-Personas Parquet modules matching exact 67-col schema.
 
@@ -312,228 +548,236 @@ def generate_smoke_core_dataset(out_dir: Path, smoke_n: int, seed: int = 2026140
     hh_offset = 0
     total_adults = 0
 
-    for pi in range(17):
-        n = int(prov_counts[pi])
-        rng = np.random.default_rng(seed + 1009 * pi + 17)
-        aid = np.arange(agent_offset, agent_offset + n, dtype=np.uint32)
-        sido_id = np.full(n, pi, dtype=np.uint8)
-        dpool = np.array(SMOKE_SIDO_TO_DISTS[pi], dtype=np.uint16)
-        sigungu_id = rng.choice(dpool, size=n).astype(np.uint16)
-        sex = rng.integers(0, 2, size=n, dtype=np.uint8)
+    try:
+        for pi in range(17):
+            n = int(prov_counts[pi])
+            rng = np.random.default_rng(seed + 1009 * pi + 17)
+            aid = np.arange(agent_offset, agent_offset + n, dtype=np.uint32)
+            sido_id = np.full(n, pi, dtype=np.uint8)
+            dpool = np.array(SMOKE_SIDO_TO_DISTS[pi], dtype=np.uint16)
+            sex = rng.integers(0, 2, size=n, dtype=np.uint8)
 
-        # Cover full 0..95 age distribution including preschool, K-12, adults, seniors
-        age_u = rng.random(n)
-        age = np.where(
-            age_u < 0.05, rng.integers(0, 7, size=n),
-            np.where(
-                age_u < 0.11, rng.integers(7, 13, size=n),
+            # Cover full 0..95 age distribution including preschool, K-12, adults, seniors
+            age_u = rng.random(n)
+            age = np.where(
+                age_u < 0.05, rng.integers(0, 7, size=n),
                 np.where(
-                    age_u < 0.15, rng.integers(13, 16, size=n),
+                    age_u < 0.11, rng.integers(7, 13, size=n),
                     np.where(
-                        age_u < 0.19, rng.integers(16, 19, size=n),
+                        age_u < 0.15, rng.integers(13, 16, size=n),
                         np.where(
-                            age_u < 0.34, rng.integers(19, 30, size=n),
+                            age_u < 0.19, rng.integers(16, 19, size=n),
                             np.where(
-                                age_u < 0.68, rng.integers(30, 60, size=n),
-                                rng.integers(60, 96, size=n),
+                                age_u < 0.34, rng.integers(19, 30, size=n),
+                                np.where(
+                                    age_u < 0.68, rng.integers(30, 60, size=n),
+                                    rng.integers(60, 96, size=n),
+                                ),
                             ),
                         ),
                     ),
                 ),
-            ),
-        ).astype(np.uint8)
-        birth_year = (2025 - age.astype(np.int32)).astype(np.uint16)
-        total_adults += int(np.sum(age >= 19))
+            ).astype(np.uint8)
+            birth_year = (2025 - age.astype(np.int32)).astype(np.uint16)
 
-        marital_id = np.where(
-            age < 23, 0,
-            np.where(
-                age < 35, (rng.random(n) < 0.32).astype(np.uint8),
+            marital_id = np.where(
+                age < 23, 0,
                 np.where(
-                    age < 65, np.where(rng.random(n) < 0.72, 1, np.where(rng.random(n) < 0.5, 0, 2)),
-                    np.where(rng.random(n) < 0.58, 1, 2),
-                ),
-            ),
-        ).astype(np.uint8)
-
-        edu_id = np.where(
-            age <= 6, 0,
-            np.where(
-                age <= 12, 1,
-                np.where(
-                    age <= 15, 2,
+                    age < 35, (rng.random(n) < 0.32).astype(np.uint8),
                     np.where(
-                        age <= 18, 3,
+                        age < 65, np.where(rng.random(n) < 0.72, 1, np.where(rng.random(n) < 0.5, 0, 2)),
+                        np.where(rng.random(n) < 0.58, 1, 2),
+                    ),
+                ),
+            ).astype(np.uint8)
+
+            edu_id = np.where(
+                age <= 6, 0,
+                np.where(
+                    age <= 12, 1,
+                    np.where(
+                        age <= 15, 2,
                         np.where(
-                            age < 65, rng.choice([3, 4, 5, 5, 6], size=n),
-                            rng.choice([1, 2, 3, 4, 5], size=n),
+                            age <= 18, 3,
+                            np.where(
+                                age < 65, rng.choice([3, 4, 5, 5, 6], size=n),
+                                rng.choice([1, 2, 3, 4, 5], size=n),
+                            ),
                         ),
                     ),
                 ),
-            ),
-        ).astype(np.uint8)
+            ).astype(np.uint8)
 
-        lfp_u = rng.random(n)
-        lfp_status = np.where(
-            age < 19, 0,
-            np.where(
-                age <= 24, np.where(lfp_u < 0.42, 0, np.where(lfp_u < 0.78, 1, 2)),
+            lfp_u = rng.random(n)
+            lfp_status = np.where(
+                age < 19, 0,
                 np.where(
-                    age < 65, np.where(lfp_u < 0.74, 1, np.where(lfp_u < 0.80, 2, 3)),
-                    np.where(lfp_u < 0.30, 1, 3),
+                    age <= 24, np.where(lfp_u < 0.42, 0, np.where(lfp_u < 0.78, 1, 2)),
+                    np.where(
+                        age < 65, np.where(lfp_u < 0.74, 1, np.where(lfp_u < 0.80, 2, 3)),
+                        np.where(lfp_u < 0.30, 1, 3),
+                    ),
                 ),
-            ),
-        ).astype(np.uint8)
+            ).astype(np.uint8)
 
-        emp_mask = lfp_status == 1
-        ksco7_id = np.zeros(n, dtype=np.uint8)
-        ksic_id = np.full(n, 255, dtype=np.uint8)
-        n_emp = int(emp_mask.sum())
-        if n_emp > 0:
-            ksco_choices = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9], dtype=np.uint8)
-            ksco_p = np.array([0.04, 0.22, 0.19, 0.12, 0.11, 0.04 if pi != 0 else 0.0, 0.09, 0.09, 0.10], dtype=np.float64)
-            ksco_p /= ksco_p.sum()
-            ksco7_id[emp_mask] = rng.choice(ksco_choices, size=n_emp, p=ksco_p)
-            ksic_id[emp_mask] = rng.integers(0, 16, size=n_emp, dtype=np.uint8)
-            # Keep agriculture in UTIL sector
-            ksic_id[ksco7_id == 6] = 0
+            # Intentionally inject core v1.1 edge cases in Seoul (pi == 0)
+            surname_id = np.where(rng.random(n) < 0.11, 40, rng.integers(0, 40, size=n)).astype(np.uint8)
+            b_idx = np.where(
+                birth_year < 1950, 0,
+                np.where(birth_year < 1970, 2, np.where(birth_year < 1990, 4, np.where(birth_year < 2008, 6, 8))),
+            ) + sex.astype(np.int32)
+            given_name_id = (b_idx * 15 + rng.integers(0, 15, size=n)).astype(np.uint16)
 
-        # Surnames: 0..40 including ~11% surname_id == 40 ("기타")
-        surname_id = np.where(rng.random(n) < 0.11, 40, rng.integers(0, 40, size=n)).astype(np.uint8)
-        # Cohort-consistent given_name_id (0..149)
-        b_idx = np.where(
-            birth_year < 1950, 0,
-            np.where(birth_year < 1970, 2, np.where(birth_year < 1990, 4, np.where(birth_year < 2008, 6, 8))),
-        ) + sex.astype(np.int32)
-        given_name_id = (b_idx * 15 + rng.integers(0, 15, size=n)).astype(np.uint16)
+            if pi == 0 and n >= 12:
+                surname_id[0] = 40
+                age[1], birth_year[1], sex[1], surname_id[1], given_name_id[1] = 45, 1980, 0, 0, 60
+                age[2], birth_year[2], sex[2], surname_id[2], given_name_id[2] = 44, 1981, 0, 2, 60
+                age[3], birth_year[3], sex[3], surname_id[3], given_name_id[3] = 46, 1979, 0, 7, 71
+                age[4], birth_year[4], sex[4], surname_id[4], given_name_id[4] = 43, 1982, 1, 1, 83
+                age[5], birth_year[5], sex[5], surname_id[5], given_name_id[5] = 42, 1983, 0, 0, 73
+                # Ensure adults 1..5 have adult marital/edu/lfp
+                for idx_e in range(1, 6):
+                    edu_id[idx_e] = max(int(edu_id[idx_e]), 4)
+                    if lfp_status[idx_e] == 0:
+                        lfp_status[idx_e] = 1
 
-        # Intentionally inject core v1.1 edge cases in Seoul (pi == 0)
-        if pi == 0 and n >= 12:
-            # 1) surname_id == 40 ("기타")
-            surname_id[0] = 40
-            # 2) Blocked names: 김(0)+정훈(60), 박(2)+정훈(60), 윤(7)+상현(71), 이(1)+은주(83), 김(0)+영진(73)
-            age[1], birth_year[1], sex[1], surname_id[1], given_name_id[1] = 45, 1980, 0, 0, 60
-            age[2], birth_year[2], sex[2], surname_id[2], given_name_id[2] = 44, 1981, 0, 2, 60
-            age[3], birth_year[3], sex[3], surname_id[3], given_name_id[3] = 46, 1979, 0, 7, 71
-            age[4], birth_year[4], sex[4], surname_id[4], given_name_id[4] = 43, 1982, 1, 1, 83
-            age[5], birth_year[5], sex[5], surname_id[5], given_name_id[5] = 42, 1983, 0, 0, 73
+            total_adults += int(np.sum(age >= 19))
 
-        # Spatial & household
-        hh_size = np.where(age < 19, rng.integers(3, 5, size=n), np.where(marital_id == 1, rng.integers(2, 5, size=n), rng.choice([1, 1, 2, 3], size=n))).astype(np.uint8)
-        n_hh = max(1, (n + 1) // 2)
-        household_id = (hh_offset + rng.integers(0, n_hh, size=n)).astype(np.int32)
-        hh_offset += n_hh
-        hh_role = np.where(age < 19, 3, np.where(hh_size == 1, 0, 1)).astype(np.uint8)
-        neg1 = np.full(n, -1, dtype=np.int32)
-        home_bldg = rng.integers(1, 50_000, size=n, dtype=np.int32)
-        home_lon = (126.9 + 0.08 * pi + rng.normal(0.0, 0.05, size=n)).astype(np.float32)
-        home_lat = (37.5 - 0.15 * (pi % 8) + rng.normal(0.0, 0.04, size=n)).astype(np.float32)
-        work_sido = np.where(emp_mask, np.int8(pi), np.int8(-1)).astype(np.int8)
-        work_sgg = np.where(emp_mask, sigungu_id.astype(np.int16), np.int16(-1)).astype(np.int16)
-        work_bldg = np.where(emp_mask, rng.integers(1, 50_000, size=n, dtype=np.int32), np.int32(-1)).astype(np.int32)
-        work_lon = np.where(emp_mask, home_lon + rng.normal(0.0, 0.03, size=n), np.nan).astype(np.float32)
-        work_lat = np.where(emp_mask, home_lat + rng.normal(0.0, 0.03, size=n), np.nan).astype(np.float32)
-        school_idx = np.where((age >= 7) & (age <= 18), rng.integers(0, 400, size=n, dtype=np.int16), np.int16(-1)).astype(np.int16)
-        commute_km = np.where(emp_mask, np.round(rng.uniform(0.5, 38.0, size=n), 2), 0.0).astype(np.float32)
-        commute_mode = np.where(
-            ~emp_mask, 0,
-            np.where(commute_km < 1.2, 1, np.where(commute_km > 32.0, 4, rng.choice([2, 2, 3], size=n))),
-        ).astype(np.uint8)
+            emp_mask = lfp_status == 1
+            ksco7_id = np.zeros(n, dtype=np.uint8)
+            ksic_id = np.full(n, 255, dtype=np.uint8)
+            n_emp = int(emp_mask.sum())
+            if n_emp > 0:
+                ksco_choices = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9], dtype=np.uint8)
+                ksco_p = np.array([0.04, 0.22, 0.19, 0.12, 0.11, 0.04 if pi != 0 else 0.0, 0.09, 0.09, 0.10], dtype=np.float64)
+                ksco_p /= ksco_p.sum()
+                ksco7_id[emp_mask] = rng.choice(ksco_choices, size=n_emp, p=ksco_p)
+                ksic_id[emp_mask] = rng.integers(0, 16, size=n_emp, dtype=np.uint8)
+                ksic_id[ksco7_id == 6] = 0
 
-        # Economy & Finance (intentionally leave raw debt_to_income unguarded on minors like core v1.1!)
-        annual_wage_k = np.where(emp_mask, (rng.integers(180, 1400, size=n) * 100), 0).astype(np.uint32)
-        hh_disp_k = (rng.integers(160, 1600, size=n) * 100).astype(np.uint32)
-        income_decile = rng.integers(1, 11, size=n, dtype=np.uint8)
-        housing_tenure = rng.choice([0, 0, 1, 2, 3], size=n).astype(np.uint8)
-        mpc = np.round(rng.uniform(0.35, 0.85, size=n), 2).astype(np.float32)
-        monthly_spend_k = np.clip((hh_disp_k / 12.0 * mpc / np.maximum(hh_size, 1)), 200, 15000).astype(np.uint16)
-        debt_to_income = np.round(rng.uniform(0.2, 3.8, size=n), 2).astype(np.float32)  # raw unguarded!
-        wfh_eligible = np.where(emp_mask & ((ksic_id == 6) | (ksic_id == 9)), (rng.random(n) < 0.45), False).astype(np.uint8)
+            # Build realistic household-consistent spatial & financial attributes
+            hh_local, hh_size, n_hh = _assign_smoke_households(age, marital_id, rng)
+            household_id = (hh_offset + hh_local).astype(np.int32)
+            hh_offset += n_hh
 
-        # Psyche & Behavior (intentionally inject forbidden minor hobby bits {3, 24, 25, 31}!)
-        b5_O = np.round(rng.normal(0.0, 1.0, size=n), 2).astype(np.float32)
-        b5_C = np.round(rng.normal(0.0, 1.0, size=n), 2).astype(np.float32)
-        b5_E = np.round(rng.normal(0.0, 1.0, size=n), 2).astype(np.float32)
-        b5_A = np.round(rng.normal(0.0, 1.0, size=n), 2).astype(np.float32)
-        b5_N = np.round(rng.normal(0.0, 1.0, size=n), 2).astype(np.float32)
-        life_sat = np.round(np.clip(6.4 + rng.normal(0.0, 1.2, size=n), 0.0, 10.0), 1).astype(np.float32)
-        loneliness = np.round(np.clip(rng.beta(2.0, 7.0, size=n), 0.02, 0.95), 2).astype(np.float32)
-        stress = np.round(np.clip(rng.beta(2.5, 5.5, size=n), 0.03, 0.95), 2).astype(np.float32)
-        trust = np.round(np.clip(5.4 + rng.normal(0.0, 1.1, size=n), 0.0, 10.0), 1).astype(np.float32)
-        risk_av = np.round(np.clip(rng.uniform(0.15, 0.90, size=n), 0.05, 0.98), 2).astype(np.float32)
-        time_disc = np.round(np.clip(rng.uniform(0.85, 0.99, size=n), 0.80, 0.995), 3).astype(np.float32)
-        prosoc = np.round(np.clip(rng.uniform(0.15, 0.90, size=n), 0.05, 0.98), 2).astype(np.float32)
-        w_elast = np.round(rng.uniform(0.20, 0.85, size=n), 2).astype(np.float32)
-        p_elast = np.round(rng.uniform(-1.50, -0.25, size=n), 2).astype(np.float32)
-        speech_reg = np.where(age < 13, 0, np.where(age >= 55, 2, 1)).astype(np.uint8)
-        archetype = rng.integers(0, 48, size=n, dtype=np.uint8)
-        hobby_mask = (
-            (np.uint32(1) << rng.integers(0, 11, size=n, dtype=np.uint32))
-            | (np.uint32(1) << rng.integers(11, 22, size=n, dtype=np.uint32))
-            | (np.uint32(1) << rng.integers(22, 32, size=n, dtype=np.uint32))
-        )
-        # Explicitly inject forbidden minor bits on first few minors
-        minor_idx = np.flatnonzero(age < 19)
-        if len(minor_idx) > 0:
-            hobby_mask[minor_idx[: min(5, len(minor_idx))]] = (
-                np.uint32(1 << 3) | np.uint32(1 << 24) | np.uint32(1 << 31)
+            hh_sgg = rng.choice(dpool, size=n_hh).astype(np.uint16)
+            sigungu_id = hh_sgg[hh_local]
+            hh_bldg = rng.integers(1, 50_000, size=n_hh, dtype=np.int32)
+            home_bldg = hh_bldg[hh_local]
+            hh_lon = (126.9 + 0.08 * pi + rng.normal(0.0, 0.05, size=n_hh)).astype(np.float32)
+            hh_lat = (37.5 - 0.15 * (pi % 8) + rng.normal(0.0, 0.04, size=n_hh)).astype(np.float32)
+            home_lon = hh_lon[hh_local]
+            home_lat = hh_lat[hh_local]
+
+            hh_role = np.where(age < 19, 3, np.where(hh_size == 1, 0, 1)).astype(np.uint8)
+            neg1 = np.full(n, -1, dtype=np.int32)
+            work_sido = np.where(emp_mask, np.int8(pi), np.int8(-1)).astype(np.int8)
+            work_sgg = np.where(emp_mask, sigungu_id.astype(np.int16), np.int16(-1)).astype(np.int16)
+            work_bldg = np.where(emp_mask, rng.integers(1, 50_000, size=n, dtype=np.int32), np.int32(-1)).astype(np.int32)
+            work_lon = np.where(emp_mask, home_lon + rng.normal(0.0, 0.03, size=n), np.nan).astype(np.float32)
+            work_lat = np.where(emp_mask, home_lat + rng.normal(0.0, 0.03, size=n), np.nan).astype(np.float32)
+            school_idx = np.where((age >= 7) & (age <= 18), rng.integers(0, 400, size=n, dtype=np.int16), np.int16(-1)).astype(np.int16)
+            commute_km = np.where(emp_mask, np.round(rng.uniform(0.5, 38.0, size=n), 2), 0.0).astype(np.float32)
+            commute_mode = np.where(
+                ~emp_mask, 0,
+                np.where(commute_km < 1.2, 1, np.where(commute_km > 32.0, 4, rng.choice([2, 2, 3], size=n))),
+            ).astype(np.uint8)
+
+            # Economy & Finance (household-consistent decile, disposable income & tenure; raw unguarded minor DTI)
+            annual_wage_k = np.where(emp_mask, (rng.integers(180, 1400, size=n) * 100), 0).astype(np.uint32)
+            hh_disp_hh = (rng.integers(160, 1600, size=n_hh) * 100).astype(np.uint32)
+            hh_disp_k = hh_disp_hh[hh_local]
+            hh_decile = rng.integers(1, 11, size=n_hh, dtype=np.uint8)
+            income_decile = hh_decile[hh_local]
+            hh_tenure = rng.choice([0, 0, 1, 2, 3], size=n_hh).astype(np.uint8)
+            housing_tenure = hh_tenure[hh_local]
+            mpc = np.round(rng.uniform(0.35, 0.85, size=n), 2).astype(np.float32)
+            monthly_spend_k = np.clip((hh_disp_k / 12.0 * mpc / np.maximum(hh_size, 1)), 200, 15000).astype(np.uint16)
+            debt_to_income = np.round(rng.uniform(0.2, 3.8, size=n), 2).astype(np.float32)  # raw unguarded!
+            wfh_eligible = np.where(emp_mask & ((ksic_id == 6) | (ksic_id == 9)), (rng.random(n) < 0.45), False).astype(np.uint8)
+
+            # Psyche & Behavior (intentionally inject forbidden minor hobby bits {3, 24, 25, 31}!)
+            b5_O = np.round(rng.normal(0.0, 1.0, size=n), 2).astype(np.float32)
+            b5_C = np.round(rng.normal(0.0, 1.0, size=n), 2).astype(np.float32)
+            b5_E = np.round(rng.normal(0.0, 1.0, size=n), 2).astype(np.float32)
+            b5_A = np.round(rng.normal(0.0, 1.0, size=n), 2).astype(np.float32)
+            b5_N = np.round(rng.normal(0.0, 1.0, size=n), 2).astype(np.float32)
+            life_sat = np.round(np.clip(6.4 + rng.normal(0.0, 1.2, size=n), 0.0, 10.0), 1).astype(np.float32)
+            loneliness = np.round(np.clip(rng.beta(2.0, 7.0, size=n), 0.02, 0.95), 2).astype(np.float32)
+            stress = np.round(np.clip(rng.beta(2.5, 5.5, size=n), 0.03, 0.95), 2).astype(np.float32)
+            trust = np.round(np.clip(5.4 + rng.normal(0.0, 1.1, size=n), 0.0, 10.0), 1).astype(np.float32)
+            risk_av = np.round(np.clip(rng.uniform(0.15, 0.90, size=n), 0.05, 0.98), 2).astype(np.float32)
+            time_disc = np.round(np.clip(rng.uniform(0.85, 0.99, size=n), 0.80, 0.995), 3).astype(np.float32)
+            prosoc = np.round(np.clip(rng.uniform(0.15, 0.90, size=n), 0.05, 0.98), 2).astype(np.float32)
+            w_elast = np.round(rng.uniform(0.20, 0.85, size=n), 2).astype(np.float32)
+            p_elast = np.round(rng.uniform(-1.50, -0.25, size=n), 2).astype(np.float32)
+            speech_reg = np.where(age < 13, 0, np.where(age >= 55, 2, 1)).astype(np.uint8)
+            archetype = rng.integers(0, 48, size=n, dtype=np.uint8)
+            hobby_mask = (
+                (np.uint32(1) << rng.integers(0, 11, size=n, dtype=np.uint32))
+                | (np.uint32(1) << rng.integers(11, 22, size=n, dtype=np.uint32))
+                | (np.uint32(1) << rng.integers(22, 32, size=n, dtype=np.uint32))
             )
+            minor_idx = np.flatnonzero(age < 19)
+            if len(minor_idx) > 0:
+                hobby_mask[minor_idx[: min(5, len(minor_idx))]] = (
+                    np.uint32(1 << 3) | np.uint32(1 << 24) | np.uint32(1 << 31)
+                )
 
-        # Health & Civic
-        chronic = np.round(np.clip(0.02 + 0.008 * age + rng.uniform(0, 0.08, size=n), 0.002, 0.995), 3).astype(np.float32)
-        mob_imp = (rng.random(n) < np.where(age >= 75, 0.18, 0.01)).astype(np.uint8)
-        ties_cnt = rng.integers(0, 16, size=n, dtype=np.uint8)
-        dig_lit = np.round(np.clip(1.0 / (1.0 + np.exp((age.astype(np.float32) - 62.0) / 10.5)), 0.05, 0.98), 2).astype(np.float32)
-        c_tax = rng.integers(-80, 81, size=n, dtype=np.int8)
-        c_wel = rng.integers(-80, 81, size=n, dtype=np.int8)
-        c_trn = rng.integers(-80, 81, size=n, dtype=np.int8)
-        c_hsg = rng.integers(-80, 81, size=n, dtype=np.int8)
+            # Health & Civic
+            chronic = np.round(np.clip(0.02 + 0.008 * age + rng.uniform(0, 0.08, size=n), 0.002, 0.995), 3).astype(np.float32)
+            mob_imp = (rng.random(n) < np.where(age >= 75, 0.18, 0.01)).astype(np.uint8)
+            ties_cnt = rng.integers(0, 16, size=n, dtype=np.uint8)
+            dig_lit = np.round(np.clip(1.0 / (1.0 + np.exp((age.astype(np.float32) - 62.0) / 10.5)), 0.05, 0.98), 2).astype(np.float32)
+            c_tax = rng.integers(-80, 81, size=n, dtype=np.int8)
+            c_wel = rng.integers(-80, 81, size=n, dtype=np.int8)
+            c_trn = rng.integers(-80, 81, size=n, dtype=np.int8)
+            c_hsg = rng.integers(-80, 81, size=n, dtype=np.int8)
 
-        writers["core_demographics.parquet"].write_table(pa.table({
-            "agent_id": aid, "sido_id": sido_id, "sigungu_id": sigungu_id,
-            "sex": sex, "age": age, "birth_year": birth_year,
-            "marital_id": marital_id, "edu_id": edu_id, "lfp_status": lfp_status,
-            "ksco7_id": ksco7_id, "ksic_id": ksic_id,
-            "surname_id": surname_id, "given_name_id": given_name_id,
-        }, schema=core_schemas["core_demographics.parquet"]))
+            writers["core_demographics.parquet"].write_table(pa.table({
+                "agent_id": aid, "sido_id": sido_id, "sigungu_id": sigungu_id,
+                "sex": sex, "age": age, "birth_year": birth_year,
+                "marital_id": marital_id, "edu_id": edu_id, "lfp_status": lfp_status,
+                "ksco7_id": ksco7_id, "ksic_id": ksic_id,
+                "surname_id": surname_id, "given_name_id": given_name_id,
+            }, schema=core_schemas["core_demographics.parquet"]))
 
-        writers["spatial_kinship_od.parquet"].write_table(pa.table({
-            "agent_id": aid, "household_id": household_id, "hh_role": hh_role, "hh_size": hh_size,
-            "spouse_id": neg1, "mother_id": neg1, "father_id": neg1,
-            "home_building_id": home_bldg, "home_lon": home_lon, "home_lat": home_lat,
-            "work_sido_id": work_sido, "work_sigungu_id": work_sgg,
-            "work_building_id": work_bldg, "work_lon": work_lon, "work_lat": work_lat,
-            "school_idx": school_idx, "commute_km": commute_km, "commute_mode": commute_mode,
-        }, schema=core_schemas["spatial_kinship_od.parquet"]))
+            writers["spatial_kinship_od.parquet"].write_table(pa.table({
+                "agent_id": aid, "household_id": household_id, "hh_role": hh_role, "hh_size": hh_size,
+                "spouse_id": neg1, "mother_id": neg1, "father_id": neg1,
+                "home_building_id": home_bldg, "home_lon": home_lon, "home_lat": home_lat,
+                "work_sido_id": work_sido, "work_sigungu_id": work_sgg,
+                "work_building_id": work_bldg, "work_lon": work_lon, "work_lat": work_lat,
+                "school_idx": school_idx, "commute_km": commute_km, "commute_mode": commute_mode,
+            }, schema=core_schemas["spatial_kinship_od.parquet"]))
 
-        writers["economy_finance.parquet"].write_table(pa.table({
-            "agent_id": aid, "annual_wage_krw_k": annual_wage_k,
-            "hh_disposable_krw_k": hh_disp_k, "income_decile": income_decile,
-            "housing_tenure": housing_tenure, "monthly_spend_krw_k": monthly_spend_k,
-            "mpc": mpc, "debt_to_income": debt_to_income, "wfh_eligible": wfh_eligible,
-        }, schema=core_schemas["economy_finance.parquet"]))
+            writers["economy_finance.parquet"].write_table(pa.table({
+                "agent_id": aid, "annual_wage_krw_k": annual_wage_k,
+                "hh_disposable_krw_k": hh_disp_k, "income_decile": income_decile,
+                "housing_tenure": housing_tenure, "monthly_spend_krw_k": monthly_spend_k,
+                "mpc": mpc, "debt_to_income": debt_to_income, "wfh_eligible": wfh_eligible,
+            }, schema=core_schemas["economy_finance.parquet"]))
 
-        writers["psyche_behavior.parquet"].write_table(pa.table({
-            "agent_id": aid, "b5_O": b5_O, "b5_C": b5_C, "b5_E": b5_E, "b5_A": b5_A, "b5_N": b5_N,
-            "life_satisfaction": life_sat, "loneliness_prob": loneliness, "stress_prob": stress,
-            "social_trust": trust, "risk_aversion": risk_av, "time_discount": time_disc,
-            "prosociality": prosoc, "weather_shelter_elast": w_elast, "price_elasticity": p_elast,
-            "speech_register_base": speech_reg, "lifestyle_archetype": archetype, "hobby_mask": hobby_mask,
-        }, schema=core_schemas["psyche_behavior.parquet"]))
+            writers["psyche_behavior.parquet"].write_table(pa.table({
+                "agent_id": aid, "b5_O": b5_O, "b5_C": b5_C, "b5_E": b5_E, "b5_A": b5_A, "b5_N": b5_N,
+                "life_satisfaction": life_sat, "loneliness_prob": loneliness, "stress_prob": stress,
+                "social_trust": trust, "risk_aversion": risk_av, "time_discount": time_disc,
+                "prosociality": prosoc, "weather_shelter_elast": w_elast, "price_elasticity": p_elast,
+                "speech_register_base": speech_reg, "lifestyle_archetype": archetype, "hobby_mask": hobby_mask,
+            }, schema=core_schemas["psyche_behavior.parquet"]))
 
-        writers["health_policy_civic.parquet"].write_table(pa.table({
-            "agent_id": aid, "chronic_risk_idx": chronic, "mobility_impairment": mob_imp,
-            "social_ties_cnt": ties_cnt, "digital_literacy": dig_lit,
-            "civic_tax_pref": c_tax, "civic_welfare_pref": c_wel,
-            "civic_transit_pref": c_trn, "civic_housing_pref": c_hsg,
-        }, schema=core_schemas["health_policy_civic.parquet"]))
+            writers["health_policy_civic.parquet"].write_table(pa.table({
+                "agent_id": aid, "chronic_risk_idx": chronic, "mobility_impairment": mob_imp,
+                "social_ties_cnt": ties_cnt, "digital_literacy": dig_lit,
+                "civic_tax_pref": c_tax, "civic_welfare_pref": c_wel,
+                "civic_transit_pref": c_trn, "civic_housing_pref": c_hsg,
+            }, schema=core_schemas["health_policy_civic.parquet"]))
 
-        agent_offset += n
+            agent_offset += n
+    finally:
+        for w in writers.values():
+            w.close()
 
-    for w in writers.values():
-        w.close()
-
-    # Write dictionaries.json and core SHA256SUMS
     dictionaries = {
         "schema": "ko-personas-smoke/v1",
         "synthetic": True,
@@ -571,11 +815,143 @@ def generate_smoke_core_dataset(out_dir: Path, smoke_n: int, seed: int = 2026140
 
 
 # ---------------------------------------------------------------------------
+# Synchronized Positional Core Validation & Bounded Streaming Reader
+# ---------------------------------------------------------------------------
+
+def _validate_core_modules_stream(data_dir: Path) -> tuple[int, np.ndarray, np.ndarray]:
+    """Upfront stream-validate all 5 core modules fail-closed.
+
+    Enforces:
+    - All 5 core files exist as regular files.
+    - Identical row count total_agents > 0 across all 5 files.
+    - Strict Arrow uint32 agent_id with 0 nulls and exact positional 0..N-1 order.
+    - Strict 0 <= sido_id <= 16 (0 nulls) in core_demographics.parquet.
+    Returns (total_agents, prov_counts[17], prov_band_counts[17, 7]).
+    """
+    import pyarrow as pa  # type: ignore
+    import pyarrow.parquet as pq  # type: ignore
+
+    for cf in CORE_FILES:
+        p = data_dir / cf
+        if not p.is_file():
+            raise FileNotFoundError(f"missing core module: {p}")
+
+    total_agents: int | None = None
+    prov_counts = np.zeros(17, dtype=np.int64)
+    prov_band_counts = np.zeros((17, 7), dtype=np.int64)
+
+    for cf in CORE_FILES:
+        p = data_dir / cf
+        with pq.ParquetFile(p) as pf:
+            nrows = int(pf.metadata.num_rows)
+            if total_agents is None:
+                if nrows <= 0:
+                    raise ValueError(f"{cf} has {nrows} rows")
+                total_agents = nrows
+            elif nrows != total_agents:
+                raise ValueError(f"{cf}: row count mismatch ({nrows} != {total_agents})")
+
+            if "agent_id" not in pf.schema_arrow.names:
+                raise ValueError(f"{cf}: missing agent_id column")
+            aid_type = pf.schema_arrow.field("agent_id").type
+            if not pa.types.is_uint32(aid_type):
+                raise ValueError(f"{cf}: agent_id must be uint32 (got {aid_type})")
+
+            read_cols = ["agent_id"]
+            if cf == "core_demographics.parquet":
+                for col in ("sido_id", "age"):
+                    if col not in pf.schema_arrow.names:
+                        raise ValueError(f"{cf}: missing {col} column")
+                sido_type = pf.schema_arrow.field("sido_id").type
+                if not pa.types.is_integer(sido_type):
+                    raise ValueError(f"{cf}: sido_id must be integer (got {sido_type})")
+                read_cols.extend(["sido_id", "age"])
+
+            offset = 0
+            for batch in pf.iter_batches(columns=read_cols, batch_size=CHUNK_ROWS):
+                aid_col = batch.column(0)
+                if aid_col.null_count != 0:
+                    raise ValueError(f"{cf}: NULL agent_id at offset {offset}")
+                ids = aid_col.to_numpy(zero_copy_only=False)
+                n_b = len(ids)
+                exp = np.arange(offset, offset + n_b, dtype=np.uint32)
+                if ids.dtype != np.uint32 or not np.array_equal(ids, exp):
+                    raise ValueError(f"{cf}: agent_id positional mismatch at row {offset}")
+
+                if cf == "core_demographics.parquet":
+                    sido_col = batch.column(1)
+                    age_col = batch.column(2)
+                    if sido_col.null_count != 0:
+                        raise ValueError(f"{cf}: NULL sido_id at offset {offset}")
+                    if age_col.null_count != 0:
+                        raise ValueError(f"{cf}: NULL age at offset {offset}")
+                    sids = sido_col.to_numpy(zero_copy_only=False).astype(np.int64, copy=False)
+                    if np.any((sids < 0) | (sids > 16)):
+                        bad_val = int(sids[(sids < 0) | (sids > 16)][0])
+                        raise ValueError(f"{cf}: out-of-range sido_id={bad_val} (must be 0..16)")
+                    ages = age_col.to_numpy(zero_copy_only=False).astype(np.int64, copy=False)
+                    bands = _age_band7(ages)
+                    prov_counts += np.bincount(sids, minlength=17)
+                    flat_cell = sids * 7 + bands
+                    prov_band_counts += np.bincount(flat_cell, minlength=17 * 7).reshape(17, 7)
+
+                offset += n_b
+
+            if offset != total_agents:
+                raise ValueError(f"{cf}: truncated batch read ({offset} != {total_agents})")
+
+    assert total_agents is not None
+    return total_agents, prov_counts, prov_band_counts
+
+
+class _BufferedCoreStream:
+    """Slice a PyArrow ParquetFile into exact bounded chunk tables."""
+
+    def __init__(self, pf: Any, columns: list[str], read_batch: int) -> None:
+        self._it = pf.iter_batches(batch_size=read_batch, columns=columns)
+        self._buf: Any = None
+
+    def take(self, n: int) -> Any:
+        import pyarrow as pa  # type: ignore
+
+        chunks: list[Any] = []
+        have = 0
+        if self._buf is not None:
+            chunks.append(self._buf)
+            have = self._buf.num_rows
+            self._buf = None
+        while have < n:
+            try:
+                batch = next(self._it)
+            except StopIteration:
+                break
+            tbl = pa.Table.from_batches([batch])
+            chunks.append(tbl)
+            have += tbl.num_rows
+        if not chunks:
+            return None
+        combined = pa.concat_tables(chunks) if len(chunks) > 1 else chunks[0]
+        if combined.num_rows > n:
+            out = combined.slice(0, n)
+            self._buf = combined.slice(n)
+            return out
+        return combined
+
+
+# ---------------------------------------------------------------------------
 # Vectorized Extension Computations (Zero-Copy Over 5 Core Modules)
 # ---------------------------------------------------------------------------
 
-def _compute_life_stage(age: np.ndarray, lfp: np.ndarray, marital: np.ndarray, hh_size: np.ndarray, edu: np.ndarray) -> np.ndarray:
-    stage = np.full(len(age), 10, dtype=np.uint8)
+def _compute_life_stage(
+    age: np.ndarray,
+    lfp: np.ndarray,
+    marital: np.ndarray,
+    hh_size: np.ndarray,
+    edu: np.ndarray,
+) -> np.ndarray:
+    """Compute coherent life_stage_id (0..11). retired_senior (10) strictly requires age >= 60."""
+    # Default for non-working adults: 10 (retired_senior) if age >= 60 else 11 (adult_break)
+    stage = np.where(age >= 60, 10, 11).astype(np.uint8)
     stage = np.where((marital == 1) & (hh_size >= 2) & (age < 65) & (lfp == 3), 9, stage)
     stage = np.where(lfp == 2, 8, stage)
     stage = np.where((lfp == 0) | ((lfp == 3) & (age <= 25) & (edu >= 3)), 4, stage)
@@ -590,13 +966,14 @@ def _compute_life_stage(age: np.ndarray, lfp: np.ndarray, marital: np.ndarray, h
 
 
 def _compute_clean_hobbies(
+    aid: np.ndarray,
     raw_mask: np.ndarray,
     age: np.ndarray,
     decile: np.ndarray,
     lfp: np.ndarray,
     marital: np.ndarray,
     hh_size: np.ndarray,
-    rng: np.random.Generator,
+    seed: int,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     n = len(age)
     forbid = np.zeros(n, dtype=np.uint32)
@@ -614,43 +991,48 @@ def _compute_clean_hobbies(
     forbid |= np.where(age < 19, np.uint32((1 << 3) | (1 << 24) | (1 << 25) | (1 << 31)), np.uint32(0))
     # Young kids < 10: forbid adult cert/club/volunteer/language
     forbid |= np.where(age < 10, np.uint32((1 << 26) | (1 << 27) | (1 << 28) | (1 << 30)), np.uint32(0))
+    # Preschoolers age <= 6: restrict strictly to PRESCHOOL_ALLOW_MASK
+    forbid |= np.where(age <= 6, ~PRESCHOOL_ALLOW_MASK, np.uint32(0))
 
     clean = raw_mask.astype(np.uint32) & (~forbid)
 
-    # Safe age-specific pools (never overlap any forbidden bits for their age band)
+    pool_pre = PRESCHOOL_SAFE_HOBBY_BITS
     pool_kid = np.array([6, 7, 10, 11, 12, 13, 17, 18, 19, 20, 21, 23], dtype=np.uint32)
     pool_teen = np.array([1, 4, 6, 7, 12, 13, 15, 16, 17, 19, 20, 23], dtype=np.uint32)
     pool_adult = np.array([0, 1, 2, 5, 6, 7, 8, 9, 10, 12, 13, 14, 17, 18, 19, 20, 21, 23], dtype=np.uint32)
     pool_senior = np.array([0, 7, 8, 9, 10, 12, 13, 14, 17, 20, 22, 28, 29, 30], dtype=np.uint32)
 
-    # Top up any row with < 2 active bits (at most 3 quick passes guarantees >= 2 bits)
-    for _ in range(4):
+    # Top up any row with < 2 active bits using deterministic per-agent hashing
+    for pass_i in range(4):
         cnt = _popcount32(clean)
         need = cnt < 2
         if not np.any(need):
             break
         idx = np.flatnonzero(need)
         a_sub = age[idx]
+        h_sub = _hash_u32(aid[idx], seed ^ (0x51A00001 + pass_i * 0x10003))
         picked = np.empty(len(idx), dtype=np.uint32)
-        m_kid = a_sub < 10
+        m_pre = a_sub <= 6
+        m_kid = (a_sub > 6) & (a_sub < 10)
         m_teen = (a_sub >= 10) & (a_sub < 19)
         m_sen = a_sub >= 70
-        m_ad = ~(m_kid | m_teen | m_sen)
+        m_ad = ~(m_pre | m_kid | m_teen | m_sen)
+        if np.any(m_pre):
+            picked[m_pre] = pool_pre[h_sub[m_pre] % np.uint32(len(pool_pre))]
         if np.any(m_kid):
-            picked[m_kid] = rng.choice(pool_kid, size=int(m_kid.sum()))
+            picked[m_kid] = pool_kid[h_sub[m_kid] % np.uint32(len(pool_kid))]
         if np.any(m_teen):
-            picked[m_teen] = rng.choice(pool_teen, size=int(m_teen.sum()))
+            picked[m_teen] = pool_teen[h_sub[m_teen] % np.uint32(len(pool_teen))]
         if np.any(m_sen):
-            picked[m_sen] = rng.choice(pool_senior, size=int(m_sen.sum()))
+            picked[m_sen] = pool_senior[h_sub[m_sen] % np.uint32(len(pool_senior))]
         if np.any(m_ad):
-            picked[m_ad] = rng.choice(pool_adult, size=int(m_ad.sum()))
+            picked[m_ad] = pool_adult[h_sub[m_ad] % np.uint32(len(pool_adult))]
         clean[idx] |= (np.uint32(1) << picked)
 
-    # Deterministic fallback if random draw picked an already-set bit (guaranteed distinct)
+    # Deterministic fallback if hashes collided on the same bit (12=독서, 17=음악감상 are universally safe)
     still = np.flatnonzero(_popcount32(clean) < 2)
     if len(still) > 0:
         for i in still:
-            # 12 (독서) and 17 (음악감상) are universally safe for all ages 0..100
             clean[i] |= np.uint32(1 << 12)
             if _popcount32(clean[i:i + 1])[0] < 2:
                 clean[i] |= np.uint32(1 << 17)
@@ -669,21 +1051,21 @@ def _compute_clean_hobbies(
                     break
         clean[i] = np.uint32(kept)
 
-    # Vectorized extraction of primary and secondary bit indices
-    # Extract lowest set bit b0 and highest set bit b1 (always distinct since popcount >= 2!)
+    # Vectorized extraction of primary and secondary bit indices (distinct since popcount >= 2)
     lsb = clean & ((~clean) + np.uint32(1))
     b0 = np.rint(np.log2(lsb.astype(np.float64))).astype(np.uint8)
     rem = clean ^ lsb
     lsb2 = rem & ((~rem) + np.uint32(1))
     b1 = np.rint(np.log2(lsb2.astype(np.float64))).astype(np.uint8)
 
-    swap = rng.random(n) < 0.5
+    swap = (_hash_u32(aid, seed ^ 0x51A09999) & np.uint32(1)) == np.uint32(1)
     h_prim = np.where(swap, b1, b0).astype(np.uint8)
     h_sec = np.where(swap, b0, b1).astype(np.uint8)
     return clean, h_prim, h_sec
 
 
 def _compute_skills_and_goals(
+    aid: np.ndarray,
     stage: np.ndarray,
     ksco: np.ndarray,
     ksic: np.ndarray,
@@ -691,14 +1073,14 @@ def _compute_skills_and_goals(
     marital: np.ndarray,
     hh_size: np.ndarray,
     age: np.ndarray,
-    rng: np.random.Generator,
+    seed: int,
 ) -> tuple[np.ndarray, np.ndarray]:
     n = len(stage)
-    # 2 distinct bits in SKILL_CATALOG_32 per resident
     sk0 = np.full(n, 4, dtype=np.uint32)
     sk1 = np.full(n, 8, dtype=np.uint32)
+    h_sk = _hash_u32(aid, seed ^ 0x62B00011)
+    h_gl = _hash_u32(aid, seed ^ 0x62B00022)
 
-    # Employed by KSCO
     ksco_pairs: dict[int, tuple[tuple[int, int], ...]] = {
         1: ((0, 1), (0, 2), (1, 8)),
         2: ((2, 3), (2, 4), (3, 5), (4, 5)),
@@ -714,19 +1096,18 @@ def _compute_skills_and_goals(
     for k_id, pairs in ksco_pairs.items():
         m = emp & (ksco == k_id)
         if np.any(m):
-            pick = rng.integers(0, len(pairs), size=int(m.sum()))
             p_arr = np.array(pairs, dtype=np.uint32)
+            pick = h_sk[m] % np.uint32(len(pairs))
             sk0[m] = p_arr[pick, 0]
             sk1[m] = p_arr[pick, 1]
-    # Transport machine operators emphasize safe driving (18)
     m_tr = emp & (ksco == 8) & (ksic == 4)
     if np.any(m_tr):
         sk0[m_tr] = 18
         sk1[m_tr] = 19
 
-    # Non-employed & minors by life stage
+    # Non-employed & minors by life stage (preschool stage 0 NEVER uses bit 31 동아리 협업 활동!)
     stage_pairs: dict[int, tuple[tuple[int, int], ...]] = {
-        0: ((29, 30), (29, 31)),
+        0: ((29, 27), (29, 30)),
         1: ((29, 30), (30, 31)),
         2: ((30, 31), (4, 30), (4, 31)),
         3: ((30, 31), (4, 31), (22, 31)),
@@ -734,96 +1115,120 @@ def _compute_skills_and_goals(
         8: ((23, 24), (22, 23), (23, 4)),
         9: ((25, 26), (25, 28), (26, 28)),
         10: ((27, 28), (25, 27), (25, 28)),
+        11: ((23, 25), (25, 27), (22, 27), (4, 27)),
     }
     for st_id, pairs in stage_pairs.items():
         m = stage == st_id
         if np.any(m):
-            pick = rng.integers(0, len(pairs), size=int(m.sum()))
             p_arr = np.array(pairs, dtype=np.uint32)
+            pick = h_sk[m] % np.uint32(len(pairs))
             sk0[m] = p_arr[pick, 0]
             sk1[m] = p_arr[pick, 1]
 
     skill_mask = (np.uint32(1) << sk0) | (np.uint32(1) << sk1)
 
-    # Career / life goals coherent with stage, tenure, marital & hh_size
+    def _pick_from(mask: np.ndarray, choices: list[int], dst: np.ndarray) -> None:
+        if np.any(mask):
+            arr = np.array(choices, dtype=np.uint8)
+            dst[mask] = arr[h_gl[mask] % np.uint32(len(arr))]
+
     goal = np.zeros(n, dtype=np.uint8)
     goal = np.where(stage == 0, 0, goal)
     goal = np.where(stage == 1, 1, goal)
     goal = np.where(stage == 2, 2, goal)
     goal = np.where(stage == 3, 3, goal)
 
-    # College / student: 4..6
-    m = stage == 4
-    if np.any(m):
-        goal[m] = rng.choice([4, 5, 6], size=int(m.sum())).astype(np.uint8)
-    # Jobseeker: 7..9 (young < 35) vs 10..12 (mid >= 35)
-    m = (stage == 8) & (age < 35)
-    if np.any(m):
-        goal[m] = rng.choice([7, 8, 9], size=int(m.sum())).astype(np.uint8)
-    m = (stage == 8) & (age >= 35)
-    if np.any(m):
-        goal[m] = rng.choice([10, 11, 12], size=int(m.sum())).astype(np.uint8)
-    # Homemaker: 13, 14 (15 only when married & hh_size >= 3)
-    m = stage == 9
-    if np.any(m):
-        can_child = (marital == 1) & (hh_size >= 3)
-        m_c = m & can_child
-        m_nc = m & (~can_child)
-        if np.any(m_c):
-            goal[m_c] = rng.choice([13, 14, 15], size=int(m_c.sum())).astype(np.uint8)
-        if np.any(m_nc):
-            goal[m_nc] = rng.choice([13, 14], size=int(m_nc.sum())).astype(np.uint8)
-    # Retired: 16..18
-    m = stage == 10
-    if np.any(m):
-        goal[m] = rng.choice([16, 17, 18], size=int(m.sum())).astype(np.uint8)
-    # Early career: 19,21 non-owner only; 20,22 always valid
-    m = stage == 5
-    if np.any(m):
-        m_own = m & (tenure == 0)
-        m_rent = m & (tenure != 0)
-        if np.any(m_own):
-            goal[m_own] = rng.choice([20, 22], size=int(m_own.sum())).astype(np.uint8)
-        if np.any(m_rent):
-            goal[m_rent] = rng.choice([19, 20, 21, 22], size=int(m_rent.sum())).astype(np.uint8)
-    # Mid career: 24 only when married & hh_size >= 3
-    m = stage == 6
-    if np.any(m):
-        m_c = m & (marital == 1) & (hh_size >= 3)
-        m_nc = m & (~((marital == 1) & (hh_size >= 3)))
-        if np.any(m_c):
-            goal[m_c] = rng.choice([23, 24, 25, 26], size=int(m_c.sum())).astype(np.uint8)
-        if np.any(m_nc):
-            goal[m_nc] = rng.choice([23, 25, 26], size=int(m_nc.sum())).astype(np.uint8)
-    # Late / senior working: 27..29 (<65) or 30..32 (>=65)
-    m = (stage == 7) & (age < 65)
-    if np.any(m):
-        goal[m] = rng.choice([27, 28, 29], size=int(m.sum())).astype(np.uint8)
-    m = (stage == 7) & (age >= 65)
-    if np.any(m):
-        goal[m] = rng.choice([30, 31, 32], size=int(m.sum())).astype(np.uint8)
+    _pick_from(stage == 4, [4, 5, 6], goal)
+    _pick_from((stage == 8) & (age < 35), [7, 8, 9], goal)
+    _pick_from((stage == 8) & (age >= 35), [10, 11, 12], goal)
+    can_child = (marital == 1) & (hh_size >= 3)
+    _pick_from((stage == 9) & can_child, [13, 14, 15], goal)
+    _pick_from((stage == 9) & (~can_child), [13, 14], goal)
+    _pick_from(stage == 10, [16, 17, 18], goal)
+    _pick_from(stage == 11, [33, 34, 35], goal)
+    _pick_from((stage == 5) & (tenure == 0), [20, 22], goal)
+    _pick_from((stage == 5) & (tenure != 0), [19, 20, 21, 22], goal)
+    _pick_from((stage == 6) & can_child, [23, 24, 25, 26], goal)
+    _pick_from((stage == 6) & (~can_child), [23, 25, 26], goal)
+    _pick_from((stage == 7) & (age < 65), [27, 28, 29], goal)
+    _pick_from((stage == 7) & (age >= 65), [30, 31, 32], goal)
 
     return skill_mask, goal
 
 
+def _validate_safe_sum_relpath(raw_rel: str) -> str:
+    """Validate a relative path inside SHA256SUMS cleanly without mangling."""
+    s = raw_rel.strip()
+    if s.startswith("./"):
+        s = s[2:]
+    if not s or "\x00" in s or "\\" in s or s.startswith("/") or s.startswith("~"):
+        raise ValueError(f"unsafe path in SHA256SUMS: {raw_rel!r}")
+    parts = s.split("/")
+    if any(p in ("", ".", "..") for p in parts):
+        raise ValueError(f"path traversal component in SHA256SUMS: {raw_rel!r}")
+    return "/".join(parts)
+
+
 def _update_sha256sums(data_dir: Path, new_entries: dict[str, str]) -> Path:
-    """Update SHA256SUMS preserving existing core hashes and adding/updating new ones."""
+    """Update SHA256SUMS safely: fail-closed on malformed/traversal lines, prune missing files."""
     sums_path = data_dir / "SHA256SUMS"
     entries: dict[str, str] = {}
-    if sums_path.is_file():
-        for raw_line in sums_path.read_text(encoding="utf-8").splitlines():
+    if sums_path.exists() or sums_path.is_symlink():
+        if sums_path.is_symlink():
+            sums_path.resolve().relative_to(data_dir.resolve())
+        if not sums_path.is_file():
+            raise ValueError(f"SHA256SUMS is not a regular file: {sums_path}")
+        for lineno, raw_line in enumerate(sums_path.read_text(encoding="utf-8").splitlines(), start=1):
             line = raw_line.strip()
             if not line:
                 continue
             parts = line.split(None, 1)
-            if len(parts) == 2 and len(parts[0]) == 64:
-                rel = parts[1].strip().lstrip("./")
+            if len(parts) != 2 or not HEX64_RE.match(parts[0]):
+                raise ValueError(f"SHA256SUMS line {lineno}: malformed hash entry")
+            rel = _validate_safe_sum_relpath(parts[1])
+            if rel in entries:
+                raise ValueError(f"SHA256SUMS line {lineno}: duplicate entry for {rel}")
+            # Prune stale entries whose files no longer exist on disk
+            cand = data_dir / rel
+            if cand.is_file():
                 entries[rel] = parts[0].lower()
+
     for rel, digest in new_entries.items():
-        entries[rel] = digest.lower()
+        clean_rel = _validate_safe_sum_relpath(rel)
+        if not HEX64_RE.match(digest):
+            raise ValueError(f"invalid SHA-256 digest for {clean_rel}")
+        entries[clean_rel] = digest.lower()
+
     ordered = "".join(f"{entries[k]}  {k}\n" for k in sorted(entries.keys()))
     sums_path.write_text(ordered, encoding="utf-8")
     return sums_path
+
+
+def _measure_optional_extensions(data_dir: Path, total_agents: int) -> dict[str, dict[str, Any]]:
+    """Auto-detect optional ext_energy_ev.parquet / ext_epidemiology.parquet if present."""
+    import pyarrow.parquet as pq  # type: ignore
+
+    found: dict[str, dict[str, Any]] = {}
+    for fname in OPTIONAL_DOMAIN_EXTS:
+        p = data_dir / fname
+        if p.is_file():
+            with pq.ParquetFile(p) as pf:
+                nrows = int(pf.metadata.num_rows)
+            if nrows != total_agents:
+                raise ValueError(f"{fname}: row count mismatch ({nrows} != {total_agents})")
+            sz = int(p.stat().st_size)
+            bpr = sz / total_agents
+            proj_bytes = bpr * TARGET_51M_ROWS
+            found[fname] = {
+                "rows": nrows,
+                "bytes": sz,
+                "bytes_per_row": round(bpr, 3),
+                "sha256": sha256_file(p),
+                "projected_51m_bytes": proj_bytes,
+                "projected_51m_gib": round(proj_bytes / BYTES_PER_GIB, 3),
+                "projected_51m_gb": round(proj_bytes / BYTES_PER_GB, 3),
+            }
+    return found
 
 
 def build_extensions_for_dir(
@@ -834,23 +1239,15 @@ def build_extensions_for_dir(
     materialize_prose: bool = False,
     update_checksums: bool = False,
 ) -> dict[str, Any]:
-    """Zero-copy province-streaming extension builder over 5 core KO-Personas modules."""
-    import duckdb  # type: ignore
+    """Zero-copy bounded-chunk positional extension builder over 5 core KO-Personas modules."""
     import pyarrow as pa  # type: ignore
     import pyarrow.parquet as pq  # type: ignore
 
     t0 = time.perf_counter()
     data_dir = Path(data_dir).resolve()
-    core_files = [
-        "core_demographics.parquet",
-        "spatial_kinship_od.parquet",
-        "economy_finance.parquet",
-        "psyche_behavior.parquet",
-        "health_policy_civic.parquet",
-    ]
-    for cf in core_files:
-        if not (data_dir / cf).is_file():
-            raise FileNotFoundError(f"missing core module: {data_dir / cf}")
+
+    # 1. Upfront stream-validate all 5 core modules (rows, uint32 positional agent_id, sido_id 0..16)
+    total_agents, prov_counts, prov_band_counts = _validate_core_modules_stream(data_dir)
 
     districts: list[str] = []
     dict_path = data_dir / "dictionaries.json"
@@ -862,25 +1259,21 @@ def build_extensions_for_dir(
         except Exception:
             districts = []
 
-    con = duckdb.connect()
-    counts_rows = con.execute(
-        f"SELECT sido_id, COUNT(*) AS cnt FROM read_parquet('{data_dir.as_posix()}/core_demographics.parquet') "
-        "GROUP BY sido_id ORDER BY sido_id"
-    ).fetchall()
-    prov_counts = np.zeros(17, dtype=np.int64)
-    for sid, cnt in counts_rows:
-        if 0 <= int(sid) < 17:
-            prov_counts[int(sid)] = int(cnt)
-    total_agents = int(prov_counts.sum())
-    if total_agents <= 0:
-        raise ValueError(f"core_demographics.parquet has 0 rows in {data_dir}")
-
+    # 2. Exact capped stratified showcase quotas per (sido_id, age_band) cell
     showcase_target = min(max(1, int(showcase_n)), total_agents)
-    nonempty = prov_counts > 0
-    showcase_quotas = np.zeros(17, dtype=np.int64)
-    if int(nonempty.sum()) > 0:
-        min_q = 1 if showcase_target >= int(nonempty.sum()) else 0
-        showcase_quotas[nonempty] = hamilton_apportion(prov_counts[nonempty], showcase_target, min_quota=min_q)
+    nonempty_sidos = prov_counts > 0
+    min_q = 1 if showcase_target >= int(nonempty_sidos.sum()) else 0
+    showcase_sido_quotas = hamilton_apportion(
+        prov_counts, showcase_target, min_quota=min_q, capacities=prov_counts
+    )
+    rem_pop = prov_band_counts.copy()
+    rem_quota = np.zeros((17, 7), dtype=np.int64)
+    for s_idx in range(17):
+        qs = int(showcase_sido_quotas[s_idx])
+        if qs > 0:
+            rem_quota[s_idx] = hamilton_apportion(
+                prov_band_counts[s_idx], qs, min_quota=0, capacities=prov_band_counts[s_idx]
+            )
 
     swm_schema, plan_schema, showcase_schema, prose_shard_schema = _schemas()
     out_swm = data_dir / "ext_behavioral_swm.parquet"
@@ -893,193 +1286,233 @@ def build_extensions_for_dir(
     w_swm = pq.ParquetWriter(out_swm, swm_schema, compression="zstd", compression_level=3)
     w_plan = pq.ParquetWriter(out_plan, plan_schema, compression="zstd", compression_level=3)
     w_showcase = pq.ParquetWriter(out_showcase, showcase_schema, compression="zstd", compression_level=3)
+    shard_writers: dict[int, Any] = {}
+    shard_row_counts = np.zeros(17, dtype=np.int64)
+    if materialize_prose:
+        for s_idx in range(17):
+            shard_writers[s_idx] = pq.ParquetWriter(
+                prose_dir / f"sido_{s_idx:02d}.parquet",
+                prose_shard_schema,
+                compression="zstd",
+                compression_level=3,
+            )
 
-    swm_buf: list[Any] = []
-    plan_buf: list[Any] = []
-    buf_rows = 0
-    coalesce_target = 250_000
-
-    def _flush_buffers() -> None:
-        nonlocal buf_rows
-        if swm_buf:
-            w_swm.write_table(pa.concat_tables(swm_buf) if len(swm_buf) > 1 else swm_buf[0])
-            swm_buf.clear()
-        if plan_buf:
-            w_plan.write_table(pa.concat_tables(plan_buf) if len(plan_buf) > 1 else plan_buf[0])
-            plan_buf.clear()
-        buf_rows = 0
-
-    expected_offset = 0
+    opened_cores: list[Any] = []
     total_showcase_written = 0
-    shard_stats: dict[str, dict[str, Any]] = {}
+    processed_rows = 0
 
     try:
-        for sido in range(17):
-            q = f"""
-                SELECT c.agent_id, c.sido_id, c.sigungu_id, c.sex, c.age, c.birth_year,
-                       c.marital_id, c.edu_id, c.lfp_status, c.ksco7_id, c.ksic_id,
-                       c.surname_id, c.given_name_id,
-                       s.hh_size, s.commute_km, s.commute_mode,
-                       e.annual_wage_krw_k, e.hh_disposable_krw_k, e.income_decile,
-                       e.housing_tenure, e.debt_to_income, e.wfh_eligible,
-                       p.b5_O, p.b5_C, p.b5_E, p.b5_A, p.b5_N,
-                       p.loneliness_prob, p.stress_prob, p.social_trust,
-                       p.speech_register_base, p.hobby_mask,
-                       h.digital_literacy, h.civic_housing_pref, h.civic_transit_pref
-                FROM read_parquet('{data_dir.as_posix()}/core_demographics.parquet') c
-                JOIN read_parquet('{data_dir.as_posix()}/spatial_kinship_od.parquet') s USING(agent_id)
-                JOIN read_parquet('{data_dir.as_posix()}/economy_finance.parquet') e USING(agent_id)
-                JOIN read_parquet('{data_dir.as_posix()}/psyche_behavior.parquet') p USING(agent_id)
-                JOIN read_parquet('{data_dir.as_posix()}/health_policy_civic.parquet') h USING(agent_id)
-                WHERE c.sido_id = {sido}
-                ORDER BY c.agent_id
-            """
-            cols = con.execute(q).fetchnumpy()
-            n = len(cols["agent_id"])
-            if n == 0:
-                if materialize_prose:
-                    shard_path = prose_dir / f"sido_{sido:02d}.parquet"
-                    pq.write_table(
-                        pa.table({f.name: pa.array([], type=f.type) for f in prose_shard_schema}, schema=prose_shard_schema),
-                        shard_path,
-                        compression="zstd",
-                        compression_level=3,
-                    )
-                    shard_stats[f"ext_prose_ko/sido_{sido:02d}.parquet"] = {
-                        "rows": 0,
-                        "bytes": shard_path.stat().st_size,
-                        "bytes_per_row": 0.0,
-                        "sha256": sha256_file(shard_path),
-                    }
-                continue
+        pf_core = pq.ParquetFile(data_dir / "core_demographics.parquet")
+        pf_sp = pq.ParquetFile(data_dir / "spatial_kinship_od.parquet")
+        pf_ec = pq.ParquetFile(data_dir / "economy_finance.parquet")
+        pf_ps = pq.ParquetFile(data_dir / "psyche_behavior.parquet")
+        pf_hc = pq.ParquetFile(data_dir / "health_policy_civic.parquet")
+        opened_cores.extend([pf_core, pf_sp, pf_ec, pf_ps, pf_hc])
 
-            aid = cols["agent_id"].astype(np.uint32)
-            # Enforce exact positional alignment with core modules
-            if not np.array_equal(aid, np.arange(expected_offset, expected_offset + n, dtype=np.uint32)):
-                raise ValueError(f"core agent_id non-contiguous in sido {sido} at offset {expected_offset}")
-            expected_offset += n
+        s_core = _BufferedCoreStream(
+            pf_core,
+            [
+                "agent_id", "sido_id", "sigungu_id", "sex", "age", "birth_year",
+                "marital_id", "edu_id", "lfp_status", "ksco7_id", "ksic_id",
+                "surname_id", "given_name_id",
+            ],
+            CHUNK_ROWS,
+        )
+        s_sp = _BufferedCoreStream(
+            pf_sp,
+            ["household_id", "hh_size", "commute_km", "commute_mode"],
+            CHUNK_ROWS,
+        )
+        s_ec = _BufferedCoreStream(
+            pf_ec,
+            [
+                "annual_wage_krw_k", "hh_disposable_krw_k", "income_decile",
+                "housing_tenure", "debt_to_income", "wfh_eligible",
+            ],
+            CHUNK_ROWS,
+        )
+        s_ps = _BufferedCoreStream(
+            pf_ps,
+            [
+                "b5_O", "b5_C", "b5_E", "b5_A", "b5_N",
+                "loneliness_prob", "stress_prob", "social_trust",
+                "speech_register_base", "hobby_mask",
+            ],
+            CHUNK_ROWS,
+        )
+        s_hc = _BufferedCoreStream(
+            pf_hc,
+            ["digital_literacy"],
+            CHUNK_ROWS,
+        )
 
-            rng = np.random.default_rng(seed + sido * 9973)
+        while True:
+            t_c = s_core.take(CHUNK_ROWS)
+            if t_c is None or t_c.num_rows == 0:
+                break
+            n = t_c.num_rows
+            t_sp = s_sp.take(n)
+            t_ec = s_ec.take(n)
+            t_ps = s_ps.take(n)
+            t_hc = s_hc.take(n)
+            if t_sp is None or t_ec is None or t_ps is None or t_hc is None:
+                raise ValueError(f"core module stream ended early at offset {processed_rows}")
 
-            sigungu_id = cols["sigungu_id"].astype(np.uint16)
-            sex = cols["sex"].astype(np.uint8)
-            age = cols["age"].astype(np.uint8)
-            age_f = age.astype(np.float64)
-            birth_year = cols["birth_year"].astype(np.uint16)
-            marital = cols["marital_id"].astype(np.uint8)
-            edu = cols["edu_id"].astype(np.uint8)
-            lfp = cols["lfp_status"].astype(np.uint8)
-            ksco = cols["ksco7_id"].astype(np.uint8)
-            ksic = cols["ksic_id"].astype(np.uint8)
-            surname_id = cols["surname_id"].astype(np.uint8)
-            given_name_id = cols["given_name_id"].astype(np.uint16)
-            hh_size = np.maximum(cols["hh_size"].astype(np.uint8), 1)
-            comm_km = cols["commute_km"].astype(np.float64)
-            comm_mode = cols["commute_mode"].astype(np.uint8)
-            wage_k = cols["annual_wage_krw_k"].astype(np.uint32)
-            hh_disp_k = cols["hh_disposable_krw_k"].astype(np.uint32)
-            decile = np.clip(cols["income_decile"].astype(np.int64), 1, 10)
-            tenure = cols["housing_tenure"].astype(np.uint8)
-            raw_dti = cols["debt_to_income"].astype(np.float64)
-            wfh = cols["wfh_eligible"].astype(np.uint8)
-            b5_O = cols["b5_O"].astype(np.float64)
-            b5_C = cols["b5_C"].astype(np.float64)
-            b5_E = cols["b5_E"].astype(np.float64)
-            b5_A = cols["b5_A"].astype(np.float64)
-            b5_N = cols["b5_N"].astype(np.float64)
-            lonely = cols["loneliness_prob"].astype(np.float64)
-            stress = cols["stress_prob"].astype(np.float64)
-            trust = cols["social_trust"].astype(np.float64)
-            speech_reg = cols["speech_register_base"].astype(np.uint8)
-            raw_hobby = cols["hobby_mask"].astype(np.uint32)
-            dig_lit = cols["digital_literacy"].astype(np.float64)
+            aid = t_c.column("agent_id").to_numpy(zero_copy_only=False).astype(np.uint32, copy=False)
+            sido_id = t_c.column("sido_id").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            sigungu_id = t_c.column("sigungu_id").to_numpy(zero_copy_only=False).astype(np.uint16, copy=False)
+            sex = t_c.column("sex").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            age = t_c.column("age").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            age_f = age.astype(np.float32)
+            birth_year = t_c.column("birth_year").to_numpy(zero_copy_only=False).astype(np.uint16, copy=False)
+            marital = t_c.column("marital_id").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            edu = t_c.column("edu_id").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            lfp = t_c.column("lfp_status").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            ksco = t_c.column("ksco7_id").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            ksic = t_c.column("ksic_id").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            surname_id = t_c.column("surname_id").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            given_name_id = t_c.column("given_name_id").to_numpy(zero_copy_only=False).astype(np.uint16, copy=False)
+
+            hh_id = t_sp.column("household_id").to_numpy(zero_copy_only=False).astype(np.int64, copy=False)
+            hh_size = np.maximum(t_sp.column("hh_size").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False), 1)
+            comm_km = t_sp.column("commute_km").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+            comm_mode = t_sp.column("commute_mode").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+
+            wage_k = t_ec.column("annual_wage_krw_k").to_numpy(zero_copy_only=False).astype(np.uint32, copy=False)
+            hh_disp_k = t_ec.column("hh_disposable_krw_k").to_numpy(zero_copy_only=False).astype(np.uint32, copy=False)
+            decile = np.clip(t_ec.column("income_decile").to_numpy(zero_copy_only=False).astype(np.int32, copy=False), 1, 10)
+            tenure = t_ec.column("housing_tenure").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            raw_dti = t_ec.column("debt_to_income").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+            wfh = t_ec.column("wfh_eligible").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+
+            b5_O = t_ps.column("b5_O").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+            b5_C = t_ps.column("b5_C").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+            b5_E = t_ps.column("b5_E").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+            b5_A = t_ps.column("b5_A").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+            b5_N = t_ps.column("b5_N").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+            lonely = t_ps.column("loneliness_prob").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+            stress = t_ps.column("stress_prob").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+            trust = t_ps.column("social_trust").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+            speech_reg = t_ps.column("speech_register_base").to_numpy(zero_copy_only=False).astype(np.uint8, copy=False)
+            raw_hobby = t_ps.column("hobby_mask").to_numpy(zero_copy_only=False).astype(np.uint32, copy=False)
+
+            dig_lit = t_hc.column("digital_literacy").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+
+            del t_c, t_sp, t_ec, t_ps, t_hc
 
             # --------------------------------------------------------------
             # 1. Age/employment-guarded DSR ratio (3-decimal float32)
             # --------------------------------------------------------------
             is_earner = (age >= 19) & (lfp == 1) & (wage_k > 0)
-            ten_factor = np.where(tenure == 0, 0.145, np.where(tenure == 1, 0.125, np.where(tenure == 2, 0.055, 0.035)))
-            dsr_raw = np.clip(raw_dti * ten_factor * rng.uniform(0.75, 1.25, size=n), 0.0, 0.65)
-            dsr = np.where(is_earner, dsr_raw, 0.0)
-            # Youth / low-income young cap <= 0.12
+            ten_factor = np.where(
+                tenure == 0, np.float32(0.145),
+                np.where(tenure == 1, np.float32(0.125), np.where(tenure == 2, np.float32(0.055), np.float32(0.035))),
+            )
+            u_buf = _u01_f32(aid, seed ^ 0x10101011)
+            dsr_raw = np.clip(raw_dti * ten_factor * (np.float32(0.75) + np.float32(0.50) * u_buf), np.float32(0.0), np.float32(0.65))
+            dsr = np.where(is_earner, dsr_raw, np.float32(0.0))
             low_debt_young = (age <= 22) | ((age <= 26) & (decile <= 2))
-            dsr = np.where(low_debt_young, np.minimum(dsr, 0.12), dsr)
-            # Senior owners age >= 70 cap <= 0.18
+            dsr = np.where(low_debt_young, np.minimum(dsr, np.float32(0.12)), dsr)
             senior_owner = (age >= 70) & (tenure == 0)
-            dsr = np.where(senior_owner, np.minimum(dsr, 0.18), dsr)
-            dsr = np.round(np.clip(dsr, 0.0, 0.65), 3).astype(np.float32)
+            dsr = np.where(senior_owner, np.minimum(dsr, np.float32(0.18)), dsr)
+            dsr = np.round(np.clip(dsr, np.float32(0.0), np.float32(0.65)), 3).astype(np.float32)
 
             # --------------------------------------------------------------
             # 2. Bounded rationality (2-decimal quantized float32)
             # --------------------------------------------------------------
-            sig_O = 1.0 / (1.0 + np.exp(-np.clip(b5_O, -5.0, 5.0)))
-            sig_C = 1.0 / (1.0 + np.exp(-np.clip(b5_C, -5.0, 5.0)))
-            sig_E = 1.0 / (1.0 + np.exp(-np.clip(b5_E, -5.0, 5.0)))
-            sig_A = 1.0 / (1.0 + np.exp(-np.clip(b5_A, -5.0, 5.0)))
-            sig_N = 1.0 / (1.0 + np.exp(-np.clip(b5_N, -5.0, 5.0)))
+            sig_O = (np.float32(1.0) / (np.float32(1.0) + np.exp(-np.clip(b5_O, np.float32(-5.0), np.float32(5.0))))).astype(np.float32)
+            sig_C = (np.float32(1.0) / (np.float32(1.0) + np.exp(-np.clip(b5_C, np.float32(-5.0), np.float32(5.0))))).astype(np.float32)
+            sig_E = (np.float32(1.0) / (np.float32(1.0) + np.exp(-np.clip(b5_E, np.float32(-5.0), np.float32(5.0))))).astype(np.float32)
+            sig_A = (np.float32(1.0) / (np.float32(1.0) + np.exp(-np.clip(b5_A, np.float32(-5.0), np.float32(5.0))))).astype(np.float32)
+            sig_N = (np.float32(1.0) / (np.float32(1.0) + np.exp(-np.clip(b5_N, np.float32(-5.0), np.float32(5.0))))).astype(np.float32)
 
-            inc_stress = np.where(decile <= 2, 0.28, np.where(decile <= 4, 0.12, np.where(decile >= 9, -0.20, 0.0)))
+            inc_stress = np.where(
+                decile <= 2, np.float32(0.28),
+                np.where(decile <= 4, np.float32(0.12), np.where(decile >= 9, np.float32(-0.20), np.float32(0.0))),
+            )
+            u_buf = _u01_f32(aid, seed ^ 0x20202021)
             loss_lambda = np.round(
                 np.clip(
-                    2.12 + 0.60 * (sig_N - 0.5) + 0.42 * dsr + inc_stress + 0.16 * (stress > 0.45)
-                    + rng.uniform(-0.45, 0.45, size=n),
-                    1.40,
-                    3.20,
+                    np.float32(2.12) + np.float32(0.60) * (sig_N - np.float32(0.5))
+                    + np.float32(0.42) * dsr + inc_stress + np.float32(0.16) * (stress > np.float32(0.45))
+                    + (np.float32(-0.45) + np.float32(0.90) * u_buf),
+                    np.float32(1.40),
+                    np.float32(3.20),
                 ),
                 2,
             ).astype(np.float32)
 
+            u_buf = _u01_f32(aid, seed ^ 0x20202022)
             status_quo = np.round(
                 np.clip(
-                    0.46 + 0.22 * (sig_C - 0.5) - 0.14 * (sig_O - 0.5) + 0.0042 * (age_f - 42.0)
-                    + rng.uniform(-0.14, 0.14, size=n),
-                    0.15,
-                    0.95,
+                    np.float32(0.46) + np.float32(0.22) * (sig_C - np.float32(0.5))
+                    - np.float32(0.14) * (sig_O - np.float32(0.5))
+                    + np.float32(0.0042) * (age_f - np.float32(42.0))
+                    + (np.float32(-0.14) + np.float32(0.28) * u_buf),
+                    np.float32(0.15),
+                    np.float32(0.95),
                 ),
                 2,
             ).astype(np.float32)
 
+            u_buf = _u01_f32(aid, seed ^ 0x20202023)
             decoy_sens = np.round(
                 np.clip(
-                    0.44 + 0.18 * (1.0 - sig_C) + 0.14 * (sig_E - 0.5) + 0.08 * (sig_N - 0.5)
-                    + rng.uniform(-0.13, 0.13, size=n),
-                    0.10,
-                    0.85,
+                    np.float32(0.44) + np.float32(0.18) * (np.float32(1.0) - sig_C)
+                    + np.float32(0.14) * (sig_E - np.float32(0.5))
+                    + np.float32(0.08) * (sig_N - np.float32(0.5))
+                    + (np.float32(-0.13) + np.float32(0.26) * u_buf),
+                    np.float32(0.10),
+                    np.float32(0.85),
                 ),
                 2,
             ).astype(np.float32)
 
+            u_buf = _u01_f32(aid, seed ^ 0x20202024)
             present_beta = np.round(
                 np.clip(
-                    0.81 - 0.14 * (1.0 - sig_C) - 0.10 * dsr - 0.06 * (stress > 0.45) + 0.002 * (age_f - 35.0)
-                    + rng.uniform(-0.09, 0.09, size=n),
-                    0.55,
-                    0.98,
+                    np.float32(0.81) - np.float32(0.14) * (np.float32(1.0) - sig_C)
+                    - np.float32(0.10) * dsr - np.float32(0.06) * (stress > np.float32(0.45))
+                    + np.float32(0.002) * (age_f - np.float32(35.0))
+                    + (np.float32(-0.09) + np.float32(0.18) * u_buf),
+                    np.float32(0.55),
+                    np.float32(0.98),
                 ),
                 2,
             ).astype(np.float32)
 
-            reg_bonus = np.where(speech_reg == 3, 0.12, np.where(speech_reg == 2, 0.07, np.where(speech_reg == 0, -0.06, 0.02)))
+            reg_bonus = np.where(
+                speech_reg == 3, np.float32(0.12),
+                np.where(speech_reg == 2, np.float32(0.07), np.where(speech_reg == 0, np.float32(-0.06), np.float32(0.02))),
+            )
+            u_buf = _u01_f32(aid, seed ^ 0x20202025)
             social_desir = np.round(
                 np.clip(
-                    0.32 + 0.18 * (sig_A - 0.5) + 0.06 * ((trust - 5.0) / 5.0) + reg_bonus
-                    + rng.uniform(-0.08, 0.08, size=n),
-                    0.05,
-                    0.75,
+                    np.float32(0.32) + np.float32(0.18) * (sig_A - np.float32(0.5))
+                    + np.float32(0.06) * ((trust - np.float32(5.0)) / np.float32(5.0))
+                    + reg_bonus + (np.float32(-0.08) + np.float32(0.16) * u_buf),
+                    np.float32(0.05),
+                    np.float32(0.75),
                 ),
                 2,
             ).astype(np.float32)
+            del sig_O, sig_C, sig_E, sig_A, sig_N, inc_stress, reg_bonus
 
             # --------------------------------------------------------------
-            # 3. Housing type (0..4; strictly forbids 4 for hh_size>1 or owner/other)
+            # 3. Household-consistent Housing Type (keyed by household_id!)
             # --------------------------------------------------------------
-            is_metro = sido in (0, 1, 2, 3, 4, 5, 6, 7, 8)
-            u_ht = rng.random(n)
-            p_apt = np.where(is_metro, 0.54, 0.42) + 0.025 * (decile - 5)
-            p_apt = np.clip(p_apt, 0.25, 0.78)
-            p_villa = np.clip(np.where(is_metro, 0.22, 0.18), 0.10, 0.30)
-            p_house = np.clip(np.where(is_metro, 0.11, 0.34), 0.06, 0.45)
-            p_off = np.where((hh_size == 1) & (tenure != 0), 0.12, 0.04)
+            is_metro = METRO_SIDO_MASK[sido_id]
+            hh_key_u32 = np.where(hh_id >= 0, hh_id.astype(np.uint32), aid)
+            u_ht = _u01_f32(hh_key_u32, seed ^ 0x484F5553)
+            p_apt = np.clip(
+                np.where(is_metro, np.float32(0.54), np.float32(0.42))
+                + np.float32(0.025) * (decile.astype(np.float32) - np.float32(5.0)),
+                np.float32(0.25),
+                np.float32(0.78),
+            )
+            p_villa = np.where(is_metro, np.float32(0.22), np.float32(0.18))
+            p_house = np.where(is_metro, np.float32(0.11), np.float32(0.34))
+            p_off = np.where((hh_size == 1) & (tenure != 0), np.float32(0.12), np.float32(0.04))
 
             can_oneroom = (hh_size == 1) & ((tenure == 1) | (tenure == 2))
             ht = np.where(
@@ -1096,167 +1529,165 @@ def build_extensions_for_dir(
                     ),
                 ),
             ).astype(np.uint8)
-            # Hard invariant guard
             ht = np.where((ht == 4) & ((hh_size > 1) | (tenure == 0) | (tenure == 3)), 1, ht).astype(np.uint8)
+            del u_ht, p_apt, p_villa, p_house, p_off, can_oneroom, is_metro
 
             # --------------------------------------------------------------
             # 4. Life stage, cleaned hobbies, skills, goals, PIANO civic roles
             # --------------------------------------------------------------
             stage = _compute_life_stage(age, lfp, marital, hh_size, edu)
-            hobby_clean, h_prim, h_sec = _compute_clean_hobbies(raw_hobby, age, decile, lfp, marital, hh_size, rng)
-            skill_mask, career_goal_id = _compute_skills_and_goals(stage, ksco, ksic, tenure, marital, hh_size, age, rng)
+            hobby_clean, h_prim, h_sec = _compute_clean_hobbies(
+                aid, raw_hobby, age, decile, lfp, marital, hh_size, seed
+            )
+            skill_mask, career_goal_id = _compute_skills_and_goals(
+                aid, stage, ksco, ksic, tenure, marital, hh_size, age, seed
+            )
 
-            # PIANO 6 civic roles: 0=neighbor_helper, 1=merchant_advocate, 2=commuter_voice,
-            # 3=youth_planner, 4=senior_care_ally, 5=quiet_observer
-            u_role = rng.random(n)
+            u_role = _u01_f32(aid, seed ^ 0x30303031)
             civic_role = np.full(n, 5, dtype=np.uint8)
-            civic_role = np.where((trust >= 5.8) & (lonely < 0.30) & (u_role < 0.48), 0, civic_role)
-            civic_role = np.where((lfp == 1) & ((ksco == 4) | (ksco == 5)) & (u_role < 0.62), 1, civic_role)
-            civic_role = np.where((lfp == 1) & (comm_km >= 10.0) & (u_role >= 0.42) & (u_role < 0.80), 2, civic_role)
-            civic_role = np.where((age >= 16) & (age <= 34) & (u_role < 0.42), 3, civic_role)
-            civic_role = np.where((age >= 60) & (u_role < 0.54), 4, civic_role)
-            civic_role = np.where((age < 16) & (u_role < 0.50), 0, civic_role)
+            civic_role = np.where((trust >= np.float32(5.8)) & (lonely < np.float32(0.30)) & (u_role < np.float32(0.48)), 0, civic_role)
+            civic_role = np.where((lfp == 1) & ((ksco == 4) | (ksco == 5)) & (u_role < np.float32(0.62)), 1, civic_role)
+            civic_role = np.where((lfp == 1) & (comm_km >= np.float32(10.0)) & (u_role >= np.float32(0.42)) & (u_role < np.float32(0.80)), 2, civic_role)
+            civic_role = np.where((age >= 16) & (age <= 34) & (u_role < np.float32(0.42)), 3, civic_role)
+            civic_role = np.where((age >= 60) & (u_role < np.float32(0.54)), 4, civic_role)
+            civic_role = np.where((age < 16) & (u_role < np.float32(0.50)), 0, civic_role)
             civic_role = civic_role.astype(np.uint8)
+            del u_role
 
             # --------------------------------------------------------------
             # 5. KMP 2024/2025 digital adoption (2-decimal float32, 2024 <= 2025)
             # --------------------------------------------------------------
             band6 = np.where(age < 30, 0, np.where(age < 40, 1, np.where(age < 50, 2, np.where(age < 60, 3, np.where(age < 70, 4, 5)))))
-            ai24_base = np.array([0.31, 0.24, 0.15, 0.08, 0.04, 0.02])[band6]
-            ai25_base = np.array([0.62, 0.49, 0.35, 0.23, 0.13, 0.06])[band6]
-            sf24_base = np.array([0.91, 0.85, 0.76, 0.66, 0.52, 0.36])[band6]
-            sf25_base = np.array([0.97, 0.94, 0.90, 0.85, 0.78, 0.66])[band6]
+            ai24_base = np.array([0.31, 0.24, 0.15, 0.08, 0.04, 0.02], dtype=np.float32)[band6]
+            ai25_base = np.array([0.62, 0.49, 0.35, 0.23, 0.13, 0.06], dtype=np.float32)[band6]
+            sf24_base = np.array([0.91, 0.85, 0.76, 0.66, 0.52, 0.36], dtype=np.float32)[band6]
+            sf25_base = np.array([0.97, 0.94, 0.90, 0.85, 0.78, 0.66], dtype=np.float32)[band6]
 
-            # Kids under 10 have lower AI / shortform exposure
-            kid_scale = np.where(age <= 6, 0.15, np.where(age <= 12, 0.60, 1.0))
-            ict_boost = np.where((ksic == 6) | (ksic == 9) | (ksic == 12), 0.10, 0.0)
-            lit_adj = 0.12 * (dig_lit - 0.5)
-            ai_noise = rng.normal(0.0, 0.06, size=n)
-            sf_noise = rng.normal(0.0, 0.05, size=n)
+            kid_scale = np.where(age <= 6, np.float32(0.15), np.where(age <= 12, np.float32(0.60), np.float32(1.0)))
+            ict_boost = np.where((ksic == 6) | (ksic == 9) | (ksic == 12), np.float32(0.10), np.float32(0.0))
+            lit_adj = np.float32(0.12) * (dig_lit - np.float32(0.5))
+            ai_noise = np.float32(0.06) * _normal_f32(aid, seed ^ 0x40404041, seed ^ 0x40404042)
+            sf_noise = np.float32(0.05) * _normal_f32(aid, seed ^ 0x40404043, seed ^ 0x40404044)
 
-            ai24 = np.round(np.clip((ai24_base + 0.7 * ict_boost + lit_adj + ai_noise) * kid_scale, 0.0, 0.95), 2)
-            ai25 = np.round(np.clip((ai25_base + ict_boost + lit_adj + ai_noise) * kid_scale, 0.0, 0.99), 2)
+            ai24 = np.round(np.clip((ai24_base + np.float32(0.7) * ict_boost + lit_adj + ai_noise) * kid_scale, np.float32(0.0), np.float32(0.95)), 2)
+            ai25 = np.round(np.clip((ai25_base + ict_boost + lit_adj + ai_noise) * kid_scale, np.float32(0.0), np.float32(0.99)), 2)
             ai25 = np.maximum(ai24, ai25).astype(np.float32)
             ai24 = ai24.astype(np.float32)
 
-            sf24 = np.round(np.clip((sf24_base + 0.5 * lit_adj + sf_noise) * kid_scale, 0.0, 0.98), 2)
-            sf25 = np.round(np.clip((sf25_base + 0.4 * lit_adj + sf_noise) * kid_scale, 0.0, 0.99), 2)
+            sf24 = np.round(np.clip((sf24_base + np.float32(0.5) * lit_adj + sf_noise) * kid_scale, np.float32(0.0), np.float32(0.98)), 2)
+            sf25 = np.round(np.clip((sf25_base + np.float32(0.4) * lit_adj + sf_noise) * kid_scale, np.float32(0.0), np.float32(0.99)), 2)
             sf25 = np.maximum(sf24, sf25).astype(np.float32)
             sf24 = sf24.astype(np.float32)
+            del band6, ai24_base, ai25_base, sf24_base, sf25_base, kid_scale, ict_boost, lit_adj, ai_noise, sf_noise
 
             # --------------------------------------------------------------
-            # 6. Compact pre-sim behavioral history codes (hist_code_0..5 uint8)
+            # 6. Compact pre-sim behavioral history codes (sequential float32 buffer!)
             # Order: [spending, housing, commute, civic, media, micro_econ]
             # --------------------------------------------------------------
-            u_h = rng.random((6, n))
-            # 0: spending (0..4)
-            high_press = (decile <= 3) | (dsr >= 0.30) | (loss_lambda >= 2.35)
+            u_buf = _u01_f32(aid, seed ^ 0x70000000)
+            high_press = (decile <= 3) | (dsr >= np.float32(0.30)) | (loss_lambda >= np.float32(2.35))
             h0 = np.where(
-                high_press, np.where(u_h[0] < 0.58, 0, 1),
-                np.where((decile >= 9) & (u_h[0] < 0.42), 3, np.where((present_beta < 0.70) & (u_h[0] < 0.35), 4, 2)),
+                high_press, np.where(u_buf < np.float32(0.58), 0, 1),
+                np.where((decile >= 9) & (u_buf < np.float32(0.42)), 3, np.where((present_beta < np.float32(0.70)) & (u_buf < np.float32(0.35)), 4, 2)),
             ).astype(np.uint8)
-            # 1: housing (0..4)
+
+            u_buf = _u01_f32(aid, seed ^ 0x70000001)
             h1 = np.where(
                 tenure == 0, 4,
                 np.where(
-                    tenure == 2, np.where(dsr > 0.32, np.where(u_h[1] < 0.5, 3, 1), 0),
-                    np.where(tenure == 1, np.where(u_h[1] < 0.45, 2, 0), 0),
+                    tenure == 2, np.where(dsr > np.float32(0.32), np.where(u_buf < np.float32(0.5), 3, 1), 0),
+                    np.where(tenure == 1, np.where(u_buf < np.float32(0.45), 2, 0), 0),
                 ),
             ).astype(np.uint8)
-            # 2: commute (0..4; remote_wfh=1 only when wfh==1 and white-collar KSCO 1..3)
+
+            u_buf = _u01_f32(aid, seed ^ 0x70000002)
             white_collar = (lfp == 1) & ((ksco == 1) | (ksco == 2) | (ksco == 3))
             h2 = np.where(
-                (lfp != 1) & (age >= 65), np.where(u_h[2] < 0.55, 2, 4),
+                (lfp != 1) & (age >= 65), np.where(u_buf < np.float32(0.55), 2, 4),
                 np.where(
-                    white_collar & (wfh == 1) & (u_h[2] < 0.45), 1,
-                    np.where(comm_mode == 3, 3, np.where(comm_mode == 1, 2, np.where((comm_km >= 18.0) & (u_h[2] < 0.40), 4, 0))),
+                    white_collar & (wfh == 1) & (u_buf < np.float32(0.45)), 1,
+                    np.where(comm_mode == 3, 3, np.where(comm_mode == 1, 2, np.where((comm_km >= np.float32(18.0)) & (u_buf < np.float32(0.40)), 4, 0))),
                 ),
             ).astype(np.uint8)
-            # 3: civic (0..4)
+
+            u_buf = _u01_f32(aid, seed ^ 0x70000003)
             h3 = np.where(
-                (trust >= 6.0) & (u_h[3] < 0.52), np.where(age >= 55, 1, 0),
-                np.where((trust >= 4.8) & (u_h[3] < 0.75), 2, np.where((stress >= 0.50) & (u_h[3] < 0.45), 4, 3)),
+                (trust >= np.float32(6.0)) & (u_buf < np.float32(0.52)), np.where(age >= 55, 1, 0),
+                np.where((trust >= np.float32(4.8)) & (u_buf < np.float32(0.75)), 2, np.where((stress >= np.float32(0.50)) & (u_buf < np.float32(0.45)), 4, 3)),
             ).astype(np.uint8)
-            # 4: media (0..4)
+
             h4 = np.where(
-                (ai25 >= 0.45) & (ai24 < 0.30), 3,
-                np.where(ai25 >= 0.45, 0, np.where(sf25 >= 0.55, 1, np.where(age >= 60, 2, 4))),
+                (ai25 >= np.float32(0.45)) & (ai24 < np.float32(0.30)), 3,
+                np.where(ai25 >= np.float32(0.45), 0, np.where(sf25 >= np.float32(0.55), 1, np.where(age >= 60, 2, 4))),
             ).astype(np.uint8)
-            # 5: micro_econ (0..5)
+
+            u_buf = _u01_f32(aid, seed ^ 0x70000005)
             h5 = np.where(
-                status_quo >= 0.58, np.where(u_h[5] < 0.65, 0, 1),
+                status_quo >= np.float32(0.58), np.where(u_buf < np.float32(0.65), 0, 1),
                 np.where(
-                    (trust >= 5.5) & (u_h[5] < 0.52), 2,
+                    (trust >= np.float32(5.5)) & (u_buf < np.float32(0.52)), 2,
                     np.where(
-                        (loss_lambda >= 2.55) & (u_h[5] < 0.50), 5,
-                        np.where((status_quo < 0.42) & (u_h[5] < 0.50), 3, 4),
+                        (loss_lambda >= np.float32(2.55)) & (u_buf < np.float32(0.50)), 5,
+                        np.where((status_quo < np.float32(0.42)) & (u_buf < np.float32(0.50)), 3, 4),
                     ),
                 ),
             ).astype(np.uint8)
+            del u_buf, high_press, white_collar
 
             # --------------------------------------------------------------
             # 7. Factorized Narrative Plan (10 ultra-lean columns)
             # --------------------------------------------------------------
-            narrative_seed = rng.integers(0, 1 << 32, size=n, dtype=np.uint32)
+            narrative_seed = _hash_u32(aid, seed ^ 0x8899AABB)
             voice_style_id = (narrative_seed & np.uint32(3)).astype(np.uint8)
             work_frame_id = ((narrative_seed >> np.uint32(4)) & np.uint32(7)).astype(np.uint8)
             daily_rhythm_id = ((narrative_seed >> np.uint32(8)) & np.uint32(7)).astype(np.uint8)
             civic_stance_id = civic_role.copy()
             local_flavor_id = ((narrative_seed >> np.uint32(12)) & np.uint32(7)).astype(np.uint8)
 
-            # Write SWM & Narrative Plan in bounded <= 1M-row chunks (coalescing tiny provinces)
-            for st in range(0, n, WRITE_CHUNK):
-                ed = min(st + WRITE_CHUNK, n)
-                t_swm = pa.table({
-                    "agent_id": aid[st:ed],
-                    "loss_aversion_lambda": loss_lambda[st:ed],
-                    "status_quo_bias": status_quo[st:ed],
-                    "decoy_sensitivity": decoy_sens[st:ed],
-                    "present_bias_beta": present_beta[st:ed],
-                    "social_desirability_bias": social_desir[st:ed],
-                    "housing_type_id": ht[st:ed],
-                    "dsr_ratio": dsr[st:ed],
-                    "hobby_mask_clean": hobby_clean[st:ed],
-                    "career_goal_id": career_goal_id[st:ed],
-                    "skill_mask": skill_mask[st:ed],
-                    "civic_role_id": civic_role[st:ed],
-                    "digital_ai_2024": ai24[st:ed],
-                    "digital_ai_2025": ai25[st:ed],
-                    "shortform_2024": sf24[st:ed],
-                    "shortform_2025": sf25[st:ed],
-                    "hist_code_0": h0[st:ed],
-                    "hist_code_1": h1[st:ed],
-                    "hist_code_2": h2[st:ed],
-                    "hist_code_3": h3[st:ed],
-                    "hist_code_4": h4[st:ed],
-                    "hist_code_5": h5[st:ed],
-                }, schema=swm_schema)
+            # Write SWM & Narrative Plan directly for this bounded <= 500k chunk
+            w_swm.write_table(pa.table({
+                "agent_id": aid,
+                "loss_aversion_lambda": loss_lambda,
+                "status_quo_bias": status_quo,
+                "decoy_sensitivity": decoy_sens,
+                "present_bias_beta": present_beta,
+                "social_desirability_bias": social_desir,
+                "housing_type_id": ht,
+                "dsr_ratio": dsr,
+                "hobby_mask_clean": hobby_clean,
+                "career_goal_id": career_goal_id,
+                "skill_mask": skill_mask,
+                "civic_role_id": civic_role,
+                "digital_ai_2024": ai24,
+                "digital_ai_2025": ai25,
+                "shortform_2024": sf24,
+                "shortform_2025": sf25,
+                "hist_code_0": h0,
+                "hist_code_1": h1,
+                "hist_code_2": h2,
+                "hist_code_3": h3,
+                "hist_code_4": h4,
+                "hist_code_5": h5,
+            }, schema=swm_schema))
 
-                t_plan = pa.table({
-                    "agent_id": aid[st:ed],
-                    "narrative_seed": narrative_seed[st:ed],
-                    "voice_style_id": voice_style_id[st:ed],
-                    "life_stage_id": stage[st:ed],
-                    "work_frame_id": work_frame_id[st:ed],
-                    "daily_rhythm_id": daily_rhythm_id[st:ed],
-                    "civic_stance_id": civic_stance_id[st:ed],
-                    "hobby_primary_id": h_prim[st:ed],
-                    "hobby_secondary_id": h_sec[st:ed],
-                    "local_flavor_id": local_flavor_id[st:ed],
-                }, schema=plan_schema)
+            w_plan.write_table(pa.table({
+                "agent_id": aid,
+                "narrative_seed": narrative_seed,
+                "voice_style_id": voice_style_id,
+                "life_stage_id": stage,
+                "work_frame_id": work_frame_id,
+                "daily_rhythm_id": daily_rhythm_id,
+                "civic_stance_id": civic_stance_id,
+                "hobby_primary_id": h_prim,
+                "hobby_secondary_id": h_sec,
+                "local_flavor_id": local_flavor_id,
+            }, schema=plan_schema))
 
-                swm_buf.append(t_swm)
-                plan_buf.append(t_plan)
-                buf_rows += (ed - st)
-                if buf_rows >= coalesce_target:
-                    _flush_buffers()
-
-            # Helper to build one row dict for prose renderer
             def _row_dict(i: int) -> dict[str, Any]:
                 sg = int(sigungu_id[i])
                 return {
                     "agent_id": int(aid[i]),
-                    "sido_id": sido,
+                    "sido_id": int(sido_id[i]),
                     "sigungu_name": districts[sg] if 0 <= sg < len(districts) else "",
                     "sex": int(sex[i]),
                     "age": int(age[i]),
@@ -1303,134 +1734,146 @@ def build_extensions_for_dir(
                 }
 
             # --------------------------------------------------------------
-            # 8. Stratified Showcase Sample (7 age bands inside each sido)
+            # 8. Exact Stratified Showcase Sampling (Knuth Algorithm S, sorted agent_id)
             # --------------------------------------------------------------
-            q_show = int(showcase_quotas[sido])
-            if q_show > 0:
-                if q_show >= n:
-                    sel_idx = np.arange(n, dtype=np.int64)
-                else:
-                    ab = np.where(
-                        age < 19, 0,
-                        np.where(
-                            age < 30, 1,
-                            np.where(
-                                age < 40, 2,
-                                np.where(
-                                    age < 50, 3,
-                                    np.where(age < 60, 4, np.where(age < 70, 5, 6)),
-                                ),
-                            ),
-                        ),
-                    )
-                    band_counts = np.bincount(ab, minlength=7)
-                    band_quotas = hamilton_apportion(band_counts, q_show, min_quota=0)
-                    chosen: list[np.ndarray] = []
-                    for b in range(7):
-                        k = int(band_quotas[b])
-                        if k <= 0:
-                            continue
-                        b_idx = np.flatnonzero(ab == b)
-                        if len(b_idx) <= k:
-                            chosen.append(b_idx)
-                        else:
-                            chosen.append(rng.choice(b_idx, size=k, replace=False))
-                    sel_idx = np.sort(np.concatenate(chosen)) if chosen else np.array([], dtype=np.int64)
+            ab = _age_band7(age)
+            u_sc = _u01_f32(aid, seed ^ 0x99AABBCC)
+            sel_indices: list[int] = []
+            for i in range(n):
+                s_i = int(sido_id[i])
+                b_i = int(ab[i])
+                rq = int(rem_quota[s_i, b_i])
+                rp = int(rem_pop[s_i, b_i])
+                if rq > 0 and rp > 0:
+                    if rq >= rp or float(u_sc[i]) * rp < rq:
+                        sel_indices.append(i)
+                        rem_quota[s_i, b_i] = rq - 1
+                if rp > 0:
+                    rem_pop[s_i, b_i] = rp - 1
+            del ab, u_sc
 
-                if len(sel_idx) > 0:
-                    sc_cols: dict[str, list[Any]] = {f.name: [] for f in showcase_schema}
-                    for i in sel_idx:
-                        ii = int(i)
-                        rd = _row_dict(ii)
-                        rendered = render_persona_prose(rd)
-                        hm = int(hobby_clean[ii])
-                        h_list = [HOBBY_TAGS[b] for b in range(32) if (hm >> b) & 1]
-                        sm = int(skill_mask[ii])
-                        s_list = [SKILL_CATALOG_32[b] for b in range(32) if (sm >> b) & 1]
-                        sc_cols["agent_id"].append(int(aid[ii]))
-                        sc_cols["sido_id"].append(sido)
-                        sc_cols["sido"].append(PROVS[sido])
-                        sc_cols["sigungu"].append(rd["sigungu_name"] or PROVS[sido])
-                        sc_cols["sex"].append("여자" if int(sex[ii]) == 1 else "남자")
-                        sc_cols["age"].append(int(age[ii]))
-                        sc_cols["birth_year"].append(int(birth_year[ii]))
-                        sc_cols["full_name"].append(rendered["full_name"])
-                        sc_cols["marital_status"].append(MARITAL_NAMES[int(marital[ii])])
-                        sc_cols["education_level"].append(EDU_NAMES[int(edu[ii])])
-                        sc_cols["housing_type"].append(HOUSING_TYPES[int(ht[ii])])
-                        sc_cols["housing_tenure"].append(HOUSING_TENURES[int(tenure[ii])])
-                        sc_cols["dsr_ratio"].append(float(dsr[ii]))
-                        sc_cols["civic_role"].append(CIVIC_ROLES[int(civic_role[ii])])
-                        sc_cols["hobbies"].append(", ".join(h_list))
-                        sc_cols["skills"].append(", ".join(s_list))
-                        sc_cols["career_goal"].append(CAREER_GOAL_CATALOG[int(career_goal_id[ii])])
-                        sc_cols["persona"].append(rendered["persona"])
-                        sc_cols["professional_persona"].append(rendered["professional_persona"])
-                        sc_cols["daily_civic_persona"].append(rendered["daily_civic_persona"])
-                    w_showcase.write_table(pa.table(sc_cols, schema=showcase_schema))
-                    total_showcase_written += len(sel_idx)
+            if sel_indices:
+                sc_cols: dict[str, list[Any]] = {f.name: [] for f in showcase_schema}
+                for ii in sel_indices:
+                    rd = _row_dict(ii)
+                    rendered = render_persona_prose(rd)
+                    s_i = int(sido_id[ii])
+                    hm = int(hobby_clean[ii])
+                    h_list = [HOBBY_TAGS[b] for b in range(32) if (hm >> b) & 1]
+                    sm = int(skill_mask[ii])
+                    s_list = [SKILL_CATALOG_32[b] for b in range(32) if (sm >> b) & 1]
+                    sc_cols["agent_id"].append(int(aid[ii]))
+                    sc_cols["sido_id"].append(s_i)
+                    sc_cols["sido"].append(_safe_pick(PROVS, s_i, "서울"))
+                    sc_cols["sigungu"].append(rd["sigungu_name"] or _safe_pick(PROVS, s_i, "서울"))
+                    sc_cols["sex"].append("여자" if int(sex[ii]) == 1 else "남자")
+                    sc_cols["age"].append(int(age[ii]))
+                    sc_cols["birth_year"].append(int(birth_year[ii]))
+                    sc_cols["full_name"].append(rendered["full_name"])
+                    sc_cols["marital_status"].append(_safe_pick(MARITAL_NAMES, int(marital[ii]), "미혼"))
+                    sc_cols["education_level"].append(_safe_pick(EDU_NAMES, int(edu[ii]), "고등"))
+                    sc_cols["housing_type"].append(_safe_pick(HOUSING_TYPES, int(ht[ii]), "아파트"))
+                    sc_cols["housing_tenure"].append(_safe_pick(HOUSING_TENURES, int(tenure[ii]), "월세"))
+                    sc_cols["dsr_ratio"].append(float(dsr[ii]))
+                    sc_cols["civic_role"].append(_safe_pick(CIVIC_ROLES, int(civic_role[ii]), "quiet_observer"))
+                    sc_cols["hobbies"].append(", ".join(h_list))
+                    sc_cols["skills"].append(", ".join(s_list))
+                    sc_cols["career_goal"].append(_safe_pick(CAREER_GOAL_CATALOG, int(career_goal_id[ii]), CAREER_GOAL_CATALOG[0]))
+                    sc_cols["persona"].append(rendered["persona"])
+                    sc_cols["professional_persona"].append(rendered["professional_persona"])
+                    sc_cols["daily_civic_persona"].append(rendered["daily_civic_persona"])
+                w_showcase.write_table(pa.table(sc_cols, schema=showcase_schema))
+                total_showcase_written += len(sel_indices)
 
             # --------------------------------------------------------------
-            # 9. Optional Full Materialized Prose Province Shard
+            # 9. Optional Full Materialized Prose Fan-Out (17 sido shards)
             # --------------------------------------------------------------
             if materialize_prose:
-                shard_path = prose_dir / f"sido_{sido:02d}.parquet"
-                w_shard = pq.ParquetWriter(shard_path, prose_shard_schema, compression="zstd", compression_level=3)
-                try:
-                    for st in range(0, n, PROSE_RENDER_CHUNK):
-                        ed = min(st + PROSE_RENDER_CHUNK, n)
-                        p_list: list[str] = []
-                        pr_list: list[str] = []
-                        dc_list: list[str] = []
-                        for ii in range(st, ed):
-                            rendered = render_persona_prose(_row_dict(ii))
-                            p_list.append(rendered["persona"])
-                            pr_list.append(rendered["professional_persona"])
-                            dc_list.append(rendered["daily_civic_persona"])
-                        w_shard.write_table(pa.table({
-                            "agent_id": aid[st:ed],
-                            "sido_id": np.full(ed - st, sido, dtype=np.uint8),
-                            "persona": pa.array(p_list, type=pa.string()),
-                            "professional_persona": pa.array(pr_list, type=pa.string()),
-                            "daily_civic_persona": pa.array(dc_list, type=pa.string()),
+                for st in range(0, n, PROSE_RENDER_CHUNK):
+                    ed = min(st + PROSE_RENDER_CHUNK, n)
+                    per_sido_aids: list[list[int]] = [[] for _ in range(17)]
+                    per_sido_p: list[list[str]] = [[] for _ in range(17)]
+                    per_sido_pr: list[list[str]] = [[] for _ in range(17)]
+                    per_sido_dc: list[list[str]] = [[] for _ in range(17)]
+                    for ii in range(st, ed):
+                        s_i = int(sido_id[ii])
+                        rendered = render_persona_prose(_row_dict(ii))
+                        per_sido_aids[s_i].append(int(aid[ii]))
+                        per_sido_p[s_i].append(rendered["persona"])
+                        per_sido_pr[s_i].append(rendered["professional_persona"])
+                        per_sido_dc[s_i].append(rendered["daily_civic_persona"])
+                    for s_i in range(17):
+                        cnt_s = len(per_sido_aids[s_i])
+                        if cnt_s == 0:
+                            continue
+                        shard_writers[s_i].write_table(pa.table({
+                            "agent_id": pa.array(per_sido_aids[s_i], type=pa.uint32()),
+                            "sido_id": np.full(cnt_s, s_i, dtype=np.uint8),
+                            "persona": pa.array(per_sido_p[s_i], type=pa.string()),
+                            "professional_persona": pa.array(per_sido_pr[s_i], type=pa.string()),
+                            "daily_civic_persona": pa.array(per_sido_dc[s_i], type=pa.string()),
                         }, schema=prose_shard_schema))
-                finally:
-                    w_shard.close()
-                sz = shard_path.stat().st_size
-                shard_stats[f"ext_prose_ko/sido_{sido:02d}.parquet"] = {
-                    "rows": int(n),
-                    "bytes": int(sz),
-                    "bytes_per_row": round(sz / max(n, 1), 3),
-                    "sha256": sha256_file(shard_path),
-                }
+                        shard_row_counts[s_i] += cnt_s
 
-            del cols, aid, age, age_f, sigungu_id, sex, birth_year, marital, edu, lfp, ksco, ksic
-            del surname_id, given_name_id, hh_size, comm_km, comm_mode, wage_k, hh_disp_k, decile
+            processed_rows += n
+
+            del aid, sido_id, sigungu_id, sex, age, age_f, birth_year, marital, edu, lfp, ksco, ksic
+            del surname_id, given_name_id, hh_id, hh_size, comm_km, comm_mode, wage_k, hh_disp_k, decile
             del tenure, raw_dti, wfh, b5_O, b5_C, b5_E, b5_A, b5_N, lonely, stress, trust, speech_reg
             del raw_hobby, dig_lit, dsr, loss_lambda, status_quo, decoy_sens, present_beta, social_desir
             del ht, stage, hobby_clean, h_prim, h_sec, skill_mask, career_goal_id, civic_role
             del ai24, ai25, sf24, sf25, h0, h1, h2, h3, h4, h5
             del narrative_seed, voice_style_id, work_frame_id, daily_rhythm_id, civic_stance_id, local_flavor_id
             gc.collect()
-        _flush_buffers()
+
+        if processed_rows != total_agents:
+            raise ValueError(f"processed row count mismatch ({processed_rows} != {total_agents})")
+
+        if materialize_prose:
+            empty_shard = pa.table(
+                {f.name: pa.array([], type=f.type) for f in prose_shard_schema},
+                schema=prose_shard_schema,
+            )
+            for s_idx in range(17):
+                if int(shard_row_counts[s_idx]) == 0:
+                    shard_writers[s_idx].write_table(empty_shard)
     finally:
         w_swm.close()
         w_plan.close()
         w_showcase.close()
-        con.close()
+        for sw in shard_writers.values():
+            sw.close()
+        for pf in opened_cores:
+            try:
+                pf.close()
+            except Exception:
+                pass
 
     elapsed = round(time.perf_counter() - t0, 3)
+
+    shard_stats: dict[str, dict[str, Any]] = {}
+    if materialize_prose:
+        for s_idx in range(17):
+            sp = prose_dir / f"sido_{s_idx:02d}.parquet"
+            sz = int(sp.stat().st_size)
+            rc = int(shard_row_counts[s_idx])
+            shard_stats[f"ext_prose_ko/sido_{s_idx:02d}.parquet"] = {
+                "rows": rc,
+                "bytes": sz,
+                "bytes_per_row": round(sz / max(rc, 1), 3) if rc > 0 else 0.0,
+                "sha256": sha256_file(sp),
+            }
 
     # Measure exact file bytes and hashes
     core_measured: dict[str, dict[str, Any]] = {}
     core_total_bytes = 0
-    for cf in core_files:
+    for cf in CORE_FILES:
         p = data_dir / cf
-        sz = p.stat().st_size
+        sz = int(p.stat().st_size)
         core_total_bytes += sz
         core_measured[cf] = {
             "rows": total_agents,
-            "bytes": int(sz),
+            "bytes": sz,
             "bytes_per_row": round(sz / total_agents, 3),
             "sha256": sha256_file(p),
         }
@@ -1442,13 +1885,15 @@ def build_extensions_for_dir(
         ("showcase_prose_ko.parquet", total_showcase_written),
     ]:
         p = data_dir / fname
-        sz = p.stat().st_size
+        sz = int(p.stat().st_size)
         ext_files_measured[fname] = {
             "rows": int(rcount),
-            "bytes": int(sz),
+            "bytes": sz,
             "bytes_per_row": round(sz / max(rcount, 1), 3),
             "sha256": sha256_file(p),
         }
+
+    opt_measured = _measure_optional_extensions(data_dir, total_agents)
 
     prose_total_bytes = sum(v["bytes"] for v in shard_stats.values()) if materialize_prose else 0
     prose_bpr = (prose_total_bytes / total_agents) if (materialize_prose and total_agents > 0) else None
@@ -1458,23 +1903,36 @@ def build_extensions_for_dir(
     plan_bpr = ext_files_measured["ext_narrative_plan.parquet"]["bytes"] / total_agents
     showcase_bpr = ext_files_measured["showcase_prose_ko.parquet"]["bytes"] / max(total_showcase_written, 1)
 
-    gb = float(1024 ** 3)
-    proj_core_gb = round(core_bpr * TARGET_51M_ROWS / gb, 3)
-    proj_swm_gb = round(swm_bpr * TARGET_51M_ROWS / gb, 3)
-    proj_plan_gb = round(plan_bpr * TARGET_51M_ROWS / gb, 3)
-    proj_showcase_100k_gb = round(showcase_bpr * 100_000 / gb, 4)
-    compact_total_gb = round(proj_core_gb + proj_swm_gb + proj_plan_gb + proj_showcase_100k_gb, 3)
+    # Exact unrounded byte projections FIRST (zero component rounding drift!)
+    proj_core_bytes = core_bpr * TARGET_51M_ROWS
+    proj_swm_bytes = swm_bpr * TARGET_51M_ROWS
+    proj_plan_bytes = plan_bpr * TARGET_51M_ROWS
+    proj_showcase_100k_bytes = showcase_bpr * 100_000
+    proj_compact_bytes = proj_core_bytes + proj_swm_bytes + proj_plan_bytes + proj_showcase_100k_bytes
 
     if prose_bpr is not None:
-        proj_prose_gb = round(prose_bpr * TARGET_51M_ROWS / gb, 3)
-        full_prose_total_gb = round(compact_total_gb + proj_prose_gb, 3)
+        proj_prose_bytes = prose_bpr * TARGET_51M_ROWS
         prose_basis = "measured_materialized_shards"
     else:
-        # Conservative fallback from showcase prose bytes/row when --materialize-prose not run
-        est_prose_bpr = round(showcase_bpr * 0.72, 3)
-        proj_prose_gb = round(est_prose_bpr * TARGET_51M_ROWS / gb, 3)
-        full_prose_total_gb = round(compact_total_gb + proj_prose_gb, 3)
+        proj_prose_bytes = (showcase_bpr * 0.72) * TARGET_51M_ROWS
         prose_basis = "estimated_from_showcase_ratio"
+    proj_full_bytes = proj_compact_bytes + proj_prose_bytes
+
+    proj_opt_bytes = sum(v["projected_51m_bytes"] for v in opt_measured.values())
+    proj_compact_with_opt_bytes = proj_compact_bytes + proj_opt_bytes
+    proj_full_with_opt_bytes = proj_full_bytes + proj_opt_bytes
+
+    opt_public: dict[str, dict[str, Any]] = {
+        k: {
+            "rows": v["rows"],
+            "bytes": v["bytes"],
+            "bytes_per_row": v["bytes_per_row"],
+            "sha256": v["sha256"],
+            "projected_51m_gib": v["projected_51m_gib"],
+            "projected_51m_gb": v["projected_51m_gb"],
+        }
+        for k, v in opt_measured.items()
+    }
 
     manifest: dict[str, Any] = {
         "schema": "ko-personas-swm-narrative/1.2",
@@ -1491,6 +1949,7 @@ def build_extensions_for_dir(
             "elapsed_s": elapsed,
             "core_modules": core_measured,
             "extension_modules": ext_files_measured,
+            "optional_domain_extensions": opt_public,
             "prose_shards": shard_stats,
             "totals": {
                 "core_bytes": int(core_total_bytes),
@@ -1503,28 +1962,64 @@ def build_extensions_for_dir(
                 "showcase_bytes_per_row": round(showcase_bpr, 3),
                 "ext_prose_ko_bytes": int(prose_total_bytes),
                 "ext_prose_ko_bytes_per_row": round(prose_bpr, 3) if prose_bpr is not None else None,
+                "optional_domain_extensions_bytes": int(sum(v["bytes"] for v in opt_measured.values())),
             },
         },
         "projections_51m": {
             "estimated": True,
             "synthetic": True,
             "target_rows": TARGET_51M_ROWS,
+            "units": {
+                "gib": "binary gibibytes (1024^3 = 1,073,741,824 B)",
+                "gb": "decimal gigabytes (10^9 = 1,000,000,000 B)",
+            },
+            "optional_extensions_detected": sorted(opt_measured.keys()),
+            "optional_extensions_included_in_base_totals": False,
             "note": (
                 "Linear bytes/row projection from measured_run Zstd level-3 Parquet outputs. "
+                "Totals are rounded from exact unrounded projected bytes (zero component rounding drift) "
+                "and reported in both binary GiB (1024^3 B) and decimal GB (10^9 B). "
+                "Base Compact Modular Mode and Full Materialized-Prose Mode totals cover "
+                "core_5 + ext_behavioral_swm + ext_narrative_plan + showcase_100k (+ ext_prose_ko) "
+                "and explicitly exclude optional ext_energy_ev.parquet and ext_epidemiology.parquet "
+                "(reported separately and combined under optional_domain_extensions when detected). "
                 "Small-N runs include fixed Parquet footer and dictionary metadata overhead, "
                 "so actual 51,217,221-row bytes/row is slightly lower at full scale."
             ),
             "compact_modular_mode": {
-                "core_5_modules_gb": proj_core_gb,
-                "ext_behavioral_swm_gb": proj_swm_gb,
-                "ext_narrative_plan_gb": proj_plan_gb,
-                "showcase_100k_gb": proj_showcase_100k_gb,
-                "total_gb": compact_total_gb,
+                "core_5_modules_gib": round(proj_core_bytes / BYTES_PER_GIB, 3),
+                "core_5_modules_gb": round(proj_core_bytes / BYTES_PER_GB, 3),
+                "ext_behavioral_swm_gib": round(proj_swm_bytes / BYTES_PER_GIB, 3),
+                "ext_behavioral_swm_gb": round(proj_swm_bytes / BYTES_PER_GB, 3),
+                "ext_narrative_plan_gib": round(proj_plan_bytes / BYTES_PER_GIB, 3),
+                "ext_narrative_plan_gb": round(proj_plan_bytes / BYTES_PER_GB, 3),
+                "showcase_100k_gib": round(proj_showcase_100k_bytes / BYTES_PER_GIB, 4),
+                "showcase_100k_gb": round(proj_showcase_100k_bytes / BYTES_PER_GB, 4),
+                "total_gib": round(proj_compact_bytes / BYTES_PER_GIB, 3),
+                "total_gb": round(proj_compact_bytes / BYTES_PER_GB, 3),
             },
             "full_materialized_prose_mode": {
                 "prose_projection_basis": prose_basis,
-                "ext_prose_ko_17shards_gb": proj_prose_gb,
-                "total_gb": full_prose_total_gb,
+                "ext_prose_ko_17shards_gib": round(proj_prose_bytes / BYTES_PER_GIB, 3),
+                "ext_prose_ko_17shards_gb": round(proj_prose_bytes / BYTES_PER_GB, 3),
+                "total_gib": round(proj_full_bytes / BYTES_PER_GIB, 3),
+                "total_gb": round(proj_full_bytes / BYTES_PER_GB, 3),
+            },
+            "optional_domain_extensions": {
+                "detected": sorted(opt_measured.keys()),
+                "modules": {
+                    k: {
+                        "projected_51m_gib": v["projected_51m_gib"],
+                        "projected_51m_gb": v["projected_51m_gb"],
+                    }
+                    for k, v in opt_measured.items()
+                },
+                "subtotal_gib": round(proj_opt_bytes / BYTES_PER_GIB, 3),
+                "subtotal_gb": round(proj_opt_bytes / BYTES_PER_GB, 3),
+                "with_optional_extensions_compact_total_gib": round(proj_compact_with_opt_bytes / BYTES_PER_GIB, 3),
+                "with_optional_extensions_compact_total_gb": round(proj_compact_with_opt_bytes / BYTES_PER_GB, 3),
+                "with_optional_extensions_full_total_gib": round(proj_full_with_opt_bytes / BYTES_PER_GIB, 3),
+                "with_optional_extensions_full_total_gb": round(proj_full_with_opt_bytes / BYTES_PER_GB, 3),
             },
         },
         "catalogs": {
@@ -1547,13 +2042,18 @@ def build_extensions_for_dir(
 
     if update_checksums:
         new_sums: dict[str, str] = {
+            cf: core_measured[cf]["sha256"] for cf in CORE_FILES
+        }
+        new_sums.update({
             "ext_behavioral_swm.parquet": ext_files_measured["ext_behavioral_swm.parquet"]["sha256"],
             "ext_narrative_plan.parquet": ext_files_measured["ext_narrative_plan.parquet"]["sha256"],
             "showcase_prose_ko.parquet": ext_files_measured["showcase_prose_ko.parquet"]["sha256"],
             "ext_swm_narrative_manifest.json": sha256_file(manifest_path),
-        }
+        })
         for rel, info in shard_stats.items():
             new_sums[rel] = info["sha256"]
+        for opt_name, info in opt_measured.items():
+            new_sums[opt_name] = info["sha256"]
         _update_sha256sums(data_dir, new_sums)
 
     return manifest
@@ -1564,13 +2064,16 @@ def run_cli(argv: list[str] | None = None) -> int:
         description="Build zero-copy SWM behavioral & Nemotron-style Korean narrative extensions for KO-Personas."
     )
     ap.add_argument("--scale", choices=["10pct", "51m"], default="51m", help="Default target scale when --dir is omitted")
-    ap.add_argument("--dir", default=None, help="Target dataset directory")
-    ap.add_argument("--smoke-n", type=int, default=None, help="Self-contained synthetic smoke core size N (>= 17)")
+    ap.add_argument("--dir", default=None, help="Target dataset directory (required when --smoke-n is set)")
+    ap.add_argument("--smoke-n", type=int, default=None, help="Self-contained synthetic smoke core size N (>= 17; requires --dir)")
     ap.add_argument("--showcase-n", type=int, default=100_000, help="Stratified showcase preview rows (auto-clamped to N)")
     ap.add_argument("--materialize-prose", action="store_true", help="Write 17 province-sharded ext_prose_ko/sido_XX.parquet files")
     ap.add_argument("--update-checksums", action="store_true", help="Update SHA256SUMS cleanly preserving core hashes")
     ap.add_argument("--seed", type=int, default=20261403, help="Deterministic RNG seed")
     args = ap.parse_args(argv)
+
+    if args.smoke_n is not None and not args.dir:
+        raise ValueError("--dir is required when --smoke-n is specified (refusing to overwrite default data/ directory)")
 
     if args.dir:
         target_dir = Path(args.dir)
@@ -1591,6 +2094,7 @@ def run_cli(argv: list[str] | None = None) -> int:
     m_tot = manifest["measured_run"]["totals"]
     p_cmp = manifest["projections_51m"]["compact_modular_mode"]
     p_full = manifest["projections_51m"]["full_materialized_prose_mode"]
+    p_opt = manifest["projections_51m"]["optional_domain_extensions"]
     print(
         json.dumps(
             {
@@ -1607,9 +2111,15 @@ def run_cli(argv: list[str] | None = None) -> int:
                     "showcase": m_tot["showcase_bytes_per_row"],
                     "ext_prose_ko": m_tot["ext_prose_ko_bytes_per_row"],
                 },
+                "projected_51m_gib": {
+                    "compact_modular_total_gib": p_cmp["total_gib"],
+                    "full_materialized_prose_total_gib": p_full["total_gib"],
+                    "optional_domain_extensions_gib": p_opt["subtotal_gib"],
+                },
                 "projected_51m_gb": {
                     "compact_modular_total_gb": p_cmp["total_gb"],
                     "full_materialized_prose_total_gb": p_full["total_gb"],
+                    "optional_domain_extensions_gb": p_opt["subtotal_gb"],
                 },
             },
             ensure_ascii=False,
