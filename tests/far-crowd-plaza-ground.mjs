@@ -26,17 +26,17 @@ globalThis.self = globalThis;
 const { createLandmarkManager } = await import('../src/landmarks/index.js');
 const lm = createLandmarkManager({ scene: new Scene(), heightAt });
 
-// Use the same ground and step functions as the far crowd. Supply the local
-// collider and pavement lookup here. Landmarks come through globalThis.__game.
+// The ground function of the far crowd, taken from npc.js as it stands. Its two outer names are the kerbed pavement (swA: the
+// collider's sidewalkAt, below -1e8 where there is none) and the terrain; the landmarks come through globalThis.__game.
 const npc = fs.readFileSync(new URL('npc/npc.js', root), 'utf8');
 const src = npc.match(/\n {4}ground: (\(x, z\) => \{[^\n]*\}),\n {4}groundLow: lowY,/)?.[1];
 assert.ok(src, 'ambE.ground in npc.js is no longer where this test reads it');
-const steps = npc.match(/^  const onSteps = .*;$/m)?.[0];
+// Steps that people walk up (red-road.js registers them) come through onSteps, which is read from npc.js too.
+const steps = npc.match(/\n {2}const onSteps = (\(x, z, y\) => \{[^\n]*\});\n/)?.[1];
 assert.ok(steps, 'onSteps in npc.js is no longer where this test reads it');
 let kerb = () => -1e9;
-const coll = {};
-const ground = new Function('swA', 'heightAt', 'coll', 'abs', 'max', steps + '\nreturn ' + src)(
-  (x, z) => kerb(x, z), heightAt, coll, Math.abs, Math.max);
+const coll = {}, onSteps = new Function('coll', 'const { abs, max } = Math; return ' + steps)(coll);
+const ground = new Function('swA', 'heightAt', 'onSteps', 'return ' + src)((x, z) => kerb(x, z), heightAt, onSteps);
 // what the player stands on where the collider has no surface (main.js surfaceAt): the terrain or the landmark's top over it
 const shown = (x, z) => Math.max(heightAt(x, z), lm.platformAt(x, z));
 
@@ -47,11 +47,11 @@ for (const game of [undefined, {}, { landmarks: {} }]) {
 }
 globalThis.__game = { landmarks: lm };
 assert.equal(ground(3000, 4000), heightAt(3000, 4000));
-const stepY = heightAt(3000, 4000) + .2;
-coll.steps = [{ x: 3000, z: 4000, r: 1, top: () => stepY }];
-assert.equal(ground(3000, 4000), stepY, 'the far crowd stands on a nearby step');
-assert.equal(ground(3002, 4000), heightAt(3002, 4000), 'a step cannot lift a distant walker');
-delete coll.steps;
+// A step lifts the crowd inside its square only.
+coll.steps = [{ x: 3000, z: 4000, r: 1, top: () => heightAt(3000, 4000) + .3 }];
+assert.equal(ground(3000, 4000), heightAt(3000, 4000) + .3);
+assert.equal(ground(3002, 4000), heightAt(3002, 4000));
+coll.steps = null;
 
 // 2. The south end of Gwanghwamun Square (the paving in front of the Kyobo building), no kerbed pavement: the flagstones.
 {
