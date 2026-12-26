@@ -1,9 +1,9 @@
-// The stone columns of Seoseokdae and Ipseokdae on Mudeungsan (dacite with cooling joints), drawn with the shared mesh of kit.js. Lines and heights: mudeung-ground.js.
+// The stone columns of Seoseokdae and Ipseokdae on Mudeungsan (dacite with cooling joints), drawn with a mesh of their own (kit.js). Lines and heights: mudeung-ground.js.
 // Sources: columns of 5 to 8 sides, about 2 m thick, some 10 m tall at Ipseokdae, standing free there and like a folding screen at Seoseokdae: Encyclopedia of
 //   Korean Culture. ESTIMATED: where each column stands, how high it is, its cross joints, colours and the blocks at the foot.
 import { hash, mix, tint } from './kit.js';
-import { SITES, cliff, rise } from './mudeung-ground.js';
-export const id = 'mudeung', R = 700, FINE = 90;
+import { SITES, cliff, rise, sm } from './mudeung-ground.js';
+export const id = 'mudeung-columns', R = 2400, FINE = 90, OWN = true;
 const { hypot, min, max, floor, ceil } = Math;
 const STONE = [.5, .5, .48], WARM = [.54, .52, .47], LICHEN = [.6, .61, .57], DARK = [.38, .37, .34], STEP = 2.02, F0 = -7, F1 = 8.5;
 export const sites = (d, x, z, r) => z < 27e4 || z > 273e3 ? [] : SITES.filter(s => hypot(s.x - x, s.z - z) < r + s.r);
@@ -12,7 +12,7 @@ export function columns(s) {
   const P = [], [a0, a1] = [s.edge[0][0], s.edge.at(-1)[0]], V = s.edge.map(e => e[1]), v0 = min(...V) + F0 - 4, n = ceil((a1 - a0 + 8) / STEP), m = ceil((max(...V) + F1 + 4 - v0) / STEP * 1.15);
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
     const h = k => hash(i * 61 + k, j, s.k.length), a = a0 - 4 + (i + (j & 1) / 2 + .55 * (h(1) - .5)) * STEP, v = v0 + (j + .55 * (h(2) - .5)) * STEP / 1.15, e = cliff(s, a, v), d = e.d, [x, z] = s.at(a, v); if (d < F0 - 3 || d > F1 + 3) continue;
-    const inside = !e.out && d > F0 && d < F1 && !(d < -1.5 && h(3) < s.gaps), full = rise(s, a, d) * (d < -1 ? .82 + .3 * h(4) : 1);
+    const inside = !e.out && d > F0 && d < F1 && !(d < -1.5 && h(3) < s.gaps), full = rise(s, a, d) * (d < -1 ? .82 + .3 * h(4) : 1) * (.5 + .5 * sm(0, 9, min(a - a0, a1 - a) + 4 * h(8) + max(0, d)));
     P.push({ x, z, a, d, i, j, inside, foot: e.foot, top: e.foot + (e.rim - e.foot) * min(1, full) + .7 * (h(5) - .5), L: [], c: h(6), g: h(7) });
   }
   for (const p of P) if (p.inside) {
