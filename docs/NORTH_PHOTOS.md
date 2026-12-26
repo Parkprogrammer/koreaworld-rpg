@@ -96,6 +96,10 @@ The [northwest canal](https://www.openstreetmap.org/way/671539560) and [southeas
 <a id="gyenam"></a>
 #### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
+농장 [마당](https://qsl.net/ah6hy/Haeju21.JPG)에 두 줄로 이어지는 흰색과 자홍색 꽃, [축사 옆](https://qsl.net/ah6hy/Haeju22.JPG)의 시멘트 칸막이와 몸을 낮춰 드나드는 작은 문, 돼지의 귀와 코, 맞은편 담장의 구멍을 참고했다. 사진만으로 어느 축사인지 확인할 수 없어 놀이터에서 가까운 [한 동](https://www.openstreetmap.org/way/588002201)에 배치했다.
+
+The [yard](https://qsl.net/ah6hy/Haeju21.JPG) shows two verges of white and magenta flowers. The [side view](https://qsl.net/ah6hy/Haeju22.JPG) shows the dividing walls, low openings, ear and muzzle shapes and the openwork fence across the path. The photographs do not identify the exact shed. The model uses [one near the playground](https://www.openstreetmap.org/way/588002201).
+
 [계남축산농장](https://www.openstreetmap.org/way/588002156) 입구의 [다리](https://www.openstreetmap.org/way/588002024)와 [하천](https://www.openstreetmap.org/way/588001979) 동쪽 [놀이터](https://www.openstreetmap.org/way/588002019)를 기준으로 삼았다. [농장 안내도와 방문 사진](https://koryogroup.com/travel-guide/gyenam-farm-north-korea-travel-guide)에서 돌로 쌓은 물가, 흰 난간, 빨강과 파랑 차양, 그네와 나무의 흰 밑동을 확인했다. 문어는 바위에 내려앉은 몸과 팔, 눈 주위의 고리와 이마의 세 선을 따로 만들었다. 하천 수위, 물가 보도 폭, 조형물 크기와 뒷모습, 놀이기구 배치는 추정했다.
 
 The [farm](https://www.openstreetmap.org/way/588002156) entrance [bridge](https://www.openstreetmap.org/way/588002024) and the [playground](https://www.openstreetmap.org/way/588002019) on the east [bank](https://www.openstreetmap.org/way/588001979) anchor this reach. The [visitor map and photographs](https://koryogroup.com/travel-guide/gyenam-farm-north-korea-travel-guide) show the stonework, white rail, red and blue shelters, swing and whitewashed tree trunks. The octopus has a separate stone pedestal, eight bent arms, painted eye rings and three lines across its forehead. The water level, path width, size and unseen back of the sculpture and precise locations of the play equipment are estimates.

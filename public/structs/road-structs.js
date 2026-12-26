@@ -17,7 +17,7 @@ import { deckFrame, deckTop, joinDeck, joinHeights } from './han-ramps.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
-import { GIRDER, PANEL as TRUSS, raiseSeaDeck, seaPiers } from './sea-decks.js';
+import { GIRDER, PANEL as TRUSS, raiseSeaDeck, seaPiers, underSeaDeck } from './sea-decks.js';
 import { fitPavement } from './pavement.js';
 import { trimPaths } from './bank-paths.js';
 import * as steelwork from './footbridge-detail.js';
@@ -584,8 +584,8 @@ export function mk(I, b, h) {
       if (p) applyProfile(P,Y,p);
     }
     // Viaducts, bridges and ramps outside Seoul: the heights of the NGII HD road map.
-    if (level && r.b && !(r.f & 128)) level(P,Y,TB[5][0],mouths);
-    if (r.b && r.c<=1) raiseSeaDeck(P,Y,r.w);
+    if (level && r.b && !(r.f & 128) && !underSeaDeck(P)) level(P,Y,TB[5][0],mouths);
+    if (r.b) raiseSeaDeck(P,Y,r.w,r.c);
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => P.joins || loop(P) || han[15] && donghoArm(P);
   const palaceFootprints=new Set([
