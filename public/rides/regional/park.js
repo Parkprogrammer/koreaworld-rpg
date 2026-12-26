@@ -2,7 +2,7 @@
 // The common loader owns E-key registration and cancels this visit when the player leaves.
 import { createMesh } from '../everland/mesh.js';
 import { createSeat } from '../everland/seat.js';
-import { createPass } from '../visit.js';
+import { createPass, atSeat } from '../visit.js';
 import { about, add, spin, mul, STILL } from '../everland/turns.js';
 import { STAY, opened } from '../cycle.js';
 
@@ -116,8 +116,6 @@ export async function createRegional({ THREE, scene, signal, assetUrl }, rides, 
       } else if (!r.wait && r.deck) next.push(footing(r, ground));
       r.gate.y = surface(r.gate.x, r.gate.z);
     }
-    const from = player.ride?.from;
-    if (from && G.streamer?.groundReady) from[1] = surface(from[0], from[2]);
     const owner = G.streamer?.collider ?? G.coll;
     if (coll !== owner || next.length !== solids.length || next.some((s, i) => s.top !== solids[i].top || s.x0 !== solids[i].x0)) {
       if (solids.length) coll?.removeExtra?.(solids);
@@ -173,7 +171,7 @@ export async function createRegional({ THREE, scene, signal, assetUrl }, rides, 
     }
     return { p: P, q: Q };
   }
-  const player = createSeat({ THREE, g, say, park, gateOf, ticket, signal, now, pose, seat,
+  const player = createSeat({ THREE, g, say, park, gateOf, ticket, signal, now, pose, seat, landing: surface,
     riders: { taken: () => false }, start: k => { by[k].start = clock() + 5; } });
   function atGate(r, x, z) {
     const { st } = G, k = r.gate;
@@ -181,7 +179,9 @@ export async function createRegional({ THREE, scene, signal, assetUrl }, rides, 
       abs(st.pos.y - k.y) < 1.5 && hypot(x - k.x, z - k.z) <= k.r && grounded(r);
   }
   async function board(r) {
-    const check = () => atGate(r, G.st.pos.x, G.st.pos.z);
+    // The terrain can change between a prompt and its wallet reply, before refresh().
+    const check = () => atGate(r, G.st.pos.x, G.st.pos.z) &&
+      abs(surface(r.gate.x, r.gate.z) - r.gate.y) < .25;
     if (busy || !check()) return;
     const s = now(r.kind);
     if (s.on) return say('운행 중이에요. {n}초 뒤에 탈 수 있어요.', { n: ceil(s.left) });
@@ -230,7 +230,7 @@ export async function createRegional({ THREE, scene, signal, assetUrl }, rides, 
       if (disposed || signal?.aborted || !close) { if (active) stop(); return; }
       if (!active || (survey -= dt) <= 0) { refresh(); survey = .55; }
       active = true; mesh.visible = art.some(ready);
-      if (player.ride && (G.st.seat !== player.ride.ctl || !ready(by[player.ride.kind]))) player.leave();
+      if (player.ride && (!atSeat(G.st, player.ride) || !ready(by[player.ride.kind]))) player.leave();
       if (!player.ride) pose();
       hear(dt);
       shape.light(open(hour()) || player.ride ? 3 * (G.streetlights?.glow || 0) ** 2 : 0);

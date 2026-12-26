@@ -217,7 +217,7 @@ export async function createIsland({ THREE, scene, assetUrl, signal, data }) {
     people: true, get crew() { return crew; }, mesh, sound, now, board, leave, seatAt, pose, buy, near, get ride() { return ride; }, X, Y, Z,
     update(dt, P, tod, close) {
       mesh.visible = !!close; light(close, dt); if (close && !ride) pose(); if (close && P) visitors(dt, P); hear(dt);
-      if (ride && g().st.seat !== ride.ctl) leave();
+      if (ride && !atSeat(g().st, ride)) leave();
     },
     dispose() { mesh.visible = false; leave(); sound.dispose(); const N = people(); if (N && N.guests === crew?.list) N.guests = []; scene.remove(mesh); geo.dispose(); mat.dispose(); night.dispose(); cave = 0; light(false, 0); mesh.skeleton.dispose(); },
   };

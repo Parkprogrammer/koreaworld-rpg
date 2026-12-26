@@ -1,6 +1,7 @@
 // The moving rides of Everland and Caribbean Bay, made the way Magic Island was. The tracks and towers are landmark models; what moves is in
 // everland.bin. Here the parts are put together: mesh, motion, riders, ticket, seat and sound.
 // Anyone can get on (E) with a day ticket while a ride stands still. C changes between the rider's eyes and the view from outside.
+import { atSeat } from '../visit.js';
 import { crowd } from '../passengers.js';
 import { createRideSound } from '../ride-mix.js';
 import { createPark } from './park.js';
@@ -77,7 +78,7 @@ export async function createEverland({ THREE, scene, assetUrl, signal, data }) {
     update(dt, P, tod, close) {
       mesh.visible = !!close; if (!close) { riders.clear(); player.leave(); hear(dt); return; }
       const lit = g()?.streetlights?.glow || 0; shape.light(opened(hour()) || player.ride ? GLOW * lit * lit : 0);
-      if (!player.ride) pose(null, P); if (P) riders.update(dt, P); hear(dt); if (player.ride && g().st.seat !== player.ride.ctl) player.leave();
+      if (!player.ride) pose(null, P); if (P) riders.update(dt, P); hear(dt); if (player.ride && !atSeat(g().st, player.ride)) player.leave();
     },
     dispose() { mesh.visible = false; player.leave(); sound.dispose(); riders.clear(); shape.dispose(); },
   };
