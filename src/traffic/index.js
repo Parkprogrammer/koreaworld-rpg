@@ -1528,7 +1528,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     out: e => (nodes[e.v]?.[3] || []).map(id => edges[id]).filter(Boolean), laneCount, laneOff: serviceLane, kerbOff: (e, s) => laneRight(e, s),
     at: servicePoint,
     yAt: (e, x, z) => surfY(e, x, z), agentsOn: e => agents.filter(a => a.active && a.edge === e), unseen: (x, z) => unseen(x, z, rwX, rwZ),
-    toast: m => onToast?.(m), drive: () => st?.mode === 'drive',
+    toast: m => onToast?.(m), drive: () => st?.mode === 'drive', get dispatch() { return DP; },
     stopLines: P => stopLines(P), sig: (L, ax, ahead = 0) => signalPhaseState(L, simTime + ahead, ax, _sigOut).veh, flash: L => nightFlash && L.fl, // red-light-cam.js
   };
   const rankEdge = (x, z, yaw) => {
@@ -1903,6 +1903,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         if (segProj(mx, mz, s.ax, s.az, s.bx, s.bz)[3] < (s.w * 0.5 + 1.05) ** 2) return false;
       }
       if (coll?.push) { _probe.x = mx; _probe.z = mz; if (coll.push(_probe, 0.55)) return false; }
+      if (coll?.kindAt?.(mx, mz) === 1) return false; // asphalt as drawn: the lines above only know the middle of each road
       // The yellow guide strip lies 2.2 to 2.5 m behind the kerb (public/app-ext/keep-clear.js): no post on it, its foot is .3 m wide
       return !(Mabs((coll?.walkEdge?.(mx, mz) ?? 9) - 2.35) < .35);
     };

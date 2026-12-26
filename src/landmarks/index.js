@@ -792,7 +792,8 @@ function buildFarSilhouette(id, mat) {
   } else if (id === 'national-museum') {
     const o = NMK_SPEC, { box } = localFrame(A, o.ry);
     for (const w of [o.east, o.west]) box('glass', (w.x0 + w.x1) * 0.5, o.skirt, (w.z0 + w.z1) * 0.5, w.x1 - w.x0, w.h - o.skirt, w.z1 - w.z0, 0xd4cec2);
-    box('glass', -30, 30.0, 6, 76, 5.2, 62, 0xdcd6ca);
+    box('glass', o.court.x, 30, 6, o.court.w + 8, 10, 62, 0xb4bab0);
+    A.dome('glass', ...localFrame(A, o.ry).V(o.dome.x, 40, o.dome.z), o.dome.r, 6.5, o.dome.r, 16, 3, 0x6f8a7a);
   } else if (id === 'kspo-dome') {
     const o = KSPO_DOME_SPEC;
     A.frustum('glass', 0, o.skirt, 0, o.drumR, o.drumR, o.eaveR, o.eaveR, o.eaveY - o.skirt, 16, 0, 0xd4d0c8, 0, 0, false);
@@ -962,7 +963,8 @@ function buildLandmarkFootprints(lm, gy) {
       const t = (i + .5) * Math.PI / 12;
       return [2.05 * Math.cos(t), f.lz + 2.05 * Math.sin(t)];
     });
-    lm.plat = [{ pts: localFrame(null, o.ry).R(deck), h }];
+    const q = o.basin, pan = s => [[s * q.x0, q.z0], [s * q.x1, q.z0], [s * q.x1, q.z1], [s * q.x0, q.z1]];
+    lm.plat = [{ pts: localFrame(null, o.ry).R(deck), h }, ...[-1, 1].map(s => ({ pts: localFrame(null, o.ry).R(pan(s)), h: q.y }))];
     return [
       localPolyFootprint(x, z, peaceGateBlockPts(-1, -0.35), o.ry, gy + o.bodyTop + 0.65),
       localPolyFootprint(x, z, peaceGateBlockPts(1, -0.35), o.ry, gy + o.bodyTop + 0.65),
@@ -979,17 +981,6 @@ function buildLandmarkFootprints(lm, gy) {
     // 화강석 기단 회전 폴리곤 충돌 (전면 계단 앞 광장은 보행 개방)
     const o = BOSINGAK_SPEC, hw = o.baseW * 0.5 + 0.25, hd = o.baseD * 0.5 + 0.25;
     return [rotPolyFootprint(x, z, -hw, hw, -hd, hd, o.ry, gy + h)];
-  }
-  if (id === 'war-memorial') {
-    // 평화의 광장을 완전 보행 개방하고 본관,북측 별관,좌우 회랑 날개,6.25 조형탑 기단만 충돌 처리
-    const o = WAR_MEMORIAL_SPEC;
-    return [
-      rotPolyFootprint(x, z, -76, 76, -90, 2, o.ry, gy + h),
-      rotPolyFootprint(x, z, -18, 18, -123, -90, o.ry, gy + 24),
-      rotPolyFootprint(x, z, -73, -62, -2, 101, o.ry, gy + 12),
-      rotPolyFootprint(x, z, 62, 73, -2, 101, o.ry, gy + 12),
-      rotPolyFootprint(x, z, -7.5, 7.5, 76.5, 91.5, o.ry, gy + 19),
-    ];
   }
   if (id === 'changdeokgung-donhwamun') {
     // 실측 모델처럼 가운데 칸만 열려 있다. 닫힌 판문 두 칸(가운데 기둥 줄), 막힌 양 끝 칸, 원기둥이 막는다
@@ -1071,10 +1062,6 @@ function buildLandmarkFootprints(lm, gy) {
       out.push(rotPolyFootprint(x, z, s * 6.65 - .15, s * 6.65 + .15, -3.3, 3.3, o.ry, gy + o.D + o.colH));
     }
     return out;
-  }
-  if (id === 'myeongdong-cathedral') {
-    const o = MYEONGDONG_SPEC, r = ([x0, x1, z0, z1], h) => rotPolyFootprint(x, z, x0 - 0.5, x1 + 0.5, z0 - 0.5, z1 + 0.5, o.ry, gy + h);
-    return [r(o.nave, 23), r(o.tran, 23), r(o.choir, 23), r(o.tower, 47)];
   }
   if (id === 'seokjojeon') {
     // 석조전 본체(베란다 열주선 포함),측면/정면 포티코,서관(OSM 기반 41점 다각형),서단 통로 (정면 계단,분수 정원은 보행)
@@ -1630,7 +1617,7 @@ export function* landmarkSteps({
           if (e.id === 'seoul-forest' && !e.nearFetched) e.pendingDeck = deck;
           for (const mesh of [...built.children]) e.nearGroup.add(mesh);
           if (e.id === 'peace-gate') {
-            for (const mesh of e.nearGroup.children) mesh.castShadow = mesh.material === mats.stone;
+            for (const mesh of e.nearGroup.children) mesh.castShadow = mesh.material === mats.stone || mesh.material === mats.accent;
           }
           if (e.id === 'botanic-greenhouse' || e.id === 'dream-forest-tower') {
             for (const mesh of e.nearGroup.children) mesh.castShadow = mesh.material === mats.accent;
