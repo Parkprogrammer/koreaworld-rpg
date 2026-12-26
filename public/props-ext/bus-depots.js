@@ -56,7 +56,7 @@ float bdDisc(vec2 p, vec2 c, float r) { float s = length(p - c) - r, w = max(fwi
 {
   vec3 body = diffuseColor.rgb, glass = vec3(.016, .021, .026), c = body;
   bdGloss = 0.;
-  if (vK > 2.5) { // 지붕판은 1 m마다 이음, 기둥(vL 1)은 민무늬
+  if (vK > 2.5) { // roof slab: a seam every metre, posts (vL 1) plain
     float r = vO.z * vL, w = fwidth(r);
     c = body * (vQ.y < -.5 ? .55 : 1.) * (1. - .28 * step(1.5, vL) * smoothstep(1., .3, w) * (1. - smoothstep(.03, .05 + w, abs(fract(r) - .5))));
   }
@@ -67,14 +67,14 @@ float bdDisc(vec2 p, vec2 c, float r) { float s = length(p - c) - r, w = max(fwi
     float f = step(0., vQ.z);
     float g = bdBox(p, vec2(0., mix(2.2, 1.8, f)), vec2(1.1, mix(.42, .72, f)), .1);
     c = mix(c, glass, g);
-    c = mix(c, vec3(.02), bdBox(p, vec2(0., 2.78), vec2(.92, .14), .03)); // 행선판(꺼짐)
+    c = mix(c, vec3(.02), bdBox(p, vec2(0., 2.78), vec2(.92, .14), .03)); // destination sign, off
     c = mix(c, mix(vec3(.3, .012, .01), vec3(.72, .72, .68), f), bdBox(p, vec2(.95, mix(1.05, .78, f)), vec2(.15, mix(.24, .1, f)), .05));
     c = mix(c, vec3(.03), bdBox(p, vec2(0., .4), vec2(2., .1), .01));
-    c = mix(c, vec3(.68), bdBox(p, vec2(0., mix(1.02, .62, f)), vec2(.26, .06), .01)); // 빈 번호판
+    c = mix(c, vec3(.68), bdBox(p, vec2(0., mix(1.02, .62, f)), vec2(.26, .06), .01)); // blank number plate
     bdGloss = g;
-  } else if (vO.y > 2.72 && vQ.y > .3) c = body * mix(1., .82, smoothstep(.6, .95, vQ.y)); // 지붕
+  } else if (vO.y > 2.72 && vQ.y > .3) c = body * mix(1., .82, smoothstep(.6, .95, vQ.y)); // roof
   else {
-    // 옆면. 오른쪽(+x가 차 앞을 볼 때 왼쪽)에만 창, 반대쪽에 문 두 짝
+    // side: windows all along, two doors on the kerb side (-x)
     float z = vO.z, door = step(vO.x, 0.); vec2 p = vec2(z, vO.y);
     float post = 1. - bdBox(vec2(abs(fract((z + .3) / 1.45) - .5) * 1.45, 0.), vec2(0.), vec2(.69, 9.), .01);
     float g = bdBox(p, vec2(.1, 2.08), vec2(5.05, .52), .1) * (1. - .75 * post);
@@ -84,14 +84,14 @@ float bdDisc(vec2 p, vec2 c, float r) { float s = length(p - c) - r, w = max(fwi
     float leaf = max(bdBox(vec2(abs(z - 4.4), vO.y), vec2(.27, 1.6), vec2(.22, .98), .05), bdBox(vec2(abs(z - .55), vO.y), vec2(.35, 1.6), vec2(.3, .98), .05));
     c = mix(c, vec3(.05), d); c = mix(c, glass * 1.6, d * leaf);
     c = mix(c, vec3(.035), bdBox(p, vec2(0., .36), vec2(9., .07), .01));
-    for (int i = 0; i < 2; i++) { // 바퀴집, 타이어, 휠
+    for (int i = 0; i < 2; i++) { // wheel arch, tyre, rim
       vec2 w = vec2(i == 0 ? ${WHEELS[0]} : ${WHEELS[1]}, .48);
       c = mix(c, vec3(.012), bdDisc(p, w, .58)); c = mix(c, vec3(.03), bdDisc(p, w, .48));
       c = mix(c, vec3(.42), bdDisc(p, w, .27)); c = mix(c, vec3(.12), bdDisc(p, w, .1));
     }
     bdGloss = max(g * (1. - post), d * leaf);
   }
-  if (vK < .5 && bdGloss < .5) c *= 1. - .22 * smoothstep(1.3, .3, vO.y); // 아래쪽 먼지
+  if (vK < .5 && bdGloss < .5) c *= 1. - .22 * smoothstep(1.3, .3, vO.y); // dust low on the body
   diffuseColor.rgb = c;
 }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vK > .5 ? .8 : mix(roughnessFactor, .12, bdGloss);');
