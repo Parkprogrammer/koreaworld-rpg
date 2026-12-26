@@ -23,7 +23,9 @@ const sunSetAt = (la, lo) => {
 import * as THREE from './three-ns.js';
 import { facadeGrid } from './facade-grid.js';
 import { TILE, drop, wasRead } from './spent.js';
-import { inMouth, keepCrossings } from '../public/npc/crosswalk.js';
+// The walkers' own file, not a second copy of it in the bundle: a road waits for it before it is built (runCJ).
+let crossings = null;
+const loadCrossings = () => crossings || import(/* @vite-ignore */ new URL('npc/crosswalk.js', globalThis.process?.versions?.node ? import.meta.url.replace(/\/src\/.*$/, '/public/') : document.baseURI).href).then(m => { crossings = m; }).catch(() => {});
 import { boulevardGrates } from './props/boulevard-grates.js';
 import { roomLayer, useRooms } from './window-interior.js';
 import { lotGrid, lots } from './lot-grid.js';
@@ -2311,7 +2313,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // No trunk in front of a crossing: the grid of the street trees knows where a row runs, not where it is broken for the walkers.
     list=list.filter(t=>{
       const [x0,z0]=chunkCoords(t.x-25,t.z-25), [x1,z1]=chunkCoords(t.x+25,t.z+25);
-      for(let tx=x0;tx<=x1;tx++) for(let tz=z0;tz<=z1;tz++) if(inMouth(collider.hasRoad(tx,tz)?.bars,t.x,t.z)) return false;
+      for(let tx=x0;tx<=x1;tx++) for(let tz=z0;tz<=z1;tz++) if(crossings?.inMouth(collider.hasRoad(tx,tz)?.bars,t.x,t.z)) return false;
       return true;
     });
     list=list.filter(t=>!inCgcBand(t.x,t.z,.9)); // never in the Cheonggyecheon channel or its walls
@@ -2357,7 +2359,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         // glass are read once more for the parts on their facades.
         // A phone on the low preset draws no such parts (partsOff in props-ext/box-set.js), and only the collider reads a road: its colours only through keepCrossings.
         const spare = k === 'road' ? ['col'] : ro || built.parts ? null : TILE;
-        if (k === 'road') yield* keepCrossings(built.road);
+        if (k === 'road' && crossings) yield* crossings.keepCrossings(built.road);
         const h = yield* shell.prepare(k === 'det' ? 'wall' : k, mat, !!rs, cs, built[k], px, sliced, spare, !ro && !spare);
         if (h) { // 그리기는 풀이 맡고 프록시는 CPU 조회용(도로: 위치+인덱스 groundIndex, 상가 띠: 위치,법선,색 facesFromShop,간판)만, 나머지 속성 사본은 버린다
           if (ro) for (const a in px.geometry.attributes) if (a !== 'position' && (k === 'road' || a !== 'normal' && a !== 'color' && a !== 'uv')) px.geometry.deleteAttribute(a);
@@ -2866,7 +2868,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     at('fetch');
     const [raw, dr, dX, dZ, dXZ, sg] = await Promise.all([
       fetchRaw(k, m, !i), ...chunkTerrainOffsets(m.tx, m.tz).map(dem),
-      lod === 'near' && (i || !isFast()) ? fetchSigns(k, m, !i) : null,
+      lod === 'near' && (i || !isFast()) ? fetchSigns(k, m, !i) : null, loadCrossings(),
     ]);
     if ((tSet.has(tKey2) || m.kr) && !dr) return cClr(k, tk);
     if (!i && !cCur(k, lod, tk)) return;
