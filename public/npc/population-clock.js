@@ -2,10 +2,10 @@ import { SEEKING } from '../lib/kr-occupation.js';
 import { occOf } from '../lib/kr-wage.js';
 // Weekday and family-day codes per resident, shared activity lookup. A quarter hour
 // is one tick. Trips occupy the origin and destination halves of the trip.
-export const HOME = 0, WORK = 1, SCHOOL = 2, OUT = 3, LEAVE = 4, ARRIVE = 5, RETURN = 6, BACK = 7, LUNCH = 8, WALK = 9, ACADEMY = 10;
-const actions = ['home_rest', 'work_focus', 'work_focus', 'errand_shop', 'commute_transit', 'commute_transit', 'commute_transit', 'commute_transit', 'lunch_local', 'park_leisure', 'work_focus'];
-const atDestination = [false,true,true,false,false,true,true,false,true,false,false];
-const visible = [false,false,false,true,true,true,true,true,true,true,false];
+export const HOME = 0, WORK = 1, SCHOOL = 2, OUT = 3, LEAVE = 4, ARRIVE = 5, RETURN = 6, BACK = 7, LUNCH = 8, WALK = 9, ACADEMY = 10, CANTEEN = 11;
+const actions = ['home_rest', 'work_focus', 'work_focus', 'errand_shop', 'commute_transit', 'commute_transit', 'commute_transit', 'commute_transit', 'lunch_local', 'park_leisure', 'work_focus', 'lunch_local'];
+const atDestination = [false,true,true,false,false,true,true,false,true,false,false,true];
+const visible = [false,false,false,true,true,true,true,true,true,true,false,false];
 
 // 일하는 사람이 집을 나서는 시(시각대)와 몫(64명 가운데): 통계청 통근 근로자 이동 특성 2024(통신 3사 기지국 이동, 2024-12-20 발표를 전한 보도)
 //   출근 6시대 15.7 %, 7시대 31.5, 8시대 28.7, 평균 8시 10분. 9시대는 남 13.3, 여 17.6의 가운데이고, 나머지 9 %를 5시대와 10시대로 나눈 것은 추정이다
@@ -44,11 +44,17 @@ export const shiftOf = code => code >> 8;
 export const WALK_DAYS = .5;
 const walker = code => shiftOf(code) === LATE && !((code >> 6) & 3);
 const morningWalk = (code, v) => walker(code) && ((v * 27 + 5) & 63) < WALK_DAYS * 64 ? [[24 + v % 5, HOME], [27 + v % 5 + (v >> 2) % 3, WALK]] : [];
+// 직장인의 끼니. 예전엔 일하는 사람이 모두 거리로 나와 정오의 거리가 직장인으로 가득 찼다.
+//   주로 먹는 곳: 회사 밖 음식점 34.5 %, 편의점 음식 14.0, 구내식당 38.1, 싸 온 도시락 5.7(잡코리아 2020년 7월, 731명), 나머지는 배달로 본다. 2024년 11월 조사(엠브레인 1,000명)의
+//   구내식당 보유 60.3 %와 이용 횟수로 셈하면 구내식당은 40 %로 거의 같다. 사람마다 먹는 곳은 늘 같고, 밖에 있는 시간(음식점 45분, 편의점 15분)은 추정이다
+export const EAT_OUT = [.345, .14];
+export const lunchPlace = code => { const u = ((code * 27 + 9) & 63) / 64; return u < EAT_OUT[0] ? 0 : u < EAT_OUT[0] + EAT_OUT[1] ? 1 : 2; };
+const mealRows = (at, code) => [[[at, WORK], [at + 3, LUNCH]], [[at, WORK], [at + 1, LUNCH], [at + 2, CANTEEN]], [[at, WORK], [at + 2, CANTEEN]]][lunchPlace(code)];
 function shiftRows(code, day) {
   const v = (code + day * 13) & 63, trip = commuteSlots(code), late = shiftOf(code) === LATE;
   const start = late ? 54 + v % 6 : 86 + v % 4, end = late ? 89 + (v >> 4) : start + 36;
   const rows = [[start - trip, HOME], ...travel(start - trip, trip, LEAVE, ARRIVE)];
-  if (late) rows.push([71 + v % 5, WORK], [73 + v % 5, LUNCH]);
+  if (late) rows.push(...mealRows(71 + v % 5, code));
   return [...rows, [end, WORK], ...travel(end, trip, RETURN, BACK)];
 }
 function shiftDay(code, day, weekend, dow) {
@@ -95,7 +101,7 @@ export function schedule(code, day, weekend, vacation, dow) {
   const lunch = 47 + shift, home = end + trip;
   if (work) {
     const rows = [[start - trip, HOME], ...travel(start - trip, trip, LEAVE, ARRIVE)];
-    if (lunch > start + 3) rows.push([lunch, WORK], [lunch + 2, LUNCH]);
+    if (lunch > start + 3) rows.push(...mealRows(lunch, code));
     rows.push([end, WORK], ...travel(end, trip, RETURN, BACK));
     if (v % 3 === 0 && home < 86) {
       // 집에 들렀다가 1~3시간 뒤에 45분~1시간 45분 나간다 (추정). 예전엔 모두 20:45~21:30이라 그 앞뒤로는 아무도 없었다
@@ -210,7 +216,7 @@ export function clock(bytes) {
     }
     prev = key;
     stats = { total, day, slot, weekend, vacation, home: counts[HOME], school: counts[SCHOOL]+counts[ACADEMY],
-      work: counts[WORK], outside: counts[OUT]+counts[LUNCH]+counts[WALK], transit: counts[4]+counts[5]+counts[6]+counts[7] };
+      work: counts[WORK]+counts[CANTEEN], outside: counts[OUT]+counts[LUNCH]+counts[WALK], transit: counts[4]+counts[5]+counts[6]+counts[7] };
     return stats;
   }
   const plan = index => dayRows(plans[codes[index]]);

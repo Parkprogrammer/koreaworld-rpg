@@ -2,7 +2,7 @@ import { citizenMemory } from '../public/npc/citizen-memory.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { clock, decodeTile, schedule, farmer, pupil, goesTo, ACADEMY, ACADEMY_JOIN, tileKey, LEAVE_HOUR, COMMUTE, commuteSlots, LEAVE, ARRIVE, RETURN, SCHOOL, HOME } from '../public/npc/population-clock.js';
+import { clock, decodeTile, schedule, lunchPlace, EAT_OUT, LUNCH, CANTEEN, farmer, pupil, goesTo, ACADEMY, ACADEMY_JOIN, tileKey, LEAVE_HOUR, COMMUTE, commuteSlots, LEAVE, ARRIVE, RETURN, SCHOOL, HOME } from '../public/npc/population-clock.js';
 import { populationStream } from '../public/npc/population-stream.js';
 import { homeCell, WEEKEND, WORK, sundayWorker, LATE, NIGHT, OUT, WEEKEND_OUT, WALK, WALK_DAYS, dayRows } from '../public/npc/population-clock.js';
 import { WALK_AGE, WALKERS } from '../scripts/bake-work-hours.mjs';
@@ -514,4 +514,20 @@ try {
     done.push(home.toFixed(1) + ' h, ' + (100 * joins / 64).toFixed(0) + ' %, ' + (hours / 64).toFixed(1) + ' h a week');
   });
   console.log('School ends, academy:', done.join('; '));
+}
+
+// 직장인의 점심 (잡코리아 2020년 7월: 회사 밖 음식점 34.5, 편의점 14.0 %. 구내식당과 도시락은 밖에 나오지 않는다)
+{
+  const place = [0, 0, 0]; let n = 0;
+  for (let j = 0; j < meta.count; j++) { const role = codes[j] >> 6, c = codes[j] + 256 * shifts[j]; if (role === 1 || role === WEEKEND) { place[lunchPlace(c)]++; n++; } }
+  assert.ok(Math.abs(place[0] / n - EAT_OUT[0]) < .02 && Math.abs(place[1] / n - EAT_OUT[1]) < .02, 'lunch ' + place.map(k => k / n));
+  for (const base of [64, 320]) for (let c = base; c < base + 64; c++) for (let d = 0; d < 7; d++) {
+    const rows = schedule(c, d, false, false, 3), kinds = rows.map(r => r[1]);
+    rows.forEach(([end], i) => assert.ok(end > (rows[i-1]?.[0] ?? 0)));
+    if (!kinds.includes(LUNCH) && !kinds.includes(CANTEEN)) { assert.ok(rows.find(r => r[1] === ARRIVE || r[1] === WORK)[0] > 43); continue; } // 11시 무렵에 출근한 사람은 점심을 먹고 온다
+    assert.equal(kinds.includes(LUNCH), lunchPlace(c) < 2); assert.equal(kinds.includes(CANTEEN), lunchPlace(c) > 0);
+    // 안에서 먹어도 끼니로 적힌다: [.., 'lunch_local', 'work', 1, 실내]
+    const meals = dayRows(rows).filter(r => r[2] === 'lunch_local'); assert.ok(meals.length && meals.every(r => r[3] === 'work') && meals.some(r => r[5]) === lunchPlace(c) > 0);
+  }
+  console.log('Workers at lunch: restaurant, convenience store, inside', place.map(k => (100 * k / n).toFixed(1)).join(' '));
 }
