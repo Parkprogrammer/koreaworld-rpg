@@ -115,7 +115,9 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
   W.box(0, e, FOOT, H, 0, dep, c, wall, 'b'); W.box(w - e, w, FOOT, H, 0, dep, c, wall, 'b');
   if (left) W.box(e, da - .03, FOOT, H, 0, dep - .02, c, wall, 'btlr'); else W.box(db + .03, w - e, FOOT, H, 0, dep - .02, c, wall, 'btlr');
   W.box(e, w - e, 2.42, H, 0, dep - .01, c, wall, 'lrt');
-  if (k.top) { W.shade = 1; W.box(0, w, H, 4.12, 0, .13, k.tc ? rgb(k.tc) : behindSign(c, trim), S[k.top] ?? 0, near ? '' : 'b'); if (hood) W.shade = .72; }
+  // The sign may continue over a neighbouring bay with a different finish.
+  // Recess this band behind both 7.5 cm trays and 10 cm halo boxes (src/signs.js).
+  if (k.top) { W.shade = 1; W.box(0, w, H, 4.12, 0, .06, k.tc ? rgb(k.tc) : behindSign(c, trim), S[k.top] ?? 0, near ? '' : 'b'); if (hood) W.shade = .72; }
   else W.box(0, w, H, 3.2, 0, .12, trim, 0);
   // The window beside the door.
   const win = k.win, sill = Math.min(1.3, k.sill ?? .4), span = x1 - x0;
