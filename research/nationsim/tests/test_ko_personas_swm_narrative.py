@@ -264,6 +264,16 @@ class TestPurePythonProseAndBlocklist(unittest.TestCase):
             "김구는 독립운동가이다.",
             "김 구는 독립운동가이다.",
             "조국님은 서울에 산다.",
+            "조국님과 서울에 산다.",
+            "김구님과 독립을 논했다.",
+            "김 구님과 서울에 산다.",
+            "고건님께 인사했다.",
+            "고 건님께 인사했다.",
+            "조국씨께 인사했다.",
+            "조 국씨께 인사했다.",
+            "박진님에게 전달했다.",
+            "조국님께서 참석했다.",
+            "김구씨입니다.",
             "박진(50대)은 서울에 산다.",
             "고건,서울에 산다.",
             "조\u200b국\u3164은 서울에 산다.",
@@ -282,18 +292,23 @@ class TestPurePythonProseAndBlocklist(unittest.TestCase):
             "1980년생 박진수는 인천에 산다.",
             "1975년생 조국현은 대전에 산다.",
             "1988년생 박정은은 서울에 산다.",
+            "1984년생 고건우는 광주에 산다.",
+            "1979년생 김구현은 울산에 산다.",
         ):
             self.assertIsNone(
                 publisher.find_blocked_public_figure_in_prose(ok_prose),
                 f"false positive on legitimate prose: {ok_prose}",
             )
 
-        # Attached-Hangul PII checks
+        # Attached-Hangul & invisible-char obfuscated PII checks
         for pii_prose in (
             "연락처는 010-1234-5678입니다.",
             "전화010-1234-5678로 연락 주세요.",
             "주민번호는 900101-1234567이다.",
             "사무실 02-1234-5678로 문의한다.",
+            "연락처는 010-\u200b1234-5678입니다.",
+            "이메일 user@\u200bexample.com으로 연락하세요.",
+            "주민번호 900101-\u200b1234567이다.",
         ):
             with self.assertRaises(ValueError, msg=f"should reject PII prose: {pii_prose}"):
                 publisher._validate_prose_text("test", "daily_civic_persona", 1, pii_prose)
@@ -368,6 +383,30 @@ class TestPurePythonProseAndBlocklist(unittest.TestCase):
                                     STUTTER_STEM_RE.search(out[col]),
                                     f"stuttered stem in {col}: {out[col]}",
                                 )
+
+        # edu_short vs job_noun deduplication: zero '초등 초등 교사' / '중등 중등 교사' across all voice styles & seeds
+        for edu_id in (0, 1, 2):
+            for vs in range(4):
+                for seed in range(24):
+                    out = renderer.render_persona_prose({
+                        "agent_id": seed,
+                        "sido_id": 0,
+                        "age": 40,
+                        "birth_year": 1985,
+                        "edu_id": edu_id,
+                        "marital_id": 1,
+                        "lfp_status": 1,
+                        "ksco7_id": 2,
+                        "ksic_id": 12,
+                        "annual_wage_krw_k": 52000,
+                        "voice_style_id": vs,
+                        "narrative_seed": seed,
+                    })
+                    self.assertNotIn("초등 초등 교사", out["persona"])
+                    self.assertNotIn("중등 중등 교사", out["persona"])
+                    self.assertNotIn("초등 기혼 초등 교사", out["persona"])
+                    self.assertNotIn("중등 기혼 중등 교사", out["persona"])
+                    self.assertIsNone(STUTTER_STEM_RE.search(out["persona"]), out["persona"])
 
         # Whitespace-only & obfuscated full_name must fall back cleanly
         for bad_fn in ("   ", "\t\n ", "\u200b\u200c", "기\u200b타민수", "윤\u3164석\u3164열"):
@@ -1061,11 +1100,17 @@ class TestParquetPipelineAndHFPublisher(unittest.TestCase):
             for tag, col_name, bad_val in (
                 ("pii_josa_phone", "daily_civic_persona", "연락처는 010-1234-5678입니다."),
                 ("pii_josa_rrn", "professional_persona", "주민번호는 900101-1234567이다."),
+                ("pii_zw_phone", "daily_civic_persona", "연락처는 010-\u200b1234-5678입니다."),
+                ("pii_zw_email", "daily_civic_persona", "이메일 user@\u200bexample.com으로 연락하세요."),
+                ("pii_zw_rrn", "professional_persona", "주민번호 900101-\u200b1234567이다."),
                 ("pii_full_name", "full_name", "user@example.com"),
+                ("pii_zw_full_name", "full_name", "010-\u200b1234-5678"),
                 ("zw_gita_fn", "full_name", "기\u200b타민수"),
                 ("zw_gita_prose", "persona", "기\u200b타민수는 서울에 산다."),
                 ("split_2_1", "persona", "윤석 열은 서울 종로구에 산다."),
                 ("split_4char", "persona", "신 사 임 당은 강릉 출신이다."),
+                ("hon_2char_single", "persona", "1960년생 김구님과 서울에 산다."),
+                ("hon_2char_split", "persona", "1960년생 고 건님께 인사했다."),
             ):
                 d = _clone(tag)
                 sc = pq.read_table(d / "showcase_prose_ko.parquet")

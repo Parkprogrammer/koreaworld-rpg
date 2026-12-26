@@ -90,13 +90,13 @@ _HANGUL_TOKEN_RE = re.compile(r"[가-힣]+")
 _FAST_SAFE_PROSE_RE = re.compile(r"\A[가-힣0-9A-Za-z .,!?%()\"'~\-/:+]+\Z")
 _NON_ALNUM_HANGUL_RE = re.compile(r"[^가-힣0-9A-Za-z]+")
 
+_HONORIFIC_SUFFIXES: tuple[str, ...] = ("씨", "님")
 _JOSA_SUFFIXES: tuple[str, ...] = (
-    "입니다", "으로서", "로서", "으로", "에게", "께서", "이에요", "예요", "이다", "이며",
+    "입니다", "으로서", "로서", "으로부터", "로부터", "으로",
+    "께서는", "에게는", "에게서", "한테서", "에게", "께서", "께",
+    "이에요", "예요", "이다", "이며",
     "이랑", "이나", "처럼", "보다", "까지", "부터", "한테", "하고", "이야",
-    "씨는", "씨가", "씨를", "씨의", "씨와", "씨과", "씨도", "씨만",
-    "님은", "님이", "님을", "님의", "님와", "님도", "님만",
-    "씨", "님", "만",
-    "은", "는", "이", "가", "을", "를", "의", "와", "과", "도", "로", "랑", "나",
+    "만", "은", "는", "이", "가", "을", "를", "의", "와", "과", "도", "로", "랑", "나",
 )
 
 CORE_MODULES: tuple[str, ...] = (
@@ -206,11 +206,19 @@ def _match_blocked_2char(tok: str) -> str | None:
         return None
     if tok in _BLOCKED_NAMES_2:
         return tok
+    if len(tok) == 3 and tok[-1] in _HONORIFIC_SUFFIXES:
+        stem = tok[:-1]
+        if stem in _BLOCKED_NAMES_2:
+            return stem
     for suf in _JOSA_SUFFIXES:
-        if tok.endswith(suf) and len(tok) - len(suf) == 2:
-            stem = tok[:-len(suf)]
-            if stem in _BLOCKED_NAMES_2:
-                return stem
+        if tok.endswith(suf):
+            rem = tok[:-len(suf)]
+            if len(rem) == 2 and rem in _BLOCKED_NAMES_2:
+                return rem
+            if len(rem) == 3 and rem[-1] in _HONORIFIC_SUFFIXES:
+                stem = rem[:-1]
+                if stem in _BLOCKED_NAMES_2:
+                    return stem
     return None
 
 
@@ -254,7 +262,7 @@ def _validate_prose_text(source_name: str, col_name: str, agent_id: int, val: An
     if GITA_SURNAME_RE.search(cleaned_gita):
         raise ValueError(f"{source_name}: '기타' leak in {col_name} at agent_id={agent_id}")
     for pii_label, pat in PII_PATTERNS:
-        if pat.search(val):
+        if pat.search(cleaned_gita):
             raise ValueError(f"{source_name}: PII ({pii_label}) in {col_name} at agent_id={agent_id}")
     blocked = find_blocked_public_figure_in_prose(val)
     if blocked is not None:
@@ -403,8 +411,9 @@ def _validate_showcase(path: Path, total_rows: int) -> int:
                         raise ValueError(f"{path.name}: blocked public figure name at agent_id={ai}")
                     if BANNED_PUNCT_RE.search(fn):
                         raise ValueError(f"{path.name}: banned punctuation in full_name at agent_id={ai}")
+                    cleaned_fn = _strip_invisible_keep_boundaries(fn)
                     for pii_label, pat in PII_PATTERNS:
-                        if pat.search(fn):
+                        if pat.search(cleaned_fn):
                             raise ValueError(f"{path.name}: PII ({pii_label}) in full_name at agent_id={ai}")
                 for col in PROSE_COLUMNS:
                     _validate_prose_text(path.name, col, ai, cols[col][i])

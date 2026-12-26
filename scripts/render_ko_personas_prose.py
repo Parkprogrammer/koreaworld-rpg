@@ -1199,13 +1199,17 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
             "은퇴 주민" if life_stage_id == 10 else
             "휴식기 주민"
         )
+        edu_job = job_noun if job_noun.startswith(edu_short) else f"{edu_short} {job_noun}"
+        edu_marital_job = (
+            f"{marital_ko} {job_noun}" if job_noun.startswith(edu_short) else f"{edu_short} {marital_ko} {job_noun}"
+        )
         s1_pool = [
             f"{birth_year}년생 {josa(full_name, '은/는')} {place} {house}에서 {living} {edu_short} {marital_ko} 주민이다.",
-            f"{place} {house}에 자리 잡은 {birth_year}년생 {josa(full_name, '은/는')} {living} {edu_short} {job_noun}이다.",
+            f"{place} {house}에 자리 잡은 {birth_year}년생 {josa(full_name, '은/는')} {living} {edu_job}이다.",
             f"{birth_year}년생 {edu_short} {josa(full_name, '은/는')} {place} {house}에서 {living} {marital_ko} 이웃이다.",
             f"{place} {flavor} {house}에 사는 {birth_year}년생 {josa(full_name, '은/는')} {living} {edu_short} 시민이다.",
             f"{birth_year}년 태어난 {josa(full_name, '은/는')} {place} {house}에서 {living} {job_noun}이다.",
-            f"{place} {house}에 터를 둔 {birth_year}년생 {josa(full_name, '은/는')} {edu_short} {marital_ko} {job_noun}이다.",
+            f"{place} {house}에 터를 둔 {birth_year}년생 {josa(full_name, '은/는')} {edu_marital_job}이다.",
         ]
         s1 = _end(s1_pool[(h1_hash + voice_style_id) % len(s1_pool)], polite)
         s2 = _end(f"{temp_clause} {_hobby_sentence(h0, h1, h4_hash, minor=False)}", polite)

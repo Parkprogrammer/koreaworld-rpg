@@ -92,13 +92,13 @@ The table below strictly separates **measured** Zstd level-3 Parquet sizes from 
 | `ext_narrative_plan.parquet` (10 cols) | 20,000 | 271,646 B | 13.582 B/row | 0.648 GiB | 0.696 GB |
 | `showcase_prose_ko.parquet` (stratified preview) | 2,000 | 180,566 B | 90.283 B/row | 0.0084 GiB (100k) | 0.0090 GB (100k) |
 | **Base Compact Modular Mode Total (excl. energy/epi)** | **20,000 (+2k preview)** | **2,782,023 B** | **130.073 B/row (core+swm+plan)** | **6.213 GiB** | **6.671 GB** |
-| `ext_prose_ko/sido_00..16.parquet` (17 shards, 3 prose cols) | 20,000 | 1,396,674 B | 69.834 B/row | 3.331 GiB | 3.577 GB |
-| **Base Full Materialized-Prose Mode Total (excl. energy/epi)** | **20,000 (all 17 shards)** | **4,178,697 B** | **199.907 B/row (core+swm+plan+prose)** | **9.544 GiB** | **10.248 GB** |
+| `ext_prose_ko/sido_00..16.parquet` (17 shards, 3 prose cols) | 20,000 | 1,396,670 B | 69.834 B/row | 3.331 GiB | 3.577 GB |
+| **Base Full Materialized-Prose Mode Total (excl. energy/epi)** | **20,000 (all 17 shards)** | **4,178,693 B** | **199.906 B/row (core+swm+plan+prose)** | **9.544 GiB** | **10.248 GB** |
 | Optional: `ext_energy_ev.parquet` (8 cols) | 20,000 | 275,730 B | 13.787 B/row | 0.658 GiB | 0.706 GB |
 | Optional: `ext_epidemiology.parquet` (8 cols) | 20,000 | 625,003 B | 31.250 B/row | 1.491 GiB | 1.601 GB |
 | **Optional Domain Extensions Subtotal** | **20,000** | **900,733 B** | **45.037 B/row** | **2.148 GiB** | **2.307 GB** |
 | **Combined Compact + Optional Extensions Total** | **20,000 (+2k preview)** | **3,682,756 B** | **175.110 B/row** | **8.361 GiB** | **8.978 GB** |
-| **Combined Full Materialized-Prose + Optional Extensions Total** | **20,000 (all 17 shards)** | **5,079,430 B** | **244.943 B/row** | **11.692 GiB** | **12.554 GB** |
+| **Combined Full Materialized-Prose + Optional Extensions Total** | **20,000 (all 17 shards)** | **5,079,426 B** | **244.943 B/row** | **11.692 GiB** | **12.554 GB** |
 
 ### Quickstart Loading Examples
 
@@ -212,13 +212,13 @@ python3 render_ko_personas_prose.py --dir . --sido 8 --format parquet --out gyeo
 | `ext_narrative_plan.parquet` (10컬럼) | 20,000 | 271,646 B | 13.582 B/row | 0.648 GiB | 0.696 GB |
 | `showcase_prose_ko.parquet` (층화 미리보기) | 2,000 | 180,566 B | 90.283 B/row | 0.0084 GiB (10만 행) | 0.0090 GB (10만 행) |
 | **기본 컴팩트 모듈 모드 합계 (에너지/역학 제외)** | **20,000 (+2k 미리보기)** | **2,782,023 B** | **130.073 B/row (핵심+SWM+설계)** | **6.213 GiB** | **6.671 GB** |
-| `ext_prose_ko/sido_00..16.parquet` (17개 샤드, 줄글 3컬럼) | 20,000 | 1,396,674 B | 69.834 B/row | 3.331 GiB | 3.577 GB |
-| **기본 전체 줄글 실체화 모드 합계 (에너지/역학 제외)** | **20,000 (17개 샤드 포함)** | **4,178,697 B** | **199.907 B/row (핵심+SWM+설계+줄글)** | **9.544 GiB** | **10.248 GB** |
+| `ext_prose_ko/sido_00..16.parquet` (17개 샤드, 줄글 3컬럼) | 20,000 | 1,396,670 B | 69.834 B/row | 3.331 GiB | 3.577 GB |
+| **기본 전체 줄글 실체화 모드 합계 (에너지/역학 제외)** | **20,000 (17개 샤드 포함)** | **4,178,693 B** | **199.906 B/row (핵심+SWM+설계+줄글)** | **9.544 GiB** | **10.248 GB** |
 | 선택: `ext_energy_ev.parquet` (8컬럼) | 20,000 | 275,730 B | 13.787 B/row | 0.658 GiB | 0.706 GB |
 | 선택: `ext_epidemiology.parquet` (8컬럼) | 20,000 | 625,003 B | 31.250 B/row | 1.491 GiB | 1.601 GB |
 | **선택 도메인 확장 소계** | **20,000** | **900,733 B** | **45.037 B/row** | **2.148 GiB** | **2.307 GB** |
 | **통합 컴팩트 + 선택 도메인 확장 합계** | **20,000 (+2k 미리보기)** | **3,682,756 B** | **175.110 B/row** | **8.361 GiB** | **8.978 GB** |
-| **통합 전체 줄글 실체화 + 선택 도메인 확장 합계** | **20,000 (17개 샤드 포함)** | **5,079,430 B** | **244.943 B/row** | **11.692 GiB** | **12.554 GB** |
+| **통합 전체 줄글 실체화 + 선택 도메인 확장 합계** | **20,000 (17개 샤드 포함)** | **5,079,426 B** | **244.943 B/row** | **11.692 GiB** | **12.554 GB** |
 
 ### 라이선스 및 출처
 
