@@ -204,9 +204,6 @@ export function createSmallParksSeoul({ THREE }, scene) {
     const g = G(), P = g?.st?.pos, sr = g?.streamer;
     if (!P || !sr?.collider?.kindAt) return;
     for (const i of per.keys()) { const pk = PK[i]; if (!sr.isChunkLoaded?.(Math.floor(pk.cx / 500), Math.floor(pk.cz / 500))) per.delete(i); }
-    // Fast flight (globalThis.__koopRush) lays out nothing new: a park is far behind before its benches are worked out, and the lists
-    // made for it were 97 MB of waste in 40 s on a phone's settings. What is drawn stays, and the first tick after the flight catches up.
-    if (globalThis.__koopRush) return;
     const k = Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + (sr.committedCount >> 3);
     if (k === key) return;
     key = k;

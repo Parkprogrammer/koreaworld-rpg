@@ -72,8 +72,6 @@ let worst = 0; const size = Object.fromEntries(KINDS.map(k => [k, [2, 1, 0].map(
 for (const [x, z] of Y) { let n = 0; Y.map(y => [Math.hypot(y[0] - x, y[1] - z), y]).filter(y => y[0] < 400).sort((a, b) => a[0] - b[0]).forEach(([d, [, , k, p, q]], rank) => { const v = levelOf(rank, d), l = 2 - Math.floor(v); n += (k ? size[k][l] - 16 : 0) + (p ? pgs[l] - 18 : 0) - (v === 0 ? 12 * ((p ? 2 : 0) + q / 2) : 0); }); worst = Math.max(worst, n); }
 assert.ok(worst * 24 <= 6000, 'seen and shadow pass, triangles ' + worst * 24);
 console.log('yards', JSON.stringify(count), 'boxes near, middle and far', JSON.stringify(size), 'pergola', pgs, 'worst place: +' + worst + ' boxes, +' + worst * 12 + ' triangles');
-// Fast flight lays out no new park (src/streamer.js sets globalThis.__koopRush): the check stands before the rebuild in the 1 s tick.
-{ const src = fs.readFileSync('public/props-ext/small-parks-seoul.js', 'utf8'), at = src.indexOf('if (globalThis.__koopRush) return;'); assert.ok(at > 0 && at < src.indexOf('if (!rebuild(P.x, P.z))') && at > src.indexOf('const tick = setInterval'), 'no rebuild in fast flight'); }
 console.log('small-parks-seoul: PASS (' + J.p.length + ' parks)');
 
 // Palace grounds and shrines are no neighbourhood parks, and every spot in the list is one outline of the data

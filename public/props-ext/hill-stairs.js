@@ -233,14 +233,11 @@ export function createHillStairs({ THREE }, scene) {
     let changed = false;
     const X0 = Math.floor((P.x - FAR) / 500), X1 = Math.floor((P.x + FAR) / 500), Z0 = Math.floor((P.z - FAR) / 500), Z1 = Math.floor((P.z + FAR) / 500);
     for (const [k, t] of tiles) if (t.tx < X0 || t.tx > X1 || t.tz < Z0 || t.tz > Z1 || st.roadsOfChunk(t.tx, t.tz) !== t.roads) { tiles.delete(k); changed = true; }
-    // Fast flight (globalThis.__koopRush) only lets go of tiles: a hill is far behind before its stairs are worked out (68 MB of waste in
-    // 40 s on a phone's settings). The stairs already found stay drawn, and the next pump after the flight takes up the new tiles.
-    const rush = globalThis.__koopRush;
-    if (!rush) for (let tx = X0; tx <= X1; tx++) for (let tz = Z0; tz <= Z1; tz++) {
+    for (let tx = X0; tx <= X1; tx++) for (let tz = Z0; tz <= Z1; tz++) {
       const k = tx + ',' + tz, roads = st.roadsOfChunk(tx, tz);
       if (roads.length && !tiles.has(k) && st.collider.byChunk.get(k) && st.hasTerrainAt?.(tx * 500 + 250, tz * 500 + 250) !== false) tiles.set(k, { tx, tz, roads, job: compute(tx, tz, roads), list: null });
     }
-    work: for (const t of rush ? [] : tiles.values()) while (t.job) {
+    work: for (const t of tiles.values()) while (t.job) {
       const r = t.job.next();
       if (r.done) { t.job = null; t.list = r.value; changed = true; }
       if (r.value === 1 && !r.done) break; // back in half a second
