@@ -11,9 +11,10 @@ const bat = s => { const q = String(s).charCodeAt(String(s).length - 1) - 0xAC00
 const R = Math.PI / 180;
 // 역할 글자: 생활 시뮬 시민은 sim.role, 이름 있는 시민은 나이와 직업으로
 // 23차 비평: 27세 무직이 '은퇴하고 나니', 구직 중인 사람이 '일이 잘 풀려서'. 55세 아래 일이 없는 사람은 구직(j)
+// 거리의 시민은 구직 중이라고 적힌 사람만 일자리 이야기를 한다. '무직'은 그냥 쉬는 사람이 더 많다(2025년 11월 쉬었음 254만, 실업자 66만 명)
 export function storyRole(n) {
   const oc = String(n.occupation || ''), a = +n.age || 35;
-  if (n.sim && n.sim.role != null) { const r = RL[n.sim.role] || 'w'; return r === 'r' && a < 55 ? 'j' : r === 'h' && (UNEMPLOYED.test(oc) || SEEKING.test(oc)) ? (a < 55 ? 'j' : 'u') : r; }
+  if (n.sim && n.sim.role != null) { const r = RL[n.sim.role] || 'w'; return r === 'r' && a < 55 ? 'j' : r === 'h' ? (SEEKING.test(oc) && a < 55 ? 'j' : SEEKING.test(oc) || UNEMPLOYED.test(oc) ? 'u' : r) : r; }
   if (a < 13) return 'c';
   if (a < 20 || STUDENT.test(oc)) return 't';
   if (RETIRED.test(oc)) return 'r';
