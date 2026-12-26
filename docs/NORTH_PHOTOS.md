@@ -912,6 +912,6 @@ The 10 m true-colour image from [Copernicus Sentinel-2 L2A, 12 September 2026](h
 
 ### 장천원 / Jangchon Health Complex
 
-- [2015년 현장 사진 / 2015 visit](https://www.kancc.org/bbs/board.php?bo_table=news&page=9&wr_id=9584) · 녹색 띠와 말린 끝, 안쪽 기둥과 색고리, 붉은 미끄럼틀 / Green ribbons with rolled ends, banded columns and rings around the courtyard, red slide.
-- [Korea Today, November 2015, pp. 35–36](https://bannedthought.net/Korea-DPRK/KoreaToday/2015/KoreaToday-2015-11.pdf#page=37) · 암벽, 수영장 가장자리와 파라솔, 영문 이름 / Climbing wall, pool rim, parasols and English name.
-- OpenStreetMap · [외곽과 안뜰 / Walls and court](https://www.openstreetmap.org/way/627604243) · [큰 수영장 / Main pool](https://www.openstreetmap.org/way/627604244) · [작은 수영장 / Small pool](https://www.openstreetmap.org/way/627604245) · [순환 보도 / Ring path](https://www.openstreetmap.org/way/1249294458)
+- [2015년 현장 사진 / 2015 visit](https://www.kancc.org/bbs/board.php?bo_table=news&page=9&wr_id=9584), 녹색 띠와 말린 끝, 안쪽 기둥과 색고리, 붉은 미끄럼틀 / Green ribbons with rolled ends, banded columns and rings around the courtyard, red slide.
+- [Korea Today, November 2015, pp. 35 to 36](https://bannedthought.net/Korea-DPRK/KoreaToday/2015/KoreaToday-2015-11.pdf#page=37), 암벽, 수영장 가장자리와 파라솔, 영문 이름 / Climbing wall, pool rim, parasols and English name.
+- OpenStreetMap, [외곽과 안뜰 / Walls and court](https://www.openstreetmap.org/way/627604243), [큰 수영장 / Main pool](https://www.openstreetmap.org/way/627604244), [작은 수영장 / Small pool](https://www.openstreetmap.org/way/627604245), [순환 보도 / Ring path](https://www.openstreetmap.org/way/1249294458)
