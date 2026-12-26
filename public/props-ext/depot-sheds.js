@@ -3,9 +3,10 @@
 // 처마 높이는 대체로 청크 건물 높이를 따르고, 자료가 4 ~ 7 m로 낮은 창동, 신정, 용답은 전동차가 들어가는 높이로 올린 추정이다. 출입문 수와 크기, 벽 색, 창 띠, 내부는 추정.
 // 창동 구내 선로는 공개 선로 자료에 없어 위성사진에서 줄 수와 방향만 보고 놓은 추정 배치이며 측량이 아니다.
 const PURPLE = [.15, .15, .29], GREEN = [.13, .36, .25], TEAL = [.13, .27, .28], ZINC = [.30, .33, .36], BROWN = [.20, .165, .15], WHITE = [.58, .59, .58];
-const BED = [.20, .185, .155], SOLAR = [.05, .065, .10], WALL = [.47, .49, .48], DOOR = [.25, .33, .41], BASE = [.42, .42, .40], GLASS = [.10, .14, .17], TRIM = [.30, .33, .36], HOLE = [.035, .037, .04], PALE = [.42, .44, .46], SKY = [.30, .37, .44], BLUE = [.15, .27, .42], MINT = [.17, .34, .29], VENT = [.52, .54, .54];
+const BED = [.20, .185, .155], SOLAR = [.05, .065, .10], WALL = [.47, .49, .48], DOOR = [.25, .33, .41], BASE = [.42, .42, .40], GLASS = [.10, .14, .17], TRIM = [.30, .33, .36], HOLE = [.035, .037, .04], PALE = [.42, .44, .46], SKY = [.30, .37, .44], BLUE = [.15, .27, .42], MINT = [.17, .34, .29], VENT = [.52, .54, .54], GREY = [.40, .42, .43], STEEL = [.27, .32, .37], SOOT = [.17, .17, .155];
 // o: 바닥 모서리, u: 용마루 방향, l: 그 길이, w: 폭(u의 오른쪽 = [-uz, ux] 방향), n: 박공 수, h: 바닥에서 처마까지,
-// c: 박공마다 색(되풀이), s: 태양광 경사면 [첫 면, 둘째 면], v: 환기 지붕, d: 문을 낼 변(0 시작 쪽, 1 끝 쪽, 2 왼쪽, 3 오른쪽), k: 문 수, r: 용마루 높이
+// c: 박공마다 색(되풀이), s: 태양광 경사면 [첫 면, 둘째 면], v: 환기 지붕, d: 문을 낼 변(0 시작 쪽, 1 끝 쪽, 2 왼쪽, 3 오른쪽), k: 문 수, r: 용마루 높이,
+// b: 박공마다 폭이 다를 때 그 폭들(합이 w), solid: 청크에 건물이 없어 부딪힘 상자를 여기서 넣는다
 export const DEPOT_SHEDS = [
   // 창동: 본 건물과 서쪽 붙임 두 칸, 남쪽 마당으로 문
   { o: [6714.1, -10522.5], u: [.2695, .963], l: 221, w: 75.6, n: 1, h: 10.5, r: 2.2, c: [PURPLE], s: [1, 1], a: PURPLE, d: [1], k: 14 },
@@ -31,25 +32,68 @@ export const DEPOT_SHEDS = [
   { o: [16375.1, -462], u: [.7561, .6544], l: 180.9, w: 79.9, n: 4, h: 10.6, r: 2, c: [PALE], s: [1, 1], v: 1, d: [1], k: 12 },
   // 신내: 서쪽 마당으로 문.
   { o: [11520.1, -5024.9], u: [.9286, .371], l: 180.6, w: 118.7, n: 5, h: 10.6, r: 1.8, c: [SKY], s: [1, 1], v: 1, d: [0], k: 17 },
-  // 방화: 남쪽 세 칸은 서쪽 마당으로 문, 북쪽 파란 지붕 여섯 칸(양 끝과 가운데 칸은 위성사진으로 이은 추정)
+  // 방화: 남쪽 세 칸은 서쪽 마당으로 문, 북쪽 파란 지붕 일곱 칸(칸 폭은 공공데이터 바닥면 경계와 위성사진의 환기 지붕 자리에서 읽었다)
   { o: [-16160.1, -1400.9], u: [.944, -.330], l: 143.6, w: 74.6, n: 3, h: 10.6, r: 2, c: [BLUE, PALE, PALE], s: [1, 1], d: [0], k: 10 },
-  { o: [-16163.2, -1407.5], u: [-.3216, -.9469], l: 90.3, w: 183.6, n: 6, h: 10.6, r: 2, c: [BLUE], s: [1, 1], v: 1, d: [], k: 0 },
+  { o: [-16163.2, -1407.5], u: [-.3216, -.9469], l: 90.3, w: 183.6, n: 7, b: [31.4, 29.8, 30.2, 19.8, 20, 20.4, 32], h: 10.6, r: 2, c: [BLUE], s: [1, 1], v: 1, d: [], k: 0 },
+  // 방화 서쪽 긴 검사고와 북쪽 작은 차고
+  { o: [-16277.1, -1408.4], u: [.9437, -.331], l: 110.4, w: 19.6, n: 1, h: 10.6, r: 1.7, c: [BLUE], v: 1, d: [0], k: 3 },
+  { o: [-16324.7, -1504.7], u: [.944, -.3297], l: 40.1, w: 12.7, n: 1, h: 7.9, r: 1.1, c: [BLUE], v: 1, d: [0], k: 2 },
+  // 수색: 길이 390 m 정비고(공공데이터에 바닥면이 없어 위성사진 지붕과 둘레 부속 건물 바닥면으로 자리를 잡음, 처마 14 m는 추정), 남쪽 둥근 지붕 차고, 동쪽 긴 낮은 차고
+  { o: [-8033.9, -2076.4], u: [.7617, .6479], l: 389, w: 38.6, n: 1, h: 14, r: 2.6, c: [GREY], v: 1, d: [0, 1], k: 5, solid: 1 },
+  { o: [-7978.6, -1972.5], u: [.7626, .647], l: 171.6, w: 19, n: 1, h: 10.8, r: 2.4, c: [STEEL], d: [0, 1], k: 3 },
+  { o: [-7500.6, -1644.8], u: [.7627, .6468], l: 271, w: 21.1, n: 1, h: 8.4, r: .5, c: [SOOT], d: [0], k: 3 },
   // 이문: 동서로 가로지르는 박공 여덟 칸과 북쪽으로 이어진 긴 검사고
   { o: [8039.3, -4516.2], u: [.9998, -.019], l: 81, w: 242.5, n: 8, h: 10.6, r: 2.2, c: [MINT], v: 1, d: [], k: 0 },
   { o: [8055.5, -4715.2], u: [.0207, .9998], l: 200, w: 19.5, n: 1, h: 10.6, r: 1.6, c: [MINT], v: 1, d: [0], k: 2 },
 ];
+// 구로차량기지의 원형 건물. 중심과 반지름은 청크 바닥면, 지붕 모양과 북쪽 홈, 남서쪽 낮은 붙임은 위성사진.
+// 높이 33 m는 추정: 위성사진에서 지붕이 바닥보다 밀린 거리를 옆 아파트(높이 자료 52.5 m)와 견줬다. 층수, 외벽 판과 창 띠는 추정
+export const ROUND = { x: -8885, z: 7748, r: 39.2, h: 33, floors: 7 };
+function round(quad, box, gnd) {
+  const { x, z, r, h, floors } = ROUND, N = 48, TAU = Math.PI * 2, code = t => t * 1000 + 100;
+  const at = (a, d, y) => [x + Math.cos(a) * d, y, z + Math.sin(a) * d];
+  let lo = 1e9, sum = 0; for (let i = 0; i < 8; i++) { const p = at(i * TAU / 8, r, 0), g = gnd(p[0], p[2], 0); lo = Math.min(lo, g); sum += g / 8; }
+  const top = sum + h, step = (top - lo - 1.2) / floors;
+  // 둘레 띠: 바깥에서 볼 때 왼쪽에서 오른쪽(각이 줄어드는 쪽)
+  const wall = (a0, a1, n, d, y0, y1, col, k) => { for (let i = 0; i < n; i++) { const p = a1 - (a1 - a0) * i / n, q = a1 - (a1 - a0) * (i + 1) / n, s0 = (a1 - p) * d, s1 = (a1 - q) * d; quad(at(p, d, y0), at(q, d, y0), at(q, d, y1), at(p, d, y1), col, [s0, code(k) + y0 - lo], [s1, code(k) + y0 - lo], [s1, code(k) + y1 - lo], [s0, code(k) + y1 - lo]); } };
+  const disc = (a0, a1, n, d0, y0, d1, y1, col, k) => { for (let i = 0; i < n; i++) { const p = a0 + (a1 - a0) * i / n, q = a0 + (a1 - a0) * (i + 1) / n; quad(at(p, d0, y0), at(q, d0, y0), at(q, d1, y1), at(p, d1, y1), col, [p * d1, code(k) + r - d0], [q * d1, code(k) + r - d0], [q * d1, code(k) + r - d1], [p * d1, code(k) + r - d1]); } };
+  wall(0, TAU, N, r, lo - .6, lo + 1.2, BASE, 6);
+  for (let f = 0; f < floors; f++) { const y = lo + 1.2 + f * step; wall(0, TAU, N, r, y, y + step * .52, WHITE, 6); wall(0, TAU, N, r - .02, y + step * .52, y + step, GLASS, 4); }
+  wall(0, TAU, N, r + .35, top - .1, top + 1, WHITE, 6); disc(0, TAU, N, r - .4, top + 1, r + .35, top + 1, WHITE, 6);
+  // 낮은 원뿔 지붕, 가운데 원판은 조금 밝다
+  const cone = d => top + .6 + 3 * (1 - d / r);
+  disc(0, TAU, N, 15, cone(15), r - .4, cone(r - .4), GREY, 1); disc(0, TAU, N, .01, cone(0) + .3, 15, cone(15) + .3, VENT, 6); wall(0, TAU, N, 15, cone(15), cone(15) + .3, TRIM, 6);
+  // 북쪽 홈: 지붕에서 한 단 낮은 옥상과 흰 난간
+  const y = cone(16) + .4; box(x, z - 26.8, top - 1, y, 6.6, 10.8, 1, 0, BROWN);
+  for (const s of [-1, 1]) box(x + s * 6.8, z - 26.8, top - 1, y + .9, .25, 11, 1, 0, WHITE); box(x, z - 15.9, top - 1, y + .9, 6.6, .25, 1, 0, WHITE);
+  // 남서쪽을 감싼 낮은 붙임
+  const a0 = TAU * .18, a1 = TAU * .43; wall(a0, a1, 14, 44.6, lo - .6, lo + 1, BASE, 6); wall(a0, a1, 14, 44.6, lo + 1, lo + 3.6, GLASS, 4); wall(a0, a1, 14, 44.6, lo + 3.6, lo + 5, WHITE, 6); disc(a0, a1, 14, r - .1, lo + 5, 44.6, lo + 5, PALE, 6);
+  for (const [a, g] of [[a0, 1], [a1, -1]]) { const p = at(a, g > 0 ? 44.6 : r - .1, lo - .6), q = at(a, g > 0 ? r - .1 : 44.6, lo - .6), up = v => [v[0], lo + 5, v[2]]; quad(p, q, up(q), up(p), WHITE, [0, code(6)], [6, code(6)], [6, code(6) + 5], [0, code(6) + 5]); }
+}
 const near = (x, z, px, pz, R) => (x - px) ** 2 + (z - pz) ** 2 < R * R;
+
+// 부딪힘 상자는 제자리에 한 번만 넣는다(선로 메시를 다시 만들어도 건물은 그대로다)
+const blocked = new WeakMap();
+function block(S, at, lo, eave) {
+  const C = globalThis.__game?.streamer?.collider;
+  if (!C?.addExtra) return;
+  let done = blocked.get(C); if (!done) blocked.set(C, done = new Set());
+  if (done.has(S)) return;
+  const q = [at(0, 0, 0), at(S.l, 0, 0), at(S.l, S.w, 0), at(0, S.w, 0)], X = q.map(p => p[0]), Z = q.map(p => p[2]);
+  done.add(S); C.addExtra([{ pts: new Float32Array(q.flatMap(p => [p[0], p[2]])), x0: Math.min(...X), z0: Math.min(...Z), x1: Math.max(...X), z1: Math.max(...Z), y: lo - 3, top: eave }]);
+}
 
 function shed(quad, gnd, S, close) {
   const { o, u, l, w, n, h, r } = S, P = .45; // P: 원래 건물 벽을 덮도록 내민 두께
   const at = (a, b, y) => [o[0] + u[0] * a - u[1] * b, y, o[1] + u[1] * a + u[0] * b];
   let lo = 1e9, hi = -1e9, sum = 0;
   for (const a of [0, .25, .5, .75, 1]) for (const b of [0, .5, 1]) { const q = at(l * a, w * b, 0), g = gnd(q[0], q[2], 0); lo = Math.min(lo, g); hi = Math.max(hi, g); sum += g / 15; }
-  const eave = Math.max(sum + h, hi + 5.5), foot = lo - .6, bay = w / n, code = t => t * 1000 + 100;
+  const edge = [0]; for (let i = 0; i < n; i++) edge.push(edge[i] + (S.b ? S.b[i] : w / n));
+  const eave = Math.max(sum + h, hi + 5.5), foot = lo - .6, code = t => t * 1000 + 100;
   // 무늬 좌표: x = 면을 따라 m, y = 종류 * 1000 + 100 + 높이나 경사 거리
   const face = (p, q, s, t, col, k, x0, x1, y0, y1) => quad(p, q, s, t, col, [x0, code(k) + y0], [x1, code(k) + y0], [x1, code(k) + y1], [x0, code(k) + y1]);
   for (let i = 0; i < n; i++) {
-    const b0 = i ? i * bay : -P - .35, b1 = i < n - 1 ? (i + 1) * bay : w + P + .35, bm = (i + .5) * bay, col = S.c[i % S.c.length], half = bay / 2, A = -P - .35, B = l + P + .35;
+    const bay = edge[i + 1] - edge[i], b0 = i ? edge[i] : -P - .35, b1 = i < n - 1 ? edge[i + 1] : w + P + .35, bm = edge[i] + bay / 2, col = S.c[i % S.c.length], half = bay / 2, A = -P - .35, B = l + P + .35;
     const top = eave + r, hy = d => eave + r * (1 - d / half); // 용마루에서 d m
     // 두 경사면(위를 보게)
     face(at(A, bm, top), at(B, bm, top), at(B, b0, eave), at(A, b0, eave), col, 1, 0, B - A, 0, half);
@@ -79,6 +123,7 @@ function shed(quad, gnd, S, close) {
       quad(p, q, m, m, WALL, [0, code(3)], [L, code(3)], [L / 2, code(3) + r], [L / 2, code(3) + r]);
     }
   }
+  if (S.solid) block(S, at, lo, eave);
   // 네 벽: 콘크리트 밑단, 골판, 높은 창 띠, 골판, 처마 물받이. 바깥에서 볼 때 왼쪽에서 오른쪽으로
   const cs = [[-P, -P], [l + P, -P], [l + P, w + P], [-P, w + P]];
   // 변: 0 시작 박공, 1 끝 박공, 2 왼쪽 처마, 3 오른쪽 처마
@@ -198,6 +243,7 @@ export function* depots({ quad, box, gnd, px, pz, R, tick }) {
     if (tick()) yield;
     shed(quad, gnd, S, near(x, z, px, pz, 600));
   }
+  if (near(ROUND.x, ROUND.z, px, pz, R)) { if (tick()) yield; round(quad, box, gnd); }
   if (near(YARD_AT[0], YARD_AT[1], px, pz, R)) yield* yard(quad, gnd, box, tick);
 }
 
