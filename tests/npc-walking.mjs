@@ -307,6 +307,16 @@ for (const x of [42,-6,6]) {
 }
 const bars = exhaust(paintedCrossings(mesh)), nets = [{bars}];
 assert.equal(bars.length,2);
+// The graphics card takes the colours of a road away. The crossings must still be found, the same ones.
+{
+  const { keepZebra } = await import('../src/spent.js');
+  const road={...mesh, col:Float32Array.from(mesh.col)};
+  keepZebra(road);
+  road.col=new Float32Array(0);
+  const near=(a,b)=>Object.keys(b).every(k=>Math.abs(a[k]-b[k])<1e-5), left=exhaust(paintedCrossings(road));
+  assert.ok(left.length===bars.length && bars.every((p,i)=>near(left[i],p)));
+  assert.ok(road.zebra.id.length<=mesh.detail.length);
+}
 // A wide step passes straight over a missing strip by the kerb.
 // Walkable detail alone includes stop bars and arrows. Check the
 // actual triangle intervals and the zebra UV boundary in either order.

@@ -793,20 +793,25 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     return rows && guides.get(rows);
   };
   // R: half the width of the prop
-  const offRoad = (x, z, R) => {
+  // mouth: it may stand in front of a crossing, as a shade for those who wait does. The rest leaves the way free (a signal cabinet stood in
+  // the middle of a landing at Sinchon) where there is room within 5 m
+  const offRoad = (x, z, R, mouth) => {
     const key = x + ',' + z, old = spots.get(key);
     if (old !== undefined) return old; // the prop itself is in the collider from now on: decide once
     if (!coll.kindAt) return [x, z];
     const g = guidesOf(x, z), clear = (X, Z, ok) => EDGE.every(([a, b]) => ok(coll.kindAt(X + a * R, Z + b * R)))
       && !(Mabs((coll.walkEdge?.(X, Z) ?? 9) - 2.35) < .15 + R * .75) // the yellow guide strip (keep-clear.js STRIP)
       && !g?.some(r => { const dx = X - r[0], dz = Z - r[2], c = Mcos(r[3]), s = Msin(r[3]); return Mabs(dx * c - dz * s) < r[5] / 2 + R && Mabs(dx * s + dz * c) < r[6] / 2 + R; });
-    let at = clear(x, z, k => k !== 1) ? [x, z] : null;
-    for (let d = .4; !at && d < 2.5; d += .4) for (let k = 0; k < 8 && !at; k++) {
-      const X = x + Mcos(k * Math.PI / 4) * d, Z = z + Msin(k * Math.PI / 4) * d;
-      if (clear(X, Z, q => q === 2) && !coll.hits?.({ x: X, z: Z }, R)) at = [X, Z];
-    }
+    const find = (most, free) => {
+      if (clear(x, z, k => k !== 1) && free(x, z)) return [x, z];
+      for (let d = .4; d < most; d += .4) for (let k = 0; k < 8; k++) {
+        const X = x + Mcos(k * Math.PI / 4) * d, Z = z + Msin(k * Math.PI / 4) * d;
+        if (clear(X, Z, q => q === 2) && free(X, Z) && !coll.hits?.({ x: X, z: Z }, R)) return [X, Z];
+      }
+    };
+    let at = !mouth && line?.crossing(x, z, 7) && find(5, (X, Z) => !line.crossing(X, Z, 7)) || find(2.5, () => true) || null;
     if (!at && coll.kindAt(x, z) !== 1) at = [x, z];
-    if (g) spots.set(key, at);
+    if (g && (line || !importExt)) spots.set(key, at);
     return at;
   };
   // Bike stations and public toilets that stand on a carriageway (roads were drawn again after they were placed: some stood in the middle of
@@ -1069,7 +1074,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       const own = stands.has(i);
       if (own && inExit(x, z)) continue;
       if (KERBSIDE.has(meta.files[i])) {
-        const at = offRoad(x, z, meta.files[i] === 'parcel-locker' ? .8 : .4);
+        const at = offRoad(x, z, meta.files[i] === 'parcel-locker' ? .8 : .4, meta.files[i] === 'seoul-crosswalk-shade' || meta.files[i] === TOTEM);
         if (!at && meta.files[i] !== TOTEM) continue; // the sign of a subway exit is never left out
         if (at) [x, z] = at;
         put(obS, biS, i, x, settle(x, y, z), z, ...r);

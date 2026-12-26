@@ -6,9 +6,17 @@ import { hypot } from '../lib/hyp.js';
 // Recover the walking axis from a live triangle under (u=0, v=1.8).
 const {abs, ceil, max, min, round} = Math;
 export function* paintedCrossings(pk) {
-  const {idx, pos, uv, detail, col} = pk, out = [];
+  // zebra: the part of the colours that stays once the graphics card has the road (src/spent.js keepZebra). It may take them between two
+  // steps of this walk, so it goes first.
+  const {idx, pos, uv, detail, zebra} = pk, col = zebra || pk.col, out = [];
   if (!idx || !pos || !uv || !col || !detail || detail.indexOf(2) < 0) return out;
   const seen = new Map();
+  const tone = (v,k) => {
+    if (col !== zebra) return col[3*v+k];
+    let lo=0, hi=zebra.id.length-1;
+    while (lo<hi) { const m=lo+hi>>1; if (zebra.id[m]<v) lo=m+1; else hi=m; }
+    return zebra.id[lo]===v ? zebra.tone[2*lo+k] : NaN;
+  };
   for (let i=0; i<idx.length; i+=3) {
     if (!(i & 2047)) yield;
     const a=idx[i];
@@ -26,10 +34,10 @@ export function* paintedCrossings(pk) {
     // A diagonal pair can share one decimetre cell. Keep both walking
     // axes while collapsing repeated triangles of the same stripe.
     const prior=seen.get(id);
-    if(prior && col[3*a+1]<=32)continue;
+    if(prior && !(tone(a,1)>32))continue;
     const nx=dx*cv-ex*bv, nz=dz*cv-ez*bv, scale=hypot(nx,nz);
     if (abs(scale/abs(det)-1)>.04) continue;
-    const w=col[3*a]*30, depth=1.8*hypot(dx*cu-ex*bu,dz*cu-ez*bu)/abs(det);
+    const w=tone(a,0)*30, depth=1.8*hypot(dx*cu-ex*bu,dz*cu-ez*bu)/abs(det);
     if (!(w>1 && depth>.45 && depth<=11)) continue;
     if(prior) {
       if(abs(prior.ux*nx+prior.uz*nz)>.8*scale)continue;
