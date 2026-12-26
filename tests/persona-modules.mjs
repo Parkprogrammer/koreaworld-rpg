@@ -35,6 +35,7 @@ import {
   computeCorpusSha256,
   decodeCompactPersona,
   decodeCompactCorpus,
+  hasForbiddenKeysInJsonText,
   composePersona,
 } from '../research/seoulsim/society/persona-modules/index.mjs';
 import { detectPii } from '../scripts/import-kr-personas.mjs';
@@ -574,6 +575,310 @@ for (const s of [dirtyNarr.persona, dirtyNarr.professional, dirtyNarr.dailyCivic
   assert.equal(LONE_SURROGATE_RE.test(s), false, 'lone surrogate must be scrubbed');
   assert.equal(/[\x00-\x1f\x7f-\x9f\ufeff]/.test(s), false, 'control chars must be scrubbed');
 }
+
+// =========================================================================
+// Section 7: Iteration 2 Regression Suite (Prose, Josa, PGM & Codec Hardening)
+// =========================================================================
+const CHAR_EN_DASH = String.fromCharCode(0x2013);
+const CHAR_EM_DASH = String.fromCharCode(0x2014);
+const CHAR_MID_DOT = String.fromCharCode(0x00b7);
+
+// 7a. Korean josa 으로서/로서 and 으로/로 rules
+assert.equal(josa('서울', '으로서/로서'), '서울로서', 'ㄹ batchim takes 로서');
+assert.equal(josa('직원', '으로서/로서'), '직원으로서', 'ㄴ batchim takes 으로서');
+assert.equal(josa('기사', '으로서/로서'), '기사로서', 'vowel takes 로서');
+assert.equal(josa('기사', '으로/로'), '기사로', 'vowel takes 로');
+assert.equal(josa('경영인', '으로서/로서'), '경영인으로서', 'ㄴ batchim takes 으로서');
+
+const INFO_HOBBY_LIST = ['부동산관심', '주식투자', '자격증', '어학공부', '육아커뮤니티'];
+function lastHangulJong(word) {
+  const ch = word.trim().slice(-1);
+  const code = ch.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28;
+  return 0;
+}
+
+const WHITE_COLLAR = new Set(['관리자', '전문가', '사무']);
+const KSIC_MACHINE = new Set(['UTIL', 'MFG', 'CON', 'TRANS', 'BIZ']);
+const KSIC_CRAFT = new Set(['UTIL', 'MFG', 'CON', 'TRADE', 'FOOD', 'PERS']);
+const KSIC_BAD_SALES = new Set(['CON', 'PRO', 'PUB', 'EDU', 'HEALTH']);
+
+for (const p of personas) {
+  const { persona: tp, professional: tpr, dailyCivic: td } = p.narratives;
+
+  // Complete sentence termination across all 3 facets (zero mid-sentence truncation)
+  assert.match(tp, /(다|요|까)\.$/, `${p.id}: persona prose truncated: ${tp}`);
+  assert.match(tpr, /(다|요|까)\.$/, `${p.id}: professional prose truncated: ${tpr}`);
+  assert.match(td, /(다|요|까)\.$/, `${p.id}: dailyCivic prose truncated: ${td}`);
+
+  // Template fluency invariants
+  assert.equal(/에서 \d+인 맞벌이 가구의/.test(tp), false, `${p.id}: verbless dual_income phrase: ${tp}`);
+  assert.equal(/학력의 배경의/.test(tp), false, `${p.id}: double-genitive edu phrase: ${tp}`);
+  assert.equal(/사는.*사는/.test(tp), false, `${p.id}: duplicate 사는: ${tp}`);
+  assert.equal(/지내는.*지내는/.test(tp), false, `${p.id}: duplicate 지내는: ${tp}`);
+  assert.equal(/기를 이룬다/.test(tpr), false, `${p.id}: awkward 기를 이룬다: ${tpr}`);
+  for (const ih of INFO_HOBBY_LIST) {
+    assert.equal(
+      new RegExp(`${ih}[을를] 즐긴다|${ih}[을를] 즐기며`).test(tp),
+      false,
+      `${p.id}: info hobby paired with 즐긴다: ${tp}`,
+    );
+  }
+
+  // Zero invalid 으로서/로서 in professional prose
+  for (const m of tpr.matchAll(/([가-힣]+)(으?로서)\b/g)) {
+    const j = lastHangulJong(m[1]);
+    const exp = (j === 0 || j === 8) ? '로서' : '으로서';
+    assert.equal(m[2], exp, `${p.id}: bad 으로서/로서 in ${m[0]}: ${tpr}`);
+  }
+
+  // Interview household & work josa coherence
+  const iv = synthesizeInterview(p);
+  const qMap = Object.fromEntries(iv.questions.map(q => [q.q, q.a]));
+  if (p.fz === 1) {
+    assert.equal(qMap.household.includes('가족과'), false, `${p.id}: solo household interview mentions 가족과`);
+    assert.equal(qMap.household.includes('(1인)'), false, `${p.id}: solo household interview duplicates (1인)`);
+  }
+  if (p.age >= 35) {
+    assert.equal(qMap.household.includes('1인 청년 가구'), false, `${p.id}: age ${p.age} labeled 1인 청년 가구`);
+  }
+  if (p.employed) {
+    const j = lastHangulJong(p.job);
+    const expP = (j === 0 || j === 8) ? '로' : '으로';
+    assert.ok(qMap.work.includes(p.job + expP), `${p.id}: bad work josa for ${p.job}: ${qMap.work}`);
+  }
+
+  // PGM semantic invariants across all 360 personas
+  if (p.ksco === '농림어업') assert.equal(p.ksicCode, 'UTIL', `${p.id}: 농림어업 must be UTIL`);
+  if (p.ksco === '장치조작') assert.ok(KSIC_MACHINE.has(p.ksicCode), `${p.id}: 장치조작 bad ksic ${p.ksicCode}`);
+  if (p.ksco === '기능원') assert.ok(KSIC_CRAFT.has(p.ksicCode), `${p.id}: 기능원 bad ksic ${p.ksicCode}`);
+  if (p.ksco === '판매') assert.equal(KSIC_BAD_SALES.has(p.ksicCode), false, `${p.id}: 판매 bad ksic ${p.ksicCode}`);
+  if (p.employmentStatus === 'homemaker') {
+    assert.equal(p.maritalStatus, '기혼', `${p.id}: homemaker must be married`);
+    assert.ok(p.fz >= 2, `${p.id}: homemaker cannot be solo`);
+  }
+  if (p.employmentStatus === 'student') {
+    assert.notEqual(p.educationLevel, '중졸이하', `${p.id}: 중졸이하 cannot be student`);
+    assert.notEqual(p.educationLevel, '대학원', `${p.id}: 대학원 cannot be student`);
+    if (p.educationLevel === '대졸') assert.notEqual(p.job, '대학생', `${p.id}: 대졸 cannot be 대학생`);
+  }
+  if (p.housingType === '원룸고시원') {
+    assert.notEqual(p.housingTenure, 'family', `${p.id}: 원룸고시원 cannot be family tenure`);
+    assert.notEqual(p.housingTenure, 'owner', `${p.id}: 원룸고시원 cannot be owner tenure`);
+  }
+  if (p.age >= 75 && p.incomeTier === 'low') {
+    assert.equal(p.hobbies.includes('주식투자'), false, `${p.id}: low-income 75+ cannot have 주식투자`);
+  }
+  if (p.housingTenure === 'owner') {
+    assert.equal(/전세 자금|내 집/.test(p.careerGoal), false, `${p.id}: owner cannot have rent/home-buy goal`);
+  }
+  if (p.fz === 1 || p.maritalStatus === '미혼') {
+    assert.equal(/자녀/.test(p.careerGoal), false, `${p.id}: solo/unmarried cannot have child goal`);
+  }
+  const wfhEv = p.behavioralHistory.find(ev => ev.domain === 'commute' && ev.action === 'remote_wfh');
+  if (wfhEv) {
+    assert.ok(p.employed && WHITE_COLLAR.has(p.ksco), `${p.id}: remote_wfh requires white-collar ksco`);
+  }
+}
+
+// 7b. Obfuscated public-figure blocklist & spec input scrubbing
+for (const obf of [
+  `윤\x00석열`,
+  `윤${CHAR_EM_DASH}석열`,
+  `이${CHAR_MID_DOT}재${CHAR_MID_DOT}명`,
+  `이\u200b재명`,
+]) {
+  assert.equal(isBlockedPublicFigureName(obf), true, `obfuscated name must be blocked: ${JSON.stringify(obf)}`);
+  const rerolled = resolveSafeKoreanName(obf, 1970, '남성', `obf:${obf}`);
+  assert.equal(isBlockedPublicFigureName(rerolled), false);
+  assert.equal(BANNED_PUNCT_RE.test(rerolled), false);
+  const comp = composePersona({ id: 'obf-test', name: obf }, { modules: ['pgm'] });
+  assert.equal(isBlockedPublicFigureName(comp.name), false);
+  assert.equal(BANNED_PUNCT_RE.test(comp.name), false);
+}
+
+const dirtySpecRes = composePersona(
+  {
+    id: `dirty${CHAR_EM_DASH}${CHAR_MID_DOT}\uD800\x07id`,
+    name: `김${CHAR_EN_DASH}${CHAR_EM_DASH}\uD800민`,
+    sido: '서울',
+    sigunguType: `bad${CHAR_EM_DASH}type`,
+  },
+  { modules: ['pgm'] },
+);
+assert.equal(BANNED_PUNCT_RE.test(dirtySpecRes.id), false, 'spec id must be scrubbed');
+assert.equal(LONE_SURROGATE_RE.test(dirtySpecRes.id), false, 'spec id lone surrogate must be scrubbed');
+assert.equal(/[\x00-\x1f\x7f-\x9f]/.test(dirtySpecRes.id), false, 'spec id control chars must be scrubbed');
+assert.equal(BANNED_PUNCT_RE.test(dirtySpecRes.name), false, 'spec name must be scrubbed');
+assert.equal(LONE_SURROGATE_RE.test(dirtySpecRes.name), false, 'spec name lone surrogate must be scrubbed');
+assert.equal(dirtySpecRes.sigunguType, 'seoul_gu', 'Seoul must always enforce seoul_gu');
+
+const nonSeoulBadSg = composePersona({ id: 'non-seoul-sg', sido: '부산', sigunguType: 'seoul_gu' }, { modules: ['pgm'] });
+assert.notEqual(nonSeoulBadSg.sigunguType, 'seoul_gu', 'non-Seoul cannot use seoul_gu');
+assert.throws(() => composePersona('seed-err', { modules: ['pgm'], seed: 1.5 }), TypeError);
+assert.throws(() => composePersona('seed-err2', { modules: ['pgm'], seed: 'bad' }), TypeError);
+const hostileSetProxy = new Proxy(new Set(), { get() { throw new Error('evil-set-boom'); } });
+assert.throws(() => composePersona('set-proxy', { modules: ['pgm'], usedNames: hostileSetProxy }), TypeError);
+assert.throws(() => resolveSafeKoreanName('김민수', 1990, '남성', 'k', { usedNames: hostileSetProxy }), TypeError);
+
+// 7c. Null-prototype value safety ('toString'/'constructor'/'valueOf') in narrative & codec
+const protoValPersona = {
+  ...structuredClone(personas[0]),
+  housingTenure: 'toString',
+  householdType: 'constructor',
+  incomeTier: 'valueOf',
+};
+const protoValNarr = composeKoreanNarratives(protoValPersona);
+const protoValIv = synthesizeInterview(protoValPersona);
+const protoValPrompt = buildPersonaPrompt(protoValPersona, { style: 'nemotron' });
+for (const s of [
+  protoValNarr.persona,
+  protoValNarr.professional,
+  protoValNarr.dailyCivic,
+  protoValPrompt,
+  ...protoValIv.questions.map(q => q.a),
+  ...Object.values(protoValIv.reflections),
+]) {
+  assert.equal(s.includes('[native code]'), false, `Object.prototype leaked into narrative: ${s}`);
+}
+
+const protoDomainP = structuredClone(personas[0]);
+protoDomainP.behavioralHistory = [{ t: -30, domain: 'toString', action: 'act', outcome: 0.1, magnitude: 0.5 }];
+const protoDomainEnc = encodeCompactCorpus({ ...hydratedCorpus, count: 1, personas: [protoDomainP] });
+assert.equal(protoDomainEnc.dict.eventContexts, undefined, 'toString domain must not intern native function');
+const protoDomainDec = decodeCompactCorpus(protoDomainEnc);
+assert.equal(typeof protoDomainDec.personas[0].behavioralHistory[0].context, 'string');
+assert.equal(protoDomainDec.personas[0].behavioralHistory[0].context, 'general_event');
+
+// 7d. Single-read TOCTOU & hostile valueOf/toString/bh Proxy in narrative-ko.mjs
+let sexReads = 0;
+let narrPersonaReads = 0;
+const toctouBase = structuredClone(personas[0]);
+const toctouTarget = { ...toctouBase };
+Object.defineProperty(toctouTarget, 'sex', {
+  enumerable: true,
+  get() {
+    sexReads += 1;
+    return '여성';
+  },
+});
+toctouTarget.narratives = {
+  get persona() {
+    narrPersonaReads += 1;
+    return narrPersonaReads === 1 ? '정상적인 한국어 페르소나 문장입니다.' : '';
+  },
+  professional: toctouBase.narratives.professional,
+  dailyCivic: toctouBase.narratives.dailyCivic,
+};
+const toctouPrompt = buildPersonaPrompt(toctouTarget, { style: 'nemotron' });
+assert.equal(sexReads, 1, `sex must be read at most once (got ${sexReads})`);
+assert.equal(narrPersonaReads, 1, `narratives.persona must be read at most once (got ${narrPersonaReads})`);
+assert.ok(toctouPrompt.includes('정상적인 한국어 페르소나 문장입니다.'), 'TOCTOU single-read value must be used');
+
+const badValueOfP = { ...structuredClone(personas[0]), age: { valueOf() { throw new Error('raw-val-boom'); } } };
+assert.throws(() => composeKoreanNarratives(badValueOfP), TypeError);
+const badToStringP = { ...structuredClone(personas[0]), name: { toString() { throw new Error('raw-str-boom'); } } };
+assert.throws(() => composeKoreanNarratives(badToStringP), TypeError);
+const badBhProxyP = {
+  ...structuredClone(personas[0]),
+  behavioralHistory: new Proxy([], { get() { throw new Error('raw-bh-boom'); } }),
+};
+assert.throws(() => composeKoreanNarratives(badBhProxyP), TypeError);
+
+// 7e. Codec v2 serialization validation, provenance scrubbing, COMPACT_MAX_BYTES, hostile rawDict, v1-in-v2, rec.n/rec.pr/age, v1 includePrompt, ksicCode=null, JSON key scanner
+assert.throws(
+  () => serializeCompactCorpus({ schema: SCHEMA_V2, dict: {}, personas: [null] }),
+  TypeError,
+  'serializeCompactCorpus must reject personas:[null]',
+);
+const tamperedV2 = structuredClone(parsedV2);
+tamperedV2.personas[0].d = [1, 2];
+assert.throws(() => serializeCompactCorpus(tamperedV2), RangeError, 'serializeCompactCorpus must reject truncated d tuple');
+const bannedV2 = structuredClone(parsedV2);
+bannedV2.personas[0].pr[0] = `서울 ${CHAR_EM_DASH} 테스트`;
+assert.throws(() => serializeCompactCorpus(bannedV2), TypeError, 'serializeCompactCorpus must reject banned punct in pre-tagged v2');
+
+const dirtyMetaCorpus = {
+  ...hydratedCorpus,
+  count: 1,
+  provenance: { note: `source${CHAR_EM_DASH}\uD800\x01` },
+  stratificationSummary: { label: `summary${CHAR_MID_DOT}test` },
+  personas: [personas[0]],
+};
+const cleanMetaSerialized = serializeCompactCorpus(encodeCompactCorpus(dirtyMetaCorpus));
+assert.equal(BANNED_PUNCT_RE.test(cleanMetaSerialized), false, 'provenance/stratificationSummary banned punct must be scrubbed');
+
+// COMPACT_MAX_BYTES enforcement + opt-out
+assert.throws(() => serializeCompactCorpus(encoded1, { maxBytes: 1000 }), RangeError, 'exceeding maxBytes must throw RangeError');
+assert.equal(typeof serializeCompactCorpus(encoded1, { maxBytes: null }), 'string', 'maxBytes: null must allow opting out');
+
+// Direct decodeCompactPersona hostile rawDict / __proto__ / v1-in-v2 / rec.n / rec.pr / age
+const sampleRec = parsedV2.personas[0];
+const hostileDictGet = new Proxy(parsedV2.dict, { get() { throw new Error('dict-get-boom'); } });
+const hostileDictGopd = new Proxy(parsedV2.dict, { getOwnPropertyDescriptor() { throw new Error('dict-gopd-boom'); } });
+const hostileDictKeys = new Proxy(parsedV2.dict, { ownKeys() { throw new Error('dict-keys-boom'); } });
+const hostileDictProto = new Proxy(parsedV2.dict, { getPrototypeOf() { throw new Error('dict-proto-boom'); } });
+for (const hd of [hostileDictGet, hostileDictGopd, hostileDictKeys, hostileDictProto]) {
+  assert.throws(() => decodeCompactPersona(sampleRec, hd, parsedV2), TypeError);
+}
+const protoDict = JSON.parse('{"__proto__":{"pwn":1},"sido":["서울"]}');
+assert.throws(() => decodeCompactPersona(sampleRec, protoDict, parsedV2), TypeError);
+const protoMeta = JSON.parse('{"__proto__":{"pwn":1},"synthetic":true}');
+assert.throws(() => decodeCompactPersona(sampleRec, parsedV2.dict, protoMeta), TypeError);
+
+const smuggledV1InV2 = structuredClone(parsedV2);
+smuggledV1InV2.personas.push({ id: 'smuggled-v1', age: 30 });
+assert.throws(() => decodeCompactCorpus(smuggledV1InV2), TypeError, 'v1 row smuggled inside v2 corpus must be rejected');
+
+for (const badN of ['', null, undefined, 123, {}]) {
+  const badRec = structuredClone(sampleRec);
+  badRec.n = badN;
+  assert.throws(() => decodeCompactPersona(badRec, parsedV2.dict, parsedV2), TypeError);
+}
+const badPrRec = structuredClone(sampleRec);
+badPrRec.pr = [12345, 'a', 'b'];
+assert.throws(() => decodeCompactPersona(badPrRec, parsedV2.dict, parsedV2), TypeError);
+
+for (const badAge of [-5, 125]) {
+  const badAgeRec = structuredClone(sampleRec);
+  badAgeRec.d[0] = badAge;
+  assert.throws(() => decodeCompactPersona(badAgeRec, parsedV2.dict, parsedV2), RangeError);
+}
+
+// v1 includePrompt parity (missing narratives and non-object narratives)
+const v1NoNarr = structuredClone(v1Sample);
+delete v1NoNarr.personas[0].narratives;
+const v1PromptDec = decodeCompactCorpus(v1NoNarr, { includePrompt: true });
+assert.ok(
+  v1PromptDec.personas[0].narratives && typeof v1PromptDec.personas[0].narratives.systemPrompt === 'string' && v1PromptDec.personas[0].narratives.systemPrompt.length > 20,
+  'v1 includePrompt: true must materialize narratives.systemPrompt',
+);
+const v1StrNarr = structuredClone(v1Sample);
+v1StrNarr.personas[0].narratives = 'not-an-object';
+const v1StrNarrDec = decodeCompactCorpus(v1StrNarr, { includePrompt: true });
+assert.equal(Object.hasOwn(v1StrNarrDec.personas[0].narratives, '0'), false, 'v1 non-object narratives must not be spread');
+assert.ok(typeof v1StrNarrDec.personas[0].narratives.systemPrompt === 'string');
+
+// ksicCode === null round-trip & 'F'/'female' sex encoding
+const nullCodeP = structuredClone(personas[0]);
+nullCodeP.employed = true;
+nullCodeP.sex = 'female';
+nullCodeP.ksco = '사무';
+nullCodeP.ksic = '제조';
+nullCodeP.ksicCode = null;
+const nullCodeDec = decodeCompactCorpus(JSON.parse(serializeCompactCorpus(encodeCompactCorpus({
+  ...hydratedCorpus,
+  count: 1,
+  personas: [nullCodeP],
+}))));
+assert.equal(nullCodeDec.personas[0].ksic, '제조');
+assert.equal(nullCodeDec.personas[0].ksicCode, null, 'ksicCode === null must round-trip as null');
+assert.equal(nullCodeDec.personas[0].sex, '여성', 'sex female must encode as 여성');
+
+// hasForbiddenKeysInJsonText escaped quote non-FP & Unicode escape detection
+assert.equal(hasForbiddenKeysInJsonText('{"note\\"toString": 1}'), null, 'escaped quote must not false-positive');
+assert.equal(hasForbiddenKeysInJsonText('{"normal": "__proto__"}'), null, 'value string must not false-positive');
+assert.equal(hasForbiddenKeysInJsonText('{"\\u005f\\u005fproto\\u005f\\u005f": {"polluted": 1}}'), '__proto__', 'Unicode-escaped __proto__ key must be caught');
 
 const elapsedMs = Date.now() - t0;
 console.log(

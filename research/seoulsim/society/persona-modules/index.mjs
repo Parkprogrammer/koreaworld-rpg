@@ -58,6 +58,20 @@ function parseModulesOption(rawModules) {
   return selected;
 }
 
+const BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']', 'g');
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f-\x9f\ufeff]/g;
+const ZERO_WIDTH_RE = /[\u200B-\u200D\uFEFF]/g;
+
+function scrubSpecId(raw) {
+  let out = typeof raw.toWellFormed === 'function' ? raw.toWellFormed() : raw;
+  return out
+    .replace(ZERO_WIDTH_RE, '')
+    .replace(CONTROL_CHAR_RE, '')
+    .replace(BANNED_PUNCT_RE, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function parseSeedOrSpec(rawInput) {
   if (typeof rawInput === 'number') {
     if (!Number.isFinite(rawInput)) {
@@ -67,11 +81,11 @@ function parseSeedOrSpec(rawInput) {
     return { slot: { id: `kr-p-${String(Math.abs(seed) % 1000).padStart(3, '0')}`, seed }, seed };
   }
   if (typeof rawInput === 'string') {
-    const trimmed = rawInput.trim();
-    if (!trimmed || FORBIDDEN_OBJECT_KEYS.has(trimmed)) {
+    const cleaned = scrubSpecId(rawInput);
+    if (!cleaned || FORBIDDEN_OBJECT_KEYS.has(cleaned)) {
       throw new TypeError('invalid persona id/seed string');
     }
-    return { slot: { id: trimmed, seed: 2026 }, seed: 2026 };
+    return { slot: { id: cleaned, seed: 2026 }, seed: 2026 };
   }
   if (rawInput && typeof rawInput === 'object') {
     const cloned = safeCloneUntrusted(rawInput, { maxDepth: 6, maxNodes: 512 });
@@ -79,9 +93,14 @@ function parseSeedOrSpec(rawInput) {
       throw new TypeError('seedOrSpec cannot be an array');
     }
     if (cloned.id !== undefined) {
-      if (typeof cloned.id !== 'string' || !cloned.id.trim() || FORBIDDEN_OBJECT_KEYS.has(cloned.id.trim())) {
+      if (typeof cloned.id !== 'string') {
         throw new TypeError('invalid spec.id');
       }
+      const cleanedId = scrubSpecId(cloned.id);
+      if (!cleanedId || FORBIDDEN_OBJECT_KEYS.has(cleanedId)) {
+        throw new TypeError('invalid spec.id');
+      }
+      cloned.id = cleanedId;
     }
     const seed = Number.isInteger(cloned.seed) ? cloned.seed : 2026;
     return { slot: cloned, seed };
@@ -130,8 +149,16 @@ export function composePersona(seedOrSpec, rawOpts = {}) {
       else if (k === 'psycheParams') psycheParams = v;
       else if (k === 'kosis') kosis = v;
       else if (k === 'usedNames') {
-        if (v !== undefined && v !== null && !(v instanceof Set)) {
-          throw new TypeError('opts.usedNames must be a Set');
+        if (v !== undefined && v !== null) {
+          let isSet = false;
+          try {
+            isSet = v instanceof Set;
+          } catch {
+            throw new TypeError('hostile opts.usedNames rejected');
+          }
+          if (!isSet) {
+            throw new TypeError('opts.usedNames must be a Set');
+          }
         }
         usedNames = v || null;
       } else {
@@ -148,7 +175,10 @@ export function composePersona(seedOrSpec, rawOpts = {}) {
   }
 
   const { slot, seed: specSeed } = parseSeedOrSpec(seedOrSpec);
-  const seed = Number.isInteger(optsObj.seed) ? optsObj.seed : specSeed;
+  if (optsObj.seed !== undefined && !Number.isInteger(optsObj.seed)) {
+    throw new TypeError('opts.seed must be a finite integer');
+  }
+  const seed = optsObj.seed !== undefined ? optsObj.seed : specSeed;
   const ref = (tables && koreaTargets && psycheParams)
     ? { tables, koreaTargets, psycheParams, kosis }
     : loadReferenceTables();

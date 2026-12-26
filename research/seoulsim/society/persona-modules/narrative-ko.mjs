@@ -26,31 +26,31 @@ export const INTERVIEW_QUESTIONS = Object.freeze([
 const BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']', 'g');
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f-\x9f\ufeff]/g;
 
-const TENURE_KO = Object.freeze({
+const TENURE_KO = Object.freeze(Object.assign(Object.create(null), {
   owner: '자가',
   jeonse: '전세',
   wolse: '월세',
   family: '가족 거주',
-});
+}));
 
-const INCOME_TIER_KO = Object.freeze({
+const INCOME_TIER_KO = Object.freeze(Object.assign(Object.create(null), {
   low: '저소득',
   mid_low: '중하위 소득',
   mid: '중위 소득',
   mid_high: '중상위 소득',
   high: '고소득',
-});
+}));
 
-const HOUSEHOLD_KO = Object.freeze({
+const HOUSEHOLD_KO = Object.freeze(Object.assign(Object.create(null), {
   single_youth: '1인 청년 가구',
   dual_income: '맞벌이 가구',
   single_earner_family: '외벌이 가구',
   single_senior: '1인 어르신 가구',
   multi_gen: '다세대 가구',
   student_jobseeker: '학업 구직 가구',
-});
+}));
 
-const DIGIT_BATCHIM = Object.freeze({
+const DIGIT_BATCHIM = Object.freeze(Object.assign(Object.create(null), {
   '0': 1, // 영
   '1': 8, // 일 (ㄹ)
   '2': 0, // 이
@@ -61,10 +61,15 @@ const DIGIT_BATCHIM = Object.freeze({
   '7': 8, // 칠 (ㄹ)
   '8': 8, // 팔 (ㄹ)
   '9': 0, // 구
-});
+}));
 
 export function sliceUtf16Safe(str, maxLen) {
-  const s = String(str ?? '');
+  let s;
+  try {
+    s = String(str ?? '');
+  } catch {
+    throw new TypeError('hostile string coercion in sliceUtf16Safe');
+  }
   if (!Number.isFinite(maxLen) || maxLen <= 0) return '';
   if (s.length <= maxLen) return s;
   let end = Math.floor(maxLen);
@@ -76,7 +81,12 @@ export function sliceUtf16Safe(str, maxLen) {
 }
 
 export function scrubNarrativeText(raw, maxLen = 260) {
-  let out = String(raw ?? '');
+  let out;
+  try {
+    out = String(raw ?? '');
+  } catch {
+    throw new TypeError('hostile string coercion in scrubNarrativeText');
+  }
   if (typeof out.toWellFormed === 'function') out = out.toWellFormed();
   out = out.replace(BANNED_PUNCT_RE, ',').replace(CONTROL_CHAR_RE, ' ').replace(/\s+/g, ' ').trim();
   if (out.length <= maxLen) return out;
@@ -98,7 +108,12 @@ function fitSentenceCap(raw, maxLen) {
 }
 
 function lastJongseong(word) {
-  const s = String(word ?? '').trim().replace(/[)'"\]}.,!?]+$/, '');
+  let s;
+  try {
+    s = String(word ?? '').trim().replace(/[)'"\]}.,!?]+$/, '');
+  } catch {
+    throw new TypeError('hostile string coercion in lastJongseong');
+  }
   if (!s) return 0;
   const ch = s[s.length - 1];
   const code = ch.charCodeAt(0);
@@ -122,6 +137,8 @@ export function josaOnly(word, pair = '은/는') {
     case '과/와': return hasBatchim ? '과' : '와';
     case '으로/로': return (jong === 0 || jong === 8) ? '로' : '으로';
     case '로/으로': return (jong === 0 || jong === 8) ? '로' : '으로';
+    case '으로서/로서':
+    case '로서/으로서': return (jong === 0 || jong === 8) ? '로서' : '으로서';
     case '이나/나': return hasBatchim ? '이나' : '나';
     case '이랑/랑': return hasBatchim ? '이랑' : '랑';
     default: {
@@ -133,7 +150,12 @@ export function josaOnly(word, pair = '은/는') {
 }
 
 export function josa(word, pair = '은/는') {
-  const w = String(word ?? '').trim();
+  let w;
+  try {
+    w = String(word ?? '').trim();
+  } catch {
+    throw new TypeError('hostile string coercion in josa');
+  }
   if (!w) return '';
   return w + josaOnly(w, pair);
 }
@@ -151,14 +173,24 @@ function safeReadPersona(raw) {
       throw new TypeError(`hostile persona property access at ${key}`);
     }
   };
+  const safeNum = (v, fallback) => {
+    let n;
+    try {
+      n = Number(v);
+    } catch {
+      throw new TypeError('hostile numeric coercion on persona');
+    }
+    return Number.isFinite(n) ? n : fallback;
+  };
 
   const id = scrubNarrativeText(readField(raw, 'id', 'kr-p-000'), 80) || 'kr-p-000';
   const name = scrubNarrativeText(readField(raw, 'name', '시민'), 40) || '시민';
-  const rawAge = Number(readField(raw, 'age', 35));
-  const age = Number.isFinite(rawAge) ? Math.max(18, Math.min(110, Math.round(rawAge))) : 35;
-  const rawBy = Number(readField(raw, 'birthYear', 2026 - age));
-  const birthYear = Number.isFinite(rawBy) ? Math.round(rawBy) : (2026 - age);
-  const sex = readField(raw, 'sex', '남성') === '여성' || readField(raw, 'sex', '') === '여' ? '여성' : '남성';
+  const rawAge = safeNum(readField(raw, 'age', 35), 35);
+  const age = Math.max(18, Math.min(110, Math.round(rawAge)));
+  const rawBy = safeNum(readField(raw, 'birthYear', 2026 - age), 2026 - age);
+  const birthYear = Math.round(rawBy);
+  const rawSex = readField(raw, 'sex', '남성');
+  const sex = (rawSex === '여성' || rawSex === '여' || rawSex === 'F' || rawSex === 'female') ? '여성' : '남성';
   const sido = scrubNarrativeText(readField(raw, 'sido', '서울'), 20) || '서울';
   const rawGu = readField(raw, 'gu', null);
   const gu = typeof rawGu === 'string' && rawGu.trim() ? scrubNarrativeText(rawGu, 24) : null;
@@ -175,26 +207,27 @@ function safeReadPersona(raw) {
   const rawKsicCode = readField(raw, 'ksicCode', null);
   const ksicCode = typeof rawKsicCode === 'string' && rawKsicCode.trim() ? scrubNarrativeText(rawKsicCode, 16) : null;
   const incomeTier = scrubNarrativeText(readField(raw, 'incomeTier', 'mid'), 16) || 'mid';
-  const rawInc = Number(readField(raw, 'incManKrw', 400));
-  const incManKrw = Number.isFinite(rawInc) ? Math.max(0, Math.round(rawInc)) : 400;
+  const rawInc = safeNum(readField(raw, 'incManKrw', 400), 400);
+  const incManKrw = Math.max(0, Math.round(rawInc));
   const householdType = scrubNarrativeText(readField(raw, 'householdType', 'single_youth'), 28) || 'single_youth';
-  const rawFz = Number(readField(raw, 'fz', 1));
-  const fz = Number.isFinite(rawFz) ? Math.max(1, Math.min(10, Math.round(rawFz))) : 1;
+  const rawFz = safeNum(readField(raw, 'fz', 1), 1);
+  const fz = Math.max(1, Math.min(10, Math.round(rawFz)));
   const housingType = scrubNarrativeText(readField(raw, 'housingType', '아파트'), 20) || '아파트';
   const housingTenure = scrubNarrativeText(readField(raw, 'housingTenure', 'wolse'), 16) || 'wolse';
-  const rawDsr = Number(readField(raw, 'dsrRatio', 0.15));
-  const dsrRatio = Number.isFinite(rawDsr) ? Math.max(0, Math.min(1, rawDsr)) : 0.15;
-  const rawWorkH = Number(readField(raw, 'workH', employed ? 40 : 0));
-  const workH = Number.isFinite(rawWorkH) ? Math.max(0, Math.min(80, Math.round(rawWorkH))) : 0;
-  const rawCommH = Number(readField(raw, 'commH', employed ? 0.8 : 0));
-  const commH = Number.isFinite(rawCommH) ? Math.max(0, Math.min(5, Math.round(rawCommH * 100) / 100)) : 0;
+  const rawDsr = safeNum(readField(raw, 'dsrRatio', 0.15), 0.15);
+  const dsrRatio = Math.max(0, Math.min(1, rawDsr));
+  const rawWorkH = safeNum(readField(raw, 'workH', employed ? 40 : 0), 0);
+  const workH = Math.max(0, Math.min(80, Math.round(rawWorkH)));
+  const rawCommH = safeNum(readField(raw, 'commH', employed ? 0.8 : 0), 0);
+  const commH = Math.max(0, Math.min(5, Math.round(rawCommH * 100) / 100));
   const speechRegister = scrubNarrativeText(readField(raw, 'speechRegister', '해요체'), 16) || '해요체';
 
   const readStringArray = (arrVal, fallbackArr) => {
     try {
       if (!Array.isArray(arrVal)) return fallbackArr.slice();
+      const len = arrVal.length;
       const out = [];
-      for (let i = 0; i < arrVal.length && out.length < 6; i++) {
+      for (let i = 0; i < len && out.length < 6; i++) {
         if (!Object.hasOwn(arrVal, i)) continue;
         const item = scrubNarrativeText(arrVal[i], 32);
         if (item) out.push(item);
@@ -223,21 +256,17 @@ function safeReadPersona(raw) {
   };
   if (rawPsy && typeof rawPsy === 'object') {
     const rawB5 = readField(rawPsy, 'b5', null);
-    const numOr = (v, d) => {
-      const n = Number(v);
-      return Number.isFinite(n) ? n : d;
-    };
     psyche = {
       b5: {
-        O: numOr(readField(rawB5, 'O', 0), 0),
-        C: numOr(readField(rawB5, 'C', 0), 0),
-        E: numOr(readField(rawB5, 'E', 0), 0),
-        A: numOr(readField(rawB5, 'A', 0), 0),
-        N: numOr(readField(rawB5, 'N', 0), 0),
+        O: safeNum(readField(rawB5, 'O', 0), 0),
+        C: safeNum(readField(rawB5, 'C', 0), 0),
+        E: safeNum(readField(rawB5, 'E', 0), 0),
+        A: safeNum(readField(rawB5, 'A', 0), 0),
+        N: safeNum(readField(rawB5, 'N', 0), 0),
       },
-      jeong: Math.round(numOr(readField(rawPsy, 'jeong', 52), 52)),
-      nunchi: Math.round(numOr(readField(rawPsy, 'nunchi', 50), 50)),
-      lifeSat: numOr(readField(rawPsy, 'lifeSat', 6.4), 6.4),
+      jeong: Math.round(safeNum(readField(rawPsy, 'jeong', 52), 52)),
+      nunchi: Math.round(safeNum(readField(rawPsy, 'nunchi', 50), 50)),
+      lifeSat: safeNum(readField(rawPsy, 'lifeSat', 6.4), 6.4),
       lonely: Boolean(readField(rawPsy, 'lonely', false)),
       stress: Boolean(readField(rawPsy, 'stress', false)),
       iso: Boolean(readField(rawPsy, 'iso', false)),
@@ -247,19 +276,15 @@ function safeReadPersona(raw) {
   }
 
   const rawBr = readField(raw, 'boundedRationality', null);
-  const numOr = (v, d) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : d;
-  };
   const boundedRationality = rawBr && typeof rawBr === 'object'
     ? {
-        lossAversionLambda: numOr(readField(rawBr, 'lossAversionLambda', 2.15), 2.15),
-        statusQuoBias: numOr(readField(rawBr, 'statusQuoBias', 0.48), 0.48),
-        decoySensitivity: numOr(readField(rawBr, 'decoySensitivity', 0.44), 0.44),
-        presentBiasBeta: numOr(readField(rawBr, 'presentBiasBeta', 0.80), 0.80),
-        longRunDiscountDelta: numOr(readField(rawBr, 'longRunDiscountDelta', 0.94), 0.94),
-        priceElasticity: numOr(readField(rawBr, 'priceElasticity', -1.05), -1.05),
-        socialDesirabilityBias: numOr(readField(rawBr, 'socialDesirabilityBias', 0.34), 0.34),
+        lossAversionLambda: safeNum(readField(rawBr, 'lossAversionLambda', 2.15), 2.15),
+        statusQuoBias: safeNum(readField(rawBr, 'statusQuoBias', 0.48), 0.48),
+        decoySensitivity: safeNum(readField(rawBr, 'decoySensitivity', 0.44), 0.44),
+        presentBiasBeta: safeNum(readField(rawBr, 'presentBiasBeta', 0.80), 0.80),
+        longRunDiscountDelta: safeNum(readField(rawBr, 'longRunDiscountDelta', 0.94), 0.94),
+        priceElasticity: safeNum(readField(rawBr, 'priceElasticity', -1.05), -1.05),
+        socialDesirabilityBias: safeNum(readField(rawBr, 'socialDesirabilityBias', 0.34), 0.34),
       }
     : {
         lossAversionLambda: 2.15,
@@ -283,17 +308,35 @@ function safeReadPersona(raw) {
 
   const rawBh = readField(raw, 'behavioralHistory', null);
   const behavioralHistory = [];
-  if (Array.isArray(rawBh)) {
-    for (let i = 0; i < rawBh.length && i < 12; i++) {
-      if (!Object.hasOwn(rawBh, i)) continue;
-      const ev = rawBh[i];
-      if (!ev || typeof ev !== 'object') continue;
+  let bhIsArray = false;
+  try {
+    bhIsArray = Array.isArray(rawBh);
+  } catch {
+    throw new TypeError('hostile behavioralHistory access on persona');
+  }
+  if (bhIsArray) {
+    let bhLen;
+    try {
+      bhLen = rawBh.length;
+    } catch {
+      throw new TypeError('hostile behavioralHistory length on persona');
+    }
+    for (let i = 0; i < bhLen && i < 12; i++) {
+      let hasIdx;
+      let ev;
+      try {
+        hasIdx = Object.hasOwn(rawBh, i);
+        if (hasIdx) ev = rawBh[i];
+      } catch {
+        throw new TypeError(`hostile behavioralHistory[${i}] access on persona`);
+      }
+      if (!hasIdx || !ev || typeof ev !== 'object') continue;
       behavioralHistory.push({
-        t: numOr(readField(ev, 't', 0), 0),
+        t: safeNum(readField(ev, 't', 0), 0),
         domain: scrubNarrativeText(readField(ev, 'domain', 'spending'), 20),
         action: scrubNarrativeText(readField(ev, 'action', 'maintain_budget'), 32),
-        outcome: numOr(readField(ev, 'outcome', 0), 0),
-        magnitude: numOr(readField(ev, 'magnitude', 0.5), 0.5),
+        outcome: safeNum(readField(ev, 'outcome', 0), 0),
+        magnitude: safeNum(readField(ev, 'magnitude', 0.5), 0.5),
       });
     }
   }
@@ -353,7 +396,7 @@ function placePhrase(p) {
 }
 
 function housingPhrase(p) {
-  const ten = TENURE_KO[p.housingTenure] || '월세';
+  const ten = Object.hasOwn(TENURE_KO, p.housingTenure) ? TENURE_KO[p.housingTenure] : '월세';
   if (p.housingTenure === 'family') {
     return p.age <= 32 ? `부모님 댁 ${p.housingType}` : `가족 명의 ${p.housingType}`;
   }
@@ -365,13 +408,13 @@ function livingPhrase(p) {
     return p.age >= 60 ? '혼자 지내는' : '혼자 사는';
   }
   if (p.householdType === 'student_jobseeker') return `${p.fz}인 가족과 함께 사는`;
-  if (p.householdType === 'dual_income') return `${p.fz}인 맞벌이 가구의`;
+  if (p.householdType === 'dual_income') return `${p.fz}인 맞벌이 가구를 꾸린`;
   if (p.householdType === 'multi_gen') return `${p.fz}인 다세대 가족과 사는`;
   return `${p.fz}인 가구를 꾸린`;
 }
 
 function shortEducationPhrase(edu) {
-  if (edu === '중졸이하') return '중등 학력의';
+  if (edu === '중졸이하') return '중등 학력';
   if (edu === '고졸') return '고졸';
   if (edu === '전문대졸') return '전문대 출신';
   if (edu === '대학원') return '대학원 출신';
@@ -382,36 +425,50 @@ const INFO_HOBBIES = new Set(['부동산관심', '주식투자', '자격증', '�
 const ACTIVE_HOBBIES = new Set(['등산', '러닝', '헬스', '골프', '축구', '요가', '자전거', '수영', '캠핑', '낚시']);
 
 function hobbyClause(h0, h1, variant) {
+  const idx = variant >>> 0;
   if (INFO_HOBBIES.has(h0)) {
     if (INFO_HOBBIES.has(h1)) {
       const opts = [
         `평소 ${josa(h0, '와/과')} ${h1} 흐름을 꾸준히 살핀다.`,
         `틈날 때마다 ${josa(h0, '와/과')} ${h1} 정보를 챙기며 계획을 세운다.`,
       ];
-      return opts[variant % opts.length];
+      return opts[idx % opts.length];
     }
     const opts = [
       `틈날 때마다 ${h0} 소식을 챙기며 일상을 설계한다.`,
       `평소 ${h0} 흐름을 살피고 ${josa(h1, '으로/로')} 숨을 돌린다.`,
       `여가에는 ${h0} 정보를 읽고 ${josa(h1, '을/를')} 가까이한다.`,
     ];
-    return opts[variant % opts.length];
+    return opts[idx % opts.length];
   }
   if (ACTIVE_HOBBIES.has(h0)) {
-    const opts = [
-      `주말이면 ${josa(h0, '으로/로')} 몸을 풀며 체력을 챙긴다.`,
-      `쉬는 날에는 ${josa(h0, '와/과')} ${josa(h1, '을/를')} 즐기며 활력을 얻는다.`,
-      `틈날 때마다 ${josa(h0, '을/를')} 꾸준히 하며 일상의 리듬을 지킨다.`,
-    ];
-    return opts[variant % opts.length];
+    const opts = INFO_HOBBIES.has(h1)
+      ? [
+          `주말이면 ${josa(h0, '으로/로')} 몸을 풀며 체력을 챙긴다.`,
+          `쉬는 날에는 ${josa(h0, '을/를')} 즐기고 ${h1} 정보도 챙긴다.`,
+          `틈날 때마다 ${josa(h0, '을/를')} 꾸준히 하며 일상의 리듬을 지킨다.`,
+        ]
+      : [
+          `주말이면 ${josa(h0, '으로/로')} 몸을 풀며 체력을 챙긴다.`,
+          `쉬는 날에는 ${josa(h0, '와/과')} ${josa(h1, '을/를')} 즐기며 활력을 얻는다.`,
+          `틈날 때마다 ${josa(h0, '을/를')} 꾸준히 하며 일상의 리듬을 지킨다.`,
+        ];
+    return opts[idx % opts.length];
   }
-  const opts = [
-    `주말이면 ${josa(h0, '으로/로')} 일상의 숨을 고른다.`,
-    `쉬는 날에는 ${josa(h0, '와/과')} ${josa(h1, '을/를')} 즐긴다.`,
-    `평소 ${josa(h0, '을/를')} 가까이하며 소소한 활력을 찾는다.`,
-    `한가한 저녁이면 ${josa(h0, '으로/로')} 하루를 차분히 정리한다.`,
-  ];
-  return opts[variant % opts.length];
+  const opts = INFO_HOBBIES.has(h1)
+    ? [
+        `주말이면 ${josa(h0, '으로/로')} 일상의 숨을 고른다.`,
+        `쉬는 날에는 ${josa(h0, '을/를')} 즐기고 ${h1} 소식도 살핀다.`,
+        `평소 ${josa(h0, '을/를')} 가까이하며 소소한 활력을 찾는다.`,
+        `한가한 저녁이면 ${josa(h0, '으로/로')} 하루를 차분히 정리한다.`,
+      ]
+    : [
+        `주말이면 ${josa(h0, '으로/로')} 일상의 숨을 고른다.`,
+        `쉬는 날에는 ${josa(h0, '와/과')} ${josa(h1, '을/를')} 즐긴다.`,
+        `평소 ${josa(h0, '을/를')} 가까이하며 소소한 활력을 찾는다.`,
+        `한가한 저녁이면 ${josa(h0, '으로/로')} 하루를 차분히 정리한다.`,
+      ];
+  return opts[idx % opts.length];
 }
 
 export function composeKoreanNarratives(rawPersona, opts = {}) {
@@ -420,6 +477,8 @@ export function composeKoreanNarratives(rawPersona, opts = {}) {
   const v1 = hashStr(seedKey + ':n1');
   const v2 = hashStr(seedKey + ':n2');
   const v3 = hashStr(seedKey + ':n3');
+  const v4 = hashStr(seedKey + ':n4');
+  const hVariant = ((v4 ^ (v4 >>> 16)) >>> 0);
 
   const place = placePhrase(p);
   const house = housingPhrase(p);
@@ -438,15 +497,15 @@ export function composeKoreanNarratives(rawPersona, opts = {}) {
   // 1. persona (2 natural Korean sentences, target 95-118 chars, cap 125 chars)
   const s1Templates = [
     `${p.birthYear}년생 ${p.name}${josaOnly(p.name, '은/는')} ${place} ${house}에서 ${living} ${edu} ${p.maritalStatus} 시민이다.`,
-    `${place} ${house}에 사는 ${p.birthYear}년생 ${p.name}${josaOnly(p.name, '은/는')} ${living} ${edu} ${p.job}이다.`,
+    `${place} ${house}에 자리 잡은 ${p.birthYear}년생 ${p.name}${josaOnly(p.name, '은/는')} ${living} ${edu} ${p.job}이다.`,
     `${p.birthYear}년생 ${edu} ${p.name}${josaOnly(p.name, '은/는')} ${place} ${house}에서 ${living} ${p.maritalStatus} 이웃이다.`,
-    `${place} ${house}에서 지내는 ${p.birthYear}년생 ${p.name}${josaOnly(p.name, '은/는')} ${living} ${edu} 시민이다.`,
+    `${place} ${house}에 거주하는 ${p.birthYear}년생 ${p.name}${josaOnly(p.name, '은/는')} ${living} ${edu} 시민이다.`,
     `${p.birthYear}년 태어난 ${p.name}${josaOnly(p.name, '은/는')} ${place} ${house}에서 ${living} ${edu} 주민이다.`,
-    `${place} ${house}에 터를 둔 ${p.birthYear}년생 ${p.name}${josaOnly(p.name, '은/는')} ${edu} 배경의 ${p.maritalStatus} ${p.job}이다.`,
+    `${place} ${house}에 터를 둔 ${p.birthYear}년생 ${p.name}${josaOnly(p.name, '은/는')} ${edu} ${p.maritalStatus} ${p.job}이다.`,
   ];
   const s2Lead = (v2 % 3 === 0) ? warmth : tempClause;
   const personaS1 = s1Templates[v1 % s1Templates.length];
-  const personaS2 = `${s2Lead} ${hobbyClause(h0, h1, v1 + v2)}`;
+  const personaS2 = `${s2Lead} ${hobbyClause(h0, h1, hVariant)}`;
   const persona = fitSentenceCap(`${personaS1} ${personaS2}`, 125);
 
   // 2. professional (1-2 natural Korean sentences, target 70-90 chars, cap 95 chars)
@@ -456,15 +515,16 @@ export function composeKoreanNarratives(rawPersona, opts = {}) {
     const proTemplates = [
       `${sector} 분야 ${josa(p.job, '으로/로')} 주 ${p.workH}시간 일하며 ${josa(sk0, '와/과')} ${josa(sk1, '을/를')} 쌓아 ${josa(p.careerGoal, '을/를')} 바라본다.`,
       `하루 ${p.commH}시간 오가며 ${sector} ${josa(p.job, '으로/로')} 일하고 ${josa(sk0, '을/를')} 살려 ${josa(p.careerGoal, '을/를')} 꾀한다.`,
-      `${place} 생활권의 ${sector} ${p.job}로서 ${josa(sk0, '와/과')} ${sk1} 역량을 다지며 ${josa(p.careerGoal, '을/를')} 목표로 삼는다.`,
-      `주 ${p.workH}시간, 통근 ${p.commH}시간 리듬의 ${sector} ${p.job}이며 ${josa(sk0, '으로/로')} ${josa(p.careerGoal, '을/를')} 이룬다.`,
+      `${place} 생활권의 ${sector} ${josa(p.job, '으로서/로서')} ${josa(sk0, '와/과')} ${sk1} 역량을 다지며 ${josa(p.careerGoal, '을/를')} 목표로 삼는다.`,
+      `주 ${p.workH}시간, 통근 ${p.commH}시간 리듬의 ${sector} ${p.job}이며 ${josa(sk0, '으로/로')} ${josa(p.careerGoal, '을/를')} 목표로 한다.`,
       `${sector} ${p.job} 업무에 주 ${p.workH}시간 힘쓰며 ${josa(sk0, '와/과')} ${josa(sk1, '을/를')} 발휘해 ${josa(p.careerGoal, '을/를')} 노린다.`,
     ];
     profRaw = proTemplates[v2 % proTemplates.length];
   } else if (p.employmentStatus === 'student') {
+    const stuTitle = p.job || '대학생';
     const stuTemplates = [
-      `${place}에서 공부하는 ${p.age}세 대학생으로 ${josa(sk0, '와/과')} ${josa(sk1, '을/를')} 익혀 ${josa(p.careerGoal, '을/를')} 준비한다.`,
-      `학업에 집중하는 ${p.age}세 대학생이며 ${josa(sk0, '을/를')} 갈고닦아 ${josa(p.careerGoal, '을/를')} 꿈꾼다.`,
+      `${place}에서 공부하는 ${p.age}세 ${josa(stuTitle, '으로/로')} ${josa(sk0, '와/과')} ${josa(sk1, '을/를')} 익혀 ${josa(p.careerGoal, '을/를')} 준비한다.`,
+      `학업에 집중하는 ${p.age}세 ${stuTitle}이며 ${josa(sk0, '을/를')} 갈고닦아 ${josa(p.careerGoal, '을/를')} 꿈꾼다.`,
       `${place} 캠퍼스 일과 속에 ${josa(sk0, '와/과')} ${josa(sk1, '을/를')} 챙기며 ${josa(p.careerGoal, '을/를')} 다진다.`,
     ];
     profRaw = stuTemplates[v2 % stuTemplates.length];
@@ -492,21 +552,21 @@ export function composeKoreanNarratives(rawPersona, opts = {}) {
   }
   const professional = fitSentenceCap(profRaw, 95);
 
-  // 3. dailyCivic (1-2 natural Korean sentences, target 70-90 chars, cap 95 chars)
+  // 3. dailyCivic (1-2 natural Korean sentences, target 65-88 chars, cap 95 chars)
   let spendNote;
   if (dsrPct >= 28) {
-    spendNote = `월 ${p.incManKrw}만원 소득에 대출 부담 ${dsrPct}%라 지출을 깐깐히 줄이고`;
+    spendNote = `월 ${p.incManKrw}만원 소득에 상환 ${dsrPct}%라 지출을 아끼고`;
   } else if (dsrPct >= 10) {
-    spendNote = `월 ${p.incManKrw}만원 가계에서 상환 부담 ${dsrPct}%를 고려해 소비를 조절하고`;
+    spendNote = `월 ${p.incManKrw}만원에 상환 ${dsrPct}%를 감안해 소비를 조절하고`;
   } else if (p.boundedRationality.lossAversionLambda >= 2.4) {
-    spendNote = `물가 변화에 민감해 월 ${p.incManKrw}만원 안에서 꼼꼼히 아끼고`;
+    spendNote = `물가에 민감해 월 ${p.incManKrw}만원 안에서 꼼꼼히 아끼고`;
   } else {
     spendNote = `월 ${p.incManKrw}만원 선에서 알뜰히 생활비를 맞추고`;
   }
 
   const civicNote = p.psyche.trust
     ? (p.psyche.lonely ? '이웃을 믿지만 만남이 적어 아쉬워하며' : '이웃과 스스럼없이 어울리며')
-    : (p.psyche.lonely ? '혼자 보내는 시간이 많아 신중하게 지내며' : '낯선 일엔 조심스레 다가서며');
+    : (p.psyche.lonely ? '혼자 보내는 시간이 많아 신중히 지내며' : '낯선 일엔 조심스레 다가서며');
   const mediaNote = p.digitalAdoption.genAi2025
     ? '생성형 AI와 숏폼으로 소식을 챙긴다.'
     : p.digitalAdoption.shortForm2025
@@ -518,7 +578,7 @@ export function composeKoreanNarratives(rawPersona, opts = {}) {
     `${spendNote} ${civicNote} ${mediaNote}`,
     `${spendNote} ${h1Label} ${mediaNote}`,
     `${civicNote} ${spendNote} 틈틈이 ${mediaNote}`,
-    `${place} 생활에서 ${spendNote} ${civicNote} ${mediaNote}`,
+    `${place}에서 ${spendNote} ${civicNote} ${mediaNote}`,
   ];
   const dailyCivic = fitSentenceCap(civTemplates[v3 % civTemplates.length], 95);
 
@@ -532,9 +592,13 @@ export function composeKoreanNarratives(rawPersona, opts = {}) {
 export function synthesizeInterview(rawPersona) {
   const p = safeReadPersona(rawPersona);
   const place = p.gu ? `서울 ${p.gu}` : p.sido;
-  const tenureKo = TENURE_KO[p.housingTenure] || '월세';
-  const hhKo = HOUSEHOLD_KO[p.householdType] || '일반 가구';
-  const incTierKo = INCOME_TIER_KO[p.incomeTier] || '중위 소득';
+  const tenureKo = Object.hasOwn(TENURE_KO, p.housingTenure) ? TENURE_KO[p.housingTenure] : '월세';
+  let hhKo = Object.hasOwn(HOUSEHOLD_KO, p.householdType) ? HOUSEHOLD_KO[p.householdType] : '일반 가구';
+  if (p.householdType === 'single_youth' && p.age >= 35) {
+    hhKo = '1인 가구';
+  }
+  const hhDesc = p.fz === 1 ? hhKo : `${hhKo}(${p.fz}인)`;
+  const incTierKo = Object.hasOwn(INCOME_TIER_KO, p.incomeTier) ? INCOME_TIER_KO[p.incomeTier] : '중위 소득';
   const endPolite = p.speechRegister === '하십시오체'
     ? '합니다'
     : p.speechRegister === '서비스경어'
@@ -549,12 +613,14 @@ export function synthesizeInterview(rawPersona) {
   const answers = {
     life: `${place} ${p.age}세(${p.birthYear}년생) ${p.job}, 여가는 ${hobbyStr} 위주로 지내려 ${endPolite}.`,
     housing: `${place} ${tenureKo} ${p.housingType} 거주, DSR 약 ${dsrPct}%라 주거비 변화에 맞춰 살림을 조절합니다.`,
-    household: `${p.maritalStatus} ${hhKo}(${p.fz}인)으로 가족과 생활비 균형을 챙깁니다.`,
+    household: p.fz === 1
+      ? `${p.maritalStatus} ${josa(hhKo, '으로/로')} 혼자 살림과 생활비 균형을 챙깁니다.`
+      : `${p.maritalStatus} ${hhKo}(${p.fz}인)으로 가족과 생활비 균형을 챙깁니다.`,
     commute: p.employed
       ? `하루 ${p.commH}시간 이동, 주 ${p.workH}시간 근무하며 교통비와 시간을 살핍니다.`
       : `고정 출근 없이 낮에 공부나 동네 일과와 건강을 챙깁니다.`,
     work: p.employed
-      ? `${p.ksic || '지역'} 분야 ${p.job}으로 ${skillStr} 역량을 쓰며 월 ${p.incManKrw}만원 수준에서 일합니다.`
+      ? `${p.ksic || '지역'} 분야 ${josa(p.job, '으로/로')} ${skillStr} 역량을 쓰며 월 ${p.incManKrw}만원 수준에서 일합니다.`
       : `${p.job} 상태로 ${skillStr}에 힘쓰며 월 ${p.incManKrw}만원 범위에서 지출을 조절합니다.`,
     social: p.psyche.lonely
       ? `만남이 적어 가끔 외롭지만 동네와 지인 연락을 이어가려 합니다.`
@@ -589,7 +655,7 @@ export function synthesizeInterview(rawPersona) {
       150,
     ),
     sociologist: scrubNarrativeText(
-      `${place} ${p.maritalStatus} ${hhKo}(${p.fz}인), ${p.educationLevel}, ${p.speechRegister}, 사회적 바람직성 ${p.boundedRationality.socialDesirabilityBias}, 신뢰 ${p.psyche.trust ? '높음' : '신중'}.`,
+      `${place} ${p.maritalStatus} ${hhDesc}, ${p.educationLevel}, ${p.speechRegister}, 사회적 바람직성 ${p.boundedRationality.socialDesirabilityBias}, 신뢰 ${p.psyche.trust ? '높음' : '신중'}.`,
       150,
     ),
   };
@@ -621,15 +687,19 @@ export function buildPersonaPrompt(rawPersona, opts = {}) {
   let narratives = null;
   try {
     const rawNarr = rawPersona.narratives;
-    if (rawNarr && typeof rawNarr === 'object'
-      && typeof rawNarr.persona === 'string' && rawNarr.persona.trim()
-      && typeof rawNarr.professional === 'string' && rawNarr.professional.trim()
-      && typeof rawNarr.dailyCivic === 'string' && rawNarr.dailyCivic.trim()) {
-      narratives = {
-        persona: scrubNarrativeText(rawNarr.persona, 160),
-        professional: scrubNarrativeText(rawNarr.professional, 130),
-        dailyCivic: scrubNarrativeText(rawNarr.dailyCivic, 130),
-      };
+    if (rawNarr && typeof rawNarr === 'object' && !Array.isArray(rawNarr)) {
+      const pText = rawNarr.persona;
+      const prText = rawNarr.professional;
+      const dcText = rawNarr.dailyCivic;
+      if (typeof pText === 'string' && pText.trim()
+        && typeof prText === 'string' && prText.trim()
+        && typeof dcText === 'string' && dcText.trim()) {
+        narratives = {
+          persona: scrubNarrativeText(pText, 160),
+          professional: scrubNarrativeText(prText, 130),
+          dailyCivic: scrubNarrativeText(dcText, 130),
+        };
+      }
     }
   } catch {
     throw new TypeError('hostile narratives access in buildPersonaPrompt');
@@ -639,7 +709,7 @@ export function buildPersonaPrompt(rawPersona, opts = {}) {
   }
 
   const place = p.gu ? `서울 ${p.gu}` : p.sido;
-  const tenureKo = TENURE_KO[p.housingTenure] || '월세';
+  const tenureKo = Object.hasOwn(TENURE_KO, p.housingTenure) ? TENURE_KO[p.housingTenure] : '월세';
 
   if (style === 'compact') {
     return scrubNarrativeText(

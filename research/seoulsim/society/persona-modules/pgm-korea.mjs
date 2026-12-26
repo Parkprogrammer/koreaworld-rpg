@@ -238,9 +238,76 @@ export const BLOCKED_POLITICIAN_NAMES = new Set([
   '유관순', '이순신', '신사임당', '김수환',
 ]);
 
+const BANNED_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']', 'g');
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f-\x9f\ufeff]/g;
+const ZERO_WIDTH_RE = /[\u200B-\u200D\uFEFF]/g;
+export const VALID_SIGUNGU_TYPES = Object.freeze(['seoul_gu', 'metro_gu', 'city_si', 'county_gun', 'special_city']);
+const WHITE_COLLAR_KSCO = new Set(['관리자', '전문가', '사무']);
+const KSIC_ALLOWED_MACHINE = new Set(['UTIL', 'MFG', 'CON', 'TRANS', 'BIZ']);
+const KSIC_ALLOWED_CRAFT = new Set(['UTIL', 'MFG', 'CON', 'TRADE', 'FOOD', 'PERS']);
+const KSIC_FORBIDDEN_SALES = new Set(['CON', 'PRO', 'PUB', 'EDU', 'HEALTH']);
+
+function scrubPgmId(raw, fallback) {
+  if (typeof raw !== 'string') return fallback;
+  let out = typeof raw.toWellFormed === 'function' ? raw.toWellFormed() : raw;
+  out = out
+    .replace(ZERO_WIDTH_RE, '')
+    .replace(CONTROL_CHAR_RE, '')
+    .replace(BANNED_PUNCT_RE, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return out || fallback;
+}
+
+function scrubPgmName(raw) {
+  if (typeof raw !== 'string') return '';
+  let out = typeof raw.toWellFormed === 'function' ? raw.toWellFormed() : raw;
+  return out
+    .replace(ZERO_WIDTH_RE, '')
+    .replace(CONTROL_CHAR_RE, '')
+    .replace(BANNED_PUNCT_RE, '')
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+function validateUsedNamesSet(usedNames) {
+  if (usedNames === undefined || usedNames === null) return null;
+  let isSet = false;
+  try {
+    isSet = usedNames instanceof Set;
+  } catch {
+    throw new TypeError('hostile usedNames Set rejected');
+  }
+  if (!isSet) {
+    throw new TypeError('opts.usedNames must be a Set');
+  }
+  return usedNames;
+}
+
+function safeSetHas(setObj, value) {
+  try {
+    return setObj.has(value);
+  } catch {
+    throw new TypeError('hostile usedNames Set.has rejected');
+  }
+}
+
+function safeSetAdd(setObj, value) {
+  try {
+    setObj.add(value);
+  } catch {
+    throw new TypeError('hostile usedNames Set.add rejected');
+  }
+}
+
 export function isBlockedPublicFigureName(name) {
   if (typeof name !== 'string') return false;
-  const compact = name.replace(/\s+/g, '').trim();
+  const s = typeof name.toWellFormed === 'function' ? name.toWellFormed() : name;
+  const compact = s
+    .replace(CONTROL_CHAR_RE, '')
+    .replace(ZERO_WIDTH_RE, '')
+    .replace(/[\s\p{P}\p{S}]+/gu, '')
+    .trim();
   return compact.length > 0 && BLOCKED_POLITICIAN_NAMES.has(compact);
 }
 
@@ -355,11 +422,13 @@ export const CAREER_GOALS_BY_STAGE = Object.freeze({
     '직무 전문성 강화와 전세 자금',
     '실무 역량 확대와 연봉 도약',
     '경력 안착과 내 집 기반 마련',
+    '전문 역량 심화와 자산 안정',
   ]),
   mid_career: Object.freeze([
     '핵심 직책 성장과 주거 안정',
     '가계 부채 축소와 자녀 교육 준비',
     '꾸준한 경력 유지와 노후 저축',
+    '일과 삶의 균형과 전문성 강화',
   ]),
   late_career: Object.freeze([
     '정년 이후 일감과 은퇴 자금 확보',
@@ -643,12 +712,13 @@ export function sampleGenerationalKoreanName(birthYear, sex, key, opts = {}) {
   const normSex = sex === '여성' || sex === '여' || sex === 'F' || sex === 'female' ? '여성' : '남성';
   const cohort = birthCohortForYear(birthYear);
   const givenPool = COHORT_GIVEN_NAMES[cohort][normSex];
-  const usedNames = opts && opts.usedNames instanceof Set ? opts.usedNames : null;
-  const initialCandidate = typeof opts?.initialCandidate === 'string' ? opts.initialCandidate.trim() : null;
+  const usedNames = validateUsedNamesSet(opts?.usedNames);
+  const rawInitial = typeof opts?.initialCandidate === 'string' ? opts.initialCandidate : null;
+  const initialCandidate = rawInitial ? scrubPgmName(rawInitial) : null;
 
-  if (initialCandidate && !isBlockedPublicFigureName(initialCandidate)) {
-    if (!usedNames || !usedNames.has(initialCandidate)) {
-      if (usedNames) usedNames.add(initialCandidate);
+  if (initialCandidate && !isBlockedPublicFigureName(rawInitial) && !isBlockedPublicFigureName(initialCandidate)) {
+    if (!usedNames || !safeSetHas(usedNames, initialCandidate)) {
+      if (usedNames) safeSetAdd(usedNames, initialCandidate);
       return initialCandidate;
     }
   }
@@ -660,16 +730,23 @@ export function sampleGenerationalKoreanName(birthYear, sex, key, opts = {}) {
     const gIdx = hashStr(`${key}${salt}:giv`) % givenPool.length;
     const candidate = SURNAMES[sIdx] + givenPool[gIdx];
     if (isBlockedPublicFigureName(candidate)) continue;
-    if (usedNames && attempt < 64 && usedNames.has(candidate)) continue;
-    if (usedNames) usedNames.add(candidate);
+    if (usedNames && attempt < 64 && safeSetHas(usedNames, candidate)) continue;
+    if (usedNames) safeSetAdd(usedNames, candidate);
     return candidate;
   }
   return `시민${(hashStr(String(key) + ':fallback') % 9000) + 1000}`;
 }
 
 export function resolveSafeKoreanName(candidate, birthYear, sex, key, opts = {}) {
-  const cleaned = typeof candidate === 'string' ? candidate.replace(/\s+/g, '').trim() : '';
-  if (cleaned && !isBlockedPublicFigureName(cleaned)) return cleaned;
+  const usedNames = validateUsedNamesSet(opts?.usedNames);
+  const raw = typeof candidate === 'string' ? candidate : '';
+  const cleaned = scrubPgmName(raw);
+  if (cleaned && !isBlockedPublicFigureName(raw) && !isBlockedPublicFigureName(cleaned)) {
+    if (!usedNames || !safeSetHas(usedNames, cleaned)) {
+      if (usedNames) safeSetAdd(usedNames, cleaned);
+      return cleaned;
+    }
+  }
   return sampleGenerationalKoreanName(birthYear, sex, `${key}:reroll:${cleaned}`, opts);
 }
 
@@ -774,7 +851,7 @@ function sampleMaritalStatus(age, sex, koreaTargets, key) {
   return MARITAL_STATUSES[pickWeighted(w, u01(key + ':mar'))];
 }
 
-function sampleEmploymentAndJob(age, bandIdx, sexIdx, educationLevel, sido, provIdx, isRural, tables, key) {
+function sampleEmploymentAndJob(age, bandIdx, sexIdx, educationLevel, maritalStatus, sido, provIdx, isRural, tables, key) {
   let lfpProb = tables.lfp[sexIdx][bandIdx];
   if (age <= 21) lfpProb *= 0.58;
   else if (age >= 75) lfpProb *= 0.62;
@@ -785,17 +862,52 @@ function sampleEmploymentAndJob(age, bandIdx, sexIdx, educationLevel, sido, prov
     let employmentStatus;
     let job;
     if (age <= 22) {
-      employmentStatus = u01(key + ':nonemp') < 0.78 ? 'student' : 'jobseeker';
-      job = employmentStatus === 'student' ? '대학생' : '취업 준비생';
+      if (educationLevel === '중졸이하' || educationLevel === '대학원') {
+        employmentStatus = 'jobseeker';
+        job = '취업 준비생';
+      } else if (educationLevel === '대졸') {
+        if (u01(key + ':nonemp') < 0.35) {
+          employmentStatus = 'student';
+          job = '대학원생';
+        } else {
+          employmentStatus = 'jobseeker';
+          job = '취업 준비생';
+        }
+      } else if (u01(key + ':nonemp') < 0.78) {
+        employmentStatus = 'student';
+        job = '대학생';
+      } else {
+        employmentStatus = 'jobseeker';
+        job = '취업 준비생';
+      }
     } else if (bandIdx === 0) {
-      employmentStatus = u01(key + ':nonemp') < 0.48 ? 'student' : 'jobseeker';
-      job = employmentStatus === 'student' ? '대학생' : '취업 준비생';
+      if (educationLevel === '중졸이하' || educationLevel === '대학원') {
+        employmentStatus = 'jobseeker';
+        job = '취업 준비생';
+      } else if (educationLevel === '대졸') {
+        if (age <= 26 && u01(key + ':nonemp') < 0.35) {
+          employmentStatus = 'student';
+          job = '대학원생';
+        } else {
+          employmentStatus = 'jobseeker';
+          job = '취업 준비생';
+        }
+      } else if (age <= 26 && u01(key + ':nonemp') < 0.48) {
+        employmentStatus = 'student';
+        job = '대학생';
+      } else {
+        employmentStatus = 'jobseeker';
+        job = '취업 준비생';
+      }
     } else if (bandIdx >= 4) {
       employmentStatus = 'retired';
       job = '은퇴자';
+    } else if (maritalStatus === '기혼' && u01(key + ':nonemp') < 0.60) {
+      employmentStatus = 'homemaker';
+      job = '가사 전담';
     } else {
-      employmentStatus = u01(key + ':nonemp') < 0.60 ? 'homemaker' : 'jobseeker';
-      job = employmentStatus === 'homemaker' ? '가사 전담' : '구직자';
+      employmentStatus = 'jobseeker';
+      job = '구직자';
     }
     return { employed: false, employmentStatus, ksco: null, ksic: null, ksicCode: null, job };
   }
@@ -847,31 +959,51 @@ function sampleEmploymentAndJob(age, bandIdx, sexIdx, educationLevel, sido, prov
   const kscoIdx = pickWeighted(kscoW, u01(key + ':ksco'));
   const ksco = tables.ksco[kscoIdx];
 
-  // Condition KSIC coherently with KSCO & sido
-  const ksicW = tables.ksicSido[provIdx].slice();
+  // Condition KSIC coherently with KSCO & sido (zero incompatible sectors)
+  let ksicIdx;
   if (ksco === '농림어업') {
-    // Boost primary/base sector UTIL (idx 0)
-    ksicW[0] *= 12.0;
-  } else if (ksco === '전문가') {
-    ksicW[6] *= 1.8;  // ICT
-    ksicW[9] *= 1.9;  // PRO
-    ksicW[12] *= 1.8; // EDU
-    ksicW[13] *= 1.7; // HEALTH
-    ksicW[7] *= 1.4;  // FIN
-  } else if (ksco === '서비스') {
-    ksicW[5] *= 2.2;  // FOOD
-    ksicW[13] *= 1.6; // HEALTH
-    ksicW[15] *= 1.9; // PERS
-  } else if (ksco === '판매') {
-    ksicW[3] *= 2.8;  // TRADE
-    ksicW[5] *= 1.3;  // FOOD
-  } else if (ksco === '기능원' || ksco === '장치조작') {
-    ksicW[1] *= 2.0;  // MFG
-    ksicW[2] *= 1.8;  // CON
-    ksicW[4] *= 1.7;  // TRANS
+    // Lock 농림어업 strictly to 기반산업 (UTIL, idx 0)
+    ksicIdx = 0;
+  } else {
+    const ksicW = tables.ksicSido[provIdx].slice();
+    if (ksco === '전문가') {
+      ksicW[6] *= 1.8;  // ICT
+      ksicW[9] *= 1.9;  // PRO
+      ksicW[12] *= 1.8; // EDU
+      ksicW[13] *= 1.7; // HEALTH
+      ksicW[7] *= 1.4;  // FIN
+    } else if (ksco === '서비스') {
+      ksicW[5] *= 2.2;  // FOOD
+      ksicW[13] *= 1.6; // HEALTH
+      ksicW[15] *= 1.9; // PERS
+    } else if (ksco === '판매') {
+      ksicW[3] *= 2.8;  // TRADE
+      ksicW[5] *= 1.3;  // FOOD
+      for (let i = 0; i < ksicW.length; i++) {
+        if (KSIC_FORBIDDEN_SALES.has(tables.ksicCode[i])) ksicW[i] = 0;
+      }
+    } else if (ksco === '기능원') {
+      ksicW[1] *= 2.0;  // MFG
+      ksicW[2] *= 1.8;  // CON
+      ksicW[5] *= 1.3;  // FOOD
+      for (let i = 0; i < ksicW.length; i++) {
+        if (!KSIC_ALLOWED_CRAFT.has(tables.ksicCode[i])) ksicW[i] = 0;
+      }
+    } else if (ksco === '장치조작') {
+      ksicW[1] *= 2.0;  // MFG
+      ksicW[2] *= 1.8;  // CON
+      ksicW[4] *= 1.7;  // TRANS
+      for (let i = 0; i < ksicW.length; i++) {
+        if (!KSIC_ALLOWED_MACHINE.has(tables.ksicCode[i])) ksicW[i] = 0;
+      }
+    }
+    const sumW = ksicW.reduce((a, b) => a + (Number.isFinite(b) && b > 0 ? b : 0), 0);
+    if (sumW > 0) {
+      ksicIdx = pickWeighted(ksicW, u01(key + ':ksic'));
+    } else {
+      ksicIdx = ksco === '판매' ? 3 : 1;
+    }
   }
-
-  const ksicIdx = pickWeighted(ksicW, u01(key + ':ksic'));
   const ksic = tables.ksic[ksicIdx];
   const ksicCode = tables.ksicCode[ksicIdx];
   const job = pickCoherentJob(ksco, ksicCode, key);
@@ -969,7 +1101,8 @@ function sampleHousingTypeAndTenure(sido, sigunguType, age, householdType, fz, e
   const tKey = SIDO_TO_TENURE_KEY[sido] || 'seoul';
   const S = TENURE_SIDO[tKey] || TENURE_NAT;
   const matchRe = HOUSING_TYPE_TO_TENURE_RE[housingType];
-  const T = TENURE_TYPE.find(([re]) => re.test(housingType) || (matchRe && re.source === matchRe.source))?.[1];
+  const T = (matchRe && TENURE_TYPE.find(([re]) => re.source === matchRe.source)?.[1])
+    || TENURE_TYPE.find(([re]) => re.test(housingType))?.[1];
   const base = T ? T.map((v, i) => (v * S[i]) / TENURE_NAT[i]) : S.slice();
 
   const effAge = householdType === 'student_jobseeker' ? Math.min(68, age + 30) : age;
@@ -987,7 +1120,7 @@ function sampleHousingTypeAndTenure(sido, sigunguType, age, householdType, fz, e
   // Hard realism invariants on tenure:
   if (housingType === '원룸고시원') {
     base[0] = 0; // Never owner for 원룸고시원
-    base[3] *= 0.15;
+    base[3] = 0; // Never family tenure for 원룸고시원 (wolse/jeonse only)
   }
   if (age <= 24 && fz === 1) {
     base[0] = 0; // Young 1-person youth rarely own outright
@@ -1122,7 +1255,7 @@ export function sampleRealisticHobbies(p, hobbies, key) {
       if (age < 25 || (incomeTier === 'low' && age < 30)) return 0;
       score = age >= 35 ? 1.8 : 0.9;
     } else if (h === '주식투자') {
-      if (age < 21 || (employmentStatus === 'student' && incomeTier === 'low')) return 0;
+      if (age < 21 || (employmentStatus === 'student' && incomeTier === 'low') || (age >= 75 && incomeTier === 'low')) return 0;
       score = (incomeTier === 'high' || incomeTier === 'mid_high') ? 1.8 : (age >= 28 && age <= 55 ? 1.3 : 0.7);
     } else if (h === '웹툰' || h === '게임') {
       if (age >= 70) return 0;
@@ -1202,7 +1335,13 @@ function sampleSkillsAndGoal(p, key) {
   } else {
     stageKey = 'early_career';
   }
-  const goalPool = CAREER_GOALS_BY_STAGE[stageKey] || CAREER_GOALS_BY_STAGE.mid_career;
+  const baseGoalPool = CAREER_GOALS_BY_STAGE[stageKey] || CAREER_GOALS_BY_STAGE.mid_career;
+  const filteredPool = baseGoalPool.filter((g) => {
+    if (p.housingTenure === 'owner' && /전세 자금|내 집/.test(g)) return false;
+    if ((p.fz === 1 || p.maritalStatus === '미혼') && /자녀/.test(g)) return false;
+    return true;
+  });
+  const goalPool = filteredPool.length > 0 ? filteredPool : ['안정된 일상과 전문성 강화'];
   const careerGoal = goalPool[hashStr(key + ':goal') % goalPool.length];
   return { skills, careerGoal };
 }
@@ -1219,7 +1358,8 @@ export function samplePgmDemographics(slot = {}, ctx = {}) {
   const { tables, koreaTargets, psycheParams, kosis } = ref;
 
   const seed = Number.isInteger(ctx.seed) ? ctx.seed : (Number.isInteger(slot.seed) ? slot.seed : 2026);
-  const id = typeof slot.id === 'string' && slot.id.trim() ? slot.id.trim() : `kr-p-${String(seed).slice(-3)}`;
+  const fallbackId = `kr-p-${String(Math.abs(seed) % 1000).padStart(3, '0')}`;
+  const id = scrubPgmId(slot.id, fallbackId);
   const key = `${seed}:${id}`;
 
   const provIdx = Number.isInteger(slot.provIdx) && slot.provIdx >= 0 && slot.provIdx < tables.provinces.length
@@ -1271,9 +1411,14 @@ export function samplePgmDemographics(slot = {}, ctx = {}) {
     }
   }
 
-  const sigunguType = typeof slot.sigunguType === 'string' && slot.sigunguType
-    ? slot.sigunguType
-    : pickSigunguType(sido, u01(key + ':sgtype'));
+  let sigunguType;
+  if (sido === '서울') {
+    sigunguType = 'seoul_gu';
+  } else if (typeof slot.sigunguType === 'string' && VALID_SIGUNGU_TYPES.includes(slot.sigunguType) && slot.sigunguType !== 'seoul_gu') {
+    sigunguType = slot.sigunguType;
+  } else {
+    sigunguType = pickSigunguType(sido, u01(key + ':sgtype'));
+  }
   const isRural = sigunguType === 'county_gun';
   const isMetro = sido === '서울' || sido === '경기' || sido === '인천';
 
@@ -1283,7 +1428,7 @@ export function samplePgmDemographics(slot = {}, ctx = {}) {
 
   const educationLevel = sampleEducationLevel(age, birthYear, sex, isMetro, key);
   const maritalStatus = sampleMaritalStatus(age, sex, koreaTargets, key);
-  const empInfo = sampleEmploymentAndJob(age, bandIdx, sexIdx, educationLevel, sido, provIdx, isRural, tables, key);
+  const empInfo = sampleEmploymentAndJob(age, bandIdx, sexIdx, educationLevel, maritalStatus, sido, provIdx, isRural, tables, key);
   const { householdType, fz } = sampleHouseholdAndSize(
     age,
     bandIdx,
@@ -1526,7 +1671,7 @@ export function buildPreSimBehavioralHistory(p, br, psycheObj, digital, key) {
   if (!p.employed && p.age >= 65) {
     cmAction = cmU < 0.55 ? 'walk_bike' : 'staggered_transit';
     cmOutcome = 0.22;
-  } else if ((p.ksicCode === 'ICT' || p.ksicCode === 'PRO') && cmU < 0.42) {
+  } else if (p.employed && WHITE_COLLAR_KSCO.has(p.ksco) && (p.ksicCode === 'ICT' || p.ksicCode === 'PRO') && cmU < 0.42) {
     cmAction = 'remote_wfh';
     cmOutcome = 0.35;
   } else if (p.sido !== '서울' && p.incomeTier !== 'low' && cmU < 0.35) {
@@ -1615,6 +1760,11 @@ export function checkPgmRealismInvariants(p) {
   if (isBlockedPublicFigureName(p.name)) {
     violations.push(`${id}: name collides with blocked public figure`);
   }
+  if (!VALID_SIGUNGU_TYPES.includes(p.sigunguType)) {
+    violations.push(`${id}: invalid sigunguType ${p.sigunguType}`);
+  } else if ((p.sido === '서울') !== (p.sigunguType === 'seoul_gu')) {
+    violations.push(`${id}: sido=${p.sido} inconsistent with sigunguType=${p.sigunguType}`);
+  }
   if (!EDUCATION_LEVELS.includes(p.educationLevel)) {
     violations.push(`${id}: invalid educationLevel ${p.educationLevel}`);
   } else {
@@ -1641,8 +1791,8 @@ export function checkPgmRealismInvariants(p) {
   if (!HOUSING_TENURES.includes(p.housingTenure)) {
     violations.push(`${id}: invalid housingTenure ${p.housingTenure}`);
   }
-  if (p.housingType === '원룸고시원' && p.housingTenure === 'owner') {
-    violations.push(`${id}: 원룸고시원 cannot have owner tenure`);
+  if (p.housingType === '원룸고시원' && (p.housingTenure === 'owner' || p.housingTenure === 'family')) {
+    violations.push(`${id}: 원룸고시원 cannot have ${p.housingTenure} tenure`);
   }
   if (p.housingType === '원룸고시원' && p.fz > 1) {
     violations.push(`${id}: 원룸고시원 must have fz === 1`);
@@ -1656,6 +1806,21 @@ export function checkPgmRealismInvariants(p) {
     violations.push(`${id}: family householdType=${p.householdType} must have fz >= 2`);
   }
 
+  if (p.employmentStatus === 'homemaker' && (p.maritalStatus !== '기혼' || p.fz === 1)) {
+    violations.push(`${id}: homemaker must be married multi-person household (maritalStatus=${p.maritalStatus}, fz=${p.fz})`);
+  }
+  if (p.employmentStatus === 'student') {
+    if (p.educationLevel === '중졸이하' || p.educationLevel === '대학원') {
+      violations.push(`${id}: student cannot have educationLevel=${p.educationLevel}`);
+    }
+    if (p.educationLevel === '대졸' && p.job === '대학생') {
+      violations.push(`${id}: 대졸 student cannot have job 대학생`);
+    }
+    if (p.age > 26 && p.job === '대학생') {
+      violations.push(`${id}: age ${p.age} cannot have job 대학생`);
+    }
+  }
+
   if (p.employed) {
     if (!p.ksco || !p.ksic || !p.ksicCode) {
       violations.push(`${id}: employed citizen missing ksco/ksic/ksicCode`);
@@ -1666,8 +1831,27 @@ export function checkPgmRealismInvariants(p) {
     if (p.sido === '서울' && p.ksco === '농림어업') {
       violations.push(`${id}: 서울 cannot have 농림어업`);
     }
+    if (p.ksco === '농림어업' && p.ksicCode !== 'UTIL') {
+      violations.push(`${id}: 농림어업 must be in UTIL sector (got ${p.ksicCode})`);
+    }
+    if (p.ksco === '장치조작' && !KSIC_ALLOWED_MACHINE.has(p.ksicCode)) {
+      violations.push(`${id}: 장치조작 incompatible with ksicCode=${p.ksicCode}`);
+    }
+    if (p.ksco === '기능원' && !KSIC_ALLOWED_CRAFT.has(p.ksicCode)) {
+      violations.push(`${id}: 기능원 incompatible with ksicCode=${p.ksicCode}`);
+    }
+    if (p.ksco === '판매' && KSIC_FORBIDDEN_SALES.has(p.ksicCode)) {
+      violations.push(`${id}: 판매 incompatible with ksicCode=${p.ksicCode}`);
+    }
   } else if (p.ksco !== null || p.ksic !== null || p.ksicCode !== null) {
     violations.push(`${id}: unemployed citizen must have null ksco/ksic/ksicCode`);
+  }
+
+  if (Array.isArray(p.behavioralHistory)) {
+    const hasRemoteWfh = p.behavioralHistory.some(ev => ev && ev.domain === 'commute' && ev.action === 'remote_wfh');
+    if (hasRemoteWfh && (!p.employed || !WHITE_COLLAR_KSCO.has(p.ksco))) {
+      violations.push(`${id}: remote_wfh requires employed white-collar ksco (got ${p.ksco})`);
+    }
   }
 
   if (!Number.isFinite(p.dsrRatio) || p.dsrRatio < 0 || p.dsrRatio > 0.70) {
@@ -1700,7 +1884,7 @@ export function checkPgmRealismInvariants(p) {
     if (p.hobbies.includes('부동산관심') && (p.age < 25 || (p.incomeTier === 'low' && p.age < 30))) {
       violations.push(`${id}: unrealistic hobby 부동산관심`);
     }
-    if (p.hobbies.includes('주식투자') && (p.age < 21 || (p.employmentStatus === 'student' && p.incomeTier === 'low'))) {
+    if (p.hobbies.includes('주식투자') && (p.age < 21 || (p.employmentStatus === 'student' && p.incomeTier === 'low') || (p.age >= 75 && p.incomeTier === 'low'))) {
       violations.push(`${id}: unrealistic hobby 주식투자`);
     }
   }
@@ -1716,6 +1900,13 @@ export function checkPgmRealismInvariants(p) {
   }
   if (typeof p.careerGoal !== 'string' || !p.careerGoal.trim() || p.careerGoal.length > 48) {
     violations.push(`${id}: invalid careerGoal`);
+  } else {
+    if (p.housingTenure === 'owner' && /전세 자금|내 집/.test(p.careerGoal)) {
+      violations.push(`${id}: owner tenure cannot have rent/home-buy goal (${p.careerGoal})`);
+    }
+    if ((p.fz === 1 || p.maritalStatus === '미혼') && /자녀/.test(p.careerGoal)) {
+      violations.push(`${id}: unmarried/solo persona cannot have child goal (${p.careerGoal})`);
+    }
   }
 
   return violations;
