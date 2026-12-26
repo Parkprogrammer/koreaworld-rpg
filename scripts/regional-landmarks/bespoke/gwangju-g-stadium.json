@@ -1445,5 +1445,6 @@
  "i18n": {
   "광주 G스타디움": "G Stadium, Gwangju",
   "경기 광주시": "Gwangju, Gyeonggi"
- }
+ },
+ "openPlot": true
 }

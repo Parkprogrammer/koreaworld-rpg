@@ -1845,5 +1845,6 @@
  "i18n": {
   "인천 문학야구장": "Munhak Ballpark, Incheon",
   "인천 미추홀구": "Michuhol-gu, Incheon"
- }
+ },
+ "openPlot": true
 }

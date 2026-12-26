@@ -1466,5 +1466,6 @@
  "i18n": {
   "김포종합운동장": "Gimpo Stadium",
   "경기 김포시": "Gimpo, Gyeonggi"
- }
+ },
+ "openPlot": true
 }

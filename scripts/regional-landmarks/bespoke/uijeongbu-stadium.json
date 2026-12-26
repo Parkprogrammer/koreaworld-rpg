@@ -1865,5 +1865,6 @@
  "i18n": {
   "의정부종합운동장": "Uijeongbu Stadium",
   "경기 의정부시": "Uijeongbu, Gyeonggi"
- }
+ },
+ "openPlot": true
 }

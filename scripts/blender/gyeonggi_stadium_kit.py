@@ -1,4 +1,5 @@
-"""Athletics stadiums from a few measured rings. Used by the four gen_hero scripts of Gwangju, Uijeongbu, Paju and Gimpo.
+"""Athletics stadiums from a few measured rings. Used by the gen_hero scripts of Gwangju, Uijeongbu, Paju, Gimpo,
+Chuncheon, Cheonan, Nonsan, Gimcheon, Sokcho, Jecheon, Jeju and Gunsan.
 
 Metres, Blender +y north, origin at the pivot of the place. Everything is
 drawn in the turned frame of the pitch (local y along the pitch, `turn` in
@@ -23,7 +24,9 @@ FONT = {'P': '11110 10001 10001 11110 10000 10000 10000', 'A': '01110 10001 1000
         'J': '00111 00010 00010 00010 00010 10010 01100', 'U': '10001 10001 10001 10001 10001 10001 01110',
         'C': '01111 10000 10000 10000 10000 10000 01111', 'I': '01110 00100 00100 00100 00100 00100 01110',
         'T': '11111 00100 00100 00100 00100 00100 00100', 'Y': '10001 10001 01010 00100 00100 00100 00100',
-        ' ': '00000 00000 00000 00000 00000 00000 00000'}
+        'H': '10001 10001 10001 11111 10001 10001 10001', 'N': '10001 11001 10101 10101 10011 10001 10001',
+        'E': '11111 10000 10000 11110 10000 10000 11111', 'O': '01110 10001 10001 10001 10001 10001 01110',
+        'F': '11111 10000 10000 11110 10000 10000 10000', ' ': '00000 00000 00000 00000 00000 00000 00000'}
 
 
 class Placed(Finish):
@@ -184,7 +187,30 @@ class Stadium:
             q = [P(t, 1, -.9), P(t, 1, .15), P(t, .5, .15), P(t, 0, .15), P(t, 0, -.9)]
             self.steel.face(edge, q if flip else q[::-1])
 
-    def ground(self, color, track='b05c48', line='d8cfc6'):
+    def pleats(self, a0, a1, bays, front, high, colors=('eceae3', 'dad8d1'), slope=6.5, fold=1.5):
+        """Tilted sheets between raking masts, folded once in every bay. high: height of the pitch edge."""
+        a0, a1 = radians(a0), radians(a1)
+        P, mid = self.at, (front+1.06)/2
+        H = lambda f: high-slope*(f-front)
+        for i in range(bays):
+            a, b = a0+(a1-a0)*i/bays, a0+(a1-a0)*(i+1)/bays
+            m = (a+b)/2
+            for f0, f1 in ((front, mid), (mid, 1.05)):
+                for p, q, c in ((a, m, colors[0]), (m, b, colors[1])):
+                    hp, hq = (0, fold) if q == m else (fold, 0)
+                    self.steel.face(c, [P(p, f0, H(f0)+hp), P(p, f1, H(f1)+hp), P(q, f1, H(f1)+hq), P(q, f0, H(f0)+hq)])
+            low = lambda t, f: P(t, f, H(f)-.1)
+            self.steel.face('a9adad', [low(a, 1.05), low(a, front), low(b, front), low(b, 1.05)])
+            self.steel.face('e4e2dc', [low(a, front), P(m, front, H(front)+fold), low(b, front)])
+            self.steel.face('e4e2dc', [low(b, 1.05), P(m, 1.05, H(1.05)+fold), low(a, 1.05)])
+            self.glow.box('f4f0e2', *P(m, front+.1)[:2], 1.2, 1.2, high-1.6, high-1.3)
+        for i in range(bays+1):
+            t = a0+(a1-a0)*i/bays
+            beam(self.steel, STEEL, P(t, 1.0, self.top(t)-1), P(t, .97, high+2), .6, .6, (0, 1, 2, 3), False)
+            beam(self.steel, STEEL, P(t, .97, high+1.8), P(t, front+.04, H(front)+.2), .22, .22, (0, 1, 2, 3), False)
+            beam(self.steel, STEEL, P(t, 1.0, H(1)-.5), P(t, front+.01, H(front)-.5), .35, .6, (1, 2, 3), False)
+
+    def ground(self, color, track='b05c48', line='d8cfc6', turf=('5d7f45', '68894e'), verge='6f9562'):
         """Apron, running track, turf and lines of the pitch. Nothing overlaps, so no surface flickers through another."""
         F, n = self.FIELD, 12
         x, y = self.world(self.pitch)
@@ -230,10 +256,10 @@ class Stadium:
                 # between the pitch and the first lane, bent end included
                 side = [(e*35.5, -54), (e*w, -54), (e*37.2, -42.2), (e*37.2, 42.2), (e*w, 54), (e*35.5, 54)]
                 if sg > 0:
-                    stone.face('6f9562', [(*q, F) for q in (side if e > 0 else side[::-1])])
+                    stone.face(verge, [(*q, F) for q in (side if e > 0 else side[::-1])])
         for i in range(12):
             y0 = -54+9*i
-            stone.face('5d7f45' if i % 2 else '68894e', [(-35.5, y0, F), (35.5, y0, F), (35.5, y0+9, F), (-35.5, y0+9, F)])
+            stone.face(turf[i % 2], [(-35.5, y0, F), (35.5, y0, F), (35.5, y0+9, F), (-35.5, y0+9, F)])
 
         def mark(x0, y0, x1, y1):
             stone.face('dfe2da', [(x0, y0, F+.1), (x1, y0, F+.1), (x1, y1, F+.1), (x0, y1, F+.1)])
