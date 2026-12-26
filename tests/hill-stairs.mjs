@@ -56,6 +56,11 @@ assert.ok(Math.hypot(p.x - rail.x, p.z - rail.z) > .3, 'the handrail stops peopl
 const drawn = st.boxes;
 P.x = 5000; await new Promise(r => setTimeout(r, 700));
 assert.equal(S.list.length, 0);
+// Fast flight (globalThis.__koopRush) works out no new tile: back over the hill nothing is built until the flight slows.
+globalThis.__koopRush = true; P.x = 100; await new Promise(r => setTimeout(r, 1300));
+assert.equal(st.flights, 0, 'no stairs are worked out in fast flight');
+globalThis.__koopRush = false; await new Promise(r => setTimeout(r, 1300));
+assert.equal(st.flights, 1, 'the stairs come once the flight slows');
 part.dispose();
 console.log(`hill-stairs: ok (${F.steps.length} treads, ${drawn} boxes)`);
 process.exit(0);
