@@ -133,10 +133,17 @@ async function visit(slot,byTab) {
     if (hover) {
       await page.waitForFunction(()=>window.__game.st.mode==='fly',null,{timeout:10000});
       const pose=await page.evaluate(()=>{
-        const {mode,pos,flyVel,yaw}=window.__game.st;
-        return {mode,alt:pos.y,speed:flyVel.length(),yaw};
+        const {st,manifest:{origin:o}}=window.__game;
+        const fix=()=>({lat:o.lat-st.pos.z/o.kz,lon:o.lon+st.pos.x/o.kx,alt:st.pos.y});
+        // Wind moves a hovering avatar while the phone and receipts are open.
+        // Check the incoming fix now and the outgoing one at the actual save.
+        addEventListener('koop:body-save',()=>{
+          sessionStorage.setItem('test-flight-fix',JSON.stringify(fix()));
+        },{capture:true});
+        return {mode:st.mode,...fix(),speed:st.flyVel.length(),yaw:st.yaw};
       });
       assert.equal(pose.mode,'fly');
+      assert.ok(Math.hypot((pose.lat-native.lat)*111000,(pose.lon-native.lon)*91000)<.1);
       assert.ok(Math.abs(pose.alt-hover.alt)<.01 && pose.speed<.01);
       assert.ok(Math.abs(pose.yaw-hover.yaw)<.001);
       console.log('Resumed above Busan',pose);
@@ -236,11 +243,12 @@ async function visit(slot,byTab) {
     else assert.deepEqual(stamps,firstStamp);
     const delta=JSON.parse(rows[RESUME]);
     if (native) {
-      const error=Math.hypot((delta.lat-native.lat)*111000,(delta.lon-native.lon)*91000);
-      console.log('Distance from last native fix',error,'m');
+      const saved=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('test-flight-fix')));
+      const error=Math.hypot((delta.lat-saved.lat)*111000,(delta.lon-saved.lon)*91000);
+      console.log('Moved in flight',Math.hypot((saved.lat-native.lat)*111000,(saved.lon-native.lon)*91000),'m, save error',error,'m');
       assert.ok(error<.1);
       const airborne=JSON.parse(rows[FLIGHT]);
-      assert.ok(Math.abs(airborne.alt-hover.alt)<.01);
+      assert.ok(Math.abs(airborne.alt-saved.alt)<.01);
     } else {
       assert.ok(Math.hypot((delta.lat-origin.lat)*111000,(delta.lon-origin.lon)*91000)<.1);
       assert.equal(rows[FLIGHT],undefined);
