@@ -8,7 +8,7 @@ import { homeCell, WEEKEND, WORK, sundayWorker, LATE, NIGHT, OUT, WEEKEND_OUT, W
 import { WALK_AGE, WALKERS } from '../scripts/bake-work-hours.mjs';
 import { occOf } from '../public/lib/kr-wage.js';
 import { restoreCensus } from '../public/npc/census-return.js';
-import { censusCitizen, fieldJob, inWorkwear, WEAR_LUNCH, WEAR_TRIP, inSuit, SUIT_DESK, SUIT_OTHER, SUIT_OFF } from '../public/npc/npc-sim.js';
+import { censusCitizen, fieldJob, inWorkwear, WEAR_LUNCH, WEAR_TRIP, inSuit, SUIT_DESK, SUIT_OTHER, SUIT_OFF, ownSurname } from '../public/npc/npc-sim.js';
 import { storyRole } from '../public/npc/npc-story.js';
 import { earns, SEEKING } from '../public/lib/kr-occupation.js';
 
@@ -161,6 +161,15 @@ assert(!unique.has(0));
     assert.equal(share(job,'errand_shop'),0);
   }
   for (const job of ['경리 사무원','한식 조리사','시내버스 운전원','주방 보조원','변호사']) assert(!fieldJob(job) && !share(job,'lunch_local'),job);
+}
+// 한국은 결혼해도 성을 바꾸지 않는다: 아내는 남편 성을 쓰지 않고, 이름과 다른 가족의 성은 그대로다
+{
+  let same=0, kim=0; const row={plan:[],members:3,job:'무직',age:41,anchors:{home:{label:'서울 마포구 합정동'},work:{label:''}}};
+  for (let id=1;id<=8000;id++) { const n=censusCitizen({...row,id,name:'김서연',female:true,spouse:id+1}).displayName; assert.equal(n.slice(1),'서연'); same+=n[0]==='김'; kim+=ownSurname(id,'박하나')[0]==='이'; }
+  assert(same/8000>.2 && same/8000<.26 && kim/8000>.13 && kim/8000<.18,same+' '+kim);
+  assert.equal(censusCitizen({...row,id:5,name:'김서연',female:true}).displayName,'김서연');
+  assert.equal(censusCitizen({...row,id:5,name:'김서준',female:false,spouse:6}).displayName,'김서준');
+  assert.equal(ownSurname(5,'남궁서연').slice(1),'서연'); assert.equal(ownSurname(5,'선우진').slice(1),'우진');
 }
 // 정장이나 재킷은 사무직의 출퇴근길과 점심에 남 45.8 %, 여 36.7 %(잡코리아 2018, 직장인 1,117명). 볼일을 보거나 일하지 않는 사람은 거의 평상복이다
 {

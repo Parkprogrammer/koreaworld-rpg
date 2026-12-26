@@ -174,8 +174,12 @@ export function restHome(plan, id, day = 0) {
   all.push([t, 24, 'home_rest', 'home', 1, 1, 'home_rest']);
   return all;
 }
+// 표본은 아내에게 남편의 성을 적어 두었다(부부 97,538쌍의 성이 모두 같았다). 한국은 결혼해도 성을 바꾸지 않으므로 아내의 성을 성씨 비율대로 다시 뽑는다.
+// 이름은 그대로 두고, 아이는 아버지 성을 따르므로 손대지 않는다. 우연히 같은 성인 부부는 김, 이, 박이 많아 열에 하나쯤 된다
+const TWO_SUR = /^(남궁|황보|제갈|사공|서문|선우(?=..))/;
+export const ownSurname = (id, name) => wpick(SUR, (mix(id, 75) >>> 8) / 16777216) + name.slice(TWO_SUR.test(name) ? 2 : 1);
 export function censusCitizen(r) {
-  const {id,name,age,female,school,anchors,plan} = r;
+  const {id,age,female,school,anchors,plan} = r, name = female && r.spouse ? ownSurname(id, r.name) : r.name;
   const job = school ? JOB[ROLE.STUDENT] : r.work || SEEKING.test(r.job) ? r.job : idleJob(id,age,female,r.members);
   const role = school ? (age<13 ? ROLE.CHILD : ROLE.STUDENT) : r.work ? ROLE.WORKER : job==='대학생' ? ROLE.STUDENT : job==='은퇴' ? ROLE.RETIREE : ROLE.HOMEMAKER;
   const home = anchors.home.label, work = school || r.work ? anchors.work.label : '';
