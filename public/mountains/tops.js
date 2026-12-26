@@ -9,14 +9,14 @@ import { approach, build as trail } from './approach.js';
 import { goals, notice } from './facts.js';
 import { build as hill, gentle } from '../nature/hill-tops.js';
 import { build as plants, stand } from './plants.js';
-import { ALTARS, SHELTERS } from './places.js';
-import { altar, tower, TOWERS } from './drystone.js';
+import { SHELTERS } from './places.js';
+import { tower, TOWERS } from './drystone.js';
 import { deck, mast, oldstele, carving, pebbles } from './extras.js';
 import { build as yard } from './shelters.js';
 import { gate, GATES } from './gates.js';
 const { hypot, abs, round, floor } = Math, G = () => globalThis.__game;
 const EXTRA = { deck, mast, oldstele, carving, pebbles };
-const alone = [...ALTARS.map(a => ({ ...a, make: altar, tones: TONES.n, r: 7 })), ...SHELTERS.map(s => ({ ...s, make: yard, r: 36 })), ...GATES.map(g => ({ ...g, make: gate, r: g.off + 20 }))].map(s => { const [x, z] = xz(s.lat, s.lon); return { ...s, x, z }; });
+const alone = [...SHELTERS.map(s => ({ ...s, make: yard, r: 36 })), ...GATES.map(g => ({ ...g, make: gate, r: g.off + 20 }))].map(s => { const [x, z] = xz(s.lat, s.lon); return { ...s, x, z }; });
 
 /** The ground round (x, z) is there: its chunk is loaded and the collider knows the buildings */
 export function loaded(x, z, r) {

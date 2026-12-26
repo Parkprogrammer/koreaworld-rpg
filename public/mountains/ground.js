@@ -3,11 +3,11 @@
 // How far a top is open follows from what the sources name there (peaks.js): fields of eulalia, azalea or grass, bare rock, a wooded earthen top with a small
 //   clearing round the stone. Above about 1,400 m dwarf scrub takes over from the wood. ESTIMATES: all radii, the ragged edge.
 import { PEAKS, xz } from './peaks.js';
-import { ALTARS, SHELTERS } from './places.js';
+import { SHELTERS } from './places.js';
 import { topOf } from './top-rule.js';
 import { hash } from '../nature/kit.js';
 const { floor, hypot, min, max } = Math, WOOD = 1, OPEN = 2, SCRUB = 5, ROCK = 12, FAR = 420; // classes of the cover grid
-const FIXED = [...ALTARS.map(a => [a, 24]), ...SHELTERS.map(a => [a, 34])].map(([a, open], i) => { const [x, z] = xz(a.lat, a.lon); return { x, z, i, open }; }); // yards and altars: no top is looked for
+const YARDS = SHELTERS.map((a, i) => { const [x, z] = xz(a.lat, a.lon); return { x, z, i, open: 48 }; }); // round the shelters no top is looked for
 /** [bare rock, open ground, scrub] out to these metres from the top */
 export function radii(p) {
   if (p.open) return [0, p.open, p.open + 8];
@@ -15,10 +15,10 @@ export function radii(p) {
   const field = eulalia + azalea + grass > 9 ? 70 : 0, rock = tor > 2 ? sheet + 6 : 0, open = max(field, sheet > 4 ? sheet + 16 : 11);
   return [rock, open, p.ele > 1400 ? max(open + 50, 95) : field ? open + 25 : open + 6];
 }
-export const near = (tx, tz) => [...PEAKS, ...FIXED].filter(p => p.x > tx * 1000 - FAR && p.x < tx * 1000 + 1000 + FAR && p.z > tz * 1000 - FAR && p.z < tz * 1000 + 1000 + FAR);
-/** Changes the cover of one tile in place: n x n samples every `cell` m from (x0, z0). Only wood gives way; roads, water and built ground stay */
-export function paint(list, x0, z0, n, cell, heights, cover) {
-  const H = (x, z) => { const u = min(n - 1.001, max(0, (x - x0) / cell)), v = min(n - 1.001, max(0, (z - z0) / cell)), i = floor(u), j = floor(v), a = u - i, b = v - j, q = j * n + i; return (heights[q] * (1 - a) + heights[q + 1] * a) * (1 - b) + (heights[q + n] * (1 - a) + heights[q + n + 1] * a) * b; };
+export const near = (tx, tz) => [...PEAKS, ...YARDS].filter(p => p.x > tx * 1000 - FAR && p.x < tx * 1000 + 1000 + FAR && p.z > tz * 1000 - FAR && p.z < tz * 1000 + 1000 + FAR);
+/** Changes the cover of one tile in place: n x n samples every `cell` m from (x0, z0). H(x, z): the elevation survey, also beyond the edge, so that neighbouring
+ *  tiles find the same top. Only wood gives way; roads, water and built ground stay */
+export function paint(list, x0, z0, n, cell, H, cover) {
   let changed = 0;
   for (const p of list) {
     const t = p.open ? p : topOf(H, p), [rock, open, scrub] = radii(p), r = scrub + 12, lo = v => max(0, floor(v)), hi = v => min(n - 1, floor(v) + 1);

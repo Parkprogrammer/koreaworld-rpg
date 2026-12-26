@@ -1,4 +1,4 @@
-// Mountains outside Seoul: summits, their name stones and rocks, plants, altars, shelters, the last stretch of the way up. This file is the only one that is
+// Mountains outside Seoul: summits, their name stones and rocks, plants, shelters, the last stretch of the way up. This file is the only one that is
 //   always there; tops.js and what it needs is fetched the first time the player is outside the area of Seoul's own hills. Two modules for the shared mesh
 //   of public/nature/index.js (no draw call of its own), because the way up is drawn from closer by: TOPS and WAYS. createLife (life.js) adds what moves.
 let heavy = null, asked = false;

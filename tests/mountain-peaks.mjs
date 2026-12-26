@@ -13,8 +13,7 @@ import { approach, runs, build as trailBuild } from '../public/mountains/approac
 import { near, paint, radii } from '../public/mountains/ground.js';
 import { look } from '../public/mountains/plants.js';
 import { places } from '../public/mountains/hikers.js';
-import { ALTARS, ALTAR_DROP, SHELTERS } from '../public/mountains/places.js';
-import { altar } from '../public/mountains/drystone.js';
+import { SHELTERS } from '../public/mountains/places.js';
 import { build as yard } from '../public/mountains/shelters.js';
 import { GATES, gate, reading } from '../public/mountains/gates.js';
 import { decodeTerrainOverview } from '../src/chunk-format.js';
@@ -62,9 +61,10 @@ const ok = m => console.log('[PASS] ' + m), O = J('public/chunks/manifest.json')
   ok('placement rule and the line of the way up');
 }
 { // the tall wood gives way on a top, roads and water do not, and nothing changes farther out
-  const n = 105, cell = 10, p = byId.get('hwawang'), tx = Math.floor(p.x / 1000), tz = Math.floor(p.z / 1000), x0 = tx * 1000 - 20, z0 = tz * 1000 - 20, cover = new Uint8Array(n * n).fill(1), heights = new Float32Array(n * n); assert.deepEqual(near(tx, tz), [p]); assert.equal(near(0, 0).length, 0);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { heights[j * n + i] = 700 - .3 * hypot(x0 + i * cell - p.x, z0 + j * cell - p.z); if (i % 9 === 0) cover[j * n + i] = i % 2 ? 0 : 3; } const was = cover.slice(), k = paint(near(tx, tz), x0, z0, n, cell, heights, cover);
-  assert.ok(k > 80 && k < 400, `${k} cells`); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, d = hypot(x0 + i * cell - p.x, z0 + j * cell - p.z); if (was[q] !== 1) assert.equal(cover[q], was[q]); if (d > 160) assert.equal(cover[q], was[q]); if (d < 40) assert.notEqual(cover[q], 1); }
+  const n = 105, cell = 10, p = byId.get('gariwang'), tx = Math.floor(p.x / 1000), tz = Math.floor(p.z / 1000), H = (x, z) => 1500 - .3 * hypot(x - p.x - 60, z - p.z), tile = i => { const x0 = i * 1000 - 20, z0 = tz * 1000 - 20, cover = new Uint8Array(n * n).fill(1); for (let q = 0; q < n * n; q += 9) cover[q] = q % 2 ? 0 : 3; const was = cover.slice(), k = paint(near(i, tz), x0, z0, n, cell, H, cover); return { x0, z0, cover, was, k }; };
+  assert.deepEqual(near(tx, tz), [p]); assert.equal(near(0, 0).length, 0); const A = tile(tx), B = tile(tx + 1); assert.ok(A.k > 80 && A.k < 400 && B.k > 40, `${A.k} and ${B.k} cells`); // the top lies 50 m from the edge of its tile
+  for (const { x0, z0, cover, was } of [A, B]) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, d = hypot(x0 + i * cell - p.x - 60, z0 + j * cell - p.z); if (was[q] !== 1 || d > 130) assert.equal(cover[q], was[q]); else if (d < 70) assert.notEqual(cover[q], 1); }
+  for (let j = 0; j < n; j++) for (let i = 100; i < 105; i++) if (A.was[j * n + i] === 1 && B.was[j * n + i - 100] === 1) assert.equal(A.cover[j * n + i], B.cover[j * n + i - 100], 'both tiles agree on the ground they share');
   for (const p of PEAKS) { const [a, b, c] = radii(p); assert.ok(a <= b && b <= c && c < 140, p.id); }
 }
 { // season, hours, weather
@@ -84,13 +84,12 @@ const ok = m => console.log('[PASS] ' + m), O = J('public/chunks/manifest.json')
   const n = record.next(k, byId.get('jiri').x, byId.get('jiri').z); assert.ok(n && n.id !== 'jiri' && n.listed); for (const p of PEAKS) record.climb(k, p.id, 200); assert.ok(record.climb(k, 'gari', 300).all && record.next(k, 0, 0) === null); assert.ok(JSON.stringify(k).length < 4000, 'small in the save');
   assert.ok(record.onTop({ x: 5, y: 101, z: 0 }, { x: 0, y: 100, z: 0 }) && !record.onTop({ x: 5, y: 300, z: 0 }, { x: 0, y: 100, z: 0 }), 'flying over does not count');
 }
-{ // shelters and altars stand on real footprints of the building map; walking distances are never shorter than the straight line
+{ // shelters stand on real footprints of the building map; walking distances are never shorter than the straight line
   for (const s of SHELTERS) { const [x, z] = xz(s.lat, s.lon), b = readRegion.buildings(x, z, 25)[0]; assert.ok(b && b.w * b.d > 60, s.name); }
-  for (const [x, z] of ALTAR_DROP) assert.ok(readRegion.buildings(x, z, 6).length, 'the box that gives way to an altar'); assert.equal(ALTAR_DROP.length, ALTARS.length);
   const at = new Map([...SHELTERS.map(s => [s.name, xz(s.lat, s.lon)]), ['천왕봉', [byId.get('jiri').x, byId.get('jiri').z]]]);
   for (const s of SHELTERS) for (const [n, km] of s.to) if (at.has(n)) { const d = hypot(at.get(n)[0] - at.get(s.name)[0], at.get(n)[1] - at.get(s.name)[1]) / 1000; assert.ok(d < km && km < d * 2.2, `${s.name} to ${n}: ${km} km walked, ${d.toFixed(2)} km straight`); }
   const W = JSON.stringify(J('public/data/world-static.json')); for (const g of GATES) { const i = W.indexOf(`"npark-${g.k}"`); assert.ok(i > 0, g.k); const t = W.slice(i, i + 260); assert.ok(t.includes(`"lat":${g.lat}`) && t.includes(`"lon":${g.lon}`), g.k); }
-  ok(`${SHELTERS.length} shelters, ${ALTARS.length} altars, ${GATES.length} gates on the map`);
+  ok(`${SHELTERS.length} shelters, ${GATES.length} gates on the map`);
 }
 { // everything can be built on rough ground, in both seasons, inside the allowance of the shared mesh, and nothing hangs or sinks
   const H = (x, z) => 900 + 60 * Math.exp(-(x * x + z * z) / 26000) - .22 * hypot(x, z) + .5 * sin(x * .11) * cos(z * .13), env = { H, cover: () => 1, free: () => true, road: () => null, low: false, bare: false };
@@ -105,7 +104,7 @@ const ok = m => console.log('[PASS] ' + m), O = J('public/chunks/manifest.json')
     if (month === 5 && !p.marked) { const A = approach({ p, x: t.x, z: t.z }, env, goals(p), notice(p, { m: 4, d: 1 })); assert.ok(A.length > 12, p.id); if (p.i % 9 === 0) for (const s of A) run({ ...s, white }, (q, e, o) => build({ ...q, make: s.t ? trailBuild : null }, e, o)); }
   }
   assert.ok(most < CAP * .8, `${who} has ${most} corners`);
-  for (const a of ALTARS) most = max(most, run({ ...a, x: 0, z: 0, tones: TONES.n }, altar)); for (const s of SHELTERS) run({ ...s, x: 0, z: 0 }, yard); for (const d of [{ m: 3, d: 1 }, { m: 7, d: 1 }]) run({ ...GATES[0], x: 0, z: 0, day: d }, gate);
+  for (const s of SHELTERS) run({ ...s, x: 0, z: 0 }, yard); for (const d of [{ m: 3, d: 1 }, { m: 7, d: 1 }]) run({ ...GATES[0], x: 0, z: 0, day: d }, gate);
   ok(`${count} pieces built, at most ${Math.round(most / 3)} triangles on one top (${who})`);
 }
 for (const p of PEAKS) { assert.match(metres(p), /^[\d,]+m$/); for (const [n, d] of goals(p)) assert.ok(n && /km$/.test(d)); assert.equal(typeof told(p), 'string'); }

@@ -9,7 +9,7 @@ float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
 void main() {
   vec2 q = (mod(vAt.xz, 65536.) + uTo * uT * 1.6) * .0022; float a = n(q), b = n(q * 3.1 + a * 1.7), c = a * .6 + b * .4, d = length(vAt.xz - uEye.xz);
   float lit = clamp((n(q + uSun.xz * .22) - a) * 1.6 + .5, 0., 1.), rim = 1. - smoothstep(${(SIZE * .62).toFixed(1)}, ${(SIZE * .98).toFixed(1)}, d), near = smoothstep(30., 240., d + abs(uEye.y - vAt.y));
-  vec3 col = mix(vec3(.60, .66, .76), vec3(1., .93, .86), lit) * (.55 + .5 * c); gl_FragColor = vec4(mix(col, uSky, smoothstep(2500., ${(SIZE * .9).toFixed(1)}, d) * .75), uK * rim * near * smoothstep(.12, .5, c + .25));
+  vec3 col = mix(vec3(.60, .66, .76), vec3(1., .93, .86), lit) * (.5 + .62 * c); gl_FragColor = vec4(mix(col, uSky, smoothstep(2500., ${(SIZE * .9).toFixed(1)}, d) * .45), uK * rim * near * smoothstep(.12, .5, c + .25));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
