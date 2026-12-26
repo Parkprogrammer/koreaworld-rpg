@@ -96,7 +96,7 @@ for (const [b, edge, i, name, kind] of cases) {
       if (r > a + .001 && l < end - .001) assert.ok(hi <= .12 || lo >= 2.1, 'clear doorway ' + name);
       for (const s of own) {
         if (r > s.m - s.half && l < s.m + s.half && hi + y > s.lo && lo + y < s.hi)
-          assert.ok(Math.max(...range(2)) <= .131, 'visible sign ' + name);
+          assert.ok(Math.max(...range(2)) <= .06, 'clear the sign and its backing across bay boundaries ' + name);
       }
     }
   }
