@@ -92,11 +92,13 @@ else totalEmissiveRadiance+=uSfN*diffuseColor.rgb*vec3(1.,.86,.68)*(.10+sfGlow);
 
 export function createStorefronts({ THREE }, scene) {
   const G = () => globalThis.__game, Q = new URLSearchParams(globalThis.location?.search), night = { value: 0 };
-  let here = null, find = null, asked = false, mesh = null, job = null, key = '', dead = false, raf = 0, wait = 0, rev = 0;
+  let here = null, find = null, request = null, mesh = null, job = null, key = '', dead = false, raf = 0, wait = 0, rev = 0;
   const listeners = globalThis.__storefrontsChanged ||= new Set(); // whoever draws things a front replaces
   let known = new Map();
+  const slot = (x, z) => Math.round(x / 2) + ',' + Math.round(z / 2);
+  function changed() { rev++; for (const f of listeners) f(); }
   const stats = globalThis.__storefronts = {
-    bays: 0, triangles: 0, longest: 0, get rev() { return rev; },
+    bays: 0, total: 0, triangles: 0, longest: 0, get rev() { return rev; },
     // Does the bay whose middle is near (x, z) have a front of its own?
     owns(x, z) { for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) for (const p of known.get(Math.round(x / 2) + a + ',' + (Math.round(z / 2) + b)) || []) if (Math.hypot(p[0] - x, p[1] - z) < p[2] * .5) return true; return false; },
   };
@@ -131,9 +133,11 @@ export function createStorefronts({ THREE }, scene) {
   }
   function* build(px, pz, dark, rate) {
     const all = [], g = G(), coll = g.streamer.collider;
+    for (const e of tiles()) { for (const b of yield* baysOf(e)) all.push(b); yield; }
+    // Only the bays that made it through the range and triangle limits
+    // replace ordinary window frames. Never retain a tile in this index.
     const at = new Map();
-    for (const e of tiles()) { for (const b of yield* baysOf(e)) { all.push(b); const k = Math.round(b[0] / 2) + ',' + Math.round(b[1] / 2); at.has(k) ? at.get(k).push(b) : at.set(k, [b]); } yield; }
-    known = at;
+    let moved = false;
     const near = all.map(b => [Math.hypot(b[0] - px, b[1] - pz), b]).filter(([d, b]) => d < RANGE && (px - b[0]) * b[3][4] + (pz - b[1]) * b[3][5] > -9).sort((p, q) => p[0] - q[0]);
     const W = writer(), low = partsOff(g, Q.get('relief')), limit = low ? LOW : LIMIT;
     let count = 0;
@@ -143,6 +147,9 @@ export function createStorefronts({ THREE }, scene) {
       W.put({ x: X, y, z: Z, rx, rz, nx, nz, ky: height / 4.2, ground }, Math.abs(Math.round(mx * 7 + mz * 13)) % 251);
       const can = (a, e) => { const u = X + rx * a + nx * e, v = Z + rz * a + nz * e; return coll.kindAt?.(u, v) !== 1 && !(coll.roofAt?.(u, v, Infinity) > y + 2); };
       front(W, { s: Math.abs(Math.round(mx * 7 + mz * 13)) % 251, ...o }, width, bay, d < NEAR && !low ? 2 : d < MID ? 1 : 0, can, !shopShut(f, i, dark, rate, data?.open));
+      const k = slot(mx, mz), owned = at.get(k);
+      if (!moved && !known.get(k)?.some(p => p[0] === mx && p[1] === mz && p[2] === width)) moved = true;
+      if (owned) owned.push([mx, mz, width]); else at.set(k, [[mx, mz, width]]);
       count++;
       if (W.triangles > limit) break;
       if (!(count & 1)) yield;
@@ -158,7 +165,7 @@ export function createStorefronts({ THREE }, scene) {
     }
     yield;
     const I = n < 65536 ? new Uint16Array(W.I) : new Uint32Array(W.I);
-    return { count, total: all.length, triangles: W.triangles, P, N, C, U, F, I, ox, oz };
+    return { count, at, moved: moved || count !== stats.bays, total: all.length, triangles: W.triangles, P, N, C, U, F, I, ox, oz };
   }
   function show({ count, total, triangles, P, N, C, U, F, I, ox, oz }) {
     if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); }
@@ -170,18 +177,34 @@ export function createStorefronts({ THREE }, scene) {
     mesh = new THREE.Mesh(geo, show.m ||= material(THREE, night)); mesh.name = 'storefronts'; mesh.position.set(ox, 0, oz); mesh.receiveShadow = true; mesh.raycast = () => {};
     scene.add(mesh);
   }
-  const drop = () => { if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh = null; } job = null; key = ''; stats.bays = stats.triangles = 0; };
+  function drop() {
+    if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh = null; }
+    job = null; key = ''; wait = 0;
+    stats.total = stats.bays = stats.triangles = 0;
+    if (known.size) { known.clear(); changed(); }
+  }
+  function leave() {
+    // A generator paused before the first mesh can still hold all the old
+    // district's tiles. Also invalidate any pending wall index fetch.
+    here = find = request = null;
+    read = new WeakMap();
+    drop();
+  }
   function tick(budget = 1.2) {
     const g = G(), p = g?.camera?.position;
     if (dead || !p || !g.streamer?.relief?.tiles) return;
     const at = DISTRICTS.find(({ box: b }) => p.x > b[0] - 120 && p.x < b[1] + 120 && p.z > b[2] - 120 && p.z < b[3] + 120);
-    if (!at) { if (mesh) drop(); return; }
-    if (at !== here) { drop(); here = at; find = null; asked = false; read = new WeakMap(); }
+    if (!at || Q.get('relief') === '0') { if (here) leave(); return; }
+    if (at !== here) { if (here) leave(); here = at; }
     if (!find) {
-      if (!asked) { asked = true; const d = here; Promise.all(d.files.map(f => fetch(new URL(`../data/storefronts/${f}.json`, import.meta.url)).then(r => r.ok ? r.json() : { walls: [] }))).then(j => { if (d === here) find = wallIndex(j); }, () => { if (d === here) asked = false; }); }
+      if (!request) {
+        const loading = request = Promise.all(here.files.map(f => fetch(new URL(`../data/storefronts/${f}.json`, import.meta.url)).then(r => r.ok ? r.json() : { walls: [] })));
+        loading.then(j => {
+          if (request === loading) { request = null; find = wallIndex(j); }
+        }, () => { if (request === loading) request = null; });
+      }
       return;
     }
-    if (Q.get('relief') === '0') { if (mesh) drop(); if (known.size) { known.clear(); rev++; for (const f of listeners) f(); } return; }
     night.value = g.streamer.relief.night?.value ?? 0;
     if (!job && ++wait >= 12) {
       wait = 0;
@@ -193,12 +216,17 @@ export function createStorefronts({ THREE }, scene) {
     const t0 = performance.now();
     do {
       const r = job.run.next();
-      if (r.done) { const was = stats.total; show(r.value); job = null; if (was !== r.value.total) { rev++; for (const f of listeners) f(); } break; }
+      if (r.done) {
+        show(r.value); job = null;
+        known = r.value.at;
+        if (r.value.moved) changed();
+        break;
+      }
     } while (performance.now() - t0 < budget);
     stats.longest = Math.max(stats.longest, performance.now() - t0);
   }
   stats.tick = tick;
   const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); tick(); };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
-  return { tick, get mesh() { return mesh; }, dispose() { dead = true; cancelAnimationFrame?.(raf); drop(); show.m?.dispose(); delete globalThis.__storefronts; } };
+  return { tick, get mesh() { return mesh; }, dispose() { dead = true; cancelAnimationFrame?.(raf); leave(); show.m?.dispose(); delete globalThis.__storefronts; } };
 }

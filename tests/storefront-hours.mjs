@@ -69,6 +69,34 @@ try {
     assert.equal(layer.mesh, late, 'no work while both camera and shutters are still');
     assert.deepEqual(read(0, 1), [true, true]);
   }
+  const stats = globalThis.__storefronts;
+  assert.equal(stats.owns(X - 2, Z), true);
+  const seen = stats.rev;
+  position.x = X + 130; // Still on the same tile, beyond the detailed layer.
+  for (let i = 0; i < 24; i++) layer.tick(Infinity);
+  assert.equal(layer.mesh, null);
+  assert.equal(stats.owns(X - 2, Z), false, 'plain frame returns when the dressed front leaves');
+  assert.ok(stats.rev > seen);
+  position.x = X;
+  setWall(1);
+  // Leave while the first geometry is still being read. It must never be
+  // published when we return in a different light to a different wall.
+  for (let i = 0; i < 12; i++) layer.tick(0);
+  assert.equal(layer.mesh, null);
+  position.set(0, 2, 0);
+  layer.tick();
+  assert.equal(stats.total, 0);
+  assert.equal(stats.owns(X + 2, Z), false);
+  setWall(-1);
+  position.set(X, 1.6, Z + 5);
+  layer.tick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(read(1, 0), [false, true]);
+  assert.equal(stats.owns(X + 2, Z), true);
+  position.set(0, 2, 0);
+  layer.tick();
+  assert.equal(stats.owns(X + 2, Z), false);
+  assert.equal(stats.total, 0);
 } finally {
   layer.dispose();
   globalThis.fetch = previous;
