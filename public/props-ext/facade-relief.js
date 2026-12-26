@@ -7,12 +7,14 @@
 //   bronze aluminium frames is an estimate from its seed.
 //   Beyond it, and from storey 12 up, the painted windows remain, so far streets and tower tops cost nothing extra.
 //   Estimates: recess, sill and frame sizes come from the wall class, not from a survey of each building.
-//   Drawing: one instance per window, two instanced meshes (full parts close by, fewer parts further away).
+//   Drawing: one instance per window, two instanced meshes (full parts close by, fewer parts further away). The picture reads only
+//   those near the view (view-cull.js).
 //   The idea of cutting openings and shading the reveals follows the open bikenyc facade code. Everything here is written anew
 //   for this game's window grid.
 //   The flat ground floors of workshops get their bays from workshop-fronts.js, the brick around converted shop fronts comes from
 //   cafe-fronts.js. Both are drawn by the same two meshes.
 import { bared, cafeFronts, cafePieces } from './cafe-fronts.js';
+import { COARSE, cullToView, texel } from './view-cull.js';
 import { WORK, WORKS, collector, isBay as isWorkBay, workBays } from './workshop-fronts.js';
 export const CELL = 32, STRIDE = 24, FACE = 22;
 // Storeys with real windows. The shader cuts the same ones (fl<12. in the wall shader).
@@ -456,9 +458,20 @@ export function createFacadeRelief({ THREE }, scene) {
       m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !!depth && !i; // past NEAR a reveal's shadow is thinner than a texel
       if (depth) m.customDepthMaterial = depth;
       m.raycast = () => {};
+      // Bars and rails stand 2 to 3 cm in front of the pane: no shadow in a map of 14 cm points (with it 60 to 150
+      // of 680,000 pixels differ, by 5 of 255 at most). The opening and its sill keep theirs.
+      m.onBeforeShadow = (renderer, object, camera, light) => { if (texel(renderer, light) >= COARSE) s.g.setDrawRange(0, TEMPLATE.simple); };
+      m.onAfterShadow = () => s.g.setDrawRange(0, Infinity);
       m.onBeforeRender = () => { seen = true; };
       scene.add(m);
-      return { ...s, m };
+      // x z ax az, y0 y1 recess: the opening, with the depth of the glass, the reach of the sill and the height of a coping round it
+      const [at, rise, , , , bars] = s.at, tint = s.at[3];
+      const cull = cullToView(scene, m, { count: () => s.g.instanceCount, boxOf(i, b) {
+        const o = i * 4, A = at.array, R = rise.array, w = .3 + Math.abs(R[o + 2]) + Math.abs(tint.array[o + 3]), h = .3 + .06 * Math.abs(bars.array[o + 3]);
+        b[0] = Math.min(A[o], A[o] + A[o + 2]) - w; b[3] = Math.max(A[o], A[o] + A[o + 2]) + w; b[2] = Math.min(A[o + 1], A[o + 1] + A[o + 3]) - w; b[5] = Math.max(A[o + 1], A[o + 1] + A[o + 3]) + w;
+        b[1] = Math.min(R[o], R[o + 1]) - h; b[4] = Math.max(R[o], R[o + 1]) + h;
+      } });
+      return { ...s, m, cull };
     });
   }
   // The wall's textures arrive late and its light settings follow the time of day.
@@ -528,7 +541,7 @@ export function createFacadeRelief({ THREE }, scene) {
       c.held = true;
     }
     sets.forEach((set, i) => {
-      set.g.instanceCount = fill[i];
+      set.g.instanceCount = fill[i]; set.cull.changed();
       set.m.visible = fill[i] > 0;
       for (const a of set.at) { a.clearUpdateRanges(); a.addUpdateRange(0, fill[i] * 4); a.needsUpdate = true; }
     });
@@ -648,7 +661,7 @@ export function createFacadeRelief({ THREE }, scene) {
       dead = true; cancelAnimationFrame?.(raf);
       const mask = G()?.streamer?.relief?.mask;
       if (mask) mask.fill(0);
-      for (const s of sets || []) { s.m.removeFromParent(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
+      for (const s of sets || []) { s.cull.dispose(); s.m.removeFromParent(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
       mat?.dispose();
     },
   };

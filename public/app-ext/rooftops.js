@@ -958,6 +958,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     // 거리는 한 번만 재서 정렬(같은 비교값, 안정 정렬이라 순서 같음)
     const bD = [];
     for (const tile of localTiles(px, pz)) for (const r of tile.rows) {
+      if (globalThis.__koopNursery?.(r[1], r[3], .4)) continue; // its own front and yard: props-ext/nurseries.js
       const sign = r[0] === 7, mount = sign && guide.fit?.(r);
       const d = mount ? d2(mount.x, mount.z, px, pz) : d2(r[1], r[3], px, pz);
       if (d < 16e4) {
