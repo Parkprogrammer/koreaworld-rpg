@@ -1,4 +1,5 @@
 import { SEEKING } from '../lib/kr-occupation.js';
+import { occOf } from '../lib/kr-wage.js';
 // Weekday and family-day codes per resident, shared activity lookup. A quarter hour
 // is one tick. Trips occupy the origin and destination halves of the trip.
 export const HOME = 0, WORK = 1, SCHOOL = 2, OUT = 3, LEAVE = 4, ARRIVE = 5, RETURN = 6, BACK = 7, LUNCH = 8, WALK = 9;
@@ -190,6 +191,31 @@ export const JOB_FIT = [[20, 0, 0], [25, -.43, -.05], [30, .25, .48], [40, .25, 
 export const SEEK_FIT = [[20, 1], [25, .46], [30, 1], [40, .85], [50, .92], [60, .76], [200, .225]];
 const roll = (n, k) => { let h = Math.imul(n ^ k, 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35); return (h ^ h >>> 16) >>> 0; };
 const peers = age => age < 35 ? 0 : age < 60 ? 1 : 2; // 일을 빌리는 나이 묶음
+// 농부. 표본에서는 취업자의 0.0 %만 농사를 지었다(조사 4.5 %: 2026년 1 ~ 10월 평균 130만 명, 20대 3.5만, 30대 4.8만, 40대 7.7만, 50대 16.5만, 60세 이상 97.4만).
+//   면, 읍, 구가 없는 시의 동에 사는 사무, 장치조작, 단순노무 일꾼 가운데 [나이 미만, 면, 읍, 동]의 몫이 농부가 된다. 나이별 수와 동에 사는 농가 32.3 %(2025년 농림어업총조사)에
+//   맞췄고, 면과 읍을 나눈 몫은 추정이다. 작목은 농가 비율(논벼와 식량작물 50.9 %, 채소 20.5, 과수 17.1)을 따르고 나머지는 축산과 화훼로 나눴다(추정).
+//   논밭의 위치는 자료에 없어 집에서 200 ~ 900 m 떨어진 곳으로 둔다(추정). 한 집은 같은 땅에서 같은 농사를 짓는다
+export const FARM_FIT = [[20, 0, 0, 0], [30, .16, .08, .02], [40, .13, .07, .015], [50, .16, .08, .017], [60, .28, .14, .033], [200, .95, .55, .17]];
+export const CROPS = [['곡식작물 재배원', .509], ['채소작물 재배원', .714], ['과수작물 재배원', .885], ['육우 사육자', .94], ['화훼작물 재배원', .97], ['돼지 사육자', 1]];
+let dongList, land, crops, canFarm;
+function farm(t, { job, dong }) {
+  if (dong !== dongList) {
+    dongList = dong; land = dong.map(d => /면$/.test(d) ? 1 : /읍$/.test(d) ? 2 : /구\s|^(서울|부산|대구|인천|광주|대전|울산)/.test(d) ? 0 : 3);
+    crops = CROPS.map(([j, u]) => [job.indexOf(j), u]).filter(([j]) => j >= 0);
+    canFarm = job.map(j => !SEEKING.test(j) && /^(사무|장치조작|단순노무)$/.test(occOf(j)));
+  }
+  if (!crops.length) return t;
+  for (let i = 0; i < t.id.length; i++) {
+    const where = land[t.dong[i]], age = t.sexage[i] & 127;
+    if (!where || !t.work[i] || !canFarm[t.job[i]] || roll(t.id[i], 0x3c6ef35f) / 4294967296 >= FARM_FIT.find(r => age < r[0])[where]) continue;
+    const home = t.household[i], u = roll(home, 0x7f4a7c15) / 4294967296, turn = roll(home, 0x19660d) / 4294967296 * 2 * Math.PI, far = 200 + roll(home, 0x3c6ef) % 700;
+    // 집이 있는 타일 안에 머문다: 넘으면 반대쪽 땅으로. 옛 일터 타일의 줄도 같은 땅을 가리킨다
+    const at = (v, d) => { const w = Math.round(v + d); return Math.floor(w / 4000) === Math.floor(v / 4000) ? w : Math.round(v - d); };
+    t.dx[i] = at(t.x[i], far * Math.cos(turn)); t.dz[i] = at(t.z[i], far * Math.sin(turn));
+    t.work[i] = t.home[i]; t.job[i] = crops.find(c => u < c[1])[0];
+  }
+  return t;
+}
 let jobList, borrow, seek, idle;
 function fitJobs(t, jobs) {
   // 구직자의 예전 일과 군 복무는 빌려주지 않고, 병사는 쉬게 하지 않는다
@@ -221,8 +247,8 @@ function fitJobs(t, jobs) {
   }
   return t;
 }
-// jobs: 표본 색인의 직업 이름(meta.job). 주지 않으면 파일에 적힌 그대로다
-export function decodeTile(buf, jobs) {
+// meta: 표본 색인. 주지 않으면 파일에 적힌 그대로다
+export function decodeTile(buf, meta) {
   const n = buf.byteLength / 65;
   if (!Number.isInteger(n)) throw Error('Invalid census tile');
   let offset = 0;
@@ -234,7 +260,7 @@ export function decodeTile(buf, jobs) {
   const [index,id,x,z,dx,dz,household,spouse,mother,father,home,work] = Array.from({length:12}, () => get(Int32Array));
   const [job,dong,school,unit,...chars] = Array.from({length:8}, () => get(Uint16Array));
   const tile = { index,id,x,z,dx,dz,household,spouse,mother,father,home,work,job,dong,school,unit,chars,sexage:get(Uint8Array) };
-  return jobs ? fitJobs(tile, jobs) : tile;
+  return meta ? farm(fitJobs(tile, meta.job), meta) : tile;
 }
 
 export const tileKey = (x,z) => Math.floor(x/8)+'_'+Math.floor(z/8);
