@@ -1,5 +1,6 @@
 // The marked courses of the national park mountains (Seoraksan: Ulsanbawi, Osaek, Cheonbuldong, Hangyeryeong; Hallasan: Seongpanak, Gwaneumsa,
-//   Yeongsil, Eorimok): way posts with the distance left, summit marks, a board at each start. The mapped stairs of the courses stand as stairs with
+//   Yeongsil, Eorimok; Jirisan: Jungsan-ri, Baengmudong, Nogodan; Deogyusan: Gucheondong; Sobaeksan: Cheondong, Eouigok, Huibang; Odaesan:
+//   Sangwonsa; Taebaeksan: Yuilsa, Danggol; Wolchulsan: Cheonhwangsa): way posts with the distance left, summit marks, a board at each start. The mapped stairs of the courses stand as stairs with
 //   rails in hill-walks.js; logs, stone steps and ropes of the plain path come from hill-trails.js as on every hill.
 // Where: public/data/nature/mountain-courses.json (scripts/nature/mountain-courses.py; OpenStreetMap contributors through Overture Maps, ODbL).
 // Facts: the line of each course, the places of the numbered posts and their numbers (설악 01-19), the names and heights of the summits, the

@@ -23,6 +23,29 @@ PARKS = {
         ('yeongsil', '윗세오름', '영실', [(126.4958, 33.3497), (126.5180, 33.3617)]),
         ('eorimok', '윗세오름', '어리목', [(126.4955, 33.3925), (126.5180, 33.3617)])],
         summits=[('백록담', 1947, 126.53568, 33.36094, 'stone'), ('윗세오름', 1700, 126.5180, 33.3617, 'stone')]),
+    'jiri': dict(name='지리산국립공원', box=(127.48, 127.80, 35.26, 35.42), courses=[
+        ('jungsanri', '천왕봉', '중산리', [(127.74927, 35.30409), (127.73059, 35.33695)]),
+        ('baengmudong', '천왕봉', '백무동', [(127.67961, 35.35856), (127.72105, 35.33543), (127.73059, 35.33695)]),
+        ('nogodan', '노고단', '성삼재', [(127.51077, 35.30631), (127.53213, 35.29371)])],
+        summits=[('천왕봉', 1915, 127.73059, 35.33695, 'stone'), ('노고단', 1507, 127.53213, 35.29371, 'stone')]),
+    'deogyu': dict(name='덕유산국립공원', box=(127.70, 127.80, 35.82, 35.91), courses=[
+        ('gucheondong', '향적봉', '구천동', [(127.7765, 35.8954), (127.74652, 35.86001)])],
+        summits=[('향적봉', 1614, 127.74652, 35.86001, 'stone')]),
+    'sobaek': dict(name='소백산국립공원', box=(128.40, 128.56, 36.90, 37.02), courses=[
+        ('cheondong', '비로봉', '천동', [(128.42756, 36.95997), (128.4849, 36.95749)]),
+        ('eouigok', '비로봉', '어의곡', [(128.45944, 36.98472), (128.4849, 36.95749)]),
+        ('huibang', '연화봉', '희방', [(128.45932, 36.90973), (128.46071, 36.93424)])],
+        summits=[('비로봉', 1439, 128.4849, 36.95749, 'stone'), ('연화봉', 1383, 128.46071, 36.93424, 'stone')]),
+    'odae': dict(name='오대산국립공원', box=(128.52, 128.60, 37.77, 37.82), courses=[
+        ('sangwonsa', '비로봉', '상원사', [(128.56709, 37.78744), (128.54265, 37.79375)])],
+        summits=[('비로봉', 1563, 128.54265, 37.79375, 'stone')]),
+    'taebaek': dict(name='태백산국립공원', box=(128.89, 128.96, 37.08, 37.14), courses=[
+        ('yuilsa', '장군봉', '유일사', [(128.9081, 37.12033), (128.91615, 37.09856)]),
+        ('danggol', '천제단', '당골', [(128.95116, 37.11959), (128.91655, 37.09639)])],
+        summits=[('장군봉', 1567, 128.91615, 37.09856, 'stone'), ('천제단', 1561, 128.91655, 37.09639, 'stone')]),
+    'wolchul': dict(name='월출산국립공원', box=(126.64, 126.74, 34.73, 34.80), courses=[
+        ('cheonhwangsa', '천황봉', '천황사', [(126.72154, 34.7769), (126.70404, 34.76662)])],
+        summits=[('천황봉', 809, 126.70404, 34.76662, 'stone')]),
 }
 # stairs of steel grating: the upper flights of Ulsanbawi, on bare rock (from this share of the course on; ESTIMATED from photographs)
 STEEL = {'ulsanbawi': .85}
@@ -127,7 +150,7 @@ for key, P in PARKS.items():
         if q.get('class') != 'information': continue
         g = shapely.from_wkb(q['geometry'])
         if g.geom_type != 'Point': continue
-        p = XZ((g.x, g.y)); n = (q.get('names') or {}).get('primary') or ''; n = re.sub(r'\s*\(.*', '', n); n = n if re.match(r'^(설악|한라)? ?\d+-\d+$', n) else ''
+        p = XZ((g.x, g.y)); n = (q.get('names') or {}).get('primary') or ''; n = re.sub(r'\s*\(.*', '', n); n = n if re.match(r'^[가-힣]{0,3} ?\d+-\d+$', n) else ''
         B = boards(p)
         if B and not any(math.hypot(p[0] - x[0], p[1] - x[1]) < 150 for x in posts): posts.append([r1(p[0]), r1(p[1]), n, B])
     for c in courses:
@@ -150,11 +173,15 @@ for key, P in PARKS.items():
             if c['s'][j - 1] - c['s'][i - 1] >= 4 and not any(k2 in (key2, key2[::-1]) for k2 in out.setdefault('_seen', [])): out['_seen'].append(key2); out['stairs'].append([int(c['id'] in STEEL and c['s'][i] > STEEL[c['id']] * c['s'][-1])] + [v for n, p in enumerate(run) for v in (p if not n else (p[0] - run[n - 1][0], p[1] - run[n - 1][1]))])
             i = j
         # the board stands where the foot way begins: car parks and the park's roads come first
-        s0 = next((c['s'][i - 1] for i in range(1, len(I)) if c['cls'][i] in ('path', 'footway', 'steps') and all(k in ('path', 'footway', 'steps') for k in c['cls'][i:i + 6])), 0)
+        first = lambda K: next((c['s'][i - 1] for i in range(1, len(I)) if c['cls'][i] in K and all(k in K for k in c['cls'][i:i + 6])), None)
+        s0 = first(('path', 'steps'))  # a foot way can be the pavement of the park road; but some courses are mapped as foot ways nearly to the top
+        if s0 is None or s0 > .25 * c['s'][-1]: s0 = first(('path', 'footway', 'steps')) or 0
+        if s0 > .25 * c['s'][-1]: s0 = 0  # a track all the way up (Nogodan)
+        if any(base + ci in h[4] for h in out["heads"]): continue  # named on the board of the course it shares its start with
         p, t = at(c, s0 + 8)
         if not any(math.hypot(p[0] - h[0], p[1] - h[1]) < 60 for h in out['heads']): out['heads'].append([r1(p[0]), r1(p[1]), round(t[0] * 100), round(t[1] * 100), [base + k for k, d in enumerate(courses) if math.hypot(d['pts'][0][0] - c['pts'][0][0], d['pts'][0][1] - c['pts'][0][1]) < 30]])
-    for name, h, lon, lat, kind in P['summits']:
-        p = XZ((lon, lat)); c = min(courses, key=lambda c: near(c, p)[0]); _, t = at(c, near(c, p)[1] - 3); out['summits'].append([r1(p[0]), r1(p[1]), name, h, kind, round(t[0] * 100), round(t[1] * 100)])
+    for name, h, lon, lat, kind in P['summits']:  # the mark stands where the course ends: the mapped peak can lie off the path
+        p = XZ((lon, lat)); c = min((c for c in courses if c['end'] == name), key=lambda c: near(c, p)[0]); p = c['pts'][-1]; _, t = at(c, c['s'][-1] - 3); out['summits'].append([r1(p[0]), r1(p[1]), name, h, kind, round(t[0] * 100), round(t[1] * 100)])
     print(key, [(c['id'], round(c['s'][-1])) for c in courses], 'posts', len(posts), sum(1 for p in posts if p[2]))
 out.pop('_seen', None)
 json.dump(out, open(ROOT + '/public/data/nature/mountain-courses.json', 'w'), ensure_ascii=False, separators=(',', ':'))
