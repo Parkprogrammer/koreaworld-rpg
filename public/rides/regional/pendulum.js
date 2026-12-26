@@ -9,6 +9,7 @@ import { BULB } from './parts.js';
 import { chairs } from './seat-faces.js';
 
 const { PI, sin, cos } = Math;
+const tornadoAxle = 4.66; // half the span, estimated from the swing clearance
 const X = [1, 0, 0], sides = [-1, 1], iron = 0x414250, silver = 0xd6d5da;
 const violet = 0x943f9e, blue = 0x098ad6, gold = 0xffaf23, red = 0xbf233a, orange = 0xf7851a;
 
@@ -56,15 +57,26 @@ function pendulum(config) {
     },
     build(model) {
       supports(model, config, inward, pivot[1]);
-      const { part, rod, box, face } = model;
+      const { part, rod, face } = model;
       part(kind + '-arm');
-      rod(iron, [-3.3,0,0], [3.3,0,0], .4, 10);
-      const shaft = (tint, u, v) => rod(tint, [0,-arm*u,0], [0,-arm*v,0], .61, 10);
-      if (inward) shaft(gold, 0, .85);
-      else { shaft(red, 0, .37); shaft(gold, .37, .58); shaft(red, .58, .85); }
-      for (let i = 0; i < 8; i++) {
-        const q = about(i * PI / 4);
-        rod(inward ? i % 2 ? silver : orange : red, spin(q,[0,0,.6]), spin(q,[0,-arm*.83,.6]), .059, 4);
+      const axle = inward ? tornadoAxle : 3.3;
+      rod(iron, [-axle,0,0], [axle,0,0], .4, 10);
+      // Stripes are part of the shaft, without overlapping pipes.
+      const p = (i, t) => [.64 * cos(i * PI / 6), -arm * t, .64 * sin(i * PI / 6)];
+      // Close the two exposed ends of the rim either side of the horizontal axle.
+      for (const i of [1,7]) {
+        face(iron, p(i,0), p(i+3,0), p(i+2,0), p(i+1,0));
+        face(iron, p(i,0), p(i+4,0), p(i+3,0));
+      }
+      const shaft = (u, v, colors) => {
+        for (let i = 0; i < 12; i++) {
+          face(colors[i % colors.length], p(i,u), p(i+1,u), p(i+1,v), p(i,v));
+        }
+      };
+      if (inward) shaft(0, .85, [gold, silver, orange]);
+      else {
+        const stripe = [0xe73d43, red, red];
+        shaft(0, .37, stripe); shaft(.37, .58, [orange, gold, gold]); shaft(.58, .85, stripe);
       }
       const collar = inward ? 1.98 : 1.23;
       rod(inward ? gold : red, [0, -arm+collar+1.45, 0], [0, -arm+collar, 0], 1.04, 12, 1.04, true);
@@ -72,35 +84,82 @@ function pendulum(config) {
       part(disc);
       rod(inward ? blue : red, [0,inward ? 1.2 : .29,0], [0,inward ? 1.92 : 1.06,0], .85, 12, .85, true);
       for (let i = 0; i < 6; i++) {
-        const a = i * PI / 3, q = about(a);
+        const q = about(i * PI / 3);
         const ray = (x, y, z) => spin(q, [x,y,z]);
-        if (inward) rod(blue, ray(0,1.58,.52), ray(0,1.58,3.77), .35, 4, .32);
+        if (inward) tornadoSpoke(face, ray);
         else rod(gold, ray(0,.64,.52), ray(0,.89,3.12), .43, 4, .3);
-        if (inward) {
-          const [x,,z] = ray(0,0,3.8);
-          box(blue, x, 1.11, z, 2.74, 1.14, .29, a);
-          box(gold, x, 1.46, z, 2.78, .17, .32, a);
-          box(silver, x, 1.69, z, 2.76, .12, .33, a);
-          for (let j = 0; j < 5; j++) {
-            const d = 1 + j * .52, y = 1.95;
-            face(silver, ray(-.21,y,d), ray(0,y,d+.43), ray(.21,y,d));
-            for (const side of sides) {
-              const u = .363 * side, a = [ray(u,1.38,d), ray(u,1.78,d), ray(u,1.58,d+.43)];
-              face(j % 2 ? silver : BULB, ...(side < 0 ? a.reverse() : a));
-            }
-          }
-        }
       }
-      if (!inward) {
-        for (let i = 0; i < groups; i++) {
-          const a = 2 * PI * i / groups;
-          box(red, 3 * sin(a), .58, 3 * cos(a), .65, .57, .22, a);
-        }
-      }
+      if (!inward) klakeRing(face, groups);
       chairs(model, seats, disc, i => i < 5 ? iron : i < 10 ? inward ? blue : orange : gold,
         i => i >= 16 ? silver : inward ? 0xc22e65 : 0x2d2330);
     },
   };
+}
+
+function tornadoSpoke(face, ray) {
+  // A box section gives the silver fins a flat bearing surface.
+  const spoke = (x,y,z) => ray(.34*x,1.58+.25*y,z);
+  for (const s of sides) {
+    face(blue,spoke(-s,s,.52),spoke(-s,s,3.77),spoke(s,s,3.77),spoke(s,s,.52));
+    face(blue,spoke(s,-s,.52),spoke(s,s,.52),spoke(s,s,3.77),spoke(s,-s,3.77));
+  }
+  face(blue, spoke(-1,-1,3.77), spoke(1,-1,3.77), spoke(1,1,3.77), spoke(-1,1,3.77));
+  // One closed fascia with three paint bands in place of overlapping boxes.
+  const edge = (x,y,d) => ray(x * 1.39,y,3.8 + d * .16);
+  for (const s of sides) {
+    const stripe = (t,y,h) => face(t,edge(-s,y,s),edge(s,y,s),edge(s,h,s),edge(-s,h,s));
+    stripe(blue,.54,1.37); stripe(gold,1.37,1.57); stripe(silver,1.57,1.75);
+    face(blue, edge(s,.54,s), edge(s,.54,-s), edge(s,1.75,-s), edge(s,1.75,s));
+    const y = s > 0 ? 1.75 : .54;
+    face(s > 0 ? silver : blue, edge(-1,y,s), edge(1,y,s), edge(1,y,-s), edge(-1,y,-s));
+  }
+  for (let j = 0; j < 5; j++) {
+    const d = 1 + j * .52, tip = ray(0,1.95,d+.11);
+    const left = ray(-.25,1.83,d), right = ray(.25,1.83,d), end = ray(0,1.83,d+.43);
+    face(silver,left,end,tip); face(silver,end,right,tip); face(silver,right,left,tip);
+    for (const side of sides) {
+      const u = .355 * side, a = [ray(u,1.38,d), ray(u,1.78,d), ray(u,1.58,d+.43)];
+      face(j % 2 ? silver : BULB, ...(side < 0 ? a.reverse() : a));
+    }
+  }
+}
+
+function klakeRing(face, groups) {
+  // The seat ring is continuous. Join neighbouring facets without interior walls.
+  const step = PI / groups, edge = 1/cos(step);
+  const p = (j,r,y) => spin(about((2*j-1)*step),[0,y,r*edge]);
+  for (let i = 0; i < groups; i++) {
+    const a = (r,y) => p(i,r,y), b = (r,y) => p(i+1,r,y);
+    const lo = .29, hi = .87, ri = 2.89, ro = 3.11;
+    face(red,a(ro,lo),b(ro,lo),b(ro,hi),a(ro,hi));
+    face(red,b(ri,lo),a(ri,lo),a(ri,hi),b(ri,hi));
+    face(red,a(ro,hi),b(ro,hi),b(ri,hi),a(ri,hi));
+    face(red,b(ro,lo),a(ro,lo),a(ri,lo),b(ri,lo));
+  }
+}
+
+function girder(face, rod, p, i, j) {
+  // The inward-facing gondola passes at +/-4.20 m. Keep both edges of the
+  // purple box girders outside that envelope, with the original four footings.
+  for (const s of sides) {
+    const u = .34*s, v = .67*s;
+    face(violet,p(0,-u,v),p(0,u,v),p(1,u,v),p(1,-u,v));
+    face(violet,p(0,u,-v),p(1,u,-v),p(1,u,v),p(0,u,v));
+  }
+  for (const s of sides) {
+    const u = i*.36, v = i*s;
+    const start = s > 0 ? .12 : .62, end = s > 0 ? .62 : .12;
+    face(s > 0 ? gold : silver,p(start,u,0),p(end,u,0),p(end,u,v*.27),p(start,u,v*.27));
+  }
+  // The access cage on the right of the entrance runs along the top flange.
+  if (i < 0 && j > 0) {
+    const rail = (a,b) => rod(violet,a,b,.035,3);
+    for (const x of [-.31,.31]) rail(p(.12,x,1.62),p(.81,x,1.62));
+    for (const t of [.12,.35,.58,.81]) {
+      for (const x of [-.31,.31]) rail(p(t,x,.66),p(t,x,1.62));
+      rail(p(t,-.31,1.62),p(t,.31,1.62));
+    }
+  }
 }
 
 function supports({ part, box, rod, face }, config, inward, h) {
@@ -109,31 +168,59 @@ function supports({ part, box, rod, face }, config, inward, h) {
   part(kind);
   box(0x75737d, 0, -2.49, 0, w, 5, d);
   for (const i of sides) {
-    const a = 3.01 * i;
+    const a = (inward ? tornadoAxle : 3.01) * i;
     for (const j of sides) {
       const b = i * x, c = j * z;
-      box(iron, b, .4, c, 1.42, .8, 1.63);
-      box(silver, b, .85, c, 1.23, .11, 1.37);
-      const leg = (t, k = 0) => [b + (a - b) * t + i * k, .87 + (h - .87) * t, c * (1 - t)];
+      // The two plinths meet the deck and each other. Only the sides and tops are exposed.
+      const plinth = (t,u,v,low,top) => {
+        const p = (x,y,z) => [b+x*u,y,c+z*v];
+        for (const s of sides) {
+          face(t,p(-s,low,s),p(s,low,s),p(s,top,s),p(-s,top,s));
+          face(t,p(s,low,s),p(s,low,-s),p(s,top,-s),p(s,top,s));
+        }
+        face(t,p(-1,top,1),p(1,top,1),p(1,top,-1),p(-1,top,-1));
+      };
+      plinth(iron,.71,.815,0,.8);
+      plinth(silver,.615,.685,.8,.91);
+      const leg = (t,u=0,v=0) => [b + (a-b)*t + u, .87 + (h-.87)*t, c*(1-t) + v];
       if (inward) {
-        rod(color, leg(0), leg(1), .56, 6);
-        rod(gold, leg(.12,.54), leg(.62,.54), .11, 4);
+        girder(face, rod, leg, i, j);
       } else {
         rod(color, leg(0), leg(.42), .61, 8);
         rod(gold, leg(.42), leg(.92), .61, 8);
         rod(color, leg(.92), leg(1), .61, 8);
-      }
-      // Lamp strips on the outer faces. Keep the gate side open at the loading floor.
-      const light = inward ? .59 : .64;
-      for (let k = 1; k <= 20; k++) {
-        const [u,v,t] = leg(k/22, light), y = v + .08;
-        face(k % 4 === 0 ? gold : BULB, [u,v,t-i*.088], [u,y+.08,t-i*.088], [u,y+.08,t+i*.088], [u,v,t+i*.088]);
+        // Follow an outward-facing facet of the octagonal leg, including its slope.
+        const dx = b-a, dy = h-.87, run = Math.hypot(dx,c), length = Math.hypot(run,dy);
+        const u = [i*z/run,0,-j*Math.abs(dx)/run], v = [dx*dy/run/length,run/length,c*dy/run/length];
+        for (let k = 1; k <= 20; k++) {
+          const p = (m,n) => {
+            const t = .5-i*j*m*.17;
+            return add(leg(k/22+n*.004), u.map((x,r) => .63*(x*(1-.293*t)-v[r]*.707*t)));
+          };
+          face(k % 4 ? BULB : gold, p(-1,-1),p(-1,1),p(1,1),p(1,-1));
+        }
       }
     }
-    box(color, a, h - .79, 0, 1.72, .22, 3.64);
-    rod(color, [a-i*.66,h,0], [a+i*.62,h,0], 1.19, 10, 1.19, true);
-    rod(gold, [a+i*.62,h,0], [a+i*.72,h,0], .9, 8, .9, 'end');
-    rod(inward ? blue : red, [a+i*.72,h,0], [a+i*.79,h,0], .47, 6, .47, 'end');
+    const level = h - (inward ? 1.91 : 1.03);
+    const width = inward ? 1.62 : 2.12;
+    box(color,a,level,0,width,.18,4.36);
+    rod(color,[a-i*.65,h,0], [a+i*(inward ? .32 : .68),h,0], .84, 8, .84, true);
+    rod(iron,[a,h,0], [a,level,0], .38, 6);
+    // Paint the grid under the maintenance platform, visible from the queue.
+    for (const j of sides) for (let k = -3; k <= 3; k++) {
+      const p = (u,v) => [a+width*(j*.235+u*.19),level-.11,k*.6+v*.24];
+      face(inward ? 0x562558 : 0xffcf77,p(-1,-1),p(1,-1),p(1,1),p(-1,1));
+    }
+    if (i < 0) {
+      const front = inward ? -5.31 : -4.43;
+      rod(iron,[a,h+.14,0],[front+.07,h+.14,0],.24,6);
+      marquee(face,h,inward,front);
+      if (inward) {
+        const p = (z,y) => [-5.24,level+y,z];
+        for (const y of [.55,1.1]) rod(color,p(-2,y),p(2,y),.047,4);
+        for (const z of [-2,0,2]) rod(color,p(z,0),p(z,1.1),.055,4);
+      }
+    }
   }
   boarding({ box, rod, face }, config);
   part(kind + '-floor');
@@ -142,5 +229,44 @@ function supports({ part, box, rod, face }, config, inward, h) {
   for (let i = 0; i < 24; i++) {
     const q = about(i * PI / 12), p = (x, r) => spin(q, [x,.033,r]);
     face(i % 2 ? iron : silver, p(-.018,.72), p(-.018,4.29), p(.018,4.29), p(.018,.72));
+  }
+}
+
+// Gate-facing marquees and maintenance platforms in the two park photos above.
+// Use plain block letters. Dimensions, slope and bulb spacing are estimates.
+function marquee(face, h, inward, offset) {
+  const front = (u,v,d=0) => [offset-.2*v+d,h+.14+v,u];
+  const rim = inward ? orange : gold, tint = inward ? 0xffcf74 : red;
+  const border = [[-2.48,-.48],[-1.7,-.93],[0,-1.14],[1.7,-.93],[2.48,-.48],
+    [2.48,.48],[1.7,.93],[0,1.14],[-1.7,.93],[-2.48,.48]];
+  for (let i = 0; i < border.length; i++) {
+    const p = (s=1,d=0) => front(border[i][0]*s,border[i][1]*s,d);
+    const [u,v] = border[(i+1)%border.length], q = (s=1,d=0) => front(u*s,v*s,d);
+    face(rim,p(),q(),q(.91),p(.91));
+    face(tint,front(0,0),p(.91),q(.91));
+    face(iron,p(),p(1,.13),q(1,.13),q());
+    face(iron,front(0,0,.13),q(1,.13),p(1,.13));
+  }
+  for (const side of sides) for (let j = -6; j <= 6; j++) {
+    const x = .31*j, y = side*(1.08-Math.abs(x)*.128-Math.max(0,Math.abs(x)-1.58)*.5);
+    const p = (u,v) => front(x+u*.052,y+v*.052,-.025);
+    face(BULB,p(-1,-1),p(1,-1),p(1,1),p(-1,1));
+  }
+  const word = inward ? 'TORNADO' : 'KLAKE';
+  // Line segments in a four by six character cell.
+  const strokes = {
+    T:[[0,6,4,6],[2,6,2,0]], O:[[0,0,0,6],[0,6,4,6],[4,6,4,0],[4,0,0,0]],
+    R:[[0,0,0,6],[0,6,4,6],[4,6,4,3],[4,3,0,3],[2,3,4,0]],
+    N:[[0,0,0,6],[0,6,4,0],[4,0,4,6]], A:[[0,0,2,6],[2,6,4,0],[1,2,3,2]],
+    D:[[0,0,0,6],[0,6,3,6],[3,6,4,5],[4,5,4,1],[4,1,3,0],[3,0,0,0]],
+    K:[[0,0,0,6],[0,3,4,6],[0,3,4,0]], L:[[0,6,0,0],[0,0,4,0]],
+    E:[[0,0,0,6],[0,6,4,6],[0,3,3,3],[0,0,4,0]],
+  };
+  const step = 4.36/word.length;
+  for (let j = 0; j < word.length; j++) for (const [x,y,u,v] of strokes[word[j]]) {
+    const length = Math.hypot(u-x,v-y), a = (u-x)/length, b = (v-y)/length;
+    const p = (i,k) => front(step*(j+.5-word.length/2 + ((i<0?x:u)-2+.48*(a*i-b*k))/6),
+      ((i<0?y:v)-3+.48*(b*i+a*k))*.14,-.03);
+    face(inward ? 0x0967bb : BULB,p(-1,-1),p(1,-1),p(1,1),p(-1,1));
   }
 }

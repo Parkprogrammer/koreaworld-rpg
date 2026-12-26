@@ -4,6 +4,7 @@ import { aside } from '../../lib/aside.js';
 import { about, spin, turns } from '../everland/turns.js';
 import { createRegional } from './park.js';
 import { pieces } from './parts.js';
+import { paintCarousel } from './seoul-paint.js';
 import { topSpin } from './top-spin.js';
 
 // Align to the four banks and the two rows of saddles in scripts/gen-park-rides.mjs.
@@ -25,7 +26,11 @@ const carousel = {
       const a = 2 * Math.PI * i / n + phase;
       return { p: spin(about(a), [-.14, 1.485 + (i % 3) * .126, r]), q: about(a + Math.PI / 2) };
     })),
-  drive(node, t) { node.rotation.y = turns(t, this.T, 2, 7); },
+  drive(node, t) {
+    if (node !== this.node || node !== this.entry?.carriage) return;
+    if (!this.mount) paintCarousel(this, node);
+    node.rotation.y = turns(t, this.T, 2, 7);
+  },
 };
 
 // https://seoulland.co.kr/tickets. Afternoon rates from 16:00, senior rate from 65.

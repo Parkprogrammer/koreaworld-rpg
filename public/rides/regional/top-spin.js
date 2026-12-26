@@ -5,6 +5,7 @@
 // Heights, timing and ornament are estimates. Coordinates are east, up and south in metres.
 import { raised } from '../cycle.js';
 import { turns, ramp, about, axisTurn, spin, add, mul } from '../everland/turns.js';
+import { axle, nameplate, headrest, service } from './top-detail.js';
 import { boarding } from './boarding.js';
 import { BULB } from './parts.js';
 const { PI, sin, cos } = Math;
@@ -27,11 +28,13 @@ export const topSpin = {
     const restraint = i => ({ p: add(p, spin(q, [0, seats[i].p[1] + .58, seats[i].p[2] - .23])), q: hinge });
     return { arms: { p: pivot, q: a }, bench: { p, q }, front: restraint(0), rear: restraint(20) };
   },
-  build({ part, box, rod, face }) {
+  build(model) {
+    const { part, box, rod, face } = model;
     part('top');
     // Recessed middle, stepped loading apron, railings with a gap at the front.
     box(0x6e7180, 0, -2.46, 0, 17.6, 4.92, 11.6);
-    boarding({ box, rod, face }, this);
+    boarding(model, this);
+    nameplate(model);
     // Flush lamp lenses share the front face of the casing.
     function lamp(tint, x, y, z) {
       face(tint, [x-.06,y-.06,z], [x+.06,y-.06,z], [x+.06,y+.06,z], [x-.06,y+.06,z]);
@@ -47,18 +50,23 @@ export const topSpin = {
       }
       box(red, x, hub / 2, 0, .77, hub, 1.04);
       box(navy, x, hub, 0, 1.27, 2.19, 1.87);
-      rod(gold, [x,hub,0], [x + d * .72,hub,0], .78, 12, .78, true);
-      rod(iron, [x,hub,0], [x + d * .82,hub,0], .51, 12, .51, true);
+      service(model, x,hub,d);
+      rod(gold, [x,hub,0], [x + d * .72,hub,0], .78, 12, .78, 'end');
+      rod(iron, [x,hub,0], [x + d * .82,hub,0], .51, 12, .51, 'end');
       for (let i = 0; i < 8; i++) {
         const a = Math.PI * i / 4, y = hub + .65 * cos(a), z = .65 * sin(a);
-        rod(silver, [x + d * .7,y,z], [x + d * .78,y,z], .056, 5, .056, true);
+        rod(silver, [x + d * .7,y,z], [x + d * .78,y,z], .056, 5, .056, 'end');
       }
-      rod(gold, [x - d * .47,hub-1.1,.96], [x - d * .47,hub-2.48,.96], .29, 9, .26, true);
-      rod(silver, [x - d * .47,hub-2.48,.96], [x - d * .47,hub-3.9,.96], .1, 8);
-      for (let i = 0; i < 9; i++) box(BULB, x, 1.6 + i * .75, .54, .17, .12, .07);
+      rod(0xf8a113, [x,hub-1.1,1.33], [x,hub-2.48,1.33], .29, 9, .26, true);
+      rod(silver, [x,hub-2.48,1.33], [x,hub-3.9,1.33], .1, 8);
+      for (let i = 0; i < 9; i++) lamp(BULB, x, 1.6 + i * .75, .55);
+      // The cylinder collars and access ladder are fixed to the support.
+      for (const h of [hub-1.17,hub-2.41]) rod(iron, [x,h,1.33], [x,h+.1,1.33], .31, 8);
+      for (const j of sides) box(iron, x+d*.47, 4.64, j*.26, .075,7.26,.073);
+      for (let i=0; i<19; i++) rod(silver, [x+d*.47,1.24+.37*i,-.26], [x+d*.47,1.24+.37*i,.26], .034, 4);
     }
     part('arms');
-    rod(orange, [-8,0,0], [8,0,0], .22, 10);
+    axle(model);
     for (const d of sides) {
       const x = 7.17 * d;
       box(red, x, -1.67, 0, .52, 10.74, .89);
@@ -66,14 +74,19 @@ export const topSpin = {
       box(orange, x, 2.3, 0, .54, 2.78, .96);
       for (const k of sides) {
         const z = .485 * k;
-        const a = [[x-.23,-5.83,z],[x+.23,-4.75,z],[x+.23,-1.32,z],[x-.23,-2.81,z]];
-        face(gold, ...(k > 0 ? a : a.reverse()));
+        const arc = (t, ...a) => {
+          const pts = a.map(([u,y]) => [x+u*d,y,z]);
+          face(t, ...(k*d > 0 ? pts : pts.reverse()));
+        };
+        arc(gold, [-.24,-4.1], [-.03,-4.1], [.08,-2.85], [-.18,-1.97]);
+        arc(gold, [.03,-4.1], [.24,-4.1], [.18,-2.47]);
+        arc(orange, [-.14,-1.76], [-.03,-2.27], [.03,-1.26]);
       }
       for (const k of sides) {
         const u = x + k * .29;
         for (const j of sides) {
-          const f = [[u,-5.51,.39*j],[u,-3.6,.07*j],[u,-1.22,.33*j],[u,-3.19,.21*j]];
-          face(gold, ...(k*j > 0 ? f.reverse() : f));
+          const f = [[u,-4.05,.42*j],[u,-4.05,.05*j],[u,-3.05,.09*j],[u,-1.57,.37*j]];
+          face(gold, ...(k*j < 0 ? f.reverse() : f));
         }
       }
       box(navy, x, 3.64, 0, .88, 1.63, 1.77);
@@ -86,40 +99,48 @@ export const topSpin = {
     for (const d of sides) {
       box(iron, 6.63 * d, -.34, 0, .31, 1.64, 2.77);
       box(silver, 6.63 * d, .53, 0, .2, .14, 2.84);
+      const edge = 6.63*d;
+      for (const z of [-1.24,0,1.24]) rod(silver, [edge,.6,z], [edge,1.03,z], .035, 5);
+      rod(silver, [edge,1.03,-1.24], [edge,1.03,1.24], .04, 5);
     }
     for (const [z, y] of [[.71, -1.16], [-.69, -.55]]) {
       box(red, 0, y, z, 13.41, .53, 1.46);
       box(silver, 0, y - .23, z, 13.44, .1, 1.49);
       box(navy, 0, y + .28, z, 13.32, .1, 1.33);
-      for (let i = -23; i <= 23; i++) lamp(i % 2 ? BULB : gold, .277 * i, y + .05, z + .75);
+      if (z > 0) for (let i = -34; i <= 34; i++) lamp(i % 2 ? BULB : 0x52b773, .19 * i, y + .05, z + .75);
     }
     // The footwell is red underneath, punctuated by small inspection covers and lamps.
     for (let i = -5; i <= 5; i++) {
       const x = i * 1.16;
-      rod(navy, [x,-1.42,.81], [x,-1.51,.81], .155, 8, .155, true);
-      rod(i % 2 ? silver : BULB, [x,-1.5,.81], [x,-1.525,.81], .099, 7, .099, true);
+      rod(navy, [x,-1.42,.81], [x,-1.51,.81], .155, 8, .155, 'end');
+      rod(i % 2 ? silver : BULB, [x,-1.5,.81], [x,-1.525,.81], .099, 7, .099, 'end');
       box(iron, x, -.61, -1.45, .085, .45, .09);
+      face(navy, [x-.16,-1.5,1.13], [x+.16,-1.5,1.13], [x+.16,-1.5,1.22], [x-.16,-1.5,1.22]);
+      const u = x+.58;
+      face(0x892129, [u-.014,-1.5,.06], [u+.014,-1.5,.06], [u+.014,-1.5,1.36], [u-.014,-1.5,1.36]);
     }
     for (const [z, y] of [[.71, -1.16], [-.69, -.55]]) {
       box(red, 0, y - .29, z, 12.98, .065, 1.33);
       box(iron, 0, y + .38, z - .15, 12.93, .31, .29);
-      for (let i = -23; i <= 23; i++) lamp(i % 2 ? 0x42b889 : red, .277 * i, y - .096, z + .75);
+      if (z > 0) for (let i = -34; i <= 34; i++) lamp(i % 3 ? 0xe77033 : BULB, .19 * i, y - .096, z + .75);
     }
     for (const { p: [x,y,z] } of seats) {
       box(0x693467, x, y + .33, z - .31, .59, 1.24, .22);
       box(0x984471, x, y - .08, z + .02, .59, .16, .55);
-      box(0xab5576, x, y + .78, z - .19, .37, .27, .11);
-      box(gold, x, y + .82, z - .12, .16, .067, .04);
+      box(0x963c72, x, y + .78, z - .19, .43, .3, .11);
+      headrest(face, x,y,z);
     }
     for (const name of ['front', 'rear']) {
       part(name);
       for (const { p: [x] } of seats.slice(0, 20)) {
         for (const d of sides) {
           const a = x + d * .22;
-          rod(0x56254c, [a,0,0], [a,-.02,.52], .061, 5);
-          rod(0x852e63, [a,-.02,.52], [a,-.43,.59], .061, 5);
+          rod(0x56254c, [a,0,0], [a,-.02,.52], .063, 5, .087);
+          rod(0x852e63, [a,-.02,.52], [a,-.43,.59], .087, 5, .059);
+          rod(silver, [a,-.105,.62], [a,-.345,.67], .034, 3);
         }
         box(navy, x, -.42, .58, .5, .12, .12);
+        face(silver, [x-.07,-.45,.65], [x+.07,-.45,.65], [x+.07,-.39,.65], [x-.07,-.39,.65]);
       }
     }
   },
