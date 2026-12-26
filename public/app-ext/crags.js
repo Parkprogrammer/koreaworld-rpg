@@ -5,7 +5,7 @@
 import { hash } from '../nature/kit.js';
 const { min, max, floor, sqrt } = Math;
 /** name: tiles (1 km) from tx0, tz0 to tx1, tz1 */
-export const PLACES = { wolchulsan: [-28, 308, -22, 313] };
+export const PLACES = { palyeongsan: [37, 324, 42, 330], seoraksan: [122, -73, 136, -55], wolchulsan: [-28, 308, -22, 313] };
 export const place = (tx, tz) => Object.keys(PLACES).find(k => { const [a, b, c, d] = PLACES[k]; return tx >= a && tz >= b && tx <= c && tz <= d; });
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 /** The rock of a place: { ...file, s: 0 to 7 for each cell }. '!' and two characters stand for a run of characters without rock */

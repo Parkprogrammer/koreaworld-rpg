@@ -2,7 +2,8 @@
 
 Rock is told from wood by NDVI in the median of the clearest Copernicus Sentinel-2 L2A scenes (10 m, free and open), May to October. Only the class is
 stored, 0 to 7, on the 10 m grid of the terrain tiles, two cells in a character. Mapped paths (raw/osm/crag-paths.json, OpenStreetMap, ODbL) stay passable:
-the rock is lower within 12 m of them, and there is none round mapped buildings. Another mountain is one more line in PLACES, plus its paths and
+the rock is lower within 12 m of them, and there is none round mapped buildings. Another mountain is one more line in PLACES, worth it where rock faces are
+wider than about 30 m (tried and left out: Dalmasan, Duryunsan, Daedunsan, Songnisan), plus its paths and
 buildings: {name: [[[lon, lat], ...], ...], name-buildings: [[lon, lat], ...]}."""
 import json, math, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +20,8 @@ COGS = 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/'
 # name: Sentinel-2 square, box (west, south, east, north), lowest height with rock in the game (fields and villages below it stay)
 PLACES = {
     'wolchulsan': ('52/S/BD', (126.672, 34.742, 126.730, 34.790), 130),
+    'palyeongsan': ('52/S/CD', (127.40, 34.59, 127.46, 34.64), 150),
+    'seoraksan': ('52/S/DH', (128.37, 38.06, 128.53, 38.22), 250),
 }
 CLOUD = [0, 1, 3, 8, 9, 10, 11]  # no data, saturated, cloud shadow, clouds, snow
 
