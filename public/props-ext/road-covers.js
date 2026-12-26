@@ -88,6 +88,28 @@ export function tactileEnd(bar, dir, paved, clear = () => true) {
   return null;
 }
 
+// Warning dots of one subway exit { x, z, yaw, mx, mz } (app-ext/subway.js mxSeoul, the stairs open to local -z): before the first step, and
+//   behind the shelter where the guide strip of the pavement runs into its back wall. The rule asks for dots 0.3 m before stairs, as wide
+//   as they are (장애인등편의법 시행규칙 별표 1); how the strip of each exit really goes round it is not surveyed (estimate).
+//   edge(x, z) -> metres behind the paving edge (collider.walkEdge). Rows [x, y, z, yaw, 3, along, across], none where the paving is missing
+export function exitTiles({ x, z, yaw, mx, mz }, edge, paved) {
+  const s = Math.sin(yaw), c = Math.cos(yaw), k = Math.hypot(mx - x, mz - z) / 2.6 || 1, out = [], at = (a, b) => [x + c * a + s * b, z - s * a + c * b];
+  const pad = (a, b, wide) => {
+    const ys = [];
+    for (const u of [-1, 0, 1]) for (const v of [-.3, .3]) { const y = paved(...at(a + u * wide / 2, b + v)); if (y == null) return false; ys.push(y); }
+    if (Math.max(...ys) - Math.min(...ys) > .1) return false;
+    const [px, pz] = at(a, b);
+    out.push([px, Math.max(...ys) + .013, pz, yaw + Math.PI / 2, 3, .6, wide]);
+    return true;
+  };
+  // where the paving ends beside a narrow pavement the row is shorter and moves off the middle
+  front: for (const w of [2.4, 1.8, 1.2]) for (const a of [0, .3, -.3, .6, -.6, .9, -.9]) if (Math.abs(a) + w / 2 < 1.6 && pad(a * k, -3.02 * k - .6, w * k)) break front;
+  let best = .12, mid = null;
+  for (let a = -1.9 * k; a <= 1.9 * k; a += .1) { const d = Math.abs((edge(...at(a, 2.91 * k + .4)) ?? 1e9) - 2.35); if (d < best) { best = d; mid = a; } }
+  if (mid != null && !pad(mid, 2.91 * k + .4, .9)) pad(mid, 2.91 * k + .4, .6);
+  return out;
+}
+
 // is (x, z) under a speed hump (rows of speed-humps.js, yaw along the road)? Half a cover is added to its 3.6 m, and 0.6 m past the kerb ends.
 //   A grate stuck out of the end of a hump in the alleys south of Gangnam station, so covers keep off them (estimate: none is moved up into the hump)
 export const onHump = (rows, x, z) => rows.some(([hx, , hz, a, w]) => { const dx = x - hx, dz = z - hz, s = Math.sin(a), c = Math.cos(a); return Math.abs(dx * s + dz * c) < 1.8 + .5 && Math.abs(dx * c - dz * s) < w / 2 + .6; });
@@ -159,6 +181,7 @@ export function createRoadCovers({ THREE }, scene) {
   }
   // the rows of a loaded chunk for other street modules ([x, y, z, yaw, kind, ...]; null while not built): pojangmacha keep off tactile paving
   scene.userData.roadCoverRows = chunkCovers;
+  const pavedBy = coll => (x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 && coll.kindAt(x, z) !== 1 && !(coll.roofAt?.(x, z, 1e9) > -1e8) && !coll.hits?.({ x, z }, .12) ? y : null; };
   function* coversGen(tx, tz) {
     const g = G(), st = g.streamer, coll = st.collider;
     const out = [], humps = scene.userData.speedHumpRows ? scene.userData.speedHumpRows(tx, tz) : [];
@@ -211,7 +234,7 @@ export function createRoadCovers({ THREE }, scene) {
     // tactile paving at both ends of every drawn zebra in this chunk
     const pk = coll.hasRoad?.(tx, tz);
     if (pk) {
-      const paved = (x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 && coll.kindAt(x, z) !== 1 && !(coll.roofAt?.(x, z, 1e9) > -1e8) && !coll.hits?.({ x, z }, .12) ? y : null; };
+      const paved = pavedBy(coll);
       const bars = (yield* paintedCrossings(pk)) || [];
       // a street with a median has one zebra for each carriageway: together they are the road that counts
       const wide = p => p.w * 2 >= LAMP_ROAD || bars.some(q => q !== p && (p.w + q.w) * 2 >= LAMP_ROAD && Math.abs(p.ux * q.ux + p.uz * q.uz) > .95
@@ -396,6 +419,8 @@ totalEmissiveRadiance += vK > 2.5 ? ${GROUND_NIGHT('c')} : uFill * (min(c / .17,
     looked = now;
     if (light()) { const a = mesh.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, lamps.length * 16); a.needsUpdate = true; }
   }
+  let exits = null, moves = 0;
+  const exitsMoved = () => { const e = scene.userData.mxSeoul?.(); if (e !== exits) { exits = e; moves++; } return moves; };
   function rebuild(px, pz) {
     const g = G();
     if (!mesh) make();
@@ -419,6 +444,11 @@ totalEmissiveRadiance += vK > 2.5 ? ${GROUND_NIGHT('c')} : uFill * (min(c / .17,
         lamps.push({ bar, dead: hash(Math.round(x * 4), Math.round(z * 4)) < LAMP_DARK, shown: 0 });
       }
     }
+    // the exits move to their places after the chunk is in, so their tiles are asked for each time
+    const coll = g.streamer.collider, walk = pavedBy(coll);
+    // an exit on a forecourt stands behind the pavement, on the paved ground round it
+    const paved = (e, x, z) => walk(x, z) ?? (coll.kindAt(x, z) !== 1 && !(coll.roofAt?.(x, z, 1e9) > -1e8) && !coll.hits?.({ x, z }, .12) ? coll.surfaceAt?.(x, z, e.y, .4) ?? null : null);
+    if (coll.walkEdge) for (const e of scene.userData.mxSeoul?.() || []) if ((e.x - px) ** 2 + (e.z - pz) ** 2 < RR * RR) near.push(exitTiles(e, (x, z) => coll.walkEdge(x, z), (x, z) => paved(e, x, z)));
     for (const U of near) {
       for (const [x, y, z, yaw, k, a, b, sx = 0, sz = 0] of U) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RR * RR || n >= MAX) continue;
@@ -443,7 +473,7 @@ totalEmissiveRadiance += vK > 2.5 ? ${GROUND_NIGHT('c')} : uFill * (min(c / .17,
     if (sr?.mats?.road?.emissive) uFill.value.copy(sr.mats.road.emissive);
     if (!P || !sr?.roadsOfChunk || !sr.collider?.roadAt) return;
     for (const k of per.keys()) { const [a, b] = k.split(',').map(Number); if (!sr.isChunkLoaded?.(a, b)) per.delete(k); }
-    const k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + (sr.committedCount >> 3) + ',' + (g.traffic?.graph?.lights.length || 0);
+    const k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + (sr.committedCount >> 3) + ',' + (g.traffic?.graph?.lights.length || 0) + ',' + exitsMoved();
     if (k === key || globalThis.__koopRush) return;
     key = k; lastP = { x: P.x, z: P.z };
     if (!rebuild(P.x, P.z)) key = '';
