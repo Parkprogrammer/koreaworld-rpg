@@ -36,7 +36,7 @@ import { solidsOf } from '../traffic-ext/moving-solids.js';
 
 const LIST = [
   () => import('./han-park.js'), () => import('./han-bridge.js'), () => import('./stream-stones.js'), () => import('./stream-banks.js'), () => import('./water-birds.js'),
-  () => import('./hill-trails.js'), () => import('./hill-tops.js'), () => import('./big-parks.js'), () => import('./play-parks.js'), () => import('./tree-details.js'), () => import('./river-floats.js'), () => import('./marina-boats.js'), () => import('./hwaseong-fort.js'), () => import('./jeju-sites.js'), () => import('./mudeung-columns.js'),
+  () => import('./hill-trails.js'), () => import('./hill-tops.js'), () => import('./big-parks.js'), () => import('./play-parks.js'), () => import('./tree-details.js'), () => import('./river-floats.js'), () => import('./marina-boats.js'), () => import('./hwaseong-fort.js'), () => import('./jeju-sites.js'), () => import('./mudeung-columns.js'), () => import('./mountain-courses.js'),
   () => import('./banpo.js'), () => import('./mulbit.js'), () => import('./sixtythree.js'), () => import('./hyundai-seoul.js'), () => import('./seonyudo.js'), () => import('./ttukseom.js'), () => import('./seoulsup.js'), () => import('./seouldal.js'),
   () => import('./insecthouse.js'), () => import('./windhill.js'), () => import('./jamsu.js'),
 ];
@@ -99,7 +99,7 @@ export function createNature({ THREE, atlas, line }, scene) {
       built.set(j.k, { ways, x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, far: o ? o.far.done() : { n: 0 }, near: o ? o.near.done() : { n: 0 }, coll: o ? o.coll : [], words: o?.words.length && atlas ? letters(o.words) : null });
       if (o?.coll.length) G().streamer.collider.extra.push(...o.coll); ver++;
     }
-    stats.maxMs = Math.max(stats.maxMs, performance.now() - t0);
+    const ms = performance.now() - t0; if (ms > stats.maxMs) { stats.maxMs = ms; stats.slowest = j.k; } // the longest slice and whose it was
     if (jobs.length) raf = requestAnimationFrame(pump);
   };
   const ready = s => { const st = G().streamer, f = Math.floor, r = (s.r || 0) + 20; for (let tx = f((s.x - r) / 500); tx <= f((s.x + r) / 500); tx++) for (let tz = f((s.z - r) / 500); tz <= f((s.z + r) / 500); tz++) if (st.roadsOfChunk(tx, tz, true) === null) return false; return st.collider.warmAt?.(s.x, s.z, 3) !== false; };
