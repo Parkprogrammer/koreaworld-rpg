@@ -11,11 +11,12 @@ import { createDropFittings } from './drop-fittings.js';
 import { createBayGuards } from './bay-guards.js';
 import { createScaffolds } from './scaffolds.js';
 import { createStairColumns } from './stair-columns.js';
+import { createParkingTowers } from './parking-towers.js';
 import { createTowerFins } from './tower-fins.js';
 
 export function createWallParts(deps, scene) {
   const towers = createTowerFins(deps, scene), relief = createFacadeRelief(deps, scene);
   const parts = [relief, createShopFrames(deps, scene), towers,
-    createAreaStreets(deps, scene), createOfficeRooms(deps.THREE, scene, towers), createHouseGates(deps, scene, relief), createCivicFronts(deps, scene, relief), createStairColumns(deps, scene, relief), createHillStairs(deps, scene), createShopBacks(deps, scene, relief), createDropFittings(deps, scene, relief), createBayGuards(deps, scene, relief), createScaffolds(deps, scene, relief)];
+    createAreaStreets(deps, scene), createOfficeRooms(deps.THREE, scene, towers), createHouseGates(deps, scene, relief), createCivicFronts(deps, scene, relief), createStairColumns(deps, scene, relief), createHillStairs(deps, scene), createShopBacks(deps, scene, relief), createDropFittings(deps, scene, relief), createBayGuards(deps, scene, relief), createScaffolds(deps, scene, relief), createParkingTowers(deps, scene, relief)];
   return { dispose() { for (const p of parts) p.dispose(); } };
 }
