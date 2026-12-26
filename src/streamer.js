@@ -23,6 +23,9 @@ const sunSetAt = (la, lo) => {
 import * as THREE from './three-ns.js';
 import { facadeGrid } from './facade-grid.js';
 import { TILE, drop, wasRead } from './spent.js';
+// The walkers' own file, not a second copy of it in the bundle: a road waits for it before it is built (runCJ).
+let crossings = null;
+const loadCrossings = () => crossings || import(/* @vite-ignore */ new URL('npc/crosswalk.js', globalThis.process?.versions?.node ? import.meta.url.replace(/\/src\/.*$/, '/public/') : document.baseURI).href).then(m => { crossings = m; }).catch(() => {});
 import { boulevardGrates } from './props/boulevard-grates.js';
 import { roomLayer, useRooms } from './window-interior.js';
 import { lotGrid, lots } from './lot-grid.js';
@@ -369,31 +372,33 @@ export function buildOvMesh(scene, ov, o = {}) {
   const iA = new THREE.BufferAttribute(idx, 1), geo = makeGeo({ pos, col });
   geo.setIndex(iA); geo.setAttribute('normal', new THREE.BufferAttribute(gridNormals(pos, idx), 3));
   const mesh = Object.assign(new THREE.Mesh(geo, mat), { name: o.name || SH.ui.stS.nm[0], renderOrder: 2, ...(o.kr && { frustumCulled: false }) });
-  // One row-major draw for the overview. Bound the *whole* field across
-  // X and height, then reject only complete rows outside a camera plane.
-  // The height array, tile masks, index order and upload ranges stay intact.
-  const stride = (nx - 1) * 6, east = pos[(nx - 1) * 3];
-  const h = p => p.constant + p.normal.y * (p.normal.y > 0 ? top : bottom);
-  let start, end;
-  const clip = (z, support) => {
-    if (Ma(z) < 1e-5) return;
-    const row = (-support / z - z0) / cell;
-    // Guard one row at either end against projection error on the horizon.
-    if (z > 0) start = Mx(start, Mf(row) - 1);
-    else end = Mn(end, Mc(row) + 1);
+  // One row-major draw for the overview. Bound the *whole* field in height, then keep of each row only the cells between
+  // the camera planes. The height array, tile masks, index order and upload ranges stay intact.
+  // With WEBGL_multi_draw the rows go out as one draw of short ranges, otherwise as one range from the first row to the last.
+  const stride = (nx - 1) * 6, east = pos[(nx - 1) * 3], many = o.multi && {
+    isBatchedMesh: true, _colorsTexture: null, _multiDrawStarts: new Int32Array(nz), _multiDrawCounts: new Int32Array(nz), _multiDrawCount: 0,
+    _matricesTexture: new THREE.DataTexture(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), 4, 1, 1023, 1015),
+    _indirectTexture: new THREE.DataTexture(new Uint32Array(nz), nz, 1, 1029, 1014),
   };
+  if (many) { Object.assign(mesh, many); many._matricesTexture.needsUpdate = many._indirectTexture.needsUpdate = true; }
   mesh.onBeforeRender = (r, s, camera) => {
-    start = 0; end = nz - 1;
     const ps = planes(camera, mesh.matrixWorld);
-    for (const p of ps) {
-      const { x, z } = p.normal;
-      clip(z, h(p) + x * (x > 0 ? east : x0));
-      // Two opposite X constraints bound Z even across a 400 km wide
-      // row. Positive weights cancel X without excluding any visible point.
-      if (x > 0) for (const q of ps) if (q.normal.x < 0)
-        clip(x * q.normal.z - q.normal.x * z, x * h(q) - q.normal.x * h(p));
+    let first = nz, last = 0, n = 0;
+    for (let j = 0; j < nz - 1; j++) {
+      let lo = x0, hi = east;
+      const z = z0 + j * cell;
+      for (const { normal: { x, y, z: k }, constant: c } of ps) {
+        // Guard one row at either edge against projection error on the horizon.
+        const d = c + y * (y > 0 ? top : bottom) + k * (k > 0 ? z + 2 * cell : z - cell);
+        if (Ma(x) < 1e-5) { if (d < -cell * 1e-3) hi = -Infinity; } else if (x > 0) lo = Mx(lo, -d / x); else hi = Mn(hi, -d / x);
+      }
+      if (hi < lo) continue;
+      const a = Mx(0, Mf((lo - x0) / cell) - 1), b = Mn(nx - 1, Mc((hi - x0) / cell) + 1);
+      first = Mn(first, j); last = j + 1;
+      if (many) { mesh._multiDrawStarts[n] = (j * stride + a * 6) * 4; mesh._multiDrawCounts[n++] = (b - a) * 6; }
     }
-    geo.setDrawRange(Mn(start, nz - 1) * stride, Mx(0, end - start) * stride);
+    mesh._multiDrawCount = n;
+    if (!many) geo.setDrawRange(Mn(first, last) * stride, Mx(0, last - first) * stride);
   };
   scene.add(mesh);
   return { mesh, mat, idx, sv: new Map(), iA, nx, nz, x0, z0, cell };
@@ -405,9 +410,9 @@ export function ovSeg(o, p, n, hide) {
   o.iA.addUpdateRange(p, n); // 바뀐 구간만 GPU로 (전에는 3 MB 인덱스 전체를 타일 하나 바뀔 때마다 다시 올렸다)
 }
 
-export function buildTerrainOverview(scene) {
+export function buildTerrainOverview(scene, multi) {
   if (!OV) return null;
-  const r = buildOvMesh(scene, OV);
+  const r = buildOvMesh(scene, OV, { multi });
   _ovRef = r;
   return { mesh: r.mesh, mat: r.mat };
 }
@@ -522,6 +527,7 @@ function hanSegs() {
   if (_hanS?.spine === HAN_RIVER_SPINE) return _hanS.a;
   const O = SEOUL_ORIGIN, p = HAN_RIVER_SPINE.map(([la, lo, w]) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz, w * .5 + 150]), a = [];
   for (let i = 0; i + 1 < p.length; i++) a.push([p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], Mx(p[i][2], p[i + 1][2])]);
+  if (p.length) a.push([-16800, -4680, -17150, -5080, 350]); // the arm of the river west of Baengma island, below the gates of Singok weir
   _hanS = { spine: HAN_RIVER_SPINE, a }; return a;
 }
 // [HAN-DUNCHI] 한강 띠 안의 물 칸(cover 3)인데 5.8 m 이상인 곳은 강물(3.2 m)이 아니라 둔치 공원과 제방 비탈이다(OSM 하천 구역이 둔치까지 덮음).
@@ -707,7 +713,10 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
   for (let j = 0; j <= stp; j++) {
     const lj = j + halo, z = bZ + j * cell, gj = Mr(z / cell);
     for (let i = 0; i <= stp; i++, k += 3) {
-      const li = i + halo, x = bX + i * cell, q = lj * n + li, y = sw?.[q] == 1 ? lyg[q] : yq(q);
+      const li = i + halo, x = bX + i * cell, q = lj * n + li;
+      let y = sw?.[q] == 1 ? lyg[q] : yq(q);
+      // Regional tiles hold heights in whole decimetres. Round the rim the same way, or a white crack runs across the river where they meet.
+      if (isSeoul && (!i || !j || i === stp || j === stp)) y = Mr(y * 10) / 10;
       pos[k] = x; pos[k + 1] = y; pos[k + 2] = z;
       x0 = Mn(x0, x); x1 = Mx(x1, x); y0 = Mn(y0, y); y1 = Mx(y1, y); z0 = Mn(z0, z); z1 = Mx(z1, z);
       const dx = (hc(li + 1, lj) - hc(li - 1, lj)) / (2 * cell), dz = (hc(li, lj + 1) - hc(li, lj - 1)) / (2 * cell), inv = 1 / Mh(-dx, 1, -dz);
@@ -2171,6 +2180,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   };
   // 길 중간 실제 횡단보도(OSM, scripts/build-seoul-crossings.mjs): 청크별 [판 시작점 x, z, ux, uz, 반폭, 등급]을 워커에 넘긴다
   // 어린이보호구역 근사 사각형(public/data/school-zones.json, scripts/build-school-zones.mjs): 플레이어 가까운 12곳만 도로 셰이더 uSZ로
+  // Crossings in school zones are painted yellow since July 2023, on repainting: Seoul did 40 more in 2025 (mediahub.seoul.go.kr/archives/2013448).
+  // Which schools have them is not public: six zones in ten (estimate), all crossings of a zone alike.
+  const yellowZone = z => +(Ma(Math.round(z[0] * 3 + z[1] * 7)) % 10 < 6);
   let szA = [], szX = 1e9, szZ = 0; fetch(assetUrl('data/school-zones.json')).then(r => r.json()).then(a => { szA = a; }, () => {});
   const noXw = [];
   const seoulPack = tileFiles(1, async (_, signal) => {
@@ -2307,6 +2319,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const settleBv = (list, px, pz, R) => {
     const mouths=entrancesNear(px,pz,R);
     if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
+    // No trunk in front of a crossing: the grid of the street trees knows where a row runs, not where it is broken for the walkers.
+    list=list.filter(t=>{
+      const [x0,z0]=chunkCoords(t.x-25,t.z-25), [x1,z1]=chunkCoords(t.x+25,t.z+25);
+      for(let tx=x0;tx<=x1;tx++) for(let tz=z0;tz<=z1;tz++) if(crossings?.inMouth(collider.hasRoad(tx,tz)?.bars,t.x,t.z)) return false;
+      return true;
+    });
     list=list.filter(t=>!inCgcBand(t.x,t.z,.9)); // never in the Cheonggyecheon channel or its walls
     if (rail) list=list.filter(t=>!rail.tree(t.x,t.z,t.y,t.h));
     // A trunk never stands inside a baked solid prop (a planter, cabinet or bench drawn through it); low ones such as tree grates are fine.
@@ -2348,8 +2366,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         px.visible = false; g.add(px);
         // Arrays that nobody reads later. The collider and the walkers keep reading roads, signs read shop fronts, and near walls and
         // glass are read once more for the parts on their facades.
-        // A phone on the low preset draws no such parts (partsOff in props-ext/box-set.js), and only the collider reads a road: never its colours.
+        // A phone on the low preset draws no such parts (partsOff in props-ext/box-set.js), and only the collider reads a road: its colours only through keepCrossings.
         const spare = k === 'road' ? ['col'] : ro || built.parts ? null : TILE;
+        if (k === 'road' && crossings) yield* crossings.keepCrossings(built.road);
         const h = yield* shell.prepare(k === 'det' ? 'wall' : k, mat, !!rs, cs, built[k], px, sliced, spare, !ro && !spare);
         if (h) { // 그리기는 풀이 맡고 프록시는 CPU 조회용(도로: 위치+인덱스 groundIndex, 상가 띠: 위치,법선,색 facesFromShop,간판)만, 나머지 속성 사본은 버린다
           if (ro) for (const a in px.geometry.attributes) if (a !== 'position' && (k === 'road' || a !== 'normal' && a !== 'color' && a !== 'uv')) px.geometry.deleteAttribute(a);
@@ -2385,7 +2404,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         yield;
       }
       if (built.trees0Mats || built.trees1Mats) {
-        krMod?.north?.clearTrees?.(built); dryTrees(built);
+        krMod?.north?.clearTrees?.(built); krMod?.clearTrack?.(built); dryTrees(built);
         const b=built.treeBs;
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
         if (near) for (const k of ['trees0Mats', 'trees1Mats']) { const fit = fitTreesToWalls(built[k], built.coll); let s; while (!(s = fit.next()).done) if (sliced) yield; built[k] = s.value; }
@@ -2858,7 +2877,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     at('fetch');
     const [raw, dr, dX, dZ, dXZ, sg] = await Promise.all([
       fetchRaw(k, m, !i), ...chunkTerrainOffsets(m.tx, m.tz).map(dem),
-      lod === 'near' && (i || !isFast()) ? fetchSigns(k, m, !i) : null,
+      lod === 'near' && (i || !isFast()) ? fetchSigns(k, m, !i) : null, loadCrossings(),
     ]);
     if ((tSet.has(tKey2) || m.kr) && !dr) return cClr(k, tk);
     if (!i && !cCur(k, lod, tk)) return;
@@ -2989,7 +3008,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     //   없으면 하늘 시간대 프리셋(setTod) 그대로
     if (--winT <= 0) { winT = 120; windSync(globalThis.__game?.weather); snowLineSync(); { const la = SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, gy = heightAt(pos?.x || 0, pos?.z || 0), ts = treeSeason(Date.now(), la, gy); SWAY_U.uBloom.value = cherryBloom(Date.now(), la, gy, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx); SWAY_U.uAut.value = ts.k === 'autumn' ? ts.a : 0; sgSync(ts); const tt = seasonTint(ts); mats.tree1.color.setRGB(tt[0], tt[1], tt[2]); } const h = globalThis.__game?.clockH?.(); if (h >= 0) { const su = sunSetAt(SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx); _px.uWindowRates.value = windowRatesForHour(h, restDayNow(), su?.set, su?.rise, occK(globalThis.__game?.streamer?.korea?.detectRegion?.(SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx)?.sido)); } }
     syncBv(pos.x, pos.z);
-    if (szA.length && Mh(pos.x - szX, pos.z - szZ) > 60) { szX = pos.x; szZ = pos.z; const u = _px.uSZ.value.fill(0); szA.map(z => [Mh(z[0] - szX, z[1] - szZ), z]).sort((a, b) => a[0] - b[0]).slice(0, 12).forEach(([, z], i) => u.set(z, i * 8)); }
+    if (szA.length && Mh(pos.x - szX, pos.z - szZ) > 60) { szX = pos.x; szZ = pos.z; const u = _px.uSZ.value.fill(0); szA.map(z => [Mh(z[0] - szX, z[1] - szZ), z]).sort((a, b) => a[0] - b[0]).slice(0, 12).forEach(([, z], i) => { u.set(z, i * 8); u[i * 8 + 6] = yellowZone(z); }); }
     lotNext(); visual.prepare(.25);
     if (lCam) lCam.updateMatrixWorld(), treeFill(lCam, shEn);
     lPX = pos.x; lPZ = pos.z; hasP = true; lSpd = vel ? Mh(vel.x || 0, vel.y || 0, vel.z || 0) : 0; lAlt = pos.y - heightAt(pos.x, pos.z);
@@ -3199,6 +3218,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     },
     relief: { roomLayer, tracePass, strips: STRIPS, mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wasRead, wall: mats.wall, night: _px.uNight },
     setWallCutaway, metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
+    schoolZones: a => { szA = a; szX = 1e9; }, // zones near the player once outside Seoul (public/lib/school-zones.js)
     lampBody,
     setQuality: lv => { rushT = 0; lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; setSignFaces(shEn); for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     // The wide ground and how its tiles are named (src/webgpu/cull/overview.js).
