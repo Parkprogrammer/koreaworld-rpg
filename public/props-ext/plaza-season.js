@@ -126,16 +126,16 @@ function leafy(THREE, m, parts) {
 
 /** 넓은 잔디를 정점색으로 칠한 다른 명소: 모델의 색을 훑어 고른 목록 (녹차밭, 인조 잔디, 녹색 방수 옥상은 뺌) */
 export const LAWNS = new Set((
-  'arboretum-jade-garden arboretum-sejong asan-medical astro-yanggu-center busan-maritime-museum campus-city-hongik civic-busan-city-hall civic-busan-district-court civic- ' +
-  'chungnam-office civic-daejeon-city-hall civic-gyeonggi-office civic-sejong-city-hall civic-suwon-convention civic-suwon-district-court civic-ulsan-city-hall culture- ' +
-  'gangneung-arts culture-gyeongju-arts daegu-art-museum daejeon-korail-towers daejeon-national-science-museum dam-soyanggang eco-seocheon-ecorium eco-taebaek-paleozoic ' +
-  'fort-ulsan-eonyang-eupseong ganghwa-bugeunri-dolmen gwacheon-mmca gwanggyo-department-store gwangju-acc gwangyang-jeonnam-art-museum gyeongju-yangdong-village hanam- ' +
-  'union-tower hospital-inha-incheon hospital-snubh-bundang hospital-ulsan-univ lib-national-sejong lit-wonju-parkkyongni memorial-geoje-pow-park pangyo-it-center ' +
-  'pangyo1-avenue-hill pangyo1-avenue-north pangyo1-avenue-south pangyo1-campus pangyo1-innovalley pangyo1-seven pangyo1-southwest pangyo1-square pangyo1-uspace pangyo1-west ' +
-  'pangyo2-east-c1 pangyo2-east-hub pangyo2-loop pangyo2-west pangyo2-west-park pangyo3-a2 pangyo3-a3 pangyo3-a4 pangyo3-school ranch-pyeongchang-daegwallyeong rest- ' +
-  'daegwallyeong ruin-gyeongju-janghangri-saji ruin-hapcheon-yeongamsaji ruin-wonju-geodonsaji samsung-seocho sejong-government-complex sejong-government-complex-northeast ' +
-  'sejong-government-complex-northwest sejong-government-complex-south sejong-ieung-bridge seocho-superville-a seoul-forest-sharp-101 seoul-forest-sharp-102 seoul-forest- ' +
-  'sharp-103 songdo-world-writing-museum tech-daejeon-daedeok tech-suwon-gwanggyo'
+  'arboretum-jade-garden arboretum-sejong asan-medical astro-yanggu-center busan-maritime-museum campus-city-hongik civic-busan-city-hall civic-busan-district-court ' +
+  'civic-chungnam-office civic-daejeon-city-hall civic-gyeonggi-office civic-sejong-city-hall civic-suwon-convention civic-suwon-district-court civic-ulsan-city-hall ' +
+  'culture-gangneung-arts culture-gyeongju-arts daegu-art-museum daejeon-korail-towers daejeon-national-science-museum dam-soyanggang eco-seocheon-ecorium ' +
+  'eco-taebaek-paleozoic fort-ulsan-eonyang-eupseong ganghwa-bugeunri-dolmen gwacheon-mmca gwanggyo-department-store gwangju-acc gwangyang-jeonnam-art-museum ' +
+  'gyeongju-yangdong-village hanam-union-tower hospital-inha-incheon hospital-snubh-bundang hospital-ulsan-univ lib-national-sejong lit-wonju-parkkyongni ' +
+  'memorial-geoje-pow-park pangyo-it-center pangyo1-avenue-hill pangyo1-avenue-north pangyo1-avenue-south pangyo1-campus pangyo1-innovalley pangyo1-seven ' +
+  'pangyo1-southwest pangyo1-square pangyo1-uspace pangyo1-west pangyo2-east-c1 pangyo2-east-hub pangyo2-loop pangyo2-west pangyo2-west-park pangyo3-a2 pangyo3-a3 ' +
+  'pangyo3-a4 pangyo3-school ranch-pyeongchang-daegwallyeong rest-daegwallyeong ruin-gyeongju-janghangri-saji ruin-hapcheon-yeongamsaji ruin-wonju-geodonsaji ' +
+  'samsung-seocho sejong-government-complex sejong-government-complex-northeast sejong-government-complex-northwest sejong-government-complex-south sejong-ieung-bridge ' +
+  'seocho-superville-a seoul-forest-sharp-101 seoul-forest-sharp-102 seoul-forest-sharp-103 songdo-world-writing-museum tech-daejeon-daedeok tech-suwon-gwanggyo'
 ).split(' '));
 /** 위를 보는 잔디. 울타리와 나무는 붉은 기가 적고, 녹색 방수 페인트는 푸른 기가 많아 걸리지 않는다 */
 export const isLawn = (r, g, b, up) => up > .9 && g > .095 && g < .4 && r > g * .6 && r < g * .95 && b < g * .5 && b > g * .18;
