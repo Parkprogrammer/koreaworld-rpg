@@ -43,11 +43,17 @@ export function pieces() {
       const t = i * 2 * PI / n, d = u.map((p, j) => p * cos(t) + v[j] * sin(t));
       return [a.map((p, j) => p + d[j] * r), b.map((p, j) => p + d[j] * end)];
     };
-    let [p, q] = ring(0);
+    // Triangulate the closing polygon from a rim vertex. A stepped shaft
+    // only needs its exposed end closed, and the bottom of the lift is buried.
+    const [start, finish] = ring(0);
+    let p = start, q = finish;
     for (let i = 1; i <= n; i++) {
       const [k, l] = ring(i);
       face(tint, p, k, l, q);
-      if (cap) { face(tint, a, k, p); face(tint, b, q, l); }
+      if (cap && i > 1 && i < n) {
+        if (cap !== 'end') face(tint, start, k, p);
+        face(tint, finish, q, l);
+      }
       p = k; q = l;
     }
   }

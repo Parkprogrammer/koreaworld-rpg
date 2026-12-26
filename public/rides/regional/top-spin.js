@@ -5,6 +5,7 @@
 // Heights, timing and ornament are estimates. Coordinates are east, up and south in metres.
 import { raised } from '../cycle.js';
 import { turns, ramp, about, axisTurn, spin, add, mul } from '../everland/turns.js';
+import { boarding } from './boarding.js';
 import { BULB } from './parts.js';
 const { PI, sin, cos } = Math;
 const hub = 9.4, arm = 7, sides = [-1, 1], pivot = [0, hub, 0], X = [1, 0, 0];
@@ -30,12 +31,10 @@ export const topSpin = {
     part('top');
     // Recessed middle, stepped loading apron, railings with a gap at the front.
     box(0x6e7180, 0, -2.46, 0, 17.6, 4.92, 11.6);
-    box(0x9a9ba2, 0, .14, 3.97, 16.8, .28, 3.62);
-    for (let i = -8; i <= 8; i++) box(iron, i, .29, 3.97, .04, .02, 3.54);
-    for (const z of [-5.7, 5.7]) {
-      const y = z > 0 ? .28 : 0;
-      for (let i = -8; i <= 8; i++) if (z < 0 || i < 1 || i > 2) box(silver, i, y + .57, z, .06, 1.14, .06);
-      for (const h of [.36, 1.1]) for (const [x, w] of z < 0 ? [[0, 16]] : [[-4, 8], [5.5, 5]]) box(navy, x, y + h, z, w, .06, .08);
+    boarding({ box, rod, face }, this);
+    // Flush lamp lenses share the front face of the casing.
+    function lamp(tint, x, y, z) {
+      face(tint, [x-.06,y-.06,z], [x+.06,y-.06,z], [x+.06,y+.06,z], [x-.06,y+.06,z]);
     }
     for (const d of sides) {
       const x = d * 8.07;
@@ -92,7 +91,7 @@ export const topSpin = {
       box(red, 0, y, z, 13.41, .53, 1.46);
       box(silver, 0, y - .23, z, 13.44, .1, 1.49);
       box(navy, 0, y + .28, z, 13.32, .1, 1.33);
-      for (let i = -23; i <= 23; i++) box(i % 2 ? BULB : gold, .277 * i, y + .05, z + .762, .12, .12, .071);
+      for (let i = -23; i <= 23; i++) lamp(i % 2 ? BULB : gold, .277 * i, y + .05, z + .75);
     }
     // The footwell is red underneath, punctuated by small inspection covers and lamps.
     for (let i = -5; i <= 5; i++) {
@@ -104,7 +103,7 @@ export const topSpin = {
     for (const [z, y] of [[.71, -1.16], [-.69, -.55]]) {
       box(red, 0, y - .29, z, 12.98, .065, 1.33);
       box(iron, 0, y + .38, z - .15, 12.93, .31, .29);
-      for (let i = -23; i <= 23; i++) box(i % 2 ? 0x42b889 : red, .277 * i, y - .096, z + .762, .12, .1, .071);
+      for (let i = -23; i <= 23; i++) lamp(i % 2 ? 0x42b889 : red, .277 * i, y - .096, z + .75);
     }
     for (const { p: [x,y,z] } of seats) {
       box(0x693467, x, y + .33, z - .31, .59, 1.24, .22);

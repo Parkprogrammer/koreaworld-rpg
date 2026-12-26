@@ -4,6 +4,7 @@
 // https://www.gjw.co.kr/Contents/contents.php?cmsNo=DB0200/view/10 and /13, reviewed 2026-12-26.
 import { swing, SWING, raised } from '../cycle.js';
 import { turns, ramp, about, axisTurn, spin, add, mul, STILL } from '../everland/turns.js';
+import { boarding } from './boarding.js';
 import { BULB } from './parts.js';
 import { chairs } from './seat-faces.js';
 
@@ -102,12 +103,13 @@ function pendulum(config) {
   };
 }
 
-function supports({ part, box, rod, face }, { kind, deck: [w,d] }, inward, h) {
+function supports({ part, box, rod, face }, config, inward, h) {
+  const { kind, deck: [w,d] } = config;
   const color = inward ? violet : red, x = w/2 - .78, z = d/2 - 1.42;
   part(kind);
   box(0x75737d, 0, -2.49, 0, w, 5, d);
   for (const i of sides) {
-    const a = 3.01 * i, edge = i * (w/2 - .11);
+    const a = 3.01 * i;
     for (const j of sides) {
       const b = i * x, c = j * z;
       box(iron, b, .4, c, 1.42, .8, 1.63);
@@ -123,27 +125,19 @@ function supports({ part, box, rod, face }, { kind, deck: [w,d] }, inward, h) {
       }
       // Lamp strips on the outer faces. Keep the gate side open at the loading floor.
       const light = inward ? .59 : .64;
-      for (let k = 1; k <= 24; k++) {
-        const [u,v,t] = leg(k/26, light), y = v + .08;
+      for (let k = 1; k <= 20; k++) {
+        const [u,v,t] = leg(k/22, light), y = v + .08;
         face(k % 4 === 0 ? gold : BULB, [u,v,t-i*.088], [u,y+.08,t-i*.088], [u,y+.08,t+i*.088], [u,v,t+i*.088]);
       }
-      for (const n of [.55, 1.14]) box(silver, edge, n, j * 5.53, .07, .07, 8.2);
-      for (const n of [1.48, 4, 7, 9.5]) box(color, edge, .57, j * n, .08, 1.17, .08);
     }
     box(color, a, h - .79, 0, 1.72, .22, 3.64);
-    rod(color, [a-i*.66,h,0], [a+i*.62,h,0], 1.19, 12, 1.19, true);
-    rod(gold, [a+i*.62,h,0], [a+i*.72,h,0], .9, 10, .9, true);
-    rod(inward ? blue : red, [a+i*.72,h,0], [a+i*.79,h,0], .47, 8, .47, true);
+    rod(color, [a-i*.66,h,0], [a+i*.62,h,0], 1.19, 10, 1.19, true);
+    rod(gold, [a+i*.62,h,0], [a+i*.72,h,0], .9, 8, .9, 'end');
+    rod(inward ? blue : red, [a+i*.72,h,0], [a+i*.79,h,0], .47, 6, .47, 'end');
   }
-  // The boarding side is a short stairway, opposite the machinery.
-  const tread = (w/2 - 4.24) / 7;
-  for (let i = 0; i < 7; i++) {
-    const x = -w/2 + (i + .5) * tread, y = (i + 1) * .21;
-    box(i % 2 ? iron : 0x5f5f6e, x, y/2, 0, tread, y, 2.32);
-  }
-  for (const i of sides) rod(silver, [-w/2,1.1,i*1.23], [-4.24,2.49,i*1.23], .055, 4);
+  boarding({ box, rod, face }, config);
   part(kind + '-floor');
-  rod(0x555464, [0,-1.74,0], [0,.02,0], 4.34, 24, 4.34, true);
+  rod(0x555464, [0,-1.74,0], [0,.02,0], 4.34, 24, 4.34, 'end');
   rod(gold, [0,-.13,0], [0,-.04,0], 4.35, 24);
   for (let i = 0; i < 24; i++) {
     const q = about(i * PI / 12), p = (x, r) => spin(q, [x,.033,r]);
