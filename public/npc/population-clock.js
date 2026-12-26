@@ -2,10 +2,10 @@ import { SEEKING } from '../lib/kr-occupation.js';
 import { occOf } from '../lib/kr-wage.js';
 // Weekday and family-day codes per resident, shared activity lookup. A quarter hour
 // is one tick. Trips occupy the origin and destination halves of the trip.
-export const HOME = 0, WORK = 1, SCHOOL = 2, OUT = 3, LEAVE = 4, ARRIVE = 5, RETURN = 6, BACK = 7, LUNCH = 8, WALK = 9;
-const actions = ['home_rest', 'work_focus', 'work_focus', 'errand_shop', 'commute_transit', 'commute_transit', 'commute_transit', 'commute_transit', 'lunch_local', 'park_leisure'];
-const atDestination = [false,true,true,false,false,true,true,false,true,false];
-const visible = [false,false,false,true,true,true,true,true,true,true];
+export const HOME = 0, WORK = 1, SCHOOL = 2, OUT = 3, LEAVE = 4, ARRIVE = 5, RETURN = 6, BACK = 7, LUNCH = 8, WALK = 9, ACADEMY = 10;
+const actions = ['home_rest', 'work_focus', 'work_focus', 'errand_shop', 'commute_transit', 'commute_transit', 'commute_transit', 'commute_transit', 'lunch_local', 'park_leisure', 'work_focus'];
+const atDestination = [false,true,true,false,false,true,true,false,true,false,false];
+const visible = [false,false,false,true,true,true,true,true,true,true,false];
 
 // 일하는 사람이 집을 나서는 시(시각대)와 몫(64명 가운데): 통계청 통근 근로자 이동 특성 2024(통신 3사 기지국 이동, 2024-12-20 발표를 전한 보도)
 //   출근 6시대 15.7 %, 7시대 31.5, 8시대 28.7, 평균 8시 10분. 9시대는 남 13.3, 여 17.6의 가운데이고, 나머지 9 %를 5시대와 10시대로 나눈 것은 추정이다
@@ -84,18 +84,19 @@ function homeDay(v, walk, outs, from) {
 }
 // dow: 0 일요일 ~ 6 토요일. 없으면 평일은 일하는 날, 쉬는 날은 일요일로 본다
 export function schedule(code, day, weekend, vacation, dow) {
+  if (pupil(code) >= 0) return weekend ? homeDay((code + day * 13) & 63, [], [WEEKEND_OUT.o1, WEEKEND_OUT.o2], 28) : pupilDay(code, day, vacation, dow);
   if (farmer(code)) return farmDay(code, day, weekend, dow);
   if (shiftOf(code) && !walker(code)) return shiftDay(code, day, weekend, dow);
-  const work = works(code, weekend, dow), role = work ? 1 : (code >> 6) & 3, v = (code + day * 13) & 63;
+  const work = works(code, weekend, dow), v = (code + day * 13) & 63;
   // w: 날마다 다른 0~63. v는 부호를 따라 고르게 늘어나 나서는 시(時)와 맞물리므로 따로 섞는다
-  const w = Math.imul((code & 63) + day * 64 + SALT, 0x9e3779b1) >>> 26, trip = role === 2 ? 2 : commuteSlots(code), shift = v % 5;
-  const start = role === 2 ? 32 + shift % 3 : leaveHour(code) * 4 + w % 4 + trip;
-  const end = start + (role === 2 ? 24 + (v % 4) * 3 : staySlots(leaveHour(code), w));
+  const w = Math.imul((code & 63) + day * 64 + SALT, 0x9e3779b1) >>> 26, trip = commuteSlots(code), shift = v % 5;
+  const start = leaveHour(code) * 4 + w % 4 + trip;
+  const end = start + staySlots(leaveHour(code), w);
   const lunch = 47 + shift, home = end + trip;
-  if (work || role === 2 && !weekend && !vacation) {
+  if (work) {
     const rows = [[start - trip, HOME], ...travel(start - trip, trip, LEAVE, ARRIVE)];
-    if (work && lunch > start + 3) rows.push([lunch, WORK], [lunch + 2, LUNCH]);
-    rows.push([end, work ? WORK : SCHOOL], ...travel(end, trip, RETURN, BACK));
+    if (lunch > start + 3) rows.push([lunch, WORK], [lunch + 2, LUNCH]);
+    rows.push([end, WORK], ...travel(end, trip, RETURN, BACK));
     if (v % 3 === 0 && home < 86) {
       // 집에 들렀다가 1~3시간 뒤에 45분~1시간 45분 나간다 (추정). 예전엔 모두 20:45~21:30이라 그 앞뒤로는 아무도 없었다
       const out = Math.min(88, home + 4 + (v * 11 >> 2) % 9);
@@ -127,6 +128,30 @@ function farmDay(code, day, weekend, dow) {
   return [...rows, [96, HOME]];
 }
 
+// 학생의 하루. 초등학생은 역할 2, 중학생은 역할 2에 야간조 부호, 고등학생은 역할 0에 야간조 부호를 적어 나타낸다(scripts/bake-work-hours.mjs).
+//   예전엔 7세도 18세도 똑같이 14:00~17:00에 학교를 나섰고, 아무도 학원에 가지 않았다.
+//   학원에 다니는 몫과 주당 시간: 2025년 초중고 사교육비 조사(2026-03-12 발표) 초 84.4 % 7.4시간, 중 73.0 % 7.2, 고 63.0 % 6.6. 다니는 사람은 정해져 있고 평일 닷새 가운데 나흘 간다.
+//   하교 시각(초 13:00~15:15, 중 15:30~16:15, 고 16:30~17:15), 학원에 가는 때와 요일은 추정이다. 자율학습과 주말 학원은 넣지 않았다. 밤 10시 전에 끝난다(서울의 학원 교습 시간 제한)
+//   방학에는 같은 사람이 낮에 다닌다. 학원의 위치는 자료에 없어 집 가까이에 있는 것으로 둔다
+export const ACADEMY_JOIN = [.844, .73, .63];
+export const pupil = code => { const role = (code >> 6) & 3, shift = shiftOf(code); return shift === NIGHT ? role === 2 ? 1 : role ? -1 : 2 : !shift && role === 2 ? 0 : -1; };
+// [수업이 끝나는 칸의 처음, 폭], [학원에 들어가는 칸의 처음, 폭], 머무는 칸
+const PUPIL = [[52, 10, 60, 6, 8], [62, 4, 68, 6, 9], [66, 4, 74, 4, 10]];
+export const goesTo = (code, day, dow) => ((code * 37 + 5) & 63) < Math.round(ACADEMY_JOIN[pupil(code)] * 64) && ((Number.isInteger(dow) ? dow : day) + (code & 63)) % 5 !== 0;
+function pupilDay(code, day, vacation, dow) {
+  const v = (code + day * 13) & 63, level = pupil(code), [e, ew, a, aw, stay] = PUPIL[level], rows = [], goes = goesTo(code, day, dow);
+  const end = e + ((code & 63) * ew >> 6), start = 32 + v % 3;
+  if (vacation) {
+    if (!goes) return homeDay(v, [], WEEKDAY_OUT, 32);
+  } else rows.push([start - 2, HOME], ...travel(start - 2, 2, LEAVE, ARRIVE), [end, SCHOOL], ...travel(end, 2, RETURN, BACK));
+  if (goes) {
+    const from = vacation ? 40 + v % 16 : Math.max(end + 4, a + v % aw), till = from + stay + (v >> 4) % 2;
+    rows.push([from - 1, HOME], [from, BACK], [till, ACADEMY], [till + 1, BACK]);
+    if (vacation) return homeDay(v, rows, [WEEKDAY_OUT[2]], 32); // 저녁 외출은 다른 아이와 같다
+  } else if (v % 3 === 0) rows.push([end + 6 + (v >> 2) % 8, HOME], [end + 9 + (v >> 2) % 8 + (v >> 5), OUT]);
+  return [...rows, [96, HOME]];
+}
+
 // One resident's day as routine rows: [from h, to h, activity, place, crowd, indoors, activity]
 // 두 시간 넘는 외출은 한 가지 일이 아니다: 장보기, 카페, 공원으로 나눈다 (순서와 길이는 추정)
 const LONG_OUT = ['errand_shop','cafe_break','park_leisure'];
@@ -139,7 +164,7 @@ export function dayRows(steps) {
       return Array.from({length:n}, (_,i) => [cut(i), cut(i+1), LONG_OUT[i], 'home', 1, 0, LONG_OUT[i]]);
     }
     const moving = a >= LEAVE && a <= BACK;
-    const row = [start, end/4, actions[a], (moving ? a <= ARRIVE : atDestination[a]) ? 'work' : 'home', moving ? 1.3 : 1, +!visible[a], actions[a]];
+    const row = [start, end/4, actions[a], a === ACADEMY ? 'leisure' : (moving ? a <= ARRIVE : atDestination[a]) ? 'work' : 'home', moving ? 1.3 : 1, +!visible[a], actions[a]];
     start = end/4;
     return [row];
   });
@@ -184,7 +209,7 @@ export function clock(bytes) {
       counts[a] += sizes[index][c];
     }
     prev = key;
-    stats = { total, day, slot, weekend, vacation, home: counts[HOME], school: counts[SCHOOL],
+    stats = { total, day, slot, weekend, vacation, home: counts[HOME], school: counts[SCHOOL]+counts[ACADEMY],
       work: counts[WORK], outside: counts[OUT]+counts[LUNCH]+counts[WALK], transit: counts[4]+counts[5]+counts[6]+counts[7] };
     return stats;
   }
