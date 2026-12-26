@@ -23,6 +23,7 @@ export const KIND = [[.9, .9, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'
 import { paintedCrossings } from '../npc/crosswalk.js';
 import { restCanvas } from '../lib/canvas-rest.js';
 import { attachLevels } from '../app-ext/prop-levels.js';
+import { createLanePosts } from './lane-posts.js';
 import { wearProp } from '../app-ext/prop-wear.js';
 
 // What the street light adds to a flat thing on the road after dark, the same as road.4.1.glsl gives the asphalt and its paint: a flat lift
@@ -128,7 +129,7 @@ export function coverSpots(w, seed) {
 
 export function createRoadCovers({ THREE }, scene) {
   const G = () => globalThis.__game, per = new Map(), o3 = new THREE.Object3D();
-  let mesh = null, bol = null, levels = null, key = '', dead = 0, EX = null;
+  let mesh = null, bol = null, levels = null, posts = null, key = '', dead = 0, EX = null;
   // subway exit points (public/data/subway-stations.json): a guide strip stops short of an exit structure (its walls are not solid colliders)
   fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => {
     const o = G()?.manifest?.origin || { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 }, M = new Map();
@@ -251,6 +252,7 @@ export function createRoadCovers({ THREE }, scene) {
       bol = new THREE.InstancedMesh(bg, bm, BMAX); bol.name = 'crossing-bollards'; bol.count = 0; bol.frustumCulled = false; bol.castShadow = true; bol.receiveShadow = true;
       // drawn through a page: only those in view, and the plain shape from far
       levels = attachLevels({ THREE, scene, mesh: bol, far: () => bollardShape(THREE, true) });
+      posts = createLanePosts({ THREE, scene, material: bm }); // same material: drawn with the bollards
     }
     // words cast into the covers: sewage, storm water, telecom, power, water valve (generic lettering, 320 x 40 px)
     {
@@ -448,6 +450,6 @@ totalEmissiveRadiance += vK > 2.5 ? ${GROUND_NIGHT('c')} : uFill * (min(c / .17,
   }, 1000);
   return {
     get count() { return mesh ? mesh.count : 0; },
-    dispose() { dead = 1; clearInterval(tick); if (scene.userData.roadCoverRows === chunkCovers) delete scene.userData.roadCoverRows; levels?.dispose(); if (bol) { bol.removeFromParent(); bol.geometry.dispose(); bol.material.dispose(); } if (mesh) { mesh.removeFromParent(); uWord.value?.dispose(); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose?.(); } },
+    dispose() { dead = 1; clearInterval(tick); if (scene.userData.roadCoverRows === chunkCovers) delete scene.userData.roadCoverRows; levels?.dispose(); posts?.dispose(); if (bol) { bol.removeFromParent(); bol.geometry.dispose(); bol.material.dispose(); } if (mesh) { mesh.removeFromParent(); uWord.value?.dispose(); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose?.(); } },
   };
 }
