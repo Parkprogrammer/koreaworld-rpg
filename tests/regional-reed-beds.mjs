@@ -41,6 +41,7 @@ const layer = T.create({ scene, streamer, coll: null, heightAt: () => base }, 'w
 layer.update(2, p); assert.ok(layer.busy && !layer.top.visible, 'waits for the ground');
 there = true; const settle = () => { let n = 0; do { layer.update(2, p); n++; } while (layer.busy && n < 9000); return n; };
 assert.ok(settle() > 3 && layer.top.visible, 'made over several updates');
+assert.equal(layer.top.geometry.index.count / 3, tops.length); assert.ok(layer.top.geometry.attributes.position.count < tops.length, 'corners are shared');
 layer.update(2, p); settle(); assert.ok(layer.cards.count >= 0 && layer.cards.count <= CARD_MAX);
 const old = layer.top.geometry; base = 2; layer.update(2, p); settle(); assert.notEqual(layer.top.geometry, old, 'follows the ground');
 layer.dispose(); assert.equal(scene.children.length, 0);

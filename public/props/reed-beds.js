@@ -29,9 +29,10 @@ export const reedColours = s => ({ blade: mix([170, 146, 102], [86, 98, 60], s.g
 export const tallOf = (x, z) => 1.65 + 0.45 * smooth(x / 19, z / 19) + 0.35 * smooth(x / 6 + 40, z / 6);
 
 // 4 m of standing reeds, 2.4 m high, that repeats sideways. Painted in slices
-export const PIC_W = 1024, PIC_H = 512;
+// Drawn in units of 1024 x 512, kept at PIC times that
+const PIC = 0.75, PIC_W = 1024, PIC_H = 512;
 function* paint(cv, s) {
-  const W = PIC_W, H = PIC_H, g = cv.getContext('2d'), { blade, plume } = reedColours(s); let k = 0;
+  const W = PIC_W, H = PIC_H, g = cv.getContext('2d'), { blade, plume } = reedColours(s); let k = 0; g.scale(PIC, PIC);
   const r = () => hash(++k, 53), rgb = (c, l, a = 1) => `rgba(${c.map(v => Math.min(255, v * l) | 0).join()},${a})`;
   const each = f => { for (const o of [-W, 0, W]) { g.save(); g.translate(o, 0); f(); g.restore(); } };
   // A veil under the threshold of the shader, so small copies of the picture do not darken at the edges
@@ -42,12 +43,16 @@ function* paint(cv, s) {
     const x = r() * W, t = i / N, h = H * (0.62 + 0.3 * r()), lean = (r() - 0.45) * 46, l = (0.42 + 0.58 * t) * (0.82 + 0.36 * r()), at = u => [x + lean * u * u, H - h * u];
     const heads = r() < s.plume * 0.62, tilt = r() < 0.75 ? 1 : -1, blades = Array.from({ length: 7 }, (_, j) => [0.16 + 0.115 * j + 0.05 * r(), r() < 0.5 ? -1 : 1, 0.7 + 0.6 * r(), r()]), hairs = Array.from({ length: 46 }, () => [r(), r()]);
     each(() => {
-      g.strokeStyle = rgb(mix(blade, [190, 170, 118], 0.45), l * 0.9); g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, H); g.quadraticCurveTo(...at(0.5), ...at(1)); g.stroke();
+      g.strokeStyle = rgb(mix(blade, [190, 170, 118], 0.45), l * 0.9); g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, H); g.quadraticCurveTo(...at(0.5), ...at(heads ? 1 : 0.82)); g.stroke();
       for (const [u, side, size, q] of blades) {
         const [bx, by] = at(u), len = 78 * size * (1.1 - 0.35 * u), ex = bx + side * len * 0.72, ey = by - len * (0.55 - 0.75 * q), mx = bx + side * len * 0.34, my = by - len * 0.62, w = 3.4 * size;
         g.fillStyle = rgb(blade, l * (0.75 + 0.5 * q)); g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(mx, my - w, ex, ey); g.quadraticCurveTo(mx, my + w, bx, by + 2); g.fill();
       }
-      if (!heads) return;
+      if (!heads) { // young blades end the stem
+        const [tx, ty] = at(0.8); g.fillStyle = rgb(blade, l);
+        for (const e of [-1, 0, 1]) { g.beginPath(); g.moveTo(tx - 2, ty); g.quadraticCurveTo(tx + e * 9, ty - 40, tx + e * 24 + lean * 0.3, ty - 74 + 16 * Math.abs(e)); g.quadraticCurveTo(tx + e * 9 + 5, ty - 36, tx + 2, ty); g.fill(); }
+        return;
+      }
       const [px, py] = at(1); g.lineWidth = 1.1;
       hairs.forEach(([a, b], j) => { const v = j / hairs.length, sx = px + tilt * 9 * (1 - v) ** 2 - lean * 0.12 * v, sy = py + 6 * (1 - v) + 50 * v, len = (5 + 15 * a) * (0.45 + 1.7 * v * (1.2 - v)), side = b < 0.32 ? -0.6 * tilt : tilt; g.strokeStyle = rgb(plume, l * (0.75 + 0.55 * a)); g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + side * len * 0.45, sy - 6, sx + side * len, sy + len * (0.5 * b - 0.05)); g.stroke(); });
     });
@@ -61,7 +66,7 @@ const GUST = 'float gust(vec2 p, float t) { return sin(dot(p, vec2(.11, .07)) - 
 const topShader = U => sh => {
   Object.assign(sh.uniforms, U);
   sh.vertexShader = 'attribute vec3 aAt;\nvarying vec3 vAt;\nvarying vec3 vGo;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-  vAt = aAt; vGo = vec3(position.xz, length((modelViewMatrix * vec4(position, 1.)).xyz));`);
+  vAt = aAt; vGo = vec3(position.xz, length((modelViewMatrix * vec4(position, 1.)).xyz));`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);');
   sh.fragmentShader = 'varying vec3 vAt;\nvarying vec3 vGo;\nuniform float uT;\nuniform vec3 uBlade, uPlume;\nuniform float uHead;\n' + NOISE + GUST + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   { vec2 p = vGo.xy; float far = vGo.z, gone = 1. - smoothstep(${(CARD_R - 16).toFixed(1)}, ${(CARD_R - 5).toFixed(1)}, far), fine = 1. - smoothstep(60., 220., far);
     if (vAt.z > .5) {
@@ -89,7 +94,7 @@ const cardShader = U => sh => {
   vec4 mvPosition = viewMatrix * rPos; gl_Position = projectionMatrix * mvPosition;`);
   sh.fragmentShader = 'varying float vUp;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= .3 + .8 * vUp;')
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);')
-    .replace('#include <alphatest_fragment>', 'vec2 rPix = fwidth(vMapUv * vec2(1024., 512.)); diffuseColor.a *= 1. + .28 * max(0., .5 * log2(max(dot(rPix, rPix), 1.)));\n#include <alphatest_fragment>');
+    .replace('#include <alphatest_fragment>', 'vec2 rPix = fwidth(vMapUv * vec2(' + `${PIC_W * PIC}., ${PIC_H * PIC}.` + ')); diffuseColor.a *= 1. + .28 * max(0., .5 * log2(max(dot(rPix, rPix), 1.)));\n#include <alphatest_fragment>');
 };
 
 export function make(L) {
@@ -174,14 +179,13 @@ export function make(L) {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), tiles = new Map();
     // What the beds stand on. Tiles far off may be missing: those beds follow when they arrive
     const state = () => { let t = land.state(), n = 0; for (const [P] of beds) for (let i = 0; i < P.length; i += 8) if (streamer.hasTerrainAt(P[i] + cx, P[i + 1] + cz)) { n++; t += Mround(H(P[i], P[i + 1]) * 5) + ','; } else t += '-,'; return n ? t : null; };
-    const load = T => {
-      const n = T.length, pos = new Float32Array(n * 9), at = new Float32Array(n * 9); let k = 0;
-      for (const t of T) for (const v of t) { pos.set(v.slice(0, 3), k); at.set(v.slice(3), k); k += 3; }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aAt', new THREE.BufferAttribute(at, 3));
-      // Walls are lit like the tops, or one side of each bed would be black
-      const nor = new Float32Array(n * 9); for (let i = 1; i < nor.length; i += 3) nor[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    function* pack(T) {
+      // Corners that agree are kept once. All are lit from above, walls too, or one side of each bed would be black
+      const n = T.length, at = new Map(), pos = [], att = [], idx = new Uint32Array(n * 3); let k = 0;
+      for (const t of T) { if (k % 300 === 0) yield; for (const v of t) { const q = `${Mround(v[0] * 50)},${Mround(v[2] * 50)},${Mround(v[1] * 50)},${v[5]},${v[5] ? Mround(v[3] * 20) : v[3] > 0}`; let i = at.get(q); if (i === undefined) { at.set(q, i = pos.length / 3); pos.push(v[0], v[1], v[2]); att.push(v[3], v[4], v[5]); } idx[k++] = i; } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('aAt', new THREE.BufferAttribute(new Float32Array(att), 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
       top.geometry.dispose(); top.geometry = g; top.visible = n > 0; if (n) top.computeBoundingSphere();
-    };
+    }
     // New tiles of cards are laid out in slices, then all cards near (x, z) are written at once
     function* cardSteps(x, z) {
       const a = Mfloor((x - CARD_R) / TILE), b = Mfloor((x + CARD_R) / TILE), c = Mfloor((z - CARD_R) / TILE), d = Mfloor((z + CARD_R) / TILE), near = [];
@@ -192,7 +196,7 @@ export function make(L) {
       cards.count = n; cards.visible = n > 0 && !!cardMat.map; cards.instanceMatrix.needsUpdate = true; if (n) cards.computeBoundingSphere();
     }
     let was = null, next = null, check = Infinity, job = null, laying = null, hx = Infinity, hz = Infinity, cv = globalThis.document?.createElement('canvas'), pic = null;
-    if (cv) { cv.width = PIC_W; cv.height = PIC_H; pic = paint(cv, s); }
+    if (cv) { cv.width = PIC_W * PIC; cv.height = PIC_H * PIC; pic = paint(cv, s); }
     const slice = g => { const end = performance.now() + 2; let r; do r = g.next(); while (!r.done && performance.now() < end); return r; };
     return {
       id: site.id, top, cards, get busy() { return was === null || !!job || !!pic || !!laying; },
@@ -200,10 +204,10 @@ export function make(L) {
         if (!p) return;
         uT.value = (uT.value + dt) % 3600; check += dt;
         if (pic) { if (slice(pic).done) { pic = null; const t = new THREE.CanvasTexture(cv); t.colorSpace = 'srgb'; t.wrapS = 1000; t.anisotropy = 4; cardMat.map = t; cardMat.needsUpdate = true; hx = Infinity; } return; }
-        if (job) { const r = slice(job); if (r.done) { job = laying = null; was = next; tiles.clear(); hx = Infinity; load(r.value); } return; }
+        if (job) { const r = slice(job); if (r.done) { job = laying = null; was = next; tiles.clear(); hx = Infinity; } return; }
         if (check > 1.5) {
           check = 0; next = state();
-          if (next !== was) { if (next === null) { was = null; top.visible = cards.visible = false; } else { land.refresh(); job = topSteps(H, free, s.h); return; } }
+          if (next !== was) { if (next === null) { was = null; top.visible = cards.visible = false; } else { land.refresh(); job = (function* () { yield* pack(yield* topSteps(H, free, s.h)); })(); return; } }
         }
         if (laying) { if (slice(laying).done) laying = null; }
         else if (was && Mhypot(p.x - hx, p.z - hz) > 4) { hx = p.x; hz = p.z; laying = cardSteps(hx - cx, hz - cz); }
