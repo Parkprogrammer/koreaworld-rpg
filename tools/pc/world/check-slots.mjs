@@ -35,6 +35,7 @@ const storage=values=>({
   removeItem:k=>{delete values[k];}
 });
 const now=Date.now();
+const parkKey='seoulworld-rpg:rides-pass', parkDay=new Date(now+9*36e5).toISOString().slice(0,10);
 const host=residents(regions.find(r=>r.sido==='부산').key,now)
   .find(n=>n.age>25 && n.age<50 && n.anchors?.home && n.plan?.length);
 // The same destination separates rewards for the journey from actor identity.
@@ -101,6 +102,7 @@ async function visit(slot,byTab) {
     const label=await page.locator('#start').innerText();
     assert.match(label,/이어서 살기/);
     assert.ok(label.includes(resident.displayName));
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),parkKey),parkDay);
     const boot=await page.evaluate(({lat,lon})=>{
       const {st,manifest:{origin:o}}=window.__game;
       return Math.hypot(st.pos.x-(lon-o.lon)*o.kx,st.pos.z-(o.lat-lat)*o.kz);
@@ -210,6 +212,7 @@ async function visit(slot,byTab) {
     assert.deepEqual(errors,[]);
     const rows=slot.rows;
     assert.equal(rows[ACTIVE],resident.uuid);
+    assert.equal(rows[parkKey],parkDay);
     assert.equal(JSON.parse(rows[RESUME]).u,resident.uuid);
     assert.equal(JSON.parse(rows[RESUME]).cell,cell);
     assert.equal(JSON.parse(rows[QUEST]).won,expectedWon);
@@ -281,7 +284,7 @@ try {
   const left=across?await open('web'):await openSlot('web',root);
   const vehicles={[FUEL.keyBy]:JSON.stringify({sedan_c:17.456789}),
     [BATT.keyBy]:JSON.stringify({suv_ev:42.2026})};
-  await left.save({...sampleStorage(initial),...vehicles});
+  await left.save({...sampleStorage(initial),...vehicles,[parkKey]:parkDay});
   await visit(left,true);
   if (across) {
     assert.equal(await left.finishExchange(),'published');
@@ -301,6 +304,7 @@ try {
     assert.equal(await home.finishExchange(),'published');
     const pc=await open('pc');
     assert.equal(home.revision,pc.revision);
+    assert.equal(pc.rows[parkKey],parkDay);
     assert.equal(JSON.parse(pc.rows[FLIGHT]).alt,hover.alt);
     await refusePartialSnapshot(home);
     console.log('[PASS] Web to PC to web to PC through one private folder');
