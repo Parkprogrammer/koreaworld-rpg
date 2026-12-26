@@ -125,6 +125,25 @@ for (const h of [18, 12, 3]) {
   console.log(`[info] Taehwa river ${String(h).padStart(2, '0')}:00: mean ${res[h].toFixed(1)} riders (30 to 90 s), spawns ${s?.spawns}, appeared in view ${popIn}, riders more than 30 m on 10 s after appearing ${moved}`);
   assert.equal(popIn, 0, 'riders appear only out of view');
 }
+// The walk above has one heading, and nobody new came within 300 m of it. Here the player looks 24 ways, and every rider placed must be behind.
+{
+  const { createCyclists } = await import('../public/traffic-ext/cyclists.js'), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/traffic-ext/bike-paths.json'), 'utf8'));
+  let placed = 0, wrong = 0;
+  for (let a = 0; a < 24; a++) {
+    const ux = Math.sin(a * Math.PI / 12), uz = Math.cos(a * Math.PI / 12), behind = (x, z) => (x - X) * ux + (z - Z) * uz < 0;
+    const C = createCyclists(D, { THREE, scene: new THREE.Scene(), heightAt: () => 0, unseen: behind });
+    C.update(1 / 30, X, Z, 18, a);
+    for (const { on, path: q, s } of C.riders) {
+      if (!on) continue;
+      let i = 1; while (i < q.cum.length - 1 && q.cum[i] < s) i++;
+      const t = (s - q.cum[i - 1]) / (q.cum[i] - q.cum[i - 1]), j = i * 2, at = k => q.p[j - 2 + k] + (q.p[j + k] - q.p[j - 2 + k]) * t;
+      placed++; if (!behind(at(0), at(1))) wrong++;
+    }
+    C.dispose();
+  }
+  console.log(`[info] 24 headings: ${placed} riders placed, ${wrong} in view`);
+  assert.ok(placed > 40, 'riders are placed at most headings'); assert.equal(wrong, 0, 'riders are placed only out of view');
+}
 // riders sit on a path, 0.9 m right of its line
 {
   globalThis.__game = { hour: 18 }; for (let k = 0; k < 60 * 30; k++) { frame(); if (k % 30 === 0) await new Promise(r => setTimeout(r, 1)); }
