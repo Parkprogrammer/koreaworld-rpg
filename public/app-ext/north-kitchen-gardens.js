@@ -41,6 +41,7 @@ const {abs,sin,cos,sqrt,hypot,max,min,floor,round,PI}=Math;
 const chalk=0xf0eee4,cement=0xcac7bb,cream=0xe4d9bb,iron=0xc8d0c9;
 const screen=[5,5,192,72],gate=[209,5,61,73];
 const dirt=[5,88,89,34],paving=[109,88,86,34];
+const flower=[210,88,58,34];
 const cabbage=[282,6,54,71],heart=[348,6,54,71],onion=[414,6,54,71];
 
 // Single atlas for all the small gardens. The perforated panels have
@@ -99,6 +100,12 @@ function paint(T){
       }
     });
   }
+  draw(flower,(x,y,u,v)=>{
+    const a=u-.5,b=v-.5,r=hypot(a,b),theta=Math.atan2(b,a);
+    const n=grain(x,y);
+    if(r<.125)put(x,y,255,186+n,55);
+    else put(x,y,230+n,91+n,101+n,r<.386+.089*cos(theta*5)?255:0);
+  });
   const map=new T.DataTexture(data,512,128);
   map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true;
   map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
@@ -218,7 +225,7 @@ function hoops({face},bed,start,end,left,right){
     let prev;
     for(let i=0;i<=8;i++){
       const t=PI*i/8,v=(start+end)*.5-cos(t)*(end-start)*.5;
-      const y=bed(x,v)+.065+.575*sin(t);
+      const y=bed(x,v)-.04+.671*sin(t);
       const r=.014;
       const ring=[[x-r,y,v],[x+r,y,v],[x,y-r*sin(t),v+r*cos(t)],[x,y+r*sin(t),v-r*cos(t)]];
       if(prev){
@@ -235,7 +242,7 @@ function hoops({face},bed,start,end,left,right){
 function slippers({face},level,id){
   const colour=id%3===1?0x634888:0x39638b;
   for(const s of [-1,1]){
-    const x=-.914+.074*s,z=.217+.035*s,y=level(x,z)+.022;
+    const x=-1.032+.074*s,z=.25+.035*s,y=level(x,z)+.047;
     const side=(w,h,t)=>[x+w+s*(t-.27)*.107,y+h,z+t];
     function patch(w,h,t,p,r,v,col){
       face(side(-w,h,t),side(w,h,t),side(p,r,v),side(-p,r,v),col);
@@ -243,6 +250,10 @@ function slippers({face},level,id){
     patch(.036,0,.114,.053,0,.071,0x36303b);
     patch(.053,0,.071,.053,0,-.086,0x433952);
     patch(.053,0,-.086,.032,0,-.131,0x36303b);
+    for(const q of [-.053,.053]){
+      face(side(q,.002,.002),side(q,.056,-.023),side(q,.034,-.084),side(q,.002,-.084),colour);
+      face(side(q,-.02,.071),side(q,-.02,-.086),side(q,0,-.086),side(q,0,.071),0x342d3b);
+    }
     patch(.053,.002,.002,.052,.056,-.023,colour);
     patch(.052,.056,-.023,.052,.058,-.047,cream);
     patch(.052,.058,-.047,.049,.034,-.084,colour);
@@ -269,6 +280,17 @@ function sprout({face},[x,y,z,type,a]){
   }
 }
 
+
+function flowers({face},[x,y,z]){
+  for(let i=0;i<5;i++){
+    const a=2*PI*i/5,u=x+.13*cos(a),v=z+.13*sin(a),h=y+.24+.094*cos(a*2);
+    const dx=.093*cos(a+1.2),dz=.093*sin(a+1.2);
+    face([x-dx,y-.027,z-dz],[x+dx,y-.027,z+dz],[u+dx,h,v+dz],[u-dx,h,v-dz],0xffffff,cabbage,.5);
+    const r=.071;
+    face([u-r,h-.047,v+r],[u+r,h-.047,v+r],[u+r,h+.055,v-r],[u-r,h+.055,v-r],0xffffff,flower);
+  }
+}
+
 function plot(kit,read,bounds,plot,origin,greens){
   const [id,x,z,angle,h,d,right=6.21]=plot;
   const a=angle*PI/180,c=cos(a),s=sin(a);
@@ -292,7 +314,14 @@ function plot(kit,read,bounds,plot,origin,greens){
   bed(kit,y,.03,stop,start,end,plants,id);
   if(id%4===1)slippers(kit,y,id);
   if(blue)hoops(kit,y,start,end,.03,stop);
-  greens.push([set,plants]);
+  let pot;
+  if(id%3===1){
+    const u=-4.16,v=.523,h=y(u,v);
+    kit.barrel(u,v,[[h-.045,.138,0x914c3a],[h+.234,.192,0xb46a4c],
+      [h+.269,.201,0x502d24],[h+.271,.158]],7);
+    pot=[u,h+.265,v];
+  }
+  greens.push([set,plants,pot]);
 }
 
 // Match the decimetre-quantised triangles of the real ground mesh,
@@ -326,9 +355,10 @@ export function createScenery({T,scene,terrain,collider,sites:[origin]}){
       yield;
     }
     const start=kit.count;
-    for(const [place,plants] of greens){
+    for(const [place,plants,pot] of greens){
       place();
       for(const p of plants)sprout(kit,p);
+      if(pot)flowers(kit,pot);
       yield;
     }
     const geo=kit.finish();
