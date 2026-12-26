@@ -46,6 +46,22 @@ try {
     assert.equal(reopened.stamp,ticket.stamp);
   }
 
+  // A new character has an empty jumps map. Completed jobs also carry
+  // the real-time streak used by public/quests/shift.js.
+  {
+    const slot=await profile('work');
+    const save=q=>slot.save({[QUEST]:JSON.stringify({won:1250,...q})});
+    await save({jumps:{}});
+    const work={jobsDone:{taxi:4},jumps:{taxi:1},shift:{n:3,at:1798300000000}};
+    await save(work);
+    const reopened=await profile('work'), stamp=reopened.stamp;
+    assert.deepEqual(JSON.parse(reopened.rows[QUEST]),{won:1250,...work});
+    for (const bad of [{jumps:{taxi:-1}},{jumps:['fare']},{shift:{n:0,at:1}},
+      {shift:{n:1,at:'1'}},{shift:{...work.shift,private:true}},{unknown:true}])
+      await assert.rejects(()=>save(bad),/Unexpected quest state/);
+    assert.equal((await profile('work')).stamp,stamp);
+  }
+
   // A real v1 export made before the monthly ledger belonged to each body.
   const legacy=file('before-monthly');
   const stamp='6d8dcb362210f213b0d5ec7c588dd422cb4b957ac0be9915adb8b9aec4ca8a80';
