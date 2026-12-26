@@ -277,6 +277,21 @@ class TestPurePythonProseAndBlocklist(unittest.TestCase):
             "박진(50대)은 서울에 산다.",
             "고건,서울에 산다.",
             "조\u200b국\u3164은 서울에 산다.",
+            # Iteration 5: past-tense copulas, '에서', and double-josa compounds (single & 1+1 split)
+            "김구였다.",
+            "조국님이었다.",
+            "박진씨였다.",
+            "김 구씨였다.",
+            "조국님에서",
+            "김구님에게도",
+            "조국님께서도",
+            "박진님과는",
+            "고건님만은",
+            "김구씨와도",
+            "김구이었어요.",
+            "박진씨였습니다.",
+            "조국님에서도",
+            "김 구님에게도",
         )
         for bad_prose in blocked_prose_cases:
             self.assertIsNotNone(
@@ -294,13 +309,18 @@ class TestPurePythonProseAndBlocklist(unittest.TestCase):
             "1988년생 박정은은 서울에 산다.",
             "1984년생 고건우는 광주에 산다.",
             "1979년생 김구현은 울산에 산다.",
+            "1960년생 허영숙이었다.",
+            "1980년생 박진수님에게도 소식을 전했다.",
+            "1984년생 고건우님과는 오랫동안 일했다.",
+            "1979년생 김구현님께서도 참석했다.",
+            "1958년생 박정자였다.",
         ):
             self.assertIsNone(
                 publisher.find_blocked_public_figure_in_prose(ok_prose),
                 f"false positive on legitimate prose: {ok_prose}",
             )
 
-        # Attached-Hangul & invisible-char obfuscated PII checks
+        # Attached-Hangul, invisible-char & Cc control-char obfuscated PII checks
         for pii_prose in (
             "연락처는 010-1234-5678입니다.",
             "전화010-1234-5678로 연락 주세요.",
@@ -309,11 +329,31 @@ class TestPurePythonProseAndBlocklist(unittest.TestCase):
             "연락처는 010-\u200b1234-5678입니다.",
             "이메일 user@\u200bexample.com으로 연락하세요.",
             "주민번호 900101-\u200b1234567이다.",
+            "010-\x001234-5678입니다.",
+            "user@\x01example.com",
+            "주민번호 900101-\x011234567이다.",
+            "서울에 사는 민수\x0b입니다.",
+            "서울에 사는 민수\x85입니다.",
         ):
-            with self.assertRaises(ValueError, msg=f"should reject PII prose: {pii_prose}"):
+            with self.assertRaises(ValueError, msg=f"should reject PII/Cc prose: {pii_prose!r}"):
                 publisher._validate_prose_text("test", "daily_civic_persona", 1, pii_prose)
 
-        # '기타' false positive ('통기타') vs zero-width bypass ('기\u200b타민수')
+        # Defense-in-depth: _strip_invisible_keep_boundaries must strip disallowed Cc chars
+        self.assertEqual(publisher._strip_invisible_keep_boundaries("010-\x001234-5678"), "010-1234-5678")
+        self.assertEqual(publisher._strip_invisible_keep_boundaries("user@\x01example.com"), "user@example.com")
+        self.assertEqual(publisher._strip_invisible_keep_boundaries("기\x01타민수"), "기타민수")
+        self.assertEqual(publisher._strip_invisible_keep_boundaries("a\x0bb\x0cc\x85d"), "abcd")
+
+        # Invisible-only strings & invisible-split ellipsis rejected
+        for empty_or_ellip in (
+            "\u200b\u3164",
+            "\u3164",
+            "서울에 사는 민수는 .\u200b.\u200b. 회사원이다.",
+        ):
+            with self.assertRaises(ValueError, msg=f"should reject empty/ellipsis prose: {empty_or_ellip!r}"):
+                publisher._validate_prose_text("test", "persona", 1, empty_or_ellip)
+
+        # '기타' false positive ('통기타') vs zero-width / Cc control-char bypass
         for ok_guitar in (
             "주말에는 동네 공원에서 통기타를 치며 음악을 즐긴다.",
             "주말에는 기타를 치며 음악을 즐긴다.",
@@ -324,8 +364,9 @@ class TestPurePythonProseAndBlocklist(unittest.TestCase):
             "기타민수는 서울에 산다.",
             "기\u200b타민수는 서울에 산다.",
             "기\u3164타\u200d지훈은 부산에 산다.",
+            "기\x01타민수는 서울에 산다.",
         ):
-            with self.assertRaises(ValueError, msg=f"should reject gita prose: {bad_gita}"):
+            with self.assertRaises(ValueError, msg=f"should reject gita prose: {bad_gita!r}"):
                 publisher._validate_prose_text("test", "persona", 1, bad_gita)
 
         # Card YAML configs sync check (including CRLF + inline configs: [])
@@ -1111,6 +1152,28 @@ class TestParquetPipelineAndHFPublisher(unittest.TestCase):
                 ("split_4char", "persona", "신 사 임 당은 강릉 출신이다."),
                 ("hon_2char_single", "persona", "1960년생 김구님과 서울에 산다."),
                 ("hon_2char_split", "persona", "1960년생 고 건님께 인사했다."),
+                # Iteration 5 regressions: past copula, '에서', double-josa, Cc control chars,
+                # invisible-only empty / split ellipsis, and blocked full_name with honorific/josa
+                ("copula_2char_1", "persona", "서울에서 만난 사람은 김구였다."),
+                ("copula_2char_2", "persona", "강연을 맡은 분은 조국님이었다."),
+                ("copula_2char_3", "persona", "멘토는 박진씨였다."),
+                ("copula_2char_split", "persona", "멘토는 김 구씨였다."),
+                ("josa_eseo_2char", "persona", "조국님에서 연락이 왔다."),
+                ("djosa_2char_1", "persona", "김구님에게도 소식을 전했다."),
+                ("djosa_2char_2", "persona", "조국님께서도 참석했다."),
+                ("djosa_2char_3", "persona", "박진님과는 오랫동안 일했다."),
+                ("cc_pii_phone", "daily_civic_persona", "010-\x001234-5678입니다."),
+                ("cc_pii_email", "daily_civic_persona", "user@\x01example.com"),
+                ("cc_gita_prose", "persona", "서울에 사는 기\x01타민수는 직장인이다."),
+                ("cc_pii_full_name", "full_name", "010-\x011234-5678"),
+                ("inv_empty_prose", "persona", "\u200b\u3164"),
+                ("inv_empty_fn", "full_name", "\u3164"),
+                ("inv_split_ellip", "persona", "서울에 사는 민수는 .\u200b.\u200b. 회사원이다."),
+                ("fn_blocked_hon_1", "full_name", "이재명씨"),
+                ("fn_blocked_hon_2", "full_name", "윤석열님"),
+                ("fn_blocked_hon_3", "full_name", "김구님"),
+                ("fn_blocked_hon_4", "full_name", "김구씨"),
+                ("fn_blocked_hon_5", "full_name", "조국님과"),
             ):
                 d = _clone(tag)
                 sc = pq.read_table(d / "showcase_prose_ko.parquet")

@@ -17,9 +17,10 @@ Security & Integrity Guarantees (enforced fail-closed in BOTH --dry-run and live
   have identical row count N and exact positional agent_id == 0..N-1.
 - Scans ALL 3 prose columns (persona, professional_persona, daily_civic_persona)
   in BOTH showcase_prose_ko.parquet and ext_prose_ko/sido_00..16.parquet for zero
-  NULLs, zero empty strings, zero '...' truncations, zero banned punctuation
+  NULLs, zero empty strings (including invisible-only), zero '...' truncations,
+  zero disallowed Cc control characters, zero banned punctuation
   (U+2013/U+2014/U+00B7), zero PII patterns, zero '기타' leaks, and zero blocked
-  public-figure names (with Unicode Cf/M*/Hangul-filler normalization).
+  public-figure names (with Unicode Cf/M*/Cc/Hangul-filler normalization).
 - Cross-checks ext_prose_ko/sido_XX.parquet rows against core_demographics.parquet
   sido_id per agent_id so cross-shard swaps are rejected.
 - Verifies SHA256SUMS completeness (rejects empty, duplicate, malformed, broken
@@ -89,14 +90,31 @@ _BLOCKED_NAMES_2: frozenset[str] = frozenset(n for n in BLOCKED_POLITICIAN_NAMES
 _HANGUL_TOKEN_RE = re.compile(r"[가-힣]+")
 _FAST_SAFE_PROSE_RE = re.compile(r"\A[가-힣0-9A-Za-z .,!?%()\"'~\-/:+]+\Z")
 _NON_ALNUM_HANGUL_RE = re.compile(r"[^가-힣0-9A-Za-z]+")
+_DISALLOWED_CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 
 _HONORIFIC_SUFFIXES: tuple[str, ...] = ("씨", "님")
-_JOSA_SUFFIXES: tuple[str, ...] = (
-    "입니다", "으로서", "로서", "으로부터", "로부터", "으로",
-    "께서는", "에게는", "에게서", "한테서", "에게", "께서", "께",
-    "이에요", "예요", "이다", "이며",
-    "이랑", "이나", "처럼", "보다", "까지", "부터", "한테", "하고", "이야",
-    "만", "은", "는", "이", "가", "을", "를", "의", "와", "과", "도", "로", "랑", "나",
+_JOSA_SUFFIXES: tuple[str, ...] = tuple(
+    sorted(
+        {
+            # 4+ char copulas & double-josa compounds
+            "이었습니다", "였습니다", "이었어요", "였어요",
+            "으로부터의", "로부터의", "으로부터", "로부터",
+            "으로서의", "로서의",
+            # 3-char copulas, josa & double-josa compounds
+            "입니다", "이었다", "으로서", "께서는", "에게는", "에게서", "한테서",
+            "이에요", "에서도", "에서는", "에서만", "에게도", "에게만", "께서도",
+            "한테도", "한테만", "부터는", "부터도", "까지는", "까지도", "처럼은",
+            "보다는", "보다도",
+            # 2-char copulas, josa & double-josa compounds
+            "였다", "로서", "으로", "에게", "께서", "에서", "예요", "이다", "이며",
+            "이랑", "이나", "처럼", "보다", "까지", "부터", "한테", "하고", "이야",
+            "께도", "께만", "만은", "만이", "만을", "만의", "만도",
+            "과는", "와는", "과도", "와도",
+            # 1-char josa
+            "께", "만", "은", "는", "이", "가", "을", "를", "의", "와", "과", "도", "로", "랑", "나",
+        },
+        key=lambda s: (-len(s), s),
+    )
 )
 
 CORE_MODULES: tuple[str, ...] = (
@@ -173,7 +191,7 @@ def sha256_file(path: Path) -> str:
 
 
 def _strip_invisible_keep_boundaries(text: str) -> str:
-    """Strip invisible/format/combining/Hangul-filler chars while preserving spaces and punctuation."""
+    """Strip invisible/format/combining/Hangul-filler/non-whitespace-Cc chars while preserving spaces and punctuation."""
     if _FAST_SAFE_PROSE_RE.match(text):
         return text
     s = to_well_formed(text)
@@ -190,7 +208,7 @@ def _strip_invisible_keep_boundaries(text: str) -> str:
         ):
             continue
         cat = unicodedata.category(ch)
-        if cat == "Cf" or cat.startswith("M"):
+        if cat == "Cf" or cat.startswith("M") or (cat == "Cc" and ch not in ("\t", "\n", "\r")):
             continue
         out_chars.append(ch)
     cleaned = unicodedata.normalize("NFC", "".join(out_chars))
@@ -252,13 +270,15 @@ def find_blocked_public_figure_in_prose(text: str) -> str | None:
 def _validate_prose_text(source_name: str, col_name: str, agent_id: int, val: Any) -> None:
     if val is None or not isinstance(val, str):
         raise ValueError(f"{source_name}: NULL or non-string {col_name} at agent_id={agent_id}")
-    if not val.strip():
-        raise ValueError(f"{source_name}: empty {col_name} at agent_id={agent_id}")
-    if "..." in val:
-        raise ValueError(f"{source_name}: ellipsis truncation in {col_name} at agent_id={agent_id}")
+    if _DISALLOWED_CONTROL_CHAR_RE.search(val):
+        raise ValueError(f"{source_name}: disallowed control character in {col_name} at agent_id={agent_id}")
     if BANNED_PUNCT_RE.search(val):
         raise ValueError(f"{source_name}: banned punctuation in {col_name} at agent_id={agent_id}")
     cleaned_gita = _strip_invisible_keep_boundaries(val)
+    if not val.strip() or not cleaned_gita.strip():
+        raise ValueError(f"{source_name}: empty {col_name} at agent_id={agent_id}")
+    if "..." in val or "..." in cleaned_gita:
+        raise ValueError(f"{source_name}: ellipsis truncation in {col_name} at agent_id={agent_id}")
     if GITA_SURNAME_RE.search(cleaned_gita):
         raise ValueError(f"{source_name}: '기타' leak in {col_name} at agent_id={agent_id}")
     for pii_label, pat in PII_PATTERNS:
@@ -403,15 +423,19 @@ def _validate_showcase(path: Path, total_rows: int) -> int:
                 prev_id = ai
                 if "full_name" in cols:
                     fn = cols["full_name"][i]
-                    if not isinstance(fn, str) or not fn.strip():
+                    if not isinstance(fn, str):
+                        raise ValueError(f"{path.name}: non-string full_name at agent_id={ai}")
+                    if _DISALLOWED_CONTROL_CHAR_RE.search(fn):
+                        raise ValueError(f"{path.name}: disallowed control character in full_name at agent_id={ai}")
+                    cleaned_fn = _strip_invisible_keep_boundaries(fn)
+                    if not fn.strip() or not cleaned_fn.strip():
                         raise ValueError(f"{path.name}: empty full_name at agent_id={ai}")
                     if normalize_name_for_blocklist(fn).startswith("기타"):
                         raise ValueError(f"{path.name}: '기타' surname leak at agent_id={ai}")
-                    if is_blocked_public_figure_name(fn):
+                    if is_blocked_public_figure_name(fn) or find_blocked_public_figure_in_prose(fn) is not None:
                         raise ValueError(f"{path.name}: blocked public figure name at agent_id={ai}")
                     if BANNED_PUNCT_RE.search(fn):
                         raise ValueError(f"{path.name}: banned punctuation in full_name at agent_id={ai}")
-                    cleaned_fn = _strip_invisible_keep_boundaries(fn)
                     for pii_label, pat in PII_PATTERNS:
                         if pat.search(cleaned_fn):
                             raise ValueError(f"{path.name}: PII ({pii_label}) in full_name at agent_id={ai}")
