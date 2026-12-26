@@ -12,7 +12,7 @@ import { pieces, build, summit } from '../public/mountains/tops.js';
 import { approach, runs, build as trailBuild } from '../public/mountains/approach.js';
 import { near, paint, radii } from '../public/mountains/ground.js';
 import { look } from '../public/mountains/plants.js';
-import { places } from '../public/mountains/hikers.js';
+import { place } from '../public/mountains/hiker.js';
 import { SHELTERS } from '../public/mountains/places.js';
 import { build as yard } from '../public/mountains/shelters.js';
 import { GATES, gate, reading } from '../public/mountains/gates.js';
@@ -74,7 +74,7 @@ const ok = m => console.log('[PASS] ' + m), O = J('public/chunks/manifest.json')
   assert.equal(S.rime({ temp: 3 }), 0); assert.ok(S.rime({ temp: -10, wind: 8, moist: true }) > .9 && S.rime({ temp: -10, wind: 1, clear: true, hour: 15 }) < .15); assert.equal(S.step3(.56, 1), 1); assert.equal(S.step3(.62, 1), 2); assert.equal(S.snowOn({ temp: 5, lying: 1, month: 1 }), 0);
   assert.equal(S.cloudSea({ hour: 12, month: 10, clear: true, top: 1500 }), 0); assert.ok(S.cloudSea({ hour: 6.5, month: 10, clear: true, top: 1500 }) > .6); assert.equal(S.cloudSea({ hour: 6.5, month: 10, clear: true, top: 400 }), 0); assert.ok(S.cloudTop(1500, 500) < 1200);
   let m = 0; for (let i = 0; i < 3000; i++) m += S.cloudMorning(20000 + i, 7, 10); assert.ok(m > 950 && m < 1330, `${m} of 3000 mornings`);
-  assert.equal(S.resting({ hour: 2, month: 5 }), 0); assert.ok(S.resting({ hour: 11.5, month: 10, weekend: true }) > S.resting({ hour: 11.5, month: 10, weekend: false })); assert.equal(S.resting({ hour: 11, month: 5, weekend: true, mode: 'rain' }), 0);
+  assert.ok(!S.resting({ hour: 2, month: 5, weekend: true }) && S.resting({ hour: 11.5, month: 1, weekend: true }) && !S.resting({ hour: 11.5, month: 1, weekend: false }) && S.resting({ hour: 11.5, month: 10, weekend: false })); assert.ok(!S.resting({ hour: 11, month: 5, weekend: true, mode: 'rain' }));
   assert.ok(look('azalea', 5).flower > .5 && !look('azalea', 1).leaf && look('eulalia', 10).flower && look('eulalia', 1).straw);
   assert.ok(notice(byId.get('chiak'), D(3, 1)).warn && notice(byId.get('gari'), D(3, 1)).warn && !notice(byId.get('gari'), D(7, 1)) && !notice(byId.get('chiak'), D(7, 1)).warn); assert.ok(reading(D(4, 1), 9)[1].from && reading(D(7, 1), 9)[1].a === 4);
   ok('fire season, entry hours, rime, sea of clouds, people at rest');
@@ -108,5 +108,5 @@ const ok = m => console.log('[PASS] ' + m), O = J('public/chunks/manifest.json')
   ok(`${count} pieces built, at most ${Math.round(most / 3)} triangles on one top (${who})`);
 }
 for (const p of PEAKS) { assert.match(metres(p), /^[\d,]+m$/); for (const [n, d] of goals(p)) assert.ok(n && /km$/.test(d)); assert.equal(typeof told(p), 'string'); }
-{ const P = places({ x: 0, z: 0, i: 3 }, 0, 3, 5); assert.ok(P.every((a, i) => P.every((b, j) => i === j || hypot(a.x - b.x, a.z - b.z) > 1.2)), 'nobody sits on another'); }
+for (let d = 0; d < 60; d++) { const a = place({ x: 0, z: 0, i: 3 }, 0, d), r = hypot(a.x, a.z); assert.ok(r > 3.5 && r < 5.1 && a.age < 70); assert.deepEqual(a, place({ x: 0, z: 0, i: 3 }, 0, d), 'the same person all day'); }
 assert.equal(summit({ ...PEAKS[0], id: 'x' }, () => 5).ver, 1); ok('words and people');

@@ -18,6 +18,6 @@ export function* tower(s, env, out) {
   }
   const top = Array.from({ length: 9 }, (_, i) => [sin(i / 9 * T2) * R(1), cos(i / 9 * T2) * R(1)]); far.slab(top, h - .02, h + .1, s.tones[1], { top: s.tones[0] });
   for (const [y, q, k] of [[.1, .38, .34], [.42, .26, .3], [.7, .15, .3]]) far.rock(0, h + y, 0, q, k * .6, q, tint(s.tones[0], .95 + y * .1), { seed, rough: .25, sunk: .1, sides: 7, rows: 2 });
-  const [name] = TOWERS[s.n], z = s.z + 1.75, y = H(s.x, z); near.at(s.x, y, z).box(0, -.15, 0, .55, .5, .14, [.52, .51, .48], { taper: .9 }); out.text(name, s.x, z + .076, 0, 1, .2, y + .12, .15, INK);
+  const [name] = TOWERS[s.n], z = s.z + 1.75, y = H(s.x, z); near.at(s.x, y, z).box(0, -.6, 0, .58, .95, .14, [.52, .51, .48], { taper: .92 }); out.text(name, s.x, z + .076, 0, 1, .2, y + .12, .15, INK);
   out.solid(s.x, s.z, r0 * .85, y0 + h);
 }

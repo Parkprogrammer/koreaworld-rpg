@@ -27,7 +27,7 @@ const KIND = {
     for (let i = 0; i < 6; i++) { const a = i * 2.2 + s(3) * 6, y = h * (.3 + .1 * i), q = .35 + .6 * s(4 + i); (i % 2 ? near : far).bar([l * y / h, y, 0], [l * y / h + sin(a) * q, y + .1 + .3 * s(10 + i), cos(a) * q], .045, .008, 4, tint(DEAD, .85 + .25 * s(20 + i))); }
   },
   pine(far, near, s, L) { for (let i = 0; i < 4; i++) { const a = i * 1.7 + s(1) * 6, d = .55 * s(2 + i), r = .5 + .35 * s(6 + i); far.rock(sin(a) * d, 0, cos(a) * d, r, r * .5, r * .85, tint(L.leaf, .8 + .4 * s(10 + i)), { seed: s.n + i, rough: .45, sunk: .2, sides: 6, rows: 2 }); } near.bar([0, 0, 0], [.5, .25, .3], .04, .02, 4, BARK); },
-  juniper(far, near, s, L) { const r = .45 + .4 * s(1); far.rock(0, 0, 0, r, r * 1.1, r, tint(L.leaf, .8 + .35 * s(2)), { seed: s.n, rough: .4, sunk: .15, sides: 6, rows: 3 }); },
+  juniper(far, near, s, L) { for (let i = 0; i < 5; i++) { const a = i * 2.4 + s(1) * 6, d = i ? .28 + .2 * s(2 + i) : 0, h = (i ? .5 : .85) + .4 * s(8 + i); far.rock(sin(a) * d, 0, cos(a) * d, .26, h * .6, .26, tint(L.leaf, .75 + .5 * s(14 + i)), { seed: s.n + i, rough: .5, sunk: .12, sides: 5, rows: 2 }); } },
   shrubs(far, near, s, L) { const h = .7 + .8 * s(1), r = .5 + .35 * s(2); twigs(far, h, r, 6, s.n, BARK); if (L.leaf) far.rock(0, h * .35, 0, r, h * .42, r, tint(L.leaf, .8 + .4 * s(3)), { seed: s.n, rough: .45, sunk: .1, sides: 6, rows: 2 }); },
   azalea(far, near, s, L) {
     const h = .9 + .7 * s(1), r = .55 + .35 * s(2); twigs(far, h, r, 7, s.n, tint(BARK, 1.15)); if (!L.leaf) return;

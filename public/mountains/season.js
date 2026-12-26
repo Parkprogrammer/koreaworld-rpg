@@ -7,7 +7,7 @@
 //   Air cools by about 6.5 C a kilometre (standard atmosphere). Rime (상고대) grows below freezing in moist, moving air, on the windward side.
 // ESTIMATES: the closing hours used here (14:00 in winter, 15:00 in the other months, inside the published span), the thresholds for rime, lying snow and the
 //   sea of clouds, how many people rest on a top.
-const { min, max, abs, sin, PI, round } = Math;
+const { min, max, abs, sin, PI } = Math;
 const day = (m, d) => m * 100 + d, within = (t, a, b) => { const q = day(t.m, t.d); return q >= a && q <= b; };
 /** Fire season of the law, or null: which half of the year and its first and last day */
 export const fireSeason = t => within(t, 201, 515) ? { half: 'spring', from: '2.1', to: '5.15' } : within(t, 1101, 1215) ? { half: 'autumn', from: '11.1', to: '12.15' } : null;
@@ -44,9 +44,10 @@ export const cloudMorning = (dayNo, i, month) => { const h = abs(sin(dayNo * 12.
 /** Height of the top of the fog: below the summit by a third of its rise over the valley, at least 120 m */
 export const cloudTop = (top, valley) => top - max(120, (top - valley) * .36);
 
-/** People resting on a top: most on weekends and holidays between 10 and 14, in May and October; none in the dark, in storm or in deep cold */
-export function resting({ hour, month, weekend, mode = 'clear', temp = 10, fame = 1, shut = false }) {
-  if (hour < 6 || hour > 17 || mode === 'rain' || temp < -15 || shut) return 0;
+/** Does somebody rest on the top now? Mostly on weekends and holidays around noon, in May and October also on weekdays; never in the dark, in rain or in deep
+ *  cold. One person at most: each one costs about 0.1 ms a frame */
+export function resting({ hour, month, weekend, mode = 'clear', temp = 10, fame = 1 }) {
+  if (hour < 6 || hour > 17 || mode === 'rain' || temp < -15) return false;
   const h = max(0, sin(PI * (hour - 6) / 11)) ** 1.6, m = [.55, .5, .5, .7, 1, .8, .5, .55, .8, 1, .7, .55][month - 1], w = mode === 'snow' ? .4 : mode === 'wind' ? .6 : 1;
-  return min(3, round(h * m * w * fame * (weekend ? 3.4 : 1.2)));
+  return h * m * w * fame * (weekend ? 1.7 : .7) > .5;
 }
