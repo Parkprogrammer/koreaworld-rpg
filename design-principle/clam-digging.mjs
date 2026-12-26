@@ -23,6 +23,9 @@ export async function run({ page, url, side, capture }) {
     const o = g.manifest.origin;
     const wait = ms => new Promise(done => setTimeout(done, ms));
     await g.ensureAll?.();
+    await g.ensureQuests();
+    await g.loadCities();
+    document.querySelector('#uc-skip')?.click();
     window.reviewGo = async (n, ms = 60) => {
       for (let i = 0; i < n; i++) {
         g.hour = 12;
@@ -36,6 +39,7 @@ export async function run({ page, url, side, capture }) {
     await Promise.race([g.streamer.ensureInitial(x, z), wait(60000)]);
     await window.reviewGo(140);
   }, SPOT);
+  await page.waitForFunction(() => document.querySelector('#journey-fish'));
   await page.evaluate(() => { const tray = document.querySelector('#ui-nearby'); if (tray) tray.open = true; });
   const ready = { allowMissing: side === 'before' };
   await capture('looking', CARD, ready);
