@@ -13,6 +13,8 @@ const strike = (t, from, at, end) => smooth(clamp((t - from) / (at - from), 0, 1
 // both fists before the chin, the hand of `s` a little lower and further out in front
 const fist = (o, s, ahead, k = 1) => o.hand(s, { off: [-.20, -.02 - .05 * ahead, .36 + .14 * ahead], palm: [-1, 0, -.35], fingers: [-.15, .8, .45], pole: [.45, -1, .05], hand: 'fist', k });
 const stance = (o, t, low = 1) => { const b = sin(t * 5.2); o.hips(0, (-.055 + .008 * b) * low * o.scale, 0); o.spine(.14, (o.side === 'R' ? -1 : 1) * .16); o.head(-.02); };
+// bent forward over a counter while the arm goes out. arg.lean 0 to 1
+const over = (o, k) => { const l = (o.arg?.lean || 0) * k; if (l > 0) { o.hips(0, -.03 * l * o.scale, .20 * l * o.scale); o.spine(.50 * l); o.head(-.34 * l); } };
 const mood = (o, k = 1) => o.mood({ frown: .7 * k, brows: -.2 * k });
 
 const LIST = {
@@ -26,17 +28,17 @@ const LIST = {
   // a straight, quick one
   jab: [(o, t) => {
     const k = strike(t, .02, LAND.jab, LENGTH.jab), y = o.side === 'R' ? 1 : -1; stance(o, 0); o.spine(.04 * k, y * .46 * k); o.hips(0, 0, .05 * k * o.scale);
-    fist(o, o.other, 0); fist(o, o.side, 1); o.hand(o.side, { off: [-.27, .05, .98], palm: [-.2, -1, 0], fingers: [-.05, 0, 1], pole: [1, -.4, 0], hand: 'fist', k }); mood(o);
+    over(o, k); fist(o, o.other, 0); fist(o, o.side, 1); o.hand(o.side, { level: !!o.arg?.lean, off: [-.27, .05, .98], palm: [-.2, -1, 0], fingers: [-.05, 0, 1], pole: [1, -.4, 0], hand: 'fist', k }); mood(o);
   }, .04],
   // the strong hand, with the shoulder and the hip behind it
   cross: [(o, t) => {
     const back = strike(t, 0, .08, .20), k = strike(t, .07, LAND.cross, LENGTH.cross), y = o.side === 'R' ? 1 : -1; stance(o, 0); o.spine(.08 * k, y * (.78 * k - .22 * back)); o.head(0, -y * .38 * k); o.hips(0, -.03 * k * o.scale, .10 * k * o.scale);
-    fist(o, o.other, 0); fist(o, o.side, 0); o.hand(o.side, { off: [-.34, .06, 1.0], palm: [-.1, -1, 0], fingers: [-.05, 0, 1], pole: [1, -.35, 0], hand: 'fist', k }); mood(o);
+    over(o, k); fist(o, o.other, 0); fist(o, o.side, 0); o.hand(o.side, { level: !!o.arg?.lean, off: [-.34, .06, 1.0], palm: [-.1, -1, 0], fingers: [-.05, 0, 1], pole: [1, -.35, 0], hand: 'fist', k }); mood(o);
   }, .05],
   // swung round from outside, the elbow up
   hook: [(o, t) => {
     const back = strike(t, 0, .15, .28), k = strike(t, .14, LAND.hook, LENGTH.hook), y = o.side === 'R' ? 1 : -1; stance(o, 0); o.spine(.06 + .06 * k, y * (.98 * k - .52 * back)); o.head(0, -y * (.45 * k - .25 * back)); o.hips(0, -.05 * back * o.scale, .12 * k * o.scale);
-    fist(o, o.other, 0); fist(o, o.side, 0); o.hand(o.side, { off: [.30, -.05, .20], palm: [-1, 0, 0], fingers: [0, .3, 1], pole: [1, -.3, -.6], hand: 'fist', k: back }); o.hand(o.side, { off: [-.42, .08, .74], palm: [-.1, -1, -.2], fingers: [-.8, 0, .6], pole: [1, .1, .1], hand: 'fist', k }); o.mood({ frown: .9, open: .35 * k });
+    over(o, k); fist(o, o.other, 0); fist(o, o.side, 0); o.hand(o.side, { off: [.30, -.05, .20], palm: [-1, 0, 0], fingers: [0, .3, 1], pole: [1, -.3, -.6], hand: 'fist', k: back }); o.hand(o.side, { off: [-.42, .08, .74], palm: [-.1, -1, -.2], fingers: [-.8, 0, .6], pole: [1, .1, .1], hand: 'fist', k }); o.mood({ frown: .9, open: .35 * k });
   }, .06],
   // the baton held low, the other hand says stop
   baton_warn: [(o, t) => {
