@@ -394,6 +394,22 @@ try {
   console.log('Farmers', farmers, (100 * farmers / all).toFixed(2) + ' % of workers', JSON.stringify(ages));
 }
 
+// 직업 대분류의 남녀 비율 (ko-personas-tables.json kscoNat)과 전체 (경제활동인구조사 2025년 11월)
+{
+  const { ksco, kscoNat } = JSON.parse(readFileSync(new URL('../public/data/npc/ko-personas-tables.json', import.meta.url))), sex = [{ n: 0 }, { n: 0 }], seen = new Set();
+  for (const k of meta.tiles) {
+    const t = decodeTile(load(k), meta);
+    for (let i = 0; i < t.id.length; i++) {
+      const job = meta.job[t.job[i]]; if (seen.has(t.id[i]) || !t.work[i] || SEEKING.test(job)) continue;
+      seen.add(t.id[i]); const g = sex[t.sexage[i] >> 7], o = occOf(job); g.n++; g[o] = (g[o] || 0) + 1;
+    }
+  }
+  const miss = sex.map((g, f) => ksco.reduce((s, o, i) => s + Math.abs((g[o] || 0) / g.n - kscoNat[f][i]), 0));
+  assert.ok(miss[0] < .1 && miss[1] < .09, 'occupations by sex ' + miss); // 고치기 전 남 .20, 여 .22
+  for (const [o, rate] of Object.entries({ 사무: .182, 서비스: .125, 판매: .085, 농림어업: .047, 기능원: .077, 장치조작: .1, 단순노무: .139, 전문가: .232 })) assert.ok(Math.abs((sex[0][o] + sex[1][o]) / (sex[0].n + sex[1].n) - rate) < .015, o);
+  console.log('Occupations by sex, summed gap to the statistics', miss.map(x => (100 * x).toFixed(1)).join(' '));
+}
+
 // 통계청 통근 근로자 이동 특성 2024: 집을 나서는 시(6시대 15.7 %, 7시대 31.5, 8시대 28.7), 퇴근(17시대 25.5, 18시대 28.5, 19시대 19.0), 출근 36.5분
 // 2020 인구주택총조사 통근 시간: 15분 미만 22.0 %, 45분 미만 79.0. 먼 일터일수록 오래 걸리고, 같은 사람은 날마다 같은 시간이 걸린다
 {

@@ -216,6 +216,39 @@ function farm(t, { job, dong }) {
   }
   return t;
 }
+// 성별과 나이에 맞는 직업. 표본에서는 일하는 여성의 7.4 %가 장치와 기계를 다루고(통계 2.2 %) 서비스직은 12.9 %(18.6 %)뿐이며, 남성은 사무직이 20.7 %(15.0 %)였다.
+//   여성은 장치조작과 기능원, 남성은 전화 상담원, 비서, 사무 보조원, 경비원의 일부가 모자란 일로 옮긴다. 일터의 자리는 그대로다.
+//   직업 대분류 남녀 비율(ko-personas-tables.json kscoNat)과 2025년 상반기 지역별고용조사의 중분류(여성 조리와 음식 8.9 %, 돌봄과 보건 5.7, 매장 판매 6.9. 남성 3.8, -, 4.3.
+//   15 ~ 29세 조리와 음식 12.2, 50대 6.1)에 맞췄다. 나이별 몫과 직업 이름의 무게는 추정이다
+const NEW_JOBS = {
+  food: { '한식 조리사': 5, '음식 서비스 종사원': 3, '분식 조리사': 1, '커피 조리사': 1 }, cafe: { '음식 서비스 종사원': 4, '커피 조리사': 4, '음료 서비스 종사원': 2 },
+  care: { '요양 보호사': 5, '간병인': 1, '노인 및 장애인 돌봄 서비스 종사원': 2, '그 외 돌봄 및 보건 서비스 종사원': 2 }, sale: { '그 외 상점 판매원': 6, '매장 계산원': 4 },
+  hair: { 미용사: 7, '피부 관리사': 3 }, help: { '주방 보조원': 1 }, drive: { '택시 운전원': 4, '경\u00b7소형 화물차 운전원': 4, '승용차 및 승합차 운전원': 2 }, build: { '내장 목공': 3, '상\u00b7하수 배관공': 3, '그 외 자동차 정비원': 4 },
+};
+// [나이 미만, 옮기는 몫(여성: 장치조작과 기능원, 사무 보조. 남성: 사무 보조, 경비원), 갈 곳의 무게]
+export const JOB_SWAP = [
+  [[30, .8, .35, { drive: 1, build: .5, cafe: 6, sale: 3 }], [60, .8, .35, { food: 3, sale: 2.5, drive: 2.5, build: 2 }], [200, .8, .35, { food: 1.5, sale: 2.5, drive: 4, build: 2 }]],
+  [[30, .67, .4, { cafe: 6, sale: 3, hair: 1 }], [40, .67, 0, { food: 2, care: .5, sale: 4, hair: 3.5 }], [50, .67, 0, { food: 2, care: 2.5, sale: 3, hair: 2, help: .5 }],
+    [60, .67, 0, { food: 2, care: 3.3, sale: 2.7, hair: 1, help: 1 }], [200, .67, 0, { food: .8, care: 6.2, sale: 2.2, hair: .3, help: .5 }]],
+];
+let swapList, leaves, goals;
+const draw = (u, table) => { let s = u * Object.values(table).reduce((a, b) => a + b, 0); for (const k in table) if ((s -= table[k]) < 0) return k; return Object.keys(table)[0]; };
+function swapJobs(t, { job }) {
+  if (job !== swapList) {
+    swapList = job; goals = {}; for (const g in NEW_JOBS) for (const j in NEW_JOBS[g]) goals[j] = job.indexOf(j);
+    // 1: 사무 보조, 2: 경비원, 3: 장치조작과 기능원
+    leaves = job.map(j => SEEKING.test(j) ? 0 : /^(전화 상담원|일반 비서|관리 비서|사무 보조원)$/.test(j) ? 1 : /경비원$/.test(j) ? 2 : /^(장치조작|기능원)$/.test(occOf(j)) ? 3 : 0);
+  }
+  for (let i = 0; i < t.id.length; i++) {
+    const from = leaves[t.job[i]], f = t.sexage[i] >> 7, age = t.sexage[i] & 127;
+    if (!from || !t.work[i] || from === (f ? 2 : 3)) continue;
+    const [, a, b, to] = JOB_SWAP[f].find(r => age < r[0]), u = k => roll(t.id[i], k) / 4294967296;
+    if (u(0x5be0cd19) >= (from === (f ? 3 : 1) ? a : b)) continue;
+    const j = goals[draw(u(0x1f83d9ab), NEW_JOBS[draw(u(0x6b08e647), to)])];
+    if (j >= 0) t.job[i] = j;
+  }
+  return t;
+}
 let jobList, borrow, seek, idle;
 function fitJobs(t, jobs) {
   // 구직자의 예전 일과 군 복무는 빌려주지 않고, 병사는 쉬게 하지 않는다
@@ -260,7 +293,7 @@ export function decodeTile(buf, meta) {
   const [index,id,x,z,dx,dz,household,spouse,mother,father,home,work] = Array.from({length:12}, () => get(Int32Array));
   const [job,dong,school,unit,...chars] = Array.from({length:8}, () => get(Uint16Array));
   const tile = { index,id,x,z,dx,dz,household,spouse,mother,father,home,work,job,dong,school,unit,chars,sexage:get(Uint8Array) };
-  return meta ? farm(fitJobs(tile, meta.job), meta) : tile;
+  return meta ? swapJobs(farm(fitJobs(tile, meta.job), meta), meta) : tile;
 }
 
 export const tileKey = (x,z) => Math.floor(x/8)+'_'+Math.floor(z/8);
