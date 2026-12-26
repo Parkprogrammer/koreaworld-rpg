@@ -5,7 +5,8 @@
 // 9 m, which also keeps the deck renderer's width-based lane count at two.
 // Keep the ground apron in c_7_9. Its straight map line cuts across the
 // two surveyed lanes as they join the neighbouring carriageway.
-// Run before build-deck-ends, build-deck-profiles, build-pier-veto and build-road-paint.
+// Run before build-deck-ends, build-deck-profiles, build-pier-veto,
+// build-road-paint and build-playgrounds.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
