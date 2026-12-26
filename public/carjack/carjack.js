@@ -1290,6 +1290,7 @@ export function createCarjack(g) {
         ctx.fillStyle = abs(speed) > i * 25 ? '#67eacb' : '#2c4054';
         ctx.fillRect(281 + 9 * i, 85 - 6 * i, 6, 14 + 6 * i);
       }
+      map.needsUpdate = true; // 캔버스를 다시 그린 것만으로는 화면의 계기판이 바뀌지 않는다
     }
     return { grp, wheel, shell, gauges, yaw: 0, prev: 0 };
   }
