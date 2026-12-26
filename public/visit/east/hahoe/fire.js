@@ -15,7 +15,7 @@ export function createFire(K) {
   const S = createSite(K, {
     at: O.beach, r: 230, seen: 520, phase: () => ropesUp(),
     *build(S, T) {
-      y0 = S.ground(...O.beach); water = K.G().heightAt(...O.water) - y0; foot = S.ground(...O.rope) - y0;
+      y0 = S.ground(...O.beach); water = S.water(...O.water) - y0; foot = S.ground(...O.rope) - y0;
       // the edge of the cliff in the terrain of the game: the highest ground near the place on the map
       let c = O.cliff; for (let i = 0; i < 40; i++) { const x = O.cliff[0] + (i % 5 - 2) * 12, z = O.cliff[1] - (i / 5 | 0) * 9; if (K.G().heightAt(x, z) > K.G().heightAt(...c) + .5) c = [x, z]; } top = max(foot + 12, K.G().heightAt(...c) - y0 + 2.5); yield;
       if (!ropesUp()) { S.crowd = createCrowd(T, CROWD, [], [0, 0, 0]); T.box(LINES, 0x5a4330, 0, .5, 0, .08, 1, .08).box(LINES, 0xe9dfc6, 0, 1.05, .03, .9, .5, .03); S.mesh(CROWD, O.beach[0], y0, O.beach[1], { reach: 4 }); S.R.put(LINES, 0, 0, 0); return; }

@@ -15,7 +15,7 @@ export function create(K) {
   const S = createSite(K, {
     at: mid, r: 170, seen: 420, phase: S => R.inSeason(S.day),
     *build(S, T) {
-      season = R.inSeason(S.day); water = G().heightAt(...mid); y0 = water; const wet = (s, q) => G().coverAt(...W(s, q)) === 3;
+      season = R.inSeason(S.day); water = S.water(...mid); y0 = water; const wet = (s, q) => G().coverAt(...W(s, q)) === 3;
       // both banks where the bridge and the landing for small lanterns are: the first dry ground from the middle of the river
       const shore = (s, d) => { let q = 0; while (Math.abs(q) < 120 && wet(s, q)) q += d; return q; }; bank = { n: shore(R.BRIDGE.s, -1), s: shore(R.BRIDGE.s, 1) }; far = { s: 30, q: shore(30, 1) }; yield;
       const sign = W(far.s - 6, far.q + 5), rel = ([x, z], y) => [x - mid[0], y - y0, z - mid[1]], sg = rel(sign, S.ground(...sign)); T.box(STILL, 0x6d5238, sg[0], sg[1] + .6, sg[2], .08, 1.2, .08).box(STILL, 0xf3e6c8, sg[0], sg[1] + 1.35, sg[2], 1.2, .7, .05).box(STILL, 0xb8343a, sg[0], sg[1] + 1.55, sg[2] + .03, 1.0, .12, .01);

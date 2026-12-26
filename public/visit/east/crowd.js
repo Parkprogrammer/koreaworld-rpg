@@ -2,12 +2,19 @@
 import { visitor, poseVisitor, VISITOR } from './people.js';
 
 const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-/** n places in rows: [x, z] of the middle of the front row, yaw the way they look, gap between two people and depth between rows. Pure. */
+/** n places as people really stand: in twos, threes and fours that keep together, singles between them, denser at the front, nobody in line.
+ *  [x, z]: middle of the front, yaw: the way there is something to see, wide: metres along the front, gap and deep: room for one person beside
+ *  and behind another, bend: how far the wings come forward. In a group one or two turn to the others. Pure. */
 export function rows(n, [x, z], yaw, { wide = 12, gap = 1.0, deep = 1.25, bend = 0 } = {}) {
-  const out = [], c = Math.cos(yaw), s = Math.sin(yaw), per = Math.max(1, Math.floor(wide / gap));
-  for (let i = 0; i < n; i++) {
-    const row = Math.floor(i / per), u = (i % per - (per - 1) / 2 + (row & 1) * .5) * gap + (hash(i) - .5) * .4, v = -row * deep + (hash(i + 77) - .5) * .5 - bend * u * u;
-    out.push({ x: x + c * u + s * v, z: z - s * u + c * v, yaw: yaw + (hash(i + 31) - .5) * .5, k: hash(i + 9) });
+  const out = [], near = gap * .58, rowsDeep = Math.max(2.4, Math.ceil(n * gap / wide) * deep * 1.5), c = Math.cos(yaw), s = Math.sin(yaw), at = [];
+  for (let g = 0; out.length < n && g < n * 40; g++) {
+    const size = 1 + Math.floor(hash(g + 3) * hash(g + 51) * 5), u0 = (hash(g * 3 + 1) - .5) * wide, v0 = hash(g * 3 + 2) ** 1.7 * rowsDeep, spin = hash(g + 9) * 6.28;
+    for (let i = 0; i < size && out.length < n; i++) {
+      const a = spin + i / size * 6.28, r = size > 1 ? gap * (.42 + .16 * size) : 0, u = u0 + Math.sin(a) * r, v = Math.max(0, v0 + Math.cos(a) * r * .8); if (at.some(([p, q]) => Math.hypot(p - u, q - v) < near)) continue;
+      // what one looks at: mostly the sight, at times a friend, a few look about
+      const h = hash(g * 7 + i * 13 + 5), friend = size > 1 && h > .74 ? Math.atan2(Math.sin(u0 - u), Math.sin(v - v0)) : 0, off = (h - .37) * .9, w = -v - bend * u * u;
+      at.push([u, v]); out.push({ x: x + c * u + s * w, z: z - s * u + c * w, yaw: yaw + (friend ? Math.max(-1.7, Math.min(1.7, friend)) : h < .06 ? 1.9 : off), k: hash(out.length + 9) });
+    }
   }
   return out;
 }

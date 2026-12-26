@@ -18,7 +18,7 @@ export function createPlay(K) {
       y0 = S.ground(...at); T.skin(YARD, [[0, .03, 0, R.YARD.r, R.YARD.r, 0xb9a27c], [0, .05, 0, R.YARD.r - .1, R.YARD.r - .1, 0xc6b08a], [0, .051, 0, .02, .02, 0xc6b08a]], 28); for (let i = 0; i < 4; i++) T.box(YARD, 0x9a7a4e, -5.05, .07, -2.0 + i * 1.6, 1.3, .03, 1.5);
       for (let i = 0; i < 26; i++) { const a = (i / 25 - .5) * 4.4 + Math.PI / 2; T.box(YARD, 0x8a6a48, Math.sin(a) * 7.0, .34, Math.cos(a) * 7.0, 1.3, .06, .34, { ry: a }); } yield;
       for (const [i, who] of CAST.entries()) { dress(T, FIRST + i * PLAYER, who); yield; }
-      const L = []; for (let i = 0; i < 40; i++) { const r = i < 24 ? 6.95 : 8.1, m = i < 24 ? 24 : 16, a = ((i < 24 ? i : i - 24) + .5) / m * 4.4 - 2.2 + Math.PI / 2; L.push({ x: at[0] + Math.sin(a) * r, z: at[1] + Math.cos(a) * r, yaw: a + Math.PI, k: (i * .618) % 1, sit: false }); }
+      const L = []; for (let i = 0; i < 40; i++) { const r = i < 24 ? 6.95 : 8.1, m = i < 24 ? 24 : 16, a = ((i < 24 ? i : i - 24) + .5) / m * 4.4 - 2.2 + Math.PI / 2; const j = Math.sin(i * 12.9) * .5, b = a + j * .11, q = r + Math.abs(Math.sin(i * 7.7)) * .9; L.push({ x: at[0] + Math.sin(b) * q, z: at[1] + Math.cos(b) * q, yaw: b + Math.PI + j * 1.1, k: (i * .618) % 1, sit: false }); }
       S.crowd = createCrowd(T, CROWD, settle(L.sort((a, b) => a.k - b.k), S.free, S.ground, y0), [at[0], y0, at[1]], { winter: S.day.m > 10 || S.day.m < 4, seed: 31 }); yield; S.mesh(CROWD + S.crowd.bones, at[0], y0, at[1], { reach: 14 }); S.R.put(YARD, 0, 0, 0);
     },
     step(S, dt) {

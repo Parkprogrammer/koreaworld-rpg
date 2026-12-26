@@ -22,6 +22,8 @@ export function createSite(K, site) {
     /** the finished shapes become the mesh of the sight. at: world place of its frame */
     mesh(count, x, y, z, options) { S.R = puppet(THREE, T, count, { ...options, name: 'visit-' + K.place.id, x, y, z, night }); S.triangles = T.triangles; K.show(S.R.mesh); S.R.mesh.updateMatrixWorld(); },
     show(o) { S.extra.push(o); K.show(o); o.updateMatrixWorld(); return o; },
+    /** level of the water at the nearest place that the map calls water: a bank that is lower or higher in the terrain does not count */
+    water(x, z, reach = 60) { for (let i = 0; i < 400; i++) { const d = reach * Math.sqrt(i / 400), a = i * 2.39996, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (G().coverAt(px, pz) === 3) return G().heightAt(px, pz); } return G().heightAt(x, z); },
     /** the place nearest to (x, z) with r metres free all round: no wall, parked car, road or water. The place itself when there is none */
     clear(x, z, r, reach = 45) {
       for (let i = 0; i < 260; i++) {

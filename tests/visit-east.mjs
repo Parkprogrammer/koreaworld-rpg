@@ -14,6 +14,7 @@ import { FIGURES, figure } from '../public/visit/east/drones/figures.js';
 import * as Hahoe from '../public/visit/east/hahoe/plan.js';
 import { createCast, pose } from '../public/visit/east/hahoe/dance.js';
 import * as Jinju from '../public/visit/east/jinju/plan.js';
+import { rows } from '../public/visit/east/crowd.js';
 import * as NY from '../public/visit/east/newyear.js';
 
 const day = (y, m, d, h = 12) => ({ ...W.dateOf(W.dayNumber(y, m, d)), h }), kst = (y, m, d, h, min = 0) => Date.UTC(y, m - 1, d, h, min) - 324e5;
@@ -59,6 +60,11 @@ function cross(gap) { const r = Ferry.createRaft(); let t = 0, n = -9; for (; t 
   const sun = W.sunPlace(Homi.LAT, Homi.LON, day(2027, 1, 1, 8.2)); let ok = 0; for (let z = -80; z <= 60; z += 2) if (Homi.onHand(60, z, 1.6, sun) === 'ok') ok++; assert.ok(ok >= 1 && ok < 6, `${ok * 2} m wide`);
   const f = sun.az * Math.PI / 180; Object.assign(sun, { alt: 7.6 }); let x = 60, z = 2; for (let i = 0; i < 12 && Homi.onHand(x, z, 1.6, sun) !== 'ok'; i++) { const m = Homi.aside(x, z, sun); x += -Math.cos(f) * -m; z += -Math.sin(f) * -m; } assert.equal(Homi.onHand(x, z, 1.6, sun), 'ok');
   assert.equal(Homi.onHand(60, 2, 1.6, { az: 250, alt: 3 }), '');
+}
+// ---- a crowd is no parade: nobody on top of another, no line, faces that differ, some who talk to each other
+{
+  const L = rows(40, [0, 0], 0, { wide: 24 }); assert.equal(L.length, 40); let apart = 9; const near = L.map((p, i) => { const d = Math.min(...L.filter((_, j) => j !== i).map(q => Math.hypot(p.x - q.x, p.z - q.z))); apart = Math.min(apart, d); return d; }); assert.ok(apart > .5, `closest ${apart}`);
+  const spread = a => Math.max(...a) - Math.min(...a); assert.ok(spread(near) > .5, 'uneven gaps'); assert.ok(spread(L.map(p => p.z)) > 2, 'several metres deep'); assert.ok(L.filter(p => Math.abs(p.yaw) < .6).length > 22 && L.filter(p => Math.abs(p.yaw) > .8).length > 1, 'most look at the sight, some do not');
 }
 // ---- drones: every picture uses every drone, stays over the water and keeps the lights apart enough to be flown
 for (const n of [1100, 1800, 3000]) for (const k of [...Object.keys(FIGURES), 'n2027']) { const L = figure(k, n); assert.equal(L.length, n, k); assert.ok(L.every(p => p.slice(0, 3).every(v => Math.abs(v) < 90))); }
