@@ -22,7 +22,8 @@ const sunSetAt = (la, lo) => {
 };
 import * as THREE from './three-ns.js';
 import { facadeGrid } from './facade-grid.js';
-import { TILE, drop, keepZebra, wasRead } from './spent.js';
+import { TILE, drop, wasRead } from './spent.js';
+import { inMouth, keepCrossings } from '../public/npc/crosswalk.js';
 import { boulevardGrates } from './props/boulevard-grates.js';
 import { roomLayer, useRooms } from './window-interior.js';
 import { lotGrid, lots } from './lot-grid.js';
@@ -2307,6 +2308,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const settleBv = (list, px, pz, R) => {
     const mouths=entrancesNear(px,pz,R);
     if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
+    // No trunk in front of a crossing: the grid of the street trees knows where a row runs, not where it is broken for the walkers.
+    list=list.filter(t=>{
+      const [x0,z0]=chunkCoords(t.x-25,t.z-25), [x1,z1]=chunkCoords(t.x+25,t.z+25);
+      for(let tx=x0;tx<=x1;tx++) for(let tz=z0;tz<=z1;tz++) if(inMouth(collider.hasRoad(tx,tz)?.bars,t.x,t.z)) return false;
+      return true;
+    });
     list=list.filter(t=>!inCgcBand(t.x,t.z,.9)); // never in the Cheonggyecheon channel or its walls
     if (rail) list=list.filter(t=>!rail.tree(t.x,t.z,t.y,t.h));
     // A trunk never stands inside a baked solid prop (a planter, cabinet or bench drawn through it); low ones such as tree grates are fine.
@@ -2348,9 +2355,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         px.visible = false; g.add(px);
         // Arrays that nobody reads later. The collider and the walkers keep reading roads, signs read shop fronts, and near walls and
         // glass are read once more for the parts on their facades.
-        // A phone on the low preset draws no such parts (partsOff in props-ext/box-set.js), and only the collider reads a road: of its colours only what keepZebra puts aside.
+        // A phone on the low preset draws no such parts (partsOff in props-ext/box-set.js), and only the collider reads a road: its colours only through keepCrossings.
         const spare = k === 'road' ? ['col'] : ro || built.parts ? null : TILE;
-        if (k === 'road') keepZebra(built.road);
+        if (k === 'road') yield* keepCrossings(built.road);
         const h = yield* shell.prepare(k === 'det' ? 'wall' : k, mat, !!rs, cs, built[k], px, sliced, spare, !ro && !spare);
         if (h) { // 그리기는 풀이 맡고 프록시는 CPU 조회용(도로: 위치+인덱스 groundIndex, 상가 띠: 위치,법선,색 facesFromShop,간판)만, 나머지 속성 사본은 버린다
           if (ro) for (const a in px.geometry.attributes) if (a !== 'position' && (k === 'road' || a !== 'normal' && a !== 'color' && a !== 'uv')) px.geometry.deleteAttribute(a);

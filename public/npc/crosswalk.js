@@ -5,18 +5,12 @@ import { hypot } from '../lib/hyp.js';
 // clipped to the asphalt and replaces some of the old pads by index only.
 // Recover the walking axis from a live triangle under (u=0, v=1.8).
 const {abs, ceil, max, min, round} = Math;
+// A list made before (keepCrossings) is handed out as copies: callers add to their crossings.
 export function* paintedCrossings(pk) {
-  // zebra: the part of the colours that stays once the graphics card has the road (src/spent.js keepZebra). It may take them between two
-  // steps of this walk, so it goes first.
-  const {idx, pos, uv, detail, zebra} = pk, col = zebra || pk.col, out = [];
+  if (pk.bars) return pk.bars.map(p => ({...p}));
+  const {idx, pos, uv, detail, col} = pk, out = [];
   if (!idx || !pos || !uv || !col || !detail || detail.indexOf(2) < 0) return out;
   const seen = new Map();
-  const tone = (v,k) => {
-    if (col !== zebra) return col[3*v+k];
-    let lo=0, hi=zebra.id.length-1;
-    while (lo<hi) { const m=lo+hi>>1; if (zebra.id[m]<v) lo=m+1; else hi=m; }
-    return zebra.id[lo]===v ? zebra.tone[2*lo+k] : NaN;
-  };
   for (let i=0; i<idx.length; i+=3) {
     if (!(i & 2047)) yield;
     const a=idx[i];
@@ -34,10 +28,10 @@ export function* paintedCrossings(pk) {
     // A diagonal pair can share one decimetre cell. Keep both walking
     // axes while collapsing repeated triangles of the same stripe.
     const prior=seen.get(id);
-    if(prior && !(tone(a,1)>32))continue;
+    if(prior && col[3*a+1]<=32)continue;
     const nx=dx*cv-ex*bv, nz=dz*cv-ez*bv, scale=hypot(nx,nz);
     if (abs(scale/abs(det)-1)>.04) continue;
-    const w=tone(a,0)*30, depth=1.8*hypot(dx*cu-ex*bu,dz*cu-ez*bu)/abs(det);
+    const w=col[3*a]*30, depth=1.8*hypot(dx*cu-ex*bu,dz*cu-ez*bu)/abs(det);
     if (!(w>1 && depth>.45 && depth<=11)) continue;
     if(prior) {
       if(abs(prior.ux*nx+prior.uz*nz)>.8*scale)continue;
@@ -50,6 +44,18 @@ export function* paintedCrossings(pk) {
   }
   return out;
 }
+
+// The width of a zebra is written in the colours of the road, and the city gives those back once the graphics card has them
+// (src/streamer.js). So the crossings of a road are looked up while it is built, once for the walkers, tactile paving, fences and trees.
+export function* keepCrossings(pk) {
+  if (pk && !pk.bars) pk.bars = yield* paintedCrossings(pk);
+}
+
+// Would a thing at (x, z) stand in the way of those who step on or off one of these crossings?
+export const inMouth = (bars, x, z, back=2.4, side=.3) => !!bars?.some(p => {
+  const dx=x-p.x, dz=z-p.z;
+  return abs(dx*p.ux+dz*p.uz)<p.w+back && abs(dx*p.uz-dz*p.ux)<p.depth/2+side;
+});
 
 // The road collider includes the stop bar in sidewalkAt(x,z,2).
 // A short connector through it should not bypass a nearby zebra.

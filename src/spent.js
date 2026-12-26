@@ -27,16 +27,3 @@ export const giveUp = g => {
   for (const a of [...Object.values(g.attributes), g.index]) if (a && '_a' in a) a._own = a._a;
   return g;
 };
-
-// A road gives its colours back too, but the width of a zebra and its run-on are written in them, and public/npc/crosswalk.js finds the
-// crossings long after the card has the road: citizens cross on them, and tactile paving, bollards and fences keep to them. So the
-// two numbers of the zebra corners stay, a few kB a tile. zebra: { id: corner numbers in rising order, tone: [half width / 30, run-on] }
-export const keepZebra = pk => {
-  const d = pk?.detail, c = pk?.col;
-  if (!d || !c?.length || !pk.idx) return;
-  const first = new Set();
-  for (let i = 0; i < pk.idx.length; i += 3) if (d[pk.idx[i]] === 2) first.add(pk.idx[i]);
-  const id = Uint32Array.from(first).sort(), tone = new Float32Array(id.length * 2);
-  id.forEach((v, k) => { tone[2 * k] = c[3 * v]; tone[2 * k + 1] = c[3 * v + 1]; });
-  pk.zebra = { id, tone };
-};
