@@ -9,6 +9,7 @@ import { ROOF_PALETTE } from '../src/chunk-format.js';
 import { applyFacadeOpenings } from '../scripts/patches/facade-openings.mjs';
 import { createFacadeRelief, BAY, CELL, STRIDE, FACE, FRAME, SILL, LINTEL, TEMPLATE, sample, wallClass, louvre, STOREYS, wallFaces, faceWindows, reach, cladding, cladClass, finish } from '../public/props-ext/facade-relief.js';
 import { bayGuards, GUARD, PROUD } from '../public/props-ext/bay-guards.js';
+import { bared } from '../public/props-ext/cafe-fronts.js';
 
 const read = p => readFileSync(new URL('../public/' + p, import.meta.url));
 const { wall } = JSON.parse(read('data/streamer-shaders.json'));
@@ -190,12 +191,16 @@ tones.forEach(([colour, from], i) => {
     const shown = relief.faces(key), panes = count();
     assert.ok(shown?.length && panes, 'the first presented wall gets its windows');
     assert.equal(tile.walls, null);
+    const cafe = [x, z];
+    bared.set(key, cafe);
     const next = { tx, tz, walls, waiting: true, back: tile };
     tiles.set(key, next);
     relief.tick(1000);
     assert.equal(relief.faces(key), shown, 'keep the visible predecessor until the swap');
+    assert.equal(bared.tiles.get(key), cafe, 'keep the cafe on the visible wall');
     assert.equal(count(), panes);
     present(next);
+    assert.ok(!bared.tiles.has(key), 'discard the old cafe on handover');
     assert.notEqual(relief.faces(key), shown);
     assert.equal(count(), panes, 'no second set at handover');
     tiles.clear();
@@ -203,6 +208,7 @@ tones.forEach(([colour, from], i) => {
     assert.equal(count(), 0);
     assert.ok(!mask.some(Boolean));
   } finally {
+    bared.set(key);
     relief.dispose(); wall.dispose();
     delete globalThis.__game;
     delete globalThis.__reliefStats;
