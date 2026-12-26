@@ -5,7 +5,7 @@
 import { hash } from './kit.js';
 import { mark, stand } from './lake-woods.js';
 export const N = 32, TILE = 250;
-const { abs, floor, hypot, max } = Math, GAP = TILE / N, NEAR = 20, SEEN = 760, FILL = 220, SHARE = .36;
+const { abs, floor, hypot, max } = Math, GAP = TILE / N, NEAR = 14, SEEN = 760, FILL = 180, SHARE = .36;
 /** Spot k (0 to 1023) of tile i, j: [x, z] */
 export function spot(i, j, k) { const a = i * N + k % N, b = j * N + floor(k / N); return [(a + .5 + (hash(a, b) - .5) * .7) * GAP, (b + .5 + (hash(b, a + 9) - .5) * .7) * GAP]; }
 /** 'i,j' -> the bits of its spots */
