@@ -83,22 +83,22 @@ All full-population Parquet modules share the exact positional primary key `agen
 
 ### Storage Budget Comparison (Measured Smoke Benchmark vs Estimated 51.2M Projection)
 
-The table below strictly separates **measured** Zstd level-3 Parquet sizes from a reproducible `N=20,000` synthetic smoke benchmark (`seed=20261403`, `showcase_n=2,000`, `--materialize-prose`, plus optional `ext_energy_ev` and `ext_epidemiology` built via `build_ko_personas_extensions.py` with `seed=20261214` on the exact same `N=20,000` core; `20,000 / 20,000 = 100.00%` unique `persona`, `0` mixed-housing households, `227.74 MB` peak RSS) from **estimated** linear bytes/row projections to `51,217,221` rows. All projected totals are rounded directly from exact unrounded projected bytes (zero component rounding drift) and reported in both **binary GiB (`1024^3 = 1,073,741,824 B`)** and **decimal GB (`10^9 = 1,000,000,000 B`)**. Base Compact and Full totals explicitly exclude optional `ext_energy_ev.parquet` and `ext_epidemiology.parquet`, which are itemized separately and combined below. Small-N runs include fixed Parquet footer and dictionary metadata overhead, so actual full-scale 51.2M bytes/row is slightly lower.
+The table below strictly separates **measured** Zstd level-3 Parquet sizes from a reproducible `N=20,000` synthetic smoke benchmark (`seed=20261403`, `showcase_n=2,000`, `--materialize-prose`, plus optional `ext_energy_ev` and `ext_epidemiology` built via `build_ko_personas_extensions.py` with `seed=20261214` on the exact same `N=20,000` core; `20,000 / 20,000 = 100.00%` unique `persona`, `0` mixed-housing households, `0` stuttered sector/job stems, `233.28 MB` peak RSS) from **estimated** linear bytes/row projections to `51,217,221` rows. All projected totals are rounded directly from exact unrounded projected bytes (zero component rounding drift) and reported in both **binary GiB (`1024^3 = 1,073,741,824 B`)** and **decimal GB (`10^9 = 1,000,000,000 B`)**. Base Compact and Full totals explicitly exclude optional `ext_energy_ev.parquet` and `ext_epidemiology.parquet`, which are itemized separately and combined below. Small-N runs include fixed Parquet footer and dictionary metadata overhead, so actual full-scale 51.2M bytes/row is slightly lower.
 
 | Module / Mode | Measured Rows (`N=20,000` smoke) | Measured Bytes (`measured: true`) | Measured B/row (`measured: true`) | Projected 51.2M GiB (`1024^3`, `estimated: true`) | Projected 51.2M GB (`10^9`, `estimated: true`) |
 |---|---:|---:|---:|---:|---:|
 | 5 Core Modules (`core_*` .. `health_*`, 67 cols) | 20,000 | 1,972,236 B | 98.612 B/row | 4.704 GiB | 5.051 GB |
 | `ext_behavioral_swm.parquet` (22 cols) | 20,000 | 357,575 B | 17.879 B/row | 0.853 GiB | 0.916 GB |
 | `ext_narrative_plan.parquet` (10 cols) | 20,000 | 271,646 B | 13.582 B/row | 0.648 GiB | 0.696 GB |
-| `showcase_prose_ko.parquet` (stratified preview) | 2,000 | 180,600 B | 90.300 B/row | 0.0084 GiB (100k) | 0.0090 GB (100k) |
-| **Base Compact Modular Mode Total (excl. energy/epi)** | **20,000 (+2k preview)** | **2,782,057 B** | **130.073 B/row (core+swm+plan)** | **6.213 GiB** | **6.671 GB** |
-| `ext_prose_ko/sido_00..16.parquet` (17 shards, 3 prose cols) | 20,000 | 1,397,197 B | 69.860 B/row | 3.332 GiB | 3.578 GB |
-| **Base Full Materialized-Prose Mode Total (excl. energy/epi)** | **20,000 (all 17 shards)** | **4,179,254 B** | **199.933 B/row (core+swm+plan+prose)** | **9.545 GiB** | **10.249 GB** |
+| `showcase_prose_ko.parquet` (stratified preview) | 2,000 | 180,566 B | 90.283 B/row | 0.0084 GiB (100k) | 0.0090 GB (100k) |
+| **Base Compact Modular Mode Total (excl. energy/epi)** | **20,000 (+2k preview)** | **2,782,023 B** | **130.073 B/row (core+swm+plan)** | **6.213 GiB** | **6.671 GB** |
+| `ext_prose_ko/sido_00..16.parquet` (17 shards, 3 prose cols) | 20,000 | 1,396,674 B | 69.834 B/row | 3.331 GiB | 3.577 GB |
+| **Base Full Materialized-Prose Mode Total (excl. energy/epi)** | **20,000 (all 17 shards)** | **4,178,697 B** | **199.907 B/row (core+swm+plan+prose)** | **9.544 GiB** | **10.248 GB** |
 | Optional: `ext_energy_ev.parquet` (8 cols) | 20,000 | 275,730 B | 13.787 B/row | 0.658 GiB | 0.706 GB |
 | Optional: `ext_epidemiology.parquet` (8 cols) | 20,000 | 625,003 B | 31.250 B/row | 1.491 GiB | 1.601 GB |
 | **Optional Domain Extensions Subtotal** | **20,000** | **900,733 B** | **45.037 B/row** | **2.148 GiB** | **2.307 GB** |
-| **Combined Compact + Optional Extensions Total** | **20,000 (+2k preview)** | **3,682,790 B** | **175.110 B/row** | **8.361 GiB** | **8.978 GB** |
-| **Combined Full Materialized-Prose + Optional Extensions Total** | **20,000 (all 17 shards)** | **5,079,987 B** | **244.969 B/row** | **11.693 GiB** | **12.556 GB** |
+| **Combined Compact + Optional Extensions Total** | **20,000 (+2k preview)** | **3,682,756 B** | **175.110 B/row** | **8.361 GiB** | **8.978 GB** |
+| **Combined Full Materialized-Prose + Optional Extensions Total** | **20,000 (all 17 shards)** | **5,079,430 B** | **244.943 B/row** | **11.692 GiB** | **12.554 GB** |
 
 ### Quickstart Loading Examples
 
@@ -203,22 +203,22 @@ python3 render_ko_personas_prose.py --dir . --sido 8 --format parquet --out gyeo
 
 ### 저장 용량 비교 (N=20,000 실측 스모크 벤치마크 및 5,121만 행 선형 추정)
 
-아래 표는 `N=20,000` 합성 스모크 벤치마크(`seed=20261403`, Zstd 레벨 3, `showcase_n=2,000`, `--materialize-prose`, 동일 코어에 `build_ko_personas_extensions.py` `seed=20261214` 적용; `persona` 고유율 `20,000 / 20,000 = 100.00%`, 가구 주거유형 혼재 `0`건, 최대 RSS `227.74 MB`)의 **실측값**(`measured: true`)과 이를 `51,217,221`행으로 선형 외삽한 **추정치**(`estimated: true`)를 구분해 제시합니다. 모든 추정 합계는 반올림 전 바이트 합계에서 직접 계산(반올림 오차 0)했으며 **이진 GiB (`1024^3 B`)** 와 **십진 GB (`10^9 B`)** 를 함께 표기합니다. 기본 컴팩트/전체 합계에는 선택형 도메인 확장(`ext_energy_ev`, `ext_epidemiology`)이 제외되어 있으며, 선택 확장 포함 합계를 별도 행으로 병기했습니다. 소규모 실행에는 Parquet 푸터와 사전 메타데이터 고정 오버헤드가 포함되므로 실제 5,121만 행 전체 빌드에서는 행당 바이트 수가 이보다 소폭 더 낮아집니다.
+아래 표는 `N=20,000` 합성 스모크 벤치마크(`seed=20261403`, Zstd 레벨 3, `showcase_n=2,000`, `--materialize-prose`, 동일 코어에 `build_ko_personas_extensions.py` `seed=20261214` 적용; `persona` 고유율 `20,000 / 20,000 = 100.00%`, 가구 주거유형 혼재 `0`건, 업종 및 직무 어간 중복 `0`건, 최대 RSS `233.28 MB`)의 **실측값**(`measured: true`)과 이를 `51,217,221`행으로 선형 외삽한 **추정치**(`estimated: true`)를 구분해 제시합니다. 모든 추정 합계는 반올림 전 바이트 합계에서 직접 계산(반올림 오차 0)했으며 **이진 GiB (`1024^3 B`)** 와 **십진 GB (`10^9 B`)** 를 함께 표기합니다. 기본 컴팩트/전체 합계에는 선택형 도메인 확장(`ext_energy_ev`, `ext_epidemiology`)이 제외되어 있으며, 선택 확장 포함 합계를 별도 행으로 병기했습니다. 소규모 실행에는 Parquet 푸터와 사전 메타데이터 고정 오버헤드가 포함되므로 실제 5,121만 행 전체 빌드에서는 행당 바이트 수가 이보다 소폭 더 낮아집니다.
 
 | 모듈 / 배포 모드 | 스모크 실측 행 수 | 실측 파일 크기 (`measured: true`) | 실측 행당 바이트 (`measured: true`) | 51.2M 추정 GiB (`1024^3`, `estimated: true`) | 51.2M 추정 GB (`10^9`, `estimated: true`) |
 |---|---:|---:|---:|---:|---:|
 | 핵심 5개 모듈 (67컬럼) | 20,000 | 1,972,236 B | 98.612 B/row | 4.704 GiB | 5.051 GB |
 | `ext_behavioral_swm.parquet` (22컬럼) | 20,000 | 357,575 B | 17.879 B/row | 0.853 GiB | 0.916 GB |
 | `ext_narrative_plan.parquet` (10컬럼) | 20,000 | 271,646 B | 13.582 B/row | 0.648 GiB | 0.696 GB |
-| `showcase_prose_ko.parquet` (층화 미리보기) | 2,000 | 180,600 B | 90.300 B/row | 0.0084 GiB (10만 행) | 0.0090 GB (10만 행) |
-| **기본 컴팩트 모듈 모드 합계 (에너지/역학 제외)** | **20,000 (+2k 미리보기)** | **2,782,057 B** | **130.073 B/row (핵심+SWM+설계)** | **6.213 GiB** | **6.671 GB** |
-| `ext_prose_ko/sido_00..16.parquet` (17개 샤드, 줄글 3컬럼) | 20,000 | 1,397,197 B | 69.860 B/row | 3.332 GiB | 3.578 GB |
-| **기본 전체 줄글 실체화 모드 합계 (에너지/역학 제외)** | **20,000 (17개 샤드 포함)** | **4,179,254 B** | **199.933 B/row (핵심+SWM+설계+줄글)** | **9.545 GiB** | **10.249 GB** |
+| `showcase_prose_ko.parquet` (층화 미리보기) | 2,000 | 180,566 B | 90.283 B/row | 0.0084 GiB (10만 행) | 0.0090 GB (10만 행) |
+| **기본 컴팩트 모듈 모드 합계 (에너지/역학 제외)** | **20,000 (+2k 미리보기)** | **2,782,023 B** | **130.073 B/row (핵심+SWM+설계)** | **6.213 GiB** | **6.671 GB** |
+| `ext_prose_ko/sido_00..16.parquet` (17개 샤드, 줄글 3컬럼) | 20,000 | 1,396,674 B | 69.834 B/row | 3.331 GiB | 3.577 GB |
+| **기본 전체 줄글 실체화 모드 합계 (에너지/역학 제외)** | **20,000 (17개 샤드 포함)** | **4,178,697 B** | **199.907 B/row (핵심+SWM+설계+줄글)** | **9.544 GiB** | **10.248 GB** |
 | 선택: `ext_energy_ev.parquet` (8컬럼) | 20,000 | 275,730 B | 13.787 B/row | 0.658 GiB | 0.706 GB |
 | 선택: `ext_epidemiology.parquet` (8컬럼) | 20,000 | 625,003 B | 31.250 B/row | 1.491 GiB | 1.601 GB |
 | **선택 도메인 확장 소계** | **20,000** | **900,733 B** | **45.037 B/row** | **2.148 GiB** | **2.307 GB** |
-| **통합 컴팩트 + 선택 도메인 확장 합계** | **20,000 (+2k 미리보기)** | **3,682,790 B** | **175.110 B/row** | **8.361 GiB** | **8.978 GB** |
-| **통합 전체 줄글 실체화 + 선택 도메인 확장 합계** | **20,000 (17개 샤드 포함)** | **5,079,987 B** | **244.969 B/row** | **11.693 GiB** | **12.556 GB** |
+| **통합 컴팩트 + 선택 도메인 확장 합계** | **20,000 (+2k 미리보기)** | **3,682,756 B** | **175.110 B/row** | **8.361 GiB** | **8.978 GB** |
+| **통합 전체 줄글 실체화 + 선택 도메인 확장 합계** | **20,000 (17개 샤드 포함)** | **5,079,430 B** | **244.943 B/row** | **11.692 GiB** | **12.554 GB** |
 
 ### 라이선스 및 출처
 

@@ -35,11 +35,13 @@ HAS_PARQUET = (
 BANNED_PUNCT = ("\u2013", "\u2014", "\u00b7")
 PII_PATTERNS = (
     re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
-    re.compile(r"\b\d{6}-\d{7}\b"),
-    re.compile(r"\b01[016789]-\d{3,4}-\d{4}\b"),
+    re.compile(r"(?<!\d)\d{6}-\d{7}(?!\d)"),
+    re.compile(r"(?<!\d)01[016789]-\d{3,4}-\d{4}(?!\d)"),
+    re.compile(r"(?<!\d)0(?:2|[3-6]\d)-\d{3,4}-\d{4}(?!\d)"),
     re.compile(r"https?://"),
     re.compile(r"\d+\s*번지"),
 )
+STUTTER_STEM_RE = re.compile(r"([가-힣]{2,})(?:와|과|을|를|이|가|은|는|으로|로)?\s+\1")
 DUPLICATE_STEM_PATTERNS = (
     "놀이와 놀이를",
     "다지기를 다진다",
@@ -244,15 +246,74 @@ class TestPurePythonProseAndBlocklist(unittest.TestCase):
             with self.assertRaises(ValueError):
                 publisher.validate_safe_relpath(bad_rel)
 
-        # Prose blocklist scanner checks
-        self.assertIsNotNone(publisher.find_blocked_public_figure_in_prose("윤석열은 서울 종로구에 사는 60대다."))
-        self.assertIsNotNone(publisher.find_blocked_public_figure_in_prose("윤\u200b석\u200d열은 서울에 산다."))
-        self.assertIsNotNone(publisher.find_blocked_public_figure_in_prose("윤\u3164석\u3164열은 서울에 산다."))
-        self.assertIsNotNone(publisher.find_blocked_public_figure_in_prose("윤 석 열은 서울에 산다."))
-        self.assertIsNotNone(publisher.find_blocked_public_figure_in_prose("이재명은 경기 성남시에 산다."))
-        self.assertIsNone(publisher.find_blocked_public_figure_in_prose("1985년생 탁서준은 서울 강남구 아파트에서 산다."))
+        # Prose blocklist scanner checks (including all 8 Iteration 2 bypasses + 2-char safe controls)
+        blocked_prose_cases = (
+            "윤석열은 서울 종로구에 사는 60대다.",
+            "윤\u200b석\u200d열은 서울에 산다.",
+            "윤\u3164석\u3164열은 서울에 산다.",
+            "윤 석 열은 서울에 산다.",
+            "윤석 열은 서울 종로구에 산다.",
+            "신 사 임 당은 강릉 출신이다.",
+            "윤석열씨는 서울 종로구에 산다.",
+            "이재명님은 성남에 산다.",
+            "서울에 사는 손흥민입니다.",
+            "윤석열(60대)은 서울에 산다.",
+            "윤석열,서울 종로구에 거주한다.",
+            "김연아만 빙상장에 남았다.",
+            "이재명은 경기 성남시에 산다.",
+            "김구는 독립운동가이다.",
+            "김 구는 독립운동가이다.",
+            "조국님은 서울에 산다.",
+            "박진(50대)은 서울에 산다.",
+            "고건,서울에 산다.",
+            "조\u200b국\u3164은 서울에 산다.",
+        )
+        for bad_prose in blocked_prose_cases:
+            self.assertIsNotNone(
+                publisher.find_blocked_public_figure_in_prose(bad_prose),
+                f"missed blocked public figure: {bad_prose}",
+            )
 
-        # Card YAML configs sync check
+        for ok_prose in (
+            "1985년생 탁서준은 서울 강남구 아파트에서 산다.",
+            "1960년생 허영숙은 서울에 산다.",
+            "1965년생 허영희는 부산에 산다.",
+            "1958년생 박정자는 대구에 산다.",
+            "1980년생 박진수는 인천에 산다.",
+            "1975년생 조국현은 대전에 산다.",
+            "1988년생 박정은은 서울에 산다.",
+        ):
+            self.assertIsNone(
+                publisher.find_blocked_public_figure_in_prose(ok_prose),
+                f"false positive on legitimate prose: {ok_prose}",
+            )
+
+        # Attached-Hangul PII checks
+        for pii_prose in (
+            "연락처는 010-1234-5678입니다.",
+            "전화010-1234-5678로 연락 주세요.",
+            "주민번호는 900101-1234567이다.",
+            "사무실 02-1234-5678로 문의한다.",
+        ):
+            with self.assertRaises(ValueError, msg=f"should reject PII prose: {pii_prose}"):
+                publisher._validate_prose_text("test", "daily_civic_persona", 1, pii_prose)
+
+        # '기타' false positive ('통기타') vs zero-width bypass ('기\u200b타민수')
+        for ok_guitar in (
+            "주말에는 동네 공원에서 통기타를 치며 음악을 즐긴다.",
+            "주말에는 기타를 치며 음악을 즐긴다.",
+            "기타에서 맑은 소리가 난다.",
+        ):
+            publisher._validate_prose_text("test", "daily_civic_persona", 1, ok_guitar)
+        for bad_gita in (
+            "기타민수는 서울에 산다.",
+            "기\u200b타민수는 서울에 산다.",
+            "기\u3164타\u200d지훈은 부산에 산다.",
+        ):
+            with self.assertRaises(ValueError, msg=f"should reject gita prose: {bad_gita}"):
+                publisher._validate_prose_text("test", "persona", 1, bad_gita)
+
+        # Card YAML configs sync check (including CRLF + inline configs: [])
         card_text = (REPO / "research" / "hf" / "KO_PERSONAS_51M_CARD.md").read_text(encoding="utf-8")
         compact_staged = [
             "core_demographics.parquet", "spatial_kinship_od.parquet",
@@ -272,6 +333,74 @@ class TestPurePythonProseAndBlocklist(unittest.TestCase):
         self.assertIn("config_name: ext_prose_ko", synced_full)
         self.assertIn("config_name: ext_energy_ev", synced_full)
         self.assertIn("config_name: ext_epidemiology", synced_full)
+
+        crlf_inline_card = "---\r\nlicense: cc-by-4.0\r\nconfigs: []\r\ntags:\r\n- synthetic\r\n---\r\n# Title\r\n"
+        synced_crlf = publisher.sync_card_yaml_configs(crlf_inline_card, compact_staged)
+        self.assertNotIn("\r", synced_crlf)
+        self.assertEqual(synced_crlf.count("\nconfigs:\n"), 1)
+        self.assertNotIn("configs: []", synced_crlf)
+        self.assertIn("tags:\n- synthetic", synced_crlf)
+
+    def test_sector_job_dedup_whitespace_name_and_nonfinite_float_guards(self) -> None:
+        # Exhaustive (ksic, ksco, seed, work_frame, voice_style) grid must have 0 stuttered stems
+        for ksic in list(range(len(renderer.KSIC_KR))) + [255]:
+            for ksco in range(1, 10):
+                for seed in range(4):
+                    for wf in range(4):
+                        for vs in (0, 3):
+                            out = renderer.render_persona_prose({
+                                "agent_id": seed,
+                                "sido_id": 0,
+                                "age": 35,
+                                "birth_year": 1990,
+                                "lfp_status": 1,
+                                "ksco7_id": ksco,
+                                "ksic_id": ksic,
+                                "annual_wage_krw_k": 55000,
+                                "commute_km": 15.0,
+                                "commute_mode": 2,
+                                "work_frame_id": wf,
+                                "voice_style_id": vs,
+                                "narrative_seed": seed,
+                            })
+                            for col in ("persona", "professional_persona", "daily_civic_persona"):
+                                self.assertIsNone(
+                                    STUTTER_STEM_RE.search(out[col]),
+                                    f"stuttered stem in {col}: {out[col]}",
+                                )
+
+        # Whitespace-only & obfuscated full_name must fall back cleanly
+        for bad_fn in ("   ", "\t\n ", "\u200b\u200c", "기\u200b타민수", "윤\u3164석\u3164열"):
+            out = renderer.render_persona_prose({"agent_id": 6, "age": 35, "full_name": bad_fn})
+            self.assertTrue(len(out["full_name"]) >= 2)
+            self.assertIn(out["full_name"], out["persona"])
+            self.assertNotIn("기타", out["full_name"])
+
+        # NaN / Inf float inputs must never crash render_persona_prose
+        for bad_float in (float("nan"), float("inf"), float("-inf")):
+            out = renderer.render_persona_prose({
+                "agent_id": 1,
+                "age": 35,
+                "lfp_status": 1,
+                "annual_wage_krw_k": 50000,
+                "dsr_ratio": bad_float,
+                "commute_km": bad_float,
+                "commute_mode": 2,
+                "b5_O": bad_float,
+                "b5_C": bad_float,
+                "b5_E": bad_float,
+                "b5_A": bad_float,
+                "b5_N": bad_float,
+                "loneliness_prob": bad_float,
+                "social_trust": bad_float,
+                "loss_aversion_lambda": bad_float,
+                "digital_ai_2025": bad_float,
+                "shortform_2025": bad_float,
+            })
+            for col in ("persona", "professional_persona", "daily_civic_persona"):
+                self.assertTrue(out[col].endswith("다.") or out[col].endswith("요."))
+                self.assertNotIn("nan", out[col].lower())
+                self.assertNotIn("inf", out[col].lower())
 
     def test_card_license_agpl_units_and_zero_banned_punctuation(self) -> None:
         card_path = REPO / "research" / "hf" / "KO_PERSONAS_51M_CARD.md"
@@ -471,6 +600,7 @@ class TestParquetPipelineAndHFPublisher(unittest.TestCase):
                         self.assertNotIn("세종 세종시", txt)
                         self.assertNotIn("제주 제주시", txt)
                         self.assertFalse("가족 거주" in txt and ("혼자 사는" in txt or "혼자 지내는" in txt))
+                        self.assertIsNone(STUTTER_STEM_RE.search(txt), f"stuttered stem in shard: {txt}")
                         for dup in DUPLICATE_STEM_PATTERNS:
                             self.assertNotIn(dup, txt)
             self.assertEqual(sorted(all_ids), list(range(smoke_n)))
@@ -639,6 +769,46 @@ class TestParquetPipelineAndHFPublisher(unittest.TestCase):
                 (d_badsum / "SHA256SUMS").write_text(bad_line, encoding="utf-8")
                 with self.assertRaises(ValueError):
                     builder._update_sha256sums(d_badsum, {})
+
+            # 7. Non-integer age column (float32 and string) rejected fail-closed
+            for tag, age_arr in (
+                ("float_age", pa.array([30.5] * 60, type=pa.float32())),
+                ("str_age", pa.array(["30"] * 60, type=pa.string())),
+            ):
+                d_age = Path(td) / tag
+                shutil.copytree(base, d_age)
+                t = pq.read_table(d_age / "core_demographics.parquet")
+                t = t.set_column(t.schema.get_field_index("age"), "age", age_arr)
+                pq.write_table(t, d_age / "core_demographics.parquet")
+                with self.assertRaises(ValueError, msg=f"should reject {tag}"):
+                    builder.build_extensions_for_dir(d_age)
+
+            # 8. _update_sha256sums rejects symlink SHA256SUMS (victim untouched), stale duplicates, and escaping symlink entries
+            d_sym = Path(td) / "sums_symlink_victim"
+            shutil.copytree(base, d_sym)
+            (d_sym / "SHA256SUMS").unlink()
+            victim = d_sym / "victim.txt"
+            victim.write_text("DO_NOT_OVERWRITE", encoding="utf-8")
+            os.symlink(victim, d_sym / "SHA256SUMS")
+            with self.assertRaises(ValueError):
+                builder._update_sha256sums(d_sym, {"core_demographics.parquet": "a" * 64})
+            self.assertEqual(victim.read_text(encoding="utf-8"), "DO_NOT_OVERWRITE")
+
+            d_staledup = Path(td) / "sums_stale_dup"
+            shutil.copytree(base, d_staledup)
+            (d_staledup / "SHA256SUMS").write_text(
+                f"{'a' * 64}  missing_file.parquet\n{'b' * 64}  missing_file.parquet\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                builder._update_sha256sums(d_staledup, {})
+
+            d_escsym = Path(td) / "sums_esc_entry"
+            shutil.copytree(base, d_escsym)
+            os.symlink("/etc/passwd", d_escsym / "evil_link")
+            (d_escsym / "SHA256SUMS").write_text(f"{'a' * 64}  evil_link\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                builder._update_sha256sums(d_escsym, {})
 
     def test_renderer_cli_edge_cases_quote_path_and_duckdb_pyarrow_parity(self) -> None:
         import pyarrow.parquet as pq
@@ -885,6 +1055,65 @@ class TestParquetPipelineAndHFPublisher(unittest.TestCase):
             ws_card.write_text("   \n\t\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 publisher.validate_and_stage(data_dir=data_dir, repo_id="yj2218/ko-personas-51m", stage_dir=Path(td) / "st_wscard", card_path=ws_card)
+
+            # 11. Iteration 2 regressions: attached-Hangul PII, full_name PII / ZW-gita, legit '통기타' PASS,
+            # non-dict measured_run / boolean total_agents / primitive dictionaries.json, and live-mode tmp cleanup
+            for tag, col_name, bad_val in (
+                ("pii_josa_phone", "daily_civic_persona", "연락처는 010-1234-5678입니다."),
+                ("pii_josa_rrn", "professional_persona", "주민번호는 900101-1234567이다."),
+                ("pii_full_name", "full_name", "user@example.com"),
+                ("zw_gita_fn", "full_name", "기\u200b타민수"),
+                ("zw_gita_prose", "persona", "기\u200b타민수는 서울에 산다."),
+                ("split_2_1", "persona", "윤석 열은 서울 종로구에 산다."),
+                ("split_4char", "persona", "신 사 임 당은 강릉 출신이다."),
+            ):
+                d = _clone(tag)
+                sc = pq.read_table(d / "showcase_prose_ko.parquet")
+                vals = sc.column(col_name).to_pylist()
+                vals[0] = bad_val
+                sc = sc.set_column(sc.schema.get_field_index(col_name), col_name, pa.array(vals, type=pa.string()))
+                pq.write_table(sc, d / "showcase_prose_ko.parquet")
+                with self.assertRaises(ValueError, msg=f"should reject {tag}"):
+                    publisher.validate_and_stage(
+                        data_dir=d, repo_id="yj2218/ko-personas-51m",
+                        stage_dir=Path(td) / f"st_{tag}", card_path=card_path,
+                    )
+
+            # Legitimate '통기타' in prose must PASS!
+            d_guitar = _clone("legit_guitar")
+            sc = pq.read_table(d_guitar / "showcase_prose_ko.parquet")
+            vals = sc.column("daily_civic_persona").to_pylist()
+            vals[0] = "주말에는 동네 공원에서 통기타를 치며 음악을 즐긴다."
+            sc = sc.set_column(sc.schema.get_field_index("daily_civic_persona"), "daily_civic_persona", pa.array(vals, type=pa.string()))
+            pq.write_table(sc, d_guitar / "showcase_prose_ko.parquet")
+            res_guitar = publisher.validate_and_stage(
+                data_dir=d_guitar, repo_id="yj2218/ko-personas-51m",
+                stage_dir=Path(td) / "st_guitar", card_path=card_path,
+            )
+            self.assertTrue(res_guitar["ok"])
+
+            # Non-dict measured_run (must raise ValueError, not AttributeError) & primitive dictionaries.json
+            d_mnull = _clone("manifest_mnull")
+            (d_mnull / "ext_swm_narrative_manifest.json").write_text('{"measured_run": null}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                publisher.validate_and_stage(data_dir=d_mnull, repo_id="yj2218/ko-personas-51m", stage_dir=Path(td) / "st_mnull", card_path=card_path)
+
+            d_dprim = _clone("dict_primitive")
+            (d_dprim / "dictionaries.json").write_text("123", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                publisher.validate_and_stage(data_dir=d_dprim, repo_id="yj2218/ko-personas-51m", stage_dir=Path(td) / "st_dprim", card_path=card_path)
+
+            # Live-mode run_cli without --stage-dir must not leak /tmp/ko-personas-hf-stage-* on validation failure
+            tmp_root = Path(tempfile.gettempdir())
+            before_dirs = set(tmp_root.glob("ko-personas-hf-stage-*"))
+            with self.assertRaises(ValueError):
+                publisher.run_cli([
+                    "--dir", str(d_mnull),
+                    "--repo-id", "yj2218/ko-personas-51m",
+                    "--card", str(card_path),
+                ])
+            after_dirs = set(tmp_root.glob("ko-personas-hf-stage-*"))
+            self.assertEqual(after_dirs - before_dirs, set())
 
 
 if __name__ == "__main__":

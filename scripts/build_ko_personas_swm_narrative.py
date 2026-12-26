@@ -865,6 +865,9 @@ def _validate_core_modules_stream(data_dir: Path) -> tuple[int, np.ndarray, np.n
                 sido_type = pf.schema_arrow.field("sido_id").type
                 if not pa.types.is_integer(sido_type):
                     raise ValueError(f"{cf}: sido_id must be integer (got {sido_type})")
+                age_type = pf.schema_arrow.field("age").type
+                if not pa.types.is_integer(age_type):
+                    raise ValueError(f"{cf}: age must be integer (got {age_type})")
                 read_cols.extend(["sido_id", "age"])
 
             offset = 0
@@ -1170,12 +1173,14 @@ def _validate_safe_sum_relpath(raw_rel: str) -> str:
 
 
 def _update_sha256sums(data_dir: Path, new_entries: dict[str, str]) -> Path:
-    """Update SHA256SUMS safely: fail-closed on malformed/traversal lines, prune missing files."""
+    """Update SHA256SUMS safely: fail-closed on symlinks, malformed/traversal/duplicate lines, prune missing files."""
+    data_dir_resolved = data_dir.resolve()
     sums_path = data_dir / "SHA256SUMS"
     entries: dict[str, str] = {}
-    if sums_path.exists() or sums_path.is_symlink():
-        if sums_path.is_symlink():
-            sums_path.resolve().relative_to(data_dir.resolve())
+    seen_rels: set[str] = set()
+    if sums_path.is_symlink():
+        raise ValueError(f"SHA256SUMS must not be a symlink: {sums_path}")
+    if sums_path.exists():
         if not sums_path.is_file():
             raise ValueError(f"SHA256SUMS is not a regular file: {sums_path}")
         for lineno, raw_line in enumerate(sums_path.read_text(encoding="utf-8").splitlines(), start=1):
@@ -1186,12 +1191,22 @@ def _update_sha256sums(data_dir: Path, new_entries: dict[str, str]) -> Path:
             if len(parts) != 2 or not HEX64_RE.match(parts[0]):
                 raise ValueError(f"SHA256SUMS line {lineno}: malformed hash entry")
             rel = _validate_safe_sum_relpath(parts[1])
-            if rel in entries:
+            if rel in seen_rels:
                 raise ValueError(f"SHA256SUMS line {lineno}: duplicate entry for {rel}")
-            # Prune stale entries whose files no longer exist on disk
+            seen_rels.add(rel)
+            # Prune stale entries whose files no longer exist on disk,
+            # while rejecting symlinks that escape data_dir.
             cand = data_dir / rel
-            if cand.is_file():
-                entries[rel] = parts[0].lower()
+            if cand.exists() or cand.is_symlink():
+                try:
+                    cand_resolved = cand.resolve()
+                    cand_resolved.relative_to(data_dir_resolved)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"SHA256SUMS line {lineno}: path escapes dataset directory: {rel}"
+                    ) from exc
+                if cand_resolved.is_file():
+                    entries[rel] = parts[0].lower()
 
     for rel, digest in new_entries.items():
         clean_rel = _validate_safe_sum_relpath(rel)

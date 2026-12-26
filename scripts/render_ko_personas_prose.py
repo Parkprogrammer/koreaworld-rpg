@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -832,6 +833,48 @@ def _coherent_job(ksco7_id: int, ksic_id: int, seed: int) -> str:
     return "직장인"
 
 
+_SECTOR_OVERLAP_STEMS: dict[str, tuple[str, ...]] = {
+    "기반산업": ("기반", "산업"),
+    "제조": ("제조",),
+    "건설": ("건설",),
+    "도소매": ("도소매", "도매", "소매"),
+    "운수": ("운수",),
+    "음식숙박": ("음식", "숙박"),
+    "정보통신": ("정보", "통신"),
+    "금융": ("금융",),
+    "부동산": ("부동산",),
+    "전문서비스": ("전문", "서비스"),
+    "사업지원": ("사업", "지원"),
+    "공공행정": ("공공", "행정"),
+    "교육": ("교육",),
+    "보건복지": ("보건", "복지"),
+    "여가": ("여가",),
+    "개인서비스": ("개인", "서비스"),
+    "지역": ("지역",),
+}
+
+
+def _format_sector_job(sector: str, job_title: str, with_field: bool = False) -> str:
+    """Combine sector and job_title without repeating overlapping stems."""
+    if not sector or job_title.startswith(sector) or sector in job_title:
+        return job_title
+    stems = _SECTOR_OVERLAP_STEMS.get(sector, (sector,))
+    if any(stem in job_title for stem in stems):
+        return job_title
+    return f"{sector} 분야 {job_title}" if with_field else f"{sector} {job_title}"
+
+
+def _finite_float(val: Any, default: float) -> float:
+    """Convert to float, returning default on None, non-numeric, NaN, or Inf."""
+    if val is None:
+        return default
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return default
+    return f if math.isfinite(f) else default
+
+
 def _format_place(sido_id: int, district_name: str | None) -> str:
     prov = PROVS[sido_id] if 0 <= sido_id < len(PROVS) else "서울"
     if not district_name:
@@ -993,7 +1036,7 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
     surname_id = int(row.get("surname_id", 0))
     given_name_id = int(row.get("given_name_id", 0))
     hh_size = max(1, int(row.get("hh_size", 1)))
-    commute_km = float(row.get("commute_km", 0.0) or 0.0)
+    commute_km = max(0.0, _finite_float(row.get("commute_km"), 0.0))
     commute_mode = int(row.get("commute_mode", 0))
     annual_wage_k = int(row.get("annual_wage_krw_k", 0) or 0)
     hh_disp_k = int(row.get("hh_disposable_krw_k", 36000) or 36000)
@@ -1001,25 +1044,25 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
     wfh_eligible = int(row.get("wfh_eligible", 0))
 
     b5 = (
-        float(row.get("b5_O", 0.0) or 0.0),
-        float(row.get("b5_C", 0.0) or 0.0),
-        float(row.get("b5_E", 0.0) or 0.0),
-        float(row.get("b5_A", 0.0) or 0.0),
-        float(row.get("b5_N", 0.0) or 0.0),
+        _finite_float(row.get("b5_O"), 0.0),
+        _finite_float(row.get("b5_C"), 0.0),
+        _finite_float(row.get("b5_E"), 0.0),
+        _finite_float(row.get("b5_A"), 0.0),
+        _finite_float(row.get("b5_N"), 0.0),
     )
-    loneliness_prob = float(row.get("loneliness_prob", 0.15) or 0.15)
-    social_trust = float(row.get("social_trust", 5.5) or 5.5)
+    loneliness_prob = _finite_float(row.get("loneliness_prob"), 0.15)
+    social_trust = _finite_float(row.get("social_trust"), 5.5)
 
     housing_type_id = int(row.get("housing_type_id", 0))
-    dsr_ratio = float(row.get("dsr_ratio", 0.0) or 0.0)
+    dsr_ratio = max(0.0, _finite_float(row.get("dsr_ratio"), 0.0))
     if age < 19 or lfp_status != 1 or annual_wage_k <= 0:
         dsr_ratio = 0.0
-    loss_lambda = float(row.get("loss_aversion_lambda", 2.1) or 2.1)
+    loss_lambda = _finite_float(row.get("loss_aversion_lambda"), 2.1)
     hobby_mask = int(row.get("hobby_mask_clean", row.get("hobby_mask", 0)) or 0)
     skill_mask = int(row.get("skill_mask", 0) or 0)
     civic_role_id = int(row.get("civic_role_id", 5) or 5)
-    digital_ai_2025 = float(row.get("digital_ai_2025", 0.2) or 0.0)
-    shortform_2025 = float(row.get("shortform_2025", 0.6) or 0.0)
+    digital_ai_2025 = _finite_float(row.get("digital_ai_2025", 0.2), 0.0)
+    shortform_2025 = _finite_float(row.get("shortform_2025", 0.6), 0.0)
 
     nseed = int(row.get("narrative_seed", mix32(aid ^ 0xA5A55A5A))) & 0xFFFFFFFF
     voice_style_id = int(row.get("voice_style_id", nseed & 3)) & 3
@@ -1066,11 +1109,19 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
     h3_hash = mix32(nseed ^ 0x33333333)
     h4_hash = mix32(nseed ^ 0x44444444)
 
-    full_name = row.get("full_name")
-    if not full_name or "기타" in str(full_name) or is_blocked_public_figure_name(str(full_name)):
+    raw_name = row.get("full_name")
+    cleaned_name = scrub_text(raw_name, 20) if raw_name is not None else ""
+    norm_name = normalize_name_for_blocklist(cleaned_name)
+    if (
+        not cleaned_name
+        or not norm_name
+        or "기타" in cleaned_name
+        or norm_name.startswith("기타")
+        or is_blocked_public_figure_name(cleaned_name)
+    ):
         full_name = resolve_korean_name(aid, surname_id, given_name_id, birth_year, sex)
     else:
-        full_name = scrub_text(full_name, 20)
+        full_name = cleaned_name
 
     place = _format_place(sido_id, row.get("sigungu_name") or row.get("district_name"))
     prov_only = PROVS[sido_id] if 0 <= sido_id < len(PROVS) else "서울"
@@ -1181,6 +1232,8 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
     elif lfp_status == 1:
         sector = KSIC_KR[ksic_id] if 0 <= ksic_id < len(KSIC_KR) else "지역"
         job_title = _coherent_job(ksco7_id, ksic_id, h1_hash)
+        sector_job = _format_sector_job(sector, job_title, with_field=False)
+        sector_field_job = _format_sector_job(sector, job_title, with_field=True)
         raw_mode_ko = COMMUTE_MODES[commute_mode] if 0 <= commute_mode < len(COMMUTE_MODES) else "대중교통"
         mode_ko = "광역철도" if raw_mode_ko == "광역/고속철" else raw_mode_ko
         if wfh_eligible == 1 and work_frame_id % 2 == 0:
@@ -1190,16 +1243,16 @@ def render_persona_prose(row: dict[str, Any]) -> dict[str, str]:
         else:
             comm_bit = f"{prov_only} 생활권의"
         prof_templates = [
-            f"{comm_bit} {sector} {josa(job_title, '으로/로')} {josa(sk0, '와/과')} {josa(sk1, '을/를')} 살려 {josa(goal, '을/를')} 꾀한다.",
-            f"{sector} 분야 {josa(job_title, '으로서/로서')} {josa(sk0, '을/를')} 다지며 {josa(goal, '을/를')} 목표로 삼는다.",
-            f"{comm_bit} {sector} {job_title}이며 {josa(sk0, '와/과')} {sk1} 역량으로 {josa(goal, '을/를')} 바라본다.",
-            f"{sector} {josa(job_title, '으로/로')} 일하며 {josa(sk0, '을/를')} 발휘해 {josa(goal, '을/를')} 노린다.",
+            f"{comm_bit} {josa(sector_job, '으로/로')} {josa(sk0, '와/과')} {josa(sk1, '을/를')} 살려 {josa(goal, '을/를')} 꾀한다.",
+            f"{josa(sector_field_job, '으로서/로서')} {josa(sk0, '을/를')} 다지며 {josa(goal, '을/를')} 목표로 삼는다.",
+            f"{comm_bit} {sector_job}이며 {josa(sk0, '와/과')} {sk1} 역량으로 {josa(goal, '을/를')} 바라본다.",
+            f"{josa(sector_job, '으로/로')} 일하며 {josa(sk0, '을/를')} 발휘해 {josa(goal, '을/를')} 노린다.",
         ]
         chosen = prof_templates[work_frame_id % len(prof_templates)]
         prof_cands = [
             _end(chosen, polite),
-            _end(f"{sector} {josa(job_title, '으로/로')} {josa(sk0, '을/를')} 살려 {josa(goal, '을/를')} 목표로 한다.", polite),
-            _end(f"{sector} {job_title}이며 {josa(goal, '을/를')} 목표로 삼는다.", polite),
+            _end(f"{josa(sector_job, '으로/로')} {josa(sk0, '을/를')} 살려 {josa(goal, '을/를')} 목표로 한다.", polite),
+            _end(f"{sector_job}이며 {josa(goal, '을/를')} 목표로 삼는다.", polite),
         ]
     elif life_stage_id == 4:
         prof_cands = [

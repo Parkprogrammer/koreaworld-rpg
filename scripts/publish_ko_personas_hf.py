@@ -42,6 +42,7 @@ import re
 import shutil
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -53,8 +54,10 @@ if str(SCRIPTS_DIR) not in sys.path:
 from render_ko_personas_prose import (
     BANNED_PUNCT_RE,
     BLOCKED_POLITICIAN_NAMES,
+    HANGUL_FILLER_CPS,
     is_blocked_public_figure_name,
     normalize_name_for_blocklist,
+    to_well_formed,
 )
 
 REPO_ID_RE = re.compile(
@@ -64,18 +67,36 @@ HEX64_RE = re.compile(r"\A[0-9a-fA-F]{64}\Z")
 
 PII_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("email", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
-    ("rrn", re.compile(r"\b\d{6}-\d{7}\b")),
-    ("mobile_phone", re.compile(r"\b01[016789]-\d{3,4}-\d{4}\b")),
-    ("landline_phone", re.compile(r"\b0(?:2|[3-6]\d)-\d{3,4}-\d{4}\b")),
+    ("rrn", re.compile(r"(?<!\d)\d{6}-\d{7}(?!\d)")),
+    ("mobile_phone", re.compile(r"(?<!\d)01[016789]-\d{3,4}-\d{4}(?!\d)")),
+    ("landline_phone", re.compile(r"(?<!\d)0(?:2|[3-6]\d)-\d{3,4}-\d{4}(?!\d)")),
     ("url", re.compile(r"https?://", re.IGNORECASE)),
     ("street_address", re.compile(r"\d+\s*번지")),
 )
 
-GITA_SURNAME_RE = re.compile(r"(?:^|\s)기타[가-힣]{1,3}")
+GITA_SURNAME_RE = re.compile(
+    r"(?<![가-힣])기타"
+    r"(?!(?:은|는|이|가|을|를|의|와|과|도|로|만|에|에서|으로|이나|이랑|처럼|보다|까지|부터|이다|이며|입니다)(?![가-힣]))"
+    r"[가-힣]{2,3}"
+    r"(?=(?:은|는|이|가|을|를|의|와|과|도|만|로|으로|에게|랑|이랑|이나|씨|님|입니다|이다|이며|이에요|예요|\s|$|[,.!?()\[\]]))"
+)
+
+_BLOCKED_NAMES_3PLUS: tuple[str, ...] = tuple(
+    sorted((n for n in BLOCKED_POLITICIAN_NAMES if len(n) >= 3), key=len, reverse=True)
+)
+_BLOCKED_3PLUS_RE = re.compile("|".join(re.escape(n) for n in _BLOCKED_NAMES_3PLUS))
+_BLOCKED_NAMES_2: frozenset[str] = frozenset(n for n in BLOCKED_POLITICIAN_NAMES if len(n) <= 2)
+_HANGUL_TOKEN_RE = re.compile(r"[가-힣]+")
+_FAST_SAFE_PROSE_RE = re.compile(r"\A[가-힣0-9A-Za-z .,!?%()\"'~\-/:+]+\Z")
+_NON_ALNUM_HANGUL_RE = re.compile(r"[^가-힣0-9A-Za-z]+")
 
 _JOSA_SUFFIXES: tuple[str, ...] = (
-    "으로서", "로서", "으로", "에게", "께서", "이에요", "예요", "이다", "이며",
-    "이랑", "이나", "은", "는", "이", "가", "을", "를", "의", "와", "과", "도", "로", "랑", "나",
+    "입니다", "으로서", "로서", "으로", "에게", "께서", "이에요", "예요", "이다", "이며",
+    "이랑", "이나", "처럼", "보다", "까지", "부터", "한테", "하고", "이야",
+    "씨는", "씨가", "씨를", "씨의", "씨와", "씨과", "씨도", "씨만",
+    "님은", "님이", "님을", "님의", "님와", "님도", "님만",
+    "씨", "님", "만",
+    "은", "는", "이", "가", "을", "를", "의", "와", "과", "도", "로", "랑", "나",
 )
 
 CORE_MODULES: tuple[str, ...] = (
@@ -151,51 +172,72 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _is_pure_hangul_syllables(s: str) -> bool:
+def _strip_invisible_keep_boundaries(text: str) -> str:
+    """Strip invisible/format/combining/Hangul-filler chars while preserving spaces and punctuation."""
+    if _FAST_SAFE_PROSE_RE.match(text):
+        return text
+    s = to_well_formed(text)
+    out_chars: list[str] = []
     for ch in s:
         cp = ord(ch)
-        if not (0xAC00 <= cp <= 0xD7A3):
-            return False
-    return bool(s)
+        if (
+            cp == 0x034F
+            or cp in HANGUL_FILLER_CPS
+            or (0xFE00 <= cp <= 0xFE0F)
+            or (0xE0100 <= cp <= 0xE01EF)
+            or (0x200B <= cp <= 0x200D)
+            or cp == 0xFEFF
+        ):
+            continue
+        cat = unicodedata.category(ch)
+        if cat == "Cf" or cat.startswith("M"):
+            continue
+        out_chars.append(ch)
+    cleaned = unicodedata.normalize("NFC", "".join(out_chars))
+    cleaned = "".join(
+        ch for ch in cleaned
+        if ord(ch) not in HANGUL_FILLER_CPS and not unicodedata.category(ch).startswith("M")
+    )
+    return unicodedata.normalize("NFC", cleaned)
 
 
-def _match_blocked_token(norm: str) -> str | None:
-    if not norm:
+def _match_blocked_2char(tok: str) -> str | None:
+    if not tok:
         return None
-    if norm in BLOCKED_POLITICIAN_NAMES:
-        return norm
+    if tok in _BLOCKED_NAMES_2:
+        return tok
     for suf in _JOSA_SUFFIXES:
-        if norm.endswith(suf) and len(norm) - len(suf) >= 2:
-            stem = norm[:-len(suf)]
-            if stem in BLOCKED_POLITICIAN_NAMES:
+        if tok.endswith(suf) and len(tok) - len(suf) == 2:
+            stem = tok[:-len(suf)]
+            if stem in _BLOCKED_NAMES_2:
                 return stem
     return None
 
 
 def find_blocked_public_figure_in_prose(text: str) -> str | None:
-    """Detect any of the 295 blocked public-figure names in prose (including Unicode obfuscations)."""
-    raw_tokens = text.split()
-    norm_tokens: list[str] = []
-    for tok in raw_tokens:
-        norm = tok if _is_pure_hangul_syllables(tok) else normalize_name_for_blocklist(tok)
-        hit = _match_blocked_token(norm)
+    """Detect any of the 295 blocked public-figure names in prose (including Unicode & split obfuscations)."""
+    if _FAST_SAFE_PROSE_RE.match(text):
+        norm_full = _NON_ALNUM_HANGUL_RE.sub("", text)
+        cleaned = text
+    else:
+        norm_full = normalize_name_for_blocklist(text)
+        cleaned = _strip_invisible_keep_boundaries(text)
+
+    if norm_full:
+        m3 = _BLOCKED_3PLUS_RE.search(norm_full)
+        if m3 is not None:
+            return m3.group(0)
+
+    tokens = _HANGUL_TOKEN_RE.findall(cleaned)
+    n_tok = len(tokens)
+    for i, tok in enumerate(tokens):
+        hit = _match_blocked_2char(tok)
         if hit is not None:
             return hit
-        norm_tokens.append(norm)
-
-    # Also detect space-split single-character obfuscations (e.g. "윤 석 열은", "이 재 명")
-    n_tok = len(norm_tokens)
-    for i in range(n_tok):
-        if len(norm_tokens[i]) != 1:
-            continue
-        if i + 1 < n_tok:
-            hit2 = _match_blocked_token(norm_tokens[i] + norm_tokens[i + 1])
+        if len(tok) == 1 and i + 1 < n_tok:
+            hit2 = _match_blocked_2char(tok + tokens[i + 1])
             if hit2 is not None:
                 return hit2
-        if i + 2 < n_tok:
-            hit3 = _match_blocked_token(norm_tokens[i] + norm_tokens[i + 1] + norm_tokens[i + 2])
-            if hit3 is not None:
-                return hit3
     return None
 
 
@@ -208,7 +250,8 @@ def _validate_prose_text(source_name: str, col_name: str, agent_id: int, val: An
         raise ValueError(f"{source_name}: ellipsis truncation in {col_name} at agent_id={agent_id}")
     if BANNED_PUNCT_RE.search(val):
         raise ValueError(f"{source_name}: banned punctuation in {col_name} at agent_id={agent_id}")
-    if "기타" in val or GITA_SURNAME_RE.search(val):
+    cleaned_gita = _strip_invisible_keep_boundaries(val)
+    if GITA_SURNAME_RE.search(cleaned_gita):
         raise ValueError(f"{source_name}: '기타' leak in {col_name} at agent_id={agent_id}")
     for pii_label, pat in PII_PATTERNS:
         if pat.search(val):
@@ -354,12 +397,15 @@ def _validate_showcase(path: Path, total_rows: int) -> int:
                     fn = cols["full_name"][i]
                     if not isinstance(fn, str) or not fn.strip():
                         raise ValueError(f"{path.name}: empty full_name at agent_id={ai}")
-                    if "기타" in fn:
+                    if normalize_name_for_blocklist(fn).startswith("기타"):
                         raise ValueError(f"{path.name}: '기타' surname leak at agent_id={ai}")
                     if is_blocked_public_figure_name(fn):
                         raise ValueError(f"{path.name}: blocked public figure name at agent_id={ai}")
                     if BANNED_PUNCT_RE.search(fn):
                         raise ValueError(f"{path.name}: banned punctuation in full_name at agent_id={ai}")
+                    for pii_label, pat in PII_PATTERNS:
+                        if pat.search(fn):
+                            raise ValueError(f"{path.name}: PII ({pii_label}) in full_name at agent_id={ai}")
                 for col in PROSE_COLUMNS:
                     _validate_prose_text(path.name, col, ai, cols[col][i])
     return nrows
@@ -450,14 +496,15 @@ def _validate_materialized_prose_shards(
 
 def sync_card_yaml_configs(card_text: str, staged_relpaths: list[str]) -> str:
     """Synchronize YAML frontmatter configs: list to match the exact staged Parquet files."""
-    if not card_text.startswith("---\n"):
-        return card_text
-    end_idx = card_text.find("\n---\n", 4)
+    normalized = card_text.replace("\r\n", "\n").replace("\r", "\n")
+    if not normalized.startswith("---\n"):
+        return normalized
+    end_idx = normalized.find("\n---\n", 4)
     if end_idx == -1:
-        return card_text
+        return normalized
 
-    frontmatter = card_text[4:end_idx]
-    body = card_text[end_idx + 5:]
+    frontmatter = normalized[4:end_idx]
+    body = normalized[end_idx + 5:]
     staged_set = set(staged_relpaths)
 
     config_lines: list[str] = ["configs:"]
@@ -495,13 +542,13 @@ def sync_card_yaml_configs(card_text: str, staged_relpaths: list[str]) -> str:
         ])
 
     new_configs_block = "\n".join(config_lines)
-    # Replace existing configs: section inside frontmatter (from 'configs:' until next top-level key or EOF)
+    # Replace existing configs: section inside frontmatter (from top-level 'configs:' until next top-level key or EOF)
     lines = frontmatter.splitlines()
     out_lines: list[str] = []
     in_configs = False
     replaced = False
     for line in lines:
-        if not in_configs and line.strip() == "configs:":
+        if not in_configs and not line[:1].isspace() and re.match(r"^configs\s*:", line):
             in_configs = True
             replaced = True
             out_lines.append(new_configs_block)
@@ -634,10 +681,13 @@ def validate_and_stage(
         raise ValueError(f"malformed JSON in ext_swm_narrative_manifest.json: {exc}") from exc
     if not isinstance(manifest_obj, dict):
         raise ValueError("ext_swm_narrative_manifest.json must be a JSON object")
-    m_agents = manifest_obj.get("measured_run", {}).get("total_agents")
-    if m_agents != total_rows:
+    measured_run = manifest_obj.get("measured_run")
+    if not isinstance(measured_run, dict):
+        raise ValueError("ext_swm_narrative_manifest.json: measured_run must be a JSON object")
+    m_agents = measured_run.get("total_agents")
+    if type(m_agents) is not int or m_agents != total_rows:
         raise ValueError(
-            f"ext_swm_narrative_manifest.json total_agents mismatch ({m_agents} != {total_rows})"
+            f"ext_swm_narrative_manifest.json total_agents mismatch ({m_agents!r} != {total_rows})"
         )
 
     meta_to_stage: list[tuple[Path, str]] = [(manifest_path, "ext_swm_narrative_manifest.json")]
@@ -646,9 +696,11 @@ def validate_and_stage(
         if cand.exists() or cand.is_symlink():
             p = ensure_within_dir(data_dir_resolved, cand)
             try:
-                json.loads(p.read_text(encoding="utf-8"))
+                meta_obj = json.loads(p.read_text(encoding="utf-8"))
             except json.JSONDecodeError as exc:
                 raise ValueError(f"malformed JSON in {meta_name}: {exc}") from exc
+            if not isinstance(meta_obj, dict):
+                raise ValueError(f"{meta_name} must be a JSON object")
             meta_to_stage.append((p, meta_name))
 
     # 6. Enforce SHA256SUMS completeness if SHA256SUMS existed in data_dir
@@ -767,11 +819,10 @@ def run_cli(argv: list[str] | None = None) -> int:
     cleanup_tmp: tempfile.TemporaryDirectory[str] | None = None
     if args.stage_dir:
         stage_dir = Path(args.stage_dir)
-    elif args.dry_run:
-        cleanup_tmp = tempfile.TemporaryDirectory(prefix="ko-personas-hf-dryrun-")
-        stage_dir = Path(cleanup_tmp.name) / "stage"
     else:
-        stage_dir = Path(tempfile.mkdtemp(prefix="ko-personas-hf-stage-")) / "stage"
+        prefix = "ko-personas-hf-dryrun-" if args.dry_run else "ko-personas-hf-stage-"
+        cleanup_tmp = tempfile.TemporaryDirectory(prefix=prefix)
+        stage_dir = Path(cleanup_tmp.name) / "stage"
 
     try:
         summary = validate_and_stage(
