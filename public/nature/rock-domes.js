@@ -2,14 +2,15 @@
 //   Seoninbong (Dobongsan), the bare east face of Inwangsan (Chimabawi). They stand on the smooth 10 m ground of the game and are seen from the city.
 //   One mesh for all of them, one draw call, no shadow pass, at most 15,000 triangles: the group beside the player is fine, the others coarse.
 //   Shapes come from public/data/nature/rock-domes.json (scripts/nature/rock-domes.mjs): places and metres from OpenStreetMap, planes, joints and
-//   pines ESTIMATED. A second set, the two gravel stone peaks of Maisan in Jinan (maisan.json, scripts/nature/maisan.mjs), is loaded near them only and
-//   never drawn together with the first. The stone picture (dark water streaks, joints, edges of shells) is drawn here once, 384 x 384, and is an estimate too.
+//   pines ESTIMATED. Two more sets, the gravel stone peaks of Maisan in Jinan (maisan.json) and the lava cliffs of Sanbangsan on Jeju
+//   (sanbangsan.json), are loaded near them only and never drawn together with the first. The stone picture (dark water streaks, joints, edges of shells) is drawn here once, 384 x 384, and is an estimate too.
 import { hash, sculpt, tint } from './kit.js';
 import { aside, give } from '../lib/aside.js';
 const { hypot, sin, cos, PI, max, min, floor, abs } = Math, FINE = 1300, SOLID = 420, SIZE = 384;
 export const LIMIT = 15000;
-/** The sets: file, middle, how far it is seen, gravel stone or granite */
-export const SEOUL = { file: 'rock-domes', at: [900, -8300], seen: 26000, gravel: false }, MAISAN = { file: 'maisan', at: [38365, 200464], seen: 22000, gravel: true };
+/** The sets: file, middle, how far it is seen, gravel stone or granite, colour of the stone */
+export const SEOUL = { file: 'rock-domes', at: [900, -8300], seen: 26000, gravel: false }, MAISAN = { file: 'maisan', at: [38365, 200464], seen: 22000, gravel: true },
+  SANBANG = { file: 'sanbangsan', at: [-58643, 479892], seen: 14000, gravel: false, tone: 'mix(vec3(.15, .14, .12), vec3(.36, .34, .295), .5 * a.b + .5 * wide.b)' };
 const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 // value noise that repeats after nx by ny cells
 const vn = (x, y, nx, ny, s) => { const i = floor(x), j = floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), h = (p, q) => hash((i + p) % nx, (j + q) % ny, s); return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v; };
@@ -37,7 +38,7 @@ export function* picture(gravel = false) {
   return { stone: o, slope: G };
 }
 /** All levels as one set of arrays. far, fine: [first index, count] of each group */
-export function* assemble(D) {
+export function* assemble(D) { // walls: indices of the far level without crown and screes, which the ground shows by itself near by
   const P = [], A = [], K = [], I = [], groups = []; let base = 0;
   const pine = (o, [x, y, z, h], i, fine) => {
     const a = hash(i, 1, 9) * 6.3, l = h * .2, c = [.25 + .06 * hash(i, 2), .34 + .07 * hash(i, 3), .19]; o.at(x, y, z, a);
@@ -49,9 +50,9 @@ export function* assemble(D) {
     const r = { k: g.k, x: g.o[0], z: g.o[2], r: g.r, solid: g.solid };
     for (const lv of ['fine', 'far']) {
       const m = g[lv], p = new Int16Array(bytes(m.p)), a = new Int8Array(bytes(m.a)), t = new Uint16Array(bytes(m.i)), w = m.w && new Uint8Array(bytes(m.w)), from = I.length;
-      for (let i = 0; i < m.n; i++) { for (let j = 0; j < 3; j++) { P.push(p[i * 3 + j] / 50 + g.o[j]); A.push(a[i * 4 + j]); } A.push(0); K.push(a[i * 4 + 3] * 2, w ? w[i] : 0, 0, 0); if (i % 200 === 199) yield; } for (const i of t) I.push(base + i); base += m.n; yield;
+      for (let i = 0; i < m.n; i++) { for (let j = 0; j < 3; j++) { P.push(p[i * 3 + j] / 50 + g.o[j]); A.push(a[i * 4 + j]); } A.push(0); K.push(a[i * 4 + 3] * 2, w ? w[i] : 0, 0, 0); if (i % 200 === 199) yield; } const wall = m.wall ?? t.length; for (let i = 0; i < wall; i++) I.push(base + t[i]); const b0 = base; base += m.n; yield;
       for (let e = 0; e < g.pines.length; e += 2) { const o = sculpt(); g.pines.slice(e, e + 2).forEach((q, i) => pine(o, q, e + i, lv === 'fine')); const d = o.done();
-      for (let i = 0; i < d.n; i++) { for (let j = 0; j < 3; j++) { P.push(d.p[i * 3 + j]); A.push(d.v[i * 4 + j]); K.push(d.c[i * 4 + j]); } A.push(0); K.push(255); I.push(base++); } yield; } r[lv] = [from, I.length - from]; yield;
+      for (let i = 0; i < d.n; i++) { for (let j = 0; j < 3; j++) { P.push(d.p[i * 3 + j]); A.push(d.v[i * 4 + j]); K.push(d.c[i * 4 + j]); } A.push(0); K.push(255); I.push(base++); } yield; } if (lv === 'far') r.walls = I.length - from; for (let i = wall; i < t.length; i++) I.push(b0 + t[i]); r[lv] = [from, I.length - from]; yield;
     }
     groups.push(r);
   }
@@ -92,7 +93,7 @@ if (vRock.w < .5) {
   vec4 a = rockAt(vRockP, w, 1.); float near = 1. - smoothstep(30., 170., length(vViewPosition)), steep = 1. - smoothstep(.45, .85, n.y);
   vec4 b = near > .01 ? rockAt(vRockP.zyx + 5., w.zyx, 5.7) : vec4(.3, .1, .5, .5);
   vec4 wide = rockAt(vRockP, w, .23);
-  vec3 c = ${set.gravel ? 'mix(vec3(.2, .178, .152), vec3(.4, .36, .305), .5 * a.b + .5 * wide.b)' : 'mix(vec3(.34, .335, .315), vec3(.52, .505, .475), .5 * a.b + .5 * wide.b)'};
+  vec3 c = ${set.gravel ? 'mix(vec3(.2, .178, .152), vec3(.4, .36, .305), .5 * a.b + .5 * wide.b)' : set.tone || 'mix(vec3(.34, .335, .315), vec3(.52, .505, .475), .5 * a.b + .5 * wide.b)'};
   c *= .92 + ${set.gravel ? '.8' : '.28'} * near * (b.b - .5);
   float wet = steep * clamp(a.r * (.6 + 1.3 * wide.b) + .85 * wide.r * wide.r, 0., 1.);
   c = mix(c, vec3(.09, .089, .085), .68 * wet);
@@ -100,7 +101,7 @@ if (vRock.w < .5) {
   // soil, dry grass and shrubs hold on shoulders and in hollows
   float soil = smoothstep(.62, .86, n.y + .5 * (a.b - .5) + .35 * (wide.b - .5)) * .85;
   c = mix(c, mix(vec3(.07, .068, .04), vec3(.13, .11, .07), b.b), soil);
-${set.gravel ? '  c = mix(c, mix(vec3(.03, .05, .018), vec3(.075, .105, .04), b.b * .5 + a.b * .5), smoothstep(.3, .6, vRock.y));\n' : ''}  c *= mix(.34, 1., vRock.x);
+${set === SEOUL ? '' : '  c = mix(c, mix(vec3(.03, .05, .018), vec3(.075, .105, .04), b.b * .5 + a.b * .5), smoothstep(.3, .62, vRock.y + min(vRock.y, 1. - vRock.y) * ((a.b - .5) * 1.2 + near * (b.b - .5) * 1.4)));\n'}  c *= mix(.34, 1., vRock.x);
   float cover = max(uRockSnow.z, uRockSnow.y * smoothstep(uRockSnow.x, uRockSnow.x + 150., vRockP.y));
   c = mix(c, vec3(.72, .76, .82), cover * smoothstep(.5, .8, n.y + .35 * (a.b - .5) + .12 * a.g));
   diffuseColor.rgb = c; rockG = rockSlope(vRockP, w, 1.) * .8; if (near > .01) rockG += rockSlope(vRockP.zyx + 5., w.zyx, 5.7).zyx * .35 * near;
@@ -116,7 +117,7 @@ ${set.gravel ? '  c = mix(c, mix(vec3(.03, .05, .018), vec3(.075, .105, .04), b.
     const g = M.groups.map(q => ({ q, d: hypot(q.x - x, q.z - z) - q.r })).sort((a, b) => a.d - b.d), use = g.map(({ q, d }, i) => ({ q, lv: i === 0 && d < (q.near ? FINE + 150 : FINE) ? 'fine' : 'far' })); for (const { q, lv } of use) q.near = lv === 'fine';
     const s = use.filter(u => u.lv === 'fine').map(u => u.q.k).join(); if (s === sig && mesh.visible) return; sig = s;
     const geo = mesh.geometry, I = geo.index.array; let n = 0; const lo = [1e9, 1e9], hi = [-1e9, -1e9];
-    for (const { q, lv } of use) { const [a, c] = q[lv]; if (n + c > I.length) continue; I.set(M.i.subarray(a, a + c), n); n += c; for (const [e, v] of [[0, q.x], [1, q.z]]) { lo[e] = min(lo[e], v - q.r); hi[e] = max(hi[e], v + q.r); } }
+    for (const { q, lv } of use) { const [a, far] = q[lv], c = lv === 'far' && s ? q.walls : far; if (n + c > I.length) continue; I.set(M.i.subarray(a, a + c), n); n += c; for (const [e, v] of [[0, q.x], [1, q.z]]) { lo[e] = min(lo[e], v - q.r); hi[e] = max(hi[e], v + q.r); } }
     geo.index.clearUpdateRanges(); geo.index.addUpdateRange(0, n); geo.index.needsUpdate = true; geo.setDrawRange(0, n); geo.boundingSphere.center.set((lo[0] + hi[0]) / 2, 500, (lo[1] + hi[1]) / 2); geo.boundingSphere.radius = hypot(hi[0] - lo[0], hi[1] - lo[1], 700) / 2; mesh.visible = true;
   }
   async function load() {
