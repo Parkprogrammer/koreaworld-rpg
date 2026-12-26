@@ -1,7 +1,7 @@
 // The two rocks of Hyeongjeseom off Jeju -> two more groups of public/data/nature/sanbangsan.json (written by sanbangsan.mjs), so that they share
-//   its mesh, draw and shader. The shapes come from public/nature/hyeongje-ground.js, which also shapes the terrain. Joints and scars are ESTIMATED.
+//   its mesh, draw and shader. The shapes come from public/app-ext/hyeongje-ground.js, which also shapes the terrain. Joints and scars are ESTIMATED.
 import { skin, levels, strips, vn } from './skin.mjs';
-import { HJ, ROCKS, rock, outside, ground, edge } from '../../public/nature/hyeongje-ground.js';
+import { HJ, ROCKS, rock, outside, ground, edge } from '../../public/app-ext/hyeongje-ground.js';
 const { hypot, max, min, abs, round } = Math;
 const SETS = [{ k: 'otseom', mine: z => z > 60, step: 1.5, fine: 5200, far: 1000, box: [-72, 84, 4, 184, 54] }, { k: 'bonseom', mine: z => z <= 60, step: 1.5, fine: 4200, far: 700, box: [-70, -152, 230, 62, 38] }];
 const H = (x, z) => ground(x, z, -1);

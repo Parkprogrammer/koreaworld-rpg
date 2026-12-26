@@ -6,7 +6,7 @@
 //   Service, natural monument 420). ESTIMATED: the raised heights between those two, teeth of the rim, profile and gullies of the cliffs.
 import { hash } from './kit.js';
 import { near as nearSanbang, paint as paintSanbang } from './sanbang-ground.js';
-import { near as nearHyeongje, paint as paintHyeongje } from './hyeongje-ground.js';
+import { near as nearHyeongje, paint as paintHyeongje } from '../app-ext/hyeongje-ground.js';
 const { hypot, atan2, sin, cos, PI, min, max, floor, abs } = Math;
 export const sm = (a, b, t) => { t = max(0, min(1, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const vn = (x, y, s = 0) => { const i = floor(x), j = floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (hash(i, j, s) * (1 - u) + hash(i + 1, j, s) * u) * (1 - v) + (hash(i, j + 1, s) * (1 - u) + hash(i + 1, j + 1, s) * u) * v; };

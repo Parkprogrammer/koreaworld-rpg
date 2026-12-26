@@ -1,7 +1,7 @@
 // The rock islets of Hyeongjeseom off Jeju: the outlines, the ground, the baked rocks and what stops a walker fit each other
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HJ, ROCKS, SHORE, edge, rock, top, outside, paint, near } from '../public/nature/hyeongje-ground.js';
+import { HJ, ROCKS, SHORE, edge, rock, top, outside, paint, near } from '../public/app-ext/hyeongje-ground.js';
 import { near as nearJeju, paint as paintJeju } from '../public/nature/jeju-ground.js';
 import { assemble, LIMIT, SANBANG } from '../public/nature/rock-domes.js';
 import { BEACHES } from '../public/props/beaches-data.js';

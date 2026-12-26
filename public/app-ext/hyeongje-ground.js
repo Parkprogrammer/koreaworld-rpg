@@ -3,7 +3,7 @@
 //   jeju-ground.js calls paint() for the terrain tile, scripts/nature/hyeongjeseom.mjs bakes the rocks from the same outlines, so the two always fit.
 // Sources: coast, grass, beach and bare rock OpenStreetMap (ODbL), rock outlines read by eye off a satellite picture (not stored); kind of stone: Economic and
 //   Environmental Geology 54 (2021) 187. ESTIMATED: the heights (48 and 31 m), scaled by eye from photographs taken at Sagye and Songaksan; no survey was found.
-import { hash } from './kit.js';
+import { hash } from '../nature/kit.js';
 const { hypot, min, max, floor, abs, sqrt } = Math;
 const sm = (a, b, t) => { t = max(0, min(1, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const HJ = { x: -58536.7, z: 483442.4, r: 300 };
