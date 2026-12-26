@@ -24,6 +24,7 @@ import { createFarmland } from './farmland.js';
 import { createFlatWalk } from './flat-walk.js';
 import { createMudPrints } from './mud-prints.js';
 import { createMudLife } from './mud-life.js';
+import { createDigPits } from './dig-pits.js';
 import { createSeaFarms } from './sea-farms.js';
 import { createSquidBoats } from './squid-boats.js';
 import { createSolarParks } from './solar-parks.js';
@@ -72,7 +73,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     free(x, z, r) { const g = G(), c = g.streamer.collider; if (g.coverAt(x, z) === 3 || c.kindAt(x, z)) return false; at.x = x; at.z = z; return !c.hits(at, r + .1) && !env.road(x, z, r); },
     get bare() { return bareAt(); }, get winter() { const m = new Date(Date.now() + 324e5).getUTCMonth(); return m > 10 || m < 2; }, get low() { return low(); }, swap: true, // a site may come in two versions: `was` names the one it replaces
   };
-  const silver = createSilver(env, scene), domes = createDomes(env, scene), maisan = createDomes(env, scene, MAISAN), sanbang = createDomes(env, scene, SANBANG), halla = createDomes(env, scene, HALLA), falls = createFalls(env, scene), weir = createWeir(env, scene), woods = createLakeWoods(env, scene), hillWoods = createParkWoods(env, scene), sea = createSea(env), balloon = createBalloon(env, scene), farms = createWindFarms(env, scene), lights = createSeaLights(env, scene), sun = createSolarParks(env, scene), farmland = createFarmland(env, scene), seaFarms = createSeaFarms(env, scene, sea), squid = createSquidBoats(env, scene), flatWalk = createFlatWalk(sea, createMudPrints(env, scene)), mudLife = createMudLife(env, scene, sea, flatWalk.at);
+  const silver = createSilver(env, scene), domes = createDomes(env, scene), maisan = createDomes(env, scene, MAISAN), sanbang = createDomes(env, scene, SANBANG), halla = createDomes(env, scene, HALLA), falls = createFalls(env, scene), weir = createWeir(env, scene), woods = createLakeWoods(env, scene), hillWoods = createParkWoods(env, scene), sea = createSea(env), balloon = createBalloon(env, scene), farms = createWindFarms(env, scene), lights = createSeaLights(env, scene), sun = createSolarParks(env, scene), farmland = createFarmland(env, scene), seaFarms = createSeaFarms(env, scene, sea), squid = createSquidBoats(env, scene), flatWalk = createFlatWalk(sea, createMudPrints(env, scene), createDigPits(env, scene)), mudLife = createMudLife(env, scene, sea, flatWalk.at);
   let jeju = null; // the island's own things, public/nature/jeju.js
   for (const f of LIST) f().then(async m => { const data = await m.load?.(env); if (!dead) mods.push({ m, data }); }).catch(e => stats.failed.push(String(e)));
   function drop(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; built.delete(k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } for (const o of b.ways) solidsOf()?.remove(o); ver++; }

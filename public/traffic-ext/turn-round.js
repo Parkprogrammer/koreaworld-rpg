@@ -116,7 +116,7 @@ export function createTurns(c = {}) {
     const hit = (q, X, Z, tx, tz, l, w, lim) => { const u = cos(q.h), v = sin(q.h), d = gap(q.x, q.z, u, v, ag.len, ag.wid, X, Z, tx, tz, l, w); return d < lim && d < gap(m[4], m[6], m[7], m[8], ag.len, ag.wid, X, Z, tx, tz, l, w) - .02; }; // 멀어지는 것은 막지 않는다
     for (let i = Y.i + 1, d0 = P[Y.i].s + Y.f; i < P.length; i += 2) {
       const q = P[i], d = q.s - d0; if (d > look || q.d !== P[Y.i + 1]?.d && d > 0) break; const t = min(1.6, d / max(1.5, m[1]));
-      for (const a of near) { if (a[7] && (a[6] < .3 && Y.hold > (Y.p.ly ? 30 : a[7]._wr === ag ? 6 : 15) || a[7].yard?.by === 'turn' && a[6] >= .3 && ag.order < a[7].order)) continue; /* 나 때문에 선 차 옆은 6초 뒤에, 그 밖에는 15초 뒤에 천천히 지나간다. 골목에서는 뚫고 지나가지 않고, 오래 막히면 보이지 않을 때 다른 데로 간다 */ if (hit(q, a[0] + a[2] * a[6] * t, a[1] + a[3] * a[6] * t, a[2], a[3], a[4], a[5], a[6] > .4 ? .35 : Y.hold > 5 ? .02 : .15)) { ag._who = a[7] ? 0 : 3; ag._wr = a[7]; return d; } }
+      for (const a of near) { if (a[7] && (a[6] < .3 && Y.hold > (Y.p.ly ? 30 : a[7]._wr === ag ? 6 : 15) || a[7].yard?.by === 'turn' && a[6] >= .3 && ag.order < a[7].order && d > 1.5)) continue; /* 나 때문에 선 차 옆은 6초 뒤에, 그 밖에는 15초 뒤에 천천히 지나간다. 골목에서는 뚫고 지나가지 않고, 오래 막히면 보이지 않을 때 다른 데로 간다 */ if (hit(q, a[0] + a[2] * a[6] * t, a[1] + a[3] * a[6] * t, a[2], a[3], a[4], a[5], a[6] > .4 ? .35 : Y.hold > 5 ? .02 : .15)) { ag._who = a[7] ? 0 : 3; ag._wr = a[7]; return d; } }
       for (const a of W) if (hit(q, a.x, a.z, 1, 0, .7, .7, .35)) { ag._who = 1; ag._wr = null; return d; }
     }
     return Infinity;
