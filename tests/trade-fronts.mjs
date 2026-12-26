@@ -69,7 +69,9 @@ const every = globalThis.setInterval; globalThis.setInterval = f => { step = f; 
 const scene = new THREE.Scene(), night = { value: 0 };
 globalThis.__game = { camera: { position: new THREE.Vector3(6, 1.6, 9) }, heightAt: () => 0, streamer: { collider: coll, relief: { night }, boulevardTrees: [] }, streetPoles: { items: [] } };
 const layer = createGarages({ THREE }, scene); globalThis.setInterval = every;
-const again = async () => { garages.rev++; step(); await new Promise(r => setTimeout(r, 600)); return scene.children.filter(o => o.name === 'garage-goods').reduce((s, m) => s + m.count, 0); };
+// The layer works in short slices, so a slow machine needs longer: wait for its end, not for a fixed time
+const idle = async () => { for (let i = 0; globalThis.__garages.busy; i++) { assert.ok(i < 1000, 'the layer finishes'); await new Promise(r => setTimeout(r, 20)); } };
+const again = async () => { await idle(); garages.rev++; step(); await idle(); return scene.children.filter(o => o.name === 'garage-goods').reduce((s, m) => s + m.count, 0); };
 g.q = .1;
 const all = goodsOf(g).length;
 assert.equal(await again(), all); assert.equal(extra.length, goodsOf(g).filter(i => i[0] !== 8).length, 'what hangs is not in the way');

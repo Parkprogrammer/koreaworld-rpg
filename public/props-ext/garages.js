@@ -158,7 +158,7 @@ export function goodsOf(g) {
 
 const FAR = 95, MAX = 48;
 export function createGarages({ THREE }, scene) {
-  const G = () => globalThis.__game, stats = globalThis.__garages = { bays: 0, things: 0, left: 0, ms: 0 }; // ms: longest slice
+  const G = () => globalThis.__game, stats = globalThis.__garages = { bays: 0, things: 0, left: 0, ms: 0, get busy() { return !!job; } }; // ms: longest slice
   let up = null, key = '', solid = [], owner = null, clear = null, dead = false, job = null, again = 0;
   const P = { x: 0, z: 0 };
   // Is the place of one thing free, and the way past it? d metres out of the wall, a along it
