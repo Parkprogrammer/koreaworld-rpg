@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3162,
-  "layer2Assets": 3057,
+  "totalAssets": 3163,
+  "layer2Assets": 3058,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -19847,6 +19847,35 @@
             14.516600131988525,
             18.025032117962837,
             -0.010000228881835938
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/dream-forest-tower.glb",
+      "watermarkId": "models/heroes/dream-forest-tower.glb",
+      "sha256": "87b07e3d88febda419788b88a6bac4f28951d8958e5a7d8c7bf768704ecd2c59",
+      "bytes": 97560,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 289,
+      "matchedBits": 276,
+      "matchRate": 0.955017,
+      "zScore": 15.4706,
+      "tris": 1962,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
