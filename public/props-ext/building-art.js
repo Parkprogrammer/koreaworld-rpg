@@ -13,9 +13,9 @@ import { levels } from '../props/prop-dress.js';
 import { sharedPaint } from '../props/parked-scooter.js';
 import { soften, wearProp } from '../app-ext/prop-wear.js';
 import { keepClear } from '../app-ext/keep-clear.js';
-import { hash, isBldg, parkedIn, segGrid, swapExtra } from './alley-life.js';
+import { hash, isBldg, parkedIn, segGridSteps, swapExtra } from './alley-life.js';
 import { wallReader } from './house-gates.js';
-import { beforeShop, keepsWay, seedOf, shopStrips } from './parking-towers.js';
+import { beforeShop, keepsWay, seedOf, shopStrips, warm } from './parking-towers.js';
 
 export const FLOOR = 10000, SHARE = .7, KINDS = 6, APART = 90;
 const { PI, sin, cos, hypot, abs, min, max, floor, atan2 } = Math;
@@ -170,6 +170,7 @@ export function* artSpot(b, open, road, seed) {
       for (let e = r + .6; e < min(far - r, 13); e += 1.2) {
         const X = x + ux * L * t + nx * e, Z = z + uz * L * t + nz * e, score = cls * 5 + abs(e - 5) + (t > .3 && t < .7 ? 3 : 0) + hash(seed + i, 43) * 2; // beside the way to the door, not in it
         if (best && score >= best.score) continue;
+        yield;
         let ok = open(X, Z);
         for (let q = 0; ok && q < 12; q++) for (const R of [r, r * .55]) ok &&= open(X + cos(q * PI / 6) * R, Z + sin(q * PI / 6) * R);
         if (ok) best = { x: X, z: Z, nx, nz, kind, id: seed, score };
@@ -188,13 +189,14 @@ export function createBuildingArt({ THREE }, scene, relief) {
 
   function* compute(t) {
     const { tx, tz, F, own, parked } = t, g = G(), st = g.streamer, H = g.heightAt, coll = st.collider, out = [], strips = [];
-    const { free } = yield* wallReader(F, coll, tx, tz), road = segGrid((a, b) => st.roadsOfChunk(a, b), tx, tz, [tx * 500 - 40, tz * 500 - 40, tx * 500 + 540, tz * 500 + 540]);
+    const { free } = yield* wallReader(F, coll, tx, tz), road = yield* segGridSteps((a, b) => st.roadsOfChunk(a, b), tx, tz, [tx * 500 - 40, tz * 500 - 40, tx * 500 + 540, tz * 500 + 540]);
     for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { yield; strips.push(...shopStrips(coll.byChunk.get(tx + a + ',' + (tz + b)) || [])); }
     for (const b of own) {
       yield;
       if (!isBldg(b) || b.ridge) continue;
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, h = b.top - H(cx, cz);
       if (h < 15 || floors(b, h) < FLOOR || !wanted(b)) continue;
+      yield* warm(coll, b);
       const R = max(b.x1 - b.x0, b.z1 - b.z0) / 2 + 20, near = strips.filter(q => hypot(q[0] - cx, q[1] - cz) < R + q[4]), cars = parked.filter(q => abs(q[0] - cx) < R && abs(q[1] - cz) < R);
       const open = (x, z) => free(x, z) && road(x, z, .6) > 8 && !beforeShop(near, x, z) && coll.kindAt(x, z) === 0 && g.coverAt?.(x, z) !== 3 && !cars.some(q => hypot(q[0] - x, q[1] - z) < 2.6);
       const q = yield* artSpot(b, open, road, seedOf(b));
