@@ -1,6 +1,9 @@
 // Match the surveyed façades to the visible in-game sign and the original door on the built tile.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { createShopFronts } from '../src/shop-fronts.js';
+import { DOOR } from '../public/props/shop-fronts.js';
 import { nearBuilder } from '../scripts/lib/near-builder.mjs';
 import { centre, buildingsOf } from '../scripts/snu-station/build.mjs';
 import { check, small } from '../scripts/snu-station/fronts.mjs';
@@ -9,7 +12,7 @@ import { ChunkCollider, pointInPoly, sampleTri } from '../src/streamer.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { planChunkSigns, setSignBrands } from '../src/signs.js';
 import { wallIndex } from '../public/props-ext/storefronts.js';
-import { shopFronts, shopShut, taken } from '../public/props-ext/shop-frames.js';
+import { shopFronts, shopShut, roomSlot, taken } from '../public/props-ext/shop-frames.js';
 import { doorOf, writer, front, S } from '../public/props-ext/storefront-kit.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url));
@@ -35,7 +38,7 @@ for (let tx = -6; tx <= -4; tx++) for (let tz = 17; tz <= 19; tz++) {
   const k = tx + ',' + tz;
   if (k !== key) nbBufs.push(buf('chunks/' + manifest.chunks[k].file));
 }
-const { shop, coll, road } = await build(key, buf('chunks/' + manifest.chunks[key].file), dem, { nbBufs });
+const { shop, coll, road, roadSegs } = await build(key, buf('chunks/' + manifest.chunks[key].file), dem, { nbBufs });
 const collider = new ChunkCollider();
 collider.setChunk(key, coll);
 collider.setRoad(key, road);
@@ -76,6 +79,7 @@ for (const [b, edge, i, name, kind] of cases) {
     assert.equal(shopShut(face, 0, 1, .22, open), false);
     assert.equal(shopShut(face, i, 1, .22, open), true);
     assert.equal(shopShut(face, i, 0, .22, open), false);
+    await checkRoller(face);
   }
   // A real ground floor sign also takes priority over the generic stair.
   const own = [];
@@ -125,3 +129,65 @@ for (const [b, edge, i, name, kind] of cases) {
   }
 }
 console.log('Bongcheon shops', cases.length, 'doorways and ground signs', totals, 'triangles');
+
+// This shutter is a separate physical mesh in front of the painted one.
+// Reproduce a sign arriving while the player is standing still at 02:00.
+async function checkRoller(face) {
+  assert.equal(roomSlot(0, 16), -1, 'a wide frontage cannot borrow the next opening schedule');
+  const group = new THREE.Group(), mat = new THREE.MeshBasicMaterial(), roadMat = new THREE.MeshBasicMaterial();
+  function geometry(raw) {
+    const g = new THREE.BufferGeometry();
+    for (const [attr, channel, n] of [['position', 'pos', 3], ['normal', 'norm', 3], ['color', 'col', 3], ['uv', 'uv', 2]]) {
+      if (raw[channel]) g.setAttribute(attr, new THREE.BufferAttribute(raw[channel], n));
+    }
+    if (raw.idx) g.setIndex(new THREE.BufferAttribute(raw.idx, 1));
+    g.computeBoundingSphere();
+    return g;
+  }
+  const geo = geometry(shop);
+  group.add(new THREE.Mesh(geo, mat), new THREE.Mesh(geometry(road), roadMat));
+  mat.emissiveIntensity = 1.15;
+  const streamer = {
+    root: { children: [group] }, mats: { shop: mat, road: roadMat }, committedCount: 1,
+    relief: { night: { value: 1 } }, windowRates: [0, 0, 0, .22], hasTerrainAt: () => true,
+    *roadWaysAround() { yield* roadSegs; },
+  };
+  const p = { x: -2420.5, y: 37.3, z: 9320 };
+  const layer = createShopFronts({ scene: new THREE.Scene(), streamer, coll: collider, isLowSpec: () => false, heightAt });
+  const [x, z, rx, rz, , , , , w] = face;
+  function inFirstBay(t) {
+    const mesh = layer.meshes[t], matrix = new THREE.Matrix4(), hits = [];
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      const dx = matrix.elements[12] - x, dz = matrix.elements[14] - z;
+      const u = dx * rx + dz * rz;
+      if (Math.abs(dx * rz - dz * rx) < .25 && u >= 0 && u < w) hits.push(matrix.elements[10]);
+    }
+    return hits;
+  }
+  const door = () => inFirstBay(DOOR).length + inFirstBay(0).filter(scale => scale < 0).length;
+  const oldGame = globalThis.__game;
+  try {
+    globalThis.__game = { clockH: () => 2 };
+    for (let n = 0; !layer.items.length && n < 3000; n++) {
+      layer.update(1 / 60, p);
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    assert.equal(inFirstBay(1).length, 1, 'unsigned frontage has a roller');
+    assert.equal(door(), 0);
+    geo.userData.open = open;
+    group.children[0].userData.signInfo = [[x, z, 0, 'GS25관악한빛점', 1, -rz, rx, 1]];
+    layer.update(3, p);
+    assert.equal(inFirstBay(1).length, 0, 'no physical shutter over the all-night window');
+    assert.equal(door(), 1);
+    geo.userData.open = new Set();
+    group.children[0].userData.signInfo = [[x, z, 0, '약국', 1, -rz, rx, 1]];
+    layer.update(3, p);
+    assert.equal(inFirstBay(1).length, 1, 'opening hours did not leak to the replacement');
+    assert.equal(door(), 0);
+  } finally {
+    if (oldGame === undefined) delete globalThis.__game;
+    else globalThis.__game = oldGame;
+    layer.dispose();
+  }
+}

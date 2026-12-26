@@ -46,9 +46,12 @@ export function shuttered(seed, bay, row, night, rate, open = false) {
 // Use the same clock and orientation for dressed windows, plain frames and exit points.
 // The convenience store set is indexed in mesh order, before turning the wall towards the street.
 export const shutterKey = (dark, rate) => dark > .85 ? rate.toFixed(2) + dark.toFixed(1) : 0;
+// putRoom in src/signs.js packs ten trades per quad. A longer wall must
+// never read the first shop of the next quad (four vertices, stride 16).
+export const roomSlot = (vertex, bay) => bay >= 0 && bay < 10 ? vertex * 4 + bay : -1;
 export function shopShut(f, i, dark, rate, open) {
   const [, , , , , , , , , first, dir, count, seed, row, quad] = f;
-  const always = open?.has(quad * 4 + (dir > 0 ? i : count - 1 - i));
+  const always = open?.has(roomSlot(quad, dir > 0 ? i : count - 1 - i));
   return shuttered(seed, first + i * dir, row, dark, rate, always);
 }
 
