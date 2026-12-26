@@ -5,25 +5,30 @@ import { rings, shell, TALL } from './stack.js';
 import { flame } from './rules.js';
 import { hash } from '../nature/kit.js';
 const { sin, cos, max, min, round, PI } = Math;
-export const MOST = 900, FEW = 420;
-export const RED = 0, WHITE = 1, STEAM = 2, FIRE = 3, ARC = 4, GLOW = 5;
+export const MOST = 1400, FEW = 600;
+export const RED = 0, WHITE = 1, STEAM = 2, FIRE = 3, ARC = 4, GLOW = 5, LIT = 6;
 const puffs = (out, x, y, z, r, k, n, life = 26) => { for (let i = 0; i < n; i++) out.push([STEAM, x, y, z, r, k, i / n + (i * .37 % 1) * .3 / n, life]); };
 /** Emitters of a piece in its own axes: [type, x, y, z, size, strength, phase, seconds]. s: stateOf() of rules.js; q: quenching now 0..1 */
 export function airOf(kind, a, seed, s, d = 0, q = 0) {
   const out = [], few = d > 2500 ? .4 : d > 900 ? .7 : 1, count = n => max(3, round(n * few)), p = hash(seed, 4);
   const lamps = (h, r, white) => { const L = rings(h); L.forEach((y, i) => { for (let j = 0, n = d > 1500 ? 1 : 3; j < n; j++) { const w = j / n * 2 * PI; out.push([white && !i ? WHITE : RED, d > 1500 ? 0 : sin(w) * (r + 1.5), y, d > 1500 ? 0 : cos(w) * (r + 1.5), 1.1, 1, p, 0]); } }); };
+  const lit = P => { for (const [x, y, z] of P) out.push([LIT, x, y, z, .55, 1, p, 0]); };
   switch (kind) {
+    case 'cracker': lit([[7, a[0] * .3, 9], [-7, a[0] * .5, -9], [7, a[0] * .7, -9], [-7, a[0] * .82, 9]]); break;
+    case 'furnace': lit([[6, a[0] * .4, 9], [0, a[0] - 3, 2]]); break;
+    case 'rack': if (d < 2500) lit([[4, 8, -a[0] * .35], [-4, 8, 0], [4, 8, a[0] * .35]]); break;
+    case 'sphere': lit([[0, a[0] + 4, 0]]); break;
     case 'stack': { const [h, flue] = a; if (h >= 60) lamps(h, shell(h, flue), h >= TALL);
       if (hash(seed, 6) < .7) puffs(out, 0, h, 0, flue * .5, .5 * s.plume, count(7), 20); break; }
     case 'flare': { const f = flame(seed, s.hours); for (let i = 0, n = d > 1500 ? 3 : 7; i < n; i++) out.push([FIRE, 0, a[0] + .5, 0, 1.2 + f * 5.5, f, i / n, .7]); out.push([GLOW, 0, a[0] + 2 + f * 6, 0, 8 + f * 38, .3 + f * .5, p, 1]); break; }
     case 'cooler': puffs(out, 0, 13, 0, 5, .5 * s.plume, count(4 + a[0]), 14); break;
     case 'quench': if (q > .02) puffs(out, 0, a[0], 0, 7, q, count(14), 30); break;
-    case 'blast': for (const e of [-1, 1]) out.push([GLOW, e * 30, 8, 0, 26, .5, p, 1]); puffs(out, 0, 20, 16, 5, .4 * s.plume, count(6), 16); if (d < 6000) lamps(a[0], 12, false); break;
+    case 'blast': lit([.3, .45, .6, .75, .9].map((k, i) => [i % 2 ? 12 : -12, a[0] * k, 12])); for (const e of [-1, 1]) out.push([GLOW, e * 30, 8, 0, 26, .5, p, 1]); puffs(out, 0, 20, 16, 5, .4 * s.plume, count(6), 16); if (d < 6000) lamps(a[0], 12, false); break;
     case 'coke': out.push([GLOW, 10, 7, (p - .5) * a[0] * .6, 16, .45, p, 1]); break;
     case 'sinter': puffs(out, 0, a[0], 0, 3, .3 * s.plume, count(6), 18); if (a[0] >= 60) lamps(a[0], 8, false); break;
-    case 'goliath': lamps(a[1] + 3, a[0] * .4, false); break;
-    case 'jib': if (d < 1500) out.push([RED, 0, a[0] + 17, -4, .8, 1, p, 0]); break;
-    case 'column': if (a[0] >= 60) out.push([RED, 0, a[0] + 1, 0, .9, 1, p, 0]); break;
+    case 'goliath': lit([-.42, -.2, 0, .2, .42].map(k => [k * a[0], a[1] * .87, 5])); lamps(a[1] + 3, a[0] * .4, false); break;
+    case 'jib': lit([[0, a[0], 4], [0, a[0] + a[1] * .3, a[1] * .4]]); if (d < 1500) out.push([RED, 0, a[0] + 17, -4, .8, 1, p, 0]); break;
+    case 'column': lit([.35, .65, .95].map((k, i) => [i % 2 ? a[1] * .9 : -a[1] * .9, a[0] * k, 0])); if (a[0] >= 60) out.push([RED, 0, a[0] + 1, 0, .9, 1, p, 0]); break;
     case 'ship': if (a[4] < 4 && s.work > .05) for (let i = 0, n = round((a[4] < 2 ? 5 : 3) * min(1, s.work + .2)); i < n; i++) out.push([ARC, (hash(seed, i, 1) - .5) * a[2] * .9, max(1, (a[3] - a[5]) * (a[4] ? hash(seed, i, 2) : .2)), (hash(seed, i, 3) - .5) * a[1] * .5, .5, 1, hash(seed, i, 7), 0]); break;
     case 'block': if (hash(seed, 8) < s.work * .5) out.push([ARC, a[2] * .3, 2.4 + a[3] * hash(seed, 9), a[1] * (hash(seed, 1) - .5), .45, 1, p, 0]); break;
   }
@@ -41,6 +46,7 @@ else if (ty < 2.5) { float age = fract(uAirT / aLife + ph), s = age * aLife, w =
   alpha = k * smoothstep(0., .05, age) * pow(1. - age, 1.6) * .62; add = 0.; col = mix(vec3(.93, .94, .96), vec3(.20, .17, .15), uAirNight); }
 else if (ty < 3.5) { float age = fract(uAirT / aLife + ph); at.y += size * age * 2.6; at.xz += uAirWind.xy * uAirWind.z * age * size * .16 + (vec2(airRnd(floor(uAirT / aLife + ph) + ph * 7.), airRnd(ph * 13. + floor(uAirT / aLife + ph))) - .5) * size * .4; size *= 1. - age * .7; col = mix(vec3(1., .72, .22), vec3(1., .25, .04), age); alpha = .9 * (1. - age); stretch.y = 1.5; }
 else if (ty < 4.5) { float burst = step(.45, airRnd(floor(uAirT / 3.) + ph * 61.)), flick = airRnd(floor(uAirT * 24.) + ph * 17.); size = max(size, away * .0011) * (.7 + flick); size *= mix(1., 3., uAirNight); alpha = burst * step(.25, flick) * mix(.5, 1., uAirNight); col = vec3(.72, .86, 1.); }
+else if (ty > 5.5) { size = max(size, away * .0012); alpha = uAirNight * .85; col = vec3(1., .84, .58); }
 else { alpha = k * uAirNight * (.55 + .08 * sin(uAirT * 2.3 + ph * 9.)); col = vec3(1., .36, .08); }
 if (alpha < .004) size = 0.;
 vec4 mvPosition = modelViewMatrix * vec4(at, 1.); mvPosition.xy += position.xy * size * stretch; mvPosition.z += min(size, 6.) * (1. - step(1.5, ty) * step(ty, 2.5)); gl_Position = projectionMatrix * mvPosition; vQ = position.xy; vAir = vec4(col, alpha); vSeed = ph + add * 10.;`;

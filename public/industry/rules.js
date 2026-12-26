@@ -21,6 +21,8 @@ export function flame(seed, hours) { const at = i => hash(seed, i, 71) < .05 ? .
 export function quenching(seed, s) { const t = (s + hash(seed, 3) * 660) % 660; return t < 50 ? sin(t / 50 * PI) ** .5 : 0; }
 /** Obstruction lights: red ones at night 20 to 60 times a minute (here 30), white ones day and night 40 times a minute */
 export const blink = (t, white) => white ? t % 1.5 < .12 : t % 2 < .8;
+/** How dark it is, 0 by day to 1 at night, half an hour either side of sunrise and sunset. The street lamps say nothing here: many plants have none near */
+export const dark = (h, rise, set) => 1 - clamp(min(h - rise, set - h) * 1.2 + .45, 0, 1);
 /** Everything the drawing needs, once a second. g: the game, now: ms */
 export function stateOf(g, now, holiday) {
   const d = new Date(now + 324e5), W = g?.weather, L = W?.liveData, h = g?.clockH?.() ?? d.getUTCHours(), dow = d.getUTCDay(), work = yardWork(h, dow, (d.getUTCMonth() + 1) * 100 + d.getUTCDate(), holiday);

@@ -13,7 +13,8 @@ export function column(S, [h, d, bands = 5], lod) {
 }
 export function sphere(S, [d], lod) {
   const r = d / 2, y = r + 2.6, n = sides(lod, 6, 10, 18); dome(S, 0, y, 0, r, r, n, lod > 1 ? 9 : lod ? 6 : 4, C.white, 1);
-  if (lod) { for (const [x, , z] of around(lod > 1 ? 10 : 6, r * .98, 0)) S.bar([x, -1, z], [x, y, z], .35, .35, sides(lod, 3, 3, 6), C.pale); drum(S, 0, 0, 1.4, 1.4, y + r - .1, y + r + .5, 8, C.steel); }
+  for (const [x, , z] of around(lod > 1 ? 10 : lod ? 6 : 4, r * .97, 0)) S.bar([x, -1, z], [x, y, z], lod ? .35 : .5, .35, sides(lod, 3, 3, 6), C.pale);
+  if (lod) { drum(S, 0, 0, 1.4, 1.4, y + r - .1, y + r + .5, 8, C.steel); }
   if (lod > 1) for (let i = 0; i < 16; i++) { const a = i / 15 * PI * .62, b = a + .12; beam(S, [sin(b * 1.4) * (r + .9), y + r * sin(a - .55), cos(b * 1.4) * (r + .9)], [sin((b + .12) * 1.4) * (r + .9), y + r * sin(a - .43), cos((b + .12) * 1.4) * (r + .9)], .6, C.steel); }
   return lights(S, lod ? [[0, y + r + 1, 0], [r, y, 0], [-r, y, 0]] : [], .5);
 }

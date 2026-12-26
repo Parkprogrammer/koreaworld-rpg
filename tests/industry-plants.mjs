@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as THREE from '../src/three-ns.js'; // the names that the game itself hands out
-import { PLACES, inPlace } from '../public/industry/places.js';
+import { PLACES, AREAS, inPlace } from '../public/industry/places.js';
 import { KINDS, OPEN, sculptPiece } from '../public/industry/shapes.js';
 import { SILL } from '../public/industry/crane.js';
 import { read, choose, solids, footOf, clash } from '../public/industry/plant.js';
 import { MOVERS, moves, shuttle } from '../public/industry/motion.js';
-import { yardWork, cranes, GALE, plume, flame, quenching } from '../public/industry/rules.js';
+import { yardWork, cranes, GALE, plume, flame, quenching, dark } from '../public/industry/rules.js';
 import { airOf, MOST, STEAM, FIRE, ARC, WHITE } from '../public/industry/air.js';
 import { CAP, LOW, SLOTS } from '../public/industry/pool.js';
 import { rings, TALL } from '../public/industry/stack.js';
 import { createIndustry } from '../public/industry/index.js';
 import { ground, SITES } from '../scripts/bake-industry.mjs';
-import { BUILT, WAY, RAIL, WATER, WOOD } from '../scripts/industry/map.mjs';
+import { BUILT, WAY, RAIL, WATER, parked } from '../scripts/industry/map.mjs';
 
 execFileSync(process.execPath, ['scripts/bake-industry.mjs', '--check']);
 const file = id => JSON.parse(readFileSync(`public/data/industry/${id}.json`, 'utf8')), DATA = Object.fromEntries(PLACES.map(([id]) => [id, file(id)]));
@@ -35,6 +35,11 @@ for (const [id] of PLACES) {
     for (const q of parts) span({ ...q, w: q.w - 3, l: q.l - 3 }, 4, (x, z) => { const k = Math.floor(x / 2) * 1e6 + Math.floor(z / 2), o = owner.get(k); assert(o === undefined || o === i, `${id}: ${p.kind} ${p.x},${p.z} on ${o !== undefined && P[o].kind}`); owner.set(k, i); });
   });
 }
+// No machine on a parked car of the game, and the game marks no car park of its own guess on the ground of a plant
+for (const [id, x, z, r] of PLACES) { const cars = parked(x, z, r); for (const p of read(DATA[id].p)) { if (p.kind === 'goliath') continue; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); for (const [a, b] of cars) { const u = c * (a - p.x) - s * (b - p.z), v = s * (a - p.x) + c * (b - p.z); assert(Math.abs(u) > p.w / 2 + 1 || Math.abs(v) > p.l / 2 + 1 || p.kind === 'torpedo', `${id}: ${p.kind} ${p.x},${p.z} on a parked car`); } } }
+const props = { createStreetProps: () => ({}), pip: () => false, isBldg: () => false, run: g => g, warm() {}, THREE, mergeParts: () => null }, { EX_POLYS } = (await import('../public/props/block-yards.js')).make(props); for (const P of Object.values(AREAS).flat()) assert(EX_POLYS.includes(P), 'marked car parks stay off the ground of the plants');
+for (const [id, s] of Object.entries(SITES)) if (s.kind !== 'steel') for (const p of read(DATA[id].p)) if (!['ship', 'dock', 'goliath', 'stack', 'flare'].includes(p.kind)) assert(inPlace(p.x, p.z) || p.kind === 'jib', `${id}: ${p.kind} ${p.x},${p.z} outside its ground`);
+const ball = sculptPiece('sphere', [18], 0), feet = new Set(); for (let i = 0; i < ball.p.length; i += 3) if (ball.p[i + 1] < 0) feet.add(Math.round(Math.atan2(ball.p[i], ball.p[i + 2]) * 2 / Math.PI)); assert(feet.size >= 4, 'a sphere stands on legs even in outline');
 assert(total > 8000 && count.goliath >= 19 && count.blast === 12, JSON.stringify(count));
 // Documented numbers
 const of = (id, k) => read(DATA[id].p).filter(p => p.kind === k), dock = (id, l, w) => of(id, 'dock').some(d => d.a[0] === l && d.a[1] === w);
@@ -60,10 +65,11 @@ const far = choose(read(DATA['ulsan-yard'].p), 217100 + 7000, 227300, CAP / 3, s
 // Rules
 assert.equal(yardWork(10, 3, 1014), 1); assert(yardWork(10, 0, 1014) < .2 && yardWork(12.5, 3, 1014) < .2 && yardWork(18, 3, 1014) === .5 && yardWork(2, 3, 1014) < .2 && yardWork(10, 3, 804) < .05 && yardWork(10, 3, 1014, true) < .05);
 assert.equal(cranes(1, GALE), 0); assert.equal(cranes(.5, 4), .5); assert(plume(-8, 70) === 1 && plume(33, 60) === .15 && plume(5) > plume(20));
+assert(dark(12, 7.6, 17.2) === 0 && dark(22, 7.6, 17.2) === 1 && dark(3, 7.6, 17.2) === 1 && dark(17.2, 7.6, 17.2) > .3);
 let big = 0; for (let h = 0; h < 4000; h++) { const f = flame(77, h); assert(f >= .1 && f <= 1); if (f > .5) big++; } assert(big > 80 && big < 400, `${big} hours of burning off`); assert(Math.abs(flame(77, 9.999) - flame(77, 10.001)) < .01);
 let on = 0; for (let s = 0; s < 6600; s++) on += quenching(5, s) > 0; assert(on > 460 && on < 520);
 for (let s = -50; s < 900; s += .5) assert(Math.abs(shuttle(s, 40, 1.1, 20)) <= 40 && Math.abs(shuttle(s + .5, 40, 1.1, 20) - shuttle(s, 40, 1.1, 20)) < .56);
-for (const k in MOVERS) assert.equal(moves(k, [100, 100, 100, 90], 5, 77).length, MOVERS[k]); for (let t = 0; t < 4000; t += 30) { const [a, b] = moves('goliath', [165, 128, 1600, 0], 9, t); assert(-.16 * 165 + a[0] < 165 / 2 - 5 && Math.abs(.2 * 165 + b[0]) < 165 / 2); }
+for (const k in MOVERS) for (let i = 0; i < MOVERS[k]; i++) { const a = [100, 100, 100, 90], m = moves(k, a, 5, 77, i); assert(m.length === 6 && m.every(Number.isFinite)); assert(k === 'goliath' || [0, 137, 700].some(t => String(moves(k, a, 5, t, i)) !== String(m)), `${k} moves`); } for (let t = 0; t < 4000; t += 30) { const [a, b] = [0, 1].map(k => moves('goliath', [165, 128, 1600, 0], 9, t, k)); assert(-.16 * 165 + a[0] < 165 / 2 - 5 && Math.abs(.2 * 165 + b[0]) < 165 / 2); }
 const st = { work: 1, plume: .8, hours: 500000 }, types = (...a) => airOf(...a).map(e => e[0]); assert(types('stack', [153.5, 2.8], 3, st).includes(WHITE) && !types('stack', [120, 3], 3, st).includes(WHITE) && TALL === 150); assert(rings(153.5).length === 2 && rings(153.5)[0] === 151);
 assert(types('flare', [100], 4, st).includes(FIRE)); assert(types('quench', [42], 4, st, 0, 1).includes(STEAM) && !types('quench', [42], 4, st, 0, 0).length); assert(types('ship', [0, 295, 46, 26, 1, 12], 4, st).includes(ARC) && !types('ship', [0, 295, 46, 26, 1, 12], 4, { ...st, work: .03 }).length && !types('ship', [0, 295, 46, 26, 4, 9], 4, st).length, 'no welding on a holiday or on a finished ship');
 const tank = read([['tank', 100, 200, 30, 40, 16, 1]])[0]; tank.y = 5; assert.equal(solids(tank)[0].top, 21); assert(clash(tank, (x, z) => Math.hypot(x - 100, z - 200) < 3) && !clash(tank, () => false)); assert(!clash(read([['stack', 0, 0, 0, 90, 4]])[0], () => true), 'chimneys stay'); assert.equal(footOf(read([['ship', 0, 0, 0, 0, 295, 46, 26, 4, 9]])[0], () => -1), -1);
@@ -77,6 +83,6 @@ const go = async (x, z, n = 12) => { for (let i = 0; i < n; i++) { I.tick(x, z, 
 await go(0, 0); assert(!asked.length && !scene.children.length, 'nothing is read or drawn in Seoul');
 await sleep(200); await go(217300, 227900, 40); assert.deepEqual(I.stats.failed, []); assert(I.stats.tris > 8000 && I.stats.tris <= 19500 && I.stats.air > 20 && I.stats.air <= MOST, JSON.stringify(I.stats)); assert.deepEqual(scene.children.map(c => c.name), ['industry-plants', 'industry-air']); assert(extra.length > 5);
 const pos = I.mesh.geometry.attributes.position, ind = I.mesh.geometry.attributes.aInd, n = I.mesh.geometry.drawRange.count; assert.equal(n, I.stats.tris * 3); let slot = 0; for (let i = 0; i < n; i++) { slot = Math.max(slot, ind.array[i * 4 + 2]); assert(Math.abs(pos.array[i * 3]) < 12000); } assert(slot > 0 && slot <= SLOTS, `${slot} moving parts`);
-const kB = Object.values(I.mesh.geometry.attributes).concat(Object.values(I.air.geometry.attributes)).reduce((s, a) => s + a.array.byteLength, 0); assert(kB < 1.5 * 2 ** 20, `${kB} bytes on the graphics card`);
+const kB = Object.values(I.mesh.geometry.attributes).concat(Object.values(I.air.geometry.attributes)).reduce((s, a) => s + a.array.byteLength, 0); assert(kB < 1.6 * 2 ** 20, `${kB} bytes on the graphics card`);
 await go(120000, 100000, 3); assert(!scene.children.length && !extra.length, 'all gone'); I.dispose();
 console.log(`[OK] ${PLACES.length} complexes, ${total} pieces of ${Object.keys(count).length} kinds, ${SEEN.size} shapes, ${(kB / 2 ** 20).toFixed(2)} MB of buffers`);

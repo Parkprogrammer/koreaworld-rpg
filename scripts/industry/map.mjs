@@ -1,11 +1,17 @@
 // The ground of one industrial site as a grid of 2 m cells, from the map that the game itself draws: building footprints and roads (public/korea m_, r_),
 //   rails (rw_) and land cover (lc_). The planners ask it for free rectangles; what they place is entered too, so nothing ever stands on anything else.
+import fs from 'node:fs';
 import { cellOf, railOf } from '../lib/korea-cells.mjs';
 import { lcAt } from '../lib/korea-landcover.mjs';
 const { floor, ceil, hypot, sin, cos, min, max, PI } = Math;
 export const CELL = 2, BUILT = 1, WAY = 2, RAIL = 4, WATER = 8, WOOD = 16, TAKEN = 32, OUTSIDE = 64;
 const SOLID = BUILT | WAY | RAIL | WATER | TAKEN;
 export const inside = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+/** Middles of the cars that the game parks round here (public/data/parking-kr, 6 km tiles, 0.15 m) */
+export function parked(x, z, r) {
+  const out = []; for (let i = floor((x - r) / 6000); i <= floor((x + r) / 6000); i++) for (let j = floor((z - r) / 6000); j <= floor((z + r) / 6000); j++) { const f = new URL(`../../public/data/parking-kr/p_${i}_${j}.bin`, import.meta.url); if (!fs.existsSync(f)) continue; const b = fs.readFileSync(f); for (let k = 0, n = b.readUInt32LE(4); k < n; k++) out.push([i * 6000 + b.readUInt16LE(8 + k * 6) * .15, j * 6000 + b.readUInt16LE(10 + k * 6) * .15]); }
+  return out.filter(p => hypot(p[0] - x, p[1] - z) < r);
+}
 export function groundOf(x, z, r) {
   const x0 = x - r, z0 = z - r, n = ceil(2 * r / CELL), G = new Uint8Array(n * n), roads = [];
   const mark = (ax, az, bx, bz, test, bit) => { for (let j = max(0, floor((az - z0) / CELL)); j <= min(n - 1, ceil((bz - z0) / CELL)); j++) for (let i = max(0, floor((ax - x0) / CELL)); i <= min(n - 1, ceil((bx - x0) / CELL)); i++) if (test(x0 + (i + .5) * CELL, z0 + (j + .5) * CELL)) G[j * n + i] |= bit; };
@@ -23,6 +29,7 @@ export function groundOf(x, z, r) {
     for (const [hw, P, cls, bridge] of c.r) { if (!bridge) roads.push({ P, hw, cls }); for (let k = 0; k + 3 < P.length; k += 2) line(P[k], P[k + 1], P[k + 2], P[k + 3], hw + 1.5, WAY); }
     for (const [ax, az, bx, bz] of railOf(tx, tz)) line(ax, az, bx, bz, 3.5, RAIL);
   }
+  for (const [a, b] of parked(x, z, r)) line(a, b, a, b, 3.5, WAY);
   const at = (px, pz) => { const i = floor((px - x0) / CELL), j = floor((pz - z0) / CELL); return i < 0 || j < 0 || i >= n || j >= n ? OUTSIDE : G[j * n + i]; };
   const cells = (q, f) => { const s = sin(q.yaw), c = cos(q.yaw), nu = max(1, ceil(q.w * 1.25 / CELL)), nv = max(1, ceil(q.l * 1.25 / CELL)); for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = (i / nu - .5) * q.w, v = (j / nv - .5) * q.l; if (f(q.x + c * u + s * v, q.z - s * u + c * v)) return true; } return false; };
   const M = {

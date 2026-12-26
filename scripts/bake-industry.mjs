@@ -3,7 +3,7 @@
 //   { id, name, p: [[kind, x, z, heading in degrees, sizes ...], ...], own: [numbers of the pieces that stand on the rails of the map], short: [[documented length of a dock, length there is room for]] }. Kinds and sizes: public/industry/shapes.js.
 //   The planners (scripts/industry/) only use ground without a building, road, rail or water. Usage: node scripts/bake-industry.mjs [--check] [id ...]
 import fs from 'node:fs';
-import { PLACES } from '../public/industry/places.js';
+import { PLACES, AREAS } from '../public/industry/places.js';
 import { groundOf } from './industry/map.mjs';
 import { placer } from './industry/place.mjs';
 import { yard } from './industry/yard.mjs';
@@ -14,7 +14,7 @@ export const SITES = JSON.parse(fs.readFileSync(new URL('../data/industry/sites.
 /** Ground of a site, with everything outside the drawn outlines closed where the plan has any */
 export const ground = id => { const [, x, z, r] = PLACES.find(p => p[0] === id); return groundOf(x, z, r); };
 export function plan(id) {
-  const s = SITES[id], M = ground(id), P = [...(s.outlines || []), ...(s.outline ? [s.outline] : []), ...(s.more || [])]; if (P.length && s.kind !== 'steel') M.close(P);
+  const areas = AREAS[id].map(A => A.flatMap((v, i) => i % 2 ? [] : [[v, A[i + 1]]])), s = { ...SITES[id], areas }, M = ground(id); if (s.kind !== 'steel') M.close(areas);
   const T = placer(M, id); T.main = PLAN[s.kind](T, s); return T;
 }
 if (import.meta.url === 'file://' + process.argv[1]) {
