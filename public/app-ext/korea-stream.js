@@ -13,7 +13,7 @@ import { tablesFor, indexRows, freshIn, fitBases } from '../traffic-ext/base-row
 import { createDeckSurvey } from '../structs/deck-survey/page.js';
 import { decodeTunnels, tunnelIndex, cutBores, gradeMouths } from '../structs/korea-tunnels.js';
 export default function make(__lib) {
-const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, firstFile, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
+const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, COVER_COL, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, firstFile, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
 const { detectSeoulDistrictStrict, heroLandmarkExclusion, overlapsHeroLandmark } = Dist;
 // The page may have asked for a file of the first tiles already (src/streamer.js firstRegion).
 const first = async u => { const b = await firstFile?.(u); return b ? new Response(b) : null; };
@@ -762,7 +762,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     const q = qj * h.qW + qi; if (h.sq[q]) return;
     h.coverTile(tx,tz,q,masked);
     const prev = h.qC[q], next = h.qC[q] = Mx(0, prev + (masked ? 1 : -1));
-    if (north?.relief?.mask(tx, tz, masked, q) || (prev >= 4) === (next >= 4)) return;
+    if (north?.relief?.mask(tx, tz, masked, q) || hills?.mask(tx, tz, q) || (prev >= 4) === (next >= 4)) return;
     ovSeg(h, q * 6, 6, next >= 4);
     h.iA.needsUpdate = true;
   }
@@ -777,7 +777,36 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   // The armistice landscape is local to the border. Approaching from KR
   // must never activate the KP provider or open a country data request.
   let zone, borderFactory, loadingBorder = false, retryBorder = 0;
+  // Hills from 3 km to 17 km (far-hills.js). They end at the border, and Seoul keeps its own finer overview.
+  let hills = null, hillsAt = 0;
+  const borders = new Map();
+  const beyondBorder = (x, z) => {
+    if (z > -26000) return false;
+    const k = Mf(x / 5000);
+    if (k < -7) return true;
+    if (!borders.has(k)) {
+      const band = [];
+      for (let d = 26000; d < 120000; d += 1000) if (nearDMZ(k * 5000, -d)) band.push(d);
+      borders.set(k, band.length ? (band[0] + band.at(-1)) / 2 : 26000);
+    }
+    return -z > borders.get(k) - 2000;
+  };
+  function farHills(pos, THREE) {
+    if (hills) { hills.update(pos.x, pos.z); return; }
+    if (hillsAt === Infinity || Date.now() < hillsAt || !horizon || !demCanRead()) return;
+    hillsAt = Infinity;
+    northPart('far-hills.js').then(m => {
+      const colours = COVER_COL.slice();
+      colours[11] = [.213, .278, .107]; // the mean of the patchwork of fields (groundMottle)
+      hills = m.createFarHills({ THREE, scene, host: {
+        origin: O, colours, horizon: () => horizon, segment: ovSeg, installer: terrainDetailInstaller || (() => {}),
+        skip: beyondBorder, elevation: (z, x, y) => getH16(z, x, y),
+      } });
+      hills.light(gHex);
+    }).catch(() => { hillsAt = Date.now() + 60000; });
+  }
   function scenery(pos, loaded, collider, season, tint, THREE, low) {
+    farHills(pos, THREE);
     north?.update(pos, loaded, collider, season, tint);
     if (!nearDMZ(pos.x, pos.z)) {
       if (zone) { zone.dispose(); zone = null; }
@@ -2085,7 +2114,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   return {
     readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
     macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
-    setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); north?.relief?.light(hex); },
+    setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); hills?.light(hex); north?.relief?.light(hex); },
     buildTerrain, dressTile, lotOf, buildChunk, roofCaps, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
     roadNamesAt, boresOf, decksOf: deckSurvey.of, tunnelsNear, get nameRev() { return vectorMap.nameRev; },
