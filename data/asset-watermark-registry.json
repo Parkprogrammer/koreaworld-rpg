@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3281,
-  "layer2Assets": 3176,
+  "totalAssets": 3283,
+  "layer2Assets": 3178,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -8103,6 +8103,35 @@
             -7.436733245849609,
             14.799999237060547,
             4
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/bucheon-velodrome.glb",
+      "watermarkId": "models/heroes/bucheon-velodrome.glb",
+      "sha256": "920e8b272407500b00ac39896778beb58713ef7d5054d7b808dbd0fe8de4e62c",
+      "bytes": 214364,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 451,
+      "matchedBits": 451,
+      "matchRate": 1,
+      "zScore": 21.2368,
+      "tris": 4881,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0023075067902752233,
+            0.0023075067902752233,
+            0.0023075067902752233
+          ],
+          "t": [
+            7.748332977294922,
+            9,
+            -23.014925003051758
           ]
         }
       ]
@@ -37477,6 +37506,35 @@
             0,
             0,
             0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jeonju-velodrome.glb",
+      "watermarkId": "models/heroes/jeonju-velodrome.glb",
+      "sha256": "e8c4f71c86b26a7872aecb3cefddf36c4dc938c0959b019aefbe7311a7dd828b",
+      "bytes": 150532,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 299,
+      "matchedBits": 299,
+      "matchRate": 1,
+      "zScore": 17.2916,
+      "tris": 3426,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0021999268440556024,
+            0.0021999268440556024,
+            0.0021999268440556024
+          ],
+          "t": [
+            -2.820232391357422,
+            9,
+            -1.3594627380371094
           ]
         }
       ]
