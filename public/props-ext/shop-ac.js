@@ -23,7 +23,7 @@
 //   One that would cross a shop board or a projecting sign is left out (wall-signs.js).
 //   Shares, sizes, colours and which wall are estimates (추정): no public data lists them. No gas cylinders: whether a street has a gas main is not known.
 //   Drawing: the shared street box pool, +0 draw calls, at most BACKS boxes (12 triangles each), nearest first. Nothing here is solid.
-import { hash, isBldg, pip, riser, segGrid, swapExtra, wallKit } from './alley-life.js';
+import { hash, isBldg, pip, riser, segGridSteps, swapExtra, wallKit } from './alley-life.js';
 import { boxPool } from './box-pool.js';
 import { garages } from './garages.js';
 import { FRAME, wallClass } from './facade-relief.js';
@@ -486,7 +486,7 @@ export function createShopBacks({ THREE }, scene, relief) {
   function* compute(tx, tz, F, own, rows) {
     const st = G().streamer, H = G().heightAt, out = [], { faceAt, free } = yield* wallReader(F, st.collider, tx, tz);
     yield;
-    const cls = segGrid((a, b) => st.roadsOfChunk(a, b), tx, tz), road = (x, z) => cls(x, z, 0), shops = new Map();
+    const cls = yield* segGridSteps((a, b) => st.roadsOfChunk(a, b), tx, tz), road = (x, z) => cls(x, z, 0), shops = new Map();
     for (const q of rows) { const k = Math.floor(q[0] / 20) * 4099 + Math.floor(q[1] / 20); (shops.get(k) || shops.set(k, []).get(k)).push(q); }
     yield;
     for (const b of own) {
