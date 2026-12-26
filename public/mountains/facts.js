@@ -1,13 +1,13 @@
 // Words on the mountains: goals on the guide posts, the ranger's notice, what a player reads at a name stone.
-// Walking distances: Jirisan from the safety map of the park, Chiaksan from the leaflet of Wonju city (cts5044), Songnisan from the leaflet of the park
-//   (round trip 13.8 km), Deogyusan and Baegunsan (Jeongseon) from the Forest Service book. Everywhere else a board names the nearest other summits of
+// Walking distances: Chiaksan from the leaflet of Wonju city (cts5044), Songnisan from the leaflet of the park
+//   (round trip 13.8 km), Baegunsan (Jeongseon) from the Forest Service book. Everywhere else a board names the nearest other summits of
 //   peaks.js and says that the figure is the straight line (직선).
 // The sentences: Forest Service book (우리나라 100대 명산, 2023) and the sources named beside them; each stands for one thing that is built on that top.
 import { PEAKS } from './peaks.js';
 import { fireSeason, parkClosed, entry } from './season.js';
 const WALK = {
-  jiri: [['장터목대피소', 1.7], ['로타리대피소', 2], ['노고단', 25.5]], chiak: [['세렴폭포', 2.7], ['입석사', 2.5]], songni: [['법주사 탐방지원센터', 6.9]],
-  deogyu: [['백련사', 2.5]], 'baegun-js': [['점재교', 1.1], ['문희마을', 3.2]],
+  chiak: [['세렴폭포', 2.7], ['입석사', 2.5]], songni: [['법주사 탐방지원센터', 6.9]],
+  'baegun-js': [['점재교', 1.1], ['문희마을', 3.2]],
 };
 const km = d => (d < 10 ? d.toFixed(1) : Math.round(d)) + 'km';
 /** Up to three goals for the guide post of a summit: [[name, distance words], ...] */

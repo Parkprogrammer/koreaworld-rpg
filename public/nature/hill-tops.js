@@ -68,7 +68,7 @@ function strip(o, B, S, col, off = .016) {
   for (let i = 0; i + 1 < P.length; i++) { const [a, b] = P[i], [d, c] = P[i + 1], T = (u, v, w) => { const f = crs(u[0], v[0], w[0]); if (hypot(...f) < 1e-7) return; f[0] * u[1][0] + f[1] * u[1][1] + f[2] * u[1][2] < 0 ? o.tri(u[0], w[0], v[0], col, [u[1], w[1], v[1]]) : o.tri(u[0], v[0], w[0], col, [u[1], v[1], w[1]]); }; T(a, b, c); T(a, c, d); }
 }
 function weather(o, B, seed) {
-  const h = k => hash(seed, k, 83), s = (B.rx + B.rz) / 2;
+  const h = k => hash(seed, k, 83), s = (B.rx + B.rz) / 2; o.at(B.x, B.y, B.z, B.yaw);
   for (let i = 0; B.ry > .5 && i < 2 + s * 2.2; i++) { const a = h(i) * T2, b = 1.05 - h(i + 9) * .45, l = .5 + h(i + 19) * .8, w = .02 + .05 * h(i + 29) * s; strip(o, B, [0, 1, 2, 3, 4, 5].map(k => [a + (h(i * 6 + k + 300) - .5) * .07, b - l * k / 5, w * [.5, 1, .8, .9, .5, .05][k] * (.6 + .7 * h(i * 6 + k + 400))]), mix(mix(B.col || GREY, GREY, .4), DARK, .3 + .3 * h(i + 39))); }
   for (let i = 0; i < 2 + s * 2.6; i++) { // lichen: ragged spots
     const a = h(i + 50) * T2, b = h(i + 60) * 1.3 - .1, r = .04 + .11 * h(i + 70) ** 2 * (1 + s * .5), c = mix(h(i + 80) > .4 ? LICH : LICH2, GREY, .35), P = k => { const t = k % 7 / 7 * T2, e = r * (.55 + .7 * hash(i, k % 7, seed)), [q, n] = B.hit(a - sin(t) * e / (s * max(.3, cos(b))), b + cos(t) * e / s); return [q.map((v, z) => v + n[z] * .014), n]; }, [q0, n0] = B.hit(a, b), Q = [q0.map((v, z) => v + n0[z] * .02), n0];

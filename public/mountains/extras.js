@@ -1,8 +1,8 @@
 // Single things that stand on one or a few tops: a view deck, the transmitter of Moaksan, the worn stele of Gamaksan, the carved rock of Cheonwangbong,
-//   the pebbles and hollows in the conglomerate of Maisan and Cheongnyangsan.
+//   the pebbles and hollows in the conglomerate of Cheongnyangsan.
 // Facts: decks on Baegunsan (Gwangyang) and Jeoksangsan, the transmitter on Moaksan, the stele on its stone platform on Gamaksan (Forest Service book);
 //   the carved rock: 4.2 m wide, 1.9 m high, 392 characters, cut in 1924, right below the summit (korea.kr news 148932598).
-// ESTIMATES: decks of Sobaeksan and Sinbulsan, all sizes not named here, all places round the top. The characters are drawn as strokes that cannot be read.
+// ESTIMATES: the deck of Sinbulsan, all sizes not named here, all places round the top. The characters are drawn as strokes that cannot be read.
 import { hash, tint, mix } from '../nature/kit.js';
 import { gentle, block, plate } from '../nature/hill-tops.js';
 const { sin, cos, PI, max, min, hypot } = Math, WOOD = [.5, .41, .31], RAIL = [.4, .305, .22], STEEL = [.62, .64, .65], RED = [.72, .16, .12], WHITE = [.88, .88, .86];
@@ -15,7 +15,7 @@ export function* place(F, env, r, list) { for (const [u, v] of list) { const [x,
 export function* deck(s, env, out) {
   const F = frame(s, env.H), S = (s.parts.sheet || 4) + 1.5, p = yield* place(F, env, 2.6, [[S + 2, -1], [-S - 2, -1], [S, -S], [-S, -S], [0, -S - 3], [S + 5, 0], [-S - 5, 0]]); if (!p) return;
   const { far, near } = out, w = 2.5, d = 1.7, yaw = p.u > 0 ? F.yaw + PI / 2 : p.u < 0 ? F.yaw - PI / 2 : F.yaw + PI, c = cos(yaw), q = sin(yaw), W = (a, b) => [p.x + c * a + q * b, p.z - q * a + c * b], C = [[-w, -d], [w, -d], [w, d], [-w, d], [0, -d], [0, d]].map(([a, b]) => env.H(...W(a, b)));
-  const y = env.H(...W(0, -d)) + .16, top = max(y, Math.max(...C) + .1); if (top - Math.min(...C) > 4) return; far.at(p.x, top, p.z, yaw);
+  const y = env.H(...W(0, -d)) + .16, top = max(y, Math.max(...C) + .1); if (top - Math.min(...C) > 4) return; for (const o of [far, near]) o.at(p.x, top, p.z, yaw);
   for (let i = 0; i < 12; i++) far.box(0, -.05, -d + (i + .5) * d / 6, w * 2, .05, d / 6 - .012, tint(WOOD, .85 + .25 * hash(s.seed, i, 1))); yield;
   for (const [a, b] of [[-w, -d], [w, -d], [w, d], [-w, d], [0, -d], [0, d]]) { const [x, z] = W(a, b), g = env.H(x, z) - top - .3; far.box(a * .97, g, b * .95, .12, -g - .05, .12, tint(RAIL, .85)); }
   const post = (a, b) => far.box(a, 0, b, .09, 1.1, .09, RAIL), bar = (a, b, a1, b1, h) => far.bar([a, h, b], [a1, h, b1], .04, .04, 4, RAIL);
@@ -27,7 +27,7 @@ export function* deck(s, env, out) {
 /** Lattice mast of a transmitter: s.parts.mast metres high, red and white by sevenths, with drum aerials and an equipment hut */
 export function* mast(s, env, out) {
   const F = frame(s, env.H), p = yield* place(F, env, 3, [[0, -16], [12, -12], [-12, -12], [18, 0], [-18, 0], [0, -24]]); if (!p) return;
-  const { far, near } = out, h = s.parts.mast, y = env.H(p.x, p.z) - .3, n = 9, R = t => 2.4 - 1.75 * t; far.at(p.x, y, p.z, F.yaw);
+  const { far, near } = out, h = s.parts.mast, y = env.H(p.x, p.z) - .3, n = 9, R = t => 2.4 - 1.75 * t; for (const o of [far, near]) o.at(p.x, y, p.z, F.yaw);
   for (let k = 0; k < n; k++) { yield; const a = k / n, b = (k + 1) / n, col = k % 2 ? WHITE : RED; for (const [i, j] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) { const P = (t, u, v) => [u * R(t), t * h, v * R(t)], [i2, j2] = [j, -i]; far.bar(P(a, i, j), P(b, i, j), .1, .09, 4, col).bar(P(a, i, j), P(b, i2, j2), .05, .05, 3, col).bar(P(b, i, j), P(b, i2, j2), .05, .05, 3, col); } }
   far.bar([0, h, 0], [0, h + 6, 0], .09, .04, 5, WHITE); for (const [t, a] of [[.62, 0], [.74, 2.2], [.84, 4]]) { const c = [sin(a) * (R(t) + .4), t * h, cos(a) * (R(t) + .4)]; far.bar(c, [c[0] + sin(a) * .5, c[1], c[2] + cos(a) * .5], .75, .75, 10, WHITE, 2); }
   far.mark(0, .9).box(0, h + 6, 0, .22, .22, .22, [1, .2, .15]).mark(); const g = [[-1, -1], [1, 1]].map(([a, b]) => env.H(p.x + a * 2, p.z + b * 2) - y); far.box(5, min(...g) - .4, 0, 3.4, 3.2, 2.6, [.72, .72, .69], { top: [.45, .47, .48] }); near.box(5, .1, 1.32, .8, 1.9, .03, [.35, .4, .42]);

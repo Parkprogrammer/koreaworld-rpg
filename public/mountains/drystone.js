@@ -7,10 +7,6 @@
 import { hash, tint, mix } from '../nature/kit.js';
 import { plate } from '../nature/hill-tops.js';
 const { sin, cos, PI, max, min, round, hypot } = Math, T2 = 2 * PI, INK = [.12, .12, .11];
-export const ALTARS = [ // latitude, longitude of the footprints
-  { k: 'cheonwang', lat: 37.09644, lon: 128.91649, a: 7.36 / 2, b: 8.26 / 2, h: 2.4, sign: '천왕단' },
-  { k: 'janggun', lat: 37.0988, lon: 128.91601, a: 2.7, b: 3.6, h: 1.9, sign: '장군단' },
-];
 const face = (o, a, b, c, d, col, to) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = (u[1] * v[2] - u[2] * v[1]) * to[0] + (u[2] * v[0] - u[0] * v[2]) * to[1] + (u[0] * v[1] - u[1] * v[0]) * to[2]; return n >= 0 ? o.quad(a, b, c, d, col) : o.quad(d, c, b, a, col); };
 /** Wall of unhewn stones along at(t) -> [x, z] from t0 to t1 (steps n), foot(t) and top(t) its heights, thick: metres inwards. Every stone has its own size, tone and bulge */
 export function* wall(o, at, t0, t1, n, rows, foot, top, thick, tones, seed) {

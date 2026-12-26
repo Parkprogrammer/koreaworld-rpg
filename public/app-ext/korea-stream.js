@@ -10,6 +10,7 @@ import { hillHome, hillTile, hillView } from '../structs/hill-paint.js';
 import { groundOf, coverGround, dressTile, lotOf } from './campus-ground.js';
 import { beachGround, MARGIN as BEACH_M } from './beach-ground.js';
 import { tablesFor, indexRows, freshIn, fitBases } from '../traffic-ext/base-rows.js';
+import { ALTAR_DROP } from '../mountains/altar-sites.js';
 import { createDeckSurvey } from '../structs/deck-survey/page.js';
 import { createTrackside } from '../structs/trackside/page.js';
 import { decodeTunnels, tunnelIndex, cutBores, gradeMouths } from '../structs/korea-tunnels.js';
@@ -1998,7 +1999,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // [BLDG-A] V90 gpu-a shots-1215-j Busan Hwangnyeongsan: a 36.5 m commercial box (glass by the procedural rule) stood by the summit
     //   broadcast masts with the slope cutting its walls; Mokpo Yudalsan gazebos were plain boxes. A box holding a drop point is left out;
     //   a box whose middle is within r m of a mast and taller than h becomes an h m equipment house (kind 4, not glass, estimated height)
-    const mdp = [...MOUNTAIN_DROP, ...WOLJI_DROP].filter(([x, z]) => x > cx0 - 60 && x < cx1 + 60 && z > cz0 - 60 && z < cz1 + 60), mlw = MOUNTAIN_LOWER.filter(([x, z, r]) => x + r > cx0 && x - r < cx1 && z + r > cz0 && z - r < cz1);
+    const mdp = [...MOUNTAIN_DROP, ...WOLJI_DROP, ...ALTAR_DROP].filter(([x, z]) => x > cx0 - 60 && x < cx1 + 60 && z > cz0 - 60 && z < cz1 + 60), mlw = MOUNTAIN_LOWER.filter(([x, z, r]) => x + r > cx0 && x - r < cx1 && z + r > cz0 && z - r < cz1);
     if (mdp.length || mlw.length) for (let i = bCands.length; i--;) {
       const b = bCands[i], P = b.pts; let mx = 0, mz = 0;
       for (let k = 0; k < P.length; k += 2) { mx += P[k]; mz += P[k + 1]; }
