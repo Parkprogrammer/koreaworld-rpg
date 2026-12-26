@@ -93,7 +93,9 @@ export function* paint(data, { N, X, Z, near, sand, place }) {
       const x = X + i * CELL;
       const z = Z + j * CELL;
       const grains = sand(x, z);
-      const soft = at(mud, i, j) * (1 - .6 * grains);
+      // bare soil at the shore reads as a beach. On the great mud flats the mud begins right below it
+      const region = at(mud, i, j);
+      const soft = region * (1 - .6 * grains * (1 - step(.7, .95, region)));
       const w = at(wide, i, j) * (.45 + .55 * step(.1, .5, soft));
       const d = near(x, z);
       const flat = step(20, 60, w);
