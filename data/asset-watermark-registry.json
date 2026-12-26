@@ -31241,17 +31241,17 @@
     {
       "path": "models/heroes/hongdae-street.glb",
       "watermarkId": "models/heroes/hongdae-street.glb",
-      "sha256": "f065b5e05d4b50a567ab41cc25bc61e4e32d75c2862246a46b7ccc608c292d5b",
-      "bytes": 36816,
+      "sha256": "734edf48b5ad3f1fa00b7785454f91b332a7c7e5b4acd381fc40691aa9cdb70b",
+      "bytes": 29164,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 359,
-      "matchedBits": 265,
-      "matchRate": 0.738162,
-      "zScore": 9.025,
-      "tris": 3656,
+      "geomBits": 277,
+      "matchedBits": 207,
+      "matchRate": 0.747292,
+      "zScore": 8.2315,
+      "tris": 2786,
       "quantTransforms": [
         {
           "s": [
