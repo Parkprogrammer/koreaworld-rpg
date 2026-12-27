@@ -151,6 +151,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
         const label=!manual&&!seats?.mine&&seatLabel(t,st);
         const printed=label&&chairs.find(s=>s.label===label);
         if(printed)seats?.choose(printed);
+        const bagTag=checkIn.tag;
         st.airCabin=null;
         clear();
         stand.taken=booking.slot;
@@ -163,7 +164,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
         }
         else {
           // Take the seat nearest to where the passenger is standing.
-          st.airRide=passengerTrip(st,field,t,booking,toast,time,{x:d-stand.d,z:elbow-k},seats);
+          st.airRide=passengerTrip(st,field,t,booking,toast,time,{x:d-stand.d,z:elbow-k},seats,bagTag);
           st.hallEye=true;
           toast(sign('탑승교를 분리합니다. 곧 출발합니다.'));
         }

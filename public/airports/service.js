@@ -202,7 +202,7 @@ export const flightRoom=(field,t,run)=>'jet'+field.code.toLowerCase()+place(fiel
 
 // A passenger borrows only an aircraft mesh, never the player's saved vehicle.
 // This object outlives the origin's streamed geometry.
-export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking) {
+export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTag) {
   // Flight numbers repeat. Only this terminal and departure slot share a
   // cabin. Publish a stationary local pose like the train, never a walking
   // avatar crossing hundreds of network cells at cruising speed.
@@ -210,11 +210,22 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking) {
   const seats=booking??seatPlan(st,room,run,time,toast), net=seats.net;
   seats.depart(spot||{x:.4,z:17});
   const route=itinerary(field,t,run.dest,run),ticket=st.tpFrom;
+  // Only a boarding passenger transfers a bag. Hub check-in already owns
+  // its pass. Regional walk-ups must not inherit an earlier trip's tag.
+  // This stays local to the traveller and out of the shared seat packet.
+  if(!t.hub)st.airTrip={
+    flight:null,seat:seats.mine?.label??null,stage:0,arrived:false,
+    bag:bagTag?'sent':'hand',tag:bagTag||null
+  };
+  const trip=st.airTrip;
   let elapsed=0, aircraft,pose=route.pose(0),stage,angle=pose.yaw+.87;
   let captain, lost=0, exit=false;
-  const end=()=>{
+  const end=(arriving=false)=>{
     seats.close();
     aircraft?.removeFromParent();
+    // The destination consumes the pass on a normal arrival. A cancelled
+    // ride, pilot disconnect or unloaded terminal never reaches that code.
+    if(!arriving && trip && st.airTrip===trip)st.airTrip=null;
     st.airRide=null;
     st.hallEye=false;
     st.vy=0;
@@ -291,7 +302,7 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking) {
       const remaining=route.duration-elapsed;
       if(remaining<45 && coll.airport?.reserve(route.target,remaining)) {
         if(remaining===0) {
-          end();velocity.set(0,0,0);
+          end(true);velocity.set(0,0,0);
           coll.airport.arrive(route.target,st,toast);
         }
       } else if(remaining===0) {

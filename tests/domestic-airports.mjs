@@ -322,6 +322,14 @@ function checkGate(a,model,s) {
     const next=schedule(a,t,(start+5*period)*1000);
     const expected=(8+Math.abs(next.slot%14))+'C';
     assert.ok(messages[2].includes(expected)&&messages[2].includes(next.number));
+    move(7.14-2.35,0,notify);
+    move(0,-5,notify);
+    for(let i=0;i<12;i++)move(0,0,notify);
+    assert.equal(messages.length,5);
+    const tag=messages.at(-1).match(/KO\d{6}/)?.[0];
+    assert.ok(tag,'the baggage terminal issues a claim tag');
+    move(0,17.2-at()[1]);
+    move(2.35-7.14,0);
     move(-2.35,0);
     screen();
     atTime(5*period+opens);
@@ -331,6 +339,8 @@ function checkGate(a,model,s) {
     atTime(5*period+departure);
     move(0,0);
     assert.equal(st.airRide.seats.mine.label,expected,'automatic seating honors the printed preference');
+    assert.equal(st.airTrip.tag,tag);
+    assert.equal(st.airTrip.bag,'sent');
   }
   for(const dest of airports)if(dest!==a) {
     const route=itinerary(a,t,dest);
