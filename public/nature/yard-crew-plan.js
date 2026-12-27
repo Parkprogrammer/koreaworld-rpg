@@ -10,7 +10,7 @@ import { hash } from './kit.js';
 /** Kinds of a figure */
 export const [REACHER, HOLDER, PUSHER, CART, CRATES] = [0, 1, 2, 3, 4];
 export const SEEN = 260;
-export const FIGURES = 26;
+export const FIGURES = 20;
 const CELL = 240;
 
 const { abs, cos, floor, hypot, sin } = Math;

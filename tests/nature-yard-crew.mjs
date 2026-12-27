@@ -84,7 +84,7 @@ const S = figures();
 const corners = S.P.length / 3;
 assert.equal(S.C.length / 3, corners);
 assert.equal(S.K.length / 4, corners);
-assert(S.P.every(Number.isFinite) && S.counts.every(n => n > 20));
+assert(S.P.every(Number.isFinite) && S.counts.every(n => n > 20) && S.counts.length === 6);
 const drawn = corners / 3 * FIGURES;
 assert(drawn + 11520 <= 20000, `${drawn} triangles of people`);
 for (const act of [ARM, LOAD, LEFT]) assert(S.K.some((v, k) => k % 4 === 1 && v === act));

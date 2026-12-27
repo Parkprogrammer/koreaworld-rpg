@@ -1,10 +1,11 @@
-// The people of a drying yard and their things as one mesh of which the shader shows one part each: who reaches up to the bar, who holds the next piece ready, who pushes a cart,
+// The people of a drying yard and their things as one mesh of which the shader shows its part each: who reaches up to the bar, who holds the next piece ready, who pushes a cart,
 // a cart, crates. Lengths in metres, faces look towards +z. ESTIMATED: shapes, clothes and colours.
 import { CART, CRATES, HOLDER, PUSHER, REACHER } from './yard-crew-plan.js';
 import { builder } from './work-boats-shapes.js';
 
 // what a corner does: nothing, coat of its owner, arm in that coat, in the hands, colour of the load, left leg, right leg
 export const [STILL, COAT, ARM, HELD, LOAD, LEFT, RIGHT] = [0, 1, 2, 3, 4, 5, 6];
+const BODY = -1; // a kind of its own, shown with every person
 const PLAIN = [1, 1, 1];
 const TROUSERS = [.035, .04, .055];
 const BOOTS = [.02, .022, .024];
@@ -15,8 +16,8 @@ const STEEL = [.30, .32, .33];
 const CRATE = [.42, .30, .03];
 const RUBBER = [.03, .03, .032];
 
-/** Somebody on his feet. hands: [x, y, z] of both, elbow: height of the elbows */
-function person(b, hands, elbow) {
+/** What all three share: legs, coat, head */
+function body(b) {
   for (const s of [-1, 1]) {
     b.as(s < 0 ? LEFT : RIGHT, 0, 0, () => {
       b.box(s * .1, .1, 0, .15, .72, .17, TROUSERS, { top: 1.1 });
@@ -26,6 +27,9 @@ function person(b, hands, elbow) {
   b.as(COAT, 0, 0, () => b.box(0, .78, 0, .42, .64, .26, PLAIN, { top: 1.02, bottom: true }));
   b.box(0, 1.42, .01, .18, .22, .19, SKIN);
   b.box(0, 1.56, 0, .23, .13, .25, HAT, { top: .8 });
+}
+/** hands: [x, y, z] of both, elbow: height of the elbows */
+function arms(b, hands, elbow) {
   for (const s of [-1, 1]) {
     const [x, y, z] = hands;
     const joint = [s * (x + .14), elbow, z * .45];
@@ -37,11 +41,11 @@ function person(b, hands, elbow) {
   }
 }
 function reacher(b) {
-  person(b, [.13, 1.66, .36], 1.42);
+  arms(b, [.13, 1.66, .36], 1.42);
   b.as(HELD, 0, 0, () => b.box(0, 1.16, .38, .2, .5, .08, PLAIN, { top: .6, bottom: true }));
 }
 function holder(b) {
-  person(b, [.2, 1.02, .34], 1.05);
+  arms(b, [.2, 1.02, .34], 1.05);
   b.as(HELD, 0, 0, () => b.box(0, .9, .38, .4, .16, .24, PLAIN, { bottom: true }));
 }
 /** Two wheels, a flat bed with crates, a bow to push */
@@ -59,7 +63,7 @@ function cart(b) {
 }
 function pusher(b) {
   // he walks along +z, the cart rolls 1.3 m before him
-  person(b, [.28, 1.0, .42], 1.08);
+  arms(b, [.28, 1.0, .42], 1.08);
 }
 /** Three stacks of crates, the front ones full of fruit */
 function crates(b) {
@@ -72,7 +76,7 @@ function crates(b) {
 /** { P: corners, C: colours, K: [kind, what it does, 1 for a glove, 0], counts: triangles by kind } */
 export function figures() {
   const out = { P: [], C: [], K: [], counts: [] };
-  for (const [kind, make] of [[REACHER, reacher], [HOLDER, holder], [PUSHER, pusher], [CART, cart], [CRATES, crates]]) {
+  for (const [kind, make] of [[BODY, body], [REACHER, reacher], [HOLDER, holder], [PUSHER, pusher], [CART, cart], [CRATES, crates]]) {
     const b = builder(kind);
     make(b);
     for (const n of ['P', 'C', 'K']) for (const v of b[n]) out[n].push(v);
@@ -98,7 +102,7 @@ export const PLACE = `
 vec3 transformed = position; float ycDo = aYc.y, ycT = uYcTime, ycOwn = aYcIs.y * 6.2832;
 bool ycRolls = aYcAt.w > ${PUSHER - .5} && aYcAt.w < ${PUSHER + .5}; // his cart belongs to him
 vYcCol = aYcCol * (ycDo > .5 && ycDo < 2.5 && aYc.z < .5 ? aYcCoat : ycDo > 2.5 && ycDo < 4.5 ? aYcLoad : vec3(1.));
-if (abs(aYc.x - aYcAt.w) > .5 && !(ycRolls && abs(aYc.x - ${CART}.) < .5)) transformed = vec3(0.);
+if (abs(aYc.x - aYcAt.w) > .5 && !(aYc.x < -.5 && aYcAt.w < ${PUSHER}.5) && !(ycRolls && abs(aYc.x - ${CART}.) < .5)) transformed = vec3(0.);
 else {
   vec3 q = transformed;
   if (aYcAt.w < .5) { // hangs one piece after the other: down for it, up to the bar
