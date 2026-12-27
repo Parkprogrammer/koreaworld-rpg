@@ -4,6 +4,7 @@ airports/cabin-screens.js
 airports/flight-deck.js
 airports/flight-view.js
 app-ext/block-watch.js
+app-ext/ground-behind.js
 app-ext/car-dents.js
 app-ext/car-draw.js
 app-ext/cinematic-glow.js
@@ -143,6 +144,8 @@ lib/strip-upload.js
 lib/taxi-out.js
 lib/tenure.js
 lib/tree-season.js
+lib/vaccine-log.js
+lib/vaccine-rules.js
 lib/weak-chip.js
 life/building-door.js
 life/callers.js
@@ -267,6 +270,7 @@ npc/skip-stop.js
 npc/speech-bubble.js
 npc/step-song.js
 npc/stream-walks.js
+npc/street-counts.js
 npc/street-events.js
 npc/street-reacts.js
 npc/street-scenes.js
@@ -278,6 +282,7 @@ npc/work-day.js
 people/actor.js
 people/art.js
 people/batch.js
+people/behind.js
 people/campus.js
 people/contact-moves.js
 people/costume-props.js
@@ -378,6 +383,7 @@ props-ext/stall-models.js
 props-ext/stall-pictures.js
 props-ext/stall-rules.js
 props-ext/station-halls.js
+props-ext/station-level.js
 props-ext/stop-signs.js
 props-ext/street-clear.js
 props-ext/street-clutter.js
