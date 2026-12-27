@@ -3789,7 +3789,7 @@ body.photo-mode #view-hint{display:none}`;
   const englishPass = () => document.documentElement?.lang === 'en';
   function loadPass() {
     if (!opening) opening = import('./regional-pass/index.js').then(async module => {
-      const api = await module.connect({ saved:core.saved, save, map, toXZ, toast, english:englishPass });
+      const api = await module.connect({ saved:core.saved, save, map, toXZ, toast, position:()=>G?.st?.pos, english:englishPass });
       if (tour.active && api.active) api.stop();
       regionalPass = api;
       return api;
