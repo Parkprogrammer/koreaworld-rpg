@@ -1,4 +1,4 @@
-// The mesh of the moving water: one draw call, no shadow, no picture except the face of the notice board. Every gate has its own amount of water, so nothing is
+// The mesh of the moving water: one draw call (three.js draws both faces of a see-through surface apart unless forceSinglePass is set), no shadow, no picture except the face of the notice board. Every gate has its own amount of water, so nothing is
 //   rebuilt while the gates move, and nothing is seen of the water of a closed gate. The noise and the grey where a pixel holds more than one ripple follow
 //   public/nature/jamsil-weir.js.
 import { STEADY } from './flow.js';
@@ -48,7 +48,7 @@ export function createWater(THREE, lists, near, picture) {
   geo.setAttribute('aFlow', new BA(lists.k, 4));
   geo.setIndex(new BA(lists.i, 1));
   geo.computeBoundingSphere();
-  const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   mat.onBeforeCompile = q => {
     Object.assign(q.uniforms, U);
     q.vertexShader = VERTEX + q.vertexShader.replace('#include <begin_vertex>', PLACE);
