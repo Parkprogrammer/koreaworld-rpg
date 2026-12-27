@@ -543,6 +543,15 @@ const owners = [
   [/^public\/(?:npc\/(?:sirens|dread|greet-back)|life\/greet)\.js$/, ['citizen-answers']],
   // 플레이어의 근무: 직업표와 메뉴, 신고, 체포, 노선, 활주로 접근
   [/^public\/(?:jobs\/.*|quests\/(?:shift|quests)|traffic-ext\/(?:emergency-crew|subdue|dispatch)|life\/carried|airports\/(?:layout|service|sites)|metro\/metro-rail|data\/(?:phone|world-static))\.js(?:on)?$/, ['player-duty']],
+  // 예비군 훈련장: 접수장과 심폐소생술 실습
+  [/^public\/visit\/reserve\/(?:index|day|sites)\.js$/, ['reserve-day']],
+  [/^public\/(?:visit\/reserve\/(?:miles[\w-]*|grounds\/plan)|people\/costume-props)\.js$/, ['reserve-miles']],
+  [/^public\/visit\/reserve\/(?:grounds\/[a-z]+|sites)\.js$/, ['reserve-grounds']],
+  [/^public\/(?:visit\/reserve\/(?:reception|hall-build|uniform)|life\/(?:stay-room|er-build))\.js$/, ['reserve-reception']],
+  [/^public\/(?:visit\/reserve\/(?:range[\w-]*|shoot-core|hall-build)|life\/(?:stay-room|er-build))\.js$/, ['reserve-range']],
+  [/^public\/visit\/(?:reserve\/(?:screen[\w-]*|hall-build)|rig)\.js$/, ['reserve-screen']],
+  [/^public\/visit\/(?:reserve\/(?:drone[\w-]*|aim|shoot-core)|rig)\.js$/, ['reserve-drone']],
+  [/^public\/(?:visit\/reserve\/(?:cpr|cpr-core|hall-build|uniform)|life\/(?:stay-room|er-build|carried))\.js$/, ['reserve-cpr']],
   // 체포 전의 제압: 따르기, 몸싸움, 바닥
   [/^public\/(?:traffic-ext\/(?:subdue|custody|police-foot)|life\/carried)\.js$/, ['arrest-subdue']],
   [/^public\/(?:life\/(?:fight|rights)|people\/fight-moves|traffic-ext\/(?:police-standoff|police-foot)|npc\/street-reacts)\.js$/, ['fist-fight']],
