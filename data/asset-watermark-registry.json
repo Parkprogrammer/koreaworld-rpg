@@ -23650,23 +23650,23 @@
     {
       "path": "models/heroes/ferry-yeosu-coastal.glb",
       "watermarkId": "models/heroes/ferry-yeosu-coastal.glb",
-      "sha256": "a3f6b815ec9a495434a8175db5c8f200c4513990495ea4304b34802719b25eaf",
-      "bytes": 191428,
+      "sha256": "97e76502fa2a3578a71aca5293bf8e31c6e2c179f1569beb41fd4ec3b19ea6e5",
+      "bytes": 465636,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 880,
-      "matchedBits": 854,
-      "matchRate": 0.970455,
-      "zScore": 27.9119,
-      "tris": 5120,
+      "geomBits": 1233,
+      "matchedBits": 1102,
+      "matchRate": 0.893755,
+      "zScore": 27.6527,
+      "tris": 11717,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
@@ -66080,17 +66080,17 @@
     {
       "path": "models/heroes/terminal-changwon.glb",
       "watermarkId": "models/heroes/terminal-changwon.glb",
-      "sha256": "02f80f4bbade85f170d3369ad78ea6517c55962a48371948dfbf3f3a2a2e4a45",
-      "bytes": 161696,
+      "sha256": "cb3e7b85fe18efcfa9f7716e1638126d2c713df4a414ffeff7b63c1878a29f10",
+      "bytes": 325808,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 586,
-      "matchedBits": 506,
-      "matchRate": 0.863481,
-      "zScore": 17.5979,
-      "tris": 4188,
+      "geomBits": 1081,
+      "matchedBits": 955,
+      "matchRate": 0.883441,
+      "zScore": 25.214,
+      "tris": 7476,
       "quantTransforms": [
         {
           "s": [
@@ -66266,40 +66266,40 @@
     {
       "path": "models/heroes/terminal-gangneung.glb",
       "watermarkId": "models/heroes/terminal-gangneung.glb",
-      "sha256": "109b13c498137218d7cedd3668eacf47bb47661b75b2c4ac58903adade1a2afd",
-      "bytes": 215020,
+      "sha256": "b1d9a16d21e742b255f2d1014454635ea49833f2d73e29ddcefbbe7f6497d487",
+      "bytes": 442104,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 738,
-      "matchedBits": 660,
-      "matchRate": 0.894309,
-      "zScore": 21.4237,
-      "tris": 5752,
+      "geomBits": 1491,
+      "matchedBits": 1379,
+      "matchRate": 0.924883,
+      "zScore": 32.8124,
+      "tris": 10198,
       "quantTransforms": [
         {
           "s": [
-            0.002298348932338706,
-            0.002298348932338706,
-            0.002298348932338706
+            0.002628864387635378,
+            0.002628864387635378,
+            0.002628864387635378
           ],
           "t": [
-            16.749998092651367,
-            7.788000196218491,
-            3.969999313354492
+            6.1399993896484375,
+            5.760000228881836,
+            5.592500686645508
           ]
         },
         {
           "s": [
-            0.0025711844233527632,
-            0.0025711844233527632,
-            0.0025711844233527632
+            0.0024825281905790316,
+            0.0024825281905790316,
+            0.0024825281905790316
           ],
           "t": [
-            10.75,
-            4.760855197906494,
-            5.5525007247924805
+            10.455001831054688,
+            6.545000195503235,
+            14.869999691843987
           ]
         }
       ]
