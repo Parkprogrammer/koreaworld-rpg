@@ -14,6 +14,8 @@ From any list of places, choose Explore nearby and select a starting point. Add 
 
 ### Sources and limits
 
+- Township notice boards and farm equipment rental yards use the placement of game objects in [towns.json](../public/data/country/towns.json). These modeled sites draw on Overture Maps places, bus stop names and the game terrain. [SGIS](REGIONAL-AREAS.md) must place the group centre and the individual object in the same township or neighbourhood. Labels describe their location and role in the game. They do not verify a real rental service or government office.
+
 - The [Korea Forest Service register](../data/heritage/README.md) supplies species and village addresses for protected trees. Some records share a map point even across different villages. For example, the register gives the same coordinates for trees in Muhak-ri, Insa-ri and Gukhwa-ri in Ganghwa County. Search labels these positions as estimates. Named natural monuments from the Korea Heritage Service keep their registered titles and separate heritage category.
 
 - [Public toilets](https://www.data.go.kr/data/15012892/standard.do) and [fishing sites](https://www.data.go.kr/data/15021144/standard.do) use Ministry of the Interior and Safety national standard tables with unrestricted use. Both extracts date from 2017 through 2020. The year range is part of the category in search, trip planning and previews. The points do not establish current opening, access or fishing rights. The filters exclude temporary and privately opened toilets and indoor fishing businesses.
@@ -64,6 +66,8 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 검색 결과에서 주변 둘러보기를 누르고 기준 장소를 선택합니다. 2, 10, 30km 안에서 다음 장소를 골라 최대 다섯 곳까지 담을 수 있습니다. 거리는 게임 속 직선거리입니다. 실제 길이나 운행 여부는 알 수 없습니다. 검색을 닫으면 목록을 지웁니다.
 
 ### 출처와 한계
+
+- 읍면 안내판과 농기계 임대소는 Overture Maps 장소 자료, 버스 정류장 이름과 게임 지형으로 배치한 [게임 속 시설](../public/data/country/towns.json)입니다. [SGIS 행정경계](REGIONAL-AREAS.md)에서 시설 무리의 중심과 개별 시설이 같은 읍면동에 속하는 경우에만 표시합니다. 검색 이름은 게임 속 위치와 역할을 설명합니다. 실제 임대 가능 여부나 관공서 위치는 확인되지 않았습니다.
 
 - [산림청 보호수 자료](../data/heritage/README.md)의 수종과 마을 주소를 사용합니다. 서로 다른 마을의 기록에 같은 좌표가 쓰인 경우가 있습니다. 강화군 교동면 무학리, 인사리와 강화읍 국화리의 일부 나무가 한 지점에 기록된 사례가 있어 보호수 검색 결과에는 추정 위치라고 표시합니다. 국가유산청에 등록된 천연기념물은 등록 명칭과 국가유산 분류를 유지합니다.
 
