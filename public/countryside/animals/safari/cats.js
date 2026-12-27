@@ -28,14 +28,14 @@ export const CATS = {
 
   lion: {
     ...LIONESS,
-    trunk: [[-.88, .74, .98, .11], [-.66, .54, 1.08, .19], [0, .52, 1.05, .2], [.55, .46, 1.2, .2]],
+    trunk: [[-.88, .74, .98, .11], [-.6, .53, 1.08, .19], [.55, .46, 1.2, .21]],
     neck: { joint: [.94, .54], low: { y: .95, z: .78, w: .15, h: .2, a: .35 }, poll: { y: 1.12, z: 1.0, w: .12, h: .14, a: .2 } },
     front: { x: .13, z: .46, top: .7, knee: .36, w: [.1, .06, .085] },
     hind: { x: .14, z: -.6, top: .76, knee: .37, w: [.13, .06, .08], hock: -.09 },
     extras(m) {
-      // the mane: a wide ruff round the face, longer below, that runs back over the shoulders
-      m.tube(4, [
-        { y: .98, z: .5, w: .14, h: .22, a: .3, part: NECK, c: EXTRA }, { y: 1.08, z: 1, w: .23, h: .3, a: .25, part: NECK, c: EXTRA }], [false, false]);
+      // the mane: a wide ruff round the face, longer below, that runs back over the shoulders; its triangles are saved in the straight back
+      m.tube(6, [
+        { y: .98, z: .46, w: .15, h: .22, a: .3, part: NECK, c: EXTRA }, { y: 1.08, z: .98, w: .27, h: .3, a: .25, part: NECK, c: EXTRA }], [false, true]);
       ears(m, 1.27, 1.0, .14, .07);
       tail(m, [-.88, .93], .26, .06);
     },
