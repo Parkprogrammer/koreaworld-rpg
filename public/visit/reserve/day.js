@@ -3,13 +3,11 @@
 // Kept per centre in K.kept: { day, best: { subject: score }, out, times }. A new game day starts a new record, `times` stays.
 export const SUBJECTS = [
   { id: 'reception', icon: '🪪', name: '입소 접수' },
-  { id: 'cpr', icon: '🫀', name: '심폐소생술 실습' },
+  { id: 'screen', icon: '🖥️', name: '영상모의사격' },
+  { id: 'range', icon: '🎯', name: '실내사격' },
   { id: 'miles', icon: '🏘️', name: '시가지 전술훈련' },
-];
-/** Doors of subjects that cannot be visited yet. They never count for the day */
-export const CLOSED = [
-  { id: 'screen', soon: '영상모의사격장은 준비 중이에요' },
-  { id: 'range', soon: '실내사격장은 준비 중이에요' },
+  { id: 'drone', icon: '🛸', name: '드론 조종과 대공사격' },
+  { id: 'cpr', icon: '🫀', name: '심폐소생술 실습' },
 ];
 const known = id => SUBJECTS.some(s => s.id === id);
 const score = n => Number.isFinite(+n) ? Math.max(0, Math.min(100, Math.round(+n))) : 0;

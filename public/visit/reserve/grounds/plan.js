@@ -32,7 +32,7 @@ export function edge(pts, i) {
 }
 const doorAt = (h, s) => { const q = edge(h.pts, h.e), t = q.L * s; return { x: q.ax + q.ux * t + q.nx * 1.6, z: q.az + q.uz * t + q.nz * 1.6, nx: q.nx, nz: q.nz, yaw: Math.atan2(q.nx, q.nz) }; };
 /** Where one stands in front of each door. yaw looks away from the building, nx nz points the same way */
-export const DOORS = { ...Object.fromEntries(HALLS.map(h => [h.id, doorAt(h, h.s)])), cpr: doorAt(HALLS[0], .24) };
+export const DOORS = { ...Object.fromEntries(HALLS.map(h => [h.id, doorAt(h, h.s)])), cpr: doorAt(HALLS[0], .24), drone: { x: 9188, z: 12713, yaw: 0 } }; // drone: an open spot on the drill ground, flying south
 export const GATE = { x: 9261.2, z: 12676.4, ux: .848, uz: .53, half: 3.4, wings: [9, 14] }; // across the way in, wings of fence to the west and east
 
 export const STAND = { x: 9198, z: 12700, yaw: .1 }; // reviewing stand and flag at the north end of the drill ground, looking south over it

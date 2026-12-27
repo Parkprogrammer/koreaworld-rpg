@@ -1,6 +1,7 @@
-// A reserve training centre as something to visit: joins the grounds, the two rooms and the squad exercise, and keeps the day (day.js).
+// A reserve training centre as something to visit: joins the grounds, the rooms, the drone course and the squad exercise, and keeps the day (day.js).
 // Every room and the exercise only open and report; the prompts at the doors, the order of the day and the record are made here.
-// A plan (grounds/plan.js): { id, name, town, arena, doors: { reception, cpr, screen, range } }, doors { x, z, yaw } in front of the door.
+// A plan (grounds/plan.js): { id, name, town, arena, doors: { reception, cpr, screen, range, drone } }, { x, z, yaw } in front of
+// each door. drone is an open spot instead: 25 m free ahead (yaw), 6 m to each side.
 import * as Day from './day.js';
 import { gameDay } from '../../lib/game-day.js';
 import { samePlayer, visitor } from '../../lib/visitor.js';
@@ -10,6 +11,9 @@ const { hypot } = Math, REACH = 2.2, NEAR = 95, FAR = 150;
 const ROOMS = {
   reception: () => import('./reception.js').then(m => m.openReception),
   cpr: () => import('./cpr.js').then(m => m.openCpr),
+  screen: () => import('./screen.js').then(m => m.openScreen),
+  range: () => import('./range.js').then(m => m.openRange),
+  drone: () => import('./drone.js').then(m => m.openDrone),
 };
 const GROUNDS = (K, PLAN) => import('./grounds/index.js').then(m => K.signal.aborted ? null : m.createGrounds(K, PLAN));
 const EXERCISE = () => import('./miles.js').then(m => m.openMiles);
@@ -59,13 +63,12 @@ export const centre = (PLAN, parts = {}) => ({
     return {
       near(x, z, out) {
         const k = kept(), at = (id, q, icon, label, run) => { const d = hypot(q.x - x, q.z - z); if (d < REACH) out.push({ kind: 'visit', s: q, x: q.x, z: q.z, d, r: REACH, low: -1, icon, label: K.L(label), run }); };
-        for (const id of ['reception', 'cpr']) {
+        for (const id in rooms) {
           const door = doors[id]; if (!door) continue;
           const s = Day.SUBJECTS.find(q => q.id === id);
           if (id === 'reception' && !k.out && !Day.left(k).length) at(id, door, '🏁', '퇴소하기', goHome);
           else at(id, door, s.icon, Day.blocked(k, id) || s.name, () => enter(id));
         }
-        for (const c of Day.CLOSED) if (doors[c.id]) at(c.id, doors[c.id], '🚧', c.soon, () => K.say(c.soon));
         const no = Day.blocked(k, 'miles');
         if (no && !miles?.busy) at('miles', arena.desk, '🏘️', no, () => K.say(no)); else miles?.near?.(x, z, out);
       },
