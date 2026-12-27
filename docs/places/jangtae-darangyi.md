@@ -12,6 +12,8 @@
 
 [국가유산 자료](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1353800150000&ctptUid=13930300701978001621), [한국민족문화대백과](https://encykorea.aks.ac.kr/Article/E0069813), [항공 사진](https://vdin.kr/html/sub1_tour.html), [남쪽 해안과 논두렁](https://www.fnnews.com/news/202404221904403425), [마을 전경](https://m.go.seoul.co.kr/news/localnews/2021/12/16/20211216500134?cp=go)을 참고했습니다. 동쪽의 긴 굴곡과 서쪽의 부채꼴 모양, 갈림길의 큰 윤곽을 맞췄습니다. 개별 돌의 크기와 논두렁 높이, 작물 색, 길 폭은 추정입니다. 네 지형 구역의 경계가 어긋나면 기존 논과 보행면을 함께 내리고 지면이 이어진 뒤 다시 얹습니다.
 
+논의 양쪽 끝은 풀밭과 두 줄의 돌담을 완만한 경사로 잇습니다. 바퀴 자국과 가장자리의 작은 풀은 농로의 높이를 따릅니다. 돌 사이 이음새와 풀은 한 번 그리는 논의 일부로, 별도 오브젝트나 충돌벽이 생기지 않습니다.
+
 ## Walking the two slopes
 
 At Jangtaesan in Daejeon, enter from the east at 36.21796987, 127.33937595. The 1.8 m wide walkway winds between the trees to the 27 m octagonal tower. Follow the ramp to its shaded roof. The city gives a 196 m approach and a 160 m ramp. The spacing of the supports, rail profiles and canopies is estimated from photographs. The ground road remains open. This walk excludes the separate suspension bridge.
@@ -19,6 +21,8 @@ At Jangtaesan in Daejeon, enter from the east at 36.21796987, 127.33937595. The 
 In Namhae start at 34.72689297, 127.89497305. Join the narrow track near the centre of the fields and look south towards the sea. This patch covers about 11,425 square metres east of Gacheon village. Individual stones, terrace heights, crops and path widths are estimates. The paths and terraces use 216 readings across four terrain tiles. During a partial update their ground may move by more than nine metres. Remove the old surfaces and wait until adjoining edges agree before building again.
 
 Each site uses one vertex-coloured mesh in the existing scenery worker. Enter within 520 m at Jangtaesan or 635 m in Namhae. Travel another 125 m beyond that radius or take the metro to detach. No photographs or imagery tiles ship with the models.
+
+At each open end two courses of stone taper out to the slope. The shoulder, wheel tracks and small tufts by the path share the terrace draw and leave the same walking surface. No separate textures, objects or collision barriers are needed.
 
 ## 확인 / Checks
 

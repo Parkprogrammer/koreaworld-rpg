@@ -18,8 +18,8 @@ const readers=new Map(samples({x,z}).map(p=>[String(p),height(...p)]));
 const {mesh,solids,axis}=build({THREE,x,z,height:(...p)=>readers.get(String(p))});
 const g=mesh.geometry, {position,normal}=g.attributes;
 assert.ok(mesh.isMesh && !mesh.children.length && mesh.material.vertexColors && !mesh.material.map);
-assert.ok(readers.size<=220 && g.index.count/3<=8500 && solids.length<=170);
-assert.ok(g.index.array.byteLength+Object.values(g.attributes).reduce((n,t)=>n+t.array.byteLength,0)<430000);
+assert.ok(readers.size<=220 && g.index.count/3<=9030 && solids.length<=170);
+assert.ok(g.index.array.byteLength+Object.values(g.attributes).reduce((n,t)=>n+t.array.byteLength,0)<455000);
 mesh.updateMatrixWorld();
 const banks=[0,0];
 for(let i=0;i<g.index.count;i+=3) {
