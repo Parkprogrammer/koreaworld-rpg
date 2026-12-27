@@ -18,23 +18,32 @@ const tiles = pairs(atlas.lcTiles);
 const xs = tiles.map(p=>p[0]), zs = tiles.map(p=>p[1]);
 const x0 = Math.min(...xs), z0 = Math.min(...zs), side = 80;
 const width = (Math.max(...xs)-x0+1)*side, height = (Math.max(...zs)-z0+1)*side;
-const pixels = Buffer.alloc(width*height*4);
-for (const [x,z] of tiles) {
-  const src = groundPixels(inflateRawSync(read('korea/lc_'+x+'_'+z+'.bin')));
-  const small = await sharp(src,{raw:{width:400,height:400,channels:4}}).resize(side).raw().toBuffer();
-  for(let j=0;j<side;j++)
-    small.copy(pixels,(((z-z0)*side+j)*width+(x-x0)*side)*4,j*side*4,(j+1)*side*4);
+// Journey updates can rebuild the name directory without decoding land cover.
+if (!process.argv.includes('--names-only')) {
+  const pixels = Buffer.alloc(width*height*4);
+  for (const [x,z] of tiles) {
+    const src = groundPixels(inflateRawSync(read('korea/lc_'+x+'_'+z+'.bin')));
+    const small = await sharp(src,{raw:{width:400,height:400,channels:4}}).resize(side).raw().toBuffer();
+    for(let j=0;j<side;j++)
+      small.copy(pixels,(((z-z0)*side+j)*width+(x-x0)*side)*4,j*side*4,(j+1)*side*4);
+  }
+  await sharp(pixels,{raw:{width,height,channels:4}}).webp({quality:83}).toFile('public/data/regional-ground.webp');
 }
-await sharp(pixels,{raw:{width,height,channels:4}}).webp({quality:83}).toFile('public/data/regional-ground.webp');
 const names = [], {origin:o} = json('chunks/manifest');
 function geo(name,kind,a,b) {
   names.push([name,kind,Math.round((b-o.lon)*o.kx),Math.round((o.lat-a)*o.kz)]);
 }
+// Keep the long-distance railway symbol where a city also lists the
+// station as a landmark. Preserve distant namesakes and metro entrances.
+const rail = RAIL_DATA.stations.map(([name,a,b])=>[name.replace(/역?$/,'역'),a,b]);
 for (const c of CITY_DATA.cities) {
   geo(c.name,'city',c.lat,c.lon);
-  for (const [name,k,a,b] of c.spots) geo(name,k,a,b);
+  for (const [name,k,a,b] of c.spots) {
+    if (name.endsWith('역') && rail.some(([n,u,v])=>n===name && Math.hypot((a-u)*o.kz,(b-v)*o.kx)<=25)) continue;
+    geo(name,k,a,b);
+  }
 }
-for (const [name,a,b] of RAIL_DATA.stations) geo(name,'rail',a,b);
+for (const [name,a,b] of rail) geo(name,'rail',a,b);
 for (const [name,,a,b] of MARKET_DATA.markets) geo(name,'market',a,b);
 for (const [name,,lines,[x,z]] of METRO_DATA.stations)
   names.push([name.replace(/역?$/,'역'),'metro',x,z,lines]);
