@@ -2747,8 +2747,6 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 업적(장 구경, 축제 구경) 기록 칸: 저장된 값이 물건이 아니면 새로
   const VISIT_M = 400, savedObj = k => (core.saved[k] && typeof core.saved[k] === 'object' && !Array.isArray(core.saved[k]) ? core.saved[k] : (core.saved[k] = {}));
   const market = createMarketCore(MARKET_DATA, toXZ), mkSeen = new Set();
-  // 2,7일장 아랫장은 순창이 아니라 순천에 있다 (목록을 바로잡기 전 저장 옮김)
-  for (const k of ['mktv', 'hag']) { const v = core.saved[k], old = v?.['순창 아랫장']; if (old) { v['순천 아랫장'] ||= old; delete v['순창 아랫장']; } }
   let stalls = null;
   const dsTxt = m => m.ds.map(d => d || 10).join(',');
   // public/fivedays 가 전국 오일장을 실제 노점으로 세운다: 거기 있는 장은 상자 노점 대신 그 자리를 쓰고, 20곳 목록에 없는 읍면 장날도 같은 알림과 흥정을 쓴다
