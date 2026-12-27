@@ -146,7 +146,7 @@ The portal lists data set 15114648 as 친선문 북행각. No gate of that name 
 | 외대문 | [170403782](https://www.openstreetmap.org/way/170403782) 면적 중심과 장축. 문을 통과하는 경로도 회전 |
 | 어목욕청 및 정문 | [382428484](https://www.openstreetmap.org/way/382428484) 정문과 [170403783](https://www.openstreetmap.org/way/170403783) 서쪽 어목욕청을 구분해 배치. [궁능유적본부 관람코스](https://royal.khs.go.kr/ROYAL/contents/R701000000.do?schGroupCode=jms) 배치와 대조 |
 | 망묘루, 공민왕신당 | [170403808](https://www.openstreetmap.org/way/170403808)의 긴 윤곽에 망묘루를 맞추고 동쪽에 신당의 간격을 추정. 지도 명칭과 개별 윤곽의 대응이 불확실함 |
-| 전사청 남행각, 동행각, 본채 | [170403820](https://www.openstreetmap.org/way/170403820)의 남·동·북 측 날개와 모형 폭을 기준으로 분리 배치 |
+| 전사청 남행각, 동행각, 본채 | [170403820](https://www.openstreetmap.org/way/170403820)의 남쪽, 동쪽, 북쪽 날개와 모형 폭을 기준으로 분리 배치 |
 | 대문간채 | [382428462](https://www.openstreetmap.org/way/382428462) 동쪽 담장 안쪽에 폭과 통행 여유를 고려해 추정 배치. 별도 건물 윤곽 없음 |
 
 ### Terrain and entrance alignment
