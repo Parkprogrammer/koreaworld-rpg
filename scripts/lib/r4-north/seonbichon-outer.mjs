@@ -26,12 +26,14 @@ export const PLOT = {
 /** Thatched on the guide map; every other house is tiled. */
 export const STRAW = ['manjukjaeBarn', 'hutA', 'hutB', 'jangHwideok', 'kimNoejin', 'hutC', 'lane', 'laneHut', 'entry', 'mill'];
 const FACE = { jeongsa: [-1, 0], kimMungi: [-1, 0], kimMungiAnnex: [0, 1], kimMungiGate: [-1, 0], manjukjaeBarn: [0, -1], jangHwideok: [-1, 0], kimNoejin: [-1, 0], lane: [-1, 0], laneHut: [1, 0], entry: [1, 0], visitor: [-1, 0], sangjinGate: [-1, 0], sangjinBarn: [1, 0], haeudangGate: [-1, 0], haeudangHut: [0, -1], washNorth: [1, 0], washSouth: [1, 0], mill: [0, 1] };
-/** Market street, off the leaflet map: [box, kind, front]. */
+/** Market street, off the leaflet map: [box, kind, front, more]. The two large shops, three tiled roofs side by side and two straw roofs side by side,
+ * have the floor area of the city's letting notices of 2024 (269 and 274 m2, www.yctf.or.kr); which notice belongs to which house is estimated. */
 export const MARKET = [
   [at(-26.8, -54.4, 6, 3.2, [-.03, 1]), 'tile', [-1, 0]], [at(-47, -42.5, 6, 3.3), 'tile', [1, 0]], [at(-28.8, -36.5, 6, 3.2, [-.12, 1]), 'tile', [-1, 0]], [at(-32.2, -20, 6.2, 3.3), 'tile', [-1, 0]],
   [at(-49.6, -25.6, 6, 3), 'tile', [1, 0]], [at(-55.4, -20.4, 5, 2.9, [.98, .22]), 'tile', [0, 1]],
-  [at(-52, 27.8, 8.8, 4.1), 'tile', [-1, 0]], [at(-43, 29.6, 9, 3.6), 'tile', [1, 0]], [at(-55, 48.6, 5.2, 4.4, [.98, .2]), 'tile', [-1, 0]], [at(-45.6, 47, 7, 3.1), 'tile', [1, 0]],
-  [at(-73, 21.6, 6, 2.8), 'tile', [1, 0]], [at(-79, 26.2, 4.2, 2.7, [.98, .2]), 'tile', [0, 1]], [at(-92.4, 44.8, 8.2, 3.7, [-.52, .85]), 'straw', [-1, 0]], [at(-86.2, 48.8, 8.2, 3.7, [-.52, .85]), 'straw', [1, 0]], [at(-79.2, 60.2, 6, 2.8, [.94, .34]), 'tile', [0, -1]],
+  [at(-52.8, 27.8, 8.8, 4.1), 'tile', [-1, 0]], [at(-46.7, 29, 8.8, 2.1), 'tile', [1, 0], { hip: true, h: 2.6 }], [at(-41.7, 30, 8.8, 3), 'tile', [1, 0]],
+  [at(-51.6, 42.3, 7.2, 2.7, [.98, .2]), 'tile', [0, -1], { hip: true }], [at(-45.6, 47.6, 7.3, 3.4), 'tile', [1, 0]], [at(-55, 51, 4.5, 4.1), 'tile', [-1, 0]],
+  [at(-73, 21.6, 6, 2.8), 'tile', [1, 0]], [at(-79, 26.2, 4.2, 2.7, [.98, .2]), 'tile', [0, 1]], [at(-93.2, 44.4, 9.2, 4.4, [-.52, .85]), 'straw', [-1, 0]], [at(-85.9, 48.9, 9.2, 4.4, [-.52, .85]), 'straw', [1, 0]], [at(-79.2, 60.2, 6, 2.8, [.94, .34]), 'tile', [0, -1]],
 ];
 export const JUKGYERU = at(-35, 4.1, 7.6, 4.6);
 /** Edge of the place, [x, z]: the map boxes and wild trees inside give way to the model. */
@@ -51,7 +53,7 @@ export function build() {
     if (k === 'haeudangGate') { H.house([26.1, 79.3, 24.7, 84.2, 17.6, 82.1, 19, 77.2], 'tile', [0, -1]); H.house([22.6, 81.6, 19.8, 90.5, 14.9, 89.2, 17.6, 80.2], 'tile', [-1, 0]); continue; }
     H.house(p, STRAW.includes(k) ? 'straw' : 'tile', FACE[k] ?? [0, 1]);
   }
-  for (const [b, kind, face] of MARKET) H.house(b, kind, face, { fine: 0, floor: .15, ...(kind === 'straw' ? { h: 2.6 } : { h: 2.75 }) });
+  for (const [b, kind, face, more] of MARKET) H.house(b, kind, face, { fine: 0, floor: .15, ...(kind === 'straw' ? { h: 2.6 } : { h: 2.75 }), ...more });
   H.pavilion(JUKGYERU, [-1, 0], { bays: [5, 3], floor: 1, h: 3.4, cols: 0x7d3a2d, wood: 0x7d3a2d, over: 1.5, under: 0x4a6f60, rise: 3 });
   // Visitor desk with eight sides.
   { const [x, z] = [-77.9 - S.ox, 6.9 - S.oz], y = S.y(-77.9, 6.9); addPolyFrustum(L.b, { cx: x, cz: z, y0: y - 1, y1: y + 3, r0: 3.7, r1: 3.7, sides: 8, hex: 0xcaa470, capTop: false }); addPolyFrustum(L.b, { cx: x, cz: z, y0: y + 2.9, y1: y + 5.6, r0: 4.9, r1: .5, sides: 8, hex: 0x4b5057 }); L.solid.push([[0, 1, 2, 3, 4, 5, 6, 7].map(k => [x + 3.7 * Math.cos(k * Math.PI / 4), y, z + 3.7 * Math.sin(k * Math.PI / 4)]), 3]); }

@@ -5,7 +5,7 @@
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "totalAssets": 3455,
-  "layer2Assets": 3345,
+  "layer2Assets": 3350,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -71515,17 +71515,17 @@
     {
       "path": "models/heroes/yeongju-buseoksa-halls.glb",
       "watermarkId": "models/heroes/yeongju-buseoksa-halls.glb",
-      "sha256": "bad73b7fa08e7443cc662a2b5b9497925c5acab1b73dce2e008b235b37176103",
-      "bytes": 418100,
+      "sha256": "0351a8102b5061fb887f661419cac431eb852b11b320208f9a855f3d98dcb3ff",
+      "bytes": 487108,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1861,
-      "matchedBits": 1806,
-      "matchRate": 0.970446,
-      "zScore": 40.5894,
-      "tris": 11377,
+      "geomBits": 2245,
+      "matchedBits": 2172,
+      "matchRate": 0.967483,
+      "zScore": 44.3001,
+      "tris": 13225,
       "quantTransforms": [
         {
           "s": [
@@ -71603,17 +71603,17 @@
     {
       "path": "models/heroes/yeongju-seonbichon-outer.glb",
       "watermarkId": "models/heroes/yeongju-seonbichon-outer.glb",
-      "sha256": "a20875c51ae32c443fb914318d10260d19109bfba1bdc3c7f3ea4226c6a0d541",
-      "bytes": 732480,
+      "sha256": "0d92597400787a119148d9bac1b5bed26fcc6b80273402821e7f6e18167ee5b6",
+      "bytes": 757644,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3536,
-      "matchedBits": 3465,
-      "matchRate": 0.979921,
-      "zScore": 57.0763,
-      "tris": 20316,
+      "geomBits": 3629,
+      "matchedBits": 3557,
+      "matchRate": 0.98016,
+      "zScore": 57.8508,
+      "tris": 20990,
       "quantTransforms": [
         {
           "s": [

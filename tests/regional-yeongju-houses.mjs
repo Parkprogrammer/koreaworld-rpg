@@ -41,9 +41,15 @@ for (const B of brook.BRIDGES) { const l = Math.hypot(B.ux, B.uz), ends = [-1, 1
 { const s = temple.solids(), stairs = s.plat.filter(p => p.slope); assert.equal(stairs.length, temple.TERRACES.filter(T => T.stair).length); for (const p of stairs) { const [a, kz, , kx] = p.slope, g = Math.hypot(kz, kx); assert.ok(g > .3 && g < .95, 'slope ' + g); }
   const [W, E] = temple.PAGODAS, t = q => (q[0] + 21) * .73 + (q[1] - 5) * .683; assert.ok(t(W) < -6 && t(E) > 6); assert.ok(temple.ROW.length === 4 && Math.abs(t([temple.ROW[2].x, temple.ROW[2].z])) < 3);
   assert.ok(!fs.readFileSync(new URL('../public/data/heritage-kr/s_9_3.json', import.meta.url), 'utf8').includes('석탑",'), 'the registered pagodas have a model of their own'); }
+// The museum: two wings that share their corner, on the map outline (565 m2), level with a court whose ground does not come through, inside the edge.
+{ const [A, B] = temple.MUSEUM, C = temple.TERRACES.find(T => T.id === 'museum'), q = (p, r) => temple.mu(p, r); assert.ok(Math.abs(4 * A.a * A.b + 4 * B.a * B.b - 4 * A.b * B.b - 565) < 60); assert.ok(Math.abs(A.ux * B.ux + A.uz * B.uz) < 1e-6);
+  for (let p = 1; p < 29; p += 2) for (let r = 0; r < 28; r += 2) assert.ok(temple.S.y(...q(p, r)) + temple.S.y0 < C.y + .05, `ground through the court at ${p}, ${r}`);
+  for (const c of C.p) assert.ok(inside(temple.EDGE, ...c), 'the museum leaves the edge'); }
+// The two large shops of the market have the floor area of the letting notices, 269 and 274 m2 (walls at .95 m or .8 m inside the eaves).
+{ const M = village.MARKET, floor = (I, o) => 2 * (M[I[0]][0].a - o) * (Math.hypot(M[I[0]][0].x - M[I.at(-1)][0].x, M[I[0]][0].z - M[I.at(-1)][0].z) + M[I[0]][0].b + M[I.at(-1)][0].b - 2 * o); for (const [I, o] of [[[6, 7, 8], .9], [[14, 15], .8]]) { const f = floor(I, o); assert.ok(f > 245 && f < 285, 'shop of ' + f.toFixed()); } }
 const boxes = [...village.MARKET.map(m => m[0]), village.JUKGYERU, ...Object.values(village.PLOT).map(box)], corner = (b, k = .8) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [b.x + b.ux * s * b.a * k - b.uz * t * b.b * k, b.z + b.uz * s * b.a * k + b.ux * t * b.b * k]);
-const wings = new Set(['4,5', '10,11']); // the two wings of one house
-boxes.forEach((a, i) => boxes.forEach((b, j) => { if (j <= i || wings.has(`${i},${j}`) || i > 15) return; const A = corner(a), B = corner(b); assert.ok(!A.some(p => inside(B, ...p)) && !B.some(p => inside(A, ...p)), `houses ${i} and ${j}`); }));
+const wings = new Set(['4,5', '9,10', '12,13']); // the two wings of one house
+boxes.forEach((a, i) => boxes.forEach((b, j) => { if (j <= i || wings.has(`${i},${j}`) || i > 17) return; const A = corner(a), B = corner(b); assert.ok(!A.some(p => inside(B, ...p)) && !B.some(p => inside(A, ...p)), `houses ${i} and ${j}`); }));
 assert.ok(village.STRAW.every(k => village.PLOT[k]) && !['sangjin', 'haeudang', 'seungunjeong', 'jeongsa', 'manjukjae'].some(k => village.STRAW.includes(k)));
 // The museum court is level, its banks join the old ground, and only its own tile changes.
 for (let i = -1; i <= 1; i += .25) for (let j = -1; j <= 1; j += .25) assert.equal(level(COURT.x + i * COURT.a, COURT.z + j * COURT.b, 240), COURT.y);
