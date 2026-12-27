@@ -51,6 +51,7 @@ function sharedChunkWorkerPlugin() {
   const entries = [
     ['/src/streamer.js', 'chunk-worker'],
     ['/src/chunk-worker.js', 'station-spans'],
+    ['/src/chunk-worker.js', 'survey-surface'],
     ['/src/map-base.js', 'map-worker'],
     ['/src/props/guide-signs.js', 'scenery-kit'],
   ];
@@ -59,13 +60,17 @@ function sharedChunkWorkerPlugin() {
     apply: 'build',
     enforce: 'pre',
     transform(code, id) {
-      const name = entries.find(([file]) => id.endsWith(file))?.[1];
-      if (!name) return;
-      const workerUrl = `new URL('./${name}.js', import.meta.url)`;
-      if (!code.includes(workerUrl)) return;
-      const worker = path.join(path.dirname(id), name + '.js');
-      const ref = this.emitFile({ type: 'chunk', id: worker, name, preserveSignature: 'strict' });
-      return { code: code.replace(workerUrl, `import.meta.ROLLUP_FILE_URL_${ref}`), map: null };
+      let changed=false;
+      for(const [file,name] of entries){
+        if(!id.endsWith(file))continue;
+        const workerUrl = `new URL('./${name}.js', import.meta.url)`;
+        if (!code.includes(workerUrl)) continue;
+        const worker = path.join(path.dirname(id), name + '.js');
+        const ref = this.emitFile({ type: 'chunk', id: worker, name, preserveSignature: 'strict' });
+        code = code.replace(workerUrl, `import.meta.ROLLUP_FILE_URL_${ref}`);
+        changed=true;
+      }
+      if(changed)return {code,map:null};
     },
   };
 }
@@ -109,7 +114,8 @@ export default {
       output: {
         codeSplitting: {
           groups: [
-            { name: 'chunk-shared', includeDependenciesRecursively: false, test: /[\\/]src[\\/](chunk-decode|earcut|night-windows)\.js$/ },
+            { name: 'chunk-shared', includeDependenciesRecursively: false, test: /[\\/]src[\\/](chunk-base|earcut|night-windows)\.js$/ },
+            { name: 'survey-surface', includeDependenciesRecursively: false, test: /[\\/]src[\\/]survey-surface\.js$/ },
             { name: 'vendor-three', test: /node_modules[\\/]three[\\/](build|src)/ },
             { name: 'districts', includeDependenciesRecursively: false, test: /[\\/]src[\\/]districts\.js$/ },
             // Keep the streamer's static dependencies together. Dynamic imports

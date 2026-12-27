@@ -1,12 +1,12 @@
 // Web Worker: 500m 바이너리 청크 오프스레드 지오메트리 빌더 (Zero-copy Transferable, 무의존 경량 코어)
 import earcut from './earcut.js';
 import {
-  decodeChunk, decodeTerrainTile, fineHeight, TERRAIN_TILE_SIZE,
+  decodeChunk, decodeBaseTile, TERRAIN_TILE_SIZE,
   BFLAG_FILL, RFLAG_BRIDGE,
   RFLAG_CONT0, RFLAG_LAYER_SHIFT, RFLAG_EXPLICIT, REGIONAL_ROUTED,
   FACADE_PILOTI, FACADE_GABLE, FACADE_HIP,
   unpackRoofIndex, rnd, procGlass, quadFlip, quadH, eraPalette, eraNoCurtain,
-} from './chunk-decode.js';
+} from './chunk-base.js';
 import { windowBuildingSeed, windowUvOffset } from './night-windows.js';
 const { min, max, hypot, sqrt, round, abs, floor: fl, ceil, sin: Msin, cos: Mcos, PI } = Math, INF = 1e9;
 const clamp = (v, a, b) => max(a, min(b, v)), seq = n => [...Array(n + 1).keys()];
@@ -30,75 +30,16 @@ function polyBB(P, ax = 1, az = 0) {
   }
   return [x0, z0, x1, z1];
 }
-function hanHit(x, z, ux, uz, m) {
-  for (const b of I.hanBridges || []) {
-    if (m == 1 && b.railOnly || !overlaps(x, z, 0, b.x0, b.z0, b.x1b, b.z1b) || m != 3 && abs(ux * b.ux + uz * b.uz) <= (m == 1 ? .3 : .72)) continue;
-    const px = x - b.x1, pz = z - b.z1, s = px * b.ux + pz * b.uz, {sA,sB,D,sa,sb} = b;
-    if (abs(px * b.nx + pz * b.nz - (b.off?.[round(s)] || 0)) > b.w * .5 + [s > b.sw0 + 120 && s < b.sw1 - 120 ? 8 : -.5, 10, 18, 2.2][m]) continue;
-    // Keep the oblique ground ribbons until the deck covers their full width.
-    if (!(m & 1)) { if (s >= (m ? sA + 4 : b.junctionEnd ?? sA + 4) && s <= sB - 4) return 1; continue; }
-    const mg = m == 3 ? 4 : 16;
-    if (s < sA - mg || s > sB + mg) continue;
-    const sc = clamp(s, sA, sB);
-    return b.top?.[round(sc)] ?? (sc < sa ? D + (b.yA-D)*(sa-sc)/(sa-sA) : sc > sb ? D + (b.yB-D)*(sc-sb)/(sB-sb) : D);
-  }
-  return null;
-}
-const precise = (x,z,local=false) => activeTiles?.some(t=>t.fine && fineHeight(t,x,z,local)!=null);
-// Only Yeouido has replacement paint and crossings.
-const surveyed = (x,z) => precise(x,z,true);
-// In the survey area the coarse overview can be several metres above a
-// short branch's measured landfall. The two adjoining spans must agree on
-// their common elevation, independent of which chunk builds them first.
-function fitRiverApproach(points, heights, chain, ground, rise) {
-  const last=points.length-1, length=chain[last];
-  if (!length) return;
-  let local=false;
-  for(const i of [0,last]){
-    const [x,z]=points[i];
-    if(!surveyed(x,z)) continue;
-    // Saetgang road interchanges on the western and eastern banks.
-    if((x>=-6090 && x<=-5650 && z>=3600 && z<=4030) ||
-       (x>=-3510 && x<=-3040 && z>=5220 && z<=5550)) local=true;
-    // Interpolated tie heights. The short legs have 19.4 and 37.9 m
-    // available to reach the ground end at 4.72 and 8.65 m respectively.
-    if(hypot(x+5995.5,z-3779.3)<.15) heights[i]=6.05;
-    if(hypot(x+3424.9,z-5499)<.15) heights[i]=11.25;
-  }
-  if (!local) return;
-  const a=heights[0], b=heights[last];
-  let grade=max(.064,abs(a-b)/length);
-  // Use the smallest increase needed to clear a raised bank from either end.
-  for(let i=1;i<last;i++){
-    const y=ground[i]+rise;
-    if(chain[i]>.001) grade=max(grade,(y-a)/chain[i]);
-    if(length-chain[i]>.001) grade=max(grade,(y-b)/(length-chain[i]));
-  }
-  // Propagate the clearance floor before limiting each interior elevation
-  // from both ends, so a short ramp cannot inherit a high viaduct crest.
-  const floor=ground.map(y=>y+rise);
-  for(let i=1;i<=last;i++) floor[i]=max(floor[i],floor[i-1]-grade*(chain[i]-chain[i-1]));
-  for(let i=last-1;i>=0;i--) floor[i]=max(floor[i],floor[i+1]-grade*(chain[i+1]-chain[i]));
-  if(floor[0]>a+.025 || floor[last]>b+.025) return;
-  for(let i=1;i<last;i++) heights[i]=max(heights[i],floor[i]);
-  for(let i=1;i<last;i++) heights[i]=min(heights[i],heights[i-1]+grade*(chain[i]-chain[i-1]));
-  for(let i=last-1;i>0;i--) heights[i]=min(heights[i],heights[i+1]+grade*(chain[i+1]-chain[i]));
-  // Round the crest with non-uniform station spacing. Preserve both ends.
-  for(let k=0;k<5;k++){
-    let prev=a;
-    for(let i=1;i<last;i++){
-      const here=heights[i], span=chain[i+1]-chain[i-1];
-      if(span>0) heights[i]=max(floor[i],mix(here,mix(prev,heights[i+1],(chain[i]-chain[i-1])/span),.45));
-      prev=here;
-    }
-  }
-}
-
-
+// Local map generators invoke the worker synchronously after initialization.
+// Browser workers fetch survey geometry only when the first Han tile arrives.
+let survey;
+const loadSurvey=async()=>survey??=await import(/* @vite-ignore */ new URL('./survey-surface.js', import.meta.url));
+const precise=(x,z,local)=>survey?.has(activeTiles,x,z,local);
+const surveyed=(x,z)=>precise(x,z,1);
 function sampleT(t, x, z, cov, cl) {
   let fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, nx = t.n || t.nx, nz = t.n || t.nz;
   if (cov) { fx = round(fx); fz = round(fz); return fx < 0 || fz < 0 || fx >= nx || fz >= nz ? null : t.cover[fz * nx + fx]; }
-  if(t.fine){const y=fineHeight(t,x,z);if(y!=null)return y;}
+  if(t.fine){const y=survey.fineHeight(t,x,z);if(y!=null)return y;}
   const e = KC[2];
   if (cl) fx = clamp(fx, 0, nx - e), fz = clamp(fz, 0, nz - e);
   else if (fx < 0 || fz < 0 || fx > nx - e || fz > nz - e) return null;
@@ -226,21 +167,13 @@ function segN(P, i) {
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip, nbBufs, xw, hd, walls, crossing}) {
+function buildChunkMesh({ch, maskHan, structures, lod, roofParts, caps, shops, arch:skip, nbBufs, xw, hd, walls, crossing}) {
   const isNear = lod == 'near', noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a);
-  function yAt(Y, i, x, z) {
-    if (Y[i]!=null) return Y[i];
-    const y=ht(x,z);
-    // The paved lip overhangs the last metre of the 3.53 m bank here.
-    // Keep the apron supported without moving the river bed up to it.
-    if (x>=-3292 && x<=-3248 && z>=4648 && z<=4652 && surveyed(x,4652))
-      return max(3.53,y)+Y;
-    return y+Y;
-  }
+  const yAt=(Y,i,x,z)=>Y[i]??((survey?.apron(x,z,surveyed,ht)??ht(x,z))+Y);
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
-    const hw = w * .5, cols = dy[0] != null ? 1 : P.some(([x,z])=>precise(x,z)) ? max(2,ceil(w)) : w > 16 ? 4 : w > 7 ? 2 : 1;
+    const hw = w * .5, cols = dy[0] != null ? 1 : survey?.columns(P,w,precise) || (w>16?4:w>7?2:1);
     SM?.r(roadB.p.length/3,P.length*(cols+1),dy);
     let arc = P.arc || 0;
     for (let i = 0; i < P.length; i++) {
@@ -291,36 +224,14 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   const nbHit = segHits(nbS, 15);
   if (isNear) nbHit.outside = SM?.outside?.(nbBufs, decodeChunk, inPoly, polyBB, grid25);
   const fromCenter = ([x,z]) => max(abs(x-hcx0-250),abs(z-hcz0-250));
-  const maskHan = I.hanBridges?.some(b => overlaps(hcx0 + 250, hcz0 + 250, 370, b.x0, b.z0, b.x1b, b.z1b));
+  const hanHit = maskHan && survey.bridgeHit(I,overlaps);
   const ways = [], [gAdd, gAt] = grid25();
   for (const r of ch.roads) {
     const pts = [], f = r.flags;
     eachPt(r.pts, (x,z) => pts.push([x,z]));
     let parts = SM?.curve(r, pts, isNear) || [pts];
     if (maskHan && r.c != 8 && pts.length > 1 && !SM?.x(pts)) {
-      const m = r.c > 4 ? 2 : 0; let run = []; parts = [];
-      const fls = () => { if (run.length > 1) parts.push(run); run = []; };
-      for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1], b = pts[i], [ux, uz, L] = sdir(...a, ...b), n = max(1, ceil(L / 8));
-        // 간선은 상판이 지면 위로 나온 곳부터만 지운다: 끝단 지중 매입 구간(최대 40 m)에서 지상 도로가 사라져 풀밭 틈이 보이던 문제
-        const hit = ([x, z]) => {
-          return !!hanHit(x, z, ux, uz, m) && (!!m || (hanHit(x, z, ux, uz, 3) ?? INF) >= ht(x, z) - .25);
-        };
-        let prev = a, ph = hit(prev);
-        if (i == 1 && !ph) run.push(prev);
-        for (let k = 1; k <= n; k++) {
-          const cur = lp(a, b, k / n), h = hit(cur);
-          if (h != ph) {
-            let lo = 0, hi = 1, j = 6;
-            for (; j--; ) { const md = (lo + hi) * .5; if (hit(lp(prev, cur, md)) == ph) lo = md; else hi = md; }
-            const cp = lp(prev, cur, ph ? hi : lo);
-            if (ph) run = [cp]; else run.push(cp), fls();
-          }
-          if (!h) run.push(cur);
-          prev = cur; ph = h;
-        }
-      }
-      fls();
+      parts=survey.clipDeck(r,pts,hanHit,ht,sdir,lp);
     }
     // Han deck clipping resamples even untouched roads every 8 m.
     // Retain the source for the paint key, including both outside cuts.
@@ -361,22 +272,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     if (SM?.pr(key,P,wallB,roadB,isNear && coll,b) || hanok[bIdx] == 1) { veto.push(bIdx); continue; }
     let gmin = INF, gmax = -INF, gsum = 0, cx = 0, cz = 0, s = 0, bl = 0, ax = 0, az = 0, EL = [];
     const [x0, z0, x1, z1] = polyBB(P);
-    // Mulbit floating stage. Replace only the extruded shell, retain the chunk ID.
-    if (ch.tx===-9 && ch.tz===7 && n===44 && h===12 &&
-        abs(P[0]+4411.5)<.1 && abs(P[1]-3792.4)<.1) { veto.push(bIdx); continue; }
-    // hideBuildings preserves ids by collapsing every corner to one point. Do not emit an invisible bollard.
+    if(survey?.replacesBuilding(ch,P,n,h)){veto.push(bIdx);continue;}
     if (x0 === x1 && z0 === z1) continue;
-    // Replaced by the curved Seoul Marina mesh in the park layer.
-    if (ch.tx===-12 && ch.tz===7 && n===17 &&
-        abs(P[0]+5863.3)<.1 && abs(P[1]-3529.8)<.1) { veto.push(bIdx); continue; }
-    // Yeouido cruise terminals use detailed pontoons in yeouido-cruise.js.
-    if (ch.tx===-7 && ch.tz===9 && [
-      [55,-3488.6,4536.3],[10,-3420.6,4604.3],[6,-3429.1,4618.7],
-      [4,-3454.4,4592.4],[4,-3423.9,4625.1]
-    ].some(([count,x,z])=>n===count && abs(P[0]-x)<.1 && abs(P[1]-z)<.1)) {
-      veto.push(bIdx);
-      continue;
-    }
     for (let i = 0; i < n; i++) {
       const x = P[i * 2], z = P[i * 2 + 1], g = ht(x, z);
       gmin = min(gmin, g); gmax = max(gmax, g); gsum += g; cx += x; cz += z;
@@ -843,7 +740,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
       if (!isLow) SM?.g(ys,dist,g,maskHan && P);
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
-      if (activeTiles.some(t=>t.fine)) fitRiverApproach(P,ys,dist,g,dy);
+      survey?.fitRiverApproach(surveyed,P,ys,dist,g,dy);
       SM?.h(P,ys,r,crossing);
       walls?.span?.(crossing,P,ys,r,endC,ribbon,TB[6]);
       return [ys, endC, isLow];
@@ -851,13 +748,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
-  // The survey overlay clips ground paint to mapped carriageways and
-  // crosswalk outlines. Preserve elevated/deck paint and unrelated HD layers.
-  if(hd && activeTiles.some(t=>t.fine)){
-    hd={...hd};
-    for(const k of ['crossings','lanes','stops']) if(hd[k])
-      hd[k]=hd[k].filter(([x,z,a,b])=>k==='crossings' ? !surveyed(x,z) : !surveyed((x+a)/2,(z+b)/2));
-  }
+  if(survey)hd=survey.clipPaint(hd,surveyed);
   SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt, crossing);
   const node = {};
   // Complete portal cuts and ramp inserts before ranking overlaps.
@@ -969,21 +860,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
         flush();
       }
       if (runs.length) { r.s = runs; r.so = offsets; }
-    } else if (c===7 && ch.tx===-9 && !r.b &&
-        ((ch.tz===7 && dst(pts[0],[-4562,3790])<2 && dst(pts.at(-1),[-4250,3967])<2) ||
-         (ch.tz===8 && dst(pts[0],[-4314,4040])<2 && dst(pts.at(-1),[-4006,4293])<2))) {
-      // OSM footway 1455693890 and Han south cycleway 925101305/6 + 617983175.
-      // Reuse the exact centreline and surface profile. Finish colours estimated.
-      if (ch.tz===7) ribbon(P,w,ry,lin([.75,.69,.58]),1,0,0,1,2);
-      else {
-        const red=lin([.59,.29,.24]), white=lin([.92,.89,.77]);
-        const span=w/2-.15;
-        for (const side of [-1,1]) {
-          ribbon(P,span,ry,red,0,0,side*(span/2+.05));
-          ribbon(P,.10,ry,white,0,0,side*(w/2-.05));
-        }
-        ribbon(P,.10,ry,lin([.96,.73,.32]),0);
-      }
+    } else if (c===7 && survey?.pathPaint(ch,pts,r,P,w,ry,ribbon,lin,dst)) {
+      // The surveyed path already emitted its surface and edge markings.
     } else if (isNear && c == 6 && !rCode && (w >= 4 || pts.some(p => ht(...p, 1) % 6 == 0))) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 3); // 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이. 좁은 길은 도시 바닥(cover 0, 6)에 닿을 때만, 풀밭 안의 길은 그대로
     else { // 길가 보행로는 보도블록 (road-structs besideRoad): 차도를 건너는 곳만 나눠 그대로 둔다
       const e = c > 6 ? pts.some(p => ht(...p, 1)) && w / 50 : isNear || c < 3 ? rCode : 0; // 산책로: det 0 안에 폭(w*.02)을 실어 셰이더가 가장자리를 잔디에 녹임
@@ -1101,6 +979,7 @@ self.onmessage = async ({ data: m }) => {
   if (tp == 'init') {
     // A full init belongs to one world. A later init cannot inherit roads,
     // colour edits or tree clearings from a previous private session.
+    if(import.meta.url.startsWith('file:'))await loadSurvey();
     I = m;
     SM = null;
     if (m.tables) { TB = m.tables; PALETTE = TB[16]; PROFILE = TB[17]; KC = PROFILE[14]; AR = PROFILE[16]; }
@@ -1113,7 +992,10 @@ self.onmessage = async ({ data: m }) => {
     if (m.walls) m.walls = (await import(/* @vite-ignore */ m.walls)).default;
     const { tx, tz } = m.ch = decodeChunk(m.buffer), [x,z] = PROFILE[6][0];
     if (m.roofParts || tx === x && tz === z) m.structures = await import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url));
-    activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(b => b).map(b => decodeTerrainTile(b, 1, null, true));
+    const buffers=[m.demBuf, ...(m.extraDemBufs || [])].filter(Boolean);
+    m.maskHan=I.hanBridges?.some(b=>overlaps(tx*500+250,tz*500+250,370,b.x0,b.z0,b.x1b,b.z1b));
+    if(!survey && (m.maskHan || buffers.some(b=>b.byteLength>33091)))await loadSurvey();
+    activeTiles=buffers.map(b=>survey?survey.tile(b,decodeBaseTile):decodeBaseTile(b,1));
     activeTiles.low = m.low;
     const [res, tr] = buildChunkMesh(m);
     if (I.ready) finish?.(res, tr);

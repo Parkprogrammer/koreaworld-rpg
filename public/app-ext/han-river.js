@@ -1,3 +1,4 @@
+import {buildMapo} from './mapo-bridge.js';
 // Han River water and bridges, built once at the start. Moved out of the Vite bundle (2026-12-23, JS total guard):
 // src/main.js loads it by URL while the start screen loads and calls make(dependencies). Node tests and the WebGPU
 // scene get the same buildHanRiverSystem from src/han-river-build.js. River data stays in src/hanriver.js (H reads it live).
@@ -361,7 +362,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     if (bi===8) {
       // Reuse the Han deck buffer's untextured texel and the night-light batch.
       const colors=new Map(), tone=new THREE.Color();
-      lib.buildMapo(pt,s=>deckYAt(U,s),s=>offsetAt(b.curve,s),(a,b,c,d,color)=>{
+      buildMapo(lib.lamps,lib.mapoEdge,pt,s=>deckYAt(U,s),s=>offsetAt(b.curve,s),(a,b,c,d,color)=>{
         if(!colors.has(color)){
           tone.setHex(color);
           colors.set(color,(Math.round(tone.r*255)<<16)|(Math.round(tone.g*255)<<8)|Math.round(tone.b*255));
