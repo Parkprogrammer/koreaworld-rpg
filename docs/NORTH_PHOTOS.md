@@ -1038,6 +1038,10 @@ The paired gables with round vents, twin chimneys on the mint house and small ro
 
 The [view down the lane](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg) shows low central terraces and a white band on the two blue roofs. All ten houses in the next two rows follow mapped outlines. The roof vents and the doors on the other side are estimates.
 
+[동쪽에서 본 담](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg)에 흰 기둥과 구멍이 뚫린 회색 판이 번갈아 보인다. [집 사이를 내려다본 사진](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg)에는 집 옆의 좁은 길과 줄지은 이랑이 나온다. 게임에서는 스무 집터의 뒷담을 두 집씩 공유하고 옆길로 난 대문을 열어 두었다. 담과 문의 치수, 구멍 무늬와 작물의 종류, 계절별 생장은 추정했다.
+
+The [view from the east](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg) shows white piers between pierced grey screens. The [view between houses](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg) shows narrow side paths and rows of crops. In the game, pairs of plots share a rear wall and the side gates stand open. Wall heights, gate widths, perforation patterns and seasonal crops are estimates.
+
 <a id="jungphyong-village"></a>
 
 ### 중평 농장마을 / Jungphyong Farm Village
