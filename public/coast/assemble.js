@@ -10,6 +10,8 @@ function model(id) {
   if (id === 'wolmi') return import('./wolmi.js');
   if (id === 'shrimp') return import('./shrimp.js');
   if (id === 'windmills') return import('./sorae-windmills.js');
+  if (id === 'jangtae') return import('./jangtae.js');
+  if (id === 'darang') return import('./darang.js');
   if (id === 'sorae') return import('./sorae.js');
   if (id === 'oido') return import('./oido.js');
   if (id === 'oasis') return import('./oasis.js');
