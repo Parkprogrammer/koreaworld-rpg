@@ -180,6 +180,16 @@ Approach a pale stone bench by a path outside the station to sit. Move to stand 
 
 Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
 
+### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
+
+**계남리 물가놀이터**를 검색하면 황해남도 신원군 계남축산농장 입구 다리에서 개울을 따라 남쪽을 바라본다. 동쪽 둑으로 내려가 흰 난간을 따라가면 빨간 차양, 그네와 버드나무 사이로 바위 위의 문어 조형물이 보인다. [사진과 배치 근거](NORTH_PHOTOS.md#gyenam)
+
+Search for **Gyenam-ri Riverside Playground** to face south from the bridge by the stock farm in Sinwon County, South Hwanghae. Take the east bank and follow the white railing past the red shelter and swings. Look between the willows for a concrete octopus on a mound of rocks. [Views and placement](NORTH_PHOTOS.md#gyenam)
+
+놀이터 동쪽 약 65m에 [지붕이 긴 축사](https://www.openstreetmap.org/way/588002201)가 있다. 꽃길과 마름모 무늬 담장 사이를 지나면 벽 아래의 작은 통로가 보인다. 맑거나 흐린 날 오전 7시부터 오후 6시 30분 전까지 새끼돼지들이 우리 안에서 바닥 냄새를 맡고 귀를 움직인다. 겨울과 이른 봄에는 꽃이 없다. [농장 사진](NORTH_PHOTOS.md#gyenam)을 보고 재구성한 장면이다. 우리를 붙인 동과 칸 수, 동물의 수와 시간대는 추정했다.
+
+About 65 m east of the playground, a path between the flowers and a pierced concrete fence leads to the [long gable roof](https://www.openstreetmap.org/way/588002201). Small hatches open onto the runs. In dry weather from 7 am until 6.30 pm the piglets sniff the floor and flick their ears. The flowers die back in winter and early spring. This scene follows [farm photographs](NORTH_PHOTOS.md#gyenam). The choice of shed, pen layout, number of animals and hours outside are estimates.
+
 ### 침촌리 철길건널목 / Chimchon-ri Railway Crossing
 
 **침촌리 철길건널목**을 검색하면 황주군 침촌청년역에서 남서쪽으로 약 400 m 떨어진 건널목 앞 보도에 도착합니다. 길 건너 흰 건널목 초소 옆에서 붉은 경보등이 켜지고 줄무늬 차단봉이 내려오면 보도에서 기다리세요. 열차가 어느 쪽에서 오든 마지막 객차가 건널목을 지나면 차단봉이 올라갑니다. 초소 옆 계단 네 단을 올라 문 앞까지 가 볼 수 있습니다. 밤에는 창 안으로 전등이 보입니다. 실제 운행 시각과는 관계가 없습니다. [위치와 복원 근거](NORTH_PHOTOS.md#chimchon-crossing)
@@ -449,6 +459,84 @@ Search for `Electronics Hall` and look to the right of the steps. A pale blue sc
 
 [Photos of the 2014 autumn fair](NORTH_PHOTOS.md#exhibition-stall) informed this scene. It appears in the game from 09:00 to 17:30 outside rain, snow and storms. The position, hours, two fictional adult figures and goods are illustrative. This scene has no sales, operating schedule or connection to a current business.
 
+### 장천원 / Jangchon Health Complex
+
+**장천원**을 찾아 남쪽에서 보면 흰 동그라미 안에 이름이 한 글자씩 적혀 있다. 녹색 띠 끝이 말린 곳을 향해 오른쪽으로 돌면 안뜰로 들어가는 길이 보인다. 수영장 두 곳 사이의 청록색 띠에서 암벽과 빨간 미끄럼틀을 한눈에 볼 수 있다.
+
+건물과 안뜰, 큰 수영장과 작은 수영장, 건물 바깥의 산책로는 [장천리 지도와 사진](NORTH_PHOTOS.md#jangchonwon)을 따랐다. 둥근 건물의 안팎을 두 타원으로 다듬었다. 높이와 간판 글씨, 동남쪽 통로의 위치, 암벽과 미끄럼틀의 방향, 그늘막 배치는 추정이다. 안뜰을 둘러볼 수 있는 외관 모델이다. 물가에서 발걸음이 멈추며 수영과 등반, 실내 영업은 구현하지 않았다.
+
+Find **Jangchon Health Complex**. Each roundel on the south face holds one syllable of the name. Walk to the right towards the curled end of the green band. A passage opens onto the courtyard. The turquoise strip between the pools faces a climbing wall and a red slide.
+
+[The map and photographs](NORTH_PHOTOS.md#jangchonwon) give the building outline, open court, two distinct water lines and surrounding path. Two offset ellipses approximate the walls. The height, lettering, southeast passage, orientation of the wall and slide and positions of the parasols are estimates. The court is open to walkers. Both pools stop foot traffic at the rim. Swimming, climbing and indoor services are outside this exterior model.
+
+### 장천리 농장마을 / Jangchon-ri Farm Village
+
+지도에서 **장천리 농장마을**을 고르면 평양 사동구역의 주택가에 도착한다. 길 서쪽으로 푸른 기와를 얹은 단층집이 세 줄로 서 있다. 낮은 옆문과 기둥 두 개가 받치는 현관, 줄눈을 낸 벽과 나무 창틀, 지붕 위의 흰 물통과 비스듬한 집열관이 보인다. 마을 양쪽과 남쪽 길 건너에는 주황색 지붕과 삼각 박공을 얹은 발코니가 있다.
+
+단층집 30동과 뒤채 30동, 공동주택 14동의 바닥 윤곽은 지도에서 따왔다. 사진과 방문 기록에는 단층부터 3층까지 보인다. 동별 층수와 높이, 가려진 문과 창, 집열기 수는 추정이다. 뒤채는 3.5m, 단층집은 5m, 양쪽 11동은 8.5m, 남쪽 3동은 11.5m로 두었다. 건물과 붙은 계단은 외관에 포함된다. 이 거리의 모습은 개별 농장에 한정한다.
+
+단층집 29채 앞에는 흰 삼각 격자 담장과 텃밭을 두었다. 두 짝을 안쪽으로 연 대문 사이로 들어가면 두둑 위의 지지대와 현관 옆 신발을 가까이 볼 수 있다. 게임의 여름과 가을에는 잎채소가 자라고 겨울과 이른 봄에는 두둑이 드러난다. 담장 색과 채소 모양은 [방문 사진](NORTH_PHOTOS.md#jangchon-yards)을 따랐다. 위치와 작물의 종류, 생육 시기는 추정이다. 길이 좁은 한 집 앞은 비우고 보도와 만나는 두 곳은 담장을 짧게 했다.
+
+Select **Jangchon-ri Farm Village** to reach a residential lane in Sadong District, Pyongyang. Look west for three runs of blue tiled roofs. A low side entrance adjoins each columned porch, with incised plaster bands and brown joinery. A white tank sits above inclined tubes. The outer blocks have apricot walls, balcony pediments and orange roofs.
+
+The map gives the outlines of 30 houses, 30 attached service buildings and 14 apartment blocks. The photographs and accounts show one to three storeys. Estimated ridge heights are 3.5 m for the rear rooms, 5 m for the houses, 8.5 m on the two edges and 11.5 m for the three blocks across the southern road. Storeys by address, hidden elevations and collector counts are inferred. Doorsteps are part of the facade. The treatment applies only to this farm.
+
+Twenty-nine of the low houses have gardens with triangular openwork fences. Look through the open gates for wire hoops over the rows and slippers by a few doorsteps. Leaves appear in summer and autumn and the ridges are bare in winter and early spring. The fencing and greens follow the [visit photographs](NORTH_PHOTOS.md#jangchon-yards). The plots, varieties and growing season are estimates. One narrow frontage stays open and two fences stop short of the pavement.
+
+### 청진극장 / Chongjin Theatre
+
+지도에서 청진극장을 찾으면 바닷가 광장에서 푸른 곡면 유리와 지붕 위 차양을 볼 수 있다. 두 잔디띠 사이로 올라가거나 왼쪽 계단을 올라 둥근 유리벽을 돌아가면 같은 현관으로 이어진다. 광장에서는 행인이 오간다. 실내는 구현하지 않았다.
+
+[건물 윤곽](https://www.openstreetmap.org/way/1150527799)에 [정면 사진](https://m.news.nate.com/view/20211002n02393)과 [위성사진](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html)의 지붕 위치를 맞췄다. 앞마당을 가리던 추정 건물 20동과 기존 일반 건물 한 동을 지도 타일에서 걷어냈다. 24.92m 높이와 계단 치수, 반대편 둥근 벽, 무대 뒤 출입구와 조경 배치는 추정이다. 가까이 다가가면 유리문, 창살, 판재 이음매와 난간을 더 그린다.
+
+Search for Chongjin Theatre to start on the forecourt near the shore. Walk between the two strips of grass or take the stairs on the left and follow the drum around to the same entrance. Pedestrians cross the plaza. The model stops at the doors.
+
+The [mapped outline](https://www.openstreetmap.org/way/1150527799), [front elevation](https://m.news.nate.com/view/20211002n02393) and [overhead view](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html) guide the shape and roof placement. The tile loses one ordinary building and twenty estimated infills across the forecourt. The 24.92 m height, step dimensions, second drum, stage doors and planting layout are estimates. Door hardware, glazing bars, cladding joints and rails load on approach.
+
+### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
+
+**청진청년공원 남쪽 정원길**을 찾으면 화단 사이로 두 갈래 길이 뻗어 있다. 바다로 가는 길에 오목한 모서리가 있는 흰 마당과 두 고리가 이어지는 화단을 지난다. 끝에서 원형 화단을 돌아 반대편 길로 갈 수 있다. 계절에 따라 잔디와 꽃이 달라지고 어두워지면 벤치 옆 두 갈래 등이 켜진다.
+
+[위성사진과 지도](NORTH_PHOTOS.md#chongjin-walk)에서 긴 화단 다섯 곳과 원형 화단, 길의 방향을 읽었다. 정원길은 게임에서 찾기 쉽게 붙인 이름이다. 꽃과 돌의 색, 벤치와 등의 모양과 위치는 추정했다.
+
+Search for **Gardens south of Chongjin Youth Park**. Follow either of the two paths towards the shore past pale courts with curved corners and a pair of linked loops. Walk around the circular bed and return up the other side. The grass and flowers change with the seasons. Twin lights by the benches come on at dusk.
+
+[Overhead views and maps](NORTH_PHOTOS.md#chongjin-walk) show the axes of the paths, five long plots and a round garden. The search entry is a description. The colours of the flowers and paving, the furniture and the lights are estimates.
+
+### 청진청년공원 호수 / Chongjin Youth Park Lake
+
+**청진청년공원 호수**를 찾으면 호수 안쪽 정자 앞으로 이어지는 다리에 닿는다. 흰 난간을 따라 들어가면 기둥 사이에 긴 의자가 놓여 있다. 고개를 들면 처마의 서까래와 천장에 그린 꽃무늬가 보인다. 동쪽으로는 긴 지붕 아래 붉은 벤치를 둔 섬이 있고 서쪽으로는 다리 두 개로 이어진 섬 두 곳이 있다.
+
+[사진과 지도](NORTH_PHOTOS.md#chongjin-lake)에서 호수와 섬의 윤곽, 다리와 지붕의 위치를 잡았다. 정자와 난간은 1985년 화보에 보이는 형태를 바탕으로 그렸다. 지금도 같은 모습인지는 알 수 없다. 섬의 쉼터, 수심, 높이, 경사와 식재는 추정이다.
+
+Search for **Chongjin Youth Park Lake** to face the footbridge to the pavilion. Follow the white rail to the benches between its posts. Look up for the painted rafters and ceiling flowers. A second bridge leads to red benches under a long roof on the eastern island. Two more connect the western islands to the bank and to each other.
+
+[Maps and photographs](NORTH_PHOTOS.md#chongjin-lake) place the water, islands, crossings and pavilion. A 1985 photograph informed the architecture and railing. Their present appearance is uncertain. The island seating area, water depth, levels, slopes and planting are estimates.
+
+### 청진해수욕장 / Chongjin Beach
+
+**청진해수욕장**에서는 청년공원 호수와 바다 사이의 길로 나온다. 지붕을 얹은 쉼터의 긴 의자 너머로 해안 산책로가 보인다. 네 갈래 진입로를 따라 모래사장으로 내려가면 6월부터 8월까지 그늘막 사이로 튜브, 돗자리와 얼음상자가 놓인다. 바다 쪽으로 난 길과 모래밭을 가로지르는 길은 계속 열려 있다.
+
+[위성사진과 해안선](NORTH_PHOTOS.md#chongjin-beach)에 맞춰 물가까지 완만하게 낮아지도록 했다. 기존 지도의 건물과 호수 쪽 도로를 남겼다. 지붕 아래의 구조와 배치, 여름철 소품의 수와 설치 기간은 추정이다.
+
+Search for **Chongjin Beach** to arrive between the lake at Youth Park and the sea. Look out from the benches towards the waterfront path. Four approaches lead to the sand. From June through August, look for mats, swimming rings and coolers between the shade tents. Visitors can walk along the shore and between the two rows.
+
+The sand slopes towards the water along the [mapped shoreline](NORTH_PHOTOS.md#chongjin-beach). The road beside the lake and existing buildings remain. The structure beneath the roofs, furnishings, number of tents and seasonal dates are estimates.
+
+### 청진 포항광장 바다 쪽 살림집 / Seaward apartments at Pohang Plaza
+
+청진에서 포항광장의 정원을 지나 바다 쪽을 바라보면 양쪽에 둥근 건물과 주황색 날개동이 서 있다. 광장에 가까운 두 옥상에는 경사 받침이 있는 흰 격자 두 단을 얹었다. 창 아래의 띠, 현관 차양과 옥상 구조는 [공사 중과 완공 뒤 사진](NORTH_PHOTOS.md)을 참고했다.
+
+양쪽 15동과 서쪽 뒤편 1동은 지도에 높이나 층수 기록이 없을 때만 28~40.5m로 추정한다. 건물 평면과 낮은 굴곡 건물은 그대로 뒀다. 옆면과 뒤쪽 높이, 각 창의 간격, 옥상과 출입문은 추정한 외관이다.
+
+Walk past the gardens at Pohang Plaza towards the sea. Rounded apartment ends frame the view. Two stepped lattices on angled arms mark the leading roofs. The ribbons around the windows, entrances and crowns follow [construction and street photographs](NORTH_PHOTOS.md).
+
+The fifteen apartment volumes and a block behind the west row have estimated heights of 28 to 40.5 m, subject to mapped height and floor counts. They retain their street outlines. The winding low podium remains separate. Side and rear heights, window intervals, roof fittings and door locations are estimates.
+
+서쪽 해안의 [긴 건물](https://www.openstreetmap.org/way/104016147)은 135m 추정치에 해당하는 긴 그림자가 위성영상에서 보이지 않는다. 인접한 큰 건물들과 같은 10m 기본값을 썼다. 실제 높이와 용도는 확인되지 않았다.
+
+The [long strip](https://www.openstreetmap.org/way/104016147) on the western shore has no shadow consistent with the 135 m match in the overhead views. It uses the same 10 m fallback as its large neighbours. Its height and use remain unverified.
+
 ### 자전거로 오가는 사람들 / Everyday cyclists
 
 평양과 덕천 일대에서는 자전거를 타고 가는 익명의 행인을 볼 수 있다. 예를 들어 평양의 39.05331° N, 125.74451° E 부근이다. [공개 사진](NORTH_PHOTOS.md)에서 본 바구니와 짐받이, 옷차림을 참고해 직접 모델링했다. 앞뒤 바퀴가 놓인 노면의 높이를 따로 읽고 이동 거리에 맞춰 페달과 발, 바퀴를 움직인다.
@@ -480,6 +568,10 @@ Search for `Wonsan sea walk` and cross the first bridge. A seated angler in a pa
 부두의 네 돌출부는 [지도와 해안 사진](NORTH_PHOTOS.md#wonsan-fishing)을 참고했다. 등대로 이어지는 두 다리와 그 사이의 콘크리트 길을 걸을 수 있다. 두 사람의 위치와 장비, 옷, 동작과 등장 시각은 연출했다. 낚시 게임이나 어획량 통계는 없다. 두 사람은 파일 하나를 공유한다. 95m 이내에 접근할 때 처음 받고, 각 사람과 126m를 넘게 떨어지면 그 사람의 모델과 충돌 영역을 없앤다. 산책로 중심에서 500m를 벗어나면 공통 데이터도 비운다.
 
 The two bridges and the concrete walk between them are traversable. The four projecting bays follow the [map and coastal photographs](NORTH_PHOTOS.md#wonsan-fishing). Both figures, their spots, clothes, equipment, movements and schedules are illustrative. The scene has no playable fishing or catch statistics. Both figures share a single file fetched within 95 m of either spot. Each model and its collision areas are released beyond 126 m. The shared bytes are dropped beyond 500 m from the centre of the walk.
+
+원산 해상산책로의 첫 다리를 건너 약 150m를 걸으면 오른쪽으로 넓어지는 부두에 [해산물 매대](NORTH_PHOTOS.md#wonsan-seafood)가 있다. 대야 두 줄 뒤에서 판매원이 조개를 들어 보이고 옆에서는 손님이 화로 앞에 앉는다. 맑거나 흐린 날 오전 8시부터 오후 8시 30분 전까지 만날 수 있다. 이 시간과 두 사람은 연출이며 물건을 사고파는 기능은 없다.
+
+About 150 m past the first bridge on the Wonsan sea walk, look right for a [seafood table](NORTH_PHOTOS.md#wonsan-seafood) on the wide part of the quay. A vendor lifts a clam behind two rows of bowls and a customer sits by a small grill. The illustrative scene appears from 08:00 until just before 20:30 outside rain, snow and storms. It does not handle purchases.
 
 ### 비무장지대 둘러보기 / The demilitarized zone
 
@@ -640,6 +732,10 @@ At 39 open archaeological sites, ground cover is independent of terrain grading.
 
 A roof shape is tagged for 7,732 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
 
+계남리의 [축사](https://www.openstreetmap.org/way/588002173) 21동은 지도에 그려진 맞배지붕과 건물 윤곽을 따른다. 북한 전역에서 축사와 농업 부속동으로 확인한 211동은 높이나 층수 기록이 없으면 90㎡ 미만은 3.5m, 나머지는 4.5m로 추정했다. 농가 주택은 따로 둔다. 폭에 비해 긴 4.5m 맞배 작업동에는 높은 환기창과 양 끝 출입문을 그린다. 계남리의 분홍 띠와 파란 문은 [농장 사진](https://qsl.net/ah6hy/haeju.html)을 참고했다. 개별 창의 수와 위치는 추정이다. 이와 별도로 놀이터 뒤와 입구 건너편의 좁은 두 동은 각각 4.5m로 추정했다.
+
+All 21 [livestock buildings](https://www.openstreetmap.org/way/588002173) at Gyenam retain their mapped outlines and gable tags. Across the North, 211 matches for `stable`, `cowshed` and `farm_auxiliary` use an estimated 3.5 m below 90 square metres and 4.5 m otherwise, subject to mapped height or storey count. Farmhouses are separate. Long 4.5 m service buildings with a gable have high vents and doors at the ends. The pink trim and blue doors at Gyenam follow [farm photographs](https://qsl.net/ah6hy/haeju.html). Window counts and spacing are estimates. The two narrow buildings behind the playground and across the gate have separate 4.5 m height estimates.
+
 [장천](https://www.openstreetmap.org/way/1012099183)과 [청산리](https://www.openstreetmap.org/way/1075612285)에 보이는 둥근 온실은 2026년 12월 17일 OpenStreetMap 자료를 따른다. 북한 지도에 온실로 기록된 건물 7,142개 중 맞배지붕으로 명시된 3개는 그 모양을 유지했다. 나머지 7,139개의 외곽선은 게임의 높이를 3.5 m로 추정한 둥근 지붕의 작업용 건물과 하나씩 대응한다. 이 가운데 736개는 둥근 지붕 표시가 있고 6,403개는 용도로 모양을 추정했다. 장천 농장의 남새온실 구역 안에 중심이 있는 것은 294개다. [청산리 사진](https://commons.wikimedia.org/?curid=31661141)에서 반투명한 피복, 가로로 묶은 줄과 아랫단을 참고했다. 높이와 출입문, 골조 간격, 비닐 상태는 추정이다. 재배 작물이나 생산량은 알 수 없다.
 
 The arched greenhouses around [Jangchon](https://www.openstreetmap.org/way/1012099183) and [Chongsan-ri](https://www.openstreetmap.org/way/1075612285) follow OpenStreetMap data from 17 December 2026. Of 7,142 buildings mapped as greenhouses in the KP extract, three keep their tagged gables. Each remaining outline corresponds to one of the 7,139 arched utility buildings with an estimated height of 3.5 m. The map specifies a round roof for 736. The other 6,403 profiles follow the building use. The mapped vegetable greenhouse area at Jangchon contains 294 of these centres. A [Chongsan-ri photograph](https://commons.wikimedia.org/?curid=31661141) shows pale film, horizontal ties and a raised skirt. Height, doors, frame spacing and wear are estimates. Crop type and output are unknown.
@@ -742,3 +838,33 @@ Street widths follow tags and lane counts where available, with class defaults f
 `--compare-tiles`를 쓰면 게임의 복원 코드로 모든 구역을 읽어 작업 폴더의 `tiles/`와 대조한다. 같은 지도를 반복해서 만들 때는 `KP_PAGE_CACHE`를 작업 폴더 안의 별도 경로로 지정할 수 있다. 재사용하는 자료도 매번 복원해 원본과 대조한다.
 
 With `--compare-tiles`, verification uses the game decoders to check all pages against `tiles/` in the working directory. For repeated builds, optionally set `KP_PAGE_CACHE` to a separate directory in the working folder. The encoder checks every reused file against its source.
+
+### 강계 인풍원 / Inpung Health Complex, Kanggye
+
+**강계 인풍원**에서 흰 난간 사이로 들어서면 화단과 돌계단이 이어진다. 열 단을 올라 현관에 서서 양쪽을 보면 두 곳에서 지붕이 작은 누각처럼 앞으로 나온다. 건물 앞길을 따라 양쪽 날개를 돌아볼 수 있다. 해가 지면 기와 아래가 밝아지고 금색 글씨가 드러난다.
+
+[장자강변에서 본 모습](NORTH_PHOTOS.md#inpungwon)을 기준으로 삼았다. 앞 계단과 현관 바닥까지 걸어갈 수 있다. 사진에 잘 담기지 않은 뒷벽과 날개 사이의 연결부, 높이와 계단의 치수는 추정이다.
+
+At **Inpung Health Complex, Kanggye**, step through the break in the white railing and follow the planting beds to the ten steps. From the landing, look either way for the two small projecting pavilions. Follow the path around the wings or come back in the evening when light picks out the tiles above the gilt lettering.
+
+The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors can walk as far as the entrance doors. The backs of the wings, their connections, the heights and the dimensions of the stairs are estimates.
+
+### 사리원 미곡농장 / Migok Farm in Sariwon
+
+**미곡농장**을 찾으면 사리원 평야를 향해 난 흙길이 나온다. 길 양옆의 화분 사이로 들어가면 논둑에 자전거가 서 있다. 서쪽으로 두 갈래 논둑길을 지나면 길 왼쪽으로 좁은 물길이 나란히 달린다. 수문 옆에서 논 쪽으로 건너갈 수 있다.
+
+[미곡리 농장 사진과 논밭 구획](NORTH_PHOTOS.md#migok)을 참고했다. 한국 시각으로 5월과 6월에는 물을 댄 논과 모, 7월과 8월에는 푸른 벼, 9월에는 누런 이삭, 10월에는 볏단이 보인다. 가을에는 입구에 노란 국화가 피고 가을걷이 표어가 걸린다. 입구의 위치와 물길의 구조, 작물 배치와 농사 달력은 추정이다.
+
+Search for **Migok Farm** to face west across the Sariwon plain. Walk between the two planters and past the bicycle by the paddy. After the first two cross paths, an irrigation channel follows the lane on the left. Cross beside the sluices to reach the fields.
+
+[Photographs from Migok and field boundaries](NORTH_PHOTOS.md#migok) inform the scene. In Korean time, the rice plots show flooded rows of seedlings in May and June, green rice in July and August, gold ears in September and sheaves in October. Chrysanthemums and a harvest sign mark the entrance in autumn. The entrance position, hydraulic details, crop layout and calendar are estimates.
+
+### 고산과수종합농장 / Kosan Combined Fruit Farm
+
+**고산과수종합농장**을 찾으면 저수지 남동쪽의 농로가 만나는 곳에 도착한다. 붉은 엔진을 얹은 파란 경운기 뒤에는 녹색 짐칸이 달려 있다. 흰 지주 옆을 지나 나무 사이로 들어가면 키 낮은 가지에 달린 사과를 볼 수 있다. 봄에는 흰 꽃이 피고 여름에는 풋사과가 열린다. 9월부터 단풍이 들 무렵까지 길가에 쌓인 상자에 사과가 담긴다. 겨울에는 빈 상자 너머로 가지와 지지선이 드러난다.
+
+[농장 사진과 지도](NORTH_PHOTOS.md#kosan)를 바탕으로 사거리 주위 네 구역에 사과나무를 심었다. 64줄의 간격과 나무 수, 경운기와 상자의 자리, 수확 시기는 추정이다. 경운기는 주차된 모습만 볼 수 있다.
+
+Search for **Kosan Combined Fruit Farm** to reach the crossroads southeast of the reservoir. A red engine sits on a blue walking tractor hitched to a green trailer. Walk past the white posts and into the rows to see apples on the low branches. Spring flowers give way to green fruit. From September into the first autumn colours the ventilated crates hold apples. In winter the empty boxes sit against bare branches and support wires.
+
+The four plots around the junction follow [farm photographs and mapped lanes](NORTH_PHOTOS.md#kosan). The spacing of the 64 rows, tree counts, equipment positions and harvest dates are estimates. The tractor is a parked display.

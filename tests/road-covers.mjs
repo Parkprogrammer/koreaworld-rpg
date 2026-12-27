@@ -110,3 +110,11 @@ console.log('road-covers: PASS', { grates: gr, manholes: mh, vaults: vt });
   assert.equal(exitTiles(e, x => x + 2.6, () => null).length, 0, 'no paving');
   assert.equal(exitTiles(e, () => null, x => Math.abs(x) < .8 ? 1 : null)[0][6], 1.2, 'a narrow landing');
 }
+
+// yellow carpet at a crossing near a school: from the pad at the kerb to before the guide strip
+{
+  const { carpet } = await import('../public/props-ext/road-covers.js');
+  const pad = [.6, 0, 1, 0, 3, .6, 2.4], c = carpet(pad, () => 1);
+  assert.ok(Math.abs(c[0] - 1.2) < 1e-6 && c[4] === 8 && Math.abs(c[0] + c[5] / 2 - 2.1) < 1e-6 && c[1] < 1.012, 'under the tiles, off the strip');
+  assert.equal(carpet(pad, x => x < 1.5 ? 1 : null), null, 'no room');
+}

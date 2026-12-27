@@ -116,12 +116,21 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
-  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows)\.js$/.test(f)) {
+  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows|gyenam|yard|kitchen-gardens|kosan|beach|migok|chongjin-lake)\.js$/.test(f)) {
     // Share the compact geometry and rotated footprint builders.
     assert.deepEqual(imps, ['./north-display-kit.js']);
     const kit = await import('../public/app-ext/north-display-kit.js');
     assert.equal(typeof kit.workshop, 'function');
+    assert.equal(typeof kit.plotHeight, 'function');
     assert.equal(typeof kit.footprint, 'function');
+  } else if (f === 'public/app-ext/north-seafood.js') {
+    // The counter uses the two-person stall format and a rotated footprint.
+    assert.deepEqual(imps, ['./north-fair.js', './north-display-kit.js']);
+    assert.equal(typeof (await import('../public/app-ext/north-fair.js')).decodeKiosk, 'function');
+    assert.equal(typeof (await import('../public/app-ext/north-display-kit.js')).footprint, 'function');
+  } else if (f === 'public/app-ext/north-pohang.js' || f === 'public/app-ext/north-jangchon.js') {
+    assert.deepEqual(imps, ['./north-homes.js']);
+    assert.equal(typeof (await import('../' + f)).default, 'function');
   } else if (f === 'public/app-ext/north-fronts.js') {
     // The worker can decorate a mapped northern shop with the regional
     // building renderer and its lookup table. Both are public siblings.
@@ -129,8 +138,10 @@ for (const f of walk('public/app-ext')) {
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
   } else if (f === 'public/app-ext/north-world.js' || f === 'public/app-ext/north-homes.js') {
     // Both the optional map and its road worker share the bridge grades.
-    assert.deepEqual(imps, ['./north-spans.js']);
-    assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
+    // Only the map reads the lakebed, on entry to a single tile.
+    assert.deepEqual(imps, f.endsWith('north-world.js')
+      ? ['./north-spans.js', './north-chongjin-lakebed.js'] : ['./north-spans.js']);
+    for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
   } else if (f === 'public/app-ext/north-places.js' || f === 'public/app-ext/north-songdowon-aquarium.js') {
     // The aquarium and Kaeson share moving ranges, with separate paint.
     assert.deepEqual(imps, ['./north-orbit.js']);
@@ -234,9 +245,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/korea-stream.js') {
     // Lakes with islands: the only user of the polygon cutter, which stays out of the bundle with it.
     // the painted village, the mapped ground of a campus, the beaches and the ground of Jeju: they import nothing but the kit of public/nature
-    assert.deepEqual(imps, ['./earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', '../structs/korea-tunnels.js', '../nature/jeju-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/mudeung-ground.js']);
+    assert.deepEqual(imps, ['./earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', '../structs/trackside/page.js', '../structs/korea-tunnels.js', '../nature/jeju-ground.js', '../nature/halla-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/ulsan-ground.js', '../mountains/ground.js', '../nature/mudeung-ground.js']);
     assert.equal(typeof (await import('../public/app-ext/earcut.js')).default, 'function');
-  } else if (f === 'public/app-ext/crags.js') {
+  } else if (f === 'public/app-ext/crags.js' || f === 'public/app-ext/hyeongje-ground.js') {
     // Rock of the mountains: the one noise all of public/nature shares.
     assert.deepEqual(imps, ['../nature/kit.js']);
   } else if (f === 'public/app-ext/far-hills.js') {
@@ -251,9 +262,15 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/small-cockpit.js') {
     // Cockpit fittings of the light plane and the helicopter: the interior modelling kit and the switch panels.
     assert.deepEqual(imps, ['./interior-kit.js', './cockpit-panels.js']);
+  } else if (f === 'public/app-ext/block-watch.js') {
+    // The street clock owns the lifetime of the Gangnam renderer.
+    assert.deepEqual(imps, ['../lib/nearby.js', './block-draw.js']);
+    assert.match(rd(f), /import\('\.\/block-draw\.js'\)/);
+  } else if (f === 'public/app-ext/block-draw.js') {
+    assert.deepEqual(imps, ['./block-watch.js']);
   } else if (f === 'public/app-ext/car-draw.js') {
-    // Reads a material's numbers the way the joined blocks do.
-    assert.deepEqual(imps, ['./block-draw.js']);
+    // Reads a material's numbers the way the joined blocks do, and the planes of the view from the helper of the street boxes.
+    assert.deepEqual(imps, ['./block-watch.js', '../props-ext/view-cull.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Sounds and effects read the places and speeds of moving things from one module.
     assert.deepEqual(imps, ['./scene-movers.js']);

@@ -297,15 +297,17 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   // The abutment heights are fitted to the in-game terrain and viaducts.
   if (name === '마포대교') {
     sw1=1120;
-    Object.assign(decks[0],{D:21.7,sA:-75,yA:13.3,sa:90,sb:1260,sB:1448,yB:15.2,gA:.055,gB:.05});
+    Object.assign(decks[0],{D:21.7,sA:-75,yA:13.3,sa:90,sb:1260,sB:1448,yB:11.0,gA:.055,gB:+((21.7-11.0)/188).toFixed(4)});
   }
   if (name === '원효대교') {
     sw1=1240;
     // At the south seam the estimated crown is 16.0 m above datum.
     Object.assign(decks[0],{D:24,sA:-113,yA:16.1,sa:70,sb:1150,sB:1380,yB:28.6,gA:.054,gB:-.04,viaductB:true});
   }
+  // Jamsil railway bridge: the slab ends on the levee. Farther on it would cut the start of the ramp from the side road 12 m above it.
+  if (name === '잠실철교') Object.assign(decks[0], { sb:1176, sB:1204, yB:16.4, gB:.043 });
   if (name === '한강대교') Object.assign(decks[0], {
-    sA:-5, yA:17.1, sa:225, gA:.08, sb:820, sB:1071, yB:16, gB:4.2/57
+    sA:-5, yA:17.1, sa:225, gA:.08, sb:820, sB:1071, yB:17.7, gB:2.5/57
   });
   // Banpo: the south end joins two viaducts over Olympic-daero at their height, apply grade-banpo.mjs first (src/han-survey.js).
   // Hannam: both ends continue onto viaducts over the expressways. Mean A2
@@ -324,7 +326,7 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   // lane heights (28.0 m south, 31.5 m crown, 30.7 m north). Full profile
   // between the ends in src/han-geo.js.
   if (name === '성수대교') Object.assign(decks[0], {
-    D:31.3, yA:28, yB:30.7, gA:3.3/50, gB:.6/54, viaductA:true, viaductB:true
+    sA:5, sB:829, D:31.3, yA:28, yB:30.7, gA:3.3/50, gB:.6/54, viaductA:true, viaductB:true
   });
   // Cheongdam: line 7 runs on the lower deck. Level with the platforms of the park station north of the bridge (27.1 m,
   // public/rail), 7.4 m below the girders of the road. In the south it goes down at 3 % into the hill. Both estimated.

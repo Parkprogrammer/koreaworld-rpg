@@ -15,6 +15,10 @@
 //   ii.re.kr issue brief 12 of 2024-12-27; the police guideline of 2019 asks for them on roads of four lanes and more. Seoul has them at
 //   4,466 crossings (khan.co.kr/article/202612171037001). Which ones is not public: LAMP_SHARE of the signal junctions here, more on
 //   wide roads (estimates), the crossings of a junction alike. 872 faults were open in October 2026, four in five of them a dark lamp: LAMP_DARK (estimate).
+// Yellow carpets (옐로카펫, 2026-12-26), kind 8: the waiting place at a crossing near a school painted yellow, wide at the kerb and narrower behind,
+//   so that drivers see a child from far (mediahub.seoul.go.kr/archives/978318). Seoul laid some 100 a year from 2016 and 90 in 2025
+//   (archives/2013448). The real ones go up a wall behind, where there is a blank one; here only the floor is drawn (simplification). Which
+//   crossings have one is not public: CARPET_SHARE of those in the school zones (public/data/school-zones.json). Share and size are estimates.
 const R = 220, RLOW = 140, MAX = 4500, BMAX = 1200, GRATE = 25, HOLE = 45;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -25,6 +29,7 @@ import { restCanvas } from '../lib/canvas-rest.js';
 import { attachLevels } from '../app-ext/prop-levels.js';
 import { createLanePosts } from './lane-posts.js';
 import { wearProp } from '../app-ext/prop-wear.js';
+const inZone = (z, x, y) => { const dx = x - z[0], dy = y - z[1]; return Math.abs(dx * z[2] + dy * z[3]) < z[4] && Math.abs(-dx * z[3] + dy * z[2]) < z[5]; };
 
 // What the street light adds to a flat thing on the road after dark, the same as road.4.1.glsl gives the asphalt and its paint: a flat lift
 //   (streamer.setGroundFill) and a part that grows with how light the surface is. Without the second part white paint stayed as dark as the road.
@@ -67,6 +72,19 @@ export const LAMP_SHARE = .3, LAMP_SHARE_WIDE = .6, LAMP_DARK = .05, LAMP_ROAD =
 export function groundLamp([x, z, , yaw, , along, across]) {
   const back = along / 2 + .18; // 0.12 m behind the kerb line; the bollards stand behind it
   return [x - Math.cos(yaw) * back, z + Math.sin(yaw) * back, yaw, .1, Math.floor(across / .3 + 1e-6) * .3];
+}
+
+export const CARPET_SHARE = .4;
+// the carpet round one warning pad [x, z, y, yaw, kind 3, along, across]: [x, y, z, yaw, 8, along, across] or null. It begins 0.3 m behind the kerb
+//   with the pad and ends before the guide strip of the pavement, 2.1 m behind the kerb
+export function carpet([x, z, y, yaw, , along, across], paved) {
+  const dx = Math.cos(yaw), dz = -Math.sin(yaw), at = (a, b) => [x + dx * (a - along / 2) + dz * b, z + dz * (a - along / 2) - dx * b];
+  const W = Math.min(3.6, across + .8), L = 1.8;
+  for (const w of [W, across]) if ([[.1, .5], [L, .35]].every(([a, f]) => [-1, 0, 1].every(b => { const h = paved(...at(a, b * f * w)); return h != null && Math.abs(h - y) < .06; }))) {
+    const [cx, cz] = at(L / 2, 0);
+    return [cx, y + .006, cz, yaw, 8, L, w];
+  }
+  return null;
 }
 
 export function tactileEnd(bar, dir, paved, clear = () => true) {
@@ -151,7 +169,8 @@ export function coverSpots(w, seed) {
 
 export function createRoadCovers({ THREE }, scene) {
   const G = () => globalThis.__game, per = new Map(), o3 = new THREE.Object3D();
-  let mesh = null, bol = null, levels = null, posts = null, key = '', dead = 0, EX = null;
+  let mesh = null, bol = null, levels = null, posts = null, key = '', dead = 0, EX = null, zones = null;
+  fetch(new URL('data/school-zones.json', document.baseURI)).then(r => r.json()).then(a => { zones = a; }, () => { zones = []; });
   // subway exit points (public/data/subway-stations.json): a guide strip stops short of an exit structure (its walls are not solid colliders)
   fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => {
     const o = G()?.manifest?.origin || { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 }, M = new Map();
@@ -175,7 +194,7 @@ export function createRoadCovers({ THREE }, scene) {
     const k = tx + ',' + tz;
     if (per.has(k)) return per.get(k);
     const g = G(), st = g.streamer;
-    if (!st.isChunkLoaded?.(tx, tz) || !EX) return null;
+    if (!st.isChunkLoaded?.(tx, tz) || !EX || !zones) return null;
     if (!job) { job = { k, it: coversGen(tx, tz) }; setTimeout(pump, 0); }
     return null;
   }
@@ -242,6 +261,7 @@ export function createRoadCovers({ THREE }, scene) {
       for (const bar of bars) for (const dir of (yield, [-1, 1])) for (const [x, z, y, yaw, kind, a, b] of tactileEnd(bar, dir, paved, (x, z) => !coll.hits?.({ x, z }, .45) && !nearExit(x, z)) || []) {
         if (x < tx * 500 || x >= tx * 500 + 500 || z < tz * 500 || z >= tz * 500 + 500) continue;
         out.push([x, y + .012, z, yaw, kind, a, b]);
+        if (kind === 3 && hash(Math.round(bar.x), Math.round(bar.z) + 5) < CARPET_SHARE && zones.some(q => inZone(q, bar.x, bar.z)) && !(g.busStops?.stops || []).some(q => (q.x - x) ** 2 + (q.z - z) ** 2 < 49)) { const c = carpet([x, z, y, yaw, kind, a, b], paved); if (c) out.push(c); }
         if (kind === 3 && wide(bar)) {
           const [lx, lz, , la, lb] = groundLamp([x, z, y, yaw, kind, a, b]), ly = paved(lx, lz);
           if (ly != null && Math.abs(ly - y) < .1) out.push([lx, Math.max(ly, y) + .014, lz, yaw, 5, la, lb, bar]);
@@ -349,6 +369,13 @@ if (vK < .5 || valve) {
   low = frame > .5 ? .6 : bar * .45;
   c = mix(gap, mix(top * 1.1, rust, .35 * smoothstep(.45, .8, n)), steel);
   c = mix(c, vec3(.2, .195, .185) * (.75 + .5 * n), body);
+} else if (vK > 7.5) {
+  // yellow carpet: straight sides from the full width at the kerb to seven tenths behind, coated paving with its joints showing through, worn where people stand
+  if (abs(q.y) > vS.y * mix(.5, .35, vQ.x)) discard;
+  vec2 g = abs(fract(q / vec2(.2, .1)) - .5);
+  float joint = max(smoothstep(.47, .49, g.x), smoothstep(.45, .48, g.y)) * (1. - smoothstep(.004, .02, px));
+  c = vec3(.76, .47, .035) * (.82 + .26 * n) * (1. - .45 * joint);
+  c = mix(c, vec3(.2, .195, .185), .75 * smoothstep(.62, .8, n2(q * 3. + fract(vI) * 9.) * .7 + n * .3) + .12);
 } else if (vK > 4.5) {
   // ground lamp: steel frame, 0.3 m units with a joint between, a milky lens over rows of LEDs 25 mm apart (seen one by one only from close up)
   vec2 u = vec2(q.x, mod(q.y + vS.y * .5, .3) - .15), l = abs(u) - vec2(.036, .138), d = abs(fract(vec2(u.x, u.y) * 40.) - .5);
@@ -397,7 +424,7 @@ diffuseColor.rgb = c;
 if (vK < 6.5) totalEmissiveRadiance += lit * mix(1.5, 1., smoothstep(0., .01, uFill.g)) * (vK < 5.5 ? vec3(1.5, .03, .02) : vec3(.02, 1.1, .36));
 totalEmissiveRadiance += vK > 2.5 ? ${GROUND_NIGHT('c')} : uFill * (min(c / .17, vec3(1.)) + vec3(3., 2.9, 2.2) * c);`);
     };
-    mat.customProgramCacheKey = () => 'road-covers-v8';
+    mat.customProgramCacheKey = () => 'road-covers-v9';
     mesh = new THREE.InstancedMesh(geo, mat, MAX); mesh.name = 'road-covers'; mesh.frustumCulled = false; mesh.receiveShadow = true;
     mesh.onBeforeRender = relight;
   }

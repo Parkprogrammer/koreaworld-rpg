@@ -1,11 +1,11 @@
-// Bare granite on the mountains of the regions: where satellites see rock, the wood goes and the ground stands up as crags and fins that the 30 m elevation
+// Bare rock on the mountains of the regions: where satellites see rock, the wood goes and the ground stands up as crags and fins that the 30 m elevation
 //   model smooths away. Works on the heights and cover of a terrain tile (app-ext/korea-stream.js), so it costs no draw and no triangle.
 // Sources: rock on a 10 m grid from Copernicus Sentinel-2, lower beside mapped paths (OpenStreetMap, ODbL): scripts/nature/crags.py.
 //   ESTIMATED: how far a crag rises (about 8 m, up to 40 m in the middle of a great face), its notches.
 import { hash } from '../nature/kit.js';
 const { min, max, floor, sqrt } = Math;
 /** name: tiles (1 km) from tx0, tz0 to tx1, tz1 */
-export const PLACES = { wolchulsan: [-28, 308, -22, 313] };
+export const PLACES = { gayasan: [97, 190, 104, 197], juwangsan: [189, 127, 196, 131], palyeongsan: [37, 324, 42, 330], seoraksan: [122, -73, 136, -55], wolchulsan: [-28, 308, -22, 313], woraksan: [96, 72, 102, 79] };
 export const place = (tx, tz) => Object.keys(PLACES).find(k => { const [a, b, c, d] = PLACES[k]; return tx >= a && tz >= b && tx <= c && tz <= d; });
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 /** The rock of a place: { ...file, s: 0 to 7 for each cell }. '!' and two characters stand for a run of characters without rock */

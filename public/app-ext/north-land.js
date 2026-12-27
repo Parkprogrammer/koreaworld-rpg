@@ -57,11 +57,16 @@ export function createRelief({ scene, horizon, field, surf, build, segment, hook
   function swap(p) {
     const h = horizon();
     if (active) {
+      // Both shapes were made for this patch alone: their numbers leave memory now, and nothing is read back from disk
+      // for a shape that will not be drawn again (a flight swaps patches every few seconds).
+      const gone = globalThis.__koopRest?.discard;
       scene.remove(active.mesh);
+      gone?.(active.mesh.geometry);
       active.mesh.geometry.dispose();
       active.mat.dispose();
       if (active.water) {
         scene.remove(active.water.mesh);
+        gone?.(active.water.mesh.geometry);
         active.water.mesh.geometry.dispose();
       }
       for (const q of active.replaced) if (!p?.replaced.has(q)) apply(h, q, h.qC[q] >= 4);
@@ -339,6 +344,14 @@ function fishingSpot(i,t,seated){
   return {x:a+(x-a)*t-setback*Math.sin(yaw), z:b+(z-b)*t-setback*Math.cos(yaw), yaw, seated};
 }
 export const pierSpots=[fishingSpot(30,.81,true),fishingSpot(21,.615,false)];
+
+// Centre the table on the widest seaward bay. The rim follows the
+// mapped quay. Its use as a seafood stall and the setback are estimates.
+export function seafoodBay(){
+  const [a,b]=pierRim[23],[u,v]=pierRim[24];
+  const angle=Math.atan2(v-b,u-a);
+  return {x:(a+u)/2-1.75*Math.sin(angle),z:(b+v)/2+1.75*Math.cos(angle),angle};
+}
 
 export function shoreDeck(sites) {
   const line = sites.find(p => p.key === 'walkway'), pier = sites.find(p => p.key === 'wonsan');

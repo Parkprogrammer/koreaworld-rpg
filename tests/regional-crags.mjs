@@ -9,11 +9,11 @@ for (const [k, [a, b, c, d]] of Object.entries(PLACES)) {
   const D = decode(JSON.parse(readFileSync(new URL(`crags-${k}.json`, dir)))), n = 105; assert.equal(D.s.length, D.nx * D.nz); assert(D.x % 10 === 0 && D.z % 10 === 0, 'on the grid of the terrain');
   assert(a * 1000 <= D.x && b * 1000 <= D.z && c * 1000 + 1020 >= D.x + D.nx * 10 && d * 1000 + 1020 >= D.z + D.nz * 10, 'the tiles hold the whole place'); assert.equal(place(a, b), k); assert.equal(place(a - 1, b), undefined);
   for (let q = 0; q < D.s.length; q += 7) { const [up, kind] = crag(D, q % D.nx, Math.floor(q / D.nx)); assert(up >= 0 && up < 50 && [0, 5, 12].includes(kind)); }
-  const tile = (tx, tz, kind = 1, y = 400) => { const h = new Float32Array(n * n).fill(y), v = new Uint8Array(n * n).fill(kind); paint(D, tx * 1000 - 20, tz * 1000 - 20, n, 10, h, v); return { h, v }; };
+  const tile = (tx, tz, kind = 1, y = D.low + 100) => { const h = new Float32Array(n * n).fill(y), v = new Uint8Array(n * n).fill(kind); paint(D, tx * 1000 - 20, tz * 1000 - 20, n, 10, h, v); return { h, v }; };
   const count = new Map(); D.s.forEach((v, q) => { if (v > 3) { const at = Math.floor((D.x + q % D.nx * 10) / 1000) + ',' + Math.floor((D.z + Math.floor(q / D.nx) * 10) / 1000); count.set(at, (count.get(at) || 0) + 1); } });
   const [tx, tz] = [...count].filter(([t]) => place(...t.split(',').map(Number))).sort((p, q) => q[1] - p[1])[0][0].split(',').map(Number), A = tile(tx, tz), B = tile(tx + 1, tz);
   for (let j = 0; j < n; j++) for (let i = 0; i < 5; i++) { assert.equal(A.h[j * n + 100 + i], B.h[j * n + i], 'seam of two tiles'); assert.equal(A.v[j * n + 100 + i], B.v[j * n + i]); }
-  assert(A.v.includes(12) && A.v.includes(5), k); for (const s of [3, 11, 0]) { const t = tile(tx, tz, s); assert(t.v.every(v => v === s) && t.h.every(v => v === 400), 'water, fields and towns stay'); }
+  assert(A.v.includes(12) && A.v.includes(5), k); for (const s of [3, 11, 0]) { const t = tile(tx, tz, s); assert(t.v.every(v => v === s) && t.h.every(v => v === D.low + 100), 'water, fields and towns stay'); }
   assert(tile(tx, tz, 1, D.low - 1).h.every(v => v === D.low - 1), 'low ground stays');
 }
 { // mapped peaks of Wolchulsan (OpenStreetMap) have rock beside them

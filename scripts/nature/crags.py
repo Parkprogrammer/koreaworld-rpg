@@ -1,8 +1,10 @@
-"""Bare granite on the mountains, for public/app-ext/crags.js. Run: python scripts/nature/crags.py [name]   (pip: numpy, rasterio, scipy)
+"""Bare rock on the mountains, for public/app-ext/crags.js. Run: python scripts/nature/crags.py [name]   (pip: numpy, rasterio, scipy)
 
 Rock is told from wood by NDVI in the median of the clearest Copernicus Sentinel-2 L2A scenes (10 m, free and open), May to October. Only the class is
 stored, 0 to 7, on the 10 m grid of the terrain tiles, two cells in a character. Mapped paths (raw/osm/crag-paths.json, OpenStreetMap, ODbL) stay passable:
-the rock is lower within 12 m of them, and there is none round mapped buildings. Another mountain is one more line in PLACES, plus its paths and
+the rock is lower within 12 m of them, and there is none round mapped buildings. Another mountain is one more line in PLACES, worth it where rock faces are
+wider than about 30 m (tried and left out: Dalmasan, Duryunsan, Daedunsan, Songnisan, Geumjeongsan, Hwangmaesan. Compare with a
+satellite picture: quarries and summit stations look like rock too), plus its paths and
 buildings: {name: [[[lon, lat], ...], ...], name-buildings: [[lon, lat], ...]}."""
 import json, math, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -16,9 +18,15 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinat
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 COGS = 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/'
-# name: Sentinel-2 square, box (west, south, east, north), lowest height with rock in the game (fields and villages below it stay)
+# name: Sentinel-2 square, box (west, south, east, north), lowest height with rock in the game (fields and villages below it stay), NDVI where rock
+#   begins if not .70 (azalea scrub between the rocks of a high ridge)
 PLACES = {
     'wolchulsan': ('52/S/BD', (126.672, 34.742, 126.730, 34.790), 130),
+    'palyeongsan': ('52/S/CD', (127.40, 34.59, 127.46, 34.64), 150),
+    'seoraksan': ('52/S/DH', (128.37, 38.06, 128.53, 38.22), 250),
+    'gayasan': ('52/S/DE', (128.08, 35.79, 128.16, 35.85), 750, .62),
+    'juwangsan': ('52/S/EF', (129.13, 36.385, 129.21, 36.42), 270),
+    'woraksan': ('52/S/DF', (128.07, 36.85, 128.14, 36.91), 400),
 }
 CLOUD = [0, 1, 3, 8, 9, 10, 11]  # no data, saturated, cloud shadow, clouds, snow
 
@@ -53,7 +61,7 @@ def ground(lon, lat):
 
 
 def bake(name):
-    square, box, low = PLACES[name]
+    square, box, low, *green = PLACES[name]
     wide = (box[0] - .01, box[1] - .01, box[2] + .01, box[3] + .01)
 
     def cloud(scene):
@@ -85,7 +93,7 @@ def bake(name):
     e, n = transform('EPSG:4326', crs, (o['lon'] + X / o['kx']).ravel(), (o['lat'] - Z / o['kz']).ravel())
     col, row = ~at * (np.array(e), np.array(n))
     v = map_coordinates(ndvi, [row - .5, col - .5], order=1, mode='nearest').reshape(nz, nx)
-    s = np.clip((.70 - v) / .32, 0, 1)
+    s = np.clip(((green or [.70])[0] - v) / .32, 0, 1)
     y = ground(o['lon'] + X / o['kx'], o['lat'] - Z / o['kz'])
     dz, dx = np.gradient(gaussian_filter(y, 2), 10)
     steep = maximum_filter(np.hypot(dx, dz), 7)

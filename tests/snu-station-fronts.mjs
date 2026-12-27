@@ -7,6 +7,15 @@ import { decodeTerrainTile, decodeTerrainOverview } from '../src/chunk-format.js
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { nearBuilder } from '../scripts/lib/near-builder.mjs';
 import { crossingFronts } from '../scripts/snu-station/upper-fronts.mjs';
+import { sharosuFronts } from '../scripts/snu-station/sharosu-fronts.mjs';
+import { gwanakRoadFronts } from '../scripts/snu-station/gwanak-ro-fronts.mjs';
+import { bongcheonRoadFronts } from '../scripts/snu-station/bongcheon-ro-fronts.mjs';
+import { westFronts } from '../scripts/snu-station/west-fronts.mjs';
+import { windowBuildingSeed, windowUvOffset } from '../src/night-windows.js';
+// Existing curtain walls have a different room seed and collision record.
+// Changing a tower to opaque stone also silently changes how many people fit.
+const curtainWindows = { '-5_18/583': 544, '-5_18/586': 336, '-6_18/39': 560 };
+const profiles = { ...crossingFronts, ...sharosuFronts, ...gwanakRoadFronts, ...bongcheonRoadFronts, ...westFronts };
 import { AREAS, buildingsOf, centre } from '../scripts/snu-station/build.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url));
@@ -16,7 +25,7 @@ const manifest = json('public/chunks/manifest.json');
 const rows = AREAS.flatMap(a => json('data/snu-station/' + a + '.json').buildings).filter(b => b.frontage);
 const ids = new Set(rows.map(e => e.frontage));
 assert.equal(rows.length, ids.size, 'each building has its own profile');
-assert.deepEqual(ids, new Set(Object.keys(crossingFronts).map(Number)));
+assert.deepEqual(ids, new Set(Object.keys(profiles).map(Number)));
 assert.equal(json('public/data/building-colors.json').buildings.filter(b => ids.has(b.frontage)).length, ids.size);
 const fetch = globalThis.fetch;
 let data;
@@ -28,7 +37,7 @@ try {
 
 const build = await nearBuilder(manifest.grid, decodeTerrainOverview(buf(manifest.terrain.overview)), data);
 const byChunk = Object.groupBy(rows, r => r.id.split('/')[0]);
-let triangles = 0, size = 0;
+let triangles = 0, size = 0, fitted = 0;
 for (const [chunk, entries] of Object.entries(byChunk)) {
   const [x, z] = chunk.split('_').map(Number), key = [x, z].join(',');
   const tile = buf('chunks/' + manifest.chunks[key].file), dem = buf('chunks/height_' + Math.floor(x / 2) + '_' + Math.floor(z / 2) + '.bin');
@@ -40,19 +49,61 @@ for (const [chunk, entries] of Object.entries(byChunk)) {
   for (const e of entries) {
     const b = buildingsOf(chunk)[Number(e.id.split('/')[1])], p = b.pts;
     const faces = data.tables[20][e.frontage];
-    assert.deepEqual(faces, crossingFronts[e.frontage], e.id + ' stale table');
+    assert.deepEqual(faces, profiles[e.frontage], e.id + ' stale table');
     const row = data.bldgColors.find(b => (b[13] >>> 20) === e.frontage);
     const [cx, cz] = centre(p);
     const gc = sampleTri(ground.heights, ground.n, ground.n, ground.x0, ground.z0, ground.cell, cx, cz, ground.cover);
     assert.ok(Math.hypot(cx - row[0], cz - row[1]) < .05, e.id);
     assert.ok(e.estimated.includes('frontage') && e.source && e.windows);
-    assert.ok(row[12] % 1 > 0, e.id + ' missing window pattern');
+    const curtain = e.style === 'glass';
+    if (curtain) {
+      assert.equal(e.windows, 'curtain');
+      assert.equal(row[12], 4);
+    } else assert.ok(row[12] % 1 > 0, e.id + ' missing window pattern');
     const wall = loaded.coll.find(c => c.k === b.k && Math.hypot(centre(c.pts)[0] - cx, centre(c.pts)[1] - cz) < .1);
     assert.ok(wall && !wall.est && wall.win > 0, e.id + ' keep normal windows and roof');
+    if (e.id in curtainWindows) {
+      assert.ok(curtain && !wall.fl, e.id + ' original glazed hull');
+      assert.equal(wall.win, curtainWindows[e.id], e.id + ' original window count');
+      assert.ok(!loaded.coll.some(c => c.in && c.bx === wall.x0 && c.bz === wall.z0), e.id + ' no extra parapet');
+    }
     for (const [index, parts] of Object.entries(faces)) {
       const j = Number(index) * 2, k = (j + 2) % p.length;
       const L = Math.hypot(p[j] - p[k], p[j + 1] - p[k + 1]);
       assert.ok(L > 0 && parts.length > 0);
+      // Tall shops once lost the first row of windows, including every
+      // upper window of the two-storey corner house at 관악로14길 42.
+      const sill = wall.tops?.[index], roof = wall.top - .9;
+      if (curtain) {
+        const { pos, uv } = loaded.glass;
+        const topV = windowUvOffset(windowBuildingSeed(cx, cz), b.k !== 1 && b.k !== 2) + e.floors;
+        let span;
+        for (let n = 0; n < pos.length - 5; n += 3) {
+          if (Math.hypot(pos[n] - p[k], pos[n + 1] - roof, pos[n + 2] - p[k + 1]) > .055 ||
+              Math.hypot(pos[n + 3] - p[j], pos[n + 4] - roof, pos[n + 5] - p[j + 1]) > .055) continue;
+          const v = n / 3 * 2;
+          assert.equal(uv[v + 1], topV, e.id + ' night lighting seed and storeys');
+          assert.equal(uv[v + 3], topV);
+          span = uv[v] - uv[v + 2];
+          break;
+        }
+        assert.equal(span, Math.round(L / 1.6), e.id + ' full curtain glass bays');
+      }
+      if (!curtain && e.floors > 1 && (sill - gc) * e.floors >= 1.5 * (roof - gc) && roof - sill >= 1.2 * (e.floors - 1)) {
+        const { pos, uv } = loaded.wall;
+        const at = (i, j, y) => Math.hypot(pos[i] - p[j], pos[i + 1] - y, pos[i + 2] - p[j + 1]) < .055;
+        let found = false;
+        for (let i = 0; i < pos.length - 8; i += 3) {
+          if (!at(i, j, sill) || !at(i + 3, k, sill) || !at(i + 6, k, roof)) continue;
+          const v = i / 3 * 2 + 1;
+          assert.equal(uv[v + 4] - uv[v], e.floors - 1, e.n + ' upper storeys');
+          assert.ok(uv[v - 1] !== uv[v + 1], e.n + ' horizontal bays');
+          found = true;
+          break;
+        }
+        assert.ok(found, e.n + ' full window grid from sign to parapet');
+        fitted++;
+      }
       for (const [t, o, y, w, h, d, c] of parts) {
         assert.ok(w > 0 && w / 2 <= Math.min(t, 1 - t) * L + .003, e.id + ' past edge ' + index);
         assert.ok(y >= Math.max(4, (wall.tops?.[index] ?? 0) - gc) && h > 0 && y + h <= b.h + 2, e.id + ' storefront or skyline');
@@ -78,4 +129,5 @@ for (const [chunk, entries] of Object.entries(byChunk)) {
   triangles += extra;
   for (const [k, a] of Object.entries(loaded.det)) if (ArrayBuffer.isView(a)) size += a.byteLength - plain.det[k].byteLength;
 }
-console.log('snu-station fronts:', rows.length, 'buildings,', triangles, 'triangles,', size, 'bytes in the near mesh');
+assert.ok(fitted >= 7, 'sloped street coverage');
+console.log('snu-station fronts:', fitted, 'fitted elevations,', rows.length, 'buildings,', triangles, 'triangles,', size, 'bytes in the near mesh');

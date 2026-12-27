@@ -55,6 +55,33 @@ SONGDOWON_HEIGHT = {
 # https://www.bulkyo21.com/news/articleView.html?idxno=51670
 RYONGTONG_EAST = {'w1121007713': 6.0, 'w1121007720': 5.5, 'w1121007721': 6.0, 'w1121007722': 5.5}
 RYONGTONG_UPHILL = {'w1121007708': 5.0, 'w1121007709': 5.0, 'w1121007710': 6.5}
+# Three groups on each side of the seaward approach to Pohang Plaza.
+# The two leading drums show about thirteen horizontal bands. Step the
+# adjoining wings down as in the view from the crossing. Heights behind
+# them are estimates as well. Keep the wavy low podium at its own height.
+# https://koryogroup.com/travel-guide/chongjin-central-square-north-korea-travel-guide
+POHANG_ROWS = {
+    'w739667796': 40.5, 'w739667797': 37.5,
+    'w1150527798': 34.5, 'w739667799': 31.5,
+    'w1150527797': 34.5, 'w1150527796': 31.5,
+    'w1083515283': 40.5, 'w1083515284': 37.5, 'w1083515285': 37.5,
+    'w1150527803': 34.5, 'w1150527805': 31.5, 'w1150527804': 31.5,
+    'w1150527800': 34.5, 'w1150527802': 28.0, 'w1150527801': 31.5,
+    # A 125 m match behind the west row. Keep it below the front drum.
+    'w134112908': 34.5,
+}
+# Three lanes of one-storey houses and their adjoining sheds. The
+# end pair has the reverse order in OSM. Allow two storeys on the sides and
+# three beyond the southern road. Ridge heights and finish by type
+# estimated from the farm photographs at https://yle.fi/a/3-8860905
+JANGCHON_HOMES = {
+    **{f'w{i}': 5.0 for i in range(1248926313, 1248926371, 2)},
+    **{f'w{i}': 3.5 for i in range(1248926314, 1248926371, 2)},
+    'w1248926371': 3.5, 'w1248926372': 5.0,
+    **{f'w{i}': 8.5 for i in (627536922, 627536924, *range(627536926, 627536933),
+                              1248926373, 1248926374)},
+    **{f'w{i}': 11.5 for i in range(627536933, 627536936)},
+}
 # The ridge above Sungyang has no tall silhouette in the gate views.
 # The winter Sentinel-2 scenes do not resolve floors. Keep both footprints
 # and use low-rise estimates only in place of the high raster matches.
@@ -70,6 +97,12 @@ TOKWON_CAMPUS = {
     '666008f2-02f5-490d-af3d-a3928280f2c8': 5.0,
     'bbcd2539-eafb-4c75-ba34-d3d53451b4ed': 3.5,
 }
+# The low roof behind the playground and the narrow building across
+# the gate are silhouette estimates. See the Gyenam farm photographs.
+GYENAM_GATE = {'w588002140', 'w588002142'}
+# Separate service buildings from farmhouses (building=farm). At Gyenam
+# the livestock rows are single-storey even where the raster suggests towers.
+FARM_SHEDS = ('stable', 'cowshed', 'farm_auxiliary')
 INDUSTRY = re.compile('industrial|warehouse|factory|manufactur|barn|greenhouse|shed|창고|공장')
 CIVIC = re.compile('school|university|college|hospital|civic|government|public|religious|church|temple|cultural|학교|병원|대학|학원|도서관|극장|문화회관')
 BUSINESS = re.compile('commercial|retail|office|hotel|supermarket|kiosk|service|train_station|호텔|백화점|상점|시장')
@@ -86,7 +119,7 @@ def init():
 def kind_of(t, area, h):
     b = t.get('building', '')
     text = ' '.join([b, t.get('amenity', ''), t.get('name', '')])
-    if INDUSTRY.search(text):
+    if b in FARM_SHEDS or INDUSTRY.search(text):
         return 6
     if CIVIC.search(text):
         return 4
@@ -104,10 +137,23 @@ def height_of(t, area, estimated, prior, fid=None):
         return raw, 'height'
     if 0 < floors < 105:
         return floors * 3.1, 'floors'
+    if fid in GYENAM_GATE:
+        return 4.5, 'photoEstimate'
+    if t.get('building') in FARM_SHEDS:
+        return (4.5 if area >= 90 else 3.5), 'outbuilding'
     if t.get('building') in ('greenhouse', 'barn', 'shed', 'garage', 'garages'):
         return 3.5, 'outbuilding'
     if fid in SONGDOWON_HEIGHT:
         return SONGDOWON_HEIGHT[fid], 'photoEstimate'
+    if fid in POHANG_ROWS:
+        return POHANG_ROWS[fid], 'photoEstimate'
+    if fid in JANGCHON_HOMES and t.get('building') == 'yes':
+        return JANGCHON_HOMES[fid], 'photoEstimate'
+    # The 235 m strip west of the seafront has a 135 m global match.
+    # No comparable tower shadow in the 2025 or 2026 overhead views.
+    # Use the large-building fallback of its neighbours for this strip.
+    if fid == 'w104016147' and prior and prior > 24 and not estimated:
+        return 10, 'size'
     if estimated:
         return estimated, 'calibrated'
     if prior and prior > 24 and fid in TOKWON_CAMPUS:
@@ -290,6 +336,9 @@ def build(tile):
         color = ROOFS.get(t.get('roof:colour'))
         if method == 'photoEstimate' and fid in RYONGTONG_EAST and not t.get('roof:colour'):
             color = 8
+        lane = method == 'photoEstimate' and fid in JANGCHON_HOMES
+        if lane and not t.get('roof:colour'):
+            color = 6 if height >= 8.5 else 11
         seen = False
         for footprint in parts_of(polygons[i]):
             for part, elev, source in components(footprint, part_tree, parts, height, method):
@@ -334,7 +383,9 @@ def build(tile):
                             source = 'oldTownEstimate'
                         stats['darkTile'] += 1
                     if not roof:
-                        roof = 10 if elev > 35 else 4 if kind == 6 else 3 if size[i] > 130 else 5
+                        # Retain the previous light sheet fallback when reclassifying a farm row.
+                        metal = kind == 6 and t.get('building') not in ('stable', 'farm_auxiliary')
+                        roof = 10 if elev > 35 else 4 if metal else 3 if size[i] > 130 else 5
                     glass = t.get('building:material') == 'glass'
                     elev = min(max(elev, 3.5), 465)
                     code = round(2*elev) if elev <= 90 else 180 + round((elev-90)/5)
@@ -345,6 +396,8 @@ def build(tile):
                         village = density[0][v,u] >= .12 or density[1][v,u] < .50
                     shape = roof_form(t, size[i], elev, kind, roof, village)
                     estimated = not t.get('roof:shape')
+                    if lane and estimated:
+                        shape = 1
                     stats[('flatOrOther','gabled','hipped','barrel')[shape]] += 1
                     if not estimated:
                         stats['shapeTag'] += 1
