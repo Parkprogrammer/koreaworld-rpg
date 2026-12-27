@@ -40,7 +40,7 @@ test('catalog and pages match the same 264 non-Seoul stations', t => {
 });
 
 // Derive service days independently of the baker's local IDs and arrays.
-// Loop trains 1241–1246 return to their origin. These are not self journeys.
+// Loop trains 1241 through 1246 return to their origin. These are not self journeys.
 function callsFrom(id) {
   const calls = new Map();
   for (const [type, number, mask, , route] of source.trains) {
