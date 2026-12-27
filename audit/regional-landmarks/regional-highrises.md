@@ -1,17 +1,17 @@
-# 전국 고층 건물 31동 / 31 regional towers
+# 전국 고층 건물 27동 / 27 regional towers
 
 ![위는 초안, 아래는 수정안 / Draft above, revision below](regional-highrises-review.jpg)
 ![낮과 밤 / Day and night](regional-highrises.jpg)
 
-왼쪽부터 고양 백석동 2동, 파주 운정역 3동, 속초 동명항 1동, 청주 오창호수공원 7동, 대전 석봉동 3동, 광주 첨단지구 3동, 여수 웅천 2동, 울산 태화로터리 1동, 부산 용호만 4동이다. 사진은 각 지역 첫 동을 화면 높이에 맞춰 렌더링한 것이다. 지면 아래로 내려가는 기초도 보인다.
+왼쪽부터 고양 백석동 2동, 파주 운정역 3동, 속초 동명항 1동, 청주 오창호수공원 7동, 대전 석봉동 3동, 광주 첨단지구 3동, 여수 웅천 2동, 울산 태화로터리 1동, 송도 캠퍼스타운역 일대 5동이다. 사진은 각 지역 첫 동을 화면 높이에 맞춰 렌더링한 것이다. 지면 아래로 내려가는 기초도 보인다.
 
-Each column shows the first tower in a group, fitted to the frame including its foundation. Left to right are Goyang, Paju, Sokcho, Cheongju, Daejeon, Gwangju, Yeosu, Ulsan and Busan. Compare vertically within each column. A–G distinguish models on the map and do not denote official building numbers.
+Each column shows the first tower in a group, fitted to the frame including its foundation. Left to right are Goyang, Paju, Sokcho, Cheongju, Daejeon, Gwangju, Yeosu, Ulsan and Songdo. Compare vertically within each column. A–G distinguish models on the map and do not denote official building numbers.
 
 ## 검토와 수정 / Review
 
 초안은 높은 벽을 같은 창으로 채워 모서리가 흐려지고 밤에는 옥상이 사라졌다. 좁은 벽에 기둥을 세우고 층을 묶는 돌출 띠를 둘렀다. 해안의 경사진 프레임, 단차가 있는 상부, 이중 레일을 두른 개방형 옥상으로 윤곽을 구분했다. 옥상 설비에는 환기구를 추가하고 상부 띠와 현관 위에 빛을 넣었다.
 
-The draft lost corners in the window grid and the roof edge went dark at night. Projecting piers and floor bands break up the walls. Raked, stepped and double-rail crowns give the three profiles different outlines. The revised roofs have louvred plant rooms and light below the rail. The pictures use a fixed camera per pair in Three.js. The Yongho Bay A comparison also ran in Blender.
+The draft lost corners in the window grid and the roof edge went dark at night. Projecting piers and floor bands break up the walls. Raked, stepped and double-rail crowns give the three profiles different outlines. The revised roofs have louvred plant rooms and light below the rail. The pictures use a fixed camera per pair in Three.js.
 
 ## 근거와 한계 / Evidence and limits
 
