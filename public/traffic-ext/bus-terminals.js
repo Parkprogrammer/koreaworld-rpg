@@ -1,89 +1,124 @@
-// 전국 버스터미널 목록을 필요한 시도만 받아 고속버스 행선지에 붙인다 (번들 밖 모듈, bus-boarding.js가 고속버스 정류장에 섰을 때 처음 부른다).
-// 목록(index.json 약 2 KB)과 행선지가 있는 시도의 파일(시도마다 10 KB 아래)만 받고, 정류장을 떠나 release()가 불리면 모두 놓는다. 그리는 것은 없다.
-// Lazy loader of the terminal list: only the provinces that hold the current coach destinations, dropped again on release().
+// 전국 버스터미널 목록을 필요한 시도만 받아 고속버스 행선지에 붙인다.
+// Each visit owns its index, province requests and delayed retries.
 import { decode, provincesFor, tagPlaces } from './bus-terminals-core.js';
 
 const BASE = '../data/bus-terminals/';
-const read = (f, signal) => fetch(new URL(BASE + f, import.meta.url), { signal }).then(r => r.ok ? r.json() : null);
-const INDEX = 'index';
+const read = (file, signal) => fetch(new URL(BASE + file, import.meta.url), { signal })
+  .then(response => response.ok ? response.json() : null);
 
-/** get(filename, signal) resolves to a provincial page, the index, or null. */
-export function createTerminalPlaces(get = read) {
-  const pages = new Map(), pending = new Map(), attempts = new Map();
-  let index, last, all;
-
-  function cancel(slug) {
-    const request = pending.get(slug);
-    if (request) {
-      pending.delete(slug);
-      clearTimeout(request.timer);
-      request.abort();
-    }
-    attempts.delete(slug);
+// Each attempt owns its signal and deadline through JSON decoding.
+// The deadline also schedules recovery when a transport ignores abort.
+const REQUEST_MS = 6000;
+function load(get, file, parse, ready) {
+  let current, timer, delay = 1000, closed = false;
+  function retry() {
+    current = null;
+    timer = setTimeout(attempt, delay);
+    timer?.unref?.();
+    delay = Math.min(60000, delay * 4);
   }
-
-  // Retry only on another request for these destinations, never on a timer.
-  // A visit that ends while a file is decoding cannot overwrite a later one.
-  async function request(slug) {
-    const count = attempts.get(slug) || 0;
-    if (pending.has(slug) || count >= 2) return;
-    attempts.set(slug, count + 1);
-    const task = new AbortController();
-    pending.set(slug, task);
-    task.timer = setTimeout(() => {
-      if (pending.get(slug) === task) pending.delete(slug);
-      task.abort();
-    }, 6000);
-    task.timer.unref?.();
+  async function attempt() {
+    if (closed) return;
+    const job = current = new AbortController();
+    timer = setTimeout(() => {
+      if (job !== current) return;
+      retry();
+      job.abort();
+    }, REQUEST_MS);
+    timer?.unref?.();
+    let value;
     try {
-      const data = await get(slug + '.json', task.signal);
-      if (!data || pending.get(slug) !== task) return;
-      if (slug === INDEX) {
-        if (!Array.isArray(data.p)) return;
-        index = data;
-        if (last) prefetch(last);
-      } else {
-        const ko = index.p.find(p => p[0] === slug)?.[1] || '';
-        pages.set(slug, decode(data, ko));
-        all = null;
-      }
-    } catch {
-      // Keep the original, untagged destination selectable while offline.
-    } finally {
-      clearTimeout(task.timer);
-      if (pending.get(slug) === task) pending.delete(slug);
+      const data = await get(file, job.signal);
+      if (job === current && data) value = parse(data);
+    } catch { /* Offline, truncated or incompatible responses can retry during this visit. */ }
+    if (job !== current) return;
+    clearTimeout(timer);
+    if (value) ready(value);
+    else retry();
+  }
+  attempt();
+  return () => {
+    closed = true;
+    clearTimeout(timer);
+    const job = current;
+    current = null;
+    job?.abort();
+  };
+}
+
+function parseIndex(data) {
+  if (Array.isArray(data.p) && data.p.length && data.p.every(row =>
+    Array.isArray(row) && row.length >= 8 && typeof row[0] === 'string' &&
+    /^[a-z0-9-]+$/.test(row[0]) && typeof row[1] === 'string' &&
+    row.slice(4, 8).every(Number.isFinite) && row[4] <= row[6] && row[5] <= row[7])) return data;
+}
+
+function parseProvince(data, province) {
+  if (!Array.isArray(data.c) || !Array.isArray(data.t)) return;
+  const list = decode(data, province);
+  if (list.every(t => typeof t.name === 'string' && Number.isFinite(t.x) &&
+    Number.isFinite(t.z) && Array.isArray(t.coach) && Array.isArray(t.also))) return list;
+}
+
+/** get(file, signal) resolves to JSON or null. changed() refreshes an already open search. */
+export function createTerminalPlaces(get = read, changed = () => {}) {
+  let index, cancelIndex, all = [], last = [];
+  const sets = new Map();
+  const rebuild = () => { all = [...sets.values()].flatMap(entry => entry.rows); };
+
+  function reconcile(places) {
+    const needed = provincesFor(index, places);
+    let removed = false;
+    for (const [slug, entry] of sets) if (!needed.includes(slug)) {
+      entry.cancel();
+      sets.delete(slug);
+      removed = true;
+    }
+    if (removed) rebuild();
+    for (const slug of needed) {
+      if (sets.has(slug)) continue;
+      const province = index.p.find(p => p[0] === slug)[1];
+      const entry = { rows: [] };
+      sets.set(slug, entry);
+      entry.cancel = load(get, slug + '.json', data => parseProvince(data, province), rows => {
+        entry.rows = rows;
+        entry.loaded = true;
+        rebuild();
+        changed();
+      });
     }
   }
 
   function release() {
-    last = all = null;
-    for (const slug of pending.keys()) cancel(slug);
-    pages.clear();
-    attempts.clear();
+    cancelIndex?.();
+    for (const entry of sets.values()) entry.cancel();
+    sets.clear();
+    index = cancelIndex = null;
+    all = [];
+    last = [];
   }
 
+  // Warming the menu only loads its provinces. Keep matching work for
+  // the caller actually requesting the destination names.
   function prefetch(places) {
-    if (!places.length) return release();
-    last = places;
-    if (!index) return request(INDEX);
-    const needed = provincesFor(index, places);
-    for (const slug of pages.keys()) if (!needed.includes(slug)) {
-      pages.delete(slug);
-      all = null;
-    }
-    for (const slug of attempts.keys()) if (slug !== INDEX && !needed.includes(slug)) cancel(slug);
-    for (const slug of needed) if (!pages.get(slug)) request(slug);
+    if (!places.length) { release(); return; }
+    if (!index) {
+      last = places;
+      if (!cancelIndex) cancelIndex = load(get, 'index.json', parseIndex, data => {
+        index = data;
+        reconcile(last);
+        last = [];
+      });
+    } else reconcile(places);
   }
+
   return {
-    prefetch, release,
+    prefetch,
     tag(places) {
       prefetch(places);
-      if (!pages.size) return places;
-      // Preserve index order for ties across overlapping visits and
-      // out-of-order downloads. Flatten just once when opening the picker.
-      all ||= index.p.flatMap(([slug]) => pages.get(slug) || []);
       return all.length ? tagPlaces(places, all) : places;
     },
-    get loaded() { return [...pages.keys()]; },
+    release,
+    get loaded() { return [...sets].filter(([, entry]) => entry.loaded).map(([slug]) => slug); },
   };
 }

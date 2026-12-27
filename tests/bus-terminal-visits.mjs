@@ -16,62 +16,94 @@ const tagged=expected.filter(t=>t.words).length;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 assert.ok(slugs.length>=15 && tagged>400);
 
-for(const failIndex of [true,false]){
-  // A transient HTTP error at either level must not erase district aliases
-  // for the whole session. No background retry loop or new route requests.
-  const seen=new Map();
-  const loader=createTerminalPlaces(async file=>{
-    const count=(seen.get(file)||0)+1;
-    seen.set(file,count);
-    if(count===1 && (file==='index.json')===failIndex)return null;
-    return page(file);
-  });
-  loader.prefetch(destinations);
+// Advance real retry callbacks without waiting a second per failure.
+// A deadline from an old visit must never survive into the next one.
+const jobs = new Set();
+async function advance(count) {
+  assert.equal(jobs.size, count);
+  for (const job of [...jobs]) {
+    assert.equal(job.delay, 1000);
+    jobs.delete(job);
+    job.fn();
+  }
   await tick();
-  assert.equal(loader.loaded.length,0);
-  assert.deepEqual(names(loader.tag(destinations)),names(destinations));
-  await tick();
-  assert.deepEqual(names(loader.tag(destinations)),names(expected));
-  assert.equal(seen.get('index.json'),failIndex?2:1);
-  for(const id of slugs)assert.equal(seen.get(id+'.json'),failIndex?1:2);
-  const local=[destinations[0]];
-  loader.prefetch(local);
-  assert.deepEqual(loader.loaded,provincesFor(index,local));
-  loader.release();
-  assert.deepEqual(loader.loaded,[]);
 }
+const original = { setTimeout, clearTimeout };
+try {
+  globalThis.setTimeout = (fn, delay) => {
+    const job = { fn, delay };
+    jobs.add(job);
+    return job;
+  };
+  globalThis.clearTimeout = job => jobs.delete(job);
 
-{
-  const calls=[];
-  const loader=createTerminalPlaces((file,signal)=>new Promise(resolve=>calls.push({file,signal,resolve})));
-  const one=[destinations.find(p=>provincesFor(index,[p]).length===1)];
-  loader.prefetch(one);
-  calls[0].resolve(index);
-  await tick();
-  assert.equal(calls.length,2);
-  loader.release();
-  assert.ok(calls[1].signal.aborted);
-  loader.prefetch(one);
-  assert.equal(calls[2].file,calls[1].file);
-  calls[2].resolve(page(calls[2].file));
-  await tick();
-  const correct=loader.tag(one);
-  assert.ok(correct[0].words);
-  // A fetch that ignored AbortSignal must not replace the newer response.
-  calls[1].resolve({t:[],c:[]});
-  await tick();
-  assert.deepEqual(loader.tag(one),correct);
-  loader.release();
-}
-{
-  let attempts=0;
-  const loader=createTerminalPlaces(async()=>{attempts++;throw Error('offline');});
-  for(let i=0;i<8;i++){loader.tag(destinations);await tick();}
-  assert.equal(attempts,2);
-  loader.release();
-  loader.prefetch(destinations);
-  await tick();
-  assert.equal(attempts,3);
+  for(const failIndex of [true,false]){
+    // A transient HTTP error at either level must not erase district aliases
+    // for the whole session. One backoff per failed file, none after exit.
+    const seen=new Map();
+    const loader=createTerminalPlaces(async file=>{
+      const count=(seen.get(file)||0)+1;
+      seen.set(file,count);
+      if(count===1 && (file==='index.json')===failIndex)return null;
+      return page(file);
+    });
+    loader.prefetch(destinations);
+    await tick();
+    assert.equal(loader.loaded.length,0);
+    assert.deepEqual(names(loader.tag(destinations)),names(destinations));
+    await advance(failIndex ? 1 : slugs.length);
+    assert.deepEqual(names(loader.tag(destinations)),names(expected));
+    assert.equal(seen.get('index.json'),failIndex?2:1);
+    for(const id of slugs)assert.equal(seen.get(id+'.json'),failIndex?1:2);
+    const local=[destinations[0]];
+    loader.prefetch(local);
+    assert.deepEqual(loader.loaded,provincesFor(index,local));
+    loader.release();
+    assert.deepEqual(loader.loaded,[]);
+  }
+
+  {
+    const calls=[];
+    const loader=createTerminalPlaces((file,signal)=>new Promise(resolve=>calls.push({file,signal,resolve})));
+    const one=[destinations.find(p=>provincesFor(index,[p]).length===1)];
+    loader.prefetch(one);
+    calls[0].resolve(index);
+    await tick();
+    assert.equal(calls.length,2);
+    loader.release();
+    assert.ok(calls[1].signal.aborted);
+    loader.prefetch(one);
+    assert.equal(calls[2].file,'index.json','a new visit reloads the released index');
+    calls[2].resolve(index);
+    await tick();
+    assert.equal(calls[3].file,calls[1].file);
+    calls[3].resolve(page(calls[3].file));
+    await tick();
+    const correct=loader.tag(one);
+    assert.ok(correct[0].words);
+    // A fetch that ignored AbortSignal must not replace the newer response.
+    calls[1].resolve({t:[],c:[]});
+    await tick();
+    assert.deepEqual(loader.tag(one),correct);
+    loader.release();
+  }
+  {
+    let attempts=0;
+    const loader=createTerminalPlaces(async()=>{attempts++;throw Error('offline');});
+    for(let i=0;i<8;i++){loader.tag(destinations);await tick();}
+    assert.equal(attempts,1,'reading the same menu does not bypass backoff');
+    await advance(1);
+    assert.equal(attempts,2);
+    loader.release();
+    loader.prefetch(destinations);
+    await tick();
+    assert.equal(attempts,3);
+    loader.release();
+  }
+
+  assert.equal(jobs.size, 0);
+} finally {
+  Object.assign(globalThis, original);
 }
 
 // Reuse the very same graph and stop object. Walking away must cancel the
