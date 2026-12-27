@@ -2,6 +2,45 @@ import assert from 'node:assert/strict';
 import {checkHighrise} from './helpers/regional-highrise.mjs';
 import {make,mid,bayPts,BAY_L,AISLE} from '../public/props/terminal-bays.js';
 import {TERMINAL_BAYS} from '../public/props/terminal-bays-data.js';
+import {Box3,Triangle} from 'three';
+
+// The canopy tiles and posts follow the ground. Sweep them from 45 cm
+// below to 45 cm above the hall datum (the high side rises by 40 cm).
+// Test in each tile's frame so the rotation of the apron is respected.
+function checkShelters(group,boxes,rise=.45){
+  const parts=boxes.filter(q=>q.y+q.s[1]/2>4).map(({x,y,z,yaw,s})=>{
+    const centre={x:x+8706,y,z:z-266936};
+    const box=new Box3();
+    box.max.set(s[0]/2,s[1]/2+rise,s[2]/2);
+    box.min.copy(box.max).negate();
+    const radius=Math.hypot(s[0],s[2])/2;
+    const bound=box.clone();
+    bound.min.x=bound.min.z=-radius;
+    bound.max.x=bound.max.z=radius;
+    return {centre,yaw,box,bound:bound.translate(centre)};
+  });
+  assert.ok(parts.length>500);
+  let tested=0;
+  const up={x:0,y:1,z:0},t=new Triangle(),local=new Triangle(),bounds=new Box3();
+  group.traverse(o=>{
+    if(!o.isMesh)return;
+    const {attributes:{position},index}=o.geometry;
+    const transform=group.matrixWorld.clone().invert().multiply(o.matrixWorld);
+    const read=(v,j)=>v.fromBufferAttribute(position,index?index.getX(j):j).applyMatrix4(transform);
+    for(let i=0;i<(index??position).count;i+=3){
+      read(t.a,i);read(t.b,i+1);read(t.c,i+2);
+      bounds.setFromPoints([t.a,t.b,t.c]);
+      for(const {centre,yaw,box,bound} of parts){
+        if(!bounds.intersectsBox(bound))continue;
+        tested++;
+        local.copy(t);
+        for(const v of [local.a,local.b,local.c])v.sub(centre).applyAxisAngle(up,-yaw);
+        assert.ok(!box.intersectsTriangle(local),'canopy contact at '+[centre.x,centre.z,i/3]);
+      }
+    }
+  });
+  assert.ok(tested>0);
+}
 
 // Keep the entire mapped departure ring available, even without any
 // of the normal road and building exclusions. No coaches baked in.
@@ -43,7 +82,8 @@ await checkHighrise({
     for(let z=-52;z<-21;z+=.25)assert.ok(!blocked(.09,z,.58),'theatre aisle '+z);
     for(let x=-97;x<=97;x++)assert.ok(!blocked(x,-68,.72),'street '+x);
   },
-  visit({blocked,raycast,platformAt}){
+  visit({blocked,raycast,platformAt,group}){
+    checkShelters(group,deck.boxes);
     const roof=(a,d)=>41-raycast(a,d,41);
     assert.ok(Math.abs(roof(1,7)-19.67)<.02,'north nameplate');
     assert.ok(Math.abs(roof(1,14)-13.86)<.02,'horseshoe');

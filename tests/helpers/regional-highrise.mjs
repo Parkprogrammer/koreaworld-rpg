@@ -115,7 +115,7 @@ export async function checkHighrise({id,x,z,top,dem,axis=[1,0],replaced,bridge,n
         assert.equal(q.y,world.landmarkDemY[q.id]);
       }
       walk(blocked);
-      visit({blocked,raycast,platformAt});
+      visit({blocked,raycast,platformAt,group:e.nearGroup});
       const mat=[...e.glbMats].find(m=>m.emissiveMap);
       manager.setTod({id:'noon'});
       const day=mat.emissiveIntensity;

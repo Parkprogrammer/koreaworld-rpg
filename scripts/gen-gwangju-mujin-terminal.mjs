@@ -190,6 +190,12 @@ function concourse(){
       const c=(j+.5)/n,w=Math.min(1.58/L,.32/n),u=j/n,v=(j+1)/n;
       beam(p(u,-.58,.15),p(u,5.93,.15),.181,tin);
       band(u,u+.1/L,-.3,5.83,.284,smoke);
+      // The separate platform system brings roof tiles under the eave.
+      // Support this edge at the mullions, clear of both doors and tiles.
+      if(!front){
+        beam(p(u,-.66,1.04),p(u,deck-.53,1.04),.29,tin);
+        beam(p(u,3.92,1.04),p(u,deck-.53,.22),.115,slate);
+      }
       if(L/n<4)continue;
       band(c-w,c+w,-.37,3.55,.11,ink);
       lamp(band,c-w+.09/L,c-.039/L,.02,3.29,.13,front?'lobby':'glass');
@@ -250,7 +256,7 @@ function galleries(){
     else rim(0,1);
     const n=Math.max(1,Math.ceil(L/10));
     for(let j=0;j<n;j++){
-      if(i>=19&&i<=27)continue;
+      if(i<13||i>32||(i>=19&&i<=27))continue;
       const c=(j+.43)/n;
       beam(p(c,-.66,-.7),p(c,deck-.53,-.7),.29,tin);
       beam(p(c,3.92,-.7),p(c,deck-.53,-2.36),.115,slate);
@@ -642,14 +648,16 @@ function endLights(){
 function soffits(){
   edges(b,hall,(i,L,p,band)=>{
     if(i===22||i===23||L<4)return;
+    // At the rear, end the full-depth beams short of the coach canopy.
+    const span=i<13||i>32?1.28:2.96;
     const n=Math.ceil(L/6.87);
     for(let j=0;j<n;j++){
       const q=j/n;
       const l=q+.18/L,r=q+.39/L;
-      band(l,r,5.5,5.88,2.96,slate);
-      quad(p(l,5.5,0),p(l,5.5,2.96),p(r,5.5,2.96),p(r,5.5,0),tin);
+      band(l,r,5.5,5.88,span,slate);
+      quad(p(l,5.5,0),p(l,5.5,span),p(r,5.5,span),p(r,5.5,0),tin);
       for(const u of [l,r]){
-        quad(p(u,5.5,0),p(u,5.5,2.96),p(u,5.89,2.96),p(u,5.89,0),slate);
+        quad(p(u,5.5,0),p(u,5.5,span),p(u,5.89,span),p(u,5.89,0),slate);
       }
     }
   });
