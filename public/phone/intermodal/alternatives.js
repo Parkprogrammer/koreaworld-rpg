@@ -45,6 +45,7 @@ function directCall({ offset, entries, rows }, from, to) {
 function connectedPairs(graph, query, origins, pairs) {
   const { n, rows, paths, offset, entries } = graph;
   const { transfers = 2, mode = 'any', maxWalk = 750 } = query;
+  if (!Number.isInteger(transfers) || transfers < 0 || transfers > 3) throw RangeError('Invalid journey');
   const sources = new Uint16Array(n);
   origins.forEach(({ id }, index) => { sources[id] = 1 << index; });
   const board = sources.slice();

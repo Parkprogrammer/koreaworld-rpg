@@ -120,6 +120,7 @@ const services = [line(0, 2, 0), line(3, 5, 20), line(5, 14, 40),
 services[1].calls = [3, 0, 0, 5, 8, 8, 5, 10, 10];
 const busy = prepare(crowded, [services]);
 const two = { ...query, transfers: 2, maxWalk: 100 };
+assert.throws(() => alternatives(crowded, busy, { ...two, transfers: Infinity }), RangeError);
 assert.deepEqual(alternatives(crowded, busy, two).map(x => x.to), [14]);
 assert.deepEqual(alternatives(crowded, busy, { ...two, maxWalk: 99 }), []);
 assert.deepEqual(alternatives(crowded, busy, { ...two, transfers: 1 }), []);
