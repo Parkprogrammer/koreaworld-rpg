@@ -53,8 +53,30 @@ try {
     assert.ok(!requests.some(p=>p.includes('rail-transfer')),'not requested at boot');
     const dialog = page.locator('#rail-transfer-directory');
     const open = ()=>page.evaluate(()=>window.planner());
+    await page.evaluate(()=>{
+      window.here={x:(126.83038-126.978)*88237.38,z:(37.5665-33.32272)*110950};
+    });
+    await open();
+    const access = dialog.locator('.rail-access');
+    const km = (await access.locator('strong').innerText()).match(/([\d.]+) km$/);
+    assert.ok(km && Number(km[1])>100,'a station on the mainland is far from Jeju');
+    assert.match(await access.innerText(),locale==='ko'?/도보와 배편/:/walks and ferries/);
+    assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.evaluate(()=>{
+      const distance=s=>Math.hypot(s.x-window.here.x,s.z-window.here.z);
+      const home=window.rail.stations.slice().sort((a,b)=>distance(a)-distance(b))[0];
+      Object.assign(window.here,{x:home.x,z:home.z});
+    });
+    await dialog.locator('.rail-access strong').filter({hasText:/ 0 m$/}).waitFor();
+    await dialog.locator('.md-header button').click();
+    await dialog.waitFor({state:'detached'});
+    await page.evaluate(()=>{
+      const station=window.rail.stations.find(s=>s.name==='문경');
+      window.here={x:station.x,z:station.z};
+    });
     await open();
     await open();
+    assert.match(await access.innerText(),/ 0 m/);
     assert.equal(await dialog.count(),1);
     const search = dialog.locator('input[type=search]');
     await search.fill(locale==='ko'?'벌교역':'Beolgyo');
@@ -77,7 +99,16 @@ try {
       const [kind,x,z,name] = await page.evaluate(()=>window.calls.at(-1));
       assert.equal(kind,'travel');
       if (i===0) assert.deepEqual([x,z,name],initial.slice(1));
-      if (i===n-1) assert.equal(name,'벌교');
+      if (i===n-1) {
+        assert.equal(name,'벌교');
+        // Reopen just outside the station, then move inside. The first
+        // request did not complete a journey until the position changed.
+        await page.evaluate(pos=>{window.here=pos;},{x:x+251,z});
+        await open();
+        assert.equal(await controls.count(),2);
+        await dialog.locator('.md-header button').click();
+        await dialog.waitFor({state:'detached'});
+      }
       await page.evaluate(pos=>{window.here=pos;},{x,z});
     }
     await open();

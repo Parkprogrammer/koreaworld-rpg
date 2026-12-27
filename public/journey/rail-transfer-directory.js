@@ -27,11 +27,27 @@ function segment(root,leg,index,total,target) {
 }
 
 function mount(view,options,rail) {
-  const {dialog,status} = view;
+  const {dialog,status,controller} = view;
+  dialog.style.overflowWrap = 'anywhere';
+  dialog.style.wordBreak = 'keep-all';
+  status.style.margin = '8px 0 2px';
   const picker = stationPicker(rail.stations,options.position,window.__i18n);
   const saved = readPlan(rail);
   let start = saved?.route.start || picker.nearest, end = saved?.route.end;
   let fast = !!saved?.route.fast;
+  const access = element('div',dialog,null,'rail-access');
+  const distance = element('strong',access);
+  element('small',access,tr('도보와 배편 등 역까지의 이동 시간은 제외됩니다.'));
+  function updateDistance() {
+    const metres = Math.hypot(start.x-options.position.x,start.z-options.position.z);
+    const units = metres<1000 ? Math.round(metres)+' m' : (metres/1000).toFixed(1)+' km';
+    const text = tr('출발역까지 직선거리')+' '+units;
+    if (distance.textContent!==text) distance.textContent=text;
+  }
+  // A player may be moving in a vehicle while planning. Only the open
+  // dialog reads live coordinates, never a global update or simulation tick.
+  const timer = setInterval(()=>{ if (dialog.open && !document.hidden) updateDistance(); },1000);
+  controller.signal.addEventListener('abort',()=>clearInterval(timer),{once:true});
   const controls = element('div',dialog,null,'md-filters');
   const origin = button(controls,'',()=>choose(true));
   const destination = button(controls,'',()=>choose(false));
@@ -56,8 +72,11 @@ function mount(view,options,rail) {
   const body = element('div',dialog);
   element('small',dialog,tr('게임 내 추정 시간입니다. 실제 열차 시간표나 승차권 정보가 아닙니다.'));
   function endpoints() {
-    origin.textContent = tr('출발역')+' / '+displayStation(start);
-    destination.textContent = tr('도착역')+' / '+(end ? displayStation(end) : tr('역 선택'));
+    origin.textContent = tr('출발역');
+    element('small',origin,displayStation(start));
+    destination.textContent = tr('도착역');
+    element('small',destination,end ? displayStation(end) : tr('역 선택'));
+    updateDistance();
     swap.disabled = clear.disabled = !end;
   }
   function choose(from) {
@@ -100,7 +119,7 @@ function mount(view,options,rail) {
     cursor = next.index;
     const saved = savePlan(route,cursor);
     const transfers = route.legs.length-1;
-    status.textContent = (transfers ? tr('환승')+' '+transfers : tr('직통'))+' / '+tr('예상 소요 시간')+' '+time(route.seconds);
+    status.textContent = (transfers ? tr('환승')+' '+transfers : tr('직통'))+' / '+tr('철도 예상 시간')+' '+time(route.seconds);
     body.replaceChildren();
     element('small',body,tr('첫 탑승 준비')+' '+time(route.access)+
       (transfers?' / '+tr('환승 대기')+' '+time(route.transfer)+' × '+transfers:''));

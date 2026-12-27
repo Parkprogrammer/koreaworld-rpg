@@ -59,6 +59,13 @@ for (const fast of [false,true]) {
     assert.equal(restored.route.fast,fast);
     assert.equal(restored.index,index);
     assert.equal(nextTarget(restored.route,index,outside).index,index);
+    if (index===route.legs.length) {
+      const edge = {x:to.x+STAMP_R+1,z:to.z};
+      const approaching = nextTarget(restored.route,index,edge);
+      assert.equal(approaching.stop.name,to.name);
+      assert.equal(approaching.index,index);
+      assert.equal(nextTarget(restored.route,index,{...edge,x:to.x+STAMP_R-1}).stop,undefined);
+    }
     const next = nextTarget(restored.route,index,place);
     assert.equal(next.index,++index);
     assert.equal(next.stop?.name,route.legs[index-1]?.to.name);

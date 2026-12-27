@@ -34,7 +34,7 @@ const script = [
 ].join('\n');
 const labels = JSON.parse(read('public/i18n/en.json'));
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
-const lazy = /\/journey\/(?:rail-transfer-|connection-|heritage-directory\.js|market-directory\.js|tree-directory\.js|itinerary-directory\.js)|\/data\/(?:connection-local|heritage-local|market-directory)/;
+const lazy = /\/journey\/(?:district-tour-|rail-transfer-|connection-|heritage-directory\.js|market-directory\.js|tree-directory\.js|itinerary-directory\.js)|\/data\/(?:connection-local|heritage-local|market-directory)/;
 
 async function check(en) {
   const page = await browser.newPage({isMobile:true,hasTouch:true,viewport:en?{width:390,height:844}:{width:320,height:568}});
@@ -48,6 +48,64 @@ async function check(en) {
   const rail = page.locator('#rail-transfer-directory');
   const counts = ()=>page.evaluate(()=>({...window.calls}));
   const mount = ()=>page.evaluate(()=>window.mount());
+  async function mountLocalized() {
+    await page.addScriptTag({url:'/i18n/i18n.js'});
+    if (en) await page.evaluate(()=>window.__i18n.enable());
+    await mount();
+  }
+  async function circuit() {
+    const dialog = page.locator('#district-tour-directory');
+    const modules = ()=>requests.filter(p=>p.includes('/district-tour-'));
+    const first = '암태도 기동삼거리 정류장', id = 'district:전남 신안군';
+    const destination = ()=>page.evaluate(()=>window.__game.map.dest);
+    async function choose(action) {
+      await button('시군 순환 코스').click();
+      const filters = dialog.locator('select');
+      await filters.first().selectOption('강원');
+      await dialog.getByRole('searchbox').fill(label(first));
+      assert.equal(await dialog.locator('article').count(),0,'wrong province');
+      await filters.first().selectOption('전남');
+      await filters.last().selectOption('done');
+      assert.equal(await dialog.locator('article').count(),0);
+      await filters.last().selectOption('todo');
+      assert.equal(await dialog.locator('article').count(),1);
+      assert.equal(await dialog.locator('article strong').innerText(),label('전남 신안군'));
+      if (en) assert.doesNotMatch(await dialog.innerText(),/[가-힣]/);
+      assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await dialog.getByText(label(action),{exact:true}).click();
+      await dialog.waitFor({state:'detached'});
+    }
+    assert.deepEqual(modules(),[]);
+    await choose('첫 지점 표시');
+    const pin = await destination();
+    assert.equal(pin.label,first);
+    assert.equal(await page.evaluate(()=>window.cd.tour.active),null);
+    await page.evaluate(()=>{ window.__game.map.dest=null; });
+    await mount();
+    await choose('코스 시작');
+    assert.deepEqual(await destination(),pin);
+    assert.equal(await page.evaluate(()=>window.cd.tour.active.id),id);
+    assert.equal(await page.evaluate(({x,z})=>window.cd.checkTour(x,z).n,pin),1);
+    const next = await destination();
+    assert.equal(next.label,'암태도 송곡 정류장');
+    assert.equal(modules().filter(p=>p.endsWith('-data.js')).length,1);
+
+    // Restore through real localStorage. Only route resolution needs to load.
+    requests.length=0;
+    await page.reload({timeout:90000});
+    await page.waitForFunction(id=>window.cd?.tour.active?.id===id,id);
+    await mountLocalized();
+    assert.deepEqual(await page.evaluate(()=>window.cd.tour.got),[0]);
+    assert.equal(await button('시군 순환 코스').count(),0);
+    await page.evaluate(()=>{ window.__game.map.dest=null; });
+    await button('🧭 다음 정류장 표시').click();
+    assert.deepEqual(await destination(),next);
+    await button('🛑 투어 그만두기').click();
+    assert.equal(await page.evaluate(()=>window.cd.tour.saved.active),null);
+    await mount();
+    await button('시군 순환 코스').waitFor();
+    assert.deepEqual(modules().sort(),['/journey/district-tour-core.js','/journey/district-tour-data.js']);
+  }
   async function layout() {
     assert.equal(await section.count(),1);
     const metrics = await body.evaluate(el=>({
@@ -74,9 +132,7 @@ async function check(en) {
     await page.clock.setFixedTime(new Date('2026-12-12T10:00:00+09:00'));
     await page.goto('https://local.test/',{timeout:90000});
     assert.deepEqual(errors,[]);
-    await page.addScriptTag({url:'/i18n/i18n.js'});
-    if (en) await page.evaluate(()=>window.__i18n.enable());
-    await mount();
+    await mountLocalized();
     assert.deepEqual(errors,[]);
     assert.equal(await section.count(),1,'cities section picker');
     assert.equal(await section.inputValue(),'overview');
@@ -163,6 +219,7 @@ async function check(en) {
     await rail.waitFor({state:'detached'});
     assert.equal(requests.filter(p=>p.endsWith('/rail-transfer-directory.js')).length,1);
     assert.ok(!requests.some(p=>p.includes('/connection-local/')));
+    await circuit();
     assert.deepEqual(errors,[]);
     console.log('[PASS]',en?'en':'ko',sizes,{rides});
   } finally { release(); await page.close(); }
