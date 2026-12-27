@@ -601,7 +601,8 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   }
   // End walls are generated for the actual interchange. Leave a clear
   // opening at each signed threshold, including branch-to-branch changes.
-  const ends=new T.Group(),previews=new T.Group();
+  const ends=new T.Group(),previews=new T.Group(), eye=new T.Vector3(), ahead=new T.Vector3();
+  let fittings;
   platformRoom.add(ends);
   scene.add(previews);
   function clearEnds() {
@@ -619,26 +620,22 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   }
   function sideDoors(deck,doors) {
     clearEnds();
-    const walls=[], trim=[];
+    const walls=[];
     for (const side of [-1,1]) {
       const x=side*WALL;
       let last=0;
       function wall(to) {
         const d=to-last;
         if (d>.001) walls.push(architecture.endPanel(.15,4,d,x,y+1.85,edge-last-d/2),
-          [.18,.3,d,x,y+1.55,edge-last-d/2,stripe],[.19,.17,d,x,y+.1,edge-last-d/2,steel]);
+          [.172,.132,d,x,y+1.678,edge-last-d/2,stripe],[.17,.023,d,x,y+1.79,edge-last-d/2,stripe],
+          [.19,.16,d,x,y+.08,edge-last-d/2,0x40494c],[.2,.024,d,x,y+.174,edge-last-d/2,steel]);
       }
       const openings=doors.filter(p=>p.side===side).sort((a,b)=>a.inset-b.inset);
       for (const p of openings) {
-        const half=p.half,z=edge-p.inset, accent=Number.parseInt(p.line.color.slice(1),16);
+        const half=p.half,z=edge-p.inset;
         wall(p.inset-half);
         last=p.inset+half;
-        walls.push([.26,1.05,half*2,x,y+3.22,z,navy]);
-        for(const k of [-1,1]) {
-          walls.push([.22,2.76,.095,x,y+1.38,z+k*half,steel]);
-          trim.push([.045,2.64,.074,x-side*.13,y+1.32,z+k*half,accent]);
-        }
-        trim.push([.3,.06,2*half-.02,x,y+2.68,z,white]);
+        walls.push(architecture.endPanel(.15,1.12,half*2,x,y+3.29,z));
         const next=p.platform.next;
         const main=p.hint || p.line.name;
         const english=p.hint && next?.signEn ? next.signEn : p.hint ? '' : 'Transfer';
@@ -651,7 +648,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       wall(PLATFORM_SPAN);
     }
     mesh(ends,walls);
-    if (trim.length) mesh(ends,trim,lit);
+    fittings=architecture.fit(doors,ends,!!exitPost);
   }
   const branchStairs=path.branches.map(branch=>{
     const {link}=branch;
@@ -695,7 +692,15 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
     return part;
   }
   return {
-    scene,root,train,luggage,aim:departures?.aim || ((p,d)=>soft.aim(p.x,p.z,d.x,d.z)),tunnels,follow,entrance,sideDoors,departures,architecture,interior,platformRoom,readers,elevator,crowd,shadows,dashboard:coach.dashboard,view:coach.view,cabEye:coach.eye,
+    scene,root,train,luggage,aim:departures?.aim || ((p,d)=>soft.aim(p.x,p.z,d.x,d.z)),tunnels,follow,entrance,sideDoors,departures,architecture,interior,platformRoom,
+    // Lists the fittings near the eye in full. Both vectors are in the space of the world.
+    aimPlatform(from,to) {
+      if(!fittings || !platformRoom.visible) return;
+      platformRoom.worldToLocal(eye.copy(from));
+      ahead.copy(to).applyAxisAngle(platformRoom.up,-platformRoom.rotation.y);
+      fittings.aim(eye.x,eye.z,ahead.x,ahead.z);
+    },
+    readers,elevator,crowd,shadows,dashboard:coach.dashboard,view:coach.view,cabEye:coach.eye,
     pair(p) {
       if(!p.island) wall.visible=daylight.visible=false;
     },
