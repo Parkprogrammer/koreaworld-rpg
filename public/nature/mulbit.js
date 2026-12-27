@@ -48,6 +48,15 @@ export function sites(D, x, z, r, env) {
   return D.filter(s => hypot(s.x - x, s.z - z) < r + s.r).map(s => (/basin|stairs|channel/.test(s.k) ? { ...s, k: s.k + (wet ? '~' : '') + (sun ? '*' : ''), wet, sun } : s.k === 'stage' ? { ...s, k: show ? 'stage!' : 'stage', was: show ? 'stage' : 'stage!', show } : s));
 }
 
+// 윗면과 밑면은 각각 판이나 천막과 바닥에 닿는다. 사각 기둥의 네 면만 남긴다.
+function post(S, x, z, y, top, w, d, c) {
+  const a = x - w / 2, b = x + w / 2, p = z - d / 2, q = z + d / 2;
+  S.quad([a, y, q], [b, y, q], [b, top, q], [a, top, q], c);
+  S.quad([b, y, p], [a, y, p], [a, top, p], [b, top, p], c);
+  S.quad([a, y, p], [a, y, q], [a, top, q], [a, top, p], c);
+  S.quad([b, y, q], [b, y, p], [b, top, p], [b, top, q], c);
+}
+
 export function* build(site, env, out) {
   const F = out.far, N = out.near, H = env.H, kind = site.k.replace(/[^a-z]/g, ''), wet = site.wet;
   if (kind === 'stage') return yield* stage(site, out);
@@ -117,8 +126,8 @@ export function* build(site, env, out) {
       const [x, z] = at((s0 + s1) / 2, v1 - 1.2), L = 28.7 - v1; out.path(x + DIR[0] * SKEW * L / 2, z + DIR[1] * SKEW * L / 2, 0, YAW - PI / 2, [[0, y0 + .02], [L / 2, (y0 + (y1 + y2) / 2) / 2], [L, (y1 + y2) / 2]], (s1 - s0) / 2 - 1.2);
       // The two stone planes meet on a diagonal. Split the joints there too, or their middles hover above the stone.
       for (let k = compact ? 2 : 1; k < 6; k += compact ? 2 : 1) {
-        const q = k / 6, u = s0 + (s1 - s0) * q;
-        const seam = (f, side) => p(u + side * .018, y0 + .012 + f * (y2 - y0) + max(0, f - q) * (y1 - y2), v1 - 1.2 + f * L);
+        const q = k / 6, u = s0 + (s1 - s0) * q, foot = y0 + .02;
+        const seam = (f, side) => p(u + side * .018, foot + .012 + f * (y2 - foot) + max(0, f - q) * (y1 - y2), v1 - 1.2 + f * L);
         for (const [lo, hi] of [[0, q], [q, 1]]) N.quad(seam(lo, -1), seam(hi, -1), seam(hi, 1), seam(lo, 1), tint(JOINT, 1.28));
       }
       if (i & 1) for (let k = 0; k < 5; k++) {
@@ -134,7 +143,8 @@ export function* build(site, env, out) {
     const panel = (b - a) / (compact ? 1 : 6);
     for (let s = a; s < b - .1; s += panel) { const e = min(b, s + panel); for (let v = -30; v < -21; v += 2.375) top(F, s, e, v, v + 2.375, RIM, RIM, tint(WOOD, .88 + .2 * hash(s * 3, v * 3, 2))); }
     right(F, v0, a, b, FL - .05, FL - .05, RIM, RIM, tint(WOOD, .6)); left(F, -30, a, b, BASE - .4, BASE - .4, RIM, RIM, tint(WOOD, .55)); along(a, b, -30, v0, RIM);
-    for (let j = 1; j < 40; j++) {
+    // 강 쪽 마지막 줄눈은 마감판 아래에 가려진다.
+    for (let j = 1; j < 39; j++) {
       const v = -30 + j * .2375;
       top(N, a, b, v - .008, v + .008, RIM + .004, RIM + .004, GAP);
     }
@@ -152,7 +162,7 @@ export function* build(site, env, out) {
       const q = at(s, -28.6);
       for (const e of [-.9, 0, .9]) {
         out.solid(q[0] + DIR[0] * e, q[1] + DIR[1] * e, .36, RIM + .44);
-        if (e && !compact) F.box(u + e, RIM, -28.6, .26, .32, .47, DARK);
+        if (e && !compact) post(F, u + e, -28.6, RIM, RIM + .32, .26, .47, DARK);
       }
       const gap = compact ? 0 : .32;
       F.box(u, RIM + gap, -28.6, 2.6, .44 - gap, .55, tint(WOOD, 1.15), { top: tint(WOOD, 1.3), bottom: !compact });
@@ -180,34 +190,72 @@ export function* build(site, env, out) {
   for (const s of [LOW.s0, LOW.s1 - skew]) across(s, s + skew, v0, v1, FL);
   stars(131, 149, v0 + 1, v1 - 1, 30, FL + .012); yield;
   top(F, 128, 130, v0 - 1, v1 + 1, RIM, RIM, PALE); land(F, 128, v0 - 1, v1 + 1, BASE - .3, RIM, tint(PALE, .7)); river(F, 130, v0, v1, FL - .1, RIM, tint(PALE, .7)); across(128, 130, v0 - 1, v1 + 1, RIM);
-  for (const [w0, w1, e] of [[v0 - 1, v0, -1], [v1, v1 + 1, 1]]) { top(F, 128, FALL.s, w0, w1, RIM, RIM, PALE); (e < 0 ? left : right)(F, e < 0 ? w0 : w1, 128, FALL.s, BASE - .4, BASE - .4, RIM, RIM, tint(PALE, .7)); (e < 0 ? right : left)(F, e < 0 ? w1 : w0, 128, FALL.s, FL - .1, FL - .1, RIM, RIM, tint(PALE, .7)); along(128, FALL.s, w0, w1, RIM); }
-  for (const [w0, w1] of [[v0, FALL.v0], [FALL.v1, v1]]) land(F, FALL.s, w0, w1, FL - .1, RIM, tint(PALE, .7)); yield;
-  for (let i = 0; i < FALL.n; i++) { // a flight on either side to sit on, the water in the middle, two low walls between
-    const s = FALL.s + i * FALL.run, y = RIM - (i + 1) * FALL.drop, w = y - .16, e = s + FALL.run;
-    for (const [a, b] of [[v0 - 1, FALL.v0 - .5], [FALL.v1 + .5, v1 + 1]]) { for (let q = 0; q < 2; q++) top(F, s, e, a + (b - a) * q / 2, a + (b - a) * (q + 1) / 2, y, y, tint(GREY, h(i, a + q) * 1.08)); river(F, s, a, b, y - .1, y + FALL.drop, DARK); top(N, s + .04, s + .1, a, b, y + .005, y + .005, PALE); across(s, e, a, b, y); }
-    // Dark vertical joints interrupt the light nosings of the two seating terraces.
-    if (!compact) for (const m of [-22, 13]) {
-      top(N, s + .11, e, m - .025, m + .025, y + .008, y + .008, JOINT);
-      river(N, s + .008, m - .025, m + .025, y, y + FALL.drop, tint(JOINT, .75));
-    }
-    top(F, s, e, FALL.v0, FALL.v1, w, w, tint(wet ? WET : DARK, h(i, 5))); river(F, s, FALL.v0, FALL.v1, w - .1, i ? w + FALL.drop : FL, tint(wet ? WET : DARK, .8)); across(s, e, FALL.v0, FALL.v1, w);
-    for (const [k, m] of [[FALL.v0 - .5, FALL.v0], [FALL.v1, FALL.v1 + .5]]) { const t = y + .32; top(F, s, e, k, m, t, t, PALE); left(F, k, s, e, y - .1, y - .1, t, t, tint(PALE, .76)); right(F, m, s, e, w - .1, w - .1, t, t, tint(PALE, .76)); river(F, s, k, m, t - .05, t + FALL.drop, tint(PALE, .7)); across(s, e, k, m, t); }
-    left(F, v0 - 1, s, e, y - .9, y - 1, y, y, DARK); right(F, v1 + 1, s, e, y - .9, y - 1, y, y, DARK); yield;
+  const stone = tint(PALE, .965), first = RIM - FALL.drop;
+  // 넓은 횡단부가 s=130까지 이어진다. 모서리에서 두 번 포개지던 1m 폭의 윗면을 잘라낸다.
+  for (const [w0, w1, e] of [[v0 - 1, v0, -1], [v1, v1 + 1, 1]]) {
+    top(F, LOW.s0, FALL.s, w0, w1, RIM, RIM, PALE);
+    (e < 0 ? left : right)(F, e < 0 ? w0 : w1, 128, FALL.s, BASE - .4, first - 1, RIM, RIM, stone);
+    (e < 0 ? right : left)(F, e < 0 ? w1 : w0, LOW.s0, FALL.s, FL, FL, RIM, RIM, stone);
+    river(F, FALL.s, w0, w1, FL, RIM, stone);
+    along(128, FALL.s, w0, w1, RIM);
   }
-  { const s = FALL.s + FALL.n * FALL.run, y = RIM - FALL.n * FALL.drop; river(F, s, v0 - 1, v1 + 1, y - 1.4, y, DARK); }
+  yield;
+  const banks = [[v0 - 1, FALL.v0 - .5], [FALL.v1 + .5, v1 + 1]];
+  const walls = [[FALL.v0 - .5, FALL.v0], [FALL.v1, FALL.v1 + .5]];
+  const channelFace = mix(wet ? WET : DARK, stone, wet ? .48 : .62);
+  for (let i = 0; i < FALL.n; i++) {
+    const s = FALL.s + i * FALL.run, y = RIM - (i + 1) * FALL.drop, w = y - .16, e = s + FALL.run;
+    // 첫 관람 단은 수조 바닥에서 7cm만 내려간다. 밝은 돌의 끝단은 윗판과 한 평면에서 이어진다.
+    const high = i ? y + FALL.drop : FL;
+    for (const [a, b] of banks) {
+      top(F, s, e - .095, a, b, y, y, tint(GREY, h(i, a) * 1.08));
+      top(F, e - .095, e, a, b, y, y, PALE);
+      river(F, s, a, b, y, high, tint(stone, h(i, a)));
+      across(s, e, a, b, y);
+    }
+    if (!compact) for (const m of [-22, 13]) {
+      top(N, s, e, m - .025, m + .025, y + .008, y + .008, JOINT);
+      river(N, s + .008, m - .025, m + .025, y, high, tint(JOINT, 1.4));
+    }
+    top(F, s, e, FALL.v0, FALL.v1, w, w, tint(wet ? WET : DARK, h(i, 5)));
+    river(F, s, FALL.v0, FALL.v1, w, i ? w + FALL.drop : FL, channelFace);
+    across(s, e, FALL.v0, FALL.v1, w);
+    for (const [k, m] of walls) {
+      // 양쪽 칸막이 안쪽은 같은 낮은 수로 바닥에, 바깥쪽은 높은 관람 단에 닿는다.
+      const t = y + .32, l = k < FALL.v0 ? y : w, r = k < FALL.v0 ? w : y;
+      top(F, s, e, k, m, t, t, PALE);
+      left(F, k, s, e, l, l, t, t, stone);
+      right(F, m, s, e, r, r, t, t, stone);
+      if (i) river(F, s, k, m, t, t + FALL.drop, stone);
+      else land(F, s, k, m, FL, t, stone);
+      across(s, e, k, m, t);
+    }
+    // 양 측면은 연속된 경사 기단 위에 단마다 삼각형 하나만 얹는다.
+    F.tri(p(s, y, v0 - 1), p(e, y, v0 - 1), p(e, y - FALL.drop, v0 - 1), stone);
+    F.tri(p(s, y, v1 + 1), p(e, y - FALL.drop, v1 + 1), p(e, y, v1 + 1), stone);
+    yield;
+  }
+  const s = FALL.s + FALL.n * FALL.run, y = RIM - FALL.n * FALL.drop, end = y - FALL.drop;
+  left(F, v0 - 1, FALL.s, s, first - 1, end - 1, first, end, stone);
+  right(F, v1 + 1, FALL.s, s, first - 1, end - 1, first, end, stone);
+  // 마지막 단의 가운데는 물길을 막지 않고 칸막이 끝과 관람석을 각각 닫는다.
+  river(F, s, v0 - 1, v1 + 1, y - 1.4, y - .16, stone);
+  for (const [a, b] of banks) river(F, s, a, b, y - .16, y, stone);
+  for (const [k, m] of walls) river(F, s, k, m, y - .16, y + .32, stone);
 }
 
 // Tent runs from March to November share uprights. Keep the front and end posts at roof range even on a phone.
 function* shade(out, compact, start, count, pitch) {
   const F = out.far, N = out.near, mid = -25.15, rear = mid - 2.55, front = mid + 2.55;
-  const lo = RIM + 2.28, hi = lo + .23, cloth = [.93, .93, .9], edge = [.83, .85, .84];
+  const lo = RIM + 2.28, hi = lo + .23, pole = tint(WHITE, .88), cloth = [.93, .93, .9], edge = [.83, .85, .84];
   const x = i => start + SKEW * mid + pitch * i;
   for (let i = 0; i <= count; i++) {
     const u = x(i);
     for (const v of [rear, front]) {
       const foot = at(u - SKEW * v, v);
       const upright = compact && v === rear && i && i < count ? N : F;
-      upright.bar([u, RIM, v], [u, hi, v], .045, .045, compact ? 3 : 4, ZINC);
+      if (compact) upright.bar([u, RIM, v], [u, hi, v], .045, .045, 3, pole);
+      else post(F, u, v, RIM, hi, .074, .074, pole);
       out.solid(...foot, .07, hi);
       // Small knee braces under the hem. The corners of adjacent bays meet at a single post.
       if (compact) continue;

@@ -2,7 +2,7 @@
 // Run: node tests/sights-ttukseom.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { sculpt } from '../public/nature/kit.js';
+import { CAP, LOW, sculpt } from '../public/nature/kit.js';
 import * as N from '../public/nature/ttukseom.js';
 import * as S from '../public/sights/ttukseom.js';
 import { YARD, inside } from '../scripts/fit-ttukseom.mjs';
@@ -58,7 +58,7 @@ const run = (x, steer, o = {}) => { const r = S.rider(x), ev = []; let v = 0, ai
   assert.ok(H(8090, 4110) - H(8090, 4180) > 1.5, 'the square descends to the river');
   for (const low of [false, true]) {
     const env = { H, free: () => true, low, bare: low }, c = new ChunkCollider(), reg = c.solids = createSolids();
-    let count = 0;
+    let count = 0, core = 0;
     for (const s of sites) {
       const o = { far: sculpt(), near: sculpt(), coll: c.extra,
         solid(x, z, r, top) { c.extra.push({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, top, pts: new Float32Array([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]) }); },
@@ -68,9 +68,15 @@ const run = (x, steer, o = {}) => { const r = S.rider(x), ev = []; let v = 0, ai
         } };
       for (const _ of N.build(s, env, o));
       assert.ok(o.far.tris > 0 && o.far.tris + o.near.tris < 3000, s.k); count += o.far.tris + o.near.tris;
+      assert.ok(o.near.tris > 0, `${s.k} near detail`);
+      if (!s.k.startsWith('awning')) core += o.far.tris + o.near.tris;
       for (const g of [o.far.done(s.x, s.z), o.near.done(s.x, s.z)]) assert.ok(g.p.every(Number.isFinite));
     }
     assert.ok(count < 9500 && c.extra.length <= 80 && reg.list.length <= 15);
+    // At (8092, 4134) the plaza floor takes 897 triangles before the steps and jets.
+    // Full detail also shows the shade roofs, other nearer sites and the pool huts.
+    if (low) assert.ok(core + 900 <= LOW / 3, `phone fountain and steps: ${core}`);
+    else assert.ok(count + 2100 <= CAP / 3, `plaza and shade roofs: ${count}`);
     const walk = (x, z, last = H(x, z)) => {
       const y = Math.max(H(x, z), reg.top(x, z, last + .5)), p = { x, z };
       c.push(p, .35, y + .5, y + .5);

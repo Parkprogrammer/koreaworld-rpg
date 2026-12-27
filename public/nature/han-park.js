@@ -119,16 +119,36 @@ function* dalbit(F, N, H, out, rows) {
   let A = section(0);
   for (let j = 0; j < last; j++) {
     const B = section(j + 1), a = A.step(0), b = B.step(0), X = b[0] - a[0], Z = b[2] - a[2], d = hypot(X, Z);
-    // All treads in a bay share one collider. Its side axis follows the front edge. The
-    // slope along that edge follows the site, the rise across the last part follows the bank.
-    const Xs = X / d, Zs = Z / d, parts = [];
-    const tilt = ((B.step(6)[1] - A.step(6)[1]) + (b[1] - a[1])) / (2 * d);
+    // Share one frame across the seven treads and their sloping back.
+    // The curved shoulder can cross the front at an angle. Align the
+    // frame so the shoulder and treads agree on the sideways grade.
+    const l = A.step(6, 1), r = B.step(6, 1), u = A.edge(1), v = B.edge(1);
+    const side = (p, q) => ((q[0] - p[0]) * X + (q[2] - p[2]) * Z) / d;
+    const back = (p, q) => ((q[2] - p[2]) * X - (q[0] - p[0]) * Z) / d;
+    const grade = (u[1] + v[1] - l[1] - r[1]) / (back(l, u) + back(r, v));
+    const delta = (v[1] - u[1]) / side(u, v) - (b[1] - a[1]) / d;
+    const skew = back(l, r) / side(l, r) + back(u, v) / side(u, v);
+    const turn = max(-.15, min(.15, (skew - (abs(grade) > .01 ? delta / grade : 0)) / 2));
+    const len = d * hypot(1, turn), Xs = (X - Z * turn) / len, Zs = (Z + X * turn) / len, parts = [];
+    const roll = (p, q) => (q[1] - p[1]) / ((q[0] - p[0]) * Xs + (q[2] - p[2]) * Zs);
+    const tilt = (roll(a, b) + roll(l, r)) / 2;
     const panel = (p, q, r, t, col) => {
       F.quad(p, t, r, q, col);
-      const pts = [p, q, r, t].map(([x, , z]) => [(x - a[0]) * Xs + (z - a[2]) * Zs, (z - a[2]) * Xs - (x - a[0]) * Zs]);
+      // Two frames round a shared edge differently. A sub-micron
+      // overlap keeps both plates from rejecting a foot on the seam.
+      const pts = [p, q, r, t].map(([x, , z], i, corners) => {
+        const opposite = corners[(i + 2) % 4];
+        const dx = x - a[0] + (x - opposite[0]) * 1e-8, dz = z - a[2] + (z - opposite[2]) * 1e-8;
+        return [dx * Xs + dz * Zs, dz * Xs - dx * Zs];
+      });
       const y = (v, w, i) => (v[1] + w[1] - tilt * (pts[i][0] + pts[i + 1][0])) / 2;
-      const lo = y(p, q, 0), hi = y(r, t, 2), top = max(lo, hi);
-      parts.push({ pts, top, low: min(lo, hi) - .45, rise: [(pts[0][1] + pts[1][1]) / 2, lo, (pts[2][1] + pts[3][1]) / 2, hi] });
+      // Use the entire span, since clamping at the midpoints can
+      // create a flat shelf at either corner of the sloping shoulder.
+      const left = min(pts[0][1], pts[1][1]), right = max(pts[2][1], pts[3][1]);
+      const start = (pts[0][1] + pts[1][1]) / 2, end = (pts[2][1] + pts[3][1]) / 2;
+      const lo = y(p, q, 0), hi = y(r, t, 2), k = (hi - lo) / (end - start);
+      const y0 = lo + k * (left - start), y1 = hi + k * (right - end);
+      parts.push({ pts, top: max(y0, y1), low: min(y0, y1) - .45, rise: [left, y0, right, y1] });
     };
     let p = A.edge(0), q = B.edge(0);
     F.quad(A.edge(-.29), A.edge(-.058), B.edge(-.058), B.edge(-.29), tint(CONC, .97 + .09 * hash(j, 4)));
@@ -141,7 +161,7 @@ function* dalbit(F, N, H, out, rows) {
       const lip = (S, f) => { const t = S.step(i, f); t[1] += .006; return t; };
       N.quad(lip(A, 0), lip(A, .22), lip(B, .22), lip(B, 0), tint(FLOOR[0], .96 + .1 * hash(i, j)));
     }
-    panel(p, q, B.edge(1), A.edge(1), FLOOR[0]);
+    panel(p, q, v, u, FLOOR[0]);
     if (!j || j === last - 1) {
       const S = !j ? A : B;
       for (let i = 0; i <= 7; i++) {

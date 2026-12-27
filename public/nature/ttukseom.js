@@ -296,8 +296,14 @@ function* fountain(s, env, out) {
     const jet = (a, b, r) => {
       const p = (i, d, y) => [a + d * cos(i * TAU / 6), y, b + d * sin(i * TAU / 6)];
       const y = a * a + b * b > 169 ? .117 : .136;
-      N.quad(p(0, r, y), p(5, r, y), p(4, r, y), p(3, r, y), WHITE);
-      N.quad(p(3, r, y), p(2, r, y), p(1, r, y), p(0, r, y), ZINC);
+      // Keep the two colours and the dark inset at every nozzle, even on phones.
+      if (env.low && r < .3) {
+        N.tri(p(0, r, y), p(4.5, r, y), p(3, r, y), WHITE);
+        N.tri(p(3, r, y), p(1.5, r, y), p(0, r, y), ZINC);
+      } else {
+        N.quad(p(0, r, y), p(5, r, y), p(4, r, y), p(3, r, y), WHITE);
+        N.quad(p(3, r, y), p(2, r, y), p(1, r, y), p(0, r, y), ZINC);
+      }
       const hole = i => p(i, r * .59, y + .007);
       N.quad(hole(0), hole(4.5), hole(3), hole(1.5), INK);
     };
@@ -356,7 +362,7 @@ function* fountain(s, env, out) {
   // stay open in line with the central footpath, including on a return from a teleport.
   for (let i = 0; i < n; i++) {
     const a = q(i, 15.54, .08), b = q(i + 1, 15.54, .08);
-    if (i % 10 !== 5) F.bar(a, q(i, 15.54, 1.27), .054, .048, 4, SILVER, 1);
+    if (i % 10 !== 5) F.bar(a, q(i, 15.54, 1.27), .054, .048, env.low ? 3 : 4, SILVER, 1);
     if (i !== 11 && i !== 28) {
       for (const k of [1.22, .26]) {
         const P = [q(i, 15.54, k), q(i + 1, 15.54, k), q(i + 1, 15.54, k + .052), q(i, 15.54, k + .052)];
@@ -371,9 +377,9 @@ function* fountain(s, env, out) {
     if (i % 5 === 0) yield;
   }
   for (const i of [5, 15, 25, 35]) {
-    const [a, , b] = q(i, 15.55), y = v => [a, v, b];
-    F.bar(y(.08), y(4.25), .102, .071, 6, SILVER).bar(y(3.98), y(4.35), .25, .7, 10, IRON);
-    F.mark(0, .3).bar(y(4.35), y(4.45), .71, .71, 10, WHITE).mark().bar(y(4.45), y(4.66), .71, .22, 10, SILVER, 1);
+    const [a, , b] = q(i, 15.55), y = v => [a, v, b], sides = env.low ? 6 : 10;
+    F.bar(y(.08), y(4.25), .102, .071, env.low ? 4 : 6, SILVER).bar(y(3.98), y(4.35), .25, .7, sides, IRON);
+    F.mark(0, .3).bar(y(4.35), y(4.45), .71, .71, sides, WHITE).mark().bar(y(4.45), y(4.66), .71, .22, sides, SILVER, 1);
     yield;
   }
 }
@@ -393,33 +399,43 @@ function* terrace(s, env, out) {
   const P = [...west, [x - hw, z], [x + hw, z], ...east], stone = [.71, .69, .63];
   for (let i = 0; i < P.length - 1; i++) {
     const [a, b] = P[i], [u, v] = P[i + 1], lane = i === west.length;
-    const sections = lane ? 1 : Math.ceil((u - a) / 4.8);
-    for (let j = 0; j < sections; j++) {
-      const p = (t, f, h) => {
-        const m = (j + t) / sections, px = a + (u - a) * m, pz = b + (v - b) * m + f * d;
-        return [px, H(px, pz) + h, pz];
-      };
-      const tone = tint(stone, lane ? .9 : .956 + .08 * hash(i, j, s.i));
-      const band = (S, f, h, g, k, col) => S.quad(p(0, g, k), p(1, g, k), p(1, f, h), p(0, f, h), col);
-      const h = lane ? .24 : .14, l = lane ? .135 : .085;
-      band(F, 0, .01, 0, h, PAVE); band(F, 0, h, .5, h, tone);
-      band(F, .5, h, .5, l, STEEL); band(F, .5, l, 1, l, tint(tone, 1.04)); band(F, 1, l, 1, .02, STEEL);
-      for (const [f, e] of [[.5, h], [1, l]]) {
-        band(N, f - .034, e + .012, f, e + .012, lane ? ZINC : WHITE);
-        N.quad(p(0, f, e + .006), p(.011, f, e + .006), p(.011, f - .5, e + .006), p(0, f - .5, e + .006), PAVE);
+    const sections = lane ? 1 : Math.ceil((u - a) / 4.8), h = lane ? .24 : .14, l = lane ? .135 : .085;
+    const p = (t, f, e) => {
+      const m = t / sections, px = a + (u - a) * m, pz = b + (v - b) * m + f * d;
+      return [px, H(px, pz) + e, pz];
+    };
+    // Join risers and white edges only where both treads and both stripes keep
+    // the same grade. Never span a survey bend, a terrace tip or the footpath.
+    const rows = Array.from({ length: sections + 1 }, (_, t) => [0, .466, .5, .966, 1].map(f => p(t, f, 0)[1]));
+    const band = (S, j, t, f, e, g, k, col) => S.quad(p(j, g, k), p(t, g, k), p(t, f, e), p(j, f, e), col);
+    for (let start = 0, t = 1; t <= sections; t++) {
+      const rise = rows[t][0] - rows[t - 1][0];
+      if (t < sections && rows[t].every((v, r) => abs(v - rows[t - 1][r] - rise) < 1e-7 && abs(rows[t + 1][r] - v - rise) < 1e-7)) continue;
+      band(F, start, t, 0, .01, 0, h, PAVE);
+      band(F, start, t, .5, h, .5, l, STEEL);
+      band(F, start, t, 1, l, 1, .02, STEEL);
+      for (const [f, e] of [[.5, h], [1, l]]) band(N, start, t, f - .034, e + .012, f, e + .012, lane ? ZINC : WHITE);
+      // Phones use longer slabs between the same grade changes.
+      const span = env.low ? t - start : 1;
+      for (let j = start; j < t; j += span) {
+        const tone = tint(stone, lane ? .9 : .956 + .08 * hash(i, j, s.i));
+        band(F, j, j + span, 0, h, .5, h, tone);
+        band(F, j, j + span, .5, l, 1, l, tint(tone, 1.04));
+        for (const [f, e] of [[.5, h], [1, l]]) band(N, j, j + .011, f - .5, e + .006, f, e + .006, PAVE);
       }
-      // End caps on the two tips and the taller stair at the footpath.
-      const ends = lane ? [0, 1] : i === 0 && j === 0 ? [0] : i === P.length - 2 && j === sections - 1 ? [1] : [];
-      for (const t of ends) {
-        for (const [f, e] of [[0, h], [.5, l]]) {
-          const side = [p(t, f, .01), p(t, f, e), p(t, f + .5, e), p(t, f + .5, .01)];
-          F.quad(...(t ? side : side.reverse()), PAVE);
-        }
+      start = t;
+    }
+    // End caps on the two tips and the taller stair at the footpath.
+    const ends = lane ? [0, 1] : i === 0 ? [0] : i === P.length - 2 ? [sections] : [];
+    for (const t of ends) {
+      for (const [f, e] of [[0, h], [.5, l]]) {
+        const side = [p(t, f, .01), p(t, f, e), p(t, f + .5, e), p(t, f + .5, .01)];
+        F.quad(...(t ? side : side.reverse()), PAVE);
       }
-      if (lane) {
-        const level = (f, h) => [f * d, H(x, z + f * d) - y + h];
-        out.path(x, z, y, -PI / 2, [level(0, h), level(.49, h), level(.51, l), level(1, l)], hw);
-      }
+    }
+    if (lane) {
+      const level = (f, h) => [f * d, H(x, z + f * d) - y + h];
+      out.path(x, z, y, -PI / 2, [level(0, h), level(.49, h), level(.51, l), level(1, l)], hw);
     }
     yield;
   }

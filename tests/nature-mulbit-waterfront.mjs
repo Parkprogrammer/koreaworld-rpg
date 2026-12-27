@@ -41,6 +41,32 @@ for (const [wet, sun, low] of [[0, 0, false], [1, 1, false], [0, 1, false], [0, 
   assert.equal(scene.children.length, 1);
   assert.ok(pool.show(draw, LOW) <= LOW);
 
+  // 보행면과 실제 메시의 첫 단 높이 및 낮은 수로 양쪽 벽의 접합을 각각 확인한다.
+  const g = draw.find(p => p.id === 'stairsfar').g;
+  const faces = [];
+  for (let i = 0; i < g.n; i += 3) {
+    const pts = [i, i + 1, i + 2].map(j => {
+      const [s, v] = local(g.ax + g.p[j * 3], g.az + g.p[j * 3 + 2]);
+      return { s, v, y: g.p[j * 3 + 1] };
+    });
+    faces.push({ pts, red: g.c[i * 4] });
+  }
+  const near = (a, b) => Math.abs(a - b) < .02;
+  for (let i = 0; i < FALL.n; i++) {
+    const s = FALL.s + i * FALL.run, y = RIM - (i + 1) * FALL.drop;
+    for (const v of [FALL.v0, FALL.v1]) {
+      const inner = faces.filter(f => f.pts.every(p => near(p.v, v) && p.s >= s - .02 && p.s <= s + FALL.run + .02));
+      const bottom = Math.min(...inner.flatMap(f => f.pts.map(p => p.y)));
+      assert.ok(Math.abs(bottom - (y - .16)) < .001, '수로 바닥부터 막힌 칸막이');
+    }
+    const risers = faces.filter(f => f.pts.every(p => near(p.s, s) && (p.v < FALL.v0 - .4 || p.v > FALL.v1 + .4)) && f.pts.some(p => Math.abs(p.y - y) < .001));
+    assert.equal(risers.length, 4);
+    for (const { pts, red } of risers) {
+      assert.ok(Math.abs(Math.max(...pts.map(p => p.y)) - (i ? y + FALL.drop : FL)) < .001, '단을 넘어 솟는 면 금지');
+      assert.ok(red > 65, '그늘에 놓인 석재는 어두운 수로보다 밝게 유지');
+    }
+  }
+
   // The parallel deck footway and its 2.6 m feeder (-9,7) stay clear, including the short bench next to the junction.
   const legs = solids.filter(([x, z, r]) => r < .1 && Math.abs(local(x, z)[1] + 25) < 4);
   assert.ok(sun ? legs.length >= 36 : !legs.length);

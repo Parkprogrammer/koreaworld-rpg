@@ -20,6 +20,12 @@
 
 Use the coordinates above to find the terrace and seasonal shade at Yeouido, the star in the dry fountain at Ttukseom, the round stage and curved seating at Banpo and the banked 200 m track at Ichon. The photographs, maps and municipal descriptions above informed the layout. Surface levels, jet spacing, canopy details and the track bend are estimates. The work uses the existing park renderer and interactions. There is no new fountain animation or venue timer.
 
+## 저사양에서 확인하기 / Checking the low setting
+
+뚝섬에서는 분수와 다섯 구간 계단이 함께 보이는지 살펴보세요. 평탄한 구간에서만 같은 재질의 턱과 흰 선을 이어 그립니다. 저사양은 작은 분사판과 조명 기둥의 단면을 단순하게 하고 계단 줄눈 간격을 넓힙니다. 반포 달빛광장에서는 뒤쪽 경사로를 따라 일곱 번째 단의 끝까지 걸어 보세요. 물빛광장에서는 낮은 단에서 위를 봤을 때 수로 양옆 벽이 땅까지 이어져야 합니다.
+
+At Ttukseom the fountain jets, star and spirals should share the phone budget with all five flights of steps. Only straight runs of the same grade share an edge. On low settings, small lights, nozzle covers and joints use fewer faces. Walk across the seventh tier onto the rear slope at Banpo. Look up from the lower treads at Mulbit to check that neither channel wall leaves a gap above the ground.
+
 ## 재현 / Reproduction
 
 Run `node scripts/fit-ttukseom.mjs --check` and `node scripts/fit-mulbit.mjs --check` to inspect the ground tiles. The focused checks are `node tests/nature-mulbit-waterfront.mjs`, `node tests/sights-ttukseom.mjs`, `node tests/nature-dalbit.mjs` and `node tests/nature-ichon.mjs`. When baking park furniture again, retain the exclusions at the three overlapping plazas.

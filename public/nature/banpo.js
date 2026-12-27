@@ -107,7 +107,7 @@ function* disc(s, env, out) {
     F.quad(p(r + .23, i, rim[i] - .1), p(r + .23, i + 1, rim[(i + 1) % n] - .1), p(r + .12, i + 1, y - .045), p(r + .12, i, y - .045), joint);
     F.quad(p(r + .12, i, y - .045), p(r + .12, i + 1, y - .045), p(r + .07, i + 1, y), p(r + .07, i, y), tint(stone, 1.28));
     F.quad(p(r + .07, i, y), p(r + .07, i + 1, y), p(r - 1, i + 1, y), p(r - 1, i, y), stone);
-    F.tri(p(r - 1, i, y), p(r - 1, i + 1, y), [x, y, z], PALE);
+    if (i && i < n - 1) F.tri(p(r - 1, 0, y), p(r - 1, i, y), p(r - 1, i + 1, y), PALE);
     N.quad(p(r + .07, i, y + .004), p(r + .07, i + .022, y + .004), p(r - 1, i + .022, y + .004), p(r - 1, i, y + .004), KERB);
     if (i % 5 === 4) yield;
   }
@@ -126,7 +126,15 @@ function* disc(s, env, out) {
     yield;
   }
   // the board of the fountain shows, lit at night
-  const b = BOARD, g = H(b.x, b.z); F.at(b.x, g, b.z, b.yaw); N.at(b.x, g, b.z, b.yaw); for (const e of [1, -1]) F.box(e * .95, -.1, 0, .09, 2.55, .09, IRON); F.box(0, .75, 0, 1.8, 1.65, .1, NAVY, { bottom: true });
+  const b = BOARD, g = H(b.x, b.z); F.at(b.x, g, b.z, b.yaw);
+  // Close the 5 mm gaps. The posts form the sides of the board.
+  for (const e of [1, -1]) {
+    F.box(e * .945, -.1, 0, .09, 2.55, .1, IRON);
+    const x = .9 * e, z = .05 * e;
+    F.quad([-x, .75, z], [x, .75, z], [x, 2.4, z], [-x, 2.4, z], NAVY);
+  }
+  F.quad([-.9, .75, -.05], [.9, .75, -.05], [.9, .75, .05], [-.9, .75, .05], NAVY);
+  F.quad([-.9, 2.4, .05], [.9, 2.4, .05], [.9, 2.4, -.05], [-.9, 2.4, -.05], NAVY);
   F.mark(0, .3); for (const [i, c] of [[.85, .2, .22], [.9, .52, .13], [.88, .8, .2], [.22, .65, .32], [.2, .45, .85], [.5, .28, .78]].entries()) F.quad([-.9 + i * .3, 2.3, .056], [-.6 + i * .3, 2.3, .056], [-.6 + i * .3, 2.38, .056], [-.9 + i * .3, 2.38, .056], c); F.mark(0, .22); F.quad([-.84, .82, .056], [.84, .82, .056], [.84, 1.84, .056], [-.84, 1.84, .056], [.8, .83, .85]); F.mark();
   const nx = sin(b.yaw), nz = cos(b.yaw), T = (t, y0, hh, hw, col) => { for (const [e, c] of [[1, col]]) out.text(t, b.x + nx * .064 * e, b.z + nz * .064 * e, nx * e, nz * e, hw, g + y0, hh, c); };
   T('달빛무지개분수', 1.93, .24, .8, [.95, .95, .92]); T('3월 15일부터 10월 31일까지', 1.6, .15, .78, NAVY); T('12:00  19:30  20:00', 1.36, .16, .7, [.12, .12, .14]); T('20:30  21:00', 1.13, .16, .5, [.12, .12, .14]); T('6월부터 9월 21:30', .9, .14, .6, [.45, .12, .12]);
@@ -136,40 +144,67 @@ function* disc(s, env, out) {
 // The twin and triple fabric shades above Dalbit Square. The two feet are at the low end of each
 // leaf. The high point faces the open square. Kept clear of the path behind the last pair of posts.
 function* canopy(s, env, out) {
-  const { x, z, yaw, count } = s, c = cos(yaw), d = sin(yaw), { H } = env;
-  const rib = [.71, .73, .72], cloth = [.94, .93, .88], m = env.low ? 4 : 6;
+  const { x, z, yaw, count } = s, c = cos(yaw), d = sin(yaw), { H, low } = env;
+  const rib = [.71, .73, .72], cloth = [.94, .93, .88], m = low ? 4 : 6;
   // Longitudinal section: setback, half span, eave level, rise of the transverse arch (all estimates).
-  const profile = [[1.65, .16, 2.86, .03], [1.41, 1.2, 2.8, .22], [.52, 1.85, 2.76, .48],
-    [-.58, 1.94, 2.88, .54], [-1.57, 1.65, 3.17, .43], [-2.36, 1.1, 3.55, .2], [-2.76, .11, 3.71, .02]];
+  const profile = [[1.65, .16, 2.875, 0], [1.41, 1.2, 2.8, .22], [.52, 1.85, 2.76, .48],
+    [-.58, 1.94, 2.88, .54], [-1.57, 1.65, 3.17, .43], [-2.36, 1.1, 3.55, .2], [-2.76, .11, 3.72, 0]];
   const edge = (i, j) => {
     const [v, w, h, arch] = profile[i], f = 2 * j / m - 1;
     return [f * w, h + arch * (1 - f * f), v];
   };
+  // Compensate for the change in mean projected width of each tube.
+  const post = low ? 1.06 : 1, brace = low ? 1.13 : 1.04, sides = low ? 3 : 4;
+  // Sharing a ring at each bend closes the notches between the edge tubes.
+  const rim = (i, j) => {
+    const p = edge(i, j), a = edge(max(0, i - 1), j), b = edge(min(profile.length - 1, i + 1), j);
+    const X = b[0] - a[0], Y = b[1] - a[1], Z = b[2] - a[2], d = hypot(X, Z), l = hypot(d, Y);
+    const u = [-Z / d, 0, X / d], v = [X * Y / (d * l), -d / l, Z * Y / (d * l)];
+    const n = [u, v, u.map(t => -t), v.map(t => -t)];
+    return n.map(q => [p.map((t, k) => t + .044 * q[k]), q]);
+  };
+  const trims = [0, m].map(j => profile.map((_, i) => rim(i, j)));
+  const under = tint(cloth, .91), stripes = [tint(cloth, .985), cloth];
   for (let k = 0; k < count; k++) {
     const t = (k - (count - 1) / 2) * 5.8, a = x + c * t, b = z - d * t, g = H(a, b);
     const F = out.far.at(a, g, b, yaw), N = out.near.at(a, g, b, yaw);
     for (const j of [0, m]) {
       const tip = edge(2, j), [u, , v] = tip, px = a + c * u + d * v, pz = b - d * u + c * v;
       const h = H(px, pz) - g, base = [u, h, v], knee = [u, 2.13, v];
-      F.bar([u, h - .12, v], tip, .077, .063, 6, WHITE);
-      F.bar(knee, edge(3, j), .055, .042, 5, WHITE).bar(knee, edge(1, j), .052, .04, 5, WHITE);
+      F.bar([u, h - .12, v], tip, .077 * post, .063 * post, low ? 4 : 6, WHITE);
+      F.bar(knee, edge(3, j), .055 * brace, .042 * brace, sides, WHITE);
+      F.bar(knee, edge(1, j), .052 * brace, .04 * brace, sides, WHITE);
       out.solid(px, pz, .106, g + tip[1]);
       N.bar(base, [u, h + .14, v], .135, .13, 8, ZINC, 1);
       N.bar([u, 2.05, v], [u, 2.19, v], .092, .092, 6, rib, 1);
       yield;
     }
     for (let i = 0; i + 1 < profile.length; i++) {
-      for (let j = 0; j < m; j++) {
+      if (i === 0 || i === profile.length - 2) {
+        // The narrow hems (22 and 32 cm) meet the full arch in a fan.
+        // Keep both faces because the same fabric is seen from the path and the bridge.
+        const tip = i === 0 ? i : i + 1, arch = i === 0 ? i + 1 : i;
+        const a = edge(tip, 0), b = edge(tip, m);
+        const fan = (p, q, r, j) => {
+          if (i) [q, r] = [r, q];
+          F.tri(p, q, r, stripes[j % 2]); F.tri(p, r, q, under);
+        };
+        fan(a, b, edge(arch, m / 2), 0);
+        for (let j = 0; j < m; j++) fan(j < m / 2 ? a : b, edge(arch, j + 1), edge(arch, j), j);
+      } else for (let j = 0; j < m; j++) {
         const p = edge(i, j), q = edge(i, j + 1), r = edge(i + 1, j + 1), t = edge(i + 1, j);
-        F.quad(p, q, r, t, tint(cloth, .985 + .015 * (j % 2)));
-        F.quad(p, t, r, q, tint(cloth, .91));
+        F.quad(p, q, r, t, stripes[j % 2]); F.quad(p, t, r, q, under);
       }
-      for (const j of [0, m]) N.bar(edge(i, j), edge(i + 1, j), .042, .042, 5, rib);
-      if (!env.low) N.bar(edge(i, m / 2), edge(i + 1, m / 2), .026, .026, 4, rib);
+      for (const rail of trims) for (let j = 0; j < 4; j++) {
+        const l = (j + 1) % 4, a = rail[i], b = rail[i + 1];
+        const q = [a[j], a[l], b[l], b[j]];
+        N.quad(...q.map(t => t[0]), rib, q.map(t => t[1]));
+      }
+      if (!low) N.bar(edge(i, m / 2), edge(i + 1, m / 2), .032, .032, 3, rib);
       yield;
     }
-    if (!env.low) for (const i of [2, 4]) {
-      for (let j = 0; j < m; j++) N.bar(edge(i, j), edge(i, j + 1), .027, .027, 4, rib);
+    if (!low) for (const i of [2, 4]) {
+      for (let j = 0; j < m; j++) N.bar(edge(i, j), edge(i, j + 1), .033, .033, 3, rib);
       yield;
     }
   }

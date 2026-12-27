@@ -13,12 +13,29 @@ const square = P.sites(park, x, z, 10).find(s => s.kind === 16);
 const places = B.sites(await B.load(), x, z, 42).filter(s => s.kind === 'disc' || s.kind === 'canopy');
 assert.deepEqual(places.filter(s => s.kind === 'canopy').map(s => s.count).sort(), [2, 3]);
 assert.equal(B.sites(places, x + 500, z, B.R).length, 0);
+
+// The bowed cloth must cover the same plan from the path and the bridge.
+// Match opposite faces by position, independent of subdivisions and frame details.
+function cloth({ p }, count) {
+  const faces = new Map();
+  let area = 0;
+  for (let i = 0; i < p.length; i += 9) {
+    const key = [i, i + 3, i + 6].map(j => p.subarray(j, j + 3).join(',')).sort().join('|');
+    const y = (p[i + 5] - p[i + 2]) * (p[i + 6] - p[i]) - (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]);
+    if (faces.has(key)) {
+      assert.ok(Math.abs(y + faces.get(key)) < 1e-5, 'opposite fabric winding');
+      area += Math.abs(y) / 2;
+    } else faces.set(key, y);
+  }
+  assert.ok(Math.abs(area / count - 13.4205) < .002, 'shade footprint per canopy');
+}
+
 for (const low of [false, true]) {
   // The ground on the west side is higher. The old platform cleared the lower approach by
   // over half a metre and its crossed rectangles missed the edge along several radii.
   const H = (a, b) => 4.45 - .01 * (a - x) + .005 * (b - z);
   const reg = createSolids(), bodies = [], poles = [];
-  let tris = 0;
+  let tris = 0, approach = 0;
   for (const s of [square, ...places]) {
     const out = {
       far: sculpt(), near: sculpt(), coll: [], ways: [], text() {},
@@ -29,14 +46,20 @@ for (const low of [false, true]) {
       },
     };
     for (const _ of (s === square ? P : B).build(s, { H, low, road: () => null }, out));
-    for (const g of [out.far.done(s.x, s.z), out.near.done(s.x, s.z)]) {
+    const far = out.far.done(s.x, s.z), near = out.near.done(s.x, s.z);
+    if (s.kind === 'canopy') cloth(far, s.count);
+    for (const g of [far, near]) {
       assert.ok(g.p.every(Number.isFinite)); tris += g.n / 3;
+      // View from the bank. Leave room for the entrance on low and bridge fittings on high.
+      const d = Math.hypot(s.x - 1626, s.z - 6050) - s.r;
+      if (s !== square && d < (g === far ? B.R : B.FINE) * (low ? .55 : 1)) approach += g.n / 3;
     }
     if (s === square) assert.equal(out.coll.length, 0, 'treads replace all of the old individual seat walls');
     for (const [parts, ...at] of out.ways) {
       const b = reg.add(parts); reg.move(b, ...at); bodies.push(b);
     }
   }
+  assert.ok(approach <= (low ? 1160 : 2280), 'stage and shades in the shared pool');
   assert.equal(poles.length, 10);
   assert.ok(poles.every(([a, b, , y]) => y - H(a, b) >= 2.5 && reg.top(a, b, Infinity) < H(a, b) + .1));
   assert.ok(tris > 0 && tris * 3 <= LOW, 'the entire group fits the low-spec mesh');
@@ -59,6 +82,28 @@ for (const low of [false, true]) {
       assert.ok(Number.isFinite(h) && h < H(p.x, p.z) + 1);
       if (prev !== undefined) assert.ok(h - prev < .18, 'no tall step onto the next tread');
       prev = h;
+    }
+  }
+  // The shoulder ends 79 mm above the terrain. Test at the two
+  // corners as well as the middle where the original ramp was fitted.
+  const world = (bay, i, corner) => {
+    const [s, a] = bay.parts[i].pts[corner];
+    const p = reg.place(bay, [s, 0, a]);
+    return [p.x, p.z];
+  };
+  const blend = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
+  for (const [j, bay] of rows.entries()) {
+    for (const t of [.01, .5, .99]) {
+      const edge = blend(world(bay, 7, 3), world(bay, 7, 2), t);
+      const start = blend(world(bay, 7, 0), world(bay, 7, 1), t);
+      const p = blend(edge, start, .001);
+      assert.ok(Math.abs(reg.topOf(bay, ...p, Infinity) - H(...p) - .079) < .045, 'back of shoulder');
+    }
+    if (!j) continue;
+    for (let i = 0; i < 8; i++) {
+      const seam = k => blend(world(bay, i, 3 * k), world(rows[j - 1], i, 1 + k), .5);
+      const a = seam(0), b = seam(1);
+      for (const t of [.1, .5, .9]) assert.ok(Number.isFinite(reg.top(...blend(a, b, t), Infinity)), 'shared edge');
     }
   }
   for (const b of bodies) reg.remove(b);
