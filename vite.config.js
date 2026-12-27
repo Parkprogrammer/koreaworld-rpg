@@ -52,6 +52,7 @@ function sharedChunkWorkerPlugin() {
     ['/src/streamer.js', 'chunk-worker'],
     ['/src/chunk-worker.js', 'station-spans'],
     ['/src/chunk-worker.js', 'survey-surface'],
+    ['/src/chunk-decode.js', 'survey-surface'],
     ['/src/map-base.js', 'map-worker'],
     ['/src/props/guide-signs.js', 'scenery-kit'],
   ];
@@ -115,12 +116,12 @@ export default {
         codeSplitting: {
           groups: [
             { name: 'chunk-shared', includeDependenciesRecursively: false, test: /[\\/]src[\\/](chunk-base|earcut|night-windows)\.js$/ },
-            { name: 'survey-surface', includeDependenciesRecursively: false, test: /[\\/]src[\\/]survey-surface\.js$/ },
             { name: 'vendor-three', test: /node_modules[\\/]three[\\/](build|src)/ },
-            { name: 'districts', includeDependenciesRecursively: false, test: /[\\/]src[\\/]districts\.js$/ },
+            // Walking and the streamed palace both need these lightweight handles.
+            // Keep them with the world runtime, leaving the actual hall geometry lazy.
             // Keep the streamer's static dependencies together. Dynamic imports
             // still split at their entry points without a second list of filenames.
-            { name: 'streamer', includeDependenciesRecursively: true, test: /[\\/]src[\\/]streamer\.js$/ },
+            { name: 'streamer', includeDependenciesRecursively: true, test: /[\\/]src[\\/](streamer|hall|landmarks[\\/]palace-live)\.js$/ },
           ],
         },
       },

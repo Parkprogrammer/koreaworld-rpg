@@ -36,7 +36,7 @@ import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePas
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
-  decodeTerrainTile, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
+  decodeTerrainTile, prepareSurvey, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
 import { buildSignChunkMesh, createSignChunkTask, setSignBrands, setSignFaces } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
@@ -2572,6 +2572,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       try {
         let buf = isS ? await fetchBuf(tTpl.replace('{tx}', tx).replace('{tz}', tz), cx, cz, ab) : await withCtrl(cx, cz, ab, s => krMod.buildTerrain(tx, tz, s, fast));
         if (!buf) return null;
+        if (isS) await prepareSurvey(buf);
         await airData;
         if (fields) buf = fields.grade(buf,tx,tz,decodeTerrainTile,encodeTerrainTile);
         // [BLDG-C] a regional tile built while its DEM failed (korea-stream demMissed) stays 'fast', so the upgrade below builds it again
