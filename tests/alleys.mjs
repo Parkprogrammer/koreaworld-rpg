@@ -70,7 +70,27 @@ for (let n = 0; n < 3 && !(r?.state === 'there'); n++) {
   far = Math.hypot(r.ag.motion[4] - YX, r.ag.motion[6] - YZ); if (r.state !== 'there') { console.log(`ambulance ${n + 1}: ${r.state}, ${far.toFixed(0)} m away`); r.cancel(); run(60); }
 }
 assert.ok(r.state === 'there' && far < 20, `${r.state}, ${far.toFixed(0)} m away (106 m before)`); r.release();
-await go(BX, BZ); let touch = 0, cars = 0, svc = 0;
+await go(BX, BZ);
+// Ordinary vehicles and unassigned ambulances must leave the driveway
+// out of their route even if all other turns are unavailable. Keep the
+// same opening usable to answer a call, return to base or follow a suspect.
+{
+  const service = e => e.ly?.svc;
+  const car = {slot:1}, siren = {slot:1,emg:true,sr:true};
+  const call = {...siren,em:{}}, home = {...car,home:{}}, chase = {...car,pursuit:true};
+  let checked=0, plain=0, lights=0;
+  for (const e of A.list) {
+    if (e.ly.k===2 || e.ly.svc || !A.next(call,e,service)) continue;
+    assert.ok(A.next(home,e,service) && A.next(chase,e,service));
+    if (A.next(car,e,service)) plain++;
+    if (A.next(siren,e,service)) lights++;
+    checked++;
+  }
+  assert.ok(checked>0,'no service entrances sampled');
+  assert.deepEqual([plain,lights],[0,0],'ordinary or lights-only routes at '+checked+' entrances');
+  console.log('[PASS] '+checked+' entrances reserved for response, return and pursuit');
+}
+let touch = 0, cars = 0, svc = 0;
 for (let i = 0; i < 30 * 60; i++) {
   run(1); if (i % 60 === 0) await tick(1); const L = T.agents.filter(inAlley); cars += L.length;
   for (const a of L) { if (a.edge.ly.svc && !a.em && !a.pursuit && !a.home) svc++; for (const b of L) if (b !== a && Math.hypot(b.motion[4] - a.motion[4], b.motion[6] - a.motion[6]) < 9 && overlap(a, b) > .3) touch++; }

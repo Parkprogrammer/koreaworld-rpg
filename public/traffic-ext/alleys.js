@@ -222,7 +222,10 @@ export function createAlleys(c) {
     const { k, of } = cur.ly; if (k === 2) return c.next(ag, of, ok);
     let best = null, bs = -Infinity; const calm = !ag.pursuit && !ag.sr && !ag.em;
     for (const b of outOf(cur.v)) {
-      if (!joins(cur, b) || ok && !ok(b)) continue;
+      // A siren can be switched on at spawn. Only an assigned route can
+      // use a service road, even when that is the last available turn.
+      if (!joins(cur, b) || b.ly?.svc && !ag.em && !ag.home && !ag.pursuit) continue;
+      if (ok && !ok(b)) continue;
       let q = dot(cur, b) * .5 + hash(b.id, ag.slot + floor(c.now())) * .9;
       if (b.ly?.rev === cur) q -= 8;
       if (ag.pursuit) { const l = b.pts.length, X = px - b.pts[0], Z = pz - b.pts[1]; q += 2.6 * ((b.pts[l - 2] - b.pts[0]) * X + (b.pts[l - 1] - b.pts[1]) * Z) / (b.L * (hypot(X, Z) || 1)); }
