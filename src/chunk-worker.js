@@ -174,7 +174,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   const dbox = (...a) => box(detB, ...a);
   const yAt=(Y,i,x,z)=>Y[i]??((survey?.apron(x,z,surveyed,ht)??ht(x,z))+Y);
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
-    const hw = w * .5, cols = dy[0] != null ? 1 : survey?.columns(P,w,precise) || (w>16?4:w>7?2:1);
+    const hw = w * .5, cols = dy[0] != null ? 1 : w>16?4:w>7?2:1;
     SM?.r(roadB.p.length/3,P.length*(cols+1),dy);
     let arc = P.arc || 0;
     for (let i = 0; i < P.length; i++) {
@@ -763,7 +763,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     if (!isNear && r.c > 3 && r.c != 8) continue;
     const {c, w, pts} = r, P = [pts[0]];
     for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i], segL = dst(a, b), m = max(1, ceil(segL / (r.t ? 2.2 : !r.b && precise(...a) ? 1 : roadStep)));
+      const a = pts[i - 1], b = pts[i], segL = dst(a, b), m = max(1, ceil(segL / (r.t ? 2.2 : roadStep)));
       if (r.t && m > 1) {
         const [rcx, rcz] = r.t, A = p => Math.atan2(p[1] - rcz, p[0] - rcx), a0 = A(a), r0 = dst(a, r.t), r1 = dst(b, r.t);
         let da = A(b) - a0;

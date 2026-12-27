@@ -80,12 +80,8 @@ export function fitRiverApproach(surveyed,points, heights, chain, ground, rise) 
   for(const i of [0,last]){
     const [x,z]=points[i];
     if(!surveyed(x,z)) continue;
-    // Saetgang road interchanges on the western and eastern banks.
-    if((x>=-6090 && x<=-5650 && z>=3600 && z<=4030) ||
-       (x>=-3510 && x<=-3040 && z>=5220 && z<=5550)) local=true;
-    // Interpolated tie heights. The short legs have 19.4 and 37.9 m
-    // available to reach the ground end at 4.72 and 8.65 m respectively.
-    if(hypot(x+5995.5,z-3779.3)<.15) heights[i]=6.05;
+    // Eastern Saetgang tie. The western approach has its own surveyed profile.
+    if(x>=-3510 && x<=-3040 && z>=5220 && z<=5550) local=true;
     if(hypot(x+3424.9,z-5499)<.15) heights[i]=11.25;
   }
   if (!local) return;
@@ -189,7 +185,6 @@ export function tile(buf,decode){
   return t;
 }
 export const has=(tiles,x,z,local)=>tiles.some(t=>t.fine && fineHeight(t,x,z,local)!=null);
-export const columns=(P,w,precise)=>P.some(([x,z])=>precise(x,z)) && max(2,Math.ceil(w));
 export function apron(x,z,surveyed,ht){
   // The paved lip overhangs the 3.53 m bank. Do not lift the river bed.
   if(x>=-3292 && x<=-3248 && z>=4648 && z<=4652 && surveyed(x,4652))return max(3.53,ht(x,z));

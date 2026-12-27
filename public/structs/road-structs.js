@@ -195,7 +195,7 @@ export function mk(I, b, h) {
   self.postMessage({ type: 'ready' });
   const ranges=[];
   let pavilion;
-  let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank, zones;
+  let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank, zones, mapoNorth;
   const f = (ch, B, ways, hd, neighbours, dist, nearby, handed) => {
     ranges.length=0;
     deckWays=decksNear=null;
@@ -207,6 +207,7 @@ export function mk(I, b, h) {
     bank=null;
     f.bank=(ch.tx===-4 || ch.tx===-5) && ch.tz===11 && han[11]?.junctionEnd ?
       B=>{bank=bankRamps(B,ranges,han[11]);} : null;
+    mapoNorth=ch.tx===-7 && ch.tz===6 && han[8]?.mapo && han[8];
     nodeul=ch.tx===-4 && ch.tz===11 ? [] : null;
     // One pavement along the outside. A second footway between the
     // ground lane and the viaduct would climb across the landing.
@@ -573,6 +574,18 @@ export function mk(I, b, h) {
     const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip,TB[17][16][11].length-1,TB[5][7]);
     I.observePavement?.(road,ranges,ht,1,end,tiles);
     trimPaths(road,(x,z)=>ht(x,z,1));
+    // The north approach overlaps the last four metres of the deck.
+    // Taper just the ground ribbon, leaving the underpass and deck alone.
+    if(mapoNorth) {
+      const b=mapoNorth,p=road.pos;
+      for(let i=0;i<ranges.length;i+=3)for(let j=3*ranges[i];j<3*ranges[i+1];j+=3) {
+        const x=p[j]-b.x1,z=p[j+2]-b.z1,s=x*b.ux+z*b.uz;
+        if(abs(s-b.sB)>12)continue;
+        const k=min(b.sB,Math.round(s)),y=b.top[k];
+        if(abs(z*b.ux-x*b.uz-(b.off[k]||0))>18 || abs(p[j+1]-y)>.45)continue;
+        p[j+1]-=max(0,p[j+1]-y-.025)*min(1,(12-abs(s-b.sB))/6);
+      }
+    }
     if(forks?.diagonals && marks?.crossings?.length)
       marks={...marks,diagonals:forks.diagonals,cornerFace};
     if(forks?.oldForecourt && marks?.undivided)
