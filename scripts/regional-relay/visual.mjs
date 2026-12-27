@@ -31,7 +31,7 @@ export async function run({page,url,side,capture}) {
   await capture('desk','dialog[open]');
   if (side==='after') {
     await dialog.getByRole('searchbox').fill('ㄱㄹㅅ');
-    await dialog.getByRole('button',{name:/강원 · 강릉시/}).click();
+    await dialog.getByRole('button',{name:/강원 - 강릉시/}).click();
     await dialog.locator('[data-mail]').first().waitFor();
   }
   await capture('routes','dialog[open]');

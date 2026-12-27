@@ -6,7 +6,7 @@ function controls({btn,tr,dialog}) {
     rows,
     ids:()=>rows.evaluateAll(nodes=>nodes.map(b=>b.dataset.mail)),
     start:btn(tr('지도에 표시하고 출발','Start on map')),
-    gangneung:btn(tr(/^강원 · 강릉시/,/^Gangwon · Gangneung-si/)),
+    gangneung:btn(tr(/^강원 - 강릉시/,/^Gangwon - Gangneung-si/)),
     query:tr('ㄱㄹㅅ','GaNgNeUnG'),
     toggle:btn(tr('미완주만 보기','Unfinished only')),
   };
@@ -131,7 +131,7 @@ export async function provinces(ui,regions,pack) {
   const jeju = regions.find(r=>r.id==='jj');
   for (const region of [...mainland,jeju]) {
     const before = net.requests.length;
-    await btn(tr(region.name,region.en)+' · '+region.count+' ›').tap();
+    await btn(tr(region.name,region.en)+' - '+region.count+' ›').tap();
     await rows.first().waitFor();
     await layout();
     assert.deepEqual(net.requests.slice(before).filter(p=>p.startsWith(pack)),[pack+region.id+'.json']);

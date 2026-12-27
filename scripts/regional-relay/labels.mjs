@@ -73,7 +73,7 @@ export function title(area, route) {
   const dest = route.at(-1);
   const suffix = englishLabel(dest, area).replace(/ \([^)]+\)$/, '');
   return {
-    name: area.name + ' · ' + dest.base + ' 배달',
-    en: area.en + ' · Delivery to ' + suffix,
+    name: area.name + ' - ' + dest.base + ' 배달',
+    en: area.en + ' - Delivery to ' + suffix,
   };
 }
