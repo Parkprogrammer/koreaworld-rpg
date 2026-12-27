@@ -33,6 +33,19 @@ await checkCivic({
     // The paving and the walk should agree to within the raised inlay.
     walk([[39.43,65],[39.43,87]],(_,v)=>(v<67.34||v>84.94?.18:.245)+v*.01);
     walk([[25,76.14],[51,76.14]],u=>Math.abs(u-39.43)<8.85?1.0064:.9414);
+    // The diagonal exit runs past a raised planter. Test the actual
+    // crossing, including where it leaves the 30-sided paving edge.
+    const plaza=(u,v)=>{
+      const x=u-39.43,z=v-76.14;
+      const half=Math.PI/30;
+      const angle=Math.atan2(z,x);
+      const normal=half*(2*Math.floor(angle/(2*half))+1);
+      const inside=x*Math.cos(normal)+z*Math.sin(normal)<8.85*Math.cos(half);
+      return (inside ? .245 : .18)+v*.01;
+    };
+    walk([[12,68],[26,72],[39.43,76.14],[50,69],[53,63]],plaza);
+    wall(55.23,66.81,1.53,true);
+    for(const offset of [-.55,.55])walk([[50+offset,69],[53+offset,63]],plaza);
     for(const v of [66.9,67.6,71.3,80.2,84.69,85.27]){
       const h=(v<67.3||v>84.99?.18:.245)+v*.01;
       floor?.(39.43,v,h);

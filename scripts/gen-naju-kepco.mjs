@@ -449,7 +449,8 @@ plate(ring(39.43,76.14,8.85,30),.245,.01,cloud,stone,.74);
 const inlay=v=>.265+v*.01;
 annulus(39.43,76.14,6.96,7.52,inlay,stone,30);
 annulus(39.43,76.14,8.41,8.68,inlay,slate,30);
-for(const [u,v] of [[28,66.54],[53.8,66.81],[74,77.17],[29.13,107.34]]){
+// Keep a passing strip beside the diagonal exit from the paving.
+for(const [u,v] of [[28,66.54],[55.23,66.81],[74,77.17],[29.13,107.34]]){
   pier(u,v,.7,1.83,2.26,2.17,stone,12);
   pier(u,v,1.83,1.95,2.11,2.09,olive,12);
   addZelkovaTree(b,{x:u,y:1.89,z:v,seed:34021+Math.round(v),scale:.87,detail:'low'});
