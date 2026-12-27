@@ -40,15 +40,17 @@ function draw(THREE, scene, { id, x, z }, data, sections) {
   return release;
 }
 
-export function install(THREE, scene, g, site, data, joinLine) {
+export function install(THREE, scene, g, site, data, joinLine, bindRock) {
   const detach = mount(g, site, data);
-  let clear;
+  let clear, off;
   try {
     clear = joinLine ? joinLine(THREE, scene, site, data, draw)
       : draw(THREE, scene, site, data, site.id === 'line' ? [site.section] : null);
-  } catch (error) { detach(); throw error; }
+    if (data.rock) off = bindRock?.(g.streamer.korea, site, data);
+  } catch (error) { clear?.(); detach(); throw error; }
   return leaving => {
     if (!clear) return;
+    off?.();
     detach(leaving);
     if (joinLine) clear(leaving); else clear();
     clear = null;
@@ -171,7 +173,7 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
     const island = game.landmarks?.get?.('nodeul-island');
     if (island?.nearLoaded && island.nearGroup?.visible) return island.y;
   } : null;
-  let points, ready, joinLine, previous, remove, collider, disposed = false, busy = false, retry = 0;
+  let points, ready, joinLine, bindRock, previous, remove, collider, disposed = false, busy = false, retry = 0;
   function valid(g, owner) {
     return !disposed && g.streamer?.collider === owner && current() && (!hall || Number.isFinite(hall()));
   }
@@ -204,7 +206,7 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
     if (!valid(g, owner)) return retire(data);
     const read = hall ?? g.streamer.terrainHeightAt ?? g.heightAt;
     if (changed(read, heights) || (id === 'darang' && !ready({x, z, height: read}))) return retire(data);
-    const next = install(THREE, scene, g, site, data, joinLine);
+    const next = install(THREE, scene, g, site, data, joinLine, bindRock);
     remove?.();
     remove = next;
     previous = heights;
@@ -212,7 +214,7 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
   }
   async function start(g, owner) {
     if (id === 'silo' || id === 'line') ({joinLine} = await import('./line-view.js'));
-    ({points, ready} = await survey(site));
+    ({points, ready, bindRock} = await survey(site));
     return refresh(g, owner);
   }
   function failed(error) {

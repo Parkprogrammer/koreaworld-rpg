@@ -2,6 +2,9 @@
 // mast and a lamp centred 24.29 m above its foot. The published focal
 // plane is 53 m. Keep that datum through every terrain refinement.
 import { at, hidden, model } from './steel.js';
+import { gulRock } from './gulseom.js';
+import { grid } from './rock.js';
+export { bindRock } from './rock.js';
 import { C, S, X, Z, top, sections } from './deungdaeseom.js';
 
 const { min, max, hypot, round, sin, cos, PI, ceil } = Math;
@@ -99,6 +102,8 @@ export function samples(){return [];}
 export function build({THREE,x,z}) {
   const kit=model(THREE,x,z);
   const {block,solid,face}=kit;
+  gulRock(kit,X,Z);
+  const firstCliff=kit.corners;
   cliff(kit);
   function platform(f,s,t,l,r,low,high,color){
     block(f,s,t,l,r,low,high,color,false,l,r,false,hidden.bottom);
@@ -244,6 +249,6 @@ export function build({THREE,x,z}) {
   built.mesh.position.y=top;
   const s=(X-x)*S-(Z-z)*C, a=(X-x)*C+(Z-z)*S;
   const fill=[s-11.6,s+11.6,a-5.58,a+5.58];
-  return {...built,fill,axis:[C,S],angle:-Math.atan2(S,C),at:[X-x,top,Z-z],
+  return {...built,rock:grid(built.mesh.geometry,firstCliff),fill,axis:[C,S],angle:-Math.atan2(S,C),at:[X-x,top,Z-z],
     url:new URL('../models/heroes/busan-oryukdo-lighthouse.glb',import.meta.url).href};
 }

@@ -6,7 +6,13 @@
 
 - [한국항로표지기술원](https://katon.or.kr/resources/document/2018_lighthouses_16.pdf#page=6)의 탑 높이 27.5m, 등고 53m와 [기존 등대 모델 제작 기록](../../audit/regional-landmarks/busan-oryukdo-lighthouse.md)을 기준으로 했습니다. 모델에서 렌즈 중심까지 24.29m를 재고 기초 윗면을 해발 28.71m에 맞췄습니다.
 - [선박에서 본 오륙도](https://commons.wikimedia.org/wiki/File:Oryukdo,_Busan,_South_Korea_03.jpg), [등대와 절벽](https://www.ibiblio.org/lighthouse/photos/Korea2/Oryukdo_KRBUSC.jpg), [OpenStreetMap의 섬 외곽](https://www.openstreetmap.org/way/475833895)을 대조했습니다. © [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright), ODbL. 선착장의 높이와 폭, 돌출된 바위, 절벽 단면, 계단과 난간의 치수는 추정입니다.
-- 일반 건물 두 동과 등대 자리가 겹쳤습니다. 건물 내부 두 점으로 이 윤곽만 빼고, 지형 타일 189,274의 해당 섬만 수면과 암반 아래로 다듬었습니다. 이웃 섬의 지형은 유지합니다.
+- 일반 건물 두 동과 등대 자리가 겹쳤습니다. 건물 내부 두 점으로 이 윤곽만 빼고, 지형 타일 189,274의 두 섬과 그 사이 물길을 수면과 암반 아래로 다듬었습니다. 이웃 섬의 지형은 유지합니다.
+
+### 굴섬과 등대섬 사이 물길
+
+[부산시 제공 항공사진](https://ncms.nculture.org/fisheries/story/7898)에서 보이는 서쪽의 두 갈래 암반과 가운데 녹지, 밝은 정상부를 옮겼습니다. [굴섬](https://www.openstreetmap.org/way/475833894)과 [등대섬](https://www.openstreetmap.org/way/475833895) 사이 물길은 가장 좁은 곳이 약 12m입니다. 해안선 자료는 © [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright), ODbL입니다.
+
+굴섬의 높이는 [한국민족문화대백과사전](https://encykorea.aks.ac.kr/Article/E0038203)의 68m를 따랐습니다. 정상의 평면 위치와 암벽 경사, 식생 범위는 추정했습니다. 입구 위치가 불분명한 굴은 만들지 않았습니다.
 
 ## 울산 동구 슬도
 
@@ -18,10 +24,13 @@
 
 Oryukdo reuses the existing opaque lighthouse GLB. The local scenery worker joins its indexed parts to the cliff geometry and keeps a byte of roughness per vertex for the painted steel, masonry and glazing. No GLB bytes are fetched by this module outside the approach. The island uses one draw from 880 m, released beyond 1,005 m. At Seuldo the octagonal tower and two facing flights use one draw from 430 m, released beyond 555 m. Metro entry cancels pending visits and removes the plates and walls.
 
-At Oryukdo the game puts a direct arrival onto the landing even if the water appeared first. A subsequent swim under the landing stays under it. The walking test checks the visible tread at the middle and end of each flight, both sets of guards and removal of the five worker buffers.
+At Oryukdo the game puts a direct arrival onto the landing even if the water appeared first. A subsequent swim under the landing stays under it. The walking test checks the visible tread at the middle and end of each flight, both sets of guards and removal of the worker buffers.
+
+Gulseom shares the station draw. Its 10 m terrain samples remain below the rock. In range, feet and camera use the same triangle heights as the renderer. The worker partitions the rock face indices into 5 m squares. Leaving the site drops this index and removes its height and cover queries. The station and its landings keep their own clearance so a swimmer can pass below them.
 
 ```sh
 node tests/coast-oryukdo.mjs
+node tests/coast-gulseom.mjs
 node tests/coast-seuldo.mjs
 node tests/coast-live.mjs
 ```

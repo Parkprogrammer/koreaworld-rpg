@@ -37,7 +37,7 @@ function sampleList(module, site) {
 }
 export async function survey(site) {
   const spec = await model(site.id);
-  return { points: sampleList(spec, site), ready: spec.ready };
+  return { points: sampleList(spec, site), ready: spec.ready, bindRock: spec.bindRock };
 }
 
 // Normals are signed unit vectors, colours linear in [0,1]. Leave all
@@ -70,7 +70,7 @@ export function surfaces(site, solids, axis) {
 // Only worker output which will never be installed or re-used. These
 // buffers crossed together and belong exclusively to this packet.
 export function retire(data) {
-  for (const a of [data.pos, data.normals, data.colors, data.indices, data.finish]) {
+  for (const a of [data.pos, data.normals, data.colors, data.indices, data.finish, data.rock?.bins]) {
     if (a?.byteLength && a.buffer.byteLength === a.byteLength) a.buffer.transfer?.(0);
   }
 }
@@ -90,12 +90,13 @@ export async function assemble(kit, site, heights) {
     const finish = feature.url ? await (await import('./placed-model.js')).place(THREE, feature) : undefined;
     const { attributes: a, index, boundingSphere } = geometry;
     const data = {
-      y: position.y, finish, datum, fill, roughness: material.roughness, side: material.side,
+      y: position.y, rock: feature.rock, finish, datum, fill, roughness: material.roughness, side: material.side,
       center: boundingSphere.center.toArray(), radius: boundingSphere.radius, ...surfaces(site, solids, axis),
       pos: a.position.array, normals: bytes(a.normal, true), colors: bytes(a.color, false), indices: index.array,
     };
     const buffers = [data.pos.buffer, data.normals.buffer, data.colors.buffer, data.indices.buffer];
     if (finish) buffers.push(finish.buffer);
+    if (feature.rock) buffers.push(feature.rock.bins.buffer);
     return give(data, buffers);
   } finally {
     geometry.dispose();

@@ -200,7 +200,7 @@ export function sampleTri(H, nx, nz, x0, z0, cell, x, z, CV) {
   return quadH(H[o], H[o + 1], H[o + nx], H[o + nx + 1], u, v, quadFlip(H, CV, o, nx));
 }
 function readH(x, z, out, idx) {
-  const t = getCachedT(x, z), cf = cgcFloorAt(x, z) ?? (z < -11000 ? _kr?.north?.deck?.(x,z) ?? null : null);
+  const t = getCachedT(x, z), cf = _kr?.rockAt?.(x,z) ?? cgcFloorAt(x, z) ?? (z < -11000 ? _kr?.north?.deck?.(x,z) ?? null : null);
   const h = cf !== null ? cf : t && x >= t.x0 && z >= t.z0 && x <= t.x0 + (t.n - 1.0001) * t.cell && z <= t.z0 + (t.n - 1.0001) * t.cell
     ? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover)
     : pavementLevel?.(x,z) ?? (inOv(x, z) || (OV && !_kr) ? sampleTri(OV.heights, OV.nx, OV.nz, OV.x0, OV.z0, OV.cell, x, z, OV.cover)
@@ -249,6 +249,7 @@ export function settleBankTrees(built, hasTile=getCachedT, elevation=readH, cove
 }
 
 export function coverAt(x, z) {
+  if (_kr?.rockAt?.(x,z) != null) return 12;
   if (z < -11000 && _kr?.north?.deck?.(x,z) != null) return 0;
   const t = getCachedT(x, z);
   if (t) { const i = Mr((x - t.x0) / t.cell), j = Mr((z - t.z0) / t.cell); if (i >= 0 && j >= 0 && i < t.n && j < t.n) return t.cover[j * t.n + i]; }

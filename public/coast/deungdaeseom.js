@@ -2,6 +2,7 @@
 // In the local frame +v faces the landing. The limits follow OSM way
 // 475833895 (© OpenStreetMap contributors, ODbL) in projected metres.
 // Ridge heights and the position of each ledge are photo estimates.
+import { gulGround } from './gulseom.js';
 export const C = .4511022442, S = .8924722770;
 export const X = 189605.395355, Z = 274627.45885;
 export const top = 28.71;
@@ -41,10 +42,17 @@ export const sections = [
 // The 10 m terrain lattice must stay underneath the finer cliff mesh.
 // Keep sea between here and the next islet. No tree seeds on the bare rock.
 export function paint(x0, z0, n, cell, heights, cover) {
-  const { min, max, floor } = Math;
-  for (let j=max(0,floor((Z-87-z0)/cell));j<min(n,(Z+88-z0)/cell);j++) {
-    for (let i=max(0,floor((X-85-x0)/cell));i<min(n,(X+85-x0)/cell);i++) {
+  // The fast tile can retain trees and coarse infill between the two
+  // islets. Clear this open water even when the shore layer is missing.
+  // Stop short of the southern point of Songgotseom to the north.
+  const { min, max, ceil } = Math;
+  for (let j=max(0,ceil((Z-149-z0)/cell));j<min(n,(Z+135-z0)/cell);j++) {
+    for (let i=max(0,ceil((X-135-x0)/cell));i<min(n,(X+135-x0)/cell);i++) {
       const x=x0+i*cell-X, z=z0+j*cell-Z;
+      const q=j*n+i, gul=gulGround(x,z);
+      heights[q]=gul??0;
+      cover[q]=gul==null ? 3 : 12;
+      if (gul!=null) continue;
       const u=x*C+z*S, v=z*C-x*S;
       if (v < -69 || v > 57 || u < -14 || u > 57) continue;
       let k=1;
@@ -55,7 +63,6 @@ export function paint(x0, z0, n, cell, heights, cover) {
       const left=pick(1), right=pick(2);
       const d=min(u-left,right-u,v+59.3,44.2-v);
       if (d < -13) continue;
-      const q=j*n+i;
       const inset = min((u-left-4)/(pick(3)-left), (right-u-5)/(right-pick(4)),1);
       heights[q] = max(0,min(d*1.5,pick(5)*inset-5));
       cover[q] = d > 3.4 ? 12 : 3;

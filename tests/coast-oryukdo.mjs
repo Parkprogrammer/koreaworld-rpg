@@ -6,6 +6,8 @@ import { ChunkCollider } from '../src/streamer.js';
 import { createWalking } from '../src/walking.js';
 import { survey, assemble, retire } from '../public/coast/assemble.js';
 import { install } from '../public/coast/attach.js';
+import { model } from '../public/coast/steel.js';
+import { gulRock } from '../public/coast/gulseom.js';
 import { X, Z, C, S } from '../public/coast/deungdaeseom.js';
 
 const origin = { lat:37.5665, lon:126.978, kx:88237.38064104556, kz:110950 };
@@ -28,26 +30,39 @@ globalThis.fetch = async request => {
   fetches++;
   return new Response(readFileSync(url));
 };
-assert.deepEqual((await survey(site)).points,[]);
+const { points, bindRock } = await survey(site);
+assert.deepEqual(points,[]);
 assert.equal(fetches,0);
 const { value, move } = await assemble(kit,site,[]);
 assert.equal(fetches,1);
-assert.equal(move.length,5);
-assert.ok(move.reduce((s,b)=>s+b.byteLength,0)<530000);
+// Keep the cost of the original station separate from the adjacent rock.
+const rock = model(THREE,site.x,site.z);
+gulRock(rock,X,Z);
+const { mesh:stone }=rock.finish();
+const corners=stone.geometry.index.count;
+const extra=stone.geometry.attributes.position.count*19+stone.geometry.index.array.byteLength;
+stone.geometry.dispose();
+stone.material.dispose();
+assert.equal(move.length,6);
+assert.equal(move.at(-1),value.rock.bins.buffer);
+const geometry=move.slice(0,5).reduce((s,b)=>s+b.byteLength,0);
+assert.ok(geometry-extra<530000 && geometry<600000);
+assert.ok(value.rock.bins.byteLength<48000);
 const { pos, normals, colors, indices, finish, walls, floors } = value;
 assert.equal(pos.length,normals.length);
 assert.equal(pos.length,colors.length);
 assert.equal(pos.length,3*finish.length);
 assert.ok(new Set(finish).size>=4);
 assert.ok(pos.every(Number.isFinite) && indices.every(i=>i<pos.length/3));
-assert.ok(indices.length/3<11000 && walls.length<110 && floors.length<260);
+assert.ok((indices.length-corners)/3<11000 && indices.length/3<11800 && walls.length<110 && floors.length<260);
 
 const scene = new THREE.Scene(), col = new ChunkCollider();
 const [x,z] = point(...route[0]);
 const p = new THREE.Vector3(x,0,z);
 const st = { pos:p, mode:'walk', vy:-2, onGround:false, walkPhase:0, tpFrom:[0,0,0,0,x,z] };
-const game = { st, streamer:{collider:col}, heightAt:water };
-const attach = () => install(THREE,scene,game,site,value);
+const kr = {};
+const game = { st, streamer:{collider:col,korea:kr}, heightAt:water };
+const attach = () => install(THREE,scene,game,site,value,null,bindRock);
 let leave = attach();
 assert.equal(p.y,2.27);
 assert.ok(st.onGround && st.vy===0);
@@ -55,6 +70,24 @@ assert.equal(scene.children.length,1);
 const mesh = scene.children[0];
 mesh.updateMatrixWorld(true);
 const cast = new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
+// Compare against independent intersections, after the GLB rebase.
+assert.ok(Math.abs(kr.rockAt(X+34,Z-99)-68)<.001);
+assert.equal(kr.rockAt(X,Z),undefined);
+assert.equal(kr.rockAt(X,Z-21),undefined,'open water in the channel');
+mesh.geometry.setDrawRange(0,corners);
+let hits=0;
+for (let dx=-59; dx<79; dx+=3) for (let dz=-139; dz<-24; dz+=3) {
+  const u=X+dx+.416, v=Z+dz+.513;
+  cast.ray.origin.set(u,77,v);
+  const y=cast.intersectObject(mesh)[0]?.point.y;
+  const h=kr.rockAt(u,v);
+  if (y>=0) {
+    hits++;
+    assert.ok(Math.abs(h-y)<.001,'feet on the visible rock');
+  } else assert.equal(h,undefined,'water stays open');
+}
+assert.ok(hits>950);
+mesh.geometry.setDrawRange(0,Infinity);
 const person = new THREE.Group();
 for (const limb of ['ll','rl','la','ra']) person.userData[limb] = new THREE.Group();
 const surface = (x,z,h,r) => Math.max(0,col.solids.top(x,z,h+r));
@@ -89,12 +122,14 @@ for (let i=1; i<=8; i++) {
   }
 }
 leave();
+assert.equal(kr.rockAt,undefined);
 assert.equal(scene.children.length+col.extra.length+col.solids.list.length,0);
 p.set(x,0,z);
 Object.assign(st,{vy:-1,onGround:false});
 leave = attach();
 assert.equal(p.y,0,'a later swim stays under the landing');
 leave();
+assert.equal(kr.rockAt,undefined);
 retire(value);
 if (ArrayBuffer.prototype.transfer) assert.ok(move.every(a=>!a.byteLength));
 console.log('[PASS] Oryukdo, three return walks, '+steps+' frames and sixteen guards');
