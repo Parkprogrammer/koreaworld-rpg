@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3479,
-  "layer2Assets": 3374,
+  "totalAssets": 3480,
+  "layer2Assets": 3375,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -4652,6 +4652,35 @@
             0,
             0,
             0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/aqua-danyang-danuri.glb",
+      "watermarkId": "models/heroes/aqua-danyang-danuri.glb",
+      "sha256": "9550ea1386fe3e8416c3c550e1410a077821a241c0e6806f65e7e51a44507b79",
+      "bytes": 336276,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1032,
+      "matchedBits": 999,
+      "matchRate": 0.968023,
+      "zScore": 30.0703,
+      "tris": 7346,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0015958128302309858,
+            0.0015958128302309858,
+            0.0015958128302309858
+          ],
+          "t": [
+            9.379999160766602,
+            9.360000371932983,
+            2.359999656677246
           ]
         }
       ]
@@ -18162,28 +18191,28 @@
     {
       "path": "models/heroes/civic-ulsan-city-hall.glb",
       "watermarkId": "models/heroes/civic-ulsan-city-hall.glb",
-      "sha256": "9886a49ce092d05c4fcac7505d843e27da3a5271ac0680654dcfb8636dd77cd8",
-      "bytes": 161812,
+      "sha256": "03346e0b5a71b81c5a72cb8bd158940499c46b66b9fa8bb7a8874d7f6b28fb5d",
+      "bytes": 462764,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 645,
-      "matchedBits": 627,
-      "matchRate": 0.972093,
-      "zScore": 23.9794,
-      "tris": 4257,
+      "geomBits": 1614,
+      "matchedBits": 1583,
+      "matchRate": 0.980793,
+      "zScore": 38.6314,
+      "tris": 9977,
       "quantTransforms": [
         {
           "s": [
-            0.001953125,
-            0.001953125,
-            0.001953125
+            0.001265266407513657,
+            0.001265266407513657,
+            0.001265266407513657
           ],
           "t": [
-            0,
-            0,
-            0
+            12.486328125,
+            26.25,
+            -1.376953125
           ]
         }
       ]
@@ -40483,17 +40512,17 @@
     {
       "path": "models/heroes/jeju-haenyeo-museum.glb",
       "watermarkId": "models/heroes/jeju-haenyeo-museum.glb",
-      "sha256": "f0ddbf0b2fd890607c891900c75eac9873bce49574d1b3d3e4f80a2b6fdb6e2d",
-      "bytes": 194836,
+      "sha256": "97bf1c5044269dabde8eb7ca16bdaf95ac7ba2274f2e309790818855f6a8839c",
+      "bytes": 540548,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 740,
-      "matchedBits": 734,
-      "matchRate": 0.991892,
-      "zScore": 26.7618,
-      "tris": 5307,
+      "geomBits": 1129,
+      "matchedBits": 1091,
+      "matchRate": 0.966342,
+      "zScore": 31.3387,
+      "tris": 8770,
       "quantTransforms": [
         {
           "s": [
