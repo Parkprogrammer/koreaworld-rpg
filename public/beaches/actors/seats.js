@@ -1,7 +1,7 @@
 // Who is where on the sand and in the water near the player: places that stay the same as long as the crowd does. Pure: the ground is asked for by the caller.
 // ESTIMATED: how many of the real crowd are drawn (one in some hundreds on the fullest day), how they sit and stand.
 import { hash } from '../../nature/kit.js';
-import { middleOf, rolesOf, shadesOf, stretches } from '../plan.js';
+import { middleOf, rolesOf, shadesOf, stretches, surfed } from '../plan.js';
 import { DECK } from '../shapes/guard.js';
 
 export const REACH = 110; // metres along the shore on both sides of the player
@@ -58,7 +58,7 @@ export function inWater(b, s, now, most) {
   for (let k = 0; k < n; k++) {
     const draw = q => hash(b.index * 97 + k, q, 29);
     const at = s + (draw(1) - .5) * 150;
-    if (at < 4 || at > b.long - 4) continue;
+    if (at < 4 || at > b.long - 4 || surfed(b, at)) continue;
     out.push({ s: at, d: 8 + 26 * draw(2) ** 1.4, k, yaw: draw(3) * 2 * PI });
   }
   return out;

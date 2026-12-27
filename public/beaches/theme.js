@@ -5,7 +5,7 @@ import { createHand, taken } from './hand.js';
 import { life } from './life.js';
 import { nowOf } from './now.js';
 import { near } from './places.js';
-import { HALF, middleOf, piecesOf, rolesOf, stretches } from './plan.js';
+import { HALF, middleOf, piecesOf, rolesOf, stretches, surfed } from './plan.js';
 import { SOFT } from './shapes/colours.js';
 import { note } from './stands.js';
 import * as dune from './shapes/dune.js';
@@ -86,6 +86,6 @@ export function* build({ k, b, i, g, now }, env, out) {
   note(b, 'tower', i, `${id}:${k}`, g, towers);
   if (now.state.phase === 'summer') {
     // the edge of the bathing water, 40 m out, never farther than the water reaches
-    if (h.afloat(0, 40, 0, 20)) guard.buoys(out.far, 40);
+    if (!surfed(b, middleOf(b, i), HALF) && h.afloat(0, 40, 0, 20)) guard.buoys(out.far, 40);
   }
 }

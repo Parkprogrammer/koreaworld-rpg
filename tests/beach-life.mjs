@@ -1,5 +1,6 @@
 // Who moves on a beach: guests, swimmers, surfers on the waves of the shader, gulls, the loudspeaker and the player's own ride. Rules only, no browser
 import assert from 'node:assert/strict';
+import { SURFED, surfSpot } from '../public/beaches/plan.js';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { shapes } from '../public/visit/rig.js';
@@ -39,6 +40,7 @@ assert(sand('kkotji', '2027-01-01T07:25').length < 12, 'the west coast sleeps');
 
 const swim = (id, when, w) => inWater(by(id), 700, at(id, when, w), 26).length;
 assert(swim('sampo', '2026-08-01T14:30') > 20 && swim('sampo', '2026-08-01T18:05') === 0 && swim('sampo', '2026-12-27T14:30') === 0);
+for (const q of inWater(by('songjiho'), surfSpot(by('songjiho')), at('songjiho', '2026-08-01T14:30'), 26)) assert(Math.abs(q.s - surfSpot(by('songjiho'))) >= SURFED, 'bathers among the surfers');
 assert.equal(swim('sampo', '2026-08-01T14:30', 'storm'), 0, 'nobody under a red flag');
 for (const q of inWater(by('sampo'), 700, at('sampo', '2026-08-01T14:30'), 26)) assert(q.d >= 4 && q.d <= 34, 'inside the buoys');
 {

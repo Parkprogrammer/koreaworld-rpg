@@ -11,6 +11,11 @@ export const stretches = b => Math.max(1, Math.floor(b.long / SEG));
 /** Metres along the line of the middle of a stretch */
 export const middleOf = (b, i) => (i + .5) * b.long / stretches(b);
 
+/** Metres along the line of the middle of the water that is kept for surfers, and half its width: no bathers and no buoys there */
+export const surfSpot = b => Math.min(b.long - 30, middleOf(b, Math.floor(stretches(b) / 2)) + 100);
+export const SURFED = 70;
+export const surfed = (b, s, more = 0) => b.has('surf') && Math.abs(s - surfSpot(b)) < SURFED + more;
+
 const every = (i, mid, n) => (i - mid) % n === 0;
 
 /** What a stretch is: numbers that never change */

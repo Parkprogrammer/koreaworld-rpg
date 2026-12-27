@@ -16,7 +16,7 @@ import { createGuests } from './guests.js';
 import { taken } from './hand.js';
 import { nowOf } from './now.js';
 import { frame, locate } from './places.js';
-import { middleOf, piecesOf, stretches } from './plan.js';
+import { middleOf, piecesOf, stretches, surfSpot } from './plan.js';
 import { createRental } from './rental.js';
 import { suit } from './sea-state.js';
 import { standing, state as standState } from './stands.js';
@@ -152,7 +152,6 @@ export async function createVisit(b, scene, env) {
 
   // ---- surfers ----
 
-  const spot = () => min(b.long - 30, middleOf(b, floor(stretches(b) / 2)) + 100);
   /** The sea as a surfer asks for it: distances are those of the drawn waves, which may differ from the line of the beach by some metres */
   const water = {
     surge: .5,
@@ -164,7 +163,7 @@ export async function createVisit(b, scene, env) {
     },
   };
   function sound() {
-    const w = place(spot(), -30);
+    const w = place(surfSpot(b), -30);
     const m = seaAt(w.x, w.z);
     water.gap = m ? m.d - 30 : 0;
     water.surge = m ? m.surge : .4 * min(1.5, now.sea.wave);
@@ -172,7 +171,7 @@ export async function createVisit(b, scene, env) {
   }
   function crew() {
     const want = water.dry ? 0 : round(n.surf * now.surfers); // at low water a flat beach has no waves to ride
-    while (board.length < want) board.push(createSurfer(b.index * 40 + board.length, spot() + (hash(b.index, board.length, 4) - .5) * 90));
+    while (board.length < want) board.push(createSurfer(b.index * 40 + board.length, surfSpot(b) + (hash(b.index, board.length, 4) - .5) * 90));
     while (board.length > want) {
       board.pop();
       R.hide(bone.surf + board.length * SURFER, SURFER);
