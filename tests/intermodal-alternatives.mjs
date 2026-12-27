@@ -87,4 +87,4 @@ let attempts = 0;
 const counted = { ...inactive, get paths() { attempts++; return inactive.paths; } };
 assert.deepEqual(alternatives(dense, counted, query), []);
 assert.equal(attempts, 8);
-console.log('[PASS] nearby timetable alternatives, Andong–Cheongsong, mode limits and search budget');
+console.log('[PASS] nearby timetable alternatives, Andong-Cheongsong, mode limits and search budget');
