@@ -4,6 +4,7 @@
 // 발견 = 아틀라스 장소(손으로 고른 명소) 전부 + 지방 철도역 중 KTX, 환승역, 버스 정류장 많은 역(평범한 역은 2곳까지) 순으로 도시당 최대 6곳.
 // 사용: node scripts/bake-city-discovery.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
+import { arrivalCentre } from './lib/discovery-centres.mjs';
 
 const root = new URL('../', import.meta.url);
 const atlas = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', root)));
@@ -35,6 +36,7 @@ const nearestRegion = (lat, lon) => {
 
 // 단일 시군이 명시된 명소는 그 지역만 사용한다. 미등록 군의 명소를 이웃 도시로 잘못 배정하지 않는다.
 // 여러 시군에 걸친 명소만 기존처럼 반경 1.5배 안에서 가장 가까운 지역을 찾는다.
+const missing = new Map();
 for (const [name, sub, kind, lat, lon] of atlas.places) {
   const [sido, ...rest] = sub.split(' ');
   let c;
@@ -43,7 +45,12 @@ for (const [name, sub, kind, lat, lon] of atlas.places) {
     const [r, d] = nearestRegion(lat, lon);
     if (r && d < r.rM * 1.5) c = r.city;
   }
-  if (c) c.spots.push({ name: name.split(',')[0].trim(), kind, lat, lon, rank: 0 });
+  const spot = { name: name.split(',')[0].trim(), kind, lat, lon, rank: 0 };
+  if (c) c.spots.push(spot);
+  else if (FULL[sido] && !METRO.has(sido) && rest.length === 1 && /^[가-힣]+[시군]$/.test(rest[0])) {
+    if (!missing.has(sub)) missing.set(sub, []);
+    missing.get(sub).push(spot);
+  }
 }
 // 역: 지역 반경 안. 노선이 모두 한 광역시 노선(부산 1호선 등)이면 그 광역시 지역 반경 1.5배 안일 때 그 광역시로(시 경계 근처 역이 이웃 시로 새지 않게).
 // 어느 도시든 장소 400 m 안이면 겹침으로 보고 뺌(광명역 KTX 장소와 광명역)
@@ -65,6 +72,15 @@ for (const s of rail.stations) {
   c.spots.push({ name, kind: 'r', lat: s.lat, lon: s.lon, rank: ktx ? 1 : xfer ? 2 : 3, stops: s.stops || 0, dc });
 }
 
+// Resolve only explicit atlas addresses, after railway selection. A new
+// centre must never change a previous station's city or its saved stamp ID.
+for (const [id, spots] of missing) {
+  const [province, district] = id.split(' ');
+  const centre = arrivalCentre(province, FULL[province], district, spots, dM);
+  if (!centre) throw Error('Missing or ambiguous discovery centre for ' + id);
+  cities.set(id, { id, name: short(province, district), full: FULL[province] + ' ' + district, regions: [centre], spots });
+}
+
 const out = [];
 for (const c of cities.values()) {
   // 평범한 역(순위 3)은 도시당 2곳까지: 짧은 목록이 이름 없는 경전철 역으로 차지 않게
@@ -76,13 +92,23 @@ for (const c of cities.values()) {
 }
 out.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+// Avoid repeating property names and single-region centres in the download.
+const rows = out.map(({ id, name, full, lat, lon, regions, spots }) => {
+  const args = [id, name, full, regions, spots];
+  if (regions.length !== 1) args.push([lat, lon]);
+  return '  city(' + args.map(v => JSON.stringify(v)).join(',') + '),';
+});
 const body = `// 자동 생성: node scripts/bake-city-discovery.mjs (손으로 고치지 말 것)
 // 출처: public/data/korea-atlas.json(regions, places), research/nationsim/data/regional_rail.json(역 위치 OSM 근사, ODbL-1.0)
+// 도심 보완: 국토교통부, 한국교통안전공단 정류장(15067528, 15106249), 반경 2 km는 추정
 // spots: [이름, 종류(l 명소, p 공원, s 역 명소, a 주거지, r 철도역), 위도, 경도]
-export const CITY_DATA = ${JSON.stringify({ version: 1, maxSpots: MAX_SPOTS, cities: out })};
+const city = (id, name, full, regions, spots, [lat, lon] = regions[0]) => ({ id, name, full, lat, lon, regions, spots });
+export const CITY_DATA = { version: 1, maxSpots: ${MAX_SPOTS}, cities: [
+${rows.join('\n')}
+] };
 `;
 if (process.argv.includes('--check')) {
-  let cur = ''; try { cur = readFileSync(OUT, 'utf8'); } catch {}
+  let cur = ''; try { cur = readFileSync(OUT, 'utf8').replaceAll('\r\n', '\n'); } catch {}
   if (cur !== body) { console.error('city-data.js 가 굽기 결과와 다름: node scripts/bake-city-discovery.mjs'); process.exit(1); }
   console.log(`city-data.js OK (${out.length} cities)`);
 } else {

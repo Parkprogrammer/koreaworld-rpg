@@ -39,8 +39,14 @@ for (const c of CITY_DATA.cities) {
     const a = q.opts[q.ans], wrong = q.opts.filter((_, i) => i !== q.ans);
     if (q.kind === 'prov') {
       assert.equal(a, sidoFull.get(c.id));
-      // 원본 korea-atlas regions 의 시도와 같음(도시 id 앞부분)
-      assert.ok(ATLAS.regions.some(r => r[0] === c.id.split(' ')[0] && c.id.endsWith(' ' + r[1].split(/[\s,]/)[0])), 'atlas ' + c.id);
+      // 도심 자료가 없으면 모든 명소의 원본 주소에 같은 시군이 명시돼야 한다.
+      const region = ATLAS.regions.some(r => r[0] + ' ' + r[1].split(/[\s,]/)[0] === c.id);
+      if (!region) {
+        assert(c.spots.length > 0);
+        for (const [name] of c.spots) {
+          assert.ok(ATLAS.places.some(([n, address]) => n === name && address === c.id), 'atlas ' + c.id);
+        }
+      }
       for (const w of wrong) assert.notEqual(w, a);
     } else if (q.kind === 'pop') {
       assert.equal(a, `${QUIZ_DATA.metroPop.findIndex(m => m[0] === c.id) + 1}위`);

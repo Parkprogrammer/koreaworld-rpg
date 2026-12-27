@@ -4,6 +4,9 @@
 // food(선택): food-data.js 의 FOOD_DATA, 광역시 시장,먹거리 골목. 따로 저장(saved.food)하고 foodFound[], foodComplete 로 알림
 export const SPOT_R = { r: 200, s: 300, a: 350, l: 350, p: 350, m: 300, f: 300 };
 export const LEAVE_K = 1.3;
+// Bus-stop estimates use 2 km circles. Existing atlas regions use 5 to
+// 15 km. A supplemental centre has no influence outside its own circle.
+const TOWN_RADIUS_M = 2000;
 
 export function createCityCore(data, toXZ, saved, food) {
   const S = { cities: {}, spots: {}, ...(saved && typeof saved === 'object' ? saved : {}) };
@@ -23,7 +26,15 @@ export function createCityCore(data, toXZ, saved, food) {
   const regions = cities.flatMap(city => city.regions.map(g => ({ ...g, city })));
   // 도심 원 밖의 섬이나 이웃 시내에 더 가까운 역도 자기 도시의 발견 지점이다.
   // 도장 반경 안에서만 지점 소속이 우선. 겹치면 더 가까운 곳을 따른다.
-  const places = cities.flatMap(city => [...city.spots, ...city.food].map(s => ({ x: s.x, z: s.z, r: s.r, city, place: true })));
+  const places = [];
+  for (const city of cities) {
+    for (const place of city.spots) places.push({ city, place, order: places.length });
+    for (const place of city.food) places.push({ city, place, order: places.length });
+  }
+  // Index only the small lookup list. The visible order of the cities and
+  // their stamp lists stays unchanged, including equal-distance tie breaks.
+  const reach = Math.max(300, ...Object.values(SPOT_R));
+  places.sort((a, b) => a.place.x - b.place.x);
   const d2 = (x, z, p) => (x - p.x) ** 2 + (z - p.z) ** 2;
   let cur = null;
 
@@ -33,15 +44,25 @@ export function createCityCore(data, toXZ, saved, food) {
     if (x === lastX && z === lastZ) return lastArea;
     lastX = x; lastZ = z;
     let best = null, bd = Infinity;
-    for (const p of places) {
-      const d = d2(x, z, p);
-      if (d < bd && d < p.r * p.r) { bd = d; best = p; }
+    let lo = 0, hi = places.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (places[mid].place.x < x - reach) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < places.length; i++) {
+      const p = places[i];
+      if (p.place.x > x + reach) break;
+      const d = d2(x, z, p.place);
+      if (d < p.place.r * p.place.r && (d < bd || d === bd && p.order < best.order)) { bd = d; best = p; }
     }
     if (!best) {
       for (const g of regions) {
         const d = d2(x, z, g);
-        if (d < bd) { bd = d; best = g; }
+        if (d < bd && (g.rM !== TOWN_RADIUS_M || d < TOWN_RADIUS_M ** 2)) { bd = d; best = g; }
       }
+      // Keep the atlas rule: test only the nearest centre. A larger,
+      // more distant city must not claim unassigned ground on the border.
       if (best && bd >= best.rM * best.rM) best = null;
     }
     lastArea = best;

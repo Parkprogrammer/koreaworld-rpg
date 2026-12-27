@@ -1,8 +1,8 @@
 // Run after updating korea/lc_*.bin, the bus stop index or journey data.
+// --journey-only refreshes destination labels and keeps other layers intact.
 // Land cover: ESA WorldCover 2021. Stops: OSM contributors via Overture.
 import { readFileSync,writeFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
-import sharp from 'sharp';
 import { groundPixels } from '../src/atlas-ground.js';
 import { CITY_DATA } from '../public/journey/city-data.js';
 import { METRO_DATA } from '../public/journey/metro-data.js';
@@ -18,14 +18,18 @@ const tiles = pairs(atlas.lcTiles);
 const xs = tiles.map(p=>p[0]), zs = tiles.map(p=>p[1]);
 const x0 = Math.min(...xs), z0 = Math.min(...zs), side = 80;
 const width = (Math.max(...xs)-x0+1)*side, height = (Math.max(...zs)-z0+1)*side;
-const pixels = Buffer.alloc(width*height*4);
-for (const [x,z] of tiles) {
-  const src = groundPixels(inflateRawSync(read('korea/lc_'+x+'_'+z+'.bin')));
-  const small = await sharp(src,{raw:{width:400,height:400,channels:4}}).resize(side).raw().toBuffer();
-  for(let j=0;j<side;j++)
-    small.copy(pixels,(((z-z0)*side+j)*width+(x-x0)*side)*4,j*side*4,(j+1)*side*4);
+const journeyOnly = process.argv.includes('--journey-only');
+if (!journeyOnly) {
+  const { default: sharp } = await import('sharp');
+  const pixels = Buffer.alloc(width*height*4);
+  for (const [x,z] of tiles) {
+    const src = groundPixels(inflateRawSync(read('korea/lc_'+x+'_'+z+'.bin')));
+    const small = await sharp(src,{raw:{width:400,height:400,channels:4}}).resize(side).raw().toBuffer();
+    for(let j=0;j<side;j++)
+      small.copy(pixels,(((z-z0)*side+j)*width+(x-x0)*side)*4,j*side*4,(j+1)*side*4);
+  }
+  await sharp(pixels,{raw:{width,height,channels:4}}).webp({quality:83}).toFile('public/data/regional-ground.webp');
 }
-await sharp(pixels,{raw:{width,height,channels:4}}).webp({quality:83}).toFile('public/data/regional-ground.webp');
 const names = [], {origin:o} = json('chunks/manifest');
 function geo(name,kind,a,b) {
   names.push([name,kind,Math.round((b-o.lon)*o.kx),Math.round((o.lat-a)*o.kz)]);
@@ -33,6 +37,17 @@ function geo(name,kind,a,b) {
 for (const c of CITY_DATA.cities) {
   geo(c.name,'city',c.lat,c.lon);
   for (const [name,k,a,b] of c.spots) geo(name,k,a,b);
+}
+if (journeyOnly) {
+  const prior = json('data/regional-names');
+  const split = prior.names.findIndex(([, kind]) => kind === 'rail');
+  if (split < 1 || prior.names.slice(split).some(([, kind]) => kind === 'city')) {
+    throw Error('Unexpected atlas layout. Rebuild the complete regional atlas.');
+  }
+  prior.names = names.concat(prior.names.slice(split));
+  writeFileSync('public/data/regional-names.json', JSON.stringify(prior));
+  console.log(names.length, 'journey labels');
+  process.exit(0);
 }
 for (const [name,a,b] of RAIL_DATA.stations) geo(name,'rail',a,b);
 for (const [name,,a,b] of MARKET_DATA.markets) geo(name,'market',a,b);
