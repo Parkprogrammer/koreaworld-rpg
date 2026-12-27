@@ -50,13 +50,24 @@ export const additions = {
   ],
   '-5,19': [
     [13805367518, '2026-05-07', 2, [-2217.8, 9646.4, 144, 4, '쿠앤키헤어']],
-    [13851217738, '2026-05-20', null, [-2217.8, 9646.4, 144, 4, 'WT-메소드']],
   ],
 };
 
 const path = file => new URL('../public/chunks/' + file, import.meta.url);
 const read = file => JSON.parse(fs.readFileSync(path(file)));
 const nameKey = name => name.normalize('NFKC').toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
+// Short initials often appear in Korean in the store register and in
+// Latin letters on a map. Use the reading only to reject a possible
+// duplicate. Never rewrite the sign, move a shop or merge two records.
+const letters = '에이 비 씨 디 이 에프 지 에이치 아이 제이 케이 엘 엠 엔 오 피 큐 알 에스 티 유 브이 더블유 엑스 와이 제트'.split(' ');
+const reading = s => s.replace(/[a-z]+/g, word => word.length > 3 ? word :
+  word.replace(/[a-z]/g, c => letters[c.charCodeAt(0) - 97]));
+const overlaps = (a, b) => a.includes(b) || b.includes(a);
+
+export function similarName(a, b) {
+  const left = nameKey(a), right = nameKey(b);
+  return !!left && !!right && (overlaps(left, right) || overlaps(reading(left), reading(right)));
+}
 
 // Keep the old order. Wall allocation and the compact sign mounts depend on it.
 export function topUp(key, rows, map) {
@@ -67,12 +78,8 @@ export function topUp(key, rows, map) {
     if ((dx || dz) && adjacent?.sFile) nearby.push(...read(adjacent.sFile));
   }
   for (const [node, , , row] of additions[key]) {
-    const [x, z, , , name] = row, n = nameKey(name);
-    const duplicate = ([a, b, , , label]) => {
-      if (Math.hypot(x - a, z - b) > 180) return false;
-      const other = nameKey(label);
-      return other && (n.includes(other) || other.includes(n));
-    };
+    const [x, z, , , name] = row;
+    const duplicate = ([a, b, , , label]) => Math.hypot(x - a, z - b) <= 180 && similarName(name, label);
     if (result.some(duplicate) || nearby.some(duplicate)) continue;
     assert.ok(result.length < 1200, key + ' sign limit');
     assert.equal(buildings.filter(b => inside(x, z, b.pts)).length, 1, 'ambiguous footprint at OSM node ' + node);

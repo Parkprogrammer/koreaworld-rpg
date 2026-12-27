@@ -2,11 +2,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { nearBuilder } from '../scripts/lib/near-builder.mjs';
-import { additions, topUp } from '../scripts/add-street-shops.mjs';
+import { additions, topUp, similarName } from '../scripts/add-street-shops.mjs';
 import { decodeTerrainTile, decodeTerrainOverview } from '../src/chunk-format.js';
 import { pointInPoly, sampleTri } from '../src/streamer.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { planChunkSigns, setSignBrands } from '../src/signs.js';
+
+// Two map pins 8 m apart on the same block at Seoul Nat'l Univ. Station.
+assert.ok(similarName('WT-메소드', '더블유티메소드'));
+assert.ok(similarName('더블유티메소드 서울대입구점', 'Ｗ.Ｔ 메소드'));
+assert.ok(!similarName('쿠앤키헤어', '에이바헤어'));
+assert.ok(!similarName('WT-메소드', ' '));
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url));
 const json = path => JSON.parse(read(path));
