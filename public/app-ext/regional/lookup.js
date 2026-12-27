@@ -1,7 +1,7 @@
 import { initialKey, compact, MAX_PAGES, MAX_ROWS, PAGE_BYTES, namePlan, spatialPlan } from './indexing.js';
 
-const initialUrl = new URL('../regional-initials.json', import.meta.url);
 const catalogUrl = new URL('../regional-index.json', import.meta.url);
+const initialUrl = new URL('../regional-initials.json', import.meta.url);
 // Split deployments serve korea/ from the configured asset host.
 function pageUrl(hash, assetUrl) {
   const file = 'korea/regional-pages/' + hash + '.json';
