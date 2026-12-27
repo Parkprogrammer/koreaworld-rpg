@@ -72,6 +72,17 @@ export function screens(ui, state, actions) {
     return card(label(stop(origin)), note(t('transferHint')) + (links || note(t('none')))) + taxi();
   }
 
+  // The turn belongs to the stop sequence, not to a direction inferred
+  // from terminal names. Repeated platforms can serve both legs.
+  function headsign(route, index, full = false) {
+    const end = place(stop(route.stops.at(-1)));
+    const turn = route.turn;
+    if (!Number.isInteger(turn) || turn <= index || turn >= route.stops.length - 1) return end;
+    const via = place(stop(route.stops[turn]));
+    if (!via || via === end) return end;
+    return full ? via + ' → ' + end : via;
+  }
+
   function board() {
     const from = stop(origin);
     const entries = planner.board(origin, actions.minute());
@@ -82,7 +93,7 @@ export function screens(ui, state, actions) {
       + card(t('bus'), pageOf(entries, e => {
         const r = pack.routes[e.route];
         const next = stop(r.stops[e.index + 1]);
-        return row('→', (r.areaName ? nm(r.areaName) + ' ' : '') + String(r.name) + ' → ' + place(stop(r.stops.at(-1))),
+        return row('→', (r.areaName ? nm(r.areaName) + ' ' : '') + String(r.name) + ' → ' + headsign(r, e.index),
           (r.orderEstimated ? t('estimate') + ' / ' : '') + t('next') + ' ' + label(next),
           e.ended ? t('ended') : time(e), () => { state.selected = e; show('sequence'); });
       }) || note(t('noLine'))) + (entries.every(e => e.ended) ? taxi() : '') + note(t('sim'));
@@ -92,7 +103,7 @@ export function screens(ui, state, actions) {
     const r = pack.routes[selected.route];
     const offsets = planner.offsets(selected.route);
     const first = selected.index + 1;
-    const endpoints = label(stop(r.stops[0])) + ' → ' + label(stop(r.stops.at(-1)));
+    const endpoints = label(stop(origin)) + ' → ' + esc(headsign(r, selected.index, true));
     return card(esc(line(r)), m(endpoints) + arr(label(stop(origin)), selected.ended ? t('ended') : time(selected))
       + arr(t('last'), clock(selected.last)) + note(t('sim')))
       + card(t('exit'), pageOf(r.stops.slice(first), (s, i) =>
