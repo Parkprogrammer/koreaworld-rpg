@@ -1,6 +1,7 @@
 // Sky Cruise and Human Sky: ropes, pylons, wheels and the open landings. Cabins and chairs: tour-vehicles.mjs. Lines: ropeway-lines.mjs.
-import { LIT, PI, WALL, bar, builder, lathe, tube } from './kit.mjs';
-import { ANCHOR, ground as g, ropeway } from './ropeway-lines.mjs';
+import { FIXED } from '../../../public/rides/everland/tours.js';
+import { LIT, WALL, bar, builder, lathe, tube } from './kit.mjs';
+import { ground as g, ropeway } from './ropeway-lines.mjs';
 
 const STEEL = '#8d9498', LOOK = { skycruise: { roof: '#c8574a', deck: '#cdbf9f', long: 5 }, humansky: { roof: '#3f7f94', deck: '#b9b2a2', long: 3.6 } };
 
@@ -11,7 +12,7 @@ function rope(b, R) {
 /** Round mast with a cross arm and a battery of wheels on each side */
 function pylon(b, R, t) {
   const [x, z] = R.at(t), y = R.height(t), e = 1.7 / R.long;
-  lathe(b, x, z, [[.75, g(x, z) - 2.5], [.72, g(x, z) + .4], [.34, y + .7], [0, y + .75]], ['#a9a497', STEEL, STEEL], { sides: 8 });
+  lathe(b, x, z, [[.75, g(x, z) - 2.5], [.72, g(x, z) + .4], [.34, y + .7], [0, y + .75]], ['#a9a497', STEEL, STEEL], { sides: 6 });
   const arm = s => { const p = R.at(t, s * (R.half + .3)); return [p[0], y + .55, p[1]]; }; bar(b, arm(-1), arm(1), .16, STEEL, { caps: true });
   for (const s of [-1, 1]) { const p = k => { const q = R.at(t + k * e, s * (R.half + .14)); return [q[0], R.height(t + k * e) + .22, q[1]]; }; bar(b, p(-1), p(1), .13, '#50565a', { r2: .1, caps: true }); }
 }
@@ -24,26 +25,21 @@ function landing(b, R, t, out, { roof, deck, long }) {
     b.pushQuad(WALL, ...(flip ? top : [...top].reverse()), hex); b.pushQuad(WALL, ...(flip ? [...low].reverse() : low), hex);
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, f = [low[i], low[j], top[j], top[i]]; b.pushQuad(WALL, ...(flip ? f.reverse() : f), hex); }
   };
-  slab(floor - 5, floor, deck); slab(y + 1.5, y + 1.75, roof, .7); slab(y + 1.36, y + 1.5, '#efe8d6', .5);
+  slab(floor - 5, floor, deck); slab(y + 1.5, y + 1.75, roof, .7);
   lathe(b, cx, cz, [[.4, floor - .1], [.34, y - .3], [.34, y + 1.4]], STEEL, { sides: 8 });
-  lathe(b, cx, cz, [[.3, y - .08], [R.half, y - .08], [R.half, y + .14], [.3, y + .14]], ['#d9b24c', '#c39a34', '#d9b24c'], { sides: 20 });
+  lathe(b, cx, cz, [[.3, y - .08], [R.half, y - .08], [R.half, y + .14], [.3, y + .14]], ['#d9b24c', '#c39a34', '#d9b24c'], { sides: 12 });
   for (const [k, w] of corners) bar(b, at(k * .94, w * .94, floor), at(k * .94, w * .94, y + 1.4), .13, STEEL);
-  for (const w of [-1, 1]) for (const k of [-far * .6, 0]) bar(b, at(k, w * (R.half + 1.6), y + 1.2), at(k, w * (R.half + 1.6), y + 1.34), .16, '#ffe2a6', { bucket: LIT, caps: true });
+  for (const w of [-1, 1]) { const k = -far * .4; bar(b, at(k, w * (R.half + 1.6), y + 1.2), at(k, w * (R.half + 1.6), y + 1.5), .16, '#ffe2a6', { bucket: LIT, caps: true }); }
   bar(b, at(-far * .96, -wide * .9, floor + 1), at(-far * .96, wide * .9, floor + 1), .05, '#e8dcc0');
 }
-export const ropeways = {
-  build() {
-    const b = builder(1988);
-    for (const name of ['skycruise', 'humansky']) { const R = ropeway(name); rope(b, R); for (const [t] of R.pylons) pylon(b, R, t); landing(b, R, 0, 1, LOOK[name]); landing(b, R, 1, -1, LOOK[name]); }
-    return b;
-  },
-  site: () => {
-    const lines = ['skycruise', 'humansky'].map(ropeway), spots = lines.flatMap(R => [0, ...R.pylons.map(p => p[0]), 1].map(t => R.at(t)));
-    return {
-      id: 'everland-ropeways', name: '에버랜드 스카이크루즈와 휴먼스카이', en: 'Everland Sky Cruise and Human Sky', ...ANCHOR, lines: true, footprint: [[-4, -4], [4, -4], [4, 4], [-4, 4]],
-      trees: [...spots.map(([x, z]) => [+x.toFixed(1), +z.toFixed(1), 8]), ...lines.flatMap(R => Array.from({ length: Math.round(R.long / 9) }, (_, i) => [...R.at((i + .5) / Math.round(R.long / 9)).map(v => +v.toFixed(1)), 6]))],
-      coll: lines.flatMap(R => R.pylons.map(([t]) => { const [x, z] = R.at(t); return { pts: Array.from({ length: 6 }, (_, i) => [+(x + .8 * Math.cos(i / 3 * PI)).toFixed(2), +(z + .8 * Math.sin(i / 3 * PI)).toFixed(2)]), h: +(g(x, z) + 4).toFixed(2) }; })),
-      notes: 'Original procedural model by scripts/regional-landmarks/everland/ropeways.mjs, cabins and chairs by tour-vehicles.mjs in the same folder. Lines: OpenStreetMap (ODbL) ways 474098693 and 1394470096. Human Sky of 1988 with two seats on a chair and three pylons: https://www.remontees-mecaniques.net/bdd/reportage-6299.html. Sky Cruise with five pylons: reportage-6294 there. Estimates: places and heights of the pylons, gauge, sag, landings, colours, the number of cars (half of the real ones), and that the cars stay on the rope in the stations. The landings stand before the mapped station buildings. No logos or lettering.',
-    };
-  },
-};
+const lines = () => ['skycruise', 'humansky'].map(name => [ropeway(name), LOOK[name]]);
+/** One fixed part of the rides for each line. FIXED says how far it lies from the anchor of the safaris. */
+export const ROPES = Object.fromEntries(Object.keys(LOOK).map(name => ['ropes-' + name, out => {
+  const b = builder(1988), R = ropeway(name), { p } = FIXED.find(f => f.name === 'ropes-' + name);
+  rope(b, R); for (const [t] of R.pylons) pylon(b, R, t); landing(b, R, 0, 1, LOOK[name]); landing(b, R, 1, -1, LOOK[name]);
+  b.buckets.forEach((k, i) => { for (let c = 0; c < k.pos.length; c++) k.pos[c] -= p[c % 3]; Object.assign(out.buckets[i], k); });
+}]));
+
+const near = p => p.map(v => +v.toFixed(1));
+/** Clear circles under the ropes, wider at the pylons and the landings */
+export const underRopes = () => lines().flatMap(([R]) => { const n = Math.round(R.long / 9); return [...[0, ...R.pylons.map(p => p[0]), 1].map(t => [...near(R.at(t)), 8]), ...Array.from({ length: n }, (_, i) => [...near(R.at((i + .5) / n)), 6])]; });

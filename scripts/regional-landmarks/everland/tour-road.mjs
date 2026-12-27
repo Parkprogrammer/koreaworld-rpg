@@ -2,18 +2,34 @@
 import { LIT, WALL, V, bar, hypot, lathe, min } from './kit.mjs';
 import { across } from './tour-routes.mjs';
 
-const EARTH = ['#a98f68', '#a1875f', '#b0966f'], RUT = '#8d7450';
+const EARTH = ['#a98f68', '#a1875f', '#b0966f'], WORN = '#97805a';
 /** Point of a road: i along it, w metres to the right, h above it */
 export const besides = P => (i, w, h = 0) => { const k = (i + P.length) % P.length, [u, v] = across(P, k), p = P[k]; return [p[0] + u * w, p[1] + h, p[2] + v * w]; };
 
-/** Earth road with two ruts and slopes down into the ground. skip(i): no road there */
-export function road(b, { P, g, half }, skip = () => false, step = 2) {
-  const at = besides(P), n = P.length, ruts = [-half, -1.15, -.6, .6, 1.15, half];
-  for (let i = 0; i < n; i += step) {
-    const j = min(i + step, n); if (skip(i) && skip(j % n)) continue;
-    for (let k = 0; k + 1 < ruts.length; k++) b.pushQuad(WALL, at(i, ruts[k + 1]), at(j, ruts[k + 1]), at(j, ruts[k]), at(i, ruts[k]), k % 2 ? RUT : EARTH[(i / step + k) % 3]);
+/** Points that a line needs: a stretch ends where its middle would stray more than `off` metres from the road, or after `most` points */
+export function stops(P, off = .16, most = 8) {
+  const n = P.length, out = [0];
+  for (let i = 0; i < n;) {
+    let j = i + 1;
+    while (j < n && j - i < most && fits(P, i, j + 1, off)) j++;
+    out.push(i = j);
+  }
+  return out;
+}
+const fits = (P, i, j, off) => {
+  const a = P[i], c = P[j % P.length];
+  for (let k = i + 1; k < j; k++) { const t = (k - i) / (j - i), p = P[k]; if (hypot(...a.map((v, m) => v + (c[m] - v) * t - p[m])) > off) return false; }
+  return true;
+};
+
+/** Earth road, worn where the wheels run, with slopes down into the ground. skip(i): no road there */
+export function road(b, { P, g, half }, skip = () => false) {
+  const at = besides(P), n = P.length, bands = [-half, -.7, .7, half], S = stops(P);
+  for (let m = 0; m + 1 < S.length; m++) {
+    const i = S[m], j = S[m + 1]; if (skip(i) && skip(j % n)) continue;
+    for (let k = 0; k < 3; k++) b.pushQuad(WALL, at(i, bands[k + 1]), at(j, bands[k + 1]), at(j, bands[k]), at(i, bands[k]), k === 1 ? EARTH[m % 3] : WORN);
     for (const s of [-1, 1]) {
-      const low = m => { const p = at(m, s * (half + .9)); return [p[0], min(g(p[0], p[2]) - .8, p[1] - .4), p[2]]; }, q = [at(i, s * half), at(j, s * half), low(j), low(i)];
+      const low = e => { const p = at(e, s * (half + .9)); return [p[0], min(g(p[0], p[2]) - .8, p[1] - .4), p[2]]; }, q = [at(i, s * half), at(j, s * half), low(j), low(i)];
       b.pushQuad(WALL, ...(s > 0 ? q.reverse() : q), '#8f7d5a');
     }
   }
@@ -24,15 +40,15 @@ export function gate(b, { P, g, half }, i, hex) {
   const at = besides(P);
   for (const s of [-1, 1]) {
     const w = half + 1.1, [x, y, z] = at(i, s * w);
-    lathe(b, x, z, [[.75, min(y, g(x, z)) - 1.5], [.62, y + 3.6], [.85, y + 3.7], [.1, y + 5]], ['#8a6238', hex, hex], { sides: 7 });
-    for (const h of [.5, 1.3, 2.1]) bar(b, at(i, s * (w - .5), h), at(i + 2, s * (w + .6), h), .06, '#6f4e2c');
+    lathe(b, x, z, [[.75, min(y, g(x, z)) - 1.5], [.62, y + 3.6], [.85, y + 3.7], [.1, y + 5]], ['#8a6238', hex, hex], { sides: 6 });
+    const wing = [at(i, s * (w - .5), .5), at(i + 2, s * (w + .6), .5), at(i + 2, s * (w + .6), 2), at(i, s * (w - .5), 2)]; b.pushQuad(WALL, ...wing, '#6f4e2c'); b.pushQuad(WALL, ...wing.reverse(), '#6f4e2c');
   }
   bar(b, at(i, -half - 1.1, 3.9), at(i, half + 1.1, 3.9), .24, '#7a5530'); bar(b, at(i, -half - .6, 4.5), at(i, half + .6, 4.5), .16, hex);
-  for (const w of [-1, 1]) bar(b, at(i, w, 3.45), at(i, w, 3.65), .13, '#ffe2a6', { bucket: LIT, caps: true });
+  bar(b, at(i, 0, 3.45), at(i, 0, 3.65), .16, '#ffe2a6', { bucket: LIT, caps: true });
 }
 
 /** Log fence along points [x, z], open where the road passes */
-export function fence(b, line, { P, g, half }, { gap = 5, high = 1.7 } = {}) {
+export function fence(b, line, { P, g, half }, { gap = 9, high = 1.7 } = {}) {
   const posts = [];
   line.slice(1).forEach((q, k) => { const p = line[k], l = hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(l / gap)); for (let i = 0; i < n; i++) posts.push([p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n]); });
   posts.push(line.at(-1));
@@ -40,7 +56,7 @@ export function fence(b, line, { P, g, half }, { gap = 5, high = 1.7 } = {}) {
   posts.forEach(([x, z], i) => {
     if (open[i]) return;
     bar(b, [x, y[i] - 1.2, z], [x, y[i] + high, z], .1, '#7a5a38'); const q = posts[i + 1]; if (!q || open[i + 1]) return;
-    for (const h of [.6, 1.4]) bar(b, [x, y[i] + h, z], [q[0], y[i + 1] + h, q[1]], .055, '#94714a');
+    for (const h of [.6, 1.4]) { const f = [[x, y[i] + h - .08, z], [q[0], y[i + 1] + h - .08, q[1]], [q[0], y[i + 1] + h + .08, q[1]], [x, y[i] + h + .08, z]]; b.pushQuad(WALL, ...f, '#94714a'); b.pushQuad(WALL, ...f.reverse(), '#94714a'); } // boards
   });
 }
 

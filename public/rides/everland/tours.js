@@ -12,9 +12,13 @@ const cabin = part => [1, -1].flatMap(s => [-.6, -.2, .2, .6].map(x => ({ part, 
 export const TOUR_WAYS = {
   safaribus: { at: 'everland-safaris', cars: 1, runs: 2, seats: benches(BUS) },
   boatvalley: { at: 'everland-safaris', cars: 1, runs: 2, seats: benches(AMPHIBIAN) },
-  skycruise: { at: 'everland-ropeways', cars: 11, spread: true, seats: cabin },
-  humansky: { at: 'everland-ropeways', cars: 20, spread: true, seats: part => rows(part, [0], [-.27, .27], CHAIR.seat) },
+  skycruise: { at: 'everland-safaris', cars: 11, spread: true, seats: cabin },
+  humansky: { at: 'everland-safaris', cars: 20, spread: true, seats: part => rows(part, [0], [-.27, .27], CHAIR.seat) },
 };
+/** From the first cabin on, everything in the file belongs to a ropeway: mesh.js */
+export const HUNG = 'skycruise';
+/** Ropes, pylons and landings stand still, but are kept with the moving parts: so they cost no draw of their own. p: metres from the anchor of `at` */
+export const FIXED = [{ name: 'ropes-skycruise', at: 'everland-safaris', p: [-560, 0, -210] }, { name: 'ropes-humansky', at: 'everland-safaris', p: [-356, 0, -285] }];
 export const TOURS = [
   { name: '사파리월드', kinds: ['safaribus', 'safaribus#1'], gate: 'start', r: 11, icon: '🦁' },
   { name: '로스트밸리', kinds: ['boatvalley', 'boatvalley#1'], gate: 'start', r: 11, icon: '🦒' },

@@ -2,7 +2,7 @@
 import { TENTS, TOPSPIN } from './sizes.js';
 import { TURNING } from './turning.js';
 import { WAYS, partOf } from './ways.js';
-import { TOURS } from './tours.js';
+import { FIXED, TOURS } from './tours.js';
 
 export const RIDES = [
   { name: '롤링 엑스 트레인', kinds: ['xtrain'], gate: [-4, 27], r: 13 }, { name: 'T익스프레스', kinds: ['texpress'], gate: [69, 19], r: 17 }, { name: '레이싱 코스터', kinds: ['racing'], gate: [-22, 6], r: 9 },
@@ -21,6 +21,7 @@ export function partList() {
   const out = [];
   for (const [kind, R] of Object.entries(TURNING)) for (const name of Object.keys(R.pose(0))) out.push({ name, at: R.at, kind });
   for (const [kind, W] of Object.entries(WAYS)) for (let run = 0; run < (W.runs || 1); run++) for (let c = 0; c < W.cars; c++) out.push({ name: partOf(kind, run, c), at: W.at, kind, car: c });
+  for (const { name, at } of FIXED) out.push({ name, at });
   return out;
 }
 export const wayOf = kind => WAYS[base(kind)] && (WAYS[base(kind)].way || base(kind));

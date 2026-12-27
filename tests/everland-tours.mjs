@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { unpack } from '../public/rides/everland/unpack.js';
 import { createPark } from '../public/rides/everland/park.js';
 import { AMPHIBIAN, BUS, CABIN, CHAIR } from '../public/rides/everland/tour-sizes.js';
-import { TOURS, TOUR_WAYS } from '../public/rides/everland/tours.js';
+import { FIXED, HUNG, TOURS, TOUR_WAYS } from '../public/rides/everland/tours.js';
 import { spin } from '../public/rides/everland/turns.js';
 import { LINES, ground, ropeway } from '../scripts/regional-landmarks/everland/ropeway-lines.mjs';
 import { AT, SUNK, fromRoad, safariRoad, valleyRoad } from '../scripts/regional-landmarks/everland/tour-routes.mjs';
@@ -47,4 +47,8 @@ for (const kind of ['skycruise', 'humansky']) {
   assert.ok(n > 0 && LINES[kind].from[1] > LINES[kind].to[1]);
 }
 for (const r of TOURS) assert.ok(park.gate[r.name].every(Number.isFinite), r.name);
+{ // Ropes, cabins and chairs come last in the file: mesh.js leaves everything from the first cabin on out of the shadows.
+  const first = head.parts.findIndex(p => p.name.startsWith(HUNG)); assert.ok(first > 0 && head.parts.slice(first).every(p => /^(skycruise|humansky|ropes-)/.test(p.name)) && head.parts.slice(0, first).every(p => !/^(skycruise|humansky|ropes-)/.test(p.name)));
+  assert.ok(FIXED.every(f => head.parts.some(p => p.name === f.name)));
+}
 console.log('[PASS] everland tours:', TOURS.map(r => `${r.name} ${park.LENGTH[r.kinds[0]].toFixed(0)} s`).join(', '));

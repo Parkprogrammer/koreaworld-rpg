@@ -4,8 +4,9 @@
 // ESTIMATED: where each pylon stands, its height, the gauge and the sag.
 import { PI, cos, groundOf, hypot, max, min, round, sin } from './kit.mjs';
 import { place } from './plan.mjs';
+import { AT } from './tour-routes.mjs';
 
-export const AT = [80, 95], ANCHOR = place(...AT);
+const ANCHOR = place(...AT);
 /** half: half the gauge; y: height of the rope above the ground at each station; pylons: [share of the way, height of the rope above the ground] */
 export const LINES = {
   skycruise: { from: [-84, 127], to: [80, -22], half: 2.7, y: 4.4, sag: .008, pylons: [[.045, 6], [.165, 14.6], [.47, 12.6], [.7, 9.6], [.9, 7.6]] },

@@ -14,7 +14,6 @@ import { racing } from './racing-coaster.mjs';
 import { rapids } from './river-rapids.mjs';
 import { garden } from './garden-train.mjs';
 import { safaris } from './safaris.mjs';
-import { ropeways } from './ropeways.mjs';
 import { QUARTER_SITES } from './park-buildings.mjs';
 
-export const SITES = [loopCoaster, flumeRide, familyTents, topSpin, pandaHall, mainGate, wavePool, megaStorm, aquaLoop, towerSlides, hurricane, twist, rodeo, ships, racing, rapids, garden, safaris, ropeways, ...QUARTER_SITES];
+export const SITES = [loopCoaster, flumeRide, familyTents, topSpin, pandaHall, mainGate, wavePool, megaStorm, aquaLoop, towerSlides, hurricane, twist, rodeo, ships, racing, rapids, garden, safaris, ...QUARTER_SITES];

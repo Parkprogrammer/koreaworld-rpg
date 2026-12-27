@@ -6,7 +6,7 @@ import { floorOf } from './park-buildings.mjs';
 import { FENCES, RACKS, ROCKS, SHADE } from './safari-layout.mjs';
 import { rock } from './safari-rocks.mjs';
 import { AT, valleyRoad } from './tour-routes.mjs';
-import { besides, fence, gate, platform, road } from './tour-road.mjs';
+import { besides, fence, gate, platform, road, stops } from './tour-road.mjs';
 
 const near = ([x, z]) => [x - AT[0], z - AT[1]];
 const WATER = 4.4, BANK = 1.5; // half the width of the water, width of its rim
@@ -17,12 +17,14 @@ export const STATION = [[651.1, 189.5], [639.3, 184.8], [638.3, 187.2], [632.3, 
 /** Water at one level between banks of earth and stone */
 function channel(b, { P, g, wet }) {
   const at = besides(P), { from, to, level } = wet, flatAt = (i, w, h) => { const p = at(i, w); return [p[0], level + h, p[2]]; }, STONE = ['#8f7d63', '#a08c6e', '#857357'];
-  for (let i = from; i < to; i++) {
-    b.pushQuad(GLASS, flatAt(i, WATER, 0), flatAt(i + 1, WATER, 0), flatAt(i + 1, -WATER, 0), flatAt(i, -WATER, 0), '#5f9f98');
+  const S = stops(P).filter(i => i > from && i < to), marks = [from, ...S, to];
+  for (let m = 0; m + 1 < marks.length; m++) {
+    const i = marks[m], e = marks[m + 1];
+    b.pushQuad(GLASS, flatAt(i, WATER, 0), flatAt(e, WATER, 0), flatAt(e, -WATER, 0), flatAt(i, -WATER, 0), '#5f9f98');
     for (const s of [-1, 1]) {
       const rim = m => .3 + .25 * Math.abs(Math.sin(m * 1.7 + s)), low = m => { const p = flatAt(m, s * (WATER + BANK + 1.2), 0); return [p[0], min(g(p[0], p[2]) - 1, level - .6), p[2]]; };
-      const strips = [[flatAt(i, s * WATER, -.4), flatAt(i + 1, s * WATER, -.4), flatAt(i + 1, s * (WATER + .3), rim(i + 1)), flatAt(i, s * (WATER + .3), rim(i))], [flatAt(i, s * (WATER + .3), rim(i)), flatAt(i + 1, s * (WATER + .3), rim(i + 1)), flatAt(i + 1, s * (WATER + BANK), rim(i + 1) - .1), flatAt(i, s * (WATER + BANK), rim(i) - .1)], [flatAt(i, s * (WATER + BANK), rim(i) - .1), flatAt(i + 1, s * (WATER + BANK), rim(i + 1) - .1), low(i + 1), low(i)]];
-      for (const q of strips) b.pushQuad(WALL, ...(s > 0 ? q.reverse() : q), STONE[(i * 2 + (s > 0)) % 3]);
+      const strips = [[flatAt(i, s * WATER, -.4), flatAt(e, s * WATER, -.4), flatAt(e, s * (WATER + .3), rim(e)), flatAt(i, s * (WATER + .3), rim(i))], [flatAt(i, s * (WATER + .3), rim(i)), flatAt(e, s * (WATER + .3), rim(e)), flatAt(e, s * (WATER + BANK), rim(e) - .1), flatAt(i, s * (WATER + BANK), rim(i) - .1)], [flatAt(i, s * (WATER + BANK), rim(i) - .1), flatAt(e, s * (WATER + BANK), rim(e) - .1), low(e), low(i)]];
+      for (const q of strips) b.pushQuad(WALL, ...(s > 0 ? q.reverse() : q), STONE[(m * 2 + (s > 0)) % 3]);
     }
   }
   // the water ends in a sill on both sides of the ramp

@@ -7,9 +7,9 @@ import { AMPHIBIAN, BUS, CABIN, CHAIR, rowZ } from '../../../public/rides/everla
 /** A thin panel that is seen from both sides */
 const panel = (b, q, hex, inner = hex) => { b.pushQuad(WALL, ...q, hex); b.pushQuad(WALL, ...[...q].reverse(), inner); };
 const wheel = (b, x, y, z, r) => { // tyre with its outer side closed and a bright hub
-  const s = Math.sign(x), rim = (R, k, d) => [x + s * d, y + R * sin(k / 4 * PI), z + R * cos(k / 4 * PI)];
-  tube(b, [[x - .13, y, z], [x + .13, y, z]], r, '#2c2e31', { sides: 8 });
-  for (let k = 0; k < 8; k++) for (const [R, d, hex] of [[r, .13, '#33363a'], [r * .5, .14, '#a9adb0']]) { const f = [[x + s * d, y, z], rim(R, k, d), rim(R, k + 1, d)]; b.pushTri(WALL, ...(s > 0 ? f.reverse() : f), hex); }
+  const s = Math.sign(x), rim = (R, k, d) => [x + s * d, y + R * sin(k / 3.5 * PI), z + R * cos(k / 3.5 * PI)];
+  tube(b, [[x - .13, y, z], [x + .13, y, z]], r, '#2c2e31', { sides: 7 });
+  for (let k = 0; k < 7; k++) for (const [R, d, hex] of [[r, .13, '#33363a'], [r * .5, .14, '#a9adb0']]) { const f = [[x + s * d, y, z], rim(R, k, d), rim(R, k + 1, d)]; b.pushTri(WALL, ...(s > 0 ? f.reverse() : f), hex); }
 };
 /** Benches for two on both sides of an aisle */
 function benches(b, { rows, seat, inner, outer }, z0, hex) {
@@ -28,7 +28,7 @@ function bus(b) {
     const side = (y0, y1, hex) => panel(b, [[s * w, y0, back], [s * w, y0, front], [s * w, y1, front], [s * w, y1, back]], hex, CREAM);
     side(.34, .92, BODY); side(.92, sill, CREAM);
     // slanted dark bands like the coat of a zebra
-    for (let k = 0; k < 9; k++) { const z = back + .5 + k * .92, x = s * (w + .015), q = [[x, .5, z], [x, .5, z + .26], [x, sill - .06, z + .5], [x, sill - .06, z + .32]]; b.pushQuad(WALL, ...(s > 0 ? q.reverse() : q), '#3a3427'); }
+    for (let k = 0; k < 7; k++) { const z = back + .7 + k * 1.15, x = s * (w + .015), q = [[x, .5, z], [x, .5, z + .26], [x, sill - .06, z + .5], [x, sill - .06, z + .32]]; b.pushQuad(WALL, ...(s > 0 ? q.reverse() : q), '#3a3427'); }
     for (let k = 0; k <= 5; k++) { const z = back + (front - back) * k / 5; bar(b, [s * w, sill, z], [s * w, roof, z], .05, FRAME); }
     bar(b, [s * w, sill + .52, back], [s * w, sill + .52, front], .022, FRAME);
     for (const z of [front - 1.5, back + 1.7]) wheel(b, s * (w - .1), .46, z, .46);
@@ -62,24 +62,23 @@ function amphibian(b) {
 const PAINT = ['#c8483c', '#3f7fb5', '#e0a437', '#4f9160'];
 /** Cabin for eight, open above the wall. The grip on the rope is at 0. */
 function cabin(b, c) {
-  const { r, floor, sill, top, seat } = CABIN, hex = PAINT[c % PAINT.length], sides = 8;
+  const { r, floor, sill, top, seat } = CABIN, hex = PAINT[c % PAINT.length], sides = 7;
   lathe(b, 0, 0, [[.3, floor - .22], [r * .86, floor - .12], [r, floor + .3], [r, sill]], ['#d9d4c6', hex, hex], { sides });
   lathe(b, 0, 0, [[r - .04, sill], [r - .04, floor + .02], [0, floor + .02]], ['#efe8d6', '#8b8579'], { sides });
   lathe(b, 0, 0, [[r + .03, top], [r * .9, top + .26], [.24, top + .46], [0, top + .48]], ['#f1ebdc', hex, hex], { sides });
   lathe(b, 0, 0, [[0, top + .02], [r + .03, top]], '#cfc8b6', { sides });
-  for (let i = 0; i < 6; i++) { const a = (i + .5) / 6 * 2 * PI, x = (r - .02) * sin(a), z = (r - .02) * cos(a); bar(b, [x, sill, z], [x, top, z], .035, '#5b5f61'); }
-  bar(b, [0, top + .4, 0], [0, 0, 0], .05, '#5b5f61', { caps: true }); bar(b, [0, 0, -.3], [0, 0, .3], .09, '#3a3d40', { caps: true });
+  for (let i = 0; i < 4; i++) { const a = (i + .5) / 4 * 2 * PI, x = (r - .02) * sin(a), z = (r - .02) * cos(a); bar(b, [x, sill, z], [x, top, z], .035, '#5b5f61'); }
+  bar(b, [0, top + .4, 0], [0, 0, 0], .05, '#5b5f61'); bar(b, [0, 0, -.3], [0, 0, .3], .09, '#3a3d40');
   for (const s of [-1, 1]) flat(b, rect(-.9, .9, Math.min(s * .3, s * .74), Math.max(s * .3, s * .74)), seat - .03, '#7a6a55');
 }
 /** Chair for two */
 function chair(b, c) {
   const { seat, half } = CHAIR, hex = PAINT[c % PAINT.length], POLE = '#8b9093';
-  bar(b, [0, 0, -.25], [0, 0, .25], .07, '#3a3d40', { caps: true });
+  bar(b, [0, 0, -.25], [0, 0, .25], .07, '#3a3d40');
   bar(b, [0, 0, 0], [0, -.5, -.42], .035, POLE); bar(b, [0, -.5, -.42], [0, seat + .75, -.42], .035, POLE);
   bar(b, [-half, seat + .7, -.34], [half, seat + .7, -.34], .035, POLE);
   panel(b, [[-half, seat - .04, .24], [half, seat - .04, .24], [half, seat - .04, -.2], [-half, seat - .04, -.2]], hex);
   panel(b, [[-half, seat, -.2], [half, seat, -.2], [half, seat + .6, -.34], [-half, seat + .6, -.34]], hex);
-  for (const s of [-1, 1]) { bar(b, [s * half, seat, -.2], [s * half, seat + .7, -.34], .03, POLE); bar(b, [s * half, seat + .26, -.26], [s * half, seat + .26, .3], .03, POLE); }
   bar(b, [-half, seat + .26, .3], [half, seat + .26, .3], .03, POLE);
 }
 export const TOUR_CAR = { safaribus: bus, boatvalley: amphibian, skycruise: cabin, humansky: chair };

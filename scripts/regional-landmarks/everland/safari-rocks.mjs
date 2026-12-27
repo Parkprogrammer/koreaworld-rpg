@@ -5,7 +5,7 @@ const HUES = { safari: ['#a08a6b', '#8f7a5e', '#b29b7a'], valley: ['#b3835a', '#
 
 /** A stack of flat ledges, broken at the edges. g: ground of the model, at: its anchor on the frame */
 export function rock(b, { part, at: [x, z], r, h }, g, [ax, az]) {
-  const n = 9, ledges = max(2, Math.round(h / 1.1)), X = x - ax, Z = z - az, ground = g(X, Z), hue = HUES[part];
+  const n = 6, ledges = max(2, Math.round(h / 1.1)), X = x - ax, Z = z - az, ground = g(X, Z), hue = HUES[part];
   const rim = Array.from({ length: n }, () => .84 + .28 * b.rng());
   const ring = (k, y) => rim.map((q, i) => { const a = i / n * 2 * PI, R = r * q * (1 - .52 * k / ledges); return [X + R * cos(a) + k * .16, y, Z + R * sin(a)]; });
   for (let k = 0; k < ledges; k++) {
