@@ -5,6 +5,7 @@
 // - 공용 재사용 API: createChannelSign(spec) 으로 어디든 1회 호출로 입체 채널 간판 부착 가능
 import * as THREE from './three-ns.js';
 import { getSignAtlas, getSignMaterial } from './sign-glyphs.js';
+import { InterleavedBuffer, InterleavedBufferAttribute } from 'three';
 import { dropCpu } from './zero-hitch.js';
 
 const { min: Mmin, max: Mmax, floor: Mfl, round: Mrd, abs: Mabs } = Math, Mhy = (a, b) => Math.sqrt(a * a + b * b); // Math.hypot는 V8에서 느려 간판 배치 핫 루프에 맞지 않음
@@ -1028,7 +1029,7 @@ function bakeVertical(B, it, atlas) {
 
 // The atlas entries of a shop's name. Sign makers use many typefaces: the trade and the name choose one (scripts/build-sign-faces.py), if it
 // holds every letter of the name. A letter of face n is the atlas key made of the control character n and the letter itself.
-const FACE_ROOM = 1500;
+const FACE_ROOM = 900;
 function letters(it) {
   const name = it[8], chars = [...name];
   if (faced && LOOK.rules && !it[10] && !BRAND_STYLE[name] && it[6] < 6) {
@@ -1307,7 +1308,10 @@ function finishGeo(B, sphere) {
   geo.setAttribute('position', new THREE.BufferAttribute(sub(B.pos, B.v * 3), 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(sub(B.norm, B.v * 4), 4, true));
   geo.setAttribute('uv', new THREE.BufferAttribute(sub(B.uv, B.v * 2), 2, true));
-  geo.setAttribute('color', new THREE.BufferAttribute(sub(B.col, B.v * 3), 3));
+  // 16 bits a colour in steps of 8 bytes: four bytes less a corner than floats.
+  const col = new Uint16Array(B.v * 4);
+  for (let i = 0; i < B.v; i++) for (let k = 0; k < 3; k++) col[i * 4 + k] = Mmin(1, B.col[i * 3 + k]) * 65535 + .5;
+  geo.setAttribute('color', new InterleavedBufferAttribute(new InterleavedBuffer(col, 4), 3, 0, true));
   geo.setAttribute('aSgEm', new THREE.BufferAttribute(sub(B.em, B.v), 1));
   geo.setIndex(new THREE.BufferAttribute(sub(B.idx, B.i), 1));
   geo.boundingSphere = sphere;
