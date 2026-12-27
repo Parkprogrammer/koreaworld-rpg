@@ -680,7 +680,7 @@ export function lowTiles(bufs, own) {
     if (!buf) continue;
     let t = lowBanks.get(buf);
     if (t === undefined) {
-      const { tx, tz, x0, z0, n, cell, heights, cover, wf } = dryHanBank(decodeTerrainTile(buf, 1));
+      const { tx, tz, x0, z0, n, cell, heights, cover, wf } = decodeSurfaceTile(buf);
       lowBanks.set(buf, t = wf?.some(f => f > 0) && (!own || own.has(terrainTileKey(tx, tz))) ? { tx, tz, x0, z0, n, cell, heights, cover } : null);
     }
     if (t) out.push(t);

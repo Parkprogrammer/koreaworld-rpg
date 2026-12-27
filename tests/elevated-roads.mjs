@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { decodeTerrainTile, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
+import { fineHeight, decodeTerrainTile, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { getWorkerBridges, HAN_BRIDGE_PROFILES, offsetAt } from '../src/han-geo.js';
 import { setHanRiverData, deckHeightAt as hanDeckHeightAt } from '../src/hanriver.js';
@@ -142,8 +142,13 @@ function buildRealChunk(tx, tz) {
   const extraDemBufs = [[ndx, 0], [0, ndz], [ndx, ndz]].map(([a, b]) => loadT(a, b)).filter(Boolean);
   const res = send({ type: 'build', id: 1, key: `${tx},${tz}`, lod: 'near', buffer: ab(f), demBuf, extraDemBufs });
   assert.equal(res.type, 'built', `Chunk ${tx},${tz} build failed`);
-  const tiles = [demBuf, ...extraDemBufs].filter(Boolean).map(decodeTerrainTile);
+  const tiles = [demBuf, ...extraDemBufs].filter(Boolean).map(b=>decodeTerrainTile(b,1,null,true));
   const H = (x, z) => {
+    // A neighbouring tile may own the 1 m patch inside the first tile’s 10 m halo.
+    for (const t of tiles) {
+      const y = fineHeight(t,x,z);
+      if (y != null) return y;
+    }
     for (const t of tiles) {
       const fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell;
       if (fx >= 0 && fz >= 0 && fx <= t.n - 1.0001 && fz <= t.n - 1.0001) {
@@ -301,9 +306,14 @@ function buildRealWorldRig(chunkList) {
     chunks.set(`${tx},${tz}`, res);
     for (const s of res.roadSegs) allSegs.push(s);
     if (res.road?.idx?.length) coll.setRoad(`${tx},${tz}`, res.road);
-    for (const b of [demBuf, ...extraDemBufs].filter(Boolean)) allTiles.push(decodeTerrainTile(b));
+    for (const b of [demBuf, ...extraDemBufs].filter(Boolean)) allTiles.push(decodeTerrainTile(b,1,null,true));
   }
   const sampleGrid = (x, z, wantCover) => {
+    // A neighbouring tile may own the 1 m patch inside the first tile’s 10 m halo.
+    for (const t of allTiles) {
+      const y = fineHeight(t,x,z);
+      if (y != null) return y;
+    }
     for (const t of allTiles) {
       const fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell;
       if (fx >= 0 && fz >= 0 && fx <= t.n - 1.0001 && fz <= t.n - 1.0001) {

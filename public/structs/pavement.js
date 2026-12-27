@@ -97,7 +97,7 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip,kerbBands=0,pathY)
   let bank=bankSurface(road,ranges,tiles,ht,flip,kerbBands);
   if(bank)ht=bank.sample;
   // Paths on the lowered river bank are fitted to the drawn ground.
-  const paths=lowerPaths(road,ranges,pathY,tiles.low,flip,ht,bank?.gap),stored={ht,tiles,bank};
+  const paths=lowerPaths(road,ranges,pathY,tiles.low,flip,ht,bank?.gap,detailed),stored={ht,tiles,bank};
   const shore=!!bank || tiles.some(t=>t.cover.includes(3)),planes=shore ? 4 : 3;
   const tail=[],newIdx=[],shared=new Map(),slices=[];
   // A strip row contains at most five vertices. One bit per forward
