@@ -116,6 +116,19 @@ The terminal list comes from OpenStreetMap through iseohyun/transit at a pinned 
 
 `data/bus/airports/kac.json` holds the 171 rows of 13 provincial airports from the Korea Airports Corporation airport bus listing (KOGL Type 1) through iseohyun/transit at a pinned commit. The rows are undated listing text and stops have names only, so no route is created. The bake fills the estimated first and last bus and runs of routes the game already has and replaces the estimated airport limousine fare with the listed one. It leaves official game times alone and skips rows that say halted or reduced service. A terminal stop is a game stop within `max(250, frontage / 2 + 150)` m of the terminal centre. Listed times are read as departures from the first stop a row lists, and the travel time to the terminal stop uses the game's schedule speed (estimate).
 
+## 고속, 시외버스 실제 시각표 / Real coach departures
+
+`data/bus/tago/coach.json`은 [iseohyun/transit](https://github.com/iseohyun/transit)의 `countries/kr/bus/intercity.json`을 줄인 것입니다(커밋 `7e18f771f700eee5c8331ecd2150be90a9c7b597`). 원본은 국토교통부 TAGO 고속버스정보(15098522)와 시외버스정보(15098541), 공공누리 제1유형입니다. `scripts/bake-tago-coach.mjs`가 떠나는 시도마다 `public/data/coach-real/<시도>.json`을 씁니다(모두 43 KB, 목록 7 KB, 가장 큰 서울 11 KB).
+
+- 담긴 것: 2026-12-23 하루를 조회한 터미널 쌍 234개(고속 163, 시외 71), 터미널 번호 82개. 쌍마다 출발 시각, 등급, 어른 요금, 걸리는 시간. **전체 노선이 아니고**, 지나는 곳과 요일별 차이는 없습니다. 위의 위키백과 노선(3,400여 개)을 대신하지 못하고 그 위에 겹쳐 씁니다.
+- 터미널 맞추기(`scripts/tago-coach/reconcile.mjs`): 터미널 목록의 같은 TAGO 번호(`id`), 같은 OSM 객체(`osm`, 청주의 둘째 번호), 자리와 곳 이름(`place`, 경주, 울산, 천안의 고속터미널), 자리가 없는 번호는 글자까지 같은 이름의 서는 곳이 하나일 때(`name`, 영광, 마산남부). 82개 번호가 66곳이 되고 65곳에서 탈 수 있습니다. 남원고속버스터미널은 서는 곳이 없어 1.4 km 떨어진 남원공용버스터미널에서 타는 것으로 두었고(추정, `near`), 진도는 고속버스 노선에 서는 곳이 없어 네 쌍(광주, 목포와 오가는 43회)을 탈 수 없습니다.
+- 게임에서: 고속버스 정류장의 행선지 목록에 실제 등급과 요금, 다음 출발, 하루 횟수가 보이고 그 요금을 냅니다(나이 할인은 게임 규칙). 설정의 '실제 버스 시간표'를 켜면 쌍의 두 터미널을 끝에서 끝까지 다니는 게임 노선 209쌍이 실제 시각에 떠납니다. 21쌍은 지나는 노선으로만 닿아 요금과 시각만 보입니다.
+- 추정: 한 쌍을 게임 노선 여럿이 다니면(60쌍) 출발을 차례로 나누어 맡깁니다. 하루치 자료를 모든 요일에 씁니다. 시외버스의 23:59 출발 아홉 줄은 시각이 정해지지 않은 줄로 보고 수만 셉니다(가정). 길, 거리, 지나는 곳은 여전히 위의 추정입니다.
+- 고속버스 노선을 다시 구우면 게임 노선 번호가 바뀌므로 이것도 다시 굽습니다(`tests/tago-coach.mjs`가 알립니다). 진도처럼 빠진 터미널은 `coach/terminals.tsv`와 노선 굽기에서 넣어야 합니다.
+- 다시 만들기: `node scripts/fetch-tago-coach.mjs`, `node scripts/import-tago-coach.mjs`, `node scripts/bake-tago-coach.mjs --report`. 검사: `node scripts/bake-tago-coach.mjs --check`, `node tests/tago-coach.mjs`, `node tests/tago-coach-reconcile.mjs`, `node tests/coach-real-core.mjs`.
+
+Real departures, grades, adult fares and trip minutes of 234 coach terminal pairs on one sampled day (MOLIT TAGO, KOGL Type 1, through iseohyun/transit at a pinned commit). It is a sample, not the network: it overlays the Wikipedia-derived coach routes above. At a coach stop the destination list shows the real fare and next departure, and with the real timetable setting 209 pairs leave at their real times on the game route that runs between the two terminals. Which game route carries which departure (when several share a pair), the weekday pattern and the reading of 23:59 intercity rows as unscheduled are estimates. Jindo has no coach stop in the game, so its four pairs cannot be boarded.
+
 ## 공유 도구 / Shared tools
 
 - `scripts/bus/official.mjs`: 전국 공식 파일을 `data/bus/official/`로 정리합니다.

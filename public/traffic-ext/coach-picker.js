@@ -3,6 +3,10 @@
 // The list of places a coach goes to from this stop, with a search box.
 import { shortStop } from './bus-net.js';
 const KIND = { highway: '고속버스', intercity: '시외버스', airport: '공항버스' };
+// 실제 시각표가 있는 행선지(p.real, coach-real-core.js summary): 등급과 어른 요금, 다음 출발, 하루 횟수는 국토교통부 TAGO 자료 그대로다
+const GRADE = { 일반: '일반', 우등: '우등', 프리미엄: '프리미엄', 고속: '고속', 심야일반: '심야일반', 심야우등: '심야우등', 심야프리미엄: '심야프리미엄', 심야고속: '심야고속' };
+const cost = (p, tr) => (!p.real ? tr('약 {n}원').replace('{n}', p.fare.toLocaleString())
+  : `${tr(GRADE[p.real.grade] || p.real.grade)} ${tr('{n}원').replace('{n}', p.fare.toLocaleString())}${p.real.next ? `, ${tr('다음 {t}').replace('{t}', p.real.next)}, ${tr('하루 {n}회').replace('{n}', p.real.n)}` : ''}`);
 const CSS = `#coach-to{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100dvh - 48px));box-sizing:border-box;padding:12px;border:1px solid #b2def64d;border-radius:14px;font:600 14px/1.35 system-ui,sans-serif;color:#f5fbff;background:#0b1d30f5;box-shadow:0 8px 28px #0007}
 #coach-to header{display:flex;align-items:center;gap:8px}#coach-to header b{flex:1}#coach-to small{font-weight:500;font-size:12px;opacity:.8}
 #coach-to input{width:100%;box-sizing:border-box;min-height:42px;padding:6px 12px;border:1px solid #ffffff3d;border-radius:9px;font:inherit;font-size:16px;color:#fff;background:#0003}
@@ -22,12 +26,12 @@ export function createPicker({ tr, place, pick }) {
     const names = new Map(); for (const p of list) { const s = shortStop(p.name); names.set(s, (names.get(s) || 0) + 1); } // 한 도시에 터미널이 둘이면 이름을 줄이지 않는다
     const ul = make('ul'), rows = list.map(p => {
       const li = make('li'), b = make('button'), s = shortStop(p.name), name = place(names.get(s) > 1 ? p.name : s); b.type = 'button'; b.className = p.name === now ? 'on' : ''; b.setAttribute('aria-pressed', p.name === now);
-      const more = make('small', `${tr(KIND[p.kind])}, ${p.km} km, ${tr('약 {n}원').replace('{n}', p.fare.toLocaleString())}${p.across ? ', ' + tr('길 건너 정류장') : ''}`); const label = make('span', name); label.setAttribute('translate', 'no'); b.append(label, more);
+      const more = make('small', `${tr(KIND[p.kind])}, ${p.km} km, ${cost(p, tr)}${p.across ? ', ' + tr('길 건너 정류장') : ''}`); const label = make('span', name); label.setAttribute('translate', 'no'); b.append(label, more);
       b.onclick = () => { close(); pick(p.name === now ? '' : p.name); }; li.append(b); return [li, (p.name + ' ' + name + ' ' + (p.words ? p.words + ' ' + place(p.words) : '')).toLowerCase()];
     });
     const show = () => { const q = find.value.trim().toLowerCase(); let n = 0; for (const [li, t] of rows) { li.hidden = !t.includes(q); n += !li.hidden; } none.hidden = !!n; };
     const none = make('small', tr('그 이름으로 가는 버스가 없어요')); none.hidden = true; find.oninput = show; ul.append(...rows.map(r => r[0]));
-    box.append(head, find, none, ul, make('small', tr('거리와 운임은 어림값이에요'))); D.body.append(box);
+    box.append(head, find, none, ul, make('small', list.some(p => p.real) ? tr('거리는 어림값이고, 등급이 적힌 운임과 시각은 국토교통부 TAGO 자료예요') : tr('거리와 운임은 어림값이에요'))); D.body.append(box);
     const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (box?.contains(e.target)) e.stopPropagation(); };
     const out = e => { if (!box?.contains(e.target)) close(); }; addEventListener('keydown', key, true); setTimeout(() => box && addEventListener('pointerdown', out, true));
     off = () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', out, true); };
