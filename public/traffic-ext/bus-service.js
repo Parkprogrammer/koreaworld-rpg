@@ -135,12 +135,15 @@ export function createBusService({ origin, get }) {
   }
   /** 같은 일을 조금씩: 다 되기 전까지는 앞의 노선이 그대로 다닌다. 서울 도심은 한 번에 하면 40 ms가 넘는다 */
   const rideId = () => { const q = ride && runs.get(ride); return q ? q.key.slice(0, q.key.indexOf('|')) : ''; };
+  let CR = null, crAsked = false;
+  const realTimes = () => { if (!crAsked) { crAsked = true; import('./coach-real.js').then(m => { CR = m.createCoachReal(undefined, () => ver++); ver++; }, () => {}); } return CR; };
   function* planSteps(graph, lo, hi, x, z, reach, wipe) {
     const { edges, nodes, edgeBuckets } = graph, T = [...tiles].filter(([, t]) => t), ix = lists.get('coach')?.ix, near = [], alike = new Map(), my = rideId();
     // 탄 고속버스의 노선은 멀리까지 놓는다: 지나는 점이 1.4 km마다 있어 좁게 놓으면 빠르게 달리다 노선 밖으로 나간다
     const span = r => (r.coach && r.id === my ? max(reach, 6000) : reach), inside = (s, r) => abs(s.x - x) < span(r) && abs(s.z - z) < span(r);
     const R = joinTiles(T.filter(([k]) => !k.startsWith('coach/')).map(([, t]) => t)); yield;
-    if (ix) for (const [id, r] of joinCoach(ix, T.filter(([k]) => k.startsWith('coach/')).map(([, t]) => t))) R.set(id, r); yield;
+    const tago = real && ix ? realTimes() : null; tago?.sweep(); // 실제 버스 시간표를 켰을 때만: 고속, 시외버스의 출발 시각을 TAGO 자료로 바꾼다 (coach-real.js)
+    if (ix) for (const [id, r] of joinCoach(ix, T.filter(([k]) => k.startsWith('coach/')).map(([, t]) => t))) { tago?.times(r); R.set(id, r); } yield;
     for (const r of R.values()) {
       const S = r.stops.filter(s => inside(s, r)); if (!S.length) continue;
       if (r.coach && S.every(s => s.via) && r.id !== my) { const k = S.map(s => s.x + ',' + s.z).join(), n = alike.get(k) || 0; alike.set(k, n + 1); if (n >= ALIKE) continue; }
@@ -336,7 +339,7 @@ export function createBusService({ origin, get }) {
     const h = hour * 60, jump = Number.isNaN(T) || abs(((h - hour0 + DAY * 1.5) % DAY) - DAY / 2) > 5 || h !== hour0 && abs(((h - T + DAY * 1.5) % DAY) - DAY / 2) > 45; // 시각을 멈춰 둔 하늘에서는 버스 시계만 간다
     if (jump) { T = h; ahead = 0; done.clear(); } else { T += dt / 60; if (T >= DAY) { T -= DAY; day++; days = [days[1], days[2], (days[2] + 1) % 7]; } }
     hour0 = h; if (o.days?.some((d, i) => d !== days[i])) days = o.days;
-    if (real !== !!o.real) { real = !real; done.clear(); tickT = 0; }
+    if (real !== !!o.real) { real = !real; done.clear(); tickT = 0; ver++; }
     if ((tickT -= dt) > 0) return; tickT = .5;
     ride = rider && runs.get(rider)?.n === rider.spawnN ? rider : null;
     load(px, pz);
@@ -477,7 +480,7 @@ export function createBusService({ origin, get }) {
         const names = stopsOf(p.r), at = names.indexOf(p.r.stops.find(s => s.i === c.i)?.name), here = ix.s[p.r.calls[max(0, at)]];
         names.forEach((name, i) => {
           if (i <= at) return; const s = ix.s[p.r.calls[i]], km = hypot(s[1] - here[1], s[2] - here[2]) * 1.25 / 1000, was = by.get(name), n = i - at;
-          if (!was || was.across === across && n < was.n) by.set(name, { name, across, km: round(i === names.length - 1 && at < 1 ? p.r.km : km), kind: p.r.kind, est: p.r.est, n, x: s[1], z: s[2], stops: names.slice(at + 1, i) });
+          if (!was || was.across === across && n < was.n) by.set(name, { name, from: here[0], across, km: round(i === names.length - 1 && at < 1 ? p.r.km : km), kind: p.r.kind, est: p.r.est, n, x: s[1], z: s[2], stops: names.slice(at + 1, i) });
         });
       }
       return [...by.values()].sort((a, b) => a.km - b.km);

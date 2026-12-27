@@ -44,6 +44,8 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   Express and intercity terminal ids in that file come from the Ministry of Land, Infrastructure and Transport TAGO bus information (KOGL Type 1).
   KO-OP reduced the rows, matched them to its coach terminals and attached province, town and nearby routes by distance (estimates). Share adapted versions of this list under ODbL-1.0.
   버스터미널 목록의 자리와 이름은 OpenStreetMap(ODbL-1.0), 고속, 시외 터미널 번호는 국토교통부 TAGO(공공누리 제1유형)입니다. 고친 목록도 ODbL-1.0으로 공유합니다.
+- Express and intercity coach departures (`data/bus/tago/coach.json`, `public/data/coach-real/`): departure times, grades, adult fares and trip minutes of 234 terminal pairs on one sampled day (2026-12-23) from the Ministry of Land, Infrastructure and Transport TAGO express bus information (data.go.kr 15098522) and intercity bus information (15098541), KOGL Type 1, taken from [iseohyun/transit](https://github.com/iseohyun/transit) `countries/kr/bus/intercity.json` at commit `7e18f771f700eee5c8331ecd2150be90a9c7b597`. KO-OP reduced the rows and matched the terminals to its coach stops; which game route carries which departure is an estimate.
+  고속, 시외버스 실제 출발 시각, 등급, 요금은 국토교통부 TAGO 고속버스정보와 시외버스정보(공공누리 제1유형)입니다. 하루 조회한 234개 터미널 쌍이며 전체 노선은 아닙니다.
 - Provincial urban rail times (`public/data/metro-times/*.json`: Busan, Daegu, Daejeon and Gwangju lines, first and last train, trains a day, link running times):
   national urban rail standard data (도시철도 표준데이터, 운행정보; Ministry of Land, Infrastructure and Transport, Korea National Railway), KOGL Type 1, release 2026-06-30,
   as reduced by iseohyun/transit (https://github.com/iseohyun/transit, commit 7e18f77, `countries/kr/subway/schedules.json`, source id `kr-subway-standard`).
