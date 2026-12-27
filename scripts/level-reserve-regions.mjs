@@ -46,9 +46,11 @@ for (const p of chosen) {
   const roads = g.chunks.roads.filter(r => over(r.pts, (r.w || 4) / 2)).length, houses = g.chunks.buildings.filter(b => over([...b.pts, b.pts[0]], 1)).length;
   console.log(`${p.id}: ground ${high[0].toFixed(1)} to ${high.at(-1).toFixed(1)}, middle ${middle.toFixed(1)}, level ${p.level ?? 'missing'}${roads || houses || wet.length ? `  IN THE WAY: ${roads} roads, ${houses} houses, ${wet.length} wet cells` : ''}`);
   if (!Number.isFinite(p.level)) { if (args.includes('--write')) throw Error(p.id + ' has no level'); continue; }
-  // the way from the gate: straight to the nearest point of a road, rising or falling evenly
+  // the way from the gate: straight to the nearest point of a road with no house in between, rising or falling evenly
   const G = regionPlan(p).gate; let way = null;
-  for (const r of g.chunks.roads) r.pts.forEach(([x, z], i) => { const [a, b] = r.pts[i + 1] || [x, z], dx = a - x, dz = b - z, t = Math.max(0, Math.min(1, ((G.x - x) * dx + (G.z - z) * dz) / (dx * dx + dz * dz || 1))), X = x + dx * t, Z = z + dz * t, l = Math.hypot(X - G.x, Z - G.z); if (!r.bridge && l < (way?.l ?? REACH)) way = { x: X, z: Z, l }; });
+  const inside = (q, x, z) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > z) !== (q[j][1] > z) && x < (q[j][0] - q[i][0]) * (z - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
+  const blocked = (x, z, l) => { const u = (x - G.x) / l, v = (z - G.z) / l; for (let s = 0; s < l; s += 2) for (const w of [-3, 0, 3]) if (g.chunks.buildings.some(b => inside(b.pts, G.x + u * s - v * w, G.z + v * s + u * w))) return true; return false; };
+  for (const r of g.chunks.roads) r.pts.forEach(([x, z], i) => { const [a, b] = r.pts[i + 1] || [x, z], dx = a - x, dz = b - z, t = Math.max(0, Math.min(1, ((G.x - x) * dx + (G.z - z) * dz) / (dx * dx + dz * dz || 1))), X = x + dx * t, Z = z + dz * t, l = Math.hypot(X - G.x, Z - G.z); if (!r.bridge && l < (way?.l ?? REACH) && !blocked(X, Z, l)) way = { x: X, z: Z, l }; });
   if (way) way.y = g.H(way.x, way.z); console.log(way ? `   ${way.l.toFixed(0)} m from the gate to a road at ${way.y.toFixed(1)} m` : '   no road near the gate');
   const onWay = (x, z) => { if (!way) return null; const dx = way.x - G.x, dz = way.z - G.z, t = Math.max(0, Math.min(1, ((x - G.x) * dx + (z - G.z) * dz) / (way.l * way.l))); return Math.hypot(x - G.x - dx * t, z - G.z - dz * t) < 7.5 ? p.level + (way.y - p.level) * t : null; };
   for (const [tx, tz] of tiles(yard, REACH)) {

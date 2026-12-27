@@ -4,7 +4,7 @@
 export const GANGWON_CHUNGCHEONG = [
   { id: 'wonju', label: '원주', name: '원주 만종 과학화예비군훈련장', lat: 37.36836, lon: 127.91001, level: 135.9, side: 'e', town: 0 },      // 병무청: Hojeo-myeon, Sangmanjong-gil 81-6
   { id: 'chuncheon', label: '춘천', name: '춘천 과학화예비군훈련장', lat: 37.85440, lon: 127.70606, level: 156.4, side: 's', town: 1 },     // notice of Kangwon National University: Songam-dong san 23
-  { id: 'donghae', label: '동해', name: '동해 과학화예비군훈련장', lat: 37.57121, lon: 129.07336, level: 28.9, side: 'e', town: 5 },        // 병무청: Masangcheon-gil 206-10
+  { id: 'donghae', label: '동해', name: '동해 과학화예비군훈련장', lat: 37.57212, lon: 129.06905, level: 41.8, side: 'e', town: 5 },        // 병무청: Masangcheon-gil 206-10
   { id: 'sejong', label: '세종', name: '세종 과학화예비군훈련장', lat: 36.62955, lon: 127.26659, level: 40.1, side: 'e', town: 2 },         // public list: Jeondong-myeon, Bongsan-ro 345, bus stop 송곡1리 (예비군훈련장)
   { id: 'boryeong', label: '보령', name: '보령 과학화예비군훈련장', lat: 36.37741, lon: 126.64242, level: 43, side: 'n', town: 3 },         // public list: Cheongna-myeon, Cheongseong-ro 30. Place along the road estimated from the number
   { id: 'seosan', label: '서산', name: '서산 과학화예비군훈련장', lat: 36.77650, lon: 126.39427, level: 32.5, side: 's', town: 0 },         // notice of Hanseo University: Inji-myeon, Cha-ri. Placed in the village
