@@ -147,6 +147,8 @@ export function decodeTerrainTile(buf, fixWater, prepareSurface, transitions = !
   // the base DEM, before restoring the surveyed transition vertices.
   if(prepareSurface) prepareSurface(tile);
   tile.fine=decodeMeter(buf,16+n*n*3,transitions ? heights : undefined, cover);
+  // Source-space edits (levees and lane fitting) only rewrite the base DEM.
+  if(tile.fine && !transitions) tile.detailBytes=new Uint8Array(buf.buffer||buf,(buf.byteOffset||0)+16+n*n*3,buf.byteLength-16-n*n*3);
   return tile;
 }
 
