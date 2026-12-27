@@ -4,7 +4,7 @@
 //   which hands it over in group.userData.cgc. This module only dresses it:
 //   skins    the two channel materials get their surface in the shader, so walls, paving and water cost no triangle and no draw call
 //   solids   boulders, riffle rocks, stepping stones, stairs and railings near the viewer, one mesh with the wall material (+1 draw)
-//   track    the cycle tracks on both banks (청계천 자전거 전용도로) where the survey has them, on the pavement (+1 or 2 draws)
+//   track    the cycle tracks on both banks (청계천 자전거 전용도로) where the survey has them, on the pavement (+1 draw)
 //   plants   alpha-tested cards from textures/cheonggye_plants.webp near the viewer, one instanced mesh (+1 draw)
 // Real figures: 40 cm of water on average (landscapeperformance.org), 42 stairs and 10,419 lights on 5.84 km (sisul.or.kr). Block sizes,
 //   which plants stand where, lamp pitch, railing and riffle positions are estimates. Season follows lib/tree-season.js.
@@ -342,7 +342,7 @@ export function railed(C, q, a, b) {
 }
 /** Both edges of the bridge decks that start in piece k: [x, y, z] point lists. Pure. */
 export const deckEdges = (C, k) => (C.street?.deck || []).filter(d => floor(d[0] / PIECE) === k).map(d => { const o = []; for (let i = 1; i < d.length; i += 3) o.push([d[i], d[i + 1], d[i + 2]]); return o; });
-const RUN = 1200, RED = [.2, .062, .046], WHITE = [.62, .62, .6];
+const SLICE = 100, LANES = 500, RED = [.2, .062, .046], WHITE = [.62, .62, .6];
 /** The cycle tracks whose runs start between a and b metres: strips, edge lines, and a bicycle with an arrow about every 90 m, riders
  *  keeping the direction of the cars beside them (north bank west, south bank east). Pure. */
 export function trackMesh(C, a, b) {
@@ -484,10 +484,13 @@ const PLANT_V = `#include <begin_vertex>
 export function createCheonggyeStream({ THREE: T0 }, scene) {
   const U = { tCg: { value: null }, tCgArt: { value: null }, uCgNight: { value: 0 }, uCgGreen: { value: 0 }, uCgTime: { value: 0 }, uCgWet: { value: 0 }, uCgSnow: { value: 0 } };
   const base = document.baseURI, solid = new Map(), plant = new Map();
-  let C = null, dead = false, timer = 0, body = null, leaves = null, atS = NaN, job = null, asked = false, art = 0, blank = null, old = null, fence = [], fenceAt = NaN, owner = null, lanes = [], paint = null;
+  let C = null, dead = false, timer = 0, body = null, leaves = null, atS = NaN, job = null, asked = false, art = 0, blank = null, old = null, fence = [], fenceAt = NaN, owner = null, lane = null, starts = [], paint = null;
   // the street above the walls: without the file the railing stops at the street masks and there is no cycle track
   let street = null; fetch(new URL('data/cheonggye-track.json', base)).then(r => r.ok ? r.json() : null).then(d => { street = d; if (C && d) { C.street = d; fenceAt = NaN; } }, () => {});
-  const pave = d => { if (!street || dead) return; if (!paint) { paint = new T0.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); paint.name = 'cgc-cycle-track'; for (let a = 0; a < 6000; a += RUN) { const t = trackMesh(C, a, a + RUN); if (!t.idx.length) continue; const g = new T0.BufferGeometry(); g.setAttribute('position', new T0.Float32BufferAttribute(t.pos, 3)); g.setAttribute('color', new T0.Float32BufferAttribute(t.col, 3)); g.setIndex(t.idx); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new T0.Mesh(g, paint); m.name = 'cgc-cycle-track'; m.receiveShadow = true; m.raycast = () => {}; scene.add(m); lanes.push(m); } } const on = d < 700 && !scene.userData.underRoof; for (const m of lanes) m.visible = on; const w = U.uCgWet.value; paint.roughness = .9 - .4 * w; paint.color.setScalar(1 - .35 * w); };
+  const pave = (d, s) => { if (!street || dead) return; if (!paint) { paint = new T0.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); paint.name = 'cgc-cycle-track'; const all = { pos: [], col: [], idx: [] }; for (let a = 0; a < 6000; a += SLICE) { const t = trackMesh(C, a, a + SLICE), o = all.pos.length / 3; starts.push(all.idx.length); for (const v of t.pos) all.pos.push(v); for (const v of t.col) all.col.push(v); for (const v of t.idx) all.idx.push(o + v); } starts.push(all.idx.length);
+      const g = new T0.BufferGeometry(); g.setAttribute('position', new T0.Float32BufferAttribute(all.pos, 3)); g.setAttribute('color', new T0.Float32BufferAttribute(all.col, 3)); g.setIndex(all.idx); g.computeVertexNormals(); g.computeBoundingSphere(); lane = new T0.Mesh(g, paint); lane.name = 'cgc-cycle-track'; lane.receiveShadow = true; lane.raycast = () => {}; scene.add(lane); }
+    // one mesh in the order of the stream: only the slices within LANES m of the eye are drawn
+    const n = starts.length - 1, lo = min(n, max(0, floor((s - LANES) / SLICE))), hi = min(n, max(0, floor((s + LANES) / SLICE) + 1)); lane.geometry.setDrawRange(starts[lo], starts[hi] - starts[lo]); lane.visible = d < LANES && hi > lo && starts[hi] > starts[lo] && !scene.userData.underRoof; const w = U.uCgWet.value; paint.roughness = .9 - .4 * w; paint.color.setScalar(1 - .35 * w); };
   // the figure sheet of the procession is only on the graphics card while its wall is near
   const mural = s => {
     const w = ART[0], near = s > w.a - 330 && s < w.b + 330;
@@ -559,17 +562,17 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
       const [s, d] = nearest(eye.x, eye.z); sink(d, eye);
       // the player's own place counts for what stops a body, the camera's for what is drawn
       const p = g.st?.pos || eye, [ps, pd] = nearest(p.x, p.z); if (pd < 60) enclose(ps, g.streamer?.collider); else if (fence.length) unfence();
-      if (d > 700) { for (const m of lanes) m.visible = false; if (body) body.visible = leaves.visible = false; atS = NaN; return; }
+      if (d > 700) { if (lane) lane.visible = false; if (body) body.visible = leaves.visible = false; atS = NaN; return; }
       if (!asked) { asked = true; blank = new T0.Texture(Object.assign(document.createElement('canvas'), { width: 1, height: 1 })); blank.needsUpdate = true; U.tCgArt.value = blank; Promise.all([picture('cheonggye_detail'), picture('cheonggye_plants', true)]).then(([t, a]) => { if (dead) return; U.tCg.value = t; skins(T0, C, U); make(a); }, e => console.warn('[cheonggye-stream]', e?.message || e)); return; }
       const now = g.news?.now?.() ?? Date.now(); U.uCgGreen.value = bareAt(now, 37.57) ? 0 : 1 - .75 * foliageAt(now, 37.57);
       U.uCgWet.value = g.weather?.wet || 0; U.uCgSnow.value = g.weather?.snowCover || 0;
-      pave(d);
+      pave(d, s);
       if (!body) return;
       mural(s);
       if (d > 160 || scene.userData.underRoof) { body.visible = leaves.visible = false; atS = NaN; return; }
       if (!job && !(abs(s - atS) < MOVE)) { atS = s; job = rebuild(s); pump(); }
     },
-    dispose() { dead = true; clearInterval(timer); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } for (const m of lanes) { m.removeFromParent(); m.geometry.dispose(); } paint?.dispose(); U.tCg.value?.dispose(); U.tCgArt.value?.dispose(); unfence(); },
+    dispose() { dead = true; clearInterval(timer); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } if (lane) { lane.removeFromParent(); lane.geometry.dispose(); } paint?.dispose(); U.tCg.value?.dispose(); U.tCgArt.value?.dispose(); unfence(); },
   };
   timer = setInterval(api.update, 400);
   return api;

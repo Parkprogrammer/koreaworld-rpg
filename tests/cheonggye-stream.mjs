@@ -75,6 +75,9 @@ assert.equal(wall, n, 'the wall lets a body through');
   }
   assert.ok(metres > 9100, `${metres} m of cycle track`);
   for (const [q, runs] of C.street.track.entries()) assert.ok(runs[0].s <= 10 && runs.some(r => r.s <= 85 && r.s + r.p.length / 4 * 5 >= 200), `the track of bank ${q} starts at the plaza`);
+  // the slices it is drawn in hold every face once, and what is drawn at a time (11 slices) stays small
+  const cut = Array.from({ length: 60 }, (_, k) => trackMesh(C, k * 100, k * 100 + 100).idx.length / 3); assert.equal(cut.reduce((p, q) => p + q, 0), trackMesh(C, 0, 6000).idx.length / 3);
+  for (let k = 0; k < 60; k++) assert.ok(cut.slice(k, k + 11).reduce((p, q) => p + q, 0) < 6000, `cycle track triangles from ${k * 100} m`);
   const t = trackMesh(C, 0, 6000); assert.ok(t.pos.every(Number.isFinite) && t.idx.length / 3 < 19000);
   let down = 0; for (let i = 0; i < t.idx.length; i += 3) { const [A, B, D] = [0, 1, 2].map(j => t.idx[i + j] * 3), v = (p, k) => t.pos[p + k] - t.pos[A + k]; if (v(B, 2) * v(D, 0) - v(B, 0) * v(D, 2) <= 0) down++; } assert.equal(down, 0, 'track faces the ground');
 }
