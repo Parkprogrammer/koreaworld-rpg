@@ -28,7 +28,8 @@ export function decode(file, prov = '') {
 
 // Thirty occupied cells per page fit in one integer. Only for the exact
 // destinations in the baked coach index, never for general proximity queries.
-export function kerbCell({ x, z }, [x0, z0, x1, z1]) {
+export function kerbCell({ x, z }, bounds) {
+  const x0 = bounds[0], z0 = bounds[1], x1 = bounds[2], z1 = bounds[3];
   if (x < x0 || z < z0 || x > x1 || z > z1) return 0;
   return 1 << (Math.floor((x - x0) * 6 / (x1 - x0 + 1)) + 6 * Math.floor((z - z0) * 5 / (z1 - z0 + 1)));
 }
@@ -48,7 +49,14 @@ export function provincesFor(index, points, pad = REACH) {
 /** 가장 가까운 터미널 (r m 안, 없으면 null). ok(t): 고를 조건 */
 export function nearest(terminals, x, z, r = REACH, ok = null) {
   let best = null, bd = r;
-  for (const t of terminals) { const d = Math.hypot(t.x - x, t.z - z); if (d <= bd && (!ok || ok(t))) { bd = d; best = t; } }
+  for (const t of terminals) {
+    const dx = t.x - x;
+    if (Math.abs(dx) > bd) continue;
+    const dz = t.z - z;
+    if (Math.abs(dz) > bd) continue;
+    const d = Math.hypot(dx, dz);
+    if (d <= bd && (!ok || ok(t))) { bd = d; best = t; }
+  }
   return best;
 }
 
