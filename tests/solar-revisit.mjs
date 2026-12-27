@@ -59,9 +59,9 @@ for (let pass = 0; pass < 3; pass++) {
   assert.equal(layer.stats.tables, count, 'a replacement removed its own rows');
   assert.deepEqual(col.extra, first);
 }
-const other = { ...b, contactOwner: {} };
+const other = { ...b };
 col.addExtra([other]);
-assert(col.hits(middle, 1, undefined, b.contactOwner), 'other obstacles still count');
+assert(col.hits(middle, 1, undefined, new Set(first)), 'other obstacles still count');
 visit(32150);
 visit(90000);
 draw();

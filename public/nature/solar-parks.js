@@ -154,7 +154,18 @@ if (glass > 0. && gl_FrontFacing) outgoingLight += fogColor * glass * (.045 + .7
     const col = globalThis.__game.streamer.collider, at = { x: 0, z: 0 }, L = [], out = []; let parks = 0;
     for (const T of PARKS.values()) for (const p of T || []) if (near(p.box, px, pz, SEEN)) { parks++; const level = afloat(p, env.cover, env.H); for (const t of tables(p.rings, p.box, px, pz)) { if (t && t[4] < SEEN) L.push([...t, level]); if (!t || !(L.length % 24)) yield; } }
     L.sort((a, b) => a[4] - b[4]); yield;
-    const open = (x, z, s, level) => { const c = env.cover(x, z); if (level !== null) return c === 3; if (c === 3 || c === 1 || c === 7 || c === 9 || c === 10) return false; if (s > 2) return true; if (col.kindAt(x, z)) return false; at.x = x; at.z = z; return !col.hits(at, 2.4, undefined, solids); };
+    // The current tables must still stop walkers while this generator
+    // yields. Exclude them only from this pass's placement probes.
+    const previous = solids.size ? new Set(solids.values()) : null;
+    const open = (x, z, s, level) => {
+      const c = env.cover(x, z);
+      if (level !== null) return c === 3;
+      if (c === 3 || c === 1 || c === 7 || c === 9 || c === 10) return false;
+      if (s > 2) return true;
+      if (col.kindAt(x, z)) return false;
+      at.x = x; at.z = z;
+      return !col.hits(at, 2.4, undefined, previous);
+    };
     for (const [x, z, l, s, d, level] of L) {
       if (out.length >= MOST) break;
       const m = max(1, round(l / (LONG / 3))), w = l / m; let from = -1; // the free stretches of the table
@@ -163,18 +174,35 @@ if (glass > 0. && gl_FrontFacing) outgoingLight += fogColor * glass * (.045 + .7
     }
     out.length = min(out.length, MOST); if (!out.length && !mesh) { stats.tables = 0; return; } if (!mesh) build();
     const M = new Float32Array(out.length * 16), Q = new Float32Array(out.length * 4), R = mesh.geometry.attributes.aRow, ox = round(px), oz = round(pz), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    for (let i = 0; i < out.length; i++) { const [a, b, z, ya, yb, s] = out[i]; if (i % 100 === 99) yield; const o = i * 16, p = [(a + b) / 2 - ox, (ya + yb) / 2, z - oz]; M[o] = M[o + 5] = M[o + 10] = M[o + 15] = 1; M[o + 12] = p[0]; M[o + 13] = p[1]; M[o + 14] = p[2]; Q.set([b - a, s, yb - ya, ((a % 113) + 113) % 113], i * 4); for (let j = 0; j < 3; j++) { lo[j] = min(lo[j], p[j] - (j ? 9 : (b - a) / 2)); hi[j] = max(hi[j], p[j] + (j ? 9 : (b - a) / 2)); } }
+    for (let i = 0; i < out.length; i++) {
+      if (i % 100 === 99) yield;
+      const [a, b, z, ya, yb, s] = out[i];
+      const o = i * 16, row = i * 4;
+      const x = (a + b) / 2 - ox, y = (ya + yb) / 2, localZ = z - oz;
+      M[o] = M[o + 5] = M[o + 10] = M[o + 15] = 1;
+      M[o + 12] = x; M[o + 13] = y; M[o + 14] = localZ;
+      Q[row] = b - a; Q[row + 1] = s;
+      Q[row + 2] = yb - ya; Q[row + 3] = ((a % 113) + 113) % 113;
+      lo[0] = min(lo[0], a - ox); hi[0] = max(hi[0], b - ox);
+      lo[1] = min(lo[1], y - 9); hi[1] = max(hi[1], y + 9);
+      lo[2] = min(lo[2], localZ - 9); hi[2] = max(hi[2], localZ + 9);
+    }
     yield; mesh.instanceMatrix.array.set(M); R.array.set(Q); // at once: a half filled mesh is never shown
     for (const A of [mesh.instanceMatrix, R]) { A.clearUpdateRanges(); A.addUpdateRange(0, out.length * A.itemSize); A.needsUpdate = true; }
     mesh.count = stats.tables = out.length; stats.parks = parks; mesh.position.set(ox, 0, oz); mesh.updateMatrixWorld();
     if (out.length) { mesh.boundingSphere.center.set((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2); mesh.boundingSphere.radius = hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2; if (!mesh.parent) scene.add(mesh); } else mesh.removeFromParent();
-    block(out);
+    block(out); // publish mesh and solids in the same frame
   }
   function block(L) { // the closest tables stop walkers and cars
     const C = globalThis.__game.streamer?.collider; if (!C?.extra) return; const want = new Map(); for (const t of L) if (t[5] === 1 && t[6] < SOLID) want.set(t.slice(0, 3).join(), t);
-    const old = new Set(); for (const [k, b] of solids) if (!want.has(k)) { old.add(b); solids.delete(k); }
+    const old = new Set();
+    for (const [k, b] of solids) {
+      const t = want.get(k);
+      if (!t) { old.add(b); solids.delete(k); }
+      else b.top = max(t[3], t[4]) + 2.2; // terrain may have arrived since the previous pass
+    }
     if (old.size) C.removeExtra(old);
-    for (const [k, [a, b, z, ya, yb]] of want) if (!solids.has(k)) { const q = { contactOwner: solids, pts: new Float32Array([a, z - 1.7, b, z - 1.7, b, z + 1.7, a, z + 1.7]), x0: a, z0: z - 1.7, x1: b, z1: z + 1.7, top: max(ya, yb) + 2.2 }; solids.set(k, q); C.extra.push(q); }
+    for (const [k, [a, b, z, ya, yb]] of want) if (!solids.has(k)) { const q = { pts: new Float32Array([a, z - 1.7, b, z - 1.7, b, z + 1.7, a, z + 1.7]), x0: a, z0: z - 1.7, x1: b, z1: z + 1.7, top: max(ya, yb) + 2.2 }; solids.set(k, q); C.extra.push(q); }
   }
   const pump = () => { raf = 0; if (dead || !job) return; const t = performance.now(); let r; do r = job.next(); while (!r.done && performance.now() - t < 1); stats.ms = max(stats.ms, performance.now() - t); if (r.done) job = null; else raf = requestAnimationFrame(pump); };
   return {
