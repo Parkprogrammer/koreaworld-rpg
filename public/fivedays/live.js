@@ -9,6 +9,7 @@ import { createSounds } from '../visit/west/kit/sound.js';
 import { roundAt } from './bang.js';
 import { dateKey } from './calendar.js';
 import { createFolk } from './folk.js';
+import { createParked } from './parked.js';
 import { cutOf, keep, offers, priceOf } from './shop.js';
 import { createSteam, puffsOf } from './steam.js';
 import { createClosures } from './streets.js';
@@ -24,6 +25,7 @@ export function createLive(env, scene) {
   const seconds = () => performance.now() / 1000 % 36000;
   const steam = createSteam(THREE, scene);
   const closures = createClosures(() => G()?.traffic);
+  const parked = createParked(scene);
   let market = null;
   let at = null;       // what belongs to this visit: kit, people, hands, sounds
   let version = -1;
@@ -50,6 +52,7 @@ export function createLive(env, scene) {
     parts.clear();
     steam.show([], 0, 0, 0);
     closures.update(null);
+    parked.update([], '');
   }
 
   const height = (x, z) => G().heightAt(x, z);
@@ -93,6 +96,8 @@ export function createLive(env, scene) {
 
   function clock(P) {
     closures.update(market);
+    const places = market.traders.length ? [...market.pitches, ...market.lorries] : [];
+    parked.update(places, places.length ? market.name : '');
     at.folk.gather(market, P.x, P.z);
     const burst = pop(P);
     const moved = !at.seen || Math.hypot(at.seen[0] - P.x, at.seen[1] - P.z) > 12;
@@ -177,6 +182,7 @@ export function createLive(env, scene) {
       leave();
       unfollow();
       closures.dispose();
+      parked.dispose();
       steam.dispose();
     },
   };

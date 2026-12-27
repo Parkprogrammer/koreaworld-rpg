@@ -5,6 +5,7 @@ import { ROUND, roundAt } from '../public/fivedays/bang.js';
 import { GOODS, goodsOf, onSale } from '../public/fivedays/goods.js';
 import { ALWAYS, FEW, KINDS } from '../public/fivedays/kinds.js';
 import { hasLorry, kindsOf, stateOf, tradersOf } from '../public/fivedays/plan.js';
+import { createParked } from '../public/fivedays/parked.js';
 import { atSea, fame, fruitOf } from '../public/fivedays/regions.js';
 import { cutOf, keep, offers, priceOf } from '../public/fivedays/shop.js';
 import { createClosures, shareAlong } from '../public/fivedays/streets.js';
@@ -125,6 +126,22 @@ closures.update(market);
 assert.equal(edges[4].cf, 1);
 closures.update(null);
 assert.equal(edges[0].cf + edges[4].cf, 0);
+
+// ---- parked cars make room and come back ----
+
+const bays = [{ x: 0, z: 0 }, { x: 2, z: 1 }, { x: 40, z: 0 }];
+const scene = { userData: { aptStalls: new Map([['0,0#yards', bays]]), aptStallsV: 1 } };
+const parked = createParked(scene);
+parked.update([{ x: 1, z: 0 }], 'a');
+assert.deepEqual([bays.length, scene.userData.aptStallsV], [1, 2]);
+parked.update([{ x: 1, z: 0 }], 'a');
+assert.equal(scene.userData.aptStallsV, 2, 'nothing is done twice');
+scene.userData.aptStalls.set('1,0#yards', [{ x: 1, z: 2 }]); // the next block is ready
+scene.userData.aptStallsV++;
+parked.update([{ x: 1, z: 0 }], 'a');
+assert.equal(parked.count, 3);
+parked.update([], '');
+assert.deepEqual([bays.length, scene.userData.aptStalls.get('1,0#yards').length, parked.count], [3, 1, 0]);
 
 // ---- the bang ----
 

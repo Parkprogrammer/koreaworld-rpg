@@ -44,7 +44,10 @@ export function bake(tell = () => {}) {
     if (!at) { tell(m.name, 'no place found'); continue; }
     if (out.some(q => Math.hypot(q.at.x - at.x, q.at.z - at.z) < APART)) { tell(m.name, 'on top of another'); continue; }
     let plan = choose(at, wanted(m), taken);
-    if (plan.pitches.length < LEAST) plan = choose(at, wanted(m), taken, FAR);
+    if (plan.pitches.length < LEAST) { // the nearest street with room, and what is round it
+      const [first] = choose(at, 1, taken, FAR).pitches;
+      if (first) plan = choose(first, wanted(m), taken);
+    }
     const { pitches, closed, lorries } = plan;
     if (pitches.length < LEAST) { tell(m.name, `room for ${pitches.length}`, at.by, at.stop || ''); continue; }
     out.push({ m, at, pitches, closed, lorries });

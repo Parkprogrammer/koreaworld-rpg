@@ -1,4 +1,4 @@
-// Where the stalls of a market stand: on open ground near its place, then along the side streets round it.
+// Where the stalls of a market stand: along the side streets round its place, and on open ground near by where these have too little room.
 // The rule for the streets
 //   Main roads (class 0 to 2) and every street with a bus shelter stay as they are: no pitch touches them or their pavement.
 //   A side street (class 3 or 4, at most 9 m wide) may be closed to cars for the day. Rows stand along its edges and leave LANE metres free from end to end,
@@ -19,6 +19,7 @@ export const FAR = 420;    // and where there is no room so near
 const CLOSED = 130;        // metres of street that are closed at most in one piece
 const SHELTER = 12;
 const CAR = 3.6;
+const ENOUGH = 14;         // stalls on the streets: only a market with fewer looks for open ground
 const HALL = 400;          // metres across the largest building
 const TOWN = 3;            // buildings round a pitch: fewer and it is no town
 const PAVED = new Set([0, 12]); // built-up and bare ground of the land cover (public/korea/lc_*.bin)
@@ -146,10 +147,8 @@ export function choose(at, n, taken, reach = REACH) {
       if (out.every(q => apart(p, q)) && roomFor(p, WIDTH, DEPTH)) out.push(p);
     }
   };
-  const yard = yardPitches(at, taken);
-  add(yard, yard.length >= 8 ? Math.ceil(n * .7) : 0);
   add(streetPitches(at, taken, reach), n);
-  add(yard, n);
+  if (out.length < ENOUGH) add(yardPitches(at, taken), n);
   return { pitches: out, closed: closedLines(out.filter(p => p.street)), lorries: lorrySpots(at, out, Math.min(6, Math.round(n / 7)), taken) };
 }
 
