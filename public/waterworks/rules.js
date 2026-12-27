@@ -59,23 +59,25 @@ export function createRelease(n, { running = false } = {}) {
   let left = 0;
   let first = true;
   const target = new Array(n).fill(0);
+  let aim = 0; // the share that target stands for
   const at = new Array(n).fill(0);
   return {
     at,
     get state() { return state; },
-    get share() { return at.reduce((a, b) => a + b, 0) / max(1, n); },
+    get share() { let sum = 0; for (const v of at) sum += v; return sum / max(1, n); },
     step(dt, share) {
       let news = '';
       if (first) { // the player comes in the middle of it
         first = false;
-        if (share && running) { state = 'open'; spread(share, n, at); }
+        if (share && running) { state = 'open'; aim = share; spread(share, n, at); spread(share, n, target); }
       }
       if (state === 'shut' && share) { state = 'notice'; left = NOTICE; news = state; }
       else if ((state === 'notice' || state === 'siren') && !share) { state = 'shut'; news = 'shut'; }
       else if (state === 'notice' && (left -= dt) <= 0) { state = 'siren'; left = SIREN; news = state; }
       else if (state === 'siren' && (left -= dt) <= 0) { state = 'open'; news = state; }
       else if (state === 'open' && !share) { state = 'shut'; news = 'shut'; }
-      spread(state === 'open' ? share : 0, n, target);
+      const goal = state === 'open' ? share : 0;
+      if (goal !== aim) { aim = goal; spread(goal, n, target); }
       for (let i = 0; i < n; i++) at[i] += clamp(target[i] - at[i], -RATE * dt, RATE * dt);
       return news;
     },

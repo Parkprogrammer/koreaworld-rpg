@@ -60,6 +60,7 @@ export function createWork(K, work, tide = null) {
   let made = null;
   let wait = 0;
   let share = 0;
+  let far = 1e9; // metres from the player to the crest line
   let line = -1;
   let hush = null;
   let release = null;
@@ -149,14 +150,17 @@ export function createWork(K, work, tide = null) {
     const now = K.kst();
     share = wanted(work, { rain: rain(), month: now.getUTCMonth() + 1, date: now.getUTCDate(), key: floor(now / 864e5), seed, ebb: tide ? tide.ebb(Date.now()) : 0 });
   }
-  function tell(news, far) {
+  function tell(news) {
     if (work.open || far > HEARD) return;
     const name = K.L(work.name);
     if (news === 'notice') K.say('📢 {name}: 곧 수문을 엽니다. 하천에 있는 분은 밖으로 나와 주세요', { name });
     if (news === 'siren') { hush = siren(far, SIREN - 4); chime(far); K.say('🚨 {name}: 물을 내보냅니다. 하류의 물이 갑자기 불어납니다. 강가에서 멀리 떨어지세요', { name }); }
     if (news === 'open') K.say('🌊 {name} 수문이 열리고 있습니다', { name });
   }
-  function look(far) {
+  function look() {
+    const { pos } = G().st;
+    const place = axis.find(pos.x, pos.z);
+    far = hypot(place.far, Math.max(0, -place.s, place.s - axis.L));
     decide();
     const lamp = G().streamer?.mats?.road?.emissive;
     if (made) {
@@ -197,10 +201,7 @@ export function createWork(K, work, tide = null) {
       else if (centreOf(work.id)?.[3]) { const [, , , lat, lon] = centreOf(work.id); const [bx, bz] = K.xz(lat, lon); offerStamp(K, work.id, { x: bx, z: bz }, x, z, out); }
     },
     step(dt) {
-      const { pos } = G().st;
-      const place = axis.find(pos.x, pos.z);
-      const far = hypot(place.far, Math.max(0, -place.s, place.s - axis.L));
-      if ((wait -= dt) <= 0) { wait = LOOK; look(far); }
+      if ((wait -= dt) <= 0) { wait = LOOK; look(); }
       if (job) {
         const end = performance.now() + SLICE;
         let r;
@@ -210,7 +211,7 @@ export function createWork(K, work, tide = null) {
       if (!made) return;
       const before = release.share;
       const news = release.step(dt, share);
-      if (news) tell(news, far);
+      if (news) tell(news);
       if (release.share !== before || news) show();
     },
     dispose() {
