@@ -34,6 +34,7 @@ function polyBB(P, ax = 1, az = 0) {
 // Browser workers fetch survey geometry only when the first Han tile arrives.
 let survey;
 const loadSurvey=async()=>survey??=await import(/* @vite-ignore */ new URL('./survey-surface.js', import.meta.url));
+if(import.meta.url.startsWith('file:'))await loadSurvey();
 const precise=(x,z,local)=>survey?.has(activeTiles,x,z,local);
 const surveyed=(x,z)=>precise(x,z,1);
 function sampleT(t, x, z, cov, cl) {
@@ -167,7 +168,7 @@ function segN(P, i) {
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({ch, maskHan, structures, lod, roofParts, caps, shops, arch:skip, nbBufs, xw, hd, walls, crossing}) {
+function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip, nbBufs, xw, hd, walls, crossing},maskHan) {
   const isNear = lod == 'near', noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a);
@@ -979,7 +980,6 @@ self.onmessage = async ({ data: m }) => {
   if (tp == 'init') {
     // A full init belongs to one world. A later init cannot inherit roads,
     // colour edits or tree clearings from a previous private session.
-    if(import.meta.url.startsWith('file:'))await loadSurvey();
     I = m;
     SM = null;
     if (m.tables) { TB = m.tables; PALETTE = TB[16]; PROFILE = TB[17]; KC = PROFILE[14]; AR = PROFILE[16]; }
@@ -993,11 +993,11 @@ self.onmessage = async ({ data: m }) => {
     const { tx, tz } = m.ch = decodeChunk(m.buffer), [x,z] = PROFILE[6][0];
     if (m.roofParts || tx === x && tz === z) m.structures = await import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url));
     const buffers=[m.demBuf, ...(m.extraDemBufs || [])].filter(Boolean);
-    m.maskHan=I.hanBridges?.some(b=>overlaps(tx*500+250,tz*500+250,370,b.x0,b.z0,b.x1b,b.z1b));
-    if(!survey && (m.maskHan || buffers.some(b=>b.byteLength>33091)))await loadSurvey();
+    const maskHan=I.hanBridges?.some(b=>overlaps(tx*500+250,tz*500+250,370,b.x0,b.z0,b.x1b,b.z1b));
+    if(!survey && (maskHan || buffers.some(b=>b.byteLength>33091)))await loadSurvey();
     activeTiles=buffers.map(b=>survey?survey.tile(b,decodeBaseTile):decodeBaseTile(b,1));
     activeTiles.low = m.low;
-    const [res, tr] = buildChunkMesh(m);
+    const [res, tr] = buildChunkMesh(m,maskHan);
     if (I.ready) finish?.(res, tr);
     self.postMessage({ type: 'built', id, key, ...res }, tr);
   } catch ({ message }) {
