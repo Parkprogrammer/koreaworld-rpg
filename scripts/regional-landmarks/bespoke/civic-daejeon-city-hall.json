@@ -558,6 +558,7 @@
   {
    "level": 58,
    "needsDem": true,
+   "cutOnly": true,
    "nodes": [
     [
      35830,

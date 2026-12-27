@@ -80,6 +80,25 @@ assert.ok(Math.abs(city(35900,135070)-58.1)<.001,'street changed');
 assert.equal(ground(35,135,61.5,0,0,1,[],true)(35900,135000),61.5,'no survey');
 assert.equal(ground(68,-33,137,0,0,1,[],true)(68560,-32800),137,'relative landing');
 
+// A surveyed ceiling may cut a radar bump, never build a copy of it on
+// flatter terrain. Probe both tiles, including their overlap and dry park.
+for (const tz of [134,135]) {
+  const dry=ground(35,tz,50,0,0,1,[]);
+  for(let x=35830;x<=35970;x+=10) for(let z=134980;z<=135020;z+=10)
+    assert.equal(dry(x,z),50,'city hall raised the park '+[tz,x,z]);
+}
+// During a partial DEM retry the anchor can be available before another
+// corner. The overview sample and water bed must survive until then.
+{
+  const n=105, h=new Float32Array(n*n).fill(68), cover=new Uint8Array(n*n), missing=new Uint8Array(n*n);
+  const k=(x,z)=>(z-134980)/10*n+(x-34980)/10;
+  missing[k(35900,135000)]=1;
+  cover[k(35910,135000)]=3;
+  terracePads(35,135,h,cover,missing,pads);
+  assert.equal(h[k(35900,135000)],68,'overview on a partially loaded tile');
+  assert.equal(h[k(35910,135000)],68,'river bed');
+  assert.ok(Math.abs(h[k(35890,135000)]-59.6)<1e-4,'surveyed neighbour');
+}
 const noop=()=>{};
 const actor=new Group();
 for (const joint of ['la','ra','ll','rl']) actor.userData[joint]=new Group();
