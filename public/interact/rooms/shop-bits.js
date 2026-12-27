@@ -12,6 +12,7 @@ export function flip(K, s) {
   F.cyl = (x, y, z, r, h, col, tag, o) => F.lathe(x, y, z, [[r, -h / 2], [r, h / 2]], col, tag, o);
   F.tube = (pts, ...r) => K.tube(pts.map(([x, y, z]) => [-x, y, z]), ...r);
   F.sheet = (f, ...r) => K.sheet((u, v) => { const p = f(1 - u, v); return [-p[0], p[1], p[2]]; }, ...r);
+  F.mesh = (m, x, y, z, o = {}) => K.mesh(m, -x, y, z, { ...o, ry: -(o.ry || 0) });   // moved over, not mirrored
   F.print = (x, y, z, w, h, yaw, ...r) => K.print(-x, y, z, w, h, -yaw, ...r);
   F.glow = (x, ...r) => K.glow(-x, ...r);
   F.glass = (x, y, z, w, h, yaw = 0, rx = 0) => K.glass(-x, y, z, w, h, -yaw, rx);
@@ -31,7 +32,7 @@ export function downlight(K, x, z, col = '#ffe6c4', power = 2.2, r = .055) { K.l
 export function pendant(K, x, z, y, style, col, light = '#ffdca8', power = 5) {   // y: the height of the lower rim
   const h = K.H - y, seg = K.low ? 12 : 18; K.cyl(x, K.H - .012, z, .05, .024, col, 'plastic', { seg: 10 });
   if (style === 'cone') { K.lathe(x, y, z, [[.19, 0], [.17, .035], [.06, .15], [.03, .2], [.012, .24]], col, 'metal', { seg }); K.lathe(x, y + .003, z, [[.02, .14], [.055, .13], [.165, .03], [.187, 0]], '#efe2cc', 'matte', { seg, cap: false }); }
-  else if (style === 'globe') { K.lathe(x, y + .1, z, [[.02, .1], [.03, .16]], col, 'metal', { seg: 8 }); const P = []; for (let i = 0; i <= 6; i++) { const t = i / 6 * PI; P.push([y + .1 - cos(t) * .1, sin(t) * .1]); } for (let i = 0; i < 6; i++) K.glow(x, (P[i][0] + P[i + 1][0]) / 2, z, (P[i][1] + P[i + 1][1]), P[i + 1][0] - P[i][0], (P[i][1] + P[i + 1][1]), light, 0, { round: true }); }
+  else if (style === 'globe') { K.lathe(x, y + .1, z, [[.02, .1], [.03, .16]], col, 'metal', { seg: 8 }); const P = []; for (let i = 0, n = K.low ? 8 : 12; i <= n; i++) { const t = i / n * PI; P.push([max(.002, sin(t) * .1), .1 - cos(t) * .1]); } K.lathe(x, y, z, P, light, 'lit', { seg, cap: false }); }
   else { K.lathe(x, y, z, [[.2, 0], [.21, .05], [.17, .17], [.07, .23], [.012, .25]], '#c79a5e', 'mesh', { seg }); K.lathe(x, y + .002, z, [[.07, .22], [.165, .165], [.2, .05], [.19, 0]], '#e9c48c', 'mesh', { seg, cap: false }); }   // woven
   K.tube([[x, y + .2, z], [x, K.H - .02, z]], .004, '#2b2826', 'plastic', 5); K.glow(x, y + (style === 'globe' ? -.005 : .05), z, .1, style === 'globe' ? .004 : .07, .1, light, power * 6, { round: true });
 }

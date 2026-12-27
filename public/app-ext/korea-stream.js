@@ -9,13 +9,31 @@ import earcut from './earcut.js';
 import { hillHome, hillTile, hillView } from '../structs/hill-paint.js';
 import { groundOf, coverGround, dressTile, lotOf } from './campus-ground.js';
 import { beachGround, MARGIN as BEACH_M } from './beach-ground.js';
+import { BEACHES as SHORE_BEACHES, OVER_SEA, overSea, coastPines } from './shore-edits.js';
 import { tablesFor, indexRows, freshIn, fitBases } from '../traffic-ext/base-rows.js';
 import { createDeckSurvey } from '../structs/deck-survey/page.js';
 import { createPlazaGround } from './plaza-ground.js';
 import { createTrackside } from '../structs/trackside/page.js';
 import { createRounds } from '../structs/roundabouts/index.js';
 import { createWalkSurvey } from '../structs/footways/page.js';
+import { openShops } from './region-shops.js';
 import { decodeTunnels, tunnelIndex, cutBores, gradeMouths } from '../structs/korea-tunnels.js';
+// Sapgyo Sea Park, Dangjin. The surveyed deck replaces the two bridge
+// lines and central loop at water level. Require every point on the deck
+// so the inland bridge, ordinary paths and neighbouring piers remain.
+export function underSapgyoDeck(pts) {
+  if (pts.length < 4) return false;
+  for (let i=0;i<pts.length;i+=2) {
+    const x=pts[i]+13643.29, z=pts[i+1]-74715.92;
+    if (x*x+z*z <= 7*7) continue;
+    if (z>0 && z<59 && Math.abs(x+.2776*z)<1.6) continue;
+    if (z<0 && z>-68 && Math.abs(x+.814*z)<1.6) continue;
+    if ((x-49.2)**2+(z+64.3)**2<=11**2) continue;
+    return false;
+  }
+  return true;
+}
+
 export default function make(__lib) {
 const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, COVER_COL, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, firstFile, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
 const { detectSeoulDistrictStrict, heroLandmarkExclusion, overlapsHeroLandmark } = Dist;
@@ -25,6 +43,21 @@ const KOREA_ATLAS_URL = 'data/korea-atlas.json';
 const KOREA_OVERVIEW_URL = 'data/korea-overview.bin';
 const BUMP_FLAT = [25, 45], BUMP_OFF = [[0, 0], [1e3, 0], [-1e3, 0], [0, 1e3], [0, -1e3], [700, 700], [-700, 700], [700, -700], [-700, -700]];
 const BUMP_R = 4, BUMP_S = 1, BUMP_H = 10, BUMP_REL = [20, 35], BUMP_M = (2 * BUMP_R + BUMP_S + BUMP_H + 2) * 20, BUMP_MAX = 40, BUMP_COV = new Set([0, 4, 6, 12, 13, 14]);
+// What the buildings can explain of a bump: their mean height over MASS_R cells each way (90 m) times MASS_K, less MASS_LOW m
+const MASS_R = 4, MASS_K = 1.5, MASS_LOW = 3;
+/** Cut (m) allowed at each cell of an n x n grid of 10 m cells by the buildings around it. Every building within MASS_R + 1 cells of the grid counts */
+const massCut = (blds, n, cell, x0, z0) => {
+  const p = MASS_R + 1, N = n + 2 * p, V = new Float32Array(N * N), T = new Float32Array(N * N);
+  for (const b of blds) {
+    const P = b.pts; let a = 0; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) a += P[j] * P[i + 1] - P[i] * P[j + 1];
+    const f = (v, o) => Mr((v - o) / cell) + p, i0 = f(b.x0, x0), i1 = f(b.x1, x0), j0 = f(b.z0, z0), j1 = f(b.z1, z0), v = Ma(a) / 2 * b.h / (cell * cell * (i1 - i0 + 1) * (j1 - j0 + 1));
+    for (let j = Mx(0, j0); j <= Mn(N - 1, j1); j++) for (let i = Mx(0, i0); i <= Mn(N - 1, i1); i++) V[j * N + i] += v;
+  }
+  const w = 2 * MASS_R + 1, out = new Float32Array(n * n);
+  for (let j = 0; j < N; j++) for (let i = p, s = -1; i < n + p; i++) { if (s < 0) { s = 0; for (let k = -MASS_R; k <= MASS_R; k++) s += V[j * N + i + k]; } else s += V[j * N + i + MASS_R] - V[j * N + i - MASS_R - 1]; T[j * N + i] = Mx(0, s) / w; }
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { let s = 0; for (let k = -MASS_R; k <= MASS_R; k++) s += T[(j + p + k) * N + i + p]; out[j * n + i] = Mx(0, s / w * MASS_K - MASS_LOW); }
+  return out;
+};
 // ON_HILL: towers that stand on a real hill (Duryusan, woods 119 m); their ground is never cut as a mound of the tower
 const TOWER_H = 60, TOWER_R = 120, ON_HILL = new Set(['daegu-83-tower', 'busan-tower']);
 const DEM_RETRY_MS = 10e3, DEM_RETRY_MAX = 120e3, DEM_PATCHES_URL = 'data/dem-patches.bin', DEM_TIMEOUT_MS = 15e3;
@@ -455,12 +488,31 @@ function flatLowHan(n, cell, x0, z0, cover, heights) {
 // map leaves in the sea (they turn into sand), then an optional height for the anchor.
 // Jecheon already has a level floor on the overview. Gwanghallu's northern
 // landing needs the approach grade even when the online DEM is unavailable.
+// A site with a level of its own was graded into the ground as it stood. The extra cut fades out over RIM_FADE m from RIM_KEEP m off it, on
+// both sides of a tile edge alike, or the site would stand on a step.
+// A ceiling only removes excess height. It needs the normal mound filter
+// underneath it and in the surrounding park.
+const RIM_KEEP = 30, RIM_FADE = 100;
+function keepRims(tx, tz, n, pads, cut) {
+  const S = new Set(), r = (RIM_KEEP + RIM_FADE) / 10, T = TERRAIN_TILE_SIZE / 10;
+  for (const [x, z, q, cells, , wet = [], sand = [], level, paint = [], cutOnly] of pads) if (level != null && !cutOnly && Math.abs(x - tx) < 2 && Math.abs(z - tz) < 2)
+    for (const L of [cells, wet, sand, paint]) for (const [o] of L) { const i = (q + o) % n + (x - tx) * T, j = Math.floor((q + o) / n) + (z - tz) * T; if (i > -r && j > -r && i < n + r && j < n + r) S.add(i * 1e4 + j); }
+  if (!S.size) return;
+  const P = [...S].map(k => { const i = Math.round(k / 1e4); return [i, k - i * 1e4]; }).filter(([i, j]) => !(S.has((i + 1) * 1e4 + j) && S.has((i - 1) * 1e4 + j) && S.has(i * 1e4 + j + 1) && S.has(i * 1e4 + j - 1)));
+  for (let q = 0; q < n * n; q++) if (cut[q]) {
+    const i = q % n, j = q / n | 0; let d = r * r; for (const [a, b] of P) d = Math.min(d, (a - i) ** 2 + (b - j) ** 2);
+    cut[q] *= Math.max(0, Math.min(1, (Math.sqrt(d) * 10 - RIM_KEEP) / RIM_FADE));
+  }
+}
 function terracePads(tx, tz, heights, cover, noDem, pads) {
-  for (const [x, z, q, cells, needsDem, wet = [], sand = [], level, paint = []] of pads) {
+  for (const [x, z, q, cells, needsDem, wet = [], sand = [], level, paint = [], cutOnly] of pads) {
     if (tx !== x || tz !== z || cover[q] === 3 || (needsDem && noDem[q])) continue;
     // A site across several tiles brings one level for all: measured from a cell in each tile, their shared edge would tear open.
     const y = level ?? heights[q];
-    for (const [offset, rise] of cells) if (cover[q + offset] !== 3) heights[q + offset] = y + rise * .1;
+    for (const [offset, rise] of cells) {
+      const k = q + offset, target = y + rise * .1;
+      if (cover[k] !== 3 && (!cutOnly || !noDem[k] && heights[k] > target)) heights[k] = target;
+    }
     for (const [offset, rise] of wet) if (cover[q + offset] === 3) heights[q + offset] = y + rise * .1;
     // [offset, cover, rise]: other ground (2 grass, 3 water at its bed) where the data put a dam under a bridge or bare sand on a kept bank
     for (const [offset, kind, rise] of paint) { cover[q + offset] = kind; if (rise !== undefined) heights[q + offset] = y + rise * .1; }
@@ -735,7 +787,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
   let kov = null, atlas = null, horizon = null, gHex = 0, sCtx = null;
   let hanokXZ = [], precinctXZ = [], roadR = [], poiR = [], luR = [], urls = ['', ''], roofP = [[1, 2, 6, 8, 9, 15], [1, 3, 4, 5, 10, 14]];
-  const demC = new Map(), demI = new Map(), chC = new Map(), chI = new Map(), mSet = new Set(), rSet = new Set(), xwSet = new Set(), xwSlotC = new Map(), xwSlotI = new Map(), lakeC = new Map(), lakeYC = new Map(), regXZ = [], placeXZ = [], lcSet = new Set(), sgSet = new Set();
+  const demC = new Map(), demI = new Map(), chC = new Map(), chI = new Map(), mSet = new Set(), rSet = new Set(), xwSet = new Set(), psSet = new Set(), xwSlotC = new Map(), xwSlotI = new Map(), lakeC = new Map(), lakeYC = new Map(), regXZ = [], placeXZ = [], lcSet = new Set(), sgSet = new Set();
 
   const getCtx = () => sCtx ||= typeof OffscreenCanvas < 'u'
     ? new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true })
@@ -865,7 +917,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     const at = await r.json();
     if (!at || ![at.mTiles, at.rTiles, at.xwTiles, at.regions].some(Array.isArray))
       throw Error('Invalid map catalogue');
-    const sets = [[mSet,at.mTiles], [lcSet,at.lcTiles], [sgSet,at.sgTiles], [rSet,at.rTiles], [xwSet,at.xwTiles]];
+    const sets = [[mSet,at.mTiles], [lcSet,at.lcTiles], [sgSet,at.sgTiles], [rSet,at.rTiles], [xwSet,at.xwTiles], [psSet,at.psTiles]];
     for (const [, pairs] of sets) if (pairs != null && (!Array.isArray(pairs) || pairs.length % 2 || !pairs.every(Number.isInteger)))
       throw Error('Invalid regional coordinates');
     const regions = (at.regions || []).map(([sido, sigungu, lat, lon, rKm]) => {
@@ -969,6 +1021,16 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     return regionPack(await new Response(stream).arrayBuffer(), buildings);
   });
   const buildingFiles = regionFiles(true), roadFiles = regionFiles(false);
+  // More shop names for the middle of cities, where the building tile was full (scripts/build-regional-shops.mjs). Without the file a street keeps its first 80.
+  const shopFiles = tileFiles(12, async (key, signal) => {
+    const r = await fetchR(assetUrl(`korea/ps_${key}.json`), signal, 240);
+    if (!r.ok) throw Error('Shop names unavailable');
+    return r.json();
+  });
+  const moreShops = async (tx, tz) => {
+    const key = `${tx >> 5}_${tz >> 5}`, rows = psSet.has(key) && (await shopFiles(key))?.[((tz & 31) << 5) | (tx & 31)];
+    return (rows || []).map(([x, z, cat, name]) => [tx * CHUNK_SIZE + x / 4, tz * CHUNK_SIZE + z / 4, cat, name]);
+  };
   const emptyMap = {};
   async function recovered(missing) {
     if (missing.atlas) return !!(atlas || await loadAtlas());
@@ -1416,14 +1478,14 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // min and max cost the same for any window (van Herk / Gil-Werman). Only on built ground (BUMP_COV: town, plazas, bare, parking, school
     // grounds), never forest, parks, town trees, campus greens, wetland or fields (wooded hills, park knolls, tumuli), and at most BUMP_MAX m.
     // Here only the cut (bumpD) is taken; it is applied after the OSM land use and water passes, so an OSM park or wood (Daegu Dalseong) keeps its hill
-    const bumpD = new Float32Array(n * n);
+    const bumpD = new Float32Array(n * n), bumpT = new Float32Array(n * n); let doubt = false; // bumpT: the whole cut where the overview alone does not allow it
     // A tower also lifts the lawn or park beside it in the radar surface (Daejeon City Hall: 85 m against 58 m around, half of it on park cells).
     // Cells within TOWER_R of a landmark of TOWER_H m or more count as built. The flat overview and relief tests still keep real hills.
-    const byTower = new Uint8Array(n * n);
+    const byTower = new Uint8Array(n * n), onHill = new Uint8Array(n * n);
     let openG = null; // ground opened over 180 m, for beachGround
     for (const l of towers()) {
       const R = l.r + TOWER_R; if (l.x + R < x0 || l.x - R > x0 + (n - 1) * cell || l.z + R < z0 || l.z - R > z0 + (n - 1) * cell) continue;
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if ((x0 + i * cell - l.x) ** 2 + (z0 + j * cell - l.z) ** 2 < R * R) byTower[j * n + i] = 1;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if ((x0 + i * cell - l.x) ** 2 + (z0 + j * cell - l.z) ** 2 < R * R) (l.hill ? onHill : byTower)[j * n + i] = 1;
     }
     if (dMap.size) {
       const G = 20, R = BUMP_R, S = BUMP_S, M = 2 * R + S + BUMP_H + 1, N = Mc((n - 1) * cell / G) + 1 + 2 * M, NN = N * N;
@@ -1459,7 +1521,9 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         const level = (flat(a, b) * (1 - fu) + flat(a + 1, b) * fu) * (1 - fv) + (flat(a, b + 1) * (1 - fu) + flat(a + 1, b + 1) * fu) * fv;
         // beside a tower the overview carries part of the mound itself, so a doubtful overview (30 to 45 m) counts as flat there
         const w = at(Hi, i, j) * (byTower[q] ? Mn(1, level * 8) : level);
-        if (w > 0) bumpD[q] = w * (heights[q] - Mx(0, heights[q] - BUMP_MAX, o));
+        const d = heights[q] - Mx(0, heights[q] - BUMP_MAX, o), t = at(Hi, i, j) * d;
+        if (w > 0) bumpD[q] = w * d;
+        if (t > bumpD[q] + .5 && !onHill[q]) { bumpT[q] = t; doubt = true; }
       }
     }
     await brk();
@@ -1689,6 +1753,18 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // Building bump cut (see bumpD above), now on the final cover, scaled by the built share of the 7 x 7 cells around: a large OSM park, wood
     // or field (Daegu Dalseong) keeps its hill and its edge tapers, while a pocket park inside a cut block follows the ground down (a one-cell
     // 13 m spike in Mokpo old town otherwise). Water cells are never cut.
+    // Beside a mountain the overview is never flat, and a whole city centre kept its bumps (Seomyeon in Busan: 42 m at a tower block on ground
+    // of 18 m, so the junction climbed 9 m in 50 m). There the buildings are the witness: a bump goes as far as their mass explains it. A hill
+    // with a park or low houses on it has little of that and stays.
+    if (doubt && land) {
+      const near = sks.slice(0, 4).filter(Boolean).flatMap(s => s.blds);
+      for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (a < 0 || a > 1 || b < 0 || b > 1) near.push(...(await readSlot(tx * 2 + a, tz * 2 + b, missing))?.blds || []);
+      const m = massCut(near, n, cell, x0, z0);
+      for (let q = 0; q < n * n; q++) if (bumpT[q]) bumpT[q] = Mx(0, Mn(bumpT[q], m[q]) - bumpD[q]);
+      keepRims(tx, tz, n, atlas?.cfg?.pads || [], bumpT);
+      for (let q = 0; q < n * n; q++) bumpD[q] += bumpT[q];
+      await brk();
+    }
     { const ex = new Float32Array(n * n), t = new Float32Array(n * n);
       for (let q = 0; q < n * n; q++) ex[q] = inlandW[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) && !byTower[q] ? 1 : 0;
       for (let k = 0; k < 2; k++) { const A = k ? t : ex, B = k ? ex : t; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = 0, c = 0; const at = k ? j : i, r = Mn(3, at, n - 1 - at); /* narrower at the rim, so both tiles of an edge see the same cells */ for (let d = -r; d <= r; d++) { const a = at + d; v += A[k ? a * n + i : j * n + a]; c++; } B[j * n + i] = v / c; } }
@@ -1711,6 +1787,8 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     }
     await brk();
     const bltM = new Uint8Array(n * n);
+    // piers and a pavilion on piles: no land under them
+    if (OVER_SEA.some(([a, b, r]) => a + r > x0 && a - r < x1 && b + r > z0 && b - r < z1)) for (let q = 0; q < n * n; q++) if (cover[q] === 3 && !inlandW[q] && overSea(x0 + q % n * cell, z0 + Mf(q / n) * cell)) seaDem[q] = 1;
     // Reclaim coastal sea/tidal land under buildings (+25m) and non-bridge Juso roads (+30m) without erasing inland MVT lakes.
     // Buildings just over the edge count too, or a quay ends in a 2.6 m step at the tile seam (Gyeongpo, Hyeopjae).
     if (land && mvts.length && heights.some((h, q) => h < 2.6 && !inlandW[q])) for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++)
@@ -1801,7 +1879,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     }
     await brk();
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
-    if (mvts.length && await nearSea(x0, z0, x1, z1, getLc)) await beachGround({ n, cell, x0, z0, heights, cover, inlandW, open: openG, wood: (x, z) => lcRaw(Mf(x / lcCell), Mf(z / lcCell)) === 1, ground: lcAt, scanInside, ringRow, brk,
+    if (mvts.length && await nearSea(x0, z0, x1, z1, getLc)) await beachGround({ n, cell, x0, z0, heights, cover, inlandW, open: openG, wood: (x, z) => lcRaw(Mf(x / lcCell), Mf(z / lcCell)) === 1, ground: lcAt, scanInside, ringRow, brk, outlines: SHORE_BEACHES,
       mvts: await waitForMap(sig, () => vectorMap.box(x0 - BEACH_M, z0 - BEACH_M, x1 + BEACH_M, z1 + BEACH_M, missing, sig)) });
     folkGround(n, cell, x0, z0, cover, folkEx());
     folkYards(n, cell, x0, z0, cover, folkEx());
@@ -1892,7 +1970,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   let hEx = null;
   const folkEx = () => [...heroEx().filter(e => FOLK_GROUND.test(e.id)), ...precinctXZ.filter(c => c[3] === 3 && !c[4]).map(folkCircle)];
   const heroEx = () => hEx ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr).map(l => heroLandmarkExclusion(l, lo => (lo - O.lon) * O.kx, la => (O.lat - la) * O.kz));
-  let tall; const towers = () => tall ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr && l.h >= TOWER_H && !ON_HILL.has(l.id)).map(l => ({ x: (l.lon - O.lon) * O.kx, z: (O.lat - l.lat) * O.kz, r: l.exclusionRadius || 0 }));
+  let tall; const towers = () => tall ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr && l.h >= TOWER_H).map(l => ({ hill: ON_HILL.has(l.id), x: (l.lon - O.lon) * O.kx, z: (O.lat - l.lat) * O.kz, r: l.exclusionRadius || 0 }));
   const buildChunk = (tx, tz, sig) => {
     const key = `${tx},${tz}`, gap = chC.get(key)?.missing;
     // Share the provisional result with neighbours and signs. The file
@@ -1905,7 +1983,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   // Only the final ordering matches the worker. This includes culling,
   // the building cap and any Seoul buildings before a border addition.
   // Keep replacement triangles tied to the same buffer across retries.
-  const roofCaps = new WeakMap(), roofRings = [];
+  const roofCaps = new WeakMap(), shopFronts = new WeakMap(), roofRings = [];
   function encodeRegion(tx, tz, buildings, roads) {
     const raw = encodeChunk(tx, tz, buildings, roads);
     let caps;
@@ -1974,6 +2052,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         const ax = ar[i], az = ar[i + 1], bx = ar[i + 2], bz = ar[i + 3];
         if (Mx(ax, bx) < cx0 - 60 || Mn(ax, bx) > cx1 + 60 || Mx(az, bz) < cz0 - 60 || Mn(az, bz) > cz1 + 60) continue;
         roads.push({ c: ar[0], w: ar[1], flags: 0, pts: [Mn(cx1 + 120, Mx(cx0 - 120, ax)), Mn(cz1 + 120, Mx(cz0 - 120, az)), Mn(cx1 + 120, Mx(cx0 - 120, bx)), Mn(cz1 + 120, Mx(cz0 - 120, bz))] });
+      }
+    }
+    if (tx===-28 && tz===149) {
+      for (let i=roads.length-1;i>=0;i--) {
+        const {c,flags,pts}=roads[i];
+        if (c===7 && flags & RFLAG_BRIDGE && underSapgyoDeck(pts)) roads.splice(i,1);
       }
     }
     const hitsRoad = (b, maxCls, coreOnly) => {
@@ -2096,12 +2180,13 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     fitBases(bases, bCands, b => { b.flags = packRoofFlags(0, 4); });
     // 청크당 건물 상한: m_ 타일 900동(scripts/patch-korea-buildings-overture.mjs M_CAP) + OSM 빈틈. 서울 청크는 같은 워커로 1,449동까지 짓는다
     if (bCands.length > REGIONAL_BLDG_CAP) bCands.sort((a, b) => b.score - a.score).length = REGIONAL_BLDG_CAP;
-    const signs = [], seenP = new Set(), addSign = (px, pz, cat, nm) => {
-      if (signs.length >= 96 || px < cx0 - 8 || px > cx1 + 8 || pz < cz0 - 8 || pz > cz1 + 8) return;
+    const extra = await moreShops(tx, tz), signs = [], seenP = new Set(), addSign = (px, pz, cat, nm, most = 96) => {
+      if (signs.length >= most || px < cx0 - 8 || px > cx1 + 8 || pz < cz0 - 8 || pz > cz1 + 8) return;
       const pk = `${Mr(px / 4)},${Mr(pz / 4)}:${nm}`; if (!seenP.has(pk)) { seenP.add(pk); signs.push([px, pz, 0, cat, nm]); }
     };
     for (const s of sk?.signs || []) addSign(s[0], s[1], s[3], s[4]);
     for (const m of mvts) for (const [px, pz, cat, nm] of m.p) addSign(px, pz, cat, nm);
+    for (const [px, pz, cat, nm] of extra) addSign(px, pz, cat, nm, 176);
     await brk();
     folkLanes(roads, folkEx());
     const paths=await nodeRoads(roads);
@@ -2110,6 +2195,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // source for a listed cell. A successfully decoded empty slot is final.
     await Promise.all([levelTunnels(tx, tz), deckSurvey.ready(tx, tz), trackside.ready(tx, tz), plazas.ready(tx, tz), walkSurvey.ready(tx, tz)]);
     const result = { raw: encodeRegion(tx, tz, bCands, paths), signs, reach: roadReach(tx,tz,paths) };
+    shopFronts.set(result.raw, openShops(bCands, krSigns(signs), pip)); // in the order encodeRegion left them
     const noBuildings = sk === undefined && mSet.has(key), noRoads = !rSlot && rSet.has(key);
     if (needsAtlas || noBuildings || noRoads || gaps)
       result.missing = { key, atlas: needsAtlas, buildings: noBuildings, roads: noRoads, vectors: gaps };
@@ -2173,12 +2259,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
     macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); hills?.light(hex); north?.relief?.light(hex); },
-    buildTerrain, dressTile, lotOf, buildChunk, roofCaps, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
+    buildTerrain, dressTile, lotOf, buildChunk, roofCaps, shopFronts, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
-    roadNamesAt, boresOf, decksOf: deckSurvey.of, clearTrack: trackside.clear, clearPlazas: plazas.clearTrees, onPlazas: plazas.at, walksOf: walkSurvey.of, tunnelsNear, get nameRev() { return vectorMap.nameRev; },
+    roadNamesAt, boresOf, decksOf: deckSurvey.of, clearTrack: trackside.clear, clearPlazas: b => { plazas.clearTrees(b); coastPines(b); }, onPlazas: plazas.at, walksOf: walkSurvey.of, tunnelsNear, get nameRev() { return vectorMap.nameRev; },
     hasLakeEntry: (tx, tz) => lakeC.has(`${tx},${tz}`),
     demMissed: (tx, tz) => demMiss.has(`${tx},${tz}`), demWait,
   };
 }
-return { KOREA_ATLAS_URL, KOREA_OVERVIEW_URL, BUMP_FLAT, BUMP_R, DEM_RETRY_MS, NO_SEOUL_SIGN, JEJU_BOX, krSigns, NO_GLASS, krPublic, missingBuildings, ringRow, scanInside, PED_WAYS, PED_NEAR, pedWay, REGIONAL_BLDG_CAP, computeLakeLevel, clipTriRect, triangulateLakePoly, decodeMVT, lcWarp, SMOOTH_FLOOD, FOLK_GROUND, folkGround, folkLanes, folkYards, yardGround, terracePads, smoothRiver, STREAM_DEPTH, carveStreams, fillPits, shoreSand, minorRoadsFill, clearLaneStalls, nodeRoads, roadReach, createKoreaStreamer, BUMP_OFF, BUMP_S, BUMP_H, BUMP_REL, BUMP_M, BUMP_MAX, BUMP_COV, DEM_RETRY_MAX, DEM_PATCHES_URL, DEM_TIMEOUT_MS, JEJU_OLD, JEJU_LOW_H, JEJU_ROOF, PED_W, PED_STEP, PED_MIN, PED_COS, SMOOTH_EDGE, STREAM_SLACK, STREAM_BANK_R, STREAM_ROAD_M, KOREA_WORLD_BOUNDS };
+return { KOREA_ATLAS_URL, KOREA_OVERVIEW_URL, BUMP_FLAT, BUMP_R, DEM_RETRY_MS, NO_SEOUL_SIGN, JEJU_BOX, krSigns, NO_GLASS, krPublic, missingBuildings, ringRow, scanInside, PED_WAYS, PED_NEAR, pedWay, REGIONAL_BLDG_CAP, computeLakeLevel, clipTriRect, triangulateLakePoly, decodeMVT, lcWarp, SMOOTH_FLOOD, FOLK_GROUND, folkGround, folkLanes, folkYards, yardGround, terracePads, smoothRiver, STREAM_DEPTH, carveStreams, fillPits, shoreSand, minorRoadsFill, clearLaneStalls, nodeRoads, roadReach, createKoreaStreamer, BUMP_OFF, BUMP_S, BUMP_H, BUMP_REL, BUMP_M, BUMP_MAX, BUMP_COV, massCut, DEM_RETRY_MAX, DEM_PATCHES_URL, DEM_TIMEOUT_MS, JEJU_OLD, JEJU_LOW_H, JEJU_ROOF, PED_W, PED_STEP, PED_MIN, PED_COS, SMOOTH_EDGE, STREAM_SLACK, STREAM_BANK_R, STREAM_ROAD_M, KOREA_WORLD_BOUNDS };
 }

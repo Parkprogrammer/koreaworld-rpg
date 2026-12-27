@@ -111,6 +111,7 @@ for (const c of builtChunks) {
   let realCount = 0;
   let fallbackCount = 0;
   let maxWallGap = 0;
+  let windowed = 0;
   const byFaceFloor = new Map(), vCols = new Map();
 
   for (const it of placed) {
@@ -154,6 +155,13 @@ for (const c of builtChunks) {
       }
     }
 
+    // A board set over its own window never runs across the pillar into the next shop.
+    if (it[14]) {
+      const bay = L / Math.max(1, Math.round(L / 4.5));
+      assert.equal(Math.floor((t - hw) / bay), Math.floor((t + hw) / bay), `${c.label}: ${name} runs into the next shop`);
+      windowed++;
+    }
+
     // 5) 동일 외벽,층 겹침 0건 수집
     // 세로 돌출 간판(fl 5)은 같은 모서리에 층층이 쌓일 수 있으므로 높이 구간도 키에 넣고, 같은 기둥끼리 세로 겹침을 따로 검사
     const ffKey = `${ax.toFixed(2)},${az.toFixed(2)},${bx.toFixed(2)},${bz.toFixed(2)}:${floor}${floor === 5 ? '@' + yBot.toFixed(2) : ''}`;
@@ -177,6 +185,7 @@ for (const c of builtChunks) {
     }
   }
 
+  if (!c.expectFallbackOnly) assert.ok(windowed > 40, `${c.label}: only ${windowed} boards over their windows`);
   if (c.expectFallbackOnly) {
     assert.equal(realCount, 0, `${c.label}: expected 0 real shops`);
     assert.ok(fallbackCount >= 20, `${c.label}: expected >=20 Seoul-guideline fallback signs, got ${fallbackCount}`);
@@ -192,6 +201,8 @@ for (const c of builtChunks) {
   const [nvAll, niAll] = countSignVerts(placed);
   assert.equal(pos.length, nvAll * 3, `${c.label}: unexpected vertex count`);
   assert.equal(mesh.geometry.index.count, niAll, `${c.label}: unexpected index count`);
+  const years = mesh.geometry.attributes.aSgAge;
+  if (c.minReal > 1) { let lo = 1, hi = 0; for (let i = 0; i < nvAll; i++) { const y = years.getX(i); lo = Math.min(lo, y); hi = Math.max(hi, y); } assert.ok(lo > 0 && lo < .3 && hi > .8 && hi <= 1, `${c.label}: signs of all ages, ${lo} to ${hi}`); }
   for (const k of ['color', 'uv', 'aSgEm']) assert.equal(mesh.geometry.attributes[k].count, nvAll, `${c.label}: ${k} count`);
   assert.deepEqual(mesh.userData.signInfo.map(s => s[7]), placed.filter(it => it[6] < 5).map(it => it[6]), 'retain the visible floor of each tenant');
   const lg = c.tx === -10 && gBlds.find(b => pip(-4813.4, 1153.2, b.pts));
@@ -555,12 +566,21 @@ for (const c of builtChunks) {
   const plan = b => planChunkSigns(rows, { shop: null, blds: [b], heightAt: H, pip, plain: () => true });
   const glass = plan(tower), windows = plan({ ...tower, fl: 14 });
   assert.equal(glass.length, 6, 'every tenant keeps a name to walk up to');
+  assert.ok(new Set(glass.map(s => s[3])).size > 1, 'names on the glass differ in size');
+  for (const it of glass) assert.equal(countSignVerts([it])[0], [...it[8]].filter(c => c !== ' ').length * 4, 'letters stuck on the pane, without a board');
   for (const [f, t, hw, h, yB, , fl] of glass) {
     assert.ok(fl === 1 && h < .5 && hw <= 1.3, 'small and on the ground floor');
-    for (const s of [t - hw, t, t + hw]) { const over = yB - H(f[0] + f[8] * s); assert.ok(over > 2.2 && over < 3, 'above heads, below the first floor ' + over); }
+    for (const s of [t - hw, t, t + hw]) { const over = yB - H(f[0] + f[8] * s); assert.ok(over > 2.2 && over < 3.4, 'above heads, on the pane over the door bar ' + over); }
   }
   assert.deepEqual(planChunkSigns(rows, { shop: null, blds: [tower], heightAt: H, pip, plain: () => false }).map(s => s[3]), planChunkSigns(rows, { shop: null, blds: [tower], heightAt: H, pip }).map(s => s[3]), 'a modelled building keeps its boards');
   assert.ok(windows.some(s => s[3] > .6 && s[4] - H(20) > 2.8), 'windowed walls keep their boards');
+}
+
+// Night can come before the first sign is on screen: the glow set then is the glow the signs start with.
+{
+  const { setSignGlow, getSignMaterial } = await import('../src/sign-glyphs.js?night'); // a fresh copy without a material yet
+  setSignGlow(1.25);
+  assert.equal(getSignMaterial(.08).emissiveIntensity, 1.25);
 }
 
 console.log('[PASS] Facade-flush 3D channel-letter signage regression (0 floating signs, 0 overhang, 0 overlap, bar/panel/halo + createChannelSign OK):');

@@ -508,15 +508,15 @@ export function* planSignsGen(shops, ctx) {
   const officeGlass = glassRule(ctx.plain);
   const tryPlace = (f, tP, hwR, h, fl, pad, storeys, compact) => {
     // Nobody hangs a shop board on the glass of an office tower. A tenant inside has its name low on the lobby front (estimate).
-    const office = !storeys && officeGlass(f);
+    const office = f[25] = !storeys && officeGlass(f);
     if (office) {
       if (fl > 1) return 0;
-      hwR = Mmin(hwR, 1.3); h = .42; pad = Mmax(pad, 1.2);
+      hwR = Mmin(hwR, 1.3); h = .27 + Mrd(tP * 7) % 4 * .05; pad = Mmax(pad, 1.2);
     }
     const L = f[10], hw = Mmin(hwR, L * .42, L * .5 - pad);
     // Photographed upper signs straddle a floor line below the 90 cm coping.
     // A compact tenant panel stays on the shop fascia above the first row.
-    const yT = fl < 2 ? (office ? f[2] + 2.75 : f[4]) : compact ? f[4] + (fl - 1) * .8 : storeys ? f[2] + (f[5] - .9 - f[2]) * fl / storeys + h * .5 : bandTop(f, h, fl) || f[3] + (fl === 2 ? 2.35 : 5.15) + h;
+    const yT = fl < 2 ? (office ? f[2] + 3.15 : f[4]) : compact ? f[4] + (fl - 1) * .8 : storeys ? f[2] + (f[5] - .9 - f[2]) * fl / storeys + h * .5 : bandTop(f, h, fl) || f[3] + (fl === 2 ? 2.35 : 5.15) + h;
     const yB = yT - h, occ = f[fl + 12] || (f[fl + 12] = []), lo = pad + hw, hi = L - lo;
     if ((compact && yB < f[2] + 2.6) || hw < .95 || lo > hi + 1e-4 || (fl < 2 ? yB < f[2] + 1.8 : f[5] < yT + .65)) return 0;
     // 후보: 원하는 자리 t0와 기존 간판 양옆. t0에 가까운 순으로 보되 정렬,배열 할당 없이 (프레임마다 GC 줄임)
@@ -635,12 +635,56 @@ export function* planSignsGen(shops, ctx) {
     }
   }
 
-  // A shop's board runs over most of its window (estimate), whatever the length of the name. Landmark walls and brands keep their size.
+  // The windows of a shop wall are equal parts of it. A board belongs over its own window: shops that share one stand side by side in it,
+  // and none runs across the pillar into the next shop. Modelled buildings and brands keep what was fitted to them.
+  const bays = f => Mmax(1, uv && Mrd(uv[f[18] * 2 + 2]) - Mrd(uv[f[18] * 2]) || Mrd(f[10] / 4.5)), walls = new Map();
+  for (let i = fixed; i < placed.length; i++) {
+    const [f, , , , , , fl, , name] = placed[i];
+    if (fl === 1 && f[12] && !f[11].glassLobby && f[19] === undefined && f[20] === undefined && !BRAND_STYLE[name] && ctx.plain?.(f[11])) putG(walls, f, placed[i]);
+  }
+  for (const [f, all] of walls) {
+    const n = bays(f), bay = f[10] / n;
+    let list = all;
+    for (let again = 1; again;) {
+      again = 0;
+      const own = new Set(list.map(it => Mrd((it[1] - it[2]) * 1e3))), rest = f[13].filter(o => !own.has(Mrd(o[0] * 1e3))), rows = Array.from({ length: n }, () => []);
+      for (const it of list) rows[clamp(Mfl(it[1] / bay), 0, n - 1)].push(it);
+      // The longest free stretch over each window.
+      const free = rows.map((_, b) => {
+        const cuts = rest.filter(o => o[1] > b * bay && o[0] < (b + 1) * bay).sort((p, q) => p[0] - q[0]);
+        let best = [0, 0], at = b * bay + .3;
+        for (const o of [...cuts, [(b + 1) * bay - .3 + SIGN_GAP, 1e9]]) { if (o[0] - SIGN_GAP - at > best[1] - best[0]) best = [at, o[0] - SIGN_GAP]; at = Mmax(at, o[1] + SIGN_GAP); }
+        return best;
+      });
+      const room = b => free[b][1] - free[b][0] - rows[b].length * 1.75;
+      for (let b = 0; b < n; b++) while (rows[b].length && room(b) < -.01) { // too many: the last or first goes next door, where there is room
+        const to = [b - 1, b + 1].filter(o => rows[o] && room(o) >= 1.75).sort((p, q) => room(q) - room(p))[0];
+        if (to === undefined) break;
+        rows[b].sort((p, q) => p[1] - q[1]);
+        rows[to].push(to < b ? rows[b].shift() : rows[b].pop());
+      }
+      const set = [];
+      for (let b = 0; b < n && !again; b++) {
+        const row = rows[b].sort((p, q) => p[1] - q[1]), [a, z] = free[b], slot = (z - a) / row.length;
+        row.forEach((it, k) => {
+          const c = a + slot * (k + .5), w = (slot - (row.length > 1 ? SIGN_GAP : 0)) / 2 * (calm(it) || row.length > 1 ? 1 : .84 + hashStr(it[8]) % 5 * .04);
+          if (w < .6 || [-w, 0, w].some(e => hitB(f[0] + f[8] * (c + e) + f[6] * .25, f[1] + f[9] * (c + e) + f[7] * .25, f[11], it[4]))) again = 1;
+          set.push([it, c, w]);
+        });
+        if (again) list = list.filter(it => !row.includes(it)); // no room over this window: these stay where they are
+      }
+      if (again) continue;
+      f[13] = rest;
+      for (const [it, c, w] of set) { it[11] = [c, w, it[2]]; it[1] = c; it[2] = w; it[14] = 1; rest.push([c - w, c + w]); }
+    }
+  }
+
+  // Elsewhere a shop's board runs over most of its window (estimate), whatever the length of the name. Landmark walls and brands keep their size.
   // First it grows around its own place, then it moves to the middle of the window. Three rounds, because a neighbour that moved leaves room.
   // The blade above stays by the first place (home).
   for (let k = 0; k < 3; k++) for (let i = fixed; i < placed.length; i++) {
     const it = placed[i], [f, t, hw, , yB, , fl, , name] = it, home = it[11] ??= [t, hw, hw];
-    if (fl !== 1 || !f[12] || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name]) continue;
+    if (it[14] || fl !== 1 || !f[12] || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name]) continue;
     const bay = f[10] / Mmax(1, Mrd(f[10] / 4.5)), c = k ? (Mfl(t / bay) + .5) * bay : t, u = c % bay, s0 = t - hw, own = f[13].find(o => Mabs(o[0] - s0) < 1e-6);
     let w = (Mmin(u, bay - u) - .3) * (k && calm(it) ? 1 : .8 + hashStr(name) % 5 * .05);
     for (const o of f[13]) if (o !== own) w = Mmin(w, (o[0] > t ? o[0] - c : c - o[1]) - SIGN_GAP);
@@ -654,7 +698,7 @@ export function* planSignsGen(shops, ctx) {
     if (fl > 3 || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name] || !faced || !ctx.plain?.(f[11]) || (fl < 2 ? !f[12] : h0 < .5)) continue;
     const form = fl < 2 ? formOf(cat, name) : upperForm(cat, name);
     if (fl > 1 && !form) continue;
-    const [off, hw, lo, hi] = fitForm(form, W, yT - h0 / 2, name);
+    const [off, hw, lo, hi] = fitForm(form, fl > 1 ? W * .88 : W, yT - h0 / 2, name);
     if (lo < f[2] + 2.25 || hi > f[5] - .4) continue;
     it[1] = t + off; it[2] = hw; it[3] = hi - lo; it[4] = lo; it[5] = hi; it[12] = 0; it[13] = form;
   }
@@ -808,6 +852,7 @@ let BRAND_STYLE = {}, LOOK = {}; // look: colours and places of the estimated bo
 let faced = true; // off after a page that ran out of memory (koop.lean), so that the letter atlas stays small
 export const setSignFaces = on => { faced = on; };
 export const setSignBrands = (o, look) => {
+  if (look?.homely) [HOMELY, KIND, NEON] = [RegExp(look.homely), RegExp(`(${look.kinds})$`), RegExp(look.neon)];
   if (look) LOOK = { ...look, rooms: look.rooms.map(r => r.map((v, i) => i > 1 ? RegExp(v, 'i') : v)), rules: look.faces?.rules.map(([r, p]) => [RegExp(r, 'i'), p]), trades: look.trades?.map(([r, ...t]) => [RegExp(r, 'i'), ...t]) };
   BRAND_STYLE = {};
   for (const k in o) {
@@ -822,7 +867,6 @@ export const setSignBrands = (o, look) => {
 };
 
 const WIN_C = ['#fbf8f2', '#ffd43b', '#ff6b6b', '#fbf8f2', '#74c0fc', '#fbf8f2'];
-const NEON = /(노래|코인|PC|피씨|호프|포차|주점|모텔|클럽|펍|게임|당구|비어|맥주|BAR|Bar)/;
 const V_BG = ['#c92a2a', '#1c5fb8', '#f2efe6', '#e8590c', '#2b8a3e', '#1d3f78', '#c2255c', '#f2efe6'];
 // 위층 판과 글자 색(추정). 흰 바탕이 가장 흔하고 약간 바랜 색.
 const flex = () => LOOK.flex || [['#e9e6dc', '#1b4685']];
@@ -844,9 +888,10 @@ const POLE = /이발|이용원|이용소|바버|미용실|헤어/;
 const tradeOf = name => faced && !BRAND_STYLE[name] && !/(PC|피씨|게임|키즈|만화|스터디|애견|고양이).*카페/i.test(name) && LOOK.trades?.find(r => r[0].test(name));
 // What a board is made of (estimate): 1 ribbed steel sheet, 2 planks. Both are unlit: raised letters and small lamps above do that.
 // The value is also the glow code by which lettering.0.glsl knows the board.
-const SHEET = [0, .461, .472], RIBS = [['#2b2e33', '#f4f1e8'], ['#e2e0d9', '#23262b'], ['#3c4046', '#f0c23a'], ['#26382f', '#f4f1e8'], ['#55402f', '#f6ecd6'], ['#7f8286', '#fbf8f2']],
-  PLANKS = [['#7a5434', '#f8efdc'], ['#4a3120', '#f3e3c2'], ['#86592f', '#fff6e2'], ['#5d4a38', '#f8f2e4']];
-const HOMELY = /한식|한정식|전통|국밥|칼국수|두부|보리밥|막걸리|주막|찻집|다방|떡집|갈비|숯불|화로|이자카야|카페|커피|공방|베이커|빵|꽃|목공|시골|옛|할머니|할매|촌/;
+const SHEET = [0, .461, .472], RIBS = [['#2b2e33', '#f4f1e8'], ['#e2e0d9', '#23262b'], ['#3c4046', '#f0c23a'], ['#26382f', '#f4f1e8'], ['#55402f', '#f6ecd6'], ['#7f8286', '#fbf8f2']];
+// From look in sign-brands.json: names of homely shops, which like wood, and the kind of shop at the end of a name,
+// which sign painters set apart: 'Mangwon' small, 'gamjatang' large.
+let HOMELY = /^$/, KIND = HOMELY, NEON = HOMELY; // NEON: open late, with brighter letters
 function layoutOf(it) {
   const [f, , , , , , fl, cat, name] = it;
   if (it[13] === SLIM || cat === 9 && !faced) return null;
@@ -858,8 +903,6 @@ function layoutOf(it) {
   o.k = t ? sheet ? [1, 7, 7, 2][v % 4] : [1, 2, 2, 3, 4, 3, 7, 1][v % 8] : sheet ? 0 : [0, 5, 6, 0, 5, 8][v % 6];
   return o;
 }
-// The kind of shop at the end of a name, as sign painters set it apart: 'Mangwon' small, 'gamjatang' large.
-const KIND = /(감자탕|삼계탕|설렁탕|갈비탕|추어탕|부대찌개|김치찌개|순대국|콩나물국밥|돼지국밥|국밥|해장국|칼국수|쌀국수|국수|냉면|짬뽕|반점|떡볶이|김밥|분식|치킨|통닭|피자|족발|보쌈|곱창|막창|갈비|삼겹살|숯불구이|횟집|수산|초밥|스시|식당|정육점|포차|호프|이자카야|커피|카페|베이커리|제과점|떡집|헤어|헤어샵|미용실|이발관|네일|부동산|공인중개사사무소|공인중개사|세탁소|세탁|수선|안경|안경원|꽃집|플라워|통신|마트|슈퍼|철물|열쇠|노래방|노래연습장|코인노래연습장|당구장|PC방|피씨방|학원|교습소|서점|문구|약국|동물병원|치과|한의원|의원|정형외과|내과)$/;
 
 function signStyle(it) {
   const [f, , , , , , fl, cat, name] = it, br = it[10] || BRAND_STYLE[name];
@@ -868,6 +911,7 @@ function signStyle(it) {
   if (fl === 6) return { style: 'bar', face: br ? (parseInt(br[0].slice(1, 3), 16) > 200 ? br[1] : br[0]) : '#f8f6f0' };
   if (br) return { style: 'panel', bg: br[0], face: br[1], accent: br[1], sp: br[2] };
   const h = hashStr(name);
+  if (fl === 1 && f[25] && !pharmacy(cat, name)) return { style: 'win', face: LOOK.pane?.[h % 4] || WHITE, bare: 1 }; // letters stuck on the glass
   // 위층 유리에는 시트 글자를, 외벽 띠에는 알루미늄 테두리 판을 붙인다.
   if ((fl === 2 || fl === 3) && cat !== 1 && cat !== 5 && h % 5 < 3) {
     // Keep the palette index unsigned.
@@ -889,7 +933,7 @@ function signStyle(it) {
   }
   const made = layoutOf(it);
   if (made?.sheet) {
-    const set = made.sheet === 1 ? RIBS : PLANKS, [bg, face] = set[(h >>> 7) % set.length];
+    const set = made.sheet === 1 ? RIBS : LOOK.planks, [bg, face] = set[(h >>> 7) % set.length];
     return { style: 'panel', plain: 1, bg, face, em: SHEET[made.sheet] };
   }
   // Separate bits choose the board, colour and underline.
@@ -939,7 +983,7 @@ export function countSignVerts(items) {
     }
     if (!S) { quads += ARMS + (roundBlade(it) ? 22 : 6) + n * 2; continue; }
     const { style, flat, tray, plain } = S, more = layoutOf(it);
-    if (style === 'win') { quads += n + 1 + (backedLetters(it) ? 1 : 0); continue; }
+    if (style === 'win') { quads += n + (S.bare ? 0 : 1) + (backedLetters(it) ? 1 : 0); continue; }
     if (more) quads += FIELD[more.k] + (more.k && more.sub && more.k !== 2 ? 1 : 0);
     if (more?.sheet || S.calm && S.em) quads += 5 * lampCount(it[2]);
     const bar = style === 'bar', backed = bar && backedLetters(it);
@@ -964,7 +1008,7 @@ function face(B, nx, ny, nz, u, col, em, y0, y1, x0, z0, x1, z1, x2 = x1, z2 = z
     B.pos[p + 1] = k < 2 ? y0 : y1;
     B.pos[p + 2] = k === 0 ? z0 : k === 1 ? z1 : k === 2 ? z2 : z3;
     const n = (v + k) * 4;
-    B.norm[n] = Math.round(nx * 127); B.norm[n + 1] = Math.round(ny * 127); B.norm[n + 2] = Math.round(nz * 127);
+    B.norm[n] = Math.round(nx * 127); B.norm[n + 1] = Math.round(ny * 127); B.norm[n + 2] = Math.round(nz * 127); B.norm[n + 3] = age;
     if (half) { half[n] = R; half[n + 1] = G; half[n + 2] = L; half[n + 3] = E; }
     else { B.col[p] = col[0]; B.col[p + 1] = col[1]; B.col[p + 2] = col[2]; B.em[v + k] = em; }
     B.uv[t] = u[u.length === 4 && (k === 1 || k === 2) ? 2 : 0] * 65535 + .5;
@@ -1054,10 +1098,17 @@ const mix = name => Math.imul(hashStr(name) ^ 0x5bd1e995, 0x9e3779b1) >>> 0;
 function formOf(cat, name) {
   if (pharmacy(cat, name)) return 0;
   const form = FORMS[(mix(name) >>> 8) % 40], n = [...name].length;
-  return form === 9 && (n < 2 || n > 5 || name.includes(' ')) || (form === 6 || form === 10) && n > 7 ? 4 : form;
+  return form === 7 && !tradeOf(name) ? 5 : form === 9 && (n < 2 || n > 5 || name.includes(' ')) || (form === 6 || form === 10) && n > 7 ? 4 : form;
 }
 // On upper floors: a box, letters alone, round or slanted ends, tiles.
 const upperForm = (cat, name) => pharmacy(cat, name) ? 0 : [0, 0, 0, 0, 0, 4, 4, 4, 4, 5, 5, 8, 9][(mix(name) >>> 8) % 13] || 0;
+// How worn a sign is, 1 to 127 (estimate): one in six is new, one in six very old. Signs of one building tend to be of an age,
+// chains change theirs sooner. The surface shader draws the rest (lettering.1.glsl).
+let age = 0;
+const ageOf = (f, name) => {
+  const h = mix(name) / 4294967296, p = f[11]?.pts, b = p ? (Mabs(Math.sin(p[0] * 12.9898 + p[1] * 78.233)) * 43758.5453) % 1 : h, a = .65 * h + .35 * b;
+  return Mrd(127 * (BRAND_STYLE[name] ? .1 + .35 * a : clamp(a * a * 1.15 + .04, .08, 1)));
+};
 // Place of a board of this form in a free width of 2 * W round the height y: [offset along the wall, half width, bottom, top].
 function fitForm(form, W, y, name) {
   const m = mix(name), n = [...name].length, r = (m >>> 16) % 4, side = (m >>> 20) % 3 - 1;
@@ -1136,7 +1187,7 @@ function raised(B, cx, cz, nx, nz, xc, w, y, h, chars, atlas, layers) {
 function bakeForm(B, it, atlas) {
   const [f, t, hw, h, yB, yT, , , name, , , , , form] = it, nx = f[6], nz = f[7], cx = f[0] + f[8] * t, cz = f[1] + f[9] * t, m = mix(name), y = (yB + yT) / 2, D = (f[20] || 0) + .02;
   frameUv(atlas);
-  const [bg, ink] = BOARDS[(m >>> 4) % BOARDS.length], wood = HOMELY.test(name) && (form === 6 || form === 10) ? PLANKS[m % PLANKS.length] : null;
+  const [bg, ink] = BOARDS[(m >>> 4) % BOARDS.length], wood = HOMELY.test(name) && (form === 6 || form === 10) ? LOOK.planks[m % LOOK.planks.length] : null;
   const bgC = lin(wood ? wood[0] : bg), inkC = lin(wood ? wood[1] : ink), dark = lin('#17181a'), chars = letters(it), tr = tradeOf(name), icon = tr && '\x07' + tr[1], sub = tr && tr[m & 64 ? 2 : 3];
   const lit = NEON.test(name) ? 2 : 1, glow = wood ? 0 : .45;
   // Letters alone stand on pins: a bright face before a slightly larger dark one, which keeps them clear of any wall.
@@ -1186,7 +1237,7 @@ function bakeHung(B, it, atlas) {
   const [f, t, , s, yB, yT, , , name, , , , shape] = it, nx = f[6], nz = f[7], tx = f[8], tz = f[9], m = mix(name);
   frameUv(atlas);
   const wide = shape === 6 ? .2 : Mmin(.39, s * .45), out = .16 + wide, cx = f[0] + tx * t + nx * out, cz = f[1] + tz * t + nz * out, x0 = f[0] + tx * t, z0 = f[1] + tz * t, iron = lin('#1b1c1e');
-  const tr = tradeOf(name), icon = tr && '\x07' + tr[1], [bg, ink] = HOMELY.test(name) ? PLANKS[m % PLANKS.length] : BOARDS[(m >>> 4) % BOARDS.length], bgC = lin(bg), inkC = lin(ink), chars = letters(it).filter(c => c !== ' ');
+  const tr = tradeOf(name), icon = tr && '\x07' + tr[1], [bg, ink] = HOMELY.test(name) ? LOOK.planks[m % LOOK.planks.length] : BOARDS[(m >>> 4) % BOARDS.length], bgC = lin(bg), inkC = lin(ink), chars = letters(it).filter(c => c !== ' ');
   // The arm over it with a stay below, and the plate on the wall.
   const arm = (y, len) => { for (const e of [1, -1]) quad(B, x0 + nx * len / 2, z0 + nz * len / 2, tx * e, tz * e, .012, -len / 2, len / 2, y, y + .035, _su, iron, 0); quad(B, x0, z0, nx, nz, .02, -.05, .05, y - .16, y + .1, _su, iron, 0); };
   if (shape === 4) { // the picture itself, cut from sheet
@@ -1337,6 +1388,7 @@ function bakeSmallBox(B, it, atlas) {
 }
 
 export function bakeGlyphSign(B, it, atlas) {
+  age = ageOf(it[0], it[8]);
   if (it[12] > 3) return bakeHung(B, it, atlas);
   if (it[12]) return bakeSmallBox(B, it, atlas);
   if (it[13] > 3) return bakeForm(B, it, atlas);
@@ -1354,7 +1406,7 @@ export function bakeGlyphSign(B, it, atlas) {
     // Keep window ink in front of both the tinted film and the stripe.
     cx += nx * mount; cz += nz * mount;
     if (film) quad(B, cx, cz, nx, nz, .02, -hw, hw, yB, yT, _su, lin('#233744'), 0);
-    quad(B, cx, cz, nx, nz, film ? .029 : .02, -hw * .9, hw * .9, yB + h * .04, yB + h * .1, _su, lin(S.accent), .6);
+    if (!S.bare) quad(B, cx, cz, nx, nz, film ? .029 : .02, -hw * .9, hw * .9, yB + h * .04, yB + h * .1, _su, lin(S.accent), .6);
   } else if (bar) {
     const rail = lin('#202630');
     if (backedLetters(it)) {
@@ -1495,6 +1547,11 @@ function radiusBatch(c, pos, start, end, r2) {
 }
 
 const toHalf = DataUtils.toHalfFloat, fromHalf = DataUtils.fromHalfFloat;
+// Normals of four bytes, the fourth being the age of the sign.
+const turn = globalThis.__signTurn = (geo, a) => {
+  const b = new InterleavedBuffer(a, 4);
+  geo.setAttribute('normal', new InterleavedBufferAttribute(b, 3, 0, true)); geo.setAttribute('aSgAge', new InterleavedBufferAttribute(b, 1, 3, true));
+};
 // Reads back as numbers, like the float attributes of the other sign makers.
 class Half extends InterleavedBufferAttribute {
   getX(i) { return fromHalf(super.getX(i)); }
@@ -1506,7 +1563,7 @@ function finishGeo(B, sphere) {
   const geo = new THREE.BufferGeometry();
   const sub = (a, n) => a.length === n ? a : a.subarray(0, n);
   geo.setAttribute('position', new THREE.BufferAttribute(sub(B.pos, B.v * 3), 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(sub(B.norm, B.v * 4), 4, true));
+  turn(geo, sub(B.norm, B.v * 4));
   geo.setAttribute('uv', new THREE.BufferAttribute(sub(B.uv, B.v * 2), 2, true));
   const shared = new InterleavedBuffer(sub(B.half, B.v * 4), 4);
   shared.isFloat16BufferAttribute = true;
@@ -1662,8 +1719,10 @@ globalThis.__signBake = (word, x, z, nx, nz, d, width, y, seed, box, up) => {
     return B;
   } finally { bare = 0; }
 };
+globalThis.__signBake.material = getSignMaterial; // for a village without a real sign
 // The body of an upright box with round corners between y0 and y1, for the same file. (cx, cz) is its middle, (tx, tz) looks along the wall.
-globalThis.__signRound = (cx, cz, tx, tz, half, w, y0, y1, col, edge) => {
+globalThis.__signRound = (cx, cz, tx, tz, half, w, y0, y1, col, edge, years) => {
+  age = years;
   const cols = rounded(w, y0, y1, Mmin(.17, w * .6)), put = b => { slab(b, cx, cz, tx, tz, half, half * 2, cols, col, edge, .95); slab(b, cx, cz, -tx, -tz, half, 0, cols, col, col, .95); };
   frameUv(getSignAtlas());
   DRY.v = DRY.i = 0; put(DRY);
