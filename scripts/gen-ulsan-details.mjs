@@ -31,6 +31,8 @@ import { cityHall } from './lib/ulsan/city-hall.mjs';
 import { station } from './lib/ulsan/station.mjs';
 import { airport } from './lib/ulsan/airport.mjs';
 import { ueco } from './lib/ulsan/ueco.mjs';
+import { lightUeco } from './lib/ulsan/ueco-light.mjs';
+import { registerFiles } from './watermark-assets.mjs';
 import { writeUecoWalk } from './lib/ulsan/ueco-walk.mjs';
 import { arts } from './lib/ulsan/arts.mjs';
 import { terminal } from './lib/ulsan/bus-terminal.mjs';
@@ -58,6 +60,9 @@ const pick = process.argv.slice(2);
 for (const id of pick.length ? pick : Object.keys(MODELS)) {
   const [build, opts] = MODELS[id], L = createLeveled(opts);
   build(L);
-  console.log(JSON.stringify(await exportLeveled(L, id)));
-  if (id === 'civic-ulsan-ueco') writeUecoWalk();
+  console.log(JSON.stringify(await exportLeveled(L, id, { finish: id === 'civic-ulsan-ueco' ? lightUeco : undefined })));
+  if (id === 'civic-ulsan-ueco') {
+    writeUecoWalk();
+    registerFiles(['public/models/heroes/'+id+'.glb']);
+  }
 }

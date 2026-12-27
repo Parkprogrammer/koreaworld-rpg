@@ -11,7 +11,7 @@ survey and its map outline. Other faces, heights, spacing and lights are
 estimates. No part of the neighbouring art museum or its chimney is included.
 """
 from copy import copy
-from math import pi
+from math import exp, pi
 from pathlib import Path
 import sys
 
@@ -41,6 +41,8 @@ def fine_layer(base):
 
 
 D = fine_layer(K)
+for layer in (K.matte, K.lamp, D.matte, D.lamp):
+    layer.light = {}
 
 
 def cells(a, b, n):
@@ -107,18 +109,27 @@ def doors(x, width, pairs, sill, head, high, grab):
     for i, (a, b) in enumerate(cells(lo, hi, 2*pairs)):
         col = K.rng.choice(('38515a', '46606b', '485f66'))
         wall(K, a+.055, b-.055, sill+.05, head+.02, .089, (FRAME, col))
+        # Side doors see a shorter run of the lit rear wall.
+        u = i/6
+        wash(K, 'doors', span=(u, u+1/6, 0, 1 if pairs == 3 else .695))
         wall(K, a+.055, b-.055, head+.15, high-.065, .093,
              ('455c65', '27373f'), i % 3 == 1)
+        if i % 3 != 1:
+            wash(K, 'ceiling')
         post(K, a, sill, high, .11, .157, 'bfc3bd', .061)
+        wash(K, 'trim', 3)
         h = b-.176 if i % 2 == 0 else a+.176
         lowbar, topbar = grab
         post(D, h, lowbar, topbar, .052, .228, 'e0dfd6', .152)
+        wash(D, 'trim', 3)
         for yy in (lowbar+.09, topbar-.11):
             D.box(h-.025, h+.025, yy, yy+.055, .09, .16, '879396', 'bns')
         wall(D, a+.06, b-.06, topbar-.61, topbar-.56, .109, 'a1b3b6')
         wall(D, a+.04, b-.04, sill+.018, sill+.077, .122, '838c8e')
     post(K, hi, sill, high, .11, .157, 'bfc3bd', .061)
+    wash(K, 'trim', 3)
     band(K, lo-.14, hi+.14, head, head+.15, .18, 'abafac')
+    wash(K, 'trim', 3)
     lamp(D, lo-.08, hi+.08, head+.15, head+.205, .186)
     wall(D, lo, hi, sill, sill+.032, .18, 'd2c7a6')
 
@@ -126,16 +137,19 @@ def doors(x, width, pairs, sill, head, high, grab):
 def canopy(x, w, soffit, reach, main=False):
     a, b = x - w/2, x + w/2
     K.box(a, b, soffit, soffit+.41, -.03, reach, C, 'n', top='c4c3ba')
+    wash(K, 'trim', 5)
     wall(D, a, b, soffit+.052, soffit+.112, reach+.02, '87857d')
     floor(D, a+.12, b-.12, .19, reach-.12, soffit-.018, '9d9993', down=True)
     for u, v in cells(a+.24, b-.24, 7 if main else 5):
         floor(D, u+.03, v-.03, .24, reach-.15, soffit-.035, 'c7c2b9', down=True)
+        wash(D, 'soffit')
         for q in (.73, reach-.61):
             m = (u+v)*.5
             floor(D, m-.095, m+.095, q-.095, q+.095, soffit-.06, 'ffedbd', True, True)
     if main:
         for u in (a+.26, b-.26):
             K.box(u-.145, u+.145, -.01, soffit, -.08, .24, BONE, 'bnt')
+            wash(K, 'column', 3)
             lamp(D, u-.047, u+.047, .35, soffit-.09, .255)
 
 
@@ -161,6 +175,19 @@ def glazing(a, b, low, high, nx, levels, depth=.013, blue=False):
             color = mix(tone, 'aac5d6' if blue else '648397', t**1.4)
             lit = (hi-lo < 1.6 and K.rng.random() < .13)
             wall(K, u, v, lo, hi, depth, (tint(color, .83), tint(color, 1.07)), lit)
+            if not lit:
+                if blue and nx == 14:
+                    if j == 0:
+                        wash(K, 'foyer', span=(i/nx, (i+1)/nx, 0, 1))
+                    else:
+                        wash(K, 'atrium', span=(i/nx, (i+1)/nx, (lo-4.2)/27.8, (hi-4.2)/27.8))
+                elif low == .19 and nx == 6:
+                    if j < 2:
+                        wash(K, 'shops', span=(i/nx, (i+1)/nx, lo/5.18, hi/5.18))
+                    elif j == 3:
+                        wash(K, 'gallery' if (a+i)%7 < 3 else 'blue')
+                elif blue:
+                    wash(K, 'blue')
         wall(K, u, u+.068, low, high, depth+.039, '53676c' if blue else METAL)
     for y in levels[1:-1]:
         wall(K, a, b, y-.063, y+.05, depth+.06, METAL)
@@ -272,9 +299,12 @@ def plaza_wall(width, n, galleries, tiny, landing=-1, entrance=-1, south=False):
     for i in range(n+1):
         x = width*i/n
         post(K, x, BASE, 28.97, .71, .45, BONE, -.33)
+        wash(K, 'rib', 3)
         wall(K, x-.084, x+.084, .2, 28.92, .47, SHADE)
+        wash(K, 'rib')
         for t in (-.20, .20):
             post(D, x+t, .12, 28.89, .21, .59, 'eee9dd', .447)
+            wash(D, 'rib', 3)
         wall(D, x-.31, x+.31, .03, .32, .606, 'a69685')
     band(K, -.34, width+.34, 28.93, 30.34, .63, BONE, -.53)
     wall(D, 0, width, 29.02, 29.12, .649, 'd1cec3')
@@ -307,6 +337,7 @@ def paving():
                                     (-10.61,-6.25,18.01,-.064))):
         p=16.60
         K.box(a,b,BASE,y,p,q,'a19d93','bn',top='c0bcb0',foot='7a776d')
+        wash(K, 'steps', 4)
         start=p if i == 0 else q-.27
         for u,v in cells(a,b,4 if i == 3 else 8):
             floor(D,u,u+.026,start,q,y+.006,'8b897f')
@@ -315,6 +346,7 @@ def paving():
             floor(D,x,x+.052,p+.028,q-.079,y+.008,'88837a')
         wall(D,a,b,y-.066,y-.018,q+.016,'77736d')
     floor(K,-8.77,-2.35,16.82,17.08,.482,'595958')
+    wash(K, 'steps')
 
 
 def atrium():
@@ -336,6 +368,7 @@ def atrium():
         canopy(9.64, 12.42, 4.2, 3.5, True)
         for q in (3.4, 15.84):
             post(K, q, BASE, 4.2, .35, .29, BONE, -.2)
+            wash(K, 'column', 3)
         wall(K, 0, 20.4, 31.85, 32.06, .11, '7b979c')
     for x,z,yaw in ((5.8,16.6,pi/2), (-14.6,12.3,-pi/2)):
         with K.at(x,z,yaw):
@@ -542,22 +575,176 @@ def roof():
     D.box(-70.5,-17.3,30.97,31.05,42.34,42.53,'aba799','bn')
 
 
+# A small original emission atlas, in sRGB bytes. The photographs establish
+# the bays, glazing and soffit, not the night colours. Light is an estimate.
+# The rightmost eighth is reserved for the existing luminous strips. The
+# finish map uses the same UVs to keep their daytime roughness unchanged.
+N = 128
+PALETTE = {
+    'doors': (0, 8, 110, 46), 'foyer': (0, 46, 55, 76),
+    'shops': (55, 46, 110, 76), 'atrium': (0, 76, 55, 106),
+    'blue': (55, 76, 84, 106), 'gallery': (84, 76, 110, 106),
+    'steps': (0, 106, 57, 127), 'soffit': (57, 106, 78, 127),
+    'column': (78, 106, 85, 127), 'rib': (85, 106, 92, 127),
+    'trim': (92, 106, 99, 127), 'ceiling': (99, 106, 110, 127),
+}
+
+
+def shade_at(tile, u, v):
+    """Draw the pools of light and reflection bands directly in UV space."""
+    def soft(x):
+        return exp(-x*x)
+
+    def amber(warm, sky=0):
+        return (warm+.38*sky, .793*warm+.73*sky, .54*warm+sky)
+
+    if tile == 'doors':
+        # Deep jambs and a second row of uprights visible behind the glass.
+        # The six panes share an unbroken ceiling and reflected floor line.
+        bay = (u*6) % 1
+        warm = 119 + 56*v + 27*soft((bay-.5)*3.3)
+        if .17 < v < .78:
+            warm *= .79 - .06*soft((v-.56)*7)
+        if .13 < v < .22:
+            warm += 23
+        ceiling = .72 - .062*abs(u-.5)
+        if .18 < v < ceiling:
+            for x in (.115, .30, .70, .885):
+                warm *= 1 - .53*soft((x-u)*97)
+            # The rear wall retreats into a wider central opening.
+            if .3 < u < .7:
+                warm += 24*soft((u-.5)*6)
+            elif v < .37:
+                warm *= .74
+        warm += 68*soft((v-.855)*36) + 35*soft((v-ceiling)*47)
+        warm *= .74 + .26*min(1, (1-v)*11, v*12)
+        return amber(warm, 10 + 48*soft((bay-.26+.26*v)*6.7))
+    if tile == 'steps':
+        spread = soft((u-.51)*2.47)
+        pools = soft((((u*6) % 1)-.5)*3)
+        return amber((35+78*spread+23*pools)*(1-.65*v), 4)
+    if tile == 'soffit':
+        beam = soft((u-.5)*4)*(soft((v-.165)*6) + soft((v-.85)*6))
+        return amber(48 + 125*beam + 34*(1-v))
+    if tile in ('column', 'trim', 'ceiling'):
+        peak = {'column': 76, 'trim': 54, 'ceiling': 47}[tile]
+        return amber(peak*(.57+.43*v) + 22*soft((1-v)*3), 7)
+    if tile == 'rib':
+        return amber(37*soft((v-.146)*6.7) + 11*soft((v-.65)*5), 4)
+    if tile == 'atrium':
+        warm = 0
+        # Existing thin horizontal lamps sit over a broader reflected band.
+        for j, y in enumerate((6.25, 11.74, 17.51, 22.35, 27.4)):
+            if (int(14*u)+4*j) % 17 < 11 or not j:
+                warm += (67-j*7)*soft((4.2+27.8*v-y)/1.35)
+        return amber(warm, 22+10*v+14*soft((u+.19*v-.36)*9))
+    if tile == 'blue':
+        return amber(9+12*soft((v-.55)*4), 16+16*soft((u+.12*v-.76)*7))
+    if tile == 'gallery':
+        return amber(12+49*soft((v-.76)*4), 11+14*soft((u-.33)*7))
+    # Recessed shop glazing. Keep the atrium brighter than the two wings.
+    bay = (u*6) % 1
+    sky = 21 + 13*soft((bay-.25+.26*v)*6)
+    warm = 29 + 26*v + 38*soft((v-.77)*12)
+    if .18 < v < .75:
+        warm *= .72 if .15 < bay < .84 else .42
+    return amber(warm*(1.4 if tile == 'foyer' else .89), sky)
+
+
+def light_map():
+    pixels = [(0, 0, 0)]*(N*N)
+    for name, (a,b,c,d) in PALETTE.items():
+        for y in range(b,d):
+            for x in range(a,c):
+                u = min(1, max(0, (x-a-1)/(c-a-3)))
+                v = min(1, max(0, (y-b-1)/(d-b-3)))
+                pixels[y*N+x] = shade_at(name,u,v)
+    for y in range(N):
+        for x in range(N*7//8,N):
+            pixels[y*N+x] = (202,174,137)
+    return pixels
+
+
+def wash(k, tile, n=1, span=(0,1,0,1)):
+    """Map existing quads only. Keep positions, colour and detail unchanged."""
+    s = k.matte
+    a,b,c,d = PALETTE[tile]
+    x0,x1,y0,y1 = span
+    for face in s.faces[-n:]:
+        for i,(u,v) in zip(face, ((x0,y0),(x1,y0),(x1,y1),(x0,y1)), strict=True):
+            if tile == 'steps':
+                x,z,_ = s.vertices[i]
+                u,v = (x+10.61)/9.83, (-z-16.6)/1.41
+            s.light[i] = ((a+1.5+(c-a-3)*u)/N, (b+1.5+(d-b-3)*v)/N)
+
+
+def finishes(mat):
+    mat.name = 'Walls, glazing and night glow'
+    mat['receiveShadow'] = True
+    nodes = mat.node_tree.nodes
+    link = mat.node_tree.links.new
+
+    def image(name, w, h, pixels, profile, filter_mode):
+        data = bpy.data.images.new(name, width=w, height=h, alpha=False)
+        data.colorspace_settings.name = profile
+        data.pixels.foreach_set([min(255, round(value))/255 for rgb in pixels
+                                 for value in (*rgb, 255)])
+        data.update()
+        data.pack()
+        tex = nodes.new('ShaderNodeTexImage')
+        tex.image, tex.interpolation, tex.extension = data, filter_mode, 'EXTEND'
+        return tex.outputs['Color']
+
+    shader = nodes.get('Principled BSDF')
+    split = nodes.new('ShaderNodeSeparateColor')
+    finish = [(255,150,10)]*7+[(255,102,0)]
+    link(image('Finish',8,1,finish,'Non-Color','Closest'),split.inputs[0])
+    link(split.outputs[1],shader.inputs['Roughness'])
+    link(split.outputs[2],shader.inputs['Metallic'])
+    link(image('Night light',N,N,light_map(),'sRGB','Linear'),shader.inputs['Emission Color'])
+    shader.inputs['Emission Strength'].default_value = 1
+
+
 def export(target):
-    for base, trim in ((K.matte,D.matte),(K.lamp,D.lamp)):
-        count = sum(len(face)-2 for face in base.faces)
-        offset = len(base.vertices)
-        base.vertices.extend(trim.vertices)
-        base.colors.extend(trim.colors)
-        base.faces.extend(tuple(i+offset for i in face) for face in trim.faces)
-        base.build()
-        obj=bpy.data.objects[base.name]
-        obj['standardCount']=3*count
-        obj['detailWithin']=410
-        obj['everyDevice']=True
-        print(base.name, count, 'triangles from 410 m')
+    # Match the game's packed, single-material path from the start. The
+    # packer will still remove unseen faces and build the distant prefix.
+    shell = K.matte
+    uv = []
+    for surface in (K.matte, D.matte, K.lamp, D.lamp):
+        glow = surface in (K.lamp, D.lamp)
+        default = (.94,.5) if glow else (.04,.03125)
+        uv.extend(surface.light.get(i, default) for i in range(len(surface.vertices)))
+        if surface is not shell:
+            offset = len(shell.vertices)
+            shell.vertices.extend(surface.vertices)
+            shell.colors.extend(surface.colors)
+            shell.faces.extend(tuple(i+offset for i in face) for face in surface.faces)
+    finishes(shell.mat)
+    shell.name = 'Model glow'
+    shell.build()
+    mesh = bpy.data.objects[shell.name].data
+    assert len(uv) == len(mesh.vertices)
+    coords = [v for loop in mesh.loops for v in uv[loop.vertex_index]]
+    mesh.uv_layers.new(name='Lighting').data.foreach_set('uv',coords)
     bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', export_yup=True,
                               export_vertex_color='ACTIVE', export_all_vertex_colors=False,
-                              export_texcoords=False, export_extras=True, export_animations=False)
+                              export_texcoords=True, export_extras=True, export_animations=False)
+    # Blender writes mip filters even for a finish palette. Coarser mip
+    # levels would average independent swatches and light unlit rooms.
+    # Keep its original nearest or bilinear filtering at every distance.
+    import json
+    with target.open('r+b') as file:
+        file.seek(12)
+        length = int.from_bytes(file.read(4), 'little')
+        assert file.read(4) == b'JSON'
+        info = json.loads(file.read(length))
+        for sampler in info['samplers']:
+            sampler['minFilter'] = sampler['magFilter']
+        encoded = json.dumps(info, separators=(',', ':')).encode()
+        assert len(encoded) <= length
+        file.seek(20)
+        file.write(encoded.ljust(length, b' '))
+
 
 
 if __name__ == '__main__':

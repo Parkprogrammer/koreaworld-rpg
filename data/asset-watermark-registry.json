@@ -15488,8 +15488,8 @@
     {
       "path": "models/heroes/cheongju-culture-factory.glb",
       "watermarkId": "models/heroes/cheongju-culture-factory.glb",
-      "sha256": "339f25e311b6aa9f7321755e2356541991aea8870f6200b7b8d5b840ae7982bf",
-      "bytes": 630032,
+      "sha256": "e7cf45cd167cf4bb73f674ab1599897d376c7ed71a7ddc42291c3072090bad6f",
+      "bytes": 644040,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -17930,17 +17930,17 @@
     {
       "path": "models/heroes/civic-ulsan-ueco.glb",
       "watermarkId": "models/heroes/civic-ulsan-ueco.glb",
-      "sha256": "4284b36c116f9fb5aef1d4797666405dcd24802bbff18e52f8c212a4f12414fb",
-      "bytes": 193248,
+      "sha256": "3523412d8bcd426ad930572feb9920b66423f4629e9a1e482a8389d770fc03a6",
+      "bytes": 503056,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 751,
-      "matchedBits": 625,
-      "matchRate": 0.832224,
-      "zScore": 18.2088,
-      "tris": 5816,
+      "geomBits": 1733,
+      "matchedBits": 1480,
+      "matchRate": 0.85401,
+      "zScore": 29.4744,
+      "tris": 11569,
       "quantTransforms": [
         {
           "s": [
@@ -37927,8 +37927,8 @@
     {
       "path": "models/heroes/iksan-jewelry-museum.glb",
       "watermarkId": "models/heroes/iksan-jewelry-museum.glb",
-      "sha256": "0f90e8916001cdbe6f17d0fe487d2d85299e8951a22c815b049c09aaecde2c6c",
-      "bytes": 364352,
+      "sha256": "f2342a81547be627e0b556954629b17964697ec6c8237f1d2d81ed4033a79286",
+      "bytes": 376232,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,

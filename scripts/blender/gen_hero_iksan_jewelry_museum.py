@@ -12,7 +12,10 @@ ochre window bay and dark ground floor on the ring plaza side.
 
 The frame spacing, door and sign locations, materials and night lighting
 are estimates. The lower four treads at the downhill end match the game
-terrain. No source photograph, map or external artwork is included.
+terrain. Both reference photographs GC075P01920 and GC075P01922 are
+daylight views. The cool roof wash, window light and spill on the steps
+are lighting estimates, not documented fixtures or measured brightness.
+No source photograph, map or external artwork is included.
 """
 import json
 import math
@@ -31,11 +34,11 @@ GRANITE, PLINTH, PAVING, RED = range(12,16)
 FINISHES = (
     # Day colour, roughness, metalness, night light.
     ('ffffff', .68, .03, '080706'), ('ffffff', .29, .14, 'ccb991'),
-    ('ffffff', .19, .27, '0d2133'), ('cddce1', .32, .43, '364b5b'),
-    ('dddeda', .55, .08, '1b1b1b'), ('b7c2c5', .37, .53, '172129'),
+    ('ffffff', .19, .27, '0d2133'), ('cddce1', .32, .43, '46626d'),
+    ('dddeda', .55, .08, '1b1b1b'), ('b7c2c5', .37, .53, '2c373f'),
     ('5e717e', .39, .48, '161c20'), ('222e3a', .49, .27, '040508'),
     ('32627b', .21, .33, '183244'), ('4d7985', .23, .28, 'b19d73'),
-    ('fff4d7', .42, .11, 'ffefc6'), ('c8945c', .61, .07, '261c12'),
+    ('fff4d7', .42, .11, 'ffefc6'), ('c8945c', .61, .07, '3c3022'),
     ('cecdca', .75, .04, '111111'), ('878785', .82, .03, '080a0b'),
     ('a7a3a0', .75, .05, '110e0b'), ('a0482c', .54, .24, '311008'),
 )
@@ -45,16 +48,77 @@ def rgb(h):
     return tuple(n / 255 for n in bytes.fromhex(h))
 
 
+def pool(u, v):
+    """Soft light on the 19.5 m landing from its seven existing canopy lamps."""
+    x = -33.3 + 19.5*u
+    across = sum(math.exp(-((x-(-27.93 + (i+.5)*9.86/7))/1.26)**2)
+                 for i in range(7))
+    return .62*across*math.exp(-((4*v-2.12)/1.83)**2)
+
+
+def night(k, x, y):
+    # Coordinates within the same padded 64 px swatch as the day material.
+    u = min(1,max(0,(x-1)/61))
+    v = min(1,max(0,(y-1)/61))
+    if k == JADE:
+        # Four continuous slopes, not one repeat on every cut triangle.
+        # Give the glazed foot a cool wash over the lamp bays and let it
+        # fade up the roof, picking out the mitres against the night sky.
+        edge = max(0, 1-v-abs(2*u-1))
+        toe = (.72+.28*math.cos((u-.5)*math.tau*6.5))*math.exp(-3.7*v)
+        rim = math.exp(-21*edge)
+        t = .46+.6*toe+.37*rim+.11*v
+        return (.128*t, .382*t, .535*t)
+    if k == CORE and .23 < u < .35:
+        # Reflected sky along the four original steel corner posts.
+        return (.22+.11*v, .33+.1*v, .394+.067*v)
+    if k in (CORE, LIGHT) and u >= .35:
+        # The plaza glazing uses the right side of two plain white swatches.
+        # Hold back the opaque sill. Light the ceiling inside the frame.
+        f = min(1, max(0, (u-.4)/.6))
+        edge = min(f, 1-f, v, 1-v)
+        lintel = math.exp(-((v-.84)/.095)**2)
+        g = (.21+.64*v+.28*lintel)*min(1,.14+12*edge)
+        if k == LIGHT:
+            return (.84*g, .71*g, .49*g)
+        return (.076+.17*g, .115+.17*g, .15+.14*g)
+    if k in (GLASS, LOBBY):
+        if min(x,y) < 3 or max(x,y) > 60:
+            return rgb('020307')
+        # Light seen behind the glazing, with a dark sill, a deep reveal,
+        # and a narrow reflection near the head of each door.
+        inset = min(1, 9*min(u,1-u,v,1-v))
+        strip = math.exp(-((v-.82)/.063)**2)
+        g = (.3+.52*v+.20*strip+.12*math.exp(-((v-.14)/.11)**2))*inset
+        if k == LOBBY:
+            g *= .86 + .14*math.exp(-((u-.38)/.37)**2)
+            return (.995*g, .84*g, .60*g)
+        # Soft, warm reflection at the height of the canopy strips. Their
+        # centre is at z = 36.98 m on the glass from 35.23 to 37.91 m.
+        spill = math.exp(-((u-.5)/.4)**2 - ((v-.653)/.14)**2)
+        return (.07+.20*g+.125*spill, .15+.18*g+.071*spill, .20+.16*g+.022*spill)
+    if k == PAVING:
+        g = pool(u,v) * (.77 if y%8 == 0 or (x+8*(y//8))%16 == 0 else 1)
+        return (.072+.41*g, .064+.313*g, .06+.18*g)
+    if k in (WHITE, PLINTH) and v >= .35:
+        # Step edges and risers take a little light from the landing. Dim
+        # toward the last steps and leave the unlit stone at both sides.
+        g = pool(u, .20)*(.19+.81*((v-.40)/.60)**2)
+        if k == WHITE:
+            return (.16+.48*g, .17+.32*g, .179+.16*g)
+        return (.084+.31*g, .083+.22*g, .087+.105*g)
+    return rgb(FINISHES[k][3])
+
+
 def swatch(k, x, y, glow):
+    if glow and k in (JADE, CORE, LIGHT, GLASS, LOBBY, PAVING, WHITE, PLINTH):
+        return night(k, x, y)
     base = rgb(FINISHES[k][3 if glow else 0])
     gain = 1
     if k in (GLASS, LOBBY):
         if min(x,y) < 3 or max(x,y) > 60:
-            return rgb('020307' if glow else '1a232b')
-        if glow:
-            gain = .23 if y < 15 else (.97 if y > 49 else .77)
-        else:
-            gain = (.61+.52*y/64)*(.72 if 11+x//10 < y < 18+x//10 else 1)
+            return rgb('1a232b')
+        gain = (.61+.52*y/64)*(.72 if 11+x//10 < y < 18+x//10 else 1)
     elif k == GRANITE:
         gain = .68 if x < 3 or y < 3 else .971 + .035*((x*19+y*3)%79)/79
     elif k == PAVING:
@@ -62,8 +126,6 @@ def swatch(k, x, y, glow):
     elif k == OCHRE:
         gain = .81 if x%16 == 0 or y in (19,43) else 1
     return tuple(min(v*gain, 1) for v in base)
-
-
 
 
 def material():
@@ -108,6 +170,8 @@ UV = ((0,0), (1,0), (1,1), (0,1))
 
 def face(k, points, detail=False, uv=UV):
     a = len(verts)
+    if k in (WHITE, PLINTH) and uv is UV:
+        uv = [(u,.23*v) for u,v in UV]
     for (x,y,z), (u,v) in zip(points, uv, strict=True):
         verts.append((x, -z, y))
         uvs.append(((64*(k%N)+1.45+61.1*u)/(N*64), (64*(k//N)+1.45+61.1*v)/(N*64)))
@@ -156,6 +220,35 @@ def bays(a, b, n):
         yield i, a+(b-a)*i/n, a+(b-a)*(i+1)/n
 
 
+SLOPES = ((.629,.777),(.777,-.629),(-.629,-.777),(-.777,.629))
+
+
+def shell_uv(k, points, facets, offset, name):
+    """Project the night wash onto the original, already clipped triangles."""
+    if k == JADE:
+        side = next(n for n,(a,b) in enumerate(facets) if a <= offset < b)
+        nx,nz = SLOPES[side]
+        return [(.5+((p.x+23.8)*nz-(p.z-14.4)*nx)/40, (p.y-3.4)/23)
+                for p in points]
+    lo,hi = min(p.y for p in points),max(p.y for p in points)
+    if k == CORE and hi > 26 and lo < 10:
+        return [(.29, (p.y-3.2)/23.4) for p in points]
+    # Original plaza wall panes and the two rows of inward-sloping panes.
+    # Both halves of a pane must share the same corners. The sign keeps
+    # its own original colour on the left side of the LIGHT swatch.
+    if not name and hi > lo and all(-32.81 <= p.x <= -13.19 for p in points):
+        if all(abs(p.z-35.12)<.005 for p in points) and abs(hi-lo-7/3)<.01:
+            columns = [(p.x+32.8)/1.96 for p in points]
+        elif all(30.29 <= p.z <= 35.11 for p in points) and abs(hi-lo-1.5)<.01:
+            columns = [8*(1+(p.x+13.2)/(19.6-6.7*(p.y-13.6)/3)) for p in points]
+        else:
+            columns = []
+        if columns:
+            row = math.floor(sum(columns)/3)
+            return [(.4+.6*(s-row),(p.y-lo)/(hi-lo)) for s,p in zip(columns,points)]
+    return [(.145*u,v) for u,v in UV[:3]]
+
+
 def shell(groups):
     """Transfer original triangle colours. A coarse face stays at both distances."""
     for group in groups:
@@ -181,13 +274,14 @@ def shell(groups):
                 gains = [1,1,1]
             # Small strokes on the canopy sign must survive the mobile tier.
             name = lit and min(a[2],b[2],c[2]) > 38
-            face(k, [a,b,c], area < 1.15 and not (glass or name), UV[:3])
+            uv = shell_uv(k, (a,b,c), group['facets'], i, name)
+            face(k, [a,b,c], area < 1.15 and not (glass or name), uv)
             colours[-3:] = [tuple(min(1,v*t) for v in tint)+(1,) for t in gains]
 
 
 def diamond():
     """Crossed aluminium mullions follow both edges of the square pyramid."""
-    for nx,nz in ((.629,.777),(.777,-.629),(-.629,-.777),(-.777,.629)):
+    for nx,nz in SLOPES:
         def g(u,y,d):
             return (-23.8+nz*u+nx*d, y, 14.4-nx*u+nz*d)
 
@@ -364,8 +458,11 @@ def plaza():
         z,y = 39.1+(i-1)*.4,6.6-.17*i
         r = b if i<=13 else -29.65
         plane(GRANITE,a,r,z,z+.4,y)
-        wall(PLINTH,r,a,z,y,y+.17)
-        wall(WHITE,r,a,z+.008,y+.106,y+.167,True)
+        v = .4+.6*(17-i)/16
+        uv = [(u*(r-a)/(b-a),v) for u,_ in UV]
+        face(PLINTH, [(a,y,z),(r,y,z),(r,y+.17,z),(a,y+.17,z)], uv=uv)
+        face(WHITE, [(a,y+.106,z+.008),(r,y+.106,z+.008),
+                     (r,y+.167,z+.008),(a,y+.167,z+.008)], True, uv)
         end(PLINTH,a,z,z+.4,0,y)
         end(PLINTH,r,z+.4,z,0,y)
         for j in range(1, int((r-a)/1.29)):
