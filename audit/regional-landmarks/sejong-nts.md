@@ -38,10 +38,23 @@ The first approach disappeared into the terrain before reaching the sidewalk. Th
 
 Nine paths link the three entry bays, four western stair routes and two eastern passages. Tests include the road meshes and sidewalks. Across detailed, fast and offline terrain all 22,248 walking updates stayed grounded and on course. The largest step on the main approach fell from 24.0 to 15.7 cm. On the three flights facing the street it fell from 25.4 to 16.3 cm. A separate browser walk repeated all 7,416 updates on the detailed terrain.
 
+## 서쪽 창과 채광정 / West wall and roof well
+
+![서쪽 벽과 돌창의 수정 전후, 수정 후 낮과 밤 / Before and after on the west, followed by the new elevation in daylight and at night](sejong-nts-west.jpg)
+
+서쪽을 비스듬히 보니 돌창이 있어야 할 자리가 막힌 벽처럼 보였다. 창 뒤의 벽이 유리보다 85cm 앞으로 나와 있었다. 벽을 뒤로 물리고 양쪽 모서리에만 돌을 돌려 붙였다. 8줄에 걸친 창 88칸을 바깥에서 각각 검사한다. 화면에서 가장 먼저 만나는 면까지의 거리가 수정 전 첫 창에서는 3.33m였고 수정 후에는 모든 창에서 유리까지 4.18m다. 각 층의 창 679칸을 바깥에서 검사했다. 동쪽 낮은 지붕이 창 아래에 닿는 21칸은 지붕 위에 드러난 부분을 쟀다. 채광정 안쪽의 유리는 바닥과 지붕 슬래브 사이에만 놓았다.
+
+마당과 계단에서 수목, 기둥, 주차선이 나타나지 않도록 외곽선을 조정했다. 상세 지형에서 건물과 보행면에 겹치던 주차 위치 65곳, 나무 12그루, 기둥 한 곳이 사라졌다. 간략 지형과 오프라인 지형에서도 같은 범위에 겹치는 배치가 없었다. 실제 게임에서 반경 250m 이내에 생긴 주차 위치 609곳과 비교하면 가장 가까운 중심도 벽이나 보행면에서 약 5.73m 떨어졌다.
+
+The wall behind the west windows projected about 85 cm in front of the glass. Recessing the backing and turning the stone around the corners revealed eight rows of eleven panes. A ray cast from the west used to hit the first bay at 3.33 m. All 88 now reach the glass at 4.18 m. Two more rays check the stone ends. The same check reaches glass through 679 openings across the building, including the visible part of 21 windows above the lower east roof. In the open well the glazing ends at the slabs, leaving their metal edges visible.
+
+The courtyard outline protects 106 collision footprints and 53 walkable surfaces. On detailed terrain the placement pass had put 65 possible parking spaces, 12 trees and one pole over those areas. The three terrain modes now have no such overlaps. Of the 609 parking positions observed within 250 m in the browser, the nearest centre was about 5.73 m from any of these footprints.
+
+
 ## 재생성 / Reproduction
 
 `node scripts/gen-sejong-nts.mjs`
 
 `node tests/sejong-nts.mjs`
 
-2 draws, 19,796 triangles, 1,562,540 bytes.
+2 draws, 19,472 triangles, 1,543,900 bytes.

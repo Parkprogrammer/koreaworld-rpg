@@ -1,10 +1,40 @@
+import assert from 'node:assert/strict';
 import {checkCivic} from './helpers/civic-landmark.mjs';
 
 await checkCivic({
+  excludeYards:true,
   id:'sejong-nts',x:24926,z:119988,ry:.532,h:57.81,dem:18.18,
   entry:[2.4,21.73],fallback:39.963,hidden:[10],clearance:3,pathClearance:1,
   clearWalk:[[2.4,21.97],[-71.39,31.15],[-66.32,48.511],[71.92,24.52],[7.73,47.43]],
-  check({wall,roof,walk}){
+  check({wall,roof,walk,sight}){
+    // Every group of openings must expose the glass behind the stone.
+    // On the west side a single end cap once concealed all 88 panes.
+    if(sight){
+      function windows(a,b,endX,endZ,low,high,columns,rows,depth=0){
+        const dx=(endX-a)/columns,dz=(endZ-b)/columns;
+        const ux=Math.sign(dz),uz=-Math.sign(dx);
+        for(let i=0;i<columns;i++)for(let j=0;j<rows;j++){
+          const x=a+dx*(i+.5),z=b+dz*(i+.5),h=low+(high-low)*(j+.5)/rows;
+          // The first row over the low east wing starts above its roof.
+          const y=j===0&&low===17.64&&x>33.08?20.94:h;
+          const material=sight(x+ux*4.18,z+uz*4.18,y,x-ux*depth,z-uz*depth);
+          assert.ok(material.map,'recessed glazing missing at '+[x,y,z]+', '+material.name);
+        }
+      }
+      windows(-60.82,9.04,-60.82,-18.51,17.64,53.83,11,8);
+      windows(-47.32,9.04,-60.82,9.04,17.64,43.19,5,6);
+      windows(9.6,9.04,-60.82,9.04,43.19,53.83,27,2);
+      windows(54.92,16.35,-26.77,16.35,17.64,38.94,30,5);
+      windows(54.92,-18.46,54.92,16.35,17.64,38.94,13,5);
+      windows(-60.82,-18.51,-35.22,-18.51,20.39,43.19,10,5);
+      windows(-60.82,-18.51,9.6,-18.51,43.19,53.83,27,2);
+      // The north facade bridges two volumes with a 5 cm offset.
+      const joint=-29.06+(54.92+29.06)/32;
+      windows(-29.06,-18.61,joint,-18.61,17.64,38.94,1,5,.1);
+      windows(joint,-18.61,54.92,-18.61,17.64,38.94,31,5,.15);
+      windows(35.8,-18.46,54.92,-18.46,.17,17.64,7,4);
+      for(const v of [-18.9,9.52])sight(-65,v,24.42,-61.68,v);
+    }
     const porch=v=>.74-.55*(v-21.46)/7.86;
     for(const u of [-.85,2.4,5.65]){
       walk([[u,21.93,porch(21.93)],[u,29.32,.19],[u,33.12,.19],[u,37.06,.073],

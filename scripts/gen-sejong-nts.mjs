@@ -8,8 +8,15 @@ import {civicGlass} from './lib/civic-glass.mjs';
 import {writeOffice} from './lib/songdo-office.mjs';
 
 const x=24926,z=119988,ry=.532,top=57.81,skirt=-7.4,deck=17.64;
-const outline=[[-70.63,-45.6],[-71.74,38.71],[-16.56,38.91],[-16.33,21.35],[33.08,21.54],
-  [32.95,31.13],[67.93,31.28],[68.59,-18.42],[-38.45,-18.83],[-38.09,-45.48]];
+// Follow the built footprint, including both sets of steps and the
+// railings. Stop inside the narrow verge along the north return.
+const outline=[
+  [-79.18,14.86],[-71.94,14.86],[-71.13,-46.12],[-37.57,-45.99],[-37.93,-19.34],[69.1,-18.93],
+  [69.1,22.07],[72.23,22.07],[72.5,22.58],[72.5,28.05],[68.48,28.05],[68.43,31.79],
+  [56.03,31.79],[56.03,39.34],[43.2,39.34],[43.2,38.07],[10.83,38.07],[8.24,45.86],
+  [8.24,47.94],[-6.13,47.94],[-12.52,41.55],[-16.06,43.02],[-16.06,48.33],[-66.83,49.03],
+  [-66.83,39.24],[-72.26,39.22],[-72.1,27.22],[-79.18,27.22]
+];
 const projected=P=>P.map(p=>toWorld(...p,ry).map(v=>+v.toFixed(4)));
 const plan=projected(outline),coll=[],plat=[];
 const facade=civicGlass({seed:468747673,base:[45,84,108],occupancy:.29,rough:.23,metal:.18});
@@ -21,7 +28,8 @@ const box=(...p)=>addBox(b,...p),beam=(a,c,w,hex)=>addStrut(b,a,c,w,hex);
 const face=(P,c)=>b.pushQuad(0,...P,c);
 const front=(a,c,y,h,v)=>[[a,y,v],[c,y,v],[c,h,v],[a,h,v]];
 const cap=(P,y,h,hex)=>prism(b,P,y,h,hex,{bottom:true});
-const pier=(u,v,y,h,r,c,n=10)=>addPolyFrustum(b,{cx:u,cz:v,r0:r,r1:r,y0:y,y1:h,hex:c,sides:n});
+const pier=(u,v,y,h,r,c,n=10,capTop=true)=>
+  addPolyFrustum(b,{cx:u,cz:v,r0:r,r1:r,y0:y,y1:h,hex:c,sides:n,capTop});
 function volume(P,base,roof,rows,pitch,floor){
   prism(b,P,base,base+.29,slate,{bottom:true});
   wrap(P,base+.29,roof-.31,rows,{pitch,floor});
@@ -39,8 +47,10 @@ function reveals(a,c,low,high,bays,rows){
     const sill=j===0?.89:.49,lintel=j===rows-1?.92:.27;
     for(const [p,q] of [[y,y+sill],[h-lintel,h]]){
       face([at(L,p,.86),at(0,p,.86),at(0,q,.86),at(L,q,.86)],limestone);
-      face([at(L,q,.86),at(0,q,.86),at(0,q,0),at(L,q,0)],bright);
-      face([at(L,p,0),at(0,p,0),at(0,p,.86),at(L,p,.86)],shadow);
+      // Consecutive storeys meet inside a solid band. Only build the
+      // top and bottom surfaces that can be seen through an opening.
+      if(q!==h||j===rows-1)face([at(L,q,.86),at(0,q,.86),at(0,q,0),at(L,q,0)],bright);
+      if(p!==y||j===0)face([at(L,p,0),at(0,p,0),at(0,p,.86),at(L,p,.86)],shadow);
     }
     for(let i=0;i<=bays;i++){
       const v=sx*i,d=y+sill,f=h-lintel;
@@ -72,7 +82,10 @@ reveals([54.92,16.35],[-26.77,16.35],deck,shoulder,30,5);
 reveals([54.92,-18.46],[54.92,16.35],deck,shoulder,13,5);
 box(-27.62,-26.75,deck,shoulder,-9.19,17.2,warm);
 box(-26.94,55.81,shoulder-.22,shoulder+.22,16.34,17.27,bright);
-box(-61.67,-60.81,deck,mainRoof,-19.36,9.89,limestone);
+// Only the two corner returns are solid. A continuous strip here
+// would cover all eleven recessed bays on each of the eight floors.
+box(-61.68,-60.82,deck,mainRoof,-19.36,-18.51,limestone);
+box(-61.68,-60.82,deck,mainRoof,9.04,9.89,limestone);
 box(-61.68,9.86,mainRoof-.15,mainRoof+.94,8.94,9.94,limestone);
 const sign={pushQuad:(_,p,q,r,s)=>lit([p,q,r,s],'white')};
 letters(b,'국세청',{x:-25.6,y:53.03,z:9.96,h:1.61,hex:ink,weight:.13,depth:.11});
@@ -86,7 +99,8 @@ for(let i=0;i<=6;i++){
 }
 for(let j=0;j<=6;j++){
   const y=deck+j*(bridge-deck)/6;
-  box(-47.26,-41.29,y-.083,y+.083,10.2,10.41,j%2?tin:steel);
+  // Return each horizontal band into the outer mullions.
+  box(-47.3,-41.25,y-.083,y+.083,10.165,10.41,j%2?tin:steel);
   box(-41.37,-26.69,y-.27,y+.1,-9.23,-8.3,slate);
 }
 for(let i=0;i<12;i++){
@@ -107,18 +121,18 @@ reveals([35.8,-18.46],[54.92,-18.46],.17,deck,7,4);
 for(const u of [-35.1,-29.42])box(u-.42,u+.42,20.38,bridge,-19.21,-18.36,warm);
 box(-60.96,9.84,mainRoof-.19,mainRoof+.65,-19.27,-18.45,limestone);
 box(-60.83,-35.02,19.84,20.63,-19.24,-18.28,limestone);
-box(35.24,55.34,deck-.55,deck+.33,-19.28,-18.43,warm);
+cap(rect(35.24,55.34,-19.54,-18.43),deck-.55,deck+.33,warm);
 letters(b,'국세청',{x:-24.92,y:52.76,z:-19.38,h:1.54,hex:ink,weight:.14,depth:.077,dir:[-1,0]});
 
 // An open well makes the upper gallery a ring. No pane or roof covers
 // its centre. Back the overhang with metal ribs and a recessed soffit.
-const lo=41.86,hi=55.71,W=9.6,E=55.37,N=-18.67,S=20.79;
+const lo=41.86,hi=55.71,slab=.36,W=9.6,E=55.37,N=-18.67,S=20.79;
 const hole=rect(20.63,37.32,-6.68,8.36);
 const cube=rect(W,E,N,S);
 const walls=[rect(W,E,N,-6.68),rect(W,E,8.36,S),rect(W,20.63,-6.68,8.36),rect(37.32,E,-6.68,8.36)];
 for(const P of walls){
-  cap(P,lo,lo+.36,tin);
-  cap(P,hi-.36,hi,slate);
+  cap(P,lo,lo+slab,tin);
+  cap(P,hi-slab,hi,slate);
   coll.push({pts:P,low:lo,h:hi});
 }
 // Two bands of occupied rooms, a deeper blue screen over the plant
@@ -127,7 +141,8 @@ wrap(cube,43.19,51.17,2,{pitch:1.57,floor:23});
 const inside=hole.slice().reverse();
 for(let i=0;i<4;i++){
   const {L,at}=wallFrame(inside[i],inside[(i+1)%4]);
-  glass([at(L,lo),at(0,lo),at(0,hi),at(L,hi)],Math.round(L/1.53),3,i*9,8);
+  // Finish the glazing at the two exposed slab edges of the light well.
+  glass([at(L,lo+slab),at(0,lo+slab),at(0,hi-slab),at(L,hi-slab)],Math.round(L/1.53),3,i*9,8);
   const f=wallFrame(cube[i],cube[(i+1)%4]);
   const n=Math.round(f.L/1.57);
   for(let j=0;j<n;j++){
@@ -155,7 +170,7 @@ cap(inset(plant,.22),top-.27,top,tin);
 coll.push({pts:plant,low:mainRoof,h:top});
 for(const u of [-56,-44,-30,-16,1]){
   box(u,u+4.63,54.86,56.58,-17.46,-17.31,ink);
-  for(let j=0;j<6;j++)box(u,u+4.63,54.91+j*.26,54.98+j*.26,-17.55,-17.44,frame);
+  for(let j=0;j<6;j++)box(u+.067,u+4.563,54.91+j*.26,54.98+j*.26,-17.55,-17.44,frame);
 }
 
 // The glazed western gallery stands on two rows of round columns.
@@ -168,7 +183,8 @@ const soffit=8.03;
 volume(ground,skirt,soffit,3,1.68,11);
 volume(gallery,soffit,deck,2,1.57,34);
 const col=(u,v,y,r=.6)=>{
-  pier(u,v,skirt,y,r,limestone,12);
+  // The collar closes the post at the soffit.
+  pier(u,v,skirt,y,r,limestone,12,false);
   pier(u,v,y-.43,y,r+.054,frame,12);
   coll.push({pts:rect(u-r,u+r,v-r,v+r),h:y});
 };
@@ -209,7 +225,10 @@ for(let j=0;j<6;j++){
 // Return the glazing into the west reveal and turn the joints at both
 // corners. Keep the front line of columns open underneath the hall.
 const orange=rect(33.08,67.93,21.54,31.28);
-volume(rect(54.92,68.59,-18.42,21.54),skirt,19.98,6,1.59,28);
+// The low eastern wing turns the corner at the same height. One
+// continuous return leaves no pane inside the first stone reveal.
+const eastWing=[[54.92,-18.42],[68.59,-18.42],[68.59,21.54],[33.08,21.54],[33.08,16.35],[54.92,16.35]];
+volume(eastWing,skirt,19.98,6,1.6,28);
 cap(orange,soffit,19.98,copper);
 coll.push({pts:orange,low:soffit,h:19.98});
 for(let i=0;i<=4;i++)col(35.19+i*7.62,28.72,soffit);
@@ -239,7 +258,6 @@ for(let j=0;j<4;j++){
 // reference, at the front of the threshold.
 const entry=rect(-16.57,33.08,16.35,21.47);
 volume(entry,skirt,17.58,6,1.57,16);
-volume(rect(33.08,54.92,16.35,21.54),skirt,19.98,6,1.63,23);
 const threshold=.74;
 for(let j=-1;j<=1;j++){
   const u=2.4+j*3.25;
@@ -622,5 +640,5 @@ const far=[
 ];
 await writeOffice({id:'sejong-nts',name:'정부세종2청사 국세청동',title:'National Tax Service, Government Complex Sejong II',
   gu:'세종특별자치시',x,z,top,deck,dem:18.18,ry,groundOffset:[...toWorld(2.4,21.73,ry),0],
-  treeOffset:toWorld(0,28.8,ry),treeRadius:74.8,plan,coll,plat,far,walls:[0,0,2,2,2,0],radius:92,...facade,glassShadow:true,shareVertices:true,
+  treeOffset:toWorld(0,28.8,ry),treeRadius:74.8,plan,excludeYards:true,coll,plat,far,walls:[0,0,2,2,2,0],radius:92,...facade,glassShadow:true,shareVertices:true,
   notes:'Original model and facade textures generated by scripts/gen-sejong-nts.mjs. Site footprint from OpenStreetMap contributors (ODbL), way 468747673. Estimated height, facade details, paving and roof equipment. See audit/regional-landmarks/sejong-nts.md.'});
