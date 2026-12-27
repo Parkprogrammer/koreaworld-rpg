@@ -79,7 +79,10 @@ function mount(g, { id, x, z }, { walls, floors, axis, y }) {
           // The pond can load before the Tri-bowl plates. At Pier 5 the
           // first tile may be water. Lift only as far as the quay there,
           // never to a flight of stairs above the visitor.
-          const step = id === 'wolmi' ? 4 : id === 'tribowl' ? 2.1 : 1.2;
+          // The single layer of paddies may cover up to 3.73 m of slope.
+          // At the tower keep this below the gap to the next turn.
+          const step = id === 'darang' || id === 'wolmi' ? 4
+            : id === 'jangtae' || id === 'tribowl' ? 2.1 : 1.2;
           const from = Math.max(p.y, g.heightAt(p.x, p.z));
           const limit = id === 'shrimp' ? Math.max(from + step, y) : from + step;
           const top = decks.topOf(deck, p.x, p.z, arriving ? Infinity : limit);
@@ -139,15 +142,24 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
   function refresh(g, owner) {
     if (!valid(g, owner)) return;
     const read = g.streamer.terrainHeightAt ?? g.heightAt;
-    if (ready && !ready({x, z, height: read})) return;
-    if (owner === collider && !changed(read, previous)) return;
+    // Four independently refined tiles meet under the terraces. A stale
+    // field may hang nine metres above the ground across a mixed seam.
+    const aligned = !ready || ready({x, z, height: read});
+    if (aligned && owner === collider && !changed(read, previous)) return;
+    if (id === 'darang' && remove) {
+      remove();
+      remove = previous = collider = null;
+    }
+    if (!aligned) return;
     const heights = Float64Array.from(points, ([u,v]) => read(u,v));
     return build(g, owner, heights);
   }
   async function build(g, owner, heights) {
     const data = await aside(new URL('./assemble.js', import.meta.url), 'assemble', [String(sceneryKit), site, heights]);
     // The detailed terrain may arrive between the fast tile and this mesh.
-    if (!valid(g, owner) || changed(g.streamer.terrainHeightAt ?? g.heightAt, heights)) return retire(data);
+    if (!valid(g, owner)) return retire(data);
+    const read = g.streamer.terrainHeightAt ?? g.heightAt;
+    if (changed(read, heights) || (id === 'darang' && !ready({x, z, height: read}))) return retire(data);
     const next = install(THREE, scene, g, site, data, joinLine);
     remove?.();
     remove = next;
