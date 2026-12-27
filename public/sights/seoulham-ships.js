@@ -15,7 +15,7 @@ export const FRIGATE = { at: at(51, 52), way: turned(1, 0) }, BOAT = { at: at(-2
 export const BOAT_UP = 3.5, STANDS = [9, 0, -10], QUAY = [-42.5, 17.5]; // concrete stands along the boat, m; the gangway of the frigate: along, shore end across
 /** outlines on land, x, z in turn: the centre with its steps, the patrol boat, the foot of the gangway. No tree or bench goes there */
 export const OUTLINES = [[CENTRE, -8, 10.8, -15, 16], [BOAT, -4, 4, -19, 19], [FRIGATE, 6, 21, QUAY[0] - 2, QUAY[0] + 2]].map(([{ at: [x, z], way: [fx, fz] }, a, b, c, d]) => [[a, c], [b, c], [b, d], [a, d]].flatMap(([u, v]) => [x + u * fz + v * fx, z - u * fx + v * fz]));
-const HULL = [.2, .225, .25], HOUSE = [.36, .385, .41], DK = [.12, .135, .15], BLACK = [.018, .019, .022], RED = [.2, .03, .022], WHITE = [.72, .74, .75], DARK = [.05, .055, .06], CONC = [.3, .3, .3], LINE = [.5, .52, .54];
+const HULL = [.105, .122, .138], HOUSE = [.185, .202, .218], DK = [.07, .08, .09], BLACK = [.018, .019, .022], RED = [.2, .03, .022], WHITE = [.72, .74, .75], DARK = [.05, .055, .06], CONC = [.3, .3, .3], LINE = [.27, .285, .3];
 
 // ---------------------------------------------------------------- hulls
 export const LONG = 102, HALF = 5.75, FAN = 3.4, UPPER = 7;
@@ -68,7 +68,7 @@ function gun30(G, y, z, d, k = 1) { // twin barrels
 }
 
 function frigate(G) {
-  const H = hull(G, big), HD = [.3, .32, .34]; deckIn(G, H, big, t => big.top(t) - .14, { th: .1, deck: [DK, DECK], inner: [HULL, PAINT], cap: [HULL, PAINT], capW: .14, capH: .05 });
+  const H = hull(G, big), HD = [.15, .165, .18]; deckIn(G, H, big, t => big.top(t) - .14, { th: .1, deck: [DK, DECK], inner: [HULL, PAINT], cap: [HULL, PAINT], capW: .14, capH: .05 });
   number(G, H, big, '952', 35.5, 2.5, .72);
   // deck rails, open at the gangway
   for (const s of [1, -1]) { const L = []; for (let z = -50.6; z <= 49; z += z > 30 ? 3 : 5) L.push([s * max(.15, halfAt(z) - .2), deckAt(z), z]); if (s > 0) { rail(G, [L[0], [L[1][0], L[1][1], QUAY[0] - 1.2]], 1.05, LINE, { step: 2.4, bars: 3 }); rail(G, [[L[2][0], L[2][1], QUAY[0] + 1.2], ...L.slice(2)], 1.05, LINE, { step: 2.4, bars: 3 }); } else rail(G, L, 1.05, LINE, { step: 2.4, bars: 3 }); }
@@ -87,7 +87,7 @@ function frigate(G) {
   // tower mast, yard and the ball of the search radar
   const M = plan(G, 1.35, 5, 8.2, .3), N = plan(G, .8, 5.6, 7.3, .2); walls(G, M, 12.6, N, 20, [.1, .11, .12]); block(G, 0, 20, 6.4, 8.6, .22, 1.5, HOUSE, STEEL); block(G, 0, 19.6, 6.4, 3.4, .4, 2.6, HOUSE, STEEL);
   rail(G, [[-4.2, 20.2, 7.1], [4.2, 20.2, 7.1], [4.2, 20.2, 5.7], [-4.2, 20.2, 5.7], [-4.2, 20.2, 7.1]], .9, LINE, { step: 1.6, bars: 2 });
-  lathe(G, [0, 20.2, 6.4], [[.6, 0], [.6, .5], [1.1, .75], [1.55, 1.5], [1.62, 2.1], [1.5, 2.8], [1, 3.5], [.001, 3.75]], [.55, .57, .58], PAINT, { n: 14, sharp: false }); lathe(G, [0, 23.9, 6.4], [[.2, 0], [.2, .5], [.5, .55], [.5, 1.1], [.2, 1.2]], DARK, PAINT); tube(G, [[0, 25.1, 6.4], [0, 26.3, 6.4]], .06, DARK);
+  lathe(G, [0, 20.2, 6.4], [[.6, 0], [.6, .5], [1.1, .75], [1.55, 1.5], [1.62, 2.1], [1.5, 2.8], [1, 3.5], [.001, 3.75]], [.33, .345, .355], PAINT, { n: 14, sharp: false }); lathe(G, [0, 23.9, 6.4], [[.2, 0], [.2, .5], [.5, .55], [.5, 1.1], [.2, 1.2]], DARK, PAINT); tube(G, [[0, 25.1, 6.4], [0, 26.3, 6.4]], .06, DARK);
   for (const s of [1, -1]) { for (const u of [2.2, 3.1, 4]) tube(G, [[s * u, 20, 6.4], [s * (1.4 + u * .45), 12.7, 7 - u * .4]], .02, DARK, STEEL, 3); tube(G, [[s * 4, 7, 2.6], [s * 4.1, 15, 2.2]], .035, WHITE, STEEL, 4); }
   // second mast with a gun director, then the funnel
   box(G, 2.6, -7.5, 1.4, UPPER, 9.2, HOUSE, .4); lathe(G, [0, 9.2, -3.6], [[1.05, 0], [.7, 4.4]], WHITE, PAINT, { n: 12 }); lathe(G, [0, 13.6, -3.6], [[.95, 0], [.95, .3], [.5, .35], [.5, 1.7]], DARK, PAINT); block(G, 0, 14.7, -3.6, 2.8, .3, .4, DARK); lathe(G, [0, 14.5, -3], [[.9, 0], [.6, .35]], DARK, PAINT, { axis: 'z' }); tube(G, [[0, 15.3, -3.6], [0, 17.2, -3.6]], .05, DARK);
