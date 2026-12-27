@@ -45,6 +45,11 @@ export function seatApproach(kind, seat, table, towardZ) {
     const mate = table.find(s => s !== seat && s.z === seat.z);
     if (mate) return [seat.x < mate.x ? -.60 : .60, -.035 * cos(seat.yaw)];
   }
+  if (kind === 'cafe') {
+    // two on one sofa of an old tea room: each leaves by the own end
+    const mate = table.find(s => s !== seat && s.z === seat.z && s.yaw === seat.yaw && abs(s.x - seat.x) < .8);
+    if (mate && abs(cos(seat.yaw)) > .9) return [seat.x < mate.x ? -.60 : .60, 0];
+  }
   if (seat.h > .6) return [-.54, .08];
   if (kind === 'cafe' && abs(cos(seat.yaw)) > .9) return [seat.x > 0 ? -.60 : .60, 0];
   return [0, towardZ < seat.z ? -.60 : .60];
