@@ -5,8 +5,8 @@ import {NodeIO} from '@gltf-transform/core';
 import {PNG} from 'pngjs';
 import {exportHeritageGlb} from './heritage-park-kit.mjs';
 
-export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,walls,radius,b,uv,day,night,notes,
-  gu='인천 연수구',dem=3,treeRadius=27,glassShadow=false,ry=0,plat,groundOffset}){
+export async function writeOffice(site){
+  const {id,deck,b,uv,day,night,glassShadow=false}=site;
   const glb='models/heroes/'+id+'.glb',file='public/'+glb;
   const stats=await exportHeritageGlb(b,{prefix:id,outPath:file});
   const io=new NodeIO(),doc=await io.read(file),root=doc.getRoot();
@@ -27,6 +27,12 @@ export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,wall
   }
   await io.write(file,doc);
   console.log(id,stats.triangles,fs.statSync(file).size,stats.maxY);
+  registerTower(site);
+}
+
+export function registerTower({id,name,title,x,z,top,plan,coll,far,walls,radius,notes,
+  gu='인천 연수구',dem=3,treeRadius=27,ry=0,plat,groundOffset}){
+  const glb='models/heroes/'+id+'.glb';
   const read=path=>JSON.parse(fs.readFileSync('public/'+path+'.json'));
   const world=read('data/world-static'),catalog=read('data/landmarks-meta'),trees=read('data/landmark-tree-clear');
   const origin=read('chunks/manifest').origin;
@@ -58,6 +64,6 @@ export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,wall
   fs.writeFileSync('contributions/assets/'+id+'.json',JSON.stringify({id,kind:'landmark',name:title+' ('+name+')',files:[glb],
     license:'CC-BY-SA-4.0',attribution:'KO-OP (yj-yu/koreaworld-rpg)',author:'yj-yu',ownWork:true,noBrands:true,aiAssisted:true,
     origin:[lon,lat],notes},null,2)+'\n');
-  fs.writeFileSync('public/data/world-static.json',JSON.stringify(world,null,2)+'\n');
+  fs.writeFileSync('public/data/world-static.json',JSON.stringify(world)+'\n');
   fs.writeFileSync('public/data/landmarks-meta.json',JSON.stringify(catalog,(_,v)=>Object.is(v,-0)?'__NEG_ZERO__':v).replaceAll('"__NEG_ZERO__"','-0'));
 }

@@ -1,7 +1,6 @@
 // Korea National Oil Corporation, 305 Jongga-ro, Ulsan.
 // Wing outlines from OpenStreetMap contributors (ODbL), way 886670381.
 // Floor count from the completed project. Heights and finishes estimated.
-import fs from 'node:fs';
 import {addBox,addStrut,addBlob,addZelkovaTree} from './lib/heritage-park-kit.mjs';
 import {farBox,flat,inset,letters,parapet,prism,rect,toWorld,wallFrame,outward} from './lib/modern-kit.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
@@ -415,5 +414,3 @@ await writeOffice({id:'ulsan-knoc',name:'한국석유공사 본사',title:'Korea
   gu:'울산 중구',x,z,top,deck,dem:51.08,ry,groundOffset,plat,treeRadius:23,plan,coll,far,walls:[2,10,0,2,2],radius:99,
   ...facade,glassShadow:true,
   notes:'Original geometry and textures by scripts/gen-ulsan-knoc.mjs. Footprint from OpenStreetMap contributors (ODbL), way 886670381. Dimensions, exterior and lighting estimated. See audit/regional-landmarks/ulsan-knoc.md.'});
-const world='public/data/world-static.json';
-fs.writeFileSync(world,JSON.stringify(JSON.parse(fs.readFileSync(world)))+'\n');
