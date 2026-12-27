@@ -9,7 +9,11 @@ export function copyStop(row) {
       typeof row[0] !== 'string' || !row[0].trim() || row[0].length > 100 ||
       typeof row[1] !== 'string' || row[1].length > 100 ||
       /[<>\p{Cc}\p{Cf}]/u.test(row[0] + row[1])) throw Error('Invalid stop');
-  return row.slice(0, 5);
+  const result = row.slice(0, 5);
+  const walk = row[6]?.island;
+  if (Array.isArray(walk) && walk.length === 2 && walk.every(Number.isSafeInteger) &&
+      Math.hypot(...walk) <= 120) result.push('', { island: walk.slice() });
+  return result;
 }
 
 export const separation = (a, b) => Math.hypot(a[3] - b[3], a[4] - b[4]);

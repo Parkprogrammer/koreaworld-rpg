@@ -219,7 +219,7 @@ for (const f of walk('public/app-ext')) {
   } else if (f.startsWith('public/app-ext/regional/')) {
     // The explorer is a closed lazy graph. No bundle imports or scene dependencies.
     const edges = {
-      'guide.js': ['./lookup.js', './place.js', './district/guide.js', './access/guide.js'],
+      'guide.js': ['./lookup.js', './district/query.js', './indexing.js', './place.js', './district/guide.js', './access/guide.js'],
       'lookup.js': ['./indexing.js'],
       'indexing.js': [],
       'place.js': [],
@@ -231,6 +231,7 @@ for (const f of walk('public/app-ext')) {
       'access/nearby.js': ['../lookup.js', '../indexing.js', '../place.js', './plan.js'],
       'access/plan.js': [],
       'access/view.js': ['./plan.js', './nearby.js'],
+      'district/query.js': ['../indexing.js', '../lookup.js', '../place.js', './directory.js'],
       'district/directory.js': ['../lookup.js', '../indexing.js'],
       'district/guide.js': ['../place.js', './directory.js'],
     };
@@ -238,7 +239,7 @@ for (const f of walk('public/app-ext')) {
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
   } else if (f === 'public/app-ext/search.js') {
     // Search may share the public airfield coordinates and nearby ranker. Load the explorer only on request.
-    assert.deepEqual(imps, ['../airports/search.js', './search-near.js', './regional/guide.js']);
+    assert.deepEqual(imps, ['../airports/search.js', './search-near.js', './search-rows.js', './regional/guide.js']);
     const {airportRows}=await import('../public/airports/search.js');
     assert.equal(airportRows().filter(row=>row[0].includes('여객청사')).length,18);
   } else if (f === 'public/app-ext/north-masikryong.js') {
@@ -279,7 +280,7 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/korea-stream.js') {
     // Lakes with islands: the only user of the polygon cutter, which stays out of the bundle with it.
     // the painted village, the mapped ground of a campus, the beaches and the ground of Jeju: they import nothing but the kit of public/nature
-    assert.deepEqual(imps, ['./earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', './shore-edits.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', './plaza-ground.js', '../structs/trackside/page.js', '../structs/roundabouts/index.js', '../structs/footways/page.js', './region-shops.js', '../structs/korea-tunnels.js', '../nature/deokjin-pond.js', '../nature/jeju-ground.js', '../nature/halla-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/ulsan-ground.js', '../mountains/ground.js', '../nature/mudeung-ground.js']);
+    assert.deepEqual(imps, ['./catalogue-layers.js', './earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', './shore-edits.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', './plaza-ground.js', '../structs/trackside/page.js', '../structs/roundabouts/index.js', '../structs/footways/page.js', './region-shops.js', '../structs/korea-tunnels.js', '../nature/deokjin-pond.js', '../nature/jeju-ground.js', '../nature/halla-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/ulsan-ground.js', '../mountains/ground.js', '../nature/mudeung-ground.js']);
     assert.equal(typeof (await import('../public/app-ext/earcut.js')).default, 'function');
   } else if (f === 'public/app-ext/crags.js' || f === 'public/app-ext/hyeongje-ground.js') {
     // Rock of the mountains: the one noise all of public/nature shares.

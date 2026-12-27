@@ -33,6 +33,19 @@ export async function openDirectory(action, options, io = { loadIndex, loadPage,
   if (!area) return state;
   const district = rows.find(([id]) => id === +area);
   if (!district) throw Error('Unknown district in province');
+  const [id, , categories] = checkedDistrict(index, labels, district);
+  if (!kind) return { ...state, district };
+  const category = categories.find(([key]) => key === kind);
+  if (!category) throw Error('Unknown category for district');
+  const table = districtLeaves(index.nearby[kind], category[2], category[3]);
+  const selected = { ...index, nearby: { [kind]: table } };
+  const result = await io.lookup(selected, { kind, area: id, pos, signal, assetUrl, query: '' }, io.loadPage);
+  signal.throwIfAborted();
+  if (result.rows.some(row => row[4] !== id)) throw Error('Mixed district rows');
+  return { ...state, district, category, result };
+}
+
+export function checkedDistrict(index, labels, district) {
   const [id, size, categories] = district;
   const kinds = new Set();
   let sum = 0;
@@ -46,13 +59,5 @@ export async function openDirectory(action, options, io = { loadIndex, loadPage,
     sum += n;
   }
   if (size !== sum) throw Error('Category count mismatch');
-  if (!kind) return { ...state, district };
-  const category = categories.find(([key]) => key === kind);
-  if (!category) throw Error('Unknown category for district');
-  const table = districtLeaves(index.nearby[kind], category[2], category[3]);
-  const selected = { ...index, nearby: { [kind]: table } };
-  const result = await io.lookup(selected, { kind, area: id, pos, signal, assetUrl, query: '' }, io.loadPage);
-  signal.throwIfAborted();
-  if (result.rows.some(row => row[4] !== id)) throw Error('Mixed district rows');
-  return { ...state, district, category, result };
+  return district;
 }
