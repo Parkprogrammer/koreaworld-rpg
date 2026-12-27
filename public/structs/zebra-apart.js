@@ -8,12 +8,13 @@ const DEPTH=1.8, STEP=.25, FAR=8, GAP=.4, HIT=.3;
 // How far two zebras (centre x z, across u v, half width w) reach into each other. Below zero they are apart.
 export function overlap(a,b) {
   const dx=b.x-a.x,dz=b.z-a.z;
-  let least=Infinity;
-  for(const q of [a,b])for(const [x,z] of [[q.u,q.v],[-q.v,q.u]]) {
-    const reach=[a,b].reduce((s,r)=>s+abs(r.u*x+r.v*z)*r.w+abs(r.u*z-r.v*x)*DEPTH,0);
-    least=min(least,reach-abs(dx*x+dz*z));
+  // Keep the summation order of the two projections on all four axes.
+  function reach(x,z) {
+    const span=abs(a.u*x+a.v*z)*a.w+abs(a.u*z-a.v*x)*DEPTH+
+      abs(b.u*x+b.v*z)*b.w+abs(b.u*z-b.v*x)*DEPTH;
+    return span-abs(dx*x+dz*z);
   }
-  return least;
+  return min(reach(a.u,a.v),reach(-a.v,a.u),reach(b.u,b.v),reach(-b.v,b.u));
 }
 const crossing=(a,b,limit)=>abs(a.y-b.y)<1.5 && abs(a.u*b.u+a.v*b.v)<.97 && overlap(a,b)>limit;
 
@@ -85,13 +86,21 @@ export function separateZebras(road,first,end,cutEnd) {
       if(code!==0 && code!==1 && code<10)continue;
       if(abs(p[a]-near.x)>R+60 || abs(p[a+2]-near.z)>R+60)continue;
       const b=3*idx[m+1],c=3*idx[m+2];
-      if(max(p[a],p[b],p[c])>near.x-R && min(p[a],p[b],p[c])<near.x+R &&
-         max(p[a+2],p[b+2],p[c+2])>near.z-R && min(p[a+2],p[b+2],p[c+2])<near.z+R)list.push([a,b,c,code]);
+      const x0=min(p[a],p[b],p[c]),x1=max(p[a],p[b],p[c]);
+      const z0=min(p[a+2],p[b+2],p[c+2]),z1=max(p[a+2],p[b+2],p[c+2]);
+      if(!(x1>near.x-R && x0<near.x+R && z1>near.z-R && z0<near.z+R))continue;
+      // Up to two barycentric weights may be -1e-6 at a shared edge.
+      // Keep that fringe in the box, with room for roundoff on thin faces.
+      const margin=3e-6*max(1,x1-x0,z1-z0);
+      list.push({a,b,c,code,x0:x0-margin,x1:x1+margin,z0:z0-margin,z1:z1+margin});
     }
     // Height of the top carriageway face at a point, near the given height.
     return (x,z,y,open)=>{
       let top,walk;
-      for(const [a,b,c,code] of list) {
+      for(let i=0;i<list.length;i++) {
+        const face=list[i];
+        if(x<face.x0 || x>face.x1 || z<face.z0 || z>face.z1)continue;
+        const {a,b,c,code}=face;
         if(code===1 && !open)continue;
         const bx=p[b]-p[a],bz=p[b+2]-p[a+2],cx=p[c]-p[a],cz=p[c+2]-p[a+2],det=bx*cz-bz*cx;
         const q=((x-p[a])*cz-(z-p[a+2])*cx)/det,r=(bx*(z-p[a+2])-bz*(x-p[a]))/det;
