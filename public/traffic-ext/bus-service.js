@@ -360,7 +360,8 @@ export function createBusService({ origin, get }) {
       const [x, z] = point(e, s), far = hypot(x - px, z - pz); if (far > RING[1]) return;
       let c = want && p.stop.get(want);
       while (c && c.a <= a) c = c.nextVisit;
-      const wait = c && takes(p, c) ? (c.a - a) / 5.5 : Infinity;
+      // Frequent service balances the whole fleet, including arrivals. Boarding still checks takes().
+      const wait = c && (!real || takes(p, c)) ? (c.a - a) / 5.5 : Infinity;
       const soon = p.coach && calling(p, a); if (p.coach && !soon && p.end && a > p.calls.at(-1).a) return; // 이미 종점에 닿은 고속버스는 새로 내보내지 않는다
       cand.push({ key, k, e, s, i, x, z, far, wait, d, soon });
     }, p.calls[0].d - p.calls[0].a, p.calls.at(-1).d + LEAD));
@@ -369,7 +370,7 @@ export function createBusService({ origin, get }) {
   }
   const holding = (a, e) => {
     const p = runs.has(a) && passes[a.krt], c = p && e && visit(p, e, a.kri ?? 0);
-    return !!c && takes(p, c);
+    return !!c && (!real || takes(p, c));
   };
 
   /** 0.5초마다: 버스 시계, 노선 밖으로 나간 버스 거두기, 정류장에서 기다리는 사람 앞으로 올 버스의 자리 비우기 */
