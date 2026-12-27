@@ -21,7 +21,7 @@ const WHITE = 0xd2d2cd, GREY = 0x9ba2a5, FRAME = 0xb9c0c2, STONE = 0xaeaaa1, PAL
 const rect = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
 /** Local +z faces the town, +x runs south-east along the tracks. */
-export function jungang(L) {
+function buildJungang(L) {
   const { b, d } = L, low = -9, H = 14, X0 = -41.3, X1 = 34.2, ZB = -9.8, lit = (c, r) => r < 3 && (c * 5 + r * 3) % 7 < 2;
   const glass = (p, q, y0, y1, o = {}) => { const e = edge(p, q, 1); e.quad(b, 0, e.len, low, y0, .02, STONE); curtain(L, e, 0, e.len, y0, y1, { step: 1.8, rows: 5, glass: 0x7b949e, frame: FRAME, depth: 0, major: 4, lit, ...o }); fin(b, e, 0, e.len, y1, H + .8, 0, .35, WHITE); return e; };
   // Preserve the original stepped plan and roofs. The town-facing
@@ -119,9 +119,9 @@ function nightWash(prim) {
   mat.getEmissiveTextureInfo().setMagFilter(9729).setMinFilter(9729);
 }
 
-export async function writeJungang() {
+export async function jungang() {
   const model=createLeveled({emissive:[1,.94,.83],matte:{rough:.72,metal:.09}});
-  jungang(model);
+  buildJungang(model);
   wind(model);
   const dir=mkdtempSync(join(tmpdir(), 'jungang-glb-'));
   try {
