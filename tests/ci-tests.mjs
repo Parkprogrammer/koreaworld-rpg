@@ -92,6 +92,11 @@ for (const [file, checks] of [
   const { selected } = plan([file]);
   for (const name of checks) assert.ok(selected.has(name + '.mjs'), file + ' needs ' + name);
 }
+// Each source can move a discovery marker without touching the marker file.
+for (const source of ['data/port-boats.bin', 'traffic-ext/bike-paths.json', 'props/market-arcades.js',
+  'journey/night-market.js', 'props/ports.json', 'journey/metro-data.js']) {
+  assert.ok(plan(['public/' + source]).selected.has('local-legends.mjs'), source);
+}
 const searchBody = plan(['public/app-ext/search.js']);
 assert.equal(searchBody.areas, 'screens');
 assert.ok(searchBody.ui && searchBody.selected.has('search.mjs') && searchBody.selected.has('search-teleport.mjs'));
