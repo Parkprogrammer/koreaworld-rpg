@@ -7,7 +7,7 @@ export const labels = {
   pharmacy: '약국', clinic: '의원',
   rail: '기차역', monument: '국가유산', tree: '보호수',
   board: '읍면 안내판', machinery: '농기계 임대소',
-  hamlet: '마을 어귀', mill: '떡방앗간과 정미소 간판', fuel: '주유소 간판',
+  hamlet: '마을 어귀', mill: '떡방앗간과 정미소 간판', fuel: '주유소 간판', grocer: '동네 슈퍼 간판',
   fishery: '낚시터 (2017~2020 자료)', restroom: '공중화장실 (2017~2020 자료)'
 };
 

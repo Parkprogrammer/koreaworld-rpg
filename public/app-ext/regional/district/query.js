@@ -13,6 +13,8 @@ const categories = new Map(Object.entries(labels).map(([kind, text]) =>
 for (const [text, kind] of Object.entries({
   체육시설: 'sport', 체육관: 'sport', 문화시설: 'civic', 주민시설: 'civic',
   sports: 'sport', civic: 'civic', communitycenter: 'civic',
+  슈퍼: 'grocer', 수퍼: 'grocer', 슈퍼마켓: 'grocer', 수퍼마켓: 'grocer', 동네슈퍼: 'grocer',
+  grocery: 'grocer', groceryshop: 'grocer', supermarket: 'grocer',
   주유소: 'fuel', 방앗간: 'mill', 안내판: 'board', 농기계임대소: 'machinery',
   gasstation: 'fuel', mill: 'mill', protectedtree: 'tree', villagegate: 'hamlet',
   정류장: 'bus', 버스정류소: 'bus', 철도역: 'rail', 화장실: 'restroom',
