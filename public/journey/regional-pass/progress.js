@@ -44,6 +44,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
     const en = english(), cargo = category === 'delivery';
     if (index+1 === route.stops.length) {
       done.add(route.id);
+      if (done.size>500) done.delete(done.values().next().value);
       saved.passStamps = [...done];
       stop();
       const end = cargo ? (en?'Delivered':'배송 완료') : (en?'Completed':'완주');
