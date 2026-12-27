@@ -6,6 +6,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { decodeTerrainOverview, decodeTerrainTile, decodeChunk, ROOF_PALETTE, RFLAG_BRIDGE } from '../src/chunk-format.js';
+import { setHanRiverData } from '../src/hanriver.js';
+import { lowTiles } from '../src/streamer.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
 
@@ -298,5 +300,20 @@ for (const [nm, x, z, ux, uz, w, y] of GJ) {
   assert.ok(typeof nm == 'string' && nm.length > 1 && nm.length < 30, `gantry name ${nm}`);
   assert.ok(Number.isFinite(x) && Number.isFinite(z) && Math.abs(Math.hypot(ux, uz) - 1) < .01 && w >= 3 && w <= 28, `gantry ${nm}`);
   assert.ok(y === null || (y > -20 && y < 900), `gantry y ${nm} ${y}`);
+}
+// The mouths of the underpasses at the river stand on the ground the game draws, not on the stored tiles (up to 7 m higher there).
+execFileSync(process.execPath, [path.join(ROOT, 'scripts/refit-underpasses.mjs'), '--check'], { stdio: 'pipe' });
+{
+  // The road worker gets those banks as `low`. The walls at the mouth of Magok underpass begin 1 m over the path there, not metres higher.
+  setHanRiverData(JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/han-river.json'), 'utf8')));
+  const it = items.find(i => i.t == 8 && i.nm === '마곡나들목'), [x, z] = it.P[0], tx = Math.floor(x / 500), tz = Math.floor(z / 500);
+  const demBuf = ab(path.join(CH, `height_${Math.floor(tx / 2)}_${Math.floor(tz / 2)}.bin`));
+  const top = low => {
+    self.onmessage({ data: { type: 'build', id: 3, key: `${tx},${tz}`, lod: 'near', buffer: ab(path.join(CH, `c_${tx}_${tz}.bin`)), demBuf, low } });
+    return new Promise(r => setTimeout(r, 50)).then(() => { assert.equal(lastMsg.type, 'built', lastMsg.message); const p = lastMsg.road.pos; let y = -1e9; for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x, p[i + 2] - z) < 3) y = Math.max(y, p[i + 1]); return y - it.Y[0]; });
+  };
+  const high = await top(null), low = await top(lowTiles([demBuf]));
+  assert.ok(high > 4, `the stored ground raises the walls here ${high}`);
+  assert.ok(low > .9 && low < 3, `walls at the mouth of Magok underpass ${low.toFixed(1)} m over the path`);
 }
 console.log(`[PASS] road-structures: ${cnt(4)} underpasses, ${items.filter(i => i.nm).length} names, ${cnt(0)} footbridge decks, ${cnt(1)} stairs, ${cnt(2)} tunnels, ${walk} worker decks walkable, ${GJ.length} junction gantries, ${graph.edges.filter(e => e.tun).length} traffic edges through tunnels, ${(buf.byteLength / 1024).toFixed(1)} KB`);

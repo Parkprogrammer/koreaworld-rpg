@@ -13,12 +13,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { decodeTerrainTile } from '../src/chunk-format.js';
+import { hanGround } from './lib/han-ground.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), FILE = path.join(ROOT, 'public/data/road-structures.bin'), CHECK = process.argv.includes('--check');
-const { floor, hypot, max, min, round, abs } = Math, tiles = new Map();
-const at = (x, z) => { const k = floor(x / 1000) + '_' + floor(z / 1000); if (!tiles.has(k)) tiles.set(k, decodeTerrainTile(fs.readFileSync(path.join(ROOT, `public/chunks/height_${k}.bin`)))); const t = tiles.get(k); return t.heights[(z - t.z0) / 10 * t.n + (x - t.x0) / 10]; };
-const ht = (x, z) => { const a = floor(x / 10) * 10, b = floor(z / 10) * 10, u = (x - a) / 10, v = (z - b) / 10; return (at(a, b) * (1 - u) + at(a + 10, b) * u) * (1 - v) + (at(a, b + 10) * (1 - u) + at(a + 10, b + 10) * u) * v; };
+const { floor, hypot, max, min, round, abs } = Math;
+// The ground as the game draws it: by the river it slopes down to the water, up to 7 m below the stored tiles, and the mouths there hung in the air.
+const { ground: ht } = hanGround(ROOT);
 
 // read
 const b = fs.readFileSync(FILE), items = []; let o = 8;

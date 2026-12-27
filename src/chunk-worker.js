@@ -1012,7 +1012,7 @@ self.onmessage = async ({ data: m }) => {
     const { tx, tz } = m.ch = decodeChunk(m.buffer), [x,z] = PROFILE[6][0];
     if (m.roofParts || tx === x && tz === z) m.structures = await import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url));
     activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(b => b).map(b => decodeTerrainTile(b, 1));
-    activeTiles.low = m.low;
+    ht.low = activeTiles.low = m.low;
     const [res, tr] = buildChunkMesh(m);
     if (I.ready) finish?.(res, tr);
     self.postMessage({ type: 'built', id, key, ...res }, tr);

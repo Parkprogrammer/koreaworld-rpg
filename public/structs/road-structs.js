@@ -153,6 +153,14 @@ export function sill(ep, h = ht) {
   return mid + max(0, min(.5, up - .15 - mid));
 }
 
+// The ground as drawn: the banks of the Han slope down to the water, metres below the stored tiles (ht.low: src/chunk-worker.js).
+// Split as dry cells are, cells at the water's edge may differ by centimetres.
+const bankHt = (x, z) => {
+  const t = ht.low?.find(t => t.tx === Math.floor(x / 1000) && t.tz === Math.floor(z / 1000)); if (!t) return ht(x, z);
+  const a = (x - t.x0) / t.cell, b = (z - t.z0) / t.cell, H = t.heights, o = Math.floor(b) * t.n + Math.floor(a), u = a % 1, v = b % 1, p = H[o + 1], q = H[o + t.n];
+  return u + v <= 1 ? H[o] + (p - H[o]) * u + (q - H[o]) * v : H[o + t.n + 1] * (u + v - 1) + q * (1 - u) + p * (1 - v);
+};
+
 export function mk(I, b, h) {
   box = b; ht = h; TB = I.tables; han = I.hanBridges || [];
   PAVED = [TB[4][6].map(v => v ** 2.2), 1, 0, 0, 1, 3];
@@ -1460,7 +1468,7 @@ function build(items, ch, [B, ways], rg) {
   };
   // 보행 지하보도 (type 8): 화강석 바닥, 계단 디딤판, 열린 구덩이는 땅 위 1 m 난간벽과 손잡이, 덮인 통로는 타일 벽, 천장, 조명, 입구 윗벽
   const pedTube = (P, Y, W) => {
-    const [Q, Hs] = dense(P, Y, 1), G = Q.map(p => ht(...p)), h2 = W / 2, GR = [.46, .44, .41], runs = [];
+    const [Q, Hs] = dense(P, Y, 1), G = Q.map(p => bankHt(...p)), h2 = W / 2, GR = [.46, .44, .41], runs = [];
     let a = -1;
     for (let i = 1; i <= Q.length; i++) {
       const ok = i < Q.length && inCh([(Q[i][0] + Q[i - 1][0]) / 2, (Q[i][1] + Q[i - 1][1]) / 2]);
