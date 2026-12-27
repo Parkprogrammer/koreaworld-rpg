@@ -108,7 +108,7 @@ export function createHelp({ room, st, P, G = () => globalThis.__game, body = {}
     return best;
   }
   const foot = b => [b.x - sin(b.yaw) * (BED / 2 + .67), b.z - cos(b.yaw) * (BED / 2 + .67)];
-  function push(a, b, back = 1) { if (a.down) { a.hold = null; return; } const [x, z] = foot(b), s = BED / 2 + .17; a.hold = { x, z, y: site.floor(x, z), yaw: b.yaw, v: b.v * back }; a.act('push_bed', { arg: { p: a.local(b.x - sin(b.yaw) * s, b.y + b.h + .08, b.z - cos(b.yaw) * s) } }); }
+  function push(a, b, back = 1) { if (a.down) { a.hold = null; return; } const [fx, fz] = foot(b), at = { x: fx, z: fz }, s = BED / 2 + .17; site.clear?.(at); const { x, z } = at; a.hold = { x, z, y: site.floor(x, z), yaw: b.yaw, v: b.v * back }; a.act('push_bed', { arg: { p: a.local(b.x - sin(b.yaw) * s, b.y + b.h + .08, b.z - cos(b.yaw) * s) } }); }
   function drawBed(j) { const { b } = j; b.kit.o.position.set(b.x, b.y, b.z); b.kit.o.rotation.y = b.yaw; b.kit.set(b.h); if (j.loaded) bedded(j, { x: b.x, y: b.y + b.h + .035, z: b.z, yaw: b.yaw + PI }); if (b.v > .15) { const p = world(b.x, b.y, b.z); globalThis.__koopSfx?.hold?.('bed_roll', .3 * min(1, b.v / 1.6), p.x, p.z, { rate: .9, far: 30 }); } }
   function* roll(j, x, z, yaw, limit = 25) { const { a, b } = j; b.go(x, z, { speed: 1.35, near: .14, face: yaw }); for (let t = 0; t < limit; t += j.dt) { b.step(j.dt); push(a, b); drawBed(j); if (b.at && (yaw == null || abs(wrap(yaw - b.yaw)) < .08)) return true; yield; } b.stop(); return false; }
   function* lower(j, from, to) { for (let t = 0; t < 1.1; t += j.dt) { j.b.h = mix(from, to, ease(t / 1.1)); push(j.a, j.b); drawBed(j); yield; } j.b.h = to; drawBed(j); }
@@ -127,7 +127,7 @@ export function createHelp({ room, st, P, G = () => globalThis.__game, body = {}
     m.o.visible = true; j.in = true; speak(m, pick(SAY.come, serial >> 1)); if (wheels) yield* wait(j, .8);
     a.o.visible = true; let q = trunk(e), k = kneel(q, at);
     if (wheels) {
-      const kit = createStretcher(T3(), mat), b = j.b = Object.assign(createWalker(crew.env, { r: .3, wide: .42, turnRate: 3, turnMax: 1.4 }), { x: at.x, z: at.z, y: site.floor(at.x, at.z), yaw: at.yaw, h: HIGH, kit }); show(kit.o); drawBed(j);
+      const kit = createStretcher(T3(), mat), b = j.b = Object.assign(createWalker(crew.env, { r: .3, wide: .8, turnRate: 3, turnMax: 1.4 }), { x: at.x, z: at.z, y: site.floor(at.x, at.z), yaw: at.yaw, h: HIGH, kit }); show(kit.o); drawBed(j);
       const d = dock(q, e, k.s); j.also = (function* () { yield* roll(j, d.x, d.z, d.yaw); j.beside = true; for (; !j.done;) { push(a, b); drawBed(j); yield; } })();
     } else { const [x, z] = beside(q, 0, 0, -1.35), c = beside(q, 0, 0, -.7); j.also = (function* () { yield* wait(j, 1); yield* walk(j, a, x, z, { speed: HURRY, near: .15, face: c }); j.beside = true; for (; !j.done;) { yield; } })(); }
     if (!wheels) k = { s: 1, p: beside(q, 1, .5, .3) };

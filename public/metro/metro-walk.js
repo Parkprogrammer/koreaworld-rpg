@@ -893,10 +893,10 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
         seats:[-9.6,t.opposite?9.6:4.8].map(x=>[x-1.5,0,x+1.5,.8])};
     }
     if(t.z<path.hall) return null;
-    const rows=(t.station.hub?.plan?.rows ?? 1)-1, m=path.mouth, gate=path.gate-path.hall;
+    const m=path.mouth, gate=path.gate-path.hall;
     return {kind:'gates',scene,at:path.frame(path.hall+.01),half:t.room.half,gate,landing:path.landing-path.hall,out,
       mouth:{x:m.x,z:m.side===2?gate-1.3:m.z-path.hall,side:m.side},
-      benches:t.station.hub?.plan ? [-1,1].map(s=>[s<0?-9.3:5.1,gate-3.54-rows*1.31,s<0?-5.1:9.3,gate-2.9]) : []};
+      benches:t.room.layout?.solids ?? []};
   }
   function place(t,x,z,height,out) {
     const frame=t.ride ? shift({...t.ride.pose,yaw:t.yaw},0,z-t.path.edge-1.7) : t.path.frame(z);

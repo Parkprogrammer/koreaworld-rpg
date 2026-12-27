@@ -5,10 +5,13 @@ import * as THREE from 'three';
 import { createRoom } from '../public/npc/room-reacts.js';
 import { createHelp, LINES, TIME } from '../public/npc/room-help.js';
 import { createCrowd } from '../public/metro/metro-passengers.js';
+import { railNetwork } from '../public/metro/intercity.js';
+import { railLayout } from '../public/metro/rail-layout.js';
 import { siteOf, along, long } from '../public/npc/room-sites.js';
 import { casualties as CA } from '../public/life/casualties.js';
 import { CITY, FLOOR } from '../public/traffic-ext/bus-interior.js';
 
+const HALLS = ['부산', '울산', '동탄', '전의'];
 const dt = 1 / 30, hy = Math.hypot, tick = () => new Promise(ok => setImmediate(ok));
 const { calls } = globalThis.T_ = { calls: [] }; // vehicles asked for
 function world(kind, info, o = {}) {
@@ -55,6 +58,14 @@ const SHOP = () => ({ kind: 'shop', o: { x: 100, y: 5, z: -40 }, W: 9, D: 10, so
 // 3. the hall of a station with its gates, and a platform
 { const at = { x: 5, y: -5, z: 9, yaw: .7 }, gates = () => ({ kind: 'gates', at, half: 12, gate: 10, landing: 14, mouth: { x: 12, z: 4, side: 1 } }), S = siteOf(gates()), e = S.entry(); assert.ok(e.x < 12 && Math.abs(e.yaw + Math.PI / 2) < .01); assert.equal(S.rail([3, 4], [-4, 5]), null); assert.deepEqual(S.rail([3, 4], [1, 13]).map(p => p[0]), [3, 0, 0, 1]);
   for (const [info, z] of [[gates, 12.6], [() => ({ kind: 'platform', at, wide: 16, deep: 4, seats: [[-11, 0, -8, .8]] }), 2.4]]) { const w = world('station', info); w.add(2, z - .4, { platform: true }); w.me.z = z - .8; const q = await w.fell(0, z); q.platform = true; assert.ok(await w.run(150, () => w.room.people.get(q).away), 'station ' + z); } }
+// 3b. a waiting hall of the main line (metro/rail-layout.js): round the seats, shops and columns to somebody lying anywhere, never through them
+{ const { stations } = railNetwork({ lat: 37.5665, lon: 126.978, kx: 88000, kz: 111000 }), at = { x: 0, y: 0, z: 0, yaw: 0 };
+  for (const name of HALLS) {
+    const s = stations.find(s => s.name === name), { plan } = s.hub, half = plan.width / 2, L = railLayout(s, { half, mouths: plan.doors.map(x => ({ x })) }, plan.depth, 0), free = (x, z) => !L.solids.some(([a, b, c, d]) => x > a - .6 && x < c + .6 && z > b - .6 && z < d + .6);
+    for (const [fx, fz] of [[-.6, .75], [.5, .5]]) {
+      let x = half * fx, z = plan.depth * fz; for (let k = 0; !free(x, z) && k < 400; k++) { x = half * fx + Math.sin(k) * k * .02; z = plan.depth * fz + Math.cos(k) * k * .02; }
+      const w = world('station', () => ({ kind: 'gates', at, half, gate: plan.depth, landing: plan.depth + 4, mouth: { x: plan.doors[0], z: 0, side: 0 }, benches: L.solids })); w.add(x + 1, z, { platform: true }); Object.assign(w.me, { x, z: z - .8 }); const q = await w.fell(x, z); let inside = 0;
+      assert.ok(await w.run(200, () => { for (const m of crewOf(w)) if (m.o.visible && L.solids.some(([a, b, c, d]) => m.x > a + .1 && m.x < c - .1 && m.z > b + .1 && m.z < d - .1)) inside++; return w.room.people.get(q).away; }), name + ' ' + [x, z].map(v => v.toFixed(1))); assert.equal(inside, 0, name + ' through furniture ' + inside); w.room.end(); } } }
 // 4. a train that moves: they get on at a stop, never through closed doors, look after the patient on the way and get off at a later one
 {
   const cycle = 40, info = t => ({ kind: 'train', door: x => Math.round(x / 4.8) * 4.8, now: () => ({ at: { x: t.x || 0, y: 0, z: 0, yaw: Math.PI / 2 }, open: t.s % cycle < 9, turned: Math.floor(t.s / cycle) % 3 === 2 }) });

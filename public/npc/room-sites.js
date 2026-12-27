@@ -8,6 +8,7 @@
 //     frame(M)               writes the 16 numbers of the matrix. fixed: they never change
 //     entry(P)               { x, z, yaw } the door they come in by, looking inwards
 //     push(p, r)             out of walls and furniture, true if it moved
+//     clear(p)               out of the furniture alone: who pushes the stretcher may still be in the doorway
 //     floor(x, z)            height there
 //     rail(from, to)         the way in an aisle or through the ticket gates, [[x, z], ...]. Without it people find their own way
 //     narrow                 no room for a wheeled stretcher: the patient is carried on a sheet
@@ -31,13 +32,14 @@ export function nudged(hit, p) {
   for (let d = .1; d < 1; d += .1) for (let k = 0; k < 12; k++) { const x = p.x + sin(k * PI / 6) * d, z = p.z + cos(k * PI / 6) * d; if (!hit(x, z)) { p.x = x; p.z = z; return true; } }
   return true;
 }
+const OPEN = [-1e6, -1e6, 1e6, 1e6]; // no walls
 const tidy = L => L.filter((p, i) => !i || hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) > .02);
 
 const SITES = {
   // One room with a door at +Z. info: { o: { x, y, z }, W, D, solid, door }
   shop({ o, W, D, solid, door }) {
     const wall = [-W / 2, -D / 2, W / 2, D / 2];
-    return { fixed: true, frame: M => write(M, o.x, o.y, o.z, 0), entry: () => ({ x: door[0], z: min(door[1], D / 2 - .5), yaw: PI }), push: (p, r) => boxed(solid, wall, p, r), floor: () => 0 };
+    return { fixed: true, frame: M => write(M, o.x, o.y, o.z, 0), entry: () => ({ x: door[0], z: min(door[1], D / 2 - .5), yaw: PI }), push: (p, r) => boxed(solid, wall, p, r), clear: p => boxed(solid, OPEN, p, .2), floor: () => 0 };
   },
   // A hall with a plan of its own. info: { o, hit(x, z, y), level(x, z, y), exits, y }
   hall({ o, hit, level, exits, y }) {
@@ -53,7 +55,7 @@ const SITES = {
     const wall = z => z > gate ? [-4.4, gate - 2, 4.4, landing] : [-half + .1, .1, half - .1, gate + 2], lane = p => abs(p.z - gate) < 1.1;
     const push = (p, r) => { if (lane(p)) { const x = p.x; p.x = max(-.25, min(.25, x)); return p.x !== x; } return boxed(benches, wall(p.z), p, r); };
     const through = (a, b) => (a[1] - gate) * (b[1] - gate) < 0, s = mouth.side;
-    return { fixed: true, frame: M => write(M, at.x, at.y, at.z, at.yaw), push, floor: () => 0,
+    return { fixed: true, frame: M => write(M, at.x, at.y, at.z, at.yaw), push, clear: p => boxed(benches, OPEN, p, .2), floor: () => 0,
       entry: () => ({ x: mouth.x - (s === 2 ? 0 : s * .7), z: mouth.z + (s === 2 ? -.7 : s ? 0 : .7), yaw: s === 2 ? PI : s ? -s * PI / 2 : 0 }),
       rail: (a, b) => through(a, b) ? tidy([a, [0, a[1] < gate ? gate - 1.5 : gate + 1.5], [0, a[1] < gate ? gate + 1.5 : gate - 1.5], b]) : null };
   },
