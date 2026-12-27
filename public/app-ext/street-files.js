@@ -167,6 +167,7 @@ metro/metro-finish.js
 metro/metro-fittings.js
 metro/metro-grades.js
 metro/metro-hall-fits.js
+metro/metro-hall-look.js
 metro/metro-hall.js
 metro/metro-passengers.js
 metro/metro-path.js
@@ -201,6 +202,7 @@ nature/index.js
 nav/nav.js
 npc/ambient-crowd.js
 npc/ambient-events.js
+npc/anybody.js
 npc/audience-wave.js
 npc/bond-greeting.js
 npc/bridge-walks.js
@@ -371,6 +373,10 @@ props-ext/sign-extras.js
 props-ext/small-parks-seoul.js
 props-ext/speed-humps.js
 props-ext/speed-signs.js
+props-ext/stall-field.js
+props-ext/stall-models.js
+props-ext/stall-pictures.js
+props-ext/stall-rules.js
 props-ext/station-halls.js
 props-ext/stop-signs.js
 props-ext/street-clear.js
@@ -378,6 +384,7 @@ props-ext/street-clutter.js
 props-ext/street-flags.js
 props-ext/street-kiosks.js
 props-ext/street-trees.js
+props-ext/town-stalls.js
 props-ext/train-models-itx.js
 props-ext/train-models.js
 props-ext/tree-lights.js
