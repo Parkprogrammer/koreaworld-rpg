@@ -52,7 +52,7 @@ if (parentPort) {
     for(let i=0; i<2000&&!fn(); i++) {tick(); await wait(6);}
     assert.ok(fn(),'coast did not settle');
   };
-  const names=()=>scene.children.flatMap(m=>m.userData.sections?.map(k=>'line'+k) ?? [m.name.slice(6)]).sort();
+  const names=()=>scene.children.flatMap(m=>m.userData.sections?.map(k=>k==='silo'?k:'line'+k) ?? [m.name.slice(6)]).sort();
   let peak=0, bytes=0;
   async function expect(...ids) {
     const want=ids.sort().join();
@@ -137,12 +137,81 @@ if (parentPort) {
     along(red,museum,649); await expect('museum','oasis');
     go(37.312811,126.609269);
     await expect('sihwa');
+    // The two seats and the hedge behind them share one ground-level
+    // outline. Identify it separately from the original 40 tower walls.
+    const row=owner.extra.filter(w=>w.x0<pos.x-7.82&&w.x1>pos.x-7.82
+      &&w.z0<pos.z+31.13&&w.z1>pos.z+31.13);
+    assert.equal(row.length,1,'one bench row by the tactile path');
+    const {pts,top,low}=row[0];
+    const sides=[0,2].map(i=>Math.hypot(pts[i]-pts[i+2],pts[i+1]-pts[i+3])).sort((a,b)=>a-b);
+    assert.ok(Math.abs(sides[0]-1.96)<.01&&Math.abs(sides[1]-3.9)<.01,'bench and hedge footprint');
+    assert.ok(low<level&&Math.abs(top-level-.89)<.01,'seats on the surveyed ground');
+    assert.equal(owner.extra.length-row.length,40);
+    const yaw=Math.atan2(34,76.6), c=Math.cos(yaw), s=Math.sin(yaw);
+    const benchPush=depth=>{
+      const u=-20.35+.6*1.04+.8*depth, v=24.85-.8*1.04+.6*depth;
+      const x=pos.x+c*u+s*v, z=pos.z-s*u+c*v, p=new THREE.Vector3(x,level,z);
+      owner.push(p,.35,level+.5);
+      return Math.hypot(p.x-x,p.z-z);
+    };
+    assert.ok(benchPush(-.48)>.1);
+    assert.equal(benchPush(-.78),0);
     // The upper glass wall follows the three roof sections over the plaza.
-    assert.equal(owner.extra.length,40);
     assert.equal(owner.solids.list.length,1);
     assert.equal(owner.solids.list[0].parts.length,43);
     g.st.metro={}; tick(); gone();
+    assert.equal(benchPush(-.48),0);
     g.st.metro=null;
+    // A sculpture can have only walls. A terrace has an extra floor owner.
+    for (const [id, a, b, range] of [
+      ['gagwonsa', 36.835157, 127.19688, 340],
+      ['udo-light', 33.49295, 126.966, 420],
+    ]) {
+      const center=[a,b];
+      along(center,red,range+1); await expect();
+      along(center,red,range-1); await expect(id);
+      const model=scene.children[0];
+      assert.ok(owner.extra.length);
+      assert.equal(owner.solids.list.length,id==='udo-light' ? 1 : 0);
+      along(center,red,range+124); await expect(id);
+      assert.equal(scene.children[0],model);
+      along(center,red,range+126); await expect(); gone();
+      go(a,b); await expect(id);
+      assert.notEqual(scene.children[0],model);
+      g.st.metro={}; tick(); gone();
+      g.st.metro=null;
+    }
+    for (const [id,lat,lon,r] of [
+      ['jangtae',36.217786,127.337302,520],
+      ['darang',34.72738328,127.895978292,635],
+    ]) {
+      const hill=[lat,lon];
+      along(hill,red,r+1); await expect();
+      along(hill,red,r-1); await expect(id);
+      assert.equal(owner.solids.list.length,1);
+      const first=scene.children[0];
+      along(hill,red,r+124); await expect(id);
+      assert.equal(scene.children[0],first);
+      along(hill,red,r+126); await expect(); gone();
+      go(...hill); await expect(id);
+      assert.notEqual(scene.children[0],first);
+      if (id==='darang') {
+        assert.equal(owner.solids.list[0].parts.length,165);
+        const [x,z]=[pos.x,pos.z];
+        const before=sent;
+        g.streamer.terrainHeightAt=(u,v)=>level+(u<x&&v<z?5:0);
+        tick(); gone();
+        for(let n=0;n<15;n++) tick();
+        assert.equal(sent,before,'hold all four terraces for a matching surface');
+        g.streamer.terrainHeightAt=()=>level+5;
+        tick(); await expect(id);
+        assert.equal(owner.solids.list.length,1);
+        assert.equal(scene.children[0].position.y,level+5);
+        delete g.streamer.terrainHeightAt;
+      }
+      g.st.metro={}; tick(); gone();
+      g.st.metro=null;
+    }
     const inlet=[37.39644615,126.7390031];
     go(...inlet);
     const arrival=()=>[0,0,performance.now(),'search',pos.x,pos.z];
@@ -169,20 +238,113 @@ if (parentPort) {
     go(...inlet); await expect('sorae');
     g.st.metro={}; tick(); gone();
     g.st.metro=null;
+    const library=[35.84909482,127.12333331];
+    along(library,red,521); await expect();
+    along(library,red,519); await expect('yeonhwajeong');
+    const firstCourt=scene.children[0];
+    assert.equal(owner.solids.list.length,1);
+    along(library,red,644); await expect('yeonhwajeong');
+    assert.equal(scene.children[0],firstCourt);
+    along(library,red,646); await expect(); gone();
+    go(...library); await expect('yeonhwajeong');
+    assert.notEqual(scene.children[0],firstCourt);
+    g.st.metro={}; tick(); gone();
+    g.st.metro=null;
+    // Three mills share one packet. The wetland and the old railway
+    // retire before each other, including the margin on the way back.
+    const marsh=[37.409625,126.74714];
+    along(marsh,inlet,371); await expect();
+    along(marsh,inlet,369); await expect('windmills');
+    assert.equal(owner.solids.list[0].parts.length,3);
+    assert.equal(owner.extra.length,12);
+    const tower=scene.children[0];
+    along(marsh,inlet,494); await expect('windmills');
+    assert.equal(scene.children[0],tower);
+    along(marsh,inlet,496); await expect();
+    go(...inlet); await expect('sorae');
+    go(...marsh); await expect('windmills');
+    assert.notEqual(scene.children[0],tower);
+    g.st.metro={}; tick(); gone();
+    g.st.metro=null;
+    const pier=[37.3938862015903,126.733752629943];
+    // Enter from a tile showing sea. Catch just the quay when it arrives.
+    go(...pier);
+    pos.y=0;
+    g.streamer.terrainHeightAt=()=>level+4;
+    g.heightAt=()=>0;
+    await expect('shrimp');
+    assert.equal(pos.y,scene.children[0].position.y);
+    assert.equal(owner.solids.list[0].parts.length,50);
+    {
+      const a=Math.atan2(326.7,287.8), c=Math.cos(a), s=Math.sin(a);
+      const x=pos.x-3.395*c-2.62*s, z=pos.z+3.395*s-2.62*c;
+      assert.ok(Math.abs(owner.solids.top(x,z,pos.y+3)-pos.y-2.85)<.001);
+      assert.ok(Math.abs(owner.solids.top(x,z,Infinity)-pos.y-5.7)<.001);
+    }
+    delete g.streamer.terrainHeightAt;
+    g.heightAt=()=>level;
+    along(pier,inlet,210); await expect('sorae','shrimp');
+    go(...inlet); await expect('sorae');
+    along(inlet,pier,235); await expect('sorae','shrimp');
+    go(...pier); await expect('sorae','shrimp');
+    g.st.metro={}; tick(); gone();
+    g.st.metro=null;
+    const skin={position:pos.clone(), visible:false};
+    const building={nearLoaded:true, nearGroup:skin};
+    let queried=0;
+    g.ensureLandmarks=async()=>({get: name=>{
+      assert.equal(name,'songdo-tri-bowl');
+      queried++; return building;
+    }});
+    go(37.39429,126.63484); skin.position.copy(pos); skin.position.y=2;
+    pos.x-=9.4; pos.z+=30; pos.y=-1; level=.4;
+    await until(()=>queried>0); gone();
+    const requests=sent;
+    skin.visible=true; tick();
+    assert.equal(pos.y,2.42);
+    assert.equal(owner.solids.list[0].parts.length,2);
+    assert.equal(owner.extra.length,0);
+    skin.position.y=3; tick(); assert.equal(pos.y,3.42);
+    skin.visible=false; tick(); gone();
+    g.st.onGround=false; pos.y=1.8;
+    skin.visible=true; tick();
+    assert.equal(pos.y,1.8);
+    g.st.onGround=true;
+    g.st.metro={}; tick(); gone();
+    assert.equal(sent,requests,'the old landmark needs no other mesh');
+    g.st.metro=null;
     go(...stage); await expect('wolmi',...island);
     assert.equal(g.streamer.collider.solids.list.length,1);
     along(stage,east,589); await expect('wolmi',...island);
-    along(stage,east,616); await expect('line0',...island);
-    assert.equal(owner.extra.length,757);
-    go(...east); await expect('line0','line1','line3');
-    along(east,stage,1004); await expect('line0',...island);
+    const harbour=['line0','silo'];
+    along(stage,east,616); await expect(...harbour,...island);
+    assert.equal(owner.solids.list.length,1);
+    assert.equal(owner.solids.list[0].parts.length,20);
+    assert.equal(owner.extra.length,757+17);
+    go(...east); await expect(...harbour,'line1','line3');
+    along(east,stage,1004); await expect(...harbour,...island);
     along(east,stage,1031); await expect('wolmi',...island);
-    go(37.4766217,126.6018494); await expect('line0',...island);
+    go(37.4766217,126.6018494); await expect(...harbour,...island);
     go(37.4722243,126.5989266); await expect('wolmi',...island);
-    go(37.471897,126.6047035); await expect('line0',...island);
+    go(37.471897,126.6047035); await expect(...harbour,...island);
+    // The port remains in sight from the lookout even outside its own
+    // radius. Dropping the eastern stretch must leave the port intact.
+    g.ensureLandmarks=async()=>({get: () => null});
+    go(37.4696027,126.6053179); await expect(...harbour,...island);
+    g.st.metro={}; tick(); gone();
+    g.st.metro=null; tick(); await expect('silo',...island);
+    assert.equal(owner.solids.list[0].parts.length,20);
+    const port=[37.4764053,126.6079051];
+    go(...port); await expect(...harbour,...island);
+    assert.equal(owner.solids.list[0].parts.length,20);
+    along(port,stage,698); await expect('silo',...island);
+    along(port,stage,702); await expect(...island);
+    assert.equal(owner.solids.list.length,0);
+    along(port,stage,580); await expect(...island);
+    along(port,stage,562); await expect(...harbour,...island);
     const before=scans;
     go(35.1577,129.0592); gone();
-    assert.equal(scans,before+1,'one pass removes all four stretches');
+    assert.equal(scans,before+1,'one pass removes all four stretches and the port');
     lighthouse();
     await until(()=>scene.children.length===1);
     kit.dispose(); kit.dispose();

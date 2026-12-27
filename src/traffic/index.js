@@ -34,7 +34,7 @@ import {
   ringSpeed, sampleEdgeAt, bendSpeeds, turnOf, viaductEdges,
 } from './road-graph.js';
 import {
-  CYCLE_STD, CYCLE_DIAG, SIGNAL_FLAG, SIGNAL_VEH, nightFlash, flashing, phaseFlash, phaseLeft, leftArrow, placeIntersectionHeads, redLeft, throughEnd,
+  CYCLE_STD, CYCLE_DIAG, SIGNAL_FLAG, SIGNAL_PED, SIGNAL_VEH, nightFlash, flashing, phaseFlash, phaseLeft, leftArrow, placeIntersectionHeads, redLeft, throughEnd,
   setNightFlash, signalFooting, signalPhaseState,
 } from './signals.js';
 import { buildRoadSignAtlas } from './road-signs.js';
@@ -1837,6 +1837,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         let on = -2; for (const id of nodes[c.v]?.[3] || []) { const n = edges[id]; if (n.v !== c.u && !n.cf) on = Mmax(on, n.c >= 4 ? 1 : 0); }
         sc += on;
       }
+      // A village road that goes on comes before one that soon ends: the rider would go round the same few streets.
+      // It rides in the kerb lane, and a short wide street has no room to reach the lane for a left turn.
+      if (ag.fz === 'rural') {
+        if (c.c >= 4 && !nodes[c.v]?.[3].some(id => { const n = edges[id]; return n.c >= 4 && n.v !== c.u && !n.cf; })) sc -= .6;
+        if (cur.L < 60 && !laneFits(cur, turnOf(cur, c), laneCount(cur) - 1, laneCount(cur))) sc--;
+      }
       // A mapped street that ends with no way on: an unseen bus is recycled there, a bus with the player inside would wait for ever.
       if (ag === ridingAgent && !nodes[c.v]?.[3].length) sc -= 4;
       // [BLDG-B] intercity coach: the edge heading most towards its destination city
@@ -1978,8 +1984,14 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     poleMesh.instanceMatrix.needsUpdate = lampMesh.instanceMatrix.needsUpdate = signMesh.instanceMatrix.needsUpdate = signCellAttr.needsUpdate = true;
   }
 
+  // Older light arrays without flags have a walk lamp, as in signalPhaseState.
+  const hasWalk = L => L[6] == null || (L[6] & SIGNAL_FLAG.PED_LIGHT);
   // Walk light and its seconds in one number: k x (value + 2 x seconds)
-  const walkCode = (L, ax, k) => { const { ped } = signalPhaseState(L, simTime, ax, _sigOut); return k * (ped + 2 * Math.ceil(phaseLeft || (ped ? 0 : redLeft(L, simTime, ax)))); };
+  const walkCode = (L, ax, k) => {
+    if (!hasWalk(L)) return k * SIGNAL_PED.BLINK_OFF;
+    const { ped } = signalPhaseState(L, simTime, ax, _sigOut);
+    return k * (ped + 2 * Math.ceil(phaseLeft || (ped ? 0 : redLeft(L, simTime, ax))));
+  };
   function updateLightColors() {
     if (!activeHeadCount) return;
     const nt = uNight.value;
@@ -2489,7 +2501,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   const pedLight = (x, z) => {
     let best = null, bd = Infinity;
     for (let k = 0; k < _nearLights.length; k++) { const L = _nearLights[k][1], d = (L[0] - x) ** 2 + (L[1] - z) ** 2; if (d < ((L[7] || 12) + 18) ** 2 && d < bd) { bd = d; best = L; } }
-    return best;
+    // Choose the junction first. A neighbouring walk light can cover the
+    // same point, but does not control a vehicle-only junction here.
+    return best && hasWalk(best) ? best : null;
   };
   // [BLDG-B] ahead (s, default 0): the state that many seconds on; steady: only a steady walk light counts, not a flashing one
   // (phaseFlash). The citizens start a crossing only on pedGo(.., 0, 1) and pedGo(.., .5, 1): flashing stretches last
@@ -2502,7 +2516,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // The lamp in the ground at a crossing (props-ext/road-covers.js) shows what the walk light over it shows: 0 dark, 1 red, 2 green.
   const pedLamp = (x, z, dx, dz) => {
     const L = pedLight(x, z);
-    if (!L || nightFlash && L.fl) return 0;
+    if (!L || flashing(L)) return 0;
     const p = signalPhaseState(L, simTime, Mabs(dx * L[2] + dz * L[3]) >= (L.est ? Math.SQRT1_2 : .65) * Mhypot(dx, dz) ? 0 : 1, _sigOut).ped;
     return p > .9 ? 2 : p > .1 ? 0 : 1;
   };
@@ -3462,7 +3476,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     const limit = !north && krN && !nbOn && !BS?.on && rushH === rushH && RX?.setDayRoster ? RX.busesOut(busN,rushH,wd,plK**.5) : -1;
     const period = krN && rushH === rushH ? Mfloor(rushH) * 10 + (wd ?? 0) : -1;
     if (BS && !krN && !north) { const r = BS.city(graph, E0, px, pz); if (r) { BF?.expect(krR = r); coachMode(); if (BS.on) for (const a of busFleet()) if (a.active && a.edge && !a.edge.kr) rebindBus(a); } }
-    if (BS && !north) BS.tick({ real: st.busReal, hour: rushH === rushH ? rushH : trafficHour(npc), wd: RX?.weekdayNow?.(), dt, x: px, z: pz, fleet: busFleet(), rider: ridingAgent, want: BB?.stop, spare: a => canRetire(a, px, pz) });
+    if (BS && !north) BS.tick({ real: st.busReal, hour: rushH === rushH ? rushH : trafficHour(npc), days: RX?.busDays?.(), dt, x: px, z: pz, fleet: busFleet(), rider: ridingAgent, want: BB?.stop, spare: a => canRetire(a, px, pz) });
     if (limit !== dayLimit || krN && period !== bhWas) {
       if (limit >= 0 && limit !== dayLimit) RX.setDayRoster(cityBuses,limit,ridingAgent,a =>
         (a.motion[4]-px)**2 + (a.motion[6]-pz)**2 <= 40000 || !canRetire(a,px,pz));
@@ -3758,9 +3772,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // [BLDG-B] regional rest area traffic (traffic-ext/rest-stops.js): cars and coaches in and out of the lots, trucks overnight
     if (krN && !tollLoad) tollLoad = Promise.all([
       trafficExt('toll-plazas.js'),
-      fetch(assetUrl('data/korea-highway.json')).then(r => r.ok ? r.json() : null)
-    ]).then(([m, data]) => {
-      if (data?.tolls?.length && data.cities?.length) tolls = m.createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data);
+      fetch(assetUrl('data/korea-highway.json')).then(r => r.ok ? r.json() : null),
+      trafficExt('toll-gates/load.js').then(m => m.tollGates(assetUrl('data/toll-gates.bin'))).catch(() => null)
+    ]).then(([m, data, gates]) => {
+      if (data?.tolls?.length && data.cities?.length) tolls = m.createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data, gates);
     }).catch(() => {});
     tolls?.update(krN, px, pz, simTime);
     if (krN && !rstP) rstP = trafficExt('rest-stops.js').then(m => { RST = m.createRestStops(); pkX = NaN; }, () => {});
@@ -3997,7 +4012,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       const heads = [];
       for (let i = 0; i < activeHeadCount; i++) {
         const L = headL[i], ax = headA[i], p4 = i * 4, ph = signalPhaseState(L, simTime, ax, { veh: 1, ped: 0 }), rs = rnHead[i] ? [rnHead[i].ko, rnHead[i].en] : null;
-        heads.push({ x: headPose[p4], y: headPose[p4 + 1], z: headPose[p4 + 2], yaw: headPose[p4 + 3], ax, veh: ph.veh, ped: ph.ped, flags: L[6], offset: L[4], cx: L[0], cz: L[1], roadKo: rs?.[0] || '', roadEn: rs?.[1] || '', roadNums: rnHead[i]?.nums || null, plate: !headHide[i] });
+        heads.push({ x: headPose[p4], y: headPose[p4 + 1], z: headPose[p4 + 2], yaw: headPose[p4 + 3], ax, veh: ph.veh, ped: hasWalk(L) ? ph.ped : SIGNAL_PED.BLINK_OFF, flags: L[6], offset: L[4], cx: L[0], cz: L[1], roadKo: rs?.[0] || '', roadEn: rs?.[1] || '', roadNums: rnHead[i]?.nums || null, plate: !headHide[i] });
       }
       return { simTime, totalSignals: lights.length, realSignalsLoaded, activeHeads: activeHeadCount, glbSignalReady, heads };
     },

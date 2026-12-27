@@ -36,6 +36,9 @@ const td = new TextDecoder();
 const walls=new URL('north-homes.js',import.meta.url).href;
 const shops=new URL('north-fronts.js',import.meta.url).href;
 const pohangHomes=new URL('./north-pohang.js',import.meta.url).href;
+const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
+const ryonphoHomes=new URL('./north-ryonpho.js',import.meta.url).href;
+const jungphyongHomes=new URL('./north-jungphyong.js',import.meta.url).href;
 const jangchonHomes=new URL('./north-jangchon.js',import.meta.url).href;
 // OSM shop=kiosk points facing the nearest walk or street. East and south
 // are game metres, angle is clockwise from the x axis. Finishes are estimates.
@@ -63,6 +66,11 @@ export const stockyard={x:-119237.53275,z:-66577.46425,angle:76.422459};
 // Centre of the three rows of low houses east of Jangchonwon.
 export const kitchenGardens={x:-100164,z:-157604};
 // Crossroads of the orchard access lanes southeast of the reservoir.
+export const chongbongWalk={x:118470.530,z:-469667.173,angle:9.2,y:1355,lat:41.7996,
+  clear:[[0,-9.4,187,5.8],[0,9.4,187,5.8]]};
+export const ryonphoGardens={x:48804,z:-248020.42,angle:-.67,lat:39.8,y:3,clear:
+  [-73.37,-36.4,.47,37.94,75.16].flatMap(u=>[[u,25.24,26.8,39.76],[u,69.93,26.8,41.66]])};
+export const jungphyongGreen={x:232700,z:-443489};
 export const kosan={x:42184.368,z:-144346.483,angle:9.925};
 // Western farm entrance on lane 178262155 outside Sariwon.
 export const migok={x:-109438.463,z:-102149.76,angle:-179.781904,clear:[[111,0,308,12]]};
@@ -995,7 +1003,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const seomunBank={x:47861.4,z:-260048,angle:-28.58,pads:[[0,0,48,32,10.37,15,0,.044]]};
   const eastBend={x:48800,z:-260620,angle:-48,pads:[[0,0,10,16,11.56,15]]};
   const kiosks=kioskSites.map(p=>({...p,clear:[[0,.19,4.28,3.28]]}));
-  const {grade,blocked,clearTrees,filterProps}=siteGrades([...sites,hamhungBank,seomunBank,eastBend,gyenam,chongjinBeach,chongjinLake,migok,...kiosks,...cycleLots]);
+  const {grade,blocked,clearTrees,filterProps}=siteGrades([...sites,hamhungBank,seomunBank,eastBend,gyenam,chongjinBeach,chongjinLake,chongbongWalk,ryonphoGardens,migok,...kiosks,...cycleLots]);
   // Index only explicitly authored platforms and treads. The same four
   // points drive both floor contact and collision, even after rotation.
   const treads = new Map();
@@ -1095,6 +1103,9 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     jangchon: [38.98696237,125.843229234,311.113,-0.109],
     chongjinLake: [41.781728235,129.803685313,229.481,-.013],
     chongjinBeach: [41.778657303,129.807562452,103.56,-0.112],
+    chongbong: [41.799690387, 128.319593499, 99.2, -0.201],
+    ryonphoVillage: [39.801930904, 127.530554985, 128.519, -.094],
+    jungphyongVillage: [41.564182311, 129.615972765, 215.12, 0.123],
     jungphyong: [41.553774708, 129.633210193, 163.232, 0.016],
     ryonpho: [39.793062768, 127.524497378, 346.864, 0.016],
     migok: [38.487188303,125.737943464,270.218,-0.052],
@@ -1133,6 +1144,9 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '장천리 농장마을' ? 'jangchon'
       : name === '청진청년공원 호수' ? 'chongjinLake'
       : name === '청진해수욕장' ? 'chongjinBeach'
+      : name === '삼지연 청봉거리' ? 'chongbong'
+      : name === '련포 농장마을' ? 'ryonphoVillage'
+      : name === '중평 농장마을' ? 'jungphyongVillage'
       : name === '중평남새온실농장' ? 'jungphyong'
       : name === '련포온실농장' ? 'ryonpho'
       : name === '미곡농장' ? 'migok'
@@ -1347,6 +1361,9 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const beach=streetDisplays([chongjinBeach],'north-beach.js',503);
   const track=streetDisplays([chongjinLake],'north-chongjin-track.js',475);
   const lakeGarden=streetDisplays([chongjinLake],'north-chongjin-lake.js',437);
+  const smallPlots=streetDisplays([ryonphoGardens],'north-ryonpho-gardens.js',254);
+  const birches=streetDisplays([chongbongWalk],'north-chongbong.js',297);
+  const pergola=streetDisplays([jungphyongGreen],'north-jungphyong-green.js',245);
   const harvest=streetDisplays([migok],'north-migok.js',382);
   const orchard=streetDisplays([kosan],'north-kosan.js',232);
   const fields=streetDisplays([chimchon],'north-furrows.js',306);
@@ -1590,6 +1607,12 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(loop)work.push(loop);
     const lakeside=lakeGarden.refresh(x,z,collider);
     if(lakeside)work.push(lakeside);
+    const lowWalls=smallPlots.refresh(x,z,collider);
+    if(lowWalls)work.push(lowWalls);
+    const streetLights=birches.refresh(x,z,collider);
+    if(streetLights)work.push(streetLights);
+    const green=pergola.refresh(x,z,collider);
+    if(green)work.push(green);
     const rice=harvest.refresh(x,z,collider);
     if(rice)work.push(rice);
     const apples=orchard.refresh(x,z,collider);
@@ -1738,6 +1761,9 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       beach.release();
       track.release();
       lakeGarden.release();
+      smallPlots.release();
+      birches.release();
+      pergola.release();
       harvest.release();
       orchard.release();
       fields.release();
@@ -1793,7 +1819,10 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     },
     walls(tx, tz) {
       if(!this.owns(tx,tz))return;
+      if((tx===236 || tx===237) && tz===-940)return samjiyonHomes;
       if(shopCells.has(tx*65536+tz))return shops;
+      if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
+      if(tx===465 && (tz===-887 || tz===-888))return jungphyongHomes;
       if(tx===-201 && tz===-316)return jangchonHomes;
       if((tx===497 && (tz===-937 || tz===-936)) || (tx===498 && tz===-936))return pohangHomes;
       return walls;
@@ -1834,6 +1863,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       vegetables.current?.watch(treeSeason);
       beach.current?.watch();
       lakeGarden.current?.watch(treeSeason);
+      smallPlots.current?.watch(treeSeason);
+      birches.current?.watch(treeSeason,light);
       harvest.current?.watch();
       orchard.current?.watch(treeSeason);
       fields.current?.watch(treeSeason);
