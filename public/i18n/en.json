@@ -18172,6 +18172,7 @@
   "빌린 책 {n}권 돌려주기": "Return borrowed books ({n})",
   "반납함에 빌린 책 {n}권 넣기": "Put borrowed books ({n}) in the return box",
   "반납일 {n}일 미루기 (한 번)": "Extend the due date by {n} days (once)",
+  "시민이 바뀌었어요. 도서관 카드를 다시 열어 주세요.": "You switched characters. Reopen the library card to use it.",
   "📚 책을 빌렸어요. {d}까지 이 도서관에 돌려주세요": "📚 You borrowed a book. Bring it back to this library by {d}",
   "📚 책 {n}권을 돌려줬어요": "📚 Books returned: {n}",
   "📚 책 {n}권을 {k}일 늦게 돌려줬어요. {d}부터 다시 빌릴 수 있어요": "📚 Books returned: {n}, days late: {k}. You can borrow again from {d}",
