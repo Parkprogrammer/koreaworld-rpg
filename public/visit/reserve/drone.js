@@ -22,7 +22,8 @@ export function buildCourse(THREE, at, yaw) {
   const face = i => yaw - turns[i];                                                       // the way through a gate in the world, as a yaw
   b.box('#30363a', p.x, p.y + .02, p.z, 2.2, .04, 2.2, { ry: yaw }); b.tube('#f0f0ea', [p.x, p.y + .04, p.z], [p.x, p.y + .05, p.z], .95, 28); b.tube('#30363a', [p.x, p.y + .05, p.z], [p.x, p.y + .056, p.z], .8, 28);
   for (const u of [-.25, .25]) b.box('#f0f0ea', p.x - cos(yaw) * u, p.y + .06, p.z + sin(yaw) * u, .12, .01, .8, { ry: yaw }); b.box('#f0f0ea', p.x, p.y + .06, p.z, .5, .01, .12, { ry: yaw });
-  GATES.forEach(([a, r, h], i) => { const q = at(a, r), f = face(i), c = cos(f), s = sin(f), w = HOLE + .12, hue = i % 2 ? '#e8e8e2' : '#e0662c', S = u => [q.x + c * u, q.z - s * u];
+  const spots = GATES.map(q => at(q[0], q[1]));
+  GATES.forEach(([, , h], i) => { const q = spots[i], f = face(i), c = cos(f), s = sin(f), w = HOLE + .12, hue = i % 2 ? '#e8e8e2' : '#e0662c', S = u => [q.x + c * u, q.z - s * u];
     for (const e of [-1, 1]) { const [x, z] = S(e * w); b.box(hue, x, q.y + h, z, .16, 2 * w + .16, .16, { ry: f }); b.tube('#8f989c', [x, q.y, z], [x, q.y + h - w, z], .035, 7); b.box('#53595c', x, q.y + .04, z, .5, .08, .5, { ry: f }); } for (const e of [-1, 1]) b.box(hue, q.x, q.y + h + e * w, q.z, 2 * w, .16, .16, { ry: f }); });
   add(b.done(), new THREE.MeshLambertMaterial({ vertexColors: true }), 'course');
   const l = kit(THREE), w = HOLE - .02; for (const e of [-1, 1]) { l.box('#7dffa8', e * w, 0, 0, .06, 2 * w + .06, .22); l.box('#7dffa8', 0, e * w, 0, 2 * w, .06, .22); } const light = add(l.done(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 'next');
@@ -35,7 +36,7 @@ export function buildCourse(THREE, at, yaw) {
   function drone(i, q) { // q: { x, y, z, yaw, lean, roll, spin, hit }
     const o = i * N; if (!q) return P.hide(o, N); P.body(o, q.x - O.x, q.y - O.y + .19, q.z - O.z, q.yaw, q.lean || 0, q.roll || 0); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, z], k) => P.limb(o + 1 + k, x * .31, .09, z * .31, 0, 0, q.spin ? t * (k % 2 ? 41 : -41) + k : k)); q.hit ? P.hide(o + 5) : P.limb(o + 5, 0, 0, -.19); q.hit && t % .3 < .16 ? P.limb(o + 6, 0, -.09, .0) : P.hide(o + 6);
   }
-  return { group, drone, step(dt) { t += dt; P.flush(); }, next(i) { light.visible = i >= 0 && i < GATES.length; if (!light.visible) return; const q = at(GATES[i][0], GATES[i][1]); light.position.set(q.x, q.y + GATES[i][2], q.z); light.rotation.set(0, face(i), 0); }, dispose() { group.removeFromParent(); for (const o of own) o.dispose(); } };
+  return { group, drone, step(dt) { t += dt; P.flush(); }, next(i) { light.visible = i >= 0 && i < GATES.length; if (!light.visible) return; const q = spots[i]; light.position.set(q.x, q.y + GATES[i][2], q.z); light.rotation.set(0, face(i), 0); }, dispose() { group.removeFromParent(); for (const o of own) o.dispose(); } };
 }
 
 export async function openDrone({ site, name = '예비군 훈련장', exit = site, onDone } = {}) {
