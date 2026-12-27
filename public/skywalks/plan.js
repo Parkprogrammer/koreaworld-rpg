@@ -29,7 +29,7 @@ function deckLine(b, y0, y1) {
 function levels(b, line, ground, wet) {
   const half = b.len / 2, h = t => ground(...onLine(line, t)), under = [];
   for (let t = -half * .92; t <= half * .92; t += 4) under.push([t, h(t)]);
-  const lake = wet(line.x, line.z) || 'yaw' in b;
+  const lake = b.lake || wet(line.x, line.z);
   // a bridge over a lake or a river is raised over the water, one over a gorge starts at the rims
   const hang = b.form === 'none' ? b.len / 25 : 0, level = lake ? h(0) + 5 + b.len / 100 + hang : -Infinity;
   let y0 = max(h(-half) + .3, level), y1 = max(h(half) + .3, level);

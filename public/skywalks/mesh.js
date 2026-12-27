@@ -54,7 +54,8 @@ export function bridgeMesh(THREE, shape, dir, media) {
   };
   mat.customProgramCacheKey = () => 'skywalk';
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'skywalk'; mesh.castShadow = mesh.receiveShadow = true;
+  mesh.name = 'skywalk'; mesh.receiveShadow = true; // it casts none: the deck is high up, and its triangles would count twice
+ 
   mesh.position.set(shape.ax, 0, shape.az); mesh.updateMatrixWorld();
   return { mesh, U, dispose() { mesh.removeFromParent(); geo.dispose(); mat.dispose(); } };
 }

@@ -33,6 +33,7 @@ export function createWalkers(THREE, plan, winter) {
   for (let i = 0; i < MOST; i++) figure(T, i * BONES, i, winter);
   const R = puppet(THREE, T, MOST * BONES, { name: 'skywalk-visitors', x: line.x, y: y0, z: line.z, reach: half + 5 });
   const list = Array.from({ length: MOST }, (_, i) => ({ t: (((i * .618) % 1) * 2 - 1) * half * .92, way: i % 2 ? 1 : -1, pace: .85 + (i * .37 % 1) * .45, side: (i % 2 ? 1 : -1) * hw, stop: 0, next: 6 + i * 3.7, turn: 0, gait: i }));
+  R.mesh.castShadow = false;
   for (let i = 0; i < MOST; i++) R.hide(i * BONES, BONES);
   return {
     mesh: R.mesh, list,

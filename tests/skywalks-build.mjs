@@ -38,7 +38,7 @@ const lake = (x, z) => (wet(x, z) ? 20 : 27 + 3 * sin(x / 70));
 const gorge = b => (x, z) => 100 - 50 * Math.exp(-(((x - b.x) * .7 + (z - b.z) * .7) ** 2) / (b.len * b.len / 12));
 const planned = new Map();
 for (const b of bridges) {
-  const ground = 'yaw' in b ? lake : gorge(b), plan = planBridge(b, ground, 'yaw' in b ? wet : () => false), { half, deck, under } = plan;
+  const ground = b.lake ? lake : gorge(b), plan = planBridge(b, ground, b.lake ? wet : () => false), { half, deck, under } = plan;
   planned.set(b.id, plan);
   for (let t = -half * .9; t <= half * .9; t += 5) assert(deck(t) - under(t) > 2.2, `${b.id}: the deck is ${(deck(t) - under(t)).toFixed(1)} m over the ground at ${t.toFixed(0)}`);
   assert(abs(deck(half) - deck(-half)) <= b.len * .08 + .01, `${b.id}: too steep`);

@@ -24,7 +24,7 @@ for (const b of table.bridges) {
   assert(!b.hours || Array.from({ length: 12 }, (_, i) => i + 1).every(m => b.hours.filter(([f, t]) => (f <= t ? m >= f && m <= t : m >= f || m <= t)).length === 1), `${b.id}: one row of hours for each month`);
 }
 const fresh = baked.filter(b => b.form);
-for (const b of fresh.filter(b => 'yaw' in b)) {
+for (const b of fresh.filter(b => b.lake)) {
   const at = t => wet(...onLine(b, t));
   let n = 0;
   for (let i = -20; i <= 20; i++) if (at(b.len * .45 * i / 20)) n++;

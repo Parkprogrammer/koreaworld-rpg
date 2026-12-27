@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Footbridges outside Seoul: data/skywalks/footbridges.json (facts and where they come from) -> public/data/skywalks/footbridges.json (what the game reads)
-// and the list of places in public/skywalks/places.js. A bridge over water gets its line here, from the ESA WorldCover classes of the game's own land
+// and the list of places in public/skywalks/places.js, and the clearings under them in public/data/landmark-tree-clear.json. A bridge over water gets its line here, from the ESA WorldCover classes of the game's own land
 // cover (public/korea/lc_*.bin, CC BY 4.0): it has to reach from shore to shore with the published length at the published place. A bridge over a gorge
 // gets its line in the game, from the ground itself (public/skywalks/fit.js).   node scripts/bake-footbridges.mjs [--check]
 import fs from 'node:fs';
-import { fitWater } from '../public/skywalks/fit.js';
+import { fitWater, onLine } from '../public/skywalks/fit.js';
 import { lcAt } from './lib/korea-landcover.mjs';
 
 const root = new URL('../', import.meta.url), WATER = 13;
@@ -23,9 +23,20 @@ export function wet(x, z) {
 export function bakeBridge({ id, ko, lat, lon, at, src, fit, reach = 60, ...facts }) {
   const x = (lon - O.lon) * O.kx, z = -(lat - O.lat) * O.kz;
   const row = { id, ko, x: round(x, 10), z: round(z, 10), ...facts };
-  if (fit === 'ground') return { row: { ...row, reach }, fit: null };
+  if (fit !== 'water') return { row: fit === 'ground' ? { ...row, reach } : row, fit: null };
   const line = fitWater({ x, z, len: facts.len }, wet, { reach });
-  return { row: { ...row, x: round(line.x, 10), z: round(line.z, 10), yaw: round(line.yaw, 1000) }, fit: line };
+  return { row: { ...row, x: round(line.x, 10), z: round(line.z, 10), yaw: round(line.yaw, 1000), lake: 1 }, fit: line };
+}
+
+const TREES = 'public/data/landmark-tree-clear.json', tail = fs.readFileSync(new URL(TREES, root), 'utf8').endsWith('\n') ? '\n' : '';
+const FOREST = 1, CLEARED = '출렁다리 자리 ';
+/** Circles [x, z, r] without trees, as real bridges have them: under the deck and round both ends. Where the game finds the bearing of a short bridge
+ *  over a gorge itself, the whole span is one circle; a long one keeps its trees */
+export function clearings({ x, z, yaw, len }) {
+  const half = len / 2, out = [];
+  if (yaw === undefined) return len <= 110 ? [[x, z, half + 6]] : [];
+  for (let t = -half - 11; t <= half + 11; t += 11) { const p = onLine({ x, z, yaw }, t); if (lcAt(...p) === FOREST) out.push([...p, 8]); }
+  return out;
 }
 
 /** A bridge that stands as a model: its place and the direction of its longest side, from the outline or the walkway that the model comes with */
@@ -52,6 +63,11 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     'public/skywalks/places.js': '// scripts/bake-footbridges.mjs output, do not edit: id, x, z, metres from which the bridge is fetched\nexport const PLACES = [\n'
       + rows.map(({ id, x, z, len }, i) => `  ['${id}', ${Math.round(x)}, ${Math.round(z)}, ${i < baked.length ? reachOf(len) : Math.round(len / 2 + 250)}],\n`).join('') + '];\n',
   };
+  const trees = JSON.parse(fs.readFileSync(new URL(TREES, root)));
+  const rest = trees.circles.filter(c => !String(c[3]).startsWith(CLEARED)), at = trees.circles.findIndex(c => String(c[3]).startsWith(CLEARED));
+  const ours = baked.flatMap(({ row }) => clearings(row).map(([x, z, r]) => [round(O.lat - z / O.kz, 1e6), round(O.lon + x / O.kx, 1e6), round(r, 10), CLEARED + row.ko]));
+  rest.splice(at < 0 ? rest.length >> 1 : at, 0, ...ours); // in the middle: other tables grow at the end of the list
+  files[TREES] = JSON.stringify({ ...trees, circles: rest }, null, 2) + tail;
   for (const [name, text] of Object.entries(files)) {
     const f = new URL(name, root);
     if (!process.argv.includes('--check')) fs.writeFileSync(f, text);
