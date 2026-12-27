@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { ASSUMPTIONS as A } from './build-citizen-capacity.mjs';
 import { decodeCapacity } from '../public/npc/citizen-sim.js';
 import { capacityDistricts } from './lib/capacity-districts.mjs';
+import { calibrateSchools } from './lib/capacity-schools.mjs';
 import { capacityAges } from './lib/capacity-ages.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -87,12 +88,15 @@ export function bake({ audit } = {}) {
   const S = N.sectors.length, jobsOf = p => { const g = N.gus.indexOf(p); if (g < 0) return 0; let e = 0; for (let s = 0; s < S; s++) e += N.E0[g * S + s]; return e; };
   // 서울 밖 시도 일자리 = 전국 경제 시도 고용 (경기, 인천은 서울 청크를 빼도 그대로 자기 시도)
   const pScale = new Map([...pJobs].map(([p, v]) => [p, v > 0 ? Math.max(0.02, Math.min(5, jobsOf(p) / v)) : 1]));
+  for (const r of rows) r.stu = Math.min(65535, Math.round(r.stu * uScale[r.u]));
+  const schools = calibrateSchools(rows);
+  if (audit) audit.schools = schools;
   const tiles = new Map(), ages = capacityAges();
   for (const r of rows) {
     const us = uScale[r.u], js = pScale.get(units[r.u].prov) || 1, k = r.gx + '_' + r.gz;
     const residents = Math.round(r.res * us);
     ages.add(k, r.district, residents);
-    (tiles.get(k) || tiles.set(k, []).get(k)).push([r.sl, residents, Math.round(r.jobs * js), Math.min(65535, Math.round(r.stu * us)), Math.min(65535, Math.round(r.retail)), Math.min(65535, Math.round(r.leisure + 0.5))]);
+    (tiles.get(k) || tiles.set(k, []).get(k)).push([r.sl, residents, Math.round(r.jobs * js), r.stu, Math.min(65535, Math.round(r.retail)), Math.min(65535, Math.round(r.leisure + 0.5))]);
   }
   const out = new Map(), idx = [];
   for (const [k, L] of [...tiles].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
@@ -110,7 +114,7 @@ export function bake({ audit } = {}) {
   const meta = {
     schema: 'koop.korea-capacity.v1', est: true,
     note: '서울 밖 500 m 청크 생활 수용력 추정치. 건물 연면적(브이월드, Overture 매크로 타일)을 서울 capacity.bin과 같은 면적 원단위로 사람 수로 바꾸고, 시군구 주민등록 인구와 시도 고용에 맞춰 스케일했다. 실측 인구, 종사자 통계가 아니다.',
-    source: 'scripts/bake-korea-capacity.mjs (public/korea/m_*.bin, public/data/gov/korea-gov.json, public/data/economy/national.json, SGIS via vuski/admdongkor CC BY 4.0, MOIS age register 2026-11, docs/REGIONAL-AREAS.md)',
+    source: 'scripts/bake-korea-capacity.mjs (public/korea/m_*.bin, public/data/gov/korea-gov.json, public/data/economy/national.json, SGIS via vuski/admdongkor CC BY 4.0, KOIES schools 2026-09-20, MOIS age register 2026-11, docs/REGIONAL-AREAS.md)',
     chunks: rows.length, residents, jobs, tiles: idx,
     ages: ages.encode(idx, audit),
     islands: [...islands.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]),

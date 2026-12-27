@@ -22,6 +22,12 @@
 
 색인에 타일마다 두 연령 비율과 확인된 수용력 비율을 각각 1바이트로 담는다. 플레이어 주변에서 실제 읽은 칸의 거주 수용력에 비례해 이 값을 합산한다. 서울의 같은 달 등록 인구 9,267,084명 중 0~14세 787,559명과 65세 이상 1,974,574명을 기준으로 아동과 학생, 은퇴자 역할의 표본 추출 가중치를 조정한다. 확인되지 않은 비중은 시도 모형을 쓰며 시도 유소년 비율이 없으면 그 부분의 아동과 학생 가중치를 유지한다. 한 타일 안의 차이는 반영하지 못한다. 연령만으로 개별 주민의 재학이나 은퇴 여부를 알 수 없다.
 
+## 통학 목적지 보정
+
+[한국교육시설안전원 초중등학교 위치](https://www.data.go.kr/data/15159184/fileData.do)의 [2026년 9월 20일 자료](../../data/places/koies-schools.json) 10,691건을 500 m 칸으로 묶는다. 같은 칸의 학교와 분교는 한 번만 센다. 확인된 시군구 안에서 학교가 없는 칸의 기존 통학 가중치를 최대 절반까지 학교 위치가 있는 칸에 옮긴다. 보내는 칸마다 중심 간 직선거리 2.5 km 이내에서 가까운 곳부터 고른다. 한 칸에 추가하는 가중치는 750 이하로 제한한다. 거리 기준은 학생 목적지 모형의 감쇠 거리이고, 절반과 750은 한쪽으로 쏠리지 않게 정한 게임 설정이다. 대학이나 목록에 없는 학교를 고려해 공공건물 기반 추정치도 남긴다.
+
+기존 타일과 겹치는 8,182개 학교 칸 중 통학 가중치가 없던 칸은 374개에서 46개로 줄었다. 205개 시군구별 총량은 유지했다. 전체 8,673,658 중 학교 칸에 배정한 가중치는 3,851,085에서 5,845,110으로 늘었다. 건물 칸이나 학교 위치가 빠진 곳, 경계가 불확실한 곳에는 새 칸을 만들지 않는다. 이 추정치는 학교별 정원이나 실제 등록 학생 수가 아니다. 학구, 학교급, 섬 사이의 이동 가능 여부는 반영하지 않으며 플레이어 주변의 일부 칸만 합산한 값은 달라질 수 있다.
+
 ## Regional capacity and island populations
 
 The model estimates residents, jobs, school places, shop visits and leisure capacity in 500 m cells using building floor area and shop signs. It skips cells handled by Seoul's separate simulation. It scales housing to registered district populations and jobs to provincial employment. Scale limits and rounding per cell leave differences from published totals. Commuter flows and hourly populations are simulated estimates.
@@ -40,6 +46,12 @@ The [November 2026 MOIS register](../../data/social/korea-sigungu-age-2026-11.js
 
 The optional `ages` block stores three bytes per tile in index order, encoded as base64. They are the two age shares and the fraction of resident capacity with confirmed coverage, each rounded to the nearest 1/255. Only resident capacity in the loaded window contributes to the runtime average. Child and student role weights use the younger share relative to Seoul's 787,559 of 9,267,084 residents. The retiree weight uses the older share relative to Seoul's 1,974,574. Unverified capacity retains the provincial model, with no youth adjustment where the projection lacks that series. The estimates cannot resolve differences inside a tile or establish individual student and retirement status.
 
+### School destinations
+
+The [KOIES school directory](https://www.data.go.kr/data/15159184/fileData.do) contains [10,691 records dated 20 September 2026](../../data/places/koies-schools.json). Multiple schools or branches in one 500 m cell count once. Each cell without a listed site may transfer up to half its student weight to nearby school cells in the same confirmed district. Each donor considers the nearest eligible cells first, within 2.5 km between cell centres, the decay distance of the student destination model. A receiving cell gains at most 750. Both the half-share and the 750 cap are modelling choices to limit concentration. Keeping public-building weight also accommodates universities and missing schools.
+
+Of 8,182 school cells in the published tiles, those with zero student weight fell from 374 to 46. All 205 district totals stayed constant. Of 8,673,658 units of weight, the share at listed sites rose from 3,851,085 to 5,845,110. No new cells are introduced. Unknown districts retain their previous weights. These are synthetic destination weights. The model cannot establish enrolment, capacity, catchments, school level or feasible crossings between islands. A player window covering only part of a district can gain or lose weight.
+
 ## 재현 및 검증 / Reproduce and verify
 
 전체 건물 타일과 [경계 자료](../REGIONAL-AREAS.md)가 필요하다. 아래 두 생성 명령은 결과 파일을 덮어쓴다. 검증 명령만 실행해도 된다.
@@ -51,7 +63,7 @@ node scripts/bake-korea-capacity.mjs
 node scripts/bake-korea-pulses.mjs
 node scripts/bake-korea-capacity.mjs --audit --check
 node scripts/bake-korea-pulses.mjs --check
-node --test tests/capacity-districts.mjs tests/capacity-ages.mjs tests/region-island-data.mjs
+node --test tests/capacity-districts.mjs tests/capacity-ages.mjs tests/capacity-schools.mjs tests/region-island-data.mjs
 ```
 
 테스트는 타일 조회 횟수와 인구 객체가 참조하는 배열의 크기를 검사한다. 휴대폰 전체 메모리나 프레임 지연 시간은 기기에서 따로 측정해야 한다.
