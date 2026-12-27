@@ -52,7 +52,7 @@ if (parentPort) {
     for(let i=0; i<2000&&!fn(); i++) {tick(); await wait(6);}
     assert.ok(fn(),'coast did not settle');
   };
-  const names=()=>scene.children.flatMap(m=>m.userData.sections?.map(k=>'line'+k) ?? [m.name.slice(6)]).sort();
+  const names=()=>scene.children.flatMap(m=>m.userData.sections?.map(k=>k==='silo'?k:'line'+k) ?? [m.name.slice(6)]).sort();
   let peak=0, bytes=0;
   async function expect(...ids) {
     const want=ids.sort().join();
@@ -147,10 +147,20 @@ if (parentPort) {
     assert.ok(Math.abs(sides[0]-1.96)<.01&&Math.abs(sides[1]-3.9)<.01,'bench and hedge footprint');
     assert.ok(low<level&&Math.abs(top-level-.89)<.01,'seats on the surveyed ground');
     assert.equal(owner.extra.length-row.length,40);
+    const yaw=Math.atan2(34,76.6), c=Math.cos(yaw), s=Math.sin(yaw);
+    const benchPush=depth=>{
+      const u=-20.35+.6*1.04+.8*depth, v=24.85-.8*1.04+.6*depth;
+      const x=pos.x+c*u+s*v, z=pos.z-s*u+c*v, p=new THREE.Vector3(x,level,z);
+      owner.push(p,.35,level+.5);
+      return Math.hypot(p.x-x,p.z-z);
+    };
+    assert.ok(benchPush(-.48)>.1);
+    assert.equal(benchPush(-.78),0);
     // The upper glass wall follows the three roof sections over the plaza.
     assert.equal(owner.solids.list.length,1);
     assert.equal(owner.solids.list[0].parts.length,43);
     g.st.metro={}; tick(); gone();
+    assert.equal(benchPush(-.48),0);
     g.st.metro=null;
     const inlet=[37.39644615,126.7390031];
     go(...inlet);
@@ -187,6 +197,12 @@ if (parentPort) {
     await expect('shrimp');
     assert.equal(pos.y,scene.children[0].position.y);
     assert.equal(owner.solids.list[0].parts.length,50);
+    {
+      const a=Math.atan2(326.7,287.8), c=Math.cos(a), s=Math.sin(a);
+      const x=pos.x-3.395*c-2.62*s, z=pos.z+3.395*s-2.62*c;
+      assert.ok(Math.abs(owner.solids.top(x,z,pos.y+3)-pos.y-2.85)<.001);
+      assert.ok(Math.abs(owner.solids.top(x,z,Infinity)-pos.y-5.7)<.001);
+    }
     delete g.streamer.terrainHeightAt;
     g.heightAt=()=>level;
     along(pier,inlet,210); await expect('sorae','shrimp');
@@ -222,17 +238,35 @@ if (parentPort) {
     go(...stage); await expect('wolmi',...island);
     assert.equal(g.streamer.collider.solids.list.length,1);
     along(stage,east,589); await expect('wolmi',...island);
-    along(stage,east,616); await expect('line0',...island);
-    assert.equal(owner.extra.length,757);
-    go(...east); await expect('line0','line1','line3');
-    along(east,stage,1004); await expect('line0',...island);
+    const harbour=['line0','silo'];
+    along(stage,east,616); await expect(...harbour,...island);
+    assert.equal(owner.solids.list.length,1);
+    assert.equal(owner.solids.list[0].parts.length,20);
+    assert.equal(owner.extra.length,757+17);
+    go(...east); await expect(...harbour,'line1','line3');
+    along(east,stage,1004); await expect(...harbour,...island);
     along(east,stage,1031); await expect('wolmi',...island);
-    go(37.4766217,126.6018494); await expect('line0',...island);
+    go(37.4766217,126.6018494); await expect(...harbour,...island);
     go(37.4722243,126.5989266); await expect('wolmi',...island);
-    go(37.471897,126.6047035); await expect('line0',...island);
+    go(37.471897,126.6047035); await expect(...harbour,...island);
+    // The port remains in sight from the lookout even outside its own
+    // radius. Dropping the eastern stretch must leave the port intact.
+    g.ensureLandmarks=async()=>({get: () => null});
+    go(37.4696027,126.6053179); await expect(...harbour,...island);
+    g.st.metro={}; tick(); gone();
+    g.st.metro=null; tick(); await expect('silo',...island);
+    assert.equal(owner.solids.list[0].parts.length,20);
+    const port=[37.4764053,126.6079051];
+    go(...port); await expect(...harbour,...island);
+    assert.equal(owner.solids.list[0].parts.length,20);
+    along(port,stage,698); await expect('silo',...island);
+    along(port,stage,702); await expect(...island);
+    assert.equal(owner.solids.list.length,0);
+    along(port,stage,580); await expect(...island);
+    along(port,stage,562); await expect(...harbour,...island);
     const before=scans;
     go(35.1577,129.0592); gone();
-    assert.equal(scans,before+1,'one pass removes all four stretches');
+    assert.equal(scans,before+1,'one pass removes all four stretches and the port');
     lighthouse();
     await until(()=>scene.children.length===1);
     kit.dispose(); kit.dispose();
