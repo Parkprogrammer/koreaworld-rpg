@@ -35,8 +35,7 @@ export const templeTable = toXZ => TEMPLES.map(([id, name, la, lo]) => { const [
 `;
   const core = fs.readFileSync(P_CORE, 'utf8'), A = 'export function templeAt(sites, x, z) {', i0 = core.indexOf('// 절 표('), i1 = core.indexOf(A);
   if (core.split(A).length !== 2 || i0 < 0 || i0 > i1) throw Error('bell-core.js: temple table anchors not found');
-  const table = core.includes('\r\n') ? block.replaceAll('\n', '\r\n') : block;
-  const core2 = core.slice(0, i0) + table + core.slice(i1);
+  const core2 = core.slice(0, i0) + block + core.slice(i1);
   // 새 절 이름의 영어
   const en = enText ?? fs.readFileSync(P_EN, 'utf8'), EN = JSON.parse(en), add = [], noName = [];
   for (const t of S) {
@@ -46,10 +45,8 @@ export const templeTable = toXZ => TEMPLES.map(([id, name, la, lo]) => { const [
   }
   let en2 = en;
   if (add.length) {
-    const nl = en.startsWith('{\r\n') ? '\r\n' : '\n';
-    if (!en.startsWith('{' + nl)) throw Error('en.json: expected an object and a line break');
-    const offset = 1 + nl.length;
-    en2 = en.slice(0, offset) + add.map(([k, v]) => '  ' + JSON.stringify(k) + ': ' + JSON.stringify(v) + ',' + nl).join('') + en.slice(offset);
+    if (!en.startsWith('{\n')) throw Error('en.json: expected an object starting with "{\\n"');
+    en2 = '{\n' + add.map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},\n`).join('') + en.slice(2);
     JSON.parse(en2);
   }
   const stale = core2 !== core || en2 !== en, was = B.TEMPLES.length;
