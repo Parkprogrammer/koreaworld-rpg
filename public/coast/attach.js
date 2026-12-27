@@ -237,7 +237,7 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
         const job = points ? refresh(g, g.streamer.collider) : start(g, g.streamer.collider);
         if (!job) return;
         busy = true;
-        job.catch(failed).finally(() => { busy = false; });
+        return job.catch(failed).finally(() => { busy = false; });
       } catch (error) { failed(error); }
     },
     dispose(leaving) { disposed = true; remove?.(leaving); remove = previous = points = collider = null; },

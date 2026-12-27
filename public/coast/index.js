@@ -60,7 +60,56 @@ export function createCoast(deps, scene) {
     leaving.redraw.clear();
   }
   function clear() { places?.forEach(close); flush(); }
-  function scan(pos, below) {
+  function enter(p, g, now, arriving) {
+    const turn = p.entered = { arriving };
+    turn.ready = import('./attach.js').then(async m => {
+      if (p.entered !== turn) return;
+      const current = () => p.entered === turn && g === globalThis.__game && g.manifest.origin === now &&
+        !g.st?.metro && g.st?.pos && (turn.arriving?.() || inRange(p, g.st.pos));
+      if (!current()) return close(p);
+      const visit = await m.visit(deps, scene, p, g, current);
+      if (p.entered !== turn) return visit.dispose();
+      if (!current()) { visit.dispose(); return close(p); }
+      p.visit = visit;
+      return p.visit.update(g);
+    }).catch(error => {
+      if (p.entered !== turn) return;
+      close(p);
+      flush();
+      p.retry = Date.now() + 15000;
+      console.warn('[coast]', p.id, error);
+    }).finally(() => {
+      if (p.entered === turn && turn.arriving && (!turn.arriving() || g.st.metro)) {
+        close(p); flush();
+      }
+      turn.arriving = turn.ready = null;
+    });
+    return turn.ready;
+  }
+  // The 10 m grid is deliberately below the rock. When starting on it,
+  // await the very same worker job the street tick would normally request.
+  // The old location stays live until the new floor is ready.
+  function prepare(x, z, current) {
+    if (!connect() || game.st?.metro || !current()) return;
+    const p = places.find(p => p.id === 'oryukdo');
+    if (!p || x < p.x - 55 || x > p.x + 76 || z < p.z - 136 || z > p.z - 28 ||
+        p.retry > Date.now() || game.streamer.groundReady?.(p.x, p.z) === false) return;
+    if (!p.entered) enter(p, game, origin, current);
+    const turn = p.entered;
+    if (!turn.ready) return;
+    turn.arriving = current;
+    if (turn.wait) return turn.wait;
+    // The lighthouse file might be slow. Fall back to the normal late
+    // arrival without abandoning the job or starting another worker.
+    let timer;
+    const timeout = new Promise(done => { timer = setTimeout(done, 1800); });
+    turn.wait = Promise.race([turn.ready, timeout]).finally(() => {
+      clearTimeout(timer);
+      turn.wait = turn.arriving = null;
+    });
+    return turn.wait;
+  }
+  function connect(below) {
     const g = globalThis.__game, now = g?.manifest?.origin;
     if (below || !now || !g?.heightAt || !g.streamer?.collider || g.scene && g.scene !== scene) {
       clear();
@@ -79,37 +128,29 @@ export function createCoast(deps, scene) {
       // away. Both circles stop short of the western stage even on return.
       places.find(p => p.id === 'silo').view = places.find(p => p.id === 'lookout');
     }
+    return true;
+  }
+  function scan(pos, below) {
+    if (!connect(below)) return false;
+    const g = game, now = origin;
     let active = false;
     for (const p of places) {
       if (!inRange(p, pos)) {
-        if (p.entered) close(p);
+        if (p.entered && !p.entered.arriving?.()) close(p);
         continue;
       }
       active = true;
       if (p.visit) { p.visit.update(g); continue; }
       if (p.entered || p.retry > Date.now()) continue;
-      const turn = p.entered = {};
-      import('./attach.js').then(async m => {
-        if (p.entered !== turn) return;
-        const current = () => p.entered === turn && g === globalThis.__game && g.manifest.origin === now &&
-          !g.st?.metro && g.st?.pos && inRange(p, g.st.pos);
-        if (!current()) return close(p);
-        const visit = await m.visit(deps, scene, p, g, current);
-        if (p.entered !== turn) return visit.dispose();
-        if (!current()) { visit.dispose(); return close(p); }
-        p.visit = visit;
-        p.visit.update(g);
-      }).catch(error => {
-        if (p.entered !== turn) return;
-        close(p);
-        flush();
-        p.retry = Date.now() + 15000;
-        console.warn('[coast]', p.id, error);
-      });
+      enter(p, g, now);
     }
     flush();
     return active;
   }
   const stop = followNearby(scene, { period: .7, scan });
-  return { dispose() { stop(); clear(); } };
+  scene.userData.prepareCoast = prepare;
+  return { dispose() {
+    if (scene.userData.prepareCoast === prepare) delete scene.userData.prepareCoast;
+    stop(); clear();
+  } };
 }

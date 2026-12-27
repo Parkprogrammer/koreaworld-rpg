@@ -392,6 +392,37 @@ if (parentPort) {
     along(seuldo,red,556); await expect(); gone();
     const islandLight=[35.091417,129.126833];
     const kr=g.streamer.korea={};
+    {
+      const target=[189639.395355,274528.45885];
+      const prepare=scene.userData.prepareCoast;
+      assert.equal(prepare(pos.x,pos.z,()=>true),undefined);
+      ready=false;
+      assert.equal(prepare(...target,()=>true),undefined);
+      ready=true; hold=true;
+      let chosen=true;
+      const cancelled=prepare(...target,()=>chosen);
+      await until(()=>pending.length===1);
+      const before=pos.clone(), requests=sent;
+      assert.equal(prepare(...target,()=>chosen),cancelled);
+      tick(); gone();
+      chosen=false;
+      pending.shift()(); await cancelled;
+      assert.equal(sent,requests,'two choices share one island build');
+      gone(); tick(); gone();
+      assert.equal(kr.rockAt,undefined);
+      const visit=prepare(...target,()=>true);
+      await until(()=>pending.length===1);
+      tick(); gone();
+      hold=false; pending.shift()(); await visit;
+      assert.ok(pos.equals(before),'do not move the visitor while preparing the island');
+      assert.ok(Math.abs(kr.rockAt(...target)-68)<.001,'the first walking frame starts on the rock');
+      pos.set(target[0],kr.rockAt(...target),target[1]);
+      tick(); await expect('oryukdo');
+      assert.equal(sent,requests+1,'the street tick keeps the prepared island');
+      assert.equal(prepare(...target,()=>true),undefined);
+      go(35.1577,129.0592); gone();
+      assert.equal(kr.rockAt,undefined);
+    }
     along(islandLight,red,881); await expect();
     pos.set(189639.395355,149.4,274528.45885);
     g.st.tpFrom=arrival(); tick(); await expect('oryukdo');
@@ -445,6 +476,7 @@ if (parentPort) {
     kit.dispose(); kit.dispose();
     gone();
     assert.ok(!scene.userData.nearby);
+    assert.ok(!scene.userData.prepareCoast);
     console.log('Coast worker passed', { built, visits:watched.size, tidied, peak, bytes });
   } finally {
     kit?.dispose();

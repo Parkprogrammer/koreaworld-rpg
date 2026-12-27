@@ -576,9 +576,16 @@ async function teleport(x, z, prepared = false, options) {
   trip.stop();
   if (autoFly.on) stopAF();
   st.flyVel.set(0, 0, 0);
-  if (prepared !== true && st.mode !== 'fly' && !inCore(x, z) && !streamer.groundReady(x, z)) {
-    await streamer.ensureArrivalGround(x, z).catch(e => console.warn('[arrival ground]', e));
-    if (id !== travelId) return false;
+  if (st.mode !== 'fly' && !inCore(x, z)) {
+    if (prepared !== true && !streamer.groundReady(x, z)) {
+      await streamer.ensureArrivalGround(x, z).catch(e => console.warn('[arrival ground]', e));
+      if (id !== travelId) return false;
+    }
+    const floor = scene.userData.prepareCoast?.(x, z, () => id === travelId);
+    if (floor) {
+      await floor;
+      if (id !== travelId) return false;
+    }
   }
   // A walking surface may stream in after snapY. Keep the exact requested
   // point on this trip so a late deck can tell an arrival from a swimmer.
