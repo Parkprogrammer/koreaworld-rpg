@@ -12,7 +12,7 @@
 //   Draws none of its own: stall-field.js. Out of the main bundle (sign-extras.js).
 import { kerbSpot } from './street-kiosks.js';
 import { design, FORMS } from './stall-models.js';
-import { stallField, obstacles, hits, onGuide } from './stall-field.js';
+import { stallField, obstacles, hits, hourOf, onGuide } from './stall-field.js';
 import { inSeason } from './winter-stalls.js';
 import { kstMD } from './winter-festa.js';
 
@@ -24,7 +24,8 @@ export const TOWNS = [
     sells: ['tteok', 'hats', 'chicken', 'gear', ['hotteok', 'fruit'], 'socks', 'potato', 'gear'], forms: { hats: 'parasol', gear: 'parasol', socks: 'parasol' } },
   ...[-1, 1].map(side => ({ id: 'yeongjung' + (side > 0 ? 'E' : 'W'), n: 13, at: [37.51815, 126.9059], line: [[37.516640, 126.906511], [37.517009, 126.906341], [37.517478, 126.906103], [37.518316, 126.905672], [37.518632, 126.905514], [37.519587, 126.905026]], side, cls: 2, gap: 2.6, spread: true, off: .4, clear: 1.6, corner: 8, hours: [10, 22],
     sells: side < 0 ? ['tteok', 'socks', 'sundae', ['hotteok', 'tako'], 'hats', 'tteok', 'chicken', 'gear', 'sundae', 'egg', 'socks', 'tteok', 'fruit'] : ['sundae', 'gear', 'tteok', 'potato', 'socks', ['bung', 'tako'], 'tteok', 'hats', 'chicken', 'sundae', 'gear', 'tteok', 'egg'], form: 'booth' })),
-  { id: 'noryangjin', n: 23, at: [37.51335, 126.94675], line: [[37.513701, 126.945281], [37.513584, 126.945803], [37.513449, 126.946403], [37.513350, 126.946868], [37.513224, 126.947469], [37.513107, 126.947967], [37.512998, 126.948239], [37.512899, 126.948670], [37.512782, 126.949191]], side: 1, cls: 2, gap: 3.2, spread: true, off: .5, clear: 1.6, corner: 8, hours: [9, 21.5],
+  // off 0: booths 2.15 m deep stay on the kerb side of the yellow guide strip that is drawn 2.2 m from every kerb
+  { id: 'noryangjin', n: 23, at: [37.51335, 126.94675], line: [[37.513701, 126.945281], [37.513584, 126.945803], [37.513449, 126.946403], [37.513350, 126.946868], [37.513224, 126.947469], [37.513107, 126.947967], [37.512998, 126.948239], [37.512899, 126.948670], [37.512782, 126.949191]], side: 1, cls: 2, gap: 3.2, spread: true, off: 0, clear: 1.6, corner: 8, hours: [9, 21.5],
     sells: ['rice', 'rice', 'tteok', 'rice', 'rice', 'sundae', 'rice', 'tako'], form: 'wide', paint: 0 },
 ];
 const NEAR = 420; // metres from the middle of a street within which its stalls are looked for
@@ -69,7 +70,7 @@ export function createTownStalls(deps, scene) {
         const it = work.get(t.id) || find(t, g), t0 = performance.now(); work.set(t.id, it); let q; do q = it.next(); while (!q.done && performance.now() - t0 < 3);
         if (!q.done) return; work.delete(t.id); if (!q.value) continue; spots.set(t.id, q.value);
       }
-      const h = ((g.hour ?? 12) % 24 + 24) % 24, on = openAt(t, h), winter = inSeason(kstMD(g.news?.now?.() ?? Date.now())), key = `${on}${winter}`;
+      const h = hourOf(g), on = openAt(t, h), winter = inSeason(kstMD(g.news?.now?.() ?? Date.now())), key = `${on}${winter}`;
       if (shown.get(t.id) === key) continue; shown.set(t.id, key);
       home.set(t.id, on || !t.away ? spots.get(t.id).map((b, i) => ({ x: b[0], y: b[1] - .02, z: b[2], yaw: b[3], o: stallOf(t, i, winter, !on), solid: b[5], road: t.road })) : []);
     }

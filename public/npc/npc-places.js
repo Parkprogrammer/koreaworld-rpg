@@ -571,7 +571,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (!(market && shopHours.streetStallOpen ? shopHours.streetStallOpen(cx, cz, h, t) : regular || nm === 'street-stall-sellers')) return;
         const id = central ? vendorKey(cx,cz) : 'vd:' + nm + i;
         const q = hs(id), x = cx + e[o] * ox + sx * oz, z = cz + e[o + 2] * ox + sz * oz;
-        const vendor = { i:id, a:ar[[4, 8, 7, 1][q % 4]], x, z, y:atan2(sx,sz) + dy, ac:'work_focus', ph:0 };
+        const vendor = { i:id, a:ar[[nm === 'street-stall-sellers' ? 0 : 4, 8, 7, 1][q % 4]], x, z, y:atan2(sx,sz) + dy, ac:'work_focus', ph:0 };
         if (!central) return out.push(vendor);
         // 명동8길은 매대 앞이 보도이고 뒤편 일자리는 보도 밖일 수 있다.
         // 상인만 지상 빈터를 허용하며 매대, 건물, 지하철 출구는 양쪽 모두 피한다.

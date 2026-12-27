@@ -11,7 +11,7 @@
 import { kerbSpot, pick as kioskPick, hash } from './street-kiosks.js';
 import { kstMD } from './winter-festa.js';
 import { design } from './stall-models.js';
-import { stallField, obstacles, hits, onGuide } from './stall-field.js';
+import { stallField, obstacles, hits, hourOf, onGuide } from './stall-field.js';
 
 // Pojangmacha (포장마차): orange tarp tents that open on the pavement in the evening on the known pocha streets (Jongno 3-ga, Euljiro
 //   3-ga, Yeongdeungpo and a few more), with folding tables and red and blue plastic stools under the tarp.
@@ -43,9 +43,9 @@ export function createWinterStalls(deps, scene) {
   fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => { S = j.stations || []; key = ''; }, () => {});
   const toXZ = (lat, lon) => { const o = G()?.manifest?.origin; return o ? [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz] : null; };
   const forced = new URLSearchParams(globalThis.location?.search).get('stalls');
-  const on = g => forced != null ? forced !== '0' : inSeason(kstMD(g.news?.now?.() ?? Date.now())) && isOpen(((g.hour ?? 12) % 24 + 24) % 24);
+  const on = g => forced != null ? forced !== '0' : inSeason(kstMD(g.news?.now?.() ?? Date.now())) && isOpen(hourOf(g));
   const tent = new URLSearchParams(globalThis.location?.search).get('pocha');
-  const tentsOn = g => tent != null ? tent !== '0' : pochaOpen(((g.hour ?? 12) % 24 + 24) % 24);
+  const tentsOn = g => tent != null ? tent !== '0' : pochaOpen(hourOf(g));
   function spot(st) {
     if (per.has(st.id)) return per.get(st.id);
     const p = pickStall(st.id, st.exits?.length);
@@ -111,7 +111,7 @@ export function createWinterStalls(deps, scene) {
     if (tentsOn(g)) for (const st of S) {
       const n = POCHA_AT[st.id]; if (!n || !near(st)) continue;
       const list = pochaSpots(st, n); if (list === null) { cold = true; continue; }
-      for (const b of list) if (tents.length < MAX && !far(b) && !taken(b, 4)) tents.push({ x: b[0], y: b[1] - .02, z: b[2], yaw: b[3], o: design('tent', from(b)), solid: b[5] });
+      for (const b of list) if (tents.length < MAX && !far(b) && !taken(b, 4)) tents.push({ x: b[0], y: b[1] - .02, z: b[2], yaw: b[3], o: design('tent', from(b), { cloth: tents.length }), solid: b[5] });
     }
     field.set('winter', snacks); field.set('pocha', tents); count = snacks.length + tents.length;
     scene.userData.winterStalls = { on: on(g), stalls: count, ...why };

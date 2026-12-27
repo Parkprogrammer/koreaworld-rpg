@@ -7,7 +7,7 @@
 import { buildStall, seller } from './stall-models.js';
 import { drawSheet } from './stall-pictures.js';
 
-const FAR = 170, HI = 6, NEAR = 30, KEEP = 1.18; // metres where the versions change; KEEP: that much further before going back
+const FAR = 170, HI = 6, NEAR = 22, CAST = 70, KEEP = 1.18; // metres where the versions change and where a stall stops casting a shadow; KEEP: that much further before going back
 const { hypot, sin, cos } = Math;
 
 const VERTEX = `attribute vec2 aSheet;varying vec2 vSheet;varying float vLook,vLamp;varying vec3 vAt;\n`;
@@ -35,7 +35,7 @@ if(sk<3.5||sk>6.5&&sk<7.5||sk>8.5)diffuseColor.rgb*=.84+.24*sGrime;
 const LIGHT = `{vec3 warm=vec3(1.,.8,.56);float on=.05+.95*uNight;
 if(sk>4.5&&sk<5.5)totalEmissiveRadiance+=vColor.rgb*(.7+3.4*uNight);
 else if(sk>3.5&&sk<4.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+1.25*uNight);
-else if(sk>8.5)totalEmissiveRadiance+=diffuseColor.rgb*warm*sFold*(.1+vLamp)*4.4*on;
+else if(sk>8.5)totalEmissiveRadiance+=diffuseColor.rgb*warm*sFold*(.1+vLamp)*3.*on;
 else totalEmissiveRadiance+=diffuseColor.rgb*warm*vLamp*(sk>1.5&&sk<2.5?4.2:8.)*on;}
 `;
 // clear sheets: a milky film with bright creases, lit from inside at night. Steam: soft puffs that rise about a metre, lean out and thin
@@ -86,23 +86,23 @@ export function createStallField({ THREE }, scene, { still = false } = {}) {
   // room for v corners and i numbers, kept while it fits
   function room(m, v, i) {
     const g = m.geometry; if (v <= m.room[0] && i <= m.room[1] && v * 3 > m.room[0]) return;
-    g.dispose(); v = Math.ceil(v * 1.25); i = Math.ceil(i * 1.25); m.room = [v, i];
+    g.dispose(); v = Math.ceil(v * 1.05); i = Math.ceil(i * 1.05); m.room = [v, i];
     const put = (n, A, k, norm) => g.setAttribute(n, new THREE.BufferAttribute(new A(v * k), k, norm));
     put('position', Float32Array, 3, false); put('normal', Int8Array, 4, true); put('color', Uint8Array, 4, true); put('aSheet', Uint16Array, 2, true); g.setIndex(new THREE.BufferAttribute(new (v > 65535 ? Uint32Array : Uint16Array)(i), 1));
   }
   function join(m, part, ox, oz) {
     let v = 0, n = 0, bulk = 0; const own = all.filter(q => q.now), list = own.map(q => [q, q.now[part]]);
-    if (part === 'solid') { bulk = list.length; for (const q of own) list.push([q, q.shade.solid]); }
+    if (part === 'solid') { bulk = list.length; for (const q of own) if (q.cast) list.push([q, q.shade.solid]); }
     for (const [, s] of list) { v += s.n; n += s.I.length; }
     m.visible = n > 0; if (!n) { m.removeFromParent(); return; }
     room(m, v, n); const g = m.geometry, A = g.attributes, P = A.position.array, N = A.normal.array, I = g.index.array; let b = 0, e = 0;
     list.forEach(([q, s], at) => {
-      if (at === bulk) m.lit = e;
+      if (at === bulk) m.lit = e; // the shadow copies start here
       const c = cos(q.yaw), w = sin(q.yaw), x = q.x - ox, z = q.z - oz;
       for (let i = 0; i < s.n; i++) { const o = i * 3, t = (b + i) * 3, a = s.P[o], d = s.P[o + 2], j = i * 4, k = (b + i) * 4; P[t] = x + a * c + d * w; P[t + 1] = q.y + s.P[o + 1]; P[t + 2] = z - a * w + d * c; N[k] = s.N[j] * c + s.N[j + 2] * w; N[k + 1] = s.N[j + 1]; N[k + 2] = s.N[j + 2] * c - s.N[j] * w; }
       A.color.array.set(s.C, b * 4); A.aSheet.array.set(s.U, b * 2); for (let i = 0; i < s.I.length; i++) I[e + i] = s.I[i] + b; b += s.n; e += s.I.length;
     });
-    m.full = n; if (part !== 'solid') m.lit = n;
+    m.full = n; if (part !== 'solid' || bulk === list.length) m.lit = n;
     for (const k in A) A[k].needsUpdate = true; g.index.needsUpdate = true; g.setDrawRange(0, m.lit); m.position.set(ox, 0, oz);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of all) if (q.now) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
     g.boundingSphere ||= new THREE.Sphere(); g.boundingSphere.center.set((x0 + x1) / 2 - ox, (y0 + y1) / 2 + 1.3, (z0 + z1) / 2 - oz); g.boundingSphere.radius = hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 3;
@@ -114,12 +114,12 @@ export function createStallField({ THREE }, scene, { still = false } = {}) {
     let want = null, wd = 1e9, next = '', done = true; const used = new Set();
     for (const q of all) {
       const d = hypot(q.x - x, q.z - z), was = q.level ?? 3; let l = d < HI * (was === 0 ? KEEP : 1) ? 0 : d < NEAR * (was < 2 ? KEEP : 1) ? 1 : d < FAR * (was < 3 ? KEEP : 1) ? 2 : 3;
-      q.level = l; q.now = null; if (l > 2) continue;
+      q.level = l; q.cast = d < CAST * (q.cast ? KEEP : 1); q.now = null; if (l > 2) continue;
       const k = keyOf(q.o, l), f = keyOf(q.o, 2), got = made.get(k); used.add(k); used.add(f); q.shade = made.get(f);
       if (!q.shade) { if (d - FAR < wd) { wd = d - FAR; want = [q.o, 2, f]; } continue; } // far versions first: they stand in for the others
       if (!got && d < wd) { wd = d; want = [q.o, l, k]; }
       q.now = got; for (const o of [2, 1, 0]) if (!q.now) { const e = keyOf(q.o, o); if (made.has(e)) { q.now = made.get(e); used.add(e); } }
-      if (q.now) next += `${q.id}:${q.now.level},`;
+      if (q.now) next += `${q.id}:${q.now.level}${q.cast ? 's' : ''},`;
     }
     if (want) { const s = buildStall(want[0], want[1]); made.set(want[2], { solid: s.solid, clear: s.clear, level: want[1], triangles: s.triangles }); done = false; }
     if (!want) for (const k of made.keys()) if (!used.has(k)) made.delete(k);
@@ -153,7 +153,7 @@ export function stallField(deps, scene) {
     field.night.value = Math.max(+g.streetlights?.glow || 0, Number.isFinite(dark) ? Math.min(1, dark) : 0, Number.isFinite(h) ? (h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0) : 0); light();
   }, 1000);
   return U.streetStalls = {
-    users: 1, field, get open() { return open; },
+    users: 1, /** another number once other stalls are open */ ver: 0, field, get open() { return open; },
     /** stalls on the edge of a carriageway, for the cars that pass them; a new list whenever they change */
     get inRoad() { return inRoad; },
     /** rows as in the field, each with its solid (kerbSpot). No rows: taken away */
@@ -161,7 +161,7 @@ export function stallField(deps, scene) {
       field.set(key, rows); solid(key, rows.map(q => q.solid).filter(Boolean)); open = field.rows.filter(q => !q.o.shut);
       if (rows.some(q => q.road) || inRoad.some(q => q.key === key)) inRoad = [...inRoad.filter(q => q.key !== key), ...rows.filter(q => q.road).map(q => ({ key, x: q.x, z: q.z, yaw: q.yaw + Math.PI / 2 }))];
       fronts = open.map(q => [q.x, q.z, q.y + 2.9, '', 0, -sin(q.yaw), -cos(q.yaw), 1, SHINE[q.o.form], 1.1, 1]); light();
-      sellers.count = Math.min(128, open.length);
+      this.ver = open.reduce((n, q) => n + Math.round(q.x * 7 + q.z), open.length); sellers.count = Math.min(128, open.length);
       for (let i = 0; i < sellers.count; i++) { const q = open[i], [a, b] = seller(q.o.form), c = cos(q.yaw), s = sin(q.yaw); M.makeRotationY(q.yaw + Math.PI).setPosition(q.x + a * c + b * s, q.y, q.z - a * s + b * c).toArray(sellers.instanceMatrix.array, i * 16); }
     },
     /** metres to the nearest open stall */
@@ -176,6 +176,8 @@ export function obstacles(g) {
   const out = []; for (const t of g.streamer.boulevardTrees || []) out.push([t.x, t.z, 1.9]); for (const l of g.streetlights?.lamps || []) out.push([l.x, l.z, 1.6]); for (const s of g.busStops?.stops || []) out.push([s.x, s.z, 10]); return out;
 }
 export const hits = (list, b) => list.some(([x, z, r]) => (x - b[0]) ** 2 + (z - b[2]) ** 2 < r * r);
+/** the hour stalls go by: Seoul's when playing together, else the game's own clock (__game.hour is only there online) */
+export const hourOf = g => { const h = +(g.hour ?? g.clockH?.() ?? 12); return Number.isFinite(h) ? (h % 24 + 24) % 24 : 12; };
 /** whether a stall that reaches `r` metres from b stands on tactile paving (road-covers.js rows, kinds 3 and 4: a strip a long and b wide turned by its yaw) */
 export function onGuide(scene, b, r) {
   for (const q of scene.userData.roadCoverRows?.(Math.floor(b[0] / 500), Math.floor(b[2] / 500)) || []) {

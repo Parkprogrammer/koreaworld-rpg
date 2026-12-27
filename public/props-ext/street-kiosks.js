@@ -69,7 +69,7 @@ export function kerbSpot(g, xz, size, opt = {}) {
         if (!ok) continue;
         const c = k + off + d / 2, [bx, bz] = at(c), ys = [];
         for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) {
-          const px = bx + ux * u * (l / 2 + .2) + nx * v * (d / 2 + .2), pz = bz + uz * u * (l / 2 + .2) + nz * v * (d / 2 + .2);
+          const m = v < 0 ? Math.min(.2, Math.max(0, off)) : .2, w = v * (d / 2 + m), px = bx + ux * u * (l / 2 + .2) + nx * w, pz = bz + uz * u * (l / 2 + .2) + nz * w;
           if (opt.road ? coll.hits?.({ x: px, z: pz }, .15) : !free(px, pz)) { ok = false; break; }
           ys.push(yAt(px, pz));
         }

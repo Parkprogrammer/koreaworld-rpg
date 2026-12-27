@@ -345,7 +345,7 @@ const BUILD = {
   },
   // orange tarps to the ground on three pairs of posts, clear windows on the street side, tables under the bulb. Folds are drawn by the shader
   tent(s, pick, o) {
-    const [l, d] = FORMS.tent, X = l / 2, Z = d / 2, V = [[.78, .27, .035], [.52, .05, .02], [.7, .17, .02], [.045, .15, .4]][o.cloth % 4], far = s.level === 2;
+    const [l, d] = FORMS.tent, X = l / 2, Z = d / 2, V = [[.78, .27, .035], [.4, .06, .035], [.62, .3, .08], [.06, .15, .32]][o.cloth % 4], far = s.level === 2;
     as(s, LOOK.metal, () => { for (const a of far ? [-1, 1] : [-1, 0, 1]) for (const b of [-1, 1]) s.tube([[a * (X - .05), 0, b * (Z - .05)], [a * (X - .05), 2.05, b * (Z - .05)]], .022, pick(7, 5, 3), TUBE, { caps: false }); });
     const own = p => [(p[0] + p[2] + 3.6) / 7.2, p[1] / 5];
     s.tag({ look: LOOK.tent, uv: own }, () => {
