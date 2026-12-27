@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
 import {checkHighrise} from './helpers/regional-highrise.mjs';
+import {readFileSync} from 'node:fs';
+
+const asset=JSON.parse(readFileSync('contributions/assets/cheongju-bokdae-store.json'));
+const world=JSON.parse(readFileSync('public/data/world-static.json'));
+const en=JSON.parse(readFileSync('public/i18n/en.json'));
+const site=world.heroLandmarks.find(h=>h.id===asset.id);
+assert.equal(site.name,'현대백화점 충청점');
+assert.equal(en[site.name],'Hyundai Department Store Chungcheong');
+assert.equal(asset.name,'Department store in Bokdae-dong, Cheongju (청주 복대동 백화점)');
 
 await checkHighrise({
   id:'cheongju-bokdae-store',x:39588,z:102265,axis:[135.4,3.4],

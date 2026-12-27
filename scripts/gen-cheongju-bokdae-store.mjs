@@ -639,5 +639,6 @@ mechanical();
 garden();
 distant();
 await write({id,gu:'충북 청주시',dem:59,top,plan,radius:89,treeRadius:26,plat,
+  assetName:'Department store in Bokdae-dong, Cheongju (청주 복대동 백화점)',
   name:'현대백화점 충청점',title:'Hyundai Department Store Chungcheong',
   notes:'Original exterior by scripts/gen-cheongju-bokdae-store.mjs. OpenStreetMap contributors (ODbL), way 469009862. Estimated levels, service equipment, lighting and garden layout. Original prints. See audit/regional-landmarks/cheongju-bokdae-store.md.'});
