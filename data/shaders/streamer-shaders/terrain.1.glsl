@@ -721,7 +721,7 @@ if(uSea[0].w<-1.5){
       trSn=max(trSn,made);canopyK*=1.-made;crownN*=1.-made;wM*=1.-made;wFo*=1.-made;
       // Near the player the light map of the street carries the floodlights. Farther off they are added here.
       float lit=sl.g*uSea[1].x*made*S(.3,.92,uNight)*S(120.,175.,length(cameraPosition.xz-vTrW.xz));
-      reflectedLight.indirectDiffuse+=vec3(1.,.985,.94)*tL*lit;
+      reflectedLight.indirectDiffuse+=vec3(1.35,1.33,1.27)*tL*lit;
     }
   }
 }

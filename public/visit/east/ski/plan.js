@@ -175,3 +175,32 @@ export function masts(runs, lifts) {
   }
   return out;
 }
+
+/** a point at the edge of the snow of a run, `out` metres beyond it. side: -1 left, 1 right as seen downhill. Null where the snow goes on to the next run or other snow is close */
+function rim(runs, r, s, side, out, q) {
+  const e = r.line.at(s, q), w = sides(r, s)[side < 0 ? 0 : 1]; if (w < 4 || w >= SIDE - 6) return null; const lx = side < 0 ? e.v : -e.v, lz = side < 0 ? -e.u : e.u, x = e.x + lx * (w + out), z = e.z + lz * (w + out);
+  return runs.some(o => !o.bare && o !== r && o.line.near(x, z).d < 8) ? null : { x, z, u: -lx, v: -lz, w };
+}
+/** Fan guns at the rim, about 120 m apart on one side: ESTIMATE, resorts do not publish theirs. They look across and down the run */
+export function guns(runs) { const out = [], q = {}; for (const r of runs) if (!r.bare) for (let s = 60, i = 0; s < r.line.length - 30; s += 120, i++) { const p = rim(runs, r, s, i % 2 ? 1 : -1, 1, q); if (p && !out.some(o => hypot(o.x - p.x, o.z - p.z) < 60)) out.push({ ...p, u: p.u * .7 + q.u * .7, v: p.v * .7 + q.v * .7 }); } return out; }
+/** Safety nets: three to six panels of 10 m along the rim of the steeper and of the narrow stretches. ESTIMATE */
+export function nets(runs) {
+  const out = [], q = {}; for (const r of runs) { if (r.bare) continue; const grade = (r.top - r.low) / r.length; for (const side of [-1, 1]) for (let s = 30; s < r.line.length - 40; s += 10) {
+    const block = Math.floor((s + (side > 0 ? 45 : 0)) / 70), narrow = sides(r, s)[0] + sides(r, s)[1] < 34; if (!(grade > .24 ? block % 2 : narrow && block % 3 === 0)) continue;
+    const a = rim(runs, r, s, side, -.6, q), b = rim(runs, r, s + 10, side, -.6, q); if (a && b && hypot(a.x - b.x, a.z - b.z) < 16) out.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, a, b });
+  } } return out;
+}
+/** Where beginners are taught: beside the way down, near the foot of the gentlest covered runs */
+export function classes(runs, n = 2) {
+  const q = {}, out = [], snow = runs.filter(r => !r.bare && r.length > 150), low = min(...snow.map(r => r.low)); for (const r of snow.filter(r => r.low < low + 60).sort((a, b) => (a.top - a.low) / a.length - (b.top - b.low) / b.length)) {
+    if (out.length >= n) break; const s = r.line.length - 75, [l, w] = sides(r, s), side = l > w ? -1 : 1, off = Math.min(26, max(l, w) - 8); if (off < 6) continue; r.line.at(s, q); const p = { x: q.x - q.v * side * off, z: q.z + q.u * side * off, u: q.u, v: q.v }; if (!out.some(o => hypot(o.x - p.x, o.z - p.z) < 70)) out.push(p);
+  } return out;
+}
+
+/** Doors of the ski houses: [lat, lon, outward x, outward z]. Nothing that stands beside the runs is put within `reach` metres of the place before one */
+export const DOORS = {
+  yongpyong: [[37.644348, 128.67978, .857, .514]], phoenix: [[37.583105, 128.326216, .296, .957]], vivaldi: [[37.64469, 127.681819, .765, .644]], high1: [[37.207877, 128.82556, -.268, .963]],
+  muju: [[35.889007, 127.744933, .132, .991], [35.890732, 127.737055, 0, 1]], edenvalley: [[35.428922, 128.984004, .067, .998]], konjiam: [[37.33715, 127.293034, -.966, -.258]], elysian: [[37.819834, 127.589951, -.999, -.033]],
+  jisan: [[37.216889, 127.343566, .776, .63]], oakvalley: [[37.407651, 127.809134, -.406, .914]], alpensia: [[37.656121, 128.67366, -.067, .998]], wellihilli: [[37.490241, 128.249036, -.441, .898]],
+};
+export const clearOf = (list, doors, reach = 5) => list.filter(o => !doors.some(d => hypot(o.x - d.x, o.z - d.z) < reach));

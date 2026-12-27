@@ -5,7 +5,7 @@
 //   (nature/lake-ice.js does the same for ice): no mesh, no draw, no texture unit more. The natural snow of the weather falls on it as anywhere.
 //   ESTIMATES: the masts (see masts() in plan.js) and how far their light reaches.
 const { floor, ceil, min, max, abs, hypot, round } = Math;
-export const CELL = 3, MOST = 1024, SUB = 4, POOL = 30;          // metres a pixel at the finest, pixels a side at the most, lines in a pixel, metres round a mast
+export const CELL = 3, MOST = 1024, SUB = 4, POOL = 46;          // metres a pixel at the finest, pixels a side at the most, lines in a pixel, metres round a mast
 
 /** the square that holds a resort: { x, z, size: metres, n: pixels } */
 export function boxOf(D, pads = []) {
@@ -33,7 +33,7 @@ export function* paint(rings, pads, lamps, box) {
   }
   const disc = (x, z, r, put) => { const cx = (x - box.x) * k, cy = (z - box.z) * k, R = r * k; for (let j = max(0, floor(cy - R)); j <= min(n - 1, cy + R); j++) for (let i = max(0, floor(cx - R)); i <= min(n - 1, cx + R); i++) put((j * n + i) * 2, hypot(i + .5 - cx, j + .5 - cy) / R); };
   for (const [x, z, r] of pads) disc(x, z, r, (q, d) => { out[q] = max(out[q], round(255 * max(0, min(1, (1 - d) * 5)))); }); yield;
-  for (let i = 0; i < lamps.length; i++) { const l = lamps[i]; disc(l.x + l.u * 7, l.z + l.v * 7, POOL, (q, d) => { if (d < 1) out[q + 1] = min(255, out[q + 1] + 190 * (1 - d * d) ** 2); }); if (i % 24 === 23) yield; }
+  for (let i = 0; i < lamps.length; i++) { const l = lamps[i]; disc(l.x + l.u * 12, l.z + l.v * 12, POOL, (q, d) => { if (d < 1) out[q + 1] = min(255, out[q + 1] + 150 * (1 - d * d) ** 1.5); }); if (i % 24 === 23) yield; }
   return out;
 }
 

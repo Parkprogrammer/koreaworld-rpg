@@ -4,14 +4,17 @@
 //   snow and the floodlights are painted onto the ground (slopes.js). Only what is near the player is placed; nothing here runs or is fetched anywhere else in the country.
 //   What is real and what is estimated: plan.js.
 import * as R from './plan.js';
-import { board, rack, ski, pole, snowboard, pylon, rope, chair, cabin } from './build.js';
+import { board, rack, ski, pole, snowboard, pylon, rope, chair, chairFar, cabin, mast, lamps, gun, net, station, groomer } from './build.js';
+import { createCrowd, share } from './crowd.js';
+import { BONES, SLOTS, createSkiers, figures } from './skiers.js';
 import { createSlopes } from './slopes.js';
+import { createMist } from './mist.js';
 import { createSite } from '../site.js';
 import { startRide } from '../ride.js';
 import { dateOf } from '../when.js';
 import { sound } from '../sound.js';
 
-const BOARD = 0, RACK = 1, SKI = 2, POLE = 4, DECK = 6, POST = 7, POSTS = 14, WIRE = POST + POSTS, WIRES = 28, CHAIR = WIRE + WIRES, CHAIRS = 12, CABIN = CHAIR + CHAIRS, CABINS = 6, COUNT = CABIN + CABINS, LIFT = .02, WIDE = 46;
+const BOARD = 0, RACK = 1, SKI = 2, POLE = 4, DECK = 6, POST = 7, POSTS = 14, WIRE = POST + POSTS, WIRES = 28, CHAIR = WIRE + WIRES, CHAIRS = 12, CABIN = CHAIR + CHAIRS, CABINS = 6, FARS = CABIN + CABINS, FARN = 44, MAST = FARS + FARN, MASTS = 12, HEAD = MAST + MASTS, HEADS = 16, GUN = HEAD + HEADS, GUNS = 4, NET = GUN + GUNS, NETS = 14, STATION = NET + NETS, STATIONS = 3, GROOM = STATION + STATIONS, GROOMS = 2, PEOPLE = GROOM + GROOMS, COUNT = PEOPLE + SLOTS * BONES, LIFT = .02, WIDE = 46;
 const { sin, cos, PI, hypot, atan2, min, max, floor, round, abs } = Math, LEFT = ['KeyA', 'ArrowLeft'], RIGHT = ['KeyD', 'ArrowRight'], GO = ['KeyW', 'ArrowUp'], STOP = ['KeyS', 'ArrowDown'], SEAT = .46;
 
 /** the same module at another resort: list.js names it */
@@ -23,7 +26,7 @@ export async function create(K, id = R.HOME) {
   // packed snow round both stations of every lift (the radius is an estimate)
   const pads = lifts.flatMap(l => [l.line.at(0, {}), l.line.at(l.line.length, {})].map((e, i) => [e.x + e.u * (i ? 6 : -6), e.z + e.v * (i ? 6 : -6), 30]));
   const high = (x, z) => G().heightAt(x, z), down = k => k.some(c => G().keys?.has(c)), gauge = l => l.gauge;
-  let y0 = 0, season = false, slopes = null, glide = null, lift = null, clockL = 0, tick = 0, look = 0, near = null, swish = 0, onRun = true, lastRun = null, bones = null, last = null;
+  let y0 = 0, season = false, slopes = null, crowd = null, skiers = null, side = null, was = null, mist = null; const shown = []; let glide = null, lift = null, clockL = 0, tick = 0, look = 0, near = null, swish = 0, onRun = true, lastRun = null, bones = null, last = null;
   const S = createSite(K, {
     at, r: 70, seen: (D.reach || 2600) + 2600, phase: S => (R.inSeason(S.day, id) ? 1 : 0),
     *build(S, T) {
@@ -33,16 +36,22 @@ export async function create(K, id = R.HOME) {
       const put = (k, f, side, r) => { const p = S.clear(low.x - low.u * f + low.v * side, low.z - low.v * f - low.u * side, r, 50); spot[k] = { x: p[0], z: p[1], y: S.ground(...p) - y0 }; }; put('board', 16, -9, 1.6); put('rack', 20, 6, 2.4); yield;
       board(T, BOARD); rack(T, RACK); ski(T, SKI, 0xd8362c); ski(T, SKI + 1, 0xd8362c); pole(T, POLE); pole(T, POLE + 1); snowboard(T, DECK, 0x2f6fc4); yield;
       for (let i = 0; i < POSTS; i++) pylon(T, POST + i, R.GAUGE); for (let i = 0; i < WIRES; i++) rope(T, WIRE + i); yield;
-      for (let i = 0; i < CHAIRS; i++) chair(T, CHAIR + i, R.LIFT.chair_lift.hang); yield; for (let i = 0; i < CABINS; i++) cabin(T, CABIN + i, R.LIFT.gondola.hang); yield;
+      for (let i = 0; i < CHAIRS; i++) chair(T, CHAIR + i, R.LIFT.chair_lift.hang); yield; for (let i = 0; i < CABINS; i++) cabin(T, CABIN + i, R.LIFT.gondola.hang); for (let i = 0; i < FARN; i++) chairFar(T, FARS + i, R.LIFT.chair_lift.hang); yield;
+      for (let i = 0; i < STATIONS; i++) station(T, STATION + i, R.GAUGE, R.LIFT.chair_lift.hang + .55); yield;
+      if (season) { for (let i = 0; i < MASTS; i++) mast(T, MAST + i); for (let i = 0; i < HEADS; i++) lamps(T, HEAD + i); yield; for (let i = 0; i < GUNS; i++) gun(T, GUN + i); for (let i = 0; i < NETS; i++) net(T, NET + i); for (let i = 0; i < GROOMS; i++) groomer(T, GROOM + i); yield; yield* figures(T, PEOPLE); }
       S.mesh(COUNT, at[0], y0, at[1], { reach: 5400 }); bones = S.R.mesh.skeleton.boneMatrices;
       S.R.put(BOARD, spot.board.x - at[0], spot.board.y, spot.board.z - at[1], face + PI); S.R.put(RACK, spot.rack.x - at[0], spot.rack.y, spot.rack.z - at[1], face + PI);
       S.block(spot.rack.x, spot.rack.z, 1.7, .3, face, y0 + spot.rack.y + 2.2);
-      if (season) { const lamps = R.masts(runs, lifts); for (const l of lamps) l.y = S.ground(l.x, l.z) + 2.9; yield; slopes = createSlopes({ THREE: K.THREE, G }, D, pads, lamps); yield* slopes.make(); }
+      if (!season) return;
+      const doors = (R.DOORS[id] || []).map(([la, lo, u, v]) => { const [x, z] = K.xz(la, lo); return { x: x + u * 3, z: z + v * 3 }; }), lit = R.clearOf(R.masts(runs, lifts), doors); for (const l of lit) l.y = high(l.x, l.z) + 2.9; yield; slopes = createSlopes({ THREE: K.THREE, G }, D, pads, lit); yield* slopes.make();
+      side = { lit, guns: R.clearOf(R.guns(runs), doors), nets: R.clearOf(R.nets(runs), doors, 11), classes: R.clearOf(R.classes(runs), doors, 14) }; yield; crowd = createCrowd({ runs, lifts }); yield; const kind = R.session(S.day, id); crowd.want(share(S.day, kind, R.hours(id))); if (kind) crowd.fill(performance.now() / 1e3, clockL); was = null;
+      mist = createMist({ THREE: K.THREE, show: S.show });
+      skiers = createSkiers({ THREE: K.THREE, S, base: PEOPLE, crowd, at, y0, high, seat: (l, s) => (l.y0 === undefined ? high(l.line.at(s, w).x, w.z) + 7 : ropeY(l, s) - l.rule.hang) });
     },
     step(S, dt) {
-      const p = S.P; slopes?.step(R.lights(S.day, id)); if (R.session(S.day, id) || lift) clockL += dt * (lift && down(GO) ? R.HURRY : 1);
+      const p = S.P; slopes?.step(R.lights(S.day, id)); const kind = R.session(S.day, id); if (kind || lift || crowd?.riding) clockL += dt * (lift && down(GO) ? R.HURRY : 1);
       if ((tick -= dt) <= 0) { tick = .5; place(p); }
-      chairs(); gear();
+      chairs(); gear(); if (crowd) { others(kind); if (skiers.step(performance.now() / 1e3, dt, p)) sound('slosh', .1); }
     },
     offers(S, offer) {
       const p = S.P, b = spot.board, r = spot.rack, k = K.kept, mine = k.gear?.n === S.day.n ? k.gear.k : '';
@@ -55,7 +64,7 @@ export async function create(K, id = R.HOME) {
       else { offer(r.x, r.z, 2.8, '↩️', '장비 반납하기', back); if (onSnow(p)) offer(p.x, p.z, 1.5, mine === 'ski' ? '🎿' : '🏂', mine === 'ski' ? '스키 신기' : '보드 신기', () => wear(mine)); }
       board1(offer, p);
     },
-    leave() { slopes?.dispose(); slopes = null; glide = lift = near = bones = null; },
+    leave() { slopes?.dispose(); slopes = crowd = skiers = side = mist = null; glide = lift = near = bones = null; },
   });
   /** the lower station of a lift within reach */
   function board1(offer, p) { for (const l of lifts) { const a = l.line.at(0, q); if (hypot(a.x - p.x, a.z - p.z) < 14) offer(a.x, a.z, 14, l.kind === 'gondola' ? '🚠' : '🚡', l.kind === 'gondola' ? '{name} 타기' : '{name} 리프트 타기', () => ride(l), { name: l.name || '' }); } }
@@ -109,9 +118,9 @@ export async function create(K, id = R.HOME) {
   }
   /** twice a second: the ground under what is near, and which pylons and ropes are shown */
   function place(p) {
-    if (!bones) return; const Rg = S.R, list = [], spans = []; let best = 320; near = lift?.l || null;
+    if (!bones) return; const Rg = S.R, list = [], spans = []; shown.length = 0; let best = 320; near = lift?.l || null;
     for (const l of lifts) {
-      const n = l.line.near(p.x, p.z); if (n.d > 900) continue; if (!lift && n.d < best) { best = n.d; near = l; }
+      const n = l.line.near(p.x, p.z); if (n.d > 900) continue; if (n.d < 600 && l.kind !== 'gondola') shown.push({ l, d: n.d, s: n.s }); if (!lift && n.d < best) { best = n.d; near = l; }
       const a = l.line.at(0, q); l.y0 = high(a.x, a.z); l.dir = atan2(a.u, a.v); const b = l.line.at(l.line.length, q); l.y1 = high(b.x, b.z);
       const N = [{ s: 0, x: a.x, z: a.z, y: l.y0, end: true }, ...l.posts, { s: l.line.length, x: b.x, z: b.z, y: l.y1, end: true }];
       N.forEach((o, i) => {
@@ -119,7 +128,7 @@ export async function create(K, id = R.HOME) {
         if (i) { const m = N[i - 1], md = hypot((o.x + m.x) / 2 - p.x, (o.z + m.z) / 2 - p.z); if (md < 700) spans.push({ d: md, a: m, b: o, l }); }
       });
     }
-    list.sort((a, b) => a.d - b.d); spans.sort((a, b) => a.d - b.d);
+    shown.sort((a, b) => a.d - b.d); if (shown.length > 4) shown.length = 4; beside(p); list.sort((a, b) => a.d - b.d); spans.sort((a, b) => a.d - b.d);
     for (let i = 0; i < POSTS; i++) { const e = list[i]; if (!e) { Rg.hide(POST + i); continue; } Rg.put(POST + i, e.o.x - at[0], e.o.y - y0, e.o.z - at[1], e.l.dir, 0, 0, e.l.rule.high); }
     for (let i = 0; i < WIRES / 2; i++) {
       const e = spans[i]; if (!e) { Rg.hide(WIRE + 2 * i, 2); continue; }
@@ -133,10 +142,39 @@ export async function create(K, id = R.HOME) {
     }
     if (glide) { const hit = R.runAt(runs, glide.x, glide.z, WIDE); onRun = !slopes || slopes.at(glide.x, glide.z) > .3; if (hit && hit !== lastRun && glide.v > 2) { lastRun = hit; K.say('⛷️ {name} 슬로프 ({grade}, {m}m)', { name: hit.name, grade: K.L(R.gradeOf(hit)), m: hit.length }); } }
   }
-  /** each frame: the chairs of the nearest lift, on both ropes */
+  // ---- what stands and moves beside the runs
+  const some = (list, p, n, reach) => { const out = []; for (const o of list) { const d = hypot(o.x - p.x, o.z - p.z); if (d < reach) out.push([d, o]); } return out.sort((a, b) => a[0] - b[0]).slice(0, n).map(e => e[1]); };
+  /** twice a second: masts, lamps, guns, nets and stations near the player */
+  function beside(p) {
+    const Rg = S.R, set = (b, n, list, put) => { for (let i = 0; i < n; i++) if (list[i]) put(b + i, list[i]); else Rg.hide(b + i); }, g = o => (o.y0 ??= high(o.x, o.z)) - y0;
+    const ends = lifts.filter(l => l.kind !== 'gondola' && l.y0 !== undefined).flatMap(l => [0, 1].map(e => { const o = l.line.at(e ? l.line.length : 0, {}); return { x: o.x, z: o.z, y: (e ? l.y1 : l.y0) - y0, yaw: l.dir + (e ? PI : 0) }; }));
+    // where the map already draws a building over the station there is nothing to add
+    set(STATION, STATIONS, some(ends, p, STATIONS + 2, 420).filter(o => !G().streamer?.collider?.hits?.(w3(o.x, o.y + y0, o.z), 1.5)), (b, o) => Rg.put(b, o.x - at[0], o.y, o.z - at[1], o.yaw));
+    if (!side) return; const dark = S.night.value > .3 && !R.lights(S.day, id);
+    set(MAST, MASTS, some(side.lit.filter(o => !o.post), p, MASTS, 420), (b, o) => Rg.put(b, o.x - at[0], g(o), o.z - at[1], atan2(o.u, o.v)));
+    set(HEAD, HEADS, dark ? [] : some(side.lit, p, HEADS, 480), (b, o) => Rg.put(b, o.x - at[0] + (o.post ? o.u * .4 : 0), g(o) + 9, o.z - at[1] + (o.post ? o.v * .4 : 0), atan2(o.u, o.v)));
+    const blow = some(side.guns, p, GUNS, 360); set(GUN, GUNS, blow, (b, o) => Rg.put(b, o.x - at[0], g(o), o.z - at[1], atan2(o.u, o.v)));
+    // they run while nobody skis, from the start of the season to the middle of February
+    mist.set(R.session(S.day, id) || S.day.m === 2 && S.day.d > 14 || S.day.m === 3 ? [] : blow, at[0], y0, at[1]);
+    set(NET, NETS, some(side.nets, p, NETS, 260), (b, o) => { const a = o.a, c = o.b; a.y ??= high(a.x, a.z); c.y ??= high(c.x, c.z); stretch(b, a, a.y - .1, c, c.y - .1); });
+  }
+  /** a bone whose z runs from one point to another and is as long as the way between them */
+  function stretch(b, a, ya, c, yb) { const o = b * 16, dx = c.x - a.x, dz = c.z - a.z, l = hypot(dx, dz) || 1; bones[o] = dz / l; bones[o + 1] = 0; bones[o + 2] = -dx / l; bones[o + 3] = 0; bones[o + 4] = 0; bones[o + 5] = 1; bones[o + 6] = 0; bones[o + 7] = 0; bones[o + 8] = dx; bones[o + 9] = yb - ya; bones[o + 10] = dz; bones[o + 11] = 0; bones[o + 12] = a.x - at[0]; bones[o + 13] = ya - y0; bones[o + 14] = a.z - at[1]; bones[o + 15] = 1; }
+  /** each frame: the crowd goes on, and between the sessions the groomers drive up and down the runs near the player */
+  function others(kind) {
+    const t = performance.now() / 1e3, d = S.day; crowd.step(t, clockL, !!kind, lift); mist.step(t, S.night.value);
+    const now = kind + (d.h | 0); if (now !== was) { was = now; crowd.want(share(d, kind, R.hours(id))); const teach = kind === 'day' && d.h < 16; if (teach !== side.taught) { side.taught = teach; crowd.noClass(); if (teach) for (const c of side.classes) crowd.class(c, 4 + (c.x & 1)); } }
+    const work = !kind && (d.h > 15 || d.h < 2 || d.h > 6 && d.h < 9); if (!work) { if (side.cats) { side.cats = null; S.R.hide(GROOM, GROOMS); } return; }
+    if (!side.cats || (side.look -= 1) < 0) { side.look = 400; const p = S.P; side.cats = runs.filter(r => !r.bare && r.length > 250).map(r => [r.line.near(p.x, p.z).d, r]).sort((a, b) => a[0] - b[0]).slice(0, GROOMS).map(e => e[1]); }
+    for (let i = 0; i < GROOMS; i++) {
+      const r = side.cats[i]; if (!r) { S.R.hide(GROOM + i); continue; } const L = r.line.length - 40, way = (t * (d.h > 15 ? 3.6 : 3.2) + i * 190) % (2 * L), up = way > L, s = 20 + (up ? 2 * L - way : way), [l, w1] = R.sides(r, s), o = r.line.at(s, w), k = (up ? -1 : 1) * min(up ? l : w1, 14) * .5, x = o.x - o.v * k, z = o.z + o.u * k, sg = up ? -1 : 1, y = high(x, z), a = high(x + o.u * sg * 3, z + o.v * sg * 3), c = high(x - o.u * sg * 3, z - o.v * sg * 3), q2 = side['g' + i] ||= { yaw: 0 };
+      const turn = atan2(o.u * sg, o.v * sg) - q2.yaw; q2.yaw += atan2(sin(turn), cos(turn)) * .06; S.R.put(GROOM + i, x - at[0], (y + (a + c) / 2) / 2 - y0, z - at[1], q2.yaw, -Math.atan((a - c) / 6));
+    }
+  }
+  /** each frame: the chairs of the nearest lift, on both ropes; those farther along it and on the other lifts in a simpler shape */
   function chairs() {
     if (!bones) return; const Rg = S.R, l = near, pool = l?.kind === 'gondola' ? [CABIN, CABINS] : [CHAIR, CHAIRS], other = l?.kind === 'gondola' ? [CHAIR, CHAIRS] : [CABIN, CABINS];
-    Rg.hide(other[0], other[1]); if (!l) return Rg.hide(pool[0], pool[1]);
+    farChairs(l); Rg.hide(other[0], other[1]); if (!l) return Rg.hide(pool[0], pool[1]);
     const L = l.line.length, gap = l.rule.gap, half = pool[1] / 2, p = S.P, me = lift ? lift.s : l.line.near(p.x, p.z).s, g = gauge(l), run = clockL * l.rule.v;
     for (let side = 0; side < 2; side++) {
       // up on the right hand rope, down on the other: m counts the chairs of one rope
@@ -146,6 +184,17 @@ export async function create(K, id = R.HOME) {
         const c = l.line.at(s, q), k = side ? -g : g; Rg.put(b, c.x + c.v * k - at[0], ropeY(l, s) - l.rule.hang - y0, c.z - c.u * k - at[1], l.dir + (side ? PI : 0));
       }
     }
+  }
+  function farChairs(mine) {
+    const Rg = S.R, p = S.P; let b = FARS; const end = FARS + FARN;
+    for (const o of shown) {
+      const l = o.l, L = l.line.length, gap = l.rule.gap, me = l === lift?.l ? lift.s : o.s, g = gauge(l), run = clockL * l.rule.v, own = l === mine ? CHAIRS / 4 : 0, n = Math.ceil(FARN / 2 / shown.length);
+      for (let side = 0; side < 2; side++) {
+        const along = side ? L - me - run : me - run, m0 = round(along / gap - (CHAIRS / 2 - 1) / 2), mid = m0 + (CHAIRS / 2 - 1) / 2;
+        for (let j = 0; j < n && b < end; j++) { const m = own ? (j & 1 ? m0 - 1 - (j >> 1) : m0 + CHAIRS / 2 + (j >> 1)) : round(mid) + (j & 1 ? -1 - (j >> 1) : j >> 1), s0 = m * gap + run, s = side ? L - s0 : s0; if (s < 0 || s > L) continue; const c = l.line.at(s, q), k = side ? -g : g; Rg.put(b++, c.x + c.v * k - at[0], ropeY(l, s) - l.rule.hang - y0, c.z - c.u * k - at[1], l.dir + (side ? PI : 0)); }
+      }
+    }
+    if (b < end) Rg.hide(b, end - b);
   }
   function ride(l) {
     const d = S.day, k = K.kept; if (!R.session(d, id)) return K.say('🚡 리프트가 쉬는 시간입니다. 주간 {a}~{b}, 야간 {c}~{d}', R.hoursSaid(id));
@@ -185,5 +234,5 @@ export async function create(K, id = R.HOME) {
     const b = body.position, mx = last ? b.x - last.x : 0, my = last ? b.y - last.y : 0, mz = last ? b.z - last.z : 0; last ||= { x: 0, y: 0, z: 0 }; last.x = b.x; last.y = b.y; last.z = b.z;
     ['L', 'R'].forEach((k, i) => { const o = wrist[k]; if (!o) return Rg.hide(POLE + i); const e = o.matrixWorld.elements; Rg.put(POLE + i, e[12] + mx - at[0], e[13] + my - y0 - .03, e[14] + mz - at[1], g.yaw, .85 + .4 * g.tuck, (i ? -1 : 1) * .12); });
   }
-  return S.expose({ spot, runs, lifts, get glide() { return glide; }, get lift() { return lift; }, get slopes() { return slopes; }, get nearLift() { return near; }, wear, lift1: ride, rent, pass });
+  return S.expose({ spot, runs, lifts, get glide() { return glide; }, GROOM, get folk() { return crowd; }, get skiers() { return skiers; }, get side() { return side; }, get lift() { return lift; }, get slopes() { return slopes; }, get nearLift() { return near; }, wear, lift1: ride, rent, pass });
 }
