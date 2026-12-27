@@ -2,25 +2,33 @@ import { continuation } from './continuation.js';
 import { begin, record, step, heading } from './walk.js';
 import { distance } from './line.js';
 import { readJournal, saveLeg } from './journal.js';
+import { approachHints, reached, sameGoal, validGoal } from './day-progress.js';
 
 import { activeTrip, register } from './active.js';
 export { activeTrip };
-export function startTrip(ctx, line, chain = []) {
+export function startTrip(ctx, line, chain = [], goal = null) {
   if (ctx.current?.() === false) return null;
   const actor = ctx.active(), { key, name, run, part } = line.row;
+  if (goal && !validGoal(goal, line.row, chain)) return null;
   const previous = activeTrip(ctx);
-  if (previous?.line === line) return previous;
+  if (previous?.line === line && sameGoal(previous.goal, goal)) return previous;
   previous?.stop();
   const book = readJournal(actor);
   if (!book) return null;
   const entry = book.legs[key];
   const state = begin(line, entry);
-  if (state.day !== null) return null;
+  if (state.day !== null || reached(goal, line.row, state) ||
+      goal && part === goal.first && state.at < goal.firstOffset) return null;
   let release = () => {};
   let saved = state.at, off = () => {}, stopped = false, lastTurn = -Infinity, absent = 0;
   const current = () => !stopped && ctx.active() === actor && ctx.current?.() !== false;
-  const follow = continuation(ctx, line, chain, current);
-  const trip = { line, state, stop, current, render: null, advance: null, continuous: chain.length > 1 };
+  // A planned day can end inside a stage. In its final stage no next pack
+  // is prefetched, even when the target is close to the end.
+  const terminal = goal?.key === key;
+  const hint = goal ? approachHints(goal, line, state) : null;
+  const follow = continuation(ctx, line, terminal ? [] : chain, current);
+  const trip = { line, state, stop, current, goal, render: null, advance: null,
+    continuous: !terminal && chain.length > 1 };
   function store() {
     if (!current()) return false;
     if (saveLeg(actor, key, record(line, trip.state), entry?.revision)) {
@@ -73,12 +81,20 @@ export function startTrip(ctx, line, chain = []) {
       ctx.stamp?.('trails', name + ' ' + run + '-' + part, key);
       const onward = follow.take(), show = trip.advance;
       stop(false);
-      if (onward && startTrip(ctx, onward, chain)) {
+      if (onward && startTrip(ctx, onward, chain, goal)) {
         ctx.notify(ctx.t('완주했어요. 이어지는 구간을 기록해요.'));
-        show?.(onward.row);
+        show?.(onward.row, goal);
         return;
       }
-      ctx.notify(ctx.t('구간 완주를 여행 도감에 남겼어요.'));
+      ctx.notify(ctx.t(terminal ? '오늘 목표까지 구간을 완주했어요.' : '구간 완주를 여행 도감에 남겼어요.'));
+      return;
+    }
+    if (terminal && reached(goal, line.row, next)) {
+      // Persist the actual walking sample, never a synthetic target fix.
+      // Only the ordinary finish branch above can issue a certificate.
+      if (next.at > saved && !store()) return;
+      stop(false);
+      ctx.notify(ctx.t('오늘 목표에 도착해 기록을 멈췄어요.'));
       return;
     }
     follow.approach(next);
@@ -92,9 +108,11 @@ export function startTrip(ctx, line, chain = []) {
     else if (found) ctx.notify(ctx.t('전망대를 발견했어요.'));
     else if (prev.last && !next.last) ctx.notify(ctx.t('경로 기록이 멈췄어요. 마지막 지점으로 돌아오세요.'));
     else if (next.last && !prev.last) ctx.notify(ctx.t('경로를 따라 기록하고 있어요.'));
-    else if (next.last && next.at - lastTurn >= 50 && next.at > prev.at) {
-      const turn = heading(line, next.at).turn;
-      if (turn && turn.in <= 35) {
+    else if (next.last && next.at > prev.at) {
+      const message = hint?.(next);
+      const turn = !message && next.at - lastTurn >= 50 && heading(line, next.at).turn;
+      if (message) ctx.notify(ctx.t(message));
+      else if (turn && turn.in <= 35) {
         lastTurn = next.at;
         const text = turn.side === 'back' ? '급하게 굽은 길' : turn.side === 'left' ? '왼쪽으로' : '오른쪽으로';
         ctx.notify(turn.in + ' m, ' + ctx.t(text));

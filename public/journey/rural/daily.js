@@ -1,3 +1,4 @@
+import { storage } from './packing.js';
 import { MARKET_DATA } from '../market-data.js';
 import { goods, season } from './products.js';
 import { regions, distance, route, source } from './places.js';
@@ -80,19 +81,18 @@ export function marketHours(stop, day, hour) {
 export function invoice(lot, day, state) {
   const { region, crop, quantity, channel, centre } = lot;
   const atPickup = daily(region, crop, lot.day);
-  const age = day - lot.day;
   const stops = route(region, channel);
   let previous = source(region, centre), metres = 0;
   for (const stop of stops) {
     metres += distance(previous, stop);
     previous = stop;
   }
-  const quality = Math.max(0, 1 - .45 * age / atPickup.life);
+  const { quality, rate: conversion, ready, due } = storage(lot, atPickup.life, day);
   const market = daily(region, crop, day);
   // Keep the original lot type through a seasonal change.
   const reference = market.fresh === atPickup.fresh ? market.price : atPickup.price;
   const rate = channel === 'fair' ? 1.22 : 1;
-  const unit = Math.round(reference * rate * quality / 10) * 10;
+  const unit = Math.round(reference * rate * conversion * quality / 10) * 10;
   const sale = unit * quantity;
   const harvest = lot.harvest ? 2 * quantity : 0;
   // Splitting a single load across many transactions must not multiply
@@ -101,5 +101,5 @@ export function invoice(lot, day, state) {
   const commission = Math.floor(sale / 1000);
   const freight = repeated ? 0 : Math.floor(sale / 1000 + metres / 3000) - commission;
   const points = harvest + commission + freight;
-  return { sale, points, unit, metres, due: lot.day + atPickup.life, quality, harvest, commission, freight, repeated };
+  return { sale, points, unit, metres, ready, due, quality, harvest, commission, freight, repeated };
 }

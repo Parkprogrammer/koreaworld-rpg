@@ -28,8 +28,25 @@ export async function catalog(signal) {
   return rows;
 }
 export async function survey(row, signal) {
-  const pack = await load('pack-' + row.pack, signal);
-  const raw = pack.paths[row.key];
-  if (row.revision !== raw.revision) globalThis.dispatchEvent?.(new Event('koop:skew'));
-  return decode(row, raw);
+  return surveyReader(signal)(row);
+}
+
+// A planning visit can inspect adjacent stages in the same pack. Keep only
+// one response for the duration of that visit, never a global route cache.
+export function surveyReader(signal) {
+  let pack, id;
+  return async row => {
+    signal?.throwIfAborted();
+    if (!pack || id !== row.pack) {
+      pack = await load('pack-' + row.pack, signal);
+      id = row.pack;
+    }
+    signal?.throwIfAborted();
+    const raw = pack.paths?.[row.key];
+    if (row.revision !== raw?.revision) {
+      globalThis.dispatchEvent?.(new Event('koop:skew'));
+      throw new Error('Stale stage');
+    }
+    return decode(row, raw);
+  };
 }

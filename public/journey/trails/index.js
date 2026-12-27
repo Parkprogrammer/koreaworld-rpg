@@ -16,13 +16,32 @@ const field = 'font:inherit;min-height:44px;min-width:0;box-sizing:border-box;ba
 export function mount(root, ctx) {
   const { t } = ctx;
   let rows, request, release, disposed = false, page = 0, scroll = 0;
+  let planning = false;
   const filters = { group: 'all', order: 'near', query: '' };
   function clear() {
     request?.abort();
     release?.();
     release = null;
   }
-  async function show(row) {
+  async function plan(row) {
+    if (disposed || !row) return;
+    clear();
+    request = new AbortController();
+    const { signal } = request;
+    const actor = ctx.active();
+    root.replaceChildren(button(t('코스 목록'), list), muted(t('불러오는 중')));
+    try {
+      const { schedule } = await import('./schedule.js');
+      if (signal.aborted || actor !== ctx.active() || ctx.current?.() === false) return;
+      const route = itinerary(rows, row).filter(r => r.part >= row.part);
+      await schedule(root, ctx, route, signal, list, show);
+    } catch {
+      if (signal.aborted || actor !== ctx.active()) return;
+      root.replaceChildren(muted(t('연결 경로를 확인하지 못했어요.')),
+        button(t('다시 시도'), () => plan(row)), button(t('코스 목록'), list));
+    }
+  }
+  async function show(row, goal = null) {
     if (disposed) return;
     clear();
     request = new AbortController();
@@ -43,10 +62,10 @@ export function mount(root, ctx) {
         import('./detail.js'),
       ]);
       if (signal.aborted) return;
-      release = detail(root, ctx, line, list, itinerary(rows, row), show);
+      release = detail(root, ctx, line, list, itinerary(rows, row), show, plan, goal);
     } catch (err) {
       if (signal.aborted) return;
-      root.replaceChildren(muted(t('경로를 불러올 수 없어요.')), button(t('다시 시도'), () => show(row)));
+      root.replaceChildren(muted(t('경로를 불러올 수 없어요.')), button(t('다시 시도'), () => show(row, goal)));
       if (rows) root.append(button(t('코스 목록'), list));
     }
   }
@@ -87,7 +106,17 @@ export function mount(root, ctx) {
     if (!book) root.append(muted(t('여행 기록을 확인해 주세요.')));
     const recent = live?.line.row ?? rows.find(r => r.key === book?.recent);
     const open = row => { scroll = root.parentElement?.scrollTop ?? 0; show(row); };
+    const pinned = rows.find(r => r.key === book?.schedule?.key);
+    if (pinned) root.append(button(t('저장한 걷기 일정') + ' / ' + label(pinned, t), () => plan(pinned)));
     if (recent) root.append(button(t(live ? '기록 중' : '최근 코스') + ' / ' + label(recent, t), () => open(recent), true));
+    const toggle = button(t('하루씩 나눠 보기'), () => {
+      planning = !planning;
+      scroll = 0;
+      list();
+    }, planning);
+    toggle.setAttribute('aria-pressed', String(planning));
+    root.append(toggle);
+    if (planning) root.append(muted(t('시작할 구간을 고르면 걸을 시간과 오르막에 맞춰 일정을 나눠요.')));
     root.append(search, controls, counter, cards, credits(t));
     function draw() {
       const items = results(index, filters);
@@ -106,7 +135,11 @@ export function mount(root, ctx) {
       }
       for (const item of items.slice(page * pageSize, (page + 1) * pageSize)) {
         const { row, range, name, done, started, at } = item;
-        const b = button(name + ' ' + row.run + '-' + row.part, () => open(row));
+        const b = button(name + ' ' + row.run + '-' + row.part, () => {
+          if (!planning) return open(row);
+          scroll = root.parentElement?.scrollTop ?? 0;
+          plan(row);
+        });
         const flag = done ? t('구간 완주') : started ? t('이어 걷기') + ' ' + Math.floor(at * 100 / row.length) + '%' : '';
         b.append(muted(summary(row, t) + (flag ? ' / ' + flag : '')));
         const tags = [];

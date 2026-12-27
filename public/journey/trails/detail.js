@@ -6,6 +6,7 @@ import { activeTrip, startTrip } from './session.js';
 import { finished, readJournal } from './journal.js';
 import { begin, heading } from './walk.js';
 import { bearing, distance } from './line.js';
+import { reached, remaining, sameGoal, validGoal } from './day-progress.js';
 import { button, chart, credits, element, label, metres, muted, summary, title } from './widgets.js';
 
 const statuses = {
@@ -19,19 +20,23 @@ const statuses = {
   waiting: '위치 확인 중',
   start: '출발점으로 이동하세요.'
 };
-export function detail(root, ctx, line, back, chain, show) {
+export function detail(root, ctx, line, back, chain, show, plan, requested = null) {
   const { row } = line, { t } = ctx;
   const name = label(row, t);
   const next = nextLeg(line, chain);
   const saved = () => readJournal(ctx.active())?.legs[row.key];
   let trip = activeTrip(ctx);
   if (trip?.line !== line) trip = null;
+  const selected = requested ?? trip?.goal;
+  const goal = validGoal(selected, row, chain) ? selected : null;
+  const anchor = chain.find(r => r.key === goal?.anchor) ?? row;
+  const daily = element('div', '', 'font-weight:650;line-height:1.5');
   const entry = saved();
   let state = trip?.state ?? begin(line, entry);
   if (state.day !== null && finished(row, entry) && ctx.isNext?.('trails', row.key)) {
     ctx.arrived?.('trails', row.key);
   }
-  const plot = chart(line, t);
+  const plot = chart(line, t, goal?.key === row.key ? goal.target : null);
   const effort = effortPanel(line, t);
   const route = element('details');
   route.hidden = chain.length < 2;
@@ -55,8 +60,11 @@ export function detail(root, ctx, line, back, chain, show) {
   const meter = element('progress', '', 'width:100%;accent-color:#239e86');
   meter.max = line.length;
   meter.setAttribute('aria-label', t('걸은 거리'));
-  root.replaceChildren(button(t('코스 목록'), back), title(name), muted(summary(row, t)), route, plot.map,
-    muted(t('원은 진행 지점, 네모는 도착점이에요.')), status, meter, terrain, hint, effort.box, actions, spots.box, credits(t));
+  const planner = button(t(goal ? '일정으로 돌아가기' : '하루씩 나눠 보기'), () => plan(anchor));
+  planner.hidden = !plan;
+  root.replaceChildren(button(t('코스 목록'), back), title(name), muted(summary(row, t)), planner, daily, route, plot.map,
+    muted(t('원은 진행 지점, 네모는 도착점이에요.') + (goal?.key === row.key && goal.target ?
+      ' ' + t('깃발은 오늘 목표예요.') : '')), status, meter, terrain, hint, effort.box, actions, spots.box, credits(t));
   if (root.parentElement) root.parentElement.scrollTop = 0;
   const refresh = () => {
     if (trip && !trip.current()) {
@@ -67,6 +75,11 @@ export function detail(root, ctx, line, back, chain, show) {
     }
     if (trip) state = trip.state;
     const { at, day } = state, guide = heading(line, state.reason === 'retrace' ? state.backAt : at);
+    if (goal) {
+      const lineText = reached(goal, row, state) ? t('하루 목표 달성') :
+        t('오늘 목표까지') + ' ' + metres(remaining(goal, row, at, chain));
+      daily.textContent = t('여행일') + ' ' + goal.ordinal + ' / ' + goal.total + ', ' + lineText;
+    }
     plot.update(at);
     effort.update(at);
     meter.value = at;
@@ -89,7 +102,7 @@ export function detail(root, ctx, line, back, chain, show) {
     spots.update(state);
   };
   function start() {
-    const run = startTrip(ctx, line, continuous ? chain : []);
+    const run = startTrip(ctx, line, continuous || goal ? chain : [], goal);
     if (!run) { ctx.notify(t('여행 기록을 확인해 주세요.')); return false; }
     trip = run;
     trip.render = refresh;
@@ -100,16 +113,26 @@ export function detail(root, ctx, line, back, chain, show) {
   }
   function controls() {
     actions.replaceChildren();
-    if (state.day !== null) {
-      if (next) actions.append(button(t('다음 구간 보기'), () => show(next), true));
+    if (goal && reached(goal, row, state)) {
+      actions.append(button(t('다음 걷기 일정 확인'), () => plan(anchor), true));
       return;
     }
+    if (state.day !== null) {
+      if (next) actions.append(button(t('다음 구간 보기'), () => show(next, goal), true));
+      return;
+    }
+    if (goal && trip && !sameGoal(trip.goal, goal)) {
+      actions.append(muted(t('기존 기록을 멈춘 뒤 새 목표로 출발하세요.')),
+        button(t('기록 일시 정지'), () => trip?.stop()));
+      return;
+    }
+    if (goal) actions.append(muted(t('하루 목표에 도착하면 자동으로 기록을 멈춰요.')));
     const revision = saved()?.revision;
     if (revision && revision !== row.revision) {
       actions.append(muted(t('경로가 바뀌었어요. 출발하면 이 구간의 기존 기록을 교체해요.')));
     }
     actions.append(muted(t(row.group === 'cycle' ? '자전거 또는 걸어서 이동하세요.' : '걸어서만 기록할 수 있어요.')));
-    if (next && !trip) {
+    if (next && !trip && !goal) {
       const toggle = element('label', '', 'display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer');
       const check = element('input', '', 'accent-color:#239e86;min-height:18px;min-width:18px');
       check.type = 'checkbox';

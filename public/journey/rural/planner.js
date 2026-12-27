@@ -1,3 +1,4 @@
+import { cargoName, readyDay } from './packing.js';
 import { marketHours, daily, invoice } from './daily.js';
 import { apcs } from './jeju.js';
 import { distance, source, regions, route } from './places.js';
@@ -11,11 +12,12 @@ import { goods } from './products.js';
 export function quote(lot, env, state) {
   const buyer = route(lot.region, lot.channel).at(-1);
   if (!buyer || env.day < lot.day) return null;
-  const hours = marketHours(buyer, env.day, env.hour);
-  const settlement = hours.next ?? env.day;
+  const first = Math.max(env.day, readyDay(lot));
+  const hours = marketHours(buyer, first, first === env.day ? env.hour : 0);
+  const settlement = hours.next ?? first;
   const bill = invoice(lot, settlement, state);
   return {
-    buyer, settlement, open: hours.open, start: hours.start, end: hours.end,
+    buyer, settlement, open: first === env.day && hours.open, start: hours.start, end: hours.end,
     eligible: settlement <= bill.due, ...bill,
   };
 }
@@ -57,7 +59,7 @@ export function pickupForecast(region, crop, state, env) {
   return rows;
 }
 
-export function compare(state, env, { region, centre, sort, openOnly, channel } = {}) {
+export function compare(state, env, { region, centre, sort, openOnly, channel, pack = 'plain' } = {}) {
   if (state.lot || state.day > env.day) return [];
   const results = [];
   for (const [id, place] of Object.entries(regions)) {
@@ -65,18 +67,19 @@ export function compare(state, env, { region, centre, sort, openOnly, channel } 
     const site = id === 'jeju' ? centre ?? nearestCentre(env.position) : 0;
     const approach = distance(env.position, source(id, site));
     for (const crop of place.crops) {
-      const { max } = available(state, id, crop, env);
+      const { max } = available(state, id, crop, env, pack);
       if (!max) continue;
       const { harvest } = crew(id, goods[crop], env);
       const product = daily(id, crop, env.day);
       for (const kind of channels) {
         if (channel && channel !== kind) continue;
         const lot = { region: id, crop, channel: kind, day: env.day, centre: site, quantity: max, harvest };
+        if (pack !== 'plain') lot.pack = pack;
         const bill = quote(lot, env, state);
         if (!bill?.eligible || (openOnly && !bill.open)) continue;
         const km = (approach + bill.metres) / 1000;
         results.push({
-          lot, bill, approach, name: product.name,
+          lot, bill, approach, name: cargoName(lot, product.fresh),
           efficiency: Number.isFinite(km) && km > 0 ? bill.points / km : 0,
         });
       }

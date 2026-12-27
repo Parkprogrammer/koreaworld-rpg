@@ -1,3 +1,4 @@
+import { methods } from './packing.js';
 import { compare, holdOptions, pickupForecast } from './planner.js';
 import { regions } from './places.js';
 import { goods } from './products.js';
@@ -24,6 +25,11 @@ export function board(ui, root, t, state, env, filters, update, choose) {
   ], filters.channel || 'all', id => update({ channel: id === 'all' ? null : id }));
   select(buyers, '인수 시간', [['open', t('지금 영업 중')], ['all', t('기한 내 영업')]],
     filters.openOnly ? 'open' : 'all', key => update({ openOnly: key === 'open' }));
+  select(row(root), '출하 방식', Object.entries(methods).map(([key, m]) =>
+    [key, t(m.label)]), filters.pack || 'plain', pack => update({ pack }));
+  if (filters.pack === 'cure' && filters.openOnly) {
+    line(root, t('산지 가공은 다음 날부터 납품해요. 인수 시간을 기한 내 영업으로 바꾸세요.'));
+  }
   const matches = compare(state, env, filters);
   line(root, t('현재 상차 한도와 첫 거래 가능일 기준입니다. 이동 시간은 제외했어요.'));
   if (!matches.length) {
@@ -42,6 +48,7 @@ export function board(ui, root, t, state, env, filters, update, choose) {
     const title = t(regions[lot.region].name) + ' → ' + t(bill.buyer.name);
     const pane = box(root, title);
     line(pane, t(name) + ' / ' + (lot.quantity * goods[lot.crop].kg) + ' kg / ' + t(channels[lot.channel]));
+    if (lot.pack) line(pane, t(methods[lot.pack].label));
     line(pane, t('산지까지') + ' ' + km(approach) + ' + ' + t('배송 거리') + ' ' + km(bill.metres));
     line(pane, shortDate(bill.settlement) + ' / ' + won(bill.sale) + ' / ' + efficiency.toFixed(2) + ' P/km');
     if (bill.start != null) line(pane, t('오일장') + ' ' + bill.start + ':00 ~ ' + bill.end + ':00');

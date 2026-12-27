@@ -1,3 +1,4 @@
+import { methods, packable, readyDay, storage } from './packing.js';
 import { goods } from './products.js';
 import { regions, islandRuns } from './places.js';
 import { daily } from './daily.js';
@@ -17,6 +18,14 @@ function validReceipt(row, state) {
   if (row.region === 'jeju' ? !count(row.centre) || !Object.hasOwn(apcs, row.centre) : row.centre !== 0) return false;
   const { quantity, unit, freight, harvest, commission, pickup, settled, quality, metres, fresh, kg } = row;
   if (![quantity, unit, freight, harvest, commission, pickup, settled, quality, metres, kg].every(count)) return false;
+  if (row.pack !== undefined) {
+    if (!packable(row.crop, pickup, 40, row.pack) || !fresh ||
+        quantity > methods[row.pack].quota || kg !== goods[row.crop].kg * quantity) return false;
+    const lot = { ...row, day: pickup };
+    const terms = storage(lot, goods[row.crop].life, settled);
+    if (settled < readyDay(lot) || settled > terms.due ||
+        quality !== Math.round(terms.quality * 100)) return false;
+  }
   return quantity > 0 && quantity <= 12 && unit > 0 && unit <= 1000000 && kg > 0 && kg <= 120 &&
     quality <= 100 && pickup <= settled && settled <= state.day && typeof fresh === 'boolean' &&
     commission === Math.floor(unit * quantity / 1000) && (harvest === 0 || harvest === 2 * quantity) &&
@@ -39,9 +48,16 @@ export function validHistory(state) {
   if (!Array.isArray(receipts) || receipts.length > receiptLimit) return false;
   let previous = state.day;
   const totals = {};
+  const used = {};
+  if (state.lot?.pack && state.lot.day === state.day && typeof state.lot.pack === 'string' &&
+      Object.hasOwn(methods, state.lot.pack)) used[state.lot.pack] = state.lot.quantity;
   for (const row of receipts) {
     if (!validReceipt(row, state) || row.settled > previous) return false;
     if (row.settled === state.day && !paidRoutes.includes(row.region + '/' + row.channel)) return false;
+    if (row.pack && row.pickup === state.day) {
+      used[row.pack] = (used[row.pack] || 0) + row.quantity;
+      if (!(used[row.pack] <= state.packing?.[row.pack])) return false;
+    }
     const sum = totals[row.region] ??= { points: 0, kg: 0, loads: 0 };
     sum.points += paidPoints(row);
     sum.kg += row.kg;
@@ -79,6 +95,7 @@ export function settlement(state, lot, bill) {
     metres: Math.round(bill.metres), quality: Math.round(bill.quality * 100),
     unit, freight, commission, harvest,
   };
+  if (lot.pack) receipt.pack = lot.pack;
   const receipts = [receipt, ...(state.receipts || []).slice(0, receiptLimit - 1)];
   const paidRoutes = bill.repeated ? state.paidRoutes : [...(state.paidRoutes || []), key];
   const fulfilled = { ...state.fulfilled };

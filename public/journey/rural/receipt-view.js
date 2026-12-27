@@ -1,3 +1,4 @@
+import { methods, cargoName } from './packing.js';
 import { paidPoints, receiptLimit, week } from './receipts.js';
 import { regions, route } from './places.js';
 import { goods } from './products.js';
@@ -9,7 +10,7 @@ export function receiptList(ui, parent, t, state, repeat) {
   const pane = ui.box(parent, t('정산 영수증') + ' / ' + state.receipts.length + ' (' + receiptLimit + ')');
   state.receipts.forEach((row, index) => {
     const detail = ui.add(pane, 'details');
-    const name = t(row.fresh ? goods[row.crop].name : goods[row.crop].reserve);
+    const name = t(cargoName(row, row.fresh));
     const summary = iso(row.settled).slice(5) + ' / ' + t(regions[row.region].name) +
       ' / ' + name + ' / +' + paidPoints(row) + ' P';
     ui.add(detail, 'summary', summary, 'padding:11px 0;cursor:pointer;overflow-wrap:anywhere');
@@ -20,6 +21,11 @@ export function receiptList(ui, parent, t, state, repeat) {
       const stops = route(row.region, row.channel);
       ui.line(detail, origin + ' → ' + stops.map(stop => t(stop.name)).join(' → '), true);
       ui.line(detail, iso(row.pickup) + ' → ' + iso(row.settled) + ' / ' + row.kg + ' kg');
+      if (row.pack) {
+        const method = methods[row.pack];
+        ui.line(detail, t(goods[row.crop].name) + ' → ' + t(method.label) + ' / ' +
+          t('정산 비율') + ' ' + Math.round(method.rate * 100) + '%');
+      }
       ui.line(detail, t('품질') + ' ' + row.quality + '% / ' + km(row.metres));
       ui.line(detail, t('생산자 판매액') + ' ' + won(row.unit) + ' × ' + row.quantity + ' = ' + won(row.unit * row.quantity));
       ui.line(detail, t('판매 수수료') + ' +' + row.commission + ' P');

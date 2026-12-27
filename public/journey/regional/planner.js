@@ -1,4 +1,4 @@
-import { planStore, maxStops, buildIndex, candidates, destination, offset } from './plan.js';
+import { planStore, maxStops, buildIndex, candidates, offset } from './plan.js';
 import { overview, color } from './overview.js';
 import { taskFor } from './progress.js';
 
@@ -41,6 +41,33 @@ export function mount(root, ctx) {
   filter.setAttribute('aria-label', filter.placeholder);
   const filters = el('div', '', flex);
   filters.append(kind, filter);
+  const bundle = el('div');
+  let rows, expanded = false, picker;
+  const browse = button(t('추천 일정 찾기'), async () => {
+    if (!live() || ctx.progress.current) return;
+    expanded = !expanded;
+    if (expanded && !picker) {
+      browse.disabled = true;
+      try {
+        const { createPicker } = await import('./outing-view.js');
+        if (!live() || ctx.progress.current) return;
+        picker = createPicker({
+          ctx, index, rows, el, button, dim, flex, field, distanceText,
+          append(batch) {
+            if (!live() || ctx.progress.current || !expanded) return;
+            if (!batch.every(id => index.has(id))) return;
+            expanded = false;
+            edit('append', batch);
+          },
+        });
+      } catch {
+        if (!live()) return;
+        expanded = false;
+        notice.textContent = t('여행 정보를 불러오지 못했어요.');
+      } finally { browse.disabled = false; }
+    }
+    suggest();
+  });
   const title = el('strong'), plan = el('div'), results = el('div');
   const notice = el('div', '', dim);
   notice.setAttribute('role', 'status');
@@ -114,10 +141,9 @@ export function mount(root, ctx) {
       const controls = el('div', '', flex);
       if (stop) {
         const open = button(t('열기'), () => {
-          const args = run && i === run.index ? next.intent : destination(stop.kind, stop.key);
-          const next = stops[i + 1];
-          if (stop.kind === 'islands' && next?.kind === 'islands') args.to = next.key;
-          ctx.openSection(stop.kind, args);
+          if (!live()) return;
+          const target = run && i === run.index ? next : taskFor({ stops, index:i });
+          if (target) ctx.openSection(stop.kind, target.intent);
         }, !run && i === 0);
         controls.append(open, button(t('길 안내'), () => ctx.navigate(stop.lat, stop.lon, name)));
       }
@@ -142,6 +168,18 @@ export function mount(root, ctx) {
   }
 
   function suggest() {
+    if (ctx.progress.current) expanded = false;
+    browse.hidden = !!ctx.progress.current || ids.length === maxStops;
+    browse.textContent = t(expanded ? '장소별로 담기' : '추천 일정 찾기');
+    browse.setAttribute('aria-expanded', String(expanded));
+    filters.hidden = results.hidden = hint.hidden = expanded || !!ctx.progress.current;
+    filters.style.display = filters.hidden ? 'none' : 'flex';
+    bundle.replaceChildren();
+    if (expanded && picker) {
+      results.replaceChildren();
+      picker(bundle, ids);
+      return;
+    }
     if (ctx.progress.current) {
       results.replaceChildren();
       return;
@@ -192,6 +230,7 @@ export function mount(root, ctx) {
         notice.textContent = t('코스 목록을 받지 못했어요. 산지와 항구는 이용할 수 있어요.');
       }
       if (!live()) return;
+      rows = stages;
       index = buildIndex(regions, piers, stages);
       ids = store.read();
       if (!ids) {
@@ -199,7 +238,7 @@ export function mount(root, ctx) {
         return;
       }
       filter.oninput = kind.onchange = () => { page = 0; suggest(); };
-      root.replaceChildren(title, notice, plan, filters, hint, results);
+      root.replaceChildren(title, notice, plan, browse, bundle, filters, hint, results);
       unsubscribe = ctx.progress.subscribe(() => {
         if (!live()) return;
         ids = store.read() ?? ids;

@@ -1,3 +1,4 @@
+import { depots } from './depots.js';
 import { MARKET_DATA } from '../market-data.js';
 import { piers } from '../islands/piers.js';
 import { apcs } from './jeju.js';
@@ -13,6 +14,13 @@ export const buyers = {
   gwangju: place('광주', 35.14523, 126.85527),
   daegu: place('대구', 35.869, 128.61813),
   jinju: place('진주', 35.1803, 128.1076),
+  // In-repo settlement clusters. Same source and licence as depots.js.
+  chungju: place('충주', 37.0087, 127.98075),
+  chuncheon: place('춘천', 37.9647, 127.677375),
+  andong: place('안동', 36.6268, 128.57875),
+  suncheon: place('순천', 34.925, 127.52675),
+  gangneung: place('강릉', 37.7704, 128.884125),
+  pohang: place('포항', 36.0326, 129.3625),
   mokpo: place('목포', 34.8118, 126.3922),
 };
 
@@ -38,6 +46,7 @@ export const regions = {
   gongju: county('공주', 36.446, 127.119, 'daejeon', ['chestnut'], '부여 새시장'),
   nonsan: county('논산', 36.187, 127.098, 'daejeon', ['strawberry'], '부여 새시장'),
   yeongdong: county('영동', 36.175, 127.784, 'cheongju', ['grape'], '보은전통시장'),
+  ...depots,
 };
 
 // Share the dry arrival points with passenger journeys. Freight service is
@@ -46,12 +55,27 @@ export const islandRuns = {
   wando: [piers.wando, piers.cheong],
   goheung: [piers.nok, piers.geo],
   jeju: [piers.jeju, piers.chuja],
+  jindo: [piers.paeng, piers.chang],
+  yeosu: [piers.yeosu, piers.geo],
+  tongyeong: [piers.tong, piers.dang],
+  geoje: [piers.jeogu, piers.somae],
+  gunsan: [piers.gunsan, piers.eocheong],
+  gangneung: [piers.gang, piers.jeo],
+  pohang: [piers.pohang, piers.jeo],
+};
+
+// Mainland customers of an island producer require a sea crossing in
+// either market channel. Copy the stops so adding a buyer never mutates a run.
+export const crossings = {
+  jeju: [piers.jeju, piers.mokpo],
+  sinan: [piers.docho, piers.mokpo],
+  ulleung: [piers.jeo, piers.pohang],
 };
 
 export function route(region, channel) {
   const { buyer, market } = regions[region];
   if (channel === 'island') return islandRuns[region] || [];
-  const stops = region === 'jeju' ? [piers.jeju, piers.mokpo] : [];
+  const stops = [...(crossings[region] || [])];
   if (channel === 'fair') {
     const row = MARKET_DATA.markets.find(([name]) => name === market);
     if (!row) return [];

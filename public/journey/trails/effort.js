@@ -2,7 +2,7 @@ import { element, muted, metres } from './widgets.js';
 
 // Use the same 5 m vertical threshold as the baked summary. Pre-compute
 // climb milestones once, then look up remaining ascent as a binary search.
-export function terrainProfile(line) {
+export function elevationLedger(line) {
   const events = [{ at: 0, up: 0, down: 0 }];
   let last = line.points[0].height, up = 0, down = 0;
   for (const p of line.points) {
@@ -28,6 +28,11 @@ export function terrainProfile(line) {
     const a = totals(from), b = totals(to);
     return { from, to, length: to - from, up: b.up - a.up, down: b.down - a.down };
   }
+  return { interval, totals };
+}
+
+export function terrainProfile(line) {
+  const { interval } = elevationLedger(line);
   // A sustained pitch is more useful on a map than the largest gradient
   // between two adjacent DEM samples, sometimes only metres apart.
   let steepest = null;

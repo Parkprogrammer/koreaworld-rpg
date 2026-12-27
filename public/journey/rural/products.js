@@ -29,6 +29,21 @@ export const goods = {
   chestnut: product('공주 알밤', 9, 10, 4, 23000, 18, 6, '깐밤'),
   strawberry: product(CROPS.strawberry.name, 12, 4, 2, 21000, 20, 1, '딸기잼'),
   grape: product(CROPS.grape.name, 8, 10, 3, 18000, 22, 2, '포도즙'),
+  chamoe: product(CROPS.chamoe.name, 4, 7, 5, 22500, 24, 3, '참외장아찌'),
+  watermelon: product(CROPS.watermelon.name, 6, 8, 8, 17000, 19, 3, '수박즙'),
+  melon: product(CROPS.melon.name, 6, 9, 4, 21000, 18, 3, '멜론 가공품'),
+  peach: product(CROPS.peach.name, 7, 9, 3, 19000, 22, 2, '복숭아 병조림'),
+  persimmon: product(CROPS.persimmon.name, 10, 11, 5, 18000, 21, 4, '말린 단감'),
+  jujube: product(CROPS.jujube.name, 9, 11, 2, 24000, 13, 4, '건대추'),
+  nut: product(CROPS.chestnut.name, 9, 10, 4, 23000, 18, 6, '깐밤'),
+  // Harbour activities supply approximate seasonal cues. Quantities,
+  // quality, prices and trading windows are fictional.
+  squid: product('오징어', 9, 1, 3, 24500, 23, 1, '마른오징어', 'sea'),
+  laver: product('물김', 12, 3, 5, 14500, 31, 1, '마른김', 'sea'),
+  mustard: product('생미역', 3, 5, 5, 12000, 22, 2, '건미역', 'sea'),
+  webfoot: product('주꾸미', 9, 11, 2, 32000, 15, 1, '냉동 주꾸미', 'sea'),
+  octopus: product('문어', 7, 11, 3, 41000, 13, 1, '자숙 문어', 'sea'),
+  oyster: product('굴', 10, 3, 3, 26000, 21, 1, '건굴', 'sea'),
   plum: product(CROPS.plum.name, 6, 8, 3, 15000, 18, 2, '자두청'),
 };
 

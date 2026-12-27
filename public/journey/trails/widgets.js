@@ -34,7 +34,7 @@ export function credits(t) {
 
 // A small, self-contained strip map and altitude trace. Only markers move
 // when the player walks. No map tiles, frame loop or screen-sized canvas.
-export function chart(line, t) {
+export function chart(line, t, target = null) {
   const el = (tag, attrs) => {
     const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
@@ -67,6 +67,13 @@ export function chart(line, t) {
   }
   const [cx, cy] = xy(points.at(-1));
   map.append(el('rect', { x: cx - 4, y: cy - 4, width: 8, height: 8, fill: 'var(--ink)' }));
+  if (target != null && target > 0 && target < length) {
+    const p = line.point(target), [x, y] = xy(p);
+    const flag = el('g', { stroke: '#f5b752', 'stroke-width': 2, fill: '#f5b752' });
+    flag.append(el('path', { d: 'M' + x + ' ' + y + 'v-11l7 3-7 3' }),
+      el('line', { x1: profile(p)[0], x2: profile(p)[0], y1: 115, y2: 158, 'stroke-dasharray': '3 3' }));
+    map.append(flag);
+  }
   const needle = el('line', { y1: 115, y2: 158, stroke: 'var(--ink)' });
   const dot = el('circle', { r: 4.5, fill: '#eb6858', stroke: 'var(--ink)', 'stroke-width': 1.5 });
   map.append(dot, needle);

@@ -1,3 +1,4 @@
+import { methods, methodOf, cargoName, readyDay } from './packing.js';
 import { daily, marketHours, iso } from './daily.js';
 import { goods } from './products.js';
 import { regions, route } from './places.js';
@@ -25,11 +26,14 @@ export function weekPlan(state, env, choice, slot) {
       hour: Math.floor(slot / 4), minute: slot % 4 * 15,
     };
     const duty = crew(region, goods[crop], then);
-    const market = marketHours(buyer, day, then.hour);
+    const pack = methodOf(choice);
     const product = daily(region, crop, day);
-    const { max } = available(state, region, crop, then);
+    const { max } = available(state, region, crop, then, pack);
     const past = day < state.day || (!offset && slot < slotNow(env));
     const plan = { region, crop, channel, centre, day, slot };
+    if (pack !== 'plain') plan.pack = pack;
+    const first = readyDay(plan);
+    const market = marketHours(buyer, first, first === day ? then.hour : 0);
     const bill = max && !past ? quote({ ...plan, quantity: max, harvest: duty.harvest }, then, state) : null;
     rows.push({ plan, duty, market, max, past, product, bill });
   }
@@ -57,7 +61,7 @@ export function planView(ui, parent, t, state, env, choice, action) {
       const { plan, product, duty, bill, market, max, past } = item;
       const info = add(content, 'details');
       const status = bill?.eligible ? '+' + bill.points + ' P' : '×';
-      add(info, 'summary', iso(plan.day) + ' / ' + t(product.name) + ' / ' + status,
+      add(info, 'summary', iso(plan.day) + ' / ' + t(max ? cargoName(plan, product.fresh) : product.name) + ' / ' + status,
         'padding:12px 0;cursor:pointer');
       line(info, t(duty.role) + ' / ' + hours(duty.periods, t('휴무')));
       line(info, t('출하 담당자') + ' / ' + hours(duty.clerk, t('휴무')));
@@ -87,7 +91,8 @@ export function reminder(ui, parent, t, plan, env, action, review) {
   const pane = ui.box(parent, t(title) + ' / ' + iso(plan.day) + ' ' + time(plan.slot));
   const buyer = route(plan.region, plan.channel).at(-1);
   const item = daily(plan.region, plan.crop, plan.day);
-  ui.line(pane, t(regions[plan.region].name) + ' / ' + t(item.name) + ' → ' + t(buyer.name));
+  if (plan.pack) ui.line(pane, t(methods[plan.pack].label));
+  ui.line(pane, t(regions[plan.region].name) + ' / ' + t(cargoName(plan, item.fresh)) + ' → ' + t(buyer.name));
   if (plan.day < env.day) ui.line(pane, t('예정일이 지났어요.'));
   ui.line(pane, t('계획을 열면 오늘 조건으로 다시 계산해요.'));
   const controls = ui.row(pane);

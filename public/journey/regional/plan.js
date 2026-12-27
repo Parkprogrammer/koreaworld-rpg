@@ -25,6 +25,16 @@ export function planStore(actor, storage) {
     const list = read();
     if (!list) return 'unavailable';
     if (snapshot !== expected) return 'conflict';
+    if (action === 'append') {
+      // One write, including both banks of a crossing. A full itinerary or
+      // stale tab must never leave half of a suggested trip in storage.
+      if (!Array.isArray(id) || !id.length || id.length > maxStops ||
+          !Array.from(id).every(validId)) return 'invalid';
+      if (list.length + id.length > maxStops) return 'full';
+      if (new Set([...list, ...id]).size !== list.length + id.length) return 'duplicate';
+      list.push(...id);
+      return persist(list);
+    }
     if (!validId(id)) return 'invalid';
     const i = list.indexOf(id);
     if (action === 'add') {
@@ -36,6 +46,10 @@ export function planStore(actor, storage) {
     } else if (action === 'earlier' && i > 0) {
       [list[i - 1], list[i]] = [list[i], list[i - 1]];
     } else return 'invalid';
+    return persist(list);
+  }
+
+  function persist(list) {
     try {
       const next = JSON.stringify(list);
       get().setItem(key, next);

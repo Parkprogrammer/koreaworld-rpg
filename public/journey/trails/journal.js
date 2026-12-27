@@ -41,3 +41,21 @@ export function saveLeg(actor, key, entry, previous, storage) {
     return true;
   } catch { return false; }
 }
+
+// Schedule preferences share the character's existing journal lifecycle.
+// Removing them never touches certificates or the recent checkpoint.
+export function saveSchedule(actor, next, previous, storage) {
+  try {
+    const book = readJournal(actor, storage);
+    if (!book || JSON.stringify(book.schedule ?? null) !== JSON.stringify(previous)) return false;
+    if (next == null) delete book.schedule;
+    else {
+      if (next.version !== 1 || !validKey(next.key) || JSON.stringify(next).length > 512) return false;
+      book.schedule = next;
+    }
+    const data = JSON.stringify(book);
+    if (data.length > 160000) return false;
+    (storage ?? globalThis.localStorage).setItem(keyFor(actor), data);
+    return true;
+  } catch { return false; }
+}

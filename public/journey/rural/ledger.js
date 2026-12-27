@@ -1,3 +1,4 @@
+import { methods, methodOf, permitted, withinShift, packable, supplies, validSupplies, readyDay } from './packing.js';
 import { goods } from './products.js';
 import { crew } from './crew.js';
 import { regions, source, route, distance } from './places.js';
@@ -13,15 +14,18 @@ const object = value => value && typeof value === 'object' && !Array.isArray(val
 const pair = (region, crop) => typeof region === 'string' && Object.hasOwn(regions, region)
   && regions[region].crops.includes(crop);
 
-export function capacity(mode, crop) {
+export function capacity(mode, crop, pack = 'plain') {
   const kg = { foot: 10, cycle: 20, drive: 120 };
-  return Math.min(12, Math.floor((Object.hasOwn(kg, mode) ? kg[mode] : 0) / goods[crop].kg));
+  return Math.min(12, Math.floor((Object.hasOwn(kg, mode) ? kg[mode] : 0) / (goods[crop].kg + methods[pack].ice)));
 }
 
 function validLot(lot) {
   if (!object(lot) || !pair(lot.region, lot.crop) || !validDay(lot.day)) return false;
   if (lot.region === 'jeju' ? !count(lot.centre) || !Object.hasOwn(apcs, lot.centre) : lot.centre !== 0) return false;
   if (!channels.includes(lot.channel) || !count(lot.stage) || lot.stage >= route(lot.region, lot.channel).length) return false;
+  if (lot.pack !== undefined &&
+      (!packable(lot.crop, lot.day, lot.slot, lot.pack) || lot.harvest === undefined ||
+       lot.quantity > methods[lot.pack].quota)) return false;
   if (lot.harvest !== undefined) {
     const { harvest, slot, day, crop, region } = lot;
     if (typeof harvest !== 'boolean' || !count(slot) || slot >= 96) return false;
@@ -39,6 +43,7 @@ function validLot(lot) {
 function validPlan(plan) {
   if (!object(plan) || !pair(plan.region, plan.crop) || !validDay(plan.day)) return false;
   if (!count(plan.slot) || plan.slot >= 96 || !channels.includes(plan.channel)) return false;
+  if (!packable(plan.crop, plan.day, plan.slot, methodOf(plan))) return false;
   if (!route(plan.region, plan.channel).length) return false;
   return plan.region === 'jeju' ? count(plan.centre) && Object.hasOwn(apcs, plan.centre) : plan.centre === 0;
 }
@@ -62,19 +67,21 @@ export function valid(state) {
         ![totals.loads, totals.kg, totals.points].every(count)) return false;
     balance += totals.points;
   }
-  if (balance !== state.points || !validHistory(state)) return false;
+  if (balance !== state.points || !validSupplies(state) || !validHistory(state)) return false;
   if (state.lot === null) return true;
   const lot = state.lot;
   return validLot(lot) && lot.day <= state.day &&
+    (!lot.pack || lot.day < state.day || state.packing?.[lot.pack] >= lot.quantity) &&
     (lot.day < state.day || state.claimed[lot.region + '/' + lot.crop] >= lot.quantity);
 }
 
-export function available(state, region, crop, env) {
+export function available(state, region, crop, env, pack = 'plain') {
   const { day, mode } = env;
   const used = day === state.day ? state.claimed[region + '/' + crop] || 0 : 0;
   const remaining = daily(region, crop, day).allocation - used;
+  if (!permitted(crop, env.month, pack) || !withinShift(pack, env.hour)) return { remaining, max: 0 };
   const { limit } = crew(region, goods[crop], env);
-  return { remaining, max: Math.min(capacity(mode, crop), limit, remaining) };
+  return { remaining, max: Math.min(capacity(mode, crop, pack), limit, remaining, supplies(state, day, pack)) };
 }
 
 function reject(error) { return { error }; }
@@ -86,9 +93,11 @@ export function execute(state, cmd, env) {
   if (!cmd || cmd.actor !== env.actor || cmd.rev !== state.rev || cmd.day !== env.day) return reject('stale');
   const { day, position, hour, mode } = env;
   if (!validDay(day) || day < state.day || !count(hour) || hour > 23 ||
+      !count(env.minute ?? 0) || env.minute >= 60 ||
       env.month !== new Date(day * 86400000).getUTCMonth() + 1) return reject('clock');
   const next = { ...state, ...rotateHistory(state, day), rev: state.rev + 1,
     day, claimed: day === state.day ? { ...state.claimed } : {} };
+  if (day !== state.day) delete next.packing;
   const { lot } = state;
   if (cmd.type === 'pin') {
     if (lot) return reject('busy');
@@ -98,12 +107,16 @@ export function execute(state, cmd, env) {
         plannedDay === day && slot < hour * 4 + Math.floor((env.minute ?? 0) / 15)) return reject('stale');
     const then = { day: plannedDay, month: new Date(plannedDay * 86400000).getUTCMonth() + 1,
       hour: Math.floor(slot / 4), minute: slot % 4 * 15, mode };
-    if (!available(state, region, crop, then).max) return reject('capacity');
+    const pack = methodOf(cmd.plan);
+    if (!available(state, region, crop, then, pack).max) return reject('capacity');
     const target = route(region, channel).at(-1);
-    if (marketHours(target, plannedDay, then.hour).next > plannedDay + daily(region, crop, plannedDay).life) {
+    const ready = readyDay(cmd.plan);
+    if (marketHours(target, ready, ready === plannedDay ? then.hour : 0).next >
+        invoice({ ...cmd.plan, quantity: 1 }, plannedDay).due) {
       return reject('late');
     }
     next.plan = { day: plannedDay, region, crop, centre, channel, slot };
+    if (pack !== 'plain') next.plan.pack = pack;
   } else if (cmd.type === 'unpin') {
     if (!state.plan) return reject('stale');
     delete next.plan;
@@ -112,19 +125,23 @@ export function execute(state, cmd, env) {
     const { region, crop, channel, quantity, centre } = cmd;
     const proposal = { region, crop, channel, quantity, centre, day, stage: 0,
       harvest: cmd.harvest === true, slot: hour * 4 + Math.floor((env.minute ?? 0) / 15) };
+    const pack = methodOf(cmd);
+    if (pack !== 'plain') proposal.pack = pack;
     if (!validLot(proposal)) return reject('invalid');
     if (distance(position, source(region, centre)) > radius) return reject('away');
-    const { max } = available(state, region, crop, env);
+    const { max } = available(state, region, crop, env, pack);
     if (quantity > max) return reject('capacity');
     const bill = invoice(proposal, day);
     const target = route(region, channel).at(-1);
-    if (marketHours(target, day, hour).next > bill.due) return reject('late');
+    if (marketHours(target, bill.ready, bill.ready === day ? hour : 0).next > bill.due) return reject('late');
     const key = region + '/' + crop;
     next.claimed[key] = (next.claimed[key] || 0) + quantity;
+    if (pack !== 'plain') next.packing = { ...next.packing,
+      [pack]: (next.packing?.[pack] || 0) + quantity };
     next.lot = proposal;
     const plan = state.plan;
     if (plan && day === plan.day && region === plan.region && crop === plan.crop &&
-        channel === plan.channel && centre === plan.centre) delete next.plan;
+        channel === plan.channel && centre === plan.centre && pack === methodOf(plan)) delete next.plan;
   } else if (!lot) return reject('empty');
   else if (cmd.type === 'return') {
     // Returning a consignment does not refresh the daily allocation.
@@ -134,6 +151,7 @@ export function execute(state, cmd, env) {
     if (distance(position, stop) > radius) return reject('away');
     if (!capacity(mode, lot.crop)) return reject('mode');
     const bill = invoice(lot, day, state);
+    if (day < bill.ready) return reject('processing');
     if (day > bill.due) return reject('late');
     if (!marketHours(stop, day, hour).open) return reject('closed');
     if (lot.stage + 1 < route(lot.region, lot.channel).length) {

@@ -1,3 +1,4 @@
+import { localPier } from './return-window.js';
 // Per-actor, bounded travel book. No wallet mutations. The receipt for each
 // island is the reward, so reopening a delivery never pays a second time.
 import { piers } from './piers.js';
@@ -134,16 +135,8 @@ export function actions(state, event, env) {
 }
 
 export function rescue(state, pos) {
-  const current = nearest(pos);
-  if (current && !piers[current.id].island) return null;
-  // When stranded anywhere on an island, find its nearest local pier and
-  // follow the shortest sequence back to a mainland/road-connected harbour.
-  let start;
-  for (const [id, p] of Object.entries(piers)) {
-    if (!p.island || !pos) continue;
-    const d = Math.hypot((pos.lat - p.lat) * 110950, (pos.lon - p.lon) * 88237);
-    if (d <= p.radius && (!start || d < start.d)) start = { id, d };
-  }
+  // Guidance and emergency recovery use the same local pier.
+  const start = localPier(pos);
   if (!start) return null;
   const queue = [start.id], seen = new Set(queue);
   let closest;

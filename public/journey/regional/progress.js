@@ -16,6 +16,13 @@ export function taskFor(run) {
   const intent = destination(kind, key);
   if (!intent) return null;
   const following = run.stops[run.index + 1]?.id;
+  const arrival = run.stops[run.index + 2]?.id;
+  // The trade screen checks both IDs against its own current route before
+  // selecting a channel. No price, quantity or stock is taken from the plan.
+  if (kind === 'rural' && following?.startsWith('islands:') && arrival?.startsWith('islands:')) {
+    intent.channel = 'island';
+    intent.ports = [following.slice(8), arrival.slice(8)];
+  }
   const previous = run.stops[run.index - 1]?.id;
   if (kind === 'islands' && previous?.startsWith('islands:')) intent.via = previous.slice(8);
   if (kind === 'islands' && following?.startsWith('islands:')) intent.to = following.slice(8);

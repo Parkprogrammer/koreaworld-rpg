@@ -1,3 +1,5 @@
+import { methodOf, methods, cargoName, permitted } from './packing.js';
+import { packingPanel, shippingTerms } from './pack-view.js';
 import { apcs } from './jeju.js';
 import { regions, distance, nearest, source, route, islandRuns } from './places.js';
 import { goods } from './products.js';
@@ -13,6 +15,7 @@ import { receiptList, weeklyView } from './receipt-view.js';
 import { planView, reminder } from './week-plan.js';
 
 const messages = {
+  processing: '가공이 끝나면 인계할 수 있어요.',
   stale: '화면 정보가 바뀌었어요. 다시 확인해 주세요.',
   storage: '저장할 수 없어 거래를 취소했어요.',
   invalid: '물량이나 저장 기록을 확인해 주세요.',
@@ -45,6 +48,11 @@ export function mount(root, ctx) {
   let crop = selected?.crop ?? regions[region].crops[0];
   let centre = selected?.centre || (region === 'jeju' ? nearestCentre(position) : 21);
   let channel = selected?.channel ?? 'wholesale', quantity = selected?.quantity ?? 1, busy = false, alive = true;
+  const ports = ctx.intent?.ports;
+  if (requested === region && ctx.intent?.channel === 'island' && Object.hasOwn(islandRuns, region) &&
+      (ports === undefined || Array.isArray(ports) && ports.length === 2 &&
+       islandRuns[region].every((stop, i) => stop === piers[ports[i]]))) channel = 'island';
+  let pack = selected?.pack ?? 'plain';
   let confirming = false, notice = '', stats = false;
   let comparing = false;
   let receipts = false;
@@ -81,7 +89,7 @@ export function mount(root, ctx) {
     const controls = row(parent);
     function remember() {
       if (pickup && ctx.game) pending.set(ctx.game, { actor: env.actor, day: env.day,
-        region, crop, centre, channel, quantity });
+        region, crop, centre, channel, quantity, pack });
     }
     button(controls, t('길 안내'), () => {
       remember();
@@ -109,10 +117,11 @@ export function mount(root, ctx) {
     const stop = stops[lot.stage];
     const bill = quote(lot, env, state);
     const product = daily(lot.region, lot.crop, lot.day);
-    const pane = box(parent, t('배송 중') + ' / ' + t(product.name) + ' × ' + lot.quantity);
+    const pane = box(parent, t('배송 중') + ' / ' + t(cargoName(lot, product.fresh)) + ' × ' + lot.quantity);
     line(pane, t(regions[lot.region].name) + ' → ' + stops.map(s => t(s.name)).join(' → '));
     if (!bill) { line(pane, t(messages.clock)); return; }
     line(pane, t('납품 기한') + ' ' + iso(bill.due));
+    if (lot.pack) shippingTerms(ui, pane, t, lot, bill, env);
     if (bill.eligible) {
       line(pane, t('예상 정산일') + ' ' + iso(bill.settlement) + ' / ' + won(bill.sale) + ' / +' + bill.points + ' P');
       if (bill.repeated) line(pane, t('오늘 이 경로의 거리 보상은 이미 받았어요.'));
@@ -129,8 +138,8 @@ export function mount(root, ctx) {
       const near = location(pane, stop, env);
       market(pane, stops.at(-1), env);
       if (!final) line(pane, t('항구마다 도착을 확인하세요. 선박 탑승은 별도예요.'));
-      if (final && !bill.open) line(pane, t(messages.closed));
-      button(row(pane), t(final ? '납품하고 정산' : '항구 도착 확인'), () => action('handoff'), true, !near || (final && !bill.open));
+      if (final && !bill.open && env.day >= bill.ready) line(pane, t(messages.closed));
+      button(row(pane), t(final ? '납품하고 정산' : '항구 도착 확인'), () => action('handoff'), true, !near || env.day < bill.ready || (final && !bill.open));
     } else line(pane, t(messages.late));
     if (confirming) line(pane, t('반납해도 오늘 배정량은 돌아오지 않아요.'));
     button(row(pane), t(confirming ? '반납 확정' : '화물 반납'), () => {
@@ -142,14 +151,14 @@ export function mount(root, ctx) {
   function choose(parent, env) {
     const choices = row(parent);
     select(choices, '산지', Object.entries(regions).map(([id, r]) => [id, t(r.name)]), region, id => {
-      region = id;
+      region = id; pack = 'plain';
       crop = regions[region].crops[0];
       if (!islandRuns[id] && channel === 'island') channel = 'wholesale';
       quantity = 1;
       refresh();
     });
     select(choices, '품목', regions[region].crops.map(id => [id, t(goods[id].name)]), crop, id => {
-      crop = id;
+      crop = id; pack = 'plain';
       quantity = 1;
       refresh();
     });
@@ -165,9 +174,11 @@ export function mount(root, ctx) {
     choose(parent, env);
     const product = goods[crop];
     const output = daily(region, crop, env.day);
-    const { max, remaining } = available(state, region, crop, env);
+    if (!permitted(crop, env.month, pack)) pack = 'plain';
+    const { max, remaining } = available(state, region, crop, env, pack);
     const producer = box(parent, t(output.name) + ' / ' + t(output.fresh ? '생산철' : '저장 출하'));
     const near = location(producer, source(region, centre), env, true);
+    if (regions[region].locality) line(producer, t('읍면동 대표점 기준 가상 집하장'));
     line(producer, t('오늘 공급') + ' ' + output.output + ' / ' + t('재고') + ' ' + output.stock +
       ' / ' + t('남은 배정량') + ' ' + remaining);
     const duty = crew(region, product, env);
@@ -186,13 +197,19 @@ export function mount(root, ctx) {
     const island = islandRuns[region];
     if (island) buyers.push(['island', t(island[1].name) + ' / ' + t('섬 배송')]);
     select(panel, '판매처', buyers, channel, id => { channel = id; refresh(); });
-    planView(ui, panel, t, state, env, { region, crop, channel, centre: region === 'jeju' ? centre : 0 }, action);
+    const choice = { region, crop, channel, centre: region === 'jeju' ? centre : 0, pack };
+    planView(ui, panel, t, state, env, choice, action);
     if (channel === 'fair') market(panel, fair, env);
     quantity = Math.max(1, Math.min(max, quantity));
     if (max) {
       select(panel, '화물 수량', Array.from({ length: max }, (_, i) =>
         [i + 1, (i + 1) + ' × ' + product.kg + ' kg']), quantity, n => { quantity = Number(n); refresh(); });
-      const lot = { region, crop, day: env.day, centre: region === 'jeju' ? centre : 0, quantity, channel, harvest: duty.harvest };
+    }
+    packingPanel(ui, panel, t, state, env, choice, quantity, duty, method => {
+      pack = method; refresh();
+    });
+    if (max) {
+      const lot = { ...choice, day: env.day, quantity, harvest: duty.harvest };
       const bill = quote(lot, env, state);
       const late = !bill.eligible;
       if (!late) {
@@ -203,7 +220,9 @@ export function mount(root, ctx) {
       }
       line(panel, t('직선 거리 합계') + ' ' + km(bill.metres) + ' / ' + t('납품 기한') + ' ' + iso(bill.due));
       if (channel === 'island') line(panel, island.map(p => t(p.name)).join(' → '));
-      else if (region === 'jeju') line(panel, t('제주항') + ' → ' + t('목포항'));
+      else if (route(region, channel).length > 1) {
+        line(panel, route(region, channel).map(p => t(p.name)).join(' → '));
+      }
       if (late) line(panel, t(messages.late));
       if (!late && duty.harvest) line(panel, t('수확 일손 보상 포함') + ' +' + (2 * quantity) + ' P');
       button(row(panel), t(duty.harvest ? '수확하고 출하' : '상차하고 출하'),
@@ -266,14 +285,14 @@ export function mount(root, ctx) {
     if (state.plan && !state.lot && !receipts && !comparing && !stats) {
       reminder(ui, root, t, state.plan, env, action, plan => {
         region = plan.region; crop = plan.crop; centre = plan.centre || 21;
-        channel = plan.channel; quantity = 1;
+        channel = plan.channel; pack = methodOf(plan); quantity = 1;
         refresh();
       });
     }
     if (receipts) {
       receiptList(ui, root, t, state, row => {
         region = row.region; crop = row.crop; centre = row.centre || 21;
-        quantity = row.quantity; channel = row.channel;
+        quantity = row.quantity; channel = row.channel; pack = methodOf(row);
         receipts = false;
         refresh();
       });
@@ -281,7 +300,7 @@ export function mount(root, ctx) {
       board(ui, root, t, state, env, filters, changes => {
         filters = { ...filters, page: 0, ...changes }; refresh();
       }, lot => {
-        region = lot.region; crop = lot.crop; channel = lot.channel;
+        region = lot.region; crop = lot.crop; channel = lot.channel; pack = methodOf(lot);
         centre = lot.centre || 21; quantity = lot.quantity;
         comparing = false;
         refresh();

@@ -4,6 +4,7 @@ import { islandAtlas } from './atlas.js';
 import { activity, cargo, completed, openBook, rescue } from './log.js';
 import { controls, liveBoard } from './view.js';
 import { prepare, remaining, nearby, displayTime, dayReturn, fromHere } from './connections.js';
+import { returnView } from './return-view.js';
 import { boardView } from './port-board.js';
 
 const errors = {
@@ -39,6 +40,7 @@ export function mount(root, ctx) {
   const actor = ctx.active();
   let disposed = false, busy = false, origin, dest, book, atlas = false;
   let revision, itinerary, freight = false, launched = false;
+  let sheet = null, ticket = 0;
   let showBoard = false, direct = false, confirming = false;
   const active = () => !disposed && ctx.current?.() !== false && ctx.active() === actor;
   const name = id => t(piers[id].name);
@@ -133,6 +135,14 @@ export function mount(root, ctx) {
     if (remember && !apply({ type: 'plan', plan: { ...itinerary, index: 0,
       stops: itinerary.stops.slice(itinerary.index) } })) return;
     if (active() && !busy) ctx.navigate(p.lat, p.lon, name(id));
+  }
+
+  function openSheet(options) {
+    if (!active() || busy) return;
+    const scroller = root.closest?.('.ph-c') || root.parentElement;
+    sheet = { ...options, scroll: scroller?.scrollTop || 0 };
+    draw();
+    if (scroller) scroller.scrollTop = 0;
   }
 
   function catalogue(s) {
@@ -271,6 +281,9 @@ export function mount(root, ctx) {
       note(back ? t('오늘 돌아오는 마지막 배 추정') + ' ' + show(back.last.start)
         : t('오늘 안에 돌아오는 배가 없을 수 있어요.'));
     }
+    if (trip.legs.some(e => !e.land)) button(t('당일치기 계산'), () => {
+      openSheet({ kind: 'stay', plan: itinerary, stay: 60 });
+    });
     const blocked = !line.land && hold(ctx.game?.weather);
     if (blocked) note(t(errors[blocked]));
     if (here === origin && !s.trip) {
@@ -322,6 +335,27 @@ export function mount(root, ctx) {
       freight = !!s.plan.freight;
     }
     origin ||= here || s.trip?.to || s.parcel?.from || nearby(pos)[0]?.id || 'wando';
+    const panel = ++ticket;
+    if (sheet && !s.trip) return returnView(sheet, ctx, ui, s, {
+      name, errors, navigate, draw, active: () => active() && !busy && panel === ticket,
+      close() {
+        if (!active() || busy || panel !== ticket) return;
+        const scroll = sheet.scroll, scroller = root.closest?.('.ph-c') || root.parentElement;
+        sheet = null;
+        draw();
+        if (scroller) scroller.scrollTop = scroll;
+      },
+      save(plan) {
+        if (!active() || busy) return;
+        sheet = null;
+        if (!apply({ type: 'plan', plan })) return;
+        direct = freight = false;
+        origin = plan.stops[0];
+        dest = plan.stops.at(-1);
+        ctx.notify(t('여정을 저장했어요.'));
+        draw();
+      },
+    });
     if (showBoard && !s.trip) return boardView({
       origin, ctx, name, controls: ui, errors, refresh: draw,
       close: () => { showBoard = false; draw(); },
@@ -334,6 +368,9 @@ export function mount(root, ctx) {
       button(t('산지 장터에서 배송 확인'), () => { if (active() && !busy) ctx.openSection('rural'); });
     }
     const back = rescue(s, pos);
+    if (back && !s.trip && !confirming) button(t('육지로 가는 길'), () => {
+      openSheet({ kind: 'home' });
+    });
     if (confirming && back) {
       note(t('복귀하면 배편과 섬 배송 의뢰가 취소됩니다. 방문 도장은 유지됩니다.'));
       button(t('복귀 확정') + ' → ' + name(back), () => {
