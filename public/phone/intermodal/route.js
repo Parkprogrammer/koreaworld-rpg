@@ -1,4 +1,6 @@
-import { nextRun } from './service.js';
+import { nextRun, previousRun } from './service.js';
+
+const CHANGE = 8;
 
 // Index boardings, not every departure. Repeated stops have separate entries.
 export function prepare(directory, tables) {
@@ -26,7 +28,64 @@ export function prepare(directory, tables) {
   return { n, paths, offset, entries, rows, rail: directory.modes[1].base };
 }
 
-function unpack(at) {
+function ride(row, j, p, start, mode) {
+  const { base, calls, flags } = row;
+  return { mode, line: row.line, from: base + calls[j], to: base + calls[p],
+    depart: start + calls[j + 2], arrive: start + calls[p + 1],
+    estimated: !!(flags & 1), departureEstimated: !!(flags & 2) || (j > 0 && !!(flags & 1)),
+    calls: (p - j) / 3 };
+}
+
+// The forward search keeps only the earliest arrival per stop. That is
+// sufficient for finding connections, but can leave a passenger waiting
+// hours at an interchange. Work back over just the selected platforms,
+// preserving the arrival deadline and the certainty of each departure.
+function laterRide({ offset, entries, rows }, weekday, leg, deadline) {
+  let best = leg;
+  for (let k = offset[leg.from] * 2; k < offset[leg.from + 1] * 2; k += 2) {
+    const row = rows[entries[k]], j = entries[k + 1], { calls, flags } = row;
+    if (!leg.estimated && (flags & 1)) continue;
+    if (!leg.departureEstimated && ((flags & 2) || (j > 0 && (flags & 1)))) continue;
+    const earliest = best.depart + 1 - calls[j + 2];
+    for (let p = j + 3; p < calls.length; p += 3) {
+      if (earliest + calls[p + 1] > deadline) break;
+      if (row.base + calls[p] !== leg.to) continue;
+      const start = previousRun(row, weekday, earliest, deadline - calls[p + 1]);
+      if (start !== -Infinity) best = ride(row, j, p, start, leg.mode);
+      break; // A later visit on the same vehicle can only tighten the deadline.
+    }
+  }
+  return best;
+}
+
+function tighten(graph, weekday, legs, arrive) {
+  if (legs.length === 1) return legs;
+  const revised = legs.slice();
+  let deadline = arrive;
+  for (let i = legs.length - 1; i >= 0; i--) {
+    const leg = legs[i];
+    if (leg.mode === 'walk') {
+      deadline -= leg.arrive - leg.depart;
+      continue;
+    }
+    revised[i] = laterRide(graph, weekday, leg, deadline);
+    deadline = revised[i].depart - CHANGE;
+  }
+  // Do not shift idle time between interchanges without saving travel
+  // time. Keep the original onward service wherever it is still feasible.
+  if (revised[0] === legs[0]) return legs;
+  for (let i = 1; i < legs.length; i++) {
+    const at = revised[i - 1].arrive, leg = legs[i];
+    if (leg.mode === 'walk') {
+      revised[i] = { ...leg, depart: at, arrive: at + (leg.arrive - leg.depart) };
+    } else if (at + CHANGE <= leg.depart) {
+      revised[i] = leg;
+    }
+  }
+  return revised;
+}
+
+function unpack(at, graph, weekday) {
   const arrive = at.time, legs = [];
   let walking = 0;
   while (at.parent) {
@@ -35,7 +94,9 @@ function unpack(at) {
     at = at.parent;
   }
   legs.reverse();
-  return { arrive, depart: legs[0].depart, walking, transfers: legs.filter(x => x.mode !== 'walk').length - 1, legs };
+  const trip = tighten(graph, weekday, legs, arrive);
+  return { arrive: trip.at(-1).arrive, depart: trip[0].depart, walking,
+    transfers: trip.filter(x => x.mode !== 'walk').length - 1, legs: trip };
 }
 
 // One round per vehicle. Allow eight minutes plus walking for changes.
@@ -57,11 +118,11 @@ export function search(graph, { from, to, weekday, minute, mode = 'any', transfe
     for (const [id, at] of front) {
       const kind = id >= rail ? 'rail' : 'coach';
       if (mode !== 'any' && kind !== mode) continue;
-      const ready = at.time + (round ? 8 : 0);
+      const ready = at.time + (round ? CHANGE : 0);
       if (ready >= best[to]) continue;
       for (let k = offset[id] * 2; k < offset[id + 1] * 2; k += 2) {
-        const row = rows[entries[k]], j = entries[k + 1], { calls, base, flags } = row;
-        const start = nextRun(row, weekday, ready - calls[j + 2], limit);
+        const row = rows[entries[k]], j = entries[k + 1], { calls, base } = row;
+        const start = nextRun(row, weekday, ready - calls[j + 2], limit - calls[j + 4]);
         const depart = start + calls[j + 2];
         if (depart >= best[to] || depart > limit) continue;
         for (let p = j + 3; p < calls.length; p += 3) {
@@ -69,14 +130,12 @@ export function search(graph, { from, to, weekday, minute, mode = 'any', transfe
           if (time > limit || time >= best[to]) break;
           if (time >= best[dest]) continue;
           best[dest] = time;
-          const leg = { mode: kind, line: row.line, from: id, to: dest, depart, arrive: time,
-            estimated: !!(flags & 1), departureEstimated: !!(flags & 2) || (j > 0 && !!(flags & 1)),
-            calls: (p - j) / 3 };
+          const leg = ride(row, j, p, start, kind);
           landed.set(dest, { time, id: dest, parent: at, leg });
         }
       }
     }
-    if (landed.has(to)) results.push(unpack(landed.get(to)));
+    if (landed.has(to)) results.push(unpack(landed.get(to), graph, weekday));
     if (round === transfers) break;
     front = new Map();
     for (const [id, at] of landed) {

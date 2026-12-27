@@ -1,4 +1,4 @@
-import { lowerBound } from './service.js';
+import { lowerBound, runsOn } from './service.js';
 
 const DAY = 1440;
 
@@ -77,7 +77,7 @@ export function departures(rows, { id, weekday, minute, limit = 20, destination 
       const first = -Math.floor((elapsed + runs.at(-1)) / DAY);
       const last = 1 - Math.floor((elapsed + runs[0]) / DAY);
       for (let day = first; day <= last; day++) {
-        if (!(days & (1 << ((weekday + day + 7) % 7)))) continue;
+        if (!runsOn(days, weekday, day)) continue;
         const shift = day * DAY + elapsed;
         const split = lowerBound(runs, DAY - shift);
         if (split > 0) {

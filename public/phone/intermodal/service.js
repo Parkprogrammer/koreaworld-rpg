@@ -44,16 +44,40 @@ export function lowerBound(values, minute) {
   return lo;
 }
 
-// Keep the service day of the first stop. A 24:30 call from yesterday and a
-// 00:45 call from today compete on a single clock, even on Sunday night.
-export function nextRun(row, weekday, ready, limit) {
+// The window is expressed in first-stop times. At a downstream platform
+// a Friday 47:55 run can still be boarded early on Sunday. Intersect the
+// window with each service day's actual first and last departures.
+export function runsOn(days, weekday, day) {
+  const index = (weekday + day) % 7;
+  return days & (1 << (index < 0 ? index + 7 : index));
+}
+
+export function nextRun({ days, runs }, weekday, ready, limit) {
+  if (limit < ready) return Infinity;
+  const first = runs[0], last = runs[runs.length - 1];
   let result = Infinity;
-  for (let day = -1; day <= 1; day++) {
-    if (!(row.days & (1 << ((weekday + day + 7) % 7)))) continue;
-    const start = 1440 * day;
-    if (start >= result || start > limit) continue;
-    const i = lowerBound(row.runs, ready - start);
-    if (i < row.runs.length) result = Math.min(result, row.runs[i] + start);
+  for (let day = Math.ceil((ready - last) / 1440); day * 1440 + first <= limit; day++) {
+    const start = day * 1440;
+    if (start + first >= result) break;
+    if (!runsOn(days, weekday, day)) continue;
+    const i = ready <= start + first ? 0 : lowerBound(runs, ready - start);
+    result = Math.min(result, start + runs[i]);
   }
   return result <= limit ? result : Infinity;
+}
+
+// Latest scheduled origin within the inclusive window. A previous service
+// day may have a later departure than today's first departures (24:xx).
+export function previousRun({ days, runs }, weekday, ready, limit) {
+  if (limit < ready) return -Infinity;
+  const first = runs[0], last = runs[runs.length - 1];
+  let result = -Infinity;
+  for (let day = Math.floor((limit - first) / 1440); day * 1440 + last >= ready; day--) {
+    const start = day * 1440;
+    if (start + last <= result) break;
+    if (!runsOn(days, weekday, day)) continue;
+    const i = limit >= start + last ? runs.length - 1 : lowerBound(runs, limit - start + 1) - 1;
+    result = Math.max(result, start + runs[i]);
+  }
+  return result >= ready ? result : -Infinity;
 }

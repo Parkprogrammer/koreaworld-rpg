@@ -87,8 +87,10 @@ geometry does not remove a published station call.
   See [the rail import notes](../../data/transit/README.md) before refreshing the source.
 
 The adapter rotates the source's Sunday-first weekday mask to Monday-first and retains the origin's
-service day through midnight. For example, 24:06 remains minute 1446. Search checks yesterday,
-today and tomorrow relative to the selected weekday. The timetable omits freight and commuter
+service day through midnight. For example, 24:06 remains minute 1446. Search intersects the
+boarding window with the first and last runs after applying each platform's departure offset.
+An overnight service keeps its original weekday even after a second midnight.
+The timetable omits freight and commuter
 services. The pack carries no date-specific exceptions, cancellations or live delay data.
 
 ### Transfers and local signs
@@ -101,6 +103,11 @@ even for two distinct stops at the same coordinates. Each change also takes eigh
 The search allows two changes by default, up to three, over a 24-hour horizon. Only mixed-mode
 search enables walks. A transfer may include one walk between vehicles. Access and egress walks
 are outside the route. Barriers, road crossings and accessibility have not been surveyed.
+
+For each earliest arrival with a given number of changes, search works back through the chosen
+platforms to find a later first departure. It keeps the same walking links and transfer buffers.
+It never substitutes an estimated departure for a published one. This reduces waiting without
+building a separate reverse network. Other equally fast interchange choices are not enumerated.
 
 [access.js](../../public/phone/intermodal/access.js) separately reads the
 [regional sign index](../../public/data/korea-bus-stops.json) and nearby 16 km cells.
