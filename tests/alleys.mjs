@@ -71,24 +71,30 @@ for (let n = 0; n < 3 && !(r?.state === 'there'); n++) {
 }
 assert.ok(r.state === 'there' && far < 20, `${r.state}, ${far.toFixed(0)} m away (106 m before)`); r.release();
 await go(BX, BZ);
-// Ordinary vehicles and unassigned ambulances must leave the driveway
-// out of their route even if all other turns are unavailable. Keep the
-// same opening usable to answer a call, return to base or follow a suspect.
+// Block unassigned cars at the decision point. A driver must not commit
+// to an approach that ends in a driveway, even if the other turns are busy.
 {
-  const service = e => e.ly?.svc;
-  const car = {slot:1}, siren = {slot:1,emg:true,sr:true};
-  const call = {...siren,em:{}}, home = {...car,home:{}}, chase = {...car,pursuit:true};
-  let checked=0, plain=0, lights=0;
-  for (const e of A.list) {
-    if (e.ly.k===2 || e.ly.svc || !A.next(call,e,service)) continue;
-    assert.ok(A.next(home,e,service) && A.next(chase,e,service));
-    if (A.next(car,e,service)) plain++;
-    if (A.next(siren,e,service)) lights++;
-    checked++;
+  const car = { slot: 1 }, lights = { slot: 1, emg: true, sr: true };
+  const call = { ...lights, em: {} }, home = { ...car, home: {} }, chase = { ...car, pursuit: true };
+  const service = b => b.ly?.svc, stem = b => b.ly?.k === 1, dead = b => b.ly?.k === 0 && !b.ly.out && !b.ly.svc;
+  function reserved(e, only) {
+    if (!A.next(call, e, only)) return 0;
+    assert.ok(A.next(home, e, only) && A.next(chase, e, only), 'response paths stay open');
+    assert.ok(!A.next(car, e, only) && !A.next(lights, e, only), 'unassigned turn at ' + e.id);
+    return 1;
   }
-  assert.ok(checked>0,'no service entrances sampled');
-  assert.deepEqual([plain,lights],[0,0],'ordinary or lights-only routes at '+checked+' entrances');
-  console.log('[PASS] '+checked+' entrances reserved for response, return and pursuit');
+  let entrances = 0, stems = 0, ends = 0, exits = 0;
+  for (const e of A.list) {
+    if (e.ly.k === 2 || e.ly.svc) continue;
+    entrances += reserved(e, service);
+    if (e.ly.k || !e.ly.out) continue;
+    stems += reserved(e, stem);
+    ends += reserved(e, dead);
+    assert.ok(A.next(car, e) && A.next(lights, e), 'must still find a way out at ' + e.id);
+    exits++;
+  }
+  assert.ok(entrances && stems && ends && exits, 'sample all three turn types and through traffic');
+  console.log(`[PASS] ${entrances} service turns, ${stems} stems, ${ends} dead ends excluded with ${exits} exits retained`);
 }
 let touch = 0, cars = 0, svc = 0;
 for (let i = 0; i < 30 * 60; i++) {
