@@ -3,6 +3,21 @@
 // Fit the two arms once, in the local space of their own shoulders.
 import { Quaternion,Vector3 } from 'three';
 
+// Follow each shoulder blade through a stride. Measure the outside of the
+// shirt in the same samples already being baked for a fitted wardrobe.
+// Only two depths per sample stay in the local solver. No vertex search
+// is needed while a group is walking.
+export function backDepths(points,height,track,row) {
+  let left=track[2*row],right=track[2*row+1];
+  for (let i=0;i<points.length;i+=3) {
+    if (Math.abs(points[i+1]-.756*height)>.033*height ||
+        Math.abs(Math.abs(points[i])-.056*height)>.033*height) continue;
+    if (points[i]>0) left=Math.min(left,points[i+2]);
+    else right=Math.min(right,points[i+2]);
+  }
+  track[2*row]=left;track[2*row+1]=right;
+}
+
 export function measureRoom(actor,h,stand) {
   const cloth=h.kinds.cloth;
   if (!cloth || !stand) return;

@@ -170,7 +170,7 @@ try {
     };
     advance();assert.ok(scenes.start(kind==='seniors'?'friend':kind),kind);
     const moves=new Set();
-    let nod=false,contact=false,raised=false,farewell=false,answered=false;
+    let nod=false,contact=false,raised=false,farewell=false,answered=false,turned=false;
     for (let i=0;i<(kind==='seniors'?850:700) && scenes.live.length;i++) {
       const f=advance();
       for (const [,n] of f.gestures??[]) if (n) moves.add(n);
@@ -197,6 +197,16 @@ try {
       }
       if (kind==='seeoff') {
         const [a,b]=roster;
+        const x=byIndex(f,0),y=byIndex(f,1);
+        if (x?.[1]===cues.hug[0]) {
+          assert.deepEqual([x[7],y[1],y[7]],[1,cues.hug[0],0]);
+          if (x[4]>.95 && y[4]>.95) {
+            assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.54);
+            assert.deepEqual(view(),f);
+            if (f.faces.every(r=>r[1]>.19)) turned=true;
+            contact=true;
+          }
+        }
         const i=a.st?0:1;
         if (!!a.st!==!!b.st && byIndex(f,i)?.[1]===cues.wave[0] && byIndex(f,i)[4]>.6) farewell=true;
         if (farewell && f.gestures?.filter(r=>r[1]===cues.wave[0] && r[4]>.4).length===2) answered=true;
@@ -207,11 +217,69 @@ try {
     assert.ok(!scenes.live.length);
     if (kind==='friend') assert.ok(raised && contact && moves.has(cues.wave_small[0]),'raised wave, contact and smaller farewell');
     else if (kind==='seniors') assert.ok(raised && contact && nod,'wave, hold both hands, then bow');
-    else if (kind==='seeoff') assert.ok(farewell && answered,'wave to the departing person and receive a wave back');
+    else if (kind==='seeoff') assert.ok(contact && turned && farewell && answered,'embrace, wave to the departing person and receive a wave back');
     else assert.ok(nod,kind+' includes a nod or bow');
     assert.ok(moves.has(cues[kind==='ask'?'point':kind==='quarrel'?'talk_both':'wave'][0]),kind);
     assert.equal(sample(22).gestures,undefined,'let go after a scene');
   }
+  for (const kind of ['tipsy','bye']) {
+    const centre=actor(20,0),left=actor(21,.9),right=actor(22,-.9);
+    const roster=[centre,left,right];
+    for (const [i,p] of roster.entries()) {
+      Object.assign(p,{z:7,yaw:0,ws:0,_cid:'cr:'+p.hs0});
+      p.npc.age=40-i*5;
+    }
+    centre._tx=0;centre._tz=35;
+    actors(...roster);
+    let narrow=false;
+    const scenes=createStreetScenes({ok:()=>!narrow,wall:()=>false,rand:()=>.71});
+    const advance=()=>{
+      scenes.step(so.t,.05,roster,0,0,20);
+      if (centre.drunk) centre.z+=.01;
+      for (const p of roster) {
+        if (p.st) Object.assign(p,{x:p.st.x,z:p.st.z,yaw:p.st.yaw});
+        p.gaitMode=centre.drunk?1:0;
+      }
+      return step(.05,false);
+    };
+    advance();assert.ok(scenes.start(kind),kind);
+    let walking=false,letGo=false,resumed=false,bowed=false;
+    const speakers=new Set();
+    for (let i=0;i<700 && scenes.live.length;i++) {
+      const f=advance();
+      if (kind==='tipsy' && centre.drunk) {
+        const x=byIndex(f,1),y=byIndex(f,2);
+        if (x?.[1]===cues.reach[0] && y?.[1]===cues.reach[0] && x[4]>.96 && y[4]>.96) {
+          assert.deepEqual([x[7],x[2],y[7],y[2]],[0,1,0,-1],'inside arms steady the same walker');
+          assert.deepEqual(view(),f,'no new step from reading the same frame');
+          if (!walking) { walking=true;narrow=true; }
+          if (letGo) resumed=true;
+        }
+        if (narrow && !hands(f).length) { narrow=false;letGo=true; }
+      }
+      if (kind==='bye') {
+        const speakersNow=(f.gestures||[]).filter(g=>g[6]>.04);
+        assert.ok(speakersNow.length<=1,'the next colleague takes the floor');
+        for (const [speaker,,,age] of speakersNow) if (age>.4) {
+          const facing=roster.every((p,j)=>{
+            if (j===speaker) return true;
+            const target=Math.atan2(roster[speaker].x-p.x,roster[speaker].z-p.z)-p.yaw;
+            return f.faces[j][1]*Math.sin(target)>.05;
+          });
+          if (facing) speakers.add(speaker);
+        }
+        if (!centre.st && right.st?.peer===centre && right.act?.name==='bow' && f.faces[2][2]>.68) bowed=true;
+      }
+    }
+    assert.ok(!scenes.live.length);
+    if (kind==='tipsy') assert.ok(walking && letGo && resumed,'step back on a narrow path, then help again');
+    else {
+      assert.ok(speakers.size>=2,'both listeners turn to successive speakers');
+      assert.ok(bowed,'one last bow to the departing colleague');
+    }
+    assert.equal(sample(22).gestures,undefined,'release the walking group');
+  }
+
   // An existing direction request. Wait for the speaker to point, then
   // look along the indicated street and turn back to the speaker.
   {
@@ -231,6 +299,9 @@ try {
     const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>.92});
     const roster=[actor(54,-2),actor(55,-1)];
     if (kind==='photo') roster.push(actor(56,3));
+    // The photographer was looking at a screen on the way here.
+    // habits.js suspends that walk style until the scene ends.
+    if (kind==='photo') roster[2].wsPh=true;
     if (kind==='dropped') {
       roster[1].x=3;
       for (const a of roster) a.yaw=Math.PI/2;
@@ -242,7 +313,14 @@ try {
     actors(...roster);
     const advance=()=>{
       scenes.step(so.t,.05,roster,0,0,15);
-      for (const a of roster) if (a.st) Object.assign(a,{x:a.st.x,z:a.st.z,yaw:a.st.yaw});
+      for (const a of roster) if (a.st) {
+        // Walk back from the photo mark. The owner already has the
+        // phone while the other friend is still several steps away.
+        const walking=kind==='photo' && a===roster[1] && roster[0].act?.name==='text';
+        const dx=a.st.x-a.x,dz=a.st.z-a.z;
+        const k=walking?Math.min(1,.08/Math.hypot(dx,dz)):1;
+        Object.assign(a,{x:a.x+k*dx,z:a.z+k*dz,yaw:a.st.yaw});
+      }
       return step(.05,false);
     };
     advance();assert.ok(scenes.start(kind),kind);

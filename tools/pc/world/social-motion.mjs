@@ -19,7 +19,12 @@ const carry={w:1,run:o=>o.fingers(o.side,'phone')};
 function touch(point,side,t,w,scale,fitted) {
   const {x,y,z,palm,height,width,fingers,hand}=point;
   const h=fitted?scale:scale*height,d=fitted?scale:scale*width;
-  return at('touch',t,{side,w,arg:{point:[x/d,y/h,z/d],palm,fingers:fingers||[0,1,0],hand:hand||'palm'}});
+  const arg={point:[x/d,y/h,z/d],palm,fingers:fingers||[0,1,0],hand:hand||'palm'};
+  if (point.pole) {
+    arg.pole=point.pole;
+    return {side,w:Math.min(1,w/.8),run:o=>o.hand(o.side,arg)};
+  }
+  return at('touch',t,{side,w:point.steady?Math.min(1,w/.53):w,arg});
 }
 
 function solver(bank,rig,fitted) {
@@ -113,29 +118,50 @@ function sample(bank,rig,fitted,row,gait,name,side,t,w,contact,prior,phones) {
 // Two palms share a target in metres. Project it back through each person's
 // yaw and proportions. The existing arm solver limits shoulder and wrist
 // travel. Never shift a foot, stretch a limb or chase a departing partner.
-function palms(frame,rigs,request,width,other) {
-  const [i,code,side,t,,,,j]=request;
-  const clasp=actions[code-1]==='take';
+function palms(frame,rigs,request,width,other,readFit) {
+  const [i,code,side,t,w,,,j]=request;
+  const action=actions[code-1],clasp=action==='take',hug=action==='hug';
   if (other?.[7]!==i || other[1]!==code || i===j || !Number.isInteger(j) ||
-      !clasp && actions[code-1]!=='high_five')
+      frame.actors[j]?.[1]!=='citizen' || !clasp && !hug && action!=='high_five')
     throw Error('Unpaired greeting');
   const a=frame.actors[i],b=frame.actors[j];
   const height=a[8],k=b[8];
   if (!(height>=.4 && height<=2 && k>=.4 && k<=2)) return;
   const dx=b[3]-a[3],dz=b[5]-a[5],length=Math.hypot(dx,dz);
-  if (!(length>.45 && length<1.32 && Math.abs(a[4]-b[4])<.24)) return;
+  if (hug ? !(length>.31 && length<.55 && Math.abs(a[4]-b[4])<.17) :
+      !(length>.45 && length<1.32 && Math.abs(a[4]-b[4])<.24)) return;
   const x=dx/length,z=dz/length,c=Math.cos(a[6]),s=Math.sin(a[6]);
   const localX=x*c-z*s,localZ=x*s+z*c;
-  if (localZ<.8 || x*Math.sin(b[6])+z*Math.cos(b[6])>-.8) return;
+  const facing=Math.min(localZ,-x*Math.sin(b[6])-z*Math.cos(b[6]));
+  if (facing<.8) return;
   const h=rigs.get(a[2].split('_')[0]).height*height;
   const bh=rigs.get(b[2].split('_')[0]).height*k;
+  if (hug) {
+    if (facing<.93 || Math.abs(h-bh)>.36 || length>.32*Math.min(h,bh)) return;
+    // Let the taller person reach above the other person's elbows.
+    // Break ties with the stable actor id, never the live draw order.
+    const upper=h===bh?a[0]>b[0]:h>bh;
+    const level=upper?.816:.645;
+    const y=Math.min(a[4]+h*level,b[4]+bh*level)-a[4];
+    const hand=s=>{
+      // Open both arms before closing around the back. A palm wraps
+      // closer to the body here than when supporting a walking friend.
+      const lateral=s*(.123+.26*(1-w));
+      const reach=length-shoulderDepth(frame,j,s,readFit,bh,.044)-(upper?.018:.024);
+      return {
+        x:localX*reach-localZ*lateral,y,z:localZ*reach+localX*lateral,
+        height,width:height*width,palm:[-.12,-.05,-1],fingers:[-1,upper?-.18:.25,.09],
+        pole:upper?[1,.11,.16]:[1,-.32,.32]
+      };
+    };
+    return {...hand(side),other:hand(-side)};
+  }
   // Allow the longer arm to cover slightly more of the shared distance.
   const span=length*h/(h+bh),across=.08*(other[2]-side);
   if (clasp) {
     // Each right palm faces up to meet the other person's left palm.
     // Lift the joined hands slightly on the same beat, then let go.
-    if (length>(h+bh)*.35 || Math.abs(h-bh)>.42 || localZ<.93 ||
-        x*Math.sin(b[6])+z*Math.cos(b[6])>-.93) return;
+    if (length>(h+bh)*.35 || Math.abs(h-bh)>.42 || facing<.93) return;
     const phase=Math.min(1,Math.max(0,((t+other[3])*.5-.56)/.91));
     const y=Math.min(a[4]+h*.71,b[4]+bh*.71)-a[4]+.027*Math.sin(Math.PI*phase);
     // A slight stagger leaves room for both thumbs. Keep the lower
@@ -156,6 +182,54 @@ function palms(frame,rigs,request,width,other) {
   const y=Math.min(a[4]+h*.95,b[4]+bh*.95)-a[4]-.065*release;
   return {x:localX*reach+localZ*across,y,z:localZ*reach-localX*across,
     height,width:height*width,palm:[-side*localX,0,localZ]};
+}
+
+// KWO1 has sixteen samples of each clip, including the four-step idle.
+// Use the same transition as the supported person's body, even if the
+// helpers are on a different foot or still in their crowd outfits.
+function shoulderDepth(frame,j,side,readFit,height,estimate=.026) {
+  const slot=readFit && frame.near?.find(r=>r[0]===j);
+  const track=slot && readFit(slot[1],slot[2])?.back;
+  const gait=track && frame.gait.find(g=>g[0]===j);
+  const fallback=-estimate*height;
+  if (!gait) return fallback;
+  const row=Number(frame.actors[j][2].split('_')[1]);
+  const [,frac,from,before,fade]=gait;
+  const depth=(walk,phase)=>{
+    const offset=(walk?0:32)+(side<0?1:0);
+    const value=phase*16,i=Math.floor(value),k=value-i;
+    return (1-k)*track[offset+2*(i%16)]+k*track[offset+2*((i+1)%16)];
+  };
+  const current=depth(row<16,(row<16?row+frac:(row-16+frac)*4)/16);
+  const z=fade?current*(1-fade)+depth(from,before)*fade:current;
+  return z>-.1*height && z<.04*height?z-.013:fallback;
+}
+
+// The two helpers in a walking group each steady the nearer shoulder
+// blade. Estimate the contact in the supported person's frame, then
+// transform it into the helper's. Keep the elbow behind the two backs.
+function steadyBack(frame,rigs,request,width,readFit) {
+  const [i,,side,,w,,,j]=request,a=frame.actors[i],b=frame.actors[j];
+  if (!Number.isInteger(j) || i===j || b?.[1]!=='citizen') throw Error('Missing walking partner');
+  const dx=b[3]-a[3],dz=b[5]-a[5],c=Math.cos(a[6]),s=Math.sin(a[6]);
+  const across=dx*c-dz*s,forward=dx*s+dz*c;
+  const turn=b[6]-a[6],cos=Math.cos(turn),sin=Math.sin(turn);
+  if (!(cos>.45 && across*side<-.22 && Math.abs(across)<.84 && Math.abs(forward)<.5 &&
+        Math.abs(a[4]-b[4])<.2 && a[8]>=.4 && a[8]<=2 && b[8]>=.4 && b[8]<=2)) return;
+  const h=rigs.get(a[2].split('_')[0]).height*a[8];
+  const bh=rigs.get(b[2].split('_')[0]).height*b[8];
+  const y=b[4]-a[4]+.742*bh;
+  if (!(y>.56*h && y<.94*h)) return;
+  // Lift past the hip first, then move the palm in from behind. Simply
+  // rotating up from a forward arm swing cuts through the other person.
+  const loose=1-w;
+  const near=side*(.082*bh+.2*loose);
+  const back=shoulderDepth(frame,j,side,readFit,bh)-.32*loose*(.32+.92*w);
+  return {
+    x:across+cos*near+sin*back,y:y-.52*loose,z:forward-sin*near+cos*back,
+    height:a[8],width:a[8]*width,palm:[-side*sin,-.1,cos],
+    fingers:[cos,2*w-1,side*sin],steady:true
+  };
 }
 
 // GST1: records sorted by the base actor index. Each carries just two facial
@@ -189,11 +263,14 @@ export function gestureBlock(frame,bank,rigs,readFit,devices) {
     const pass=paired && (action==='give' || action==='take' && other?.[1]!==code);
     const width=frame.faces[cursor][5];
     let contact;
-    if (pass) {
+    if (paired && action==='reach') {
+      contact=steadyBack(frame,rigs,values,width,readFit);
+      if (!contact) continue;
+    } else if (pass) {
       if (prior || other?.[7]!==index || other[3]!==t || other[2]!==1 || side!==1 ||
           actions[other[1]-1] !== (action==='give'?'take':'give')) throw Error('Unpaired handoff');
       if (!devices || !(contact=exchangeTarget(frame,rigs,values,width,action==='give'))) continue;
-    } else if (paired) contact=palms(frame,rigs,values,width,other);
+    } else if (paired) contact=palms(frame,rigs,values,width,other,readFit);
     const name=paired && !contact?'wave_small':action;
     if (!devices && (held || holdsPhone(name))) continue;
     const phones=held || holdsPhone(name) || contact?.transfer?.show ? [] : undefined;

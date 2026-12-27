@@ -17,7 +17,7 @@ import { patternTone,PATTERNS } from '../../../public/people/props.js';
 import { openMotion } from '../../../public/avatar/motion-clips.js';
 import { MeshoptSimplifier } from '../../../public/lib/meshopt_simplifier.js';
 import { channels } from './expression.mjs';
-import { armRoom,coverWrists,fitCuffs,measureRoom } from './arm-room.mjs';
+import { armRoom,backDepths,coverWrists,fitCuffs,measureRoom } from './arm-room.mjs';
 import { fitWaist } from './waist.mjs';
 
 const root=new URL('../../../public/',import.meta.url),packs=new URL('people-packs/',root).href;
@@ -516,7 +516,10 @@ export async function fitPerson(raw,level='full',social=false) {
   const relax=armRoom(actor,rest),joints=new Float32Array((names.length+27)*12),frame=new THREE.Matrix4();
   const female=look.sex==='f',kid=(look.age??30)<13,old=(look.age??30)>=72;
   const clips={walk:kid?'kid':old?'old':female?'plain2':'plain',run:kid?'runKid':'jog',idle:'stand'};
+  const back=social?new Float32Array(64).fill(Infinity):undefined;
+  let backRow=-1;
   function pose(kind,phase) {
+    if (back) backRow=kind==='run'?-1:(kind==='idle'?16:0)+Math.round(16*phase)%16;
     const clip=bank.clips.get(clips[kind]);
     // Unreal repeats the held stand every few seconds: breathe in and back
     const at=kind==='idle'?1.2*(1-Math.cos(2*Math.PI*phase))/2/clip.T:phase%1;
@@ -541,7 +544,8 @@ export async function fitPerson(raw,level='full',social=false) {
       const s=1/(Math.hypot(nx,ny,nz)||1);
       p[i*3]=px;p[i*3+1]=py;p[i*3+2]=pz;n[i*3]=nx*s;n[i*3+1]=ny*s;n[i*3+2]=nz*s;
     }
+    if (backRow>=0 && l.name==='cloth') backDepths(p,bind.bindP[1]*1.1*scale,back,backRow);
   };
-  const motion=social?{bones:h.bones,leg:h.leg,bodyY:h.bodyY,scale,clips,rest}:undefined;
+  const motion=social?{bones:h.bones,leg:h.leg,bodyY:h.bodyY,scale,clips,rest,back}:undefined;
   return {body,rigid,pose,place,motion,dispose(){ for (const l of rigid) l.mesh.geometry.dispose(); }};
 }

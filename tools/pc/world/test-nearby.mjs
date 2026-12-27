@@ -164,6 +164,49 @@ try {
   // The first sample of the shared reach must still be the raised wave,
   // even for fitted fingers. At contact only the new solution remains.
   const greeting={...friends,near:both.near.map(([i,slot,rev])=>[i,slot,rev,friends.actors[i][0]])};
+  const close=structuredClone(greeting);
+  close.actors[1][3]=close.actors[0][3]+.4;
+  close.gestures=together.map(([i,,side,t,w])=>[i,cues.hug[0],side,t,w,0,0,1-i]);
+  assert.throws(()=>gestureBlock({...close,gestures:[close.gestures[0]]}),/Unpaired greeting/);
+  const hug=link.write(close,4,channel.motion);
+  save('Embrace.kxl',link.write({...close,near:undefined},4));
+  assert.equal(hug.length,link.write(greeting,4).length+8+2*1320);
+  assert.ok(!hug.equals(link.write({...close,gestures:small},4,channel.motion)));
+  assert.deepEqual(link.write({...greeting,gestures:close.gestures},4,channel.motion),
+    link.write({...greeting,gestures:small},4,channel.motion),'stay apart at conversation distance');
+  close.actors[1][6]+=Math.PI;
+  assert.deepEqual(link.write(close,4,channel.motion),link.write({...close,gestures:small},4,channel.motion));
+  close.actors[1][6]-=Math.PI;
+  assert.deepEqual(link.write(close,4,channel.motion),hug,'reach the same spots after turning back');
+  // One of the two helpers may be out of view. The other hand follows
+  // the supported person's walk samples, even as the helper stands still.
+  const steady=structuredClone(greeting);
+  steady.actors[0][3]=steady.actors[1][3]+.5;
+  steady.actors[0][5]=steady.actors[1][5]-.06;
+  steady.actors[0][6]=steady.actors[1][6]=0;
+  steady.actors[1][2]='kr-youth-m_0';
+  steady.gestures=[[0,cues.reach[0],1,.84,1,0,0,1]];
+  const depths=channel.motion(1,1).back;
+  assert.equal(depths.length,64);
+  assert.ok(depths.every(Number.isFinite));
+  const steadyGesture=()=>{
+    const packet=link.write(steady,4,channel.motion);
+    const at=packet.indexOf('GST1');
+    return at<0?null:packet.subarray(at+8);
+  };
+  const supporting=steadyGesture();
+  assert.equal(supporting?.length,1320);
+  steady.actors[1][2]='kr-youth-m_8';
+  assert.ok(!supporting.equals(steadyGesture()),'the supported shoulder moves with its own stride');
+  steady.actors[1][2]='kr-youth-m_0';
+  assert.deepEqual(steadyGesture(),supporting);
+  steady.actors[1][6]=Math.PI*.5;
+  assert.equal(steadyGesture(),null,'let go when turning the corner');
+  steady.actors[1][6]=0;
+  steady.actors[0][3]-=1;
+  assert.equal(steadyGesture(),null,'never reach across the body');
+  steady.gestures[0][7]=0;
+  assert.throws(()=>gestureBlock(steady),/Missing walking partner/);
   const render=f=>link.write({...greeting,gestures:pair.map((_,i)=>[i,...f(i,i?1:-1)])},4,channel.motion);
   const waving=render((i,side)=>[cues.wave[0],side,1.1,.96,0,0]);
   const transition=w=>render((i,side)=>[cues.high_five[0],side,.52*w,w,0,0,1-i,1.1,.96]);

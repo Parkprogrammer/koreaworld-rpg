@@ -18,11 +18,10 @@ static Bytes Read(const std::string& Path)
 
 // Test the posed vertices in world centimetres, including different widths,
 // headings and rig heights. An isolated hand wave cannot pass this test.
-static float PalmGap(const Collection& Table,const Bytes& BytesIn,bool Moving=true,bool OtherSide=false)
+using Palm=std::vector<KoopLive::Position>;
+static void ReadHands(const Collection& Table,const KoopLayers::Frame& Pair,Palm (&Hands)[2],bool Moving,bool OtherSide)
 {
-    KoopLayers::Frame Pair;
-    assert(Pair.Open(BytesIn.data(),BytesIn.size()) && Pair.Count==2);
-    std::vector<KoopLive::Position> Hands[2];
+    assert(Pair.Count==2);
     for (U32 I=0;I<2;++I)
     {
         U32 Row=0;
@@ -43,6 +42,14 @@ static float PalmGap(const Collection& Table,const Bytes& BytesIn,bool Moving=tr
         }
         assert(Hands[I].size()>5);
     }
+}
+
+static float PalmGap(const Collection& Table,const Bytes& BytesIn,bool Moving=true,bool OtherSide=false)
+{
+    KoopLayers::Frame Pair;
+    assert(Pair.Open(BytesIn.data(),BytesIn.size()));
+    Palm Hands[2];
+    ReadHands(Table,Pair,Hands,Moving,OtherSide);
     float Gap=1e6f;
     for (const auto& A:Hands[0]) for (const auto& B:Hands[1])
     {
@@ -50,6 +57,36 @@ static float PalmGap(const Collection& Table,const Bytes& BytesIn,bool Moving=tr
         Gap=std::min(Gap,KoopLive::Dot(V,V));
     }
     return std::sqrt(Gap);
+}
+
+static void CheckEmbrace(const Collection& Table,const Bytes& Data)
+{
+    KoopLayers::Frame Pair;
+    assert(Pair.Open(Data.data(),Data.size()));
+    for (const bool Side:{false,true})
+    {
+        Palm Hands[2];
+        ReadHands(Table,Pair,Hands,true,Side);
+        float Height[2]{};
+        for (U32 I=0;I<2;++I)
+        {
+            const auto Other=Pair.Base.At(1-I).At;
+            float Reach=0;
+            for (const auto& Point:Hands[I])
+            {
+                // The fixture faces east and west along the engine's Y axis.
+                Reach+=Point.Y-Other.Y;
+                Height[I]+=Point.Z-Other.Z;
+            }
+            Reach*=(I?-1.f:1.f)/float(Hands[I].size());
+            Height[I]/=float(Hands[I].size());
+            // Both hands must wrap past the other person's centre,
+            // without crossing through the torso or floating far behind.
+            std::cout<<"Embrace reach in cm "<<Reach<<" at height "<<Height[I]<<std::endl;
+            assert(Reach>1.f && Reach<18.f);
+        }
+        assert(Height[1]>Height[0]+13.f);
+    }
 }
 
 static void CheckNeck(const Bytes& Data,const KoopOutfit::View& V,U32 Session)
@@ -219,6 +256,7 @@ static void CheckGestures(const std::string& Root)
     Collection Table;
     assert(Table.Open(Pack.data(),Pack.size(),F.Session));
     CheckHandset(Root,Table);
+    CheckEmbrace(Table,Read(Root+"Embrace.kxl"));
     const float Contact=PalmGap(Table,Read(Root+"Greeting.kxl")),Returning=PalmGap(Table,Read(Root+"Return.kxl"));
     const float Apart=PalmGap(Table,Read(Root+"Released.kxl"),false);
     assert(Contact<3 && Apart>45 && Contact<Returning && Returning<Apart);
