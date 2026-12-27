@@ -691,6 +691,7 @@ const owners = [
   [/^tools\/pc\/(?:gltf|hero-images)\.mjs$/, ['pc-source','pc-reuse']],
   [/^public\/models\/heroes\/tex\//, ['pc-source']],
   [/^(?:scripts\/(?:gen-bucheon-richensia|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/bucheon-richensia\.glb)$/, ['bucheon-richensia']],
+  [/^(?:scripts\/(?:asset-mark|gen-cheongju-bokdae-west|lib\/(?:highrise-atlas|heritage-park-kit|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/cheongju-bokdae-west\.glb)$/, ['cheongju-bokdae-west']],
   [/^(?:scripts\/(?:asset-mark|gen-cheongju-bokdae-east|lib\/(?:highrise-atlas|heritage-park-kit|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/cheongju-bokdae-east\.glb)$/, ['cheongju-bokdae-east']],
   [/^(?:scripts\/(?:gen-cheongju-gwell|lib\/(?:retail-shell|highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/cheongju-gwell-(?:city|cinema)\.glb)$/, ['cheongju-gwell']],
   [/^(?:scripts\/(?:gen-cheongju-bokdae-store|lib\/(?:retail-shell|highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/cheongju-bokdae-store\.glb)$/, ['cheongju-bokdae-store']],
