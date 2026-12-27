@@ -32,4 +32,20 @@ The headquarters stands at 55 Jeollyeok-ro, Naju. [Junglim's 2009 proposal](http
 
 At the north edge the vertical fins now stop just below the roof. The projecting sills meet the wall without a second face against the glass. At the upper entrance the fascia and the glazing share a single line under the roof. The parking and lamp boundary includes the garden and square. It covers 60 collision footprints and five walk surfaces.
 
+## 경사로와 동쪽 광장 / The approach and east court
+
+![위는 진입로 포장, 아래 두 줄은 광장 야간 조명. 왼쪽이 수정 전 / Ramp paving above and night lighting below, earlier versions on the left](naju-kepco-approach.jpg)
+
+정문으로 오를 때 처음 27m가 넓은 회색 면으로 보여 길의 방향을 읽기 어려웠다. 현관 앞의 밝은 석재 다섯 줄을 경사로 아래까지 이었다. 길이 좁아지는 만큼 돌의 폭을 줄이고 줄눈도 같은 경사에 맞췄다. 11개 구간에서 줄눈과 돌의 높이를 세 곳씩 비교했다. 66곳 모두 걷는 면과 1cm 이내로 일치했다.
+
+원형 광장에서 동쪽으로 비스듬히 나갈 때 화단에 걸려 세 곳에서 몸이 밀렸다. 직선으로만 걸어 본 검사로는 찾지 못했다. 화단을 동쪽으로 1.43m 옮긴 뒤 같은 경로를 왕복했다. 게임의 이동 계산 3,352회에서 최대 옆 밀림은 17.13cm에서 1mm 미만으로 줄었다. 상세 지형을 켠 게임에서 반경 250m 안에 생성된 주차면 중심 1,176개는 모두 정원과 건물 경계 밖에 있었다. 낮은 구조물과 보행면까지 최단 거리는 4.96m였다.
+
+밤에는 화단의 경계가 흐렸다. 네 화단의 여섯 면에 낮은 조명을 넣고 원형 광장에는 경사를 따르는 표식등 15개를 배치했다. 석재와 조명의 위치는 추정이다. 조명은 창에 쓰는 낮과 밤 이미지에서 색을 가져오며 주변 물체에 빛을 비추지 않는다.
+
+The first 27 m of the approach read as a plain grey slab at eye level. Five pale stone runs now taper with the ramp. Samples on the transverse joints and in the middle of each course matched the walking plane within 1 cm at all 66 locations.
+
+A diagonal walk from the round lookout caught the east planter at three samples each way. Moving it 1.43 m east reduced the maximum sideways displacement from 17.13 cm to below 1 mm over 3,352 movement updates. On detailed terrain all 1,176 generated parking space centres within 250 m were outside the protected outline. The closest was 4.96 m from a low structure or walk.
+
+The planted edges were hard to see after dark. Each planter now carries six shaded lights and 15 flush markers follow the slope of the circular inlay. The paving and lighting are estimates. The lights use the day and night window images and do not cast light on other objects.
+
 ![게임의 낮과 밤 / Day and night in the game](naju-kepco.jpg)

@@ -304,14 +304,14 @@ function plate(P,y,slope,c,wall=stone,base=skirt){
   // Keep the original winding for the outer wall and the vent reveals.
   const Q=[...outward(P)].reverse();
   const p=i=>[Q[i][0],h(...Q[i]),Q[i][1]];
-  for(let i=2;i<Q.length;i++)b.pushTri(0,p(0),p(i-1),p(i),c);
+  if(c!==null)for(let i=2;i<Q.length;i++)b.pushTri(0,p(0),p(i-1),p(i),c);
   const [du,dv]=toWorld(0,slope,ry);
   plat.push({pts:projected(P),slope:[y,dv,0,du]});
 }
 const level=v=>v<28?.46:v<92?.18+.01*v:1.1-(v-92)*.099;
 plate(rect(.93,25.91,14.46,28),.46,0,0xb9b6b0);
 plate([[.93,28],[25.91,28],[19.15,92],[-.8,92]],.18,.01,0xc2bdb0);
-plate([[-.8,92],[19.15,92],[17.51,119],[1.42,119]],10.208,-.099,0xb4b2aa);
+plate([[-.8,92],[19.15,92],[17.51,119],[1.42,119]],10.208,-.099,null);
 const lane=v=>13-(v-28)*.065;
 function band(a,c,v,w,y,h,t,k,color,dy=.018){
   face([[a,y+dy,v],[t,h+dy,w],[k,h+dy,w],[c,y+dy,v]],color);
@@ -327,6 +327,34 @@ for(let i=0;i<25;i++){
   for(const k of [-1,1]){
     const a=u+k*8.17,d=lane(w)+k*8.17;
     band(a-.119,a+.119,v,w,level(v),level(w),d-.119,d+.119,slate);
+  }
+}
+// Continue the five pale runs onto the narrowing ramp. These strips
+// meet edge to edge on the walking plane so the joints have no lip.
+{
+  const spacing=27/11;
+  const at=(v,t)=>{
+    const p=(v-92)/27;
+    return lane(92)+(9.465-lane(92))*p+t*(1-.104*p);
+  };
+  const left=v=>-.8+(v-92)*2.22/27,right=v=>19.15-(v-92)*1.64/27;
+  for(let i=0;i<11;i++){
+    const v=92+spacing*i,w=v+spacing,joint=v+.068;
+    const strip=(a,d,c)=>band(a(v),d(v),v,joint,level(v),level(joint),a(joint),d(joint),c,0);
+    const run=(a,d,c)=>band(a(joint),d(joint),joint,w,level(joint),level(w),a(w),d(w),c,0);
+    const edge=t=>z=>at(z,t);
+    strip(left,right,slate);
+    run(left,edge(-8.23),stone);
+    run(edge(8.23),right,stone);
+    for(const s of [-1,1])run(edge(8.17*s-.06),edge(8.17*s+.06),slate);
+    let start=edge(-8.11);
+    for(let j=-2;j<=2;j++){
+      const a=edge(j*3.4-1.13),d=edge(j*3.4+1.13);
+      run(start,a,0xc2bdb0);
+      run(a,d,(i+j+27)%4?cloud:0xcccbc7);
+      start=d;
+    }
+    run(start,edge(8.11),0xc2bdb0);
   }
 }
 for(let j=0;j<8;j++)flat(b,rect(3.45,22.4,15.3+1.63*j,15.38+1.63*j),.491,slate);
@@ -449,10 +477,33 @@ plate(ring(39.43,76.14,8.85,30),.245,.01,cloud,stone,.74);
 const inlay=v=>.265+v*.01;
 annulus(39.43,76.14,6.96,7.52,inlay,stone,30);
 annulus(39.43,76.14,8.41,8.68,inlay,slate,30);
+// Use the existing window atlas for flush marker lights in alternate
+// stones. The outer edge follows the same crossfall as the lookout.
+for(let i=0;i<30;i+=2){
+  const a=(i+.5)*Math.PI/15;
+  const mark=(t,r)=>{
+    const v=76.14+Math.sin(a)*r+Math.cos(a)*t;
+    return [39.43+Math.cos(a)*r-Math.sin(a)*t,inlay(v)+.009,v];
+  };
+  lit([mark(-.22,8.44),mark(.22,8.44),mark(.22,8.57),mark(-.22,8.57)],'warm');
+}
 // Keep a passing strip beside the diagonal exit from the paving.
 for(const [u,v] of [[28,66.54],[55.23,66.81],[74,77.17],[29.13,107.34]]){
   pier(u,v,.7,1.83,2.26,2.17,stone,12);
   pier(u,v,1.83,1.95,2.11,2.09,olive,12);
+  // Fit six shaded lights to the sloping faces of the twelve-sided pot.
+  for(let j=0;j<6;j++){
+    const a=j*Math.PI/3,c=Math.cos(a),s=Math.sin(a);
+    function panel(w,y,h,d){
+      const at=(t,k)=>{
+        const r=(2.26-(k-.7)*.09/1.13)*Math.cos(Math.PI/12)+d;
+        return [u+r*c+t*s,k,v+r*s-t*c];
+      };
+      return [at(-w,y),at(w,y),at(w,h),at(-w,h)];
+    }
+    face(panel(.364,1.418,1.607,.012),slate);
+    lit(panel(.295,1.462,1.536,.024),'amber');
+  }
   addZelkovaTree(b,{x:u,y:1.89,z:v,seed:34021+Math.round(v),scale:.87,detail:'low'});
   coll.push({pts:ring(u,v,2.26,10),h:2.03});
 }
@@ -466,5 +517,5 @@ const far=[
 ];
 await writeOffice({id:'naju-kepco',name:'한국전력공사 본사',title:'Korea Electric Power Corporation Headquarters, Naju',
   gu:'전남 나주시',x,z,top,deck,dem:37.22,ry,groundOffset:[...toWorld(13,14.52,ry),0],treeRadius:27,
-  plan,excludeYards:true,coll,plat,far,walls:[2,1,0,0,2,2],radius:128,...facade,glassShadow:true,
+  plan,excludeYards:true,coll,plat,far,walls:[2,1,0,0,2,2],radius:128,...facade,glassShadow:true,shareVertices:true,
   notes:'Original geometry and window maps by scripts/gen-naju-kepco.mjs. Footprint from OpenStreetMap contributors (ODbL), way 594386007. Details, lighting and landscaping estimated. See audit/regional-landmarks/naju-kepco.md.'});

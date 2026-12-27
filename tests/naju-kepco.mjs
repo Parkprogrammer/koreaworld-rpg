@@ -44,6 +44,14 @@ await checkCivic({
       return (inside ? .245 : .18)+v*.01;
     };
     walk([[12,68],[26,72],[39.43,76.14],[50,69],[53,63]],plaza);
+    // The marker height follows the grade. Keep the walking plane
+    // below the inset ring, including at its uphill and downhill ends.
+    for(let i=0;i<30;i+=2){
+      const angle=(i+.5)*Math.PI/15;
+      const u=39.43+8.5*Math.cos(angle),v=76.14+8.5*Math.sin(angle);
+      floor?.(u,v,.245+v*.01);
+      roof?.(u,v,.274+v*.01,.004);
+    }
     wall(55.23,66.81,1.53,true);
     for(const offset of [-.55,.55])walk([[50+offset,69],[53+offset,63]],plaza);
     for(const v of [66.9,67.6,71.3,80.2,84.69,85.27]){
@@ -53,6 +61,17 @@ await checkCivic({
       wall(39.43,v,h+1.6,false);
     }
     for(const v of [28.5,44.5,62.5,77.5,88.5])roof?.(13,v,.18+.01*v,.08);
+    // The tapered approach is open down to the verge. Its stone
+    // surface and the player plane meet along every transverse joint.
+    for(let row=0;row<11;row++){
+      for(const v of [92.03+row*27/11,93.21+row*27/11]){
+        const h=1.1-(v-92)*.099;
+        for(const u of [2.1,9.14,16.84]){
+          floor?.(u,v,h,h+.08);
+          roof?.(u,v,h,.01);
+        }
+      }
+    }
     roof?.(13,20,7,.22);
     roof?.(21,2,138.89+34.58*.203,.1);
     roof?.(-6,-23,138.89+7.58*.203,.1);
