@@ -3,7 +3,6 @@
 // 번들 상수 대신 부팅 시 setHanBridgePacked()로 주입 (main.js 매니페스트와 병렬 로드, 노드 테스트는 파일에서 주입)
 
 import { openRails } from './han-exits.js';
-import { roadways, surveyed, surveyedLower } from './han-survey.js';
 
 export const HAN_RIVER_URL = 'data/han-river.json';
 const STYLES = ['beam', 'arch', 'cable', 'truss', 'double'];
@@ -174,15 +173,18 @@ function unpackProfile(a, bi) {
   if (bi===18) decks[0].exits=[[959,977],[955,984]];
   // Guri Amsa: the loop from Olympic-daero comes alongside at the south end.
   if (bi===24) decks[0].exits=[[204,241],[]];
-  if (surveyed[bi]) decks[0].grade = surveyed[bi];
-  if (surveyedLower[bi]) decks[1].grade = surveyedLower[bi];
-  if (roadways[bi]) {
+  // The last entry of a surveyed bridge: deck heights and roadways from src/han-survey.js, rail openings from
+  // src/han-exits.js (scripts/build-han-bridges.mjs).
+  const { up, low, ways, gaps } = a[8 + 7 * decks.length] || {};
+  if (up) decks[0].grade = up;
+  if (low) decks[1].grade = low;
+  if (ways) {
     // A barrier stands .75 m beside the yellow line on both sides of each gap between two roadways.
-    decks[0].roadways = roadways[bi];
+    decks[0].roadways = ways;
 const edge = (line, by) => line.map(([s, l]) => [s, l + by]);
-    decks[0].walls = roadways[bi].slice(1).flatMap((r, i) => [edge(roadways[bi][i][i ? 'out' : 'in'], .75), edge(r.in, -.75)]);
+    decks[0].walls = ways.slice(1).flatMap((r, i) => [edge(ways[i][i ? 'out' : 'in'], .75), edge(r.in, -.75)]);
   }
-  openRails(bi, decks[0]);
+  openRails(gaps, decks[0]);
   return { curve:bends[bi], style: STYLES[st], w, x1, z1, ux, uz, sw0, sw1, decks };
 }
 
