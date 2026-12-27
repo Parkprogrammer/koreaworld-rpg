@@ -38,12 +38,10 @@ const inBox = (P, B, o) => {
   return true;
 };
 // 첫 맞춤 빈 구간 할당/반납(인접 구간 병합)
-const take = (F, n) => {
-  for (let i = 0; i < F.length; i++) {
-    const f = F[i];
-    if (f[1] >= n) { const s = f[0]; f[0] += n; if (!(f[1] -= n)) F.splice(i, 1); return s; }
-  }
-  return -1;
+// A free interval at the end has no bytes worth carrying to a larger buffer.
+const used = (F, cap) => {
+  const last = F[F.length - 1];
+  return last && last[0] + last[1] === cap ? last[0] : cap;
 };
 const give = (F, s, n) => {
   // take() keeps the list ordered. A released interval can only touch its
@@ -121,9 +119,8 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
   // while uploading, replace the whole job, including any already sent prefix.
   function recolor(r, colors) {
     if (!r.page.ranges.has(r) || colors.length !== r.nv * 3) return;
-    const at = r.page.m.geometry.attributes.color;
-    const job = [at, r.vs * 12, colors];
-    const q = r.q ||= [], i = q.findIndex(j => j[0] === at);
+    const job = ['color', r.vs * 12, colors];
+    const q = r.q ||= [], i = q.findIndex(j => j[0] === 'color');
     if (i < 0) q.unshift(job); // keep the recyclable index job last
     else q[i] = job;
     pending.add(r);
@@ -150,10 +147,11 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     }
     order.sort((a, b) => a.priority - b.priority);
     for (const r of order) {
-      const q = r.q;
+      const q = r.q, g = r.page.m.geometry;
       while (q.length && upB < UPB) {
-        const job = q[0], [at, off, data, rebased] = job;
-        gl.bindBuffer(W, r.page.buf.get(at));
+        // A page may have grown since this upload started.
+        const job = q[0], [name, off, data, rebased] = job;
+        gl.bindBuffer(W, r.page.buf.get(name ? g.attributes[name] : g.index));
         const left = UPB - upB;
         if (data.byteLength > left) {
           if (r.ok && data.byteLength <= UPB) break; // defer a complete visible colour change
@@ -251,35 +249,66 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     if (!k && page.buf.size !== page.n) { S[0] = C[0] = 0; k = 1; }
     m._multiDrawCount = k;
   };
-  // Pages start small and grow in place: the old bytes wait in a second buffer on the card while the first gets its new size,
-  // so vertex arrays, offsets and queued uploads stay valid.
-  function grow(page, kind, n) {
+  // For a buffer owned by Three, retain its identity and copy the
+  // occupied prefix back after resizing. For one allocated by prime()
+  // we can keep the new buffer and avoid the return trip.
+  function grow(page, kind, n, keep) {
     const from = page[kind];
     if (page.buf.size) {
-      const R = gl.COPY_READ_BUFFER, W = gl.COPY_WRITE_BUFFER, spare = gl.createBuffer();
-      if (kind === 'icap') { // WebGL copies indices only between buffers that were made for indices; the binding belongs to the active VAO
+      const R = gl.COPY_READ_BUFFER, W = gl.COPY_WRITE_BUFFER, g = page.m.geometry, idx = kind === 'icap';
+      let spare = keep && gl.createBuffer();
+      if (keep && idx) { // WebGL copies indices only between buffers that were made for indices; the binding belongs to the active VAO
         const E = gl.ELEMENT_ARRAY_BUFFER, e = gl.getParameter(E + 2);
         gl.bindBuffer(E, spare); gl.bindBuffer(E, e);
       }
-      for (const [at, buffer] of page.buf) if ((at === page.m.geometry.index) === (kind === 'icap')) {
-        const bytes = from * at.words * 4;
-        gl.bindBuffer(R, buffer); gl.bindBuffer(W, spare);
-        gl.bufferData(W, bytes, gl.STREAM_COPY); gl.copyBufferSubData(R, W, 0, 0, bytes);
-        gl.bufferData(R, n * at.words * 4, gl.STATIC_DRAW); gl.copyBufferSubData(W, R, 0, 0, bytes);
+      for (const [name, at] of idx ? [['', g.index]] : Object.entries(g.attributes)) {
+        const buffer = page.buf.get(at), bytes = keep * at.words * 4, size = n * at.words * 4;
+        gl.bindBuffer(R, buffer);
+        if (keep) {
+          spare ??= gl.createBuffer();
+          gl.bindBuffer(W, spare);
+          if (at.isGLBufferAttribute) {
+            gl.bufferData(W, size, gl.STATIC_DRAW);
+            gl.copyBufferSubData(R, W, 0, 0, bytes);
+            // A fresh identity tells Three to rebind each cached VAO.
+            const next = Object.assign(new THREE.BufferAttribute(at.array, at.itemSize, at.normalized), at, { buffer: spare });
+            if (idx) g.setIndex(next); else g.setAttribute(name, next);
+            page.buf.delete(at); page.buf.set(next, spare);
+            gl.deleteBuffer(buffer); spare = null;
+            continue;
+          }
+          gl.bufferData(W, bytes, gl.STREAM_COPY);
+          gl.copyBufferSubData(R, W, 0, 0, bytes);
+        }
+        gl.bufferData(R, size, gl.STATIC_DRAW);
+        if (keep) gl.copyBufferSubData(W, R, 0, 0, bytes);
       }
-      gl.bindBuffer(R, null); gl.bindBuffer(W, null); gl.deleteBuffer(spare);
+      gl.bindBuffer(R, null);
+      if (keep) gl.bindBuffer(W, null);
+      if (spare) gl.deleteBuffer(spare);
     }
     page[kind] = n;
     give(kind === 'icap' ? page.xf : page.vf, from, n - from);
   }
-  // First fit, else more room at the end of the page up to its limit. Phones keep less in reserve and grow more often.
+  // Probe both free lists before changing either. F.length means that
+  // extending the last range will fit. A rejected page never grows.
   function room(page, kind, n) {
-    const F = kind === 'icap' ? page.xf : page.vf, at = take(F, n), cap = page[kind], max = page.max[kind];
-    if (at >= 0 || page.buf.size && page.buf.size !== page.n) return at;
-    const last = F[F.length - 1], need = cap + n - (last && last[0] + last[1] === cap ? last[1] : 0);
-    if (need > max) return -1;
-    grow(page, kind, Math.min(max, Math.max(need, Math.ceil(cap * (SMALL ? 1.2 : 1.5)))));
-    return take(F, n);
+    const F = kind === 'icap' ? page.xf : page.vf;
+    for (let i = 0; i < F.length; i++) if (F[i][1] >= n) return i;
+    if (page.buf.size && page.buf.size !== page.n) return -1;
+    return used(F, page[kind]) + n <= page.max[kind] ? F.length : -1;
+  }
+  function take(page, kind, n, i) {
+    const F = kind === 'icap' ? page.xf : page.vf;
+    if (i === F.length) {
+      const cap = page[kind], keep = used(F, cap);
+      grow(page, kind, Math.min(page.max[kind], Math.max(keep + n, Math.ceil(cap * (SMALL ? 1.2 : 1.5)))), keep);
+      i = F.length - 1;
+    }
+    const f = F[i], at = f[0];
+    f[0] += n;
+    if (!(f[1] -= n)) F.splice(i, 1);
+    return at;
   }
   const makePage = (pool, vcap, icap, max) => {
     if (!MT) { (MT = tex(1, 4)).image.data.fill(0).set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); IT = tex(MAXD, 1, 1); } // 행렬 0 = 항등, ID 전부 0
@@ -287,7 +316,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     let page;
     const mk = (A, sz, kind, el) => { // 작은 배열로 생성 → three가 버퍼를 만들고 바인딩한 직후 전체 용량으로 재할당
       const words = A === Int16Array ? sz / 2 : sz, at = new THREE.BufferAttribute(new A(sz), sz, A === Int16Array), T = el ? 34963 : 34962; // ELEMENT_ARRAY_BUFFER : ARRAY_BUFFER
-      at.onUploadCallback = () => { buf.set(at, gl.getParameter(T + 2)); gl.bufferData(T, page[kind] * words * 4, 35044); }; // *_BINDING, STATIC_DRAW
+      at.onUploadCallback = function () { buf.set(this, gl.getParameter(T + 2)); gl.bufferData(T, page[kind] * words * 4, 35044); }; // *_BINDING, STATIC_DRAW
       at.words = words;
       return at;
     };
@@ -390,15 +419,16 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     for (const p of pool.pages) {
       if ((vs = room(p, 'vcap', nv)) < 0) continue;
       if ((is = room(p, 'icap', ni)) >= 0) { page = p; break; }
-      give(p.vf, vs, nv);
     }
     if (!page) { // 페이지 = DC 1이라 크게(벽 2^20,도로,지형 2^19,그 외 2^17 정점, 큰 팩은 팩 크기). 휴대폰은 절반: 강남에서 쓰는 양(벽 38만 정점)이 한 페이지에 들어간다
       const v = Math.max((name === 'wall' ? 1 << 20 : name === 'road' || name === 'terrain' ? 1 << 19 : 1 << 17) >> SMALL, nv);
       const i = Math.max(v * 1.6 | 0, ni);
       page = makePage(pool, Math.max(v >> 3, nv), Math.max(i >> 3, ni), { vcap: v, icap: i });
-      vs = take(page.vf, nv); is = take(page.xf, ni);
+      vs = is = 0;
     }
-    const G = page.m.geometry, r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], firsts: cut, runs: cut && new Float32Array(cut.buffer) };
+    vs = take(page, 'vcap', nv, vs);
+    is = take(page, 'icap', ni, is);
+    const r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], firsts: cut, runs: cut && new Float32Array(cut.buffer) };
     page.ranges.add(r);
     let indices = src, done = false;
     const rebase = !!vs || !(src instanceof Uint32Array);
@@ -415,10 +445,10 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       const norm = pack.norm && (pack.packed || (yield* packNormals(pack.norm, sliced)));
       pack.packed = null;
       const mine = f => !!spare?.includes(f) && whole(pack[f]) && !(wait && f === 'pos');
-      r.q = attrs.map(([an, f, sz]) => [G.attributes[an], vs * (WORDS[an] || sz) * 4, WORDS[an] ? norm : pack[f], false, !!WORDS[an] || mine(f)]);
+      r.q = attrs.map(([an, f, sz]) => [an, vs * (WORDS[an] || sz) * 4, WORDS[an] ? norm : pack[f], false, !!WORDS[an] || mine(f)]);
       if (wait) uncut.set(r, { pos: pack.pos, idx: src, flat, ours: ['pos', 'idx'].filter(f => spare?.includes(f) && whole(pack[f])).map(f => pack[f]) });
       const ours = !wait && (src !== pack.idx || mine('idx')); // the indices, sorted anew or as they came
-      r.q.push([G.index, is * 4, indices, rebase, !rebase && ours]);
+      r.q.push([null, is * 4, indices, rebase, !rebase && ours]);
       if (shared && !wait) r.pack = pack;
       if (norm && mine('norm')) spent(pack.norm);
       if (rebase && ours) spent(src);
@@ -435,8 +465,8 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
 
   // Allocate the initial pages without rendering the city (or compiling a
   // dummy shader). Draws normally create these *after* scene.onBeforeRender.
-  // Jobs and recolouring key on the very same attributes, so give them Three's
-  // GLBufferAttribute fields in place. Later pages keep the normal upload path.
+  // Give these attributes Three's GLBufferAttribute fields in place.
+  // Later pages keep the normal upload path.
   async function prime(renderer, camera, frame = requestAnimationFrame) {
     if (gl || !pending.size) return;
     gl = renderer.getContext();

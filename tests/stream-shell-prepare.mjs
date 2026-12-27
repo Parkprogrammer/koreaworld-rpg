@@ -633,13 +633,15 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
 {
   const root = new Group(), scene = new Scene(), pool = createShellPool(root, scene), slots = new Map(), live = new Set(), seen = new Set();
   const A = 34962, E = 34963, R = 36662, W = 36663, view = d => new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+  let copied = 0;
   const gl = {
     canvas: new EventTarget(), COPY_READ_BUFFER: R, COPY_WRITE_BUFFER: W, getParameter: k => slots.get(k - 2),
+    ARRAY_BUFFER: A, FLOAT: 5126, UNSIGNED_INT: 5125, isContextLost: () => false,
     createBuffer: () => { const b = {}; live.add(b); return b; }, deleteBuffer: b => live.delete(b), ELEMENT_ARRAY_BUFFER: E,
     bindBuffer(t, b) { if (b && (t === A || t === E)) b.kind ??= t; slots.set(t, b); }, // the first target decides what a buffer may hold
     bufferData(t, d) { slots.get(t).data = new Uint8Array(d).fill(0xEE); }, // new storage holds nothing useful
     bufferSubData(t, off, d) { slots.get(t).data.set(view(d), off); },
-    copyBufferSubData(a, b, x, y, n) { assert.equal(slots.get(a).kind === E, slots.get(b).kind === E, 'indices only go to index buffers'); assert.ok(x + n <= slots.get(a).data.length && y + n <= slots.get(b).data.length); slots.get(b).data.set(slots.get(a).data.subarray(x, x + n), y); },
+    copyBufferSubData(a, b, x, y, n) { copied += n; assert.equal(slots.get(a).kind === E, slots.get(b).kind === E, 'indices only go to index buffers'); assert.ok(x + n <= slots.get(a).data.length && y + n <= slots.get(b).data.length); slots.get(b).data.set(slots.get(a).data.subarray(x, x + n), y); },
   };
   const r = { getContext: () => gl, info: { render: { frame: 0 } } };
   const draw = () => {
@@ -674,6 +676,70 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   }
   assert.ok(grown > small, 'the page grew'); assert.equal(live.size, seen.size, 'spare buffers are deleted');
   console.log('[PASS] Shell pages grow in place,', small, 'to', grown, 'vertices');
+
+  // A page needs both slots. Do not copy its vertex buffers only to
+  // discover the indices would run past the page limit.
+  const glass = (nv, ni) => pool.prepare('glass', material, true, false, {
+    pos: new Float32Array(nv * 3), idx: new Uint32Array(ni), bs: [0, 0, 0, 2],
+  }, new Object3D(), false).next().value;
+  const head = glass(3, 3), page = head.page;
+  draw(); draw();
+  const { vcap, icap } = page;
+  copied = 0;
+  const other = glass(vcap, page.max.icap);
+  assert.notEqual(other.page, page);
+  assert.equal(copied, 0, 'do not grow a page a tile cannot use');
+  assert.equal(page.vcap, vcap);
+  pool.free(other);
+
+  // Only the first triangle has to survive the round trip. Its trailing
+  // free space may be thousands of times larger than the triangle.
+  const fit = glass(vcap, icap);
+  assert.equal(fit.page, page);
+  assert.equal(copied, 2 * (3 * 12 + 3 * 4), 'copy only through the last reservation');
+  pool.free(head); pool.free(fit);
+  copied = 0;
+  const reuse = glass(page.vcap + 3, page.icap + 3);
+  assert.equal(reuse.page, page);
+  assert.equal(copied, 0, 'empty pages can be resized without preserving data');
+  pool.free(reuse);
+  assert.equal(live.size, seen.size);
+
+  // The pool owns prewarmed buffers. Keep the first upload intact,
+  // resize with an upload in flight, then recolour the waiting range.
+  const { WebGLAttributes } = await import('three/src/renderers/webgl/WebGLAttributes.js');
+  const warm = createShellPool(new Group(), new Scene()), cache = WebGLAttributes(gl);
+  const put = (nv, ni, value) => warm.prepare('shop', material, true, false, {
+    pos: new Float32Array(nv * 3).fill(value), col: new Float32Array(nv * 3).fill(value),
+    idx: new Uint32Array(ni).fill(1), bs: [0, 0, 0, 2],
+  }, new Object3D(), false).next().value;
+  const cold = put(3, 3, 1), g = cold.page.m.geometry;
+  await warm.prime(r, camera, cb => cb());
+  const original = [g.attributes.position, g.attributes.color, g.index];
+  for (const at of original) cache.update(at, at === g.index ? E : A);
+  const waiting = put(3, 3, 2);
+  copied = 0;
+  const big = put(cold.page.vcap, cold.page.icap, 3);
+  assert.equal(big.page, cold.page);
+  assert.equal(copied, 6 * (12 + 12 + 4), 'one copy per live prefix in prewarmed buffers');
+  warm.recolor(waiting, new Float32Array(9).fill(7));
+  while (warm.pending) assert.ok(warm.advance(r, camera));
+  for (const at of [g.attributes.position, g.attributes.color, g.index]) {
+    assert.ok(!original.includes(at), 'the new identity invalidates the old vertex array binding');
+    cache.update(at, at === g.index ? E : A);
+    const b = cache.get(at).buffer;
+    assert.ok(live.has(b) && b === cold.page.buf.get(at));
+    const words = at === g.index ? new Uint32Array(b.data.buffer) : new Float32Array(b.data.buffer);
+    assert.deepEqual([words[0], words[3 * at.itemSize], words[6 * at.itemSize]],
+      at === g.index ? [1, 4, 7] : [1, at === g.attributes.color ? 7 : 2, 3]);
+  }
+  assert.ok(original.every(at => !live.has(at.buffer)));
+  gl.canvas.dispatchEvent(new Event('webglcontextlost'));
+  const restored = WebGLAttributes(gl);
+  for (const at of [g.attributes.position, g.attributes.color, g.index]) {
+    restored.update(at, at === g.index ? E : A);
+    assert.equal(cold.page.buf.get(at), restored.get(at).buffer, 'the replacement survives a context reset');
+  }
 }
 
 // Arrays that the caller gives up are empty once the card has them. The others stay whole, and so does everything before the upload.
