@@ -28,12 +28,18 @@ export function pairs(data, graph, origin, destination) {
   const { places, pages } = data;
   if (graph.v !== 1 || !Array.isArray(graph.links) || graph.links.length !== places.length ||
       JSON.stringify(graph.pages) !== JSON.stringify(pages)) throw Error('Stale coach links');
+  return rankPairs(places, origin, destination, (from, visit) => {
+    if (places[from][3]) visitLinks(graph.links[from], from, places.length, visit);
+  });
+}
+
+export function rankPairs(places, origin, destination, destinations) {
   const a = copyStop(origin), b = copyStop(destination);
   const result = [];
-  places.forEach(([, x, z, count], from) => {
+  places.forEach(([, x, z], from) => {
     const start = Math.hypot(x - a[3], z - a[4]);
-    if (!count || start > RADIUS) return;
-    visitLinks(graph.links[from], from, places.length, to => {
+    if (start > RADIUS) return;
+    destinations(from, to => {
       const [, tx, tz] = places[to];
       const end = Math.hypot(tx - b[3], tz - b[4]);
       if (end > RADIUS) return;
