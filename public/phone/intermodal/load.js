@@ -6,7 +6,9 @@ async function read(name, signal) {
 }
 
 export async function directory(signal) {
-  const data = await (await read('directory.json', signal)).json();
+  const response = await fetch(new URL('../../data/intermodal/directory.json', import.meta.url), { signal });
+  if (!response.ok) throw Error('Unavailable station index: ' + response.status);
+  const data = await response.json();
   const [coach, rail] = data.modes;
   if (data.version !== 1 || coach.base !== 0 || rail.base !== coach.size ||
       rail.base + rail.size !== data.stops.length || !data.stops.every(([name, x, z]) =>
