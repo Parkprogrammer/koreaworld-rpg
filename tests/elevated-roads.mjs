@@ -21,15 +21,26 @@ setHanRiverData({...hanData, rail: undefined});
 assert.equal(HAN_BRIDGE_PROFILES.length, 27, 'Expected 27 Han River bridges');
 assert.equal(HAN_BRIDGE_PROFILES.reduce((a, b) => a + b.decks.length, 0), 29, 'Expected 29 Han River decks');
 
-// Query the curved centreline. D is the nominal height of a flat span.
+// Query the curved centreline, or both carriageways on Mapo where the
+// centreline is open water. D is the nominal height of a flat span.
 // Graded spans must agree with the recorded heights and linear interpolation.
 function checkDeck(bi, di, s, expected) {
-  const b = HAN_BRIDGE_PROFILES[bi], lateral = offsetAt(b.curve, s);
-  const x = b.x1 + b.ux * s - b.uz * lateral;
-  const z = b.z1 + b.uz * s + b.ux * lateral;
-  const y = hanDeckHeightAt(x, z, expected, 2.8);
-  assert.ok(Math.abs(y - expected) < 0.01,
-    `Han bridge ${bi} deck ${di} at ${s} m: got ${y}, expected ${expected}`);
+  const b = HAN_BRIDGE_PROFILES[bi], centre = offsetAt(b.curve, s);
+  const sample = across => {
+    const lateral = centre + across;
+    const x = b.x1 + b.ux * s - b.uz * lateral;
+    const z = b.z1 + b.uz * s + b.ux * lateral;
+    return hanDeckHeightAt(x, z, expected, 2.8);
+  };
+  for (const across of bi === 8 ? [-10, 10] : [0]) {
+    const y = sample(across);
+    assert.ok(Math.abs(y - expected) < 0.01,
+      `Han bridge ${bi} deck ${di} at ${s} m, lateral ${across}: got ${y}, expected ${expected}`);
+  }
+  // The approach tapers close the gap to less than the 1 m snap tolerance.
+  if (bi === 8 && s >= -75 && s <= 1275) {
+    assert.equal(sample(0), -Infinity, 'Mapo median must stay open at station ' + s);
+  }
 }
 for (const [bi, b] of HAN_BRIDGE_PROFILES.entries()) {
   for (const [di, d] of b.decks.entries()) {
@@ -48,10 +59,12 @@ for (const [bi, b] of HAN_BRIDGE_PROFILES.entries()) {
     }
   }
 }
-// Pin the Mapo crown independently so a lost grade cannot silently fall back to 21.7 m.
-checkDeck(8, 0, 600, 21.77);
-checkDeck(8, 0, 675, 21.715);
-checkDeck(8, 0, 750, 21.66);
+// Independent NGII N1P_F002 control stations, interpolated on the 5 m grid.
+// Include both shoulders of the crown and the former midpoint probes.
+for (const [station, top] of [
+  [-30, 20.035], [299, 20.5231], [437, 21.2549], [570, 21.61],
+  [600, 21.5599], [675, 21.2526], [684, 21.22514], [750, 21.0326], [898, 20.75508],
+]) checkDeck(8, 0, station, top);
 setHanRiverData(hanData);
 for (const i of [1,6,10,20]) {
   assert.ok(hanData.rail[i].length >= 2);
