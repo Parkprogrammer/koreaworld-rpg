@@ -12,7 +12,14 @@ const categories = new Map(Object.entries(labels).map(([kind, text]) =>
   [text.split(' (')[0].replaceAll(' ', ''), kind]));
 for (const [text, kind] of Object.entries({
   정류장: 'bus', 버스정류소: 'bus', 철도역: 'rail', 화장실: 'restroom',
-  책방: 'bookstore', 자연휴양림: 'forest', 체험마을: 'village'
+  책방: 'bookstore', 자연휴양림: 'forest', 체험마을: 'village',
+  attraction: 'attraction', library: 'library', farmvillage: 'village', recreationforest: 'forest',
+  touristinformation: 'touristinfo', traditionalmarket: 'traditional', mountain: 'mountain',
+  island: 'island', waterfall: 'waterfall', lighthouse: 'lighthouse', temple: 'temple',
+  museum: 'museum', historicsite: 'heritage', park: 'park', busstop: 'bus', school: 'school',
+  market: 'market', bookstore: 'bookstore', pharmacy: 'pharmacy', clinic: 'clinic',
+  trainstation: 'rail', railwaystation: 'rail', nationalheritage: 'monument',
+  fishingsite: 'fishery', publictoilet: 'restroom', restroom: 'restroom'
 })) categories.set(text, kind);
 
 function variants(name) {
@@ -27,20 +34,21 @@ function regionNames(region, city) {
   return [region, ...(provinces[region] ?? [region + '광역시', region + '시'])];
 }
 
-function matches(locality, area) {
+function matches(locality, area, spell) {
   const [region, city, ward] = area.split(' ');
-  if (!city) return regionNames(region, '').includes(locality);
-  const cities = variants(city);
-  const names = ward ? [...cities, ...variants(ward), ...cities.flatMap(c => variants(ward).map(w => c + w))] : cities;
+  if (!city) return regionNames(region, '').some(p => spell(p) === locality);
+  const cities = variants(city).map(spell);
+  const wards = ward ? variants(ward).map(spell) : [];
+  const names = [...cities, ...wards, ...cities.flatMap(c => wards.map(w => c + w))];
   if (names.includes(locality)) return true;
-  return regionNames(region, city).some(p => locality.startsWith(p) && names.includes(locality.slice(p.length)));
+  return regionNames(region, city).some(p => locality.startsWith(spell(p)) && names.includes(locality.slice(spell(p).length)));
 }
 
 // Only consume a complete locality followed by a separate category.
 // Leave ordinary names and ambiguous short names to the existing name search.
-export function districtQuery(index, query) {
+export function districtQuery(index, query, romanize) {
   if (!index.districts || !index.areas || !query || query.length > 100 || !/\s/.test(query)) return;
-  const words = query.normalize('NFC').trim().split(/\s+/);
+  const words = query.normalize('NFC').toLowerCase().trim().split(/\s+/);
   for (let i = Math.max(1, words.length - 3); i < words.length; i++) {
     const kind = categories.get(words.slice(i).join(''));
     if (!kind || !index.nearby[kind]) continue;
@@ -50,13 +58,23 @@ export function districtQuery(index, query) {
       const province = index.districts.findIndex(([name]) => name === parent);
       if (province >= 0) return { province, ids: new Set([exact]), kind };
     }
-    const locality = words.slice(0, i).join('');
-    if (locality === '광주') return;
+    const locality = words.slice(0, i).join('').replaceAll('-', '');
+    if (locality === '광주' || locality === 'gwangju') return;
+    const latin = /^[a-z]+$/.test(locality);
+    if (latin && !romanize) return;
+    // Romanize administrative units separately so the last consonant never
+    // shifts across a boundary. Cache only within this one query.
+    const cache = new Map();
+    const spell = name => {
+      if (!latin) return name;
+      if (!cache.has(name)) cache.set(name, romanize(name).toLowerCase().replaceAll('-', ''));
+      return cache.get(name);
+    };
     const ids = new Set();
     let region;
     for (let id = 1; id < index.areas.length; id++) {
       const area = index.areas[id];
-      if (!area || !matches(locality, area)) continue;
+      if (!area || !matches(locality, area, spell)) continue;
       const parent = area.split(' ')[0];
       if (region && region !== parent) return;
       region = parent;

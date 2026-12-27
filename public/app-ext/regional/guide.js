@@ -34,7 +34,7 @@ export async function regionalGuide(action, options) {
     rows: []
   };
   const index = await loadIndex(signal);
-  const selection = !kind && districtQuery(index, query);
+  const selection = !kind && districtQuery(index, query, options.romanize);
   const result = selection ? await districtSearch(index, selection, options) : await lookup(index, { ...options, kind });
   const rows = result.rows.map(row => toRow(row, index.sources, index.areas));
   let note = '';

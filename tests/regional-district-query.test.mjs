@@ -6,6 +6,7 @@ import { labels } from '../public/app-ext/regional/place.js';
 import { lookup } from '../public/app-ext/regional/lookup.js';
 import { MAX_PAGES } from '../public/app-ext/regional/indexing.js';
 import { regionalGuide } from '../public/app-ext/regional/guide.js';
+import { romanizeKo } from '../src/road-name-roman.js';
 
 const read = file => JSON.parse(readFileSync(new URL('../public/' + file, import.meta.url)));
 const index = read('app-ext/regional-index.json');
@@ -26,6 +27,19 @@ test('short names, disambiguation, province aliases and composed Hangul', () => 
   for (const q of ['고성 약국', '광주 서점', '중구 의원', '동구 정류장', '강릉역', '수원', '산 공원', 'Busan park', '강원 고성군 중앙약국']) {
     assert.equal(districtQuery(index, q), undefined, q);
   }
+});
+
+test('English and mixed category searches resolve the same district IDs', () => {
+  for (const [query, ko] of [
+    ['Suwon-si library', '수원 도서관'], ['Gangwon Goseong-gun Bus Stop', '강원 고성 정류장'],
+    ['Gyeongnam Goseong pharmacy', '경남 고성 약국'], ['강릉 train station', '강릉 기차역'],
+    ['Yeosu 전통시장', '여수 전통시장'], ['Sejong public toilet', '세종 화장실']
+  ]) {
+    const actual = districtQuery(index, query, romanizeKo);
+    assert.ok(actual, query);
+    assert.deepEqual(actual, districtQuery(index, ko), query);
+  }
+  assert.equal(districtQuery(index, 'Goseong bus stop', romanizeKo), undefined);
 });
 
 test('name search opens actual district results using the configured asset host', async t => {
