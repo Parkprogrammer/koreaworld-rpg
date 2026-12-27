@@ -53,9 +53,9 @@ export function createService(c) {
   const plain = a => a.active && a.edge && a.kind !== 'moto' && !(a.wid < 1.4) && !a.isBus && !a.police && !a.pursuit && !a.emg && !a.em && !a.sr && !a.fr && !a.towed && !a.skid && !a.hl && !a.parked && !a.vacant && !a.yard && !a.home && !(a.len > 6.5) && a.condition !== 0 && a !== c.rider?.();
   function fender() {
     const p = st.mode === 'drive' && st.car?.pos || st.pos, near = [], lo = st.mode === 'drive' ? 14 : 8;
-    for (const a of agents) if (plain(a) && abs(a.motion[4] - p.x) < 85 && abs(a.motion[6] - p.z) < 85) near.push(a);
+    for (const a of agents) if (plain(a) && abs(a.motion[4] - p.x) < 135 && abs(a.motion[6] - p.z) < 135) near.push(a);
     for (const b of near) {
-      const m = b.motion, d = hypot(m[4] - p.x, m[6] - p.z); if (m[1] > 1 || d < lo || d > 48 || abs(m[5] - p.y) > 6) continue;
+      const m = b.motion, d = hypot(m[4] - p.x, m[6] - p.z); if (m[1] > 1 || d < lo || d > 75 || abs(m[5] - p.y) > 6) continue;
       let best = null, bd = 60;
       for (const a of near) { if (a.edge !== b.edge || a === b || abs(a.lo - b.lo) > .5) continue; const s = m[0] - a.motion[0]; if (s > 0 && s < bd) { bd = s; best = a; } } // 바로 뒤차
       const a = best, q = a?.motion; if (!a || q[1] < 6.5 || q[2] > 0 || a.edge.ring || a.edge.bridge) continue;

@@ -419,13 +419,15 @@ export function createStreetScenes(o) {
       if (typeof q.value === 'function') { s.until = q.value; s.since = T; } else s.w += q.value;
     }
   }
-  // Two people whom fit() accepts, from far off and out of sight to a pavement 14 to 40 m away that is out of sight too, b `gap` m behind a (as gather() does)
-  function bring(all, fit, gap) {
+  // Two people from out of sight to a pavement 14 to 40 m away that is out of sight too, b `gap` m behind a (as gather() does): a whom fit() accepts, b whom
+  // second() accepts, the two nearest in age. way(p, x, z): is that place good for what they are about to do? Asked before anybody is moved
+  function bring(all, fit, gap, second = fit, way = null) {
     const idle = a => { const was = a.wt; if (was > 99) return false; a.wt = 0; const yes = free(a, T); a.wt = was; return yes; };          // standing about for a moment is no reason not to
-    const far = all.filter(a => a.isCrowd && hypot(a.x - px, a.z - pz) > 25 && idle(a) && T - (moved.get(a) ?? -1e9) > MOVED / 3 && fit(a) && hidden(a.x, a.z, a.y)); if (far.length < 2) return null;
+    const far = all.filter(a => a.isCrowd && hypot(a.x - px, a.z - pz) > 18 && idle(a) && T - (moved.get(a) ?? -1e9) > MOVED / 3 && (fit(a) || second(a)) && hidden(a.x, a.z, a.y)); let two = null, gapOf = 1e9;
+    for (const a of far) if (fit(a)) for (const b of far) { const q = abs(ageOf(a) - ageOf(b)); if (a !== b && q < gapOf && second(b)) { gapOf = q; two = [a, b]; } }
+    if (!two) return null;
     for (const p of o.spots?.() || []) {
-      const d = hypot(p.x - px, p.z - pz), x = p.x - sin(p.yaw) * gap, z = p.z - cos(p.yaw) * gap, y = p.y; if (d < 14 || d > 40 || !Number.isFinite(y) || !hidden(p.x, p.z, y) || !hidden(x, z, y) || !open(p.x, p.z, [], 1.2) || !clear({ x, z, y }, p.x, p.z)) continue;
-      const two = [far[0], far.slice(1).sort((a, b) => abs(ageOf(a) - ageOf(far[0])) - abs(ageOf(b) - ageOf(far[0])))[0]];
+      const d = hypot(p.x - px, p.z - pz), x = p.x - sin(p.yaw) * gap, z = p.z - cos(p.yaw) * gap, y = p.y; if (d < 14 || d > 40 || !Number.isFinite(y) || !hidden(p.x, p.z, y) || !hidden(x, z, y) || !open(p.x, p.z, [], 1.2) || !clear({ x, z, y }, p.x, p.z) || way && !way({ x: p.x, z: p.z, y }, { x, z, y })) continue;
       two.forEach((a, i) => { Object.assign(a, { ch: p.ch, pts: p.pts, vi: p.vi, d: p.d, ln: p.ln, sw: p.sw, zone: p.zone, yaw: p.yaw, x: i ? x : p.x, z: i ? z : p.z, y, wt: 0, _tv: -1, _syT: null }); moved.set(a, T); });
       return two;
     }
@@ -440,7 +442,7 @@ export function createStreetScenes(o) {
     }
     for (let i = L.length; i-- > 1;) { const j = floor(rand() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
     for (const a of L) { if (budget <= 0) return null; const c = SCENES[kind].cast(a, L, all); if (c && c.cast.every(b => b)) return begin(kind, c); }
-    if (far && SCENES[kind].far) { budget = 400; const c = SCENES[kind].far((fit, gap) => bring(all, fit, gap), all); if (c) return begin(kind, c); }          // nobody in view fits: out of sight, and heard first
+    if (far && SCENES[kind].far) { budget = 400; const c = SCENES[kind].far((...how) => bring(all, ...how), all); if (c) return begin(kind, c); }          // nobody in view fits: out of sight, and heard first
     return null;
   }
   // A scene needs two or three people within a few steps of each other in view, and the near citizens are spread over 190 m. So when few

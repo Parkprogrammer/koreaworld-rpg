@@ -124,12 +124,12 @@ export const incidentScenes = t => {
         if (ageOf(a) < 20 || !empty(a)) return null;
         const b = others(a, L, 3, 14, b => within(b, 17, 45) && empty(b) && cos(toward(a, b) - a.yaw) < .3)[0]; return b && clear(b, a.x, a.z) ? away(a, b) : null;
       },
-      far(bring) { const two = bring(a => within(a, 20, 45) && hands(a), 6); return two && away(...two); },
+      far(bring) { const two = bring(a => within(a, 20, 75) && hands(a), 6, b => within(b, 17, 45) && hands(b), away); return two && away(...two); },
       *play(s, [a, b], { x, z, u }) {
         const F = s.F = { snatch: true, lines: LINES, a, b, x: a.x, z: a.z, y: a.y, law: '', say: null }; const BAG = { name: 'bag', need: 'handbag', hold: true, side: 'R' };
         s.undo = () => { F.over = true; b._rush = false; }; stay(s, a); a.act = { ...BAG }; yield .4;
         put(s, b, a.x - sin(u) * .6 + cos(u) * .35, a.z - cos(u) * .6 - sin(u) * .35, u, 3.6); yield t.near(b, .35);
-        act(b, 'reach'); yield .35; a.act = null; act(a, 'surprise'); b.act = { ...BAG }; F.gone = true; o.street?.post('shock', a.x, a.z, { y: a.y, who: 'snatch' });
+        act(b, 'reach'); yield .35; a.act = null; act(a, 'surprise'); yield .15; b.act = { ...BAG }; F.gone = true; o.street?.post('shock', a.x, a.z, { y: a.y, who: 'snatch' });
         put(s, b, x, z, u, 4.6); yield .45; say(a, LINES.thief, 3); const k = 5; put(s, a, a.x + sin(u) * k, a.z + cos(u) * k, u, 3.2, b); yield t.near(a, .5);
         act(a, 'point'); yield t.near(b, 1.2); b.act = null; t.drop(s, b); b._rush = true;
         yield .8; stay(s, a); a.act = { name: 'call', hold: true }; say(a, LINES.call, 4); yield 5; F.called = t.T; F.x = a.x; F.z = a.z; a.act = null; let spoke = t.T + 5; b._rush = false;
