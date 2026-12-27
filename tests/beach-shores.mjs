@@ -1,0 +1,102 @@
+// The beaches of the mainland on the map: every line runs between sand and open sea, inside its county's stretch of coast, with days that make sense
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { SAND, SEA, classAt, toXZ } from '../scripts/lib/beaches/cover.mjs';
+
+const json = f => JSON.parse(readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
+execFileSync(process.execPath, ['scripts/bake-beach-shores.mjs', '--check'], { cwd: new URL('..', import.meta.url).pathname });
+const { seasons, beaches } = json('public/data/country/beaches.json');
+const given = json('data/beaches/beaches.json');
+
+const lineOf = b => {
+  const out = [];
+  let [x, z] = [0, 0];
+  for (let i = 0; i < b.line.length; i += 2) out.push([x += b.line[i], z += b.line[i + 1]]);
+  return out;
+};
+const lines = beaches.map(lineOf);
+
+assert.equal(beaches.length, given.beaches.length);
+assert(beaches.length >= 190);
+assert.equal(new Set(beaches.map(b => b.id)).size, beaches.length);
+
+// ---- between the sand and the sea ----
+
+let sandy = 0;
+let wet = 0;
+let all = 0;
+beaches.forEach((b, n) => {
+  const L = lines[n];
+  let own = 0;
+  L.slice(1).forEach(([x, z], i) => {
+    const [dx, dz] = [x - L[i][0], z - L[i][1]];
+    const l = Math.hypot(dx, dz);
+    assert(l > 5 && l < 30, `${b.id}: a step of ${l.toFixed(1)} m`);
+    const side = (d, want) => [d, d * 1.6, d * 2.3].some(r => classAt(x + dz / l * r, z - dx / l * r) === want);
+    all++;
+    if (side(22, SAND)) { sandy++; own++; }
+    if (side(-28, SEA)) wet++;
+  });
+  assert(own / (L.length - 1) > .3, `${b.id}: sand on ${own} of ${L.length - 1} steps`);
+  const [x, z] = toXZ(...given.beaches[n].at);
+  assert(Math.min(...L.map(p => Math.hypot(p[0] - x, p[1] - z))) < 140, `${b.id}: the line left its place`);
+});
+assert(sandy / all > .8, `sand behind ${(100 * sandy / all).toFixed(0)} % of the lines`);
+assert(wet / all > .95, `sea before ${(100 * wet / all).toFixed(0)} % of the lines`);
+
+// ---- no strand twice ----
+
+for (let i = 0; i < lines.length; i++) {
+  for (let j = i + 1; j < lines.length; j++) {
+    if (Math.hypot(lines[i][0][0] - lines[j][0][0], lines[i][0][1] - lines[j][0][1]) > 9000) continue;
+    const shared = lines[i].filter(p => lines[j].some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 15)).length;
+    assert(shared <= 2, `${beaches[i].id} and ${beaches[j].id} share ${shared} points`);
+  }
+}
+
+// ---- against the outlines of OpenStreetMap ----
+
+const rings = json('data/osm-beaches.json').beaches;
+for (const id of ['haeundae', 'gwangalli', 'gyeongpo', 'yeongildae', 'ilsan']) {
+  const ring = rings[id].ring.map(([lon, lat]) => toXZ(lat, lon));
+  const L = lines[beaches.findIndex(b => b.id === id)];
+  const near = L.filter(p => Math.min(...ring.map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))) < 90).length;
+  assert(near / L.length > .55, `${id}: ${near} of ${L.length} points beside the mapped beach`);
+}
+
+// ---- days ----
+
+for (const [k, s] of Object.entries(seasons)) {
+  assert(s.open >= 612 && s.open <= 725 && s.close >= 811 && s.close <= 915, `${k}: ${s.open} to ${s.close}`);
+  assert(s.hours[0] >= 9 && s.hours[1] <= 20 && s.hours[0] < s.hours[1], k);
+  if (s.late) assert(s.late[0] >= s.open && s.late[1] <= s.close && s.late[2] > s.hours[1], k);
+  assert(given.sources[given.seasons[k].src], `${k}: no source`);
+}
+for (const b of beaches) if (b.season) assert(seasons[b.season], b.id);
+assert.deepEqual([seasons['busan-haeundae'].open, seasons['busan-haeundae'].close], [626, 915]);
+assert(beaches.filter(b => b.tags?.includes('surf')).length >= 11);
+console.log(`beach shores OK: ${beaches.length} beaches, sand behind ${(100 * sandy / all).toFixed(0)} %, sea before ${(100 * wet / all).toFixed(0)} % of the lines`);
+
+// ---- places on a beach ----
+
+{
+  const { frame, locate, near, read } = await import('../public/beaches/places.js');
+  const list = read(json('public/data/country/beaches.json'));
+  const by = id => list.find(b => b.id === id);
+  for (const b of [by('haeundae'), by('mallipo'), by('ingu'), by('sinji')]) {
+    for (let s = 40; s < b.long - 40; s += 37) {
+      const f = frame(b, s);
+      assert(Math.abs(f.tx * f.nx + f.tz * f.nz) < 1e-9);
+      for (const d of [6, -6]) {
+        const back = locate(b, f.x + f.nx * d, f.z + f.nz * d);
+        assert(Math.abs(back.d - d) < 1.5 && Math.abs(back.s - s) < 4, `${b.id} at ${s}: ${back.s.toFixed(1)}, ${back.d.toFixed(1)}`);
+      }
+    }
+    assert(near(list, ...b.L[3], 10).includes(b));
+  }
+  // the sea lies south of Haeundae and Sinji, west of Mallipo, east of Ingu
+  const inland = (id, s) => { const f = frame(by(id), s); return [f.nx, f.nz]; };
+  assert(inland('haeundae', 700)[1] < -.7 && inland('sinji', 700)[1] < -.7 && inland('mallipo', 900)[0] > .7 && inland('ingu', 300)[0] < -.5);
+  assert.equal(near(list, 0, 0, 5000).length, 0, 'none in Seoul');
+}
