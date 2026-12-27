@@ -10,7 +10,7 @@ const WALL = '#efeee8', BAND = '#7c8873', RAIL = '#5d6956', STEEL = '#aeb6b6', D
 function canvas(doc, w, h, draw) { const c = doc.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
 
 /** 두 방이 함께 쓰는 껍데기: 벽, 바닥, 천장, 등, 글자판 한 장 */
-export function shell(THREE, doc, { W, D, H, name, door, floor, lamps }) {
+export function shell(THREE, doc, { W, D, H, name, door, floor, lamps, open = false }) {
   const b = kit(THREE), g = kit(THREE), group = new THREE.Group(), own = [], hw = W / 2, hd = D / 2;
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; own.push(t); return t; };
   const put = (geo, mat, n) => { const m = new THREE.Mesh(geo, mat); m.name = n; own.push(geo, mat); group.add(m); return m; };
@@ -18,7 +18,7 @@ export function shell(THREE, doc, { W, D, H, name, door, floor, lamps }) {
     const along = abs(x1 - x0) > abs(z1 - z0), l = max(abs(x1 - x0), abs(z1 - z0)), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, bar = (c, a, e, t = 0) => b.box(c, cx, (a + e) / 2, cz, along ? l : .12 + t, e - a, along ? .12 + t : l);
     if (y0 > 1.1) return bar(WALL, y0, y1); bar(WALL, 1.1, y1); bar(BAND, .12, 1.1, .004); bar(RAIL, 1.08, 1.13, .03); bar('#474f45', 0, .12, .02);
   };
-  wall(-hw, -hd - .06, hw, -hd - .06); wall(-hw - .06, -hd, -hw - .06, hd); wall(hw + .06, -hd, hw + .06, hd);
+  if (!open) { wall(-hw, -hd - .06, hw, -hd - .06); wall(-hw - .06, -hd, -hw - .06, hd); wall(hw + .06, -hd, hw + .06, hd); } // open: the caller puts up the other three (screen-build.js)
   wall(-hw, hd + .06, door - 1, hd + .06); wall(door + 1, hd + .06, hw, hd + .06); wall(door - 1, hd + .06, door + 1, hd + .06, 2.25);
   // 두 짝 유리문: 바깥빛이 든다
   for (const s of [-1, 0, 1]) b.box('#7d8788', door + s * .97, 1.12, hd + .02, .07, 2.24, .08); b.box('#7d8788', door, 2.22, hd + .02, 2, .08, .09); b.box('#7d8788', door, .05, hd + .02, 1.95, .10, .06);

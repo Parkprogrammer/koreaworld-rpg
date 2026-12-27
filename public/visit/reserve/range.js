@@ -16,7 +16,7 @@ export async function openRange({ site, name = '예비군 훈련장', exit = sit
   const g = G(); if (busy || !site || g?.st?.mode !== 'walk' || g.st.stay) return false; busy = true;
   const mine = putOn(g.st), R = buildRange(g.THREE), H = { off: null }, off = () => { H.off?.(); H.off = null; if (mine) takeOff(g.st); };
   try {
-    const s = await openStay({ kind: 'reserve', name: '실내사격장', site: { x: site.x, z: site.z }, at: { x: site.x, z: site.z }, room: R, hemi: 2.5, sun: .7, start: { x: RANGE.door[0], z: RANGE.door[1] - .3, yaw: PI }, onGone: off, ready: s => setup(s, R, H, { onDone, leave() { off(); s.close(exit); } }) });
+    const s = await openStay({ kind: 'reserve', name: '실내사격장', site: { x: site.x, z: site.z }, at: { x: site.x, z: site.z }, room: R, hemi: 3.1, sun: .9, start: { x: RANGE.door[0], z: RANGE.door[1] - .3, yaw: PI }, onGone: off, ready: s => setup(s, R, H, { onDone, leave() { off(); s.close(exit); } }) });
     if (!s) { R.dispose(); off(); } return !!s;
   } catch (e) { console.warn('[reserve]', e); off(); if (!g.st.stay) R.dispose(); return false; } finally { busy = false; }
 }

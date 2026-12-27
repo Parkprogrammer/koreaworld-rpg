@@ -27,12 +27,12 @@ const svg = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`, HTML = `<div
 
 /** A plain practice rifle seen from its stock, the line of sight along -z through the origin. No maker's or unit's marks; sizes are estimates */
 export function rifle(THREE, laser) {
-  const b = kit(THREE), K = '#1d1e21', M = '#2b2d31';
-  b.soft(K, 0, -.066, -.16, .040, .062, .22, .008); b.soft(K, 0, -.080, .03, .036, .085, .18, .012); b.soft(K, 0, -.145, -.10, .032, .11, .042, .01, { rx: -.32 }); b.soft('#34383a', 0, -.16, -.20, .026, .16, .062, .006, { rx: .14 });
-  b.tube(K, [0, -.058, -.26], [0, -.058, -.52], .024, 14); for (let i = 0; i < 7; i++) b.tube('#141518', [0, -.058, -.285 - i * .034], [0, -.058, -.293 - i * .034], .0255, 14);
+  const b = kit(THREE), K = '#474b51', M = '#5c6067';
+  b.soft(K, 0, -.066, -.16, .040, .062, .22, .008); b.soft(K, 0, -.080, .03, .036, .085, .18, .012); b.soft(K, 0, -.145, -.10, .032, .11, .042, .01, { rx: -.32 }); b.soft('#4d5254', 0, -.16, -.20, .026, .16, .062, .006, { rx: .14 });
+  b.tube(K, [0, -.058, -.26], [0, -.058, -.52], .024, 14); for (let i = 0; i < 7; i++) b.tube('#33363b', [0, -.058, -.285 - i * .034], [0, -.058, -.293 - i * .034], .0255, 14);
   b.tube(M, [0, -.055, -.52], [0, -.055, -.78], .0085, 10); b.tube(M, [0, -.055, -.76], [0, -.055, -.80], .012, 10);
   // rear sight: a ring to look through on a low base. Front sight: a post between two ears
-  b.box(K, 0, -.028, -.15, .012, .026, .05); for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI, c = (i + 1) / 12 * 2 * PI, r = .0088; b.tube(K, [r * cos(a), r * sin(a), -.15], [r * cos(c), r * sin(c), -.15], .0021, 5); }
+  b.box(K, 0, -.028, -.15, .012, .026, .05); for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * PI, c = (i + 1.15) / 28 * 2 * PI, r = .0112; b.tube(K, [r * cos(a), r * sin(a), -.15], [r * cos(c), r * sin(c), -.15], .0016, 6); }
   b.box(K, 0, -.032, -.56, .012, .036, .02); b.box('#0d0e10', 0, -.0095, -.56, .0022, .019, .003); for (const s of [-1, 1]) b.box(K, s * .0125, -.008, -.56, .0024, .034, .012, { rz: -s * .22 });
   if (laser) { b.soft('#15161a', 0, -.092, -.66, .040, .036, .10, .006); b.box('#d8a21c', 0, -.092, -.635, .0415, .0375, .014); }
   const m = new THREE.Mesh(b.done(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .15 })); m.name = 'reserve-rifle'; m.frustumCulled = false; m.castShadow = false; return m;
@@ -46,8 +46,8 @@ export function createAim({ scene, yaw = 0, pitch = 0, wide = .5, high = .3, own
   const E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), V = new THREE.Vector3(), H = new THREE.Vector3(), S = { y: 0, p: 0, k: 0, kick: 0, t: 0, told: 0, edge: 0, near: false, still: false, down: false, run: null, over: false };
   const A = { eye: { x: 0, y: 0, z: 0 }, fire: null, tap: {}, armed: false, get near() { return S.k > .5; }, get still() { return S.still; }, get held() { return S.down; }, gun, el,
     look: [0, 0], dir() { E.set(pitch + S.p + A.look[1], yaw + S.y + A.look[0], 0); return V.set(0, 0, -1).applyEuler(E); }, turn(a, b) { S.y = a; S.p = b; }, get turned() { return [S.y, S.p]; } };
-  put('.quit', tr('그만하기')); put('.told', ''); put('.note', ''); put('.l', ''); put('.r span', '');
-  for (const [s, t] of [['.go', '쏘기'], ['.near', '조준경 보기'], ['.hide', '몸 숨기기'], ['.load', '탄창 갈기']]) q(s).setAttribute('aria-label', tr(t));
+  q('.card').hidden = true; put('.quit', tr('그만하기')); put('.told', ''); put('.note', ''); put('.l', ''); put('.r span', '');
+  for (const [s, t] of [['.go', '총 쏘기'], ['.near', '조준경 보기'], ['.hide', '몸 숨기기'], ['.load', '탄창 갈기']]) q(s).setAttribute('aria-label', tr(t));
 
   // ---- hands
   const shoot = () => { if (!A.armed || S.over) return; if (A.fire?.()) { S.kick = 1; } }, turn = (dx, dy, k) => { const f = k * (.35 + .65 * cam.fov / fov) * (g.st.sens || 1) * (S.k > .5 ? .5 : 1); S.y = max(-wide, min(wide, S.y - dx * f)); S.p = max(-high, min(high, S.p - dy * f)); };
@@ -61,7 +61,7 @@ export function createAim({ scene, yaw = 0, pitch = 0, wide = .5, high = .3, own
   for (const k of ['mousedown', 'mousemove', 'touchstart', 'touchmove', 'wheel', 'click', 'contextmenu']) on(el, k, e => { e.stopPropagation(); if (k === 'contextmenu' || k === 'wheel') e.preventDefault(); }, { passive: false });
   const KEYS = { Space: () => { S.down = true; shoot(); }, KeyF: () => { S.near = !S.near; }, KeyR: () => A.tap.reload?.(), KeyC: () => A.tap.cover?.(true), KeyE: () => S.run?.(), Enter: () => S.run?.() };
   const STEP = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
-  on(globalThis, 'keydown', e => { if (typing() || e.metaKey || e.ctrlKey || e.altKey) return; if (/^Shift/.test(e.code)) { S.still = true; return; } if (e.code === 'Escape' && D.pointerLockElement !== el) { e.preventDefault(); e.stopImmediatePropagation(); return ask(); } const f = KEYS[e.code], s = STEP[e.code]; if (!f && !s) return; e.preventDefault(); e.stopImmediatePropagation(); if (s) A.tap.step?.(...s); else if (!e.repeat) f(); }, { capture: true });
+  on(globalThis, 'keydown', e => { if (typing() || e.metaKey || e.ctrlKey || e.altKey) return; if (/^Shift/.test(e.code)) { S.still = true; return; } if (e.code === 'Escape' && D.pointerLockElement !== el) { e.preventDefault(); e.stopImmediatePropagation(); return ask(); } const f = KEYS[e.code], s = STEP[e.code]; if (!f && !(s && A.tap.step)) return; e.preventDefault(); e.stopImmediatePropagation(); if (s) A.tap.step?.(...s); else if (!e.repeat) f(); }, { capture: true });
   on(globalThis, 'keyup', e => { if (/^Shift/.test(e.code)) S.still = false; if (e.code === 'Space') S.down = false; if (e.code === 'KeyC') A.tap.cover?.(false); }, { capture: true }); on(globalThis, 'blur', () => { S.down = S.still = false; A.tap.cover?.(false); });
   const hold = (s, down, up) => { const b = q(s); on(b, 'pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch {} b.classList.add('on'); down(); }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) on(b, k, () => { b.classList.remove('on'); up?.(); }); };
   hold('.go', () => { S.down = true; shoot(); }, () => { S.down = false; }); hold('.near', () => { S.near = !S.near; S.still = S.near; }); hold('.hide', () => A.tap.cover?.(true), () => A.tap.cover?.(false)); hold('.load', () => A.tap.reload?.());
@@ -74,7 +74,7 @@ export function createAim({ scene, yaw = 0, pitch = 0, wide = .5, high = .3, own
     cam.position.set(A.eye.x, A.eye.y, A.eye.z); E.set(pitch + S.p + S.kick * .010, yaw + S.y, 0); cam.quaternion.setFromEuler(E); cam.fov = fov + (close - fov) * S.k; if (own) { cam.near = .05; cam.far = 600; } cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
     // the rifle: before the shoulder, or up to the eye. It moves a little by itself, as hands do
     const k = S.k, a = (1 - k), bob = sin(S.t * 1.7) * .0016 * a; H.set(.085 * a, -.085 * a + bob, -.10 * a + .035 * S.kick).multiplyScalar(big).applyQuaternion(Q.copy(cam.quaternion)).add(cam.position); gun.position.copy(H);
-    E.set(pitch + S.p + A.look[1] + S.kick * .018 + .02 * a, yaw + S.y + A.look[0] + .05 * a, 0); gun.quaternion.setFromEuler(E); gun.updateMatrixWorld(true); gun.visible = A.armed || A.shown; if (me) me.visible = false;
+    E.set(pitch + S.p + A.look[1] + S.kick * .018 + .02 * a, yaw + S.y + A.look[0] + .05 * a, 0); gun.quaternion.setFromEuler(E); gun.updateMatrixWorld(true); gun.visible = !!(A.armed || A.shown); if (me) me.visible = false;
     try { before.call(R, sc, c); } finally { gun.visible = false; if (me) me.visible = vis; cam.position.copy(p); cam.quaternion.copy(r); cam.fov = f; cam.near = n; cam.far = far; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); }
   }
   R.render = render;

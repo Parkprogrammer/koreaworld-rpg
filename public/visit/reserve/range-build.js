@@ -19,12 +19,12 @@ export function paintPaper(x, size, shots = [], mark = -1) {
 }
 export function buildRange(THREE, { D: doc = document } = {}) {
   const { W, D, H, line } = RANGE, lamps = []; for (let x = -13.2; x < 14; x += 3.3) for (const z of [15.6, 12.6, 9.8, 4, -4, -12, -15.4]) lamps.push([x, z]);
-  const S = shell(THREE, doc, { W, D, H, name: 'reserve-range', door: 0, lamps, floor: (x, w, h, s) => { speckle(x, w, h, '#8e918c', ['#7f827d', '#9c9f99', '#868983'], 9000); const Z = z => (z + D / 2) * s; x.fillStyle = '#5b625c'; x.fillRect(0, 0, w, Z(-14.8)); x.fillStyle = '#d2a637'; x.fillRect(0, Z(line + 1.5), w, .08 * s); x.fillStyle = '#767a75'; for (let i = 0; i <= LANES; i++) x.fillRect((laneX(i - .5) + W / 2) * s - 1, Z(-14.8), 2, Z(line) - Z(-14.8)); } });
+  const S = shell(THREE, doc, { W, D, H, name: 'reserve-range', door: 0, lamps, floor: (x, w, h, s) => { speckle(x, w, h, '#8e918c', ['#7f827d', '#9c9f99', '#868983'], 9000); const Z = z => (z + D / 2) * s; x.fillStyle = '#6d756e'; x.fillRect(0, 0, w, Z(-14.8)); x.fillStyle = '#d2a637'; x.fillRect(0, Z(line + 1.5), w, .08 * s); x.fillStyle = '#767a75'; for (let i = 0; i <= LANES; i++) x.fillRect((laneX(i - .5) + W / 2) * s - 1, Z(-14.8), 2, Z(line) - Z(-14.8)); } });
   const { b, g, sign, hw, hd } = S;
   // sound panels along both sides and across the ceiling, the dark rubber of the backstop
-  for (const s of [-1, 1]) for (let i = 0; i < 17; i++) b.box(i % 2 ? '#3b423e' : '#444c47', s * (hw - .05), 1.75, -16.6 + i * 1.5, .1, 2.5, 1.44);
-  for (let i = 0; i < 6; i++) b.box('#39403c', 0, H - .2, 6.6 - i * 3.9, W, .4, .12);
-  for (let i = 0; i < 15; i++) b.box(i % 2 ? '#2b302d' : '#313733', -14 + i * 2, 1.5, -hd + .1, 1.96, 3, .16); b.box('#20241f', 0, .22, -hd + .75, W, .44, 1.2);
+  for (const s of [-1, 1]) for (let i = 0; i < 17; i++) b.box(i % 2 ? '#5f6963' : '#6b756e', s * (hw - .05), 1.75, -16.6 + i * 1.5, .1, 2.5, 1.44);
+  for (let i = 0; i < 6; i++) b.box('#6d766f', 0, H - .2, 6.6 - i * 3.9, W, .4, .12);
+  for (let i = 0; i < 15; i++) b.box(i % 2 ? '#4b534e' : '#545d57', -14 + i * 2, 1.5, -hd + .1, 1.96, 3, .16); b.box('#3a403a', 0, .22, -hd + .75, W, .44, 1.2);
   // the counter and what stands at each lane
   b.box('#59654f', 0, .5, line, W, 1, .5); b.soft('#dcd9cd', 0, 1.02, line, W, .06, .66, .02); b.box('#3e4838', 0, .06, line + .26, W, .12, .03);
   const pane = kit(THREE);

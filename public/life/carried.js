@@ -41,7 +41,7 @@ export function lock(who, on = true) {
     D.head.append(s);
     addEventListener('keydown', e => {
       if (!locks.size || !OUT_KEYS.includes(e.code) && e.code !== 'KeyR' || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
-      if (locks.has('aim') && (e.code === 'Space' || e.code === 'KeyR')) return; // 사격 체험의 쏘기와 탄창(visit/reserve/aim.js)
+      if (locks.has('aim') && ['Space', 'KeyR', 'KeyF'].includes(e.code)) return; // 사격 체험의 쏘기, 탄창, 조준(visit/reserve/aim.js)
       if (e.code === 'Space' && (locks.has('subdue') || locks.has('cpr'))) return; // 몸싸움에서 뿌리치는 키(traffic-ext/subdue.js), 가슴압박(visit/reserve/cpr.js)
       e.preventDefault(); e.stopImmediatePropagation();
     }, true);
