@@ -92,6 +92,41 @@ test('cancellation drops an in-flight reply and blocks the next page', async () 
   }), { name: 'AbortError' });
 });
 
+test('a romanized rural name seeks within its page without transliterating every row', async () => {
+  const rows = Array.from({ length: MAX_ROWS }, (_, i) =>
+    ['신안분교' + String(i).padStart(3, '0'), i, -i, 'school']);
+  const { query } = fixture(rows);
+  for (const n of [0, 8, 319, 638, 639]) {
+    let calls = 0;
+    const result = await query({
+      query: romanizeKo(rows[n][0]),
+      romanize: name => { calls++; return romanizeKo(name); }
+    });
+    assert.deepEqual(result.rows, [rows[n]]);
+    assert.equal(result.count, 1);
+    assert(calls <= Math.ceil(Math.log2(MAX_ROWS)) + 2, String(calls));
+  }
+});
+
+test('both indexes agree with exhaustive prefix ranking across a page split', async () => {
+  const rows = Array.from({ length: 2 * MAX_ROWS }, (_, i) =>
+    ['신안' + String(i).padStart(4, '0'), i, 0, 'school']);
+  for (let i = 632; i < 650; i++) rows[i][0] = '신안0632';
+  const { query } = fixture(rows);
+  for (const name of ['신안0632', '신안06', '신안000', '신안127', '신안0642']) {
+    for (const convert of [s => s, romanizeKo]) {
+      const prefix = compact(convert(name));
+      const key = row => compact(convert(row[0]));
+      const score = row => Math.abs(647 - row[1]) + (key(row) === prefix ? 0 : 1e6);
+      const expected = rows.filter(row => key(row).startsWith(prefix))
+        .sort((a, b) => score(a) - score(b)).slice(0, 14);
+      const result = await query({ query: convert(name), pos: { x: 647, z: 0 } });
+      assert.deepEqual(result.rows, expected);
+      assert.equal(result.partial, false);
+    }
+  }
+});
+
 test('malformed destinations never reach a preview or history entry', async () => {
   const { query } = fixture([['학교', 0, 0, 'school']]);
   for (const bad of [['<img>', 1, 2, 'school'], ['학교', null, 2, 'school'], ['학교', 1, 2, 'unknown']]) {

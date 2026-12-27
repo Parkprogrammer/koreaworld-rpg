@@ -14,6 +14,8 @@ From any list of places, choose Explore nearby and select a starting point. Add 
 
 ### Sources and limits
 
+- The [Korea Forest Service register](../data/heritage/README.md) supplies species and village addresses for protected trees. Some records share a map point even across different villages. For example, the register gives the same coordinates for trees in Muhak-ri, Insa-ri and Gukhwa-ri in Ganghwa County. Search labels these positions as estimates. Named natural monuments from the Korea Heritage Service keep their registered titles and separate heritage category.
+
 - [Public toilets](https://www.data.go.kr/data/15012892/standard.do) and [fishing sites](https://www.data.go.kr/data/15021144/standard.do) use Ministry of the Interior and Safety national standard tables with unrestricted use. Both extracts date from 2017 through 2020. The year range is part of the category in search, trip planning and previews. The points do not establish current opening, access or fishing rights. The filters exclude temporary and privately opened toilets and indoor fishing businesses.
 - [Korea Heritage Service sites](../data/heritage/README.md) reuse outdoor marker coordinates from the game's 16 km tiles. The importer excludes unassigned markers and nearby names already covered by the culture layer. The search does not load monuments or protected tree models.
 - Rail station names and coordinates come from the Korail timetable via korean-train-stats (CC BY 4.0), as credited in [the data register](../LICENSE-DATA.md). The importer ignores neighbours, track geometry and buildings. Search does not report live arrivals.
@@ -62,6 +64,8 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 검색 결과에서 주변 둘러보기를 누르고 기준 장소를 선택합니다. 2, 10, 30km 안에서 다음 장소를 골라 최대 다섯 곳까지 담을 수 있습니다. 거리는 게임 속 직선거리입니다. 실제 길이나 운행 여부는 알 수 없습니다. 검색을 닫으면 목록을 지웁니다.
 
 ### 출처와 한계
+
+- [산림청 보호수 자료](../data/heritage/README.md)의 수종과 마을 주소를 사용합니다. 서로 다른 마을의 기록에 같은 좌표가 쓰인 경우가 있습니다. 강화군 교동면 무학리, 인사리와 강화읍 국화리의 일부 나무가 한 지점에 기록된 사례가 있어 보호수 검색 결과에는 추정 위치라고 표시합니다. 국가유산청에 등록된 천연기념물은 등록 명칭과 국가유산 분류를 유지합니다.
 
 - 행정안전부 공중화장실과 낚시터 표준데이터는 2017년부터 2020년까지의 기록입니다. 현재 개방 여부나 낚시 허용 여부는 알 수 없습니다. 이동식 화장실과 개방화장실, 실내 낚시터는 제외했습니다.
 - 국가유산청 목록에서 게임에 이미 반영한 야외 유산의 위치를 사용합니다. 같은 이름의 가까운 문화시설은 중복을 줄였습니다. 기차역은 기존 코레일 시간표의 역 이름과 좌표만 사용합니다. 열차 운행 여부와 도착 시간은 표시하지 않습니다.
