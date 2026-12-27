@@ -477,6 +477,14 @@ Outside Seoul no positions of acoustic signals were found, so junctions are pick
 - Dogs of the realistic people (`public/avatar-assets/dogs.bin`): own work, sculpted in code by `scripts/people/dogs.mjs`. Sizes follow common breed measures; the share of each breed on the street is an estimate.
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
 
+## Cable cars and rail bikes of the regions (public/cableways)
+
+Twenty cable cars and gondolas and five rail bikes, made in code; the station models named in the data are those of `public/models/heroes/`. No photograph, logo or map tile is stored.
+Stations come from landmark models of this repository and mapped buildings, rail bike courses from the railway tiles of the game (`scripts/bake-rail-bikes.mjs`), both OpenStreetMap contributors and Overture Maps (ODbL).
+Hours, days of rest, fares, lengths, cabins and speeds were read in December 2026 from Korea Tourism Organization data, makers' pages and the press: `src` of each line in `public/data/cableways/ropeways.json` and `rail-bikes.json`.
+Estimates stand in `est` of both files: places and heights of towers, station floors, colours, a few stations without a mapped building, courses inside tunnels.
+지방 케이블카 20곳과 레일바이크 5곳입니다. 시간, 요금, 길이의 근거와 추정인 항목은 두 데이터 파일의 `src`와 `est`에 적었습니다.
+
 ## Sights of Gyeongsang and Gangwon (public/visit/east)
 
 Shapes, dances, drone pictures and sounds are made in code for this project. Hours, prices, sizes and dates with their sources, and everything that is an estimate, stand at the head of each `plan.js`: Sokcho raft ferry, Jeongdongjin hourglass, Homigot, Ganjeolgot letter box, Gwangalli drone show, Hahoe mask play and rope fire, Jinju lantern festival, Hwacheon ice fishing, Taebaeksan snow festival, Woryeonggyo lights and moon boats, Gangneung Danoje. Positions come from the landmark models, land cover (ESA WorldCover, CC BY 4.0) and building outlines (OpenStreetMap contributors and Overture Maps, ODbL) of this repository. The raft is the one of the landmark model `sokcho-abai-gaetbae`, taken out of it at run time.
