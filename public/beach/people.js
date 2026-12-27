@@ -8,9 +8,9 @@ import { heap } from './furniture.js';
 import { createTide } from './tide.js';
 import './moves.js';
 
-export const BODIES = [46, 18];           // full bodies at once: a desktop, a phone. The street's own limit for close people holds as well (people/levels.js)
+export const BODIES = [28, 14];           // full bodies at once: a desktop, a phone. The street's own limit for close people holds as well (people/levels.js)
 export const FIGURES = [[64, 130], [26, 90]]; // figures of both grades
-const NEAR = 130, KEEP = 25, SIGHT = 330, AHEAD = 42, STEP = 14; // metres
+const NEAR = 130, CLOSE = 55, KEEP = 12, SIGHT = 330, AHEAD = 42, STEP = 14; // metres
 const RINGS = ['#f2c437', '#e2572b', '#3f9fd0', '#ef8fae', '#f4f1ea'], WET = new Set(['ring', 'swim', 'tread', 'surf', 'sup']);
 const BOARDS = ['#f3f1ea', '#cfe3ea', '#f0d9a0', '#e9b3a2'], TOYS = new Set(['ring', 'surf', 'sup']), REST = new Set(['lie', 'lounge', 'sit']);
 const pick = (a, k) => a[Math.abs(k) % a.length];
@@ -30,6 +30,9 @@ export function beachWear(g, month) {
     return { profile, opts: { id: g.id, age, gear: { outfit: { wear, shoes, props } } } };
   };
 }
+// Movements a second that a body needs to look alive, and how many bodies move in one frame at most: whoever has waited longest for their turn comes first
+export const PER_FRAME = 2;
+const rate = (n, d) => !n.d.body?.seen ? 1.5 : REST.has(n.g.kind) ? d < 6 ? 30 : d < 14 ? 12 : 3 : d < 10 ? 60 : d < 20 ? 24 : d < 40 ? 14 : 6;
 const pose = (g, n, deep) => {
   const s = g.seed, turn = ((s % 13) / 13 - .5) * 1.1;
   switch (g.kind) {
@@ -53,7 +56,7 @@ const still = () => {};
 const light = n => { n.o.updateMatrixWorld = still; const root = n.d.obj.getObjectByName?.('Root'); if (root) root.visible = false; };
 
 export function createBeachPeople(scene) {
-  const G = () => globalThis.__game, beaches = new Map(); let dead = false, stage = null, raf = 0, last = 0, tickN = 0, loading = 0, cost = 0, T = null;
+  const G = () => globalThis.__game, beaches = new Map(); let dead = false, stage = null, raf = 0, last = 0, loading = 0, cost = 0, T = null;
   import('../people/player-moves.js').catch(() => {}); // the two strokes
   const phone = () => { const m = G()?.mobile; return !!(m?.lowSpecActive || m?.active || m?.on) || innerWidth < 900 && 'ontouchstart' in globalThis; };
   const drop = (b, id) => { const n = b.bodies.get(id); if (!n) return; b.bodies.delete(id); releaseCitizen(n); show(b, id, true); };
@@ -82,14 +85,14 @@ export function createBeachPeople(scene) {
   // the nearest first, those ahead before those behind, and those on their feet, whose small figure shows its simple shape most
   function choose(b, x, z, share) {
     const c = G().camera, e = c?.matrixWorld?.elements, fx = e ? -e[8] : 0, fz = e ? -e[10] : 0, all = [];
-    for (const u of b.list) { if (u.bare) continue; const dx = u.x - x, dz = u.z - z, d = Math.hypot(dx, dz); if (d < NEAR + (b.bodies.has(u.id) ? KEEP : 0)) all.push([(dx * fx + dz * fz < -4 ? d * 3 + 16 : d) * (u.kind === 'guard' ? .5 : u.kind === 'wade' ? .75 : 1) * (b.bodies.has(u.id) ? .8 : 1), u]); }
+    for (const u of b.list) { if (u.bare) continue; const dx = u.x - x, dz = u.z - z, d = Math.hypot(dx, dz); if (d < (u.kind === 'walk' ? NEAR : CLOSE) + (b.bodies.has(u.id) ? KEEP : 0)) all.push([(dx * fx + dz * fz < -4 ? d * 3 + 16 : d) * (u.kind === 'guard' ? .5 : u.kind === 'wade' ? .75 : 1) * (b.bodies.has(u.id) ? .8 : 1), u]); }
     all.sort((p, q) => p[0] - q[0]); const want = new Set(all.slice(0, share).map(a => a[1].id)); for (const id of [...b.bodies.keys()]) if (!want.has(id) && !b.bodies.get(id).d?.hold) drop(b, id); // whoever reels or lies there stays (npc/anybody.js)
     // a small figure is not for eye to eye: right in front of the camera nobody is there until the body is
     if (b.ranges) for (const u of b.list) if (b.ranges.has(u.id) && !b.bodies.get(u.id)?.d) show(b, u.id, Math.hypot(u.x - x, u.z - z) > 14);
     for (const [, u] of all.slice(0, share)) {
       if (loading >= 5) break; const was = b.bodies.get(u.id); if (was) { if (was.off < b.clock) drop(b, u.id); continue; } // could not be dressed: the figure stays, and in a while another try
       const n = { o: new (G().THREE.Group)(), g: u, t: u.seed % 50, closed: false, own: WET.has(u.kind), duty: u.kind === 'guard' }; n.o.visible = false; b.bodies.set(u.id, n); scene.add(n.o); loading++;
-      loadPerson(n, u.kind === 'walk' && !b.warm ? citizenWear(u.id) : beachWear(u, b.month)).finally(() => { loading--; if (n.closed) return; if (!n.d) { n.o.removeFromParent(); n.off = b.clock + 20; return; } if (/^(sit|lounge|lie|surf)$/.test(u.kind)) n.d.away = { clip: 'sit', hips: .16 }; light(n); n.o.visible = true; put(b, n, 0); show(b, u.id, false); });
+      loadPerson(n, u.kind === 'walk' && !b.warm ? citizenWear(u.id) : beachWear(u, b.month)).finally(() => { loading--; if (n.closed) return; if (!n.d) { n.o.removeFromParent(); n.off = b.clock + 20; return; } if (/^(sit|lounge|lie|surf)$/.test(u.kind)) n.d.away = { clip: 'sit', hips: .16 }; light(n); n.d.seldom = true; n.o.visible = true; put(b, n, 0); show(b, u.id, false); });
     }
   }
   function put(b, n, dt) {
@@ -106,8 +109,16 @@ export function createBeachPeople(scene) {
   }
   const toy = n => { if (stage && n.toy) stage.far.put(n.g.kind === 'ring' ? 'swim-ring' : 'surfboard', n.toy, pick(n.g.kind === 'ring' ? RINGS : BOARDS, n.g.seed)); }; // asked for in every frame
   function frame() {
-    raf = 0; if (dead) return; const now = performance.now(), dt = Math.min(.1, (now - last) / 1000 || 0), c = G().camera?.position; last = now; tickN++; let any = false;
-    for (const b of beaches.values()) { b.clock += dt; let i = 0; for (const n of b.bodies.values()) { any = true; if (!n.d) continue; n.due = (n.due || 0) + dt; const d = c ? Math.hypot(n.o.position.x - c.x, n.o.position.z - c.z) : 0, every = (d < 12 ? 1 : d < 40 ? n.g.v ? 2 : 4 : 10) * (REST.has(n.g.kind) && d > 5 && !n.d.hold ? 2 : 1); if ((tickN + i++) % every === 0) { put(b, n, n.due); n.due = 0; } toy(n); } }
+    raf = 0; if (dead) return; const now = performance.now(), dt = Math.min(.1, (now - last) / 1000 || 0), c = G().camera?.position; last = now; let any = false;
+    for (const b of beaches.values()) {
+      b.clock += dt; const first = [];
+      for (const n of b.bodies.values()) {
+        any = true; if (!n.d) continue; n.due = (n.due || 0) + dt; if (n.d.hold) { put(b, n, n.due); n.due = 0; } // led by a blow: every frame
+        else { const d = c ? Math.hypot(n.o.position.x - c.x, n.o.position.z - c.z) : 0, late = n.due * rate(n, d); if (late >= 1) { let k = first.length; while (k && first[k - 1][0] < late) k--; if (k < PER_FRAME) { first.splice(k, 0, [late, n]); first.length = Math.min(first.length, PER_FRAME); } } }
+        if (n.toy) toy(n);
+      }
+      for (const [, n] of first) { put(b, n, n.due); n.due = 0; }
+    }
     cost += (performance.now() - now - cost) * .05; if (any) raf = requestAnimationFrame(frame);
   }
   const api = {
