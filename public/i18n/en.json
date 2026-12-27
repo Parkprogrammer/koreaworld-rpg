@@ -27052,5 +27052,12 @@
   "보쌈": "Boiled pork wraps",
   "삼겹살": "Grilled pork belly",
   "목살": "Grilled pork neck",
-  "후라이드": "Fried chicken"
+  "후라이드": "Fried chicken",
+  "탑승교 분리": "Jet bridge disconnected",
+  "항공기 후진": "Pushback",
+  "이륙": "Takeoff",
+  "순항": "Cruise",
+  "착륙 접근": "Approach",
+  "착륙": "Landing",
+  "탑승교 연결": "Jet bridge connected"
 }
