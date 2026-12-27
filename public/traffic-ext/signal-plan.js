@@ -22,7 +22,9 @@ export function throughGreen(L, ax) {
 }
 // 길이 a와 b인 두 구간이 원(주기) 위에서 겹치는 초. d: a의 시작에서 b의 시작까지
 function overlap(a, b, d) {
-  d -= Math.floor(d / CYCLE) * CYCLE;
+  // Preserve rounding at tied offsets. Replacing the double remainder
+  // by a floor subtraction can pick a different phase for an entire road.
+  d = mod(d, CYCLE);
   return Math.max(0, Math.min(a, d + b) - d) + Math.max(0, Math.min(a, d - CYCLE + b));
 }
 
