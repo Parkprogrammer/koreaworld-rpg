@@ -1391,6 +1391,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const gates=streetDisplays([chimchon],'north-chimchon.js',355);
   const pens=streetDisplays([stockyard],'north-yard.js',186);
   const guide=streetDisplays(museumPlan,'north-koryo-map.js',194);
+  const platformSites=sites.filter(p=>p.key==='hyesanStation');
+  const handcarts=streetDisplays(platformSites,'north-hyesan-handcarts.js',96);
   const mail=streetDisplays(postBoxes,'north-postboxes.js',172);
   const stalls=streetDisplays(kiosks,'north-kiosks.js');
   const posters=streetDisplays(posterSites,'north-posters.js');
@@ -1652,6 +1654,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(animals)work.push(animals);
     const plan=guide.refresh(x,z,collider);
     if(plan)work.push(plan);
+    const freight=handcarts.refresh(x,z,collider);
+    if(freight)work.push(freight);
     const letters=mail.refresh(x,z,collider);
     if(letters)work.push(letters);
     const lane=stalls.refresh(x,z,collider);
@@ -1800,6 +1804,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       gates.release();
       pens.release();
       guide.release();
+      handcarts.release();
       mail.release();
       stalls.release();posters.release();parking.release();
       releaseSeats();

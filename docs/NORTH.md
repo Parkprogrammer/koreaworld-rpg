@@ -360,6 +360,10 @@ At the `Ryanggang Provincial Art Theatre`, climb the steps and walk between the 
 
 Search for `Hyesan Chongnyon Station`. Cross the square toward the red roof. Walk past the ticket windows and carts, then around the end of the building to the platform. Look across the tracks for the name boards and benches under the blue canopy. Trains here do not take passengers. [Sources and estimates](NORTH_PHOTOS.md#hyesan-station)
 
+광장 쪽에는 노란 포대와 붉은 포대를 묶은 손수레가 두 대 있다. 바퀴 가운데에서 엇갈려 뻗은 살을 따라가면 공기 넣는 꼭지가 보인다. 짐을 내린 수레에는 밧줄을 타원으로 감아 두었다.
+
+On the square, ropes hold red and yellow sacks on two of the handcarts. Follow the crossed spokes out to the valve at the rim. A coil of rope rests on the slats of the empty cart.
+
 ### 평양종합병원 / Pyongyang General Hospital
 
 평양에서 `평양종합병원`을 검색하면 문수거리 쪽으로 간다. 1동과 2동 사이를 올려다보면 두 건물을 잇는 유리 통로가 보인다. 둥근 지붕 사이를 지나 화분이 놓인 현관으로 걸어가자. 서쪽에는 긴 차양 아래에 계단이 있다. 비행 모드에서는 두 병동 사이의 옥상 정원과 서쪽 헬기장 표식을 볼 수 있다. [사진과 추정 범위](NORTH_PHOTOS.md#general-hospital)

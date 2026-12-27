@@ -704,6 +704,10 @@ The station point sits on the tracks. The passenger hall follows its own outline
 
 Copernicus Sentinel-2 L2A imagery from 18 September 2025 (52TDL) shows a long reddish strip. The 10 m pixels cannot establish roof profiles. We estimated a 13.5 m central ridge and 10 m wings from the photographic context and contrast around the roof. The 37.7 m height match for the station seemed too high. The adjacent footprint has a 3D-GloBFP estimate of 19.3 m. We used five storeys and drew on a street photograph of Hyesan for the paint scheme. The use of that building is unknown. Elevations, floor counts, roofing, canopy length, signs, steps, counters, bicycles and handcarts are interpretations. The models and surface artwork are original. There is no station interior or boarding.
 
+아시아프레스의 [두 번째 사진](https://www.asiapress.org/apn/wp-content/uploads/2024/07/010_solarpanel-1-1.jpg)은 2013년 10월 혜산 시내에서 찍은 손수레다. 높이가 다른 노란 포대와 붉은 포대, 흰 묶음, 짐을 가로지르는 끈을 참고했다. 사진의 정확한 위치는 알 수 없다. 역 앞 세 수레는 기존 위치를 따르고 포대의 주름과 매듭, 빈 수레의 밧줄, 바퀴살과 손잡이의 마모는 새로 그렸다.
+
+The second Asia Press photograph was taken in Hyesan in October 2013. It shows the sacks standing at different heights, white ties and a strap across the load. The street is unidentified. The three barrows retain their earlier positions outside the station. The folds, knots, coil, spokes and wear on the handles are interpretations.
+
 <a id="ryanggang-river"></a>
 ### 혜산 압록강변 / Hyesan riverfront
 
