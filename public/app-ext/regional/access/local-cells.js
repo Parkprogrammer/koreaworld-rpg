@@ -7,37 +7,86 @@ const TILE = 8000;
 export const WALK = 1200;
 export const MAX_FILES = 4;
 
-// Include a small margin for coordinates rounded to the nearest decimetre.
+// Two characters per 8 km tile. Each bit covers one twelfth of the
+// tile. The operator rectangles include empty water and mountain cells,
+// which compress well and need no per-tile keys or decoded objects.
+export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const DX = TILE / 3, DZ = TILE / 4;
+const R = WALK + 1;
+function reaches(bits, x, z) {
+  for (; bits; bits &= bits - 1) {
+    const n = 31 - Math.clz32(bits & -bits);
+    const i = n % 3, j = Math.floor(n / 3);
+    const dx = Math.max(0, i * DX - x, x - (i + 1) * DX);
+    const dz = Math.max(0, j * DZ - z, z - (j + 1) * DZ);
+    if (dx * dx + dz * dz <= R * R) return true;
+  }
+  return false;
+}
+
 function cells(grid, [, , , x, z]) {
   const near = [];
-  const r = WALK + 1;
-  for (let u = Math.floor((x - r) / TILE); u <= Math.floor((x + r) / TILE); u++) {
-    for (let v = Math.floor((z - r) / TILE); v <= Math.floor((z + r) / TILE); v++) {
-      const key = u + '_' + v;
-      const mask = grid[key];
-      if (mask === undefined) continue;
-      if (!Number.isInteger(mask) || mask < 1 || mask > 255) throw Error('Invalid bus coverage');
+  if (!Number.isSafeInteger(Math.floor(x)) || !Number.isSafeInteger(Math.floor(z))) throw Error('Invalid point');
+  for (let u = Math.floor((x - R) / TILE); u <= Math.floor((x + R) / TILE); u++) {
+    for (let v = Math.floor((z - R) / TILE); v <= Math.floor((z + R) / TILE); v++) {
+      let mask = 0, occupied = 0;
+      for (let bit = 0; bit < grid.length; bit++) {
+        const [left, top, width, data] = grid[bit];
+        if (u < left || u >= left + width || v < top) continue;
+        const at = 2 * ((v - top) * width + u - left);
+        if (at >= data.length) continue;
+        const low = ALPHABET.indexOf(data[at]), high = ALPHABET.indexOf(data[at + 1]);
+        if (low < 0 || high < 0) throw Error('Invalid stop mask');
+        if (low || high) occupied |= 1 << bit;
+        if (reaches(low | high << 6, x - u * TILE, z - v * TILE)) mask |= 1 << bit;
+      }
+      if (!occupied) continue;
       const gap = Math.hypot(Math.max(0, u * TILE - x, x - (u + 1) * TILE),
         Math.max(0, v * TILE - z, z - (v + 1) * TILE));
-      if (gap <= r) near.push({ key, mask, gap });
+      if (gap <= R) near.push({ key: u + '_' + v, mask, occupied, gap });
     }
   }
   return near;
 }
 
+function valid(region) {
+  if (!Array.isArray(region) || region.length !== 4) return false;
+  const [left, top, width, data] = region;
+  return [left, top, width].every(Number.isSafeInteger) && width > 0 &&
+    typeof data === 'string' && data.length && data.length % (2 * width) === 0;
+}
+
 // Only a common operating region can give a through ride. Reserve both
 // files of a useful pair before trying the next pair at a boundary.
 export function planTiles({ v, grid }, a, b) {
-  if (v !== 1 || !grid || typeof grid !== 'object' || Array.isArray(grid)) throw Error('Invalid bus grid');
+  if (v !== 2 || !Array.isArray(grid) || grid.length !== REGIONS.length || !grid.every(valid)) throw Error('Invalid bus grid');
   const left = cells(grid, a), right = cells(grid, b);
   const pairs = [];
   for (const x of left) for (const y of right) {
-    const shared = x.mask & y.mask;
+    const shared = x.occupied & y.occupied;
     REGIONS.forEach((region, bit) => {
-      if (shared & (1 << bit)) pairs.push({ region, a: x.key, b: y.key, score: x.gap + y.gap });
+      if (shared & (1 << bit)) pairs.push({
+        region, a: x.key, b: y.key, score: x.gap + y.gap,
+        reachable: !!(x.mask & y.mask & (1 << bit))
+      });
     });
   }
   pairs.sort((x, y) => x.score - y.score);
+  // Preserve useful pairs from the nearest four files. Dropping a
+  // remote stop can otherwise let a different operator take both slots
+  // before a previously visible pair (e.g. Sinan county hall) is seen.
+  const nearest = reserve(pairs);
+  const useful = pairs.filter(p => p.reachable);
+  if (useful.length === pairs.length) return nearest;
+  if (nearest.partial) {
+    const kept = new Set(nearest.files.map(f => f.region + '/' + f.key));
+    const existing = p => kept.has(p.region + '/' + p.a) && kept.has(p.region + '/' + p.b);
+    useful.sort((a, b) => existing(b) - existing(a));
+  }
+  return reserve(useful);
+}
+
+function reserve(pairs) {
   const files = new Map();
   let partial = false;
   for (const { region, a, b } of pairs) {
