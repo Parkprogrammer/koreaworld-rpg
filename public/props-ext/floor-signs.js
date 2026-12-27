@@ -262,48 +262,13 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       if (side) quad(B, x, z, nx, nz, d - .035, m - q * squeeze / 2, m + q * squeeze / 2, y - q / 2, y + q / 2, cell, side, 0);
     }
   }
-  // A board with a trade word where the shop's own name is not known (estimate): board, picture, the word and a small second line,
-  // in one of five layouts, and for two shops in five a small box beside it. No name, price or number is made up.
-  const BOARD = [['#f3f0e7', '#1b4a94'], ['#f3f0e7', '#b8242a'], ['#f3f0e7', '#1c6a45'], ['#f3f0e7', '#26282c'], ['#b9262b', '#f3f0e7'], ['#1f5aa8', '#f3f0e7'], ['#1f7a48', '#f3f0e7'],
-    ['#e6b92e', '#2a2320'], ['#cf6420', '#f3f0e7'], ['#6b4327', '#f6ecd6'], ['#232830', '#f3f0e7'], ['#1a1b1d', '#f0c23a']];
+  // A board with a trade word where the shop's own name is not known (estimate), drawn by the street signs' own maker.
   function tradeBoard(B, x, z, nx, nz, d, word, free, y) {
-    const look = globalThis.__signLook(word), h = hash(word + Math.round(x * 2) + ',' + Math.round(z * 2)), [bgHex, inkHex] = BOARD[(h >>> 4) % 12], age = (h >>> 9) % 100 / 160;
-    const bg = faded(rgb(bgHex), age), ink = faded(rgb(inkHex), age * .6), w = free * (.86 + (h >>> 12) % 3 * .06), hh = .4 + (h >>> 14) % 2 * .04, y0 = y - hh, H = hh * 2, y1 = y + hh;
-    const name = globalThis.__signFace(word, 1 + (h >>> 16) % 6) || word, second = [look[1], look[2]][(h >>> 19) % 2], sub = second === word ? look[2] : second, pic = [look[0]], kind = h % 5, lift = .1, dT = d + lift + .006;
-    const edge = rgb('#8b9094', .8), at = u => [x + nz * u, z - nx * u];
-    const put = (str, u, width, yy, size, col) => { const [px, pz] = at(u); text(B, px, pz, nx, nz, dT, str, width, yy, size, col, null, 1); };
-    quad(B, x, z, nx, nz, d + lift, -w / 2, w / 2, y0, y1, frame, bg, .45);
-    cap(B, x, z, nx, nz, w / 2, d - .02, d + lift, y1, true, edge); cap(B, x, z, nx, nz, w / 2, d - .02, d + lift, y0, false, edge);
-    for (const e of [-1, 1]) { const [px, pz] = at(w / 2 * e); quad(B, px + nx * (d + lift / 2), pz + nz * (d + lift / 2), nz * e, -nx * e, 0, -lift / 2 - .02, lift / 2, y0, y1, white, edge, 0); }
-    const n = [...word].length;
-    if (kind === 0) { // word over the small line
-      put(name, 0, w * .84, y + H * .12, H * .52, ink); put(sub, 0, w * .7, y - H * .29, H * .17, ink);
-    } else if (kind === 1) { // picture, then the word, together in the middle
-      const s = H * .66, all = s * 1.25 + n * H * .5, k = Math.min(1, w * .88 / all);
-      put(pic, (-all / 2 + s / 2) * k, s * 1.3, y, s * k, ink); put(name, (s * 1.25) / 2 * k, n * H * .5 * k, y + H * .1, H * .5, ink); put(sub, (s * 1.25) / 2 * k, n * H * .48 * k, y - H * .29, H * .16, ink);
-    } else if (kind === 2) { // coloured field with the picture at one end
-      const e = h & 64 ? 1 : -1, f = Math.min(1, w * .3), [px, pz] = at(e * (w / 2 - f / 2 - .03));
-      quad(B, px, pz, nx, nz, d + lift + .003, -f / 2, f / 2, y0 + .03, y1 - .03, white, ink, .45);
-      put(pic, e * (w / 2 - f / 2 - .03), f, y + H * .1, H * .46, bg); put(sub, e * (w / 2 - f / 2 - .03), f * .88, y - H * .29, H * .15, bg);
-      put(name, -e * f / 2, (w - f) * .86, y, H * .58, ink);
-    } else if (kind === 3) { // coloured strip along the foot
-      quad(B, x, z, nx, nz, d + lift + .003, -w / 2 + .03, w / 2 - .03, y0 + .03, y0 + H * .29, white, ink, .45);
-      put(sub, 0, w * .8, y0 + H * .17, H * .16, bg); put(name, 0, w * .84, y + H * .15, H * .52, ink);
-    } else { // small word to the left, the line to the right
-      const a = Math.min(w * .56, n * H * .5);
-      put(name, -w / 2 + .14 + a / 2, a, y, H * .46, ink); put(sub, w / 2 - .14 - w * .15, w * .3, y - H * .16, H * .18, ink);
-    }
-    if ((h >>> 21) % 5 < 2) { // small box at the end of the board: over 3 m up, under 1 m out (Seoul's sign rules)
-      const s = .68, e = h & 128 ? 1 : -1, [ex, ez] = at(e * (w / 2 - .12)), cx = ex + nx * (.2 + s / 2), cz = ez + nz * (.2 + s / 2), b0 = y1 + .16, b1 = b0 + s, T = .085, arm = rgb('#33373a'), [c2, i2] = h & 256 ? [ink, bg] : [bg, ink];
-      for (const q of [-1, 1]) {
-        const fx = nz * q, fz = -nx * q;
-        quad(B, cx, cz, fx, fz, T, -s / 2, s / 2, b0, b1, frame, c2, .6);
-        text(B, cx, cz, fx, fz, T + .008, pic, s, b0 + s * .6, s * .5, i2, null, 1); text(B, cx, cz, fx, fz, T + .008, name, s * .84, b0 + s * .2, s * .2, i2, null, 1);
-        for (const yy of [b0 + .1, b1 - .16]) quad(B, ex + nx * .1, ez + nz * .1, fx, fz, .025, -.12, .12, yy, yy + .05, white, arm, 0);
-      }
-      quad(B, cx, cz, nx, nz, s / 2, -T, T, b0, b1, white, edge, 0);
-      cap(B, cx, cz, nx, nz, T, -s / 2, s / 2, b1, true, edge); cap(B, cx, cz, nx, nz, T, -s / 2, s / 2, b0, false, edge);
-    }
+    const h = hash(word + Math.round(x * 2) + ',' + Math.round(z * 2)), M = globalThis.__signBake(word, x, z, nx, nz, d, free, y, h | 1, (h >>> 21) % 5 < 2), n = M.v, o = B.pos.length / 3;
+    const P = B.pos.add(n * 3), N = B.nor.add(n * 4), C = B.col.add(n * 3), U = B.uv.add(n * 2), E = B.em.add(n), I = B.idx.add(M.i);
+    B.pos.a.set(M.pos.subarray(0, n * 3), P); B.nor.a.set(M.norm.subarray(0, n * 4), N); B.col.a.set(M.col.subarray(0, n * 3), C);
+    B.uv.a.set(M.uv.subarray(0, n * 2), U); B.em.a.set(M.em.subarray(0, n), E);
+    for (let i = 0; i < M.i; i++) B.idx.a[I + i] = M.idx[i] + o;
   }
   function sign(B, wall, base, off, s) {
     const [bg, ink] = COLORS[hash(s.id) % COLORS.length], age = (hash(s.id) >>> 9) % 100 / 100, board = faded(rgb(bg), age), edge = rgb('#8b9094', .8), arm = rgb('#4c5054'), face = faded(rgb(ink), age * .6), [own, part] = lines(s.name), kind = part || (s.id !== s.name ? s.floor + '층' : '');
@@ -497,7 +462,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     const stores = storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz);
     const open = []; // boards with a trade word are shops one can enter (city-interact.js)
     for (const { front, data } of tiles) words += yield* shopWords(front, [...data.rects || [], ...stores, ...globalThis.__motels?.rects || []], px, pz, (x, z, nx, nz, d, word, w, y, h, dark, free) => {
-      if (free && globalThis.__signLook?.(word)) tradeBoard(street, x, z, nx, nz, d, word, free, y);
+      if (free && globalThis.__signBake) tradeBoard(street, x, z, nx, nz, d, word, free, y);
       else text(street, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
       street.rects.push(x, z, y - h * .8, y + h * .8, w / 2, nx, nz);
       const row = shopRow(x, z, nx, nz, word, y - h * .8); if (row) open.push(row);

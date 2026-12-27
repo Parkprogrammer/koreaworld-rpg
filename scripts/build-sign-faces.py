@@ -2,7 +2,7 @@
 """Lettering of shop signs: which trade uses which face, and small fonts with only the letters in use.
 
 Usage: python3 scripts/build-sign-faces.py FONT_DIR   (pip install fonttools brotli)
-FONT_DIR holds the four fonts below from https://github.com/google/fonts/tree/main/ofl (SIL OFL 1.1).
+FONT_DIR holds the seven fonts below from https://github.com/google/fonts/tree/main/ofl (SIL OFL 1.1).
 Writes public/data/sign-fonts/*.woff2 and `look.faces` in public/data/sign-brands.json. Rerun after a
 rebuild of the shop lists (public/chunks/s_*.json): names with a letter outside a set keep the plain face.
 
