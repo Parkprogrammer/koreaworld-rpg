@@ -1,7 +1,8 @@
 // Source, coverage, compatibility and allocation checks for provincial albums.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { readCsv } from '../scripts/heritage-kr/csv.mjs';
+import { gzipSync, inflateRawSync } from 'node:zlib';
 import { CITY_DATA } from '../public/journey/city-data.js';
 import { createCityCore } from '../public/journey/city-core.js';
 import { PHOTO_DATA, regionalPhotoRows } from '../public/journey/photo-data.js';
@@ -14,6 +15,7 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url));
 const O = JSON.parse(read('public/chunks/manifest.json')).origin;
 const en = JSON.parse(read('public/i18n/en.json'));
 const heritage = JSON.parse(read('data/journey/heritage.json'));
+const photoSites = JSON.parse(read('data/journey/photo-heritage.json'));
 const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
 const projected = createCityCore(CITY_DATA, toXZ, {}).cities;
 const skipCities = PHOTO_DATA.cities.map(c => c.id);
@@ -47,8 +49,11 @@ for (const [city, id, name, , lat, lon] of rows) {
   assert.equal(s.city, city);
   assert.ok(en[name] && !/[가-힣]/.test(en[name]), name);
   if (id.startsWith('h')) {
-    const site = heritage[city].find(row => row[0] === id.slice(1));
+    const site = [...(heritage[city] || []), ...(photoSites[city] || [])].find(row => row[0] === id.slice(1));
     assert.deepEqual(site.slice(1), [name, lat, lon]);
+  } else if (id.startsWith('tree-')) {
+    assert.equal(city, '충남 계룡시');
+    assert.match(id, /^tree-gyeryong-(gwangseok|ibam)$/);
   } else assert.match(id, /^o\d+$/);
   assert.equal(nearestScenic(spots, s.x, s.z), s);
   assert.ok(spots.every(t => t === s || Math.hypot(t.x - s.x, t.z - s.z) > 2 * SCENE_R), id);
@@ -57,6 +62,41 @@ for (const [city, id, name, , lat, lon] of rows) {
     const [x, z] = toXZ(...top);
     assert.ok(Math.hypot(x - s.x, z - s.z) >= AVOID_M, name);
   }
+}
+
+// Check the actual point used by the camera against the national registers
+// and the streamed 40 m land-cover grid. No live lookup or API key required.
+const khs = readCsv(new URL('../data/heritage/khs-sites.csv', import.meta.url));
+const trees = readCsv(new URL('../data/heritage/protected-trees.csv', import.meta.url));
+const normalized = label => label.replace(/[^가-힣0-9]/g, '');
+const samePoint = (row, lat, lon) => Math.abs(Number(row.lat) - lat) <= 0.0000051 &&
+  Math.abs(Number(row.lon) - lon) <= 0.0000051;
+function checkLand(id) {
+  const point = spots.find(s => s.id === id);
+  assert.ok(point, 'Missing album target ' + id);
+  const col = Math.floor(point.x / 40), row = Math.floor(point.z / 40);
+  const tx = Math.floor(col / 400), tz = Math.floor(row / 400);
+  const tile = inflateRawSync(read('public/korea/lc_' + tx + '_' + tz + '.bin'));
+  const index = (row - tz * 400) * 400 + col - tx * 400;
+  assert.equal(tile.readUInt32LE(0), 0x434c4b53);
+  assert.ok(index + 8 < tile.length);
+  assert.notEqual(tile[index + 8], 13, 'Photo in water: ' + point.name);
+}
+for (const [city, records] of Object.entries(photoSites)) {
+  for (const [ref, label, lat, lon] of records) {
+    assert.ok(khs.some(r => r.province.slice(0, 2) + ' ' + r.county === city &&
+      normalized(r.name) === normalized(label) && samePoint(r, lat, lon)), label);
+    checkLand('h' + ref);
+  }
+}
+for (const [, id, name, , lat, lon] of rows.filter(r => r[1].startsWith('tree-'))) {
+  assert.ok(trees.some(r => r.county === '계룡시' && r.village && name.includes(r.village) &&
+    r.species === '느티나무' && samePoint(r, lat, lon)), name);
+  checkLand(id);
+}
+for (const city of projected) {
+  if (!/^(강원|충남|충북|경북|경남|전남|전북|제주) /.test(city.id)) continue;
+  assert.ok(spots.filter(s => s.city === city.id).length >= 3, 'Few photo spots: ' + city.id);
 }
 
 // Equal distances preserve source order. The edge is outside and rejecting
