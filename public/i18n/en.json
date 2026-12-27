@@ -18000,6 +18000,8 @@
   "이번 달 월급날에는 설날 상여금 {v}도 들어와요 (회사마다 다름, 추정).": "This payday also brings a Lunar New Year bonus of {v} (varies by company, estimate).",
   "이번 달 월급날에는 추석 상여금 {v}도 들어와요 (회사마다 다름, 추정).": "This payday also brings a Chuseok bonus of {v} (varies by company, estimate).",
   "이번 달 월급날 무렵 자녀장려금 {v}도 들어와요 (모형 추정).": "Around this payday a child tax credit of {v} also arrives (model estimate).",
+  "이번 달 월급날 무렵 근로장려금 {v}이 먼저 들어와요. 한 해 치의 35%이고 나머지는 6월에 받아요 (모형 추정).": "Around this payday {v} of the earned income tax credit arrives early. It is 35% of the year, and the rest comes in June (model estimate).",
+  "이번 달 월급날 무렵 근로장려금 {v}이 들어와요. 12월에 먼저 받은 몫이 있으면 뺀 값이에요 (모형 추정).": "Around this payday an earned income tax credit of {v} arrives, less any part already paid in December (model estimate).",
   "이번 달 월급날 무렵 근로장려금 {v}도 들어와요 (모형 추정).": "Around this payday an earned income tax credit of {v} also arrives (model estimate).",
   "연말정산 환급 {v}도 함께 들어왔어요.": "A year-end tax refund of {v} came in too.",
   "연말정산 추가 납부 {v}는 빠졌어요.": "An extra year-end tax payment of {v} was taken out.",
