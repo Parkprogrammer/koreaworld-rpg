@@ -12,8 +12,14 @@ globalThis.location.search = '?pool=0';
 const read = globalThis.fetch, slice = ArrayBuffer.prototype.slice, post = Worker.prototype.postMessage;
 const original = new Set(), copies = new Set(), sent = [];
 const wait = Promise.withResolvers();
+const files = new Map();
 let paused = 0;
 globalThis.fetch = async (u, options) => {
+  const path = new URL(u, document.baseURI).pathname;
+  if (/\/chunks\/c_-?\d+_-?\d+\.bin$/.test(path)) {
+    files.set(path, (files.get(path) || 0) + 1);
+    await new Promise(done => setImmediate(done));
+  }
   if (String(u).includes('/data/hd/')) {
     paused++;
     await wait.promise;
@@ -45,7 +51,10 @@ Worker.prototype.postMessage = function (m, xf) {
 };
 
 const stream = S.createChunkStreamer(scene, manifest, overviewBuf, null, createZeroHitch({ scene, camera }));
-stream.setQuality('low');
+// At a tile centre the four diagonal tiles are 707 m away. Include
+// them in the near ring even on a four-worker host. Mid tiles have no
+// road paint to wait for and would legitimately finish before the jump.
+stream.setQuality('high');
 const here = new THREE.Vector3(250, 40, 250);
 try {
   stream.update(here, null, true);
@@ -56,8 +65,11 @@ try {
     await new Promise(resolve => setTimeout(resolve, 10));
   }
   assert.ok(held() && paused && original.size, 'real streets waiting for road paint');
+  assert.ok(active().every(f => f.lod === 'near'));
   assert.equal(sent.length, 0);
   assert.equal(copies.size, 0, 'no transfer copies before the job can run');
+  assert.ok(files.size >= 9);
+  for (const [path, count] of files) assert.equal(count, 1, path + ' read twice by neighbouring streets');
   stream.preempt(10800, 7300);
   wait.resolve();
   for (let i = 0; i < 500 && active().length; ++i) {
@@ -68,6 +80,7 @@ try {
   assert.equal(sent.length, 0, 'no obsolete job on a worker');
   assert.equal(copies.size, 0);
 
+  stream.setQuality('low');
   await stream.ensureInitial(here.x, here.z);
   assert.ok(sent.length >= 9);
   assert.ok(sent.includes('0,0') && stream.isChunkLoaded(0, 0, true));

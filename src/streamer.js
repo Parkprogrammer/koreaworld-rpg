@@ -52,7 +52,7 @@ import { createHorizon } from './horizon.js';
 import { skylineBox, skylineView } from './skyline-view.js';
 import { loadWorkerData, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
-import { carWet } from './fleet/exterior.js';
+import { carWet } from './fleet/surface.js';
 
 import { chunkSpecies } from './tree-species.js';
 import { crownMap, midTreeGeometry, sprayVertices, LEAF_F, PINE_F, TWIG_F } from './tree-distance.js';
@@ -2576,15 +2576,17 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     tFetch.set(k, pr); return pr;
   }
 
-  // 첫 화면과 순간이동에서만 인접 구역의 원본 요청을 공유한다.
-  // 주행 중에는 거리 기준 취소가 가능해야 하므로 별도로 읽는다.
-  const initialReads = new Map(), partial = new WeakMap();
+  // Adjacent streets ask for the same files. A read in motion may
+  // be cancelled by distance, so a teleport must never wait on it.
+  const liveReads = new Map(), initialReads = new Map(), partial = new WeakMap();
   function fetchRaw(k, meta, ab = true) {
-    if (ab) return readRaw(k, meta, true);
-    let pending = initialReads.get(k);
+    const reads = ab ? liveReads : initialReads;
+    let pending = reads.get(k);
     if (!pending) {
-      pending = readRaw(k, meta, false).finally(() => initialReads.delete(k));
-      initialReads.set(k, pending);
+      pending = readRaw(k, meta, ab).finally(() => {
+        if (reads.get(k) === pending) reads.delete(k);
+      });
+      reads.set(k, pending);
     }
     return pending;
   }
@@ -3044,7 +3046,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const e of tLoaded.values()) if (kp.terrainAt(e.tx, e.tz)) {
       visual.evict(e); tLoaded.delete(e.key);
     }
-    for (const m of [rawC, signC, inFl, initialReads, krMetas]) {
+    for (const m of [rawC, signC, inFl, liveReads, initialReads, krMetas]) {
       for (const k of m.keys()) if (matches(k, false)) m.delete(k);
     }
     for (const m of [tRawC, tFetch, tInFl, tFast]) {
