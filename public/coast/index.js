@@ -82,7 +82,10 @@ export function createCoast(deps, scene) {
       if (p.entered === turn && turn.arriving && (!turn.arriving() || g.st.metro)) {
         close(p); flush();
       }
-      turn.arriving = turn.ready = null;
+      // Keep the destination guard through the landing callback, even
+      // when the worker reports a missing file before its timeout.
+      if (!turn.wait) turn.arriving = null;
+      turn.ready = null;
     });
     return turn.ready;
   }
@@ -99,12 +102,16 @@ export function createCoast(deps, scene) {
     if (!turn.ready) return;
     turn.arriving = current;
     if (turn.wait) return turn.wait;
-    // The lighthouse file might be slow. Fall back to the normal late
-    // arrival without abandoning the job or starting another worker.
+    // The lighthouse file might be slow. Keep the same worker job and
+    // use its island survey until the complete model takes over.
     let timer;
     const timeout = new Promise(done => { timer = setTimeout(done, 1800); });
     turn.wait = Promise.race([turn.ready, timeout]).finally(() => {
       clearTimeout(timer);
+      if (p.entered === turn && turn.arriving?.()) {
+        try { p.visit?.land?.(game); }
+        catch (e) { console.warn('[coast]', p.id, e); }
+      }
       turn.wait = turn.arriving = null;
     });
     return turn.wait;

@@ -6,8 +6,6 @@ import { ChunkCollider } from '../src/streamer.js';
 import { createWalking } from '../src/walking.js';
 import { survey, assemble, retire } from '../public/coast/assemble.js';
 import { install } from '../public/coast/attach.js';
-import { model } from '../public/coast/steel.js';
-import { gulRock } from '../public/coast/gulseom.js';
 import { X, Z, C, S } from '../public/coast/deungdaeseom.js';
 
 const origin = { lat:37.5665, lon:126.978, kx:88237.38064104556, kz:110950 };
@@ -30,16 +28,20 @@ globalThis.fetch = async request => {
   fetches++;
   return new Response(readFileSync(url));
 };
-const { points, bindRock } = await survey(site);
+const { points, bindRock, shore } = await survey(site);
 assert.deepEqual(points,[]);
 assert.equal(fetches,0);
 const { value, move } = await assemble(kit,site,[]);
 assert.equal(fetches,1);
 // Keep the cost of the original station separate from the adjacent rock.
-const rock = model(THREE,site.x,site.z);
-gulRock(rock,X,Z);
-const { mesh:stone }=rock.finish();
+const { mesh:stone, rock } = shore(THREE,site.x,site.z);
+assert.equal(fetches,1,'the island survey makes no extra network request');
+const a=stone.geometry.attributes.position.array;
+assert.equal(stone.position.y,value.y);
+assert.deepEqual(a,value.pos.subarray(0,a.length));
+assert.deepEqual(rock.bins,value.rock.bins);
 const corners=stone.geometry.index.count;
+assert.deepEqual(stone.geometry.index.array,value.indices.subarray(0,corners));
 const extra=stone.geometry.attributes.position.count*19+stone.geometry.index.array.byteLength;
 stone.geometry.dispose();
 stone.material.dispose();

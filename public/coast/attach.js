@@ -25,9 +25,14 @@ function draw(THREE, scene, { id, x, z }, data, sections) {
     mat.customProgramCacheKey = () => 'survey-roughness';
   }
   const mesh = new THREE.Mesh(geo, mat);
+  return show(mesh, scene, id, x, data.y, z, sections);
+}
+
+function show(mesh, scene, id, x, y, z, sections) {
+  const { geometry: geo, material: mat } = mesh;
   mesh.name = 'coast-' + id + (sections ? sections.join('') : '');
   if (sections) mesh.userData.sections = sections;
-  mesh.position.set(x, data.y, z);
+  mesh.position.set(x, y, z);
   mesh.receiveShadow = true;
   function release() {
     mesh.removeFromParent();
@@ -173,7 +178,7 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
     const island = game.landmarks?.get?.('nodeul-island');
     if (island?.nearLoaded && island.nearGroup?.visible) return island.y;
   } : null;
-  let points, ready, joinLine, bindRock, previous, remove, collider, disposed = false, busy = false, retry = 0;
+  let points, ready, joinLine, bindRock, shore, previous, remove, collider, disposed = false, busy = false, retry = 0;
   function valid(g, owner) {
     return !disposed && g.streamer?.collider === owner && current() && (!hall || Number.isFinite(hall()));
   }
@@ -214,7 +219,7 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
   }
   async function start(g, owner) {
     if (id === 'silo' || id === 'line') ({joinLine} = await import('./line-view.js'));
-    ({points, ready, bindRock} = await survey(site));
+    ({points, ready, bindRock, shore} = await survey(site));
     return refresh(g, owner);
   }
   function failed(error) {
@@ -223,6 +228,22 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
     console.warn('[coast]', id, error);
   }
   return {
+    // Called at most once for a slow walking arrival. No second worker
+    // request. A finished visit replaces both the picture and its floor.
+    land(g) {
+      const owner = g.streamer.collider;
+      if (!shore || remove || !valid(g, owner) || !g.streamer.korea) return;
+      const {mesh, rock} = shore(THREE, x, z);
+      const {attributes, index} = mesh.geometry;
+      const y = mesh.position.y;
+      const clear = show(mesh, scene, id, x, y, z);
+      try {
+        const off = bindRock(g.streamer.korea, site,
+          { pos: attributes.position.array, indices: index.array, rock, y }, g.st);
+        remove = () => { off(); clear(); };
+        collider = owner;
+      } catch (e) { clear(); throw e; }
+    },
     update(g) {
       if (disposed || !sceneryKit) return;
       if (hall && !Number.isFinite(hall())) {

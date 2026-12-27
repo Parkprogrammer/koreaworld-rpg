@@ -99,6 +99,20 @@ const route=[
 
 export function samples(){return [];}
 
+// When the lantern file takes longer than the arrival, the survey itself
+// already contains the island. Use the very same triangles while waiting.
+export function shore(THREE, x, z) {
+  const kit=model(THREE,x,z);
+  gulRock(kit,X,Z);
+  const {mesh}=kit.finish();
+  // Match the vertical origin and Float32 rounding of placed-model.js.
+  const p=mesh.geometry.attributes.position.array;
+  for(let i=1;i<p.length;i+=3) p[i]-=top;
+  mesh.geometry.boundingSphere.center.y-=top;
+  mesh.position.y=top;
+  return {mesh,rock:grid(mesh.geometry)};
+}
+
 export function build({THREE,x,z}) {
   const kit=model(THREE,x,z);
   const {block,solid,face}=kit;

@@ -37,7 +37,7 @@ function sampleList(module, site) {
 }
 export async function survey(site) {
   const spec = await model(site.id);
-  return { points: sampleList(spec, site), ready: spec.ready, bindRock: spec.bindRock };
+  return { points: sampleList(spec, site), ready: spec.ready, bindRock: spec.bindRock, shore: spec.shore };
 }
 
 // Normals are signed unit vectors, colours linear in [0,1]. Leave all
