@@ -273,8 +273,9 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-transit.js']);
     assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
   } else if (f === 'public/app-ext/korea-stream.js') {
-    // The last dependency clips surveyed access roads before they are streamed.
-    assert.equal(imps.pop(), '../structs/regional-lanes.js');
+    // The lane dependency clips surveyed access roads before they are streamed.
+    const afterTunnels = imps.indexOf('../structs/korea-tunnels.js') + 1;
+    assert.deepEqual(imps.splice(afterTunnels, 1), ['../structs/regional-lanes.js']);
     const lanes = await import('../public/structs/regional-lanes.js');
     assert.equal(typeof lanes.tileWays, 'function');
     assert.equal(typeof lanes.uncoveredWays, 'function');
