@@ -40,7 +40,7 @@ export function layout(piece, species) {
   return out;
 }
 
-const RISE = [0, .04, .1, .22, .42, .68, 1]; // steps of the trunk: the bark of the foot gives way within a few metres
+const RISE = [0, .05, .2, .5, 1]; // steps of the trunk: the bark of the foot gives way within a few metres
 
 /** root: metres the trunk goes down below y, so that it stays in the ground on the low side of a slope */
 function trunk(far, near, tree, y, root, { bark, bare, girth, scars }) {
@@ -55,7 +55,7 @@ function trunk(far, near, tree, y, root, { bark, bare, girth, scars }) {
   const thick = t => r * (1.25 - .35 * t + .35 * Math.max(0, 1 - t * 14));
   for (let i = 0; i + 1 < RISE.length; i++) {
     const [a, b] = [RISE[i], RISE[i + 1]];
-    far.bar(i ? at(a * top) : [0, -root, 0], at(b * top), thick(a), thick(b), 8, tint(mix(...bark, Math.min(1, Math.sqrt(a) * 1.6)), .94 + .12 * tree.q));
+    far.bar(i ? at(a * top) : [0, -root, 0], at(b * top), thick(a), thick(b), 7, tint(mix(...bark, Math.min(1, Math.sqrt(a) * 1.6)), .94 + .12 * tree.q));
   }
   if (!scars) return;
   for (let i = 0; i < 6; i++) { // where a branch has fallen: a dark brow

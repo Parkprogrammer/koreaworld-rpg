@@ -19,7 +19,7 @@ const mild = { celsius: 18, humidity: .6, wind: 1 };
 const frost = { celsius: -8, humidity: .6, wind: 1 };
 
 // what a phone can carry: far parts are seen from 210 m, near ones from 46 m
-const LIMIT = { stand: [1400, 400], cabin: [300, 260], lodge: [260, 370], pitch: [330, 760], bath: [160, 160] };
+const LIMIT = { stand: [1250, 400], cabin: [300, 260], lodge: [260, 370], pitch: [330, 760], bath: [160, 160] };
 const seen = new Set();
 for (const [text, air] of [['2026-10-17T20:30', mild], ['2026-10-17T23:30', mild], ['2026-08-01T13:00', mild], ['2026-12-26T20:30', frost], ['2026-10-13T11:00', mild], ['2026-10-14T11:00', mild]]) {
   const moment = at(text);
