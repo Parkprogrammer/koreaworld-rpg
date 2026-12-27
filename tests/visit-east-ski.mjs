@@ -43,8 +43,8 @@ assert.equal(R.session(day(2026, 11, 25, 19)), '', 'no night skiing before 4 Dec
 
 // ---- the measured snow, the widths, the masts and the people of every resort
 for (const id of [R.HOME, ...OTHER]) {
-  const d = JSON.parse(fs.readFileSync(new URL(`../public/data/ski/${id}.json`, import.meta.url), 'utf8')), L = R.layout(d), box = boxOf(d), lit = R.masts(L.runs, L.lifts), at = (x, z, c = 0) => img[(Math.floor((z - box.z) / box.size * box.n) * box.n + Math.floor((x - box.x) / box.size * box.n)) * 2 + c]; assert.match(d.src, /Copernicus/);
-  let step; const job = paint(d.snow, [], lit, box); do step = job.next(); while (!step.done); const img = step.value; assert.ok(box.n <= MOST && img.length === box.n * box.n * 2);
+  const d = JSON.parse(fs.readFileSync(new URL(`../public/data/ski/${id}.json`, import.meta.url), 'utf8')), L = R.layout(d), box = boxOf(d), lit = R.masts(L.runs, L.lifts), at = (x, z, c = 0) => img[(Math.floor((z - box.z) / box.deep * box.m) * box.n + Math.floor((x - box.x) / box.size * box.n)) * 2 + c]; assert.match(d.src, /Copernicus/);
+  let step; const job = paint(d.snow, [], lit, box); do step = job.next(); while (!step.done); const img = step.value; assert.ok(box.n <= MOST && box.m <= MOST && img.length === box.n * box.m * 2 && Math.abs(box.size / box.n - box.deep / box.m) < 1e-9);
   let on = 0, all = 0, beside = 0, sum = 0; for (let i = 0; i < img.length; i += 2) sum += img[i] / 255; const ha = sum * (box.size / box.n) ** 2 / 1e4; assert.ok(ha > 9 && ha < 90, `${id}: ${ha} ha of snow`);
   for (const r of L.runs) { assert.ok(r.wide.length >= 4 && r.wide.length % 2 === 0 && r.wide.every(w => w >= 0 && w <= R.SIDE), id + ' ' + r.name); if (!r.bare) for (let s = 5; s < r.line.length; s += 20) { const p = r.line.at(s); all++; if (at(p.x, p.z) > 100) on++; } }
   assert.ok(on / all > .7, `${id}: ${on} of ${all} places on a run are white`);
@@ -92,9 +92,9 @@ for (const at of [[2026, 12, 27, 13], [2026, 7, 15, 13]]) {
   assert.equal(w.shown.size, winter ? 3 : 1, 'the mesh, and in season the people far away and the mist of the guns'); {
     // two passes draw the mesh: the picture all but the plain shadow bodies, the shadow map those bodies and the gear at hand
     const m = w.mesh(), range = m.geometry.drawRange; m.onBeforeRender(); const seen = range.count / 3; assert.ok(range.start === 0 && seen <= 28600, `${seen} triangles in the picture`);
-    m.onBeforeShadow(); assert.ok(range.start > 0 && range.count / 3 <= 5000, `${range.count / 3} triangles in the shadow map`); assert.equal(range.start + range.count, m.geometry.attributes.position.count);
+    m.onBeforeShadow(); assert.ok(range.start > 0 && range.count / 3 <= 5000, `${range.count / 3} triangles in the shadow map`); assert.equal(range.start + range.count, m.geometry.index.count);
     m.onBeforeRender(); assert.equal(range.start, 0, 'and back again');
-  } assert.ok(tri <= 33000, `${tri} triangles kept`); assert.ok(mb <= 4.2, `${mb} MB`); assert.equal(!!w.P.slopes, winter); assert.ok(SLOTS * BONES <= 220 && FAR <= 240);
+  } assert.ok(tri <= 33000, `${tri} triangles kept`); assert.ok(mb <= 2.6, `${mb} MB`); assert.equal(!!w.P.slopes, winter); assert.ok(SLOTS * BONES <= 220 && FAR <= 240);
   if (winter) { assert.ok(w.P.skiers.slots.filter(Boolean).length > 5, 'people near the base'); assert.ok(w.P.skiers.mesh.count + w.P.skiers.far.length > 0); assert.equal(globalThis.__koopSea.uSea.value[3], -2, 'the ground shows the snow'); }
   if (process.env.SHOW) console.log(at.join(' '), tri, mb.toFixed(2), w.offers().map(o => o.label));
   const label = () => w.offers().map(o => o.icon).join('');

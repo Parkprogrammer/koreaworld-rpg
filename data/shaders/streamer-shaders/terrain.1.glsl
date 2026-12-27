@@ -705,9 +705,9 @@ if(padK>0.){
 /* /paddy */
 /* slopes */
 // Prepared snow of a ski resort (public/visit/east/ski/slopes.js). Its map takes the place of the one of the sea as the ice does: uSea[0] holds
-// the corner and 1 / width, -2 for on, uSea[1].x the floodlights. Red is the snow, green the light of the masts on it.
+// the corner and 1 / width, -2 for on, uSea[1] the floodlights and width / depth. Red is the snow, green the light of the masts on it.
 if(uSea[0].w<-1.5){
-  vec2 sq=(vTrW.xz-uSea[0].xy)*uSea[0].z,sr=abs(sq-.5);
+  vec2 sq=(vTrW.xz-uSea[0].xy)*uSea[0].z*vec2(1.,uSea[1].y),sr=abs(sq-.5);
   if(max(sr.x,sr.y)<.498){
     vec4 sl=textureGrad(tSea,sq,vec2(0.),vec2(0.));
     float px=length(fwidth(vTrL.xz)),near=1.-S(.06,.3,px);

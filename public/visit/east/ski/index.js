@@ -9,6 +9,7 @@ import { createCrowd, share } from './crowd.js';
 import { BONES, SLOTS, createSkiers, figures, figureShades } from './skiers.js';
 import { createSlopes } from './slopes.js';
 import { createMist } from './mist.js';
+import { weld } from '../../weld.js';
 import { createSite } from '../site.js';
 import { startRide } from '../ride.js';
 import { dateOf } from '../when.js';
@@ -43,6 +44,7 @@ export async function create(K, id = R.HOME) {
       board(T, BOARD); rack(T, RACK); ski(T, SKI, 0xd8362c); ski(T, SKI + 1, 0xd8362c); pole(T, POLE); pole(T, POLE + 1); snowboard(T, DECK, 0x2f6fc4); yield;
       const seen = T.triangles * 3, hang = R.LIFT.chair_lift.hang, each = (n, b, f) => { for (let i = 0; i < n; i++) f(T, b + i, ...(f === shade.station ? [R.GAUGE, hang + .55] : f === shade.pylon ? [R.GAUGE] : [hang])); };
       each(POSTS, POST, shade.pylon); each(CHAIRS, CHAIR, shade.chair); each(cars, CABIN, shade.cabin); each(STATIONS, STATION, shade.station); if (season) { each(MASTS, MAST, shade.mast); each(GUNS, GUN, shade.gun); each(GROOMS, GROOM, shade.groomer); yield; figureShades(T, PEOPLE); } yield;
+      const whole = yield* weld(K.THREE, T.finish(false)); T.finish = () => whole;
       S.mesh(COUNT, at[0], y0, at[1], { reach: 5400 }); bones = S.R.mesh.skeleton.boneMatrices;
       const m = S.R.mesh, g = m.geometry, all = T.triangles * 3; g.setDrawRange(0, seen); m.onBeforeRender = () => g.setDrawRange(0, seen); m.onBeforeShadow = () => g.setDrawRange(hand, all - hand);
       S.R.put(BOARD, spot.board.x - at[0], spot.board.y, spot.board.z - at[1], face + PI); S.R.put(RACK, spot.rack.x - at[0], spot.rack.y, spot.rack.z - at[1], face + PI);
