@@ -132,6 +132,13 @@ try {
   assert.equal(await page.locator('.tr-depart button').last().isVisible(), false);
   await page.locator('.tr-scrub').press('ArrowRight');
   assert.equal(await page.locator('.tr-scrub').inputValue(), '1');
+  await page.evaluate(() => {
+    document.activeElement.blur();
+    window.gameKey = false;
+    window.addEventListener('keydown', e => { if (e.key === 'w') window.gameKey = true; });
+  });
+  await page.keyboard.press('w');
+  assert.equal(await page.evaluate(() => window.gameKey), false);
   await page.keyboard.press('Escape');
   await card.waitFor();
   assert.equal(await focus(card), true);
@@ -140,6 +147,9 @@ try {
   assert.equal(await panel.count(), 0);
   assert.equal(await focus(open), true);
   assert.equal((await state()).inert, false);
+
+  await page.keyboard.press('w');
+  assert.equal(await page.evaluate(() => window.gameKey), true);
 
   // Hold a real section response past disposal. A subsequent panel must keep
   // its own view and must not receive the previous request's result or error.

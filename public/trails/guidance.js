@@ -61,6 +61,7 @@ export function launchGuidance({
   active.get(map)?.stop();
 
   const old = map.dest, token = st.tpFrom;
+  const wasPhoneGoal = old != null && old === map.phoneGoal;
   const pin = { x: snapshot.next[0], z: snapshot.next[1], label };
   let timer, closed = false, lastNotice = -Infinity;
   const owns = () => !closed && map.dest === pin && st.tpFrom === token;
@@ -74,7 +75,8 @@ export function launchGuidance({
     globalThis.removeEventListener?.('pagehide', pageHidden);
     detach();
     active.delete(map);
-    if (map.dest === pin) map.dest = old ?? null;
+    // The phone may have canceled its destination while our pin was visible.
+    if (map.dest === pin) map.dest = wasPhoneGoal && old !== map.phoneGoal ? null : old ?? null;
     if (map.bigOpen) map.drawBig?.(st, true);
     onFinish?.({ ...snapshot, reason, arrived: reason === 'arrival' });
   }
@@ -92,6 +94,12 @@ export function launchGuidance({
     if (snapshot.arrived) {
       finish('arrival');
       toast?.(en ? 'Trail section complete' : '구간을 완주했습니다');
+      return;
+    }
+    if (snapshot.reachedEnd) {
+      finish('endpoint');
+      toast?.(en ? 'Arrived at the endpoint. Directions finished.'
+        : '{n}에 도착했습니다. 길안내를 마칩니다.'.replace('{n}', '도착 지점'));
       return;
     }
     [pin.x, pin.z] = snapshot.next;

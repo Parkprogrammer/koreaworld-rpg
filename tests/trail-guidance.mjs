@@ -127,6 +127,31 @@ try {
   assert.equal(finishes.at(-1).arrived, true);
   assert.match(messages.at(-1), /완주/);
   clean();
+
+  // Start midway or on a nearby street after landing. Reaching the end
+  // should release the map and interval without a completion message.
+  for (const [start, en] of [[50, true], [10, false]]) {
+    tick(start, 0);
+    launchGuidance({ ...opts, en });
+    for (let x = start + 10; x <= 100; x += 10) tick(x, 0);
+    assert.equal(finishes.at(-1).reason, 'endpoint');
+    assert.equal(finishes.at(-1).arrived, false);
+    assert.match(messages.at(-1), en ? /endpoint/ : /도착 지점/);
+    assert.equal(map.dest, newGoal);
+    clean();
+  }
+
+  // A canceled phone destination must not reappear when the trail closes.
+  for (const current of [phoneGoal, null, { x: 33, z: 5 }]) {
+    map.dest = map.phoneGoal = phoneGoal;
+    const trail = launchGuidance(opts);
+    map.phoneGoal = current;
+    trail.stop();
+    assert.equal(map.dest, current === phoneGoal ? phoneGoal : null);
+    assert.equal(map.phoneGoal, current);
+    map.phoneGoal = phoneGoal;
+    clean();
+  }
 } finally {
   for (const [key, descriptor] of original) {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);

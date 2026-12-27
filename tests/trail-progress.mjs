@@ -70,7 +70,21 @@ for (const [meters, elapsed, jump] of [[90, 1500, false], [10, 1500, true],
   assert.equal(step.arrived, false);
 }
 const atFinish = walk(createProgress(line), [[100, 0], [100, 0], [100, 0]]);
-assert.ok(atFinish.every(s => !s.arrived && !s.traveledM));
+assert.ok(atFinish.every(s => !s.arrived && !s.reachedEnd && !s.traveledM));
+
+// Entering partway gives directions to the endpoint but never full credit.
+for (const reverse of [false, true]) {
+  const middle = samples.slice(5).map(([x, z]) => [reverse ? 100 - x : x, z]);
+  const states = walk(createProgress(line, { reverse }), middle);
+  assert.equal(states[0].reachedEnd, false);
+  assert.equal(states.at(-1).reachedEnd, true);
+  assert.equal(states.at(-1).arrived, false);
+  close(states.at(-1).traveledM, 50);
+}
+for (const [from, jump] of [[50, false], [85, true]]) {
+  const skipped = walk(createProgress(line), [[from, 0], [100, 0, jump], [100, 0]]);
+  assert.ok(skipped.every(s => !s.reachedEnd && !s.arrived));
+}
 
 // Backtracking counts towards the odometer, not connected coverage.
 const wandering = walk(createProgress(line), [0, 10, 20, 10, 20, 10, 20, 10, 20, 10, 20, 90, 100]
@@ -86,8 +100,10 @@ for (const reverse of [false, true]) {
   const steps = walk(createProgress(loop, { reverse }), route, 2000);
   assert.equal(steps[0].alongM, 0);
   assert.equal(steps[0].arrived, false);
+  assert.ok(steps.slice(0, -1).every(s => !s.reachedEnd));
   close(steps.at(-1).alongM, 80);
   assert.equal(steps.at(-1).arrived, true);
+  assert.equal(steps.at(-1).reachedEnd, true);
 }
 
 const crossing = [[-60, -60], [60, 60], [60, -60], [-60, 60]];

@@ -131,15 +131,22 @@ export function createProgress(points, { reverse = false, cycling = false } = {}
       }
     }
     const [endX, endZ] = line.at(lengthM);
-    const arrived = !offRoute && !teleported && remainingM <= finishZone &&
-      Math.hypot(x - endX, z - endZ) <= finishZone && covered >= lengthM - finishZone &&
+    const endDistance = Math.hypot(x - endX, z - endZ);
+    const nearEnd = !offRoute && !teleported && remainingM <= finishZone && endDistance <= finishZone;
+    const arrived = nearEnd && covered >= lengthM - finishZone &&
       traveledM >= lengthM - finishZone - joinSlack;
+    // Joining midway or landing on a nearby road can leave part of the
+    // section untraveled. End guidance on a continuous approach without
+    // awarding a full traversal. A loop's start is also its endpoint.
+    const reachedEnd = arrived || Boolean(nearEnd && anchor && anchor.alongM > 0 &&
+      alongM >= anchor.alongM && alongM - anchor.alongM <= allowance &&
+      endDistance < Math.hypot(anchor.x - endX, anchor.z - endZ));
     const nearest = line.at(alongM);
     const next = offRoute ? nearest.slice() : line.at(alongM + (cycling ? 80 : 55));
     const cue = guide(alongM);
     previous = { x, z, timeMs, alongM, offRoute };
     return {
-      ...projected, remainingM, traveledM, offRoute, arrived, next, nearest,
+      ...projected, remainingM, traveledM, offRoute, arrived, reachedEnd, next, nearest,
       turn: offRoute ? 'straight' : cue.turn,
       turnM: offRoute ? offsetM : Math.max(0, cue.at - alongM),
     };

@@ -86,6 +86,7 @@ export function mount(options) {
   function dispose() {
     if (dead) return;
     dead = true;
+    document.removeEventListener('keydown', outside, true);
     clearInterval(timer);
     clear();
     reader.dispose();
@@ -162,6 +163,20 @@ export function mount(options) {
     }
   }
 
+  // A tap on the diagram or a heading can put focus back on the body.
+  // Keep game shortcuts suspended without intercepting native inputs.
+  function outside(e) {
+    if (e.target !== document.body && e.target !== document.documentElement) return;
+    e.stopPropagation();
+    if (e.key === 'Escape' && !e.isComposing) {
+      e.preventDefault();
+      goBack();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      back.focus();
+    }
+  }
+  document.addEventListener('keydown', outside, true);
   panel.onclick = e => e.stopPropagation();
   panel.onkeydown = e => {
     e.stopPropagation();

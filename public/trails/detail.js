@@ -67,10 +67,8 @@ function sourceNote(route, t) {
     a.rel = 'noopener noreferrer';
     return a;
   }
-  if (route.partial || route.legs.length > 1) {
-    note.append(node('p', '', t('일부 구간만 표시될 수 있습니다. 끊긴 구간은 연결하지 않습니다.',
+  note.append(node('p', '', t('일부 구간만 표시될 수 있습니다. 끊긴 구간은 연결하지 않습니다.',
       'Coverage can be partial. Disconnected sections stay separate.')));
-  }
   note.append(node('p', '', t('게임용 경로입니다. 실제 통행 가능 여부는 확인되지 않았습니다.',
     'For in-game travel. Real-world access is unverified.')));
   note.append(link('© OpenStreetMap contributors (ODbL)', 'https://www.openstreetmap.org/copyright'),

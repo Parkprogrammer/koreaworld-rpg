@@ -27,7 +27,7 @@
   width: auto;
   min-width: 0;
   max-width: 100%;
-  min-height: 38px;
+  min-height: var(--tr-tap, 44px);
   font-size: 13px;
   color: #f0f6ff;
   background-color: #17304b;
@@ -86,7 +86,7 @@
 .tr-stops .tr-stop-more {
   width: 100%;
   margin-top: 6px;
-  min-height: 42px;
+  min-height: var(--tr-tap, 44px);
   border: 1px solid #3c5774;
   border-radius: 9px;
   color: #e6f5ff;
