@@ -4,9 +4,17 @@
 // 같은 이름(사진 명소이자 전망 지점)은 한 곳. 순서는 한 바퀴 길이가 가장 짧은 고리(5곳 이하라 모든 순서를 봄), 중심에서 가까운 곳이 출발.
 // 투어를 고르면 다음 정류장을 지도 목적지로, 정류장 REACH_M 안에 들면 도착(순서와 상관없이), 모두 돌면 완주
 export const TOUR_KM = 12, MIN_STOPS = 3, MAX_STOPS = 5, REACH_M = 120;
-const KIND = { v: '🏔️', p: '📸', f: '🍲', l: '📍', h: '🏛️' };
+const KIND = { v: '🏔️', p: '📸', f: '🍲', l: '📍', h: '🏛️', tomb: '🪦', tree: '🌳' };
 // The station houses are heritage visits, never passenger stops or transfers.
 const OLD_STATIONS = new Set(['대구 구 동촌역사', '경주 구 불국사역사']);
+
+// Keep above-ground buildings and tomb complexes distinct on heritage circuits.
+function landmarkKind(name) {
+  if (/(은행나무| 숲)$/.test(name)) return 'tree';
+  if (OLD_STATIONS.has(name) || /향교|서원|고택|석탑|승탑|보탑|객사/.test(name)) return 'h';
+  if (/지석묘군|고분군?|묘소|영릉과 영릉/.test(name)) return 'tomb';
+  return 'l';
+}
 
 const kmBetween = (la1, lo1, la2, lo2) => Math.hypot((la1 - la2) * 111.0, (lo1 - lo2) * 111.0 * Math.cos(la1 * Math.PI / 180));
 
@@ -15,16 +23,13 @@ export function buildTours(src, toXZ) {
   const tours = [];
   for (const c of src.cities) {
     const inside = (la, lo) => c.regions.some(([a, b, r]) => kmBetween(a, b, la, lo) <= r) && kmBetween(c.lat, c.lon, la, lo) <= TOUR_KM;
-    // A city stamp book alone does not make a mixed tour. Avoid building
-    // stop lists and shortest paths for single-category heritage books.
     const seen = new Set(), groups = { v: [], f: [], l: [] };
     const add = (g, name, kind, la, lo) => { if (seen.has(name) || !inside(la, lo)) return; seen.add(name); groups[g].push({ name, kind, la, lo, d: kmBetween(c.lat, c.lon, la, lo) }); };
     // 사진 명소 좌표(정류장 근거, 공원 입구 쪽)를 먼저: 같은 이름 전망 지점은 정상 자리 대신 이 자리로 한 번만
     for (const [name, , la, lo] of src.photo.find(p => p.id === c.id)?.spots || []) add('v', name, 'p', la, lo);
     for (const [name, , vla, vlo] of src.views) { const t = src.tops?.[name]; if (t === null) continue; add('v', name, 'v', t ? t[0] : vla, t ? t[1] : vlo); }
     for (const [name, , la, lo] of src.food.find(f => f.id === c.id)?.spots || []) add('f', name, 'f', la, lo);
-    if (!groups.v.length && !groups.f.length && !c.spots.some(s => OLD_STATIONS.has(s[0]))) continue;
-    for (const [name, kind, la, lo] of c.spots) if (kind === 'l' || kind === 'p') add('l', name, OLD_STATIONS.has(name) ? 'h' : 'l', la, lo);
+    for (const [name, kind, la, lo] of c.spots) if (kind === 'l' || kind === 'p') add('l', name, landmarkKind(name), la, lo);
     for (const g of Object.values(groups)) g.sort((a, b) => a.d - b.d);
     const pick = [];
     for (let round = 0; pick.length < MAX_STOPS && round < MAX_STOPS; round++)

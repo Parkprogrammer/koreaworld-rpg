@@ -3,24 +3,57 @@
 // 이미 사진 명소나 정상 전망 지점과 300 m 안이면 그쪽이 맡으므로 뺌. 바깥 그림 없음: 장면은 게임 화면 그대로.
 // 구도: 사진 모드를 켜는 순간 명소 쪽을 바라보게 카메라 방향(camYaw)과 기울기(camPitch)를 맞춤. src/main.js 카메라 앞 방향 = (-sin yaw, -cos yaw), 기울기 + 는 내려다봄.
 // 앨범: 저장 객체 .album = { 장소 id: { p: 장소 이름, k: 아이콘, t: 처음 시각, l: 마지막 시각, n: 횟수 } }
+import { regionalPhotoRows } from './photo-data.js';
+
 export const SCENE_R = 350, AVOID_M = 300, SCENE_REWARD = [25, 250], SUBJECT_H = 18, EYE_H = 1.7;
 export const KINDS = ['l', 'p'];
 export const SKIP = /(청사|상가|시청|킨텍스|KINTEX|미사강변)/;
 
-export function scenicSpots(cities, toXZ, { skipCities = [], avoid = [] } = {}) {
-  const out = [];
-  for (const c of cities) {
-    if (skipCities.includes(c.id)) continue;
-    // The live city core already owns projected destination records.
-    // Offline callers can still pass the original latitude/longitude rows.
-    for (const spot of c.spots) {
-      const projected = !Array.isArray(spot);
-      const name = projected ? spot.name : spot[0], kind = projected ? spot.kind : spot[1];
-      if (!KINDS.includes(kind) || SKIP.test(name)) continue;
-      const [x, z] = projected ? [spot.x, spot.z] : toXZ(spot[2], spot[3]);
-      if (avoid.some(a => Math.hypot(a.x - x, a.z - z) < AVOID_M)) continue;
-      out.push(projected ? spot : { id: `${c.id}/${name}`, city: c.id, cityName: c.name, name, kind, x, z });
+// Keep source order for ties. A photo-mode poll never allocates a candidate
+// array. Album navigation also visits each point at most once.
+export function nearestScenic(spots, x, z, radius = SCENE_R, accept = null) {
+  let best = null, limit = radius * radius;
+  for (const spot of spots) {
+    const dx = spot.x - x;
+    if (dx * dx >= limit) continue;
+    const dz = spot.z - z, distance = dx * dx + dz * dz;
+    if (distance < limit && (!accept || accept(spot))) {
+      limit = distance;
+      best = spot;
     }
+  }
+  return best;
+}
+
+export function scenicSpots(cities, toXZ, { skipCities = [], avoid = [], projected = null } = {}) {
+  const out = [];
+  for (let i = 0; i < cities.length; i++) {
+    const c = cities[i];
+    if (skipCities.includes(c.id)) continue;
+    // city-core has already projected these coordinates and built the same
+    // album keys. Share its immutable locations instead of copying them.
+    const spots = projected?.[i]?.id === c.id ? projected[i].spots : c.spots;
+    if (spots.length && !Array.isArray(spots[0])) {
+      for (const s of spots) {
+        if (KINDS.includes(s.kind) && !SKIP.test(s.name) && !nearestScenic(avoid, s.x, s.z, AVOID_M)) out.push(s);
+      }
+      continue;
+    }
+    for (const [name, kind, la, lo] of c.spots) {
+      if (!KINDS.includes(kind) || SKIP.test(name)) continue;
+      const [x, z] = toXZ(la, lo);
+      if (nearestScenic(avoid, x, z, AVOID_M)) continue;
+      out.push({ id: `${c.id}/${name}`, city: c.id, cityName: c.name, name, kind, x, z });
+    }
+  }
+  // Supplemental records have immutable source keys. Label corrections
+  // must not reset the first-photo reward or invalidate a saved postcard.
+  const byId = new Map(cities.map(c => [c.id, c]));
+  for (const [city, id, name, kind, la, lo] of regionalPhotoRows()) {
+    const c = byId.get(city);
+    if (!c || skipCities.includes(city)) continue;
+    const [x, z] = toXZ(la, lo);
+    if (!nearestScenic(avoid, x, z, AVOID_M)) out.push({ id, city, cityName: c.name, name, kind, x, z });
   }
   return out;
 }
@@ -28,16 +61,7 @@ export function scenicSpots(cities, toXZ, { skipCities = [], avoid = [] } = {}) 
 // One pass preserves source order at equal distance. Only nearby candidates
 // need the full distance calculation while the player is moving.
 export function closestScene(sites, x, z, radius = SCENE_R, exclude) {
-  let best = null, limit = radius * radius;
-  for (const site of sites) {
-    const dx = site.x - x;
-    if (dx * dx >= limit) continue;
-    const dz = site.z - z, distance = dx * dx + dz * dz;
-    if (distance >= limit || exclude?.(site)) continue;
-    best = site;
-    limit = distance;
-  }
-  return best;
+  return nearestScenic(sites, x, z, radius, exclude ? spot => !exclude(spot) : null);
 }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

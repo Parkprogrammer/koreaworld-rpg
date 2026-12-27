@@ -1,19 +1,27 @@
 import { clearances, routeGrid, routeHeights } from './rail-clearance-data.js';
 import { alignTracks } from './rail-clearance.js';
 import { hubPlan, intercityPins } from './rail-hubs.js';
-import { RAIL_DATA } from '../journey/rail-data.js';
 
-// Reverse service mirrors the Mugunghwa 1153 stopping pattern for play.
-const conventional=[0,39,40,41,42,43,44,45,46,47,48,4,49,50,51,52,53,54,55,6,56,57,58,21,59,60,61,62,9];
-const codes=['K1','K2','K3','K4','S1','S2','K5','K6','M1'];
-const colours=['#155194','#01757e','#2162a6','#184782','#663466','#884483','#075684','#154071','#b1382c'];
-const patterns=[...RAIL_DATA.lines,['mugunghwa','무궁화호 경부선',conventional]];
-export const railLines=Object.fromEntries(patterns.map(([key,name,indices],i)=>{
-  const id=codes[i],brand=key.split('-')[0];
+// Physical IDs depend on baked tracks and clearances. Journey services
+// include additional destinations with no rendered platform of their own.
+// Only add a stop when its corridor geometry and hub have been baked.
+const patterns=[
+  ['K1','ktx','KTX 경부선','#155194',[0,1,2,3,4,5,6,7,8,9]],
+  ['K2','ktx','KTX 호남선','#01757e',[10,1,2,3,11,12,13,14,15,16]],
+  ['K3','ktx','KTX 전라선','#2162a6',[10,1,2,3,11,12,17,18,19,20]],
+  ['K4','ktx','KTX 경전선','#184782',[0,1,2,3,4,5,6,21,22,23,24,25,26]],
+  ['S1','srt','SRT 경부선','#663466',[27,28,29,2,3,4,5,6,7,8,9]],
+  ['S2','srt','SRT 호남선','#884483',[27,28,29,2,3,11,12,13,14,15,16]],
+  ['K5','ktx','KTX 강릉선','#075684',[0,30,31,32,33,34]],
+  ['K6','ktx','KTX 중앙선','#154071',[30,31,35,36,37,38]],
+  ['M1','mugunghwa','무궁화호 경부선','#b1382c',[0,39,40,41,42,43,44,45,46,47,48,4,49,50,51,52,53,54,55,6,56,57,58,21,59,60,61,62,9]],
+];
+export const railLines=Object.fromEntries(patterns.map(([id,brand,name,color,indices])=>{
   // Game speed caps. Short legs still need room to brake before the platform.
   const maxKmh={ktx:1225,srt:1225,mugunghwa:600}[brand];
-  return [id,{id,name,brand,maxKmh,color:colours[i],indices}];
+  return [id,{id,name,brand,maxKmh,color,indices}];
 }));
+const codes=Object.keys(railLines);
 
 export function railNetwork(origin) {
   const stations=intercityPins.map(([name,signEn,lat,lon],i)=>{

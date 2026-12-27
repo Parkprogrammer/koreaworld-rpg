@@ -2,6 +2,7 @@
 // 틀린 보기가 정답일 수 없음, 굽기 확인, 화면(배너 뒤 열림, 키 1/2/3 와 Esc, 20 s 넘김, 도시마다 한 번, 그만 보기와 다시 켜기, 보상), 영어 화면
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { townHalls } from '../scripts/journey/heritage.mjs';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
@@ -17,6 +18,7 @@ const { QUIZ_DATA } = await import('../public/journey/quiz-data.js');
 const { createQuizCore, createQuizLog, N_OPT } = await import('../public/journey/quiz-core.js');
 const DM = JSON.parse(readFileSync(new URL('public/data/korea-demography.json', root), 'utf8'));
 const districts = JSON.parse(readFileSync(new URL('data/gov/korea-sigungu-2025.json', root))).rows;
+const units = JSON.parse(readFileSync(new URL('public/data/gov/korea-gov.json', root))).units;
 const ATLAS = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', root), 'utf8'));
 
 // 1. 인구 데이터 = korea-demography official 2022
@@ -40,10 +42,17 @@ for (const c of CITY_DATA.cities) {
     const a = q.opts[q.ans], wrong = q.opts.filter((_, i) => i !== q.ans);
     if (q.kind === 'prov') {
       assert.equal(a, sidoFull.get(c.id));
-      const mapped = ATLAS.regions.some(r => r[0] === c.id.split(' ')[0] && c.id.endsWith(' ' + r[1].split(/[\s,]/)[0]));
-      const registered = districts.some(([county, province, type]) =>
-        ['시', '군'].includes(type) && c.full === province.replace('전남광주통합특별시', '전라남도') + ' ' + county);
-      assert.ok(mapped || registered, 'atlas or district register ' + c.id);
+      // 원본 korea-atlas regions 의 시도와 같음(도시 id 앞부분)
+      const inAtlas = ATLAS.regions.some(r => r[0] === c.id.split(' ')[0] && c.id.endsWith(' ' + r[1].split(/[\s,]/)[0]));
+      if (!inAtlas) {
+        assert.ok(districts.some(([county, province, type]) =>
+          ['시', '군'].includes(type) && c.full === province.replace('전남광주통합특별시', '전라남도') + ' ' + county),
+          'district register ' + c.id);
+        const unit = units.find(u => u.short.slice(0, 2) + ' ' + u.name === c.id);
+        assert.ok(unit, 'municipality ' + c.id);
+        const point = townHalls.get(c.id)?.slice(1) ?? [unit.lat, unit.lon];
+        assert.deepEqual([c.lat, c.lon], point, 'arrival point ' + c.id);
+      }
       for (const w of wrong) assert.notEqual(w, a);
     } else if (q.kind === 'pop') {
       assert.equal(a, `${QUIZ_DATA.metroPop.findIndex(m => m[0] === c.id) + 1}위`);

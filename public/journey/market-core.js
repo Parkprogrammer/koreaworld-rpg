@@ -11,8 +11,9 @@ export const kstDay = (now = Date.now()) => { const d = new Date(now + 9 * 36e5)
 
 export function createMarketCore(data, toXZ) {
   const markets = data.markets.map(([name, sd, la, lo, ds], i) => { const [x, z] = toXZ(la, lo); return { i, name, sd, x, z, ds }; });
-  // Use one local date for the entire query, even across a KST midnight.
-  // The discovery loop needs no formatted date, Date object per market or retained index.
+  // Do not build a Date and ISO string for each market on each proximity check.
+  const byDigit = Array.from({ length: 10 }, () => []);
+  for (const m of markets) for (const digit of m.ds) byDigit[digit].push(m);
   // One cached day per journey. The guide can ask about dates out of
   // order, so always key by the actual KST day, including month rollover.
   let lastDay, lastDigit;
@@ -32,20 +33,13 @@ export function createMarketCore(data, toXZ) {
     const minute = Math.floor((local - Math.floor(local / 864e5) * 864e5) / 60000);
     return minute >= data.hours[0] * 60 && minute < data.hours[1] * 60;
   }
-  function today(now) {
-    const digit = digitAt(now);
-    return markets.filter(m => m.ds.includes(digit));
-  }
+  const today = now => byDigit[digitAt(now)].slice();
   // r 안의 오늘 장(가장 가까운 것)
   function nearToday(x, z, now, r = TOAST_R) {
-    let b = null, bd = r;
-    const digit = digitAt(now);
-    for (const m of markets) {
-      const dx = m.x - x;
-      if (Math.abs(dx) >= bd) continue;
-      const dz = m.z - z;
-      if (Math.abs(dz) >= bd || !m.ds.includes(digit)) continue;
-      const d = Math.hypot(dx, dz);
+    if (!(r > 0)) return null;
+    let b = null, bd = r * r;
+    for (const m of byDigit[digitAt(now)]) {
+      const dx = m.x - x, dz = m.z - z, d = dx * dx + dz * dz;
       if (d < bd) { bd = d; b = m; }
     }
     return b;

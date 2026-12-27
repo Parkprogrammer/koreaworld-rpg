@@ -1,6 +1,6 @@
 // 지방 도시 도착,발견,도장(public/journey) 검사: 굽기 일치, 데이터 모양, 도착/발견/완성/저장 판정, DOM 흉내로 UI 모듈 한 바퀴
-import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 

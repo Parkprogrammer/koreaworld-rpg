@@ -13,6 +13,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 
+import { regionalViews } from './viewpoint-peaks.mjs';
+
 const root = new URL('../', import.meta.url);
 const { VIEW_DATA } = await import(new URL('public/journey/view-data.js', root).href);
 const { VIEW_TOP } = await import(new URL('public/journey/view-top.js', root).href);
@@ -55,12 +57,20 @@ const spots = VIEW_DATA.views.map(([name, , la, lo]) => {
 });
 const patches = [];
 for (const [name, la, lo] of spots) {
-  const [cx, cz] = toXZ(la, lo), n = Math.round(2 * PATCH_R / PATCH_CELL) + 1;
-  const x0 = Math.round((cx - PATCH_R) / PATCH_CELL) * PATCH_CELL, z0 = Math.round((cz - PATCH_R) / PATCH_CELL) * PATCH_CELL, h = new Int16Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [a, b] = toLL(x0 + i * PATCH_CELL, z0 + j * PATCH_CELL); h[j * n + i] = Math.max(-500, Math.min(32700, Math.round(await dem(a, b) * 10))); }
-  patches.push({ name, x0, z0, n, cell: PATCH_CELL, h });
+  // A 500 m radius keeps the 150 m stamp ring clear of the 300 m feather.
+  // Center the compact grid on the baked top so steep summits retain their height.
+  const compact = regionalViews.some(([id]) => id === name);
+  const radius = compact ? 500 : PATCH_R, cell = compact ? 50 : PATCH_CELL;
+  const [cx, cz] = toXZ(la, lo), n = Math.round(2 * radius / cell) + 1;
+  const start = c => compact ? c - radius : Math.round((c - radius) / cell) * cell;
+  const x0 = start(cx), z0 = start(cz), h = new Int16Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const [a, b] = toLL(x0 + i * cell, z0 + j * cell);
+    h[j * n + i] = Math.max(-500, Math.min(32700, Math.round(await dem(a, b) * 10)));
+  }
+  patches.push({ name, x0, z0, n, cell, h });
   let mx = -1e9; for (const v of h) mx = Math.max(mx, v / 10);
-  console.log(`${name}: ${n}x${n} at ${PATCH_CELL} m, top ${mx.toFixed(1)} m`);
+  console.log(`${name}: ${n}x${n} at ${cell} m, top ${mx.toFixed(1)} m`);
 }
 const buf = encodeDemPatches(patches);
 if (process.argv.includes('--check')) {

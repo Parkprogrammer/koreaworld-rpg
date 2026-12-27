@@ -5,6 +5,8 @@
 // 사용: node scripts/bake-viewpoints.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
 
+import { regionalViews } from './viewpoint-peaks.mjs';
+
 const root = new URL('../', import.meta.url);
 const ATLAS = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', root), 'utf8'));
 const { PHOTO_DATA } = await import(new URL('public/journey/photo-data.js', root).href);
@@ -18,17 +20,19 @@ for (const n of PEAKS) {
   views.push([n, 'peak', p[3], p[4], p[1]]);
 }
 for (const c of PHOTO_DATA.cities) for (const [n, k, la, lo] of c.spots) if (k === 'v' || k === 'h') views.push([n, k === 'v' ? 'view' : 'hill', la, lo, c.id]);
+views.push(...regionalViews);
 // 기존 오프라인 지형 조각의 중심점. 아틀라스의 목포역 좌표는 정상에서 1 km 이상 떨어져 있음.
 views.push(['목포 유달산', 'peak', 34.78995, 126.37251, '전남 목포시']);
 if (new Set(views.map(v => v[0])).size !== views.length) throw Error('duplicate names');
 
 const body = `// 자동 생성: node scripts/bake-viewpoints.mjs (손으로 고치지 말 것)
 // 원본: public/data/korea-atlas.json places(산 정상), 유달산 지형 조각 중심, public/journey/photo-data.js(전망대, 언덕 위 공원; 위치는 정류장 근거 추정)
+// 지역 정상: OpenStreetMap contributors, ODbL (scripts/viewpoint-peaks.mjs)
 // views: [이름, 종류(peak 산 정상, view 전망대, hill 언덕 위 공원), 위도, 경도, 지역]
 export const VIEW_DATA = ${JSON.stringify({ version: 1, estimated: true, views })};
 `;
 if (process.argv.includes('--check')) {
   let cur = ''; try { cur = readFileSync(OUT, 'utf8'); } catch {}
-  if (cur.replaceAll('\r\n', '\n') !== body) { console.error('view-data.js 가 굽기 결과와 다름: node scripts/bake-viewpoints.mjs'); process.exit(1); }
+  if (cur !== body) { console.error('view-data.js 가 굽기 결과와 다름: node scripts/bake-viewpoints.mjs'); process.exit(1); }
   console.log(`view-data.js OK (${views.length} viewpoints)`);
 } else { writeFileSync(OUT, body); console.log(views.map(v => v[0] + '(' + v[1] + ')').join(', ')); }

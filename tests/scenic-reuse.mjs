@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { regionalPhotoRows } from '../public/journey/photo-data.js';
 import { CITY_DATA } from '../public/journey/city-data.js';
 import { createCityCore } from '../public/journey/city-core.js';
 import { scenicSpots, closestScene, SCENE_R } from '../public/journey/scenic-core.js';
@@ -8,11 +9,30 @@ const core = createCityCore(CITY_DATA, project);
 const raw = scenicSpots(CITY_DATA.cities, project);
 const options = { skipCities: ['부산', '대구'], avoid: [raw[0], raw.at(-1)] };
 const expected = scenicSpots(CITY_DATA.cities, project, options);
-const scenes = scenicSpots(core.cities, () => assert.fail('projected twice'), options);
+// A supplemental heritage row has no projected city-core object. Only
+// these records may require projection. Verify every call in source order.
+const cityIds = new Set(core.cities.map(c => c.id));
+const extra = regionalPhotoRows().filter(([city]) => cityIds.has(city) && !options.skipCities.includes(city));
+const heritage = new Map(extra.map(([city,id,name,kind,lat,lon]) => [id,{city,name,kind,lat,lon}]));
+assert.equal(heritage.size, extra.length);
+let projected = 0;
+const scenes = scenicSpots(core.cities, (lat,lon) => {
+  assert.deepEqual([lat,lon], extra[projected++]?.slice(4,6), 'projected a city spot twice');
+  return project(lat,lon);
+}, options);
+assert.equal(projected, extra.length);
+assert.deepEqual(scenicSpots(CITY_DATA.cities, project, { ...options, projected:core.cities }), scenes);
 const byID = new Map(core.cities.flatMap(c => c.spots.map(s => [s.id, s])));
 assert.equal(scenes.length, expected.length);
 for (const [i, scene] of scenes.entries()) {
-  assert.equal(scene, byID.get(scene.id), 'reuse the city stamp object');
+  const source = heritage.get(scene.id);
+  if (source) {
+    assert.ok(!byID.has(scene.id), 'new album key cannot replace a city stamp');
+    assert.deepEqual([scene.city,scene.name,scene.kind], [source.city,source.name,source.kind]);
+    assert.deepEqual([scene.x,scene.z], project(source.lat,source.lon));
+  } else {
+    assert.equal(scene, byID.get(scene.id), 'reuse the city stamp object');
+  }
   const { r, ...fields } = scene;
   assert.deepEqual(fields, expected[i]);
   const { x, z } = scene;

@@ -1,3 +1,4 @@
+import { townHalls } from '../scripts/journey/heritage.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CITY_DATA } from '../public/journey/city-data.js';
@@ -28,8 +29,9 @@ const stops = load('korea/bs_5_17.json').filter(row => row[4] === '사천시청'
 assert.deepEqual(stops.map(s => s[5]).sort(), ['01323', '01324']);
 const x = (stops[0][0] + stops[1][0]) / 20;
 const z = (stops[0][1] + stops[1][1]) / 20;
+assert.deepEqual([city.lat, city.lon], townHalls.get(city.id).slice(1));
 assert.ok(Math.hypot((city.lon - origin.lon) * origin.kx - x,
-  (origin.lat - city.lat) * origin.kz - z) < 1, 'Sacheon City Hall stop midpoint');
+  (origin.lat - city.lat) * origin.kz - z) < 400, 'Sacheon City Hall stop access');
 assert.deepEqual(city.regions[0].slice(0, 2), [city.lat, city.lon]);
 assert.deepEqual(city.spots.map(s => s[0]), ['사천 구계서원', '사천읍성', '사천우천리도요지']);
 const khs = readCsv(new URL('../data/heritage/khs-sites.csv', import.meta.url));

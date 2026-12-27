@@ -13,7 +13,10 @@ import path from 'node:path';
 import { PNG } from 'pngjs';
 import { encodeDemPatches, decodeDemPatches, patchHeight, PATCH_R, PATCH_CELL, PATCH_FEATHER } from '../src/dem-patches.js';
 
-const ROOT = path.resolve(import.meta.dirname, '..');
+import { fileURLToPath } from 'node:url';
+import { regionalViews } from '../scripts/viewpoint-peaks.mjs';
+import { createViewCore } from '../public/journey/view-core.js';
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const man = JSON.parse(rd('public/chunks/manifest.json')), O = man.origin, xz = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
 
@@ -52,9 +55,19 @@ const fb = fs.readFileSync(path.join(ROOT, 'public/data/dem-patches.bin')), P = 
 assert.deepEqual(P.map(p => p.name), VIEW_DATA.views.map(v => v[0]));
 assert.ok(fb.length < 300e3, `${fb.length} bytes`);
 for (const p of P) {
-  assert.equal(p.n, 101); assert.equal(p.cell, PATCH_CELL);
+  const compact = regionalViews.some(([id]) => id === p.name);
+  assert.equal(p.n, compact ? 21 : 101);
+  assert.equal(p.cell, compact ? 50 : PATCH_CELL);
   const t = VIEW_TOP[p.name]; assert.ok(t, p.name);
   const [x, z] = xz(t[0], t[1]), [h, w] = patchHeight(P, x, z);
+  if (compact) {
+    const core = createViewCore(VIEW_DATA, xz, {}, VIEW_TOP);
+    assert.ok(core.isTop(x, z, (a, b) => {
+      const [height, weight] = patchHeight(P, a, b);
+      assert.equal(weight, 1);
+      return height;
+    }), p.name);
+  }
   assert.equal(w, 1); assert.ok(Math.abs(h - t[2]) < 8, `${p.name}: patch ${h.toFixed(1)} view-top ${t[2]}`);
 }
 console.log(`[PASS] 2. ${P.length} patches (${(fb.length / 1024).toFixed(0)} KB): view spots including Mokpo Yudalsan, summits agree with view-top`);

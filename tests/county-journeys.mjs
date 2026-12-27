@@ -1,3 +1,4 @@
+import { createRailCore } from '../public/journey/rail-core.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCityCore } from '../public/journey/city-core.js';
@@ -46,7 +47,7 @@ for (const id of ['강원 고성군', '경남 고성군', '전남 완도군', '�
   }
   assert.equal(live.completeCount(), 1);
 }
-const stations = new Map(RAIL_DATA.stations.map(([n, a, b]) => [n.replace(/역?$/, '역'), toXZ(a, b)]));
+const stations = new Map(createRailCore(RAIL_DATA, toXZ, {}).stations.map(({name, x, z}) => [name.replace(/역?$/, '역'), [x, z]]));
 for (const c of core.cities) for (const p of c.spots) {
   assert.equal(core.cityAt(p.x, p.z)?.id, c.id, p.id);
   const station = stations.get(p.name.replace(/ (KTX|SRT)$/, ''));
