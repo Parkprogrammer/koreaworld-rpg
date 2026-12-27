@@ -51,14 +51,14 @@
   touch-action: manipulation;
 }
 .tr-panel :where(button, select) { cursor: pointer; }
-.tr-panel :where(input, select) { background: #0a1727; }
+.tr-panel :where(input, select) { background: #0a1727; white-space: nowrap; text-overflow: ellipsis; }
 .tr-panel :where(input)::placeholder { color: var(--tr-muted); opacity: 1; }
 .tr-panel :where(a) { color: var(--task-sky, #a8deff); }
 .tr-panel :where(button, input, select, a):focus-visible {
   outline: 2px solid #a8deff;
   outline-offset: -2px;
 }
-.tr-panel .tr-primary, .tr-panel button[aria-pressed="true"] {
+.tr-panel .tr-start-guide, .tr-panel button[aria-pressed="true"] {
   color: #09241f;
   background: var(--tr-accent);
   border-color: var(--tr-accent);
@@ -220,7 +220,7 @@
   min-width: 0;
 }
 .tr-panel .tr-location { color: var(--tr-muted); font-weight: 500; }
-.tr-panel .tr-info { margin-top: 4px; color: #e3f1ff; }
+.tr-panel .tr-card-facts { margin-top: 4px; color: #e3f1ff; }
 .tr-panel .tr-card .tr-note {
   width: 100%;
   margin-top: auto;

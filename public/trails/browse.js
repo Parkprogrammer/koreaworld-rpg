@@ -89,7 +89,7 @@ function resultCard(view, hit) {
   const meta = [distance(best.lengthM)];
   if (best.gainM != null) meta.push(t('예상 오르막', 'Est. ascent') + ' ' + best.gainM + ' m');
   if (best.count) meta.push(t('시설', 'Stops') + ' ' + best.count);
-  el.append(node('span', 'tr-info', meta.join(' / ')));
+  el.append(node('span', 'tr-card-facts', meta.join(' / ')));
   const detail = t('중간 지점까지', 'To midpoint') + ' ' + distance(best.distance);
   const count = t('일치 구간', 'Sections matched') + ' ' + choices.length + '/' + route.legs.length;
   el.append(node('span', 'tr-note', detail + ' / ' + count));

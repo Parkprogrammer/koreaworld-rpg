@@ -33,7 +33,9 @@ function heading(view, route, index) {
   pick.disabled = options.length === 1;
   const label = node('label', 'tr-leg-label', t('구간', 'Section'));
   label.append(pick);
-  return row('tr-detail-head', row('tr-route-name', modeTag, title), label);
+  const places = route.legs[index][3].map(i => view.catalog?.regions[i]).filter(Boolean);
+  const location = node('div', 'tr-note', places.map(area).join(' / '));
+  return row('tr-detail-head', row('', row('tr-route-name', modeTag, title), location), label);
 }
 
 function terrain(section, ui) {
@@ -117,7 +119,7 @@ export function detail(view, hit, index, section, range) {
     cycling ? '16' : '4', estimate);
   speedLabel.append(speed);
   const save = button('', savePlan, 'tr-save');
-  const go = button(t('시작점으로 이동 후 안내', 'Travel to start and guide'), () => begin(false), 'tr-primary');
+  const go = button(t('시작점으로 이동 후 안내', 'Travel to start and guide'), () => begin(false), 'tr-start-guide');
   const here = button(t('현재 위치에서 안내', 'Guide from here'), () => begin(true));
   const info = terrain(section, ui);
   const side = row('tr-plan', row('tr-plan-title', headingText, save), span, total, speedLabel,

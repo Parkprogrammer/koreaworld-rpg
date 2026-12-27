@@ -176,7 +176,7 @@ try {
   await card.click();
   await detail.waitFor();
   const index = await page.locator('.tr-leg-label select').inputValue();
-  await page.locator('.tr-depart .tr-primary').click();
+  await page.locator('.tr-depart .tr-start-guide').click();
   await page.waitForFunction(() => !!window.state().active);
   assert.equal(await panel.count(), 0);
   const trip = await state();
