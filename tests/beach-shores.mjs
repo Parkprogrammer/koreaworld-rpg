@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { SAND, SEA, classAt, toXZ } from '../scripts/lib/beaches/cover.mjs';
 
 const json = f => JSON.parse(readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
-execFileSync(process.execPath, ['scripts/bake-beach-shores.mjs', '--check'], { cwd: new URL('..', import.meta.url).pathname });
+execFileSync(process.execPath, ['scripts/bake-beach-shores.mjs', '--check'], { cwd: new URL('..', import.meta.url) });
 const { seasons, beaches } = json('public/data/country/beaches.json');
 const given = json('data/beaches/beaches.json');
 
