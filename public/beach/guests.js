@@ -33,10 +33,10 @@ export function guests(site, shore, now) {
       const far = w.out || 60, n = Math.round((w.b - w.a) * .42 * full.bath);
       for (let i = 0; i < n; i++) {
         const q = rnd(i * 5 + r, 61), s = w.a + 3 + (w.b - w.a - 6) * rnd(i, 62 + r), kid = rnd(i, 64) < .24, near = Math.pow(rnd(i, 63 + r), 1.5);
-        if (q < .36) put('ring', `r${r}.${i}`, s, 7 + near * (kid ? 9 : far - 16), { kid, turn: rnd(i, 65) * 6.28 });
+        if (q < .36) put('ring', `r${r}.${i}`, s, 7 + near * (kid ? 9 : far - 16), { kid, top: far, turn: rnd(i, 65) * 6.28 });
         else if (q < .76) { const d = 1.5 + near * 10; put('wade', `w${r}.${i}`, s, d, { kid: kid && d < 6, lift: -depthAt(d), yaw: rnd(i, 66) * 6.28 }); }
-        else if (q < .9) { const d = 14 + near * (far - 20), v = .45 + .3 * rnd(i, 67); put('swim', `s${r}.${i}`, s, d, { v, a: clamp(s - 14, w.a + 2, w.b - 2), b: clamp(s + 14, w.a + 2, w.b - 2), crawl: rnd(i, 68) < .3 }); }
-        else put('tread', `t${r}.${i}`, s, 13 + near * (far - 20), { yaw: rnd(i, 66) * 6.28 });
+        else if (q < .9) { const d = 14 + near * (far - 20), v = .45 + .3 * rnd(i, 67); put('swim', `s${r}.${i}`, s, d, { v, a: clamp(s - 14, w.a + 2, w.b - 2), b: clamp(s + 14, w.a + 2, w.b - 2), top: far, crawl: rnd(i, 68) < .3 }); }
+        else put('tread', `t${r}.${i}`, s, 13 + near * (far - 20), { top: far, yaw: rnd(i, 66) * 6.28 });
       }
     });
     towers(site, shore).forEach((t, i) => list.push({ kind: 'guard', id: `${site.id}-g${i}`, x: t.x + Math.sin(t.yaw) * .4, z: t.z + Math.cos(t.yaw) * .4, yaw: t.yaw, lift: DECK, s: t.s, d: -9, seed: 40 + i, kid: false }));
@@ -50,7 +50,7 @@ export function guests(site, shore, now) {
   for (let i = 0; i < n; i++) { const g = Math.floor(i / 2.4), first = g !== Math.floor((i - 1) / 2.4); put('sit', `e${i}`, 12 + rnd(g, 81) * (L - 24) + (first ? 0 : (i % 2 ? .8 : -.8)), -(9 + 16 * rnd(g, 82)), { lift: .01 }); }
   (site.surf || []).forEach((z, r) => {
     if (z.months && !z.months.includes(now.month) || now.hour < 7 || now.hour > 18.5 || now.wild && z.kind === 'sup') return; const n = Math.round((z.b - z.a) / 22 * (now.weekend ? 1 : .55));
-    for (let i = 0; i < n; i++) { const s = z.a + (z.b - z.a) * rnd(i, 85 + r), sup = z.kind === 'sup', d = 30 + 34 * rnd(i, 86 + r); put(sup ? 'sup' : 'surf', `b${r}.${i}`, s, d, sup ? { v: .7 * (rnd(i, 87) < .5 ? -1 : 1), a: Math.max(z.a, s - 40), b: Math.min(z.b, s + 40) } : {}); }
+    for (let i = 0; i < n; i++) { const s = z.a + (z.b - z.a) * rnd(i, 85 + r), sup = z.kind === 'sup', d = 30 + 34 * rnd(i, 86 + r); put(sup ? 'sup' : 'surf', `b${r}.${i}`, s, d, sup ? { top: 160, v: .7 * (rnd(i, 87) < .5 ? -1 : 1), a: Math.max(z.a, s - 40), b: Math.min(z.b, s + 40) } : { top: 160 }); }
   });
   return list;
 }

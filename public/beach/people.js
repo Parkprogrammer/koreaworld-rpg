@@ -5,6 +5,7 @@ import { loadPerson, releaseCitizen, keepDoing, citizenWear } from '../npc/citiz
 import { guests, move, crowd } from './guests.js';
 import { figure } from './figures.js';
 import { heap } from './furniture.js';
+import { createTide } from './tide.js';
 import './moves.js';
 
 export const BODIES = [46, 18];           // full bodies at once: a desktop, a phone. The street's own limit for close people holds as well (people/levels.js)
@@ -63,7 +64,7 @@ export function createBeachPeople(scene) {
     const g = G(), pool = b.pool ||= heap(), [n0, n1] = FIGURES[+phone()], ranges = new Map(); pool.clear();
     const seen = b.list.filter(u => u.kind !== 'walk' && !u.bare).map(u => [Math.hypot(u.x - x, u.z - z), u]).filter(e => e[0] < SIGHT).sort((p, q) => p[0] - q[0]).slice(0, n0 + n1); yield;
     for (let i = 0; i < seen.length; i++) {
-      if (i % 20 === 19) yield; if (job !== b.job) return; const [d, u] = seen[i], h = g.heightAt(u.x, u.z); if (!Number.isFinite(h)) continue;
+      if (i % 20 === 19) yield; if (job !== b.job) return; const [d, u] = seen[i]; u.drawn = u.d; const h = g.heightAt(u.x, u.z); if (!Number.isFinite(h)) continue;
       const m = figure(u.kind, i < n0 && d < AHEAD ? 0 : 1, u.seed), i0 = pool.tris * 3, tall = 1; pool.put(m, u.x - b.ox, h + (u.kind === 'surf' || u.kind === 'sup' ? .06 : WET.has(u.kind) ? 0 : u.lift), u.z - b.oz, u.yaw, 0, 0, tall);
       ranges.set(u.id, { i: i0, n: m.I.length, on: true });
     }
@@ -119,8 +120,9 @@ export function createBeachPeople(scene) {
       const day = new Date(now.now + 9 * 36e5), all = { ...now, weekend: day.getUTCDay() % 6 === 0 }, f = crowd(site, all), key = [f.bath, f.walk, f.sit].map(v => Math.round(v * 20)).join() + now.month + now.duty + now.open + (now.hour > 7 && now.hour < 18.5) + now.wild; b.month = now.month; b.warm = now.open || now.month > 5 && now.month < 10;
       let fresh = false; if (key !== b.key) { b.key = key; const was = new Map(b.list.map(u => [u.id, u])); b.list = guests(site, shore, all).map(u => was.get(u.id) || u); const has = new Set(b.list.map(u => u.id)); for (const id of [...b.bodies.keys()]) if (!has.has(id)) drop(b, id); fresh = true; b.bareAt = 0; }
       const left = shore.taken?.size || 0; if (left !== b.left) { b.left = left; b.bareAt = 0; }
-      // nobody swims where the tide has bared the ground
-      if (now.now - (b.bareAt || 0) > 2e4) { b.bareAt = now.now; for (const u of b.list) { const dry = u.d > 0 ? !!g.shoal?.(u.x, u.z) : !!shore.taken?.has(u.unit); if (dry !== !!u.bare) { u.bare = dry; fresh = true; } } }
+      // at low tide the bathers of a flat beach go out after the water
+      const at = g.mudflat?.at; if (at) { b.tide ||= createTide(shore); b.tide.look(at, 2); b.turn = (b.turn + 1 || 0) % 4; let far = 0, i = 0; for (const u of b.list) if (u.d > 0) { const d = u.d, near = b.bodies.has(u.id); if (i++ % 4 !== b.turn && !near && u.d0 !== undefined) continue; const here = b.tide.place(u, at, u.d0 === undefined ? 0 : .3); if (here === !!u.bare) { u.bare = !here; fresh = true; } if (near && u.d !== d) { const n = b.bodies.get(u.id); n.y0 = undefined; } if (b.ranges?.has(u.id)) far = Math.max(far, Math.abs(u.d - u.drawn)); } if (far > 4) fresh = true; }
+      if (now.now - (b.bareAt || 0) > 2e4) { b.bareAt = now.now; for (const u of b.list) { if (u.d > 0) continue; const dry = !!shore.taken?.has(u.unit); if (dry !== !!u.bare) { u.bare = dry; fresh = true; } } }
       if (!stage) import('../people/stage.js').then(m => m.getStage()).then(s => { stage = s; }, () => {});
       if (fresh || Math.hypot(c.x - b.px, c.z - b.pz) > STEP) repaint(b, c.x, c.z);
       choose(b, c.x, c.z, Math.max(4, Math.round(BODIES[+phone()] / beaches.size))); if (!raf && b.bodies.size) { last = performance.now(); raf = requestAnimationFrame(frame); }
