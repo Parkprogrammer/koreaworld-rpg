@@ -1,7 +1,7 @@
 // One dam, weir or barrage while the player is near: waits for the ground, builds the work in small steps, moves its gates and its water with the weather, warns
 //   before a release and answers the E key. A visit of public/visit: create(K) -> { near, step, dispose }.
 //   Two draw calls: the body with its gates (the mesh of public/industry/pool.js) and the water with the face of the notice board (water.js).
-import { CAP, LOW, createPool } from '../industry/pool.js';
+import { createPool } from '../industry/pool.js';
 import { solidsOf } from '../traffic-ext/moving-solids.js';
 import { createAxis } from './axis.js';
 import { drawBoard, facts, fill } from './board.js';
@@ -116,7 +116,7 @@ export function createWork(K, work, tide = null) {
       walkable.move(w, x, y, z, fx, fz);
       next.walks.push(w);
     }
-    release ||= createRelease(next.plan.outlets.length, { running: seed % 2 === 0 });
+    release ||= createRelease(next.plan.outlets.length, { running: share === 1 || seed % 2 === 0 });
     show();
   }
   function takeDown() {
@@ -184,7 +184,6 @@ export function createWork(K, work, tide = null) {
   return {
     get made() { return made; },
     get release() { return release; },
-    limit: () => (low() ? LOW : CAP),
     near(x, z, out) {
       if (!made || !K.onFoot()) return;
       const { sign, stamp } = made;
