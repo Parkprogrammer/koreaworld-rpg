@@ -13,7 +13,7 @@ import { jeodo } from './lib/changwon/jeodo.mjs';
 import { jinju } from './lib/changwon/jinju.mjs';
 import { gimhae } from './lib/changwon/gimhae.mjs';
 import { jungang } from './lib/changwon/jungang.mjs';
-import { arthall } from './lib/changwon/arthall.mjs';
+import { writeArtHall } from './lib/changwon/arthall.mjs';
 import { masan } from './lib/changwon/masan.mjs';
 import { yongji } from './lib/changwon/yongji.mjs';
 import { pnuh } from './lib/changwon/pnuh.mjs';
@@ -48,7 +48,7 @@ const RECIPES = {
   // Main hall, small hall, seven exhibition rooms and the position: https://info.koreacharts.com/tour/130244/contents.html
   // About 12,000 pyeong of floor in all, opened 2000: https://knnews.co.kr/news/articleView.php?idxno=240146
   // Outline and top height from the map. Stage tower, roof slope, lobby front and materials are estimated.
-  'culture-changwon-seongsan': { build: arthall, opts: { flat: true, matte: { rough: .7, metal: .06 }, emissive: [1, .88, .66] } },
+  'culture-changwon-seongsan': { write: writeArtHall },
   // L shaped plan, 14.5 m top and the track lines under the rear hall from the map. Fronts, storeys, piers and colours are estimated.
   'station-city-masan': { build: masan, opts: { flat: true, matte: { rough: .7, metal: .05 }, emissive: [.98, .94, .84] } },
   // 1 km waterside path and a summer music fountain: https://www.ktriptips.com/kor/tourspot/2656383
@@ -67,6 +67,7 @@ const RECIPES = {
 
 const ids = process.argv.slice(2);
 for (const id of ids.length ? ids : Object.keys(RECIPES)) {
+  if (RECIPES[id].write) { console.log(JSON.stringify(await RECIPES[id].write())); continue; }
   const { build, opts } = RECIPES[id], L = createLeveled(opts);
   build(L); wind(L);
   console.log(JSON.stringify(await exportLeveled(L, id)));
