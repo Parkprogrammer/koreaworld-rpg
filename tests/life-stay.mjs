@@ -1,7 +1,7 @@
 // 일정 따라가기: 집에 온 사람은 문 앞을 맴돌지 않고 머문다. 공원에서는 앞으로 이어 걷는다. 돌아가는 길이 너무 길면 산책하지 않는다.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 const root = new URL('../public/', import.meta.url).href;
