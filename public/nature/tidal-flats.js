@@ -20,7 +20,9 @@ export const FLATS = [
   ['Gangjin Bay', 34.52, 126.79, 8, 1700, 1], ['Deungnyang Bay', 34.67, 127.12, 12, 1500, 1], ['Yeoja and Suncheon Bay', 34.84, 127.49, 11, 2600, 1], ['Gwangyang Bay', 34.92, 127.78, 7, 700, .8],
   // Beaches of sand inside or beside the mud: 200 m of sand at low water at Eurwangni is documented, the other two are estimates
   ['Eurwangni beach', 37.447, 126.370, 1.5, 200, .15], ['Mallipo beach', 36.788, 126.140, 2, 230, .05], ['Byeonsan beach', 35.680, 126.528, 2, 260, .2],
-  ['Sacheon Bay', 34.99, 128.02, 7, 1300, .95], ['Nakdong estuary', 35.06, 128.92, 6, 1100, .3],
+  ['Sacheon Bay', 34.99, 128.02, 7, 1300, .95], ['Nakdong estuary', 35.06, 128.90, 4.5, 1100, .3],
+  // Dadaepo beside it: 1.5 m deep 300 m out, but no mud. The bay on its east side is a harbour shore.
+  ['Dadaepo', 35.0455, 128.9635, .55, 130, 0],
 ];
 const step = (a, b, v) => { const t = max(0, min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
