@@ -16,7 +16,7 @@ import { createPlazaGround } from './plaza-ground.js';
 import { createTrackside } from '../structs/trackside/page.js';
 import { createRounds } from '../structs/roundabouts/index.js';
 import { createWalkSurvey } from '../structs/footways/page.js';
-import { openShops } from './region-shops.js';
+import { openShops, deferShopPacking, appendShopSigns } from './region-shops.js';
 import { decodeTunnels, tunnelIndex, cutBores, gradeMouths } from '../structs/korea-tunnels.js';
 // Sapgyo Sea Park, Dangjin. The surveyed deck replaces the two bridge
 // lines and central loop at water level. Require every point on the deck
@@ -1025,11 +1025,13 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   const shopFiles = tileFiles(12, async (key, signal) => {
     const r = await fetchR(assetUrl(`korea/ps_${key}.json`), signal, 240);
     if (!r.ok) throw Error('Shop names unavailable');
-    return r.json();
+    const tile = await r.json();
+    deferShopPacking(shopFiles, key);
+    return tile;
   });
   const moreShops = async (tx, tz) => {
     const key = `${tx >> 5}_${tz >> 5}`, rows = psSet.has(key) && (await shopFiles(key))?.[((tz & 31) << 5) | (tx & 31)];
-    return (rows || []).map(([x, z, cat, name]) => [tx * CHUNK_SIZE + x / 4, tz * CHUNK_SIZE + z / 4, cat, name]);
+    return rows;
   };
   const emptyMap = {};
   async function recovered(missing) {
@@ -2186,7 +2188,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     };
     for (const s of sk?.signs || []) addSign(s[0], s[1], s[3], s[4]);
     for (const m of mvts) for (const [px, pz, cat, nm] of m.p) addSign(px, pz, cat, nm);
-    for (const [px, pz, cat, nm] of extra) addSign(px, pz, cat, nm, 176);
+    appendShopSigns(extra, tx, tz, addSign);
     await brk();
     folkLanes(roads, folkEx());
     const paths=await nodeRoads(roads);
