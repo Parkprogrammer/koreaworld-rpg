@@ -38,7 +38,7 @@ const labels = {
   coach: '터미널',
   port: '선착장',
   all: '전체',
-  guide: '정류장까지 길 안내',
+  guide: '정류장 길찾기',
   walk: '도보 환승',
   taxi: '택시 앱 열기',
   ended: '운행 종료',

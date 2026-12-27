@@ -122,10 +122,13 @@ export function screens(ui, state, actions) {
       return wait + arr('<b>' + caption + '</b>', m(t(l.estimated ? 'estimate' : 'time'))) +
         arr(label(stop(l.from)), clock(l.depart)) + arr('↓ ' + label(stop(l.to)), clock(l.arrive));
     }).join('<hr>');
-    return card(t(state.transfer ? 'continue' : 'plan'), summary + '<hr>' + steps)
-      + card(label(from), arr(t('origin'), side(from)) + btn(t('board'), start, 'g', !!blocked)
+    return card(t(state.transfer ? 'continue' : 'plan'), summary)
+      + card(label(from), arr(t('origin'), side(from))
+        + arr(esc(line(pack.routes[next.route])), time(next))
+        + btn(t('board'), start, 'g', !!blocked)
         + (!blocked ? note(t('rideHint')) : note(t(blocked)) + guideTo(from, state.transfer ? 'toPlatform' : 'guide'))
         + btn(t('recalculate'), actions.replan, 'k'))
+      + card(label(dest), steps)
       + (journey.legs.some(l => l.type === 'walk') ? note(t('transferHint')) : '');
   }
 
