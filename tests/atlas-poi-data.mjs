@@ -24,6 +24,19 @@ for (const [name, , x, z] of additions) {
   assert.doesNotMatch(name, /[\u0000-\u001f\ufffd]/);
 }
 
+// A county office can be on the mainland while its township is on an island.
+// Check both the chosen sheet and the absence of mainland false positives.
+for(const [name,x,z] of [
+  ['대청도서관',-201396,-29537],['백령도서관',-199267,-44811],
+  ['백령 관광 안내소',-199088,-42862],['삼산면 거문도 관광안내소',29199,392657]
+]) {
+  const matching=additions.filter(row=>row[0]===name && Math.hypot(x-row[2],z-row[3])<150);
+  assert.equal(matching.length,1,name);
+}
+for(const [name,x,z] of [['각리공원',25159,126953],['성재공원',20590,125635]]) {
+  assert.ok(!additions.some(([n,,a,b])=>n===name && a===x && b===z),name);
+}
+
 // Reference point proximity only. A district boundary can cross this radius.
 const points = projectDistricts(json('data/gov/korea-sigungu-2025.json'), json('public/chunks/manifest.json'));
 const {destinations} = coverage(points, baseline, additions, 10000);

@@ -15,7 +15,10 @@ a KOGL type. We use factual data only. No descriptions, photographs, individual
 representatives or contact details go into the map. Existing heritage names
 and positions come from the [Korea Heritage Service register](ASSETS.md)
 already processed in the game. The district check uses existing local
-government reference points as a rough distance check.
+government reference points as a rough distance check. A second pass compares
+the address with nearby building clusters. This keeps distant island facilities
+when their township supports the reported position. Suspicious coordinates
+are withheld, never converted to a guessed location.
 
 ## 한국어
 
@@ -29,7 +32,9 @@ government reference points as a rough distance check.
 공공누리 유형 번호 없이 이용정책을 연결합니다. 사실 정보만 사용하며 소개 글, 사진,
 대표자 이름과 연락처는 지도에 넣지 않습니다. 국가유산의 명칭과 위치는 게임에서 가공한
 [국가유산청 자료](ASSETS.md)를 재사용합니다. 주소와 좌표가 크게 어긋나는지 살피기 위해
-기존 시군구 기준점과의 거리를 참고합니다.
+기존 시군구 기준점과의 거리를 참고합니다. 이어서 주소와 주변 건물 분포를 대조합니다.
+군청에서 먼 섬이라도 주소와 가까운 읍면의 건물 분포가 좌표를 뒷받침하면 후보에 남깁니다.
+좌표가 의심스러우면 임의로 이동하지 않고 제외합니다.
 
 ## Sources / 자료
 
@@ -59,6 +64,8 @@ updates. Review the resulting diff before committing.
 ~~~sh
 python scripts/atlas-poi/fetch.py ../atlas-inputs
 node scripts/atlas-poi/bake.mjs ../atlas-inputs
+node scripts/atlas-poi-quality/audit.mjs ../atlas-inputs --check
+node scripts/atlas-audit.mjs --shards public/data/atlas-poi --max-bytes 12288
 ~~~
 
 The bake normalizes names, projects coordinates to game metres, removes nearby

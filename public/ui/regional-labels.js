@@ -1,4 +1,12 @@
 // Only needed when the player opens a regional map. Loaded alongside the name directory.
+// A sheet owns its rows. Avoid retaining every translated destination in
+// the persistent mini-map dictionary after visiting a different region.
+const englishPins=new WeakMap();
+function pinText(row,translate) {
+  if(!englishPins.has(row)) englishPins.set(row,translate(row[0]));
+  return englishPins.get(row);
+}
+
 export function drawRegionalLabels(g, dm, context, X, Z, visible, directory, local, additional) {
     const {w,h,s,scale}=dm, ppm=s/scale;
     const {regions,places,heroes,translate,font,player}=context;
@@ -9,13 +17,13 @@ export function drawRegionalLabels(g, dm, context, X, Z, visible, directory, loc
       return x>w0 && y>h0 && x<w-w0 && y<h-h0 &&
         !taken.some(p=>Math.abs(x-p.x)<p.w+w0 && Math.abs(y-p.y)<p.h+h0);
     }
-    function label(name,x,z,size,color,dot,weight=700) {
+    function label(name,x,z,size,color,dot,weight=700,row) {
       if(!visible(x,z) || !name || name.length>26) return;
       const tx=X(x),ty=Z(z), key=name.replace(/\s/g,'');
       if(seen.get(key)?.some(p=>Math.hypot(p.x-tx,p.y-ty)<scale*190)) return;
       const r=scale*(size>=13?5:3);
       if(dot && !fits(tx,ty,r+scale,r+scale)) return;
-      const text=translate(name);
+      const text=row && context.translatePin ? pinText(row,context.translatePin) : translate(name);
       g.font=weight+' '+size*scale+font;
       const w=g.measureText(text).width/2+4*scale,h=(size*.5+3)*scale;
       for(const offset of dot?[-1,1]:size>=15?[0,-1,1]:[0]) {
@@ -86,9 +94,10 @@ export function drawRegionalLabels(g, dm, context, X, Z, visible, directory, loc
     if(additional) {
       let attempts=0;
       const before=placed.length;
-      additional(([name,k,x,z])=>{
+      additional(row=>{
+        const [name,k,x,z]=row;
         const green=k==='park' || k==='forest' || k==='village' || k==='camp';
-        label(name,x,z,12,green?'#315e47':'#384977',green?'#439653':'#507caa');
+        label(name,x,z,12,green?'#315e47':'#384977',green?'#439653':'#507caa',700,row);
         return ++attempts<24 && placed.length-before<12;
       });
     }

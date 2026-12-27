@@ -79,6 +79,17 @@ for(const mark of hit) {
 const station=[['Station','rail',point[2],point[3]]];
 assert.deepEqual(draw(station,emit=>emit(point)),draw(station),'existing station wins');
 
+let translations=0;
+const en={...context,translatePin:()=>{translations++;return 'Taean';},
+  translate:()=>{throw Error('Local name leaked into persistent map cache');}};
+const english=row=>drawRegionalLabels(g,dm,en,X,Z,visible,{names:[]},[],emit=>emit(row));
+assert.equal(english(point)[0].label,'Taean');
+assert.equal(english(point)[0].label,'Taean');
+assert.equal(translations,1);
+assert.equal(draw([],emit=>emit(point))[0].label,point[0],'Korean ignores an English entry');
+assert.equal(english([...point])[0].label,'Taean');
+assert.equal(translations,2,'a new sheet gets independent translations');
+
 const saved=globalThis.fetch;
 try {
   const paint=createRegionalLabels();

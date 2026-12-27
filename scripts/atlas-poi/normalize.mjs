@@ -34,7 +34,7 @@ export function normalize(kind,r,{origin,bounds,check}) {
   if(!(lat>=bounds.latMin && lat<=bounds.latMax && lon>=bounds.lonMin && lon<=bounds.lonMax))
     return 'coordinates';
   const [x,z]=project(origin,lat,lon);
-  if(!check(address,x,z)) return 'mismatch';
+  if(!check(address,x,z,r)) return 'mismatch';
   if(kind==='park' && /^공원:/.test(r.PARK_NM)) return 'inventory';
   const raw=r[fields[kind]];
   if(typeof raw!=='string') return 'missing';

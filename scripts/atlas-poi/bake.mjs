@@ -1,3 +1,4 @@
+import {geographicCheck} from '../atlas-poi-quality/check.mjs';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {districtCheck,fields,normalize,project} from './normalize.mjs';
@@ -14,7 +15,8 @@ for(const [name,,kind,lat,lon] of places)
 for(const {name,lat,lon} of json('public/data/landmarks-meta.json').meta)
   if(name && Number.isFinite(lat+lon)) names.push([name,'landmark',...project(origin,lat,lon)]);
 
-const check=districtCheck(json('data/gov/korea-sigungu-2025.json').rows,origin);
+const coarse=districtCheck(json('data/gov/korea-sigungu-2025.json').rows,origin);
+const check=geographicCheck(coarse,json('public/data/kr-dong-points.json'),origin);
 const records=[], rejected={};
 for(const [kind,field] of Object.entries(fields)) {
   const data=json(join(input,kind+'.json'));
