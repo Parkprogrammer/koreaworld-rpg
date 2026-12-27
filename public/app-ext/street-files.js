@@ -266,6 +266,7 @@ npc/skip-stop.js
 npc/speech-bubble.js
 npc/step-song.js
 npc/stream-walks.js
+npc/street-counts.js
 npc/street-events.js
 npc/street-reacts.js
 npc/street-scenes.js
@@ -277,6 +278,7 @@ npc/work-day.js
 people/actor.js
 people/art.js
 people/batch.js
+people/behind.js
 people/campus.js
 people/contact-moves.js
 people/costume-props.js

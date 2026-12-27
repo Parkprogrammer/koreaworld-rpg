@@ -11,6 +11,7 @@ import { createMoves } from './faces.js';
 import { fadeOf } from './actor.js';
 import { DYES } from './parts-layout.js';
 import { trouble } from './switch.js';
+import { behind } from './behind.js';
 import { createHelper } from './parts-helper.js';
 
 // packs: bytes the worker keeps unpacked, besides bodies and faces.
@@ -19,11 +20,13 @@ import { createHelper } from './parts-helper.js';
 const GROUND = 70; // metres: further away the dark under the shoes is less than a pixel or two
 export const SHADE = 20; // metres: a point of the sun shadow map is about 14 cm wide (7 cm beside the palaces), so from here on the light shape casts the same shadow with a fifth of the triangles
 const SHARP = [280, 105, 21], PATIENCE = 4;
-export const TINY = 9;        // below this (90 m) the fifth shape: the points of the fourth with a fifth of the triangles
+// Who stands behind a building is left out from here on, metres. Nearer people stay ready, since they may step round the corner in a moment.
+export const HIDE = 25;
+export const TINY = 14;       // below this (60 m, somebody is under 25 pixels tall) the fifth shape: the points of the fourth with a fifth of the triangles
 // The stores hold everybody `near` allows at once (tests/people-levels.mjs counts it): one that is short keeps people coarse.
 export const QUALITY = {
-  high: { near: [4, 14, 46], people: 320, flock: 1400, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 640e3], eyes: [12e3, 44e3], teeth: [18e3, 90e3], lash: [50e3, 160e3], cloth: [250e3, 1200e3], prop: [70e3, 230e3], hair: [520e3, 1300e3], far: [480e3, 2100e3] }, packs: 40e6, upload: 2 },
-  phone: { near: [1, 4, 16], people: 160, flock: 420, art: { skin: 1024, big: 512, bigLayers: 18, small: 256, smallLayers: 64 }, stores: { skin: [41e3, 205e3], eyes: [4e3, 15e3], teeth: [6e3, 27e3], lash: [18e3, 53e3], cloth: [80e3, 383e3], prop: [22e3, 66e3], hair: [159e3, 410e3], far: [250e3, 1080e3] }, packs: 12e6, upload: 1 },
+  high: { near: [4, 14, 46], people: 320, flock: 1700, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 640e3], eyes: [12e3, 44e3], teeth: [18e3, 90e3], lash: [50e3, 160e3], cloth: [250e3, 1200e3], prop: [70e3, 230e3], hair: [520e3, 1300e3], far: [480e3, 2100e3] }, packs: 40e6, upload: 2 },
+  phone: { near: [1, 4, 16], people: 160, flock: 540, art: { skin: 1024, big: 512, bigLayers: 18, small: 256, smallLayers: 64 }, stores: { skin: [41e3, 205e3], eyes: [4e3, 15e3], teeth: [6e3, 27e3], lash: [18e3, 53e3], cloth: [80e3, 383e3], prop: [22e3, 66e3], hair: [159e3, 410e3], far: [250e3, 1080e3] }, packs: 12e6, upload: 1 },
   // for a phone whose browser closed the page for its memory: the same people, fewer of them sharp at once
   lite: { near: [1, 2, 6], people: 100, flock: 240, art: { skin: 512, big: 512, bigLayers: 10, small: 128, smallLayers: 64 }, stores: { skin: [26e3, 130e3], eyes: [3e3, 11e3], teeth: [4e3, 19e3], lash: [12e3, 35e3], cloth: [50e3, 240e3], prop: [13e3, 40e3], hair: [100e3, 260e3], far: [170e3, 740e3] }, packs: 8e6, upload: 1 },
 };
@@ -168,7 +171,8 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
         const q = p.position, e = p.outside ? eye2 : eye;
         p.distance = Math.max(.3, Math.hypot(q.x - e.x, q.y + 1.2 - e.y, q.z - e.z));
         ball.center.set(q.x, q.y + .9, q.z);
-        p.seen = p.visible && p.distance < far && (p.outside ? view2 : frustum).intersectsSphere(ball);
+        p.seen = p.visible && p.distance < far && (p.outside ? view2 : frustum).intersectsSphere(ball)
+          && !(p.distance > HIDE && !p.outside && behind(q.x, q.y, q.z, 1, e.x, e.z));
         p.rank = p.distance + (p.seen ? 0 : 1e3);
         if (p.visible && p.distance < far) order.push(p);
         else { p.want = 3; p.leave(); }

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera } from 'three';
 import { createHorizon } from '../src/horizon.js';
+import { behind } from '../public/people/behind.js';
 
 let seed = 7;
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -28,6 +29,9 @@ assert.ok(!horizon.box(-3, 0, -60, 3, 60, -50), 'stands out above it');
 assert.ok(!horizon.box(-3, 0, -15, 3, 5, -12), 'in front of it');
 assert.ok(!horizon.box(-80, 0, -60, 3, 5, -50), 'sticks out at the side');
 assert.ok(!horizon.box(-3, 0, 50, 3, 5, 60), 'on the other side of the eye');
+// People (public/people/behind.js): asked with the eye of this frame, while the skyline is that of the last one.
+assert.ok(behind(0, 0, -60, 1, 0, 0), 'somebody behind the block'); assert.ok(!behind(0, 0, -14, 1, 0, 0) && !behind(60, 0, -60, 1, 0, 0), 'in front of it, or beside it');
+assert.ok(!behind(0, 0, -60, 1, 5, 0), 'nothing is hidden right after the eye has jumped'); assert.ok(!behind(0, -9, -60, 1, 0, 0), 'halls run under the block');
 // Whole meshes, as three asks for them.
 {
   const mesh = new Mesh(new BoxGeometry(4, 4, 4), new MeshBasicMaterial());

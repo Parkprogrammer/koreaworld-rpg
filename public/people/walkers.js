@@ -7,7 +7,8 @@ import { STYLES } from '../npc/walk-style.js';
 import { packDye } from './batch.js';
 import { gripOf, handAt } from './crowd.js';
 import { createFlock } from './flock.js';
-import { AWAY as APART } from './levels.js';
+import { behind } from './behind.js';
+import { AWAY as APART, HIDE } from './levels.js';
 import { createActor } from './gestures.js';
 import { createPoser } from './poser.js';
 import { getStage, air } from './stage.js';
@@ -18,6 +19,8 @@ import { around, pull, schoolAt, wearing, wearJacket } from './campus.js';
 const CAST = { 'kr-office-m': [9, 28, 58], 'kr-office-f': [9, 26, 54], 'kr-youth-m': [9, 19, 34], 'kr-youth-f': [10, 18, 34], 'kr-worker': [4, 32, 60], 'kr-senior-m': [6, 65, 82], 'kr-senior-f': [6, 64, 82], 'kr-child-boy': [3, 7, 12], 'kr-child-girl': [3, 7, 12] };
 const PLAIN = '#b4b4b4', DENIM = ['#33415c', '#46597a', '#22283a', '#5d7391', '#2b2d33', '#7d8fa6', '#1d1f25', '#8fa8c6'], LEATHER = ['#17181b', '#2a1e18', '#4a3022', '#1c1d20'], RUBBER = ['#ecebe6', '#1c1d20', '#6d7178', '#d9d3c6'];
 const DENIMS = /^jeans|denim/;
+const CROWD = 18; // this many walkers at most in a shape of their own, the nearest ones (about 8,000 triangles each against 1,500): the busier the street, the nearer that begins
+const LONG = 6; // metres a shadow reaches from the feet with the sun 17 degrees up
 const BLEND = .3, FADE = 1.2, KEEP = .82; // seconds between two clips, seconds to appear at first, how much smaller somebody may get before they are given back
 
 // Close walkers already exist in the simulation when their mesh arrives.
@@ -227,14 +230,15 @@ export async function createWalkers({ archs, look: colours, dress }) {
       hand[0] = x + (c * gx + s * gz) * k; hand[1] = y + gy * k; hand[2] = z + (c * gz - s * gx) * k; return hand;
     },
     // after the last add() of a frame: whoever was not named has left
-    end() { for (const w of close) if (w.seenAt !== clock) release(w); const most = levels.live; fit = wantClose > most ? Math.min(3, fit * 1.03) : Math.max(1, fit * .995); return drawn.seen; },
+    end() { for (const w of close) if (w.seenAt !== clock) release(w); const most = Math.min(levels.live, CROWD); fit = wantClose > most ? Math.min(3, fit * 1.03) : Math.max(1, fit * .995); return drawn.seen; },
     hide() { if (hidden) return; hidden = true; used = 0; for (const w of [...close]) release(w); },
     // called by levels.update(), after the full people have been placed
     draw(c) {
       drawn.seen = 0; if (hidden || !c.out && levels.group.parent !== globalThis.__game?.scene) return; flock.begin(above ? { ...c, tiny: c.tiny * 4 } : c); // from the air everybody is in the plainest shape
       const ball = drawn.ball ||= new stage.THREE.Sphere(new stage.THREE.Vector3(), 1.25);
       for (let i = 0; i < used; i++) {
-        const w = list[i]; if (w.body) { drawn.seen++; continue; } if (!w.m.shape.mesh) continue; /* the graphics context came back and the shape is still being built */ ball.center.set(w.x, w.y + .9, w.z); const seen = c.frustum.intersectsSphere(ball); if (!seen && (w.x - c.eye.x) ** 2 + (w.z - c.eye.z) ** 2 > c.shadowRange ** 2) continue;
+        const w = list[i]; if (w.body) { drawn.seen++; continue; } if (!w.m.shape.mesh) continue; /* the graphics context came back and the shape is still being built */ ball.center.set(w.x, w.y + .9, w.z); let seen = c.frustum.intersectsSphere(ball); const q = (w.x - c.eye.x) ** 2 + (w.z - c.eye.z) ** 2, dark = q < c.shadowRange ** 2;
+        if (!seen && !dark) continue; if (q > HIDE * HIDE && !c.out && behind(w.x, w.y, w.z, 1, c.eye.x, c.eye.z)) { if (!dark || behind(w.x, w.y, w.z, LONG, c.eye.x, c.eye.z)) continue; seen = false; } // behind a building; near its corner their shadow may still show
         rowsOf(w, rows); if (flock.put(w.m.at, w.x, w.y, w.z, Math.cos(w.yaw), Math.sin(w.yaw), rows[0], rows[1], w.show, w.dye.packed, seen) && seen) drawn.seen++;
       }
       flock.end(shapes);
