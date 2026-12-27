@@ -16,7 +16,7 @@ const LOOK = [
 
 export function cafe({ THREE, name, fit, variant, opt, menu }) {
   const W = 9, D = 10, H = 3.2, low = opt.low, S = LOOK[(fit.seed >>> 10) % 4], { oak, oak2 } = S, solid = [], seats = [], seatTables = [], cast = [], counter = [0, -2.4];
-  const K = createKit(THREE, { W, D, H, low, seed: fit.seed, hour: opt.hour, floor: S.floor, wall: S.wall, ceil: S.ceil, level: .9, bounceTint: '#ffefd8' }), { box, lathe, glow, print, tube, rnd } = K;
+  const K = createKit(THREE, { W, D, H, low, px: 1536, seed: fit.seed, hour: opt.hour, floor: S.floor, wall: S.wall, ceil: S.ceil, level: .9, bounceTint: '#ffefd8' }), { box, lathe, glow, print, tube, rnd } = K;
   const C = (x, y, w = 1, h = 1) => [x, y, w, h], c = { menu: C(0, 2, 4, 2), name: C(4, 2, 4, 1), ink: C(4, 3, 2, 1), p1: C(6, 3), p2: C(7, 3), straw: C(0, 4), choco: C(1, 4), cream: C(2, 4), crumb: C(3, 4), spines: C(4, 4, 2, 1), permit: C(6, 4), clock: C(7, 4), latte: C(0, 5), screen: C(4, 5), exit: C(5, 5.5, 2, .5), order: C(5, 5, 2, .5), card: C(7, 5), cup: C(1, 5), bagK: C(2, 5), bagL: C(3, 5), top: C(6, 6, 2, 1), self: C(0, 6, 2, .67) };
   K.front({ dw: 1.8, dh: 2.25, sill: .22, head: 2.7, frame: S.steel ? '#2a2c2e' : S.oak2, tag: S.steel ? 'metal' : 'wood' });
   const x0 = -W / 2, x1 = W / 2, bz = -D / 2, zBar = -3.4;

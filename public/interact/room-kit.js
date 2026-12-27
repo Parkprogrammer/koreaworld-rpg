@@ -52,15 +52,15 @@ export const SURFACES = {
   acoustic: [1.2, .95, (x, s, r) => { speck(x, s, 1700, r, ['rgba(70,66,60,.32)'], .5, 1.7); grid(x, s, 2, 4, 'rgba(90,88,84,.55)', 2); }],   // the pinhole ceiling board of Korean offices and shops
 };
 function surface(THREE, [kind, col], seed, low) {
-  const s = low ? 256 : 512, c = canvas(s, s), x = c.getContext('2d'), [size, rough, paint] = SURFACES[kind] || SURFACES.paint;
+  const s = low || kind === 'paint' ? 256 : 512, c = canvas(s, s), x = c.getContext('2d'), [size, rough, paint] = SURFACES[kind] || SURFACES.paint;
   x.fillStyle = '#e4e4e4'; x.fillRect(0, 0, s, s); x.save(); x.scale(s / 512, s / 512); paint(x, 512, random(seed)); x.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 4 : 8; t.repeat.set(1 / size, 1 / size);
   return { t, rough, col };
 }
 
 // ---- the picture sheet: surfaces above, the goods and signs of this kind of shop below (art paints them)
-function sheet(THREE, art, low, seed) {
-  const s = low ? 1024 : 2048, c = canvas(s, s), x = c.getContext('2d'), q = s / N8, r = random(seed + 7);
+function sheet(THREE, art, low, seed, px = 2048) {
+  const s = low ? 1024 : px, c = canvas(s, s), x = c.getContext('2d'), q = s / N8, r = random(seed + 7);
   x.fillStyle = '#fff'; x.fillRect(0, 0, s, s);
   const at = (cx, cy, w, h, f) => { x.save(); x.beginPath(); x.rect(cx * q, cy * q, w * q, h * q); x.clip(); x.translate(cx * q, cy * q); x.scale(q / 128, q / 128); f(x, w * 128, h * 128); x.restore(); };
   const grain = (dark, k) => (g, w, h) => { g.fillStyle = '#ebe6df'; g.fillRect(0, 0, w, h); for (let i = 0; i < k; i++) { g.strokeStyle = `rgba(${dark},${.05 + r() * .13})`; g.lineWidth = .4 + r() * 1.3; const y = r() * h; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * .3, y + r() * 9 - 4.5, w * .6, y + r() * 9 - 4.5, w, y + r() * 4 - 2); g.stroke(); } };
@@ -320,7 +320,7 @@ export function createKit(THREE, o) {
       };
       for (let k = 0; k < m; k += 3) { const [a, b, c] = [g.i[k], g.i[k + 1], g.i[k + 2]]; if ((before(a) || before(b) || before(c)) && (g === groups.glow || g === groups.glass || shows(g.p, a * 3, b * 3, c * 3) && !hidden(g.p, a * 3, b * 3, c * 3))) g.i.push(again(a), again(c), again(b)); }
     }
-    const group = new THREE.Group(), maps = [], env = mirror(THREE, M, dark), skin = sheet(THREE, art, low, seed); maps.push(skin);
+    const group = new THREE.Group(), maps = [], env = mirror(THREE, M, dark), skin = sheet(THREE, art, low, seed, o.px); maps.push(skin);
     for (const n of ['matte', 'gloss', 'metal']) { M[n].map = skin; M[n].envMap = env; } M.print.map = skin; M.glass.envMap = env;
     M.gloss.envMapIntensity = dark ? .7 : .8; M.metal.envMapIntensity = 1; M.matte.envMapIntensity = .35;
     for (const [n, spec] of [['floor', o.floor], ['wall', o.wall], ['ceil', o.ceil]]) { const f = surface(THREE, spec, seed, low); maps.push(f.t); M[n].map = f.t; M[n].roughness = f.rough; M[n].envMap = env; M[n].envMapIntensity = n === 'floor' ? .75 : .25; }
