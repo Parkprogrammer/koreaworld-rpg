@@ -113,7 +113,6 @@ const buildConsumers = {
   'repo-context.json': ['public/phone/ai.js'],
   'cheonggye-track.json': ['public/props-ext/cheonggye-stream.js'], // cycle tracks and railings above the stream
   'riverside-cycle.json': ['public/props-ext/riverside-cycle.js'], // cycle path from Gosanja Bridge to Ttukseom
-  'seongbukcheon.json': ['public/npc/npc.js', 'src/seoul-boot.js'], // second channel of src/cheonggyecheon.js
 };
 for (const [file, paths] of Object.entries(buildConsumers)) for (const path of paths) assert.ok(read(path).toString().includes(`${file}'`), `${path} must read data/${file}`);
 const consumers = {
@@ -126,6 +125,7 @@ const consumers = {
   'base-buildings/seoul.json': ['src/streamer.js'], // the same file is read by public/traffic-ext/base-buildings.js
   'building-archetypes.json': ['src/arch-instancing.js'],
   'building-colors.json': ['public/props-ext/sign-extras.js', 'src/worker-init-data.js'],
+  'seongbukcheon.json': ['public/npc/npc.js', 'src/seoul-boot.js'], // second channel of src/cheonggyecheon.js
   'cheonggyecheon.json': ['public/npc/npc.js', 'src/seoul-boot.js'], // npc.js: far crowd lines on the stream walkways (stream-walks.js)
   'seoul-metro-hours.json': ['public/npc/npc.js'], // npc.js loads it for regional-crowd stationHourF (Seoul exits by station and hour, OA-12252)
   'seoul-bus-stop-hours.json': ['public/npc/npc.js'], // npc.js loads it for regional-crowd busStopF (Seoul shelter lines by stop and hour, OA-12913)
