@@ -10,11 +10,11 @@ export const PLACES = [
   ['haeundae', 129.1615, 35.1588, 1500, () => import('./seaside.js').then(m => ({ site: m.haeundae }))],
   ['gwangalli', 129.1183, 35.1528, 1500, () => import('./seaside.js').then(m => ({ site: m.gwangalli }))],
 ];
-export function createBusanPlaces(scene) {
+export function createBusanPlaces(scene, places = PLACES) {
   const live = new Map(); let dead = false;
   const timer = setInterval(() => {
     const p = globalThis.__game?.st?.pos, c = globalThis.__game?.camera?.position; if (dead || !p) return;
-    for (const [file, lon, lat, r, load] of PLACES) {
+    for (const [file, lon, lat, r, load] of places) {
       const x = X(lon), z = Z(lat), near = Math.min(Math.hypot(p.x - x, p.z - z), c ? Math.hypot(c.x - x, c.z - z) : 1e9) < r;
       if (near && !live.has(file)) { live.set(file, null); load().then(m => { if (!dead) live.set(file, createSite(scene, m.site)); }, () => live.delete(file)); }
       live.get(file)?.update();
