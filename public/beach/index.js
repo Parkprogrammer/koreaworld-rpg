@@ -43,7 +43,7 @@ export function drawnShore(x, z) {
 const wild = g => { const w = g.weather; return /rain|snow/.test(w?.mode || '') || w?.liveData?.windSpeedMs >= 12; };
 
 export function createBeaches(scene) {
-  const G = () => globalThis.__game, sites = new Map(), sea = { own: 0, mine: 0 }, loading = new Set(), live = new Map(); let dead = false, people = null;
+  const G = () => globalThis.__game, sites = new Map(), sea = { own: 0, mine: 0 }, loading = new Set(), live = new Map(); let dead = false, people = null, asked = false;
   const leave = id => { const b = live.get(id); live.delete(id); b.gone = true; b.goods?.dispose(); b.extra.forEach(s => s.dispose()); people?.leave(id); };
   function enter(site) { const b = { site, shore: null, goods: null, extra: [], gone: false, beat: 0, moved: false }; live.set(site.id, b); site.extra?.().then(m => { if (!b.gone && !dead) b.extra = (m.sites || [m.site]).filter(Boolean).map(s => createSite(scene, s)); }, e => console.warn('[beach]', site.id, e)); }
   function tick() {
@@ -61,6 +61,7 @@ export function createBeaches(scene) {
       if (!(++b.beat % 6)) { const L = b.shore.length, off = [.2, .5, .8].map(k => drawnShore(...b.shore.at(L * k))), moved = off.filter(d => d !== null && Math.abs(d) > 2).length > 1; if (moved && b.moved) { b.shore = shoreOf(site, drawnShore); b.goods?.dispose(); b.goods = null; people?.leave(site.id); } b.moved = moved; }
       b.goods ||= createFurniture(scene, site, b.shore);
       b.goods.update(onDuty(site, hour, now) && !wild(g), isOpen(site, now));
+      if (!people && !asked) { asked = true; import('./people.js').then(m => { if (!dead) people = m.createBeachPeople(scene); }, () => { asked = false; }); }
       people?.update(b, { hour, now, open: isOpen(site, now), duty: onDuty(site, hour, now), wild: wild(g), month: monthNow(now) });
     }
     const u = globalThis.__koopSea?.uSea.value; if (u) { const k = best?.sand || 'pale', t = best && (Array.isArray(k) ? k.map(v => v * .95) : TONES[k]); if (t) u.set([...t, best.sand === 'pebble' ? 2 : 1], 20); else u[23] = 0; }
