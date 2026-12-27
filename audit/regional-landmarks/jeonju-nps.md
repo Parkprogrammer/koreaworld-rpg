@@ -29,6 +29,10 @@ The entrance anchors the building on each of three terrain profiles. The two gra
 
 The long route follows the tactile paving. A shorter route reaches the lawn by two flights of broad steps. A third climbs 40 treads and turns onto the roof. Three lanes lead down to a separate door beneath that stair. We replayed all eleven routes both ways with the game's walking controller on each terrain profile. The largest single rise was 17.4 cm. The web client also checked 2,838 points on these routes with the surrounding streets and buildings loaded. None was blocked. The loading test covers an unvisited area, leaving while the file is in flight, its late arrival and repeat visits.
 
+겨울정원 쪽에서 유리와 흰색 기둥, 난간을 받치는 바닥 뒷면이 한 선에서 만났다. 바닥과 기둥이 유리 뒤로 각각 14cm와 7.4cm 들어가도록 했다. 잔디마당 계단과 연못 주변에는 자동 배치되는 주차선과 가로등이 들어오지 않게 했다. 기존 기금운용본부와 주변 건물 54동은 남겼다.
+
+Along the winter gardens, the white jambs and slabs met the glass on one plane. The jambs now extend 7.4 cm behind the glazing and the slabs 14 cm. The boundary keeps parking and lamps off the lawn stairs, the pool and the two approaches. It leaves 55 neighbouring buildings in place, including the investment office.
+
 ![낮과 밤에 같은 구도로 본 본관과 현관, 옥상 / Main facade, entry and roof by day and at night](jeonju-nps.jpg)
 
 `node scripts/gen-jeonju-nps.mjs`

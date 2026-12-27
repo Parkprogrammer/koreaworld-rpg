@@ -14,7 +14,17 @@ const outline=[[-26.82,-6.97],[-22.43,-17.63],[-31.98,-17.63],[-32.37,-43.11],[4
   [57.78,-42.83],[51.47,7.59],[60.84,49.16],[34.94,55.68],[24.38,13.91],[31.12,-17.64],
   [-14.29,-17.63],[-19.66,-4.63],[-17.49,-3.92],[-42.56,77.83],[-68.42,69.36],[-43.35,-12.4]];
 const projected=P=>P.map(p=>toWorld(...p,ry).map(t=>+t.toFixed(4)));
-const plan=projected(outline),coll=[],plat=[];
+// Protect the forecourt as well as the footprint. The boundary
+// follows the lawn steps, south walk and pool beside the east wing.
+const plan=projected([
+  [-70.6,70.49],[-44.5,-14.62],[-33.46,-11.0],[-33.46,-44.4],[53.46,-44.4],[53.98,-43.88],
+  [58.98,-43.94],[56.89,-27.22],[56.89,-15.19],[55.75,-15.19],[53.31,4.29],[58.35,5.64],
+  [59.37,6.66],[59.74,8.04],[58.28,13.48],[61.14,16.34],[61.51,17.72],[60.15,22.77],
+  [63.38,26.0],[63.75,27.38],[63.17,29.53],[64.59,34.82],[64.22,36.2],[60.27,40.15],
+  [62.64,50.69],[56.18,52.31],[58.56,61.71],[53.21,63.06],[54.12,66.64],[52.82,68.72],
+  [50.06,68.72],[47.57,66.23],[35.21,69.79],[37.65,98.66],[30.25,98.66],[27.03,60.82],
+  [11.34,63.87],[2.73,64.05],[-6.54,63.45],[-21.31,60.17],[-32.84,56.07],[-40.31,80.41]
+]),coll=[],plat=[];
 const facade=civicGlass({seed:702947823,base:[55,99,117],occupancy:.31,rough:.27,metal:.18});
 const {b,glass,lit,wrap}=facade;
 const white=0xfaf8f2,light=0xe0dfd8,cloud=0xcdd4d9,cream=0xd8cdb5;
@@ -38,6 +48,7 @@ cap(inset(lobby,.51),8.75,9.33,white);
 wrap(lobby,9.33,deck,1,{pitch:1.56,floor:30});
 coll.push({pts:lobby,h:deck});
 const tower=rect(-22,55.49,-42.42,frontLine);
+const glassTop=eaves-.21;
 cap(tower,deck-.45,deck,iron);
 coll.push({pts:rect(-22,55.83,-42.82,frontLine+.65),h:eaves+.78,low:deck-.45});
 for(let j=0;j<10;j++){
@@ -47,10 +58,10 @@ for(let j=0;j<10;j++){
 }
 for(const i of [0,1,3]){
   const {at,L}=wallFrame(tower[i],tower[(i+1)%4]);
-  glass([at(L,deck),at(0,deck),at(0,eaves),at(L,eaves)],Math.round(L/1.41),7,3,12);
+  glass([at(L,deck),at(0,deck),at(0,glassTop),at(L,glassTop)],Math.round(L/1.41),7,3,12);
 }
-glass(front(35.26,47.86,deck,eaves,frontLine),8,7,41,11);
-cap(tower,eaves-.21,eaves+.25,steel);
+glass(front(35.26,47.86,deck,glassTop,frontLine),8,7,41,11);
+cap(tower,glassTop,eaves+.25,steel);
 parapet(b,tower,eaves+.25,.53,iron,{t:.24});
 for(let i=0;i<7;i++){
   const y=deck+4.16*i;
@@ -98,25 +109,30 @@ for(let i=0;i<7;i++){
   slotRun(-22,35.26,frontLine,i,courses[i]);
   slotRun(47.86,55.49,frontLine,i,i%2?'vs':'h');
 }
-cap(rect(-22,55.49,frontLine-.01,frontLine+.63),deck-.31,deck,slate);
-cap(rect(-22,55.49,frontLine-.01,frontLine+.63),eaves,eaves+.47,iron);
+const fascia=rect(-22,55.49,frontLine,frontLine+.63);
+cap(fascia,deck-.31,deck,slate);
+cap(fascia,eaves,eaves+.47,iron);
 for(const u of [-22,35.23,47.82,55.45])box(u,u+.055,deck,eaves,frontLine,frontLine+.6,slate);
 
 // Projecting winter gardens share a white outer frame. Narrow planters
 // are set behind the balustrades, below the white veil over the roof.
 const loggia=rect(35.27,47.84,frontLine,-14.37);
 coll.push({pts:loggia,h:eaves+.56,low:deck});
-for(const u of [35.28,47.38])box(u,u+.44,deck,eaves+.54,frontLine,-14.36,light);
+// Seat the slabs and jambs behind the glass at different depths. The
+// collision boundary stays on the outside face of the curtain wall.
+const slabPlan=rect(35.27,47.84,frontLine-.14,-14.37);
+for(const u of [35.28,47.38])box(u,u+.44,deck,eaves+.54,frontLine-.074,-14.36,light);
 for(let i=0;i<7;i++){
   const y=deck+4.16*i;
-  cap(loggia,y,y+.33,white);
+  cap(slabPlan,y,y+.33,white);
   box(35.86,47.26,y+.33,y+.88,-15.18,-14.59,light);
   box(36.04,47.12,y+.86,y+1.15,-15.31,-14.68,i%2?leaf:moss);
   for(const u of [38.44,41.55,44.66])box(u-.046,u+.046,y+.33,y+4.16,-15.6,-15.47,white);
   for(const h of [y+.46,y+1.29])box(35.7,47.46,h,h+.07,-14.48,-14.32,silver);
   if(i%3!==1)lit(front(35.91,47.18,y+.17,y+.291,-14.34),'warm');
 }
-cap(loggia,eaves,eaves+.48,white);
+// The pale loggia returns beneath the darker roof trim.
+cap(slabPlan,eaves-.09,eaves+.48,white);
 
 // A pale stair core returns down the western end of the roof. The edge
 // rises towards both ends. Slits over the winter gardens are open to sky.
@@ -779,5 +795,5 @@ const far=[
 ];
 await writeOffice({id:'jeonju-nps',name:'국민연금공단 본부',title:'National Pension Service Headquarters, Jeonju',
   gu:'전북 전주시',x,z,top,deck,dem:34.07,ry,groundOffset:[...toWorld(8.2,-17.63,ry),0],
-  treeOffset:toWorld(6,30,ry),treeRadius:51,plan,coll,plat,far,walls:[0,2,0,2,2,2],radius:119,...facade,glassShadow:true,
+  treeOffset:toWorld(6,30,ry),treeRadius:51,plan,excludeYards:true,coll,plat,far,walls:[0,2,0,2,2,2],radius:119,...facade,glassShadow:true,
   notes:'Original model and window maps by scripts/gen-jeonju-nps.mjs. Footprint from OpenStreetMap contributors (ODbL), way 702947823. Heights, exterior details and landscaping estimated. See audit/regional-landmarks/jeonju-nps.md.'});

@@ -37,6 +37,7 @@ for(const [north,rear,missing,anchor] of [[35.1,35.9,0,34.064],[35.2,36.1,0,34.2
 }
 
 await checkCivic({
+  excludeYards:true,
   id:'jeonju-nps',x:8270,z:191853,ry:-.4743,h:47.18,dem:34.07,entry:[8.2,-17.63],
   fallback:40.164,hidden:[14],clearance:15.15,pathClearance:18,
   clearWalk:[[6.72,-16.43],[9.68,-16.43],[23.54,31],[31.01,64],[26.02,2.24]],
