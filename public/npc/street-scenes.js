@@ -444,10 +444,13 @@ export function createStreetScenes(o) {
   function single(all, fit, way = () => true, able = idle) {
     const L = all.filter(a => a.isCrowd && hypot(a.x - px, a.z - pz) > 18 && T - (moved.get(a) ?? -1e9) > MOVED / 3 && able(a) && fit(a) && hidden(a.x, a.z, a.y)); if (!L.length) return null;
     const a = L[floor(rand() * L.length)];
-    for (const p of o.spots?.() || []) {
-      const d = hypot(p.x - px, p.z - pz), y = p.y; if (d < 14 || d > 40 || !Number.isFinite(y) || !hidden(p.x, p.z, y) || !open(p.x, p.z, [], 1.2)) continue;
-      const at = way({ x: p.x, z: p.z, y, yaw: p.yaw }); if (!at) continue;
-      Object.assign(a, { ch: p.ch, pts: p.pts, vi: p.vi, d: p.d, ln: p.ln, sw: p.sw, zone: p.zone, yaw: p.yaw, x: p.x, z: p.z, y, wt: 0, _tv: -1, _syT: null }); moved.set(a, T);
+    let at = null, n = 0;          // the first good place among 60, no more: every one asked costs about .1 ms
+    for (const p of o.spots?.(undefined, undefined, p => {
+      if (++n > 60) return true; const d = hypot(p.x - px, p.z - pz);
+      return !(d < 14 || d > 40 || !Number.isFinite(p.y) || !hidden(p.x, p.z, p.y) || !open(p.x, p.z, [], 1.2)) && !!(at = way({ x: p.x, z: p.z, y: p.y, yaw: p.yaw }));
+    }) || []) {
+      if (!at) return null;
+      Object.assign(a, { ch: p.ch, pts: p.pts, vi: p.vi, d: p.d, ln: p.ln, sw: p.sw, zone: p.zone, yaw: p.yaw, x: p.x, z: p.z, y: p.y, wt: 0, _tv: -1, _syT: null }); moved.set(a, T);
       return { who: a, at };
     }
     return null;
