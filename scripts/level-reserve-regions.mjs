@@ -14,14 +14,23 @@
 import fs from 'node:fs';
 import { REGIONS } from '../public/visit/reserve/regions/index.js';
 import { regionPlan } from '../public/visit/reserve/grounds/region.js';
+import { TILE, CHUNK, trackCells, besideTrack } from '../public/structs/trackside/lines.js';
 
 const FILE = 'public/data/korea-atlas.json', N = 105, CELL = 10, EARTH = 4, KEEP = 10, REACH = 70, BANK = .5, WATER = 3;
 const args = process.argv.slice(2), ids = args.filter(a => !a.startsWith('--')), text = fs.readFileSync(FILE, 'utf8'), atlas = JSON.parse(text), tag = p => 'reserve-' + p.id, mark = row => row[10];
 const world = (tx, tz, q) => [tx * 1000 - 20 + q % N * CELL, tz * 1000 - 20 + Math.floor(q / N) * CELL];
 const off = ([x0, z0, x1, z1], x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)); // metres outside the yard
 const tiles = ([x0, z0, x1, z1], m) => { const out = [], f = v => Math.floor(v / 1000); for (let tz = f(z0 - m - 20); tz <= f(z1 + m + 20); tz++) for (let tx = f(x0 - m - 20); tx <= f(x1 + m + 20); tx++) out.push([tx, tz]); return out; };
+// cells of the yard that lie on a railway, from the tiles the game draws its tracks from
+const TRACK = 6, rails = ([x0, z0, x1, z1]) => {
+  const files = new Map(), on = []; for (const x of [x0, x1]) for (const z of [z0, z1]) { const f = `public/korea/rw_${Math.floor(x / TILE)}_${Math.floor(z / TILE)}.json`; if (!files.has(f) && fs.existsSync(f)) files.set(f, trackCells(JSON.parse(fs.readFileSync(f, 'utf8')), TRACK)); }
+  for (let z = z0; z <= z1; z += CELL) for (let x = x0; x <= x1; x += CELL) if ([...files.values()].some(c => { const S = c.get(Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK)); return S && besideTrack(S, x, z, TRACK); })) on.push([x, z]);
+  return on;
+};
 
 if (args.includes('--check')) {
+  const crossed = REGIONS.filter(p => rails(regionPlan(p).yard).length).map(p => p.id);
+  if (crossed.length) { console.error(`[level-reserve-regions] move these, a railway crosses the yard: ${crossed}`); process.exit(1); }
   const known = new Set(REGIONS.map(tag)), wrong = atlas.cfg.pads.filter(r => mark(r)?.startsWith?.('reserve-') && !known.has(mark(r))).map(mark);
   for (const p of REGIONS) {
     const { yard } = regionPlan(p);
@@ -43,8 +52,8 @@ for (const p of chosen) {
   high.sort((a, b) => a - b); const middle = high[high.length >> 1];
   // what the map draws on the yard: a centre is put where there is nothing
   const over = (pts, r) => pts.some(([x, z], i) => { const [a, b] = pts[i + 1] || pts[i], n = Math.ceil(Math.hypot(a - x, b - z) / 4) || 1; for (let k = 0; k <= n; k++) if (off(yard, x + (a - x) * k / n, z + (b - z) * k / n) < r) return true; return false; });
-  const roads = g.chunks.roads.filter(r => over(r.pts, (r.w || 4) / 2)).length, houses = g.chunks.buildings.filter(b => over([...b.pts, b.pts[0]], 1)).length;
-  console.log(`${p.id}: ground ${high[0].toFixed(1)} to ${high.at(-1).toFixed(1)}, middle ${middle.toFixed(1)}, level ${p.level ?? 'missing'}${roads || houses || wet.length ? `  IN THE WAY: ${roads} roads, ${houses} houses, ${wet.length} wet cells` : ''}`);
+  const roads = g.chunks.roads.filter(r => over(r.pts, (r.w || 4) / 2)).length, houses = g.chunks.buildings.filter(b => over([...b.pts, b.pts[0]], 1)).length, track = rails(yard).length;
+  console.log(`${p.id}: ground ${high[0].toFixed(1)} to ${high.at(-1).toFixed(1)}, middle ${middle.toFixed(1)}, level ${p.level ?? 'missing'}${roads || houses || track || wet.length ? `  IN THE WAY: ${roads} roads, ${houses} houses, ${track} cells of railway, ${wet.length} wet cells` : ''}`);
   if (!Number.isFinite(p.level)) { if (args.includes('--write')) throw Error(p.id + ' has no level'); continue; }
   // the way from the gate: straight to the nearest point of a road with no house in between, rising or falling evenly
   const G = regionPlan(p).gate; let way = null;
