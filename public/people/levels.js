@@ -11,6 +11,7 @@ import { createMoves } from './faces.js';
 import { fadeOf } from './actor.js';
 import { DYES } from './parts-layout.js';
 import { trouble } from './switch.js';
+import { behind, dark, shades, sunward } from './behind.js';
 import { createHelper } from './parts-helper.js';
 
 // packs: bytes the worker keeps unpacked, besides bodies and faces.
@@ -19,11 +20,13 @@ import { createHelper } from './parts-helper.js';
 const GROUND = 70; // metres: further away the dark under the shoes is less than a pixel or two
 export const SHADE = 20; // metres: a point of the sun shadow map is about 14 cm wide (7 cm beside the palaces), so from here on the light shape casts the same shadow with a fifth of the triangles
 const SHARP = [280, 105, 21], PATIENCE = 4;
-export const TINY = 9;        // below this (90 m) the fifth shape: the points of the fourth with a fifth of the triangles
+// Who stands behind a building is left out from here on, metres. Nearer people stay ready, since they may step round the corner in a moment.
+export const HIDE = 25;
+export const TINY = 14;       // below this (60 m, somebody is under 25 pixels tall) the fifth shape: the points of the fourth with a fifth of the triangles
 // The stores hold everybody `near` allows at once (tests/people-levels.mjs counts it): one that is short keeps people coarse.
 export const QUALITY = {
-  high: { near: [4, 14, 46], people: 320, flock: 1400, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 640e3], eyes: [12e3, 44e3], teeth: [18e3, 90e3], lash: [50e3, 160e3], cloth: [250e3, 1200e3], prop: [70e3, 230e3], hair: [520e3, 1300e3], far: [480e3, 2100e3] }, packs: 40e6, upload: 2 },
-  phone: { near: [1, 4, 16], people: 160, flock: 420, art: { skin: 1024, big: 512, bigLayers: 18, small: 256, smallLayers: 64 }, stores: { skin: [41e3, 205e3], eyes: [4e3, 15e3], teeth: [6e3, 27e3], lash: [18e3, 53e3], cloth: [80e3, 383e3], prop: [22e3, 66e3], hair: [159e3, 410e3], far: [250e3, 1080e3] }, packs: 12e6, upload: 1 },
+  high: { near: [4, 14, 46], people: 320, flock: 1700, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 640e3], eyes: [12e3, 44e3], teeth: [18e3, 90e3], lash: [50e3, 160e3], cloth: [250e3, 1200e3], prop: [70e3, 230e3], hair: [520e3, 1300e3], far: [480e3, 2100e3] }, packs: 40e6, upload: 2 },
+  phone: { near: [1, 4, 16], people: 160, flock: 540, art: { skin: 1024, big: 512, bigLayers: 18, small: 256, smallLayers: 64 }, stores: { skin: [41e3, 205e3], eyes: [4e3, 15e3], teeth: [6e3, 27e3], lash: [18e3, 53e3], cloth: [80e3, 383e3], prop: [22e3, 66e3], hair: [159e3, 410e3], far: [250e3, 1080e3] }, packs: 12e6, upload: 1 },
   // for a phone whose browser closed the page for its memory: the same people, fewer of them sharp at once
   lite: { near: [1, 2, 6], people: 100, flock: 240, art: { skin: 512, big: 512, bigLayers: 10, small: 128, smallLayers: 64 }, stores: { skin: [26e3, 130e3], eyes: [3e3, 11e3], teeth: [4e3, 19e3], lash: [12e3, 35e3], cloth: [50e3, 240e3], prop: [13e3, 40e3], hair: [100e3, 260e3], far: [170e3, 740e3] }, packs: 8e6, upload: 1 },
 };
@@ -129,7 +132,17 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
   // The pose of one frame, once: somebody seen in a mirror as well (mirror.js) is drawn a second time from the same joints.
   function stance(p, l, dt) {
     if (p.posed === frame) return; p.posed = frame; const q = p.position, x = q.x - origin.x, y = q.y - origin.y, z = q.z - origin.z - (p.outside ? AWAY : 0);
-    const c = bank.clips.get(p.clip) || bank.clips.get('stand'); if (c.name !== p.lastClip) { p.fromClip = p.lastClip ? bank.clips.get(p.lastClip) : null; p.fromPhase = p.lastPhase; p.fade = p.fromClip ? 0 : 1; p.lastClip = c.name; } p.fade = Math.min(1, p.fade + dt / fadeOf(p.fromClip, c)); p.lastPhase = p.phase;
+    const c = bank.clips.get(p.clip) || bank.clips.get('stand');
+    if (c.name !== p.lastClip) {
+      // A brief pause or interjection can reverse an unfinished blend.
+      // Keep both weights continuous, just as the solo driver does.
+      const back = p.lastClip && c === p.fromClip && p.fade < 1;
+      p.fromClip = p.lastClip ? bank.clips.get(p.lastClip) : null;
+      p.fromPhase = p.lastPhase;
+      p.fade = back ? 1 - p.fade : p.fromClip ? 0 : 1;
+      p.lastClip = c.name;
+    }
+    p.fade = Math.min(1, p.fade + dt / fadeOf(p.fromClip, c)); p.lastPhase = p.phase;
     p.body.play(c, p.phase, p.fromClip, p.fromPhase, p.fade * p.fade * (3 - 2 * p.fade)); if (l === 0) p.body.hands.live(clock); p.onPose?.(p.body.bones, p); const pose = p.body.settle() || (p.falls && p.info.lies ? 'lie' : ''); if (!p.lent) p.pose = pose; const joints = p.body.world(x, y, z, p.yaw, p.size); if (p.grounded) (p.feet ??= createFeet(p.info.bones))?.step(joints, dt, x, y, z, origin.x, origin.z, p.size, c.stride > 0, c.stride > 0 && p.fade >= 1, p.footing, origin.y); else p.feet?.reset();
   }
 
@@ -152,14 +165,35 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
       frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); origin.set(Math.round(eye.x / 16) * 16, Math.round(eye.y / 16) * 16, Math.round(eye.z / 16) * 16); group.updateMatrixWorld();
       // In a shop with windows the people of the street are in the same lists as those in the room, seen from the street and kept `away` from the room (interact/street-live.js).
       const away = out ? AWAY : 0, eye2 = out ? eye.clone() : eye, view2 = out ? street ||= new THREE.Frustum() : frustum; if (out) { out.toStreet(); camera.getWorldPosition(eye2); view2.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
-      order.length = 0; frame++;
-      for (const p of all.values()) { p.follow?.(); const q = p.position, e = p.outside ? eye2 : eye; p.distance = Math.max(.3, Math.hypot(q.x - e.x, q.y + 1.2 - e.y, q.z - e.z)); ball.center.set(q.x, q.y + .9, q.z); p.seen = p.visible && p.distance < far && (p.outside ? view2 : frustum).intersectsSphere(ball); p.rank = p.distance + (p.seen ? 0 : 1e3); if (p.visible && p.distance < far) order.push(p); else p.want = 3; }
+      order.length = 0; frame++; sunward();
+      for (const p of all.values()) {
+        p.follow?.();
+        const q = p.position, e = p.outside ? eye2 : eye;
+        p.distance = Math.max(.3, Math.hypot(q.x - e.x, q.y + 1.2 - e.y, q.z - e.z));
+        ball.center.set(q.x, q.y + .9, q.z);
+        p.seen = p.visible && p.distance < far && (p.outside ? view2 : frustum).intersectsSphere(ball)
+          && !(p.distance > HIDE && !p.outside && behind(q.x, q.y, q.z, 1, e.x, e.z));
+        p.rank = p.distance + (p.seen ? 0 : 1e3);
+        if (p.visible && p.distance < far) order.push(p);
+        else { p.want = 3; p.leave(); }
+      }
       order.sort((a, b) => a.rank - b.rank);
 
       // who may be how detailed: by size on the screen, a little stubborn so nobody flickers between two shapes
-      const left = [...Q.near]; let rowsLeft = live;
-      for (const p of order) { const sharp = focal / p.distance; let l = p.seen ? 0 : 3; while (l < 3 && (sharp * (p.want <= l ? 1.1 : 1) < SHARP[l] || left[l] < 1 || l < p.least)) l++; if (p.hold >= 0) l = p.hold; if (l < 3) left[l]--; if (p.want !== l) p.full = -1; p.want = l; }
-      for (const p of order) if (p.want === 3 && p.row >= 0 && (p.seen || rows.length < 4)) p.leave();
+      const left = [...Q.near]; let needed = 0;
+      for (const p of order) {
+        const sharp = focal / p.distance;
+        let l = p.seen ? 0 : 3;
+        while (l < 3 && (sharp * (p.want <= l ? 1.1 : 1) < SHARP[l] || left[l] < 1 || l < p.least)) l++;
+        if (p.hold >= 0) l = p.hold;
+        if (l < 3) { left[l]--; if (p.row < 0 && p.info) needed++; }
+        if (p.want !== l) p.full = -1;
+        p.want = l;
+      }
+      // A turn of the camera may replace the entire front row at once.
+      // Return enough rows even when their old owners are behind us.
+      const reserve = Math.max(4, needed);
+      for (const p of order) if (p.want === 3 && p.row >= 0 && (p.seen || rows.length < reserve)) p.leave();
       for (const p of order) if (p.want < 3 && p.row < 0 && p.info && rows.length) p.enter(rows.pop());
 
       // what to build next: people without any shape first, except that nobody within a few metres waits for those behind them; then the closest whose shape is too plain
@@ -175,13 +209,17 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
         if (p.row >= 0 && p.want < 3 && p.dressed) { l = p.want; if (!p.near[l]) l = p.near[l + 1] && l + 1 < 3 ? l + 1 : p.near[l - 1] ? l - 1 : p.near[2] ? 2 : p.near[1] ? 1 : 3; }
         // within a few metres the far shape is a mask with holes: whoever comes into view that close waits a moment for a better one. Somebody already in view never vanishes.
         const early = l === 3 && p.want < 2 && !p.shown && (p.late += dt) < PATIENCE; p.shown = p.seen && !early; if (!p.seen) p.late = 0;
-        p.sharpen(p.want < 2); if (early) { p.level = -1; p.own = false; p.foldClip = ''; continue; } if (!p.seen && p.distance >= shadowRange) { p.level = -1; if (p.own) { p.own = false; p.foldClip = ''; } continue; } // neither they nor their shadow show
+        p.sharpen(p.want < 2); if (early) { p.level = -1; p.own = false; p.foldClip = ''; continue; } if (!p.seen && (p.distance >= shadowRange || !p.outside && !shades(frustum, q.x, q.y, q.z, eye.x, eye.z))) { p.level = -1; if (p.own) { p.own = false; p.foldClip = ''; } continue; } // neither they nor their shadow show
         const own = p.row >= 0 && p.seen && (l < 3 || p.onPose); p.wasOwn = p.own; p.own = own;
         if (own) {
           const m = p.of || p; stance(m, l, dt); m.body.write(jointData, p.row * LIVE_BONES * 12); if (p.of) p.turn(jointData, p.row * LIVE_BONES * 12, origin); sway(p, l, dt); count.live++; place[o + 3] = p.row + 1;
-        } else { if (!p.lent && (p.foldClip !== p.clip || p.wasOwn)) { p.foldClip = p.clip; p.pose = walks.fold(p.info, p.clip); } walks.at(p.info.rig, p.farClip || p.clip, p.phase, place, o, p.info.knees); place[o + 3] = 0; }
+        } else {
+          p.onFar?.();
+          if (!p.lent && (p.foldClip !== p.clip || p.wasOwn)) { p.foldClip = p.clip; p.pose = walks.fold(p.info, p.clip); }
+          walks.at(p.info.rig, p.farClip || p.clip, p.phase, place, o, p.info.knees); place[o + 3] = 0;
+        }
         place[o + 4] = x; place[o + 5] = y - (p.footing?.drop || 0); place[o + 6] = z; place[o + 8] = Math.cos(p.yaw); place[o + 9] = Math.sin(p.yaw); place[o + 10] = p.info.scale * p.size; place[o + 11] = p.info.rig; if (p.tip && !own) lean(place, o, p.yaw, p.tip); // in a leaning seat
-        const small = l === 3 && focal / p.distance < levels.tiny && p.far.soft || p.far; if (p.distance < shadowRange && !p.of) shadow.push(p.distance > SHADE && p.far.soft || small, p.seat); p.level = p.seen ? l : -1; if (!p.seen) continue; count.shown[l]++; if (p.distance < GROUND && !p.tip) under.push(B.square, p.seat);
+        const small = l === 3 && focal / p.distance < levels.tiny && p.far.soft || p.far; if (p.distance < shadowRange && !p.of && dark(p.distance, eye.y - q.y, focal)) shadow.push(p.distance > SHADE && p.far.soft || small, p.seat); p.level = p.seen ? l : -1; if (!p.seen) continue; count.shown[l]++; if (p.distance < GROUND && !p.tip) under.push(B.square, p.seat);
         if (l === 3) { farList.push(small, p.seat); count.triangles += (small.solid || small.ni) / 3; count.far++; } else { p.shape.unused[l] = clock; const r = p.near[l]; NEAR.forEach((k, i) => { if (r[k]) { lists[i].push(r[k], p.row); count.triangles += r[k].ni / 3; } }); if (l < 2) near1 = lists[4].length; }
       }
       const farMany = [], shadowMany = [], underMany = []; if (flocks.size) { const c = { clock, dt, eye: eye2, focal, tiny: levels.tiny, frustum: view2, out, origin: out ? { x: origin.x, y: origin.y, z: origin.z + away } : origin, shadowRange, ground: GROUND, square: B.square, farMany, shadowMany, underMany, count }; for (const f of flocks) f.draw(c); }
