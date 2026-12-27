@@ -280,6 +280,28 @@ try {
   await second.filter({ hasText: '하2리' }).waitFor();
   assert.equal(boards.length, 2);
   assert.equal(boards[0], boards[1]);
+  const coaches = [];
+  await page.route('**/korea/coach-links/*.json', route => {
+    coaches.push(route.request().url());
+    return coaches.length === 2 ? route.fulfill({ status: 503 }) : route.fallback();
+  });
+  await click('access:undo');
+  await click('access:coach');
+  await page.locator('[data-region="access:coachfrom:0"]').filter({ hasText: '평창' }).tap();
+  await page.locator('#sw-list [role=alert]').waitFor();
+  await click('access:coachfrom:0');
+  await click('access:coachto:3');
+  await page.locator('[data-region="access:coachadd"]').waitFor();
+  const details = await page.locator('#sw-list').innerText();
+  assert.match(details, /평창 → 영월/);
+  assert.match(details, /영월삼거리/);
+  assert.ok(await page.locator('#sw-list').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await click('access:coachpage:0');
+  await click('access:coachto:3');
+  await click('access:coachadd');
+  await page.locator('#sw-list [data-i="2"]').filter({ hasText: '영월' }).waitFor();
+  assert.equal(coaches.length, 3);
+  assert.equal(coaches[1], coaches[2]);
   await click('access:results');
   await inp.fill('남해군 체육시설');
   await page.locator('#sw-list [data-i]').filter({ hasText: '남해스포츠파크' }).first().waitFor();

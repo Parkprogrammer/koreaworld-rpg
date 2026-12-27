@@ -59,7 +59,7 @@ export function sorter(dist) {
   };
   return file => {
     if (file.startsWith('korea/regional-pages/') || file.startsWith('korea/bus-links/') ||
-        file.startsWith('korea/rail-links/') || file.startsWith('korea/rail-inbound/') ||
+        file.startsWith('korea/coach-links/') || file.startsWith('korea/rail-links/') || file.startsWith('korea/rail-inbound/') ||
         file === 'app-ext/regional-index.json' || file === 'app-ext/regional-initials.json' ||
         file.startsWith('app-ext/regional/')) return 'regional';
     if (file.startsWith('models/khs/')) return 'palaces';

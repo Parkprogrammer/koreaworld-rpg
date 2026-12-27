@@ -32,7 +32,8 @@ function build(files) {
   fs.writeFileSync(path.join(dist, 'app-files.txt'), list);
   return list;
 }
-const guideFiles = ['app-ext/regional-initials.json', 'korea/bus-links/20.json',
+const guideFiles = ['korea/coach-links/index.json', 'korea/coach-links/example.json',
+  'app-ext/regional-initials.json', 'korea/bus-links/20.json',
   'korea/rail-links/-3_15.json', 'korea/rail-inbound/stations.json', 'korea/rail-inbound/-3_15.json'];
 const first = { ...Object.fromEntries(guideFiles.map(name => [name, '[]'])), 'korea/regional-pages/abc.json': '[]', 'app-ext/regional-index.json': '{}',
   'app-ext/regional/lookup.js': 'export{}', build: 'aaaaa1', 'data/a.json': '{"a":1}', 'data/한글 b.json': 'b', 'lib/x.js': 'export{};\n//Key_-1', 'models/heroes/busan-tower-far.glb': 'far', 'models/heroes/busan-gate.glb': 'gate',
