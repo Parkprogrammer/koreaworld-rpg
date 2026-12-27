@@ -1,6 +1,7 @@
 // Textures that show one image share one picture on the graphics card. Runs without a browser.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { DataTexture, SRGBColorSpace } from 'three';
 import { sharePictures } from '../src/webgpu/pictures.js';
 import { webgpuPlugin } from '../scripts/vite-webgpu.mjs';
@@ -40,13 +41,14 @@ const twin = target.clone(); twin.isRenderTargetTexture = true;
 assert.notEqual(draw(target), draw(twin));
 // The store can only be made once the graphics card is open. A slow card and quick files once left every tile to itself.
 {
-  const file = new URL('../src/main.js', import.meta.url).pathname, main = webgpuPlugin().transform(fs.readFileSync(file, 'utf8'), file).code;
+  const file = fileURLToPath(new URL('../src/main.js', import.meta.url)), text = fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n'), main = webgpuPlugin().transform(text, file).code;
+  assert.equal(webgpuPlugin().transform(text.replaceAll('\n', '\r\n'), file).code, main, 'a checkout on Windows builds the same page');
   const wait = main.indexOf('    rendererReady(),\n'), made = main.indexOf('streamer = createChunkStreamer(');
   assert.ok(wait > 0 && made > wait, 'the city is made before the graphics card is open');
 }
 // Every helper that a shader of the game reads a batch with must be known to the port, or its material is not built at all.
 {
-  const port = fs.readFileSync(new URL('../src/webgpu/ports/facade-patch.js', import.meta.url), 'utf8'), root = new URL('../public/', import.meta.url).pathname;
+  const port = fs.readFileSync(new URL('../src/webgpu/ports/facade-patch.js', import.meta.url), 'utf8'), root = fileURLToPath(new URL('../public/', import.meta.url));
   for (const dir of ['props', 'props-ext', 'app-ext', 'npc', 'lib']) for (const name of fs.readdirSync(root + dir)) {
     if (!name.endsWith('.js')) continue;
     for (const [helper] of fs.readFileSync(`${root}${dir}/${name}`, 'utf8').matchAll(/get(Batching|Indirect)\w+(?=\()/g)) assert.ok(port.includes(`'${helper}()'`), `${dir}/${name}: ${helper} is missing in the port`);

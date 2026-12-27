@@ -112,6 +112,7 @@ export function webgpuPlugin() {
       }
       const edits = EDITS[path.relative(root, id.split('?')[0]).replaceAll('\\', '/')];
       if (!edits) return;
+      code = code.replaceAll('\r\n', '\n'); // a checkout on Windows
       for (const [from, to] of edits) {
         if (code.split(from).length !== 2) this.error('WebGPU build: expected once in ' + id + ': ' + from);
         code = code.replace(from, () => to);
