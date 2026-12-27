@@ -676,6 +676,61 @@ function minorRoadsFill(base, mvts, tx, tz) {
   return out;
 }
 
+// Road masks affect only satellite greenery, low coastal ground and river
+// samples. Build the successor table once per terrain tile: next[row+i]
+// points to the next relevant column at or after i, or n at the end.
+// The masks only shrink and heights only rise, so no new column can become
+// eligible during the scan. A river cell can still need a second, coastal
+// correction on a later segment. Keep the original road order.
+function fitRoadGround(n,cell,x0,z0,slots,cover,heights,sgG,inlandW,lcRiv,seaDem,shoreB) {
+  if (!slots.length) return;
+  let next;
+  for (let j=0;j<n;j++) {
+    let col=n;
+    for (let i=n-1;i>=0;i--) {
+      const q=j*n+i;
+      if (sgG[q] || lcRiv[q] || !inlandW[q] && !seaDem[q] &&
+          (heights[q] < (shoreB[q] ? 2.25 : 2.6) || cover[q]===3 && heights[q]<4.5)) {
+        if (!next) next=new Uint16Array(n*n).fill(n);
+        col=i;
+      }
+      if (col<n) next[q]=col;
+    }
+  }
+  if (!next) return;
+  for (const rs of slots) if (rs) for (const r of rs) {
+    if (r.flags & RFLAG_BRIDGE) continue;
+    const P=r.pts, green=(r.w*.5+3)**2, bank=(r.w*.5+6)**2;
+    for (let k=0;k+3<P.length;k+=2) {
+      const ax=P[k], az=P[k+1], bx=P[k+2], bz=P[k+3];
+      if (Mx(ax,bx)<x0-30 || Mn(ax,bx)>x0+(n-1)*cell+30 ||
+          Mx(az,bz)<z0-30 || Mn(az,bz)>z0+(n-1)*cell+30) continue;
+      const i0=Mx(0,Mf((Mn(ax,bx)-30-x0)/cell)), i1=Mn(n-1,Mc((Mx(ax,bx)+30-x0)/cell));
+      const j0=Mx(0,Mf((Mn(az,bz)-30-z0)/cell)), j1=Mn(n-1,Mc((Mx(az,bz)+30-z0)/cell));
+      if (i1<i0) continue;
+      for (let j=j0;j<=j1;j++) {
+        const row=j*n;
+        for (let i=next[row+i0];i<=i1;i=i===i1?n:next[row+i+1]) {
+          const q=row+i, minH=shoreB[q]?2.25:2.6;
+          const low=!inlandW[q] && !seaDem[q] && (heights[q]<minH || cover[q]===3 && heights[q]<4.5);
+          if (!sgG[q] && !lcRiv[q] && !low) continue;
+          const d=segProj(x0+i*cell,z0+j*cell,ax,az,bx,bz)[3];
+          if (sgG[q]) {
+            // Keep the satellite canopy only beyond the pavement margin.
+            if (d<=green) { cover[q]=0; sgG[q]=0; }
+          }
+          if (lcRiv[q]) {
+            if (d<=bank) { cover[q]=0; inlandW[q]=0; lcRiv[q]=0; heights[q]+=1.1; }
+          } else if (low && d<=900) {
+            if (cover[q]<8) cover[q]=0;
+            heights[q]=Mx(minH,heights[q]);
+          }
+        }
+      }
+    }
+  }
+}
+
 // [BLDG-B] satellite stall-line parking (cover 16..31) on a road: a lot aisle or a lane the classifier read as striped lot painted stall
 // bars across the lane, read as crosswalk stripes through the lot (gpu-a shots-1214-s, Pyeongtaek 36.9910,127.0850: a 10 m strip of
 // cover 25 along 120 m of an OSM service way). Cells touching a road (middle within half width + half a cell, lines: [[pts, w], ...])
@@ -1829,33 +1884,14 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       rSlots.push(...await Promise.all(ring.map(([a,b])=>readRoadSlot(a,b,missing))));
     }
     if (lcRiv.includes(1) || land && heights.some((h,i)=>h<4.5 && !inlandW[i] && !seaDem[i])) await includeEdges();
-    for (const rs of rSlots) if (rs) for (const r of rs) {
-      if (r.flags & RFLAG_BRIDGE) continue;
-      const P = r.pts;
-      for (let k = 0; k + 3 < P.length; k += 2) {
-        const ax = P[k], az = P[k + 1], bx = P[k + 2], bz = P[k + 3];
-        const rx0 = Mn(ax, bx), rx1 = Mx(ax, bx), rz0 = Mn(az, bz), rz1 = Mx(az, bz);
-        if (rx1 < x0 - 30 || rx0 > x1 + 30 || rz1 < z0 - 30 || rz0 > z1 + 30) continue;
-        const i0 = Mx(0, Mf((rx0 - 30 - x0) / cell)), i1 = Mn(n - 1, Mc((rx1 + 30 - x0) / cell));
-        const j0 = Mx(0, Mf((rz0 - 30 - z0) / cell)), j1 = Mn(n - 1, Mc((rz1 + 30 - z0) / cell));
-        for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) {
-          const q = jj * n + ii;
-          // satellite built-up green stays 3 m off the road edge (street tree canopy over sidewalks is not lawn)
-          if (sgG[q]) { const wx = x0 + ii * cell, wz = z0 + jj * cell; if (segProj(wx, wz, ax, az, bx, bz)[3] <= (r.w * .5 + 3) ** 2) { cover[q] = 0; sgG[q] = 0; } }
-          // offline WorldCover river: the road and its nearest 10 m cells (half width + 6 m, bridges skipped above) stay land
-          if (lcRiv[q]) { const wx = x0 + ii * cell, wz = z0 + jj * cell; if (segProj(wx, wz, ax, az, bx, bz)[3] <= (r.w * .5 + 6) ** 2) { cover[q] = 0; inlandW[q] = 0; lcRiv[q] = 0; heights[q] += 1.1; } continue; }
-          if (inlandW[q]) continue;
-          const wx = x0 + ii * cell, wz = z0 + jj * cell;
-          const minH = shoreB[q] ? 2.25 : 2.6;
-          if (!seaDem[q] && segProj(wx, wz, ax, az, bx, bz)[3] <= 900 && ((cover[q] === 3 && heights[q] < 4.5) || heights[q] < minH)) { if (cover[q] < 8) cover[q] = 0; heights[q] = Mx(minH, heights[q]); }
-        }
-      }
-    }
+    fitRoadGround(n,cell,x0,z0,rSlots,cover,heights,sgG,inlandW,lcRiv,seaDem,shoreB);
     await brk();
     // [BLDG-B] stall lines off roads (clearLaneStalls above): official and OSM roads of class 1..6, not bridges
-    { const L = []; for (const rs of rSlots) if (rs) for (const r of rs) if (!(r.flags & RFLAG_BRIDGE) && r.c >= 1) L.push([r.pts, r.w]);
+    if (cover.some(c=>c>=16 && c<=31)) {
+      const L = []; for (const rs of rSlots) if (rs) for (const r of rs) if (!(r.flags & RFLAG_BRIDGE) && r.c >= 1) L.push([r.pts, r.w]);
       for (const m of mvts) for (const r of m.r) if (!(r.fl & RFLAG_BRIDGE) && r.c >= 1 && r.c <= 6) L.push([r.pts, r.w]);
-      clearLaneStalls(cover, n, cell, x0, z0, L); }
+      clearLaneStalls(cover, n, cell, x0, z0, L);
+    }
     await brk();
     // Building footprints on the far side also protect the river bank.
     if (lcRiv.includes(1)) {
@@ -2266,5 +2302,5 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     demMissed: (tx, tz) => demMiss.has(`${tx},${tz}`), demWait,
   };
 }
-return { KOREA_ATLAS_URL, KOREA_OVERVIEW_URL, BUMP_FLAT, BUMP_R, DEM_RETRY_MS, NO_SEOUL_SIGN, JEJU_BOX, krSigns, NO_GLASS, krPublic, missingBuildings, ringRow, scanInside, PED_WAYS, PED_NEAR, pedWay, REGIONAL_BLDG_CAP, computeLakeLevel, clipTriRect, triangulateLakePoly, decodeMVT, lcWarp, SMOOTH_FLOOD, FOLK_GROUND, folkGround, folkLanes, folkYards, yardGround, terracePads, smoothRiver, STREAM_DEPTH, carveStreams, fillPits, shoreSand, minorRoadsFill, clearLaneStalls, nodeRoads, roadReach, createKoreaStreamer, BUMP_OFF, BUMP_S, BUMP_H, BUMP_REL, BUMP_M, BUMP_MAX, BUMP_COV, massCut, DEM_RETRY_MAX, DEM_PATCHES_URL, DEM_TIMEOUT_MS, JEJU_OLD, JEJU_LOW_H, JEJU_ROOF, PED_W, PED_STEP, PED_MIN, PED_COS, SMOOTH_EDGE, STREAM_SLACK, STREAM_BANK_R, STREAM_ROAD_M, KOREA_WORLD_BOUNDS };
+return { fitRoadGround, KOREA_ATLAS_URL, KOREA_OVERVIEW_URL, BUMP_FLAT, BUMP_R, DEM_RETRY_MS, NO_SEOUL_SIGN, JEJU_BOX, krSigns, NO_GLASS, krPublic, missingBuildings, ringRow, scanInside, PED_WAYS, PED_NEAR, pedWay, REGIONAL_BLDG_CAP, computeLakeLevel, clipTriRect, triangulateLakePoly, decodeMVT, lcWarp, SMOOTH_FLOOD, FOLK_GROUND, folkGround, folkLanes, folkYards, yardGround, terracePads, smoothRiver, STREAM_DEPTH, carveStreams, fillPits, shoreSand, minorRoadsFill, clearLaneStalls, nodeRoads, roadReach, createKoreaStreamer, BUMP_OFF, BUMP_S, BUMP_H, BUMP_REL, BUMP_M, BUMP_MAX, BUMP_COV, massCut, DEM_RETRY_MAX, DEM_PATCHES_URL, DEM_TIMEOUT_MS, JEJU_OLD, JEJU_LOW_H, JEJU_ROOF, PED_W, PED_STEP, PED_MIN, PED_COS, SMOOTH_EDGE, STREAM_SLACK, STREAM_BANK_R, STREAM_ROAD_M, KOREA_WORLD_BOUNDS };
 }
