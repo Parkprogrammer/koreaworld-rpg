@@ -66,12 +66,14 @@ const fronts=[
 // actual platform group under the station hall (station-halls.json).
 const axes={1:[23,-44],2:[4,103],3:[-85,182],6:[151,-187],8:[41,31],
   9:[224,-24],12:[-65,36],14:[-83,17],24:[-66,115],34:[59,-111],
-  35:[-61,44],36:[106,14],37:[-82,-124]};
+  // Jecheon. Centre the boarding area along the two through tracks in rw_6_3.
+  // The third value is an optional local track bearing in radians.
+  35:[-61,44],36:[60.508,68.813,-.422089],37:[-82,-124]};
 export function hubPlan(i,x,z,name) {
   const [dx,dz,angle,metroId,rise=0,style='local']=fronts[i];
-  const [ax,az]=axes[i] || [0,0];
+  const [ax,az,trackYaw]=axes[i] || [0,0];
   const plan=terminals[name];
-  return {front:{x:x+dx,z:z+dz,yaw:angle*Math.PI/180},metroId,rise,style,plan,
+  return {front:{x:x+dx,z:z+dz,yaw:angle*Math.PI/180},metroId,rise,style,plan,trackYaw,
     x:x+ax,z:z+az,half:plan?plan.width/2:40,depth:plan?.depth ?? 30};
 }
 

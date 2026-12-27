@@ -7,14 +7,16 @@ import { WORLD_STATIC } from '../scripts/lib/world-static.mjs';
 import { ChunkCollider, sampleTri } from '../src/streamer.js';
 import { createWalking } from '../src/walking.js';
 import { createWalkCamera } from '../public/structs/walk-camera.js';
-import { railNetwork } from '../public/metro/intercity.js';
+import { railNetwork, railAlignment, intercityGround } from '../public/metro/intercity.js';
+import { corridors } from '../public/metro/intercity-tracks.js';
+import { createTimetable } from '../public/metro/metro-service.js';
 import { railEntrances } from '../public/metro/rail-entry.js';
 import { railDoors, railRoom } from '../public/metro/rail-hubs.js';
 import { entrancePoint } from '../public/metro/metro-path.js';
 import { shift } from '../public/metro/metro-rail.js';
 import { RAIL_DATA } from '../public/journey/rail-data.js';
 import { createRailCore } from '../public/journey/rail-core.js';
-import { readSurfaces } from './lib/packed-surfaces.mjs';
+import { readSurfaces, readParts } from './lib/packed-surfaces.mjs';
 
 const id='station-city-jecheon', read=p=>JSON.parse(readFileSync('public/'+p+'.json'));
 const {origin}=read('chunks/manifest');
@@ -161,11 +163,53 @@ function sight(u,v,y){
 }
 
 let visit=0;
+// Use the passenger timetable's ground and actual meshes. A pin can lead
+// to the right door while the train itself runs through the station hall.
+const ground=intercityGround((x,z,g)=>sampleTri(g.heights,g.nx,g.nz,g.x0,g.z0,g.cell,x,z,g.cover));
+const schedule=createTimetable(rail.stations,rail.services,ground,(a,b,line)=>railAlignment(a,b,line,corridors));
+const plans=schedule.platforms(station,'K6');
+assert.equal(plans.length,2);
+const docks=plans.map(plan=>{
+  const [r]=schedule.runs(plan), i=r.start, platform=r.platforms[i];
+  const before=r.tracks[i-1], after=r.tracks[i];
+  for(const p of [before.at(before.length),after.at(0)]){
+    assert.ok(Math.hypot(p.x-platform.x,p.z-platform.z,p.y-platform.y)<1e-5,'track misses the stop');
+  }
+  for(const p of [before.at(before.length-105),after.at(105)]) assert.ok(p.kind,'track hidden beside station');
+  return platform;
+});
+assert.ok(Math.cos(docks[0].yaw-docks[1].yaw)<-.999);
+const mesh=await readParts(id);
+function checkBoarding(d) {
+  const toTrack=new T.Matrix4().makeRotationY(-d.yaw).multiply(
+    new T.Matrix4().makeRotationY(e.ry).setPosition(e.x-d.x,e.y-d.y,e.z-d.z));
+  // Include the longest vehicle end, the waiting area and the final
+  // stairs from the paid hall. Test both sides and both ground levels.
+  const spaces=[
+    ['train',-20.5,20.5,-1.7,1.7,-1.25],
+    ['platform',-16.6,16.6,-11.1,-1.7,-.3],
+    ['stairs',-1.5,1.5,-15.1,-11.1,-1.65],
+  ].map(([name,l,r,a,b,y])=>[name,new T.Box3(new T.Vector3(l,y,a),new T.Vector3(r,3.8,b))]);
+  const face=new T.Triangle();
+  for(const {vertices,indices:t} of mesh){
+    const v=vertices.map(p=>p.clone().applyMatrix4(toTrack));
+    for(let i=0;i<t.length;i+=3){
+      face.set(v[t[i]],v[t[i+1]],v[t[i+2]]);
+      for(const [name,box] of spaces)
+        assert.ok(!box.intersectsTriangle(face),'Jecheon hall blocks '+name+' on K6');
+    }
+  }
+}
+const checked=new Set();
 for(const coarse of [true,true,false,true,false]){
   grid=coarse?overview:detail;
   lm.update(e,null,0,true);
   live=true;
   assert.ok(Math.abs(e.y-(coarse?245.65:242.91845))<.003,'entrance datum '+e.y);
+  if(!checked.has(coarse)){
+    for(const d of docks) checkBoarding(d);
+    checked.add(coarse);
+  }
   const meet=point(12.4,26.5);
   // The west edge slopes downhill beyond the building. The return must
   // reach the ground, including at the corner behind the entrance.
