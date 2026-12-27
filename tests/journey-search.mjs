@@ -46,10 +46,10 @@ function checkSpots(cities, label) {
 checkSpots(PHOTO_DATA.cities, '📸 사진 명소');
 checkSpots(FOOD_DATA.cities, '🍜 맛 지도');
 checkSpots(CITY_DATA.cities, '🎫 도시 도장');
-for (const [n, la, lo] of RAIL_DATA.stations) {
+const { createRailCore } = await import('../public/journey/rail-core.js');
+for (const {name:n,x,z} of createRailCore(RAIL_DATA, toXZ, {}).stations) {
   const label = /역$/.test(n) ? n : n + '역';
   const r = has(label, '🚄');
-  const [x, z] = toXZ(la, lo);
   assert.equal(r[2], 's', label + ' must be on the station tab');
   assert.equal(r[3], x, label + ' rail easting');
   assert.equal(r[4], z, label + ' rail northing');
