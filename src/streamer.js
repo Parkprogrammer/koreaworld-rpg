@@ -2152,7 +2152,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const { signFaces: faces, treeClear, community, commSigns } = data;
     signFaces = faces;
     communityData = community; if (commSigns) commSignsMap = commSigns;
-    treeClearC = (treeClear || []).map(([x, z, r2]) => [x, z, Msq(r2)]); bvCmt = -1;
+    treeClearC = (treeClear || []).map(([x, z, r2, run]) => [x, z, Msq(r2), run]); bvCmt = -1;
     init = chunkInit(manifest,document.baseURI,overviewBuf ? OV : null,hanB,data);
     init.ready = shell?.ready; // builders finish tiles for the shared buffers (public/lib/tile-ready.js)
     workers.forEach(sl => sl.w.postMessage(init));
