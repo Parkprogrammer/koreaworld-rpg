@@ -96,3 +96,14 @@ export function cabin(T, b, hang, hex = 0xc23a2e) {
   for (const [x, z] of [[-.93, -1.03], [.93, -1.03], [-.93, 1.03], [.93, 1.03]]) T.box(b, STEEL, x, 1.1, z, .07, 2.0, .07);
   T.box(b, STEEL, 0, 2.1 + (hang - 2.1) / 2, 0, .09, hang - 2.1, .09).box(b, DARK, 0, hang, 0, .1, .12, .7);
 }
+
+/** What these things throw as a shadow: a few plain boxes on the same bones. The mesh is drawn into the shadow map as well, and there nobody sees a bolt */
+export const shade = {
+  pylon: (T, b, gauge) => T.skin(b, [[0, 0, 0, .4 * METRE, .4 * METRE, 0], [0, .97, 0, .25 * METRE, .25 * METRE, 0]], 5).box(b, 0, 0, .965, 0, (2 * gauge + .5) * METRE, .3 * METRE, .3 * METRE),
+  chair: (T, b, hang) => T.box(b, 0, 0, -.05, .02, 2.2, .1, .46).box(b, 0, 0, .3, -.24, 2.2, .5, .07, { rx: -.16 }).skin(b, [[0, 1, -.3, .05, .05, 0], [0, hang, 0, .05, .05, 0]], 3, false),
+  cabin: (T, b) => T.box(b, 0, 0, 1.07, 0, 1.95, 2.1, 2.15),
+  station(T, b, gauge, up) { for (const z of [-1.4, 2.6]) T.skin(b, [[0, 0, z, .32, .32, 0], [0, up + .2, z, .26, .26, 0]], 4); T.box(b, 0, 0, up + .5, .4, 2 * gauge + 1.4, .9, 9).box(b, 0, -gauge - 2.9, 1.24, 1.2, 1.9, 2.48, 2.4); },
+  mast: (T, b) => T.skin(b, [[0, 0, 0, .13, .13, 0], [0, 9, 0, .07, .07, 0]], 3),
+  gun: (T, b) => T.skin(b, [[0, 0, 0, .11, .11, 0], [0, 3.6, 0, .09, .09, 0]], 3).box(b, 0, 0, 4.25, 0, .8, .8, 1.1),
+  groomer: (T, b) => T.box(b, 0, 0, .95, 0, 4.3, 1.1, 5.4).box(b, 0, 0, 2.2, .95, 2.15, 1.3, 1.95).box(b, 0, 0, .75, 3.5, 4.6, 1, .12, { rx: -.15 }),
+};

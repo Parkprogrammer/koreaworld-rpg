@@ -89,7 +89,12 @@ const [, lat, lon, reach, load] = EAST.find(e => e[0] === 'ski');
 for (const at of [[2026, 12, 27, 13], [2026, 7, 15, 13]]) {
   const w = await visit('ski', load, lat, lon, { at: W.xz ? undefined : null }), [bx, bz] = w.K.xz(R.LAT, R.LON), winter = at[1] === 12; w.go(bx + 40, bz + 40).set(...at).run(8);
   assert.ok(w.mesh(), 'built'); const tri = [...w.shown].reduce((n, o) => n + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3, 0), mb = [...w.shown].reduce((n, o) => n + Object.values(o.geometry.attributes).reduce((a, b) => a + b.array.byteLength, 0) + (o.geometry.index?.array.byteLength || 0), 0) / 1e6;
-  assert.equal(w.shown.size, winter ? 3 : 1, 'the mesh, and in season the people far away and the mist of the guns'); assert.ok(tri <= 30500, `${tri} triangles`); assert.ok(mb <= 4.2, `${mb} MB`); assert.equal(!!w.P.slopes, winter); assert.ok(SLOTS * BONES <= 220 && FAR <= 240);
+  assert.equal(w.shown.size, winter ? 3 : 1, 'the mesh, and in season the people far away and the mist of the guns'); {
+    // two passes draw the mesh: the picture all but the plain shadow bodies, the shadow map those bodies and the gear at hand
+    const m = w.mesh(), range = m.geometry.drawRange; m.onBeforeRender(); const seen = range.count / 3; assert.ok(range.start === 0 && seen <= 28600, `${seen} triangles in the picture`);
+    m.onBeforeShadow(); assert.ok(range.start > 0 && range.count / 3 <= 5000, `${range.count / 3} triangles in the shadow map`); assert.equal(range.start + range.count, m.geometry.attributes.position.count);
+    m.onBeforeRender(); assert.equal(range.start, 0, 'and back again');
+  } assert.ok(tri <= 33000, `${tri} triangles kept`); assert.ok(mb <= 4.2, `${mb} MB`); assert.equal(!!w.P.slopes, winter); assert.ok(SLOTS * BONES <= 220 && FAR <= 240);
   if (winter) { assert.ok(w.P.skiers.slots.filter(Boolean).length > 5, 'people near the base'); assert.ok(w.P.skiers.mesh.count + w.P.skiers.far.length > 0); assert.equal(globalThis.__koopSea.uSea.value[3], -2, 'the ground shows the snow'); }
   if (process.env.SHOW) console.log(at.join(' '), tri, mb.toFixed(2), w.offers().map(o => o.label));
   const label = () => w.offers().map(o => o.icon).join('');
@@ -115,7 +120,7 @@ for (const id of OTHER) {
   assert.ok(w.mesh() && w.P.slopes, id + ' built'); assert.equal(w.shown.size, 3); w.go(w.P.spot.board.x + 1, w.P.spot.board.z); assert.ok(w.offers().some(o => o.icon === '🎫'), id + ' sells a pass at the board');
   const l = w.P.lifts[w.P.lifts.length - 1], a = l.line.at(1); await w.P.pass(); await w.P.rent('ski'); w.go(a.x, a.z); w.P.lift1(l); assert.ok(w.P.lift, id + ' lift');
   for (let t = 0; t < l.length / l.rule.v + 6; t += .05) { w.G.st.seat?.(.05); w.run(.05); } await new Promise(r => setTimeout(r, 5)); assert.equal(w.P.lift, null, id + ' arrives'); assert.equal(w.P.glide?.kind, 'ski', id + ' skis on at the top');
-  assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), id + ' bones'); w.G.st.seat = null; w.go(w.pos.x + 9000, w.pos.z).run(1); assert.equal(w.shown.size, 0, id + ' put away'); w.P.dispose();
+  assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), id + ' bones'); for (let k = 0; k < 400; k++) { w.run(.05); assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), id + ' bones while people get on and off'); } w.G.st.seat = null; w.go(w.pos.x + 9000, w.pos.z).run(1); assert.equal(w.shown.size, 0, id + ' put away'); w.P.dispose();
 }
 globalThis.fetch = real.fetch; document.createElement = real.make;
 console.log('visit-east-ski ok:', runs.length, 'runs', lifts.length, 'lifts');

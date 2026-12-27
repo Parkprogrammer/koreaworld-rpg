@@ -4,9 +4,9 @@
 //   snow and the floodlights are painted onto the ground (slopes.js). Only what is near the player is placed; nothing here runs or is fetched anywhere else in the country.
 //   What is real and what is estimated: plan.js.
 import * as R from './plan.js';
-import { board, rack, ski, pole, snowboard, pylon, rope, chair, chairFar, cabin, mast, lamps, gun, net, station, groomer } from './build.js';
+import { board, rack, ski, pole, snowboard, pylon, rope, chair, chairFar, cabin, mast, lamps, gun, net, station, groomer, shade } from './build.js';
 import { createCrowd, share } from './crowd.js';
-import { BONES, SLOTS, createSkiers, figures } from './skiers.js';
+import { BONES, SLOTS, createSkiers, figures, figureShades } from './skiers.js';
 import { createSlopes } from './slopes.js';
 import { createMist } from './mist.js';
 import { createSite } from '../site.js';
@@ -34,16 +34,21 @@ export async function create(K, id = R.HOME) {
       // on the snow before the ski house: beside the lower station of the lift that starts nearest to it
       const low = lifts.map(l => l.line.at(0, {})).sort((a, b) => hypot(a.x - at[0], a.z - at[1]) - hypot(b.x - at[0], b.z - at[1]))[0], face = atan2(low.u, low.v);
       const put = (k, f, side, r) => { const p = S.clear(low.x - low.u * f + low.v * side, low.z - low.v * f - low.u * side, r, 50); spot[k] = { x: p[0], z: p[1], y: S.ground(...p) - y0 }; }; put('board', 16, -9, 1.6); put('rack', 20, 6, 2.4); yield;
-      board(T, BOARD); rack(T, RACK); ski(T, SKI, 0xd8362c); ski(T, SKI + 1, 0xd8362c); pole(T, POLE); pole(T, POLE + 1); snowboard(T, DECK, 0x2f6fc4); yield;
       for (let i = 0; i < POSTS; i++) pylon(T, POST + i, R.GAUGE); for (let i = 0; i < WIRES; i++) rope(T, WIRE + i); yield;
-      for (let i = 0; i < CHAIRS; i++) chair(T, CHAIR + i, R.LIFT.chair_lift.hang); yield; for (let i = 0; i < CABINS; i++) cabin(T, CABIN + i, R.LIFT.gondola.hang); for (let i = 0; i < FARN; i++) chairFar(T, FARS + i, R.LIFT.chair_lift.hang); yield;
+      for (let i = 0; i < CHAIRS; i++) chair(T, CHAIR + i, R.LIFT.chair_lift.hang); yield; const cars = lifts.some(l => l.kind === 'gondola') ? CABINS : 0; for (let i = 0; i < cars; i++) cabin(T, CABIN + i, R.LIFT.gondola.hang); for (let i = 0; i < FARN; i++) chairFar(T, FARS + i, R.LIFT.chair_lift.hang); yield;
       for (let i = 0; i < STATIONS; i++) station(T, STATION + i, R.GAUGE, R.LIFT.chair_lift.hang + .55); yield;
       if (season) { for (let i = 0; i < MASTS; i++) mast(T, MAST + i); for (let i = 0; i < HEADS; i++) lamps(T, HEAD + i); yield; for (let i = 0; i < GUNS; i++) gun(T, GUN + i); for (let i = 0; i < NETS; i++) net(T, NET + i); for (let i = 0; i < GROOMS; i++) groomer(T, GROOM + i); yield; yield* figures(T, PEOPLE); }
+      // the picture draws everything up to `seen`, the shadow map the gear at hand and the plain bodies behind it (build.js, skiers.js)
+      const hand = T.triangles * 3;
+      board(T, BOARD); rack(T, RACK); ski(T, SKI, 0xd8362c); ski(T, SKI + 1, 0xd8362c); pole(T, POLE); pole(T, POLE + 1); snowboard(T, DECK, 0x2f6fc4); yield;
+      const seen = T.triangles * 3, hang = R.LIFT.chair_lift.hang, each = (n, b, f) => { for (let i = 0; i < n; i++) f(T, b + i, ...(f === shade.station ? [R.GAUGE, hang + .55] : f === shade.pylon ? [R.GAUGE] : [hang])); };
+      each(POSTS, POST, shade.pylon); each(CHAIRS, CHAIR, shade.chair); each(cars, CABIN, shade.cabin); each(STATIONS, STATION, shade.station); if (season) { each(MASTS, MAST, shade.mast); each(GUNS, GUN, shade.gun); each(GROOMS, GROOM, shade.groomer); yield; figureShades(T, PEOPLE); } yield;
       S.mesh(COUNT, at[0], y0, at[1], { reach: 5400 }); bones = S.R.mesh.skeleton.boneMatrices;
+      const m = S.R.mesh, g = m.geometry, all = T.triangles * 3; g.setDrawRange(0, seen); m.onBeforeRender = () => g.setDrawRange(0, seen); m.onBeforeShadow = () => g.setDrawRange(hand, all - hand);
       S.R.put(BOARD, spot.board.x - at[0], spot.board.y, spot.board.z - at[1], face + PI); S.R.put(RACK, spot.rack.x - at[0], spot.rack.y, spot.rack.z - at[1], face + PI);
       S.block(spot.rack.x, spot.rack.z, 1.7, .3, face, y0 + spot.rack.y + 2.2);
       if (!season) return;
-      const doors = (R.DOORS[id] || []).map(([la, lo, u, v]) => { const [x, z] = K.xz(la, lo); return { x: x + u * 3, z: z + v * 3 }; }), lit = R.clearOf(R.masts(runs, lifts), doors); for (const l of lit) l.y = high(l.x, l.z) + 2.9; yield; slopes = createSlopes({ THREE: K.THREE, G }, D, pads, lit); yield* slopes.make();
+      const doors = (R.DOORS[id] || []).map(([la, lo, u, v]) => { const [x, z] = K.xz(la, lo); return { x: x + u * 3, z: z + v * 3 }; }), lit = R.clearOf(R.masts(runs, lifts), doors); slopes = createSlopes({ THREE: K.THREE, G }, D, pads, lit); yield* slopes.make();
       side = { lit, guns: R.clearOf(R.guns(runs), doors), nets: R.clearOf(R.nets(runs), doors, 11), classes: R.clearOf(R.classes(runs), doors, 14) }; yield; crowd = createCrowd({ runs, lifts }); yield; const kind = R.session(S.day, id); crowd.want(share(S.day, kind, R.hours(id))); if (kind) crowd.fill(performance.now() / 1e3, clockL); was = null;
       mist = createMist({ THREE: K.THREE, show: S.show });
       skiers = createSkiers({ THREE: K.THREE, S, base: PEOPLE, crowd, at, y0, high, seat: (l, s) => (l.y0 === undefined ? high(l.line.at(s, w).x, w.z) + 7 : ropeY(l, s) - l.rule.hang) });
@@ -128,7 +133,7 @@ export async function create(K, id = R.HOME) {
         if (i) { const m = N[i - 1], md = hypot((o.x + m.x) / 2 - p.x, (o.z + m.z) / 2 - p.z); if (md < 700) spans.push({ d: md, a: m, b: o, l }); }
       });
     }
-    shown.sort((a, b) => a.d - b.d); if (shown.length > 4) shown.length = 4; beside(p); list.sort((a, b) => a.d - b.d); spans.sort((a, b) => a.d - b.d);
+    shown.sort((a, b) => a.d - b.d); if (shown.length > 4) shown.length = 4; if (!side || !side.at || hypot(p.x - side.at.x, p.z - side.at.z) > 40 || (side.turn = !side.turn)) { beside(p); if (side) side.at = { x: p.x, z: p.z }; } list.sort((a, b) => a.d - b.d); spans.sort((a, b) => a.d - b.d);
     for (let i = 0; i < POSTS; i++) { const e = list[i]; if (!e) { Rg.hide(POST + i); continue; } Rg.put(POST + i, e.o.x - at[0], e.o.y - y0, e.o.z - at[1], e.l.dir, 0, 0, e.l.rule.high); }
     for (let i = 0; i < WIRES / 2; i++) {
       const e = spans[i]; if (!e) { Rg.hide(WIRE + 2 * i, 2); continue; }
@@ -144,9 +149,9 @@ export async function create(K, id = R.HOME) {
   }
   // ---- what stands and moves beside the runs
   const some = (list, p, n, reach) => { const out = []; for (const o of list) { const d = hypot(o.x - p.x, o.z - p.z); if (d < reach) out.push([d, o]); } return out.sort((a, b) => a[0] - b[0]).slice(0, n).map(e => e[1]); };
-  /** twice a second: masts, lamps, guns, nets and stations near the player */
+  /** once a second, or at once after a jump: masts, lamps, guns, nets and stations near the player */
   function beside(p) {
-    const Rg = S.R, set = (b, n, list, put) => { for (let i = 0; i < n; i++) if (list[i]) put(b + i, list[i]); else Rg.hide(b + i); }, g = o => (o.y0 ??= high(o.x, o.z)) - y0;
+    const Rg = S.R, set = (b, n, list, put) => { for (let i = 0; i < n; i++) if (list[i]) put(b + i, list[i]); else Rg.hide(b + i); }, g = o => { o.y0 = high(o.x, o.z); if (o.row) o.row[2] = o.y0 + 2.9; return o.y0 - y0; };          // read again each time: the fine ground comes after the coarse one
     const ends = lifts.filter(l => l.kind !== 'gondola' && l.y0 !== undefined).flatMap(l => [0, 1].map(e => { const o = l.line.at(e ? l.line.length : 0, {}); return { x: o.x, z: o.z, y: (e ? l.y1 : l.y0) - y0, yaw: l.dir + (e ? PI : 0) }; }));
     // where the map already draws a building over the station there is nothing to add
     set(STATION, STATIONS, some(ends, p, STATIONS + 2, 420).filter(o => !G().streamer?.collider?.hits?.(w3(o.x, o.y + y0, o.z), 1.5)), (b, o) => Rg.put(b, o.x - at[0], o.y, o.z - at[1], o.yaw));
@@ -156,7 +161,7 @@ export async function create(K, id = R.HOME) {
     const blow = some(side.guns, p, GUNS, 360); set(GUN, GUNS, blow, (b, o) => Rg.put(b, o.x - at[0], g(o), o.z - at[1], atan2(o.u, o.v)));
     // they run while nobody skis, from the start of the season to the middle of February
     mist.set(R.session(S.day, id) || S.day.m === 2 && S.day.d > 14 || S.day.m === 3 ? [] : blow, at[0], y0, at[1]);
-    set(NET, NETS, some(side.nets, p, NETS, 260), (b, o) => { const a = o.a, c = o.b; a.y ??= high(a.x, a.z); c.y ??= high(c.x, c.z); stretch(b, a, a.y - .1, c, c.y - .1); });
+    set(NET, NETS, some(side.nets, p, NETS, 260), (b, o) => { const a = o.a, c = o.b; a.y = high(a.x, a.z); c.y = high(c.x, c.z); stretch(b, a, a.y - .1, c, c.y - .1); });
   }
   /** a bone whose z runs from one point to another and is as long as the way between them */
   function stretch(b, a, ya, c, yb) { const o = b * 16, dx = c.x - a.x, dz = c.z - a.z, l = hypot(dx, dz) || 1; bones[o] = dz / l; bones[o + 1] = 0; bones[o + 2] = -dx / l; bones[o + 3] = 0; bones[o + 4] = 0; bones[o + 5] = 1; bones[o + 6] = 0; bones[o + 7] = 0; bones[o + 8] = dx; bones[o + 9] = yb - ya; bones[o + 10] = dz; bones[o + 11] = 0; bones[o + 12] = a.x - at[0]; bones[o + 13] = ya - y0; bones[o + 14] = a.z - at[1]; bones[o + 15] = 1; }

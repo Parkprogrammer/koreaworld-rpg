@@ -40,7 +40,8 @@ export function* paint(rings, pads, lamps, box) {
 export function createSlopes({ THREE, G }, D, pads, lamps) {
   const box = boxOf(D, pads), { n, size } = box; let data = null, tex = null, held = null, dead = false, lit = false, lit0 = null;
   // rows of light for the street light map, as street modules give them (app-ext/street-glow.js). They are read near the player only
-  const rows = lamps.map(l => [l.x, l.z, l.y ?? 0, '', 0, l.u, l.v, 1, 3, 5.2, true]);
+  // (index.js gives the row its height once the player is near)
+  const high = G().heightAt, rows = lamps.map(l => (l.row = [l.x, l.z, high(l.x, l.z) + 2.9, '', 0, l.u, l.v, 1, 3, 5.2, true]));
   const U = () => globalThis.__koopSea;
   function light(on) { const s = G().streetlights; if (!s || on === lit && s === lit0) return; lit = on; lit0 = s; if (on) (s.areaFronts ||= new Map()).set('ski', rows); else s.areaFronts?.delete('ski'); }
   return {

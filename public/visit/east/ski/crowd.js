@@ -121,7 +121,7 @@ export function createCrowd({ runs, lifts, rnd = Math.random }) {
         if (!open && o.queue.length && rnd() < dt * .4) { const a = o.queue.pop(); a.of.have--; gone(a); }
       }
       // the states of the rest, a few of them each time
-      for (let i = min(people.length, 60); i-- > 0;) { walk = (walk + 1) % people.length; turn(people[walk], open); if (!people.length) break; }
+      for (let i = min(people.length, 40); i-- > 0;) { walk = (walk + 1) % people.length; turn(people[walk], open); if (!people.length) break; }
     },
     /** where somebody is at second T. out: x, z, u, v (the way down or along the lift), sp: m/s, s, y: metres over the seat line when on a chair (else null) */
     at(a, out) {
