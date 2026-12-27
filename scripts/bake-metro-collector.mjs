@@ -71,7 +71,7 @@ export const METRO_DATA = ${JSON.stringify({ version: 1, lines: lineOut, station
 console.log(`[metro-collector] coverage ${[...cover].map(([id, c]) => id + ' ' + Math.round(c * 100) + '%').join(', ')}; dropped lines ${dropped.join(', ') || 'none'}`);
 console.log(`[metro-collector] ${stations.length} stations on ${lineOut.length} lines (${lineOut.map(l => l[2]).join(', ')}), ${stations.reduce((n, s) => n + s[3].length / 2, 0)} entrances, left out ${miss.length}: ${miss.join(', ')}`);
 if (process.argv.includes('--check')) {
-  const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+  const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8').replaceAll('\r\n', '\n') : '';
   if (cur !== body) { console.error('metro-data.js is stale: node scripts/bake-metro-collector.mjs'); process.exit(1); }
   console.log('metro-data.js OK');
 } else fs.writeFileSync(OUT, body);
