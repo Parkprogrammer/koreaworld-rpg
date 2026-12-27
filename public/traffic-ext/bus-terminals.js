@@ -4,29 +4,86 @@
 import { decode, provincesFor, tagPlaces } from './bus-terminals-core.js';
 
 const BASE = '../data/bus-terminals/';
-const read = f => fetch(new URL(BASE + f, import.meta.url)).then(r => (r.ok ? r.json() : null));
+const read = (f, signal) => fetch(new URL(BASE + f, import.meta.url), { signal }).then(r => r.ok ? r.json() : null);
+const INDEX = 'index';
 
-/** get(파일 이름) → Promise(JSON 또는 null). 시험에서는 파일을 읽는 함수를 넣는다 */
+/** get(filename, signal) resolves to a provincial page, the index, or null. */
 export function createTerminalPlaces(get = read) {
-  let index, asked = false, sets = new Map(), all = [], last = [];
-  const want = slug => {
-    if (sets.has(slug)) return;
-    sets.set(slug, null);
-    const ko = index.p.find(p => p[0] === slug)?.[1] || '';
-    get(slug + '.json').then(j => { if (j && sets.has(slug)) { sets.set(slug, decode(j, ko)); all = [...sets.values()].filter(Boolean).flat(); } }, () => sets.delete(slug));
-  };
+  const pages = new Map(), pending = new Map(), attempts = new Map();
+  let index, last, all;
+
+  function cancel(slug) {
+    const request = pending.get(slug);
+    if (request) {
+      pending.delete(slug);
+      clearTimeout(request.timer);
+      request.abort();
+    }
+    attempts.delete(slug);
+  }
+
+  // Retry only on another request for these destinations, never on a timer.
+  // A visit that ends while a file is decoding cannot overwrite a later one.
+  async function request(slug) {
+    const count = attempts.get(slug) || 0;
+    if (pending.has(slug) || count >= 2) return;
+    attempts.set(slug, count + 1);
+    const task = new AbortController();
+    pending.set(slug, task);
+    task.timer = setTimeout(() => {
+      if (pending.get(slug) === task) pending.delete(slug);
+      task.abort();
+    }, 6000);
+    task.timer.unref?.();
+    try {
+      const data = await get(slug + '.json', task.signal);
+      if (!data || pending.get(slug) !== task) return;
+      if (slug === INDEX) {
+        if (!Array.isArray(data.p)) return;
+        index = data;
+        if (last) prefetch(last);
+      } else {
+        const ko = index.p.find(p => p[0] === slug)?.[1] || '';
+        pages.set(slug, decode(data, ko));
+        all = null;
+      }
+    } catch {
+      // Keep the original, untagged destination selectable while offline.
+    } finally {
+      clearTimeout(task.timer);
+      if (pending.get(slug) === task) pending.delete(slug);
+    }
+  }
+
+  function release() {
+    last = all = null;
+    for (const slug of pending.keys()) cancel(slug);
+    pages.clear();
+    attempts.clear();
+  }
+
+  function prefetch(places) {
+    if (!places.length) return release();
+    last = places;
+    if (!index) return request(INDEX);
+    const needed = provincesFor(index, places);
+    for (const slug of pages.keys()) if (!needed.includes(slug)) {
+      pages.delete(slug);
+      all = null;
+    }
+    for (const slug of attempts.keys()) if (slug !== INDEX && !needed.includes(slug)) cancel(slug);
+    for (const slug of needed) if (!pages.get(slug)) request(slug);
+  }
   return {
-    /** 행선지 목록에 터미널을 붙여 돌려준다. 아직 받지 못한 시도는 받기 시작하고 이번에는 그대로 둔다 */
+    prefetch, release,
     tag(places) {
-      if (!places.length) return places;
-      last = places;
-      if (!asked) { asked = true; get('index.json').then(j => { index = j; if (j) for (const slug of provincesFor(j, last)) want(slug); }, () => { asked = false; }); }
-      if (!index) return places;
-      for (const slug of provincesFor(index, places)) want(slug);
+      prefetch(places);
+      if (!pages.size) return places;
+      // Preserve index order for ties across overlapping visits and
+      // out-of-order downloads. Flatten just once when opening the picker.
+      all ||= index.p.flatMap(([slug]) => pages.get(slug) || []);
       return all.length ? tagPlaces(places, all) : places;
     },
-    /** 받은 시도 파일을 놓는다 */
-    release() { if (sets.size) { sets = new Map(); all = []; } last = []; },
-    get loaded() { return [...sets].filter(([, v]) => v).map(([k]) => k); },
+    get loaded() { return [...pages.keys()]; },
   };
 }
