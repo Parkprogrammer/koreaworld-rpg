@@ -6,9 +6,9 @@ import { offlineGround } from './lib/offline-ground.mjs';
 import { approach } from './lib/landmark-walk.mjs';
 
 const id='cheongju-culture-factory';
-const {site,lm,load,walk,probe,ray}=await approach(id,45210,100970,5,4);
+const {site,lm,load,walk,probe,ray,citizen}=await approach(id,45210,100970,5,4);
 const source=JSON.parse(readFileSync('scripts/regional-landmarks/bespoke/'+id+'.json')).meta;
-for(const k of ['coll','plat','groundOffset'])assert.deepEqual(site[k],source[k]);
+for(const k of ['coll','plat','groundOffset','walkSlope','viewColl','viewWalls'])assert.deepEqual(site[k],source[k]);
 const detailed=[
     529,531,531,531,533,
     531,530,530,530,532,
@@ -18,6 +18,8 @@ const detailed=[
 const offline=await offlineGround(45210,100970,5,4);
 for(const grid of [detailed,offline,detailed]) {
   const stats=load(grid,grid===offline?71.541134:52.853499);
+  if(grid===detailed)for(const u of [-9.1,-5.56,-2.07])
+    for(const v of [16.975,17.16,17.3])citizen(u,v);
   for(const fps of [20,30])for(const run of [false,true]) {
     const trip=(a,b)=>{walk(a,b,run,fps);walk(b,a,run,fps);};
     const door=(x,u=x,z=19.83)=>trip([x,z,null],[u,16.96,u>=-9.61&&u<=-1.51 ? .47 : undefined]);

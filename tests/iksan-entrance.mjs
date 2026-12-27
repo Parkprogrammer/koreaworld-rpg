@@ -6,9 +6,9 @@ import { offlineGround } from './lib/offline-ground.mjs';
 import { approach } from './lib/landmark-walk.mjs';
 
 const id='iksan-jewelry-museum';
-const {site,lm,load,walk,probe,ray}=await approach(id,10920,174780,10,12);
+const {site,lm,load,walk,probe,ray,citizen}=await approach(id,10920,174780,10,12);
 const source=JSON.parse(readFileSync('scripts/patches/honam-overrides.json'))[id].meta;
-for(const k of ['coll','plat','ry','yOff','groundOffset'])
+for(const k of ['coll','plat','ry','yOff','groundOffset','walkSlope','viewColl','viewWalls'])
   assert.deepEqual(site[k],source[k],'Rebuild '+k+' from the Honam patch');
 const detailed=[
     415,412,412,416,424,435,444,456,467,474,
@@ -30,6 +30,8 @@ const sides=[-32.36,-30.93,-29.41,-26.62,-22.21,-15.4];
 const bridge=[-27.8,-24.7,-21.65,-18,-15.43];
 for(const grid of [detailed,offline,detailed]) {
   const stats=load(grid,grid===offline?78.720046:51.935607);
+  if(grid===detailed)for(const u of [-25.625,-23.875,-22.125,-20.375])
+    for(const v of [35.49,36.75,38.8,39.3,40.1,41.3,42.5,43.7,44.1])citizen(u,v);
   for(const run of [false,true]) {
     const trip=(a,b)=>{walk(a,b,run);walk(b,a,run);};
     for(const x of doors)trip([x,49.3,null],[x,35.49,-3]);

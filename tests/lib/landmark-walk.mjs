@@ -22,7 +22,9 @@ export async function approach(id, x0, z0, nx, nz) {
   globalThis.document={createElement:()=>({getContext:()=>({
     fillRect(){},createLinearGradient:()=>({addColorStop(){}})
   })})};
-  const { createLandmarkManager }=await import('../../src/landmarks/index.js');
+  // Each approach serves one metadata record. A later venue in the same
+  // process must initialise its own record instead of reusing the first.
+  const {createLandmarkManager}=await import('../../src/landmarks/index.js?site='+id);
   const coll=new ChunkCollider();
   const lm=createLandmarkManager({scene:new Scene(),coll,hasTerrainAt:()=>true,heightAt,nearScale:()=>.6});
   const e=lm.get(id), c=Math.cos(e.ry), s=Math.sin(e.ry);
@@ -72,5 +74,13 @@ export async function approach(id, x0, z0, nx, nz) {
     stats.clear=Math.min(stats.clear,.21+ray(u,h+.21,v,0,1,0,low));
     stats.probes++;
   }
-  return {site,e,coll,lm,world,ray,heightAt,floor,load,walk,probe};
+  // A pedestrian on the bare approach can only use ground-level steps.
+  // Check the same height limit and radius as a nearby citizen.
+  function citizen(u,v) {
+    const [x,z]=world(u,v), terrain=heightAt(x,z);
+    const y=Math.max(terrain,lm.platformAt(x,z,terrain,2.55,true));
+    assert.ok(Math.abs(floor(x,z,terrain,2.55)-y)<.002,'Missing tread '+[id,u,v]);
+    assert.ok(!coll.push({x,z},.3,y+.5),'Blocked tread '+[id,u,v]);
+  }
+  return {site,e,coll,lm,world,ray,heightAt,floor,load,walk,probe,citizen};
 }

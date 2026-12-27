@@ -48,7 +48,10 @@ export function uecoWalk(site) {
   floor(strip(first,second),[round(h-stair.rise*stair.count),0,0]);
   // Retain the main walls and the closed lobby. A pedestrian on the raised
   // slabs clears their sides. A pedestrian below cannot enter the basement.
-  const coll = site.coll.slice(0,2);
+  // The door frames project 31 cm beyond the glass. Keep the two
+  // returns and the ceiling in the same rotated frame as the door.
+  const coll = [site.coll[0], {pts:box(-30,14,-60.91,-54.4).map(world),h:5.7}];
+  const viewColl = [0,1];
   for (const p of plat.slice(0,3)) coll.push({pts:p.pts,h:round(h-.25)});
   const barrier = ([u,v],[x,z],height=h+1.1,w=.07) => {
     const q = w/Math.hypot(x-u,z-v), du = (z-v)*q, dv = (u-x)*q;
@@ -59,10 +62,17 @@ export function uecoWalk(site) {
   for (const [p,q] of edges) barrier(p,q);
   for (const side of [-2,2]) barrier(stepPoint(0,side),stepPoint(length,side));
   for (const u of [walk.left,walk.right]) barrier([u,walk.start],[u,walk.end]);
-  for (const u of columns) barrier([u,-58.48],[u,-58.02],6.6,.23);
+  for (const u of columns) {
+    viewColl.push(coll.length);
+    barrier([u,-58.48],[u,-58.02],6.6,.23);
+  }
+  // The baked rotation cannot be expressed with an axis-aligned viewWall.
+  // Include the underside of the lights (-.65 m relative to the mesh).
+  viewColl.push(coll.length);
+  coll.push({pts:box(-31.5,15.5,-64.45,-58.04).map(world),h:6.94,low:6.055});
   // The ramp heel, unlike the middle of the hall, stays level with the
   // arriving road on both the overview and the detailed terrain.
-  return {...site,coll,plat,walkSlope:true,groundOffset:[56.6828086,-60.45,1.641688]};
+  return {...site,coll,plat,viewColl,walkSlope:true,groundOffset:[56.6828086,-60.45,1.641688]};
 }
 
 export function writeUecoWalk(file = new URL('../../../public/data/landmarks-meta.json',import.meta.url)) {
