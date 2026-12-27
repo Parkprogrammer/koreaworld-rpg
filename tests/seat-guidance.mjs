@@ -70,7 +70,7 @@ try{
   assert.match(hint.textContent,/사용 중/);
   globalThis.__i18n={on:true,tr};
   prompt.offer(choice.cls.sit,true,alternate,z);
-  assert.equal(hint.textContent,'8A · '+en['사용 중 · 빈자리 선택']);
+  assert.equal(hint.textContent,'8A / '+en['사용 중 / 빈자리 선택']);
   prompt.offer('일어나기',false,null,z);
   assert.ok(hint.hidden && !box.hidden);
   prompt.offer(undefined,true,null,undefined);
