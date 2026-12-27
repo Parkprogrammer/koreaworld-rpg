@@ -143,6 +143,7 @@ export function writePlants(mesh, plants, ox, oz, H) {
   const n = Math.min(plants.length, MOST);
   const M = mesh.instanceMatrix.array;
   const { aTint, aKind } = mesh.geometry.attributes;
+  const tint = aTint.array, kind = aKind.array;
   let lo = Infinity;
   let hi = -Infinity;
   for (let k = 0; k < n; k++) {
@@ -152,9 +153,21 @@ export function writePlants(mesh, plants, ox, oz, H) {
     const y = H(x, z);
     // a strip leans with the ground under its two ends
     const rise = single ? 0 : (H(x + c * l / 2, z - s * l / 2) - H(x - c * l / 2, z + s * l / 2)) / l;
-    M.set([c, rise, -s, 0, 0, stand.height, 0, 0, s, 0, c, 0, x - ox, y, z - oz, 1], k * 16);
-    aTint.array.set([...stand.plant, stand.droop ?? stand.wide], k * 4); // bodies need their width there
-    aKind.array.set([(single ? 1 : 0) + 2 * (stand.shape || 0), seed, l, reach], k * 4);
+    // This last step runs in one frame, even on low-end devices. Write
+    // directly to the reusable buffers instead of allocating arrays per row.
+    const m = k * 16, a = k * 4;
+    M[m] = c; M[m + 1] = rise; M[m + 2] = -s; M[m + 3] = 0;
+    M[m + 4] = 0; M[m + 5] = stand.height; M[m + 6] = 0; M[m + 7] = 0;
+    M[m + 8] = s; M[m + 9] = 0; M[m + 10] = c; M[m + 11] = 0;
+    M[m + 12] = x - ox; M[m + 13] = y; M[m + 14] = z - oz; M[m + 15] = 1;
+    tint[a] = stand.plant[0];
+    tint[a + 1] = stand.plant[1];
+    tint[a + 2] = stand.plant[2];
+    tint[a + 3] = stand.droop ?? stand.wide; // bodies need their width there
+    kind[a] = (single ? 1 : 0) + 2 * (stand.shape || 0);
+    kind[a + 1] = seed;
+    kind[a + 2] = l;
+    kind[a + 3] = reach;
     lo = Math.min(lo, y);
     hi = Math.max(hi, y);
   }
