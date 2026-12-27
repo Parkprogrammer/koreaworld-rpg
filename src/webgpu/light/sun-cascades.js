@@ -8,7 +8,7 @@ import { onlyCasters, projectCasters } from '../cull/casters.js';
 import { StillCasters } from '../cull/still-casters.js';
 
 // The two boxes nearest to the player keep the shadows of what stands still in a second map. A box then stays in place until
-// the view has gone on by a twelfth of its half width, and only what moves is drawn over a copy of the kept map.
+// the player has gone on by a twelfth of its half width, and only what moves is drawn over a copy of the kept map.
 const KEEP = 2, STAY = 1 / 12, WAIT = 9; // pictures before a change among the still things is taken up
 // Whether the light formula of a material gives nothing where its surface faces away from the sun. Skin, hair, plates and a
 // lacquer with waves of its own (their patches replace direct(), see ports/facade-patch.js) also use the sun behind it.
@@ -130,6 +130,13 @@ export class SunCascades extends ShadowNode {
   // While the city loads, materials are built before the first picture. They get the map that is filled later: one built
   // without it would have no sun shadow.
   setupRenderTarget(shadow, builder) { this.makeMap(builder.renderer); return { shadowMap: this.shadowMap, depthTexture: this.shadowMap.depthTexture }; }
+  // Leave a small overlap between altitude bands. Around 29 m a tiny
+  // change in ground height otherwise resizes every cascade on each frame.
+  scaleAt(height) {
+    const n = Math.log1p(height / 60) / Math.log(1.3);
+    if (this.band == null || Math.abs(n - this.band) > .62) this.band = Math.round(n);
+    return 1.3 ** this.band;
+  }
   // Where the middle of a box belongs, before it is moved to whole texels.
   middle() {
     const { light, view } = this, target = light.target.position;
@@ -179,7 +186,7 @@ export class SunCascades extends ShadowNode {
     const name = scene.name, override = scene.overrideMaterial, background = scene.background, clear = renderer.autoClear, hook = scene.onBeforeRender;
     // From the air the near boxes would hold nothing that is seen. Widen in steps, so they do not swim.
     const height = light.userData.shadowAltitude ?? Math.max(0, view.position.y - light.target.position.y);
-    const wide = 1.3 ** Math.round(Math.log(1 + height / 60) / Math.log(1.3));
+    const wide = this.scaleAt(height);
     map.scissorTest = true;
     if (this.keeps) this.keepStill(scene, across, m);
     renderer.autoClear = false;
@@ -228,8 +235,10 @@ export class SunCascades extends ShadowNode {
             fill(keptMap, this.wipe, o => still.has(o));
             scene.onBeforeRender = before; box.kept = this.tick; box.stamp = still.stamp;
           }
-          apart = still.city;
-          try { fill(map, this.copy, o => !still.has(o)); } finally { apart = false; }
+          // A box may still be waiting for its turn to refill. New casters
+          // draw live until that particular copy includes their version.
+          apart = still.city && still.cityStamp <= box.stamp;
+          try { fill(map, this.copy, o => !still.has(o, box.stamp)); } finally { apart = false; }
         }
         drawn++;
       }

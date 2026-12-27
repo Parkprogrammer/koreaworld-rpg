@@ -35,6 +35,7 @@ export function createStillShadow({ THREE, scene, sun, far, renderer, bits = 24 
   const gl = renderer.getContext?.(), props = renderer.properties, shadow = sun.shadow;
   if (!props?.get || !gl?.blitFramebuffer || !renderer.shadowMap?.render) return null;
   const light = new THREE.DirectionalLight(0, 0), kept = light.shadow, dir = new THREE.Vector3(), now3 = new THREE.Vector3();
+  const captured = new WeakMap();
   const held = { at: new THREE.Vector3(), from: new THREE.Vector3(), dir: new THREE.Vector3(), half: 0, size: 0 };
   let list = [], marks = new Map(), restless = new WeakMap(), changed = new WeakMap(), enabled = true, rest = 0, stale = true, looked = -1e9, drawn = -1e9, failed = false, off = [], count = 0, version;
   light.name = 'still-shadow';
@@ -96,6 +97,9 @@ export function createStillShadow({ THREE, scene, sun, far, renderer, bits = 24 
         light.updateMatrixWorld(); light.target.updateMatrixWorld();
         renderer.shadowMap.render([light], scene, globalThis.__game?.camera || kept.camera);
         drawn = now; stale = false; held.good = true; count++;
+        // A new tile or a mesh becoming visible can join the list between
+        // redraws. Only skip the exact version already present in the copy.
+        for (const o of list) captured.set(o, marks.get(o));
       }
       if (held.good) {
         const from = props.get(kept.map).__webglFramebuffer, to = props.get(shadow.map).__webglFramebuffer, w = shadow.map.width, h = shadow.map.height;
@@ -103,7 +107,10 @@ export function createStillShadow({ THREE, scene, sun, far, renderer, bits = 24 
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from);
         gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, to);
-        for (const o of list) if (marks.get(o) && o.castShadow) { o.castShadow = false; off.push(o); }
+        for (const o of list) {
+          const m = marks.get(o);
+          if (m && m === captured.get(o) && o.castShadow) { o.castShadow = false; off.push(o); }
+        }
       }
     }
     return viewport.call(this, face) || box;
