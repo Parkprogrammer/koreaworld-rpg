@@ -7,10 +7,13 @@ import { bespokeSites } from '../scripts/lib/bespoke-sites.mjs';
 import { lawnNodes } from '../scripts/lib/lawn-nodes.mjs';
 
 const { cfg:{pads} }=JSON.parse(readFileSync('public/data/korea-atlas.json'));
-const actual=new Set();
+const actual=new Map();
+function record(key) {
+  actual.set(key, (actual.get(key) || 0) + 1);
+}
 for (const [tx,tz,q,land,dem,,,level,paint=[]] of pads) {
-  for (const [offset,rise] of land) actual.add([tx,tz,q+offset,rise,+!!dem,level].join());
-  for (const [offset,kind] of paint) actual.add([tx,tz,q+offset,kind,'paint'].join());
+  for (const [offset,rise] of land) record([tx,tz,q+offset,rise,+!!dem,level].join());
+  for (const [offset,kind] of paint) record([tx,tz,q+offset,kind,'paint'].join());
 }
 const missing=new Set();
 let probes=0, edge=0;
@@ -25,7 +28,9 @@ for (const {hero,pads=[],lawn=[]} of bespokeSites()) {
         const key=[tx,tz,v*105+u,...(paint?[2,'paint']:[rise,+!!needsDem,level])];
         probes++;
         if (u===104 || v===104) edge++;
-        if (!actual.has(key.join())) missing.add(hero.id+' '+key.join());
+        const cell=key.join();
+        if (!actual.has(cell)) missing.add(hero.id+' '+cell);
+        else assert.equal(actual.get(cell),1,hero.id+' duplicate terrain copy '+cell);
       }
     }
   }

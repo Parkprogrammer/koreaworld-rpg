@@ -24,6 +24,12 @@ const tileCells = (nodes, id) => {
     if (i < 0 || j < 0 || i > 104 || j > 104) continue;
     tiles.has(key) || tiles.set(key, [tx, tz, []]); tiles.get(key)[2].push([j * 105 + i, rise]);
   }
+  // The first cell also selects the row to replace and the land/DEM test.
+  // Keep that anchor on an original cell when the extra border comes first.
+  for (const [, , cells] of tiles.values()) {
+    const i = cells.findIndex(([q]) => q % 105 < 104 && q < 104 * 105);
+    if (i > 0) cells.unshift(...cells.splice(i, 1));
+  }
   return [...tiles.values()];
 };
 const F = { ws: 'public/data/world-static.json', lm: 'public/data/landmarks-meta.json', tc: 'public/data/landmark-tree-clear.json', at: 'public/data/korea-atlas.json', en: 'public/i18n/en.json' };
