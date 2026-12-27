@@ -2,7 +2,7 @@
 
 지방 여행 수첩에서 권역을 고른 뒤 시군과 방문지 이름으로 찾거나 주제를 고릅니다. 시군별 도장에서 한 시군을 고르면 그곳을 지나는 코스가 나옵니다. 이웃 코스는 양쪽 시군 기록에 들어가지만 전체 도장은 하나입니다.
 
-Filter by district, stop, theme, remaining trips or the stamp book. A linked route counts in both districts but awards one stamp. The next target is restored by ID and stop index.
+Filter by district, stop, theme, remaining trips or the stamp book. A linked route counts in both districts but awards one stamp. The next target is restored by ID and stop index. New outings use passOutings so completing them never evicts a legacy passStamps entry.
 
 ## 형식 / Schema
 

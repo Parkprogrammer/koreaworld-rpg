@@ -179,7 +179,11 @@ try {
   }
   assert.deepEqual([seen.size,links.size,districts.size,visits,coordinates.size],[413,113,151,1352,1324]);
   assert.equal(pass.done.size,base.length+seen.size);
-  assert(pass.done.size<=500);
+  assert.deepEqual(live.saved.passStamps,base);
+  assert.deepEqual(live.saved.passOutings,[...seen]);
+  const full = Array.from({length:500},(_,i)=>'legacy-'+i);
+  const joined = context({passStamps:full,passOutings:[...seen]});
+  assert.deepEqual([...createPass(joined).done],[...full,...seen]);
   assert.deepEqual([...createPass(live).done],[...base,...seen]);
 
   const rows = packs.get(new URL(path+'outings/gw.json',import.meta.url).href);
@@ -191,9 +195,9 @@ try {
   for (let lap=0;lap<2;lap++) {
     assert(limited.start(category,route));
     for (const s of route.stops) assert(limited.step(...toXZ(s[2],s[3])));
-    assert.equal(overflow.saved.passStamps.length,500);
-    assert.equal(overflow.saved.passStamps[0],'old-21');
-    assert.equal(overflow.saved.passStamps.at(-1),route.id);
+    assert.equal(overflow.saved.passStamps.length,520);
+    assert(limited.done.has('old-20'));
+    assert.deepEqual(overflow.saved.passOutings,[route.id]);
   }
 
   for (const id of [null,42,'xx-invalid','gw-../../foo','gw-한글','gw-'+('a'.repeat(57))]) {
