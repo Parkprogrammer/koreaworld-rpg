@@ -171,6 +171,10 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     }
     return results;
   };
+  let guide;
+  // 17차: 영어 화면의 이름은 사전이나 로마자로, 로마자로만 읽은 이름은 '(한국어)'를 함께 (사용자 규칙). 이미 옮긴 글은 다시 옮기지 않게 translate=no
+  const enN = (s, sub) => { const x = I(); if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s); return `<span translate="no">${esc(sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(p => x.name(p, 'place')).join(', ') : x.name(s, 'place'))}</span>`; };
+  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: dist(i).toFixed(1) });
   let pendingTrails, disposeTrails;
   const trailText = (ko, en) => doc.documentElement?.lang === 'en' ? en : ko;
   const trailLabel = () => trailText('걷기와 자전거 코스', 'Walking and cycling routes');
@@ -213,10 +217,6 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       onToast?.(trailText('자료를 불러오지 못했어요.', "Couldn't load the data."), true);
     }
   }
-  let guide;
-  // 17차: 영어 화면의 이름은 사전이나 로마자로, 로마자로만 읽은 이름은 '(한국어)'를 함께 (사용자 규칙). 이미 옮긴 글은 다시 옮기지 않게 translate=no
-  const enN = (s, sub) => { const x = I(); if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s); return `<span translate="no">${esc(sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(p => x.name(p, 'place')).join(', ') : x.name(s, 'place'))}</span>`; };
-  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: dist(i).toFixed(1) });
   function previewRow(row) {
     if (op) globalThis.window?.__game?.screens?.search(row, vw.indexOf(row));
   }
@@ -234,9 +234,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!e && q[1]) for (const place of nom) appendUnique(vw, place);
     if (ai >= vw.length) ai = 0;
     const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${enN(j[0])}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
-    ls.innerHTML = (q || tab !== 'a' ? trailEntry(q) : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '서울 명소') + trailEntry(q) + nav(KOREA_QUICK_JUMPS, 'k', '수도권, 전국', ' class=kr', '<button data-region=menu>지역 탐색</button>') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>' + (hereNorth() ? '<button data-tour=gallery>입체 전시</button>' : '')))
+    ls.innerHTML = (q || tab !== 'a' ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '수도권, 전국', ' class=kr', '<button data-region=menu>지역 탐색</button>') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>' + (hereNorth() ? '<button data-tour=gallery>입체 전시</button>' : '')))
       + (e && !e.ok ? `<div><b>${ds.oob}</b></div>`
-        : vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
+        : trailEntry(q) + (vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : '')));
     previewRow(vw[ai]);
     return e;
   };
@@ -246,10 +246,10 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     regionRequest = null;
   }
   async function region(action, typing = false) {
-    pendingTrails = null;
     const previous = guide?.retryBase ?? guide;
     leaveRegion();
     clearTimeout(nt);
+    pendingTrails = null;
     ++rid;
     ai = 0;
     ls.scrollTop = 0;
@@ -311,9 +311,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     ls.querySelector?.('[aria-pressed=true],[data-tour=open]')?.focus({preventScroll:true});
   }
   const upd = () => {
-    pendingTrails = null;
     if (regionRequest) return region('names', true);
     guide=null;
+    pendingTrails = null;
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
     map.destinations?.(q);
