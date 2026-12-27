@@ -228,7 +228,7 @@ cd.tick(busanC.spots[0].x, busanC.spots[0].z); const hv = cd.hint(); assert.ok(!
 // The phone can arrive or be cancelled while the next discovery owns the map.
 {
   mem.clear();
-  const map = {}, trip = createCityDiscovery({ G: { map }, toXZ });
+  const map = {}, G = { map }, trip = createCityDiscovery({ G, toXZ });
   const city = trip.core.cities.find(c => c.id === '경기 고양시');
   const site = city.spots.find(s => s.name.includes('KINTEX'));
   const pin = { x: site.x, z: site.z, label: site.name };
@@ -279,7 +279,7 @@ cd.tick(busanC.spots[0].x, busanC.spots[0].z); const hv = cd.hint(); assert.ok(!
 
   const { createPass } = await import('../public/journey/regional-pass/progress.js');
   const { routes } = await import('../public/journey/regional-pass/trails.js');
-  const pass = createPass({ saved: {}, save() {}, map: () => map, toXZ, english: () => false });
+  const pass = createPass({ saved: {}, save() {}, map: () => G.map, toXZ, english: () => false });
   for (const original of [pin, manual]) {
     map.phoneGoal = pin; map.dest = original;
     borrow(); pass.start('trails', routes[0]);
@@ -289,5 +289,64 @@ cd.tick(busanC.spots[0].x, busanC.spots[0].z); const hv = cd.hint(); assert.ok(!
   borrow(); trip.startTour('부산'); map.dest = manual;
   trip.tick(0, 0); trip.stopTour();
   assert.equal(map.dest, manual, 'a new mark during overlapping activities wins');
+
+  // Importing a save must also update a tour covered by the regional pass.
+  const { encode } = await import('../public/journey/save-code.js');
+  const other = trip.tour.tours.find(t => t.id !== '부산');
+  for (const active of [null, { id: other.id, got: [] }]) {
+    trip.startTour('부산');
+    pass.start('trails', routes[0]);
+    const cover = map.dest;
+    const code = await encode({ tour: { active, done: {} } });
+    assert.ok((await trip.importCode(code, 'replace')).ok);
+    assert.equal(map.dest, cover);
+    pass.stop();
+    if (active) {
+      assert.equal(trip.tour.active.id, active.id);
+      assert.equal(map.dest.label, trip.tour.next().stop.name);
+    } else {
+      assert.equal(trip.tour.active, null);
+      assert.equal(map.dest, manual);
+    }
+    trip.stopTour();
+    assert.equal(map.dest, manual);
+  }
+
+  // A non-explicit update must release the original map before it looks
+  // at the next one. A matching label on the new map can be a manual pin.
+  map.dest = map.phoneGoal = pin;
+  trip.startTour('부산');
+  const oldTour = map.dest, custom = { ...oldTour };
+  G.map = { dest: custom };
+  trip.checkTour(0, 0);
+  assert.equal(map.dest, pin);
+  assert.equal(G.map.dest, custom);
+  trip.stopTour();
+  assert.equal(G.map.dest, custom);
+
+  G.map = map;
+  trip.startTour('부산');
+  pass.start('trails', routes[0]);
+  const passMarker = map.dest;
+  G.map = {};
+  map.phoneGoal = null;
+  trip.checkTour(0, 0);
+  assert.equal(map.dest, passMarker);
+  assert.equal(G.map.dest.label, trip.tour.next().stop.name);
+  pass.stop();
+  assert.equal(map.dest, null, 'the old map cannot restore a cancelled phone goal');
+  trip.stopTour();
+  assert.equal(G.map.dest, null, 'the new map has no prior destination');
+
+  G.map = map;
+  map.dest = manual;
+  pass.start('trails', routes[0]);
+  const oldMarker = map.dest, inherited = G.map = { dest: oldMarker };
+  pass.point();
+  assert.equal(map.dest, manual);
+  assert.equal(inherited.dest.label, oldMarker.label);
+  assert.notEqual(inherited.dest, oldMarker);
+  pass.stop();
+  assert.equal(inherited.dest, null, 'a copied temporary pin is not an independent choice');
 }
 console.log(`[PASS] city discovery: ${CITY_DATA.cities.length} cities, ${spotIds.size} spots, arrive/find/complete/save`);

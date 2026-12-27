@@ -4,18 +4,18 @@ export const reach = 120;
 export function createPass({ saved, save, map, toXZ, toast, english }) {
   const done = new Set(Array.isArray(saved.passStamps)
     ? saved.passStamps.filter(id => typeof id === 'string').slice(-500) : []);
-  let active = null, marker = null;
+  let active = null, savedPin = null;
   const label = stop => stop[english() ? 1 : 0];
   function release() {
-    releasePin(map(), marker);
-    marker = null;
+    releasePin(savedPin);
+    savedPin = null;
   }
   function point(force = false) {
     if (!active) return;
     const m = map();
     if (!m) return;
     const { x, z, stop } = active;
-    marker = setPin(m, marker, { x, z, label:label(stop) }, force);
+    savedPin = setPin(m, savedPin, { x, z, label:label(stop) }, force);
   }
   function target(category, route, index) {
     const stop = route.stops[index];
