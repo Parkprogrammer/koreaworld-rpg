@@ -48,6 +48,7 @@ export function countryEnv(env, get, farm) {
   farm.then(d => { regions = d; }, () => {});
   const more = {
     villages,
+    get countyReady() { return regions != null; },
     county: (x, z) => regions && regionAt(regions, x, z),
     get day() { return koreanTime().day; },
     get hour() { return koreanTime().hour; },
