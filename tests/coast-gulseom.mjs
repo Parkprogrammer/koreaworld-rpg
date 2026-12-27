@@ -1,6 +1,8 @@
 // Standalone verification of the Gulseom cliff and its 10 m terrain inset.
 import assert from 'node:assert/strict';
 import * as THREE from '../src/three-ns.js';
+import { seaMap, N } from '../public/nature/sea.js';
+import { bindRock, grid } from '../public/coast/rock.js';
 import { model } from '../public/coast/steel.js';
 import { X, Z, paint } from '../public/coast/deungdaeseom.js';
 import { gulGround, gulRock } from '../public/coast/gulseom.js';
@@ -21,7 +23,7 @@ import { gulGround, gulRock } from '../public/coast/gulseom.js';
     } else if (c[i]===3) {
       assert.equal(h[i],0); sea++;
     } else {
-      assert.ok(c[i]===12 && h[i]>=0);
+      assert.ok(c[i]===6 && h[i]>=0);
       stone++;
     }
   }
@@ -35,6 +37,22 @@ import { gulGround, gulRock } from '../public/coast/gulseom.js';
   const again=h.slice();
   apply();
   assert.deepEqual(h,again);
+  // This narrow channel touches both islands. Keep open water in it
+  // without the pale shoal the sea shader uses at a sandy beach.
+  function coverAt(x,z) {
+    const i=(x-x0)/10, j=(z-z0)/10;
+    return i<0 || j<0 || i>=n || j>=n || cover[j*n+i]===1 ? 3 : cover[j*n+i];
+  }
+  const coast=seaMap(X,Z,coverAt,()=>1);
+  let part;
+  do part=coast.next(); while (!part.done);
+  const { data, box }=part.value;
+  for (const [x,z] of [[189600,274610],[189620,274600],[189640,274590]]) {
+    const o=4*((z-box[1])/10*N+(x-box[0])/10);
+    assert.equal(coverAt(x,z),3);
+    assert.equal(data[o+3],255);
+    assert.equal(data[o+2],0);
+  }
 }
 
 const kit=model(THREE,X,Z);
@@ -70,6 +88,42 @@ assert.ok(seams.size===52 && [...seams.values()].every(y=>y<0),'open only below 
 
 for(const p of [[0,0],[6,-23],[-43,-84],[64,-88]]) assert.equal(gulGround(...p),null);
 const cast=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
+// The first visit starts on the unloaded terrain (149.4 m). The second
+// one can arrive at sea level. The model, not a constant, sets the feet.
+{
+  const site={x:X,z:Z}, kr={};
+  const data={pos:position.array,indices,y:0,rock:grid(g)};
+  function visitor() {
+    const pos={x:X+34,z:Z-99,y:149.4};
+    return {pos,mode:'walk',onGround:true,vy:0,tpFrom:[0,0,1,'search',pos.x,pos.z]};
+  }
+  function load(st) {
+    const off=bindRock(kr,site,data,st);
+    off();
+    assert.equal(kr.rockAt,undefined);
+  }
+  for (const from of [149.4,0]) {
+    const st=visitor();
+    st.pos.y=from; load(st);
+    assert.ok(Math.abs(st.pos.y-68)<.001);
+    st.pos.y=0; load(st);
+    assert.equal(st.pos.y,0,'never lift the same visitor twice');
+  }
+  for (const change of [{mode:'fly'},{onGround:false,vy:-3},{vy:4},{seat:{}},{metro:{}}]) {
+    const st=Object.assign(visitor(),change);
+    load(st);
+    assert.equal(st.pos.y,149.4);
+  }
+  const moved=visitor();
+  moved.pos.x+=.1;
+  load(moved);
+  assert.equal(moved.pos.y,149.4);
+  const sea=visitor();
+  sea.pos.x=sea.tpFrom[4]=X; sea.pos.z=sea.tpFrom[5]=Z-21; sea.pos.y=0;
+  load(sea);
+  assert.equal(sea.pos.y,0);
+}
+
 mesh.updateMatrixWorld(true);
 function below(u,v) {
   cast.ray.origin.set(X+u,100,Z+v);

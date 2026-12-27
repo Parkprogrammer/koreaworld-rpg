@@ -42,6 +42,8 @@ export const sections = [
 // The 10 m terrain lattice must stay underneath the finer cliff mesh.
 // Keep sea between here and the next islet. No tree seeds on the bare rock.
 export function paint(x0, z0, n, cell, heights, cover) {
+  // Cover 6 is exposed stone. Cover 12 becomes sand in the open sea
+  // map and would leave a shallow beach between these cliffs.
   // The fast tile can retain trees and coarse infill between the two
   // islets. Clear this open water even when the shore layer is missing.
   // Stop short of the southern point of Songgotseom to the north.
@@ -51,7 +53,7 @@ export function paint(x0, z0, n, cell, heights, cover) {
       const x=x0+i*cell-X, z=z0+j*cell-Z;
       const q=j*n+i, gul=gulGround(x,z);
       heights[q]=gul??0;
-      cover[q]=gul==null ? 3 : 12;
+      cover[q]=gul==null ? 3 : 6;
       if (gul!=null) continue;
       const u=x*C+z*S, v=z*C-x*S;
       if (v < -69 || v > 57 || u < -14 || u > 57) continue;
@@ -65,7 +67,7 @@ export function paint(x0, z0, n, cell, heights, cover) {
       if (d < -13) continue;
       const inset = min((u-left-4)/(pick(3)-left), (right-u-5)/(right-pick(4)),1);
       heights[q] = max(0,min(d*1.5,pick(5)*inset-5));
-      cover[q] = d > 3.4 ? 12 : 3;
+      cover[q] = d > 3.4 ? 6 : 3;
     }
   }
 }

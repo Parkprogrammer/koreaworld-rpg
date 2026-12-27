@@ -46,7 +46,7 @@ export function install(THREE, scene, g, site, data, joinLine, bindRock) {
   try {
     clear = joinLine ? joinLine(THREE, scene, site, data, draw)
       : draw(THREE, scene, site, data, site.id === 'line' ? [site.section] : null);
-    if (data.rock) off = bindRock?.(g.streamer.korea, site, data);
+    if (data.rock) off = bindRock?.(g.streamer.korea, site, data, g.st);
   } catch (error) { clear?.(); detach(); throw error; }
   return leaving => {
     if (!clear) return;

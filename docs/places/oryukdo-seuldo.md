@@ -14,6 +14,8 @@
 
 굴섬의 높이는 [한국민족문화대백과사전](https://encykorea.aks.ac.kr/Article/E0038203)의 68m를 따랐습니다. 정상의 평면 위치와 암벽 경사, 식생 범위는 추정했습니다. 입구 위치가 불분명한 굴은 만들지 않았습니다.
 
+먼 곳에서 굴섬을 찍고 바로 이동하면 바위가 도착할 때 발 높이를 한 번 맞춥니다. 이동하거나 점프한 뒤에는 다시 맞추지 않습니다. 두 섬의 바위는 암석으로 분류해 물길에 모래톱이 생기지 않게 했습니다.
+
 ## 울산 동구 슬도
 
 35.478158253, 129.431013447의 등대에 서쪽이나 북동쪽 계단으로 오릅니다. 아래쪽 관람층을 한 바퀴 돌 수 있습니다. 위쪽 등롱과 실내는 닫혀 있습니다. 섬 북쪽 연결교는 이번 작업에 포함하지 않았습니다.
@@ -25,6 +27,8 @@
 Oryukdo reuses the existing opaque lighthouse GLB. The local scenery worker joins its indexed parts to the cliff geometry and keeps a byte of roughness per vertex for the painted steel, masonry and glazing. No GLB bytes are fetched by this module outside the approach. The island uses one draw from 880 m, released beyond 1,005 m. At Seuldo the octagonal tower and two facing flights use one draw from 430 m, released beyond 555 m. Metro entry cancels pending visits and removes the plates and walls.
 
 At Oryukdo the game puts a direct arrival onto the landing even if the water appeared first. A subsequent swim under the landing stays under it. The walking test checks the visible tread at the middle and end of each flight, both sets of guards and removal of the worker buffers.
+
+A visitor still standing at the exact map destination gets the rock height once. The temporary distant terrain can put the visitor either above or below that surface. Both islands use the exposed stone cover so the sea map keeps the channel free of sand.
 
 Gulseom shares the station draw. Its 10 m terrain samples remain below the rock. In range, feet and camera use the same triangle heights as the renderer. The worker partitions the rock face indices into 5 m squares. Leaving the site drops this index and removes its height and cover queries. The station and its landings keep their own clearance so a swimmer can pass below them.
 

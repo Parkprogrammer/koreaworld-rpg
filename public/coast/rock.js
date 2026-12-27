@@ -66,9 +66,26 @@ export function surface(site, { pos:p, indices:ix, y, rock:{left,near,w,h,bins} 
   };
 }
 
+// A distant map arrival can start on a temporary hill far above the
+// island. Apply the rock height once, only at the requested point. A
+// rebuild or a later dive at the same coordinates must not undo a jump.
+const settled = new WeakSet();
+function settleRock(st, sample) {
+  const trip=st?.tpFrom;
+  if (!trip || settled.has(trip)) return;
+  const y=sample(trip[4],trip[5]);
+  if (y==null) return;
+  settled.add(trip);
+  const p=st.pos;
+  if (st.mode!=='walk' || st.seat || st.metro || !st.onGround || st.vy>0 ||
+      !p || p.x!==trip[4] || p.z!==trip[5]) return;
+  p.y=y;
+  st.vy=0;
+}
+
 // Adjacent rock groups may arrive in either order. Drop even the dispatch
 // function after the last visit. Nothing here runs in the rest of Korea.
-export function bindRock(kr, site, data) {
+export function bindRock(kr, site, data, st) {
   if (!kr) return;
   const sample = surface(site,data);
   if (!kr.rockAt) {
@@ -83,6 +100,7 @@ export function bindRock(kr, site, data) {
     kr.rockAt=rockAt;
   }
   const group=kr.rockAt, list=group.samples;
+  settleRock(st, sample);
   list.push(sample);
   return () => {
     const i=list.indexOf(sample);

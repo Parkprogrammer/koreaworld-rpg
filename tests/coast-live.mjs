@@ -393,7 +393,10 @@ if (parentPort) {
     const islandLight=[35.091417,129.126833];
     const kr=g.streamer.korea={};
     along(islandLight,red,881); await expect();
-    go(...islandLight); await expect('oryukdo');
+    pos.set(189639.395355,149.4,274528.45885);
+    g.st.tpFrom=arrival(); tick(); await expect('oryukdo');
+    assert.ok(Math.abs(pos.y-68)<.001,'a direct arrival waits for the rock');
+    g.st.tpFrom=null;
     const firstLight=scene.children[0];
     assert.ok(Math.abs(kr.rockAt(189639.395355,274528.45885)-68)<.001);
     assert.ok(firstLight.geometry.getAttribute('aRoughness'));

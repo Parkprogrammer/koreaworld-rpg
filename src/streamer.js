@@ -249,7 +249,7 @@ export function settleBankTrees(built, hasTile=getCachedT, elevation=readH, cove
 }
 
 export function coverAt(x, z) {
-  if (_kr?.rockAt?.(x,z) != null) return 12;
+  if (_kr?.rockAt?.(x,z) != null) return 6;
   if (z < -11000 && _kr?.north?.deck?.(x,z) != null) return 0;
   const t = getCachedT(x, z);
   if (t) { const i = Mr((x - t.x0) / t.cell), j = Mr((z - t.z0) / t.cell); if (i >= 0 && j >= 0 && i < t.n && j < t.n) return t.cover[j * t.n + i]; }
