@@ -565,7 +565,7 @@ if(seaK>.001&&seaS.x>-20.&&seaS.x<6.){
   sandK=max(sandK,(1.-S(.03,.07,max(off.x,off.y)))*S(.35,.7,seaS.z)*(1.-S(1.8,3.,vTrW.y)));
 }
 if(uSand.w>.5)beach=uSand.rgb;
-if(uSea[4].w>.5&&seaK>.001){vec4 fl=flatAt(vTrW.xz);ebb=S(.02,.2,fl.w)*(1.-S(.86,1.,uSea[4].x));}
+if(uSea[4].w>.5&&seaK>.001){vec4 fl=flatAt(vTrW.xz);ebb=S(.02,.2,fl.w)*S(-.04,.08,1.-fl.x-uSea[4].x)*(1.-S(.86,1.,uSea[4].x));}
 if(sandK>.001){
   vec2 l=vTrL.xz;
   float px=length(fwidth(l)),inland=seaK>.001?-seaS.x:30.,close=1.-S(.05,.2,px),fine=1.-S(.012,.05,px);
