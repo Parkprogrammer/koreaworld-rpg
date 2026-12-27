@@ -79,9 +79,11 @@ function mount(g, { id, x, z }, { walls, floors, axis, y }) {
           // The pond can load before the Tri-bowl plates. At Pier 5 the
           // first tile may be water. Lift only as far as the quay there,
           // never to a flight of stairs above the visitor.
+          // The Udo plinth is closed to the ground. Its seaward rim
+          // stands up to 3.67 m above the sampled cliff on a late visit.
           // The single layer of paddies may cover up to 3.73 m of slope.
           // At the tower keep this below the gap to the next turn.
-          const step = id === 'darang' || id === 'wolmi' ? 4
+          const step = id === 'darang' || id === 'wolmi' || id === 'udo-light' ? 4
             : id === 'jangtae' || id === 'tribowl' ? 2.1 : 1.2;
           const from = Math.max(p.y, g.heightAt(p.x, p.z));
           const limit = id === 'shrimp' ? Math.max(from + step, y) : from + step;

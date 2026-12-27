@@ -162,6 +162,25 @@ if (parentPort) {
     g.st.metro={}; tick(); gone();
     assert.equal(benchPush(-.48),0);
     g.st.metro=null;
+    // A sculpture can have only walls. A terrace has an extra floor owner.
+    for (const [id, a, b, range] of [
+      ['gagwonsa', 36.835157, 127.19688, 340],
+      ['udo-light', 33.49295, 126.966, 420],
+    ]) {
+      const center=[a,b];
+      along(center,red,range+1); await expect();
+      along(center,red,range-1); await expect(id);
+      const model=scene.children[0];
+      assert.ok(owner.extra.length);
+      assert.equal(owner.solids.list.length,id==='udo-light' ? 1 : 0);
+      along(center,red,range+124); await expect(id);
+      assert.equal(scene.children[0],model);
+      along(center,red,range+126); await expect(); gone();
+      go(a,b); await expect(id);
+      assert.notEqual(scene.children[0],model);
+      g.st.metro={}; tick(); gone();
+      g.st.metro=null;
+    }
     for (const [id,lat,lon,r] of [
       ['jangtae',36.217786,127.337302,520],
       ['darang',34.72738328,127.895978292,635],
