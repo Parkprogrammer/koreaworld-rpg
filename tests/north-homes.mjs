@@ -267,6 +267,26 @@ for(const resource of [m.geometry,m.material])resource.addEventListener('dispose
 film.dispose();
 assert.equal(releases,2);
 assert.equal(field.children.length,0);
+// A plain roof, the red porch next door and an unrelated outline
+// are sent to the same village worker. Keep window locations stable.
+{
+  const path=new URL('../public/app-ext/north-ryonpho.js',import.meta.url).href;
+  for(const [pts,roof,colour,h] of [
+    [[48794.859375,-248012.265625,48794.96875,-248003.6875,48811.078125,-248003.859375,48810.96875,-248012.453125],0,14,6],
+    [[48832.984375,-248011.390625,48833.09375,-248002.78125,48849.28125,-248002.96875,48849.1875,-248011.578125],1,6,6.5],
+  ]){
+    const near=await build(true,roof,colour,pts,2,h,'near',path);
+    const mid=await build(true,roof,colour,pts,2,h,'mid',path);
+    assert.deepEqual(mid.wall,near.wall);
+    assert(!mid.det && !mid.coll);
+    assert.equal(near.coll.length,1);
+    assert.equal(near.coll[0].win,10);
+    assert.ok(near.det.idx.length+near.wall.idx.length<3*1200);
+    const p=pts.map((n,j)=>j%2?n:n+152);
+    assert.deepEqual(await build(true,roof,colour,p,2,h,'near',path),
+      await build(true,roof,colour,p,2,h));
+  }
+}
 // Both render distances use the same main shell. Test a packed
 // footprint and its neighbour in the same worker to catch leakage.
 {
@@ -286,6 +306,96 @@ assert.equal(field.children.length,0);
     assert.deepEqual(await build(true,1,1,pts,2,9,'near',lane),await build(true,1,1,pts,2,9));
   }
   assert.ok(det.idx.length+wall.idx.length<3*1710);
+}
+// A crown and a pair of long ribs on the tall apartment building
+// on Chongbong Street. Their shape must survive the detail switch.
+{
+  const street=new URL('../public/app-ext/north-samjiyon.js',import.meta.url).href;
+  const p=[118475.671875,-469729.234375,118492.90625,-469726.484375,
+    118497.28125,-469750.5625,118480.046875,-469753.3125];
+  const near=await build(true,0,14,p,1,46.5,'near',street);
+  const mid=await build(true,0,14,p,1,46.5,'mid',street);
+  assert.deepEqual(mid.wall,near.wall);
+  assert.ok(!mid.det && !mid.coll);
+  assert.equal(near.coll[0].win,336);
+  assert.equal(near.coll[0].top,46.5);
+  const ribs=[new Set(),new Set()];
+  for(let i=0;i<mid.wall.pos.length;i+=3){
+    const [x,y,z]=mid.wall.pos.subarray(i,i+3);
+    const a=(x-118486.48)*.984+(z+469739.9)*.179;
+    if(Math.abs(a)>9.47 && y>5 && y<44)ribs[+(a>0)].add(y);
+  }
+  for(const levels of ribs)assert.ok(levels.size>20);
+  assert.ok(near.wall.idx.length+near.det.idx.length<3*3200);
+  // A dining room sits under the ten-storey block in the same cell.
+  // Its lettering can disappear with distance but its wall may not.
+  const cafe=[
+    118434.953125,-469706.421875,118440.421875,-469705.59375,118439.53125,-469700.5625,
+    118451.265625,-469698.765625,118452.140625,-469703.8125,118457.796875,-469702.9375,
+    118460.296875,-469717.203125,118452.671875,-469718.359375,118453.25,-469721.71875,
+    118445.46875,-469722.90625,118444.890625,-469719.5625,118437.4375,-469720.6875,
+  ];
+  const low=await build(true,0,6,cafe,1,31,'mid',street);
+  const full=await build(true,0,6,cafe,1,31,'near',street);
+  assert.deepEqual(full.wall,low.wall);
+  assert.equal(full.coll[0].win,288);
+  const copy=structuredClone(full.coll);
+  const [edge,width]=copy.frontages.get(copy[0].pts);
+  assert.equal(edge,8);
+  assert.ok(width>2.63 && width<3.56);
+  const south=[
+    118431.5625,-469598.671875,118434.34375,-469598.21875,118433.8125,-469595.390625,
+    118447.453125,-469593.171875,118447.984375,-469595.96875,118455.84375,-469594.703125,
+    118458.75,-469610.359375,118450.90625,-469611.640625,118451.4375,-469614.484375,
+    118437.78125,-469616.71875,118437.25,-469613.875,118434.46875,-469614.328125,
+  ];
+  const tower=await build(true,0,7,south,1,40.5,'near',street);
+  assert.equal(tower.coll[0].win,288);
+  assert.deepEqual(tower.wall,(await build(true,0,7,south,1,40.5,'mid',street)).wall);
+  assert.ok(!tower.coll.frontages);
+  let tris=0,bytes=0;
+  for(const {wall,det} of [near,tower,full])for(const mesh of [wall,det]){
+    tris+=mesh.idx.length/3;
+    for(const field of Object.values(mesh))bytes+=field.byteLength||0;
+  }
+  assert.ok(tris<10700 && bytes<1170000);
+  // The corner building, one of the four-storey houses and the low
+  // restaurant each use a different roof and retain the mapped perimeter.
+  const octagon=[
+    118384.515625,-469706.078125,118387.359375,-469701.53125,118392.796875,-469700.203125,
+    118397.640625,-469702.859375,118399.0625,-469707.953125,118396.21875,-469712.5,
+    118390.78125,-469713.84375,118385.9375,-469711.171875,
+  ];
+  const flats=[
+    118517.546875,-469682.515625,118521.453125,-469682,118521.296875,-469680.9375,
+    118534.484375,-469679.21875,118534.640625,-469680.296875,118538.078125,-469679.859375,
+    118540.578125,-469696.796875,118537.140625,-469697.234375,118537.28125,-469698.1875,
+    118524.09375,-469699.890625,118523.96875,-469698.953125,118520.046875,-469699.453125,
+  ];
+  const meal=[
+    118544.96875,-469688.21875,118550.390625,-469687.546875,118550.203125,-469686.203125,
+    118560.90625,-469684.875,118561.09375,-469686.203125,118566.671875,-469685.515625,
+    118568.140625,-469695.734375,118562.546875,-469696.421875,118562.90625,-469698.921875,
+    118552.203125,-469700.25,118551.84375,-469697.765625,118546.421875,-469698.453125,
+  ];
+  for(const [outline,kind,h,count,roof] of [[octagon,2,6.5,16,1],[flats,0,12.5,81,2],[meal,2,6.5,23,1]]){
+    const close=await build(true,roof,6,outline,kind,h,'near',street);
+    const far=await build(true,roof,6,outline,kind,h,'mid',street);
+    assert.deepEqual(close.wall,far.wall);
+    assert.ok(!far.det && !far.coll);
+    const home=close.coll[0];
+    assert.equal(home.win,count);
+    assert.equal(home.top,h);
+    const original=await build(true,roof,6,outline,kind,h);
+    assert.deepEqual(home.pts,original.coll[0].pts);
+    assert.ok(home.ridge[4]>1 && home.ridge[4]<1.8 && home.ridge[6]>4);
+    assert.ok(close.wall.idx.length+close.det.idx.length<3*2360);
+    if(outline===meal)assert.equal(close.coll.frontages.get(home.pts)[0],8);
+    else assert.ok(!close.coll.frontages);
+  }
+  for(const [p1,h] of [[p,31],[p.map((a,i)=>i%2?a:a-50),46.5]]){
+    assert.deepEqual(await build(true,0,14,p1,1,h,'near',street),await build(true,0,14,p1,1,h));
+  }
 }
 assert.deepEqual(await build(false),before,'regional worker must not alter the Seoul build');
 delete globalThis.self;
