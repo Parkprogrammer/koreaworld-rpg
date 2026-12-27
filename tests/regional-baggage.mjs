@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { Group, Vector3 } from '../src/three-ns.js';
-import { airports } from '../public/airports/layout.js';
+import { airports, local } from '../public/airports/layout.js';
 import { hubOf } from '../public/airports/hub-flights.js';
-import { boarding } from '../public/airports/boarding.js';
+import { boarding, jetX, elbow } from '../public/airports/boarding.js';
+import { seats } from '../public/airports/cabin.js';
 import { passengerTrip, period, closes } from '../public/airports/service.js';
 import { regionalCheckIn } from '../public/airports/check-in.js';
 import { kioskX, kioskZ } from '../public/airports/kiosk.js';
@@ -86,7 +87,7 @@ function depart(from, dest, bagTag, previous) {
   const ride = passengerTrip(st, from, gate, run, toast, clock, undefined, undefined, bagTag);
   st.airRide = ride;
   const t = ride.route.target;
-  const stand = { t, d: t.door, extend() {} };
+  const stand = { t, d: t.door+jetX, extend() {} };
   const arrival = boarding(dest, [stand], () => true, () => {}, clock);
   const scene = new Group(), velocity = new Vector3();
   function step(dt, airport = arrival) {
@@ -113,7 +114,12 @@ function depart(from, dest, bagTag, previous) {
   const pass = { bag: 'sent', tag, stage: 3, seat: '14A' };
   const { st, ride, step, messages } = depart(gimpo, yeosu, null, pass);
   assert.equal(st.airTrip, pass, 'hub departure keeps the counter-issued ticket');
+  const finalSeat=seats.find(seat=>seat.label==='22D');
+  assert.ok(ride.seats.choose(finalSeat));
+  ride.seats.release();
   step(ride.route.duration + 1);
+  const [,z]=local(ride.route.target,st.pos.x,st.pos.z);
+  assert.ok(Math.abs(z-elbow+finalSeat.z)<.001,'disembark beside the last seat, even after standing up');
   assert.equal(st.airTrip, null);
   assert.match(messages.at(-1), /부친 가방/);
 }

@@ -10,9 +10,9 @@ const earlier=(time,key,other,who)=>time<other || time===other && String(key)<St
 // or the world player to these network coordinates.
 export function seatPlan(st,room,run,time,toast){
   const net={room,x:0,y:0,z:0,yaw:0}, occupied=new Map();
-  let mine=null,ground;
+  let mine=null,ground,lastSeat;
   function take(seat){
-    mine=seat;net.x=id(seat);
+    mine=seat;lastSeat=seat;net.x=id(seat);
     net.z=Math.round(Math.min(5000,Math.max(-120,time.now()/1000-run.at))*100)/100;
     ground?.place(seat);
     return seat;
@@ -43,6 +43,7 @@ export function seatPlan(st,room,run,time,toast){
   const plan={
     net,refresh,release,nearest,
     get mine(){return mine;},
+    get lastSeat(){return lastSeat;},
     dock(place){ground=place;},
     depart(spot){
       ground?.dispose();ground=null;

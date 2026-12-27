@@ -286,10 +286,17 @@ function checkGate(a,model,s) {
   assert.ok(!st.airRide && target.boarding.inside);
   assert.ok(Math.abs(p.y-dest.y-sill)<.01);
   assert.equal(st.mode,'walk');
-  const [ex,ez]=point(trip.route.target,trip.route.target.door,elbow);
-  const prev=p.clone();
-  p.set(ex,p.y,ez);
-  target.boarding.walk(p,prev.x,prev.z,st,noop,.1);
+  const door=trip.route.target;
+  const [landedX,landedZ]=local(door,p.x,p.z);
+  assert.ok(Math.abs(landedX-door.door-jetX)<.001);
+  assert.ok(Math.abs(landedZ-elbow+(door.hub?0:rowAt(23)))<.001);
+  for(const offset of [jetX,0]){
+    const [ex,ez]=point(door,door.door+offset,elbow);
+    const prev=p.clone();
+    p.set(ex,p.y,ez);
+    target.boarding.walk(p,prev.x,prev.z,st,noop,.1);
+    assert.ok(Math.hypot(p.x-ex,p.z-ez)<.001);
+  }
   assert.ok(!target.boarding.booking,'disembarking does not rebook the arrival flight');
   target.dispose();coll.airport=gate;
   atTime(2*period+10);
@@ -303,7 +310,9 @@ function checkGate(a,model,s) {
   assert.ok(!gate.booking && !st.airRide && Math.abs(at()[1]+11)<.01,'late passenger returns to lounge');
   gate.clear();
   if(a.code==='RSU') {
-    // The scheduled destination above varies. Exercise a known regional arrival.
+    // This independent walk-up arrival has no seat. A previous hub flight
+    // may still have its ticket while waiting for the baggage carousel.
+    st.airTrip=null;
     assert.ok(gate.reserve(t,0));
     gate.arrive(t,st,noop);
     const messages=[], notify=text=>messages.push(text);

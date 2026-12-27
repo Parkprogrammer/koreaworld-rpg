@@ -1,7 +1,7 @@
 import {cabinPrompt,seatPlan,targetSeat} from './seats.js';
 import {settleTicket} from './seat-allocation.js';
 import {scanSeconds,beltSeconds} from './checkpoint.js';
-import {cabinLength,aisle} from './cabin.js';
+import {cabinLength,aisle,seats as cabinSeats} from './cabin.js';
 import {clock,schedule,standSchedule,departure,passengerTrip,itinerary,flightRoom,terminalSlot} from './service.js';
 import {local, point} from './layout.js';
 import {showArrivalGuide} from './arrival-guide.js';
@@ -208,6 +208,9 @@ export function boarding(field,stands,ready,detach,time=clock) {
       // than snagging them on the frame when they round the bend.
       if(x+dx<-1 && dx<0 && x>=jetX+1 && Math.abs(z-elbow)<1.04)
         z+=clamp(elbow-z,dx*.5,-dx*.5);
+      // At the forward stop the aisle extends slightly beyond the door.
+      if(arrival && dx>0 && x<jetX+1 && Math.abs(z-elbow)<.5)
+        z+=clamp(elbow-z,-dx*.5,dx*.5);
       if(dz<0 && z<=elbow && Math.abs(x-jetX)<.48)
         x+=clamp(jetX-x,dz,-dz);
       if(dz>0 && z<elbow+1.5 && Math.abs(x)<1.06)
@@ -234,6 +237,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
       arrival=false;
     }
     if(k>=23 && z<23)st.camPitch=.02;
+    if(arrival && k<elbow-.5 && z>=elbow-.5 && x<jetX+1)
+      toast(sign('앞쪽 출입문에서 탑승교로 나가세요.'));
     if(!arrival && k>elbow+4 && z<=elbow+4)toast(sign('← 왼쪽 기내 입구'));
     if(!arrival && d-t.door>jetX+1 && x<=jetX+1)
       toast(sign('탑승 완료. 기다리면 자동으로 출발합니다.'));
@@ -342,12 +347,20 @@ export function boarding(field,stands,ready,detach,time=clock) {
     passenger=st;ticket=st.tpFrom;
     screened=arrival=st.hallEye=st.onGround=true;
     checking=beltSeconds;
-    [st.pos.x,st.pos.z]=point(t,inside.d,elbow);
+    const label=!t.hub&&st.airTrip?.seat;
+    const row=label&&cabinSeats.find(s=>s.label===label);
+    [st.pos.x,st.pos.z]=point(t,inside.d,elbow-(row?.z||0));
     st.pos.y=field.y+sill;
-    st.camPitch=.02;st.camYaw=t.ry-Math.PI/2;
+    st.camPitch=row ? .08 : .02;
+    st.camYaw=row?t.ry+Math.PI:t.ry-Math.PI/2;
+    if(row){st.yaw=t.ry;st.walkPhase=0;st.vy=0;}
     // An ordinary airport hands a checked suitcase back on arrival. The big terminals have their own belts.
     const bag=!t.hub&&st.airTrip?.bag==='sent';
     if(!t.hub)st.airTrip=null;
+    if(row){
+      toast(sign(bag?'부친 가방을 받았습니다. 통로를 따라 기내 앞쪽으로 이동하세요.':'도착했습니다. 통로를 따라 기내 앞쪽으로 이동하세요.'));
+      return;
+    }
     toast(sign(bag?'도착했습니다. 부친 가방도 함께 받았습니다. 출구로 이동하세요.':'도착했습니다. 탑승교를 건너 출구로 이동하세요.'));
   }
   function update(p) {

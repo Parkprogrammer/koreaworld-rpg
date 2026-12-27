@@ -244,6 +244,8 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
   let elapsed=0, aircraft,pose=route.pose(0),stage,angle=pose.yaw+.87;
   let captain, lost=0, exit=false;
   const end=(arriving=false)=>{
+    // A passenger can switch seats and then stand again before arrival.
+    if(arriving&&!route.target.hub&&trip&&trip===st.airTrip&&seats.lastSeat)trip.seat=seats.lastSeat.label;
     seats.close();
     aircraft?.removeFromParent();
     // The destination consumes the pass on a normal arrival. A cancelled
