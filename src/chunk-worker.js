@@ -34,7 +34,11 @@ function polyBB(P, ax = 1, az = 0) {
 // Browser workers fetch survey geometry only when the first Han tile arrives.
 let survey;
 const loadSurvey=async()=>survey??=await import(/* @vite-ignore */ new URL('./survey-surface.js', import.meta.url));
-if(import.meta.url.startsWith('file:'))await loadSurvey();
+// Node map tools need synchronous decoding. Keep the browser module graph
+// free of top-level await and fetch the survey only when the tile needs it.
+if (!import.meta.env?.PROD && globalThis.process?.getBuiltinModule && import.meta.url.startsWith('file:')) {
+  survey = process.getBuiltinModule('node:module').createRequire(import.meta.url)('./survey-surface.js');
+}
 const precise=(x,z,local)=>survey?.has(activeTiles,x,z,local);
 const surveyed=(x,z)=>precise(x,z,1);
 function sampleT(t, x, z, cov, cl) {

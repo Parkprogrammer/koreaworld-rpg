@@ -8,7 +8,11 @@ export async function prepareSurvey(buf) {
   if (buf && buf.byteLength <= 16 + new DataView(buf.buffer || buf,buf.byteOffset || 0).getUint16(12,true) ** 2 * 3) return;
   survey = await import(/* @vite-ignore */ new URL('./survey-surface.js', import.meta.url));
 }
-if (import.meta.url.startsWith('file:')) await prepareSurvey();
+// Node map tools need synchronous decoding. Keep the browser module graph
+// free of top-level await and fetch the survey only when the tile needs it.
+if (!import.meta.env?.PROD && globalThis.process?.getBuiltinModule && import.meta.url.startsWith('file:')) {
+  survey = process.getBuiltinModule('node:module').createRequire(import.meta.url)('./survey-surface.js');
+}
 export const fineHeight = (tile,x,z,local) => tile.fine ? survey.fineHeight(tile,x,z,local) : undefined;
 export const decodeMeter = (...args) => survey.decodeMeter(...args);
 
