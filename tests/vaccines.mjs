@@ -32,6 +32,10 @@ for (const id of ['covid', 'pneumo', 'hpv', 'zoster', 'child']) assert.equal(vac
 
 // 횟수와 간격
 const take = (id, who, day) => { assert.ok(vaccineShown(VAX[id], who, day), id + day); return vaccinePaid(VAX[id], who, day).next; };
+const leapPatient = { id: 'leap', age: 30 };
+assert.equal(take('tdap', leapPatient, '2028-02-29'), '2038-03-01');
+assert.equal(vaccineShown(VAX.tdap, leapPatient, '2038-02-28'), false);
+assert.equal(vaccineShown(VAX.tdap, leapPatient, '2038-03-01'), true);
 const old = { id: 'old', age: 70 };
 assert.equal(take('flu', old, DEC), '2027-09-21'); assert.ok(!vaccineShown(VAX.flu, old, JAN)); assert.ok(vaccineShown(VAX.flu, old, '2027-10-20'));
 assert.equal(take('pneumo', old, DEC), null); assert.ok(!vaccineShown(VAX.pneumo, { ...old, age: 71 }, JAN), '평생 한 번');

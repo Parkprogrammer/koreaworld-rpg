@@ -7,7 +7,12 @@ const table = o => o && typeof o === 'object' && !Array.isArray(o), DAY = /^\d{4
 const read = () => { try { const o = JSON.parse(localStorage.getItem(VAX_KEY)); return table(o) ? o : {}; } catch { return {}; } };
 const idOf = name => Object.keys(VAX).find(k => VAX[k] === name);
 const logOf = (all, who, id) => { const r = table(all[who]) && all[who][id]; return Array.isArray(r) && r[0] > 0 && DAY.test(r[1]) && DAY.test(r[2]) ? r : null; };
-const laterYear = (day, n) => `${+day.slice(0, 4) + n}${day.slice(4)}`;
+const laterYear = (day, n) => {
+  const year = +day.slice(0, 4) + n;
+  // Preserve the first eligible day when February 29 does not exist.
+  if (day.endsWith('-02-29') && new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 2) return `${year}-03-01`;
+  return `${year}${day.slice(4)}`;
+};
 /** 다음에 맞을 수 있는 첫날. 다 맞았으면 Infinity, 바로 맞을 수 있으면 '' */
 export function nextDay(id, log, age, today) {
   if (!log) return '';
