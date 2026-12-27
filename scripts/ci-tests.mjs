@@ -342,6 +342,8 @@ const owners = [
   // New apartment estates: their registry, the columns in shader and relief, their roofs, and the towers they stand for.
   [/^(?:data\/new-estate-walls\.json|scripts\/add-estate-walls\.mjs|scripts\/lib\/regional-new-estates\.json|public\/chunks\/c_|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|public\/structs\/roof-gear\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['estate-walls']],
   [/^(?:data\/(?:new-estate-walls|estate-gate-looks)\.json|scripts\/add-estate-gates\.mjs|scripts\/lib\/regional-new-estates\.json|public\/chunks\/(?:c_|manifest)|public\/data\/(?:estate-gates|building-colors)\.json|public\/props-ext\/(?:estate-gates|sign-extras)\.js)/, ['estate-gates']],
+  // 한강공원 나들목 통로: 지도 선, 도로 구조물, 땅 높이, 입구를 막던 작은 지붕
+  [/^(?:scripts\/(?:(?:add|pick)-park-passages|hide-passage-buildings|refit-underpasses|lib\/han-ground)\.mjs|data\/(?:hangang\/park-passages|roads\/park-passage-links)\.json|public\/data\/road-structures\.bin|public\/structs\/road-structs\.js)$/, ['park-passages', 'road-structures', 'river-paths']],
   [/^(?:scripts\/(?:(?:add|fetch)-river-paths|paint-stream-terraces|lib\/river-water)\.mjs|data\/roads\/river-paths\.json|public\/chunks\/(?:c_|height_|manifest)|public\/structs\/road-paint\.js|src\/streamer\.js)/, ['river-paths']],
   [/^(?:scripts\/add-estate-(?:paths|gates)\.mjs|public\/chunks\/(?:c_|manifest)|public\/data\/(?:estate-gates|building-colors)\.json|public\/props-ext\/estate-gates\.js|public\/structs\/road-(?:paint|structs)\.js)/, ['estate-paths']],
   // Ordinary buildings round Pangyo Station: the building tile, their walls and the lots without stalls.

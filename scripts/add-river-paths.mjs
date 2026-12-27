@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * add-river-paths.mjs: the cycle paths and footpaths of data/roads/river-paths.json, river-paths-more.json and park-cycleways.json (OpenStreetMap, ODbL) on the river banks of Seoul.
+ * add-river-paths.mjs: the cycle paths and footpaths of data/roads/river-paths.json, river-paths-more.json, park-cycleways.json and park-passage-links.json (OpenStreetMap, ODbL) on the river banks of Seoul.
  *
  * Problem: the chunks hold about half of the paths beside Dorimcheon, Yangjaecheon and other streams, and a cycle path looked the same as a footpath.
  *   1. A ground path (class 7, 2.6 m) that runs along a cycle path of the map becomes 3.1 m wide, a one-way path (a pair of them, 3 to 4 m apart) 2.1 m.
@@ -46,7 +46,7 @@ const lines = () => {
     },
   };
 };
-const map = ['river-paths', 'river-paths-more', 'park-cycleways'].flatMap(f => json(`data/roads/${f}.json`).ways).map(([kind, ...v]) => { const p = v.slice(); for (let i = 2; i < p.length; i++) p[i] += p[i - 2]; return { kind, p: p.map(q => q / 10) }; });
+const map = ['river-paths', 'river-paths-more', 'park-cycleways', 'park-passage-links'].flatMap(f => json(`data/roads/${f}.json`).ways.map(w => [w, f === 'park-passage-links'])).map(([[kind, ...v], link]) => { const p = v.slice(); for (let i = 2; i < p.length; i++) p[i] += p[i - 2]; return { kind, link, p: p.map(q => q / 10) }; });
 const cycle = lines(), foot = lines(), ways = lines(), streets = lines();
 for (const w of map) (w.kind ? cycle : foot).add(w.p, 0);
 const sample = (p, step) => {
@@ -93,11 +93,11 @@ for (const kind of [1, 0]) for (const w of map) {
     if (water.cover(x, z) === 3 || walled(x, z, half + .3) || streets.near(x, z, undefined, undefined, (d, t) => d < t + half + .3).d < Infinity) return false;
     const n = S[i + 1] || S[i - 1]; return !n || abs(water.height(n[0], n[1]) - water.height(x, z)) <= STEEP * max(1, hypot(n[0] - x, n[1] - z));
   });
-  const free = S.map(([x, z], i) => open[i] && ways.near(x, z).d > APART), runs = [];
+  const free = S.map(([x, z], i) => open[i] && (w.link || ways.near(x, z).d > APART)), runs = []; // the way to a passage reaches the path it leads to
   for (let i = 0; i < S.length; i++) {
     if (!free[i]) continue;
     let a = i, b = i; while (b + 1 < S.length && free[b + 1]) b++; i = b;
-    const length = (b - a) * STEP; if (length < SHORT) continue;
+    const length = (b - a) * STEP; if (length < (w.link ? STEP : SHORT)) continue;
     // on to the way it leaves or joins
     for (let k = 0; k < 2 && a > 0 && open[a - 1]; k++) a--; for (let k = 0; k < 2 && b + 1 < S.length && open[b + 1]; k++) b++;
     runs.push(thin(S.slice(a, b + 1).map(([x, z]) => [round(x * 10) / 10, round(z * 10) / 10])));

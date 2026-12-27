@@ -65,10 +65,11 @@ for (let k = 0; k < items.length; k++) {
   for (let j = k + 1; items[j]?.type === 5 || items[j]?.type === 3 && cuts.includes(items[j]); j++) if (items[j].type === 5) drop.add(items[j]); // no hole is left in the ground over it
   console.log(`[underpasses] road ${ends.map(e => e.map(round))}: floor ${min(...Y).toFixed(1)}, ground above ${min(...g).toFixed(1)} to ${max(...g).toFixed(1)}, ramps up to ${(steep * 100).toFixed(1)}%`);
 }
+const OWN = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/hangang/park-passages.json'), 'utf8')).passages.map(p => p.name)); // add-park-passages.mjs
 const out = []; let moved = roads;
 for (let k = 0; k < items.length; k++) {
   let it = items[k]; if (drop.has(it)) continue; out.push(it);
-  if (it.type !== 8 || it.nm === '망원지하보도') continue;
+  if (it.type !== 8 || it.nm === '망원지하보도' || OWN.has(it.nm)) continue;
   const P = resample(it.P), d = along(P), L = d.at(-1), g = P.map(p => ht(...p)), old = along(it.P), gate = /나들목/.test(it.nm);
   const was = d.map(s => { let j = 1; while (j < old.length - 1 && old[j] < s) j++; return it.Y[j - 1] + (it.Y[j] - it.Y[j - 1]) * (s - old[j - 1]) / (old[j] - old[j - 1]); });
   const cover = max(...g.map((h, i) => h - was[i])), off = max(abs(g[0] - it.Y[0]), abs(g.at(-1) - it.Y.at(-1)));

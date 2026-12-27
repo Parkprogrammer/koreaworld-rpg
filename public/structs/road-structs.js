@@ -1475,7 +1475,8 @@ function build(items, ch, [B, ways], rg) {
   if (ch.tx===15 && ch.tz===7 && han[18]) cheongdamJoin(B,han[18]);
   // 땅 위 차도(동네길 이상, 교량 제외) 위에는 육교 기둥을 세우지 않는다
   const onGround = (x, z, pad) => ways.some(r => r.c <= 4 && !r.b && r.pts.some((p, i) => i && segD(x, z, r.pts[i - 1], p) < r.w * .5 + pad));
-  const cx0 = ch.tx * 500, cz0 = ch.tz * 500, inCh = p => p[0] >= cx0 && p[0] < cx0 + 500 && p[1] >= cz0 && p[1] < cz0 + 500;
+  const cx0 = ch.tx * 500, cz0 = ch.tz * 500, south = cx0 === -1e4 && cz0 === 500 ? 440 : cz0; // Yeomgang passage: tile -20,0 has no data of its own
+  const inCh = p => p[0] >= cx0 && p[0] < cx0 + 500 && p[1] >= south && p[1] < cz0 + 500;
   const mine = items.filter(it => it.x1>=cx0-110 && it.x0<=cx0+610 &&
     it.z1>=cz0-110 && it.z0<=cz0+610 && polyD(cx0 + 250, cz0 + 250, it.P) < 360); // 긴 터널은 점이 멀어도 경로가 지나가면 포함
   const out = [];
