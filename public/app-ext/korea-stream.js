@@ -51,6 +51,8 @@ const WOLJI_DROP = [[198429.5, 192206], [198358.7, 192098.9]];
 // four Wolmi stations and the Sihwa tower and culture centre. Test after
 // combining both maps. The ship straddles a 5 m deduplication boundary.
 const COAST_DROP = [
+  // Both tiles of the keeper's house at Udo have this point inside.
+  [-1078, 451999],
   [-25635.55, 24505.98], [-25630.69, 24512.82], [-25592.52, 25075.58],
   [-31892, 10105], [-32884.1, 10022.3], [-32809.33, 10019.38], [-33423.6, 9890.2], [-33578.2, 10665.4],
   [-32539.5, 28128.72], [-32528.87, 28179.8], [-32535.86, 28146.79],
