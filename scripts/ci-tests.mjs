@@ -586,6 +586,7 @@ const owners = [
   [/^public\/nature\/(?:jeju(?:-[a-z]+)?|canola-field|kit|index)\.js$/, ['jeju-rocks', 'nature-details']],
   [/^public\/(?:app-ext\/crags\.js|data\/nature\/crags-\w+\.json)$/, ['regional-crags', 'app-ext-modules']],
   [/^(?:public\/nature\/museom-ground\.js|scripts\/lib\/north-gyeongbuk\/museom\.mjs|public\/models\/heroes\/folk-yeongju-museom-village\.glb)$/, ['regional-museom', 'nature-details']],
+  [/^(?:scripts\/lib\/r4-north\/yeongju-link\.mjs|public\/models\/heroes\/yeongju-station-link\.glb)$/, ['regional-yeongju-link']],
   [/^public\/nature\/mudeung-(?:ground|columns)\.js$/, ['regional-mudeung', 'nature-details']],
   [/^public\/(?:(?:app-ext\/hyeongje-ground|nature\/(?:maisan-ground|sanbang-ground|rock-domes|index))\.js|data\/nature\/(?:maisan|sanbangsan)\.json)$/, ['regional-maisan', 'regional-sanbangsan', 'regional-hallasan', 'regional-ulsanbawi', 'regional-hyeongjeseom', 'nature-details']],
   [/^public\/(?:nature\/halla-ground\.js|data\/nature\/(?:halla-ground|hallasan-rock)\.json)$/, ['regional-hallasan', 'nature-details']],

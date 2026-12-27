@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3405,
-  "layer2Assets": 3300,
+  "totalAssets": 3406,
+  "layer2Assets": 3301,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -62831,16 +62831,16 @@
     {
       "path": "models/heroes/station-branch-yeongju.glb",
       "watermarkId": "models/heroes/station-branch-yeongju.glb",
-      "sha256": "7059fcdba18bf4607d922ed5505ee13d13fefab74d7cb4f22a3de7fd42245361",
+      "sha256": "ef53c9ea853d8cc47da84cb6f7c698d7a6bff237a322f0f0bb57d9e0f1eca6f3",
       "bytes": 167120,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 680,
-      "matchedBits": 648,
-      "matchRate": 0.952941,
-      "zScore": 23.6225,
+      "geomBits": 693,
+      "matchedBits": 661,
+      "matchRate": 0.953824,
+      "zScore": 23.8937,
       "tris": 5144,
       "quantTransforms": [
         {
@@ -70321,6 +70321,35 @@
       "matchRate": 1,
       "zScore": 34.7131,
       "tris": 12548
+    },
+    {
+      "path": "models/heroes/yeongju-station-link.glb",
+      "watermarkId": "models/heroes/yeongju-station-link.glb",
+      "sha256": "4e4e58783793a9e6d8d8341e3124a6743db54cbda6fd611542276bf78a1df7de",
+      "bytes": 225560,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1108,
+      "matchedBits": 922,
+      "matchRate": 0.83213,
+      "zScore": 22.111,
+      "tris": 6532,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/yeongju-suksusa-flagpole-supports.glb",

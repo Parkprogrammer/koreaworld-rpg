@@ -10,6 +10,7 @@ export const MODELS = {
   'garden-yecheon-choganjeong': 'choganjeong',
   'pavilion-yecheon-seonmongdae': 'seonmongdae',
   'station-branch-yeongju': 'yeongju-station',
+  'yeongju-station-link': 'yeongju-link',
   'ruin-uiseong-bingsansaji': 'bingsansa',
   'folk-seongju-hangae-village': 'hangae',
 };
