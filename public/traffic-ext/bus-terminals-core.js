@@ -10,17 +10,39 @@ export const FLAG = { added: 1, tago: 2 };
 /** 고속버스 행선지와 터미널을 같은 곳으로 보는 거리(m). 구울 때 길가로 옮긴 자리와 터미널 건물 사이 */
 export const REACH = 1500;
 
+// Integer metre coordinates on the game map. Keep Z in a single stride.
+export const kerbKey = (x, z) => Number.isSafeInteger(x) && Number.isInteger(z) && Math.abs(z) < 500000 && Math.abs(x) < 500000
+  ? (x * 1000000 + z).toString(36) : null;
+const roadside = new WeakMap();
 /** 시도 파일 → [{ name, x, z, type, prov, county, added, tago, coach, bus, nos, also, service }] */
 export function decode(file, prov = '') {
-  return file.t.map(([name, x, z, type, c, flags, coach, bus, nos, also = []]) => ({
+  const rows = file.t.map(([name, x, z, type, c, flags, coach, bus, nos, also = []]) => ({
     name, x, z, type: TYPES[type] || '', prov, county: file.c[c] || '', added: !!(flags & FLAG.added), tago: !!(flags & FLAG.tago),
     coach, bus, nos, also, service: coach.length ? 'coach' : bus ? 'bus' : 'none',
   }));
+  // The loader flattens province arrays. Keep w (kerb coordinates → district)
+  // on one row per file so it is released along with the loaded terminals.
+  if (file.w && rows.length) roadside.set(rows[0], file.w);
+  return rows;
+}
+
+// Thirty occupied cells per page fit in one integer. Only for the exact
+// destinations in the baked coach index, never for general proximity queries.
+export function kerbCell({ x, z }, [x0, z0, x1, z1]) {
+  if (x < x0 || z < z0 || x > x1 || z > z1) return 0;
+  return 1 << (Math.floor((x - x0) * 6 / (x1 - x0 + 1)) + 6 * Math.floor((z - z0) * 5 / (z1 - z0 + 1)));
 }
 
 /** 점 [{ x, z }]들 둘레에 터미널이 있을 수 있는 시도의 파일 이름들 */
 export function provincesFor(index, points, pad = REACH) {
-  return index.p.filter(([, , , , x0, z0, x1, z1]) => points.some(p => p.x >= x0 - pad && p.x <= x1 + pad && p.z >= z0 - pad && p.z <= z1 + pad)).map(p => p[0]);
+  const destinations = pad === REACH && points.every(p => typeof p.name === 'string');
+  return index.p.filter(([, , , , x0, z0, x1, z1, coach]) => {
+    if (destinations && Array.isArray(coach)) {
+      if (!coach.length) return false;
+      if (Number.isInteger(coach[4])) return points.some(p => coach[4] & kerbCell(p, coach));
+    }
+    return points.some(p => p.x >= x0 - pad && p.x <= x1 + pad && p.z >= z0 - pad && p.z <= z1 + pad);
+  }).map(p => p[0]);
 }
 
 /** 가장 가까운 터미널 (r m 안, 없으면 null). ok(t): 고를 조건 */
@@ -38,7 +60,19 @@ export const wordsOf = t => [t.name, ...t.also, t.prov, t.county].filter(Boolean
 
 /** 행선지 목록에 터미널을 붙인다: 맞는 터미널이 있으면 { ...place, terminal, words } */
 export function tagPlaces(places, terminals) {
-  return places.map(p => { const t = terminalOf(terminals, p); return t ? { ...p, terminal: t, words: wordsOf(t) } : p; });
+  let pages;
+  return places.map(p => {
+    const t = terminalOf(terminals, p);
+    if (t) return { ...p, terminal: t, words: wordsOf(t) };
+    if (!pages) {
+      pages = [];
+      for (const row of terminals) if (roadside.has(row)) pages.push(roadside.get(row));
+    }
+    const key = kerbKey(p.x, p.z);
+    if (key === null) return p;
+    for (const page of pages) if (typeof page[key] === 'string') return { ...p, words: page[key] };
+    return p;
+  });
 }
 
 /** 시도마다 [시도, 전, 지금] 과 합계 */
