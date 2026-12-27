@@ -40,6 +40,7 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Regional passenger train times and station list (`data/transit/regional-trains.json`, `public/data/regional-trains.json`, `public/data/small-stations.json`, `public/korea/tt_*.json`): Korail timetable via Mikołaj Kuranowski's GTFS feed
   (https://github.com/MKuranowski/KorailGTFS) and korean-train-stats (https://github.com/Bttlbmb/korean-train-stats), CC BY 4.0, reduced and re-cut into tiles. The routes follow
   OpenStreetMap tracks (`data/transit/korea-rail-tracks.json`, (c) OpenStreetMap contributors, ODbL-1.0).
+- Water works, sewage works, concrete plants and rice mills outside Seoul (`public/data/country/works.json`): names and rough places from the national bus stops (Korea Transportation Safety Authority, data.go.kr, no restriction on use) and OpenStreetMap via Overture Maps (ODbL-1.0); the ground beside a stop from OpenStreetMap and V-World building tiles and ESA WorldCover 2021 (CC BY 4.0). Which yard or building it is, is estimated
 - Bus terminal list (`data/bus/terminals/upstream.tsv`, `public/data/bus-terminals/`): places and names (c) OpenStreetMap contributors (ODbL-1.0), taken from
   [iseohyun/transit](https://github.com/iseohyun/transit) `countries/kr/bus/terminals.json` at commit `7e18f771f700eee5c8331ecd2150be90a9c7b597` (OSM extract of 2026-12-17).
   Express and intercity terminal ids in that file come from the Ministry of Land, Infrastructure and Transport TAGO bus information (KOGL Type 1).
@@ -56,6 +57,9 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Overhead power lines and towers (`data/energy/power-metro.json`, `public/data/power/`, `public/data/power-grid.json`): (c) OpenStreetMap contributors (ODbL-1.0),
   through Overture Maps (Seoul area) and the extract in PyPSA-KR (https://github.com/RogerKwak/PyPSA-KR, rest of the country).
   송전탑과 송전선: OpenStreetMap 기여자 (ODbL-1.0), Overture Maps(수도권)와 PyPSA-KR 추출본(그 밖의 전국).
+- Electric substations outside Seoul (`data/energy/substations-osm.json`, `public/data/country/substations.json`): (c) OpenStreetMap contributors (ODbL-1.0), through the extract in
+  PyPSA-KR (https://github.com/RogerKwak/PyPSA-KR). Reduced to places and ends of lines; size, direction and layout of the yards are estimated.
+  서울 밖 변전소: OpenStreetMap 기여자 (ODbL-1.0), PyPSA-KR 추출본. 자리와 송전선 끝만 추렸고 크기, 방향, 배치는 추정.
 - Power plants (`data/energy/power-plants-wri.csv`, `public/data/energy/power-plants.json`): Global Energy Observatory, Google, KTH Royal Institute of Technology in Stockholm,
   Enipedia, World Resources Institute. 2019. Global Power Plant Database. Published on Resource Watch and Google Earth Engine. Version 1.3.0 (June 2021), CC BY 4.0
   (https://github.com/wri/global-power-plant-database, commit 7a91cfb). Changed: only the South Korean lines are kept, solar and wind entries are left out, and a province is added by estimate.

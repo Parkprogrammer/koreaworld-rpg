@@ -635,7 +635,8 @@ const owners = [
   [/^(?:data\/shaders\/streamer-shaders\/terrain\.1\.glsl|src\/chunk-format\.js)$/, ['farmland-soil']],
   [/^(?:public\/industry\/[\w-]+\.js|public\/data\/industry\/[\w-]+\.json|data\/industry\/sites\.json|scripts\/(?:bake-industry|industry\/[\w-]+)\.mjs|public\/nature\/kit\.js)$/, ['industry-plants']],
   [/^(?:public\/nature\/wind-farms\.js|public\/data\/nature\/wind-farms\.json|scripts\/bake-wind-farms\.mjs|data\/energy\/turbines-\w+\.csv|src\/tree-wind\.js)$/, ['nature-wind-farms']],
-  [/^(?:public\/props-ext\/power-(?:lines|tiles)\.js|public\/data\/power(?:-grid\.json|\/[\w-]+\.bin)|scripts\/bake-power-grid\.mjs|data\/energy\/power-metro\.json)$/, ['power-lines', 'data-contracts']],
+  [/^(?:public\/props-ext\/power-(?:lines|tiles|yards)\.js|public\/data\/power(?:-grid\.json|\/[\w-]+\.bin)|scripts\/bake-power-grid\.mjs|data\/energy\/power-metro\.json)$/, ['power-lines', 'data-contracts']],
+  [/^(?:public\/countryside\/(?:index|substation\/[\w-]+)\.js|public\/props-ext\/power-(?:lines|tiles|yards)\.js|public\/nature\/kit\.js|public\/industry\/kit\.js|public\/data\/(?:country\/substations|power-grid)\.json|public\/data\/power\/[\w-]+\.bin|scripts\/(?:(?:bake|reduce)-substations|substations\/[\w-]+)\.mjs|data\/energy\/(?:substations-osm\.json|power-plants-wri\.csv))$/, ['substations', 'data-contracts']],
   [/^(?:public\/props-ext\/(?:trains|timetable\/[\w-]+)\.js|public\/(?:data\/regional-trains|korea\/tt_[-\d_]+)\.json|scripts\/(?:(?:bake|import)-regional-trains|regional-trains\/[\w-]+)\.mjs|data\/transit\/(?:regional-trains|korea-rail-tracks)\.json)$/, ['regional-timetable', 'regional-timetable-data', 'regional-timetable-trains', 'data-contracts']],
   [/^(?:public\/props-ext\/(?:small-stations\/[\w-]+|timetable\/(?:name-board|departure-board|board-sites))\.js|public\/data\/(?:small-stations|regional-trains)\.json|public\/korea\/m_[-\d_]+\.bin|scripts\/(?:bake-small-stations|small-stations\/[\w-]+)\.mjs|data\/transit\/regional-trains\.json)$/, ['small-stations', 'data-contracts']],
   [/^public\/props-ext\/(?:trains|timetable\/[\w-]+|platform-people\/[\w-]+)\.js$/, ['platform-people', 'platform-people-parts']],
@@ -664,6 +665,7 @@ const owners = [
   [/^(?:scripts\/lib\/country-stops\/|scripts\/build-korea-bus-stops\.mjs)/, ['country-stop-names']],
   [/^(?:public\/countryside\/paddy\/|public\/nature\/farmland(?:-\w+)?\.js|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)/, ['countryside-paddy']],
   [/^(?:public\/countryside\/(?:animals|yard)\/|public\/data\/country\/ranches\.json|data\/country-animals\/|scripts\/bake-country-ranches\.mjs|public\/nature\/farmland(?:-\w+)?\.js|tests\/lib\/country-animals\.mjs)/, ['countryside-animals']],
+  [/^(?:public\/countryside\/(?:works|field)\/|public\/countryside\/town\/(?:forms|goods|truck)\.js|public\/props\/block-yards\.js|public\/data\/(?:country\/works\.json|works-veh\/)|scripts\/(?:bake-rural-works\.mjs|rural-works\/|small-stations\/(?:tiles|pick-building)\.mjs|lib\/country\/(?:town-)?ground\.mjs))/, ['countryside-works']],
   [/^(?:public\/countryside\/birds\/|public\/data\/country\/birds\.json|data\/country-birds\/|scripts\/bake-country-birds\.mjs)/, ['countryside-birds']],
   // Heritage sites and old trees outside Seoul, drawn by the nature system.
   [/^(?:public\/(?:heritage-kr|data\/heritage-kr)\/|scripts\/heritage-kr\/|data\/heritage\/|public\/nature\/(?:index|kit)\.js$)/, ['heritage-kr', 'heritage-kr-temple', 'heritage-kr-figures', 'heritage-kr-timber', 'heritage-kr-earth', 'heritage-kr-trees', 'data-contracts']],
