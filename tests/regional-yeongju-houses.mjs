@@ -3,6 +3,7 @@
 //   (node tests/regional-yeongju-houses.mjs)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { box } from '../scripts/lib/yeongju-houses.mjs';
 import * as village from '../scripts/lib/r4-north/seonbichon-outer.mjs';
 import * as academy from '../scripts/lib/r4-north/sosu-yard.mjs';
@@ -58,4 +59,8 @@ for (const [x, z] of [[COURT.x, COURT.z + 300], [150000, 63500]]) assert.equal(l
 // The brook runs from one tile into the next: both give the same ground along their seam.
 { const n = 101, tile = z0 => { const H = new Float32Array(n * n).fill(240); paint(141000, z0, n, 10, H); return H; }, A = tile(70000), B = tile(71000); assert.ok(B.some(v => v === Math.fround(COURT.y))); assert.ok(near(141, 70) && near(150, 63) && near(150, 62));
   for (let i = 0; i < n; i++) { assert.equal(A[(n - 1) * n + i], B[i], 'the seam of the tiles'); for (const q of [i * n, i * n + n - 1, (n - 1) * n + i]) assert.equal(B[q], 240); } }
+// No pine through a roof: the middle of every hall lies in a circle that keeps the woods off (scripts/yeongju-tree-clear.mjs).
+{ const r = spawnSync(process.execPath, [new URL('../scripts/yeongju-tree-clear.mjs', import.meta.url).pathname, '--check'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
+  const clear = rd('data/landmark-tree-clear.json').circles.map(([lat, lon, m]) => [...world({ lat, lon }), m]);
+  for (const p of Object.values(academy.HALL).concat(academy.SCHOOL)) { const b = box(p), x = b.x - academy.S.ox + academy.S.X, z = b.z - academy.S.oz + academy.S.Z; assert.ok(clear.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2]), `trees in the hall at ${b.x.toFixed()}, ${b.z.toFixed()}`); } }
 console.log(`yeongju houses OK: ${walls} walls, ${boxes.length} plots of Seonbichon, lecture hall in its place`);
