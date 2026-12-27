@@ -1,6 +1,7 @@
 #pragma once
 
 #include "KoopExpression.h"
+#include "KoopHandset.h"
 
 // GST1 is scoped to one frame. The offsets are differences between the
 // source's original skin matrices and those after applying its gestures.
@@ -23,6 +24,12 @@ struct Gesture
     Header H{};
     const Byte* Body=nullptr;
     const Byte* Hands=nullptr;
+    const Byte* Device=nullptr;
+    HandsetPose Phone(bool Fitted) const
+    {
+        return Device && (!Fitted || Hands) ?
+            Read<HandsetPose>(Device+(Fitted?sizeof(HandsetPose):0)) : HandsetPose{};
+    }
     static float Value(const Byte* Data,U32 I)
     {
         return Read<std::int16_t>(Data+I*2)/4096.f;
@@ -43,17 +50,18 @@ struct Batch
             if (List[I].H.Index==Index) return List+I;
         return nullptr;
     }
-    bool Open(const Byte* Data,std::size_t Size)
+    bool Open(const Byte* Data,std::size_t Size,bool Handsets=false)
     {
         *this=Batch{};
-        if (!Data || !Size || Size>Limit*(sizeof(Header)+24*(Arms+FingersAndArms))) return false;
+        if (!Data || !Size || Size>Limit*(sizeof(Header)+24*(Arms+FingersAndArms)+2*sizeof(HandsetPose))) return false;
         Batch Next;
+        bool HasDevice=false;
         while (Size)
         {
             if (Next.Count>=Limit || Size<sizeof(Header)) return false;
             Gesture& G=Next.List[Next.Count];
             const Header H=Read<Header>(Data);
-            if (!H.Id || H.Moving>1 || (H.Revision && !H.Moving) ||
+            if (!H.Id || (H.Moving>1 && !(Handsets && H.Moving==3)) || (H.Revision && !H.Moving) ||
                 !KoopLive::Level(H.Brow) || !KoopLive::Level(H.Jaw) ||
                 (Next.Count && H.Index<=Next.List[Next.Count-1].H.Index)) return false;
             G.H=H;
@@ -69,7 +77,18 @@ struct Batch
             if (H.Revision) G.Hands=Data+Arms*24;
             Size-=N;
             Data+=N;
+            if (H.Moving==3)
+            {
+                const U32 Extra=U32(sizeof(HandsetPose))*(H.Revision?2u:1u);
+                if (Size<Extra) return false;
+                G.Device=Data;
+                if (!G.Phone(false).Valid() || (H.Revision && !G.Phone(true).Valid())) return false;
+                HasDevice=true;
+                Data+=Extra;
+                Size-=Extra;
+            }
         }
+        if (HasDevice!=Handsets) return false;
         *this=Next;
         return true;
     }
@@ -147,9 +166,13 @@ public:
         if (Frown) for (U32 I=H.Lips;I<H.Lips+H.Frowns;++I)
             Emit(Read<KoopExpression::Delta>(Jaw+I*sizeof(KoopExpression::Delta)),Frown);
     }
+    bool Supports(const Gesture* G) const
+    {
+        return Skin && G && G->Hands && G->H.Revision==H.Revision;
+    }
     template<class Callback> void Move(const Gesture* G,Callback Emit) const
     {
-        if (!Skin || !G || !G->Hands || G->H.Revision!=H.Revision) return;
+        if (!Supports(G)) return;
         float Matrices[FingersAndArms*12];
         for (U32 J=0;J<FingersAndArms*12;++J) Matrices[J]=Gesture::Value(G->Hands,J);
         for (U32 I=0;I<H.Bindings;++I)

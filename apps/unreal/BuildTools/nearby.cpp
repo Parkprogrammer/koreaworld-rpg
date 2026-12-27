@@ -25,7 +25,7 @@ static float PalmGap(const Collection& Table,const Bytes& BytesIn,bool Moving=tr
     std::vector<KoopLive::Position> Hands[2];
     for (U32 I=0;I<2;++I)
     {
-        U32 Row;
+        U32 Row=0;
         const auto A=Pair.Base.At(I);
         const auto* R=Table.Find(A.Model,Row);
         const auto* Cue=Pair.Gestures.Find(I);
@@ -124,6 +124,76 @@ static void CheckNeck(const Bytes& Data,const KoopOutfit::View& V,U32 Session)
     std::cout<<"[PASS] Fitted head: "<<Pinned<<" seam vertices, "<<Turned<<" moving neck points\n";
 }
 
+static void CheckHandset(const std::string& Root,const Collection& Table)
+{
+    using KoopLive::Position;
+    assert(!(KoopLayers::Supported(true,true)&KoopLayers::HandsetData));
+    assert(KoopLayers::Supported(true,true,true)&KoopLayers::HandsetData);
+    const auto Mesh=Read(Root+"Handset.khp");
+    KoopSocial::Handset Phone;
+    assert(!Phone.Open(Mesh.data(),Mesh.size(),Table.Session+1));
+    assert(!Phone.Open(Mesh.data(),Mesh.size()-1,Table.Session));
+    auto Invalid=Mesh;
+    Invalid.back()=255;
+    assert(!Phone.Open(Invalid.data(),Invalid.size(),Table.Session));
+    assert(Phone.Open(Mesh.data(),Mesh.size(),Table.Session));
+    assert(Phone.Points.size()>30 && Phone.Indices.size()%3==0);
+    const auto Photo=Read(Root+"Picture.kxl");
+    KoopLayers::Frame Frame;
+    assert(Frame.Open(Photo.data(),Photo.size()));
+    const auto* Actor=Frame.Gestures.Find(0);
+    assert(Actor && Actor->Device && Actor->Phone(false).Valid() && Actor->Phone(true).Valid());
+    const auto Lens=Actor->Phone(true);
+    // Local screen normal is -X in UE. It faces back toward the photographer.
+    assert(2*(Lens.Y*Lens.Y+Lens.Z*Lens.Z)-1.f>.8f);
+
+    const auto Distance=[](Position A,Position B)
+    {
+        const Position V{A.X-B.X,A.Y-B.Y,A.Z-B.Z};
+        return std::sqrt(KoopLive::Dot(V,V));
+    };
+    Position First{};
+    for (U32 Owner=0;Owner<2;++Owner)
+    {
+        const auto Data=Read(Root+(Owner?"Receive.kxl":"Offer.kxl"));
+        assert(Frame.Open(Data.data(),Data.size()) && Frame.Gestures.Count==2);
+        const auto* Cue=Frame.Gestures.Find(Owner);
+        assert(Cue && Cue->Device && !Cue->Hands && !Frame.Gestures.Find(1-Owner)->Device);
+        const auto A=Frame.Base.At(Owner);
+        const auto F=Frame.AtFace(Owner);
+        U32 Row=0;
+        const auto* Rig=Table.Find(A.Model,Row);
+        assert(Rig);
+        const auto P=Cue->Phone(false).OnCrowd(Rig->Waist,Rig->HeadZ,Expression(F,A.Id,Cue).Bend,F.Width,A.Scale);
+        const float Sign=Owner?-1.f:1.f;
+        const Position Centre{A.At.X+Sign*P.Centre.Y,A.At.Y-Sign*P.Centre.X,A.At.Z+P.Centre.Z};
+        if (!Owner) First=Centre;
+        else assert(Distance(Centre,First)<.1f);
+        // Test against the actual skinned hands, including the two different
+        // body widths and heights, on both sides of the ownership change.
+        for (U32 I=0;I<2;++I)
+        {
+            const auto B=Frame.Base.At(I);
+            const auto* R=Table.Find(B.Model,Row);
+            assert(R);
+            const auto G=Frame.At(I);
+            auto Live=R->Sample(Row,G);
+            Frame.Gestures.Find(I)->Apply(Live.V+6*12);
+            const float Width=B.Scale*Frame.AtFace(I).Width*(I?-1.f:1.f);
+            float Gap=1e6f;
+            for (const auto& V:R->Rest)
+            {
+                if ((U32(V.UV[0])>>8)!=13u) continue;
+                const auto T=R->Skin(V,Live,Row,G);
+                Gap=std::min(Gap,Distance(Centre,{B.At.X+Width*T.P[1],B.At.Y-Width*T.P[0],B.At.Z+B.Scale*T.P[2]}));
+            }
+            std::cout<<"Hand "<<I<<" to phone centre in cm "<<Gap<<std::endl;
+            assert(Gap<8);
+        }
+    }
+    std::cout<<"[PASS] One handset, handoff, crowd and fitted portrait grip\n";
+}
+
 static void CheckGestures(const std::string& Root)
 {
     assert(!(KoopLayers::Supported(true)&KoopLayers::GestureData));
@@ -148,6 +218,7 @@ static void CheckGestures(const std::string& Root)
     const auto Pack=Read(Root+"Citizens.kgc");
     Collection Table;
     assert(Table.Open(Pack.data(),Pack.size(),F.Session));
+    CheckHandset(Root,Table);
     const float Contact=PalmGap(Table,Read(Root+"Greeting.kxl")),Returning=PalmGap(Table,Read(Root+"Return.kxl"));
     const float Apart=PalmGap(Table,Read(Root+"Released.kxl"),false);
     assert(Contact<3 && Apart>45 && Contact<Returning && Returning<Apart);
@@ -254,7 +325,7 @@ int main(int Argc,char** Argv)
         std::cout<<"slot "<<Ticket.Slot<<" revision "<<Ticket.Revision<<" body "<<V.Vertices(false)
             <<" head "<<V.Vertices(true)<<" moving "<<Curves.Vertices()<<"\n";
     }
-    for (unsigned I=0;I<24;++I)
+    for (unsigned I=0;I<32;++I)
     {
         auto Bad=Read(Root+"Bad"+std::to_string(I)+".kxl");
         assert(!Packet.Open(Bad.data(),Bad.size()));
@@ -287,5 +358,5 @@ int main(int Argc,char** Argv)
             ++Phases;
         }
     }
-    std::cout<<"[PASS] "<<Phases<<" walk, idle, run and gaze samples. Rejected 24 mismatched closeups and gestures.\n";
+    std::cout<<"[PASS] "<<Phases<<" walk, idle, run and gaze samples. Rejected 32 mismatched closeups and gestures.\n";
 }

@@ -19,11 +19,12 @@ using KoopLive::U32;
 // feature does not require a protocol revision or an unrelated asset pack.
 enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u, FaceData=8u, NearbyData=16u,
     TransportData=32u, PaintData=64u, ActivityData=128u, DistrictData=256u, LandmarkData=512u, SceneData=1024u, StreetData=2048u,
-    FlightData=4096u,PoseData=8192u,GestureData=16384u };
-inline U32 Supported(bool HasRig,bool HasFaces=false)
+    FlightData=4096u,PoseData=8192u,GestureData=16384u,HandsetData=32768u };
+inline U32 Supported(bool HasRig,bool HasFaces=false,bool HasHandset=false)
 {
     return LightSchedules | WeatherData | TransportData | PaintData | ActivityData | DistrictData | LandmarkData | SceneData | StreetData | FlightData | PoseData |
-        (HasRig ? MotionData | (HasFaces ? FaceData | NearbyData | GestureData : 0u) : 0u);
+        (HasRig ? MotionData | (HasFaces ? FaceData | NearbyData | GestureData |
+            (HasHandset ? HandsetData : 0u) : 0u) : 0u);
 }
 inline constexpr U32 CloseupLimit=4;
 struct Fitting
@@ -270,9 +271,9 @@ struct Frame
                 PaintBytes=Data+Cursor;
                 PaintLength=Bytes;
             }
-            else if (!std::memcmp(Tag,"GST1",4))
+            else if (!std::memcmp(Tag,"GST1",4) || !std::memcmp(Tag,"GST2",4))
             {
-                if (!Result.Gestures.Open(Data+Cursor,Bytes)) return false;
+                if (Result.Gestures.Count || !Result.Gestures.Open(Data+Cursor,Bytes,Tag[3]=='2')) return false;
             }
             else if (!std::memcmp(Tag,"NAR1",4))
             {

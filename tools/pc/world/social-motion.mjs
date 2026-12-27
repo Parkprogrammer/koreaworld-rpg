@@ -7,12 +7,14 @@ import { createPoser } from '../../../public/people/poser.js';
 import { at } from '../../../public/people/gestures.js';
 import { actions } from './conversations.mjs';
 import { armRoom } from './arm-room.mjs';
+import { exchangeTarget,grip,holdsPhone } from './handset.mjs';
 
 export const armJoints=['L','R'].flatMap(s=>['Shoulder','UpperArm','LowerArm','Wrist'].map(n=>n+'.'+s));
 export const fittedJoints=armJoints.concat(['L','R'].flatMap(s=>['Index','Middle','Ring','Pinky','Thumb']
   .flatMap(name=>Array.from({length:name==='Thumb'?3:4},(_,i)=>name+(i+1)+'.'+s))));
 const quantum=4096;
 const motion=new WeakMap();
+const carry={w:1,run:o=>o.fingers(o.side,'phone')};
 
 function solver(bank,rig,fitted) {
   const {bones,leg,bodyY,scale,clips}=rig;
@@ -26,8 +28,8 @@ function solver(bank,rig,fitted) {
   const phase=(walking,p)=>walking?p:.6*(1-Math.cos(Math.PI*2*p))/idle.T;
   const spine=['Body','Hips','Abdomen','Torso','Chest'].map(k=>[body.bones[k],new THREE.Quaternion()]);
   const start=new THREE.Vector3();
-  let blend;
-  return (row,gait,name,side,t,w,contact,wave)=>{
+  let blend,device;
+  return (row,gait,name,side,t,w,contact,prior,phones)=>{
     const [,frac,from,before,fade]=gait;
     const walking=row<16,p=(row-(walking?0:16)+frac)/(walking?16:4);
     // The PC crowd and fitted outfits sample the same stride. Never let
@@ -41,26 +43,34 @@ function solver(bank,rig,fitted) {
     poser.apply({},[]);
     body.world(0,0,0,0,scale);
     body.write(rest,0);
+    if (phones) {
+      device??=grip(body,bones,scale);
+      if (contact?.transfer) device.startPass();
+    }
     for (const [bone,q] of spine) q.copy(bone.quaternion);
     start.copy(body.bones.Body.position);
-    const opts={side:side<0?'L':'R',w:wave?1:w};
+    const opts={side:side<0?'L':'R',w:prior?1:w};
     if (contact) {
       const {x,y,z,palm,height,width}=contact;
       const h=fitted?scale:scale*height,d=fitted?scale:scale*width;
-      opts.arg={point:[x/d,y/h,z/d],palm,fingers:[0,1,0],hand:'palm'};
+      opts.arg={point:[x/d,y/h,z/d],palm,fingers:contact.fingers||[0,1,0],hand:contact.hand||'palm'};
     }
-    if (wave) {
+    if (prior) {
       // Solve both poses from the same step. A wave leans the spine,
       // which would otherwise displace the target of the reaching arm.
       blend??=(fitted?fittedJoints:armJoints).map(k=>({
         q:body.bones[k].quaternion,from:new THREE.Quaternion(),to:new THREE.Quaternion()
       }));
-      poser.apply({},[at('wave',wave[0],{side:opts.side,w:wave[1]})]);
+      poser.apply({},[at(prior.name,prior.t,{side:opts.side,w:prior.w})]);
       for (const joint of blend) joint.from.copy(joint.q);
       play();
     }
-    poser.apply({},[at(contact?'touch':name,t,opts)]);
-    if (wave) for (const {q,from,to} of blend) {
+    const holding=phones && !contact && !holdsPhone(name);
+    const gripSide=holding && name==='thumb_up'?1:side;
+    const pose=holding?[{...carry,side:gripSide<0?'L':'R'}]:[];
+    if (name) pose.push(at(contact?'touch':name,t,opts));
+    poser.apply({},pose);
+    if (prior) for (const {q,from,to} of blend) {
       to.copy(q);q.slerp(from,1-w);
     }
     // The original stance and FAC1 already articulate the spine. Keep
@@ -69,8 +79,12 @@ function solver(bank,rig,fitted) {
     body.bones.Body.position.copy(start);
     body.world(0,0,0,0,scale);
     body.write(posed,0);
+    if (phones) {
+      const target=contact && fitted?{...contact,height:1,width:1}:contact;
+      phones.push(device.pose(gripSide,name,target,w));
+    }
     // Return finger ownership to the poser before the next actor.
-    if (wave) for (const {q,to} of blend) q.copy(to);
+    if (prior) for (const {q,to} of blend) q.copy(to);
     const bytes=Buffer.alloc(joints.length*24);
     let offset=0;
     for (const joint of joints) for (let i=joint;i<joint+12;i++) {
@@ -82,14 +96,14 @@ function solver(bank,rig,fitted) {
   };
 }
 
-function sample(bank,rig,fitted,row,gait,name,side,t,w,contact,wave) {
-  if (!rig || !(w || wave)) return;
+function sample(bank,rig,fitted,row,gait,name,side,t,w,contact,prior,phones) {
+  if (!rig || !(w || prior || phones)) return;
   if (!motion.has(rig)) motion.set(rig,solver(bank,rig,fitted));
   const solve=motion.get(rig);
   // Use the endpoint directly. A second solve and interpolation can
   // change the last bit of a quantized rotation at the handoff.
-  if (wave && w===0) return solve(row,gait,'wave',side,wave[0],wave[1]);
-  return solve(row,gait,name,side,t,w,contact,w===1?null:wave);
+  if (prior && w===0) return solve(row,gait,prior.name,side,prior.t,prior.w,null,null,phones);
+  return solve(row,gait,name,side,t,w,contact,w===1?null:prior,phones);
 }
 
 // Two palms share a target in metres. Project it back through each person's
@@ -122,18 +136,21 @@ function palms(frame,rigs,request,width) {
 
 // GST1: records sorted by the base actor index. Each carries just two facial
 // weights, optionally eight crowd matrices and another 46 for a pinned fit.
-export function gestureBlock(frame,bank,rigs,readFit) {
+export function gestureBlock(frame,bank,rigs,readFit,devices) {
   if (!frame.gestures?.length || frame.player.mode!=='walk' || frame.player.inside || frame.secondary) return;
   if (frame.gestures.length>12) throw Error('Too many gestures');
   const chunks=[];
   let cursor=0,previous=-1;
   for (const values of frame.gestures) {
     const [index,code,side,t,w,brow,voice]=values;
-    const wave=values.length===10 && values.slice(8);
-    if ((values.length!==7 && values.length!==8 && !wave) || !values.every(Number.isFinite) || !Number.isInteger(index) ||
+    const action=actions[code-1];
+    const prior=values.length===10 && {name:action==='text'?'selfie':'wave',t:values[8],w:values[9]};
+    const held=values.length===9 && values[7]===-1 &&
+      (!code?values[8]===side:action==='thumb_up' && side===-1 && values[8]===1);
+    if ((values.length!==7 && values.length!==8 && !held && !prior) || !values.every(Number.isFinite) || !Number.isInteger(index) ||
         values.length===8 && values[7]===-1 ||
-        wave && (actions[code-1]!==(values[7]===-1?'wave_small':'high_five') || wave[0]<0 || wave[0]>6 ||
-          wave[1]<=0 || wave[1]>1) ||
+        prior && ((values[7]===-1 ? action!=='wave_small' && action!=='text' : action!=='high_five') ||
+          prior.t<0 || prior.t>6 || prior.w<=0 || prior.w>1) ||
         index<=previous || !Number.isInteger(code) || code<0 || code>actions.length ||
         Math.abs(side)!==1 || t<0 || t>6 || w<0 || w>1 || (!code && w) ||
         brow<0 || brow>1 || voice<0 || voice>1) throw Error('Invalid gesture');
@@ -144,21 +161,32 @@ export function gestureBlock(frame,bank,rigs,readFit) {
       throw Error('Missing gesture actor');
     const [arch,n]=actor[2].split('_'),row=Number(n);
     const paired=values.length>7 && values[7]!==-1;
-    const contact=paired && palms(frame,rigs,values,frame.faces[cursor][5]);
-    const name=paired && !contact?'wave_small':actions[code-1];
+    const pass=paired && (action==='give' || action==='take');
+    const width=frame.faces[cursor][5];
+    let contact;
+    if (pass) {
+      const other=frame.gestures.find(g=>g[0]===values[7]);
+      if (other?.[7]!==index || other[3]!==t || other[2]!==1 || side!==1 ||
+          actions[other[1]-1] !== (action==='give'?'take':'give')) throw Error('Unpaired handoff');
+      if (!devices || !(contact=exchangeTarget(frame,rigs,values,width,action==='give'))) continue;
+    } else if (paired) contact=palms(frame,rigs,values,width);
+    const name=paired && !contact?'wave_small':action;
+    if (!devices && (held || holdsPhone(name))) continue;
+    const phones=held || holdsPhone(name) || contact?.transfer?.show ? [] : undefined;
     const fitting=frame.near?.find(r=>r[0]===index);
-    const arms=row<20 && (!gait[4] || gait[2]===0 || gait[2]===1) && (w || wave);
-    const crowd=arms && sample(bank,rigs.get(arch),false,row,gait,name,side,t,w,contact,wave);
-    const fit=crowd && fitting && sample(bank,readFit?.(fitting[1],fitting[2]),true,row,gait,name,side,t,w,contact,wave);
+    const arms=row<20 && (!gait[4] || gait[2]===0 || gait[2]===1) && (w || prior || held);
+    const crowd=arms && sample(bank,rigs.get(arch),false,row,gait,name,side,t,w,contact,prior,phones);
+    const fit=crowd && fitting && sample(bank,readFit?.(fitting[1],fitting[2]),true,row,gait,name,side,t,w,contact,prior,phones);
     if (!crowd && !brow && !voice) continue;
     const h=Buffer.alloc(24);
     h.writeUInt32LE(index);h.writeUInt32LE(actor[0],4);
     h.writeUInt32LE(fit?fitting[2]:0,8);
-    h.writeUInt32LE(crowd?1:0,12);
+    h.writeUInt32LE(phones?.length?3:crowd?1:0,12);
     h.writeFloatLE(brow,16);h.writeFloatLE(voice,20);
     chunks.push(h);
     if (crowd) chunks.push(crowd);
     if (fit) chunks.push(fit);
+    if (phones?.length) { chunks.push(...phones);devices.used=true; }
   }
   if (chunks.length) return Buffer.concat(chunks);
 }

@@ -8,12 +8,13 @@ import { faceBlock,faceTable } from './faces.mjs';
 import { passerFace } from './passer.mjs';
 import { kit } from './person.mjs';
 import { armJoints,gestureBlock } from './social-motion.mjs';
+import { handsetTable } from './handset.mjs';
 import { writeFade } from '../../../public/npc/gait.js';
 import { encodeFrame,publish } from './protocol.mjs';
 import { limbs,limbTurn,unrealTurn } from './suit-pose.mjs';
 
 export const capabilities=Object.freeze({gait:1,windows:2,atmosphere:4,faces:8,near:16,transport:32,paint:64,
-  activities:128,districts:256,landmarks:512,scene:1024,street:2048,flight:4096,pose:8192,social:16384});
+  activities:128,districts:256,landmarks:512,scene:1024,street:2048,flight:4096,pose:8192,social:16384,handsets:32768});
 export const maxResidents=4;
 export function nearBlock(frame) {
   if (!frame.near?.length) return;
@@ -195,6 +196,10 @@ export function frameWriter(folder,session,now=()=>performance.now(),social=fals
           if (rigs.size===faces.length) {
             bank=(await kit()).bank;
             enabled|=capabilities.social;
+            try {
+              publish(join(folder,'Handset.khp'),handsetTable(session));
+              enabled|=capabilities.handsets;
+            } catch { console.warn('휴대폰 소품 생략 / Handset unavailable'); }
             if (tracks.length===faces.length) {
               try { publish(join(folder,'Motion.kgm'),faceTable(session,tracks,'KGM1')); }
               catch { console.warn('기본 군중 표정 유지 / Keeping the original street faces'); }
@@ -227,7 +232,11 @@ export function frameWriter(folder,session,now=()=>performance.now(),social=fals
     if ((advertised&capabilities.faces) && blocks.GAI1 && !frame.player.inside) blocks.FAC1=faceBlock(frame);
     if ((advertised&capabilities.near) && blocks.FAC1) blocks.NAR1=nearBlock(frame);
     if ((advertised&capabilities.social) && blocks.FAC1 && frame.gestures) {
-      try { blocks.GST1=gestureBlock(frame,bank,rigs,blocks.NAR1?readFit:null); }
+      try {
+        const devices=advertised&capabilities.handsets?{}:undefined;
+        const block=gestureBlock(frame,bank,rigs,blocks.NAR1?readFit:null,devices);
+        blocks[devices?.used?'GST2':'GST1']=block;
+      }
       catch { console.warn('기본 동작 유지 / Keeping the original crowd pose'); }
     }
     if ((advertised&capabilities.windows) && !frame.player.inside) blocks.WIN1=windowBlock(frame,

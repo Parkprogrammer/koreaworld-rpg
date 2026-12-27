@@ -193,6 +193,75 @@ try {
     assert.ok(moves.has(cues[kind==='ask'?'point':kind==='quarrel'?'talk_both':'wave'][0]),kind);
     assert.equal(sample(22).gestures,undefined,'let go after a scene');
   }
+  // Let the game's original street director choose all roles, requests,
+  // targets and timings. Only the approach walk is advanced to its mark.
+  for (const kind of ['photo','selfie','way','dropped','phone']) {
+    const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>.92});
+    const roster=[actor(54,-2),actor(55,-1)];
+    if (kind==='photo') roster.push(actor(56,3));
+    if (kind==='dropped') {
+      roster[1].x=3;
+      for (const a of roster) a.yaw=Math.PI/2;
+    }
+    for (const a of roster) {
+      Object.assign(a,{z:8,ws:0,_cid:'cr:'+a.hs0,gaitMode:kind==='dropped'?1:0});
+      a.npc.age=26;
+    }
+    actors(...roster);
+    const advance=()=>{
+      scenes.step(so.t,.05,roster,0,0,15);
+      for (const a of roster) if (a.st) Object.assign(a,{x:a.st.x,z:a.st.z,yaw:a.st.yaw});
+      return step(.05,false);
+    };
+    advance();assert.ok(scenes.start(kind),kind);
+    const offered=new Set(),actions=new Set();
+    const owners=[];
+    let reading=false,freeThumb=false;
+    for (let i=0;i<650 && scenes.live.length;i++) {
+      const f=advance(),list=f.gestures||[];
+      if (kind!=='way' && scenes.live.length) {
+        const devices=list.filter(g=>g.length===9 || g[1]===cues.call[0] || g[1]===cues.photo[0] ||
+          g[1]===cues.text[0] || g[1]===cues.selfie[0] ||
+          g.length===8 && g[1]===(g[3]<.67?cues.give:cues.take)[0]);
+        assert.ok(devices.length<2,'never duplicate a borrowed phone');
+        if (devices.length) {
+          const [index,code,side,,,,,partner]=devices[0];
+          if (index!==owners.at(-1)) owners.push(index);
+          if (code===cues.thumb_up[0] && side===-1 && partner===-1) freeThumb=true;
+          if (kind==='photo' && code===cues.text[0] && f.faces[1][2]>.65 && !roster[2].st) reading=true;
+        } else assert.equal(owners.length,0,'phone disappeared at step '+i);
+      }
+      for (const [index,code,side,age,strength,,,peer] of list) if (strength>.3) {
+        actions.add(code);
+        if (code===cues.give[0] || code===cues.take[0]) {
+          const other=byIndex(f,peer);
+          assert.equal(other[7],index);
+          assert.equal(other[3],age);
+          assert.equal(other[1],code===cues.give[0]?cues.take[0]:cues.give[0]);
+          assert.equal(side,1);
+          if (code===cues.give[0] && strength>.95) offered.add(index);
+        }
+      }
+    }
+    assert.ok(!scenes.live.length);
+    if (kind==='photo') {
+      assert.equal(offered.size,2,'lend the phone and return it');
+      assert.deepEqual(owners,[0,2,0],'hand over and return the same phone');
+      assert.ok(reading && freeThumb,'signal with the free hand, then look at the picture together');
+      for (const key of ['photo','v_sign','big_heart']) assert.ok(actions.has(cues[key][0]),key);
+    }
+    if (kind==='dropped') {
+      assert.deepEqual(owners,[0,1],'return the dropped phone only once');
+      assert.ok(actions.has(cues.surprise[0]) && actions.has(cues.take[0]));
+    }
+    if (kind==='selfie') {
+      assert.equal(owners.length,1,'keep the same handset between shots');
+      for (const key of ['selfie','text','v_sign']) assert.ok(actions.has(cues[key][0]),key);
+    }
+    if (kind==='way') for (const key of ['text','point','shrug']) assert.ok(actions.has(cues[key][0]),key);
+    if (kind==='phone') assert.ok(owners.length===1 && actions.has(cues.call[0]));
+    assert.equal(sample(18).gestures,undefined,'no held object after a street scene');
+  }
   // The street director, including the person who stops to help, belongs
   // to the game. Exercise the same cast and timed actions as a live scene.
   for (const kind of ['elder','child']) {

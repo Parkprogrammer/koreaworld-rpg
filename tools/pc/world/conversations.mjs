@@ -4,7 +4,8 @@ import { GESTURES } from '../../../public/people/gestures.js';
 
 export const actions=['talk_hand','talk_both','wave_small','wave','point','give','take',
   'think','laugh','surprise','v_sign','hips','cheer','high_five','reach','beckon',
-  'thumb_up','shrug','big_heart','smile_hair','hug','tears'];
+  'thumb_up','shrug','big_heart','smile_hair','hug','tears',
+  'phone','photo','selfie','text','call'];
 export const cues=Object.fromEntries(actions.map((name,i)=>[name,[i+1,GESTURES[name].seconds]]));
 
 // Self-contained for page.addInitScript. Keep clocks outside pooled actors.
@@ -25,7 +26,7 @@ export function installConversations({origin,budget,cues}) {
   // Respect the original hand assignments in people/habits.js. A briefcase
   // or cane leaves the left hand free, a cup or shopping bag the right.
   const both=new Set(['talk_both','give','take','think','surprise','hips','cheer',
-    'shrug','big_heart','hug','tears'].map(name=>cues[name][0]));
+    'shrug','big_heart','hug','tears','photo','selfie','text'].map(name=>cues[name][0]));
   const available=a=>{
     if (a.hH || a.hih || a.strl || a.soloCanopy || a.sharedCanopy || a.passGrip ||
         a.liftGrip || a._umb || a.task || a.gaitMode<0 || a.fadeMode<0 || a.wv>0 ||
@@ -100,7 +101,7 @@ export function installConversations({origin,budget,cues}) {
       const {face,t}=row,id=a.npc.uuid,st=a.st;
       const direct=a.talkT>0 && a.w?.w===a && a.w.talkT>0 && paired(a,a.w,5);
       const greeting=a.grT>0 && a.grW?.grW===a && a.grW.grT>0 && paired(a,a.grW,3);
-      const scene=st?.scene && st.peer;
+      const scene=row.reader || st?.scene && st.peer;
       const wave=st?.scene==='friend' && a.act?.name==='wave' && scene?.npc &&
         seen.has(scene) && !blocked(scene) && Math.abs(a.y-scene.y)<1.05 && distance(a,scene)<=400;
       const staged=scene && (scene.npc ? wave || paired(a,scene,6) && scene.st?.scene===st.scene :
@@ -123,8 +124,11 @@ export function installConversations({origin,budget,cues}) {
       // Manual simulation steps need not render another browser frame.
       const dt=t-last.t;
       last.t=t;last.frame=frame;
+      const shoot=staged && !direct && !greeting && available(a)===2 &&
+        (st.scene==='photo' || st.scene==='selfie' || st.scene==='dropped');
+      if (!shoot || last.st!==st) last.holding=0;
       const seed=((Math.imul(a.hs0|0,2654435761)>>>8)+.5)/16777216;
-      let yaw=0,bend=0,joy=0,brow=0,voice=0,hand,side=seed<.23?-1:1,elapsed=0,strength=0;
+      let yaw=0,bend=0,joy=0,brow=0,voice=0,hand,side=seed<.23?-1:1,elapsed=0,strength=0,exchange;
       if (peer) {
         const mode=direct?'direct':greeting?'greet':staged?'scene':'turn';
         if (last.mode!==mode || last.peer!==peer || direct && last.speaker!==!!a.say) {
@@ -167,13 +171,65 @@ export function installConversations({origin,budget,cues}) {
           const replying=other?.name==='talk_hand' || other?.name==='talk_both';
           // A new line may start before the previous hand clip finishes.
           const interrupted=talking && replying && heard<s;
-          if (name && !act.at && !act.need && !interrupted &&
+          if (shoot) {
+            // Between taking the shot and giving the phone back, keep
+            // holding it and signal with the other hand.
+            if (name==='photo' || name==='selfie' || name==='text')
+              last.holding=st.scene==='selfie'?-1:1;
+            if (last.holding && name==='thumb_up') side=-1;
+          }
+          // The photographer borrows the phone, then gives it back. Both
+          // reaches start on the later request. Neither changes ownership
+          // in the simulation, and the third person keeps posing for them.
+          if ((st.scene==='photo' || st.scene==='dropped') && (name==='give' || name==='take')) {
+            const give=name==='give',donor=give?act:other,receiver=give?other:act;
+            const when=give?heard:s;
+            if (give && shoot && donor.need==='phone' && last.offer!==act) {
+              last.offer=act;
+              last.holding=paired(a,peer,1.24) && peer.st?.peer===a && other?.name!=='take'?1:0;
+            }
+            if (donor?.name==='give' && donor.need==='phone' && receiver?.name==='take' &&
+                peer.st?.peer===a && paired(a,peer,1.24) && available(a)===2 && available(peer)===2 &&
+                when>=0 && when<1.36) {
+              side=1;exchange=peer;
+              last.holding=give===(when<.67)?1:0;
+              move(name,when,1,1.36);
+            }
+          } else if (name==='phone' || name==='text' || name==='call' || name==='photo' || name==='selfie') {
+            side=last.holding || (act.side==='L'?-1:1);
+            if (act.hold) {
+              hand=cues[name][0];elapsed=Math.min(5.4,s);strength=rise(s/.34);
+            } else move(name,s);
+            if (name==='text' || name==='phone') {
+              yaw=-face[1]*.6*strength;
+              bend=.168*strength;
+            } else if (name==='selfie' && friendly) {
+              yaw=side*-.14*strength;
+              bend=-.033*strength;
+              joy=.34*strength;
+            }
+          } else if (st.scene==='dropped' && name==='surprise' && other?.name==='give') {
+            // Finish the startled reaction before reaching for the lost phone.
+            move(name,s,.78,.84);
+          } else if (name && !act.at && !act.need && !interrupted &&
               (name!=='hug' || distance(a,peer)<.55)) move(name,s);
           if (name==='bow') bend=.15*envelope(s,1.9,.52);
           if (name==='bow_deep') bend=.21*envelope(s,3,.7);
           if (name==='nod') bend=.095*beat(s,.04,.56)+.056*beat(s,.63,.55);
           if (name==='shake_head') yaw+=.23*Math.sin(s*9)*envelope(s,1.6,.25);
           if (name==='look') yaw+=.55*(envelope(s,1.9,.5)-envelope(s-2.2,1.9,.5));
+          if (st.scene==='selfie' && (name==='v_sign' || name==='smile_hair'))
+            bend=-.042*strength;
+          if (other?.name==='text' && Number.isFinite(peer.yaw) &&
+              (st.scene==='way' || st.scene==='selfie' || st.scene==='photo') &&
+              (!name || s>=(name==='bow'?1.9:cues[name]?.[1])) && Math.abs(turnTo)<1.45) {
+            // A companion leans in after the map or picture comes up.
+            const k=rise((heard-.2)/.46);
+            const dx=peer.x-a.x+.34*Math.sin(peer.yaw),dz=peer.z-a.z+.34*Math.cos(peer.yaw);
+            const glance=Math.atan2(dx,dz)-a.yaw;
+            yaw+=((clamp(Math.atan2(Math.sin(glance),Math.cos(glance)),-.92,.92)-face[1])-yaw)*k;
+            bend=.152*k;brow=.14*beat(heard,.4,.7);
+          }
           if (name==='surprise') brow=.62*beat(s,0,1.7);
           if (talking && !interrupted) speak(s,cues[name][1]);
           else if (replying || other?.name==='point') {
@@ -254,42 +310,64 @@ export function installConversations({origin,budget,cues}) {
       const free=available(a);
       if (free!==2) {
         if (hand===cues.talk_both[0]) hand=cues.talk_hand[0];
+        if (hand===cues.text[0]) hand=cues.phone[0];
         if (!free || both.has(hand)) strength=0;
         if (!free || last.side!==free || both.has(last.hand)) last.weight=0;
         if (free) side=free;
       }
-      // A friend may already have a hand up when the greeting changes.
-      // Keep its pose as the starting point for the shared reach. The
-      // extra two numbers are local solver inputs, never part of GST1.
+      // Start a reach at the top of a wave, or bring the raised phone
+      // straight into view after a selfie. The two numbers describing
+      // the outgoing pose are local solver inputs only.
       const reach=hand===cues.high_five[0] && free && last.side===side;
-      if (!reach || elapsed>.52) last.wave=null;
-      else if (last.hand===cues.wave[0] && last.weight>.015) {
-        last.wave=[last.elapsed,last.weight];
+      const review=hand===cues.text[0] && last.holding && last.side===side && st?.scene==='selfie';
+      if (!(reach || review) || elapsed>.52) last.from=null;
+      else if (last.hand===(review?cues.selfie:cues.wave)[0] && last.weight>.015) {
+        last.from=[last.elapsed,last.weight];
         last.hand=hand;last.weight=0;
       }
       const maxStep=dt*2.35;
       if (last.weight>.015 && (last.hand!==hand || last.side!==side)) {
         last.weight-=Math.min(maxStep,last.weight*(1-Math.exp(-dt*18)));
-        last.elapsed+=dt;
+        last.elapsed=Math.min(6,last.elapsed+dt);
       } else {
-        last.hand=hand;last.side=side;last.elapsed=elapsed;
+        last.hand=hand;last.side=side;last.elapsed=elapsed;last.exchange=exchange;
         last.weight+=clamp((strength-last.weight)*(1-Math.exp(-dt*18)),-maxStep,maxStep);
+        // Both participants must finish lowering their arms before the
+        // next step (a thank-you bow can start after just 1.2 seconds).
+        if (exchange) last.weight=rise(elapsed/.53)*rise((1.2-elapsed)/.5);
       }
       // The outgoing wave already has its own recovery. Applying that
       // and the link's fade together would lower the arm twice as fast.
       if (last.hand===cues.wave[0]) last.elapsed=Math.min(last.elapsed,1.85);
-      const arm=last.hand && (last.weight>.015 || last.wave);
-      if (arm || last.brow>.01 || voice>.01) {
-        const request=[face[0],arm?last.hand:0,last.side,last.elapsed,arm?last.weight:0,last.brow,voice];
+      const arm=last.hand && (last.weight>.015 || last.from) && (!last.exchange || last.exchange===exchange);
+      const carry=last.holding && (!arm || last.hand===cues.thumb_up[0] && last.side===-1);
+      if (arm || carry || last.brow>.01 || voice>.01) {
+        const request=[face[0],arm?last.hand:0,arm?last.side:last.holding||last.side,last.elapsed,arm?last.weight:0,last.brow,voice];
+        // Local solver hint: no partner, retain the original grip.
+        if (carry) request.push(-1,last.holding);
         if (arm && last.hand===cues.high_five[0] && a.act?.name==='high_five' && peer?.st?.peer===a &&
             peer.act?.name==='high_five' && paired(a,peer,1.32)) request.push(cast.get(peer).face[0]);
-        if (last.wave && request.length===8) request.push(...last.wave);
+        if (last.from && (review || request.length===8)) {
+          if (review) request.push(-1);
+          request.push(...last.from);
+        }
+        if (arm && last.exchange) {
+          if (last.exchange!==peer || !cast.has(peer)) return;
+          request.push(cast.get(peer).face[0]);
+        }
         return request;
       }
     }
     return {observe,finish(seen) {
       if (!cast.size) return;
       turns();
+      // After the photographer leaves, only the companion still has a
+      // reference to the owner who is showing them the picture.
+      for (const a of cast.keys()) {
+        const b=a.st?.peer;
+        if (a.st?.scene==='photo' && b?.st?.scene==='photo' && b.act?.name==='text' && paired(a,b,1.6))
+          cast.get(b).reader=a;
+      }
       const out=[];
       for (const [a,row] of cast) {
         const action=project(a,row,seen);
@@ -306,7 +384,18 @@ export function installConversations({origin,budget,cues}) {
           action[1]=cues.wave_small[0];
         }
       }
-      return selected.sort((a,b)=>a[0]-b[0]);
+      // The distance cap can split a pair. Never transfer to a culled
+      // hand, or to an unrelated person who reused the same actor slot.
+      return selected.filter(action=>{
+        if (action.length!==8 || action[1]===cues.high_five[0]) return true;
+        const other=action[1]===cues.give[0]?cues.take[0]:cues.give[0];
+        if (selected.some(g=>g[0]===action[7] && g[7]===action[0] && g[1]===other && g[3]===action[3])) return true;
+        if ((action[1]===cues.give[0])!==(action[3]<.67)) return false;
+        action[1]=action[4]=0;
+        action[7]=-1;
+        action[8]=1;
+        return true;
+      }).sort((a,b)=>a[0]-b[0]);
     }};
   };
 }

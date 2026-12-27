@@ -13,6 +13,8 @@ import { encodeFrame } from './protocol.mjs';
 import { capabilities,gaitBlock,withLayers,frameWriter,nearBlock } from './layers.mjs';
 import { faceBlock } from './faces.mjs';
 import { cues } from './conversations.mjs';
+import { holdsPhone } from './handset.mjs';
+import { gestureBlock } from './social-motion.mjs';
 import { attachDetail,profile } from './detail.mjs';
 
 const person=(arch,seed,x)=>({
@@ -81,7 +83,7 @@ try {
   const link=frameWriter(dir,session,()=>Date.now(),true);
   await link.prepare();
   const ack=Buffer.alloc(12);
-  ack.write('KXA1');ack.writeUInt32LE(session,4);ack.writeUInt32LE(25|capabilities.social,8);
+  ack.write('KXA1');ack.writeUInt32LE(session,4);ack.writeUInt32LE(25|capabilities.social|capabilities.handsets,8);
   save('Features.kxl',ack);
   assert.equal(link.canFit,false);
   assert.ok(!link.write(get(),1).includes('NAR1'));
@@ -124,9 +126,14 @@ try {
   save('Gestures.kxl',withLayers(base,{ODD1:Buffer.alloc(1),GST1,NAR1,FAC1,GAI1}));
   save('Crowd.kxl',fallback);
   // Starting another action must not accumulate elbow or finger rotation.
-  for (const [code,seconds] of Object.values(cues)) for (const side of [-1,1]) {
+  for (const [name,[code,seconds]] of Object.entries(cues)) for (const side of [-1,1]) {
     const f={...both,gestures:[[0,code,side,seconds*.48,.97,.18,.12]]};
-    assert.equal(link.write(f,3,channel.motion).length,acting.length);
+    const bytes=link.write(f,3,channel.motion);
+    assert.equal(bytes.length,acting.length+(holdsPhone(name)?56:0));
+    if (holdsPhone(name)) {
+      assert.ok(bytes.includes('GST2') && !bytes.includes('private-'));
+      assert.equal(gestureBlock(f),undefined,'no pantomime on an older client');
+    }
   }
   assert.deepEqual(link.write(social,3,channel.motion),acting);
   // Use different bodies and widths. Only one hand of each person is free.
@@ -154,6 +161,55 @@ try {
   assert.equal(halfway.length,waving.length);
   assert.ok(!halfway.equals(waving) && !halfway.equals(contact));
   assert.deepEqual(link.write(social,3,channel.motion),acting,'no transition leaks to the next wardrobe');
+  const photo=link.write({...both,gestures:[[0,cues.photo[0],1,.83,1,0,0]]},3,channel.motion);
+  save('Picture.kxl',photo);
+  const GST2=photo.subarray(photo.indexOf('GST2')+8);
+  assert.equal(GST2.length,1320+56);
+  const lower=[0,0,1,0,0,0,0,-1,1];
+  const signal=[0,cues.thumb_up[0],-1,.62,.95,.12,0,-1,1];
+  const show=g=>link.write({...both,gestures:[g]},3,channel.motion);
+  const idle=show(lower),thumb=show(signal);
+  assert.equal(idle.length,photo.length);
+  assert.ok(!thumb.equals(idle),'the other hand should still move');
+  assert.deepEqual(idle.subarray(-56),thumb.subarray(-56),'the free hand cannot move the phone');
+  assert.equal(gestureBlock({...both,gestures:[signal]}),undefined);
+  assert.throws(()=>gestureBlock({...both,gestures:[[...signal.slice(0,8),2]]}),/Invalid gesture/);
+  assert.throws(()=>gestureBlock({...both,gestures:[[0,cues.thumb_up[0],1,.2,1,0,0,-1,1]]}),/Invalid gesture/);
+  assert.deepEqual(show(lower),idle,'return to a relaxed grip');
+  const selfie=[0,cues.selfie[0],-1,4,.96,0,0];
+  const review=w=>show([0,cues.text[0],-1,w*.5,w,0,0,-1,selfie[3],selfie[4]]);
+  assert.deepEqual(review(0),show(selfie),'keep the raised hand when looking at a selfie');
+  assert.deepEqual(review(1),show([0,cues.text[0],-1,.5,1,0,0]));
+  // Opposing wrist rotations used to flip the phone more than 100
+  // degrees in one step. Inspect both payloads at the actual grip.
+  for (const sample of [review,w=>show([0,cues.photo[0],1,.6,w,0,0])]) {
+    let before;
+    for (let i=1;i<=16;i++) {
+      const frame=sample(i/16);
+      assert.equal(frame.length,photo.length);
+      const poses=[56,28].map(n=>Array.from({length:7},(_,k)=>frame.readFloatLE(frame.length-n+4*k)));
+      if (before) for (const [j,p] of poses.entries()) {
+        const a=before[j];
+        const dot=Math.abs(p.slice(3).reduce((sum,x,k)=>sum+x*a[3+k],0));
+        assert.ok(dot>Math.cos(Math.PI/8),'avoid a sudden turn when raising the screen');
+        assert.ok(Math.hypot(p[0]-a[0],p[1]-a[1],p[2]-a[2])<14,'stay near the moving hand');
+      }
+      before=poses;
+    }
+  }
+  assert.deepEqual(show(lower),idle,'no stale fingers after looking at a picture');
+  const pass=t=>pair.map((_,i)=>[i,i?cues.take[0]:cues.give[0],1,t,1,0,0,1-i]);
+  const hands=worldFrame({...game,npc:{active:pair.map((a,i)=>({...a,x:1+i*.95}))}});
+  for (const [file,t] of [['Offer',.65],['Receive',.68]]) {
+    const exchange={...hands,gestures:pass(t)};
+    const frame=link.write(exchange,5);
+    assert.equal(frame.length,link.write(hands,5).length+8+2*216+28,'exactly one phone');
+    assert.equal(gestureBlock(exchange),undefined);
+    save(file+'.kxl',frame);
+  }
+  const turned=structuredClone(hands);
+  turned.actors[1][6]+=Math.PI;
+  assert.deepEqual(link.write({...turned,gestures:pass(.65)},5),link.write(turned,5));
   console.log('[PASS] Gesture packet, both hands, garment revision and unchanged walking fallback');
   let n=0;
   const bad=blocks=>save('Bad'+(n++)+'.kxl',withLayers(base,blocks));
@@ -175,6 +231,15 @@ try {
   bad({GAI1,GST1});
   bad({GAI1,FAC1,GST1});
   assert.equal(n,24);
+  bad({GAI1,FAC1,NAR1,GST1:GST2});
+  bad({GAI1,FAC1,NAR1,GST2:GST1});
+  bad({GAI1,FAC1,NAR1,GST1,GST2});
+  bad({GAI1,FAC1,NAR1,GST2:GST2.subarray(0,-1)});
+  for (const offset of [1320,1320+12,1320+28,1320+40]) {
+    const b=Buffer.from(GST2);b.writeFloatLE(NaN,offset);
+    bad({GAI1,FAC1,NAR1,GST2:b});
+  }
+  assert.equal(n,32);
   assert.throws(()=>nearBlock({...both,near:[both.near[0],both.near[0]]}));
   assert.throws(()=>nearBlock({...both,near:[[0,0,1,99]]}));
   assert.throws(()=>nearBlock({...both,player:{...both.player,inside:true}}));
