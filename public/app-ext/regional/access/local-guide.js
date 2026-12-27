@@ -13,6 +13,11 @@ function pick(key, length) {
 }
 
 export async function localGuide(command, value, state, context) {
+  if (command === 'localvia' || command === 'localpairs' || command === 'localpair') {
+    const { transferGuide } = await import('./local-change.js');
+    context.signal.throwIfAborted();
+    return transferGuide(command, value, state, context);
+  }
   const { base, stops } = state;
   const { enN, signal } = context;
   if (stops.length < 2) throw Error('Missing destination');
@@ -23,6 +28,10 @@ export async function localGuide(command, value, state, context) {
   if (command === 'local') {
     let html = back + '<b>시내버스와 농어촌버스 찾기</b>';
     for (let i = 0; i < stops.length - 1; i++) html += button('localleg:' + i, title(i));
+    if (stops.length > 2) html += '<b>가운데 장소 근처에서 한 번 갈아타기</b>';
+    for (let i = 0; i < stops.length - 2; i++) {
+      html += button('localvia:' + i, title(i) + ' → ' + enN(stops[i + 2][0]));
+    }
     return show(html);
   }
 

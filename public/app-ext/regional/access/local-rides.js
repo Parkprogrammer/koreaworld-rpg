@@ -26,7 +26,12 @@ function nearby(row, a, b) {
     throw Error('Invalid bus coordinates');
   }
   const x = Math.round(row[0] / 10), z = Math.round(row[1] / 10);
-  const start = Math.hypot(x - a[3], z - a[4]), end = Math.hypot(x - b[3], z - b[4]);
+  // The tile covers 8 km. Most stops are outside both 1.2 km walks.
+  // Test a square first and keep the exact distance at the boundary.
+  const ax = x - a[3], az = z - a[4], bx = x - b[3], bz = z - b[4];
+  if ((Math.abs(ax) > WALK || Math.abs(az) > WALK) &&
+      (Math.abs(bx) > WALK || Math.abs(bz) > WALK)) return;
+  const start = Math.hypot(ax, az), end = Math.hypot(bx, bz);
   if (Math.min(start, end) > WALK || !safe(row[4])) return;
   return { start, end, stop: [row[4], '버스 정류장, 추정 위치', 'p', x, z] };
 }
