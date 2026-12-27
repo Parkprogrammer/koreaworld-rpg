@@ -21,6 +21,8 @@ EXCLUDE = {r[1] for r in json.loads((HERE / 'landmarks.json').read_text())}
 for site in HERITAGE:
     EXCLUDE.add(site['id'])
     EXCLUDE.update(site.get('exclude', []))
+# A covered footway under the three bays of the Haean Park entrance.
+EXCLUDE.add('w1159666901')
 # Square perimeter, reviewing terrace, two museums and Kwaksan's signal tower.
 EXCLUDE.update(('w119268977','w594258033','w594289526','r2637289','r6150373','w1571869391',
                 'w594260893','w594260895','w594323369','w594323370'))
@@ -81,6 +83,32 @@ JANGCHON_HOMES = {
     **{f'w{i}': 8.5 for i in (627536922, 627536924, *range(627536926, 627536933),
                               1248926373, 1248926374)},
     **{f'w{i}': 11.5 for i in range(627536933, 627536936)},
+}
+# The two rows of garden plots on each side of the lane at Ryonpho.
+# Ridge or parapet heights, roof colours and forms inferred from the
+# October 2022 photographs. See NORTH_PHOTOS.md.
+RYONPHO_HOMES = {
+    'w1230696208': (5.5, 14, 0),
+    'w1230696216': (6, 6, 1),
+    'w1230696210': (6, 14, 0),
+    'w1230696213': (6.5, 6, 1),
+    'w1230696211': (5, 14, 0),
+    'w1230696212': (6.5, 6, 1),
+    'w1230696217': (5.5, 6, 1),
+    'w1230696209': (6, 14, 0),
+    'w1230696201': (6, 3, 1),
+    'w1230696214': (5.5, 14, 0),
+    'w1230696215': (6.5, 3, 1),
+    'w1230696207': (5.5, 14, 0),
+    'w1230696219': (5.5, 11, 1),
+    'w1230696206': (5.5, 6, 1),
+    'w1230696202': (5.5, 14, 0),
+    'w1230696203': (6.5, 6, 1),
+    'w1230696220': (5.5, 11, 1),
+    'w1230696221': (5.5, 14, 0),
+    'w1230696218': (6, 14, 0),
+    'w1230696205': (6, 6, 1),
+    'w1230696204': (6, 3, 1),
 }
 # Eight attached-front houses and the circular building at the west
 # end of Jungphyong. Ridge estimates from the winter street view.
@@ -178,6 +206,8 @@ def height_of(t, area, estimated, prior, fid=None):
         return SONGDOWON_HEIGHT[fid], 'photoEstimate'
     if fid in POHANG_ROWS:
         return POHANG_ROWS[fid], 'photoEstimate'
+    if fid in RYONPHO_HOMES and t.get('building') == 'yes':
+        return RYONPHO_HOMES[fid][0], 'photoEstimate'
     if fid in JUNGPHYONG_LANE and t.get('building') == 'yes':
         return JUNGPHYONG_LANE[fid][0], 'photoEstimate'
     if fid in JANGCHON_HOMES and t.get('building') == 'yes':
@@ -370,9 +400,9 @@ def build(tile):
         color = ROOFS.get(t.get('roof:colour'))
         if method == 'photoEstimate' and fid in RYONGTONG_EAST and not t.get('roof:colour'):
             color = 8
-        jungphyong = JUNGPHYONG_LANE.get(fid) if method == 'photoEstimate' else None
-        if jungphyong and not t.get('roof:colour'):
-            color = jungphyong[1]
+        farm_home = (JUNGPHYONG_LANE.get(fid) or RYONPHO_HOMES.get(fid)) if method == 'photoEstimate' else None
+        if farm_home and not t.get('roof:colour'):
+            color = farm_home[1]
         lane = method == 'photoEstimate' and fid in JANGCHON_HOMES
         if lane and not t.get('roof:colour'):
             color = 6 if height >= 8.5 else 11
@@ -433,8 +463,8 @@ def build(tile):
                         village = density[0][v,u] >= .12 or density[1][v,u] < .50
                     shape = roof_form(t, size[i], elev, kind, roof, village)
                     estimated = not t.get('roof:shape')
-                    if jungphyong and estimated:
-                        shape = jungphyong[2]
+                    if farm_home and estimated:
+                        shape = farm_home[2]
                     if lane and estimated:
                         shape = 1
                     stats[('flatOrOther','gabled','hipped','barrel')[shape]] += 1

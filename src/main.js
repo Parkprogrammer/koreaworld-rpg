@@ -581,7 +581,7 @@ async function teleport(x, z, prepared = false, options) {
   if (st.mode === 'drive') setMode('walk');
   fleet.stowParachute(true);
   if (Mh(x - P.x, z - P.z) > 1800) { warmFrames.rearm(6); streamer.preempt(x, z); }
-  const snapY = () => { const y = surfaceAt(P.x, P.z); coll.push(P, .4, y + .5); P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); };
+  const snapY = () => { settleArrival(coll, P, surfaceAt); if (st.mode === 'fly') P.y += 40; };
   P.set(x, 0, z); snapY(); st.vy = 0; velVec.set(0, 0, 0); syncP();
   R.npc?.onTeleport?.(P);
   streamer.update(P, null, true, camera); zones.update(P); traffic.onTeleport(P, 1); quests?.onTeleport?.(P); subway.refreshHeights?.(P);
@@ -593,8 +593,11 @@ async function teleport(x, z, prepared = false, options) {
     if (id !== travelId) return false;
     P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); syncP();
   }
-  await ensureLandmarks(); await R.landmarks?.ensureNear?.(P);
-  landmarks.update(P, camera, clock.elapsedTime); updateHud(1); map.drawMini(st, camera, true);
+  await ensureLandmarks(); await R.landmarks?.ensureNear?.(P, true);
+  if (id !== travelId) return false;
+  landmarks.update(P, camera, clock.elapsedTime, true);
+  if (prepared && st.mode === 'walk') snapY();
+  updateHud(1); map.drawMini(st, camera, true);
 }
 // A place that is not on screen yet takes seconds to stream. Show how far along it is instead of a frozen street and then
 // a half built one (public/ui/arrive.js). Streets that already stand around the player need no screen.
@@ -640,11 +643,12 @@ async function land(x, z, label, options, onP) {
   }
   if (st.mode !== 'fly') {
     // A landmark's walls are here before the chunk that holds its streets. Wait for the streets instead of standing on its roof.
-    if (coll.roofAt(P.x, P.z, Infinity) > surfaceAt(P.x, P.z) + .5 && !streamer.nearestRoad(P.x, P.z, 55)) {
+    let [g, roof] = arrivalLevels(coll, P, surfaceAt);
+    if (roof > g + .5 && !streamer.nearestRoad(P.x, P.z, 55)) {
       await streamer.ensureInitial(P.x, P.z);
       if (id !== travelId) return false;
+      [g, roof] = arrivalLevels(coll, P, surfaceAt);
     }
-    const g = surfaceAt(P.x, P.z), roof = coll.roofAt(P.x, P.z, Infinity);
     if (roof > g + .5) { const r = streamer.nearestRoad(P.x, P.z, 55); if (r) P.set(r.x, surfaceAt(r.x, r.z), r.z); else P.y = roof; }
     else {
       P.y = g;
@@ -1064,7 +1068,7 @@ function enterCity(pk, bs, named, loading) {
 let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
 // Defer the walking guide and entrance meshes until the player approaches central Seoul.
-import { canLeave } from './arrival.js';
+import { arrivalLevels, canLeave, settleArrival } from './arrival.js';
 import {leaveHall,hallLight} from './hall.js';
 let palaceGuide, palaceLoading = false, palaceRetry = 0;
 const propNames = [], keepBody = steadyBody({ st, vel: velVec, camera, car: C });

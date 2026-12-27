@@ -853,6 +853,34 @@ At **Inpung Health Complex, Kanggye**, step through the break in the white raili
 
 The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors can walk as far as the entrance doors. The backs of the wings, their connections, the heights and the dimensions of the stairs are estimates.
 
+### 라진 해안공원 북문 / North entrance to Haean Park in Rajin
+
+**라진 해안공원**을 검색하면 라진광장에서 바다로 가는 길에 선다. 푸른 기와지붕 세 채 아래로 걸어 들어가면 두 줄의 기둥 사이로도 지날 수 있다. 공원 쪽에서 돌아보면 양옆 처마 위로 솟은 가운데 용마루가 보인다.
+
+북문에서 바다 쪽으로 걷다 보면 길이 바위 정원을 끼고 갈라진다. 양쪽 가로등을 따라 마름모꼴 화단 세 곳을 지날 수 있다. 봄부터 가을까지는 가장자리에 꽃이 피고, 겨울에는 돌로 두른 테두리와 키 낮은 울타리가 남는다.
+
+Search **Haean Park, Rajin** to start on the approach from the square. Walk through any of the three openings or cross between the two rows of columns. Look back from the park to see the taller ridge rising above the two flanking roofs.
+
+The path towards the sea forks around a rock garden. Both branches pass three diamond beds between rows of lamps. Flowers line the edges from spring to autumn. In winter look for the clipped hedges inside the pale kerbs.
+
+[사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#haean-gate)
+
+### 라진 바닷가 부두 / Rajin Waterfront Landing
+
+**라진 바닷가 부두**를 검색해 바다 쪽으로 걸어가면 두 사람이 낮게 드리운 흰 그물을 손질한다. 바구니 너머 부두 오른쪽에는 녹색 그물을 씌운 작은 배가 떠 있다. 부두 끝까지 걸어갈 수 있다. 배는 탈 수 없다. 기기의 동작 줄이기 설정을 켜면 배가 멈춘다.
+
+Search **Rajin Waterfront Landing**. Follow the path past two people spreading a pale fishing net. Look to the right of the baskets for an open boat with a green net over its hatch. You can walk to the end of the pier. The skiff stays offshore. The system setting for reduced motion stops the roll of the boat.
+
+[어선과 부두 사진 / Fishing boat and pier photographs](NORTH_PHOTOS.md#rajin-landing)
+
+### 라선 비파 유람선 선착장 / Bipa Sightseeing Pier, Rason
+
+**비파 유람선 선착장**을 검색하면 비파도다리 북쪽에 도착한다. 흰 물범상 옆에서 초록색 판자 길로 들어서자. 오른쪽 파란 난간이 끊긴 자리로 건너가 구명조끼 옆 계단으로 올라가면 바다와 다리가 보인다. 배는 매어 둔 상태로 선실 안에는 들어갈 수 없다.
+
+Search **Bipa Sightseeing Pier** to arrive north of the causeway. Follow the green boards past the white seal. Step through the gap in the right rail, turn by the rack of life jackets and climb to the open deck overlooking the water. The boat stays moored and the cabin is closed.
+
+[사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#bipa-pier)
+
 ### 삼지연 청봉거리 / Chongbong Street, Samjiyon
 
 **삼지연 청봉거리**를 검색하면 다리 동쪽 보도에 선다. 동쪽을 보고 왼편을 올려다보면 짙은 창 사이로 층마다 흰 띠가 보이고 그 위를 큰 곡선이 가로지른다. 가까운 10층 집에는 두 줄의 창 위로 작은 아치가 있다. 길 건너 13층 집에는 나란히 선 발코니가 있다.
@@ -870,6 +898,20 @@ A row of lower, red roofs fronts the three blocks. Follow the eaves of the octag
 The lamps beyond the bridge have green bases. Look for a warm light under the two white scrolls in the evening. In winter the white trunks stand out above the [birch guards](NORTH_PHOTOS.md#chongbong-lamps).
 
 The [street and opening photographs](NORTH_PHOTOS.md#chongbong) informed the exteriors. The existing restaurant sign remains. The interiors are closed.
+
+### 련포 농장마을 / Ryonpho Farm Village
+
+**련포 농장마을**을 검색하면 박공지붕 두 개가 직각으로 만나는 옥색 집 앞에 선다. 양쪽 출입문 사이에 벽돌 무늬가 있고 지붕 위로 작은 굴뚝 두 개가 올라온다. 동쪽으로 두 집을 더 걸으면 붉은 지붕 밑에 벽돌 기둥이 있는 집이 나온다.
+
+[농장 준공 사진](NORTH_PHOTOS.md#ryonpho-village)에 담긴 북쪽 두 줄의 집을 따라 걸을 수 있다. 모퉁이에 붙어 있는 주황색 집 두 채는 지붕 높이가 서로 다르다.
+
+Search **Ryonpho Farm Village** for a mint house with two ridges at right angles. A brick panel sits between the doors, with two small chimneys above the ridge. Walk two houses east to see the brick piers under a red gable.
+
+The two rows at the north end follow the [photographs of the farm](NORTH_PHOTOS.md#ryonpho-village). The adjoining orange buildings on the corner have roofs at different heights.
+
+옥색 집 옆 골목으로 들어가 첫 사거리에서 푸른 지붕 두 채를 찾아보자. 양쪽 경사지붕 사이에 흰 난간이 있는 낮은 옥상이 드러난다.
+
+At the first crossing behind the mint house, look for two blue roofs. Both have a low terrace with a white parapet between the slopes.
 
 ### 중평 농장마을 / Jungphyong Farm Village
 
