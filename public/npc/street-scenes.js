@@ -534,7 +534,9 @@ export function createStreetScenes(o) {
       if (!why && (s.n = (s.n || 0) + 1) % 8 === 0 && !s.cast.every(a => all.includes(a))) why = 'gone';
       if (why) { finish(s, why); continue; }
       for (const a of s.cast) if (a.st && a.wt < 1) a.wt = 1;   // the place is theirs as long as the scene lasts
-      s.w -= dt; run(s);
+      // Waiting to arrive has its own clock. Count down only timed actions.
+      if (!s.until) s.w -= dt;
+      run(s);
     }
     if (leaf) customers(all, dt);
     bins(all, dt);
