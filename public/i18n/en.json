@@ -27562,7 +27562,7 @@
   "짐을 맡았어요. 배를 타고 건너가세요.": "Parcel collected. Take the ferry across.",
   "섬 안 빠른 이동": "Cross island",
   "승선 후 빠른 이동": "Board and fast travel",
-  "이동 후 섬과 항구를 다시 열어 하선하세요.": "Reopen Islands and ports to disembark.",
+  "이동 후 섬과 항구를 다시 열어 하선하세요.": "Reopen Island ferries to disembark.",
   "모든 시각은 게임용 추정입니다. 실제 운항은 미확인입니다.": "Times are game estimates. Real sailings are unconfirmed.",
   "빠른 이동은 도보 전용입니다. 대기와 항해를 생략하며 게임 시각은 그대로입니다.": "Foot passengers only. Fast travel skips waiting and sailing without advancing the clock.",
   "자료: 해양수산부 바다내비, 한국해양교통안전공단 여객선 항해정보, 비짓제주": "Sources include MOF e-Navigation, KOMSA ferry information and Visit Jeju.",
@@ -27871,5 +27871,6 @@
   "예상 시간과 고도": "Time and elevation",
   "남은 거리": "Distance left",
   "도보 예상": "Walking time",
-  "자전거 예상": "Cycling time"
+  "자전거 예상": "Cycling time",
+  "배송 거리": "Delivery distance"
 }

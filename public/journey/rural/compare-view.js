@@ -42,7 +42,7 @@ export function board(ui, root, t, state, env, filters, update, choose) {
     const title = t(regions[lot.region].name) + ' → ' + t(bill.buyer.name);
     const pane = box(root, title);
     line(pane, t(name) + ' / ' + (lot.quantity * goods[lot.crop].kg) + ' kg / ' + t(channels[lot.channel]));
-    line(pane, t('산지까지') + ' ' + km(approach) + ' + ' + t('배송') + ' ' + km(bill.metres));
+    line(pane, t('산지까지') + ' ' + km(approach) + ' + ' + t('배송 거리') + ' ' + km(bill.metres));
     line(pane, shortDate(bill.settlement) + ' / ' + won(bill.sale) + ' / ' + efficiency.toFixed(2) + ' P/km');
     if (bill.start != null) line(pane, t('오일장') + ' ' + bill.start + ':00 ~ ' + bill.end + ':00');
     button(row(pane), t('의뢰 선택') + '  +' + bill.points + ' P', () => choose(lot), true);
