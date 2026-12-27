@@ -16,12 +16,16 @@ export function transferReady(journey, actualArrival) {
   return actualArrival + walkTime + CHANGE_MINUTES;
 }
 
-// When the rider intentionally refreshes after alighting, do not ask the
-// planner to board at the previous curb or before the simulated arrival.
+// Replan from the last confirmed exit. A frozen world clock cannot move
+// back before the simulated arrival. The planner adds each bay's walk and
+// buffer separately, including any walk already covered before a refresh.
 export function departureContext(state, now) {
   if (!state.transfer) return { from: state.origin, minute: now };
-  const minute = Math.max(state.ready, serviceMinute(state.plannedAt, now));
-  return { from: state.transferStop, minute };
+  return {
+    from: state.origin,
+    minute: Math.max(state.arrival, serviceMinute(state.plannedAt, now)),
+    options: { transferArrival: state.arrival }
+  };
 }
 
 export function beginTransfer(state, arrival) {
@@ -30,13 +34,6 @@ export function beginTransfer(state, arrival) {
   state.transferStop = nextBoarding(state.journey).from;
   state.ready = transferReady(state.journey, arrival);
   state.footpath = state.journey.legs[0].type === 'walk' ? state.journey.legs[0] : null;
-}
-
-export function retainFootpath(state, journey) {
-  if (state.transfer && state.footpath && journey.status === 'ok' && journey.legs.length) {
-    journey.legs.unshift(state.footpath);
-  }
-  return journey;
 }
 
 // Called when opening a plan or confirming a ride, never on the frame loop.

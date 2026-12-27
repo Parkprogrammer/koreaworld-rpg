@@ -44,7 +44,10 @@ export function scheduledDay(service, weekday) {
     if (!Number.isInteger(count) || count < 0 || count > 2880) throw Error('Invalid run count');
     const a = minute(start), b = minute(end);
     if (b < a) throw Error('Unmarked midnight crossing');
-    return { departures: departures([a, b, count]).map(Math.round), estimated: inferred || count > 2 };
+    // Some single-run tables give two different boundaries (e.g. Buyeo).
+    // Keep the one fallback departure but flag that inconsistent source.
+    const ambiguous = count === 1 && a !== b;
+    return { departures: departures([a, b, count]).map(Math.round), estimated: inferred || count > 2 || ambiguous };
   }
   return { departures: values.map(minute), estimated: inferred };
 }
@@ -58,6 +61,22 @@ function overnight(values) {
   if (!values?.length) return false;
   if (typeof values[2] === 'number') return values[2] > 0 && minute(values[0]) < NIGHT_END;
   return values.some(t => typeof t === 'string' && /^(?:0?[012]):/.test(t));
+}
+
+// In a [first, last, count] table the middle runs are interpolated.
+// The two boundaries are published unless the source also inferred hours.
+// Store only exceptions to the day flag, on the planner's query-day axis.
+// Yesterday's 23:50 can still serve downstream stops after midnight.
+// A cutoff at 03:00 must never promote an intermediate run to last bus.
+function addPublished(result, values, day, shift) {
+  if (!day.estimated || !day.departures.length || typeof values[2] !== 'number') return;
+  if (values[2] === 1 && minute(values[0]) !== minute(values[1])) return;
+  const first = day.departures[0], last = day.departures.at(-1);
+  const cutoff = shift > 0 ? NIGHT_END : Infinity;
+  if (first >= cutoff) return;
+  const published = result.publishedOrigins ??= [];
+  published.push(shift + first);
+  if (first !== last && last < cutoff) published.push(shift + last);
 }
 
 // Yesterday or tomorrow may be a holiday even if today is a normal weekday.
@@ -74,6 +93,11 @@ export function withCalendar(pack, dates = calendar()) {
       ...line, departures: current.departures, departuresEstimated: current.estimated,
       previousDepartures: previous.departures, previousEstimated: previous.estimated
     };
+    const knownHours = !service.est?.includes('hours');
+    if (knownHours) {
+      addPublished(result, today, current, 0);
+      addPublished(result, yesterday, previous, -1440);
+    }
     if (dates.tomorrow != null) {
       const tomorrow = runList(service, dates.tomorrow);
       if (overnight(tomorrow)) {
@@ -81,6 +105,7 @@ export function withCalendar(pack, dates = calendar()) {
           : tomorrow === yesterday ? previous : scheduledDay(service, dates.tomorrow);
         result.nextDepartures = next.departures.filter(t => t < NIGHT_END);
         result.nextEstimated = next.estimated;
+        if (knownHours) addPublished(result, tomorrow, next, 1440);
       }
     }
     return result;

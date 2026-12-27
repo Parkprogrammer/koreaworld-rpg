@@ -61,8 +61,14 @@ export async function localBoards(p, load, radius = LOCAL_RADIUS) {
     jobs.push(load('korea/bs_' + x + '_' + z + '.json'));
   }
   const boards = [];
-  for (const tile of await Promise.all(jobs)) {
-    for (const [a, b, , , name, ref, routes] of tile) {
+  // An offline region may stop at a tile edge. A missing neighboring
+  // download must not hide usable platforms in the installed tile.
+  for (const result of await Promise.allSettled(jobs)) {
+    if (result.status !== 'fulfilled' || !Array.isArray(result.value)) continue;
+    for (const row of result.value) {
+      if (!Array.isArray(row) || typeof row[4] !== 'string' ||
+          !Number.isFinite(row[0]) || !Number.isFinite(row[1])) continue;
+      const [a, b, , , name, ref, routes] = row;
       const x = a / 10, z = b / 10;
       if (Math.hypot(x - p.x, z - p.z) <= radius) boards.push({ x, z, name, ref, routes });
     }

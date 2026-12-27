@@ -1,7 +1,7 @@
 import { nearbyDepartures, boardingIndex } from './nearby.js';
 import { checkpoint, pendingTransfer, restoreTransfer } from './resume.js';
 import { detach, joinAreas, linkedAreas } from './network.js';
-import { beginTransfer, departureContext, nextBoarding, platformStatus, retainFootpath, serviceMinute } from './transfer.js';
+import { beginTransfer, departureContext, nextBoarding, platformStatus, serviceMinute } from './transfer.js';
 import { createSearch } from './async-plan.js';
 import { createPlanner } from '../../app-ext/regional-transit/planner.js';
 import { catalog, localBoards, preparePack } from './catalog.js';
@@ -123,7 +123,7 @@ export function createRegional(ui) {
         activate(pack);
         state.originArea = id;
         if (sign) {
-          const matched = boardingIndex(pack, sign);
+          const matched = boardingIndex(pack, sign, state.planner, minute());
           if (matched >= 0) {
             state.origin = matched;
             return show('board');
@@ -210,11 +210,12 @@ export function createRegional(ui) {
     const context = departureContext(state, now);
     const engine = state.search;
     show('loading');
-    const journey = await engine.plan(context.from, state.dest, context.minute).catch(() => null);
+    const journey = await engine.plan(context.from, state.dest, context.minute, context.options).catch(() => null);
     if (engine !== state.search) return;
     if (!journey) return show('error');
-    state.journey = retainFootpath(state, journey);
+    state.journey = journey;
     if (!state.transfer) state.plannedAt = now;
+    else if (nextBoarding(journey)) beginTransfer(state, state.arrival);
     show('plan');
   }
   function direct(end) {

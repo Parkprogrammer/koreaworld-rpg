@@ -17,7 +17,7 @@ export function signIdentity({ x, z, name }) {
   return value && [x * 10, z * 10, value].join(',');
 }
 
-export function boardingIndex(pack, sign) {
+export function boardingIndex(pack, sign, planner, minute) {
   const identity = signIdentity(sign);
   if (!identity || sign.boardArea !== pack.id) return -1;
   let found = -1;
@@ -27,6 +27,14 @@ export function boardingIndex(pack, sign) {
     found = index;
   }
   if (found < 0) return -1;
+  // Calendar expansion may have no origins today but an overnight trip
+  // still visits this platform. Consult only this platform's indexed calls.
+  // Keep an ended daytime line accessible for last-bus alternatives.
+  if (planner) {
+    const calls = planner.board(found, minute);
+    return calls.some(e => !e.ended || pack.routes[e.route].departures?.length !== 0) ? found : -1;
+  }
+  // Build-time checks use raw packs without a service day.
   return pack.routes.some(r => r.departures?.length !== 0 && r.stops.some((i, j) =>
     i === found && j + 1 < r.stops.length)) ? found : -1;
 }

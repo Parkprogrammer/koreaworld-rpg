@@ -27,7 +27,9 @@ assert.equal(calendar('2026-05-04', 0).tomorrow, 1);
   assert.equal(planner.board(0, 5)[0].estimated, false);
   assert.equal(planner.board(1, 30)[0].estimated, false);
   assert.equal(planner.plan(0, 2, 5).estimated, false);
-  assert.equal(planner.plan(0, 2, 26).estimated, true);
+  assert.equal(planner.plan(0, 2, 26).estimated, false, 'published first bus');
+  assert.equal(planner.plan(0, 2, 421).estimated, true, 'interpolated middle bus');
+  assert.equal(planner.plan(0, 2, 600).estimated, false, 'published last bus');
 }
 
 {
@@ -52,7 +54,7 @@ assert.equal(calendar('2026-05-04', 0).tomorrow, 1);
   });
   const planner = createPlanner(withCalendar({ stops, routes: [r] }, calendar('2026-05-06')));
   assert.equal(planner.board(0, 20)[0].estimated, false);
-  assert.equal(planner.board(0, 100)[0].estimated, true);
+  assert.equal(planner.board(0, 100)[0].estimated, false, 'published 02:20 last bus');
   assert.equal(planner.board(0, 100)[0].last, 165);
   assert.equal(planner.plan(0, 1, 141).arrive, 180);
 }
@@ -75,6 +77,25 @@ assert.equal(calendar('2026-05-04', 0).tomorrow, 1);
 }
 
 {
+  // The 03:00 cutoff leaves a final visible estimate at 02:00.
+  const line = route([0, 1], [0, 8], { wd: empty, sun: ['00:00', '04:00', 5] });
+  const planner = createPlanner(withCalendar({ stops, routes: [line] }, calendar('2026-05-04')));
+  assert.equal(planner.board(0, 1430)[0].estimated, false);
+  const [row] = planner.board(0, 1501);
+  assert.equal(row.depart, 1560);
+  assert.equal(row.last, 1560);
+  assert.equal(row.estimated, true);
+}
+
+{
+  // A negative origin still carries a documented time to later platforms.
+  const line = route([0, 1, 2], [0, 20, 40], { wd: empty, sun: ['22:50', '23:50', 3] });
+  const planner = createPlanner(withCalendar({ stops, routes: [line] }, calendar('2026-05-06')));
+  assert.equal(planner.board(1, 0)[0].depart, 10);
+  assert.equal(planner.plan(1, 2, 0).estimated, false);
+}
+
+{
   // Monday evening into a Tuesday public holiday. The holiday run has no
   // equivalent in Monday's list. A subsequent 05:10 must stay unavailable.
   const routes = [
@@ -87,7 +108,9 @@ assert.equal(calendar('2026-05-04', 0).tomorrow, 1);
   const planner = createPlanner(pack);
   const journey = planner.plan(0, 3, 1420);
   assert.deepEqual(journey.legs.map(l => l.depart), [1430, 1455, 1470]);
-  assert.deepEqual(journey.legs.map(l => l.estimated), [false, false, true]);
+  assert.deepEqual(journey.legs.map(l => l.estimated), [false, false, false]);
+  assert.equal(planner.plan(2, 3, 1471).estimated, true, '00:45 is interpolated');
+  assert.equal(planner.plan(2, 3, 1486).estimated, false, '01:00 is published');
   assert.equal(journey.arrive, 1473);
   assert.equal(planner.plan(1, 2, 1446).arrive, 1465);
   assert.equal(planner.board(1, 1456)[0].ended, true);
@@ -111,6 +134,9 @@ assert.equal(calendar('2026-05-04', 0).tomorrow, 1);
   const search = createSearch(pack, { plan() { throw Error('Unexpected worker fallback'); } });
   try {
     assert.deepEqual(await search.plan(0, 3, 1420), journey);
+    for (const minute of [1470, 1471, 1486]) {
+      assert.deepEqual(await search.plan(2, 3, minute), planner.plan(2, 3, minute));
+    }
   } finally {
     search.dispose();
     if (original === undefined) delete globalThis.Worker;

@@ -14,5 +14,5 @@ self.onmessage = ({ data }) => {
     return;
   }
   const { id, from, to, minute } = data;
-  self.postMessage({ id, journey: planner.plan(from, to, minute) });
+  self.postMessage({ id, journey: planner.plan(from, to, minute, data.options) });
 };

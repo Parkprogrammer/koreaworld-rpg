@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { preparePack } from '../public/phone/transit/catalog.js';
 import { joinAreas, detach, areaView, linkedAreas } from '../public/phone/transit/network.js';
 import { checkpoint, pendingTransfer, restoreTransfer } from '../public/phone/transit/resume.js';
-import { beginTransfer, departureContext, platformStatus, retainFootpath, serviceMinute } from '../public/phone/transit/transfer.js';
+import { beginTransfer, departureContext, platformStatus, serviceMinute } from '../public/phone/transit/transfer.js';
 import { createPlanner } from '../public/app-ext/regional-transit/planner.js';
 import { record } from '../public/phone/transit/journal.js';
 
@@ -46,13 +46,15 @@ const restored = restoreTransfer(pack, saved);
 assert.equal(restored.dest, dest);
 assert.equal(restored.transferStop, state.transferStop);
 assert.equal(restored.ready, state.ready);
-const { from, minute } = departureContext(restored, 600);
-assert.equal(minute, state.ready);
+const { from, minute, options } = departureContext(restored, 600);
+assert.equal(from, first.to);
+assert.equal(minute, first.arrive);
+assert.equal(options.transferArrival, first.arrive);
 assert.equal(departureContext(restored, 790).minute, 790);
-const result = retainFootpath(restored, planner.plan(from, dest, minute));
+const result = planner.plan(from, dest, minute, options);
 assert.deepEqual(result.legs, journey.legs);
 assert.equal(result.arrive, 650);
-const sideA = pack.stops[restored.origin], sideB = pack.stops[from];
+const sideA = pack.stops[restored.origin], sideB = pack.stops[restored.transferStop];
 assert.equal(platformStatus(sideA, sideB, pack.stops, sideA), 'cross');
 assert.equal(platformStatus(sideB, sideB, pack.stops, sideA), 'ready');
 assert.equal(platformStatus({ x: sideB.x + 65, z: sideB.z }, sideB, pack.stops), 'far');
@@ -82,4 +84,44 @@ const two = { ...one, id: 'osm-two' };
 assert.equal(joinAreas(one, two).stops.length, 1);
 assert.equal(joinAreas(one, { ...two, id: 'tago-1' }).stops.length, 2);
 assert.equal(joinAreas(one, { ...two, stops: [{ ...two.stops[0], name: 'new' }] }).stops.length, 2);
+// After the 10:03 bus leaves, try a second bay before making the rider
+// wait until 15:00. The far bay is within 180 m of this second bay but
+// not the exit. A second walk to unlock it must never be allowed.
+{
+  const stops = [0, 30, 115, 230, 2000, 4000].map(d => ({ lon: 129, lat: 36 + d / 111195 }));
+  const line = (a, b, departures, time) => ({ stops: [a, b], departures, offsets: [0, time] });
+  const routes = [
+    line(1, 5, [603, 900], 6), line(2, 4, [603, 607, 610], 10),
+    line(4, 5, [622], 10), line(3, 5, [604], 5), line(0, 5, [601], 3)
+  ];
+  const engine = createPlanner({ stops, routes });
+  const options = { transferArrival: 600 };
+  const initial = engine.plan(0, 5, 600, options);
+  const state = { journey: initial, origin: 0, plannedAt: 590 };
+  beginTransfer(state, 600);
+  assert.equal(state.transferStop, 1);
+  assert.equal(state.ready, 603);
+  assert.equal(initial.arrive, 609);
+  assert.equal(engine.plan(0, 4, 600, options).legs[1].depart, 607, 'allow time to cross and change');
+  assert.equal(engine.plan(0, 5, 600).arrive, 604, 'ordinary boarding needs no transfer buffer');
+  assert.equal(engine.plan(0, 5, 604).status, 'ended', 'ordinary trips cannot walk to another origin');
+  assert.equal(engine.plan(1, 5, 604).arrive, 906, 'locking to the old bay strands the rider');
+  const update = departureContext(state, 604);
+  state.journey = engine.plan(update.from, 5, update.minute, update.options);
+  beginTransfer(state, state.arrival);
+  assert.equal(state.transferStop, 2);
+  assert.equal(state.ready, 604);
+  assert.equal(state.footpath.from, 0);
+  assert.equal(state.footpath.to, 2);
+  assert.equal(state.journey.estimated, true);
+  assert.deepEqual(state.journey.legs.map(l => [l.type, l.depart, l.arrive]), [
+    ['walk', 600, 602], ['bus', 610, 620], ['bus', 622, 632]
+  ]);
+  assert.equal(engine.plan(0, 5, 604, { ...options, maxTransfers: 0 }).arrive, 906);
+  assert.equal(engine.plan(0, 5, 611, options).arrive, 906, 'a refresh cannot board departed buses');
+  assert.equal(engine.plan(0, 5, 901, options).status, 'ended');
+  assert.equal(engine.plan(0, 5, 599, options).status, 'invalid');
+  assert.equal(engine.plan(0, 5, 600, { transferArrival: NaN }).status, 'invalid');
+}
+
 console.log('PASS cross-area recovery, 20 m walk, time continuity, stale stops, agency IDs and wrong curb');

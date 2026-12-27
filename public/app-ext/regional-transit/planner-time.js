@@ -69,6 +69,7 @@ export function serviceFor(route, stops) {
   const next = route.nextDepartures?.length ? departures({ departures: route.nextDepartures }) : null;
   return {
     times, previous, next, elapsed, estimated, travelEstimated,
+    publishedOrigins: route.publishedOrigins,
     previousEstimated: route.previousEstimated ?? estimated,
     nextEstimated: route.nextEstimated ?? estimated
   };
@@ -102,6 +103,7 @@ function lastAtMost(times, value) {
 export function originEstimated(service, origin) {
   const { times, previous, next, estimated, previousEstimated, nextEstimated } = service;
   if (!Number.isFinite(origin)) return estimated;
+  if (service.publishedOrigins?.includes(origin)) return false;
   if (estimated === previousEstimated && (!next || estimated === nextEstimated)) return estimated;
   if (!estimated && firstAtLeast(times, origin) === origin) return false;
   if (!previousEstimated && firstAtLeast(previous, origin + DAY) === origin + DAY) return false;

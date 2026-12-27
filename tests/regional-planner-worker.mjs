@@ -14,7 +14,12 @@ const pack = {
 };
 const local = createPlanner(pack);
 const jobs = [[0, 3, 398], [0, 1, 400], [2, 3, 401], [3, 0, 380], [0, 1, 405]];
+// The simulated ride left us at platform 1, which has no outbound bus.
+// Only a confirmed transfer may walk to the boarding bay at platform 2.
+jobs.push([1, 3, 406], [1, 3, 406, { transferArrival: 406 }]);
 const reference = jobs.map(job => local.plan(...job));
+assert.equal(reference.at(-2).status, 'unreachable');
+assert.deepEqual(reference.at(-1).legs.map(l => l.type), ['walk', 'bus']);
 let starts = 0, stops = 0, initializations = 0;
 
 class BrowserWorker {

@@ -45,6 +45,7 @@ function delayFeeders(legs, services, query) {
   for (let i = legs.length - 1; i > 0;) {
     const onward = legs[i--];
     const walk = legs[i].type === 'walk' ? legs[i--] : null;
+    if (i < 0) break; // A resumed trip can start with a walk from the previous bus.
     const feeder = legs[i];
     const service = services[feeder.route];
     const deadline = onward.depart - CHANGE_MINUTES - (walk ? walk.arrive - walk.depart : 0);
@@ -121,7 +122,7 @@ function rideRound(pack, services, index, frontier, best, target, change, query)
       }
       const candidate = frontier.get(to);
       if (!candidate || end === sequence.length - 1) continue;
-      const ready = candidate.arrive + change;
+      const ready = Math.max(query, candidate.arrive + change);
       if (start >= 0 && ready >= origin + elapsed[end]) continue;
       const run = nextOrigin(service, end, ready, query);
       if (start < 0 || run < origin) {
@@ -176,20 +177,31 @@ export function createPlanner(pack) {
       || Number(a.estimated) - Number(b.estimated) || a.route - b.route || a.index - b.index);
   }
 
-  function plan(from, to, minute, { maxTransfers = 2 } = {}) {
+  function plan(from, to, minute, { maxTransfers = 2, transferArrival } = {}) {
     if (!validStop(from, count) || !validStop(to, count) || !validTime(minute) ||
         !Number.isInteger(maxTransfers) || maxTransfers < 0 || maxTransfers > 4) return empty('invalid');
-    const seed = { arrive: Math.ceil(minute) };
-    if (from === to) return itinerary(seed, services, seed.arrive);
+    const continuing = transferArrival !== undefined;
+    if (continuing && (!validTime(transferArrival) || transferArrival > minute)) return empty('invalid');
+    const query = Math.ceil(minute);
+    const seed = { arrive: continuing ? Math.ceil(transferArrival) : query };
+    if (from === to) return itinerary(seed, services, query);
     const best = new Map([[from, seed]]);
     let frontier = new Map(best);
+    if (continuing) {
+      // Start at the confirmed exit, even if its original connection was
+      // missed. One ordinary interchange tests all reachable bays using
+      // the original walk time. The query clock still rules out past runs.
+      walk ??= createWalkIndex(stops);
+      frontier = interchange(best, best, to, walk, index);
+    }
     for (let round = 0; frontier.size && round <= maxTransfers; round++) {
-      const improved = rideRound(pack, services, index, frontier, best, to, round ? CHANGE_MINUTES : 0, seed.arrive);
+      const change = round || continuing ? CHANGE_MINUTES : 0;
+      const improved = rideRound(pack, services, index, frontier, best, to, change, query);
       if (round === maxTransfers || !improved.size) break;
       walk ??= createWalkIndex(stops);
       frontier = interchange(improved, best, to, walk, index);
     }
-    return itinerary(best.get(to), services, seed.arrive);
+    return itinerary(best.get(to), services, query);
   }
 
   // Offsets are read-only by convention. Position, not stop ID, identifies a

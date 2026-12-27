@@ -6,8 +6,8 @@ function initialize(worker, pack) {
     positions[i * 2] = pack.stops[i].lat;
     positions[i * 2 + 1] = pack.stops[i].lon;
   }
-  const routes = pack.routes.map(({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated }) =>
-    ({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated }));
+  const routes = pack.routes.map(({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated, publishedOrigins }) =>
+    ({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated, publishedOrigins }));
   worker.postMessage({ positions, routes }, [positions.buffer]);
 }
 
@@ -40,7 +40,7 @@ export function createSearch(pack, planner) {
     unavailable = true;
     for (const [id, job] of pending) {
       try {
-        settle(id, planner.plan(job.from, job.to, job.minute));
+        settle(id, planner.plan(job.from, job.to, job.minute, job.options));
       } catch (error) {
         clearTimeout(job.timer);
         pending.delete(id);
@@ -59,17 +59,17 @@ export function createSearch(pack, planner) {
     initialize(worker, pack);
   }
 
-  async function plan(from, to, minute) {
+  async function plan(from, to, minute, options) {
     if (!planner) return null;
-    if (unavailable) return planner.plan(from, to, minute);
+    if (unavailable) return planner.plan(from, to, minute, options);
     clearTimeout(idle);
     return new Promise((resolve, reject) => {
       const id = ++serial;
       const timer = setTimeout(fallback, 10000);
-      pending.set(id, { from, to, minute, resolve, reject, timer });
+      pending.set(id, { from, to, minute, options, resolve, reject, timer });
       try {
         if (!worker) start();
-        worker.postMessage({ id, from, to, minute });
+        worker.postMessage({ id, from, to, minute, options });
       } catch {
         fallback();
       }
