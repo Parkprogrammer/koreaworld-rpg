@@ -2,7 +2,7 @@
 // winter, cocks before dawn, dogs at night, cattle, the chime of the village loudspeaker, tillers, combines and grass cutters, temple bells and bamboo in the wind.
 //   calendar.js  season, hour and weather     places.js  where in the world     schedule.js  what may be heard now, as data     hearing.js  levels and distance
 //   voices.js    the table of the voices      synth/     how each is drawn      bank.js      their buffers                      mixer.js    who sounds
-// No files: buffers are drawn on the spot, at most 2 ms in one look (twice a second), 1.5 MB in all, 6 sources at most, 3 on weak devices.
+// No files: buffers are drawn on the spot, at most 2 ms in one look (twice a second), 1.1 MB in all, 6 sources at most, 3 on weak devices.
 // It goes through public/sfx (port()): the same context, master volume, switch and shocks as every other sound. Before that is on and running nothing is made.
 // Played already by public/sfx and therefore not here: sparrows, magpies, small birds of spring, one cicada that buzzes without a pause as the robust cicada does, field crickets, streams, the shore, rain, wind in the open, tractors.
 import { monthOf } from '../birds/calendar.js';

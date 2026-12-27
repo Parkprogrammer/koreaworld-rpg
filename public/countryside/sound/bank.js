@@ -3,7 +3,7 @@
 import { createTrack, finish, random } from './synth/tools.js';
 import { bytesOf } from './voices.js';
 
-export const ROOM = 1.5e6; // bytes
+export const ROOM = 1.1e6; // bytes
 export const SLICE = 2;    // ms
 
 /** Draws a voice: a generator that answers { data, loud }. Pure */
