@@ -311,6 +311,6 @@ for(const bucket of b.buckets){
     data[j+2]=s*a+c*d;
   }
 }
-await kit.write({id,x,z,top,plan:plan.map(world),coll,far,walls,radius:86,dem:31.25,treeRadius:34,
+await kit.write({id,x,z,top,plan:plan.map(world),coll,far,walls,radius:86,dem:15.33,treeRadius:34,
   name:'부천 중동 리첸시아 A동과 B동',title:'Bucheon Richensia Towers A and B',gu:'경기 부천시 원미구',
   notes:'Original geometry from scripts/gen-bucheon-richensia.mjs. OpenStreetMap contributors (ODbL). Facade and bridge estimates from CVU references. See audit/regional-landmarks/bucheon-richensia.md.'});

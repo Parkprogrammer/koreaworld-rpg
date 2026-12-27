@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {checkHighrise} from './helpers/regional-highrise.mjs';
 
 await checkHighrise({
-  id:'bucheon-richensia',x:-17507,z:7929,top:240.7,dem:31.25,axis:[49,70],
+  id:'bucheon-richensia',x:-17507,z:7929,top:240.7,dem:15.33,axis:[49,70],
   // One merged podium outline and the separate B footprint.
   replaced:[[-17518,7926],[-17480,7961]],
   inspect(m){
