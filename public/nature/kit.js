@@ -75,6 +75,13 @@ if (ink < .42) discard;
 #endif`;
 export const CAP = 30000, LOW = 15000; // corners: 10,000 triangles at most (20,000 with their shadow), 5,000 on low settings, nearest sites first
 
+// Most lettering belongs to the base. A notice can be built entirely
+// in the near mesh even when the monument has its own far inscription.
+export function recordText(out, line) {
+  if (line[9] === 'near') (out.nearWords ||= []).push(line);
+  else out.words.push(line);
+}
+
 /** Append base geometry before its lettering and close-up details. A site
  * made of detail alone (no far geometry) can still stand on its own. */
 export function appendSite(parts, big, id, b, d, low) {
@@ -82,7 +89,13 @@ export function appendSite(parts, big, id, b, d, low) {
   const parent = b.far.n ? id : b.requires;
   if (d < b.R * k && b.far.n) to.push({ id, d, g: b.far, requires: b.requires });
   if (d < b.F * k && b.near.n) {
-    to.push({ id: id + '+', d: d + (b.own ? 1e4 : 5), g: b.near, requires: parent });
+    const detail = id + '+';
+    to.push({ id: detail, d: d + (b.own ? 1e4 : 5), g: b.near, requires: parent });
+    // Equal priority, stable order: a board can fit without its lettering,
+    // but the lettering must never be selected without its board.
+    if (b.near.words && d < 45 && !b.own) {
+      parts.push({ id: detail + '"', d: d + 5, g: b.near.words, requires: detail });
+    }
   }
   // Large sites use a different pool without an atlas.
   if (b.words && d < 45) parts.push({ id: id + '"', d, g: b.words, requires: b.own ? null : parent });
