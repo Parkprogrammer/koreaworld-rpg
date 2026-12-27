@@ -21,6 +21,8 @@ const rows = name => readCsv(path.join(ROOT, 'data/retreats', name));
 const number = v => (v === '' ? null : +v);
 
 const base = r => { const [x, z] = toWorld(+r.lat, +r.lon); return { x: Math.round(x), z: Math.round(z) }; };
+/** A wood along a path has its middle half way */
+const walk = (from, to) => ({ from, to, x: Math.round((from[0] + to[0]) / 2), z: Math.round((from[1] + to[1]) / 2) });
 /** Models of the game that already stand there */
 const kept = ({ x, z }) => HERO.filter(h => Math.hypot(h.x - x, h.z - z) < 700);
 
@@ -28,7 +30,7 @@ const KINDS = {
   forest: [forest, 'forests.csv', r => ({ national: r.by === 'national', opened: number(r.opened), fee: number(r.fee), trees: r.trees, facilities: r.facilities })],
   camp: [camp, 'camps.csv', r => ({ pitches: number(r.pitches), caravans: number(r.caravans), fire: r.fire === 'yes', months: r.months.split('-').map(Number), water: r.water })],
   spring: [spring, 'springs.csv', r => ({ degrees: +r.degrees, depth: number(r.depth), chemistry: r.chemistry, ph: +r.ph, foot: r.foot, bath: number(r.degreesfoot), hours: r.hours ? r.hours.split('-').map(Number) : null, closed: r.closed, months: r.months ? r.months.split('-').map(Number) : null })],
-  grove: [grove, 'groves.csv', r => ({ trees: r.trees, ...(r.lat2 && { from: toWorld(+r.lat, +r.lon), to: toWorld(+r.lat2, +r.lon2) }) })],
+  grove: [grove, 'groves.csv', r => ({ trees: r.trees, number: number(r.number), ...(r.lat2 && walk(toWorld(+r.lat, +r.lon), toWorld(+r.lat2, +r.lon2))) })],
 };
 
 /** Why the map contradicts a place, or nothing */

@@ -35,7 +35,7 @@ export function* kitchen(piece, env, out, { dark }) {
   for (const x of [-2.8, 0, 2.8]) for (const z of [-1.8, 1.8]) h.solid(x, z, .14, 2.5);
 }
 
-const KINDS = [['일반', [.45, .47, .48]], ['음식물', [.72, .5, .16]], ['캔, 병', [.22, .42, .62]], ['종이', [.3, .5, .32]]];
+const KINDS = [['일반', [.45, .47, .48]], ['음식물', [.62, .48, .24]], ['캔, 병', [.25, .37, .5]], ['종이', [.3, .42, .31]]];
 
 /** Four bins in a frame under a small roof */
 export function* bins(piece, env, out) {

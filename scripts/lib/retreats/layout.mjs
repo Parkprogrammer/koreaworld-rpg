@@ -3,7 +3,7 @@
 import { buildings, createGround } from './ground.mjs';
 
 const WIDE_ROAD = 4.6; // half width; nobody builds a wooden gate over a road wider than that
-const LANE = 3.4;      // half width of a forest road that can be shut with a bar
+const LANE = 2.2;      // half width of a forest road that can be shut with a bar
 const VILLAGE = 9;     // buildings within 200 m: the map already shows the houses of the place
 
 /** Gate over the approach, booth and board beside it, a barrier on a lane further in */
@@ -15,7 +15,7 @@ function entrance(g, x, z, { gate, booth }) {
   const [ax, az] = over ? [over.x, over.z] : [x, z];
   if (booth) out.push(...g.spread('booth', 1, ax, az, 3, 45));
   out.push(...g.spread('board', 1, ax, az, 3, 45));
-  const lane = roads.find(r => r.half <= LANE && r.c > 4 && Math.hypot(r.x - ax, r.z - az) > 45);
+  const lane = roads.find(r => r.half <= LANE && r.c >= 4 && Math.hypot(r.x - ax, r.z - az) > 45);
   if (gate && lane) out.push(g.take('barrier', lane.x, lane.z, lane.yaw, lane.half + 1));
   return { out, at: [ax, az] };
 }
@@ -83,7 +83,7 @@ export function spring(p, keep) {
     if (holes.length < 6 && road.c < 6 && holes.every(h => Math.hypot(h.x - x, h.z - z) > 34)) holes.push(g.take('drain', x, z, road.yaw));
   }
   const roofs = buildings(p.x, p.z, 260).filter(b => b.area > BIG && b.high >= 6).sort((a, b) => b.area - a.area).slice(0, 4);
-  return [...out, ...holes, ...roofs.map(b => ({ role: 'vent', x: Math.round(b.x), z: Math.round(b.z), yaw: 0, r: .5 }))];
+  return [...out, ...holes, ...roofs.map(b => ({ role: 'vent', x: Math.round(b.x), z: Math.round(b.z), yaw: 0, high: b.high, r: .5 }))];
 }
 
 /** Stands along a line from the first to the second point, or round the only one */

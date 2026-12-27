@@ -1,6 +1,7 @@
 // The places of public/data/country/retreats.json: recreational forests, camp sites, hot spring towns and famous stands of trees outside Seoul.
 // Every place has a middle and pieces: free ground for one thing each, found on the map of the game by scripts/bake-retreats.mjs.
 // A piece is three whole numbers in the file: metres east and south of the middle, then its role and its direction in 256 steps, as sculpt() turns +z.
+// For the roof of a bath house the last number holds its height in metres instead of a direction.
 const STEPS = 256;
 const TURN = Math.PI * 2;
 
@@ -26,9 +27,9 @@ export const ROLES = [
 ];
 export const roleOf = id => ROLES.findIndex(r => r.id === id);
 
-/** pieces: [{ role, x, z, yaw }] round the whole metres (x, z) */
+/** pieces: [{ role, x, z, yaw, high }] round the whole metres (x, z) */
 export const encode = (pieces, x, z) => pieces.flatMap(p => {
-  const turn = Math.round((p.yaw % TURN + TURN) % TURN / TURN * STEPS) % STEPS;
+  const turn = p.role === 'vent' ? Math.min(STEPS - 1, Math.round(p.high)) : Math.round((p.yaw % TURN + TURN) % TURN / TURN * STEPS) % STEPS;
   return [Math.round(p.x) - x, Math.round(p.z) - z, roleOf(p.role) * STEPS + turn];
 });
 
@@ -40,7 +41,7 @@ function decode(place) {
     const { id: role, r } = ROLES[Math.floor(at[i + 2] / STEPS)];
     count[role] = (count[role] || 0) + 1;
     const [px, pz] = [x + at[i], z + at[i + 1]];
-    out.push({ role, r, n: count[role] - 1, x: px, z: pz, yaw: at[i + 2] % STEPS / STEPS * TURN, seed: Math.round(px) * 31 + Math.round(pz), place });
+    out.push({ role, r, n: count[role] - 1, x: px, z: pz, yaw: at[i + 2] % STEPS / STEPS * TURN, high: at[i + 2] % STEPS, seed: Math.abs(px * 31 + pz), place });
   }
   return out;
 }

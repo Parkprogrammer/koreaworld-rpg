@@ -4,8 +4,8 @@ import { hash, tint } from '../../nature/kit.js';
 import { DARKWOOD, LOG, PAPER, PLANK, SHINGLE, STONE, bench, lamp, logWall, pane, saddle } from '../wood.js';
 import { legs, stand } from '../stand.js';
 
-const ROOFS = [SHINGLE, [.36, .2, .15], [.2, .28, .25]];
-const WALLS = [LOG, [.68, .52, .35], [.5, .34, .22]];
+const ROOFS = [SHINGLE, [.34, .23, .19], [.23, .28, .26]];
+const WALLS = [LOG, [.6, .5, .38], [.44, .34, .26]];
 const TREES = ['소나무', '잣나무', '전나무', '편백', '주목', '느티나무', '단풍나무', '자작나무', '산벚나무', '층층나무', '구상나무', '박달나무'];
 
 function railing(h, wide, z0, z1, y) {
@@ -89,7 +89,7 @@ export function* lodge(piece, env, out, { dark }) {
     yield;
   }
   for (const e of [-1, 0, 1]) h.far.box(e * (w / 2 - .15), -.1, d / 2 + .8, .2, storey * 2 + .1, .2, DARKWOOD);
-  saddle(h.far, w, d + 1.6, storey * 2, 2.1, [.36, .2, .15], { over: .5, gable: plaster });
+  saddle(h.far, w, d + 1.6, storey * 2, 2.1, [.34, .23, .19], { over: .5, gable: plaster });
   yield;
   h.near.box(0, storey * 2 - .55, d / 2 - .74, 3, .45, .05, DARKWOOD);
   h.text('산림문화휴양관', 0, d / 2 - .71, 1.35, storey * 2 - .47, .3, PAPER);

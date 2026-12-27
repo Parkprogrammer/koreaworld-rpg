@@ -8,6 +8,9 @@ import { fireBowl, firewood, flue, table, tarp } from './gear.js';
 import { SIZE, kindOf, tent } from './tent.js';
 import { car } from './vehicle.js';
 
+/** Seat by the fire, also for ../live/seats.js: its place in the frame of the pitch */
+export const STUMP = { u: -1.05, v: 3.55, high: .36 };
+
 const GRAVEL = [.6, .58, .54];
 const KERB = [.42, .33, .24];
 
@@ -67,6 +70,8 @@ function camp(h, state, { deckOnly = false, fire }) {
       fireBowl(far, near, seed, evening);
       move(-2.8, 2.6);
       firewood(near, seed);
+      move(STUMP.u, STUMP.v);
+      far.bar([0, -.05, 0], [0, STUMP.high - .02, 0], .2, .19, 9, tint(KERB, 1.2), 1);
     }
   } else if (!asleep) {
     move(1.05, 1);

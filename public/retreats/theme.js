@@ -97,7 +97,7 @@ export function* build(site, env, out) {
   yield* BUILD[site.piece.role](site.piece, env, out, site);
 }
 
-/** The player is back in Seoul. The data stays, everything live goes */
+/** The player is back in Seoul: what is live went when the last retreat was left */
 export function away() {
   return [];
 }

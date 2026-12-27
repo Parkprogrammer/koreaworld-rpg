@@ -2,14 +2,14 @@
 // ESTIMATED: all sizes and colours.
 import { hash, tint } from '../nature/kit.js';
 
-export const LOG = [.6, .42, .26];
-export const PLANK = [.52, .39, .27];
-export const DARKWOOD = [.33, .23, .16];
+export const LOG = [.53, .42, .31];
+export const PLANK = [.5, .42, .34];
+export const DARKWOOD = [.31, .25, .2];
 export const STONE = [.55, .54, .5];
 export const STEEL = [.62, .64, .65];
 export const SHINGLE = [.27, .25, .25];
 export const PAPER = [.94, .92, .84];
-export const GREEN = [.13, .32, .22];
+export const GREEN = [.17, .31, .24];
 export const GLASS = [.2, .25, .28];
 const LAMP = [1, .82, .52];
 
