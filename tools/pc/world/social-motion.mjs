@@ -216,6 +216,10 @@ function handInHand(frame,rigs,request,width,other) {
       other[1]!==code || other[2]!==-side || other[4]!==w || other[7]!==i ||
       other[8]!==x || other[9]!==y || other[10]!==z) throw Error('Unpaired walking hands');
   if (!(Math.cos(a[6]-b[6])>.32 && Math.abs(a[4]-b[4])<.24)) return;
+  // Lift the grip slightly as the trailing arm stretches. A low target
+  // at full extension would leave one hand swinging below the other.
+  const span=Math.hypot(a[3]-b[3],a[5]-b[5]);
+  let lift=Math.min(.14,(span-.46)*.72);
   let contact;
   for (const p of [a,b]) {
     const k=p===a?side:-side;
@@ -225,9 +229,11 @@ function handInHand(frame,rigs,request,width,other) {
     const h=rigs.get(arch)?.height*height;
     if (!(row<20 && height>=.4 && height<=2 && -k*across>-.03 && -k*across<.53 &&
           Math.abs(forward)<.48 && up>h*.27 && up<h*.8)) return;
+    lift=Math.min(lift,.74*h-up);
     if (p===a) contact={x:across,y:up,z:forward,height,width:height*width,
       palm:[-.9,0,-.3],fingers:[0,-1,.15],hand:'loose',via:'grip'};
   }
+  contact.y+=Math.max(0,lift);
   return contact;
 }
 

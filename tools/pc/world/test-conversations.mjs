@@ -460,6 +460,11 @@ try {
     assert.ok(Math.abs(shifted.gestures[0][8]-shifted.actors[2][3]-.23)<1e-9);
     assert.equal(shifted.gestures[1][10],2);
     for (const p of [leader,walker,stranger,grip,game.st.pos]) { p.x+=.1;p.z-=3000; }
+    // Following the moving mark puts the second walker about half a
+    // metre behind on a straight stretch. Both hands are still in reach.
+    walker.z=1.48;grip.z=1.8;
+    assert.ok(sample(10).gestures.every(g=>g[4]>.995),'hold on between strides');
+    walker.z=1.88;grip.z=2;
     walker.soloCanopy=true;
     assert.equal(step(.05,false).gestures,undefined);
     delete walker.soloCanopy;

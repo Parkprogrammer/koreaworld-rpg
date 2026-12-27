@@ -180,16 +180,20 @@ try {
   assert.deepEqual(link.write(close,4,channel.motion),hug,'reach the same spots after turning back');
   // Follow both hands over a full stride, changing heading and the
   // follower's height. The original game writes the grip in metres.
-  function walk(child,k) {
+  function walk(child,k,lag=.12) {
     const yaw=k*Math.PI/8,c=Math.cos(yaw),s=Math.sin(yaw);
-    const points=pair.map((p,i)=>({...p,arch:i && child?'kr-child-girl':p.arch,
-      x:1+i*(.42*c-.12*s),z:1-i*(.42*s+.12*c),yaw,gaitMode:1,p:(k+.4+i*7)/16}));
+    const following=lag>.4;
+    const points=pair.map((p,i)=>({...p,arch:following?(i?'kr-child-boy':'kr-office-m'):i && child?'kr-child-girl':p.arch,
+      hs:following?(i?1.048:.974):1,wf:following && i?1:p.wf,
+      x:1+i*(.42*c-lag*s),z:1-i*(.42*s+lag*c),yaw,gaitMode:1,p:(k+.4+i*7)/16}));
     const f=worldFrame({...game,npc:{active:points}});
-    f.gestures=points.map((_,i)=>[i,cues.reach[0],i?1:-1,0,1,0,0,1-i,1+.23*c,12.72,1-.23*s]);
+    const x=.21+.1*points[0].hs-.08*points[1].hs,z=.06-lag/2;
+    f.gestures=points.map((_,i)=>[i,cues.reach[0],i?1:-1,0,1,0,0,1-i,1+x*c+z*s,12.72,1-x*s+z*c]);
     return f;
   }
   for (const child of [false,true]) for (let k=0;k<16;k++)
     save((child?'HoldingChild':'Holding')+k+'.kxl',link.write(walk(child,k),4));
+  for (let k=0;k<16;k++) save('Following'+k+'.kxl',link.write(walk(true,k,.55),4));
   const walking=walk(false,3);
   walking.near=both.near.map(([i,slot,rev])=>[i,slot,rev,walking.actors[i][0]]);
   const held=link.write(walking,4,channel.motion);

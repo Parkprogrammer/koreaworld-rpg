@@ -85,9 +85,11 @@ export function installConversations({origin,budget,cues}) {
         const p=a.hH,q=b.hH;
         if (!(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.22)) continue;
         const dx=b.x-a.x,dz=b.z-a.z,c=Math.cos(a.yaw),s=Math.sin(a.yaw);
-        const across=dx*c-dz*s,along=dx*s+dz*c;
-        const close=rise((across-.16)/.18)*rise((.88-across)/.27)*
-          rise((.6-Math.abs(along))/.26)*rise((Math.cos(b.yaw-a.yaw)-.35)/.52);
+        // Use the shoulder gap used by writeHands, including when a
+        // child follows half a stride behind. Ease off at its .7 m limit.
+        const across=dx*c-dz*s;
+        const gap=Math.hypot(dx-.2*c-.16*Math.cos(b.yaw),dz+.2*s+.16*Math.sin(b.yaw));
+        const close=rise((across-.14)/.15)*rise((.7-gap)/.09)*rise((Math.cos(b.yaw-a.yaw)-.35)/.44);
         if (!(close>0)) continue;
         let grip=grips.get(a);
         if (!grip || grip.leader!==a.npc || grip.follower!==b.npc || t<grip.t || t-grip.t>.3) {

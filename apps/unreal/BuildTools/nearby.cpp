@@ -267,7 +267,7 @@ static void CheckGestures(const std::string& Root)
     const float Left=PalmGap(Table,Clasp),Right=PalmGap(Table,Clasp,true,true);
     std::cout<<"Hand clasp in cm "<<Left<<" and "<<Right<<std::endl;
     assert(Left<2.f && Right<2.f);
-    for (const auto* Name:{"Holding","HoldingChild"})
+    for (const auto* Name:{"Holding","HoldingChild","Following"})
     {
         float Gap=0.f;
         for (U32 K=0;K<16;++K)
