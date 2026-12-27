@@ -15720,28 +15720,28 @@
     {
       "path": "models/heroes/cheongju-culture-factory.glb",
       "watermarkId": "models/heroes/cheongju-culture-factory.glb",
-      "sha256": "5bc26b1ad82ce15e81c6d5f254730a056c1ebf7619f71d1badd7b9de0dc9a599",
-      "bytes": 333744,
+      "sha256": "e7cf45cd167cf4bb73f674ab1599897d376c7ed71a7ddc42291c3072090bad6f",
+      "bytes": 644040,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 985,
-      "matchedBits": 916,
-      "matchRate": 0.929949,
-      "zScore": 26.9877,
-      "tris": 6806,
+      "geomBits": 2703,
+      "matchedBits": 2673,
+      "matchRate": 0.988901,
+      "zScore": 50.8363,
+      "tris": 13832,
       "quantTransforms": [
         {
           "s": [
-            0.005,
-            0.005,
-            0.005
+            0.002575609621197048,
+            0.002575609621197048,
+            0.002575609621197048
           ],
           "t": [
-            0,
-            0,
-            0
+            2.795001983642578,
+            13.5,
+            0.4225006103515625
           ]
         }
       ]
@@ -18191,17 +18191,17 @@
     {
       "path": "models/heroes/civic-ulsan-ueco.glb",
       "watermarkId": "models/heroes/civic-ulsan-ueco.glb",
-      "sha256": "4284b36c116f9fb5aef1d4797666405dcd24802bbff18e52f8c212a4f12414fb",
-      "bytes": 193248,
+      "sha256": "d6f2fcf3b691aaa7a73790db4b939624046012fa0274bd67ff5ee2ad1f6bfb26",
+      "bytes": 511624,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 751,
-      "matchedBits": 625,
-      "matchRate": 0.832224,
-      "zScore": 18.2088,
-      "tris": 5816,
+      "geomBits": 1752,
+      "matchedBits": 1492,
+      "matchRate": 0.851598,
+      "zScore": 29.4336,
+      "tris": 11755,
       "quantTransforms": [
         {
           "s": [
@@ -38420,17 +38420,17 @@
     {
       "path": "models/heroes/iksan-jewelry-museum.glb",
       "watermarkId": "models/heroes/iksan-jewelry-museum.glb",
-      "sha256": "db75064800dc81e6d75b17a2174a05f137dc54fdadfd52794ca92d056841a882",
-      "bytes": 117628,
+      "sha256": "f2342a81547be627e0b556954629b17964697ec6c8237f1d2d81ed4033a79286",
+      "bytes": 376232,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 428,
-      "matchedBits": 421,
-      "matchRate": 0.983645,
-      "zScore": 20.0114,
-      "tris": 3105,
+      "geomBits": 969,
+      "matchedBits": 891,
+      "matchRate": 0.919505,
+      "zScore": 26.1173,
+      "tris": 7185,
       "quantTransforms": [
         {
           "s": [
