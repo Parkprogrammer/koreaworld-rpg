@@ -9,7 +9,6 @@ export const GREEN = [.12, .55, .3];
 export const ORANGE = [.95, .42, .08];
 export const WHITE = [.94, .94, .92];
 export const BLUE = [.12, .36, .62];
-export const NAVY = [.1, .15, .3];
 export const STEEL = [.68, .7, .71];
 export const DARK = [.14, .15, .17];
 export const WOOD = [.6, .47, .33];
