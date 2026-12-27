@@ -339,14 +339,19 @@ export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null
       const radius = wide>20 ? wide : Mmin(20,e.w*.5+9);
       const P = e.pts;
       for (let j=0; j+3<P.length; j+=2) {
-        const dx = P[j+2]-P[j], dz = P[j+3]-P[j+1];
+        const ax = P[j], az = P[j+1], dx = P[j+2]-ax, dz = P[j+3]-az;
         if (e1 < Infinity && dx*st.tx + dz*st.tz < 0) continue;
-        if (st.free ? !st.any && dx*st.tx + dz*st.tz < .5*Mhypot(dx,dz) : (z-P[j+1])*dx <= (x-P[j])*dz) continue;
-        const p = segProj(x,z,P[j],P[j+1],P[j+2],P[j+3]);
-        if (!(p[3]<radius*radius)) continue;
-        const far = extra ? (Msqrt(p[3]) + extra(e))**2 : p[3];
-        if (far<bd) {
-          bd = far; be = e; bs = e.cumLen[j>>1]+p[0]*Msqrt(p[4]);
+        const sx = x-ax, sz = z-az;
+        if (st.free ? !st.any && dx*st.tx + dz*st.tz < .5*Mhypot(dx,dz) : sz*dx <= sx*dz) continue;
+        // Only the winning segment needs a distance along the road. Avoid
+        // a five-element projection result for every candidate segment.
+        const length2 = dx*dx + dz*dz;
+        const t = length2 ? Mmax(0, Mmin(1, (sx*dx + sz*dz) / length2)) : 0;
+        const d2 = (x - (ax + dx*t)) ** 2 + (z - (az + dz*t)) ** 2;
+        if (!(d2 < radius*radius)) continue;
+        const far = extra ? (Msqrt(d2) + extra(e))**2 : d2;
+        if (far < bd) {
+          bd = far; be = e; bs = e.cumLen[j>>1] + t*Msqrt(length2);
         }
       }
     }
@@ -354,17 +359,23 @@ export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null
   return be && [be,bs];
 }
 
-// Directed Dijkstra, capped at 4 km. Share the search code across streamed
-// graph rebuilds, but keep distances and visit stamps local to each plan.
+// A consistent lower bound preserves directed shortest paths. Scheduled
+// routes and all-destination searches use plain Dijkstra (scale zero).
+function remaining(nodes, id, goal, scale) {
+  const p = nodes[id], dx = p[0]-goal[0], dz = p[1]-goal[1];
+  return Msqrt(dx*dx + dz*dz) * scale;
+}
+
 export function busPath(a, b, heap, rejoin = false) {
   const cap = heap.cap || 4000, { seen, dist, prev, costs, ids, base, edges, nodes, e0 } = heap;
   if (a === b) return [];
   const stamp = ++heap.stamp;
+  const goal = nodes[b.u], scale = !rejoin && goal && heap.estimate;
   seen[a.v - base] = stamp; dist[a.v - base] = 0;
   let count = 1;
   costs[0] = 0; ids[0] = a.v;
   while (count) {
-    const d = costs[0], u = ids[0];
+    const priority = costs[0], u = ids[0], d = dist[u - base];
     if (u === b.u) {
       const o = [];
       for (let n = u; n !== a.v; ) { const e = edges[prev[n - base]]; o.push(e); n = e.u; }
@@ -379,7 +390,7 @@ export function busPath(a, b, heap, rejoin = false) {
       costs[i] = costs[child]; ids[i] = ids[child]; i = child;
     }
     costs[i] = last; ids[i] = idLast;
-    if (d > dist[u - base]) continue;
+    if (priority > d + (scale ? remaining(nodes, u, goal, scale) : 0)) continue;
     const next = nodes[u]?.[3];
     if (!next) continue;
     for (let k = 0; k < next.length; k++) {
@@ -388,14 +399,16 @@ export function busPath(a, b, heap, rejoin = false) {
       if (rejoin && (e.cf || u === a.v && e.v === a.u)) continue;
       const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
       if (nd > cap || seen[v] === stamp && nd >= dist[v]) continue;
+      const score = scale ? nd + remaining(nodes, e.v, goal, scale) : nd;
+      if (score > cap) continue;
       seen[v] = stamp; dist[v] = nd; prev[v] = id;
       let j = count++;
       while (j) {
         const parent = (j - 1) >> 1;
-        if (costs[parent] <= nd) break;
+        if (costs[parent] <= score) break;
         costs[j] = costs[parent]; ids[j] = ids[parent]; j = parent;
       }
-      costs[j] = nd; ids[j] = e.v;
+      costs[j] = score; ids[j] = e.v;
     }
   }
   return null;
@@ -515,13 +528,22 @@ export function planRegionalBuses(graph, e0, xs, ride) {
   // incoming roads. Index the regional slice at most once, only if a
   // platform lies near a segment start. Later searches read only entries
   // written under their own visit stamp or within the current heap size.
-  let indexed = false;
+  // Regional endpoints can be moved to a shared junction, so the stored
+  // length may be shorter than the straight-line distance. Scale the
+  // heuristic by the smallest ratio over all live directed edges.
+  let indexed = false, estimate = 0;
   function approach(edge) {
     if (!indexed) {
+      estimate = 1;
       for (let i = e0; i < edges.length; i++) {
         const q = edges[i];
         if (q.dead) continue;
-        const slot = q.v - base, link = i - e0 + 1;
+        const to = q.v, u = nodes[q.u], v = nodes[to];
+        const dx = u[0]-v[0], dz = u[1]-v[1];
+        const d2 = dx*dx + dz*dz;
+        if (!Number.isFinite(d2)) estimate = 0;
+        else if (d2 > 0) estimate = Mmin(estimate, q.L*q.L/d2);
+        const slot = to - base, link = i - e0 + 1;
         ids[link] = prev[slot];
         prev[slot] = link;
       }
@@ -564,10 +586,10 @@ export function planRegionalBuses(graph, e0, xs, ride) {
     for (const st of S) { const d = (st.x - L[0].x) ** 2 + (st.z - L[0].z) ** 2; if (st.pn && st.pn !== not && d < bd) { bd = d; b = st.pn; } }
     return b || (not === '시내' ? '도심' : '시내');
   };
-  // shortest directed path a.v -> b.u (binary heap Dijkstra, capped at 4 km: at 2 km Seomyeon left 8 central arterial stops off every route)
+  // Shortest directed path a.v -> b.u (binary heap, capped at 4 km: at 2 km Seomyeon left 8 central arterial stops off every route)
   // Reuse the regional slice across legs. Stamps avoid clearing maps per search, and the
   // heap stores numbers in parallel so relaxing a road does not allocate a pair.
-  const heap = { seen, dist, prev, costs, ids, base, edges, nodes, e0, stamp: 0 };
+  const heap = { seen, dist, prev, costs, ids, base, edges, nodes, e0, stamp: 0, estimate: Msqrt(estimate) * .999999 };
   const path = (a,b) => busPath(a,b,heap);
   // a stop with no directed path from the previous kept stop (one-way pairs, a stop on a dead-end spur, the path cap) is skipped
   // instead of dropping the whole route
