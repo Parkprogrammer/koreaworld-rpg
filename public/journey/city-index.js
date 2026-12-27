@@ -8,7 +8,9 @@ export function latitudeIndex(rows, places, owners = rows) {
     span = Math.max(span, row.r ?? row.rM);
   }
   // Sort small integer indices so coordinates stay on the original spot objects.
-  const order = Uint32Array.from(rows, (_, i) => i);
+  const Index = rows.length <= 65536 ? Uint16Array : Uint32Array;
+  const order = new Index(rows.length);
+  for (let i = 0; i < order.length; i++) order[i] = i;
   order.sort((a, b) => rows[a].z - rows[b].z);
   return (x, z) => {
     let lo = 0, hi = rows.length;

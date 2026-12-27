@@ -1,6 +1,19 @@
 // Journey cards cover key stops across departures, not one train's calling pattern.
 // Coordinates are approximate P625 records, Wikidata (CC0). Retain entity IDs here
 // for field checks. Never send the source catalogue or query Wikidata at runtime.
+// Legacy stop keys stay stable. Re-anchor points from P625 where the old
+// regional simulation used an older building or a nearby road. The updated
+// positions are within 40 m of the OSM tracks in public/korea/rw_*.json.
+export const stationUpdates = [
+  ['공주', 36.33245, 127.09685, 'Q1586754'],
+  ['마산', 35.23590, 128.57728, 'Q624162'],
+  ['만종', 37.35636, 127.89640, 'Q545459'],
+  ['원주', 37.31626, 127.92178, 'Q545473'],
+  ['안동', 36.57511, 128.67488, 'Q623565'],
+  ['진영', 35.29861, 128.77389, 'Q1332309'],
+  ['창원중앙', 35.24227, 128.70186, 'Q1332386'],
+  ['진부', 37.64250, 128.57472, 'Q31179712'],
+];
 export const extraStops = [
   ['곡성', 35.2837, 127.304, 'Q1232230'],
   ['구례구', 35.1635, 127.453, 'Q1232219'],

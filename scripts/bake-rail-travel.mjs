@@ -1,6 +1,6 @@
 // 지방 철도 여행 카드와 철도 여행자 도장. node scripts/bake-rail-travel.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
-import { extraStops, services } from './lib/rail-services.mjs';
+import { extraStops, services, stationUpdates } from './lib/rail-services.mjs';
 import { regionalServices } from './lib/rail-services-regional.mjs';
 import { regionalStops } from './lib/rail-stations-regional.mjs';
 
@@ -17,6 +17,11 @@ const stations = Array.from(ids, i => {
   const s = rail.stations[i];
   return [s.name, r5(s.lat), r5(s.lon)];
 });
+for (const [name, lat, lon] of stationUpdates) {
+  const i = stations.findIndex(row => row[0] === name);
+  if (i < 0) throw Error('Unknown station update ' + name);
+  stations[i] = [name, lat, lon];
+}
 for (const [name, lat, lon] of [...extraStops, ...regionalStops]) stations.push([name, lat, lon]);
 const index = new Map(stations.map(([name], i) => [name, i]));
 if (index.size !== stations.length) throw Error('Duplicate rail stamp key');

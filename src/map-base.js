@@ -2,6 +2,7 @@
 // Only transfer plain XY pairs, never the meshes or the physics objects.
 import { CHUNK_SIZE as S, TERRAIN_TILE_SIZE as T } from './chunk-format.js';
 import { mkCv, getCachedT } from './streamer.js';
+import { roadCells } from './map-road-cells.js';
 import { roadBounds } from './map-road-bounds.js';
 import { spent } from './spent.js';
 import { paintStreets, streetInk } from './map-ink.js';
@@ -63,7 +64,7 @@ function pack(list, kind) {
 }
 
 export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
-  const grids = [new Map(), null, new Map()],
+  const grids = [[], null, []],
     country = roadBounds(),
     store = new WeakMap();
   let old = [],
@@ -128,7 +129,8 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
   // Seoul geometry when the peninsula atlas finishes loading.
   function index(ways, layer) {
     const grid = grids[layer];
-    for (const r of ways) {
+    if (grid) grid.push(roadCells(ways, T));
+    else for (const r of ways) {
       let x = Infinity,
         z = Infinity,
         u = -Infinity,
@@ -139,16 +141,8 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
         z = min(z, r[i + 1]);
         v = max(v, r[i + 1]);
       }
-      if (max(u - x, v - z) > (layer === 1 ? 224000 : 28000)) continue;
-      if (!grid) {
-        country.add(r, floor(x / T), floor(z / T), floor(u / T), floor(v / T));
-        continue;
-      }
-      cells(x, z, u, v, T, (i, j) => {
-        const k = key(i, j);
-        if (!grid.has(k)) grid.set(k, []);
-        grid.get(k).push(r);
-      });
+      if (max(u - x, v - z) > 224000) continue;
+      country.add(r, floor(x / T), floor(z / T), floor(u / T), floor(v / T));
     }
     old.length = 0;
   }
@@ -223,9 +217,9 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
       overview = new Set();
     cells(x - r, z - r, x + r, z + r, T, (i, j) => {
       const k = key(i, j);
-      for (const a of grids[2].get(k) || []) links.add(a);
+      for (const collect of grids[2]) collect(k, links);
       if (!coarse) return;
-      if (inSeoul(i * T + T / 2, j * T + T / 2)) for (const a of grids[0].get(k) || []) overview.add(a);
+      if (inSeoul(i * T + T / 2, j * T + T / 2)) for (const collect of grids[0]) collect(k, overview);
       else country.collect(i, j, overview);
     });
     return { links, overview };
@@ -326,7 +320,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
     dispose() {
       stop();
       image?.close?.();
-      for (const grid of grids) grid?.clear();
+      for (const grid of grids) if (grid) grid.length = 0;
       country.clear();
       old.length = cur.length = 0;
       halls.length = spans.length = seen.length = 0;

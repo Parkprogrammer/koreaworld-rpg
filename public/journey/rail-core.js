@@ -11,6 +11,9 @@ export function createRailCore(data, toXZ, saved) {
   const stations = data.stations.map(([name, la, lo], i) => { const [x, z] = toXZ(la, lo); return { i, name, x, z, lines: [] }; });
   const lines = data.lines.map(([id, name, st, seconds]) => ({ id, name, seconds, st: st.map(i => stations[i]) }));
   for (const l of lines) for (const s of l.st) s.lines.push(l);
+  // Most regional stops have just one service. Compact the append buffers
+  // once the network is linked, preserving station and service order.
+  for (const station of stations) station.lines = station.lines.slice();
   const d2 = (s, x, z) => (s.x - x) ** 2 + (s.z - z) ** 2;
   // Sorted references keep the twice-per-second stamp poll local even as
   // the network grows. Preserve the original order for saved station IDs.

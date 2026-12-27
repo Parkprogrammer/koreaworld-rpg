@@ -1,14 +1,15 @@
 // Keep the source road arrays by reference, and store only their four bounds.
 // Fixed pages avoid copying old roads when the national atlas or ramps arrive.
 // Promote an individual page to double precision if any coordinate needs it.
+// Atlas cells are integer kilometres. Retain exact bounds for other projections.
+const cell = v => Number.isInteger(v) && v >= -32768 && v <= 32767;
 const SHIFT = 8, SIZE = 1 << SHIFT, MASK = SIZE - 1;
 export function roadBounds() {
   const pages = [], roads = [];
   function add(road, x0, z0, x1, z1) {
     const id = roads.length, page = id >> SHIFT, i = (id & MASK) * 4;
-    let data = pages[page] ??= new Float32Array(SIZE * 4);
-    if (data.BYTES_PER_ELEMENT === 4 && (Math.fround(x0) !== x0 || Math.fround(z0) !== z0
-        || Math.fround(x1) !== x1 || Math.fround(z1) !== z1)) {
+    let data = pages[page] ??= new Int16Array(SIZE * 4);
+    if (data.BYTES_PER_ELEMENT === 2 && !(cell(x0) && cell(z0) && cell(x1) && cell(z1))) {
       data = pages[page] = new Float64Array(data);
     }
     data[i] = x0;

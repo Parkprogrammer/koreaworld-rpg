@@ -13,23 +13,22 @@ export function createCityCore(data, toXZ, saved, food) {
   if (!S.spots || typeof S.spots !== 'object') S.spots = {};
   if (!S.food || typeof S.food !== 'object') S.food = {};
   const foodOf = new Map((food?.cities || []).map(f => [f.id, f]));
+  const noFood = Object.freeze([]);
   const cities = data.cities.map(c => {
-    const city = { id: c.id, name: c.name, full: c.full };
+    const city = { id: c.id, name: c.name, full: c.full, regions: null, spots: null, food: noFood, blurb: null };
     city.regions = c.regions.map(([la, lo, rKm]) => { const [x, z] = toXZ(la, lo); return { x, z, rM: rKm * 1e3 }; });
     city.spots = c.spots.map(([name, kind, la, lo]) => { const [x, z] = toXZ(la, lo); return { id: `${c.id}/${name}`, name, kind, x, z, city: c.id, cityName: c.name, r: SPOT_R[kind] || 300 }; });
     const fd = foodOf.get(c.id);
-    city.food = (fd?.spots || []).map(([name, kind, la, lo]) => { const [x, z] = toXZ(la, lo); return { id: `${c.id}/${name}`, name, kind, x, z, r: SPOT_R[kind] || 300, food: 1 }; });
+    if (fd?.spots?.length) city.food = fd.spots.map(([name, kind, la, lo]) => { const [x, z] = toXZ(la, lo); return { id: `${c.id}/${name}`, name, kind, x, z, r: SPOT_R[kind] || 300, food: 1 }; });
     city.blurb = fd?.blurb || null;
     return city;
   });
-  // Keep the original projected points. A city owns a single result object per
-  // lookup mode, even when it spans multiple islands or has many market stops.
+  // Both indexes refer directly to existing city objects. The poll caches one hit.
   const index = places => {
     const points = [], owners = [];
     for (const city of cities) {
-      const area = { city, place: places };
       for (const list of (places ? [city.spots, city.food] : [city.regions])) {
-        for (const point of list) { points.push(point); owners.push(area); }
+        for (const point of list) { points.push(point); owners.push(city); }
       }
     }
     return latitudeIndex(points, places, owners);
@@ -39,24 +38,25 @@ export function createCityCore(data, toXZ, saved, food) {
   let cur = null;
 
   // 0.5초 폴에서 같은 위치를 여러 놀이가 묻는다. 좌표 판정 한 건만 재사용하고 도장과 현재 도시는 매번 확인한다.
-  let lastX, lastZ, lastArea = null;
+  let lastX, lastZ, lastArea = null, onSpot = false;
   const locate = (x, z) => {
     if (x === lastX && z === lastZ) return lastArea;
     lastX = x; lastZ = z;
-    lastArea = placeAt(x, z) || regionAt(x, z);
+    const spot = placeAt(x, z);
+    onSpot = !!spot;
+    lastArea = spot || regionAt(x, z);
     return lastArea;
   };
-  const cityAt = (x, z) => locate(x, z)?.city ?? null;
+  const cityAt = locate;
   const progress = c => ({ got: c.spots.filter(s => S.spots[s.id]).length, n: c.spots.length });
   const foodProgress = c => ({ got: c.food.filter(s => S.food[s.id]).length, n: c.food.length });
 
   function step(x, z, now = Date.now()) {
     const ev = { arrive: null, found: [], complete: null, first: false, foodFound: [], foodComplete: null };
-    const area = locate(x, z);
-    let c = area?.city;
+    let c = locate(x, z);
     // 명소를 막 벗어났을 때 도심 판정과 번갈아 도착하지 않게 이탈 폭을 둔다.
     // 다른 도시의 명소 안으로 들어갔으면 즉시 그쪽을 발견할 수 있다.
-    if (cur && c !== cur && !area?.place) {
+    if (cur && c !== cur && !onSpot) {
       const near = p => d2(x, z, p) < (p.r * LEAVE_K) ** 2;
       if (cur.spots.some(near) || cur.food.some(near)) c = cur;
       else if (!c && !cur.regions.some(g => d2(x, z, g) < (g.rM * LEAVE_K) ** 2)) cur = null;
