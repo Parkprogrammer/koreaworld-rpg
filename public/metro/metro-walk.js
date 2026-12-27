@@ -1542,6 +1542,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     updateView(t,dt,now,train);
   }
   let sky;
+  const lens=new T.Vector3(),gaze=new T.Vector3();
   function draw() {
     finishes.update();
     const t=trip, p=getPerson(), parent=p.parent, visible=p.visible;
@@ -1560,6 +1561,12 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     }
     view.view(camera.position,!!trip?.ride?.cab);
     view.other?.view(camera.position);
+    if(view.aim && view.root.visible) {
+      const yaw=view.root.rotation.y, d=camera.getWorldDirection(gaze), long=Math.hypot(d.x,d.z);
+      // Looking steeply up or down there is no clear behind.
+      if(long<.5) d.set(0,0,0); else d.set((d.x*cos(yaw)-d.z*sin(yaw))/long,0,(d.x*sin(yaw)+d.z*cos(yaw))/long);
+      view.aim(view.root.worldToLocal(lens.copy(camera.position)),d);
+    }
     view.crowd.collect(commuters,camera.position);
     view.other?.crowd.collect(commuters,camera.position);
     if (!commuters.length) npc?.endMetro();
