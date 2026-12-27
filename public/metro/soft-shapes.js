@@ -13,7 +13,8 @@ export function softShapes(T,{base=0,near=9,name='soft-shapes'}={}) {
   function object(x,z,reach=near) { items.push(item={x,z,reach,hi:[],lo:[]}); group.identity(); }
   // The same, with the shapes that follow in metres from this point and turned with it. Their front looks along z.
   function place(x,y,z,yaw=0,reach=near) { object(x,z,reach); group.makeRotationY(yaw); group.setPosition(x,y,z); }
-  // o: k finish, rx ry rz own turn, far:false not seen from afar, only:'far' instead of finer shapes, dim:[low,high] light at the foot and at the top
+  // o: k finish, rx ry rz own turn, far:false not seen from afar, only:'far' instead of finer shapes, dim:[low,high] light at the foot and at the top.
+  // Light is given as the eye sees it: .5 looks half as bright.
   let kind=0, list=null, at=0, spec=null;
   function begin(o,x,y,z) {
     if(!item) object(0,0,Infinity);
@@ -22,7 +23,7 @@ export function softShapes(T,{base=0,near=9,name='soft-shapes'}={}) {
   }
   function vertex(x,y,z,nx,ny,nz,c,shade=1) {
     v.set(x,y,z).applyMatrix4(m); n.set(nx,ny,nz).transformDirection(m);
-    P.push(v.x,v.y,v.z); N.push(n.x,n.y,n.z); C.push(c[0]*shade,c[1]*shade,c[2]*shade); U.push(kind,base);
+    shade=shade===1?1:shade**2.2; P.push(v.x,v.y,v.z); N.push(n.x,n.y,n.z); C.push(c[0]*shade,c[1]*shade,c[2]*shade); U.push(kind,base);
     return P.length/3-1-at;
   }
   const tri=(a,b,c)=>list.push(at+a,at+b,at+c);
@@ -31,7 +32,7 @@ export function softShapes(T,{base=0,near=9,name='soft-shapes'}={}) {
     if(dim) {
       let low=Infinity,high=-Infinity;
       for(let i=at*3+1;i<P.length;i+=3) { low=min(low,P[i]); high=max(high,P[i]); }
-      for(let i=at*3;i<P.length;i+=3) { const f=(P[i+1]-low)/(high-low||1),k=dim[0]+(dim[1]-dim[0])*f; C[i]*=k; C[i+1]*=k; C[i+2]*=k; }
+      for(let i=at*3;i<P.length;i+=3) { const f=(P[i+1]-low)/(high-low||1),k=(dim[0]+(dim[1]-dim[0])*f)**2.2; C[i]*=k; C[i+1]*=k; C[i+2]*=k; }
     }
     if(spec.only!=='far') for(const i of list) item.hi.push(i);
     if(spec.far!==false) for(const i of list) item.lo.push(i);
@@ -115,10 +116,10 @@ export function softShapes(T,{base=0,near=9,name='soft-shapes'}={}) {
   // A sheet bent along a line in the z y plane and w wide: chairs, tops, awnings. dish lifts its long edges.
   function sheet(line,w,thick,x,y,z,hex,o={}) {
     begin(o,x,y,z);
-    const c=colour(hex), across=o.across||1, L=line.length, dish=o.dish||0, round=o.round||0;
+    const c=colour(hex), wide=o.across||1, L=line.length, dish=o.dish||0, round=o.round||0;
     const normal=line.map((_,i)=>{ const a=line[max(0,i-1)],b=line[min(L-1,i+1)],l=hypot(b[0]-a[0],b[1]-a[1])||1; return [(b[1]-a[1])/l,-(b[0]-a[0])/l]; });
     const face=s=>{ // s 1: the side the normals point to
-      const row=P.length/3-at;
+      const row=P.length/3-at, across=s>0?wide:1;
       for(let i=0;i<L;i++) {
         const [pz,py]=line[i],[nz,ny]=normal[i], off=s>0?0:-thick, width=w/2-(round && (i===0||i===L-1)?round:round&&(i===1||i===L-2)?round*.3:0);
         for(let j=0;j<=across;j++) {
@@ -133,7 +134,7 @@ export function softShapes(T,{base=0,near=9,name='soft-shapes'}={}) {
     // The two long edges.
     for(const s of [-1,1]) {
       const row=P.length/3-at, inv=m.clone().invert();
-      for(let i=0;i<L;i++) for(const f of [top,low]) { v.fromArray(at0(f+i*(across+1)+(s>0?across:0))).applyMatrix4(inv); vertex(v.x,v.y,v.z,s,0,0,c); }
+      for(let i=0;i<L;i++) for(const [f,across] of [[top,wide],[low,1]]) { v.fromArray(at0(f+i*(across+1)+(s>0?across:0))).applyMatrix4(inv); vertex(v.x,v.y,v.z,s,0,0,c); }
       for(let i=0;i<L-1;i++) { const g=row+i*2; s>0?quad(g,g+1,g+3,g+2):quad(g,g+2,g+3,g+1); }
     }
     end();
@@ -175,36 +176,69 @@ export function softShapes(T,{base=0,near=9,name='soft-shapes'}={}) {
     quad(0,1,3,2); end();
   }
 
+  // One shape in many places, such as a chair. It is stored once and drawn by one more draw call, only where the near version is wanted.
+  // The far version is drawn as usual in the same object. x, y, z and yaw are within the present place.
+  const stamps=new Map();
+  function stamp(key,draw,x,y,z,yaw=0) {
+    let t=stamps.get(key);
+    if(!t) { const shapes=softShapes(T,{near:Infinity,name:key}); draw(shapes); stamps.set(key,t={shapes,at:[]}); }
+    own.makeRotationY(yaw); own.setPosition(x,y,z);
+    t.at.push({item,matrix:new T.Matrix4().multiplyMatrices(group,own)});
+  }
+  function stock(material,parent) {
+    for(const t of stamps.values()) {
+      const one=t.shapes.build(material,new T.Group());
+      t.mesh=new T.InstancedMesh(one.geometry,material,t.at.length);
+      t.mesh.name=one.name; t.mesh.count=0; t.mesh.visible=false; t.mesh.frustumCulled=false;
+      parent.add(t.mesh);
+    }
+  }
+  function deal() {
+    for(const t of stamps.values()) {
+      let k=0;
+      for(const {item,matrix} of t.at) if(item.close) t.mesh.setMatrixAt(k++,matrix);
+      t.mesh.count=k; t.mesh.visible=k>0; t.mesh.instanceMatrix.needsUpdate=true;
+    }
+  }
+
   let mesh=null, last=null;
+  // Four bytes for a direction instead of twelve.
+  const short=list=>{ const a=new Int8Array(list.length/3*4); for(let i=0,k=0;i<list.length;i+=3,k+=4) for(let j=0;j<3;j++) a[k+j]=Math.round(list[i+j]*127); return new T.BufferAttribute(a,4,true); };
   function build(material,parent) {
     const total=items.reduce((s,i)=>s+max(i.hi.length,i.lo.length),0);
     if(!total) return null;
     const g=new T.BufferGeometry(), big=P.length/3>65535;
-    g.setAttribute('position',new T.Float32BufferAttribute(P,3)); g.setAttribute('normal',new T.Float32BufferAttribute(N,3));
+    g.setAttribute('position',new T.Float32BufferAttribute(P,3)); g.setAttribute('normal',short(N));
     g.setAttribute('color',new T.Float32BufferAttribute(C,3)); g.setAttribute('uv',new T.Float32BufferAttribute(U,2));
     const index=new T.BufferAttribute(big?new Uint32Array(total):new Uint16Array(total),1);
     index.setUsage(T.DynamicDrawUsage); g.setIndex(index); g.computeBoundingSphere();
-    for(const i of items) { i.hi=(big?Uint32Array:Uint16Array).from(i.hi); i.lo=(big?Uint32Array:Uint16Array).from(i.lo); i.close=null; }
+    for(const i of items) { i.hi=(big?Uint32Array:Uint16Array).from(i.hi); i.lo=(big?Uint32Array:Uint16Array).from(i.lo); i.close=false; }
     P.length=N.length=C.length=U.length=0;
     mesh=new T.Mesh(g,material); mesh.name=name; parent.add(mesh);
-    aim(0,0,true);
+    stock(material,parent);
+    aim(0,0,0,0,true);
     return mesh;
   }
-  // Camera position in the space of the mesh. Cheap to call every frame: it does something after a step of 40 cm.
-  function aim(x,z,force=false) {
-    if(!mesh || !force && last && hypot(x-last[0],z-last[1])<.4) return;
-    last=[x,z];
+  // Camera position and, when given, the direction it looks in (dx, dz), in the space of the mesh. What is well behind it is left out.
+  // Cheap to call every frame: it does something after a step of 40 cm or a turn of about 8 degrees.
+  function aim(x,z,dx=0,dz=0,force=false) {
+    if(!mesh || !force && last && hypot(x-last[0],z-last[1])<.4 && hypot(dx-last[2],dz-last[3])<.14) return;
+    last=[x,z,dx,dz];
     let changed=force;
     for(const i of items) {
-      const d=hypot(i.x-x,i.z-z), close=i.close?d<i.reach+.8:d<i.reach;
+      const u=i.x-x,w=i.z-z, d=hypot(u,w);
+      // A cone of 75 degrees to either side, and everything near enough to reach into the picture.
+      const seen=!dx&&!dz || !Number.isFinite(i.reach) || d<5 || u*dx+w*dz>d*.26-4.5;
+      const close=!seen?null:i.close?d<i.reach+.8:d<i.reach;
       if(close!==i.close) { i.close=close; changed=true; }
     }
     if(!changed) return;
     const {index}=mesh.geometry;
     let k=0;
-    for(const i of items) { const l=i.close?i.hi:i.lo; index.array.set(l,k); k+=l.length; }
+    for(const i of items) { if(i.close===null) continue; const l=i.close?i.hi:i.lo; index.array.set(l,k); k+=l.length; }
     index.needsUpdate=true;
     mesh.geometry.setDrawRange(0,k);
+    deal();
   }
-  return {object,place,box,turn,tube,sheet,leaf,shade,plane,build,aim,get triangles() { return mesh?mesh.geometry.drawRange.count/3:0; }};
+  return {object,place,box,turn,tube,sheet,leaf,shade,plane,stamp,build,aim,get triangles() { let n=mesh?mesh.geometry.drawRange.count/3:0; for(const t of stamps.values()) n+=t.mesh.count*t.mesh.geometry.drawRange.count/3; return n; }};
 }
