@@ -3807,8 +3807,27 @@ body.photo-mode #view-hint{display:none}`;
     m.__tourRoute = true;
     m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawTourRoute(st); } catch {} return r; };
   }
+  // Load only on explicit request or a saved journey.
+  let regionalPass, opening;
+  const englishPass = () => document.documentElement?.lang === 'en';
+  function loadPass() {
+    if (!opening) opening = import('./regional-pass/index.js').then(async module => {
+      const api = await module.connect({ saved:core.saved, save, map, toXZ, toast, english:englishPass });
+      if (tour.active && api.active) api.stop();
+      regionalPass = api;
+      return api;
+    }).catch(() => {
+      opening = null;
+      toast?.(englishPass() ? 'Could not load journeys' : '여행을 불러오지 못했어요');
+    });
+    return opening;
+  }
+  if (core.saved.passTrip && !tour.active) loadPass();
+  const regionalButton = () => [englishPass() ? 'Regional journeys' : '지방 여행 수첩',
+    async () => { const api = await loadPass(); if (!tour.active) api?.open(); }];
   function startTour(id) {
     const t = tour.start(id); if (!t) return null;
+    if (regionalPass?.active) regionalPass.stop();
     hookMini(); tourDest(); save();
     const nx = tour.next();
     if (tour.got.length) toast?.(`🚌 ${tourLabel(t)} 투어 이어가기 ${tour.got.length}/${t.stops.length}, 다음 ${nx.stop.name}`);
@@ -3825,7 +3844,7 @@ body.photo-mode #view-hint{display:none}`;
     } else toast?.(`🚌 ${tourLabel(t)} 시티 투어 그만둠`);
   }
   function checkTour(x, z, now = Date.now()) {
-    if (!tour.active) return null;
+    if (!tour.active) { regionalPass?.step(x, z); return null; }
     // 다시 불러온 판(저장된 진행 중 투어)도 미니맵 고리와 목적지를 이어 감
     hookMini(); if (!tourD) tourDest();
     const ev = tour.step(x, z, now), R = REWARD;
@@ -3846,7 +3865,9 @@ body.photo-mode #view-hint{display:none}`;
         btns: [['🧭 다음 정류장 표시', () => tourDest()], [got.length ? '⏸ 저장하고 멈추기' : '🛑 투어 그만두기', () => stopTour()]],
       };
     }
-    return tourPicker(tour.tours, done, x, z, tourSelection, value => { tourSelection = value; }, startTour, fmtD, tour.saved.paused);
+    const card = tourPicker(tour.tours, done, x, z, tourSelection, value => { tourSelection = value; }, startTour, fmtD, tour.saved.paused);
+    if (!tourSelection) card.btns.unshift(regionalButton());
+    return card;
   }
   // 엽서(postcard-core.js): 사진 명소(photo.near) 안이나 정상 전망 꼭대기(view.near 이고 isTop)에서 Shift+P 로 지금 화면을 종이 틀에 넣어
   // 장소 이름, 도시, 날짜(KST)를 찍고 JPEG 로 내려받기(toDataURL, 네트워크 없음). 화면 캔버스는 사진 모드,폰 카메라처럼 그리기 직후 바로 읽음.
