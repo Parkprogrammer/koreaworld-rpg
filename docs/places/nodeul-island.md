@@ -21,3 +21,21 @@ The official floor guides, architect's drawings, site photos and aerial imagery 
 `node scripts/fit-nodeul.mjs --check` checks the island tile against the grading rules. Run `node tests/nodeul-footbridge.mjs`, `node tests/nodeul-island.mjs`, `node tests/coast-nodeul-hall.mjs`, `node tests/coast-nodeul-east.mjs` and `node tests/coast-live.mjs` for the paths, geometry and visit lifetime.
 
 The west court shares the hall mesh. The east bank is a separate visit. On departure each releases its geometry, solids and walking surfaces. Keep the island terrain, the bridge axis and the main landmark height in agreement when adjusting the steps.
+
+## 강변 지형과 산책로
+
+잔디는 중앙동의 기존 기준면보다 4.5cm 높습니다. 바닥 지형을 게임 좌표계의 8.70m에 맞춰 잔디와 출입구가 드러나게 했습니다. 북쪽 보행로에서 해상도가 바뀌는 50m 구간 한 칸은 기존 삼각형에서 높이를 보간한 뒤 보행로 경사에 맞춰 조정했습니다. 이 구간과 잔디 높이는 게임용 추정값입니다. 한강대교 상판과 동쪽 계단의 높이는 유지했습니다.
+
+The bank fit uses the original 10 m grades, the west lawn outline and the shipped paths. The added 50 m square at (-1800, 5300) is modelled infill between the existing sections. It inherits the base colours. Existing water and paving samples are preserved. Smoothing and slope limits run offline. No new frame task or per-visit solver runs on the client.
+
+Reproduce from the bank input in `b0090f8480`, after the 10 m lawn correction and the edge repair. The `--check` command compares all bytes. The corresponding `--write` command accepts the original or the fitted file. After writing the terrain, run `node scripts/build-bank-heights.mjs --write` to refresh the road clearances in a development checkout.
+
+```sh
+bank=$(mktemp -d)
+git show b0090f8480:public/chunks/height_-2_5.bin > "$bank/height_-2_5.bin"
+node scripts/fit-nodeul-bank.mjs --check "$bank/height_-2_5.bin"
+node scripts/fit-nodeul.mjs --check
+node scripts/fit-nodeul-survey.mjs --check
+node scripts/build-bank-heights.mjs --check
+node tests/han-bank-survey.mjs
+```
