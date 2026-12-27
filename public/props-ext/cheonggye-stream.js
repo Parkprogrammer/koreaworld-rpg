@@ -170,6 +170,8 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
     c*=.66+.68*t;
     // further down the path is a jointless red-brown paving between the same kerbs
     float plain=step(REACH0,p.x)*(1.-kerb);c=mix(c,mix(vec3(.185,.125,.1),vec3(.2,.165,.128),step(REACH1,p.x))*(.62+.8*texture2D(tCg,cgW.xz*1.9).r)*(.8+.6*big.x),plain);
+    // Seongbukcheon (metres from 22770): green-grey asphalt for walkers and bicycles
+    c=mix(c,vec3(.12,.142,.122)*(.72+.56*texture2D(tCg,cgW.xz*2.3).r)*(.85+.4*big.x),step(2e4,p.x));plain=max(plain,step(2e4,p.x));
     float tread=exp(-pow((p.y-1.75)*.95,2.));
     c*=.9+.16*tread;
     c=mix(c,vec3(.07,.062,.045),mid*(1.-smoothstep(.004,.011+px,j))*.72*(1.-plain));
@@ -195,7 +197,7 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
     c=mix(c,c*vec3(.36,.4,.3),wet);
     cgRough=mix(.92,.3,wet);
     cgTilt=vec3(t-texture2D(tCg,q+vec2(.012,0.)).r,t-texture2D(tCg,q+vec2(0.,.012)).r,0.)*2.6*fine;
-  }else if(cgK<7.5){c=vec3(.42,.43,.44)*(.85+.3*big.y);cgRough=.34;cgMetal=.75;}
+  }else if(cgK<7.5){float w=step(2e4,p.x);c=mix(vec3(.42,.43,.44),vec3(.62,.6,.55),w)*(.85+.3*big.y);cgRough=mix(.34,.55,w);cgMetal=.75*(1.-w);} // painted white along Seongbukcheon
   else{ // dressed stone: stairs and stepping stones, darker where feet have polished them
     float t=texture2D(tCg,cgW.xz*.8+cgW.y*.7).r;
     c=mix(vec3(.2,.193,.178),vec3(.31,.3,.28),fract(p.x)*.6+.6*(big.x-.3))*(.68+.62*t)*vColor.r*1.275;
@@ -293,6 +295,8 @@ export function skins(THREE, C, U) {
 }
 
 /** Point and frame at s metres: x, z, n (to the left bank), wall offsets, bank widths, floor level. */
+// metres from the wall to the head of the bank: the path and, beside the tributary, the level grass
+export const pathAt = (C, s, q) => C.walk ? C.walk(s, q) : C.D.walk, walkAt = (C, s, q) => pathAt(C, s, q) + (C.sward?.(s, q) || 0), railFrom = C => C.D.rail ?? RAIL, piersOf = C => C.at ? [] : PIERS;
 export function at(C, s) {
   const S = C.D.s, st = C.D.step, f = min(S.length - 1.001, max(0, s / st)), i = floor(f), t = f - i, A = S[i], B = S[i + 1], a = C.frame(i), b = C.frame(i + 1), m = k => A[k] + (B[k] - A[k]) * t;
   const nx = a[0] + (b[0] - a[0]) * t, nz = a[1] + (b[1] - a[1]) * t;
@@ -329,15 +333,15 @@ function bar(out, p, q, r) {
   const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = hypot(...d) || 1, u = d.map(v => v / l), e = abs(u[1]) > .9 ? [1, 0, 0] : [0, 1, 0];
   let s = [u[1] * e[2] - u[2] * e[1], u[2] * e[0] - u[0] * e[2], u[0] * e[1] - u[1] * e[0]]; const L = hypot(...s); s = s.map(v => v / L);
   const t = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]], o = out.n;
-  for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * PI + .5, n = [0, 1, 2].map(k => s[k] * cos(a) + t[k] * sin(a)); for (const c of [p, q]) out.put(c[0] + n[0] * r, c[1] + n[1] * r, c[2] + n[2] * r, ...n, 0, 0, 255, 7); }
+  for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * PI + .5, n = [0, 1, 2].map(k => s[k] * cos(a) + t[k] * sin(a)); for (const c of [p, q]) out.put(c[0] + n[0] * r, c[1] + n[1] * r, c[2] + n[2] * r, ...n, out.at || 0, 0, 255, 7); }
   for (let i = 0; i < 3; i++) { const a = o + i * 2, b = o + (i + 1) % 3 * 2; out.idx.push(a, b, a + 1, b, b + 1, a + 1); }
 }
-const sink = () => ({ n: 0, pos: [], nor: [], uv: [], col: [], idx: [], put(x, y, z, a, b, c, u, v, r, k) { const l = hypot(a, b, c) || 1; this.pos.push(x, y, z); this.nor.push(a / l, b / l, c / l); this.uv.push(u, v); this.col.push(r, k === 2 ? 0 : 255, 255, k * 20); this.n++; } });
+const sink = (at = 0) => ({ at, n: 0, pos: [], nor: [], uv: [], col: [], idx: [], put(x, y, z, a, b, c, u, v, r, k) { const l = hypot(a, b, c) || 1; this.pos.push(x, y, z); this.nor.push(a / l, b / l, c / l); this.uv.push(u, v); this.col.push(r, k === 2 ? 0 : 255, 255, k * 20); this.n++; } });
 
 /** The parts of [a, b] on bank q where the coping carries a railing: not where a bridge deck runs through. Pure. */
 export function railed(C, q, a, b) {
   let out = [[a, b]];
-  for (const [u, v] of C.street?.open[q] || C.D.cross || []) { if (v <= a || u >= b) continue; out = out.flatMap(([m, n]) => v <= m || u >= n ? [[m, n]] : [[m, u], [v, n]].filter(([x, y]) => y - x > .05)); }
+  for (const [u, v] of [...(C.street?.open[q] || C.D.cross || []), ...(C.D.mouth || []).filter(m => m[2] === (q ? -1 : 1))]) { if (v <= a || u >= b) continue; out = out.flatMap(([m, n]) => v <= m || u >= n ? [[m, n]] : [[m, u], [v, n]].filter(([x, y]) => y - x > .05)); }
   return out;
 }
 /** Both edges of the bridge decks that start in piece k: [x, y, z] point lists. Pure. */
@@ -373,20 +377,20 @@ export function trackMesh(C, a, b) {
 
 /** Everything solid that starts in piece k (PIECE metres of stream); far pieces leave out railings and small stones. Pure. */
 export function solids(C, k, far = false) {
-  const out = sink(), s0 = k * PIECE, s1 = s0 + PIECE, end = (C.D.s.length - 2) * C.D.step, wk = C.D.walk; if (s1 <= RAIL || s1 > end) return out;
+  const out = sink(C.at), s0 = k * PIECE, s1 = s0 + PIECE, end = (C.D.s.length - 2) * C.D.step; if (s1 <= railFrom(C) || s1 > end) return out;
   // the piece the plaza section ends in only gets its railing
   const head = s0 < C.SILL;
   for (const [q, sg] of [[0, 1], [1, -1]]) {
     // boulders where the bank meets the water, in loose groups
     if (!head) for (let i = 0; i < 6; i++) {
       const s = s0 + (i + hash(k, i, q)) / 6 * PIECE; if (hash(floor(s / 14), q, 5) + .5 * hash(k, i, q + 9) < .52 || C.rows.some(r => abs(r - s) < 1.2)) continue;
-      const P = at(C, s), r = .2 + .42 * hash(k, i, q + 20) ** 2, f = .34 + .3 * hash(k, i, q + 30), o = sg * (P.hw[q] - wk - P.bank[q] * f);
+      const P = at(C, s), r = .2 + .42 * hash(k, i, q + 20) ** 2, f = .34 + .3 * hash(k, i, q + 30), o = sg * (P.hw[q] - walkAt(C, s, q) - P.bank[q] * f);
       if (P.bank[q] < .9 || far && r < .3) continue;
       boulder(out, P.x + P.nx * o, P.y + C.KERB + (C.BED - C.KERB) * f - .05, P.z + P.nz * o, r, r * .8, k * 31 + i * 7 + q, P.y + .12);
     }
     if (far) continue;
     // railing on the coping, with a gap at the head of each stair and where a bridge runs through
-    const r0 = max(s0, RAIL), gap = C.stairs.find(t => t.sg === sg && t.s < s1 && t.s + 1.4 > r0), run = (gap ? [[r0, max(r0, gap.s)], [min(s1, gap.s + 1.4), s1]] : [[r0, s1]]).flatMap(([m, n]) => railed(C, q, m, n));
+    const r0 = max(s0, railFrom(C)), gap = C.stairs.find(t => t.sg === sg && t.s < s1 && t.s + 1.4 > r0), run = (gap ? [[r0, max(r0, gap.s)], [min(s1, gap.s + 1.4), s1]] : [[r0, s1]]).flatMap(([m, n]) => railed(C, q, m, n));
     const foot = s => { const P = at(C, s), o = sg * (P.hw[q] + .2); return [P.x + P.nx * o, P.top[q] + .25, P.z + P.nz * o]; };
     for (const [a, b] of run) {
       if (b - a < .3) continue;
@@ -401,20 +405,22 @@ export function solids(C, k, far = false) {
   // rocks across a riffle
   for (let j = floor(s0 / RIFFLE) - 1; j <= s1 / RIFFLE + 1; j++) {
     const s = riffleAt(j); if (s < s0 || s >= s1 || C.rows.some(r => abs(r - s) < 5)) continue;
-    const P = at(C, s), l = P.hw[0] - wk - P.bank[0] * .6, r = -(P.hw[1] - wk - P.bank[1] * .6);
+    const P = at(C, s), l = P.hw[0] - walkAt(C, s, 0) - P.bank[0] * .6, r = -(P.hw[1] - walkAt(C, s, 1) - P.bank[1] * .6);
     for (let o = r, i = 0; o < l; i++) { const w = .2 + .22 * hash(j, i, 3), d = .8 * (hash(j, i, 4) - .5); if (hash(j, i, 6) < .82) boulder(out, P.x + P.nx * o + P.nz * d, P.y + C.BED, P.z + P.nz * o - P.nx * d, w, .3 + .2 * hash(j, i, 5), j * 53 + i, P.y + .12); o += w * 1.7 + .5 * hash(j, i, 7); }
   }
   // stepping stones: square granite blocks from kerb to kerb
   for (const s of C.rows) if (s >= s0 && s < s1) {
-    const P = at(C, s), l = P.hw[0] - wk, r = -(P.hw[1] - wk), n = max(3, round((l - r) / 1.02)), w = (l - r) / n;
+    const P = at(C, s), l = P.hw[0] - walkAt(C, s, 0), r = -(P.hw[1] - walkAt(C, s, 1)), n = max(3, round((l - r) / 1.02)), w = (l - r) / n;
     for (let i = 0; i < n; i++) { const o = r + (i + .5) * w, a = .04 * (hash(i, floor(s), 1) - .5); box(out, P, a - .42, a + .42, o - w * .42, o + w * .42, P.y - .25, P.y + .4 + .03 * hash(i, floor(s), 2), 8, 1.12, 31, .37 * i); }
   }
+  // tiers of seats down to the path, in front of Seongbuk-gu Office
+  if (!far) for (const [a, b, sg] of C.D.stands || []) if (b > s0 && a < s1) { const u = max(a, s0), v = min(b, s1), P = at(C, (u + v) / 2), q = sg > 0 ? 0 : 1, { n, go, rise } = C.SEAT; for (let i = 0; i < n; i++) { const e = sg * (P.hw[q] - i * go), f = sg * (P.hw[q] - (i + 1) * go); box(out, P, (u - v) / 2, (v - u) / 2, min(e, f), max(e, f), P.y + .38, P.y + .4 + rise * (n - i), 8, 1.15 + .1 * (i & 1), sg > 0 ? 1 | 2 | 4 | 16 : 1 | 2 | 4 | 8, .3 + i * .1); } }
   // stairs down along the wall
   for (const t of C.stairs) if (t.s >= s0 && t.s < s1) {
     const sg = t.sg, q = sg > 0 ? 0 : 1, rail = [];
     for (let i = 0; i <= t.n; i++) {
       const a = i ? t.s + 1.5 + (i - 1) * C.GO : t.s, b = t.s + 1.5 + i * C.GO, P = at(C, (a + b) / 2), e = sg * P.hw[q], f = e - sg * C.STW, y = t.top - i * C.RISE, base = P.y + .38; if (y < base + .03) break;
-      box(out, P, -(b - a) / 2, (b - a) / 2, min(e, f), max(e, f), base, y, 8, i ? .96 + .12 * (i & 1) : 1.05, (sg > 0 ? 1 | 2 | 16 : 1 | 2 | 8) | (i ? 0 : 4), i * .13, (a + b) / 2);
+      box(out, P, -(b - a) / 2, (b - a) / 2, min(e, f), max(e, f), base, y, 8, i ? .96 + .12 * (i & 1) : 1.05, (sg > 0 ? 1 | 2 | 16 : 1 | 2 | 8) | (i ? 0 : 4), i * .13, (C.at || 0) + (a + b) / 2);
       const h = [P.x + P.nx * (f + sg * .06), y, P.z + P.nz * (f + sg * .06)]; if (!far && (i % 6 === 0 || i === t.n)) rail.push(h);
     }
     for (let i = 0; i < rail.length; i++) { const p = rail[i]; bar(out, p, [p[0], p[1] + .9, p[2]], .024); if (i) for (const h of [.5, .9]) bar(out, [rail[i - 1][0], rail[i - 1][1] + h, rail[i - 1][2]], [p[0], p[1] + h, p[2]], h > .8 ? .03 : .015); }
@@ -425,7 +431,7 @@ export function solids(C, k, far = false) {
 /** The three piers of the old elevated road: footing, shaft and a hammerhead as wide as the road was. They show from far away. Pure. */
 export function piers(C) {
   const out = sink();
-  for (const [i, s] of PIERS.entries()) {
+  for (const [i, s] of piersOf(C).entries()) {
     const P = at(C, s), y = P.y + C.BED, top = y + 8.1, w = 5.6, d = .95, X = (a, b) => P.x + P.nz * a + P.nx * b, Z = (a, b) => P.z - P.nx * a + P.nz * b;
     box(out, P, -1.7, 1.7, -1.9, 1.9, y - .3, y + 1.1, 8, .8, 31, i * .3); box(out, P, -d, d, -1.35, 1.35, y + 1.1, top - 1.5, 8, .84, 30, i * .3);
     // the head: a deep middle that thins towards both ends, where the beams were cut
@@ -439,10 +445,11 @@ export function piers(C) {
 /** What stops a body in piece k, as entries for the extra list of the streamer's collider: { pts, box, low, top }, tested with a point half a metre
  *  over the feet. The walls from the walkway up, the railing on the coping from the street side, stairs from the side, the old piers. Pure. */
 export function barriers(C, k) {
-  const out = [], s0 = k * PIECE, s1 = s0 + PIECE, end = (C.D.s.length - 2) * C.D.step; if (s1 <= RAIL || s1 > end) return out;
+  const out = [], s0 = k * PIECE, s1 = s0 + PIECE, end = (C.D.s.length - 2) * C.D.step; if (s1 <= railFrom(C) || s1 > end) return out;
   const quad = (a, b, f, low, top) => { const A = at(C, a - .05), B = at(C, b + .05), pts = []; for (const [P, o] of [[A, f(A, 0)], [B, f(B, 0)], [B, f(B, 1)], [A, f(A, 1)]]) pts.push(P.x + P.nx * o, P.z + P.nz * o); const X = [0, 2, 4, 6].map(i => pts[i]), Z = [1, 3, 5, 7].map(i => pts[i]); out.push({ pts: new Float32Array(pts), x0: min(...X), x1: max(...X), z0: min(...Z), z1: max(...Z), low, top, spark: 0 }); };
-  for (const [q, sg] of [[0, 1], [1, -1]]) for (let a = max(s0, RAIL), b; a < s1; a = b) {
-    b = (floor(a / C.D.step + 1e-6) + 1) * C.D.step; const P = at(C, a), Q = at(C, b), wall = (o0, o1) => (R, e) => sg * (R.hw[q] + (e ? o1 : o0)), cop = min(P.top[q], Q.top[q]) + .25;
+  for (const [q, sg] of [[0, 1], [1, -1]]) for (let a = max(s0, railFrom(C)), b; a < s1; a = b) {
+    b = (floor(a / C.D.step + 1e-6) + 1) * C.D.step; const mouth = (C.D.mouth || []).find(m => m[2] === sg && m[0] < b && m[1] > a); // a tributary runs in here
+    if (mouth && a >= mouth[0] - .01) { b = min(b, mouth[1]); continue; } if (mouth) b = mouth[0]; const P = at(C, a), Q = at(C, b), wall = (o0, o1) => (R, e) => sg * (R.hw[q] + (e ? o1 : o0)), cop = min(P.top[q], Q.top[q]) + .25;
     quad(a, b, wall(0, .5), P.y - 1, cop - .55);
     const gap = C.stairs.find(t => t.sg === sg && t.s < b && t.s + 1.4 > a);
     // the railing reaches INTO m over the water with its face to the street (in), so a fast car between two frames is still turned back
@@ -455,19 +462,19 @@ export function barriers(C, k) {
   }
   // both edges of the bridge decks, only at the height of the deck: people walk below
   for (const line of deckEdges(C, k)) for (let i = 1; i < line.length; i++) { const [x0, y0, z0] = line[i - 1], [x1, y1, z1] = line[i], l = hypot(x1 - x0, z1 - z0) || 1, u = (x1 - x0) / l, v = (z1 - z0) / l, w = .14, pts = [x0 - u * .05 - v * w, z0 - v * .05 + u * w, x1 + u * .05 - v * w, z1 + v * .05 + u * w, x1 + u * .05 + v * w, z1 + v * .05 - u * w, x0 - u * .05 + v * w, z0 - v * .05 - u * w], X = [0, 2, 4, 6].map(i => pts[i]), Z = [1, 3, 5, 7].map(i => pts[i]); out.push({ pts: new Float32Array(pts), x0: min(...X), x1: max(...X), z0: min(...Z), z1: max(...Z), low: min(y0, y1) - .6, top: max(y0, y1) + 1.35, spark: 0 }); }
-  for (const s of PIERS) if (s >= s0 && s < s1) quad(s - 1.7, s + 1.7, (R, e) => e ? 1.9 : -1.9, -1e9, at(C, s).y + 7);
+  for (const s of piersOf(C)) if (s >= s0 && s < s1) quad(s - 1.7, s + 1.7, (R, e) => e ? 1.9 : -1.9, -1e9, at(C, s).y + 7);
   return out;
 }
 
 /** Plants of piece k: [x, y, z, turn, width, height, card, shade, order], card 0 silver grass, 1 reeds, 2 pussy willow, 3 sedge. */
 export function plants(C, k) {
-  const out = [], s0 = k * PIECE, end = (C.D.s.length - 2) * C.D.step, wk = C.D.walk; if (s0 < C.SILL + 25 || s0 + PIECE > end) return out;
+  const out = [], s0 = k * PIECE, end = (C.D.s.length - 2) * C.D.step; if (s0 < C.SILL + 25 || s0 + PIECE > end) return out;
   for (const [q, sg] of [[0, 1], [1, -1]]) for (let i = 0; i < 44; i++) {
-    const s = s0 + hash(k, i, q) * PIECE, P = at(C, s), w = P.bank[q]; if (i > 9 * w + 6 || w < .7 || !C.clear(s, 1.5) || C.rows.some(r => abs(r - s) < .9)) continue;
+    const s = s0 + hash(k, i, q) * PIECE, P = at(C, s), lawn = C.sward?.(s, q) || 0, w = P.bank[q] + lawn; if (i > 9 * w + 6 || w < .7 || !C.clear(s, 1.5) || C.rows.some(r => abs(r - s) < .9)) continue;
     const patch = .5 + .32 * sin(s / 11 + q * 1.7) + .24 * sin(s / 4.3 + q * 5); if (hash(k, i, q + 11) > .3 + patch * .75) continue;
-    const f = .04 + .5 * hash(k, i, q + 21) ** .8, big = f * w > .55 && f < .47, kind = hash(floor(s / 9), q, 31), card = !big ? 3 : kind < .4 ? 0 : kind < .72 ? 1 : hash(k, i, q + 5) < .4 ? 2 : 3;
-    const h = [1.75, 1.55, 1.5, .72][card] * (.72 + .5 * hash(k, i, q + 41)) * (card === 3 && f * w < .35 ? .6 : 1), o = sg * (P.hw[q] - wk - w * f);
-    out.push([P.x + P.nx * o, P.y + C.KERB + (C.BED - C.KERB) * f - .04, P.z + P.nz * o, hash(k, i, q + 51) * 6.283, h * [.92, .85, 1.05, 1.5][card] * (.8 + .4 * hash(k, i, q + 81)), h, card, .72 + .5 * hash(k, i, q + 61), hash(k, i, q + 71)]);
+    const f = lawn ? .02 + .96 * hash(k, i, q + 21) * (1 - .5 * P.bank[q] / w) : .04 + .5 * hash(k, i, q + 21) ** .8, big = f * w > .55 && f < .47, kind = hash(floor(s / 9), q, 31), card = !big ? 3 : kind < .4 ? 0 : kind < .72 ? 1 : hash(k, i, q + 5) < .4 ? 2 : 3;
+    const h = [1.75, 1.55, 1.5, .72][card] * (.72 + .5 * hash(k, i, q + 41)) * (card === 3 && f * w < .35 ? .6 : 1), o = sg * (P.hw[q] - pathAt(C, s, q) - w * f), down = max(0, w * f - lawn) / P.bank[q];
+    out.push([P.x + P.nx * o, P.y + C.KERB + (C.BED - C.KERB) * down - .04, P.z + P.nz * o, hash(k, i, q + 51) * 6.283, h * [.92, .85, 1.05, 1.5][card] * (.8 + .4 * hash(k, i, q + 81)), h, card, .72 + .5 * hash(k, i, q + 61), hash(k, i, q + 71)]);
   }
   return out;
 }
@@ -481,12 +488,15 @@ const PLANT_V = `#include <begin_vertex>
   transformed.x+=sway;transformed.z+=sway*.6;
 }`;
 
-export function createCheonggyeStream({ THREE: T0 }, scene) {
+// the two streams wear the same pictures: loaded once, given back with the last of them
+const sheets = new Map();
+export function createCheonggyeStream({ THREE: T0 }, scene, name = 'cheonggyecheon') {
+  const main = name === 'cheonggyecheon';
   const U = { tCg: { value: null }, tCgArt: { value: null }, uCgNight: { value: 0 }, uCgGreen: { value: 0 }, uCgTime: { value: 0 }, uCgWet: { value: 0 }, uCgSnow: { value: 0 } };
   const base = document.baseURI, solid = new Map(), plant = new Map();
   let C = null, dead = false, timer = 0, body = null, leaves = null, atS = NaN, job = null, asked = false, art = 0, blank = null, old = null, fence = [], fenceAt = NaN, owner = null, lane = null, starts = [], paint = null;
   // the street above the walls: without the file the railing stops at the street masks and there is no cycle track
-  let street = null; fetch(new URL('data/cheonggye-track.json', base)).then(r => r.ok ? r.json() : null).then(d => { street = d; if (C && d) { C.street = d; fenceAt = NaN; } }, () => {});
+  let street = null; if (main) fetch(new URL('data/cheonggye-track.json', base)).then(r => r.ok ? r.json() : null).then(d => { street = d; if (C && d) { C.street = d; fenceAt = NaN; } }, () => {});
   const pave = (d, s) => { if (!street || dead) return; if (!paint) { paint = new T0.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); paint.name = 'cgc-cycle-track'; const all = { pos: [], col: [], idx: [] }; for (let a = 0; a < 6000; a += SLICE) { const t = trackMesh(C, a, a + SLICE), o = all.pos.length / 3; starts.push(all.idx.length); for (const v of t.pos) all.pos.push(v); for (const v of t.col) all.col.push(v); for (const v of t.idx) all.idx.push(o + v); } starts.push(all.idx.length);
       const g = new T0.BufferGeometry(); g.setAttribute('position', new T0.Float32BufferAttribute(all.pos, 3)); g.setAttribute('color', new T0.Float32BufferAttribute(all.col, 3)); g.setIndex(all.idx); g.computeVertexNormals(); g.computeBoundingSphere(); lane = new T0.Mesh(g, paint); lane.name = 'cgc-cycle-track'; lane.receiveShadow = true; lane.raycast = () => {}; scene.add(lane); }
     // one mesh in the order of the stream: only the slices within LANES m of the eye are drawn
@@ -494,18 +504,19 @@ export function createCheonggyeStream({ THREE: T0 }, scene) {
   // the figure sheet of the procession is only on the graphics card while its wall is near
   const mural = s => {
     const w = ART[0], near = s > w.a - 330 && s < w.b + 330;
-    if (near && !art) { art = 1; picture('cheonggye_banchado', true).then(t => { if (dead || !art) return t.dispose(); t.anisotropy = 8; U.tCgArt.value = t; art = 2; }, () => { art = 0; }); }
-    else if (!near && art === 2) { const t = U.tCgArt.value; U.tCgArt.value = blank; art = 0; t.dispose(); }
+    if (near && !art) { art = 1; picture('cheonggye_banchado', true).then(t => { if (dead || !art) return give(t); t.anisotropy = 8; U.tCgArt.value = t; art = 2; }, () => { art = 0; }); }
+    else if (!near && art === 2) { const t = U.tCgArt.value; U.tCgArt.value = blank; art = 0; give(t); }
   };
   const unfence = () => { if (fence.length) owner?.removeExtra(fence); fence = []; fenceAt = NaN; };
   const enclose = (s, coll) => { if (!coll?.addExtra || abs(s - fenceAt) < PIECE && coll === owner) return; unfence(); owner = coll; fenceAt = s; for (let k = floor((s - 45) / PIECE); k <= floor((s + 45) / PIECE); k++) fence.push(...barriers(C, k)); if (fence.length) coll.addExtra(fence); };
-  const picture = (name, srgb) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const t = new T0.Texture(im); t.wrapS = t.wrapT = T0.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = T0.SRGBColorSpace; t.needsUpdate = true; ok(t); }; im.onerror = no; im.src = new URL('textures/' + name + '.webp', base).href; });
+  const picture = (name, srgb) => { const h = sheets.get(name) || { n: 0, t: load(name, srgb) }; h.n++; sheets.set(name, h); return h.t; }, give = t => { for (const [k, h] of sheets) h.t.then(v => { if (v === t && !--h.n) { sheets.delete(k); t.dispose(); } }, () => {}); };
+  const load = (name, srgb) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const t = new T0.Texture(im); t.wrapS = t.wrapT = T0.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = T0.SRGBColorSpace; t.needsUpdate = true; ok(t); }; im.onerror = no; im.src = new URL('textures/' + name + '.webp', base).href; });
   // The channel lies five metres under the street, so from a street further off its walls, water and lanterns are only hidden work:
   // up to nine draws, because one part of the channel is over a kilometre long. Seen from above everything stays.
   let sunk = false, channel = null; const LANTERNS = /^cheonggye-lanterns/;
   const sink = (d, eye) => {
     const y = G()?.heightAt?.(eye.x, eye.z), up = Number.isFinite(y) ? eye.y - y : 99; sunk = !!scene.userData.underRoof || outOfSight(sunk, d, up); // underRoof: in the covered lane of a market (visit/market-table.js)
-    if (channel) channel.visible = !sunk; for (const o of scene.children) if (LANTERNS.test(o.name)) o.layers.mask = sunk ? 0 : 1;
+    if (channel) channel.visible = !sunk; if (main) for (const o of scene.children) if (LANTERNS.test(o.name)) o.layers.mask = sunk ? 0 : 1;
   };
   const nearest = (x, z) => { const S = C.D.s; let b = -1, d = 1e18; for (let i = 0; i < S.length; i += 2) { const e = (S[i][0] - x) ** 2 + (S[i][1] - z) ** 2; if (e < d) { d = e; b = i; } } return [b * C.D.step, Math.sqrt(d)]; };
   function make(atlas) {
@@ -538,7 +549,7 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
       const far = abs((k + .5) * PIECE - s) > NEAR, id = far ? -k - 1 : k; let v = solid.get(id); if (!v) { solid.set(id, v = solids(C, k, far)); yield; } nv += v.n; ni += v.idx.length; list.push(v);
       if (!plant.has(k)) { plant.set(k, plants(C, k)); yield; }
     }
-    if (PIERS.some(p => abs(p - s) < 700)) { const v = old ||= piers(C); nv += v.n; ni += v.idx.length; list.push(v); }
+    if (piersOf(C).some(p => abs(p - s) < 700)) { const v = old ||= piers(C); nv += v.n; ni += v.idx.length; list.push(v); }
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uv = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let o = 0, q = 0;
     for (const v of list) { pos.set(v.pos, o * 3); uv.set(v.uv, o * 2); col.set(v.col, o * 4); for (let i = 0; i < v.n; i++) for (let c = 0; c < 3; c++) nor[(o + i) * 4 + c] = v.nor[i * 3 + c] * 127; for (let i = 0; i < v.idx.length; i++) idx[q++] = v.idx[i] + o; o += v.n; }
     yield;
@@ -557,7 +568,7 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
     stats: null, get ready() { return !!body && !job; }, get pictures() { return art === 2; },
     update() {
       const g = G(), eye = g?.camera?.position || g?.st?.pos; if (dead || !eye) return;
-      if (!C) { channel = scene.getObjectByName?.('cheonggyecheon'); C = channel?.userData.cgc; if (C && street) C.street = street; } if (!C) return;
+      if (!C) { channel = scene.getObjectByName?.(name); C = channel?.userData.cgc; if (C && !main) C.street = C.D.street; else if (C && street) C.street = street; } if (!C) return;
       if (C.night) U.uCgNight = C.night; if (C.time) U.uCgTime = C.time;
       const [s, d] = nearest(eye.x, eye.z); sink(d, eye);
       // the player's own place counts for what stops a body, the camera's for what is drawn
@@ -566,13 +577,13 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
       if (!asked) { asked = true; blank = new T0.Texture(Object.assign(document.createElement('canvas'), { width: 1, height: 1 })); blank.needsUpdate = true; U.tCgArt.value = blank; Promise.all([picture('cheonggye_detail'), picture('cheonggye_plants', true)]).then(([t, a]) => { if (dead) return; U.tCg.value = t; skins(T0, C, U); make(a); }, e => console.warn('[cheonggye-stream]', e?.message || e)); return; }
       const now = g.news?.now?.() ?? Date.now(); U.uCgGreen.value = bareAt(now, 37.57) ? 0 : 1 - .75 * foliageAt(now, 37.57);
       U.uCgWet.value = g.weather?.wet || 0; U.uCgSnow.value = g.weather?.snowCover || 0;
-      pave(d, s);
+      if (main) pave(d, s);
       if (!body) return;
-      mural(s);
+      if (main) mural(s);
       if (d > 160 || scene.userData.underRoof) { body.visible = leaves.visible = false; atS = NaN; return; }
       if (!job && !(abs(s - atS) < MOVE)) { atS = s; job = rebuild(s); pump(); }
     },
-    dispose() { dead = true; clearInterval(timer); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } if (lane) { lane.removeFromParent(); lane.geometry.dispose(); } paint?.dispose(); U.tCg.value?.dispose(); U.tCgArt.value?.dispose(); unfence(); },
+    dispose() { dead = true; clearInterval(timer); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } if (lane) { lane.removeFromParent(); lane.geometry.dispose(); } paint?.dispose(); for (const u of [U.tCg, U.tCgArt]) if (u.value && u.value !== blank) give(u.value); blank?.dispose(); unfence(); },
   };
   timer = setInterval(api.update, 400);
   return api;

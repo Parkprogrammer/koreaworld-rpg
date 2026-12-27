@@ -113,6 +113,7 @@ const buildConsumers = {
   'repo-context.json': ['public/phone/ai.js'],
   'cheonggye-track.json': ['public/props-ext/cheonggye-stream.js'], // cycle tracks and railings above the stream
   'riverside-cycle.json': ['public/props-ext/riverside-cycle.js'], // cycle path from Gosanja Bridge to Ttukseom
+  'seongbukcheon.json': ['src/seoul-boot.js', 'public/npc/npc.js'], // second channel of src/cheonggyecheon.js
 };
 for (const [file, paths] of Object.entries(buildConsumers)) for (const path of paths) assert.ok(read(path).toString().includes(`${file}'`), `${path} must read data/${file}`);
 const consumers = {
