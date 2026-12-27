@@ -65,7 +65,7 @@ export function openWalks(options, cd, selected = '') {
     const id = route.district, current = state(id);
     const locked = current === 'locked';
     const visited = tour.progress(route.id);
-    element('strong', section, title(id) + ' · ' + tr(labels[current]));
+    element('strong', section, title(id) + ' / ' + tr(labels[current]));
     element('small', section, [tr('첫 지점까지') + ' ' + km(route.distance),
       tr('한 바퀴 거리') + ' ' + km(route.len)].join(' / '));
     for (const s of route.stops) {
@@ -73,7 +73,7 @@ export function openWalks(options, cd, selected = '') {
       element('div', section, (seen ? '✅ ' : s.icon + ' ') + title(s.name));
       if (s.kind === 'tree') {
         element('small', section, tr('추정 수령') + ' ' + s.age + (english ? ' ' : '') +
-          tr('년 전후') + ' · ' + tr('나무 높이') + ' ' + s.height + ' m');
+          tr('년 전후') + ' / ' + tr('나무 높이') + ' ' + s.height + ' m');
       } else element('small', section, tr(s.kind === 'h' ? types[s.type] : '사진 명소'));
     }
     const actions = element('div', section, null, 'md-actions');
