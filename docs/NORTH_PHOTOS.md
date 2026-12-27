@@ -996,3 +996,129 @@ The [Migok cabbage harvest](https://commons.wikimedia.org/wiki/File:North_Korea-
 The Youth Park spread in the [1985 Chongjin booklet](https://www.retrodprk.com/2012/12/1985-chongjin-city.html?m=1) shows upturned roof ends, pale trim, a dark roof, white bars and looped rail panels. The painted patterns, roof profile, posts, benches, deck widths and masonry are estimates.
 
 The bends of [OpenStreetMap way 134112903](https://www.openstreetmap.org/way/134112903) locate the [19 September 2023 image in RFA](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html). Narrow lines lead to a pavilion, an eastern island and two islands on the west. Tree shadows obscure parts of the western crossings. Sentinel-2 scenes from the two dates above still show vegetation on all three islands. The long pale strip with a dark edge on the eastern island in the [August 2022 image](https://www.rfa.org/korean/in_focus/horselover-09192023140354.html), and the red edge in 2023, suggest a sheltered seating area. The shape and material of the roof, colours of the columns and red benches are estimates. Tree species, counts, water level and bank grades are estimates confined to the local terrain tile.
+
+<a id="haean-gate"></a>
+
+### 라진 해안공원 입구 / Haean Park entrance, Rajin
+
+- [공원에서 바라본 북문](https://www.qsl.net/ah6hy/Rason18.JPG)과 [라선 사진 모음](https://www.qsl.net/ah6hy/rason.html)의 정면을 보고 세 지붕의 높이 차, 푸른 기와와 밝은 추녀, 끝이 들린 용마루, 미색 기둥과 나무 공포를 그렸다. 사진에 보이지 않는 안쪽 천장, 뒤쪽 기둥의 위치, 장식의 간격과 색은 추정이다.
+- [공원 소개와 사진](https://koryogroup.com/travel-guide/hae-an-park-rason-north-korea-travel-guide), [공원 경계](https://www.openstreetmap.org/way/388719119), 센티넬 영상 두 장에서 강과 경기장 사이의 산책로 방향을 확인했다. [건물](https://www.openstreetmap.org/way/1159666901)의 지붕 윤곽이 [지붕 아래 보행로](https://www.openstreetmap.org/way/1159666819)를 가로지른다. 길을 막던 일반 건물 한 동을 빼고 기둥 여덟 곳에만 충돌을 넣었다.
+- 같은 입구 사진에서 연한 벽돌 포장과 흰 화단 턱, 낮게 다듬은 관목과 바위, 문 옆의 키 큰 나무 두 그루, 팔이 위로 살짝 뻗은 가로등을 확인했다. [연속된 마름모 모양의 화단](https://www.openstreetmap.org/way/1159666850)과 [산책로](https://www.openstreetmap.org/way/1159666878)를 기준으로 길의 갈림과 화단의 폭을 정했다. 바위 배치, 나무와 꽃의 종류, 계절별 색과 개화 시기, 등 사이 간격은 추정이다.
+
+The [gate as seen from the park](https://www.qsl.net/ah6hy/Rason18.JPG) in the [Rason gallery](https://www.qsl.net/ah6hy/rason.html) shows three roofs with blue glazed tiles, pale lifted eaves, curled ridge ends and timber brackets over light columns. The soffit, position of the rear posts, proportions and colours of the trim are estimates. The [park guide](https://koryogroup.com/travel-guide/hae-an-park-rason-north-korea-travel-guide), [park outline](https://www.openstreetmap.org/way/388719119) and two satellite scenes place the walk between the river and the stadium. The [mapped roof](https://www.openstreetmap.org/way/1159666901) spans a [covered path](https://www.openstreetmap.org/way/1159666819). Eight columns replace the solid volume on this path.
+
+Pale pavers, kerbs, clipped bushes, boulders, two conifers and lamps with slightly rising arms are visible in the entrance photograph. The [linked diamonds](https://www.openstreetmap.org/way/1159666850) and [path](https://www.openstreetmap.org/way/1159666878) guide the fork and the width of the beds. Rock placement, plant species, bloom dates, seasonal colours and lamp spacing are estimates.
+
+Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
+
+<a id="rajin-landing"></a>
+
+### 라진 바닷가 부두 / Rajin Waterfront Landing
+
+- [부두 외곽선](https://www.openstreetmap.org/way/1283011346)은 게임 좌표로 길이 47.63m, 폭 약 6.8m다. 코페르니쿠스 센티넬 2 영상 두 장에서 바닷가의 굽은 선과 마을, 부두가 뻗은 방향을 대조했다. 게임 해안선이 육지 쪽으로 들어온 구간을 잇기 위해 안쪽에 진입로를 더했다.
+- 레이 커닝햄이 2013년 6월 22일 가까운 해상에서 찍은 [라선의 어선](https://www.flickr.com/photos/zaruka/9247160191/)에서 들린 뱃머리와 어두운 목재 선체, 낮은 돛대와 녹색 덮개를 참고했다. [라선의 다른 부두에서 그물을 손질하는 사람들](https://koryogroup.com/travel-guide/daehung-trading-company-rason-north-korea-travel-guide)을 보고 흰 그물과 장화, 플라스틱 상자를 그렸다.
+- 배가 여기에 정박했다는 기록은 없다. 사람 수와 자세, 배 크기, 생선과 바구니, 밧줄, 방현재는 추정이다. 부두에는 고정된 보행면을 두고 배에만 작은 움직임을 적용했다.
+
+The [mapped outline](https://www.openstreetmap.org/way/1283011346) measures 47.63 by about 6.8 m in game coordinates. Two Copernicus Sentinel-2 images show the curve of the bay, the settlement and the direction of the pier. An added approach connects it to dry land on the game's coarser coastline.
+
+Ray Cunningham's [photograph of a fishing boat off Rason](https://www.flickr.com/photos/zaruka/9247160191/) on 22 June 2013 shows a raised bow, dark hull, short mast and green cover. A [view of a different landing in Rason](https://koryogroup.com/travel-guide/daehung-trading-company-rason-north-korea-travel-guide) informed the net, boots and crates. The mooring, number and poses of people, boat dimensions, baskets, fish, lines and fenders are estimates. Only the skiff moves.
+
+Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
+
+<a id="bipa-pier"></a>
+
+### 비파 유람선 선착장 / Bipa Sightseeing Pier
+
+- [OpenStreetMap 선착장](https://www.openstreetmap.org/way/453024151)의 두 끝점을 이었다. 게임 좌표로 약 84m다. [관광객의 승선과 선실, 운항 모습](https://sisaweekly.com/news/articleView.html?idxno=48856)을 보고 녹색 판재와 파란 난간, 선실의 연푸른 좌석과 분홍색 휘장, 위 갑판의 구명환을 그렸다.
+- [물범상과 목재 부두가 보이는 사진](https://www.north-korea-travel.com/north-korea-beaches.html)과 [배 앞머리를 가까이서 본 사진](https://www.north-korea-travel.com/rason.html)에는 도색과 창 모양이 다른 배도 보인다. 선착장 전체를 한 시기에 촬영한 자료가 없어 서로 다른 시점의 모습을 함께 썼다.
+- 물범상 주변의 돌과 선착장 아래 철재 버팀대, 선체 높이, 계단과 승선판 위치는 추정했다. 타고 내릴 수 있게 배를 고정했다. 게임의 두 갑판을 잇는 열네 단과 구명조끼 걸이는 창작한 부분이다.
+
+[OpenStreetMap way 453024151](https://www.openstreetmap.org/way/453024151) sets the two ends of the pier, about 84 m apart in the game. [Boarding, cabin and broadside photographs](https://sisaweekly.com/news/articleView.html?idxno=48856) show the green boards, blue rails, pale seats, pink drapes and life rings. A [view past the white seal](https://www.north-korea-travel.com/north-korea-beaches.html) and a [close view from the pier](https://www.north-korea-travel.com/rason.html) show differences in the windows and paint. This scene combines observations from different visits.
+
+The stones at the marker, bracing, hull height and gangway placement are estimates. The boat is fixed to the pier for boarding. The fourteen steps and life jacket rack are original details.
+
+<a id="chongbong-lamps"></a>
+
+### 청봉거리의 가로등과 봇나무 / Lamps and birches on Chongbong Street
+
+- [2025년 4월에 실린 거리 사진](https://www.kancc.org/bbs/board.php?bo_table=news&page=352&wr_id=43069)에서 가로등의 녹색 밑동과 굽은 흰 관, 두 개의 작은 소용돌이 장식과 둥근 등갓을 확인했다. 잎이 지면 길 양쪽의 흰 나무줄기와 사각 보호틀이 잘 보인다.
+- [삼지연시 화보의 맞은편 풍경](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8)에는 잎이 돋은 가로수가 길을 따라 솟아 있다. [봇나무 식재 사진](https://sisaweekly.com/news/articleView.html?idxno=32083)은 이 도시의 다른 거리다. 나무 종류와 높이, 보호틀마다 세 그루씩 심은 배열, 조명 시간과 색, 다리 동쪽 [도로](https://www.openstreetmap.org/way/232417100)에 놓인 개별 가로등과 나무 위치는 추정이다.
+
+The [winter photographs](https://www.kancc.org/bbs/board.php?bo_table=news&page=352&wr_id=43069) show the green paint, white swan necks, two scrolls, bowl lights and square timber guards. The [opposite view with leaves](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8) shows slender crowns. The photographs of birch planting are of another street in Samjiyon. Species, heights, three stems per guard, spacing on this stretch and lighting hours are estimates.
+
+<a id="chongbong"></a>
+
+### 삼지연 청봉거리 / Chongbong Street, Samjiyon
+
+- [준공 무렵 눈 내린 전경](https://noticias.uol.com.br/ultimas-noticias/afp/2019/12/03/kim-jong-un-inaugura-uma-nova-cidade-na-coreia-do-norte.htm)에서 호텔 옆의 세 고층 살림집을 찾았다. [다리에서 거리 쪽을 본 사진](https://varlamov.me/3696950.html)과 대조하면 가장 높은 집 옆면에 흰 곡선과 가로 띠가 보인다. 맞은편 건물은 돌출된 발코니와 계단실, 짧은 옥탑으로 구분했다.
+- [청봉거리의 겨울 원경](https://www.newsis.com/view/NISI20200122_0016005126), [거리의 아치와 출입구](https://www.newsis.com/view/NISI20200122_0016005128), [삼지연시 화보의 살림집 사진](https://kkfonline.com/wp-content/uploads/2020/09/City-Of-Samjiyon.pdf#page=7)을 외벽과 처마, 낮은 층의 마감에 참고했다. 모양이 비슷한 다른 구역의 집도 있어 각 동의 색과 창 배치, 곡선의 정확한 깊이, 현관과 옥상 설비는 추정이다.
+- [거리 선형](https://www.openstreetmap.org/way/232417100)과 [10층](https://www.openstreetmap.org/way/1228111889), [13층](https://www.openstreetmap.org/way/1228111867), [15층](https://www.openstreetmap.org/way/1228111895) 집의 외곽선과 층수는 지도에 따른다. 2025년 9월 18일과 2026년 5월 1일 센티넬 2 자료는 가로와 숲의 위치, 블록 단위의 지붕 색을 보는 데 썼다. 이 해상도에서 개별 발코니나 간판의 형태는 확인할 수 없다.
+
+We used the [aerial view at the opening](https://noticias.uol.com.br/ultimas-noticias/afp/2019/12/03/kim-jong-un-inaugura-uma-nova-cidade-na-coreia-do-norte.htm) and a [view across the bridge](https://varlamov.me/3696950.html) to identify the curved white rib, horizontal bands and stepped balcony stacks. The street photographs and [housing album](https://kkfonline.com/wp-content/uploads/2020/09/City-Of-Samjiyon.pdf#page=7) informed the details. The lobby canopies, vents, rear elevations, balcony depths and assignment of colours to buildings are estimates. The restaurant uses the existing category sign. Its actual lettering is unknown.
+
+The outlines and storey counts are from © OpenStreetMap contributors. Modified Copernicus Sentinel-2 scenes `S2C_52TDM_20250918_0_L2A` and `S2B_52TDM_20260501_0_L2A` helped locate blocks and open spaces.
+
+위 사진들에서 붉은 모임지붕이 이어지는 위치와 넓은 창, 가로 띠를 살폈다. [팔각 건물](https://www.openstreetmap.org/way/1229655128)과 [길 건너편 집](https://www.openstreetmap.org/way/1075902579), [네 층 집](https://www.openstreetmap.org/way/1075902581) 등 여덟 동의 평면을 유지했다. 지붕 형식과 층수가 모두 있는 집은 다섯 동이다. 한 동은 [세 층](https://www.openstreetmap.org/way/1228111891)으로만 표기됐다. 나머지 [낮은 집](https://www.openstreetmap.org/way/1228111888)과 팔각 건물은 게임에 기록된 높이로 두 층을 잡았다. 철판의 이음새와 눈막이, 지붕창과 통풍구, 처마 무늬와 가게 창의 배치는 추정이다.
+
+The low roofs follow the bridge view above. All eight outlines are mapped, including the eight sides of the corner building. Five have both a hip roof and a floor count recorded. A sixth has a floor count only. The other two keep the heights already used on the map. The standing seams, snow guards, dormers, vents, eaves and arrangement of display windows are estimates.
+
+<a id="ryonpho-village"></a>
+
+### 련포 농장마을 / Ryonpho Farm Village
+
+- [2022년 10월 련포 준공 사진](https://kkfonline.com/2022/10/11/inauguration-ceremony-of-ryonpho-greenhouse-farm-held-with-splendour-in-celebration-of-october-holiday/) 가운데 [동쪽 끝집에서 본 장면](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg)과 [옥색 집 위에서 본 장면](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg)을 맞췄다. 흰 담으로 나뉜 집터가 남북 방향으로 다섯 줄 이어지고 온실은 집들 너머에 보인다.
+- [Dân trí에 실린 두 각도의 사진](https://dantri.com.vn/the-gioi/nong-truong-nha-kinh-tren-nen-can-cu-quan-su-cua-trieu-tien-20221013105356940.htm)에서 길이 꺾이는 곳을 짚어 OpenStreetMap 건물 윤곽과 대조했다. 첫 두 줄의 열 필지에 건물이 열한 채 있다. 옥색 벽과 붉은 지붕, 노란 집 양쪽의 원형 환기구, 일부 옥상에 솟은 작은 방을 참고했다. 옥색 집 지붕엔 짧은 굴뚝 두 개가 보인다.
+- 지붕 꼭대기까지의 높이 5~6.5m와 창문 간격, 처마 밑 마감, 가려진 벽과 출입구 위치는 추정이다. 실제 건물의 용도나 세대 수는 지정하지 않았다.
+
+The [view from the eastern corner](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg) and the [view over the mint house](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg) show five rows of gardens stretching towards the greenhouses. Two [larger photographs in Dân trí](https://dantri.com.vn/the-gioi/nong-truong-nha-kinh-tren-nen-can-cu-quan-su-cua-trieu-tien-20221013105356940.htm) show how the lanes meet the grid of apartments to the west. We matched the first ten plots to eleven OpenStreetMap footprints. The orange pair on the corner shares a boundary.
+
+The paired gables with round vents, twin chimneys on the mint house and small roof structures follow the views from October 2022. Ridge and parapet heights of 5 to 6.5 m, window spacing, eaves, hidden elevations and the positions of entrances are estimates. The models make no claims about occupancy or use.
+
+[푸른 지붕을 가까이서 본 사진](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg)에서 두 집 모두 가운데가 평평하고 가장자리에 흰 띠가 보인다. 안쪽 두 줄 열 채도 지도에 있는 윤곽을 따랐다. 옥상 환기구와 반대편 출입구는 추정이다.
+
+The [view down the lane](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg) shows low central terraces and a white band on the two blue roofs. All ten houses in the next two rows follow mapped outlines. The roof vents and the doors on the other side are estimates.
+
+[동쪽에서 본 담](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg)에 흰 기둥과 구멍이 뚫린 회색 판이 번갈아 보인다. [집 사이를 내려다본 사진](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg)에는 집 옆의 좁은 길과 줄지은 이랑이 나온다. 게임에서는 스무 집터의 뒷담을 두 집씩 공유하고 옆길로 난 대문을 열어 두었다. 담과 문의 치수, 구멍 무늬와 작물의 종류, 계절별 생장은 추정했다.
+
+The [view from the east](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg) shows white piers between pierced grey screens. The [view between houses](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg) shows narrow side paths and rows of crops. In the game, pairs of plots share a rear wall and the side gates stand open. Wall heights, gate widths, perforation patterns and seasonal crops are estimates.
+
+<a id="jungphyong-village"></a>
+
+### 중평 농장마을 / Jungphyong Farm Village
+
+- [금수강산 2020년 2월호의 중평 화보](https://kkfonline.com/wp-content/uploads/2020/11/Kumsugangsan-Juche-109-2.pdf#page=7)에서 눈이 쌓인 골목과 마을 전경을 대조했다. 지붕 아래 작은 통풍구 세 개, 입구의 나무문과 계단, 안으로 깊게 들어간 발코니, 받침돌 위의 밝은 벽을 참고했다. [2019년 준공 사진](https://juche007-anglo-peopleskoreafriendship.blogspot.com/2019/12/jungphyong-vegetable-greenhouse-farm.html)에서 이웃 블록의 생김새도 비교했다.
+- [북쪽 끝집](https://www.openstreetmap.org/way/813712722)을 포함해 두 채씩 네 줄을 이루는 주택 8동과 [원형 건물](https://www.openstreetmap.org/way/813712713)의 지도 외곽선을 사용했다. 사진의 녹색과 붉은색 지붕 배치를 2025년 9월 27일과 2026년 6월 2일 센티넬 2 영상에서 다시 확인했다. 현관이 있는 쪽은 건물 외곽이 길 쪽으로 볼록해지는 자리다.
+- 원형 건물은 두 줄의 창과 흰 아치, 금속 지붕의 방사형 이음새를 그렸다. 전체 높이, 마주 보는 출입구, 뒤쪽 창의 간격과 장식 색은 추정이다. 간판 문구와 건물 이름은 넣지 않았다.
+
+[The winter street view and the aerial photograph](https://kkfonline.com/wp-content/uploads/2020/11/Kumsugangsan-Juche-109-2.pdf#page=7) show the two storeys, inset balconies and projecting stairwells. Mapped footprints from © OpenStreetMap contributors locate the four pairs of homes (ways 813712715 through 813712722) and the circular building (813712713). Modified Copernicus Sentinel-2 data from 2025 and 2026, scenes `S2A_52TEM_20250927_0_L2A` and `S2C_52TEM_20260602_0_L2A`, helped distinguish the roof colours by row. The images do not resolve individual doors. Heights, the two entrances to the round building, rear openings and finishes are estimates. The lettering is omitted.
+
+[같은 화보](https://kkfonline.com/wp-content/uploads/2020/11/Kumsugangsan-Juche-109-2.pdf#page=7)의 전경 아래쪽에 둥근 그늘막과 휘어진 산책로가 보인다. 골목 사진에는 현관 앞을 비워 둔 낮은 흰 난간이 있다. 그늘막의 크기와 기둥 간격, 길의 곡선, 난간 길이와 안쪽의 의자는 추정해 그렸다.
+
+The white pergola and the curving paths are visible at the foot of the aerial view. A street photograph shows the low white fences on either side of a doorway. The dimensions, spacing of the supports, paths, bench design and lengths of the fences are estimates.
+
+<a id="glasshouses"></a>
+
+### 중평남새온실농장과 련포온실농장 / Jungphyong and Ryonpho
+
+- [중평 2019년 준공 사진](https://juche007-anglo-peopleskoreafriendship.blogspot.com/2019/12/jungphyong-vegetable-greenhouse-farm.html)과 [금수강산 2020년 2월호 8~11쪽](https://kkfonline.com/wp-content/uploads/2020/11/Kumsugangsan-Juche-109-2.pdf#page=7)에서 좁은 온실 사이의 흰 통로와 큰 온실 위에 반복되는 골을 확인했다. [준공 자료](https://www.codil.or.kr/filebank/original/RK/OTKCRK200193/OTKCRK200193.pdf#page=87)에는 좁은 온실 300동을 포함해 총 320동이 나온다. 게임은 [중평의 지도](https://www.openstreetmap.org/way/1137323075)에 있는 좁은 온실 300동과 큰 온실 19동을 사용한다. 나머지 한 동의 위치는 추정하지 않았다.
+- [련포 사진](https://exploredprk.com/articles/modern-intensive-and-industrialized-vegetable-farming-ryonpho-greenhouse-farm/)의 큰 온실은 피복이 푸른빛이고 짧은 면 가운데에 밝은색 부속 건물이 보인다. [련포 지도](https://www.openstreetmap.org/way/1230557664)에서 좁은 온실 834동과 큰 온실 18동, 큰 온실 앞의 작은 사각형 건물 18채를 확인했다. 두 농장에서 큰 온실 한 동마다 그 옆의 건물 한 채를 단층 작업실로 해석했다.
+- 10m 간격의 코페르니쿠스 센티넬 2 영상으로 단지 방향과 도로의 위치를 대조했다. 중평은 2025년 9월 27일과 2026년 6월 2일, 련포는 2025년 8월 14일 영상이다. 사진 속 골 간격을 바탕으로 약 200m 길이에 25칸을 잡았다. 창틀 색과 손잡이, 가새, 차양과 지붕 골조의 세부 치수는 추정이다.
+
+[The 2019 opening photographs](https://juche007-anglo-peopleskoreafriendship.blogspot.com/2019/12/jungphyong-vegetable-greenhouse-farm.html) and [the February 2020 pictorial](https://kkfonline.com/wp-content/uploads/2020/11/Kumsugangsan-Juche-109-2.pdf#page=7) distinguish the long individual tunnels from the linked roofs at Jungphyong. The game uses 319 mapped outlines. The opening report lists 320. The blue cast of the film and the pale workrooms refer to [the aerial view at Ryonpho](https://exploredprk.com/articles/modern-intensive-and-industrialized-vegetable-farming-ryonpho-greenhouse-farm/). Mapped footprints from © OpenStreetMap contributors determine the position of the 37 halls and their 37 separate front buildings.
+
+Modified Copernicus Sentinel-2 imagery from 2025 and 2026 was used to check the orientation of the ranges and roads. The scenes are `S2A_52TEM_20250927_0_L2A`, `S2C_52TEM_20260602_0_L2A` and `S2B_52TCK_20250814_0_L2A`. The 10 m pixels cannot resolve individual gutters. The 25 bays across each long elevation, the use of the small buildings, the door and frame colours and the rain hoods are interpretations. No photographic textures are included.
+
+<a id="chongjin-track"></a>
+
+### 청진청년공원 승마 주로 / Chongjin Youth Park riding track
+
+- [자유아시아방송이 공개한 2022년 1월과 8월 사진](https://www.rfa.org/korean/in_focus/horselover-09192023140354.html)을 비교하면 8월에 호수 둘레를 도는 밝은 띠가 있다. 동쪽 나무 옆으로 올라가 북쪽 건물 사이에서 서쪽 물가로 이어지는 길이다. 기사에는 청진유원지라는 이름과 약 1,300m라는 길이가 나온다.
+- [2023년 9월 19일 위성사진](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html)의 표기는 폭 8m, 길이 1.2km다. 두 사진의 호숫가와 섬, 극장, 인근 건물의 위치를 맞춰 주로를 그렸다. 게임의 기존 도로와 나란히 지나는 구간은 차도를 피하도록 조금 옮겼다. 주로 안팎의 녹지에 자동으로 놓인 추정 주택 26동을 걷어냈다. 기존 건물 자료의 윤곽은 그대로 뒀다.
+- 주로의 모래 표면과 발굽 자국, 물가 쪽의 밝은 난간, 섬으로 들어가는 길목의 빈 구간은 추정이다. 실제 출입과 운영 여부는 알 수 없다.
+- [미림승마구락부 사진](https://korean.people.com.cn/78529/15374605.html)과 [승마 장면](https://exploredprk.com/photos/mirim-riding-club/)에서 가죽 안장과 발걸이의 형태를 참고했다. 청진에 놓인 안장과 깔개 무늬, 나무 가로대와 발판은 상상해 넣었다.
+
+Compare the [January and August 2022 views in RFA](https://www.rfa.org/korean/in_focus/horselover-09192023140354.html). The light band around the lake appears by August. It passes the trees on the east, between buildings to the north and along the west bank. The article mentions the name Chongjin Recreation Ground and a length of about 1,300 m.
+
+The [19 September 2023 photograph](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html) labels the riding track 8 m wide and 1.2 km long. The shoreline, three islands, theatre and nearby roofs locate the loop in both views. Some turns move to clear the mapped roads. The game keeps surveyed footprints and removes 26 estimated homes from the park and margins of the track. Sand and hoofprints, the light rail along the water and gaps for island access are estimates. Access and current use are unknown.
+
+The saddle and stirrups refer to the riding gear at Mirim in [People’s Daily](https://korean.people.com.cn/78529/15374605.html) and [Explore DPRK](https://exploredprk.com/photos/mirim-riding-club/). The saddle at Chongjin, the blanket pattern, timber rail and mounting block are artistic details.

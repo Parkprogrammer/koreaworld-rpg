@@ -308,9 +308,10 @@ execFileSync(process.execPath, [path.join(ROOT, 'scripts/refit-underpasses.mjs')
   setHanRiverData(JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/han-river.json'), 'utf8')));
   const it = items.find(i => i.t == 8 && i.nm === '마곡나들목'), [x, z] = it.P[0], tx = Math.floor(x / 500), tz = Math.floor(z / 500);
   const demBuf = ab(path.join(CH, `height_${Math.floor(tx / 2)}_${Math.floor(tz / 2)}.bin`));
-  const top = low => {
-    self.onmessage({ data: { type: 'build', id: 3, key: `${tx},${tz}`, lod: 'near', buffer: ab(path.join(CH, `c_${tx}_${tz}.bin`)), demBuf, low } });
-    return new Promise(r => setTimeout(r, 50)).then(() => { assert.equal(lastMsg.type, 'built', lastMsg.message); const p = lastMsg.road.pos; let y = -1e9; for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x, p[i + 2] - z) < 3) y = Math.max(y, p[i + 1]); return y - it.Y[0]; });
+  const top = async low => {
+    lastMsg = null; self.onmessage({ data: { type: 'build', id: 3, key: `${tx},${tz}`, lod: 'near', buffer: ab(path.join(CH, `c_${tx}_${tz}.bin`)), demBuf, low } });
+    for (let i = 0; i < 400 && !lastMsg; i++) await new Promise(r => setTimeout(r, 25));
+    assert.equal(lastMsg?.type, 'built', lastMsg?.message); const p = lastMsg.road.pos; let y = -1e9; for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x, p[i + 2] - z) < 3) y = Math.max(y, p[i + 1]); return y - it.Y[0];
   };
   const high = await top(null), low = await top(lowTiles([demBuf]));
   assert.ok(high > 4, `the stored ground raises the walls here ${high}`);

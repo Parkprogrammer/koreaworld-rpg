@@ -166,8 +166,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (choice.second(D.hidden || st.fpsCap || !(g?.worldFrames > 0) ? 0 : gap)) toast('🖥️ 새 그래픽이 이 기기에서 더 느려 다음부터 지금 그래픽으로 엽니다. 메뉴, 설정에서 바로 바꿀 수 있습니다', true);
     // The WebGPU renderer keeps the pace by resolution (src/webgpu/light/tiers.js). Once that is used up the guard helps.
     const r = g?.renderer; if (r?.ownsPace && !r.picture?.spent && !guard.steps.length) return;
-    guard.sample(D.hidden || !gap ? 0 : 1000 / gap, work, st.fpsCap || 0);
-    offerLite(D.hidden || !gap || !(g?.worldFrames > 0) ? 0 : 1000 / gap);
+    // Loading and the start screen draw no world frames. A slow first
+    // download must not spend the grace period or lower the city resolution.
+    const fps = D.hidden || !gap || !(g?.worldFrames > 0) ? 0 : 1000 / gap;
+    guard.sample(fps, work, st.fpsCap || 0);
+    offerLite(fps);
   }, 1e3);
   apply();
 
@@ -194,7 +197,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   new MutationObserver(showSky).observe($('net-btn'), { childList: true, attributeFilter: ['data-st'] });
 
   const helpFind = $('ui-help-find'), helpSwitch = $('ui-help-switch');
-  let keyboard = false;
+  let keyboard = false, things = null;
   // Keep all keyboard bindings available on devices with both touch and a keyboard.
   const touchHelp = [
     ['기본 조작', [
@@ -207,15 +210,15 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     ]],
     ['지도와 길 찾기', [
       ['장소 검색', '돋보기를 눌러 이름이나 초성을 입력하고 결과를 선택해요.'],
-      ['목적지 정하기', '미니맵을 열고 갈 곳을 누르면 목적지가 정해지고 그곳까지 길이 나와요. 직접 가거나, 택시를 부르거나, 자동 이동을 고를 수 있어요.'],
-      ['순간이동', '미니맵을 열거나 장소를 검색해 갈 곳을 고른 뒤 바로 이동을 누르면 순간이동해요.'],
-      ['길 안내', '목적지까지 가는 길이 미니맵과 큰 지도에 파란 선으로 보여요. 지도에서 지우기를 누르면 안내가 끝나요.'],
+      ['목적지 정하기', '미니맵을 열고 갈 곳을 누른 뒤 목적지 찍기를 누르면 그곳까지 길이 나와요. 택시 부르기를 누르면 택시가 와요.'],
+      ['순간이동', '장소를 검색해 갈 곳을 고른 뒤 바로 이동을 누르면 순간이동해요.'],
+      ['길 안내', '목적지까지 가는 길이 미니맵과 큰 지도에 파란 선으로 보여요. 지도에서 목적지 지우기를 누르면 안내가 끝나요.'],
       ['내 장소', '장소를 선택한 뒤 별이나 저장을 눌러요. 메뉴의 내 장소에서 다시 찾을 수 있어요.'],
-      ['자동 비행, 자동 운전', '지도에서 장소를 고르고 자동 이동을 눌러요. 가까우면 걷고, 운전 중에는 차로, 멀면 날아서 가요.'],
+      ['자동 비행, 자동 운전', '지도에서 목적지를 찍고 화면의 자동 이동을 눌러요. 가까우면 걷고, 운전 중에는 차로, 멀면 날아서 가요.'],
     ]],
     ['이동 / 탈것', [
       ['운전', '내 차 옆에서 차 타기를 누르거나 메뉴의 이동과 여행에서 차를 불러요. 멈춘 뒤 내리기를 눌러요.'],
-      ['슈트 비행', '날개를 눌러 비행하고 상승과 하강으로 높이를 조절해요. 착지를 눌러 내려와요.'],
+      ['슈트 비행', '메뉴의 이동과 여행이나 스마트폰에서 스카이 슈트를 눌러 비행하고 상승과 하강으로 높이를 조절해요. 착지를 눌러 내려와요.'],
       ['지하철', '스마트폰에서 교통을 열고 노선도에서 역을 선택해요.'],
       ['버스, 택시, 따릉이', '스마트폰의 교통에서 탈것을 고르면 근처 정류장과 요금을 확인할 수 있어요.'],
     ]],
@@ -231,16 +234,18 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   function showHelp() {
     const mobile = D.body.classList.contains('mb-touch'), touch = mobile && !keyboard;
     const { ctrl, ...bindings } = window.__keyHelp || {};
-    const groups = touch ? touchHelp : [...[ctrl, ...Object.values(bindings)].filter(Boolean).map(([title, , rows]) => [title, rows]), ...extra];
+    // what one can do and where comes first (ui/things-to-do.js, fetched the first time help is shown)
+    if (!things) { things = []; import('./things-to-do.js').then(m => { things = m.THINGS.map(g => [...g, true]); if (isOpen && tab === 'help') { $('ui-help').replaceChildren(); showHelp(); } }).catch(() => {}); }
+    const groups = [...things, ...(touch ? touchHelp : [...[ctrl, ...Object.values(bindings)].filter(Boolean).map(([title, , rows]) => [title, rows]), ...extra])];
     const norm = s => s.toLowerCase().replace(/\s/g, '');
     const query = norm(helpFind.value), tr = s => window.__i18n?.tr(s) || s;
     const match = s => norm(s).includes(query) || norm(tr(s)).includes(query);
     const list = $('ui-help'), opened = new Set([...list.querySelectorAll('details[open]')].map(d => d.dataset.group));
     list.classList.toggle('touch', touch);
-    list.innerHTML = groups.map(([title, rows], i) => {
+    list.innerHTML = groups.map(([title, rows, doing], i) => {
       const found = !query || match(title) ? rows : rows.filter(([l, k]) => match(l) || match(k));
       if (!found.length) return '';
-      const items = found.map(([l, k]) => `<div class="ui-binding"><span>${esc(l)}</span>${touch ? `<small>${esc(k)}</small>` : `<kbd>${esc(k)}</kbd>`}</div>`).join('');
+      const items = found.map(([l, k]) => `<div class="ui-binding${doing ? ' ui-do' : ''}"><span>${esc(l)}</span>${touch || doing ? `<small>${esc(k)}</small>` : `<kbd>${esc(k)}</kbd>`}</div>`).join('');
       if (!mobile) return `<section data-group="${esc(title)}"><h3>${esc(title)}</h3>${items}</section>`;
       const open = query || opened.has(title) || (!opened.size && i === 0);
       return `<details class="ui-group" data-group="${esc(title)}" ${open ? 'open' : ''}><summary><b>${esc(title)}</b></summary><div>${items}</div></details>`;
@@ -264,6 +269,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     const indoor = D.body.matches('.ci-inside,.hm-in');
     travel.querySelector('[data-a=vehicle]').hidden = indoor;
     travel.querySelector('[data-a=vehicle] b').textContent = st.mode === 'drive' ? '내리기' : '차 타기';
+    travel.querySelector('[data-k=KeyG]').hidden = indoor || !['walk', 'fly'].includes(st.mode);
+    travel.querySelector('[data-k=KeyG] b').textContent = st.mode === 'fly' ? '착지' : '스카이 슈트';
     travel.querySelector('[data-k=KeyZ]').hidden = indoor || st.mode !== 'walk';
     const suit=st.mode==='fly',viewButton=travel.querySelector('[data-view]'),garage=travel.querySelector('[data-garage]');
     viewButton.dataset.k=suit?'KeyV':'KeyC';viewButton.querySelector('kbd').textContent=suit?'V':'C';
@@ -342,7 +349,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }
   function hub() {
     G()?.streamer?.enableKorea?.();
-    showGoal();
+    showGoal(); globalThis.__koopOwn?.box($('own-box'));
     const me = (q = {}) => {
       const xp = q.xp || 0, { lv, to, pct, title } = levelInfo(xp);
       $('ui-me').innerHTML = `<div class="ui-mi">
@@ -370,7 +377,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }
   let awarding = false;
   setInterval(async () => {
-    window.__koopDay?.tick();
+    window.__koopDay?.tick(); globalThis.__koopOwn?.tick();
     const g = goal(), today = day();
     if (!g || awarding || s.dd === today || Math.hypot(g[1] - P.x, g[2] - P.z) > 80) return;
     awarding = true;
@@ -479,6 +486,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   };
   busy.push(() => place.open);
   const ACT = {
+    freeGarage() { close(); G()?.fleet?.toggleGarage(true, true); },
     vehicle() {
       close();
       const game = G();
@@ -682,9 +690,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const quickTip = $('key-suggestion');
   const showMap = ['M', '전국 지도', 'KeyM'];
   const tipEl = $('ui-tips'), TIPS = {
-    walk: [['C', '1인칭 시점', 'KeyC'], ['/', '장소 검색', 'Slash'], ['R', '내 차 부르기', 'KeyR'], ['G', '슈트 변신 후 비행', 'KeyG'], ['F', '상호작용', 'KeyF']],
-    walkN: [['C', '1인칭 시점', 'KeyC'], ['I', '지하철, 버스 앱', 'KeyI'], ['/', '장소 검색', 'Slash'], ['G', '슈트 변신 후 비행', 'KeyG']],
-    st: [['U', '지하철 노선도', 'KeyU'], ['F', '상호작용', 'KeyF'], ['G', '슈트 변신 후 비행', 'KeyG']],
+    walk: [['C', '1인칭 시점', 'KeyC'], ['/', '장소 검색', 'Slash'], ['R', '내 차 부르기', 'KeyR'], ['F', '상호작용', 'KeyF']],
+    walkN: [['C', '1인칭 시점', 'KeyC'], ['I', '지하철, 버스 앱', 'KeyI'], ['/', '장소 검색', 'Slash']],
+    st: [['U', '지하철 노선도', 'KeyU'], ['F', '상호작용', 'KeyF']],
     talk: [['F', '말 걸기', 'KeyF'], ['/', '장소 검색', 'Slash'], showMap],
     drive: [['C', '1인칭 시점', 'KeyC'], ['Z', '자동 주행', 'KeyZ'], ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
     air: [showMap, ['Space', '상승'], ['Shift', '하강'], ['F', '내리기', 'KeyF']],

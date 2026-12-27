@@ -3,10 +3,11 @@
 import fs from 'node:fs';
 import {NodeIO} from '@gltf-transform/core';
 import {PNG} from 'pngjs';
+import {parseExact} from './json-merge.mjs';
 import {exportHeritageGlb} from './heritage-park-kit.mjs';
 
-export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,walls,radius,b,uv,day,night,notes,
-  gu='인천 연수구',dem=3,treeRadius=27,glassShadow=false}){
+export async function writeOffice(site){
+  const {id,deck,b,uv,day,night,glassShadow=false}=site;
   const glb='models/heroes/'+id+'.glb',file='public/'+glb;
   const stats=await exportHeritageGlb(b,{prefix:id,outPath:file});
   const io=new NodeIO(),doc=await io.read(file),root=doc.getRoot();
@@ -27,8 +28,16 @@ export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,wall
   }
   await io.write(file,doc);
   console.log(id,stats.triangles,fs.statSync(file).size,stats.maxY);
-  const read=path=>JSON.parse(fs.readFileSync('public/'+path+'.json'));
-  const world=read('data/world-static'),catalog=read('data/landmarks-meta'),trees=read('data/landmark-tree-clear');
+  registerTower(site);
+}
+
+export function registerTower({id,name,title,x,z,top,plan,coll,far,walls,radius,notes,
+  gu='인천 연수구',dem=3,treeRadius=27,treeOffset=[0,0],ry=0,plat,groundOffset}){
+  const glb='models/heroes/'+id+'.glb';
+  // Keep other sites' numeric literals (including -0 and trailing .0) intact.
+  const read=(path,parser=JSON.parse)=>parser(fs.readFileSync('public/'+path+'.json','utf8'));
+  const world=read('data/world-static',parseExact),catalog=read('data/landmarks-meta',parseExact);
+  const trees=read('data/landmark-tree-clear',parseExact);
   const origin=read('chunks/manifest').origin;
   const ll=(x,z)=>[+(origin.lat-z/origin.kz).toFixed(7),+(origin.lon+x/origin.kx).toFixed(7)];
   function put(list,value){
@@ -38,14 +47,17 @@ export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,wall
   const names=read('i18n/en');
   const [lat,lon]=ll(x,z);
   put(catalog.meta,{id,r:radius,far:true,near:2450,pre:300,ev:650,approxDims:true,approxFacade:true,
-    emissiveNight:1,glb,ry:0,coll,yOff:0});
+    emissiveNight:1,glb,ry,coll,groundOffset,...(plat?.length?{plat,walkSlope:true}:{}),yOff:0});
   catalog.farShapes[id]=far;
   catalog.skyline.walls[id]=walls;
   put(world.heroLandmarks,{id,name,gu,lat,lon,h:top,exclusionRadius:radius,
     exclusionPoly:plan.map(([a,c])=>ll(x+a,z+c)),kr:1,est:1});
   world.landmarkDemY[id]=dem;
   const label='지방 랜드마크 '+name,i=trees.circles.findIndex(a=>a[3]===label);
-  trees.circles[i<0?trees.circles.length:i]=[lat,lon,treeRadius,label];
+  // A paved forecourt can be well away from the building centre. Use
+  // world offsets here, as for the entrance terrain sample.
+  const treeCentre=ll(x+treeOffset[0],z+treeOffset[1]);
+  trees.circles[i<0?trees.circles.length:i]=[...treeCentre,treeRadius,label];
   if(!names[name]){
     const path='public/i18n/en.json';
     fs.writeFileSync(path,fs.readFileSync(path,'utf8').trimEnd().slice(0,-1).trimEnd()+',\n  '+JSON.stringify(name)+': '+JSON.stringify(title)+'\n}\n');
@@ -53,6 +65,6 @@ export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,wall
   fs.writeFileSync('contributions/assets/'+id+'.json',JSON.stringify({id,kind:'landmark',name:title+' ('+name+')',files:[glb],
     license:'CC-BY-SA-4.0',attribution:'KO-OP (yj-yu/koreaworld-rpg)',author:'yj-yu',ownWork:true,noBrands:true,aiAssisted:true,
     origin:[lon,lat],notes},null,2)+'\n');
-  for(const [key,data] of [['world-static',world],['landmark-tree-clear',trees]])fs.writeFileSync('public/data/'+key+'.json',JSON.stringify(data,null,2)+'\n');
-  fs.writeFileSync('public/data/landmarks-meta.json',JSON.stringify(catalog,(_,v)=>Object.is(v,-0)?'__NEG_ZERO__':v).replaceAll('"__NEG_ZERO__"','-0'));
+  for(const [key,data] of [['world-static',world],['landmark-tree-clear',trees]])fs.writeFileSync('public/data/'+key+'.json',JSON.stringify(data,null,key==='world-static'?0:2)+'\n');
+  fs.writeFileSync('public/data/landmarks-meta.json',JSON.stringify(catalog));
 }

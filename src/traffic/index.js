@@ -34,7 +34,7 @@ import {
   ringSpeed, sampleEdgeAt, bendSpeeds, turnOf, viaductEdges,
 } from './road-graph.js';
 import {
-  CYCLE_STD, CYCLE_DIAG, SIGNAL_FLAG, SIGNAL_VEH, nightFlash, phaseFlash, phaseLeft, leftArrow, placeIntersectionHeads, redLeft, throughEnd,
+  CYCLE_STD, CYCLE_DIAG, SIGNAL_FLAG, SIGNAL_PED, SIGNAL_VEH, nightFlash, flashing, phaseFlash, phaseLeft, leftArrow, placeIntersectionHeads, redLeft, throughEnd,
   setNightFlash, signalFooting, signalPhaseState,
 } from './signals.js';
 import { buildRoadSignAtlas } from './road-signs.js';
@@ -842,7 +842,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       return n;
     })
     .catch(() => 0), rxM.then(m => {
-      rush = m.createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, throughEnd, unseen });
+      rush = m.createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, throughEnd, unseen, corridorOffset, getData: f => fetch(assetUrl(f)).then(r => !r.ok ? null : f.endsWith('.json') ? r.json() : r.arrayBuffer()) });
       RX = m;
     }, () => {}),
     drP, jmP, trafficExt('car-free.js').then(m => m.loadCarFree()).then(c => { CF = c; }, () => {})]).then(([v]) => v);
@@ -947,7 +947,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // 새 지역 첫 프레임에도 아래 update와 같은 시간 기준으로 속도를 제한한다.
     jamL = RX?.jamLevel?.(trafficHour(npc), RX.weekdayNow?.()) || 0;
     const cc = streamer?.committedCount;
-    if (L0 < 0 || !RX || !streamer?.roadWaysAround || cc === krC && Mhypot(px - kqX, pz - kqZ) < 100) return;
+    const late = rush?.late?.(); // 늦게 온 실측 신호 묶음
+    if (L0 < 0 || !RX || !streamer?.roadWaysAround || cc === krC && !late && Mhypot(px - kqX, pz - kqZ) < 100) return;
     // In the first 6 s after a game teleport the city's chunks land a few at a time and each landing rebuilt the whole graph
     // (20 to 70 ms each, Gwangju 2026-12-18). Once a first graph exists, wait until no chunk has landed for 0.6 s.
     if (cc !== krCc) { krCc = cc; krCt = simTime; }
@@ -956,11 +957,13 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     let seoul = 0;
     eachNear(edgeBuckets, Mfloor(px / 250), Mfloor(pz / 250), id => { if (id < E0) seoul = 1; }, 6);
     const W = seoul ? [] : [...streamer.roadWaysAround(px, pz, 1200)].filter(s => s.c <= 4 && (!s.ys || s.bridge && s.f<128) && s.pts.length > 1), n = W.length;
+    const wait = !seoul && rush.ready?.(px, pz, simTime) === false; // 실측 신호 묶음(signal-survey/packs.js): 길이 오기 전에 미리 청하고 잠깐 기다린다
     // [BLDG-B] rebuild on road turnover, not only growth: near chunks unloading and loading within 900 m can keep the count equal or smaller
     // (reviewer 1211 item 2). Ways are the streamer's per-chunk road objects, so a set of the last build's ways tells added and removed ones.
     let add = 0;
     for (const s of W) add += !krW.has(s);
-    if (n ? Mhypot(px - krX, pz - krZ) < 900 && add + krW.size - (n - add) <= krN * 0.15 + 4 : edges.length === E0) return;
+    if (n ? !late && Mhypot(px - krX, pz - krZ) < 900 && add + krW.size - (n - add) <= krN * 0.15 + 4 : edges.length === E0) return;
+    if (n && wait) { krC = -1; return; }
     const k0 = krN;
     perfN.graph++;
     FX?.portFld.clear(); // Rebuilt graphs can reuse both node IDs and edge counts.
@@ -1529,7 +1532,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     at: servicePoint,
     yAt: (e, x, z) => surfY(e, x, z), agentsOn: e => agents.filter(a => a.active && a.edge === e), unseen: (x, z) => unseen(x, z, rwX, rwZ),
     toast: m => onToast?.(m), drive: () => st?.mode === 'drive', get dispatch() { return DP; },
-    stopLines: P => stopLines(P), sig: (L, ax, ahead = 0) => signalPhaseState(L, simTime + ahead, ax, _sigOut).veh, flash: L => nightFlash && L.fl, // red-light-cam.js
+    stopLines: P => stopLines(P), sig: (L, ax, ahead = 0) => signalPhaseState(L, simTime + ahead, ax, _sigOut).veh, flash: L => flashing(L), // red-light-cam.js
   };
   const rankEdge = (x, z, yaw) => {
     const fx = Msin(yaw), fz = Mcos(yaw);
@@ -1834,6 +1837,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         let on = -2; for (const id of nodes[c.v]?.[3] || []) { const n = edges[id]; if (n.v !== c.u && !n.cf) on = Mmax(on, n.c >= 4 ? 1 : 0); }
         sc += on;
       }
+      // A village road that goes on comes before one that soon ends: the rider would go round the same few streets.
+      // It rides in the kerb lane, and a short wide street has no room to reach the lane for a left turn.
+      if (ag.fz === 'rural') {
+        if (c.c >= 4 && !nodes[c.v]?.[3].some(id => { const n = edges[id]; return n.c >= 4 && n.v !== c.u && !n.cf; })) sc -= .6;
+        if (cur.L < 60 && !laneFits(cur, turnOf(cur, c), laneCount(cur) - 1, laneCount(cur))) sc--;
+      }
       // A mapped street that ends with no way on: an unseen bus is recycled there, a bus with the player inside would wait for ever.
       if (ag === ridingAgent && !nodes[c.v]?.[3].length) sc -= 4;
       // [BLDG-B] intercity coach: the edge heading most towards its destination city
@@ -1975,14 +1984,20 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     poleMesh.instanceMatrix.needsUpdate = lampMesh.instanceMatrix.needsUpdate = signMesh.instanceMatrix.needsUpdate = signCellAttr.needsUpdate = true;
   }
 
+  // Older light arrays without flags have a walk lamp, as in signalPhaseState.
+  const hasWalk = L => L[6] == null || (L[6] & SIGNAL_FLAG.PED_LIGHT);
   // Walk light and its seconds in one number: k x (value + 2 x seconds)
-  const walkCode = (L, ax, k) => { const { ped } = signalPhaseState(L, simTime, ax, _sigOut); return k * (ped + 2 * Math.ceil(phaseLeft || (ped ? 0 : redLeft(L, simTime, ax)))); };
+  const walkCode = (L, ax, k) => {
+    if (!hasWalk(L)) return k * SIGNAL_PED.BLINK_OFF;
+    const { ped } = signalPhaseState(L, simTime, ax, _sigOut);
+    return k * (ped + 2 * Math.ceil(phaseLeft || (ped ? 0 : redLeft(L, simTime, ax))));
+  };
   function updateLightColors() {
     if (!activeHeadCount) return;
     const nt = uNight.value;
     lastLightNight = nt;
     for (let i = 0; i < activeHeadCount; i++) {
-      const w2 = walkCode(headL[i], 1 - headA[i], 2), ph = signalPhaseState(headL[i], simTime, headA[i], _sigOut), r = nightFlash && headL[i].fl ? simTime % 1 < 0.5 ? ph.veh ? 1 : 0.5 : 2 : ph.veh; // 점멸: 0.5초 켜짐(황 또는 적), 0.5초 꺼짐(2)
+      const w2 = walkCode(headL[i], 1 - headA[i], 2), ph = signalPhaseState(headL[i], simTime, headA[i], _sigOut), r = flashing(headL[i]) ? simTime % 1 < 0.5 ? ph.veh ? 1 : 0.5 : 2 : ph.veh; // 점멸: 0.5초 켜짐(황 또는 적), 0.5초 꺼짐(2)
       if (glbSignalReady) lampMesh.setColorAt(i, _sigCol.setRGB(r, walkCode(headL[i], headA[i], 1) + 128 * w2, nt));
       else {
         const c = r > 1.5 ? -1 : r < 0.45 ? 0 : r < 0.65 ? 1 : 2;
@@ -2412,7 +2427,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   const redCap = (sp, d, L, ea, v, turn = -1, e, clearing) => {
     // Keep a pair that fits moving across the junction. Still obey the next
     // red light and all gap, pedestrian and blocked-exit checks.
-    if (L.est && !clearing && d > 12 && d < 140 && sp > 2.8 && !nightFlash && !(L[6] & SIGNAL_FLAG.DIAGONAL)) {
+    if (L.est && !clearing && d > 12 && d < 140 && sp > 2.8 && !nightFlash && !L.fx && !(L[6] & SIGNAL_FLAG.DIAGONAL)) {
       const s1 = L.s1 || 21, phase = (simTime+L[4]+(ea ? CYCLE_STD-s1 : 0))%CYCLE_STD;
       if (phase>=(ea ? CYCLE_STD-s1 : s1)) {
         const wait = CYCLE_STD-phase + (turn===1 && leftArrow(L, ea) ? L.s1 ? throughEnd(L, ea)+2.5 : 10.5 : 0);
@@ -2486,7 +2501,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   const pedLight = (x, z) => {
     let best = null, bd = Infinity;
     for (let k = 0; k < _nearLights.length; k++) { const L = _nearLights[k][1], d = (L[0] - x) ** 2 + (L[1] - z) ** 2; if (d < ((L[7] || 12) + 18) ** 2 && d < bd) { bd = d; best = L; } }
-    return best;
+    // Choose the junction first. A neighbouring walk light can cover the
+    // same point, but does not control a vehicle-only junction here.
+    return best && hasWalk(best) ? best : null;
   };
   // [BLDG-B] ahead (s, default 0): the state that many seconds on; steady: only a steady walk light counts, not a flashing one
   // (phaseFlash). The citizens start a crossing only on pedGo(.., 0, 1) and pedGo(.., .5, 1): flashing stretches last
@@ -2494,12 +2511,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // 야간 점멸 교차로(L.fl, nightFlash)는 보행등이 꺼져 신호 없는 건널목처럼 건넌다
   const pedGo = (x, z, dx, dz, ahead = 0, steady = 0) => {
     const L = pedLight(x, z);
-    return !L || nightFlash && L.fl || signalPhaseState(L, simTime + ahead, Mabs(dx * L[2] + dz * L[3]) >= (L.est ? Math.SQRT1_2 : .65) * Mhypot(dx,dz) ? 0 : 1, _sigOut).ped > 0.9 && !(steady && phaseFlash);
+    return !L || flashing(L) || signalPhaseState(L, simTime + ahead, Mabs(dx * L[2] + dz * L[3]) >= (L.est ? Math.SQRT1_2 : .65) * Mhypot(dx,dz) ? 0 : 1, _sigOut).ped > 0.9 && !(steady && phaseFlash);
   };
   // The lamp in the ground at a crossing (props-ext/road-covers.js) shows what the walk light over it shows: 0 dark, 1 red, 2 green.
   const pedLamp = (x, z, dx, dz) => {
     const L = pedLight(x, z);
-    if (!L || nightFlash && L.fl) return 0;
+    if (!L || flashing(L)) return 0;
     const p = signalPhaseState(L, simTime, Mabs(dx * L[2] + dz * L[3]) >= (L.est ? Math.SQRT1_2 : .65) * Mhypot(dx, dz) ? 0 : 1, _sigOut).ped;
     return p > .9 ? 2 : p > .1 ? 0 : 1;
   };
@@ -2793,7 +2810,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         // 정지선이 뒤로 옮겨지면(정밀도로지도 정지선을 늦게 읽음) 옛 선에 서 있던 차가 새 선을 넘은 채 적색을 만난다.
         // 그 차를 교차로에 들어선 것으로 보지 않고 그 자리에서 녹색을 기다린다(적색 우회전은 아래 규칙대로).
         // 달리던 차도 남은 14 m 안에 6 m/s²로 설 수 있으면 선다(교차로 상자에 들어가지 않는다).
-        if (!base && d < 0 && d > -14 && ag.bx !== x.el && v * v < 12 * (d + 14) && ag.turn !== 2 && !ag.sr && !(nightFlash && lights[x.el].fl) && // 적색 점멸은 일시정지 뒤 진행(아래 fr)
+        if (!base && d < 0 && d > -14 && ag.bx !== x.el && v * v < 12 * (d + 14) && ag.turn !== 2 && !ag.sr && !flashing(lights[x.el]) && // 적색 점멸은 일시정지 뒤 진행(아래 fr)
             signalPhaseState(lights[x.el], simTime, x.ea, _sigOut).veh === SIGNAL_VEH.RED) { sp = over && d > -4 ? Mmin(sp, 1.4) : 0; continue; }
         if (!base && d < 0 && ag.bx !== x.el) {
           if (x.jc && !ag.turn) x.zip = ag.lane;
@@ -2817,7 +2834,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           rtGap(ag, e, n, signalPhaseState(lights[x.el], simTime, 1 - x.ea, _sigOut).veh, lights[x.el][7]) && !_sigOut.ped &&
           !pedGo(nd[0], nd[1], -n.dz0, n.dx0) && !phaseFlash;
         // 적색 점멸: 정지선 앞에서 1.5초 선 뒤 서행으로 지나감(추정)
-        const fr = !rt && !base && nightFlash && lights[x.el].fl && ownS === SIGNAL_VEH.RED && d < 3 && (ag.rtW > 1.5 || (v > 0.3 ? (ag.rtW = 0) : (ag.rtW += dt) > 1.5));
+        const fr = !rt && !base && flashing(lights[x.el]) && ownS === SIGNAL_VEH.RED && d < 3 && (ag.rtW > 1.5 || (v > 0.3 ? (ag.rtW = 0) : (ag.rtW += dt) > 1.5));
         if (!ru && (rt || fr)) sp = Mmin(sp, fr ? 5.5 : 4.17);
         else {
           // 짧은 연결로에서는 앞 간선에서 이미 정지선을 만난다. 현재 경로의 출구까지 확정된 경우 회전 신호를 따른다.
@@ -2958,6 +2975,11 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // 길가에 붙어 설 때의 연석선: 차체 앞, 가운데, 뒤와 앞뒤 15 m(연석 측정 간격)에서 가장 좁은 값.
   // 골목 어귀에서는 연석선이 골목 안으로 물러나 있어, 그 값만 쓰면 버스가 골목 입구로 들어가 모퉁이 보도에 걸쳐 섰다(노원).
   const kerbSide = (e, s, len) => Mmin(laneRight(e, s - len * 0.5), laneRight(e, s), laneRight(e, s + len * 0.5), laneRight(e, Mmax(0, s - 15)), laneRight(e, Mmin(e.L, s + 15)));
+  function recordTurn(ag, e, n, start = ag.cv[6]) {
+    const c = ag.cv, k = cvBend(c);
+    c[12] = k > 0 ? Mmax(4, Msqrt(3.5 / k)) : 99;
+    (e.cvc ||= new Map()).set(n.id * 8 + ag.lane, [c[12], start]);
+  }
   // 곡선 ag.cv(2차, c[8]이면 3차 보정)의 최대 곡률: 9점 꺾임각 / 구간 길이.
   function cvBend(c) {
     let px = 0, pz = 0, qx = 0, qz = 0, k = 0;
@@ -3071,7 +3093,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     let x = cx - tz * lo, z = cz + tx * lo;
     // 교차로 회전: 진입 차로 R m 앞에서 나갈 차로 R m 뒤까지 2차 베지어 곡선으로 돈다(모서리에서 꺾이지 않음).
     const n = ag.nx;
-    if (!ag.cv && dt && n && ag.nf === e) {
+    if (!ag.cv && dt && n && ag.nf === e && e.kr && (e.circle || n.circle) && RX && !e.ys && !n.ys) {
+      if (e.L - m[0] < 17 && (ag.cv = RX.ringTurn(ag, e, n, laneP, _lp, pickLane, laneCount, dt)))
+        recordTurn(ag, e, n);
+    } else if (!ag.cv && dt && n && ag.nf === e) {
       const deck = e.ys || n.ys, bend = deck || n.ring;
       const dot = e.dx1 * n.dx0 + e.dz1 * n.dz0;
       // 급각 우회전에서 두 바깥 차로의 교점은 도로 중심선의 교점보다 앞에 있다.
@@ -3162,15 +3187,16 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         // 곡선의 가장 굽은 곳에서 횡가속 3.5 m/s²를 넘지 않는 속도(추정, 도심 교차로 회전에서 운전자가 받아들이는 횡가속 3~4 m/s², 아무리 급해도 시속 14 km까지는 낸다)를 재어 간선에 남긴다.
         // 다음 차부터는 곡선 앞에서 미리 줄인다(위 rem < 60). 예전에는 각도만 보아 반경 10 m 남짓한 연결로를 시속 50 km로 돌았다.
         if (exit > R) ag.cv[13] = exit; // otherwise both sides use cv[6]
-        if (!deck) { const c = ag.cv, k = cvBend(c); ag.cv[12] = k > 0 ? Mmax(4, Msqrt(3.5 / k)) : 99; (e.cvc ||= new Map()).set(n.id * 8 + ag.lane, [ag.cv[12], R]); }
+        if (!deck) recordTurn(ag, e, n, R);
       }
     }
     const cv = ag.cv;
     if (cv) {
-      const exit = cv[13] || cv[6], span = cv[6] + exit;
-      const t = (cv[7] ? cv[6] + m[0] : m[0] - e.L + cv[6]) / span;
-      if (t < 0 || t >= 1 || cv[7] && m[0] > exit) ag.cv = null;
+      const exit = cv[13] || cv[6], span = cv[6] + exit + (cv[14] || 0);
+      let t = (cv[7] ? cv[6] + m[0] : m[0] - e.L + cv[6]) / span;
+      if (t < 0 || t >= 1) ag.cv = null;
       else {
+        if (cv.distances) t = RX.ringTime(cv.distances, span, t);
         const k = 1 - t;
         let gx = k * (cv[2] - cv[0]) + t * (cv[4] - cv[2]), gz = k * (cv[3] - cv[1]) + t * (cv[5] - cv[3]);
         x = k * k * cv[0] + 2 * t * k * cv[2] + t * t * cv[4]; z = k * k * cv[1] + 2 * t * k * cv[3] + t * t * cv[5];
@@ -3188,7 +3214,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         ag.lo = cv[7] && e.fitted ? laneOffset(e, ag.lane, ag.wid, exit) : lt; ag.lv = 0;
         // 급회전 도중 출구 청크가 로드되면 처음 잡은 차로 끝과 실제 연석이
         // 달라질 수 있다. 출구 쪽 절반에서 위치와 접선을 함께 보간한다.
-        if (cv[7]) { /* 짧은 곡선도 맞춘다: 출구 차로 폭이 변하는 곳에서 곡선 끝에 0.4 m 옆으로 튀었다(홍대입구) */
+        if (cv[7] && !cv[14]) { /* 짧은 곡선도 맞춘다: 출구 차로 폭이 변하는 곳에서 곡선 끝에 0.4 m 옆으로 튀었다(홍대입구) */
           laneP(ag, e, exit, ag.lane);
           const dx = _lp[6] - cv[4], dz = _lp[7] - cv[5], u = m[0] / exit;
           const f = u * u * (3 - 2 * u), df = 3 * u * (1 - u) * span / exit;
@@ -3203,7 +3229,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     m[7] = tx; m[8] = tz;
     // 차로를 옮길 때는 옆으로 미끄러지지 않고 옮기는 쪽으로 차체를 튼다.
     const lv = dt && !cv && lo0 === lo0 ? Mmax(-2, Mmin(2, (ag.lo - lo0) / dt)) : 0, yw = Matan2(tx, tz) - Matan2(lv, Mmax(3, m[1])), dy = Matan2(Msin(yw - m[9]), Mcos(yw - m[9]));
-    m[9] = dt && Mabs(dy) < 2 ? m[9] + dy * Mmin(1, dt * (2.5 + m[1] * 0.5)) : yw;
+    // The circular spline already limits angular speed. A second long
+    // delay swings the rear axle over the island even on a clean line.
+    const response = (cv?.distances || e.circle ? 6 : 2.5) + m[1] * .5;
+    m[9] = dt && Mabs(dy) < 2 ? m[9] + dy * Mmin(1, dt * response) : yw;
     let rise, y;
     if (e.ys) {
       // The worker emits the same profile for this deck and its mesh.
@@ -3447,7 +3476,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     const limit = !north && krN && !nbOn && !BS?.on && rushH === rushH && RX?.setDayRoster ? RX.busesOut(busN,rushH,wd,plK**.5) : -1;
     const period = krN && rushH === rushH ? Mfloor(rushH) * 10 + (wd ?? 0) : -1;
     if (BS && !krN && !north) { const r = BS.city(graph, E0, px, pz); if (r) { BF?.expect(krR = r); coachMode(); if (BS.on) for (const a of busFleet()) if (a.active && a.edge && !a.edge.kr) rebindBus(a); } }
-    if (BS && !north) BS.tick({ real: st.busReal, hour: rushH === rushH ? rushH : trafficHour(npc), wd: RX?.weekdayNow?.(), dt, x: px, z: pz, fleet: busFleet(), rider: ridingAgent, want: BB?.stop, spare: a => canRetire(a, px, pz) });
+    if (BS && !north) BS.tick({ real: st.busReal, hour: rushH === rushH ? rushH : trafficHour(npc), days: RX?.busDays?.(), dt, x: px, z: pz, fleet: busFleet(), rider: ridingAgent, want: BB?.stop, spare: a => canRetire(a, px, pz) });
     if (limit !== dayLimit || krN && period !== bhWas) {
       if (limit >= 0 && limit !== dayLimit) RX.setDayRoster(cityBuses,limit,ridingAgent,a =>
         (a.motion[4]-px)**2 + (a.motion[6]-pz)**2 <= 40000 || !canRetire(a,px,pz));
@@ -3555,7 +3584,14 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.hl?.a) ag.hl.s -= e.L;
     if (ag.isBus) ag.servedStop = false;
     ag.rampExit = e.ys && next;
-    m[0] = Mmax(0, m[0] - e.L); ag.edge = next; const pl = ag.lane; ag.lane = pickLane(ag, next, 1, e); if (next.rw) RW.spawn(ag, next, m[0], pl); ag.pt = ag.turn; ag.rtW = ag.turn = 0; ag.rtH = null; if (ag.cv) ag.cv[7] = 1;
+    m[0] = Mmax(0, m[0] - e.L); ag.edge = next; const pl = ag.lane; ag.lane = pickLane(ag, next, 1, e); if (next.rw) RW.spawn(ag, next, m[0], pl); ag.pt = ag.turn; ag.rtW = ag.turn = 0; ag.rtH = null;
+    const c = ag.cv;
+    if (c) {
+      // A single steering curve can span a short intermediate arc. Fold it
+      // into distance already travelled only on reaching the actual exit.
+      if (c[7] && c[14]) { c[6] += c[14]; c[14] = 0; }
+      c[7] = 1;
+    }
   }
   function carTurn(ag, i, dt, px, py, pz, dnT, sBus) {
     const m = ag.motion, d2 = (m[4] - px) ** 2 + (m[6] - pz) ** 2;
@@ -3736,9 +3772,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // [BLDG-B] regional rest area traffic (traffic-ext/rest-stops.js): cars and coaches in and out of the lots, trucks overnight
     if (krN && !tollLoad) tollLoad = Promise.all([
       trafficExt('toll-plazas.js'),
-      fetch(assetUrl('data/korea-highway.json')).then(r => r.ok ? r.json() : null)
-    ]).then(([m, data]) => {
-      if (data?.tolls?.length && data.cities?.length) tolls = m.createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data);
+      fetch(assetUrl('data/korea-highway.json')).then(r => r.ok ? r.json() : null),
+      trafficExt('toll-gates/load.js').then(m => m.tollGates(assetUrl('data/toll-gates.bin'))).catch(() => null)
+    ]).then(([m, data, gates]) => {
+      if (data?.tolls?.length && data.cities?.length) tolls = m.createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data, gates);
     }).catch(() => {});
     tolls?.update(krN, px, pz, simTime);
     if (krN && !rstP) rstP = trafficExt('rest-stops.js').then(m => { RST = m.createRestStops(); pkX = NaN; }, () => {});
@@ -3802,7 +3839,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (viewStep !== stepN - 1) syncHi(px, pz);
     if (uNight.value > .05 && !beamsP) beamsP = trafficExt('headlamps.js').then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight, TM.roadLens, InstancedBufferAttribute, { edges, eachNear: (x, z, f, r) => eachNear(edgeBuckets, x, z, f, r), surfY, sampleEdgeAt, laneCount, laneOffset,
       clock: () => simTime, mode: () => nightFlash * 1e6 + lights.length,
-      signal: e => { const L = lights[e.el], f = L?.[6] ?? 1; return !L || nightFlash && L.fl || inBox(e) ? null : [stopRem(e), f & 2 ? CYCLE_DIAG : CYCLE_STD, throughEnd(L, e.ea), L[4] - (L.s1 || 21) * e.ea]; } }); }, () => {});
+      signal: e => { const L = lights[e.el], f = L?.[6] ?? 1; return !L || flashing(L) || inBox(e) ? null : [stopRem(e), f & 2 ? CYCLE_DIAG : CYCLE_STD, throughEnd(L, e.ea), L[4] - (L.s1 || 21) * e.ea]; } }); }, () => {});
     beams?.update(agents, px, pz, dt, dn);
     // 추운 날 배기 김(traffic-ext/exhaust.js, 기온은 게임 시각 기온)
     const xT = globalThis.__game?.weather?.liveData?.tempC;
@@ -3838,7 +3875,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     },
     sig: (L, ea, ahead = 0) => signalPhaseState(L, simTime + ahead, ea, _sigOut).veh,
     arrow: leftArrow,
-    flash: L => nightFlash && L?.fl ? 1 : 0,
+    flash: L => L && flashing(L) ? 1 : 0,
     crossClear: (L, ea) => signalPhaseState(L, simTime, 1 - ea, _sigOut).veh === SIGNAL_VEH.RED && !_sigOut.ped && !phaseFlash,
     obs: (x, z, r, f) => {
       visitObstacles(x, z, r, f);
@@ -3975,7 +4012,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       const heads = [];
       for (let i = 0; i < activeHeadCount; i++) {
         const L = headL[i], ax = headA[i], p4 = i * 4, ph = signalPhaseState(L, simTime, ax, { veh: 1, ped: 0 }), rs = rnHead[i] ? [rnHead[i].ko, rnHead[i].en] : null;
-        heads.push({ x: headPose[p4], y: headPose[p4 + 1], z: headPose[p4 + 2], yaw: headPose[p4 + 3], ax, veh: ph.veh, ped: ph.ped, flags: L[6], offset: L[4], cx: L[0], cz: L[1], roadKo: rs?.[0] || '', roadEn: rs?.[1] || '', roadNums: rnHead[i]?.nums || null, plate: !headHide[i] });
+        heads.push({ x: headPose[p4], y: headPose[p4 + 1], z: headPose[p4 + 2], yaw: headPose[p4 + 3], ax, veh: ph.veh, ped: hasWalk(L) ? ph.ped : SIGNAL_PED.BLINK_OFF, flags: L[6], offset: L[4], cx: L[0], cz: L[1], roadKo: rs?.[0] || '', roadEn: rs?.[1] || '', roadNums: rnHead[i]?.nums || null, plate: !headHide[i] });
       }
       return { simTime, totalSignals: lights.length, realSignalsLoaded, activeHeads: activeHeadCount, glbSignalReady, heads };
     },

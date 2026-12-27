@@ -174,7 +174,7 @@ function segN(P, i) {
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs, xw, hd, walls, crossing}) {
+function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip, nbBufs, xw, hd, walls, crossing}) {
   const isNear = lod == 'near', noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
@@ -286,7 +286,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   const ERA = aligned(I.bldgEra?.get(key)), hanok = aligned(TB[19]?.[key]);
   // Running sum: the index of each building with a real shop (data/real-shops.json).
   // Negative entries ~w after it: on an open yard with no road close by, or in a covered market, wall w opens all the same (kept as building + (w + 1) / 1000).
-  const RS = TB[21]?.[key]?.map(d => d < 0 ? rs - d / 1e3 : rs += d);
+  const RS = shops || TB[21]?.[key]?.map(d => d < 0 ? rs - d / 1e3 : rs += d);
   const street = (x, z, p, skp = -1) => onRoad(x, z, p, 4, skp);
   const [bgAdd, bgAt] = grid25(), inB = (x, z, S, H) => bgAt(x, z).some(Q => Q !== S && !(Q.h < H) && inPoly(x, z, Q));
   SM?.fit(ch,veto); // public/structs/annexes.js sets b.mid and b.q
@@ -841,7 +841,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       if (noSw) continue;
       const blocksWalk = (x,z) => hitsBldg(x,z,ry + .13);
       pts.forEach((p,i)=>(node[sk(p,2)] ||= [p,[]])[1].push([wi,i]));
-      const swFull = PROFILE[5][c], runs = [], offsets = [], cands = swFull > 1.8 ? [swFull, 1.8] : [swFull];
+      const swFull = PROFILE[5][c], runs = [], offsets = [], cands = [swFull, min(swFull, 1.8)];
       for (const s of [1, -1]) {
         let q = [], qLen = 0, qW = 0;
         const flush = () => {
@@ -861,10 +861,10 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
           const med = r.o && s < 0 && c <= 3 && gAt(...pt(hw + 7)).some(g => g[7] !== wi && !g[9] && g[8] <= 3 && abs(nz * g[5] - nx * g[6]) > .85 && edgeDist(...pt(hw + 7),g) < g[4] + 8);
           // 이웃 청크의 차도(nbBufs) 위에는 보도를 깔지 않는다: 청크 경계 교차로에서 보도 띠가 차로를 가로지르던 문제
           const own = [px, pz, nz, -nx, hw];
-          const free = (p,q) => !street(...p,q) && !nbHit(...p,q,own);
-          if (!med && max(jc[i], SM ? ji(...pt(hw), i) : 0) >= 1 && free(pt(hw + .5),.1)) for (const sw of cands) {
-            const m = pt(hw + sw * .5), o = pt(hw + sw);
-            if ([m, o].every(p => free(p,.35) && ji(...p, i) >= .5) && !blocksWalk(...o)) { wOk = sw; break; }
+          const free = (p,q) => !(street(...p,q) || nbHit(...p,q,own) || SM?.z(...p));
+          if (!med && max(jc[i], SM && ji(...pt(hw), i)) >= 1 && free(pt(hw + .5),.1)) {
+            const ok = sw => !blocksWalk(...pt(hw + sw)) && [pt(hw + sw * .5), pt(hw + sw)].every(p => free(p,.35) && ji(...p, i) >= .5);
+            wOk = SM?.band(r, P, i, s, cands, ok) ?? cands.find(ok); // band: public/structs/footways
           }
           if (wOk) {
             // The narrower strip can meet its neighbours once their
@@ -1012,7 +1012,7 @@ self.onmessage = async ({ data: m }) => {
     const { tx, tz } = m.ch = decodeChunk(m.buffer), [x,z] = PROFILE[6][0];
     if (m.roofParts || tx === x && tz === z) m.structures = await import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url));
     activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(b => b).map(b => decodeTerrainTile(b, 1));
-    ht.low = activeTiles.low = m.low;
+    ht.m = m; // ht.m.low: the river banks as drawn
     const [res, tr] = buildChunkMesh(m);
     if (I.ready) finish?.(res, tr);
     self.postMessage({ type: 'built', id, key, ...res }, tr);

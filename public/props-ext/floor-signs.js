@@ -14,6 +14,7 @@ import { createRays } from './ray-cells.js';
 import { sample } from './facade-relief.js';
 import { cullToView } from './view-cull.js';
 import { shopRow, shopWords, storeFronts } from './shop-words.js';
+import { nameBoards, places, stamp } from './town-signs.js';
 import { glassWords } from './glass-words.js';
 import { lodges } from './motels.js';
 import { bandsOf, glassNames, glassRows, kindOf, tradeAt, windowRows, windowWords } from './window-words.js';
@@ -218,6 +219,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
   const white = [0, 0], frame = [0, 0, 0, 0], cell = [0, 0, 0, 0], ray = new THREE.Raycaster(), rays = createRays(THREE);
   ray.layers.enable(27); // models drawn together by app-ext/block-draw.js
 
+  let years = 0; // how worn the sign being drawn is, 0 to 127, for the surface shader (aSgAge in src/signs.js)
   // Flat rectangle facing (nx, nz), d in front of (x, z), from x0 to x1 to the right as the viewer sees it.
   function quad(B, x, z, nx, nz, d, x0, x1, y0, y1, uv, col, em) {
     // Every letter comes through here, so the room is made once and the numbers are written side by side.
@@ -226,7 +228,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     for (let k = 0; k < 4; k++) {
       const right = k === 1 || k === 2, a = right ? x1 : x0, i = P + k * 3, n = N + k * 4, c = C + k * 3, u = U + k * 2;
       pos[i] = x + nx * d + nz * a; pos[i + 1] = k < 2 ? y0 : y1; pos[i + 2] = z + nz * d - nx * a;
-      nor[n] = Math.round(nx * 127); nor[n + 2] = Math.round(nz * 127);
+      nor[n] = Math.round(nx * 127); nor[n + 2] = Math.round(nz * 127); nor[n + 3] = years;
       colors[c] = col[0]; colors[c + 1] = col[1]; colors[c + 2] = col[2]; ems[E + k] = em;
       uvs[u] = (spread && right ? uv[2] : uv[0]) * 65535 + .5; uvs[u + 1] = (spread && k < 2 ? uv[3] : uv[1]) * 65535 + .5;
     }
@@ -262,7 +264,24 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       if (side) quad(B, x, z, nx, nz, d - .035, m - q * squeeze / 2, m + q * squeeze / 2, y - q / 2, y + q / 2, cell, side, 0);
     }
   }
+  // A board with a trade word where the shop's own name is not known (estimate), drawn by the street signs' own maker.
+  function tradeBoard(B, x, z, nx, nz, d, word, free, y, up) {
+    const h = hash(word + Math.round(x * 2) + ',' + Math.round(z * 2));
+    join(B, globalThis.__signBake(word, x, z, nx, nz, d, free, y, h | 1, !up && (h >>> 21) % 5 < 2, up));
+  }
+  function join(B, M) {
+    const n = M.v, o = B.pos.length / 3;
+    const P = B.pos.add(n * 3), N = B.nor.add(n * 4), C = B.col.add(n * 3), U = B.uv.add(n * 2), E = B.em.add(n), I = B.idx.add(M.i);
+    B.pos.a.set(M.pos.subarray(0, n * 3), P); B.nor.a.set(M.norm.subarray(0, n * 4), N); B.col.a.set(M.col.subarray(0, n * 3), C);
+    B.uv.a.set(M.uv.subarray(0, n * 2), U); B.em.a.set(M.em.subarray(0, n), E);
+    for (let i = 0; i < M.i; i++) B.idx.a[I + i] = M.idx[i] + o;
+  }
   function sign(B, wall, base, off, s) {
+    years = 1 + (hash(s.id) >>> 9) % 100;
+    paintSign(B, wall, base, off, s);
+    years = 0; // glass films and doors stay as they are
+  }
+  function paintSign(B, wall, base, off, s) {
     const [bg, ink] = COLORS[hash(s.id) % COLORS.length], age = (hash(s.id) >>> 9) % 100 / 100, board = faded(rgb(bg), age), edge = rgb('#8b9094', .8), arm = rgb('#4c5054'), face = faded(rgb(ink), age * .6), [own, part] = lines(s.name), kind = part || (s.id !== s.name ? s.floor + '층' : '');
     const y0 = base + s.y, y1 = y0 + s.h, x = wall.ax + wall.rx * s.t + wall.nx * off, z = wall.az + wall.rz * s.t + wall.nz * off;
     B.rects.push(x, z, y0, y1, s.side ? .15 : s.w / 2, wall.nx, wall.nz);
@@ -278,6 +297,8 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     };
     if (!s.side) {
       const hw = s.w / 2;
+      // About half of the wide ones are no box: letters alone, round or slanted ends, tiles (src/signs.js).
+      if (globalThis.__signBake && (hash(s.id) >>> 5) % 9 < 5) return tradeBoard(B, x, z, wall.nx, wall.nz, 0, s.name, s.w / .94, (y0 + y1) / 2, true);
       if (isChannel(s.id)) {
         // A thin unlit panel and lit letters that stand 7 cm off it. A pale panel keeps coloured letters, a dark one bright letters.
         const pale = Math.min(...board) > .4, c = pale || Math.max(...face) > .6 ? face : board, tray = rgb(pale ? '#cfccc4' : age < .5 ? '#2b2e33' : '#3b332d'), side = tray.map(v => v * .6), y = (y0 + y1) / 2, h = LETTER * .75;
@@ -296,9 +317,11 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     }
     // Box standing out from the wall on two arms, written on both sides. In a stack a square pipe on the wall carries them all.
     const cx = x + wall.nx * (SIDE.gap + s.w / 2), cz = z + wall.nz * (SIDE.gap + s.w / 2), T = SIDE.half, foot = s.link === undefined ? 0 : base + s.link - .3;
+    const round = globalThis.__signRound && (hash(s.id) >>> 7) % 4 < 1;
+    if (round) join(B, globalThis.__signRound(cx, cz, wall.rx, wall.rz, T, s.w / 2, y0, y1, board, edge, years));
     for (const e of [-1, 1]) {
       const fx = wall.rx * e, fz = wall.rz * e;
-      quad(B, cx, cz, fx, fz, T, -s.w / 2, s.w / 2, y0, y1, frame, board, .95);
+      if (!round) quad(B, cx, cz, fx, fz, T, -s.w / 2, s.w / 2, y0, y1, frame, board, .95);
       write(cx, cz, fx, fz, T + .012, s.w);
       for (const y of [y0 + .18, y1 - .24]) quad(B, x + wall.nx * .08, z + wall.nz * .08, fx, fz, .03, -.1, .1, y, y + .06, white, arm, 0);
       if (foot) quad(B, x + wall.nx * .04, z + wall.nz * .04, fx, fz, .03, -.04, .04, foot, y1 - .1, white, arm, 0);
@@ -306,6 +329,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     if (foot) quad(B, x, z, wall.nx, wall.nz, .08, -.03, .03, foot, y1 - .1, white, arm, 0);
     // Plates bolted to the wall behind the arms of a single box.
     else if (s.id === s.name) for (const y of [y0 + .1, y1 - .32]) quad(B, x, z, wall.nx, wall.nz, .02, -.1, .1, y, y + .22, white, arm, 0);
+    if (round) return;
     quad(B, cx, cz, wall.nx, wall.nz, s.w / 2, -T, T, y0, y1, white, edge, 0);
     if (s.id === s.name) quad(B, cx, cz, -wall.nx, -wall.nz, s.w / 2, -T, T, y0, y1, white, edge, 0); // 16 cm from the wall
     cap(B, cx, cz, wall.nx, wall.nz, T, -s.w / 2, s.w / 2, y1, true, edge); cap(B, cx, cz, wall.nx, wall.nz, T, -s.w / 2, s.w / 2, y0, false, edge);
@@ -427,9 +451,11 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       if (tower && words.length) clinics.length = 0;
       for (const s of words) {
         const x = wall.ax + wall.rx * s.t, z = wall.az + wall.rz * s.t;
+        years = tower ? 0 : 20 + hash(s.text || words[0].text || '') % 107; // film in the sun: a band and its word fade together
         if (s.band) quad(B, x, z, wall.nx, wall.nz, .012, -s.w / 2, s.w / 2, s.y - s.h / 2, s.y + s.h / 2, white, rgb(s.band), .04);
         else { text(B, x, z, wall.nx, wall.nz, .022, s.text, s.w, s.y, s.h, rgb(s.ink), null, tower ? .3 : .04); count++; }
         // The bars of a tower stand in front of the letters, so they need no gap (tower-fins.js)
+        years = 0;
         if (!tower) B.rects.push(x, z, s.y - s.h / 2, s.y + s.h / 2, s.w / 2, wall.nx, wall.nz);
       }
       yield;
@@ -453,13 +479,29 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     for (const { blds } of tiles) for (const b of blds) if (b.porch) porches.push(b.porch);
     const stores = storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz);
     const open = []; // boards with a trade word are shops one can enter (city-interact.js)
-    for (const { front, data } of tiles) words += yield* shopWords(front, [...data.rects || [], ...stores, ...globalThis.__motels?.rects || []], px, pz, (x, z, nx, nz, d, word, w, y, h, dark) => {
-      text(street, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
+    for (const { front, data } of tiles) words += yield* shopWords(front, [...data.rects || [], ...stores, ...globalThis.__motels?.rects || []], px, pz, (x, z, nx, nz, d, word, w, y, h, dark, free) => {
+      if (free && globalThis.__signBake) tradeBoard(street, x, z, nx, nz, d, word, free, y);
+      else text(street, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
       street.rects.push(x, z, y - h * .8, y + h * .8, w / 2, nx, nz);
       const row = shopRow(x, z, nx, nz, word, y - h * .8); if (row) open.push(row);
     }, porches);
     for (const { front, data } of tiles) glass += yield* glassWords(front, data.signInfo || [], px, pz, (x, z, nx, nz, d, word, w, y, h, ink) => text(street, x, z, nx, nz, d, word, w, y, h, rgb(ink), null, .04), { ...late(), open: front?.userData?.open });
     const named = new Set(tiles.flatMap(t => (t.data.signInfo || []).map(s => s[3])));
+    // Guessed shop fronts outside Seoul
+    const town = globalThis.__signBake ? places.near(px, pz) : [];
+    if (town.length) {
+      const close = tiles.flatMap(t => t.shops).filter(s => Math.hypot(s[0] - px, s[1] - pz) < RANGE);
+      yield;
+      for (const q of nameBoards(town, [...tiles.flatMap(t => t.data.rects || []), ...globalThis.__motels?.rects || []], close, named)) {
+        if (q.letters) text(street, q.x, q.z, q.nx, q.nz, q.d, q.name, q.w * .8, q.y, q.letters, LIGHT);
+        else tradeBoard(street, q.x, q.z, q.nx, q.nz, q.d, q.name, q.w, q.y);
+        street.rects.push(q.x, q.z, q.y - q.h / 2, q.y + q.h / 2, q.w / 2, q.nx, q.nz);
+        open.push([q.x, q.z, q.y - q.h / 2, q.name, q.cat, q.nx, q.nz]);
+        if (q.real) named.add(q.name);
+        words++;
+        yield;
+      }
+    }
     for (const { shops, blds, data, id, faces, towers } of tiles) {
       const of = new Map(), full = allBoards(data.signInfo, shops);
       let n = 0;
@@ -526,7 +568,8 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     if (!B.idx.length) return;
     atlas.flush();
     const g = new THREE.BufferGeometry(), put = (n, a, k, small) => g.setAttribute(n, new THREE.BufferAttribute(a, k, small));
-    put('position', B.pos, 3); put('normal', B.nor, 4, true); put('uv', B.uv, 2, true); put('color', B.col, 3); put('aSgEm', B.em, 1);
+    put('position', B.pos, 3); put('uv', B.uv, 2, true); put('color', B.col, 3); put('aSgEm', B.em, 1);
+    if (globalThis.__signTurn) globalThis.__signTurn(g, B.nor); else put('normal', B.nor, 4, true);
     g.setIndex(new THREE.BufferAttribute(B.idx, 1)); g.computeBoundingSphere();
     mesh = new THREE.Mesh(g, material);
     mesh.name = 'floor-signs';
@@ -548,7 +591,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       if (e?.signMesh) near.push([tx, tz, e]);
     }
     const heroes = (scene.getObjectByName('seoul-hero-landmarks')?.children || []).filter(o => o.visible && /^lm-near-/.test(o.name) && !/street$/.test(o.name));
-    const { night, rate } = late(), next = [px, pz, night > .85 ? rate : 'day', globalThis.__motels?.rects.length || 0, ...near.map(n => n[2].signMesh.id + (globalThis.__reliefStats?.of?.(n[0] + ',' + n[1]) ? 'w' : '') + (globalThis.__towerFins?.of?.(n[0] + ',' + n[1]) ? 't' : '') + (shownFront(n[2]) ? 's' : '')), ...heroes.map(o => o.id), storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz).length, ...near.map(n => n[2].group?.userData.shopGeo?.userData.cafe?.size || 0), ...near.map(n => n[2].group?.userData.shopGeo?.userData.garage?.size || 0)].join();
+    const { night, rate } = late(), next = [px, pz, stamp(places.near(px, pz)), night > .85 ? rate : 'day', globalThis.__motels?.rects.length || 0, ...near.map(n => n[2].signMesh.id + (globalThis.__reliefStats?.of?.(n[0] + ',' + n[1]) ? 'w' : '') + (globalThis.__towerFins?.of?.(n[0] + ',' + n[1]) ? 't' : '') + (shownFront(n[2]) ? 's' : '')), ...heroes.map(o => o.id), storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz).length, ...near.map(n => n[2].group?.userData.shopGeo?.userData.cafe?.size || 0), ...near.map(n => n[2].group?.userData.shopGeo?.userData.garage?.size || 0)].join();
     if (next === key) return;
     job = {}; stats.busy = true; stats.longest = stats.total = 0;
     try {
@@ -565,7 +608,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
           models.push({ id: o.id + ':' + walls.length + ':' + frames.length, walls, frames, x, z, r });
         }
       }
-      const g = build(px, pz, tiles, models), material = near[0]?.[2].signMesh?.material;
+      const g = build(px, pz, tiles, models), material = near[0]?.[2].signMesh?.material || globalThis.__signBake?.material?.();
       await new Promise(done => {
         const run = () => {
           if (dead) return done();

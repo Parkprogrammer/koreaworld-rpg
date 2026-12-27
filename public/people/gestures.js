@@ -39,6 +39,10 @@ const LIST = {
   tie_shoe: [4.6, (o, t) => { crouch(o, .95, 1.0); both(o, (s, k) => o.hand(s, { point: tie(o, k, t), palm: [-.6, -.6, -.3], fingers: [-.4, -.8, .4], pole: [.8, -.3, -.4], hand: 'pinch', via: 'index' })); o.head(.25); }, { ease: .6 }],
   smile_hair: [2.4, (o, t) => { o.hand(o.side, { at: 'ear', off: [.012, .035 - .05 * smooth((t - .6) / .9), .035 - .05 * smooth((t - .6) / .9)], palm: [-1, 0, -.1], fingers: [-.2, .55, -.8], pole: [.9, -.8, .3], hand: 'loose', via: 'index' }); o.head(.06, 0, .07); }],
 
+  // ---- on snow (visit/east/ski). arg: lean of a turn in radians, tuck, plough, air and down from 0 to 1
+  ski: [0, (o) => { const a = o.arg || {}, t = a.tuck || 0, d = a.down || 0, up = a.air || 0; crouch(o, .2 + .42 * t + .55 * d - .08 * up, .3 + .5 * t - .25 * d); o.tilt(0, 0, (a.lean || 0) * .75); both(o, s => o.hand(s, { off: [.10 + .2 * up, -.64 + .16 * t, .40 - .14 * t], palm: [-1, 0, 0], fingers: [0, -.15, 1], pole: [.8, -.7, -.4], hand: 'shaft', via: 'grip', level: true })); }, { ease: .3 }],
+  snowboard: [0, (o) => { const a = o.arg || {}, d = a.down || 0, up = a.air || 0, turn = 1.25 - .9 * (a.plough || 0); crouch(o, .24 + .2 * (a.tuck || 0) + .5 * d - .08 * up, .16); o.tilt(0, -turn, 0); o.spine(.06, .35 * turn, (a.lean || 0) * .6); o.head(0, .5 * turn); both(o, (s, k) => { o.knee(s, .1, .16, .2); o.hand(s, { off: [.34 + .14 * up, -.72 + .2 * up, .12 * k], palm: [0, -1, 0], fingers: [.8, -.2, .3], pole: [.6, -.4, -1], hand: 'loose' }); }); }, { ease: .3 }],
+
   // ---- frightened, and looking after somebody. arg.one: only the hand on `side`, arg.none: neither, when they hold something
   cover_head: [0, (o, t) => { const y = .008 * sin(t * 17); crouch(o, .80, .72); o.shoulders(.22); o.head(.42); if (!o.arg?.none) both(o, (s, k) => (!o.arg?.one || s === o.side) && o.hand(s, { at: 'nape', off: [.030 + (k > 0 ? 0 : .012), .055 + y + (k > 0 ? .012 : 0), .010], palm: [-.35, -.35, .85], fingers: [-.85, .35, -.30], pole: [.75, -.25, .85], hand: 'flat', via: 'palm' })); o.mood({ blink: .75, sad: .5, open: .15 }); }, { ease: .2 }],
   // both palms out to people who fight, pressing down a little: leave off. arg.one: the other hand is full
@@ -72,6 +76,8 @@ const LIST = {
   v_sign: [2.6, (o) => { o.hand(o.side, { at: 'cheek', off: [.13, -.005, .05], palm: [0, .05, 1], fingers: [.10, 1, 0], pole: [.6, -1, .1], hand: 'v' }); o.head(0, 0, o.side === 'R' ? -.09 : .09); o.mood({ smile: .5 }); }],
   thumb_up: [2.0, (o, t) => { o.hand(o.side, { off: [-.06, -.16 + .03 * pulse(t, .45, .5), .56], palm: [-1, 0, .1], fingers: [-.25, .05, 1], pole: [.6, -1, -.2], hand: 'thumb' }); o.head(.10 * pulse(t, .4, .6)); o.mood({ smile: .5 }); }],
   big_heart: [2.8, (o, t) => { const k = hold(t, 0, 2.6, .5); both(o, (s, z) => o.hand(s, { at: 'crown', off: [.012, .105, .02], palm: [-.10, -1, .05], fingers: [-.72, -.62, 0], pole: [1, .25, .05], hand: 'flat', via: 'middle' })); o.spine(-.03, 0, .05 * sin(t * 3.2) * k); o.mood({ smile: .7 }); }],          // both arms over the head
+  // crying: both fists at the wet eyes, the shoulders jerk with each sob
+  tears: [2.8, (o, t) => { const k = hold(t, 0, 2.7, .35), c = pulse(t, .6, .25) + pulse(t, 1.2, .25) + pulse(t, 1.9, .3); o.spine(.10 * k + .05 * c); o.shoulders(.05 * k + .06 * c); o.head(.26 * k - .05 * c); both(o, s => o.hand(s, { at: 'brow', off: [.026, -.040 + .010 * sin(t * 7 + (s === 'L' ? 1.6 : 0)), .034], palm: [-.35, .10, -1], fingers: [-.55, .75, -.2], pole: [.8, -1, .1], hand: 'fist', via: 'grip' })); o.mood({ brows: .7 * k, blink: .85 * k, open: .25 * k + .25 * c }); }],
   surprise: [2.2, (o, t) => { const k = hold(t, 0, 2.0, .2); o.spine(-.08 * k); o.shoulders(.10 * k); o.head(-.06 * k); both(o, s => o.hand(s, { at: 'cheek', off: [.030, -.020, .020], palm: [-1, .05, -.35], fingers: [-.10, 1, -.05], pole: [.7, -1, .1], hand: 'flat', via: 'palm' })); o.mood({ brows: .9 * k, open: .45 * k, round: .3 * k }); }, { ease: .16 }],
   dance: [4.8, (o, t) => { const b = t * 2 * PI * 1.05, sway = sin(b), dip = .5 - .5 * cos(b * 2); o.hips(.055 * sway * o.scale, -.05 * dip * o.scale, 0); o.spine(.03, .16 * sway, -.09 * sway); o.head(.05 * dip, -.10 * sway, .07 * sway); both(o, (s, k) => { const u = .5 + .5 * k * sway; o.hand(s, { off: [.10 + .10 * u, -.42 + .62 * u, .42 - .12 * u], palm: [-.5, 0, 1 * u - .3], fingers: [-.1, .4 + .6 * u, .8 - .6 * u], pole: [.9, -.8, -.2], hand: 'loose' }); }); o.mood({ smile: .7 }); }, { ease: .4 }],
   point: [2.2, (o) => { const a = o.arg?.yaw || 0; o.hand(o.side, { off: [.06, -.03, .98], palm: [-.35, -.95, 0], fingers: [.02, .02, 1], pole: [.6, -1, -.1], hand: 'point' }); }],
@@ -273,8 +279,13 @@ export function createActor() {
     playing: name => on.some(a => a.g.name === name && !a.ending),
     active: () => on.map(a => ({ name: a.g.name, side: a.side, arg: a.arg, ending: a.ending })),
     needs: () => on.filter(a => a.need || a.g.need).map(a => ({ name: a.need || a.g.need, side: a.side, colour: a.colour, fold: a.fold, wide: a.wide, to: a.to })),
-    step(dt) {
+    // Baked poses only need the gesture clock, not a list of joint overrides.
+    get busy() { return on.length > 0; },
+    advance(dt) {
       for (let i = on.length - 1; i >= 0; i--) { const a = on[i], len = a.seconds ?? a.g.seconds; a.t += dt; if (len && a.t > len - a.g.ease) a.ending = true; a.k = Math.max(0, Math.min(1, a.k + (a.ending ? -dt / (a.out ?? a.g.out ?? a.g.ease) : dt / a.g.ease))); if (a.ending && !a.k) on.splice(i, 1); }
+    },
+    step(dt) {
+      this.advance(dt);
       return on.map(a => ({ name: a.g.name, run: a.g.run, t: a.t, u: a.g.seconds ? Math.min(1, a.t / a.g.seconds) : 0, w: (a.ending && a.g.out ? 1 : smooth(a.k)) * a.weight, off: a.ending && a.g.out ? 1 - a.k : 0, side: a.side, arg: a.arg }));
     },
   };
