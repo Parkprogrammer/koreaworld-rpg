@@ -38,6 +38,18 @@ const city = left => {
   assert.ok(performance.now() - t0 >= 290, 'lifted before anything was drawn');
   G.end();
 }
+{ // Request the last picture after quiet updates. Keep waiting until it is actually drawn.
+  const G = city(3), info = { render: { frame: 5 } };
+  G.renderer = { info };
+  let scheduled = false;
+  assert.equal(await settle(G, { ms: 1500, repaint() {
+    assert.equal(G.left, 0);
+    if (!scheduled) setTimeout(() => { info.render.frame++; }, 60);
+    scheduled = true;
+  } }), true);
+  assert.ok(scheduled && info.render.frame === 6);
+  G.end();
+}
 { // From the press on, files of the game that are still coming hold the screen. Sounds and other servers do not.
   const open = [], plain = globalThis.fetch;
   globalThis.document = { baseURI: 'https://koop.test/?a=1', querySelector: () => null };

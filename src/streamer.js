@@ -95,43 +95,23 @@ const newBuilder = also => {
   return w;
 };
 let early;
-export function headStart() {
+export function headStart(filesModule) {
   const load = f => import(/* @vite-ignore */ new URL(f, document.baseURI).href);
-  early = { builders: [newBuilder(['data/deck-ends.json', 'data/pier-veto.json']), newBuilder()], data: loadWorkerData(assetUrl), files: new Map(), hd: load('traffic-ext/hd-roads.js') };
+  early = { filesModule, builders: [newBuilder(['data/deck-ends.json', 'data/pier-veto.json']), newBuilder()], data: loadWorkerData(assetUrl), files: new Map(), hd: load('traffic-ext/hd-roads.js') };
   early.hd.then(h => h.patience(12000)).catch(() => {});
   // The ground waits for the airfields. Ask for their whole chain of modules in one step.
   for (const f of ['airports/runtime', 'airports/sites', 'airports/seats', 'airports/cabin', 'app-ext/interior-kit', 'metro/metro-clock']) load(f + '.js').catch(() => {});
 }
 const ahead = (u, key = '') => { if (early && !early.files.has(u)) early.files.set(u, steadyBuffer(assetUrl(u + key)).catch(() => null)); return early?.files.get(u); };
-// Regional: the builder and its two tables together, then the 16 km packs under the start that the catalogue lists.
-async function firstRegion(tx, tz) {
-  const load = f => import(/* @vite-ignore */ new URL('app-ext/' + f + '.js', document.baseURI).href).catch(() => {});
-  import('./lazy-entry.js').catch(() => {}); for (const f of ['korea-stream', 'earcut', 'campus-ground']) load(f);
-  ahead('data/korea-overview.bin');
-  const b = await ahead('data/korea-atlas.json'); if (!b) return;
-  const at = JSON.parse(new TextDecoder().decode(b)), keys = new Set();
-  for (const a of [-2, 2]) for (const c of [-2, 2]) keys.add([tx + a >> 5, tz + c >> 5] + '');
-  for (const n of ['r', 'xw', 'lc', 'sg', 'm']) for (let i = 0, p = at[n + 'Tiles'] || []; i < p.length; i += 2)
-    if (keys.has([p[i], p[i + 1]] + '')) ahead(`korea/${n}_${p[i]}_${p[i + 1]}.bin`);
-}
-// The map index and the start are known well before the streamer: ask for the files of its first tiles now.
+// The map arrives before the first view. The optional file list shares
+// the same request as the prefetch of people and traffic on the start screen.
 export function firstFiles(manifest, { x, z }) {
-  const NM = SH.ui.stS.nm, [sx, sz] = chunkCoords(x, z), { tiles = [], template = NM[4] + NM[6] } = manifest.terrain || {}, own = new Set(tiles);
-  const tile = u => ahead(u, manifest.tileKey?.(u.slice(NM[4].length)));
-  ahead('data/seoul-crossings.bin'); ahead('data/sign-brands.json');
-  // Four corners reach every pack of the surveyed paint under the nine tiles.
-  early?.hd.then(h => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => h.hdChunk({ tx: sx + a, tz: sz + b }))).catch(() => {});
-  // Outside Seoul the regional builder comes first.
-  if (!manifest.chunks[chunkKey(sx, sz)]) return firstRegion(sx, sz).catch(() => {});
-  n3((a, b) => n3((c, d) => { const m = manifest.chunks[chunkKey(sx + a + c, sz + b + d)]; if (m) tile(NM[4] + m.file); }));
-  n3((a, b) => {
-    const m = manifest.chunks[chunkKey(sx + a, sz + b)]; if (!m) return;
-    if (m.sFile) tile(NM[4] + m.sFile);
-    for (const [c, d] of chunkTerrainOffsets(m.tx, m.tz)) {
-      const tx = Mf(m.tx / 2) + c, tz = Mf(m.tz / 2) + d;
-      if (own.has(terrainTileKey(tx, tz))) tile(template.replace('{tx}', tx).replace('{tz}', tz));
-    }
-  });
+  const [sx, sz] = chunkCoords(x, z), names = SH.ui.stS.nm;
+  if (!manifest.chunks[chunkKey(sx, sz)]) import('./lazy-entry.js').catch(() => {});
+  const start = early;
+  start?.filesModule?.then(m => start === early && m?.streetTiles(manifest, sx, sz, {
+    prefix: names[4], suffix: names[6], hd: start.hd, ahead, n3, chunkKey, chunkTerrainOffsets, terrainTileKey,
+  })).catch(() => {});
 }
 export const firstFile = u => { const p = early?.files.get(u); early?.files.delete(u); return p; };
 // The browser workers and offline PC renderer take their initial data

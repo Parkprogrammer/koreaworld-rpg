@@ -31,7 +31,7 @@ export function remaining(G, props = [], need = []) {
 // A slow line or a file that never answers must not keep the player out: false after `stall` ms without any progress, and after ms in all.
 // Shaders alone may take up to `shaders` ms: until its shader is there a road or a wall is missing, and a phone that is busy with them
 // plays at 3 frames a second. Safari builds them one after the other, the largest for seconds without any news.
-export async function settle(G, { props = () => [], need = [], ms = 15000, stall = 5000, shaders = 90000, calm = 3, rest = 0, on, live = () => true } = {}) {
+export async function settle(G, { props = () => [], need = [], ms = 15000, stall = 5000, shaders = 90000, calm = 3, rest = 0, repaint, on, live = () => true } = {}) {
   const t0 = performance.now();
   let most = 1, last = -1, moved = t0, quiet = 0, still = 0, frame = G.worldFrames;
   const drawn = () => G.renderer?.info?.render.frame ?? G.worldFrames; // hidden frames are not all drawn: what came last has to be in a picture once
@@ -52,6 +52,9 @@ export async function settle(G, { props = () => [], need = [], ms = 15000, stall
     if (n) { quiet = 0; before = drawn(); }
     else if (G.worldFrames !== frame) { quiet = G.zeroHitch.info.skips ? 0 : quiet + 1; if (!quiet) before = drawn(); }
     frame = G.worldFrames;
+    // The stream went quiet between pictures. Ask for the street now
+    // instead of waiting up to four seconds for the next hidden draw.
+    if (quiet >= calm && drawn() === before) repaint?.();
     if (quiet >= calm && drawn() > before && performance.now() - still >= rest) return true;
     await wait(40);
   }
