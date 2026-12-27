@@ -32,13 +32,14 @@ export function taskTravel(map, st, io) {
     try {
       t.walker ??= await io.walker();
       if (!current(t)) return;
-      const result = await t.walker.go(t.x,t.z,{ r:t.goal.near ? 2 : 4 });
+      const end = t.goal.walkTo || t;
+      const result = await t.walker.go(end.x,end.z,t.goal.walkTo ? { r:2, goalR:3 } : { r:t.goal.near ? 2 : 4 });
       if (!current(t)) return;
       if (result === 'stopped') return stop();
       if (result === 'arrived') {
         if (t.goal.live && distance(t,t.goal) > 3 && distance(st.pos,t.goal) > 4)
           return start(t.goal);
-        if (distance(st.pos,t.goal) < 24 || t.landed) return stop();
+        if (t.landed || (t.goal.walkTo ? distance(st.pos,end) < 6 : distance(st.pos,t.goal) < 24)) return stop();
       }
     } catch {
       if (!current(t)) return;
@@ -54,7 +55,7 @@ export function taskTravel(map, st, io) {
     if (io.fly.on) io.stopFly();
     if (io.traffic()?.autopiloting) io.traffic().autopilot(false);
     const t = trip = { goal, x:goal.x, z:goal.z, phase:goal.phase, landed };
-    if (st.mode === 'walk' && distance(t,st.pos) <= 600 && !st.seat && !io.traffic()?.riding)
+    if (st.mode === 'walk' && distance(goal.walkTo || t,st.pos) <= 600 && !st.seat && !io.traffic()?.riding)
       return walk(t);
     if (st.mode === 'drive' && !io.aircraft()) {
       t.loading = true;
@@ -82,7 +83,7 @@ export function taskTravel(map, st, io) {
     landed() {
       const t = trip;
       if (!t?.flight) return;
-      if (current(t) && distance(t.goal,st.pos)>5) start(t.goal,true);
+      if (current(t) && distance(t.goal.walkTo || t.goal,st.pos)>5) start(t.goal,true);
       else stop();
     },
     step(dt) {

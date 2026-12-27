@@ -1,0 +1,20 @@
+// The unmodified place pin stays available to the map, flight, taxi and
+// driver. A pedestrian needs the clear paving in front of the entrance.
+// Local metres in each model's frame, outside its canopy in the 2D grid.
+const aprons = {
+  'civic-incheon-city-hall': [5.6, 60],
+  'terminal-cheongju': [0, 44.5],
+  'civic-suwon-convention': [17.5, 60],
+  'goyang-kintex-1': [-.5, 143],
+  'goyang-kintex-2': [93.5, 142],
+  'daejeon-national-science-museum': [0, 40.5],
+};
+
+export function walkEntrance(p, landmarks) {
+  if (!p.name || !p.route || p.approach || p.live || p.near || p.daily) return;
+  const entry = landmarks?.entries?.find(m => aprons[m.id] && Math.hypot(m.x - p.x, m.z - p.z) < 1 &&
+    (m.name === p.name || globalThis.window?.__i18n?.place?.(m.name) === p.name));
+  if (!entry) return;
+  const [u, v] = aprons[entry.id], c = Math.cos(entry.ry || 0), s = Math.sin(entry.ry || 0);
+  return { x:entry.x + u*c + v*s, z:entry.z + v*c - u*s };
+}

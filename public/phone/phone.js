@@ -58,9 +58,9 @@ const parseSTPT = ab => {
 export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport, toggleCar, ws = {} }) {
   const jobOf = n => { const o = n?.occupation || '', N = typeof G.npc === 'function' ? G.npc() : G.npc; return N?.occ?.(n) ?? (o === '무직' ? '동네 주민' : o); }; // 31차 비평: 직업 글을 사람 창, 프로필, 폰 목록이 같게 ('Local resident'와 'Unemployed'가 엇갈렸다)
   const style = new Promise((onload, onerror) => mkEl('link', { rel: 'stylesheet', href: U('phone/phone.css'), onload, onerror }, D.head));
-  const [J, { colors, art, extra }, { streetMap, portraits }] = await Promise.all([
+  const [J, { colors, art, extra }, { streetMap, portraits }, { walkEntrance }] = await Promise.all([
     fetch(new URL('data/phone.json', D.baseURI)).then(r => r.json()),
-    import('./icons.js'), import('./views.js'), style,
+    import('./icons.js'), import('./views.js'), import('../nav/landmark-entrance.js'), style,
   ]);
   const T = J.t, FA = J.fare, f = (k, v) => fmt(T[k], v);
   // 31차 비평: 터치 화면에는 키보드가 없으니 '내 차 부르기 (F)'의 키 글자를 뺀다
@@ -265,17 +265,20 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (G.map) G.map.phoneGoal = nav;
     if (p?.route) {
       nav.label = p.name; nav.daily = !!p.daily;
+      const walkTo = walkEntrance(p, G.landmarks);
+      if (walkTo) nav.walkTo = walkTo;
       if (G.map) G.map.dest = nav;
     }
     import(/* @vite-ignore */ U('nav/street-route.js')).then(m => m.follow(G)).catch(() => {}); // the way over the streets for the maps
     navEl.style.display = nav ? 'grid' : 'none';
     if (!nav) return;
     navEl.children[1].textContent = nav.name;
-    navEl.children[2].textContent = dist(dd(nav));
+    const d = dd(st.mode === 'walk' && nav.walkTo || nav);
+    navEl.children[2].textContent = dist(d);
     navEl.children[3].textContent = p.near && p.end != null ? '~' + hm(p.end) : '';
-    nav.th = J.vTh.findIndex(t => t < dd(nav));
+    nav.th = J.vTh.findIndex(t => t < d);
     if (!p.near && !p.quiet) toast(f('navGo', { n: nav.name }));
-    speak(f('vStart', { n: nav.name, d: dist(dd(nav)).replace('km', T.vKm).replace('m', T.vM) }));
+    speak(f('vStart', { n: nav.name, d: dist(d).replace('km', T.vKm).replace('m', T.vM) }));
   };
 
   // 따릉이: 걷기 속도를 자전거 속도로 바꾸고(walking.js st.bike) 발 아래에 자전거를 붙인다(st.onWalk).
@@ -1521,7 +1524,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       setNav(null); toast('지금은 근처에 없어요.'); refresh();
     }
     if (nav) {
-      const dx = nav.x - P.x, dz = nav.z - P.z, d = H(dx, dz), y = st.camYaw;
+      const target = st.mode === 'walk' && nav.walkTo || nav;
+      const dx = target.x - P.x, dz = target.z - P.z, d = H(dx, dz), y = st.camYaw;
       const near = appointment?.near || nav.near;
       if (travel) {
         const label = G.map.moving(nav) ? '이동 중지' : '자동 이동';
@@ -1529,7 +1533,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         if (travel.dataset.hotkey !== key) travel.dataset.hotkey = key;
         if (travel.dataset.label !== label) { travel.dataset.label = label; travel.textContent = label; }
       }
-      if (near ? d < 6 && near() && !G.map?.flyingTo?.(nav) : d < 25 && !G.map?.moving?.(nav)) {
+      if (near ? d < 6 && near() && !G.map?.flyingTo?.(nav) : d < (target === nav ? 25 : 6) && !G.map?.moving?.(nav)) {
         const line = appointment ? '약속 장소예요. 만나서 직접 말을 걸어 보세요.' :
           near ? '가까이에 있어요. 직접 말을 걸어 보세요.' : f('arrived', { n: nav.name });
         if (!nav.quiet) toast(line);
