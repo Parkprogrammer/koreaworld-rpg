@@ -83,9 +83,11 @@ try {
   for (let i = 0; i < 3600; i++) farScene.userData.nearby.step(1 / 60, away);
   assert.equal(region.live.size, 0);
   assert.equal(interact.prompts.length, 0);
+  // Only the waterworks registry may load before entering a valley.
+  assert.ok(loaded.delete('waterworks/list.js'), 'missing waterworks registry');
   assert.ok(PLACES.length >= 17);
   // Include nested locations whose entry points have the same basename as the registry.
-  assert.deepEqual([...loaded].sort(), ['visit/east/list.js', 'visit/index.js', 'visit/places.js', 'visit/west/list.js', 'waterworks/list.js']);
+  assert.deepEqual([...loaded].sort(), ['visit/east/list.js', 'visit/index.js', 'visit/places.js', 'visit/reserve/sites.js', 'visit/west/list.js']);
   const { EAST } = await import('../public/visit/east/list.js');
   globalThis.document ??= { baseURI: root };
   for (const [id] of EAST) {
