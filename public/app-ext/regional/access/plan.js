@@ -35,6 +35,14 @@ export function appendStop(stops, raw) {
   return [...stops, row];
 }
 
+export function matches(stops, kept) {
+  return !!kept && kept.length === stops.length && stops.every((s, i) => {
+    const other = kept[i];
+    return s[0] === other[0] && s[1] === other[1] && s[3] === other[3] && s[4] === other[4] &&
+      s[6]?.island?.[0] === other[6]?.island?.[0] && s[6]?.island?.[1] === other[6]?.island?.[1];
+  });
+}
+
 export function measure(stops) {
   const legs = [];
   let sum = 0;

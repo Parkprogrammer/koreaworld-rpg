@@ -20,6 +20,11 @@ export async function accessGuide(action, context) {
   signal.throwIfAborted();
   const [prefix, command, value, ...extra] = action.split(':');
   if (prefix !== 'access' || extra.length) throw Error('Invalid access action');
+  if (command.startsWith('trip')) {
+    const { tripGuide } = await import('./editor.js');
+    signal.throwIfAborted();
+    return tripGuide(command, value, context);
+  }
   if (command === 'choose') {
     if (!previous?.rows?.length || previous.rows.length > 14 || previous.access) throw Error('Expected search results');
     const base = { head: previous.head, rows: previous.rows.map(copyStop) };

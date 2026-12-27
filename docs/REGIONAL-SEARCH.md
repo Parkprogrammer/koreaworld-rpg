@@ -31,7 +31,9 @@ Type a region and a service separated by a space, for example “Gangwon pharmac
 
 Choose Browse by district, then province, district and category. The counts are catalog entries, not a census. The [district labels](REGIONAL-AREAS.md) are estimates based on administrative polygons. Ambiguous or offshore positions remain searchable by name and proximity without a district.
 
-From any list of places, choose Explore nearby and select a starting point. Add up to four more places. The 2, 10 and 30 km filters use straight-line distances, not walking directions or bus schedules. The temporary list is discarded on closing search. No GPS or travel history is needed.
+From any list of places, choose Explore nearby and select a starting point. Add up to four more places. The 2, 10 and 30 km filters use straight-line distances, not walking directions or bus schedules. Closing search discards the draft. Choose **Pin for this session** to keep one itinerary of up to five stops in memory. Reopen search with an empty query and choose **Pinned itinerary** to resume after travelling. No GPS or travel history is needed.
+
+To add a distant stop, search for it in Explore regions, choose Explore nearby, then Add to pinned itinerary. Editing lets you move or remove a stop, reverse the draft, or shorten the sum of straight-line distances while preserving both endpoints. Apply changes to preview the draft. Replace the pinned itinerary to keep it. Recheck transit connections after reordering. Unpin to discard the saved copy, or reload the game. No itinerary is written to storage.
 
 ### Sources and limits
 
@@ -121,7 +123,9 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 
 시군구별 찾기에서 시도, 시군구, 종류를 차례로 고릅니다. 숫자는 목록에 등록된 건수입니다. [행정경계로 추정한 지역](REGIONAL-AREAS.md)이 불분명한 장소는 지역명을 비워 두고 이름과 주변 검색으로만 보여 줍니다.
 
-검색 결과에서 주변 둘러보기를 누르고 기준 장소를 선택합니다. 2, 10, 30km 안에서 다음 장소를 골라 최대 다섯 곳까지 담을 수 있습니다. 거리는 게임 속 직선거리입니다. 실제 길이나 운행 여부는 알 수 없습니다. 검색을 닫으면 목록을 지웁니다.
+검색 결과에서 주변 둘러보기를 누르고 기준 장소를 선택합니다. 2, 10, 30km 안에서 다음 장소를 골라 최대 다섯 곳까지 담을 수 있습니다. 거리는 게임 속 직선거리입니다. 실제 길이나 운행 여부는 알 수 없습니다. 검색을 닫으면 임시 목록을 지웁니다. **이번 플레이에 보관**을 누르면 최대 다섯 곳을 담은 일정 하나만 메모리에 남습니다. 이동한 뒤 검색창을 비우고 **보관한 일정**을 누르면 이어서 볼 수 있습니다.
+
+다른 지역을 검색해 ‘주변 둘러보기’에서 ‘보관한 일정에 추가’를 누르면 먼 곳도 넣을 수 있습니다. 일정 편집에서 장소를 옮기거나 빼고, 순서를 뒤집거나 출발지와 도착지를 유지한 채 경유지 직선거리 합을 줄일 수 있습니다. 순서를 적용해 확인한 뒤 보관 일정을 교체하세요. 순서가 바뀌면 교통편은 다시 확인하세요. 보관 해제 또는 게임 새로고침으로 보관 목록을 지울 수 있습니다. 일정 자체는 기기에 저장하지 않습니다.
 
 ### 출처와 한계
 

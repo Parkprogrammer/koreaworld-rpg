@@ -310,6 +310,48 @@ try {
   assert.match(await first.innerText(), /경남 남해군/);
   assert.equal(await page.locator('#sw-list').evaluate(el => el.scrollWidth <= el.clientWidth), true);
   await click('close');
+  // Explicitly keep one route across a real trip. A new region query
+  // can then add a distant destination without persisting the result list.
+  await inp.fill('');
+  assert.equal(await page.locator('[data-region="access:tripresume"]').count(), 0);
+  await click('menu');
+  await inp.fill('평창버스터미널');
+  await first.filter({ hasText: '평창버스터미널' }).waitFor();
+  await click('access:choose');
+  await click('access:start:0');
+  await click('access:tripkeep');
+  await page.locator('[data-region="access:tripclear"]').waitFor();
+  await first.tap();
+  await page.evaluate(() => window.takeTrip());
+  assert.equal(await page.evaluate(() => window.search.open), false);
+  const savedBefore = await page.evaluate(() => JSON.stringify(window.saved));
+  await page.evaluate(() => window.search.openModal(''));
+  const resumedReads = requests.filter(path => path.endsWith('.json')).length;
+  await click('access:tripresume');
+  await first.filter({ hasText: '평창버스터미널' }).waitFor();
+  assert.equal(requests.filter(path => path.endsWith('.json')).length, resumedReads);
+  await inp.fill('독도박물관');
+  await first.filter({ hasText: '독도박물관' }).waitFor();
+  await click('access:choose');
+  await click('access:tripchoose');
+  await click('access:tripadd:0');
+  await second.filter({ hasText: '독도박물관' }).waitFor();
+  await click('access:tripedit');
+  await click('access:tripup:1');
+  await click('access:tripapply');
+  await first.filter({ hasText: '독도박물관' }).waitFor();
+  await click('access:tripkeep');
+  await click('access:tripreplace');
+  await page.locator('[data-region="access:tripclear"]').waitFor();
+  assert.ok(await page.locator('#sw-list').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.evaluate(() => { window.search.close(); window.search.openModal(''); });
+  await click('access:tripresume');
+  await second.filter({ hasText: '평창버스터미널' }).waitFor();
+  await click('access:tripclear');
+  await page.locator('[data-region="access:tripkeep"]').waitFor();
+  await page.evaluate(() => { window.search.close(); window.search.openModal(''); });
+  assert.equal(await page.locator('[data-region="access:tripresume"]').count(), 0);
+  assert.equal(await page.evaluate(() => JSON.stringify(window.saved)), savedBefore);
   // A walking start must not change the preview, flight, links or recent pin.
   const starts = JSON.parse(read('data/places/island-starts.json'));
   const [isle, x, z, [dx, dz]] = starts.filter(r => Array.isArray(r[3]))
