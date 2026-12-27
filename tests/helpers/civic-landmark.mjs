@@ -12,7 +12,7 @@ import {createKoreaTiles} from '../../scripts/lib/korea-tiles.mjs';
 import {localLandmarkFiles} from './landmark-meshes.mjs';
 
 // Exercise the same GLB, tile data, yaw and collision code the game loads.
-export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,check}){
+export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,check,entry=[0,0],fallback=dem+14.44}){
   const read=file=>JSON.parse(readFileSync('public/'+file+'.json'));
   const world=read('data/world-static'),catalog=read('data/landmarks-meta');
   const {origin}=read('chunks/manifest'),K=createKoreaTiles('.');
@@ -74,7 +74,11 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,check}){
     const {createLandmarkManager}=await import('../../src/landmarks/index.js');
     const coll=new ChunkCollider();
     let live=dem+.24;
-    manager=createLandmarkManager({scene:new Scene(),coll,origin,heightAt:()=>live,hasTerrainAt:()=>true});
+    // Keep the terrain away from the entrance at a different height. On a
+    // hillside a sample taken at the pivot can bury the front doors.
+    const at=worldPoint(...entry);
+    const heightAt=(x,z)=>Math.hypot(x-at.x,z-at.z)<.02?live:live+5;
+    manager=createLandmarkManager({scene:new Scene(),coll,origin,heightAt,hasTerrainAt:()=>true});
     const e=manager.get(id);
     const wall=(u,v,y,expected)=>assert.equal(Boolean(coll.push(worldPoint(u,v),.3,e.y+y)),expected,
       'wall at '+[u,v,y].join(','));
@@ -99,7 +103,7 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,check}){
     assert.ok(Math.abs(e.y-dem-.24)<.01);
     check({wall,roof,floor});
     // A fast terrain tile can be replaced while the player is on site.
-    live=dem+14.44;
+    live=fallback;
     for(let i=0;i<=30;i++)manager.update(e);
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(Math.abs(e.y-live)<.01);
