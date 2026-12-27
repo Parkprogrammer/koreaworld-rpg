@@ -63,9 +63,9 @@ export function createBeaches(scene) {
       b.goods.update(onDuty(site, hour, now) && !wild(g), isOpen(site, now));
       people?.update(b, { hour, now, open: isOpen(site, now), duty: onDuty(site, hour, now), wild: wild(g), month: monthNow(now) });
     }
-    const u = globalThis.__koopSea?.uSand?.value; if (u) { const k = best?.sand || 'pale', t = best && (Array.isArray(k) ? k.map(v => v * .95) : TONES[k]); if (t) { [u.x, u.y, u.z] = t; u.w = best.sand === 'pebble' ? 2 : 1; } else u.w = 0; }
+    const u = globalThis.__koopSea?.uSea.value; if (u) { const k = best?.sand || 'pale', t = best && (Array.isArray(k) ? k.map(v => v * .95) : TONES[k]); if (t) u.set([...t, best.sand === 'pebble' ? 2 : 1], 20); else u[23] = 0; }
     const w = globalThis.__koopSea?.uSea.value; if (w) { if (w[11] !== sea.mine) sea.own = w[11]; w[11] = sea.mine = best?.bed ?? sea.own; }
   }
   const timer = setInterval(tick, 500);
-  return mode.world = { live, sites, tick, get people() { return people; }, dispose() { dead = true; clearInterval(timer); for (const id of [...live.keys()]) leave(id); people?.dispose(); const u = globalThis.__koopSea?.uSand?.value; if (u) u.w = 0; } };
+  return mode.world = { live, sites, tick, get people() { return people; }, dispose() { dead = true; clearInterval(timer); for (const id of [...live.keys()]) leave(id); people?.dispose(); const u = globalThis.__koopSea?.uSea.value; if (u) u[23] = 0; } };
 }
