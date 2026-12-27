@@ -85,6 +85,7 @@ export async function createVisit(b, scene, env) {
   let wait = 0;
   let ground = new Map(); // stretch -> across(), as far as asked for
   let swimmers = [];
+  let odd = 0;
   let board = [];
   let walker = null; // the stroller with snacks
   let searcher = null;
@@ -222,6 +223,7 @@ export async function createVisit(b, scene, env) {
     const old = R;
     R = puppet(THREE, work.T, bone.count, { name: 'beach-life', x: 0, y: 0, z: 0, reach: 300, night });
     work = null;
+    R.mesh.castShadow = false; // those near enough for one are drawn, with theirs, by the street crowd
     K.show(R.mesh);
     if (old) {
       K.drop(old.mesh);
@@ -263,7 +265,9 @@ export async function createVisit(b, scene, env) {
 
   function move(dt) {
     const t = performance.now() / 1000;
+    odd ^= 1; // they drift so slowly that every second frame is enough
     swimmers.forEach((q, i) => {
+      if ((i & 1) === odd) return;
       const drift = t * .12 + q.k * 9;
       R.put(bone.swim + i, q.x - origin[0] + sin(drift) * 1.2, q.y - origin[1] - .02 + .07 * sin(t * 1.3 + q.k * 2.1), q.z - origin[2] + sin(drift * .7 + 2) * 1.2, q.yaw + .5 * sin(drift * .9), .06 * sin(t * 1.1 + q.k));
     });
