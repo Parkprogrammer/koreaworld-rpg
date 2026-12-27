@@ -18,7 +18,14 @@ export function createTasting(saved, food, toXZ) {
   })).filter(s => s.dish);
   const near = (x, z) => {
     let b = null, bd = TASTE_R;
-    for (const s of spots) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { b = s; bd = d; } }
+    for (const s of spots) {
+      const dx = s.x - x;
+      if (Math.abs(dx) >= bd) continue;
+      const dz = s.z - z;
+      if (Math.abs(dz) >= bd) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < bd) { b = s; bd = d; }
+    }
     return b;
   };
   const ofCity = c => spots.filter(s => s.city === c);

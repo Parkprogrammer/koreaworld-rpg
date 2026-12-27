@@ -505,7 +505,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         // 전국 여행 요약(도장 수, 도시 사이 이동 거리 추정)과 공유 문구 복사: 모듈이 옛 판이면 없음
         // 여행 업적: 놀이마다 배지와 막대, 가장 가까운 다음 추천(지도 표시, 가기)
         // 오늘의 도시: 지금 도시(서울이면 가장 가까운 도시)의 날씨,장날,축제,야시장,맛
-        // Locations in either directory reuse the ordinary map and travel actions.
+        // Locations in all directories reuse the ordinary map and travel actions.
         const directoryOptions = () => {
           const map = window.__game?.map;
           return {
@@ -518,16 +518,36 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             travel: (x, z, name) => { toggle(false); teleport(x, z, name); },
           };
         };
+        // Ignore a slow download if the player chose another guide or left this tab.
+        let selection = 0;
+        const guide = (label, load, failure) => [label, async () => {
+          const request = ++selection;
+          const active = () => request === selection && open && tab === CTAB && tok === cityTok;
+          try {
+            const show = await load();
+            if (active()) await show(directoryOptions(), cd);
+          } catch {
+            if (active()) onToast?.(failure);
+          }
+        }];
         if (cd.todayCard) {
           const v = cd.todayCard(P.x, P.z);
           if (v) {
             const actions = v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }]);
-            actions.push(['지역 국가유산 찾기', async () => {
-              try {
-                const mod = await import(new URL('../journey/heritage-directory.js', import.meta.url).href);
-                if (open && tab === CTAB && tok === cityTok) await mod.openHeritageDirectory(directoryOptions());
-              } catch { onToast?.('등록 자료를 불러오지 못했습니다.'); }
-            }]);
+            actions.push(
+              guide('당일 여행 짜기',
+                async () => (await import(new URL('../journey/itinerary-directory.js', import.meta.url).href)).openItinerary,
+                '당일 일정을 불러오지 못했습니다.'),
+              guide('기차역과 터미널 연계 버스',
+                async () => (await import(new URL('../journey/connection-directory.js', import.meta.url).href)).openConnectionDirectory,
+                '버스 노선을 불러오지 못했습니다.'),
+              guide('보호수 탐방',
+                async () => (await import(new URL('../journey/tree-directory.js', import.meta.url).href)).openTreeDirectory,
+                '등록 자료를 불러오지 못했습니다.'),
+              guide('지역 국가유산 찾기',
+                async () => (await import(new URL('../journey/heritage-directory.js', import.meta.url).href)).openHeritageDirectory,
+                '등록 자료를 불러오지 못했습니다.'),
+            );
             addCard(v.got, v.title, v.desc, actions);
           }
         }
@@ -605,7 +625,14 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         if (cd.saveCard) { const v = cd.saveCard(); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
         if (cd.weekCard) { const v = cd.weekCard(); addCard(v.got, v.title, v.desc, v.btns); }
         // 엽서 앨범: 지방 사진 명소 구도와 저장한 엽서
-        if (cd.albumCard) { const v = cd.albumCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
+        if (cd.albumCard) {
+          const v = cd.albumCard(P.x, P.z);
+          const actions = v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }]);
+          actions.push(guide('사진 명소 찾기',
+            async () => (await import(new URL('../journey/album-directory.js', import.meta.url).href)).openAlbumDirectory,
+            '사진 명소를 불러오지 못했습니다.'));
+          addCard(v.got, v.title, v.desc, actions);
+        }
         // 맛보기 기록: 맛 지도 장소에서 Shift+T 로 맛본 그 고장 요리
         if (cd.tasteCard) { const v = cd.tasteCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
         if (cd.legendCard) { const v = cd.legendCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
@@ -627,12 +654,9 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         if (cd.marketCard) {
           const m = cd.marketCard(P.x, P.z);
           const buttons = m.go ? [['🧺 가장 가까운 장으로', () => { toggle(false); m.go(); }]] : [];
-          buttons.push(['지역 장날 찾기', async () => {
-            try {
-              const mod = await import(new URL('../journey/market-directory.js', import.meta.url).href);
-              if (open && tab === CTAB && tok === cityTok) await mod.openMarketDirectory(directoryOptions());
-            } catch { onToast?.('장날 자료를 불러오지 못했습니다.'); }
-          }]);
+          buttons.push(guide('지역 장날 찾기',
+            async () => (await import(new URL('../journey/market-directory.js', import.meta.url).href)).openMarketDirectory,
+            '장날 자료를 불러오지 못했습니다.'));
           addCard(m.got, m.title, m.desc + (m.haggle || ''), buttons);
         }
         // 광역시 기차 순례: 하루 안에 기차로 광역시 5곳, 오늘 진행과 다음 기차
@@ -645,7 +669,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
           addCard(c.got, c.title, c.desc, actions.map(([b, f]) => [b, () => { toggle(false); f(); }]), `<small>${c.blurb}</small>`);
         }
         // Materialize a single page. Freeze the order while this modal is open.
-        const cities = cd.cards(P.x, P.z);
+        const cities = cd.cityPages?.(P.x, P.z) ?? cd.cards(P.x, P.z);
         const appendCities = start => {
           if (tok !== cityTok || tab !== CTAB || !open) return;
           const end = Math.min(cities.length, start + 18);
@@ -693,6 +717,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     const was = open; open = force != null ? !!force : !open; modalEl.style.display = open ? 'flex' : 'none';
     if (open) { D.pointerLockElement && D.exitPointerLock(); renderModal(); if (!was) { qReturn = D.activeElement; (tabBtns.find(b => b.dataset.qtab === tab) || tabBtns[0])?.focus?.(); } }
     else if (was) { try { qReturn?.focus?.(); if (D.activeElement && D.activeElement !== D.body && modalEl.contains?.(D.activeElement)) D.activeElement.blur?.(); } catch {} qReturn = null; }
+    if (was && !open && tab === CTAB) {
+      // This tab is rebuilt from game state on every open. Release button closures
+      // and invalidate downloads even when the same tab opens again immediately.
+      ++cityTok;
+      bodyEl.replaceChildren();
+      window.__i18n?.releaseDetached?.();
+    }
     return open;
   };
 
