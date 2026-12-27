@@ -23,10 +23,10 @@ const has = (n, sub) => { const r = by.get(n); assert.ok(r, 'missing ' + n); ass
 for (const c of PHOTO_DATA.cities) for (const [n] of c.spots) has(n, '사진 명소');
 for (const c of FOOD_DATA.cities) for (const [n] of c.spots) has(n, '맛 지도');
 for (const c of CITY_DATA.cities) for (const [n] of c.spots) has(n, '도시 도장');
-for (const [n, la, lo] of RAIL_DATA.stations) {
+const { createRailCore } = await import('../public/journey/rail-core.js');
+for (const { name: n, x, z } of createRailCore(RAIL_DATA, toXZ, {}).stations) {
   const label = /역$/.test(n) ? n : n + '역';
   const r = has(label, '🚄');
-  const [x, z] = toXZ(la, lo);
   assert.equal(r[2], 's', label + ' must be on the station tab');
   assert.equal(r[3], x, label + ' rail easting');
   assert.equal(r[4], z, label + ' rail northing');

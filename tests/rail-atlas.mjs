@@ -7,7 +7,14 @@ import { railNetwork } from '../public/metro/intercity.js';
 const json = path => JSON.parse(readFileSync(new URL('../public/'+path+'.json', import.meta.url)));
 const {origin:o} = json('chunks/manifest');
 const {names} = json('data/regional-names');
-const expected = RAIL_DATA.stations.map(([name,a,b])=>[
+// Decode independently of the search and stamp code to catch stale pins.
+const points = RAIL_DATA.stations.map(row => row.slice());
+for (let i = 0; i < RAIL_DATA.exits.length; i += 3) {
+  const point = points[RAIL_DATA.exits[i]];
+  point[1] += RAIL_DATA.exits[i + 1] / 1e6;
+  point[2] += RAIL_DATA.exits[i + 2] / 1e6;
+}
+const expected = points.map(([name,a,b])=>[
   name.endsWith('역') ? name : name+'역', 'rail', Math.round((b-o.lon)*o.kx), Math.round((o.lat-a)*o.kz)
 ]);
 assert.deepEqual(names.filter(row=>row[1]==='rail'), expected, 'rebuild with bake-regional-atlas.mjs --names-only');
