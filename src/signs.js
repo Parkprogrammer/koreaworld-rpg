@@ -659,7 +659,7 @@ export function* planSignsGen(shops, ctx) {
     }
   }
   if (packed) ctx.rooms(packed, open);
-  return yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass);
+  return yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
 }
 
 function bladeBottom(f, y, h) {
@@ -669,7 +669,7 @@ function bladeBottom(f, y, h) {
   return y < top && y + h > bottom ? top : y;
 }
 
-function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass) {
+function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, plain) {
   // 3.5) 건물 명판(fl 7): 1층 출입구 위 높이(바닥 +2.3m)에 작게. 상가 없는 벽 우선, 같은 벽 1층 간판과 겹치지 않게
   const extra = [];
   for (const [sc, name] of plq) {
@@ -695,8 +695,8 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass) {
     if (!(i & 63)) yield;
     const [f, , , , , yT, fl, cat, name, , , [t, hw]] = placed[i], n = [...name].length;
     // A small square or round box beside the board, 3 m or more over the pavement and within 1 m of the wall (Seoul's sign rules).
-    // Five shops in eight have one (estimate), and then no tall blade.
-    if (fl === 1 && f[12] && (pharmacy(cat, name) || POLE.test(name) || (hashStr(name) >>> 9) % 8 < 5) && !f[11].glassLobby && f[19] === undefined && faced && !BRAND_STYLE[name] && (tradeOf(name) || n > 1 && n < 9)) {
+    // Five shops in eight have one (estimate), and then no tall blade. Modelled buildings (see glassRule) keep the blades fitted to them.
+    if (fl === 1 && f[12] && (pharmacy(cat, name) || POLE.test(name) || (hashStr(name) >>> 9) % 8 < 5) && !f[11].glassLobby && f[19] === undefined && faced && !BRAND_STYLE[name] && (tradeOf(name) || n > 1 && n < 9) && plain?.(f[11])) {
       const vs = f[16] || (f[16] = []), s = .7 + (hashStr(name) >>> 5) % 3 * .06, y0 = Mmax(f[3] + .12, f[2] + 3.1), b = placed[i];
       for (const te of [b[1] + b[2] - .1, b[1] - b[2] + .1]) {
         const x = f[0] + f[8] * te, z = f[1] + f[9] * te;
@@ -929,13 +929,14 @@ export function countSignVerts(items) {
     if (more?.sheet || S.calm && S.em) quads += 5 * lampCount(it[2]);
     const bar = style === 'bar', backed = bar && backedLetters(it);
     const board = flat || bar && (tray || backed) ? 5 : bar ? 2 : sp ? 5 + (sp.s?.length || 0) : plain || more?.k ? 5 : 6;
-    const deep = flat || more?.ink && !more.edge ? 1 : tray && !backed ? trayLayers(it[8]) : bar && !tray ? 3 : 2;
+    const deep = flat || more?.ink && !more.edge ? 1 : tray && !backed ? trayLayers(it) : bar && !tray ? 3 : 2;
     quads += board + n * deep + (pharmacy(it[7], it[8]) ? 2 : 0);
   }
   return [quads * 4, quads * 6];
 }
-// Every other tray over the street has letters cut from thin sheet, without returns.
-const trayLayers = name => hashStr(name) >>> 13 & 1 ? 2 : 1;
+// Every other tray on an upper floor has letters cut from thin sheet, without returns. At street level the letters stand clear of the
+// window frames of a modelled front.
+const trayLayers = it => it[6] === 1 || hashStr(it[8]) >>> 13 & 1 ? 2 : 1;
 
 // 정면과 측면은 세로로 선 사각형이다. 위아래 마개는 뒤쪽 두 점까지 준다.
 function face(B, nx, ny, nz, u, col, em, y0, y1, x0, z0, x1, z1, x2 = x1, z2 = z1, x3 = x0, z3 = z0) {
@@ -1252,7 +1253,7 @@ export function bakeGlyphSign(B, it, atlas) {
   let pen = start || S.calm && cut % 5 < 2 ? x0 : (x0 + x1) * .5 - adv * lw * .5;
   const yo = nameY !== null ? h * nameY : bar || S.flat ? 0 : h * (sp?.y ?? .04);
   const fD = bar ? frontD : S.flat ? frontD + .006 : frontD + (S.calm ? .05 : .045);
-  const layers = win ? [film ? .03 : .022] : more?.edge ? [frontD + .009, frontD + .006] : S.flat || more?.ink ? [frontD + .006] : S.tray ? trayLayers(name) > 1 ? [fD - .015, fD - .05] : [frontD - .08] : bar ? [fD, fD - .04, fD - .09] : [fD, fD - .022];
+  const layers = win ? [film ? .03 : .022] : more?.edge ? [frontD + .009, frontD + .006] : S.flat || more?.ink ? [frontD + .006] : S.tray ? trayLayers(it) > 1 ? [fD - .015, fD - .05] : [frontD - .08] : bar ? [fD, fD - .04, fD - .09] : [fD, fD - .022];
   const em = win ? 1 : S.calm ? .5 : halo ? .3 : NEON.test(name) ? 2 : 1;
   const qy0 = win ? yB + h * .55 - q * .5 : ym - q * .5 + yo;
   const mid = ym + yo, edgeC = lin(S.bg === WHITE || S.bg === '#e6b92e' ? '#ffffff' : '#141517');

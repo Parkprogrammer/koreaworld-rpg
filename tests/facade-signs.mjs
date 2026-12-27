@@ -88,7 +88,7 @@ for (const c of builtChunks) {
   const { built, shops } = c;
   const gBlds = (built.coll || []).filter(b => b && !b.tank && !b.ledge && b.bx === undefined && b.pts?.length >= 6 && b.k !== undefined);
   const bldSet = new Set(gBlds);
-  const ctx = { shop: built.shop, blds: built.coll, heightAt: () => 0, pip };
+  const ctx = { shop: built.shop, blds: built.coll, heightAt: () => 0, pip, plain: () => true };
   if (c.expectFallbackOnly) { assert.equal(planChunkSigns(shops, ctx).length, 0, `${c.label}: no fake shop names without real data`); continue; }
 
   // One warm-up, then best of 5: other tests running in parallel only add time, so the fastest run is the real cost.
@@ -100,6 +100,8 @@ for (const c of builtChunks) {
 
   // 결정론성 검증
   const placed2 = planChunkSigns(shops, ctx);
+  assert.ok(placed.some(p => p[12]), `${c.label}: no small projecting box`);
+  for (const plain of [undefined, () => false]) assert.ok(!planChunkSigns(shops, { ...ctx, plain }).some(p => p[12]), `${c.label}: a modelled building keeps its fitted blades`);
   assert.equal(placed2.length, placed.length, `${c.label}: deterministic length mismatch`);
   for (let i = 0; i < placed.length; i++) {
     assert.equal(placed2[i][8], placed[i][8]);

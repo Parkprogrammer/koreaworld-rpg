@@ -30,3 +30,4 @@ if(!letter && !guide && sgE>.1)totalEmissiveRadiance+=(paint*1.1+vec3(.019,.018,
 if(letter && sgE==0.)totalEmissiveRadiance+=paint*night*(.12+.37*rimLight);
 // Sheet and planks have no light inside: the small lamps above them do that.
 if(sheet>0)totalEmissiveRadiance=paint*vec3(1.,.8,.54)*lamp*night*1.5;
+
