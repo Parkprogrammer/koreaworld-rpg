@@ -79,7 +79,7 @@ Placement tools call `onBeach(x, z, margin)` in `scripts/lib/bathing-beaches.mjs
 배경에는 주변 지형과 육지, 다른 해변을 그리지 않았습니다. 실제 해도나 게임 화면으로
 사용할 수 없습니다.
 
-- 배 2,236척 중 2,128척은 기존 기록을 유지했습니다. 81척은 같은 종류의 가까운 항구에서
+- 배 2,236척 중 2,128척은 해변 보정 단계에서 기존 기록을 유지했습니다. 81척은 같은 종류의 가까운 항구에서
   새 자리를 찾았고, 배치 조건을 충족할 자리가 없는 27척은 생략했습니다. 여객 노선에
   연결된 승선 위치는 보존합니다.
 - 어촌 시설 후보지는 9,704곳에서 9,422곳으로 바뀌었습니다. 32개 지역에서 확인한 충돌
@@ -93,7 +93,7 @@ The comparison uses game coordinates from `ad78e62937` and the updated placement
 Only the named beach is drawn. The background omits land, terrain and neighbouring
 beaches. These are estimated placements, not a navigation chart or a gameplay capture.
 
-The repair preserved 2,128 vessel records. It moved 81 to suitable rendered water at
+The beach pass preserved 2,128 vessel records. It moved 81 to suitable rendered water at
 nearby harbours of the same type and omitted 27 with no valid replacement. Passenger
 boarding points remain fixed. The harbour bake removed all 417 conflicts in 32 districts.
 Spacing and ranking also affect nearby candidates, changing the total from 9,704 to 9,422
@@ -125,7 +125,23 @@ terrain downloads. The last check samples rendered water under hulls, not water 
 
 ```sh
 node scripts/bake-port-boats.mjs --beaches
+node scripts/bake-port-boats.mjs --rendered
 node scripts/bake-country-harbours.mjs
+node scripts/bake-harbours.mjs --port=jeju
 node scripts/bake-country-harbours.mjs --check
 node tests/port-boats-rendered.mjs --require-terrain
+node tests/shore-placements.mjs --require-terrain
 ```
+
+### 선체와 여객선 항로 / Hulls and passenger service
+
+해변 보정 뒤 선박 2,209척의 중심과 둘레를 검사했습니다. 기존 선박 34척이 게임의 모래
+지형에 걸려 3척은 제자리에서 회전하고 31척은 65m 이내로 옮겼습니다. 제주항 여객선은
+승선 위치를 유지하고 방향을 조정했습니다. 운항 중에는 별도 항로를 사용하므로 제주항
+입출항 경로와 해당 부두의 나무 제외 좌표도 다시 계산했습니다.
+
+After the beach pass, nine probes per hull identified 34 existing vessels touching
+rendered sand. Three turned in place and 31 shifted within 65 m. The Jeju ferry kept
+its boarding coordinates. The active service follows a separate lane, so we rebaked
+the Jeju approach and its quay tree clearance. Half-second inbound and outbound
+sampling found 24 contacts before and none after the change.

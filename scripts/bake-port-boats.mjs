@@ -12,6 +12,7 @@
 //   해수욕장 둘레 120 m에는 어선을, 25 m에는 여객선을 매지 않는다(scripts/lib/bathing-beaches.mjs).
 // 사용: node scripts/bake-port-boats.mjs [--check]
 //   --beaches: 모두 다시 굽지 않고, 지금 파일에서 해수욕장 앞 배만 같은 항구의 다른 물가로 옮긴다(해수욕장 외곽선을 더한 뒤)
+//   --rendered: after --beaches, recheck every hull on the drawn water and repair grounded boats locally.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -47,6 +48,21 @@ const reclaimD = (x, z) => {
 const RT = await renderTerrain(process.env.PB_OFFLINE === '1' ? { offline: true } : {});
 // 물: 그려진 물 칸(가장 가까운 10 m 칸, 런타임 coverAt와 같음) + WorldCover 물 칸 + 메움 밖
 const water = (x, z) => RT.coverNow(x, z) === 3 && lcAt(Math.floor(x / 40), Math.floor(z / 40)) === 13 && reclaimD(x, z) > 0;
+
+if (process.argv.includes('--rendered')) {
+  const { repairHulls } = await import('./lib/port-hull-repair.mjs');
+  const FD = await import('../public/traffic-ext/ferries-data.js');
+  const routes = FD.FERRIES?.routes || FD.default?.routes || FD.routes;
+  const berths = routes.flatMap(r => [r.a, r.b].map(e => [...e.c, 30]));
+  const bytes = fs.readFileSync(OUT);
+  if (beachRepair(bytes).lost.length) throw Error('Run --beaches first');
+  const { out, changes } = await repairHulls(bytes, RT, water, berths);
+  const rotations = changes.filter(c => c.x === c.next.x && c.z === c.next.z);
+  console.log('[port-boats] grounded:', changes.length, 'turned in place:', rotations.length,
+    'service berths:', changes.filter(c => c.anchored));
+  if (!CHECK && changes.length) fs.writeFileSync(OUT, out);
+  process.exit(CHECK && changes.length ? 1 : 0);
+}
 
 // 바다 가까이: 2 km 개요 격자(public/data/korea-overview.bin) 바다 칸(cover 3)이 3칸(6 km) 안에 있어야 한다(강,호수 물가 뺌)
 const ovB = fs.readFileSync(path.join(ROOT, 'public/data/korea-overview.bin')), OV = decodeTerrainOverview(ovB.buffer.slice(ovB.byteOffset, ovB.byteOffset + ovB.byteLength));
