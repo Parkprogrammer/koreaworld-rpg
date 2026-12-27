@@ -87,4 +87,41 @@ let attempts = 0;
 const counted = { ...inactive, get paths() { attempts++; return inactive.paths; } };
 assert.deepEqual(alternatives(dense, counted, query), []);
 assert.equal(attempts, 8);
+attempts = 0;
+assert.deepEqual(alternatives(dense, counted, { ...query, transfers: 1 }), []);
+assert.equal(attempts, 9); // Read paths once for connectivity and once per timetable search.
+
+// Disconnected nearby platforms used to consume all eight searches before
+// the rural coach could connect to a train.
+const rural = { from: station('점촌', false), to: station('창원병원', false),
+  minute: 480, weekday: 0, mode: 'any', transfers: 1, maxWalk: 750 };
+assert.deepEqual(search(network, rural), []);
+const [changwon] = alternatives(directory, network, rural);
+assert.equal(changwon.from, rural.from);
+assert.equal(changwon.to, station('창원중앙', true));
+assert.equal(changwon.toMeters, 3607);
+assert.deepEqual(changwon.journey.legs.map(leg => leg.mode), ['coach', 'walk', 'rail']);
+assert.deepEqual(changwon.journey, search(network, { ...rural, to: changwon.to })[0]);
+
+const goesan = { ...rural, from: station('괴산', false), to: station('서대전', true) };
+assert.deepEqual(search(network, goesan), []);
+const daejeon = alternatives(directory, network, goesan);
+assert.equal(daejeon[0].from, goesan.from);
+assert.equal(daejeon[0].to, station('대전', false));
+assert.ok(daejeon.some(x => x.from === goesan.from && x.to === station('신흥동', false)));
+
+// Eight closer candidates require two walks in succession. The ninth
+// is a valid two-change journey via a repeated stop.
+const crowded = makeDirectory([[0], [30000], [11000], [11100], [11200], [18000],
+  ...Array.from({ length: 9 }, (_, i) => [30001 + i])]);
+crowded.walks = [[2, 3, 100], [3, 4, 100]];
+const services = [line(0, 2, 0), line(3, 5, 20), line(5, 14, 40),
+  ...Array.from({ length: 8 }, (_, i) => line(4, 6 + i, 20))];
+services[1].calls = [3, 0, 0, 5, 8, 8, 5, 10, 10];
+const busy = prepare(crowded, [services]);
+const two = { ...query, transfers: 2, maxWalk: 100 };
+assert.deepEqual(alternatives(crowded, busy, two).map(x => x.to), [14]);
+assert.deepEqual(alternatives(crowded, busy, { ...two, maxWalk: 99 }), []);
+assert.deepEqual(alternatives(crowded, busy, { ...two, transfers: 1 }), []);
+assert.deepEqual(alternatives(crowded, busy, { ...two, mode: 'coach' }), []);
 console.log('[PASS] nearby timetable alternatives, Andong-Cheongsong, mode limits and search budget');

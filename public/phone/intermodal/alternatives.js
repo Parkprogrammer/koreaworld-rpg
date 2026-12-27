@@ -39,6 +39,42 @@ function directCall({ offset, entries, rows }, from, to) {
   return false;
 }
 
+// One bit per nearby origin (at most nine). Traverse only reachable
+// boarding entries. Timetable searches still check service days, departure
+// times and interchange margins for the surviving pairs.
+function connectedPairs(graph, query, origins, pairs) {
+  const { n, rows, paths, offset, entries } = graph;
+  const { transfers = 2, mode = 'any', maxWalk = 750 } = query;
+  const sources = new Uint16Array(n);
+  origins.forEach(({ id }, index) => { sources[id] = 1 << index; });
+  const board = sources.slice();
+  const landed = new Uint16Array(n);
+  for (let round = 0; round <= transfers; round++) {
+    for (let id = 0; id < n; id++) {
+      const mask = board[id];
+      if (!mask) continue;
+      for (let k = 2 * offset[id]; k < 2 * offset[id + 1]; k += 2) {
+        const { base, calls } = rows[entries[k]];
+        for (let j = entries[k + 1] + 3; j < calls.length; j += 3) {
+          landed[base + calls[j]] |= mask;
+        }
+      }
+    }
+    if (round === transfers) break;
+    // Origins are mode-filtered. Only a single walk between vehicles
+    // may change modes. Never propagate a walk from another walk.
+    board.set(landed);
+    if (!maxWalk || mode !== 'any') continue;
+    for (let id = 0; id < n; id++) {
+      if (!landed[id]) continue;
+      for (const [next, meters] of paths[id]) {
+        if (meters <= maxWalk) board[next] |= landed[id];
+      }
+    }
+  }
+  return pairs.filter(({ from, to }) => sources[from] & landed[to]);
+}
+
 const displacement = pair => pair.fromMeters + pair.toMeters;
 
 // Only called after an empty search. These are alternate endpoints, never
@@ -59,8 +95,10 @@ export function alternatives(directory, graph, query) {
     }
   }
   pairs.sort((a, b) => displacement(a) - displacement(b));
+  const shortlist = pairs.length > budget && query.transfers !== 0
+    ? connectedPairs(graph, query, origins, pairs) : pairs;
   const found = [];
-  for (const pair of pairs.slice(0, budget)) {
+  for (const pair of shortlist.slice(0, budget)) {
     const [journey] = search(graph, { ...query, from: pair.from, to: pair.to });
     if (journey) found.push({ ...pair, journey });
   }
