@@ -62,12 +62,12 @@ if (process.argv.includes('--rebuild')) {
         const [a, b] = [P[i - 1], P[i]], n = max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 20)), at = k => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
         for (let k = 0; k < n; k++) { const p = at(k), q = at(k + 1); if (r.c >= 4 && !bridge && inPark((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) paths.push({ P: [p, q], half: r.w / 2 + .8 }); else { streets.add(p, q, { a: p, b: q, w: r.w / 2, c: r.c, bridge }, 20); if (!bridge) bed(p, q, r.w / 2 + .3); } }
       }
-      if (r.c === 7 && !bridge && (abs(r.w - 3) < .01 || abs(r.w - 3.1) < .01)) paths.push({ P, half: HALF });
+      if (r.c === 7 && !bridge && [3, 3.1, 2.1].some(w => abs(r.w - w) < .01)) paths.push({ P, half: HALF });
     }
     for (const b of c.buildings) { const P = []; for (let i = 0; i < b.pts.length; i += 2) P.push([b.pts[i], b.pts[i + 1]]); if (area(P) > SMALL || !inPark(...P[0])) blds.add([min(...P.map(p => p[0])), min(...P.map(p => p[1]))], [max(...P.map(p => p[0])), max(...P.map(p => p[1]))], P, 5); }
   }
   // cycle paths added by hand also where they are not drawn yet: add-river-paths.mjs leaves a gap at a step in the ground
-  for (const [kind, ...v] of J(path.join(ROOT, 'data/roads/river-paths-more.json')).ways) if (kind) { for (let i = 2; i < v.length; i++) v[i] += v[i - 2]; const P = []; for (let i = 0; i < v.length; i += 2) P.push([v[i] / 10, v[i + 1] / 10]); paths.push({ P, half: HALF }); }
+  for (const [kind, ...v] of ['river-paths-more', 'park-cycleways'].flatMap(f => J(path.join(ROOT, `data/roads/${f}.json`)).ways)) if (kind) { for (let i = 2; i < v.length; i++) v[i] += v[i - 2]; const P = []; for (let i = 0; i < v.length; i += 2) P.push([v[i] / 10, v[i + 1] / 10]); paths.push({ P, half: HALF }); }
   // 1. the paths as a net of points every 2 m, joined where they meet
   const N = [], near = grid(4);
   const link = (i, j, d) => { N[i].e.push([j, d]); N[j].e.push([i, d]); };

@@ -16,7 +16,7 @@ const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'pub
 const CELL = 10, NEAR = 6, SHARE = .6, NARROW = 34, CYCLE = 31, { floor, hypot, abs, max, ceil } = Math, grid = new Map(), macros = new Set();
 const walk = (p, step, f) => { for (let i = 2; i < p.length; i += 2) { const dx = p[i] - p[i - 2], dz = p[i + 1] - p[i - 1], L = hypot(dx, dz); if (!L) continue; const n = max(1, ceil(L / step)); for (let k = 0; k < n; k++) f(p[i - 2] + dx * k / n, p[i - 1] + dz * k / n, dx / L, dz / L); } };
 const put = (g, p) => walk(p, 5, (x, z, u, v) => { const k = floor(x / CELL) + ',' + floor(z / CELL); (g.get(k) || g.set(k, []).get(k)).push([x, z, u, v]); });
-for (const f of ['river-paths', 'river-paths-more']) for (const [kind, ...v] of JSON.parse(fs.readFileSync(path.join(ROOT, `data/roads/${f}.json`), 'utf8')).ways) {
+for (const f of ['river-paths', 'river-paths-more', 'park-cycleways']) for (const [kind, ...v] of JSON.parse(fs.readFileSync(path.join(ROOT, `data/roads/${f}.json`), 'utf8')).ways) {
   if (!kind) continue; for (let i = 2; i < v.length; i++) v[i] += v[i - 2]; const p = v.map(q => q / 10); put(grid, p); walk(p, 100, (x, z) => macros.add(floor(x / 16000) + ',' + floor(z / 16000)));
 }
 const share = (g, r) => { let all = 0, on = 0; walk(r.pts, 4, (x, z, u, v) => { all++; const i = floor(x / CELL), j = floor(z / CELL); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if ((g.get(i + a + ',' + (j + b)) || []).some(q => hypot(q[0] - x, q[1] - z) < NEAR && abs(q[2] * u + q[3] * v) > .9)) { on++; return; } }); return all ? on / all : 0; };

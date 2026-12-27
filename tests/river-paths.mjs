@@ -30,14 +30,15 @@ for (const [k, e] of edge) { const [a, b] = Object.values(e); if (!b) continue; 
 assert.ok(met > 20, met + ' shared points of water');
 
 // Cycle paths are 3 m (added) or 3.1 m (known as footpaths before), added walks 2.7 m
-let cycle = 0, walk = 0;
+let cycle = 0, walk = 0, single = 0;
 for (const f of readdirSync(new URL('public/chunks', root))) if (/^c_/.test(f)) for (const r of decodeChunk(read('public/chunks/' + f)).roads) {
-  if (r.c !== 7 || r.w < 2.65 || r.w > 3.15) continue;
+  if (r.c !== 7 || (r.w < 2.65 || r.w > 3.15) && Math.abs(r.w - 2.1) > .01) continue;
   let l = 0; for (let i = 2; i < r.pts.length; i += 2) l += hypot(r.pts[i] - r.pts[i - 2], r.pts[i + 1] - r.pts[i - 1]);
-  if (r.w > 2.95) cycle += l; else if (r.w < 2.75) walk += l;
+  if (Math.abs(r.w - 2.1) < .01) single += l; else if (r.w > 2.95) cycle += l; else if (r.w < 2.75) walk += l;
 }
 assert.ok(cycle > 260e3 && cycle < 300e3, `${(cycle / 1e3).toFixed(1)} km of cycle paths`);
 assert.ok(walk > 50e3 && walk < 62e3, `${(walk / 1e3).toFixed(1)} km of added walks`);
+assert.ok(single > 14e3 && single < 25e3, `${(single / 1e3).toFixed(1)} km of one-way cycle paths (a pair of them beside each other, not a plain walk)`);
 
 // Added paths leave the surveyed crossings of a tile as they are
 const some = { stops: [], crossings: [] }, roads = [{ c: 2, w: 12, flags: 0, pts: [0, 0, 50, 0] }];
@@ -50,6 +51,9 @@ await Promise.all(checks);
   assert.ok(roads.some(r => r.c === 7) && !roads.some(r => r.c === 4), 'the path is no street');
   const { pos } = (await workerFor({ tx: -26, tz: -4, roads: roads.filter(r => r.c === 7) })).run(null, true).road, { ground } = hanGround('.'); let high = 0, n = 0;
   for (let i = 0; i < pos.length; i += 3) { high = Math.max(high, pos[i + 1] - ground(pos[i], pos[i + 2])); n++; }
+  // The marks the shader reads (road.1.1.glsl): .31 a cycle path, over .4 a one-way one, below .25 a walk.
+  const near = decodeChunk(read('public/chunks/c_4_10.bin')), marks = (await workerFor({ tx: 4, tz: 10, roads: near.roads })).run(null, true).road.detail;
+  assert.ok(near.roads.some(r => Math.abs(r.w - 2.1) < .01) && marks.some(v => v > .4 && v < .5), 'one-way cycle paths have no lines');
   assert.ok(n > 40 && high < 1, `cycle path ${high.toFixed(1)} m over the bank`);
 }
-console.log(`river paths ok: ${(cycle / 1e3).toFixed(1)} km cycle, ${(walk / 1e3).toFixed(1)} km walks added, ${met} water points between tiles`);
+console.log(`river paths ok: ${(cycle / 1e3).toFixed(1)} km cycle, ${(single / 1e3).toFixed(1)} km one way, ${(walk / 1e3).toFixed(1)} km walks added, ${met} water points between tiles`);
