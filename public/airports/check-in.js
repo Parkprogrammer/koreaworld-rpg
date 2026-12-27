@@ -40,7 +40,7 @@ export function regionalCheckIn() {
           toast(tr('수하물표 {0}').replace('{0}',pass.tag));
         }
         else toast(tr('가방을 부치려면 잠시 멈춰 주세요.'));
-      }else if(at)toast(tr(at<0?'창가석 수속 · 잠시 멈춰 주세요.':'통로석 수속 · 잠시 멈춰 주세요.'));
+      }else if(at)toast(tr(at<0?'창가석 수속 / 잠시 멈춰 주세요.':'통로석 수속 / 잠시 멈춰 주세요.'));
     }
     if(!at || held>=dwell || drop&&(!pass||pass.tag))return;
     held+=Math.min(.2,dt);
@@ -50,18 +50,18 @@ export function regionalCheckIn() {
     if(drop){
       if(!matches(flight)){
         pass=undefined;
-        toast(tr('탑승 마감 · 입구에서 다음 항공편으로 다시 수속하세요.'));
+        toast(tr('탑승 마감 / 입구에서 다음 항공편으로 다시 수속하세요.'));
         return;
       }
       pass.tag='KO'+String(Math.abs(flight.slot*37)%1000000).padStart(6,'0');
-      toast(tr('수하물표 {0} · 도착 후 가방을 찾으세요.').replace('{0}',pass.tag));
+      toast(tr('수하물표 {0} / 도착 후 가방을 찾으세요.').replace('{0}',pass.tag));
       return;
     }
     const label=kioskSeat(flight.slot,at<0,traveller);
     const tag=matches(flight)?pass.tag:null;
     if(pass?.tag&&!tag)missed(toast);
     pass={slot:flight.slot, number:flight.number, to:flight.dest.code, label, tag};
-    toast(tr('{0}행 {1} · 01번 탑승구 · {2}석 · 짐은 양쪽 끝에서 부치세요.')
+    toast(tr('{0}행 {1} / 01번 탑승구 / {2}석 / 짐은 양쪽 끝에서 부치세요.')
       .replace('{0}',pass.to).replace('{1}',pass.number).replace('{2}',label));
   }
   function validate(flight,toast){

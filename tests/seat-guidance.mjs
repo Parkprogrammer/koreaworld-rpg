@@ -87,7 +87,7 @@ try{
   assert.match(hint.textContent,/사용 중/);
   globalThis.__i18n={on:true,tr};
   prompt.offer(choice.cls.sit,true,alternate,z);
-  assert.equal(hint.textContent,'8A · '+en['사용 중 · 빈자리 선택']);
+  assert.equal(hint.textContent,'8A / '+en['사용 중 / 빈자리 선택']);
   taken.add(find('8B'));taken.add(find('8C'));
   body.classList.contains=key=>key==='mb-touch';
   const across=targetSeat(0,z,0,plan);

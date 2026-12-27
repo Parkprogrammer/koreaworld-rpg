@@ -30,5 +30,5 @@ export function arrivalRows(query, category) {
   // An empty list is still a local answer on e.g. the stations tab.
   // Only an unrecognized query should fall through to online search.
   if (category !== 'a' && category !== 'l') return [];
-  return stops.map(({name, x, z}, index) => [name, code + ' · ' + (index + 1) + '/3', 'l', x, z]);
+  return stops.map(({name, x, z}, index) => [name, code + ' / ' + (index + 1) + '/3', 'l', x, z]);
 }
