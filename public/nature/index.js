@@ -35,7 +35,7 @@ import { createSeaFarms } from './sea-farms.js';
 import { createSquidBoats } from './squid-boats.js';
 import { createSolarParks } from './solar-parks.js';
 import { createIndustry } from '../industry/index.js';
-import { naturePool, sculpt, CAP, LOW } from './kit.js';
+import { appendSite, naturePool, sculpt, CAP, LOW } from './kit.js';
 import { bareAt } from '../lib/tree-season.js';
 import { wearProp } from '../app-ext/prop-wear.js';
 import { solidsOf } from '../traffic-ext/moving-solids.js';
@@ -49,7 +49,6 @@ const LIST = [
   () => import('./insecthouse.js'), () => import('./windhill.js'), () => import('./jamsu.js'),
   () => import('../heritage-kr/index.js'), () => import('../heritage-kr/trees/index.js'),
 ];
-const TEXT_R = 45; // metres: lettering is only drawn this near
 /** Built sites of this prefix that have been off the list for more than 5 looks (3 s): a tile that is read again is missing for a moment */
 export function left(built, listed, prefix) {
   const out = []; for (const [k, b] of built) if (k.startsWith(prefix)) { b.gone = listed.has(k) ? 0 : (b.gone || 0) + 1; if (b.gone > 5) out.push(k); }
@@ -151,7 +150,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     if (r.done) {
       jobs.shift(); const o = j.out, ax = Math.round(j.s.x), az = Math.round(j.s.z);
       const reg = o?.ways.length ? solidsOf() : null, ways = reg ? o.ways.map(([parts, ...at]) => { const b = reg.add(parts); reg.move(b, ...at); return b; }) : [];
-      built.set(j.k, { ways, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, far: o ? o.far.done(ax, az) : { n: 0 }, near: o ? o.near.done(ax, az) : { n: 0 }, coll: o ? o.coll : [], words: o?.words.length && atlas ? letters(o.words, ax, az) : null });
+      built.set(j.k, { ways, requires: o?.requires, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, far: o ? o.far.done(ax, az) : { n: 0 }, near: o ? o.near.done(ax, az) : { n: 0 }, coll: o ? o.coll : [], words: o?.words.length && atlas ? letters(o.words, ax, az) : null });
       // Only successfully placed boards and stones can be read. Keep their
       // exact positions for the same lifetime as the site's collision shapes.
       if (o?.marker) (env.markers ||= new Map()).set(j.k, o.marker);
@@ -187,7 +186,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     if (ver === seen && Math.hypot(P.x - lx, P.z - lz) < 8) return;
     lx = P.x; lz = P.z; seen = ver;
     const L = low(), parts = [], big = [];
-    for (const [id, b] of built) { const d = D(b), k = L && !b.own ? .55 : 1, to = b.own ? big : parts; if (d < b.R * k) to.push({ id, d, g: b.far }); if (d < b.F * k) to.push({ id: id + '+', d: d + (b.own ? 1e4 : 5), g: b.near }); if (b.words && d < TEXT_R) parts.push({ id: id + '"', d, g: b.words }); }
+    for (const [id, b] of built) appendSite(parts, big, id, b, D(b), L);
     stats.tris = pool.show(parts.sort((a, b) => a.d - b.d), L ? LOW : CAP) / 3; stats.sites = built.size;
     if (big.length && !own) { own = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6 }), null, 'nature-large'); own.U.uNatFill.value = pool.U.uNatFill.value; }
     if (own) { stats.large = own.show(big.sort((a, b) => a.d - b.d)) / 3; if (!big.length) { own.dispose(); own = null; } }

@@ -105,7 +105,12 @@ export function* build(site, env, out) {
     else if (t.kind === 'mat') {
       const load = spread(env.day, t.draw);
       if (load) mat(out, at, t, { load });
-    } else if (washing(env.day, seed)) clothes(out, at, t, { seed, day: env.day });
+    } else if (washing(env.day, seed)) {
+      // The permanent yard owns the posts. The seasonal layer may be much
+      // smaller, but laundry cannot be drawn in midair without those posts.
+      out.requires = id + ':' + site.k.slice(follows.length);
+      clothes(out, at, t, { seed, day: env.day });
+    }
     yield;
   }
 }
