@@ -100,6 +100,22 @@ export async function connect(ctx) {
       }
       for (const [key,row] of sections) action(row[en?1:0]+'  ›',()=>list(key));
       action(t('지역별 도장','Regional stamps'),openAtlas);
+      action(t('마을 우편 배달','Village mail'),openMail);
+    }
+    async function openMail() {
+      reset();
+      const signal = loads.begin();
+      action(t('‹ 여행 목록','‹ Journeys'),home);
+      const message = note(t('불러오는 중','Loading'));
+      try {
+        const {openDesk} = await import('./relay/sheet.js');
+        if (signal.aborted || !d.open) return;
+        openDesk({ui:{t,en,button,body,action,el,d,note},ctx,pass,reset,home,loads});
+      } catch {
+        if (signal.aborted || !d.open) return;
+        message.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
+        action(t('다시 시도','Retry'),openMail);
+      }
     }
     async function openAtlas() {
       reset();
