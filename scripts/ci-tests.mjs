@@ -772,7 +772,7 @@ const owners = [
   [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
   [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
-  [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport', 'search-rank']],
+  [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport', 'search-rank', 'search-regional-near']],
   [/^src\/(?:map-|minimap)/, ['minimap-geometry', 'minimap-landmarks']],
   [/^public\/nav\/street-/, ['street-route', 'regional-roundabouts']],
   [/^(?:public\/(?:data\/regional-roundabouts\.bin|traffic-ext\/(?:regional|roundabout-drive)\.js)|src\/traffic\/(?:index|road-graph)\.js)$/, ['regional-bus-turns']],

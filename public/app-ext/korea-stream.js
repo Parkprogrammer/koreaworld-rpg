@@ -1027,8 +1027,9 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     if (!r.ok) throw Error('Shop names unavailable');
     return r.json();
   });
-  const moreShops = async (tx, tz) => {
+  const moreShops = async (tx, tz, onMissing) => {
     const key = `${tx >> 5}_${tz >> 5}`, rows = psSet.has(key) && (await shopFiles(key))?.[((tz & 31) << 5) | (tx & 31)];
+    if (onMissing && psSet.has(key) && !shopFiles.peek(key)) onMissing();
     return (rows || []).map(([x, z, cat, name]) => [tx * CHUNK_SIZE + x / 4, tz * CHUNK_SIZE + z / 4, cat, name]);
   };
   const emptyMap = {};
@@ -1140,7 +1141,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     for (let a = Mf((x - r) / CHUNK_SIZE); a <= Mf((x + r) / CHUNK_SIZE); a++) for (let b = Mf((z - r) / CHUNK_SIZE); b <= Mf((z + r) / CHUNK_SIZE); b++) for (const t of B.at(a, b)) if (levelled(t)) out.add(t);
     return [...out];
   };
-  const readSlot = async (tx, tz, missing) => {
+  const readSlot = async (tx, tz, missing, signsOnly = false) => {
     await readyP;
     const kp = north?.owns(tx, tz), key = `${tx >> 5}_${tz >> 5}`;
     const m = kp ? await north.macro('m', tx, tz) : mSet.has(key) && await buildingFiles(key);
@@ -1152,8 +1153,14 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
     if (o1 <= o0 + 2) return null;
     let o = o0; const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, dc = (q, b) => Mr((b - 250 + q / 64) * 10) * .1;
-    const nb = dv.getUint16(o, true), blds = new Array(nb); o += 2;
-    for (let k = 0; k < nb; k++) {
+    const nb = dv.getUint16(o, true), blds = signsOnly ? null : new Array(nb); o += 2;
+    // Search reads the same validated sign records without allocating outlines,
+    // building the roads or retaining a rendered chunk. See src/region-pack.js.
+    if (signsOnly) for (let j = 0; j < nb; j++) {
+      const corners = u8[o] & 15;
+      o += corners ? 4 + 4 * corners : 10;
+    }
+    for (let k = 0; !signsOnly && k < nb; k++) {
       const hd = dv.getUint16(o, true), h8 = u8[o + 2], ay = u8[o + 3], nv = hd & 15, kd = hd >>> 4 & 7; o += 4;
       // KP has 16 roof swatches. Bits 4 and 5 carry the roof profile to its worker module.
       // Bit 13 outside KP: a plastic greenhouse, kind 7 (nothing else here has it). Its block is as high as the side walls and public/props/greenhouses.js puts the arched rows on it.
@@ -1183,6 +1190,26 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     }
     return { blds, signs };
   };
+
+  // Same 500 m cell and trade codes as the sign painter. The existing
+  // building and overflow caches share requests with streaming and NPCs.
+  async function searchShops(tx, tz) {
+    await readyP;
+    if (north?.owns(tx, tz)) return [];
+    const key = (tx >> 5) + '_' + (tz >> 5);
+    if (!atlas && !await loadAtlas()) return null;
+    if (!mSet.has(key)) return [];
+    let partial = false;
+    const [slot, extra] = await Promise.all([
+      readSlot(tx, tz, null, true), moreShops(tx, tz, () => { partial = true; }),
+    ]);
+    if (slot === undefined) return null;
+    const signs = slot?.signs || [];
+    for (const [x, z, trade, name] of extra) signs.push([x, z, 0, trade, name]);
+    const result = krSigns(signs);
+    if (partial) result.partial = true;
+    return result;
+  }
 
   const tileLoop = (x0, z0, x1, z1, z, fn) => {
     const [laN, loW] = toLL(x0, z0), [laS, loE] = toLL(x1, z1), out = [];
@@ -2257,7 +2284,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
 
   return {
     readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
-    macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
+    macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, searchShops, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); hills?.light(hex); north?.relief?.light(hex); },
     buildTerrain, dressTile, lotOf, buildChunk, roofCaps, shopFronts, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
