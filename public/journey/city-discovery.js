@@ -2290,7 +2290,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const onFoot = !!st && (st.mode === 'walk' || st.mode === 'run') && !rd && toastLevel !== 'off';
     const hr = clockNow(now), wx = bbWx(), wet = wx === 'rain' || wx === 'snow', c = onFoot ? core.cityAt(x, z) : null;
     thSite = null;
-    if (c && hr >= TH_DAY_H[0] && hr < TH_DAY_H[1] && !wet) { let bd = TH_R; for (const t of c.spots) { if (t.kind !== 'l') continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; thSite = { city: c.id, name: t.name, x: t.x, z: t.z }; } } }
+    if (c && hr >= TH_DAY_H[0] && hr < TH_DAY_H[1] && !wet) { let bd = TH_R; for (const t of c.spots) { if (t.kind !== 'l') continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; thSite = t; } } }
     const g = tuho.game;
     if (g) {
       if (!onFoot || !c || c.id !== g.city) thQuit('', now);

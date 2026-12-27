@@ -48,6 +48,16 @@ export function createCityCore(data, toXZ, saved, food) {
     return lastArea;
   };
   const cityAt = locate;
+  function nearestCentre(x, z) {
+    let best = null, distance = Infinity;
+    for (let i = 0; i < data.cities.length; i++) {
+      const c = data.cities[i];
+      const [cx, cz] = toXZ(c.lat, c.lon);
+      const d = (cx - x) ** 2 + (cz - z) ** 2;
+      if (d < distance) { best = cities[i]; distance = d; }
+    }
+    return best;
+  }
   const progress = c => ({ got: c.spots.filter(s => S.spots[s.id]).length, n: c.spots.length });
   const foodProgress = c => ({ got: c.food.filter(s => S.food[s.id]).length, n: c.food.length });
 
@@ -87,7 +97,7 @@ export function createCityCore(data, toXZ, saved, food) {
   };
 
   return {
-    cities, step, nextSpot, progress, foodProgress, cityAt,
+    cities, step, nextSpot, progress, foodProgress, cityAt, nearestCentre,
     foodCompleteCount: () => cities.filter(c => c.food.length && c.food.every(s => S.food[s.id])).length,
     get current() { return cur; }, get saved() { return S; },
     stampCount: () => cities.filter(c => S.cities[c.id]).length,

@@ -113,13 +113,16 @@ assert.ok(!/[\u00b7\u2013\u2014]/.test(rd('public/journey/scenic-core.js')));
 
 // An extra photo site can be well outside its town's arrival circle. Its own
 // camera, postcard and save identity still work without a town stamp.
-const hillSpot = cd.scenic.find(s => s.name === '유달산');
-const from = { x: hillSpot.x + 90, z: hillSpot.z };
+assert.ok(VIEW_DATA.views.some(v => v[0] === '목포 유달산'));
+assert.ok(!cd.scenic.some(s => s.name === '유달산'), 'summit already owns this reward');
+const coastSpot = cd.scenic.find(s => s.id === 'h1363605000000');
+assert.equal(coastSpot.name, '목포 갓바위 풍화혈');
+const from = { x: coastSpot.x + 90, z: coastSpot.z };
 tick(from); run(); pm = true; tick(from); run();
-const key = 's:' + hillSpot.id;
+const key = 's:' + coastSpot.id;
 assert.equal(cd.checkPost(from.x, from.z)?.id, key);
 const stored = JSON.parse(mem.get('koreaCityStamps')).album;
-assert.equal(stored[key].p, hillSpot.name);
+assert.equal(stored[key].p, coastSpot.name);
 assert.equal(stored['s:' + sp.id].p, sp.name);
 assert.ok(createAlbum({ album: stored }).has(key));
 
