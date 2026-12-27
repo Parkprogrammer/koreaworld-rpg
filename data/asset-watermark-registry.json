@@ -17292,17 +17292,17 @@
     {
       "path": "models/heroes/civic-jeju-icc.glb",
       "watermarkId": "models/heroes/civic-jeju-icc.glb",
-      "sha256": "a3212fa2a15c97c3eb9444f7ff0f2e97a7f95c95fb32baf48ffcfb58165c36c0",
-      "bytes": 338264,
+      "sha256": "a91eac278090d8d13cc709075ac453e8aac32979bf74957543647be805de0004",
+      "bytes": 584572,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1306,
-      "matchedBits": 1273,
-      "matchRate": 0.974732,
-      "zScore": 34.3123,
-      "tris": 10087,
+      "geomBits": 2056,
+      "matchedBits": 1930,
+      "matchRate": 0.938716,
+      "zScore": 39.7855,
+      "tris": 16289,
       "quantTransforms": [
         {
           "s": [
@@ -32113,17 +32113,17 @@
     {
       "path": "models/heroes/gyeongju-hwabaek-convention.glb",
       "watermarkId": "models/heroes/gyeongju-hwabaek-convention.glb",
-      "sha256": "d7357061e476b62117919c5fca0a780218bace1a666dd4bb7f77285a1b8af5df",
-      "bytes": 89256,
+      "sha256": "392aae8052c9e3d1b6a2c3b6f2ae7155ae63c795d6445f935a7d244fe227a230",
+      "bytes": 368792,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 464,
-      "matchedBits": 429,
-      "matchRate": 0.924569,
-      "zScore": 18.291,
-      "tris": 2354,
+      "geomBits": 1604,
+      "matchedBits": 1488,
+      "matchRate": 0.927681,
+      "zScore": 34.2572,
+      "tris": 10608,
       "quantTransforms": [
         {
           "s": [
