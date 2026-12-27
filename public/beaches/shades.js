@@ -11,9 +11,10 @@ import { note } from './stands.js';
 import { LOOKS, around, pointOf } from './theme.js';
 
 export const id = 'beach-shades';
-export const R = 130; // the mesh has room for the rows of some 320 m of beach and what lies under those round the player
+export const R = 100; // with the people on the sand within 20,000 triangles: the rows of some 260 m of beach and what lies under those round the player
 export const FINE = 4;
 export const OWN = true;
+export const SHADED = true; // the shade is part of the pieces (shapes/rent.js): no shadow pass for them
 export const follows = 'at:';
 const ROOM = HALF + 14;
 const LEVELS = 4; // steps in which the sand fills

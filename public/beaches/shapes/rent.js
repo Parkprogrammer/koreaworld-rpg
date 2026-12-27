@@ -6,6 +6,7 @@ import { BLUE, DARK, ORANGE, RED, STEEL, WHITE, YELLOW, oneOf, ring } from './co
 
 const CANOPY = [[.15, .42, .7], [.86, .3, .2], [.95, .72, .16], [.18, .56, .44]];
 const MAT = [[.72, .75, .78], [.35, .5, .66], [.78, .58, .4], [.55, .66, .5]];
+const SHADE = [.52, .46, .37]; // sand under a canopy
 const TUBE = [YELLOW, [.95, .45, .55], [.3, .68, .85], ORANGE];
 
 /** One place under a parasol. taken: somebody has left things on the mat */
@@ -13,7 +14,10 @@ export function shade(h, { seed, section, open, taken }) {
   const { far, near } = h;
   parasol(far, 0, 0, 0, CANOPY[section % CANOPY.length], { open, high: 2, wide: 1.15 });
   if (!open) return;
-  const mat = oneOf(MAT, seed, 1);
+  // The rows cast no shadow of their own (SHADED in shades.js): the shade of the high sun lies under every canopy, a SIMPLIFICATION that does not turn with the day
+  const edge = i => [1.15 * Math.cos(i * Math.PI / 3), .03, -1.15 * Math.sin(i * Math.PI / 3)];
+  for (let i = 1; i < 5; i++) far.tri(edge(0), edge(i), edge(i + 1), SHADE);
+  const mat = tint(oneOf(MAT, seed, 1), .66);
   near.quad([-.75, .04, .85], [1.15, .04, .85], [1.15, .04, -.65], [-.75, .04, -.65], mat);
   if (!taken) return;
   if (hash(seed, 3) < .5) coolBox(near, -.45, -.3, .03, [.2, .42, .6], hash(seed, 4));
