@@ -54,6 +54,24 @@ assert.deepEqual(available('board', 1260), [0, 1]);
 assert.deepEqual(available('exit', 1260), [1, 2]);
 assert.deepEqual(available('board', 6), []);
 
+// Fourteen closer partial matches once made the village itself impossible
+// to select even by typing its entire name.
+{
+  const area = city('kr-chungcheong-dangjin', 1);
+  const results = search(area, '합 덕', '', 'exit');
+  assert.equal(results.length, 14);
+  const [village, distance] = results[0];
+  assert.equal(village.id, 'dangjin-TSB300001693');
+  assert.ok(results[1][1] < distance);
+  assert.equal(createPlanner(area).plan(0, village.index, 375).arrive, 467);
+  const translated = name => name === village.name ? 'Hapdeok' : 'Hapdeok road';
+  const byDisplay = findStops(area, area.stops[0], 'HAP DEOK', translated, match, '', 'exit');
+  assert.equal(byDisplay[0][0], village);
+  assert.equal(new Set(byDisplay.map(([s]) => s)).size, 14);
+  const codes = findStops(area, area.stops[0], village.id, () => village.id, match, '', 'exit');
+  assert.equal(codes[0][0], village, 'an exact platform code wins over displayed names');
+}
+
 // A full municipal facility name need not be the name painted on the bay.
 const jeju = city('kr-jeju-jeju', 1);
 const matches = search(jeju, '제주항연안여객터미널', 'port', 'board');

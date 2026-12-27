@@ -35,15 +35,22 @@ export function preparePack(pack, id, project) {
   return { ...pack, stops, routes };
 }
 
-export function closest(stops, p, filter = () => true, limit = 8) {
+// Rank before cutting the list. Zero excludes a stop, positive ranks
+// prefer stronger matches, with distance breaking ties within each rank.
+export function closest(stops, p, rank = () => 1, limit = 8) {
   const found = [];
   for (const stop of stops) {
-    if (!filter(stop)) continue;
+    const priority = rank(stop);
+    if (!priority) continue;
     const d = (stop.x - p.x) ** 2 + (stop.z - p.z) ** 2;
-    if (found.length === limit && d >= found.at(-1).d) continue;
     let i = found.length;
-    while (i && found[i - 1].d > d) i--;
-    found.splice(i, 0, { stop, d });
+    while (i) {
+      const other = found[i - 1];
+      if (other.priority > priority || (other.priority === priority && other.d <= d)) break;
+      i--;
+    }
+    if (i === limit) continue;
+    found.splice(i, 0, { stop, d, priority });
     if (found.length > limit) found.pop();
   }
   return found.map(({ stop, d }) => [stop, Math.sqrt(d)]);

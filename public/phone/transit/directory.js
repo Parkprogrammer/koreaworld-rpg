@@ -98,20 +98,20 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
   const index = indexFor(pack, minute);
   const hubs = filter || q ? hubLinks(pack, index, role) : null;
   const matches = s => match(s, q) || match(names(s), q);
-  const exact = [];
-  const hits = closest(pack.stops, origin, stop => {
+  return closest(pack.stops, origin, stop => {
     if (role && !(index.flags[index.positions.get(stop)] & role)) return false;
     const links = hubs?.get(stop);
     if (filter && category(stop.name) !== filter && !links?.some(h => h.kind === filter)) return false;
-    if (!q) return true;
-    if (normalize(stop.id) === q) {
-      exact.push([stop, Math.hypot(stop.x - origin.x, stop.z - origin.z)]);
-      return false;
+    if (!q) return 1;
+    if (normalize(stop.id) === q) return 3;
+    // A village name often occurs in every nearby school, junction and
+    // industrial park. Keep its own platforms ahead of those partial hits.
+    if (matches(stop.name)) {
+      return normalize(stop.name) === q || normalize(names(stop.name)) === q ? 2 : 1;
     }
-    return match(String(stop.id), q) || matches(stop.name) ||
-      links?.some(h => (!filter || filter === h.kind) && matches(h.name));
+    if (match(String(stop.id), q)) return 1;
+    return links?.some(h => (!filter || filter === h.kind) && matches(h.name)) ? 1 : 0;
   }, 14);
-  return exact.length ? exact.concat(hits).slice(0, 14) : hits;
 }
 
 export function listPage(items, start, render, change, button) {
