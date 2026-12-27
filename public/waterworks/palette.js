@@ -6,7 +6,6 @@ export const DARK = [.5, .49, .455];
 export const WET = [.4, .395, .37];
 export const PALE = [.77, .76, .72];
 export const ROCK = [[.49, .475, .45], [.53, .515, .485], [.455, .44, .415], [.51, .48, .44], [.56, .545, .52]];
-export const GRASS = [.4, .47, .27];
 export const ROAD = [.36, .36, .365];
 export const RAIL = [.72, .74, .74];
 export const STEEL = [.42, .47, .49];

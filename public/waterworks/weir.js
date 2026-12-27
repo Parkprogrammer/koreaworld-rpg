@@ -34,7 +34,7 @@ function* fixedSill(S, axis, y, stretches) {
     yield;
   }
 }
-function pier(S, axis, y, s, thick, deck, kind, sea, i) {
+function pier(S, axis, y, s, thick, deck, { kind, sea, egg }, i) {
   const [x, z] = axis.local(s);
   const long = sea ? 26 : 19;
   const top = (deck ?? y + DECK) - (deck === null ? .5 : 1.5);
@@ -44,6 +44,10 @@ function pier(S, axis, y, s, thick, deck, kind, sea, i) {
   if (kind === 'flap' || kind === 'sector') {
     S.box(0, top, -5.4, thick * .9, 3, 4, tint(CONC, 1.1), { top: ROOF });
     return top;
+  }
+  if (egg) { // the hoists of the Ipo weir hide in round metal shells
+    S.rock(0, top + 5.2, -6, 4.2, 5.4, 4.2, [.82, .84, .85], { rough: 0, sunk: .5, sides: 12, rows: 6, smooth: true }).box(0, top - 4, -6, thick * .8, 5.6, 4, pour(i, 13));
+    return top + 5;
   }
   // tower for the hoist, beside the bridge on the upstream side
   const up = top + (sea ? 10 : 8.5);
@@ -104,8 +108,9 @@ export function* weir(S, { fit, axis, work, y }) {
   for (let i = 0; i <= list.length; i++) {
     const g = list[min(i, list.length - 1)];
     const s = g.s + (i < list.length ? -1 : 1) * (g.w / 2 + plan.pier / 2);
-    const top = pier(S, axis, y, s, plan.pier, fit.road, g.kind, plan.sea, i);
-    const tower = g.kind !== 'flap' && g.kind !== 'sector' && top;
+    const egg = work.hoist === 'egg';
+    const top = pier(S, axis, y, s, plan.pier, fit.road, { kind: g.kind, sea: plan.sea, egg }, i);
+    const tower = !egg && g.kind !== 'flap' && g.kind !== 'sector' && top;
     if (tower && before) hoistBridge(S, axis, tower, before.s, s);
     before = tower ? { s } : null;
     if (i % 4 === 3) yield;

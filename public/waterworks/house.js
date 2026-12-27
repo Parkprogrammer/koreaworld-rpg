@@ -6,14 +6,15 @@ import { CONC, GLASS, LAMP, PALE, RAIL, ROOF, STEEL } from './palette.js';
 
 const { max, min, sqrt, round, abs } = Math;
 
-/** Stretch of the valley floor at the foot of the dam that is level enough for a hall of w by l, away from the outlets: { s, d, y } or null */
-export function hallPlace(fit, axis, w, l, taken, reach) {
+/** Stretch of the valley floor at the foot of the dam that is level enough for a hall of w by l, away from the outlets: { s, d, y } or null. toe(s): the foot of the body */
+export function hallPlace(fit, axis, w, l, taken, toe) {
   let best = null;
-  for (let q = .12; q <= .88; q += .04) for (const d of reach) {
+  for (let q = .12; q <= .88; q += .04) for (const out of [6, 20, 40, 65]) {
     const s = q * axis.L;
+    const d = max(toe(s - w / 2), toe(s), toe(s + w / 2)) + out;
     if (taken.some(([a, b]) => s + w / 2 > a && s - w / 2 < b)) continue;
     const Y = [[-w / 2, 0], [w / 2, 0], [-w / 2, l], [w / 2, l], [0, l / 2]].map(([a, b]) => fit.ground(s + a, d + b));
-    const rough = max(...Y) - min(...Y) + abs(max(...Y) - fit.down) * .4 + d * .02;
+    const rough = max(...Y) - min(...Y) + abs(max(...Y) - fit.down) * .4 + out * .05;
     if (!best || rough < best.rough) best = { s, d, y: max(...Y), rough };
   }
   return best;

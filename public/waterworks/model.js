@@ -4,10 +4,10 @@ import { maker } from '../industry/kit.js';
 import { tint } from '../nature/kit.js';
 import { chute } from './chute.js';
 import { crestTop, walkway } from './crest.js';
-import { HALF as ROCK, embankment, slopeBlocks } from './embankment.js';
+import { HALF as ROCK, embankment, rockFace, slopeBlocks } from './embankment.js';
 import { flowOf } from './flow.js';
 import { leaf } from './gates.js';
-import { HALF as WALL, gravity } from './gravity.js';
+import { HALF as WALL, gravity, wallFace } from './gravity.js';
 import { hallPlace, hallSize, intakeTower, powerHouse, switchyard } from './house.js';
 import { CONC, STEEL } from './palette.js';
 import { booth } from './stamps.js';
@@ -20,55 +20,51 @@ const concrete = { gravity: 1, arch: 1 };
 
 /** Outlets of a dam whose model already stands: equal bays over the floor of its spillway */
 function bays({ fit, axis, work }) {
-  const n = work.gates.reduce((sum, g) => sum + g.n, 0);
   const rows = work.chute.map(([d, a, b]) => [d, a + work.len / 2, b + work.len / 2]);
   const [[, a, b]] = rows;
   const sill = work.sill ? fit.level(work.sill) : fit.down + 2.5;
+  const path = [];
   let y = sill;
-  const middle = (a + b) / 2;
-  const path = rows.flatMap((r, i) => {
-    const next = rows[i + 1];
-    const steps = next ? ceil((next[0] - r[0]) / 14) : 1;
-    return Array.from({ length: steps }, (_, k) => {
-      const t = k / steps;
-      const d = next ? r[0] + (next[0] - r[0]) * t : r[0];
-      y = min(y, max(fit.ground((r[1] + r[2]) / 2, d) + 1.1, y - 6));
-      return [d, y];
-    });
-  });
-  const last = rows.at(-1);
-  const w = (b - a) / n;
-  const [g] = work.gates;
-  return {
-    narrow: (last[2] - last[1]) / (b - a),
-    drift: (last[1] + last[2]) / 2 - middle,
-    outlets: Array.from({ length: n }, (_, i) => ({ s: a + (i + .5) * w, w: w - 2, full: g.h ?? 8, h: g.h ?? 8, sill, d: 0, path, kind: null })),
+  const add = (d, p, q) => {
+    y = min(y, max(fit.ground((p + q) / 2, d) + 1.1, y - 6));
+    path.push([d, y, (p + q - a - b) / 2, (q - p) / (b - a)]);
   };
+  for (let i = 0; i + 1 < rows.length; i++) {
+    const [r, next] = [rows[i], rows[i + 1]];
+    const steps = ceil((next[0] - r[0]) / 14);
+    for (let k = 0; k < steps; k++) add(...r.map((v, j) => v + (next[j] - v) * k / steps));
+  }
+  add(...rows.at(-1));
+  const [{ h = 8 }] = work.gates;
+  const n = work.gates.reduce((sum, g) => sum + g.n, 0);
+  const w = (b - a) / n;
+  return { outlets: Array.from({ length: n }, (_, i) => ({ s: a + (i + .5) * w, w: w - 2, full: h, h, sill, d: 0, path, kind: null })) };
 }
 
 function* dam(S, ctx) {
   const { fit, axis, work } = ctx;
   if (work.body) return bays(ctx);
+  ctx.rock = concrete[work.type] ? null : rockFace(fit, axis, work.type);
+  ctx.body = concrete[work.type] || work.type === 'composite' ? wallFace(fit, axis) : null;
   if (concrete[work.type]) return { outlets: yield* gravity(S, ctx) };
   if (work.type === 'composite') {
     ctx.from = axis.L * .45;
     yield* embankment(S, { ...ctx, from: 0, to: ctx.from });
-    return { outlets: yield* gravity(S, ctx), rock: [0, ctx.from] };
+    return { outlets: yield* gravity(S, ctx), stretch: [0, ctx.from] };
   }
   yield* embankment(S, ctx);
-  if (work.spill === 'none') return { outlets: [], rock: [0, axis.L] };
-  return { outlets: yield* chute(S, ctx), narrow: .8, rock: [0, axis.L] };
+  if (work.spill === 'none') return { outlets: [], stretch: [0, axis.L] };
+  return { outlets: yield* chute(S, ctx), stretch: [0, axis.L] };
 }
 
 /** The power house with its yard and the intake tower of a dam. Returns footprints and the mouth of the tailrace */
-function* surroundings(S, { fit, axis, work, half }, outlets) {
+function* surroundings(S, { fit, axis, work, rock, body }, outlets) {
   const blocks = [];
   let tail = null;
   if (work.mw >= 1) {
     const [w, l, h] = hallSize(work.mw);
     const taken = outlets.length ? [[outlets[0].s - outlets[0].w - 6, outlets.at(-1).s + outlets.at(-1).w + 6]] : [];
-    const foot = half + (fit.crest - fit.down) * (concrete[work.type] ? .85 : 1.9);
-    const at = hallPlace(fit, axis, w, l, taken, [foot + 6, foot + 22, foot + 45, foot + 75]);
+    const at = hallPlace(fit, axis, w, l, taken, (body || rock).toe);
     if (at) {
       powerHouse(S, axis, at, w, l, h);
       if (work.mw > 10) switchyard(S, axis, at, w, work.mw > 100 ? 3 : 2);
@@ -86,11 +82,11 @@ function* surroundings(S, { fit, axis, work, half }, outlets) {
 }
 
 /** Footprint of a concrete body for walkers: strips along the crest */
-function wallBlocks(fit, axis, from = 0) {
+function wallBlocks(fit, axis, body, from = 0) {
   const n = ceil((axis.L - from) / 40);
-  const deep = min(60, (fit.crest - fit.down) * .7);
   return Array.from({ length: n }, (_, i) => {
     const [a, b] = [from + (axis.L - from) * i / n, from + (axis.L - from) * (i + 1) / n];
+    const deep = max(WALL + 1, min(body.toe(a), body.toe(b)));
     return { pts: [axis.world(a, WALL), axis.world(b, WALL), axis.world(b, deep), axis.world(a, deep)], top: fit.crest - 4 };
   });
 }
@@ -126,11 +122,11 @@ export function* build(ctx) {
   } else {
     made = yield* dam(S, ctx);
     if (!work.body) {
-      yield* crestTop(S, { ...ctx, half });
+      yield* crestTop(S, { ...ctx, half, from: 0 });
       if (fit.road === null) ways = walkway(fit, axis, half);
-      blocks = made.rock ? slopeBlocks(fit, axis, work, ...made.rock) : [];
-      if (concrete[work.type] || work.type === 'composite') blocks.push(...wallBlocks(fit, axis, ctx.from));
-      const more = yield* surroundings(S, { ...ctx, half }, made.outlets);
+      blocks = made.stretch ? slopeBlocks(fit, axis, ctx.rock, ...made.stretch) : [];
+      if (concrete[work.type] || work.type === 'composite') blocks.push(...wallBlocks(fit, axis, ctx.body, ctx.from));
+      const more = yield* surroundings(S, ctx, made.outlets);
       blocks.push(...more.blocks);
       ({ tail } = more);
     }
@@ -139,7 +135,7 @@ export function* build(ctx) {
   yield;
   const { outlets } = made;
   const flow = flowOf(axis, {
-    outlets, river, y, narrow: made.narrow, drift: made.drift, down: river ? y : fit.down,
+    outlets, river, y, down: river ? y : fit.down,
     pool: (x, z) => max(river ? y : -Infinity, env.H(x + axis.mid[0], z + axis.mid[1])) + .12,
     steady: river && !work.open ? made.plan.fixed : [],
   });

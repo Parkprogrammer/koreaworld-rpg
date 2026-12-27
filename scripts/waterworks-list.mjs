@@ -19,7 +19,7 @@ function save(file, text) {
 let list = fs.readFileSync(LIST, 'utf8');
 for (const file of ['dams', 'weirs', 'barrages']) {
   const rows = works(file).map(w => `    ['${w.id}', ${w.at[0]}, ${w.at[1]}, ${wakeOf(w)}],`).join('\n');
-  list = list.replace(new RegExp(`(\\n  ${file}: \\[)[^]*?(\\n  )?\\],`), `$1\n${rows}\n  ],`);
+  list = list.replace(new RegExp(`(\\n  ${file}: \\[)[^]*?\\n  \\],`), `$1\n${rows}\n  ],`);
 }
 save(LIST, list);
 

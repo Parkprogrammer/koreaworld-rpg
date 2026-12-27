@@ -15,8 +15,7 @@ export function facts(work) {
   else if (high) add('{t}, 높이 {h} m, 길이 {l} m', { t: body, h: high, l: number(len) });
   else add('{t}, 길이 {l} m', { t: body, l: number(len) });
   add('{y}년 준공', { y: year });
-  if (vol >= 100) add('총저수용량 {v}억 m³', { v: Math.round(vol / 10) / 10 });
-  else add('총저수용량 {v}만 m³', { v: vol && number(Math.round(vol * 100)) });
+  add('총저수용량 {v}백만 m³', { v: vol && number(vol) });
   add('댐마루 해발 {e} m', { e: crest });
   add('계획홍수위 해발 {e} m', { e: flood });
   add(type === 'weir' ? '관리수위 해발 {e} m' : '상시만수위 해발 {e} m', { e: full });

@@ -19,17 +19,16 @@ export function createFlow() {
   };
   return {
     get empty() { return !index.length; },
-    /** water on a path of [d, y] between s - w/2 and s + w/2. narrow: share of the width left at the foot, drift: metres it has gone aside by then */
-    sheet(axis, { s, w, path, slot, kind = 0, centre = s, narrow = 1, drift = 0 }) {
+    /** water on a path between s - w/2 and s + w/2. A point of the path: metres downstream, height, and where a chute turns or narrows how far its middle has
+     *  gone aside and the share of its width that is left. centre: the middle of the whole row of gates */
+    sheet(axis, { s, w, path, slot, kind = 0, centre = s }) {
       const first = p.length / 3;
       const cols = max(1, min(4, ceil(w / 14)));
       let run = 0;
-      path.forEach(([d, y], i) => {
+      path.forEach(([d, y, aside = 0, share = 1], i) => {
         if (i) run += hypot(d - path[i - 1][0], y - path[i - 1][1]);
-        const t = min(1, i / path.length * 2);
-  
         for (let j = 0; j <= cols; j++) {
-          const o = (s - centre + (j / cols - .5) * w) * (1 + (narrow - 1) * t) + drift * t;
+          const o = (s - centre + (j / cols - .5) * w) * share + aside;
           const [x, z] = axis.local(centre + o, d);
           corner(x, y, z, [kind, o + centre, run, slot]);
         }
@@ -70,16 +69,17 @@ export function createFlow() {
 }
 
 /** Water of every outlet: the sheet, the foam and the spray. pool(x, z): height of the water or ground below. steady: stretches [from, to] of a fixed sill */
-export function flowOf(axis, { outlets, down, pool, river, steady = [], y = 0, narrow = 1, drift = 0 }) {
+export function flowOf(axis, { outlets, down, pool, river, steady = [], y = 0 }) {
   const F = createFlow();
   const centre = outlets.length ? (outlets[0].s + outlets.at(-1).s) / 2 : 0;
   outlets.forEach((o, slot) => {
-    const [d, foot] = o.path.at(-1);
+    const [d, foot, aside = 0, share = 1] = o.path.at(-1);
     const fall = o.sill - foot;
-    const at = centre + (o.s - centre) * narrow + drift;
-    F.sheet(axis, { s: o.s, w: o.w, path: o.path, slot, centre, narrow, drift });
-    F.foam(axis, pool, { s: at, w: o.w * 1.1 * narrow, d: d - 1, down: river ? 45 : min(150, 40 + fall * 1.6), slot });
-    F.spray(axis, max(down, foot - 1), { s: at, w: o.w * narrow, d: d + 2, h: river ? 3.2 : min(38, 5 + fall * .4), slot });
+    const s = centre + (o.s - centre) * share + aside;
+    const w = o.w * share;
+    F.sheet(axis, { s: o.s, w: o.w, path: o.path, slot, centre });
+    F.foam(axis, pool, { s, w: w * 1.1, d: d - 1, down: river ? 45 : min(150, 40 + fall * 1.6), slot });
+    F.spray(axis, max(down, foot - 1), { s, w, d: d + 2, h: river ? 3.2 : min(38, 5 + fall * .4), slot });
   });
   for (const [a, b] of steady) {
     const n = ceil((b - a) / 60);

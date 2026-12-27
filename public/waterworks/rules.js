@@ -5,7 +5,7 @@
 //     (korea.kr policyBriefingView 156507337; 보 관리규정, articles 9 and 16); a weir opens its gates when the water passes the upper limit
 //   run of the river dams open every rainy spell while the large lakes hold the water back for years: Hwacheon once in three years, Andong after seventeen
 //     (energy-news.co.kr 71950, ynenews.kr 10079)
-//   gates of the Geum and Yeongsan weirs have stood open since 2017 and 2018 (newsis.com NISX20181004_0000433378)
+//   the weirs of the Geum and Yeongsan stand open for years or from June to October against algae: sources in public/data/waterworks/weirs.json
 // ESTIMATED: every share, chance and delay below. The game has no gauge of the rivers: rain over the player stands for rain over the basin. It is a model, not the
 //   state of a real dam today, and the three hours of the notice pass in NOTICE seconds.
 import { hash } from '../nature/kit.js';
@@ -27,6 +27,7 @@ export function rainOf(mode) {
 /** Share of the gates' full opening that the operator wants now, 0 to 1. key: number of the day */
 export function wanted(work, { rain, month, date, key, seed, ebb = 0 }) {
   if (work.open) return 1;
+  if (work.openFrom && month * 100 + date >= work.openFrom[0] && month * 100 + date <= work.openFrom[1]) return 1;
   if (work.type === 'barrage') return ebb > 0 ? clamp(.25 + ebb * .3 + rain * .4, 0, 1) : 0; // out at low tide, shut against the sea
   const flood = inFloodSeason({ month, date });
   if (work.type === 'weir') return rain >= 1 || rain && flood ? .3 + .6 * rain * (flood ? 1 : .6) : 0;

@@ -7,11 +7,10 @@ const { max, min, abs } = Math;
 const median = a => a.sort((x, y) => x - y)[a.length >> 1];
 const SPAN = [.2, .35, .5, .65, .8];
 
+/** Highest regular water of a work, 0 where no level is known */
+const regular = ({ full, limit, flood }) => full ?? limit ?? (flood ? flood - 2 : 0);
 /** Metres between the highest regular water and the crest. ESTIMATED 5 m where no pair of levels is known */
-export function freeboard({ crest, full, limit, flood }) {
-  const water = full ?? limit ?? (flood && flood - 2);
-  return crest && water ? crest - water : 5;
-}
+export const freeboard = work => (work.crest && regular(work) ? work.crest - regular(work) : 5);
 
 /** Level of the water on one side, or null. near, far: metres from the axis */
 export function waterLevel(axis, H, cover, side, near, far, step = 15) {
@@ -36,8 +35,9 @@ export function fitWork(work, axis, { H, cover, deck }) {
   const road = deck?.(axis) ?? null; // height of a mapped road along the crest
   const crest = road ?? (surveyed ? work.crest : max(up + freeboard(work), ridge + .5));
   /** game height of a documented elevation */
-  const level = el => crest + el - (work.crest ?? (work.full ?? work.flood ?? 0) + freeboard(work));
-  return { ground, up, down: min(down, up), crest, road, surveyed, level };
+  const level = el => crest + el - (work.crest ?? regular(work) + freeboard(work));
+  const water = crest - freeboard(work); // the highest regular water, up to which the gates close
+  return { ground, up, down: min(down, up), crest, road, surveyed, level, water };
 }
 
 /** Whether the ground under the work has changed since it was measured: finer tiles have come in */

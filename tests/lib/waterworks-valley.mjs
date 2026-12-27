@@ -8,9 +8,10 @@ export function valley(work, axis, { young = false } = {}) {
   const bed = river ? 20 : crest - high + 6;
   const half = axis.L / 2;
   const at = (x, z) => { const p = axis.find(x, z); return [p.s - half, p.d]; };
-  const hill = u => { const t = Math.abs(u) / half; return river ? (t > 1 ? bed + 6 : bed) : bed + (crest + 4 - bed) * Math.max(0, (t - .18) / .82) ** 1.25; };
+  const flat = work.use === 'run' ? .8 : .18; // a run of the river dam closes a broad flat valley
+  const hill = u => { const t = Math.abs(u) / half; return river ? (t > 1 ? bed + 6 : bed) : bed + (crest + 4 - bed) * Math.max(0, (t - flat) / (1 - flat)) ** 1.25; };
   const ridge = d => (young || river ? -1e9 : crest - 10 - Math.max(0, Math.abs(d) - 12) * .42);
-  const wet = (u, d) => (river ? Math.abs(u) < half - 4 : d < 0 ? hill(u) < lake : Math.abs(u) < half * .16 && d > high * 1.2);
+  const wet = (u, d) => (river ? Math.abs(u) < half - 4 : d < 0 ? hill(u) < lake : Math.abs(u) < half * (flat - .02) && d > high * 1.2);
   const H = (x, z) => {
     const [u, d] = at(x, z);
     if (river) return hill(u);
