@@ -36,7 +36,9 @@ export function gateDisplays(T,root,stand,pt,field) {
   root.add(screen);
   stand.screen=screen;
 
-  let last;
+  // The scanner and barrier move every frame. The canvas usually changes
+  // just once a second. Compare scalars rather than joining a key per tick.
+  const last={};
   const tr=s=>globalThis.__i18n?.tr?.(s)??s;
   const green='#65f3c1',amber='#ffd267';
   const label=(text,x,y,size,color,width=700)=>{
@@ -52,9 +54,17 @@ export function gateDisplays(T,root,stand,pt,field) {
     stand.barrier.visible=!open;
     const {t}=stand,step=Math.min(10,Math.floor(checking/scanSeconds*10));
     const english=document.documentElement?.lang==='en';
-    const key=[english,run.slot,run.left,screened,step,open,run.gate,run.next,boarded,exit,manual,occupied,incoming].join('/');
-    if(last===key)return;
-    last=key;
+    if(last.english===english && last.slot===run.slot && last.left===run.left &&
+       last.screened===screened && last.step===step && last.open===open &&
+       last.gate===run.gate && last.next===run.next && last.boarded===boarded &&
+       last.exit===exit && last.manual===manual && last.occupied===occupied &&
+       last.incoming===incoming && last.number===run.number && last.to===run.dest?.code &&
+       last.time===run.time)return;
+    last.english=english;last.slot=run.slot;last.left=run.left;
+    last.screened=screened;last.step=step;last.open=open;
+    last.gate=run.gate;last.next=run.next;last.boarded=boarded;
+    last.exit=exit;last.manual=manual;last.occupied=occupied;last.incoming=incoming;
+    last.number=run.number;last.to=run.dest?.code;last.time=run.time;
     if(!run.hub && !boarded && !exit && run.elapsed>=closes) {
       const next=schedule(field,t,(run.start+period)*1000);
       run={...next,next:run.next};

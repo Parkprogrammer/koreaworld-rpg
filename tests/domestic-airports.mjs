@@ -192,6 +192,17 @@ function checkGate(a,model,s) {
   assert.ok(schedule(a,t,ms).open);
   const numbers=[0,1,2].map(i=>schedule(a,t,ms+i*period*1000).number);
   assert.ok(displays.some(rows=>[...rows.values()].join()===numbers.join()),'board follows the service clock');
+  const texture=s.screen.material.map;
+  const unchanged=texture.version;
+  for(let i=0;i<10;i++)gate.update(p);
+  assert.equal(texture.version,unchanged,'stationary countdown does not upload the canvas again');
+  const live=schedule(a,t,ms);
+  const flags={screened:true,checking:3,open:true,boarded:false,exit:false};
+  s.status(live,flags);
+  const beforeCorrection=texture.version;
+  s.status({...live,number:'KO9001'},flags);
+  assert.ok(texture.version>beforeCorrection,'a corrected flight in the same slot updates immediately');
+  gate.update(p);
   move(0,-35);move(6,0);
   assert.ok(at()[0]-t.door<=1.050001,'stay inside the bridge');
   use();assert.equal(st.mode,'walk');
