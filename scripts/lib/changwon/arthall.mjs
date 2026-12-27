@@ -94,21 +94,27 @@ function lightPlaza(prim) {
       if(i<112) {
         const z=(v-.02)*88-21;
         let warm=0;
-        for(const [u,t] of plan.doors)warm+=.36*Math.exp(-((x-u)**2/10+(z-t-1.75)**2/3.75));
-        for(const [u,t] of plan.poles)warm+=.41*Math.exp(-((x-u)**2+(z-t)**2)/14);
+        for(const [u,t] of plan.doors)warm+=.66*Math.exp(-((x-u)**2/12+(z-t-1.75)**2/6.7));
+        for(const [u,t] of plan.poles)warm+=.58*Math.exp(-((x-u)**2+(z-t)**2)/18);
         const glow=.079*Math.exp(-((x+44.6)**2/171+(z-3.5)**2/530));
         rgba=encode(warm+glow,255,229,165);
         rgba[1]=Math.min(255,rgba[1]+Math.round(glow*490));
       } else if(i<240) {
         const h=v*25.5, u=(i-114)*.52-32;
         const edge=.35+.65*Math.sin((u+2.7)*1.375)**8;
-        const f=.036+.119*edge*Math.exp(-Math.abs(h-8)/4)+.067*Math.exp(-Math.abs(h-16)/3);
-        rgba=h<5 ? encode(.065+.13*edge,215,222,205) : encode(f,152,193,225);
+        // Warm light behind the three banks of doors falls away at
+        // each mullion. Preserve cooler reflections along the curved
+        // upper glass, with a thin band of light at the gallery floor.
+        const low=.07+.25*edge*Math.exp(-Math.abs(h-8)/4);
+        const ribbon=.19*Math.exp(-Math.abs(h-16)/1.8);
+        const bay=Math.min(1,plan.doors.reduce((n,[x])=>n+Math.exp(-((x-u)**2)/11),0));
+        rgba=h<5 ? encode(.11+bay*(.39+.24*edge),255,222,176)
+          : encode(low+ribbon,153,197,225);
       } else if(i<=241) {
-        const f=.012+.13*(Math.exp(-v*5)+Math.exp((v-1)*5));
+        const f=.025+.27*(Math.exp(-v*5)+Math.exp((v-1)*5));
         rgba=encode(f,254,228,199);
       } else if(i===244 || i===245) {
-        rgba=encode(.056+.195*Math.exp(-v*5),245,223,185);
+        rgba=encode(.066+.32*Math.exp(-v*5),245,223,185);
       } else rgba=old.subarray(4*k,4*k+4);
       atlas.data.set(rgba,4*(i+256*j));
     }

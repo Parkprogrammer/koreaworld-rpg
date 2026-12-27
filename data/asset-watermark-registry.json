@@ -18925,8 +18925,8 @@
     {
       "path": "models/heroes/culture-changwon-seongsan.glb",
       "watermarkId": "models/heroes/culture-changwon-seongsan.glb",
-      "sha256": "612eeacf595ceac05fc98bf35fd9941d3c205e1d94285aace93bceca1696aa51",
-      "bytes": 475056,
+      "sha256": "5e53af9f8370dc167f410d2c5e7830fc543942705b71b61ff0f20bd54c7384c0",
+      "bytes": 478504,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -19053,8 +19053,8 @@
     {
       "path": "models/heroes/culture-pohang-hall.glb",
       "watermarkId": "models/heroes/culture-pohang-hall.glb",
-      "sha256": "328bdc2790dc2f11849fc08c4f4b045e741f863eab1fd9b80a6bd117ccf6d722",
-      "bytes": 450308,
+      "sha256": "9dea1593b38e4b484cbf737a88ad1593ba800bd051f86c7b6c38a82ace79ac0e",
+      "bytes": 450408,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -32286,8 +32286,8 @@
     {
       "path": "models/heroes/gwangyang-jeonnam-art-museum.glb",
       "watermarkId": "models/heroes/gwangyang-jeonnam-art-museum.glb",
-      "sha256": "7a7cc6a631f394c7dfa7bd4325a5e40ce9cb1ab2cbe669b0e114e42cff175762",
-      "bytes": 435920,
+      "sha256": "c405d8196f3f41c00eb0233a27267bc63635b61a51639e964eb8f266c3efe49c",
+      "bytes": 460484,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,

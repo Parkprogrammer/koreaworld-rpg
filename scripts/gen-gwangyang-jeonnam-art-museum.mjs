@@ -13,6 +13,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import { weldPrimitive } from '@gltf-transform/functions';
+import { PNG } from 'pngjs';
 import { oneDraw } from './lib/one-draw.mjs';
 import { markHeritageGlb } from './lib/heritage-watermark.mjs';
 import { GLOW, addBox, addPolyFrustum, addQuad, addStrut, hexToLinear, jitter, panel, shade, startModel, wallFrame } from './lib/honam-kit.mjs';
@@ -137,6 +138,104 @@ const mesh = output.split('\n').find(line => line.startsWith('MuseumGeometry '))
 if (!mesh) throw Error('Museum lobby and approach geometry missing');
 const authored = JSON.parse(mesh.slice('MuseumGeometry '.length));
 
+// Bake the pools of the existing lights. The museum photos show the strip
+// lights, screens, mint glass and timber stairs. Night levels are estimates.
+// Keep the 8x1 finish map. A strip of the night map behind each finish gives
+// us room for smoothly filtered light without a second UV set or new faces.
+function bakeFoyer(p, step, finishes) {
+  const material = p.getMaterial(), light = material.getEmissiveTexture();
+  const palette = PNG.sync.read(Buffer.from(light.getImage()));
+  if (palette.width !== 8 || palette.height !== 1) throw Error('Changed museum finishes');
+  const atlas = new PNG({width:256, height:256}), free = Array(8).fill(3);
+  const pixel = (u,v,rgb) => atlas.data.set([...rgb.map(c=>Math.max(0,Math.min(255,Math.round(c)))),255],4*(u+v*256));
+  for (let i=0; i<256; i++) {
+    const k = 4*Math.floor(i/32);
+    pixel(i,0,palette.data.slice(k,k+3));
+  }
+  // U stays inside its finish, V follows the long axis of each surface.
+  // Leave a texel either side of every patch, even after byte quantisation.
+  function patch(finish, length, a,b,c,d, paint) {
+    const k=finishes.indexOf(finish), u=k*32+2, v=free[k];
+    if(k<0 || v+length>=255) throw Error('Night atlas overflow '+finish);
+    free[k]+=length+3;
+    for(let i=-1;i<=length;i++) for(let j=-1;j<=28;j++)
+      pixel(u+j,v+i,paint(a+(b-a)*i/(length-1),c+(d-c)*j/27));
+    const unit=x=>Math.min(1,Math.max(0,x));
+    return (x,y)=>[u+Math.round(27*unit((y-c)/(d-c))),v+Math.round((length-1)*unit((x-a)/(b-a)))];
+  }
+  const warm=t=>[t,.85*t,.64*t], aqua=t=>[.63*t,.96*t,t];
+  const beam=(d,r=1)=>Math.exp(-((d/r)**2));
+  const repeat=(x,p)=>x-p*Math.round(x/p);
+  const inside=x=>beam(x+16.4,3.54);
+  const bars=x=>beam(repeat(x+19.22,3),1.18);
+  const lamps=z=>beam(z-8.5,.61)+beam(z-10.3,.68)+beam(z-12.65,.68);
+  const jamb=z=>beam(z-8.5,.97)+beam(z-10.3,.93)+beam(z-12.65,.93);
+  const floor=patch(0,172,-X,X,-3,25,(x,z)=>{
+    const lobby=(24+38*bars(x))*beam(z-.76,3.15);
+    const entry=inside(x)*(112*beam(z-12,4)+78*beam(z-17,4.9)+64*beam(z-6,4.4));
+    const edge=51*beam(z-14.05,1.4);
+    const steps=65*beam(x+8,2.4)*beam(z-3.84,1.75);
+    const pole=82*Math.max(...[[-21.7,21],[-12.4,15.35],[1.9,17.18],[15.8,15.1],[32,15.2]]
+      .map(([u,v])=>beam(x-u,1.3)*beam(z-v,1.3)));
+    return warm(lobby+entry+edge+steps+pole);
+  });
+  const soffit=patch(0,54,-21,15.1,-2.71,1.68,(x,z)=>warm(36+145*bars(x)*beam(z-.73,.58)));
+  const stone=patch(0,12,-31,-25.4,0,3.2,(x,h)=>warm(44+104*beam(h-.23,2.1)*beam(x+28.2,3.67)));
+  const frontWash=patch(1,131,-X,X,0,T-F,(x,h)=>{
+    const left=x<-21, a=left ? -43 : x<15.1 ? -11 : 17.4;
+    const light=(.5+.5*beam(repeat(x-a-1.35,3.14),1.13))*beam(h-.36,2.95);
+    const t=19+90*light+25*beam(x+16.4,7)*beam(h-3,5);
+    return [t*.46,t*(left ? .67 : .82),t];
+  });
+  const windows=patch(1,52,-21,15.1,0,3.5,(x,h)=>aqua(45+48*h/3.5+84*bars(x)*beam(h-3.4,1.37)));
+  const leaf=patch(1,22,...E,0,2.43,(x,h)=>aqua(46+24*h+61*beam(h-2.42,.63)*beam(repeat(x+16.4,2.21),.88)));
+  const glass=mat=>patch(mat,24,-21,-11,0,T-F,(x,h)=>{
+    const t=49+104*beam(h-3.8,3.92)+23*beam(h-12,2.24);
+    return [.58*t+36*beam(h-3.8,1.81),.90*t,t];
+  });
+  const recess=[null,glass(1),glass(2)];
+  const name=patch(2,4,0,1,0,1,()=>[255,241,206]);
+  const canopy=patch(3,30,...E,RZ,cz,(x,z)=>warm(37+142*lamps(z)*beam(repeat(x+16.4,2.21),.95)+68*beam(cz-z,.46)));
+  const wall=patch(3,36,RZ,cz,0,3,(z,h)=>warm(33+89*jamb(z)*beam(3-h,1.94)+101*beam(cz-z,.55)));
+  const trim=patch(3,22,...E,0,3,(x,h)=>warm(62+46*h/3+42*beam(h-2.54,.54)));
+  const panel=patch(3,28,...E,3.09,3.77,(x,h)=>warm(25+60*beam(h-3.09,.34)*beam(repeat(x+19.3,1.13),.42)));
+  const lift=patch(3,16,-18,-11,0,2.53,(x,h)=>warm(37+84*beam(h-2.54,1.3)));
+  const oak=patch(7,46,-8,10.45,2.65,5.05,(x,z)=>warm(82+33*bars(x)+69*beam(Math.abs(z-3.85)-1.08,.46)));
+  // Assign the existing welded vertices. A triangle may not straddle two
+  // patches, as an interpolated UV could then sample an unrelated light.
+  const uv=p.getAttribute('TEXCOORD_0').getArray(), pos=p.getAttribute('POSITION').getArray();
+  const n=p.getAttribute('NORMAL').getArray(), col=p.getAttribute('COLOR_0').getArray();
+  const chart=[];
+  for(let i=0;i<pos.length/3;i++) {
+    const m=finishes[uv[2*i]>>5], x=pos[3*i]*step, h=pos[3*i+1]*step-F, z=pos[3*i+2]*step;
+    const ny=n[3*i+1], nz=n[3*i+2];
+    let target=null, a=x, b=h;
+    // Include the two cool grey slabs (G = R + 2), leave the dark joints unlit.
+    if(m===0 && ny>124 && h<.09 && h>-.03 && col[3*i]+2>=col[3*i+1]) { target=floor; b=z; }
+    else if(m===0 && ny<-124 && z<1.7 && h>3 && h<13) { target=soffit; b=z; }
+    else if(m===0 && nz>125 && Math.abs(z-22.45)<.004) target=stone;
+    else if(m===1 && ny>35 && nz>113) target=frontWash;
+    else if(m===1 && Math.abs(z+2.68)<.004) target=windows;
+    else if(m===1 && (Math.abs(z-11.55)<.002 || Math.abs(z-11.68)<.002)) target=leaf;
+    else if((m===1 || m===2) && Math.abs(z-RZ)<.04 && nz>125 && x<-10.9) target=recess[m];
+    else if(m===2 && z>cz+.015 && x>E[0] && x<E[1]) target=name;
+    else if(m===3 && ny<-125 && Math.abs(h-3)<.002) { target=canopy; b=z; }
+    else if(m===3 && Math.abs(z-cz-.009)<.002 && nz>125) target=panel;
+    else if(m===3 && Math.abs(z+2.53)<.003) target=lift;
+    else if(m===3 && z>=RZ-.002 && z<=cz+.1 && x>=E[0]-.002 && x<=E[1]+.002 && h<=3.86 && ny<125) {
+      if(Math.abs(n[3*i])>125 && (Math.abs(x+19.85)<.002 || Math.abs(x+12.82)<.002)) {target=wall; a=z;}
+      else target=trim;
+    } else if(m===7 && ny>125 && z>2.64 && z<5.06) { target=oak; b=z; }
+    chart.push(target);
+    uv.set(target ? target(a,b) : [uv[2*i],0],2*i);
+  }
+  const index=p.getIndices().getArray();
+  for(let i=0;i<index.length;i+=3) if(chart[index[i]]!==chart[index[i+1]] || chart[index[i]]!==chart[index[i+2]])
+    throw Error('Mixed night patches '+i/3);
+  light.setImage(PNG.sync.write(atlas));
+  material.getEmissiveTextureInfo().setMagFilter(9729).setMinFilter(9729);
+}
+
 // One material for all finishes, one index prefix for distant views.
 // Quantize after Blender and the original facade share one metre grid.
 async function exportMuseum() {
@@ -173,6 +272,7 @@ async function exportMuseum() {
       if (!tier) standard+=clean.length;
     }
   }
+  const finishes=[...new Set(doc.getRoot().listNodes().map(n=>materials.indexOf(n.getMesh().listPrimitives()[0].getMaterial())))];
   const parts=doc.getRoot().listAccessors();
   if(!oneDraw(doc))throw Error('Expected a single museum material');
   for(const a of parts)a.dispose();
@@ -187,6 +287,7 @@ async function exportMuseum() {
   for(const a of [uv,tint])a.setArray(Uint8Array.from(a.getArray(),v=>Math.round(v*255))).setNormalized(true);
   node.setScale([step,step,step]).setExtras({standardCount:standard,detailWithin:216,everyDevice:true});
   weldPrimitive(p,{overwrite:true});
+  bakeFoyer(p,step,finishes);
   if(p.getIndices().getCount()!==full)throw Error('Lost museum faces at quantization');
   if(p.getAttribute('POSITION').getCount()<65535)p.getIndices().setArray(new Uint16Array(p.getIndices().getArray()));
   if (full>3*10939) throw Error('Museum triangle budget exceeded');

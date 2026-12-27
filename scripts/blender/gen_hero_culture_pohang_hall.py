@@ -210,7 +210,7 @@ def doors(x):
             wall(G,u-.057,u+.057,.73,3.35,37.984,BLUE)
         for i,a,b in cells(-2.14,2.14,4):
             lit=i in (1,2)
-            wall(W if lit else G,a,b,.49,2.89,37.84,['334652','3d5962','71909a','668595'])
+            wall(W if lit else upper,a,b,.49,2.89,37.84,['334652','3d5962','71909a','668595'])
             # A second reflection and the vertical stiles behind the doors.
             wall(G,a+.07,b-.06,.61,1.08,37.865,['243341','283740','3d5157','43555a'])
             wall(D if lit else W,a+.076,b-.07,2.35,2.75,37.874,'79908b')
@@ -239,7 +239,7 @@ def north_portico():
     wall(K,-12.25,12.25,-5,.52,F,FOOT)
     panel(-12.25,12.25,10.62,11.97,F,2,3.04)
     for j,l,r in cells(-12.25,12.25,14):
-        wall(G,l,r,.5,10.62,F,[BLUE,BLUE,GLAZE,GLAZE])
+        wall(sky,l,r,.5,10.62,F,[BLUE,BLUE,GLAZE,GLAZE])
         M.box(l-.051,l+.051,.47,10.61,F,F+.28,ALLOY,'ntb')
         if j in (1,2,5,8,11,12):
             wall(W,l+.06,r-.06,2.28,4.56,F+.054,'577374')
@@ -257,8 +257,8 @@ def north_portico():
         for y,h,d,col in ((5.15,5.48,.054,CAP),(5.48,5.67,.064,ALLOY),
                           (5.67,5.78,.079,GOLD),(10.44,10.57,.052,BRONZE),(10.57,11.14,.05,CAP)):
             band(M if col in (ALLOY,GOLD,BRONZE) else K,y,h,d,col)
-        band(G,5.78,7.15,0,['304f59','304f59','65838a','5b7c85'])
-        band(W if i in (5,6,7,8,11,12,13,14) else G,7.15,10.44,0,
+        band(upper if 4<=i<=15 else sky,5.78,7.15,0,['304f59','304f59','65838a','5b7c85'])
+        band(W if i in (5,6,7,8,11,12,13,14) else upper if i in (4,15) else sky,7.15,10.44,0,
              ['465967','415565','80a2af','799dba'])
         for h in (7.15,9.56):
             band(M,h,h+.061,.037,'414951')
@@ -274,7 +274,7 @@ def north_portico():
     for i,l,r in cells(-12.25,12.25,8):
         block(l,r,F,max(bend(l),bend(r))+.07,11.14,5.15)
     # Translucent green porch in the aerial, visible from the plaza.
-    K.box(-12.11,12.11,4.73,5.10,F,49.63,'d3d4cd','n',top='6f9d93')
+    reveal.box(-12.11,12.11,4.73,5.10,F,49.63,'d3d4cd','n',top='6f9d93')
     block(-12.11,12.11,F,49.72,5.1,4.52)
     for i,l,r in cells(-12.08,12.08,12):
         deck(T,l+.045,r-.045,39.0,49.49,5.125,'7eafaa')
@@ -290,7 +290,7 @@ def north_portico():
     for x in (-10.14,10.14):
         for z in (42.28,48.46):
             base=.49 if z<43 else .09
-            upright(K,x,z,.315,base,4.61,'c9cbc7',12)
+            upright(reveal,x,z,.315,base,4.61,'c9cbc7',12)
             K.post(x,z,.39,base,base+.36,'737776',12)
             for y in (1.63,3.27,4.23):
                 M.post(x,z,.326,y,y+.046,BRONZE,12,False)
@@ -302,7 +302,8 @@ def paving():
     # and two ramps at 6.75 percent down its sides.
     a,b=-16.1,16.1
     def slab(l,r,p,q,y):
-        K.box(l,r,-2,y,p,q,PAVE,'bn',foot=EDGING)
+        finish=spill if p==F else portico if y>.15 else stone if l>=-8.17 and r<=8.17 else K
+        finish.box(l,r,-2,y,p,q,PAVE,'bn',foot=EDGING)
         plate(l,r,p,q,y)
     slab(a,b,F,44.17,.49)
     # Keep the tread longer than a 10.5 m/s bicycle step at 20 Hz.
@@ -372,14 +373,14 @@ def outdoor():
                 M.box(t-.53,t+.53,1.23,1.37,.01,.14,ALLOY,'n')
         panel(-12,12,5.16,11.97,0,7,2.39)
         K.box(-12,12,5.16,5.34,-depth,0,JOINT,'tnwe')
-        wall(K,-12,12,.5,5.19,-depth,'b7754c')
+        wall(stage_wash,-12,12,.5,5.19,-depth,'b7754c')
         for side in (-1,1):
             x=side*12
             K.face([(x,.72,-depth),(x,.72,0),(x,5.16,0),(x,5.16,-depth)],'9d613e',(-side,0,0))
             K.box(x-.33,x+.33,.58,5.2,-.28,.41,MARBLE,'tb')
         # The brick returns flank an inset semicircular fan of brickwork.
         for a,b in ((-12,-8.38),(8.38,12)):
-            K.box(a,b,.75,5.16,-depth,-2.66,'b76f45','btn')
+            stall.box(a,b,.75,5.16,-depth,-2.66,'b76f45','btn')
             block(edge+2.66,edge+depth,centre+a,centre+b,5.16)
             wall(K,a,b,.78,.99,-2.635,'8a4528')
             m=(a+b)*.5
@@ -402,7 +403,7 @@ def outdoor():
         for j,a,b in cells(-11.74,11.74,8):
             m=(a+b)/2
             for u,v,f,g in ((a,m,.094,1.06),(m,b,1.06,.094)):
-                G.face([(u,7.46,f),(v,7.46,g),(v,10.31,g),(u,10.31,f)],
+                (upper if j in (1,2,5,6) else sky).face([(u,7.46,f),(v,7.46,g),(v,10.31,g),(u,10.31,f)],
                        [GLAZE,'507890','8db3c8','a3bfce'],FRONT)
                 M.box(u-.041,u+.041,7.32,10.39,f-.037,f+.047,ALLOY,'bt')
                 for h in (7.38,10.32):
@@ -413,7 +414,7 @@ def outdoor():
             for y,normal in ((7.4,(0,-1,0)),(10.31,UP)):
                 K.face([(a,y,0),(m,y,1.06),(b,y,0)],'aab3b3',normal)
         for x in (-7.22,7.22):
-            upright(K,x,.15,.356,.784,5.16,MARBLE,12)
+            upright(portico,x,.15,.356,.784,5.16,MARBLE,12)
             for y in (1.61,2.63,3.65,4.67):
                 M.post(x,.15,.366,y,y+.039,JOINT,12,False)
         # Slender members of the bright truss. Two rows of triangulated
@@ -437,7 +438,7 @@ def outdoor():
         bar((12.12,5.615,.075),(12.12,5.615,2.96))
         for j in range(5):
             L.box(-9.8+j*4,-9.1+j*4,5.065,5.173,-4.7,-4.46,'fac886','t')
-        K.box(-12.26,12.26,-2,.78,-depth,3.69,TEAL,'n',top='349f92')
+        stone.box(-12.26,12.26,-2,.78,-depth,3.69,TEAL,'n',top='349f92')
         # Side treads climb from the public lawn. The centre of the apron
         # remains uninterrupted, as in the foundation photograph.
         for sign in (-1,1):
@@ -482,19 +483,30 @@ def record():
 
 
 def build(path,data=None):
-    global K,G,W,L,D,M,T,R,rng
+    global K,G,W,L,D,M,T,R,rng,spill,portico,stone,stage_wash,upper,reveal,sky,stall
     rng=Random(1995)
     K=Kit('Warm granite',rough=.78,metal=.01,seed=1995)
     G=surface('Sky glass',.22,.35)
-    W=surface('Light behind the windows',.28,.26,(.065,.05,.029))
-    D=surface('Foyer glow',.31,.09,(.214,.148,.081))
+    W=surface('Light behind the windows',.28,.26,(.53,.375,.21))
+    D=surface('Foyer glow',.31,.09,(.79,.58,.325))
     L=surface('Canopy practicals',.36,.04,(.88,.602,.38))
     M=surface('Brushed steel',.48,.42)
-    T=surface('Tinted porch',.29,.23,(.029,.049,.047))
-    R=surface('Painted space truss',.57,.13)
+    T=surface('Tinted porch',.29,.23,(.056,.134,.126))
+    R=surface('Painted space truss',.57,.13,(.13,.025,.007))
+    # Bake reflected light into the other half of the 16-pixel palette.
+    # The three door bays light the top landing, then the top tread and
+    # apron receive successively less. The stage uses a dim working wash.
+    spill=surface('Lobby stone',.78,.01,(.123,.084,.048))
+    portico=surface('Top tread',.78,.01,(.082,.055,.039))
+    stone=surface('Apron',.78,.01,(.047,.033,.022))
+    stage_wash=surface('Stage brick',.78,.01,(.093,.034,.014))
+    upper=surface('Gallery windows',.22,.35,(.19,.118,.057))
+    reveal=surface('Canopy bounce',.78,.01,(.145,.103,.066))
+    sky=surface('Glazing reflection',.22,.35,(.016,.038,.069))
+    stall=surface('Wall return',.78,.01,(.032,.028,.024))
     coll.clear();view.clear();plat.clear()
     for step in (massing,north_portico,paving,outdoor):step()
-    for k in (K,G,W,L,D,M,T,R):k.matte.build()
+    for k in (K,G,W,L,D,M,T,R,spill,portico,stone,stage_wash,upper,reveal,sky,stall):k.matte.build()
     bpy.ops.export_scene.gltf(filepath=str(path),export_format='GLB',export_yup=True,
                               export_vertex_color='ACTIVE',export_all_vertex_colors=False,
                               export_texcoords=False,export_animations=False)
