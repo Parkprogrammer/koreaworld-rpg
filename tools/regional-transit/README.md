@@ -125,7 +125,7 @@ or the service date invalidate the checkpoint. See [transfer links](LINKS.md).
 
 ## 지자체 시간표 / Municipal timetables
 
-OSM 28개와 [지자체 133개 권역](cities-list.mjs)의 노선 변형 14,828개 중 12,070개는 정류장 순서가 추정이다.
+OSM 28개와 [지자체 134개 권역](cities-list.mjs)의 노선 변형 14,962개 중 12,070개는 정류장 순서가 추정이다.
 제주는 평일 시각 목록이 있는 360개만, 밀양의 휴일 노선 12개는 해당일에만 제공한다.
 구미 13번 1310 항목은 [운행 자료](https://www.data.go.kr/data/15179964/fileData.do)와
 [경유지 자료](https://www.data.go.kr/data/15049478/fileData.do)가 달라 제외했다.
@@ -140,6 +140,13 @@ OSM 28개와 [지자체 133개 권역](cities-list.mjs)의 노선 변형 14,828�
 지점 순번으로 정류장 순서를 복원하고 [양산시 출발 시각](https://www.data.go.kr/data/15160355/fileData.do)을
 적용한다. 하루 중 한 시간의 위치 기록만으로 운행 횟수를 추정한 노선은 울산 보충 자료에서 제외한다.
 
+인천은 [인천광역시 버스노선별 정류장 현황](https://www.data.go.kr/data/15048265/fileData.do)의
+정류장 순서와 [인천시 시내버스 노선현황](https://www.incheon.go.kr/traffic/TR060002/3084740)
+(2026년 7월 31일, 공공누리 제1유형) 등으로 134개 노선의 운행 자료를 만들었다.
+강화터미널, 영흥버스터미널, 영종역도 연결한다. 기존 OSM 노선과 기본 번호가 겹치거나
+시간이 추정된 노선, 문자 접두사와 접미사가 있는 노선은 보충 자료에서 제외했다.
+첫차와 막차 사이 출발 시각은 추정이다.
+
 Sejong and Wonju keep the OSM services. The municipal supplements add 105
 ordered variants after excluding 18 with overlapping numbers. Distinct agency
 IDs never establish a common platform. Ambiguous shelters have no shortcut.
@@ -147,7 +154,13 @@ Ulsan routes 414 and 1154 use the stop sequence reconstructed from the
 city's GPS observations and departure lists from Yangsan. This supplement
 excludes frequencies extrapolated from the single hour of GPS observations.
 
-The 133 selected municipal feeds supplement 28 OSM packs. Of 14,828 variants,
+The Incheon supplement adds 134 routes and 4,306 stops including Ganghwa,
+Yeongheung and Yeongjong. It uses Incheon Metropolitan City's ordered stops
+and July 31, 2026 service table (KOGL Type 1, sources linked above). It omits
+estimated feeds, nonnumeric labels and number families already served by OSM.
+Departures between the published bounds are estimates.
+
+The 134 selected municipal feeds supplement 28 OSM packs. Of 14,962 variants,
 12,070 have estimated stop order. See `sources` and `hubSources` in each pack.
 Adapted Wikipedia routes in Gangwon retain CC BY-SA 4.0 and OSM-derived stop
 and interchange data retain ODbL 1.0. See `coverage` for exclusions.
@@ -156,7 +169,8 @@ Jeju includes only the 360 variants with weekday lists. Miryang includes
 of the two sources above. Interpolated times are estimates. The game considers
 next-day service before 03:00 for searches starting at 21:00 or later.
 A 2 km margin around the 32 km cells covers the search diameter. The phone
-fetches only one of 16 lookup files, at most 30,232 bytes in this release.
+fetches only one of 16 lookup files, at most 28,287 bytes in this release.
+The KSB2 header distinguishes staggered grid pages from cached KSB1 pages.
 
 ```sh
 node tests/regional-city-hubs.mjs

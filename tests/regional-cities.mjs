@@ -26,6 +26,7 @@ const exclusions = {
 const complementary = {
   sejong: { primary: '세종', variants: 67, numbers: 61, excluded: 12 },
   wonju: { primary: '원주', variants: 38, numbers: 35, excluded: 6 },
+  incheon: { primary: '인천', variants: 134, numbers: 134, excluded: 76 },
   ulsan: { primary: '울산', variants: 2, numbers: 2, excluded: 3 }
 };
 for (const { primary } of Object.values(complementary)) {
@@ -65,6 +66,10 @@ for (const [region, slug, name] of cities) {
     assert.equal(new Set(pack.routes.map(r => r.id)).size, pack.routes.length);
   }
   const retained = city.routes.filter(r => {
+    if (slug === 'incheon') {
+      const digits = r.no.match(/^(\d+)(?:-\d+)?$/);
+      return digits && !r.est?.length && !baseline.routes.some(o => +o.name.match(/\d+/)[0] === +digits[1]);
+    }
     if (slug === 'ulsan') return ['195011540', '196004140'].includes(r.id);
     if (existing) return !existing.has(clean(r.no));
     if (slug === 'jeju') return typeof r.wd[2] !== 'number';
@@ -80,6 +85,23 @@ for (const [region, slug, name] of cities) {
     assert.equal(pack.coverage.selection, 'weekday-lists');
   } else if (complement) {
     const excluded = { existingNumber: complement.excluded };
+    if (slug === 'incheon') {
+      Object.assign(excluded, { estimatedService: 83, nonNumericLabel: 56, existingFamily: 6 });
+      assert.equal(pack.stops.length, 4306);
+      assert(pack.sources.some(s => s.date === '2026-07-31' && s.url.endsWith('/3084740')));
+      assert(pack.routes.every(r => !r.service.est && r.service.wd[2] > 0));
+      for (const [code, numbers] of [
+        ['ICB169000096', ['60-5', '70', '71', '801', '3000']],
+        ['ICB170000004', ['790']],
+        ['ICB361000566', ['203']]
+      ]) {
+        const index = pack.stops.findIndex(s => s.id === 'incheon-' + code);
+        assert(index >= 0);
+        const stop = pack.stops[index];
+        assert(!baseline.stops.some(s => Math.hypot((s.lat - stop.lat) * 110950, (s.lon - stop.lon) * 88237) < 60));
+        for (const no of numbers) assert(pack.routes.some(r => r.name === no && r.stops.includes(index)), no);
+      }
+    }
     if (slug === 'ulsan') {
       excluded.incompleteObservation = 207;
       assert.deepEqual(pack.routes.map(r => r.name), ['1154', '414']);

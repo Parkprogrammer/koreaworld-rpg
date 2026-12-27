@@ -64,6 +64,7 @@ export const cities = [
   ['gyeonggi-north', 'gapyeong', '가평'],
   ['gyeonggi-north', 'goyang', '고양'],
   ['gyeonggi-north', 'guri', '구리'],
+  ['gyeonggi-north', 'incheon', '인천 시내버스'],
   ['gyeonggi-north', 'pocheon', '포천'],
   ['gyeonggi-north', 'uijeongbu', '의정부'],
   ['gyeonggi-north', 'yangju', '양주'],
@@ -141,5 +142,6 @@ export const cities = [
 export const complements = new Map([
   ['chungcheong/sejong', '세종'],
   ['gangwon/wonju', '원주'],
+  ['gyeonggi-north/incheon', '인천'],
   ['gyeongnam/ulsan', '울산']
 ]);

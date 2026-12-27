@@ -2,7 +2,7 @@
 // records lets it find their service areas without loading route packs.
 // The compiler rejects colliding keys. Recheck the exact platform after
 // opening the selected area, since tiles and packs can update separately.
-export const FORMAT = 0x3142534b; // KSB1
+export const FORMAT = 0x3242534b; // KSB2, staggered lookup pages
 export const HEADER = 12, STRIDE = 5;
 
 export function lookupKey(text) {
@@ -74,7 +74,10 @@ export function attachBoards(local, regions, bytes) {
 export const LOCAL_RADIUS = 1000;
 export const PAGE_COUNT = 16;
 export function pageFor({ x, z }) {
-  return (Math.floor(x / 32000) & 3) + 4 * (Math.floor(z / 32000) & 3);
+  // Shift each row three pages west. The former 4 by 4 repetition put
+  // Incheon and several distant dense cells in the same download.
+  const column = Math.floor(x / 32000), row = Math.floor(z / 32000);
+  return (column - 3 * row) & (PAGE_COUNT - 1);
 }
 
 export function pagePath(page) {

@@ -33,6 +33,10 @@ function schedule(day) {
 const numberKey = value => clean(value).normalize('NFKC').toUpperCase()
   .replace(/\s+/g, '').replace(/[‐‑\u2013−]/g, '-').replace(/번$/, '');
 
+// Incheon labels branches with letters, prefixes and dashes. Exclude an
+// entire family when the baseline already includes one of those branches.
+const numberFamily = key => key.match(/\d+/)?.[0].replace(/^0+/, '');
+
 function existingService(region, slug) {
   const name = complements.get(region + '/' + slug);
   if (!name) return null;
@@ -41,7 +45,8 @@ function existingService(region, slug) {
   if (pack.name !== name || pack.id !== id || !pack.routes.length) {
     throw Error('Missing baseline service for ' + name);
   }
-  return { id, numbers: new Set(pack.routes.map(r => numberKey(r.name))) };
+  const numbers = new Set(pack.routes.map(r => numberKey(r.name)));
+  return { id, numbers, families: new Set(Array.from(numbers, numberFamily)) };
 }
 
 export function makeCity(region, slug, name, input = read(new URL(region + '/' + slug + '.json', feeds))) {
@@ -60,6 +65,21 @@ export function makeCity(region, slug, name, input = read(new URL(region + '/' +
     if (existing?.numbers.has(numberKey(r.no))) {
       skip('existingNumber');
       continue;
+    }
+    if (region === 'gyeonggi-north' && slug === 'incheon') {
+      if (r.est?.length) {
+        skip('estimatedService');
+        continue;
+      }
+      const key = numberKey(r.no);
+      if (!/^\d+(?:-\d+)?$/.test(key)) {
+        skip('nonNumericLabel');
+        continue;
+      }
+      if (existing.families.has(numberFamily(key))) {
+        skip('existingFamily');
+        continue;
+      }
     }
     // Ulsan's GPS snapshot covers one morning hour. Keep only sequences
     // without inferred gaps and departure lists from the Yangsan feed.
