@@ -27022,5 +27022,21 @@
   "보쌈": "Boiled pork wraps",
   "삼겹살": "Grilled pork belly",
   "목살": "Grilled pork neck",
-  "후라이드": "Fried chicken"
+  "후라이드": "Fried chicken",
+  "입소 접수": "Check-in",
+  "심폐소생술 실습": "CPR practice",
+  "시가지 전술훈련": "Urban squad exercise",
+  "영상모의사격장은 준비 중이에요": "The screen simulator hall is not open yet",
+  "실내사격장은 준비 중이에요": "The indoor range is not open yet",
+  "오늘 훈련은 마쳤어요. 내일 다시 올 수 있어요": "Today's training is done. You can come again tomorrow",
+  "접수는 이미 마쳤어요": "You have already checked in",
+  "입소 접수를 먼저 해야 해요": "Check in at reception first",
+  "아직 합격이 아니에요. 다시 해 볼 수 있어요": "Not passed yet. You can try again",
+  "{name} 완료. 남은 과목 {n}개": "{name} done. {n} left",
+  "{name} 완료. 접수처에서 퇴소할 수 있어요": "{name} done. You can check out at reception",
+  "지금은 들어갈 수 없어요. 잠시 뒤에 다시 해 보세요": "You cannot go in right now. Try again in a moment",
+  "퇴소하기": "Check out",
+  "퇴소했어요. 오늘 점수 {n}점, 지금까지 {t}번 마쳤어요": "Checked out. Score today {n}, completed {t} times",
+  "예비군 훈련 체험": "Reserve training day",
+  "서초 과학화예비군훈련장. 접수하고 심폐소생술을 실습한 뒤, 레이저 장비를 쓰는 시가지 전술훈련에 같은 채널 플레이어와 함께 참여해요.": "Seocho reserve training centre. Check in, practise CPR, then join an urban squad exercise with laser gear together with players of your channel."
 }

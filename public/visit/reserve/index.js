@@ -1,0 +1,79 @@
+// A reserve training centre as something to visit: joins the grounds, the two rooms and the squad exercise, and keeps the day (day.js).
+// Every room and the exercise only open and report; the prompts at the doors, the order of the day and the record are made here.
+// A plan (grounds/plan.js): { id, name, town, arena, doors: { reception, cpr, screen, range } }, doors { x, z, yaw } in front of the door.
+import * as Day from './day.js';
+import { gameDay } from '../../lib/game-day.js';
+import { samePlayer, visitor } from '../../lib/visitor.js';
+import { speak, bubble } from '../../street/encounters.js';
+
+const { hypot } = Math, REACH = 2.2, NEAR = 95, FAR = 150;
+const ROOMS = {
+  reception: () => import('./reception.js').then(m => m.openReception),
+  cpr: () => import('./cpr.js').then(m => m.openCpr),
+};
+const GROUNDS = (K, PLAN) => import('./grounds/index.js').then(m => K.signal.aborted ? null : m.createGrounds(K, PLAN));
+const EXERCISE = () => import('./miles.js').then(m => m.openMiles);
+
+export const centre = (PLAN, parts = {}) => ({
+  async create(K) {
+    const { rooms, exercise, grounds } = { rooms: ROOMS, exercise: EXERCISE, grounds: GROUNDS, ...parts };
+    const ground = await grounds(K, PLAN), { arena, doors } = PLAN, voice = { x: 0, y: 0, z: 0, height: 1.7 };
+    let miles = null, asked = false, busy = false, dead = false, retry = 0;
+    const kept = () => Day.today(K.kept, gameDay());
+
+    function finish(result) {
+      const k = kept();
+      if (!Day.record(k, result)) { if (!result?.pass) K.say('아직 합격이 아니에요. 다시 해 볼 수 있어요'); return; }
+      const s = Day.SUBJECTS.find(q => q.id === result.id), rest = Day.left(k).length;
+      K.save();
+      K.say(rest ? '{name} 완료. 남은 과목 {n}개' : '{name} 완료. 접수처에서 퇴소할 수 있어요', { name: K.L(s.name), n: rest });
+    }
+    async function enter(id) {
+      const no = Day.blocked(kept(), id); if (no) return K.say(no);
+      if (busy) return; busy = true;
+      const same = visitor(K), owns = samePlayer(K), door = doors[id];
+      let told = false;
+      try {
+        const open = await rooms[id](); if (!same() || !K.onFoot()) return;
+        await open({ site: door, name: PLAN.name, exit: door, onDone: r => { if (told || dead || !owns()) return; told = true; finish({ ...r, id }); } });
+      } catch (e) { console.warn('[reserve]', id, e); K.say('지금은 들어갈 수 없어요. 잠시 뒤에 다시 해 보세요'); }
+      finally { busy = false; }
+    }
+    function goHome() {
+      const k = kept(), r = Day.checkOut(k); if (!r) return;
+      K.save(); K.reward(60 + r.score); K.say('퇴소했어요. 오늘 점수 {n}점, 지금까지 {t}번 마쳤어요', { n: r.score, t: r.times });
+    }
+    // The exercise is fetched near the mock town only, and given back beyond it
+    async function call() {
+      asked = true;
+      try {
+        const open = await exercise(); if (dead || !asked) return;
+        const it = await open({ THREE: K.THREE, scene: K.scene, coll: K.G().streamer.collider, arena, toast: K.say,
+          sayAt: (x, y, z, text) => { Object.assign(voice, { x, y, z }); speak(voice, K.L(text), 4); }, onDone: r => { if (!dead) finish(Day.fromMiles(r)); } });
+        if (dead || !asked) it?.close?.(); else miles = it;
+      } catch (e) { console.warn('[reserve] miles', e); asked = false; retry = performance.now() + 15000; }
+    }
+    function letGo() { asked = false; const m = miles; miles = null; m?.close?.(); }
+
+    return {
+      near(x, z, out) {
+        const k = kept(), at = (id, q, icon, label, run) => { const d = hypot(q.x - x, q.z - z); if (d < REACH) out.push({ kind: 'visit', s: q, x: q.x, z: q.z, d, r: REACH, low: -1, icon, label: K.L(label), run }); };
+        for (const id of ['reception', 'cpr']) {
+          const door = doors[id]; if (!door) continue;
+          const s = Day.SUBJECTS.find(q => q.id === id);
+          if (id === 'reception' && !k.out && !Day.left(k).length) at(id, door, '🏁', '퇴소하기', goHome);
+          else at(id, door, s.icon, Day.blocked(k, id) || s.name, () => enter(id));
+        }
+        for (const c of Day.CLOSED) if (doors[c.id]) at(c.id, doors[c.id], '🚧', c.soon, () => K.say(c.soon));
+        const no = Day.blocked(k, 'miles');
+        if (no && !miles?.busy) at('miles', arena.desk, '🏘️', no, () => K.say(no)); else miles?.near?.(x, z, out);
+      },
+      step(dt) {
+        const P = K.G().st.pos, d = hypot(P.x - arena.x, P.z - arena.z);
+        if (d < NEAR && !asked && performance.now() >= retry) call(); else if (d > FAR && asked) letGo();
+        ground?.step?.(dt); miles?.step?.(dt, P); bubble(voice, dt);
+      },
+      dispose() { if (dead) return; dead = true; letGo(); voice.el?.remove(); voice.el = null; ground?.dispose?.(); },
+    };
+  },
+});
