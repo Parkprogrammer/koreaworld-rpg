@@ -25999,5 +25999,20 @@
   "드래그로 둘러보고 휠로 거리를 조절하세요. 우클릭하면 마우스가 잠기고 Esc로 풀립니다. 미니맵이나 M으로 지도를 열고 원하는 곳을 누르면 목적지가 정해지고, 바로 이동을 누르면 순간이동합니다.": "Drag to look around and scroll to zoom. Right-click to lock the mouse and press Esc to release it. Click the minimap or press M to open the map, then select a spot to set your destination and press Go now to teleport there.",
   "키로 장소 이름이나 초성(ㄱㅎㅁ)을 검색하고 길 안내, 택시나 바로 이동을 선택하세요.": "to search by place name or Korean initials and choose directions, a taxi or Go now.",
   "광통관": "Gwangtonggwan",
-  "일민미술관": "Ilmin Museum of Art"
+  "일민미술관": "Ilmin Museum of Art",
+  "여보세요, 119죠? 버스에서 사람이 쓰러졌어요!": "Hello, 119? Someone has collapsed on the bus!",
+  "여보세요, 119죠? 지하철에서 사람이 쓰러졌어요!": "Hello, 119? Someone has collapsed on the subway!",
+  "여보세요, 119죠? 지하철역에 사람이 쓰러져 있어요!": "Hello, 119? Someone is lying on the floor in the subway station!",
+  "여보세요, 119죠? 가게에 사람이 쓰러져 있어요!": "Hello, 119? Someone is lying on the floor in the shop!",
+  "여보세요, 119죠? 건물 안에 사람이 쓰러져 있어요!": "Hello, 119? Someone is lying on the floor in the building!",
+  "119 구급대입니다! 비켜 주세요.": "119 paramedics! Please step aside.",
+  "119입니다. 환자 어디 계세요?": "119 here. Where is the patient?",
+  "제 말 들리세요? 움직이지 마세요.": "Can you hear me? Please don't move.",
+  "괜찮으세요? 저희가 도와드릴게요.": "Are you all right? We're here to help.",
+  "지금 병원으로 옮기겠습니다.": "We're taking them to the hospital now.",
+  "지나가겠습니다. 길 좀 터 주세요!": "Coming through. Please make way!",
+  "응급 환자가 있어 구급대가 올 때까지 정차합니다.": "We have a medical emergency. We'll wait here for the paramedics.",
+  "경찰이 올 때까지 정차합니다.": "We'll wait here until the police arrive.",
+  "밖으로 나가시죠.": "Let's go outside.",
+  "경찰관이 밖으로 데려갑니다": "The officer is taking you outside"
 }
