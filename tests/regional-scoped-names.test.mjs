@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { nameSearch, areaPrefix } from '../public/app-ext/regional/district/query.js';
@@ -40,7 +41,7 @@ test('qualified names work across districts including islands and city wards', a
       assert.equal(result.count, reads - before);
       assert.ok(result.count <= MAX_PAGES);
       assert.ok(result.rows.every(row => row[4] === id), query);
-      assert.ok(result.rows.some(r => pin.every((v, i) => r[i] === v)), query);
+      assert.ok(result.rows.some(r => isDeepStrictEqual(r, pin)), query);
       attempts++;
     }
   }
