@@ -1279,6 +1279,16 @@ export class ChunkCollider {
     g.S = S; this._pg.delete(nk); this._g.set(nk, g); return true;
   }
   hasRoad(tx, tz) { return this._p.get(cKey(tx, tz)) || null; }
+  // The paint may belong to the tile across the kerb. Use the same
+  // retained crossing list as pedestrians, without building road cells.
+  inCrossingMouth(x, z, contains = crossings?.inMouth) {
+    if (!contains) return false;
+    const x1 = Mf((x + 25) / CHUNK_SIZE), z1 = Mf((z + 25) / CHUNK_SIZE);
+    for (let i = Mf((x - 25) / CHUNK_SIZE); i <= x1; i++)
+      for (let j = Mf((z - 25) / CHUNK_SIZE); j <= z1; j++)
+        if (contains(this.hasRoad(i, j)?.bars, x, z)) return true;
+    return false;
+  }
   // 반경 r 안의 도로 충돌 격자가 다 만들어졌는지. 아니면 그 청크를 warm 줄 맨 앞으로 당긴다(물으면 한 번에 만들어 수십 ms 걸리므로 급하지 않은 쪽은 기다린다)
   roadReady(x, z, r = ROAD_REACH) {
     let ok = true;
@@ -2385,11 +2395,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const mouths=entrancesNear(px,pz,R);
     if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
     // No trunk in front of a crossing: the grid of the street trees knows where a row runs, not where it is broken for the walkers.
-    list=list.filter(t=>{
-      const [x0,z0]=chunkCoords(t.x-25,t.z-25), [x1,z1]=chunkCoords(t.x+25,t.z+25);
-      for(let tx=x0;tx<=x1;tx++) for(let tz=z0;tz<=z1;tz++) if(crossings?.inMouth(collider.hasRoad(tx,tz)?.bars,t.x,t.z)) return false;
-      return true;
-    });
+    list=list.filter(t=>!collider.inCrossingMouth(t.x,t.z));
     list=list.filter(t=>!inCgcBand(t.x,t.z,.9)); // never in the Cheonggyecheon channel or its walls
     if (rail) list=list.filter(t=>!rail.tree(t.x,t.z,t.y,t.h));
     // A trunk never stands inside a baked solid prop (a planter, cabinet or bench drawn through it); low ones such as tree grates are fine.

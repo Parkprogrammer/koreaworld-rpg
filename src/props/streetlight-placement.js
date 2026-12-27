@@ -34,7 +34,7 @@ function hasSidewalkAt(px, pz, runs) {
 
 function fixtureBlocked(x, z, rx, rz, isBlocked, lit) {
   const reach = ARM + HEAD_HALF_WIDTH, steps = Mceil(reach / 0.5);
-  for (let i = 0; i <= steps; i++) { const d = reach * i / steps; if (isBlocked(x + rx * d, z + rz * d, undefined, lit)) return true; }
+  for (let i = 0; i <= steps; i++) { const d = reach * i / steps; if (isBlocked(x + rx * d, z + rz * d, undefined, lit, i === 0)) return true; }
   return false;
 }
 
