@@ -1,4 +1,4 @@
-// The well known places of Busan at eye level. Each file is fetched the first time the player comes near its place, so nothing here costs
+// The well known places of Busan, and beaches of the west coast, at eye level. Each file is fetched the first time the player comes near its place, so nothing here costs
 //   anything elsewhere. A place is one mesh (site-kit.js), built from the live ground height.
 import { createSite, X, Z } from './site-kit.js';
 // [name, longitude, latitude, metres at which its file is fetched, loader]
@@ -9,6 +9,10 @@ export const PLACES = [
   ['jagalchi', 129.0296, 35.0979, 850, () => import('./jagalchi.js')],
   ['haeundae', 129.1615, 35.1588, 1500, () => import('./seaside.js').then(m => ({ site: m.haeundae }))],
   ['gwangalli', 129.1183, 35.1528, 1500, () => import('./seaside.js').then(m => ({ site: m.gwangalli }))],
+  ['eurwangni', 126.3714, 37.4463, 1100, () => import('./west-coast/eurwangni.js')],
+  ['mallipo', 126.1415, 36.7875, 1700, () => import('./west-coast/mallipo.js')],
+  ['daecheon', 126.5112, 36.3133, 2500, () => import('./west-coast/daecheon.js')],
+  ['byeonsan', 126.5297, 35.6797, 1200, () => import('./west-coast/byeonsan.js')],
 ];
 export function createBusanPlaces(scene) {
   const live = new Map(); let dead = false;
