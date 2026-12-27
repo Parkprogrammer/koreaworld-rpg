@@ -1,5 +1,5 @@
 import { loadIndex, lookup } from './lookup.js';
-import { serviceAreas, districtSearch, nameSearch } from './district/query.js';
+import { serviceAreas, districtSearch, browseNames } from './district/query.js';
 
 import { initialPrefix } from './indexing.js';
 import { labels, toRow } from './place.js';
@@ -50,12 +50,19 @@ export async function regionalGuide(action, options) {
   const caption = selection ? title(selection) : choicesNav ? '시군구별 찾기' : '';
   const heading = caption ? head.replace('이름 앞부분으로 찾기', caption).replace('</nav>', choicesNav + '</nav>') : head;
   const result = selection ? await districtSearch(index, selection, options) :
-    kind || choicesNav ? await lookup(index, { ...options, kind }) : await nameSearch(index, options);
+    kind || choicesNav ? await lookup(index, { ...options, kind }) : await browseNames(index, action, options);
   const rows = result.rows.map(row => toRow(row, index.sources, index.areas));
   let note = '';
-  if (!rows.length && (selection || !choicesNav)) note = '<p>일치하는 장소가 없습니다. 한글, 초성, 로마자로 이름 앞부분을 입력하세요.</p>';
+  const pager = result.pager;
+  if (pager) {
+    const prev = pager.history.length ? button('names:prev', '이전', false) : '';
+    const next = pager.next ? button('names:next', '다음', false) : '';
+    note = '<nav class=kr>' + prev + '<b role=status>' + (pager.history.length + 1) + '쪽</b>' + next + '</nav>';
+    if (!rows.length) note += '<p>이 페이지에 일치하는 장소가 없습니다.</p>';
+  }
+  if (!pager && !rows.length && (selection || !choicesNav)) note = '<p>일치하는 장소가 없습니다. 한글, 초성, 로마자로 이름 앞부분을 입력하세요.</p>';
   if (result.partial) note += '<p>일부 지역의 결과입니다.</p>';
   if (rows.length) note += '<p>지도상의 대표 위치입니다. 간판과 정류장 위치는 추정값입니다.</p>';
   const nav = rows.length ? heading.replace('</nav>', '<button data-region="access:choose">주변 둘러보기</button></nav>') : heading;
-  return { head: nav + note, rows };
+  return pager ? { head: nav + note, rows, pager } : { head: nav + note, rows };
 }

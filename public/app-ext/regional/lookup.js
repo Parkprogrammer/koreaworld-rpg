@@ -107,7 +107,7 @@ function accept(best, row, score) {
 
 // Search is explicit. No work while walking, no retained decoded leaves,
 // and no fallback to a third party if this optional catalog is offline.
-export async function lookup(index, { kind, query, pos, romanize, signal, area, assetUrl, initials }, get = loadPage) {
+export async function lookup(index, { kind, query, pos, romanize, signal, area, assetUrl, initials, nameWindow }, get = loadPage) {
   const prefix = initials || compact(query);
   const latin = !/[가-힣]/.test(prefix);
   const table = kind ? index.nearby[kind] : initials ? index.initials : latin ? index.en : index.ko;
@@ -116,9 +116,14 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
   const key = initials ? initialKey : latin && !kind ? name => compact(romanize(name)) : compact;
   const best = [];
   let count = 0, partial = false;
-  for (const { page, distance: lower } of plan) {
+  const cursor = !kind && nameWindow;
+  const startPage = cursor?.page || 0;
+  const budget = cursor?.budget ?? MAX_PAGES;
+  let ties = cursor?.ties || 0, available = 0;
+  for (let n = startPage; n < plan.length; n++) {
+    const { page, distance: lower } = plan[n];
     if (kind && best.length === limit && lower >= best.at(-1).score) break;
-    if (count === MAX_PAGES) {
+    if (count === budget) {
       partial = true;
       break;
     }
@@ -140,6 +145,19 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
       // Either axis alone can rule a point out. Keep hypot for contenders:
       // bookmarks and stable tie order use the original unrounded score.
       const dx = row[1] - pos.x, dz = row[2] - pos.z;
+      if (cursor) {
+        // The mark is the last displayed score and the number already
+        // served at that score. Identical names and coordinates stay distinct.
+        if (cursor.score !== undefined) {
+          const score = Math.hypot(dx, dz) + penalty;
+          if (score < cursor.score) continue;
+          if (score === cursor.score && ties > 0) { ties--; continue; }
+          available++;
+          accept(best, row, score);
+          continue;
+        }
+        available++;
+      }
       if (best.length === limit) {
         const worst = best[limit - 1].score;
         if (Math.abs(dx) >= worst || Math.abs(dz) >= worst) continue;
@@ -147,5 +165,14 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
       accept(best, row, Math.hypot(dx, dz) + penalty);
     }
   }
-  return { rows: best.map(r => r.row), partial, count };
+  const result = { rows: best.map(r => r.row), partial, count };
+  if (cursor && available > limit) {
+    const score = best.at(-1).score;
+    let ties = cursor.score === score ? cursor.ties : 0;
+    for (const item of best) if (item.score === score) ties++;
+    result.next = { page: startPage, budget, score, ties };
+  } else if (cursor && partial) {
+    result.next = { page: startPage + count };
+  }
+  return result;
 }

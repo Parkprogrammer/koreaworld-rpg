@@ -184,6 +184,21 @@ try {
   await inp.fill('');
   await click('menu');
   assert.ok(!requests.some(p => p.includes('regional-initials')));
+  // The same short prefix has thousands of destinations. Moving while
+  // browsing must not reorder the previous page or keep a stale cursor.
+  await inp.fill('ㅈㅇ');
+  const nextName = page.locator('[data-region="names:next"]');
+  await nextName.waitFor();
+  const nameRows = page.locator('#sw-list [data-i]');
+  const originalNames = await nameRows.allInnerTexts();
+  assert.equal(originalNames.length, 14);
+  await click('names:next');
+  await page.locator('[data-region="names:prev"]').waitFor();
+  assert.notDeepEqual(await nameRows.allInnerTexts(), originalNames);
+  await click('names:prev');
+  await nextName.waitFor();
+  assert.deepEqual(await nameRows.allInnerTexts(), originalNames);
+  assert.equal(await page.locator('[data-region="names:prev"]').count(), 0);
   const beforeInitials = requests.length;
   await inp.fill('울릉군 / ㄷㄷㅂㅁㄱ');
   await first.filter({ hasText: '독도박물관' }).waitFor();
