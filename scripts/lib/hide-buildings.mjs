@@ -10,6 +10,7 @@ import { decodeHLOD, encodeHLOD } from '../../src/chunk-format.js';
 import { isHiddenFootprint } from './carriageway-buildings.mjs';
 import { updateArchStorefrontCoverage } from './arch-storefronts.mjs';
 
+const inside = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if (P[i + 1] > z !== P[j + 1] > z && x < (P[j] - P[i]) * (z - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; return c; };
 export function hideBuildings({ ROOT, manifest, manTxt, chunks, targets, tag = 'hide', keepSigns = false }) {
   const DIR = path.join(ROOT, 'public/chunks'), MAN = path.join(DIR, 'manifest.json'), INST = path.join(ROOT, 'public/data/arch-inst');
   const ARCH = path.join(ROOT, 'public/data/arch-map/index.json'), CAT = path.join(ROOT, 'public/data/building-archetypes.json');
@@ -96,7 +97,7 @@ export function hideBuildings({ ROOT, manifest, manTxt, chunks, targets, tag = '
     const kept = arr.filter(s => {
       let best = Infinity, hide = false;
       for (const r of bGrid.get(gk(Math.floor(s[0] / G), Math.floor(s[1] / G))) || []) {
-        const d = edgeD(s[0], s[1], r.P);
+        const d = r.hide && inside(s[0], s[1], r.P) ? 0 : edgeD(s[0], s[1], r.P); // in the middle of a large building the edge is far
         if (d < best) { best = d; hide = r.hide; }
       }
       return !(hide && best <= 12.5);
