@@ -1,7 +1,7 @@
 // Builder side: the measured width of every pavement row, and the cycle track in it. The builder lays its band as before, one
 // inner and one outer point a row; here the outer points move to the measured width and the rows are told where the track runs.
 // Nothing is added to the mesh, so people, colliders and props find the very pavement that is drawn.
-import { along, prepare, sameWidth, sideAt } from './match.js';
+import { along, candidates, prepare, sideAt } from './match.js';
 const { abs, hypot, max, min } = Math;
 
 const STEP = .8;      // metres between the places tested across a pavement
@@ -13,10 +13,10 @@ export const CODE = 8; // green of a paving row with a track: CODE + metres from
 // ht(x, z) is the drawn ground, ht(x, z, 1) its cover, where 3 is water.
 export function walkLayer(list, ht) {
   const roads = list.map(prepare), rows = new Map(), strips = [];
-  let way, near;
+  let way, width, near;
   // The survey under one point of a drawn road, on side s (+1 left of its direction).
   const measured = (r, P, i, s, ux, uz) => {
-    if (way !== r) { way = r; near = roads.filter(q => sameWidth(q, r.w)); }
+    if (way !== P || width !== r.w) { way = P; width = r.w; near = candidates(roads, width, P); }
     for (const q of near) {
       const at = along(q, P[i][0], P[i][1], ux, uz);
       if (at) return sideAt(q.sides[at[1] * s > 0 ? 0 : 1], at[0]);
