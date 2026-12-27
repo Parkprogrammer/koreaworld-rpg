@@ -201,6 +201,41 @@ export function readLand(u8) {
   return out;
 }
 
+// Bilinear sampling of one channel of the packed sea texture. The near
+// sea mask (10 m) and the flat itself (20 m) are on different grids.
+function sample(data, offset, s, t) {
+  const next = offset + N * 4;
+  return ((data[offset] * (1 - s) + data[offset + 4] * s) * (1 - t)
+        + (data[next] * (1 - s) + data[next + 4] * s) * t) / 255;
+}
+
+function seaShare(data, a, b, offset) {
+  const i = floor(a), j = floor(b);
+  return sample(data, offset + (j * N + i) * 4 + 3, a - i, b - j);
+}
+
+// Like seaAt() in terrain.0.glsl, transition to the wide map at the edge.
+// The flat fades out well inside the wide map, so its samples are in bounds.
+function marine(data, u, x, z, a, b) {
+  const close = seaShare(data, a, b, 0);
+  const edge = max(abs(a - 255.5), abs(b - 255.5));
+  if (edge <= 225) return close;
+  const far = seaShare(data, (x - u[4]) * u[6], (z - u[5]) * u[6], N * N * 4);
+  return close + (far - close) * step(225, 250, edge);
+}
+
+/** Flat channels for walkers and mudflat animals. The flat quarter stores an
+ * estimated slope everywhere, even in rivers where the shader rejects it. */
+export function sampleFlat(d, u, x, z) {
+  const a = (x - u[0]) * u[2] * .5, b = (z - u[1]) * u[2] * .5;
+  const e = max(abs(a - 127.5), abs(b - 127.5));
+  if (e >= 124 || marine(d, u, x, z, a * 2, b * 2) <= .001) return null;
+  const i = floor(a), j = floor(b), s = a - i, t = b - j;
+  const o = ((N + j) * N + M + i) * 4;
+  return [sample(d, o, s, t), sample(d, o + 1, s, t), sample(d, o + 2, s, t),
+    sample(d, o + 3, s, t) * (1 - step(112, 124, e))];
+}
+
 export function createSea({ THREE, json }) {
   const G = () => globalThis.__game, U = globalThis.__koopSea, files = new Map();
   let busy = false, dead = false, X = 1e9, Z = 1e9, seen = 0, next = 0, tex = null;
@@ -253,11 +288,7 @@ export function createSea({ THREE, json }) {
     /** The flat at a point as the ground shader reads it, between the cells: [0 at the shore to 1 at the lowest water, mud, creeks, a flat at all], or null */
     flat(x, z) {
       const u = U?.uSea.value; if (!tex || !stats.on || u[19] < .5) return null;
-      const d = tex.image.data, a = clamp((x - u[0]) * u[2] * .5, 0, 254.999), b = clamp((z - u[1]) * u[2] * .5, 0, 254.999), i = floor(a), j = floor(b), s = a - i, t = b - j, e = max(abs(a - 127.5), abs(b - 127.5));
-      if (e >= 124) return null;
-      const k = clamp((e - 112) / 12, 0, 1), near = 1 - k * k * (3 - 2 * k), o = ((N + j) * N + 256 + i) * 4, r = N * 4;
-      const at = c => ((d[o + c] * (1 - s) + d[o + 4 + c] * s) * (1 - t) + (d[o + r + c] * (1 - s) + d[o + r + 4 + c] * s) * t) / 255;
-      return [at(0), at(1), at(2), at(3) * near];
+      return sampleFlat(tex.image.data, u, x, z);
     },
     next: () => stats.on ? flats.next(G()) : null,
     tick(x, z) {
