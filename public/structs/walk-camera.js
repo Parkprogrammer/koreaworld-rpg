@@ -104,6 +104,10 @@ function faceContains(f, off, step, x, z) {
 // to the camera. Test the height at the crossing, not at the far eye.
 // A hollow building stores independent quads around its open courtyard.
 function wallLimit(p, dx, dy, dz, d, walls, reach) {
+  // The usual 40 cm camera boom can reach behind a projecting frame
+  // when the walker is already at the door. Only an actual intersection
+  // may shorten this minimum. Leave the last fifth of the gap clear.
+  let minimum = .4;
   const flat = dx*dx + dz*dz, length = sqrt(flat);
   const low = p.y + min(0,dy) - .1, high = p.y + max(0,dy) + .1;
   for (const b of walls) {
@@ -113,8 +117,10 @@ function wallLimit(p, dx, dy, dz, d, walls, reach) {
     const cap = b.low != null && dy !== 0 ? ((dy > 0 ? b.low : b.top) - p.y) / dy : 0;
     for (let off = 0; off < f.length; off += step) {
       if (cap > 0 && cap <= 1 && cap*d < reach + .18 &&
-          faceContains(f, off, step, p.x + dx*cap, p.z + dz*cap))
+          faceContains(f, off, step, p.x + dx*cap, p.z + dz*cap)) {
         reach = min(reach, cap*d - .18);
+        if (b._landmark) minimum = min(minimum, cap*d*.8);
+      }
       if (flat < .001) continue;
       let x = f[off+step-2] - p.x, z = f[off+step-1] - p.z;
       for (let i = off; i < off+step; i += 2) {
@@ -122,8 +128,10 @@ function wallLimit(p, dx, dy, dz, d, walls, reach) {
         const ex = nx - x, ez = nz - z, det = dx*ez - dz*ex;
         if (abs(det) > 1e-8) {
           const t = (x*ez - z*ex) / det, u = (x*dz - z*dx) / det;
-          if (u >= 0 && u <= 1 && t > 0 && t <= 1 && p.y + dy*t < top && p.y + dy*t > base)
+          if (u >= 0 && u <= 1 && t > 0 && t <= 1 && p.y + dy*t < top && p.y + dy*t > base) {
             reach = min(reach, t*d - .18);
+            if (b._landmark) minimum = min(minimum, t*d*.8);
+          }
         }
         // Start moving in as a corner approaches the sightline.
         const a = (dx*x + dz*z) / flat;
@@ -136,7 +144,7 @@ function wallLimit(p, dx, dy, dz, d, walls, reach) {
       }
     }
   }
-  return max(.4, reach);
+  return max(minimum, reach);
 }
 
 // 21차 비평: 벽에 붙으면 카메라가 머리 뒤통수 안으로 들어가 머리카락과 모자 챙이 화면의 40 %를 덮었다.
