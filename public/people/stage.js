@@ -94,7 +94,7 @@ async function open() {
 
       const obj = new THREE.Group(), root = new THREE.Group(), joints = {}, list = body.info.bones, size = look.scale || 1, driver = createDriver(bank, look, opts.seed ?? id), at = new THREE.Vector3(), turned = new THREE.Quaternion(), scale = new THREE.Vector3(), level = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
       for (const b of list) { const o = joints[b.name] = new THREE.Group(); o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); (b.parent ? joints[b.parent] : root).add(o); }
-      obj.name = 'person'; obj.userData.look = look; obj.add(skeletonView(THREE, root, joints, list), root); obj.scale.setScalar(size); let step = 0, lift = 0, hands = null, tilt = false, gone = false, mood = null, citizen = null;
+      obj.name = 'person'; obj.userData.look = look; obj.add(skeletonView(THREE, root, joints, list), root); obj.scale.setScalar(size); let step = 0, lift = 0, hands = null, tilt = false, gone = false, mood = null, citizen = null, led = false, stirred = true;
       body.onPose = bones => {
         // stepped: the clip leads. Otherwise the pose is what somebody has put on the joints.
         const stepped = !!step; if (step) { const dt = step.dt; mood = driver.pose({ bones, list, leg: body.leg, bodyY: body.bodyY, look, lap: body.info?.lap }, step.dt, true); for (const n in joints) { joints[n].quaternion.copy(bones[n].quaternion); joints[n].position.copy(bones[n].position); joints[n].matrixAutoUpdate = true; } step = 0; const needs = driver.acts.needs(); if (needs.length || hands) (hands ||= held.owner({ bones, list, marks: driver.marks })).show(needs, [], body.position, body.yaw, body.size, dt); }
@@ -106,11 +106,14 @@ async function open() {
       const e = {
         // hold: { x, y, z, yaw, speed, sits, own, gone, hdY, say } while npc/anybody.js leads this body and not whoever steps it. base: where the object itself stands
         hold: null, base: { x: 0, y: 0, z: 0, yaw: 0, seen: false }, sits: false, posed: false,
+        // seldom: whoever moves this body steps it only now and then and never moves it in between, so that nothing needs work in the frames without a step
+        seldom: false, at: -2,
         away: null, obj, look, body, driver, acts: driver.acts, ...extra,
-        step(dt, speed = 0, move, c, line = '') { dt = dt > 0 ? Math.min(dt, .25) : 0; const h = e.hold; e.posed = false; e.sits = !!c?.sit; if (h) { if (h.own) { speed = h.speed; move = undefined; line = h.say; } if (!c || e.sits && !h.sits) c = h; else c.hdY = h.hdY; } driver.mind.close = body.row >= 0; driver.think(dt, speed > 0 ? speed : 0, move, c, line, body.leg * size); body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; body.falls = driver.acts.playing('knocked_down'); citizen = c; step = { dt: (step?.dt || 0) + dt }; },
+        step(dt, speed = 0, move, c, line = '') { dt = dt > 0 ? Math.min(dt, .25) : 0; const h = e.hold; e.posed = false; e.sits = !!c?.sit; if (h) { if (h.own) { speed = h.speed; move = undefined; line = h.say; } if (!c || e.sits && !h.sits) c = h; else c.hdY = h.hdY; } driver.mind.close = body.row >= 0; driver.think(dt, speed > 0 ? speed : 0, move, c, line, body.leg * size); body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; body.falls = driver.acts.playing('knocked_down'); citizen = c; step = { dt: (step?.dt || 0) + dt }; stirred = true; },
         still() { step = 0; e.posed = true; }, // from now on the joints as somebody else sets them, no clip
         // where the object stands now, whoever moved it
         follow() {
+          if (e.seldom && !stirred && !(mood && body.row >= 0) && !e.hold && !led && e.at === body.row && e.base.seen) return; stirred = false; led = !!e.hold; e.at = body.row;
           let o = obj, seen = true; while (o) { seen &&= o.visible; if (o === levels.group.parent || body.outside && o === scene) break; o = o.parent; } body.visible = e.base.seen = !!(seen && o); if (e.hold?.gone) body.visible = false; if (!body.visible) return; if (e.away) { const far = body.row < 0; body.clip = far ? e.away.clip : driver.mind.clip.name; if (far) body.phase = 0; }
           const down = body.row < 0 && driver.acts.active().filter(a => (a.name === 'on_stretcher' || a.name === 'knocked_down') && !a.ending); body.farClip = down?.length ? far.show(body, 'stand', down, [], []) : null; // lying is seen from afar as well (street.js does it for the citizens)
           obj.updateWorldMatrix(true, false); obj.matrixWorld.decompose(at, turned, scale); body.position.copy(at); lift = e.away && body.row < 0 ? e.away.hips - hipsIn(e.away.clip, body) * size : 0; body.position.y += lift;
@@ -121,6 +124,7 @@ async function open() {
         },
         dispose() { if (gone) return; gone = true; extras.delete(e); hands?.dispose(); levels.remove(body.id); obj.removeFromParent(); },
       };
+      body.calm = () => e.seldom && !step && !e.hold && !hands && !led;
       extras.add(e); e.step(0); return e;
     },
   };
