@@ -34,7 +34,7 @@ function routeCard(item,dialog,options,{pair,routes,reverse},filters) {
       element('small',details,from.label+' → '+board.label+' '+first+' m / '+alight.label+' → '+to.label+' '+last+' m');
       const flags = [];
       if (line.est & 1) flags.push(tr('정류장 순서 추정'));
-      if (line.est & 6) flags.push(tr('운행일 추정'));
+      if (line.est & 6) flags.push(tr('운행 횟수나 시각 일부 추정'));
       if (flags.length) element('small',details,flags.join(' / '));
       if (site.type==='ferry') element('small',details,tr('선착장은 물 위에 있어 가까운 버스 정류장으로 안내합니다.'));
       const points = targets(pair,leg,back);
@@ -71,7 +71,7 @@ function renderArea(root,dialog,options,data) {
   const initial = serviceDay(window.__game?.weekday ?? new Date(Date.now()+32400000).getUTCDay());
   day.value = String(initial);
   const both = checkbox(form,tr('왕복 노선만'));
-  const exact = checkbox(form,tr('추정 노선 제외'));
+  const exact = checkbox(form,tr('정류장 순서 추정 노선 제외'));
   button(form,tr('검색 초기화'),()=>{ form.reset(); day.value=String(initial); reviseHubs(); });
   const nav = element('div',root,null,'md-bar');
   const prev = button(nav,tr('이전'),()=>{ page--; draw(); });
