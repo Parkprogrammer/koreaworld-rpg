@@ -140,7 +140,7 @@ export async function districtSearch(index, selection, options, io = { loadIndex
 
 // A slash makes the geographic filter explicit. Otherwise preserve full
 // names before trying a suffix. Homonyms retain each district in the subtitle.
-export function areaPrefix(index, text, romanize) {
+export function areaPrefix(index, text, romanize, initials = false) {
   if (!index.districts || !index.areas || !text || text.length > 100) return;
   const parts = text.normalize('NFC').trim().toLowerCase().split('/');
   if (parts.length > 2) return;
@@ -150,7 +150,7 @@ export function areaPrefix(index, text, romanize) {
   const end = explicit ? words.length : Math.min(3, words.length - 1);
   for (let i = end; i >= (explicit ? end : 1); i--) {
     const query = (explicit ? parts[1] : words.slice(i).join(' ')).trim();
-    if (!compact(query) || !words[0]) return;
+    if (!(initials || compact(query)) || !words[0]) return;
     const choices = resolveArea(index, words.slice(0, i), romanize, undefined, cache);
     if (!choices) continue;
     const ids = new Set();
@@ -164,6 +164,16 @@ export function areaPrefix(index, text, romanize) {
 export async function nameSearch(index, options, get = loadPage) {
   const { query, signal, romanize } = options;
   signal.throwIfAborted();
+  if (options.initials) {
+    if (!query.includes('/')) return lookup(index, options, get);
+    const target = areaPrefix(index, query, romanize, true);
+    if (!target) return { rows: [], count: 0, partial: false };
+    return lookup(index, options, async (...args) => {
+      const rows = await get(...args);
+      signal.throwIfAborted();
+      return rows.filter(row => target.ids.has(row[4]));
+    });
+  }
   if (!query || !/[\s/]/.test(query)) return lookup(index, options, get);
   let count = 0;
   const exact = index.areas?.some(area => area && query.startsWith(area + ' '));

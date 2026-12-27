@@ -6,6 +6,12 @@ Open place search with /, clear the input, then choose Explore regions under the
 
 These are map references outside the Seoul focus area. They do not establish a building entrance, route, operating status, medical service or safe landing site. Nearby ranking uses distance in the game plane. Some offshore or border locations may be missing. A broad prefix can return a partial set. Enter more letters to narrow it.
 
+### Search by Korean initials
+
+In Explore regions, try ㄷㄷㅂㅁㄱ for 독도박물관 or 울릉군 / ㄷㄷㅂㅁㄱ to restrict the search to Ulleung. Type the initial consonants of the Korean syllables in order. Spaces between consonants are optional. Digits and Latin text in names are skipped. A short prefix may show only part of the results. Add consonants to narrow it.
+
+The compiler builds a separate initial directory from the same destinations. The browser requests it only for consonant searches, in place of the usual catalog. The directory and each result page are capped at 32 KiB each. The three-page limit still applies.
+
 ### Local sports and community venues
 
 Search for a venue such as 남해스포츠파크 or narrow the results with 남해군 체육시설 and 남해군 문화시설. The [public facilities register](https://www.data.go.kr/data/15013117/standard.do) covers spaces managed by local governments and other public bodies. A result marks the parent site and does not establish opening times, admission or reservations. The source includes historical records from 2017 onward.
@@ -91,6 +97,12 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 / 키로 장소 검색을 열고 입력을 비운 다음 전국 바로가기에서 지역 탐색을 누릅니다. 종류를 고르면 게임 속 현재 위치 주변을 보여 줍니다. 한글 이름이나 로마자 표기의 첫 부분을 입력하면 종류와 관계없이 전국을 찾습니다. 목록만 둘러볼 때는 캐릭터가 움직이지 않습니다. 기존 미리보기나 목적지 선택을 통해 이동합니다. 뒤로를 누르면 일반 검색으로 돌아갑니다.
 
 서울 밖을 중심으로 모은 지도상의 대표 위치입니다. 건물 입구, 교통편, 영업 여부, 의료 서비스나 안전한 착륙 지점을 보장하지 않습니다. 거리는 게임 평면 좌표로 계산합니다. 섬과 접경 지역 일부가 빠질 수 있습니다. 검색 결과가 일부만 나올 때는 이름을 더 길게 입력합니다.
+
+### 초성으로 찾기
+
+지역 탐색에서 ㄷㄷㅂㅁㄱ을 입력하면 독도박물관을 찾을 수 있습니다. 울릉군 안에서만 찾으려면 ‘울릉군 / ㄷㄷㅂㅁㄱ’처럼 입력하세요. 이름에서 숫자와 영문을 건너뛰고 한글 음절의 초성만 차례로 입력합니다. 초성 사이에 공백을 넣어도 됩니다. 결과가 일부만 보이면 초성을 더 입력하세요.
+
+초성 검색에는 기존 장소 목록에서 생성한 전용 색인만 사용합니다. 색인과 개별 결과 페이지의 상한은 각각 32 KiB이고 결과는 최대 세 페이지까지 읽습니다.
 
 ### 생활체육시설과 주민문화시설
 

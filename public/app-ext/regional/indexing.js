@@ -70,3 +70,31 @@ export function namePlan(ranges, prefix) {
   }
   return pages;
 }
+
+// Modern leading jamo and compatibility consonants share 19 positions.
+const order = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const code = i => String.fromCharCode(97 + i);
+
+export function initialKey(name) {
+  let key = '';
+  for (let i = 0; i < name.length; i++) {
+    const n = name.charCodeAt(i) - 0xac00;
+    if (n >= 0 && n < 11172) key += code(Math.floor(n / 588));
+  }
+  return key;
+}
+
+// Reserve pure consonant prefixes, optionally after a district.
+export function initialPrefix(text) {
+  if (!text || text.length > 100 || !/[ㄱ-ㅎᄀ-ᄒ]/.test(text)) return '';
+  const slash = text.indexOf('/');
+  if (slash >= 0 && !text.slice(0, slash).trim()) return '';
+  let key = '';
+  for (const c of text.slice(slash + 1)) {
+    if (/\s/.test(c)) continue;
+    const i = c >= 'ᄀ' && c <= 'ᄒ' ? c.charCodeAt(0) - 0x1100 : order.indexOf(c);
+    if (i < 0) return '';
+    key += code(i);
+  }
+  return key;
+}

@@ -22,7 +22,8 @@ import { townServices } from './town-services.mjs';
 import { hamlets } from './hamlets.mjs';
 import { attachIslandStarts } from './island-starts.mjs';
 import { localLeaves } from './local-partition.mjs';
-import { nameLeaves, spatialLeaves } from './partition.mjs';
+import { initialKey } from '../../public/app-ext/regional/indexing.js';
+import { nameLeaves, spatialLeaves, sortedLeaves } from './partition.mjs';
 
 const check = process.argv.includes('--check');
 const root = new URL('../../public/', import.meta.url);
@@ -102,8 +103,15 @@ for (const [kind, rows] of groups) {
 const all = [...groups.values()].flat();
 const ko = index(emit => nameLeaves(all, false, emit));
 const en = index(emit => nameLeaves(all, true, emit));
-const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directory.finish(page) });
+const directoryRows = directory.finish(page);
+const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directoryRows });
 if (Buffer.byteLength(catalog) > 65536) throw Error('Regional catalog exceeds 64 KiB: ' + Buffer.byteLength(catalog));
+// No nearby boxes or Latin ranges transfer for consonant searches.
+const initials = index(emit => sortedLeaves(all, initialKey, emit));
+const districts = directoryRows.map(([province]) => [province]);
+const alternate = encode({ version: 1, initials, sources, areas: areas.names, districts });
+if (Buffer.byteLength(alternate) > 32768) throw Error('Initial index exceeds 32 KiB');
+save(new URL('app-ext/regional-initials.json', root), alternate);
 save(manifest, catalog);
 if (check && stale.size) throw Error('Unreferenced regional pages');
 for (const file of stale) unlinkSync(new URL(file, pages));

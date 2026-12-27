@@ -183,6 +183,14 @@ try {
   assert.deepEqual(await page.evaluate(() => window.visits), []);
   await inp.fill('');
   await click('menu');
+  assert.ok(!requests.some(p => p.includes('regional-initials')));
+  const beforeInitials = requests.length;
+  await inp.fill('울릉군 / ㄷㄷㅂㅁㄱ');
+  await first.filter({ hasText: '독도박물관' }).waitFor();
+  const initials = requests.slice(beforeInitials);
+  assert.equal(initials.filter(p => p.includes('regional-initials')).length, 1);
+  assert.ok(!initials.some(p => p.includes('regional-index')));
+  assert.ok(initials.filter(p => p.includes('regional-pages')).length <= 3);
   await inp.fill('남해군 체육시설');
   await page.locator('#sw-list [data-i]').filter({ hasText: '남해스포츠파크' }).first().waitFor();
   await inp.fill('남해군 문화시설');

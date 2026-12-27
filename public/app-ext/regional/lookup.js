@@ -1,5 +1,6 @@
-import { compact, MAX_PAGES, MAX_ROWS, PAGE_BYTES, namePlan, spatialPlan } from './indexing.js';
+import { initialKey, compact, MAX_PAGES, MAX_ROWS, PAGE_BYTES, namePlan, spatialPlan } from './indexing.js';
 
+const initialUrl = new URL('../regional-initials.json', import.meta.url);
 const catalogUrl = new URL('../regional-index.json', import.meta.url);
 // Split deployments serve korea/ from the configured asset host.
 function pageUrl(hash, assetUrl) {
@@ -48,8 +49,8 @@ async function read(url, signal, limit) {
   return JSON.parse(new TextDecoder().decode(bytes.byteLength === used ? bytes : bytes.subarray(0, used)));
 }
 
-export async function loadIndex(signal) {
-  const index = await read(catalogUrl, signal, 65536);
+export async function loadIndex(signal, initials = false) {
+  const index = initials ? await read(initialUrl, signal, PAGE_BYTES) : await read(catalogUrl, signal, 65536);
   if (index.version !== 1) {
     globalThis.dispatchEvent?.(new Event('koop:skew'));
     throw Error('Regional data version changed');
@@ -106,13 +107,13 @@ function accept(best, row, score) {
 
 // Search is explicit. No work while walking, no retained decoded leaves,
 // and no fallback to a third party if this optional catalog is offline.
-export async function lookup(index, { kind, query, pos, romanize, signal, area, assetUrl }, get = loadPage) {
-  const prefix = compact(query);
+export async function lookup(index, { kind, query, pos, romanize, signal, area, assetUrl, initials }, get = loadPage) {
+  const prefix = initials || compact(query);
   const latin = !/[가-힣]/.test(prefix);
-  const table = kind ? index.nearby[kind] : latin ? index.en : index.ko;
+  const table = kind ? index.nearby[kind] : initials ? index.initials : latin ? index.en : index.ko;
   if (!Array.isArray(table)) throw Error('Unknown regional category');
   const plan = kind ? spatialPlan(table, pos, MAX_PAGES + 1) : namePlan(table, prefix);
-  const key = latin && !kind ? name => compact(romanize(name)) : compact;
+  const key = initials ? initialKey : latin && !kind ? name => compact(romanize(name)) : compact;
   const best = [];
   let count = 0, partial = false;
   for (const { page, distance: lower } of plan) {
