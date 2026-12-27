@@ -238,6 +238,18 @@ if (parentPort) {
     go(...inlet); await expect('sorae');
     g.st.metro={}; tick(); gone();
     g.st.metro=null;
+    const library=[35.84909482,127.12333331];
+    along(library,red,521); await expect();
+    along(library,red,519); await expect('yeonhwajeong');
+    const firstCourt=scene.children[0];
+    assert.equal(owner.solids.list.length,1);
+    along(library,red,644); await expect('yeonhwajeong');
+    assert.equal(scene.children[0],firstCourt);
+    along(library,red,646); await expect(); gone();
+    go(...library); await expect('yeonhwajeong');
+    assert.notEqual(scene.children[0],firstCourt);
+    g.st.metro={}; tick(); gone();
+    g.st.metro=null;
     // Three mills share one packet. The wetland and the old railway
     // retire before each other, including the margin on the way back.
     const marsh=[37.409625,126.74714];
