@@ -8,6 +8,7 @@
 // joined up to CURVE_MAX where two mouths face each other: right for 97 in 100 on the surveyed ones, worse with length.
 // Longer ones keep their two mouths, but no line in between.
 // Use: node scripts/build-rail-tunnels.mjs [--check]
+import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { project, thin } from './lib/bore-axis.mjs';
 import { readTracks, looseEnds } from './lib/rail-tunnels/tracks.mjs';
@@ -26,7 +27,7 @@ const MOUTH_MAX = 8000, STUB = 140, SPACING = 4.3;
 const { hypot, max, min, round } = Math;
 
 const { origin: O, chunks: seoul } = JSON.parse(readFileSync(at('public/chunks/manifest.json')));
-const ground = readTracks(at('public/korea').pathname), mouths = groupMouths(looseEnds(ground)), onGround = surfaceIndex(ground);
+const ground = readTracks(fileURLToPath(at('public/korea'))), mouths = groupMouths(looseEnds(ground)), onGround = surfaceIndex(ground);
 const yard = new Set(mouths.filter(m => m.ends.length > 4 || crowded(m, mouths)));
 const outlines = readRailTunnels(at('data/ngii/tunnels-n3a-a0110020.geojson.gz'), O).filter(s => s.shape);
 const count = { outlines: outlines.length, surveyed: 0, routed: 0, curved: 0, mouths: 0, bent: 0, yard: 0, overlaid: 0, uneven: 0 };
@@ -39,7 +40,7 @@ for (const s of outlines.sort((a, b) => a.shape.length - b.shape.length)) {
   else if (a || b) single.push([a || b, s]);
 }
 const fixed = [...settled.values()].filter(Boolean);
-const routes = routeIndex(readRoutes(at('data/transit/korea-rail-tracks.json').pathname, O));
+const routes = routeIndex(readRoutes(fileURLToPath(at('data/transit/korea-rail-tracks.json')), O));
 const inSeoul = (x, z) => !!seoul[Math.floor(x / 500) + ',' + Math.floor(z / 500)];
 const routed = settleRoutes(followRoutes(mouths, routes), routes, { taken: new Set(settled.keys()), yard, onGround, inSeoul });
 const pairs = pairMouths(mouths, [...fixed, ...routed].map(({ a, b }) => [a, b]));

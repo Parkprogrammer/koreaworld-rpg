@@ -1,6 +1,7 @@
 // public/data/rail-tunnels.bin (scripts/build-rail-tunnels.mjs): railway tunnels outside Seoul against their two sources,
 // the drawn tracks of public/korea/rw_*.json, the outlines of the digital topographic map and the passenger lines.
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { CURVED, MOUTH, ROUTED, SURVEYED, decodeBores, encodeBores } from '../public/structs/rail-bores/codec.js';
 import { looseEnds, nodeKey, readTracks } from '../scripts/lib/rail-tunnels/tracks.mjs';
@@ -13,7 +14,7 @@ import { curveLine, matchTracks, measure, smoothRoute } from '../scripts/lib/rai
 import { overlaid, surfaceIndex } from '../scripts/lib/rail-tunnels/yards.mjs';
 import { project } from '../scripts/lib/bore-axis.mjs';
 
-const root = new URL('../', import.meta.url), file = p => new URL(p, root).pathname, { hypot } = Math;
+const root = new URL('../', import.meta.url), file = p => fileURLToPath(new URL(p, root)), { hypot } = Math;
 const { origin: O, chunks: seoul } = JSON.parse(readFileSync(file('public/chunks/manifest.json')));
 const bytes = readFileSync(file('public/data/rail-tunnels.bin')), list = decodeBores(bytes);
 assert.ok(bytes.length < 110000, 'one small table for the country');
