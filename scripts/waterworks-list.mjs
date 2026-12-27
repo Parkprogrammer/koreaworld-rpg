@@ -23,7 +23,8 @@ for (const file of ['dams', 'weirs', 'barrages']) {
 }
 save(LIST, list);
 
-const trees = JSON.parse(fs.readFileSync(TREES, 'utf8'));
+const raw = fs.readFileSync(TREES, 'utf8');
+const trees = JSON.parse(raw);
 const circles = [];
 for (const w of works('dams')) {
   if (w.body) continue; // the model has its own
@@ -43,5 +44,5 @@ for (const w of works('dams')) {
 const first = trees.circles.findIndex(c => c[3] === NOTE);
 const others = trees.circles.filter(c => c[3] !== NOTE);
 others.splice(first < 0 ? others.length >> 1 : first, 0, ...circles);
-save(TREES, JSON.stringify({ ...trees, circles: others }, null, 2) + '\n');
+save(TREES, JSON.stringify({ ...trees, circles: others }, null, 2) + raw.slice(raw.trimEnd().length)); // the end of the file stays as it was
 console.log(`${circles.length} circles without trees`);
