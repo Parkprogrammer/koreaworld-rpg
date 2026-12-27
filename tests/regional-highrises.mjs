@@ -18,7 +18,7 @@ import {sites} from '../scripts/lib/regional-tower-sites.mjs';
 import {createKoreaTiles} from '../scripts/lib/korea-tiles.mjs';
 import {edges} from '../scripts/lib/residential-shell.mjs';
 const tiles=createKoreaTiles('.');
-assert.equal(sites.length,26);
+assert.equal(sites.length,31);
 const names=read('i18n/en');
 const meta=[];
 for(const {id,x,z,dem,top:h,entry,title} of sites){
@@ -128,4 +128,4 @@ try{
   manager?.dispose();
   restore();
 }
-console.log('[PASS] 26 regional tower silhouettes, entrances, heights, lighting and mesh budgets');
+console.log('[PASS] 31 regional tower silhouettes, entrances, heights, lighting and mesh budgets');

@@ -8,7 +8,10 @@ import {residentialShell,edges,roof,shadow,silver,stone} from './lib/residential
 import {BUCKET} from './lib/heritage-park-kit.mjs';
 
 const tiles=createKoreaTiles('.');
-for(const site of sites){
+const selected=process.argv.slice(2);
+const batch=selected.length?sites.filter(s=>selected.includes(s.id)):sites;
+assert.ok(!selected.length||batch.length===selected.length,'Unknown or duplicate tower ID');
+for(const site of batch){
   const {x,z,top,entry,style,tint,id}=site;
   const matches=[];
   // A centroid can sit across a tile boundary from the bounding box centre.
@@ -28,6 +31,20 @@ for(const site of sites){
     // Turn narrow returns into solid cores. Leave a slit between the piers.
     const pier=Math.min(.42,(style==='frame'?1.25:.78)/len);
     for(const a of [0,1-pier])band(a,a+pier,deck,peak,.21,tint);
+    if(style==='lantern'&&len>8){
+      // Paired fins flank a recessed glass strip. Stop them at alternate heights.
+      const w=1/len;
+      band(.5-w,.5+w,deck,peak,.14,shadow);
+      for(const sign of [-1,1]){
+        const a=.5+sign*w;
+        band(a-.25*w,a+.25*w,deck,peak,.36,stone);
+        beam(p(a,deck,.44),p(a,peak+(sign<0?3:5),.44),.2,tint);
+      }
+      for(let j=1;j<rows;j+=2){
+        const y=deck+j*rise;
+        band(.5-w,.5+w,y,y+.34,.27,silver);
+      }
+    }
     if(len<5)return;
     const stride=style==='sail'?4:style==='frame'?3:5;
     for(let j=stride;j<bays;j+=stride){
@@ -55,6 +72,19 @@ for(const site of sites){
     beam(p(0,peak+1),p(1,peak+1),.16,silver);
     band(0,1,deck-.9,deck-.24,.24,tint);
     if(len>7)trim(band,.08,.92,deck-.26,deck-.10,.28,true);
+    if(style==='lantern'){
+      // Dark backing and bronze blades screen the plant deck.
+      const high=peak+Math.min(7,2+len*.22);
+      band(0,1,peak+.9,high-.45,0,shadow);
+      const n=Math.ceil(len/2.3);
+      for(let k=0;k<n;k++){
+        const a=k/n;
+        band(a,a+.23/n,peak+.94,high,.14,0xbfa988);
+      }
+      beam(p(0,high),p(1,high),.22,stone);
+      if(len>7)trim(band,.03,.97,high-.48,high-.17,.23,true);
+      return;
+    }
     // Height along a common plane keeps the rake continuous across corners.
     const level=s=>style==='sail'?peak+4.5+.12*p(s,0)[0]:
       style==='step'?peak+(len>20?6:3):peak+5.7;

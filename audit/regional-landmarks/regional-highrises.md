@@ -1,4 +1,4 @@
-# 전국 고층 건물 26동 / 26 regional towers
+# 전국 고층 건물 31동 / 31 regional towers
 
 ![위는 초안, 아래는 수정안 / Draft above, revision below](regional-highrises-review.jpg)
 ![낮과 밤 / Day and night](regional-highrises.jpg)
@@ -24,4 +24,19 @@ The generator selects one existing polygon per site from public/korea/m_*.bin, i
 ```sh
 node scripts/gen-regional-highrises.mjs
 node tests/regional-highrises.mjs
+```
+
+## 송도 캠퍼스타운역 일대 5동 / Five additional towers near Campus Town Station
+
+![송도 초안과 수정안 / Songdo draft above, revision below](songdo-east-review.jpg)
+![송도 낮과 밤 / Songdo day and night](songdo-east.jpg)
+
+인천 연수구에서 지형 표본의 중심 고도가 양수이고, 중심이 건물 안에 있으며, 차양 앞 5m에 도로나 다른 건물이 없는 5동을 골랐다. 왼쪽부터 A–E이고 지도 높이는 185, 145, 170, 250, 170m다. 바닷가의 낮은 표고와 지도에 기록된 높이는 현장 확인이 필요하다.
+
+The five additional buildings use positive centre elevations from the urban DEM sampler. The open roof rails disappeared against the sky in the draft. The revised screen has dark backing, bronze louvres, a warm light strip and a variable height along the perimeter. Paired fins separate the wide window fields. A–E follow the station area from north to south. The 145–250 m heights are encoded map values, with no independent confirmation of true heights or elevations.
+
+송도 5동만 다시 생성하는 명령이다. Regenerate just these five in Bash.
+
+```sh
+node scripts/gen-regional-highrises.mjs songdo-campustown-rise-{a,b,c,d,e}
 ```
