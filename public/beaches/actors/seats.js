@@ -13,7 +13,8 @@ const EVENT = 150;
 const inReach = (b, s) => Array.from({ length: stretches(b) }, (_, i) => i).filter(i => abs(middleOf(b, i) - s) < REACH);
 
 /**
- * People on the sand round s: [{ id, i (stretch), a, d (as in plan.js), turn, sit, up, does }]. up: metres over the ground. deepOf(i): metres of sand at a
+ * People on the sand round s: [{ id, i (stretch), a, d (as in plan.js), turn, sit, up, does, on }]. up: metres over the ground, on:
+ * [kind, number] of the piece that has to stand there (stands.js). deepOf(i): metres of sand at a
  * stretch, 0 where there is none
  */
 export function onSand(b, s, now, deepOf) {
@@ -26,11 +27,11 @@ export function onSand(b, s, now, deepOf) {
     const { seed, tower } = rolesOf(b, i);
     const draw = (k, q) => hash(seed * 31 + k, q, 53);
     const add = (k, o) => out.push({ id: `${b.id}-${i}-${k}`, i, k: seed * 256 + k, turn: 0, sit: false, up: 0, does: '', ...o });
-    if (tower && state.swim) add(0, { a: -.3, d: 13, up: DECK + .09, does: 'look', guard: true });
+    if (tower && state.swim) add(0, { a: -.3, d: 13, up: DECK + .09, does: 'look', guard: true, on: ['tower', 0] });
     if (state.let) {
       shadesOf(b, i, deep, people.sand, true).filter(p => p.taken).forEach((p, k) => {
         const q = draw(k + 1, 1);
-        if (q < .62) add(k + 1, { a: p.a + .45, d: p.d - .1, sit: true, turn: (q - .3) * .7 });
+        if (q < .62) add(k + 1, { a: p.a + .45, d: p.d - .1, sit: true, turn: (q - .3) * .7, on: ['shade', p.seed] });
       });
     }
     // strollers who have stopped, couples on the sand; off the season only these

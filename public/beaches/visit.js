@@ -8,7 +8,7 @@ import { createPeople } from '../visit/west/kit/people.js';
 import { hash } from '../nature/kit.js';
 import { GULL, SURFER, detector, guest, gull, loose, surfer, swimmer } from './actors/figures.js';
 import { fly, poseGull, resting } from './actors/gulls.js';
-import { inWater, onSand } from './actors/seats.js';
+import { REACH, inWater, onSand } from './actors/seats.js';
 import { beatNow, createSurfer, poseSurfer } from './actors/surfers.js';
 import { createAnnouncer } from './announce.js';
 import { across } from './ground.js';
@@ -18,6 +18,7 @@ import { frame, locate } from './places.js';
 import { middleOf, piecesOf, stretches } from './plan.js';
 import { createRental } from './rental.js';
 import { suit } from './sea-state.js';
+import { standing, state as standState } from './stands.js';
 import { bareAt, seaAt, shiftAt, swash } from './waves.js';
 
 const { atan2, floor, hypot, max, min, round, sin } = Math;
@@ -112,6 +113,8 @@ export async function createVisit(b, scene, env) {
   const put = (k, x, y, z, yaw, size = 1) => R.put(k, x - origin[0], y - origin[1], z - origin[2], yaw, 0, 0, size);
   const guests = createGuests({ people, most: n.real, pools: { sit: [bone.sit, n.sit], stand: [bone.stand, n.stand] }, put, hide: k => R.hide(k) });
 
+  const built = () => scene.userData.nature?.built;
+
   /** Metres of flat that the tide has laid bare before the beach, beyond WADE: more than people walk */
   function ebb(s) {
     for (let d = 5; d <= WADE; d += 5) {
@@ -131,7 +134,8 @@ export async function createVisit(b, scene, env) {
     R.mesh.updateMatrixWorld();
     const seats = [];
     for (const q of onSand(b, s, now, i => shoreAt(i)?.deep || 0)) {
-      const g = shoreAt(q.i);
+      const g = q.on ? standing(b, q.on[0], q.i, q.on[1], built()) : shoreAt(q.i);
+      if (!g) continue; // nobody sits under a parasol or on a tower that is not there
       const [x, z] = [g.x + g.tx * q.a + g.nx * q.d, g.z + g.tz * q.a + g.nz * q.d];
       if (!q.up && !env.free(x, z, .3)) continue;
       seats.push({ ...q, x, z, y: K.ground(x, z) + q.up, yaw: atan2(-g.nx, -g.nz) + q.turn });
@@ -238,7 +242,7 @@ export async function createVisit(b, scene, env) {
     }
     if (!R) return;
     age += .5;
-    const key = [now.words, round(now.people.sand * 8), round(now.people.water * 8), now.dawn, now.bears].join();
+    const key = [now.words, round(now.people.sand * 8), round(now.people.water * 8), now.dawn, now.bears, standState(b, stretchOf(max(0, s - REACH)), stretchOf(min(b.long, s + REACH)), built())].join();
     if (Math.abs(s - at) > MOVED || age > AGAIN || Math.abs(ebb(s) - decide.low) > 12 || key !== decide.key) {
       decide.key = key;
       decide.low = ebb(s);

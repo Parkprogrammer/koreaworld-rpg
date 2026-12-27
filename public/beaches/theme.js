@@ -7,6 +7,7 @@ import { nowOf } from './now.js';
 import { near } from './places.js';
 import { HALF, middleOf, piecesOf, rolesOf, stretches } from './plan.js';
 import { SOFT } from './shapes/colours.js';
+import { note } from './stands.js';
 import * as dune from './shapes/dune.js';
 import * as guard from './shapes/guard.js';
 import * as pine from './shapes/pine.js';
@@ -65,8 +66,9 @@ export function sites(list, x, z, r, env) {
 
 export const away = () => life.stop();
 
-export function* build({ b, i, g, now }, env, out) {
+export function* build({ k, b, i, g, now }, env, out) {
   const h = createHand(env, out, b, g);
+  const towers = new Set();
   for (const { shape, a, d, back, turn = 0, r, rough, low, o } of piecesOf(b, i, now)) {
     const at = d ?? g.deep + back;
     // a narrow beach has no room for what stands in the middle of the sand, and what belongs to its back keeps off the waves
@@ -78,8 +80,10 @@ export function* build({ b, i, g, now }, env, out) {
     out.far.mark(0, glow);
     out.near.mark(0, glow);
     SHAPES[shape](h, o);
+    if (shape === 'tower') towers.add(0);
     yield;
   }
+  note(b, 'tower', i, `${id}:${k}`, g, towers);
   if (now.state.phase === 'summer') {
     // the edge of the bathing water, 40 m out, never farther than the water reaches
     if (h.afloat(0, 40)) guard.buoys(out.far, 40);

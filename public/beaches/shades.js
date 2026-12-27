@@ -7,11 +7,12 @@ import { near } from './places.js';
 import { HALF, shadesOf } from './plan.js';
 import { SOFT } from './shapes/colours.js';
 import { shade } from './shapes/rent.js';
+import { note } from './stands.js';
 import { LOOKS, around, pointOf } from './theme.js';
 
 export const id = 'beach-shades';
-export const R = 190; // the mesh has room for the rows of some 400 m of beach
-export const FINE = 40;
+export const R = 130; // the mesh has room for the rows of some 320 m of beach and what lies under those round the player
+export const FINE = 4;
 export const OWN = true;
 export const follows = 'at:';
 const ROOM = HALF + 14;
@@ -37,13 +38,18 @@ export function sites(list, x, z, r, env) {
   return out;
 }
 
-export function* build({ b, i, g, full, open }, env, out) {
+export function* build({ k, b, i, g, full, open }, env, out) {
   const h = createHand(env, out, b, g);
   out.far.mark(0, SOFT);
   out.near.mark(0, SOFT);
+  const rows = new Set();
   let n = 0;
   for (const p of shadesOf(b, i, g.deep, full, open)) {
-    if (h.at(p.a, p.d, { r: .4, rough: .3 })) shade(h, p);
+    if (h.at(p.a, p.d, { r: .4, rough: .3 })) {
+      shade(h, p);
+      rows.add(p.seed);
+    }
     if (++n % 4 === 0) yield;
   }
+  note(b, 'shade', i, `${id}:${k}`, g, rows);
 }

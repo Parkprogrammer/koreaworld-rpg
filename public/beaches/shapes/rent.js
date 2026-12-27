@@ -16,7 +16,7 @@ export function shade(h, { seed, section, open, taken }) {
   parasol(far, 0, 0, 0, CANOPY[section % CANOPY.length], { open, high: 2, wide: 1.15 });
   if (!open) return;
   const mat = oneOf(MAT, seed, 1);
-  near.box(.2, 0, .1, 1.9, .03, 1.5, tint(mat, .85), { top: mat });
+  near.quad([-.75, .04, .85], [1.15, .04, .85], [1.15, .04, -.65], [-.75, .04, -.65], mat);
   if (!taken) return;
   if (hash(seed, 3) < .5) coolBox(near, -.45, -.3, .03, [.2, .42, .6], hash(seed, 4));
   else near.rock(.8, .06, -.3, .22, .16, .16, oneOf([BLUE, RED, DARK], seed, 5), { sunk: .2, sides: 5, rows: 2 });

@@ -7,7 +7,9 @@ import { across } from '../public/beaches/ground.js';
 import { look } from '../public/beaches/now.js';
 import * as places from '../public/beaches/places.js';
 import { middleOf, piecesOf, rolesOf, shadesOf, stretches } from '../public/beaches/plan.js';
+import { onSand } from '../public/beaches/actors/seats.js';
 import * as shades from '../public/beaches/shades.js';
+import { standing } from '../public/beaches/stands.js';
 import * as theme from '../public/beaches/theme.js';
 import { buildSite, testEnv } from './lib/countryside.mjs';
 
@@ -121,5 +123,42 @@ for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', '
   let n = 0;
   for (let k = 0; k < 9; k++) n = theme.sites([late], x, z, 200, waiting).length;
   assert(n > 7, `${n} stretches once it is`);
+}
+{
+  // the rows round a player and what lies under the nearest fit the one mesh together, on the widest beaches too
+  for (const id of ['daecheon', 'haeundae', 'ingu', 'gyeongpo']) {
+    const b = by(id);
+    const now = at(b, '2026-08-01T14:00');
+    const T = Array.from({ length: stretches(b) }, (_, i) => {
+      const s = site(b, i, now);
+      return s.g ? buildSite(shades, { ...s, full: 1, open: true }, env).tris : [0, 0];
+    });
+    const step = b.long / stretches(b);
+    for (let i = 0; i < T.length; i++) {
+      const within = r => T.filter((_, k) => Math.abs(k - i) * step < r + 34);
+      const all = within(shades.R).reduce((n, t) => n + t[0], 0) + within(shades.FINE).reduce((n, t) => n + t[1], 0);
+      assert(all <= 10000, `${id} ${i}: ${all} triangles of parasols`);
+    }
+  }
+}
+{
+  // a lifeguard or a guest under a parasol has a place only while the tower or the parasol stands
+  const b = by('daecheon');
+  const now = at(b, '2026-08-01T14:00');
+  const drawn = new Map();
+  let n = 0;
+  for (let i = 0; i < stretches(b); i++) {
+    const s = { ...site(b, i, now), k: `test,${i}`, full: 1, open: true };
+    if (!s.g) continue;
+    const seats = onSand(b, middleOf(b, i), now, k => (k === i ? s.g.deep : 0)).filter(q => q.on);
+    buildSite(theme, s, env);
+    buildSite(shades, s, env);
+    for (const q of seats) assert.equal(standing(b, q.on[0], i, q.on[1], drawn), null, 'before it is drawn');
+    drawn.set(`beach:${s.k}`, 1).set(`beach-shades:${s.k}`, 1);
+    n += seats.filter(q => standing(b, q.on[0], i, q.on[1], drawn)).length;
+    drawn.delete(`beach:${s.k}`);
+    for (const q of seats) if (q.on[0] === 'tower') assert.equal(standing(b, 'tower', i, 0, drawn), null, 'after it is gone');
+  }
+  assert(n > 200, `${n} people under parasols and on towers`);
 }
 console.log(`beach pieces OK: ${used.size} kinds, at most ${most.join(' far and ')} near triangles on 40 m`);
