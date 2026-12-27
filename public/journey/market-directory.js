@@ -1,43 +1,15 @@
 import { PARKING, RESTROOM, PRODUCE, SEAFOOD, FOOD, STALLS, marketCalendar, projectMarkets, findMarkets } from './market-directory-core.js';
 
+import { element, button, select, checkbox, openDirectory, navigation, tr } from './directory-controls.js';
+
 const PAGE = 6;
-function element(tag, parent, text, className) {
-  const el = document.createElement(tag);
-  if (text != null) el.textContent = text;
-  if (className) el.className = className;
-  parent.appendChild(el);
-  return el;
-}
-
-function button(parent, text, click) {
-  const el = element('button', parent, text);
-  el.type = 'button';
-  el.onclick = click;
-  return el;
-}
-
-function select(parent, choices) {
-  const el = element('select', parent);
-  el.setAttribute('aria-label', choices[0][1]);
-  for (const [value, label] of choices) element('option', el, label).value = value;
-  return el;
-}
-
-function checkbox(parent, text) {
-  const label = element('label', parent);
-  const el = element('input', label);
-  el.type = 'checkbox';
-  element('span', label, text);
-  return el;
-}
-
-function showList(dialog, payload, { toXZ, position, mark, travel }) {
+function showList(dialog, payload, { toXZ, position, mark, travel }, signal) {
   const lang = window.__i18n;
   const tr = s => lang?.tr(s) || s;
   const en = s => lang?.en?.(s) || s;
   const display = s => lang?.on ? en(s) : s;
   const rows = projectMarkets(payload, toXZ, position.x, position.z, en);
-  const calendar = marketCalendar();
+  let calendar = marketCalendar();
   const filters = element('form', dialog, null, 'md-filters');
   filters.onsubmit = e => e.preventDefault();
   const query = element('input', filters, null, 'md-search');
@@ -46,10 +18,11 @@ function showList(dialog, payload, { toXZ, position, mark, travel }) {
   query.setAttribute('aria-label', query.placeholder);
   const provinces = [...new Set(rows.map(r => r.province))].sort();
   const province = select(filters, [['', tr('모든 지역')], ...provinces.map(p => [p, display(p)])]);
-  const dates = calendar.dates.map(({ label }, i) => [i, i < 2 ? tr(i ? '내일' : '오늘') + ' ' + label : label]);
-  const day = select(filters, [[-1, tr('모든 날짜')], ...dates]);
+  const dateLabel = ({ label }, i) => i < 2 ? tr(i ? '내일' : '오늘') + ' ' + label : label;
+  const day = select(filters, [[-1, tr('모든 날짜')], ...calendar.dates.map((d, i) => [i, dateLabel(d, i)])]);
   const goods = select(filters, [[0, tr('전체 품목')], [PRODUCE, tr('농산물')], [SEAFOOD, tr('수산물')], [FOOD, tr('음식점')]]);
   const sort = select(filters, [[0, tr('가까운 순')], [1, tr('장날순')]]);
+  sort.setAttribute('aria-label', tr('가까운 순') + ' / ' + tr('장날순'));
   const parking = checkbox(filters, tr('주차장'));
   const restroom = checkbox(filters, tr('공중화장실'));
   const stalls = checkbox(filters, tr('장날 노점'));
@@ -87,14 +60,27 @@ function showList(dialog, payload, { toXZ, position, mark, travel }) {
       if (row.flags & PARKING) tags.push(tr('주차장'));
       if (row.flags & RESTROOM) tags.push(tr('공중화장실'));
       element('small', item, tags.join(' / '));
-      const actions = element('div', item, null, 'md-actions');
-      for (const [label, go] of [[tr('지도에 표시'), mark], [tr('바로 이동'), travel]]) {
-        if (!go) continue;
-        button(actions, label, () => { dialog.close(); go(row.x, row.z, row.name); })
-          .setAttribute('aria-label', label + ' ' + name);
-      }
+      // Several towns have identically named markets. Include the district in the accessible name.
+      navigation(dialog, item, row, name + ' ' + (lang?.on ? row.enPlace : row.place), { mark, travel });
     }
   }
+  // A parked phone can resume on a new Korean date. Update the ten visible options
+  // without fetching the data again or polling when the panel is closed.
+  let timer;
+  function schedule() {
+    timer = setTimeout(() => {
+      if (signal.aborted || !dialog.open) return;
+      const selected = Number(day.value), before = calendar.midnight;
+      calendar = marketCalendar();
+      for (const [i, d] of calendar.dates.entries()) day.children[i + 1].textContent = dateLabel(d, i);
+      // Keep a selected future date. Expired dates roll forward to today.
+      if (selected >= 0) day.value = String(Math.max(0, selected - (calendar.midnight - before) / 864e5));
+      refresh();
+      schedule();
+    }, Math.max(1, calendar.midnight - Date.now()));
+  }
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  schedule();
   filters.oninput = refresh;
   refresh();
   element('small', dialog, tr('한국 시간 기준, 장날과 시설은 변동될 수 있습니다.'));
@@ -102,32 +88,15 @@ function showList(dialog, payload, { toXZ, position, mark, travel }) {
 }
 
 export async function openMarketDirectory(options) {
-  if (document.getElementById('market-directory')) return;
-  const tr = s => window.__i18n?.tr(s) || s;
-  const dialog = element('dialog', document.body);
-  dialog.id = 'market-directory';
-  dialog.setAttribute('aria-label', tr('지역 장날 찾기'));
-  const style = element('link', dialog);
-  style.rel = 'stylesheet';
-  style.href = new URL('./market-directory.css', import.meta.url).href;
-  const bar = element('div', dialog, null, 'md-bar md-header');
-  element('strong', bar, tr('지역 장날 찾기'));
-  button(bar, tr('닫기'), () => dialog.close());
-  const status = element('p', dialog, tr('장날 자료 불러오는 중'));
-  status.setAttribute('role', 'status');
-  const controller = new AbortController();
-  dialog.onclose = () => {
-    controller.abort();
-    dialog.remove();
-  };
-  dialog.onkeydown = event => event.stopPropagation();
-  dialog.showModal();
+  const view = openDirectory('market-directory', '지역 장날 찾기', '장날 자료 불러오는 중');
+  if (!view) return;
+  const { dialog, status, controller } = view;
   try {
     const response = await fetch(new URL('../data/market-directory.json', import.meta.url), { signal: controller.signal });
     if (!response.ok) throw Error('Market directory ' + response.status);
     const data = await response.json();
     if (!dialog.open || controller.signal.aborted) return;
-    showList(dialog, data, options);
+    showList(dialog, data, options, controller.signal);
     status.remove();
   } catch {
     if (!controller.signal.aborted) status.textContent = tr('장날 자료를 불러오지 못했습니다.');

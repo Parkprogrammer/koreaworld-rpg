@@ -4223,9 +4223,17 @@ body.photo-mode #view-hint{display:none}`;
   let radioCity = null;
   radioChkRef = () => { /* 도시 순찰(setInterval 하나)에서 부른다. 따로 타이머를 돌리면 시험의 타이머 흉내가 끝나지 않는다 */ const p = G?.st?.pos; if (!p) return; const here = core.cityAt(p.x, p.z)?.id; if (quiz && !quiz.done && quiz.city && here !== quiz.city) closeQuiz(); /* 떠난 도시의 퀴즈도 내린다 (묻지 않은 것으로) */ if (radio.classList?.contains?.('on') && radioCity && here !== radioCity) { clearTimeout(radioT); radio.classList.remove('on'); radio.innerHTML = ''; delayed = null; } };
   // 오늘의 도시(today-core.js): 지금 있는 지방 도시, 서울이면 가장 가까운 도시. 날씨,장날,축제,야시장,맛은 다른 놀이의 데이터,계산 그대로
-  function todayState(city, now = Date.now()) {
+  function todayState(city, now = Date.now(), x, z) {
     const inCity = (px, pz) => core.cityAt(px, pz)?.id === city.id, K = kstYMD(now), day = 864e5;
     const mine = market.markets.filter(m => inCity(m.x, m.z)), today = mine.filter(m => market.isDay(m, now));
+    // A rural market may sit outside the stamp radius of its municipality.
+    // Prefer the same active market as the proximity card at that location.
+    const local = Number.isFinite(x + z) && market.nearToday(x, z, now);
+    if (local && today[0] !== local) {
+      const i = today.indexOf(local);
+      if (i >= 0) today.splice(i, 1);
+      today.unshift(local);
+    }
     let nextMarket = null;
     if (!today.length) for (let k = 1; k <= NEXT_MARKET_DAYS && !nextMarket; k++) { const t = now + k * day, m = mine.find(q => market.isDay(q, t)); if (m) { const D = kstYMD(t); nextMarket = { m: D.m, d: D.d, name: m.name }; } }
     const fs = festFor(city.id, now), ll = CITY_DATA.cities.find(c => c.id === city.id);
@@ -4246,7 +4254,7 @@ body.photo-mode #view-hint{display:none}`;
   function todayCard(x, z, now = Date.now()) {
     const here = core.cityAt(x, z), city = here || nearCity(x, z)?.city;
     if (!city) return null;
-    const st = todayState(city, now), go = st.go;
+    const st = todayState(city, now, x, z), go = st.go;
     const meal = here?.food.length ? mealCard(city, x, z) : null;
     const btns = go ? [[st.markets.length ? '🧺 오늘 장으로' : '🎉 지금 축제로', () => { teleport?.(go.x, go.z, go.name); }]] : [];
     if (meal) btns.push(...meal.btns);

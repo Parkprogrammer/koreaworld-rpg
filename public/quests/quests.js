@@ -505,7 +505,32 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         // 전국 여행 요약(도장 수, 도시 사이 이동 거리 추정)과 공유 문구 복사: 모듈이 옛 판이면 없음
         // 여행 업적: 놀이마다 배지와 막대, 가장 가까운 다음 추천(지도 표시, 가기)
         // 오늘의 도시: 지금 도시(서울이면 가장 가까운 도시)의 날씨,장날,축제,야시장,맛
-        if (cd.todayCard) { const v = cd.todayCard(P.x, P.z); if (v) addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
+        // Locations in either directory reuse the ordinary map and travel actions.
+        const directoryOptions = () => {
+          const map = window.__game?.map;
+          return {
+            position: P, toXZ, cities: cd.core?.cities,
+            mark: map && ((x, z, label) => {
+              toggle(false);
+              map.dest = { x, z, label };
+              onToast?.('🧭 ' + label);
+            }),
+            travel: (x, z, name) => { toggle(false); teleport(x, z, name); },
+          };
+        };
+        if (cd.todayCard) {
+          const v = cd.todayCard(P.x, P.z);
+          if (v) {
+            const actions = v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }]);
+            actions.push(['지역 국가유산 찾기', async () => {
+              try {
+                const mod = await import(new URL('../journey/heritage-directory.js', import.meta.url).href);
+                if (open && tab === CTAB && tok === cityTok) await mod.openHeritageDirectory(directoryOptions());
+              } catch { onToast?.('등록 자료를 불러오지 못했습니다.'); }
+            }]);
+            addCard(v.got, v.title, v.desc, actions);
+          }
+        }
         if (cd.achieveCard) { const v = cd.achieveCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])).classList.add('q-passport'); }
         // 여행 돌아보기: 도장 50개면 열리는 한 장 요약
         if (cd.reviewCard) { const v = cd.reviewCard(); addCard(v.got, v.title, v.desc, []); }
@@ -605,17 +630,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
           buttons.push(['지역 장날 찾기', async () => {
             try {
               const mod = await import(new URL('../journey/market-directory.js', import.meta.url).href);
-              if (!open) return;
-              const map = window.__game?.map;
-              await mod.openMarketDirectory({
-                position: P, toXZ,
-                mark: map && ((x, z, label) => {
-                  toggle(false);
-                  map.dest = { x, z, label };
-                  onToast?.('🧭 ' + label);
-                }),
-                travel: (x, z, name) => { toggle(false); teleport(x, z, name); },
-              });
+              if (open && tab === CTAB && tok === cityTok) await mod.openMarketDirectory(directoryOptions());
             } catch { onToast?.('장날 자료를 불러오지 못했습니다.'); }
           }]);
           addCard(m.got, m.title, m.desc + (m.haggle || ''), buttons);

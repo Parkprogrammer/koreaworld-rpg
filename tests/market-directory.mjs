@@ -40,6 +40,12 @@ for (const year of [2027, 2028]) {
 const c = marketCalendar(Date.parse('2027-01-01T15:00:00Z'));
 assert.equal(c.dates[0].label, '01-02');
 assert.equal(findMarkets(rows, c)[0].name, '표선오일시장');
+for (const query of ['표선5일장', '표선５일시장', '표선오일장'.normalize('NFD'), '표선 오일장']) {
+  assert.equal(findMarkets(rows, c, { query })[0].name, '표선오일시장');
+}
+assert.equal(findMarkets(rows, c, { query: '구례오일장' })[0].name, '구례5일시장');
+assert.ok(findMarkets(rows, c, { query: '시장' }).some(row => row.name === '표선오일시장'));
+assert.equal(c.midnight, Date.parse('2027-01-02T15:00:00Z'));
 assert.equal(findMarkets(rows, c, { query: '제주 Pyoseon myeon', day: 0 })[0].distance, 0);
 assert.equal(findMarkets(rows, c, { query: '표선면', day: 1 }).length, 0);
 assert.ok(findMarkets(rows, c, { query: '덕산시장' }).length >= 2);

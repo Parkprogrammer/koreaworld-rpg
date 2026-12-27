@@ -62,6 +62,47 @@ for (const [action, label] of [['mark', '지도에 표시'], ['travel', '바로 
   assert.equal(body.children.length, 0);
   assert.ok(signal.aborted);
 }
+// Leave a filtered directory open over midnight in Korea. The selected date and search
+// must survive rollover. A subsequent close cancels the next wakeup.
+{
+  const now = Date.now, set = globalThis.setTimeout, clear = globalThis.clearTimeout;
+  let time = Date.parse('2028-02-28T14:59:59.000Z'), pending;
+  try {
+    Date.now = () => time;
+    globalThis.setTimeout = (callback, delay) => pending = { callback, delay };
+    globalThis.clearTimeout = target => { if (target === pending) pending = null; };
+    await openMarketDirectory(options);
+    assert.equal(pending.delay, 1000);
+    const dates = tag('select')[1], query = tag('input')[0];
+    dates.value = '3'; // March 2, including leap day.
+    query.value = '표선５일장';
+    tag('form')[0].oninput();
+    assert.equal(tag('article').length, 1);
+    time += 1000;
+    pending.callback();
+    assert.equal(dates.value, '2');
+    assert.ok(dates.children[1].textContent.endsWith('02-29'));
+    assert.ok(dates.children[2].textContent.endsWith('03-01'));
+    assert.equal(tag('article').length, 1);
+    assert.equal(pending.delay, 864e5);
+    time += 3 * 864e5; // Phone suspended through March 3.
+    pending.callback();
+    assert.equal(dates.value, '0');
+    assert.equal(tag('article').length, 0);
+    dates.value = '-1';
+    query.value = '덕산시장';
+    tag('form')[0].oninput();
+    const labels = tag('button').filter(el => el.textContent === dict['지도에 표시']).map(el => el['aria-label']);
+    assert.ok(labels.length >= 2);
+    assert.equal(new Set(labels).size, labels.length);
+    button(dict['닫기']).onclick();
+    assert.equal(pending, null);
+  } finally {
+    Date.now = now;
+    globalThis.setTimeout = set;
+    globalThis.clearTimeout = clear;
+  }
+}
 globalThis.fetch = async () => ({ ok: false, status: 404 });
 await openMarketDirectory(options);
 assert.equal(tag('p')[0].textContent, dict['장날 자료를 불러오지 못했습니다.']);
@@ -74,3 +115,45 @@ resolve({ ok: true, json: async () => data });
 await pending;
 assert.equal(body.children.length, 0);
 console.log('[PASS] market directory UI, translation, navigation, failed load and teardown');
+
+// Both directories share the modal controls. A province switch must release the previous
+// controls, filters and navigation closures. Test against the real register and dictionary.
+const { openHeritageDirectory } = await import('../public/journey/heritage-directory.js');
+const fetched = [];
+let offline = true;
+globalThis.fetch = async (url, init) => {
+  signal = init.signal;
+  const file = url.pathname.split('/').pop();
+  fetched.push(file);
+  if (offline) return { ok: false, status: 503 };
+  return { ok: true, json: async () => JSON.parse(read('data/heritage-local/' + file)) };
+};
+const explore = {
+  ...options,
+  cities: [{ id: '제주 서귀포시', regions: [options.position] }],
+};
+await openHeritageDirectory(explore);
+assert.deepEqual(fetched, ['jeju.json']);
+assert.equal(tag('article').length, 0);
+assert.equal(tag('p')[0].textContent, dict['등록 자료를 불러오지 못했습니다.']);
+offline = false;
+await button(dict['다시 시도']).onclick();
+assert.equal(tag('article').length, 6);
+const province = tag('select')[0];
+province.value = '경북';
+await province.onchange();
+assert.deepEqual(fetched, ['jeju.json', 'jeju.json', 'gb.json']);
+const [id, district, name, type, lat, lon] = JSON.parse(read('data/heritage-local/gb.json')).rows.find(row => row[6]);
+tag('input')[0].value = id;
+tag('input')[1].checked = true;
+tag('select')[1].value = district;
+tag('select')[2].value = type;
+tag('form')[0].oninput();
+assert.equal(tag('article').length, 1);
+assert.ok(tag('article')[0].all().some(el => el.textContent.includes(id)));
+assert.ok(body.all().every(el => !/[가-힣]/.test(el.textContent)));
+button(dict['지도에 표시']).onclick();
+assert.deepEqual(calls.pop(), ['mark', lon, lat, name]);
+assert.equal(body.children.length, 0);
+assert.ok(signal.aborted);
+console.log('[PASS] heritage directory retry, region switch, registry search, filters and map action');

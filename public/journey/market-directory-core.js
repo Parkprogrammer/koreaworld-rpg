@@ -1,4 +1,4 @@
-// On-demand directory. No timer, global row cache or dependency on the render loop.
+// On-demand directory. No global row cache or dependency on the render loop.
 // The market venue is the reported coordinate. The date follows the local five-day cycle.
 export const PARKING = 1, RESTROOM = 2, PRODUCE = 4, SEAFOOD = 8, FOOD = 16, STALLS = 32;
 const DAY = 86400000, KST = 9 * 3600000;
@@ -13,10 +13,13 @@ export function marketCalendar(now = Date.now()) {
     dates.push({ digit, label: day.toISOString().slice(5, 10) });
     if (next[digit] < 0) next[digit] = i;
   }
-  return { dates, next };
+  return { dates, next, midnight: start + DAY - KST };
 }
 
-const normalize = value => value.normalize('NFC').toLowerCase().replace(/[\s\-']/g, '');
+// A local five-day market may be written either way on the register or its signs.
+// Fold full-width keyboard digits too. Keep the original spelling in the index for partial matches.
+const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[\s\-']/g, '');
+const alias = value => normalize(value).replace(/(?:오|5)일(?:시장|장)/g, '5일장');
 export function projectMarkets(data, toXZ, x, z, english = s => s) {
   if (!Array.isArray(data?.rows) || !data.rows.length || data.rows.length > 500) throw Error('Market directory schema');
   return data.rows.map(([name, district, locality, lat, lon, digit, flags]) => {
@@ -25,17 +28,18 @@ export function projectMarkets(data, toXZ, x, z, english = s => s) {
     const [mx, mz] = toXZ(lat, lon);
     const place = [district, locality].filter(Boolean).join(' ');
     const enName = english(name), enPlace = place.split(' ').map(english).join(' ');
+    const alternate = alias(name);
     return {
       name, place, enName, enPlace, province: district.split(' ')[0], digit, flags,
       x: mx, z: mz, distance: Math.hypot(mx - x, mz - z),
-      tokens: normalize([name, place, enName, enPlace].join('|')),
+      tokens: normalize([name, place, enName, enPlace].join('|')) + (alternate === name ? '' : '|' + alternate),
     };
   });
 }
 
 // Filters are conjunctive. Sorting always acts on a result list, never on the source.
 export function findMarkets(rows, calendar, { query = '', province, day = -1, mask = 0, soonest = false } = {}) {
-  const terms = query.trim().split(/\s+/).map(normalize);
+  const terms = query.trim().split(/\s+/).map(alias);
   const selected = day < 0 ? null : calendar.dates[day];
   const result = rows.filter(r =>
     (!province || province === r.province) &&

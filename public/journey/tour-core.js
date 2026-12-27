@@ -4,12 +4,13 @@
 // 같은 이름(사진 명소이자 전망 지점)은 한 곳. 순서는 한 바퀴 길이가 가장 짧은 고리(5곳 이하라 모든 순서를 봄), 중심에서 가까운 곳이 출발.
 // 투어를 고르면 다음 정류장을 지도 목적지로, 정류장 REACH_M 안에 들면 도착(순서와 상관없이), 모두 돌면 완주
 export const TOUR_KM = 12, MIN_STOPS = 3, MAX_STOPS = 5, REACH_M = 120;
-const KIND = { v: '🏔️', p: '📸', f: '🍲', l: '📍', h: '🏛️', tomb: '🪦' };
+const KIND = { v: '🏔️', p: '📸', f: '🍲', l: '📍', h: '🏛️', tomb: '🪦', tree: '🌳' };
 // The station houses are heritage visits, never passenger stops or transfers.
 const OLD_STATIONS = new Set(['대구 구 동촌역사', '경주 구 불국사역사']);
 
 // Keep above-ground buildings and tomb complexes distinct on heritage circuits.
 function landmarkKind(name) {
+  if (name.endsWith('은행나무')) return 'tree';
   if (OLD_STATIONS.has(name) || /향교|서원|고택|석탑|승탑|보탑/.test(name)) return 'h';
   if (/지석묘군|고분군?|영릉과 영릉/.test(name)) return 'tomb';
   return 'l';

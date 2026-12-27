@@ -5,7 +5,7 @@
 // 사용: node scripts/bake-city-discovery.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
 
-import { addHeritageCities } from './journey/heritage.mjs';
+import { addHeritageCities, anchorTravelCentres } from './journey/heritage.mjs';
 
 const root = new URL('../', import.meta.url);
 const atlas = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', root)));
@@ -77,11 +77,12 @@ for (const c of cities.values()) {
   out.push({ id: c.id, name: c.name, full: c.full, lat: r5(lat), lon: r5(lon), regions: c.regions.map(([a, b, k]) => [r5(a), r5(b), k]), spots: spots.map(p => [p.name, p.kind, r5(p.lat), r5(p.lon)]) });
 }
 addHeritageCities(out, atlas, FULL, dM, MAX_SPOTS);
+anchorTravelCentres(out, dM);
 out.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 const body = `// 자동 생성: node scripts/bake-city-discovery.mjs (손으로 고치지 말 것)
 // 출처: public/data/korea-atlas.json(regions, places), research/nationsim/data/regional_rail.json(역 위치 OSM 근사, ODbL-1.0)
-// 추가 시군: 국가유산청 국가유산검색 목록, Wikidata 시군 기준점(도착 반경은 추정)
+// 추가 시군: 국가유산청 국가유산검색 목록, 산림청 보호수, OpenStreetMap contributors (ODbL), Wikidata 시군 기준점(도착 반경은 추정)
 // spots: [이름, 종류(l 명소, p 공원, s 역 명소, a 주거지, r 철도역), 위도, 경도]
 export const CITY_DATA = ${JSON.stringify({ version: 1, maxSpots: MAX_SPOTS, cities: out })};
 `;

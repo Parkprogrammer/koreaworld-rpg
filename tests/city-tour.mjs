@@ -20,11 +20,17 @@ const tours = buildTours(src, toXZ);
 
 // 1. 투어: 이미 있는 데이터만, 도시 안, 3~5곳, 이름 겹침 없음, 가장 짧은 고리
 const expectedCities = [
-  '경기 여주시', '경남 밀양시', '경남 산청군', '경남 의령군', '경남 창녕군',
+  '경기 동두천시', '경기 여주시', '경남 밀양시', '경남 산청군', '경남 의령군', '경남 창녕군',
   '경북 고령군', '경북 봉화군', '경북 예천군', '경북 청도군',
   '전남 장성군', '전남 장흥군', '전남 화순군', '충남 서산시', '충남 예산군',
   '경북 경주시', '광주', '대구', '대전', '부산', '울산', '인천'];
 assert.deepEqual(tours.map(t => t.id).sort(), expectedCities.slice().sort());
+const dongducheon = tours.find(t => t.id === '경기 동두천시');
+assert.deepEqual(dongducheon.stops.map(s => [s.name, s.kind]), [
+  ['동두천 생연동 은행나무', 'tree'],
+  ['동두천 지행동 은행나무', 'tree'],
+  ['동두천 소요산', 'l'],
+]);
 const known = new Set([
   ...PHOTO_DATA.cities.flatMap(c => c.spots.map(s => s[0])), ...FOOD_DATA.cities.flatMap(c => c.spots.map(s => s[0])),
   ...VIEW_DATA.views.map(v => v[0]), ...CITY_DATA.cities.flatMap(c => c.spots.filter(s => s[1] === 'l' || s[1] === 'p').map(s => s[0])),
@@ -110,7 +116,7 @@ const toasts = [], rewards = [];
 const { createCityDiscovery, REWARD } = await import('../public/journey/city-discovery.js');
 const cd = createCityDiscovery({ toast: m => toasts.push(m), toXZ, G, reward: (x, w) => rewards.push([x, w]) });
 const card0 = cd.tourCard(0, 0);
-assert.equal(card0.title, '🚌 시티 투어 버스 (완주 0/21)'); assert.equal(card0.btns.length, 21);
+assert.equal(card0.title, `🚌 시티 투어 버스 (완주 0/${tours.length})`); assert.equal(card0.btns.length, tours.length);
 card0.btns.find(([b]) => b === '🚌 대구')[1]();
 assert.equal(toasts.at(-1), '🚌 대구 시티 투어 출발: 5곳 한 바퀴 17.8km, 첫 정류장 동인동 찜갈비 골목 (지도에 표시, 차에서 Z: 자동 주행)');
 assert.equal(mapApi.dest.label, '동인동 찜갈비 골목');
@@ -142,11 +148,11 @@ calls.length = 0; mapApi.drawMini(st); assert.equal(calls.length, 0, 'no ring wh
 // 그만두기
 cd.startTour('부산'); assert.equal(cd.tourCard(0, 0).btns.length, 2); cd.stopTour();
 assert.equal(toasts.at(-1), '🚌 부산 시티 투어 그만둠'); assert.equal(mapApi.dest, prev);
-assert.equal(cd.tourCard(0, 0).title, '🚌 시티 투어 버스 (완주 1/21)');
+assert.equal(cd.tourCard(0, 0).title, `🚌 시티 투어 버스 (완주 1/${tours.length})`);
 cd.tourCard(0, 0).btns.find(([label]) => label === '🚌 경주')[1]();
 assert.equal(mapApi.dest.label, '경주 첨성대');
 for (const s of gj.stops) { st.pos.x = s.x; st.pos.z = s.z; poll(); }
-assert.equal(cd.tourCard(0, 0).title, '🚌 시티 투어 버스 (완주 2/21)');
+assert.equal(cd.tourCard(0, 0).title, `🚌 시티 투어 버스 (완주 2/${tours.length})`);
 assert.equal(mapApi.dest, prev);
 assert.deepEqual(warns, []); console.warn = cw;
 const qs = fs.readFileSync(path.join(ROOT, 'public/quests/quests.js'), 'utf8');
