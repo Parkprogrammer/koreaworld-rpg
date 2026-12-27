@@ -563,6 +563,33 @@ const {
     assert.deepEqual(pinHistory[1], ['Map pin', '', 'p', 31, -91, '최근']);
     assert.equal(pinHistory.filter(row => row[0] === 'Map pin').length, 1);
     assert.equal(teleports.length, visits, 'recording a map click must not travel twice');
+
+    // Let init() import the same journey rows as the browser. No preloaded
+    // catalogue: a direct query must wait for the first asynchronous import.
+    document.baseURI = new URL('../public/', import.meta.url).href;
+    const meals = createSearchManager({
+      manifest, st, bridges: [], map: { pool: [] }, onToast() {},
+      teleport: async (x, z, label, a, o, options) => { teleports.push({ x, z, label, options }); },
+    });
+    const { regionalMeals } = await import('../public/journey/food-data.js');
+    for (const [, market, la, lo, dish] of regionalMeals()) {
+      const result = await meals.teleportByInput(dish);
+      assert.ok(result.ok, dish);
+      const dest = teleports.at(-1);
+      assert.equal(dest.label, dish);
+      assert.ok(dest.options.search);
+      assert.deepEqual([dest.x, dest.z], [(lo - lon) * kx, (lat - la) * kz], market);
+    }
+    const previousWindow = globalThis.window;
+    try {
+      globalThis.window = { __i18n: { en: text => en[text] } };
+      const result = await meals.teleportByInput('Hallabong juice');
+      assert.ok(result.ok);
+      assert.equal(teleports.at(-1).label, '한라봉주스');
+    } finally {
+      if (previousWindow === undefined) delete globalThis.window;
+      else globalThis.window = previousWindow;
+    }
     console.log('[PASS] Walking photo spots, crossing cancellation and recent views');
     console.log('[PASS] Empty input, Korean composition, preview, picker, travel and recents');
 
