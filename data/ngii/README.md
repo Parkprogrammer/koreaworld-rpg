@@ -35,6 +35,23 @@ Game coordinates: use `wgs84ToLocal(lat, lon)` in `scripts/lib/ngii-hdmap.js`.
 
 Licence: Korea Open Government Licence Type 1 (공공누리 제1유형) for NGII and Seoul data. Credit the original publisher.
 
+### Width and line of the roads outside Seoul
+
+`node --max-old-space-size=9000 scripts/fit-regional-lanes.mjs --root=survey-3d --write` gives the ground roads of `public/korea/r_*.bin` the width
+and the line of their surveyed lanes. 4,654 stretches of road change. It starts from the tiles of one commit each time, so a
+second run writes the same bytes. `--check` compares, `--near=x,z,metres` tries one place. The rules are in `scripts/lib/road-fit/`.
+
+- Measured: the outer lane centres of each direction, from the A2 links of `public/data/hd`, every 10 m along a road.
+- Estimated: the edge of the asphalt, which is half a lane and a gutter outside the outermost lane, and one steady width for each stretch. A
+  turning pocket does not widen the street.
+- Kept back: a road grows only as far as houses, tracks and unsurveyed streets beside it allow, and never gets narrower for them.
+- Unchanged: expressways, ramps, decks and underpasses, streets with only one direction surveyed, roads without survey, and places fitted by
+  hand or with a model beside the road (`held.mjs`).
+- Joined: points that roads share move once for all of them. Side streets follow, and mid-block crossings (`xw_*.bin`) go with their road.
+- Of the surveyed lane length, 83.1 % lies on asphalt in Gwangju (76.6 % before) and 74.1 % in Daejeon (63.1 %). `node tests/regional-road-fit.mjs` measures it.
+- Rebuild afterwards, in the order written at the top of the script, everything that reads the roads: roundabouts, decks, tunnels, safety zones,
+  footways, toll plazas, rest areas, bus stops, rail yards, parking and road paint.
+
 ### Tunnels outside Seoul
 
 `node scripts/build-korea-tunnels.mjs` joins the outlines of the 3,084 road tunnels to the roads of the national tiles and
@@ -305,6 +322,20 @@ Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compa
 `sejong-kerbs.json`에 광화문광장 A4 보도 경계 5건과 보행섬 3건, 원본 타일 두 개의 해시를 담았습니다. 게임 좌표(m)로 광장 경계는 [Z, X], 보행섬은 [X, 북쪽 Z, 남쪽 Z] 순서입니다. 추출 방법과 지형 보정은 [정밀도로 안내](../../docs/NGII-HDMAP-GUIDE.md)를 참고하세요.
 
 `gangnam-safety.json`에 강남역의 황색 안전지대 네 곳을 구성하는 B2 번호와 원본 타일의 해시를 담았습니다. 두 직선의 교점과 실측 곡선은 게임 좌표(m) [X, Z]로 저장했습니다.
+
+### 서울 밖 도로의 폭과 선형
+
+`node --max-old-space-size=9000 scripts/fit-regional-lanes.mjs --root=survey-3d --write`는 `public/korea/r_*.bin`의 지상 도로를 측량한 차로의 폭과
+위치에 맞춥니다. 도로 구간 4,654곳이 바뀝니다. 항상 정해 둔 커밋의 타일에서 시작하므로 다시 돌려도 결과가 같습니다. `--check`는 비교만 하고,
+`--near=x,z,미터`는 한 곳만 시험합니다. 규칙은 `scripts/lib/road-fit/`에 있습니다.
+
+- 측정: `public/data/hd`의 A2 링크에서 읽은 방향별 바깥 차로 중심. 도로를 따라 10 m마다 잽니다.
+- 추정: 아스팔트 가장자리(가장 바깥 차로에서 반 차로와 측대만큼 바깥)와 구간마다 하나로 고른 폭. 회전 포켓 때문에 도로 전체를 넓히지 않습니다.
+- 제한: 집, 선로, 측량하지 않은 옆 도로가 허락하는 만큼만 넓힙니다. 이 때문에 원래보다 좁아지지는 않습니다.
+- 그대로 둔 곳: 고속도로, 램프, 고가, 지하차도, 한 방향만 측량된 도로, 측량이 없는 도로, 손으로 맞췄거나 옆에 모델이 있는 곳(`held.mjs`).
+- 연결: 여러 도로가 함께 쓰는 점은 한 번만 옮깁니다. 옆길이 따라오고, 블록 중간 횡단보도(`xw_*.bin`)도 도로와 함께 움직입니다.
+- 측량한 차로 길이 가운데 아스팔트 위에 놓인 비율은 광주 83.1%(이전 76.6%), 대전 74.1%(이전 63.1%)입니다. `node tests/regional-road-fit.mjs`로 잽니다.
+- 이후 도로를 읽는 자료를 스크립트 머리말의 순서대로 다시 만듭니다. 회전교차로, 고가, 터널, 안전지대, 보도, 요금소, 휴게소, 정류장, 차량기지, 주차, 노면표시입니다.
 
 ### 서울 밖 터널
 
