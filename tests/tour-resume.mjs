@@ -109,6 +109,12 @@ for (const tour of [
 const one = { tour: { active: null, paused: { [daegu.id]: [a.name,b.name] } } };
 const two = { tour: { active: null, paused: { [daegu.id]: [e.name,c.name,d.name] } } };
 const richer = merge(one,two);
+const legacyTrip = { tour: { active: { id: daegu.id, got: [0] } } };
+for (const pair of [[legacyTrip, two], [two, legacyTrip]]) {
+  const imported = merge(...pair, tours);
+  assert.deepEqual(createTourCore(tours, imported).progress(daegu.id), [e.name,c.name,d.name]);
+}
+assert.deepEqual(legacyTrip.tour.active, { id: daegu.id, got: [0] });
 assert.deepEqual(richer.tour.paused[daegu.id], [e.name,c.name,d.name]);
 assert.deepEqual(richer.tour.done, {});
 const tie = merge(one, {tour:{ paused:{ [daegu.id]:[c.name,d.name] } }});
