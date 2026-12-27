@@ -2,7 +2,7 @@ import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap } from './tile-files.js';
 import { steadyBuffer } from './steady-fetch.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
-import { setSignFinish, loadSignFaces } from './sign-glyphs.js';
+import { setSignFinish, loadSignFaces, setSignGlow } from './sign-glyphs.js';
 import { installPbrTextures, startScans } from './pbr-textures.js';
 import { WINDOW_LIGHT_RATES, restRates, windowRatesForHour, occK } from './night-windows.js';
 import { createShopSpill, SHOP_EDGES } from './shop-spill.js';
@@ -3300,7 +3300,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     get overview() { return _ovRef && { ground: _ovRef, tile: TERRAIN_TILE_SIZE, key: tKey }; },
     // A wider circle than that of the quality, or none again (src/webgpu/far-city.js).
     get circle() { return lodCfg; }, setReach: f => { const base = lodCfg.base || lodCfg; lodCfg = f ? { ...base, ...f, base } : base; },
-    setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
+    setSignGlow: v => { setSignGlow(sgI = v); },
     // The wind that bends the trees, for cloth outside the bundle (uWind, uSwayT: tree-wind.js).
     sway: SWAY_U,
     // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.
