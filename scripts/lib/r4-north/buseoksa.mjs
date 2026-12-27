@@ -36,7 +36,7 @@ export const HALL = {
 const FACE = { samseonggak: [.2, 1], chwihyeonam: [.2, 1], eunghyanggak: [-1, -.6], eastUpper: [-1, -.7], eastMiddle: [-1, -.7], eastLower: [-1, -.7], westUpper: [1, .7], westMiddle: [1, .7], westLower: [1, .7], quartersWest: [1, .7], quartersEast: [-1, -.7], jijangjeon: [-1, -.4] };
 const along = (s, t, a, b) => { const [x, z] = xz(s, t); return { x, z, ux: right[0], uz: right[1], a, b }; };
 /** Gate row across the axis, from the left: two halls, the gate one walks through, a hall */
-export const ROW = [along(-50.7, -27, 8.6, 4.4), along(-50.7, -10.6, 7.2, 4.1), along(-50.7, 1.6, 4.6, 4.7), along(-50.7, 13.2, 6.6, 4)];
+export const ROW = [along(-50.7, -27, 8.6, 4.4), along(-50.7, -10.6, 7.2, 4.1), along(-50.7, .6, 4.6, 4.7), along(-50.7, 13.2, 6.6, 4)];
 export const PAGODAS = [[...xz(-37, -8), 3.9], [...xz(-37, 7.6), 3.9], [55.7, -35.9, 5.3]];
 /** Edge of the place: map boxes and wild trees inside give way. Muryangsujeon, Anyangnu and the bell pavilion have their own. */
 export const EDGE = [[-94, 0], [-74, -20], [-60, -40], [-58, -60], [-28, -62], [-24, -36], [0, -28], [26, -20], [26, -8], [6, 24], [20, 42], [10, 62], [-14, 78], [-36, 78], [-66, 54], [-94, 24]];
@@ -74,6 +74,9 @@ export function build() {
   // the short wing that joins the two halls of the monks' quarters
   H.house({ x: -66.6, z: 2.6, ux: right[0], uz: right[1], a: 4.8, b: 3.6 }, 'tile', [-.6, .7], { colours: WHITE, h: 2.7, hip: false, floor: .5 });
   ROW.forEach((q, i) => H.house(q, 'tile', [-.683, .73], i === 2 ? { colours: WHITE, h: 3.1, front: 'pop', back: 'pop', hip: false, floor: .12, fine: 1, rise: 2.9 } : { colours: WHITE, h: 2.7, hip: false, floor: .4, front: 'pwpdpwp', back: 'pdwpwdp' }));
+  // one walks through the middle bay of the gate: its solid block becomes the two bays beside it
+  { const g = ROW[2], u = g.a - .95, v = g.b - .95, i = L.solid.findLastIndex(([P]) => hypot(P.reduce((m, q) => m + q[0] / P.length, 0) - X(g.x), P.reduce((m, q) => m + q[2] / P.length, 0) - Z(g.z)) < .5), [[P0], h] = [L.solid[i][0], L.solid[i][1]], c = (s, w) => [X(g.x + g.ux * s - g.uz * w), P0[1], Z(g.z + g.uz * s + g.ux * w)];
+    L.solid.splice(i, 1, ...[[-u - .2, -u / 3 - .05], [u / 3 + .05, u + .2]].map(([p, q]) => [[c(p, -v - .2), c(q, -v - .2), c(q, v + .2), c(p, v + .2)], h])); }
   // pagodas: two steps of base, three bodies under stepped roofs, a small top
   for (const [x, z, h] of PAGODAS) { const y = S.y(x, z), k = h / 3.9, D = Math.SQRT2, f = (r0, r1, a, c, hex) => addPolyFrustum(b, { cx: X(x), cz: Z(z), y0: y + a * k, y1: y + c * k, r0: r0 * k * D, r1: r1 * k * D, sides: 4, hex });
     const ST = 0x8f897c, DK = 0x787266; f(1.35, 1.3, -.5, .18, DK); f(1.02, 1, .18, .62, ST); f(1.2, 1.14, .62, .74, DK); f(.8, .78, .74, 1.34, ST); f(.98, .9, 1.34, 1.46, DK);
