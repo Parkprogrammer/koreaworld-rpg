@@ -23,8 +23,8 @@ const compare = (a, b) => a.train - b.train || a.arr - b.arr;
 for (const [st, [name, x, z]] of index.stations.entries()) {
   const local = keysNear(x, z).map(k => tiles.get(k)).filter(Boolean);
   const seen = [];
-  for (const t of local) for (const p of t.passes) for (const s of p.stops) {
-    if (s.st === st) seen.push({ train: p.train, arr: s.arr, dep: s.arr + s.wait });
+  for (const t of local) for (const p of t.passes) for (let i = 0; i < p.calls.length; i += 3) {
+    if (p.calls[i] === st) seen.push({ train: p.train, arr: p.calls[i + 1], dep: p.calls[i + 1] + p.calls[i + 2] });
   }
   const calls = expected[st];
   total += calls.length;
