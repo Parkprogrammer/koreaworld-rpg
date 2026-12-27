@@ -509,6 +509,33 @@ export function planRegionalBuses(graph, e0, xs, ride) {
     if (e.stopS !== -1) { e.stopS = -1; e.sn = ''; }
   }
   if (!xs?.length) return out;
+  const size = nodes.length - base, dist = new Float64Array(size), prev = new Int32Array(size);
+  const seen = new Uint32Array(size), costs = new Float64Array(edges.length-e0+1), ids = new Int32Array(costs.length);
+  // Before routing, reuse the empty predecessor and heap buffers for
+  // incoming roads. Index the regional slice at most once, only if a
+  // platform lies near a segment start. Later searches read only entries
+  // written under their own visit stamp or within the current heap size.
+  let indexed = false;
+  function approach(edge) {
+    if (!indexed) {
+      for (let i = e0; i < edges.length; i++) {
+        const q = edges[i];
+        if (q.dead) continue;
+        const slot = q.v - base, link = i - e0 + 1;
+        ids[link] = prev[slot];
+        prev[slot] = link;
+      }
+      indexed = true;
+    }
+    let only = null;
+    for (let link = prev[edge.u - base]; link; link = ids[link]) {
+      const q = edges[e0 + link - 1];
+      if (q.u === edge.v) continue;
+      if (only) return null;
+      only = q;
+    }
+    return only;
+  }
   const S = [];
   for (const st of xs) {
     const match = snapStop(st, edges, edgeBuckets, e0);
@@ -519,9 +546,8 @@ export function planRegionalBuses(graph, e0, xs, ride) {
     // with the shelter 1.4 m in). It keeps the usual 7 m from the end: a route that turns at the next node starts its arc there.
     if (bs < 18) {
       const out = nodes[be.u]?.[3] || [];
-      let p = null, n = 0;
-      for (let i = e0; i < edges.length && n < 2; i++) { const q = edges[i]; if (q.v === be.u && q.u !== be.v && !q.dead) { p = q; n++; } }
-      if (n === 1 && p.L >= 25 && !snap.has(p.id) && out.every(id => id === be.id || edges[id].v === p.u) && p.dx1*be.dx0 + p.dz1*be.dz0 > .9) { bs = p.L; be = p; }
+      const p = approach(be);
+      if (p && p.L >= 25 && !snap.has(p.id) && out.every(id => id === be.id || edges[id].v === p.u) && p.dx1*be.dx0 + p.dz1*be.dz0 > .9) { bs = p.L; be = p; }
     }
     snap.set(be.id, 1);
     // stop point: the stop's own place along the edge, kept 18 m from the edge start (the bus fits behind it, slowing in) and 7 m from its
@@ -541,8 +567,6 @@ export function planRegionalBuses(graph, e0, xs, ride) {
   // shortest directed path a.v -> b.u (binary heap Dijkstra, capped at 4 km: at 2 km Seomyeon left 8 central arterial stops off every route)
   // Reuse the regional slice across legs. Stamps avoid clearing maps per search, and the
   // heap stores numbers in parallel so relaxing a road does not allocate a pair.
-  const size = nodes.length - base, dist = new Float64Array(size), prev = new Int32Array(size);
-  const seen = new Uint32Array(size), costs = new Float64Array(edges.length-e0+1), ids = new Int32Array(costs.length);
   const heap = { seen, dist, prev, costs, ids, base, edges, nodes, e0, stamp: 0 };
   const path = (a,b) => busPath(a,b,heap);
   // a stop with no directed path from the previous kept stop (one-way pairs, a stop on a dead-end spur, the path cap) is skipped
