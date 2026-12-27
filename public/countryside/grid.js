@@ -6,9 +6,10 @@ const KEPT = 900; // cells
 /**
  * cell: metres. pick(i, j, env) answers a site { k, x, z, r, ... }, null for a cell that never has one, or undefined while the ground is not known yet.
  * cornersFirst: for sites anchored to grid intersections, try the four around the player before distant cells.
+ * ready: optional cheap readiness check before spending a normal scan pick.
  * A pick may look at cover, height and distance to roads, but has to answer the same for the same place.
  */
-export function createGrid({ cell, pick, cornersFirst = false }) {
+export function createGrid({ cell, pick, cornersFirst = false, ready }) {
   const known = new Map();
   return {
     known,
@@ -26,7 +27,7 @@ export function createGrid({ cell, pick, cornersFirst = false }) {
         for (let i = cx; i <= Math.min(cx + 1, right); i++) {
           for (let j = cz; j <= Math.min(cz + 1, bottom); j++) {
             const k = i + ',' + j;
-            if (known.has(k)) continue;
+            if (known.has(k) || ready && !ready(i, j)) continue;
             budget--;
             const s = pick(i, j, env);
             if (s !== undefined) known.set(k, s);
@@ -40,6 +41,7 @@ export function createGrid({ cell, pick, cornersFirst = false }) {
           let s = known.get(k);
           if (s === undefined && budget > 0 &&
               !(focus && i >= cx && i <= cx + 1 && j >= cz && j <= cz + 1)) {
+            if (ready && !ready(i, j)) continue;
             budget--;
             s = pick(i, j, env);
             if (s !== undefined) known.set(k, s);
