@@ -1,4 +1,10 @@
 {
+  "봉황사": "Bonghwangsa",
+  "개목사": "Gaemoksa",
+  "보광사": "Bogwangsa",
+  "북지장사": "Bukjijangsa",
+  "봉암사": "Bongamsa",
+  "봉선사": "Bongseonsa",
   "기차역": "Train stations",
   "국가유산": "Registered heritage",
   "낚시터 (2017~2020 자료)": "Fishing sites (2017-2020 records)",
@@ -20949,6 +20955,7 @@
   "🚫 어린이보호구역에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원": "🚫 Your car parked in a school zone was reported by a resident. Fine {w} won",
   "🚫 버스정류소 앞에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원": "🚫 Your car parked at a bus stop was reported by a resident. Fine {w} won",
   "🚫 교차로 모퉁이, 횡단보도에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원": "🚫 Your car parked on an intersection corner or crosswalk was reported by a resident. Fine {w} won",
+  "🚫 소화전 옆 5 m 안에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원": "🚫 Your car parked within 5 m of a fire hydrant was reported by a resident. Fine {w} won",
   "주정차 위반 과태료": "Illegal parking fine",
   "{hh} 살아. 다들 바빠서 얼굴 보기 힘들어.": "We live {hh}. Everyone's busy, so we hardly see each other.",
   "{hh} 살아. 주말엔 같이 밥이라도 먹으려고 해.": "We live {hh}. We try to at least eat together on weekends.",
