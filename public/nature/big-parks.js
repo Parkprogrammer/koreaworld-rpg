@@ -186,6 +186,23 @@ const make = {
     // Build fewer hanging tips on low so that the court and ivy together fit
     // in the 5,000-triangle pool. The silhouette and blockers are identical.
     const sparse = env.low;
+    // Three repeats of the shared grain around each ivy column. Unwrap
+    // a triangle relative to its first corner so no tip straddles a seam.
+    const ivy = (uv, positions, i, ox, oy, oz) => {
+      const turn = j => atan2(positions[j] - ox, positions[j + 2] - oz) / (2 * PI);
+      // Planar cap triangles have no angle at the centre.
+      if (hypot(positions[i] - ox, positions[i + 2] - oz) < .01) {
+        for (let j = i; j < i + 9; j += 3) uv.push(round(32768 + (positions[j] - ox) * 13300),
+          round(32768 + (positions[j + 2] - oz) * 13300));
+        return;
+      }
+      const first = turn(i);
+      for (let j = i; j < i + 9; j += 3) {
+        const u = turn(j);
+        uv.push(round(65535 * (.5 + .75 * (u + round(first - u)))),
+          round((positions[j + 1] - oy + .4) * 13300));
+      }
+    };
     for (let i = 0; i < 24; i++) {
       const u = -16 + (i % 6) * 5.5, v = -4.5 + floor(i / 6) * 5.5;
       const X = x + cos(yaw) * u - sin(yaw) * v, Z = z + sin(yaw) * u + cos(yaw) * v;
@@ -208,7 +225,13 @@ const make = {
         }
         continue;
       }
-      const leaf = tint([.31, .45, .11], .8 + .36 * hash(i, 13));
+      const leaf = tint([.32, .438, .173], .89 + .22 * hash(i, 13));
+      // A wall of leaves also catches light from above. Blend the normals
+      // towards the open sky and keep the hanging clusters on the surface.
+      const normal = ([u, , v], rise) => {
+        const l = hypot(u, rise, v);
+        return [u / l, rise / l, v / l];
+      };
       // A continuous skirt wrapped around the pier. Stagger the rings, narrow at
       // the foot, then turn inwards above the crown so it also reads from the ramp.
       const at = (g, j) => {
@@ -219,20 +242,30 @@ const make = {
       for (let j = 0; j < 9; j++) {
         for (let g = 0; g < 4; g++) {
           const a = at(g, j), b = at(g, j + 1), d = at(g + 1, j), q = at(g + 1, j + 1);
-          const colour = tint(leaf, .74 + .09 * g + .29 * hash(i, j, g + 8));
-          quad(far, a, b, q, d, [a[0], .15, a[2]], colour);
+          const colour = tint(leaf, .875 + .016 * g + .16 * hash(i, j, g + 8));
+          const up = .35 + g * .085 + .28 * hash(i, g, j), n = p => normal(p, up);
+          far.quad(a, b, q, d, colour, [n(a), n(b), n(q), n(d)]);
           if (sparse && (j + g) % 3 === 0) continue;
-          // Uneven hanging tips start on the actual surface.
-          const m = .29 + .42 * hash(i, g, j), h = .21 + .57 * hash(j, i, g);
-          const edge = t => a.map((v, k) => v * (1 - max(t, h)) + b[k] * max(t - h, 0) + d[k] * max(h - t, 0) + q[k] * min(t, h));
-          const t = edge(m), len = .15 + .15 * hash(i, j, g + 11);
-          t[0] *= 1.115; t[1] -= len; t[2] *= 1.115;
-          near.tri(edge(m - .26), t, edge(m + .26), tint(colour, 1.17)).tri(edge(m + .26), t, edge(m - .26), tint(colour, .77));
-          if (!sparse && (g === 1 || g === 2)) near.blade(t[0] * .86, t[1] + .18, t[2] * .86, .19, .28, (j + .62) * PI * 2 / 9, .23, tint(colour, 1.21));
+          // Interpolate on the two actual triangles. Each folded fan has
+          // its own profile, with the lower lobe angled away from the stem.
+          const m = .31 + .38 * hash(i, g, j), y = .34 + .55 * hash(j, i, g);
+          const edge = t => a.map((v,k) => v * (1 - max(t,y)) + b[k] * max(t - y,0) + d[k] * max(y - t,0) + q[k] * min(t,y));
+          const len = .16 + .14 * hash(i, j, g + 11);
+          const tip = (t, l, r) => { const [u,v,w] = edge(t); return [u*r, v-l, w*r]; };
+          const left = edge(m - .26), right = edge(m + .26), mid = tip(m, len, 1.16);
+          const fold = normal(mid, .4);
+          near.tri(left, mid, right, tint(colour, 1.14), [n(left), fold, n(right)])
+            .tri(right, mid, left, tint(colour, .84), [n(right), fold, n(left)]);
+          if (!sparse && (g === 1 || g === 2)) {
+            const side = tip(m - .14, len * .61, 1.24), end = tip(m + .29, len * .49, 1.03);
+            near.tri(left, side, mid, tint(colour, 1.24), [n(left), n(side), fold])
+              .tri(mid, end, right, tint(colour, .95), [fold, n(end), n(right)]);
+          }
         }
         far.tri([0, h + .19, 0], at(4, j), at(4, j + 1), tint(leaf, 1.25));
         near.blade(sin(j * .7) * .64, .08, cos(j * .7) * .64, .27, .37, j * .7, .31, leaf);
       }
+      far.pattern(ivy); near.pattern(ivy);
     }
   },
 

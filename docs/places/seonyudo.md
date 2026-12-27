@@ -2,6 +2,8 @@
 
 ## 기둥 사이에서 수조까지
 
+[담쟁이 기둥 사진](https://img.khan.co.kr/lady/2020/07/23/l_2020072304000008000224243.jpg)을 따라 잎이 겹친 부분과 바깥으로 늘어진 잎의 밝기를 달리했습니다. 이미 불러온 거리 소품의 무늬를 기둥에 둘러 좌우를 볼 때도 잎의 무늬가 제자리에 남습니다. 겨울에는 콘크리트와 덩굴 줄기만 보입니다.
+
 - **녹색기둥의 정원** 37.5432064, 126.9006634. 옛 정수지의 기둥 사이와 바깥 그늘을 걸을 수 있습니다. 지붕으로 막혀 있던 자동 생성 건물 한 동을 제외했습니다. 옆 건물과 정자는 남겨 뒀습니다.
 - **수생식물원** 37.5437979, 126.9000580. 수조의 칸막이와 식재, 가장자리를 따라 좁은 길이 이어집니다.
 - **시간의 정원** 37.5441088, 126.8991400. 아래쪽 통로와 높은 보행로, 오래된 콘크리트 벽을 다른 높이에서 볼 수 있습니다. 원형극장에는 목재 벤치와 잔디 관람단을 두었습니다.
@@ -17,3 +19,5 @@ A single generated building had closed the open reservoir. Its tile and footprin
 Run `node tests/sights-seonyudo.mjs` for garden clearance, the bridge approaches, the near and mid building selection and the excluded tree positions. Use `node tests/nature-details.mjs` for the shared park geometry.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+
+The rounded ivy wraps a strip of the street material's existing texture around each column. Texture coordinates move with the geometry when the shared pool changes its origin. Only the leafy version stores them. Winter concrete and lettering retain their own materials and colours.

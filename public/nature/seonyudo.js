@@ -533,13 +533,13 @@ const KIND = {
     const h = env.H(x, z) + .06, p = (u, v, y = 0) => point(F, u, v, h + y);
     if (!clearAt(env, x, z, .25)) return;
     S.at(x, h, z, yaw); N.at(x, h, z, yaw);
-    const gravel = [.65, .59, .5];
+    const gravel = [.535, .49, .425];
     S.mark(1).box(.4, -.47, .2, 38.4, .47, 30.6, OLD, { top: gravel }).mark();
     pathOf(out, p(-18.8, .2), p(19.6, .2), 15.3);
     for (let j = 0; j < 360; j++) {
       if (!(j % 100)) yield;
       const a = hash(j, 8) * 37 - 18, b = hash(j, 9) * 23.8 - 8.6, r = .07 + hash(j, 10) * .17;
-      N.tri([a, .012, b], [a + r * .4, .009, b + r * .58], [a + r, .01, b - r * .13], tint(gravel, .69 + .55 * hash(j, 11)));
+      N.tri([a, .012, b], [a + r * .4, .009, b + r * .58], [a + r, .01, b - r * .13], tint(gravel, .55 + .79 * hash(j, 11)));
     }
     // Cross the north wall of the tank on a continuous concrete incline.
     const y = 3.05, v = -11.65;

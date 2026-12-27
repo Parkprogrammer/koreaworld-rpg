@@ -111,6 +111,16 @@ console.log('[PASS] seonyudo interrupted hand and delayed completion');
     for (const _ of m.build(s, { ...env, bare, winter: bare, low }, out));
     const parts = [out.far.done(), out.near.done()];
     for (const g of parts) assert.ok(g.p.every(Number.isFinite));
+    for (const g of parts) {
+      if (s.kind !== 'columns' || bare) { assert.equal(g.u, undefined); continue; }
+      assert.equal(g.u.length, g.n * 2);
+      for (let j = 0; j < g.n; j += 3) {
+        const u = [0, 1, 2].map(l => g.u[(j + l) * 2]);
+        assert.ok(Math.max(...u) - Math.min(...u) < 21500, 'one continuous projection per face');
+        assert.equal(g.k[j * 4 + 2], 64);
+        assert.ok(g.u[j * 2 + 1] < 62000);
+      }
+    }
     return (parts[0].n + parts[1].n) / 3;
   };
   assert.ok(run(bigParks, site, true) < 6000 && run(bigParks, site, false, coll) < 6000);
