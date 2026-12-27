@@ -1,6 +1,7 @@
 import {checkpoint} from './checkpoint.js';
 import {checkInKiosk,kioskX,kioskZ} from './kiosk.js';
 import {lounge} from './lounge.js';
+import {bridgeFloor,aircraftSleeve} from './bridge-detail.js';
 import {hallHalf,elbow,jetX,sill,floorAt} from './boarding.js';
 
 // Measurements are relative to the signed entrance, in metres. Keep the
@@ -175,8 +176,9 @@ export function terminalInterior(stand,{box,pt,label,lightbox,trim,panes,light,s
   }
   for(let z=-20;z>elbow;z-=3) {
     b(0,z,.28,1.58,sill+2.58,.08,0xfff6de,light);
-    b(0,z,2.92,.04,sill+.015,.012,0x263442);
   }
+  const bridgePoint=(x,z,h)=>pt(t,d+x,z,sill+h);
+  bridgeFloor(trim,bridgePoint,elbow);
   for(const z of [-30,-45,-57]) {
     b(0,z,.85,.92,0,sill-.3,metal,trim,true);
     for(const side of [-1,1])b(side*1.63,z,.25,.45,sill-.39,3.4,0xa2aab5);
@@ -193,20 +195,5 @@ export function terminalInterior(stand,{box,pt,label,lightbox,trim,panes,light,s
   b(1.45,elbow,.09,2.4,sill+1.1,.62,navy);
   exit(1.39,elbow,1.14,0,1.16);
   exit(0,-18.67,2.88,-1.3,0);
-  // Last segment retracts independently of the fixed tunnel.
-  const end=jetX+1.6;
-  const span=-end-1.4,center=(end-1.4)/2;
-  b(center,elbow,span,2.94,sill-.22,.23,0x657081,sleeve);
-  b(center,elbow,span,2.94,sill+2.34,.22,0xcad3db,sleeve);
-  b(jetX+1.8,elbow,1.18,2.9,sill+1.96,.52,0x333c48,sleeve);
-  for(const side of [-1,1]) {
-    b(center,elbow+side*1.39,span,.18,sill,2.4,0x98a6ae,sleeve);
-    b(jetX+2.04,elbow+side*.96,.69,.8,sill,2.1,0x333c48,sleeve);
-    b(jetX+2.41,elbow+side*.61,.07,.12,sill,2,metal,sleeve);
-    for(let i=0;i<7;i++)b(end+1.5+i*.22,elbow+side*1.23,.105,.14,sill,2.4,0x35414a,sleeve);
-  }
-  for(let i=2;i<=7;i++) {
-    b(-i,elbow,.055,2.6,sill+.012,.01,metal,sleeve);
-    b(-i,elbow,.15,.82,sill+2.3,.05,0xffffff,sleeve);
-  }
+  aircraftSleeve(sleeve,bridgePoint,b,elbow,jetX,sill);
 }
