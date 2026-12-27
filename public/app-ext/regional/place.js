@@ -1,6 +1,6 @@
 export const labels = {
   attraction: '관광지', library: '도서관', village: '농어촌 체험마을', forest: '휴양림', touristinfo: '관광안내소', traditional: '전통시장',
-  sport: '생활체육시설', civic: '주민·문화시설',
+  sport: '생활체육시설', civic: '주민문화시설',
   mountain: '산', island: '섬', waterfall: '폭포', lighthouse: '등대',
   temple: '사찰', museum: '박물관', heritage: '유적', park: '공원',
   bus: '버스 정류장', school: '학교', market: '지역 장터', bookstore: '서점',
