@@ -44,4 +44,47 @@ const run = (x, steer, o = {}) => { const r = S.rider(x), ev = []; let v = 0, ai
   await at(39, 19.2).find(q => /입장권/.test(q.label)).run(); assert.equal(paid, 2); assert.ok(save.ticket); assert.ok(!at(39, 19.2).some(q => /입장권/.test(q.label)));
   Date.now = () => Date.parse('2026-12-24T03:00:00Z'); c = at(39, 19.2).find(q => /안내/.test(q.label)); const n = paid; await c.run(); assert.equal(paid, n); assert.ok(/월/.test(said.at(-1))); Date.now = () => Date.parse('2027-07-05T03:00:00Z'); assert.equal(at(39, 19.2).length, 0); Date.now = real;
 }
+{ // The music fountain replaces the schematic paving. Its matching central openings and all five steps remain passable.
+  const { strip } = await import('../public/nature/index.js'), { createSolids } = await import('../public/traffic-ext/moving-solids.js');
+  const { decodeTerrainTile } = await import('../src/chunk-format.js'), { sampleTri, ChunkCollider } = await import('../src/streamer.js');
+  const tile = decodeTerrainTile(Uint8Array.from(fs.readFileSync(new URL('../public/chunks/height_8_4.bin', import.meta.url))).buffer, true);
+  const H = (x, z) => sampleTri(tile.heights, tile.n, tile.n, tile.x0, tile.z0, tile.cell, x, z, tile.cover);
+  const D2 = JSON.parse(fs.readFileSync(new URL('../public/data/nature/han-park.json', import.meta.url)));
+  const square = D2.plazas.find(p => D2.parks[p[0]][0] === '뚝섬')[4];
+  assert.ok(square.some(o => o[0] === 'R' && o[4] > 4200), 'retain the riverside stage');
+  assert.ok(square.every(o => o[0] === 'P' || o[0] === 'R' && o[4] > 4200 && o[4] < 4300), 'no second set of stairs, shade roofs or fountain lines');
+  const sites = N.sites(D, 8094, 4110, 95).filter(s => /^(music|jets|terrace|awning)/.test(s.k));
+  assert.equal(sites.length, 9); assert.ok(!N.sites(D, 0, 0, N.R + 40).length);
+  assert.ok(H(8090, 4110) - H(8090, 4180) > 1.5, 'the square descends to the river');
+  for (const low of [false, true]) {
+    const env = { H, free: () => true, low, bare: low }, c = new ChunkCollider(), reg = c.solids = createSolids();
+    let count = 0;
+    for (const s of sites) {
+      const o = { far: sculpt(), near: sculpt(), coll: c.extra,
+        solid(x, z, r, top) { c.extra.push({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, top, pts: new Float32Array([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]) }); },
+        path(x, z, y, yaw, P, w, rail) {
+          const u = Math.cos(yaw), v = -Math.sin(yaw);
+          for (const { t, parts } of strip(P, w, rail)) reg.move(reg.add(parts), x + u * t, y, z + v * t, u, v);
+        } };
+      for (const _ of N.build(s, env, o));
+      assert.ok(o.far.tris > 0 && o.far.tris + o.near.tris < 3000, s.k); count += o.far.tris + o.near.tris;
+      for (const g of [o.far.done(s.x, s.z), o.near.done(s.x, s.z)]) assert.ok(g.p.every(Number.isFinite));
+    }
+    assert.ok(count < 9500 && c.extra.length <= 80 && reg.list.length <= 15);
+    const walk = (x, z, last = H(x, z)) => {
+      const y = Math.max(H(x, z), reg.top(x, z, last + .5)), p = { x, z };
+      c.push(p, .35, y + .5, y + .5);
+      assert.ok(Math.hypot(p.x - x, p.z - z) < .01 && Math.abs(y - last) <= .25, 'closed at ' + x + ',' + z);
+      return y;
+    };
+    for (const sign of [1, -1]) {
+      let y;
+      for (let j = 0; j <= 1240; j++) y = walk(8090.35, sign === 1 ? 4058 + j / 10 : 4182 - j / 10, y);
+    }
+    for (let j = 0; j < 360; j++) for (const r of [17.8, 24]) walk(8093.72 + r * Math.cos(j * Math.PI / 180), 4086.65 + r * Math.sin(j * Math.PI / 180));
+    for (const z of [4114, 4129, 4142, 4156, 4169]) assert.ok(reg.top(8090.35, z, 30) > H(8090.35, z) + .2, 'missing stair at ' + z);
+    assert.ok(c.hits({ x: 8109.25, z: 4086.65 }, .2), 'rail at the east rim');
+    assert.ok(reg.top(8093.72, 4086.65, 30) > H(8093.72, 4086.65), 'dry fountain deck');
+  }
+}
 console.log('[PASS] sights-ttukseom');

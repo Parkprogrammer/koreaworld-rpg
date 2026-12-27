@@ -32,7 +32,10 @@ export async function load(env) {
     (grid.get(k) || grid.set(k, []).get(k)).push({ k: KEYS[kind] + 'C' + i, x, z, r: hypot(L, W) / 2, kind, p, yaw: yaw / 1000, L, W, a, b, c, look, yard: D.yard });
   });
   for (const [i, [p, tone, o, rows]] of (D.lots || []).entries()) { const P = []; for (let j = 0; j < o.length; j += 2) P.push([o[j], o[j + 1]]); put(grid, { k: 'lotC' + i, kind: 15, p, tone, P, rows, ...ball(P) }); }
-  for (const [i, [p, x, z, r, ops]] of (D.plazas || []).entries()) put(grid, { k: 'plazaC' + i, kind: 16, p, x, z, r, ops });
+  for (const [i, [p, x, z, r, ops]] of (D.plazas || []).entries()) {
+    const rink = parks[p]?.[0] === '이촌' && hypot(x + 407, z - 5545.3) < 10;
+    put(grid, { k: 'plazaC' + i, kind: 16, p, x: rink ? -407 : x, z: rink ? 5545.3 : z, r: rink ? 50 : r, ops, rink });
+  }
   return grid;
 }
 const put = (grid, s) => { const k = floor(s.x / CELL) + ',' + floor(s.z / CELL); (grid.get(k) || grid.set(k, []).get(k)).push(s); };
@@ -89,13 +92,88 @@ function* lot(s, env, out) { // tarmac, white bays, wheel stops
     for (let i = 0; i < n; i++) { const [u, v] = p(i * 2.5 + 1.25, 4.35), y = H(u, v) + .04; if (hash(round(u), round(v)) < .93) { const C = tint(CONC, 1 + .25 * hash(round(u), round(v), 1)), q = (w, h, d) => { const [e, f] = p(i * 2.5 + 1.25 + w, 4.35 + d); return [e, y + h, f]; }; for (const k of [1, -1]) N.quad(q(-.85 * k, 0, -.09 * k), q(.85 * k, 0, -.09 * k), q(.85 * k, .14, 0), q(-.85 * k, .14, 0), tint(C, k > 0 ? .92 : 1)); } if (++c % 6 === 0) yield; }
   }
 }
+// Banpo, Dalbit Square. KTO 2770154, 3515062 and the Seoul Hangang park guide (663).
+// The front and back seat lines are the existing aerial fit. Soften the bends and taper to
+// the open sides, stopping before the path east of the round platform. The risers are
+// compressed to meet the much flatter terrain of the game. The shoulder slopes to the grass.
+function* dalbit(F, N, H, out, rows) {
+  const [front, , , back] = rows.map(o => o[4]), last = (front.length - 2) * 3;
+  const point = (P, j) => {
+    if (!j) j = .6; // keep the Sebitseom pennant outside the steps
+    const i = floor(j / 3), t = j / 3 - i, a = P[max(0, i - 1)], b = P[i], c = P[i + 1], d = P[min(P.length - 1, i + 2)];
+    return b.map((u, k) => u + (c[k] - u) * t * t * (3 - 2 * t) +
+      .5 * t * (1 - t) * ((c[k] - a[k]) * (1 - t) - t * (d[k] - u)));
+  };
+  const section = j => {
+    const [x, z] = point(front, j), [p, q] = point(back, j), end = min(j, last - j);
+    const w = min(1, .67 + (last - j) * .066) * 1.32, u = w * (p - x), v = w * (q - z);
+    const base = H(x, z), rise = min(1, .1 + end * .18) * .106;
+    const at = (f, h) => [x + f * u, h, z + f * v];
+    const edge = f => at(f, H(x + f * u, z + f * v) + .079);
+    const step = (i, f = 0) => at((i + f) * .1, base + .083 + rise * (i + 1));
+    return { step, edge };
+  };
+  // Paved approach at the two groups of white awnings. Stop short of the riverside footway.
+  const apron = [[1631.7, 6117.8], [1637.4, 6120.5], [1645, 6117.9], [1653.5, 6116.7],
+    [1663, 6117.6], [1678.1, 6101.9], [1683.65, 6089.4], [1684.65, 6081.6]];
+  let A = section(0);
+  for (let j = 0; j < last; j++) {
+    const B = section(j + 1), a = A.step(0), b = B.step(0), X = b[0] - a[0], Z = b[2] - a[2], d = hypot(X, Z);
+    // All treads in a bay share one collider. Its side axis follows the front edge. The
+    // slope along that edge follows the site, the rise across the last part follows the bank.
+    const Xs = X / d, Zs = Z / d, parts = [];
+    const tilt = ((B.step(6)[1] - A.step(6)[1]) + (b[1] - a[1])) / (2 * d);
+    const panel = (p, q, r, t, col) => {
+      F.quad(p, t, r, q, col);
+      const pts = [p, q, r, t].map(([x, , z]) => [(x - a[0]) * Xs + (z - a[2]) * Zs, (z - a[2]) * Xs - (x - a[0]) * Zs]);
+      const y = (v, w, i) => (v[1] + w[1] - tilt * (pts[i][0] + pts[i + 1][0])) / 2;
+      const lo = y(p, q, 0), hi = y(r, t, 2), top = max(lo, hi);
+      parts.push({ pts, top, low: min(lo, hi) - .45, rise: [(pts[0][1] + pts[1][1]) / 2, lo, (pts[2][1] + pts[3][1]) / 2, hi] });
+    };
+    let p = A.edge(0), q = B.edge(0);
+    F.quad(A.edge(-.29), A.edge(-.058), B.edge(-.058), B.edge(-.29), tint(CONC, .97 + .09 * hash(j, 4)));
+    F.quad(A.edge(-.058), p, q, B.edge(-.058), FLOOR[0]);
+    for (let i = 0; i < 7; i++) {
+      const u = A.step(i), v = B.step(i), stone = tint(CONC, .99 + .16 * hash(j, i));
+      F.quad(p, u, v, q, tint(FLOOR[2], .78 + .12 * hash(i, j)));
+      p = A.step(i, 1); q = B.step(i, 1);
+      panel(u, v, q, p, stone);
+      const lip = (S, f) => { const t = S.step(i, f); t[1] += .006; return t; };
+      N.quad(lip(A, 0), lip(A, .22), lip(B, .22), lip(B, 0), tint(FLOOR[0], .96 + .1 * hash(i, j)));
+    }
+    panel(p, q, B.edge(1), A.edge(1), FLOOR[0]);
+    if (!j || j === last - 1) {
+      const S = !j ? A : B;
+      for (let i = 0; i <= 7; i++) {
+        const v = i < 7 ? S.step(i) : S.step(6, 1), w = i < 7 ? S.step(i, 1) : S.edge(1);
+        const bottom = p => [p[0], H(p[0], p[2]) - .04, p[2]];
+        const sides = [v, w, bottom(w), bottom(v)];
+        F.quad(...(!j ? sides.reverse() : sides), FLOOR[2]);
+      }
+    }
+    const k = j - last + apron.length - 1;
+    if (k >= 0) {
+      const at = S => { const [x, , z] = S.edge(.96); return [x, z]; };
+      yield* lay(F, H, [at(A), at(B), apron[k + 1], apron[k]], .059, (r, t) => tint(FLOOR[1], 1.1 + .09 * hash(r, t)));
+      mark(H, N, apron[k], apron[k + 1], .34, .076, FLOOR[0]);
+      mark(H, N, at(A), apron[k], .12, .075, FLOOR[0]);
+    }
+    out.ways?.push([parts, a[0], 0, a[2], -Zs, Xs, 0, tilt]);
+    A = B; yield;
+  }
+}
+
 // ops: ['P', colour, level, outline] | ['R', colour, level, x, z, r0, r1, from, to (degrees, clockwise from east), parts] | ['L', colour, level, width, points] | ['O', the same, closed]
 //   | ['W', colour, height, width, points] seat wall with gaps to walk through | ['T', x, z] shade roof on four posts
 function* plaza(s, env, out) {
   const F = out.far.at(0, 0, 0), N = out.near.at(0, 0, 0), H = env.H, Y = l => .05 + .013 * l, tone = c => (i, j) => tint(FLOOR[c], .985 + .03 * hash(i, j, c));
+  const rows = s.ops.filter(o => o[0] === 'W');
+  const moon = rows.length === 4 && s.ops.some(o => o[0] === 'R' && hypot(o[3] - 1655.13, o[4] - 6075.72) < .5);
+  if (moon) yield* dalbit(F, N, H, out, rows);
   for (const o of s.ops) {
     const [t, c, l] = o;
-    if (t === 'P') yield* lay(F, H, o[3], Y(l), tone(c));
+    if (moon && (t === 'W' || t === 'R' || t === 'P' && l)) continue; // the round platform is built by banpo.js
+    if (t === 'P') yield* lay(F, H, o[3], Y(l), moon ? (i, j) => tint(FLOOR[9], .97 + .054 * hash(i, j)) : tone(c));
     else if (t === 'R') { const [, , , x, z, r0, r1, a0, a1, n] = o, q = (r, i) => { const a = (a0 + (a1 - a0) * i / n) * PI / 180; return [x + r * cos(a), z + r * sin(a)]; }; for (let i = 0; i < n; i++) yield* lay(F, H, r0 ? [q(r0, i), q(r0, i + 1), q(r1, i + 1), q(r1, i)] : [[x, z], q(r1, i), q(r1, i + 1)], Y(l), FLOOR[c]); }
     else if (t === 'L' || t === 'O') { const L = t === 'O' ? [...o[4], o[4][0]] : o[4]; for (let i = 0; i + 1 < L.length; i++) mark(H, F, L[i], L[i + 1], o[3], Y(l), FLOOR[c], 1); yield; }
     else if (t === 'W') { const L = o[4]; for (let i = 0; i + 1 < L.length; i++) {
@@ -191,7 +269,82 @@ function* court(s, env, out) {
   }
 }
 
+// Ichon. Seoul (news.seoul.go.kr/env/archives/504273) gives a 200 m × 7 m parabolic speed track and an infield.
+// Fit to aerial imagery; the bank, joins, guard rails and gate widths are estimates. Leave the 400 m road course to the road mesh.
+function* ichon(s, { H, low }, out) {
+  const F = out.far.at(0, 0, 0), N = out.near.at(0, 0, 0), yaw = .37, c = cos(yaw), q = sin(yaw);
+  const xy = (u, v) => [s.x + c * u - q * v, s.z + q * u + c * v], R = 13, L = (200 - 2 * PI * R) / 4, n = 20;
+  const arc = (k, i) => d => xy(k * (L + (R + d) * sin(i * PI / n)), -k * (R + d) * cos(i * PI / n));
+  const ice = [.79, .87, .86], blue = [.22, .34, .59], edge = [.16, .26, .46], paint = [.95, .96, .93], rim = [.75, .77, .76];
+  const level = .068, lift = (x, z) => {
+    const a = x - s.x, b = z - s.z, u = max(0, abs(c * a + q * b) - L), t = min(1, u / 12);
+    return .62 * t * t * (3 - 2 * t) * (max(0, hypot(u, c * b - q * a) - R - 1) / 6) ** 2;
+  };
+  // Clip on the same 10 m DEM grid and diagonal as the other courts before banking only the bends.
+  const bank = ([x, y, z]) => [x, y + lift(x, z), z], skin = { tri(a, b, d, col) { F.tri(bank(a), bank(b), bank(d), col); } };
+  const h = ([x, z]) => H(x, z) + level + lift(x, z);
+  function fence(a, b, start = false, end = false) {
+    const P = [a(7), a(7.19), b(7.19), b(7)], A = h(P[0]), B = h(P[3]), X = P.map(p => p[0]), Z = P.map(p => p[1]);
+    const p = (i, v) => [X[i], (i < 2 ? A : B) + v, Z[i]], bottom = i => [X[i], H(X[i], Z[i]) - .12, Z[i]];
+    F.quad(bottom(0), bottom(3), p(3, .22), p(0, .22), rim);
+    F.quad(bottom(2), bottom(1), p(1, .22), p(2, .22), CONC);
+    F.quad(p(0, .22), p(3, .22), p(2, .22), p(1, .22), paint);
+    const foot = i => F.bar(p(i, .21), p(i, 1.05), .049, .041, 4, STEEL);
+    if (start) foot(0);
+    foot(3);
+    if (start) F.quad(bottom(1), bottom(0), p(0, .22), p(1, .22), CONC);
+    if (end) F.quad(bottom(3), bottom(2), p(2, .22), p(3, .22), CONC);
+    F.bar(p(0, 1.05), p(3, 1.05), .055, .055, 4, rim, start ? 2 : +end);
+    if (!low) N.bar(p(0, .59), p(3, .59), .029, .029, 4, ZINC, start ? 2 : +end);
+    out.coll?.push({ x0: min(...X), x1: max(...X), z0: min(...Z), z1: max(...Z), pts: new Float32Array(P.flat()), top: max(A, B) + 1.1 });
+  }
+  const ends = k => Array.from({ length: n + 1 }, (_, i) => arc(k, i)(0));
+  yield* lay(F, H, [...ends(1), ...ends(-1)], level, ice);
+  for (const k of [1, -1]) {
+    const side = u => d => xy(k * u, k * (R + d)), a = side(-L), b = side(L);
+    yield* lay(F, H, [a(0), a(7), b(7), b(0)], level, blue);
+    yield* lay(F, H, [a(7), a(8.15), b(8.15), b(7)], .055, FLOOR[0]);
+    for (const [d, w, col] of [[0, .1, edge], [.83, .085, paint], [6.81, .08, paint]]) {
+      yield* lay(F, H, [a(d), a(d + w), b(d + w), b(d)], level + .014, col);
+    }
+    for (const u of [-.55, 20.5]) mark(H, F, side(u)(.87), side(u)(6.85), .105, level + .029, paint);
+    for (let i = 0; i < 14; i++) if (i !== 6 && i !== 7) {
+      fence(side(L * (7 - i) / 7), side(L * (6 - i) / 7), i === 8, i === 5);
+      yield;
+    }
+    for (let i = 0; i < n; i++) {
+      const a = arc(k, i), b = arc(k, i + 1), m = arc(k, i + .5);
+      yield* lay(F, H, [a(0), a(1), b(1), b(0)], level, blue);
+      yield* lay(F, H, [a(7), a(8.15), b(8.15), b(7)], .055, FLOOR[0]);
+      mark(H, F, a(.05), b(.05), .1, level + .022, edge);
+      mark(H, F, a(.87), b(.87), .085, level + .022, paint);
+      for (let j = 0; j < 5; j++) {
+        const d = arc(k, i + (j + .5) / 5);
+        mark(H, N, d(.17), d(.85), .045, level + .023, paint);
+      }
+      // Use one local radial frame per segment; its cross slope follows the terrain along the lane.
+      const [x, z] = m(4), fx = k * sin((i + .5) * PI / n + yaw), fz = -k * cos((i + .5) * PI / n + yaw);
+      const local = ([u, v]) => [(u - x) * fz - (v - z) * fx, (u - x) * fx + (v - z) * fz], parts = [];
+      const slope = (h(a(4)) - h(b(4))) / (local(a(4))[0] - local(b(4))[0]);
+      for (const d of [1, 3, 5]) {
+        const Q = [a(d), a(d + 2), b(d + 2), b(d)], pts = Q.map(local);
+        yield* lay(skin, H, Q, level, blue);
+        const y0 = (h(Q[0]) + h(Q[3])) / 2, y1 = (h(Q[1]) + h(Q[2])) / 2;
+        parts.push({ pts, low: min(y0, y1) - 1.5, top: max(y0, y1), rise: [pts[0][1], y0, pts[1][1], y1] });
+      }
+      out.ways?.push([parts, x, 0, z, fx, fz, 0, slope]);
+      fence(a, b);
+      yield;
+    }
+  }
+  // Retain the site's name on the river-side rail by the opening towards the signed cycle path.
+  const [x, z] = xy(-6.25, R + 7.12), y = H(x, z) + .46;
+  F.box(x, y, z, 3.66, .52, .09, NAVY, { yaw: -yaw, bottom: true });
+  out.text('이촌 인라인롤러스케이트장', x - q * .06, z + c * .06, -q, c, 1.67, y + .115, .29, paint);
+}
+
 export function* build(s, env, out) {
+  if (s.rink) return yield* ichon(s, env, out);
   if (s.kind > 14) return yield* (s.kind === 15 ? lot : plaza)(s, env, out);
   if (s.kind > 9) return yield* court(s, env, out);
   const F = out.far, N = out.near, { kind, seed } = s, h = i => hash(seed, i, s.p), rad = RAD[kind], c = cos(s.yaw), q = sin(s.yaw);

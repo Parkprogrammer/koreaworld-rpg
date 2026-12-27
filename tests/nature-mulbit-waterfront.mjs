@@ -1,0 +1,73 @@
+// Run: node tests/nature-mulbit-waterfront.mjs
+// The deck, three short flights on the Mapo bank and the 13 river treads use the same pool and moving floor registry as the park.
+import assert from 'node:assert/strict';
+import * as THREE from '../src/three-ns.js';
+import { createSolids } from '../public/traffic-ext/moving-solids.js';
+import { strip } from '../public/nature/index.js';
+import { sculpt, naturePool, CAP, LOW } from '../public/nature/kit.js';
+import { at, local, load, sites, build, BASE, RIM, FL, BUSK, FALL } from '../public/nature/mulbit.js';
+
+const data = await load();
+assert.equal(sites(data, 0, 0, 400).length, 0);
+const scene = new THREE.Scene(), pool = naturePool(THREE, scene);
+for (const [wet, sun, low] of [[0, 0, false], [1, 1, false], [0, 1, false], [0, 0, true], [1, 1, true]]) {
+  const env = { H: () => BASE, low };
+  const reg = createSolids(), ways = [], solids = [], draw = [];
+  const floor = (s, v) => reg.top(...at(s, v), 100);
+  const check = (s, v, y) => assert.ok(Math.abs(floor(s, v) - y) < .001, `floor (${s},${v}) wanted ${y}, got ${floor(s, v)}`);
+  const path = (x, z, y, yaw, P, hw, rail) => {
+    const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+    for (const { t, parts } of strip(P, hw, rail)) {
+      const b = reg.add(parts);
+      reg.move(b, x + dx * t, y, z + dz * t, dx, dz);
+      ways.push(b);
+    }
+  };
+  for (const site of data) {
+    const far = sculpt(), near = sculpt();
+    const out = { far, near, path, solid: (...q) => solids.push(q), text() {} };
+    for (const _ of build({ ...site, wet, sun, show: 0 }, env, out));
+    for (const [part, m] of [['far', far], ['near', near]]) {
+      const g = m.done(site.x, site.z);
+      assert.ok(g.p.every(Number.isFinite), site.k);
+      draw.push({ id: site.k + part, g });
+    }
+  }
+  // Even the closed stage with all the tents fits. Drawing and dropping the sites adds no private mesh.
+  const total = draw.reduce((n, p) => n + p.g.n, 0);
+  assert.ok(total < CAP);
+  if (low) assert.ok(total / 3 <= 8186, 'preserve the old low-setting budget');
+  assert.equal(pool.show(draw), total);
+  assert.equal(scene.children.length, 1);
+  assert.ok(pool.show(draw, LOW) <= LOW);
+
+  // The parallel deck footway and its 2.6 m feeder (-9,7) stay clear, including the short bench next to the junction.
+  const legs = solids.filter(([x, z, r]) => r < .1 && Math.abs(local(x, z)[1] + 25) < 4);
+  assert.ok(sun ? legs.length >= 36 : !legs.length);
+  const clear = (s, v, gap) => {
+    const [x, z] = at(s, v);
+    for (const [a, b, r] of solids) assert.ok(Math.hypot(Math.max(0, Math.abs(x - a) - r), Math.max(0, Math.abs(z - b) - r)) > gap, `blocked (${s},${v})`);
+  };
+  for (let s = 2; s <= 119; s++) { clear(s, -25, .55); check(s, -25, RIM); }
+  for (let v = -32.8; v <= -25.6; v += .25) clear(46.6 - .035 * (v + 32.8), v, 1.3);
+  for (let s = BUSK.s - 15; s < 121; s += .25) for (const v of [-24.4, -23.15, -21.9]) clear(s, v, .4);
+  for (const [x, z] of legs) check(...local(x, z), RIM);
+
+  // A bare-earth hole on a single seam is enough to make a walker fall through.
+  for (const s of [25.4, 66.4, 106.7]) for (let i = 0; i < 5; i++) check(s, 20.45 + i * 1.5, RIM + i * .15);
+  for (const v of [-25, -20, -8, 1, 13, 16]) {
+    check(130.25, v, FL); check(149.75, v, FL);
+    for (let i = 0; i < FALL.n; i++) {
+      const s = FALL.s + i * FALL.run;
+      assert.ok(Number.isFinite(floor(s, v)), `seam at ${s},${v}`);
+      check(s + .1, v, RIM - (i + 1) * FALL.drop - (v > FALL.v0 && v < FALL.v1 ? .16 : 0));
+    }
+  }
+  for (const b of ways) reg.remove(b);
+  assert.equal(floor(25.4, 26.45), -Infinity);
+  assert.equal(pool.show([]), 0);
+  assert.equal(pool.mesh.visible, false);
+}
+pool.dispose();
+assert.equal(scene.children.length, 0);
+console.log('nature-mulbit-waterfront ok');

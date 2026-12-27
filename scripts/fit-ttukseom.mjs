@@ -10,6 +10,9 @@
 //      eased over 17 m (ESTIMATE, the median of the ground at the foot of the wall).
 //   4. The bank under Cheongdam Bridge beside the J-Bug: land there was read as low as 2.8 m, below the river surface of the game (3.55), so that water
 //      stood round a bridge pier. Land in that box is lifted to BANK, river stays river.
+//   5. Music Fountain and riverside steps (OSM 174866928, 940882258, 1218550062..66, ODbL). The DEM goes down to 4.2 m in
+//      the fountain and runs uphill towards the river. The plaza level and grade are ESTIMATES between the path to the north
+//      and the lawns downstream of the last step. Keep the approach outside the plaza, water and all tile seams unchanged.
 //   The same input gives the same files; a second run changes nothing.
 // Usage: node scripts/fit-ttukseom.mjs [--check] [--root DIR]   (--root: a copy of the repository tree to write to)
 import fs from 'node:fs';
@@ -45,6 +48,20 @@ function main() {
   };
   pad(WALL, APRON, 13, 17);
   for (const t of tiles) for (let j = 0; j < t.d.n; j++) for (let i = 0; i < t.d.n; i++) { const x = t.d.x0 + i * t.d.cell, z = t.d.z0 + j * t.d.cell, q = j * t.d.n + i; if (x < PIT[0] || z < PIT[1] || x > PIT[2] || z > PIT[3] || t.d.cover[q] === 3 || t.d.heights[q] >= BANK - .04) continue; t.d.heights[q] = BANK; t.n++; }
+  // Interior posts only, no halo copies. Blend into fixed outside posts, not into the result of the previous run.
+  for (const t of tiles) if (t.tx === 8 && t.tz === 4) {
+    const { x0, z0, cell, n, heights, cover } = t.d;
+    for (let z = 4050; z <= 4180; z += cell) {
+      const q = x => (z - z0) / cell * n + (x - x0) / cell;
+      const y = 12.1 - Math.max(0, z - 4110) / 35;
+      for (let x = 8030; x <= 8150; x += cell) {
+        const i = q(x); if (cover[i] === 3) continue;
+        const blend = x < 8050 ? (heights[q(8020)] - y) * (8050 - x) / 30 : x > 8140 ? (heights[q(8160)] - y) * (x - 8140) / 20 : 0;
+        const h = Math.round((y + blend) * 10) / 10;
+        if (Math.abs(heights[i] - h) > .04) { heights[i] = h; t.n++; }
+      }
+    }
+  }
   const MAN = path.join(DIR, 'manifest.json'), manTxt = fs.readFileSync(MAN, 'utf8'), manifest = JSON.parse(manTxt), chunks = new Map(), targets = [];
   for (const ck of ['14,7', '15,7', '15,8', '16,8', '14,8', '16,7']) { const meta = manifest.chunks[ck]; if (!meta) continue; const b = fs.readFileSync(path.join(DIR, meta.file)); chunks.set(ck, { ck, meta, buf: b, dec: decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)) }); }
   for (const c of chunks.values()) c.dec.buildings.forEach((b, bi) => {

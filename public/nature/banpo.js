@@ -5,6 +5,8 @@
 //   1067146734 to 1067146747 (timber decks), 824132487 (docks), 320797964, 320797973 and 320797974 (Seorae bridges 1 to 3), 617417308 (island path).
 // Facts: Yebitseom is an outdoor stage with a big screen, Seorae island was made in 1986, three bridges lead to it, rape in spring and buckwheat in autumn
 //   (hangang.seoul.go.kr). The round platform with its dark kerb is on Commons pictures of the park. Show hours: ../../src/hanriver.js fountainOn.
+// Dalbit Square: Seoul Hangang (hangang.seoul.go.kr/www/contents/663.do), KTO photos 2770154 and 3515062,
+//   Esri World Imagery z19 447096/203132. Five white fabric shades. Positions, structure, seams and paving estimated by eye.
 // ESTIMATES: every height, the size of the screen (15 x 8.4 m) and the picture on it, number of stone rows, colours, bridge width and railings, boats at the
 //   docks, planters, the name wall, the board and its place.
 import { hash, tint, mix } from './kit.js';
@@ -35,6 +37,8 @@ export async function load() {
   for (const [i, T] of [TRIS.slice(0, 7), TRIS.slice(7)].entries()) { const [x, z] = mid(T.flat()); L.push({ k: 'decks' + i, kind: 'decks', x, z, r: 20, T }); }
   BRIDGES.forEach((b, i) => L.push({ k: 'bridge' + (i + 1), kind: 'bridge', x: (b[0] + b[2]) / 2, z: (b[1] + b[3]) / 2, r: 22, b }));
   BEDS.forEach((b, i) => L.push({ k: 'bed' + i, kind: 'bed', x: b[0], z: b[1], r: 13, b }));
+  L.push({ k: 'pair', kind: 'canopy', x: 1657, z: 6114, r: 6, count: 2, yaw: .28 },
+    { k: 'trio', kind: 'canopy', x: 1680.8, z: 6091.6, r: 9, count: 3, yaw: 1.255 });
   return L;
 }
 export const sites = (L, x, z, r) => L.filter(s => hypot(s.x - x, s.z - z) - s.r < r);
@@ -92,18 +96,83 @@ function* stands(s, env, out) {
 }
 
 function* disc(s, env, out) {
-  const F = out.far.at(0, 0, 0), N = out.near.at(0, 0, 0), H = env.H, { x, z, r, h } = DISC, n = 30, y = max(...Array.from({ length: 8 }, (_, i) => H(x + r * cos(i * PI / 4), z + r * sin(i * PI / 4))), H(x, z)) + h, p = (q, i, v) => [x + q * cos(-i / n * 2 * PI), v, z + q * sin(-i / n * 2 * PI)];
-  for (let i = 0; i < n; i++) { // dark granite kerb with a sloping face, pale stone inside
-    F.quad(p(r + .35, i, y - h - .35), p(r + .35, i + 1, y - h - .35), p(r + .12, i + 1, y), p(r + .12, i, y), KERB); F.quad(p(r + .12, i, y), p(r + .12, i + 1, y), p(r - 1, i + 1, y), p(r - 1, i, y), tint(KERB, 1.35 + .12 * (i % 2)));
-    F.quad(p(r - 1, i, y), p(r - 1, i + 1, y), p(r * .5, i + 1, y), p(r * .5, i, y), tint(PALE, .97 + .05 * hash(i, 3))); F.tri(p(r * .5, i, y), p(r * .5, i + 1, y), [x, y, z], tint(PALE, 1.02)); if (i % 8 === 7) yield;
+  const F = out.far.at(0, 0, 0), N = out.near.at(0, 0, 0), { H } = env, { x, z, r, h } = DISC, n = 40;
+  const p = (q, i, v) => [x + q * cos(-i / n * 2 * PI), v, z + q * sin(-i / n * 2 * PI)];
+  // A low platform. Sampling only the high side left the opposite edge up to .59 m above the path,
+  // beyond the walker's .5 m step. Keep a level top with its dark lip exposed all around.
+  const rim = Array.from({ length: n }, (_, i) => { const [a, , b] = p(r + .15, i); return H(a, b); });
+  const y = min(max(...rim) + h, min(...rim) + .45);
+  for (let i = 0; i < n; i++) {
+    const joint = tint(KERB, .94 + .16 * hash(i, 8)), stone = tint(KERB, 1.42 + .15 * hash(i, 9));
+    F.quad(p(r + .23, i, rim[i] - .1), p(r + .23, i + 1, rim[(i + 1) % n] - .1), p(r + .12, i + 1, y - .045), p(r + .12, i, y - .045), joint);
+    F.quad(p(r + .12, i, y - .045), p(r + .12, i + 1, y - .045), p(r + .07, i + 1, y), p(r + .07, i, y), tint(stone, 1.28));
+    F.quad(p(r + .07, i, y), p(r + .07, i + 1, y), p(r - 1, i + 1, y), p(r - 1, i, y), stone);
+    F.tri(p(r - 1, i, y), p(r - 1, i + 1, y), [x, y, z], PALE);
+    N.quad(p(r + .07, i, y + .004), p(r + .07, i + .022, y + .004), p(r - 1, i + .022, y + .004), p(r - 1, i, y + .004), KERB);
+    if (i % 5 === 4) yield;
   }
-  for (let k = 0; k < 3; k++) { const a = k * PI / 3, l = r * .866, w = r * .5; out.path(x - l * cos(a), z + l * sin(a), y, a, [[0, 0], [2 * l, 0]], w); } yield; // three crossed floors fill the round one
+  // Ten inscribed strips cover a regular 20-gon. The seat positions stay inside the apothem.
+  const l = (r + .07) * cos(PI / 20) - .03, w = (r + .07) * sin(PI / 20);
+  for (let k = 0; k < 10; k++) {
+    const a = (k + .5) * PI / 10;
+    out.path(x - l * cos(a), z + l * sin(a), y, a, [[0, 0], [2 * l, 0]], w);
+  }
+  for (let axis = 0; axis < 2; axis++) {
+    N.at(x, y + .006 + axis * .001, z, .73 + axis * PI / 2);
+    for (let i = -17; i <= 17; i++) {
+      const u = i * .65, d = Math.sqrt((r - 1.06) ** 2 - u * u);
+      N.quad([u - .009, 0, -d], [u - .009, 0, d], [u + .009, 0, d], [u + .009, 0, -d], tint(PALE, axis ? .82 : .73));
+    }
+    yield;
+  }
   // the board of the fountain shows, lit at night
   const b = BOARD, g = H(b.x, b.z); F.at(b.x, g, b.z, b.yaw); N.at(b.x, g, b.z, b.yaw); for (const e of [1, -1]) F.box(e * .95, -.1, 0, .09, 2.55, .09, IRON); F.box(0, .75, 0, 1.8, 1.65, .1, NAVY, { bottom: true });
   F.mark(0, .3); for (const [i, c] of [[.85, .2, .22], [.9, .52, .13], [.88, .8, .2], [.22, .65, .32], [.2, .45, .85], [.5, .28, .78]].entries()) F.quad([-.9 + i * .3, 2.3, .056], [-.6 + i * .3, 2.3, .056], [-.6 + i * .3, 2.38, .056], [-.9 + i * .3, 2.38, .056], c); F.mark(0, .22); F.quad([-.84, .82, .056], [.84, .82, .056], [.84, 1.84, .056], [-.84, 1.84, .056], [.8, .83, .85]); F.mark();
   const nx = sin(b.yaw), nz = cos(b.yaw), T = (t, y0, hh, hw, col) => { for (const [e, c] of [[1, col]]) out.text(t, b.x + nx * .064 * e, b.z + nz * .064 * e, nx * e, nz * e, hw, g + y0, hh, c); };
   T('달빛무지개분수', 1.93, .24, .8, [.95, .95, .92]); T('3월 15일부터 10월 31일까지', 1.6, .15, .78, NAVY); T('12:00  19:30  20:00', 1.36, .16, .7, [.12, .12, .14]); T('20:30  21:00', 1.13, .16, .5, [.12, .12, .14]); T('6월부터 9월 21:30', .9, .14, .6, [.45, .12, .12]);
   block(out, [[-1, -.08], [1, -.08], [1, .08], [-1, .08]].map(([u, v]) => [b.x + u * cos(b.yaw) + v * sin(b.yaw), b.z - u * sin(b.yaw) + v * cos(b.yaw)]), g + 2.4);
+}
+
+// The twin and triple fabric shades above Dalbit Square. The two feet are at the low end of each
+// leaf. The high point faces the open square. Kept clear of the path behind the last pair of posts.
+function* canopy(s, env, out) {
+  const { x, z, yaw, count } = s, c = cos(yaw), d = sin(yaw), { H } = env;
+  const rib = [.71, .73, .72], cloth = [.94, .93, .88], m = env.low ? 4 : 6;
+  // Longitudinal section: setback, half span, eave level, rise of the transverse arch (all estimates).
+  const profile = [[1.65, .16, 2.86, .03], [1.41, 1.2, 2.8, .22], [.52, 1.85, 2.76, .48],
+    [-.58, 1.94, 2.88, .54], [-1.57, 1.65, 3.17, .43], [-2.36, 1.1, 3.55, .2], [-2.76, .11, 3.71, .02]];
+  const edge = (i, j) => {
+    const [v, w, h, arch] = profile[i], f = 2 * j / m - 1;
+    return [f * w, h + arch * (1 - f * f), v];
+  };
+  for (let k = 0; k < count; k++) {
+    const t = (k - (count - 1) / 2) * 5.8, a = x + c * t, b = z - d * t, g = H(a, b);
+    const F = out.far.at(a, g, b, yaw), N = out.near.at(a, g, b, yaw);
+    for (const j of [0, m]) {
+      const tip = edge(2, j), [u, , v] = tip, px = a + c * u + d * v, pz = b - d * u + c * v;
+      const h = H(px, pz) - g, base = [u, h, v], knee = [u, 2.13, v];
+      F.bar([u, h - .12, v], tip, .077, .063, 6, WHITE);
+      F.bar(knee, edge(3, j), .055, .042, 5, WHITE).bar(knee, edge(1, j), .052, .04, 5, WHITE);
+      out.solid(px, pz, .106, g + tip[1]);
+      N.bar(base, [u, h + .14, v], .135, .13, 8, ZINC, 1);
+      N.bar([u, 2.05, v], [u, 2.19, v], .092, .092, 6, rib, 1);
+      yield;
+    }
+    for (let i = 0; i + 1 < profile.length; i++) {
+      for (let j = 0; j < m; j++) {
+        const p = edge(i, j), q = edge(i, j + 1), r = edge(i + 1, j + 1), t = edge(i + 1, j);
+        F.quad(p, q, r, t, tint(cloth, .985 + .015 * (j % 2)));
+        F.quad(p, t, r, q, tint(cloth, .91));
+      }
+      for (const j of [0, m]) N.bar(edge(i, j), edge(i + 1, j), .042, .042, 5, rib);
+      if (!env.low) N.bar(edge(i, m / 2), edge(i + 1, m / 2), .026, .026, 4, rib);
+      yield;
+    }
+    if (!env.low) for (const i of [2, 4]) {
+      for (let j = 0; j < m; j++) N.bar(edge(i, j), edge(i, j + 1), .027, .027, 4, rib);
+      yield;
+    }
+  }
 }
 
 function* decks(s, env, out) { // low timber platforms: a plinth set back, planks across, lit from below at night
@@ -154,5 +223,5 @@ function* bed(s, env, out) { // flower bed with a rope on short posts
   }
 }
 
-const RUN = { stage, stands, disc, decks, gate, docks, bridge, bed };
+const RUN = { stage, stands, disc, canopy, decks, gate, docks, bridge, bed };
 export function* build(s, env, out) { yield* RUN[s.kind](s, env, out); }

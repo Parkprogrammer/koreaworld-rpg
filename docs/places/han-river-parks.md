@@ -1,0 +1,27 @@
+# 한강 네 곳의 수변 광장 / Four Han River parks
+
+## 여의도 물빛광장
+
+37.5306821, 126.9288145에서 수조 옆을 따라가면 흰색 그늘막과 호안, 낮은 쪽 수조로 이어지는 단을 볼 수 있습니다. 기존 자전거길과 가운데 가로지르는 길을 비워 두고 실제로 수조에 겹친 일반 시설 세 개만 뺐습니다. [서울시 물빛광장](https://hangang.seoul.go.kr/www/contents/861.do?mid=622)과 [공원 사진](https://hangang.seoul.go.kr/www/contents/669.do?mid=475)을 참고했습니다. 그늘막 폭과 개수, 난간 배열은 추정했습니다. 겨울에는 그늘막 천이 없습니다.
+
+## 뚝섬 음악분수
+
+37.5296667, 127.0697267의 원형 바닥에서 강 쪽을 보세요. 별과 여섯 소용돌이 무늬, 바닥 분사구와 흰 지붕, 수변으로 내려가는 다섯 구간의 단이 있습니다. [서울관광재단 사진](https://korean.visitseoul.net/attractions/TtukseomMusicFountain/KOP9vyr4k), [서울시 안내](https://hangang.seoul.go.kr/www/contents/859.do?mid=852), [항공사진](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203099/447202)과 [분수 평면](https://www.openstreetmap.org/way/174866928)을 대조했습니다. 바닥은 분수 가동 전의 마른 모습입니다. 물줄기와 공연은 없습니다. 노즐의 세부 위치와 단 높이는 추정했습니다.
+
+## 반포 달빛광장
+
+37.5117456, 126.9967562가 원형무대 부근입니다. 낮은 원형무대에서 관람석으로 방향을 돌리면 굴곡진 일곱 단과 차양이 보입니다. 무대 안에 잘못 생긴 그늘막 한 동과 구조물을 통과하는 나무 두 그루만 제외했습니다. [서울시 광장 사진](https://hangang.seoul.go.kr/www/contents/663.do?mid=463)과 [한국관광공사의 무대 사진](https://tong.visitkorea.or.kr/cms/resource/54/2770154_image2_1.jpg)으로 바닥색과 곡선, 좌석 폭을 추정했습니다.
+
+## 이촌 인라인장
+
+37.5165198, 126.9733874의 파란 경주로입니다. [서울시 경기장 안내](https://news.seoul.go.kr/env/archives/504273)에 나온 둘레 200m와 폭 7m를 기준으로 곡선의 경사와 안쪽 공간을 만들었습니다. [자료 사진](https://www.inews365.com/data/photos/20191040/art_15703550462586.jpg)과 항공사진에서 확인한 진입부와 긴 축의 방향을 반영했습니다. 안쪽 반지름과 포장 경계는 추정했습니다. 경기장 자리를 차지하던 추정 건물 한 동을 제외했습니다.
+
+## Where to look
+
+Use the coordinates above to find the terrace and seasonal shade at Yeouido, the star in the dry fountain at Ttukseom, the round stage and curved seating at Banpo and the banked 200 m track at Ichon. The photographs, maps and municipal descriptions above informed the layout. Surface levels, jet spacing, canopy details and the track bend are estimates. The work uses the existing park renderer and interactions. There is no new fountain animation or venue timer.
+
+## 재현 / Reproduction
+
+Run `node scripts/fit-ttukseom.mjs --check` and `node scripts/fit-mulbit.mjs --check` to inspect the ground tiles. The focused checks are `node tests/nature-mulbit-waterfront.mjs`, `node tests/sights-ttukseom.mjs`, `node tests/nature-dalbit.mjs` and `node tests/nature-ichon.mjs`. When baking park furniture again, retain the exclusions at the three overlapping plazas.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Aerial reference from Esri World Imagery.

@@ -657,6 +657,9 @@ export function mk(I, b, h) {
   ]);
   f.pr=(key,P,wall,road,coll,b)=>{
     if(isTank(b)) return storageTank(b,wall,coll,ht);
+    // The Ichon inline rink is open. Its raised track replaces this building estimate.
+    if(key==='-1,11' && P.length===20 && b.k===2 && b.h===10.5 && b.hEst===1 && b.flags===28 &&
+       near(P,-395.1,5552.7) && near([P[10],P[11]],-444.6,5523.3)) return true;
     if(key==='11,-13') {
       const site=aewoljeong(P,wall,road,coll,box);
       if(site)pavilion=site;
