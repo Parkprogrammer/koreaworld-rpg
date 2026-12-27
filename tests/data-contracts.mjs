@@ -189,6 +189,7 @@ const consumers = {
   'regional-trains.json': ['public/props-ext/timetable/store.js'],
   'small-stations.json': ['public/props-ext/small-stations/data.js'],
   'airports/domestic-flights.json': ['public/airports/timetable.js'],
+  'airports/international-flights.json': ['public/airports/timetable.js'],
   'port-freight.json': ['public/traffic-ext/freight.js'],
   'korea-highway.json': ['src/traffic/index.js'],
   'peninsula.json': ['src/map.js'],
