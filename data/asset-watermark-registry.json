@@ -17251,28 +17251,28 @@
     {
       "path": "models/heroes/civic-daejeon-city-hall.glb",
       "watermarkId": "models/heroes/civic-daejeon-city-hall.glb",
-      "sha256": "2402ae5aef27f432f12dcbae907eccfc31bbc471aaf799492b1872be9f355b87",
-      "bytes": 256932,
+      "sha256": "9ba1a371bb2d3a0d612c602bcaae2934320167f2d12895f053e9b58f46ebf36e",
+      "bytes": 561560,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 810,
-      "matchedBits": 799,
-      "matchRate": 0.98642,
-      "zScore": 27.6875,
-      "tris": 5852,
+      "geomBits": 2268,
+      "matchedBits": 2222,
+      "matchRate": 0.979718,
+      "zScore": 45.6917,
+      "tris": 12281,
       "quantTransforms": [
         {
           "s": [
-            0.005,
-            0.005,
-            0.005
+            0.0021106594703994004,
+            0.0021106594703994004,
+            0.0021106594703994004
           ],
           "t": [
-            0,
-            0,
-            0
+            -6.050020217895508,
+            48,
+            -1.4549999237060547
           ]
         }
       ]
@@ -43852,40 +43852,40 @@
     {
       "path": "models/heroes/lib-chuncheon-municipal.glb",
       "watermarkId": "models/heroes/lib-chuncheon-municipal.glb",
-      "sha256": "06671780cccc11ab19a0b3b6833b7a27e8d0e56967a755ef472d0d1e51f297fa",
-      "bytes": 217320,
+      "sha256": "ec993c6dd533f9c0e11f875d40383958e6bd8b8f9f5cc0161d5c223bf6ade8d1",
+      "bytes": 429652,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1086,
-      "matchedBits": 1085,
-      "matchRate": 0.999079,
-      "zScore": 32.8938,
-      "tris": 5646,
+      "geomBits": 1760,
+      "matchedBits": 1759,
+      "matchRate": 0.999432,
+      "zScore": 41.9047,
+      "tris": 12190,
       "quantTransforms": [
         {
           "s": [
-            0.0008453627066641785,
-            0.0008453627066641785,
-            0.0008453627066641785
+            0.0008362071771051543,
+            0.0008362071771051543,
+            0.0008362071771051543
           ],
           "t": [
-            -0.19999980926513672,
-            6.602421760559082,
-            -0.9000005722045898
+            0,
+            6.604999542236328,
+            -1.1999998092651367
           ]
         },
         {
           "s": [
-            0.0007827997564174405,
-            0.0007827997564174405,
-            0.0007827997564174405
+            0.0007789849718376595,
+            0.0007789849718376595,
+            0.0007789849718376595
           ],
           "t": [
-            0,
-            8.124999579042196,
-            0
+            0.07499980926513672,
+            8.04499988630414,
+            0.029999732971191406
           ]
         }
       ]
@@ -64281,17 +64281,17 @@
     {
       "path": "models/heroes/station-ktx-gimcheon-gumi.glb",
       "watermarkId": "models/heroes/station-ktx-gimcheon-gumi.glb",
-      "sha256": "6c67f785f867af4df1da6b1d5a0f8edfa2d26ab8dd7c56a844e0b620096ab93d",
-      "bytes": 133104,
+      "sha256": "befe1b69a5ea551b003d1ed1e611c4300cd0aa7879b91e0f744948eb6f7db33e",
+      "bytes": 278460,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 501,
-      "matchedBits": 455,
-      "matchRate": 0.908184,
-      "zScore": 18.2728,
-      "tris": 3470,
+      "geomBits": 931,
+      "matchedBits": 814,
+      "matchRate": 0.874329,
+      "zScore": 22.8433,
+      "tris": 6842,
       "quantTransforms": [
         {
           "s": [
