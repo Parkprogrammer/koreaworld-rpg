@@ -53,7 +53,7 @@ await checkHighrise({
     assert.ok(!blocked(0,1,18.03)&&!blocked(-22,-16,18.03),'deck and pergola path');
     assert.ok(blocked(-22,-13.63,17.8)&&blocked(-13,-1,17.82),'seating and planter');
   },
-  visit({raycast,platformAt,blocked}){
+  visit({raycast,platformAt,blocked,cameraArm}){
     for(const [a,d,h] of towers){
       near(181-raycast(a,d,181),h,'landing pad');
       const t=-39.64*Math.PI/180;
@@ -62,6 +62,15 @@ await checkHighrise({
       near(181-raycast(x,z,181),h-5.31+1.245,'solar panel',.11);
     }
     for(const [a,d,y,dx,dz,gx,gz] of gates){
+      for(const distance of [1.5,3,4.6]){
+        const x=a+distance*dx,z=d+distance*dz;
+        const eye=platformAt(x,z,y+.12)+1.6;
+        for(const pitch of [0,.28,.62]){
+          const {length,gap}=cameraArm(x,z,eye,-dx,-dz,pitch);
+          assert.ok(length>.4&&length<7&&Number.isFinite(gap)&&gap>.05,'camera in facade '+[a,d,distance,pitch,length,gap]);
+        }
+        near(cameraArm(x,z,eye,dx,dz).length,7,'unobstructed street view');
+      }
       near(raycast(a+2.83*dx+.64*dz,d+2.83*dz-.64*dx,y+2.16,[-dx,0,-dz]),2.49,'glass front');
       near(raycast(a+2.51*dx,d+2.51*dz,1.63,[0,1,0]),2.42,'underside');
       for(let j=2;j<=12;j++)for(const off of [-3.6,-1.26,0,1.26,3.6]){

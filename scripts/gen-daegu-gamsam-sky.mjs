@@ -52,7 +52,7 @@ function paint(a,d){
   return [rgb,unit.on?hue.map(k=>k*intensity):[10,17,26]];
 }
 const kit=highriseAtlas(x,{paint,trim:[255,217,157]});
-const {b,face,litQuad}=kit,coll=[],far=[],walls=[],plat=[];
+const {b,face,litQuad}=kit,coll=[],far=[],walls=[],plat=[],viewColl=[];
 const quad=(...args)=>addQuad(b,...args);
 const box=(...args)=>addBox(b,...args);
 const beam=(...args)=>addStrut(b,...args);
@@ -250,6 +250,18 @@ function entry(p,grade){
     return [a,d];
   });
   plat.push({pts,slope:[y+.069,dz,-z,dx,-x]});
+  // Match the projecting glass and the underside of the awning. Keep the
+  // pavement underneath open while the camera turns back towards the door.
+  const panel=(w,depth,low,h)=>{
+    const pts=rect(-w,w,0,depth).map(([u,v])=>{
+      const [a,,d]=p(u,0,v);
+      return [a,d];
+    });
+    viewColl.push(coll.length);
+    coll.push({pts,low,h});
+  };
+  panel(4.78,.45,y-.35,4.05);
+  panel(4.73,3.88,4.02,4.42);
   const pave=(l,r,f,t,h,k)=>quad(point(l,f,h),point(l,t,h),point(r,t,h),point(r,f,h),k);
   pave(-width,width,0,depth,0,concrete);
   for(const a of [-width,width]){
@@ -326,6 +338,7 @@ function block(){
     wall(p,-w,w,roofY+.56,roofY+.73,.351,bronze);
   });
   flat(plan,roofY,concrete);
+  viewColl.push(coll.length);
   coll.push({pts:plan,low:base,h:roofY});
   distant(1,0,base,82,roofY-base,52,0,sand,1);
   distant(5,-37,base,66,roofY-base,23,0,porcelain,1);
@@ -401,6 +414,6 @@ for(const [i,[a,d,peak]] of towers.entries()){
   distant(a,d,roofY,24.52,peak-5.31-roofY,21.74,theta,linen,1);
   crown(p,a,d,peak);
 }
-await kit.write({id,x,z,top:172.1,plat,coll,far,walls,plan,radius:86,gu:'대구 달서구',dem,treeRadius:38,
+await kit.write({id,x,z,top:172.1,plat,coll,viewColl,far,walls,plan,radius:86,gu:'대구 달서구',dem,treeRadius:38,
   name:'빌리브 스카이',title:'VILLIV Sky',
   notes:'Original exterior by scripts/gen-daegu-gamsam-sky.mjs. Site boundary from OpenStreetMap contributors (ODbL). Details and night lighting estimated. See audit/regional-landmarks/daegu-gamsam-sky.md.'});
