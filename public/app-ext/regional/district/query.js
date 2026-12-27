@@ -1,7 +1,7 @@
-import { compact, districtLeaves, MAX_PAGES } from '../indexing.js';
+import { compact, districtLeaves, MAX_PAGES, namePlan } from '../indexing.js';
 import { loadIndex, loadPage, lookup } from '../lookup.js';
 import { labels } from '../place.js';
-import { checkedDistrict, openDirectory } from './directory.js';
+import { batch, checkedDistrict, openDirectory, turn } from './directory.js';
 
 const provinces = {
   경기: ['경기도'], 강원: ['강원도', '강원특별자치도'], 제주: ['제주도', '제주특별자치도'],
@@ -40,14 +40,21 @@ function regionNames(region, city) {
   return [region, ...(provinces[region] ?? [region + '광역시', region + '시'])];
 }
 
-function matches(locality, area, spell) {
-  const [region, city, ward] = area.split(' ');
-  if (!city) return regionNames(region, '').some(p => spell(p) === locality);
-  const cities = variants(city).map(spell);
-  const wards = ward ? variants(ward).map(spell) : [];
-  const names = [...cities, ...wards, ...cities.flatMap(c => wards.map(w => c + w))];
+function matches(locality, city, ward, aliases, spell) {
+  if (!city) return aliases.some(p => spell(p) === locality);
+  const names = variants(city).map(spell);
+  if (ward) {
+    const wards = variants(ward).map(spell);
+    const count = names.length;
+    for (let i = 0; i < count; i++) for (const w of wards) names.push(names[i] + w);
+    names.push(...wards);
+  }
   if (names.includes(locality)) return true;
-  return regionNames(region, city).some(p => locality.startsWith(spell(p)) && names.includes(locality.slice(spell(p).length)));
+  for (const alias of aliases) {
+    const prefix = spell(alias);
+    if (locality.startsWith(prefix) && names.includes(locality.slice(prefix.length))) return true;
+  }
+  return false;
 }
 
 // Only consume a complete locality followed by a separate category.
@@ -100,13 +107,14 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
     if (!area) continue;
     const [region, city, ward] = area.split(' '), province = parents.get(region);
     if (province === undefined) continue;
-    if (city && regionNames(region, city).some(alias => spell(alias) === locality)) {
+    const aliases = regionNames(region, city || '');
+    if (city && aliases.some(alias => spell(alias) === locality)) {
       // The source groups Jeonnam and metropolitan Gwangju in one file.
       const name = region !== '전남광주' || locality === spell(region) ? region :
         city.endsWith('구') ? '광주광역시' : '전남';
       add(name, province, id, true);
     }
-    if (!matches(locality, area, spell)) continue;
+    if (!matches(locality, city, ward, aliases, spell)) continue;
     const wholeCity = ward && variants(city).some(c => locality.endsWith(spell(c)));
     add(wholeCity ? region + ' ' + city : area, province, id, false);
   }
@@ -122,12 +130,14 @@ export async function districtSearch(index, selection, options, io = { loadIndex
   const directory = await openDirectory(base, args, io);
   const byId = new Map(directory.rows.map(row => [row[0], row]));
   const boxes = new Map();
+  let total = 0;
   for (const id of ids) {
     if (!byId.has(id)) throw Error('Unknown district in province');
     const district = checkedDistrict(index, labels, byId.get(id));
     const category = district[2].find(([key]) => key === kind);
     if (!category) continue;
-    const [, , pages, bounds] = category;
+    const [, size, pages, bounds] = category;
+    total += size;
     const leaves = districtLeaves(index.nearby[kind], pages, bounds);
     leaves.forEach((box, i) => {
       const page = pages[i], prior = boxes.get(page);
@@ -135,9 +145,16 @@ export async function districtSearch(index, selection, options, io = { loadIndex
         Math.max(prior[2], box[2]), Math.max(prior[3], box[3]), box.at(-1)] : box);
     });
   }
-  const nearby = { [kind]: [...boxes.values()] };
-  return io.lookup({ ...index, nearby }, { ...options, query: '', kind },
-    async (...params) => (await io.loadPage(...params)).filter(row => ids.has(row[4])));
+  // Store the choice and origin, never the directory, membership set or places.
+  const { scope, direction, previous, query, pos } = options;
+  if (direction && (previous?.pager?.action !== scope || previous.pager.query !== query)) {
+    throw Error('Stale service search');
+  }
+  const pager = turn(direction ? 'district:' + direction : scope, previous, pos);
+  const result = await batch(index, [...boxes.values()], total, pager,
+    { kind, area: ids, query: '', signal: options.signal, assetUrl: options.assetUrl }, io);
+  if (pager.next || pager.history.length) result.pager = { ...pager, query };
+  return result;
 }
 
 // A slash makes the geographic filter explicit. Otherwise preserve full
@@ -161,6 +178,40 @@ export function areaPrefix(index, text, romanize, initials = false) {
   }
 }
 
+// A literal stop name such as "초교" takes precedence. On a miss,
+// search the expanded form only if its complete range is the same single
+// leaf. Reuse that leaf during this call, never in the pager or a cache.
+const aliases = { 초교: '초등학교', 고교: '고등학교', 터미날: '터미널', apt: '아파트' };
+function spelling(index, options, get) {
+  const { query, nameWindow } = options;
+  if (!query || !/초교|고교|터미날|apt/i.test(query) || !/[가-힣]/.test(query) ||
+      nameWindow?.page || (nameWindow?.score !== undefined && !nameWindow.alias)) {
+    return lookup(index, options, get);
+  }
+  const key = compact(query);
+  const expanded = key.replace(/(초교|고교|터미날)|(^|[^a-z])apt(?![a-z])/, (_, ko, before) =>
+    ko ? aliases[ko] : before + aliases.apt);
+  return expanded === key ? lookup(index, options, get) : tryAlias(index, options, get, expanded);
+}
+
+async function tryAlias(index, options, get, expanded) {
+  let hash, leaf;
+  if (!options.nameWindow?.alias) {
+    const literal = await lookup(index, options, async (id, signal, assetUrl) => {
+      hash = id;
+      leaf = undefined;
+      leaf = await get(id, signal, assetUrl);
+      return leaf;
+    });
+    if (literal.rows.length || literal.partial || literal.count !== 1) return literal;
+    const pages = namePlan(index.ko, expanded);
+    if (pages.length !== 1 || index.ko[pages[0].page].at(-1) !== hash) return literal;
+  }
+  const result = await lookup(index, { ...options, query: expanded }, leaf ? () => leaf : get);
+  if (result.next) result.next.alias = true;
+  return result;
+}
+
 // Filter before ranking. Filtering the 14 winners would hide distant
 // towns with a common school or bus stop name.
 export async function nameSearch(index, options, get = loadPage) {
@@ -176,11 +227,11 @@ export async function nameSearch(index, options, get = loadPage) {
       return rows.filter(row => target.ids.has(row[4]));
     });
   }
-  if (!query || !/[\s/]/.test(query)) return lookup(index, options, get);
+  if (!query || !/[\s/]/.test(query)) return spelling(index, options, get);
   let count = 0;
   const exact = index.areas?.some(area => area && query.startsWith(area + ' '));
   if (!exact && !query.includes('/') && !options.nameWindow?.scoped) {
-    const full = await lookup(index, options, get);
+    const full = await spelling(index, options, get);
     if (full.rows.length || full.partial || options.nameWindow?.page) return full;
     count = full.count;
   }
@@ -188,7 +239,7 @@ export async function nameSearch(index, options, get = loadPage) {
   const target = areaPrefix(index, query, romanize);
   if (!target) return { rows: [], count, partial: false };
   const nameWindow = { budget: MAX_PAGES - count, ...options.nameWindow };
-  const result = await lookup(index, { ...options, query: target.query, nameWindow },
+  const result = await spelling(index, { ...options, query: target.query, nameWindow },
     async (...args) => {
       const rows = await get(...args);
       signal.throwIfAborted();

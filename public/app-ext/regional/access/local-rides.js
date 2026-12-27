@@ -20,7 +20,7 @@ function service(row) {
   return { no, turn, estimate, counts: [runs(wd), runs(sat || wd), runs(sun || sat || wd)], calls: [] };
 }
 
-function nearby(row, a, b) {
+function nearby(row, a, b, source) {
   if (!Array.isArray(row) || row.length !== 5 || !Number.isSafeInteger(row[0]) ||
       !Number.isSafeInteger(row[1]) || Math.abs(row[0]) > 4500000 || Math.abs(row[1]) > 5100000) {
     throw Error('Invalid bus coordinates');
@@ -33,15 +33,20 @@ function nearby(row, a, b) {
       (Math.abs(bx) > WALK || Math.abs(bz) > WALK)) return;
   const start = Math.hypot(ax, az), end = Math.hypot(bx, bz);
   if (Math.min(start, end) > WALK || !safe(row[4])) return;
-  return { start, end, stop: [row[4], '버스 정류장, 추정 위치', 'p', x, z] };
+  const label = '버스 정류장, 추정 위치';
+  return { start, end, stop: source
+    ? [row[4], label, 'p', x, z, '', source]
+    : [row[4], label, 'p', x, z] };
 }
 
 // Match by region and internal route ID. Several towns can share a route
 // number. Retain no references to decoded tile arrays.
-export function collectTile(routes, region, tile, a, b) {
+export function collectTile(routes, region, tile, a, b, tileKey) {
   if (!Array.isArray(tile.s) || tile.s.length > 1500 ||
       !Array.isArray(tile.r) || tile.r.length > 640) throw Error('Invalid bus tile');
-  const hits = tile.s.map(s => nearby(s, a, b));
+  // One short locator shared by the road pins. Never keep the tile itself.
+  const source = tileKey && { bus: region + '/' + tileKey };
+  const hits = tile.s.map(s => nearby(s, a, b, source));
   let remaining = 10000;
   for (const row of tile.r) {
     if (!Array.isArray(row) || row.length !== 11 || !safe(row[0]) || !Array.isArray(row[10])) {

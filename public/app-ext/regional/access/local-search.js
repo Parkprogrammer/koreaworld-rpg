@@ -20,7 +20,7 @@ export async function findLocal(start, end, { assetUrl, signal }, plan) {
     const url = assetUrl ? assetUrl(path) : new URL('../../../' + path, import.meta.url);
     const tile = await read(url, signal, 163840);
     signal.throwIfAborted();
-    collectTile(routes, region, tile, a, b);
+    collectTile(routes, region, tile, a, b, key);
     plan.consume?.(region, key, tile);
   }
   const choices = bestRides(routes, a, b);

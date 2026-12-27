@@ -26,6 +26,7 @@ export async function regionalGuide(action, options) {
     return accessGuide(action, { ...options, labels });
   }
   const { query, signal } = options;
+  if (!query && action.startsWith('scope:')) throw Error('Stale service search');
   const kind = Object.hasOwn(labels, action) ? action : null;
   const head = action === 'menu' || (!kind && !query) ? controls(kind, query) :
     '<nav class=kr><button data-region=close>뒤로</button><button data-region=menu>종류 선택</button><b>' +
@@ -38,7 +39,7 @@ export async function regionalGuide(action, options) {
   const index = await loadIndex(signal, initials);
   if (initials) options = { ...options, initials };
   const choices = !initials && !kind && !query?.includes('/') && serviceAreas(index, query, options.romanize);
-  const pick = /^scope:(0|[1-9]\d*)$/.exec(action);
+  const pick = /^scope:(0|[1-9]\d*)(?::(next|prev))?$/.exec(action);
   const selection = pick ? choices?.[+pick[1]] : choices?.length === 1 && choices[0];
   if (action.startsWith('scope:') && !selection) throw Error('Unknown regional choice');
   const title = ({ name, kind }) => {
@@ -49,14 +50,15 @@ export async function regionalGuide(action, options) {
     button('scope:' + i, title(area), area === selection)).join('') : '';
   const caption = selection ? title(selection) : choicesNav ? '시군구별 찾기' : '';
   const heading = caption ? head.replace('이름 앞부분으로 찾기', caption).replace('</nav>', choicesNav + '</nav>') : head;
-  const result = selection ? await districtSearch(index, selection, options) :
+  const scope = selection ? 'scope:' + (pick?.[1] ?? '0') : 'names';
+  const result = selection ? await districtSearch(index, selection, { ...options, scope, direction: pick?.[2] }) :
     kind || choicesNav ? await lookup(index, { ...options, kind }) : await browseNames(index, action, options);
   const rows = result.rows.map(row => toRow(row, index.sources, index.areas));
   let note = '';
   const pager = result.pager;
   if (pager) {
-    const prev = pager.history.length ? button('names:prev', '이전', false) : '';
-    const next = pager.next ? button('names:next', '다음', false) : '';
+    const prev = pager.history.length ? button(scope + ':prev', '이전', false) : '';
+    const next = pager.next ? button(scope + ':next', '다음', false) : '';
     note = '<nav class=kr>' + prev + '<b role=status>' + (pager.history.length + 1) + '쪽</b>' + next + '</nav>';
     if (!rows.length) note += '<p>이 페이지에 일치하는 장소가 없습니다.</p>';
   }

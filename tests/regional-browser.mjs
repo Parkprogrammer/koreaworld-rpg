@@ -125,6 +125,14 @@ try {
   await inp.fill('Busan park');
   await first.filter({ hasText: '부산' }).waitFor();
   assert.match(await first.innerText(), /공원/);
+  const firstPark = await first.innerText();
+  await click('scope:0:next');
+  await page.locator('[data-region="scope:0:prev"]').waitFor();
+  assert.notEqual(await first.innerText(), firstPark);
+  assert.match(await first.innerText(), /부산/);
+  await click('scope:0:prev');
+  await first.filter({ hasText: firstPark.split('\n')[0] }).waitFor();
+  assert.equal(await first.innerText(), firstPark);
   await inp.fill('Ulleung');
   await first.waitFor();
   assert.match(await first.innerText(), /울릉/);

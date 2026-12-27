@@ -13,6 +13,9 @@ export function copyStop(row) {
   const walk = row[6]?.island;
   if (Array.isArray(walk) && walk.length === 2 && walk.every(Number.isSafeInteger) &&
       Math.hypot(...walk) <= 120) result.push('', { island: walk.slice() });
+  else if (typeof row[6]?.bus === 'string' && row[6].bus.length <= 32) {
+    result.push('', { bus: row[6].bus });
+  }
   return result;
 }
 
@@ -39,6 +42,7 @@ export function matches(stops, kept) {
   return !!kept && kept.length === stops.length && stops.every((s, i) => {
     const other = kept[i];
     return s[0] === other[0] && s[1] === other[1] && s[3] === other[3] && s[4] === other[4] &&
+      s[6]?.bus === other[6]?.bus &&
       s[6]?.island?.[0] === other[6]?.island?.[0] && s[6]?.island?.[1] === other[6]?.island?.[1];
   });
 }

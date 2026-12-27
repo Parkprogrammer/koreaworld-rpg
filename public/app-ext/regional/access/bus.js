@@ -42,7 +42,12 @@ async function board(anchor, { signal, assetUrl }) {
   const url = assetUrl ? assetUrl(file) : new URL('../../../' + file, import.meta.url);
   const rows = await read(url, signal, 32768);
   signal.throwIfAborted();
-  return decodeBoard(rows, anchor);
+  const links = decodeBoard(rows, anchor);
+  if (links.length || !anchor[6]?.bus) return links;
+  const { roadBoard } = await import('./local-board.js');
+  const road = decodeBoard(await roadBoard(anchor, { signal, assetUrl }), anchor);
+  for (const link of road) link.row.push('', { bus: anchor[6].bus });
+  return road;
 }
 
 function pageNav(action, n, size, length) {

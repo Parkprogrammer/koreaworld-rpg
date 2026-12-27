@@ -15,7 +15,7 @@ async function twoLegs(a, b, c, context) {
   first.consume = (region, key, tile) => {
     const i = next.files.findIndex(f => f.region === region && f.key === key);
     if (i < 0) return;
-    collectTile(next.routes, region, tile, b, c);
+    collectTile(next.routes, region, tile, b, c, key);
     next.files.splice(i, 1);
   };
   const left = await findLocal(a, b, context, first);

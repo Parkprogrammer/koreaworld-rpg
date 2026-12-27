@@ -109,6 +109,9 @@ function accept(best, row, score) {
 
 // Search is explicit. No work while walking, no retained decoded leaves,
 // and no fallback to a third party if this optional catalog is offline.
+// Service searches can cover several wards or an entire province.
+export const inArea = (area, id) => area instanceof Set ? area.has(id) : id === area;
+
 export async function lookup(index, { kind, query, pos, romanize, signal, area, assetUrl, initials, nameWindow }, get = loadPage) {
   const prefix = initials || compact(query);
   const latin = !/[가-힣]/.test(prefix);
@@ -137,7 +140,7 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
     for (let i = start; i < rows.length; i++) {
       const row = rows[i];
       validate(row, index.sources, kind);
-      if (area && row[4] !== area) continue;
+      if (area && !inArea(area, row[4])) continue;
       let penalty = 0;
       if (!kind) {
         const nameKey = key(row[0]);
