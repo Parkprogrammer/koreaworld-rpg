@@ -14,8 +14,18 @@ export function gameTime(date, hour) {
 export function create(ui) {
   const { view, active, card, btn, esc, m } = ui;
   let data, task, timeout, retry, page = 'home';
+  let returning = false, manualTime = false;
   const state = { from: null, to: null, transfers: 2, maxWalk: 750, results: null, index: 0 };
-  const now = () => Object.assign(state, gameTime(ui.date(), ui.gameHour()));
+  function now() {
+    manualTime = false;
+    const time = gameTime(ui.date(), ui.gameHour());
+    if (state.minute === time.minute && state.weekday === time.weekday) return;
+    Object.assign(state, time, { results: null, options: null, index: 0, board: null, trip: null });
+    if (page === 'board' || page === 'results' || page === 'local') {
+      state.signs = null;
+      page = 'home';
+    }
+  }
   const nearest = () => {
     const choices = stationList(data, ui).filter(s => s.id !== state.to);
     state.from = choices.reduce((a, b) => a.meters <= b.meters ? a : b).id;
@@ -77,7 +87,7 @@ export function create(ui) {
     pick(key) { state.pick = key; state.count = 12; state.text = ''; show('pick'); },
     navigate({ name, x, z }) { ui.setNav({ name, x, z }); ui.close(); },
     select(index) { state.index = index; show('results'); },
-    tomorrow() { state.weekday = (state.weekday + 1) % 7; state.minute = 0; actions.run(); },
+    tomorrow() { actions.run(true); },
     ports() {
       request(async () => (await import('./ports.js')).harbours(data), ports => {
         state.ports = ports;
@@ -144,14 +154,23 @@ export function create(ui) {
       Object.assign(state, { from, to, index: 0, results: [journey], options: [] });
       show('results');
     },
-    run() {
+    otherMode() { if (state.retryMode) actions.run(false, state.retryMode); },
+    run(nextDay = false, retryMode) {
       if (state.to == null) return;
       const { from, to, weekday, minute, transfers, maxWalk } = state;
       const isRail = id => id >= data.modes[1].base;
       const mode = (!transfers || !maxWalk) && isRail(from) === isRail(to)
         ? isRail(from) ? 'rail' : 'coach' : 'any';
-      const query = { from, to, weekday, minute, transfers, maxWalk, mode };
-      request(signal => plan(data, query, signal), ({ journeys, options }) => {
+      const query = { from, to, weekday, minute, transfers, maxWalk, mode: retryMode || mode };
+      if (nextDay) Object.assign(query, { weekday: (weekday + 1) % 7, minute: 0 });
+      request(signal => plan(data, query, signal), ({ journeys, options, retryMode: available }) => {
+        // A cancelled next-day search must leave the previous alternatives
+        // labelled with their original service day.
+        if (nextDay) {
+          manualTime = true;
+          Object.assign(state, { weekday: query.weekday, minute: query.minute });
+        }
+        state.retryMode = available;
         state.options = options;
         state.results = journeys;
         state.index = 0;
@@ -171,13 +190,17 @@ export function create(ui) {
     const root = view.querySelector('[data-intercity]');
     if (!root || !active()) return;
     for (const el of root.querySelectorAll('[data-choice]')) {
-      el.onchange = () => { state[el.dataset.choice] = Number(el.value); };
+      el.onchange = () => {
+        if (el.dataset.choice === 'weekday') manualTime = true;
+        state[el.dataset.choice] = Number(el.value);
+      };
     }
     const time = root.querySelector('[data-time]');
     if (time) time.onchange = () => {
       const [hour, minute] = time.value.split(':').map(Number);
-      if (time.value) state.minute = hour * 60 + minute;
-      else show('home');
+      if (!time.value) return show('home');
+      manualTime = true;
+      state.minute = hour * 60 + minute;
     };
     const field = root.querySelector('[data-station-search] input');
     if (!field) return;
@@ -202,6 +225,12 @@ export function create(ui) {
     update();
   }
   function body() {
+    // The phone retains this app across closes. Re-sample only on entry,
+    // never during ordinary redraws or while the user edits the form.
+    if (returning && active()) {
+      returning = false;
+      if (data && !manualTime) now();
+    }
     if (page === 'error') return card(tr('자료를 불러오지 못했습니다.', 'Data unavailable'),
       btn(tr('다시 시도', 'Try again'), retry));
     if (page === 'loading') return card(tr('조회 중', 'Loading'), btn(tr('취소', 'Cancel'), () => {
@@ -238,5 +267,8 @@ export function create(ui) {
       tr('이름 또는 초성', 'Station name') + '" value="' + esc(state.text) + '"></label><div data-choices></div>');
     return form(list, state, ui, actions);
   }
-  return { render: () => '<div data-intercity>' + body() + '</div>', back, cancel };
+  return {
+    render: () => '<div data-intercity>' + body() + '</div>', back,
+    cancel() { cancel(); returning = true; },
+  };
 }

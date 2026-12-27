@@ -72,6 +72,7 @@ export function results(list, state, ui, actions) {
     return card(title, tr('24시간 안에 도착할 경로를 찾지 못했습니다. 인근 역이나 다른 요일도 확인해 보세요.',
       'No arrival within 24 hours. Try another day or nearby station.') +
       btn(tr('조건 변경', 'Edit search'), actions.back) +
+      (state.retryMode ? btn(tr('다른 교통수단도 확인', 'Check other transport'), actions.otherMode, 'k') : '') +
       btn(tr('다음 날 첫차부터', 'Try next day'), actions.tomorrow, 'k') +
       btn(tr('출발지 주변 버스', 'Local buses at origin'), () => actions.access(state.from), 'k'));
   }

@@ -3,6 +3,28 @@ import { search } from './route.js';
 const radius = 5000;
 const budget = 8;
 
+// When transfers or walks are off, the two networks are disjoint. Check
+// only the in-memory coordinates before offering a second timetable download.
+export function otherNetwork({ stops, modes }, { from, to, mode, transfers, maxWalk }) {
+  const rail = modes[1].base;
+  if (from === to || (transfers !== 0 && maxWalk !== 0)) return;
+  const isRail = from >= rail;
+  if ((to >= rail) !== isRail || mode !== (isRail ? 'rail' : 'coach')) return;
+  const [, ax, az] = stops[from], [, bx, bz] = stops[to];
+  let first = -1, last = -1;
+  for (let i = isRail ? 0 : rail, end = isRail ? rail : stops.length; i < end; i++) {
+    const [, x, z] = stops[i];
+    if (Math.hypot(x - ax, z - az) <= radius) {
+      if (last !== -1 && last !== i) return isRail ? 'coach' : 'rail';
+      if (first === -1) first = i;
+    }
+    if (Math.hypot(x - bx, z - bz) <= radius) {
+      if (first !== -1 && first !== i) return isRail ? 'coach' : 'rail';
+      if (last === -1) last = i;
+    }
+  }
+}
+
 function candidates(directory, graph, query, origin) {
   const id = origin ? query.from : query.to;
   const opposite = origin ? query.to : query.from;

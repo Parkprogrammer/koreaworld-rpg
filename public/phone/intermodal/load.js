@@ -32,9 +32,11 @@ export async function calculate(data, query, signal) {
   const graph = prepare(data, tables);
   const journeys = search(graph, query);
   if (journeys.length) return { journeys, options: [] };
-  const { alternatives } = await import('./alternatives.js');
+  const { alternatives, otherNetwork } = await import('./alternatives.js');
   signal?.throwIfAborted();
-  return { journeys, options: alternatives(data, graph, query) };
+  const options = alternatives(data, graph, query);
+  const retryMode = !options.length && otherNetwork(data, query);
+  return retryMode ? { journeys, options, retryMode } : { journeys, options };
 }
 
 // Keep the station picker responsive. A query owns its worker, including
