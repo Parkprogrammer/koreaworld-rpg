@@ -94,6 +94,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   sv.msgs ||= []; sv.shots ||= [];
   // 연락처, 메시지, 집, 전화번호는 지금 깃든 몸의 것이다 (public/god/body.js). 사진, 소리, 배경 같은 설정은 신(플레이어)의 것으로 남는다
   addEventListener('koop:body-save', event => { if (save() === false) event.preventDefault(); });
+  addEventListener('koop:own-home', e => { sv.home = e.detail; save(); refresh(); }); // 첫 원룸과 이사 (public/life/own.js)
+  let homeKind = null, homeSure = '';
   let owner = 0, chatU = null, typing = null;
   const payDate = (at = Date.now()) => new Date(at + 9 * 36e5).toISOString().slice(0, 10);
   addEventListener('koop:body', event => {
@@ -889,13 +891,19 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (S === undefined) return top + wait;
       const ag = near(S.filter(x => x.c === 4 && /공인중개|부동산/.test(x.name)), 1, 1500)[0]?.[1];
       const ls = near(allPlaces().filter(p => p.e === '🏢'), 6, 1200), r = curReg();
-      return top + card(ag ? f('agent', { n: `<span data-ps data-ko>${esc(ag.name)}</span>` }) : T.agentNone, ls.map(([d, p]) => {
-        const hgt = p.h || 20, pr = ECO && r ? ECO.calcHomeDeposit(hgt, r) : 30000 + R(hgt / 10) * 2000;
-        const re = ECO?.homeRentEstimate?.(hgt, r || undefined); return row('🏢', p.name, `<span>${esc(f('listing', { h: hgt, p: won(pr) }))}</span>` + (re ? `, <span>${esc(f('lease', { d: won(re.deposit), m: won(re.monthly) }))}</span>` : ''), dist(d), () => {
-          if (h?.name === p.name) return; if (!pay(pr, T.estate)) return;
-          sv.home = { name: p.name, x: p.x, z: p.z }; save(); msg(T.estate, f('homeMsg', { n: p.name, p: won(pr) })); toast(f('contract', { n: p.name })); refresh();
-        }, 'data-pl data-ko');
-      }).join('')) + note(T.homeNote);
+      const OW = globalThis.__koopOwn?.homes, sd = G.areaAt?.(P.x, P.z); quests(); if (!OW || !ECO) return top + wait;
+      const rg = sd ? ECO.detectRegion(sd.sido + ' ' + sd.gu) : r; // 영어 화면에서도 지도의 시도로
+      const kinds = Object.keys(OW.types), i = homeKind ?? N(3, kinds.indexOf(OW.own?.home?.type) + 1), k = kinds[i], v = OW.offer(k, rg?.rentIdx), own = OW.own, now = OW.day();
+      const lease = own ? card(T.lease, arr(T.dep, won(own.home.dep)) + (own.home.loan ? arr(T.depLoan, won(own.home.loan)) : '') + arr(T.rent, own.home.rent ? won(own.home.rent) : T.rentNone) + arr(T.perDay, won(now.rent)) + (own.home.free > 0 ? m(f('rentFree', { d: own.home.free })) : '') + (own.due > 0 ? m(f('due', { w: won(own.due) })) : '')) : '';
+      const tabs = kinds.map((x, j) => `<button class="${j === i ? 'on' : ''}" data-k=${A(() => { homeKind = j; refresh(); })}>${esc(OW.TYPE[x])}</button>`).join('');
+      const why = OW.why(v), deal = card(f('room', { a: OW.types[k].m2 }), arr(T.dep, won(v.dep)) + (v.loan ? arr(T.depLoan, won(v.loan)) : '') + arr(T.fee, won(v.fee)) + (v.back ? arr(T.back1, '-' + won(v.back)) : '') + arr(v.pay < 0 ? T.payBack : T.payNow, won(Math.abs(v.pay))) + arr(v.interest ? T.rentLoan : T.rent, won(v.rent + v.interest)) + m(why || T.pickHome));
+      return top + lease + `<div class=chips>${tabs}</div>` + deal + card(ag ? f('agent', { n: `<span data-ps data-ko>${esc(ag.name)}</span>` }) : T.agentNone, ls.map(([d, p]) =>
+        row('🏢', p.name, `<span>${esc(homeSure === p.name + k ? T.sure : f('listing', { d: won(v.dep), m: won(v.rent) }))}</span>`, dist(d), async () => {
+          if (h?.name === p.name && h.type === k) return; if (why) return toast(why);
+          if (homeSure !== p.name + k) { homeSure = p.name + k; return refresh(); }
+          homeSure = ''; if (!await OW.move(v, { name: p.name, x: p.x, z: p.z })) return;
+          homeKind = null; msg(T.estate, f('homeMsg', { n: p.name, p: won(v.dep), m: won(v.rent) })); toast(f('contract', { n: p.name })); refresh();
+        }, 'data-pl data-ko')).join('')) + note(T.homeNote);
     }],
     music: [() => {
       const toggleTrivia = () => {

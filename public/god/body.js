@@ -27,6 +27,8 @@ export const SCOPE = {
   'seoulworld.quests.v1': ['won'],
   // 깃들어 일한 시간의 임금(public/npc/life-pay.js)은 다음 월급날 실수령에서 먼저 받은 몫으로 뺀다 (두 번 받지 않게)
   'seoulworld-rpg.wage.v1': '*',
+  // 가진 차, 집 계약, 할부, 서울살이 단계 (public/life/own.js)
+  'seoulworld-rpg.own.v1': '*',
   'seoulworld-rpg.spend.v1': '*',
   'seoulworld-rpg.spend-month.v1': '*',
   'seoulworld-rpg.kpass.v1': '*',
