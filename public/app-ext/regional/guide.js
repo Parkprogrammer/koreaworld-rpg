@@ -1,5 +1,5 @@
 import { loadIndex, lookup } from './lookup.js';
-import { serviceAreas, districtSearch } from './district/query.js';
+import { serviceAreas, districtSearch, nameSearch } from './district/query.js';
 
 import { labels, toRow } from './place.js';
 export { labels, toRow };
@@ -34,7 +34,7 @@ export async function regionalGuide(action, options) {
     rows: []
   };
   const index = await loadIndex(signal);
-  const choices = !kind && serviceAreas(index, query, options.romanize);
+  const choices = !kind && !query?.includes('/') && serviceAreas(index, query, options.romanize);
   const pick = /^scope:(0|[1-9]\d*)$/.exec(action);
   const selection = pick ? choices?.[+pick[1]] : choices?.length === 1 && choices[0];
   if (action.startsWith('scope:') && !selection) throw Error('Unknown regional choice');
@@ -46,7 +46,8 @@ export async function regionalGuide(action, options) {
     button('scope:' + i, title(area), area === selection)).join('') : '';
   const caption = selection ? title(selection) : choicesNav ? '시군구별 찾기' : '';
   const heading = caption ? head.replace('이름 앞부분으로 찾기', caption).replace('</nav>', choicesNav + '</nav>') : head;
-  const result = selection ? await districtSearch(index, selection, options) : await lookup(index, { ...options, kind });
+  const result = selection ? await districtSearch(index, selection, options) :
+    kind || choicesNav ? await lookup(index, { ...options, kind }) : await nameSearch(index, options);
   const rows = result.rows.map(row => toRow(row, index.sources, index.areas));
   let note = '';
   if (!rows.length && (selection || !choicesNav)) note = '<p>일치하는 장소가 없습니다. 한글이나 로마자로 이름 앞부분을 입력하세요.</p>';

@@ -112,6 +112,15 @@ try {
     assert.equal(await choice.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#sw-list').evaluate(el => el.scrollWidth <= el.clientWidth), true);
   }
+  for (const text of ['경북 울릉군 독도박물관', '제주도/중앙약국', 'Ulleung / Dokdo']) {
+    const label = text.startsWith('제주') ? '중앙약국' : '독도박물관';
+    const before = requests.filter(p => p.includes('regional-pages')).length;
+    await inp.fill(text);
+    await first.filter({ hasText: label }).waitFor();
+    assert.equal(requests.filter(p => p.includes('regional-pages')).length - before, 1);
+    await first.tap();
+    assert.ok((await page.evaluate(() => window.preview.label)).includes(label));
+  }
   await inp.fill('Busan park');
   await first.filter({ hasText: '부산' }).waitFor();
   assert.match(await first.innerText(), /공원/);

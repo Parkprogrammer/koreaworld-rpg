@@ -1,4 +1,4 @@
-import { districtLeaves } from '../indexing.js';
+import { compact, districtLeaves, MAX_PAGES, namePlan } from '../indexing.js';
 import { loadIndex, loadPage, lookup } from '../lookup.js';
 import { labels } from '../place.js';
 import { checkedDistrict, openDirectory } from './directory.js';
@@ -63,46 +63,50 @@ export function serviceAreas(index, query, romanize) {
   for (let i = Math.max(1, words.length - 3); i < words.length; i++) {
     const kind = categories.get(words.slice(i).join(''));
     if (!kind || !index.nearby[kind]) continue;
-    const exact = index.areas.indexOf(words.slice(0, i).join(' '));
-    if (exact > 0) {
-      const parent = index.areas[exact].split(' ')[0];
-      const province = index.districts.findIndex(([name]) => name === parent);
-      if (province >= 0) return [{ province, ids: new Set([exact]), kind, name: index.areas[exact] }];
-    }
-    const locality = words.slice(0, i).join('').replaceAll('-', '');
-    const latin = /^[a-z]+$/.test(locality);
-    if (latin && !romanize) return;
-    // Romanize administrative units separately so the last consonant never
-    // shifts across a boundary. Cache only within this one query.
-    const cache = new Map();
-    const spell = name => {
-      if (!latin) return name;
-      if (!cache.has(name)) cache.set(name, romanize(name).toLowerCase().replaceAll('-', ''));
-      return cache.get(name);
-    };
-    const choices = new Map();
-    const parents = new Map(index.districts.map(([name], n) => [name, n]));
-    const add = (name, province, id, wide) => {
-      if (!choices.has(name)) choices.set(name, { name, province, kind, wide, ids: new Set() });
-      choices.get(name).ids.add(id);
-    };
-    for (let id = 1; id < index.areas.length; id++) {
-      const area = index.areas[id];
-      if (!area) continue;
-      const [region, city, ward] = area.split(' '), province = parents.get(region);
-      if (province === undefined) continue;
-      if (city && regionNames(region, city).some(alias => spell(alias) === locality)) {
-        // The source groups Jeonnam and metropolitan Gwangju in one file.
-        const name = region !== '전남광주' || locality === spell(region) ? region :
-          city.endsWith('구') ? '광주광역시' : '전남';
-        add(name, province, id, true);
-      }
-      if (!matches(locality, area, spell)) continue;
-      const wholeCity = ward && variants(city).some(c => locality.endsWith(spell(c)));
-      add(wholeCity ? region + ' ' + city : area, province, id, false);
-    }
-    if (choices.size) return [...choices.values()];
+    const choices = resolveArea(index, words.slice(0, i), romanize, kind);
+    if (choices) return choices;
   }
+}
+
+function resolveArea(index, words, romanize, kind, cache = new Map()) {
+  const exact = index.areas.indexOf(words.join(' '));
+  if (exact > 0) {
+    const parent = index.areas[exact].split(' ')[0];
+    const province = index.districts.findIndex(([name]) => name === parent);
+    if (province >= 0) return [{ province, ids: new Set([exact]), kind, name: index.areas[exact] }];
+  }
+  const locality = words.join('').replaceAll('-', '');
+  const latin = /^[a-z]+$/.test(locality);
+  if (latin && !romanize) return;
+  // Romanize administrative units separately so the last consonant never
+  // shifts across a boundary. Cache only within this one query.
+  const spell = name => {
+    if (!latin) return name;
+    if (!cache.has(name)) cache.set(name, romanize(name).toLowerCase().replaceAll('-', ''));
+    return cache.get(name);
+  };
+  const choices = new Map();
+  const parents = new Map(index.districts.map(([name], n) => [name, n]));
+  const add = (name, province, id, wide) => {
+    if (!choices.has(name)) choices.set(name, { name, province, kind, wide, ids: new Set() });
+    choices.get(name).ids.add(id);
+  };
+  for (let id = 1; id < index.areas.length; id++) {
+    const area = index.areas[id];
+    if (!area) continue;
+    const [region, city, ward] = area.split(' '), province = parents.get(region);
+    if (province === undefined) continue;
+    if (city && regionNames(region, city).some(alias => spell(alias) === locality)) {
+      // The source groups Jeonnam and metropolitan Gwangju in one file.
+      const name = region !== '전남광주' || locality === spell(region) ? region :
+        city.endsWith('구') ? '광주광역시' : '전남';
+      add(name, province, id, true);
+    }
+    if (!matches(locality, area, spell)) continue;
+    const wholeCity = ward && variants(city).some(c => locality.endsWith(spell(c)));
+    add(wholeCity ? region + ' ' + city : area, province, id, false);
+  }
+  if (choices.size) return [...choices.values()];
 }
 
 // Several wards can share a page. Union their tight boxes so the nearest
@@ -130,4 +134,56 @@ export async function districtSearch(index, selection, options, io = { loadIndex
   const nearby = { [kind]: [...boxes.values()] };
   return io.lookup({ ...index, nearby }, { ...options, query: '', kind },
     async (...params) => (await io.loadPage(...params)).filter(row => ids.has(row[4])));
+}
+
+// A slash makes the geographic filter explicit. Otherwise preserve full
+// names before trying a suffix. Homonyms retain each district in the subtitle.
+export function areaPrefix(index, text, romanize) {
+  if (!index.districts || !index.areas || !text || text.length > 100) return;
+  const parts = text.normalize('NFC').trim().toLowerCase().split('/');
+  if (parts.length > 2) return;
+  const explicit = parts.length === 2;
+  const words = parts[0].trim().split(/\s+/);
+  const cache = new Map();
+  const end = explicit ? words.length : Math.min(3, words.length - 1);
+  for (let i = end; i >= (explicit ? end : 1); i--) {
+    const query = (explicit ? parts[1] : words.slice(i).join(' ')).trim();
+    if (!compact(query) || !words[0]) return;
+    const choices = resolveArea(index, words.slice(0, i), romanize, undefined, cache);
+    if (!choices) continue;
+    const ids = new Set();
+    for (const choice of choices) for (const id of choice.ids) ids.add(id);
+    return { ids, query };
+  }
+}
+
+// Filter before ranking. Filtering the 14 winners would hide distant
+// towns with a common school or bus stop name.
+export async function nameSearch(index, options, get = loadPage) {
+  const { query, signal, romanize } = options;
+  signal.throwIfAborted();
+  if (!query || !/[\s/]/.test(query)) return lookup(index, options, get);
+  let count = 0;
+  const exact = index.areas?.some(area => area && query.startsWith(area + ' '));
+  if (!exact && !query.includes('/')) {
+    const full = await lookup(index, options, get);
+    if (full.rows.length || full.partial) return full;
+    count = full.count;
+  }
+  signal.throwIfAborted();
+  const target = areaPrefix(index, query, romanize);
+  if (!target) return { rows: [], count, partial: false };
+  const prefix = compact(target.query);
+  const key = /[가-힣]/.test(prefix) ? 'ko' : 'en';
+  const ranges = index[key];
+  const pages = namePlan(ranges, prefix);
+  const budget = MAX_PAGES - count;
+  const subset = pages.slice(0, budget).map(({ page }) => ranges[page]);
+  const result = await lookup({ ...index, [key]: subset }, { ...options, query: target.query },
+    async (...args) => {
+      const rows = await get(...args);
+      signal.throwIfAborted();
+      return rows.filter(row => target.ids.has(row[4]));
+    });
+  return { ...result, count: result.count + count, partial: pages.length > budget };
 }
