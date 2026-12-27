@@ -41,6 +41,7 @@ if (!import.meta.env?.PROD && globalThis.process?.getBuiltinModule && import.met
 }
 const precise=(x,z,local)=>survey?.has(activeTiles,x,z,local);
 const surveyed=(x,z)=>precise(x,z,1);
+
 function sampleT(t, x, z, cov, cl) {
   let fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, nx = t.n || t.nx, nz = t.n || t.nz;
   if (cov) { fx = round(fx); fz = round(fz); return fx < 0 || fz < 0 || fx >= nx || fz >= nz ? null : t.cover[fz * nx + fx]; }
@@ -753,7 +754,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
-  if(survey)hd=survey.clipPaint(hd,surveyed);
+  // Saetgang and Yeouinaru have continuous HD markings across the station junctions.
+  const parkPaint=ch.tx===-9 && ch.tz===10 || (ch.tx===-9 || ch.tx===-8) && (ch.tz===8 || ch.tz===9) ? ()=>false : surveyed;
+  if(survey)hd=survey.clipPaint(hd,parkPaint);
   SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt, crossing);
   const node = {};
   // Complete portal cuts and ramp inserts before ranking overlaps.
@@ -779,7 +782,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     // Use the dedicated survey markings on ground streets inside the mapped area.
     // Bridges and tunnels still need their own lane markings above or below it.
     const rCode = c <= 4 && w >= 5 ?
-      (r.b || r.t || !P.every(([x, z]) => surveyed(x, z)) ?
+      (r.b || r.t || !P.every(([x, z]) => parkPaint(x, z)) ?
         min(round(w * 5), 200) * 16 + (r.o | r.u | (r.t ? 4 : 0) | (!(c + r.u) || r.b) * 8) : 0) :
       c == 6 && r.u ? w / 50 : 0; // 비트: 버스 2 = 중앙, 2|4 = 가로변(회전교차로와 겹치지 않음). 등급 6의 버스 비트 = 초가 마을 흙길 (korea-stream.js folkLanes): 산책로처럼 가장자리가 녹는 길
     const rCol = lin(c == 6 && rCode ? [.8, .7, .6] : TB[4][c != 7 ? c : atCh(TR0) && pts.every(([x, z]) => overlaps(x, z, 0, TR0[2], TR0[4], TR0[3], TR0[5])) ? 6 : pts.every(([x, z]) => ht(x, z, 1) % 6 != 1 || ht(x, z) < 15) ? 5 : c]); // 숲(cover 1, 7) 밖 보행로(도시, DDP,여의도공원 같은 도심 공원)와 강변 둔치(해발 15m 미만)는 흙색 대신 포장색, 산길만 흙
@@ -847,7 +850,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
           const med = r.o && s < 0 && c <= 3 && gAt(...pt(hw + 7)).some(g => g[7] !== wi && !g[9] && g[8] <= 3 && abs(nz * g[5] - nx * g[6]) > .85 && edgeDist(...pt(hw + 7),g) < g[4] + 8);
           // 이웃 청크의 차도(nbBufs) 위에는 보도를 깔지 않는다: 청크 경계 교차로에서 보도 띠가 차로를 가로지르던 문제
           const own = [px, pz, nz, -nx, hw];
-          if (surveyed(px,pz)) { flush();continue; }
+          if (parkPaint(px,pz)) { flush();continue; }
           const free = (p,q) => !(street(...p,q) || nbHit(...p,q,own) || SM?.z(...p));
           if (!med && max(jc[i], SM && ji(...pt(hw), i)) >= 1 && free(pt(hw + .5),.1)) {
             const ok = sw => !blocksWalk(...pt(hw + sw)) && [pt(hw + sw * .5), pt(hw + sw)].every(p => free(p,.35) && ji(...p, i) >= .5);

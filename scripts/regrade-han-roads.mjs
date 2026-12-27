@@ -85,6 +85,9 @@ for(const {file,b,t} of tiles){
   const adjusted=decodeSurfaceTile(b);
   for(const [i,j,offset] of ranges){
     const h=t.fine.get(id(i,j));
+    // YDM1 has its own metre-grade fit, including Mapo's measured south
+    // approach. The 10 m street correction applies only to the HBM1 extension.
+    if (h.length === 2601) continue;
     for(let k=0;k<2601;k++){
       const u=k%51,v=floor(k/51),x=i*50+u,z=j*50+v;
       // Shared vertices must use the same interpolation even across tiles.
