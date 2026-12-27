@@ -277,8 +277,13 @@ export function createActor() {
     playing: name => on.some(a => a.g.name === name && !a.ending),
     active: () => on.map(a => ({ name: a.g.name, side: a.side, arg: a.arg, ending: a.ending })),
     needs: () => on.filter(a => a.need || a.g.need).map(a => ({ name: a.need || a.g.need, side: a.side, colour: a.colour, fold: a.fold, wide: a.wide, to: a.to })),
-    step(dt) {
+    // Baked poses only need the gesture clock, not a list of joint overrides.
+    get busy() { return on.length > 0; },
+    advance(dt) {
       for (let i = on.length - 1; i >= 0; i--) { const a = on[i], len = a.seconds ?? a.g.seconds; a.t += dt; if (len && a.t > len - a.g.ease) a.ending = true; a.k = Math.max(0, Math.min(1, a.k + (a.ending ? -dt / (a.out ?? a.g.out ?? a.g.ease) : dt / a.g.ease))); if (a.ending && !a.k) on.splice(i, 1); }
+    },
+    step(dt) {
+      this.advance(dt);
       return on.map(a => ({ name: a.g.name, run: a.g.run, t: a.t, u: a.g.seconds ? Math.min(1, a.t / a.g.seconds) : 0, w: (a.ending && a.g.out ? 1 : smooth(a.k)) * a.weight, off: a.ending && a.g.out ? 1 - a.k : 0, side: a.side, arg: a.arg }));
     },
   };
