@@ -10,6 +10,7 @@ import { createCycle, isGlass, rideTime } from '../public/cableways/cycle.js';
 import { createLine } from '../public/cableways/line.js';
 import { planTowers, RULE } from '../public/cableways/towers.js';
 import { span, rests, stopped, clockText } from '../public/cableways/hours.js';
+import { sights, clearness } from '../public/cableways/sights.js';
 import { rope } from '../public/sites/namsan-cable-rules.js';
 import { dateOf, dayNumber } from '../public/visit/east/when.js';
 
@@ -61,6 +62,9 @@ assert.ok(Math.abs(rideTime(line('duryunsan')) - 480) < 1); assert.equal(Array.f
 
 /** the game moves a seated player itself */
 const ride = (W, s) => { for (let t = 0; t < s; t += .05) { W.run(.05); W.G.st.seat?.(.05); } };
+// ---- what one sees: high mountains far off, landmarks close by, nothing twice, little in the rain
+{ const P = (await import('../public/mountains/peaks.js')).PEAKS, [x, z] = xz(38.168, 128.488), v = sights(P, [{ name: '신흥사', x: x + 900, z: z - 300 }], x, z, 60); assert.ok(v.some(o => o.name === '설악산' && o.high > 1700) && v.some(o => o.name === '신흥사' && !o.high), JSON.stringify(v)); assert.equal(new Set(v.map(o => o.name)).size, v.length); assert.ok(sights(P, [], x, z, 60, clearness('fog')).length < v.length); }
+
 // ---- a day at Yeosu: ticket, wait, ride, arrival
 const load1 = id => () => CABLEWAYS.find(c => c[0] === 'cable-' + id)[4]();
 {

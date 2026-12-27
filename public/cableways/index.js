@@ -11,6 +11,7 @@ import { stopped, span, clockText } from './hours.js';
 import { layout, shapesOf, createView } from './view.js';
 import { createSeat } from './seat.js';
 import { createTickets } from './ticket.js';
+import { sights, clearness } from './sights.js';
 
 const { hypot, sin, cos, min, max, abs } = Math, HURRY = 5, NEAR = 150, GATE = 5; // HURRY: how much faster it goes while W is held
 
@@ -23,7 +24,7 @@ export function create(K, line) {
   const { G } = K, wet = (x, z) => G().coverAt(x, z) === 3, O = createLine(line, K.xz, (x, z) => G().heightAt(x, z), wet), p0 = G().st.pos;
   const from = O.at.reduce((a, b) => (hypot(b.x - p0.x, b.z - p0.z) < hypot(a.x - p0.x, a.z - p0.z) ? b : a)), at = [from.x, from.z]; // the module is built from the station the player comes to
   const c = {}, p = {}, eye = { x: 0, y: 0, z: 0 }, name = () => K.L(line.name);
-  let C = null, B = null, view = null, base = null, seat = null, T = 0, held = false, gates = [], me = null, wait = null, version = 0, seen = 0, calm = 0;
+  let C = null, B = null, view = null, base = null, seat = null, T = 0, held = false, gates = [], me = null, wait = null, peaks = [], views = [], version = 0, seen = 0, calm = 0;
 
   const S = createSite(K, {
     at, r: 60, seen: O.length + 2600, phase: () => version,
@@ -39,12 +40,13 @@ export function create(K, line) {
       const day = S.day, w = G().weather, why = stopped(line, day, w?.mode, w?.flash);
       held = !!why && !me; // whoever is under way arrives, as in reality: slowly when the wind is strong
       if (!held) T += dt * (me ? (keyW() ? HURRY : why === 'wind' ? .5 : 1) : wait && S.rate > .002 ? HURRY : 1); // alone, the clock of the game runs fast and so does the wait
-      if (S.slow) { refresh(S); if (wait) queue(S, why); }
+      if (S.slow) { refresh(); if (wait) queue(S, why); if (me) views = sights(peaks, marks(), eye.x, eye.z, eye.y - G().heightAt(eye.x, eye.z), clearness(w?.mode)); }
       const q = me ? eye : S.P; view.cabins(C, T, q.x, q.z, me ? me.i : -1, me ? me.nod : 0);
     },
     offers,
     leave() { wait = null; me = null; view = null; seat?.off(); },
   });
+  const marks = () => G().landmarks?.entries || [];
   const keyW = () => G().keys?.has('KeyW') || G().keys?.has('ArrowUp');
   /** finer ground has come under the line and stays the same for a moment: build it anew, never under a passenger */
   function refresh() {
@@ -61,7 +63,11 @@ export function create(K, line) {
   const tickets = createTickets(K, line, () => S.day);
   function offers(S, offer) {
     const P = S.P;
-    if (me) { if (!me.done && c.at > 0 && c.at < O.legs.length && !c.ride && me.went) offer(P.x, P.z, 3, '🚏', '{name}에서 내리기', () => { me.goal = c.at; }, { name: K.L(O.at[c.at].end.name) }); return; }
+    if (me) {
+      if (!me.done && c.at > 0 && c.at < O.legs.length && !c.ride && me.went) offer(P.x, P.z, 3, '🚏', '{name}에서 내리기', () => { me.goal = c.at; }, { name: K.L(O.at[c.at].end.name) });
+      if (me.went) for (const v of views) offer(P.x, P.z, 3, v.high ? '⛰️' : '🏛️', v.high ? '{name} {high}m 보기 ({dir} {km}km)' : '{name} 보기 ({dir} {km}km)', () => turnTo(v), { name: K.L(v.name), high: Math.round(v.high).toLocaleString('en-US'), dir: K.L(v.dir), km: v.km });
+      return;
+    }
     for (let i = 0; i < O.at.length; i++) {
       const e = O.at[i]; if (hypot(e.x - P.x, e.z - P.z) > NEAR) continue;
       const g = gate(i), t = tickets.now, why = stopped(line, S.day, G().weather?.mode, G().weather?.flash);
@@ -107,9 +113,11 @@ export function create(K, line) {
         if (!me_.went) { tickets.giveBack(); return; } if (me_.done) arrive(me_.goal);
       },
     });
-    if (!r) return; me = me_; tickets.use(); sound('iron', .3); C.at(T, i, c); O.place(c, p); seat.on(O.legs[min(start, O.legs.length - 1)].yaw + (dir > 0 ? 0 : Math.PI));
+    if (!r) return; me = me_; tickets.use(); if (!peaks.length) import('../mountains/peaks.js').then(m => { peaks = m.PEAKS; }).catch(() => {}); sound('iron', .3); C.at(T, i, c); O.place(c, p); seat.on(O.legs[min(start, O.legs.length - 1)].yaw + (dir > 0 ? 0 : Math.PI));
     const rideNow = body(); if (rideNow) rideNow.visible = false;
   }
+  /** eyes to a summit or a landmark: up to its top when that is higher than the cabin */
+  function turnTo(v) { const dx = v.x - eye.x, dz = v.z - eye.z, y = (v.high || 0) > 0 ? v.high : G().heightAt(v.x, v.z) + 8; seat.look(Math.atan2(dx, dz), max(-.5, min(.9, Math.atan2(eye.y - y, hypot(dx, dz))))); if (S.once('view', 5)) sound('chae', .15); }
   const keyHint = () => (S.touch ? '🚡 출발합니다. 스틱을 앞으로 밀고 있으면 빨리 갑니다' : '🚡 출발합니다. W를 누르고 있으면 빨리 갑니다');
   /** wheels under the rope at a tower, and what there is to see half way */
   function passing(m) {
