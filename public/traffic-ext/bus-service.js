@@ -325,7 +325,19 @@ export function createBusService({ origin, get }) {
   }
   /** 정류장 길 e에 올 버스들: [{ pass, k, min, bus }] 빠른 차례. bus는 이미 길에 나온 차 */
   function due(e, fleet = [], n = 4) {
+    n = floor(n);
+    if (!(n > 0)) return [];
     const out = [], t = now(), live = new Set();
+    let later = null;
+    // Keep the board bounded even where many routes share a bay. Equal
+    // minutes retain the fleet and pass order of the former stable sort.
+    function offer(pass, k, min, bus) {
+      if (out.length >= n && min >= out[n - 1].min) return false;
+      let i = Math.min(out.length, n - 1);
+      while (i && out[i - 1].min > min) { out[i] = out[i - 1]; i--; }
+      out[i] = { pass, k, min, bus };
+      return true;
+    }
     for (const a of fleet) {
       const q = runs.get(a); if (!q || !a.active || a.spawnN !== q.n) continue;
       live.add(q.key);
@@ -336,17 +348,35 @@ export function createBusService({ origin, get }) {
       const here = p.arc[at] + a.motion[0];
       let c = visit(p, e, at);
       while (c && (c.a <= here - 1 || c.k === at && a.servedStop)) c = c.nextVisit;
-      if (c && takes(p, c)) out.push({ pass: p, k: a.krt, min: (c.a - here) / (p.coach ? 8 : 5.5) / 60, bus: a });
+      if (c && takes(p, c)) offer(p, a.krt, (c.a - here) / (p.coach ? 8 : 5.5) / 60, a);
     }
     passes.forEach((p, k) => {
       const first = p.stop.get(e);
       if (!first || wish && !goesTo(p.id, e)) return;
       for (let c = first; c && takes(p, c); c = c.nextVisit) {
         const ride = c.d / p.v / 60, next = leaves(p, t - ride);
-        for (let q, m = 0; m < n && (q = next());) { const min = q[0] + ride - t; if (min > 12 * 60) break; if (min > 0 && !live.has(q[1])) { m++; out.push({ pass: p, k, min, bus: null }); } }
+        for (let q, m = 0; m < n && (q = next());) {
+          const min = q[0] + ride - t;
+          // A once-daily rural service can be over 12 hours away. Preserve
+          // the normal board and expose only the earliest later local bus
+          // if it would be empty. Never extrapolate past the loaded days.
+          if (min > DAY / 2) {
+            if (!real || p.coach || out.length || min > DAY || later && later.min <= min) break;
+            if (live.has(q[1])) continue;
+            later = { pass: p, k, min, bus: null };
+            break;
+          }
+          // Departures are ordered for this visit. Once a bus cannot
+          // enter the board, neither can any later one from the same list.
+          if (min > 0 && !live.has(q[1])) {
+            if (!offer(p, k, min, null)) break;
+            m++;
+          }
+        }
       }
     });
-    return out.sort((a, b) => a.min - b.min).slice(0, n);
+    if (!out.length && later) out.push(later);
+    return out;
   }
 
   // ---- 버스 내보내기 ----
