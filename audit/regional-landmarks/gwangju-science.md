@@ -30,6 +30,10 @@ In the first study the front canopy ended in line with its supports. It now proj
 
 In the lower two pairs the left column shows the first layout after the surrounding tile finished loading. A tree blocked the entrance and parking lines crossed the plaza below the ramp. A local placement check counted 296 parking positions, 43 trees and seven light poles within the ground-level structures and paths. The revised boundary covers all 233 collision footprints and 82 walking surfaces. The same check found none of those placements inside. The right column shows the result with parking still visible to the east.
 
+주변 시설이 표시된 게임 화면에서 과학관 중심 반경 250m 내의 주차 칸 중심 1,044곳을 대조했다. 건물과 보행면 위에 있는 칸은 없었다. 가장 가까운 칸 중심은 약 5.35m 떨어져 있었다.
+
+In the loaded game, 1,044 parking positions were recorded within 250 m of the site centre. None of the stall centres fell inside the model or a walking surface. The nearest centre was about 5.35 m away.
+
 구형 전시관의 현관이 경사로 오른쪽 통행을 막아 문틀을 바깥으로 옮겼다. 경사로가 원의 4분의 3을 도는 동안 안쪽과 바깥쪽 길이가 달라진다. 36구간을 각각 대각선으로 나눠 화면의 바닥과 발밑 높이가 같은 면을 따르게 했다. 두 난간 옆과 가운데를 모두 왕복했다.
 
 광역 물 지도에서 빠진 연못 두 곳은 건물과 함께 그렸다. 서쪽 연못 모서리는 간략 지형에서 땅 위로 물이 이어지는 구간까지 줄였다. 본관 옆 두 곳과 구형 전시관 아래의 수면을 47cm 간격으로 검사했다. 지형 세 종류에서 확인한 104,178개 지점 모두 물 위로 땅이 나오지 않았다.
