@@ -1,3 +1,4 @@
+import { ruralRide } from './regional/local-bus.mjs';
 // Exercise the production search manager and the real DOM at phone width.
 // The 3D renderer, outside map providers and device GPS are not needed.
 import { launchRegionalBrowser } from './regional/browser.mjs';
@@ -396,6 +397,7 @@ try {
   await page.evaluate(() => { window.search.close(); window.search.openModal(''); });
   await click('access:tripresume');
   await click('access:tripclear');
+  await ruralRide({ page, click, inp, first, savedBefore });
   // A walking start must not change the preview, flight, links or recent pin.
   const starts = JSON.parse(read('data/places/island-starts.json'));
   const [isle, x, z, [dx, dz]] = starts.filter(r => Array.isArray(r[3]))
