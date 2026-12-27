@@ -44480,17 +44480,17 @@
     {
       "path": "models/heroes/lotte-mall-street.glb",
       "watermarkId": "models/heroes/lotte-mall-street.glb",
-      "sha256": "bf29ab67a8a87c1b7b382dc3b95bcb13bb017375af5043bb9c084bf82da5eac2",
-      "bytes": 90688,
+      "sha256": "99ba2072f31cb452c4c32cccc44e1a4815793c88ae02c4522d7e5a158a09418a",
+      "bytes": 93312,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1075,
-      "matchedBits": 961,
-      "matchRate": 0.893953,
-      "zScore": 25.8333,
-      "tris": 12222,
+      "geomBits": 1144,
+      "matchedBits": 1014,
+      "matchRate": 0.886364,
+      "zScore": 26.136,
+      "tris": 12620,
       "quantTransforms": [
         {
           "s": [
