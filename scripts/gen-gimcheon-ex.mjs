@@ -1,6 +1,6 @@
 // Korea Expressway Corporation, 77 Hyeoksin 8-ro, Gimcheon.
 // The OpenStreetMap parcel 547562088 encloses the playing fields and
-// parking too. Keep the exclusion on the connected office and wings.
+// parking too. Keep the exclusion on the modelled buildings and paths.
 // See audit/regional-landmarks/gimcheon-ex.md for the 25-storey study.
 import {addBox,addStrut,addBlob,addZelkovaTree,addPolyFrustum} from './lib/heritage-park-kit.mjs';
 import {farBox,flat,inset,letters,parapet,prism,rect,toWorld,wallFrame} from './lib/modern-kit.mjs';
@@ -8,9 +8,20 @@ import {civicGlass} from './lib/civic-glass.mjs';
 import {writeOffice} from './lib/songdo-office.mjs';
 
 const x=106831,z=159499,ry=-.221,skirt=-16.5,top=109.53,deck=13.49;
-const planLocal=[[-81,-65],[-44,-65],[-35.91,-31.52],[28.72,-31.52],[34.16,-69.37],[73.49,-65.49],
-  [70.41,35.29],[37.29,35.29],[31.51,12.65],[10.4,12.65],[9.82,21.22],[-9.82,21.22],
-  [-10.4,12.65],[-36.38,12.65],[-43.62,35.29],[-78.89,35.29]];
+// The walking route bends round the grove on the west. The narrow
+// eastern return reaches the four rows of solar panels without
+// enclosing the open parking area between them and the garden.
+const planLocal=[
+  [-94.17,54.45],[-88.46,35.02],[-80.07,35.02],[-81.84,-66.17],[-42.98,-65.8],[-34.99,-32.69],
+  [27.71,-32.7],[33.34,-70.63],[74.69,-66.55],[71.55,35.35],[72.52,35.27],[76.74,86.47],
+  [75.9,86.54],[77.23,90.7],[94.1,85.3],[95.02,88.19],[111.87,82.8],[113.76,88.7],
+  [129.67,83.61],[140.62,117.83],[126.99,122.19],[125.1,116.3],[109.15,121.4],[108.23,118.51],
+  [91.38,123.9],[89.71,118.67],[78.88,122.13],[67.93,87.91],[74.48,85.81],[70.41,36.46],
+  [36.38,36.46],[31.72,18.19],[11.61,18.19],[11.61,27.95],[8.02,38.84],[14.52,43.09],
+  [18.83,48.42],[20.36,54.91],[19.97,58.23],[16.98,64.27],[14.52,66.73],[8.24,69.99],
+  [1.05,70.67],[-2.5,69.99],[-14.46,65.2],[-22.07,81.26],[-27.4,98.99],[-27.07,126.59],
+  [-32.93,126.59],[-32.93,113.14],[-36.75,91.78],[-56.7,97.95],[-76.79,91.15],[-89.13,76.78]
+];
 const projected=P=>P.map(p=>toWorld(...p,ry).map(v=>+v.toFixed(4)));
 const facade=civicGlass({seed:547562088,base:[72,104,126],occupancy:.26,rough:.26,metal:.2});
 const {b,lit,glass,wrap}=facade;
@@ -219,8 +230,10 @@ for(const [i,Q] of halls.entries()){
     face(v===start?[r,s,p,q]:[s,r,q,p],slate);
   }
 }
-const link=[[-37,-31.52],[29.14,-31.52],[32.26,12.65],[24.83,12.65],[24.83,-18.68],
-  [-24.83,-18.68],[-24.83,12.65],[-36.79,12.65]];
+// Stop the stone at the two glass corners. The return tapers back
+// inside the tower, keeping the joint closed without covering a pane.
+const link=[[-37,-31.52],[29.14,-31.52],[32.26,south],[right,south],[24.83,-18.68],
+  [-24.83,-18.68],[left,south],[-36.79,south]];
 prism(b,link,skirt,22.37,sand);
 coll.push({pts:link,h:22.37});
 for(const side of [-1,1]){
@@ -403,7 +416,17 @@ for(const u of [L+.103,R-.103]){
   for(const [a,c,v,w] of [[0,15,toe,toe+15*run],[15,15,toe+15*run,stepZ(15)],[15,30,stepZ(15),stepZ(30)]]){
     const y=stepY(a),h=stepY(c);
     const H=z=>y+(h-y)*(z-v)/(w-v);
-    prism(b,rect(u-.089,u+.089,v,w),skirt,(_,z)=>H(z)+.13,sand);
+    // A continuous stone coping, with joints only at the two ends.
+    // At each riser the sloping sides extend into the tread below.
+    const A=v-(a===0?.045:0),B=w+(c===30?.045:0);
+    const section=z=>[u-.089,u+.089].map(x=>[x,H(z)+.13,z]);
+    const [p,q]=section(A),[r,s]=section(B);
+    const down=([x,y,z])=>[x,y-.37,z];
+    face([p,r,s,q],sand);
+    face([p,down(p),down(r),r],sand);
+    face([q,s,down(s),down(q)],sand);
+    if(a===0)face([p,q,down(q),down(p)],sand);
+    if(c===30)face([r,down(r),down(s),s],sand);
     const n=Math.max(1,(c-a)/3);
     for(let j=0;j<n;j++){
       const start=v+(w-v)*j/n,end=v+(w-v)*(j+1)/n,k=H(start);
@@ -583,5 +606,5 @@ const far=[
 ];
 await writeOffice({id:'gimcheon-ex',name:'한국도로공사 본사',title:'Korea Expressway Corporation Headquarters, Gimcheon',
   gu:'경북 김천시',x,z,top,deck,dem:92.73,ry,groundOffset:[...toWorld(0,21.22,ry),0],
-  treeOffset:toWorld(-20,72,ry),treeRadius:57.2,plan,coll,plat,far,walls:[2,0,2,2,0],radius:188,...facade,glassShadow:true,
+  treeOffset:toWorld(-20,72,ry),treeRadius:57.2,plan,excludeYards:true,coll,plat,far,walls:[2,0,2,2,0],radius:188,...facade,glassShadow:true,
   notes:'Original model and window maps by scripts/gen-gimcheon-ex.mjs. Site context from OpenStreetMap contributors (ODbL), way 547562088. Building footprint, heights, rear, material finishes and grading estimated. See audit/regional-landmarks/gimcheon-ex.md.'});

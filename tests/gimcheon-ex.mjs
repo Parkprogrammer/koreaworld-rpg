@@ -2,6 +2,7 @@ import {checkCivic} from './helpers/civic-landmark.mjs';
 await checkCivic({
   id:'gimcheon-ex',x:106831,z:159499,ry:-.221,h:109.53,dem:92.73,
   entry:[0,21.22],fallback:118.751,hidden:[4,12],clearance:6.2,pathClearance:6.2,
+  excludeYards:true,
   clearWalk:[[0,22],[0,33],[-17.4,44],[-21.35,56.44],[-22,68],[-27.21,80],[-29.53,112.82],[-31.13,125.36]],
   check({wall,roof,floor,walk}){
     // Follow a continuous route from the entrance around the west side of
@@ -21,6 +22,12 @@ await checkCivic({
       if(i===15)flight.push([-29.53,v+1.32,y]);
     }
     walk(flight);
+    // Cast from below the lower handrail. Each flight and the landing
+    // must have a continuous stone top under the open rail.
+    for(const u of [-31.657,-28.343]){
+      for(const [v,h] of [[115.775,-8.67],[119.21,-9.9],[122.645,-11.13]])
+        roof?.(u,v,h,.02,h+.22);
+    }
     wall(-31.66,117.51,-8.99,true);
     wall(-28.34,121.8,-10.08,true);
     // Follow the cross path below the pergola. Leave an opening between
