@@ -80,16 +80,16 @@ function mount(g, { id, x, z }, { walls, floors, axis, y, fill }) {
           // first tile may be water. Lift only as far as the quay there,
           // never to a flight of stairs above the visitor.
           const step = id === 'wolmi' ? 4 : id === 'tribowl' ? 2.1 : 1.2;
-          let from = Math.max(p.y, g.heightAt(p.x, p.z));
+          const from = Math.max(p.y, g.heightAt(p.x, p.z));
+          let limit = id === 'shrimp' ? Math.max(from + step, y) : from + step;
           // A filled island can arrive after the visitor. Resolve the
           // buried position only inside its footprint, never below a span.
           if (fill && from < y) {
             const [fx, fz] = axis || [0, 1];
             const dx = p.x - x, dz = p.z - z;
             const u = dx * fz - dz * fx, v = dx * fx + dz * fz;
-            if (u >= fill[0] && u <= fill[1] && v >= fill[2] && v <= fill[3]) from = y;
+            if (u >= fill[0] && u <= fill[1] && v >= fill[2] && v <= fill[3]) limit = y + step;
           }
-          const limit = id === 'shrimp' ? Math.max(from + step, y) : from + step;
           const top = decks.topOf(deck, p.x, p.z, arriving ? Infinity : limit);
           if (top > p.y) {
             p.y = top;
