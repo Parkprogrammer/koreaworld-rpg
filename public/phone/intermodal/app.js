@@ -5,7 +5,7 @@ import { nearby } from './access.js';
 
 export function gameTime(date, hour) {
   const local = new Date(+new Date(date) + 9 * 3600000);
-  const minute = Number.isFinite(hour) ? Math.floor((hour % 24 + 24) % 24 * 60)
+  const minute = Number.isFinite(hour) ? (Math.floor(hour * 60) % 1440 + 1440) % 1440
     : local.getUTCHours() * 60 + local.getUTCMinutes();
   return { minute, weekday: (local.getUTCDay() + 6) % 7 };
 }

@@ -6,6 +6,13 @@ import { clock, picker, stationList } from '../public/phone/intermodal/views.js'
 
 assert.deepEqual(gameTime('2026-12-27T15:00Z', 0), { weekday: 0, minute: 0 });
 assert.deepEqual(gameTime('2026-12-27T14:59Z', null), { weekday: 6, minute: 1439 });
+// Match the clock displayed by the phone, including sub-hour boundaries.
+for (let minute = 0; minute < 1440; minute++) {
+  const hour = minute / 60;
+  assert.equal(gameTime(0, hour).minute, Math.floor(hour * 60));
+}
+assert.equal(gameTime(0, -0.25).minute, 1425);
+assert.equal(gameTime(0, 24).minute, 0);
 assert.equal(clock(1465), '+1 00:25');
 
 const files = [];
