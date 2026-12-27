@@ -57,6 +57,64 @@ for (const f of walk('src').filter(f => f.endsWith('.js'))) {
 }
 for (const f of ['src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/wheels.js']) assert.ok(!fs.existsSync(f), f + ' moved');
 
+// The atlas URL must stay visible to the public-module versioner. Its code
+// belongs to the explicit search action, including after a cancelled load.
+{
+  const search = rd('public/app-ext/search.js');
+  assert.match(search, /async function openTrails\(button\)[\s\S]*?new URL\('\.\.\/trails\/atlas\.js', import\.meta\.url\);\s+const \{ mount \} = await import\(url\.href\)/);
+  assert.equal(search.split('../trails/atlas.js').length, 2);
+  const { default: make } = await import('../public/app-ext/search.js');
+  const before = globalThis.document;
+  const tabs = 'root,input,list,cur,nv,kk,tab';
+  const nodes = new Map();
+  const get = id => {
+    if (!nodes.has(id)) nodes.set(id, { dataset: { f: '' }, value: '', textContent: '', focus() {} });
+    return nodes.get(id);
+  };
+  const notices = [];
+  globalThis.document = { getElementById: get, exitPointerLock() {}, documentElement: { lang: 'en' } };
+  try {
+    const { createSearchManager } = make({
+      getSh: () => ({ ui: { srch: { ids: tabs } } }), ldJ: () => [],
+      QUICK_JUMPS: [], KOREA_QUICK_JUMPS: [], NORTH_JUMPS: [],
+      parseExternalMapInput: () => null, rankSearchMatch: () => null,
+    });
+    const manager = createSearchManager({
+      manifest: { origin: { lat: 37, lon: 127, kx: 90000, kz: 111000 }, zones: [] },
+      map: { pool: [], ext: () => ['', ''] }, bridges: [], st: { pos: { x: 0, z: 0 } },
+      onToast: text => notices.push(text),
+    });
+    const root = get('sw-root'), list = get('sw-list');
+    const click = button => root.onclick({ target: { closest: () => button } });
+    manager.openModal('', () => {});
+    assert.doesNotMatch(list.innerHTML, /data-trails/);
+    manager.openModal('');
+    assert.match(list.innerHTML, /data-trails=.*Walking and cycling routes/);
+    click({ dataset: { t: 's' } });
+    assert.doesNotMatch(list.innerHTML, /data-trails/);
+    click({ dataset: { t: 'p' } });
+    assert.match(list.innerHTML, /data-trails=/);
+    const button = { dataset: { trails: 'open' } };
+    const pending = click(button);
+    assert.equal(button.disabled, true);
+    manager.close();
+    manager.openModal('');
+    await pending;
+    assert.equal(manager.open, true);
+    assert.deepEqual(notices, []);
+    // The minimal document cannot mount a real panel. Failure must keep
+    // the modal usable and make the originating action available again.
+    await click(button);
+    assert.equal(button.disabled, false);
+    assert.match(button.textContent, /Retry/);
+    assert.equal(notices.length, 1);
+    assert.equal(manager.open, true);
+    manager.close();
+  } finally {
+    globalThis.document = before;
+  }
+}
+
 // 4. 공개 모듈은 서로만 가져옴
 for (const f of walk('public/app-ext')) {
   const imps = [...rd(f).matchAll(/^import .* from '([^']+)';$/gm)].map(m => m[1]);
