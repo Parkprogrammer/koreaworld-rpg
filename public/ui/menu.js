@@ -197,7 +197,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   new MutationObserver(showSky).observe($('net-btn'), { childList: true, attributeFilter: ['data-st'] });
 
   const helpFind = $('ui-help-find'), helpSwitch = $('ui-help-switch');
-  let keyboard = false, things = null;
+  let keyboard = false, things = null; const jumps = [];
   // Keep all keyboard bindings available on devices with both touch and a keyboard.
   const touchHelp = [
     ['기본 조작', [
@@ -211,14 +211,14 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     ['지도와 길 찾기', [
       ['장소 검색', '돋보기를 눌러 이름이나 초성을 입력하고 결과를 선택해요.'],
       ['목적지 정하기', '미니맵을 열고 갈 곳을 누른 뒤 목적지 찍기를 누르면 그곳까지 길이 나와요. 택시 부르기를 누르면 택시가 와요.'],
-      ['순간이동', '장소를 검색해 갈 곳을 고른 뒤 바로 이동을 누르면 순간이동해요.'],
+      ['순간이동', '권능 단추를 누르고 순간이동을 고르거나 미니맵을 열어요. 갈 곳을 누른 뒤 바로 이동을 누르면 순간이동해요. 장소 검색에서도 바로 이동을 고를 수 있어요.'],
       ['길 안내', '목적지까지 가는 길이 미니맵과 큰 지도에 파란 선으로 보여요. 지도에서 목적지 지우기를 누르면 안내가 끝나요.'],
       ['내 장소', '장소를 선택한 뒤 별이나 저장을 눌러요. 메뉴의 내 장소에서 다시 찾을 수 있어요.'],
       ['자동 비행, 자동 운전', '지도에서 목적지를 찍고 화면의 자동 이동을 눌러요. 가까우면 걷고, 운전 중에는 차로, 멀면 날아서 가요.'],
     ]],
     ['이동 / 탈것', [
       ['운전', '내 차 옆에서 차 타기를 누르거나 메뉴의 이동과 여행에서 차를 불러요. 멈춘 뒤 내리기를 눌러요.'],
-      ['슈트 비행', '메뉴의 이동과 여행이나 스마트폰에서 스카이 슈트를 눌러 비행하고 상승과 하강으로 높이를 조절해요. 착지를 눌러 내려와요.'],
+      ['슈트 비행', '권능 단추를 누른 채 변신까지 끌었다 떼면 비행해요. 메뉴의 이동과 여행이나 스마트폰의 스카이 슈트로도 돼요. 상승과 하강으로 높이를 조절하고 착지를 눌러 내려와요.'],
       ['지하철', '스마트폰에서 교통을 열고 노선도에서 역을 선택해요.'],
       ['버스, 택시, 따릉이', '스마트폰의 교통에서 탈것을 고르면 근처 정류장과 요금을 확인할 수 있어요.'],
     ]],
@@ -242,10 +242,19 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     const match = s => norm(s).includes(query) || norm(tr(s)).includes(query);
     const list = $('ui-help'), opened = new Set([...list.querySelectorAll('details[open]')].map(d => d.dataset.group));
     list.classList.toggle('touch', touch);
+    jumps.length = 0;
     list.innerHTML = groups.map(([title, rows, doing], i) => {
       const found = !query || match(title) ? rows : rows.filter(([l, k]) => match(l) || match(k));
       if (!found.length) return '';
-      const items = found.map(([l, k]) => `<div class="ui-binding${doing ? ' ui-do' : ''}"><span>${esc(l)}</span>${touch || doing ? `<small>${esc(k)}</small>` : `<kbd>${esc(k)}</kbd>`}</div>`).join('');
+      const items = found.map(([l, k, to]) => {
+        // a thing to do with a place: the row (one place) or its chips (several) jump there
+        if (doing && to?.length) {
+          const first = jumps.length, one = to.length === 1; for (const t of to) jumps.push([l, t]);
+          const chips = to.map((t, n) => `<button type="button" class="ui-go" data-jump="${first + n}">${esc(t[0] || '바로 이동')}</button>`).join('');
+          return `<div class="ui-binding ui-do${one ? ' ui-jump" role="button" tabindex="0" data-jump="' + first : ''}"><span>${esc(l)}</span><small>${esc(k)}</small><span class="ui-go-list">${chips}</span></div>`;
+        }
+        return `<div class="ui-binding${doing ? ' ui-do' : ''}"><span>${esc(l)}</span>${touch || doing ? `<small>${esc(k)}</small>` : `<kbd>${esc(k)}</kbd>`}</div>`;
+      }).join('');
       if (!mobile) return `<section data-group="${esc(title)}"><h3>${esc(title)}</h3>${items}</section>`;
       const open = query || opened.has(title) || (!opened.size && i === 0);
       return `<details class="ui-group" data-group="${esc(title)}" ${open ? 'open' : ''}><summary><b>${esc(title)}</b></summary><div>${items}</div></details>`;
@@ -254,6 +263,19 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     helpSwitch.setAttribute('aria-pressed', String(keyboard));
     helpSwitch.textContent = keyboard ? '터치' : '키보드';
   }
+  /** A press on a thing to do: straight to its place, the same jump as 바로 이동 on the map. A kind of shop opens the search for the nearest. */
+  async function jumpTo(what, [label, a, b]) {
+    const g = G(), name = label || what; if (!g) return;
+    if (a === '?') { close(); return g.ensureSearch().then(s => s.openModal(label)); }
+    // a bench or a boat would pull the player back: only rides that let go on a jump (visit/east/ride.js) may be left this way
+    if (st.seat && !st.seat.jump) return toast('🪑 먼저 자리에서 일어난 뒤 이동하세요');
+    let x, z;
+    if (typeof a === 'string') { const p = (await import('../visit/places.js')).PLACES.find(p => p.id === a); if (!p) return; ({ x, z } = p); } else [x, z] = toXZ(a, b);
+    close(); g.ensureSearch().then(s => s.visit([name, name === what ? '' : what, 'p', x, z]));
+  }
+  const pressJump = e => { const b = e.target.closest?.('[data-jump]'), j = b && jumps[+b.dataset.jump]; if (!j) return; e.preventDefault(); b.classList.add('going'); jumpTo(...j).finally(() => b.classList.remove('going')); };
+  $('ui-help').addEventListener('click', pressJump);
+  $('ui-help').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.ui-jump')) pressJump(e); });
   helpFind.oninput = showHelp;
   helpSwitch.onclick = () => {
     keyboard = !keyboard;

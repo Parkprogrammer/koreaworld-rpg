@@ -9,6 +9,7 @@ import earcut from './earcut.js';
 import { hillHome, hillTile, hillView } from '../structs/hill-paint.js';
 import { groundOf, coverGround, dressTile, lotOf } from './campus-ground.js';
 import { beachGround, MARGIN as BEACH_M } from './beach-ground.js';
+import { BEACHES as SHORE_BEACHES, OVER_SEA, overSea } from './shore-edits.js';
 import { tablesFor, indexRows, freshIn, fitBases } from '../traffic-ext/base-rows.js';
 import { createDeckSurvey } from '../structs/deck-survey/page.js';
 import { createPlazaGround } from './plaza-ground.js';
@@ -17,6 +18,22 @@ import { createRounds } from '../structs/roundabouts/index.js';
 import { createWalkSurvey } from '../structs/footways/page.js';
 import { openShops } from './region-shops.js';
 import { decodeTunnels, tunnelIndex, cutBores, gradeMouths } from '../structs/korea-tunnels.js';
+// Sapgyo Sea Park, Dangjin. The surveyed deck replaces the two bridge
+// lines and central loop at water level. Require every point on the deck
+// so the inland bridge, ordinary paths and neighbouring piers remain.
+export function underSapgyoDeck(pts) {
+  if (pts.length < 4) return false;
+  for (let i=0;i<pts.length;i+=2) {
+    const x=pts[i]+13643.29, z=pts[i+1]-74715.92;
+    if (x*x+z*z <= 7*7) continue;
+    if (z>0 && z<59 && Math.abs(x+.2776*z)<1.6) continue;
+    if (z<0 && z>-68 && Math.abs(x+.814*z)<1.6) continue;
+    if ((x-49.2)**2+(z+64.3)**2<=11**2) continue;
+    return false;
+  }
+  return true;
+}
+
 export default function make(__lib) {
 const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, COVER_COL, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, firstFile, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
 const { detectSeoulDistrictStrict, heroLandmarkExclusion, overlapsHeroLandmark } = Dist;
@@ -472,11 +489,13 @@ function flatLowHan(n, cell, x0, z0, cover, heights) {
 // Jecheon already has a level floor on the overview. Gwanghallu's northern
 // landing needs the approach grade even when the online DEM is unavailable.
 // A site with a level of its own was graded into the ground as it stood. The extra cut fades out over RIM_FADE m from RIM_KEEP m off it, on
-// both sides of a tile edge alike, or the site would stand on a step
+// both sides of a tile edge alike, or the site would stand on a step.
+// A ceiling only removes excess height. It needs the normal mound filter
+// underneath it and in the surrounding park.
 const RIM_KEEP = 30, RIM_FADE = 100;
 function keepRims(tx, tz, n, pads, cut) {
   const S = new Set(), r = (RIM_KEEP + RIM_FADE) / 10, T = TERRAIN_TILE_SIZE / 10;
-  for (const [x, z, q, cells, , wet = [], sand = [], level, paint = []] of pads) if (level != null && Math.abs(x - tx) < 2 && Math.abs(z - tz) < 2)
+  for (const [x, z, q, cells, , wet = [], sand = [], level, paint = [], cutOnly] of pads) if (level != null && !cutOnly && Math.abs(x - tx) < 2 && Math.abs(z - tz) < 2)
     for (const L of [cells, wet, sand, paint]) for (const [o] of L) { const i = (q + o) % n + (x - tx) * T, j = Math.floor((q + o) / n) + (z - tz) * T; if (i > -r && j > -r && i < n + r && j < n + r) S.add(i * 1e4 + j); }
   if (!S.size) return;
   const P = [...S].map(k => { const i = Math.round(k / 1e4); return [i, k - i * 1e4]; }).filter(([i, j]) => !(S.has((i + 1) * 1e4 + j) && S.has((i - 1) * 1e4 + j) && S.has(i * 1e4 + j + 1) && S.has(i * 1e4 + j - 1)));
@@ -486,11 +505,14 @@ function keepRims(tx, tz, n, pads, cut) {
   }
 }
 function terracePads(tx, tz, heights, cover, noDem, pads) {
-  for (const [x, z, q, cells, needsDem, wet = [], sand = [], level, paint = []] of pads) {
+  for (const [x, z, q, cells, needsDem, wet = [], sand = [], level, paint = [], cutOnly] of pads) {
     if (tx !== x || tz !== z || cover[q] === 3 || (needsDem && noDem[q])) continue;
     // A site across several tiles brings one level for all: measured from a cell in each tile, their shared edge would tear open.
     const y = level ?? heights[q];
-    for (const [offset, rise] of cells) if (cover[q + offset] !== 3) heights[q + offset] = y + rise * .1;
+    for (const [offset, rise] of cells) {
+      const k = q + offset, target = y + rise * .1;
+      if (cover[k] !== 3 && (!cutOnly || !noDem[k] && heights[k] > target)) heights[k] = target;
+    }
     for (const [offset, rise] of wet) if (cover[q + offset] === 3) heights[q + offset] = y + rise * .1;
     // [offset, cover, rise]: other ground (2 grass, 3 water at its bed) where the data put a dam under a bridge or bare sand on a kept bank
     for (const [offset, kind, rise] of paint) { cover[q + offset] = kind; if (rise !== undefined) heights[q + offset] = y + rise * .1; }
@@ -1765,6 +1787,8 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     }
     await brk();
     const bltM = new Uint8Array(n * n);
+    // piers and a pavilion on piles: no land under them
+    if (OVER_SEA.some(([a, b, r]) => a + r > x0 && a - r < x1 && b + r > z0 && b - r < z1)) for (let q = 0; q < n * n; q++) if (cover[q] === 3 && !inlandW[q] && overSea(x0 + q % n * cell, z0 + Mf(q / n) * cell)) seaDem[q] = 1;
     // Reclaim coastal sea/tidal land under buildings (+25m) and non-bridge Juso roads (+30m) without erasing inland MVT lakes.
     // Buildings just over the edge count too, or a quay ends in a 2.6 m step at the tile seam (Gyeongpo, Hyeopjae).
     if (land && mvts.length && heights.some((h, q) => h < 2.6 && !inlandW[q])) for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++)
@@ -1855,7 +1879,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     }
     await brk();
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
-    if (mvts.length && await nearSea(x0, z0, x1, z1, getLc)) await beachGround({ n, cell, x0, z0, heights, cover, inlandW, open: openG, wood: (x, z) => lcRaw(Mf(x / lcCell), Mf(z / lcCell)) === 1, ground: lcAt, scanInside, ringRow, brk,
+    if (mvts.length && await nearSea(x0, z0, x1, z1, getLc)) await beachGround({ n, cell, x0, z0, heights, cover, inlandW, open: openG, wood: (x, z) => lcRaw(Mf(x / lcCell), Mf(z / lcCell)) === 1, ground: lcAt, scanInside, ringRow, brk, outlines: SHORE_BEACHES,
       mvts: await waitForMap(sig, () => vectorMap.box(x0 - BEACH_M, z0 - BEACH_M, x1 + BEACH_M, z1 + BEACH_M, missing, sig)) });
     folkGround(n, cell, x0, z0, cover, folkEx());
     folkYards(n, cell, x0, z0, cover, folkEx());
@@ -2028,6 +2052,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         const ax = ar[i], az = ar[i + 1], bx = ar[i + 2], bz = ar[i + 3];
         if (Mx(ax, bx) < cx0 - 60 || Mn(ax, bx) > cx1 + 60 || Mx(az, bz) < cz0 - 60 || Mn(az, bz) > cz1 + 60) continue;
         roads.push({ c: ar[0], w: ar[1], flags: 0, pts: [Mn(cx1 + 120, Mx(cx0 - 120, ax)), Mn(cz1 + 120, Mx(cz0 - 120, az)), Mn(cx1 + 120, Mx(cx0 - 120, bx)), Mn(cz1 + 120, Mx(cz0 - 120, bz))] });
+      }
+    }
+    if (tx===-28 && tz===149) {
+      for (let i=roads.length-1;i>=0;i--) {
+        const {c,flags,pts}=roads[i];
+        if (c===7 && flags & RFLAG_BRIDGE && underSapgyoDeck(pts)) roads.splice(i,1);
       }
     }
     const hitsRoad = (b, maxCls, coreOnly) => {
