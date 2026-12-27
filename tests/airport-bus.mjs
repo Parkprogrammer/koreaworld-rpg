@@ -140,7 +140,7 @@ const at = code => { const s = sites.find(s => s[0] === code), [x, z] = xz(s[5],
 { const rt = text('public/airports/runtime.js'), svc = text('public/traffic-ext/bus-service.js'), board = text('public/traffic-ext/bus-boarding.js');
   assert.match(rt, /import\('\.\.\/traffic-ext\/airport-bus\.js'\)/); assert.ok(!/^import .*airport-bus/m.test(rt + svc + board), 'only a dynamic import reaches the overlay');
   assert.match(svc, /if \(air\) for \(const r of R\.values\(\)\) air\.amend\(r, SPEED\[r\.kind\]/); assert.match(svc, /set air\(v\) \{ if \(air !== v\) \{ air = v; cityReset\(\); ver\+\+; \} \}/);
-  assert.match(board, /base: c\.service\?\.\(\)\?\.air\?\.fare\(from, to\)/);
+  assert.match(board, /base: c\.service\?\.\(\)\?\.air\?\.fare\(origin, to\)/);
   for (const f of ['src/main.js', 'src/lazy-entry.js', 'index.html']) if (fs.existsSync(f)) assert.ok(!text(f).includes('airport-bus'), f); }
 
 console.log(`[PASS] airport bus overlay: ${rows.length} listed rows kept, ${index.a.reduce((n, a) => n + a[2], 0)} local routes and ${index.a.reduce((n, a) => n + a[3], 0)} coach lines filled at ${files.length - 1} airports, ${files.reduce((n, f) => n + bytes(f), 0)} B in ${files.length} files`);
