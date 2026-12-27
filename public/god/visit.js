@@ -129,13 +129,13 @@ async function card(html, choices, onPick, skip = T.leave, cls = '', signal) {
   signal?.addEventListener('abort', close, { once: true });
   let auto = setTimeout(close, ms), left = ms, t0 = performance.now();
   if (cls) {
-    const on = new Set(), hold = (k, v) => {
+    const on = new Set(), stay = (k, v) => {
       const was = on.size; on[v ? 'add' : 'delete'](k); if (!open || !was === !on.size) return;
       el.classList.toggle('held', !!on.size); clearTimeout(auto);
       if (on.size) left -= performance.now() - t0; else { t0 = performance.now(); auto = setTimeout(close, Math.max(1500, left)); }
     };
-    el.addEventListener('pointermove', () => hold('p', 1)); for (const k of ['pointerleave', 'pointercancel']) el.addEventListener(k, () => hold('p', 0));
-    el.addEventListener('focusin', () => hold('f', el.matches(':has(:focus-visible)'))); el.addEventListener('focusout', () => hold('f', 0));
+    el.addEventListener('pointermove', () => stay('p', 1)); for (const k of ['pointerleave', 'pointercancel']) el.addEventListener(k, () => stay('p', 0));
+    el.addEventListener('focusin', () => stay('f', el.matches(':has(:focus-visible)'))); el.addEventListener('focusout', () => stay('f', 0));
     el.querySelector('[data-x]')?.addEventListener('click', close);
   }
   return el;
@@ -226,7 +226,7 @@ export async function seekAgain(g, npc, n) {
 let WJ = null;
 export async function countHelp(g) {
   WJ ||= await fetch(U('data/god/wishes.json')).then(r => r.json()).catch(() => null); if (!WJ) return;
-  const s = god().s, dy = kday(), wd = s.wd ||= {}; wd[dy] = (wd[dy] || 0) + 1; for (const k of Object.keys(wd)) if (k !== dy) delete wd[k];
+  const s = god().s, dy = kday(), wd = s.wd ||= {}; wd[dy] = (wd[dy] || 0) + 1; globalThis.__koopOwn?.count('help'); for (const k of Object.keys(wd)) if (k !== dy) delete wd[k];
   if (wd[dy] === WJ.goal) {
     const ws = s.ws ||= { d: '', n: 0 };
     ws.n = nextStreak(ws.d, ws.n, dy); ws.d = dy; const gx = WJ.goalXp * Math.min(ws.n, 5);

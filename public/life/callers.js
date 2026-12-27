@@ -3,12 +3,12 @@
 // 고르는 거리와 순서는 추정이다.
 const { hypot, abs } = Math;
 const LINES = {
-  fire: '여보세요, 119죠? 여기 불이 났어요!', fallen: '여보세요, 119죠? 사람이 쓰러졌어요!', hitrun: '여보세요, 112죠? 차가 사람을 치고 달아났어요!', assault: '여보세요, 112죠? 사람을 때리고 있어요! 빨리 와 주세요!', theft: '여보세요, 112죠? 방금 누가 운전자를 끌어내리고 차를 뺏어 갔어요!', other: '여보세요, 여기 사고가 났어요!',
+  fire: '여보세요, 119죠? 여기 불이 났어요!', fallen: '여보세요, 119죠? 사람이 쓰러졌어요!', hitrun: '여보세요, 112죠? 차가 사람을 치고 달아났어요!', assault: '여보세요, 112죠? 사람을 때리고 있어요! 빨리 와 주세요!', theft: '여보세요, 112죠? 방금 누가 운전자를 끌어내리고 차를 뺏어 갔어요!', brawl: '여보세요, 112죠? 두 사람이 치고받고 싸워요!', drunk: '여보세요, 112죠? 취한 사람이 길에서 자고 있어요!', other: '여보세요, 여기 사고가 났어요!',
 };
 const line = c => LINES[c.kind] || LINES.other;
 
-/** open(x, z): 건물이 없는 자리. reacts: street-reacts.js. player(): 플레이어 자리 */
-export function createCallers({ witness, reacts, open = () => true, player = () => null }) {
+/** open(x, z): 건물이 없는 자리. reacts: street-reacts.js. player(): 플레이어 자리. walkers(): 이름 없는 보행자들(npc/ambient-callers.js) 또는 null */
+export function createCallers({ witness, reacts, open = () => true, player = () => null, walkers = () => null }) {
   let people = [];
   const far = (a, p) => hypot(a.x - p.x, a.z - p.z), age = a => +a.npc?.age || 35;
   // 벽 너머는 못 본다. 불은 벽에 붙어 있기도 하므로 끝 2.5 m는 보지 않는다
@@ -25,9 +25,11 @@ export function createCallers({ witness, reacts, open = () => true, player = () 
       if (!able(a) || age(a) < 13 || a.npc?.uuid === p.key || c.tried?.has(a) || !reacts.canCall(a)) continue;
       const d = far(a, p); if (d <= see) list.push([d + reacts.busyness(a), a]);
     }
+    const strangers = new Set(); for (const q of walkers()?.near(p, see, c.tried) || []) if (q[1].key !== p.key) { list.push(q); strangers.add(q[1]); }
     list.sort((x, y) => x[0] - y[0]);
-    const a = list.slice(0, 8).find(q => sees(q[1], p))?.[1]; if (!a) return null;
-    (c.tried ||= new Set()).add(a); let job = null;
+    const a = list.slice(0, 8).find(q => sees(q[1], p))?.[1]; if (!a) return null; let job = null;
+    if (strangers.has(a)) { (c.tried ||= new Set()).add(a.key); return { key: a.key, name: '', a, ok: () => !!job?.on(), ready: () => !!job?.ready(), phone(on) { if (on) job = a.phone(p, line(c)); else { job?.stop(); job = null; } } }; }
+    (c.tried ||= new Set()).add(a);
     return {
       key: a.npc?.uuid, name: a.npc?.displayName || a.npc?.name || '', a,
       ok: () => !!job && people.includes(a) && !a.ab && !(a.kdT > 0) && job.on(), ready: () => !!job?.ready(),

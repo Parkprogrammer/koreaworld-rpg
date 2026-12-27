@@ -85,11 +85,13 @@ export function hallPlan(t) {
     poly(plan.walls,[[side*neck,landing],[side*ROUTE,landing]]);
     for(const p of branches) plan.marks.push({...lineMark(p.line),p:at(side*(neck+1.4),p.z)});
   }
+  const {layout}=room;
+  if(layout) {
+    // Furniture and shop units of a mainline hall, and the line of the paid area across the neck.
+    for(const [x0,v0,x1,v1] of layout.solids) poly(plan.blocks,rect(x0,hall+v0,x1,hall+v1));
+    poly(plan.blocks,rect(-neck,gate-.14,neck,gate+.14));
   // The reader cabinets stand between the lanes.
-  for(let i=0;i<6;i++) { const x=(i-2.5)*pitch; poly(plan.blocks,rect(x-.16,gate-.9,x+.16,gate+.9)); }
-  const rows=t.station.hub?.plan?.rows;
-  if(t.station.intercity) for(const side of [-1,1])
-    poly(plan.blocks,rect(side*4.82,gate-3.84-((rows ?? 1)-1)*1.31,side*9.6,gate-2.7));
+  } else for(let i=0;i<6;i++) { const x=(i-2.5)*pitch; poly(plan.blocks,rect(x-.16,gate-.9,x+.16,gate+.9)); }
   for(const m of room.mouths) plan.marks.push({kind:'exit',text:String(m.exit.number),on:m.exit===t.exit,
     p:m.side===2?at(m.x,m.z+1.6):at(m.x+(m.side || 0)*1.6,m.z-(m.side?0:1.6))});
   if(port) plan.marks.push({...lineMark(port.line),p:at(port.x+port.side*1.6,port.z-(port.side?0:1.6))});
@@ -238,10 +240,12 @@ export function drawIndoor(g,size,st,plan) {
   g.fillStyle=colors.back; g.fillRect(0,0,size,size);
   lines(plan.rails,colors.track,3*k);
   shapes(plan.floors,colors.floor);
+  shapes(plan.holes,colors.far);
   shapes(plan.blocks,colors.block);
   shapes(plan.solid,colors.wall);
   lines(plan.steps,colors.step,2.5*k);
   lines(plan.walls,colors.wall,6*k);
+  if(plan.path?.length>1) lines([plan.path],'#1aa7d8',7*k);
   if(plan.train) {
     const {pose,color}=plan.train;
     const body=rect(-WALL,-1.5,WALL,1.5).map(([x,z])=>{ const p=shift(pose,x,z); return [p.x,p.z]; });
@@ -252,7 +256,7 @@ export function drawIndoor(g,size,st,plan) {
   g.textAlign='center'; g.textBaseline='middle';
   const rim=c-34*k, used=[];
   if(plan.north) used.push([c+(c-20*k)*sa,c-(c-20*k)*ca]);
-  const r=(compact?27:21)*k;
+  const r=(compact?27:21)*k*(plan.radius>60?.72:1);
   // The chosen exit is placed first and stays on the rim when out of view.
   for(const m of [...plan.marks].sort((a,b)=>!!b.on-!!a.on)) {
     let [x,y]=pt(...m.p);
@@ -276,7 +280,7 @@ export function drawIndoor(g,size,st,plan) {
     g.fillStyle=m.color || (m.kind==='lift'?colors.lift:colors.exit); g.fill();
     g.strokeStyle='#fff'; g.lineWidth=3*k; g.stroke();
     if(m.text) {
-      font((compact?33:25)*(m.text.length>1?.8:1));
+      font((compact?33:25)*(m.text.length>2?.62:m.text.length>1?.8:1)*(plan.radius>60?.72:1));
       g.fillStyle=m.kind==='exit'?'#1c242b':'#fff';
       g.fillText(m.text,x,y+k);
     } else if(m.kind==='lift') {
@@ -335,7 +339,7 @@ function rideLayer(g,pt,half,st) {
 export function installIndoorMap(root=globalThis) {
   if(root.__indoorMap) return;
   root.__indoorMap=(g,size,st)=>{
-    const plan=indoorPlan(st,st.stay?.solid ? st.stay : root.__game?.interact?.floor); // life/stay-room.js
+    const plan=root.__game?.streamer?.collider?.airport?.hub?.map?.(st,size) || indoorPlan(st,st.stay?.solid ? st.stay : root.__game?.interact?.floor); // life/stay-room.js
     if(plan) drawIndoor(g,size,st,plan);
     return !!plan;
   };

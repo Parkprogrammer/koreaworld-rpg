@@ -83,6 +83,7 @@ export function firstFrames(gl) {
 // a chance to complete. Never wait inside GL or discard a requested frame.
 export function gpuLead(gl) {
   let older, latest, deadline = 0, photo, readback;
+  let firstRetry = 2;
   const supported = gl?.fenceSync && gl.clientWaitSync;
   function reset(lost = false) {
     if (!lost) {
@@ -91,6 +92,7 @@ export function gpuLead(gl) {
     }
     older = latest = null;
     deadline = 0;
+    firstRetry = 2;
   }
   function busy(sync) {
     return gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED;
@@ -112,15 +114,21 @@ export function gpuLead(gl) {
     const now = performance.now();
     // A signalled copy can still block behind newer draws in the browser.
     // While a still is pending, let the queue shrink over several frames.
-    if (!deadline) deadline = now + (readback ? 25 : 16);
+    const first = !deadline;
+    if (first) deadline = now + (readback ? 25 : 16);
     if (now < deadline && busy(readback ? latest : older)) {
+      // Skip just the 2 ms probe after a frame still busy at 6 ms.
+      // A photo waits on a different fence and never trains this hint.
+      const delay = first && !readback ? firstRetry : 2;
+      firstRetry = !readback && deadline - now <= 10 ? 4 : 2;
       if (usePaint) {
         retry = resume;
-        timer = setTimeout(fromTimer, 2);
+        timer = setTimeout(fromTimer, delay);
         paint = requestAnimationFrame(fromPaint);
-      } else setTimeout(resume, 2);
+      } else setTimeout(resume, delay);
       return true;
     }
+    if (first || readback || now >= deadline) firstRetry = 2;
     deadline = 0;
     gl.deleteSync(older);
     older = null;
