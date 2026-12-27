@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launchRegionalBrowser } from './regional/browser.mjs';
 import * as THREE from 'three';
 import { createWindFarms, SEEN, FINE, CLOSE, MOST, SOLID } from '../public/nature/wind-farms.js';
 
@@ -60,7 +60,7 @@ const sources = [farms.near, farms.far].map(mesh => {
 });
 farms.dispose();
 assert.equal(sources[0], sources[1]);
-const browser = await chromium.launch();
+const browser = await launchRegionalBrowser();
 try {
   const page = await browser.newPage();
   const checks = await page.evaluate(({ source, sizes }) => {
