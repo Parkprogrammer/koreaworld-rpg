@@ -15,7 +15,7 @@ await checkCameras({
   [lake]: {
     doors: [...[-26.5,17.5,49.8].map(x=>[x,54.575,0,1,0]),
       [64.575,37,1,0,0], [64.575,25,1,0,0]],
-    posts: [-74.25,-25.65,47.25,63.45].map(x=>[x,54.5,0,1,0]),
+    posts: [-49.95,-25.65,47.25,63.45].map(x=>[x,54.5,0,1,0]),
     distance: 5,
   },
 });
@@ -49,6 +49,15 @@ const paving = await offlineGround(...lakeBox);
 const b = await approach(lake,...lakeBox);
 const reference = paving[7*15+7]/10; // (7160, 31190)
 const stats = b.load(paving,reference);
+// At the west end the curved wing extends beyond the first three posts.
+// The remaining fifteen open onto the plaza.
+for (let i=0; i<18; i++) {
+  const u = -74.25+i*8.1, v = 56.5, [x,z] = b.world(u,v);
+  const blocked = !!b.coll.push({x,z},.35,b.e.y+.5);
+  assert.equal(blocked,i<3,'plaza in front of pier '+i);
+  for (const low of [false,true])
+    assert.equal(b.ray(u,31,v,0,-1,0,low)<25,i<3,'roof of west wing '+i);
+}
 for (const [x,z,dx,dz] of [[-26.5,54.575,0,1],[17.5,54.575,0,1],[49.8,54.575,0,1],
   [64.575,37,1,0],[64.575,25,1,0]]) {
   const at = d => [x+dx*d,z+dz*d];
