@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BufferAttribute, BufferGeometry, Scene, Box3, Frustum, Matrix4, PerspectiveCamera, Vector3 } from 'three';
+import * as THREE from 'three';
+import { hideGround } from '../public/app-ext/ground-behind.js';
 import { decodeTerrainOverview, TERRAIN_TILE_SIZE as tile } from '../src/chunk-format.js';
 import { buildTerrainOverview, buildOvMesh, gridNormals, initTerrainOverview, setOvMask, setStreamerShaders } from '../src/streamer.js';
 
@@ -156,7 +158,7 @@ views(buildOvMesh(new Scene(),base,{kr:1}).mesh,base.nx,'Korea');
 
 // With WEBGL_multi_draw the squares behind the buildings in front are left out (src/horizon.js), and nothing else.
 {
-  const { mesh: m } = buildOvMesh(new Scene(), decodeTerrainOverview(new Uint8Array(read(terrain.overview)).buffer), { multi: {} }), p = m.geometry.attributes.position, idx = m.geometry.index.array;
+  const { mesh: m } = buildOvMesh(new Scene(), decodeTerrainOverview(new Uint8Array(read(terrain.overview)).buffer), { multi: {} }); assert.ok(hideGround(THREE, m)); const p = m.geometry.attributes.position, idx = m.geometry.index.array;
   const cam = new PerspectiveCamera(60, 16 / 9, .3, 24000); cam.position.set(0, 30, 0); cam.updateMatrixWorld(); cam.userData.main = true;
   const drawn = () => { m.onBeforeRender(null, null, cam); const s = new Set(); for (let k = 0; k < m._multiDrawCount; k++) for (let i = m._multiDrawStarts[k] / 4, e = i + m._multiDrawCounts[k]; i < e; i += 6) s.add(i); return s; };
   const all = drawn(); let asked = 0;

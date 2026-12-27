@@ -4,6 +4,7 @@ airports/cabin-screens.js
 airports/flight-deck.js
 airports/flight-view.js
 app-ext/block-watch.js
+app-ext/ground-behind.js
 app-ext/car-dents.js
 app-ext/car-draw.js
 app-ext/cinematic-glow.js

@@ -186,6 +186,7 @@ export async function createWalkers({ archs, look: colours, dress }) {
   }
 
   const rows = [0, 0], hand = [0, 0, 0];
+  let lead = null;              // the nearest walker in view, the only one in the finest shape (about 100,000 triangles, the next one 25,000)
   let outside = false;          // the player looks at them through a shop window
   function release(w) { if (!w.body) return; levels.remove(w.body.id); w.body = null; close.delete(w); }
   function engage(w) {
@@ -229,7 +230,12 @@ export async function createWalkers({ archs, look: colours, dress }) {
       hand[0] = x + (c * gx + s * gz) * k; hand[1] = y + gy * k; hand[2] = z + (c * gz - s * gx) * k; return hand;
     },
     // after the last add() of a frame: whoever was not named has left
-    end() { for (const w of close) if (w.seenAt !== clock) release(w); const most = Math.min(levels.live, CROWD); fit = wantClose > most ? Math.min(3, fit * 1.03) : Math.max(1, fit * .995); return drawn.seen; },
+    end() {
+      let next = null, best = Infinity;
+      for (const w of close) { if (w.seenAt !== clock) { release(w); continue; } const b = w.body; if (b.seen && b.distance * (w === lead ? .8 : 1) < best) { best = b.distance * (w === lead ? .8 : 1); next = w; } }
+      lead = next; for (const w of close) w.body.least = w === lead ? 0 : 1;
+      const most = Math.min(levels.live, CROWD); fit = wantClose > most ? Math.min(3, fit * 1.03) : Math.max(1, fit * .995); return drawn.seen;
+    },
     hide() { if (hidden) return; hidden = true; used = 0; for (const w of [...close]) release(w); },
     // called by levels.update(), after the full people have been placed
     draw(c) {

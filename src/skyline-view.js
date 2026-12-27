@@ -43,7 +43,7 @@ export function skylineView(scene, blocks, night) {
     owner.fill(groups.length, i, j);
     const r = bounds.getSize(p).length() / 2 + .1;
     bounds.getCenter(p);
-    groups.push({ x: p.x, y: p.y, z: p.z, r, bounds, count: j - i, at: -1, dirty: false,
+    groups.push({ x: p.x, y: p.y, z: p.z, r, box: [...bounds.min, ...bounds.max], count: j - i, at: -1, dirty: false,
       matrices: a.subarray(start, j * 16), colors: blocks.instanceColor.array.subarray(i * 3, j * 3) });
   }
 
@@ -74,7 +74,7 @@ export function skylineView(scene, blocks, night) {
     // instances for a head bob. Retire a stale fringe after looking away.
     // On a street the next block hides most of the city behind it (src/horizon.js). It has just been told where the eye is.
     const sight = P && cam.userData.main ? globalThis.__koopHorizon : null;
-    const behind = ({ bounds: { min, max } }) => !!sight && sight.box(min.x, min.y, min.z, max.x, max.y, max.z);
+    const behind = g => sight?.box(...g.box);
     let needed = 0, repack = !P;
     if (P) for (const g of groups) if (inSphere(P, g.x, g.y, g.z, g.r) && !behind(g)) {
       if (g.at < 0) { repack = true; break; }
