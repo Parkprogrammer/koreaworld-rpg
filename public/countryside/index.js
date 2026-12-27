@@ -69,6 +69,7 @@ export async function loadCountry(env, add, failed, signal) {
       if (signal?.aborted) return;
       const data = await m.load?.(own);
       if (signal?.aborted) return;
+      if (m.away) signal?.addEventListener('abort', () => m.away(data), { once: true });
       function sites(d, x, z, r) {
         if (signal?.aborted) return [];
         if (outside(x, z)) {
@@ -79,7 +80,7 @@ export async function loadCountry(env, add, failed, signal) {
           outsideHome = false;
           own.villages.away();
         }
-        return m.away?.() || [];
+        return m.away?.(d) || [];
       }
       add({ m: { ...m, sites, build: (s, _, out) => m.build(s, own, out) }, data });
     } catch (e) {
