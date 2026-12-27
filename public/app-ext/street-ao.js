@@ -563,20 +563,17 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
         preview.dispose();
       }
     }
-    // Three discovers uniforms on first use. Drain linked programs once,
-    // between frames, keeping the current picture if a driver query runs long.
-    // A program can be released while the player is on another preset.
+    // Three caches a successful link check. Resume at the first unfinished
+    // program and ignore materials released while another preset was active.
     const live = new Set(renderer.info.programs);
-    const until = performance.now() + 2;
     while (nextProgram < warming.length) {
       const program = warming[nextProgram];
-      if (live.has(program)) {
-        if (!program.isReady()) return false;
-        program.getUniforms();
-      }
+      if (live.has(program) && !program.isReady()) return false;
       nextProgram++;
-      if (nextProgram < warming.length && performance.now() >= until) return false;
     }
+    // Keep uniform discovery together while the GPU queue is clear. Spreading
+    // these reads across city draws made the driver drain the queue repeatedly.
+    for (const program of warming) if (live.has(program)) program.getUniforms();
     warming = null;
     ready = true;
     return true;

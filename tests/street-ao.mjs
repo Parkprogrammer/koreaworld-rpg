@@ -255,7 +255,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
     scene:new THREE.Scene(), env:{cutaway:true, quality:'cinematic'},
     cityLight:{uBlock:{},uBlockMix:{},uCladding:{}}, loadPbr:async()=>null, ticks:[24,32,49], restMs:0,
   };
-  let linked=false, compiles=0, polls=0, discovered=0, clock=0;
+  let linked=false, compiles=0, polls=0, discovered=0, secondLinked=false;
   gl.checkFramebufferStatus=()=>1;
   gl.getInternalformatParameter=()=>[4,2];
   renderer.info.programs=[];
@@ -266,12 +266,11 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
     assert.equal(bound.width,1);
     assert.ok(!bound.isXRRenderTarget);
     compiles++;
-    renderer.info.programs.push({isReady(){polls++;return linked;},getUniforms(){
-      assert.ok(linked);
-      discovered++;
-      clock += 3;
-    }}, {isReady:()=>true,getUniforms(){discovered++;}},
-    {isReady(){assert.fail('released program queried');}});
+    renderer.info.programs.push(
+      { isReady(){ polls++; return linked; }, getUniforms(){ assert.ok(secondLinked); discovered++; } },
+      { isReady:()=>secondLinked, getUniforms(){ discovered++; } },
+      { isReady(){ assert.fail('released program queried'); } },
+    );
   };
   const world=createStreetAO(THREE,renderer,camera,trace,city);
   const frame=(cinematic,expected,valid=0,indoor=false)=>{
@@ -304,15 +303,12 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   city.env.quality='high';
   frame(false,1);
   assert.equal(gather.uniforms.gatherSize.value.x,400);
-  const original = performance.now;
-  try {
-    performance.now = () => clock;
-    frame(true,1);
-    assert.equal(discovered,1, 'a slow lookup leaves the next program for another frame');
-    renderer.info.programs.pop();
-    frame(true,2);
-    assert.equal(polls,2, 'a prepared program is never polled again');
-  } finally { performance.now = original; }
+  frame(true,1);
+  assert.equal(discovered,0, 'wait for the whole batch before reading uniforms');
+  renderer.info.programs.pop();
+  secondLinked=true;
+  frame(true,2);
+  assert.equal(polls,2, 'the first linked program is never polled again');
   assert.equal(gather.defines.TEMPORAL,1);
   frame(true,2,1);
   camera.position.z+=100;
