@@ -113,10 +113,14 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/temporal-light.js') {
     // Fast flight blurs the finished picture the same way with and without the history.
     assert.deepEqual(imps, ['./rush-blur.js']);
+  } else if (f === 'public/app-ext/north-chongjin-track.js') {
+    // Shore levels and sand must both follow the same course.
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-chongjin-lakebed.js']);
+    assert.equal(typeof (await import('../public/app-ext/north-chongjin-lakebed.js')).circuit, 'function');
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
-  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows|gyenam|yard|kitchen-gardens|kosan|beach|migok|chongjin-lake)\.js$/.test(f)) {
+  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows|gyenam|yard|kitchen-gardens|kosan|beach|migok|chongjin-lake|jungphyong-green)\.js$/.test(f)) {
     // Share the compact geometry and rotated footprint builders.
     assert.deepEqual(imps, ['./north-display-kit.js']);
     const kit = await import('../public/app-ext/north-display-kit.js');
@@ -128,7 +132,8 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-fair.js', './north-display-kit.js']);
     assert.equal(typeof (await import('../public/app-ext/north-fair.js')).decodeKiosk, 'function');
     assert.equal(typeof (await import('../public/app-ext/north-display-kit.js')).footprint, 'function');
-  } else if (f === 'public/app-ext/north-pohang.js' || f === 'public/app-ext/north-jangchon.js') {
+  } else if (f === 'public/app-ext/north-pohang.js' || f === 'public/app-ext/north-jangchon.js' ||
+             f === 'public/app-ext/north-jungphyong.js') {
     assert.deepEqual(imps, ['./north-homes.js']);
     assert.equal(typeof (await import('../' + f)).default, 'function');
   } else if (f === 'public/app-ext/north-fronts.js') {
