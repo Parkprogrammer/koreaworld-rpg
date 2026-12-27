@@ -5,7 +5,7 @@
 // 역할 비율은 시도 고령, 유소년 비율(public/data/korea-demography.json)을 서울과 견줘 조정하고, 업종과 월급은 전국 경제(economy/national.json).
 import { createPopulation, ROLE, ROLE_MIX } from './citizen-sim.js';
 
-export const KCAP_MAGIC = 0x5041434b;
+export { KCAP_MAGIC, decodeKCap, packedKCap } from './capacity-tile.js';
 const provOf = u => (u.short === '전남광주' ? (u.type === '구' ? '광주' : '전남') : u.short);
 
 // g = korea-gov.json, n = economy/national.json, d = korea-demography.json, idx = npc/korea-capacity.json(선택)
@@ -22,16 +22,7 @@ export function buildKR(g, n, d, idx = null) {
     m[ROLE.CHILD] *= kid; m[ROLE.STUDENT] *= kid; m[ROLE.RETIREE] *= old; const t = m.reduce((x, y) => x + y, 0); return m.map(v => v / t);
   };
   const tiles = idx ? new Set(Array.from({ length: idx.tiles.length >> 1 }, (_, i) => idx.tiles[2 * i] + '_' + idx.tiles[2 * i + 1])) : null;
-  return { units, mixOf, nat: n, tiles };
-}
-
-// 풀린 cp 타일 바이트 -> Map(slot -> [res, jobs, stu, retail, leisure])
-export function decodeKCap(ab) {
-  const dv = new DataView(ab), m = new Map();
-  if (dv.byteLength < 8 || dv.getUint32(0, true) !== KCAP_MAGIC) return m;
-  const n = dv.getUint16(4, true);
-  for (let k = 0; k < n; k++) { const o = 8 + k * 16; m.set(dv.getUint16(o, true), [dv.getUint32(o + 2, true), dv.getUint32(o + 6, true), dv.getUint16(o + 10, true), dv.getUint16(o + 12, true), dv.getUint16(o + 14, true)]); }
-  return m;
+  return { units, mixOf, nat: n, tiles, islands: idx?.islands };
 }
 
 // 창에 필요한 cp 타일 키 목록 (KR.tiles에 있는 것만)
@@ -49,18 +40,53 @@ export function tilesFor(KR, cx, cz, RW) {
 export function regionPopulation(KR, cx, cz, o) {
   const RW = o.RW || 28, [la, lo] = o.toLL(cx * 500, cz * 500), cs = Math.cos(la * Math.PI / 180);
   const near = KR.units.filter(u => u.short !== '서울' && Math.abs(u.lat - la) < 0.25 + RW * 0.0045 && Math.abs(u.lon - lo) < 0.3 + RW * 0.0056);
-  if (!near.length) return null;
+  // 군청에서 멀리 떨어진 섬은 경계가 확인된 타일에서만 인구를 읽는다.
+  let owners;
+  if (!near.length) {
+    if (!KR.tiles || !KR.islands?.length) return null;
+    const keys = tilesFor(KR, cx, cz, RW);
+    owners = new Map();
+    for (const [gx, gz, short, name] of KR.islands) {
+      const key = gx + '_' + gz;
+      if (!keys.includes(key)) continue;
+      const u = KR.units.find(v => v.short === short && v.name === name);
+      if (!u || u.short === '서울') continue;
+      if (!near.includes(u)) near.push(u);
+      owners.set(key, near.indexOf(u));
+    }
+    if (!near.length) return null;
+  }
   const n = RW * RW, c = { n, estimated: true, tx: new Int16Array(n), tz: new Int16Array(n), res: new Float32Array(n), jobs: new Float32Array(n), stu: new Float32Array(n), retail: new Float32Array(n), leisure: new Float32Array(n) };
   const real = !!KR.tiles, unitOf = new Int16Array(n).fill(-1), pw = new Map();
+  const scratch = [0, 0, 0, 0, 0];
+  let lastX, lastZ, tile, owner;
+  const weights = owners && new Float64Array(near.length);
   for (let j = 0; j < n; j++) {
     const x = cx - RW / 2 + (j % RW), z = cz - RW / 2 + Math.floor(j / RW); c.tx[j] = x; c.tz[j] = z;
     if (o.skip?.(x, z)) continue; // 서울 청크는 서울 인구가 맡는다
-    const [a, b] = o.toLL((x + 0.5) * 500, (z + 0.5) * 500);
-    let bu = -1, bd = 1e9; for (let q = 0; q < near.length; q++) { const u = near[q], d = (a - u.lat) ** 2 + ((b - u.lon) * cs) ** 2; if (d < bd) { bd = d; bu = q; } }
+    if (real && (lastX !== (x >> 5) || lastZ !== (z >> 5))) {
+      lastX = x >> 5;
+      lastZ = z >> 5;
+      const key = lastX + '_' + lastZ;
+      owner = owners?.get(key);
+      tile = owners && owner === undefined ? null : o.tile(key);
+    }
+    // No district lookup for water and empty ground. unitOf stays -1.
+    const r = real && tile?.get(((z & 31) << 5) | (x & 31), scratch);
+    if (real && !r) continue;
+    let a, b, bu = owner ?? -1;
+    if (!owners) {
+      [a, b] = o.toLL((x + 0.5) * 500, (z + 0.5) * 500);
+      let bd = Infinity;
+      for (let q = 0; q < near.length; q++) {
+        const u = near[q], d = (a - u.lat) ** 2 + ((b - u.lon) * cs) ** 2;
+        if (d < bd) { bd = d; bu = q; }
+      }
+    }
     unitOf[j] = bu;
     if (real) {
-      const T = o.tile(((x >> 5) + '_' + (z >> 5))), r = T?.get(((z & 31) << 5) | (x & 31));
-      if (r) { c.res[j] = r[0]; c.jobs[j] = r[1]; c.stu[j] = r[2]; c.retail[j] = r[3]; c.leisure[j] = r[4]; }
+      if (weights) weights[bu] += r[0];
+      c.res[j] = r[0]; c.jobs[j] = r[1]; c.stu[j] = r[2]; c.retail[j] = r[3]; c.leisure[j] = r[4];
     } else {
       let r = 0, w = 0, st = 0;
       for (const u of near) {
@@ -76,8 +102,10 @@ export function regionPopulation(KR, cx, cz, o) {
   const pi = [...pw].sort((x, y) => y[1] - x[1])[0]?.[0] ?? -1;
   const RP = createPopulation(c, { count: o.count || Math.max(3000, Math.min(12000, Math.round(tot / 150))), seed: o.seed ?? ((2026 + cx * 7919 + cz * 104729) >>> 0), roleMix: KR.mixOf(pi) });
   const places = near.map(u => ({ lat: u.lat, lon: u.lon, gu: u.prov, name: u.name, prov: u.prov }));
-  const top = near.slice().sort((x, y) => ((x.lat - la) ** 2 + ((x.lon - lo) * cs) ** 2) - ((y.lat - la) ** 2 + ((y.lon - lo) * cs) ** 2))[0];
+  const top = weights ? near[weights.indexOf(Math.max(...weights))] :
+    near.slice().sort((x, y) => ((x.lat - la) ** 2 + ((x.lon - lo) * cs) ** 2) - ((y.lat - la) ** 2 + ((y.lon - lo) * cs) ** 2))[0];
   RP.region = { k: cx + ',' + cz, places, label: `${top.prov} ${top.name}`, prov: top.prov, real, unitOf, near };
+  if (owners) RP.region.isolated = true;
   RP.tag = 'r' + cx + ',' + cz;
   return RP;
 }
