@@ -9,7 +9,7 @@
 //   배는 그려진 물 비율(반경 40 m 원뿔) 0.5~0.65 등고선을 따라 물가와 나란히, 선체 9점과 둘레 여유 8점(끝 1.5 m, 옆 1.5 m)이 모두 물, 어선은 12.5 m 간격, 여객선은 74 m 간격. 자리 반경 700 m 안.
 //   여객선 자리 2척, 어항 자리 10~24척. 런타임(public/hanriver/port-boats.js)이 실제 지형 칸이 바다(cover 3)일 때만 그린다.
 // 출력: public/data/port-boats.bin (형식은 아래 쓰기 부분)
-//   해수욕장(data/osm-beaches.json) 둘레 120 m에는 어선을, 25 m에는 여객선을 매지 않는다(scripts/lib/bathing-beaches.mjs).
+//   해수욕장 둘레 120 m에는 어선을, 25 m에는 여객선을 매지 않는다(scripts/lib/bathing-beaches.mjs).
 // 사용: node scripts/bake-port-boats.mjs [--check]
 //   --beaches: 모두 다시 굽지 않고, 지금 파일에서 해수욕장 앞 배만 같은 항구의 다른 물가로 옮긴다(해수욕장 외곽선을 더한 뒤)
 import fs from 'node:fs';
@@ -19,10 +19,17 @@ import { cellOf, hash, seoulChunk, segD } from './lib/korea-cells.mjs';
 import { decodeTerrainOverview } from '../src/chunk-format.js';
 import { renderTerrain } from './lib/render-terrain.mjs';
 import { osmStops } from './lib/osm-stops.mjs';
-import { onBeach } from './lib/bathing-beaches.mjs';
+import { beachRepair, blockedBerth } from './lib/port-beach-repair.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/data/port-boats.bin'), CHECK = process.argv.includes('--check');
 const BEACHES = process.argv.includes('--beaches');
+const repair = BEACHES && beachRepair(fs.readFileSync(OUT));
+// Checking the existing slots needs neither terrain downloads nor the full
+// nationwide stop and shop inventories. An already clean bake is a no-op.
+if (repair && (CHECK || !repair.lost.length)) {
+  console.log('[port-boats] beach conflicts:', repair.lost.length, 'kept:', repair.fixed.length);
+  process.exit(repair.lost.length ? 1 : 0);
+}
 // WorldCover 40 m 칸
 const LC = new Map();
 const lcTile = (gx, gz) => { const k = gx + '_' + gz; if (!LC.has(k)) { const f = path.join(ROOT, `public/korea/lc_${k}.bin`); let t = null; if (fs.existsSync(f)) { const u = zlib.inflateRawSync(fs.readFileSync(f)); if (u.readUInt32LE(0) === 0x434c4b53) t = { n: u.readUInt16LE(4), u }; } LC.set(k, t); } return LC.get(k); };
@@ -88,21 +95,12 @@ try {
   st.berthsKept = R.length * 2;
 } catch { st.berthsKept = 0; }
 // --beaches: the boats of the present file stay where they are, only the harbours that lose some to a bathing beach look for other places
-const lost = [];
-if (BEACHES) {
-  const old = fs.readFileSync(OUT);
-  for (let o = 12; o < old.length; o += 10) {
-    const x = old.readInt32LE(o), z = old.readInt32LE(o + 4), k = old[o + 9];
-    if (onBeach(x / 10, z / 10, k ? 25 : 120)) lost.push([x / 10, z / 10, k]);
-    else { rows.push(x, z, old[o + 8], k); taken.push([x / 10, z / 10, k ? 23 : 5.75]); }
-  }
-}
+const jobs = repair && repair.assignments(sites);
+if (repair) for (const slot of repair.fixed) taken.push(slot);
 for (const S of sites) {
-  let few = 0;
-  if (BEACHES) {
-    for (let i = lost.length; i--;) if (lost[i][2] === S.k && Math.hypot(S.x / S.n - lost[i][0], S.z / S.n - lost[i][1]) < 730) { few++; lost.splice(i, 1); }
-    if (!few) continue;
-  }
+  const slots = repair && jobs.get(S);
+  if (repair && !slots) continue;
+  const few = slots?.length;
   const cx = S.x / S.n, cz = S.z / S.n, cand = [];
   // 자리 둘레 1 km 지형 타일을 미리 만든다(경계 너머 40 m까지)
   for (let tx = Math.floor((cx - 760) / 1000); tx <= Math.floor((cx + 760) / 1000); tx++) for (let tz = Math.floor((cz - 760) / 1000); tz <= Math.floor((cz + 760) / 1000); tz++) await RT.tileOf(tx, tz);
@@ -122,20 +120,28 @@ for (const S of sites) {
     const nx = gxv / L, nz = gzv / L, ux = -nz, uz = nx;
     // 배 중심은 바다 쪽으로 반폭 + 1 m 밀어 낸다. 저장 정밀도(0.1 m, 1/256 바퀴)로 맞춘 뒤 검사한다.
     const bx = Math.round((x + nx * (hw + 1)) * 10) / 10, bz = Math.round((z + nz * (hw + 1)) * 10) / 10;
-    if (!free(bx, bz, len / 2 + gap) || onBeach(bx, bz, S.k ? 25 : 120)) continue;
+    if (!free(bx, bz, len / 2 + gap) || blockedBerth(bx, bz, S.k)) continue;
     const yaw = Math.round(Math.atan2(ux, uz) / (2 * Math.PI) * 256 + (hash(got, Math.round(bx)) < 0.5 ? 128 : 0)) & 255, fx = Math.sin(yaw * Math.PI / 128), fz = Math.cos(yaw * Math.PI / 128);
     // 선체 9점(끝, 가운데, 양옆, 런타임 검사와 같은 점)과 둘레 여유 8점이 모두 물
     let ok = true;
     for (const [a, s] of [[0, 0], [len / 2, 0], [-len / 2, 0], [0, hw], [0, -hw], [len / 2, hw], [len / 2, -hw], [-len / 2, hw], [-len / 2, -hw], [len / 2 + 1.5, 0], [-len / 2 - 1.5, 0], [0, hw + 1.5], [0, -hw - 1.5], [len / 2 + 1.5, hw + 1.5], [len / 2 + 1.5, -hw - 1.5], [-len / 2 - 1.5, hw + 1.5], [-len / 2 - 1.5, -hw - 1.5]]) if (!water(bx + fx * a + fz * s, bz + fz * a - fx * s)) { ok = false; break; }
     if (!ok) continue;
-    rows.push(Math.round(bx * 10), Math.round(bz * 10), yaw, S.k); taken.push([bx, bz, len / 2]); got++;
+    if (repair) repair.replace(slots[got], Math.round(bx * 10), Math.round(bz * 10), yaw);
+    else rows.push(Math.round(bx * 10), Math.round(bz * 10), yaw, S.k);
+    taken.push([bx, bz, len / 2]); got++;
   }
   if (got) { st[S.k ? 'ferrySites' : 'fishSites']++; st[S.k ? 'ferries' : 'fishing'] += got; } else st.noWater++;
 }
 // 'PBOT' u32, u16 판 1, u8 플래그(1 = 추정 배치 estimated), u8 0, u32 개수, 배마다 i32 x*10, i32 z*10, u8 방향(1/256 바퀴), u8 종류(0 어선, 1 여객선)
-const n = rows.length / 4, buf = Buffer.alloc(12 + n * 10);
-buf.writeUInt32LE(0x544f4250, 0); buf.writeUInt16LE(1, 4); buf[6] = 1; buf.writeUInt32LE(n, 8);
-for (let i = 0; i < n; i++) { const o = 12 + i * 10; buf.writeInt32LE(rows[i * 4], o); buf.writeInt32LE(rows[i * 4 + 1], o + 4); buf[o + 8] = rows[i * 4 + 2]; buf[o + 9] = rows[i * 4 + 3]; }
+const buf = repair ? repair.encode() : Buffer.alloc(12 + rows.length / 4 * 10);
+const n = (buf.length - 12) / 10;
+if (!repair) {
+  buf.writeUInt32LE(0x544f4250, 0); buf.writeUInt16LE(1, 4); buf[6] = 1; buf.writeUInt32LE(n, 8);
+  for (let i = 0; i < n; i++) { const o = 12 + i * 10; buf.writeInt32LE(rows[i * 4], o); buf.writeInt32LE(rows[i * 4 + 1], o + 4); buf[o + 8] = rows[i * 4 + 2]; buf[o + 9] = rows[i * 4 + 3]; }
+} else {
+  st.relocated = n - repair.fixed.length;
+  st.omitted = repair.lost.length - st.relocated;
+}
 if (CHECK) { const same = fs.existsSync(OUT) && fs.readFileSync(OUT).equals(buf); console.log(`[port-boats] --check: ${n} boats, ${same ? 'same' : 'MISMATCH'} (terrain ${JSON.stringify(RT.stats)})`); process.exit(same ? 0 : 1); }
 fs.writeFileSync(OUT, buf);
 console.log(`[port-boats] ${n} boats, ${buf.length} B`, JSON.stringify(st), 'terrain', JSON.stringify(RT.stats));
