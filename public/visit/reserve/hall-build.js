@@ -10,7 +10,7 @@ const WALL = '#efeee8', BAND = '#7c8873', RAIL = '#5d6956', STEEL = '#aeb6b6', D
 function canvas(doc, w, h, draw) { const c = doc.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
 
 /** 두 방이 함께 쓰는 껍데기: 벽, 바닥, 천장, 등, 글자판 한 장 */
-function shell(THREE, doc, { W, D, H, name, door, floor, lamps }) {
+export function shell(THREE, doc, { W, D, H, name, door, floor, lamps }) {
   const b = kit(THREE), g = kit(THREE), group = new THREE.Group(), own = [], hw = W / 2, hd = D / 2;
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; own.push(t); return t; };
   const put = (geo, mat, n) => { const m = new THREE.Mesh(geo, mat); m.name = n; own.push(geo, mat); group.add(m); return m; };
@@ -46,12 +46,12 @@ function shell(THREE, doc, { W, D, H, name, door, floor, lamps }) {
   }
   return { b, g, group, own, put, tex, wall, pane, sign, finish, hw, hd, tris: () => group.children.reduce((a, m) => a + (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 * (m.count ?? 1), 0) };
 }
-const text = (x, s, px, cx, cy, wide = 1e4, weight = 700) => { do x.font = `${weight} ${px}px ${F}`; while (x.measureText(s).width > wide && (px -= 2) > 10); x.fillText(s, cx, cy); };
-const plate = (ko, en, bg = '#3d4a3b', no = '') => (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; const l = no ? h : 0; if (no) { x.fillStyle = '#e3b94a'; x.fillRect(0, 0, h, h); x.fillStyle = '#25301f'; text(x, no, h * .62, h / 2, h * .53); x.fillStyle = '#fff'; } text(x, ko, h * .42, l + (w - l) / 2, h * .38, (w - l) * .9); text(x, en, h * .19, l + (w - l) / 2, h * .76, (w - l) * .9, 500); };
-const speckle = (x, w, h, base, dots, n) => { x.fillStyle = base; x.fillRect(0, 0, w, h); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { x.fillStyle = dots[i % dots.length]; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
+export const text = (x, s, px, cx, cy, wide = 1e4, weight = 700) => { do x.font = `${weight} ${px}px ${F}`; while (x.measureText(s).width > wide && (px -= 2) > 10); x.fillText(s, cx, cy); };
+export const plate = (ko, en, bg = '#3d4a3b', no = '') => (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; const l = no ? h : 0; if (no) { x.fillStyle = '#e3b94a'; x.fillRect(0, 0, h, h); x.fillStyle = '#25301f'; text(x, no, h * .62, h / 2, h * .53); x.fillStyle = '#fff'; } text(x, ko, h * .42, l + (w - l) / 2, h * .38, (w - l) * .9); text(x, en, h * .19, l + (w - l) / 2, h * .76, (w - l) * .9, 500); };
+export const speckle = (x, w, h, base, dots, n) => { x.fillStyle = base; x.fillRect(0, 0, w, h); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { x.fillStyle = dots[i % dots.length]; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
 /** 넷이 앉는 긴 의자. face: 보는 쪽(1이면 +z) */
-function bench(b, x, z, face, n = 4) { const w = n * .56; for (let i = 0; i < n; i++) { const u = x - w / 2 + .28 + i * .56; b.soft(SEAT, u, .43, z, .5, .06, .46, .02); b.soft(SEAT, u, .74, z - face * .24, .5, .42, .05, .02, { rx: -face * .12 }); } b.box(DARK, x, .37, z, w, .05, .08); for (const s of [-1, 1]) { b.box(DARK, x + s * (w / 2 - .3), .2, z, .05, .36, .05); b.box(DARK, x + s * (w / 2 - .3), .02, z, .06, .04, .5); } }
-function extinguisher(b, x, z) { b.tube('#c0261f', [x, .06, z], [x, .44, z], .075, 12); b.tube('#c0261f', [x, .44, z], [x, .5, z], .075, 12, .03); b.tube(DARK, [x, .5, z], [x, .57, z], .022); b.box(DARK, x + .03, .58, z, .12, .025, .03); b.box(STEEL, x, .03, z, .24, .05, .24); }
+export function bench(b, x, z, face, n = 4) { const w = n * .56; for (let i = 0; i < n; i++) { const u = x - w / 2 + .28 + i * .56; b.soft(SEAT, u, .43, z, .5, .06, .46, .02); b.soft(SEAT, u, .74, z - face * .24, .5, .42, .05, .02, { rx: -face * .12 }); } b.box(DARK, x, .37, z, w, .05, .08); for (const s of [-1, 1]) { b.box(DARK, x + s * (w / 2 - .3), .2, z, .05, .36, .05); b.box(DARK, x + s * (w / 2 - .3), .02, z, .06, .04, .5); } }
+export function extinguisher(b, x, z) { b.tube('#c0261f', [x, .06, z], [x, .44, z], .075, 12); b.tube('#c0261f', [x, .44, z], [x, .5, z], .075, 12, .03); b.tube(DARK, [x, .5, z], [x, .57, z], .022); b.box(DARK, x + .03, .58, z, .12, .025, .03); b.box(STEEL, x, .03, z, .24, .05, .24); }
 /** 벽에 단 자동심장충격기 함 */
 function aedBox(b, g, sign, x, y, z, ry) { const s = Math.round(sin(ry)), c = Math.round(cos(ry)), w = s ? .16 : .4, d = s ? .4 : .16; b.soft('#f1f2ee', x, y, z, w, .46, d, .02); g.box('#d7e8dc', x + s * .083, y + .02, z + c * .083, s ? .004 : .3, .28, s ? .3 : .004); b.soft('#3f8c5a', x + s * .07, y - .02, z + c * .07, s ? .04 : .2, .16, s ? .2 : .04, .015); sign(x + s * .02, y + .42, z + c * .02, .4, .3, ry, 128, (q, W, H) => { q.fillStyle = '#1f7a45'; q.fillRect(0, 0, W, H); q.fillStyle = '#fff'; text(q, 'AED', H * .42, W / 2, H * .34); text(q, '자동심장충격기', H * .2, W / 2, H * .74, W * .92); }); }
 
@@ -107,7 +107,7 @@ export function buildReception(THREE, { title = '', D: doc = document } = {}) {
   for (const [x, z] of [[-4.2, -.2], [4.2, -.2]]) { b.soft('#e6e8e3', x, H - .02, z, .9, .05, .9, .02); b.box('#c3c8c2', x, H - .05, z, .5, .01, .5); } // 천장 냉난방기
   S.finish(); return room(S, HALL);
 }
-const room = (S, R, more = {}) => ({ group: S.group, W: R.W, D: R.D, H: R.H, solid: R.solid.map(q => q.slice()), door: R.door, triangles: S.tris, dispose() { S.group.removeFromParent(); for (const o of S.own) o.dispose(); }, ...more });
+export const room = (S, R, more = {}) => ({ group: S.group, W: R.W, D: R.D, H: R.H, solid: R.solid.map(q => q.slice()), door: R.door, triangles: S.tris, dispose() { S.group.removeFromParent(); for (const o of S.own) o.dispose(); }, ...more });
 
 // ---- 심폐소생술 실습실 ----
 export const CPR = { W: 13.4, D: 11, H: 3.1, door: [4.9, 4.8], lead: [-4.9, -3.3, .75], aed: { x: 5.4, z: -4.3 } };
