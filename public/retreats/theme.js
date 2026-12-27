@@ -73,7 +73,7 @@ function wake(data, near, x, z, env) {
 }
 
 export function sites(data, x, z, r, env) {
-  const near = data.places.near(x, z, r);
+  const near = globalThis.__koopRetreats === false ? [] : data.places.near(x, z, r); // the switch is for scripts/perf-ab.mjs
   if (globalThis.__game?.scene) wake(data, near, x, z, env);
   if (!near.length) return near;
   const { moment, air } = around(env);
