@@ -3,7 +3,7 @@ import { Group, Vector3 } from '../src/three-ns.js';
 import { airports } from '../public/airports/layout.js';
 import { hubOf } from '../public/airports/hub-flights.js';
 import { boarding } from '../public/airports/boarding.js';
-import { passengerTrip } from '../public/airports/service.js';
+import { passengerTrip, period, closes } from '../public/airports/service.js';
 import { regionalCheckIn } from '../public/airports/check-in.js';
 import { kioskX, kioskZ } from '../public/airports/kiosk.js';
 
@@ -37,6 +37,41 @@ import { kioskX, kioskZ } from '../public/airports/kiosk.js';
 const field = code => airports.find(a => a.code === code);
 const yeosu = field('RSU'), gimpo = field('GMP'), jeju = field('CJU');
 const tag = 'KO000037';
+
+// A departure can close while the traveller walks back from bag drop.
+// Resolving the printed tag must use the same cutoff as issuing the pass.
+for (const action of ['drop', 'reprint', 'bridge']) {
+  const desk = regionalCheckIn(), messages = [];
+  const toast = text => messages.push(text);
+  const flight = { slot: 7, number: 'KO101', dest: jeju, start: 0, elapsed: closes - 1 };
+  const next = { slot: 8, number: 'KO102', dest: gimpo, start: period, elapsed: 0 };
+  let reads = 0;
+  const current = (_, ms) => {
+    reads++;
+    return ms === period * 1000 ? next : flight;
+  };
+  function linger(x, z) {
+    for (let i = 0; i < 30; i++) desk.scan(x, z, .1, current, null, toast);
+  }
+  linger(-kioskX, kioskZ + .8);
+  linger(-7.14, 13.4);
+  const expired = desk.tag;
+  assert.ok(expired);
+  linger(0, 17);
+  flight.elapsed = closes;
+  messages.length = reads = 0;
+  if (action === 'drop') linger(7.14, 13.4);
+  if (action === 'reprint') linger(kioskX, kioskZ + .8);
+  if (action === 'bridge') desk.missed(toast);
+  assert.equal(reads, action === 'bridge' ? 0 : 2, 'no per-frame timetable polling');
+  assert.equal(messages.filter(text => text.includes('돌려받')).length, 1);
+  assert.ok(messages.every(text => !text.includes(expired)));
+  assert.ok(!desk.tag);
+  if (action === 'reprint') {
+    assert.match(messages.at(-1), /KO102/);
+    assert.match(desk.seat, /C$/);
+  } else assert.ok(!desk.seat);
+}
 
 // Use real routes, seat arbitration, stand reservation and arrival logic.
 // Only the aircraft body and terminal rendering are unnecessary here.

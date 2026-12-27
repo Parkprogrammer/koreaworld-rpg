@@ -25,7 +25,8 @@ for (const [code, , , , lat, lon] of sites) {
   assert.deepEqual(rows, arrivalRows(code.toLowerCase() + ' trip', 'l'));
   assert.deepEqual(rows.map(r => [r[0], r[3], r[4]]), trail.map(p => [p.name, p.x, p.z]));
   assert.equal(arrivalRows(code, 'a'), undefined, 'plain codes still find terminals');
-  assert.equal(arrivalRows(code + ' trip', 's'), undefined, 'respect station filter');
+  assert.deepEqual(arrivalRows(code + ' trip', 's'), [], 'respect the station filter offline');
+  assert.equal(arrivalRows('ZZZ trip', 's'), undefined, 'unknown codes use normal search');
   const messages = [];
   showArrivalGuide(code, text => messages.push(text));
   assert.ok(messages[0].includes(code + ' 여행'));

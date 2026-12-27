@@ -91,21 +91,38 @@ function fixture(api, field, t = field.terminals[0]) {
   const [x, z] = api.point(t, t.door, 24);
   const p = new T.Vector3(x, field.y, z);
   const st = { mode: 'walk', onGround: true, pos: p, camYaw: t.ry, car: { pos: new T.Vector3() } };
+  let notify = noop;
   function step(dx, dz) {
     const ox = p.x, oz = p.z;
     p.x += t.u * dx - t.v * dz;
     p.z += t.v * dx + t.u * dz;
     frame++;
-    p.y = gate.walk(p, ox, oz, st, noop, 1 / 30);
+    p.y = gate.walk(p, ox, oz, st, notify, 1 / 30);
     gate.update(p);
+  }
+  function leg(dx, dz, frames) {
+    for (let i = 0; i < frames; i++) step(dx / frames, dz / frames);
+  }
+  // Visit the aisle-seat kiosk and the right-hand end of the bag belt.
+  // Use identical input on older versions where both stops are inert.
+  function checkIn() {
+    leg(2.35, 0, 12);
+    leg(0, 0, 30);
+    leg(7.14 - 2.35, 0, 24);
+    leg(0, -3.75, 20);
+    leg(0, 0, 30);
+    leg(0, 3.75, 20);
+    leg(-7.14, 0, 36);
   }
   // The same 30 Hz input crosses the stop line, waits at security, walks
   // down the jet bridge and turns into the cabin at its elbow.
-  function walk(measure = false) {
+  function walk(detour, measure = false) {
     gate.clear();
     frame = 0;
     p.set(x, field.y, z);
-    for (let i = 0; i < 64; i++) step(0, -.2);
+    leg(0, -6.8, 34);
+    if (detour) checkIn();
+    leg(0, -6, 30);
     for (let i = 0; i < 75; i++) step(0, 0);
     const hall = measure && draws(model.root);
     const dz = api.elbow - api.local(t, p.x, p.z)[1];
@@ -116,12 +133,26 @@ function fixture(api, field, t = field.terminals[0]) {
     if (measure) return { bytes: geometryBytes(model.root), hall, cabin: draws(model.root) };
     return frame;
   }
+  function verifyPass() {
+    const messages = [];
+    notify = message => messages.push(message);
+    const costs = walk(true, true);
+    const label = messages.map(text => text.match(/\b(\d+C)석/)?.[1]).find(Boolean);
+    const tags = messages.filter(text => text.startsWith('수하물표 '));
+    assert.ok(label, field.code + ' did not issue an aisle seat');
+    assert.equal(tags.length, 1, field.code + ' bag drop count');
+    frame = Math.ceil((gate.booking.at - start) * 30);
+    step(0, 0);
+    assert.equal(st.airRide.seats.mine.label, label);
+    assert.ok(st.airTrip.tag && tags[0].includes(st.airTrip.tag));
+    return costs;
+  }
   function dispose() {
     model.dispose();
     assert.equal(scene.children.length, 0);
     assert.equal(coll.airport, undefined);
   }
-  return { walk, dispose };
+  return { walk, verifyPass, dispose };
 }
 
 function benchmark(versions) {
@@ -134,7 +165,12 @@ function benchmark(versions) {
         const match = airport.terminals.find(t => t.label === terminal.label);
         assert.ok(match, field.code + ' missing ' + terminal.label);
         const f = fixture(api, airport, match);
-        try { return f.walk(true); } finally { f.dispose(); }
+        try {
+          const direct = f.walk(false, true);
+          const checked = api === versions[0] ? f.verifyPass() : f.walk(true, true);
+          assert.deepEqual(checked, direct, field.code + ' detour changed render costs');
+          return checked;
+        } finally { f.dispose(); }
       });
       assert.ok(current.bytes > 0 && current.hall > 0 && current.cabin > 0);
       deltas.push({ field: field.code, terminal: terminal.label, ...current, ...(base && {
@@ -149,15 +185,16 @@ function benchmark(versions) {
   assert.equal(new Set(deltas.map(row => row.field)).size, 13);
   // Alternate runs to reduce warmup and host load bias. Report durations
   // rather than enforcing a machine-dependent timing threshold in CI.
-  const runs = versions.map((api, i) => ({
-    label: i ? 'baseline' : 'working tree',
+  const runs = [false, true].flatMap(detour => versions.map((api, i) => ({
+    label: (i ? 'baseline' : 'working tree') + (detour ? ' check-in + bag' : ' direct'),
+    detour,
     ...fixture(api, api.airports.find(a => a.code === 'RSU')), samples: []
-  }));
+  })));
   for (let batch = 0; batch < 40; batch++) {
     for (const run of runs.reverse()) {
       let frames = 0;
       const start = performance.now();
-      for (let trial = 0; trial < 4; trial++) frames += run.walk();
+      for (let trial = 0; trial < 4; trial++) frames += run.walk(run.detour);
       const us = (performance.now() - start) * 1000 / frames;
       if (batch >= 10) run.samples.push(us);
     }

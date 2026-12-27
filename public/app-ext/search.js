@@ -180,7 +180,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   function previewRow(row) {
     if (op) globalThis.window?.__game?.screens?.search(row, vw.indexOf(row));
   }
-  const draw = (q = inp.value.trim()) => {
+  const draw = (q = inp.value.trim(), localRows) => {
     if (guide) {
       vw = guide.rows;
       ls.innerHTML = guide.head + vw.map(row).join('');
@@ -190,7 +190,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const e = parseExternalMapInput(q);
     const recent = !q && tab === 'a' ? stg() : [];
     vw = e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon), e.source]] : [])
-      : [...recent, ...find(q, tab).filter(i => !recent.some(r => r[0] === i[0] && Math.hypot(r[3] - i[3], r[4] - i[4]) < 5))];
+      : localRows ?? [...recent, ...find(q, tab).filter(i => !recent.some(r => r[0] === i[0] && Math.hypot(r[3] - i[3], r[4] - i[4]) < 5))];
     if (!e && q[1]) for (const place of nom) appendUnique(vw, place);
     if (ai >= vw.length) ai = 0;
     const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${enN(j[0])}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
@@ -235,7 +235,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const q = inp.value.trim(), id = ++rid;
     // A complete airport itinerary lives locally. Cancel any pending
     // previous lookup and avoid sending the itinerary to a geocoder.
-    if (arrivalRows(q, tab)) return draw(q);
+    const trail = arrivalRows(q, tab);
+    if (trail) return draw(q, trail);
     map.destinations?.(q);
     nearReady(q);
     !draw(q) && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
@@ -258,6 +259,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   const teleportByInput = async txt => {
     if (!txt?.trim()) return { ok: false };
+    const trail = arrivalRows(txt, 'a');
+    if (trail) return go(trail[0], 'offline');
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
     init(); await Promise.all([jp, map.destinations?.(txt), nearReady(txt)]);
     const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : find(txt, 'a')[0];

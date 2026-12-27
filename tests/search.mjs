@@ -567,6 +567,24 @@ const {
     assert.deepEqual(pinHistory[1], ['Map pin', '', 'p', 31, -91, '최근']);
     assert.equal(pinHistory.filter(row => row[0] === 'Map pin').length, 1);
     assert.equal(teleports.length, visits, 'recording a map click must not travel twice');
+    // The same itinerary must stay local even if typed on a filtered tab.
+    mgr.openModal('');
+    const station = makeEl('button');
+    station.dataset.t = 's';
+    rt.onclick({ target: station });
+    let directoryRequests = 0;
+    map.destinations = () => { directoryRequests++; };
+    inp.value = 'rsu trip';
+    inp.oninput();
+    assert.ok(!ls.innerHTML.includes(yeosu[0]));
+    station.dataset.t = 'a';
+    rt.onclick({ target: station });
+    for (const label of yeosu) assert.ok(ls.innerHTML.includes(label));
+    assert.equal(teleports.length, visits);
+    await mgr.teleportByInput('RSU 여행');
+    assert.equal(teleports.at(-1).label, yeosu[0]);
+    assert.equal(directoryRequests, 0);
+    delete map.destinations;
     console.log('[PASS] Walking photo spots, crossing cancellation and recent views');
     console.log('[PASS] Empty input, Korean composition, preview, picker, travel and recents');
 

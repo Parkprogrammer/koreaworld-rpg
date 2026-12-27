@@ -4,6 +4,13 @@ import {period,closes} from './service.js';
 const tr=text=>globalThis.__i18n?.tr?.(text)??text;
 const dwell=.8;
 
+// The board rotates after departure. After gate closure only the next
+// flight can accept bags or print a new boarding pass.
+function eligible(current,t){
+  const flight=current(t);
+  return flight.elapsed>=closes?current(t,(flight.start+period)*1000):flight;
+}
+
 // A printed seat is a preference. The flight room resolves conflicts on
 // departure, so a kiosk never holds a multiplayer seat for a no-show.
 export function regionalCheckIn() {
@@ -13,6 +20,10 @@ export function regionalCheckIn() {
     pass=undefined;
   }
   const matches=flight=>!!pass&&pass.slot===flight.slot&&pass.number===flight.number&&pass.to===flight.dest.code;
+  function missed(toast){
+    toast(tr(pass?.tag?'이전 항공편 수속이 만료되어 부친 짐을 돌려받았습니다.':'탑승이 마감되어 대기실로 돌아왔습니다.'));
+    pass=undefined;
+  }
   function scan(x,z,dt,current,t,toast) {
     // The outer lanes stop at z=13.28 in front of the bag terminals.
     const drop=z>=13.27 && z<14.25 && Math.abs(Math.abs(x)-7.14)<.76;
@@ -23,7 +34,10 @@ export function regionalCheckIn() {
       held=0;
       if(drop){
         if(!pass)toast(tr('먼저 입구의 셀프 수속 기기에서 탑승권을 받으세요.'));
-        else if(pass.tag)toast(tr('수하물표 {0}').replace('{0}',pass.tag));
+        else if(pass.tag){
+          if(!matches(eligible(current,t)))return missed(toast);
+          toast(tr('수하물표 {0}').replace('{0}',pass.tag));
+        }
         else toast(tr('가방을 부치려면 잠시 멈춰 주세요.'));
       }else if(at)toast(tr(at<0?'창가석 수속 · 잠시 멈춰 주세요.':'통로석 수속 · 잠시 멈춰 주세요.'));
     }
@@ -31,10 +45,7 @@ export function regionalCheckIn() {
     held+=Math.min(.2,dt);
     if(held+1e-9<dwell)return;
     held=dwell;
-    let flight=current(t);
-    // The board rotates after departure. Issue the next boarding window
-    // if this flight has already closed its gate.
-    if(flight.elapsed>=closes)flight=current(t,(flight.start+period)*1000);
+    const flight=eligible(current,t);
     if(drop){
       if(!matches(flight)){
         pass=undefined;
@@ -48,6 +59,7 @@ export function regionalCheckIn() {
     const row=8+Math.abs(flight.slot%14);
     const label=row+(at<0?'A':'C');
     const tag=matches(flight)?pass.tag:null;
+    if(pass?.tag&&!tag)missed(toast);
     pass={slot:flight.slot, number:flight.number, to:flight.dest.code, label, tag};
     toast(tr('{0}행 {1} · 01번 탑승구 · {2}석 · 짐은 양쪽 끝에서 부치세요.')
       .replace('{0}',pass.to).replace('{1}',pass.number).replace('{2}',label));
@@ -59,5 +71,5 @@ export function regionalCheckIn() {
       pass=undefined;
     }
   }
-  return {scan,validate,reset,get seat(){return pass?.label;},get tag(){return pass?.tag;}};
+  return {scan,validate,reset,missed,get seat(){return pass?.label;},get tag(){return pass?.tag;}};
 }

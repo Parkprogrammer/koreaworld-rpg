@@ -174,7 +174,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
       cancelPilot();run=undefined;
       if(t.hub){[p.x,p.z]=point(t,0,-16.4);left={t,missed:true};clear();st.hallEye=true;return field.y+t.deck;}
       [p.x,p.z]=point(t,t.door,-11);
-      toast(sign('탑승이 마감되어 대기실로 돌아왔습니다.'));
+      checkIn.missed(toast);
       return field.y+sill;
     }
     if(st.airCabin?.mine){
