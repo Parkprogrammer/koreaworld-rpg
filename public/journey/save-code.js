@@ -1,7 +1,7 @@
 // 여정 저장 코드 (DOM 없음, node 테스트 가능): localStorage 'koreaCityStamps'(도장 저장 객체)를 짧은 글자 코드로 바꿔 다른 브라우저로 옮김. 네트워크 없음.
 // 코드: 'SWJ' + 판(1) + 방식('z' deflate-raw 압축, 'j' 압축 없음) + '.' + base64url(바이트) + '.' + CRC-32(원래 JSON, 16진 8자리)
 // 읽기: 모양, 판(더 새 판이면 거절), 크기, CRC(글자 하나만 틀려도 거절), JSON, 칸마다 모양 검사. 모르는 칸은 버리고 알려 줌(더 새 게임의 기록)
-import { MAX_STOPS } from './tour-core.js';
+import { createTourCore, MAX_STOPS } from './tour-core.js';
 import { activityFields } from './save-activities.js';
 
 export const VERSION = 1, PREFIX = 'SWJ', MAX_CODE = 300000, MAX_JSON = 1000000, MAX_ENTRIES = 5000, MAX_STR = 160;
@@ -237,8 +237,13 @@ function mergeWeek(local, incoming, merged) {
 
 // 합치기: 두 기록을 잃지 않게. 도장은 이른 시각, 횟수,거리는 큰 값, 퀴즈는 맞힘 > 틀림 > 넘김, 날짜 기록,진행 중 투어는 지금 것 먼저,
 // 주간 도전은 더 나중 주, 같은 과제면 완료 기록과 과제별 진행을 유지
-export function merge(local, inc) {
+export function merge(local, inc, tours) {
   const L = validate(local).data, I = validate(inc).data, out = { ...L };
+  // Recover legacy stop names using each device's own stamps before comparing progress.
+  if (tours && L.tour && I.tour) {
+    createTourCore(tours, L);
+    createTourCore(tours, I);
+  }
   const minMap = (a = {}, b = {}) => { const o = { ...a }; for (const k in b) o[k] = Object.hasOwn(o, k) ? Math.min(o[k], b[k]) : b[k]; return o; };
   const maxMap = (a = {}, b = {}) => { const o = { ...a }; for (const k in b) o[k] = Object.hasOwn(o, k) ? Math.max(o[k], b[k]) : b[k]; return o; };
   for (const k of Object.keys(I)) {

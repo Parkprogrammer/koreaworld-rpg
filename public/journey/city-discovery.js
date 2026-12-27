@@ -4599,7 +4599,7 @@ body.photo-mode #view-hint{display:none}`;
     try {
       d = await saveDecode(code);
       if (!current()) return;
-      next = mode === 'replace' ? d.data : saveMerge(core.saved, d.data);
+      next = mode === 'replace' ? d.data : saveMerge(core.saved, d.data, tour.tours);
     } catch (e) { return { ok: false, msg: codeErr(e) }; }
     // Replacing with an older save must leave live counters usable.
     next.trips ??= { km: 0, n: 0, at: null };
