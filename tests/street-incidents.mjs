@@ -108,7 +108,16 @@ delete globalThis.__koopAfterCrash;
     }
     assert.equal(S.jobs.length, 0, 'it is over'); assert.equal(S.crew.list.length, 0, 'the officers are gone'); if (told) { assert.ok(police && runs.at(-1).gone, 'and so is the car'); if (j.F.led) { assert.ok(j.F.led === j.F.by && j.F.led.ab, 'the attacker rides along'); led++; } else calm++; }
   }
-  assert.ok(calm && led, 'the police send them home, or take the attacker along when somebody is badly hurt'); assert.ok(S.stats.police >= 1); S.dispose(); assert.equal(globalThis.__koopIncidents, null); console.log('police after', calls, 'fights');
+  assert.ok(calm && led, 'the police send them home, or take the attacker along when somebody is badly hurt'); assert.ok(S.stats.police >= 1); 
+  // the other calls to 112: the officers come, everything is said and answered, and everybody goes
+  st.pos.z = 0; for (const [k, setup, rides] of [['drunk', () => {}, null], ['elder', () => { w.all[0].npc.age = w.all[5].npc.age = 80; }, true], ['child', () => { w.all[1].npc.age = w.all[7].npc.age = 7; }, true]]) {
+    let j = null; for (let n = 0; n < 80 && !j; n++) { for (const a of w.all) { if (a.kdT) { a.kdT = 0; a.fell = null; } a.ab = 0; a.npc.age = 35; } setup(); if (S.start(k)) j = S.jobs[0]; else for (let i = 0; i < 40; i++) w.step(); } assert.ok(j, k + ' is cast');
+    let come = false; const said = new Set(); for (let i = 0; i < 6000 && S.jobs.length; i++) {
+      w.step(); witness.watch(() => ({ key: 'x', name: '', ok: () => true, ready: () => true, phone() {} })); witness.step(.05); S.frame(.05, w.t); if (i % 40 === 0) await new Promise(r => setTimeout(r, 0));
+      for (const r of runs) if (r.state === 'drive' && w.t > r.at) { r.state = 'there'; r.o.onStop(r); } for (const m of S.crew.list) { m.ready = true; if (m.say) said.add(m.say); } if (j.F.law === 'come') come = true; }
+    assert.ok(come && said.size >= 3, `${k}: ${[...said]}`); assert.equal(S.jobs.length, 0); assert.equal(S.crew.list.length, 0); if (rides) assert.ok(j.F.a.ab, k + ' is driven home');
+  }
+  S.dispose(); assert.equal(globalThis.__koopIncidents, null); console.log('police after', calls, 'fights');
 }
 console.log('street incidents ok');
 process.exit(0);
