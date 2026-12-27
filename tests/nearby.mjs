@@ -91,9 +91,12 @@ try {
   for (const [id] of EAST) {
     const { x, z, r } = PLACES.find(p => p.id === id);
     const move = d => farScene.userData.nearby.step(.01, Object.assign(away, { x: x + d, z }));
-    move(0); assert.deepEqual([...region.live.keys()], [id]);
-    move(1.1 * r); assert.equal(region.live.size, 1);
-    move(1.3 * r); assert.equal(region.live.size, 0);
+    // A dam is seen from the sights in its valley (public/waterworks): it may be awake with them, inside its own circle only.
+    const sights = () => [...region.live.keys()].filter(k => !k.startsWith('work-'));
+    const dams = () => { for (const k of region.live.keys()) if (k.startsWith('work-')) { const p = PLACES.find(q => q.id === k); assert(Math.hypot(away.x - p.x, away.z - p.z) <= p.r * 1.25, k); } };
+    move(0); assert.deepEqual(sights(), [id]); dams();
+    move(1.1 * r); assert.equal(sights().length, 1); dams();
+    move(1.3 * r); assert.equal(sights().length, 0); dams();
   }
   // All seven imports may complete after departure. No models or prompts may attach.
   await Promise.all([...EAST.map(p => p[4]()), import('../public/visit/kit.js')]);
