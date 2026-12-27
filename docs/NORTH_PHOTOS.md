@@ -997,6 +997,51 @@ The Youth Park spread in the [1985 Chongjin booklet](https://www.retrodprk.com/2
 
 The bends of [OpenStreetMap way 134112903](https://www.openstreetmap.org/way/134112903) locate the [19 September 2023 image in RFA](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html). Narrow lines lead to a pavilion, an eastern island and two islands on the west. Tree shadows obscure parts of the western crossings. Sentinel-2 scenes from the two dates above still show vegetation on all three islands. The long pale strip with a dark edge on the eastern island in the [August 2022 image](https://www.rfa.org/korean/in_focus/horselover-09192023140354.html), and the red edge in 2023, suggest a sheltered seating area. The shape and material of the roof, colours of the columns and red benches are estimates. Tree species, counts, water level and bank grades are estimates confined to the local terrain tile.
 
+<a id="chongbong-lamps"></a>
+
+### 청봉거리의 가로등과 봇나무 / Lamps and birches on Chongbong Street
+
+- [2025년 4월에 실린 거리 사진](https://www.kancc.org/bbs/board.php?bo_table=news&page=352&wr_id=43069)에서 가로등의 녹색 밑동과 굽은 흰 관, 두 개의 작은 소용돌이 장식과 둥근 등갓을 확인했다. 잎이 지면 길 양쪽의 흰 나무줄기와 사각 보호틀이 잘 보인다.
+- [삼지연시 화보의 맞은편 풍경](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8)에는 잎이 돋은 가로수가 길을 따라 솟아 있다. [봇나무 식재 사진](https://sisaweekly.com/news/articleView.html?idxno=32083)은 이 도시의 다른 거리다. 나무 종류와 높이, 보호틀마다 세 그루씩 심은 배열, 조명 시간과 색, 다리 동쪽 [도로](https://www.openstreetmap.org/way/232417100)에 놓인 개별 가로등과 나무 위치는 추정이다.
+
+The [winter photographs](https://www.kancc.org/bbs/board.php?bo_table=news&page=352&wr_id=43069) show the green paint, white swan necks, two scrolls, bowl lights and square timber guards. The [opposite view with leaves](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8) shows slender crowns. The photographs of birch planting are of another street in Samjiyon. Species, heights, three stems per guard, spacing on this stretch and lighting hours are estimates.
+
+<a id="chongbong"></a>
+
+### 삼지연 청봉거리 / Chongbong Street, Samjiyon
+
+- [준공 무렵 눈 내린 전경](https://noticias.uol.com.br/ultimas-noticias/afp/2019/12/03/kim-jong-un-inaugura-uma-nova-cidade-na-coreia-do-norte.htm)에서 호텔 옆의 세 고층 살림집을 찾았다. [다리에서 거리 쪽을 본 사진](https://varlamov.me/3696950.html)과 대조하면 가장 높은 집 옆면에 흰 곡선과 가로 띠가 보인다. 맞은편 건물은 돌출된 발코니와 계단실, 짧은 옥탑으로 구분했다.
+- [청봉거리의 겨울 원경](https://www.newsis.com/view/NISI20200122_0016005126), [거리의 아치와 출입구](https://www.newsis.com/view/NISI20200122_0016005128), [삼지연시 화보의 살림집 사진](https://kkfonline.com/wp-content/uploads/2020/09/City-Of-Samjiyon.pdf#page=7)을 외벽과 처마, 낮은 층의 마감에 참고했다. 모양이 비슷한 다른 구역의 집도 있어 각 동의 색과 창 배치, 곡선의 정확한 깊이, 현관과 옥상 설비는 추정이다.
+- [거리 선형](https://www.openstreetmap.org/way/232417100)과 [10층](https://www.openstreetmap.org/way/1228111889), [13층](https://www.openstreetmap.org/way/1228111867), [15층](https://www.openstreetmap.org/way/1228111895) 집의 외곽선과 층수는 지도에 따른다. 2025년 9월 18일과 2026년 5월 1일 센티넬 2 자료는 가로와 숲의 위치, 블록 단위의 지붕 색을 보는 데 썼다. 이 해상도에서 개별 발코니나 간판의 형태는 확인할 수 없다.
+
+We used the [aerial view at the opening](https://noticias.uol.com.br/ultimas-noticias/afp/2019/12/03/kim-jong-un-inaugura-uma-nova-cidade-na-coreia-do-norte.htm) and a [view across the bridge](https://varlamov.me/3696950.html) to identify the curved white rib, horizontal bands and stepped balcony stacks. The street photographs and [housing album](https://kkfonline.com/wp-content/uploads/2020/09/City-Of-Samjiyon.pdf#page=7) informed the details. The lobby canopies, vents, rear elevations, balcony depths and assignment of colours to buildings are estimates. The restaurant uses the existing category sign. Its actual lettering is unknown.
+
+The outlines and storey counts are from © OpenStreetMap contributors. Modified Copernicus Sentinel-2 scenes `S2C_52TDM_20250918_0_L2A` and `S2B_52TDM_20260501_0_L2A` helped locate blocks and open spaces.
+
+위 사진들에서 붉은 모임지붕이 이어지는 위치와 넓은 창, 가로 띠를 살폈다. [팔각 건물](https://www.openstreetmap.org/way/1229655128)과 [길 건너편 집](https://www.openstreetmap.org/way/1075902579), [네 층 집](https://www.openstreetmap.org/way/1075902581) 등 여덟 동의 평면을 유지했다. 지붕 형식과 층수가 모두 있는 집은 다섯 동이다. 한 동은 [세 층](https://www.openstreetmap.org/way/1228111891)으로만 표기됐다. 나머지 [낮은 집](https://www.openstreetmap.org/way/1228111888)과 팔각 건물은 게임에 기록된 높이로 두 층을 잡았다. 철판의 이음새와 눈막이, 지붕창과 통풍구, 처마 무늬와 가게 창의 배치는 추정이다.
+
+The low roofs follow the bridge view above. All eight outlines are mapped, including the eight sides of the corner building. Five have both a hip roof and a floor count recorded. A sixth has a floor count only. The other two keep the heights already used on the map. The standing seams, snow guards, dormers, vents, eaves and arrangement of display windows are estimates.
+
+<a id="ryonpho-village"></a>
+
+### 련포 농장마을 / Ryonpho Farm Village
+
+- [2022년 10월 련포 준공 사진](https://kkfonline.com/2022/10/11/inauguration-ceremony-of-ryonpho-greenhouse-farm-held-with-splendour-in-celebration-of-october-holiday/) 가운데 [동쪽 끝집에서 본 장면](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg)과 [옥색 집 위에서 본 장면](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg)을 맞췄다. 흰 담으로 나뉜 집터가 남북 방향으로 다섯 줄 이어지고 온실은 집들 너머에 보인다.
+- [Dân trí에 실린 두 각도의 사진](https://dantri.com.vn/the-gioi/nong-truong-nha-kinh-tren-nen-can-cu-quan-su-cua-trieu-tien-20221013105356940.htm)에서 길이 꺾이는 곳을 짚어 OpenStreetMap 건물 윤곽과 대조했다. 첫 두 줄의 열 필지에 건물이 열한 채 있다. 옥색 벽과 붉은 지붕, 노란 집 양쪽의 원형 환기구, 일부 옥상에 솟은 작은 방을 참고했다. 옥색 집 지붕엔 짧은 굴뚝 두 개가 보인다.
+- 지붕 꼭대기까지의 높이 5~6.5m와 창문 간격, 처마 밑 마감, 가려진 벽과 출입구 위치는 추정이다. 실제 건물의 용도나 세대 수는 지정하지 않았다.
+
+The [view from the eastern corner](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg) and the [view over the mint house](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg) show five rows of gardens stretching towards the greenhouses. Two [larger photographs in Dân trí](https://dantri.com.vn/the-gioi/nong-truong-nha-kinh-tren-nen-can-cu-quan-su-cua-trieu-tien-20221013105356940.htm) show how the lanes meet the grid of apartments to the west. We matched the first ten plots to eleven OpenStreetMap footprints. The orange pair on the corner shares a boundary.
+
+The paired gables with round vents, twin chimneys on the mint house and small roof structures follow the views from October 2022. Ridge and parapet heights of 5 to 6.5 m, window spacing, eaves, hidden elevations and the positions of entrances are estimates. The models make no claims about occupancy or use.
+
+[푸른 지붕을 가까이서 본 사진](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg)에서 두 집 모두 가운데가 평평하고 가장자리에 흰 띠가 보인다. 안쪽 두 줄 열 채도 지도에 있는 윤곽을 따랐다. 옥상 환기구와 반대편 출입구는 추정이다.
+
+The [view down the lane](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg) shows low central terraces and a white band on the two blue roofs. All ten houses in the next two rows follow mapped outlines. The roof vents and the doors on the other side are estimates.
+
+[동쪽에서 본 담](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg)에 흰 기둥과 구멍이 뚫린 회색 판이 번갈아 보인다. [집 사이를 내려다본 사진](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg)에는 집 옆의 좁은 길과 줄지은 이랑이 나온다. 게임에서는 스무 집터의 뒷담을 두 집씩 공유하고 옆길로 난 대문을 열어 두었다. 담과 문의 치수, 구멍 무늬와 작물의 종류, 계절별 생장은 추정했다.
+
+The [view from the east](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg) shows white piers between pierced grey screens. The [view between houses](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg) shows narrow side paths and rows of crops. In the game, pairs of plots share a rear wall and the side gates stand open. Wall heights, gate widths, perforation patterns and seasonal crops are estimates.
+
 <a id="jungphyong-village"></a>
 
 ### 중평 농장마을 / Jungphyong Farm Village

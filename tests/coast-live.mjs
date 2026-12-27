@@ -162,6 +162,56 @@ if (parentPort) {
     g.st.metro={}; tick(); gone();
     assert.equal(benchPush(-.48),0);
     g.st.metro=null;
+    // A sculpture can have only walls. A terrace has an extra floor owner.
+    for (const [id, a, b, range] of [
+      ['gagwonsa', 36.835157, 127.19688, 340],
+      ['udo-light', 33.49295, 126.966, 420],
+    ]) {
+      const center=[a,b];
+      along(center,red,range+1); await expect();
+      along(center,red,range-1); await expect(id);
+      const model=scene.children[0];
+      assert.ok(owner.extra.length);
+      assert.equal(owner.solids.list.length,id==='udo-light' ? 1 : 0);
+      along(center,red,range+124); await expect(id);
+      assert.equal(scene.children[0],model);
+      along(center,red,range+126); await expect(); gone();
+      go(a,b); await expect(id);
+      assert.notEqual(scene.children[0],model);
+      g.st.metro={}; tick(); gone();
+      g.st.metro=null;
+    }
+    for (const [id,lat,lon,r] of [
+      ['jangtae',36.217786,127.337302,520],
+      ['darang',34.72738328,127.895978292,635],
+    ]) {
+      const hill=[lat,lon];
+      along(hill,red,r+1); await expect();
+      along(hill,red,r-1); await expect(id);
+      assert.equal(owner.solids.list.length,1);
+      const first=scene.children[0];
+      along(hill,red,r+124); await expect(id);
+      assert.equal(scene.children[0],first);
+      along(hill,red,r+126); await expect(); gone();
+      go(...hill); await expect(id);
+      assert.notEqual(scene.children[0],first);
+      if (id==='darang') {
+        assert.equal(owner.solids.list[0].parts.length,165);
+        const [x,z]=[pos.x,pos.z];
+        const before=sent;
+        g.streamer.terrainHeightAt=(u,v)=>level+(u<x&&v<z?5:0);
+        tick(); gone();
+        for(let n=0;n<15;n++) tick();
+        assert.equal(sent,before,'hold all four terraces for a matching surface');
+        g.streamer.terrainHeightAt=()=>level+5;
+        tick(); await expect(id);
+        assert.equal(owner.solids.list.length,1);
+        assert.equal(scene.children[0].position.y,level+5);
+        delete g.streamer.terrainHeightAt;
+      }
+      g.st.metro={}; tick(); gone();
+      g.st.metro=null;
+    }
     const inlet=[37.39644615,126.7390031];
     go(...inlet);
     const arrival=()=>[0,0,performance.now(),'search',pos.x,pos.z];
@@ -186,6 +236,34 @@ if (parentPort) {
     pos.x+=664; tick(); assert.equal(scene.children[0],bridge);
     pos.x+=2; tick(); gone();
     go(...inlet); await expect('sorae');
+    g.st.metro={}; tick(); gone();
+    g.st.metro=null;
+    const library=[35.84909482,127.12333331];
+    along(library,red,521); await expect();
+    along(library,red,519); await expect('yeonhwajeong');
+    const firstCourt=scene.children[0];
+    assert.equal(owner.solids.list.length,1);
+    along(library,red,644); await expect('yeonhwajeong');
+    assert.equal(scene.children[0],firstCourt);
+    along(library,red,646); await expect(); gone();
+    go(...library); await expect('yeonhwajeong');
+    assert.notEqual(scene.children[0],firstCourt);
+    g.st.metro={}; tick(); gone();
+    g.st.metro=null;
+    // Three mills share one packet. The wetland and the old railway
+    // retire before each other, including the margin on the way back.
+    const marsh=[37.409625,126.74714];
+    along(marsh,inlet,371); await expect();
+    along(marsh,inlet,369); await expect('windmills');
+    assert.equal(owner.solids.list[0].parts.length,3);
+    assert.equal(owner.extra.length,12);
+    const tower=scene.children[0];
+    along(marsh,inlet,494); await expect('windmills');
+    assert.equal(scene.children[0],tower);
+    along(marsh,inlet,496); await expect();
+    go(...inlet); await expect('sorae');
+    go(...marsh); await expect('windmills');
+    assert.notEqual(scene.children[0],tower);
     g.st.metro={}; tick(); gone();
     g.st.metro=null;
     const pier=[37.3938862015903,126.733752629943];

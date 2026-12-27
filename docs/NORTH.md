@@ -853,6 +853,38 @@ At **Inpung Health Complex, Kanggye**, step through the break in the white raili
 
 The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors can walk as far as the entrance doors. The backs of the wings, their connections, the heights and the dimensions of the stairs are estimates.
 
+### 삼지연 청봉거리 / Chongbong Street, Samjiyon
+
+**삼지연 청봉거리**를 검색하면 다리 동쪽 보도에 선다. 동쪽을 보고 왼편을 올려다보면 짙은 창 사이로 층마다 흰 띠가 보이고 그 위를 큰 곡선이 가로지른다. 가까운 10층 집에는 두 줄의 창 위로 작은 아치가 있다. 길 건너 13층 집에는 나란히 선 발코니가 있다.
+
+세 집 앞에 붉은 지붕이 낮게 이어진다. 팔각 건물의 처마를 따라 돌면 유리문과 청록색 띠가 보인다. 건너편 잡화상점 위를 올려다보면 붉은 철판 사이로 작은 지붕창이 솟아 있다.
+
+다리 동쪽 길 양편에는 밑동이 녹색인 가로등이 서 있다. 저녁에 작은 소용돌이 장식 아래로 등이 켜진다. [봇나무 보호틀](NORTH_PHOTOS.md#chongbong-lamps) 안의 나무는 단풍이 지고 나면 흰 줄기와 가지만 남는다.
+
+[거리와 준공 사진](NORTH_PHOTOS.md#chongbong)을 참고했다. 식당은 기존 업종 표시를 유지했다. 외관만 볼 수 있다.
+
+Search **Chongbong Street, Samjiyon** for the south pavement beyond the bridge. Looking east, find the white curve crossing the horizontal bands on the taller block to the left. Walk towards the smaller arch above two columns of windows. Across the road, two banks of balconies face the street.
+
+A row of lower, red roofs fronts the three blocks. Follow the eaves of the octagonal building round to its glass doors and teal frieze. Look above the general store across the road for small dormers with red pitched roofs.
+
+The lamps beyond the bridge have green bases. Look for a warm light under the two white scrolls in the evening. In winter the white trunks stand out above the [birch guards](NORTH_PHOTOS.md#chongbong-lamps).
+
+The [street and opening photographs](NORTH_PHOTOS.md#chongbong) informed the exteriors. The existing restaurant sign remains. The interiors are closed.
+
+### 련포 농장마을 / Ryonpho Farm Village
+
+**련포 농장마을**을 검색하면 박공지붕 두 개가 직각으로 만나는 옥색 집 앞에 선다. 양쪽 출입문 사이에 벽돌 무늬가 있고 지붕 위로 작은 굴뚝 두 개가 올라온다. 동쪽으로 두 집을 더 걸으면 붉은 지붕 밑에 벽돌 기둥이 있는 집이 나온다.
+
+[농장 준공 사진](NORTH_PHOTOS.md#ryonpho-village)에 담긴 북쪽 두 줄의 집을 따라 걸을 수 있다. 모퉁이에 붙어 있는 주황색 집 두 채는 지붕 높이가 서로 다르다.
+
+Search **Ryonpho Farm Village** for a mint house with two ridges at right angles. A brick panel sits between the doors, with two small chimneys above the ridge. Walk two houses east to see the brick piers under a red gable.
+
+The two rows at the north end follow the [photographs of the farm](NORTH_PHOTOS.md#ryonpho-village). The adjoining orange buildings on the corner have roofs at different heights.
+
+옥색 집 옆 골목으로 들어가 첫 사거리에서 푸른 지붕 두 채를 찾아보자. 양쪽 경사지붕 사이에 흰 난간이 있는 낮은 옥상이 드러난다.
+
+At the first crossing behind the mint house, look for two blue roofs. Both have a low terrace with a white parapet between the slopes.
+
 ### 중평 농장마을 / Jungphyong Farm Village
 
 **중평 농장마을**을 검색하면 녹색 지붕이 두 채 이어지는 골목에 선다. 현관 위의 세 환기구와 양쪽에 한 층씩 포개진 발코니를 올려다볼 수 있다. 골목 안쪽에는 붉은 지붕 네 채가 있다. 서쪽 원형 건물은 하얀 아치가 끊어지는 자리에서 푸른 지붕의 이음새가 보인다.

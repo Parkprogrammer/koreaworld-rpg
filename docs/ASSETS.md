@@ -1200,7 +1200,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 
 ### Shop sign lettering / 가게 간판 글꼴
 
-`public/data/sign-fonts/`: small subsets of Black Han Sans, Jua, East Sea Dokdo and Song Myung from [Google Fonts](https://github.com/google/fonts/tree/main/ofl), SIL Open Font License 1.1 ([copyright lines and licence](../public/data/sign-fonts/OFL.txt)). `scripts/build-sign-faces.py` picks the letters, brings the faces to one height and renames them.
+`public/data/sign-fonts/`: small subsets of Black Han Sans, Jua, East Sea Dokdo, Song Myung, Do Hyeon, Nanum Pen Script and Noto Emoji (pictures of trades) from [Google Fonts](https://github.com/google/fonts/tree/main/ofl), SIL Open Font License 1.1 ([copyright lines and licence](../public/data/sign-fonts/OFL.txt)). `scripts/build-sign-faces.py` picks the letters, brings the faces to one height and renames them.
 
 네 글꼴에서 간판에 자주 쓰는 글자만 뽑아 높이를 맞추고 이름을 바꾼 수정본입니다. 어느 업종이 어느 글꼴을 쓰는지는 추정입니다.
 
@@ -1219,6 +1219,8 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Bus terminal list (`data/bus/terminals/upstream.tsv`, `public/data/bus-terminals/*.json`, `scripts/bake-bus-terminals.mjs`) | OpenStreetMap contributors (`amenity=bus_station`) through [iseohyun/transit](https://github.com/iseohyun/transit) at commit `7e18f771f700` (MIT code, extract of 2026-12-17), with express and intercity terminal ids of the Ministry of Land, Infrastructure and Transport TAGO bus information. Province, town and the routes at each terminal are matched by distance from files already in the repository (estimates) | ODbL-1.0, KOGL Type 1 (ids) |
 | Provincial urban rail times (`public/data/metro-times/*.json`, `scripts/fetch-kr-metro-times.mjs`, `scripts/bake-kr-metro-times.mjs`) | National urban rail standard data (도시철도 표준데이터, release 2026-06-30; Ministry of Land, Infrastructure and Transport, Korea National Railway) as reduced by [iseohyun/transit](https://github.com/iseohyun/transit) (commit 7e18f77, `countries/kr/subway/schedules.json`). Changed: regrouped by direction along the line, arrival rows and two depot spurs left out. The source has trains a day, not headways by time of day; the headway used is the mean over the service day | KOGL Type 1 |
 | Domestic flight timetable (`data/transit/domestic-flights.json`, `public/data/airports/domestic-flights.json`, `scripts/fetch-airport-schedules.mjs`, `scripts/bake-airport-schedules.mjs`) | Ministry of Land, Infrastructure and Transport, [TAGO domestic flight information](https://www.data.go.kr/data/15098526/openapi.do), as collected by [iseohyun/transit](https://github.com/iseohyun/transit) (MIT code, commit 7e18f77, built 2026-12-22 from the flights of 2026-12-23 and 2026-12-26). Changed: only domestic routes, times and flight digits are kept, without airlines. Which days of the week a flight runs is estimated from those two days. The 120 s gate cycle is a game compression | KOGL Type 1 (no restriction on use at data.go.kr) |
+| International departures of Incheon and Gimpo (`data/transit/international-flights.json`, `public/data/airports/international-flights.json`, same scripts) | Incheon International Airport Corporation and Korea Airports Corporation scheduled flights, as collected by [iseohyun/transit](https://github.com/iseohyun/transit) (commit 7e18f77, 2026-12-22). Changed: only destination, time, weekdays and flight digits are kept, without airlines. The Incheon terminal is estimated from the airline | KOGL Type 1 |
+| Insides of Incheon Terminals 1 and 2 and both Gimpo terminals (`public/airports/hub*.js`, generated in code) | Own models. Floors, counter letters, hall and gate numbers follow the airports' public guides, checked by eye. Dimensions, furniture, shops and artwork are estimates and own designs, no plans, logos or photographs are stored | AGPL-3.0-or-later |
 | Small stations outside Seoul (`public/data/small-stations.json`, `public/props-ext/small-stations/`, `scripts/bake-small-stations.mjs`) | Station names and neighbours from the timetable above; footprints and tracks from OpenStreetMap contributors through Overture Maps. Which building is the station, its lowered height (where the guess was over 5 m too tall), roof, entrance and signs are estimated | CC BY 4.0, ODbL-1.0; shapes CC-BY-SA-4.0 |
 | Tide tables (`data/sea/tide-tables.json`, `public/data/nature/tides.json`, `scripts/fit-tides.mjs`) | Korea Hydrographic and Oceanographic Agency, tide forecast for 14 ports on eight days of December 2026, as printed by Korean Today. Partial tides are fitted to them; the reach of each tidal flat (`public/nature/tidal-flats.js`) is estimated | Facts |
 | Sea farm regions (`public/data/nature/sea-farms.json`) | Which coast farms what follows the specialities of its fishing villages; places, reach and shares are estimated. Sizes of nets, lines and lanes: rules of the Ministry of Oceans and Fisheries for fish farms, and a study of laver farming in the National Assembly Library | Facts |
@@ -1293,6 +1295,22 @@ The Hangaram museums are original Blender models. The [Seoul Arts Center site pl
 The separate Opera House uses the [Seoul Arts Center building guide](https://www.sac.or.kr/site/main/welcome/welcome), the [mapped footprint](https://www.openstreetmap.org/relation/8439129) and [plaza photograph](https://commons.wikimedia.org/wiki/File:Seoul_Arts_Center_08.JPG). The Mecenatpolis plaza uses the [JERDE project page](https://www.jerde.com/projects/7849/mecenatpolis) and [GS E&C project page](https://www.gsenc.com/Business/ResultView.aspx?CompositionNo=575). Office facades, rooftop lighting, plaza heights and decorative details remain estimates where the sources do not specify them.
 
 오페라하우스는 예술의전당 안내 자료와 오픈스트리트맵 건물 외곽, 공개 광장 사진을 바탕으로 음악당과 따로 만들었습니다. 메세나폴리스 광장은 JERDE와 GS건설 공개 자료를 참고했습니다. 자료에 없는 외벽 세부, 옥상 조명과 광장 높이는 추정입니다.
+
+### Visits in Jeolla and Chungcheong / 전라, 충청의 볼거리
+
+`public/visit/west` has six places with something to do. Hours, fees and customs come from the pages below (read in December 2026). Each `rules.js` says which numbers are estimates. No photograph, logo or shop name is used.
+`public/visit/west`의 여섯 곳입니다. 시간, 요금, 풍습의 근거는 아래와 같고(2026년 12월 확인), 어느 숫자가 추정인지는 각 `rules.js` 머리에 적었습니다. 사진, 로고, 상호는 쓰지 않았습니다.
+
+| Place / 장소 | Facts / 사실 | Source / 출처 |
+|---|---|---|
+| Gochang Eupseong / 고창읍성 | wall walk with a stone, leap month, 1,684 m, 05:00 to 22:00, 3,000 won | jjan.kr 20081008284939, telltrip.com winter guide, encykorea E0029280 |
+| Naganeupseong / 낙안읍성 | thatch from October to December, 301 houses, hours, 4,000 won | biz.heraldcorp.com 10904202, view.asiae.co.kr 2025090416590339296, mcst.go.kr festival page |
+| Maisan Tapsa / 마이산 탑사 | upward ice in the bowls, up to 35 cm, -10 degrees on 1 January 2022 | imaeil.com 2022010302511476507, Libbrecht and Lui, Journal of Glaciology 50 (2004) |
+| Gwanghalluwon / 광한루원 | hours, free evenings until the end of 2026, swing and bell | Newsis NISX20261221_0003918195, ktriptips.com 126397, encykorea E0007319 |
+| Gyeongam-dong / 경암동 철길마을 | line of 1944, 2.5 km, 10 km/h, last trains in 2008, dalgona 3,000 won | jjan.kr 20160903590825, mom-mom.net, sgsg.hankyung.com 2022052092851 |
+| Gongsanseong / 공산성 | guard ceremony at 11, 13 and 15 on weekends in spring and autumn | wikitree.co.kr 1045946, event page of the city for 2024 |
+
+Positions are footprints and roads of the map (OpenStreetMap contributors, Overture Maps, ODbL). The floors on the wall of Gochang are read from our own GLB by `scripts/patches/gochang-wall-walk.mjs`.
 
 ### Mesh simplifier / 메시 단순화 도구
 
