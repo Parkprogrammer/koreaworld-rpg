@@ -5,12 +5,12 @@ import { siteMaterial } from '../props-ext/site-kit.js';
 import { hired, towers, floats } from './line.js';
 import { piece } from './pieces.js';
 
-export const GRADES = [11, 44]; // metres up to which the fine and the middling model are used
-const SOLID = 45, STEP = 9, ROPE = 260;
+export const GRADES = [10, 30]; // metres up to which the fine and the middling model are used
+const SHADE = 62, SOLID = 45, STEP = 9, ROPE = 260;
 const RED = 0xd8402c, YELLOW = 0xf2c230;
 
 // Copies of pieces in one set of growing lists
-function heap() {
+export function heap() {
   let P = new Float32Array(3e4), N = new Int8Array(4e4), C = new Uint16Array(4e4), I = new Uint32Array(3e4), nv = 0, ni = 0;
   const grow = (a, n) => { if (n <= a.length) return a; const b = new a.constructor(Math.max(n, a.length * 1.6 | 0)); b.set(a); return b; };
   return {
@@ -36,7 +36,7 @@ const grade = d => d < GRADES[0] ? 0 : d < GRADES[1] ? 1 : 2;
 /** Everything that stands at one moment: [{ kind, x, z, yaw, colour, seed, size: half its width for walking, wet }]. duty: the hire and the lookouts are open */
 export function standing(site, shore, duty, season) {
   const list = [];
-  if (duty) for (const u of hired(site, shore)) list.push({ ...u, seed: u.seed * 7 % 12 | 0 });
+  if (duty) hired(site, shore).forEach((u, unit) => list.push({ ...u, unit, seed: u.seed * 7 % 12 | 0 }));
   else if (season) (site.rows || []).forEach((row, r) => { for (let s = row.a + 12; s < row.b; s += 42) { const [x, z, ox, oz] = shore.at(s, -(row.back + (row.ranks || 1) * (row.gap || 3.2) * .6)); list.push({ kind: 'stack', x, z, yaw: Math.atan2(ox, oz), colour: row.colors?.[0] ?? 0x2f6fb3, seed: 0, s }); } });
   if (season) {
     for (const t of towers(site, shore)) list.push({ kind: 'tower', colour: 0, seed: 0, ...t });
@@ -45,19 +45,21 @@ export function standing(site, shore, duty, season) {
   return list;
 }
 
+// on a street or a footpath that crosses the sand
+const onWay = (S, x, z) => (S.roadSegsAround?.(x, z, 20, 6) || []).some(q => { const dx = q.bx - q.ax, dz = q.bz - q.az, t = Math.max(0, Math.min(1, ((x - q.ax) * dx + (z - q.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - q.ax - t * dx, z - q.az - t * dz) < (q.w || 2) / 2 + 1.1; });
+
 const HALF = { platform: 1, bed: .95, tent: 1.0, tower: 1.0, stack: 1.2 };
 export function createFurniture(scene, site, shore) {
   const G = () => globalThis.__game, pool = heap(), ox = shore.at(shore.length / 2)[0], oz = shore.at(shore.length / 2)[1];
-  let mesh = null, list = [], state = '', px = 1e9, pz = 1e9, job = 0, solids = [], dead = false, ground = 0;
+  let mesh = null, list = [], state = '', px = 1e9, pz = 1e9, job = 0, solids = [], dead = false, ground = 0; shore.taken = new Set(); // units left out
   const free = l => { if (l.length) G()?.streamer?.collider?.removeExtra?.(l); };
   function* build(x, z, id) {
-    const g = G(), H = g.heightAt, next = []; pool.clear(); let n = 0;
-    for (const u of list) {
-      if (++n % 24 === 0) yield; if (id !== job) return;
-      const d = Math.hypot(u.x - x, u.z - z);
+    const g = G(), H = g.heightAt, next = [], order = list.map(u => [Math.hypot(u.x - x, u.z - z), u]).sort((p, q) => p[0] - q[0]); pool.clear(); let n = 0, near = -1;
+    for (const [d, u] of order) {
+      if (++n % 8 === 0) yield; if (id !== job) return; if (near < 0 && d > SHADE) near = pool.tris * 3;
       if (u.wet) { if (d > ROPE && u.i % 3) continue; pool.put(piece('buoy', d > 90 ? 2 : grade(d), u.colour), u.x - ox, Math.max(0, H(u.x, u.z) || 0), u.z - oz, 0); continue; }
       const y = H(u.x, u.z); if (!Number.isFinite(y)) continue; const e = 1.2, gx = (H(u.x + e, u.z) - H(u.x - e, u.z)) / (2 * e) || 0, gz = (H(u.x, u.z + e) - H(u.x, u.z - e)) / (2 * e) || 0;
-      if (u.taken === undefined) { const c = g.streamer.collider; u.taken = u.kind !== 'tower' && !!c.hits?.({ x: u.x, z: u.z }, 1.1); } if (u.taken) continue; // a model or a wall already stands there
+      if (u.taken === undefined) { const c = g.streamer.collider; u.taken = u.kind !== 'tower' && (!!c.hits?.({ x: u.x, z: u.z }, 1.1) || onWay(g.streamer, u.x, u.z)); if (u.taken) shore.taken.add(u.unit); } if (u.taken) continue; // a model or a wall stands there, or people walk there
       pool.put(piece(u.kind, u.kind === 'tower' && d < 30 ? 0 : grade(d), u.colour, u.seed), u.x - ox, y, u.z - oz, u.yaw, gx, gz, .93 + .14 * ((u.seed * 5 % 7) / 7));
       if (d < SOLID) for (const [w, h, top, a] of u.kind === 'bed' ? [[.36, .8, .45, -.72], [.36, .8, .45, .72], [.05, .05, 2, 0]] : u.kind === 'mat' ? [[.05, .05, 2, 0]] : [[HALF[u.kind] || .5, HALF[u.kind] || .5, { tower: 4.4, platform: .36 }[u.kind] || 1.1, 0]]) {
         const c = Math.cos(u.yaw), s = Math.sin(u.yaw), q = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([i, k]) => [u.x + c * (i + a) + s * k, u.z + c * k - s * (i + a)]), xs = q.map(p => p[0]), zs = q.map(p => p[1]);
@@ -66,7 +68,10 @@ export function createFurniture(scene, site, shore) {
     }
     yield; if (id !== job) return;
     if (!pool.tris) { mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; } else {
-      const geo = pool.geometry(g.THREE); if (mesh) { mesh.geometry.dispose(); mesh.geometry = geo; } else { mesh = new g.THREE.Mesh(geo, siteMaterial(g.THREE)); mesh.name = 'beach-' + site.id; mesh.position.set(ox, 0, oz); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); }
+      const geo = pool.geometry(g.THREE); if (mesh) { mesh.geometry.dispose(); mesh.geometry = geo; } else { mesh = new g.THREE.Mesh(geo, siteMaterial(g.THREE)); mesh.name = 'beach-' + site.id; mesh.position.set(ox, 0, oz); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+        // only what is near throws a shadow: the list begins with it
+        mesh.onBeforeShadow = () => mesh.geometry.setDrawRange(0, mesh.userData.near); mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, Infinity); }
+      mesh.userData.near = near < 0 ? Infinity : near;
     }
     free(solids); solids = next; G().streamer.collider?.addExtra?.(solids); api.stats.tris = pool.tris; api.stats.builds++;
   }

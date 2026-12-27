@@ -565,7 +565,7 @@ if(seaK>.001&&seaS.x>-20.&&seaS.x<6.){
   sandK=max(sandK,(1.-S(.03,.07,max(off.x,off.y)))*S(.35,.7,seaS.z)*(1.-S(1.8,3.,vTrW.y)));
 }
 if(uSand.w>.5)beach=uSand.rgb;
-if(uSea[4].w>.5&&seaK>.001&&seaS.x<60.){vec4 fl=flatAt(vTrW.xz);ebb=S(.02,.2,fl.w)*(1.-S(.86,1.,uSea[4].x));}
+if(uSea[4].w>.5&&seaK>.001){vec4 fl=flatAt(vTrW.xz);ebb=S(.02,.2,fl.w)*(1.-S(.86,1.,uSea[4].x));}
 if(sandK>.001){
   vec2 l=vTrL.xz;
   float px=length(fwidth(l)),inland=seaK>.001?-seaS.x:30.,close=1.-S(.05,.2,px),fine=1.-S(.012,.05,px);
@@ -615,7 +615,7 @@ if(sandK>.001){
     // Broken shells and dry weed where the highest waves ended
     float line=abs(inland-9.-4.5*trN(r03(l,.045,1024.))+.8*trN(r03(l,.9,1024.))),bits=trN(r03(l,9.,1024.)+3.)*.55+trN(r03(l,23.,1024.))*.45;
     float wrack=(1.-S(.1,.9,line))*S(.62,.76,bits+.2*trN(r03(l,.31,1024.)))*(1.-S(.03,.16,px));
-    col=mix(col,mix(vec3(.10,.085,.05),vec3(.55,.52,.46),step(.88,trH(floor(r03(l,31.,1024.))))),wrack*.6);
+    col=mix(col,mix(vec3(.10,.085,.05),vec3(.55,.52,.46),step(.93,trH(floor(r03(l,83.,1024.))))),wrack*.6);
   }
   // Damp from the tide: darker and browner towards the water, with a ragged upper edge
   float moist=1.-S(2.5,8.5,inland+4.*(trN(r03(l,.13,1024.)+2.)-.5)+1.4*(tMi-.5));
@@ -676,7 +676,7 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
       float fine=1.-S(.12,.7,foot),close=1.-S(.03,.15,foot),grit=mix(trN(r03(l,.83,1024.)+1.7),trN(r03(l,6.3,1024.)+2.2),.55*close),rip=mix(.5,.5+.5*sin(l.x*2.1+l.y*3.3+11.*trN(r03(l,.17,1024.))),S(.4,.65,trN(r03(l,.071,1024.)+4.4)));
       float wet=1.-S(.0,.34,over),pool=S(.46,.84,.3*mid+.35*trN(r03(l,.19,1024.)+6.1)+.35*trN(r03(l,.61,1024.)+3.3))*(.35+.65*wet);
       vec3 ooze=mix(vec3(.062,.058,.050),vec3(.112,.103,.086),clamp(.25+.5*mid+.5*S(.05,.4,over),0.,1.));
-      vec3 grains=mix(vec3(.155,.136,.100),vec3(.27,.236,.172),clamp(mid*.6+.6*S(.05,.4,over),0.,1.))*mix(1.,.86+.24*rip,fine);
+      vec3 grains=(uSand.w>.5?uSand.rgb:vec3(.34,.29,.21))*mix(vec3(.46),vec3(.86),clamp(mid*.6+.6*S(.05,.4,over),0.,1.))*mix(1.,.86+.24*rip,fine);
       mud=mix(grains,ooze,S(.25,.65,fl.y))*mix(1.,.72+.56*grit,fine)*(1.-.35*S(.05,.0,r2)*fl.z);
       // Red seepweed on the highest mud
       float weed=S(.45,.7,fl.y)*(1.-S(.03,.10,fl.x))*S(.5,.62,mix(big,mid,.45))*S(.35,.6,mix(.6,grit,fine));
@@ -709,7 +709,7 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   bed+=.00012*d*d;
   bed=mix(bed,max(-overM,0.),flatK);
   vec3 fade=exp(-uSea[3].xyz*bed*2.);
-  vec3 floorC=mix(vec3(.075,.078,.06)*(.7+.6*tMs),mix(vec3(.56,.52,.41),beach*.8,S(.0,.2,uSea[3].w)),sandy);
+  vec3 floorC=mix(vec3(.075,.078,.06)*(.7+.6*tMs),uSand.w>.5?uSand.rgb*mix(1.2,.7,S(.0,.2,uSea[3].w)):mix(vec3(.56,.52,.41),beach*.8,S(.0,.2,uSea[3].w)),sandy);
   floorC=mix(floorC,mud,flatK);
   vec3 deep=uSea[2].xyz*(.84+.34*gust)*(.8+.42*lift);
   deep=mix(deep,vec3(.17,.21,.17),uSea[3].w*(1.-S(10.,150.,d))*sandy*(.55+.45*seaS.y));
