@@ -1,8 +1,8 @@
 // Where the stalls of a market stand: along the side streets round its place, and on open ground near by where these have too little room.
 // The rule for the streets
 //   Main roads (class 0 to 2) and every street with a bus shelter stay as they are: no pitch touches them or their pavement.
-//   A side street (class 3 or 4, at most 9 m wide) may be closed to cars for the day. Rows stand along its edges and leave LANE metres free from end to end,
-//   the width a fire engine needs, and nothing stands within CORNER metres of a junction.
+//   A side street (class 3 or 4, at most 9 m wide) may be closed to cars for the day. Rows stand on it along its edges, or on the pavement where it is too narrow for
+//   them, and leave LANE metres free from end to end, the width a fire engine needs. Nothing stands within CORNER metres of a junction.
 //   The game has the closed part as a line, so that its cars drive round it (public/traffic-ext/car-free.js).
 // ESTIMATED: which ground and which streets a market uses. The sources give its town and its days, not its plan.
 import { landAt } from '../../bake-salt-pans.mjs';
@@ -19,49 +19,53 @@ export const FAR = 420;    // and where there is no room so near
 const CLOSED = 130;        // metres of street that are closed at most in one piece
 const SHELTER = 12;
 const CAR = 3.6;
+const COARSE = 5;          // metres between the points looked at first, and round the best of them
+const FINE = .8;
+const CROWD = 45;          // metres round a stall in which its neighbours count
+const WHOLE = 110;         // metres from the heart of the market to its last stall
 const ENOUGH = 14;         // stalls on the streets: only a market with fewer looks for open ground
 const HALL = 400;          // metres across the largest building
 const TOWN = 3;            // buildings round a pitch: fewer and it is no town
 const PAVED = new Set([0, 12]); // built-up and bare ground of the land cover (public/korea/lc_*.bin)
 
-/** Free depth behind the edge of a street at a kerb, up to a pavement and a half */
-function verge(k) {
-  let deep = 0;
-  for (let d = .4; d <= 2; d += .4) {
-    const x = k.px + k.nx * (k.half + d);
-    const z = k.pz + k.nz * (k.half + d);
-    if (!isFree(x, z, .2)) break;
-    deep = d;
-  }
-  return deep;
+/** Whether the ground behind the edge of a street at a kerb is free, deep enough for a stall */
+function pavementFree(k) {
+  for (let d = .4; d <= DEPTH; d += .5) if (!isFree(k.px + k.nx * (k.half + d), k.pz + k.nz * (k.half + d), .2)) return false;
+  return true;
 }
 
-/** Points of the side streets round a place, by street and side, each with the room it has */
-export function streetPitches(at, taken, reach) {
-  const rows = new Map();
-  for (const k of kerbs(at.x, at.z, reach)) {
-    if (k.c < 3 || k.c > 4 || k.half * 2 > WIDEST) continue;
-    const id = Math.round((Math.atan2(k.nx, k.nz) + Math.PI) * 8);
-    const key = id + ':' + Math.round((k.px * k.nx + k.pz * k.nz) / 2);
-    if (!rows.has(key)) rows.set(key, []);
-    rows.get(key).push(k);
-  }
+/** How far the back of a stall at a kerb is from the middle of the street, or null where the lane would get too narrow */
+function backAt(k) {
+  if (2 * k.half >= 2 * DEPTH + LANE - .1) return k.half; // room for a row on either side of the lane
+  const first = k.nx > 0 || (k.nx === 0 && k.nz > 0);
+  if (first && 2 * k.half >= DEPTH + LANE - .1) return k.half; // for one: the other stands on the pavement
+  return pavementFree(k) ? k.half + DEPTH : null;
+}
+
+/** Places for stalls along the side streets within reach of a point, one every `step` metres on each side */
+export function streetPitches(at, taken, reach, step) {
   const out = [];
-  for (const list of rows.values()) {
-    for (const k of list) {
-      const back = k.half + verge(k);
-      const front = back - DEPTH;
-      const other = front >= LANE / 2; // room for a row on the other side as well
-      if (!other && k.half + front < LANE) continue;
-      if (atJunction(k.px, k.pz, k.nx, k.nz, CORNER)) continue;
-      const mid = back - DEPTH / 2;
-      const p = { x: k.px + k.nx * mid, z: k.pz + k.nz * mid, yaw: Math.atan2(-k.nx, -k.nz), d: k.d, both: other, street: k, back };
-      if (builtUp(p.x, p.z) < TOWN || taken(p.x, p.z, WIDTH / 2)) continue;
-      if (!standsClear(p)) continue;
-      out.push(p);
-    }
+  for (const k of kerbs(at.x, at.z, reach, step)) {
+    if (k.c < 3 || k.c > 4 || k.half * 2 > WIDEST || atJunction(k.px, k.pz, k.nx, k.nz, CORNER)) continue;
+    const back = backAt(k);
+    if (back === null) continue;
+    const mid = back - DEPTH / 2;
+    const p = { x: k.px + k.nx * mid, z: k.pz + k.nz * mid, yaw: Math.atan2(-k.nx, -k.nz), d: k.d, street: k };
+    if (builtUp(p.x, p.z) < TOWN || taken(p.x, p.z, WIDTH / 2) || !standsClear(p)) continue;
+    out.push(p);
   }
   return out.sort((a, b) => a.d - b.d);
+}
+
+/** Of the streets round a market the piece where most stalls find room beside each other, near ones first: a market is a crowd, not a row of single stalls */
+function heart(at, taken, reach) {
+  const list = streetPitches(at, taken, reach, COARSE);
+  let best = null;
+  for (const p of list) {
+    const score = list.filter(q => Math.hypot(q.x - p.x, q.z - p.z) < CROWD).length - p.d * .06;
+    if (!best || score > best.score) best = { score, x: p.x, z: p.z };
+  }
+  return best;
 }
 
 /** Whether no building stands in the rectangle that half of w and half of l reach from the middle of a place, along it and across */
@@ -132,7 +136,7 @@ export function yardPitches(at, taken) {
       if (!open(x, z)) continue;
       // two rows look at the lane between them
       const side = row % 2 ? -1 : 1;
-      out.push({ x, z, yaw: Math.atan2(uz * side, -ux * side), d: Math.hypot(x - best.mx, z - best.mz), yard: true });
+      out.push({ x, z, yaw: Math.atan2(uz * side, -ux * side), d: Math.hypot(x - best.mx, z - best.mz) });
     }
   }
   return out.sort((p, q) => p.d - q.d);
@@ -147,9 +151,10 @@ export function choose(at, n, taken, reach = REACH) {
       if (out.every(q => apart(p, q)) && roomFor(p, WIDTH, DEPTH)) out.push(p);
     }
   };
-  add(streetPitches(at, taken, reach), n);
-  if (out.length < ENOUGH) add(yardPitches(at, taken), n);
-  return { pitches: out, closed: closedLines(out.filter(p => p.street)), lorries: lorrySpots(at, out, Math.min(6, Math.round(n / 7)), taken) };
+  const middle = heart(at, taken, reach);
+  if (middle) add(streetPitches(middle, taken, WHOLE, FINE), n);
+  if (out.length < ENOUGH) add(yardPitches(middle || at, taken), n);
+  return { pitches: out, closed: closedLines(out.filter(p => p.street)), lorries: lorrySpots(middle || at, out, Math.min(6, Math.round(n / 7)), taken) };
 }
 
 /** Places at the kerb where the lorries of the traders wait until the evening, at most n, clear of the road, the stalls and each other */
