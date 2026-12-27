@@ -1,3 +1,4 @@
+import { STATIONS as paintStations } from './station-paint.js';
 import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
 import { paintHill } from './hill-paint.js';
 import { roofGear } from './roof-gear.js';
@@ -11,7 +12,7 @@ import {paintKey} from '../traffic-ext/paint-key.js';
 import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
 import {junctionMark,roadMarkings} from './road-markings.js';
 import {busWords} from './bus-words.js';
-import {stripeSignature,setPaint,deckPaint,neighbourCrossings,entrances,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
+import {stripeSignature,stationSignature,setPaint,deckPaint,neighbourCrossings,entrances,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckFrame, deckTop, joinDeck, joinHeights } from './han-ramps.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
@@ -532,6 +533,12 @@ export function mk(I, b, h) {
   };
   // Replace the transfer list entries along with the painted arrays.
   // Sidewalk views are taken by the worker after this step.
+  // Surveyed station arms rely on the complete, ordered stop and crossing
+  // tables. Stale fits fall back to the normal ground overlay.
+  f.stationPaint = (ch,hd) => {
+    const fit=paintStations[ch.tx+','+ch.tz];
+    return !!(fit?.connector || fit?.through) && stationSignature(ch,hd)===fit.sig;
+  };
   f.xw = mappedThrough;
   f.r = (i,n,y) => {
     // Ground ribbons include raised sidewalks. Bridge decks pass a height
