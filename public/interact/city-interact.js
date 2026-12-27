@@ -1522,7 +1522,7 @@ export async function createCityInteract(g) {
     } else if (c && !warmKinds.has(J.rooms[c.sk])) {
       const kind = J.rooms[c.sk]; warmKinds.add(kind); warmed = 1;
       idle(async () => {
-        try { const mod = await roomMod; if (!inside && !entering) mod?.buildInterior(g.THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, hour: hourNow(), real: true }).dispose(); } catch {}
+        try { const mod = await roomMod; await mod?.ready?.(kind); if (!inside && !entering) mod?.buildInterior(g.THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, hour: hourNow(), real: true }).dispose(); } catch {}
         warmed = 2;
       });
     }
@@ -1561,6 +1561,7 @@ export async function createCityInteract(g) {
     st.seat = control; prompt.style.display = 'none'; lastPh = null;
     const walked = door.approach(at);
     const [mod, spm] = await Promise.all([roomMod ||= import(new URL('interact/interiors.js', D.baseURI).href + retry), real ? loadPeople() : null, indoor()]);
+    await Promise.race([mod.ready?.(J.rooms[c.sk]), new Promise(f => setTimeout(f, 2500))]);   // chairs and breads from a file; the room does without them
     // A body swap, boarded bus or teleport can precede the first lazy import.
     const gone = () => entering !== mine || mine.cancel || st.mode !== 'walk' || st.home?.active || g.traffic?.()?.riding ||
       hypot(st.pos.x - mine.x, st.pos.z - mine.z) > 7; // entering !== mine: called off on the waiting screen
@@ -1631,7 +1632,7 @@ export async function createCityInteract(g) {
     // Outside this picture the game sees the street: what it leaves out as unseen has to be unseen through the windows
     if (outlook) { st.window = outlook.seen; g.scene.userData.outlook = outlook; } // people/levels.js, npc/npc.js
     const hw = room.W / 2 - 0.35, hd = room.D / 2 - 0.35;
-    let streetElapsed = 0, windowT = 0;
+    let windowT = 0;
     // The clerk asks customers not to come behind the counter. Whoever already is there can walk out.
     const staffSide = (x, z) => tillFor?.room === room && !!till?.behind(x, z) && !till.behind(lx, lz) && (till.told(), true);
     const hit = (x, z) => Math.abs(x) > hw || Math.abs(z) > hd || room.solid.some(([a, b, c2, d2]) => x > a - 0.3 && x < c2 + 0.3 && z > b - 0.3 && z < d2 + 0.3) || staffSide(x, z);
@@ -1642,10 +1643,6 @@ export async function createCityInteract(g) {
     inside = {
       c, room, people, at, outlook, arrival, scene: rs, layer: mod.LAYER, street: ent, tab: [], pending: 0, cw: room.counter.length ? [ox + room.counter[0], oz + room.counter[1]] : null,
       tick(dt) {
-        if (room.setStreetHour && (streetElapsed += dt || 1/60) >= 1) {
-          streetElapsed = 0;
-          room.setStreetHour(hourNow(), g.weather?.());
-        }
         if ((windowT += dt || 1/60) >= 2) { windowT = 0; if (street.mesh) { street.keep(lookout, hourNow(), sky(), mask).catch(() => {}); } }
         if (people) {
           const o = room.group.position, sx = seatAt ? seatAt.x - o.x : lx, sz = seatAt ? seatAt.z - o.z : lz;
