@@ -64,13 +64,16 @@ export async function loadPage(hash, signal, assetUrl) {
   return rows;
 }
 
-const distance = (row, pos) => Math.hypot(row[1] - pos.x, row[2] - pos.z);
+// Most labels contain only syllables and simple ASCII punctuation. Keep
+// the full Unicode control and format checks for every other spelling.
+const ordinary = /^[가-힣A-Za-z0-9 ().,_-]+$/;
+const unsafe = /[<>\p{Cc}\p{Cf}]/u;
 const limit = 14;
 
 function validate(row, sources, kind) {
   if (!Array.isArray(row)) throw Error('Invalid regional destination');
-  const [name, x, z, type] = row;
-  if (typeof name !== 'string' || !name || name.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(name) ||
+  const name = row[0], x = row[1], z = row[2], type = row[3];
+  if (typeof name !== 'string' || !name || name.length > 100 || (!ordinary.test(name) && unsafe.test(name)) ||
       !Number.isFinite(x) || !Number.isFinite(z) || !Object.hasOwn(sources, type) ||
       (kind && type !== kind)) throw Error('Invalid regional destination');
 }
@@ -133,7 +136,14 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
         if (!nameKey.startsWith(prefix)) break;
         if (nameKey !== prefix) penalty = 1e6;
       }
-      accept(best, row, distance(row, pos) + penalty);
+      // Either axis alone can rule a point out. Keep hypot for contenders:
+      // bookmarks and stable tie order use the original unrounded score.
+      const dx = row[1] - pos.x, dz = row[2] - pos.z;
+      if (best.length === limit) {
+        const worst = best[limit - 1].score;
+        if (Math.abs(dx) >= worst || Math.abs(dz) >= worst) continue;
+      }
+      accept(best, row, Math.hypot(dx, dz) + penalty);
     }
   }
   return { rows: best.map(r => r.row), partial, count };

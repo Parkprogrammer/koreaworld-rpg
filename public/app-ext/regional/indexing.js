@@ -5,8 +5,12 @@ export const MAX_ROWS = 640;
 export const PAGE_BYTES = 32768;
 export const MAX_PAGES = 3;
 
-export function boxDistance([left, top, right, bottom], { x, z }) {
-  return Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - z, 0, z - bottom));
+export function boxDistance(box, { x, z }) {
+  const dx = Math.max(box[0] - x, 0, x - box[2]);
+  const dz = Math.max(box[1] - z, 0, z - box[3]);
+  if (dx === 0) return dz;
+  if (dz === 0) return dx;
+  return Math.hypot(dx, dz);
 }
 
 // Keep one extra bound for the partial-results notice. Walking a large

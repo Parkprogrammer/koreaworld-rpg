@@ -146,3 +146,24 @@ test('network failures and version changes are recoverable', async t => {
   globalThis.fetch = async () => Response.json({ version: 1 });
   assert.deepEqual(await loadIndex(), { version: 1 });
 });
+
+test('validation still rejects hidden controls outside the shortlist and district', async () => {
+  const rows = Array.from({ length: 14 }, (_, i) => ['학교 ' + i, i, 0, 'school', 1]);
+  const index = { nearby: { school: [[0, 0, 1000, 1000, 0]] }, sources: { school: 'local' } };
+  const options = { kind: 'school', pos: { x: 0, z: 0 }, query: '', signal: new AbortController().signal };
+  for (const bad of ['<', '>', '\n', '\x00', '\x85', '\u200d', '\u202e', '\u{e0001}']) {
+    const get = async () => [...rows, ['다른 학교' + bad, 1000, 1000, 'school', 2]];
+    await assert.rejects(lookup(index, options, get), /Invalid regional destination/);
+    await assert.rejects(lookup(index, { ...options, area: 1 }, get), /Invalid regional destination/);
+  }
+});
+
+test('axis bounds preserve equal-distance order and valid mixed-script labels', async () => {
+  const rows = Array.from({ length: 14 }, (_, i) => ['학교-' + i, 3, 4, 'school']);
+  rows.push(['東海·é', 0, -5, 'school'], ['분교(1)', 5, 0, 'school'], ['漢字 별관', 0, 4.999, 'school']);
+  const index = { nearby: { school: [[0, -5, 5, 5, 0]] }, sources: { school: 'local' } };
+  const result = await lookup(index, {
+    kind: 'school', query: '', pos: { x: 0, z: 0 }, signal: new AbortController().signal
+  }, async () => rows);
+  assert.deepEqual(result.rows, [rows.at(-1), ...rows.slice(0, 13)]);
+});
