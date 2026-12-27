@@ -25,6 +25,7 @@ export const THEMES = [
   () => import('./paddy/theme.js'), // the ground of the paddies, and one more draw call among standing crops
   () => import('./animals/theme.js'), // one more draw call near farm animals
   () => import('./birds/theme.js'), // one more draw call near a wintering place, in season
+  () => import('../retreats/theme.js'), // recreational forests, camp sites, hot springs: one more draw call where smoke or steam rises
 ];
 
 const KST = 324e5;
