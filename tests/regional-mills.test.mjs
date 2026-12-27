@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 import { boundaryTowns } from '../scripts/lib/country/town-boundaries.mjs';
-import { collectMills, mills } from '../scripts/regional-services/mills.mjs';
+import { collectLandmarks } from '../scripts/regional-services/shop-landmarks.mjs';
+import { mills } from '../scripts/regional-services/mills.mjs';
 import { decodeSigns } from '../scripts/regional-services/signs.mjs';
 import { categories } from '../public/app-ext/regional/access/nearby.js';
 import { MAX_PAGES, MAX_ROWS, PAGE_BYTES } from '../public/app-ext/regional/indexing.js';
@@ -23,7 +24,7 @@ const select = (input, locate = () => area, groups = new Map()) => [...mills(inp
 test('the common sign reader passes every business to the existing categories unchanged', () => {
   const input = [sign('중앙약국', 2), sign('한빛떡방앗간'), sign('무주정미소', 1), sign('별빛서점', 1)];
   const candidates = [];
-  assert.deepEqual([...collectMills(input, candidates)], input);
+  assert.deepEqual([...collectLandmarks(input, candidates, [])], input);
   assert.deepEqual(candidates, input.slice(1, 3));
   assert.deepEqual(select(candidates).map(s => s.name), ['한빛떡방앗간', '무주정미소']);
 });
