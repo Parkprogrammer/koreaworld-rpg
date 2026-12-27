@@ -10,7 +10,7 @@ const GROUND = JSON.parse(fs.readFileSync(new URL('./yeongju-ground.json', impor
 /** Terrain of one place, read from the running game every 5 m (decimetres). y(x, z) in place metres, 0 at the ground of (ox, oz). */
 export function site(key, ox, oz) {
   const g = GROUND[key], n = g.dm.length / g.w;
-  const abs = (x, z) => { const u = Math.max(0, Math.min(g.w - 1.001, (x - g.x0) / g.step)), v = Math.max(0, Math.min(n - 1.001, (z - g.z0) / g.step)), i = Math.floor(u), j = Math.floor(v), f = u - i, k = v - j, q = (a, b) => g.dm[b * g.w + a] / 10; return (q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - k) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * k; }, grade = key === 'so' ? (x, z) => level(g.x + x, g.z + z, abs(x, z)) : abs;
+  const abs = (x, z) => { const u = Math.max(0, Math.min(g.w - 1.001, (x - g.x0) / g.step)), v = Math.max(0, Math.min(n - 1.001, (z - g.z0) / g.step)), i = Math.floor(u), j = Math.floor(v), f = u - i, k = v - j, q = (a, b) => g.dm[b * g.w + a] / 10; return (q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - k) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * k; }, grade = (x, z) => level(g.x + x, g.z + z, abs(x, z));
   const y0 = grade(ox, oz);
   return { ox, oz, X: g.x + ox, Z: g.z + oz, y0, y: (x, z) => grade(x, z) - y0 };
 }
@@ -81,8 +81,10 @@ export function houses(L, S) {
   };
   return { house, court, pavilion, wall, yard, put };
 }
+/** Floor that climbs from height a at the middle p to height b at the middle q, w wide: [corners, slope] for L.floors, metres of the model. */
+export const ramp = (p, q, w, a, b) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uz = (q[1] - p[1]) / l, n = [-uz * w / 2, ux * w / 2], g = (b - a) / l, r = v => +v.toFixed(5); return [[[p[0] + n[0], 0, p[1] + n[1]], [q[0] + n[0], 0, q[1] + n[1]], [q[0] - n[0], 0, q[1] - n[1]], [p[0] - n[0], 0, p[1] - n[1]]], [r(a), r(g * uz), r(-p[1]), r(g * ux), r(-p[0])]]; };
 /** Collision and floors of a finished place for landmarks-meta.json. */
 export function solids(L) {
   const r = v => +v.toFixed(2), f = P => P.map(q => [r(q[0]), r(q[2] ?? q[1])]);
-  return { coll: [...(L.solid ?? []).map(([P, h]) => ({ pts: f(P), h: r(P[0][1] + h) })), ...(L.walls ?? []).concat(L.posts ?? []).map(([P, h]) => ({ pts: f(P), h: r(h) }))], plat: (L.floors ?? []).map(([P, h]) => ({ pts: f(P), h: r(h) })) };
+  return { coll: [...(L.solid ?? []).map(([P, h]) => ({ pts: f(P), h: r(P[0][1] + h) })), ...(L.walls ?? []).concat(L.posts ?? []).map(([P, h]) => ({ pts: f(P), h: r(h) }))], plat: (L.floors ?? []).map(([P, h]) => ({ pts: f(P), ...(Array.isArray(h) ? { slope: h } : { h: r(h) }) })) };
 }

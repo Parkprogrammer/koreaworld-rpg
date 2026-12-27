@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3408,
-  "layer2Assets": 3303,
+  "totalAssets": 3410,
+  "layer2Assets": 3305,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -70324,6 +70324,35 @@
       "tris": 39118
     },
     {
+      "path": "models/heroes/yeongju-buseoksa-halls.glb",
+      "watermarkId": "models/heroes/yeongju-buseoksa-halls.glb",
+      "sha256": "15a4b5d1b36fd06427216b87f970e54e7c25b4db71e724316d809965bc0a650a",
+      "bytes": 413700,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1847,
+      "matchedBits": 1790,
+      "matchRate": 0.969139,
+      "zScore": 40.3241,
+      "tris": 11260,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/yeongju-buseoksa-muryangsujeon.glb",
       "watermarkId": "models/heroes/yeongju-buseoksa-muryangsujeon.glb",
       "sha256": "4967c1390169b4f87f75eb1c154815c631606cc94489ce31e13ac323cfa615b4",
@@ -70354,18 +70383,47 @@
       "tris": 3660
     },
     {
+      "path": "models/heroes/yeongju-seonbichon-okgye.glb",
+      "watermarkId": "models/heroes/yeongju-seonbichon-okgye.glb",
+      "sha256": "e64b38b24aa6c96c42aa24a939752ab5d21c9529f184d137c70ad35a96fc0a04",
+      "bytes": 229420,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 628,
+      "matchedBits": 603,
+      "matchRate": 0.960191,
+      "zScore": 23.0647,
+      "tris": 6302,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/yeongju-seonbichon-outer.glb",
       "watermarkId": "models/heroes/yeongju-seonbichon-outer.glb",
-      "sha256": "43e453bc34f82c88f71ee7256f88bdb162edf1951adb2757f70c2967fe1f35b9",
+      "sha256": "a20875c51ae32c443fb914318d10260d19109bfba1bdc3c7f3ea4226c6a0d541",
       "bytes": 732480,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3519,
-      "matchedBits": 3448,
-      "matchRate": 0.979824,
-      "zScore": 56.9274,
+      "geomBits": 3536,
+      "matchedBits": 3465,
+      "matchRate": 0.979921,
+      "zScore": 57.0763,
       "tris": 20316,
       "quantTransforms": [
         {
@@ -70516,17 +70574,17 @@
     {
       "path": "models/heroes/yeongju-station-link.glb",
       "watermarkId": "models/heroes/yeongju-station-link.glb",
-      "sha256": "4e4e58783793a9e6d8d8341e3124a6743db54cbda6fd611542276bf78a1df7de",
-      "bytes": 225560,
+      "sha256": "5dffd28edabcbe5e76c365405483913fb30a82d61160ac8a444c2ac4c3858129",
+      "bytes": 239268,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1108,
-      "matchedBits": 922,
-      "matchRate": 0.83213,
-      "zScore": 22.111,
-      "tris": 6532,
+      "geomBits": 1135,
+      "matchedBits": 937,
+      "matchRate": 0.825551,
+      "zScore": 21.9354,
+      "tris": 6902,
       "quantTransforms": [
         {
           "s": [

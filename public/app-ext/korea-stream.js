@@ -1247,7 +1247,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       const addZ = (i, fn) => { for (const f of rd(K[i])) { const zk = f.type === 3 && fn(f.props.class, f.props); if (zk) for (const r of f.rings) if (rArea(r) > 0) { const pr = proj(r, f.extent, 1); if (pr) z0.push({ zk, ...pr }); } } };
       addZ(4, c => luR.find(([re]) => re.test(c))?.[1] || 0);
       addZ(5, (c, P) => C.lcs?.[P[K[16]]] || C.lc?.[c] || 0);
-      addZ(6, () => 2);
+      addZ(6, c => /^(?:national_park|nature_reserve|protected_area)$/.test(c) ? 0 : 2); // the border of a national park is a legal line round whole mountains, not a lawn: the satellite cover stays
       for (const f of rd(K[7])) {
         const P = f.props, nm = f.type === 1 && f.rings.length && (P[K[15]] || P.name); if (!nm || nm.length < 2) continue;
         const r = f.rings[0], [wx, wz] = toXZ(t2la(my + r[1] / f.extent, 14), t2lo(mx + r[0] / f.extent, 14));
@@ -1873,7 +1873,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     if (tz > 430) { const g = await import('../nature/jeju-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // rocks of Jeju the 30 m elevation model smooths away
     if (tz > 463 && tz < 469) { const g = await import('../nature/halla-ground.js').catch(() => null), d = g?.near(tx, tz) && await g.load(); if (d) g.paint(d, x0, z0, n, cell, heights, cover); } // the summit of Hallasan: crater lake, bare walls, no tall wood above the firs
     if (tx === 144 || tx === 145) { const g = await import('../nature/museom-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // the sand bed of the Naeseongcheon round Museom village
-    if (tx === 141 && tz === 71) { const g = await import('../nature/sosu-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights); } // the level court of the Sosu Museum, Yeongju
+    if (tx === 141 && (tz === 70 || tz === 71) || tx === 150 && tz === 63) { const g = await import('../nature/sosu-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights); } // the level court of the Sosu Museum the brook of Seonbichon and a court of Buseoksa, Yeongju
     if (tx === 37 || tx === 38) { const g = await import('../nature/maisan-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // the two rock peaks of Jinan, which it smears
     { const g = await import('./crags.js').catch(() => null), k = g?.place(tx, tz), rock = k && await g.load(k); if (rock) g.paint(rock, x0, z0, n, cell, heights, cover); } // crags of Wolchulsan, Seoraksan and others, seen by satellite
     if (tx > 129 && tx < 133 && tz > -72 && tz < -69) { const g = await import('../nature/ulsan-ground.js').catch(() => null), d = g?.near(tx, tz) && await g.load(); if (d) g.paint(d, x0, z0, n, cell, heights, cover); } // Ulsanbawi, after the crags: its own surface

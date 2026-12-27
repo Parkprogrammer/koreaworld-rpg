@@ -12,6 +12,8 @@ export const MODELS = {
   'station-branch-yeongju': 'yeongju-station',
   'yeongju-station-link': 'yeongju-link',
   'yeongju-seonbichon-outer': 'seonbichon-outer',
+  'yeongju-seonbichon-okgye': 'okgye',
+  'yeongju-buseoksa-halls': 'buseoksa',
   'yeongju-sosuseowon-yard': 'sosu-yard',
   'yeongju-sosu-museum': 'sosu-museum',
   'folk-yeongju-museom-houses': 'museom-houses',
