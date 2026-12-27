@@ -22,9 +22,12 @@ export const THEMES = [
   () => import('./roadside/index.js'),
   () => import('./stream/index.js'),
   () => import('./town/index.js'),
-  () => import('./paddy/theme.js'), // the ground of the paddies, and one more draw call among standing crops
+  () => import('./works/index.js'),
+  () => import('./paddy/theme.js'), // the ground of paddies and dry fields, and one more draw call among standing crops
   () => import('./animals/theme.js'), // one more draw call near farm animals
   () => import('./birds/theme.js'), // one more draw call near a wintering place, in season
+  () => import('./people/theme.js'), // one more draw call near people at work
+  () => import('./sound/theme.js'), // no draw call: what is to be heard
 ];
 
 const KST = 324e5;
