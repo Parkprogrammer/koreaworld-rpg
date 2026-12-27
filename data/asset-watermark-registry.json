@@ -70443,17 +70443,17 @@
     {
       "path": "models/heroes/yeongju-sosu-museum.glb",
       "watermarkId": "models/heroes/yeongju-sosu-museum.glb",
-      "sha256": "ce79c66a40765164a9053e7fd9efb7629d1c18ce46740631bca835f1a97293dc",
-      "bytes": 88100,
+      "sha256": "0a908dad147eade9f612b2fc55a275cf3a723c6ecb12304791048dd5d1fe4d69",
+      "bytes": 113940,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 386,
-      "matchedBits": 341,
-      "matchRate": 0.88342,
-      "zScore": 15.066,
-      "tris": 2380,
+      "geomBits": 469,
+      "matchedBits": 413,
+      "matchRate": 0.880597,
+      "zScore": 16.4847,
+      "tris": 3060,
       "quantTransforms": [
         {
           "s": [

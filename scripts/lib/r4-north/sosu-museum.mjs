@@ -38,6 +38,11 @@ export function build() {
   const W = fr(203.2, 9.5, -E[0], -E[1]); block(W, 16.5, 4.4, 6.6, WHITE); band(W, -15.5, 15.5, 3.7, 5.9, 4.4, 15); band(W, -15.5, 15.5, .3, 2.6, 4.4, 15);
   const N = fr(190.6, -5.6, K[0], K[1]); block(N, 12.6, 3, 6, WHITE); band(N, -11.8, 3, .2, 3.2, 3, 7); F2(N);
   function F2(F) { F.box(b, -12, 12, 3.3, 3.6, 3, 5, 0xd4d3ce, { bottom: true }); }
+  // Backs, seen from Seonbichon and from the stream: plain rows of windows (estimate).
+  band(fr(190.6, -5.6, -K[0], -K[1]), -11.6, 11.6, 3.6, 5.2, 3, 9); band(fr(190.6, -5.6, -K[0], -K[1]), -11.6, 11.6, .5, 2.2, 3, 9);
+  band(fr(163.6, 17.4, -K[0], -K[1]), -9.5, 9.5, 3.8, 6.2, 22.6, 7); band(fr(163.6, 17.4, -K[0], -K[1]), -9.5, 9.5, .3, 2.4, 22.6, 7);
+  band(fr(163.6, 17.4, -E[0], -E[1]), -21, 21, 3.8, 6.2, 11, 15); band(fr(163.6, 17.4, -E[0], -E[1]), -21, 21, .3, 2.4, 11, 15);
+  band(fr(203.2, 9.5, -K[0], -K[1]), -3.4, 3.4, 3.7, 5.9, 16.5, 3); band(fr(203.2, 9.5, ...E), -15.5, 6, 3.7, 5.9, 4.4, 10);
   // Heunggyeongnu: a timber hall on round concrete posts.
   { const y = 4.1, H = fr(201.6, 35.6, -E[0], -E[1]), F = fr(201.6, 35.6, -E[0], -E[1], FL + y + .35), u = 5.6, v = 4.9;
     for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) if (i % 4 === 0 || j % 3 === 0) { const s = -6.2 + 3.1 * i, t = -5.5 + 11 / 3 * j; H.box(b, s - .27, s + .27, -4, y - .3, t - .27, t + .27, POST, { top: false }); solid.push([[[-.3, -.3], [.3, -.3], [.3, .3], [-.3, .3]].map(([p, q]) => H.p(s + p, 0, t + q)), FL + y]); }
