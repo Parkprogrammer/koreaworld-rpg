@@ -258,6 +258,8 @@ export function createOnline(g) {
       e.down = mode === 'w' && car === 'down'; if (e.down) car = '';
       // 'mwdt...': 근무 중이다 (jobs/roles.js packDuty). 이것도 장소가 아니다
       e.duty = mode === 'w' && /^dt[a-z][012]/.test(car) ? car : ''; if (e.duty) car = '';
+      // 'mwml...': in the MILES exercise (visit/reserve/miles-rules.js pack). Not a place either
+      e.miles = mode === 'w' && /^ml[0-9a-j][0-7]/.test(car) ? car : ''; if (e.miles) car = '';
       const room = mode === 'w' ? car : '';
       e.flight = mode === 'a' && car.startsWith('jet') ? car : '';
       if (e.flight) car = 'airliner';
@@ -314,7 +316,7 @@ export function createOnline(g) {
     const ry = p.y - yb * YB; if (ry > 950 || ry < -150) yb = clamp(Math.floor((p.y + 100) / YB), 0, 40);
     const m = ride ? 'p' : st.mode === 'drive' ? (isAircraft?.() ? 'a' : 'd') : st.mode === 'fly' ? 'f' : 'w';
     const av = globalThis.__game?.avatar, vt = av?.status === 'ready' && (av.onlineToken?.() || av.tok?.()) || '', more = av?.realistic && vt[0] === 'v' && turnOf(performance.now()) ? myExtra(av) : '';   // 세 번째 토큰: 내 꾸민 외형
-    return ['c' + (cx + 100) + 'x' + (cz + 100) + 'y' + yb, 'm' + m + (m === 'd' || m === 'a' ? plainId(st.airPilot?.net.room || st.car?.id) : p.room || (m === 'w' && globalThis.__koopCasualties?.of('player') ? 'down' : m === 'w' && globalThis.__koopDuty?.token || '')), ...(more ? [more] : vt ? [vt] : [])];
+    return ['c' + (cx + 100) + 'x' + (cz + 100) + 'y' + yb, 'm' + m + (m === 'd' || m === 'a' ? plainId(st.airPilot?.net.room || st.car?.id) : p.room || (m === 'w' && globalThis.__koopCasualties?.of('player') ? 'down' : m === 'w' && (globalThis.__koopMiles?.token || globalThis.__koopDuty?.token) || '')), ...(more ? [more] : vt ? [vt] : [])];
   }
   function publish(dt, force) {
     if (state !== 'online') return;
@@ -734,6 +736,7 @@ export function createOnline(g) {
     // 27차 비평: 연결 중(conn)에 벌써 시계가 실제 시각으로 바뀌어 깃든 시민의 하루가 건너뛰어졌다. 실제로 방에 들어간 뒤부터 나갈 때까지만 (다시 붙는 중은 포함)
     atHome: () => { const list = []; for (const e of peers.values()) if (e.has && isHome(e.room)) list.push({ id: e.room, name: e.name, x: e.tx, z: e.tz }); return list; },
     duties: () => [...peers.values()].filter(e => e.duty).map(e => ({ name: e.name, text: e.duty })),
+    miles: () => [...peers.values()].filter(e => e.miles && e.has).map(e => ({ id: e.id, name: e.name, text: e.miles, x: e.x, y: e.y, z: e.z, yaw: e.yaw, speed: Math.hypot(e.vx, e.vz), acts: e.av?.acts, at: e.root })),
     get inSession() { return joined && state !== 'offline'; },
     status: () => ({ state, room: roomKey, count: state === 'online' ? peers.size + 1 : 0, endpoint: SERVER, id: myId, name: myName }),
     _onState: onState, _encode: () => ({ look: myLook(), cx, cz, yb }),

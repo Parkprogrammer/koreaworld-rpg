@@ -373,6 +373,8 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye }
   if (street) ownLook(look, props, { id, sex, years, job, bw: p.bw });
   if (street && season && !gear) outdoors(look, props, { id, sex, years, job, temp: Number.isFinite(temp) ? temp : USUAL[season], wet });
   if (gear) roleProps(gear, props);
+  // things put on over whatever is worn, a helmet instead of the hat: ['helmet-miles #2f6fd0', ...]
+  for (const x of (gear?.over || []).map(named)) { if (/^helmet/.test(x.name)) for (const [k, v] of props) if (k === 'hat' || /hat|cap|helmet|beanie|beret/.test(v?.name || '')) props.delete(k); props.set(x.name, x); }
   look.props = [...props.values()];
   return look;
 }
