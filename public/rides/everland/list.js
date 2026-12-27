@@ -2,6 +2,7 @@
 import { TENTS, TOPSPIN } from './sizes.js';
 import { TURNING } from './turning.js';
 import { WAYS, partOf } from './ways.js';
+import { TOURS } from './tours.js';
 
 export const RIDES = [
   { name: '롤링 엑스 트레인', kinds: ['xtrain'], gate: [-4, 27], r: 13 }, { name: 'T익스프레스', kinds: ['texpress'], gate: [69, 19], r: 17 }, { name: '레이싱 코스터', kinds: ['racing'], gate: [-22, 6], r: 9 },
@@ -10,6 +11,7 @@ export const RIDES = [
   { name: '더블 락스핀', kinds: ['topspin'], gate: TOPSPIN.at, r: 15 }, { name: '콜럼버스 대탐험', kinds: ['ship', 'ship2'], gate: [2.3, -5], r: 18 },
   ...['로보트카', '피터팬', '회전컵', '비행기', '스카이댄싱'].map((name, k) => ({ name, kinds: ['tent' + k], gate: TENTS[k].slice(0, 2), r: TENTS[k][2] + 1 })),
   { name: '메가스톰', kinds: ['boatstorm', 'boatstorm#1'], gate: [25, 46], r: 11, bay: true }, { name: '타워 래프트', kinds: ['boatraft'], gate: [-12, -3], r: 7, bay: true }, { name: '타워 부메랑고', kinds: ['boatgo'], gate: [-5, 4], r: 7, bay: true }, { name: '아쿠아루프', kinds: ['boatloop'], gate: [-31.5, 7], r: 8, bay: true },
+  ...TOURS,
 ];
 export const KINDS = RIDES.flatMap(r => r.kinds);
 export const base = kind => kind.split('#')[0], runOf = kind => +(kind.split('#')[1] || 0);

@@ -9,7 +9,7 @@ export function createMesh(THREE, file, from, [X, Y, Z]) {
   const bones = parts.map(() => { const b = new THREE.Object3D(); b.isBone = true; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; });
   mesh.name = 'everland-rides'; mesh.position.set(X, Y, Z); mesh.updateMatrixWorld(true); mesh.matrixAutoUpdate = false; mesh.castShadow = mesh.receiveShadow = true;
   mesh.bindMode = 'detached'; mesh.bind(new THREE.Skeleton(bones, parts.map(() => new THREE.Matrix4())), new THREE.Matrix4());
-  const mid = Object.values(from).reduce((a, p) => a.map((v, i) => v + p[i] / Object.keys(from).length), [0, 0, 0]), round = max(...Object.values(from).map(p => hypot(...p.map((v, i) => v - mid[i])))) + 190;
+  const mid = Object.values(from).reduce((a, p) => a.map((v, i) => v + p[i] / Object.keys(from).length), [0, 0, 0]), round = max(...Object.values(from).map(p => hypot(...p.map((v, i) => v - mid[i])))) + 260;
   geo.boundingSphere = mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(...mid), round); mesh.computeBoundingSphere = () => {}; mesh.visible = false;
 
   const names = Object.fromEntries(parts.map((p, i) => [p.name, i])), V = new THREE.Vector3(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), NONE = new THREE.Vector3(.001, .001, .001);
