@@ -4,6 +4,8 @@ import {scanSeconds,beltSeconds} from './checkpoint.js';
 import {cabinLength,aisle} from './cabin.js';
 import {clock,schedule,departure,passengerTrip,itinerary,flightRoom,terminalSlot} from './service.js';
 import {local, point} from './layout.js';
+import {showArrivalGuide} from './arrival-guide.js';
+import {regionalCheckIn} from './check-in.js';
 
 // Coordinates relative to the public door. The A321 model faces +Z.
 // Its first left door is 5.3 m aft of the nose, with a 3.4 m sill.
@@ -66,7 +68,9 @@ function occupants(field,t) {
 export function boarding(field,stands,ready,detach,time=clock) {
   let inside, ticket, flight, passenger, reservation, run, pilot, left=null;
   let screened=false,checking=0,arrival=false;
-  const current=t=>schedule(field,t,time.now());
+  const current=(t,ms=time.now())=>schedule(field,t,ms);
+  const checkIn=regionalCheckIn();
+  const seatLabel=(t,st)=>t.hub?st.airTrip?.seat:checkIn.seat;
   function cancelPilot() {
     if(passenger?.flightPlan?.phase==='seat')passenger.flightPlan=null;
     pilot?.crew?.cancel();
@@ -107,10 +111,11 @@ export function boarding(field,stands,ready,detach,time=clock) {
     });
     st.airCabin=plan;
     plan.refresh();
-    const printed=t.hub&&st.airTrip?.seat;
+    const printed=seatLabel(t,st);
     if(printed)toast(sign('내 자리는 {0}입니다.').replace('{0}',printed));
   }
   function clear() {
+    checkIn.reset();
     leaveCabin();
     cancelPilot();
     if(passenger)passenger.hallEye=false;
@@ -133,7 +138,6 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(hold<1){p.x=oldX+(p.x-oldX)*hold;p.z=oldZ+(p.z-oldZ)*hold;}
     const [d,k]=local(t,oldX,oldZ), [nx,nz]=local(t,p.x,p.z);
     if(Math.abs(d-t.door)>17 || k<elbow-cabinLength || k>26) {clear();return;}
-    const service=current(t);
     if(!arrival && run && time.now()>=run.at*1000) {
       if(cabin(st)) {
         const stand=inside, booking=run;
@@ -144,7 +148,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
         }
         const seats=st.airCabin;
         // Whoever is still standing takes the seat printed on the boarding pass.
-        const printed=!manual&&t.hub&&!seats?.mine&&chairs.find(s=>s.label===st.airTrip?.seat);
+        const label=!manual&&!seats?.mine&&seatLabel(t,st);
+        const printed=label&&chairs.find(s=>s.label===label);
         if(printed)seats?.choose(printed);
         st.airCabin=null;
         clear();
@@ -177,7 +182,10 @@ export function boarding(field,stands,ready,detach,time=clock) {
       st.airCabin.offer(0,elbow-k);
       return field.y+sill;
     }
-    const open=ready()&&!inside.away&&(arrival||!!run||screened&&service.open);
+    // The bridge latch only needs a fresh departure while approaching
+    // the gate. An occupied cabin already owns its departure.
+    const service=screened&&!arrival&&!run&&Math.min(k,nz)<-13.6?current(t):null;
+    const open=ready()&&!inside.away&&(arrival||!!run||service?.open);
     if(!screened && k<=scanLine+.22 && k>=scanLine-.01 && Math.abs(d-t.door)<1.18) {
       checking+=dt;
       if(checking>=scanSeconds) {
@@ -212,9 +220,17 @@ export function boarding(field,stands,ready,detach,time=clock) {
     // Back at the wall of a big terminal: hub-walk.js takes the next step.
     if(t.hub && z>-18.4){left={t,arrived:arrival,slot:inside.slot};clear();st.hallEye=true;return field.y+t.deck;}
     if(z>scanLine+.8 && screened){screened=false;checking=0;}
-    if(!arrival && z< -16.8 && Math.abs(x)<1.05 && !run && open)run=service;
+    if(!t.hub&&!screened&&!arrival)checkIn.scan(x,z,dt,current,t,toast);
+    if(!arrival && z< -16.8 && Math.abs(x)<1.05 && !run && open){
+      run=service;
+      if(!t.hub)checkIn.validate(run,toast);
+    }
     if(pilot && !cabin(st))cancelPilot();
-    if(z> -16.7){run=undefined;arrival=false;}
+    if(z> -16.7){
+      run=undefined;
+      if(arrival && !t.hub)showArrivalGuide(field.code,toast);
+      arrival=false;
+    }
     if(k>=23 && z<23)st.camPitch=.02;
     if(!arrival && k>elbow+4 && z<=elbow+4)toast(sign('← 왼쪽 기내 입구'));
     if(!arrival && d-t.door>jetX+1 && x<=jetX+1)

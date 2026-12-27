@@ -161,6 +161,10 @@ const {
     // Match the English name and romanized district in either order, even
     // when the nationwide directory arrives after the first query.
     const names = async q => (await mgr.suggest(q)).map(row => row[0]);
+    const yeosu = ['순천만 자연생태관', '순천만 국가정원 동문광장', '순천만국가정원 꿈의다리'];
+    assert.deepEqual(await names('RSU 여행'), yeosu);
+    assert.deepEqual(await names(' rsu  TRIP '), yeosu);
+    assert.equal(teleports.length, 0, 'previewing a regional trail does not move the player');
     assert.deepEqual(await names('Busan Beach'), []);
     map.pool.push(
       { n: '해운대해수욕장', s: '부산광역시', en: 'Haeundae Beach', c: 'p', x: 320000, z: 120000 },

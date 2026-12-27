@@ -1,4 +1,5 @@
 import {checkpoint} from './checkpoint.js';
+import {checkInKiosk,kioskX,kioskZ} from './kiosk.js';
 import {lounge} from './lounge.js';
 import {hallHalf,elbow,jetX,sill,floorAt} from './boarding.js';
 
@@ -38,7 +39,6 @@ export function terminalInterior(stand,{box,pt,label,lightbox,trim,panes,light,s
       const x=side*(2.7+i*.61);
       b(x,6.04,.53,.12,0,sill,i%2?0xaa8966:0xb09376);
     }
-    board(side===1?'01 - 03   수속':'04 - 06   수속',side*5.1,6.14,2.43,3.55,.88);
     b(side*6.75,18.63,8.5,.14,0,4.1,0x6997aa,panes,true);
     b(side*6.75,18.84,8.5,.14,0,3.9,0x8eb8cb,panes);
     for(const i of [2.48,4.6,6.7,8.8,10.91])b(side*i,18.92,.105,.16,0,4,metal);
@@ -108,8 +108,11 @@ export function terminalInterior(stand,{box,pt,label,lightbox,trim,panes,light,s
         }
       }
     }
-    // Two self-service kiosks and the divider at the end of the belt.
-    for(const x of [5.98,7.14]) {
+    // A check-in station at the queue entrance and a bag-drop
+    // terminal at the far end of the belt.
+    checkInKiosk(side,{b,pt:(x,k,y)=>pt(t,d+x,k,y),trim,light,label});
+    {
+      const x=7.14;
       b(side*x,11.35,.79,.68,.12,.18,0x526273);
       b(side*x,11.35,.64,.53,.26,1.47,white);
       b(side*x,11.64,.6,.08,1.12,.59,navy);
@@ -118,12 +121,14 @@ export function terminalInterior(stand,{box,pt,label,lightbox,trim,panes,light,s
       b(side*x,11.72,.6,.32,.98,.07,metal);
       b(side*x,11.624,.33,.06,.81,.065,navy);
     }
-    for(const x of [2.35,4.83]){
+    for(const x of [kioskX,4.83]){
+      const end=x===kioskX?kioskZ-.27:16.44;
       for(const z of [13.64,15.04,16.44]){
+        if(z>end)continue;
         b(side*x,z,.36,.36,.12,.047,0x40515d);
         b(side*x,z,.057,.057,.16,.91,metal);
       }
-      b(side*x,15.04,.031,2.8,.93,.082,navy);
+      b(side*x,(13.64+end)/2,.031,end-13.64,.93,.082,navy);
     }
     // Gate desk fascia, boarding-pass reader and amber lane markers.
     for(let i=0;i<8;i++)b(side*(1.63+i*.17),-14.31,.12,.047,sill+.07,.63,0xae7950);

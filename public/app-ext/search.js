@@ -1,5 +1,6 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 import { airportRows } from '../airports/search.js';
+import { arrivalRows } from '../airports/arrival-guide.js';
 import { queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
 export default function make(__lib) {
 const { getSh, fmt, ldJ, svJ, romanizeKo, matchTok, toChoseong, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide, assetUrl } = __lib;
@@ -149,8 +150,10 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const nearReady = q => q && q.trim() ? near.ensure().then(r => (op && draw(), r)) : Promise.resolve([]);
   const northOf = i => (i.north ??= isNorthKorea(...ll(i[3], i[4])));
   const find = (q, c = tab) => {
-    init();
     q = fold(q);
+    const trail = arrivalRows(q, c);
+    if (trail) return trail;
+    init();
     const matches = [], latin = ltn(q), accepts = prepareQuery(q, latin);
     const opt = { cat: q && queryCategory(q), northQuery: namesNorth(q) };
     const scan = list => { for (const i of list) {
@@ -231,6 +234,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     guide=null;
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
+    // A complete airport itinerary lives locally. Cancel any pending
+    // previous lookup and avoid sending the itinerary to a geocoder.
+    if (arrivalRows(q, tab)) return draw(q);
     map.destinations?.(q);
     nearReady(q);
     !draw(q) && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
@@ -310,6 +316,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   const suggest = async q => {
     if (!q.trim()) return [];
+    const trail = arrivalRows(q, 'a');
+    if (trail) return trail;
     init(); await Promise.all([jp, nearReady(q)]);
     const e = parseExternalMapInput(q);
     return e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : []) : find(q, 'a');
