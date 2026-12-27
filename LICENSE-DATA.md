@@ -37,6 +37,7 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   and protected trees of the Korea Forest Service (end of 2025) with the positions of the national protected tree data set (data.go.kr, no restriction on use), joined by github.com/cirmax82-beep/boho-finder.
   국가유산 위치: 국가유산청 국가유산 목록 Open API. 보호수: 산림청 보호수 지정현황, 공공데이터포털 전국보호수표준데이터(이용허락범위 제한 없음). 설명글과 사진은 쓰지 않았습니다.
 - Regional passenger train times and station list (`data/transit/regional-trains.json`, `public/data/regional-trains.json`, `public/data/small-stations.json`, `public/korea/tt_*.json`): Korail timetable via Mikołaj Kuranowski's GTFS feed
+- Estimated platforms and station buildings of regional stations (rows marked 1 in `public/korea/rw_*.json`, `data/transit/station-buildings.json`): laid beside tracks of OpenStreetMap contributors via Overture Maps, ODbL-1.0
   (https://github.com/MKuranowski/KorailGTFS) and korean-train-stats (https://github.com/Bttlbmb/korean-train-stats), CC BY 4.0, reduced and re-cut into tiles. The routes follow
   OpenStreetMap tracks (`data/transit/korea-rail-tracks.json`, (c) OpenStreetMap contributors, ODbL-1.0).
 - Bus terminal list (`data/bus/terminals/upstream.tsv`, `public/data/bus-terminals/`): places and names (c) OpenStreetMap contributors (ODbL-1.0), taken from

@@ -10,7 +10,9 @@ import * as THREE from 'three';
 
 const ROOT = process.cwd(), PUB = path.join(ROOT, 'public') + '/';
 globalThis.window = globalThis;
-globalThis.document = { baseURI: new URL('../public/', import.meta.url).href };
+// Asan has platforms now, so its departure board draws on a canvas
+const ink = new Proxy({}, { get: () => () => {}, set: () => true });
+globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, createElement: () => ({ getContext: () => ink }) };
 globalThis.fetch = async url => {
   const s = String(url).replace(document.baseURI, '').replace(/^\.?\//, ''), fp = path.join(PUB, s);
   if (!s.includes('://') && fs.existsSync(fp)) { const b = fs.readFileSync(fp); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
@@ -47,11 +49,12 @@ const hs = rw => rw.trains.runs.filter(r => r.hs).length;
 console.log(`[info] high-speed runs: Cheonan-Asan ${hs(A)} of ${A.trains.runs.length}, Cheonan (Gyeongbu line) ${hs(B)}, Donghae ${hs(C)}`);
 assert.ok(hs(A) >= 2 && hs(C) === 0, 'the high-speed line found, not the Yeongdong line');
 console.log('[PASS] 2. high-speed line runs');
+// Half an hour: trains that call at Cheonan-Asan brake for its platforms, so the full speed shows on one that runs through
 const TR = A.trains; TR.reset(); let vmax = 0, onHs = { ktx: 0, other: 0 };
-for (let f = 0; f < 6000; f++) { TR.tick(0.1); for (const t of TR.trains) { if (t.r.hs) { onHs[t.kind === 'ktx' ? 'ktx' : 'other']++; vmax = Math.max(vmax, t.v); } } }
-console.log(`[info] Cheonan-Asan 10 min: on the high-speed line ${onHs.ktx} KTX samples, ${onHs.other} other, top speed ${(vmax * 3.6).toFixed(0)} km/h`);
+for (let f = 0; f < 18000; f++) { TR.tick(0.1); for (const t of TR.trains) { if (t.r.hs) { onHs[t.kind === 'ktx' ? 'ktx' : 'other']++; vmax = Math.max(vmax, t.v); } } }
+console.log(`[info] Cheonan-Asan 30 min: on the high-speed line ${onHs.ktx} KTX samples, ${onHs.other} other, top speed ${(vmax * 3.6).toFixed(0)} km/h`);
 assert.ok(onHs.ktx > 0 && onHs.other === 0 && vmax * 3.6 > 250 && vmax <= HS_V + 1e-6, 'only KTX on the high-speed line, up to 300 km/h');
-const sp = TR.stats.spawned; console.log(`[info] trains in 10 min near Cheonan-Asan: ${JSON.stringify(sp)} (was a train every 15 to 45 s)`);
+const sp = TR.stats.spawned; console.log(`[info] trains in 30 min near Cheonan-Asan: ${JSON.stringify(sp)} (was a train every 15 to 45 s)`);
 assert.ok(sp.ktx + sp.mugunghwa + sp.freight <= 20, 'a realistic number of trains');
 console.log('[PASS] 3. KTX at 300 km/h on the high-speed line');
 // 4) 기존선 곡선 제한: 천안 경부선(반경 466 m)에서 열차 머리가 그 자리 제한(4.69 sqrt(R) km/h)을 넘지 않음
