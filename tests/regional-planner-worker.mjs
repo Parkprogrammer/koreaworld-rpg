@@ -78,6 +78,27 @@ try {
   }
   assert.equal(stops, 1);
 
+  // Variants from two operators at a shared stop would look identical if
+  // the worker lost their owner or the source of the stop order.
+  const joined = {
+    ...pack, id: 'town',
+    routes: [
+      { areaId: 'town', stops: [0, 1], offsets: [0, 6], departures: [400] },
+      { areaId: 'town', stops: [0, 1], offsets: [0, 5], departures: [410] },
+      { areaId: 'county', stops: [0, 1], offsets: [0, 4], departures: [418] },
+      { areaId: 'town', stops: [0, 1], offsets: [0, 4], departures: [419], orderEstimated: true },
+      { areaId: 'county', stops: [1, 3], offsets: [0, 9], departures: [425] }
+    ]
+  };
+  const trip = createPlanner(joined).plan(0, 3, 398);
+  assert.deepEqual(trip.legs.map(l => l.depart), [410, 425]);
+  const transfer = createSearch(joined, { plan() { throw new Error('unexpected fallback'); } });
+  try {
+    assert.deepEqual(await transfer.plan(0, 3, 398), trip);
+  } finally {
+    transfer.dispose();
+  }
+
   for (const unsupported of [
     undefined,
     class { constructor() { throw new Error('blocked'); } },

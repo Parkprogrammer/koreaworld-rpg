@@ -62,14 +62,74 @@ function delayFeeders(legs, services, query) {
   }
 }
 
-function itinerary(label, services, query) {
+// A second line can serve both platforms much later than the last feasible
+// run of the original feeder. Only inspect departures indexed at this curb.
+// A shared stop is not permission to change the saved municipal owner.
+function alternateFeeder(routes, services, index, query, leg, deadline, shift) {
+  const original = services[leg.route];
+  const published = !originEstimated(original, leg.depart - original.elapsed[leg.start]);
+  const duration = leg.arrive - leg.depart;
+  const area = routes[leg.route].areaId;
+  let choice;
+  for (let k = index.begin[leg.from]; k < index.begin[leg.from + 1]; k++) {
+    const route = index.line[k], start = index.position[k];
+    if (!shift && route === leg.route && start === leg.start) continue;
+    if (routes[route].areaId !== area) continue;
+    if (!routes[leg.route].orderEstimated && routes[route].orderEstimated) continue;
+    const service = services[route];
+    if (!original.travelEstimated && service.travelEstimated) continue;
+    const end = routes[route].stops.indexOf(leg.to, start + 1);
+    if (end < 0) continue;
+    const elapsed = service.elapsed[end] - service.elapsed[start];
+    if (elapsed > duration || deadline - elapsed <= (choice?.depart ?? leg.depart)) continue;
+    const origin = latestOrigin(service, end, deadline, query);
+    const arrive = origin + service.elapsed[end], depart = arrive - elapsed;
+    if (depart <= (choice?.depart ?? leg.depart) || arrive < leg.arrive + shift) continue;
+    const inferred = originEstimated(service, origin);
+    if (published && inferred) continue;
+    choice = { ...leg, route, start, end, depart, arrive, estimated: inferred || service.travelEstimated };
+  }
+  return choice;
+}
+
+// Keep the original same-line itinerary as a fallback. Work backwards
+// from the last connection. Every minute added to the onward departure
+// must also be saved upstream; otherwise the wait just moves to an earlier
+// interchange. Only publish replacements after the entire prefix fits.
+function improveFeeders(legs, routes, services, index, query) {
+  let changes, shift = 0;
+  for (let i = legs.length - 1; i > 0;) {
+    const onward = legs[i--];
+    const walk = legs[i].type === 'walk' ? legs[i--] : null;
+    if (i < 0) break;
+    const leg = legs[i];
+    const deadline = onward.depart - CHANGE_MINUTES - (walk ? walk.arrive - walk.depart : 0);
+    let candidate = alternateFeeder(routes, services, index, query, leg, deadline + shift, shift);
+    if (!candidate && shift) {
+      changes = null;
+      candidate = alternateFeeder(routes, services, index, query, leg, deadline, 0);
+    }
+    shift = 0;
+    if (!candidate) continue;
+    shift = candidate.depart - leg.depart;
+    changes ??= legs.slice();
+    changes[i] = candidate;
+    if (walk) {
+      changes[i + 1] = { ...walk, depart: candidate.arrive, arrive: candidate.arrive + (walk.arrive - walk.depart) };
+    }
+  }
+  return changes || legs;
+}
+
+function itinerary(label, services, query, routes, index) {
   if (!label) return empty('unreachable');
   if (!Number.isFinite(label.arrive)) return empty('ended');
   const legs = [];
   for (let p = label; p.leg; p = p.previous) legs.push(p.leg);
   legs.reverse();
   delayFeeders(legs, services, query);
-  return { status: 'ok', legs, arrive: label.arrive, estimated: legs.some(leg => leg.estimated) };
+  const trip = improveFeeders(legs, routes, services, index, query);
+  return { status: 'ok', legs: trip, arrive: label.arrive, estimated: trip.some(leg => leg.estimated) };
 }
 
 // A missing label is unreachable. Infinity means the route exists but has
@@ -184,7 +244,7 @@ export function createPlanner(pack) {
     if (continuing && (!validTime(transferArrival) || transferArrival > minute)) return empty('invalid');
     const query = Math.ceil(minute);
     const seed = { arrive: continuing ? Math.ceil(transferArrival) : query };
-    if (from === to) return itinerary(seed, services, query);
+    if (from === to) return itinerary(seed, services, query, routes, index);
     const best = new Map([[from, seed]]);
     let frontier = new Map(best);
     if (continuing) {
@@ -201,7 +261,7 @@ export function createPlanner(pack) {
       walk ??= createWalkIndex(stops);
       frontier = interchange(improved, best, to, walk, index);
     }
-    return itinerary(best.get(to), services, query);
+    return itinerary(best.get(to), services, query, routes, index);
   }
 
   // Offsets are read-only by convention. Position, not stop ID, identifies a

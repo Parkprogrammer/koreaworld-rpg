@@ -1,6 +1,8 @@
 // Independent enumeration of service-day runs, including trips which
 // originate before midnight, loose connections and estimates at a transfer.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { withCalendar } from '../public/phone/transit/calendar.js';
 import { createPlanner, CHANGE_MINUTES } from '../public/app-ext/regional-transit/planner.js';
 
 const stops = [0, 1000, 1100, 2000, 3000, 3008, 4000, 5000].map(m =>
@@ -57,6 +59,81 @@ const line = (stops, departures, offsets, extra = {}) => ({ stops, departures, o
   assert.equal(planner.board(1, 1259)[0].ended, true);
   assert.equal(planner.board(1, 1260)[0].depart, 1459);
   assert.equal(planner.board(1, 1460)[0].ended, true);
+}
+
+{
+  // Boeun: line 331 reaches the same bay as 950 in time for line 214.
+  // The snapshot estimates timing for all three services.
+  const file = new URL('../public/data/regional-transit/kr-chungcheong-boeun.json', import.meta.url);
+  const pack = withCalendar(JSON.parse(readFileSync(file)), { yesterday: 0, today: 1, tomorrow: 2 });
+  const planner = createPlanner(pack);
+  const journey = planner.plan(17, 121, 375);
+  assert.deepEqual(journey.legs.map(l => [pack.routes[l.route].id, l.start, l.end, l.depart, l.arrive]), [
+    ['boeun-guess-331', 56, 60, 536, 543], ['boeun-guess-214', 0, 48, 600, 695]
+  ]);
+  assert.ok(journey.estimated);
+  const [feeder, onward] = journey.legs;
+  assert.equal(feeder.to, onward.from);
+  assert.equal(pack.stops[feeder.to].name, '보은시외버스터미널');
+  const direct = planner.plan(17, feeder.to, 375);
+  assert.equal(direct.arrive, 450, 'direct passengers still take the earliest feeder');
+  assert.equal(feeder.depart - direct.legs[0].depart, 109);
+}
+
+{
+  // Two operators share both physical stops. Changing area would also
+  // change the agency-scoped ID restored at a saved transfer.
+  const area = { areaId: 'a' };
+  const routes = [
+    line([0, 1], [360], [0, 12], area),
+    line([2, 3], [432], [0, 10], { areaId: 'b' }),
+    line([5, 0, 6, 0, 1], [397], [0, 5, 11, 21, 29], area),
+    line([0, 1], [424], [0, 4], { areaId: 'b' }),
+    line([0, 1], [420], [0, 8], { ...area, departuresEstimated: true }),
+    line([0, 1], [421], [0, 7], { ...area, offsetsEstimated: true }),
+    line([0, 1], [422], [0, 6], { ...area, orderEstimated: true }),
+    line([0, 1], [425], [0, 4], area) // misses the walk plus change by a minute
+  ];
+  const planner = createPlanner({ stops, routes });
+  const [bus, walk, next] = planner.plan(0, 3, 350).legs;
+  assert.equal(bus.route, 2);
+  assert.deepEqual([bus.start, bus.end], [3, 4], 'board the second visit to the loop stop');
+  assert.deepEqual([bus.depart, bus.arrive, walk.depart, walk.arrive, next.depart], [418, 426, 426, 428, 432]);
+  assert.equal(bus.estimated, false);
+  assert.equal(planner.board(0, 350)[0].route, 0);
+  assert.equal(planner.plan(0, 3, 350, { maxTransfers: 0 }).status, 'unreachable');
+}
+
+{
+  const routes = [
+    line([0, 1], [360], [0, 10]),
+    line([1, 3], [372], [0, 10]),
+    line([3, 7], [470], [0, 10]),
+    line([1, 3], [450], [0, 10]),
+    line([0, 1], [438], [0, 10])
+  ];
+  const times = lines => createPlanner({ stops, routes: lines }).plan(0, 7, 350).legs.map(l => l.depart);
+  assert.deepEqual(times(routes), [438, 450, 470], 'both feeder changes propagate together');
+  assert.deepEqual(times(routes.slice(0, 4)), [360, 372, 470], 'moving a wait upstream saves nothing');
+  const resumed = createPlanner({ stops, routes }).plan(2, 7, 360, { transferArrival: 355 });
+  assert.deepEqual(resumed.legs.map(l => [l.type, l.depart, l.arrive]), [
+    ['walk', 355, 357], ['bus', 450, 460], ['bus', 470, 480]
+  ], 'the confirmed exit walk is charged exactly once');
+}
+
+{
+  const routes = [
+    line([0, 1], [1400], [0, 10], { offsetsEstimated: true }),
+    line([1, 3], [], [0, 12], { nextDepartures: [20] }),
+    line([0, 1], [], [0, 8], { nextDepartures: [9], nextEstimated: true }),
+    line([0, 1], [], [0, 14], { nextDepartures: [3] })
+  ];
+  const first = () => createPlanner({ stops, routes }).plan(0, 3, 1390).legs[0];
+  assert.equal(first().route, 0, 'reject slower rides and uncertain origins even on an estimated leg');
+  routes[2].publishedOrigins = [1449];
+  const leg = first();
+  assert.equal(leg.route, 2);
+  assert.deepEqual([leg.depart, leg.arrive, leg.estimated], [1449, 1457, false]);
 }
 
 // Reference search enumerates every run of every route in every round,

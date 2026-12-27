@@ -21,8 +21,10 @@ function initialize(worker, pack) {
     shifts[k++] = platformX(s);
     shifts[k++] = platformZ(s);
   }
-  const routes = pack.routes.map(({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated, publishedOrigins }) =>
-    ({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated, publishedOrigins }));
+  // A joined pack has exactly two operators. A flag keeps them separate
+  // at shared platforms without sending a city ID on every route.
+  const routes = pack.routes.map(({ areaId, orderEstimated, stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated, publishedOrigins }) =>
+    ({ areaId: areaId !== pack.id, orderEstimated: !!orderEstimated, stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated, publishedOrigins }));
   worker.postMessage({ positions, shifts, routes }, [positions.buffer, shifts.buffer]);
 }
 
