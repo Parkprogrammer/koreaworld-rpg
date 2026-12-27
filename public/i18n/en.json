@@ -1,5 +1,6 @@
 {
   "기차역": "Train stations",
+  "도보 환승": "Walk to transfer",
   "국가유산": "Registered heritage",
   "낚시터 (2017~2020 자료)": "Fishing sites (2017-2020 records)",
   "공중화장실 (2017~2020 자료)": "Public toilets (2017-2020 records)",
@@ -5824,7 +5825,6 @@
   "내일 첫차": "First departure tomorrow",
   "다음 날 첫차부터": "Try next day",
   "더 보기": "Show more",
-  "도보 환승": "Walk to transfer",
   "도착 / 환승": "Arrival / changes",
   "도착지 주변 버스": "Local buses at destination",
   "목적지 경유만": "Only services calling at destination",
