@@ -638,6 +638,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   const _candEdges = [], _sampleOut = new Float64Array(6), terrainPair = new Float64Array(4);
   const headL = new Array(MAX_HEADS), headA = new Uint8Array(MAX_HEADS), headHide = new Uint8Array(MAX_HEADS), headPose = new Float32Array(MAX_HEADS * 4), headArm = new Float32Array(MAX_HEADS).fill(1), _armS = new THREE.Vector3();
   const _sigOut = { veh: 1, ped: 0 }, _probe = { x: 0, z: 0 }, _nearLights = [];
+  let leftCar = null; // the player's car once the player has driven it (update)
   let flT = '', simTime = 0, ridingAgent = null, busTrip = null, lightRefreshT = 0, lastLightPx = NaN, lastLightPz = NaN, lastLightCommit = -1, lastLightNight = -1, activeHeadCount = 0, realSignalsLoaded = 0;
 
   const readySignalGlb = loadGlbGeometries(assetUrl('models/seoul-signal.glb')).then(glb => {
@@ -3823,6 +3824,11 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       if (car) addOb(playerCarPos.x, playerCarPos.y, playerCarPos.z, 2.2, 3, null);
       else if (st?.mode !== 'fly') addOb(px, py, pz, 0.5, 2, null);
     }
+    // The car the player drove and got out of still stands in its lane. It stays the obstacle it was with the player aboard (kind 3),
+    // so the cars behind wait and then pass it: they drove through it at 30 to 40 km/h. Not the car the game itself puts on the
+    // centre line at the start, which nobody has driven: it would hold up its junction from the first frame. A wreck is closed
+    // off and towed (traffic-ext/wrecks.js), a boat lies on the water, a towed or sunk car is far below the road.
+    if (car) leftCar = car; else if (leftCar && leftCar === st.car && st.mode !== 'drive' && !leftCar.wrecked && !leftCar.boat) addOb(leftCar.pos.x, leftCar.pos.y, leftCar.pos.z, 2.2, 3, null);
     if (car && !apP) apLoad();
     if (APM?.on) { if (car) APM.update(dt); else APM.set(false); } else APM?.idle();
     respawnBudget = hold ? 2 : 6;
