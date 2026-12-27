@@ -593,7 +593,7 @@ async function teleport(x, z, prepared = false, options) {
     if (id !== travelId) return false;
     P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); syncP();
   }
-  await ensureLandmarks(); await R.landmarks?.ensureNear?.(P);
+  await ensureLandmarks(); await R.landmarks?.ensureNear?.(P, true);
   landmarks.update(P, camera, clock.elapsedTime); updateHud(1); map.drawMini(st, camera, true);
 }
 // A place that is not on screen yet takes seconds to stream. Show how far along it is instead of a frozen street and then

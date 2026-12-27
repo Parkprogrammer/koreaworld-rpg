@@ -50,7 +50,10 @@ function boom(e,x,y,z,yaw,pitch,fit=createWalkCamera(coll)) {
 // With the camera stationary the delayed walls must invalidate its cache.
 assert.ok(boom(a,-4.4,0,-35,1.03,.28,cached)>6.99);
 let ready=false;
-const pending = sites.ensureNear(a).then(()=>{ready=true;});
+const pending = sites.ensureNear(a, true).then(()=>{ready=true;});
+// Non-arrival callers can still fit terrain and stream meshes while the
+// same individual outline is in flight. Only the arrival waits for it.
+await sites.ensureNear(a);
 await setImmediate();
 assert.ok(!ready && requests===1,'arrival preceded the outline');
 release();

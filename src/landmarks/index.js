@@ -1646,7 +1646,7 @@ export function* landmarkSteps({
     return e.nearPromise;
   }
   // 촬영,텔레포트용: pos 기준 프리페치 반경 안 히어로 메시가 모두 준비될 때까지 대기
-  function ensureNear(pos) {
+  function ensureNear(pos, arrival = false) {
     if (disposed || !pos) return Promise.resolve([]);
     const jobs = [], walls = [];
     for (const e of entries) {
@@ -1655,7 +1655,7 @@ export function* landmarkSteps({
         jobs.push(loadNear(e));
         // Also wait for a separately packed outline at the arrival point.
         // Leave unrelated large files in the wider prefetch ring asynchronous.
-        if (e.collF < 3 && (e.collG || distance < e.r + 12))
+        if (e.collF < 3 && (e.collG || arrival && distance < e.r + 12))
           walls.push(e.collF === 1 ? loadColl(e, performance.now()) : e.collP);
       }
     }
