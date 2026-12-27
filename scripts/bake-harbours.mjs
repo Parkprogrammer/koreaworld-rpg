@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { renderTerrain } from './lib/render-terrain.mjs';
+import { turnClear } from './lib/harbour-turn.mjs';
 import { PORTS } from '../public/harbours/ports.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/harbours/lanes.js'), CHECK = process.argv.includes('--check');
@@ -70,7 +71,13 @@ for (const [id, p] of selected) {
       if (!ok) break;
       for (let r = 0; r <= 420; r += 5) {
         const x = me.x + ox * o + bx * r, z = me.z + oz * o + bz * r; if (!hull(x, z, f)) break;
-        if ((o >= QUAY || r >= 66) && room(x, z) >= TURN) { turns.push({ f, off: o, run: r, x, z, cost: o * 3 + r }); break; }
+        // Test the exact pivot the client receives after serialisation. The
+        // raster distance above is only a broad phase for this rotation.
+        if ((o >= QUAY || r >= 66) && room(x, z) >= TURN &&
+            turnClear(r1(x), r1(z), HL, HW, seaAt, C)) {
+          turns.push({ f, off: o, run: r, x, z, cost: o * 3 + r });
+          break;
+        }
       }
     }
   }
@@ -127,10 +134,14 @@ if (port) {
   text = lanes.replace(before, JSON.stringify(out[port]));
   // The tree file also contains unrelated landmark edits. Preserve ordering
   // and whitespace, and reject a stale or ambiguous quay instead of appending.
-  const [x, z] = PORTS[port].at;
+  // A cruise quay sits 36 m along the ship and 45 m ashore. A small berth
+  // shift can put its old marker beyond 62 m from the ship's new centre.
+  // Match the old quay to the newly computed quay instead, still requiring
+  // one unique circle of the same kind and size.
+  const [latNew, lonNew] = trees[0];
   const candidates = tc.circles.filter(([lat, lon, radius, note]) =>
     note === NOTE && radius === trees[0][2] &&
-    Math.hypot((37.5665 - lat) * 110950 - z, (lon - 126.978) * 88237.38064104556 - x) < radius + 1);
+    Math.hypot((latNew - lat) * 110950, (lon - lonNew) * 88237.38064104556) < radius + 1);
   if (candidates.length !== 1) throw Error('Expected one nearby quay clearance');
   const [lat, lon] = candidates[0];
   const coords = new RegExp(String(lat).replace('.', '\\.') + '(,\\s*)' + String(lon).replace('.', '\\.') + '(?=,)', 'g');
