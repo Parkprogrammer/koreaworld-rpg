@@ -240,6 +240,25 @@ assert.deepEqual(Object.fromEntries([...observed].map(([key, paths]) => [key, [.
 // public/nature modules read data/nature/<module>.json through env.json (public/nature/index.js): every file has its module
 const industryJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => name.startsWith('industry/'));
 const natureJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => name.startsWith('nature/'));
+// The regional planner loads only packs named in its manifest.
+const busIndex = 'regional-transit/index.json';
+const busAreas = json(busIndex).regions;
+assert.ok(busAreas.length && busAreas.every(a => /^[a-z0-9_-]+$/.test(a.id) && text(a.name) && tuple(a.bbox, 4)));
+assert.equal(new Set(busAreas.map(a => a.id)).size, busAreas.length);
+const busReader = 'public/phone/transit/controller.js';
+const busSource = read(busReader).toString();
+assert.ok(busSource.includes("'data/regional-transit/'") && busSource.includes("directory + 'index.json'"));
+assert.ok(busSource.includes("directory + id + '.json'"));
+consumers[busIndex] = [busReader];
+for (const area of busAreas) {
+  const file = 'regional-transit/' + area.id + '.json';
+  assert.ok(!Object.hasOwn(consumers, file), 'duplicate bus manifest entry ' + file);
+  const pack = json(file);
+  assert.deepEqual([pack.id, pack.name, pack.stops.length, pack.routes.length],
+    [area.id, area.name, area.stops, area.routes], 'regional directory mismatch for ' + file);
+  consumers[file] = [busReader];
+}
+
 // Rock peaks share one module: rock-domes.js names each set (`file: 'maisan'`) and reads data/nature/<file>.json.
 const peaks = [...readFileSync('public/nature/rock-domes.js', 'utf8').matchAll(/file: '([\w-]+)'/g)].map(m => `nature/${m[1]}.json`);
 // Granite crags share crags.js: PLACES names each mountain and reads data/nature/crags-<name>.json.
@@ -260,13 +279,7 @@ const skiJson = files('public/data/ski', /\.json$/).map(path => path.slice('publ
 assert.ok(readFileSync('public/visit/east/ski/index.js', 'utf8').includes('data/ski/${id}.json') && skiJson.includes('ski/yongpyong.json'));
 for (const name of skiJson) assert.ok(name === 'ski/yongpyong.json' || skiList.includes(`['${name.slice(4, -5)}',`), `${name} is a place of the list`);
 const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => !natureJson.includes(name) && !skiJson.includes(name) && !industryJson.includes(name) && !sightJson.includes(name) && !countryJson.includes(name) && !name.startsWith('heritage-kr/') /* listed by its index, tests/heritage-kr.mjs */);
-// The regional planner loads only packs named in its manifest.
-const busIndex = 'regional-transit/index.json';
-const busAreas = json(busIndex).regions;
-assert.ok(busAreas.length && busAreas.every(a => /^[a-z0-9_-]+$/.test(a.id) && text(a.name) && tuple(a.bbox, 4)));
-assert.equal(new Set(busAreas.map(a => a.id)).size, busAreas.length);
-const busFiles = busAreas.map(a => 'regional-transit/' + a.id + '.json');
-assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), busIndex, ...busFiles, ...STOREFRONTS.map(a => `storefronts/${a}.json`) /* tests/storefronts.mjs */, ...REGIONS.map(r => `bases/${r.id}.json`) /* tests/regional-bases.mjs */, ...['seoul', ...REGIONS.map(r => r.id)].map(id => `base-buildings/${id}.json`) /* tests/base-buildings.mjs */, 'bases/heli.json' /* tests/air-ambulance.mjs */, 'civic-kr/index.json', ...Object.keys(json('civic-kr/index.json').tiles).map(k => `civic-kr/t_${k}.json`) /* tests/civic-kr.mjs */, ...['busan', 'daegu', 'daejeon', 'gwangju'].map(c => `metro-times/${c}.json`) /* tests/kr-metro-times.mjs */, ...['index', 'seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju'].map(n => `bus-terminals/${n}.json`) /* tests/bus-terminals.mjs */, 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'lane-arrows/index.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), ...STOREFRONTS.map(a => `storefronts/${a}.json`) /* tests/storefronts.mjs */, ...REGIONS.map(r => `bases/${r.id}.json`) /* tests/regional-bases.mjs */, ...['seoul', ...REGIONS.map(r => r.id)].map(id => `base-buildings/${id}.json`) /* tests/base-buildings.mjs */, 'bases/heli.json' /* tests/air-ambulance.mjs */, 'civic-kr/index.json', ...Object.keys(json('civic-kr/index.json').tiles).map(k => `civic-kr/t_${k}.json`) /* tests/civic-kr.mjs */, ...['busan', 'daegu', 'daejeon', 'gwangju'].map(c => `metro-times/${c}.json`) /* tests/kr-metro-times.mjs */, ...['index', 'seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju'].map(n => `bus-terminals/${n}.json`) /* tests/bus-terminals.mjs */, 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'lane-arrows/index.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.
