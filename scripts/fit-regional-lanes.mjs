@@ -18,7 +18,7 @@
 //   build-road-paint --write.
 // Use: node scripts/fit-regional-lanes.mjs [--write | --check] [--from=REV] [--near=x,z,metres] [--out=DIR]
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
@@ -32,6 +32,7 @@ import { standing } from './lib/road-fit/room.mjs';
 const BASE = 'ea27a546fecf2cdb66a10b4405cc87f06a239ed0'; // the last tiles before the fit
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const write = process.argv.includes('--write'), check = process.argv.includes('--check'), KOREA = 'public/korea', dest = arg('out', KOREA);
+mkdirSync(dest, { recursive: true });
 if (write && check) throw Error('Choose either --write or --check');
 const json = f => JSON.parse(readFileSync(f)), { origin } = json('public/chunks/manifest.json'), { rTiles } = json('public/data/korea-atlas.json');
 const near = arg('near')?.split(',').map(Number);

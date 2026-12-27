@@ -47,6 +47,7 @@ second run writes the same bytes. `--check` compares, `--near=x,z,metres` tries 
 - Kept back: a road grows only as far as houses, tracks and unsurveyed streets beside it allow, and never gets narrower for them.
 - Unchanged: expressways, ramps, decks and underpasses, streets with only one direction surveyed, roads without survey, and places fitted by
   hand or with a model beside the road (`held.mjs`).
+  A landmark added later is only seen the next time the fit runs, so `--check` can name its cell until then.
 - Joined: points that roads share move once for all of them. Side streets follow, and mid-block crossings (`xw_*.bin`) go with their road.
 - Of the surveyed lane length, 83.1 % lies on asphalt in Gwangju (76.6 % before) and 74.1 % in Daejeon (63.1 %). `node tests/regional-road-fit.mjs` measures it.
 - Rebuild afterwards, in the order written at the top of the script, everything that reads the roads: roundabouts, decks, tunnels, safety zones,
@@ -334,6 +335,7 @@ Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compa
 - 추정: 아스팔트 가장자리(가장 바깥 차로에서 반 차로와 측대만큼 바깥)와 구간마다 하나로 고른 폭. 회전 포켓 때문에 도로 전체를 넓히지 않습니다.
 - 제한: 집, 선로, 측량하지 않은 옆 도로가 허락하는 만큼만 넓힙니다. 이 때문에 원래보다 좁아지지는 않습니다.
 - 그대로 둔 곳: 고속도로, 램프, 고가, 지하차도, 한 방향만 측량된 도로, 측량이 없는 도로, 손으로 맞췄거나 옆에 모델이 있는 곳(`held.mjs`).
+  나중에 생긴 랜드마크는 다시 맞출 때 반영하므로 그전까지 `--check`가 그 칸을 알릴 수 있습니다.
 - 연결: 여러 도로가 함께 쓰는 점은 한 번만 옮깁니다. 옆길이 따라오고, 블록 중간 횡단보도(`xw_*.bin`)도 도로와 함께 움직입니다.
 - 측량한 차로 길이 가운데 아스팔트 위에 놓인 비율은 광주 83.1%(이전 76.6%), 대전 74.1%(이전 63.1%)입니다. `node tests/regional-road-fit.mjs`로 잽니다.
 - 이후 도로를 읽는 자료를 스크립트 머리말의 순서대로 다시 만듭니다. 회전교차로, 고가, 터널, 안전지대, 보도, 요금소, 휴게소, 버스 노선과 정류장(정류장으로 자리를 잡는 자료 포함), 차량기지, 주차, 전체 지도, 노면표시입니다.
