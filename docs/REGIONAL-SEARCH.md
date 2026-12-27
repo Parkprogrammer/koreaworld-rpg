@@ -14,6 +14,8 @@ From any list of places, choose Explore nearby and select a starting point. Add 
 
 ### Sources and limits
 
+- Village entrances are game estimates. The [village model](../public/data/country/index.json) groups houses from V-World (KOGL Type 1) and Overture Maps with OpenStreetMap (ODbL). The [national bus stop files](../data/bus/README.md) supply a locality label within 100 m of the modeled entrance. The stop, housing cluster and entrance must agree on the [SGIS township](REGIONAL-AREAS.md). The search skips ambiguous matches, nearby visitor village markers and stops sharing the same spot. A label identifies the nearby locality, without establishing a legal village boundary, a village office or visitor access to private property.
+
 - Township notice boards and farm equipment rental yards use the placement of game objects in [towns.json](../public/data/country/towns.json). These modeled sites draw on Overture Maps places, bus stop names and the game terrain. [SGIS](REGIONAL-AREAS.md) must place the group centre and the individual object in the same township or neighbourhood. Labels describe their location and role in the game. They do not verify a real rental service or government office.
 
 - The [Korea Forest Service register](../data/heritage/README.md) supplies species and village addresses for protected trees. Some records share a map point even across different villages. For example, the register gives the same coordinates for trees in Muhak-ri, Insa-ri and Gukhwa-ri in Ganghwa County. Search labels these positions as estimates. Named natural monuments from the Korea Heritage Service keep their registered titles and separate heritage category.
@@ -67,6 +69,8 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 
 ### 출처와 한계
 
+- 마을 어귀는 브이월드(공공누리 제1유형), Overture Maps와 OpenStreetMap(ODbL)의 건물로 추정한 [게임 속 마을](../public/data/country/index.json)의 길가 지점입니다. 100 m 이내 [국가 버스 정류장 자료](../data/bus/README.md)의 마을 이름이나 행정리 표기를 사용합니다. 정류장과 주택 무리의 중심, 어귀가 [SGIS 경계](REGIONAL-AREAS.md)에서 같은 읍면에 속해야 합니다. 이름이 모호하거나 기존 체험마을, 정류장 표시와 겹치는 경우는 제외합니다. 해당 이름은 주변 지명을 나타내며 법정리 경계, 마을회관 위치, 사유지 출입 가능 여부는 확인하지 않습니다.
+
 - 읍면 안내판과 농기계 임대소는 Overture Maps 장소 자료, 버스 정류장 이름과 게임 지형으로 배치한 [게임 속 시설](../public/data/country/towns.json)입니다. [SGIS 행정경계](REGIONAL-AREAS.md)에서 시설 무리의 중심과 개별 시설이 같은 읍면동에 속하는 경우에만 표시합니다. 검색 이름은 게임 속 위치와 역할을 설명합니다. 실제 임대 가능 여부나 관공서 위치는 확인되지 않았습니다.
 
 - [산림청 보호수 자료](../data/heritage/README.md)의 수종과 마을 주소를 사용합니다. 서로 다른 마을의 기록에 같은 좌표가 쓰인 경우가 있습니다. 강화군 교동면 무학리, 인사리와 강화읍 국화리의 일부 나무가 한 지점에 기록된 사례가 있어 보호수 검색 결과에는 추정 위치라고 표시합니다. 국가유산청에 등록된 천연기념물은 등록 명칭과 국가유산 분류를 유지합니다.
@@ -86,3 +90,17 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 위 명령 중 build.mjs를 옵션 없이 실행하면 저장된 자료로 목록을 다시 만듭니다. 더 이상 참조하지 않는 해시 이름의 페이지는 정리합니다. 목록과 페이지를 함께 반영합니다. 원본 갱신 명령은 외부에 접속합니다. 변경 내역을 검토한 뒤 다시 생성합니다.
 
 게임 시작 시 지역 탐색 자료를 읽지 않습니다. 조회할 때 목록 하나와 각각 32 KiB 이하인 페이지를 최대 세 개까지 순서대로 읽습니다. 시군구 탐색에서는 선택한 시도 목록도 한 번 받아 재사용합니다. 페이지당 640곳, 표시 결과는 14곳까지입니다. 일반 검색 목록에는 추가하지 않습니다. 화면을 닫거나 모드를 바꾸면 진행 중인 요청을 취소합니다. 용량 제한은 압축을 푼 데이터 기준입니다. 전체 메모리 사용량은 기기마다 다릅니다. 브라우저 시험은 휴대폰 화면 크기의 Chromium과 모의 지도를 사용합니다.
+
+## 마을 어귀와 생활시설 검색
+
+버스 정류장에 기록된 마을 이름을 주변의 게임 속 마을 입구와 대조한다. 입구는 추정 위치다. 100m 이내 이름과 읍면 경계를 확인하고 이름이나 위치가 모호한 후보를 제외한다.
+
+버스, 학교, 의원, 약국, 공중화장실의 위치 자료는 지도상 범위와 시군구가 몇 쪽에 걸치는지 함께 고려해 나눈다. 가장 가까운 세 쪽과 다음 쪽의 거리만 기억한다. 네 번째 쪽에 더 가까운 결과가 있을 수 있으면 일부 결과라는 안내를 유지한다.
+
+## Village entrances and local searches
+
+Village labels are estimates for rendered village entrances. The offline join checks named stops within 100 m and township boundaries, and excludes ambiguous matches. It does not identify a legal address or certify a passenger service.
+
+For five large layers, the build compares splits along both axes. The cost combines the area of the two search envelopes, district fragmentation and an imbalance penalty. The 5 km and 20 km envelopes are partitioning heuristics. Other categories and name indexes retain their existing layouts. The client keeps the three nearest boxes and a fourth lower bound for the partial-results notice.
+
+Compare a checkout before this change with the current one using `node scripts/regional-services/audit-local.mjs ../previous .`. The inputs are repository roots with their published catalogs. The report counts decoded place pages separately from the catalog and province directories. Its nearby totals include the village entrances, which are also reported separately. Requests are logical reads before browser caching. The check compares against exhaustive distances for all district queries and any nearby search truncated in either layout. Equidistant alternatives count as equivalent.

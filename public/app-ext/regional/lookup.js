@@ -108,7 +108,7 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
   const latin = !/[가-힣]/.test(prefix);
   const table = kind ? index.nearby[kind] : latin ? index.en : index.ko;
   if (!Array.isArray(table)) throw Error('Unknown regional category');
-  const plan = kind ? spatialPlan(table, pos) : namePlan(table, prefix);
+  const plan = kind ? spatialPlan(table, pos, MAX_PAGES + 1) : namePlan(table, prefix);
   const key = latin && !kind ? name => compact(romanize(name)) : compact;
   const best = [];
   let count = 0, partial = false;
