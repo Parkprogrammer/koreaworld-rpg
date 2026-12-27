@@ -55,6 +55,14 @@ assert.ok(existsSync(new URL('public/journey/search-index.js', root)));
 assert.ok(src.includes('const { db, pushDb } = searchRows()'));
 const { searchRows } = await import('../public/app-ext/search-rows.js');
 const wonju = by.get('원주역');
+// Same-name station pins can span a concourse. A historic landmark
+// beside the station must keep its own destination at that distance.
+for (const [kind, distance, size] of [['s', 47, 1], ['l', 47, 2], ['s', 100, 2]]) {
+  const pins = searchRows();
+  pins.pushDb([...wonju]);
+  pins.pushDb([wonju[0], '강원', kind, wonju[3] + distance, wonju[4]]);
+  assert.equal(pins.db.length, size, kind + ' at ' + distance + ' metres from the entrance');
+}
 for (const subtitle of ['', undefined, wonju[1].split(', ')[0]]) {
   const pins = searchRows();
   const plain = [wonju[0], subtitle, ...wonju.slice(2)];

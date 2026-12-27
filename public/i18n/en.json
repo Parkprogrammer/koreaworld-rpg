@@ -28645,5 +28645,6 @@
   "계룡 광석리 느티나무": "Gwangseok-ri Zelkova, Gyeryong",
   "계룡 입암리 느티나무": "Ibam-ri Zelkova, Gyeryong",
   "지도향교": "Jido Confucian School",
-  "목포 갓바위 풍화혈": "Weathering Pits of Gatbawi Rock, Mokpo"
+  "목포 갓바위 풍화혈": "Weathering Pits of Gatbawi Rock, Mokpo",
+  "전국 뉴스,이벤트 규칙 (public/news/news.js). 장소와 오일장 장날 끝자리는 실제(오일장: 헤럴드K 2025-01-24 장날별 목록 20곳, 소상공인시장진흥공단 전국전통시장표준데이터 15012894 2026-11-09 청송 위치와 추가 시장, 영업 시각 추정), 축제 기간은 해마다 열리는 대략의 시기, 지역 특보와 정체 확률은 계절에 맞춘 추정치(est). reg는 korea-atlas.json regions에서 시도 판정용으로 옮김. pulses: 서울 밖 시민 시뮬레이션 맥박 파일 id 목록 (public/data/news/pulse-": "National news and events (public/news/news.js). Market locations and dates use 20 Herald K entries (2025-01-24) and SEMAS market data 15012894 (2026-11-09) for Cheongsong and additional markets. Hours and festival periods are approximate. Alerts and traffic are seasonal estimates. Atlas regions identify provinces. Pulse files cover cities outside Seoul (public/data/news/pulse-"
 }

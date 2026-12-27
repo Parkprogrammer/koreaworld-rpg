@@ -15,10 +15,11 @@ export function searchRows() {
     const rail = isRail(row) ? row : isRail(existing) ? existing : null;
     if (!rail) return false;
     const place = rail === row ? existing : row;
-    // Platform and exit pins can be tens of metres apart (Wonju, 47 m).
-    // Keep the tighter limit for neighbouring heritage landmarks.
+    // Wonju's platform and atlas station centre are 47 m apart.
+    // Only two station pins may span the full concourse.
+    const span = place[2] === 's' ? 60 : 25;
     if ((place[2] !== 's' && place[2] !== 'l') ||
-        Math.hypot(place[3] - rail[3], place[4] - rail[4]) > (place[2] === 's' ? 200 : 25)) return false;
+        Math.hypot(place[3] - rail[3], place[4] - rail[4]) > span) return false;
     if (!isRail(place)) {
       const known = !place[1] || (', ' + rail[1] + ', ').includes(', ' + place[1] + ', ');
       existing[1] = known ? rail[1] : place[1] + ', ' + rail[1];

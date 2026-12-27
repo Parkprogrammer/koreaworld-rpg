@@ -1,5 +1,5 @@
 // 오일장: 굽기 확인(korea.json o5 와 같음), 장날 규칙(KST 날짜 끝자리, 뉴스 앱과 같음), 노점 배치(도로 가장자리 안쪽),
-// 화면(알림 하루 한 번, 장 서는 시각에 노점 InstancedMesh 3개, 멀어지거나 장이 끝나면 dispose, 오늘 장 카드), 영어 화면
+// Verify the shared stall field opens once, detaches on departure and keeps the translated market card.
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
