@@ -17,4 +17,11 @@ for (let seed = 0; seed < 80; seed++) {
 }
 { const w = C.createWatch(1); w.step(.05); for (let i = 0; i < C.ROUNDS; i++) assert.equal(w.shoot([0, 0, 1.5], [0, 0, 1]), false); assert.equal(w.shoot([0, 0, 1.5], [0, 0, 1]), null); w.step(.05); assert.ok(w.over, 'no rounds left'); }
 const K = buildCourse(THREE, (a, r, y = 0) => ({ x: r, y, z: a }), 0); let n = 0; K.group.traverse(o => { if (o.isMesh) n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; }); assert.ok(n < 8000 && K.group.children.length === 3, `${n} triangles`);
-K.drone(0, { x: 0, y: 5, z: 9, yaw: 0, spin: true }); K.drone(1, { x: 0, y: 5, z: 9, yaw: 0, hit: true }); K.next(1); K.step(.1); K.dispose(); console.log(`reserve drone ok: gates, landing, ten targets, points, ${Math.round(n)} triangles`);
+K.drone(0, { x: 0, y: 5, z: 9, yaw: 0, spin: true }); K.drone(1, { x: 0, y: 5, z: 9, yaw: 0, hit: true }); K.next(1); K.step(.1); K.dispose(); { // the start spot of the site: level, inside the fence, nothing solid within 6 m of the way and 28 m ahead
+  const { PLAN, walls } = await import('../public/visit/reserve/grounds/plan.js'), d = PLAN.doors.drone, T = PLAN.town, fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), boxes = walls(PLAN).filter(w => w.low < T.level + 8);
+  for (let a = 0; a <= 28; a += .5) for (let r = -6; r <= 6; r += .5) {
+    const x = d.x + fx * a - fz * r, z = d.z + fz * a + fx * r; assert(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1, 'drone course leaves the level yard');
+    for (const w of boxes) { const xs = w.pts.filter((_, i) => i % 2 === 0), zs = w.pts.filter((_, i) => i % 2); assert(x < Math.min(...xs) || x > Math.max(...xs) || z < Math.min(...zs) || z > Math.max(...zs), `${w.what} in the drone course`); }
+  }
+}
+console.log(`reserve drone ok: gates, landing, ten targets, points, ${Math.round(n)} triangles`);
