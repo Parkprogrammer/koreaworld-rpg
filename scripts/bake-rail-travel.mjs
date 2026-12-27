@@ -5,6 +5,7 @@
 // 사용: node scripts/bake-rail-travel.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
+import { hubPlan, intercityPins } from '../public/metro/rail-hubs.js';
 
 const root = new URL('../', import.meta.url);
 const read = p => readFileSync(new URL(p, root));
@@ -41,11 +42,29 @@ const lines = rail.lines.filter(l => l.kind === 'ktx');
 for (const l of lines) if (!LINE_NAME[l.id]) throw Error('no display name for ' + l.id);
 const ids = [...new Set(lines.flatMap(l => l.stations))];
 const r5 = v => Math.round(v * 1e5) / 1e5;
-const stations = ids.map(i => {
+// Keep simulation node lookup on the original graph. Movement ends at the
+// station front in the playable network, sometimes kilometres from the graph
+// node. Correct only the journey target, retaining stamp keys and line order.
+function journeyPoint(s, index) {
+  const [name, , lat, lon] = intercityPins[index];
+  const key = s.name === '신경주' ? '경주' : s.name.replace(/역$/, '');
+  if (name !== key) throw Error(`rail pin ${index}: ${s.name} vs ${name}`);
+  const [x, z] = toXZ(lat, lon);
+  const { front } = hubPlan(index, x, z, name);
+  const [oldX, oldZ] = toXZ(s.lat, s.lon);
+  const shift = Math.hypot(front.x - oldX, front.z - oldZ);
+  if (!(shift < 6000)) throw Error(`${name}: check station match (${shift} m)`);
+  // Preserve existing targets in Seoul, already in range of every entrance.
+  if (['서울','용산','청량리','수서'].includes(name)) return [s.lat, s.lon];
+  return [O.lat - front.z / O.kz, O.lon + front.x / O.kx];
+}
+
+const stations = ids.map((i, index) => {
   const s = rail.stations[i], [x, z] = toXZ(s.lat, s.lon);
   let best = -1, bd = Infinity; for (let k = 0; k < N; k++) { const d = Math.hypot(rg_x.a[k] - x, rg_z.a[k] - z); if (d < bd) { bd = d; best = k; } }
   if (bd > 50) throw Error(`${s.name}: no rail node within 50 m (${Math.round(bd)} m)`);
-  return { i, name: s.name, lat: r5(s.lat), lon: r5(s.lon), node: best, lines: lines.filter(l => l.stations.includes(i)).map(l => l.id) };
+  const [lat, lon] = journeyPoint(s, index);
+  return { name: s.name, lat: r5(lat), lon: r5(lon), node: best };
 });
 // 분 단위 시간표(행 = 출발, 열 = 도착), 0 = 이을 수 없음
 const min = stations.map(a => stations.map(b => { if (a === b) return 0; const v = rg_r.a[a.node * N + b.node]; return v >= 65535 ? 0 : Math.max(1, Math.round(v / 60)); }));
@@ -56,12 +75,12 @@ const data = {
   min,
 };
 const body = `// 자동 생성: node scripts/bake-rail-travel.mjs (손으로 고치지 말 것)
-// 출처: research/nationsim/data/regional_rail.json(KTX,SRT 역 순서, 위치는 OSM 근사, ODbL-1.0), travel_korea.npz rg_r(속도,기다림 가정 = 추정)
+// 출처: research/nationsim/data/regional_rail.json(KTX,SRT 역 순서, 서울 위치 OSM 근사, ODbL-1.0), 지방은 metro/rail-hubs.js 출구 추정, travel_korea.npz rg_r(속도,기다림 가정 = 추정)
 // lines: [id, 이름, 역 번호들], stations: [이름, 위도, 경도], min[출발][도착] = 철도 시간(분, 추정, 0 = 없음)
 export const RAIL_DATA = ${JSON.stringify(data)};
 `;
 if (process.argv.includes('--check')) {
-  let cur = ''; try { cur = readFileSync(OUT, 'utf8'); } catch {}
+  let cur = ''; try { cur = readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n'); } catch {}
   if (cur !== body) { console.error('rail-data.js 가 굽기 결과와 다름: node scripts/bake-rail-travel.mjs'); process.exit(1); }
   console.log(`rail-data.js OK (${stations.length} stations)`);
 } else {

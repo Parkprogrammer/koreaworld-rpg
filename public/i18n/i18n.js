@@ -33,6 +33,19 @@
   };
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+  // Most templates have neither a station nor a personal name. The matcher
+  // only calls has(), so all empty placeholder groups can share one set.
+  const noSlots = new Set();
+  function slots(bits, suffix) {
+    let result;
+    // split() keeps the captured placeholders in the odd positions.
+    for (let i = 1; i < bits.length; i += 2) {
+      if (!suffix.test(bits[i + 1])) continue;
+      (result ??= new Set()).add(bits[i].slice(1, -1));
+    }
+    return result || noSlots;
+  }
+
   function compile(d) {
     if (d['~k']) { key = hs; const k = d['~k']; d['~v'].forEach((v, i) => exH.set(k.slice(i * 6, i * 6 + 6), v)); delete d['~k']; delete d['~v']; }
     if (d['~h']) { for (const k in d['~h']) exH.set(k, d['~h'][k]); delete d['~h']; }
@@ -55,13 +68,13 @@
       if (!HAN.test(lits.join(''))) continue; // a pattern with no Korean anchor would match anything
       // Short one-slot keys such as "{0}명" only take a number or one word, so they can't swallow a sentence.
       // '{0}역': 자리 값은 역 이름이다 (신정역이 "New Year's Day Stn."이 아니라 'Sinjeong Stn.')
-      const stn = new Set(bits.flatMap((b, i) => /^\{\w+\}$/.test(b) && /^역/.test(bits[i + 1] || '') ? [b.slice(1, -1)] : []));
+      const stn = slots(bits, /^역/);
       const strict = names.length === 1 && lits.join('').replace(/\s/g, '').length <= 2;
       // '{3}명{4}': 숫자 단위 바로 뒤 자리가 한글로 시작하면 단위가 아니라 낱말의 첫 글자다 ('07:28 명동'이 'peopleDong', 22차 비평)
       const gi = bits.findIndex((b, i) => i >= 2 && /^\{\w+\}$/.test(b) && bits[i - 1].length === 1 && NUMU.includes(bits[i - 1]) && /^\{\w+\}$/.test(bits[i - 2] || ''));
       const glue = gi >= 0 ? names.indexOf(bits[gi].slice(1, -1)) : -1;
       // 23차: '{f} 씨', '{0}님'처럼 호칭이 붙은 자리는 사람 이름 ('최유리'가 'Choeyuri'가 아니라 'Choi Yuri')
-      const who = new Set(bits.flatMap((b, i) => /^\{\w+\}$/.test(b) && /^(?:\s씨|\s?님)/.test(bits[i + 1] || '') ? [b.slice(1, -1)] : []));
+      const who = slots(bits, /^(?:\s씨|\s?님)/);
       pats.push({ re: new RegExp('^' + re + '$'), names, mult, strict, v, lit, glue, who, stn, n: lits.join('').length, h: (lits.join('').match(/[가-힣]/g) || []).length });
     }
     pats.sort((a, b) => b.n - a.n);

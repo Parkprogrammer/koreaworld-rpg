@@ -20,34 +20,36 @@ export function createCityCore(data, toXZ, saved, food) {
     city.blurb = fd?.blurb || null;
     return city;
   });
-  const regions = cities.flatMap(city => city.regions.map(g => ({ ...g, city })));
-  // 도심 원 밖의 섬이나 이웃 시내에 더 가까운 역도 자기 도시의 발견 지점이다.
-  // 도장 반경 안에서만 지점 소속이 우선. 겹치면 더 가까운 곳을 따른다.
-  const places = cities.flatMap(city => [...city.spots, ...city.food].map(s => ({ x: s.x, z: s.z, r: s.r, city, place: true })));
+  const regions = proximityIndex(cities, false);
+  const places = proximityIndex(cities, true);
   const d2 = (x, z, p) => (x - p.x) ** 2 + (z - p.z) ** 2;
   let cur = null;
 
   // 0.5초 폴에서 같은 위치를 여러 놀이가 묻는다. 좌표 판정 한 건만 재사용하고 도장과 현재 도시는 매번 확인한다.
   let lastX, lastZ, lastArea = null;
   const locate = (x, z) => {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
     if (x === lastX && z === lastZ) return lastArea;
     lastX = x; lastZ = z;
-    let best = null, bd = Infinity;
-    for (const p of places) {
-      const d = d2(x, z, p);
-      if (d < bd && d < p.r * p.r) { bd = d; best = p; }
-    }
-    if (!best) {
-      for (const g of regions) {
-        const d = d2(x, z, g);
-        if (d < bd) { bd = d; best = g; }
-      }
-      if (best && bd >= best.rM * best.rM) best = null;
-    }
-    lastArea = best;
-    return best;
+    // Islands and stations beyond a city circle still belong to their book.
+    const place = places(x, z);
+    const city = place || regions(x, z);
+    lastArea = city && { city, place: !!place };
+    return lastArea;
   };
   const cityAt = (x, z) => locate(x, z)?.city ?? null;
+  // The daily card can be opened between regions. Use the baked centre
+  // (which may differ from the first district), preserving ties by city order.
+  function nearestCentre(x, z) {
+    let best = null, distance = Infinity;
+    for (let i = 0; i < data.cities.length; i++) {
+      const c = data.cities[i];
+      const [cx, cz] = toXZ(c.lat, c.lon);
+      const d = (cx - x) ** 2 + (cz - z) ** 2;
+      if (d < distance) { best = cities[i]; distance = d; }
+    }
+    return best;
+  }
   const progress = c => ({ got: c.spots.filter(s => S.spots[s.id]).length, n: c.spots.length });
   const foodProgress = c => ({ got: c.food.filter(s => S.food[s.id]).length, n: c.food.length });
 
@@ -88,10 +90,54 @@ export function createCityCore(data, toXZ, saved, food) {
   };
 
   return {
-    cities, step, nextSpot, progress, foodProgress, cityAt,
+    cities, step, nextSpot, progress, foodProgress, cityAt, nearestCentre,
     foodCompleteCount: () => cities.filter(c => c.food.length && c.food.every(s => S.food[s.id])).length,
     get current() { return cur; }, get saved() { return S; },
     stampCount: () => cities.filter(c => S.cities[c.id]).length,
     completeCount: () => cities.filter(c => c.spots.every(s => S.spots[s.id])).length,
+  };
+}
+
+// One x-sorted strip per query type. Keep the original point objects and
+// integer owner/order indices instead of cloning every projected coordinate.
+// No extra module request or nationwide grid at startup.
+function proximityIndex(cities, places) {
+  const points = [], owners = [];
+  let radius = 0;
+  for (let i = 0; i < cities.length; i++) {
+    const c = cities[i];
+    const add = p => {
+      points.push(p);
+      owners.push(i);
+      radius = Math.max(radius, places ? p.r : p.rM);
+    };
+    if (places) {
+      c.spots.forEach(add);
+      c.food.forEach(add);
+    } else c.regions.forEach(add);
+  }
+  const order = Uint32Array.from(points.keys()).sort((a, b) => points[a].x - points[b].x);
+  const owner = Uint32Array.from(owners);
+  return (x, z) => {
+    let lo = 0, hi = order.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (points[order[mid]].x < x - radius) lo = mid + 1;
+      else hi = mid;
+    }
+    let best = -1, distance = Infinity;
+    for (let i = lo; i < order.length; i++) {
+      const j = order[i], p = points[j];
+      if (p.x > x + radius) break;
+      const d = (x - p.x) ** 2 + (z - p.z) ** 2;
+      // Original input order breaks ties even when the x sort reversed them.
+      if (d > distance || (d === distance && j > best)) continue;
+      if (places && d >= p.r * p.r) continue;
+      best = j;
+      distance = d;
+    }
+    // For regions, nearest centre wins *before* testing its individual radius.
+    if (best < 0 || (!places && distance >= points[best].rM ** 2)) return null;
+    return cities[owner[best]];
   };
 }

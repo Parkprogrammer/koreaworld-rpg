@@ -16,6 +16,7 @@ const { FOOD_DATA } = await import('../public/journey/food-data.js');
 const { QUIZ_DATA } = await import('../public/journey/quiz-data.js');
 const { createQuizCore, createQuizLog, N_OPT } = await import('../public/journey/quiz-core.js');
 const DM = JSON.parse(readFileSync(new URL('public/data/korea-demography.json', root), 'utf8'));
+const districts = JSON.parse(readFileSync(new URL('data/gov/korea-sigungu-2025.json', root))).rows;
 const ATLAS = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', root), 'utf8'));
 
 // 1. 인구 데이터 = korea-demography official 2022
@@ -39,8 +40,10 @@ for (const c of CITY_DATA.cities) {
     const a = q.opts[q.ans], wrong = q.opts.filter((_, i) => i !== q.ans);
     if (q.kind === 'prov') {
       assert.equal(a, sidoFull.get(c.id));
-      // 원본 korea-atlas regions 의 시도와 같음(도시 id 앞부분)
-      assert.ok(ATLAS.regions.some(r => r[0] === c.id.split(' ')[0] && c.id.endsWith(' ' + r[1].split(/[\s,]/)[0])), 'atlas ' + c.id);
+      const mapped = ATLAS.regions.some(r => r[0] === c.id.split(' ')[0] && c.id.endsWith(' ' + r[1].split(/[\s,]/)[0]));
+      const registered = districts.some(([county, province, type]) =>
+        ['시', '군'].includes(type) && c.full === province.replace('전남광주통합특별시', '전라남도') + ' ' + county);
+      assert.ok(mapped || registered, 'atlas or district register ' + c.id);
       for (const w of wrong) assert.notEqual(w, a);
     } else if (q.kind === 'pop') {
       assert.equal(a, `${QUIZ_DATA.metroPop.findIndex(m => m[0] === c.id) + 1}위`);

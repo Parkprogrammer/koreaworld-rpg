@@ -4224,7 +4224,7 @@ body.photo-mode #view-hint{display:none}`;
     return { m: K.m, d: K.d, dow: K.dow, weather, month: K.m, sun, markets: today.map(m => m.name), nextMarket, fest: fs?.name || null, nextFest, nearFest: nearFest && { name: nearFest.name, km: nearFest.km }, night: nm ? { name: nm.name, from: hm(nm.hours[0]), to: hm(nm.hours[1]) } : null, dish, go: today[0] || fs || nearFest?.f || null };
   }
   function todayCard(x, z, now = Date.now()) {
-    const here = core.cityAt(x, z), city = here || CITY_DATA.cities.map(c => { const [cx, cz] = toXZ(c.lat, c.lon); return { c: core.cities.find(q => q.id === c.id), d: Math.hypot(cx - x, cz - z) }; }).sort((a, b) => a.d - b.d)[0]?.c;
+    const here = core.cityAt(x, z), city = here || core.nearestCentre(x, z);
     if (!city) return null;
     const st = todayState(city, now), go = st.go;
     const meal = here?.food.length ? mealCard(city, x, z) : null;

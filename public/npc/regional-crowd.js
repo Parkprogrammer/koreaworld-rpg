@@ -333,7 +333,16 @@ export function createRegionalCrowd(data, toXZ) {
     const mul = 1 + (byHour(we ? DOWN_WE : DOWN_WD, h) - 1) * dw.w + (uv - 1) * uw.w;
     const b = pedDensity(h, we) * mul, n = wd == null ? { w: 0, name: null } : NL.at(x, z, h, wd), p0 = b + Math.max(0, NIGHT_PED * (n.w ? nightEve() : 1) - b) * n.w, lw = TD.at(x, z, h).w, p = p0 + Math.max(0, LATE_PED - p0) * lw;
     let m = null;
-    if (h >= hours[0] && h < hours[1]) for (const q of mk) if (q.ds.includes(day % 10) && Math.hypot(q.x - x, q.z - z) < MKT_R) { m = q; break; }
+    if (h >= hours[0] && h < hours[1]) {
+      const digit = day % 10;
+      for (const q of mk) {
+        const dx = q.x - x;
+        if (Math.abs(dx) >= MKT_R) continue;
+        const dz = q.z - z;
+        if (Math.abs(dz) >= MKT_R || !q.ds.includes(digit)) continue;
+        if (Math.hypot(dx, dz) < MKT_R) { m = q; break; }
+      }
+    }
     const t = termOpen(h) ? tm.find(q => Math.hypot(q.x - x, q.z - z) < TERM_CR) : null;
     const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : lunarPhase() ? TERM_HOL : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
     // [BLDG-B] an open visitor site in reach (VISIT_SITES)

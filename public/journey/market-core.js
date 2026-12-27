@@ -11,13 +11,27 @@ export const kstDay = (now = Date.now()) => { const d = new Date(now + 9 * 36e5)
 
 export function createMarketCore(data, toXZ) {
   const markets = data.markets.map(([name, sd, la, lo, ds], i) => { const [x, z] = toXZ(la, lo); return { i, name, sd, x, z, ds }; });
-  const isDay = (m, now) => m.ds.includes(kstDay(now).d % 10);
+  // Use one local date for the entire query, even across a KST midnight.
+  // The discovery loop needs no formatted date, Date object per market or retained index.
+  const digitAt = (now = Date.now()) => new Date(now + 9 * 36e5).getUTCDate() % 10;
+  const isDay = (m, now) => m.ds.includes(digitAt(now));
   const open = (now) => { const h = kstDay(now).h; return h >= data.hours[0] && h < data.hours[1]; };
-  const today = now => markets.filter(m => isDay(m, now));
+  function today(now) {
+    const digit = digitAt(now);
+    return markets.filter(m => m.ds.includes(digit));
+  }
   // r 안의 오늘 장(가장 가까운 것)
   function nearToday(x, z, now, r = TOAST_R) {
     let b = null, bd = r;
-    for (const m of markets) { if (!isDay(m, now)) continue; const d = Math.hypot(m.x - x, m.z - z); if (d < bd) { bd = d; b = m; } }
+    const digit = digitAt(now);
+    for (const m of markets) {
+      const dx = m.x - x;
+      if (Math.abs(dx) >= bd) continue;
+      const dz = m.z - z;
+      if (Math.abs(dz) >= bd || !m.ds.includes(digit)) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < bd) { bd = d; b = m; }
+    }
     return b;
   }
   // 도로(중심 x, z, 방향 dx, dz, 폭 w) 양쪽 가장자리 안쪽 1.4 m 에 노점 [x, z, yaw] 들

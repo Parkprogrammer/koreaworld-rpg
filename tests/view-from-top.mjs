@@ -17,11 +17,14 @@ const ATLAS = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', ro
 
 // 1. 데이터: 정상은 아틀라스 places 그대로, 나머지는 사진 명소 전망대,언덕 공원 그대로(바닷가 공원 제외)
 for (const [n, k, la, lo] of VIEW_DATA.views) {
-  if (k === 'peak') { const p = ATLAS.places.find(q => q[0] === n); assert.ok(p, n); assert.deepEqual([la, lo], [p[3], p[4]]); }
+  if (n === '목포 유달산') {
+    assert.equal(k, 'peak');
+    assert.deepEqual([la, lo], [34.78995, 126.37251]);
+  } else if (k === 'peak') { const p = ATLAS.places.find(q => q[0] === n); assert.ok(p, n); assert.deepEqual([la, lo], [p[3], p[4]]); }
   else { const s = PHOTO_DATA.cities.flatMap(c => c.spots).find(q => q[0] === n); assert.ok(s && s[1] === (k === 'view' ? 'v' : 'h'), n); assert.deepEqual([la, lo], [s[2], s[3]]); }
 }
 assert.ok(!VIEW_DATA.views.some(v => ['이기대', '대왕암공원'].includes(v[0])), 'coastal parks are not high points');
-assert.equal(VIEW_DATA.views.filter(v => v[1] === 'peak').length, 5);
+assert.equal(VIEW_DATA.views.filter(v => v[1] === 'peak').length, 6);
 
 // 2. 높은 곳 판정: 봉우리(가운데가 둘레보다 높음)만
 const S = {}, vc = createViewCore(VIEW_DATA, toXZ, S), mn = vc.views.find(v => v.name === '강화 마니산');
@@ -102,4 +105,4 @@ for (const v of VIEW_DATA.views) chk(`🏔️ ${v[0]}: 높은 곳이에요. 마�
 chk(`🏆 정상 전망 ${VIEW_DATA.views.length}곳 모두! +${REWARD.viewAll[0]} XP, ${REWARD.viewAll[1].toLocaleString()}원`); chk('🏔️ 다음 전망 지점으로');
 assert.deepEqual(left, [], 'Korean left: ' + left.join(' | '));
 assert.equal(win.__i18n.tr('🏔️ 전망 도장: 두류공원 (1/12) +50 XP'), '🏔️ View stamp: Duryu Park (1/12) +50 XP');
-console.log(`[PASS] view from the top: ${VIEW_DATA.views.length} viewpoints (5 atlas peaks, ${VIEW_DATA.views.length - 5} hill or observatory photo spots), terrain high-point check, 270 deg look-around by the player (camera untouched), walk only, once, hint, card, English`);
+console.log(`[PASS] view from the top: ${VIEW_DATA.views.length} viewpoints (5 atlas peaks, Yudalsan, ${VIEW_DATA.views.length - 6} hill or observatory photo spots), terrain high-point check, 270 deg look-around by the player (camera untouched), walk only, once, hint, card, English`);

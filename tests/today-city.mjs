@@ -106,6 +106,17 @@ vm.runInContext(rd('public/i18n/i18n.js'), ctx);
 await win.__i18n.enable();
 const HAN = /[가-힣]/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const tpl = Object.keys(dict).filter(k => HAN.test(k)).map(k => ({ k, ko: new RegExp('^' + k.split(/\{\d+\}/).map(esc).join('(.+?)') + '$'), en: new RegExp('^' + dict[k].split(/\{\d+\}/).map(esc).join('(.+?)') + '$') }));
+// The same sunrise or weather sentence appears across hundreds of cards.
+// Cache only the dictionary pattern, still check each actual translation.
+const matches = new Map();
+function patternFor(s) {
+  if (!matches.has(s)) {
+    const hit = dict[s] != null ? { en: new RegExp('^' + esc(dict[s]) + '$') }
+      : tpl.filter(h => h.ko.test(s)).sort((a, b) => b.k.length - a.k.length)[0];
+    matches.set(s, hit);
+  }
+  return matches.get(s);
+}
 const bad = new Set();
 let pieces = 0;
 for (const w of Object.keys(WEATHER_LINE)) {
@@ -114,11 +125,11 @@ for (const w of Object.keys(WEATHER_LINE)) {
     const card = cd.todayCard(...at(qq.id), t);
     for (const p of [card.title, ...card.desc.split(/<[^>]+>/)].filter(s => HAN.test(s))) {
       pieces++;
-      const s = p.trim(), out = win.__i18n.tr(s), hit = dict[s] != null ? { en: new RegExp('^' + esc(dict[s]) + '$') } : tpl.filter(h => h.ko.test(s)).sort((a, b) => b.k.length - a.k.length)[0];
+      const s = p.trim(), out = win.__i18n.tr(s), hit = patternFor(s);
       if (!hit) bad.add('no entry: ' + s); else if (HAN.test(out) || !hit.en.test(out)) bad.add(`${s} -> ${out}`);
     }
   }
 }
 assert.deepEqual([...bad].slice(0, 10), [], 'every line is one whole English sentence');
 
-console.log(`[PASS] today in this city: date, weather and season, sunrise and sunset (calc), market day today or next (${checked} market cities checked against market-core), festival now or next (start day checked), night market, dish of the day, nearest city from Seoul, first card in the J city tab; English for ${pieces} pieces (63 cities x 4 dates x ${Object.keys(WEATHER_LINE).length} weathers)`);
+console.log(`[PASS] today in this city: date, weather and season, sunrise and sunset (calc), market day today or next (${checked} market cities checked against market-core), festival now or next (start day checked), night market, dish of the day, nearest city from Seoul, first card in the J city tab; English for ${pieces} pieces (${CITY_DATA.cities.length} cities x 4 dates x ${Object.keys(WEATHER_LINE).length} weathers)`);

@@ -5,6 +5,9 @@
 // 사용: node scripts/bake-city-discovery.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
 
+import { countyBooks } from './city-discovery/counties.mjs';
+import { RAIL_DATA } from '../public/journey/rail-data.js';
+
 const root = new URL('../', import.meta.url);
 const atlas = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', root)));
 const rail = JSON.parse(readFileSync(new URL('research/nationsim/data/regional_rail.json', root)));
@@ -74,10 +77,19 @@ for (const c of cities.values()) {
   const n = c.regions.length, lat = c.regions.reduce((s, r) => s + r[0], 0) / n, lon = c.regions.reduce((s, r) => s + r[1], 0) / n;
   out.push({ id: c.id, name: c.name, full: c.full, lat: r5(lat), lon: r5(lon), regions: c.regions.map(([a, b, k]) => [r5(a), r5(b), k]), spots: spots.map(p => [p.name, p.kind, r5(p.lat), r5(p.lon)]) });
 }
+// Align shared station stamps with the travel exit, keeping existing save IDs.
+const exits = new Map(RAIL_DATA.stations.map(([name, lat, lon]) => [name.replace(/역?$/, '역'), [lat, lon]]));
+for (const city of out) for (const spot of city.spots) {
+  if (spot[1] !== 's' && spot[1] !== 'r') continue;
+  const exit = exits.get(spot[0].replace(/ (KTX|SRT)$/, ''));
+  if (exit && dM(spot[2], spot[3], ...exit) < 10000) [spot[2], spot[3]] = exit.map(r5);
+}
+out.push(...countyBooks(root, out, cities, FULL, atlas, dM, r5));
 out.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 const body = `// 자동 생성: node scripts/bake-city-discovery.mjs (손으로 고치지 말 것)
 // 출처: public/data/korea-atlas.json(regions, places), research/nationsim/data/regional_rail.json(역 위치 OSM 근사, ODbL-1.0)
+// 추가 출처: 국가유산청 khs-sites.csv, 산림청 protected-trees.csv, 시군 위치 Wikidata P625, rail-data.js 역 출구 추정
 // spots: [이름, 종류(l 명소, p 공원, s 역 명소, a 주거지, r 철도역), 위도, 경도]
 export const CITY_DATA = ${JSON.stringify({ version: 1, maxSpots: MAX_SPOTS, cities: out })};
 `;

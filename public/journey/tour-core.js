@@ -15,12 +15,15 @@ export function buildTours(src, toXZ) {
   const tours = [];
   for (const c of src.cities) {
     const inside = (la, lo) => c.regions.some(([a, b, r]) => kmBetween(a, b, la, lo) <= r) && kmBetween(c.lat, c.lon, la, lo) <= TOUR_KM;
+    // A city stamp book alone does not make a mixed tour. Avoid building
+    // stop lists and shortest paths for single-category heritage books.
     const seen = new Set(), groups = { v: [], f: [], l: [] };
     const add = (g, name, kind, la, lo) => { if (seen.has(name) || !inside(la, lo)) return; seen.add(name); groups[g].push({ name, kind, la, lo, d: kmBetween(c.lat, c.lon, la, lo) }); };
     // 사진 명소 좌표(정류장 근거, 공원 입구 쪽)를 먼저: 같은 이름 전망 지점은 정상 자리 대신 이 자리로 한 번만
     for (const [name, , la, lo] of src.photo.find(p => p.id === c.id)?.spots || []) add('v', name, 'p', la, lo);
     for (const [name, , vla, vlo] of src.views) { const t = src.tops?.[name]; if (t === null) continue; add('v', name, 'v', t ? t[0] : vla, t ? t[1] : vlo); }
     for (const [name, , la, lo] of src.food.find(f => f.id === c.id)?.spots || []) add('f', name, 'f', la, lo);
+    if (!groups.v.length && !groups.f.length && !c.spots.some(s => OLD_STATIONS.has(s[0]))) continue;
     for (const [name, kind, la, lo] of c.spots) if (kind === 'l' || kind === 'p') add('l', name, OLD_STATIONS.has(name) ? 'h' : 'l', la, lo);
     for (const g of Object.values(groups)) g.sort((a, b) => a.d - b.d);
     const pick = [];

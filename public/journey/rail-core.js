@@ -10,30 +10,67 @@ export function createRailCore(data, toXZ, saved) {
   const stations = data.stations.map(([name, la, lo], i) => { const [x, z] = toXZ(la, lo); return { i, name, x, z, lines: [] }; });
   const lines = data.lines.map(([id, name, st]) => ({ id, name, st: st.map(i => stations[i]) }));
   for (const l of lines) for (const s of l.st) s.lines.push(l);
-  const d2 = (s, x, z) => Math.hypot(s.x - x, s.z - z);
-  const nearest = (x, z, list = stations) => { let b = null, bd = Infinity; for (const s of list) { const d = d2(s, x, z); if (d < bd) { bd = d; b = s; } } return [b, bd]; };
-
-  function trip(fx, fz, tx, tz) {
-    if (Math.hypot(tx - fx, tz - fz) < JUMP_M) return null;
-    const [b, db] = nearest(tx, tz); if (!b || db > ARRIVE_R) return null;
-    let best = null, bd = Infinity;
-    for (const l of b.lines) for (const a of l.st) if (a !== b) { const d = d2(a, fx, fz); if (d < bd) { bd = d; best = { l, a }; } }
-    if (!best || bd > FROM_MAX) return null;
-    return { line: best.l.name, from: best.a.name, to: b.name, min: data.min[best.a.i][b.i] || null };
+  function distance2(s, x, z) {
+    const dx = s.x - x, dz = s.z - z;
+    return dx * dx + dz * dz;
   }
 
-  const lineProgress = l => ({ got: l.st.filter(s => S[s.name]).length, n: l.st.length });
-  const progress = () => ({ got: stations.filter(s => S[s.name]).length, n: stations.length });
+  function nearest(list, x, z, unstamped = false) {
+    let best = null, min = Infinity;
+    for (const s of list) {
+      const d = distance2(s, x, z);
+      if (d < min && (!unstamped || !S[s.name])) {
+        min = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  function trip(fx, fz, tx, tz) {
+    const dx = tx - fx, dz = tz - fz;
+    if (dx * dx + dz * dz < JUMP_M * JUMP_M) return null;
+    const dest = nearest(stations, tx, tz);
+    if (!dest || distance2(dest, tx, tz) > ARRIVE_R * ARRIVE_R) return null;
+    let origin = null, line, min = Infinity;
+    for (const l of dest.lines) for (const s of l.st) {
+      if (s === dest) continue;
+      const d = distance2(s, fx, fz);
+      if (d < min) {
+        min = d;
+        origin = s;
+        line = l;
+      }
+    }
+    if (!origin || min > FROM_MAX * FROM_MAX) return null;
+    return { line: line.name, from: origin.name, to: dest.name, min: data.min[origin.i][dest.i] || null };
+  }
+
+  function tally(list) {
+    let got = 0;
+    for (const s of list) if (S[s.name]) got++;
+    return { got, n: list.length };
+  }
+  const lineProgress = l => tally(l.st);
+  const progress = () => tally(stations);
   function stamp(x, z, now = Date.now()) {
     const ev = { stamped: [], lines: [], complete: false };
-    for (const s of stations) if (!S[s.name] && d2(s, x, z) < STAMP_R) { S[s.name] = now; ev.stamped.push(s); }
+    // Most polls are away from every station. Reject by one axis before
+    // reading a save key, without a secondary spatial index.
+    for (const s of stations) {
+      if (Math.abs(s.x - x) >= STAMP_R) continue;
+      if (distance2(s, x, z) < STAMP_R * STAMP_R && !S[s.name]) {
+        S[s.name] = now;
+        ev.stamped.push(s);
+      }
+    }
     if (!ev.stamped.length) return ev;
     for (const l of lines) if (ev.stamped.some(s => s.lines.includes(l)) && lineProgress(l).got === l.st.length) ev.lines.push(l);
     ev.complete = progress().got === stations.length;
     return ev;
   }
   // 이 노선에서 아직 도장 없는 역 중 (x, z)에 가장 가까운 곳
-  const nextOnLine = (l, x, z) => nearest(x, z, l.st.filter(s => !S[s.name]))[0];
+  const nextOnLine = (l, x, z) => nearest(l.st, x, z, true);
 
   return { stations, lines, trip, stamp, progress, lineProgress, nextOnLine, get saved() { return S; } };
 }
