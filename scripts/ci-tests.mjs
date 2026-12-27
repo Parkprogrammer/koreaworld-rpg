@@ -541,6 +541,9 @@ const owners = [
   [/^public\/(?:visit\/reserve\/(?:miles[\w-]*|grounds\/plan)|people\/costume-props)\.js$/, ['reserve-miles']],
   [/^public\/visit\/reserve\/(?:grounds\/[a-z]+|sites)\.js$/, ['reserve-grounds']],
   [/^public\/(?:visit\/reserve\/(?:reception|hall-build|uniform)|life\/(?:stay-room|er-build))\.js$/, ['reserve-reception']],
+  [/^public\/(?:visit\/reserve\/(?:range[\w-]*|shoot-core|hall-build)|life\/(?:stay-room|er-build))\.js$/, ['reserve-range']],
+  [/^public\/visit\/(?:reserve\/(?:screen[\w-]*|hall-build)|rig)\.js$/, ['reserve-screen']],
+  [/^public\/visit\/(?:reserve\/(?:drone[\w-]*|aim|shoot-core)|rig)\.js$/, ['reserve-drone']],
   [/^public\/(?:visit\/reserve\/(?:cpr|cpr-core|hall-build|uniform)|life\/(?:stay-room|er-build|carried))\.js$/, ['reserve-cpr']],
   // 체포 전의 제압: 따르기, 몸싸움, 바닥
   [/^public\/(?:traffic-ext\/(?:subdue|custody|police-foot)|life\/carried)\.js$/, ['arrest-subdue']],
