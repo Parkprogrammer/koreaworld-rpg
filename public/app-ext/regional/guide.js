@@ -1,7 +1,7 @@
 import { loadIndex, lookup } from './lookup.js';
 import { serviceAreas, districtSearch, browseNames } from './district/query.js';
 
-import { initialPrefix } from './indexing.js';
+import { initialPrefix, initialQuery } from './indexing.js';
 import { labels, toRow } from './place.js';
 export { labels, toRow };
 
@@ -35,10 +35,14 @@ export async function regionalGuide(action, options) {
     head: head + '<p>종류를 고르면 현재 게임 위치에서 가까운 순으로 보여 줍니다. 전국에서 찾으려면 이름 앞부분이나 초성(예: ㄷㄷㅂㅁㄱ)을 입력하세요.</p>',
     rows: []
   };
-  const initials = !kind && initialPrefix(query);
-  const index = await loadIndex(signal, initials);
-  if (initials) options = { ...options, initials };
-  const choices = !initials && !kind && !query?.includes('/') && serviceAreas(index, query, options.romanize);
+  const search = kind ? query : initialQuery(query);
+  const initials = !kind && initialPrefix(search);
+  const saved = action.startsWith('scope:') && /:(next|prev)$/.test(action) &&
+    options.previous?.pager?.service;
+  const index = saved ? saved.index : await loadIndex(signal, initials);
+  // Only the area parser needs a separator. Keep the raw input as the page key.
+  if (initials) options = { ...options, initials, initialArea: search };
+  const choices = saved ? saved.choices : !initials && !kind && !query?.includes('/') && serviceAreas(index, query, options.romanize);
   const pick = /^scope:(0|[1-9]\d*)(?::(next|prev))?$/.exec(action);
   const selection = pick ? choices?.[+pick[1]] : choices?.length === 1 && choices[0];
   if (action.startsWith('scope:') && !selection) throw Error('Unknown regional choice');
@@ -51,7 +55,7 @@ export async function regionalGuide(action, options) {
   const caption = selection ? title(selection) : choicesNav ? '시군구별 찾기' : '';
   const heading = caption ? head.replace('이름 앞부분으로 찾기', caption).replace('</nav>', choicesNav + '</nav>') : head;
   const scope = selection ? 'scope:' + (pick?.[1] ?? '0') : 'names';
-  const result = selection ? await districtSearch(index, selection, { ...options, scope, direction: pick?.[2] }) :
+  const result = selection ? await districtSearch(index, selection, { ...options, choices, scope, direction: pick?.[2] }) :
     kind || choicesNav ? await lookup(index, { ...options, kind }) : await browseNames(index, action, options);
   const rows = result.rows.map(row => toRow(row, index.sources, index.areas));
   let note = '';

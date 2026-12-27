@@ -123,7 +123,7 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
 
 // Several wards can share a page. Union their tight boxes so the nearest
 // search reads each page once and never prunes a closer place in another ward.
-export async function districtSearch(index, selection, options, io = { loadIndex, loadPage, lookup }) {
+async function servicePlan(index, selection, options, io) {
   const { province, ids, kind } = selection;
   const base = 'district:' + province;
   const args = { ...options, labels, previous: { district: { index } } };
@@ -145,15 +145,33 @@ export async function districtSearch(index, selection, options, io = { loadIndex
         Math.max(prior[2], box[2]), Math.max(prior[3], box[3]), box.at(-1)] : box);
     });
   }
-  // Store the choice and origin, never the directory, membership set or places.
-  const { scope, direction, previous, query, pos } = options;
+  return { table: [...boxes.values()], total };
+}
+
+// Retain only the selected category bounds and labels while the user is
+// paging. No decoded places, other categories or regional index in history.
+export async function districtSearch(index, selection, options, io = { loadIndex, loadPage, lookup }) {
+  const { scope, direction, previous, query, pos, choices } = options;
+  const { ids, kind } = selection;
   if (direction && (previous?.pager?.action !== scope || previous.pager.query !== query)) {
     throw Error('Stale service search');
   }
   const pager = turn(direction ? 'district:' + direction : scope, previous, pos);
-  const result = await batch(index, [...boxes.values()], total, pager,
+  const saved = direction && previous.pager.service;
+  const { table, total } = saved || await servicePlan(index, selection, options, io);
+  const result = await batch(index, table, total, pager,
     { kind, area: ids, query: '', signal: options.signal, assetUrl: options.assetUrl }, io);
-  if (pager.next || pager.history.length) result.pager = { ...pager, query };
+  if (pager.next || pager.history.length) {
+    result.pager = { ...pager, query };
+    if (saved) result.pager.service = saved;
+    else if (choices) {
+      const areas = {};
+      for (const id of ids) areas[id] = index.areas[id];
+      result.pager.service = {
+        table, total, choices, index: { areas, sources: { [kind]: index.sources[kind] } }
+      };
+    }
+  }
   return result;
 }
 
@@ -218,8 +236,9 @@ export async function nameSearch(index, options, get = loadPage) {
   const { query, signal, romanize } = options;
   signal.throwIfAborted();
   if (options.initials) {
-    if (!query.includes('/')) return lookup(index, options, get);
-    const target = areaPrefix(index, query, romanize, true);
+    const input = options.initialArea ?? query;
+    if (!input.includes('/')) return lookup(index, options, get);
+    const target = areaPrefix(index, input, romanize, true);
     if (!target) return { rows: [], count: 0, partial: false };
     return lookup(index, options, async (...args) => {
       const rows = await get(...args);

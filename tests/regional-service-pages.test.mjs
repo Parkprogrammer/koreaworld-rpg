@@ -32,6 +32,12 @@ function session(t, query, catalog = index, load = page) {
   async function turn(action) {
     reads = { catalog: 0, directories: [], data: [] };
     const result = await regionalGuide(action, options);
+    if (/:(next|prev)$/.test(action)) {
+      assert.equal(reads.catalog, 0);
+      assert.equal(reads.directories.length, 0);
+      assert.equal(result.pager.service, options.previous.pager.service);
+      assert.deepEqual(Object.keys(result.pager.service.index).sort(), ['areas', 'sources']);
+    }
     assert.ok(reads.catalog <= 1);
     assert.ok(reads.directories.length <= 1);
     assert.ok(reads.data.length <= MAX_PAGES);
