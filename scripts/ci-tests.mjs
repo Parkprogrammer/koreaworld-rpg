@@ -396,7 +396,8 @@ const owners = [
   [/^public\/(?:economy\/(?:econ-core|economy|recovery)\.js|data\/economy\/national\.json)$/, ['economy-recovery']],
   [/^(?:src\/chunk-worker\.js|public\/(?:structs\/(?:road-structs|aewoljeong|wolyeongji)\.js|chunks\/(?:c_11_-13|height_5_-7)\.bin))$/, ['aewoljeong']],
   [/^public\/npc\/(?:notice-player|npc)\.js$/, ['notice-player']],
-  [/^public\/npc\/ambient-crowd\.js$/, ['korea-crowd-time']],
+  [/^public\/npc\/ambient-crowd\.js$/, ['korea-crowd-time', 'far-crowd-height', 'far-crowd-apart']],
+  [/^public\/npc\/(?:npc|ambient-crowd)\.js$/, ['far-crowd-plaza-ground']],
   [/^public\/npc\/(?:ambient-crowd|ambient-events|street-events)\.js$/, ['ambient-events']],
   [/^public\/npc\/ambient-events\.js$/, ['ambient-crowd']],
   [/^public\/people\/walkers\.js$/, ['rain-umbrella-walks']],
@@ -569,6 +570,7 @@ const owners = [
   [/^public\/app-ext\/north-skaters\.js$/, ['pc-world']],
   [/^public\/interact\/(?:rooms\/.+|room-(?:kit|goods|fabric|parts)|gym-parts|interiors)\.js$/, ['hair-salons', 'cloth-photo-rooms', 'clinic-kinds', 'clinic-layouts', 'gym-layouts', 'pc-bangs', 'karaoke-rooms', 'pharmacies', 'bookshops']],
   [/^public\/(?:props-ext\/(?:site-kit|busan-places|gamcheon|yonggungsa|blueline|jagalchi|seaside)|structs\/hill-paint)\.js$/, ['busan-places']],
+  [/^public\/(?:props-ext\/town-signs|app-ext\/region-shops|props\/(?:town-fronts|corner-stores))\.js$/, ['town-signs', 'regional-town-fronts']],          // shop fronts and boards outside Seoul
   [/^(?:src\/signs|public\/props-ext\/(?:glass-words|floor-signs|window-words|facade-relief|myeongdong-s(?:igns|treet)))\.js$/, ['glass-words', 'window-words', 'floor-signs']],
   [/^public\/interact\/(?:rooms\/.+|room-kit|room-goods|interiors|till|shop-(?:crew|floor|people)|doorway|street-(?:view|live)|city-interact)\.js$/, ['shop-people', 'shop-till', 'shop-doorway', 'shop-outlook', 'indoor-seats', 'indoor-furnishings', 'room-goods']],
   [/^public\/(?:interact\/(?:rooms\/.+|room-kit|interiors|salon|shop-people)\.js|people\/mirror\.js|data\/city-interact\.json)$/, ['shop-mirrors']],       // mirrors and the hairdresser's chair
@@ -614,6 +616,7 @@ const owners = [
   [/^public\/(?:journey\/clam-\w+|nature\/dig-pits)\.js$/, ['clam-digging']],  [/^public\/nature\/(?:winter-birds(?:-plan)?|bird-flocks?(?:-shader)?|field-birds?(?:-shape)?)\.js$/, ['nature-winter-birds']],
   [/^public\/nature\/(?:lake-ice|ice-map|ice-plan)\.js$|^data\/shaders\/streamer-shaders\/terrain\.1\.glsl$/, ['nature-lake-ice']],
   [/^public\/nature\/(?:work-boats(?:-\w+)?|sea-farms(?:-plan)?)\.js$/, ['nature-work-boats']],
+  [/^public\/nature\/(?:ice-fishing(?:-\w+)?|near|lake-ice|ice-plan)\.js$/, ['nature-ice-fishing']],
   [/^public\/nature\/(?:mud-life(?:-\w+)?|flat-ground)\.js$/, ['nature-mud-life']],
   [/^(?:public\/nature\/(?:flat-(?:ground|walk)|mud-prints|sea|tidal-flats)\.js|public\/swim\/swim\.js|src\/walking\.js|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)$/, ['nature-flat-walk', 'nature-mud-prints']],
   [/^public\/nature\/(?:squid-(?:fleet|boats)|tidal-flats)\.js$/, ['nature-squid-boats']],
@@ -689,6 +692,7 @@ const owners = [
   [/^tools\/pc\/(?:gltf|hero-images)\.mjs$/, ['pc-source','pc-reuse']],
   [/^public\/models\/heroes\/tex\//, ['pc-source']],
   [/^(?:scripts\/(?:gen-bucheon-richensia|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/bucheon-richensia\.glb)$/, ['bucheon-richensia']],
+  [/^(?:scripts\/(?:gen-busan-centum|lib\/(?:retail-shell|highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/busan-centum-(?:department|mall)\.glb)$/, ['busan-centum']],
   [/^(?:scripts\/(?:gen-suwon-hwaseo-mall|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/suwon-hwaseo-mall\.glb)$/, ['suwon-hwaseo-mall']],
   [/^(?:scripts\/(?:gen-ulsan-exordium|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/ulsan-exordium\.glb)$/, ['ulsan-exordium']],
   [/^(?:scripts\/(?:gen-cheonan-pentaport|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|public\/models\/heroes\/cheonan-pentaport-10[13]\.glb)$/, ['cheonan-pentaport']],
