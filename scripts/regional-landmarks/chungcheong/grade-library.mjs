@@ -14,7 +14,11 @@ const x0 = (site.hero.lon-origin.lon)*origin.kx, z0 = (origin.lat-site.hero.lat)
 const c = Math.cos(site.meta.ry), s = Math.sin(site.meta.ry);
 const {H, cover} = await koreaGround(x0-169,z0-169,x0+169,z0+169,{natural:true});
 const level = 35.8;
-if (Math.abs(H(x0,z0)-34.244)>.15) throw Error('Check Sejong elevation tiles before baking');
+// Check two approach elevations outside the fallback pad. A previous run
+// can already have levelled the plaza, but must not change these samples.
+for(const [x,z,y] of [[25550,118460,36],[25620,118530,31.9]]) {
+  if(Math.abs(H(x,z)-y)>.15) throw Error('Check Sejong elevation tiles before baking');
+}
 const heights = new Map(), area = [];
 for(let x=Math.ceil((x0-169)/10)*10;x<x0+169;x+=10) {
   for(let z=Math.ceil((z0-169)/10)*10;z<z0+169;z+=10) {
@@ -41,9 +45,18 @@ for(let x=Math.ceil((x0-169)/10)*10;x<x0+169;x+=10) {
 for(let pass=0;pass<130;pass++) for(const {key,near,weight,target,fixed} of area) {
   if(!fixed) heights.set(key,(weight*target+near.reduce((a,p)=>a+heights.get(p),0))/(4+weight));
 }
-const nodes=area.map(({x,z,key})=>[x,z,Math.round((heights.get(key)-level)*10)]);
+// JSON writes a rounded -0 as 0. Normalize it for the repeatable bake check.
+const nodes=area.map(({x,z,key})=>[x,z,Math.round((heights.get(key)-level)*10)+0]);
 if(!nodes.every(p=>Number.isSafeInteger(p[2]))) throw Error('Incomplete tile');
-const pads=[{level,nodes}];
+// The overview can sit metres above or below the detailed tile. Keep the
+// plaza level with its centre then, leaving the surrounding road unchanged.
+// The whole pad is inside one DEM tile. The detailed pad below replaces
+// every point of this one, at a common height, once that tile arrives.
+const plaza=area.filter(a=>a.fixed).map(({x,z})=>[x,z,0]);
+const center=plaza.findIndex(([x,z])=>x===Math.round(x0/10)*10 && z===Math.round(z0/10)*10);
+if(center<0) throw Error('Library centre outside its plaza');
+plaza.unshift(...plaza.splice(center,1));
+const pads=[{level:null,nodes:plaza},{level,needsDem:true,nodes}];
 if(process.argv.includes('--write')){
   site.pads=pads;
   // Keep grid points together, one triplet per cell.

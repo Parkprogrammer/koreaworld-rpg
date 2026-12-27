@@ -136,21 +136,33 @@ for(const cast of await surfaces('public/models/heroes/lib-national-sejong.glb',
 const collides = (x,z) => library.coll.some(([l,r,a,b]) => x>=l && x<=r && z>=a && z<=b);
 assert.ok(collides(-11,33.5) && !collides(-24,33.5) && !collides(-11,28),'Library marker and entry');
 
-// Apply the baked profile to both a coarse fallback and a high original
-// surface. Test the actual triangles sampled by the player and passing cars.
+// With overview elevations only, level the plaza relative to the terrain.
+// With the detailed tile loaded, use the fitted profiles for plaza and road.
 const {cfg:{pads}}=JSON.parse(readFileSync('public/data/korea-atlas.json'));
 const {hero,pads:design}=JSON.parse(readFileSync('scripts/regional-landmarks/bespoke/lib-national-sejong.json'));
 const {origin}=JSON.parse(readFileSync('public/chunks/manifest.json'));
 const x0=(hero.lon-origin.lon)*origin.kx, z0=(origin.lat-hero.lat)*origin.kz;
 const cos=Math.cos(library.ry), sin=Math.sin(library.ry);
 const cover=new Uint8Array(105*105);
-for(const fallback of [31,43]) {
-  const mesh=new Float32Array(cover.length).fill(fallback);
-  terracePads(25,118,mesh,cover,new Uint8Array(cover.length).fill(+(fallback===31)),pads);
+const [plaza,road]=design;
+for(const missing of [true,false]) {
+  const mesh=Float32Array.from(cover,(_,i)=>31+.012*(i%105)+.018*Math.floor(i/105));
+  const original=mesh.slice();
+  const noDem=new Uint8Array(cover.length).fill(+missing);
+  terracePads(25,118,mesh,cover,noDem,pads);
   const at=(x,z)=>sampleTri(mesh,105,105,24980,117980,10,x,z,cover);
   const surface=(u,v)=>at(x0+cos*u+sin*v,z0-sin*u+cos*v);
-  for(const [x,z,dm] of design[0].nodes)
-    assert.ok(Math.abs(at(x,z)-design[0].level-dm/10)<.001,'missing library terrain '+[x,z]);
+  if(missing) {
+    const cell=([x,z])=>(z-117980)/10*105+(x-24980)/10;
+    const level=original[cell(plaza.nodes[0])];
+    const expected=original.slice();
+    for(const p of plaza.nodes) expected[cell(p)]=level;
+    assert.deepEqual(mesh,expected,'Only level the plaza before its DEM arrives');
+    assert.ok(Math.abs(surface(0,0)-level)<.001);
+  } else {
+    for(const [x,z,dm] of road.nodes)
+      assert.ok(Math.abs(at(x,z)-road.level-dm/10)<.001,'missing library terrain '+[x,z]);
+  }
   for(const u of [-28.5,-24,-19.5,-11,0,24]) for(let v=21.8;v<=36.4;v+=.2)
     assert.ok(Math.abs(surface(u,v)-surface(0,0))<.025,'plaza under glass '+[u,v]);
   for(const u of [-26,-24,-22]) for(let v=22;v<56;v++)
