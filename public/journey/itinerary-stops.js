@@ -1,9 +1,9 @@
 // Projected positions in the running game are the only source. No second regional
 // catalogue, reward state, landmarks on the scene or per-frame work.
-export const DISCOVERY = 1, PHOTO = 2, MARKET = 4, VIEW = 8;
-export const ALL = DISCOVERY | PHOTO | MARKET | VIEW;
+export const DISCOVERY = 1, PHOTO = 2, MARKET = 4, VIEW = 8, TASTING = 16;
+export const ALL = DISCOVERY | PHOTO | MARKET | VIEW | TASTING;
 export const ACTIVITIES = [
-  [DISCOVERY, '발견 지점'], [PHOTO, '사진 명소'], [MARKET, '장날 노점'], [VIEW, '정상 전망'],
+  [DISCOVERY, '발견 지점'], [PHOTO, '사진 명소'], [MARKET, '장날 노점'], [VIEW, '정상 전망'], [TASTING, '지역 맛보기'],
 ];
 
 export function cityOrigins(cities) {
@@ -28,10 +28,11 @@ export function nearbyStops(cd, { origin, radius, mask, date }) {
     const known = byPoint.get(key);
     if (known) {
       known.mask |= kind;
-      if (kind === MARKET) known.name = item.name;
+      if (kind === MARKET || kind === TASTING) known.name = item.name;
+      if (kind === TASTING) known.dish = item.dish;
       return;
     }
-    byPoint.set(key, { key, name: item.name, x, z, mask: kind, distance: Math.hypot(dx, dz) });
+    byPoint.set(key, { key, name: item.name, x, z, mask: kind, distance: Math.hypot(dx, dz), dish: item.dish });
   }
   if (mask & DISCOVERY) {
     for (const city of cd.core.cities) for (const spot of city.spots) add(DISCOVERY, spot);
@@ -45,6 +46,9 @@ export function nearbyStops(cd, { origin, radius, mask, date }) {
   }
   if (mask & VIEW) {
     for (const view of cd.view.views) add(VIEW, view, view.tx, view.tz);
+  }
+  if (mask & TASTING) {
+    for (const spot of cd.tasting?.spots || []) add(TASTING, spot);
   }
   return [...byPoint.values()].sort((a, b) => a.distance - b.distance || (a.key < b.key ? -1 : 1));
 }

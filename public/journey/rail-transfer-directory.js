@@ -1,0 +1,132 @@
+import { element,button,select,tr,openDirectory,navigation } from './directory-controls.js';
+import { planTransfer,duration } from './rail-transfer-core.js';
+import { nextTarget,readPlan,savePlan } from './rail-transfer-pin.js';
+import { stationPicker,chooseStation,displayStation } from './rail-transfer-picker.js';
+
+const time = seconds=>duration(seconds,window.__i18n?.on);
+function segment(root,leg,index,total,target) {
+  const row = element('article',root);
+  const from = displayStation(leg.from), to = displayStation(leg.to);
+  element('strong',row,(index+1)+' / '+total+'  '+from+' → '+to);
+  element('div',row,tr(leg.line.name)+' / '+time(leg.seconds));
+  element('small',row,tr('다음 역')+' '+displayStation(leg.next)+' / '+
+    tr(index+1===total?'도착역':'환승역')+' '+to);
+  if (index+1===target) row.setAttribute('aria-current','step');
+  const stops = Math.abs(leg.b-leg.a)-1;
+  if (!stops) return;
+  const details = element('details',row);
+  const summary = element('summary',details,tr('중간 정차역')+' ('+stops+')');
+  summary.style.cssText = 'cursor:pointer;padding:12px 0';
+  details.ontoggle = ()=>{
+    if (!details.open || details.children.length>1) return;
+    const list = element('ol',details);
+    for (let i=leg.a+leg.step;i!==leg.b;i+=leg.step) {
+      element('li',list,displayStation(leg.line.st[i]));
+    }
+  };
+}
+
+function mount(view,options,rail) {
+  const {dialog,status} = view;
+  const picker = stationPicker(rail.stations,options.position,window.__i18n);
+  const saved = readPlan(rail);
+  let start = saved?.route.start || picker.nearest, end = saved?.route.end;
+  let fast = !!saved?.route.fast;
+  const controls = element('div',dialog,null,'md-filters');
+  const origin = button(controls,'',()=>choose(true));
+  const destination = button(controls,'',()=>choose(false));
+  const mode = select(controls,[[0,tr('환승 적게')],[1,tr('예상 시간 우선')]]);
+  mode.value = fast?'1':'0';
+  mode.setAttribute('aria-label',tr('경로 선택 기준'));
+  mode.onchange = ()=>{ fast=mode.value==='1'; plan(); };
+  const swap = button(controls,tr('출발역과 도착역 바꾸기'),()=>{
+    [start,end] = [end,start];
+    plan();
+  });
+  button(controls,tr('가장 가까운 역에서 출발'),()=>{
+    start = picker.nearest;
+    if (end===start) end=null;
+    plan();
+  });
+  const clear = button(controls,tr('경로 지우기'),()=>{
+    start = picker.nearest;
+    end = null;
+    plan();
+  });
+  const body = element('div',dialog);
+  element('small',dialog,tr('게임 내 추정 시간입니다. 실제 열차 시간표나 승차권 정보가 아닙니다.'));
+  function endpoints() {
+    origin.textContent = tr('출발역')+' / '+displayStation(start);
+    destination.textContent = tr('도착역')+' / '+(end ? displayStation(end) : tr('역 선택'));
+    swap.disabled = clear.disabled = !end;
+  }
+  function choose(from) {
+    status.textContent = tr('현재 위치에서 가까운 순');
+    chooseStation(body,picker,from?'출발역':'도착역',station=>{
+      if (from) start=station;
+      else end=station;
+      if (start===end) {
+        end=null;
+        plan();
+        status.textContent = tr('출발역과 다른 역을 선택하세요.');
+      } else plan();
+    },end ? ()=>restore() : from ? ()=>choose(false) : null);
+  }
+  let active, cursor=0;
+  function restore() {
+    if (active) show(active,cursor);
+  }
+  function plan() {
+    endpoints();
+    if (!end) {
+      active=null;
+      savePlan(null);
+      choose(false);
+      return;
+    }
+    const route = planTransfer(rail,start,end,fast);
+    if (!route) {
+      savePlan(null);
+      active=null;
+      body.replaceChildren();
+      status.textContent = tr('연결되는 철도 노선이 없습니다.');
+      return;
+    }
+    show(route,0);
+  }
+  function show(route,index) {
+    active = route;
+    const next = nextTarget(route,index,options.position);
+    cursor = next.index;
+    const saved = savePlan(route,cursor);
+    const transfers = route.legs.length-1;
+    status.textContent = (transfers ? tr('환승')+' '+transfers : tr('직통'))+' / '+tr('예상 소요 시간')+' '+time(route.seconds);
+    body.replaceChildren();
+    element('small',body,tr('첫 탑승 준비')+' '+time(route.access)+
+      (transfers?' / '+tr('환승 대기')+' '+time(route.transfer)+' × '+transfers:''));
+    const target = element('article',body);
+    if (next.stop) {
+      const name = displayStation(next.stop);
+      const role = !cursor?'출발역':cursor===route.legs.length?'도착역':'환승역';
+      element('strong',target,tr('다음 목적지')+' / '+tr(role)+' '+name);
+      navigation(dialog,target,next.stop,name,options);
+      element('small',target,tr('바로 이동은 순간이동입니다. 역에 도착한 뒤 이 창을 다시 열면 다음 구간을 안내합니다.'));
+    } else element('strong',target,tr('도착역에 도착했습니다.'));
+    if (!saved) element('small',target,tr('이 탭에 경로를 저장하지 못했습니다.'));
+    else element('small',target,tr('이 탭에 경로가 저장되었습니다.'));
+    route.legs.forEach((leg,i)=>segment(body,leg,i,route.legs.length,cursor));
+  }
+  endpoints();
+  if (saved) show(saved.route,saved.index);
+  else choose(false);
+}
+
+export function openRailPlanner(options,cd) {
+  const view = openDirectory('rail-transfer-directory','철도 환승 길찾기','');
+  if (!view) return;
+  try { mount(view,options,cd.rail); }
+  catch (error) {
+    view.dialog.close();
+    throw error;
+  }
+}

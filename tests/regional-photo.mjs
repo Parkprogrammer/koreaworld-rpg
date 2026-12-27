@@ -99,7 +99,7 @@ assert.ok(card.desc.startsWith('🖼️ <span>경주 첨성대</span> ') && card
 {
   const source = rd('public/quests/quests.js');
   const start = source.indexOf('if (cd.albumCard) {');
-  const end = source.indexOf('\n        }', start);
+  const end = source.indexOf('\n            }', start);
   assert.ok(start >= 0 && end > start);
   const binding = source.slice(start, end).replace('import.meta.url', 'base');
   const render = new Function('cd', 'P', 'addCard', 'toggle', 'guide', 'base', binding + '\n}');

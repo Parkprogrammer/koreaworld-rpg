@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import { createFestivalCore, TOAST_R, DECO_R, PIN_R } from '../public/journey/festival-core.js';
 import { FEST_DATA } from '../public/journey/festival-data.js';
 import { createTasting, TASTE_R } from '../public/journey/taste-core.js';
-import { FOOD_DATA } from '../public/journey/food-data.js';
+import { FOOD_DATA, regionalMeals } from '../public/journey/food-data.js';
 
 const o = JSON.parse(readFileSync(new URL('../public/chunks/manifest.json', import.meta.url))).origin;
 const toXZ = (lat, lon) => [(lon - o.lon) * o.kx, (o.lat - lat) * o.kz];
 const fc = createFestivalCore(FEST_DATA, toXZ);
-const food = createTasting({}, FOOD_DATA, toXZ);
+const food = createTasting({}, FOOD_DATA, toXZ, regionalMeals());
 function nearest(sites, x, z, radius) {
   let best = null;
   for (const s of sites) {

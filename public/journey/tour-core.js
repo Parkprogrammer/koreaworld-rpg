@@ -76,25 +76,46 @@ function resume(t, active, saved) {
   return got.length === order.length ? null : { id: t.id, order, got };
 }
 
-export function createTourCore(tours, saved) {
+export function createTourCore(tours, saved, resolveDistrict) {
   if (!saved.tour || typeof saved.tour !== 'object' || Array.isArray(saved.tour)) saved.tour = {};
   const S = saved.tour;
   if (!S.done || typeof S.done !== 'object') S.done = {};
   const byId = id => tours.find(t => t.id === id) || null;
-  let act;
-  // Import replaces the fields of S while the running game keeps this core.
+  let act, route, revision = 0;
+  // A save stores visit names and indices only. Coordinates always come from
+  // the current local catalogue, never from an imported code.
   function restore() {
     S.done ??= {};
-    act = S.active = resume(byId(S.active?.id), S.active, saved);
+    const token = ++revision;
+    act = route = null;
+    const entry = S.active;
+    if (typeof entry?.id === 'string' && entry.id.startsWith('district:')) {
+      // Draft saves also pass through restore before the import commits.
+      // Preserve the pending entry there without starting a download.
+      if (!resolveDistrict) return;
+      return resolveDistrict(entry.id).then(found => {
+        if (token !== revision || entry !== S.active) return;
+        act = S.active = resume(found, entry, saved);
+        route = act ? found : null;
+      }).catch(() => {
+        // Offline. Preserve progress for the next load or a manual retry.
+      });
+    }
+    const found = byId(entry?.id);
+    act = S.active = resume(found, entry, saved);
+    route = act ? found : null;
   }
   restore();
-  const active = () => (act ? byId(act.id) : null);
-  function start(id) {
-    const t = byId(id); if (!t) return null;
+  const active = () => route;
+  function start(id, district) {
+    const t = district?.id === id && id?.startsWith('district:') ? district : byId(id);
+    if (!t) return null;
+    ++revision;
+    route = t;
     act = S.active = { id, order: t.stops.map(s => s.name), got: [] };
     return t;
   }
-  function stop() { act = S.active = null; }
+  function stop() { ++revision; route = act = S.active = null; }
   // 다음 정류장: 마지막으로 닿은 곳 다음부터 고리 순서대로 첫 미도착(아직 없으면 출발점)
   function next() {
     const t = active(); if (!t) return null;
@@ -109,7 +130,7 @@ export function createTourCore(tours, saved) {
     if (i < 0) return null;
     act.got.push(i);
     const done = act.got.length === t.stops.length;
-    if (done) { S.done[t.id] = now; act = S.active = null; }
+    if (done) { S.done[t.id] = now; stop(); }
     return { tour: t, stop: t.stops[i], i, n: done ? t.stops.length : act.got.length, total: t.stops.length, next: done ? null : next(), done };
   }
   return { tours, byId, start, stop, step, next, restore, get active() { return active(); }, get got() { return act ? act.got.slice() : []; }, get saved() { return S; } };

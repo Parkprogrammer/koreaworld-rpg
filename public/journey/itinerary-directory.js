@@ -93,13 +93,14 @@ function renderTrip(view, options, cd) {
     serial = snapshot(plan, route);
     updatePin();
     reset.disabled = skipped.size === 0;
-    note.textContent = plan.mask & MARKET ? tr('선택한 날짜에 장이 서는 곳만 표시합니다.') : '';
+    note.textContent = plan.mask & MARKET ? tr('장날 노점은 선택한 날짜에 맞춰 표시합니다.') : '';
     summary.textContent = route.legs.length ? tr('직선거리 합계') + ' ' + distance(route.total)
       : tr(plan.mask ? '주변에 맞는 곳이 없습니다. 반경이나 날짜를 바꿔 보세요.' : '최소 한 종류를 선택하세요.');
     for (const [i, { stop, metres }] of route.legs.entries()) {
       const item = element('article', list);
       const title = (i + 1) + '. ' + nameOf(stop.name);
       element('strong', item, title);
+      if (stop.dish) element('div', item, '😋 ' + tr(stop.dish));
       element('small', item, bits(stop.mask) + ' / ' + distance(metres));
       navigation(dialog, item, stop, title, options);
 

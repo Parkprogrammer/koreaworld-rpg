@@ -3,7 +3,7 @@
 // main.js updateHud 가 서울 밖일 때 tick(x, z)를 부르고, 퀘스트 창(J) '전국 도시' 탭이 cards()로 목록을 그린다.
 import { CITY_DATA } from './city-data.js';
 import { createCityCore } from './city-core.js';
-import { FOOD_DATA } from './food-data.js';
+import { FOOD_DATA, regionalMeals } from './food-data.js';
 import { createRailLog, unlock as reviewUnlock, buildReview, stampTotal, REVIEW_GOAL } from './review-core.js';
 import { createHeroes, resolveHeroes, HEROES, STEPS, HERO_REWARD, THANKS } from './hero-core.js';
 import { RAIL_DATA } from './rail-data.js';
@@ -3770,7 +3770,11 @@ body.photo-mode #view-hint{display:none}`;
   // 퀘스트 창 '전국 도시' 탭: 정상 전망 카드, '다음 전망 지점으로'(위치는 추정이라 도착 뒤 걸어서 꼭대기로)
   // 시티 투어 버스(tour-core.js): 광역시마다 이미 있는 명소,먹거리,전망 3~5곳 고리. J 창 카드에서 고르면 다음 정류장을 지도 목적지로(차에서 Z 자동 주행),
   // 미니맵에 고리 선과 번호 점(번들 지도는 그대로: map.drawMini 를 감싸 그린 뒤 같은 캔버스에 덧그림, 불투명 선이라 겹쳐 그려도 같음), 정류장마다 알림
-  const tour = createTourCore(buildTours({ cities: CITY_DATA.cities, photo: PHOTO_DATA.cities, food: FOOD_DATA.cities, views: VIEW_DATA.views, tops: VIEW_TOP }, toXZ), core.saved);
+  const tour = createTourCore(buildTours({ cities: CITY_DATA.cities, photo: PHOTO_DATA.cities, food: FOOD_DATA.cities, views: VIEW_DATA.views, tops: VIEW_TOP }, toXZ), core.saved,
+    async id => {
+      const mod = await import(new URL('./district-tour-core.js', import.meta.url).href);
+      return mod.resolveDistrict(id, core.cities, toXZ);
+    });
   let tourD = null, tourPrevD = null;
   const tourDest = () => {
     const m = map(); if (!m) return;
@@ -3809,8 +3813,8 @@ body.photo-mode #view-hint{display:none}`;
     m.__tourRoute = true;
     m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawTourRoute(st); } catch {} return r; };
   }
-  function startTour(id) {
-    const t = tour.start(id); if (!t) return null;
+  function startTour(id, district) {
+    const t = tour.start(id, district); if (!t) return null;
     hookMini(); tourDest(); save();
     const nx = tour.next();
     toast?.(`🚌 ${t.city} 시티 투어 출발: ${t.stops.length}곳 한 바퀴 ${fmtD(t.len)}, 첫 정류장 ${nx.stop.name} (지도에 표시, 차에서 Z: 자동 주행)`);
@@ -3839,7 +3843,7 @@ body.photo-mode #view-hint{display:none}`;
         btns: [['🧭 다음 정류장 표시', () => tourDest()], ['🛑 투어 그만두기', () => stopTour()]],
       };
     }
-    const n = Object.keys(done).length;
+    const n = tour.tours.filter(item => done[item.id]).length;
     return {
       got: n === tour.tours.length && n > 0, title: `🚌 시티 투어 버스 (완주 ${n}/${tour.tours.length})`,
       desc: tour.tours.map(t => `${done[t.id] ? '✅' : '⬜'} <span>${t.city}</span> ${t.stops.length}곳 ${fmtD(t.len)}`).join(SEP) + '<br>도시를 골라 출발: 명소,먹거리,전망 3~5곳을 한 바퀴, 정류장마다 알림',
@@ -3955,11 +3959,21 @@ body.photo-mode #view-hint{display:none}`;
   };
   // 맛보기(taste-core.js): 맛 지도 장소 TASTE_R 안에서 걸을 때(운전 중 아님) Shift+T 로 그 고장 요리 한 그릇. 처음 한 번 XP, 도시 요리 모두면 보너스.
   // 키는 여정 안내 GUIDE_KEYS.taste. 가까이 있을 때만 잡는 키라 평소 T(시간대 바꾸기)는 그대로
-  const tasting = createTasting(core.saved, FOOD_DATA, toXZ), tasteSeen = new Set();
+  const tasting = createTasting(core.saved, FOOD_DATA, toXZ, regionalMeals()), tasteSeen = new Set();
+  const touchMeal = () => D.body?.classList?.contains?.('mb-touch');
   let tasteAt = null, tasteOn = false;
   function onFootForMeal() {
     const mode = G?.st?.mode;
     return (mode === 'walk' || mode === 'run') && !trafficNow()?.riding;
+  }
+  // Revalidate the exact spot when a touch action fires. The player may have
+  // moved since the local city card or the national tasting log was drawn.
+  function mealAction(here) {
+    return [tasting.saved[here.id] ? '한 그릇 더' : '여기서 맛보기', () => {
+      const p = G?.st?.pos;
+      if (!onFootForMeal() || !p || tasting.near(p.x, p.z) !== here) return toast?.('시장이나 골목 가까이에서 걸을 때 맛볼 수 있어요.');
+      return tasteNow();
+    }];
   }
   function mealCard(city, x, z) {
     const { here, last, next } = tasting.local(city.id, x, z);
@@ -3968,11 +3982,7 @@ body.photo-mode #view-hint{display:none}`;
     let desc = '';
     if (here) {
       desc = line(known ? '다시 찾은 맛' : '여기서 맛볼 요리', here);
-      if (onFootForMeal()) btns.push([known ? '한 그릇 더' : '여기서 맛보기', () => {
-        const p = G?.st?.pos;
-        if (!onFootForMeal() || tasting.near(p?.x, p?.z) !== here) return toast?.('시장이나 골목 가까이에서 걸을 때 맛볼 수 있어요.');
-        return tasteNow();
-      }]);
+      if (onFootForMeal()) btns.push(mealAction(here));
       else desc += '<br><span>시장이나 골목 가까이에서 걸을 때 맛볼 수 있어요.</span>';
     } else if (last) desc = line('지난번에 맛본 요리', last);
     const target = here && !known ? null : next || (!here && last);
@@ -3991,7 +4001,7 @@ body.photo-mode #view-hint{display:none}`;
     const s = onFootForMeal() ? tasting.near(x, z) : null;
     if (s && s.id !== tasteAt?.id && !tasteSeen.has(s.id)) {
       tasteSeen.add(s.id);
-      if (D.body?.classList?.contains?.('mb-touch')) toast?.(`${s.icon} ${s.name}, 전국 도시에서 ${s.dish} 맛보기`);
+      if (touchMeal()) toast?.(`${s.icon} ${s.name}, 전국 도시에서 ${s.dish} 맛보기`);
       else toast?.(tasting.saved[s.id] ? `${s.icon} ${s.name}: Shift+T 로 ${s.dish} 한 그릇 더` : `${s.icon} ${s.name}: Shift+T 로 ${s.dish} 맛보기`);
     }
     tasteAt = s;
@@ -4000,7 +4010,11 @@ body.photo-mode #view-hint{display:none}`;
   }
   function tasteNow(x = G?.st?.pos?.x, z = G?.st?.pos?.z, now = Date.now()) {
     const s = Number.isFinite(x) && onFootForMeal() ? tasting.near(x, z) : null, R = TASTE_REWARD;
-    if (!s) { toast?.('😋 맛보기는 맛 지도 시장,먹거리 골목 가까이에서 걸을 때 Shift+T'); return null; }
+    if (!s) {
+      if (touchMeal()) toast?.('시장이나 골목 가까이에서 걸을 때 맛볼 수 있어요.');
+      else toast?.('😋 맛보기는 맛 지도 시장,먹거리 골목 가까이에서 걸을 때 Shift+T');
+      return null;
+    }
     const ev = tasting.taste(s, now);
     if (s === mealStop) unmark();
     if (!ev.first) { toast?.(`${s.icon} ${s.dish} 한 그릇 더 (맛보기 기록은 그대로예요)`); return ev; }
@@ -4019,11 +4033,25 @@ body.photo-mode #view-hint{display:none}`;
   };
   function tasteCard(x, z) {
     const { got, n } = tasting.progress(), lg = tasting.log(), nx = tasting.next(x, z);
+    const here = tasting.near(x, z), btns = [];
+    const regional = here?.regional;
+    // A township may be far outside its city's arrival circle. Always expose
+    // the local touch action here and recheck position on the actual tap.
+    if (regional && onFootForMeal()) btns.push(mealAction(here));
+    const target = nx && (!regional || nx !== here) ? nx : null;
+    if (target) btns.push(['😋 다음 맛보기로', () => { teleport?.(target.x, target.z, target.name); }]);
+    const place = s => s.regional ? ' / <span>' + esc(CITY_NAME[s.city] || s.city) + '</span>' : '';
+    const line = s => '<span>' + esc(s.dish) + '</span>, <span>' + esc(s.name) + '</span>' + place(s);
     return {
       got: got === n, title: `${got === n ? '🏆' : '😋'} 맛보기 기록 (${got}/${n})`,
-      desc: (lg.length ? lg.map(s => `${s.icon} <span>${s.dish}</span>, <span>${s.name}</span>`).join('<br>') : '<span>맛 지도 시장,먹거리 골목 가까이에서 Shift+T 로 그 고장 요리를 맛보세요</span>')
-        + (nx ? `<br>➡️ <span>${nx.dish}</span>, <span>${nx.name}</span>` : ''),
-      btns: nx ? [['😋 다음 맛보기로', () => { teleport?.(nx.x, nx.z, nx.name); }]] : [],
+      desc: (lg.length ? lg.slice(-3).map(s => s.icon + ' ' + line(s)).join('<br>')
+        : touchMeal() ? '<span>시장이나 먹거리 골목까지 걸어가서 ‘여기서 맛보기’를 누르세요.</span>'
+        : '<span>맛 지도 시장,먹거리 골목 가까이에서 Shift+T 로 그 고장 요리를 맛보세요</span>')
+        + (regional ? '<br>📍 ' + line(here) : '')
+        + (regional && !onFootForMeal() ? '<br><span>시장이나 골목 가까이에서 걸을 때 맛볼 수 있어요.</span>' : '')
+        + (target ? '<br>➡️ ' + line(target) : '')
+        + (regional || nx?.regional ? '<br><span>지역 특산물로 만든 게임 속 메뉴입니다.</span>' : ''),
+      btns,
     };
   }
   // 수집 지도(J 창 🗺️ 수집 지도 탭): 시도마다 도시 도장, 명소, 사진 명소, 맛보기를 세어 도식 지도에 칠함. sel 은 고른 시도 차례(MAP_DATA.provs), -1 이면 없음
@@ -4260,7 +4288,11 @@ body.photo-mode #view-hint{display:none}`;
     const here = core.cityAt(x, z), city = here || nearCity(x, z)?.city;
     if (!city) return null;
     const st = todayState(city, now, x, z), go = st.go;
-    const meal = here?.food.length ? mealCard(city, x, z) : null;
+    // A market may be outside its owner's arrival circle. Keep the local
+    // tasting button reachable on touch without changing arrival stamps.
+    const market = tasting.near(x, z);
+    const owner = market?.regional ? core.cities.find(c => c.id === market.city) : here;
+    const meal = owner ? mealCard(owner, x, z) : null;
     const btns = go ? [[st.markets.length ? '🧺 오늘 장으로' : '🎉 지금 축제로', () => { teleport?.(go.x, go.z, go.name); }]] : [];
     if (meal) btns.push(...meal.btns);
     return {
