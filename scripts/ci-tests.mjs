@@ -752,6 +752,7 @@ const owners = [
   [/^(?:public\/(?:visit\/east\/|data\/ski\/|people\/gestures\.js)|scripts\/ski\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-ski']],
   [/^(?:public\/visit\/east\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-para', 'visit-east-dive', 'visit-east-surf', 'visit-east-zip']],
   [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
+  [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
   [/^(?:public\/(?:phone\/transit|app-ext\/regional-transit|data\/regional-transit)|tools\/regional-transit)\//,
     ['regional-transit-packs', 'regional-planner', 'regional-planner-worker', 'regional-journey', 'regional-calendar',
