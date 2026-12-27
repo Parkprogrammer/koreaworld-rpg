@@ -66,7 +66,14 @@ for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'
   assert.deepEqual(runs.flat().sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)));
 }
 const groups = shards(everything);
-assert.equal(groups.length, 3);
+assert.equal(groups.length, 6);
+assert.ok(groups.every(g => g.length > 0));
+for (const [seconds, count] of [[2250, 3], [2251, 4], [3001, 5], [3751, 6]]) {
+  const selected = new Map(Array.from({ length: seconds }, (_, i) => ['quick-' + i + '.mjs', true]));
+  const jobs = splitChecks({ selected });
+  assert.equal(jobs.length, count);
+  assert.deepEqual(jobs.flatMap(job => testsFor(job, { selected })).sort(), [...selected.keys()].sort());
+}
 assert.ok(groups.slice(1).flat().every(n => phaseFor(n) !== 'isolated'));
 assert.ok(groups.some(g => ['regional-taxi-stands.mjs', 'regional-ktx-taxi-queue.mjs'].every(n => g.includes(n))));
 for (const name of ['public-loading.mjs', 'public-module-minification.mjs', 'people-fallback.mjs']) assert.ok(!groups.flat().includes(name), name);

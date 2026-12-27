@@ -53,7 +53,7 @@ function check({ change = {}, jobs = [planJob, build, verify, skipped], runs = [
     files: () => files,
     log(id) {
       if (id === verify.id) return gate;
-      assert.ok([planJob.id, build.id, ui.id, flight.id].includes(id));
+      assert.ok([planJob.id, build.id, ui.id, flight.id, 20, 21, 22, 23, 24, 25].includes(id));
       return log ? log(id) : checkoutLog(merge);
     },
     parents: () => parents,
@@ -85,6 +85,16 @@ for (const update of [{ state: 'closed' }, { draft: true }, { head: { sha: merge
 }
 const pair = [planJob, ui, build, verify, flight], both = listed(['flight', 'ui']);
 assert.equal(check({ jobs: pair, gate: both }).run, 77);
+{
+  const names = Array.from({ length: 6 }, (_, i) => 'tests-' + (i + 1));
+  const jobs = [planJob, build, verify, ...names.map((n, i) => job(20 + i, 'checks (' + n + ')'))];
+  const gate = listed(names);
+  assert.equal(check({ jobs, gate }).run, 77);
+  assert.throws(() => check({ jobs: jobs.slice(0, -1), gate }), /Selected jobs/);
+  assert.throws(() => check({ jobs, gate: listed([...names, 'tests-7']) }), /Unexpected verify job list/);
+  jobs.at(-1).conclusion = 'failure';
+  assert.throws(() => check({ jobs, gate }), /did not pass/);
+}
 for (const gate of ['', 'JOBS: null', 'JOBS: [', both + both, listed([]), listed(['ui']),
   listed(['ui', 'ui']), listed(['ui', 'extra']), listed(['flight', 'ui', 'tests-1']), listed(['flight', 'ui', 'tests-4'])])
   assert.throws(() => check({ jobs: pair, gate }));

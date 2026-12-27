@@ -74,7 +74,7 @@ function matrix(log) {
   requireCheck(rows.length === 1, 'Missing or ambiguous verify job list');
   let list;
   try { list = JSON.parse(rows[0].slice(5)); } catch { throw new Error('Malformed verify job list'); }
-  requireCheck(Array.isArray(list) && list.every(k => /^(?:flight|render|ui|tests-[1-3])$/.test(k)) &&
+  requireCheck(Array.isArray(list) && list.every(k => /^(?:flight|render|ui|tests-[1-6])$/.test(k)) &&
     new Set(list).size === list.length, 'Unexpected verify job list');
   return list.map(k => 'checks (' + k + ')');
 }
