@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3406,
-  "layer2Assets": 3301,
+  "totalAssets": 3410,
+  "layer2Assets": 3305,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -23877,6 +23877,35 @@
             0.001953125,
             0.001953125,
             0.001953125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/folk-yeongju-museom-houses.glb",
+      "watermarkId": "models/heroes/folk-yeongju-museom-houses.glb",
+      "sha256": "c1387e4c048c40e61f6f1c27a8971cc2989958361da31f78de39af3a3bbb3579",
+      "bytes": 733768,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3544,
+      "matchedBits": 3199,
+      "matchRate": 0.902652,
+      "zScore": 47.941,
+      "tris": 20292,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
             0,
@@ -70250,9 +70279,38 @@
       "tris": 3660
     },
     {
+      "path": "models/heroes/yeongju-seonbichon-outer.glb",
+      "watermarkId": "models/heroes/yeongju-seonbichon-outer.glb",
+      "sha256": "43e453bc34f82c88f71ee7256f88bdb162edf1951adb2757f70c2967fe1f35b9",
+      "bytes": 732480,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3519,
+      "matchedBits": 3448,
+      "matchRate": 0.979824,
+      "zScore": 56.9274,
+      "tris": 20316,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/yeongju-seonbichon.glb",
       "watermarkId": "models/heroes/yeongju-seonbichon.glb",
-      "sha256": "798bcea3cfb56d887360b52c71d18fb3b30feb087f46630e9ebdbb6e8a97ef88",
+      "sha256": "721239f6a4f3908881dcee1b72ec204433a3dd80ff91c4af43ac0fcc5f146e8f",
       "bytes": 250776,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -70298,6 +70356,64 @@
             0.001,
             0.001,
             0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/yeongju-sosu-museum.glb",
+      "watermarkId": "models/heroes/yeongju-sosu-museum.glb",
+      "sha256": "ce79c66a40765164a9053e7fd9efb7629d1c18ce46740631bca835f1a97293dc",
+      "bytes": 88100,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 386,
+      "matchedBits": 341,
+      "matchRate": 0.88342,
+      "zScore": 15.066,
+      "tris": 2380,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/yeongju-sosuseowon-yard.glb",
+      "watermarkId": "models/heroes/yeongju-sosuseowon-yard.glb",
+      "sha256": "9c5dfb66334c7f70ce0bd8c2fafc04e9a3f60c6aa6f757a6d5ba3f8f2c04eb76",
+      "bytes": 293808,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1345,
+      "matchedBits": 1322,
+      "matchRate": 0.9829,
+      "zScore": 35.42,
+      "tris": 8376,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
