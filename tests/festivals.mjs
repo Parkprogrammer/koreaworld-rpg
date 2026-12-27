@@ -72,11 +72,14 @@ assert.equal(banner.innerHTML.includes('지금 축제 기간'), !!cd.festFor('�
 // 함평군 도장 추가 후 나비 축제도 도착 배너로 안내한다.
 const hp = F('hampyeong-butterfly'), may1 = at(2027, 5, 1, 11);
 assert.equal(cd.festFor('전남 함평군', may1)?.id, hp.id);
+cd.checkFest(hp.x + 3000, hp.z, may1);
 cd.checkFest(hp.x, hp.z, may1);
 assert.deepEqual(toasts.filter(t => t.includes('축제 기간')), []);
 // 태백 눈 축제는 여전히 도심 밖이라 4 km 안에서 한 번만 안내한다.
 const snow = F('taebaek-snow'), jan = at(2027, 1, 24, 11);
 assert.equal(cd.core.cityAt(snow.x, snow.z), null);
+cd.checkFest(snow.x + 4500, snow.z, jan);
+assert.deepEqual(toasts.filter(t => t.includes('축제 기간')), [], 'outside the approach radius');
 cd.checkFest(snow.x + 3000, snow.z, jan);
 cd.checkFest(snow.x + 2000, snow.z, jan);
 assert.deepEqual(toasts.filter(t => t.includes('축제 기간')), ['⛄ 지금 축제 기간: 태백 눈 축제 (1월 중순~말, 추정)']);

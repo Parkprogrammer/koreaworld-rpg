@@ -79,7 +79,7 @@ for (const fast of [false,true]) {
     }
   }
 }
-assert.deepEqual(distribution,[4752,16838,18068,6872,624]);
+assert.deepEqual(distribution,[4754,16838,18068,6872,624]);
 assert.equal(added,25564);
 assert.equal(cross,24516);
 assert.equal(regional,24974);

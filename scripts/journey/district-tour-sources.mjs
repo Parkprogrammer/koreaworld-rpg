@@ -43,6 +43,12 @@ export function candidates(reject) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return reject(site, 'coordinates');
     site.d = metres(district.center, site);
     if (Math.max(site.d, earth(district.center, site)) > TOUR_KM * 1000) return reject(site, 'radius');
+    // The Amtaedo stele is also a discovery landmark. Keep its verified
+    // heritage category when duplicate coordinates collapse to one stop.
+    if (source === 'heritage' && city === '전남 신안군' && name === '신안 암태도 송곡리매향비') {
+      const match = district.sites.find(s => s.source === 'discovery' && s.name === name && metres(s, site) < 10);
+      if (match) match.kind = kind;
+    }
     district.sites.push(site);
   }
 

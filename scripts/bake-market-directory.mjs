@@ -5,6 +5,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { marketRecords } from './import-county-markets.mjs';
 import { MARKET_DATA } from '../public/journey/market-data.js';
 
+// Only registered SEMAS additions have directory stalls. Match the rounded
+// source coordinates before copying the more precise gameplay position.
+const anchors = new Map(MARKET_DATA.markets.slice(20).map(m => [m[0], m]));
 const rows = [], keys = new Set(), dates = new Set();
 const file = new URL('../public/data/market-directory.json', import.meta.url);
 for (const { date, district, village, market, flags } of marketRecords(readFileSync(process.argv[2], 'utf8'))) {
@@ -15,10 +18,13 @@ for (const { date, district, village, market, flags } of marketRecords(readFileS
   if (keys.has(key)) throw Error('Duplicate market ' + key);
   keys.add(key);
   dates.add(date);
-  const anchor = MARKET_DATA.markets.some(([n, s, la, lo, [d]]) =>
-    n === name && s === sd && digit === d && Math.abs(la - lat) < .00001 && Math.abs(lo - lon) < .00001);
-  rows.push([name, district, village, lat, lon, digit, flags | (anchor ? 32 : 0)]);
+  const anchor = anchors.get(name);
+  const matches = anchor && anchor[1] === sd && anchor[4][0] === digit &&
+    Math.abs(anchor[2] - lat) < .00001 && Math.abs(anchor[3] - lon) < .00001;
+  rows.push([name, district, village, matches ? anchor[2] : lat, matches ? anchor[3] : lon,
+    digit, flags | (matches ? 32 : 0)]);
 }
+if (rows.filter(row => row[6] & 32).length !== anchors.size) throw Error('Unmatched journey market');
 if (dates.size !== 1 || !/^\d{4}-\d\d-\d\d$/.test([...dates][0]) || rows.length < 250) throw Error('Incomplete snapshot');
 rows.sort((a, b) => {
   const ka = a[1] + a[2] + a[0], kb = b[1] + b[2] + b[0];

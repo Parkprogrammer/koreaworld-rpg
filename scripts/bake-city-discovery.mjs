@@ -5,7 +5,9 @@
 // 사용: node scripts/bake-city-discovery.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
 
+import { countyBooks } from './city-discovery/counties.mjs';
 import { addHeritageCities, anchorTravelCentres } from './journey/heritage.mjs';
+import { createRailCore } from '../public/journey/rail-core.js';
 import { RAIL_DATA } from '../public/journey/rail-data.js';
 
 const root = new URL('../', import.meta.url);
@@ -77,17 +79,31 @@ for (const c of cities.values()) {
   const n = c.regions.length, lat = c.regions.reduce((s, r) => s + r[0], 0) / n, lon = c.regions.reduce((s, r) => s + r[1], 0) / n;
   out.push({ id: c.id, name: c.name, full: c.full, lat: r5(lat), lon: r5(lon), regions: c.regions.map(([a, b, k]) => [r5(a), r5(b), k]), spots: spots.map(p => [p.name, p.kind, r5(p.lat), r5(p.lon)]) });
 }
+// Keep the original atlas books untouched. Prefer the curated heritage
+// book, using the county register where it supplies a full three-stop trip.
+// Preserve the verified Sacheon route and Hampyeong's short circuit.
+const county = new Map(countyBooks(root, out, cities, FULL, atlas, dM, r5).map(c => [c.id, c]));
+const legacyCount = out.length;
 addHeritageCities(out, atlas, FULL, dM, MAX_SPOTS);
+for (const city of out.slice(legacyCount)) {
+  const book = county.get(city.id);
+  if (!book) continue;
+  if (city.spots.length < 3 || city.id === '경남 사천시' || city.id === '전남 함평군') {
+    city.spots = book.spots;
+  }
+  county.delete(city.id);
+}
+out.push(...county.values());
 // Preserve the existing city/spot ID and its place in the album. Only
 // re-anchor station records after selection, so a move across the nearest
 // region boundary does not reassign an earned stamp. Leave unrelated
 // landmarks alone even when their labels happen to end in 역.
-const stationPoints = new Map(RAIL_DATA.stations.map(([name, la, lo]) =>
+const stationPoints = new Map(createRailCore(RAIL_DATA, (a, b) => [a, b], {}).stations.map(({ name, x: la, z: lo }) =>
   [name.endsWith('역') ? name : name + '역', [la, lo]]));
 for (const city of out) for (const spot of city.spots) {
   if (spot[1] !== 'r' && spot[1] !== 's') continue;
-  const point = stationPoints.get(spot[0]);
-  if (!point || dM(spot[2], spot[3], ...point) > 5000) continue;
+  const point = stationPoints.get(spot[0].replace(/ (KTX|SRT)$/, ''));
+  if (!point || dM(spot[2], spot[3], ...point) > 10000) continue;
   [spot[2], spot[3]] = point;
 }
 anchorTravelCentres(out, dM);

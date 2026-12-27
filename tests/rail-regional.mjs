@@ -96,12 +96,18 @@ assert.equal(ride(stations.get('문경'), stations.get('증평')).via, '충주')
 // Platform signs are separate physical targets, never extra stations.
 const halls = JSON.parse(readFileSync(new URL('public/props-ext/station-halls.json', root))).s;
 const platformCore = createRailCore(data, toXZ, {});
-let extraPlatforms = 0;
+let extraPlatforms = 0, matchedSigns = 0;
 for (const [name, , x, z, neighbours] of signs) {
   const pin = stations.get(name);
   if (!pin) continue;
+  // Check all station signs, including those already served by a baked exit.
+  matchedSigns++;
   const gap = Math.hypot(x - pin.x, z - pin.z);
-  if (gap < STAMP_R) continue;
+  if (gap < STAMP_R) {
+    assert.deepEqual(platformCore.stamp(x, z, 42).stamped.map(s => s.name), [name]);
+    assert.deepEqual(platformCore.stamp(pin.x, pin.z).stamped, [], name);
+    continue;
+  }
   extraPlatforms++;
   assert.equal(signs.filter(row => row[0] === name).length, 1, name);
   const adjacent = new Set(neighbours.map(i => signs[i][0]));
@@ -115,8 +121,9 @@ for (const [name, , x, z, neighbours] of signs) {
   assert.equal(platformCore.saved[name], 42);
   assert.deepEqual(platformCore.stamp(pin.x, pin.z).stamped, [], name);
 }
-assert.equal(extraPlatforms, 9);
-assert.deepEqual(platformCore.progress(), { got: extraPlatforms, n: stations.size });
+assert.equal(extraPlatforms, 5);
+assert.equal(matchedSigns, 205);
+assert.deepEqual(platformCore.progress(), { got: matchedSigns, n: stations.size });
 
 const gzip = gzipSync(readFileSync(new URL('public/journey/rail-data.js', root))).length;
 assert.ok(gzip < 6 * 1024, 'keep the mobile rail payload within 6 KiB compressed');
