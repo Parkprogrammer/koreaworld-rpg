@@ -102,8 +102,8 @@ for (const f of walk('public/app-ext')) {
     // The drivable fishing boat uses the moored boats' models and outlines.
     assert.deepEqual(imps, ['../traffic-ext/boat-cabins.js', '../traffic-ext/boat-geometry.js', '../traffic-ext/moving-solids.js', '../traffic-ext/boat-details.js', '../npc/role-people.js', '../npc/citizen-double.js', '../traffic-ext/cycle-rider.js']);
   } else if (f === 'public/app-ext/flight-fx.js') {
-    // Effects of moving craft, and the pose and camera of suit flight.
-    assert.deepEqual(imps, ['./vehicle-fx.js', './flight-feel.js']);
+    // Effects of moving craft, the pose and camera of suit flight, and the draw order of the ground seen from high up.
+    assert.deepEqual(imps, ['./vehicle-fx.js', './flight-feel.js', './ground-order.js']);
   } else if (f === 'public/app-ext/large-map.js') {
     // The painter of the Seoul picture, also fetched only with the large map.
     assert.deepEqual(imps, ['./seoul-atlas.js']);
