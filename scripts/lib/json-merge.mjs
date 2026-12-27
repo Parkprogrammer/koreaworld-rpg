@@ -121,7 +121,32 @@ export function mergeTerrain(base, main, branch) {
   const refuse = why => ({ conflicts: [why] }), kind = main.toString('latin1', 0, 4), head = kind === 'HDEM' ? 16 : 20;
   if (!['HDEM', 'HDEO'].includes(kind) || main.length < head) return refuse('(unknown terrain format)');
   const cells = kind === 'HDEM' ? main.readUInt16LE(12) ** 2 : main.readUInt16LE(16) * main.readUInt16LE(18);
-  if ([base, main, branch].some(side => side.length !== head + cells * 3 || !side.subarray(0, head).equals(main.subarray(0, head)))) return refuse('(another grid)');
+  const end = head + cells * 3;
+  if ([base, main, branch].some(side => side.length < end || !side.subarray(0, head).equals(main.subarray(0, head)))) return refuse('(another grid)');
+  // Coarse edits may coexist with identical, complete survey streams.
+  if (main.length !== end || base.length !== end || branch.length !== end) {
+    if (kind !== 'HDEM' || !base.subarray(end).equals(main.subarray(end)) ||
+        !branch.subarray(end).equals(main.subarray(end))) return refuse('(different terrain detail)');
+    let offset = end;
+    for (const [tag, stride] of [['YDM1', 5206], ['HBM1', 5858], ['HTM1', 4]]) {
+      if (main.toString('latin1', offset, offset + 4) !== tag) continue;
+      if (offset + 6 > main.length) return refuse('(truncated terrain header)');
+      const rows = main.readUInt16LE(offset + 4);
+      if (tag === 'HTM1' && offset === end) return refuse('(transition without survey)');
+      const start = offset + 6;
+      offset = start + rows * stride;
+      if (offset > main.length) return refuse('(truncated terrain detail)');
+      if (tag === 'HTM1') {
+        let last = -1;
+        for (let i = start; i < offset; i += stride) {
+          const vertex = main.readUInt16LE(i);
+          if (vertex <= last || vertex >= cells) return refuse('(invalid terrain transition)');
+          last = vertex;
+        }
+      }
+    }
+    if (offset !== main.length) return refuse('(unknown terrain detail)');
+  }
   const data = Buffer.from(main);
   for (let at = head, i = 0; i < cells * 2; i++) {
     const size = i < cells ? 2 : 1, same = (a, b) => a[at] === b[at] && (size === 1 || a[at + 1] === b[at + 1]);
