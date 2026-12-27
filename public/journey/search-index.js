@@ -11,10 +11,23 @@ const CAT = { s: 's', r: 's', p: 'p', l: 'l', a: 'l', m: 'l', f: 'l', v: 'p', h:
 
 export function journeyRows(toXZ) {
   const rows = new Map(), name = new Map(CITY_DATA.cities.map(c => [c.id, c.name]));
-  const row = (n, s, kind, la, lo) => { const r = rows.get(n); if (r) r[1] += ', ' + s; else rows.set(n, [n, s, CAT[kind] || 'l', ...toXZ(la, lo)]); };
-  for (const p of PHOTO_DATA.cities) for (const [n, k, la, lo] of p.spots) row(n, `${name.get(p.id) || p.id} 📸 사진 명소`, k, la, lo);
-  for (const f of FOOD_DATA.cities) for (const [n, k, la, lo] of f.spots) row(n, `${name.get(f.id) || f.id} 🍜 맛 지도`, k, la, lo);
-  for (const c of CITY_DATA.cities) for (const [n, k, la, lo] of c.spots) row(n, `${c.name} 🎫 도시 도장`, k, la, lo);
+  // Write all five fields at once so each search result has a fixed-size
+  // backing array. Reuse one subtitle for every stop in the same group.
+  function row(n, subtitle, kind, lat, lon) {
+    const existing = rows.get(n);
+    if (existing) {
+      existing[1] += ', ' + subtitle;
+      return;
+    }
+    const [x, z] = toXZ(lat, lon);
+    rows.set(n, [n, subtitle, CAT[kind] || 'l', x, z]);
+  }
+  function group(spots, subtitle) {
+    for (const [n, kind, lat, lon] of spots) row(n, subtitle, kind, lat, lon);
+  }
+  for (const p of PHOTO_DATA.cities) group(p.spots, (name.get(p.id) || p.id) + ' 📸 사진 명소');
+  for (const f of FOOD_DATA.cities) group(f.spots, (name.get(f.id) || f.id) + ' 🍜 맛 지도');
+  for (const c of CITY_DATA.cities) group(c.spots, c.name + ' 🎫 도시 도장');
   // These names are game dishes, not a restaurant listing. Use the dish as
   // the search title for exact and translated matches. The market address
   // is the same point used by on-foot tasting, even outside city circles.

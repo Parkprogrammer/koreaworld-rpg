@@ -146,7 +146,11 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const opt = { cat: q && queryCategory(q), northQuery: namesNorth(q) };
     const scan = list => { for (const i of list) {
       if (c !== 'a' && i[2] !== c) continue;
-      const d = dist(i), base = !q || accepts(i) ? sub(i, rankSearchMatch(i, q, d, latin ? enOf(i) : '')) : null;
+      // Category queries can also match by type. Otherwise skip distance
+      // calculations for rows already rejected by the text filter.
+      const matched = !q || accepts(i);
+      if (!matched && !opt.cat) continue;
+      const d = dist(i), base = matched ? sub(i, rankSearchMatch(i, q, d, latin ? enOf(i) : '')) : null;
       if (base == null && !opt.cat) continue;
       opt.north = northOf(i);
       const score = q ? nearScore(i, base, d, opt) : base;
