@@ -2,7 +2,7 @@ import { createNightlife, NIGHT_TAXI, NIGHT_RANK, perDay, weekday } from './nigh
 import { lunarPhase, suneungNow, summerPeak, holidayOf, tableWeekday } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
 import { connectRamps, trafficDeck } from './ramp-traffic.js';
-import { formOf, gateZ, oneDoor } from './bus-doors.js';
+import { formOf, gateZ, oneDoor, GATES } from './bus-doors.js';
 export { ringTurn, ringTime } from './roundabout-drive.js';
 import { ringRadius } from '../structs/roundabouts/ring.js';
 import { lanesAt } from '../structs/roundabouts/index.js';
@@ -361,16 +361,19 @@ export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null
 
 // A consistent lower bound preserves directed shortest paths. Scheduled
 // routes and all-destination searches use plain Dijkstra (scale zero).
-function remaining(nodes, id, goal, scale) {
+function remaining(nodes, id, goal, scale, euclidean) {
   const p = nodes[id], dx = p[0]-goal[0], dz = p[1]-goal[1];
-  return Msqrt(dx*dx + dz*dz) * scale;
+  return (euclidean ? Msqrt(dx*dx + dz*dz) : Mmax(Mabs(dx), Mabs(dz))) * scale;
 }
 
 export function busPath(a, b, heap, rejoin = false) {
   const cap = heap.cap || 4000, { seen, dist, prev, costs, ids, base, edges, nodes, e0 } = heap;
   if (a === b) return [];
   const stamp = ++heap.stamp;
-  const goal = nodes[b.u], scale = !rejoin && goal && heap.estimate;
+  // Older callers supply a bound for the maximum coordinate difference,
+  // which may not be safe for the longer Euclidean distance.
+  const goal = nodes[b.u], euclidean = !!heap.estimate;
+  const scale = goal && (euclidean ? heap.estimate : heap.distanceScale);
   seen[a.v - base] = stamp; dist[a.v - base] = 0;
   let count = 1;
   costs[0] = 0; ids[0] = a.v;
@@ -390,7 +393,7 @@ export function busPath(a, b, heap, rejoin = false) {
       costs[i] = costs[child]; ids[i] = ids[child]; i = child;
     }
     costs[i] = last; ids[i] = idLast;
-    if (priority > d + (scale ? remaining(nodes, u, goal, scale) : 0)) continue;
+    if (priority > d + (scale ? remaining(nodes, u, goal, scale, euclidean) : 0)) continue;
     const next = nodes[u]?.[3];
     if (!next) continue;
     for (let k = 0; k < next.length; k++) {
@@ -399,7 +402,7 @@ export function busPath(a, b, heap, rejoin = false) {
       if (rejoin && (e.cf || u === a.v && e.v === a.u)) continue;
       const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
       if (nd > cap || seen[v] === stamp && nd >= dist[v]) continue;
-      const score = scale ? nd + remaining(nodes, e.v, goal, scale) : nd;
+      const score = scale ? nd + remaining(nodes, e.v, goal, scale, euclidean) : nd;
       if (score > cap) continue;
       seen[v] = stamp; dist[v] = nd; prev[v] = id;
       let j = count++;
@@ -510,12 +513,26 @@ function reconnectRide(a, graph, heap, routes) {
   }
 }
 
+// The bus starts its dwell within 1.8 m of the stop. Compare the two
+// legal positions using the front door at the latest dwell. If the
+// downstream stop wins here, braking earlier can only improve it.
+const doorLead = (GATES[0][0] + GATES[0][1]) / 2;
+const splitStop = (18 - 7) / 2 + doorLead;
+
 export function planRegionalBuses(graph, e0, xs, ride) {
   const { edges, nodes, edgeBuckets } = graph, routes = [], snap = new Map(), out = { routes, stops: 0, edges: 0 };
-  let base = nodes.length;
+  let base = nodes.length, estimate = 1;
   for (let i = e0; i < edges.length; i++) {
-    const e = edges[i];
-    base = Mmin(base, e.u, e.v);
+    const e = edges[i], to = e.v;
+    base = Mmin(base, e.u, to);
+    // Even without a split stop, bound the distance on the initial pass.
+    // A moved junction may make a segment shorter than its endpoint span.
+    if (!e.dead && xs?.length && estimate) {
+      const u = nodes[e.u], v = nodes[to];
+      const dx = u[0]-v[0], dz = u[1]-v[1], d2 = dx*dx + dz*dz;
+      if (!Number.isFinite(d2)) estimate = 0;
+      else if (d2 > 0) estimate = Mmin(estimate, e.L*e.L/d2);
+    }
     // Only routed edges need next-stop tables. Avoid extending the other
     // thousands of street objects on every near-chunk graph rebuild.
     if (e.b || e.nbs) { e.b = false; e.rt = -1; e.nbs = null; }
@@ -528,22 +545,13 @@ export function planRegionalBuses(graph, e0, xs, ride) {
   // incoming roads. Index the regional slice at most once, only if a
   // platform lies near a segment start. Later searches read only entries
   // written under their own visit stamp or within the current heap size.
-  // Regional endpoints can be moved to a shared junction, so the stored
-  // length may be shorter than the straight-line distance. Scale the
-  // heuristic by the smallest ratio over all live directed edges.
-  let indexed = false, estimate = 0;
+  let indexed = false;
   function approach(edge) {
     if (!indexed) {
-      estimate = 1;
       for (let i = e0; i < edges.length; i++) {
         const q = edges[i];
         if (q.dead) continue;
-        const to = q.v, u = nodes[q.u], v = nodes[to];
-        const dx = u[0]-v[0], dz = u[1]-v[1];
-        const d2 = dx*dx + dz*dz;
-        if (!Number.isFinite(d2)) estimate = 0;
-        else if (d2 > 0) estimate = Mmin(estimate, q.L*q.L/d2);
-        const slot = to - base, link = i - e0 + 1;
+        const slot = q.v - base, link = i - e0 + 1;
         ids[link] = prev[slot];
         prev[slot] = link;
       }
@@ -563,10 +571,9 @@ export function planRegionalBuses(graph, e0, xs, ride) {
     const match = snapStop(st, edges, edgeBuckets, e0);
     if (!match || snap.has(match[0].id)) continue;
     let [be,bs] = match;
-    // A stop in the first 18 m of an edge that only continues the road behind it (no junction at its start: one way in, one way on)
-    // belongs to the end of that edge behind: the bus then stands at the shelter, not 18 m past it (Busan Seomyeon, a 28 m piece
-    // with the shelter 1.4 m in). It keeps the usual 7 m from the end: a route that turns at the next node starts its arc there.
-    if (bs < 18) {
+    // A 1.4 m offset in Busan Seomyeon fits the road behind. At 17 m
+    // moving back would put the door over 19 m short of the shelter.
+    if (bs < splitStop) {
       const out = nodes[be.u]?.[3] || [];
       const p = approach(be);
       if (p && p.L >= 25 && !snap.has(p.id) && out.every(id => id === be.id || edges[id].v === p.u) && p.dx1*be.dx0 + p.dz1*be.dz0 > .9) { bs = p.L; be = p; }
