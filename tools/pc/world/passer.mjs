@@ -6,7 +6,7 @@
 //
 // Simplified on purpose: one person stands for each kind of citizen, dyed by
 // the actor's own colours. Toes and skirts follow the foot and the thigh.
-// Only the optional near layer carries face motion.
+// Facial motion is optional for both the shared and fitted rigs.
 import * as THREE from 'three';
 import { kit,fitPerson } from './person.mjs';
 import { MeshoptSimplifier } from '../../../public/lib/meshopt_simplifier.js';
@@ -224,6 +224,63 @@ function fineHead({head,h},parts) {
   return out;
 }
 
+// A simplified cuff or collar can part from a turning hand or jaw. Retain
+// an inset strip of original skin across the joint, including triangles
+// that the full outfit hid. Both ends follow the existing skeleton.
+function jointSkin({h,skin,from},bones,names,scale,all,out) {
+  const m=h.kinds.skin,v=new THREE.Vector3(),n=v.clone();
+  for (const [joint,arm] of [['Wrist.L','LowerArm.L'],['Wrist.R','LowerArm.R'],['Head','Neck']]) {
+    const neck=joint==='Head';
+    if (!neck && h.gloved) continue;
+    const j=h.bones.findIndex(b=>b.name===joint),w=names.indexOf(joint),u=names.indexOf(arm);
+    const target=bones.find(b=>b.name===joint);
+    const origin=new THREE.Vector3(...h.bones[j].bindP),ref=new THREE.Vector3(...target.bindP);
+    const rotation=new THREE.Quaternion(...target.bindQ).multiply(new THREE.Quaternion(...h.bones[j].bindQ).invert());
+    const axis=origin.clone().sub(new THREE.Vector3(...h.bones.find(b=>b.name===arm).bindP));
+    const length=axis.length(),ids=[],band=new Int32Array(from.length).fill(-1),original=new Map();
+    axis.normalize();
+    for (let i=0;i<from.length;i++) {
+      v.fromArray(m.position,3*i).sub(origin).divideScalar(length);
+      const t=v.dot(axis),r2=v.lengthSq()-t*t;
+      if (neck ? t<=-1.42 || t>=.08 || r2>=.49 : t<=-.24 || t>=.16 || r2>=.04) continue;
+      // UV seams are one surface on the vertex-coloured rig.
+      if (!original.has(from[i])) original.set(from[i],i);
+      band[i]=original.get(from[i]);
+    }
+    for (let i=0;i<skin.length;i+=3) {
+      const a=band[skin[i]],b=band[skin[i+1]],c=band[skin[i+2]];
+      if (a>=0 && b>=0 && c>=0) ids.push(a,b,c);
+    }
+    const tint=all.pair.findIndex(p=>p>>8===(neck?u:w))*3;
+    if (tint<0 || !ids.length) continue;
+    const [indices]=MeshoptSimplifier.simplify(Uint32Array.from(ids),m.position,3,(neck?80:40)*3,.5,['Sparse']);
+    const link=new Map();
+    for (const i of indices) {
+      if (!link.has(i)) {
+        link.set(i,all.pair.length);
+        n.fromArray(m.normal,i*3).normalize();
+        v.fromArray(m.position,i*3).sub(origin);
+        const t=v.dot(axis)/length;
+        // Estimated overlap, tapered into the sleeve and the collar.
+        const inset=neck ? .034+.19*Math.max(0,-t-.74) : .014+.29*Math.max(0,t-.04,-t-.05);
+        v.addScaledVector(n,-inset*length).applyQuaternion(rotation).divideScalar(scale).add(ref);
+        all.position.push(...v.toArray());
+        all.normal.push(...n.applyQuaternion(rotation).toArray());
+        all.colour.push(...all.colour.slice(tint,tint+3));
+        all.classes.push(PAINT);
+        all.pair.push(w*256+u);
+        let blend=Math.max(0,Math.min(1,.5+t/.18));
+        if (neck) {
+          blend=0;
+          for (let k=i*4;k<i*4+4;k++) if (m.joints[k]===j) blend+=m.weights[k]/255;
+        }
+        all.share.push(blend);
+      }
+      out.push(link.get(i));
+    }
+  }
+}
+
 // arch: an entry of models/citizens/manifest.json. Positions are metres in the
 // bind pose. pair and share are the joints as in the original files: first*256
 // + second, and how much of the first. The poses are a table of its own.
@@ -263,6 +320,7 @@ export async function fitPasser(arch,boneNames,social=false) {
   }
   const all={position:[...mesh.position],normal:[...normal],colour:[...colour],pair:[...pair],share:[...share],classes:[...classes]};
   const seat=bones.find(b=>b.name==='Head'),turn=new THREE.Quaternion(...seat.bindQ),origin=new THREE.Vector3(...seat.bindP),v=new THREE.Vector3();
+  jointSkin(fitted,bones,boneNames,scale,all,kept);
   let eyes;
   fine.forEach((m,part)=>{
     const start=all.pair.length,box=new THREE.Box3();

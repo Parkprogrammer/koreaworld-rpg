@@ -25,12 +25,30 @@ import { tuckWaist } from './passer.mjs';
   assert.ok(!tuckWaist(mesh),'do not tighten a second time');
 }
 
+// Each of the two cuffs and the neckline must have continuous skin from
+// one joint to the next, even if a full-resolution garment covered it.
+function seam({pair,share,index},joint) {
+  const bridge=joint*256+joint-1,links=new Map();
+  for (let i=0;i<index.length;i+=3) {
+    const triangle=index.subarray(i,i+3);
+    if (!triangle.every(v=>pair[v]===bridge)) continue;
+    for (const v of triangle) {
+      if (!links.has(v)) links.set(v,new Set());
+      for (const w of triangle) links.get(v).add(w);
+    }
+  }
+  const from=new Set([...links.keys()].filter(v=>share[v]<.1));
+  for (const v of from) for (const w of links.get(v)) from.add(w);
+  return [...from].some(v=>share[v]>.9);
+}
+
 const dir=mkdtempSync(join(tmpdir(),'koop-expression-'));
 const save=(key,bytes)=>writeFileSync(join(dir,key),bytes);
 try {
   const active=[];
   for await (const {body,index:i,person} of citizenRigs()) {
     assert.equal(tuckWaist(person),false,body.id+' has a stable waistband');
+    for (const joint of [5,9,13]) assert.ok(seam(person,joint),body.id+' has a continuous joint '+joint);
     active.push({
       arch:body.id,x:i,y:20,z:0,yaw:0,hdY:i%2?.48:-.4,hs:.98,wf:.9+i*.02,spd:.5,
       p:.25+i/32,idlePhase:.25+i/32,gaitMode:[1,2,0,-1,-2,-3][i%6],

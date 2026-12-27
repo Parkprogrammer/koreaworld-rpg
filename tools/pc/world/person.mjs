@@ -434,7 +434,7 @@ export async function fitPerson(raw,level='full',social=false) {
 
   if (detail.headOnly) return {head:rigid.map(l=>({name:l.name,index:l.index,colours:l.colours,
     position:l.mesh.geometry.attributes.position.array,normal:l.mesh.geometry.attributes.normal.array,
-    motion:social?l.mesh.geometry.morphAttributes:undefined})),h};
+    motion:social?l.mesh.geometry.morphAttributes:undefined})),h,skin:plain.a['skin.t'],from:plain.a['skin.from']};
 
   // hair: strips with a drawing of strands. Each cell full of hair becomes a ribbon.
   const ribbons=async columns=>{
