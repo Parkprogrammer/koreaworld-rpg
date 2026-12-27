@@ -9,6 +9,16 @@ const provinces = new Map([
   ['충청북도', '충북'], ['충청남도', '충남'],
 ]);
 
+// The P625 snapshot for Sacheon is in Gunbuk-myeon, Haman. Approximate
+// City Hall by the midpoint of the two 사천시청 stops, 01323 and 01324,
+// public/korea/bs_5_17.json (OSM via Overture, ODbL). Keep the three
+// verified sites in the original order so a centre fix does not reset stamps.
+const sacheon = {
+  id: '경남 사천시',
+  centre: [35.00404, 128.06037],
+  sites: ['사천 구계서원', '사천읍성', '사천우천리도요지'],
+};
+
 // Only municipalities without a stamp book. Adding required stamps to an
 // existing book would turn completed visits back into unfinished journeys.
 export function missingCities(rows, existing, cities, full) {
@@ -18,7 +28,7 @@ export function missingCities(rows, existing, cities, full) {
     if (!sido || !['시', '군'].includes(type) || !point) continue;
     const id = sido + ' ' + county;
     if (existing.has(id)) continue;
-    const [lat, lon] = point;
+    const [lat, lon] = id === sacheon.id ? sacheon.centre : point;
     if (!inBounds(lat, lon)) continue;
     // Use the same district circles as the atlas where available. The
     // fallback is a neighbourhood around P625, not a municipal boundary.
@@ -84,6 +94,12 @@ export function fillBooks(missing, groups, atlasPlaces, taken, distance, round) 
       if (sub === city.id) add(name, kind, lat, lon);
     }
     const pool = groups.get(city.id) ?? [];
+    if (city.id === sacheon.id) {
+      for (const name of sacheon.sites) {
+        const site = pool.find(s => s.name === name);
+        if (site) add(site.name, 'l', site.lat, site.lon, site.form);
+      }
+    }
     // Prefer diverse stops reachable on the same short tour, with national
     // designations first. Keep outlying sites eligible for sparse counties.
     const score = s => (s.local ? 0 : 40) + (forms.has(s.form) ? 12 : 0) + s.rank + s.d / 2000;

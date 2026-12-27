@@ -9,6 +9,7 @@
   시도와 시군을 함께 대조한다. 강원 고성과 경남 고성은 별도 도장책이다.
 - 시군 중심은 기존 지도 원을 우선하고, 없으면 [시군구 자료](../data/gov/korea-sigungu-2025.json)의
   Wikidata P625 좌표에 추정 반경 8 km를 적용한다. 이 원은 행정 경계가 아니다.
+  사천시의 원본 좌표는 함안군에 있어 사천시청 정류장 두 곳의 중간점으로 대체했다.
 - 대표 지점은 기존 지도에 등록된 명소, 가까운 야외 유산, 다른 유형의 유산 순으로 고려한다.
   새 지점 간 최소 거리는 850 m다. 좌표는 등록 위치이고 현장 출입 가능 여부를 뜻하지 않는다.
   동두천은 이동 가능한 문서만 유산 목록에 있어 보호수를 쓴다.
@@ -21,6 +22,7 @@
 City stamps use the Korea Heritage Service register and the Korea Forest Service protected tree list.
 The [register notes](../data/heritage/README.md) describe their provenance.
 Unmapped city centres use Wikidata P625, with an estimated 8 km arrival circle.
+Sacheon uses the midpoint of two City Hall bus stops because its source point falls in Haman.
 Site eligibility uses the province and municipality, including both distinct Goseong counties.
 The rank and variety rules select gameplay destinations. They do not indicate public access.
 Existing books retain their required stamps. The source tables stay outside the client.

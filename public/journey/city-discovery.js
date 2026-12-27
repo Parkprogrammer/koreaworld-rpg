@@ -75,7 +75,7 @@ import { createMetroCollector, REACH_M as METRO_R } from './metro-core.js';
 import { buildTours, createTourCore, REACH_M as TOUR_REACH_M } from './tour-core.js';
 import { createTasting, TASTE_R, TASTE_REWARD } from './taste-core.js';
 import { createHaggle, nearStall, HAGGLE_XP } from './haggle-core.js';
-import { scenicSpots, frame as sceneFrame, clearShot, createAlbum, SCENE_R, SCENE_REWARD } from './scenic-core.js';
+import { scenicSpots, closestScene, frame as sceneFrame, clearShot, createAlbum, SCENE_R, SCENE_REWARD } from './scenic-core.js';
 import { createQuizCore, createQuizLog, N_OPT as QUIZ_N } from './quiz-core.js';
 import { MAP_DATA } from './map-data.js';
 import { createCinema, isMetro as cineMetro } from './cine-core.js';
@@ -2190,7 +2190,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 칸의 힘 막대가 오르내리고 '던지기'를 누른 순간의 세기로 보는 쪽에 던짐. 바람은 날씨 바람을 손 높이로 줄인 것(handWind). 서서 던져야 하고(0.5 m/s 밑)
   // 항아리에서 1.5~6 m, 항아리 쪽 AIM_MAX 도 안을 볼 때만. 메시 3개(항아리, 귀 2개 InstancedMesh, 화살 ARROWS 개 InstancedMesh: 그리기 3번)는
   // 놀이 중과 끝난 뒤 TH_REST_S 초만. 걷지 않거나 다른 도시, 항아리에서 LEAVE_M m 넘게, 비,눈이면 그만둠(기록 안 함)
-  const TH_REST_S = 8, TH_SITES = CITY_DATA.cities.flatMap(c => (c.spots || []).filter(s => s[1] === 'l').map(([n, , la, lo]) => { const [x, z] = toXZ(la, lo); return { city: c.id, name: n, x, z }; }));
+  const TH_REST_S = 8;
   const tuho = createTuho(core.saved), thBox = D.createElement('div');
   thBox.id = 'journey-tuho';
   const thcss = D.createElement('style');
@@ -2285,7 +2285,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const onFoot = !!st && (st.mode === 'walk' || st.mode === 'run') && !rd && toastLevel !== 'off';
     const hr = clockNow(now), wx = bbWx(), wet = wx === 'rain' || wx === 'snow', c = onFoot ? core.cityAt(x, z) : null;
     thSite = null;
-    if (c && hr >= TH_DAY_H[0] && hr < TH_DAY_H[1] && !wet) { let bd = TH_R; for (const t of TH_SITES) { if (t.city !== c.id) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; thSite = t; } } }
+    if (c && hr >= TH_DAY_H[0] && hr < TH_DAY_H[1] && !wet) { let bd = TH_R; for (const t of c.spots) { if (t.kind !== 'l') continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; thSite = t; } } }
     const g = tuho.game;
     if (g) {
       if (!onFoot || !c || c.id !== g.city) thQuit('', now);
@@ -2843,7 +2843,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     };
   }
   // 지역 축제 달력(festival-core.js, 데이터는 뉴스 앱과 같은 korea.json fest, 기간 추정, 이름은 장소 + 주제):
-  // 기간 안이면 그 도시 도착 배너에 한 줄, 도시 목록 밖 축제(화천, 태백, 함평)는 4 km 안에서 알림 한 번(하루에 축제마다).
+  // 기간 안이면 그 도시 도착 배너에 한 줄, 도시 도착 반경 밖 축제(하동 화개 등)는 4 km 안에서 알림 한 번(하루에 축제마다).
   // 축제 자리 900 m 안이면 가장 가까운 도로를 가로질러 등불 줄(기둥, 등, 줄: InstancedMesh 3개, 그리기 3번), 1.3 km 밖이나 기간이 끝나면 dispose
   const fest = createFestivalCore(FEST_DATA, toXZ), fSeen = new Set();
   const festCity = new Map(fest.fests.map(f => [f.id, core.cityAt(f.x, f.z)?.id || null]));
@@ -3829,13 +3829,13 @@ body.photo-mode #view-hint{display:none}`;
   const postSeen = new Set();
   // 지방 사진 명소(scenic-core.js): 광역시 밖 도시 명소(l, p) SCENE_R 안에서 사진 모드(F2)를 켜면 명소 쪽으로 구도를 잡고 엽서 앨범에 담음.
   // F2 는 메뉴(public/ui/menu.js)가 먼저 잡아 멈추므로 키 대신 body.photo-mode 가 켜지는 순간을 0.5 s 확인에서 봄. 엽서(Shift+P)도 여기서 되고 앨범에 담김
-  const scenic = scenicSpots(CITY_DATA.cities, toXZ, { skipCities: PHOTO_DATA.cities.map(c => c.id), avoid: [...photo.spots, ...view.views] });
+  const scenic = scenicSpots(core.cities, toXZ, { skipCities: PHOTO_DATA.cities.map(c => c.id), avoid: [...photo.spots, ...view.views] });
   const album = createAlbum(core.saved), sceneSeen = new Set();
   let scenePm = false, sceneDist = null;
   // 가림막 확인(clearShot): 청크 충돌체(streamer.collider) 건물 지붕 아래(roofAt)와 담,벽(push, 랜드마크 제외). src/lazy-entry.js shotBlocked 와 같은 판정
   const sceneTmp = { x: 0, y: 0, z: 0 };
   const sceneBlocked = () => { const c = G?.streamer?.collider; if (!c?.roofAt) return null; return (x, y, z) => { if (c.roofAt(x, z, Infinity, .6, y) > y) return true; if (!c.push) return false; sceneTmp.x = x; sceneTmp.y = y; sceneTmp.z = z; const w = c.push(sceneTmp, 0.3, y); return !!(w && !w.b?._landmark); }; };
-  const sceneNear = (x, z) => { let b = null, bd = SCENE_R; for (const s of scenic) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { b = s; bd = d; } } return b; };
+  const sceneNear = (x, z) => closestScene(scenic, x, z);
   const sceneId = s => 's:' + s.id;
   const sceneGot = () => scenic.filter(s => album.has(sceneId(s))).length;
   function checkScene(x, z) {
@@ -3867,7 +3867,7 @@ body.photo-mode #view-hint{display:none}`;
   }
   function albumCard(x, z) {
     const ls = album.list(), got = sceneGot(), n = scenic.length;
-    const nx = scenic.filter(s => !album.has(sceneId(s))).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    const nx = closestScene(scenic, x, z, Infinity, s => album.has(sceneId(s)));
     const day = t => { const d = new Date(t + 9 * 36e5); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
     return {
       got: got === n, title: `🖼️ 엽서 앨범 (${ls.length})`,

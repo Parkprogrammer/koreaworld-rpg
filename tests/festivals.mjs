@@ -69,10 +69,17 @@ assert.equal(cd.festFor('경기 고양시', oct5), null);
 const jc = cd.core.cities.find(c => c.id === '경남 진주시');
 cd.tick(jc.regions[0].x, jc.regions[0].z);
 assert.equal(banner.innerHTML.includes('지금 축제 기간'), !!cd.festFor('경남 진주시'));
-// 도시 밖 축제(함평): 4 km 안에서 알림 한 번, 도시 안 축제(진주)는 알림 없이 배너로
+// 함평은 도시 도장에 포함되어 도착 배너로 알린다. 도시 원 밖 하동 화개에서는 거리 알림이 필요하다.
 const hp = F('hampyeong-butterfly'), may1 = at(2027, 5, 1, 11);
-cd.checkFest(hp.x + 3000, hp.z, may1); cd.checkFest(hp.x + 2000, hp.z, may1);
-assert.deepEqual(toasts.filter(t => t.includes('축제 기간')), ['🦋 지금 축제 기간: 함평 나비 축제 (4월 말~5월 초, 추정)']);
+assert.equal(cd.festFor('전남 함평군', may1)?.id, hp.id);
+cd.checkFest(hp.x + 3000, hp.z, may1);
+assert.deepEqual(toasts.filter(t => t.includes('축제 기간')), [], 'no duplicate toast for a banner');
+const hd = F('hadong-blossom'), apr1 = at(2027, 4, 1, 11);
+assert.equal(cd.core.cityAt(hd.x, hd.z), null);
+cd.checkFest(hd.x + 4500, hd.z, apr1);
+assert.deepEqual(toasts.filter(t => t.includes('축제 기간')), [], 'outside the approach radius');
+cd.checkFest(hd.x + 3000, hd.z, apr1); cd.checkFest(hd.x + 2000, hd.z, apr1);
+assert.deepEqual(toasts.filter(t => t.includes('축제 기간')), ['🌸 지금 축제 기간: 하동 화개 벚꽃 축제 (3월 중순~4월 중순, 추정)']);
 toasts.length = 0; cd.checkFest(jj.x + 2000, jj.z, oct5); assert.equal(toasts.length, 0, 'city festival: banner, not toast');
 // 등불: 900 m 안에서 한 번, 1.3 km 밖이나 기간 끝나면 dispose
 assert.equal(cd.deco, null, 'not built at 2 km');

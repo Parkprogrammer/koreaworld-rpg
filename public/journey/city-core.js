@@ -10,13 +10,14 @@ export function createCityCore(data, toXZ, saved, food) {
   if (!S.cities || typeof S.cities !== 'object') S.cities = {};
   if (!S.spots || typeof S.spots !== 'object') S.spots = {};
   if (!S.food || typeof S.food !== 'object') S.food = {};
+  const noFood = Object.freeze([]);
   const foodOf = new Map((food?.cities || []).map(f => [f.id, f]));
   const cities = data.cities.map(c => {
     const city = { id: c.id, name: c.name, full: c.full };
     city.regions = c.regions.map(([la, lo, rKm]) => { const [x, z] = toXZ(la, lo); return { x, z, rM: rKm * 1e3 }; });
-    city.spots = c.spots.map(([name, kind, la, lo]) => { const [x, z] = toXZ(la, lo); return { id: `${c.id}/${name}`, name, kind, x, z, r: SPOT_R[kind] || 300 }; });
+    city.spots = c.spots.map(([name, kind, la, lo]) => { const [x, z] = toXZ(la, lo); return { id: `${c.id}/${name}`, name, kind, x, z, r: SPOT_R[kind] || 300, city: c.id, cityName: c.name }; });
     const fd = foodOf.get(c.id);
-    city.food = (fd?.spots || []).map(([name, kind, la, lo]) => { const [x, z] = toXZ(la, lo); return { id: `${c.id}/${name}`, name, kind, x, z, r: SPOT_R[kind] || 300, food: 1 }; });
+    city.food = fd?.spots?.map(([name, kind, la, lo]) => { const [x, z] = toXZ(la, lo); return { id: `${c.id}/${name}`, name, kind, x, z, r: SPOT_R[kind] || 300, food: 1 }; }) ?? noFood;
     city.blurb = fd?.blurb || null;
     return city;
   });

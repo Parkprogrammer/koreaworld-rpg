@@ -11,14 +11,33 @@ export function scenicSpots(cities, toXZ, { skipCities = [], avoid = [] } = {}) 
   const out = [];
   for (const c of cities) {
     if (skipCities.includes(c.id)) continue;
-    for (const [name, kind, la, lo] of c.spots) {
+    // The live city core already owns projected destination records.
+    // Offline callers can still pass the original latitude/longitude rows.
+    for (const spot of c.spots) {
+      const projected = !Array.isArray(spot);
+      const name = projected ? spot.name : spot[0], kind = projected ? spot.kind : spot[1];
       if (!KINDS.includes(kind) || SKIP.test(name)) continue;
-      const [x, z] = toXZ(la, lo);
+      const [x, z] = projected ? [spot.x, spot.z] : toXZ(spot[2], spot[3]);
       if (avoid.some(a => Math.hypot(a.x - x, a.z - z) < AVOID_M)) continue;
-      out.push({ id: `${c.id}/${name}`, city: c.id, cityName: c.name, name, kind, x, z });
+      out.push(projected ? spot : { id: `${c.id}/${name}`, city: c.id, cityName: c.name, name, kind, x, z });
     }
   }
   return out;
+}
+
+// One pass preserves source order at equal distance. Only nearby candidates
+// need the full distance calculation while the player is moving.
+export function closestScene(sites, x, z, radius = SCENE_R, exclude) {
+  let best = null, limit = radius * radius;
+  for (const site of sites) {
+    const dx = site.x - x;
+    if (dx * dx >= limit) continue;
+    const dz = site.z - z, distance = dx * dx + dz * dz;
+    if (distance >= limit || exclude?.(site)) continue;
+    best = site;
+    limit = distance;
+  }
+  return best;
 }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
