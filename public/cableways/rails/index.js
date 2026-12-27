@@ -83,7 +83,6 @@ export function create(K, line) {
     const ride = startRide(S, {
       sit: SIT, doing: 'hands_lap', free: Infinity,
       place(dt, o) {
-        if (hypot(st.pos.x - o.x, st.pos.z - o.z) > 60) return false;
         W.at(r.s, q); const legs = key('KeyW', 'ArrowUp') ? 1 : 0, hand = key('KeyS', 'ArrowDown', 'Space') ? 1 : 0, ahead = r.dir > 0 ? others.reduce((m, c) => (c.s > r.s ? min(m, c.s) : m), Infinity) : Infinity, close = ahead - r.s < GAP * .6;
         r.v = roll(r.v, dt, close ? 0 : legs, close ? .8 : hand, q.grade * r.dir); const d = r.v * dt; r.s += d * r.dir; r.far += d; r.best = max(r.best, r.v); angle += legs * d * 1.6;
         if (r.dir > 0 && r.s >= END) { if (!round) { r.over = true; return false; } r.dir = -1; r.v = 0; sound('gear', .4); K.say('🔄 {to}입니다. 방향을 돌려 {from}까지 돌아갑니다', { to: K.L(line.ends[1]), from: K.L(line.ends[0]) }); }

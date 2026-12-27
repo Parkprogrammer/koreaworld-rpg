@@ -99,7 +99,6 @@ export function create(K, line) {
     const r = startRide(S, {
       sit: line.kind === 'jig' ? 0 : .45, doing: 'hands_lap', free: Infinity,
       place(dt, o) {
-        if (hypot(st.pos.x - o.x, st.pos.z - o.z) > 60) return false; // a jump on the map or a quest took the player elsewhere: let go
         C.at(T, i, c); O.place(c, p);
         if (c.ride) { if (!me_.went) { me_.went = true; sound('gear', .5); K.say(keyHint()); } if (c.phase !== me_.phase) { me_.phase = c.phase; me_.tower = null; me_.last = -99; } }
         else if (me_.went && c.at === me_.goal && c.t > 3) { me_.done = true; return false; }
