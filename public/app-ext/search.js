@@ -172,7 +172,16 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   let guide;
   // 17차: 영어 화면의 이름은 사전이나 로마자로, 로마자로만 읽은 이름은 '(한국어)'를 함께 (사용자 규칙). 이미 옮긴 글은 다시 옮기지 않게 translate=no
-  const enN = (s, sub) => { const x = I(); if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s); return `<span translate="no">${esc(sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(p => x.name(p, 'place')).join(', ') : x.name(s, 'place'))}</span>`; };
+  const enN = (s, sub) => {
+    const x = I();
+    if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s);
+    // A distance is a translated message. Place transliteration loses the
+    // template slot, and translate=no keeps the DOM observer from fixing it.
+    const part = text => /^도보 도착점 약 [0-9]+ m 이동$/.test(text) && x.tr
+      ? x.tr(text) : x.name(text, 'place');
+    const label = sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(part).join(', ') : x.name(s, 'place');
+    return `<span translate="no">${esc(label)}</span>`;
+  };
   const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: dist(i).toFixed(1) });
   function previewRow(row) {
     if (op) globalThis.window?.__game?.screens?.search(row, vw.indexOf(row));
