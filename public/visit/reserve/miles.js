@@ -18,7 +18,7 @@ import { samePlayer } from '../../lib/visitor.js';
 import { serviceClock } from '../../metro/metro-clock.js';
 
 const { sin, cos, atan2, hypot, min, max, abs, PI, floor, ceil, exp } = Math;
-const wrap = a => atan2(sin(a), cos(a)), REACH = 2.4, SHOW = 10, GAP = { single: .16, burst: .09 }, SPREAD = { still: .003, moving: .014 }, OUT_WALK = 1.35, WAIT = 3.5; // m, s, s between shots, rad, m/s, s
+const wrap = a => atan2(sin(a), cos(a)), REACH = 2.4, SHOW = 10, BEHIND = 25, GAP = { single: .16, burst: .09 }, SPREAD = { still: .003, moving: .014 }, OUT_WALK = 1.35, WAIT = 3.5; // m, s, m, s between shots, rad, m/s, s
 
 export async function openMiles({ THREE, scene, arena, walls = arena.walls || [], toast = () => {}, sayAt = () => {}, onDone = () => {} }) {
   const G = () => globalThis.__game, st = () => G().st, clock = serviceClock(), seconds = () => clock.now() / 1000, cue = (name, gain, x, z, o) => globalThis.__koopSfx?.cue(name, gain, x, z, { own: true, ...o });
@@ -51,7 +51,7 @@ export async function openMiles({ THREE, scene, arena, walls = arena.walls || []
   // one body after the other, the own squad and the nearest first
   function bodies() {
     if (S.loading) return; const own = me?.side ?? 0, next = S.men.filter(m => !m.n && !humans.has(m.slot)).sort((a, b) => (sideOf(a.slot) !== own) - (sideOf(b.slot) !== own) || a.slot - b.slot)[0]; if (!next) return;
-    const now = S, n = next.n = { o: new THREE.Group(), own: true }; now.loading = true; n.o.visible = false; scene.add(n.o); loadPerson(n, dressed(next.slot), G()).finally(() => { now.loading = false; });
+    const now = S, n = next.n = { o: new THREE.Group(), own: true }; now.loading = true; n.o.visible = false; scene.add(n.o); loadPerson(n, dressed(next.slot), G()).finally(() => { now.loading = false; const root = n.d?.obj.getObjectByName('Root'); if (root) root.visible = false; }); // the joints are empty groups: the renderer need not walk through them
   }
 
   // ---- players ----
@@ -162,8 +162,10 @@ export async function openMiles({ THREE, scene, arena, walls = arena.walls || []
   }
 
   // ---- every frame, the trainees ----
+  const spot = { x: 0, y: 0, z: 0 }, ray = { x: 0, y: 0, z: 0 };
+  function sunward() { const s = G().sun, a = s?.position, b = s?.target?.position; if (!b) return null; const l = hypot(a.x - b.x, a.y - b.y, a.z - b.z) || 1; ray.x = (a.x - b.x) / l; ray.y = (a.y - b.y) / l; ray.z = (a.z - b.z) / l; return ray; }
   function trainees(dt, t) {
-    const cam = G().camera, e = cam.matrixWorld.elements, P = st().pos; sleeper++;
+    const cam = G().camera, e = cam.matrixWorld.elements, P = st().pos, sun = sunward(); sleeper++;
     for (const m of S.men) {
       if (humans.has(m.slot)) continue; const p = S.bout.pose(m.slot, max(0, t), m.pose), down = S.bout.isDown(m.slot); let speed = p.moving ? JOG : 0, yaw = p.yaw, act = p.moving || t < 0 ? 'rifle_low' : 'rifle_aim', pitch = 0; m.kick *= exp(-dt * 16); m.flash -= dt;
       if (S.bout.over && !m.stop) m.stop = { x: p.x, z: p.z, yaw: m.yaw };
@@ -174,9 +176,12 @@ export async function openMiles({ THREE, scene, arena, walls = arena.walls || []
       } else if (m.stop) { Object.assign(p, m.stop, { low: false, moving: false }); speed = 0; act = 'rifle_low'; }
       else { const a = S.bout.aim[m.slot]; if (a && t < a.until) { yaw = atan2(a.x - p.x, a.z - p.z); act = 'rifle_aim'; } }
       m.x = p.x; m.z = p.z; m.yaw = m.set ? m.yaw + wrap(yaw - m.yaw) * min(1, dt * 10) : yaw; m.set = true; m.arg.low += ((p.low ? 1 : 0) - m.arg.low) * min(1, dt * 7); m.arg.kick = m.kick; m.arg.walks = speed > 0; m.arg.pitch = pitch;
-      const n = m.n; if (!n?.d) continue; n.o.visible = true; n.o.position.set(p.x, place.ground, p.z); n.o.rotation.y = m.yaw; keepDoing(n, act, { arg: m.arg });
+      const n = m.n; if (!n?.d) continue;
+      // wholly behind a house of the town: not drawn. Nearer ones stay ready, they may step round the corner in a moment (as in people/levels.js)
+      if ((sleeper + m.slot) % 4 === 0 || m.hid == null) { spot.x = p.x; spot.y = place.ground; spot.z = p.z; m.hid = hypot(p.x - cam.position.x, p.z - cam.position.z) > BEHIND && world.hides(cam.position, spot, sun); }
+      n.o.visible = !m.hid; n.o.position.set(p.x, place.ground, p.z); n.o.rotation.y = m.yaw; keepDoing(n, act, { arg: m.arg });
       // those behind the camera move on less often
-      const dx = p.x - cam.position.x, dz = p.z - cam.position.z, back = dx * e[8] + dz * e[10] > 3, far = hypot(p.x - P.x, p.z - P.z); m.rest += dt; if ((back ? 6 : far > 45 ? 2 : 1) > 1 && (sleeper + m.slot) % (back ? 6 : 2)) continue; n.d.step(min(.2, m.rest), speed); m.rest = 0;
+      const dx = p.x - cam.position.x, dz = p.z - cam.position.z, back = m.hid || dx * e[8] + dz * e[10] > 3, far = hypot(p.x - P.x, p.z - P.z); m.rest += dt; if ((back ? 6 : far > 45 ? 2 : 1) > 1 && (sleeper + m.slot) % (back ? 6 : 2)) continue; n.d.step(min(.2, m.rest), speed); m.rest = 0;
     }
   }
   // other players keep their own body (online/univ-online.js); here it only gets the rifle and the movements
@@ -204,7 +209,7 @@ export async function openMiles({ THREE, scene, arena, walls = arena.walls || []
     step(dt) {
       if (closed) return; if ((peerT -= dt) <= 0) { peerT = .1; listen(); quiet(); } if (me) me.near -= dt; if (!S) { if (marks.mesh.visible) { marks.begin(); marks.end(); } return; } S.busy = false;
       if (S.plan < 20) S.bout.prepare(S.plan++); bodies(); const t = time();
-      if (t >= 0 && S.plan >= 20) S.bout.advance(t, humans, event); trainees(dt, t); others(); if (me) player(dt, t); if (S) draw();
+      if (t >= 0 && S.plan >= 20) S.bout.advance(t, humans, event); others(); if (me) player(dt, t); if (S) { trainees(dt, t); draw(); } // the camera first: who is hidden follows from where it ends up
       const w = word(); if (w) globalThis.__koopMiles = { token: w };
     },
     close() { if (closed) return; leave(''); closed = true; peers = []; quiet(); shut(); marks.close(); },

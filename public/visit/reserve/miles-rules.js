@@ -41,6 +41,7 @@ export function hitBody(ray, p, low = false, wide = 1) {
 }
 
 // ---- walls: { pts: [x, z, ...] a convex outline, low, top } in metres of the world ----
+const WIDE = .5;
 export function createWorld(walls) {
   const W = walls.map(({ pts, low = -1e9, top }) => {
     const n = pts.length / 2, e = []; let area = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -59,7 +60,15 @@ export function createWorld(walls) {
     }
     return best;
   }
-  return { walls: W, ray, clear: (a, b) => ray(a, b) > 1 };
+  const clear = (a, b) => ray(a, b) > 1, to = { x: 0, y: 0, z: 0 }, see = (a, x, y, z) => { to.x = x; to.y = y; to.z = z; return clear(a, to); };
+  /** True when nothing of somebody who stands at p shows from `eye`, with half a metre to spare on both sides, nor their shadow. sun: { x, y, z } towards the sun, or null */
+  function hides(eye, p, sun) {
+    const dx = p.x - eye.x, dz = p.z - eye.z, l = hypot(dx, dz) || 1, u = -dz / l * WIDE, v = dx / l * WIDE;
+    for (const h of [1.9, 1, .15]) for (const k of [0, 1, -1]) if (see(eye, p.x + u * k, p.y + h, p.z + v * k)) return false;
+    if (sun?.y > .02) { const long = min(1.9 / sun.y, 30); for (const f of [.25, .5, .75, 1]) for (const k of [0, 1, -1]) if (see(eye, p.x - sun.x * long * f + u * k, p.y + .05, p.z - sun.z * long * f + v * k)) return false; }
+    return true;
+  }
+  return { walls: W, ray, clear, hides };
 }
 
 // ---- what other players receive, in one word of the look they already send (online/univ-online.js), at most 14 letters ----
