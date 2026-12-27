@@ -91,11 +91,7 @@ export function shards(selected) {
   const rest = names.filter(n => phaseFor(n) !== 'isolated').sort((a, b) => cost(b) - cost(a) || a.localeCompare(b));
   // Two workers halve the remaining tests. Isolated ones run alone.
   const total = isolated.reduce((s, n) => s + cost(n) * 2, 0) + rest.reduce((s, n) => s + cost(n), 0);
-  // A train spanning hundreds of tests can exhaust all three 15-minute
-  // jobs. Allow up to six at 750 worker-seconds each for those large sets.
-  // Two workers per job leave room for checkout and slower hosted CPUs.
-  const usual = Math.min(3, Math.ceil(total / (runnerSeconds * 2)));
-  const count = Math.max(usual, Math.min(6, Math.ceil(total / 750)));
+  const count = Math.min(3, Math.ceil(total / (runnerSeconds * 2)));
   const groups = Array.from({ length: count }, () => ({ names: [], load: 0 }));
   if (count) for (const n of isolated) { groups[0].names.push(n); groups[0].load += cost(n) * 2; }
   for (const n of rest) {
@@ -139,7 +135,7 @@ export function splitChecks({ render, flight, ui, selected }) {
 export function testsFor(job, checks) {
   const names = [...checks.selected.keys()];
   if (job === 'build') return splitChecks(checks).some(j => j.startsWith('tests-')) ? names.filter(n => needsBuild.has(n)) : names;
-  const group = shards(names)[Number(/^tests-([1-6])$/.exec(job)?.[1]) - 1];
+  const group = shards(names)[Number(/^tests-([1-3])$/.exec(job)?.[1]) - 1];
   if (!group) throw new Error('Unknown test job ' + job);
   return group;
 }
