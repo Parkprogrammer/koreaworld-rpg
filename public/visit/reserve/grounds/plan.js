@@ -35,6 +35,8 @@ const doorAt = (h, s) => { const q = edge(h.pts, h.e), t = q.L * s; return { x: 
 export const DOORS = { ...Object.fromEntries(HALLS.map(h => [h.id, doorAt(h, h.s)])), cpr: doorAt(HALLS[0], .24) };
 export const GATE = { x: 9261.2, z: 12676.4, ux: .848, uz: .53, half: 3.4, wings: [9, 14] }; // across the way in, wings of fence to the west and east
 
+export const STAND = { x: 9198, z: 12700, yaw: .1 }; // reviewing stand and flag at the north end of the drill ground, looking south over it
+
 // ---- the mock town, metres from its middle: u east, v south ----
 export const FLOOR = { h: 2.9, door: 1.1, head: 2.1, sill: .9, wall: .16 };
 // front: side with the sign ('n' or 's'). open: { side: [[kind, middle along the side from its west or north end, width]] }
@@ -61,7 +63,7 @@ const half = [ // the west half; the east half is its mirror image, so that neit
   thing('bags', -29.5, -1.9, H), thing('bags', -29.5, 2.2, H), thing('car', -20.5, -2.1, H + .05), thing('block', -15.6, 1.9, H), thing('drum', -14.6, 2.9), thing('drum', -23, 3),
   thing('bags', -9.4, -1.6, H), thing('tyres', -9.6, 3.6), thing('block', -3.4, -9.5), thing('crate', -15.5, -9), thing('tyres', -15.5, 9.6), thing('bags', -12, 18.5), thing('block', -21, 17.5, .2), thing('bags', -11.5, -18.6), thing('crate', -21, -17.5, .3), thing('desk', -22, -10.4), thing('desk', -9.6, 10.6), thing('block', -1.4, 16.5),
 ];
-export const COVER = [...half, ...half.map(q => ({ ...q, u: -q.u, r: -q.r })), thing('car', .2, .4, .5)].map(q => ({ ...q, x: TOWN.x + q.u, z: TOWN.z + q.v }));
+export const COVER = [...half, ...half.map(q => ({ ...q, u: -q.u, r: -q.r })), thing('block', 0, -.9, .12), thing('block', 0, .9, -.12)].map(q => ({ ...q, x: TOWN.x + q.u, z: TOWN.z + q.v }));
 // Panels round the yard, 2.2 m high: [u, v, u, v]. Open in the west (way in from the halls) and in the east (service way)
 export const FENCE = [[-38, -32, 38, -32], [-38, 32, 38, 32], [-38, -32, -38, -5], [-38, 2, -38, 32], [38, -32, 38, -3], [38, 3, 38, 32]];
 export const FENCE_H = 2.2;
@@ -101,4 +103,4 @@ export function walls(plan = PLAN) {
 
 const arena = { id: 'seocho', x: TOWN.x, z: TOWN.z, y: () => TOWN.level, bounds: { x0: TOWN.x0, x1: TOWN.x1, z0: TOWN.z0, z1: TOWN.z1 }, starts: TOWN.starts, flag: TOWN.flag, desk: TOWN.desk };
 /** Everything about this site in one piece. Another site is another object of this form */
-export const PLAN = { id: 'seocho', name: '서초 과학화예비군훈련장', est, town: TOWN, arena, doors: DOORS, halls: HALLS, houses: HOUSES, cover: COVER, fence: FENCE, gate: GATE, drill: DRILL, path: PATH };
+export const PLAN = { id: 'seocho', name: '서초 과학화예비군훈련장', est, town: TOWN, arena, doors: DOORS, halls: HALLS, houses: HOUSES, cover: COVER, fence: FENCE, gate: GATE, stand: STAND, drill: DRILL, path: PATH };
