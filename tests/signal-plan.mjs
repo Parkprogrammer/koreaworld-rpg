@@ -91,7 +91,10 @@ try {
   assert.ok(runs.length > 60 && after < .42 && after < before * .7, `red share ${before.toFixed(2)} to ${after.toFixed(2)} over ${runs.length} roads`);
 
   // 3) 좌회전 차: 직진 녹색에는 기다리고, 적색 위의 화살표가 켜지면 떠난다 (2026-12-25, 여의도에서 앞차가 끝없이 섰다)
-  const car = traffic.agents.find(a => !a.isBus && a.kind === 'sedan');
+  // A sedan that is out on every day. At noon 84 in 100 cars are out on a working day and more on a Saturday, Sunday or public
+  // holiday (dayLevel). The first sedan of the pool has the roll .85: the manager took it off the road again on working days,
+  // and the checks below failed from Monday to Friday.
+  const car = traffic.agents.find(a => !a.isBus && a.kind === 'sedan' && a.densityRoll < .5);
   for (const a of traffic.agents) { a.active = false; a.spT = Infinity; a.off = a !== car; }
   let left;
   for (const e of edges) if (e.el >= 0 && e.L > 70 && !box(e) && lights[e.el].s1 === 21 && leftArrow(lights[e.el], e.ea) && !(lights[e.el][6] & 2)) {
