@@ -254,5 +254,40 @@ cd.tick(busanC.spots[0].x, busanC.spots[0].z); const hv = cd.hint(); assert.ok(!
   map.phoneGoal = pin;
   borrow(); map.phoneGoal = null; const manual = map.dest = { ...pin }; trip.tick(0, 0);
   assert.equal(map.dest, manual, 'a newer pin wins');
+
+  // Releasing the lower marker first must also detach it from the upper one.
+  map.dest = map.phoneGoal = pin;
+  borrow(); trip.startTour('부산');
+  const tour = map.dest;
+  trip.tick(0, 0);
+  assert.equal(map.dest, tour);
+  trip.stopTour();
+  assert.equal(map.dest, pin, 'skip the discovery that already ended');
+
+  borrow(); trip.startTour('부산'); trip.mark();
+  trip.stopTour(); trip.tick(0, 0);
+  assert.equal(map.dest, pin, 'restarting the lower marker cannot leave a cycle');
+
+  trip.startTour('부산'); borrow();
+  const discovery = map.dest, stop = trip.tour.next().stop;
+  assert.ok(trip.checkTour(stop.x, stop.z));
+  assert.equal(map.dest, discovery, 'a hidden tour can advance without taking the map');
+  trip.tick(0, 0);
+  assert.equal(map.dest.label, trip.tour.next().stop.name, 'resume at the current stop');
+  trip.stopTour();
+  assert.equal(map.dest, pin);
+
+  const { createPass } = await import('../public/journey/regional-pass/progress.js');
+  const { routes } = await import('../public/journey/regional-pass/trails.js');
+  const pass = createPass({ saved: {}, save() {}, map: () => map, toXZ, english: () => false });
+  for (const original of [pin, manual]) {
+    map.phoneGoal = pin; map.dest = original;
+    borrow(); pass.start('trails', routes[0]);
+    map.phoneGoal = null; trip.tick(0, 0); pass.stop();
+    assert.equal(map.dest, original === pin ? null : manual, 'only the older manual pin survives');
+  }
+  borrow(); trip.startTour('부산'); map.dest = manual;
+  trip.tick(0, 0); trip.stopTour();
+  assert.equal(map.dest, manual, 'a new mark during overlapping activities wins');
 }
 console.log(`[PASS] city discovery: ${CITY_DATA.cities.length} cities, ${spotIds.size} spots, arrive/find/complete/save`);

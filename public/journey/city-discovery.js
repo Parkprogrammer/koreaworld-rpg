@@ -3,6 +3,7 @@
 // main.js updateHud 가 서울 밖일 때 tick(x, z)를 부르고, 퀘스트 창(J) '전국 도시' 탭이 cards()로 목록을 그린다.
 import { CITY_DATA } from './city-data.js';
 import { createCityCore } from './city-core.js';
+import { releasePin, setPin } from './map-pins.js';
 import { FOOD_DATA } from './food-data.js';
 import { createRailLog, unlock as reviewUnlock, buildReview, stampTotal, REVIEW_GOAL } from './review-core.js';
 import { createHeroes, resolveHeroes, HEROES, STEPS, HERO_REWARD, THANKS } from './hero-core.js';
@@ -513,17 +514,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const ercss = D.createElement('style');
   ercss.textContent = '#journey-errand{position:fixed;right:16px;bottom:300px;z-index:39;max-width:min(260px,72vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-errand.on{opacity:1;transform:none;pointer-events:auto}#journey-errand button{margin-top:4px;padding:3px 10px;border:0;border-radius:8px;background:#2f6fd1;color:#fff;font:inherit;cursor:pointer}';
   D.head?.appendChild?.(ercss); D.body?.appendChild?.(erBox);
-  // A phone route may finish while a discovery, errand or tour borrows its pin.
-  // Keep manual pins independent, even at exactly the same place.
-  const rememberPin = m => ({ pin: m.dest || null, phone: m.dest === m.phoneGoal });
-  function releasePin(m, marker, previous) {
-    if (marker && m?.dest === marker)
-      m.dest = previous.phone && previous.pin !== m.phoneGoal ? null : previous.pin;
-  }
-  let erOffer = null, erKeyOn = false, erSig = '', erMsg = null, erMsgT = 0, erD = null, erPrev = null;
+  let erOffer = null, erKeyOn = false, erSig = '', erMsg = null, erMsgT = 0, erD = null;
   const mmss = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, Math.floor(s)) % 60).padStart(2, '0')}`;
-  const erUnmark = () => { releasePin(G?.map, erD, erPrev); erD = erPrev = null; };
-  const erMark = j => { const m = G?.map; if (!m) return; if (!erD || m.dest !== erD) erPrev = rememberPin(m); m.dest = erD = { x: j.x, z: j.z, label: j.to }; };
+  const erUnmark = () => { releasePin(G?.map, erD); erD = null; };
+  const erMark = j => { const m = G?.map; if (!m) return; erD = setPin(m, erD, { x: j.x, z: j.z, label: j.to }); };
   const erClaim = e => e?.type !== 'keyup' && keyIs(ER_KEY, e) && !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '');
   const erKd = e => {
     if (!keyIs(ER_KEY, e)) return;
@@ -3199,15 +3193,14 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 아래 이름들은 감싼 것(safe)으로 가림
   let radioChkRef = null; // 19차: 떠난 도시의 라디오와 퀴즈를 내리는 점검 (아래에서 채움)
   if (G?.st?.pos) { const iv = setInterval(() => { try { radioChkRef?.(); } catch {} try { flushHeld(G.st.pos.x, G.st.pos.z); } catch {} safe.checkShelf(); safe.checkScene(G.st.pos.x, G.st.pos.z); safe.checkHero(G.st.pos.x, G.st.pos.z); safe.checkReview(); safe.checkBites(G.st.pos.x, G.st.pos.z); safe.checkWx(G.st.pos.x, G.st.pos.z); safe.checkMail(G.st.pos.x, G.st.pos.z); safe.checkTaste(G.st.pos.x, G.st.pos.z); safe.checkHaggle(G.st.pos.x, G.st.pos.z); safe.checkBus(G.st.pos.x, G.st.pos.z); safe.checkLegend(G.st.pos.x, G.st.pos.z); safe.checkFinds(G.st.pos.x, G.st.pos.z); safe.checkWeek(G.st.pos.x, G.st.pos.z); safe.checkFestStalls(G.st.pos.x, G.st.pos.z); safe.checkStars(); safe.checkFestPins(G.st.pos.x, G.st.pos.z); safe.checkSkip(G.st.pos.x, G.st.pos.z); safe.checkCats(G.st.pos.x, G.st.pos.z); safe.checkErrand(G.st.pos.x, G.st.pos.z); safe.checkJegi(G.st.pos.x, G.st.pos.z); safe.checkPigeons(G.st.pos.x, G.st.pos.z); safe.checkKite(G.st.pos.x, G.st.pos.z); safe.checkFish(G.st.pos.x, G.st.pos.z); safe.checkBusk(G.st.pos.x, G.st.pos.z); safe.checkPicnic(G.st.pos.x, G.st.pos.z); safe.checkSnow(G.st.pos.x, G.st.pos.z); safe.checkFire(G.st.pos.x, G.st.pos.z); safe.checkStone(G.st.pos.x, G.st.pos.z); safe.checkPuddle(G.st.pos.x, G.st.pos.z); safe.checkBubble(G.st.pos.x, G.st.pos.z); safe.checkPlane(G.st.pos.x, G.st.pos.z); safe.checkEcho(G.st.pos.x, G.st.pos.z); safe.checkYut(G.st.pos.x, G.st.pos.z); safe.checkBoat(G.st.pos.x, G.st.pos.z); safe.checkTop(G.st.pos.x, G.st.pos.z); safe.checkVisit(G.st.pos.x, G.st.pos.z); safe.checkPinwheel(G.st.pos.x, G.st.pos.z); safe.checkTuho(G.st.pos.x, G.st.pos.z); safe.checkMeteor(G.st.pos.x, G.st.pos.z); safe.checkBell(G.st.pos.x, G.st.pos.z); const p = G.st.pos, { checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkBites, checkTour, checkView, checkFest, checkPass } = safe; checkRadio(p.x, p.z); checkRail(p.x, p.z); checkSun(p.x, p.z); checkPhoto(p.x, p.z); checkPost(p.x, p.z); checkSeason(p.x, p.z); checkMetro(p.x, p.z); checkTrip(p.x, p.z); checkTour(p.x, p.z); checkMarket(p.x, p.z); checkNight(p.x, p.z); checkView(p.x, p.z); checkFest(p.x, p.z); checkPass(p.x, p.z); }, 500); iv.unref?.(); }
-  let hideT = 0, lastX = 0, lastZ = 0, markD = null, prevD = null, hintV = null;
+  let hideT = 0, lastX = 0, lastZ = 0, markD = null, hintV = null;
   // 지도 목적지(G.map.dest, 미니맵 가장자리 방향 점, 차에서 Z 자동 주행)를 다음 미발견 지점에 빌려 씀. 다른 모듈처럼 앞 목적지를 기억했다 돌려줌
   const map = () => G?.map;
   let mealStop = null;
-  const unmark = () => { releasePin(map(), markD, prevD); markD = prevD = mealStop = null; };
+  const unmark = () => { releasePin(map(), markD); markD = mealStop = null; };
   function setMark(m, spot, meal = null) {
-    if (!markD || m.dest !== markD) prevD = rememberPin(m);
     mealStop = meal;
-    m.dest = markD = { x: spot.x, z: spot.z, label: spot.name };
+    markD = setPin(m, markD, { x: spot.x, z: spot.z, label: spot.name });
   }
   function mark(x = lastX, z = lastZ, quiet = false) {
     const m = map(), nx = core.nextSpot(x, z);
@@ -3656,13 +3649,12 @@ body.photo-mode #view-hint{display:none}`;
   // 시티 투어 버스(tour-core.js): 광역시마다 이미 있는 명소,먹거리,전망 3~5곳 고리. J 창 카드에서 고르면 다음 정류장을 지도 목적지로(차에서 Z 자동 주행),
   // 미니맵에 고리 선과 번호 점(번들 지도는 그대로: map.drawMini 를 감싸 그린 뒤 같은 캔버스에 덧그림, 불투명 선이라 겹쳐 그려도 같음), 정류장마다 알림
   const tour = createTourCore(buildTours({ cities: CITY_DATA.cities, photo: PHOTO_DATA.cities, food: FOOD_DATA.cities, views: VIEW_DATA.views, tops: VIEW_TOP }, toXZ), core.saved);
-  let tourD = null, tourPrevD = null;
-  const tourDest = () => {
+  let tourD = null;
+  const tourDest = (explicit = true) => {
     const m = map(); if (!m) return;
     const nx = tour.next();
-    if (!nx) { releasePin(m, tourD, tourPrevD); tourD = tourPrevD = null; return; }
-    if (!tourD || m.dest !== tourD) tourPrevD = rememberPin(m);
-    m.dest = tourD = { x: nx.stop.x, z: nx.stop.z, label: nx.stop.name };
+    if (!nx) { releasePin(m, tourD); tourD = null; return; }
+    tourD = setPin(m, tourD, { x: nx.stop.x, z: nx.stop.z, label: nx.stop.name }, explicit);
   };
   function drawTourRoute(st) {
     const t = tour.active, cv = D.getElementById?.('minic'); if (!t || !cv || !st?.pos) return;
@@ -3724,13 +3716,13 @@ body.photo-mode #view-hint{display:none}`;
   function checkTour(x, z, now = Date.now()) {
     if (!tour.active) { regionalPass?.step(x, z); return null; }
     // 다시 불러온 판(저장된 진행 중 투어)도 미니맵 고리와 목적지를 이어 감
-    hookMini(); if (!tourD) tourDest();
+    hookMini(); if (!tourD) tourDest(false);
     const ev = tour.step(x, z, now), R = REWARD;
     if (!ev) return null;
     if (ev.done) toast?.(`🏆 ${ev.tour.city} 시티 투어 한 바퀴 완주! ${ev.stop.name}까지 ${ev.total}곳 +${R.tour[0]} XP, ${R.tour[1].toLocaleString()}원`);
     else toast?.(`🚌 ${ev.tour.city} 시티 투어 ${ev.n}/${ev.total}: ${ev.stop.name} 도착! 다음 ${ev.next.stop.name} ${fmtD(Math.hypot(ev.next.stop.x - x, ev.next.stop.z - z))}`);
     try { reward?.(ev.done ? R.tour[0] : R.tourStop[0], ev.done ? R.tour[1] : R.tourStop[1]); } catch {}
-    if (ev.done || map()?.dest === tourD) tourDest();
+    tourDest(false);
     save();
     return ev;
   }
