@@ -38,7 +38,7 @@ export const sameWidth = (road, w) => abs(road.w - w) < SAME_W;
 // for the first row alone. Prefer a survey that follows the drawn street
 // at both ends. Curves and roads cut back by the builder need not have
 // identical points. Keep all candidates for rows outside that survey.
-function sameLine(a, b, direction) {
+export function sameLine(a, b, direction) {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
     const q = b[direction > 0 ? i : b.length - 1 - i];
