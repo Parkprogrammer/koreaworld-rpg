@@ -1,6 +1,6 @@
 // Run with Playwright Chromium or CHROMIUM_PATH. Browser traffic stays local.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const read = p => readFileSync(new URL('../public/' + p, import.meta.url), 'utf8');
@@ -11,7 +11,9 @@ const dict = JSON.parse(read('i18n/en.json'));
 for (const [, term] of read('journey/market-calendar-game.js').matchAll(/tr\('([^']+)'\)/g)) {
   assert.ok(dict[term], term);
 }
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+const executablePath = [process.env.CHROMIUM_PATH, '/usr/bin/google-chrome', '/opt/pw-browsers/chromium']
+  .find(path => path && existsSync(path));
+const browser = await chromium.launch({ executablePath });
 try {
   for (const en of [false, true]) {
     const page = await browser.newPage({ viewport: { width: 320, height: 680 }, hasTouch: true });
