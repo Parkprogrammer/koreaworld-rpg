@@ -21,6 +21,7 @@ test('all pages are reachable, bounded, and content addressed', () => {
   for (const table of [catalog.ko, catalog.en, ...Object.values(catalog.nearby)]) {
     for (const leaf of table) hashes.add(leaf.at(-1));
   }
+  for (const [, , hash] of catalog.districts) hashes.add(hash);
   assert.equal(readdirSync(root).length, hashes.size);
   for (const hash of hashes) {
     assert.match(hash, /^[a-f0-9]{20}$/);

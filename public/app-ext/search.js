@@ -204,6 +204,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     regionRequest = null;
   }
   async function region(action, typing = false) {
+    const previous = guide?.retryBase ?? guide;
     leaveRegion();
     clearTimeout(nt);
     ++rid;
@@ -225,16 +226,16 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       const mod = await import('./regional/guide.js');
       if (request.signal.aborted) return;
       const result = await mod.regionalGuide(action, {
-        query, pos: { x: pos.x, z: pos.z }, romanize: romanizeKo, signal: request.signal
+        query, pos: { x: pos.x, z: pos.z }, romanize: romanizeKo, signal: request.signal, previous, enN
       });
       if (guide !== pending || request.signal.aborted) return;
       guide = result;
     } catch {
       if (guide !== pending || request.signal.aborted) return;
-      guide = { rows: [], retry: action, head: '<nav class=kr><button data-region=close>뒤로</button><b role=alert>명소 목록을 불러오지 못했습니다.</b><button data-region=retry>다시 시도</button></nav>' };
+      guide = { rows: [], retry: action, retryBase: previous, head: '<nav class=kr><button data-region=close>뒤로</button><b role=alert>명소 목록을 불러오지 못했습니다.</b><button data-region=retry>다시 시도</button></nav>' };
     }
     draw();
-    if (!typing) ls.querySelector?.('[data-region=menu],[data-region=mountain],[data-region=retry]')?.focus({ preventScroll: true });
+    if (!typing) ls.querySelector?.('[data-region^="district:"],[data-region^="access:"],[data-region=menu],[data-region=mountain],[data-region=retry]')?.focus({ preventScroll: true });
   }
   async function tour(action) {
     ai=0;
@@ -283,6 +284,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!on && op) opener?.focus?.({ preventScroll: true });
     pick?.(null);
     pick = select;
+    if (!on && regionRequest) { vw = []; ls.innerHTML = ''; }
     leaveRegion();
     guide=null;
     op = !!on; rt.className = op ? (pick ? 'open picking' : 'open') : ''; if (!op) return;

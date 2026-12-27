@@ -1,0 +1,45 @@
+# Regional district labels and coverage
+
+## English
+
+District names distinguish places with the same name, such as Goseong in Gangwon and Goseong in South Gyeongsang. The offline compiler tests each map point against the administrative polygons for 1 October 2026. The district is an estimate for the map marker. It does not identify a verified postal address. The Seoul districts are excluded. A point outside the polygons, on an edge or in overlapping districts stays searchable without a district. Small coastal islands may be missing from the source boundaries.
+
+The regional catalogue contains only district names and a numeric lookup on each point. Zero means unknown. IDs are local to that catalogue and are unsuitable as permanent save keys. Neither the geometry nor the coverage checks ship to the browser.
+
+### Attribution
+
+This data is derived from administrative-dong boundaries released by Statistics Korea SGIS (https://sgis.kostat.go.kr) under KOGL Type 1, modified by vuski/admdongkor (https://github.com/vuski/admdongkor), distributed under CC BY 4.0.
+
+The offline snapshot groups the source polygons by district, shortens province names, omits Seoul, rounds to one millionth of a degree and delta-encodes coordinates. The published labels come from point-in-polygon joins on rounded game coordinates. The boundary dataset and its modifications remain available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [source data notice](https://github.com/vuski/admdongkor/blob/master/LICENSE-DATA) and [KOGL Type 1](https://www.kogl.or.kr/info/licenseType1.do).
+
+### Reproduction
+
+The importer checks the SHA-256 digest of the pinned [GeoJSON release](https://github.com/vuski/admdongkor/blob/3bc00489b76696db864bdbea4b19985cdfa8b403/ver20261001/HangJeongDong_ver20261001.geojson). Pass a local GeoJSON path in place of `--download` for an offline check. Omit `--check` on the importer only when rebuilding the boundary snapshot.
+
+```sh
+node scripts/regional-services/import-areas.mjs --download --check
+node scripts/regional-services/build.mjs
+node scripts/regional-services/audit-areas.mjs --check-boundaries
+node scripts/regional-services/audit-areas.mjs --json
+node --test tests/regional-areas.test.mjs tests/regional-area-audit.test.mjs
+```
+
+The audit counts each spatial row once. It reports unassigned places separately. The JSON report includes category totals by district, absent categories, districts without entries and review examples. The review flags same-category pairs with equivalent normalized labels within 30 game metres, and coordinates containing three or more distinct names. Shared campuses, mixed-use buildings and bus platforms can explain these cases. No point is removed by the audit. Zero entries indicate a catalogue gap only.
+
+## 한국어
+
+강원 고성군과 경남 고성군처럼 이름이 같은 곳을 구분하기 위해 시군구를 표시합니다. 2026년 10월 1일 기준 행정동 경계와 지도 좌표를 대조한 추정 지역입니다. 우편 주소와 다를 수 있습니다. 서울은 제외합니다. 경계 밖이거나 경계선 위에 있거나 여러 시군구가 겹치는 지점은 지역을 비워 두고 검색 대상으로 남깁니다. 원자료에 작은 섬이 빠진 경우도 있습니다.
+
+지역 목록에는 시군구 이름과 장소별 참조 숫자만 담습니다. 0은 미확인이며 이 숫자는 목록을 다시 만들면 달라질 수 있어 저장용 식별자로 쓰지 않습니다. 브라우저에서 경계 파일이나 점검 코드를 받을 필요가 없습니다.
+
+### 출처
+
+본 데이터는 통계청 통계지리정보서비스(SGIS, https://sgis.kostat.go.kr)에서 공공누리 제1유형으로 개방한 행정동 경계를 가공한 것이며(가공: vuski/admdongkor, https://github.com/vuski/admdongkor), CC BY 4.0으로 배포됩니다.
+
+시군구별로 경계를 묶고 시도 이름을 줄였습니다. 서울은 제외하고 좌표는 소수점 여섯째 자리까지 반올림한 뒤 변화량으로 저장했습니다. 게임 좌표를 미터 단위로 반올림해 경계 안에 들어가는지 판정합니다. 가공한 경계 자료에도 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ko)이 적용됩니다.
+
+### 재현과 점검
+
+위 명령에서 `--download` 대신 저장한 GeoJSON 경로를 넣으면 오프라인으로 원본과 비교할 수 있습니다. 경계 파일을 다시 만들 때만 가져오기 명령의 `--check`를 뺍니다. 등록한 원본과 해시가 일치해야 합니다.
+
+점검은 공간 색인만 한 번 집계합니다. 지역 미확인 지점은 별도로 셉니다. JSON 보고서에서 시군구별 종류별 수, 빠진 종류, 등록된 곳이 없는 지역과 검토할 사례를 볼 수 있습니다. 같은 종류와 정규화한 이름의 지점이 게임 거리 30m 이내에 있거나 같은 좌표에 다른 이름이 세 개 이상 있으면 표시합니다. 학교 부지나 복합 건물, 양방향 정류장일 수도 있어 자동으로 삭제하지 않습니다. 0건은 게임 자료에 없다는 뜻이며 현실에 해당 시설이 없음을 뜻하지 않습니다.

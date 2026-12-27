@@ -21,7 +21,7 @@ export async function loadIndex(signal) {
   return index;
 }
 
-async function loadPage(hash, signal) {
+export async function loadPage(hash, signal) {
   if (!/^[a-f0-9]{20}$/.test(hash)) throw Error('Invalid regional page key');
   const rows = await read(pageUrl(hash), signal, PAGE_BYTES);
   if (!Array.isArray(rows) || rows.length > MAX_ROWS) throw Error('Invalid regional page');
@@ -42,7 +42,7 @@ function accept(best, match) {
 
 // Search is explicit. No work while walking, no retained decoded leaves,
 // and no fallback to a third party if this optional catalog is offline.
-export async function lookup(index, { kind, query, pos, romanize, signal }, get = loadPage) {
+export async function lookup(index, { kind, query, pos, romanize, signal, area }, get = loadPage) {
   const prefix = compact(query);
   const latin = !/[가-힣]/.test(prefix);
   const table = kind ? index.nearby[kind] : latin ? index.en : index.ko;
@@ -65,6 +65,7 @@ export async function lookup(index, { kind, query, pos, romanize, signal }, get 
       if (typeof name !== 'string' || !name || name.length > 100 || /[<>\p{Cc}]/u.test(name) ||
           !Number.isFinite(x) || !Number.isFinite(z) || !Object.hasOwn(index.sources, type) ||
           (kind && type !== kind)) throw Error('Invalid regional destination');
+      if (area && row[4] !== area) continue;
       let score = distance(row, pos);
       if (!kind) {
         const key = compact(latin ? romanize(name) : name);
