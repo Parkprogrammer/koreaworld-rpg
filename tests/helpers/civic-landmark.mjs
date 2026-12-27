@@ -170,8 +170,16 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
           }
         }
       }
-      inspect({...probes,walk,sight:probes.roof?sight:undefined});
+      inspect({...probes,walk});
     }
+    const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0));
+    // Start below a canopy when checking the walking surface under it.
+    const roof=(u,v,y,tolerance=.1,from=h+5)=>{
+      const p=worldPoint(u,v);
+      ray.ray.origin.set(p.x,e.y+from,p.z);
+      const [hit]=ray.intersectObject(e.nearGroup,true);
+      assert.ok(hit&&Math.abs(hit.point.y-e.y-y)<tolerance,'roof at '+[u,v,y].join(',')+' actual '+(hit?.point.y-e.y));
+    };
     // Measure the first visible surface in model coordinates. A wall
     // collider alone cannot tell whether a recessed pane has been covered.
     const eye=new Raycaster();
@@ -187,14 +195,6 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
         'view from '+[u,v,y]+' to '+[toU,toV]+', first surface '+hit?.distance+' m, expected '+distance+' m');
       return hit.object.material;
     }
-    const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0));
-    // Start below a canopy when checking the walking surface under it.
-    const roof=(u,v,y,tolerance=.1,from=h+5)=>{
-      const p=worldPoint(u,v);
-      ray.ray.origin.set(p.x,e.y+from,p.z);
-      const [hit]=ray.intersectObject(e.nearGroup,true);
-      assert.ok(hit&&Math.abs(hit.point.y-e.y-y)<tolerance,'roof at '+[u,v,y].join(',')+' actual '+(hit?.point.y-e.y));
-    };
     assert.ok(e.farMesh);
     check({wall});
     const away={x:x+m.near+m.pre+m.ev+100,z};
@@ -217,20 +217,20 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(e.nearGroup.visible&&!e.farMesh.visible);
     assert.ok(Math.abs(e.y-dem-.24)<.01);
-    check({wall,roof,floor});
+    check({wall,roof,floor,sight});
     // A fast terrain tile can be replaced while the player is on site.
     live=fallback;
     for(let i=0;i<=30;i++)manager.update(e);
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(Math.abs(e.y-live)<.01);
-    check({wall,roof,floor});
+    check({wall,roof,floor,sight});
     manager.update(away);
     detached();
     await manager.ensureNear(e);
     manager.update(e);
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(e.nearGroup.visible&&!e.farMesh.visible);
-    check({wall,roof,floor});
+    check({wall,roof,floor,sight});
     manager.update(away);
     detached();
   }finally{manager?.dispose();restore()}
