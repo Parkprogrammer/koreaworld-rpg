@@ -767,7 +767,7 @@ const owners = [
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
   [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
-  [/^public\/journey\/(?:rural\/|islands\/piers\.js)/, ['rural-economy', 'rural-week', 'rural-handset', 'rural-depots', 'rural-packing']],
+  [/^public\/journey\/(?:rural\/|islands\/piers\.js)/, ['rural-economy', 'rural-week', 'rural-handset', 'rural-depots', 'rural-packing', 'rural-outlook', 'rural-fair-handoff']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui']],
   [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
   [/^public\/visit\/(?:east\/|rig\.js|places\.js)/, ['visit-east', 'visit-east2', 'visit-guards']],

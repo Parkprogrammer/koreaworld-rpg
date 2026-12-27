@@ -28024,5 +28024,22 @@
   "게임 시각 기준으로 30분 머문 뒤 돌아오는 예시예요. 돌아오는 배는 담지 않아요.": "Game time estimates allow a 30-minute visit. The return is a preview only.",
   "같은 코스의 연속 구간이에요. 실제 이동 전 구간별 연결을 확인하세요.": "Successive sections of one course. Check each connection before setting out.",
   "일정에 추가": "Append trip",
-  "남은 자리에 맞는 일정이 없어요. 검색 조건을 바꿔 보세요.": "No matching trip fits the remaining spaces. Try another search."
+  "남은 자리에 맞는 일정이 없어요. 검색 조건을 바꿔 보세요.": "No matching trip fits the remaining spaces. Try another search.",
+  "전국 생산과 장날 전망": "Production and market outlook",
+  "첫 배송 우선": "Undelivered first",
+  "장날 우선": "Market day first",
+  "제철 생산량": "In-season output",
+  "기상 피해량": "Weather losses",
+  "농작물": "Crops",
+  "축산물": "Livestock",
+  "월별 제철 산지와 품목 조합 수": "In-season origin and product pairs by month",
+  "생산량": "Production",
+  "배송한 산지": "Origins served",
+  "배정량은 포장과 차량 한도를 적용하기 전의 원물 무게예요.": "Allocations show net product weight before packing and vehicle limits.",
+  "도매권": "Wholesale hub",
+  "전망일": "Forecast date",
+  "생산 분야": "Industry",
+  "해당 시각 영업": "Open at selected time",
+  "산지 통계 열기": "View origin report",
+  "이 조건에 맞는 산지가 없어요.": "No origins match these filters."
 }

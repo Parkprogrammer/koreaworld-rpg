@@ -2,6 +2,7 @@ import { methods, methodOf, permitted, withinShift, packable, supplies, validSup
 import { goods } from './products.js';
 import { crew } from './crew.js';
 import { regions, source, route, distance } from './places.js';
+import { handoffPoint } from './fair-handoff.js';
 import { apcs } from './jeju.js';
 import { daily, invoice, marketHours } from './daily.js';
 import { validHistory, rotateHistory, settlement } from './receipts.js';
@@ -152,7 +153,7 @@ export function execute(state, cmd, env) {
     next.lot = null;
   } else if (cmd.type === 'handoff') {
     const stop = route(lot.region, lot.channel)[lot.stage];
-    if (distance(position, stop) > radius) return reject('away');
+    if (distance(position, handoffPoint(stop, env, radius)) > radius) return reject('away');
     if (!capacity(mode, lot.crop)) return reject('mode');
     const bill = invoice(lot, day, state);
     if (day < bill.ready) return reject('processing');

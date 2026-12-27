@@ -71,7 +71,7 @@ function* rambles(rows) {
       views += step.views;
       if (ids.length >= 2) yield {
         kind:row.group === 'cycle' ? 'cycle' : 'walk',
-        ids:ids.slice(), metres, gain, views,
+        ids:ids.slice(), metres, gain, views, first:row,
       };
     }
   }
@@ -90,6 +90,7 @@ export function searchOutings(options, { index, ids, origin, recent, t, mode, qu
   const labels = new Map();
   const chosen = new Set(ids);
   const results = [];
+  const addedStages = new Set();
   for (const option of options) {
     if (mode && mode !== option.kind) continue;
     // Allow continuing from the last stop, never duplicate a visited port.
@@ -97,7 +98,21 @@ export function searchOutings(options, { index, ids, origin, recent, t, mode, qu
     if (ids.length + option.ids.length - skip > maxStops) continue;
     const append = option.ids.slice(skip);
     if (append.some(id => chosen.has(id) || (fresh && seen.has(id)))) continue;
-    const points = option.ids.map(id => index.get(id));
+    // A stage represents travel, whereas a port is a shared transfer point.
+    // Both A-B-C and B-C may extend an itinerary ending at A. Only count
+    // the distance and ascent of the new sections, and show them once.
+    let trip = option;
+    if (option.first) {
+      const sequence = append.join('/');
+      if (addedStages.has(sequence)) continue;
+      addedStages.add(sequence);
+      if (skip) {
+        const { first, metres, gain, views } = option;
+        trip = { ...option, ids:append, metres:metres - first.length,
+          gain:gain - first.gain, views:views - first.views };
+      }
+    }
+    const points = trip.ids.map(id => index.get(id));
     if (!points.every(Boolean)) continue;
     if (needle) {
       const matches = points.some(point => {
@@ -109,7 +124,7 @@ export function searchOutings(options, { index, ids, origin, recent, t, mode, qu
       if (!matches && !option.goods?.some(item => normalized(item + t(item)).includes(needle))) continue;
     }
     const distance = offset(start, points[0])?.distance ?? Infinity;
-    results.push({ ...option, points, append, distance });
+    results.push({ ...trip, points, append, distance });
   }
   return results.sort((a, b) => a.distance - b.distance ||
     Number(b.sameDay ?? true) - Number(a.sameDay ?? true) ||

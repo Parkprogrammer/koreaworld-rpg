@@ -11,6 +11,12 @@
 
 거리순 정렬은 직선거리 기준이다. 활동 사이의 이동 경로, 통행 가능 여부, 실제 배편과 시간을 보장하지 않는다. 휴대폰을 닫거나 캐릭터를 바꿔도 추천 목록에서 임의로 거래와 이동을 시작하지 않는다.
 
+### 도매권별 생산 전망
+
+산지 장터의 지역 통계에서 전국 생산과 장날 전망을 연다. 오늘부터 7일 중 하루를 고르고 도매권 14곳, 생산 분야, 품목을 바꿔 본다. 제철 생산량은 전체 생산량의 일부다. 이월 재고와 기상 피해량은 생산량에 다시 더하지 않는다. 품목마다 한 상자의 무게가 달라 합계는 원물 kg으로 표시한다. 월별 숫자는 제철인 산지와 품목 조합의 수다.
+
+첫 배송 우선은 지금까지 정산한 적 없는 산지를 먼저 보여 준다. 장날 우선은 선택한 날짜와 현재 게임 시각을 기준으로 비교한다. 산지 통계 열기는 오늘의 개별 보고서로 돌아가며 화물 접수를 대신하지 않는다.
+
 ## English
 
 Open Local trips, then the journal and itinerary. Search suggestions by place or product. The planner appends stops in one write, excluding repeats except a shared starting point. The recent filter checks this character's last 48 local entries. Suggestions never award money or certify a visit.
@@ -22,3 +28,5 @@ The Wando delivery pairs its origin with two specific ports. The trade screen ve
 The 43 additional meeting areas reuse settlement clusters in `public/data/kr-dong-points.json` (V-World GIS buildings, KOGL Type 1, Overture Maps and OpenStreetMap contributors, ODbL 1.0, and vuski/admdongkor 2025-04-01). See [data credits](../LICENSE-DATA.md). Seasonal crop groups come from the existing roadside calendar, fisheries from the game's harbour regions. These are simulated products and meeting areas, not measured output or surveyed facilities.
 
 Suggestions load on demand and use the section catalog only. The day planner reads a bounded run and keeps the revision and settings in the existing character journal. On a stale revision, preview the route again. No new nationwide background update or subscription is required.
+
+The optional national report groups production by 14 wholesale hubs and calculates only the selected day. The monthly calendar counts in-season origin and product pairs. Cargo comparisons include ice in carrying weight, while sales and production use net contents. When the five-day market theme is present, a matching active market can also accept a delivery within the original handoff radius. Name, province and trading days must all agree. Original game destinations, prices and saved deadlines remain valid.

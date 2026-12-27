@@ -62,6 +62,16 @@ for (const mode of ['walk', 'cycle']) {
 }
 
 const wando = find({ mode:'delivery', query:'Wa Ndo' })[0];
+const chain = find({ mode:'walk' }).find(item => item.ids.length === 3);
+assert.ok(chain);
+const more = find({ mode:'walk', ids:[chain.ids[0]] });
+const continued = more.filter(item => item.append.join() === chain.ids.slice(1).join());
+assert.equal(continued.length, 1);
+assert.deepEqual(continued[0].ids, chain.ids.slice(1));
+const first = rows.find(row => row.key === chain.points[0].key);
+assert.equal(continued[0].metres, chain.metres - first.length);
+assert.equal(continued[0].gain, chain.gain - first.gain);
+assert.equal(continued[0].views, chain.views - first.views);
 const batch = ['rural:wando', 'islands:wando', 'islands:cheong'];
 assert.deepEqual(wando.ids, batch);
 assert.deepEqual(find({ ids:[batch[0]], mode:'delivery', query:'청산도' })[0].append, batch.slice(1));

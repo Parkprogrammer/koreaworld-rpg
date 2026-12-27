@@ -136,10 +136,13 @@ try {
   const resumed = activeTrip(ctx);
   assert.equal(resumed.goal.ordinal,2);
   assert.equal(resumed.state.at,kept.at);
-  click('기록 일시 정지');
   click('일정으로 돌아가기');
   await wait(() => find('button','일정만 지우기'));
+  assert.equal(activeTrip(ctx),resumed);
   click('일정만 지우기');
+  assert.equal(activeTrip(ctx),null);
+  assert.equal(tick,null);
+  assert.equal(listeners.size,0);
   assert.equal(readJournal(actor).schedule, undefined);
   assert.deepEqual(readJournal(actor).legs[first.key], kept);
   close();
@@ -158,6 +161,38 @@ try {
   actor = 'B';
   assert.equal(a.keep([first], defaults(false)), false);
   assert.deepEqual(readJournal(actor).legs,{});
+
+  // Replacing the plan cancels its old target, including with the handset
+  // closed, but preserves metres since the last 60 m checkpoint.
+  const book = planBook(ctx);
+  const settings = { ...defaults(false), budget:45 };
+  assert.ok(book.keep([first],settings));
+  const single = divide(await readRoute([first]),settings);
+  const planned = dayGoal(single,1,first.key);
+  pos = trip.line.point(0);
+  const live = startTrip(ctx,trip.line,[first],planned);
+  for (let m=3;m<=24;m+=3) move(trip.line,m);
+  assert.ok(live.state.at>0);
+  assert.equal(readJournal(actor).legs[first.key].at,0);
+  blocked = true;
+  assert.equal(book.forget(),false);
+  blocked = false;
+  assert.equal(activeTrip(ctx),live);
+  assert.ok(book.keep([first],settings));
+  assert.equal(activeTrip(ctx),live);
+  assert.ok(book.keep([first],{ ...settings, budget:120 }));
+  assert.equal(activeTrip(ctx),null);
+  assert.equal(listeners.size,0);
+  assert.equal(readJournal(actor).legs[first.key].at,Math.floor(live.state.at));
+  assert.equal(readJournal(actor).schedule.budget,120);
+  const manual = startTrip(ctx,trip.line);
+  assert.ok(manual);
+  assert.ok(book.forget());
+  assert.equal(activeTrip(ctx),manual);
+  assert.ok(book.keep([first],settings));
+  assert.equal(activeTrip(ctx),manual);
+  manual.stop();
+  actor = 'C';
 
   // A goal that spans a link must carry through the verified handoff.
   const chain = itinerary(rows, rows.find(r => r.parts >= 3 && r.group !== 'cycle'));

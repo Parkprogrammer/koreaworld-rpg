@@ -9,6 +9,7 @@ import { nearestCentre, quote } from './planner.js';
 import { board, forecast, holding } from './compare-view.js';
 import { piers } from '../islands/piers.js';
 import { available, radius } from './ledger.js';
+import { handoffPoint } from './fair-handoff.js';
 import { KEY, load, transact } from './store.js';
 import { view, won, km, calendar } from './view.js';
 import { receiptList, weeklyView } from './receipt-view.js';
@@ -60,7 +61,7 @@ export function mount(root, ctx) {
 
   function sample() {
     if (!alive || ctx.current?.() === false) return null;
-    return { ...clock(ctx.now()), actor: ctx.active(), mode: ctx.mode(), position: ctx.position() };
+    return { ...clock(ctx.now()), actor: ctx.active(), mode: ctx.mode(), position: ctx.position(), game: ctx.game };
   }
 
   async function commit(cmd) {
@@ -135,7 +136,7 @@ export function mount(root, ctx) {
           button(row(pane), t('여객선 연결'), () => ctx.openSection('islands', { from, to, cargo: true }), true);
         }
       }
-      const near = location(pane, stop, env);
+      const near = location(pane, handoffPoint(stop, env, radius), env);
       market(pane, stops.at(-1), env);
       if (!final) line(pane, t('항구마다 도착을 확인하세요. 선박 탑승은 별도예요.'));
       if (final && !bill.open && env.day >= bill.ready) line(pane, t(messages.closed));
@@ -232,6 +233,31 @@ export function mount(root, ctx) {
   }
 
   function report(parent, state, env) {
+    const country = ui.add(parent, 'details');
+    ui.add(country, 'summary', t('전국 생산과 장날 전망'), 'cursor:pointer;padding:12px 0;font-weight:700');
+    const body = ui.add(country, 'div');
+    let ticket = 0;
+    country.ontoggle = async () => {
+      const id = ++ticket;
+      body.replaceChildren();
+      if (!country.open) return;
+      const current = () => alive && id === ticket && country.open && root.contains(country) &&
+        ctx.current?.() !== false && ctx.active() === env.actor;
+      line(body, t('불러오는 중'));
+      try {
+        const { showOutlook } = await import('./outlook-view.js');
+        if (!current()) return;
+        body.replaceChildren();
+        showOutlook(ui, body, t, state, env, (area, key, site) => {
+          if (!current()) return;
+          region = area; crop = key; centre = site || 21;
+          channel = 'wholesale'; pack = 'plain'; quantity = 1;
+          refresh();
+        });
+      } catch {
+        if (current()) body.textContent = t('여행 정보를 불러오지 못했어요.');
+      }
+    };
     choose(parent, env);
     const product = goods[crop];
     const pane = box(parent, t(product.name) + ' / ' + t('생산 달력'));

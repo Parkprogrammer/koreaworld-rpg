@@ -1,3 +1,4 @@
+import { activeTrip } from './active.js';
 import { readJournal, saveSchedule } from './journal.js';
 import { validSettings } from './day-split.js';
 import { maxStages } from './day-route.js';
@@ -28,7 +29,14 @@ export function planBook(ctx, storage) {
   function save(next) {
     if (!first || actor !== ctx.active() || ctx.current?.() === false ||
         !saveSchedule(actor, next, pin, storage)) return false;
+    // A day tracker holds the old target and handoff chain even when the
+    // phone is closed. Flush it only after the schedule write succeeds.
+    const changed = JSON.stringify(pin) !== JSON.stringify(next);
     pin = next;
+    if (changed) {
+      const trip = activeTrip(ctx);
+      if (trip?.goal) trip.stop();
+    }
     return true;
   }
   return {
