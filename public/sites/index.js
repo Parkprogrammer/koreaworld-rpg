@@ -19,6 +19,8 @@ export const SITES = [
   ['dongdaemun-malls', 37.568, 127.0076, 400, () => import('./dongdaemun-malls.js')],
   ['dongdaemun-night', 37.5665, 127.01021, 480, () => import('./dongdaemun-night.js')],
   ['heunginjimun-park', 37.57227, 127.00928, 420, () => import('./dongdaemun-night-park.js')],
+  ['lib-national-sejong', 36.498839, 127.26835, 75, () => import('./library-doors.js')],
+  ['lib-chuncheon-municipal', 37.86193, 127.755003, 70, () => import('./library-doors.js')],
 ];
 
 export function createSites(g, api, list = SITES) {
