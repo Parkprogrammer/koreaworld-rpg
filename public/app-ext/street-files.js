@@ -4,6 +4,7 @@ airports/cabin-screens.js
 airports/flight-deck.js
 airports/flight-view.js
 app-ext/block-watch.js
+app-ext/ground-behind.js
 app-ext/car-dents.js
 app-ext/car-draw.js
 app-ext/cinematic-glow.js
@@ -204,6 +205,7 @@ nature/index.js
 nav/nav.js
 npc/ambient-crowd.js
 npc/ambient-events.js
+npc/anybody.js
 npc/audience-wave.js
 npc/bond-greeting.js
 npc/bridge-walks.js
@@ -268,6 +270,7 @@ npc/skip-stop.js
 npc/speech-bubble.js
 npc/step-song.js
 npc/stream-walks.js
+npc/street-counts.js
 npc/street-events.js
 npc/street-reacts.js
 npc/street-scenes.js
@@ -279,6 +282,7 @@ npc/work-day.js
 people/actor.js
 people/art.js
 people/batch.js
+people/behind.js
 people/campus.js
 people/contact-moves.js
 people/costume-props.js
@@ -374,6 +378,10 @@ props-ext/sign-extras.js
 props-ext/small-parks-seoul.js
 props-ext/speed-humps.js
 props-ext/speed-signs.js
+props-ext/stall-field.js
+props-ext/stall-models.js
+props-ext/stall-pictures.js
+props-ext/stall-rules.js
 props-ext/station-halls.js
 props-ext/stop-signs.js
 props-ext/street-clear.js
@@ -381,6 +389,7 @@ props-ext/street-clutter.js
 props-ext/street-flags.js
 props-ext/street-kiosks.js
 props-ext/street-trees.js
+props-ext/town-stalls.js
 props-ext/train-models-itx.js
 props-ext/train-models.js
 props-ext/tree-lights.js
