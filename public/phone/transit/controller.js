@@ -14,13 +14,13 @@ const directory = 'data/regional-transit/';
 export function createRegional(ui) {
   const { G, P, toXZ, toast, sv, save, redraw } = ui;
   const state = { screen: 'loading', page: 0 };
-  let request, release, disposed = false;
+  let request, release, service, disposed = false;
   const minute = () => Math.floor((G.clockH?.() ?? (Date.now() / 3600000 + 9)) * 60) % 1440;
   async function readArea(raw, id) {
     const pack = preparePack(raw, id, toXZ);
     if (!pack.id.startsWith('kr-')) return pack;
-    const { withCalendar } = await import('./calendar.js');
-    return withCalendar(pack);
+    service ??= await import('./calendar.js');
+    return service.withCalendar(pack);
   }
   function activate(pack) {
     const planner = createPlanner(pack);
@@ -65,6 +65,32 @@ export function createRegional(ui) {
       if (request === task) show('error');
     }
   }
+  // Check at user interactions, never in the simulation loop. A transfer
+  // or ride keeps its original local timeline until the passenger exits.
+  const stale = () => state.pack?.serviceDate && !state.ride && !state.transfer &&
+    service && !service.currentService(state.pack);
+  function refreshDay() {
+    if (!stale()) return;
+    const saved = service.serviceSelection(state);
+    return fetchArea(async get => {
+      const parts = await Promise.all(saved.areas.map(async id =>
+        readArea(await get(directory + id + '.json'), id)));
+      return () => {
+        const pack = parts.length === 1 ? parts[0] : joinAreas(...parts);
+        activate(pack);
+        const selection = service.restoreSelection(pack, saved);
+        Object.assign(state, selection);
+        if (selection.expired) toast(t('expired'));
+        if (state.origin == null) return search(false);
+        if (state.dest != null) return replan();
+        state.neighbors = linkedAreas(state.regions, state.originArea);
+        show(saved.destination ? 'destination' : 'board');
+      };
+    });
+  }
+  const onDay = () => { if (stale()) redraw(); };
+  globalThis.addEventListener?.('koop:gameday', onDay);
+
   function reload() {
     const pos = { x: P.x, z: P.z };
     state.regions = null;
@@ -149,6 +175,7 @@ export function createRegional(ui) {
   }
 
   async function connect(id) {
+    if (stale()) return refreshDay();
     if (!state.neighbors.some(a => a.id === id) || !/^[a-zA-Z0-9_-]+$/.test(id)) return;
     state.query = state.filter = '';
     if (state.pack.parts?.some(a => a.id === id)) {
@@ -206,6 +233,7 @@ export function createRegional(ui) {
     }
   }
   async function replan() {
+    if (stale()) return refreshDay();
     const now = minute();
     const context = departureContext(state, now);
     const engine = state.search;
@@ -219,6 +247,7 @@ export function createRegional(ui) {
     show('plan');
   }
   function direct(end) {
+    if (stale()) return refreshDay();
     const entry = state.selected;
     const now = minute();
     const latest = state.planner.board(state.origin, now).find(e => e.route === entry.route && e.index === entry.index);
@@ -230,6 +259,7 @@ export function createRegional(ui) {
     show('plan');
   }
   function start() {
+    if (stale()) return refreshDay();
     const leg = nextBoarding(state.journey);
     if (!leg) return;
     const blocked = boarding(state.pack.stops[leg.from]);
@@ -323,11 +353,18 @@ export function createRegional(ui) {
     reload, back,
     dispose() {
       disposed = true;
+      globalThis.removeEventListener?.('koop:gameday', onDay);
       clearTimeout(release);
       clear();
       state.regions = state.local = state.pending = null;
     },
-    render: () => screens(ui, state, actions),
+    render() {
+      if (!stale()) return screens(ui, state, actions);
+      // drawTransit calls render synchronously. Start the replacement after
+      // rendering and recheck in case the user left during this turn.
+      queueMicrotask(refreshDay);
+      return screens(ui, { screen: 'loading' }, actions);
+    },
     bind(view) {
       clearTimeout(release);
       const form = view.querySelector('[data-regional]');

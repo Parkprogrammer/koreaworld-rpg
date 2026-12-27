@@ -110,5 +110,55 @@ export function withCalendar(pack, dates = calendar()) {
     }
     return result;
   });
-  return { ...pack, routes, serviceDate: dates.date, municipal: true };
+  return { ...pack, routes, serviceDate: dates.date, serviceDays: dayPattern(dates), municipal: true };
+}
+
+// An override may change yesterday's overnight service even when today's
+// effective weekday is still the same. Compare all three service days.
+function dayPattern({ yesterday, today, tomorrow }) {
+  return yesterday * 100 + today * 10 + tomorrow;
+}
+
+export function currentService(pack, dates = calendar()) {
+  const current = part => !part.municipal ||
+    (part.serviceDate === dates.date && part.serviceDays === dayPattern(dates));
+  return pack.parts ? pack.parts.every(current) : current(pack);
+}
+
+// Hold only stable references while replacing a stale pack. A new release
+// can reorder platforms between fetches. Never remap by name or row number.
+export function serviceSelection(state) {
+  const { pack, originArea, targetArea, screen } = state;
+  const ref = index => {
+    const stop = pack.stops[index];
+    if (!stop) return null;
+    const { id, name, lat, lon } = stop;
+    return { id, name, lat, lon };
+  };
+  return {
+    areas: (pack.parts || [pack]).map(p => p.id),
+    originArea, targetArea, origin: ref(state.origin),
+    dest: screen === 'plan' || screen === 'loading' ? ref(state.dest) : null,
+    destination: ['neighbors', 'connecting', 'destination'].includes(screen)
+  };
+}
+
+export function restoreSelection(pack, saved) {
+  const locate = (area, key) => {
+    if (!key) return null;
+    const view = pack.parts ? pack.views.find(v => v.id === area) : pack;
+    let index = null;
+    for (const stop of view?.stops || []) {
+      if (stop.id !== key.id || stop.name !== key.name || stop.lat !== key.lat || stop.lon !== key.lon) continue;
+      if (index !== null) return null;
+      index = stop.index;
+    }
+    return index;
+  };
+  const origin = locate(saved.originArea, saved.origin);
+  const dest = locate(saved.targetArea || saved.originArea, saved.dest);
+  return {
+    origin, dest, originArea: saved.originArea, targetArea: saved.targetArea,
+    expired: !!((saved.origin && origin == null) || (saved.dest && dest == null))
+  };
 }
