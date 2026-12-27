@@ -629,9 +629,10 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   console.log('[PASS] Empty shell pages are released after', EMPTY_MS / 1000, 's');
 }
 
-// Pages start small and grow in place: random tiles come and go on a GL that keeps real bytes, and every tile keeps its own.
+// Pages start small. Random tiles come and go on a GL that keeps real bytes, and every tile keeps its own.
 {
-  const root = new Group(), scene = new Scene(), pool = createShellPool(root, scene), slots = new Map(), live = new Set(), seen = new Set();
+  const root = new Group(), scene = new Scene(), pool = createShellPool(root, scene), slots = new Map(), live = new Set();
+  const { WebGLAttributes } = await import('three/src/renderers/webgl/WebGLAttributes.js');
   const A = 34962, E = 34963, R = 36662, W = 36663, view = d => new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
   let copied = 0;
   const gl = {
@@ -643,13 +644,13 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
     bufferSubData(t, off, d) { slots.get(t).data.set(view(d), off); },
     copyBufferSubData(a, b, x, y, n) { copied += n; assert.equal(slots.get(a).kind === E, slots.get(b).kind === E, 'indices only go to index buffers'); assert.ok(x + n <= slots.get(a).data.length && y + n <= slots.get(b).data.length); slots.get(b).data.set(slots.get(a).data.subarray(x, x + n), y); },
   };
-  const r = { getContext: () => gl, info: { render: { frame: 0 } } };
+  const r = { getContext: () => gl, info: { render: { frame: 0 } } }, rendered = WebGLAttributes(gl);
+  const buffers = () => new Set([...pool.pools.values()].flatMap(p => p.pages.flatMap(page => [...page.buf.values()])));
   const draw = () => {
     scene.onBeforeRender(r, scene, camera); r.info.render.frame++;
     for (const m of root.children) {
-      for (const at of [...Object.values(m.geometry.attributes), m.geometry.index]) if (!seen.has(at)) {
-        seen.add(at); const T = at === m.geometry.index ? E : A; gl.bindBuffer(T, gl.createBuffer()); at.onUploadCallback();
-      }
+      for (const at of [...Object.values(m.geometry.attributes), m.geometry.index])
+        rendered.update(at, at === m.geometry.index ? E : A);
       m.onBeforeRender(r, scene, camera);
     }
   };
@@ -669,13 +670,15 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
     while (pool.pending) draw();
     for (const { h, pos, idx } of tiles) {
       const { buf, m } = h.page, P = buf.get(m.geometry.attributes.position), I = buf.get(m.geometry.index);
+      assert.equal(rendered.get(m.geometry.attributes.position).buffer, P);
+      assert.equal(rendered.get(m.geometry.index).buffer, I);
       assert.ok(Buffer.from(view(pos)).equals(Buffer.from(P.data.subarray(h.vs * 12, (h.vs + h.nv) * 12))), 'vertices survive growth');
       assert.ok(Buffer.from(view(idx.map(i => i + h.vs))).equals(Buffer.from(I.data.subarray(h.is * 4, (h.is + h.ni) * 4))), 'indices survive growth');
       assert.equal(P.data.length, h.page.vcap * 12); assert.equal(I.data.length, h.page.icap * 4);
     }
   }
-  assert.ok(grown > small, 'the page grew'); assert.equal(live.size, seen.size, 'spare buffers are deleted');
-  console.log('[PASS] Shell pages grow in place,', small, 'to', grown, 'vertices');
+  assert.ok(grown > small, 'the page grew'); assert.deepEqual(live, buffers(), 'only current buffers are live');
+  console.log('[PASS] Shell pages grow from', small, 'to', grown, 'vertices');
 
   // A page needs both slots. Do not copy its vertex buffers only to
   // discover the indices would run past the page limit.
@@ -692,22 +695,47 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.equal(page.vcap, vcap);
   pool.free(other);
 
-  // Only the first triangle has to survive the round trip. Its trailing
+  // Only the first triangle has to survive the copy. Its trailing
   // free space may be thousands of times larger than the triangle.
   const fit = glass(vcap, icap);
   assert.equal(fit.page, page);
-  assert.equal(copied, 2 * (3 * 12 + 3 * 4), 'copy only through the last reservation');
+  assert.equal(copied, 3 * 12 + 3 * 4, 'copy the live prefix once even on an ordinary page');
+  draw();
+  for (const at of [page.m.geometry.attributes.position, page.m.geometry.index])
+    assert.equal(rendered.get(at).buffer, page.buf.get(at));
   pool.free(head); pool.free(fit);
   copied = 0;
   const reuse = glass(page.vcap + 3, page.icap + 3);
   assert.equal(reuse.page, page);
   assert.equal(copied, 0, 'empty pages can be resized without preserving data');
   pool.free(reuse);
-  assert.equal(live.size, seen.size);
+  assert.deepEqual(live, buffers());
+
+  // A driver can refuse a replacement after the vertex reservation.
+  // Keep the visible mesh intact, and give the unused slot back.
+  const fixed = glass(3, 3), create = gl.createBuffer;
+  draw(); draw();
+  const boundElement = create(), index = page.m.geometry.index;
+  gl.bindBuffer(E, boundElement);
+  let left = 1;
+  gl.createBuffer = () => left-- ? create() : null;
+  assert.equal(glass(page.vcap, page.icap), null);
+  gl.createBuffer = create;
+  assert.equal(page.m.geometry.index, index);
+  assert.equal(page.ranges.size, 1);
+  assert.deepEqual(page.vf, [[3, page.vcap - 3]]);
+  assert.deepEqual(page.xf, [[3, page.icap - 3]]);
+  assert.equal(slots.get(R), null); assert.equal(slots.get(W), null);
+  const retry = glass(3, page.icap);
+  assert.equal(retry.vs, 3);
+  assert.equal(slots.get(E), boundElement, 'leave another VAO alone');
+  gl.deleteBuffer(boundElement);
+  draw(); draw();
+  pool.free(fixed); pool.free(retry);
+  assert.deepEqual(live, buffers());
 
   // The pool owns prewarmed buffers. Keep the first upload intact,
   // resize with an upload in flight, then recolour the waiting range.
-  const { WebGLAttributes } = await import('three/src/renderers/webgl/WebGLAttributes.js');
   const warm = createShellPool(new Group(), new Scene()), cache = WebGLAttributes(gl);
   const put = (nv, ni, value) => warm.prepare('shop', material, true, false, {
     pos: new Float32Array(nv * 3).fill(value), col: new Float32Array(nv * 3).fill(value),

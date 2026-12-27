@@ -249,46 +249,47 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     if (!k && page.buf.size !== page.n) { S[0] = C[0] = 0; k = 1; }
     m._multiDrawCount = k;
   };
-  // For a buffer owned by Three, retain its identity and copy the
-  // occupied prefix back after resizing. For one allocated by prime()
-  // we can keep the new buffer and avoid the return trip.
+  const own = (at, buffer, idx) => Object.assign(at, {
+    isGLBufferAttribute: true, buffer, type: idx ? gl.UNSIGNED_INT : at.normalized ? gl.SHORT : gl.FLOAT,
+    elementSize: at.normalized ? 2 : 4,
+  });
+  // Keep the enlarged buffer. A new attribute identity tells Three to
+  // rebind every cached VAO, even on pages first drawn after startup.
   function grow(page, kind, n, keep) {
     const from = page[kind];
     if (page.buf.size) {
       const R = gl.COPY_READ_BUFFER, W = gl.COPY_WRITE_BUFFER, g = page.m.geometry, idx = kind === 'icap';
-      let spare = keep && gl.createBuffer();
-      if (keep && idx) { // WebGL copies indices only between buffers that were made for indices; the binding belongs to the active VAO
-        const E = gl.ELEMENT_ARRAY_BUFFER, e = gl.getParameter(E + 2);
-        gl.bindBuffer(E, spare); gl.bindBuffer(E, e);
-      }
-      for (const [name, at] of idx ? [['', g.index]] : Object.entries(g.attributes)) {
-        const buffer = page.buf.get(at), bytes = keep * at.words * 4, size = n * at.words * 4;
-        gl.bindBuffer(R, buffer);
-        if (keep) {
-          spare ??= gl.createBuffer();
-          gl.bindBuffer(W, spare);
-          if (at.isGLBufferAttribute) {
-            gl.bufferData(W, size, gl.STATIC_DRAW);
-            gl.copyBufferSubData(R, W, 0, 0, bytes);
-            // A fresh identity tells Three to rebind each cached VAO.
-            const next = Object.assign(new THREE.BufferAttribute(at.array, at.itemSize, at.normalized), at, { buffer: spare });
-            if (idx) g.setIndex(next); else g.setAttribute(name, next);
-            page.buf.delete(at); page.buf.set(next, spare);
-            gl.deleteBuffer(buffer); spare = null;
-            continue;
+      try {
+        for (const [name, at] of idx ? [['', g.index]] : Object.entries(g.attributes)) {
+          const buffer = page.buf.get(at), size = n * at.words * 4;
+          gl.bindBuffer(R, buffer);
+          if (!keep) { gl.bufferData(R, size, gl.STATIC_DRAW); continue; }
+          const target = gl.createBuffer();
+          if (!target) return false; // keep all old reservations valid
+          if (idx) {
+            // Index copies require another element buffer. Its binding
+            // belongs to the active VAO, which may draw another mesh.
+            const E = gl.ELEMENT_ARRAY_BUFFER, e = gl.getParameter(E + 2);
+            gl.bindBuffer(E, target); gl.bindBuffer(E, e);
           }
-          gl.bufferData(W, bytes, gl.STREAM_COPY);
-          gl.copyBufferSubData(R, W, 0, 0, bytes);
+          gl.bindBuffer(W, target);
+          gl.bufferData(W, size, gl.STATIC_DRAW);
+          gl.copyBufferSubData(R, W, 0, 0, keep * at.words * 4);
+          const next = own(new THREE.BufferAttribute(at.array, at.itemSize, at.normalized), target, idx);
+          next.words = at.words;
+          next.onUploadCallback = at.onUploadCallback;
+          if (idx) g.setIndex(next); else g.setAttribute(name, next);
+          page.buf.delete(at); page.buf.set(next, target);
+          gl.deleteBuffer(buffer);
         }
-        gl.bufferData(R, size, gl.STATIC_DRAW);
-        if (keep) gl.copyBufferSubData(W, R, 0, 0, bytes);
+      } finally {
+        gl.bindBuffer(R, null);
+        if (keep) gl.bindBuffer(W, null);
       }
-      gl.bindBuffer(R, null);
-      if (keep) gl.bindBuffer(W, null);
-      if (spare) gl.deleteBuffer(spare);
     }
     page[kind] = n;
     give(kind === 'icap' ? page.xf : page.vf, from, n - from);
+    return true;
   }
   // Probe both free lists before changing either. F.length means that
   // extending the last range will fit. A rejected page never grows.
@@ -302,7 +303,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     const F = kind === 'icap' ? page.xf : page.vf;
     if (i === F.length) {
       const cap = page[kind], keep = used(F, cap);
-      grow(page, kind, Math.min(page.max[kind], Math.max(keep + n, Math.ceil(cap * (SMALL ? 1.2 : 1.5)))), keep);
+      if (!grow(page, kind, Math.min(page.max[kind], Math.max(keep + n, Math.ceil(cap * (SMALL ? 1.2 : 1.5)))), keep)) return -1;
       i = F.length - 1;
     }
     const f = F[i], at = f[0];
@@ -346,7 +347,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       if (!r.page.ranges.size) r.page.empty = now();
     }
   }
-  // Release pages that stayed empty. Buffers made in prime() are ours (GLBufferAttribute), the rest belong to three.
+  // Release pages that stayed empty, even if never drawn after prime() or growth.
   function sweep() {
     const t = now();
     for (const pool of pools.values()) for (let i = pool.pages.length - 1; i >= 0; i--) {
@@ -427,7 +428,9 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       vs = is = 0;
     }
     vs = take(page, 'vcap', nv, vs);
+    if (vs < 0) return null;
     is = take(page, 'icap', ni, is);
+    if (is < 0) { give(page.vf, vs, nv); return null; }
     const r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], firsts: cut, runs: cut && new Float32Array(cut.buffer) };
     page.ranges.add(r);
     let indices = src, done = false;
@@ -482,7 +485,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
           if (!buffer) return;
           gl.bindBuffer(idx ? E : A, buffer);
           at.onUploadCallback();
-          Object.assign(at, { isGLBufferAttribute: true, buffer, type: idx ? gl.UNSIGNED_INT : at.normalized ? gl.SHORT : gl.FLOAT, elementSize: at.normalized ? 2 : 4 });
+          own(at, buffer, idx);
         }
       }
     } finally {
