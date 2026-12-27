@@ -5,6 +5,7 @@
 //   Where: the clearing in the woods beside the stop on the land cover (ESA WorldCover 2021, CC BY 4.0), between the roads and buildings of the map tiles.
 //   ESTIMATED: that this clearing is the cemetery, and every lane, field, stone, car park and office. A stop without such a clearing is left out.
 //   The slope is not known here: the terraces are laid along the contour when the ground is there, public/countryside/cemetery/terrace.js.
+//   Run scripts/paint-cemetery-ground.mjs after it, which keeps the woods of the game off this ground.
 // Usage: node scripts/bake-country-cemeteries.mjs [--check] [--list]
 import fs from 'node:fs';
 import path from 'node:path';

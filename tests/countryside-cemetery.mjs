@@ -9,6 +9,7 @@ import { STAIRS, gravesOn, styleOf, wallsOn } from '../public/countryside/cemete
 import { AT, STEEP, contourLines, edgeAt, treads } from '../public/countryside/cemetery/terrace.js';
 import { bake } from '../scripts/bake-country-cemeteries.mjs';
 import { landAt } from '../scripts/bake-salt-pans.mjs';
+import { groundOf, paint } from '../scripts/paint-cemetery-ground.mjs';
 import { cellOf, inPoly } from '../scripts/lib/korea-cells.mjs';
 import { lcAt } from '../scripts/lib/korea-landcover.mjs';
 import { clear, roadsRound } from '../scripts/lib/country/ground.mjs';
@@ -28,6 +29,10 @@ const sample = { name: '가', memorial: true, lanes: [{ points: [[100, 200], [12
 const back = decodeCemetery(encodeCemetery(sample));
 assert.deepEqual([back.lanes, back.fields, back.office.house.P, back.park], [[sample.lanes[0].points], sample.lanes[0].fields, sample.office.P, 0]);
 assert(Math.abs(back.stone.yaw - 1) < .02 && back.office.house.h === 4);
+
+// the game would plant woods on a high or steep meadow; the painted ground keeps the fields open
+assert.deepEqual(paint({ check: true }), { points: 0, changed: 0, missing: 0 }, 'run node scripts/paint-cemetery-ground.mjs');
+for (const p of places) for (const [x, z] of p.fields) assert(groundOf(p).some(([a, b, r]) => Math.hypot(a - x, b - z) + FIELD < r), `${p.name}: open ground round a field`);
 
 const GRASS = 2;
 const fields = [];
