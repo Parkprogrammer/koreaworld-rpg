@@ -358,6 +358,18 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     const vp = (P, s, l, y0, y1, w0, h0, c, w1 = w0, h1 = h0) => P(pt(s, l, y0), pt(s, l, y1), w0, h0, c, 1, ax, w1, h1, P === Dp);
     const U = b.decks[0], L = b.decks[1], sm = (U.sa + U.sb) * 0.5, span = Math.max(60, U.sb - U.sa);
     const deckY = U.D, dBot = deckY - U.t, hw = U.w * 0.5, lenU = U.sB - U.sA, cS = bi === 23 ? 0xb0a99d : C;
+    if (bi===8) {
+      // Reuse the Han deck buffer's untextured texel and the night-light batch.
+      const colors=new Map(), tone=new THREE.Color();
+      lib.buildMapo(pt,s=>deckYAt(U,s),s=>offsetAt(b.curve,s),(a,b,c,d,color)=>{
+        if(!colors.has(color)){
+          tone.setHex(color);
+          colors.set(color,(Math.round(tone.r*255)<<16)|(Math.round(tone.g*255)<<8)|Math.round(tone.b*255));
+        }
+        Dq(a,b,c,d,colors.get(color));
+      },(a,b,w,color)=>Gp(a,b,w,w,color));
+      return;
+    }
     const lc = s => brCol(bi, s, lenU).getHex();
     // Include every bend in the deck, barrier and light sweeps in station order.
     const dk = d => [...new Set([d.sA,d.sa,d.sb,d.sB,d.junctionEnd ?? d.sA,...(d.exits?.flat()||[]),...(d.grade||[]).map(p=>p[0]),...(bi===11 ? turnGaps.flat() : []),...(b.curve || []).map(p=>p[0])])]

@@ -36,7 +36,7 @@ import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePas
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
-  decodeTerrainTile, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
+  decodeTerrainTile, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
 import { buildSignChunkMesh, createSignChunkTask, setSignBrands, setSignFaces } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
@@ -202,7 +202,7 @@ export function sampleTri(H, nx, nz, x0, z0, cell, x, z, CV) {
 function readH(x, z, out, idx) {
   const t = getCachedT(x, z), cf = cgcFloorAt(x, z) ?? (z < -11000 ? _kr?.north?.deck?.(x,z) ?? null : null);
   const h = cf !== null ? cf : t && x >= t.x0 && z >= t.z0 && x <= t.x0 + (t.n - 1.0001) * t.cell && z <= t.z0 + (t.n - 1.0001) * t.cell
-    ? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover)
+    ? fineHeight(t,x,z) ?? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover)
     : pavementLevel?.(x,z) ?? (inOv(x, z) || (OV && !_kr) ? sampleTri(OV.heights, OV.nx, OV.nz, OV.x0, OV.z0, OV.cell, x, z, OV.cover)
       : _kr ? _kr.macroHeightAt(x, z) : 0);
   if (out) { out[idx] = h; return; }
@@ -691,15 +691,16 @@ export function lowTiles(bufs, own) {
 // keeping either alive, and invalidate the match when the river data changes.
 const tileSources = new WeakMap();
 export function decodeSurfaceTile(buf) {
-  const tile = dryHanBank(decodeTerrainTile(buf, 1)), source = { spine: HAN_RIVER_SPINE };
+  const tile = decodeTerrainTile(buf, 1, dryHanBank), source = { spine: HAN_RIVER_SPINE };
   tileSources.set(buf, source);
   tileSources.set(tile, source);
   return tile;
 }
+import {refineMeter} from './meter-mesh.js';
 export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached) {
   const source = isSeoul && tileSources.get(buf);
   const reuse = source && source.spine === HAN_RIVER_SPINE && source === tileSources.get(cached);
-  const { tx, tz, cell, n, halo, heights, cover: CV, wf } = reuse ? cached : isSeoul ? dryHanBank(decodeTerrainTile(buf, 1)) : decodeTerrainTile(buf, 1);
+  const { tx, tz, cell, n, halo, fine, heights, cover: CV, wf } = reuse ? cached : isSeoul ? decodeTerrainTile(buf, 1, dryHanBank) : decodeTerrainTile(buf, 1);
   // Lake beds and shores are adjusted for rendering only. Keep collision heights intact.
   const H = reuse ? heights.slice() : heights;
   const stp = Mr(TERRAIN_TILE_SIZE / cell), bX = tx * TERRAIN_TILE_SIZE, bZ = tz * TERRAIN_TILE_SIZE, v3 = (stp + 1) ** 2 * 3;
@@ -761,7 +762,7 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
   }
   const cx = (x0 + x1) * .5, cy = (y0 + y1) * .5, cz = (z0 + z1) * .5; let r2 = 0;
   for (k = 0; k < pos.length; k += 3) r2 = Mx(r2, (pos[k] - cx) ** 2 + (pos[k + 1] - cy) ** 2 + (pos[k + 2] - cz) ** 2);
-  return { tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake };
+  return refineMeter({ tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake }, fine);
 }
 
 function recipeTex(k) {

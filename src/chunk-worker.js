@@ -1,7 +1,7 @@
 // Web Worker: 500m 바이너리 청크 오프스레드 지오메트리 빌더 (Zero-copy Transferable, 무의존 경량 코어)
 import earcut from './earcut.js';
 import {
-  decodeChunk, decodeTerrainTile, TERRAIN_TILE_SIZE,
+  decodeChunk, decodeTerrainTile, fineHeight, TERRAIN_TILE_SIZE,
   BFLAG_FILL, RFLAG_BRIDGE,
   RFLAG_CONT0, RFLAG_LAYER_SHIFT, RFLAG_EXPLICIT, REGIONAL_ROUTED,
   FACADE_PILOTI, FACADE_GABLE, FACADE_HIP,
@@ -44,9 +44,61 @@ function hanHit(x, z, ux, uz, m) {
   }
   return null;
 }
+const precise = (x,z,local=false) => activeTiles?.some(t=>t.fine && fineHeight(t,x,z,local)!=null);
+// Only Yeouido has replacement paint and crossings.
+const surveyed = (x,z) => precise(x,z,true);
+// In the survey area the coarse overview can be several metres above a
+// short branch's measured landfall. The two adjoining spans must agree on
+// their common elevation, independent of which chunk builds them first.
+function fitRiverApproach(points, heights, chain, ground, rise) {
+  const last=points.length-1, length=chain[last];
+  if (!length) return;
+  let local=false;
+  for(const i of [0,last]){
+    const [x,z]=points[i];
+    if(!surveyed(x,z)) continue;
+    // Saetgang road interchanges on the western and eastern banks.
+    if((x>=-6090 && x<=-5650 && z>=3600 && z<=4030) ||
+       (x>=-3510 && x<=-3040 && z>=5220 && z<=5550)) local=true;
+    // Interpolated tie heights. The short legs have 19.4 and 37.9 m
+    // available to reach the ground end at 4.72 and 8.65 m respectively.
+    if(hypot(x+5995.5,z-3779.3)<.15) heights[i]=6.05;
+    if(hypot(x+3424.9,z-5499)<.15) heights[i]=11.25;
+  }
+  if (!local) return;
+  const a=heights[0], b=heights[last];
+  let grade=max(.064,abs(a-b)/length);
+  // Use the smallest increase needed to clear a raised bank from either end.
+  for(let i=1;i<last;i++){
+    const y=ground[i]+rise;
+    if(chain[i]>.001) grade=max(grade,(y-a)/chain[i]);
+    if(length-chain[i]>.001) grade=max(grade,(y-b)/(length-chain[i]));
+  }
+  // Propagate the clearance floor before limiting each interior elevation
+  // from both ends, so a short ramp cannot inherit a high viaduct crest.
+  const floor=ground.map(y=>y+rise);
+  for(let i=1;i<=last;i++) floor[i]=max(floor[i],floor[i-1]-grade*(chain[i]-chain[i-1]));
+  for(let i=last-1;i>=0;i--) floor[i]=max(floor[i],floor[i+1]-grade*(chain[i+1]-chain[i]));
+  if(floor[0]>a+.025 || floor[last]>b+.025) return;
+  for(let i=1;i<last;i++) heights[i]=max(heights[i],floor[i]);
+  for(let i=1;i<last;i++) heights[i]=min(heights[i],heights[i-1]+grade*(chain[i]-chain[i-1]));
+  for(let i=last-1;i>0;i--) heights[i]=min(heights[i],heights[i+1]+grade*(chain[i+1]-chain[i]));
+  // Round the crest with non-uniform station spacing. Preserve both ends.
+  for(let k=0;k<5;k++){
+    let prev=a;
+    for(let i=1;i<last;i++){
+      const here=heights[i], span=chain[i+1]-chain[i-1];
+      if(span>0) heights[i]=max(floor[i],mix(here,mix(prev,heights[i+1],(chain[i]-chain[i-1])/span),.45));
+      prev=here;
+    }
+  }
+}
+
+
 function sampleT(t, x, z, cov, cl) {
   let fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, nx = t.n || t.nx, nz = t.n || t.nz;
   if (cov) { fx = round(fx); fz = round(fz); return fx < 0 || fz < 0 || fx >= nx || fz >= nz ? null : t.cover[fz * nx + fx]; }
+  if(t.fine){const y=fineHeight(t,x,z);if(y!=null)return y;}
   const e = KC[2];
   if (cl) fx = clamp(fx, 0, nx - e), fz = clamp(fz, 0, nz - e);
   else if (fx < 0 || fz < 0 || fx > nx - e || fz > nz - e) return null;
@@ -177,9 +229,18 @@ const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a 
 function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip, nbBufs, xw, hd, walls, crossing}) {
   const isNear = lod == 'near', noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
-  const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
+  const dbox = (...a) => box(detB, ...a);
+  function yAt(Y, i, x, z) {
+    if (Y[i]!=null) return Y[i];
+    const y=ht(x,z);
+    // The paved lip overhangs the last metre of the 3.53 m bank here.
+    // Keep the apron supported without moving the river bed up to it.
+    if (x>=-3292 && x<=-3248 && z>=4648 && z<=4652 && surveyed(x,4652))
+      return max(3.53,y)+Y;
+    return y+Y;
+  }
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
-    const hw = w * .5, cols = dy[0] != null ? 1 : w > 16 ? 4 : w > 7 ? 2 : 1;
+    const hw = w * .5, cols = dy[0] != null ? 1 : P.some(([x,z])=>precise(x,z)) ? max(2,ceil(w)) : w > 16 ? 4 : w > 7 ? 2 : 1;
     SM?.r(roadB.p.length/3,P.length*(cols+1),dy);
     let arc = P.arc || 0;
     for (let i = 0; i < P.length; i++) {
@@ -300,6 +361,22 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     if (SM?.pr(key,P,wallB,roadB,isNear && coll,b) || hanok[bIdx] == 1) { veto.push(bIdx); continue; }
     let gmin = INF, gmax = -INF, gsum = 0, cx = 0, cz = 0, s = 0, bl = 0, ax = 0, az = 0, EL = [];
     const [x0, z0, x1, z1] = polyBB(P);
+    // Mulbit floating stage. Replace only the extruded shell, retain the chunk ID.
+    if (ch.tx===-9 && ch.tz===7 && n===44 && h===12 &&
+        abs(P[0]+4411.5)<.1 && abs(P[1]-3792.4)<.1) { veto.push(bIdx); continue; }
+    // hideBuildings preserves ids by collapsing every corner to one point. Do not emit an invisible bollard.
+    if (x0 === x1 && z0 === z1) continue;
+    // Replaced by the curved Seoul Marina mesh in the park layer.
+    if (ch.tx===-12 && ch.tz===7 && n===17 &&
+        abs(P[0]+5863.3)<.1 && abs(P[1]-3529.8)<.1) { veto.push(bIdx); continue; }
+    // Yeouido cruise terminals use detailed pontoons in yeouido-cruise.js.
+    if (ch.tx===-7 && ch.tz===9 && [
+      [55,-3488.6,4536.3],[10,-3420.6,4604.3],[6,-3429.1,4618.7],
+      [4,-3454.4,4592.4],[4,-3423.9,4625.1]
+    ].some(([count,x,z])=>n===count && abs(P[0]-x)<.1 && abs(P[1]-z)<.1)) {
+      veto.push(bIdx);
+      continue;
+    }
     for (let i = 0; i < n; i++) {
       const x = P[i * 2], z = P[i * 2 + 1], g = ht(x, z);
       gmin = min(gmin, g); gmax = max(gmax, g); gsum += g; cx += x; cz += z;
@@ -766,6 +843,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
       if (!isLow) SM?.g(ys,dist,g,maskHan && P);
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
+      if (activeTiles.some(t=>t.fine)) fitRiverApproach(P,ys,dist,g,dy);
       SM?.h(P,ys,r,crossing);
       walls?.span?.(crossing,P,ys,r,endC,ribbon,TB[6]);
       return [ys, endC, isLow];
@@ -773,6 +851,13 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
+  // The survey overlay clips ground paint to mapped carriageways and
+  // crosswalk outlines. Preserve elevated/deck paint and unrelated HD layers.
+  if(hd && activeTiles.some(t=>t.fine)){
+    hd={...hd};
+    for(const k of ['crossings','lanes','stops']) if(hd[k])
+      hd[k]=hd[k].filter(([x,z,a,b])=>k==='crossings' ? !surveyed(x,z) : !surveyed((x+a)/2,(z+b)/2));
+  }
   SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt, crossing);
   const node = {};
   // Complete portal cuts and ramp inserts before ranking overlaps.
@@ -786,7 +871,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     if (!isNear && r.c > 3 && r.c != 8) continue;
     const {c, w, pts} = r, P = [pts[0]];
     for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i], segL = dst(a, b), m = max(1, ceil(segL / (r.t ? 2.2 : roadStep)));
+      const a = pts[i - 1], b = pts[i], segL = dst(a, b), m = max(1, ceil(segL / (r.t ? 2.2 : !r.b && precise(...a) ? 1 : roadStep)));
       if (r.t && m > 1) {
         const [rcx, rcz] = r.t, A = p => Math.atan2(p[1] - rcz, p[0] - rcx), a0 = A(a), r0 = dst(a, r.t), r1 = dst(b, r.t);
         let da = A(b) - a0;
@@ -795,7 +880,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
       } else for (let k = 1; k <= m; k++) P.push(lp(a, b, k / m));
     }
     if (!P[1]) continue;
-    const rCode = c <= 4 && w >= 5 ? min(round(w * 5), 200) * 16 + (r.o | r.u | (r.t ? 4 : 0) | (!(c + r.u) || r.b) * 8) : c == 6 && r.u ? w / 50 : 0; // 비트: 버스 2 = 중앙, 2|4 = 가로변(회전교차로와 겹치지 않음). 등급 6의 버스 비트 = 초가 마을 흙길 (korea-stream.js folkLanes): 산책로처럼 가장자리가 녹는 길
+    const rCode = c <= 4 && w >= 5 && (r.b || r.t || !P.every(([x,z])=>surveyed(x,z))) ? min(round(w * 5), 200) * 16 + (r.o | r.u | (r.t ? 4 : 0) | (!(c + r.u) || r.b) * 8) : c == 6 && r.u ? w / 50 : 0; // 비트: 버스 2 = 중앙, 2|4 = 가로변(회전교차로와 겹치지 않음). 등급 6의 버스 비트 = 초가 마을 흙길 (korea-stream.js folkLanes): 산책로처럼 가장자리가 녹는 길
     const rCol = lin(c == 6 && rCode ? [.8, .7, .6] : TB[4][c != 7 ? c : atCh(TR0) && pts.every(([x, z]) => overlaps(x, z, 0, TR0[2], TR0[4], TR0[3], TR0[5])) ? 6 : pts.every(([x, z]) => ht(x, z, 1) % 6 != 1 || ht(x, z) < 15) ? 5 : c]); // 숲(cover 1, 7) 밖 보행로(도시, DDP,여의도공원 같은 도심 공원)와 강변 둔치(해발 15m 미만)는 흙색 대신 포장색, 산길만 흙
     const ry = r.y;
 
@@ -861,6 +946,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
           const med = r.o && s < 0 && c <= 3 && gAt(...pt(hw + 7)).some(g => g[7] !== wi && !g[9] && g[8] <= 3 && abs(nz * g[5] - nx * g[6]) > .85 && edgeDist(...pt(hw + 7),g) < g[4] + 8);
           // 이웃 청크의 차도(nbBufs) 위에는 보도를 깔지 않는다: 청크 경계 교차로에서 보도 띠가 차로를 가로지르던 문제
           const own = [px, pz, nz, -nx, hw];
+          if (surveyed(px,pz)) { flush();continue; }
           const free = (p,q) => !(street(...p,q) || nbHit(...p,q,own) || SM?.z(...p));
           if (!med && max(jc[i], SM && ji(...pt(hw), i)) >= 1 && free(pt(hw + .5),.1)) {
             const ok = sw => !blocksWalk(...pt(hw + sw)) && [pt(hw + sw * .5), pt(hw + sw)].every(p => free(p,.35) && ji(...p, i) >= .5);
@@ -883,6 +969,21 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
         flush();
       }
       if (runs.length) { r.s = runs; r.so = offsets; }
+    } else if (c===7 && ch.tx===-9 && !r.b &&
+        ((ch.tz===7 && dst(pts[0],[-4562,3790])<2 && dst(pts.at(-1),[-4250,3967])<2) ||
+         (ch.tz===8 && dst(pts[0],[-4314,4040])<2 && dst(pts.at(-1),[-4006,4293])<2))) {
+      // OSM footway 1455693890 and Han south cycleway 925101305/6 + 617983175.
+      // Reuse the exact centreline and surface profile. Finish colours estimated.
+      if (ch.tz===7) ribbon(P,w,ry,lin([.75,.69,.58]),1,0,0,1,2);
+      else {
+        const red=lin([.59,.29,.24]), white=lin([.92,.89,.77]);
+        const span=w/2-.15;
+        for (const side of [-1,1]) {
+          ribbon(P,span,ry,red,0,0,side*(span/2+.05));
+          ribbon(P,.10,ry,white,0,0,side*(w/2-.05));
+        }
+        ribbon(P,.10,ry,lin([.96,.73,.32]),0);
+      }
     } else if (isNear && c == 6 && !rCode && (w >= 4 || pts.some(p => ht(...p, 1) % 6 == 0))) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 3); // 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이. 좁은 길은 도시 바닥(cover 0, 6)에 닿을 때만, 풀밭 안의 길은 그대로
     else { // 길가 보행로는 보도블록 (road-structs besideRoad): 차도를 건너는 곳만 나눠 그대로 둔다
       const e = c > 6 ? pts.some(p => ht(...p, 1)) && w / 50 : isNear || c < 3 ? rCode : 0; // 산책로: det 0 안에 폭(w*.02)을 실어 셰이더가 가장자리를 잔디에 녹임
@@ -905,6 +1006,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
 
   // 횡단보도,정지선 노면 판(det 2): 교차로 팔마다, 그리고 길 중간 실제 횡단보도(xw: 판 시작점 x, z, 방향 ux, uz, 반폭, 등급)
   const pad = (p0x, p0z, dx, dz, hw, dy, dLen, lanes=0, stop=0) => {
+    if (surveyed(p0x,p0z)) return;
     const col=[hw / 30, lanes, stop];
     const nxC = hw > 7 ? 4 : 2;
     for (let iz = 0; iz <= 3; iz++) for (let ix = 0; ix <= nxC; ix++) {
@@ -959,7 +1061,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
       // Red pine keeps in stands, mostly on dry south slopes, with a few strays. Oak has the rest (estimate).
       const pine = f1 && rnd(u + 1, j) * 2 + Msin(x * .02 + 2 * Msin(z * .02)) + (y - ht(x, z + 40)) * .05 > (z > 43e4 && y < 600 ? .3 : 1.75),
         th = 5 * rnd(u, j + 1) + (f1 ? 12 - (u - i) / 40 : 6.5), cr = th * (pine ? .28 : .38);
-      if (fl((x - hcx0) / 500) || fl((z - hcz0) / 500) || hitC(I.treeClear, x, z) || SM?.airTree?.(x,z) || onRoad(x, z, cr) ||
+      if (surveyed(x,z) || fl((x - hcx0) / 500) || fl((z - hcz0) / 500) || hitC(I.treeClear, x, z) || SM?.airTree?.(x,z) || onRoad(x, z, cr) ||
           (halo ||= segHits(I.haloRoads || [], 12, [hcx0, hcz0]))(x, z, cr) || hitsBldg(x, z) ||
           [-4, 0, 4].some(d => ht(x + d, z, 1) == 3 || ht(x, z + d, 1) == 3) || y > 560 && (u + j) % 3) continue;
       const rot = rnd(u + 7, j) * 99, c = Mcos(rot) * th, sn = Msin(rot) * th;
@@ -1011,7 +1113,7 @@ self.onmessage = async ({ data: m }) => {
     if (m.walls) m.walls = (await import(/* @vite-ignore */ m.walls)).default;
     const { tx, tz } = m.ch = decodeChunk(m.buffer), [x,z] = PROFILE[6][0];
     if (m.roofParts || tx === x && tz === z) m.structures = await import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url));
-    activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(b => b).map(b => decodeTerrainTile(b, 1));
+    activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(b => b).map(b => decodeTerrainTile(b, 1, null, true));
     activeTiles.low = m.low;
     const [res, tr] = buildChunkMesh(m);
     if (I.ready) finish?.(res, tr);

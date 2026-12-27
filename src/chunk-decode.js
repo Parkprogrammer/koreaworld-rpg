@@ -137,12 +137,81 @@ export function quadFlip(H, CV, o, nx) {
 export const quadH = (ha, hb, hc, hd, u, v, flip) => flip
   ? (u >= v ? ha + (hb - ha) * u + (hd - hb) * v : ha + (hc - ha) * v + (hd - hc) * u)
   : (u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v));
-export function decodeTerrainTile(buf, fixWater) {
+export function decodeTerrainTile(buf, fixWater, prepareSurface, transitions = !!prepareSurface) {
   const [, heights, cover, u16, i16] = demBody(buf, 16, DEM_MAGIC, u => u(12) ** 2, u => u(12));
   const tx = i16(6), tz = i16(8), cell = u16(10), n = u16(12), halo = u16(14);
   if (fixWater) for (let q = n, e = heights.length - n; q < e; q++) if (cover[q] == 3 && q % n && q % n < n - 1)
     for (const d of [1, n]) if (cover[q - d] != 3 && cover[q + d] != 3 && heights[q] > Math.max(heights[q - d], heights[q + d]) + .5) heights[q] = (heights[q - d] + heights[q + d]) * .5 - .7;
-  return { version: CHUNK_VERSION, tx, tz, cell, n, halo, x0: tx * TERRAIN_TILE_SIZE - halo * cell, z0: tz * TERRAIN_TILE_SIZE - halo * cell, heights, cover };
+  const tile={ version: CHUNK_VERSION, tx, tz, cell, n, halo, x0: tx * TERRAIN_TILE_SIZE - halo * cell, z0: tz * TERRAIN_TILE_SIZE - halo * cell, heights, cover };
+  // HTM1 was fitted to the prepared bank. Run the water filter once, on
+  // the base DEM, before restoring the surveyed transition vertices.
+  if(prepareSurface) prepareSurface(tile);
+  tile.fine=decodeMeter(buf,16+n*n*3,transitions ? heights : undefined, cover);
+  return tile;
 }
 
 // decodeTerrainOverview lives in chunk-format.js (main thread and Node only; the worker gets the decoded overview in init)
+
+
+// YDM1 stores signed centimetre deltas split into low and high byte planes.
+export function decodeMeter(buf, offset, heights, cover) {
+  if(buf.byteLength<offset+4) return;
+  const v=new DataView(buf.buffer||buf,buf.byteOffset||0,buf.byteLength);
+  const fine=new Map();
+  // HBM1 follows optional YDM1. Eight 2-bit surface codes per extra word.
+  // Keep the codes on the array so transfer to a worker retains the distinction.
+  for(const tag of [0x59444d31,0x48424d31]){
+    if(offset+4>v.byteLength || v.getUint32(offset)!==tag) continue;
+    const count=v.getUint16(offset+4,true), words=tag===0x48424d31?326:0;
+    offset+=6;
+    if(offset+count*(5206+words*2)>v.byteLength) throw Error('Invalid terrain section');
+    for(let i=0;i<count;i++){
+      const key=v.getInt16(offset,true)*2048+v.getInt16(offset+2,true);
+      if(fine.has(key)) throw Error('Duplicate terrain patch');
+      const h=new Int16Array(2601+words);
+      offset+=4;
+      for(let j=0;j<2601;j++){
+        const delta=v.getUint8(offset+j)|(v.getUint8(offset+j+2601)<<8);
+        h[j]=delta+(j?h[j%51?j-1:j-51]:0);
+      }
+      offset+=5202;
+      for(let j=0;j<words;j++,offset+=2) h[2601+j]=v.getInt16(offset,true);
+      fine.set(key,h);
+    }
+  }
+  if(!fine.size) return;
+  // HTM1 contains sparse replacement heights for the adjoining 10 m mesh.
+  // Index the full lattice including the two rows of shared halo vertices.
+  if(offset+6<=v.byteLength && v.getUint32(offset)===0x48544d31){
+    const count=v.getUint16(offset+4,true);
+    offset+=6;
+    if(offset+count*4!==v.byteLength) throw Error('Invalid terrain transition');
+    let last=-1;
+    for(let k=0;k<count;k++,offset+=4){
+      const idx=v.getUint16(offset,true);
+      if(idx<=last || idx>=(heights?.length??11025)) throw Error('Invalid transition vertex');
+      if(heights) {
+        heights[idx]=v.getInt16(offset+2,true)/100;
+        // A dry surveyed bank takes precedence over the smoothed 10 m shoreline.
+        if(cover?.[idx]===3 && heights[idx]>3.55) cover[idx]=2;
+      }
+      last=idx;
+    }
+  }
+  if(offset!==v.byteLength) throw Error('Invalid terrain size');
+  return fine;
+}
+
+export function fineHeight(t,x,z,yeouidoOnly=false) {
+  if(!t.fine) return;
+  const i=Math.floor(x/50),j=Math.floor(z/50),key=i*2048+j;
+  let h=t.fine.get(key),u=x-i*50,v=z-j*50;
+  if(!h && !u && (h=t.fine.get(key-2048))) u=50;
+  if(!h && !v && (h=t.fine.get(key-1))) v=50;
+  if(!h && !u && !v && (h=t.fine.get(key-2049))) u=v=50;
+  if(!h || (yeouidoOnly && h.length!==2601)) return;
+  const a=Math.min(49,Math.floor(u)),b=Math.min(49,Math.floor(v)),n=b*51+a;
+  u-=a;v-=b;
+  return (u+v<=1?h[n]*(1-u-v)+h[n+1]*u+h[n+51]*v:
+    h[n+52]*(u+v-1)+h[n+1]*(1-v)+h[n+51]*(1-u))/100;
+}
