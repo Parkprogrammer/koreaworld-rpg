@@ -102,6 +102,20 @@ Coach routes come from the route tables in Korean Wikipedia's terminal articles 
 
 The terminal list comes from OpenStreetMap through iseohyun/transit at a pinned commit (ODbL 1.0), with TAGO terminal ids (KOGL Type 1). The bake reconciles it with the 392 coach terminals by name and distance and writes one small file per province, which the game reads only at a coach stop so that a destination can also be found by its real terminal name, county and town. Province, town and the routes at a terminal are matched by distance and are estimates. A terminal with no route found nearby is listed as a place without service. No routes or timetables are created.
 
+## 지방 공항 버스 안내 / Airport bus listing
+
+`data/bus/airports/kac.json`은 [iseohyun/transit](https://github.com/iseohyun/transit)의 `countries/kr/bus/airport.json`(커밋 `7e18f771f700eee5c8331ecd2150be90a9c7b597`, 2026-12-22)에서 지방 공항 13곳의 171줄만 줄인 것입니다. 원자료는 한국공항공사 전국공항 버스노선(공공누리 제1유형)이고, 공사 누리집의 공항별 버스 안내 글 그대로입니다. 전화번호와 운수회사는 넣지 않았습니다.
+
+- 원자료에 있는 것: 번호나 행선지, 종류, 타는 곳, 정류장 이름, 현금과 카드 요금, 첫차와 막차, 배차를 적은 글. 없는 것: 정류장의 자리, 줄마다의 날짜. 2020년 무렵의 운휴, 감회 알림이 남은 줄이 26개 있고, 울산공항은 줄이 없습니다.
+- 그래서 노선을 새로 만들지 않습니다. `scripts/bake-airport-bus.mjs`는 게임이 이미 가진 노선에서 추정(`est`)인 첫차, 막차, 횟수만 공사가 실은 값으로 바꾸고, 어림셈이던 공항 리무진 요금을 실린 요금으로 바꿉니다. 공식 자료에서 온 게임 시각은 건드리지 않습니다. 결과는 `public/data/airport-bus/<공항>.json`(네 공항, 모두 합쳐 2.5 KB)이고 게임은 그 공항에 있을 때만 받습니다(`public/traffic-ext/airport-bus-core.js`).
+- 청사 앞 정류장: 청사 가운데에서 `max(250, 청사 너비 / 2 + 150)` m 안의 게임 정류장(`scripts/airport-bus/game.mjs`).
+- 맞추는 규칙(`scripts/airport-bus/match.mjs`): 시내버스는 번호가 같고, 청사 앞 정류장에 서고, 그 번호의 갈래가 하나뿐이고, 가는 쪽이 맞아야 합니다. 시외와 리무진은 공항 반대쪽 끝의 이름이 같아야 합니다. 운휴나 감회라고 적힌 줄, 공항이 노선 가운데에 적힌 줄은 쓰지 않습니다.
+- 가정과 추정: 실린 시각은 그 줄에 처음 적힌 정류장에서 떠나는 시각으로 봅니다. 공항에서 떠나는 줄은 버스가 청사 앞 정류장을 그 시각에 지나도록 기점 출발을 앞당기는데, 거기까지 가는 시간은 게임의 표정 속도로 셈한 추정입니다. 배차간격만 있으면 횟수는 `(막차 - 첫차) / 간격 + 1`이고, 간격이 범위면 가운데 값으로 셈해 추정으로 남깁니다. 요금은 공항에서 종점까지의 어른 현금 요금이고 중간 정류장까지는 어림셈 그대로입니다.
+- 채운 것: 김해 307(05:15 ~ 23:20, 55회)과 리무진 7개 노선(동대구 11,600원, 울산 8,800원, 대전 18,300원, 장유 4,200원, 진해 8,700원), 청주 747(29회의 시각)과 407(평일 59회, 휴일 55회), 대구 구미 리무진(4회, 8,000원), 무안 광주행 요금(6,500원). 나머지 줄을 쓰지 못한 까닭은 `node scripts/bake-airport-bus.mjs --report`가 보여 줍니다. 여수 31 ~ 35번, 사천 75와 95번, 군산 1, 5, 13번, 김해의 해운대와 서면 리무진처럼 게임에 번호가 없는 노선은 위의 [시군 변환기](#지역에서-하는-일--steps-for-one-region)로 노선을 넣어야 다닙니다.
+- 다시 만들기: `node scripts/fetch-airport-bus.mjs`, `node scripts/import-airport-bus.mjs`, `node scripts/bake-airport-bus.mjs --report`. 시군 노선이나 고속버스 자료를 고친 뒤에는 굽기를 다시 합니다. 검사: `node scripts/bake-airport-bus.mjs --check`, `node tests/airport-bus.mjs`, `node tests/airport-bus-parse.mjs`, `node tests/airport-bus-match.mjs`.
+
+`data/bus/airports/kac.json` holds the 171 rows of 13 provincial airports from the Korea Airports Corporation airport bus listing (KOGL Type 1) through iseohyun/transit at a pinned commit. The rows are undated listing text and stops have names only, so no route is created. The bake fills the estimated first and last bus and runs of routes the game already has and replaces the estimated airport limousine fare with the listed one. It leaves official game times alone and skips rows that say halted or reduced service. A terminal stop is a game stop within `max(250, frontage / 2 + 150)` m of the terminal centre. Listed times are read as departures from the first stop a row lists, and the travel time to the terminal stop uses the game's schedule speed (estimate).
+
 ## 공유 도구 / Shared tools
 
 - `scripts/bus/official.mjs`: 전국 공식 파일을 `data/bus/official/`로 정리합니다.

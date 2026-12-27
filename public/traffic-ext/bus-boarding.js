@@ -206,8 +206,9 @@ export function createBusBoarding(c) {
     return places;
   }
   /** 깃든 시민의 나이와 버스 시계로 셈한 고속버스 요금. 목록에 보이는 값과 단말기에서 내는 값이 같다 */
-  const quote = (kind, km) => coachQuote(kind, km, { age: G()?.npc?.life?.n?.age, min: c.service?.()?.minute });
-  const priced = () => terms(reach()).map(p => ({ ...p, fare: quote(p.kind, p.km).n }));
+  // from, to: 노선의 기점과 행선지 이름. 공항에서 떠나는 노선이면 공항공사가 실은 요금을 쓴다(service.air, airport-bus.js)
+  const quote = (kind, km, from, to) => coachQuote(kind, km, { age: G()?.npc?.life?.n?.age, min: c.service?.()?.minute, base: c.service?.()?.air?.fare(from, to) });
+  const priced = () => terms(reach()).map(p => ({ ...p, fare: quote(p.kind, p.km, p.from, p.name).n }));
   /** 고른 곳으로 가는 버스가 길 건너 정류장에만 서나 */
   const far = name => !!name && !!reach().find(p => p.name === name)?.across;
   const picker = createPicker({ tr, place, pick(name) { const S = c.service?.(); if (S) { S.wish = name; if (name && !armed && !far(name)) wait(true); if (far(name)) armed = false; if (call && !fits(call.bus)) release(); gap = 0; } view(); } });
@@ -318,7 +319,7 @@ export function createBusBoarding(c) {
     return true;
   }
   // 요금은 문 안 단말기에서 낸다(지하철 개찰구와 같은 지갑). 지갑이 아직 없으면 그냥 탄다
-  const pay = async (bus, active) => { const I = G()?.interact; const to = goal(bus), kind = c.service?.()?.of(bus)?.kind; return I?.busEnter ? I.busEnter(c.no(bus), active, to ? quote(kind, to.km) : null) : true; };
+  const pay = async (bus, active) => { const I = G()?.interact; const to = goal(bus), r = c.service?.()?.of(bus); return I?.busEnter ? I.busEnter(c.no(bus), active, to ? quote(r?.kind, to.km, r?.from, to.name) : null) : true; };
 
   /** 버스 안에서 문으로 나간다. 0 앞문, 1 뒷문. 문이 닫혀 있으면 false */
   function leave(gate = 1) {

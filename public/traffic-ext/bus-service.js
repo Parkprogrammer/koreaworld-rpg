@@ -141,6 +141,7 @@ export function createBusService({ origin, get }) {
     const span = r => (r.coach && r.id === my ? max(reach, 6000) : reach), inside = (s, r) => abs(s.x - x) < span(r) && abs(s.z - z) < span(r);
     const R = joinTiles(T.filter(([k]) => !k.startsWith('coach/')).map(([, t]) => t)); yield;
     if (ix) for (const [id, r] of joinCoach(ix, T.filter(([k]) => k.startsWith('coach/')).map(([, t]) => t))) R.set(id, r); yield;
+    if (air) for (const r of R.values()) air.amend(r, SPEED[r.kind] || 5.5); // 공항에 있을 때만: 공항공사가 실은 시각 (airport-bus.js)
     for (const r of R.values()) {
       const S = r.stops.filter(s => inside(s, r)); if (!S.length) continue;
       if (r.coach && S.every(s => s.via) && r.id !== my) { const k = S.map(s => s.x + ',' + s.z).join(), n = alike.get(k) || 0; alike.set(k, n + 1); if (n >= ALIKE) continue; }
@@ -398,8 +399,10 @@ export function createBusService({ origin, get }) {
     }
     return null;
   }
-  let seen = {};
+  let seen = {}, air = null;
   return {
+    /** 공항 버스 덧자료 { amend(노선, 표정 속도), fare(기점, 행선지) } (airport-bus.js가 공항에 있는 동안 붙였다 뗀다). 바뀌면 노선을 다시 놓는다 */
+    get air() { return air; }, set air(v) { if (air !== v) { air = v; cityReset(); ver++; } },
     tick, plan, planSteps, due, start, headway,
     clear() { cityReset(); clear(); },
     load(x, z) { cityReset(); load(x, z); },
@@ -477,7 +480,7 @@ export function createBusService({ origin, get }) {
         const names = stopsOf(p.r), at = names.indexOf(p.r.stops.find(s => s.i === c.i)?.name), here = ix.s[p.r.calls[max(0, at)]];
         names.forEach((name, i) => {
           if (i <= at) return; const s = ix.s[p.r.calls[i]], km = hypot(s[1] - here[1], s[2] - here[2]) * 1.25 / 1000, was = by.get(name), n = i - at;
-          if (!was || was.across === across && n < was.n) by.set(name, { name, across, km: round(i === names.length - 1 && at < 1 ? p.r.km : km), kind: p.r.kind, est: p.r.est, n, x: s[1], z: s[2], stops: names.slice(at + 1, i) });
+          if (!was || was.across === across && n < was.n) by.set(name, { name, across, km: round(i === names.length - 1 && at < 1 ? p.r.km : km), kind: p.r.kind, from: p.r.from, est: p.r.est, n, x: s[1], z: s[2], stops: names.slice(at + 1, i) });
         });
       }
       return [...by.values()].sort((a, b) => a.km - b.km);
