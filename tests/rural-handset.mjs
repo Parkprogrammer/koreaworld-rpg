@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const origin = 'http://localhost:19207';
-const browser = await chromium.launch(process.env.RURAL_CHROME ?
-  { executablePath: process.env.RURAL_CHROME } : {});
+// GitHub's Linux test workers supply Chrome without the Playwright browser cache.
+const chrome = process.env.RURAL_CHROME;
+const browser = await chromium.launch(chrome ? { executablePath: chrome } :
+  process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux' ? { channel: 'chrome' } : {});
 try {
   const page = await browser.newPage({ viewport: { width: 300, height: 560 }, hasTouch: true });
   page.setDefaultTimeout(4000);

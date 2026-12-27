@@ -161,7 +161,10 @@ async function verify(browser, english) {
   await page.close();
 }
 
-const browser = await chromium.launch();
+// GitHub's Linux test workers supply Chrome without the Playwright browser cache.
+const chrome = process.env.RURAL_CHROME;
+const browser = await chromium.launch(chrome ? { executablePath: chrome } :
+  process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux' ? { channel: 'chrome' } : {});
 try {
   await verify(browser, false);
   await verify(browser, true);
