@@ -34,6 +34,47 @@ export function underSapgyoDeck(pts) {
   return true;
 }
 
+// The skyline samples up to 17 km from the camera. Leave 24 km on each
+// side, including whole tiles across the boundary. Only a long move can
+// separate the old and new views enough to justify dropping warm sources.
+export function regionalSourceSweep(project, dem, vectors, macros, empty) {
+  let x, z, due = Infinity, follow = false;
+  return (pos, loaded, now) => {
+    if (x === undefined) { x = pos.x; z = pos.z; return; }
+    if (Math.abs(pos.x - x) > 48000 || Math.abs(pos.z - z) > 48000) {
+      x = pos.x; z = pos.z;
+      due = now + 3000;
+      follow = true;
+      return;
+    }
+    if (now < due) return;
+    // An old download can finish after a teleport. Sweep once more after
+    // the request timeout, without installing a timer or visiting every frame.
+    due = follow ? now + 20000 : Infinity;
+    follow = false;
+    const centers = [[pos.x, pos.z]];
+    // A remote view can be pinned while its destination loads. Protect
+    // every still-loaded cluster, even if it is not the current camera.
+    for (const chunk of loaded.values()) {
+      const cx = chunk.tx * 500 + 250, cz = chunk.tz * 500 + 250;
+      if (!centers.some(([a,b]) => Math.abs(cx - a) < 4000 && Math.abs(cz - b) < 4000)) centers.push([cx, cz]);
+    }
+    const bounds = centers.map(([a,b]) => [
+      a - 24000, b - 24000, a + 24000, b + 24000
+    ]);
+    const maps = bounds.map(([l,t,r,b]) => [...project(l,t), ...project(r,b)]);
+    const outside = (boxes, i, j, scale) => !boxes.some(([l,t,r,b]) =>
+      (i + 1) * scale >= l && i * scale <= r && (j + 1) * scale >= t && j * scale <= b);
+    for (const [key, value] of dem) if (value) {
+      const [zoom, i, j] = key.split('/').map(Number);
+      if (outside(maps, i, j, 2 ** (14 - zoom))) dem.delete(key);
+    }
+    vectors.prune?.((key, tile) => tile !== empty && outside(maps, ...key.split('_').map(Number), 1));
+    const far = key => outside(bounds, ...key.split('_').map(Number), 16000);
+    for (const files of macros) files.prune?.(far);
+  };
+}
+
 export default function make(__lib) {
 const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, COVER_COL, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, firstFile, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
 const { detectSeoulDistrictStrict, heroLandmarkExclusion, overlapsHeroLandmark } = Dist;
@@ -889,6 +930,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     }).catch(() => { hillsAt = Date.now() + 60000; });
   }
   function scenery(pos, loaded, collider, season, tint, THREE, low) {
+    sweep(pos, loaded, performance.now());
     farHills(pos, THREE);
     north?.update(pos, loaded, collider, season, tint);
     if (!nearDMZ(pos.x, pos.z)) {
@@ -1239,6 +1281,10 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   };
 
   const vectorMap = vectorSource();
+  const sweep = regionalSourceSweep((x, z) => {
+    const [la, lo] = toLL(x, z);
+    return [l2x(lo, 14), l2y(la, 14)];
+  }, demC, vectorMap, [buildingFiles, roadFiles, coverFiles, schoolFiles, shopFiles, crossingPack], emptyMap);
   function vectorSource() {
     // [BLDG-B] nameRev: count of loaded tiles that brought road names; src/traffic/index.js re-picks the regional signal plates when it
     // changes (a plate placed before its tile loaded stayed hidden: gpu-a shots-1213-x, 0 OSM-named plates in the browser)
@@ -1346,7 +1392,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       }));
       return tiles.filter(tile => tile && tile !== emptyMap);
     }
-    return { box, peek: vectors.peek, get nameRev() { return nameRev; } };
+    return { box, peek: vectors.peek, prune: vectors.prune, get nameRev() { return nameRev; } };
   }
 
   // Water in the baked land cover within BEACH_M of the tile: only then can a beach reach it, and the map tiles around it are worth a request

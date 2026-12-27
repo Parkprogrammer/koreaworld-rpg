@@ -3070,7 +3070,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     // 합류 직전까지 차로를 옮기고 있다면 횡속도를 제한하고 현재 위치에서 회전을 시작한다.
     const merging = ag.turn === 2 && ag.nx?.sep && rightBend(e, ag.nx);
-    const lo0 = ag.lo;
+    const lo0 = ag.lo, sameEdge = ag._le === e;
     // Do not snap across most of a lane while pulling out or returning.
     if (ag.ru || ag.swT > 0 || ag.otE === e && ag.lane === ag.otL) ag.shiftE = e;
     else if (ag.shiftE && (!dt || ag.shiftE !== e || Mabs(lt - ag.lo) <= 1.2)) ag.shiftE = null;
@@ -3235,6 +3235,19 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           const vx = gx + df * dx, vz = gz + df * dz, len = Mhypot(vx, vz) || 1;
           tx = vx / len; tz = vz / len;
         }
+      }
+    }
+    // On tight alley bends a change in the sampled road normal can
+    // move an offset lane sideways faster than the car can steer. Allow
+    // the longitudinal step plus the existing 3 m/s lane correction.
+    // Spawn and teleport poses use dt = 0 and must land immediately.
+    if (sameEdge && e.ly && !cv && dt > 0) {
+      const dx = x - m[4], dz = z - m[6], d2 = dx * dx + dz * dz;
+      const reach = (m[1] + 3) * dt;
+      if (d2 > reach * reach && d2 < 16) {
+        const scale = reach / Msqrt(d2);
+        x = m[4] + dx * scale;
+        z = m[6] + dz * scale;
       }
     }
     m[4] = x; m[6] = z;
@@ -3656,7 +3669,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       ag.jrT = simTime + RX.JAM_RECYCLE * 0.5; if (jamP && canRetire(ag,px,pz) || hashSeed(ag.slot, Mfloor(simTime)) < jamL * 0.5) ag.respawn = ag.jrF = 1;
     }
     // 3은 운전 가능한 차로 즉시 교체된 원본 인스턴스다.
-    const retire = !ag.way && (ag.respawn || ag.blockRecycle); // way: 정류장에서 기다리는 플레이어에게 가는 버스
+    // A routine off-camera request must not mask an existing deadlock.
+    const retire = !ag.way && (ag.blockRecycle > 1 ? ag.blockRecycle : ag.respawn || ag.blockRecycle); // way: 정류장에서 기다리는 플레이어에게 가는 버스
     // 심야 운행이 끝난 차가 다른 차량에 막혀 신호 한 주기 넘게 멈췄으면
     // 150 m 안쪽에서도 회수한다. 30 m 이내와 화면 안(inShot)은 보호한다.
     const nightOff = ag.off && ag.edge?.kr && dn < .3 &&
