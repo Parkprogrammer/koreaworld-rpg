@@ -1,3 +1,4 @@
+import { isFair, freightKey } from './fair-sites.js';
 import { storage } from './packing.js';
 import { MARKET_DATA } from '../market-data.js';
 import { goods, season } from './products.js';
@@ -95,13 +96,13 @@ export function estimate(lot, day, state, atPickup, stops) {
   const market = day === lot.day ? atPickup : daily(region, crop, day);
   // Keep the original lot type through a seasonal change.
   const reference = market.fresh === atPickup.fresh ? market.price : atPickup.price;
-  const rate = channel === 'fair' ? 1.22 : 1;
+  const rate = isFair(channel) ? 1.22 : 1;
   const unit = Math.round(reference * rate * conversion * quality / 10) * 10;
   const sale = unit * quantity;
   const harvest = lot.harvest ? 2 * quantity : 0;
   // Splitting a single load across many transactions must not multiply
   // the fixed distance allowance. The day refers to settlement, not pickup.
-  const repeated = !!(state?.day === day && state.paidRoutes?.includes(region + '/' + channel));
+  const repeated = !!(state?.day === day && state.paidRoutes?.includes(freightKey(region, channel)));
   const commission = Math.floor(sale / 1000);
   const freight = repeated ? 0 : Math.floor(sale / 1000 + metres / 3000) - commission;
   const points = harvest + commission + freight;

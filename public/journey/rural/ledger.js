@@ -23,7 +23,7 @@ export function capacity(mode, crop, pack = 'plain') {
 function validLot(lot) {
   if (!object(lot) || !pair(lot.region, lot.crop) || !validDay(lot.day)) return false;
   if (lot.region === 'jeju' ? !count(lot.centre) || !Object.hasOwn(apcs, lot.centre) : lot.centre !== 0) return false;
-  if (!channels.includes(lot.channel) || !count(lot.stage) || lot.stage >= route(lot.region, lot.channel).length) return false;
+  if (!count(lot.stage) || lot.stage >= route(lot.region, lot.channel).length) return false;
   if (lot.pack !== undefined &&
       (!packable(lot.crop, lot.day, lot.slot, lot.pack) || lot.harvest === undefined ||
        lot.quantity > methods[lot.pack].quota)) return false;
@@ -43,7 +43,7 @@ function validLot(lot) {
 // projected price goes into the save. Future versions may add opaque fields.
 function validPlan(plan) {
   if (!object(plan) || !pair(plan.region, plan.crop) || !validDay(plan.day)) return false;
-  if (!count(plan.slot) || plan.slot >= 96 || !channels.includes(plan.channel)) return false;
+  if (!count(plan.slot) || plan.slot >= 96) return false;
   if (!packable(plan.crop, plan.day, plan.slot, methodOf(plan))) return false;
   if (!route(plan.region, plan.channel).length) return false;
   return plan.region === 'jeju' ? count(plan.centre) && Object.hasOwn(apcs, plan.centre) : plan.centre === 0;

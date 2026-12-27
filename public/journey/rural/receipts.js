@@ -1,6 +1,7 @@
+import { freightKey } from './fair-sites.js';
 import { methods, packable, readyDay, storage } from './packing.js';
 import { goods } from './products.js';
-import { regions, islandRuns } from './places.js';
+import { regions, islandRuns, route } from './places.js';
 import { daily } from './daily.js';
 import { apcs } from './jeju.js';
 
@@ -14,7 +15,7 @@ const knownCrop = (region, crop) => Object.hasOwn(regions, region) && regions[re
 // when the production model or the date of the next market changes.
 function validReceipt(row, state) {
   if (!row || typeof row.region !== 'string' || !knownCrop(row.region, row.crop) ||
-      !validRoute(row.region, row.channel) || !Object.hasOwn(state.stats, row.region)) return false;
+      !route(row.region, row.channel).length || !Object.hasOwn(state.stats, row.region)) return false;
   if (row.region === 'jeju' ? !count(row.centre) || !Object.hasOwn(apcs, row.centre) : row.centre !== 0) return false;
   const { quantity, unit, freight, harvest, commission, pickup, settled, quality, metres, fresh, kg } = row;
   if (![quantity, unit, freight, harvest, commission, pickup, settled, quality, metres, kg].every(count)) return false;
@@ -53,7 +54,7 @@ export function validHistory(state) {
       Object.hasOwn(methods, state.lot.pack)) used[state.lot.pack] = state.lot.quantity;
   for (const row of receipts) {
     if (!validReceipt(row, state) || row.settled > previous) return false;
-    if (row.settled === state.day && !paidRoutes.includes(row.region + '/' + row.channel)) return false;
+    if (row.settled === state.day && !paidRoutes.includes(freightKey(row.region, row.channel))) return false;
     if (row.pack && row.pickup === state.day) {
       used[row.pack] = (used[row.pack] || 0) + row.quantity;
       if (!(used[row.pack] <= state.packing?.[row.pack])) return false;
@@ -88,7 +89,7 @@ export function rotateHistory(state, day) {
 export function settlement(state, lot, bill) {
   const { region, crop, centre, quantity, channel } = lot;
   const { freight, commission, harvest, unit } = bill;
-  const key = region + '/' + channel;
+  const key = freightKey(region, channel);
   const receipt = {
     region, crop, centre, quantity, channel, pickup: lot.day, settled: state.day,
     kg: goods[crop].kg * quantity, fresh: daily(region, crop, lot.day).fresh,

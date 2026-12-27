@@ -16,11 +16,11 @@ export function handoffPoint(stop, env, radius) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return stop;
   const date = new Date(day * 86400000).getUTCDate();
   if (!stop.digits.includes(date % 10)) return stop;
-  const row = MARKET_DATA.markets.find(([name]) => name === stop.name);
-  if (!row) return stop;
+  const province = stop.sido || MARKET_DATA.markets.find(([name]) => name === stop.name)?.[1];
+  if (!province) return stop;
   try {
     const market = service.today(x, z, date, radius);
-    if (market?.name !== stop.name || market.sido !== row[1] ||
+    if (market?.name !== stop.name || market.sido !== province ||
         !Array.isArray(market.days) || market.days.length !== stop.digits.length ||
         !stop.digits.every(digit => market.days.includes(digit)) ||
         !Number.isFinite(market.x) || !Number.isFinite(market.z)) return stop;

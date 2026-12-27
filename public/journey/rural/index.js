@@ -1,7 +1,7 @@
 import { methodOf, methods, cargoName, permitted, crateKg } from './packing.js';
 import { packingPanel, shippingTerms } from './pack-view.js';
 import { apcs } from './jeju.js';
-import { regions, distance, nearest, source, route, islandRuns } from './places.js';
+import { regions, distance, nearest, source, route, isFair, islandRuns } from './places.js';
 import { goods } from './products.js';
 import { crew, hours } from './crew.js';
 import { clock, daily, iso, marketHours } from './daily.js';
@@ -154,6 +154,7 @@ export function mount(root, ctx) {
     select(choices, '산지', Object.entries(regions).map(([id, r]) => [id, t(r.name)]), region, id => {
       region = id; pack = 'plain';
       crop = regions[region].crops[0];
+      if (isFair(channel)) channel = 'fair';
       if (!islandRuns[id] && channel === 'island') channel = 'wholesale';
       quantity = 1;
       refresh();
@@ -189,23 +190,51 @@ export function mount(root, ctx) {
     line(roster, t('출하 담당자') + ' ' + hours(duty.clerk, t('휴무')));
     line(producer, t(duty.loading ? '직원 상차' : '간이 인수대') + ' / ' + t('상차 한도') + ' ' + duty.limit);
     const panel = box(parent, t('운송 의뢰'));
+    if (!route(region, channel).length) channel = 'wholesale';
     const fair = route(region, 'fair').at(-1);
     const destination = route(region, 'wholesale').at(-1);
     const buyers = [
       ['wholesale', t(destination.name) + ' / ' + t('도매 거래')],
       ['fair', t(fair.name) + ' / ' + t('오일장')],
     ];
+    if (isFair(channel) && channel !== 'fair') {
+      buyers.push([channel, t(route(region, channel).at(-1).name) + ' / ' + t('오일장')]);
+    }
     const island = islandRuns[region];
     if (island) buyers.push(['island', t(island[1].name) + ' / ' + t('섬 배송')]);
     select(panel, '판매처', buyers, channel, id => { channel = id; refresh(); });
     const choice = { region, crop, channel, centre: region === 'jeju' ? centre : 0, pack };
     planView(ui, panel, t, state, env, choice, action);
-    if (channel === 'fair') market(panel, fair, env);
+    if (isFair(channel)) market(panel, route(region, channel).at(-1), env);
     quantity = Math.max(1, Math.min(max, quantity));
     if (max) {
       select(panel, '화물 수량', Array.from({ length: max }, (_, i) =>
         [i + 1, (i + 1) + ' × ' + crateKg(crop, pack) + ' kg']), quantity, n => { quantity = Number(n); refresh(); });
     }
+    const picker = ui.add(panel, 'details');
+    ui.add(picker, 'summary', t('주변 오일장 비교'), 'padding:12px 0;cursor:pointer;font-weight:700');
+    const body = ui.add(picker, 'div');
+    let ticket = 0;
+    picker.ontoggle = async () => {
+      const id = ++ticket;
+      body.replaceChildren();
+      if (!picker.open) return;
+      const current = () => id === ticket && picker.open && alive && root.contains(picker) &&
+        ctx.current?.() !== false && ctx.active() === env.actor;
+      line(body, t('불러오는 중'));
+      try {
+        const { showFairs } = await import('./fair-view.js');
+        if (!current()) return;
+        body.replaceChildren();
+        showFairs(ui, body, t, state, env, { ...choice, quantity }, next => {
+          if (!current()) return;
+          channel = next;
+          refresh();
+        });
+      } catch {
+        if (current()) body.textContent = t('여행 정보를 불러오지 못했어요.');
+      }
+    };
     packingPanel(ui, panel, t, state, env, choice, quantity, duty, method => {
       pack = method; refresh();
     });
