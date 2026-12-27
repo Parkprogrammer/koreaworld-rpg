@@ -252,7 +252,9 @@ export function createRegional(ui) {
     const now = minute();
     const latest = state.planner.board(state.origin, now).find(e => e.route === entry.route && e.index === entry.index);
     const leg = directLeg(state.pack, state.planner, latest, end);
-    state.dest = state.pack.routes[entry.route].stops[end];
+    const route = state.pack.routes[entry.route];
+    state.dest = route.stops[end];
+    state.targetArea = route.areaId || state.pack.id;
     state.journey = leg ? { status: 'ok', legs: [leg], arrive: leg.arrive } : { status: 'ended', legs: [] };
     state.plannedAt = now;
     state.transfer = false;

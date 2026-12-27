@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { findLinks } from '../tools/regional-transit/links.mjs';
 import { joinAreas, linkedAreas } from '../public/phone/transit/network.js';
 import { preparePack } from '../public/phone/transit/catalog.js';
@@ -44,6 +44,20 @@ for (const area of manifest.regions) {
 
 // Check every directed pair against a distance scan independent of the
 // planner's grid. The time search can still reject a missed connection.
+const national = new Map();
+const raw = readFileSync(new URL('../data/bus/official/stops.tsv.gz', import.meta.url));
+for (const line of gunzipSync(raw).toString().trim().split('\n')) {
+  const [code, name, lat, lon] = line.split('\t');
+  national.set(code, { name, lat: Number(lat), lon: Number(lon) });
+}
+
+function nationalId(pack, stop) {
+  if (!pack.id.startsWith('kr-')) return;
+  const code = stop.id.split('-').at(-1);
+  const record = national.get(code);
+  if (record && record.name === stop.name && record.lat === stop.lat && record.lon === stop.lon) return code;
+}
+
 function endpoints(pack, board) {
   const ids = new Set();
   for (const r of pack.routes) {
@@ -54,7 +68,8 @@ function endpoints(pack, board) {
     const stop = pack.stops[i];
     const x = (stop.lon - 126.978) * 88237.38064104556, z = (37.5665 - stop.lat) * 110950;
     const [sx, sz] = stop.shelter || [x, z];
-    return Math.hypot(sx - x, sz - z) < 45 ? { id: stop.id, x: sx, z: sz } : { id: stop.id, x, z };
+    const shifted = Math.hypot(sx - x, sz - z) < 45;
+    return { id: stop.id, code: nationalId(pack, stop), x: shifted ? sx : x, z: shifted ? sz : z };
   }).sort((a, b) => a.z - b.z);
 }
 
@@ -79,6 +94,7 @@ for (const origin of packs) {
         if (y.z - x.z > 180) break;
         if (Math.hypot(x.x - y.x, x.z - y.z) > 180) continue;
         if (origin.id.startsWith('osm-') && destination.id.startsWith('osm-') && x.id === y.id) same++;
+        else if (x.code && x.code === y.code && x.x === y.x && x.z === y.z) same++;
         else walk++;
       }
     }

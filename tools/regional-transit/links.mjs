@@ -3,7 +3,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { createWalkIndex, platformX, platformZ } from '../../public/app-ext/regional-transit/planner-walk.js';
+import { keyForArea, samePlatform } from '../../public/phone/transit/identity.js';
+import { nationalStops } from '../../scripts/bus/lib.mjs';
 
 const BOARD = 1, EXIT = 2;
 
@@ -22,11 +25,34 @@ function calls(pack) {
   return flags;
 }
 
+// Only the compiler reads the national registry. Require exactly one
+// authoritative row for each platform shared between municipal feeds.
+// A changed name, position or extra bay is never resolved by proximity.
+export function verifySharedStops(shared, records = nationalStops()) {
+  const found = new Set();
+  for (const row of records) {
+    const stops = shared.get(row.id);
+    if (!stops) continue;
+    if (found.has(row.id)) throw Error('Ambiguous national stop ' + row.id);
+    found.add(row.id);
+    for (const stop of stops) {
+      if (row.name !== stop.name || row.lat !== stop.lat || row.lon !== stop.lon) {
+        throw Error('Conflicting national stop ' + row.id);
+      }
+    }
+  }
+  for (const code of shared.keys()) {
+    if (!found.has(code)) throw Error('Unknown national stop ' + code);
+  }
+}
+
 function platforms(packs) {
   const osm = new Map();
+  const profiles = new Map(), shared = new Map();
   const flat = [];
   for (const pack of packs) {
     const flags = calls(pack);
+    const platformKey = keyForArea(pack.id);
     const ids = new Set();
     for (const [i, stop] of pack.stops.entries()) {
       const { id, name, lat, lon } = stop;
@@ -34,19 +60,33 @@ function platforms(packs) {
         throw Error('Invalid or duplicate platform in ' + pack.id);
       }
       ids.add(id);
-      // Only OSM node IDs from this extract have global scope. Local feed
-      // codes can coincide even at two different bays of one station.
-      const node = pack.id.startsWith('osm-') && /^n\d+$/.test(id) ? id : null;
-      if (node) {
-        const prev = osm.get(node);
+      const code = platformKey(stop);
+      let node = null;
+      if (code && pack.id.startsWith('osm-')) {
+        const prev = osm.get(code);
         if (prev && (prev.name !== name || prev.lat !== lat || prev.lon !== lon)) {
-          throw Error('Conflicting OSM node ' + node);
+          throw Error('Conflicting OSM node ' + code);
         }
-        osm.set(node, stop);
+        osm.set(code, stop);
+      }
+      if (code) {
+        // A code can occur with different labels or shelter positions.
+        // Intern only equal profiles, even when three or more areas meet.
+        if (!profiles.has(code)) profiles.set(code, []);
+        const group = profiles.get(code);
+        node = group.find(candidate => samePlatform(candidate, stop));
+        if (!node) {
+          group.push(stop);
+          node = stop;
+        } else if (pack.id.startsWith('kr-')) {
+          if (!shared.has(code)) shared.set(code, new Set());
+          shared.get(code).add(node);
+        }
       }
       if (flags[i]) flat.push({ area: pack.id, x: platformX(stop), z: platformZ(stop), node, flags: flags[i] });
     }
   }
+  if (shared.size) verifySharedStops(shared);
   return flat;
 }
 
@@ -98,6 +138,9 @@ function main() {
   const links = findLinks(packs);
   for (const area of manifest.regions) area.links = links.get(area.id);
   const output = JSON.stringify(manifest) + '\n';
+  if (Buffer.byteLength(output) > 65536 || gzipSync(output).length > 12288) {
+    throw Error('Regional link index exceeds the mobile directory budget');
+  }
   if (input.replaceAll('\r\n', '\n') !== output) {
     if (process.argv.includes('--check')) throw Error('Stale regional links. Run node tools/regional-transit/links.mjs');
     writeFileSync(index, output);

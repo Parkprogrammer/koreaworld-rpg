@@ -2,9 +2,33 @@ import { walkBetween } from '../../app-ext/regional-transit/planner-walk.js';
 import { areaView } from './network.js';
 import { transferReady } from './transfer.js';
 
+// A shared index can refer to different municipal IDs. Persist the
+// selected area's native reference, including after a change of operator.
+export function platformRef(pack, area, index) {
+  if (index == null) return null;
+  const stop = pack.parts && area !== pack.id
+    ? areaView(pack, area)?.stops.find(s => s.index === index)
+    : pack.stops[index];
+  if (!stop) return null;
+  const { id, name, lat, lon } = stop;
+  return { id, name, lat, lon };
+}
+
+export function resolvePlatform(pack, area, ref) {
+  if (!ref) return null;
+  const view = areaView(pack, area);
+  if (!view || view.id !== area) return null;
+  let match = null;
+  for (const stop of view.stops) {
+    if (stop.id !== ref.id || stop.name !== ref.name || stop.lat !== ref.lat || stop.lon !== ref.lon) continue;
+    if (match) return null;
+    match = stop;
+  }
+  return match;
+}
+
 function location(pack, index, area) {
-  const stop = pack.stops[index];
-  return { area, id: stop.id, lat: stop.lat, lon: stop.lon, name: stop.name };
+  return { area, ...platformRef(pack, area, index) };
 }
 
 // Persist a transfer only after a confirmed exit. Never save a planned
@@ -44,8 +68,7 @@ export function pendingTransfer(sv, regions) {
 // feed is safe. A moved or removed stop requires a fresh route selection.
 export function restoreTransfer(pack, p) {
   if ((pack.serviceDate || '') !== p.serviceDate) return null;
-  const locate = ref => areaView(pack, ref.area)?.stops.find(
-    s => s.id === ref.id && s.name === ref.name && s.lat === ref.lat && s.lon === ref.lon);
+  const locate = ref => resolvePlatform(pack, ref.area, ref);
   const from = locate(p.from), board = locate(p.board), target = locate(p.target);
   if (!from || !board || !target || target.index === board.index) return null;
   let footpath = null;

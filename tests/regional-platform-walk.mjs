@@ -24,9 +24,23 @@ for (const [from, to, meters] of [
   ['gongju-GOB293064071', 'sejong-SJB293064139', 9]
 ]) {
   const left = monday(from.split('-')[0]), right = monday(to.split('-')[0]);
-  const pack = joinAreas(left, right);
+  // The Muju destination itself also has a verified Jinan call. Check
+  // the new direct option, then exercise the original transfer when the
+  // incoming feed is agency-local and cannot certify that destination.
+  if (right.id.endsWith('-muju')) {
+    const joined = joinAreas(left, right);
+    const dest = joined.views[1].stops.find(s => s.id === to);
+    assert.equal(joined.stops[dest.index].id, 'jinan-TSB313000139');
+    const trip = createPlanner(joined).plan(left.stops.find(s => s.id === from).index, dest.index, 360);
+    assert.deepEqual(trip.legs.map(l => l.type), ['bus']);
+    assert.equal(trip.arrive, 522);
+    const pair = joined.views.map(v => v.stops.find(s => s.id.endsWith('-TSB313000601')));
+    assert.notEqual(pair[0].index, pair[1].index);
+    assert.deepEqual(walkBetween(...pair), { meters, minutes: 1 });
+  }
+  const pack = joinAreas(left, right.id.endsWith('-muju') ? { ...right, id: 'local-muju' } : right);
   const index = id => pack.stops.findIndex(s => s.id === id);
-  const dest = index(to), plannedAt = 360;
+  const dest = pack.views[1].stops.find(s => s.id === to).index, plannedAt = 360;
   const journey = createPlanner(pack).plan(index(from), dest, plannedAt);
   assert.deepEqual(journey.legs.map(l => l.type), ['bus', 'walk', 'bus']);
   const first = journey.legs.shift(), walk = journey.legs[0];

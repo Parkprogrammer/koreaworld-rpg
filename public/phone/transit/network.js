@@ -1,14 +1,17 @@
-// Stop indices are local to each feed. A point can occur in both areas,
-// but a name, a nearby curb or an agency-local ID cannot certify identity.
+import { keyForArea, samePlatform } from './identity.js';
+
+// Built only while joining two areas. Never retain a map per region.
 function sharedIndex(left, right) {
   const common = new Map();
-  if (left.id.startsWith('osm-') && right.id.startsWith('osm-')) {
-    for (const stop of left.stops) if (/^n\d+$/.test(stop.id)) common.set(stop.id, stop);
+  if (left.id.startsWith('osm-') !== right.id.startsWith('osm-')) return () => undefined;
+  const leftKey = keyForArea(left.id), rightKey = keyForArea(right.id);
+  for (const stop of left.stops) {
+    const key = leftKey(stop);
+    if (key) common.set(key, stop);
   }
   return stop => {
-    const known = common.get(stop.id);
-    return known && known.name === stop.name && known.lat === stop.lat && known.lon === stop.lon
-      ? known.index : undefined;
+    const known = common.get(rightKey(stop));
+    return known && samePlatform(known, stop) ? known.index : undefined;
   };
 }
 
@@ -23,7 +26,9 @@ export function joinAreas(left, right) {
   const shared = sharedIndex(left, right);
   const mapped = right.stops.map(s => {
     const existing = shared(s);
-    if (existing != null) return stops[existing];
+    // Directory searches and saved bookmarks use the native ID even
+    // when the planner boards both operators at a single global index.
+    if (existing != null) return s.id === stops[existing].id ? stops[existing] : { ...s, index: existing };
     const added = { ...s, index: stops.length };
     stops.push(added);
     return added;
