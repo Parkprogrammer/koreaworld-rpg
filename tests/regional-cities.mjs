@@ -133,7 +133,7 @@ assert.deepEqual(bake({}).routes[0].service.sun, sample.routes[0].sun);
 const supplement = (region, slug, numbers) => makeCity(region, slug, 'Example', {
   ...sample, routes: numbers.map((no, i) => ({ ...sample.routes[0], no, id: i }))
 });
-const wonju = supplement('gangwon', 'wonju', ['２번', ' 100 – 2 ', '2-1', '2-1', '100']);
+const wonju = supplement('gangwon', 'wonju', ['２번', ' 100 \u2013 2 ', '2-1', '2-1', '100']);
 assert.deepEqual(wonju.routes.map(r => r.name), ['2-1', '2-1', '100']);
 assert.equal(wonju.coverage.excluded.existingNumber, 2);
 const sejong = supplement('chungcheong', 'sejong', ['b0', 'Ｂ５', '2', 'B2']);

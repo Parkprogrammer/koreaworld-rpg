@@ -31,7 +31,7 @@ function schedule(day) {
 // Match public numbers, not nominally similar end stops. Keep branches
 // such as Wonju 2-1 separate from line 2, and keep each retained variant.
 const numberKey = value => clean(value).normalize('NFKC').toUpperCase()
-  .replace(/\s+/g, '').replace(/[‐‑–−]/g, '-').replace(/번$/, '');
+  .replace(/\s+/g, '').replace(/[‐‑\u2013−]/g, '-').replace(/번$/, '');
 
 function existingService(region, slug) {
   const name = complements.get(region + '/' + slug);
