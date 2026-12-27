@@ -41,7 +41,7 @@ export function roadAlong(streamer, axis) {
   const found = [];
   for (let i = 1; i <= 9; i++) {
     for (const d of [0, 4, -4, 8, -8]) {
-      const y = streamer.roadAt(...axis.world(axis.L * i / 10, d));
+      const y = streamer.collider.roadAt(...axis.world(axis.L * i / 10, d));
       if (Number.isFinite(y)) { found.push(y); break; }
     }
   }
@@ -73,7 +73,7 @@ export function createWork(K, work, tide = null) {
     const { streamer } = G();
     spot.x = x;
     spot.z = z;
-    return cover(x, z) !== 3 && !streamer.collider.kindAt(x, z) && !streamer.collider.hits(spot, 1.5) && !Number.isFinite(streamer.roadAt(x, z));
+    return cover(x, z) !== 3 && !streamer.collider.kindAt(x, z) && !streamer.collider.hits(spot, 1.5) && !Number.isFinite(streamer.collider.roadAt(x, z));
   }
   function ready() {
     const { streamer } = G();
@@ -110,7 +110,7 @@ export function createWork(K, work, tide = null) {
       const [X, Z] = [pts.map(p => p[0]), pts.map(p => p[1])];
       next.solids.push({ pts: new Float32Array(pts.flat()), x0: min(...X), z0: min(...Z), x1: Math.max(...X), z1: Math.max(...Z), top, visit: 1 });
     }
-    G().streamer.collider.extra.push(...next.solids);
+    G().streamer.collider.addExtra(next.solids);
     const walkable = solidsOf();
     for (const { parts, x, y, z, fx, fz } of next.plan.ways) {
       const w = walkable.add(parts);
@@ -122,13 +122,7 @@ export function createWork(K, work, tide = null) {
   }
   function takeDown() {
     if (!made) return;
-    const extra = G().streamer?.collider?.extra;
-    if (extra) {
-      const old = new Set(made.solids);
-      let n = 0;
-      for (const e of extra) if (!old.has(e)) extra[n++] = e;
-      extra.length = n;
-    }
+    G().streamer?.collider?.removeExtra(made.solids);
     for (const w of made.walks) solidsOf().remove(w);
     made.pool.dispose();
     made.water.dispose();

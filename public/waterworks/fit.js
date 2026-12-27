@@ -1,7 +1,8 @@
 // How a work sits in its valley: levels read from the ground and the water of the running map.
 //   The elevation data of the game holds the dams of the year 2000 as soft ridges some 10 m lower than their crest, and every water has the level of the survey.
 //   So the crest takes its documented elevation where the measured reservoir agrees with the documented levels. Anywhere else (a dam younger than the survey,
-//   the coarse map before the fine tiles are in) it stands above the reservoir by the documented freeboard.
+//   the coarse map before the fine tiles are in) it stands above the reservoir by the documented freeboard. Where the survey shows neither dam nor lake, only the
+//   valley of before, it gets its documented height, but no more than the slopes at its ends can hold: the lake behind it then stays as low as the survey has it.
 const WATER = 3;
 const { max, min, abs } = Math;
 const median = a => a.sort((x, y) => x - y)[a.length >> 1];
@@ -32,8 +33,12 @@ export function fitWork(work, axis, { H, cover, deck }) {
   const down = waterLevel(axis, H, cover, 1, 20, 420) ?? floor;
   const low = work.low ?? (work.full ?? work.flood ?? 0) - 45;
   const surveyed = !!work.crest && up > low && up < (work.flood ?? work.crest) + 3 && abs(ridge - work.crest) < 25;
+  const empty = !work.body && work.type !== 'weir' && work.type !== 'barrage' && up < floor + work.high * .4;
+  const slopes = min(ground(0, 0), ground(axis.L, 0)) + 4;
+  // ESTIMATED: without a documented crest, 8 % of the height (measured from the foundation) lies under the river bed
+  const valley = empty ? min(work.crest ?? floor + work.high * .92, slopes) : -Infinity;
   const road = deck?.(axis) ?? null; // height of a mapped road along the crest
-  const crest = road ?? (surveyed ? work.crest : max(up + freeboard(work), ridge + .5));
+  const crest = road ?? (surveyed ? work.crest : max(up + freeboard(work), ridge + .5, valley));
   /** game height of a documented elevation */
   const level = el => crest + el - (work.crest ?? regular(work) + freeboard(work));
   const water = crest - freeboard(work); // the highest regular water, up to which the gates close

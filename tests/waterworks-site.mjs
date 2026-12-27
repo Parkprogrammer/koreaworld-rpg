@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { ChunkCollider } from '../src/streamer.js';
 import { lonLatXZ } from '../scripts/lib/waterworks.mjs';
 import { makeKit } from '../public/visit/kit.js';
 import { createAxis } from '../public/waterworks/axis.js';
@@ -19,6 +20,7 @@ globalThis.__god = { s: {}, sv() {} };
 const pen = new Proxy({}, { get: (_, k) => (k === 'canvas' ? null : () => {}), set: () => true });
 globalThis.document = { createElement: () => ({ getContext: () => pen }) };
 
+const OTHER = { pts: new Float32Array([0, 0, 1, 0, 1, 1]), x0: 0, z0: 0, x1: 1, z1: 1, top: 1 };
 const works = f => JSON.parse(readFileSync(`public/data/waterworks/${f}.json`, 'utf8')).works;
 async function stage(file, id) {
   const work = works(file).find(w => w.id === id);
@@ -27,12 +29,13 @@ async function stage(file, id) {
   const scene = new THREE.Scene();
   const said = [];
   const env = { roads: null, up: 0 };
-  const collider = { extra: [{ other: true }], hits: () => false, kindAt: () => 0, warmAt: () => true };
+  const collider = new ChunkCollider(); // the real one: a method that it lacks must fail here too
+  collider.addExtra([OTHER]);
   const [x, z] = axis.world(-5, 4);
   globalThis.__game = {
     st: { pos: new THREE.Vector3(x, land.H(x, z), z), mode: 'walk' },
     heightAt: (a, b) => land.H(a, b) + env.up, coverAt: land.cover, weather: { mode: 'clear' }, clockH: () => 14,
-    streamer: { roadsOfChunk: () => env.roads, roadAt: () => -Infinity, collider, mats: { road: { emissive: new THREE.Color(0) } } },
+    streamer: { roadsOfChunk: () => env.roads, collider, mats: { road: { emissive: new THREE.Color(0) } } },
     toast: s => said.push(s), env: { quality: 'high' }, ensureQuests: async () => ({ addXp() {} }),
   };
   const K = makeKit({ THREE, scene, place: { id: 'work-' + id } });
@@ -94,7 +97,7 @@ async function stage(file, id) {
   s.it.dispose();
   s.K.clear();
   assert.equal(s.scene.children.length, 0);
-  assert.deepEqual(s.collider.extra, [{ other: true }], 'only what belongs to others is left');
+  assert.deepEqual(s.collider.extra, [OTHER], 'only what belongs to others is left');
   assert.equal(s.collider.solids.list.length, 0);
 }
 {

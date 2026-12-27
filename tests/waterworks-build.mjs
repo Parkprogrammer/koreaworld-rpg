@@ -1,4 +1,4 @@
-// The bodies in a made up valley (tests/lib/waterworks-valley.mjs), once with the ridge that the survey of the year 2000 left and once without: the ground never
+// The bodies in a made up valley (tests/lib/waterworks-valley.mjs), with the ridge that the survey of the year 2000 left, without it, and without the lake: the ground never
 // shows through a dam, the crest can be walked, gates close their bays up to the water, the water runs down over concrete, and the costs stay in their limits.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,9 +15,9 @@ const CORNERS = 58500; // of the mesh of public/industry/pool.js
 const works = ['dams', 'weirs', 'barrages'].flatMap(f => JSON.parse(readFileSync(`public/data/waterworks/${f}.json`, 'utf8')).works);
 const finish = gen => { let r; do r = gen.next(); while (!r.done); return r.value; };
 
-function make(work, { young = false, low = false, deck = () => null } = {}) {
+function make(work, { young = false, empty = false, low = false, deck = () => null } = {}) {
   const axis = createAxis(work, lonLatXZ.xz);
-  const land = valley(work, axis, { young });
+  const land = valley(work, axis, { young, empty });
   const env = { H: land.H, cover: land.cover };
   const fit = fitWork(work, axis, { ...env, deck });
   const sign = findSpot(axis, land.H, (x, z) => land.cover(x, z) !== 3) || crestSpot(work, axis, fit);
@@ -40,8 +40,9 @@ function roof({ n, p }, x, z) {
 }
 
 let most = 0;
-for (const work of works) for (const young of [false, true]) {
-  const { axis, land, fit, sign, plan } = make(work, { young });
+for (const work of works) for (const state of ['old', 'young', 'empty']) {
+  const [young, empty] = [state === 'young', state === 'empty'];
+  const { axis, land, fit, sign, plan } = make(work, { young, empty });
   const { body, leaves, outlets, ways } = plan;
   const corners = body.n + leaves.reduce((sum, l) => sum + l.g.n, 0);
   most = Math.max(most, corners / 3);
@@ -59,11 +60,12 @@ for (const work of works) for (const young of [false, true]) {
       const top = roof(body, ...p);
       const soil = land.H(p[0] + axis.mid[0], p[1] + axis.mid[1]);
       if (top === -Infinity) { assert(fit.crest - land.bed < d * 1.1, `${work.id}: a hole in the body at ${q}, ${d}`); continue; }
-      assert(top > soil - .35 || d > (fit.crest - land.bed) * .6, `${work.id}${young ? ' (young)' : ''}: ground ${(soil - top).toFixed(1)} m over the body at ${q}, ${d}`);
+      assert(top > soil - .35 || d > (fit.crest - land.bed) * .6, `${work.id} (${state}): ground ${(soil - top).toFixed(1)} m over the body at ${q}, ${d}`);
     }
     assert(Math.abs(roof(body, ...axis.local(axis.L * .4, 0)) - fit.crest) < 3.5, `${work.id}: the crest is where it was fitted, ${fit.crest}, ${roof(body, ...axis.local(axis.L * .4, 0))}`);
     assert(fit.crest > land.lake + 2 && fit.crest < land.crest + 6, `${work.id}: crest ${fit.crest}, documented ${land.crest}`);
-    if (work.crest && !young) assert.equal(fit.crest, work.crest, `${work.id}: a surveyed dam has its documented elevation`);
+    if (work.crest && !young) assert.equal(fit.crest, work.crest, `${work.id} (${state}): the documented elevation`);
+    if (empty) assert(fit.crest > land.bed + work.high * .75, `${work.id}: its height in a valley without a lake, ${fit.crest - land.bed} of ${work.high}`);
   }
   // one can walk from end to end: neighbouring slabs meet at the same height
   for (let i = 1; i < ways.length; i++) if (Math.abs(ways[i].y - ways[i - 1].y) < .01) {
@@ -118,4 +120,4 @@ for (const id of ['andong', 'bohyeonsan', 'gangjeong']) {
     assert(Math.abs(back.s - s) < 4 && Math.abs(back.d - d) < 3, `${id}: ${s}, ${d} came back as ${back.s}, ${back.d}`);
   }
 }
-console.log(`waterworks bodies: ${works.length} works in two valleys, at most ${Math.round(most)} triangles`);
+console.log(`waterworks bodies: ${works.length} works in three valleys, at most ${Math.round(most)} triangles`);
