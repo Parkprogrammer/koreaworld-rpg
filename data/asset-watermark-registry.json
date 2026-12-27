@@ -70326,17 +70326,17 @@
     {
       "path": "models/heroes/yeongju-buseoksa-halls.glb",
       "watermarkId": "models/heroes/yeongju-buseoksa-halls.glb",
-      "sha256": "526191a5980f0ea9ffe746e6b0a82eaeadf72c4c46d6dff4bf950eb53fc4b607",
-      "bytes": 413700,
+      "sha256": "bad73b7fa08e7443cc662a2b5b9497925c5acab1b73dce2e008b235b37176103",
+      "bytes": 418100,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1856,
-      "matchedBits": 1800,
-      "matchRate": 0.969828,
-      "zScore": 40.4816,
-      "tris": 11260,
+      "geomBits": 1861,
+      "matchedBits": 1806,
+      "matchRate": 0.970446,
+      "zScore": 40.5894,
+      "tris": 11377,
       "quantTransforms": [
         {
           "s": [

@@ -5,7 +5,8 @@
 //   so that the model stands on the same ground. ESTIMATED: the level (the middle of the slope) and the width of the banks around it.
 const { min, max, hypot } = Math;
 export const COURT = { x: 141573.8, z: 71103.2, a: 19, b: 27, y: 234.6, bank: 14 }, TERRACE = { x: 141375.8, z: 71225, a: 5, b: 5.5, y: 229.2, bank: 5 },
-  /** Court of the Jijangjeon hall of Buseoksa, cut into the slope */ JIJANG = { x: 150831, z: 63068, a: 8, b: 9, y: 480.6, bank: 8 };
+  /** Court of the Jijangjeon hall of Buseoksa, cut into the slope */ JIJANG = { x: 150831, z: 63068, a: 8, b: 9, y: 480.6, bank: 8 },
+  /** Foot of the stone wall left of the Anyangnu pavilion of Buseoksa */ WALL = { x: 150811, z: 62988, a: 11, b: 9, y: 483.4, bank: 7 };
 // The Okgye: line from OpenStreetMap (ODbL), the same as on the guide map of the village within 3 m. Metres east and south of BROOK, height of the bed.
 //   ESTIMATED: depth (some 2 m under the banks) and the width of the banks. Two roads run over it on culverts, where the ground stays.
 export const BROOK = { x: 141550.41, z: 70897.05 }, LINE = [[40, -112, 227.7], [27, -102, 227.3], [8, -94, 227], [-3, -84, 226.8], [-8, -62, 226.4], [-14, -44, 225.9], [-23, -23, 225.3], [-22, -7, 225.1], [-21, 8, 225], [-32, 36, 224.9], [-37, 49, 224.7], [-40, 73, 224.4], [-39.3, 88, 224.1], [-38, 110, 221.9], [-39, 130, 221.1], [-48, 142, 220.4], [-62, 164, 218.6]];
@@ -25,10 +26,10 @@ function cut(x, z, h) {
 }
 /** Ground height at a world place, from the height h of the elevation model */
 export function level(x, z, h) {
-  for (const p of [COURT, TERRACE, JIJANG]) { const t = min(1, hypot(max(0, Math.abs(x - p.x) - p.a), max(0, Math.abs(z - p.z) - p.b)) / p.bank); h = p.y + (h - p.y) * t * t * (3 - 2 * t); }
+  for (const p of [COURT, TERRACE, JIJANG, WALL]) { const t = min(1, hypot(max(0, Math.abs(x - p.x) - p.a), max(0, Math.abs(z - p.z) - p.b)) / p.bank); h = p.y + (h - p.y) * t * t * (3 - 2 * t); }
   return cut(x, z, h);
 }
-export const near = (tx, tz) => tx === 141 && (tz === 70 || tz === 71) || tx === 150 && tz === 63;
+export const near = (tx, tz) => tx === 141 && (tz === 70 || tz === 71) || tx === 150 && (tz === 62 || tz === 63);
 export function paint(x0, z0, n, cell, heights) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = level(x0 + i * cell, z0 + j * cell, heights[j * n + i]);
 }

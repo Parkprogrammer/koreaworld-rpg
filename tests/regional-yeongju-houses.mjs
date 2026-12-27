@@ -50,6 +50,6 @@ for (let i = -1; i <= 1; i += .25) for (let j = -1; j <= 1; j += .25) assert.equ
 assert.equal(level(COURT.x + 60, COURT.z, 240), 240); assert.ok(near(141, 71) && !near(140, 71));
 for (const [x, z] of [[COURT.x, COURT.z + 300], [150000, 63500]]) assert.equal(level(x, z, 240), 240);
 // The brook runs from one tile into the next: both give the same ground along their seam.
-{ const n = 101, tile = z0 => { const H = new Float32Array(n * n).fill(240); paint(141000, z0, n, 10, H); return H; }, A = tile(70000), B = tile(71000); assert.ok(B.some(v => v === Math.fround(COURT.y))); assert.ok(near(141, 70) && near(150, 63));
+{ const n = 101, tile = z0 => { const H = new Float32Array(n * n).fill(240); paint(141000, z0, n, 10, H); return H; }, A = tile(70000), B = tile(71000); assert.ok(B.some(v => v === Math.fround(COURT.y))); assert.ok(near(141, 70) && near(150, 63) && near(150, 62));
   for (let i = 0; i < n; i++) { assert.equal(A[(n - 1) * n + i], B[i], 'the seam of the tiles'); for (const q of [i * n, i * n + n - 1, (n - 1) * n + i]) assert.equal(B[q], 240); } }
 console.log(`yeongju houses OK: ${walls} walls, ${boxes.length} plots of Seonbichon, lecture hall in its place`);
