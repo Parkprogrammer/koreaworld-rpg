@@ -46,7 +46,7 @@ export function createRegional(ui) {
     state.search = null;
     request = null;
     Object.assign(state, { pack: null, planner: null, ride: null, journey: null,
-      selected: null, transfer: false, origin: null, dest: null, leg: null,
+      selected: null, extended: false, transfer: false, origin: null, dest: null, leg: null,
       originArea: null, targetArea: null, links: null, neighbors: null, footpath: null });
   }
   function home() {
@@ -72,6 +72,7 @@ export function createRegional(ui) {
   function refreshDay() {
     if (!stale()) return;
     const saved = service.serviceSelection(state);
+    const extended = state.extended;
     return fetchArea(async get => {
       const parts = await Promise.all(saved.areas.map(async id =>
         readArea(await get(directory + id + '.json'), id)));
@@ -79,7 +80,7 @@ export function createRegional(ui) {
         const pack = parts.length === 1 ? parts[0] : joinAreas(...parts);
         activate(pack);
         const selection = service.restoreSelection(pack, saved);
-        Object.assign(state, selection);
+        Object.assign(state, selection, { extended });
         if (selection.expired) toast(t('expired'));
         if (state.origin == null) return search(false);
         if (state.dest != null) return replan();
@@ -225,12 +226,17 @@ export function createRegional(ui) {
   }
   function choose(index) {
     if (state.screen === 'destination') {
+      state.extended = false;
       state.dest = index;
       replan();
     } else {
       state.origin = index;
       show('board');
     }
+  }
+  function extend() {
+    state.extended = true;
+    return replan();
   }
   async function replan() {
     if (stale()) return refreshDay();
@@ -248,6 +254,7 @@ export function createRegional(ui) {
   }
   function direct(end) {
     if (stale()) return refreshDay();
+    state.extended = false;
     const entry = state.selected;
     const now = minute();
     const latest = state.planner.board(state.origin, now).find(e => e.route === entry.route && e.index === entry.index);
@@ -350,7 +357,7 @@ export function createRegional(ui) {
     show('history');
   }
   const actions = { resume, forgetTransfer, neighbors, connect, viewHistory, interchange, show, guide: ui.guide, choose, search, back, redraw, start, move, ring, exit, cancel,
-    boarding, minute, replan, direct, reload, home, load };
+    boarding, minute, extend, replan, direct, reload, home, load };
   return {
     reload, back,
     dispose() {

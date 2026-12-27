@@ -20,11 +20,14 @@ export function transferReady(journey, actualArrival) {
 // back before the simulated arrival. The planner adds each bay's walk and
 // buffer separately, including any walk already covered before a refresh.
 export function departureContext(state, now) {
-  if (!state.transfer) return { from: state.origin, minute: now };
+  // Only try the longer search after an explicit request. Preserve that
+  // choice when rechecking a missed departure or resuming after an exit.
+  const options = state.extended ? { maxTransfers: 4 } : undefined;
+  if (!state.transfer) return { from: state.origin, minute: now, options };
   return {
     from: state.origin,
     minute: Math.max(state.arrival, serviceMinute(state.plannedAt, now)),
-    options: { transferArrival: state.arrival }
+    options: { ...options, transferArrival: state.arrival }
   };
 }
 

@@ -124,4 +124,45 @@ assert.equal(joinAreas(one, { ...two, stops: [{ ...two.stops[0], name: 'new' }] 
   assert.equal(engine.plan(0, 5, 600, { transferArrival: NaN }).status, 'invalid');
 }
 
+// A village branch at each end, separated by three connecting buses.
+// After the first exit the ordinary limit still misses the destination.
+{
+  const stops = Array.from({ length: 7 }, (_, index) => ({
+    id: 'bay-' + index, index, name: 'Bay ' + index, lat: 36 + index / 100, lon: 127
+  }));
+  const routes = stops.slice(1).map((_, i) => ({
+    stops: [i, i + 1], departures: [420 + 12 * i], offsets: [0, 10]
+  }));
+  const pack = { id: 'county', stops, routes };
+  const engine = createPlanner(pack);
+  const state = { pack, origin: 0, originArea: pack.id, dest: 5, plannedAt: 420 };
+  function find(s, now) {
+    const { from, minute, options } = departureContext(s, now);
+    return engine.plan(from, s.dest, minute, options);
+  }
+  assert.equal(find(state, 420).status, 'unreachable');
+  state.extended = true;
+  assert.equal(find({ ...state, dest: 6 }, 420).status, 'unreachable', 'still bounded');
+  state.journey = find(state, 420);
+  assert.equal(state.journey.arrive, 478);
+  assert.equal(state.journey.legs.length, 5);
+  assert.equal(find(state, 421).status, 'ended');
+  for (let index = 1; index < 5; index++) {
+    const leg = state.journey.legs.shift();
+    state.origin = leg.to;
+    beginTransfer(state, leg.arrive);
+    const saved = JSON.parse(JSON.stringify(checkpoint(state, index)));
+    const resumed = restoreTransfer(pack, saved);
+    assert.equal(resumed.extended, true);
+    assert.deepEqual(find(resumed, 420).legs, state.journey.legs);
+    assert.equal(find(resumed, state.ready + 1).status, 'ended', 'missed last feeder');
+    if (index === 1) {
+      delete saved.extended;
+      assert.equal(find(restoreTransfer(pack, saved), 420).status, 'unreachable');
+      saved.extended = 'true';
+      assert.equal(restoreTransfer(pack, saved).extended, false);
+    }
+  }
+}
+
 console.log('PASS cross-area recovery, 20 m walk, time continuity, stale stops, agency IDs and wrong curb');

@@ -113,8 +113,12 @@ export function screens(ui, state, actions) {
 
   function plan() {
     const dest = stop(state.dest);
-    if (journey.status !== 'ok') return card(label(dest),
-      note(t(journey.status === 'ended' ? 'ended' : 'failed')) + fallback(dest) + btn(t('choose'), () => search(true)));
+    if (journey.status !== 'ok') {
+      const ended = journey.status === 'ended';
+      const reason = state.extended ? (ended ? 'ended' : 'noExtended') : (ended ? 'endedShort' : 'failed');
+      const more = state.extended ? '' : btn(t('extend'), actions.extend, 'g');
+      return card(label(dest), note(t(reason)) + more + fallback(dest) + btn(t('choose'), () => search(true)));
+    }
     const first = journey.legs[0];
     if (!first) return card(t('done'), label(dest) + btn(t('change'), () => search(false)));
     const next = nextBoarding(journey);

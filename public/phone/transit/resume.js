@@ -38,7 +38,7 @@ export function checkpoint(state, time) {
   const legs = journey.legs.filter(l => l.type === 'bus');
   const next = legs[0], final = legs.at(-1);
   return {
-    version: 1, time, plannedAt, arrival, serviceDate: pack.serviceDate || '',
+    version: 1, time, plannedAt, arrival, ...(state.extended === true && { extended: true }), serviceDate: pack.serviceDate || '',
     areas: (pack.parts || [pack]).map(a => a.id),
     from: location(pack, origin, originArea),
     board: location(pack, next.from, pack.routes[next.route].areaId || pack.id),
@@ -79,7 +79,7 @@ export function restoreTransfer(pack, p) {
       arrive: p.arrival + link.minutes, meters: link.meters, estimated: true };
   }
   return {
-    transfer: true, footpath, transferStop: board.index, origin: from.index, dest: target.index,
+    transfer: true, extended: p.extended === true, footpath, transferStop: board.index, origin: from.index, dest: target.index,
     originArea: p.from.area, targetArea: p.target.area, plannedAt: p.plannedAt, arrival: p.arrival,
     ready: transferReady({ legs: footpath ? [footpath] : [] }, p.arrival)
   };

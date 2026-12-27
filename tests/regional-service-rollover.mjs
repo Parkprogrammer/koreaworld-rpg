@@ -101,6 +101,13 @@ try {
   assert.ok(lastView.includes(t('ended')));
   assert.equal(buttons.has(t('board')), false);
   assert.equal(requests, 2);
+  assert.ok(lastView.includes(t('endedShort')));
+  await press(t('extend'));
+  await settle();
+  assert.ok(lastView.includes(t('ended')));
+  assert.equal(buttons.has(t('extend')), false);
+  assert.equal(buttons.has(t('board')), false);
+  assert.equal(requests, 2, 'longer searches use the active timetable');
   // A reopened phone may be asked to draw twice before the network returns.
   controls.suspend();
   globalThis.__game.weekday = 0;
