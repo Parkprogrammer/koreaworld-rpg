@@ -1,7 +1,7 @@
 // The stops are the actual snapped coach kerbs, not inferred nearby towns.
 import { readFileSync } from 'node:fs';
 import { loadAreas } from '../regional-services/areas.mjs';
-import { kerbKey, kerbCell, provincesFor, terminalOf } from '../../public/traffic-ext/bus-terminals-core.js';
+import { kerbKey, kerbCell, kerbTile, provincesFor, terminalOf } from '../../public/traffic-ext/bus-terminals-core.js';
 import { PROVINCES } from './context.mjs';
 
 export function districtLookup() {
@@ -55,6 +55,13 @@ export function addSearchWords(files, index, terminals, district) {
     if (!points.length) { row.push([]); continue; }
     const bounds = [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)];
     const mask = points.reduce((bits, p) => bits | kerbCell(p, bounds), 0);
-    row.push([...bounds, mask]);
+    const fine = [...bounds, mask, 0, 0, 0, 0];
+    for (const point of points) {
+      const tile = kerbTile(point, bounds);
+      fine[5 + (tile & 3)] |= 1 << (tile >> 2);
+    }
+    // Spend bytes only where refinement avoids a real false-positive fetch.
+    const useful = s.some(([, x, z]) => (mask & kerbCell({ x, z }, bounds)) && !kerbCell({ x, z }, fine));
+    row.push(useful ? fine : fine.slice(0, 5));
   }
 }

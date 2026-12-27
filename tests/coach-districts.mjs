@@ -49,20 +49,41 @@ assert.equal(kerbKey(1.2, 0), null);
 assert.equal(kerbCell({ x: 6, z: 5 }, [1, 1, 6, 5]), 1 << 29);
 assert.equal(kerbCell({ x: -1, z: 0 }, [0, 0, 6, 5]), 0);
 const full = { p: index.p.map(row => row.slice(0, 8)) };
+const coarse = { ...index, p: index.p.map(row => [...row.slice(0, 8), row[8].slice(0, 5)]) };
+const size = page => Buffer.byteLength(JSON.stringify(page));
+const pageBytes = new Map(index.p.map(([slug]) => [slug, size(read('data/bus-terminals/' + slug))]));
+for (const row of index.p) {
+  assert.ok([0, 5, 9].includes(row[8].length));
+  if (row[8].length === 9) assert.equal(row[8].slice(5).reduce((mask, part) => mask | part, 0), row[8][4]);
+}
+for (const [name, x, z] of s) {
+  const point = { name, x, z };
+  const match = ix => {
+    const slugs = provincesFor(ix, [point]);
+    return tagPlaces([point], slugs.flatMap(slug => pages.get(slug)))[0];
+  };
+  assert.deepEqual(match(index), match(coarse), name);
+}
 // Compare identical simulated cold lookups for every possible origin,
 // including all stops on a shared itinerary, independent of departure clock.
 const adjacent = s.map(() => new Set());
 for (const [, , calls] of r) for (const i of calls) for (const j of calls) if (i !== j) adjacent[i].add(j);
-let normal = 0, filtered = 0;
+let normal = 0, prior = 0, filtered = 0, oldBytes = 0, newBytes = 0;
 for (const group of adjacent) {
   const stops = [...group].map(i => {
     const [name, x, z] = s[i];
     return { name, x, z };
   });
   const before = provincesFor(full, stops), after = provincesFor(index, stops);
-  assert.ok(after.every(slug => before.includes(slug)));
+  const previous = provincesFor(coarse, stops);
+  assert.ok(after.every(slug => before.includes(slug) && previous.includes(slug)));
+  prior += previous.length;
+  oldBytes += previous.reduce((n, slug) => n + pageBytes.get(slug), size(coarse));
+  newBytes += after.reduce((n, slug) => n + pageBytes.get(slug), size(index));
   normal += before.length;
   filtered += after.length;
 }
 assert.ok(filtered < normal * 0.95);
+assert.ok(filtered < prior && newBytes < oldBytes);
+console.log(`Coarse → fine: ${prior} → ${filtered} pages, ${oldBytes} → ${newBytes} bytes including indexes`);
 console.log(`Province requests across ${s.length} origins: ${normal} full bounds, ${filtered} filtered`);

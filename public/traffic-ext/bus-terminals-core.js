@@ -19,18 +19,27 @@ export function decode(file, prov = '') {
   // Each terminal keeps the same object shape. Only the first carries the
   // local word table, which expires with the decoded provincial records.
   return file.t.map(([name, x, z, type, c, flags, coach, bus, nos, also = []], i) => ({
-    [roadside]: i === 0 ? file.w : undefined,
     name, x, z, type: TYPES[type] || '', prov, county: file.c[c] || '', added: !!(flags & FLAG.added), tago: !!(flags & FLAG.tago),
     coach, bus, nos, also, service: coach.length ? 'coach' : bus ? 'bus' : 'none',
+    [roadside]: i === 0 ? file.w : undefined,
   }));
 }
 
-// Thirty occupied cells per page fit in one integer. Only for the exact
-// destinations in the baked coach index, never for general proximity queries.
-export function kerbCell({ x, z }, bounds) {
+// Each original cell owns four quadrants. Keep the coarse mask at [4] so
+// previous clients can still read new pages. Only for baked coach destinations.
+export function kerbTile({ x, z }, bounds) {
   const x0 = bounds[0], z0 = bounds[1], x1 = bounds[2], z1 = bounds[3];
-  if (x < x0 || z < z0 || x > x1 || z > z1) return 0;
-  return 1 << (Math.floor((x - x0) * 6 / (x1 - x0 + 1)) + 6 * Math.floor((z - z0) * 5 / (z1 - z0 + 1)));
+  if (x < x0 || z < z0 || x > x1 || z > z1) return -1;
+  const col = Math.floor((x - x0) * 12 / (x1 - x0 + 1));
+  const row = Math.floor((z - z0) * 10 / (z1 - z0 + 1));
+  return 4 * ((col >> 1) + 6 * (row >> 1)) + (col & 1) + 2 * (row & 1);
+}
+
+export function kerbCell(point, bounds) {
+  const tile = kerbTile(point, bounds);
+  if (tile < 0) return 0;
+  const bit = 1 << (tile >> 2);
+  return bounds.length === 9 ? bit & bounds[5 + (tile & 3)] : bit;
 }
 
 /** 점 [{ x, z }]들 둘레에 터미널이 있을 수 있는 시도의 파일 이름들 */
