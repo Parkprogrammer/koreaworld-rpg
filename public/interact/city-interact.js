@@ -1351,6 +1351,8 @@ export async function createCityInteract(g) {
   // walking.js가 매 프레임 st.seat(dt)를 부르고, true면 기본 걷기를 건너뜁니다(앉음, 실내 걷기)
   const control = dt => { const own = steer(dt); inside?.outlook?.toStreet(); return own; }; // from here on the frame is about the street
   control.walks = () => !!inside && !seatAt && !inside.out2; // on their own feet in a shop: npc/room-reacts.js
+  // Who comes in for somebody on the floor, or for the player: npc/room-help.js
+  control.indoor = () => { const r = inside; if (!r || r.out2) return null; const { W, D, solid, door, group } = r.room; return { kind: 'shop', o: group.position, W, D, solid, door, call: r.street, scene: r.scene, layer: r.layer, out: leave }; };
   const steer = dt => {
     if (door.step(dt)) return true;
     // A trip accepted indoors (search, taxi, random trip) ends the visit at the destination, not back at this door.
@@ -1629,7 +1631,7 @@ export async function createCityInteract(g) {
     if (hit(lx, lz) || !globalThis.requestAnimationFrame) { [lx, lz] = goal; goal = null; } else lz = Math.max(goal[1], lz - .35);
     const goalHere = () => { const l = g.npc?.()?.life; return !!l?.goal?.shop && l.goal.name === c.name && !l.done?.has(l.k); };
     inside = {
-      c, room, people, at, outlook, arrival, tab: [], pending: 0, cw: room.counter.length ? [ox + room.counter[0], oz + room.counter[1]] : null,
+      c, room, people, at, outlook, arrival, scene: rs, layer: mod.LAYER, street: ent, tab: [], pending: 0, cw: room.counter.length ? [ox + room.counter[0], oz + room.counter[1]] : null,
       tick(dt) {
         if (room.setStreetHour && (streetElapsed += dt || 1/60) >= 1) {
           streetElapsed = 0;
