@@ -9,12 +9,28 @@ import { encodeFrame } from './protocol.mjs';
 import { gaitBlock,withLayers,frameWriter } from './layers.mjs';
 import { faceBlock } from './faces.mjs';
 import { citizenRigs } from './models.mjs';
+import { tuckWaist } from './passer.mjs';
+
+// A waistband clips a simplified sweater. The matching sleeve, head, feet
+// and the hem itself must stay exactly where they were in the original.
+{
+  const position=Float32Array.of(-.1,.9,.1,.1,.9,.1,0,1,.1, 0,.93,.11,-.08,.92,.08,.08,.92,-.1,
+    -.13,.93,.08,.13,.94,.09,0,.91,.1, 0,.12,.02,0,1.73,.03);
+  const mesh={position,classes:[3,3,3,4,4,4,3,3,3,4,1],pair:[0,0,0,0,0,0,8*257,8*257,8*257,16*257,5*257],
+    index:[0,1,2,3,4,5,6,7,8]};
+  const before=position.slice();
+  assert.ok(tuckWaist(mesh));
+  assert.ok(position[11]<.1 && before[11]-position[11]<.025);
+  for (let i=0;i<position.length;i++) if (i<9 || i>=18 || i%3===1) assert.equal(position[i],before[i]);
+  assert.ok(!tuckWaist(mesh),'do not tighten a second time');
+}
 
 const dir=mkdtempSync(join(tmpdir(),'koop-expression-'));
 const save=(key,bytes)=>writeFileSync(join(dir,key),bytes);
 try {
   const active=[];
-  for await (const {body,index:i} of citizenRigs()) {
+  for await (const {body,index:i,person} of citizenRigs()) {
+    assert.equal(tuckWaist(person),false,body.id+' has a stable waistband');
     active.push({
       arch:body.id,x:i,y:20,z:0,yaw:0,hdY:i%2?.48:-.4,hs:.98,wf:.9+i*.02,spd:.5,
       p:.25+i/32,idlePhase:.25+i/32,gaitMode:[1,2,0,-1,-2,-3][i%6],
@@ -34,7 +50,7 @@ try {
   const ack=Buffer.alloc(12);
   ack.write('KXA1');ack.writeUInt32LE(21,4);
   const base=encodeFrame(frame,21,11);
-  const link=frameWriter(dir,21);
+  const link=frameWriter(dir,21,undefined,true);
   await link.prepare();
   assert.equal(frame.faces.length,active.length);
   assert.equal(frame.actors.length,active.length);
@@ -60,6 +76,8 @@ try {
     const writer=frameWriter(dir,21);
     await writer.prepare();
     const b=writer.write(frame,11);
+    assert.deepEqual(writer.write({...frame,gestures:[[0,1,1,.55,.7,.14,.2]]},11),b,
+      'legacy face readers receive no extra motion');
     assert.deepEqual(b,bits===8?base:withLayers(base,{GAI1:gait,FAC1:bits===9?extra:undefined}));
     if (bits===9) assert.deepEqual(writer.write({...frame,faces:[]},11),withLayers(base,{GAI1:gait}));
   }
