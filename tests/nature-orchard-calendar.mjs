@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launch } from './helpers/webgpu-browser.mjs';
 import * as THREE from 'three';
 import { createFarmland } from '../public/nature/farmland.js';
 import { HEDGE, ripe } from '../public/nature/farmland-plan.js';
@@ -52,7 +52,7 @@ await visit(250, -40763, -21478, 1); // Ganghwa: pears before apples
 
 // Render the actual leaf function in four bands. Turn on one crop at a
 // time, checking which bands changed rather than assuming exact GPU noise.
-const browser = await chromium.launch();
+const browser = await launch('--enable-unsafe-swiftshader');
 try {
   const page = await browser.newPage();
   const results = await page.evaluate(shaders => {
