@@ -1,6 +1,6 @@
 // What is over a stall: a folding tent on four legs, a large parasol, a sheet tied to poles. In the morning it stands folded, in the evening it goes last.
 // Far parts are the cloth as it is seen from above and from the road, near ones its underside, poles and cords.
-// ESTIMATED: sizes and colours. Tents of 3 by 2.4 m stand 2 m high at the edge, parasols have a span of 2.6 m.
+// ESTIMATED: sizes and colours. Tents of 3 by 2 m stand 2 m high at the edge, parasols have a span of 2.6 m.
 import { tint } from '../../nature/kit.js';
 import { STEEL, face, pick } from './parts.js';
 
@@ -11,7 +11,7 @@ const SHEETS = [[.18, .4, .66], [.84, .46, .14], [.22, .46, .34]];
 
 function tent({ far, near, seed, drop, solid }) {
   const col = pick(TENTS, seed);
-  const [w, d, edge, top] = [1.5, 1.15, 2.02, 2.62];
+  const [w, d, edge, top] = [1.5, 1, 2.02, 2.62];
   const corners = [[-w, -d], [w, -d], [w, d], [-w, d]];
   corners.forEach(([x, z], i) => {
     const [a, b] = corners[(i + 1) % 4];
@@ -24,7 +24,7 @@ function tent({ far, near, seed, drop, solid }) {
     face(near, flap, tint(c, .6), [-out[0], 0, -out[2]]);
     near.bar([x, -drop, z], [x, edge, z], .022, .022, 4, STEEL);
     // the scissors of a folding frame
-    near.bar([x, edge - .3, z], [(x + a) / 2, edge - .06, (z + b) / 2], .012, .012, 3, STEEL);
+    for (const [p, q] of [[x, z], [a, b]]) near.bar([p, edge - .34, q], [(x + a) / 2, edge - .27, (z + b) / 2], .012, .012, 3, STEEL);
     solid(x, z, .06, edge);
   });
 }
