@@ -69,6 +69,7 @@ const run = (x, steer, o = {}) => { const r = S.rider(x), ev = []; let v = 0, ai
       for (const _ of N.build(s, env, o));
       assert.ok(o.far.tris > 0 && o.far.tris + o.near.tris < 3000, s.k); count += o.far.tris + o.near.tris;
       assert.ok(o.near.tris > 0, `${s.k} near detail`);
+      if (s.k === 'jets' && low) assert.ok(o.far.tris <= 624, 'troughs and cabinets beside the wide steps');
       if (!s.k.startsWith('awning')) core += o.far.tris + o.near.tris;
       for (const g of [o.far.done(s.x, s.z), o.near.done(s.x, s.z)]) assert.ok(g.p.every(Number.isFinite));
     }

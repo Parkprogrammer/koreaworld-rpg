@@ -14,6 +14,20 @@ const places = B.sites(await B.load(), x, z, 42).filter(s => s.kind === 'disc' |
 assert.deepEqual(places.filter(s => s.kind === 'canopy').map(s => s.count).sort(), [2, 3]);
 assert.equal(B.sites(places, x + 500, z, B.R).length, 0);
 
+// The entrance should fit beside the chairs and bike rack even if every
+// planting spot is free. The local terrain here is five metres high.
+{
+  const gate = (await B.load()).find(s => s.kind === 'gate');
+  const out = { far: sculpt(), near: sculpt(), coll: [], solid() {}, text() {} };
+  const env = { low: true, H: () => 5, free: () => true };
+  for (const _ of B.build(gate, env, out));
+  assert.ok(out.far.tris > 0 && out.far.tris <= 280, 'wall, banners, planters and lights at a distance');
+  assert.ok(out.near.tris > out.far.tris && out.coll.length > 0);
+  const far = out.far.done(gate.x, gate.z);
+  const y = far.p.filter((_, i) => i % 3 === 1);
+  assert.ok(Math.max(...y) > 11, 'six metre banners in the distance');
+}
+
 // The bowed cloth must cover the same plan from the path and the bridge.
 // Match opposite faces by position, independent of subdivisions and frame details.
 function cloth({ p }, count) {

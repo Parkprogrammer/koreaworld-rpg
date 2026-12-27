@@ -284,7 +284,7 @@ function* fountain(s, env, out) {
         const a = (k + j * .46) * TAU / n, [u, , v] = polar(16.18, a);
         F.box(u, .075, v, .82, .56, 1.12, WHITE, { taper: 1.04, yaw: -a, top: IRON });
         for (const e of [-1, 1]) {
-          F.rock(u - e * .23 * sin(a), .62, v + e * .23 * cos(a), .42, j === 1 ? .64 : .39, .4, tint(env.bare ? [.29, .38, .23] : [.23, .45, .2], .87 + .23 * hash(k, j, e)), { sides: 5, rows: j === 1 ? 2 : 1, seed: k * 3 + e + j });
+          F.rock(u - e * .23 * sin(a), .62, v + e * .23 * cos(a), .42, j === 1 ? .64 : .39, .4, tint(env.bare ? [.29, .38, .23] : [.23, .45, .2], .87 + .23 * hash(k, j, e)), { sides: env.low ? 4 : 5, rows: j === 1 ? 2 : 1, seed: k * 3 + e + j, smooth: !!env.low });
         }
         footprint(u, v, a, .425, .58, .64);
       }

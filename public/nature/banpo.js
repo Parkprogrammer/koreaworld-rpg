@@ -225,11 +225,25 @@ function* gate(s, env, out) { // way onto Sebitseom: planters and lights in pair
   const F = out.far, N = out.near, H = env.H, way = [[1550.5, 6151], [1557.6, 6164.3], [1552.5, 6177.6], [1557, 6189]], put = (S, x, z, yaw = 0) => S.at(x, H(x, z), z, yaw), free = (x, z, r) => hypot(x - 1560.9, z - 6174.4) > 6 + r && env.free(x, z, r); let c = 0; // the picnic shop stands there (../sights/picnic.js)
   for (let i = 0; i < 3; i++) for (const f of [.3, .8]) for (const e of [1, -1]) {
     const [a, b] = [way[i], way[i + 1]], l = hypot(b[0] - a[0], b[1] - a[1]), yaw = atan2(b[0] - a[0], b[1] - a[1]), x = a[0] + (b[0] - a[0]) * f + (b[1] - a[1]) / l * e * 4.1, z = a[1] + (b[1] - a[1]) * f - (b[0] - a[0]) / l * e * 4.1; if (!free(x, z, .9)) continue;
-    if (f < .5) { put(F, x, z, yaw).box(0, -.1, 0, 1.1, .72, 2.3, tint([.4, .25, .17], .95), { top: [.2, .16, .12] }); for (const v of [-.66, .05, .74]) F.rock(.03 * v, .55, v, .5, .42, .44, tint(SHRUB, .74), { seed: ++c, rough: .22, sunk: .25, sides: 7, rows: 3, smooth: true, top: tint(SHRUB, .95) }); block(out, [[-.55, -1.15], [.55, -1.15], [.55, 1.15], [-.55, 1.15]].map(([u, v]) => [x + u * cos(yaw) + v * sin(yaw), z - u * sin(yaw) + v * cos(yaw)]), H(x, z) + .9); }
-    else { put(F, x, z).box(0, -.1, 0, .2, .85, .2, IRON); F.mark(0, .9).box(0, .75, 0, .21, .12, .21, [1, .88, .66]); F.mark(); F.box(0, .87, 0, .24, .04, .24, IRON); out.solid(x, z, .12, H(x, z) + .9); }
+    if (f < .5) {
+      // Keep all the pots, lights and banners as one silhouette across
+      // the square. Only the individual bushes need the close mesh.
+      put(F, x, z, yaw).box(0, -.1, 0, 1.1, .72, 2.3, tint([.4, .25, .17], .95), { top: tint(SHRUB, .61) });
+      put(N, x, z, yaw);
+      for (const v of [-.66, .05, .74]) N.rock(.03 * v, .55, v, .5, .42, .44, tint(SHRUB, .74),
+        { seed: ++c, rough: .22, sunk: .25, sides: 7, rows: 3, smooth: true, top: tint(SHRUB, .95) });
+      block(out, [[-.55, -1.15], [.55, -1.15], [.55, 1.15], [-.55, 1.15]].map(([u, v]) =>
+        [x + u * cos(yaw) + v * sin(yaw), z - u * sin(yaw) + v * cos(yaw)]), H(x, z) + .9);
+    } else {
+      put(F, x, z).box(0, -.1, 0, .2, .85, .2, IRON);
+      F.mark(0, .9).box(0, .75, 0, .21, .12, .21, [1, .88, .66], { top: IRON });
+      F.mark();
+      put(N, x, z).box(0, .87, 0, .24, .04, .24, IRON);
+      out.solid(x, z, .12, H(x, z) + .9);
+    }
     yield;
   }
-  for (const [i, [x, z]] of [[1541, 6156], [1566, 6157], [1567.5, 6172], [1541.5, 6172]].entries()) { if (!free(x, z, .4)) continue; put(F, x, z, .35).bar([0, -.1, 0], [0, 6.2, 0], .07, .045, 6, ZINC, 1); const k = [[.13, .3, .55], [.2, .5, .5], [.45, .25, .5], [.6, .3, .2]][i]; for (const e of [1, -1]) { const q = [[.12, 2.6, .012 * e], [1.02, 2.6, .012 * e], [1.02, 5.7, .012 * e], [.12, 5.7, .012 * e]]; e > 0 ? F.quad(...q, k) : F.quad(q[1], q[0], q[3], q[2], k); const m = [[.12, 3.1, .02 * e], [1.02, 3.6, .02 * e], [1.02, 4.1, .02 * e], [.12, 3.6, .02 * e]]; e > 0 ? N.quad(...m, tint(WHITE, .95)) : N.quad(m[1], m[0], m[3], m[2], tint(WHITE, .95)); } N.bar([0, 5.7, 0], [1.05, 5.7, 0], .02, .02, 4, ZINC); N.bar([0, 2.6, 0], [1.05, 2.6, 0], .02, .02, 4, ZINC); out.solid(x, z, .1, H(x, z) + 6); yield; }
+  for (const [i, [x, z]] of [[1541, 6156], [1566, 6157], [1567.5, 6172], [1541.5, 6172]].entries()) { if (!free(x, z, .4)) continue; put(F, x, z, .35).bar([0, -.1, 0], [0, 6.2, 0], .07, .045, 5, ZINC, 1); const k = [[.13, .3, .55], [.2, .5, .5], [.45, .25, .5], [.6, .3, .2]][i]; for (const e of [1, -1]) { const q = [[.12, 2.6, .012 * e], [1.02, 2.6, .012 * e], [1.02, 5.7, .012 * e], [.12, 5.7, .012 * e]]; e > 0 ? F.quad(...q, k) : F.quad(q[1], q[0], q[3], q[2], k); const m = [[.12, 3.1, .02 * e], [1.02, 3.6, .02 * e], [1.02, 4.1, .02 * e], [.12, 3.6, .02 * e]]; e > 0 ? N.quad(...m, tint(WHITE, .95)) : N.quad(m[1], m[0], m[3], m[2], tint(WHITE, .95)); } N.bar([0, 5.7, 0], [1.05, 5.7, 0], .02, .02, 4, ZINC); N.bar([0, 2.6, 0], [1.05, 2.6, 0], .02, .02, 4, ZINC); out.solid(x, z, .1, H(x, z) + 6); yield; }
   const spot = [[1544, 6165, .3], [1567, 6180, .1], [1541, 6181, .5], [1573, 6168, .1], [1563.5, 6151, .1]].find(([a, b, y]) => [-2, 0, 2].every(u => free(a + u * cos(y), b - u * sin(y), .8))); if (spot) { const [x, z, yaw] = spot; const g = H(x, z); put(F, x, z, yaw).box(0, -.2, 0, 4.6, 1.5, .4, [.7, .72, .73]); F.box(0, -.2, .3, 5, .35, 1.1, KERB); F.mark(0, .5).box(0, 1.3, 0, 4.62, .05, .42, [.55, .85, .85]); F.mark(); const nx = sin(yaw), nz = cos(yaw); out.text('세빛섬', x + nx * .212, z + nz * .212, nx, nz, 1.5, g + .42, .72, [.1, .28, .33]); block(out, [[-2.3, -.2], [2.3, -.2], [2.3, .2], [-2.3, .2]].map(([u, v]) => [x + u * cos(yaw) + v * sin(yaw), z - u * sin(yaw) + v * cos(yaw)]), g + 1.3); }
 }
 
