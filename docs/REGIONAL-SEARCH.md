@@ -6,6 +6,10 @@ Open place search with /, clear the input, then choose Explore regions under the
 
 These are map references outside the Seoul focus area. They do not establish a building entrance, route, operating status, medical service or safe landing site. Nearby ranking uses distance in the game plane. Some offshore or border locations may be missing. A broad prefix can return a partial set. Enter more letters to narrow it.
 
+### Island arrivals
+
+A water label means the game puts the map pin on water. When a separate walking start is available, the result shows the distance. Only walking travel uses this offset. The preview, coordinates for sharing and saved pin stay at the Wikidata point. These estimates describe game terrain and say nothing about real access or landing permission.
+
 ### Districts and nearby stops
 
 Choose Browse by district, then province, district and category. The counts are catalog entries, not a census. The [district labels](REGIONAL-AREAS.md) are estimates based on administrative polygons. Ambiguous or offshore positions remain searchable by name and proximity without a district.
@@ -36,6 +40,18 @@ From any list of places, choose Explore nearby and select a starting point. Add 
 
 ### Build and verification
 
+After changing terrain, island sources or walking rules, regenerate the island snapshot from a full checkout with prepared shaders and Python 3.10+ with Shapely 2.x. Use a temporary path outside the repository for the large audit file.
+
+```sh
+node scripts/regional-services/audit-island-walks.mjs ../island-audit.json 120
+python scripts/regional-services/island_components.py ../island-audit.json data/places/island-starts.json
+node scripts/regional-services/build.mjs
+python tests/regional-island-components.py
+node --test tests/regional-island-starts.test.mjs tests/regional-browser.mjs
+```
+
+The offline check tries a 12 m walk on game terrain within 120 m of the pin. It excludes ambiguous or shared SGIS polygons, holes and large components, using ESA WorldCover cells to reject continuous land extending outside the polygon. A zero in the snapshot marks water without a selected start. A pair gives the x and z displacement in game metres. Dynamic obstacles can still affect arrival.
+
 Run `node scripts/regional-services/build.mjs` offline from the repository root. The command replaces the generated catalog and removes obsolete hash-named pages from public/korea/regional-pages. Commit the catalog and pages together. The optional source refresh commands contact public services. Review snapshot changes before rebuilding.
 
 ```sh
@@ -64,6 +80,10 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 / 키로 장소 검색을 열고 입력을 비운 다음 전국 바로가기에서 지역 탐색을 누릅니다. 종류를 고르면 게임 속 현재 위치 주변을 보여 줍니다. 한글 이름이나 로마자 표기의 첫 부분을 입력하면 종류와 관계없이 전국을 찾습니다. 목록만 둘러볼 때는 캐릭터가 움직이지 않습니다. 기존 미리보기나 목적지 선택을 통해 이동합니다. 뒤로를 누르면 일반 검색으로 돌아갑니다.
 
 서울 밖을 중심으로 모은 지도상의 대표 위치입니다. 건물 입구, 교통편, 영업 여부, 의료 서비스나 안전한 착륙 지점을 보장하지 않습니다. 거리는 게임 평면 좌표로 계산합니다. 섬과 접경 지역 일부가 빠질 수 있습니다. 검색 결과가 일부만 나올 때는 이름을 더 길게 입력합니다.
+
+### 섬 도착 위치
+
+게임 지형에서 대표 좌표가 수면이면 검색 결과에 표시합니다. 보행 후보가 확인된 곳은 이동 거리를 표시하고 걷기 모드에서만 그만큼 옮겨 도착합니다. 미리보기, 공유 좌표와 최근 기록의 대표 위치는 위키데이터 좌표를 유지합니다. 실제 상륙 가능 여부는 판단하지 않습니다.
 
 ### 시군구와 주변 장소
 

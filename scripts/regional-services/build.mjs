@@ -19,6 +19,7 @@ import { schools } from './schools.mjs';
 import { transit } from './transit.mjs';
 import { townServices } from './town-services.mjs';
 import { hamlets } from './hamlets.mjs';
+import { attachIslandStarts } from './island-starts.mjs';
 import { localLeaves } from './local-partition.mjs';
 import { nameLeaves, spatialLeaves } from './partition.mjs';
 
@@ -90,6 +91,7 @@ function index(partition, kind) {
   return keys.map((key, i) => [...key, files[i]]);
 }
 
+attachIslandStarts(groups.get('island'));
 const nearby = {};
 for (const [kind, rows] of groups) {
   const local = ['bus', 'school', 'clinic', 'pharmacy', 'restroom'].includes(kind);

@@ -19,9 +19,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const { db, pushDb } = searchRows();
   const add = (n, s, c, a, o) => pushDb([n, s, c, ...xz(a, o)]);
   const stg = v => (v ? svJ(ds.k, v) : ldJ(ds.k, []));
-  function remember(i, angle) {
+  function remember(i, arrival) {
     const previous = stg().filter(r => r[0] !== i[0] || Math.hypot(r[3] - i[3], r[4] - i[4]) >= 5);
-    stg([[...i.slice(0, 5), '최근', ...(angle ? [angle] : [])], ...previous].slice(0, 6));
+    stg([[...i.slice(0, 5), '최근', ...(arrival ? [arrival] : [])], ...previous].slice(0, 6));
   }
   const rememberPoint = (x, z, label) => remember([label || fx(...ll(x, z)), '', 'p', x, z]);
   const syncPool = () => { map.syncCommunity?.(); for (const p of map.pool) pushDb(Object.assign([p.n, p.s, p.c, p.x, p.z], { en: ltn(p.en?.normalize('NFD') || '') || undefined })); };
@@ -74,13 +74,21 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     set(0); const [a, o] = ll(i[3], i[4]);
     // 역 중심 대신 광장에서 정면을 보게 한다. 원래 검색 좌표와 최근 기록, 외부 지도 링크는 보존한다.
     let [, , , x, z] = i;
+    // Only regional island rows have a checked dry start. Keep the original
+    // map pin, coordinates and selection for navigation and shared links.
+    const delta = i[2] === 'p' && i[6]?.island;
+    const walk = Array.isArray(delta) && delta.length === 2 && delta.every(Number.isSafeInteger) &&
+      Math.hypot(...delta) <= 120 && delta;
     if ((!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' && st.mode !== 'fly') {
       // Optional arrival heading from a walking spot. A same-name place in a
       // different neighbourhood, shared URL or flight must keep its own view.
       const pin = globalThis.__jumpSpots?.find(p => p[0] === i[0] && Number.isFinite(p[3]) && Math.hypot(x - p[1], z - p[2]) < 1);
       const view = pin ? [x, z, pin[3]] : i[0] === '서울역' && Math.hypot(x + 584, z - 1178) < 2 ? [-502, 1289, 1.68]
         : /^왕십리역?$/.test(i[0]) && Math.hypot(x - 5300, z - 560) < 80 ? [5242, 560, -1.69] : null;
-      if (view) {
+      if (walk && st.mode === 'walk') {
+        x += walk[0];
+        z += walk[1];
+      } else if (view) {
         [x, z, st.camYaw] = view;
         st.camPitch = view[3] ?? -.04; st.yaw = st.camYaw - Math.PI;
       }
@@ -95,7 +103,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       [st.camYaw, st.camPitch] = angle;
       st.yaw = st.camYaw - Math.PI;
     }
-    if (!ns) remember(i, angle);
+    if (!ns) remember(i, walk ? { island: walk } : angle);
     return { ok: true, lat: a, lon: o, label: i[0], source: src };
   };
   // 영어로 찾기 ("Gyeongbokgung", "Busan", "Haeundae"): 로마자 표기(즉시)와 en.json 번역(불러온 뒤)을 함께 비교한다

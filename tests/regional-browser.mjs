@@ -41,7 +41,7 @@ try {
     const { romanizeKo } = await import('/src/road-name-roman.js');
     window.__i18n = { on: false };
     const { createSearchManager } = make({
-      getSh: () => ({ ui: { srch } }), romanizeKo, ldJ: () => [], svJ() {},
+      getSh: () => ({ ui: { srch } }), romanizeKo, ldJ: () => window.saved || [], svJ(k, rows) { window.saved = rows; },
       fmt: (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''),
       matchTok: () => false, toChoseong: s => s, parseExternalMapInput: () => null, rankSearchMatch: () => 0,
       QUICK_JUMPS: [], KOREA_QUICK_JUMPS: [], NORTH_JUMPS: []
@@ -49,9 +49,9 @@ try {
     document.querySelector('#sw-srch').dataset.f = '';
     const origin = { lat: 37.5665, lon: 126.978, kx: 88237.38064104556, kz: 110950 };
     window.visits = [];
-    const manager = createSearchManager({
-      manifest: { origin, zones: [] }, st: { pos: { x: -157557, z: 319651 } },
-      bridges: [], map: { pool: [], ext: () => ['', ''], preview: p => { window.preview = p; } },
+    const manager = window.search = createSearchManager({
+      manifest: { origin, zones: [] }, st: window.state = { mode: 'walk', pos: { x: -157557, z: 319651 } },
+      bridges: [], map: { pool: [], ext: () => ['', ''], preview: (p, close, trip) => { window.preview = p; window.takeTrip = trip; } },
       teleport: (...args) => window.visits.push(args)
     });
     manager.openModal();
@@ -161,6 +161,34 @@ try {
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-region=close]').count(), 0);
   assert.deepEqual(await page.evaluate(() => window.visits), []);
+  // A walking start must not change the preview, flight, links or recent pin.
+  const starts = JSON.parse(read('data/places/island-starts.json'));
+  const [isle, x, z, [dx, dz]] = starts.filter(r => Array.isArray(r[3]))
+    .sort((a, b) => b[0].length - a[0].length)[0];
+  await inp.fill('');
+  await click('menu');
+  await inp.fill(isle);
+  const landing = page.locator('#sw-list [data-i]').filter({ hasText: isle }).filter({ hasText: '도보 도착점' }).first();
+  await landing.tap();
+  assert.deepEqual(await page.evaluate(() => [window.preview.x, window.preview.z]), [x, z]);
+  const reads = requests.length;
+  const last = () => page.evaluate(() => window.visits.at(-1).slice(0, 2));
+  await page.evaluate(() => window.takeTrip());
+  assert.deepEqual(await last(), [x + dx, z + dz]);
+  assert.deepEqual(await page.evaluate(() => window.saved[0].slice(3, 5)), [x, z]);
+  await page.evaluate(() => window.search.visit(window.saved[0], 'offline'));
+  assert.deepEqual(await last(), [x + dx, z + dz]);
+  await page.evaluate(() => {
+    window.state.mode = 'fly';
+    return window.search.visit(window.saved[0]);
+  });
+  assert.deepEqual(await last(), [x, z]);
+  await page.evaluate(() => {
+    window.state.mode = 'walk';
+    return window.search.visit(window.saved[0], 'link');
+  });
+  assert.deepEqual(await last(), [x, z]);
+  assert.equal(requests.length, reads);
   assert.deepEqual(errors, []);
   console.log('Regional search, phone layout, preview, cancellation and retry passed');
 } finally {

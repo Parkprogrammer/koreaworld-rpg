@@ -12,7 +12,7 @@ export const labels = {
 
 // Optional fifth field indexes an area label. The same place must keep
 // its category, provenance and area in discovery, previews and recents.
-export function toRow([name, x, z, kind, id], sources, areas) {
+export function toRow([name, x, z, kind, id, walk], sources, areas) {
   // Some KFS village addresses share a registry coordinate. The KHS
   // natural monuments in the same rendering layer have separate titles.
   const modeled = ['semas', 'busStops', 'kfs', 'townProps', 'villageGates'].includes(sources[kind]);
@@ -24,5 +24,15 @@ export function toRow([name, x, z, kind, id], sources, areas) {
     }
   }
   if (modeled) detail.push('추정 위치');
+  if (kind === 'island') {
+    if (walk === 0) detail.push('게임 수면 위 위치');
+    if (Array.isArray(walk) && walk.length === 2 && walk.every(Number.isSafeInteger)) {
+      const metres = Math.hypot(...walk);
+      if (metres > 0 && metres <= 120) {
+        detail.push('도보 도착점 약 ' + Math.round(metres) + ' m 이동');
+        return [name, detail.join(', '), 'p', x, z, '', { island: walk.slice() }];
+      }
+    }
+  }
   return [name, detail.join(', '), 'p', x, z];
 }
