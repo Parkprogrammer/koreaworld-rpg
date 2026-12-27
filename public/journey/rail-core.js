@@ -8,7 +8,19 @@ export const ARRIVE_R = 800, STAMP_R = 250, JUMP_M = 15e3, FROM_MAX = 40e3;
 export function createRailCore(data, toXZ, saved) {
   if (!saved.rail || typeof saved.rail !== 'object' || Array.isArray(saved.rail)) saved.rail = {};
   const S = saved.rail;
-  const stations = data.stations.map(([name, la, lo], i) => { const [x, z] = toXZ(la, lo); return { i, name, x, z, lines: [] }; });
+  // Sparse triples: station index + latitude and longitude offsets in
+  // microdegrees. No station geometry or extra index in the polling loop.
+  const exits = data.exits;
+  let cursor = 0;
+  const stations = data.stations.map(([name, la, lo], i) => {
+    if (exits?.[cursor] === i) {
+      la += exits[cursor + 1] / 1e6;
+      lo += exits[cursor + 2] / 1e6;
+      cursor += 3;
+    }
+    const [x, z] = toXZ(la, lo);
+    return { i, name, x, z, lines: [] };
+  });
   const lines = data.lines.map(([id, name, st, seconds]) => ({ id, name, seconds, st: st.map(i => stations[i]) }));
   for (const l of lines) for (const s of l.st) s.lines.push(l);
   // Most regional stops have just one service. Compact the append buffers
@@ -35,10 +47,8 @@ export function createRailCore(data, toXZ, saved) {
     }
     return found;
   }
-  const nearest = (x, z, list = stations) => { let b = null, bd = Infinity; for (const s of list) { const d = d2(s, x, z); if (d < bd) { bd = d; b = s; } } return [b, bd]; };
-
   function trip(fx, fz, tx, tz) {
-    if (Math.hypot(tx - fx, tz - fz) < JUMP_M) return null;
+    if ((tx - fx) ** 2 + (tz - fz) ** 2 < JUMP_M ** 2) return null;
     const b = arrival(tx, tz);
     if (!b) return null;
     const origin = arrival(fx, fz);
@@ -49,13 +59,18 @@ export function createRailCore(data, toXZ, saved) {
     return planRailTrip(best, b, data);
   }
 
-  const lineProgress = l => ({ got: l.st.filter(s => S[s.name]).length, n: l.st.length });
-  const progress = () => ({ got: stations.filter(s => S[s.name]).length, n: stations.length });
+  function tally(list) {
+    let got = 0;
+    for (const s of list) if (S[s.name]) got++;
+    return { got, n: list.length };
+  }
+  const lineProgress = l => tally(l.st);
+  const progress = () => tally(stations);
   function stamp(x, z, now = Date.now()) {
     const ev = { stamped: [], lines: [], complete: false };
     for (let i = lowerBound(x - STAMP_R); i < byX.length && byX[i].x < x + STAMP_R; i++) {
       const s = byX[i];
-      if (!S[s.name] && d2(s, x, z) < STAMP_R ** 2) {
+      if (d2(s, x, z) < STAMP_R ** 2 && !S[s.name]) {
         S[s.name] = now || 1;
         ev.stamped.push(s);
       }
@@ -66,7 +81,17 @@ export function createRailCore(data, toXZ, saved) {
     return ev;
   }
   // 이 노선에서 아직 도장 없는 역 중 (x, z)에 가장 가까운 곳
-  const nextOnLine = (l, x, z) => nearest(x, z, l.st.filter(s => !S[s.name]))[0];
+  function nextOnLine(l, x, z) {
+    let best = null, min = Infinity;
+    for (const s of l.st) {
+      const distance = d2(s, x, z);
+      if (distance < min && !S[s.name]) {
+        best = s;
+        min = distance;
+      }
+    }
+    return best;
+  }
 
   return { stations, lines, trip, stamp, progress, lineProgress, nextOnLine, get saved() { return S; } };
 }

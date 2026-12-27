@@ -14,7 +14,7 @@ assert.equal(data.source, 'https://www.data.go.kr/data/15012894/standard.do');
 assert.equal(new Set(data.rows.map(r => r.slice(0, 3).join(' '))).size, data.rows.length);
 const O = JSON.parse(read('chunks/manifest.json')).origin;
 const project = (lat, lon) => [(lon - O.lon) * O.kx, (O.lat - lat) * O.kz];
-const rows = projectMarkets(data, project, ...project(33.32272, 126.83038), s => s === '표선면' ? 'Pyoseon-myeon' : s);
+const rows = projectMarkets(data, project, ...project(33.322717, 126.830383), s => s === '표선면' ? 'Pyoseon-myeon' : s);
 for (const [name, district, locality, lat, lon, digit, flags] of data.rows) {
   assert.ok(!district.startsWith('서울'));
   assert.ok(district.endsWith('군') || district.startsWith('제주') || /[읍면]$/.test(locality));

@@ -28,9 +28,9 @@ node tests/regional-tours.mjs
 node tests/city-tour.mjs
 ```
 
-새 코스는 3~5곳을 연결합니다. 도착 반경이 겹치지 않도록 정류장 간격은 240m를 넘기고, 120m 안의 일반 도로와 그 사이 지표를 확인합니다. 인제는 대청봉 대신 인제읍, 울릉은 바다 위 평균점 대신 울릉도 중심을 사용합니다. 반경은 그대로입니다. 기존 22개 코스는 별도로 보존합니다. 실제 개방 시간, 출입권, 도보 연결성, 자동 주행 성공 여부를 보증하지 않습니다. 표시 거리는 정류장 사이 직선거리의 합입니다.
+새 코스는 3~5곳을 연결합니다. 도착 반경이 겹치지 않도록 정류장 간격은 240m를 넘기고, 120m 안의 일반 도로와 그 사이 지표를 확인합니다. 인제는 대청봉 대신 인제읍, 울릉은 바다 위 평균점 대신 울릉도 중심을 사용합니다. 반경은 그대로입니다. 기존 27개 코스는 별도로 보존합니다. 실제 개방 시간, 출입권, 도보 연결성, 자동 주행 성공 여부를 보증하지 않습니다. 표시 거리는 정류장 사이 직선거리의 합입니다.
 
-New loops connect three to five stops, each more than 240 m apart. The bake checks for an ordinary road within 120 m and samples the terrain between it and the stop. Tour anchors use Inje town instead of a mountain peak and Ulleungdo instead of a point at sea. Radii stay unchanged. The 22 legacy loops retain their original rules. These checks cannot establish public admission, hours, traversable paths or automatic driving success. Lengths sum straight segments between stops.
+New loops connect three to five stops, each more than 240 m apart. The bake checks for an ordinary road within 120 m and samples the terrain between it and the stop. Tour anchors use Inje town instead of a mountain peak and Ulleungdo instead of a point at sea. Radii stay unchanged. The 27 legacy loops retain their original rules. These checks cannot establish public admission, hours, traversable paths or automatic driving success. Lengths sum straight segments between stops.
 
 ## 갱신 / Refresh
 

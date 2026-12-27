@@ -35,7 +35,7 @@ globalThis.document = { body, createElement: tag => new Element(tag), getElement
 globalThis.window = win;
 const calls = [];
 const options = {
-  position: { x: 126.83038, z: 33.32272 }, toXZ: (lat, lon) => [lon, lat],
+  position: { x: 126.830383, z: 33.322717 }, toXZ: (lat, lon) => [lon, lat],
   mark: (...args) => calls.push(['mark', ...args]), travel: (...args) => calls.push(['travel', ...args]),
 };
 let signal;
@@ -58,7 +58,7 @@ for (const [action, label] of [['mark', '지도에 표시'], ['travel', '바로 
   tag('form')[0].oninput();
   assert.equal(tag('article').length, 1);
   button(dict[label]).onclick();
-  assert.deepEqual(calls.pop(), [action, 126.83038, 33.32272, '표선오일시장']);
+  assert.deepEqual(calls.pop(), [action, 126.830383, 33.322717, '표선오일시장']);
   assert.equal(body.children.length, 0);
   assert.ok(signal.aborted);
 }

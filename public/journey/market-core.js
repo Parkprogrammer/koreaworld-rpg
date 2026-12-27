@@ -14,9 +14,25 @@ export function createMarketCore(data, toXZ) {
   // Do not build a Date and ISO string for each market on each proximity check.
   const byDigit = Array.from({ length: 10 }, () => []);
   for (const m of markets) for (const digit of m.ds) byDigit[digit].push(m);
-  const digitAt = (now = Date.now()) => new Date(now + 9 * 36e5).getUTCDate() % 10;
+  // One cached day per journey. The guide can ask about dates out of
+  // order, so always key by the actual KST day, including month rollover.
+  let lastDay, lastDigit;
+  function digitAt(now = Date.now()) {
+    const local = now + 9 * 36e5;
+    const day = Math.floor(local / 864e5);
+    if (lastDay !== day) {
+      lastDay = day;
+      lastDigit = new Date(local).getUTCDate() % 10;
+    }
+    return lastDigit;
+  }
   const isDay = (m, now) => m.ds.includes(digitAt(now));
-  const open = (now) => { const h = kstDay(now).h; return h >= data.hours[0] && h < data.hours[1]; };
+  function open(now = Date.now()) {
+    // Hour checks for stalls and haggling need no formatted date string.
+    const local = now + 9 * 36e5;
+    const minute = Math.floor((local - Math.floor(local / 864e5) * 864e5) / 60000);
+    return minute >= data.hours[0] * 60 && minute < data.hours[1] * 60;
+  }
   const today = now => byDigit[digitAt(now)].slice();
   // r 안의 오늘 장(가장 가까운 것)
   function nearToday(x, z, now, r = TOAST_R) {

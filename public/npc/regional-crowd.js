@@ -328,9 +328,19 @@ export function createRegionalCrowd(data, toXZ) {
   for (const q of mk) for (const digit of q.ds) marketDays[digit].push(q);
   const hours = data?.hours || [8, 16];
   // 시도 걷기 몫: 1 km 칸마다 한 번 (sido(x, z)는 시험용, 없으면 게임의 국토 스트리머)
-  const wkC = new Map(), sidoAt = data?.sido || sidoXZ;
-  const wkAt = (x, z) => { const k = Math.floor(x / 1000) + ',' + Math.floor(z / 1000); let v = wkC.get(k); if (v === undefined) { if (wkC.size > 4096) { wkC.clear(); sdC.clear(); } const sd = sidoAt(x, z); v = sd ? walkK(sd) : 1; if (sd) { wkC.set(k, v); sdC.set(k, sd); } } return v; };
-  const sdC = new Map(), sdAt = (x, z) => { wkAt(x, z); return sdC.get(Math.floor(x / 1000) + ',' + Math.floor(z / 1000)) ?? null; }; /* 같은 칸의 시도 이름 */
+  const provinces = new Map(), sidoAt = data?.sido || sidoXZ;
+  function provinceAt(x, z) {
+    const key = Math.floor(x / 1000) + ',' + Math.floor(z / 1000);
+    const cached = provinces.get(key);
+    if (cached) return cached;
+    // A missing region during streaming may resolve on the next poll.
+    // Keep this poll consistent and avoid caching the provisional result.
+    const sd = sidoAt(x, z);
+    if (!sd) return null;
+    if (provinces.size >= 4096) provinces.clear();
+    provinces.set(key, sd);
+    return sd;
+  }
   // f: multiplier on the regional walking crowd; cap(base): people allowed in view; market: the open market in reach, if any
   // wd: weekday (0 Sunday .. 6 Saturday) for the weekend curve, the night lift and the terminal peaks; npc.js passes the real one
   // (nightlife.js weekday()), callers without it get a weekday with no night lift
@@ -343,9 +353,13 @@ export function createRegionalCrowd(data, toXZ) {
     const b = pedDensity(h, we) * mul, n = wd == null ? { w: 0, name: null } : NL.at(x, z, h, wd), p0 = b + Math.max(0, NIGHT_PED * (n.w ? nightEve() : 1) - b) * n.w, lw = TD.at(x, z, h).w, p = p0 + Math.max(0, LATE_PED - p0) * lw;
     let m = null;
     if (h >= hours[0] && h < hours[1] && marketDays[day % 10]) {
+      // Distinct markets can share the same days and street (Eonyang).
+      // Choose the nearest active anchor, retaining source order on ties.
+      let best = MKT_R * MKT_R;
       for (const q of marketDays[day % 10]) {
         const dx = q.x - x, dz = q.z - z;
-        if (dx * dx + dz * dz < MKT_R * MKT_R) { m = q; break; }
+        const distance = dx * dx + dz * dz;
+        if (distance < best) { m = q; best = distance; }
       }
     }
     const t = termOpen(h) ? tm.find(q => withinSite(q, x, z, TERM_CR)) : null;
@@ -356,11 +370,12 @@ export function createRegionalCrowd(data, toXZ) {
     // [BLDG-B] a pedestrian shopping street with its shops open (PED_WALKS), or a Friday or Saturday night out on it (nightlife.js:
     //   the night crowd must not drop below the 19 h street crowd when the shops shut at 22 h; tests/regional-night-crowd.mjs)
     const ps = (hh >= PED_OPEN && hh < PED_CLOSE) || ((wd === 5 || wd === 6) && n.w > 0) ? pw.find(q => withinSite(q, x, z, q.r)) || null : null;
-    const f = wkAt(x, z) * dayPopK(sdAt(x, z), h, we) * p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1) * (tq ? TEMPLE_HOL : 1) * cq;
+    const sd = provinceAt(x, z), walk = walkK(sd);
+    const f = walk * dayPopK(sd, h, we) * p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1) * (tq ? TEMPLE_HOL : 1) * cq;
     // more people in view where the place lifts the street above its peak (busy downtown weekends, student streets, the Friday and
     // Saturday nights out), up to PLACE_CAP more
     const extra = base => Math.round(base * PLACE_CAP * Math.min(1, Math.max(0, p - 1)));
-    return { f, walk: wkAt(x, z), late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, temple: tq?.name || null, church: cq > 1, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
+    return { f, walk, late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, temple: tq?.name || null, church: cq > 1, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
       cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0) + (ps ? PED_CAP : 0) + (tq ? TEMPLE_CAP : 0) + (cq > 1 ? CHURCH_CAP : 0)) };
   }
   // A sidewalk refresh tests every chain in the same chunk. Keep just the

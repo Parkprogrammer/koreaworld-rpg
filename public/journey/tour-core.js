@@ -10,9 +10,9 @@ const OLD_STATIONS = new Set(['대구 구 동촌역사', '경주 구 불국사�
 
 // Keep above-ground buildings and tomb complexes distinct on heritage circuits.
 function landmarkKind(name) {
-  if (name.endsWith('은행나무')) return 'tree';
-  if (OLD_STATIONS.has(name) || /향교|서원|고택|석탑|승탑|보탑/.test(name)) return 'h';
-  if (/지석묘군|고분군?|영릉과 영릉/.test(name)) return 'tomb';
+  if (/(은행나무| 숲)$/.test(name)) return 'tree';
+  if (OLD_STATIONS.has(name) || /향교|서원|고택|석탑|승탑|보탑|객사/.test(name)) return 'h';
+  if (/지석묘군|고분군?|묘소|영릉과 영릉/.test(name)) return 'tomb';
   return 'l';
 }
 
