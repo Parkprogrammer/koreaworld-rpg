@@ -32,6 +32,10 @@ The office glass leans towards the court. Glazing is clipped at the curved roof 
 - Terrain beneath the western jamb stands about 76 cm above the central reference. The forecourt now starts at 91.4 cm instead of 45 cm. A 6.2% slope over 29 m brings it back to the previous grade. The handles and safety bands rise with the doors. Short downward rays below the canopy compare the mesh with the walkable surface at all six jambs.
 - On detailed terrain all 858 samples along three approaches cleared the obstacles in both directions. The greatest change in height over half a metre or less was 0.049 m. With the game walker running at 15 or more updates per second, all 4,512 updates on each of the detailed, fast and offline tiles kept the walker on course and on the ground.
 
+서쪽 태양광 지붕은 짙은 윗판과 은색 아랫판이 맞닿아 시점에 따라 색이 바뀔 수 있었다. 두 면의 간격을 14cm로 벌리고 기울기를 따라 네 가장자리를 막았다. 옆 동의 유리도 돌출부 아래에서 끝나도록 17cm 줄였다. 동쪽 굽은 벽과 진입로, 지붕 아래에 자동 조명이 들어오지 않게 경계를 조정했다.
+
+The dark panel backing and the silver underside of the western shelter initially shared one plane. Four edge strips now enclose a 14 cm gap. Rays at four points on the slope check both surfaces. The glass under the projecting hall stops at its soffit, 17 cm lower than before. The curved wall, the drive and the panel rows are protected from automatic lamp placement.
+
 ![게임에서의 낮과 밤 / Day and night in the game](daegu-kogas.jpg)
 
 | 재현 / Reproduce | 명령 / Command |

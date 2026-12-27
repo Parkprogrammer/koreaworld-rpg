@@ -13,7 +13,19 @@ const outline=[[-30.85,-63.18],[-55.19,-61.1],[-56.71,-23.52],[-57.27,-9.5],[-75
   [74.91,27.4],[96.4,48.71],[125.82,23.05],[81.37,-12.52],[59.29,-17.37],[-12.47,-16.83],
   [-19.68,-16.64],[-23.64,-47.08],[-31.47,-46.43]];
 const projected=P=>P.map(k=>toWorld(...k,ry).map(n=>+n.toFixed(4)));
-const plan=projected(outline),coll=[],plat=[];
+// Trace the forecourt and the panel roofs as well as the office.
+// The notch west of the drive leaves the small neighbouring shed free.
+const plan=projected([
+  [-79.34,63.88],[-75.92,63.88],[-78.27,25.11],[-79.66,23.57],[-76.51,-9.04],[-58.64,-10.79],
+  [-56.56,-62.41],[-29.37,-64.73],[-29.99,-47.98],[-22.41,-48.61],[-18.45,-18.21],[59.33,-18.79],
+  [65.37,-18.37],[71.28,-17.23],[82.62,-13.07],[93.35,-6.92],[108.4,4.78],[123.69,19.03],
+  [128.37,22.71],[96.16,50.8],[93.41,47.01],[80.76,35.02],[72.81,54.21],[77.46,57.77],
+  [78.93,59.69],[80.17,64.32],[78.93,68.95],[77.46,70.87],[73.31,73.26],[70.91,73.58],
+  [61.15,72.29],[57.83,89.33],[39.15,89.33],[36.23,71.55],[23.18,76.96],[19.48,77.45],
+  [15.78,76.96],[12.34,75.53],[9.38,73.27],[7.12,70.31],[4.16,63.17],[7.12,56.03],
+  [12.08,49.56],[7.17,43.17],[6.1,39.17],[6.38,37.1],[11.62,24.44],[-23.74,24.44],
+  [-35.67,63.88],[-9.52,63.88],[-9.52,81.36],[-79.34,81.36]
+]),coll=[],plat=[];
 const facade=civicGlass({seed:960121300,base:[37,89,157],occupancy:.34,rough:.25,metal:.18});
 const {b,lit,glass,wrap}=facade;
 const steel=0x587081,slate=0x395066,ink=0x213548,white=0xf6f6ee,silver=0xaebfce,pearl=0xe2e5e8;
@@ -60,10 +72,13 @@ for(const u of [-68,-54.8,-42.15]){
 // opening on the south and six narrower bays to the west expose its scale.
 const hall=[outline[5],[-29.1,19.27],outline[9],outline[8],outline[7]];
 const base=[outline[5],[-29.1,19.27],outline[9],[-30.53,43.12],[-73.96,44.47]];
-wrap(base,skirt,5.15,1,{pitch:1.46,floor:38});
-coll.push({pts:base,h:5.15});
-cap(hall,4.98,15.93,pearl);
-coll.push({pts:hall,low:4.98,h:16.41});
+// End the glazing at the underside of the projecting hall. A taller
+// pane shares the first strip of the white wall at the north return.
+const soffit=4.98;
+wrap(base,skirt,soffit,1,{pitch:1.46,floor:38});
+coll.push({pts:base,h:soffit});
+cap(hall,soffit,15.93,pearl);
+coll.push({pts:hall,low:soffit,h:16.41});
 flat(b,inset(hall,-.44),15.954,sage);
 parapet(b,hall,15.93,.48,white,{t:.215});
 for(const [a,c] of [[outline[8],outline[7]],[outline[7],outline[5]]]){
@@ -428,9 +443,17 @@ for(let i=0;i<24;i++){
 // south across six steel bents. Keep the original guardhouse to its east.
 const parking=rect(-78.51,-10.35,64.71,80.53);
 const shade=(u,v,d=0)=>[u,3.65-(v-64.71)*.132+d,v];
+// Both materials are double-sided. Separate the dark backing sheet from
+// the soffit below, then close the cut ends along the fall.
+const depth=.14;
 const [nw,ne,se,sw]=parking.map(([u,v])=>shade(u,v));
+const [nw0,ne0,se0,sw0]=parking.map(([u,v])=>shade(u,v,-depth));
 face([nw,sw,se,ne],ink);
-face([nw,ne,se,sw],silver);
+face([nw0,ne0,se0,sw0],silver);
+face([nw0,sw0,sw,nw],pearl);
+face([se0,ne0,ne,se],pearl);
+face([ne0,nw0,nw,ne],pearl);
+face([sw0,se0,se,sw],pearl);
 coll.push({pts:parking,low:1.38,h:3.65,fall:[2.088,15.82]});
 for(let i=0;i<6;i++){
   const u=-75.49+i*12.33;
@@ -467,5 +490,5 @@ const far=[
 await writeOffice({id:'daegu-kogas',name:'한국가스공사 본사',title:'Korea Gas Corporation Headquarters, Daegu',
   gu:'대구 동구',x,z,top,deck,dem:98.03,ry,groundOffset:[...toWorld(48,22.43,ry),0],
   treeOffset:toWorld(48.5,55,ry),treeRadius:39,
-  plan,coll,plat,far,walls:[2,2,0,2,2,1,2,2],radius:139,...facade,glassShadow:true,
+  plan,excludeYards:true,coll,plat,far,walls:[2,2,0,2,2,1,2,2],radius:139,...facade,glassShadow:true,
   notes:'Original model and window maps by scripts/gen-daegu-kogas.mjs. Footprint from OpenStreetMap contributors (ODbL), way 960121300. Heights, facade details and site grading estimated. See audit/regional-landmarks/daegu-kogas.md.'});
