@@ -4,7 +4,12 @@
 // 발견 = 아틀라스 장소(손으로 고른 명소) 전부 + 지방 철도역 중 KTX, 환승역, 버스 정류장 많은 역(평범한 역은 2곳까지) 순으로 도시당 최대 6곳.
 // 사용: node scripts/bake-city-discovery.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
-import { arrivalCentre } from './lib/discovery-centres.mjs';
+
+import { countyBooks } from './city-discovery/counties.mjs';
+import { addHeritageCities, anchorTravelCentres } from './journey/heritage.mjs';
+import { anchorMissingCentres } from './lib/discovery-centres.mjs';
+import { createRailCore } from '../public/journey/rail-core.js';
+import { RAIL_DATA } from '../public/journey/rail-data.js';
 
 const root = new URL('../', import.meta.url);
 const atlas = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', root)));
@@ -36,7 +41,6 @@ const nearestRegion = (lat, lon) => {
 
 // 단일 시군이 명시된 명소는 그 지역만 사용한다. 미등록 군의 명소를 이웃 도시로 잘못 배정하지 않는다.
 // 여러 시군에 걸친 명소만 기존처럼 반경 1.5배 안에서 가장 가까운 지역을 찾는다.
-const missing = new Map();
 for (const [name, sub, kind, lat, lon] of atlas.places) {
   const [sido, ...rest] = sub.split(' ');
   let c;
@@ -45,12 +49,7 @@ for (const [name, sub, kind, lat, lon] of atlas.places) {
     const [r, d] = nearestRegion(lat, lon);
     if (r && d < r.rM * 1.5) c = r.city;
   }
-  const spot = { name: name.split(',')[0].trim(), kind, lat, lon, rank: 0 };
-  if (c) c.spots.push(spot);
-  else if (FULL[sido] && !METRO.has(sido) && rest.length === 1 && /^[가-힣]+[시군]$/.test(rest[0])) {
-    if (!missing.has(sub)) missing.set(sub, []);
-    missing.get(sub).push(spot);
-  }
+  if (c) c.spots.push({ name: name.split(',')[0].trim(), kind, lat, lon, rank: 0 });
 }
 // 역: 지역 반경 안. 노선이 모두 한 광역시 노선(부산 1호선 등)이면 그 광역시 지역 반경 1.5배 안일 때 그 광역시로(시 경계 근처 역이 이웃 시로 새지 않게).
 // 어느 도시든 장소 400 m 안이면 겹침으로 보고 뺌(광명역 KTX 장소와 광명역)
@@ -72,15 +71,6 @@ for (const s of rail.stations) {
   c.spots.push({ name, kind: 'r', lat: s.lat, lon: s.lon, rank: ktx ? 1 : xfer ? 2 : 3, stops: s.stops || 0, dc });
 }
 
-// Resolve only explicit atlas addresses, after railway selection. A new
-// centre must never change a previous station's city or its saved stamp ID.
-for (const [id, spots] of missing) {
-  const [province, district] = id.split(' ');
-  const centre = arrivalCentre(province, FULL[province], district, spots, dM);
-  if (!centre) throw Error('Missing or ambiguous discovery centre for ' + id);
-  cities.set(id, { id, name: short(province, district), full: FULL[province] + ' ' + district, regions: [centre], spots });
-}
-
 const out = [];
 for (const c of cities.values()) {
   // 평범한 역(순위 3)은 도시당 2곳까지: 짧은 목록이 이름 없는 경전철 역으로 차지 않게
@@ -90,25 +80,46 @@ for (const c of cities.values()) {
   const n = c.regions.length, lat = c.regions.reduce((s, r) => s + r[0], 0) / n, lon = c.regions.reduce((s, r) => s + r[1], 0) / n;
   out.push({ id: c.id, name: c.name, full: c.full, lat: r5(lat), lon: r5(lon), regions: c.regions.map(([a, b, k]) => [r5(a), r5(b), k]), spots: spots.map(p => [p.name, p.kind, r5(p.lat), r5(p.lon)]) });
 }
+// Keep the original atlas books untouched. Prefer the curated heritage
+// book, using the county register where it supplies a full three-stop trip.
+// Preserve the verified Sacheon route and Hampyeong's short circuit.
+const county = new Map(countyBooks(root, out, cities, FULL, atlas, dM, r5).map(c => [c.id, c]));
+const legacyCount = out.length;
+addHeritageCities(out, atlas, FULL, dM, MAX_SPOTS);
+for (const city of out.slice(legacyCount)) {
+  const book = county.get(city.id);
+  if (!book) continue;
+  if (city.spots.length < 3 || city.id === '경남 사천시' || city.id === '전남 함평군') {
+    city.spots = book.spots;
+  }
+  county.delete(city.id);
+}
+out.push(...county.values());
+// Preserve the existing city/spot ID and its place in the album. Only
+// re-anchor station records after selection, so a move across the nearest
+// region boundary does not reassign an earned stamp. Leave unrelated
+// landmarks alone even when their labels happen to end in 역.
+const stationPoints = new Map(createRailCore(RAIL_DATA, (a, b) => [a, b], {}).stations.map(({ name, x: la, z: lo }) =>
+  [name.endsWith('역') ? name : name + '역', [la, lo]]));
+for (const city of out) for (const spot of city.spots) {
+  if (spot[1] !== 'r' && spot[1] !== 's') continue;
+  const point = stationPoints.get(spot[0].replace(/ (KTX|SRT)$/, ''));
+  if (!point || dM(spot[2], spot[3], ...point) > 10000) continue;
+  [spot[2], spot[3]] = point;
+}
+anchorTravelCentres(out, dM);
+anchorMissingCentres(out, atlas, FULL, dM);
 out.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-// Avoid repeating property names and single-region centres in the download.
-const rows = out.map(({ id, name, full, lat, lon, regions, spots }) => {
-  const args = [id, name, full, regions, spots];
-  if (regions.length !== 1) args.push([lat, lon]);
-  return '  city(' + args.map(v => JSON.stringify(v)).join(',') + '),';
-});
 const body = `// 자동 생성: node scripts/bake-city-discovery.mjs (손으로 고치지 말 것)
-// 출처: public/data/korea-atlas.json(regions, places), research/nationsim/data/regional_rail.json(역 위치 OSM 근사, ODbL-1.0)
+// 출처: public/data/korea-atlas.json(regions, places), research/nationsim/data/regional_rail.json, rail-data.js(역 위치 OSM 근사, ODbL-1.0, Wikidata CC0)
+// 추가 시군: 국가유산청 국가유산검색 목록, 산림청 보호수, OpenStreetMap contributors (ODbL), Wikidata 시군 기준점(도착 반경은 추정)
 // 도심 보완: 국토교통부, 한국교통안전공단 정류장(15067528, 15106249), 반경 2 km는 추정
 // spots: [이름, 종류(l 명소, p 공원, s 역 명소, a 주거지, r 철도역), 위도, 경도]
-const city = (id, name, full, regions, spots, [lat, lon] = regions[0]) => ({ id, name, full, lat, lon, regions, spots });
-export const CITY_DATA = { version: 1, maxSpots: ${MAX_SPOTS}, cities: [
-${rows.join('\n')}
-] };
+export const CITY_DATA = ${JSON.stringify({ version: 1, maxSpots: MAX_SPOTS, cities: out })};
 `;
 if (process.argv.includes('--check')) {
-  let cur = ''; try { cur = readFileSync(OUT, 'utf8').replaceAll('\r\n', '\n'); } catch {}
+  let cur = ''; try { cur = readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n'); } catch {}
   if (cur !== body) { console.error('city-data.js 가 굽기 결과와 다름: node scripts/bake-city-discovery.mjs'); process.exit(1); }
   console.log(`city-data.js OK (${out.length} cities)`);
 } else {

@@ -47,17 +47,23 @@ for (const [id, [lat, lon]] of seats) {
   const arrival = journey.step(x, z, 21);
   assert.equal(arrival.arrive?.id, id);
   assert(arrival.first);
+  assert.deepEqual(arrival.found, [], 'a town arrival alone must not award a landmark');
   const destinations = places.filter(([, area]) => area === id);
-  assert.equal(city.spots.length, destinations.length);
+  assert.ok(city.spots.length >= destinations.length);
   for (const [label, , kind, a, b] of destinations) {
     const spot = city.spots.find(s => s.name === label);
     const [u, v] = world(a, b);
     assert(Math.hypot(u - spot.x, v - spot.z) < 1, label);
-    assert(onMap(label, kind, spot.x, spot.z), label);
+    assert(onMap(label, kind, spot.x, spot.z) || names.some(([n, k, x, z]) =>
+      k === 'rail' && n === label && Math.hypot(spot.x - x, spot.z - z) <= 26), label);
     assert.equal(journey.cityAt(u, v)?.id, id);
     journey.step(u, v, 22);
     assert(saved.spots[id + '/' + label], label);
     discovered++;
+  }
+  for (const spot of city.spots) {
+    journey.step(spot.x, spot.z, 23);
+    assert(saved.spots[spot.id], spot.id);
   }
 }
 assert.equal(discovered, 8);
@@ -91,7 +97,7 @@ assert.equal(border.cityAt(6000, 0), null);
 assert.equal(border.cityAt(6500, 0), null, 'source order still breaks ties');
 assert.equal(border.cityAt(6501, 0)?.id, 'far');
 
-// Sorting the lookup list by x must not change the source order when two
+// Sorting the lookup list by latitude must not change the source order when two
 // markers are equally close. The first and last markers can both win.
 const ties = createCityCore({ cities: [
   { id: 'east', regions: [], spots: [['e', 'l', 150, 0]] },

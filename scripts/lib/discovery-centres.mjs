@@ -31,3 +31,28 @@ export function arrivalCentre(province, full, district, places, distance, stops 
   if (group.some(s => distance(s.lat, s.lon, lat, lon) > 150)) return null;
   return [lat, lon, 2]; // 2 km around the town centre, never the whole county
 }
+
+// The heritage pass already supplies these cities and their complete stamp
+// lists. Refine only the default government point, after station selection.
+export function anchorMissingCentres(cities, atlas, full, distance) {
+  const known = new Set(atlas.regions.map(([province, district]) =>
+    province + ' ' + district.split(/[\s,]/)[0]));
+  const missing = new Map();
+  for (const [, id, , lat, lon] of atlas.places) {
+    if (known.has(id) || !/^[가-힣]+ [가-힣]+[시군]$/.test(id)) continue;
+    if (!missing.has(id)) missing.set(id, []);
+    missing.get(id).push({ lat, lon });
+  }
+  for (const city of cities) {
+    const places = missing.get(city.id);
+    if (!places || city.regions.length !== 1 || city.regions[0][2] !== 4) continue;
+    const [province, district] = city.id.split(' ');
+    const centre = arrivalCentre(province, full[province], district, places, distance);
+    if (!centre) throw Error('Missing or ambiguous discovery centre for ' + city.id);
+    // A smaller arrival circle must not remove stops from existing tours.
+    city.tourRegion = city.regions[0];
+    city.lat = Math.round(centre[0] * 1e5) / 1e5;
+    city.lon = Math.round(centre[1] * 1e5) / 1e5;
+    city.regions = [[city.lat, city.lon, centre[2]]];
+  }
+}

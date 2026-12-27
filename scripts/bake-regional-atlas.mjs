@@ -1,13 +1,10 @@
 // Run after updating korea/lc_*.bin, the bus stop index or journey data.
-// --journey-only refreshes destination labels and keeps other layers intact.
+// --names-only updates the atlas labels without regenerating ground textures.
 // Land cover: ESA WorldCover 2021. Stops: OSM contributors via Overture.
 import { readFileSync,writeFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import { groundPixels } from '../src/atlas-ground.js';
-import { CITY_DATA } from '../public/journey/city-data.js';
-import { METRO_DATA } from '../public/journey/metro-data.js';
-import { RAIL_DATA } from '../public/journey/rail-data.js';
-import { MARKET_DATA } from '../public/journey/market-data.js';
+import { journeyLabels } from './city-discovery/labels.mjs';
 const read = f => readFileSync('public/'+f);
 const json = f => JSON.parse(read(f+'.json'));
 const atlas = json('data/korea-atlas'), stops = json('data/korea-bus-stops').k;
@@ -18,8 +15,7 @@ const tiles = pairs(atlas.lcTiles);
 const xs = tiles.map(p=>p[0]), zs = tiles.map(p=>p[1]);
 const x0 = Math.min(...xs), z0 = Math.min(...zs), side = 80;
 const width = (Math.max(...xs)-x0+1)*side, height = (Math.max(...zs)-z0+1)*side;
-const journeyOnly = process.argv.includes('--journey-only');
-if (!journeyOnly) {
+if (!process.argv.includes('--names-only')) {
   const { default: sharp } = await import('sharp');
   const pixels = Buffer.alloc(width*height*4);
   for (const [x,z] of tiles) {
@@ -30,29 +26,7 @@ if (!journeyOnly) {
   }
   await sharp(pixels,{raw:{width,height,channels:4}}).webp({quality:83}).toFile('public/data/regional-ground.webp');
 }
-const names = [], {origin:o} = json('chunks/manifest');
-function geo(name,kind,a,b) {
-  names.push([name,kind,Math.round((b-o.lon)*o.kx),Math.round((o.lat-a)*o.kz)]);
-}
-for (const c of CITY_DATA.cities) {
-  geo(c.name,'city',c.lat,c.lon);
-  for (const [name,k,a,b] of c.spots) geo(name,k,a,b);
-}
-if (journeyOnly) {
-  const prior = json('data/regional-names');
-  const split = prior.names.findIndex(([, kind]) => kind === 'rail');
-  if (split < 1 || prior.names.slice(split).some(([, kind]) => kind === 'city')) {
-    throw Error('Unexpected atlas layout. Rebuild the complete regional atlas.');
-  }
-  prior.names = names.concat(prior.names.slice(split));
-  writeFileSync('public/data/regional-names.json', JSON.stringify(prior));
-  console.log(names.length, 'journey labels');
-  process.exit(0);
-}
-for (const [name,a,b] of RAIL_DATA.stations) geo(name,'rail',a,b);
-for (const [name,,a,b] of MARKET_DATA.markets) geo(name,'market',a,b);
-for (const [name,,lines,[x,z]] of METRO_DATA.stations)
-  names.push([name.replace(/역?$/,'역'),'metro',x,z,lines]);
+const names = journeyLabels(json('chunks/manifest').origin);
 const bus = pairs(stops).map(p=>p.join('_'));
 for (const key of bus) for (const [x,z,,,name] of json('korea/bs_'+key)) {
   if (name && name.length <= 13 && /(읍|면|동)(행정복지센터|주민센터|사무소)$|시청$|군청$|터미널$|해수욕장$|항구$|기차역$/.test(name))

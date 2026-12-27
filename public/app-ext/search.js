@@ -1,6 +1,7 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 import { airportRows } from '../airports/search.js';
 import { queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
+import { searchRows } from './search-rows.js';
 export default function make(__lib) {
 const { getSh, fmt, ldJ, svJ, romanizeKo, matchTok, toChoseong, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide, assetUrl } = __lib;
 const _SR = getSh().ui.srch;
@@ -13,19 +14,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const xz = (a, o) => [(o - lon) * kx, -(a - lat) * kz], ll = (x, z) => [lat - z / kz, lon + x / kx];
   const fx = (...v) => v.map(x => x.toFixed(4)) + '', fj = u => fetch(u).then(r => r.json()).catch(() => 0);
   const [rt, inp, ls, ce, nv, kk, t0] = SR.ids.split(',').map(s => doc.getElementById('sw-' + s)), wh = doc.getElementById('where'), ds = rt.dataset;
-  let jp = null, ldI = 0, db = [], seen = new Map(), ex = 0, op = false, tab = 'a', tb = t0, ai = 0, vw = [], nt = 0, rid = 0, nom = [], ct = '';
+  let jp = null, ldI = 0, ex = 0, op = false, tab = 'a', tb = t0, ai = 0, vw = [], nt = 0, rid = 0, nom = [], ct = '';
   const dist = i => Math.hypot(i[3] - pos.x, i[4] - pos.z) / 1e3, esc = s => (s || '').replace(/</g, '&lt;');
-  const pushDb = row => {
-    const key = row.join('|');
-    const existing = seen.get(key);
-    if (existing) {
-      // A later map extension may supply the English name for an existing pin.
-      if (row.en) existing.en = row.en;
-      return;
-    }
-    seen.set(key, row);
-    db.push(row);
-  };
+  const { db, pushDb } = searchRows();
   const add = (n, s, c, a, o) => pushDb([n, s, c, ...xz(a, o)]);
   const stg = v => (v ? svJ(ds.k, v) : ldJ(ds.k, []));
   function remember(i, angle) {
@@ -192,12 +183,51 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!e && q[1]) for (const place of nom) appendUnique(vw, place);
     if (ai >= vw.length) ai = 0;
     const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${enN(j[0])}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
-    ls.innerHTML = (q || tab !== 'a' ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '수도권, 전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>' + (hereNorth() ? '<button data-tour=gallery>입체 전시</button>' : '')))
+    ls.innerHTML = (q || tab !== 'a' ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '수도권, 전국', ' class=kr', '<button data-region=menu>지역 탐색</button>') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>' + (hereNorth() ? '<button data-tour=gallery>입체 전시</button>' : '')))
       + (e && !e.ok ? `<div><b>${ds.oob}</b></div>`
         : vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
     previewRow(vw[ai]);
     return e;
   };
+  let regionRequest;
+  function leaveRegion() {
+    regionRequest?.abort();
+    regionRequest = null;
+  }
+  async function region(action, typing = false) {
+    const previous = guide?.retryBase ?? guide;
+    leaveRegion();
+    clearTimeout(nt);
+    ++rid;
+    ai = 0;
+    ls.scrollTop = 0;
+    if (action === 'close') {
+      guide = null;
+      draw();
+      inp.focus();
+      return;
+    }
+    const request = regionRequest = new AbortController();
+    const query = inp.value.trim();
+    const pending = guide = { rows: [], head: '<nav class=kr><button data-region=close>뒤로</button><b role=status>명소 목록을 불러오는 중입니다.</b></nav>' };
+    draw();
+    try {
+      if (typing && query) await new Promise(resolve => setTimeout(resolve, 240));
+      if (request.signal.aborted) return;
+      const mod = await import('./regional/guide.js');
+      if (request.signal.aborted) return;
+      const result = await mod.regionalGuide(action, {
+        query, pos: { x: pos.x, z: pos.z }, romanize: romanizeKo, signal: request.signal, previous, enN, assetUrl
+      });
+      if (guide !== pending || request.signal.aborted) return;
+      guide = result;
+    } catch {
+      if (guide !== pending || request.signal.aborted) return;
+      guide = { rows: [], retry: action, retryBase: previous, head: '<nav class=kr><button data-region=close>뒤로</button><b role=alert>명소 목록을 불러오지 못했습니다.</b><button data-region=retry>다시 시도</button></nav>' };
+    }
+    draw();
+    if (!typing) ls.querySelector?.('[data-region^="district:"],[data-region^="access:"],[data-region=menu],[data-region=mountain],[data-region=retry]')?.focus({ preventScroll: true });
+  }
   async function tour(action) {
     ai=0;
     ls.scrollTop=0;
@@ -228,6 +258,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     ls.querySelector?.('[aria-pressed=true],[data-tour=open]')?.focus({preventScroll:true});
   }
   const upd = () => {
+    if (regionRequest) return region('names', true);
     guide=null;
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
@@ -244,6 +275,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!on && op) opener?.focus?.({ preventScroll: true });
     pick?.(null);
     pick = select;
+    if (!on && regionRequest) { vw = []; ls.innerHTML = ''; }
+    leaveRegion();
     guide=null;
     op = !!on; rt.className = op ? (pick ? 'open picking' : 'open') : ''; if (!op) return;
     init(); doc.exitPointerLock();
@@ -284,9 +317,10 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   rt.onclick = e => {
     const b = e.target.closest('button'), d = b?.dataset, q = d?.n ? NORTH_JUMPS[d.n] : d?.k ? KOREA_QUICK_JUMPS[d.k] : d?.q && QUICK_JUMPS[d.q];
+    if (d?.region) return region(d.region === 'retry' ? guide.retry : d.region);
     if (d?.tour) return tour(d.tour);
     if (d?.t) {
-      guide = null; ai = 0; selectTab(b);
+      leaveRegion(); guide = null; ai = 0; selectTab(b);
       draw(); ls.scrollTop = 0; inp.focus();
     }
     else if (d?.i) choose(vw[d.i]);
