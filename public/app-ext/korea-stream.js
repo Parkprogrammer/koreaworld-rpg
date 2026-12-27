@@ -37,7 +37,7 @@ export function underSapgyoDeck(pts) {
 // The skyline samples up to 17 km from the camera. Leave 24 km on each
 // side, including whole tiles across the boundary. Only a long move can
 // separate the old and new views enough to justify dropping warm sources.
-export function regionalSourceSweep(project, dem, vectors, macros) {
+export function regionalSourceSweep(project, dem, vectors, macros, empty) {
   let x, z, due = Infinity, follow = false;
   return (pos, loaded, now) => {
     if (x === undefined) { x = pos.x; z = pos.z; return; }
@@ -69,7 +69,7 @@ export function regionalSourceSweep(project, dem, vectors, macros) {
       const [zoom, i, j] = key.split('/').map(Number);
       if (outside(maps, i, j, 2 ** (14 - zoom))) dem.delete(key);
     }
-    vectors.prune?.(key => outside(maps, ...key.split('_').map(Number), 1));
+    vectors.prune?.((key, tile) => tile !== empty && outside(maps, ...key.split('_').map(Number), 1));
     const far = key => outside(bounds, ...key.split('_').map(Number), 16000);
     for (const files of macros) files.prune?.(far);
   };
@@ -1284,7 +1284,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   const sweep = regionalSourceSweep((x, z) => {
     const [la, lo] = toLL(x, z);
     return [l2x(lo, 14), l2y(la, 14)];
-  }, demC, vectorMap, [buildingFiles, roadFiles, coverFiles, schoolFiles, shopFiles, crossingPack]);
+  }, demC, vectorMap, [buildingFiles, roadFiles, coverFiles, schoolFiles, shopFiles, crossingPack], emptyMap);
   function vectorSource() {
     // [BLDG-B] nameRev: count of loaded tiles that brought road names; src/traffic/index.js re-picks the regional signal plates when it
     // changes (a plate placed before its tile loaded stayed hidden: gpu-a shots-1213-x, 0 OSM-named plates in the browser)

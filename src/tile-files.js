@@ -50,7 +50,7 @@ export function tileFiles(limit, read) {
   // Forget decoded source data only. Do not cancel shared requests or
   // reset a missing tile's retry clock when a view leaves the area.
   get.prune = outside => {
-    for (const [key, entry] of cache) if (entry.rows && outside(key)) cache.delete(key);
+    for (const [key, entry] of cache) if (entry.rows && outside(key, entry.rows)) cache.delete(key);
   };
   return get;
 }

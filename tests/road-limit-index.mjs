@@ -21,6 +21,18 @@ assert.equal(index.nearest([{ pts: [], vl: 20 }], 0, 0), null);
 const one = { pts: [8, 9, 8, 9], vl: 30 };
 assert.equal(index.nearest([one], 8, 9), one);
 
+const long = { pts: [0, 0, 140, 0, -480, 540], vl: 25 };
+const stretch = [long];
+assert.equal(index.nearest(stretch, 110, -29), long);
+assert.equal(index.nearest(stretch, -480, 569), long);
+assert.equal(index.nearest(stretch, 110, -30), null);
+for (let i = 0; i <= 100; i++) {
+  const x = 140 - 6.2 * i, z = 5.4 * i;
+  for (const [dx, dz] of [[0, 29], [-29, 0], [19, 22]]) {
+    assert.equal(index.nearest(stretch, x + dx, z + dz), long);
+  }
+}
+
 // Repeated regional replacements have identical counts but different
 // positions. Exercise both segments and nearby cells in each region.
 for (let round = 0; round < 20; round++) {

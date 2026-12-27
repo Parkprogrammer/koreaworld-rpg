@@ -1,8 +1,15 @@
 // The regional graph replaces the suffix of edges in place. A rebuild may
 // have exactly the old length. A weak identity check at the tail catches it
 // without holding any part of the retired road network through the badge.
-const cell = n => Math.floor(n / 40);
+const cell = n => Math.floor(n / 128);
 const key = (x, z) => x * 65536 + z;
+
+// Midpoint samples every 192 m leave at most 96 m of error per axis.
+// Any point within 30 m is in the same or a neighbouring 128 m cell.
+function spans(p, j) {
+  const d = Math.max(Math.abs(p[j + 2] - p[j]), Math.abs(p[j + 3] - p[j + 1]));
+  return Number.isFinite(d) ? Math.max(1, Math.ceil(d / 192)) : 0;
+}
 
 export function createLimitIndex() {
   let length = -1, identity;
@@ -14,7 +21,9 @@ export function createLimitIndex() {
     identity = new WeakSet([edges]);
     if (length) identity.add(edges[length - 1]);
     let size = 0;
-    for (const e of edges) if (e.vl && !e.ys && e.pts.length >= 4) size += (e.pts.length >> 1) - 1;
+    for (const e of edges) if (e.vl && !e.ys) {
+      for (let j = 0; j + 3 < e.pts.length; j += 2) size += spans(e.pts, j);
+    }
     // One-based offsets, with zero marking the end of a cell's chain.
     // Reuse the buffer between similarly sized regions.
     const need = 1 + 3 * size;
@@ -26,12 +35,21 @@ export function createLimitIndex() {
       if (!e.vl || e.ys) continue;
       const p = e.pts;
       for (let j = (p.length & ~1) - 4; j >= 0; j -= 2) {
-        const k = key(cell(p[j]), cell(p[j + 1]));
-        rows[next] = id;
-        rows[next + 1] = j;
-        rows[next + 2] = heads.get(k) || 0;
-        heads.set(k, next);
-        next += 3;
+        const count = spans(p, j);
+        let previous;
+        for (let s = 0; s < count; s++) {
+          const f = (s + .5) / count;
+          const x = p[j] + (p[j + 2] - p[j]) * f;
+          const z = p[j + 1] + (p[j + 3] - p[j + 1]) * f;
+          const k = key(cell(x), cell(z));
+          if (previous === k) continue;
+          previous = k;
+          rows[next] = id;
+          rows[next + 1] = j;
+          rows[next + 2] = heads.get(k) || 0;
+          heads.set(k, next);
+          next += 3;
+        }
       }
     }
   }
