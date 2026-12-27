@@ -55,23 +55,29 @@ try {
       for (const tx of order) {
         const tile = decodeTerrainTile(await kr.buildTerrain(tx,190,undefined,fast), true);
         const lake = kr.getLakeData(tx,190);
-        assert.ok(lake?.idx.length > 0);
+        const sample = (x,z) => Math.round((x - tile.x0) / tile.cell) + tile.n * Math.round((z - tile.z0) / tile.cell);
+        const seam = sample(13000, 190600);
+        assert.equal(tile.cover[seam], 3);
+        levels.push(tile.heights[seam]);
+        if (tx === 13) {
+          assert.equal(lake, null, 'the east bank must not allocate another water mesh');
+          continue;
+        }
+        assert.ok(lake?.idx.length > 0 && lake.idx.length / 3 < 200);
         const y = lake.pos[1];
         assert.ok(y > 20 && y < 40);
         for (let i = 0; i < lake.pos.length; i += 3) {
           assert.equal(lake.pos[i+1], y);
-          assert.ok(lake.pos[i] >= 1000*tx && lake.pos[i] <= 1000*(tx+1));
+          assert.ok(lake.pos[i] >= 12000 && lake.pos[i] < 13002);
         }
-        levels.push(y);
-        assert.ok(wet(lake, tx === 13 ? 13000.45 : 12999, 190600));
-        if (tx === 12) {
-          assert.ok(wet(lake, 12710, 190546));
-          assert.ok(!wet(lake, 12824, 190546));
-          assert.ok(!wet(lake, 12938, 190582));
-          const q = Math.round((12710 - tile.x0) / tile.cell) + tile.n * Math.round((190546 - tile.z0) / tile.cell);
-          assert.equal(tile.cover[q], 3);
-          assert.ok(tile.heights[q] < y - .9);
-        }
+        assert.ok(wet(lake, 13000.45, 190600) && wet(lake, 12999, 190600));
+        assert.ok(wet(lake, 12710, 190546));
+        assert.ok(!wet(lake, 12824, 190546));
+        assert.ok(!wet(lake, 12938, 190582));
+        const q = sample(12710,190546);
+        assert.equal(tile.cover[q], 3);
+        assert.ok(tile.heights[q] < y - .9);
+        assert.ok(tile.heights[seam] < y - .9);
       }
     }
   }

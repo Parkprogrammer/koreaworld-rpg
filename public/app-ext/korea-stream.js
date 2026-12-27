@@ -1814,7 +1814,11 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       for (const w of m.w) {
         const ly = lakeLvl.get(w);
         if (ly === undefined || !ovl(w, cx0, cz0, cx1, cz1)) continue;
-        triangulateLakePoly(w.o, w.h, ly, clip, lPos, lIdx);
+        // Both terrain tiles need a bed. Let the western one draw the
+        // whole small pond, including its 1.7 m tip beyond the tile edge.
+        if (w.wholePond && w.x0 < tx0) continue;
+        const bounds = w.wholePond ? [cx0, cz0, m.x1, cz1] : clip;
+        triangulateLakePoly(w.o, w.h, ly, bounds, lPos, lIdx);
       }
     }
     await brk();
