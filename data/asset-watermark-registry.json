@@ -17901,16 +17901,16 @@
     {
       "path": "models/heroes/civic-jeju-office.glb",
       "watermarkId": "models/heroes/civic-jeju-office.glb",
-      "sha256": "98c2f8c1d59bb3afb7d0d427144e727a9029c220df6742ac300b94add2aaf5df",
+      "sha256": "b581b6ca665f1bb31f86efc4a5b41dcbbc64a472c6e1b713bb4749f33706620b",
       "bytes": 501792,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1361,
-      "matchedBits": 1333,
-      "matchRate": 0.979427,
-      "zScore": 35.3738,
+      "geomBits": 1359,
+      "matchedBits": 1331,
+      "matchRate": 0.979397,
+      "zScore": 35.3455,
       "tris": 9570,
       "quantTransforms": [
         {

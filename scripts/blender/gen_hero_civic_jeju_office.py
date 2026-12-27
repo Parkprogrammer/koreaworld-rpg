@@ -295,14 +295,17 @@ def south_wall():
     a,b=-17.8,25.6
     back(IVORY,-20.3,28.1,0,edge,-23.95)
     back(ROCK,-20.3,28.1,0,BASE+1.38,-23.99)
-    for p,q in [(-20.3,a),(b,28.1)]:
+    # Butt the end walls against the piers. Overlapping their front
+    # faces leaves two black seams in the view from the south car park.
+    half=.302
+    for p,q in [(-20.3,a-half),(b+half,28.1)]:
         for _,l,h in bays(0,edge,3):
             box(ROCK,p,q,l,h,-24.5,-23.93,omit='ftd')
     for i in range(15):
         x=a+(b-a)*i/14
         low=BASE+4 if abs(x-3.9)<4 else 0
         for _,l,h in bays(low,edge,2):
-            box(PIER,x-.302,x+.302,l,h,-24.5,-23.93,omit='ftd')
+            box(PIER,x-half,x+half,l,h,-24.5,-23.93,omit='ftd')
         box(IVORY,x-.39,x+.39,edge-.24,edge,-24.86,-23.98,True,omit='ft')
     for i,p,q in bays(a,b,14):
         u,v=p+.37,q-.37
