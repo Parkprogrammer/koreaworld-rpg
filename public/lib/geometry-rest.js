@@ -196,13 +196,21 @@ function load(a) {
   r.laid = false;
   return r.loading ||= r.read().then(data => {
     stats.loads++;
-    if (r.form) r.sum = sum(data); // exact again, no longer the rounded numbers from the card
-    if (a._r !== r) return;
-    if (a._a === null) { awake(r); r.weak = null; a._a = data; r.at = performance.now(); queue.add(a); plan(1000); }
-    else if (r.hole === a._a) {
+    // A tile can leave or receive a new array during the disk read.
+    // Each reader owns its slice, never the rest of the file.
+    if (r.dead || a._r !== r) { data.buffer.transfer?.(0); return; }
+    if (r.form) r.sum = sum(data);
+    if (a._a === null) {
+      // Only the renderer owns this copy until a caller reads .array.
+      // wake() then gives that caller the original, as with take().
+      awake(r); r.weak = null; r.mine = data; r.at = performance.now(); queue.add(a); plan(1000);
+      return;
+    }
+    if (r.hole === a._a) {
       r.hole.set(data); a.version++; r.version = a.version;
       r.life = -1; // the card has the stand-in until the next draw: no rest before that, or the stand-in would be read back as the real one
     }
+    data.buffer.transfer?.(0);
   }).catch(e => console.warn('Shape not restored', e)).finally(() => { r.loading = r.hole = null; r.wakes = 0; });
 }
 
@@ -232,7 +240,7 @@ function discard(g) {
     if (a?.isInterleavedBufferAttribute) a = a.data;
     if (!a || !('_a' in a)) continue;
     const r = a._r, x = r?.mine || a._a || r?.weak?.deref();
-    if (r) { r.dead = true; r.mine = null; r.weak = null; queue.delete(a); }
+    if (r) { r.dead = true; awake(r); r.mine = null; r.weak = null; queue.delete(a); }
     a._own = null;
     if (x?.buffer instanceof ArrayBuffer && x.byteLength && x.byteLength === x.buffer.byteLength) x.buffer.transfer?.(0);
   }
