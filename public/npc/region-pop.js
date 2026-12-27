@@ -41,18 +41,27 @@ function tileAges(idx) {
 
 // g = korea-gov.json, n = economy/national.json, d = korea-demography.json, idx = npc/korea-capacity.json(선택)
 export function buildKR(g, n, d, idx = null) {
-  const pv = d.provinces, pr = d.scenarios?.baseline?.prov || [], s0 = pv.indexOf('서울');
+  const pv = d.provinces, s0 = pv.indexOf('서울');
+  // Only the first projection year is used. Do not keep every scenario
+  // series reachable from the role-mix closure for the reader's lifetime.
+  const pr = (d.scenarios?.baseline?.prov || []).map(a => a && ({
+    young: a.share0to14?.[0], senior: a.share65?.[0],
+  }));
   const jr = n.gus.map((_, k) => { let e = 0; for (let s = 0; s < n.sectors.length; s++) e += n.E0[k * n.sectors.length + s]; return e / Math.max(1, n.gu[k].residents); });
   const units = g.units.map(u => {
     const prov = provOf(u), pi = pv.indexOf(prov), ni = n.gus.indexOf(prov);
-    return { ...u, prov, pi, jr: jr[ni] || 0.5, sig: Math.min(12, Math.max(1.2, Math.sqrt(u.area / Math.PI) * 0.5)) };
+    // These records also cross the worker boundary in region.near.
+    // Facility inventories and budgets belong to the government layer.
+    const { short, name, lat, lon, pop } = u;
+    return { short, name, lat, lon, pop, prov, pi, jr: jr[ni] || 0.5,
+      sig: Math.min(12, Math.max(1.2, Math.sqrt(u.area / Math.PI) * 0.5)) };
   });
   const ages = tileAges(idx);
   const mixOf = (pi, total, covered, young, senior) => {
     const a = pr[pi], b = pr[s0];
     const relative = (local, base) => Number.isFinite(local) && base > 0 ? local / base : 1;
-    let kid = relative(a?.share0to14?.[0], b?.share0to14?.[0]);
-    let old = relative(a?.share65?.[0], b?.share65?.[0]);
+    let kid = relative(a?.young, b?.young);
+    let old = relative(a?.senior, b?.senior);
     if (ages && covered > 0) {
       // Each confirmed share and the coverage weight are stored in 255ths.
       const share = covered / (255 * total);
