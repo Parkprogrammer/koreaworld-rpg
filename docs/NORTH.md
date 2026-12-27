@@ -503,6 +503,20 @@ Search for **Gardens south of Chongjin Youth Park**. Follow either of the two pa
 
 [Overhead views and maps](NORTH_PHOTOS.md#chongjin-walk) show the axes of the paths, five long plots and a round garden. The search entry is a description. The colours of the flowers and paving, the furniture and the lights are estimates.
 
+### 청진청년공원 호수 / Chongjin Youth Park Lake
+
+**청진청년공원 호수**를 찾으면 호수 안쪽 정자 앞으로 이어지는 다리에 닿는다. 흰 난간을 따라 들어가면 기둥 사이에 긴 의자가 놓여 있다. 고개를 들면 처마의 서까래와 천장에 그린 꽃무늬가 보인다. 동쪽으로는 긴 지붕 아래 붉은 벤치를 둔 섬이 있고 서쪽으로는 다리 두 개로 이어진 섬 두 곳이 있다.
+
+[사진과 지도](NORTH_PHOTOS.md#chongjin-lake)에서 호수와 섬의 윤곽, 다리와 지붕의 위치를 잡았다. 정자와 난간은 1985년 화보에 보이는 형태를 바탕으로 그렸다. 지금도 같은 모습인지는 알 수 없다. 섬의 쉼터, 수심, 높이, 경사와 식재는 추정이다.
+
+Search for **Chongjin Youth Park Lake** to face the footbridge to the pavilion. Follow the white rail to the benches between its posts. Look up for the painted rafters and ceiling flowers. A second bridge leads to red benches under a long roof on the eastern island. Two more connect the western islands to the bank and to each other.
+
+[Maps and photographs](NORTH_PHOTOS.md#chongjin-lake) place the water, islands, crossings and pavilion. A 1985 photograph informed the architecture and railing. Their present appearance is uncertain. The island seating area, water depth, levels, slopes and planting are estimates.
+
+북서쪽 진입로가 모래색 길을 비스듬히 가로지른다. 안장을 걸어 둔 가로대 옆에 낮은 발판이 있다. 흰 난간이 끊긴 자리로 들어가 동쪽으로 한 바퀴 돌면 서쪽에서 극장 담장과 섬 사이로 길이 좁아진다. 이 길은 청진청년공원 호수 둘레에 낸 **승마 주로**다. 도로의 경계석부터 길 양쪽의 잔디, 물가의 난간까지 그렸다. [주로를 담은 사진 두 장](NORTH_PHOTOS.md#chongjin-track)을 바탕으로 폭 8m, 둘레 약 1.27km로 잡았다. 굽이와 통로의 정확한 위치, 흙의 질감과 난간, 입구의 승마용품은 추정이다.
+
+The northwest entrance crosses a sandy path at an angle. Look for the mounting steps beside a saddle on a rail. Enter through the break in the white rail. Eastwards around the lake the path curves back to run between the theatre grounds and the western islands. This is the **riding track** around Chongjin Youth Park Lake. [Two overhead photographs](NORTH_PHOTOS.md#chongjin-track) place the course at about 8 m wide and 1.27 km around. The precise curves and openings, grass verges, sand, bankside rail and tack are estimates.
+
 ### 청진해수욕장 / Chongjin Beach
 
 **청진해수욕장**에서는 청년공원 호수와 바다 사이의 길로 나온다. 지붕을 얹은 쉼터의 긴 의자 너머로 해안 산책로가 보인다. 네 갈래 진입로를 따라 모래사장으로 내려가면 6월부터 8월까지 그늘막 사이로 튜브, 돗자리와 얼음상자가 놓인다. 바다 쪽으로 난 길과 모래밭을 가로지르는 길은 계속 열려 있다.
@@ -838,6 +852,50 @@ With `--compare-tiles`, verification uses the game decoders to check all pages a
 At **Inpung Health Complex, Kanggye**, step through the break in the white railing and follow the planting beds to the ten steps. From the landing, look either way for the two small projecting pavilions. Follow the path around the wings or come back in the evening when light picks out the tiles above the gilt lettering.
 
 The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors can walk as far as the entrance doors. The backs of the wings, their connections, the heights and the dimensions of the stairs are estimates.
+
+### 삼지연 청봉거리 / Chongbong Street, Samjiyon
+
+**삼지연 청봉거리**를 검색하면 다리 동쪽 보도에 선다. 동쪽을 보고 왼편을 올려다보면 짙은 창 사이로 층마다 흰 띠가 보이고 그 위를 큰 곡선이 가로지른다. 가까운 10층 집에는 두 줄의 창 위로 작은 아치가 있다. 길 건너 13층 집에는 나란히 선 발코니가 있다.
+
+[거리와 준공 사진](NORTH_PHOTOS.md#chongbong)을 참고했다. 식당은 기존 업종 표시를 유지했다. 외관만 볼 수 있다.
+
+Search **Chongbong Street, Samjiyon** for the south pavement beyond the bridge. Looking east, find the white curve crossing the horizontal bands on the taller block to the left. Walk towards the smaller arch above two columns of windows. Across the road, two banks of balconies face the street.
+
+The [street and opening photographs](NORTH_PHOTOS.md#chongbong) informed the exteriors. The existing restaurant sign remains. The interiors are closed.
+
+### 중평 농장마을 / Jungphyong Farm Village
+
+**중평 농장마을**을 검색하면 녹색 지붕이 두 채 이어지는 골목에 선다. 현관 위의 세 환기구와 양쪽에 한 층씩 포개진 발코니를 올려다볼 수 있다. 골목 안쪽에는 붉은 지붕 네 채가 있다. 서쪽 원형 건물은 하얀 아치가 끊어지는 자리에서 푸른 지붕의 이음새가 보인다.
+
+[화보와 위성 영상](NORTH_PHOTOS.md#jungphyong-village)을 바탕으로 외관을 그렸다. 집 안은 들어갈 수 없다. 원형 건물의 용도와 간판 글자는 확인하지 못했다.
+
+Search **Jungphyong Farm Village** to start by two green roofs near the north end of the lane. Look above the timber double doors for the vents in the gable. Stacked balconies flank each stairwell. Four red roofs stand farther south. Follow the lane west to the circular building with white arches.
+
+The [village photographs](NORTH_PHOTOS.md#jungphyong-village) show the exteriors. The interiors are closed. The purpose of the round building and the lettering over its windows remain unclear.
+
+하얀 난간이 낮게 둘러선 두 현관 사이에 포장길이 이어진다. 집 앞길 건너 원형 건물 북쪽으로 가면 네 갈래 오솔길이 흰 그늘막으로 모인다. 바닥에는 지붕의 살 사이로 햇빛이 비치고, 기둥 안쪽을 따라 나무 의자가 둥글게 놓여 있다.
+
+A paved path connects the two front doors through gaps in the low white railings. Across the lane, north of the round building, four paths meet under the open roof of a white pergola. Sunlight comes through the slats onto curved wooden benches.
+
+### 중평과 련포의 온실 / The greenhouses at Jungphyong and Ryonpho
+
+**중평남새온실농장**을 검색하면 함경북도 경성군의 흰 작업실 앞에 선다. 녹색 미닫이문 옆으로 돌아가면 낮은 아치들이 줄지어 있다. 옆길을 따라 걸으면 기둥 사이로 피복을 말아 올린 선과 빗물받이가 이어진다. **련포온실농장**에서는 푸른색 문과 창틀을 단 함경남도 함주군의 작업실을 찾을 수 있다.
+
+[온실 사진과 지도](NORTH_PHOTOS.md#glasshouses)를 대조해 중평 19동과 련포 18동의 큰 지붕을 각각 25칸으로 나눴다. 작업실의 용도, 높이와 마감, 칸 수는 추정이다. 외관만 구현했다.
+
+Search **Jungphyong Vegetable Greenhouse Farm** and walk past the green doors to see a row of arches. Follow the long side to the last pair of braces under the gutter. **Ryonpho Greenhouse Farm** opens on a blue entrance across the lane from the next range.
+
+The [photographs and maps](NORTH_PHOTOS.md#glasshouses) show broad production halls with rows of shallow arches. Each of the 19 large halls at Jungphyong and 18 at Ryonpho has 25 spans in the game. The span count, use of the attached buildings as workrooms, heights and finishes are estimates. Only the exteriors are modelled.
+
+### 사리원 미곡농장 / Migok Farm in Sariwon
+
+**미곡농장**을 찾으면 사리원 평야를 향해 난 흙길이 나온다. 길 양옆의 화분 사이로 들어가면 논둑에 자전거가 서 있다. 서쪽으로 두 갈래 논둑길을 지나면 길 왼쪽으로 좁은 물길이 나란히 달린다. 수문 옆에서 논 쪽으로 건너갈 수 있다.
+
+[미곡리 농장 사진과 논밭 구획](NORTH_PHOTOS.md#migok)을 참고했다. 한국 시각으로 5월과 6월에는 물을 댄 논과 모, 7월과 8월에는 푸른 벼, 9월에는 누런 이삭, 10월에는 볏단이 보인다. 가을에는 입구에 노란 국화가 피고 가을걷이 표어가 걸린다. 입구의 위치와 물길의 구조, 작물 배치와 농사 달력은 추정이다.
+
+Search for **Migok Farm** to face west across the Sariwon plain. Walk between the two planters and past the bicycle by the paddy. After the first two cross paths, an irrigation channel follows the lane on the left. Cross beside the sluices to reach the fields.
+
+[Photographs from Migok and field boundaries](NORTH_PHOTOS.md#migok) inform the scene. In Korean time, the rice plots show flooded rows of seedlings in May and June, green rice in July and August, gold ears in September and sheaves in October. Chrysanthemums and a harvest sign mark the entrance in autumn. The entrance position, hydraulic details, crop layout and calendar are estimates.
 
 ### 고산과수종합농장 / Kosan Combined Fruit Farm
 

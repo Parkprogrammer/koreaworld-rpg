@@ -31,6 +31,7 @@ import { roomLayer, useRooms } from './window-interior.js';
 import { lotGrid, lots } from './lot-grid.js';
 import { wallMap, layWalls } from './wall-map.js';
 import { work } from './frame-work.js';
+import { onTrack } from './track-index.js';
 import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates, eveningFill } from './surface-highlights.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
@@ -150,8 +151,8 @@ export function chunkTask(manifest, region, tx, tz, job, source=job.buffer) {
   job.walls = region?.north?.walls(tx,tz);
   // One field for the structures handed over with a chunk: a rail truss in the north, else the tunnels under this
   // chunk (public/structs/korea-tunnels.js). The two never share one.
-  const bores = region?.boresOf?.(tx,tz), decks = region?.decksOf?.(tx,tz); // public/structs/deck-survey
-  job.crossing = region?.north?.crossing?.(tx,tz) ?? (bores?.length || decks ? {bores, decks} : undefined);
+  const bores = region?.boresOf?.(tx,tz), decks = region?.decksOf?.(tx,tz), walks = region?.walksOf?.(tx,tz); // public/structs/deck-survey, footways
+  job.crossing = region?.north?.crossing?.(tx,tz) ?? (bores?.length || decks || walks ? {bores, decks, walks} : undefined);
   return job;
 }
 
@@ -748,6 +749,7 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
       }
       col[k] = r / c; col[k + 1] = g / c; col[k + 2] = b / c;
     }
+    spent(c0);
   }
   const idx = new Uint16Array(stp * stp * 6); fillGridIdx(idx, stp, stp, (i, j) => quadFlip(H, CV, (j + halo) * n + i + halo, n));
   const cb = isSeoul && cgcBBox();
@@ -1011,18 +1013,45 @@ const bcKeep = (G, list, from = 0) => {
   for (let i = from; i < list.length; i++) { G.s[i] = list[i]; bcAt(list[i], G.c, i * 4); }
   G.s.length = list.length;
 };
+// Compact a private copy or a cell in order. Owners can still hold the previous extra list.
+const bcDrop = (a, gone) => {
+  let n = 0;
+  for (let i = 0; i < a.length; i++) if (i in a && !gone.has(a[i])) {
+    if (n !== i) a[n] = a[i];
+    n++;
+  }
+  a.length = n;
+  return a;
+};
 const bcSync = (G, list) => {
-  const { s, c, m } = G, n = s.length, gone = [];
+  const { s, c, m } = G, n = s.length, gone = [], limit = Mx(600, n >> 5);
   let j = 0;
   for (let i = 0; i < n; i++) {
-    if (s[i] !== list[j]) { if (gone.push(i) > 600) return false; continue; }
+    if (s[i] !== list[j]) { if (gone.push(i) > limit) return false; continue; }
     bcAt(s[i], _c4, 0); const o = i * 4;
     if (_c4[0] !== c[o] || _c4[1] !== c[o + 1] || _c4[2] !== c[o + 2] || _c4[3] !== c[o + 3]) return false;
     j++;
   }
+  // An entire elevated line can lose over 750 boxes at once, a small fraction of a city grid.
+  // Sweep each affected bucket once. A direct splice may retain one occurrence
+  // of a repeated box, in which case an identity set cannot select the right one.
+  const bulk = gone.length > 600 ? new Set(gone.map(i => s[i])) : null, seen = bulk && new Set();
+  if (bulk) for (let q = 0; q < j; q++) if (bulk.has(list[q])) return false;
   for (const i of gone) for (let x = c[i * 4]; x <= c[i * 4 + 1]; x++) for (let z = c[i * 4 + 2]; z <= c[i * 4 + 3]; z++) {
-    const a = m.get(bcK(x, z)), k = a ? a.indexOf(s[i]) : -1;
-    if (k >= 0) a.splice(k, 1);
+    const key = bcK(x, z), a = m.get(key);
+    if (!a) continue;
+    if (bulk) {
+      if (seen.has(a)) continue;
+      if (bcDrop(a, bulk).length) seen.add(a); else m.delete(key);
+    } else {
+      const k = a.indexOf(s[i]);
+      // A later duplicate may have disappeared while the earlier occurrence stayed.
+      if (k >= 0 && a.indexOf(s[i], k + 1) >= 0 && list.includes(s[i])) return false;
+      if (k >= 0) {
+        a.splice(k, 1);
+        if (!a.length) m.delete(key);
+      }
+    }
   }
   for (let q = j; q < list.length; q++) bcPut(m, list[q]);
   bcKeep(G, list, gone[0] ?? n);
@@ -1182,6 +1211,12 @@ export class ChunkCollider {
     const tx = Mf(x / CHUNK_SIZE), tz = Mf(z / CHUNK_SIZE), out = [];
     for (let i = 0; i < 9; i++) { const w = this._p.get(cKey(tx + i % 3 - 1, tz + Mf(i / 3) - 1))?.words; if (w) out.push(w); }
     return out;
+  }
+  // A cycle track drawn in the pavement here, by up to 1 m of pad. The road it belongs to may start in a neighbouring chunk.
+  onTrack(x, z, pad) {
+    const tx = Mf(x / CHUNK_SIZE), tz = Mf(z / CHUNK_SIZE);
+    for (let i = 0; i < 9; i++) { const rows = this._p.get(cKey(tx + i % 3 - 1, tz + Mf(i / 3) - 1))?.tracks; if (rows && onTrack(rows, x, z, pad)) return true; }
+    return false;
   }
   // 도로 충돌 격자는 처음 물을 때 청크 하나를 통째로 만들어 수십 ms 걸렸다. 붙은 청크부터 프레임마다 조금씩(warm) 미리 만들고,
   // 다 안 된 청크를 물으면 이어서 끝까지 만든다(결과 같음)
@@ -1469,8 +1504,14 @@ export class ChunkCollider {
   removeExtra(list) {
     const gone = new Set(list);
     const old = this.extra, grid = this._bg.get(old);
-    this.extra = old.filter(b => !gone.has(b));
-    if (grid) this._bg.set(this.extra, grid);
+    this.extra = bcDrop(old.slice(), gone);
+    // Short lists bypass the grid and would otherwise retain all of its previous boxes.
+    if (grid && this.extra.length >= 48) {
+      // Transfer ownership. An async replacement can restore the old length and both end references.
+      this._bg.delete(old);
+      if (this.extra.length !== old.length) grid.f = null;
+      this._bg.set(this.extra, grid);
+    }
     if (gone.has(this.lastRoof)) this.lastRoof = null;
   }
   // 건물 목록(청크별, extra)이 크면 32m 칸 격자(상자 + 8m)로 나눠 p가 든 칸의 건물만 본다(목록 순서 유지, 길이나 처음,끝 항목이 바뀌면 다시 만든다, 반경 3m 넘으면 전체)
@@ -2263,7 +2304,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     return roads.length ? {
       roads, blds, cx: px, cz: pz, R, heightAt, coverAt,
-      inTrafficLane: (x, z, y, median) => collider.inTrafficLane(x, z, y, median),
+      inTrafficLane: (x, z, y, median) => collider.inTrafficLane(x, z, y, median) || !!krMod?.onPlazas?.(x, z),
       treeClear: treeClearC, landmarks: lmEx, inLandmark: inHeroLandmarkExclusion,
       zones: zPolys, pointInPoly, avoid: bvAv,
       // 서울시 가로수 격자는 서울 청크에서만. 전국 청크는 자료가 없어 건물 25동 넘는(시가지) 청크의 간선 양쪽에 추정 배치(-1), 들판 국도는 비움
@@ -2427,7 +2468,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         yield;
       }
       if (built.trees0Mats || built.trees1Mats) {
-        krMod?.north?.clearTrees?.(built); krMod?.clearTrack?.(built); dryTrees(built);
+        krMod?.north?.clearTrees?.(built); krMod?.clearTrack?.(built); krMod?.clearPlazas?.(built); dryTrees(built);
         const b=built.treeBs;
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
         if (near) for (const k of ['trees0Mats', 'trees1Mats']) { const fit = fitTreesToWalls(built[k], built.coll); let s; while (!(s = fit.next()).done) if (sliced) yield; built[k] = s.value; }
@@ -2688,7 +2729,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const dropCommit = it => {
     if (it.ready) { const v = it.ready.value; if (it.t) v && shell.free(v); else { shellFree(v); defDisp(v, false); } it.ready = null; }
     else it.prep?.return();
-    if (!it.t) dropBuilt(it.b);
+    if (it.t) drop(it.b); else dropBuilt(it.b);
   };
 
   function cmtChunk(e, deadline = Infinity) {
@@ -2876,10 +2917,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     stages.dem(k, tk, 'mesh');
     const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k));
     if (!tSet.has(k)) await krMod?.dressTile?.(b, COVER_COL);
-    if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return tClr(k, tk);
+    if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return drop(b), tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, ground: pendingGround.get(dr), s: it.s ?? it.d ?? 0, y: upBytes(b) };
     stages.dem(k, tk, 'commit');
-    i ? cmtTerr(p) : cmtQ.push(p);
+    if (!i) cmtQ.push(p); else if (!cmtTerr(p)) drop(b);
   });
   const runCJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, cClr, async function build(retry = i) {
     const { k, m, lod } = it, at = s => stage(k, tk, s);
