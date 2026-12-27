@@ -33,6 +33,8 @@
   "지역 장터": "Local market",
   "의원": "Clinic",
   "추정 위치": "Estimated position",
+  "게임 수면 위 위치": "Map pin is on water in the game",
+  "도보 도착점 약 {0} m 이동": "Walking arrival point is about {0} m from the pin",
   "종류 선택": "Categories",
   "이름 앞부분으로 찾기": "Search by name prefix",
   "게임 위치 주변": "Near your in-game location",
