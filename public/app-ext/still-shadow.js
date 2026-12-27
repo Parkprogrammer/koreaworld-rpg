@@ -2,10 +2,10 @@
 //
 // The detailed shadow map was drawn anew in every frame: at Gangnam 36 draws and 520,000 triangles, most of them for houses, lamps
 // and boxes that never move. Here those go into a map of their own. Each frame copies it and draws only what moves (people, cars,
-// swaying trees) on top. The kept map stays good while the sun's box stays where it is, so the box now waits until the view has moved
+// swaying trees) on top. The kept map stays good while the sun's box stays where it is, so the box now waits until the player has moved
 // on by a twelfth of its half width, or the sun by a thousandth of a radian (10 cm at the foot of a 100 m tower, less than a texel).
 //
-// While the box moves in every frame (turning, flying) all is drawn directly as before, so no frame costs more than it used to.
+// While the box moves in every frame (fast travel) all is drawn directly as before, so no frame costs more than it used to.
 // Anything not known to stand still is drawn live. Things that change again and again within a second leave the kept map for ten seconds.
 // The colour side of the shadow maps, which nobody reads, is one byte a texel instead of four. That pays for the third map.
 // A/B: __koopStill.enabled = false, __koopStill.bits = 24.

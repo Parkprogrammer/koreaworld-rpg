@@ -131,24 +131,24 @@ export class SunCascades extends ShadowNode {
   // without it would have no sun shadow.
   setupRenderTarget(shadow, builder) { this.makeMap(builder.renderer); return { shadowMap: this.shadowMap, depthTexture: this.shadowMap.depthTexture }; }
   // Where the middle of a box belongs, before it is moved to whole texels.
-  middle(half) {
+  middle() {
     const { light, view } = this, target = light.target.position;
     dir.subVectors(light.position, target).normalize();
-    // Like the game's single box: ahead of the camera, at street height when flying.
-    view.getWorldDirection(ahead); ahead.y = 0;
-    if (ahead.lengthSq() < 1e-6) ahead.set(0, 0, -1);
-    at.copy(view.position); at.y = target.y;
-    at.addScaledVector(ahead.normalize(), half * .5);
+    // The game supplies the player's unsnapped anchor. Each cascade has its
+    // own texel size. Standalone views orbit no player and follow the eye.
+    const anchor = light.userData.shadowAnchor;
+    if (anchor) at.copy(anchor);
+    else at.set(view.position.x, target.y, view.position.z);
   }
   stays(box, half) {
-    this.middle(half);
+    this.middle();
     return box.half === half && at.distanceTo(box.place) < half * STAY && dir.distanceToSquared(box.from) < 1e-6;
   }
   // Whether a box that should move on still covers what is near. Asked right after stays().
   serves(box, half) { return box.half === half && at.distanceTo(box.place) < half / 6 && dir.distanceToSquared(box.from) < 1e-4; }
   aim(box, half) {
     const { view } = this, m = this.shadow.mapSize.width / GRID, texel = 2 * half / m, reach = 600 + half, cam = box.camera;
-    this.middle(half);
+    this.middle();
     box.place.copy(at); box.from.copy(dir);
     turn.lookAt(dir, zero, UP); back.copy(turn).invert();
     // Move in whole texels, or edges crawl while walking.
@@ -166,7 +166,7 @@ export class SunCascades extends ShadowNode {
     box.toMap.set(.5 / GRID, 0, 0, (.5 + col) / GRID, 0, -.5 / rows, 0, (.5 + row) / rows, 0, 0, gl ? .5 : 1, (gl ? .5 : 0) - lift, 0, 0, 0, 1)
       .multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
     this.push[box.index].set(.01 + .8 * texel, col / GRID + .25, row / GRID + .25, 0);
-    box.half = half; box.seen.copy(view.position);
+    box.half = half; box.seen.copy(this.light.userData.shadowAnchor ?? view.position);
   }
   renderShadow({ renderer, scene }) {
     const { shadow, shadowMap: map, tier, light, view } = this, m = tier.shadowMap, draw = renderer.getRenderObjectFunction();
@@ -178,7 +178,7 @@ export class SunCascades extends ShadowNode {
     }
     const name = scene.name, override = scene.overrideMaterial, background = scene.background, clear = renderer.autoClear, hook = scene.onBeforeRender;
     // From the air the near boxes would hold nothing that is seen. Widen in steps, so they do not swim.
-    const height = Math.max(0, view.position.y - light.target.position.y);
+    const height = light.userData.shadowAltitude ?? Math.max(0, view.position.y - light.target.position.y);
     const wide = 1.3 ** Math.round(Math.log(1 + height / 60) / Math.log(1.3));
     map.scissorTest = true;
     if (this.keeps) this.keepStill(scene, across, m);
@@ -193,7 +193,7 @@ export class SunCascades extends ShadowNode {
     try {
       for (let i = 0; i < tier.cascades.length; i++) {
         const box = this.boxes[i], half = tier.cascades[i] * Math.min(wide, i === tier.cascades.length - 1 ? 2.5 : 12);
-        const moved = box.seen.distanceTo(view.position) > half * .12 || box.half !== half;
+        const moved = box.seen.distanceTo(light.userData.shadowAnchor ?? view.position) > half * .12 || box.half !== half;
         if (!moved && this.tick < box.due) continue;
         const keep = this.keeps && i < KEEP, stays = keep && this.stays(box, half);
         // Two boxes never fill their kept map in one picture. The farther one goes on with what it has until the next,
@@ -203,7 +203,7 @@ export class SunCascades extends ShadowNode {
         box.camera.coordinateSystem = view.coordinateSystem;
         box.camera.layers.mask = light.shadow.camera.layers.mask & ~1 ? light.shadow.camera.layers.mask : view.layers.mask;
         box.camera.viewer = view; // hooks that pick what to draw pick for the view, not for the box
-        if (!stays) { this.aim(box, half); box.kept = -1; } else box.seen.copy(view.position);
+        if (!stays) { this.aim(box, half); box.kept = -1; } else box.seen.copy(this.light.userData.shadowAnchor ?? view.position);
         // A box that moves in every picture, as in flight, is drawn as a whole.
         const whole = !keep || !stays && box.moved || anew && box.kept < 0; box.moved = !stays;
         const x = (i % GRID) * m, y = (i >> 1) * m;
@@ -238,4 +238,4 @@ export class SunCascades extends ShadowNode {
     scene.name = name; scene.background = background; renderer.autoClear = clear;
   }
 }
-const dir = new Vector3(), ahead = new Vector3(), at = new Vector3(), zero = new Vector3(), turn = new Matrix4(), back = new Matrix4();
+const dir = new Vector3(), at = new Vector3(), zero = new Vector3(), turn = new Matrix4(), back = new Matrix4();
