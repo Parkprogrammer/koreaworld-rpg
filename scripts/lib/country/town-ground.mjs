@@ -66,6 +66,12 @@ const touches = (list, x, z, r) => {
 
 export const nearCar = (x, z, r) => touches(cars(x, z, r), x, z, r);
 export const nearShelter = (x, z, r) => touches(shelters(x, z, r + 5), x, z, r);
+/** What stands on open ground within r metres, as circles [x, z, radius with the room round it] */
+export function* standing(x, z, r) {
+  for (const [a, b] of shelters(x, z, r)) yield [a, b, 4.6];
+  for (const [a, b] of cars(x, z, r)) yield [a, b, 2.6];
+  yield* village(x, z, r);
+}
 
 /** Whether nothing the game draws stands within r metres */
 export function isFree(x, z, r) {
