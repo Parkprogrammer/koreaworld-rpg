@@ -59,6 +59,24 @@ for (const place of places) {
   }
   if (side !== undefined) place.push(side);
 }
-save('index', encode({ v: 1, places, pages }));
+// A direction-only lookup for a pair of arbitrary map pins. One row per
+// boarding stop lets the client decode only the origins inside its radius.
+// Sorted positive gaps below 128 need one byte, larger gaps need two.
+const links = boards.map(rows => {
+  const ids = new Set(rows.flatMap(row => row[4].map(call => call[0])));
+  const bytes = [];
+  let previous = -1;
+  for (const id of [...ids].sort((a, b) => a - b)) {
+    const gap = id - previous;
+    if (gap >= 128) bytes.push(128 + (gap >> 7));
+    bytes.push(gap & 127);
+    previous = id;
+  }
+  return Buffer.from(bytes).toString('base64');
+});
+const graph = encode({ v: 1, pages, links });
+const direct = createHash('sha256').update(graph).digest('hex').slice(0, 20);
+save(direct, graph);
+save('index', encode({ v: 1, places, pages, direct }));
 if (old.size) throw Error('Obsolete coach pages: ' + [...old].join(', '));
 console.log({ directions: runs.length, places: places.length, pages: pages.length, largest });

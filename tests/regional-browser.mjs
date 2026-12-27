@@ -336,6 +336,10 @@ try {
   await click('access:tripchoose');
   await click('access:tripadd:0');
   await second.filter({ hasText: '독도박물관' }).waitFor();
+  await click('access:link');
+  await click('access:linkleg:0');
+  await page.locator('#sw-list').filter({ hasText: '직행버스를 찾지 못했습니다' }).waitFor();
+  await click('access:back');
   await click('access:tripedit');
   await click('access:tripup:1');
   await click('access:tripapply');
@@ -352,6 +356,30 @@ try {
   await page.evaluate(() => { window.search.close(); window.search.openModal(''); });
   assert.equal(await page.locator('[data-region="access:tripresume"]').count(), 0);
   assert.equal(await page.evaluate(() => JSON.stringify(window.saved)), savedBefore);
+  await click('menu');
+  await inp.fill('평창버스터미널');
+  await first.filter({ hasText: '평창버스터미널' }).waitFor();
+  await click('access:choose');
+  await click('access:start:0');
+  await click('access:tripkeep');
+  await page.locator('[data-region="access:tripclear"]').waitFor();
+  await inp.fill('강릉역');
+  await first.filter({ hasText: '강릉역' }).waitFor();
+  await click('access:choose');
+  await click('access:tripchoose');
+  await click('access:tripadd:0');
+  await click('access:link');
+  await click('access:linkleg:0');
+  await page.locator('[data-region="access:linkpair:0"]').filter({ hasText: '강릉' }).waitFor();
+  await click('access:linkpair:0');
+  await page.locator('[data-region="access:linkadd:0"]').waitFor();
+  assert.ok(await page.locator('#sw-list').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await click('access:linkadd:0');
+  await second.filter({ hasText: '평창' }).waitFor();
+  assert.equal(await page.evaluate(() => JSON.stringify(window.saved)), savedBefore);
+  await page.evaluate(() => { window.search.close(); window.search.openModal(''); });
+  await click('access:tripresume');
+  await click('access:tripclear');
   // A walking start must not change the preview, flight, links or recent pin.
   const starts = JSON.parse(read('data/places/island-starts.json'));
   const [isle, x, z, [dx, dz]] = starts.filter(r => Array.isArray(r[3]))

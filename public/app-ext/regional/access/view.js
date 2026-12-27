@@ -47,6 +47,7 @@ export function itinerary(access, { enN, kept }) {
   let html = access.base ? button('results', '검색 결과로') : '<button data-region=menu>지역 탐색</button>';
   if (matches(stops, kept)) html += button('tripclear', '일정 보관 해제');
   else html += button('tripkeep', kept ? '보관 일정 교체' : '이번 플레이에 보관');
+  if (stops.length > 1) html += button('link', '구간별 직행버스 찾기');
   if (stops.length > 1) html += button('tripedit', '일정 편집');
   if (stops.length > 1) html += button('undo', '마지막 장소 빼기');
   if (stops.at(-1)[1].split(',')[0] === '버스 정류장') html += button('bus', '다음 정류장과 버스 노선');

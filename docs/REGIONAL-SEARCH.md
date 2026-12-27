@@ -169,3 +169,11 @@ Village labels are estimates for rendered village entrances. The offline join ch
 For five large layers, the build compares splits along both axes. The cost combines the area of the two search envelopes, district fragmentation and an imbalance penalty. The 5 km and 20 km envelopes are partitioning heuristics. Other categories and name indexes retain their existing layouts. The client keeps the three nearest boxes and a fourth lower bound for the partial-results notice.
 
 Compare a checkout before this change with the current one using `node scripts/regional-services/audit-local.mjs ../previous .`. The inputs are repository roots with their published catalogs. The report counts decoded place pages separately from the catalog and province directories. Its nearby totals include the village entrances, which are also reported separately. Requests are logical reads before browser caching. The check compares against exhaustive distances for all district queries and any nearby search truncated in either layout. Equidistant alternatives count as equivalent.
+
+## 일정 구간별 직행버스
+
+일정에서 두 장소를 잇는 구간을 선택하면 양쪽 각각 30 km 안에서 환승 없이 이어지는 승하차 지점을 최대 8개 표시합니다. 정류장 중심에서 양 끝 장소까지의 직선거리 합으로 정렬합니다. 차량 운행 거리, 소요 시간, 도보 접근 가능 여부와는 무관합니다. 방향별 정차 순서를 쓰므로 반대편 노선이 자동으로 추가되지 않습니다.
+
+구간을 선택할 때만 정류장 목록과 방향별 연결 파일을 읽고, 선택한 한 쌍의 실제 게임 노선은 출발지 자료 한 쪽에서 다시 확인합니다. 이미 일정에 있는 양 끝 좌표는 그대로 유지합니다. 노선별 추정 승하차 위치를 넣어 5곳을 넘거나 같은 장소를 반복하면 세부 정보만 볼 수 있습니다.
+
+노선 자료 변경 시 `node scripts/coach-guide/build.mjs`로 목록과 연결 파일을 함께 만들고 `node scripts/coach-guide/build.mjs --check`로 배포 자료를 대조합니다.

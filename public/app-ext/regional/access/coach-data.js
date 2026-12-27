@@ -38,6 +38,11 @@ export function directory(data) {
 
 export const loadDirectory = async context => directory(await load('index', context));
 
+export function loadLinks(data, context) {
+  if (!validFile(data.direct)) throw Error('Missing coach links');
+  return load(data.direct, context);
+}
+
 export function nearbyStops({ places }, anchor) {
   const [, , , x, z] = copyStop(anchor);
   const list = [];
@@ -96,10 +101,15 @@ export function choices(data, rows) {
   });
 }
 
-export function ride(stops, data, from, { row, at }) {
+export function ridePoints(data, from, { row, at }) {
   const [type, , x, z, calls] = row;
   const point = (id, x, z) => [data.places[id][0], kinds[type] + ', 추정 위치', 'p', x, z];
+  return [point(from, x, z), point(...calls[at])];
+}
+
+export function ride(stops, data, from, option) {
+  const [boarding, arrival] = ridePoints(data, from, option);
   const last = stops.at(-1);
-  const start = last[3] === x && last[4] === z ? stops : appendStop(stops, point(from, x, z));
-  return appendStop(start, point(...calls[at]));
+  const start = last[3] === boarding[3] && last[4] === boarding[4] ? stops : appendStop(stops, boarding);
+  return appendStop(start, arrival);
 }
