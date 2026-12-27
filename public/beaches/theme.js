@@ -1,7 +1,7 @@
 // What stands on the beaches of the mainland, as a theme of the countryside (public/countryside/index.js): drawn by the shared mesh of the nature details, no draw
 // call of its own. One site for every 40 m of beach near the player. What stands there follows the day, the hour and the sea: now.js.
 import { measure } from './ground.js';
-import { createHand } from './hand.js';
+import { createHand, taken } from './hand.js';
 import { life } from './life.js';
 import { nowOf } from './now.js';
 import { near } from './places.js';
@@ -25,6 +25,8 @@ export const FINE = 42;
 export const follows = 'at:';
 export const LOOKS = 4; // stretches measured in one look, twice a second
 const ROOM = HALF + 16; // metres round the middle of a stretch that its pieces stay in
+/** Pieces that run along the shore, and how far to both sides */
+const LONG = { wrack: 20, shells: 20, ripples: 8, trap: 20, ropeFence: 20, boardWalk: 20, sedge: 8, vitex: 8 };
 /** Pieces of cloth, foam, sand, wood and plants, which do not wear like painted steel */
 const UNPAINTED = new Set(['stall', 'stacks', 'trap', 'driftwood', 'sedge', 'vitex', 'wrack', 'shells', 'ripples', 'sculpture', 'rack', 'lesson']);
 export const SHAPES = { ...guard, ...wash, ...rent, ...winter, ...dune, ...pine, ...strand, ...sculpture, ...surfing };
@@ -73,8 +75,8 @@ export function* build({ k, b, i, g, now }, env, out) {
     const at = d ?? g.deep + back;
     // a narrow beach has no room for what stands in the middle of the sand, and what belongs to its back keeps off the waves
     if (d > g.deep - 2 || back !== undefined && at < 7) continue;
-    if (!h.at(a, at, { turn, r, rough, low })) continue;
-    if (shape === 'grove') o.free = (dx, dz) => { const [px, pz] = h.point(dx, dz); return env.free(px, pz, 1.2) && env.H(px, pz) > .8; };
+    if (!h.at(a, at, { turn, r, rough, low, long: LONG[shape] })) continue;
+    if (shape === 'grove') o.free = (dx, dz) => { const [px, pz] = h.point(dx, dz); return env.free(px, pz, 1.2) && !taken(b, px, pz, 1.2) && env.H(px, pz) > .8; };
     if (shape === 'sculpture') o.kind = sculpture.KINDS[o.kind];
     const glow = UNPAINTED.has(shape) ? SOFT : 0;
     out.far.mark(0, glow);
@@ -86,6 +88,6 @@ export function* build({ k, b, i, g, now }, env, out) {
   note(b, 'tower', i, `${id}:${k}`, g, towers);
   if (now.state.phase === 'summer') {
     // the edge of the bathing water, 40 m out, never farther than the water reaches
-    if (h.afloat(0, 40)) guard.buoys(out.far, 40);
+    if (h.afloat(0, 40, 0, 20)) guard.buoys(out.far, 40);
   }
 }

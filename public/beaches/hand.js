@@ -15,16 +15,21 @@ export function createHand(env, out, b, g) {
     out.near.at(x, y, z, yaw);
   };
   const point = (dx, dz) => [x + cos(yaw) * dx + sin(yaw) * dz, z - sin(yaw) * dx + cos(yaw) * dz];
+  /** Whether something runs into a structure within `long` metres to both sides */
+  function crossed(a, d, long) {
+    for (let q = 4; q <= long; q += 4) if (taken(b, ...spot(g, a - q, d), .5) || taken(b, ...spot(g, a + q, d), .5)) return true;
+    return false;
+  }
   return {
     far: out.far,
     near: out.near,
     /**
      * Moves to a metres along the shore and d metres from the water, front towards the sea, turned by `turn`. r: free ground round it, rough: metres the
-     * ground may differ under it, low: metres over the sea that it has to stand. false: nothing can stand there
+     * ground may differ under it, long: metres that it reaches along the shore to both sides, low: metres over the sea that it has to stand. false: nothing can stand there
      */
-    at(a, d, { turn = 0, r = .5, rough = .35, low: least = .15 } = {}) {
+    at(a, d, { turn = 0, r = .5, rough = .35, low: least = .15, long = 0 } = {}) {
       const [px, pz] = spot(g, a, d);
-      if (taken(b, px, pz, r) || !env.free(px, pz, r)) return false;
+      if (crossed(a, d, long) || taken(b, px, pz, r) || !env.free(px, pz, r)) return false;
       const H = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([u, v]) => env.H(px + u, pz + v));
       const low = min(...H);
       if (max(...H) - low > rough || low < least) return false;
@@ -33,9 +38,9 @@ export function createHand(env, out, b, g) {
       return true;
     },
     /** The same out on the water, at sea level: nothing is asked but that it is water */
-    afloat(a, d, turn = 0) {
+    afloat(a, d, turn = 0, long = 0) {
       const [px, pz] = spot(g, a, -d);
-      if (env.cover(px, pz) !== 3 || taken(b, px, pz, 2)) return false;
+      if (env.cover(px, pz) !== 3 || taken(b, px, pz, 2) || crossed(a, -d, long)) return false;
       [x, y, z, yaw] = [px, max(0, env.H(px, pz)), pz, base + turn];
       settle();
       return true;

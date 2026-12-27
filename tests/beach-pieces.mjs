@@ -178,7 +178,7 @@ for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', '
           // sedge, wrack and rope fences are some metres long, so half a circle is asked for
           for (let k = 0; k < g.p.length; k += 9) {
             const [x, , z] = middle(g, k);
-            assert(!here.some(([a, c, r]) => Math.hypot(x - a, z - c) < r / 3), `${s.k}: a piece on what stands there already`);
+            assert(!here.some(([a, c, r]) => Math.hypot(x - a, z - c) < r / 3), `${s.k}: a piece on what stands there already: ${piecesOf(b, i, now).map(p => p.shape)}`);
           }
         }
       }
