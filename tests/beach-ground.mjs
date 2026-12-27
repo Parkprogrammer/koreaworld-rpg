@@ -49,4 +49,10 @@ assert.ok(!/[\u00b7\u2013\u2014]/.test(fs.readFileSync(new URL('../public/app-ex
   for (const b of BEACHES) assert.ok(b.x1 - b.x0 > 20 && b.z1 - b.z0 > 20 && b.x1 - b.x0 < 2000, b.id);
   for (const [x, z, r] of OVER_SEA) assert.ok(overSea(x, z) && !overSea(x + 300, z) && r < 100);
 }
+// 6. no sea wall stands on the beaches of the mainland, and that list follows the outlines
+{
+  const { MAINLAND_KEEP } = await import('../public/props/mainland-beach-keep.js'), { onBeach } = await import('../scripts/lib/bathing-beaches.mjs');
+  for (const [lon, lat] of [[129.3482, 35.3856], [128.6414, 34.7743]]) { const x = (lon - 126.978) * 88237.38, z = (37.5665 - lat) * 110950; assert.ok(onBeach(x, z, 30)); assert.ok(MAINLAND_KEEP.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + 8), 'sea wall kept off ' + lat); }
+  assert.ok(!onBeach(0, 0, 100));
+}
 console.log('[PASS] beach ground: even sand, level promenade in front of a 25 m radar mound, wooded cape kept, same cells on both sides of a tile seam');

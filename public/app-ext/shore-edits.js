@@ -18,6 +18,7 @@ export const BEACHES = [
 // Over open water [x, z, radius]: the sea stays under it
 export const OVER_SEA = [
   ['yeongildae pavilion and its bridge', 129.38283, 36.06166, 82],
+  ['Hoeya river mouth under the Myeongseongyo footbridge', 129.346085, 35.38931, 24],
   ['Hakdong tour boat pier', 128.6417, 34.77237, 44],
   ['Hakdong tour boat pier, middle', 128.6412, 34.77252, 44],
   ['Hakdong tour boat pier, foot', 128.64075, 34.77266, 26],
