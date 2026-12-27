@@ -462,6 +462,7 @@
   "장천리 농장마을": "Jangchon-ri Farm Village",
   "청진청년공원 호수": "Chongjin Youth Park Lake",
   "청진해수욕장": "Chongjin Beach",
+  "라진 해안공원": "Haean Park, Rajin",
   "라진 바닷가 부두": "Rajin Waterfront Landing",
   "비파 유람선 선착장": "Bipa Sightseeing Pier",
   "삼지연 청봉거리": "Chongbong Street, Samjiyon",
@@ -17857,6 +17858,10 @@
   "이번 달은 종합부동산세 {v}를 저축에서 냈어요 (추정).": "Comprehensive real estate tax of {v} was paid from savings this month (estimate).",
   "자녀 대학 등록금 {v}을 저축에서 냈어요. 장학금 {a}을 뺀 한 학기 값이에요 (추정).": "College tuition of {v} for your child was paid from savings. It is for one semester, after {a} in scholarships (estimate).",
   "자녀 대학 등록금 {v}을 저축에서 내요. 장학금 {a}을 뺀 한 학기 값이에요 (추정).": "College tuition of {v} for your child is paid from savings. It is for one semester, after {a} in scholarships (estimate).",
+  "자동차보험 1년 치 {v}을 저축에서 냈어요 (추정).": "A year of car insurance, {v}, was paid from savings (estimate).",
+  "자동차보험 1년 치 {v}을 저축에서 냈어요. 지난해 적게 달려 {a}을 돌려받았어요 (추정).": "A year of car insurance, {v}, was paid from savings. You drove little last year and got {a} back (estimate).",
+  "이번 달은 자동차보험 1년 치 {v}을 저축에서 내요 (추정).": "A year of car insurance, {v}, is paid from savings this month (estimate).",
+  "이번 달은 자동차보험 1년 치 {v}을 저축에서 내요. 지난해 적게 달려 {a}을 돌려받아요 (추정).": "A year of car insurance, {v}, is paid from savings this month. The household drove little last year and gets {a} back (estimate).",
   "이번 달 대출 이자 {v}을 저축에서 냈어요 (추정).": "Loan interest of {v} was paid from savings this month (estimate).",
   "대출이 {d}쯤 있어서 이자로 한 달에 {v}을 저축에서 내요 (추정).": "The household owes about {d} in loans, and {v} a month goes from savings to interest (estimate).",
   "이번 달은 종합부동산세 {v}을 저축에서 내요 (12월 한 번, 추정).": "Comprehensive real estate tax of {v} is paid from savings this month (once a year in December, estimate).",
@@ -26756,5 +26761,7 @@
   "천안 펜타포트 103동과 펜타포트몰": "Cheonan Pentaport 103 and Pentaport Mall",
   "부천 중동 리첸시아 A동과 B동": "Bucheon Richensia Towers A and B",
   "울산 이안 태화강 엑소디움": "Iaan Taehwagang Exordium, Ulsan",
-  "스타필드 수원": "Starfield Suwon"
+  "스타필드 수원": "Starfield Suwon",
+  "신세계 센텀시티 본관": "Shinsegae Centum City Department Store",
+  "신세계 센텀시티몰": "Shinsegae Centum City Mall"
 }
