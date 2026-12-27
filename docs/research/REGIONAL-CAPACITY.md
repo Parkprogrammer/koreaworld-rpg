@@ -28,6 +28,14 @@
 
 기존 타일과 겹치는 8,182개 학교 칸 중 통학 가중치가 없던 칸은 374개에서 46개로 줄었다. 205개 시군구별 총량은 유지했다. 전체 8,673,658 중 학교 칸에 배정한 가중치는 3,851,085에서 5,845,110으로 늘었다. 건물 칸이나 학교 위치가 빠진 곳, 경계가 불확실한 곳에는 새 칸을 만들지 않는다. 이 추정치는 학교별 정원이나 실제 등록 학생 수가 아니다. 학구, 학교급, 섬 사이의 이동 가능 여부는 반영하지 않으며 플레이어 주변의 일부 칸만 합산한 값은 달라질 수 있다.
 
+## 동네 방문 목적지
+
+[공공데이터포털의 위치 자료](../../data/places/portal-regions.json) 중 [전통시장](https://www.data.go.kr/data/15012894/standard.do)은 상점 방문에, [도서관](https://www.data.go.kr/data/15013109/standard.do), [농어촌체험휴양마을](https://www.data.go.kr/data/15013113/standard.do), [휴양림](https://www.data.go.kr/data/15013111/standard.do)은 여가에 반영한다. 위치와 칸 중심이 동일한 시군구 안에 있을 때만 사용한다. 자료별 기준일은 2019~2026년에 걸쳐 있다. 현재 운영 여부, 영업시간, 방문객 수나 이동 경로는 확인할 수 없다.
+
+인구 모형이 가까운 목적지를 고르는 4 x 4칸 구역(2 km 정사각형)을 시군구별로 나눈다. 각 구역에서 기존 칸의 평균보다 가중치가 낮은 목적지만 평균의 정수 부분까지 보완한다. 같은 종류의 목적지가 없는 칸에서 평균을 넘는 분량과 기존 가중치의 25% 중 작은 값까지만 나눈다. 25%는 건물과 상가 정보도 유지하기 위한 게임 설정이다. 나눌 양이 부족하면 부족분에 비례해 나누고, 정수로 나눈 뒤 남은 단위는 나머지가 큰 순으로 배분한다. 새 칸을 만들지 않으며 상점과 여가의 합계를 각각 유지한다.
+
+197개 시군구의 3,874칸에서 가중치가 바뀌었다. 전통시장 126칸, 도서관 781칸, 농어촌체험휴양마을 326칸, 휴양림 43칸에서 해당 가중치가 올랐다. 같은 칸의 여가 시설은 한 번만 보정하므로 종류별 수가 일부 겹친다. 예를 들어 산청군 가마실마을의 여가 가중치는 1에서 3으로, 임실군 관촌시장의 상점 가중치는 7에서 83으로 올랐다. 개인별 외출 장소와 상점 주인의 일터, 시간대별 이동 추정치는 달라질 수 있다.
+
 ## Regional capacity and island populations
 
 The model estimates residents, jobs, school places, shop visits and leisure capacity in 500 m cells using building floor area and shop signs. It skips cells handled by Seoul's separate simulation. It scales housing to registered district populations and jobs to provincial employment. Scale limits and rounding per cell leave differences from published totals. Commuter flows and hourly populations are simulated estimates.
@@ -52,6 +60,14 @@ The [KOIES school directory](https://www.data.go.kr/data/15159184/fileData.do) c
 
 Of 8,182 school cells in the published tiles, those with zero student weight fell from 374 to 46. All 205 district totals stayed constant. Of 8,673,658 units of weight, the share at listed sites rose from 3,851,085 to 5,845,110. No new cells are introduced. Unknown districts retain their previous weights. These are synthetic destination weights. The model cannot establish enrolment, capacity, catchments, school level or feasible crossings between islands. A player window covering only part of a district can gain or lose weight.
 
+### Local visit destinations
+
+The compiler reads four directories from the [public data snapshot](../../data/places/portal-regions.json). [Traditional markets](https://www.data.go.kr/data/15012894/standard.do) inform retail visits. [Libraries](https://www.data.go.kr/data/15013109/standard.do), [rural experience villages](https://www.data.go.kr/data/15013113/standard.do) and [recreation forests](https://www.data.go.kr/data/15013111/standard.do) inform leisure. Both the point and the cell centre must resolve to the same jurisdiction. Reference dates range from 2019 to 2026. The directories cannot establish present operation, opening hours, visitor counts or travel routes.
+
+Within each 4 x 4 local destination zone (2 km square), the compiler partitions existing cells by district. A listed cell below the local mean can gain at most enough to reach its integer part. Unlisted cells contribute only their surplus above this level, capped at a quarter of their original weight. That cap is a modelling choice to preserve building and shop evidence. Contributions and receipts follow surplus and deficit proportions, using largest remainders for whole units. Retail and leisure totals remain separate and unchanged in each partition. No new cells are introduced.
+
+Weights changed in 3,874 cells across 197 districts. They rose at 126 market cells, 781 library cells, 326 village cells and 43 forest cells. Co-located leisure types share a single adjustment, so counts overlap. For example, leisure weight in Gamasil village in Sancheong rose from 1 to 3, while retail weight at Gwanchon market in Imsil rose from 7 to 83. Individual outings, shopkeeper workplaces and hourly movement estimates can change.
+
 ## 재현 및 검증 / Reproduce and verify
 
 전체 건물 타일과 [경계 자료](../REGIONAL-AREAS.md)가 필요하다. 아래 두 생성 명령은 결과 파일을 덮어쓴다. 검증 명령만 실행해도 된다.
@@ -63,7 +79,7 @@ node scripts/bake-korea-capacity.mjs
 node scripts/bake-korea-pulses.mjs
 node scripts/bake-korea-capacity.mjs --audit --check
 node scripts/bake-korea-pulses.mjs --check
-node --test tests/capacity-districts.mjs tests/capacity-ages.mjs tests/capacity-schools.mjs tests/region-island-data.mjs
+node --test tests/capacity-districts.mjs tests/capacity-ages.mjs tests/capacity-schools.mjs tests/capacity-visits.mjs tests/region-island-data.mjs
 ```
 
 테스트는 타일 조회 횟수와 인구 객체가 참조하는 배열의 크기를 검사한다. 휴대폰 전체 메모리나 프레임 지연 시간은 기기에서 따로 측정해야 한다.
