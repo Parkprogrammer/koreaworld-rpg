@@ -12,7 +12,7 @@ import { changwonHall } from './lib/r8-coast/changwon-hall.mjs';
 import { jeodo } from './lib/changwon/jeodo.mjs';
 import { jinju } from './lib/changwon/jinju.mjs';
 import { gimhae } from './lib/changwon/gimhae.mjs';
-import { jungang } from './lib/changwon/jungang.mjs';
+import { writeJungang } from './lib/changwon/jungang.mjs';
 import { arthall } from './lib/changwon/arthall.mjs';
 import { masan } from './lib/changwon/masan.mjs';
 import { yongji } from './lib/changwon/yongji.mjs';
@@ -44,7 +44,7 @@ const RECIPES = {
   'civic-changwon-city-hall': { build: changwonHall, opts: { emissive: [1, .9, .72] } },
   // Two storeys above ground were planned in 2009: https://itwiki.kr/w/%EC%B0%BD%EC%9B%90%EC%A4%91%EC%95%99%EC%97%AD
   // Hall plan from the map footprint. The roof wave, front and heights are estimated.
-  'station-ktx-changwon-jungang': { build: jungang, opts: { emissive: [.96, .95, .86] } },
+  'station-ktx-changwon-jungang': { write: writeJungang },
   // Main hall, small hall, seven exhibition rooms and the position: https://info.koreacharts.com/tour/130244/contents.html
   // About 12,000 pyeong of floor in all, opened 2000: https://knnews.co.kr/news/articleView.php?idxno=240146
   // Outline and top height from the map. Stage tower, roof slope, lobby front and materials are estimated.
@@ -67,6 +67,7 @@ const RECIPES = {
 
 const ids = process.argv.slice(2);
 for (const id of ids.length ? ids : Object.keys(RECIPES)) {
+  if (RECIPES[id].write) { console.log(JSON.stringify(await RECIPES[id].write())); continue; }
   const { build, opts } = RECIPES[id], L = createLeveled(opts);
   build(L); wind(L);
   console.log(JSON.stringify(await exportLeveled(L, id)));
