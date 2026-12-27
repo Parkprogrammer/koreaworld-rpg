@@ -31,7 +31,7 @@ const labels = {
   search: '정류장 이름이나 번호',
   none: '일치하는 정류장이 없습니다.',
   noLine: '이 정류장에서는 출발하는 노선이 없습니다.',
-  unavailable: '자료를 불러오지 못했습니다.',
+  unavailable: '버스 자료를 불러오지 못했습니다.',
   missing: '주변에 수록된 노선이 없습니다.',
   sign: '표지판 정보만 제공됩니다.',
   station: '철도역',
