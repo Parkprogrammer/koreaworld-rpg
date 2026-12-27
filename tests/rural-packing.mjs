@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { available, blank, capacity, execute, valid } from '../public/journey/rural/ledger.js';
 import { regions, route, source as pickup } from '../public/journey/rural/places.js';
 import { clock, invoice, daily } from '../public/journey/rural/daily.js';
-import { cargoName, supplies } from '../public/journey/rural/packing.js';
+import { cargoName, supplies, crateKg } from '../public/journey/rural/packing.js';
 import { quote, compare, holdOptions } from '../public/journey/rural/planner.js';
 import { weekPlan } from '../public/journey/rural/week-plan.js';
 import { paidPoints, week } from '../public/journey/rural/receipts.js';
@@ -20,6 +20,17 @@ const load = (state, env, pack, extra) =>
 const fresh = blank();
 
 assert.equal(capacity('foot', 'squid'), 3);
+assert.equal(crateKg('squid'), 3);
+assert.equal(crateKg('squid', 'chill'), 4);
+assert.equal(crateKg('squid', 'cure'), 3);
+for (const [mode, capacityKg] of [['foot', 10], ['cycle', 20], ['drive', 120]]) {
+  for (const pack of ['plain', 'chill', 'cure']) {
+    const kg = crateKg('squid', pack);
+    const max = capacity(mode, 'squid', pack);
+    assert.ok(max * kg <= capacityKg);
+    assert.ok(max === 12 || (max + 1) * kg > capacityKg);
+  }
+}
 assert.equal(capacity('foot', 'squid', 'chill'), 2);
 assert.equal(capacity('cycle', 'squid', 'chill'), 5);
 assert(available(fresh, 'ulleung', 'squid', now, 'chill').max <= 4);

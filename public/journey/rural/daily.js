@@ -79,16 +79,20 @@ export function marketHours(stop, day, hour) {
 // A producer owns the goods. The player receives only a transport fee plus
 // commission in cooperative points. No player-entered amount is ever paid.
 export function invoice(lot, day, state) {
+  return estimate(lot, day, state, daily(lot.region, lot.crop, lot.day), route(lot.region, lot.channel));
+}
+
+// Comparison only. A transaction always calls invoice with a validated lot
+// and derives all inputs again, even if the preview is still visible.
+export function estimate(lot, day, state, atPickup, stops) {
   const { region, crop, quantity, channel, centre } = lot;
-  const atPickup = daily(region, crop, lot.day);
-  const stops = route(region, channel);
   let previous = source(region, centre), metres = 0;
   for (const stop of stops) {
     metres += distance(previous, stop);
     previous = stop;
   }
   const { quality, rate: conversion, ready, due } = storage(lot, atPickup.life, day);
-  const market = daily(region, crop, day);
+  const market = day === lot.day ? atPickup : daily(region, crop, day);
   // Keep the original lot type through a seasonal change.
   const reference = market.fresh === atPickup.fresh ? market.price : atPickup.price;
   const rate = channel === 'fair' ? 1.22 : 1;

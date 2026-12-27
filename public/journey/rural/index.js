@@ -1,4 +1,4 @@
-import { methodOf, methods, cargoName, permitted } from './packing.js';
+import { methodOf, methods, cargoName, permitted, crateKg } from './packing.js';
 import { packingPanel, shippingTerms } from './pack-view.js';
 import { apcs } from './jeju.js';
 import { regions, distance, nearest, source, route, islandRuns } from './places.js';
@@ -203,7 +203,7 @@ export function mount(root, ctx) {
     quantity = Math.max(1, Math.min(max, quantity));
     if (max) {
       select(panel, '화물 수량', Array.from({ length: max }, (_, i) =>
-        [i + 1, (i + 1) + ' × ' + product.kg + ' kg']), quantity, n => { quantity = Number(n); refresh(); });
+        [i + 1, (i + 1) + ' × ' + crateKg(crop, pack) + ' kg']), quantity, n => { quantity = Number(n); refresh(); });
     }
     packingPanel(ui, panel, t, state, env, choice, quantity, duty, method => {
       pack = method; refresh();

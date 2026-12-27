@@ -1,8 +1,8 @@
 import { cargoName, readyDay } from './packing.js';
-import { marketHours, daily, invoice } from './daily.js';
+import { marketHours, daily, invoice, estimate } from './daily.js';
 import { apcs } from './jeju.js';
 import { distance, source, regions, route } from './places.js';
-import { available, channels } from './ledger.js';
+import { loadLimit, channels } from './ledger.js';
 import { crew } from './crew.js';
 import { goods } from './products.js';
 
@@ -10,12 +10,16 @@ import { goods } from './products.js';
 // rule works for a prospective order and an existing consignment. This does
 // not reserve stock or promise an arrival time by road or ferry.
 export function quote(lot, env, state) {
-  const buyer = route(lot.region, lot.channel).at(-1);
+  return preview(lot, env, state, route(lot.region, lot.channel));
+}
+
+function preview(lot, env, state, stops, batch) {
+  const buyer = stops.at(-1);
   if (!buyer || env.day < lot.day) return null;
   const first = Math.max(env.day, readyDay(lot));
   const hours = marketHours(buyer, first, first === env.day ? env.hour : 0);
   const settlement = hours.next ?? first;
-  const bill = invoice(lot, settlement, state);
+  const bill = estimate(lot, settlement, state, batch ?? daily(lot.region, lot.crop, lot.day), stops);
   return {
     buyer, settlement, open: first === env.day && hours.open, start: hours.start, end: hours.end,
     eligible: settlement <= bill.due, ...bill,
@@ -52,30 +56,35 @@ export function pickupForecast(region, crop, state, env) {
     const day = env.day + offset;
     const then = { ...env, day, month: new Date(day * 86400000).getUTCMonth() + 1 };
     const batch = daily(region, crop, day);
-    const { max } = available(state, region, crop, then);
     const duty = crew(region, goods[crop], then);
+    const { max } = loadLimit(state, region, crop, then, 'plain', batch, duty);
     rows.push({ day, max: day < state.day ? 0 : max, harvest: duty.harvest, ...batch });
   }
   return rows;
 }
 
 export function compare(state, env, { region, centre, sort, openOnly, channel, pack = 'plain' } = {}) {
-  if (state.lot || state.day > env.day) return [];
+  if (state.lot || state.day > env.day || (pack === 'cure' && openOnly)) return [];
   const results = [];
   for (const [id, place] of Object.entries(regions)) {
     if (region && region !== id) continue;
     const site = id === 'jeju' ? centre ?? nearestCentre(env.position) : 0;
     const approach = distance(env.position, source(id, site));
+    // Stops depend on the origin and channel only. Allocate one set per
+    // origin, not one per product. No cache survives the comparison.
+    const buyers = channels.filter(kind => !channel || channel === kind)
+      .map(kind => [kind, route(id, kind)]).filter(([, stops]) => stops.length);
+    if (!buyers.length) continue;
     for (const crop of place.crops) {
-      const { max } = available(state, id, crop, env, pack);
-      if (!max) continue;
-      const { harvest } = crew(id, goods[crop], env);
       const product = daily(id, crop, env.day);
-      for (const kind of channels) {
-        if (channel && channel !== kind) continue;
+      const duty = crew(id, goods[crop], env);
+      const { max } = loadLimit(state, id, crop, env, pack, product, duty);
+      if (!max) continue;
+      const { harvest } = duty;
+      for (const [kind, stops] of buyers) {
         const lot = { region: id, crop, channel: kind, day: env.day, centre: site, quantity: max, harvest };
         if (pack !== 'plain') lot.pack = pack;
-        const bill = quote(lot, env, state);
+        const bill = preview(lot, env, state, stops, product);
         if (!bill?.eligible || (openOnly && !bill.open)) continue;
         const km = (approach + bill.metres) / 1000;
         results.push({

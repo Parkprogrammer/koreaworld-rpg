@@ -1,7 +1,6 @@
-import { methods } from './packing.js';
+import { methods, crateKg } from './packing.js';
 import { compare, holdOptions, pickupForecast } from './planner.js';
 import { regions } from './places.js';
-import { goods } from './products.js';
 import { iso, marketHours } from './daily.js';
 import { km, won } from './view.js';
 
@@ -47,7 +46,7 @@ export function board(ui, root, t, state, env, filters, update, choose) {
     const { lot, bill, name, approach, efficiency } = entry;
     const title = t(regions[lot.region].name) + ' → ' + t(bill.buyer.name);
     const pane = box(root, title);
-    line(pane, t(name) + ' / ' + (lot.quantity * goods[lot.crop].kg) + ' kg / ' + t(channels[lot.channel]));
+    line(pane, t(name) + ' / ' + (lot.quantity * crateKg(lot.crop, lot.pack)) + ' kg / ' + t(channels[lot.channel]));
     if (lot.pack) line(pane, t(methods[lot.pack].label));
     line(pane, t('산지까지') + ' ' + km(approach) + ' + ' + t('배송 거리') + ' ' + km(bill.metres));
     line(pane, shortDate(bill.settlement) + ' / ' + won(bill.sale) + ' / ' + efficiency.toFixed(2) + ' P/km');

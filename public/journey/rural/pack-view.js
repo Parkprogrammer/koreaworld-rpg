@@ -1,7 +1,6 @@
-import { methods, supplies, cargoName, permitted, withinShift } from './packing.js';
+import { methods, supplies, cargoName, permitted, withinShift, crateKg } from './packing.js';
 import { quote } from './planner.js';
 import { available } from './ledger.js';
-import { goods } from './products.js';
 import { iso } from './daily.js';
 
 const percent = x => Math.round(x * 100) + '%';
@@ -24,7 +23,7 @@ export function packingPanel(ui, parent, t, state, env, choice, quantity, duty, 
     const n = Math.min(quantity, max);
     const proposal = { ...choice, day: env.day, harvest: duty.harvest, quantity: n, pack: key };
     const bill = n ? quote(proposal, env, state) : null;
-    const reward = bill?.eligible ? n * goods[crop].kg + ' kg / ' + iso(bill.settlement).slice(5) + ' / +' + bill.points + ' P'
+    const reward = bill?.eligible ? n * crateKg(crop, key) + ' kg / ' + iso(bill.settlement).slice(5) + ' / +' + bill.points + ' P'
       : !withinShift(key, env.hour) ? t('작업 종료') : t('현재 출하 불가');
     const button = ui.button(ui.row(pane), label(t, crop, key) + ' / ' + reward,
       () => choose(key), pack === key);
@@ -36,7 +35,7 @@ export function packingPanel(ui, parent, t, state, env, choice, quantity, duty, 
   ui.line(pane, t('정산 비율') + ' ' + percent(method.rate) + ' / ' +
     t('오늘 남은 포장량') + ' ' + supplies(state, env.day, pack) + '/' + method.quota);
   if (pack === 'chill') {
-    ui.line(pane, t('얼음 무게 포함') + ' ' + (goods[crop].kg + method.ice) + ' kg / ' +
+    ui.line(pane, t('얼음 무게 포함') + ' ' + crateKg(crop, pack) + ' kg / ' +
       t('상자당 1 kg 추가, 기한 2일 연장'));
   } else {
     ui.line(pane, t('가공 접수') + ' 09:00 ~ 16:00 / ' + t('다음 날부터 인계할 수 있어요.'));

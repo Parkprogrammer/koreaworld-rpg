@@ -1,4 +1,4 @@
-import { methods, methodOf, cargoName, readyDay } from './packing.js';
+import { methods, methodOf, cargoName, readyDay, crateKg } from './packing.js';
 import { daily, marketHours, iso } from './daily.js';
 import { goods } from './products.js';
 import { regions, route } from './places.js';
@@ -72,7 +72,7 @@ export function planView(ui, parent, t, state, env, choice, action) {
       else if (!max) line(info, t('운반 수단이나 남은 물량을 확인해 주세요.'));
       else if (!bill?.eligible) line(info, t('장날에 맞춰 출하할 수 없어요.'));
       else {
-        line(info, t('예상 상차') + ' ' + time(plan.slot) + ' / ' + max * goods[choice.crop].kg + ' kg');
+        line(info, t('예상 상차') + ' ' + time(plan.slot) + ' / ' + max * crateKg(choice.crop, plan.pack) + ' kg');
         line(info, t('예상 납품') + ' ' + iso(bill.settlement) + ' / ' + t(bill.buyer.name));
         line(info, won(bill.sale) + ' / +' + bill.points + ' P');
         if (duty.harvest) line(info, t('수확 일손 보상 포함') + ' +' + bill.harvest + ' P');

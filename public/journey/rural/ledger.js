@@ -1,4 +1,4 @@
-import { methods, methodOf, permitted, withinShift, packable, supplies, validSupplies, readyDay } from './packing.js';
+import { methods, methodOf, permitted, withinShift, packable, supplies, validSupplies, readyDay, crateKg } from './packing.js';
 import { goods } from './products.js';
 import { crew } from './crew.js';
 import { regions, source, route, distance } from './places.js';
@@ -16,7 +16,7 @@ const pair = (region, crop) => typeof region === 'string' && Object.hasOwn(regio
 
 export function capacity(mode, crop, pack = 'plain') {
   const kg = { foot: 10, cycle: 20, drive: 120 };
-  return Math.min(12, Math.floor((Object.hasOwn(kg, mode) ? kg[mode] : 0) / (goods[crop].kg + methods[pack].ice)));
+  return Math.min(12, Math.floor((Object.hasOwn(kg, mode) ? kg[mode] : 0) / crateKg(crop, pack)));
 }
 
 function validLot(lot) {
@@ -76,11 +76,15 @@ export function valid(state) {
 }
 
 export function available(state, region, crop, env, pack = 'plain') {
+  return loadLimit(state, region, crop, env, pack, daily(region, crop, env.day), crew(region, goods[crop], env));
+}
+
+export function loadLimit(state, region, crop, env, pack, batch, duty) {
   const { day, mode } = env;
   const used = day === state.day ? state.claimed[region + '/' + crop] || 0 : 0;
-  const remaining = daily(region, crop, day).allocation - used;
+  const remaining = batch.allocation - used;
   if (!permitted(crop, env.month, pack) || !withinShift(pack, env.hour)) return { remaining, max: 0 };
-  const { limit } = crew(region, goods[crop], env);
+  const { limit } = duty;
   return { remaining, max: Math.min(capacity(mode, crop, pack), limit, remaining, supplies(state, day, pack)) };
 }
 

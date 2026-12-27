@@ -20,6 +20,12 @@ const recipes = {
 
 export const methodOf = lot => lot.pack === undefined ? 'plain' : lot.pack;
 
+// Carrying limits and pickup previews include ice. Receipts and the
+// regional production history count the product delivered, excluding ice.
+export function crateKg(crop, pack = 'plain') {
+  return goods[crop].kg + methods[pack].ice;
+}
+
 export function permitted(crop, month, pack) {
   if (pack === 'plain') return true;
   if (!season(goods[crop], month)) return false;
