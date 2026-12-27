@@ -170,7 +170,7 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
     single:true,meshopt:false,receiveShadow:true,unitsPerMetre:400,
     roughness:.69,metallic:.052,detailWithin:110,
   });
-  const {coord,png}=factoryAtlas(),far=[],coll=[],plat=[];
+  const {coord,png}=factoryAtlas(),far=[],coll=[],plat=[],viewColl=[],viewWalls=[];
   const [dx,dz]=p[2].map((v,i)=>v-p[3][i]);
   const c=dx/hypot(dx,dz),s=dz/hypot(dx,dz);
   const ox=p[3][0],oz=p[3][1];
@@ -218,7 +218,10 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
     wall.trim(0,r-l,y,h,a-b,0,key,under);
     strip((u,y,d)=>world(l+u,y,b+d),r-l).quad(0,r-l,y,h,0,key);
   }
-  function solid(l,r,a,b,y,h){
+  // Reuse the rotated walk footprints for camera occlusion. Open railings
+  // and low planters need a walking boundary without hiding the courtyard.
+  function solid(l,r,a,b,y,h,sight=true){
+    if(sight)viewColl.push(coll.length);
     coll.push({pts:rect(l,r,a,b).map(p=>xy(...p)),low:fixed(y),h:fixed(h)});
   }
   const pos=(u,v,h)=>world(u,h,v);
@@ -236,6 +239,7 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
   skyline(-.03,36.9,-10.47,-.05,-.36,12.3,0x9d6552);
   skyline(2.1,20.9,-8.45,-.6,11.94,2.88,0x929c9c);
   put([3,2,1,0].map(i=>[p[i][0],roof,p[i][1]]),'roof',full);
+  viewColl.push(coll.length);
   coll.push({pts:p.map(([X,Z])=>[fixed(X-x),fixed(Z-z)]),low:11.48,h:roof});
 
   function brick(w,l,r,y,h,d,tone='bond'){
@@ -383,7 +387,12 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
   solid(lo,hi,deep,near,roof,spring);
   const [rx,rz]=xy(0,mid);
   for(const [a,b,dir] of [[deep,mid,1],[mid,near,-1]]){
+    // The ridge is the first edge on each half. A walker can still
+    // stand on the sloping glass while the end gable shields the camera.
     const m=dir*(ridge-spring)/(near-mid);
+    viewColl.push(coll.length);
+    coll.push({pts:rect(lo,hi,mid,dir>0?a:b).map(q=>xy(...q)),
+      low:spring,h:ridge,fall:[fixed(ridge-spring),fixed(near-mid)]});
     plat.push({pts:rect(lo,hi,a,b).map(q=>xy(...q)),slope:[ridge,fixed(c*m),-rz,fixed(-s*m),-rx]});
   }
   function deck(l,r,a,b,y,depth,k){
@@ -408,6 +417,7 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
   put(fill.slice().reverse().map(q=>pos(...q,floor2)),'board',full);
   put(fill.map(q=>pos(...q,4.47)),'soffit',full);
   const wedge=fill.map(q=>xy(...q));
+  viewColl.push(coll.length);
   coll.push({pts:wedge,h:floor2,low:4.47});
   plat.push({pts:wedge,h:floor2});
   deck(2.34,3.87,outer,opposite,floor2,.205,'grate');
@@ -415,7 +425,9 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
   // These trusses clear the existing blade at u=5.17. Leave the other
   // shopfronts open, including the small shop at the closed end.
   for(const u of [2.33,18.26,22.65]){
-    box(u-.17,u+.17,.101,opposite+1.92,4.186,4.457,'beam','pier');
+    const girder=[u-.17,u+.17,.101,opposite+1.92,4.186,4.457];
+    box(...girder,'beam','pier');
+    solid(...girder);
     for(const v of [1.91,opposite+.18]){
       const [X,,Z]=world(u,0,v);
       const base=heightAt(X,Z)-dem;
@@ -453,7 +465,7 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
 
   // Continuous top and bottom rails. The upright pattern belongs to the
   // near index range, so it cannot shimmer from the end of the street.
-  function rail(l,a,r,b,y,rise=0){
+  function rail(l,a,r,b,y,rise=0,sight=false){
     const L=hypot(r-l,b-a),dx=(r-l)/L,dz=(b-a)/L;
     const w=strip((u,h,d)=>world(l+dx*u-dz*d,h,a+dz*u+dx*d),L);
     const count=Math.ceil(L/1.4);
@@ -480,7 +492,7 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
         bar(u-.014,u+.014,h+.155,.895);
       }
     });
-    if(!rise)solid(min(l,r)-.03,max(l,r)+.03,min(a,b)-.03,max(a,b)+.03,y, y+1.078);
+    if(!rise)solid(min(l,r)-.03,max(l,r)+.03,min(a,b)-.03,max(a,b)+.03,y,y+1.078,sight);
   }
   for(const [l,r] of [[.3,2.34],[3.87,16.015],[17.63,20.61]])rail(l,2.12,r,2.12,floor2);
   rail(.32,2.133,23.07,2.133,floor3);
@@ -510,16 +522,18 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
   }
   for(const v of [outer+.061,edge-.056]){
     rail(start,v,stop,v,base+.127,floor2-base);
+    // The outside rail crosses the view from below. The open inner
+    // balustrade would shorten the view along the gallery.
     for(let i=0;i<5;i++){
       const u=start+i*5*run,h=base+i*5*rise;
-      solid(u,u+5*run,v-.019,v+.019,h,h+5*rise+1.08);
+      solid(u,u+5*run,v-.019,v+.019,h,h+5*rise+1.08,v>edge-.1);
     }
     const w=strip((u,h,d)=>world(start+u,h,v+d),stop-start);
     w.edge(0,base-.084,stop-start,floor2-.071,-.082,.082,.204,'iron','metal');
   }
   deck(stop,17.63,outer,edge,floor2,.213,'grate');
   rail(stop,edge-.056,17.63,edge-.056,floor2);
-  rail(17.63,outer,17.63,edge,floor2);
+  rail(17.63,outer,17.63,edge,floor2,0,true);
 
   // Clip the court paving at DEM triangle boundaries, including the
   // diagonal of each 10 m square. A dense rectangular grid alone left
@@ -608,7 +622,7 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
     box(l,r,v-w,v+w,h-.096,h+.153,'mulch','cap');
     for(const t of [-1,1])
       box(l-.03,r+.03,v+t*w-.054,v+t*w+.054,h-.059,h+.191,'soffit');
-    solid(l,r,v-w,v+w,h-.15,h+.73);
+    solid(l,r,v-w,v+w,h-.15,h+.73,false);
     const n=round((r-l)/.422);
     for(let j=0;j<n;j++){
       const u=mix(l+.25,r-.25,j/(n-1));
@@ -626,6 +640,10 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
       });
     }
     if(!tree)return;
+    // Only the dense centre of each crown limits the view. Flying
+    // and walking still use the original planter, not a solid canopy.
+    const [X,Z]=xy(m,v),foot=fixed(h);
+    viewWalls.push([X-.9,X+.9,Z-.9,Z+.9,foot+2.9,foot+5.83].map(fixed));
     const Y=h+2.763;
     box(m-.074,m+.077,v-.082,v+.076,h+.28,Y+.62,'bark');
     for(let j=0;j<6;j++){
@@ -672,14 +690,14 @@ export async function factoryMesh({p,east,south,annex,x,z,dem}){
   const asset=await finish(await png());
   assert.ok(asset.tris<20000&&asset.buffer.length<1200*1024,
     'review court geometry '+asset.tris+' / '+asset.buffer.length);
-  return {asset,coll,far,plat};
+  return {asset,coll,far,plat,viewColl,viewWalls};
 }
 
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const site=factorySite();
-  const {asset,coll,far,plat}=await factoryMesh(site);
+  const {asset,coll,far,plat,viewColl,viewWalls}=await factoryMesh(site);
   installRetail(site,{
     id,name:'성수연방',gu:'성동구',r:43,h:14.82,
-    near:458,pre:115,ev:236,emissiveNight:.674,walkableRoof:true,keepShopFronts:true,coll,plat,
+    near:458,pre:115,ev:236,emissiveNight:.674,walkableRoof:true,keepShopFronts:true,coll,plat,viewColl,viewWalls,
   },asset,far,'Seongsu Yeonbang',far.map(()=>-14));
 }

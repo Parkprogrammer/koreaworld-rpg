@@ -1,6 +1,7 @@
 // Walk up from the patterned court, across both links and back down.
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
+import { createWalkCamera } from '../public/structs/walk-camera.js';
 import { createWalking } from '../src/walking.js';
 import { Group, Vector3 } from 'three';
 import { factorySite } from '../scripts/gen-seongsu-yeonbang.mjs';
@@ -51,6 +52,41 @@ const aim = ([u,v]) => at(u,0,v).add(new Vector3(x,0,z));
 const floorAt = (u,v,y,step) => Math.max(heightAt(u,v), manager.platformAt(u,v,y,step),
   coll.surfaceAt(u,v,y,step));
 const ray = landmarkRay(mesh);
+// A clear path for the feet did not keep the camera out of the next
+// flight. Aim back at the player through the actual factory triangles.
+{
+  const origin=new Vector3(x,dem,z);
+  function sight(u,v,h,du,dv,pitch=.28,fit=createWalkCamera(coll)){
+    const head=at(u,h+1.6,v).add(origin);
+    const d=7*Math.cos(pitch);
+    const eye=head.clone().add(new Vector3((c*du-s*dv)*d,7*Math.sin(pitch),(s*du+c*dv)*d));
+    fit(eye,head,1/20);
+    const arm=head.clone().sub(eye),length=arm.length();
+    const hit=ray(eye.sub(origin),arm.normalize(),length);
+    assert.ok(!hit,'obstructed view '+[u,v,h,du,dv,pitch,length,hit?.distance]);
+    return length;
+  }
+  for(const v of [2.77,3.16])for(const dir of [1,-1]){
+    const fit=createWalkCamera(coll);
+    for(let i=0;i<25;i++){
+      const n=dir>0?24-i:i;
+      const length=sight(8.82+(n+.5)*.288,v,.128+(n+1)*(4.68-.128)/25,dir,0,.28,fit);
+      assert.ok(length>2.5,'keep room behind the walker '+[n,v,dir,length]);
+    }
+  }
+  // Both bridges, the lower girder and a clear view across the court.
+  for(const u of [3.13,21.66,2.33]){
+    const point=aim([u,7.4]);
+    const h=heightAt(point.x,point.z)-dem+.033;
+    const length=sight(u,7.4,h,0,1,.8);
+    assert.ok(length>2.5 && length<4.25,'underpass '+[u,length]);
+  }
+  assert.ok(sight(7.71,7.4,.1,0,1,.8)<6,'tree canopy');
+  assert.ok(sight(7.71,7.4,.1,1,0,.28)>6.99,'open courtyard');
+  assert.ok(sight(21.7,-4.525,11.94,-1,0)<.8,'greenhouse gable');
+  assert.ok(sight(7.4,1.06,4.68,1,0)<6.57,'upper gallery');
+}
+
 // Reserve the front of every worker sign, in branded and unbranded modes.
 {
   const shops=JSON.parse(file('chunks/s_'+tag+'.json'));
