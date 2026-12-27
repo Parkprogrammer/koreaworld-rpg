@@ -52,9 +52,9 @@ const disc = (x, y, r, n = 14) => Array.from({ length: n }, (_, i) => [x + r * c
 const stroke = (S, x0, y0, x1, y1, w, z, col) => { const l = hypot(x1 - x0, y1 - y0) || 1, u = -(y1 - y0) / l * w / 2, v = (x1 - x0) / l * w / 2; S.quad([x0 - u, y0 - v, z], [x1 - u, y1 - v, z], [x1 + u, y1 + v, z], [x0 + u, y0 + v, z], col); };
 const hoop = (S, x, y, r, w, z, col, n = 12) => { const a = disc(x, y, r, n), b = disc(x, y, r - w, n); for (let i = 0; i < n; i++) { const j = (i + 1) % n; S.quad([...a[i], z], [...a[j], z], [...b[j], z], [...b[i], z], col); } };
 // ring lying in the xy plane; col(i) colours its segments
-const ring = (S, x, y, z, R0, r, n, m, col) => {
+const ring = (S, x, y, z, R0, r, n, m, col, arcs = m) => {
   const at = (i, j) => { const a = i / n * 2 * PI, b = j / m * 2 * PI, q = R0 + r * cos(b); return [[x + q * cos(a), y + q * sin(a), z + r * sin(b)], [cos(b) * cos(a), cos(b) * sin(a), sin(b)]]; };
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]; S.quad(...q.map(v => v[0]), col(i), q.map(v => v[1])); }
+  for (let i = 0; i < n; i++) for (let j = 0; j < arcs; j++) { const q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]; S.quad(...q.map(v => v[0]), col(i), q.map(v => v[1])); }
 };
 const cyclePic = (S, x, y, k, z, c) => { // side view of a bicycle, 1.7 k wide
   const L = (a, b, d, e, w = .09) => stroke(S, x + a * k, y + b * k, x + d * k, y + e * k, w * k, z, c);
@@ -406,7 +406,8 @@ export function* build(s, env, out) {
       for (const k of [-1, 1]) { F.box(k * .3, g(k * .3, 0) - .06, -.02, .06, y0 + .08 - g(k * .3, 0), .06, tint(ZINC, .85)); N.box(k * .3, g(k * .3, 0), -.02, .16, .03, .16, tint(ZINC, .7)); }
       F.box(0, y0, 0, .86, 1.16, .3, O, { bottom: true }); F.slab([[-.47, -.2], [.47, -.2], [.47, .23], [-.47, .23]], y0 + 1.16, y0 + 1.2, L);
       plate(F, rect(0, y0 + .2, .7, .7), .153, 0, [.17, .2, .21]); // window, the ring behind it
-      ring(F, 0, y0 + .55, .15, .23, .05, 14, 4, i => (i % 4 ? tint(O, .8) : tint(WHITE, .82)));
+      // The rear half of this ring lies entirely inside the solid rescue box.
+      ring(F, 0, y0 + .55, .15, .23, .05, 14, 4, i => (i % 4 ? tint(O, .8) : tint(WHITE, .82)), 2);
       for (const [x, w, y, t] of [[0, .76, .17, .035], [0, .76, .885, .035]]) N.box(x, y0 + y, .16, w, t, .025, ZINC, { bottom: true });
       for (const k of [-1, 1]) N.box(k * .365, y0 + .17, .16, .03, .75, .025, ZINC);
       N.box(.31, y0 + .5, .185, .03, .13, .03, IRON, { bottom: true }); for (const y of [.25, .75]) N.box(-.415, y0 + y, .16, .03, .09, .035, tint(ZINC, .7), { bottom: true });
@@ -416,7 +417,8 @@ export function* build(s, env, out) {
     solid(0, 0, .3, 1.9);
   } else if (kind === 1) { // deep water: a post the wind and the ice have pushed over a little
     const lean = (h(1) - .5) * .16, bx = y => lean * (y / 2) ** 1.6, PH = 1.98, cx = bx(1.5);
-    let p = [0, g(0, 0) - .08, 0]; for (let i = 1; i < 6; i++) { const y = PH * i / 5, v = [bx(y), y, 0]; F.bar(p, v, .03, .03, 7, tint(ZINC, .92), i === 5 ? 1 : 0); p = v; }
+    // A lower bend keeps the original lean within 5 mm along the post.
+    let p = [0, g(0, 0) - .08, 0]; for (const y of [PH * .4, PH]) { const v = [bx(y), y, 0]; F.bar(p, v, .0304, .0304, 6, tint(ZINC, .92), y === PH ? 1 : 0); p = v; }
     const y0 = 1.12, w = .62, t = .8, b = .1 + .12 * h(2), kc = h(3) < .5 ? -1 : 1, front = tint(WHITE, .95);
     // panel with one lower corner bent back
     const C = kc < 0 ? [[cx - w / 2 + .17, y0], [cx + w / 2, y0], [cx + w / 2, y0 + t], [cx - w / 2, y0 + t], [cx - w / 2, y0 + .15]] : [[cx - w / 2, y0], [cx + w / 2 - .17, y0], [cx + w / 2, y0 + .15], [cx + w / 2, y0 + t], [cx - w / 2, y0 + t]];
@@ -488,10 +490,15 @@ export function* build(s, env, out) {
       for (let i = 0; i < n; i++) {
         const a = at((i + .08) / n), b = at((i + .84) / n), l = hypot(b[0] - a[0], b[1] - a[1]), ny = (b[0] - a[0]) / l * th, nz = -(b[1] - a[1]) / l * th, w0 = .34 + .004 * h(i + 20), col = tint(wood, .9 + .18 * h(i * 2 + 30 + k));
         const p = [[-w0, a], [w0, a], [w0, b], [-w0, b]].map(([u, v]) => [x + u, y0 + v[1], dz + v[0]]), t = p.map(v => [v[0], v[1] + ny, v[2] + nz]);
-        F.quad(t[3], t[2], t[1], t[0], col).quad(p[0], p[1], p[2], p[3], tint(col, .6)); N.quad(p[3], p[2], t[2], t[3], tint(col, .85)).quad(p[1], p[0], t[0], t[1], tint(col, .85)).quad(p[2], p[1], t[1], t[2], tint(col, 1.1)).quad(p[0], p[3], t[3], t[0], tint(col, 1.1));
+        // The dark undersides of the shallow seat slats come in with the rims.
+        // Keep both faces of the inclined back and footrest even in the distance.
+        F.quad(t[3], t[2], t[1], t[0], col);
+        (abs(b[1] - a[1]) <= .034 ? N : F).quad(p[0], p[1], p[2], p[3], tint(col, .6));
+        N.quad(p[3], p[2], t[2], t[3], tint(col, .85)).quad(p[1], p[0], t[0], t[1], tint(col, .85)).quad(p[2], p[1], t[1], t[2], tint(col, 1.1)).quad(p[0], p[3], t[3], t[0], tint(col, 1.1));
       }
       yield;
-      for (const u of [-.27, .27]) { for (let i = 0; i + 1 < K.length; i++) N.bar([x + u, y0 + K[i][1] - .025, dz + K[i][0]], [x + u, y0 + K[i + 1][1] - .025, dz + K[i + 1][0]], .02, .02, 4, IRON); for (const [z, y] of [[-.55, .53], [.42, .46]]) leg(F, x + u, dz + z, x + u, y0 + y, dz + z, .02, IRON, 5); N.bar([x + u, y0 + .05, dz - .55], [x + u, y0 + .05, dz + .42], .015, .015, 4, IRON); }
+      // Widen the three-sided legs to keep a similar projected width from all sides.
+      for (const u of [-.27, .27]) { for (let i = 0; i + 1 < K.length; i++) N.bar([x + u, y0 + K[i][1] - .025, dz + K[i][0]], [x + u, y0 + K[i + 1][1] - .025, dz + K[i + 1][0]], .02, .02, 4, IRON); for (const [z, y] of [[-.55, .53], [.42, .46]]) leg(F, x + u, dz + z, x + u, y0 + y, dz + z, .0235, IRON, 3); N.bar([x + u, y0 + .05, dz - .55], [x + u, y0 + .05, dz + .42], .015, .015, 4, IRON); }
       N.box(x, y0 + .74, dz - .77, .42, .09, .05, tint([.3, .33, .36], .9), { bottom: true }); // head rest
       solid(x, -.4, .34, y0 + .6); solid(x, .35, .34, y0 + .48);
     }
