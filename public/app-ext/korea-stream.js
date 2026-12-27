@@ -1304,7 +1304,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       const addZ = (i, fn) => { for (const f of rd(K[i])) { const zk = f.type === 3 && fn(f.props.class, f.props); if (zk) for (const r of f.rings) if (rArea(r) > 0) { const pr = proj(r, f.extent, 1); if (pr) z0.push({ zk, ...pr }); } } };
       addZ(4, c => luR.find(([re]) => re.test(c))?.[1] || 0);
       addZ(5, (c, P) => C.lcs?.[P[K[16]]] || C.lc?.[c] || 0);
-      addZ(6, c => /^(?:national_park|nature_reserve|protected_area)$/.test(c) ? 0 : 2); // the border of a national park is a legal line round whole mountains, not a lawn: the satellite cover stays
+      addZ(6, () => 2);
       for (const f of rd(K[7])) {
         const P = f.props, nm = f.type === 1 && f.rings.length && (P[K[15]] || P.name); if (!nm || nm.length < 2) continue;
         const r = f.rings[0], [wx, wz] = toXZ(t2la(my + r[1] / f.extent, 14), t2lo(mx + r[0] / f.extent, 14));
