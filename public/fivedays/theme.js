@@ -96,6 +96,7 @@ function tellJourney({ markets }) {
 export function away() {
   if (!own) return;
   own.live?.dispose();
+  own.markets.away();
   own.live = null;
   own.asked = false;
 }
@@ -103,4 +104,3 @@ export function away() {
 export function* build(site, env, out) {
   yield* (site.trader ? buildStall : buildLorry)(site, env, out);
 }
-

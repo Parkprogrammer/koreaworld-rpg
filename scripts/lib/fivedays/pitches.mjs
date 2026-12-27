@@ -148,7 +148,8 @@ export function choose(at, n, taken, reach = REACH) {
   const add = (list, most) => {
     for (const p of list) {
       if (out.length >= most) return;
-      if (out.every(q => apart(p, q)) && roomFor(p, WIDTH, DEPTH)) out.push(p);
+      // the awning and the corners of the counter under it: a thin wall can pass between the outer points
+      if (out.every(q => apart(p, q)) && roomFor(p, WIDTH, DEPTH) && roomFor(p, 2.6, 1.6)) out.push(p);
     }
   };
   const middle = heart(at, taken, reach);
@@ -206,7 +207,7 @@ function closedLines(pitches) {
     for (let i = 1; i <= list.length; i++) {
       if (i < list.length && list[i].t - list[i - 1].t < 22 && list[i].t - list[from].t < CLOSED) continue;
       const [a, b] = [list[from], list[i - 1]];
-      if (b.t - a.t > 6) lines.push([a.px, a.pz, b.px, b.pz].map(v => Math.round(v)));
+      if (b.t - a.t > 6) lines.push([a.px, a.pz, b.px, b.pz].map(v => Math.round(v * 10) / 10));
       from = i;
     }
   }
