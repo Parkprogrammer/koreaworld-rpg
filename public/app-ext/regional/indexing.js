@@ -59,10 +59,14 @@ export function namePlan(ranges, prefix) {
   if (!prefix) return [];
   const pages = [];
   const limit = prefix + '\uffff';
-  for (let i = 0; i < ranges.length; i++) {
-    const [first, last] = ranges[i];
-    if (first > limit) break;
-    if (last >= prefix) pages.push({ page: i });
+  let low = 0, high = ranges.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (ranges[mid][1] < prefix) low = mid + 1;
+    else high = mid;
+  }
+  for (let page = low; page < ranges.length && ranges[page][0] <= limit; page++) {
+    pages.push({ page });
   }
   return pages;
 }

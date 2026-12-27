@@ -6,6 +6,12 @@ Open place search with /, clear the input, then choose Explore regions under the
 
 These are map references outside the Seoul focus area. They do not establish a building entrance, route, operating status, medical service or safe landing site. Nearby ranking uses distance in the game plane. Some offshore or border locations may be missing. A broad prefix can return a partial set. Enter more letters to narrow it.
 
+### Local sports and community venues
+
+Search for a venue such as 남해스포츠파크 or narrow the results with 남해군 체육시설 and 남해군 문화시설. The [public facilities register](https://www.data.go.kr/data/15013117/standard.do) covers spaces managed by local governments and other public bodies. A result marks the parent site and does not establish opening times, admission or reservations. The source includes historical records from 2017 onward.
+
+Refresh with `python scripts/regional-services/import-portal.py --download --venues` before running the usual build. The [license](https://www.data.go.kr/data/15013117/fileData.do) is checked on each download. The extract omits room names, contact details and fees. We retain named venues with a district match and exclude ambiguous labels, duplicate sites and water or missing samples on the [ESA WorldCover game grid](../scripts/lib/korea-landcover.mjs).
+
 ### Island arrivals
 
 A water label means the game puts the map pin on water. When a separate walking start is available, the result shows the distance. Only walking travel uses this offset. The preview, coordinates for sharing and saved pin stay at the Wikidata point. These estimates describe game terrain and say nothing about real access or landing permission.
@@ -85,6 +91,10 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 / 키로 장소 검색을 열고 입력을 비운 다음 전국 바로가기에서 지역 탐색을 누릅니다. 종류를 고르면 게임 속 현재 위치 주변을 보여 줍니다. 한글 이름이나 로마자 표기의 첫 부분을 입력하면 종류와 관계없이 전국을 찾습니다. 목록만 둘러볼 때는 캐릭터가 움직이지 않습니다. 기존 미리보기나 목적지 선택을 통해 이동합니다. 뒤로를 누르면 일반 검색으로 돌아갑니다.
 
 서울 밖을 중심으로 모은 지도상의 대표 위치입니다. 건물 입구, 교통편, 영업 여부, 의료 서비스나 안전한 착륙 지점을 보장하지 않습니다. 거리는 게임 평면 좌표로 계산합니다. 섬과 접경 지역 일부가 빠질 수 있습니다. 검색 결과가 일부만 나올 때는 이름을 더 길게 입력합니다.
+
+### 생활체육시설과 주민·문화시설
+
+이름으로 찾으려면 남해스포츠파크를, 지역과 종류로 찾으려면 남해군 체육시설 또는 남해군 문화시설을 입력합니다. [전국공공시설개방정보](https://www.data.go.kr/data/15013117/standard.do)의 개방장소명을 사용합니다. 같은 건물의 방마다 표시하지 않고 장소를 하나로 묶습니다. 2017년 이후 자료로 현재 운영·요금·예약 여부는 확인할 수 없습니다. 대표 위치가 겹치거나 경계와 지형이 불분명한 곳은 제외합니다.
 
 ### 섬 도착 위치
 

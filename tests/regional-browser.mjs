@@ -181,6 +181,15 @@ try {
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-region=close]').count(), 0);
   assert.deepEqual(await page.evaluate(() => window.visits), []);
+  await inp.fill('');
+  await click('menu');
+  await inp.fill('남해군 체육시설');
+  await page.locator('#sw-list [data-i]').filter({ hasText: '남해스포츠파크' }).first().waitFor();
+  await inp.fill('남해군 문화시설');
+  await first.filter({ hasText: '남해문화센터' }).waitFor();
+  assert.match(await first.innerText(), /경남 남해군/);
+  assert.equal(await page.locator('#sw-list').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  await click('close');
   // A walking start must not change the preview, flight, links or recent pin.
   const starts = JSON.parse(read('data/places/island-starts.json'));
   const [isle, x, z, [dx, dz]] = starts.filter(r => Array.isArray(r[3]))

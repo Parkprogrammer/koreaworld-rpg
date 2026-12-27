@@ -25,6 +25,15 @@ test('sliding cut queue matches exhaustive search over every predecessor', () =>
     }
     const best = [0], rows = pairs.map(p => p.row);
     for (let end = 1; end <= pairs.length; end++) {
+      // Exhaustively check whether all copies fit before disallowing
+      // this boundary. Oversize runs need ordinary interior cuts.
+      const key = pairs[end - 1].key;
+      const group = pairs.filter(pair => pair.key === key).map(pair => pair.row);
+      if (pairs[end]?.key === key && group.length <= MAX_ROWS &&
+          Buffer.byteLength(JSON.stringify(group)) + 1 <= PAGE_BYTES) {
+        best.push(Infinity);
+        continue;
+      }
       let score = Infinity;
       for (let j = end - 1; j >= 0; j--) {
         if (Buffer.byteLength(JSON.stringify(rows.slice(j, end))) + 1 > PAGE_BYTES) break;
