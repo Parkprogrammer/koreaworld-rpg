@@ -238,8 +238,11 @@ for(const [u,v,r] of [[-15.59,64.19,.721],[-17.19,56.28,.783],[-4.71,57.73,.69],
 // The upper floor projects across the drive, leaving an open bay over
 // the central row of pillars. Tile the soffit and frame each light.
 const canopy=[[-15.84,63.92],[-4.12,62.97],[-4.12,70.26],[-12.58,70.26],[-14.41,66.58]];
-cap(canopy,deck,15.26,pearl);
-coll.push({pts:canopy,low:deck,h:15.26});
+// Drop the pale soffit under the silver hull, so the eye sees only
+// the lower finish where the two floors meet over the entrance.
+const soffit=deck-.12;
+cap(canopy,soffit,15.26,pearl);
+coll.push({pts:canopy,low:soffit,h:15.26});
 for(const [y,h,c] of [[8.73,9.65,tin],[9.65,9.701,edge],[9.701,10.96,pearl],[10.96,11.04,steel],
   [11.04,12.17,ice],[12.17,12.23,edge],[13.14,14.39,ice],[14.39,14.48,slate]]){
   face(front(-12.58,-4.12,y,h,70.279),c);
@@ -255,8 +258,8 @@ for(let j=0;j<7;j++){
   face(front(u,u+.023,8.592,15.22,70.295),steel);
   for(const v of [65.52,66.83,68.14,69.45]){
     const lamp=(r,y)=>rect(u-r,u+r,v-r,v+r).map(p=>point(p,y));
-    face(lamp(.238,deck-.061),edge);
-    lit(lamp(.173,deck-.088),'warm');
+    face(lamp(.238,soffit-.061),edge);
+    lit(lamp(.173,soffit-.088),'warm');
   }
   if(!(j%2)){
     box(u-.172,u+.172,14.88,15.28,70.23,70.51,steel);
@@ -274,7 +277,8 @@ for(let j=1;j<12;j++){
 // Tall narrow atrium set behind the second row of columns. Close the
 // recess above the through passage. The glass begins at the soffit.
 const lobby=rect(-4.12,-1.024,55.71,63.84);
-cap(lobby,deck,17.41,edge);
+// The underside of the hull already spans both infill panels.
+prism(b,lobby,deck,17.41,edge);
 glass(front(-4.08,-1.065,deck+.052,17.37,63.885),3,5,41,22);
 coll.push({pts:lobby,low:deck,h:17.41});
 for(let i=0;i<4;i++){
@@ -292,7 +296,7 @@ for(let i=0;i<8;i++){
   }
 }
 const high=rect(-1.024,11.41,62.45,65.59);
-cap(high,deck,16.86,tin);
+prism(b,high,deck,16.86,tin);
 coll.push({pts:high,low:deck,h:16.86});
 for(let k=0;k<11;k++){
   const y=.177+k*1.498;

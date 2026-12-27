@@ -42,7 +42,11 @@ The two ponds beside the hall were missing from the regional water mesh. Their r
 
 첫 야간 시안은 경사로의 조명이 세 구간마다 짧게 들어가서, 맞은편에서는 경사로의 방향을 읽기 어려웠다. 각 구간의 바깥과 안쪽에 푸른 유도등을 잇고 발밑에는 따뜻한 색의 표식을 뒀다. 정문은 글자 뒤판과 출입문 위의 짧은 차양에 조명을 넣었다.
 
-The first night view showed isolated lights below the gallery ramp. Both curbs now carry a narrow light strip with a short break at each joint. Small inset lights mark the walking level. The main entrance has a backlit sign and an illuminated canopy edge. Repacking the two PNG maps preserved all decoded pixels and all 55,044 triangle corners while saving 48,344 bytes.
+The first night view showed isolated lights below the gallery ramp. Both curbs now carry a narrow light strip with a short break at each joint. Small inset lights mark the walking level. The main entrance has a backlit sign and an illuminated canopy edge. Repacking the two PNG maps preserved all decoded pixels while saving 48,344 bytes.
+
+현관에서 위를 보면 본관 하부와 현관 천장이 같은 높이에서 겹쳐 보였다. 파란 기둥 위에 걸친 흰 천장을 12cm 낮추고 조명을 같은 간격으로 내렸다. 유리 로비 위쪽은 본관 바닥이 그대로 천장 역할을 한다.
+
+The first soffit shared a plane with the underside of the hall. The pale ceiling above the blue piers and its lights now sit 12 cm lower. Over the glazed lobby the underside of the hall forms the ceiling, which removes a second layer of faces.
 
 ## 재생성 / Reproduction
 
@@ -50,4 +54,4 @@ The first night view showed isolated lights below the gallery ramp. Both curbs n
 
 `node tests/gwangju-science.mjs`
 
-2 draws, 18,348 triangles, 1,521,156 bytes.
+2 draws, 18,344 triangles, 1,520,700 bytes.

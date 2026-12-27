@@ -48,6 +48,7 @@ await checkCivic({
     wall(14.82,76,.7,false);
     wall(-4.71,69.35,2,true);
     wall(-7.49,68.34,8.63,true);
+    wall(-7.49,68.34,8.47,true);
     wall(-7.49,68.34,7.84,false);
     wall(-2.33,63.46,9.07,true);
     wall(-2.33,63.46,7.65,false);
