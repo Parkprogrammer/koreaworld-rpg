@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 import { addHeritageCities, anchorTravelCentres } from './journey/heritage.mjs';
+import { RAIL_DATA } from '../public/journey/rail-data.js';
 
 const root = new URL('../', import.meta.url);
 const atlas = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', root)));
@@ -77,11 +78,23 @@ for (const c of cities.values()) {
   out.push({ id: c.id, name: c.name, full: c.full, lat: r5(lat), lon: r5(lon), regions: c.regions.map(([a, b, k]) => [r5(a), r5(b), k]), spots: spots.map(p => [p.name, p.kind, r5(p.lat), r5(p.lon)]) });
 }
 addHeritageCities(out, atlas, FULL, dM, MAX_SPOTS);
+// Preserve the existing city/spot ID and its place in the album. Only
+// re-anchor station records after selection, so a move across the nearest
+// region boundary does not reassign an earned stamp. Leave unrelated
+// landmarks alone even when their labels happen to end in 역.
+const stationPoints = new Map(RAIL_DATA.stations.map(([name, la, lo]) =>
+  [name.endsWith('역') ? name : name + '역', [la, lo]]));
+for (const city of out) for (const spot of city.spots) {
+  if (spot[1] !== 'r' && spot[1] !== 's') continue;
+  const point = stationPoints.get(spot[0]);
+  if (!point || dM(spot[2], spot[3], ...point) > 5000) continue;
+  [spot[2], spot[3]] = point;
+}
 anchorTravelCentres(out, dM);
 out.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 const body = `// 자동 생성: node scripts/bake-city-discovery.mjs (손으로 고치지 말 것)
-// 출처: public/data/korea-atlas.json(regions, places), research/nationsim/data/regional_rail.json(역 위치 OSM 근사, ODbL-1.0)
+// 출처: public/data/korea-atlas.json(regions, places), research/nationsim/data/regional_rail.json, rail-data.js(역 위치 OSM 근사, ODbL-1.0, Wikidata CC0)
 // 추가 시군: 국가유산청 국가유산검색 목록, 산림청 보호수, OpenStreetMap contributors (ODbL), Wikidata 시군 기준점(도착 반경은 추정)
 // spots: [이름, 종류(l 명소, p 공원, s 역 명소, a 주거지, r 철도역), 위도, 경도]
 export const CITY_DATA = ${JSON.stringify({ version: 1, maxSpots: MAX_SPOTS, cities: out })};

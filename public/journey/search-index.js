@@ -17,6 +17,20 @@ export function journeyRows(toXZ) {
   for (const c of CITY_DATA.cities) for (const [n, k, la, lo] of c.spots) row(n, `${c.name} 🎫 도시 도장`, k, la, lo);
   const lines = RAIL_DATA.stations.map(() => []);
   for (const [, ln, st] of RAIL_DATA.lines) for (const i of st) if (!lines[i].includes(ln)) lines[i].push(ln);
-  RAIL_DATA.stations.forEach(([n, la, lo], i) => row(/역$/.test(n) ? n : n + '역', `🚄 ${lines[i].join(', ')}`, 's', la, lo));
+  RAIL_DATA.stations.forEach(([n, la, lo], i) => {
+    const label = /역$/.test(n) ? n : n + '역';
+    const r = rows.get(label), subtitle = `🚄 ${lines[i].join(', ')}`;
+    if (!r) return row(label, subtitle, 's', la, lo);
+    const [x, z] = toXZ(la, lo);
+    // A heritage listing such as Neungju Station can also be a live
+    // station. Rail search needs the platform position and station tab.
+    if (Math.hypot(x - r[3], z - r[4]) < 200) {
+      r[1] += ', ' + subtitle;
+      r[2] = 's'; r[3] = x; r[4] = z;
+    } else {
+      // Same label in a different area: keep both search destinations.
+      rows.set(i, [label, subtitle, 's', x, z]);
+    }
+  });
   return [...rows.values()];
 }
