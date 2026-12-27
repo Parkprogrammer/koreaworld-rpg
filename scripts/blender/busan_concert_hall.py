@@ -95,7 +95,7 @@ for i in range(34):
         pane(i,f,g,2.33,2.39,32.59,frame)
         pane(i,f,g,2.43,2.465,32.586,bright)
     if 8 <= i < 28:
-        pane(i,0,1,5.25,5.36,32.606,shadow)
+        pane(i,0,1,5.25,5.36,32.606,shadow,False)
         pane(i,0,1,5.36,5.4,32.611,cool)
         pane(i,0,1,8.89,9.01,32.61,frame)
         # Recessed ceiling beams and light behind the rolled canopy lip.
@@ -195,11 +195,13 @@ stone(-w,w,lip-.16,lip-.04,granite,.018)
 
 # Aerial reference: planted inset, pale service rings and a low dark west
 # service apron. Keep the public roof height and original loop alignment.
+# Large planting areas stay visible from the air on either side of the
+# detail boundary. Thin maintenance joints can drop out in the distance.
 for i in range(34):
     a,b = alpha+step*i, alpha+step*(i+1)
     for ri,ro,h,col in [(4,13.9,17.824,0x767C4F),(26.5,31.86,17.82,0x878769)]:
-        face([polar(a,ri,h),polar(a,ro,h),polar(b,ro,h),polar(b,ri,h)],col)
-    face([polar(a,4,17.824),polar(b,4,17.824),(9,.7,17.824)],0x787D50)
+        face([polar(a,ri,h),polar(a,ro,h),polar(b,ro,h),polar(b,ri,h)],col,False)
+    face([polar(a,4,17.824),polar(b,4,17.824),(9,.7,17.824)],0x787D50,False)
     if i%2==0:
         face([polar(a,28,17.91),polar(a,28.35,17.91),
               polar(a+.006,28.35,17.91),polar(a+.006,28,17.91)],shadow)
@@ -237,12 +239,12 @@ ring(26.07,-31.14,.32,17.93,0x3B4149)
 for north in (True,False):
     for d,D,H,paint in ((26.5,31.86,17.82,0x878769),(15.6,18.1,17.821,0x807768)):
         face([end(d,H,north), end(D,H,north),
-              (-33,tangent(-33,D,north),H),(-33,tangent(-33,d,north),H)],paint)
+              (-33,tangent(-33,D,north),H),(-33,tangent(-33,d,north),H)],paint,False)
     for d,D,H,paint in ((31.82,31.98,17.93,frame),(26.39,26.52,17.94,bright)):
         face([end(d,H,north),end(D,H,north),
               (-33,tangent(-33,D,north),H),(-33,tangent(-33,d,north),H)],paint)
     face([end(13.9,17.824,north),(-23,tangent(-23,13.9,north),17.824),
-          (-23,0,17.824),(9,.7,17.824)],0x767C4F)
+          (-23,0,17.824),(9,.7,17.824)],0x767C4F,False)
 
 # A low, subdued service court in the west. Exact joints and offsets
 # approximate what can be seen from above. No invented signs or equipment.

@@ -138,6 +138,13 @@ function rays(u,v,h,direction) {
   }
   return [near,far];
 }
+// At the draw-range transition the planted centre and outer strip must
+// remain above the brown deck, on the curved and the straight sections.
+for(const [x,z] of [[15,-.7],[38,-.7],[-12,0],[-15,-23.75]]){
+  const [u,v]=local(x,z);
+  const [near,far]=rays(u,v,22,new Vector3(0,-1,0));
+  assert.ok(22-near>17.814&&Math.abs(near-far)<.002,'roof planting '+[x,z,22-near,22-far]);
+}
 const doors=[-1.5,-.5,.5,1.5].map(k=>k*w/2);
 let walks=0,cameras=0,maxStep=0,error=0,headroom=Infinity,edgeStep=0,cover=-Infinity;
 let sideStep=0, clearance=Infinity;
