@@ -9,10 +9,54 @@ const CSS = `#coach-to{position:fixed;left:50%;top:50%;transform:translate(-50%,
 #coach-to ul{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:4px}#coach-to li button{display:flex;align-items:center;gap:8px;width:100%;text-align:left}#coach-to li span{flex:1;overflow-wrap:anywhere}
 #coach-to button{min-height:42px;padding:4px 12px;border:0;color:#fff;background:#24384f;border-radius:9px;font:inherit;cursor:pointer}#coach-to button.on{background:#1b715d}#coach-to button:active{filter:brightness(1.25)}`;
 
+// Compile once per edit, not per destination. Consecutive Korean
+// initials occupy fixed blocks of 21 vowels by 28 final consonants.
+// Only a known sequence of initials becomes a pattern. Everything
+// else, including punctuation in a terminal name, stays literal.
+const INITIALS = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+function shorthand(token) {
+  if (token.length < 2 || token.length > 32) return null;
+  let pattern = '';
+  for (const ch of token) {
+    const i = INITIALS.indexOf(ch);
+    if (i < 0) return null;
+    const lo = 0xac00 + i * 588;
+    pattern += '[' + String.fromCharCode(lo) + '-' + String.fromCharCode(lo + 587) + ']';
+  }
+  return new RegExp(pattern);
+}
+
+// Search only this stop's offered destinations. A passenger can type
+// the county before the terminal even when its alias lists them in
+// reverse order. Each word must be present on the same destination.
+export function coachMatcher(input) {
+  const terms = input.normalize('NFC').trim().toLowerCase().split(/\s+/);
+  const tests = terms.map(shorthand);
+  return text => {
+    for (let i = 0; i < terms.length; i++) {
+      if (!text.includes(terms[i]) && !tests[i]?.test(text)) return false;
+    }
+    return true;
+  };
+}
+
+export function coachWords(p, label, kind, place) {
+  let text = p.name;
+  if (label !== p.name) text += ' ' + label;
+  if (p.words) {
+    const translated = place(p.words);
+    text += ' ' + p.words;
+    if (translated !== p.words) text += ' ' + translated;
+  }
+  text += ' ' + KIND[p.kind];
+  if (kind !== KIND[p.kind]) text += ' ' + kind;
+  return text.toLowerCase();
+}
+
 /** tr: 번역, place: 이름을 화면 말로, pick(이름 또는 ''): 골랐을 때 */
 export function createPicker({ tr, place, pick }) {
   let box = null, off = null;
-  function close() { if (!box) return; off?.(); box.remove(); box = null; }
+  function close() { if (!box) return; off?.(); off = null; box.remove(); box = null; }
   function open(list, now) {
     const D = document, make = (tag, text) => { const e = D.createElement(tag); if (text != null) e.textContent = text; return e; };
     if (!D.getElementById('coach-to-css')) { const s = make('style', CSS); s.id = 'coach-to-css'; D.head.append(s); }
@@ -22,14 +66,32 @@ export function createPicker({ tr, place, pick }) {
     const names = new Map(); for (const p of list) { const s = shortStop(p.name); names.set(s, (names.get(s) || 0) + 1); } // 한 도시에 터미널이 둘이면 이름을 줄이지 않는다
     const ul = make('ul'), rows = list.map(p => {
       const li = make('li'), b = make('button'), s = shortStop(p.name), name = place(names.get(s) > 1 ? p.name : s); b.type = 'button'; b.className = p.name === now ? 'on' : ''; b.setAttribute('aria-pressed', p.name === now);
-      const more = make('small', `${tr(KIND[p.kind])}, ${p.km} km, ${tr('약 {n}원').replace('{n}', p.fare.toLocaleString())}${p.across ? ', ' + tr('길 건너 정류장') : ''}`); const label = make('span', name); label.setAttribute('translate', 'no'); b.append(label, more);
-      b.onclick = () => { close(); pick(p.name === now ? '' : p.name); }; li.append(b); return [li, (p.name + ' ' + name + ' ' + (p.words ? p.words + ' ' + place(p.words) : '')).toLowerCase()];
+      const kind = tr(KIND[p.kind]);
+      const more = make('small', `${kind}, ${p.km} km, ${tr('약 {n}원').replace('{n}', p.fare.toLocaleString())}${p.across ? ', ' + tr('길 건너 정류장') : ''}`); const label = make('span', name); label.setAttribute('translate', 'no'); b.append(label, more);
+      b.value = p.name;
+      li.append(b);
+      return { li, text: coachWords(p, name, kind, place) };
     });
-    const show = () => { const q = find.value.trim().toLowerCase(); let n = 0; for (const [li, t] of rows) { li.hidden = !t.includes(q); n += !li.hidden; } none.hidden = !!n; };
-    const none = make('small', tr('그 이름으로 가는 버스가 없어요')); none.hidden = true; find.oninput = show; ul.append(...rows.map(r => r[0]));
+    ul.onclick = e => {
+      const button = e.target.closest('button');
+      if (!button || !ul.contains(button) || button.parentElement.hidden || box !== ul.parentElement) return;
+      close();
+      pick(button.value === now ? '' : button.value);
+    };
+    const show = () => {
+      const matches = coachMatcher(find.value);
+      let found = false;
+      for (const row of rows) {
+        const visible = matches(row.text);
+        if (row.li.hidden === visible) row.li.hidden = !visible;
+        if (visible) found = true;
+      }
+      none.hidden = found;
+    };
+    const none = make('small', tr('그 이름으로 가는 버스가 없어요')); none.hidden = true; find.oninput = show; ul.append(...rows.map(r => r.li));
     box.append(head, find, none, ul, make('small', tr('거리와 운임은 어림값이에요'))); D.body.append(box);
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (box?.contains(e.target)) e.stopPropagation(); };
-    const out = e => { if (!box?.contains(e.target)) close(); }; addEventListener('keydown', key, true); setTimeout(() => box && addEventListener('pointerdown', out, true));
+    const key = e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); close(); } else if (box?.contains(e.target)) e.stopPropagation(); };
+    const out = e => { if (!box?.contains(e.target)) close(); }; addEventListener('keydown', key, true); addEventListener('pointerdown', out, true);
     off = () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', out, true); };
   }
   return { close, toggle(list, now) { box ? close() : open(list, now); }, get open() { return !!box; } };
