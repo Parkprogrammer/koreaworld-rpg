@@ -32,7 +32,7 @@ import { lotGrid, lots } from './lot-grid.js';
 import { wallMap, layWalls } from './wall-map.js';
 import { work } from './frame-work.js';
 import { onTrack } from './track-index.js';
-import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates, eveningFill } from './surface-highlights.js';
+import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates, eveningFill } from './street-surfaces.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,

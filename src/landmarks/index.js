@@ -4,14 +4,14 @@ import { meshoptModule, modelModule, modelTask } from '../model-module.js';
 import {addBridgePlatforms, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
-import { eveningWall, prepareLandmarkMaterial, measurePanes, wetFrontage, streetIrradiance } from '../surface-highlights.js';
+import { wetFrontage, streetIrradiance, eveningWall, prepareLandmarkMaterial, measurePanes } from '../surface-highlights.js';
+import { WATER_UV, paintGlass, clearGlassCaps } from './glass-paint.js';
 import { warmObj, registerCutaway } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, skylineGain } from './glow.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
 import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
 
-const glassPaint = import('./glass-paint.js'); // starts beside the data below
 const LM = await fetch('data/landmarks-meta.json').then(r => {
   if (!r.ok) throw new Error('landmarks-meta.json HTTP ' + r.status);
   return r.json();
@@ -53,7 +53,6 @@ export const GOCHEOK_DOME_OUTLINE = GOCHEOK_DOME_FOOTPRINT.map(([lat, lon]) => [
 ]);
 
 // ── 공유 커튼월 PBR 텍스처 + 야간 오피스 발광 아틀라스 (단 2 텍스처) ──────────
-const { WATER_UV, paintGlass, clearGlassCaps } = await glassPaint;
 export { WATER_UV };
 
 function createGlassFacadeTextures() {
