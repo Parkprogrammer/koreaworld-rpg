@@ -179,7 +179,8 @@ export function installConversations({origin,budget,cues}) {
       // Manual simulation steps need not render another browser frame.
       const dt=t-last.t;
       last.t=t;last.frame=frame;
-      const shoot=staged && !direct && !greeting && available(a)===2 &&
+      const free=available(a);
+      const shoot=staged && !direct && !greeting && (free===2 || free && st.scene==='dropped') &&
         (st.scene==='photo' || st.scene==='selfie' || st.scene==='dropped');
       if (!shoot || last.st!==st) last.holding=0;
       const seed=((Math.imul(a.hs0|0,2654435761)>>>8)+.5)/16777216;
@@ -237,18 +238,24 @@ export function installConversations({origin,budget,cues}) {
           // reaches start on the later request. Neither changes ownership
           // in the simulation, and the third person keeps posing for them.
           if ((st.scene==='photo' || st.scene==='dropped') && (name==='give' || name==='take')) {
-            const give=name==='give',donor=give?act:other,receiver=give?other:act;
+            // When a hand is occupied the street director uses a
+            // one-handed 'give' in place of the two-handed 'take'.
+            // Only the original donor has the phone requirement.
+            const give=name==='give' && act.need==='phone',donor=give?act:other,receiver=give?other:act;
+            const returning=st.scene==='dropped';
+            const receives=receiver?.name==='take' || returning && receiver?.name==='give' && !receiver.need;
+            const partner=available(peer);
             const when=give?heard:s;
-            if (give && shoot && donor.need==='phone' && last.offer!==act) {
+            if (give && shoot && last.offer!==act) {
               last.offer=act;
-              last.holding=paired(a,peer,1.24) && peer.st?.peer===a && other?.name!=='take'?1:0;
+              last.holding=partner && paired(a,peer,1.24) && peer.st?.peer===a && !receives?(free<0?-1:1):0;
             }
-            if (donor?.name==='give' && donor.need==='phone' && receiver?.name==='take' &&
-                peer.st?.peer===a && paired(a,peer,1.24) && available(a)===2 && available(peer)===2 &&
+            if (donor?.name==='give' && donor.need==='phone' && receives && shoot &&
+                peer.st?.peer===a && paired(a,peer,1.24) && (returning?partner:partner===2) &&
                 when>=0 && when<1.36) {
-              side=1;exchange=peer;
-              last.holding=give===(when<.67)?1:0;
-              move(name,when,1,1.36);
+              side=free<0?-1:1;exchange=peer;
+              last.holding=give===(when<.67)?side:0;
+              move(give?'give':'take',when,1,1.36);
             }
           } else if (name==='phone' || name==='text' || name==='call' || name==='photo' || name==='selfie') {
             side=last.holding || (act.side==='L'?-1:1);
@@ -390,12 +397,11 @@ export function installConversations({origin,budget,cues}) {
         if (st?.loud || st?.scene==='quarrel') face[3]=Math.min(0,face[3]);
       }
       // Ease one motion away before switching sides or starting another.
-      const free=available(a);
       if (free!==2) {
         if (hand===cues.talk_both[0]) hand=cues.talk_hand[0];
         if (hand===cues.text[0]) hand=cues.phone[0];
-        if (!free || both.has(hand) || support) strength=0;
-        if (!free || last.side!==free || both.has(last.hand) || last.support) last.weight=0;
+        if (!free || both.has(hand) && !exchange || support) strength=0;
+        if (!free || last.side!==free || both.has(last.hand) && !last.exchange || last.support) last.weight=0;
         if (free) side=free;
       }
       // Start a reach at the top of a wave, or bring the raised phone
@@ -507,7 +513,7 @@ export function installConversations({origin,budget,cues}) {
         if ((action[1]===cues.give[0])!==(action[3]<.67)) return false;
         action[1]=action[4]=0;
         action[7]=-1;
-        action[8]=1;
+        action[8]=action[2];
         return true;
       }).sort((a,b)=>a[0]-b[0]);
     }};

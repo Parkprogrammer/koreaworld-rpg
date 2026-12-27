@@ -191,9 +191,9 @@ static void CheckHandset(const std::string& Root,const Collection& Table)
         return std::sqrt(KoopLive::Dot(V,V));
     };
     Position First{};
-    for (U32 Owner=0;Owner<2;++Owner)
+    for (U32 Left=0;Left<4;++Left) for (U32 Owner=0;Owner<2;++Owner)
     {
-        const auto Data=Read(Root+(Owner?"Receive.kxl":"Offer.kxl"));
+        const auto Data=Read(Root+std::to_string(Left)+(Owner?"Receive.kxl":"Offer.kxl"));
         assert(Frame.Open(Data.data(),Data.size()) && Frame.Gestures.Count==2);
         const auto* Cue=Frame.Gestures.Find(Owner);
         assert(Cue && Cue->Device && !Cue->Hands && !Frame.Gestures.Find(1-Owner)->Device);
@@ -221,12 +221,13 @@ static void CheckHandset(const std::string& Root,const Collection& Table)
             float Gap=1e6f;
             for (const auto& V:R->Rest)
             {
-                if ((U32(V.UV[0])>>8)!=13u) continue;
+                const U32 Hand=(Left & (1u<<I))?9u:13u;
+                if ((U32(V.UV[0])>>8)!=Hand) continue;
                 const auto T=R->Skin(V,Live,Row,G);
                 Gap=std::min(Gap,Distance(Centre,{B.At.X+Width*T.P[1],B.At.Y-Width*T.P[0],B.At.Z+B.Scale*T.P[2]}));
             }
             std::cout<<"Hand "<<I<<" to phone centre in cm "<<Gap<<std::endl;
-            assert(Gap<8);
+            assert(Gap<3.f);
         }
     }
     std::cout<<"[PASS] One handset, handoff, crowd and fitted portrait grip\n";

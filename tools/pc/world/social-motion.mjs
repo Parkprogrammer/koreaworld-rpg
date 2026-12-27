@@ -56,7 +56,7 @@ function solver(bank,rig,fitted) {
     body.write(rest,0);
     if (phones) {
       device??=grip(body,bones,scale);
-      if (contact?.transfer) device.startPass();
+      if (contact?.transfer) device.startPass(side);
     }
     for (const [bone,q] of spine) q.copy(bone.quaternion);
     start.copy(body.bones.Body.position);
@@ -297,7 +297,7 @@ export function gestureBlock(frame,bank,rigs,readFit,devices) {
       contact=steadyBack(frame,rigs,values,width,readFit);
       if (!contact) continue;
     } else if (pass) {
-      if (prior || other?.[7]!==index || other[3]!==t || other[2]!==1 || side!==1 ||
+      if (prior || other?.[7]!==index || other.length!==8 || other[3]!==t || Math.abs(other[2])!==1 ||
           actions[other[1]-1] !== (action==='give'?'take':'give')) throw Error('Unpaired handoff');
       if (!devices || !(contact=exchangeTarget(frame,rigs,values,width,action==='give'))) continue;
     } else if (paired) contact=palms(frame,rigs,values,width,other,readFit);

@@ -35,7 +35,7 @@ export function handsetTable(session) {
 export function exchangeTarget(frame,rigs,request,width,giving) {
   const [i,,side,t,,,,j]=request;
   const a=frame.actors[i],b=frame.actors[j];
-  if (!b || side!==1 || Math.abs(a[4]-b[4])>.18) return;
+  if (!b || Math.abs(a[4]-b[4])>.18) return;
   const dx=b[3]-a[3],dz=b[5]-a[5],length=Math.hypot(dx,dz);
   if (!(length>.58 && length<1.24)) return;
   const x=dx/length,z=dz/length,c=Math.cos(a[6]),s=Math.sin(a[6]);
@@ -69,9 +69,10 @@ export function grip(body,bones,scale) {
   const f=new THREE.Vector3(),across=new THREE.Vector3(),target=new THREE.Vector3();
   const basis=new THREE.Matrix4(),turn=new THREE.Quaternion();
   const relaxed=new THREE.Quaternion();
-  function startPass() {
-    right.update();
-    relaxed.copy(right.object.quaternion);
+  function startPass(side) {
+    const device=side<0?left:right;
+    device.update();
+    relaxed.copy(device.object.quaternion);
   }
   function pose(side,name,contact,w) {
     const device=side<0?left:right;

@@ -307,7 +307,8 @@ try {
   }
   // Let the game's original street director choose all roles, requests,
   // targets and timings. Only the approach walk is advanced to its mark.
-  for (const kind of ['photo','selfie','way','dropped','phone']) {
+  for (const [kind,loaded] of [['photo'],['selfie'],['way'],['dropped'],['phone'],
+    ['dropped',[-1,1]],['dropped',[1,-1]],['dropped',[-1,-1]],['dropped',[0,1]]]) {
     const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>.92});
     const roster=[actor(54,-2),actor(55,-1)];
     if (kind==='photo') roster.push(actor(56,3));
@@ -317,6 +318,10 @@ try {
     if (kind==='dropped') {
       roster[1].x=3;
       for (const a of roster) a.yaw=Math.PI/2;
+      for (const [i,side] of (loaded||[]).entries()) {
+        if (side<=0) roster[i].carry={w:.1,rigid:true};
+        if (side>=0) roster[i].sbg=1;
+      }
     }
     for (const a of roster) {
       Object.assign(a,{z:8,ws:0,_cid:'cr:'+a.hs0,gaitMode:kind==='dropped'?1:0});
@@ -348,6 +353,7 @@ try {
         assert.ok(devices.length<2,'never duplicate a borrowed phone');
         if (devices.length) {
           const [index,code,side,,,,,partner]=devices[0];
+          if (loaded) assert.equal(side,loaded[index],'keep the phone in the free hand');
           if (index!==owners.at(-1)) owners.push(index);
           if (code===cues.thumb_up[0] && side===-1 && partner===-1) freeThumb=true;
           if (kind==='photo' && code===cues.text[0] && f.faces[1][2]>.65 && !roster[2].st) reading=true;
@@ -360,7 +366,7 @@ try {
           assert.equal(other[7],index);
           assert.equal(other[3],age);
           assert.equal(other[1],code===cues.give[0]?cues.take[0]:cues.give[0]);
-          assert.equal(side,1);
+          assert.equal(side,loaded?.[index]??1);
           if (code===cues.give[0] && strength>.95) offered.add(index);
         }
       }
@@ -373,8 +379,13 @@ try {
       for (const key of ['photo','v_sign','big_heart']) assert.ok(actions.has(cues[key][0]),key);
     }
     if (kind==='dropped') {
+      if (loaded?.includes(0)) {
+        assert.deepEqual(owners,[],'do not conjure a free hand');
+        continue;
+      }
       assert.deepEqual(owners,[0,1],'return the dropped phone only once');
-      assert.ok(actions.has(cues.surprise[0]) && actions.has(cues.take[0]));
+      if (!loaded) assert.ok(actions.has(cues.surprise[0]));
+      assert.ok(actions.has(cues.take[0]));
     }
     if (kind==='selfie') {
       assert.equal(owners.length,1,'keep the same handset between shots');

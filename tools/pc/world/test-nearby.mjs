@@ -292,12 +292,14 @@ try {
   assert.deepEqual(show(lower),idle,'no stale fingers after looking at a picture');
   const pass=t=>pair.map((_,i)=>[i,i?cues.take[0]:cues.give[0],1,t,1,0,0,1-i]);
   const hands=worldFrame({...game,npc:{active:pair.map((a,i)=>({...a,x:1+i*.95}))}});
-  for (const [file,t] of [['Offer',.65],['Receive',.68]]) {
-    const exchange={...hands,gestures:pass(t)};
+  for (let left=0;left<4;left++) for (const [file,t] of [['Offer',.65],['Receive',.68]]) {
+    const gestures=pass(t);
+    for (const g of gestures) if (left & 1<<g[0]) g[2]=-1;
+    const exchange={...hands,gestures};
     const frame=link.write(exchange,5);
     assert.equal(frame.length,link.write(hands,5).length+8+2*216+28,'exactly one phone');
     assert.equal(gestureBlock(exchange),undefined);
-    save(file+'.kxl',frame);
+    save(left+file+'.kxl',frame);
   }
   const turned=structuredClone(hands);
   turned.actors[1][6]+=Math.PI;
