@@ -1,7 +1,7 @@
 import { districtLeaves } from '../indexing.js';
 import { loadIndex, loadPage, lookup } from '../lookup.js';
 import { labels } from '../place.js';
-import { openDirectory } from './directory.js';
+import { checkedDistrict, openDirectory } from './directory.js';
 
 const provinces = {
   경기: ['경기도'], 강원: ['강원도', '강원특별자치도'], 제주: ['제주도', '제주특별자치도'],
@@ -11,6 +11,8 @@ const provinces = {
 const categories = new Map(Object.entries(labels).map(([kind, text]) =>
   [text.split(' (')[0].replaceAll(' ', ''), kind]));
 for (const [text, kind] of Object.entries({
+  주유소: 'fuel', 방앗간: 'mill', 안내판: 'board', 농기계임대소: 'machinery',
+  gasstation: 'fuel', mill: 'mill', protectedtree: 'tree', villagegate: 'hamlet',
   정류장: 'bus', 버스정류소: 'bus', 철도역: 'rail', 화장실: 'restroom',
   책방: 'bookstore', 자연휴양림: 'forest', 체험마을: 'village',
   attraction: 'attraction', library: 'library', farmvillage: 'village', recreationforest: 'forest',
@@ -47,6 +49,15 @@ function matches(locality, area, spell) {
 // Only consume a complete locality followed by a separate category.
 // Leave ordinary names and ambiguous short names to the existing name search.
 export function districtQuery(index, query, romanize) {
+  const matches = serviceAreas(index, query, romanize);
+  if (matches?.length !== 1 || matches[0].wide) return;
+  const { province, ids, kind } = matches[0];
+  return { province, ids, kind };
+}
+
+// Derive choices only for a complete service query. One province directory
+// is fetched after selection, never one per homonym or per constituent ward.
+export function serviceAreas(index, query, romanize) {
   if (!index.districts || !index.areas || !query || query.length > 100 || !/\s/.test(query)) return;
   const words = query.normalize('NFC').toLowerCase().trim().split(/\s+/);
   for (let i = Math.max(1, words.length - 3); i < words.length; i++) {
@@ -56,10 +67,9 @@ export function districtQuery(index, query, romanize) {
     if (exact > 0) {
       const parent = index.areas[exact].split(' ')[0];
       const province = index.districts.findIndex(([name]) => name === parent);
-      if (province >= 0) return { province, ids: new Set([exact]), kind };
+      if (province >= 0) return [{ province, ids: new Set([exact]), kind, name: index.areas[exact] }];
     }
     const locality = words.slice(0, i).join('').replaceAll('-', '');
-    if (locality === '광주' || locality === 'gwangju') return;
     const latin = /^[a-z]+$/.test(locality);
     if (latin && !romanize) return;
     // Romanize administrative units separately so the last consonant never
@@ -70,21 +80,28 @@ export function districtQuery(index, query, romanize) {
       if (!cache.has(name)) cache.set(name, romanize(name).toLowerCase().replaceAll('-', ''));
       return cache.get(name);
     };
-    const ids = new Set();
-    let region;
+    const choices = new Map();
+    const parents = new Map(index.districts.map(([name], n) => [name, n]));
+    const add = (name, province, id, wide) => {
+      if (!choices.has(name)) choices.set(name, { name, province, kind, wide, ids: new Set() });
+      choices.get(name).ids.add(id);
+    };
     for (let id = 1; id < index.areas.length; id++) {
       const area = index.areas[id];
-      if (!area || !matches(locality, area, spell)) continue;
-      const parent = area.split(' ')[0];
-      if (region && region !== parent) return;
-      region = parent;
-      ids.add(id);
+      if (!area) continue;
+      const [region, city, ward] = area.split(' '), province = parents.get(region);
+      if (province === undefined) continue;
+      if (city && regionNames(region, city).some(alias => spell(alias) === locality)) {
+        // The source groups Jeonnam and metropolitan Gwangju in one file.
+        const name = region !== '전남광주' || locality === spell(region) ? region :
+          city.endsWith('구') ? '광주광역시' : '전남';
+        add(name, province, id, true);
+      }
+      if (!matches(locality, area, spell)) continue;
+      const wholeCity = ward && variants(city).some(c => locality.endsWith(spell(c)));
+      add(wholeCity ? region + ' ' + city : area, province, id, false);
     }
-    if (!ids.size) continue;
-    // Several wards are valid together only when they belong to one city.
-    if (ids.size > 1 && new Set([...ids].map(id => index.areas[id].split(' ')[1])).size > 1) return;
-    const province = index.districts.findIndex(([name]) => name === region);
-    if (province >= 0) return { province, ids, kind };
+    if (choices.size) return [...choices.values()];
   }
 }
 
@@ -95,10 +112,11 @@ export async function districtSearch(index, selection, options, io = { loadIndex
   const base = 'district:' + province;
   const args = { ...options, labels, previous: { district: { index } } };
   const directory = await openDirectory(base, args, io);
-  args.previous.district = directory;
+  const byId = new Map(directory.rows.map(row => [row[0], row]));
   const boxes = new Map();
   for (const id of ids) {
-    const { district } = await openDirectory(base + ':' + id, args, io);
+    if (!byId.has(id)) throw Error('Unknown district in province');
+    const district = checkedDistrict(index, labels, byId.get(id));
     const category = district[2].find(([key]) => key === kind);
     if (!category) continue;
     const [, , pages, bounds] = category;
