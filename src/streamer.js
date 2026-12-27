@@ -3169,6 +3169,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
   }
 
+  // A direct jump can precede Korea startup. In that case readH clamps
+  // to the Seoul overview edge, even for an island off Busan. Share just
+  // the destination grid. Leave meshes and neighbours to update().
+  async function ensureArrivalGround(x, z) {
+    if (getCachedT(x, z)) return;
+    if (nearKr(x, z)) await enableKorea();
+    await fetchTRaw(Mf(x / TERRAIN_TILE_SIZE), Mf(z / TERRAIN_TILE_SIZE), false);
+  }
+
   async function ensureInitial(x, z, onP) {
     const pin = { x, z }; pins.add(pin);
     try {
@@ -3283,7 +3292,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
     get windowRates() { return _px.uWindowRates.value.slice(); }, litShops: spill.fronts,
     setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeSignals: a => { const k = a.map(p => (p.x | 0) + ',' + (p.z | 0)).sort().join(); if (k === bvSigKey) return; bvSigKey = k; bvSig = a; if (bvRaw) applyBv(...bvRaw); }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
-    update, ensureInitial, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
+    update, ensureInitial, ensureArrivalGround, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
     // A service clock must not depend on which detailed tiles are in
     // one player's cache. Rail profiles use the common overview DEM.
     railGround: (x,z,grid) => {

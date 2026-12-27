@@ -28,7 +28,7 @@ Oryukdo reuses the existing opaque lighthouse GLB. The local scenery worker join
 
 At Oryukdo the game puts a direct arrival onto the landing even if the water appeared first. A subsequent swim under the landing stays under it. The walking test checks the visible tread at the middle and end of each flight, both sets of guards and removal of the worker buffers.
 
-A visitor still standing at the exact map destination gets the rock height once. The temporary distant terrain can put the visitor either above or below that surface. Both islands use the exposed stone cover so the sea map keeps the channel free of sand.
+If a direct jump on foot outside central Seoul has no terrain yet, it waits for the single destination height grid before positioning the visitor. Map travel already prepares the area. A visitor still standing at the exact destination gets the rock height once when the detailed surface arrives. Both islands use the exposed stone cover so the sea map keeps the channel free of sand.
 
 Gulseom shares the station draw. Its 10 m terrain samples remain below the rock. In range, feet and camera use the same triangle heights as the renderer. The worker partitions the rock face indices into 5 m squares. Leaving the site drops this index and removes its height and cover queries. The station and its landings keep their own clearance so a swimmer can pass below them.
 
@@ -37,4 +37,5 @@ node tests/coast-oryukdo.mjs
 node tests/coast-gulseom.mjs
 node tests/coast-seuldo.mjs
 node tests/coast-live.mjs
+node tests/stream-ground-recovery.mjs
 ```
