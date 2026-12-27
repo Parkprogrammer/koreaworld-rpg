@@ -12,6 +12,18 @@ function draw(THREE, scene, { id, x, z }, data, sections) {
   geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(...data.center), data.radius);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: data.roughness, side: data.side });
+  if (data.finish) {
+    // A single opaque draw retains the glass and painted steel's different
+    // responses to light. Other drawings still use the stock program.
+    geo.setAttribute('aRoughness', new THREE.BufferAttribute(data.finish, 1, true));
+    mat.onBeforeCompile = s => {
+      s.vertexShader = 'attribute float aRoughness; varying float vRoughness;\n' + s.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoughness = aRoughness;');
+      s.fragmentShader = 'varying float vRoughness;\n' + s.fragmentShader
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vRoughness;');
+    };
+    mat.customProgramCacheKey = () => 'survey-roughness';
+  }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'coast-' + id + (sections ? sections.join('') : '');
   if (sections) mesh.userData.sections = sections;
@@ -78,7 +90,7 @@ function mount(g, site, { datum, walls, floors, axis, y, fill }) {
         // still at the exact requested point gets the same height as a
         // teleport with the bridge already in view.
         const trip = st.tpFrom;
-        const arriving = id === 'sorae' && trip?.[4] === p.x && trip[5] === p.z && !landed.has(trip);
+        const arriving = (id === 'sorae' || id === 'oryukdo') && trip?.[4] === p.x && trip[5] === p.z && !landed.has(trip);
         if (arriving) landed.add(trip);
         if (st.onGround || arriving && st.vy <= 0) {
           // A rigid multi-storey building may move farther than a

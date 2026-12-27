@@ -10,6 +10,11 @@ import { createCoast } from '../public/coast/index.js';
 
 if (parentPort) {
   globalThis.self = globalThis;
+  globalThis.fetch = async url => {
+    const expected = new URL('../public/models/heroes/busan-oryukdo-lighthouse.glb', import.meta.url);
+    assert.equal(String(url),expected.href);
+    return new Response(readFileSync(expected));
+  };
   globalThis.postMessage = (out, move) => parentPort.postMessage(out, move);
   await import(workerData);
   parentPort.on('message', data => self.onmessage({data}));
@@ -377,6 +382,27 @@ if (parentPort) {
     go(...stage); await expect('wolmi',...island);
     assert.equal(g.streamer.collider.solids.list.length,1);
     along(stage,east,589); await expect('wolmi',...island);
+    const seuldo=[35.478158253,129.431013447];
+    along(seuldo,red,431); await expect();
+    along(seuldo,red,429); await expect('seuldo');
+    const octagon=scene.children[0];
+    assert.equal(owner.solids.list.length,1);
+    along(seuldo,red,554); await expect('seuldo');
+    assert.equal(scene.children[0],octagon);
+    along(seuldo,red,556); await expect(); gone();
+    const islandLight=[35.091417,129.126833];
+    along(islandLight,red,881); await expect();
+    go(...islandLight); await expect('oryukdo');
+    const firstLight=scene.children[0];
+    assert.ok(firstLight.geometry.getAttribute('aRoughness'));
+    assert.equal(owner.solids.list.length,1);
+    along(islandLight,red,1004); await expect('oryukdo');
+    assert.equal(scene.children[0],firstLight);
+    along(islandLight,red,1006); await expect(); gone();
+    go(...islandLight); await expect('oryukdo');
+    assert.notEqual(scene.children[0],firstLight);
+    g.st.metro={}; tick(); gone();
+    g.st.metro=null;
     const harbour=['line0','silo'];
     along(stage,east,616); await expect(...harbour,...island);
     assert.equal(owner.solids.list.length,1);

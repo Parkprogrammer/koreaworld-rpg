@@ -90,6 +90,10 @@ const COAST_DROP = [
   // Replace just the octagonal statue outline and the stacked hulls.
   [145633.15, -62130.89], [-54599, 309392],
   [-31892, 10105], [-32884.1, 10022.3], [-32809.33, 10019.38], [-33423.6, 9890.2], [-33578.2, 10665.4],
+  // Seuldo lighthouse.
+  [216447.74, 231701.65],
+  // Oryukdo light station. A pair of adjoining proxy footprints.
+  [189600.95, 274634.19], [189606.71, 274621.19],
   [-32539.5, 28128.72], [-32528.87, 28179.8], [-32535.86, 28146.79],
   // The Deokjin island. The centroid of the bent wing is in its court.
   [12820.74, 190538.08], [12834.41, 190555.48],
@@ -1947,6 +1951,10 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     if (tx > 129 && tx < 133 && tz > -72 && tz < -69) { const g = await import('../nature/ulsan-ground.js').catch(() => null), d = g?.near(tx, tz) && await g.load(); if (d) g.paint(d, x0, z0, n, cell, heights, cover); } // Ulsanbawi, after the crags: its own surface
     { const g = await import('../mountains/ground.js').catch(() => null), tops = g?.near(tx, tz); if (tops?.length) g.paint(tops, x0, z0, n, cell, (x, z) => sampleH16(dMap, zm, ...toLL(x, z)) ?? fbW(x, z)[0], cover); } // open ground, rock and scrub on the summits instead of tall wood
     if (tz === 271 && (tx === 1 || tx === 2)) { const g = await import('../nature/mudeung-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // the stone columns of Mudeungsan, a step it lays down to a slope
+    if (tx === 189 && tz === 274) {
+      const island = await import('../coast/deungdaeseom.js').catch(() => null);
+      island?.paint(x0, z0, n, cell, heights, cover);
+    }
     if (miss || noGrid || noAtlas || layers) demMiss.set(key, {
       t: Date.now(), n: miss ? missedBefore + 1 : 0, overview: noGrid, catalogue: noAtlas, layers,
     });
