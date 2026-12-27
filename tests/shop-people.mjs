@@ -605,7 +605,7 @@ for (const sk of ['food','cafe','conv','meat','bakery','flower']) {
       const [mobileCap, desktopCap] = [100000,150000];
       assert.ok(mobile < mobileCap && desktop < desktopCap && mobile < desktop, [mobile,desktop].join('/'));
     }
-    layouts.add(JSON.stringify(a.solid));
+    if (!a.old) layouts.add(JSON.stringify(a.solid));   // rooms of old eating places come on top: old-rooms.mjs
     for (const [px, pz] of [a.door, a.counter, ...a.seats]) {
       assert.ok(!a.solid.some(([l,t,r,d]) => px > l && px < r && pz > t && pz < d), sk+' blocked interaction');
     }
