@@ -3656,7 +3656,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       ag.jrT = simTime + RX.JAM_RECYCLE * 0.5; if (jamP && canRetire(ag,px,pz) || hashSeed(ag.slot, Mfloor(simTime)) < jamL * 0.5) ag.respawn = ag.jrF = 1;
     }
     // 3은 운전 가능한 차로 즉시 교체된 원본 인스턴스다.
-    const retire = !ag.way && (ag.respawn || ag.blockRecycle); // way: 정류장에서 기다리는 플레이어에게 가는 버스
+    // A routine off-camera request must not mask an existing deadlock.
+    const retire = !ag.way && (ag.blockRecycle > 1 ? ag.blockRecycle : ag.respawn || ag.blockRecycle); // way: 정류장에서 기다리는 플레이어에게 가는 버스
     // 심야 운행이 끝난 차가 다른 차량에 막혀 신호 한 주기 넘게 멈췄으면
     // 150 m 안쪽에서도 회수한다. 30 m 이내와 화면 안(inShot)은 보호한다.
     const nightOff = ag.off && ag.edge?.kr && dn < .3 &&
