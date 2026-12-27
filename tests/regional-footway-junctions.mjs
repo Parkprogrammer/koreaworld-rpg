@@ -34,6 +34,38 @@ for (const list of [[approach, exit], [exit, approach], [overlap, approach, exit
   assert.equal(layer.band({ w: 7 }, cut, 0, 1, cands, clear), undefined, 'different road width');
 }
 
+// A short approach doubles back at the first bend. The following long
+// segment is better aligned with the tangent used by the mesh builder.
+{
+  const P = [[3.1, -6.1], [0, 0], [19, -31.5]];
+  const survey = prepare({ w: 18, P });
+  const len = Math.hypot(15.9, -25.4);
+  const [offset, direction] = along(survey, 0, 0, 15.9 / len, -25.4 / len);
+  assert.equal(direction, 1);
+  assert.equal(offset, survey.S[1]);
+  assert.equal(along(survey, 0, 0, -15.9 / len, 25.4 / len)[1], -1);
+}
+
+// Two surveyed carriageways diverge and meet again at the same junction.
+// Cloned and reversed points must pick the right side regardless of order.
+{
+  const upper = { w: 12, P: [[0, 0], [30, 5], [60, 0]], sides: [run(70, 4), run(70, 5)] };
+  const lower = { w: 12, P: [[0, 0], [30, -5], [60, 0]], sides: [run(70, 6), run(70, 7)] };
+  for (const list of [[upper, lower], [lower, upper]]) {
+    const layer = walkLayer(list, flat);
+    for (const [road, width] of [[upper, 4], [lower, 6]]) {
+      for (const reversed of [false, true]) {
+        const points = road.P.map(p => p.slice());
+        if (reversed) points.reverse();
+        for (const i of [0, 2]) {
+          layer.band(either, points, i, 1, cands, clear);
+          assert.equal(layer.end([points[i]], 1, 0), width + Number(reversed));
+        }
+      }
+    }
+  }
+}
+
 const read = file => readFileSync(new URL('../public/' + file, import.meta.url));
 const directory = 'data/regional-footways/';
 const { packs } = JSON.parse(read(directory + 'index.json'));
