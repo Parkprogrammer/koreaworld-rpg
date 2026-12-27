@@ -17292,17 +17292,17 @@
     {
       "path": "models/heroes/civic-jeju-icc.glb",
       "watermarkId": "models/heroes/civic-jeju-icc.glb",
-      "sha256": "e0eed802ba7f44570327b802030713c35dd7d43c4cfafc31b141b2f55ac25e05",
-      "bytes": 558580,
+      "sha256": "a91eac278090d8d13cc709075ac453e8aac32979bf74957543647be805de0004",
+      "bytes": 584572,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1922,
-      "matchedBits": 1804,
-      "matchRate": 0.938606,
-      "zScore": 38.4575,
-      "tris": 15605,
+      "geomBits": 2056,
+      "matchedBits": 1930,
+      "matchRate": 0.938716,
+      "zScore": 39.7855,
+      "tris": 16289,
       "quantTransforms": [
         {
           "s": [

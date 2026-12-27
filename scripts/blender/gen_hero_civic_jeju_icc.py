@@ -116,8 +116,9 @@ def curtain():
         if i % 2 == 0:
             panel.face(0x9FA5A4, ell(i, 30.60, -5.42), ell(i, 31.04, 3.8),
                        ell(i+.037, 31.04, 3.8), ell(i+.037, 30.60, -5.42))
-        # A recessed strip under the roof line follows the ellipse at night.
-        band(0xEADFC2, i, 30.98, 31.09, 3.81, 3.93, glow)
+        # Turn the soffit light around the lip. Seen from the approach,
+        # the old inset ran entirely behind the white edge of the roof.
+        band(0xD9D8CA, i, 31.11, 31.30, 4.006, 4.012, glow)
         # The sea side opens into a straight, shaded service court.
         if 30 <= i < 52:
             panel.face(0x686966, ell(i, 30.67, -5.45), ell(i+1, 30.67, -5.45),
@@ -135,13 +136,24 @@ def curtain():
             sheen += .035*sin(i*9.1 + row*1.9)
             tone = (0x315660, 0x385860, 0x29474F, 0x2A484E, 0x2C494D,
                     0x2A494E, 0x315760, 0x3D666B, 0x528087)[row]
-            on = ((row in (0, 1) and i % 25 in range(4, 11)) or
-                  (row == 4 and i % 31 in range(5, 9)) or
-                  (row == 7 and i % 45 in range(17, 20)))
-            if on:
-                tone = 0x527578
-            band(fade(swatch(tone, sheen*.9), swatch(tone, sheen*1.1)), i,
-                 a, b, drift(a), drift(b), glow if on else panel)
+            # The lobby glows in long runs. Upstairs, recessed fittings sit
+            # behind the tops of the panes. A dark lower rail, blind and
+            # occasional narrow bay separate the lit rooms after sunset.
+            lobby = row in (0, 1) and (i+3) % 27 in range(3, 17)
+            upper = ((row == 4 and i % 31 in range(4, 12)) or
+                     (row == 7 and (i+6) % 34 in range(1, 9)))
+            paint = fade(swatch(tone, sheen*.9), swatch(tone, sheen*1.1))
+            # Keep the glass continuous when the thin fittings drop out.
+            band(paint, i, a, b, drift(a), drift(b))
+            if lobby or upper:
+                sill = a + (.94 if row == 0 else .32 if row == 1 else 1.56)
+                beam = b - (.30 if i % 5 else .67)
+                band(fade(0x435D62, 0x779DA1), i, sill, beam, drift(sill)+.034, drift(beam)+.034, glow)
+                if i % 3 != 1:
+                    j = i + (.32 if i % 3 else .64)
+                    panel.face(FRAME, ell(j-.023, sill, drift(sill)+.077),
+                               ell(j-.023, beam, drift(beam)+.077), ell(j+.023, beam, drift(beam)+.077),
+                               ell(j+.023, sill, drift(sill)+.077))
             if row:
                 band(WHITE, i, a-.068, a+.068, drift(a)+.062, drift(a)+.069)
         panel.face(0xDCE3E0, ell(i-.022, lo, drift(lo)+.116),
