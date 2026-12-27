@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createPlanner } from '../public/app-ext/regional-transit/planner.js';
+import { walkBetween } from '../public/app-ext/regional-transit/planner-walk.js';
+import { preparePack } from '../public/phone/transit/catalog.js';
+import { withCalendar } from '../public/phone/transit/calendar.js';
+import { joinAreas } from '../public/phone/transit/network.js';
+import { checkpoint, restoreTransfer } from '../public/phone/transit/resume.js';
+import { platformStatus } from '../public/phone/transit/transfer.js';
+
+const project = (lat, lon) => [(lon - 126.978) * 88237.38064104556, (37.5665 - lat) * 110950];
+const load = id => JSON.parse(readFileSync(new URL('../public/data/regional-transit/' + id + '.json', import.meta.url)));
+const { regions } = load('index');
+function monday(city) {
+  const { id } = regions.find(r => r.id.endsWith('-' + city));
+  return withCalendar(preparePack(load(id), id, project),
+    { today: 1, yesterday: 0, tomorrow: 2, date: '2026-12-28' });
+}
+
+// Equal feed coordinates across two agencies can still lead to different
+// in-game shelters. The player needs to move before boarding the next bus.
+for (const [from, to, meters] of [
+  ['jinan-K313000138', 'muju-TSB313000139', 8],
+  ['gongju-GOB293064071', 'sejong-SJB293064139', 9]
+]) {
+  const left = monday(from.split('-')[0]), right = monday(to.split('-')[0]);
+  const pack = joinAreas(left, right);
+  const index = id => pack.stops.findIndex(s => s.id === id);
+  const dest = index(to), plannedAt = 360;
+  const journey = createPlanner(pack).plan(index(from), dest, plannedAt);
+  assert.deepEqual(journey.legs.map(l => l.type), ['bus', 'walk', 'bus']);
+  const first = journey.legs.shift(), walk = journey.legs[0];
+  const a = pack.stops[walk.from], b = pack.stops[walk.to];
+  assert.deepEqual([a.lat, a.lon], [b.lat, b.lon]);
+  assert.equal(Math.ceil(Math.hypot(a.x - b.x, a.z - b.z)), meters);
+  assert.equal(walk.meters, meters);
+  assert.equal(platformStatus(a, b, pack.stops, a), 'cross');
+  assert.equal(platformStatus(b, b, pack.stops, a), 'ready');
+  const saved = checkpoint({ pack, origin: first.to, originArea: left.id,
+    arrival: first.arrive, journey, dest, plannedAt }, 1000);
+  assert.deepEqual(restoreTransfer(pack, saved).footpath, walk);
+}
+
+// A one-metre relocation changes the minimum wait at the 70 m boundary.
+// Moving the shelter again can bring a formerly distant bay into range.
+const point = x => ({ lat: 37.5665, lon: 126.978 + x / 88237.38064104556 });
+const network = x => createPlanner({
+  stops: [point(-2000), { ...point(0), shelter: [0, 0] },
+    { ...point(79), shelter: [x, 0] }, point(2000)],
+  routes: [{ stops: [0, 1], offsets: [0, 10], departures: [400] },
+    { stops: [2, 3], departures: [413, 440] }]
+});
+const near = network(70), far = network(71);
+assert.equal(near.plan(0, 3, 400).legs[2].depart, 413);
+assert.equal(far.plan(0, 3, 400).legs[2].depart, 440);
+assert.deepEqual(near.offsets(1), far.offsets(1));
+const zero = { ...point(0), shelter: [0, 0] };
+assert.deepEqual(walkBetween(zero, { ...point(205), shelter: [180, 0] }), { meters: 180, minutes: 3 });
+assert.equal(walkBetween(zero, { ...point(165), shelter: [181, 0] }), null);
+assert.equal(walkBetween(zero, { ...point(230), shelter: [100, 0] }), null);
+console.log('PASS shifted rural platforms, timed transfers and saved walking legs');

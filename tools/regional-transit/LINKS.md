@@ -15,7 +15,8 @@ node tests/regional-links.mjs
 `id`는 도착 권역이다. 출발 권역 노선에서 내린 뒤 도착 권역 노선으로 갈아탈 수 있는
 정류장 쌍을 방향별로 한 번씩 센다. 같은 정류장을 여러 노선이 거쳐도 중복 계산하지 않는다.
 `same`은 하나의 OSM 정류장 노드를 함께 쓰는 쌍의 수다. `walk`는 별개 정류장 사이의
-직선거리가 180 m 이하인 쌍의 수다. 이름이 같아도 별개 승강장은 이동 시간이 필요하다.
+게임 내 승하차 지점의 직선거리가 180 m 이하인 쌍의 수다. 매칭된 승강장이 있으면 그 위치를
+사용한다. 이름이 같아도 별개 승강장은 이동 시간이 필요하다.
 서비스 날짜가 서로 다르거나 운행편이 명시적으로 없으면 연결을 만들지 않는다.
 
 색인의 연결은 환승 후보다. 보행 경로, 실제 횡단 가능 여부, 시간표상 연결을 보장하지 않는다.
@@ -32,7 +33,8 @@ Each optional `links` entry in `public/data/regional-transit/index.json` names a
 by `id`. A directed pair requires a previous call in the origin area and a subsequent call in the
 destination area. Each pair of platforms counts once across repeated visits and multiple routes.
 `same` counts pairs sharing a global OSM stop node. `walk` counts distinct platforms no more than
-180 m apart in a straight line. Matching names never remove the walking time. Mismatched service
+180 m apart in a straight line between in-game boarding points, including matched shelter offsets.
+Matching names never remove the walking time. Mismatched service
 dates and routes with explicitly empty departures are excluded.
 
 Links are spatial candidates. They do not guarantee a usable crossing, a walkable path or a

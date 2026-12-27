@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createWalkIndex } from '../../public/app-ext/regional-transit/planner-walk.js';
+import { createWalkIndex, platformX, platformZ } from '../../public/app-ext/regional-transit/planner-walk.js';
 
 const BOARD = 1, EXIT = 2;
 
@@ -44,7 +44,7 @@ function platforms(packs) {
         }
         osm.set(node, stop);
       }
-      if (flags[i]) flat.push({ area: pack.id, lat, lon, node, flags: flags[i] });
+      if (flags[i]) flat.push({ area: pack.id, x: platformX(stop), z: platformZ(stop), node, flags: flags[i] });
     }
   }
   return flat;

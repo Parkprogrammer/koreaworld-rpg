@@ -1,5 +1,5 @@
 // Distances are short, within Korea. A local equirectangular projection avoids
-// allocating point objects while estimating bus segments and walking times.
+// allocating point objects while estimating bus segments from feed coordinates.
 export function metersBetween(a, b) {
   const east = (a.lon - b.lon) * Math.cos((a.lat + b.lat) * Math.PI / 360);
   const north = a.lat - b.lat;
@@ -11,21 +11,38 @@ export function metersBetween(a, b) {
 // side of the road still costs time even if its published coordinates coincide.
 const WALK_RADIUS = 180;
 const WALK_METERS_PER_MIN = 70;
-const row = stop => Math.floor(stop.lat * 500);
-const column = stop => Math.floor(stop.lon * 400);
+// Walking happens between the actual in-game boarding positions. Only
+// fall back to the national projection for raw packs and worker stops.
+export const projectedX = s => (s.lon - 126.978) * 88237.38064104556;
+export const projectedZ = s => (37.5665 - s.lat) * 110950;
+
+export function validShelter(shelter, x, z) {
+  return Array.isArray(shelter) && shelter.length === 2 && shelter.every(Number.isFinite)
+    && Math.hypot(shelter[0] - x, shelter[1] - z) < 45;
+}
+
+const shifted = s => s.shelter && validShelter(s.shelter, projectedX(s), projectedZ(s));
+export const platformX = s => s.x ?? (shifted(s) ? s.shelter[0] : projectedX(s));
+export const platformZ = s => s.z ?? (shifted(s) ? s.shelter[1] : projectedZ(s));
+const row = stop => Math.floor(platformZ(stop) / WALK_RADIUS);
+const column = stop => Math.floor(platformX(stop) / WALK_RADIUS);
+function walkingMeters(a, b) {
+  const dx = platformX(a) - platformX(b), dz = platformZ(a) - platformZ(b);
+  return Math.sqrt(dx * dx + dz * dz);
+}
 const key = (x, y) => y * 100000 + x;
 
 const duration = meters => Math.max(1, Math.ceil(meters / WALK_METERS_PER_MIN));
 
 export function walkBetween(a, b) {
-  const meters = metersBetween(a, b);
+  const meters = walkingMeters(a, b);
   return meters <= WALK_RADIUS ? { meters: Math.ceil(meters), minutes: duration(meters) } : null;
 }
 
 export function createWalkIndex(stops) {
   // Keep one integer per platform plus a sparse map of occupied cells, built
-  // only on the first transfer search. Each cell is wider than WALK_RADIUS at
-  // Korean latitudes. The 3 by 3 window also catches pairs astride a boundary.
+  // only on the first transfer search. Grid and distances both use the
+  // shifted positions so displacements across cell boundaries are safe.
   const head = new Map();
   const next = new Int32Array(stops.length);
   for (let i = 0; i < stops.length; i++) {
@@ -39,7 +56,7 @@ export function createWalkIndex(stops) {
       for (let i = x - 1; i <= x + 1; i++) {
         for (let to = head.get(key(i, j)) ?? -1; to !== -1; to = next[to]) {
           if (to === from) continue;
-          const meters = metersBetween(stop, stops[to]);
+          const meters = walkingMeters(stop, stops[to]);
           if (meters > WALK_RADIUS) continue;
           visit(to, Math.ceil(meters), duration(meters));
         }

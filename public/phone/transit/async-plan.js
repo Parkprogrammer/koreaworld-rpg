@@ -1,14 +1,29 @@
+import { platformX, platformZ, projectedX, projectedZ } from '../../app-ext/regional-transit/planner-walk.js';
+
 // Delay the worker and the second index until someone actually asks for
 // directions. Only positions and fields affecting the algorithm cross over.
 function initialize(worker, pack) {
   const positions = new Float64Array(pack.stops.length * 2);
+  // Only send extra coordinates for exceptions to the standard projection.
+  const moved = s => platformX(s) !== projectedX(s) || platformZ(s) !== projectedZ(s);
+  let count = 0;
   for (let i = 0; i < pack.stops.length; i++) {
-    positions[i * 2] = pack.stops[i].lat;
-    positions[i * 2 + 1] = pack.stops[i].lon;
+    const s = pack.stops[i];
+    positions[i * 2] = s.lat;
+    positions[i * 2 + 1] = s.lon;
+    if (moved(s)) count++;
+  }
+  const shifts = new Float64Array(count * 3);
+  for (let i = 0, k = 0; i < pack.stops.length && k < shifts.length; i++) {
+    const s = pack.stops[i];
+    if (!moved(s)) continue;
+    shifts[k++] = i;
+    shifts[k++] = platformX(s);
+    shifts[k++] = platformZ(s);
   }
   const routes = pack.routes.map(({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated, publishedOrigins }) =>
     ({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated, publishedOrigins }));
-  worker.postMessage({ positions, routes }, [positions.buffer]);
+  worker.postMessage({ positions, shifts, routes }, [positions.buffer, shifts.buffer]);
 }
 
 export function createSearch(pack, planner) {

@@ -1,3 +1,4 @@
+import { validShelter } from '../../app-ext/regional-transit/planner-walk.js';
 import { LOCAL_RADIUS } from './nearby.js';
 
 // The nationwide manifest is small. Keep only one selected service area in memory.
@@ -22,8 +23,7 @@ export function preparePack(pack, id, project) {
     if (!(s.lat >= 32 && s.lat <= 39 && s.lon >= 124 && s.lon <= 132 && s.name)) throw Error('Invalid platform');
     const projected = project(s.lat, s.lon);
     const shelter = s.shelter;
-    const [x, z] = Array.isArray(shelter) && shelter.length === 2 && shelter.every(Number.isFinite)
-      && Math.hypot(shelter[0] - projected[0], shelter[1] - projected[1]) < 45 ? shelter : projected;
+    const [x, z] = validShelter(shelter, projected[0], projected[1]) ? shelter : projected;
     return { ...s, x, z, index };
   });
   for (const r of pack.routes) {

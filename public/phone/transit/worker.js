@@ -1,5 +1,5 @@
 // One instance serves one active area. The game keeps the stop labels,
-// projected world coordinates, road geometry and player state on its side.
+// road geometry and player state on its side.
 import { createPlanner } from '../../app-ext/regional-transit/planner.js';
 
 let planner;
@@ -9,6 +9,12 @@ self.onmessage = ({ data }) => {
     const stops = new Array(positions.length / 2);
     for (let i = 0; i < stops.length; i++) {
       stops[i] = { lat: positions[i * 2], lon: positions[i * 2 + 1] };
+    }
+    const { shifts } = data;
+    for (let k = 0; k < shifts?.length; k += 3) {
+      const stop = stops[shifts[k]];
+      stop.x = shifts[k + 1];
+      stop.z = shifts[k + 2];
     }
     planner = createPlanner({ stops, routes });
     return;

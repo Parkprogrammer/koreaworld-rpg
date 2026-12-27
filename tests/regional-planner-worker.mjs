@@ -12,6 +12,10 @@ const pack = {
     { stops: [2, 3], kind: 'rural', shape: [1, 2, 3] }
   ]
 };
+// A displaced bay shares no route geometry with the worker. Keep the
+// original survey coordinates as well, for estimated bus segment times.
+pack.stops[2].shelter = [(pack.stops[2].lon - 126.978) * 88237.38064104556 + 17,
+  (37.5665 - pack.stops[2].lat) * 110950];
 const local = createPlanner(pack);
 const jobs = [[0, 3, 398], [0, 1, 400], [2, 3, 401], [3, 0, 380], [0, 1, 405]];
 // The simulated ride left us at platform 1, which has no outbound bus.
@@ -20,6 +24,7 @@ jobs.push([1, 3, 406], [1, 3, 406, { transferArrival: 406 }]);
 const reference = jobs.map(job => local.plan(...job));
 assert.equal(reference.at(-2).status, 'unreachable');
 assert.deepEqual(reference.at(-1).legs.map(l => l.type), ['walk', 'bus']);
+assert.equal(reference.at(-1).legs[0].meters, 26);
 let starts = 0, stops = 0, initializations = 0;
 
 class BrowserWorker {
@@ -42,6 +47,8 @@ class BrowserWorker {
       assert.equal(data.positions.length, 8);
       assert.ok(!data.stops && !data.routes[0].name && !data.routes[1].shape);
       assert.equal(transfer[0], data.positions.buffer);
+      assert.deepEqual([...data.shifts], [2, ...pack.stops[2].shelter]);
+      assert.equal(transfer[1], data.shifts.buffer);
     }
     this.thread.postMessage(data, transfer);
   }

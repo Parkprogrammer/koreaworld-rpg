@@ -6,7 +6,7 @@ import { joinAreas, linkedAreas } from '../public/phone/transit/network.js';
 import { preparePack } from '../public/phone/transit/catalog.js';
 import { createPlanner } from '../public/app-ext/regional-transit/planner.js';
 
-const point = (id, metres) => ({ id, name: 'Park', lon: 129, lat: 36 + metres / 111195 });
+const point = (id, metres) => ({ id, name: 'Park', lon: 129, lat: 36 + metres / 110950 });
 const pack = (id, stops) => ({ id, stops, routes: [{ stops: stops.map((_, i) => i) }] });
 const a = pack('osm-a', [point('n1', -500), point('n2', 0)]);
 const b = pack('osm-b', [point('n2', 0), point('n3', 500)]);
@@ -50,7 +50,12 @@ function endpoints(pack, board) {
     if (r.departures?.length === 0) continue;
     for (const i of board ? r.stops.slice(0, -1) : r.stops.slice(1)) ids.add(i);
   }
-  return [...ids].map(i => pack.stops[i]).sort((a, b) => a.lat - b.lat);
+  return [...ids].map(i => {
+    const stop = pack.stops[i];
+    const x = (stop.lon - 126.978) * 88237.38064104556, z = (37.5665 - stop.lat) * 110950;
+    const [sx, sz] = stop.shelter || [x, z];
+    return Math.hypot(sx - x, sz - z) < 45 ? { id: stop.id, x: sx, z: sz } : { id: stop.id, x, z };
+  }).sort((a, b) => a.z - b.z);
 }
 
 const boarding = packs.map(p => endpoints(p, true));
@@ -62,19 +67,17 @@ for (const origin of packs) {
       assert(!expected.get(origin.id).some(link => link.id === destination.id));
       continue;
     }
-    // Sweep sorted latitudes, independent of the runtime spatial hash.
+    // Sweep sorted boarding positions, independent of the runtime spatial hash.
     // Keep the same distance cutoffs without scanning billions of distant pairs.
     let same = 0, walk = 0, start = 0;
     const entries = boarding[i];
     for (const x of exits) {
-      while (start < entries.length && x.lat - entries[start].lat > .002) start++;
+      while (start < entries.length && x.z - entries[start].z > 180) start++;
       if (start === entries.length) break;
       for (let j = start; j < entries.length; j++) {
         const y = entries[j];
-        if (y.lat - x.lat > .002) break;
-        if (Math.abs(x.lon - y.lon) > .003) continue;
-        const east = (x.lon - y.lon) * Math.cos((x.lat + y.lat) * Math.PI / 360);
-        if (Math.hypot(east, x.lat - y.lat) * 111195 > 180) continue;
+        if (y.z - x.z > 180) break;
+        if (Math.hypot(x.x - y.x, x.z - y.z) > 180) continue;
         if (origin.id.startsWith('osm-') && destination.id.startsWith('osm-') && x.id === y.id) same++;
         else walk++;
       }
