@@ -79,7 +79,8 @@ const buildConsumers = {
   'npc/stories.json': ['public/npc/npc-ui.js'],
   // 시정 대시보드(번들 밖, research/seoulsim/governance.mjs 가 굽는다)
   'gov/seoul-gov.json': ['public/gov/gov.js'],
-  'gov/korea-gov.json': ['public/gov/gov.js', 'public/npc/npc-sim.js'],
+  'gov/korea-gov.json': ['public/gov/gov.js', 'public/npc/npc-sim.js', 'public/npc/capacity-window.js'],
+  'korea-demography.json': ['public/npc/capacity-window.js'],
   // 사회문제 실험실(번들 밖, research/seoulsim/social.mjs 가 굽는다)
   'social/seoul-social.json': ['public/social/social.js'],
   'social/korea-social.json': ['public/social/social.js'],
@@ -95,7 +96,7 @@ const buildConsumers = {
   // 폰 피드: 시뮬레이션 세계의 창 (번들 밖 public/phone/feed.js)
   'phone-feed.json': ['public/phone/feed.js'],
   'npc/ko-personas-tables.json': ['public/npc/national-citizens.js', 'public/npc/npc-sim.js'],
-  'npc/korea-capacity.json': ['public/npc/npc-sim.js'],
+  'npc/korea-capacity.json': ['public/npc/capacity-window.js'],
   // 서울 밖 대도시 맥박: news.js가 korea.json pulses 목록으로 'data/news/pulse-' + id 를 읽는다
   'news/pulse-busan.json': ['scripts/bake-korea-pulses.mjs'],
   'news/pulse-daegu.json': ['scripts/bake-korea-pulses.mjs'],
@@ -106,7 +107,7 @@ const buildConsumers = {
   'news/pulse-suwon.json': ['scripts/bake-korea-pulses.mjs'],
   'news/pulse-changwon.json': ['scripts/bake-korea-pulses.mjs'],
   'economy/base.json': ['public/economy/economy.js', 'public/npc/npc-sim.js'],
-  'economy/national.json': ['public/economy/economy.js', 'public/npc/npc-sim.js'],
+  'economy/national.json': ['public/economy/economy.js', 'public/npc/capacity-window.js'],
   // 서울시 교차로 원자료 -> intersections.json(신호등 교차로명판)
   'seoul-intersections-raw.json': ['scripts/build-intersections.mjs'],
   // 폰 AI 신의 시선 앱 및 외부 에이전트용 저장소/한국 통계 컨텍스트
