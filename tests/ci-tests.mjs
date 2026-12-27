@@ -66,7 +66,25 @@ for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'
   assert.deepEqual(runs.flat().sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)));
 }
 const groups = shards(everything);
-assert.equal(groups.length, 3);
+assert.equal(groups.length, 8);
+// Above the ordinary three-runner plan, the matrix still dispatches
+// every invocation exactly once, including split graphics cases.
+{
+  const selected = new Map(everything.map(name => [name, 1]));
+  const jobs = splitChecks({ selected });
+  assert.deepEqual(jobs, groups.map((_, i) => 'tests-' + (i + 1)));
+  for (const [i, job] of jobs.entries()) {
+    assert.ok(groups[i].length);
+    assert.deepEqual(testsFor(job, { selected }), groups[i]);
+  }
+  for (const job of ['tests-0', 'tests-01', 'tests-9', 'tests-10', 'tests-2-extra']) {
+    assert.throws(() => testsFor(job, { selected }), /Unknown/);
+  }
+  const cases = groups.flat();
+  assert.equal(cases.filter(n => n.startsWith('webgpu-pipeline.mjs ')).length, 10);
+  assert.equal(cases.filter(n => n.startsWith('webgpu-hooks.mjs ')).length, 4);
+  assert.deepEqual(shards(everything), groups, 'the planner and every job need identical assignments');
+}
 assert.ok(groups.slice(1).flat().every(n => phaseFor(n) !== 'isolated'));
 assert.ok(groups.some(g => ['regional-taxi-stands.mjs', 'regional-ktx-taxi-queue.mjs'].every(n => g.includes(n))));
 for (const name of ['public-loading.mjs', 'public-module-minification.mjs', 'people-fallback.mjs']) assert.ok(!groups.flat().includes(name), name);
