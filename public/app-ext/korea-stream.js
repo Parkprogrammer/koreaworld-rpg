@@ -1027,9 +1027,8 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     if (!r.ok) throw Error('Shop names unavailable');
     return r.json();
   });
-  const moreShops = async (tx, tz, onMissing) => {
+  const moreShops = async (tx, tz) => {
     const key = `${tx >> 5}_${tz >> 5}`, rows = psSet.has(key) && (await shopFiles(key))?.[((tz & 31) << 5) | (tx & 31)];
-    if (onMissing && psSet.has(key) && !shopFiles.peek(key)) onMissing();
     return (rows || []).map(([x, z, cat, name]) => [tx * CHUNK_SIZE + x / 4, tz * CHUNK_SIZE + z / 4, cat, name]);
   };
   const emptyMap = {};
@@ -1196,19 +1195,18 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   async function searchShops(tx, tz) {
     await readyP;
     if (north?.owns(tx, tz)) return [];
-    const key = (tx >> 5) + '_' + (tz >> 5);
     if (!atlas && !await loadAtlas()) return null;
-    if (!mSet.has(key)) return [];
-    let partial = false;
-    const [slot, extra] = await Promise.all([
-      readSlot(tx, tz, null, true), moreShops(tx, tz, () => { partial = true; }),
-    ]);
-    if (slot === undefined) return null;
-    const signs = slot?.signs || [];
-    for (const [x, z, trade, name] of extra) signs.push([x, z, 0, trade, name]);
-    const result = krSigns(signs);
-    if (partial) result.partial = true;
-    return result;
+    let missing = false;
+    const slot = await readSlot(tx, tz, () => { missing = true; }, true);
+    if (missing) return null;
+    if (!slot) return [];
+    // build-regional-shops writes overflow only when the 80 places in
+    // a regular cell filled up. Sparse villages need no extra request.
+    const signs = slot.signs;
+    if (signs.length >= 80) {
+      for (const [x, z, trade, name] of await moreShops(tx, tz)) signs.push([x, z, 0, trade, name]);
+    }
+    return krSigns(signs);
   }
 
   const tileLoop = (x0, z0, x1, z1, z, fn) => {

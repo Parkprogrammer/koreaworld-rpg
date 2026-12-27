@@ -170,7 +170,7 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
     return labels = list.filter(r => r[0] === 'hospital' || r[0] === 'park' || r[0] === 'market')
       .map(([t, n, x, z]) => [n, '', t === 'hospital' ? 'h' : t === 'park' ? 'p' : 'm', x, z]);
   }
-  async function shops(tx, tz, region, visit) {
+  async function shops(tx, tz, region) {
     const chunk = manifest?.chunks?.[tx + ',' + tz];
     let list;
     if (chunk) {
@@ -182,7 +182,6 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
       const kr = await region();
       if (!kr?.searchShops) return [];
       list = await kr.searchShops(tx, tz);
-      if (list?.partial) visit.retry = true;
     }
     if (!Array.isArray(list)) throw Error('Shop tile unavailable');
     return list.filter(r => r?.[4] && !NO_NAME.test(r[4]) && Number.isFinite(r[0]) && Number.isFinite(r[1]))
@@ -208,7 +207,7 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
     };
     const local = [part(labelRows())];
     for (let i = tx - 1; i <= tx + 1; i++) for (let j = tz - 1; j <= tz + 1; j++)
-      local.push(part(shops(i, j, region, visit)));
+      local.push(part(shops(i, j, region)));
     visit.wait = Promise.all([Promise.all(local), bus ? part(platforms(read, tx, tz, size)) : []])
       .then(([parts, platforms]) => {
         if (visit !== current) return [];
