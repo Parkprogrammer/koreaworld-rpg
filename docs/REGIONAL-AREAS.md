@@ -43,3 +43,14 @@ The audit counts each spatial row once. It reports unassigned places separately.
 위 명령에서 `--download` 대신 저장한 GeoJSON 경로를 넣으면 오프라인으로 원본과 비교할 수 있습니다. 경계 파일을 다시 만들 때만 가져오기 명령의 `--check`를 뺍니다. 등록한 원본과 해시가 일치해야 합니다.
 
 점검은 공간 색인만 한 번 집계합니다. 지역 미확인 지점은 별도로 셉니다. JSON 보고서에서 시군구별 종류별 수, 빠진 종류, 등록된 곳이 없는 지역과 검토할 사례를 볼 수 있습니다. 같은 종류와 정규화한 이름의 지점이 게임 거리 30m 이내에 있거나 같은 좌표에 다른 이름이 세 개 이상 있으면 표시합니다. 학교 부지나 복합 건물, 양방향 정류장일 수도 있어 자동으로 삭제하지 않습니다. 0건은 게임 자료에 없다는 뜻이며 현실에 해당 시설이 없음을 뜻하지 않습니다.
+
+## Village membership / 마을 소속
+
+The village compiler checks each packed village centre against the same release. It changes only the two-byte township reference if the province, district and township match an existing registry entry. A village is still an estimated group of buildings. A boundary crossing the group can leave individual houses in a different township. Ambiguous polygons and missing names retain the previous estimate.
+
+기존 마을의 저장 좌표를 같은 행정경계에 대조합니다. 시도, 시군구, 읍면동 이름이 기존 목록과 일치하면 2바이트 소속 번호만 바꿉니다. 마을은 집을 묶어 추정한 범위이므로 경계에 걸친 집은 마을 중심과 다른 읍면동에 속할 수 있습니다. 경계가 불분명하거나 기존 목록에 없는 이름은 이전 추정값을 유지합니다.
+
+- Verify the name crosswalk / 이름 대응 확인 `node scripts/lib/country/town-boundaries.mjs --download --check`
+- Inspect or update current tiles / 기존 타일 점검과 갱신 `node scripts/relabel-villages.mjs` then `--write`
+- Check packed memberships / 소속 번호 확인 `node scripts/relabel-villages.mjs --check`
+- Rebuild in memory and compare / 전체 재생성 대조 `node scripts/bake-villages.mjs --check`
