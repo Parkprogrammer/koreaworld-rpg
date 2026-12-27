@@ -1,9 +1,9 @@
 // Exercise real near and far meshes on the COEX block. The curved
 // street display is on the Artium and is tested in station-artium.mjs.
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { Raycaster, Vector3, Scene, DoubleSide } from 'three';
 import { checkGlbStats, inspectGlb, summary } from '../public/contribute/asset-checks.mjs';
