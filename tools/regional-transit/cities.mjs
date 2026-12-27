@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PASS } from '../../scripts/lib/bus-place.mjs';
 import { clean } from '../../scripts/bus/lib.mjs';
-import { cities } from './cities-list.mjs';
+import { cities, complements } from './cities-list.mjs';
 import { attachCityHubs } from './city-hubs.mjs';
 export { cities };
 
@@ -28,6 +28,22 @@ function schedule(day) {
   return day;
 }
 
+// Match public numbers, not nominally similar end stops. Keep branches
+// such as Wonju 2-1 separate from line 2, and keep each retained variant.
+const numberKey = value => clean(value).normalize('NFKC').toUpperCase()
+  .replace(/\s+/g, '').replace(/[‐‑–−]/g, '-').replace(/번$/, '');
+
+function existingService(region, slug) {
+  const name = complements.get(region + '/' + slug);
+  if (!name) return null;
+  const id = 'osm-' + Buffer.from(name).toString('hex');
+  const pack = read(new URL(id + '.json', base));
+  if (pack.name !== name || pack.id !== id || !pack.routes.length) {
+    throw Error('Missing baseline service for ' + name);
+  }
+  return { id, numbers: new Set(pack.routes.map(r => numberKey(r.name))) };
+}
+
 export function makeCity(region, slug, name, input = read(new URL(region + '/' + slug + '.json', feeds))) {
   const id = 'kr-' + region + '-' + slug;
   if (!input.sources.length || input.sources.some(s => !s.name || !s.license || (!s.url && !s.for))) {
@@ -37,9 +53,14 @@ export function makeCity(region, slug, name, input = read(new URL(region + '/' +
   const source = 'data.go.kr / ' + slug + (osm ? ', OpenStreetMap contributors (ODbL 1.0)' : '');
   const stops = [], used = new Map(), routes = [];
   const scope = slug === 'goseong' ? slug + '-' + region : slug;
+  const existing = existingService(region, slug);
   const excluded = {};
   function skip(reason) { excluded[reason] = (excluded[reason] || 0) + 1; }
   for (const r of input.routes) {
+    if (existing?.numbers.has(numberKey(r.no))) {
+      skip('existingNumber');
+      continue;
+    }
     // Gumi's two source tables disagree about route 1310 (weekday midnight
     // vs daytime only). Revisit when the published run list changes.
     if (slug === 'gumi' && r.id === '1310' && r.wd?.join() === '00:00,00:00,1') {
@@ -92,8 +113,9 @@ export function makeCity(region, slug, name, input = read(new URL(region + '/' +
   const pack = { id, name, source, sources: input.sources, stops, routes, hubs: [] };
   attachCityHubs(pack);
   if (!routes.length) throw Error('No passenger routes in ' + id);
-  if (routes.length !== input.routes.length) {
+  if (existing || routes.length !== input.routes.length) {
     pack.coverage = { sourceRoutes: input.routes.length, ...(slug === 'jeju' ? { selection: 'weekday-lists' } : { excluded }) };
+    if (existing) pack.coverage.complements = existing.id;
   }
   if (Buffer.byteLength(encode(pack)) > 650000) throw Error('Area exceeds budget: ' + id + ' ' + Buffer.byteLength(encode(pack)));
   return pack;

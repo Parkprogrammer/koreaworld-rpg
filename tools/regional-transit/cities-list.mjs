@@ -21,6 +21,7 @@ export const cities = [
   ['chungcheong', 'nonsan', '논산'],
   ['chungcheong', 'okcheon', '옥천'],
   ['chungcheong', 'seocheon', '서천'],
+  ['chungcheong', 'sejong', '세종 시내버스'],
   ['chungcheong', 'taean', '태안'],
   ['chungcheong', 'yeongdong', '영동'],
   ['chungcheong', 'yesan', '예산'],
@@ -38,6 +39,7 @@ export const cities = [
   ['gangwon', 'samcheok', '삼척'],
   ['gangwon', 'sokcho', '속초'],
   ['gangwon', 'taebaek', '태백'],
+  ['gangwon', 'wonju', '원주 시내버스'],
   ['gangwon', 'yanggu', '양구'],
   ['gangwon', 'yangyang', '양양'],
   ['gangwon', 'yeongwol', '영월'],
@@ -132,3 +134,10 @@ export const cities = [
   ['jeolla', 'yeonggwang', '영광'],
   ['jeolla', 'yeosu', '여수']
 ];
+
+// A second feed for an existing city must not compete with its OSM routes.
+// Scope this comparison to a reviewed municipality, not every nearby area.
+export const complements = new Map([
+  ['chungcheong/sejong', '세종'],
+  ['gangwon/wonju', '원주']
+]);

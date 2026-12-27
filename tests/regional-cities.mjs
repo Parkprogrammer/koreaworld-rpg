@@ -23,6 +23,13 @@ const exclusions = {
   gimcheon: { passThroughOrigin: 5 }, goyang: { passThroughOrigin: 1 },
   gochang: { noPassengerSection: 1 }, jangseong: { noPassengerSection: 1 }
 };
+const complementary = {
+  sejong: { primary: '세종', variants: 67, numbers: 61, excluded: 12 },
+  wonju: { primary: '원주', variants: 38, numbers: 35, excluded: 6 }
+};
+for (const { primary } of Object.values(complementary)) {
+  assert.ok(areaNames.has(primary) && areaNames.has(primary + ' 시내버스'));
+}
 let lists = 0, estimates = 0, byCount = 0, explicitOrder = 0, variantCount = 0;
 for (const [region, slug, name] of cities) {
   const id = 'kr-' + region + '-' + slug;
@@ -39,7 +46,25 @@ for (const [region, slug, name] of cities) {
   // Road matching can move only the game shelter, never a feed coordinate.
   for (const stop of pack.stops) delete stop.shelter;
   assert.deepEqual(pack, makeCity(region, slug, name, city));
+  const complement = complementary[slug];
+  let baseline, existing;
+  if (complement) {
+    const entry = manifest.regions.find(a => a.name === complement.primary);
+    assert.ok(entry.id.startsWith('osm-'));
+    baseline = read(folder + entry.id + '.json');
+    existing = new Set(baseline.routes.map(r => r.name));
+    assert.equal(name, complement.primary + ' 시내버스');
+    assert.equal(pack.routes.length, complement.variants);
+    assert.equal(new Set(pack.routes.map(r => r.name)).size, complement.numbers);
+    assert.ok(pack.routes.every(r => !existing.has(r.name) && !r.orderEstimated));
+    assert.ok(pack.routes.every(r => !r.service.est?.includes('hours')));
+    assert.ok(pack.hubs.length > 0);
+    assert.equal(new Set(pack.routes.flatMap(r => r.stops)).size, pack.stops.length);
+    assert.equal(new Set(pack.stops.map(s => s.id)).size, pack.stops.length);
+    assert.equal(new Set(pack.routes.map(r => r.id)).size, pack.routes.length);
+  }
   const retained = city.routes.filter(r => {
+    if (existing) return !existing.has(clean(r.no));
     if (slug === 'jeju') return typeof r.wd[2] !== 'number';
     if (slug === 'gumi') return r.id !== '1310';
     if (!exclusions[slug]) return true;
@@ -51,6 +76,11 @@ for (const [region, slug, name] of cities) {
   if (slug === 'jeju') {
     assert.equal(pack.coverage.sourceRoutes, city.routes.length);
     assert.equal(pack.coverage.selection, 'weekday-lists');
+  } else if (complement) {
+    assert.deepEqual(pack.coverage, {
+      sourceRoutes: city.routes.length, excluded: { existingNumber: complement.excluded },
+      complements: baseline.id
+    });
   } else if (exclusions[slug]) {
     assert.deepEqual(pack.coverage, { sourceRoutes: city.routes.length, excluded: exclusions[slug] });
   } else {
@@ -98,4 +128,15 @@ assert.throws(() => bake({ routes: [{ ...sample.routes[0], wd: ['06:70'] }] }), 
 assert.throws(() => bake({ routes: [{ ...sample.routes[0], wd: ['06:10', '08:20', -1] }] }), /count/);
 assert.throws(() => bake({ routes: [{ ...sample.routes[0], wd: null, sun: null }] }), /service/);
 assert.deepEqual(bake({}).routes[0].service.sun, sample.routes[0].sun);
+// Do not publish spelling variants of an existing number. Keep distinct
+// branches and every direction of a municipal line missing from OSM.
+const supplement = (region, slug, numbers) => makeCity(region, slug, 'Example', {
+  ...sample, routes: numbers.map((no, i) => ({ ...sample.routes[0], no, id: i }))
+});
+const wonju = supplement('gangwon', 'wonju', ['２번', ' 100 – 2 ', '2-1', '2-1', '100']);
+assert.deepEqual(wonju.routes.map(r => r.name), ['2-1', '2-1', '100']);
+assert.equal(wonju.coverage.excluded.existingNumber, 2);
+const sejong = supplement('chungcheong', 'sejong', ['b0', 'Ｂ５', '2', 'B2']);
+assert.deepEqual(sejong.routes.map(r => r.name), ['2', 'B2']);
+assert.equal(sejong.coverage.excluded.existingNumber, 2);
 console.log('PASS municipal feeds', { areas: cities.length, variantCount, lists, byCount, estimates, explicitOrder });
