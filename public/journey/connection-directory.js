@@ -15,10 +15,12 @@ function routeCard(item,dialog,options,{pair,routes,reverse},filters) {
     const [from,to] = back ? [site,terminal] : [terminal,site];
     element('strong',item,from.label+' → '+to.label);
     element('small',item,[terminal.county,tr(categories[site.type]),
-      tr(hubTypes[terminal.type])+' '+(terminal.distance/1000).toFixed(1)+' km'].join(' / '));
+      terminal.exit ? tr('역 출구 기준') : tr(hubTypes[terminal.type])+' '+(terminal.distance/1000).toFixed(1)+' km'].join(' / '));
     const bar = element('div',item,null,'md-bar');
     const route = select(bar,list.map(({line},i)=>[i,tr('노선 번호')+' '+line.label]));
     label(route,'노선 선택');
+    bar.style.flexWrap = 'wrap';
+    route.style.flex = '1 1 8rem';
     if (reverse) button(bar,tr('반대 방향 보기'),()=>{
       back = 1-back;
       // A line number in the query can differ on the way back.
@@ -55,16 +57,18 @@ function routeCard(item,dialog,options,{pair,routes,reverse},filters) {
   render(routes);
 }
 
-function renderArea(root,dialog,options,data) {
+function renderArea(root,dialog,options,data,pinned) {
   const form = element('form',root,null,'md-filters');
   form.onsubmit = e=>e.preventDefault();
   const query = element('input',form,null,'md-search');
   query.type = 'search';
-  query.placeholder = tr('역, 터미널, 정류장 또는 목적지');
-  label(query,'역, 터미널, 정류장 또는 목적지');
+  const hint = pinned ? '목적지, 정류장 또는 노선 번호' : '역, 터미널, 정류장 또는 목적지';
+  query.placeholder = tr(hint);
+  label(query,hint);
   const hub = select(form,[['',tr('모든 환승 유형')],...Object.entries(hubTypes)
     .filter(([type])=>data.terms.some(t=>t.type===type)).map(([type,name])=>[type,tr(name)])]);
   const terminal = select(form,[['',tr('모든 환승 지점')]]);
+  if (pinned) { hub.remove(); terminal.remove(); }
   const category = select(form,[['',tr('모든 목적지')]]);
   const direction = select(form,[[0,tr('환승 지점에서 출발')],[1,tr('환승 지점으로 복귀')]]);
   const day = select(form,[[1,tr('평일')],[2,tr('토요일')],[4,tr('일요일과 공휴일')]]);
@@ -84,6 +88,10 @@ function renderArea(root,dialog,options,data) {
     filters = {query:query.value,hub:hub.value,terminal:terminal.value,category:category.value,
       back:Number(direction.value),day:Number(day.value),both:both.checked,exact:exact.checked};
     matches = filterConnections(data.pairs,filters);
+    if (pinned) {
+      const walk = row=>row.routes[0].first + row.routes[0].last;
+      matches.sort((a,b)=>walk(a)-walk(b));
+    }
     page = 0;
     draw();
   }
@@ -117,28 +125,49 @@ function renderArea(root,dialog,options,data) {
   reviseHubs();
 }
 
+// The quest launcher passes the city API as its second argument.
 export function openConnectionDirectory(options) {
-  const view = openDirectory('connection-directory','기차역과 터미널 연계 버스','버스 노선 불러오는 중');
+  return openBusDirectory(options);
+}
+
+export function openBusDirectory(options,onward) {
+  const title = onward ? '도착역 연계 버스' : '기차역과 터미널 연계 버스';
+  const view = openDirectory('connection-directory',title,'버스 노선 불러오는 중');
   if (!view) return;
   const {dialog,status,controller} = view;
+  dialog.style.overflowWrap = 'anywhere';
   const bar = element('div',dialog,null,'md-bar');
-  const province = select(bar,areas.map(([key,name])=>[key,display(name)]));
-  province.value = nearestArea(areas,options.position);
-  label(province,'환승 지점 기준 지역');
-  element('small',bar,tr('대표 노선')+' / '+tr('가까운 순'));
+  let province;
+  if (onward) {
+    onward.signal.addEventListener('abort',()=>dialog.close(),{signal:controller.signal});
+    element('strong',bar,onward.name);
+    element('small',bar,tr('걷는 거리 짧은 순'));
+    element('small',dialog,tr('출구에서 500m 이내의 승하차 정류장만 표시합니다. 철도 예상 시간에는 버스 이동과 대기 시간이 포함되지 않습니다.'));
+  } else {
+    province = select(bar,areas.map(([key,name])=>[key,display(name)]));
+    province.value = nearestArea(areas,options.position);
+    label(province,'환승 지점 기준 지역');
+    element('small',bar,tr('대표 노선')+' / '+tr('가까운 순'));
+  }
   element('small',dialog,tr('정류장 연결은 직선거리 기준 추정입니다. 실제 보행로와 운행 여부는 다를 수 있습니다.'));
   const root = element('div',dialog);
   element('small',dialog,'© OpenStreetMap contributors (ODbL) / TAGO / SEMAS / KHS');
   const load = provinceLoader(controller.signal,fetch,areas);
   function refresh() {
-    const area = province.value;
+    const area = onward?.area ?? province.value;
     root.replaceChildren();
     status.hidden = false;
     status.textContent = tr('버스 노선 불러오는 중');
     return load(area,data=>{
       if (!dialog.open) return;
       if (data?.v!==version) window.dispatchEvent(new Event('koop:skew'));
-      renderArea(root,dialog,options,connections(data,area,options.position,display));
+      const rows = onward ? onward.resolve(data,area,display) : connections(data,area,options.position,display);
+      if (!rows) {
+        status.textContent = tr('이 역에 맞는 버스 자료가 없습니다.');
+        button(root,tr('다시 시도'),refresh);
+        return;
+      }
+      renderArea(root,dialog,options,rows,!!onward);
       status.hidden = true;
     },()=>{
       root.replaceChildren();
@@ -146,6 +175,6 @@ export function openConnectionDirectory(options) {
       button(root,tr('다시 시도'),refresh);
     });
   }
-  province.onchange = refresh;
+  if (province) province.onchange = refresh;
   return refresh();
 }

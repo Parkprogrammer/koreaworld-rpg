@@ -19,6 +19,9 @@ export function projectCircuit(row, city, toXZ) {
 
 // Resume exactly one course. Do not keep a projected national catalogue after close.
 export function resolveDistrict(id, cities, toXZ) {
+  if (id?.startsWith('district:walk:')) {
+    return import('./district-walk-core.js').then(mod => mod.resolveWalk(id, cities, toXZ));
+  }
   const city = cities.find(c => 'district:' + c.id === id);
   if (!city) return null;
   const row = districtRows().find(r => r[0] === city.id);

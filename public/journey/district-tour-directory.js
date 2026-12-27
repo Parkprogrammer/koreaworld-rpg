@@ -24,6 +24,18 @@ export function openDistrictTours(options, cd) {
     ['', tr('완주 여부 전체')], ['todo', tr('미완주 코스')], ['done', tr('완주 코스')],
   ]);
   element('small', dialog, tr('첫 지점이 가까운 순입니다. 한 바퀴 거리는 지점 사이의 직선거리 합계입니다.'));
+  const walks = button(dialog, tr('숨은 산책 코스'), async () => {
+    walks.disabled = true;
+    try {
+      const { openWalks } = await import('./district-walk-directory.js');
+      if (!dialog.open) return;
+      openWalks(options, cd, area.value);
+      dialog.close();
+    } catch {
+      status.textContent = tr('산책 코스를 불러오지 못했습니다. 다시 시도하세요.');
+      walks.disabled = false;
+    }
+  });
   const pager = element('div', dialog, null, 'md-bar');
   const back = button(pager, tr('이전'), () => { offset -= PAGE; render(); });
   const count = element('span', pager);

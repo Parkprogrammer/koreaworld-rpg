@@ -84,6 +84,15 @@ export function createTourCore(tours, saved, resolveDistrict) {
   const byId = id => tours.find(t => t.id === id) || null;
   let route, act, paused, savedPaused, revision = 0;
 
+  // Extra walks unlock after the local circuit, whichever catalogue supplied
+  // it. Unlike ordinary tours, these pay once per city, including on import.
+  function permitted(id) {
+    if (!isDistrict(id) || !id.startsWith('district:walk:')) return true;
+    const city = id.slice('district:walk:'.length);
+    return !Object.hasOwn(S.done, id) &&
+      (Object.hasOwn(S.done, city) || Object.hasOwn(S.done, 'district:' + city));
+  }
+
   function syncPaused() {
     if (Object.keys(paused).length) S.paused = paused;
     else delete S.paused;
@@ -93,7 +102,7 @@ export function createTourCore(tours, saved, resolveDistrict) {
   // District routes are loaded only on selection or active restore. Keep
   // paused names compact and validate against actual stops when resuming.
   function keep(id, names, t) {
-    if (!Array.isArray(names) || (!t && !isDistrict(id))) return;
+    if (!Array.isArray(names) || (!t && !isDistrict(id)) || !permitted(id)) return;
     const present = n => typeof n === 'string' && n.length > 0 &&
       (!t || (t.hasStop ? t.hasStop(n) : t.stops.some(s => s.name === n)));
     const kept = [...new Set(names.slice(0, MAX_STOPS).filter(present))];
@@ -117,6 +126,7 @@ export function createTourCore(tours, saved, resolveDistrict) {
       act = S.active = resume(found, entry, saved);
       route = act ? found : null;
     }
+    if (!permitted(entry?.id)) return assign(null);
     if (isDistrict(entry?.id)) {
       // Save-code drafts must preserve the route without requesting data.
       if (!resolveDistrict) return;
@@ -155,7 +165,7 @@ export function createTourCore(tours, saved, resolveDistrict) {
   function start(id, district) {
     if (active() && route.id === id) return route;
     const t = isDistrict(id) && district?.id === id ? district : byId(id);
-    if (!t) return null;
+    if (!t || !permitted(id)) return null;
     stop();
     const order = t.stops.map(s => s.name);
     const got = progress(id).map(name => order.indexOf(name)).filter(i => i >= 0);
@@ -176,6 +186,7 @@ export function createTourCore(tours, saved, resolveDistrict) {
   // 돌려줌: null 또는 { tour, stop, i, n: 닿은 수, total, next(다음 정류장 또는 null), done(완주) }
   function step(x, z, now = Date.now()) {
     const t = active(); if (!t) return null;
+    if (!permitted(t.id)) { stop(); return null; }
     const i = t.stops.findIndex((s, j) => !act.got.includes(j) && Math.hypot(s.x - x, s.z - z) < REACH_M);
     if (i < 0) return null;
     act.got.push(i);

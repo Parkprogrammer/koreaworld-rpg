@@ -1,3 +1,4 @@
+import { busAreas } from './rail-transfer-stations.js';
 import { element,button,select,tr,openDirectory,navigation } from './directory-controls.js';
 import { planTransfer,duration } from './rail-transfer-core.js';
 import { nextTarget,readPlan,savePlan } from './rail-transfer-pin.js';
@@ -24,6 +25,30 @@ function segment(root,leg,index,total,target) {
       element('li',list,displayStation(leg.line.st[i]));
     }
   };
+}
+
+// Open the province pack only after a tap. The trip may change while an
+// import is in flight. A disconnected button must not resurrect that trip.
+function onwardButton(root,view,options,exit) {
+  const area = busAreas[exit.name];
+  if (!area) return;
+  const launch = button(root,tr('도착역에서 버스 찾기'),async()=>{
+    launch.disabled = true;
+    try {
+      const [{openBusDirectory},{fromExit}] = await Promise.all([
+        import('./connection-directory.js'), import('./connection-onward-core.js'),
+      ]);
+      if (!launch.isConnected || !view.dialog.open) return;
+      const leave = fn=>fn && ((...args)=>{ view.dialog.close(); fn(...args); });
+      await openBusDirectory({mark:leave(options.mark),travel:leave(options.travel)}, {
+        area,name:displayStation(exit),signal:view.controller.signal,
+        resolve:(data,id,display)=>fromExit(data,id,exit,display),
+      });
+    } catch {
+      if (launch.isConnected) launch.textContent = tr('버스 안내를 열지 못했습니다. 다시 시도하세요.');
+    } finally { launch.disabled = false; }
+  });
+  launch.className = 'rail-onward';
 }
 
 function mount(view,options,rail) {
@@ -133,6 +158,7 @@ function mount(view,options,rail) {
     } else element('strong',target,tr('도착역에 도착했습니다.'));
     if (!saved) element('small',target,tr('이 탭에 경로를 저장하지 못했습니다.'));
     else element('small',target,tr('이 탭에 경로가 저장되었습니다.'));
+    onwardButton(target,view,options,route.end);
     route.legs.forEach((leg,i)=>segment(body,leg,i,route.legs.length,cursor));
   }
   endpoints();

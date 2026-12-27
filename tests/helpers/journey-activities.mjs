@@ -5,6 +5,7 @@ export function journeyActivities(t) {
     cities: { 부산: { [metric]: best, t } }, [tries]: n,
   });
   return {
+    marketPassport: { '강원 강릉시/주문진종합시장': 2 },
     railKm: { km: 85.7, n: 2 }, busFare: { 대전: 3 },
     hop: {
       day, cities: ['서울', '대전'], legs: [['서울역', '대전역', 55]],
