@@ -3070,7 +3070,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     // 합류 직전까지 차로를 옮기고 있다면 횡속도를 제한하고 현재 위치에서 회전을 시작한다.
     const merging = ag.turn === 2 && ag.nx?.sep && rightBend(e, ag.nx);
-    const lo0 = ag.lo;
+    const lo0 = ag.lo, sameEdge = ag._le === e;
     // Do not snap across most of a lane while pulling out or returning.
     if (ag.ru || ag.swT > 0 || ag.otE === e && ag.lane === ag.otL) ag.shiftE = e;
     else if (ag.shiftE && (!dt || ag.shiftE !== e || Mabs(lt - ag.lo) <= 1.2)) ag.shiftE = null;
@@ -3235,6 +3235,19 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           const vx = gx + df * dx, vz = gz + df * dz, len = Mhypot(vx, vz) || 1;
           tx = vx / len; tz = vz / len;
         }
+      }
+    }
+    // On tight alley bends a change in the sampled road normal can
+    // move an offset lane sideways faster than the car can steer. Allow
+    // the longitudinal step plus the existing 3 m/s lane correction.
+    // Spawn and teleport poses use dt = 0 and must land immediately.
+    if (sameEdge && e.ly && !cv && dt > 0) {
+      const dx = x - m[4], dz = z - m[6], d2 = dx * dx + dz * dz;
+      const reach = (m[1] + 3) * dt;
+      if (d2 > reach * reach && d2 < 16) {
+        const scale = reach / Msqrt(d2);
+        x = m[4] + dx * scale;
+        z = m[6] + dz * scale;
       }
     }
     m[4] = x; m[6] = z;
