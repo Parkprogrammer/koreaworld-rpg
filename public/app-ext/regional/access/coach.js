@@ -1,6 +1,6 @@
 import { choices, kinds, loadBoard, loadDirectory, nearbyStops, ride } from './coach-data.js';
 import { button, itinerary } from './view.js';
-import { units } from './plan.js';
+import { MAX_STOPS, units } from './plan.js';
 
 const SIZE = 8;
 
@@ -62,7 +62,8 @@ export async function coachGuide(command, value, state, context) {
   if (command === 'coachfrom') {
     from = near[pick(value, near.length)].id;
     try {
-      options = choices(data, await loadBoard(data, from, context));
+      const lastKerb = stops.length === MAX_STOPS - 1 ? anchor : undefined;
+      options = choices(data, await loadBoard(data, from, context), lastKerb);
     } catch {
       signal.throwIfAborted();
       return show(back + origins + failure + button('coachfrom:' + value, '다시 시도'), list);

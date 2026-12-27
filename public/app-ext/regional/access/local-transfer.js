@@ -1,16 +1,27 @@
-import { loadCells, search } from './local-search.js';
+import { directory, findLocal } from './local-search.js';
+import { read } from '../lookup.js';
+import { collectTile } from './local-rides.js';
 import { planTiles } from './local-cells.js';
 import { copyStop, separation } from './plan.js';
 
 async function twoLegs(a, b, c, context) {
   const { signal } = context;
-  const grid = await loadCells(signal);
+  const grid = await read(directory, signal, 24576);
   signal.throwIfAborted();
-  const next = { ...planTiles(grid, b, c), routes: new Map(), end: c };
-  const left = await search(a, b, planTiles(grid, a, b), context, next);
+  const first = planTiles(grid, a, b);
+  const next = { ...planTiles(grid, b, c), routes: new Map() };
+  // For common tiles keep only calls near the second leg. No decoded
+  // tile survives its iteration and direct searches need no second map.
+  first.consume = (region, key, tile) => {
+    const i = next.files.findIndex(f => f.region === region && f.key === key);
+    if (i < 0) return;
+    collectTile(next.routes, region, tile, b, c);
+    next.files.splice(i, 1);
+  };
+  const left = await findLocal(a, b, context, first);
   signal.throwIfAborted();
   if (!left.rides.length) return [left];
-  return [left, await search(b, c, next, context)];
+  return [left, await findLocal(b, c, context, next)];
 }
 
 const LIMIT = 12;

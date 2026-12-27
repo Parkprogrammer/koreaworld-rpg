@@ -64,15 +64,41 @@ export function collectTile(routes, region, tile, a, b) {
   }
 }
 
+// Different route IDs can produce the same option to the rider. Compare
+// only tied scores (same walk, hops and estimate); retain distinct platforms
+// and service counts. Summing frequencies could double-count departures.
+const sameStop = (a, b) => a[3] === b[3] && a[4] === b[4] && a[0] === b[0];
+function offer(result, ride) {
+  // One extra distinct ride beyond the twelve displayed signals truncation.
+  const limit = 13;
+  if (result.length === limit && compare(ride, result[limit - 1]) >= 0) return;
+  let i = result.length;
+  while (i && compare(ride, result[i - 1]) < 0) i--;
+  for (let j = i - 1; j >= 0 && !compare(ride, result[j]); j--) {
+    const r = result[j];
+    if (r.no === ride.no && sameStop(r.from, ride.from) && sameStop(r.to, ride.to) &&
+        r.counts[0] === ride.counts[0] && r.counts[1] === ride.counts[1] &&
+        r.counts[2] === ride.counts[2]) return;
+  }
+  for (let j = Math.min(result.length, limit - 1); j > i; j--) result[j] = result[j - 1];
+  result[i] = ride;
+}
+
 // Within a single direction the best origin seen so far suffices. Reset
 // before boarding at the turn, but allow alighting there from either end.
 export function bestRides(routes, a, b) {
   const direct = separation(a, b), result = [];
   for (const { no, turn, estimate, counts, calls } of routes.values()) {
     if (calls.length < 2 || !counts.some(Boolean)) continue;
-    calls.sort((x, y) => x.index - y.index);
+    // A single tile often delivers every call in route order. Avoid sorting
+    // those short runs while still joining out-of-order fragments.
+    for (let i = 1; i < calls.length; i++) if (calls[i].index < calls[i - 1].index) {
+      calls.sort((x, y) => x.index - y.index);
+      break;
+    }
     let first, best, last = -1;
-    for (const { index, point } of calls) {
+    for (const call of calls) {
+      const { index, point } = call;
       if (last === index) throw Error('Duplicate route position');
       last = index;
       if (first && first.index < turn && index > turn) first = undefined;
@@ -85,10 +111,9 @@ export function bestRides(routes, a, b) {
         }
       }
       if (index === turn) first = undefined;
-      if (point.start <= WALK && (!first || point.start <= first.point.start)) first = { index, point };
+      if (point.start <= WALK && (!first || point.start <= first.point.start)) first = call;
     }
-    if (best) result.push(best);
+    if (best) offer(result, best);
   }
-  result.sort(compare);
   return result;
 }

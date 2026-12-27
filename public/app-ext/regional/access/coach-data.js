@@ -88,11 +88,21 @@ export async function loadBoard(data, id, context) {
 
 // Select the shortest sequence of calls for each destination and type.
 // Keep the actual service so the rider can inspect intermediate stops.
-export function choices(data, rows) {
+export function choices(data, rows, lastKerb) {
   const byDestination = new Map();
   for (const row of rows) row[4].forEach(([id], at) => {
     const key = id * 10 + row[0];
     const old = byDestination.get(key);
+    // With one slot left, only a service from the exact last pin can
+    // fit. Preserve the normal ranking within each group of services.
+    if (old && lastKerb) {
+      const same = row[2] === lastKerb[3] && row[3] === lastKerb[4];
+      const prior = old.row[2] === lastKerb[3] && old.row[3] === lastKerb[4];
+      if (same !== prior) {
+        if (same) byDestination.set(key, { row, id, at });
+        return;
+      }
+    }
     if (!old || at < old.at || (at === old.at && row[5] < old.row[5])) byDestination.set(key, { row, id, at });
   });
   return [...byDestination.values()].sort((a, b) => {

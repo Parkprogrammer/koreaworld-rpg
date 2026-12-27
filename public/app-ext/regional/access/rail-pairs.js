@@ -59,9 +59,36 @@ export function visitDay(row, day, visit) {
   for (let i = 1; i < row.length; i += 2) if (row[i + 1] & (1 << day)) visit(row[i]);
 }
 
-export function trainsBetween(data, day, a, b) {
+const stationPin = row => typeof row?.[1] === 'string' && (row[1] === '기차역' || row[1].startsWith('기차역,'));
+const REACH = 30000; // metres per endpoint, as in rankPairs and the train guide
+
+// insertRide reuses an endpoint at the right end of a ride. Elsewhere
+// inserting the same station would repeat an itinerary stop. Check before
+// ranking so an unusable service cannot displace a usable ninth choice.
+function repeats(place, endpoint, stops) {
+  const x = place[1], z = place[2];
+  if (x === endpoint[3] && z === endpoint[4]) return false;
+  for (let i = 0; i < stops.length; i++) {
+    const s = stops[i];
+    if (x === s[3] && z === s[4] && place[0] === s[0] && stationPin(s)) return true;
+  }
+  return false;
+}
+
+export function trainsBetween(data, day, a, b, stops = [a, b]) {
   checkDay(day);
-  return rankPairs(data.places, a, b, (id, visit) => visitDay(data.rows[id], day, visit));
+  const { places, rows } = data;
+  const check = stops.some(stationPin);
+  return rankPairs(places, a, b, (id, visit) => {
+    if (check && repeats(places[id], a, stops)) return;
+    visitDay(rows[id], day, to => {
+      // Reject distant calls before comparing itinerary pins. Leave the
+      // precise circular cutoff and ordering to the shared ranking code.
+      const p = places[to];
+      if (Math.abs(p[1] - b[3]) > REACH || Math.abs(p[2] - b[4]) > REACH) return;
+      if (!check || !repeats(p, b, stops)) visit(to);
+    });
+  });
 }
 
 // Verify both labels and coordinates against the actual departure page.

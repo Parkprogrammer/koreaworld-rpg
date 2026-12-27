@@ -96,7 +96,7 @@ test('twelve best distinct combinations survive even when discovered late', asyn
 for (const leg of [1, 2]) test('respect the twelve-ride limit and partial flag on leg ' + leg, async t => {
   const { route, search } = fixture(t);
   const from = leg === 1 ? a : b, to = leg === 1 ? b : c;
-  for (let i = 0; i < 12; i++) route('Same', from, to);
+  for (let i = 0; i < 12; i++) route('Same', from, to, [i + 1, 3, 2]);
   route('Thirteenth', from, to);
   route('Same', leg === 1 ? b : a, leg === 1 ? c : b);
   assert.deepEqual(await search(), { pairs: [], partial: true });

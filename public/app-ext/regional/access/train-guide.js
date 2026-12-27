@@ -45,7 +45,7 @@ export async function trainGuide(command, value, state, context) {
   const stations = entry => [data.places[entry.from], data.places[entry.to]];
   const label = entry => stations(entry).map(p => enN(p[0])).join(' → ');
   if (command === 'trainleg' || command === 'trainday' || command === 'trainlist') {
-    results = trainsBetween(data, day, stops[leg], stops[leg + 1]);
+    results = trainsBetween(data, day, stops[leg], stops[leg + 1], stops);
     let html = back + legs + '<b>' + title(leg) + '</b>' + warning;
     days.forEach((d, i) => { html += button('trainday:' + i, i === day ? '✓ ' + d : d, i === day); });
     html += '<b>양쪽 30 km 이내 역까지의 직선거리 합이 짧은 순서로 최대 8개를 표시합니다.</b>';
