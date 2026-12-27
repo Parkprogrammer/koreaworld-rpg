@@ -12,7 +12,9 @@ export function decodeTile(j) {
     return { p, D, L: D[n - 1], x0, x1, z0, z1 };
   });
   const passes = j.p.map(a => {
-    const stops = []; for (let i = 4; i < a.length; i += 3) stops.push({ st: a[i], arr: a[i + 1], wait: a[i + 2] });
+    // 정차 수가 정해져 있어 한두 역짜리 구간에도 배열을 늘릴 필요가 없다.
+    const stops = new Array((a.length - 4) / 3);
+    for (let i = 4, k = 0; i < a.length; i += 3) stops[k++] = { st: a[i], arr: a[i + 1], wait: a[i + 2] };
     return { way: a[0] >> 1, back: a[0] & 1, train: a[1], t0: a[2], t1: a[3], stops };
   });
   return { ways, passes, gap: !!j.g };

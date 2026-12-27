@@ -10,7 +10,10 @@ export function departuresAt(tiles, index, station, { min, wd, day, n = 5 }) {
   for (const t of tiles) for (const p of t.passes) for (const s of p.stops) {
     if (s.st !== station) continue;
     const R = index.trains[p.train], dep = s.arr + s.wait, key = p.train + '|' + s.arr;
-    if (seen.has(key) || R[7] === station || !runsOn(R[2], wd)) continue; seen.add(key);
+    if (seen.has(key) || !runsOn(R[2], wd)) continue;
+    // 홍성 순환 열차는 출발역과 종착역이 같다. 출발 뒤에도 달리는 첫 구간만 표시한다.
+    if (R[7] === station && !(R[6] === station && p.t0 === dep && p.t1 > dep)) continue;
+    seen.add(key);
     const late = delayOf(R, day); if (dep + late < min) continue;
     out.push({ train: p.train, dep, time: hhmm(dep), type: TYPES[R[0]], no: R[1], to: index.stations[R[7]][0], late });
   }
