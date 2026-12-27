@@ -43,7 +43,7 @@ export function dressHall({soft,shell,lights,style,stripe,H,hall,back,half,colum
   const isOpen=roof==='open', top=H+SOFFIT, count=Math.floor((half-.5)/LAMP);
   // Slab, with the soffit drawn by the finish. Exposed services hang below a dark one.
   shell.push([half*2,.2,span,0,top+.1,mid,isOpen?0x2b3033:tint,0,0,0,isOpen?6:roof==='slats'?31:30]);
-  const lampY=isOpen?top-.42:top-.004;
+  const lampY=isOpen?top-.42:top-.012;
   for(let r=-n;r<n;r++) {
     const z=mid+(r+.5)*pitch;
     if(isOpen) shell.push([count*LAMP*2+1.6,.05,.09,0,lampY+.045,z,0x596066]);
@@ -54,8 +54,8 @@ export function dressHall({soft,shell,lights,style,stripe,H,hall,back,half,colum
         if(i%2===0) shell.push([.012,.37,.012,x,lampY+.25,z,steel]);
       } else {
         lights.push([1.16,.012,.24,x,lampY,z,white]);
-        // The trim stands proud of the panels and casts a line round the lamp.
-        for(const s of [-1,1]) shell.push([1.22,.022,.026,x,top-.009,z+s*.133,0xc9cdcc]);
+        // One plate behind the lamp shows as its frame.
+        shell.push([1.22,.012,.30,x,top-.006,z,0xc9cdcc]);
       }
     }
   }
