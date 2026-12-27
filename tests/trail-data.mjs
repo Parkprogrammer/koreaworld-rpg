@@ -24,11 +24,20 @@ test('every shipped detail page has one owner, a matching digest and bounded byt
   assert.ok(index.length <= 320000);
   const pages = routes.flatMap(r => r.pages);
   assert.equal(new Set(pages).size, pages.length, 'duplicate page key');
-  // The stage catalog and its numbered packs have a separate ownership
-  // check in data-contracts. Unknown JSON names must still fail here.
-  const names = readdirSync(root).filter(x => x.endsWith('.json') &&
-    !/^(?:catalog|pack-\d+)\.json$/.test(x)).sort();
-  assert.deepEqual(names, ['index.json', ...pages.map(k => k + '.json')].sort());
+  const names = readdirSync(root).filter(x => x.endsWith('.json')).sort();
+  // A separately indexed walking journal can share the directory. It owns
+  // only packs referenced by its catalog, never an arbitrary JSON file.
+  const expected = ['index.json', ...pages.map(k => k + '.json')];
+  if (names.includes('catalog.json')) {
+    const { rows } = JSON.parse(bytes('catalog.json'));
+    assert.ok(Array.isArray(rows) && rows.length);
+    const packs = new Set(rows.map(({ pack }) => {
+      assert.ok(Number.isSafeInteger(pack) && pack >= 0);
+      return `pack-${pack}.json`;
+    }));
+    expected.push('catalog.json', ...packs);
+  }
+  assert.deepEqual(names, expected.sort());
   const indexGzip = gzipSync(index).length;
   let rawMax = 0, gzipMax = 0, sum = 0;
   for (const key of pages) {
