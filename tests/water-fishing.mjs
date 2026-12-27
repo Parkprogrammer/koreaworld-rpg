@@ -135,10 +135,12 @@ assert.equal(tr(`🎣 물고기 도감 (2/${FISH.length})`), `🎣 Fish log (2/$
 assert.equal(tr('🐟 입질! Shift+F 로 챔질'), '🐟 A bite! Strike with Shift+F');
 for (const s of ['넓은 물', '민물', '🪝 빈 바늘', '찌를 지켜보는 중', '사진 찍고 놓아 주었어요', '🎣 걷기']) assert.ok(!/[가-힣]/.test(tr(s)), s + ' -> ' + tr(s));
 
-// 5. Outside all stamp cities. The first outdoor marker in the historical
-// snapshot has a dry WorldCover grid point 26 m away with water to the east.
+// 5. The bank 14 m northeast of the (208600, 241420) outdoor marker stays
+// outside the expanded stamp regions. The earlier Yesan bank is in a city
+// where fishing correctly works without waiting for the marker file.
 const { lcAt } = await import('../scripts/lib/korea-landcover.mjs');
-const rx = -13920, rz = 105930;
+const rx = 208610, rz = 241410;
+assert.equal(cd.core.cityAt(rx, rz), null, 'the delayed bank lookup requires a non-city shore');
 assert.equal(lcAt(rx, rz), 2);
 assert.equal(lcAt(rx + 10, rz), 13);
 let requests = 0;
