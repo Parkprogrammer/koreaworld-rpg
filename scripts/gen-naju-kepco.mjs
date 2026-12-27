@@ -12,7 +12,16 @@ const outline=[[87.34,12.47],[25.15,13.18],[24.84,25.2],[18.99,25.62],[9.86,26.2
   [1.69,13.69],[-37.05,13.88],[-37.39,10.52],[-80.87,10.16],[-80.89,-21.33],[-76.44,-21.33],
   [-76.36,-33.75],[-57.62,-33.74],[-57.65,-29.48],[84.2,-29.41],[84.08,-12.74],[87.52,-12.74]];
 const projected=P=>P.map(p=>toWorld(...p,ry).map(t=>+t.toFixed(4)));
-const plan=projected(outline),coll=[],plat=[];
+// Keep the survey footprint for the masonry above. Reserve the south
+// walk and garden too when placing generic parking, trees and lamps.
+const plan=projected([
+  [-81.59,10.87],[-81.61,-21.61],[-77.13,-26.46],[-77.08,-34.09],[-76.62,-34.47],[-56.89,-34.47],
+  [-56.93,-30.2],[-6.48,-30.59],[-6.48,-34.41],[26.82,-34.41],[26.82,-30.59],[35.86,-30.59],
+  [36.29,-30.16],[84.77,-30.14],[84.81,-13.47],[88.08,-13.47],[88.24,-12.83],[88.06,12.84],
+  [40.57,13.72],[40.57,28.41],[26.59,28.41],[23.34,59.23],[57.58,56.99],[82.16,73.83],
+  [81.19,91.2],[71.43,105.09],[51.06,117.14],[18.55,113.7],[18.19,119.72],[0.76,119.72],
+  [-1.52,92.02],[0.2,28.41],[-18.22,28.41],[-18.22,14.51],[-37.7,14.6],[-38.04,11.23]
+]),coll=[],plat=[];
 const facade=civicGlass({seed:594386007,base:[27,79,103],occupancy:.27,rough:.25,metal:.18});
 const {b,lit,glass,wrap}=facade;
 const white=0xf8f8f3,cloud=0xe1e4e3,shell=0xd6d1bf,silver=0x9aaeb7,slate=0x55606a;
@@ -86,7 +95,7 @@ for(let k=0;k<=5;k++){
   box(u-.77,u+.77,deck,eaves-1,-29.55,-29.12,shell);
   if(k===5)continue;
   for(const d of [3.04,5.31]){
-    box(u+d-.144,u+d+.144,deck,eaves,-29.4,-29.13,shell);
+    box(u+d-.144,u+d+.144,deck,eaves-.045,-29.4,-29.13,shell);
   }
 }
 for(let j=0;j<=28;j++){
@@ -94,7 +103,17 @@ for(let j=0;j<=28;j++){
   box(28.52,east,y,y+.32,-29.47,-29.13,dark);
   for(const k of [west,east]){
     const dx=k<0?-.28:.28;
-    box(Math.min(k,k+dx),Math.max(k,k+dx),y,y+.48,north,south,j%3?slate:silver);
+    // Glazing closes the back. From the plaza the exposed face is the
+    // underside, and from the upper floors it is the top of the sill.
+    const edge=rect(Math.min(k,k+dx),Math.max(k,k+dx),north,south);
+    const tint=j%3?slate:silver,h=y+.48;
+    flat(b,edge,h,tint);
+    if(j>0)flat(b,edge,y,tint,{up:false}); // The lowest sill meets the podium.
+    for(const [i,p] of edge.entries()){
+      const q=edge[(i+1)%4];
+      if(p[0]===k&&q[0]===k)continue;
+      face([[q[0],y,q[1]],[p[0],y,p[1]],[p[0],h,p[1]],[q[0],h,q[1]]],tint);
+    }
   }
 }
 for(const u of [west-.11,east+.11]){
@@ -106,6 +125,7 @@ for(const u of [west-.11,east+.11]){
 // A slot runs from the southwest gutter to the northeast one. The skin
 // turns down both long edges of the slot, exposing the depth of the roof.
 const roof=(u,v,d=0)=>[u,rake(u)+d,v];
+const soffit=p=>roof(...p,-.43);
 const A=[west,south],B=[east,south],C=[east,north],D=[west,north];
 const E=[west,south-4.6],F=[east-5.72,north],G=[west+5.72,south],H=[east,north+4.6];
 for(const P of [[D,E,F],[B,H,G]]){
@@ -113,7 +133,7 @@ for(const P of [[D,E,F],[B,H,G]]){
   b.pushTri(0,...Q.map(p=>roof(...p)),white);
   for(let i=0;i<3;i++){
     const p=Q[i],q=Q[(i+1)%3];
-    face([roof(...p),roof(...p,-.54),roof(...q,-.54),roof(...q)],silver);
+    face([roof(...p),soffit(p),soffit(q),roof(...q)],silver);
   }
 }
 const interp=(p,q,t)=>p.map((u,i)=>u+(q[i]-u)*t);
@@ -126,13 +146,13 @@ for(let i=0;i<=15;i++){
   beam(strip(E,F,t,-.17),strip(G,H,t,-.17),.124,white);
   if(i%4===0)beam(strip(E,F,t,-.12),strip(G,H,t,-.12),.22,cloud);
 }
-glass([roof(...E,-.43),roof(...G,-.43),roof(...H,-.43),roof(...F,-.43)],4,16,20,2);
+glass([E,G,H,F].map(soffit),4,16,20,2);
 for(const [p,q,r] of [[A,G,E],[C,F,H]]){
   const Q=outward([p,q,r]).reverse();
-  b.pushTri(0,...Q.map(v=>roof(...v,-.43)),teal);
+  b.pushTri(0,...Q.map(soffit),teal);
 }
 for(const [a,c] of [[A,B],[B,C],[C,D],[D,A]]){
-  glass([[a[0],eaves,a[1]],[c[0],eaves,c[1]],roof(...c,-.41),roof(...a,-.41)],26,2,5,29);
+  glass([[a[0],eaves,a[1]],[c[0],eaves,c[1]],soffit(c),soffit(a)],26,2,5,29);
   beam(roof(...a),roof(...c),.223,white);
   for(let i=0;i<18;i++){
     const [u,v]=interp(a,c,i/18);
@@ -179,7 +199,7 @@ cap(fascia,deck-1.2,deck,cloud);
 flat(b,podium,deck+.017,slate);
 parapet(b,fascia,deck,.48,cloud,{t:.24});
 for(const [y,h,color] of [[5.65,1.31,shell],[10.1,.91,cloud],[13.26,.84,shell]]){
-  cap(inset(plinth,.37),y,y+h,color);
+  prism(b,inset(plinth,.37),y,y+h-.13,color,{bottom:true,top:false});
   cap(inset(plinth,.42),y+h-.13,y+h,slate);
 }
 const Q=outward(plinth);
@@ -445,5 +465,5 @@ const far=[
 ];
 await writeOffice({id:'naju-kepco',name:'한국전력공사 본사',title:'Korea Electric Power Corporation Headquarters, Naju',
   gu:'전남 나주시',x,z,top,deck,dem:37.22,ry,groundOffset:[...toWorld(13,14.52,ry),0],treeRadius:27,
-  plan,coll,plat,far,walls:[2,1,0,0,2,2],radius:128,...facade,glassShadow:true,
+  plan,excludeYards:true,coll,plat,far,walls:[2,1,0,0,2,2],radius:128,...facade,glassShadow:true,
   notes:'Original geometry and window maps by scripts/gen-naju-kepco.mjs. Footprint from OpenStreetMap contributors (ODbL), way 594386007. Details, lighting and landscaping estimated. See audit/regional-landmarks/naju-kepco.md.'});

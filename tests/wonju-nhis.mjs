@@ -1,5 +1,6 @@
 import {checkCivic} from './helpers/civic-landmark.mjs';
 await checkCivic({
+  excludeYards:true,
   id:'wonju-nhis',x:88982,z:26836,ry:1.4101,h:115,dem:174.22,fallback:190.44,
   hidden:[4,4,13],clearance:18,pathClearance:6.2,
   check({wall,roof,floor,walk}){
@@ -45,6 +46,7 @@ await checkCivic({
     floor?.(-2,26,.81);
     floor?.(-2,26.9,.695);
     roof?.(0,-10,115);
+    for(const v of [-9,5.5])roof?.(19.36,v,108.51,.018);
     roof?.(-27,-21,19.87);
     roof?.(-71,0,10.31,.25);
     roof?.(47,22,21.63);

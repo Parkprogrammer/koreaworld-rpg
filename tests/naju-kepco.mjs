@@ -1,5 +1,6 @@
 import {checkCivic} from './helpers/civic-landmark.mjs';
 await checkCivic({
+  excludeYards:true,
   id:'naju-kepco',x:-17075,z:281817,ry:.1131,h:154,dem:37.22,
   entry:[13,14.52],fallback:28.7,hidden:[4],clearance:68,pathClearance:68,
   check({wall,floor,roof,walk}){

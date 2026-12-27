@@ -7,11 +7,18 @@ import {civicGlass} from './lib/civic-glass.mjs';
 import {writeOffice} from './lib/songdo-office.mjs';
 
 const x=88982,z=26836,ry=1.4101,top=115;
-// Trim the north return to the model at z=.5. The neighbouring shed
-// crosses the cartographic outline but ends 23 cm before this wall.
-const outline=[[18.9,-22.1],[34.2,-22.6],[33.8,-36.1],[39.1,-36.2],[39,-41.8],[47.5,-42.1],
-  [46.7,-70],[42,-73.5],[-2.5,-62.1],[-32,-44],[-59.4,-41.7],[-61.8,-40.8],[-81.1,10.4],
-  [-44.6,24.1],[73,26.6],[72.9,.5],[20.6,.5]];
+// The shed ends just 23 cm from the north wall at z=.5. Step the
+// boundary in to z=.42 alongside that wall and follow both entrance
+// paths to their last landings on the opposite side.
+const outline=[
+  [-82.02,10.82],[-62.35,-41.35],[-59.52,-42.41],[-32.23,-44.69],[-2.78,-62.76],[42.16,-74.27],
+  [47.4,-70.36],[48.21,-41.98],[47.99,-41.4],[39.72,-41.11],[39.83,-35.5],[34.53,-35.4],
+  [34.93,-21.91],[19.66,-21.41],[21.25,-0.21],[62,-0.21],[65.1,0.42],[73.71,0.42],
+  [73.71,27.41],[53.71,27.41],[53.71,35.11],[39.29,35.11],[39.29,27.41],[21.91,27.41],
+  [21.91,36.61],[11.21,36.61],[11.21,75.71],[-14.21,75.71],[-14.21,40.51],[-29.09,40.51],
+  [-29.09,54.28],[-30.88,56.55],[-46.99,56.55],[-46.99,76.71],[-50.08,76.71],[-51.2,76.21],
+  [-51.71,75.74],[-51.71,31.61],[-70.71,31.61],[-70.71,23.41],[-64.64,17.34]
+];
 const plan=outline.map(p=>toWorld(...p,ry)),coll=[];
 const facade=civicGlass({seed:469930255,base:[51,135,159],occupancy:.23,rough:.32,metal:.12});
 const {b,glass,lit,wrap}=facade;
@@ -36,7 +43,7 @@ for(let i=0;i<=24;i++){
   slab(-19,14.6,level-w,level,24.45,25.55,white);
   slab(-19,-17.95,level-w,level,-22.9,24.45,pearl);
   slab(-17.95,14.6,level-w,level,-22.9,-21.72,white);
-  slab(18.45,19.25,level-w,level,-21.8,18.6,pearl);
+  slab(18.45,19.25,level-w,level,-21.91,18.6,pearl);
   // A dark horizontal gap beneath each lip, visible from the square.
   face(front(-18,14.55,level-w-.16,level-w,24.56),dark);
   box(-19,14.6,level,level+.11,25.31,25.55,metal);
@@ -44,9 +51,13 @@ for(let i=0;i<=24;i++){
 box(16.9,18.96,9.5,109.3,18.55,24.68,pearl);
 box(14.6,16.96,9.5,109.2,24.48,24.6,teal);
 for(const a of [14.65,15.74,16.86])box(a,a+.08,9.5,109.25,24.6,24.73,metal);
-box(-9.2,-9.01,deck,eaves,24.5,25.17,steel);
-box(17.85,19.47,9.3,eaves,-11,-6.8,white);
-box(17.88,19.47,9.3,eaves,3.4,7.6,white);
+// The mullion ends inside the top projecting band. Both white piers
+// rise above the roof surface and finish with a narrow metal coping.
+box(-9.2,-9.01,deck,eaves-.12,24.5,25.17,steel);
+for(const [u,v] of [[17.85,-11],[17.88,3.4]]){
+  box(u,19.47,9.3,eaves+.32,v,v+4.2,white);
+  slab(u-.052,19.522,eaves+.29,eaves+.41,v-.052,v+4.252,metal);
+}
 
 // Level 27, recessed staff lounge with a planted perimeter and screened plant.
 const lounge=rect(-15.6,11.9,-18.6,21.6);
@@ -56,7 +67,7 @@ coll.push({pts:lounge,low:eaves,h:113.35});
 parapet(b,slabPlan,eaves,.78,pearl,{t:.19});
 box(-14,11,113.35,top,-15.6,-5,metal);
 coll.push({pts:rect(-14,11,-15.6,-5),low:113.35,h:top});
-for(let i=0;i<6;i++)box(-14,11,113.49+i*.22,113.6+i*.22,-5,-4.86,slate);
+for(let i=0;i<6;i++)slab(-13.92,10.92,113.49+i*.22,113.6+i*.22,-5.034,-4.86,slate);
 for(let i=0;i<4;i++){
   const a=-12+i*6;
   box(a,a+4,113.35,113.87,-1,7,pearl);
@@ -72,10 +83,11 @@ for(const a of [-15,11]){
 // Full-height entrance glazing, suspended canopy, sliding door frames.
 for(let i=0;i<=20;i++){
   const a=-18+i*36.5/20;
-  box(a-.051,a+.051,.65,deck-.95,24.5,24.71,dark);
+  // Finish the jambs at the top of the granite doorstep.
+  box(a-.051,a+.051,a>-8&&a<5?.81:.65,deck-.95,24.5,24.71,dark);
 }
 for(let i=0;i<25;i++){
-  const v=-21.8+i*1.85;
+  const v=i===0?-21.87:-21.8+i*1.85;
   box(-18.15,-17.94,-.3,deck-.96,v,v+.09,dark);
 }
 for(const h of [3.94,6.1,8.3])box(-18,18.5,h,h+.105,24.51,24.7,dark);
@@ -384,6 +396,6 @@ const far=[
   farBox(1,-43,79,31,skirt,27,'#93adba',ry,.29),
 ];
 await writeOffice({id:'wonju-nhis',name:'국민건강보험공단 본부',title:'National Health Insurance Service Headquarters, Wonju',
-  gu:'강원 원주시',x,z,top,deck,dem:174.22,ry,plat,treeRadius:26,plan,coll,far,walls:[2,10,0,0,0,2],radius:92,
+  gu:'강원 원주시',x,z,top,deck,dem:174.22,ry,plat,treeRadius:26,plan,excludeYards:true,coll,far,walls:[2,10,0,0,0,2],radius:92,
   ...facade,glassShadow:true,
   notes:'Original geometry and textures by scripts/gen-wonju-nhis.mjs. Footprint from OpenStreetMap contributors (ODbL), way 469930255. Dimensions, exterior and lighting estimated. See audit/regional-landmarks/wonju-nhis.md.'});

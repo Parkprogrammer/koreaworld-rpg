@@ -40,6 +40,10 @@ The round trips follow the gatehouse walk to the main doors, the centre approach
 - The site centre is at 174.22 m on detailed terrain and 190.44 m offline. From the doors the paving climbs at 1.8%, then at 2.3% beyond the 40 m mark. A 2% crossfall brings it up to the gatehouse. The last 11 m of the centre approach and the last 8 m at the gate slope down to meet the verge. The point at which the paving ends varies with the terrain. The collision edges stay at least 18.5 m from the nearest carriageway. The walk ends about 6.3 m from it.
 - The 115 m height comes from the existing game estimate. Floor dimensions, facade, rear elevations, gatehouse position, planting and lighting are interpretations. This is an exterior model.
 
+북쪽 창고와 본관 벽 사이에는 23cm 정도밖에 남지 않는다. 이 부분만 경계를 벽 쪽으로 꺾어 창고를 남기고 남쪽 보행로 두 갈래와 경비실 앞에 주차선이 들어오지 않게 했다. 입구의 창틀은 돌계단 위에서 시작한다. 상층의 흰 기둥 두 곳에는 얇은 금속 덮개를 씌웠다.
+
+A neighbouring shed at the north end stands about 23 cm from the wall. A small return in the boundary leaves it intact. The two southern approaches and the gatehouse crossing now remain clear of generated parking. The lobby frames start above the doorstep. Two projecting white piers finish with metal caps above the upper parapet.
+
 | 재현 / Reproduce | 명령 / Command |
 | --- | --- |
 | 모델과 배치 / Model and placement | `node scripts/gen-wonju-nhis.mjs` |
