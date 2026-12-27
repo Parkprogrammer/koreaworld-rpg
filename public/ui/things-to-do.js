@@ -46,3 +46,15 @@ export const THINGS = [
     ['퀘스트와 도감', '메뉴의 나의 하루'],
   ]],
 ];
+
+/** A press on a place of a row, from the help tab, the phone's activity app or the quest book: the same jump as 바로 이동 on the map.
+    g: the game; target: one entry of a row's places; leave(): closes the screen that was pressed, called once the jump is sure. */
+export async function goThing(g, what, [label, a, b], { toast, leave } = {}) {
+  const name = label || what; if (!g) return false;
+  if (a === '?') { leave?.(); await g.ensureSearch().then(s => s.openModal(label)); return true; }
+  // a bench or a boat would pull the player back: only rides that let go on a jump (visit/east/ride.js) may be left this way
+  if (g.st.seat && !g.st.seat.jump) { toast?.('🪑 먼저 자리에서 일어난 뒤 이동하세요'); return false; }
+  const { PLACES, xz } = await import('../visit/places.js'); let x, z;
+  if (typeof a === 'string') { const p = PLACES.find(p => p.id === a); if (!p) return false; ({ x, z } = p); } else [x, z] = xz(a, b);
+  leave?.(); await g.ensureSearch().then(s => s.visit([name, name === what ? '' : what, 'p', x, z])); return true;
+}
