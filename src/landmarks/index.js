@@ -707,41 +707,6 @@ export function heroRegionFor(id) { return BUILDERS[id]; }
 // 원거리(2.4km~24km) 서울 스카이라인 전용 1-Draw-Call 경량 실루엣 빌더
 const FAR_OP = { f: 'frustum', b: 'box', r: 'ringShell' };
 
-// gen_a56_yongsan_station.py의 선상역사. 원래 15개 자리와 처마 높이는
-// 야간 벽면에 쓰인다. 상판과 연결통로는 그 뒤에 붙여 불을 켜지 않는다.
-function yongsanFarShapes(source) {
-  const ry = source[0][7], V = localPoint(0, 0, ry);
-  const shapes = source.slice(), color = i => source[i][8];
-  const box = (x, z, w, d, bottom, top, hex = 0x84837d, cap = bottom > 0) =>
-    ['b', ...V(x, bottom, z), w, top - bottom, d, ry, hex, 0, 0, cap];
-  // 중앙부는 상판 윗면에 닿는다. 아래에서 보이는 면은 상판에만 둔다.
-  for (const i of [0, 2, 3, 4]) {
-    const shape = source[i].slice();
-    shape[5] += shape[2] - 9.25;
-    shape[2] = 9.25;
-    shapes[i] = shape;
-  }
-  shapes[6] = box(-105, 18, 68, 79, 9, 38, color(6));
-  shapes[7] = box(-105, 72, 54, 29, 9, 34, color(7));
-  shapes[8] = box(36.5, 82.5, 73, 37, 8, 30, color(8), false);
-  shapes[9] = box(-56, 51, 31, 22, 9.25, 22, color(9));
-  shapes[13] = box(-174, -2, 68, 99, 8.2, 17, color(13));
-  shapes[14] = box(103, -4, 44, 111, 8.2, 16, color(14));
-  shapes.push(
-    box(-105, -2, 70, 117, 8.2, 9.25),
-    box(0, -1, 140, 115, 8.2, 9.25),
-    box(-105, -41, 68, 39, 9.25, 33, color(6), false),
-    box(73, 20, 18, 18, 15, 21.8, color(0)),
-    box(-19, 61, 29, 20, 10, 19.6, color(0)),
-    box(34, 52, 48, 25, 10, 18.7, color(0)),
-    box(-56, 68, 31, 12, 21, 22, 0xdbe2eb),
-    box(-55.15, 60.75, 19.9, 9.5, 8.15, 9.25, 0xcbc7be),
-    box(-105, 78, 54, 16, -4, 9, 0x3a3f43),
-    box(36.5, 82.5, 73, 37, -4, 8, 0x3a3f43),
-  );
-  return shapes;
-}
-
 function yongsanSupports(A, ry) {
   const V = localPoint(0, 0, ry);
   // build_complex의 각 기둥 열에서 상판 양 끝만 남긴다. 북동쪽 도로와
@@ -762,10 +727,7 @@ function yongsanSupports(A, ry) {
 
 function buildFarSilhouette(id, mat) {
   const A = new LandmarkAssembler();
-  const source = LM.farShapes[id];
-  // 예전 둥근 지붕 자료도 15개지만 세 번째 도형은 절두체다.
-  const yongsan = id === 'yongsan-station' && source?.length === 15 && source[2][0] === 'b';
-  const shapes = yongsan ? yongsanFarShapes(source) : source;
+  const shapes = LM.farShapes[id];
   // gen_a62_jongno_tower.py uses three cores and a hollow upper floor.
   // Work in the same local axes as the near mesh, with the catalog palette.
   if (id === 'jongno-tower' && shapes?.length === 4) {
@@ -821,7 +783,7 @@ function buildFarSilhouette(id, mat) {
         }
       }
     }
-    if (yongsan) yongsanSupports(A, source[0][7]);
+    if (id === 'yongsan-station' && shapes.length === 25) yongsanSupports(A, shapes[0][7]);
   } else if (id === 'hyperion') {
     for (const [cx, cz, w, d, h, dy, ry] of HYPERION_TOWERS) A.box('glass', cx, dy - 5, cz, w, h + 5, d, ry, 0x9db2c6);
   } else if (id === 'gocheok-dome') {
