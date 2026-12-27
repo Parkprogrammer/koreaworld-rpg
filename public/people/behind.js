@@ -8,3 +8,22 @@ export function behind(x, y, z, m, ex, ez) {
   if (!e || !(Math.abs(e[0] - ex) < STEP && Math.abs(e[2] - ez) < STEP) || y + TALL < e[1] - 4) return false; // stairs and halls can run under a building
   return h.box(x - m, y, z - m, x + m, y + TALL, z + m);
 }
+
+// Can the shadow of somebody outside the picture still fall into it? The shadow lies along one line from the body away from the sun.
+// With both of its ends beyond the same edge of the picture, or all of it behind one building, there is nothing to draw: true for most
+// of the people behind the camera. frustum: of the picture. The sun is asked for once a frame with sunward().
+const DROP = 2, WIDE = 2.2, FLAT = 60; // metres: how far the ground may fall away under a shadow, room round the line, the longest shadow
+const sun = { x: 0, y: 0, z: 0, on: false };
+export function sunward(light = globalThis.__game?.sun) {
+  sun.on = false; if (!light?.target) return;
+  const a = light.position, b = light.target.position, x = a.x - b.x, y = a.y - b.y, z = a.z - b.z; if (!(y > 0)) return;
+  const k = Math.min((TALL + DROP) / y, FLAT / Math.hypot(x, y, z)); sun.x = -x * k; sun.y = -y * k; sun.z = -z * k; sun.on = true;
+}
+export function shades(frustum, x, y, z, ex, ez) {
+  if (!sun.on) return true;
+  for (const { normal: n, constant } of frustum.planes) {
+    const at = n.x * x + n.y * (y + 1.2) + n.z * z + constant;
+    if (at < -WIDE && at + n.x * sun.x + n.y * sun.y + n.z * sun.z < -WIDE) return false;
+  }
+  return !behind(x + sun.x / 2, y, z + sun.z / 2, Math.hypot(sun.x, sun.z) / 2 + 1, ex, ez);
+}

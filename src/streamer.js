@@ -373,18 +373,26 @@ export function buildOvMesh(scene, ov, o = {}) {
   const iA = new THREE.BufferAttribute(idx, 1), geo = makeGeo({ pos, col });
   geo.setIndex(iA); geo.setAttribute('normal', new THREE.BufferAttribute(gridNormals(pos, idx), 3));
   const mesh = Object.assign(new THREE.Mesh(geo, mat), { name: o.name || SH.ui.stS.nm[0], renderOrder: 2, ...(o.kr && { frustumCulled: false }) });
+  // Highest ground of every square of PATCH cells: what the buildings in front hide of it is left out (src/horizon.js).
+  const PATCH = 16, pw = Mc((nx - 1) / PATCH), tops = new Float32Array(pw * Mc((nz - 1) / PATCH)).fill(-Infinity), veiled = new Uint8Array(tops.length), seen = new Uint32Array(tops.length);
+  let turn = 0;
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const t = Mf(j / PATCH) * pw + Mf(i / PATCH), k = (j * nx + i) * 3 + 1, l = k + nx * 3;
+    tops[t] = Mx(tops[t], pos[k], pos[k + 3], pos[l], pos[l + 3]);
+  }
   // One row-major draw for the overview. Bound the *whole* field in height, then keep of each row only the cells between
   // the camera planes. The height array, tile masks, index order and upload ranges stay intact.
   // With WEBGL_multi_draw the rows go out as one draw of short ranges, otherwise as one range from the first row to the last.
-  const stride = (nx - 1) * 6, east = pos[(nx - 1) * 3], many = o.multi && {
-    isBatchedMesh: true, _colorsTexture: null, _multiDrawStarts: new Int32Array(nz), _multiDrawCounts: new Int32Array(nz), _multiDrawCount: 0,
+  const stride = (nx - 1) * 6, east = pos[(nx - 1) * 3], RUNS = nz * 4, many = o.multi && {
+    isBatchedMesh: true, _colorsTexture: null, _multiDrawStarts: new Int32Array(RUNS), _multiDrawCounts: new Int32Array(RUNS), _multiDrawCount: 0,
     _matricesTexture: new THREE.DataTexture(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), 4, 1, 1023, 1015),
-    _indirectTexture: new THREE.DataTexture(new Uint32Array(nz), nz, 1, 1029, 1014),
+    _indirectTexture: new THREE.DataTexture(new Uint32Array(RUNS), nz, 4, 1029, 1014),
   };
   if (many) { Object.assign(mesh, many); many._matricesTexture.needsUpdate = many._indirectTexture.needsUpdate = true; }
   mesh.onBeforeRender = (r, s, camera) => {
     const ps = planes(camera, mesh.matrixWorld);
-    let first = nz, last = 0, n = 0;
+    const sight = many && camera.userData.main && !(mesh.position.x || mesh.position.y || mesh.position.z) && globalThis.__koopHorizon;
+    let first = nz, last = 0, n = 0; turn++;
     for (let j = 0; j < nz - 1; j++) {
       let lo = x0, hi = east;
       const z = z0 + j * cell;
@@ -396,7 +404,22 @@ export function buildOvMesh(scene, ov, o = {}) {
       if (hi < lo) continue;
       const a = Mx(0, Mf((lo - x0) / cell) - 1), b = Mn(nx - 1, Mc((hi - x0) / cell) + 1);
       first = Mn(first, j); last = j + 1;
-      if (many) { mesh._multiDrawStarts[n] = (j * stride + a * 6) * 4; mesh._multiDrawCounts[n++] = (b - a) * 6; }
+      if (!many) continue;
+      const row = Mf(j / PATCH) * pw;
+      let from = a;
+      if (sight && n + nz - j < RUNS - pw) for (let i = a; i < b;) {
+        const p = Mf(i / PATCH), t = row + p, to = Mn(b, (p + 1) * PATCH);
+        if (!(seen[t] === turn)) {
+          const x = x0 + p * PATCH * cell, w = z0 + Mf(j / PATCH) * PATCH * cell;
+          seen[t] = turn; veiled[t] = sight.box(x, tops[t] - 1, w, x + PATCH * cell, tops[t], w + PATCH * cell) ? 1 : 0;
+        }
+        if (veiled[t]) {
+          if (i > from) { mesh._multiDrawStarts[n] = (j * stride + from * 6) * 4; mesh._multiDrawCounts[n++] = (i - from) * 6; }
+          from = to;
+        }
+        i = to;
+      }
+      if (b > from) { mesh._multiDrawStarts[n] = (j * stride + from * 6) * 4; mesh._multiDrawCounts[n++] = (b - from) * 6; }
     }
     mesh._multiDrawCount = n;
     if (!many) geo.setDrawRange(Mn(first, last) * stride, Mx(0, last - first) * stride);

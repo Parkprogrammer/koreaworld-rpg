@@ -11,7 +11,7 @@ import { createMoves } from './faces.js';
 import { fadeOf } from './actor.js';
 import { DYES } from './parts-layout.js';
 import { trouble } from './switch.js';
-import { behind } from './behind.js';
+import { behind, shades, sunward } from './behind.js';
 import { createHelper } from './parts-helper.js';
 
 // packs: bytes the worker keeps unpacked, besides bodies and faces.
@@ -165,7 +165,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
       frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); origin.set(Math.round(eye.x / 16) * 16, Math.round(eye.y / 16) * 16, Math.round(eye.z / 16) * 16); group.updateMatrixWorld();
       // In a shop with windows the people of the street are in the same lists as those in the room, seen from the street and kept `away` from the room (interact/street-live.js).
       const away = out ? AWAY : 0, eye2 = out ? eye.clone() : eye, view2 = out ? street ||= new THREE.Frustum() : frustum; if (out) { out.toStreet(); camera.getWorldPosition(eye2); view2.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
-      order.length = 0; frame++;
+      order.length = 0; frame++; sunward();
       for (const p of all.values()) {
         p.follow?.();
         const q = p.position, e = p.outside ? eye2 : eye;
@@ -209,7 +209,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
         if (p.row >= 0 && p.want < 3 && p.dressed) { l = p.want; if (!p.near[l]) l = p.near[l + 1] && l + 1 < 3 ? l + 1 : p.near[l - 1] ? l - 1 : p.near[2] ? 2 : p.near[1] ? 1 : 3; }
         // within a few metres the far shape is a mask with holes: whoever comes into view that close waits a moment for a better one. Somebody already in view never vanishes.
         const early = l === 3 && p.want < 2 && !p.shown && (p.late += dt) < PATIENCE; p.shown = p.seen && !early; if (!p.seen) p.late = 0;
-        p.sharpen(p.want < 2); if (early) { p.level = -1; p.own = false; p.foldClip = ''; continue; } if (!p.seen && p.distance >= shadowRange) { p.level = -1; if (p.own) { p.own = false; p.foldClip = ''; } continue; } // neither they nor their shadow show
+        p.sharpen(p.want < 2); if (early) { p.level = -1; p.own = false; p.foldClip = ''; continue; } if (!p.seen && (p.distance >= shadowRange || !p.outside && !shades(frustum, q.x, q.y, q.z, eye.x, eye.z))) { p.level = -1; if (p.own) { p.own = false; p.foldClip = ''; } continue; } // neither they nor their shadow show
         const own = p.row >= 0 && p.seen && (l < 3 || p.onPose); p.wasOwn = p.own; p.own = own;
         if (own) {
           const m = p.of || p; stance(m, l, dt); m.body.write(jointData, p.row * LIVE_BONES * 12); if (p.of) p.turn(jointData, p.row * LIVE_BONES * 12, origin); sway(p, l, dt); count.live++; place[o + 3] = p.row + 1;

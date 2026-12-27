@@ -7,7 +7,7 @@ import { STYLES } from '../npc/walk-style.js';
 import { packDye } from './batch.js';
 import { gripOf, handAt } from './crowd.js';
 import { createFlock } from './flock.js';
-import { behind } from './behind.js';
+import { behind, shades } from './behind.js';
 import { AWAY as APART, HIDE } from './levels.js';
 import { createActor } from './gestures.js';
 import { createPoser } from './poser.js';
@@ -20,7 +20,6 @@ const CAST = { 'kr-office-m': [9, 28, 58], 'kr-office-f': [9, 26, 54], 'kr-youth
 const PLAIN = '#b4b4b4', DENIM = ['#33415c', '#46597a', '#22283a', '#5d7391', '#2b2d33', '#7d8fa6', '#1d1f25', '#8fa8c6'], LEATHER = ['#17181b', '#2a1e18', '#4a3022', '#1c1d20'], RUBBER = ['#ecebe6', '#1c1d20', '#6d7178', '#d9d3c6'];
 const DENIMS = /^jeans|denim/;
 const CROWD = 18; // this many walkers at most in a shape of their own, the nearest ones (about 8,000 triangles each against 1,500): the busier the street, the nearer that begins
-const LONG = 6; // metres a shadow reaches from the feet with the sun 17 degrees up
 const BLEND = .3, FADE = 1.2, KEEP = .82; // seconds between two clips, seconds to appear at first, how much smaller somebody may get before they are given back
 
 // Close walkers already exist in the simulation when their mesh arrives.
@@ -237,8 +236,9 @@ export async function createWalkers({ archs, look: colours, dress }) {
       drawn.seen = 0; if (hidden || !c.out && levels.group.parent !== globalThis.__game?.scene) return; flock.begin(above ? { ...c, tiny: c.tiny * 4 } : c); // from the air everybody is in the plainest shape
       const ball = drawn.ball ||= new stage.THREE.Sphere(new stage.THREE.Vector3(), 1.25);
       for (let i = 0; i < used; i++) {
-        const w = list[i]; if (w.body) { drawn.seen++; continue; } if (!w.m.shape.mesh) continue; /* the graphics context came back and the shape is still being built */ ball.center.set(w.x, w.y + .9, w.z); let seen = c.frustum.intersectsSphere(ball); const q = (w.x - c.eye.x) ** 2 + (w.z - c.eye.z) ** 2, dark = q < c.shadowRange ** 2;
-        if (!seen && !dark) continue; if (q > HIDE * HIDE && !c.out && behind(w.x, w.y, w.z, 1, c.eye.x, c.eye.z)) { if (!dark || behind(w.x, w.y, w.z, LONG, c.eye.x, c.eye.z)) continue; seen = false; } // behind a building; near its corner their shadow may still show
+        const w = list[i]; if (w.body) { drawn.seen++; continue; } if (!w.m.shape.mesh) continue; /* the graphics context came back and the shape is still being built */ ball.center.set(w.x, w.y + .9, w.z); const q = (w.x - c.eye.x) ** 2 + (w.z - c.eye.z) ** 2; let seen = c.frustum.intersectsSphere(ball);
+        if (seen && q > HIDE * HIDE && !c.out && behind(w.x, w.y, w.z, 1, c.eye.x, c.eye.z)) seen = false;
+        if (!seen && (q > c.shadowRange ** 2 || !c.out && !shades(c.frustum, w.x, w.y, w.z, c.eye.x, c.eye.z))) continue; // only their shadow may still show
         rowsOf(w, rows); if (flock.put(w.m.at, w.x, w.y, w.z, Math.cos(w.yaw), Math.sin(w.yaw), rows[0], rows[1], w.show, w.dye.packed, seen) && seen) drawn.seen++;
       }
       flock.end(shapes);
