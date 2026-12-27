@@ -16,7 +16,7 @@ const empty = T => KINDS.get(T) || KINDS.set(T, new T(0)).get(T);
 const later = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; };
 const wide = b => ArrayBuffer.isView(b) && b.byteLength;
 const main = () => globalThis.__game?.renderer;
-const awake = r => { if (r.asleep) { r.asleep = false; stats.resting--; stats.bytes -= r.bytes; sleepers.delete(r.ref); } };
+const awake = r => { if (r.asleep) { r.asleep = false; if (!r.ref) return; stats.resting--; stats.bytes -= r.bytes; sleepers.delete(r.ref); } };
 const gone = globalThis.FinalizationRegistry && new FinalizationRegistry(({ r, file }) => { awake(r); if (!--file.users) file.remove?.(); });
 
 function listen() {
@@ -196,21 +196,24 @@ function load(a) {
   r.laid = false;
   return r.loading ||= r.read().then(data => {
     stats.loads++;
-    // A tile can leave or receive a new array during the disk read.
-    // Each reader owns its slice, never the rest of the file.
-    if (r.dead || a._r !== r) { data.buffer.transfer?.(0); return; }
+    // Only attributes registered by sleep() own a separate slice from store().
+    // Other readers expect the restored data in _a and can share its buffer.
+    const owned = !!r.ref;
+    if (r.dead || a._r !== r) { if (owned) data.buffer.transfer?.(0); return; }
     if (r.form) r.sum = sum(data);
     if (a._a === null) {
       // Only the renderer owns this copy until a caller reads .array.
       // wake() then gives that caller the original, as with take().
-      awake(r); r.weak = null; r.mine = data; r.at = performance.now(); queue.add(a); plan(1000);
+      awake(r); r.weak = null;
+      if (owned) { r.mine = data; r.at = performance.now(); queue.add(a); plan(1000); }
+      else a._a = data;
       return;
     }
     if (r.hole === a._a) {
       r.hole.set(data); a.version++; r.version = a.version;
       r.life = -1; // the card has the stand-in until the next draw: no rest before that, or the stand-in would be read back as the real one
     }
-    data.buffer.transfer?.(0);
+    if (owned) data.buffer.transfer?.(0);
   }).catch(e => console.warn('Shape not restored', e)).finally(() => { r.loading = r.hole = null; r.wakes = 0; });
 }
 

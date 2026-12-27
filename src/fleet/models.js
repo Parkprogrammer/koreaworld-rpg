@@ -89,9 +89,10 @@ export async function readPack(url, keep) {
   let ab = await res.arrayBuffer();
   if (new DataView(ab).getUint32(0, true) === 0x32424d46) {
     const [{ unpack }, { MeshoptDecoder }] = await Promise.all([fmb(), bufferedMeshopt()]);
+    // A decoder may return the input itself. Only discard a separate compressed stream.
     const encoded = ab;
-    try { ab = await unpack(encoded, MeshoptDecoder); }
-    finally { encoded.transfer?.(0); }
+    ab = await unpack(encoded, MeshoptDecoder);
+    if (ab !== encoded) encoded.transfer?.(0);
   }
   return parsePack(ab, keep);
 }
