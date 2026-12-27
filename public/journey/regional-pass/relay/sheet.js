@@ -17,8 +17,8 @@ export function openDesk({facilities,ui,ctx,pass,reset,home,loads}) {
   const km = n => n.toFixed(1)+' km';
   const back = (text,go) => action('‹ '+text,go);
   const desk = t('마을 우편 배달','Village mail');
-  const info = t('행정경계 자료로 구분한 시군 · 실제 정류장을 잇는 게임용 배달 코스',
-    'Districts based on map boundaries · Game deliveries between real bus stops');
+  const info = t('행정경계 자료로 구분한 시군 - 실제 정류장을 잇는 게임용 배달 코스',
+    'Districts based on map boundaries - Game deliveries between real bus stops');
 
   function choose() {
     loads.cancel();
@@ -44,17 +44,17 @@ export function openDesk({facilities,ui,ctx,pass,reset,home,loads}) {
       detail.hidden = !!search;
       if (!rows.length && !search) return;
       const hint = !rows.length ? t('일치하는 시군이 없어요','No matching districts') :
-        search ? t('검색 결과','Matches') : t('가까운 시군 · 중심점까지 직선거리','Nearby · straight line to centre');
+        search ? t('검색 결과','Matches') : t('가까운 시군 - 중심점까지 직선거리','Nearby - straight line to centre');
       el('p',hint,subtitle,matches);
       for (const {region,district,km:distance} of rows) {
-        const text = name(region)+' · '+name(district)+(distance==null?'':'  '+km(distance));
+        const text = name(region)+' - '+name(district)+(distance==null?'':'  '+km(distance));
         button(text,()=>open(region,district),matches);
       }
     }
     box.oninput = matching;
     matching();
     el('p',t('도별 배달 코스','Routes by province'),subtitle,detail);
-    for (const region of REGIONS) button(name(region)+'  ·  '+region.count+'  ›',()=>open(region),detail);
+    for (const region of REGIONS) button(name(region)+'  -  '+region.count+'  ›',()=>open(region),detail);
   }
 
   async function open(region,district) {
@@ -80,7 +80,7 @@ export function openDesk({facilities,ui,ctx,pass,reset,home,loads}) {
     const origin = originFor(ctx);
     const day = koreaDay();
     const modes = [
-      ['near',t('미완주 우선 · 가까운 출발지','Nearest pickup')],
+      ['near',t('미완주 우선 - 가까운 출발지','Nearest pickup')],
       ['short',t('짧은 코스','Shortest routes')],
       ['daily',t('오늘의 배달','Today’s deliveries')]
     ];
@@ -96,9 +96,9 @@ export function openDesk({facilities,ui,ctx,pass,reset,home,loads}) {
     function show() {
       reset();
       back(desk,choose);
-      title(district ? name(region)+' · '+name(district) : name(region));
+      title(district ? name(region)+' - '+name(district) : name(region));
       const total = record.completed+' / '+record.total;
-      el('p',t('배달 완료 ','Delivered ')+total+'  ·  '+km(record.km),'color:#a2edc8',body);
+      el('p',t('배달 완료 ','Delivered ')+total+'  -  '+km(record.km),'color:#a2edc8',body);
       const select = el('select','',
         'display:block;width:100%;box-sizing:border-box;font:inherit;color:inherit;'+
         'padding:10px;min-height:44px;background:#21464b;border:0;border-radius:10px',body);
@@ -110,7 +110,7 @@ export function openDesk({facilities,ui,ctx,pass,reset,home,loads}) {
       }
       select.value = mode;
       select.onchange = ()=>{ mode=select.value; order(); show(); };
-      if (mode==='daily') label(day+t(' · 한국 시간 기준 추천 순서',' · daily order in Korea'));
+      if (mode==='daily') label(day+t(' - 한국 시간 기준 추천 순서',' - daily order in Korea'));
       const toggle = action(t('미완주만 보기','Unfinished only')+(remainingOnly?' ✓':''),()=>{
         remainingOnly = !remainingOnly;
         order();
@@ -119,7 +119,7 @@ export function openDesk({facilities,ui,ctx,pass,reset,home,loads}) {
       toggle.setAttribute('aria-pressed',String(remainingOnly));
       if (!ranked.length) note(t('이 지역의 배달을 모두 마쳤어요','All deliveries here are complete'));
       for (const row of ranked.slice(page*PAGE,(page+1)*PAGE)) {
-        const b = action((done.has(row.id)?'✓  ':'')+name(row)+'  ·  '+km(tripStats(row).km),
+        const b = action((done.has(row.id)?'✓  ':'')+name(row)+'  -  '+km(tripStats(row).km),
           ()=>preview(row,show));
         b.setAttribute('data-mail',row.id);
       }
@@ -145,7 +145,7 @@ export function openDesk({facilities,ui,ctx,pass,reset,home,loads}) {
     row.stops.forEach((stop,i)=>{
       const role = i===0 ? t('수거','Pickup') :
         i===row.stops.length-1 ? t('배달','Drop-off') : t('경유','Via');
-      const li = el('li',role+' · '+stop[en?1:0],
+      const li = el('li',role+' - '+stop[en?1:0],
         'margin:12px 0;overflow-wrap:anywhere;line-height:1.55',list);
       if (i) el('div','+ '+km(legs[i-1]),subtitle,li);
     });
@@ -161,7 +161,7 @@ export function openDesk({facilities,ui,ctx,pass,reset,home,loads}) {
       ctx.toast?.('→ '+pass.active.stop[en?1:0]);
     },true);
     label(info);
-    label(t('정류장 · 국토교통부, 한국교통안전공단, OpenStreetMap 기여자, Overture Maps','Stops · MOLIT, KOTSA, OpenStreetMap contributors, Overture Maps'));
+    label(t('정류장 - 국토교통부, 한국교통안전공단, OpenStreetMap 기여자, Overture Maps','Stops - MOLIT, KOTSA, OpenStreetMap contributors, Overture Maps'));
   }
   choose();
 }

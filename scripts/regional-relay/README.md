@@ -6,11 +6,11 @@ Each run links three named bus stops for a game delivery. Postal stops get prior
 
 ## 원천 자료 / Inputs and attribution
 
-- `public/korea/bs_*.json` — 국토교통부 전국 버스정류장 위치정보 및 한국교통안전공단 버스정류장정보([공공데이터포털](https://www.data.go.kr/), 이용허락범위 제한 없음). 없는 위치는 Overture Maps 2026-11-18.0의 OpenStreetMap 자료를 사용합니다. 정류장 타일의 출처와 도로 옆 배치 방식은 `scripts/build-korea-bus-stops.mjs`를 참조하세요.
+- `public/korea/bs_*.json` - 국토교통부 전국 버스정류장 위치정보 및 한국교통안전공단 버스정류장정보([공공데이터포털](https://www.data.go.kr/), 이용허락범위 제한 없음). 없는 위치는 Overture Maps 2026-11-18.0의 OpenStreetMap 자료를 사용합니다. 정류장 타일의 출처와 도로 옆 배치 방식은 `scripts/build-korea-bus-stops.mjs`를 참조하세요.
 - Stop positions and Korean names come from the project's nationwide stop tiles. They combine Ministry of Land, Infrastructure and Transport and Korea Transportation Safety Authority data with © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via Overture Maps (2026-11-18.0). The derived stop database in `packs/*.json` is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The upstream tile builder places shelters beside roads. The relay reverses the decimetre projection using `public/chunks/manifest.json`, retaining six decimal places.
-- `data/gov/korea-sigungu-2025.json` — [한국어 위키백과의 대한민국 기초자치단체 목록](https://ko.wikipedia.org/wiki/대한민국의_기초자치단체_목록)과 세종·제주·서귀포 문서의 행정구역 사실 정보(CC BY-SA), Wikidata P625 기준점과 QID(CC0). 행정구역 명칭은 원본의 기준 시점을 따릅니다.
+- `data/gov/korea-sigungu-2025.json` - [한국어 위키백과의 대한민국 기초자치단체 목록](https://ko.wikipedia.org/wiki/대한민국의_기초자치단체_목록)과 세종-제주-서귀포 문서의 행정구역 사실 정보(CC BY-SA), Wikidata P625 기준점과 QID(CC0). 행정구역 명칭은 원본의 기준 시점을 따릅니다.
 - District facts and reference points use the Korean Wikipedia and Wikidata snapshot documented in the source file. English district names are supplied locally. English stop labels translate the service and approximately romanize the local name. They are not official readings.
-- `data/places/regional-areas.json.gz` — 통계청 [SGIS](https://sgis.kostat.go.kr) 행정동 경계(공공누리 제1유형)를 [vuski/admdongkor](https://github.com/vuski/admdongkor)가 가공한 2026-10-01 기준 자료([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))입니다. 시군별 분류에만 오프라인으로 사용합니다.
+- `data/places/regional-areas.json.gz` - 통계청 [SGIS](https://sgis.kostat.go.kr) 행정동 경계(공공누리 제1유형)를 [vuski/admdongkor](https://github.com/vuski/admdongkor)가 가공한 2026-10-01 기준 자료([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))입니다. 시군별 분류에만 오프라인으로 사용합니다.
 - District assignment uses administrative-dong boundaries released by Statistics Korea SGIS under KOGL Type 1, adapted by vuski/admdongkor and distributed under CC BY 4.0. We map municipal subdivisions to the parent city and discard ambiguous points. The polygons never enter the mobile packs. See [regional area provenance](../../docs/REGIONAL-AREAS.md).
 - 원본 기준점이 행정 경계 밖에 놓인 두 곳은 기존 공개 자료로 교정합니다. 사천시는 [사천시청 건물](https://www.openstreetmap.org/way/1058437045) 중심점, 아산시는 국토교통부 아산시청 정류장 ASB288000775를 사용합니다.
 - Two outlying reference points are replaced. Sacheon uses the OSM town hall centre recorded in `scripts/journey/heritage.mjs` at revision `7e5f7151ac`. Asan uses the city hall stop in `data/bus/routes/chungcheong/asan.json`. Neither correction changes the government data file.
@@ -38,5 +38,5 @@ The builder writes the directory and nine province packs. Use `--check` for a re
 - Every stop and directory reference point must fall in its district polygon. Shared borders and overlaps with no unique assignment are excluded. Simplified boundaries and roadside placement still introduce positional uncertainty. A straight line between stops need not stay within the district.
 - 경유지는 서로 220 m를 초과해 떨어져 있습니다. 한 구간은 4.8 km 이하, 두 구간 합은 7.6 km 이하입니다. 섬과 해안에서는 실제 이동에 다리나 배가 필요할 수 있습니다. 직선거리는 도로 길이나 이동 시간이 아닙니다.
 - Spacing is checked on both the game plane and a spherical Earth. Leg and journey limits use straight-line distances. Coastlines and islands can require a bridge or ferry. These are destinations, not road directions.
-- 저장 ID는 기준점 ID와 정류장 이름·좌표·순서에서 정합니다. 번역이나 목록 순서 변경은 ID에 영향을 주지 않습니다.
+- 저장 ID는 기준점 ID와 정류장 이름-좌표-순서에서 정합니다. 번역이나 목록 순서 변경은 ID에 영향을 주지 않습니다.
 - Saved identifiers include the district key and a digest of the ordered Korean labels and coordinates. Reordering a list or fixing an English label preserves the ID. Changing an itinerary gives it a new ID.

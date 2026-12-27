@@ -9,7 +9,7 @@ export async function preview(ui,id=clinic) {
   await open();
   await btn(tr('마을 우편 배달','Village mail')).tap();
   await search.fill(tr('강릉시','Gangneung'));
-  await btn(tr(/^강원 · 강릉시/,/^Gangwon · Gangneung-si/)).tap();
+  await btn(tr(/^강원 - 강릉시/,/^Gangwon - Gangneung-si/)).tap();
   await dialog.locator('[data-mail="'+id+'"]').tap();
   await access.waitFor();
 }

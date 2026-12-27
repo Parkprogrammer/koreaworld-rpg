@@ -24,7 +24,7 @@ export async function run({page,url,side,capture}) {
   const button = name=>dialog.getByRole('button',{name,exact:typeof name==='string'});
   await button('마을 우편 배달').click();
   await dialog.getByRole('searchbox').fill('강릉시');
-  await button(/^강원 · 강릉시/).click();
+  await button(/^강원 - 강릉시/).click();
   await dialog.locator('[data-mail="rel-q42056-c81e9f94611f"]').click();
   await button('지도에 표시하고 출발').waitFor();
   await capture('preview',selector);

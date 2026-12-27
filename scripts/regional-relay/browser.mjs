@@ -33,7 +33,7 @@ async function test(lang,width) {
   const packs = () => net.requests.filter(path=>path.startsWith(pack));
   const bytes = async paths => (await Promise.all(paths.map(read))).reduce((n,b)=>n+b.length,0);
   const desk = btn(tr('마을 우편 배달','Village mail'));
-  const gangwon = btn(tr(/^강원\s*·\s*\d+/,/^Gangwon\s*·\s*\d+/));
+  const gangwon = btn(tr(/^강원\s*-\s*\d+/,/^Gangwon\s*-\s*\d+/));
   const rows = ui.dialog.locator('[data-mail]');
   try {
     await ui.open();
@@ -73,7 +73,7 @@ async function test(lang,width) {
     const openHeap = await heap(true);
     const back = btn(tr('‹ 마을 우편 배달','‹ Village mail'));
     await back.tap();
-    const jeju = btn(tr(/^제주\s*·\s*\d+/,/^Jeju\s*·\s*\d+/));
+    const jeju = btn(tr(/^제주\s*-\s*\d+/,/^Jeju\s*-\s*\d+/));
     const gate = net.pause(pack+'jj.json');
     await page.evaluate(()=>{
       window.mailAborted = false;

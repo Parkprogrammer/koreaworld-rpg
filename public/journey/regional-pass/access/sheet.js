@@ -5,9 +5,9 @@ import { direction, displayKm } from '../wayfinding.js';
 
 const dates = {
   parking:'2026-11-20',
-  toilet:'2017-01-01 – 2020-06-02',
-  library:'2019-09-17 – 2026-11-26',
-  info:'2021-10-26 – 2026-11-26'
+  toilet:'2017-01-01 ~ 2020-06-02',
+  library:'2019-09-17 ~ 2026-11-26',
+  info:'2021-10-26 ~ 2026-11-26'
 };
 
 export async function showAccess({ui,route,index,pass,ctx,reset,signal,leave}) {
@@ -31,13 +31,13 @@ export async function showAccess({ui,route,index,pass,ctx,reset,signal,leave}) {
     title(t('코스 주변 시설','Facilities along route'));
     const select = el('select','',selectStyle,body);
     select.setAttribute('aria-label',t('경유지 선택','Choose stop'));
-    el('option',t('코스 전체 · 종류별 최단거리','Closest per type on route'),'',select).value = '-1';
+    el('option',t('코스 전체 - 종류별 최단거리','Closest per type on route'),'',select).value = '-1';
     route.stops.forEach((_,i)=>{
       el('option',(i+1)+'. '+name(i),'',select).value = String(i);
     });
     select.value = String(selected);
     select.onchange = ()=>{ selected=Number(select.value); choices(); };
-    note(t('정류장 반경 2km · 같은 시군 · 직선거리','Within 2 km of the stop · same district · straight line'));
+    note(t('정류장 반경 2km - 같은 시군 - 직선거리','Within 2 km of the stop - same district - straight line'));
     const results = selected<0 ? kinds.map(kind=>nearestForRoute(rows,route,kind)).filter(Boolean)
       : nearby(rows,route.district,route.stops[selected][2],route.stops[selected][3]);
     if (!results.length) note(t('주변에 등록된 시설이 없어요','No listed facilities nearby'));
@@ -47,7 +47,7 @@ export async function showAccess({ui,route,index,pass,ctx,reset,signal,leave}) {
       title(labels[kind]);
       for (const row of entries) {
         const at = selected<0 ? row.index : selected;
-        const text = row.name+' · '+distance(row.metres);
+        const text = row.name+' - '+distance(row.metres);
         const button = action(text,()=>details(row,at));
         button.setAttribute('data-facility',kind);
       }
@@ -57,7 +57,7 @@ export async function showAccess({ui,route,index,pass,ctx,reset,signal,leave}) {
   function details(row,at) {
     reset();
     action(t('‹ 시설 목록','‹ Facilities'),choices);
-    title(labels[row.kind]+' · '+row.name);
+    title(labels[row.kind]+' - '+row.name);
     note((at+1)+'. '+name(at));
     const bearing = direction(Math.round(row.bearing/45)%8,en);
     note(t('정류장에서 ','From stop ')+bearing+'  '+distance(row.metres));

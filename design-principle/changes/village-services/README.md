@@ -17,7 +17,7 @@ as their baseline because that was the last screen available before entering the
 | [상세 / Details](details/) | 강릉역 안내센터의 기준 정류장, 방향, 거리와 자료 기준일 / Reference stop, bearing, distance and source dates for Gangneung Station tourist information |
 | [배달 중 / Active](active/) | 첫 목적지 안내를 유지하며 시설 조회 / Open facilities while keeping the first checkpoint |
 
-각 폴더에 PC와 모바일의 변경 전·후 화면과 픽셀 차이가 있습니다. 전체 게임 배경은 제외하고 실제 여행 수첩 대화 상자만 비교했습니다.
+각 폴더에 PC와 모바일의 변경 전후 화면과 픽셀 차이가 있습니다. 전체 게임 배경은 제외하고 실제 여행 수첩 대화 상자만 비교했습니다.
 Each folder contains before, after and pixel-difference images for both devices. The comparison isolates
 the actual Journeys dialog on a common background. The full game world is outside the capture.
 
