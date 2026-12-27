@@ -1071,7 +1071,8 @@ const nightlyParallel = new Set([
 
 // Reuse the idle browser runner after its GPU probes. Partition only after
 // deduplication and keep all timing-sensitive tests in a serial queue.
-const regionalOrTransport = /^(?:regional|korea|seoul|road|traffic|bus|station|lane|freight)-/;
+// The WebGPU pictures (28 minutes) go there too: with them the verify runner passed its limit of 150 minutes on 2026-12-26.
+const regionalOrTransport = /^(?:regional|korea|seoul|road|traffic|bus|station|lane|freight|webgpu)-/;
 export function regressionGroups(entries, nightly, runner = 'all') {
   const safe = nightly ? nightlyParallel : independent;
   const parallel = entries.filter(e => safe.has(e.name));
