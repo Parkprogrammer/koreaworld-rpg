@@ -35,5 +35,5 @@ assert.ok(count >= 1); console.log(`[PASS] 3. ${count} beaches, ${units} units f
 
 // ---- 4. the page starts it and lets it go, outside the bundle
 const extras = readFileSync('public/props-ext/sign-extras.js', 'utf8'); assert.match(extras, /import\('\.\.\/beach\/index\.js'\)/);
-const glsl = readFileSync('data/shaders/streamer-shaders/terrain.1.glsl', 'utf8'), block = glsl.slice(glsl.indexOf('/* beach sand */'), glsl.indexOf('/* /beach sand */')); assert.ok(block.length > 1000 && glsl.indexOf('/* beach sand */') < glsl.indexOf('/* sea */')); assert.match(readFileSync('data/shaders/streamer-shaders/terrain.0.glsl', 'utf8'), /uSand/);
+const glsl = readFileSync('data/shaders/streamer-shaders/terrain.1.glsl', 'utf8'), block = glsl.slice(glsl.indexOf('/* beach sand */'), glsl.indexOf('/* /beach sand */')); assert.ok(block.length > 1000 && glsl.indexOf('/* beach sand */') < glsl.indexOf('/* sea */')); assert.match(readFileSync('data/shaders/streamer-shaders/terrain.0.glsl', 'utf8'), /uSea\[6\]/);
 console.log('[PASS] 4. wiring\n=== BEACH SHARED TESTS PASSED ===');

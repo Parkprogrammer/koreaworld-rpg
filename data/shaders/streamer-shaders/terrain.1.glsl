@@ -550,7 +550,7 @@ if(uSea[0].w<0.&&wM>.001){
 /* /ice */
 /* beach sand */
 // Sand (cover 8) close up: trodden hollows, footprints, wind ripples where nobody walks, grains, and a line of shells and weed that the last
-// high water left. uSand: tone of the beach one is at (public/beach/index.js), w 0 none, 1 sand, 2 pebbles. All of it is estimated.
+// high water left. uSea[5]: tone of the beach one is at (public/beach/index.js), w 0 none, 1 sand, 2 pebbles. All of it is estimated.
 // Its colour tells it from other ground. Towards the sea it runs over into the blue of the water: there the map of the sea says that the shore is sand.
 vec2 sandSlope=vec2(0.);
 float sandK=0.,ebb=0.;
@@ -564,7 +564,7 @@ if(seaK>.001&&seaS.x>-20.&&seaS.x<6.){
   vec2 off=abs(vColor.gb-vec2(.39-.342*t,.25-.115*t));
   sandK=max(sandK,(1.-S(.03,.07,max(off.x,off.y)))*S(.35,.7,seaS.z)*(1.-S(1.8,3.,vTrW.y)));
 }
-if(uSand.w>.5)beach=uSand.rgb;
+if(uSea[5].w>.5)beach=uSea[5].rgb;
 if(uSea[4].w>.5&&seaK>.001){vec4 fl=flatAt(vTrW.xz);ebb=S(.02,.2,fl.w)*S(-.04,.08,1.-fl.x-uSea[4].x)*(1.-S(.86,1.,uSea[4].x));}
 if(sandK>.001){
   vec2 l=vTrL.xz;
@@ -573,7 +573,7 @@ if(sandK>.001){
   // Seen from farther off the trodden parts are a shade darker, in patches as wide as a few steps
   float patches=trN(r03(l,.8,1024.)+11.)*.6+trN(r03(l,.27,1024.))*.4;
   vec3 col=beach*(.8+.3*broad)*mix(vec3(1.),vec3(.97,1.,1.05),S(.35,.75,dune))*(1.+(patches-.5)*.3*(.4+.6*used)*(1.-S(.25,1.4,px)));
-  if(uSand.w>1.5){
+  if(uSea[5].w>1.5){
     // Rounded stones of 3 to 10 cm, each with a shade of its own
     if(close>.001){
       vec2 p=r03(l,13.,1024.),i=floor(p),f=p-i;float a=9.,b=9.,tone=.5;vec2 to=vec2(0.);
@@ -676,7 +676,7 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
       float fine=1.-S(.12,.7,foot),close=1.-S(.03,.15,foot),grit=mix(trN(r03(l,.83,1024.)+1.7),trN(r03(l,6.3,1024.)+2.2),.55*close),rip=mix(.5,.5+.5*sin(l.x*2.1+l.y*3.3+11.*trN(r03(l,.17,1024.))),S(.4,.65,trN(r03(l,.071,1024.)+4.4)));
       float wet=1.-S(.0,.34,over),pool=S(.46,.84,.3*mid+.35*trN(r03(l,.19,1024.)+6.1)+.35*trN(r03(l,.61,1024.)+3.3))*(.35+.65*wet);
       vec3 ooze=mix(vec3(.062,.058,.050),vec3(.112,.103,.086),clamp(.25+.5*mid+.5*S(.05,.4,over),0.,1.));
-      vec3 grains=(uSand.w>.5?uSand.rgb:vec3(.34,.29,.21))*mix(vec3(.46),vec3(.86),clamp(mid*.6+.6*S(.05,.4,over),0.,1.))*mix(1.,.86+.24*rip,fine);
+      vec3 grains=(uSea[5].w>.5?uSea[5].rgb:vec3(.34,.29,.21))*mix(vec3(.46),vec3(.86),clamp(mid*.6+.6*S(.05,.4,over),0.,1.))*mix(1.,.86+.24*rip,fine);
       mud=mix(grains,ooze,S(.25,.65,fl.y))*mix(1.,.72+.56*grit,fine)*(1.-.35*S(.05,.0,r2)*fl.z);
       // Red seepweed on the highest mud
       float weed=S(.45,.7,fl.y)*(1.-S(.03,.10,fl.x))*S(.5,.62,mix(big,mid,.45))*S(.35,.6,mix(.6,grit,fine));
@@ -709,7 +709,7 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   bed+=.00012*d*d;
   bed=mix(bed,max(-overM,0.),flatK);
   vec3 fade=exp(-uSea[3].xyz*bed*2.);
-  vec3 floorC=mix(vec3(.075,.078,.06)*(.7+.6*tMs),uSand.w>.5?uSand.rgb*mix(1.2,.7,S(.0,.2,uSea[3].w)):mix(vec3(.56,.52,.41),beach*.8,S(.0,.2,uSea[3].w)),sandy);
+  vec3 floorC=mix(vec3(.075,.078,.06)*(.7+.6*tMs),uSea[5].w>.5?uSea[5].rgb*mix(1.2,.7,S(.0,.2,uSea[3].w)):mix(vec3(.56,.52,.41),beach*.8,S(.0,.2,uSea[3].w)),sandy);
   floorC=mix(floorC,mud,flatK);
   vec3 deep=uSea[2].xyz*(.84+.34*gust)*(.8+.42*lift);
   deep=mix(deep,vec3(.17,.21,.17),uSea[3].w*(1.-S(10.,150.,d))*sandy*(.55+.45*seaS.y));
