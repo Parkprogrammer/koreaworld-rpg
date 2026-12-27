@@ -32,8 +32,9 @@ export function scenicSpots(cities, toXZ, { skipCities = [], avoid = [], project
     if (skipCities.includes(c.id)) continue;
     // city-core has already projected these coordinates and built the same
     // album keys. Share its immutable locations instead of copying them.
-    if (projected?.[i]?.id === c.id) {
-      for (const s of projected[i].spots) {
+    const spots = projected?.[i]?.id === c.id ? projected[i].spots : c.spots;
+    if (spots.length && !Array.isArray(spots[0])) {
+      for (const s of spots) {
         if (KINDS.includes(s.kind) && !SKIP.test(s.name) && !nearestScenic(avoid, s.x, s.z, AVOID_M)) out.push(s);
       }
       continue;
@@ -55,6 +56,12 @@ export function scenicSpots(cities, toXZ, { skipCities = [], avoid = [], project
     if (!nearestScenic(avoid, x, z, AVOID_M)) out.push({ id, city, cityName: c.name, name, kind, x, z });
   }
   return out;
+}
+
+// One pass preserves source order at equal distance. Only nearby candidates
+// need the full distance calculation while the player is moving.
+export function closestScene(sites, x, z, radius = SCENE_R, exclude) {
+  return nearestScenic(sites, x, z, radius, exclude ? spot => !exclude(spot) : null);
 }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

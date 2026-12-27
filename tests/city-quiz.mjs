@@ -17,6 +17,7 @@ const { FOOD_DATA } = await import('../public/journey/food-data.js');
 const { QUIZ_DATA } = await import('../public/journey/quiz-data.js');
 const { createQuizCore, createQuizLog, N_OPT } = await import('../public/journey/quiz-core.js');
 const DM = JSON.parse(readFileSync(new URL('public/data/korea-demography.json', root), 'utf8'));
+const districts = JSON.parse(readFileSync(new URL('data/gov/korea-sigungu-2025.json', root))).rows;
 const units = JSON.parse(readFileSync(new URL('public/data/gov/korea-gov.json', root))).units;
 const ATLAS = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', root), 'utf8'));
 
@@ -44,6 +45,9 @@ for (const c of CITY_DATA.cities) {
       // 원본 korea-atlas regions 의 시도와 같음(도시 id 앞부분)
       const inAtlas = ATLAS.regions.some(r => r[0] === c.id.split(' ')[0] && c.id.endsWith(' ' + r[1].split(/[\s,]/)[0]));
       if (!inAtlas) {
+        assert.ok(districts.some(([county, province, type]) =>
+          ['시', '군'].includes(type) && c.full === province.replace('전남광주통합특별시', '전라남도') + ' ' + county),
+          'district register ' + c.id);
         const unit = units.find(u => u.short.slice(0, 2) + ' ' + u.name === c.id);
         assert.ok(unit, 'municipality ' + c.id);
         const point = townHalls.get(c.id)?.slice(1) ?? [unit.lat, unit.lon];

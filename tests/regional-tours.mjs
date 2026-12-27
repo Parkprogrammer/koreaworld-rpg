@@ -27,7 +27,7 @@ assert(gzipSync(readFileSync('public/journey/tour-data.js')).length < 16*1024);
 const dir = 'data/journey/tours/';
 const places = readdirSync(dir).filter(f=>f.endsWith('.json')).flatMap(f=>JSON.parse(readFileSync(dir+f)));
 const newIds = new Set(places.map(row=>row[0]));
-assert.equal(newIds.size,138);
+assert.equal(newIds.size,133);
 function* permutations(a) {
   if (!a.length) yield [];
   for (const item of a)

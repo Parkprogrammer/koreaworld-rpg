@@ -71,8 +71,7 @@ const trees = readCsv(new URL('../data/heritage/protected-trees.csv', import.met
 const normalized = label => label.replace(/[^가-힣0-9]/g, '');
 const samePoint = (row, lat, lon) => Math.abs(Number(row.lat) - lat) <= 0.0000051 &&
   Math.abs(Number(row.lon) - lon) <= 0.0000051;
-function checkLand(id) {
-  const point = spots.find(s => s.id === id);
+function checkLand(id, point = spots.find(s => s.id === id)) {
   assert.ok(point, 'Missing album target ' + id);
   const col = Math.floor(point.x / 40), row = Math.floor(point.z / 40);
   const tx = Math.floor(col / 400), tz = Math.floor(row / 400);
@@ -82,13 +81,35 @@ function checkLand(id) {
   assert.ok(index + 8 < tile.length);
   assert.notEqual(tile[index + 8], 13, 'Photo in water: ' + point.name);
 }
+// Five candidates now overlap city stamps. Verify both source and playable
+// coordinates on land. Each exclusion must map to a specific city stop, and
+// that stop must occupy the radius which prevents a second album reward.
+const inherited = new Map([
+  ['3413201010000', '정선 상유재 고택'],
+  ['1363600820000', '무안 청천리 팽나무와 개서어나무 숲'],
+  ['2113601140000', '무안유산정유적비'],
+  ['2113600710000', '신안읍리삼층석탑'],
+  ['3413500670000', '귀래정'],
+]);
 for (const [city, records] of Object.entries(photoSites)) {
   for (const [ref, label, lat, lon] of records) {
     assert.ok(khs.some(r => r.province.slice(0, 2) + ' ' + r.county === city &&
       normalized(r.name) === normalized(label) && samePoint(r, lat, lon)), label);
-    checkLand('h' + ref);
+    if (!inherited.has(ref)) {
+      checkLand('h' + ref);
+      continue;
+    }
+    const [x, z] = toXZ(lat, lon);
+    checkLand(label, { x, z, name: label });
+    const key = city + '/' + inherited.get(ref);
+    checkLand(key);
+    const owner = nearestScenic(spots, x, z, 800);
+    assert.equal(owner?.id, key, 'city stamp must account for ' + label);
+    assert.ok(!spots.some(s => s.id === 'h' + ref), label + ' duplicates a city reward');
+    inherited.delete(ref);
   }
 }
+assert.equal(inherited.size, 0);
 for (const [, id, name, , lat, lon] of rows.filter(r => r[1].startsWith('tree-'))) {
   assert.ok(trees.some(r => r.county === '계룡시' && r.village && name.includes(r.village) &&
     r.species === '느티나무' && samePoint(r, lat, lon)), name);

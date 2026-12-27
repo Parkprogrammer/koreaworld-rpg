@@ -58,17 +58,43 @@ export function countyMarkets(html) {
   return [...picks].sort(([a], [b]) => a < b ? -1 : 1).map(([, v]) => v);
 }
 
+// The first twenty historical keys and the 54 reviewed SEMAS markets
+// are maintained by check-market-standard.mjs. Retain their six-decimal
+// coordinates when the county picker returns the same record rounded to five.
+export function mergeCountyMarkets(previous, selected) {
+  const first = previous.findIndex(m => m[0] === '조종시장');
+  const end = previous.findIndex(m => m[0] === '안계공설시장');
+  if (first !== 20 || end - first !== 53) throw Error('Review the fixed market cohort');
+  const rows = previous.slice(0, end + 1);
+  const byName = new Map(rows.map(row => [row[0], row]));
+  const seen = new Set();
+  for (const row of selected) {
+    const [name, sd, lat, lon, days] = row;
+    if (seen.has(name)) throw Error('Duplicate county market ' + name);
+    seen.add(name);
+    const original = byName.get(name);
+    if (!original) {
+      rows.push(row);
+      continue;
+    }
+    if (original[1] !== sd || Math.abs(original[2] - lat) > .000006 ||
+        Math.abs(original[3] - lon) > .000006 || original[4].join() !== days.join()) {
+      throw Error('Review conflicting market ' + name);
+    }
+  }
+  return rows;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const file = new URL('../public/data/news/korea.json', import.meta.url);
   const src = readFileSync(file, 'utf8'), kr = JSON.parse(src);
   const list = countyMarkets(readFileSync(process.argv[2], 'utf8'));
   const dates = new Set(list.map(v => v.date));
   if (list.length < 60 || dates.size !== 1 || !/^\d{4}-\d\d-\d\d$/.test(list[0].date)) throw Error('Check source completeness and dates');
-  const legacy = kr.o5.slice(0, 20);
-  const rows = [...legacy, ...list.map(v => v.market)];
+  const rows = mergeCountyMarkets(kr.o5, list.map(v => v.market));
   if (new Set(rows.map(m => m[0])).size !== rows.length) throw Error('Duplicate market key');
   for (const v of list) console.log(v.district, ...v.market);
-  const about = '오일장: 헤럴드K 2025-01-24 장날별 목록 20곳, 소상공인시장진흥공단 전국전통시장표준데이터 15012894 ' + list[0].date + ' 군 지역과 제주, 영업 시각 추정';
+  const about = '오일장: 헤럴드K 2025-01-24 장날별 목록 20곳, 소상공인시장진흥공단 전국전통시장표준데이터 15012894 ' + list[0].date + ' 청송 위치와 추가 시장, 영업 시각 추정';
   const next = src.replace(/오일장: 헤럴드K [^)]*/, about)
     .replace(JSON.stringify(kr.o5), JSON.stringify(rows));
   if (JSON.parse(next).o5.length !== rows.length || !next.includes(about)) throw Error('Unexpected news schema');

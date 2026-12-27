@@ -2,14 +2,15 @@
 // Service. Use fixed outdoor sites only. Exclude portable objects, private
 // dwellings and underwater sites. Do not change city stamp completion goals.
 import { readFileSync } from 'node:fs';
+import { VIEW_DATA } from '../../public/journey/view-data.js';
+import { VIEW_TOP } from '../../public/journey/view-top.js';
 
-// Named hills for three municipalities with no eligible heritage entries.
+// Named hills for two municipalities with no eligible heritage entries.
 // OpenStreetMap contributors (ODbL 1.0), https://www.openstreetmap.org/copyright
 // Overpass natural=peak, December 2026. Node IDs retain the source link.
 const hills = {
   '경기 부천시': [10252985035, '원미산', 37.49517, 126.79995],
   '경기 성남시': [10252973545, '종지봉', 37.39882, 127.14315],
-  '전남 목포시': [2578986155, '유달산', 34.7899134, 126.3726439],
 };
 const excluded = /보살|석불|불상|여래|시왕상|십왕도|고택|수중|마애불|석조|진원지나주역사/;
 
@@ -21,7 +22,10 @@ export function supplementalPhotos(cities, metro, toXZ) {
   const photos = JSON.parse(readFileSync(new URL('../../data/journey/photo-heritage.json', import.meta.url)));
   const rows = [];
   const used = new Set();
-  const occupied = [];
+  // Reserve summit destinations as well as city stamps before assigning
+  // photo rewards. Yudalsan in Mokpo now has a dedicated summit stamp.
+  const occupied = VIEW_DATA.views.map(([, , lat, lon]) => toXZ(lat, lon));
+  for (const top of Object.values(VIEW_TOP)) if (top) occupied.push(toXZ(top[0], top[1]));
   for (const c of cities.concat(metro)) {
     for (const [name, , lat, lon] of c.spots) {
       used.add(name);
