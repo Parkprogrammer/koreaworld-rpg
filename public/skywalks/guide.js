@@ -69,7 +69,8 @@ export function createGuide(K, b, line, boards) {
       const offer = ([px, pz], r, icon, label, run, slots) => { const d = hypot(px - x, pz - z); if (d < r) near.push({ kind: 'visit', x: px, z: pz, d, r, low: -2, icon, label: K.L(label, slots), run }); };
       for (const [t, s, r] of boards) {
         const p = onLine(line, t, s), fee = feeOf(b, day);
-        if (state === 'open' && fee && !paid()) offer(p, r + .5, '🎫', '출렁다리 입장권 {won}원', buy, { won: fee.toLocaleString() });
+        if (state === 'open' && fee && !paid() && b.form) // only the bridges built here have a barrier
+          offer(p, r + .5, '🎫', '출렁다리 입장권 {won}원', buy, { won: fee.toLocaleString() });
         else if (state !== 'open') offer(p, r + .5, '🚧', '닫힌 까닭 보기', () => K.say(...closedText(state, hoursOf(b, day.m))));
         offer(p, r, '🌉', '출렁다리 안내판 보기', read);
       }
