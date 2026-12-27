@@ -66,7 +66,11 @@ export function createBusTiles(get, changed) {
       if (coach) set.ix = data;
       lists.set(id, set);
       retry.delete(id);
-      if (ids.includes(id)) request(id, set);
+      // Seoul has a separate per-frame planner and a dense urban fleet.
+      // Let its normal service poll start the batch together so successive
+      // index completions cannot restart the planner between vehicle ticks.
+      // Regional boards can use each tile as soon as its own list arrives.
+      if (!ids.includes('seoul') && ids.includes(id)) request(id, set);
     } catch {
       if (loading.get(id) === job) retry.set(id, performance.now() + 15000);
     } finally {
