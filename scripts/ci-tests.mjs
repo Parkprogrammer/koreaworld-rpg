@@ -207,6 +207,7 @@ function uiScope(files) {
 // These files are fixtures for hundreds of unrelated world simulations.
 // Exercise their own contracts on PRs, and all consumers overnight.
 const shared = new Map(Object.entries({
+  'public/npc/anybody.js': ['anybody', 'room-reacts', 'crew-bodies', 'first-files'],
   'public/npc/street-reacts.js': ['street-reacts', 'room-reacts', 'street-events', 'witness'],
   'public/life/witness.js': ['witness'], 'public/life/callers.js': ['witness'],
   'public/npc/npc.js': ['street-reacts', 'model-module', 'npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
