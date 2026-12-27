@@ -5,7 +5,7 @@ const CELL = 100;
 let from = null, grid = null;
 
 /** is (x, z) on a mapped ski run? circles: streamer.treeClear, [x, z, r, 1 or the note of a run] */
-export const isRun = c => c[3] === 1 || typeof c[3] === 'string' && c[3].startsWith('스키');
+export const isRun = c => c[3] === 1 || /^스키/.test(c[3]);
 export function onSkiRun(circles, x, z) {
   if (!circles?.length) return false;
   if (from !== circles) {
