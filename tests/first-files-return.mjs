@@ -13,7 +13,8 @@ const { streetTiles } = await import('../public/app-ext/first-files.js');
 const src = fs.readFileSync(new URL('app-ext/first-files.js', base), 'utf8')
   .replaceAll('import.meta.resolve(url)', 'url');
 
-async function reads(lean) {
+async function reads(lean, pressed = false) {
+  document.getElementById = id => id === 'start' ? { disabled: pressed } : null;
   globalThis.__koopLean = lean;
   const urls = new Set();
   let bytes = 0, requests = 0;
@@ -27,10 +28,10 @@ async function reads(lean) {
     bytes += data.length;
     return new Response(data);
   };
-  const first = await import('data:text/javascript,' + encodeURIComponent(src) + '#' + lean);
+  const first = await import('data:text/javascript,' + encodeURIComponent(src) + '#' + lean + '-' + pressed);
   await first.start();
   assert.ok(first.arrived('body') && first.arrived('cars'));
-  assert.equal(first.arrived('street'), !lean);
+  assert.equal(first.arrived('street'), !lean && !pressed);
   assert.ok(urls.has('models/traffic-core.fmb') && urls.has('data/traffic-meta.json'));
   assert.ok(urls.has('npc/npc.js') && urls.has('avatar/avatar.js'));
   const n = requests;
@@ -84,4 +85,5 @@ for (const url of reduced.urls) assert.ok(full.urls.has(url), 'unexpected extra 
 assert.ok(files.some(f => f.startsWith('airports/') && full.urls.has(f) && !reduced.urls.has(f)));
 assert.ok(files.filter(f => full.urls.has(f) && !reduced.urls.has(f)).length > 300);
 assert.ok(reduced.bytes < full.bytes);
+assert.deepEqual(await reads(0, true), reduced, 'pressing start gives the chosen street priority');
 console.log('First files, cache warming only (uncompressed fixtures)', full.requests, full.bytes, reduced.requests, reduced.bytes);

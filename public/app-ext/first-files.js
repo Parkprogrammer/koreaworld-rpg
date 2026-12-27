@@ -6,6 +6,11 @@
 const B = document.baseURI, at = f => new URL(f, B).href, low = { priority: 'low' };
 const wait = ms => new Promise(ok => setTimeout(ok, ms));
 
+export function warmGround(load) {
+  // The ground waits for the airfields. Ask for their whole chain of modules in one step.
+  for (const f of ['airports/runtime', 'airports/sites', 'airports/seats', 'airports/cabin', 'app-ext/interior-kit', 'metro/metro-clock']) load(f + '.js').catch(() => {});
+}
+
 // Optional prefetch. Use the streamer's coordinates and keys, including the
 // terrain halo across a tile edge. On a regional start the local atlas lists
 // the available 16 km packs. Nothing here changes terrain or admits travel.
@@ -119,9 +124,9 @@ export const start = () => begun ||= (async () => {
     street,
   };
   for (const k in jobs) {
-    // A phone recovering from a lost tab needs room for its own street.
+    // After a quick press or a lost tab, give the chosen street the line.
     // Leave the optional city-wide warmup to the ordinary on-demand loaders.
-    if (k === 'street' && globalThis.__koopLean) continue;
+    if (k === 'street' && (globalThis.__koopLean || document.getElementById?.('start')?.disabled)) continue;
     try { await jobs[k](); } catch (e) { console.warn('[first files]', e); }
     has[k] = true;
     done[k]?.();

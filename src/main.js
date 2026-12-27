@@ -273,6 +273,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   mergeSubwayStations, getRoofProgress, updateCamera, updateHud, fleet, traffic, avatar, weather, subway,
   quests, zones, landmarks, () => univOnline, ensureFleet, a => { streetProps = a; }, () => streetProps,
   assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, p => { photo = p; }, border,
+  () => !contextLost && !photo && !changingWorld, (dt, fdt) => piece('world', stepWorld, dt, fdt, 0),
 ])));
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => {
   const load = () => getLazy().then(L => L[k]());
@@ -1193,6 +1194,7 @@ function stepWorld(dt, fdt, live) {
 let lastF = 0, worldFrames = 0, contextLost = false, unseen = false; // unseen: the loading screen hides the city, so the time goes into building it
 function resumeFrames(n) {
   clock._t = performance.now();
+  clock.between = 0;
   lastF = frames = fpsT = 0;
   warmFrames.rearm(n);
 }
@@ -1261,14 +1263,15 @@ function loop(now) {
   if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now) && !blank) return; }
   else if (!blank && st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
   const t0 = performance.now();
-  const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
+  const raw = clock.getDelta(), slice = clock.frame?.(raw) ?? raw;
+  const dt = Mn(slice, .05), fdt = Mn(slice, 1), frameTime = Mn(clock.span ?? raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
   if (ready) { lead.beforeDraw(); zeroHitch.beginFrame(); }
   piece('world', stepWorld, dt, fdt, 1); keepBody(); piece('hud', updateHud, dt); piece('minimap', stepMini);
   // Behind the loading screen a picture only shows what is still missing. It gets a quarter of the time on a slow graphics card, but one a second while tiles wait to go up with it.
   if (ready && !hidMs) hidMs = t0 - hidAt;
-  const show = ready && (blank || requested || !unseen || ldEl.style.display === 'none' || worldFrames > hidN + 2 && t0 - hidAt > Mn(hidMs * 4, streamer.pendingUploads ? 1200 : 4000));
+  const show = ready && (blank || requested || !unseen || ldEl.style.display === 'none' || worldFrames > hidN + 2 && t0 - hidAt > Mn(Mx(750, hidMs * 4), streamer.pendingUploads ? 1200 : 4000));
   if (show) hidAt = t0, hidN = worldFrames, hidMs = 0, requested = false;
   if (show) try { drawWorld(); } catch (e) { fault('picture', e); plainPicture(); }
   if (G.phonePreview) piece('phone', G.phonePreview, renderer.domElement);
@@ -1278,9 +1281,9 @@ function loop(now) {
     if (paced) lead.submitted();
     warmFrames.submitted(); drawnW = width; drawnH = height; draws++;
   }
-  worldFrames++; env.recordFrame(fdt);
+  worldFrames++; env.recordFrame(frameTime);
   const work = performance.now() - t0; pacer?.judge(work); G.workMs = (G.workMs || work) * .9 + work * .1; G.workLast = work; // main-thread ms per frame (public/lib/frame-guard.js)
-  frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
+  frames++; if ((fpsT += frameTime) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
   frameWork.pump(work);
 }
 

@@ -6,14 +6,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // Files of the game on their way, from the press of the start button until the screen is gone. Many modules can't say that they are busy.
 // Sounds and other servers (weather, other players) are not part of the picture.
-let coming = 0;
+let coming = 0, finished = 0;
 export function countFiles() {
   const W = globalThis, plain = W.fetch, home = new URL('.', document.baseURI).href;
   const mine = W.fetch = function (u, o) {
     const p = plain.call(this, u, o), url = new URL(u?.url ?? u, home).href;
     if (!url.startsWith(home) || url.startsWith(home + 'sfx/')) return p;
     coming++;
-    const end = () => { coming--; };
+    const end = () => { coming--; finished++; };
     p.then(end, end);
     return p;
   };
@@ -37,19 +37,27 @@ export async function settle(G, { props = () => [], need = [], ms = 15000, stall
   const drawn = () => G.renderer?.info?.render.frame ?? G.worldFrames; // hidden frames are not all drawn: what came last has to be in a picture once
   let before = drawn();
   let built = -Infinity; // when a shader was last being built. What it was needed for still has to be drawn after that
-  const waits = () => {
+  let tiles = G.streamer.committedCount, files = finished;
+  while (live()) {
     const now = performance.now(), busy = (G.renderer?.unfinished || 0) > 0;
     if (busy) built = now;
-    return now - t0 < (now - built < 2000 ? Math.max(ms, shaders) : ms) && (busy ? now - moved < Math.max(stall, 20000) : now - Math.max(moved, built) < stall);
-  };
-  while (live() && waits()) {
+    if (now - t0 >= (now - built < 2000 ? Math.max(ms, shaders) : ms)) return false;
     G.streamer.flushCommits?.(6); // nobody sees these frames: put finished tiles up in larger slices
     const n = remaining(G, props(), need);
+    // A shader can finish while a slow frame delays the timer. Observe
+    // that progress before deciding that a job has stopped answering.
+    const changed = tiles !== G.streamer.committedCount || files !== finished;
+    if (n !== last || !n || changed) moved = now;
+    else if (busy ? now - moved >= Math.max(stall, 20000) : now - Math.max(moved, built) >= stall) return false;
     most = Math.max(most, n);
-    if (n !== last || !n) { last = n; moved = performance.now(); } // a late module brings new work: more left is not a stall
+    last = n;
+    tiles = G.streamer.committedCount;
+    files = finished;
     on?.(1 - n / most);
-    if (n || !still) still = performance.now();
-    if (n) { quiet = 0; before = drawn(); }
+    // A whole file or a worker commit can fit between two polls. Wait
+    // for a picture of what it brought, even if nothing is pending now.
+    if (n || changed || !still) still = now;
+    if (n || changed) { quiet = 0; before = drawn(); }
     else if (G.worldFrames !== frame) { quiet = G.zeroHitch.info.skips ? 0 : quiet + 1; if (!quiet) before = drawn(); }
     frame = G.worldFrames;
     // The stream went quiet between pictures. Ask for the street now

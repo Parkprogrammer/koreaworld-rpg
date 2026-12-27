@@ -19,7 +19,7 @@ function city() {
   const ctx = {
     renderer: { domElement: canvas }, D: {}, G: {}, st: {}, window: {}, ldEl: { style: {} }, streamer: {},
     worldFrames: 0, unseen: true, contextLost: false, pacer: null, toastCur: false, lastF: 0,
-    frames: 0, fpsT: 0, exploration: null, Mn: Math.min, performance: { now: () => now },
+    frames: 0, fpsT: 0, exploration: null, Mn: Math.min, Mx: Math.max, performance: { now: () => now },
     clock: { getDelta: () => .016 }, requestAnimationFrame(cb) { next = cb; },
     lead: { later: () => false, reset: idle, beforeDraw: idle, submitted() { data.lead++; } },
     warmFrames: firstFrames(gl), zeroHitch: { beginFrame: idle }, frameWork: { pump: idle },

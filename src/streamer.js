@@ -99,8 +99,7 @@ export function headStart(filesModule) {
   const load = f => import(/* @vite-ignore */ new URL(f, document.baseURI).href);
   early = { filesModule, builders: [newBuilder(['data/deck-ends.json', 'data/pier-veto.json']), newBuilder()], data: loadWorkerData(assetUrl), files: new Map(), hd: load('traffic-ext/hd-roads.js') };
   early.hd.then(h => h.patience(12000)).catch(() => {});
-  // The ground waits for the airfields. Ask for their whole chain of modules in one step.
-  for (const f of ['airports/runtime', 'airports/sites', 'airports/seats', 'airports/cabin', 'app-ext/interior-kit', 'metro/metro-clock']) load(f + '.js').catch(() => {});
+  filesModule?.then(m => m?.warmGround(load)).catch(() => {});
 }
 const ahead = (u, key = '') => { if (early && !early.files.has(u)) early.files.set(u, steadyBuffer(assetUrl(u + key)).catch(() => null)); return early?.files.get(u); };
 // The map arrives before the first view. The optional file list shares
@@ -2939,19 +2938,19 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if(extra.length)tiles.push(...await Promise.all(extra.map(dem)));
     }
     at('patch');
-    // police, fire and hospital buildings are public ones, without shop fronts
-    const own = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : raw.slice(0), cp = (!m.kr && await baseP || null)?.(m.tx, m.tz, own) || own, dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
-    if (am) xf.push(am.mask.buffer);
+    // Keep partial regional coverage attached to its own copy.
+    const patched = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : null;
+    const fit = m.kr ? null : await baseP;
+    if (!i && !cCur(k, lod, tk)) return;
     at('neighbours');
     const neighbours = nbP ? (await nbP).filter(Boolean) : [];
-    const nb = neighbours.map(x => x.slice(0));
     at('crossings');
     const xa = nbP ? await seoulAt(m.tx, m.tz) : noXw;
     const regionalXw = m.kr && lod === 'near' && krMod?.crossings ? await krMod.crossings(m.tx, m.tz) : noXw;
     if (!xa) (readers ||= []).push(seoulAt);
     if (!regionalXw) (readers ||= []).push(krMod.crossings);
     if (krMod) {
-      const missing = partial.get(m.kr ? raw : own);
+      const missing = partial.get(m.kr ? raw : patched);
       if (missing) (readers ||= []).push(krMod.recovered.bind(null, missing));
       // Neighbour roads clip the pavement at the border. The worker
       // needs another pass when a missing road at that edge returns.
@@ -2966,9 +2965,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         (readers ||= []).push(krMod.recovered.bind(null, { key: gap.key, atlas: gap.atlas, roads: true }));
       }
     }
-    const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     if (!i && !cCur(k, lod, tk)) return;
-    xf.push(...nb);
     at('hd');
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
@@ -2976,6 +2973,16 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     at('workers'); await workersReady; await it.walls;
     if (!i && !cCur(k, lod, tk)) return;
     at('worker');
+    if (!i && hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)) return cClr(k, tk);
+    // A flight can abandon the job during any of the awaits above. Copy
+    // only when we can transfer to a worker in the same turn. The cached
+    // terrain and the eight neighbour buffers are shared by other jobs.
+    const own = patched || raw.slice(0), cp = fit?.(m.tx, m.tz, own) || own;
+    const dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0));
+    const nb = neighbours.map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
+    if (am) xf.push(am.mask.buffer);
+    xf.push(...nb);
+    const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     const b = await runW(chunkTask(manifest,krMod,m.tx,m.tz,{ key:k, lod, buffer:cp, demBuf:dc,
       extraDemBufs:ex, arch:am?.mask, nbBufs:nb, xw, hd:paint, low:m.kr ? null : lowTiles([dr,...tiles], tSet) },m.kr ? raw : cp), xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
