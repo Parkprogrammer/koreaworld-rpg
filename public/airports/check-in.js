@@ -1,5 +1,6 @@
 import {kioskX,kioskZ} from './kiosk.js';
 import {period,closes} from './service.js';
+import {kioskSeat} from './seat-allocation.js';
 
 const tr=text=>globalThis.__i18n?.tr?.(text)??text;
 const dwell=.8;
@@ -24,7 +25,7 @@ export function regionalCheckIn() {
     toast(tr(pass?.tag?'이전 항공편 수속이 만료되어 부친 짐을 돌려받았습니다.':'탑승이 마감되어 대기실로 돌아왔습니다.'));
     pass=undefined;
   }
-  function scan(x,z,dt,current,t,toast) {
+  function scan(x,z,dt,current,t,toast,traveller) {
     // The outer lanes stop at z=13.28 in front of the bag terminals.
     const drop=z>=13.27 && z<14.25 && Math.abs(Math.abs(x)-7.14)<.76;
     const near=z>kioskZ+.36 && z<kioskZ+1.29 && Math.abs(Math.abs(x)-kioskX)<.63;
@@ -56,8 +57,7 @@ export function regionalCheckIn() {
       toast(tr('수하물표 {0} · 도착 후 가방을 찾으세요.').replace('{0}',pass.tag));
       return;
     }
-    const row=8+Math.abs(flight.slot%14);
-    const label=row+(at<0?'A':'C');
+    const label=kioskSeat(flight.slot,at<0,traveller);
     const tag=matches(flight)?pass.tag:null;
     if(pass?.tag&&!tag)missed(toast);
     pass={slot:flight.slot, number:flight.number, to:flight.dest.code, label, tag};
@@ -71,5 +71,5 @@ export function regionalCheckIn() {
       pass=undefined;
     }
   }
-  return {scan,validate,reset,missed,get seat(){return pass?.label;},get tag(){return pass?.tag;}};
+  return {scan,validate,reset,missed,get pass(){return pass;},get seat(){return pass?.label;},get tag(){return pass?.tag;}};
 }

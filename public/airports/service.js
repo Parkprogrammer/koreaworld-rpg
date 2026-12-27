@@ -16,8 +16,8 @@ const links={
 };
 export const clock=serviceClock();
 export const period=120, opens=6, closes=62, departure=102;
-let real;
-export const followTimetable=pick=>{real=pick;};
+let real, timetableVersion=0;
+export const followTimetable=pick=>{real=pick;timetableVersion++;};
 export const timetable=()=>real;
 // A gate of a big terminal has its own flights. Asked for the whole terminal, answer with
 // the next flight that stays in the country: the pilot job flies those.
@@ -33,7 +33,7 @@ export function schedule(field,t,ms) {
   const i=airports.indexOf(field), terminal=field.terminals.indexOf(t);
   const offset=(i*13+terminal*60)%period;
   const slot=Math.floor((ms/1000-offset)/period);
-  const start=slot*period+offset, elapsed=ms/1000-start;
+  const start=slot*period+offset;
   const routes=links[field.code]||['CJU'];
   const flight=real?.(field.code,slot,start,period,terminal,field.terminals.length);
   const dest=airports.find(a=>a.code===(flight?.to||routes[(slot%routes.length+routes.length)%routes.length]));
@@ -41,8 +41,31 @@ export function schedule(field,t,ms) {
   const at=start+departure;
   // A real flight shows its scheduled KST time, the fallback its game departure.
   const time=flight?.time||new Date((at+9*3600)*1000).toISOString().slice(11,19);
-  return {slot,start,dest,number,elapsed,at,time,real:!!flight,open:elapsed>=opens&&elapsed<closes,
-    left:Math.ceil(at-ms/1000),next:Math.ceil((elapsed<opens?opens:period+opens)-elapsed)};
+  return tick({slot,start,dest,number,at,time,real:!!flight},ms/1000);
+}
+
+function tick(run,seconds) {
+  const elapsed=seconds-run.start;
+  run.elapsed=elapsed;
+  run.open=elapsed>=opens&&elapsed<closes;
+  run.left=Math.ceil(run.at-seconds);
+  run.next=Math.ceil((elapsed<opens?opens:period+opens)-elapsed);
+  return run;
+}
+
+// The animated bridge needs fractional time every frame. Only the active
+// stand reuses its timetable row. Tickets and passenger journeys always
+// receive separate snapshots from schedule(), never this mutable row.
+export function standSchedule(field,stand,ms) {
+  const t=stand.t;
+  if(stand.hub||t.hub||hubOf(field,t))return schedule(field,t,ms);
+  const seconds=ms/1000, row=stand.displayRun;
+  if(row && stand.displayVersion===timetableVersion && stand.displayTerminal===t &&
+     seconds>=row.start && seconds<row.start+period)return tick(row,seconds);
+  stand.displayVersion=timetableVersion;
+  stand.displayTerminal=t;
+  stand.displayRun=schedule(field,t,ms);
+  return stand.displayRun;
 }
 // Row i of the departure board under the gate's own flight: the real
 // departures that follow it, or the next game cycles of the fallback.

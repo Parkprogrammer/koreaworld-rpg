@@ -2,6 +2,7 @@
 // heights from the cabin floor, x positive to the left (window A). First 1-1, business 2-2, economy 3-3 is a layout flown on this
 // size of aircraft. Seat pitch 1.9, 1.35 and 0.78 m and the colours are estimates, not a particular airline's.
 import {kit} from '../app-ext/interior-kit.js';
+import {floorGuides,monitorBack,rowMarker,servicePanel} from './cabin-wayfinding.js';
 
 export const cabinLength=29.45, monitors=[5.32,14.4,22.6], exits=[14.4,22.6], flightDeckDoor=-1.45;
 const layout=[
@@ -68,7 +69,7 @@ export function cabinInterior(k=kit(lamps),{airborne=false,screen=()=>{}}={}) {
   // Carpet: aisle runner, edges and the space under the seats, in the colours of each class.
   const carpet=[[-1.62,-.62,0x46505f],[-.62,5.05,0x4a3f3a],[5.05,9.72,0x3a4354],[9.72,28,0x3a4453],[28,end,0x565d64]];
   for(const [a,b,c] of carpet)k.patch([-1.72,-1,-.42,-.3,.3,.42,1,1.72].map(x=>[[x,0,a],[x,0,b]]),c,()=>[0,1,0]);
-  both(s=>strip(s,[[.4,.006],[.425,.006]],.62,28,0xf2dca0,1.5));
+  floorGuides(k,exits);
   // Ceiling, light cove, bins and the panel above the seats.
   k.patch([-.5,-.3,0,.3,.5].map(x=>[[x,2.19-x*x*.12,-1.45],[x,2.19-x*x*.12,end]]),0xf4f4f1,()=>[0,-1,0]);
   both(s=>{
@@ -95,14 +96,10 @@ export function cabinInterior(k=kit(lamps),{airborne=false,screen=()=>{}}={}) {
     }
   });
   // Passenger service units: reading lights, air nozzles and the call button over each row.
-  rowsAt.forEach(([cls,z])=>both(s=>{
+  rowsAt.forEach(([cls,z],row)=>both(s=>{
     const c=z-.12;
-    k.box(s*1.3,1.535,c,.3,.022,.44,0xb3bac0,'t');
-    for(const x of cls.seats) {
-      const X=s*Math.min(1.42,Math.max(1.18,1.3+(x-1.02)*.24));
-      k.box(X,1.527,c-.13,.04,.01,.04,0xfff7e2,'t');
-      k.box(X,1.52,c+.02,.045,.017,.045,0x6c757d,'t');
-    }
+    servicePanel(k,s,c,cls.seats);
+    rowMarker(k,s,c,row+1,cls.id);
     screen([[s*1.3+.075,1.531,c+.2],[s*1.3-.075,1.531,c+.2],[s*1.3-.075,1.531,c+.12],[s*1.3+.075,1.531,c+.12]],'belt');
   }));
   // Side wall with real openings, so the ground passes by behind them.
@@ -325,6 +322,7 @@ export function cabinInterior(k=kit(lamps),{airborne=false,screen=()=>{}}={}) {
   // Drop-down monitors over the aisle.
   for(const z of monitors) {
     k.soft(0,1.865,z,1.09,.27,.07,.02,0x15191e);
+    if(airborne)monitorBack(k,z);
     if(airborne)screen([[-.5,1.885,z+.0365],[.5,1.885,z+.0365],[.5,2.115,z+.0365],[-.5,2.115,z+.0365]],'wide');
   }
   // Rear: two lavatories, then the galley across the tail with a jump seat.

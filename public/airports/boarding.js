@@ -1,8 +1,8 @@
 import {cabinPrompt,seatPlan,targetSeat} from './seats.js';
-import {seats as chairs} from './cabin.js';
+import {settleTicket} from './seat-allocation.js';
 import {scanSeconds,beltSeconds} from './checkpoint.js';
 import {cabinLength,aisle} from './cabin.js';
-import {clock,schedule,departure,passengerTrip,itinerary,flightRoom,terminalSlot} from './service.js';
+import {clock,schedule,standSchedule,departure,passengerTrip,itinerary,flightRoom,terminalSlot} from './service.js';
 import {local, point} from './layout.js';
 import {showArrivalGuide} from './arrival-guide.js';
 import {regionalCheckIn} from './check-in.js';
@@ -92,10 +92,11 @@ export function boarding(field,stands,ready,detach,time=clock) {
       }else return false;
       return true;
     };
-    const prompt=cabinPrompt(plan.act,plan);
+    const printed=seatLabel(t,st);
+    const prompt=cabinPrompt(plan.act,plan,printed);
     plan.offer=(x,z)=>{
       near=pilot||plan.mine?null:targetSeat(x,z,st.camYaw-t.ry-Math.PI,plan);
-      prompt?.offer(plan.mine?'일어나기':near?.cls.sit,!plan.mine,near);
+      prompt?.offer(plan.mine?'일어나기':near?.cls.sit,!plan.mine,near,pilot?undefined:z);
     };
     plan.dock({
       dispose(){prompt?.dispose();},
@@ -111,7 +112,6 @@ export function boarding(field,stands,ready,detach,time=clock) {
     });
     st.airCabin=plan;
     plan.refresh();
-    const printed=seatLabel(t,st);
     if(printed)toast(sign('내 자리는 {0}입니다.').replace('{0}',printed));
   }
   function clear() {
@@ -149,8 +149,9 @@ export function boarding(field,stands,ready,detach,time=clock) {
         const seats=st.airCabin;
         // Whoever is still standing takes the seat printed on the boarding pass.
         const label=!manual&&!seats?.mine&&seatLabel(t,st);
-        const printed=label&&chairs.find(s=>s.label===label);
-        if(printed)seats?.choose(printed);
+        const assigned=label&&settleTicket(seats,label);
+        if(assigned&&assigned.label!==label)
+          toast(sign('기존 좌석이 사용 중이라 {0}석으로 변경했습니다.').replace('{0}',assigned.label));
         const bagTag=checkIn.tag;
         st.airCabin=null;
         clear();
@@ -221,7 +222,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     // Back at the wall of a big terminal: hub-walk.js takes the next step.
     if(t.hub && z>-18.4){left={t,arrived:arrival,slot:inside.slot};clear();st.hallEye=true;return field.y+t.deck;}
     if(z>scanLine+.8 && screened){screened=false;checking=0;}
-    if(!t.hub&&!screened&&!arrival)checkIn.scan(x,z,dt,current,t,toast);
+    if(!t.hub&&!screened&&!arrival)checkIn.scan(x,z,dt,current,t,toast,st.airCrew?.id);
     if(!arrival && z< -16.8 && Math.abs(x)<1.05 && !run && open){
       run=service;
       if(!t.hub)checkIn.validate(run,toast);
@@ -354,7 +355,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     const now=time.now();
     for(const s of stands) {
       s.wrecked; // paints a burnt jet
-      const active=s===inside, booking=schedule(field,s.t,now);
+      const active=s===inside, booking=standSchedule(field,s,now);
       const incoming=reservation?.stand===s;
       const exit=arrival&&active, moving=flight?.stand===s;
       const boarded=active&&!!run;
@@ -368,6 +369,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
         if(away&&!incoming&&s.taken!==booking.slot)s.idle?.(elapsed-departure);
       }
       s.status?.(booking,{inCabin:active&&!away&&!!(boarded||exit),screened:active&&screened,checking:active?checking:0,
+        pass:active&&!s.hub&&!exit&&!incoming?checkIn.pass:null,
         open:ready()&&!away&&(exit||boarded||booking.open),boarded,exit,
         manual:active&&!!pilot?.ready,occupied:active&&occupied(),incoming});
     }
