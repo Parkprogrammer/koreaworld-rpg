@@ -14,6 +14,12 @@ const LONGEST = 4000;
 const SHORTEST = 60;
 
 const { seasons, beaches } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/beaches/beaches.json'), 'utf8'));
+// the models that some beaches have already (beach-*.glb and others beside the sand): nothing else is put on their ground
+const MODELS = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8')).heroLandmarks.filter(h => h.kr && Number.isFinite(h.lat))
+  .map(h => [...toXZ(h.lat, h.lon), h.exclusionRadius || 10]);
+const BESIDE = 130; // metres from the water line
+const keepOf = L => MODELS.filter(([x, z, r]) => L.some(p => Math.hypot(p[0] - x, p[1] - z) < BESIDE + r)).map(m => m.map(Math.round));
+
 const at = beaches.map(b => toXZ(...b.at));
 
 const dayOf = s => {
@@ -47,7 +53,7 @@ const rows = beaches.flatMap((b, n) => {
   if (long < SHORTEST) wrong.push(`${b.id}: only ${long} m of sand`);
   // corner first, then steps: a third of the size
   const steps = L.flatMap((p, i) => (i ? [p[0] - L[i - 1][0], p[1] - L[i - 1][1]] : p));
-  return [{ id: b.id, name: b.name, ...(b.season === 'none' ? {} : { season: b.season }), wide: b.width || Math.max(20, median(widths)), ...(b.tags ? { tags: b.tags } : {}), line: steps }];
+  return [{ id: b.id, name: b.name, ...(b.season === 'none' ? {} : { season: b.season }), wide: b.width || Math.max(20, median(widths)), ...(b.tags ? { tags: b.tags } : {}), ...(keepOf(L).length ? { keep: keepOf(L) } : {}), line: steps }];
 });
 if (wrong.length) {
   console.error(wrong.join('\n'));

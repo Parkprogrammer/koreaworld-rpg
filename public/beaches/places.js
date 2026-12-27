@@ -3,7 +3,7 @@
 // inland of the water (below 0: out at sea). The sand is on the left of the line, x to the east and z to the south.
 const { hypot, max, min } = Math;
 
-/** Beaches whose shore the player may see: their boxes grown by this many metres are looked through first */
+/** Metres from the first point to every point of a line */
 const lengths = L => L.reduce((s, p, i) => { s.push(i ? s[i - 1] + hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) : 0); return s; }, []);
 
 function unpack(row, seasons, index) {
@@ -18,6 +18,10 @@ function unpack(row, seasons, index) {
 }
 
 export const read = data => data.beaches.map((row, i) => unpack(row, data.seasons, i));
+
+let shared = null;
+/** The beaches, read once for both themes */
+export const load = env => (shared ||= env.json('country/beaches.json').then(read, e => { shared = null; throw e; }));
 
 /** Those whose box comes within r of a point */
 export function near(list, x, z, r) {

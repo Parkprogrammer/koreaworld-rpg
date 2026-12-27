@@ -1,7 +1,80 @@
-// What stands on the beaches of the mainland, as a theme of the countryside (public/countryside/index.js): drawn by the shared mesh, no draw call of its own.
-import { read } from './places.js';
+// What stands on the beaches of the mainland, as a theme of the countryside (public/countryside/index.js): drawn by the shared mesh of the nature details, no draw
+// call of its own. One site for every 40 m of beach near the player. What stands there follows the day, the hour and the sea: now.js.
+import { across } from './ground.js';
+import { createHand } from './hand.js';
+import { life } from './life.js';
+import { nowOf } from './now.js';
+import { near } from './places.js';
+import { HALF, middleOf, piecesOf, rolesOf, stretches } from './plan.js';
+import * as dune from './shapes/dune.js';
+import * as guard from './shapes/guard.js';
+import * as pine from './shapes/pine.js';
+import * as rent from './shapes/rent.js';
+import * as sculpture from './shapes/sculpture.js';
+import * as strand from './shapes/strand.js';
+import * as surfing from './shapes/surfing.js';
+import * as wash from './shapes/wash.js';
+import * as winter from './shapes/winter.js';
 
 export const id = 'beach';
 export const R = 320;
+export const FINE = 42;
+/** A stretch whose hour is over is taken away */
+export const follows = 'at:';
+const ROOM = HALF + 16; // metres round the middle of a stretch that its pieces stay in
+export const SHAPES = { ...guard, ...wash, ...rent, ...winter, ...dune, ...pine, ...strand, ...sculpture, ...surfing };
 
-export const load = async env => read(await env.json('country/beaches.json'));
+export { load } from './places.js';
+
+/** The point of the line nearest to the middle of a stretch */
+export const pointOf = (b, i) => Math.min(b.L.length - 1, Math.round(middleOf(b, i) / b.long * (b.L.length - 1)));
+
+/** Numbers of the stretches of a beach within r of a point */
+export function around(b, x, z, r) {
+  const out = [];
+  for (let i = 0; i < stretches(b); i++) {
+    const [px, pz] = b.L[pointOf(b, i)];
+    if (Math.hypot(px - x, pz - z) < r + ROOM) out.push(i);
+  }
+  return out;
+}
+
+export function sites(list, x, z, r, env) {
+  life.tick(list, env);
+  const out = [];
+  for (const b of near(list, x, z, r + ROOM)) {
+    const now = nowOf(b, env);
+    b.kept ||= new Map(); // number of a stretch -> its name now and the one before, which goes when the new one stands
+    for (const i of around(b, x, z, r)) {
+      const k = `${follows}${b.id},${i},${now.words}${rolesOf(b, i).report ? now.report : ''}`;
+      const names = b.kept.get(i);
+      if (names?.[0] !== k) b.kept.set(i, [k, names?.[0]]);
+      const [px, pz] = b.L[pointOf(b, i)];
+      out.push({ k, was: b.kept.get(i)[1], x: px, z: pz, r: ROOM, b, i, now });
+    }
+  }
+  return out;
+}
+
+export const away = () => life.stop();
+
+export function* build({ b, i, now }, env, out) {
+  const g = across(env, b, middleOf(b, i));
+  if (!g) return;
+  yield;
+  const h = createHand(env, out, b, g);
+  for (const { shape, a, d, back, turn = 0, r, rough, o } of piecesOf(b, i, now)) {
+    const at = d ?? g.deep + back;
+    // a narrow beach has no room for what stands in the middle of the sand, and what belongs to its back keeps off the waves
+    if (d > g.deep - 2 || back !== undefined && at < 7) continue;
+    if (!h.at(a, at, { turn, r, rough })) continue;
+    if (shape === 'grove') o.free = (dx, dz) => { const [px, pz] = h.point(dx, dz); return env.free(px, pz, 1.2) && env.H(px, pz) > .8; };
+    if (shape === 'sculpture') o.kind = sculpture.KINDS[o.kind];
+    SHAPES[shape](h, o);
+    yield;
+  }
+  if (now.state.phase === 'summer') {
+    // the edge of the bathing water, 40 m out, never farther than the water reaches
+    if (h.afloat(0, 40)) guard.buoys(out.far, 40);
+  }
+}

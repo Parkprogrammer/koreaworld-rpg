@@ -1,0 +1,49 @@
+// What is let in summer: rows of parasols with mats, the tent with tubes and life jackets.
+// Sources: at Haeundae in 2026 a parasol with a mat, a tube or a beach bed costs 10,000 won a time, a life jacket 5,000 won
+//   (https://www.telltrip.com/domestic-travel/haeundae-beach-opens-for-2026-summer/).
+// ESTIMATED: sizes, distance of the parasols (3.4 m along the shore, 4 m between rows), colours by section, how many tubes lie in a stack.
+import { hash, tint } from '../../nature/kit.js';
+import { coolBox, parasol } from '../../countryside/stream/parts.js';
+import { BLUE, DARK, ORANGE, RED, STEEL, WHITE, YELLOW, oneOf, ring } from './colours.js';
+
+const CANOPY = [[.15, .42, .7], [.86, .3, .2], [.95, .72, .16], [.18, .56, .44]];
+const MAT = [[.72, .75, .78], [.35, .5, .66], [.78, .58, .4], [.55, .66, .5]];
+const TUBE = [YELLOW, [.95, .45, .55], [.3, .68, .85], ORANGE];
+
+/** One place under a parasol. taken: somebody has left things on the mat */
+export function shade(h, { seed, section, open, taken }) {
+  const { far, near } = h;
+  parasol(far, 0, 0, 0, CANOPY[section % CANOPY.length], { open, high: 2, wide: 1.15 });
+  if (!open) return;
+  const mat = oneOf(MAT, seed, 1);
+  near.box(.2, 0, .1, 1.9, .03, 1.5, tint(mat, .85), { top: mat });
+  if (!taken) return;
+  if (hash(seed, 3) < .5) coolBox(near, -.45, -.3, .03, [.2, .42, .6], hash(seed, 4));
+  else near.rock(.8, .06, -.3, .22, .16, .16, oneOf([BLUE, RED, DARK], seed, 5), { sunk: .2, sides: 5, rows: 2 });
+  if (hash(seed, 6) < .4) ring(near, .9, .12, .75, .34, .11, oneOf(TUBE, seed, 7), WHITE, { sides: 7 });
+}
+
+/** The tent of the people who let them. price: what they ask, or null where it is not known */
+export function stall(h, { seed, price }) {
+  const { far, near } = h;
+  const col = oneOf([BLUE, RED, [.16, .5, .42]], seed, 1);
+  for (const x of [-1.45, 1.45]) for (const z of [-1.4, 1.4]) far.bar([x, -.2, z], [x, 2.15, z], .03, .03, 4, STEEL);
+  const eave = [[-1.6, 2.1, 1.55], [1.6, 2.1, 1.55], [1.6, 2.1, -1.55], [-1.6, 2.1, -1.55]];
+  eave.forEach((p, i) => {
+    const q = eave[(i + 1) % 4];
+    far.tri(p, q, [0, 2.95, 0], i % 2 ? tint(col, .85) : col).tri(q, p, [0, 2.9, 0], tint(col, .5));
+    far.quad([p[0], 1.88, p[2]], [q[0], 1.88, q[2]], q, p, WHITE).quad([q[0], 1.88, q[2]], [p[0], 1.88, p[2]], p, q, WHITE);
+  });
+  far.box(0, 0, .9, 2.2, .75, .6, [.82, .82, .8]);
+  // tubes in two stacks beside it, jackets on a rail
+  [[2.4, 5], [3.3, 4]].forEach(([x, n], k) => {
+    for (let i = 0; i < n; i++) ring(k ? near : far, x, .14 + i * .23, .3 - k * .5, .4, .12, TUBE[(i + k + seed) % 4], WHITE, { sides: 7 });
+  });
+  far.bar([-2.9, 1.35, .2], [-1.7, 1.35, .2], .02, .02, 3, STEEL);
+  for (const x of [-2.9, -1.7]) far.bar([x, 0, .2], [x, 1.35, .2], .02, .02, 3, STEEL);
+  for (let i = 0; i < 5; i++) near.box(-2.8 + i * .25, .72, .2, .16, .58, .22, i % 2 ? ORANGE : YELLOW, { bottom: true, taper: .8 });
+  h.text('파라솔 튜브 대여', 0, 1.6, 1.3, 1.91, .16, tint(col, .7));
+  if (price) h.text(`1회 ${price.toLocaleString('en-US')}원`, 0, 1.21, .8, .32, .22, DARK);
+  h.solid(0, .4, 1.5, 2.2);
+  h.solid(2.8, .1, .9, 1.2);
+}
