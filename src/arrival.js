@@ -1,3 +1,10 @@
+// Repeat this after loading the destination's walls. A map pin can be
+// inside the building and the nearest safe exit can be on a different level.
+export function settleArrival(coll, p, groundAt) {
+  coll.push(p, .4, groundAt(p.x, p.z) + .5);
+  p.y = groundAt(p.x, p.z);
+}
+
 // Map arrivals on foot start at the street or its walkable deck. An open
 // portico above head height is still a roof when descending from the sky.
 export function arrivalLevels(coll, p, groundAt) {

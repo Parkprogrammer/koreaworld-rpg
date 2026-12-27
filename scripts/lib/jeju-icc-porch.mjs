@@ -32,7 +32,7 @@ export function iccWalk(site) {
     { pts: [[54.72,-51],[start,-51],[start,-44],[54.72,-44]], slope: [landing,0,0] },
     { pts: [[start,-51],...edge,[start,-44]], slope: [landing,0,0,-grade,-start] },
   ];
-  return { ...site, coll, plat, walkSlope: true, viewColl: [7,14] };
+  return { ...site, coll, plat, walkSlope: true, viewColl: [7,10,11,12,13,14] };
 }
 
 export function writeIccWalk(table = new URL('../../public/data/landmarks-meta.json', import.meta.url)) {

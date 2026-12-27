@@ -151,7 +151,7 @@ function walkGeometry(front, ridges, sw, se, at, posts) {
     ...posts.map(s => pier([...at(s,-1.7),.4,5.4])),
     ...ridges,
   ];
-  return {coll,walkableRoof:true,groundOffset:[-2,-35,-.06],viewColl:[0,2,3]};
+  return {coll,walkableRoof:true,groundOffset:[-2,-35,-.06],viewColl:[0,1,2,3]};
 }
 
 // Do not reformat or rewrite any neighbouring asset in this shared file.

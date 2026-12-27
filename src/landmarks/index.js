@@ -1697,7 +1697,7 @@ export function* landmarkSteps({
 
   function nk() { return nearScale?.() || [1, .8, .6][globalThis.__koopLean | 0]; } // koop.lean: index.html
   let fitTick = 0;
-  function update(pos, camera = null, elapsed = 0) {
+  function update(pos, camera = null, elapsed = 0, arrival = false) {
     fitTick++;
     screenTime.value = elapsed;
     if (disposed || !pos) return;
@@ -1741,7 +1741,10 @@ export function* landmarkSteps({
       // A regional terrain tile can start at zoom 12 or the overview and
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
       // existing staggered fit tick, including the roof and collision tops.
-      if (isNear && !e.water && !e.seaLevel && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
+      // A return trip can load a different terrain level. Refresh the arrival
+      // site before deciding whether the player is beneath a roof.
+      if (isNear && !e.water && !e.seaLevel && (!e.demSynced || e.kr && !e.fit &&
+          ((fitTick + i) % 30 === 0 || arrival && distanceSquared < (e.r + 12) ** 2)) && heightAt) {
         const liveY = approachHeight(e, heightAt, hasTerrainAt);
         if (liveY != null) {
           const deltaY = liveY - e.y;

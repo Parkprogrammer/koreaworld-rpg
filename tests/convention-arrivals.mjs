@@ -6,7 +6,8 @@ import { setImmediate } from 'node:timers/promises';
 import { Scene, Vector3 } from 'three';
 import '../scripts/lib/world-static.mjs';
 import { ChunkCollider } from '../src/streamer.js';
-import { arrivalLevels, canLeave } from '../src/arrival.js';
+import { arrivalLevels, canLeave, settleArrival } from '../src/arrival.js';
+import { readSurfaces } from './lib/packed-surfaces.mjs';
 import { createWalkCamera } from '../public/structs/walk-camera.js';
 
 const hico = 'gyeongju-hwabaek-convention', icc = 'civic-jeju-icc';
@@ -56,14 +57,32 @@ const pending = sites.ensureNear(a, true).then(()=>{ready=true;});
 await sites.ensureNear(a);
 await setImmediate();
 assert.ok(!ready && requests===1,'arrival preceded the outline');
+ground=a.demY;
+const pins=[[0,0],[18,-26],[0,-17],[-5,-37],[-53,10]];
+function pin([x,z]) {
+  const p=from(a,x,0,z);
+  settleArrival(coll,p,heightAt);
+  settleArrival(coll,p,heightAt);
+  return p;
+}
+const cold=pins.map(pin);
 release();
 await pending;
 assert.ok(ready && a.collF===3);
 assert.ok(boom(a,-4.4,0,-35,1.03,.28,cached)<2.32,'glass after streaming');
+sites.update(a,null,0,true);
+for(const [i,p] of cold.entries()) {
+  const warm=pin(pins[i]);
+  settleArrival(coll,p,heightAt);
+  assert.ok(p.distanceTo(warm)<.01,'cold and warm map arrival disagree '+pins[i]);
+  const [g,roof]=arrivalLevels(coll,p,heightAt);
+  assert.ok(roof<=g+.5 && canLeave(coll,p,heightAt),'no way out '+pins[i]);
+}
+const models = new Map([[a,await readSurfaces(hico)], [b,await readSurfaces(icc)]]);
 const survey = [];
 for (const shift of [0,9]) {
   ground=a.demY+shift;
-  for(let i=0;i<31;i++) sites.update(a);
+  sites.update(a,null,0,true);
   assert.ok(Math.abs(a.y-ground-.06)<.001);
   for (const [x,z] of [[-5,-37],[-53,10]]) {
     const p=from(a,x,0,z);
@@ -85,6 +104,18 @@ for (const shift of [0,9]) {
   for(const [e,x,y,z,yaw,pitch,wall] of probes) {
     const d=boom(e,x,y,z,yaw,pitch);
     assert.ok(d<=wall && d>=Math.max(.39,wall-.65),'camera at '+[e.id,x,z,d,wall]);
+    survey.push(+d.toFixed(2));
+  }
+  // The camera rises as it moves closer. Probe along the final ray,
+  // including that rise, against the actual packed wall or porch column.
+  for(const [e,x,y,z,yaw] of [[a,37.85,1.6,24.22,-2.257],[b,63.5,5.307,-47.5,0]]) {
+    const head=from(e,x,y,z), eye=new Vector3(Math.sin(yaw)*Math.cos(.12),Math.sin(.12),
+      Math.cos(yaw)*Math.cos(.12)).multiplyScalar(7).add(head);
+    createWalkCamera(coll)(eye,head,1/30);
+    const d=eye.distanceTo(head), dir=eye.sub(head).normalize(), c=Math.cos(e.ry),s=Math.sin(e.ry);
+    const wall=models.get(e)(c*x-s*z,y-e.yOff,s*x+c*z,
+      c*dir.x-s*dir.z,dir.y,s*dir.x+c*dir.z);
+    assert.ok(d>1.6 && wall-d>.08 && wall-d<.4,'elevated camera '+[e.id,d,wall]);
     survey.push(+d.toFixed(2));
   }
   // Looking out along the ramp and across the plaza keeps the full view.
