@@ -9,6 +9,8 @@ import { stations } from './stations.mjs';
 import { attractions } from './attractions.mjs';
 import { nature } from './nature.mjs';
 import { culture } from './culture.mjs';
+import { collectMills, mills } from './mills.mjs';
+import { regionalSigns } from './signs.mjs';
 import { community } from './community.mjs';
 import { schools } from './schools.mjs';
 import { transit } from './transit.mjs';
@@ -52,8 +54,10 @@ const directory = districtDirectory(areas.names);
 const groups = new Map();
 const sources = {};
 const seen = new Set();
-for (const provider of [nature, culture, schools, community, transit, portal, attractions, outdoors, stations,
-  () => monuments(areas), townServices, () => hamlets(groups)]) {
+const candidates = [];
+const shops = () => community(collectMills(regionalSigns(), candidates));
+for (const provider of [nature, culture, schools, shops, transit, portal, attractions, outdoors, stations,
+  () => monuments(areas), townServices, () => hamlets(groups), () => mills(candidates, groups)]) {
   for await (const { name, x, z, kind, source } of provider()) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !/^[a-z]+$/.test(kind) ||
         !name || name.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(name)) throw Error('Invalid ' + kind + ': ' + name);

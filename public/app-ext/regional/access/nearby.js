@@ -8,7 +8,7 @@ import { copyStop, RADII } from './plan.js';
 export const categories = [
   'bus', 'attraction', 'traditional', 'touristinfo', 'village', 'forest', 'library', 'market', 'bookstore', 'park', 'museum', 'temple', 'heritage',
   'waterfall', 'mountain', 'island', 'lighthouse', 'school', 'pharmacy', 'clinic', 'rail', 'monument', 'tree', 'fishery', 'restroom',
-  'board', 'machinery', 'hamlet'
+  'board', 'machinery', 'hamlet', 'mill'
 ];
 
 export async function nearby(anchor, kind, { signal, labels, assetUrl }) {
