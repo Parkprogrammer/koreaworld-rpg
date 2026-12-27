@@ -581,13 +581,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
                     async () => (await import(new URL('../journey/heritage-directory.js', import.meta.url).href)).openHeritageDirectory,
                     '등록 자료를 불러오지 못했습니다.'),
                 ];
-                if (!cd.tour?.active) explore.unshift(guide('시군 순환 코스',
+                if (!cd.tour?.saved?.active) explore.unshift(guide('시군 순환 코스',
                   async () => (await import(new URL('../journey/district-tour-directory.js', import.meta.url).href)).openDistrictTours,
                   '순환 코스를 불러오지 못했습니다.'));
                 addCard(false, '지역 탐방', '', explore);
               }
             }
-            if (cd.tour?.active) showTour();
+            if (cd.tour?.saved?.active) showTour();
           }
           if (show('records')) {
             if (cd.achieveCard) { const v = cd.achieveCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])).classList.add('q-passport'); }
@@ -652,7 +652,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.heroCard) { const v = cd.heroCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.go ? [['🦸 다음 부탁 자리로', () => { toggle(false); v.go(); }]] : []); }
           }
           if (show('routes')) {
-            if (!cd.tour?.active || key !== 'all') showTour();
+            if (!cd.tour?.saved?.active || key !== 'all') showTour();
             // 광역시 기차 순례: 하루 안에 기차로 광역시 5곳, 오늘 진행과 다음 기차
             if (cd.hopperCard) { const v = cd.hopperCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
             // 철도 여행자(KTX,SRT 역 도장): 노선마다, '다음 역으로'는 그 노선의 가장 가까운 미도장 역으로

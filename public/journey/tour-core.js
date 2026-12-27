@@ -107,6 +107,11 @@ export function createTourCore(tours, saved, resolveDistrict) {
   }
   restore();
   const active = () => route;
+  // Cards and dialogs may outlive the state they were rendered from.
+  // Recheck at activation, including a restore still waiting for its data.
+  function startIfIdle(id, district) {
+    return S.active ? null : start(id, district);
+  }
   function start(id, district) {
     const t = district?.id === id && id?.startsWith('district:') ? district : byId(id);
     if (!t) return null;
@@ -133,5 +138,8 @@ export function createTourCore(tours, saved, resolveDistrict) {
     if (done) { S.done[t.id] = now; stop(); }
     return { tour: t, stop: t.stops[i], i, n: done ? t.stops.length : act.got.length, total: t.stops.length, next: done ? null : next(), done };
   }
-  return { tours, byId, start, stop, step, next, restore, get active() { return active(); }, get got() { return act ? act.got.slice() : []; }, get saved() { return S; } };
+  return {
+    tours, byId, start, startIfIdle, stop, step, next, restore,
+    get pending() { return !route && S.active || null; },
+    get active() { return active(); }, get got() { return act ? act.got.slice() : []; }, get saved() { return S; } };
 }

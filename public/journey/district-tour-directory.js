@@ -50,7 +50,7 @@ export function openDistrictTours(options, cd) {
       const label = tr('코스 시작');
       button(actions, label, () => {
         // A pending save can finish loading while this panel is open.
-        if (tour.active) {
+        if (tour.saved.active) {
           status.textContent = tr('진행 중인 투어를 먼저 마치거나 중단하세요.');
           return;
         }

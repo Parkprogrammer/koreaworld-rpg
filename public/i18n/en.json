@@ -28190,5 +28190,6 @@
   "도보와 배편 등 역까지의 이동 시간은 제외됩니다.": "Travel to the station, including walks and ferries, is excluded.",
   "출발역까지 직선거리": "Straight line to departure station",
   "철도 예상 시간": "Estimated rail time",
-  "야시장으로": "Go to the night market"
+  "야시장으로": "Go to the night market",
+  "저장한 코스를 불러오고 있습니다. 연결이 끊겼다면 다시 시도하세요.": "Loading your saved circuit. Retry if the connection was interrupted."
 }

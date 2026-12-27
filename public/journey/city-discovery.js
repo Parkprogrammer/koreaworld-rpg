@@ -3813,7 +3813,11 @@ body.photo-mode #view-hint{display:none}`;
     m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawTourRoute(st); } catch {} return r; };
   }
   function startTour(id, district) {
-    const t = tour.start(id, district); if (!t) return null;
+    const t = tour.startIfIdle(id, district);
+    if (!t) {
+      if (tour.saved.active) toast?.('진행 중인 투어를 먼저 마치거나 중단하세요.');
+      return null;
+    }
     hookMini(); tourDest(); save();
     const nx = tour.next();
     toast?.(`🚌 ${t.city} 시티 투어 출발: ${t.stops.length}곳 한 바퀴 ${fmtD(t.len)}, 첫 정류장 ${nx.stop.name} (지도에 표시, 차에서 Z: 자동 주행)`);
@@ -3834,6 +3838,17 @@ body.photo-mode #view-hint{display:none}`;
   }
   function tourCard(x, z) {
     const t = tour.active, done = tour.saved.done;
+    const pending = tour.pending;
+    if (pending) {
+      return {
+        got: false, title: '시군 순환 코스',
+        desc: '저장한 코스를 불러오고 있습니다. 연결이 끊겼다면 다시 시도하세요.',
+        btns: [
+          ['다시 시도', () => { if (tour.pending === pending) return tour.restore(); }],
+          ['🛑 투어 그만두기', () => { if (tour.pending === pending) stopTour(); }],
+        ],
+      };
+    }
     if (t) {
       const got = tour.got, nx = tour.next();
       return {

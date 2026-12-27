@@ -59,6 +59,10 @@ for (const action of ['stop', 'replace']) {
   const deferred = new Promise(resolve => { finish = resolve; });
   const core = createTourCore([legacy], structuredClone(save), () => deferred);
   const pending = core.restore();
+  assert.ok(core.pending);
+  assert.equal(core.startIfIdle(legacy.id), null);
+  assert.equal(core.startIfIdle(route.id, route), null);
+  assert.deepEqual(core.saved.active, save.tour.active);
   if (action === 'stop') core.stop();
   else core.start(legacy.id);
   finish(route);
@@ -66,8 +70,24 @@ for (const action of ['stop', 'replace']) {
   assert.equal(core.active, action === 'stop' ? null : legacy);
   assert.deepEqual(core.got, []);
 }
-const offline = createTourCore([], structuredClone(save), async () => { throw Error('offline'); });
+const offline = createTourCore([legacy], structuredClone(save), async () => { throw Error('offline'); });
 await offline.restore();
 assert.equal(offline.active, null);
 assert.deepEqual(offline.saved.active, save.tour.active);
+assert.equal(offline.startIfIdle(legacy.id), null);
+offline.stop();
+assert.equal(offline.startIfIdle(legacy.id), legacy);
+let retry = false;
+const recover = createTourCore([legacy], structuredClone(save), async () => {
+  if (!retry) throw Error('offline');
+  return route;
+});
+await recover.restore();
+retry = true;
+await recover.restore();
+assert.equal(recover.pending, null);
+assert.equal(recover.active, route);
+assert.deepEqual(recover.got, [1]);
+assert.equal(recover.startIfIdle(legacy.id), null);
+assert.deepEqual(recover.got, [1]);
 console.log('[PASS] district circuits, navigation, completion, save restore and interrupted loading', index.length);
