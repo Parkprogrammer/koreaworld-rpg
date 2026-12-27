@@ -40,17 +40,20 @@ export function capacityDistricts(units, noPop, { areas = loadAreas(), audit, is
   const targets = areas.names.map(name => {
     if (!name) return null;
     const key = jurisdiction(name);
-    if (index.has(key)) return { unit: index.get(key) };
+    if (index.has(key)) return { unit: index.get(key), key };
     if (!excluded.has(key)) throw Error('Unmapped capacity district: ' + key);
-    return { proxy: key.split(' ')[0] };
+    return { proxy: key.split(' ')[0], key };
   });
   if (audit) Object.assign(audit, {
     located: 0, unknown: 0, proxy: 0, dropped: 0, previous: 0,
     moved: 0, crossProvince: 0, restored: 0, isolated: 0, recoveredByDistrict: {},
   });
-  return (tx, tz) => {
+  return (tx, tz, cell) => {
     const x = (tx + .5) * 500, z = (tz + .5) * 500;
     const target = targets[areas.at(x, z)];
+    // Keep the actual jurisdiction for the age register, including wards
+    // whose housing calibration needs a neighbouring administrative centre.
+    if (cell) cell.district = target?.key;
     const unit = target?.unit ?? estimate(units, x, z, target?.proxy);
     // A nearby centre alone is insufficient evidence for a remote island.
     // Leave unknown coastline and unverified points across the border out.
