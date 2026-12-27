@@ -4,9 +4,9 @@
 import { sway } from '../sites/namsan-cable-rules.js';
 import { createSite } from '../visit/east/site.js';
 import { startRide } from '../visit/east/ride.js';
-import { sound, heard } from '../visit/east/sound.js';
+import { sound } from '../visit/east/sound.js';
 import { createCycle, isGlass } from './cycle.js';
-import { createLine, DOCK } from './line.js';
+import { createLine } from './line.js';
 import { stopped, span, clockText } from './hours.js';
 import { layout, shapesOf, createView } from './view.js';
 import { createSeat } from './seat.js';

@@ -24,4 +24,9 @@ export const CABLEWAYS = [
   ['cable-imjingak', 37.89349, 126.73631, 1350, ropeway('imjingak')],
   ['cable-sogeumsan', 37.36473, 127.83072, 1400, ropeway('sogeumsan')],
   ['cable-myeongnyang', 34.56939, 126.30577, 1400, ropeway('myeongnyang')],
+  ['rail-jeongseon', 37.49705, 128.71807, 3000, railBike('jeongseon')],
+  ['rail-samcheok', 37.30677, 129.28489, 3100, railBike('samcheok')],
+  ['rail-gangchon', 37.82089, 127.67366, 4200, railBike('gangchon')],
+  ['rail-yangpyeong', 37.47701, 127.57375, 1900, railBike('yangpyeong')],
+  ['rail-jeonju', 35.82303, 127.17985, 1350, railBike('jeonju')],
 ];
