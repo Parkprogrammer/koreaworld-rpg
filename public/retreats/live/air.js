@@ -7,6 +7,7 @@ import { inMain, steam } from '../vapour.js';
 
 const MOST = 260; // quads
 const REACH = 170; // metres
+const LIT = .6; // night of the shader, 0 to 1: lanterns and lamps stand beside the steam, it never goes as dark as over a factory
 const BATH_HOUSE = 45; // degrees of the warm, wet air a bath house blows out over its roof (ESTIMATED)
 
 /** `n` puffs one after the other from a point: size in metres, density 0 to 1, seconds each lives */
@@ -24,9 +25,10 @@ export function rising(p, state, air, H, list) {
   } else if (!p.spot) {
     return;
   } else if (p.role === 'bath' && state.startsWith('open')) {
-    for (const u of [-1.9, 0, 1.9]) {
-      const [x, z] = p.spot.point(u, 0);
-      puffs(list, x, p.spot.y + .35, z, .4, bathSteam(place, air), 4, 2.4);
+    // small and short-lived: it clings to the water and is gone at the height of the eaves
+    for (const u of [-1.9, -1.1, -.3, .5, 1.3, 2]) {
+      const [x, z] = p.spot.point(u, u % .4 > 0 ? .15 : -.15);
+      puffs(list, x, p.spot.y + .3, z, .17, 1.5 * bathSteam(place, air), 5, 1);
     }
   } else if (p.role === 'pitch' || p.role === 'deck') {
     for (const [what, u, y, v] of airOf(p, state, { deckOnly: p.role === 'deck', fire: place.fire })) {
@@ -34,7 +36,7 @@ export function rising(p, state, air, H, list) {
       if (what === 'smoke') puffs(list, x, p.spot.y + y, z, .13, .28, 4, 3.4);
       else {
         for (let i = 0; i < 4; i++) list.push([FIRE, x, p.spot.y + y, z, .2, 1, i / 4, .6]);
-        list.push([GLOW, x, p.spot.y + y + .2, z, 1.6, .5, (seed % 97) / 97, 1]);
+        list.push([GLOW, x, p.spot.y + y + .2, z, 1.6, .5 / LIT, (seed % 97) / 97, 1]);
         puffs(list, x, p.spot.y + y + .5, z, .16, .14, 3, 3);
       }
     }
@@ -76,7 +78,7 @@ export function createRising(THREE, scene) {
       if (!air) return;
       const a = (globalThis.__game?.weather?.liveData?.windDirDeg || 0) * Math.PI / 180;
       air.U.uAirWind.value.set(-Math.sin(a), Math.cos(a), Math.max(.3, weather.wind * .5)); // under trees and between tents the wind is about half
-      air.U.uAirNight.value = night;
+      air.U.uAirNight.value = night * LIT;
     },
     dispose: drop,
   };
