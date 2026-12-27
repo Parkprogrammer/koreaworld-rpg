@@ -181,6 +181,37 @@ if (parentPort) {
       g.st.metro={}; tick(); gone();
       g.st.metro=null;
     }
+    for (const [id,lat,lon,r] of [
+      ['jangtae',36.217786,127.337302,520],
+      ['darang',34.72738328,127.895978292,635],
+    ]) {
+      const hill=[lat,lon];
+      along(hill,red,r+1); await expect();
+      along(hill,red,r-1); await expect(id);
+      assert.equal(owner.solids.list.length,1);
+      const first=scene.children[0];
+      along(hill,red,r+124); await expect(id);
+      assert.equal(scene.children[0],first);
+      along(hill,red,r+126); await expect(); gone();
+      go(...hill); await expect(id);
+      assert.notEqual(scene.children[0],first);
+      if (id==='darang') {
+        assert.equal(owner.solids.list[0].parts.length,165);
+        const [x,z]=[pos.x,pos.z];
+        const before=sent;
+        g.streamer.terrainHeightAt=(u,v)=>level+(u<x&&v<z?5:0);
+        tick(); gone();
+        for(let n=0;n<15;n++) tick();
+        assert.equal(sent,before,'hold all four terraces for a matching surface');
+        g.streamer.terrainHeightAt=()=>level+5;
+        tick(); await expect(id);
+        assert.equal(owner.solids.list.length,1);
+        assert.equal(scene.children[0].position.y,level+5);
+        delete g.streamer.terrainHeightAt;
+      }
+      g.st.metro={}; tick(); gone();
+      g.st.metro=null;
+    }
     const inlet=[37.39644615,126.7390031];
     go(...inlet);
     const arrival=()=>[0,0,performance.now(),'search',pos.x,pos.z];
