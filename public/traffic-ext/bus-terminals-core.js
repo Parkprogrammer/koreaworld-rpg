@@ -13,17 +13,16 @@ export const REACH = 1500;
 // Integer metre coordinates on the game map. Keep Z in a single stride.
 export const kerbKey = (x, z) => Number.isSafeInteger(x) && Number.isInteger(z) && Math.abs(z) < 500000 && Math.abs(x) < 500000
   ? (x * 1000000 + z).toString(36) : null;
-const roadside = new WeakMap();
+const roadside = Symbol();
 /** 시도 파일 → [{ name, x, z, type, prov, county, added, tago, coach, bus, nos, also, service }] */
 export function decode(file, prov = '') {
-  const rows = file.t.map(([name, x, z, type, c, flags, coach, bus, nos, also = []]) => ({
+  // Each terminal keeps the same object shape. Only the first carries the
+  // local word table, which expires with the decoded provincial records.
+  return file.t.map(([name, x, z, type, c, flags, coach, bus, nos, also = []], i) => ({
+    [roadside]: i === 0 ? file.w : undefined,
     name, x, z, type: TYPES[type] || '', prov, county: file.c[c] || '', added: !!(flags & FLAG.added), tago: !!(flags & FLAG.tago),
     coach, bus, nos, also, service: coach.length ? 'coach' : bus ? 'bus' : 'none',
   }));
-  // The loader flattens province arrays. Keep w (kerb coordinates → district)
-  // on one row per file so it is released along with the loaded terminals.
-  if (file.w && rows.length) roadside.set(rows[0], file.w);
-  return rows;
 }
 
 // Thirty occupied cells per page fit in one integer. Only for the exact
@@ -74,7 +73,7 @@ export function tagPlaces(places, terminals) {
     if (t) return { ...p, terminal: t, words: wordsOf(t) };
     if (!pages) {
       pages = [];
-      for (const row of terminals) if (roadside.has(row)) pages.push(roadside.get(row));
+      for (const row of terminals) if (row[roadside]) pages.push(row[roadside]);
     }
     const key = kerbKey(p.x, p.z);
     if (key === null) return p;
