@@ -1,6 +1,6 @@
 import { PONDS, floors } from '../../public/palaces/pond-plan.js';
-import { offload } from './palace-runtime.js';
-export * from './palace-runtime.js';
+import { offload } from './palace-live.js';
+export * from './palace-live.js';
 
 export function addBridgePlatforms(entries){
   // Banks, islands and bridges of the ponds
