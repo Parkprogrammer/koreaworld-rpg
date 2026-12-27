@@ -1,23 +1,25 @@
-// Meshes for the big terminals (hubs.js): boxes, slabs and walls with their shade painted in, split into 250 m tiles so that
-// only the part in view is drawn. Everything is in the terminal's own metre frame [d, height, k].
+// Meshes for the big terminals (hubs.js): boxes, slabs and walls with their shade painted in, sorted by tiles so that
+// hub-build.js can draw only the part in view. Everything is in the terminal's own metre frame [d, height, k].
 import { gap, within } from './hubs.js';
-const TILE = 250, { floor, abs, max, min, hypot, ceil, cos, sin, PI } = Math;
+const { floor, abs, max, min, hypot, ceil, cos, sin, PI } = Math;
 const rgb = c => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255].map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
 const memo = new Map(), colour = c => { let v = memo.get(c); if (!v) memo.set(c, v = rgb(c)); return v; };
 
-export function kit() {
+/** tile: metres on a side. Without it everything is one tile. */
+export function kit(tile = 1e6) {
   const tiles = new Map();
   /** Where obstacles stand: turned boxes in a hash of 8 m cells, read by hub-walk.js. */
   const solids = new Map();
-  function layer(name, d, k) {
-    const key = name + '/' + floor(d / TILE) + '/' + floor(k / TILE);
+  function layer(name, d, k, y = 0) {
+    const key = name + '/' + floor(d / tile + .5) + '/' + floor(k / tile + .5) + '/' + (y < 3.6 ? 0 : 1);
     let g = tiles.get(key);
-    if (!g) tiles.set(key, g = { name, pos: [], col: [], uv: [], idx: [] });
+    if (!g) tiles.set(key, g = { name, up: y >= 3.6, pos: [], col: [], uv: [], idx: [] });
     return g;
   }
   /** p, q, r, s run counterclockwise seen from the front. shade is one number, or one for each corner. */
   function quad(p, q, r, s, c, shade = 1, name = 'solid', uv = null) {
-    const g = layer(name, p[0], p[2]), i = g.pos.length / 3, k = colour(c), each = shade.length ? shade : null;
+    if (tile < 1e6 && (name === 'solid' || name === 'light')) name = hypot(p[0] - r[0], p[1] - r[1], p[2] - r[2]) < 1.3 ? 'fine' : 'solid';
+    const g = layer(name, p[0], p[2], tile < 1e6 ? p[1] : 0), i = g.pos.length / 3, k = colour(c), each = shade.length ? shade : null;
     g.pos.push(...p, ...q, ...r, ...s);
     for (let j = 0; j < 4; j++) { const f = each ? each[j] : shade; g.col.push(k[0] * f, k[1] * f, k[2] * f); }
     if (uv) g.uv.push(...uv); else g.uv.push(p[0], p[2], q[0], q[2], r[0], r[2], s[0], s[2]);
@@ -107,17 +109,18 @@ export function kit() {
 }
 
 /** Pictures and words, packed in rows into one canvas. cell(text) gives [u0, v0, u1, v1] and the width of the writing. */
-export function atlas(T, size = 2048) {
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+/** One picture with all signs. Cells are given in pixels of a 2048 wide sheet, `tall` high, and drawn at `fine` of that. */
+export function atlas(T, tall = 1536, fine = .7, size = 2048) {
+  const canvas = document.createElement('canvas'); canvas.width = ceil(size * fine); canvas.height = ceil(tall * fine);
   const ctx = canvas.getContext('2d'), tex = new T.CanvasTexture(canvas), done = new Map(); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
-  let x = 0, y = 0, row = 0;
+  ctx.scale?.(canvas.width / size, canvas.height / tall); let x = 0, y = 0, row = 0;
   function space(w, h) {
     if (x + w > size) { x = 0; y += row; row = 0; }
-    if (y + h > size) { x = 0; y = 0; }
+    if (y + h > tall) { x = 0; y = 0; }
     const p = [x, y]; x += w; row = max(row, h);
     return p;
   }
-  const uv = (px, py, w, h) => [(px + 2) / size, 1 - (py + h - 2) / size, (px + w - 2) / size, 1 - (py + 2) / size];
+  const uv = (px, py, w, h) => [(px + 2) / size, 1 - (py + h - 2) / tall, (px + w - 2) / size, 1 - (py + 2) / tall];
   function cell(text, { h = 64, bg = '#16191d', fg = '#ffd23c', font = 'bold', pad = 18, w = 0, align = 'center' } = {}) {
     const key = [text, h, bg, fg, w, align].join('|'); let c = done.get(key);
     if (c) return c;
@@ -131,5 +134,5 @@ export function atlas(T, size = 2048) {
     return c;
   }
   function picture(w, h, draw) { const [px, py] = space(w, h); ctx.save(); ctx.translate(px, py); ctx.beginPath(); ctx.rect?.(0, 0, w, h); ctx.clip?.(); draw(ctx, w, h); ctx.restore(); const c = uv(px, py, w, h); c.aspect = w / h; return c; }
-  return { tex, cell, picture };
+  return { tex, cell, picture, get used() { return y + row; } };
 }

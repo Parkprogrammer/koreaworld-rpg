@@ -4,7 +4,8 @@
 // ceiling at Gimpo). Sizes of furniture are estimates.
 import { kit, atlas } from './hub-kit.js';
 import { GROUND, MIDDLE, UPPER, DEPTH, gap, within } from './hubs.js';
-const { min, max, abs, floor, round, hypot, cos, sin, PI } = Math;
+const TILE = 40;
+const { min, max, abs, floor, ceil, round, hypot, cos, sin, PI } = Math;
 const steel = 0xaab4ba, dark = 0x23282d, ink = 0x14181c, glassy = 0xa9cdd6, warm = 0xfff3dc, cool = 0xf2fbff, belt = 0x2f3439;
 const looks = {
   stone: { floor: 0xb9bcbd, wall: 0xc3c2ba, trim: 0x8e9294, ceil: 0xe4e6e6, end: 0x5d5e60, letter: '#ffd23c', accent: 0x2b6f86, column: 0x9b9a95 },
@@ -14,7 +15,7 @@ const looks = {
 };
 
 function tiles(T, draw, size = 512) {
-  const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size);
+  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); x.scale?.(size / 512, size / 512); draw(x, 512);
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
@@ -77,7 +78,7 @@ function cab(k) {
 
 /** t: the terminal of layout.js, plan: its floor plan. The group hangs in the airport's root, at the field's level. */
 export function buildHub(T, t, plan, root) {
-  const K = kit(), A = atlas(T), look = plan.stone ? looks.stone : plan.wood ? looks.wood : plan.marble ? looks.marble : looks.plain;
+  const K = kit(TILE), A = atlas(T, plan.gates.length > 20 ? 1536 : 1024), look = plan.stone ? looks.stone : plan.wood ? looks.wood : plan.marble ? looks.marble : looks.plain;
   const { box, sign, quad, at } = K, spots = [], people = [], benches = [], bags = [], taken = [];
   const group = new T.Group(); group.name = 'airport-hub-' + t.label; group.visible = false;
   const X = t.x - root.position.x, Z = t.z - root.position.z;
@@ -138,7 +139,7 @@ export function buildHub(T, t, plan, root) {
     const tall = z.y + z.tall - .06;
     if (z.f && !z.plain) for (let q = z.t0 + 3; q < z.t1 - 1; q += z.tall > 7 ? 9 : 6) for (let s = z.s0 + 4; s < z.s1 - 3; s += 9) {
       const [d, k] = z.f.to(s, q); if ([...low, ...holes].some(h => { const c = h.f.from(d, k); return c[0] > h.s0 - 4 && c[0] < h.s1 + 4 && c[1] > h.t0 - 4 && c[1] < h.t1 + 4; })) continue;
-      const f = z.f.at(s, q); box(f, 0, 0, 5.4, .28, tall, .05, z.air || z.clear ? cool : warm, { name: 'light', open: 't' });
+      const f = z.f.at(s, q); quad(at(f, -2.7, .14, tall), at(f, 2.7, .14, tall), at(f, 2.7, -.14, tall), at(f, -2.7, -.14, tall), z.air || z.clear ? cool : warm, 1, 'light');
       quad(at(f, -2.9, -.5, z.y + .006), at(f, 2.9, -.5, z.y + .006), at(f, 2.9, .5, z.y + .006), at(f, -2.9, .5, z.y + .006), 0xffffff, 1, 'shine', [0, 0, 1, 0, 1, 1, 0, 1]);
     }
     // Roof beams over the high halls.
@@ -368,23 +369,17 @@ export function buildHub(T, t, plan, root) {
   const mats = {
     solid: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), light: null,
     glass: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: .2, depthWrite: false }),
-    floor: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, map: tiles(T, plan.wood ? planks : (x, n) => speckle(x, n, plan.marble ? '#b8b0a0' : '#aeb1b2')) }),
-    ceil: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, map: tiles(T, plan.wood ? slats('#c9ab7c', 12) : plan.marble ? coffer : slats('#cdd0d1', 8)) }),
     sign: new T.MeshBasicMaterial({ map: A.tex, side: T.DoubleSide }),
-    shine: new T.MeshBasicMaterial({ map: tiles(T, glow, 64), side: T.DoubleSide, transparent: true, opacity: .5, depthWrite: false }),
   };
-  mats.light = mats.solid;
-  // Lamps and plain faces share one material, so they can share one mesh too.
-  const own = [], merged = new Map();
-  for (const [key, g] of K.tiles) { const k = key.replace(/^light/, 'solid'), m = merged.get(k); if (!m) merged.set(k, g.name === 'light' ? { ...g, name: 'solid' } : g); else { const n = m.pos.length / 3; for (const a of ['pos', 'col', 'uv']) for (const v of g[a]) m[a].push(v); for (const i of g.idx) m.idx.push(i + n); } }
-  let count = 0;
-  for (const g of merged.values()) {
-    const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(g.pos, 3));
-    if (g.name !== 'sign' && g.name !== 'shine') b.setAttribute('color', new T.Float32BufferAttribute(g.col, 3));
-    if (g.name === 'floor' || g.name === 'ceil') b.setAttribute('uv', new T.Float32BufferAttribute(g.uv.map(v => v / (g.name === 'floor' ? 4.8 : plan.marble ? 4 : 4.8)), 2)); else if (g.name === 'sign' || g.name === 'shine') b.setAttribute('uv', new T.Float32BufferAttribute(g.uv, 2));
-    b.setIndex(g.idx); count += g.idx.length / 3; const m = new T.Mesh(b, mats[g.name]); m.matrixAutoUpdate = false; if (g.name === 'glass') m.renderOrder = 3; else if (g.name === 'shine') m.renderOrder = 2; group.add(m); own.push(b);
+  mats.light = mats.solid; const own = [];
+  // Rows of seats, painted into the same mesh as the rest of the furniture.
+  for (const [f, s, q, back, y] of benches) {
+    const F = { to: (a, b) => f.to(s + a, q + b) }, t = back ? -1 : 1, b = (x, z, ws, wt, h0, h, c) => box(F, x * t, z * t, ws, wt, y + h0, h, c, { open: 'b' }), wood = plan.wood;
+    b(0, 0, 2.5, .1, .3, .06, 0x8d969c); for (const x of [-.9, .9]) b(x, 0, .07, .5, 0, .32, 0x8d969c);
+    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .62; b(x, -.03, .54, .5, .38, .08, wood ? 0x6b4a33 : 0x2e343a); b(x, .25, .54, .07, .46, .5, wood ? 0x7a5539 : 0x363d44); }
+    for (const x of [-1.24, 0, 1.24]) b(x, 0, .05, .4, .6, .05, 0xc3cacd);
   }
-  // Moving or repeated pieces: seats, bags, treads, leaves of the gates.
+  // Moving or repeated pieces: bags, treads, leaves of the gates.
   const small = (draw, n, name) => {
     const k = kit(); draw(k); const g = { pos: [], col: [], idx: [] };
     for (const l of k.tiles.values()) { const o = g.pos.length / 3; g.pos.push(...l.pos); g.col.push(...l.col); for (const i of l.idx) g.idx.push(i + o); }
@@ -393,12 +388,6 @@ export function buildHub(T, t, plan, root) {
   };
   const O = { to: (s, q) => [s, -q] }, M = new T.Matrix4(), tint = new T.Color();
   const put = (m, i, f, s, q, y, turn = 0, scale = 1) => { const [d, k] = f.to(s, q); M.makeRotationY(-(f.turn || 0) + turn); if (scale !== 1) M.scale({ x: scale, y: scale, z: scale }); M.setPosition(d, y, k); m.setMatrixAt(i, M); };
-  const seats = small(k => {
-    k.box(O, 0, 0, 2.5, .1, .3, .06, 0x8d969c); for (const s of [-.9, .9]) k.box(O, s, 0, .07, .5, 0, .32, 0x8d969c, { open: 'b' });
-    for (let i = 0; i < 4; i++) { const s = (i - 1.5) * .62; k.box(O, s, -.03, .54, .5, .38, .08, plan.wood ? 0x6b4a33 : 0x2e343a, { open: 'b' }); k.box(O, s, .25, .54, .07, .46, .5, plan.wood ? 0x7a5539 : 0x363d44, { open: 'b' }); }
-    for (const s of [-1.24, 0, 1.24]) k.box(O, s, 0, .05, .4, .6, .05, 0xc3cacd, { open: 'b' });
-  }, benches.length, 'hub-seats');
-  benches.forEach(([f, s, q, back, y], i) => put(seats, i, f, s, q, y, back ? PI : 0));
   const cases = small(k => { k.box(O, 0, 0, .46, .27, .05, .64, 0xffffff, { open: 'b' }); k.box(O, 0, -.14, .36, .02, .12, .5, 0xcfcfcf, { open: 'b' }); k.box(O, 0, 0, .22, .04, .69, .04, 0x333333); for (const s of [-.17, .17]) k.box(O, s, 0, .05, .2, 0, .05, 0x222222); }, bags.length + 2, 'hub-bags');
   bags.forEach((b, i) => cases.setColorAt(i, tint.set([0x24476b, 0x8c2f39, 0x2d2f33, 0xb8bcc0, 0x3f6b4f, 0xc58a2e][b.tint % 6]))); cases.setColorAt(bags.length, tint.set(0xe0742c)); cases.setColorAt(bags.length + 1, tint.set(0xe0742c));
   const steps = small(k => { k.box(O, 0, 0, .98, .4, 0, .06, 0x6d7479); k.box(O, 0, -.19, .98, .03, .055, .008, 0xf0c63c); }, treads.length, 'hub-treads');
@@ -406,21 +395,88 @@ export function buildHub(T, t, plan, root) {
   const trays = small(k => { k.box(O, 0, 0, .62, .46, 0, .05, 0x5b7f95); for (const s of [-.3, .3]) k.box(O, s, 0, .03, .46, .05, .08, 0x86aabd); for (const q of [-.22, .22]) k.box(O, 0, q, .62, .03, .05, .08, 0x86aabd); k.box(O, 0, 0, .42, .3, .05, .16, 0x3a4148); }, checks.length * 2, 'hub-trays');
   const arrows = small(k => { for (const s of [-1, 1]) k.quad([0, .02, -.42], [s * .42, .02, .1], [s * .42, .02, .36], [0, .02, -.14], 0x35d0ff); }, 16, 'hub-arrows'); arrows.count = 0;
 
-  // Boarding bridges: a plain one at every gate, drawn many times, and the one that can be walked through, moved to the gate in use.
-  const bridges = small(k => tunnel(k, false), plan.gates.length, 'hub-bridges'); plan.gates.forEach((g, i) => put(bridges, i, g.f, 0, 0, 0));
+  // Boarding bridges: a plain one at every gate, painted into the same mesh, and the one that can be walked through, moved to the gate in use.
+  const spans = plan.gates.map((g, i) => {
+    const k = kit(); tunnel(k, false); const out = { name: 'solid', gate: i, up: true, pos: [], col: [], idx: [] }, { cos: c, sin: n } = { cos: cos(g.f.turn || 0), sin: sin(g.f.turn || 0) }, [d, z] = g.f.to(0, 0);
+    for (const l of k.tiles.values()) { const o = out.pos.length / 3; for (let j = 0; j < l.pos.length; j += 3) out.pos.push(d + l.pos[j] * c - l.pos[j + 2] * n, l.pos[j + 1], z + l.pos[j] * n + l.pos[j + 2] * c); out.col.push(...l.col); for (const j of l.idx) out.idx.push(j + o); }
+    return out;
+  });
   const walkIn = new T.Group(); walkIn.name = 'hub-bridge'; walkIn.matrixAutoUpdate = false; walkIn.visible = false;
-  const pieces = draw => { const k = kit(), made = []; draw(k); for (const l of k.tiles.values()) { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(l.pos, 3)); if (l.name === 'sign') b.setAttribute('uv', new T.Float32BufferAttribute(l.uv, 2)); else b.setAttribute('color', new T.Float32BufferAttribute(l.col, 3)); b.setIndex(l.idx); own.push(b); const m = new T.Mesh(b, l.name === 'glass' ? mats.glass : l.name === 'sign' ? mats.sign : mats.solid); m.frustumCulled = false; if (l.name === 'glass') m.renderOrder = 3; made.push(m); } return made; };
+  /** Layers drawn with the plain material, put together. */
+  const join = k => { const all = [...k.tiles.values()], [first, ...rest] = all.filter(l => l.name !== 'glass' && l.name !== 'sign'); for (const l of rest) { const o = first.pos.length / 3; first.pos.push(...l.pos); first.col.push(...l.col); for (const i of l.idx) first.idx.push(i + o); } return all.filter(l => !rest.includes(l)); };
+  const pieces = draw => { const k = kit(), made = []; draw(k); for (const l of join(k)) { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(l.pos, 3)); if (l.name === 'sign') b.setAttribute('uv', new T.Float32BufferAttribute(l.uv, 2)); else b.setAttribute('color', new T.Float32BufferAttribute(l.col, 3)); b.setIndex(l.idx); own.push(b); const m = new T.Mesh(b, l.name === 'glass' ? mats.glass : l.name === 'sign' ? mats.sign : mats.solid); m.frustumCulled = false; if (l.name === 'glass') m.renderOrder = 3; made.push(m); } return made; };
   for (const m of pieces(k => tunnel(k, true, say))) { m.matrixAutoUpdate = false; walkIn.add(m); }
   const sleeve = new T.Group(); for (const m of pieces(cab)) { m.matrixAutoUpdate = false; sleeve.add(m); } walkIn.add(sleeve); root.add(walkIn);
 
   // Boards with changing words.
-  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 1024; const ctx = canvas.getContext('2d'), tex = new T.CanvasTexture(canvas); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 768; const ctx = canvas.getContext('2d'), tex = new T.CanvasTexture(canvas); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; ctx.scale?.(.75, .75);
   const bp = [], bu = [], bi = [], face = (f, s, tt, out, y, w, h, u0, v0, u1, v1) => { const n = bp.length / 3; for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const p = f.to(s + a * out * w / 2, tt); bp.push(p[0], y + b * h, p[1]); bu.push(a < 0 ? u0 : u1, b ? v1 : v0); } bi.push(n, n + 1, n + 2, n, n + 2, n + 3); };
   for (const [f, s, tt, out, y, w] of boards) face(f, s, tt, out, y + .06, w, 2.08, 0, 1 - 640 / 1024, 1, 1);
   // The desks of an island share one strip: which flights it takes now.
   const order = plan.counters.map(c => c.letter); for (const [f, s, tt, y, letter] of screens) { const i = order.indexOf(letter), r = 640 + (i >> 2) * 96, c = (i & 3) * 256; face(f, s, tt, 1, y, 2.8, .58, c / 1024, 1 - (r + 94) / 1024, (c + 254) / 1024, 1 - (r + 2) / 1024); }
-  const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(bp, 3)); bg.setAttribute('uv', new T.Float32BufferAttribute(bu, 2)); bg.setIndex(bi); own.push(bg);
-  const boardMat = new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide }), bm = new T.Mesh(bg, boardMat); bm.matrixAutoUpdate = false; group.add(bm);
+  const panels = { name: 'board', pos: bp, uv: bu, idx: bi, up: null };
+  // Two meshes in all: what is solid and what is seen through. A vertex is kept small: its colour as
+  // square roots in 8 bits with the picture to use as the fourth number, and its place on the picture in 16 bits.
+  // The buffers hold only the tiles in view, and small things only when they are near: a whole terminal would be 14 MB.
+  const floors = tiles(T, plan.wood ? planks : (x, n) => speckle(x, n, plan.marble ? '#b8b0a0' : '#aeb1b2'), 384), ceils = tiles(T, plan.wood ? slats('#c9ab7c', 12) : plan.marble ? coffer : slats('#cdd0d1', 8), 256), glows = tiles(T, glow, 64);
+  const KIND = { floor: 1, ceil: 2, sign: 3, board: 4, shine: 1 }, RANGE = { fine: 70, sign: 230, shine: 120 }, layers = [];
+  const picked = (options, map, others) => {
+    const clear = !others.length;
+    const m = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, map, ...options });
+    m.onBeforeCompile = shader => {
+      others.forEach((t, i) => { shader.uniforms['more' + i] = { value: t }; });
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vKind;\nvoid main() { vKind = floor(color.a * 255. + .5);').replace('#include <color_vertex>', 'vColor = vec4(color.rgb * color.rgb, vKind < .5 ? .2 : .5);').replace('#include <uv_vertex>', `vMapUv = ${clear ? 'uv' : 'vKind < 2.5 ? uv * 128. : uv'};`);
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', others.map((t, i) => `uniform sampler2D more${i};`).join(' ') + ' varying float vKind;\nvoid main() {')
+        .replace('#include <map_fragment>', 'vec2 gx = dFdx(vMapUv), gy = dFdy(vMapUv); if (vKind > .5) { if (vKind < 1.5) diffuseColor *= textureGrad(map, vMapUv, gx, gy);' + others.map((t, i) => ` else if (vKind < ${i + 2}.5) diffuseColor *= textureGrad(more${i}, vMapUv, gx, gy);`).join('') + ' }');
+    };
+    m.customProgramCacheKey = () => 'hub' + others.length; return m;
+  };
+  mats.all = picked({}, floors, [ceils, A.tex, tex]); mats.clear = picked({ transparent: true, depthWrite: false }, glows, []);
+  let count = 0; const every = [...K.tiles.values(), panels, ...spans], through = g => g.name === 'glass' || g.name === 'shine';
+  for (const clear of [false, true]) {
+    const list = every.filter(g => through(g) === clear).sort((p, q) => (p.name === 'glass') - (q.name === 'glass'));
+    for (const g of list) {
+      const n = g.pos.length / 3, kind = KIND[g.name] || 0, tiled = kind && !clear && kind < 3, per = !tiled ? 1 : g.name === 'ceil' && plan.marble ? 4 : 4.8, white = g.name === 'sign' || g.name === 'shine' || g.name === 'board', uv = new Int16Array(n * 2), col = new Uint8Array(n * 4).fill(255);
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let i = 0; i < n; i++) {
+        const x = g.pos[i * 3], z = g.pos[i * 3 + 2]; x0 = min(x0, x); x1 = max(x1, x); z0 = min(z0, z); z1 = max(z1, z); col[i * 4 + 3] = kind;
+        if (!white) for (let j = 0; j < 3; j++) col[i * 4 + j] = round(Math.sqrt(min(1, g.col[i * 3 + j])) * 255);
+        // A picture that repeats may start at any whole tile: each face of four corners starts near nought.
+        if (kind) for (let j = 0; j < 2; j++) { const q = i & ~3, from = tiled ? round((g.uv[q * 2 + j] + g.uv[q * 2 + 4 + j]) / 2 / per) : 0; uv[i * 2 + j] = round((g.uv[i * 2 + j] / per - from) / (tiled ? 128 : 1) * 32767); }
+      }
+      g.d = (x0 + x1) / 2; g.k = (z0 + z1) / 2; g.r = hypot(x1 - x0, z1 - z0) / 2; g.pos = Float32Array.from(g.pos); g.idx = Uint32Array.from(g.idx); g.uv = uv; g.col = col; count += g.idx.length / 3;
+    }
+    const mesh = new T.Mesh(new T.BufferGeometry(), clear ? mats.clear : mats.all); mesh.name = clear ? 'hub-clear' : 'hub-solid'; mesh.matrixAutoUpdate = mesh.frustumCulled = mesh.visible = false; if (clear) mesh.renderOrder = 3; group.add(mesh); layers.push({ tiles: list, mesh, verts: 0, faces: 0 });
+  }
+  /** Buffers of a mesh with room for so many corners and index numbers. They grow when a view needs more. */
+  function room(l, verts, faces) {
+    l.mesh.geometry.dispose(); l.verts = ceil(verts * 1.1); l.faces = ceil(faces * 1.1);
+    const b = l.mesh.geometry = new T.BufferGeometry(), a = l.all = [new T.BufferAttribute(new Float32Array(l.verts * 3), 3), new T.BufferAttribute(new Uint8Array(l.verts * 4), 4, true), new T.BufferAttribute(new Int16Array(l.verts * 2), 2, true), new T.BufferAttribute(new Uint32Array(l.faces), 1)];
+    for (const q of a) q.setUsage(T.DynamicDrawUsage); b.setAttribute('position', a[0]); b.setAttribute('color', a[1]); b.setAttribute('uv', a[2]); b.setIndex(a[3]);
+  }
+  let skip = -1;
+  /** The gate whose plain bridge is left out, because the one to walk through stands there. */
+  const without = i => { if (skip !== i) { skip = i; seen.d = 1e9; } };
+  const seen = { d: 1e9, k: 0, y: 0, a: 0, wide: 0 };
+  /** Fill the buffers for somebody at (d, k, y) looking along the angle a (radians, atan2(d, k)) with half the picture `wide`. */
+  function aim(d, k, y, a, wide) {
+    const turn = abs(Math.atan2(sin(a - seen.a), cos(a - seen.a))); if (hypot(d - seen.d, k - seen.k) < 6 && turn < .2 && abs(y - seen.y) < 1 && abs(wide - seen.wide) < .05) return false;
+    Object.assign(seen, { d, k, y, a, wide }); const low = y < 3, x = sin(a), z = cos(a), limit = wide + .34;
+    for (const l of layers) {
+      let n = 0, m = 0; const list = l.tiles.filter(g => {
+        if (g.gate === skip) return false; const e = g.d - d, f = g.k - k, r = hypot(e, f); if (r > (RANGE[g.name] || 420) + g.r) return false;
+        if (g.up === low && r > 50 + g.r) return false;
+        if (r > g.r + 14 && Math.acos(max(-1, min(1, (e * x + f * z) / r))) > limit + Math.asin(min(1, g.r / r))) return false;
+        n += g.pos.length / 3; m += g.idx.length; return true;
+      });
+      l.mesh.visible = m > 0; if (!m) continue; if (n > l.verts || m > l.faces) room(l, n, m);
+      const [pos, col, uv, idx] = l.all; n = m = 0;
+      for (const g of list) { pos.array.set(g.pos, n * 3); col.array.set(g.col, n * 4); uv.array.set(g.uv, n * 2); for (let i = 0; i < g.idx.length; i++) idx.array[m + i] = g.idx[i] + n; n += g.pos.length / 3; m += g.idx.length; }
+      for (const [q, w] of [[pos, n * 3], [col, n * 4], [uv, n * 2], [idx, m]]) { q.clearUpdateRanges?.(); q.addUpdateRange?.(0, w); q.needsUpdate = true; }
+      l.mesh.geometry.setDrawRange(0, m);
+    }
+    return true;
+  }
   let shown = '';
   /** rows: next departures. taking(letter) lists the flights that a counter takes. */
   function flights(rows, taking) {
@@ -435,21 +491,30 @@ export function buildHub(T, t, plan, root) {
 
   const S = { bag: null, open: new Map(), t: 0 };
   /** Bags go round, treads climb, trays roll, leaves swing. */
+  // A tread or a tray keeps its direction and runs along a straight line: only the place in its matrix changes.
+  const line = (m, i, f, s, y) => { const a = f.to(s, 0), b = f.to(s, 1); put(m, i, f, s, 0, y); return { d: a[0], k: a[1], dd: b[0] - a[0], dk: b[1] - a[1], y }; };
+  const lines = treads.map(([f, s, q, e, side], i) => ({ ...line(steps, i, f, s, e.y - .02), q, run: e.run, rise: e.rise / e.run, way: (e.name === 'arrivals' ? side < 0 : side > 0) ? 1 : -1 }));
+  const slides = checks.flatMap((c, i) => [0, 1].map(j => line(trays, i * 2 + j, c.f, c.bay, UPPER + .77)));
   function step(dt) {
     S.t += dt;
     const go = u => { const w = (u % 1) * 29.2; if (w < 11) return [1.15, w - 5.5, 0]; if (w < 14.6) { const a = (w - 11) / 3.6 * PI; return [cos(a) * 1.15, 5.5 + sin(a) * .75, a]; } if (w < 25.6) return [-1.15, 5.5 - (w - 14.6), PI]; const a = (w - 25.6) / 3.6 * PI + PI; return [cos(a) * 1.15, -5.5 + sin(a) * .75, a]; };
-    bags.forEach((b, i) => { const [s, q, a] = go(b.phase + S.t * .018); put(cases, i, b.f, s, q, GROUND + .37, a + PI / 2); });
+    // Pieces out of view stand still (hub-scene.js hides them); only the times of doors and trays go on.
+    if (cases.visible) bags.forEach((b, i) => { const [s, q, a] = go(b.phase + S.t * .018); put(cases, i, b.f, s, q, GROUND + .37, a + PI / 2); });
     if (S.bag) { const b = S.bag; if (b.on === 'loop') { const [s, q, a] = go(.55 + b.t * .018); b.at = b.f.to(s, q); put(cases, bags.length, b.f, s, q, GROUND + .37, a + PI / 2, 1.05); } else { M.makeRotationY(b.yaw || 0); M.setPosition(b.d, b.y, b.k); cases.setMatrixAt(bags.length, M); } b.t = (b.t || 0) + dt; } else { M.makeScale(0, 0, 0); cases.setMatrixAt(bags.length, M); }
     M.makeScale(0, 0, 0); cases.setMatrixAt(bags.length + 1, M); cases.instanceMatrix.needsUpdate = true;
-    treads.forEach(([f, s, q, e, side], i) => { const up = e.name === 'arrivals' ? side < 0 : side > 0, u = ((q + (up ? 1 : -1) * S.t * .5) % e.run + e.run) % e.run; put(steps, i, f, s, u, e.y + e.rise * u / e.run - .02); }); steps.instanceMatrix.needsUpdate = true;
-    let n = 0; checks.forEach((c, i) => {
-      for (const [stage, q, w] of [['pass', 1.6, .64], ['scan', 12.7, .58], ...(plan.passports ? [['exit', 28.6, .5]] : [])]) { const key = stage + i, want = S.open.get(key) ? 1 : 0, v = c[stage + 'V'] = (c[stage + 'V'] || 0) + max(-dt * 3, min(dt * 3, want - (c[stage + 'V'] || 0))); for (const side of [-1, 1]) put(leaves, n++, c.f, c.s + side * w, q, UPPER, (side > 0 ? PI : 0) + side * v * 1.45); }
-      for (let j = 0; j < 2; j++) { const u = c.go && !j ? min(1, c.go += dt / 3.2) : ((S.t * .05 + i * .37 + j * .5) % 1); put(trays, i * 2 + j, c.f, c.bay, 9.4 + u * 10.2, UPPER + .77); }
-    }); leaves.instanceMatrix.needsUpdate = trays.instanceMatrix.needsUpdate = true;
+    if (steps.visible) {
+      const a = steps.instanceMatrix.array;
+      for (let i = 0; i < lines.length; i++) { const l = lines[i], u = ((l.q + l.way * S.t * .5) % l.run + l.run) % l.run, n = i * 16 + 12; a[n] = l.d + l.dd * u; a[n + 1] = l.y + l.rise * u; a[n + 2] = l.k + l.dk * u; }
+      steps.instanceMatrix.needsUpdate = true;
+    }
+    let n = 0, moved = false; checks.forEach((c, i) => {
+      for (const [stage, q, w] of [['pass', 1.6, .64], ['scan', 12.7, .58], ...(plan.passports ? [['exit', 28.6, .5]] : [])]) { const key = stage + i, want = S.open.get(key) ? 1 : 0, was = c[stage + 'V'], v = c[stage + 'V'] = (c[stage + 'V'] || 0) + max(-dt * 3, min(dt * 3, want - (c[stage + 'V'] || 0))); if (v !== was) { moved = true; for (const side of [-1, 1]) put(leaves, n + (side > 0), c.f, c.s + side * w, q, UPPER, (side > 0 ? PI : 0) + side * v * 1.45); } n += 2; }
+      for (let j = 0; j < 2; j++) { const u = c.go && !j ? min(1, c.go += dt / 3.2) : ((S.t * .05 + i * .37 + j * .5) % 1); if (trays.visible) { const l = slides[i * 2 + j], a = trays.instanceMatrix.array, m = (i * 2 + j) * 16 + 12; a[m] = l.d + l.dd * (9.4 + u * 10.2); a[m + 2] = l.k + l.dk * (9.4 + u * 10.2); } }
+    }); if (moved) leaves.instanceMatrix.needsUpdate = true; if (trays.visible) trays.instanceMatrix.needsUpdate = true;
   }
   function trail(points) { arrows.count = min(16, points.length); points.slice(0, 16).forEach(([d, y, k, yaw], i) => { M.makeRotationY(yaw); M.setPosition(d, y, k); arrows.setMatrixAt(i, M); }); arrows.instanceMatrix.needsUpdate = true; }
   step(0);
   root.add(group);
-  return { group, walkIn, sleeve, bridges, put, K, plan, spots, scales, checks, people, loops, S, step, flights, trail, triangles: count, signs: A,
-    dispose() { group.removeFromParent(); walkIn.removeFromParent(); for (const g of own) g.dispose(); for (const m of new Set(Object.values(mats))) { m.map?.dispose(); m.dispose(); } boardMat.dispose(); tex.dispose(); group.traverse(o => o.isInstancedMesh && o.dispose()); for (const g of plan.gates) delete g.f; plan.zones.splice(0, plan.zones.length, ...plan.zones.filter(z => !z.door)); } };
+  return { group, walkIn, aim, parts: { cases, steps, leaves, trays, arrows }, sleeve, without, put, K, plan, spots, scales, checks, people, loops, S, step, flights, trail, triangles: count, signs: A,
+    dispose() { for (const l of layers) l.mesh.geometry.dispose(); group.removeFromParent(); walkIn.removeFromParent(); for (const g of own) g.dispose(); for (const m of new Set(Object.values(mats))) { m.map?.dispose(); m.dispose(); } for (const t of [ceils, tex]) t.dispose(); group.traverse(o => o.isInstancedMesh && o.dispose()); for (const g of plan.gates) delete g.f; plan.zones.splice(0, plan.zones.length, ...plan.zones.filter(z => !z.door)); } };
 }

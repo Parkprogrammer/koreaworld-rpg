@@ -72,9 +72,10 @@ export function buildAirport(T,scene,collider,field,time) {
   // A single atlas for reciprocal identifiers and the bilingual gate boards.
   const canvas=document.createElement('canvas');
   // Up to four cells per runway (two numbers and two suffixes),
-  // plus eighteen per terminal, including signs facing arriving passengers.
+  // plus eighteen per terminal, including signs facing arriving passengers. A big terminal
+  // needs only its name here: the signs inside are drawn by hub-build.js.
   canvas.width=1024;
-  canvas.height=128*(2*field.strips.length+9*field.terminals.length+field.terminals.filter(t=>t.plan).length);
+  canvas.height=128*(2*field.strips.length+field.terminals.reduce((n,t)=>n+(t.big?2:t.plan?10:9),0));
   const ctx=canvas.getContext('2d');
   const atlas=new T.CanvasTexture(canvas);
   atlas.colorSpace=T.SRGBColorSpace;

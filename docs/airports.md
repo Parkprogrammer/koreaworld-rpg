@@ -50,6 +50,7 @@ The jet slows before turning onto the runway. Each game service has a 120-second
 - 국제선 시각표: `public/data/airports/international-flights.json`은 인천과 김포에서 떠나는 국제선 669편의 목적지, 출발 시각, 편명 숫자입니다. 만드는 법과 출처는 [data/transit/README.md](../data/transit/README.md)에 있습니다.
 - 게임적 단순화: 게임의 지도는 한국까지라서 국제선은 바다 위를 한 바퀴 돌고 같은 공항으로 돌아옵니다. 탑승구마다 비행기가 돌아가며 뜨는 간격은 실제보다 짧고, 모든 비행기는 같은 기종입니다. 제1터미널 탑승동(101~132번)과 셔틀트레인은 없습니다.
 - 인천 제2터미널 앞 도로는 지도에서 정문 6m 앞에 있어 그려지는 폭이 도착층 안까지 들어왔습니다. `clearance.js`의 `clearDoors`가 그 도로와 위의 고가도로를 벽 밖으로 옮깁니다(추정).
+- 큰 터미널 내부는 막힌 면과 비치는 면, 메시 두 개로 그립니다. `hub-build.js`의 `aim`이 보이는 40m 타일만 버퍼에 채우고, 6m를 움직이거나 약 11도 돌면 다시 채웁니다. 작은 물건은 70m 밖에서 뺍니다. 주기된 항공기는 가까운 두 대만 온전한 모델입니다.
 - 코드: 배치 `hubs.js`, 만들기 `hub-build.js`와 `hub-kit.js`, 편 `hub-flights.js`, 걷기와 단계 `hub-walk.js`, 화면 `hub-ui.js`, 미니맵 `hub-map.js`, 불러오기와 치우기 `hub-scene.js`. 정문 170m 안에서 만들고 900m 밖에서 지웁니다.
 
 Walk in through the road doors on the arrivals floor and follow the blue arrows on the floor.
@@ -64,6 +65,7 @@ Walk in through the road doors on the arrivals floor and follow the blue arrows 
 - International timetable: `public/data/airports/international-flights.json` holds the destination, time and flight digits of 669 departures from Incheon and Gimpo. See [data/transit/README.md](../data/transit/README.md).
 - Simplified: the map ends with Korea, so an international flight circles over the sea and returns to the same airport. Flights follow each other faster than in reality and all use one aircraft type. The satellite concourse of Terminal 1 (gates 101 to 132) and its shuttle train are missing.
 - The mapped road in front of Incheon Terminal 2 lies six metres from the doors, so its drawn width reached into the arrivals hall. `clearDoors` in `clearance.js` moves it and the road above it clear of the wall (estimated).
+- The inside of a big terminal is drawn as two meshes, solid and see-through. `aim` in `hub-build.js` fills their buffers with the 40 m tiles in view and refills them after 6 m or a turn of about 11 degrees; small things are left out beyond 70 m. Only the two nearest parked aircraft are drawn in full.
 
 ```sh
 node tests/airport-hubs.mjs            # all four terminals, from the road door to the seat and back

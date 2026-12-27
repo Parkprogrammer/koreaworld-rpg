@@ -12,6 +12,19 @@ import { timetable } from './service.js';
 import { elbow, jetZ, sill } from './boarding.js';
 const NEAR = 170, FAR = 900;
 
+/** A coarse copy of the parked aircraft for the far gates: corners within the same cell become one. */
+function coarse(T, g, cell = 1.3) {
+  const p = g.attributes.position, c = g.attributes.color, index = g.index.array, at = new Map(), of = [], sum = [];
+  for (let i = 0; i < p.count; i++) {
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v / cell)).join(); let n = at.get(key); if (n == null) { at.set(key, n = sum.length); sum.push([0, 0, 0, 0, 0, 0, 0]); }
+    const s = sum[of[i] = n]; s[0] += p.getX(i); s[1] += p.getY(i); s[2] += p.getZ(i); s[3] += c.getX(i); s[4] += c.getY(i); s[5] += c.getZ(i); s[6]++;
+  }
+  const out = [], seen = new Set();
+  for (let i = 0; i < index.length; i += 3) { const [a, b, d] = [of[index[i]], of[index[i + 1]], of[index[i + 2]]], key = [a, b, d].sort((x, y) => x - y).join(); if (a !== b && b !== d && a !== d && !seen.has(key)) { seen.add(key); out.push(a, b, d); } }
+  const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(sum.flatMap(s => [s[0] / s[6], s[1] / s[6], s[2] / s[6]]), 3)); b.setAttribute('color', new T.Float32BufferAttribute(sum.flatMap(s => [s[3] / s[6], s[4] / s[6], s[5] / s[6]]), 3)); b.setIndex(out); b.computeVertexNormals();
+  return b;
+}
+
 /** The stand of a big terminal as boarding.js knows it. Its parts follow stand.t, the frame of a gate. */
 export function hubStand(T, root, field, t, cabinMesh) {
   const hub = hubOf(field, t), stand = { t: hub.gates[0], hub, d: -10, f: 1 };
@@ -43,16 +56,42 @@ export function hubScene(T, root, scene, field, stands, gate, collider, time, sh
     const s = standOf(h); if (s.view) return s.view;
     const v = buildHub(T, h.t, h.plan, root); v.G = ground(h.plan, v.K); s.view = v; v.boardAt = 0; s.move(s.t); s.extend(s.f); boards(h);
     const jets = root.getObjectByName('parked-airliners');
-    if (jets) { v.jets = new T.InstancedMesh(jets.geometry, jets.material, h.gates.length); v.jets.name = 'hub-jets'; v.jets.frustumCulled = false; v.lift = .06 - jets.geometry.boundingBox.min.y; v.group.add(v.jets); fleet(h); }
+    if (jets) {
+      const some = (geometry, n, name) => { const m = new T.InstancedMesh(geometry, jets.material, n); m.name = name; m.frustumCulled = false; m.count = 0; v.group.add(m); return m; };
+      v.jets = some(jets.geometry, 2, 'hub-jets'); v.far = some(v.coarse = coarse(T, jets.geometry), h.gates.length, 'hub-jets-far'); v.lift = .06 - jets.geometry.boundingBox.min.y; fleet(h);
+    }
     return v;
   }
-  function drop(s) { const v = s.view; if (!v) return; s.view = null; if (v.jets) { v.jets.removeFromParent(); v.jets.dispose(); } v.dispose(); }
+  function drop(s) { const v = s.view; if (!v) return; s.view = null; if (v.jets) for (const m of [v.jets, v.far]) { m.removeFromParent(); m.dispose(); } v.coarse?.dispose(); v.dispose(); }
   /** Aircraft at the other gates: gone for the minute after their departure, and never two on one spot. */
   function fleet(h) {
-    const s = standOf(h), v = s.view; if (!v?.jets) return; const now = time.now() / 1000, free = [], zero = new T.Matrix4().makeScale(0, 0, 0);
+    const s = standOf(h), v = s.view; if (!v?.jets) return; const now = time.now() / 1000, free = [];
     const mine = local(h.t, ...point(s.t, s.d, jetZ)); free.push(mine);
-    h.gates.forEach((g, i) => { const p = local(h.t, ...point(g, -10, jetZ)), r = atGate(h, g, now, real()), away = r.at < now, close = free.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 37); if (g === s.t || away || close) v.jets.setMatrixAt(i, zero); else { free.push(p); v.put(v.jets, i, h.plan.gates[i].f, -10, -18.5 - jetZ, v.lift); } if (g === s.t) v.bridges.setMatrixAt(i, zero); else v.put(v.bridges, i, h.plan.gates[i].f, 0, 0, 0); });
-    v.jets.instanceMatrix.needsUpdate = v.bridges.instanceMatrix.needsUpdate = true; v.stale = false;
+    v.parked = [];
+    h.gates.forEach((g, i) => {
+      const p = local(h.t, ...point(g, -10, jetZ)), r = atGate(h, g, now, real()), away = r.at < now, close = free.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 37);
+      if (g !== s.t && !away && !close) { free.push(p); v.parked.push({ d: p[0], k: p[1], f: h.plan.gates[i].f }); }
+      if (g === s.t) v.mine = i;
+    });
+    v.stale = false; v.again = true;
+  }
+  /** What is drawn follows the eye: the tiles in view, the two nearest aircraft in full and the rest coarse, moving parts only near them. */
+  function eye(h) {
+    const v = standOf(h).view, { d, k, y } = walker.at, cam = globalThis.__game?.camera, e = cam?.matrixWorld?.elements, dx = e ? -e[8] : 0, dz = e ? -e[10] : 1, u = h.t.u, w = h.t.v;
+    const a = Math.atan2(dx * u + dz * w, dz * u - dx * w), wide = e ? Math.atan(Math.tan((cam.fov || 60) * Math.PI / 360) * (cam.aspect || 1)) : Math.PI, up = y > 3, { cases, steps, leaves, trays } = v.parts;
+    const moved = v.aim(d, k, y, a, wide), off = (x, z) => Math.abs(Math.atan2(Math.sin(Math.atan2(x - d, z - k) - a), Math.cos(Math.atan2(x - d, z - k) - a)));
+    // In view, with `half` metres on either side of the point, and nearer than r.
+    const by = (f, s, t, r, half) => { const p = f.to(s, t), l = Math.hypot(p[0] - d, p[1] - k); return l < r && (l < half + 6 || off(...p) < wide + .34 + Math.asin(half / l)); };
+    if (!moved && !v.again) return; v.again = false;
+    steps.visible = h.plan.escalators.some(q => by(q.f, 0, q.run / 2, 50, 12)); leaves.visible = trays.visible = up && h.plan.clear.some(c => by(c.f, 0, 10, c.half + 45, c.half + 4)); cases.visible = !!v.S.bag || !up && v.loops.some(f => by(f, 0, 0, 70, 8));
+    // The bridge that can be walked through replaces the plain one only near its gate.
+    const gateF = h.plan.gates[v.mine]?.f; v.walkIn.visible = !gateF || by(gateF, 0, -10, 80, 100); v.without(v.walkIn.visible ? v.mine : -1);
+    if (!v.jets) return; let n = 0, m = 0;
+    if (up) for (const q of v.parked.map(q => [Math.hypot(q.d - d, q.k - k), q]).sort((p, q) => p[0] - q[0])) {
+      const [r, { d: x, k: z, f }] = q; if (r > 45 && off(x, z) > wide + .3 + 30 / r) continue;
+      if (n < 2 && r < 90) v.put(v.jets, n++, f, -10, -18.5 - jetZ, v.lift); else v.put(v.far, m++, f, -10, -18.5 - jetZ, v.lift);
+    }
+    for (const [l, c] of [[v.jets, n], [v.far, m]]) { l.count = c; l.visible = c > 0; l.instanceMatrix.needsUpdate = true; }
   }
   const en = () => document.documentElement?.lang === 'en';
   function boards(h) {
@@ -62,7 +101,7 @@ export function hubScene(T, root, scene, field, stands, gate, collider, time, sh
     v.flights(rows, l => rows.filter((r, i) => r.letter === l && r.left > 180 && rows.findIndex(o => o.number === r.number) === i));
   }
   function show(h, on) {
-    const s = standOf(h); if (on) { shown = h; view(h).group.visible = true; s.view.walkIn.visible = s.screen.visible = true; hide(h); }
+    const s = standOf(h); if (on) { shown = h; view(h).group.visible = true; s.view.again = true; s.screen.visible = true; hide(h); }
     else { if (s.view) { s.view.group.visible = false; s.view.walkIn.visible = false; s.view.trail([]); } s.screen.visible = false; shown = null; for (const [o, p] of hidden) p.add(o); hidden = []; for (const m of shells.get(h.t) || []) m.visible = true; }
   }
   function hide(h) { for (const m of shells.get(h.t) || []) m.visible = false; const o = h.t.id && scene.getObjectByName('lm-near-' + h.t.id); if (o?.parent) { hidden.push([o, o.parent]); o.removeFromParent(); } }
@@ -83,7 +122,7 @@ export function hubScene(T, root, scene, field, stands, gate, collider, time, sh
       for (const s of list) {
         const [d, k] = local(s.hub.t, pos.x, pos.z), door = s.hub.plan.door.to(0, 0), far = Math.hypot(d - door[0], k - door[1]);
         if (!s.view && far < NEAR && gate.ready()) view(s.hub); else if (s.view && far > FAR && s.hub !== shown && Math.abs(d) > FAR) drop(s);
-        if (s.view && s.hub === shown) { s.view.step(dt); if (t - boardT > 1000) { boardT = t; boards(s.hub); hide(s.hub); } if (t - jetT > 2000 || s.view.stale) { jetT = t; fleet(s.hub); } }
+        if (s.view && s.hub === shown) { s.view.step(dt); if (t - boardT > 1000) { boardT = t; boards(s.hub); hide(s.hub); } if (t - jetT > 2000 || s.view.stale) { jetT = t; fleet(s.hub); } eye(s.hub); }
       }
     },
     visitors() { return walker.on && !gate.inside ? walker.visitors(time.now() / 1000) : undefined; },
