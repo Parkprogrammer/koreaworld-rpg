@@ -20,9 +20,9 @@ function courseText(site) {
   if (site.boards) {
     const ways = site.boards.map(([name, d]) => name + ' ' + (d / 10).toFixed(1) + 'km');
     if (site.tag) ways.unshift(site.tag);
-    return ways.join(' · ');
+    return ways.join(', ');
   }
-  return site.rows.map(c => c.start + ' – ' + c.end + ' ' + (c.len / 1000).toFixed(1) + 'km').join(' · ');
+  return site.rows.map(c => c.start + ' - ' + c.end + ' ' + (c.len / 1000).toFixed(1) + 'km').join(', ');
 }
 
 export function createLife({ THREE, env, scene }) {
