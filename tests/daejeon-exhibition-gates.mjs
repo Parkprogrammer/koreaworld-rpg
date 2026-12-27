@@ -209,7 +209,7 @@ function shape(g){
 }
 function follow(d,run,bike,route,door=false){
   for(let i=1;i<route.length;i++)checkPath(d,route[i-1],route[i]);
-  const back=.42, a=pos(d,...route[0]), person=new Group(), keys=new Set(['KeyW']);
+  const back=.53, a=pos(d,...route[0]), person=new Group(), keys=new Set(['KeyW']);
   for(const joint of ['la','ra','ll','rl'])person.userData[joint]=new Group();
   if(run)keys.add('ShiftLeft');
   const state={pos:a,vy:0,yaw:0,walkPhase:0,onGround:true,mode:'walk',camYaw:0,bike};
@@ -254,6 +254,28 @@ function camera(g,u,v,direction){
   cameras++;
   return length;
 }
+// At full contact the arm is already at the 40 cm camera minimum.
+// Test this separately from the normal 12 cm framing margin above.
+let contactShots=0,contactGap=Infinity;
+function contact(g,u,v){
+  const aim=pos(g,u,v-.12);
+  assert.ok(coll.push(aim,.35,aim.y+.5),'contact '+[g.name,u,v]);
+  const [U,V]=local(g,aim.x-e.x,aim.z-e.z);
+  assert.ok(Math.abs(V-v)<.012&&Math.abs(U-u)<.012,'contact point '+[g.name,u,v,U,V]);
+  aim.y=floor(aim.x,aim.z)+1.61;
+  for(const pitch of [0,.28]){
+    const lens=aim.clone().addScaledVector(normal(g),-7*Math.cos(pitch));
+    lens.y+=7*Math.sin(pitch);
+    createWalkCamera(coll)(lens,aim,1/60);
+    const arm=lens.sub(aim), length=arm.length();
+    assert.ok(Math.abs(length-.4)<.001);
+    for(const hit of rays(g,U,V,aim.y-e.y,arm.normalize())){
+      contactGap=Math.min(contactGap,hit-length);
+      assert.ok(hit>length+.03,'touch '+[g.name,u,v,pitch,hit]);
+    }
+    contactShots++;
+  }
+}
 function checkSight(g){
   for(const u of centres(g)){
     for(const offset of [-.47,0,.47])for(const pitch of [.12,.32,.55,.8]){
@@ -262,6 +284,7 @@ function checkSight(g){
       const length=camera(g,u+offset,1.92,direction);
       assert.ok(length>.91&&length<2.69,'glass '+[g.name,u,length]);
     }
+    contact(g,u,.89);
     const length=camera(g,u,.91,new Vector3(0,7,0));
     assert.ok(Math.abs(length-1.19)<.012,'header '+length);
   }
@@ -278,6 +301,7 @@ function checkSight(g){
     }
     for(const dot of rays(g,u,v+2.38,g.h+1.62,normal(g).negate()))
       assert.ok(Math.abs(dot-2.214)<.012,'packed post face '+[g.name,dot]);
+    contact(g,u,v+.61);
     const d=camera(g,u,v+2.38,normal(g).multiplyScalar(-7));
     assert.ok(d>2&&d<2.32,'column '+[g.name,u,d]);
   }
@@ -320,4 +344,4 @@ try {
   restore();
 }
 console.log({walks,cameras,sideStep:round(sideStep),clearance:round(clearance),maxStep:round(maxStep),edgeStep:round(edgeStep),cover:round(cover),
-  error:round(error),headroom:round(headroom),near:I.length/3,far:standardCount/3,bytes:raw.length});
+  contactShots,contactGap:round(contactGap),error:round(error),headroom:round(headroom),near:I.length/3,far:standardCount/3,bytes:raw.length});

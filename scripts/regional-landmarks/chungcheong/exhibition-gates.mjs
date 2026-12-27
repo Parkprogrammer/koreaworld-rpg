@@ -69,10 +69,12 @@ export function siteMeta() {
     const w=g.pitch*g.leaves/2, post=postDepth(g);
     // The vestibule projects beyond the curtain wall. Its own header and
     // the higher canopy must both constrain steep camera orbits.
-    coll.push({pts:box(g,-w,w,-.04,.42),h:mm(g.h+3.22)},
+    // The walking camera stops 40 cm behind a 35 cm body. Add room
+    // for the lens at contact with the door hardware and round posts.
+    coll.push({pts:box(g,-w-.10,w+.10,-.04,.53),h:mm(g.h+3.22)},
       {pts:box(g,-w-.28,w+.28,.03,1.19),low:mm(g.h+2.98),h:mm(g.h+3.23)},
       {pts:box(g,u0,u1,-.1,depth),low:mm(low-(g===A ? .20 : .03)),h:mm(low+.46)});
-    for (const u of g.posts) coll.push({pts:box(g,u-.17,u+.17,post-.17,post+.17),h:low});
+    for (const u of g.posts) coll.push({pts:box(g,u-.25,u+.25,post-.25,post+.25),h:low});
     plat.push(...paving(g));
   }
   return {
