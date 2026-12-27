@@ -29,7 +29,7 @@ export async function connect(ctx) {
     const el = (tag,text,css,parent = d) => {
       const n = document.createElement(tag);
       n.textContent = text;
-      n.style.cssText = css;
+      n.setAttribute('style',css);
       parent.append(n);
       return n;
     };
@@ -138,9 +138,12 @@ export async function connect(ctx) {
       reset();
       const signal = loads.begin();
       action(t('‹ 여행 목록','‹ Journeys'),home);
-      const loading = note(t('불러오는 중','Loading'));
+      // Retain only an imported base module, never a promise, dialog or
+      // expanded pack. Reopening it skips the transient loading row.
+      const section = sections.get(key);
+      const loading = (!section[3] || more) && note(t('불러오는 중','Loading'));
       try {
-        const data = await sections.get(key)[2]();
+        const data = section[3] ??= await section[2]();
         if (signal.aborted || !d.open) return;
         function hints() {
           note(t('순서대로 각 지점에서 '+reach+'m 안에 들어오세요. 이동 수단은 자유입니다.',
@@ -151,13 +154,13 @@ export async function connect(ctx) {
             'Scenic game checkpoints. Actual trails may differ.'));
         }
         if (!more) {
-          loading.remove();
+          if (loading) loading.remove();
           hints();
           action(t('더 많은 지역 보기','Load more areas'),()=>list(key,true),true);
           for (const r of data.routes) {
             const name = (pass.done.has(r.id)?'✓  ':'')+(book.favorites.has(r.id)?'★  ':'')+(en?r.en:r.name);
             const b = action(name,()=>detail(key,r,data,()=>list(key)));
-            b.dataset.route = r.id;
+            b.setAttribute('data-route',r.id);
           }
           return;
         }
@@ -170,7 +173,8 @@ export async function connect(ctx) {
         if (signal.aborted || !d.open) return;
         browse({ui:{t,en,body,el,button,d},key,data,pass,book,ctx,detail,showHeader,signal});
       } catch {
-        loading.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
+        if (signal.aborted || !d.open) return;
+        (loading || note('')).textContent = t('여행을 불러오지 못했어요','Could not load journeys');
       }
     }
     function detail(key,r,data,back) {
@@ -220,8 +224,9 @@ export async function connect(ctx) {
         ctx.toast?.('→ '+pass.active.stop[en?1:0]);
       },true);
     }
+    const stop = e=>e.stopPropagation();
     for (const event of ['keydown','keyup','pointerdown','pointerup','touchstart','wheel','click'])
-      d.addEventListener(event,e=>e.stopPropagation());
+      d.addEventListener(event,stop);
     d.addEventListener('close',()=>{loads.cancel(); d.remove(); if (dialog===d) dialog=null;},{once:true});
     document.body.append(d);
     home();
