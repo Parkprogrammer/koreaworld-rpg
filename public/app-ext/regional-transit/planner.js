@@ -1,4 +1,4 @@
-import { boardEntry, nextOrigin, serviceFor } from './planner-time.js';
+import { boardEntry, latestOrigin, nextOrigin, originEstimated, serviceFor } from './planner-time.js';
 import { createWalkIndex } from './planner-walk.js';
 
 export const CHANGE_MINUTES = 2;
@@ -36,12 +36,38 @@ function empty(status) {
   return { status, legs: [], arrive: null, estimated: false };
 }
 
-function itinerary(label) {
+// A forward scan boards the first feasible bus. With only a few departures
+// per day this can strand a rider for hours at a rural interchange. Once
+// arrival is known, walk back over this one itinerary and delay each feeder
+// as much as its connection permits. Preserve every platform, number of
+// changes, walk duration and final arrival. No second graph search.
+function delayFeeders(legs, services, query) {
+  for (let i = legs.length - 1; i > 0;) {
+    const onward = legs[i--];
+    const walk = legs[i].type === 'walk' ? legs[i--] : null;
+    const feeder = legs[i];
+    const service = services[feeder.route];
+    const deadline = onward.depart - CHANGE_MINUTES - (walk ? walk.arrive - walk.depart : 0);
+    const origin = latestOrigin(service, feeder.end, deadline, query);
+    const delay = origin + service.elapsed[feeder.end] - feeder.arrive;
+    if (delay <= 0) continue;
+    feeder.depart += delay;
+    feeder.arrive += delay;
+    feeder.estimated = originEstimated(service, origin) || service.travelEstimated;
+    if (walk) {
+      walk.depart += delay;
+      walk.arrive += delay;
+    }
+  }
+}
+
+function itinerary(label, services, query) {
   if (!label) return empty('unreachable');
   if (!Number.isFinite(label.arrive)) return empty('ended');
   const legs = [];
   for (let p = label; p.leg; p = p.previous) legs.push(p.leg);
   legs.reverse();
+  delayFeeders(legs, services, query);
   return { status: 'ok', legs, arrive: label.arrive, estimated: legs.some(leg => leg.estimated) };
 }
 
@@ -68,7 +94,7 @@ function markRoutes(frontier, index) {
 // Earliest arrival by number of rides. A route variant shares one offset
 // vector across departures, so a later run cannot overtake an earlier one.
 // Retain a single active run as we sweep each marked route in stop order.
-function rideRound(pack, services, index, frontier, best, target, change) {
+function rideRound(pack, services, index, frontier, best, target, change, query) {
   const improved = new Map();
   for (const [route, first] of markRoutes(frontier, index)) {
     const sequence = pack.routes[route].stops;
@@ -86,7 +112,7 @@ function rideRound(pack, services, index, frontier, best, target, change) {
             label.leg = {
               type: 'bus', route, start, end, from: sequence[start], to,
               depart: origin + elapsed[start], arrive,
-              estimated: (origin < 0 ? service.previousEstimated : service.estimated) || service.travelEstimated
+              estimated: originEstimated(service, origin) || service.travelEstimated
             };
           }
           best.set(to, label);
@@ -97,7 +123,7 @@ function rideRound(pack, services, index, frontier, best, target, change) {
       if (!candidate || end === sequence.length - 1) continue;
       const ready = candidate.arrive + change;
       if (start >= 0 && ready >= origin + elapsed[end]) continue;
-      const run = nextOrigin(service, end, ready);
+      const run = nextOrigin(service, end, ready, query);
       if (start < 0 || run < origin) {
         origin = run;
         start = end;
@@ -154,16 +180,16 @@ export function createPlanner(pack) {
     if (!validStop(from, count) || !validStop(to, count) || !validTime(minute) ||
         !Number.isInteger(maxTransfers) || maxTransfers < 0 || maxTransfers > 4) return empty('invalid');
     const seed = { arrive: Math.ceil(minute) };
-    if (from === to) return itinerary(seed);
+    if (from === to) return itinerary(seed, services, seed.arrive);
     const best = new Map([[from, seed]]);
     let frontier = new Map(best);
     for (let round = 0; frontier.size && round <= maxTransfers; round++) {
-      const improved = rideRound(pack, services, index, frontier, best, to, round ? CHANGE_MINUTES : 0);
+      const improved = rideRound(pack, services, index, frontier, best, to, round ? CHANGE_MINUTES : 0, seed.arrive);
       if (round === maxTransfers || !improved.size) break;
       walk ??= createWalkIndex(stops);
       frontier = interchange(improved, best, to, walk, index);
     }
-    return itinerary(best.get(to));
+    return itinerary(best.get(to), services, seed.arrive);
   }
 
   // Offsets are read-only by convention. Position, not stop ID, identifies a

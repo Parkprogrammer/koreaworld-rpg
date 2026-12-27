@@ -6,8 +6,8 @@ function initialize(worker, pack) {
     positions[i * 2] = pack.stops[i].lat;
     positions[i * 2 + 1] = pack.stops[i].lon;
   }
-  const routes = pack.routes.map(({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated }) =>
-    ({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated }));
+  const routes = pack.routes.map(({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated }) =>
+    ({ stops, kind, departures, offsets, departuresEstimated, offsetsEstimated, previousDepartures, previousEstimated, nextDepartures, nextEstimated }));
   worker.postMessage({ positions, routes }, [positions.buffer]);
 }
 

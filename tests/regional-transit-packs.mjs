@@ -54,7 +54,7 @@ for (const area of catalog.regions) {
     if (osm) assert.match(route.id, /^r\d+$/);
     else {
       assert.ok(route.id.startsWith(scope) && route.id.length > scope.length);
-      assert.ok(route.service.wd.length);
+      assert.ok(route.service.wd?.length || route.service.sat?.length || route.service.sun?.length);
       assert.equal(route.orderEstimated, !!route.service.est?.includes('stops'));
     }
     assert(!routes.has(route.id));

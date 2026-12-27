@@ -50,7 +50,7 @@ function endpoints(pack, board) {
     if (r.departures?.length === 0) continue;
     for (const i of board ? r.stops.slice(0, -1) : r.stops.slice(1)) ids.add(i);
   }
-  return [...ids].map(i => pack.stops[i]);
+  return [...ids].map(i => pack.stops[i]).sort((a, b) => a.lat - b.lat);
 }
 
 const boarding = packs.map(p => endpoints(p, true));
@@ -62,10 +62,17 @@ for (const origin of packs) {
       assert(!expected.get(origin.id).some(link => link.id === destination.id));
       continue;
     }
-    let same = 0, walk = 0;
+    // Sweep sorted latitudes, independent of the runtime spatial hash.
+    // Keep the same distance cutoffs without scanning billions of distant pairs.
+    let same = 0, walk = 0, start = 0;
+    const entries = boarding[i];
     for (const x of exits) {
-      for (const y of boarding[i]) {
-        if (Math.abs(x.lat - y.lat) > .002 || Math.abs(x.lon - y.lon) > .003) continue;
+      while (start < entries.length && x.lat - entries[start].lat > .002) start++;
+      if (start === entries.length) break;
+      for (let j = start; j < entries.length; j++) {
+        const y = entries[j];
+        if (y.lat - x.lat > .002) break;
+        if (Math.abs(x.lon - y.lon) > .003) continue;
         const east = (x.lon - y.lon) * Math.cos((x.lat + y.lat) * Math.PI / 360);
         if (Math.hypot(east, x.lat - y.lat) * 111195 > 180) continue;
         if (origin.id.startsWith('osm-') && destination.id.startsWith('osm-') && x.id === y.id) same++;

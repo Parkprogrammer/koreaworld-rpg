@@ -1,7 +1,8 @@
 // Keep only recent ride details. Challenge progress is cumulative and contains
 // no routes, coordinates or platform arrays beyond the first three line labels.
 const MAX_RIDES = 30;
-const MAX_AREAS = 96;
+// One small summary per area supported by the byte-sized boarding index.
+const MAX_AREAS = 256;
 export const LINE_GOAL = 3;
 export const AREA_GOAL = 5;
 

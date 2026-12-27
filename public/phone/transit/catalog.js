@@ -1,3 +1,5 @@
+import { LOCAL_RADIUS } from './nearby.js';
+
 // The nationwide manifest is small. Keep only one selected service area in memory.
 export function catalog(regions, origin, position) {
   const lat = origin.lat - position.z / origin.kz;
@@ -49,7 +51,7 @@ export function closest(stops, p, filter = () => true, limit = 8) {
 
 // Fetch only tiles whose rectangle intersects the walking radius.
 // Do not deduplicate by name. Opposite platforms often share a sign.
-export async function localBoards(p, load, radius = 1000) {
+export async function localBoards(p, load, radius = LOCAL_RADIUS) {
   const { k } = await load('data/korea-bus-stops.json');
   const jobs = [];
   for (let i = 0; i < k.length; i += 2) {

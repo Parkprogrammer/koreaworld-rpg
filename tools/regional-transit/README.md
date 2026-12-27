@@ -125,19 +125,29 @@ or the service date invalidate the checkpoint. See [transfer links](LINKS.md).
 
 ## 지자체 시간표 / Municipal timetables
 
-OSM 28개 권역에 저장소의 `data/bus/routes` 자료를 이용한 10개 권역을 더한다.
-강릉, 구미, 단양, 고흥, 양평, 충주, 통영, 화순, 정읍과 제주가 대상이다.
-제주는 평일 출발 시각 목록이 있는 360개 노선 변형만 포함한다.
-각 파일의 `sources`에서 자료별 출처와 이용 조건을 확인한다.
-한국 공휴일과 자정을 넘기는 전날 운행도 고려한다.
-첫차와 막차 사이를 운행 횟수로 나눈 시각은 추정치다.
-`nearby.bin`은 승강장과 노선의 연결을 먼저 계산해 주변 노선 검색 시
-전국 자료를 한꺼번에 열지 않게 한다.
+OSM 28개와 [지자체 130개 권역](cities-list.mjs)의 노선 변형 14,721개 중 12,070개는 정류장 순서가 추정이다.
+제주는 평일 시각 목록이 있는 360개만, 밀양의 휴일 노선 12개는 해당일에만 제공한다.
+구미 13번 1310 항목은 [운행 자료](https://www.data.go.kr/data/15179964/fileData.do)와
+[경유지 자료](https://www.data.go.kr/data/15049478/fileData.do)가 달라 제외했다.
+위키백과에서 가공한 강원 노선은 CC BY-SA 4.0, OSM 파생 승강장과 환승 자료는 ODbL 1.0을 유지한다.
+야간에는 21시 이후 검색 시 다음 날 03시 이전 출발편도 연결한다. 운행 횟수로 보간한 시간은 추정이다.
+주변 정류장은 32 km 격자에 2 km 여유를 둔 색인 파일 16개 중 하나만 내려받는다.
 
-Ten additional packs use the existing municipal feeds in `data/bus/routes`.
-Jeju includes only the 360 variants with weekday departure lists. Each pack
-retains its source and license records in `sources`. The game uses the Korean
-holiday calendar and checks overnight departures from the previous day.
-Intermediate departures interpolated from a run count are estimates.
-The precomputed `nearby.bin` index avoids loading every pack to look up
-departures at a nearby shelter.
+The 130 selected municipal feeds supplement 28 OSM packs. Of 14,721 variants,
+12,070 have estimated stop order. See `sources` and `hubSources` in each pack.
+Adapted Wikipedia routes in Gangwon retain CC BY-SA 4.0 and OSM-derived stop
+and interchange data retain ODbL 1.0. See `coverage` for exclusions.
+Jeju includes only the 360 variants with weekday lists. Miryang includes
+12 holiday-only variants. Gumi route 1310 is excluded pending reconciliation
+of the two sources above. Interpolated times are estimates. The game considers
+next-day service before 03:00 for searches starting at 21:00 or later.
+A 2 km margin around the 32 km cells covers the search diameter. The phone
+fetches only one of 16 lookup files, at most 30,227 bytes in this release.
+
+```sh
+node tests/regional-city-hubs.mjs
+node tests/regional-hub-navigation.mjs
+node tests/regional-service-midnight.mjs
+node tests/regional-service-weekend.mjs
+node tests/regional-service-transfers.mjs
+```

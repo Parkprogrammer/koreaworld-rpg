@@ -88,7 +88,7 @@ const labels = {
   stale: '출발 시각이 지났습니다. 다시 검색하세요.',
   preview: '정류장 순서',
   source: '자료 출처',
-  candidate: '이름으로 찾은 환승 후보입니다.',
+  candidate: '이름과 위치로 찾은 환승 후보입니다.',
   find: '검색',
   stops: '남은 정류장',
   historyEmpty: '버스에서 내리면 여행 기록이 남습니다.',

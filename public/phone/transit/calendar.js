@@ -4,11 +4,12 @@ import { dayOf, departures } from '../../traffic-ext/bus-net.js';
 
 export function calendar(date = gameDay(), override = globalThis.__game?.weekday) {
   const noon = Date.parse(date + 'T12:00:00+09:00');
-  if (!Number.isFinite(noon)) throw Error('Invalid service day');
+  if (!Number.isFinite(noon) || new Date(noon).toISOString().slice(0, 10) !== date) throw Error('Invalid service day');
   const pinned = Number.isInteger(override) && override >= 0 && override < 7;
   return {
     date, today: pinned ? override : tableWeekday(noon),
-    yesterday: pinned ? (override + 6) % 7 : tableWeekday(noon - 86400000)
+    yesterday: pinned ? (override + 6) % 7 : tableWeekday(noon - 86400000),
+    tomorrow: pinned ? (override + 1) % 7 : tableWeekday(noon + 86400000)
   };
 }
 
@@ -19,8 +20,21 @@ function minute(value) {
   return 60 * hours + minutes;
 }
 
+// The base regional feed uses wd as the default for missing weekend
+// overrides. A weekend-only feed has no such default. Only the explicitly
+// listed service days can have runs.
+const CLOSED = Object.freeze([]);
+function runList(service, weekday) {
+  if (service.wd != null) return dayOf(service, weekday);
+  if (!Array.isArray(service.sat) && !Array.isArray(service.sun)) throw Error('Missing run list');
+  if (weekday === 0) return service.sun ?? CLOSED;
+  if (weekday === 6) return service.sat ?? CLOSED;
+  return CLOSED;
+}
+
 export function scheduledDay(service, weekday) {
-  const values = dayOf(service, weekday);
+  if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw Error('Invalid weekday');
+  const values = runList(service, weekday);
   if (!Array.isArray(values)) throw Error('Missing run list');
   const tag = service.est || [];
   const inferred = tag.includes('hours') || tag.includes('runs');
@@ -35,16 +49,41 @@ export function scheduledDay(service, weekday) {
   return { departures: values.map(minute), estimated: inferred };
 }
 
-// Yesterday may be a holiday even if today is a normal weekday.
+// Tomorrow's early departures can be connections from today's late runs.
+// Use a 03:00 search boundary for new services, not for 24:xx or later
+// times explicitly assigned to today's timetable. No next morning rollover.
+// The day descriptor remains shared until it actually needs expansion.
+const NIGHT_END = 180;
+function overnight(values) {
+  if (!values?.length) return false;
+  if (typeof values[2] === 'number') return values[2] > 0 && minute(values[0]) < NIGHT_END;
+  return values.some(t => typeof t === 'string' && /^(?:0?[012]):/.test(t));
+}
+
+// Yesterday or tomorrow may be a holiday even if today is a normal weekday.
+// The usual case is a single run list shared across all three days. Keep
+// that identity across the worker boundary instead of tripling its size.
 export function withCalendar(pack, dates = calendar()) {
   const routes = pack.routes.map(route => {
     const { service, ...line } = route;
+    const today = runList(service, dates.today);
+    const yesterday = runList(service, dates.yesterday);
     const current = scheduledDay(service, dates.today);
-    const previous = scheduledDay(service, dates.yesterday);
-    return {
+    const previous = yesterday === today ? current : scheduledDay(service, dates.yesterday);
+    const result = {
       ...line, departures: current.departures, departuresEstimated: current.estimated,
       previousDepartures: previous.departures, previousEstimated: previous.estimated
     };
+    if (dates.tomorrow != null) {
+      const tomorrow = runList(service, dates.tomorrow);
+      if (overnight(tomorrow)) {
+        const next = tomorrow === today ? current
+          : tomorrow === yesterday ? previous : scheduledDay(service, dates.tomorrow);
+        result.nextDepartures = next.departures.filter(t => t < NIGHT_END);
+        result.nextEstimated = next.estimated;
+      }
+    }
+    return result;
   });
   return { ...pack, routes, serviceDate: dates.date, municipal: true };
 }

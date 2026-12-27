@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { attachBoards, boardingIndex, nearbyDepartures } from '../public/phone/transit/nearby.js';
-import { build, compile, signs } from '../tools/regional-transit/nearby.mjs';
+import { attachBoards, boardingIndex, nearbyDepartures, pageFor, pagePath } from '../public/phone/transit/nearby.js';
+import { build, compile, signs, splitPages } from '../tools/regional-transit/nearby.mjs';
 
 const arrayBuffer = buf => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 const sign = { x: -42.5, z: 163.4, name: 'River Lane' };
@@ -47,7 +47,7 @@ try {
   const controller = new AbortController();
   globalThis.fetch = async (url, { signal }) => {
     calls++;
-    assert.equal(url.pathname.endsWith('/phone/transit/nearby.bin'), true);
+    assert.equal(url.pathname.endsWith('/phone/transit/' + pagePath(pageFor(sign)).slice(2)), true);
     if (calls === 1) {
       assert.equal(signal, controller.signal);
       return { ok: true, arrayBuffer: async () => { controller.abort(); return bytes; } };
@@ -69,11 +69,33 @@ try {
 }
 
 const read = file => readFileSync(new URL('../public/' + file, import.meta.url));
-const data = read('phone/transit/nearby.bin');
-assert.deepEqual(data, build());
+// Even a diagonal seam or a negative coordinate must not require a second
+// request. All signs below fit inside a circle centred at a cell corner.
+for (const center of [-32000, 0, 32000]) {
+  const corners = [-700, 700].flatMap(dx => [-700, 700].map(dz =>
+    ({ x: center + dx, z: center + dz, name: 'Boundary' })));
+  const region = { id: 'seam', stops: corners.map(s => ({ name: s.name, shelter: [s.x, s.z] })),
+    routes: [{ stops: [0, 1, 2, 3, 0] }] };
+  const pages = splitPages(compile([region], corners), corners);
+  for (const sign of corners) {
+    const list = corners.map(s => [s, 990]);
+    const result = attachBoards(list, [region], arrayBuffer(pages[pageFor(sign)]));
+    assert(result.every(([s]) => s.boardArea === 'seam'));
+  }
+}
+
+const data = build();
+const pages = splitPages(data, signs());
+for (const [page, expected] of pages.entries()) {
+  const deployed = read('phone/transit/' + pagePath(page).slice(2));
+  assert.deepEqual(deployed, expected);
+  assert.ok(deployed.length <= 38_517, 'Keep each page below the former 38-area file');
+}
 const { regions } = JSON.parse(read('data/regional-transit/index.json'));
 const packs = new Map(regions.map(({ id }) => [id, JSON.parse(read('data/regional-transit/' + id + '.json'))]));
-const indexed = attachBoards(Array.from(signs(), s => [s, 0]), regions, arrayBuffer(data));
+const grouped = pages.map(() => []);
+for (const sign of signs()) grouped[pageFor(sign)].push([sign, 0]);
+const indexed = grouped.flatMap((list, page) => attachBoards(list, regions, arrayBuffer(pages[page])));
 let count = 0;
 for (const [s] of indexed) {
   if (!s.boardArea) continue;

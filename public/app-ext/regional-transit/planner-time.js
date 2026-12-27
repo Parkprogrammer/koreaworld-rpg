@@ -64,41 +64,85 @@ export function serviceFor(route, stops) {
   const elapsed = offsets(route, stops);
   const estimated = route.departures == null || route.departuresEstimated === true;
   const travelEstimated = route.offsets == null || route.offsetsEstimated === true;
-  const previous = route.previousDepartures == null ? times : departures({ departures: route.previousDepartures });
-  return { times, previous, elapsed, estimated, travelEstimated, previousEstimated: route.previousEstimated ?? estimated };
+  const previous = route.previousDepartures == null || route.previousDepartures === route.departures
+    ? times : departures({ departures: route.previousDepartures });
+  const next = route.nextDepartures?.length ? departures({ departures: route.nextDepartures }) : null;
+  return {
+    times, previous, next, elapsed, estimated, travelEstimated,
+    previousEstimated: route.previousEstimated ?? estimated,
+    nextEstimated: route.nextEstimated ?? estimated
+  };
 }
 
-function firstAtLeast(times, value) {
+// Search sorted, local service times in place. Don't allocate expanded
+// cross-day copies of every route when the user opens an area.
+function lowerBound(times, value) {
   let lo = 0, hi = times.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
     if (times[mid] < value) lo = mid + 1;
     else hi = mid;
   }
-  return lo < times.length ? times[lo] : Infinity;
+  return lo;
 }
 
-// Times stay on the query day's axis. For instance 24:15 is 1455. At
-// 00:05 a run that started yesterday can still be caught downstream.
-// Do not silently turn a missed last bus into a wait for tomorrow morning.
-export function nextOrigin(service, index, ready) {
-  const { times, elapsed, previous = times } = service;
-  if (!Number.isFinite(ready)) return Infinity;
+function firstAtLeast(times, value) {
+  if (!times.length || value > times[times.length - 1]) return Infinity;
+  return times[lowerBound(times, value)];
+}
+
+function lastAtMost(times, value) {
+  if (!times.length || value < times[0]) return -Infinity;
+  return times[lowerBound(times, Math.floor(value) + 1) - 1];
+}
+
+// A departure at yesterday's 24:25 is today's +25, just as today's 24:25
+// is +1465. Its sign alone cannot identify its source timetable. When two
+// tables agree on the same minute prefer the documented time.
+export function originEstimated(service, origin) {
+  const { times, previous, next, estimated, previousEstimated, nextEstimated } = service;
+  if (!Number.isFinite(origin)) return estimated;
+  if (estimated === previousEstimated && (!next || estimated === nextEstimated)) return estimated;
+  if (!estimated && firstAtLeast(times, origin) === origin) return false;
+  if (!previousEstimated && firstAtLeast(previous, origin + DAY) === origin + DAY) return false;
+  if (next && !nextEstimated && firstAtLeast(next, origin - DAY) === origin - DAY) return false;
+  return true;
+}
+
+// Keep departures on the query day's axis. The horizon is fixed for the
+// whole journey, so even a chain of transfers cannot wait a day for a bus.
+// Only import the next date's early runs for evening or overnight searches.
+// This symmetric window around midnight avoids offering a 23-hour wait for
+// a missed 00:xx bus. Explicit 24:xx entries remain part of today's table.
+const evening = query => query >= 21 * 60;
+
+export function nextOrigin(service, index, ready, query = ready) {
+  const limit = query + DAY;
+  if (!Number.isFinite(ready) || ready >= limit) return Infinity;
+  const { times, elapsed, previous = times, next } = service;
   const earliest = ready - elapsed[index];
-  const today = firstAtLeast(times, earliest);
-  if (!previous.length || earliest + DAY > previous[previous.length - 1]) return today;
-  return Math.min(today, firstAtLeast(previous, earliest + DAY) - DAY);
+  let origin = Math.min(firstAtLeast(times, earliest), firstAtLeast(previous, earliest + DAY) - DAY);
+  if (next && evening(query) && origin >= DAY) origin = Math.min(origin, firstAtLeast(next, earliest - DAY) + DAY);
+  return origin + elapsed[index] < limit ? origin : Infinity;
+}
+
+export function latestOrigin(service, index, deadline, query) {
+  const { times, elapsed, previous = times, next } = service;
+  const latest = deadline - elapsed[index];
+  let origin = Math.max(lastAtMost(times, latest), lastAtMost(previous, latest + DAY) - DAY);
+  if (next && evening(query) && latest >= DAY) origin = Math.max(origin, lastAtMost(next, latest - DAY) + DAY);
+  return origin;
 }
 
 export function boardEntry(route, index, service, minute) {
-  const { times, elapsed, estimated, travelEstimated } = service;
+  const { elapsed, travelEstimated } = service;
   const origin = nextOrigin(service, index, minute);
   const ended = !Number.isFinite(origin);
+  const last = latestOrigin(service, index, minute + DAY - 1, minute) + elapsed[index];
   return {
     route, index, ended, travelEstimated,
-    estimated: (origin < 0 ? service.previousEstimated : estimated) || (index > 0 && travelEstimated),
+    estimated: originEstimated(service, origin) || (index > 0 && travelEstimated),
     depart: ended ? null : origin + elapsed[index],
-    last: times.length ? times[times.length - 1] + elapsed[index]
-      : !ended && service.previous?.length ? service.previous.at(-1) + elapsed[index] - DAY : null
+    last: last >= 0 ? last : null
   };
 }

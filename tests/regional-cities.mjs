@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { describe, cities, makeCity } from '../tools/regional-transit/cities.mjs';
 import { PASS } from '../scripts/lib/bus-place.mjs';
 import { clean } from '../scripts/bus/lib.mjs';
@@ -7,13 +8,29 @@ import { clean } from '../scripts/bus/lib.mjs';
 const read = path => JSON.parse(readFileSync(new URL('../' + path, import.meta.url), 'utf8'));
 const folder = 'public/data/regional-transit/';
 const manifest = read(folder + 'index.json');
+const directory = readFileSync(new URL('../' + folder + 'index.json', import.meta.url));
+assert.ok(directory.byteLength <= 65536 && gzipSync(directory).length <= 12288, 'Area directory grew beyond its mobile budget');
 const areaNames = new Set(manifest.regions.map(r => r.name));
 assert.equal(areaNames.size, manifest.regions.length);
+assert.deepEqual(manifest.regions.filter(r => r.id.startsWith('kr-')).map(r => r.name),
+  cities.map(([, , name]) => name));
+assert.ok(manifest.regions.length <= 256);
+for (const place of ['강원 고성', '경남 고성', '인제', '청양', '곡성', '완도', '신안', '봉화', '영양']) {
+  assert(areaNames.has(place), place);
+}
+const exclusions = {
+  gumi: { conflictingService: 1 },
+  gimcheon: { passThroughOrigin: 5 }, goyang: { passThroughOrigin: 1 },
+  gochang: { noPassengerSection: 1 }, jangseong: { noPassengerSection: 1 }
+};
 let lists = 0, estimates = 0, byCount = 0, explicitOrder = 0, variantCount = 0;
 for (const [region, slug, name] of cities) {
   const id = 'kr-' + region + '-' + slug;
+  const scope = slug === 'goseong' ? 'goseong-' + region : slug;
   const city = read('data/bus/routes/' + region + '/' + slug + '.json');
   const pack = read(folder + id + '.json');
+  const packed = readFileSync(new URL('../' + folder + id + '.json', import.meta.url));
+  assert.ok(packed.byteLength <= 650000 && gzipSync(packed).length <= 131072, 'Oversized area ' + name);
   assert.equal(pack.name, name);
   const { links, ...area } = manifest.regions.find(a => a.id === id);
   assert.deepEqual(area, describe(pack));
@@ -22,15 +39,26 @@ for (const [region, slug, name] of cities) {
   // Road matching can move only the game shelter, never a feed coordinate.
   for (const stop of pack.stops) delete stop.shelter;
   assert.deepEqual(pack, makeCity(region, slug, name, city));
-  const retained = city.routes.filter(r => slug !== 'jeju' || typeof r.wd[2] !== 'number');
+  const retained = city.routes.filter(r => {
+    if (slug === 'jeju') return typeof r.wd[2] !== 'number';
+    if (slug === 'gumi') return r.id !== '1310';
+    if (!exclusions[slug]) return true;
+    const calls = r.stops.map(i => city.stops[i]);
+    if (PASS.test(calls[0][1])) return false;
+    return calls.some(s => !PASS.test(s[1]) && s !== calls[0]);
+  });
   assert.equal(pack.routes.length, retained.length);
   if (slug === 'jeju') {
     assert.equal(pack.coverage.sourceRoutes, city.routes.length);
     assert.equal(pack.coverage.selection, 'weekday-lists');
+  } else if (exclusions[slug]) {
+    assert.deepEqual(pack.coverage, { sourceRoutes: city.routes.length, excluded: exclusions[slug] });
+  } else {
+    assert.equal(pack.coverage, undefined);
   }
   for (const [i, r] of retained.entries()) {
     const actual = pack.routes[i];
-    assert.equal(actual.id, slug + '-' + r.id);
+    assert.equal(actual.id, scope + '-' + r.id);
     assert.equal(actual.name, clean(r.no));
     for (const field of ['wd', 'sat', 'sun', 'est']) {
       assert.deepEqual(actual.service[field], r[field]);
@@ -41,19 +69,19 @@ for (const [region, slug, name] of cities) {
     assert.equal(actual.stops.length, sequence.length);
     for (const [j, [code, label, lat, lon]] of sequence.entries()) {
       const stop = pack.stops[actual.stops[j]];
-      assert.equal(stop.id, slug + '-' + code);
+      assert.equal(stop.id, scope + '-' + code);
       assert.equal(stop.name, clean(label));
       assert.equal(stop.lat, lat);
       assert.equal(stop.lon, lon);
     }
     if (r.turn != null && !PASS.test(city.stops[r.stops[r.turn]][1])) {
       const terminal = city.stops[r.stops[r.turn]];
-      assert.equal(pack.stops[actual.stops[actual.turn]].id, slug + '-' + terminal[0]);
+      assert.equal(pack.stops[actual.stops[actual.turn]].id, scope + '-' + terminal[0]);
     }
     assert.equal(actual.orderEstimated, !!r.est?.includes('stops'));
     if (!actual.orderEstimated) explicitOrder++;
     if (r.est?.some(e => e === 'hours' || e === 'runs')) estimates++;
-    else if (typeof r.wd[2] === 'number') byCount++;
+    else if (typeof (r.wd ?? r.sun ?? r.sat)[2] === 'number') byCount++;
     else lists++;
     variantCount++;
   }
@@ -68,5 +96,6 @@ const bake = changes => makeCity('r', 's', 'Example', { ...sample, ...changes })
 assert.throws(() => bake({ sources: [] }), /attribution/);
 assert.throws(() => bake({ routes: [{ ...sample.routes[0], wd: ['06:70'] }] }), /time/);
 assert.throws(() => bake({ routes: [{ ...sample.routes[0], wd: ['06:10', '08:20', -1] }] }), /count/);
+assert.throws(() => bake({ routes: [{ ...sample.routes[0], wd: null, sun: null }] }), /service/);
 assert.deepEqual(bake({}).routes[0].service.sun, sample.routes[0].sun);
 console.log('PASS municipal feeds', { areas: cities.length, variantCount, lists, byCount, estimates, explicitOrder });

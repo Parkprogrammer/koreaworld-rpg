@@ -47,7 +47,7 @@ export function screens(ui, state, actions) {
     const from = stop(origin);
     const dest = state.screen === 'destination';
     const view = areaView(pack, dest ? state.targetArea : state.originArea);
-    const hits = findStops(view, dest ? from : P, state.query, nm, match, state.filter);
+    const hits = findStops(view, dest ? from : P, state.query, nm, match, state.filter, dest ? 'exit' : 'board', actions.minute());
     const filters = ['all','rail','coach','port'].map(key => btn(t(key === 'rail' ? 'station' : key), () => {
       state.filter = key === 'all' ? '' : key;
       redraw();

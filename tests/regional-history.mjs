@@ -75,11 +75,13 @@ assert(!history(ui, pack).includes('<script>'));
 assert.equal(readChallenges({ version: 9, areas: saved.areas }).areas.size, 0);
 
 let heavy;
-for (let i = 0; i < 150; i++) {
+for (let i = 0; i < 300; i++) {
   const other = { ...pack, name: 'R' + i, routes: [{ name: '2' }] };
   heavy = record(heavy, other, leg, midnight + i);
 }
-assert(heavy.areas.length <= 96);
+assert.equal(heavy.areas.length, 256);
+assert.equal(readChallenges(reload(heavy)).areas.get('R157').lines[0], '2');
+assert(JSON.stringify(heavy).length < 20000);
 assert.equal(heavy.trips.length, 30);
-assert.equal(heavy.trips[0].region, 'R149');
+assert.equal(heavy.trips[0].region, 'R299');
 console.log('PASS regional history, legacy migration, separate areas, KST dates, durable goals, bounded save');

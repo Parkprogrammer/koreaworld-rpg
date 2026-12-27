@@ -1,14 +1,14 @@
 // Run after shelter matching, then verify the checked-in lookup with --check.
 // Input tiles and stops come from OSM contributors via Overture and Geofabrik.
 // This derived index is distributed under ODbL 1.0 like the source packs.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FORMAT, HEADER, STRIDE, lookupKey, signIdentity } from '../../public/phone/transit/nearby.js';
+import { FORMAT, HEADER, STRIDE, lookupKey, signIdentity, LOCAL_RADIUS, PAGE_COUNT, pageFor, pagePath } from '../../public/phone/transit/nearby.js';
 
 const root = new URL('../../public/', import.meta.url);
-const output = new URL('phone/transit/nearby.bin', root);
+const folder = new URL('phone/transit/', root);
 const json = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
 
 export function* signs() {
@@ -84,13 +84,44 @@ export function build() {
   return compile(packs, signs());
 }
 
+// Reject ambiguous keys nationwide before partitioning. Two signs in
+// the same search circle can be up to twice its radius apart.
+export function splitPages(bytes, tiles) {
+  const keys = new Map();
+  for (const s of tiles) {
+    const id = signIdentity(s);
+    if (id) keys.set(lookupKey(id), s);
+  }
+  const chunks = Array.from({ length: PAGE_COUNT }, () => []);
+  const extent = 2 * LOCAL_RADIUS;
+  for (let i = HEADER; i < bytes.length; i += STRIDE) {
+    const { x, z } = keys.get(bytes.readUInt32LE(i));
+    const targets = new Set();
+    for (const dx of [-extent, extent]) {
+      for (const dz of [-extent, extent]) targets.add(pageFor({ x: x + dx, z: z + dz }));
+    }
+    for (const page of targets) chunks[page].push(bytes.subarray(i, i + STRIDE));
+  }
+  return chunks.map(rows => {
+    const header = Buffer.from(bytes.subarray(0, HEADER));
+    header.writeUInt32LE(rows.length, 4);
+    return Buffer.concat([header, ...rows]);
+  });
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const bytes = build();
   if (!bytes.readUInt32LE(4)) throw Error('No usable bus shelters');
-  if (process.argv.includes('--check')) {
-    if (!bytes.equals(readFileSync(output))) throw Error('Stale shelter lookup. Run node tools/regional-transit/nearby.mjs');
-  } else {
-    writeFileSync(output, bytes);
+  const pages = splitPages(bytes, signs());
+  const check = process.argv.includes('--check');
+  if (!check) mkdirSync(new URL('./boards/', folder), { recursive: true });
+  for (const [i, data] of pages.entries()) {
+    const output = new URL(pagePath(i), folder);
+    if (!check) writeFileSync(output, data);
+    else if (!data.equals(readFileSync(output))) throw Error('Stale bus stop index: ' + output.pathname);
   }
-  console.log({ platforms: bytes.readUInt32LE(4), bytes: bytes.length, gzip: gzipSync(bytes).length });
+  console.log({
+    platforms: bytes.readUInt32LE(4), full: bytes.length, pages: pages.length,
+    peak: Math.max(...pages.map(b => b.length)), peakGzip: Math.max(...pages.map(b => gzipSync(b).length))
+  });
 }

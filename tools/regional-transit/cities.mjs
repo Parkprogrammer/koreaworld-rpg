@@ -6,24 +6,14 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PASS } from '../../scripts/lib/bus-place.mjs';
 import { clean } from '../../scripts/bus/lib.mjs';
+import { cities } from './cities-list.mjs';
+import { attachCityHubs } from './city-hubs.mjs';
+export { cities };
 
 const base = new URL('../../public/data/regional-transit/', import.meta.url);
 const feeds = new URL('../../data/bus/routes/', import.meta.url);
 const read = url => JSON.parse(readFileSync(url, 'utf8'));
 const encode = obj => JSON.stringify(obj) + '\n';
-
-export const cities = [
-  ['chungcheong', 'chungju', '충주'],
-  ['chungcheong', 'danyang', '단양'],
-  ['gangwon', 'gangneung', '강릉'],
-  ['gyeongbuk', 'gumi', '구미'],
-  ['gyeonggi-south', 'yangpyeong', '양평'],
-  ['gyeongnam', 'tongyeong', '통영'],
-  ['jeju', 'jeju', '제주'],
-  ['jeolla', 'goheung', '고흥'],
-  ['jeolla', 'hwasun', '화순'],
-  ['jeolla', 'jeongeup', '정읍']
-];
 
 function schedule(day) {
   if (!Array.isArray(day) || !day.length) throw Error('Missing daily service');
@@ -46,10 +36,30 @@ export function makeCity(region, slug, name, input = read(new URL(region + '/' +
   const osm = input.sources.some(s => /ODbL/.test(s.license));
   const source = 'data.go.kr / ' + slug + (osm ? ', OpenStreetMap contributors (ODbL 1.0)' : '');
   const stops = [], used = new Map(), routes = [];
+  const scope = slug === 'goseong' ? slug + '-' + region : slug;
+  const excluded = {};
+  function skip(reason) { excluded[reason] = (excluded[reason] || 0) + 1; }
   for (const r of input.routes) {
+    // Gumi's two source tables disagree about route 1310 (weekday midnight
+    // vs daytime only). Revisit when the published run list changes.
+    if (slug === 'gumi' && r.id === '1310' && r.wd?.join() === '00:00,00:00,1') {
+      skip('conflictingService');
+      continue;
+    }
     // The whole island does not fit the mobile area budget. Keep complete
     // departure lists instead of selecting arbitrary geographic fragments.
     if (slug === 'jeju' && typeof r.wd[2] === 'number') continue;
+    // A timetable attached to a non-boarding departure cannot be shifted
+    // to the first passenger stop without an observed running time.
+    if (['gimcheon', 'goyang'].includes(slug) && PASS.test(input.stops[r.stops[0]][1])) {
+      skip('passThroughOrigin');
+      continue;
+    }
+    if (['gochang', 'jangseong'].includes(slug)
+        && new Set(r.stops.filter(i => !PASS.test(input.stops[i][1]))).size < 2) {
+      skip('noPassengerSection');
+      continue;
+    }
     const sequence = [];
     let turn;
     for (const [position, i] of r.stops.entries()) {
@@ -58,27 +68,33 @@ export function makeCity(region, slug, name, input = read(new URL(region + '/' +
         if (position === 0) throw Error('Departure from a pass-through point');
         continue;
       }
-      if (position === r.turn) turn = sequence.length;
       if (!used.has(i)) {
         used.set(i, stops.length);
-        stops.push({ id: slug + '-' + code, name: clean(label), lat, lon });
+        stops.push({ id: scope + '-' + code, name: clean(label), lat, lon });
       }
       if (sequence.at(-1) !== used.get(i)) sequence.push(used.get(i));
+      if (position === r.turn) turn = sequence.length - 1;
     }
     if (sequence.length < 2) throw Error('No boardable section for ' + r.id);
-    const service = { wd: schedule(r.wd) };
+    // Preserve missing weekdays on holiday-only services.
+    if (r.wd == null && !r.sat && !r.sun) throw Error('Missing daily service');
+    const service = r.wd == null ? {} : { wd: schedule(r.wd) };
     for (const day of ['sat', 'sun']) if (r[day]) service[day] = schedule(r[day]);
     if (r.est?.length) service.est = r.est;
     // A return journey can finish where it started. It is a loop only
     // when the source explicitly describes it as a circulating service.
     routes.push({
-      id: slug + '-' + r.id, name: clean(r.no),
+      id: scope + '-' + r.id, name: clean(r.no),
       kind: r.kind === 'city' ? 'bus' : r.kind, direction: r.kind === 'loop' ? 'loop' : 'unknown',
       stops: sequence, ...(turn == null ? {} : { turn }), orderEstimated: !!r.est?.includes('stops'), service
     });
   }
   const pack = { id, name, source, sources: input.sources, stops, routes, hubs: [] };
-  if (routes.length !== input.routes.length) pack.coverage = { sourceRoutes: input.routes.length, selection: 'weekday-lists' };
+  attachCityHubs(pack);
+  if (!routes.length) throw Error('No passenger routes in ' + id);
+  if (routes.length !== input.routes.length) {
+    pack.coverage = { sourceRoutes: input.routes.length, ...(slug === 'jeju' ? { selection: 'weekday-lists' } : { excluded }) };
+  }
   if (Buffer.byteLength(encode(pack)) > 650000) throw Error('Area exceeds budget: ' + id + ' ' + Buffer.byteLength(encode(pack)));
   return pack;
 }

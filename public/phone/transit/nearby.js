@@ -61,12 +61,24 @@ export function attachBoards(local, regions, bytes) {
   });
 }
 
+// One page covers the nearest sign and others in walking range.
+// Adjacent cells share their boundary signs.
+export const LOCAL_RADIUS = 1000;
+export const PAGE_COUNT = 16;
+export function pageFor({ x, z }) {
+  return (Math.floor(x / 32000) & 3) + 4 * (Math.floor(z / 32000) & 3);
+}
+
+export function pagePath(page) {
+  return './boards/' + page.toString(16) + '.bin';
+}
+
 // Optional index. Offline, cancelled and old clients keep sign navigation.
 // Drop the buffer before returning and rely on the browser's versioned cache.
 export async function nearbyDepartures(local, regions, signal) {
   if (!local.length || !regions.length || signal?.aborted) return local;
   try {
-    const response = await fetch(new URL('./nearby.bin', import.meta.url), { signal });
+    const response = await fetch(new URL(pagePath(pageFor(local[0][0])), import.meta.url), { signal });
     if (!response.ok || signal?.aborted) return local;
     const bytes = await response.arrayBuffer();
     return signal?.aborted ? local : attachBoards(local, regions, bytes);
