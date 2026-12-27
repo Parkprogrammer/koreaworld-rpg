@@ -23,7 +23,7 @@ export function loadSeoulBootData(boot) {
       setSeoulHeroLandmarks(j.heroLandmarks); setTodPresets(j.todPresets); setHanBridgeNames(j.hanBridgeNames);
     }),
     getJ(HAN_RIVER_URL).then(setHanRiverData),
-    Promise.all([CHEONGGYE_URL, 'data/seongbukcheon.json'].map(u => getJ(assetUrl(u)))).then(d => setCheonggyeData(...d)).catch(e => console.warn(e)),
+    Promise.all([getJ(assetUrl(CHEONGGYE_URL)), getJ(assetUrl('data/seongbukcheon.json'))]).then(d => setCheonggyeData(...d)).catch(e => console.warn(e)),
     getJ(SEOUL_DISTRICT_BOUNDARIES_URL).then(setSeoulDistrictBoundaries).catch(e => console.warn(e)),
   ]);
 }
