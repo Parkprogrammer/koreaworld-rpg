@@ -90,13 +90,18 @@ for (const m of list) {
     const l = Math.hypot(bx - ax, bz - az);
     const [ux, uz] = [(bx - ax) / l, (bz - az) / l];
     for (let t = 0; t <= l; t += 1) {
-      const [x, z] = [ax + ux * t, az + uz * t];
-      const road = [...roadsRound(x, z, 1)].sort((a, b) => a.d - b.d)[0];
+      const [x0, z0] = [ax + ux * t, az + uz * t];
+      const road = [...roadsRound(x0, z0, 1)].sort((a, b) => a.d - b.d)[0];
       if (!road) continue; // the straight line leaves a bend
+      // the line is written in whole metres: measure from the middle of the street itself
+      const [rx, rz] = [road.bx - road.ax, road.bz - road.az];
+      const f = Math.max(0, Math.min(1, ((x0 - road.ax) * rx + (z0 - road.az) * rz) / (rx * rx + rz * rz || 1)));
+      const [x, z] = [road.ax + rx * f, road.az + rz * f];
+      const rl = Math.hypot(rx, rz) || 1;
       let free = 0;
       let widest = 0;
       for (let s = -road.half; s <= road.half; s += .1) {
-        const [px, pz] = [x - uz * s, z + ux * s];
+        const [px, pz] = [x - rz / rl * s, z + rx / rl * s];
         free = m.pitches.some(p => Math.abs(p.x - px) < 2 && Math.abs(p.z - pz) < 2 && covers(p, px, pz)) ? 0 : free + .1;
         widest = Math.max(widest, free);
       }
@@ -105,5 +110,5 @@ for (const m of list) {
     }
   }
 }
-assert(narrow / lanes < .002, `${narrow} of ${lanes} places on closed streets are narrower than ${LANE} m`);
+assert.equal(narrow, 0, `${narrow} of ${lanes} places on closed streets are narrower than ${LANE} m`);
 console.log(`[PASS] five-day market places: ${list.length} markets, ${stalls} pitches, ${markets.list.reduce((n, m) => n + m.lorries.length, 0)} lorry places clear of buildings, main roads and shelters; ${lanes} m of closed streets keep a lane of ${LANE} m (${narrow} narrower); ${near} in their own town by the nearest town point`);
