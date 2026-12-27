@@ -1,6 +1,7 @@
 // The baked retreats against their lists and the map of the game: every piece on free, dry ground, none on another, nothing without a source, the file up to date.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { bake } from '../scripts/bake-retreats.mjs';
 import { clear } from '../scripts/lib/country/ground.mjs';
 import { lcAt } from '../scripts/lib/korea-landcover.mjs';
@@ -14,7 +15,7 @@ assert.deepEqual(file.places, JSON.parse(JSON.stringify(bake().places)), 'run no
 assert(read('public/data/country/retreats.json').length < 80000, 'the list stays small: it is read by everybody who leaves Seoul');
 
 // lists: inside the country, a source in every row, no place twice
-const lists = Object.fromEntries(['forests', 'camps', 'springs', 'groves'].map(n => [n, readCsv(new URL(`../data/retreats/${n}.csv`, import.meta.url).pathname)]));
+const lists = Object.fromEntries(['forests', 'camps', 'springs', 'groves'].map(n => [n, readCsv(fileURLToPath(new URL(`../data/retreats/${n}.csv`, import.meta.url)))]));
 for (const [name, rows] of Object.entries(lists)) {
   assert.equal(new Set(rows.map(r => r.name)).size, rows.length, `${name}: a name twice`);
   for (const r of rows) {
