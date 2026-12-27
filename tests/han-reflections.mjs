@@ -7,7 +7,7 @@ import { tSeoulNight, fountainOn, setHanRiverData, setHanWaterShader } from '../
 import { buildHanRiverSystem } from '../src/han-river-build.js';
 import { decodeTerrainTile } from '../src/chunk-format.js';
 import { sampleTri } from '../src/streamer.js';
-import { HAN_BRIDGE_PROFILES, deckYAt } from '../src/han-geo.js';
+import { HAN_BRIDGE_PROFILES, deckYAt, offsetAt } from '../src/han-geo.js';
 import { pierStations } from '../public/app-ext/han-parts.js';
 import { hanWater, range, island } from '../scripts/patches/han-water.mjs';
 import { lakeRipples, ripples, riverRipples } from '../scripts/patches/water-ripples.mjs';
@@ -139,6 +139,23 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
   assert.ok(heights.size>=3,'flat soffit '+[...heights]);
   // Mapo uses its own measured deck and groups the thin posts by station.
   const mapo=HAN_BRIDGE_PROFILES[8];
+  // Probe the rendered surface, independently of collision and the railing batch.
+  // A continuous slab under the median would still pass a count of nearby posts.
+  const down = new Raycaster(new Vector3(), new Vector3(0,-1,0), 0, 2);
+  for (const s of [302.5, 677.5, 1022.5]) {
+    const centre = offsetAt(mapo.curve,s), grade = deckYAt(mapo.decks[0],s);
+    const surface = lateral => {
+      const t = centre + lateral;
+      down.ray.origin.set(mapo.x1 + s*mapo.ux - t*mapo.uz, grade + 1,
+                          mapo.z1 + s*mapo.uz + t*mapo.ux);
+      return down.intersectObject(concrete,false)[0];
+    };
+    for (const lane of [-12,12]) {
+      const hit = surface(lane);
+      assert.ok(hit && Math.abs(hit.point.y-grade)<.06, 'Mapo deck at '+[s,lane]);
+    }
+    assert.equal(surface(0),undefined,'Mapo open median at '+s);
+  }
   for(const s of [300,675,1020]){
     const x=mapo.x1+s*mapo.ux,z=mapo.z1+s*mapo.uz;
     han.nearAt(x,z);
