@@ -492,7 +492,10 @@ const PATTERN = {
   varsity: 'k = sleeve > .5 ? 1. : 0.; ink = vec3(.86, .79, .62); if (sleeve > .5 && at.y > uCuff - .035) { ink = mix(vec3(.86, .79, .62), diffuseColor.rgb, step(.5, fract(at.y * 80.))); } vec2 c = vec2(at.x - .078, down - .165); float b = abs(c.x) + abs(c.y) * .74; if (sleeve < .5 && b < .032) { k = 1.; ink = mix(vec3(.94, .86, .68), vec3(.55, .10, .04), step(b, .021)); }',
   track: 'k = max(step(abs(down - .165), .020), step(abs(down - .200), .005)) * (1. - sleeve); if (sleeve > .5) k = max(step(abs(at.x - .010), .006), step(abs(at.x + .010), .006)); ink = vec3(.90, .84, .74);',
   herringbone: 'float turn = abs(fract(at.x / .036) - .5) * .036; k = LINE(at.y + turn * 1.3, .0052, .0026, aa.y + aa.x); ink = STEP(.09); lit = 1.;',
+  // blotches of small squares in four shades of the cloth's own colour: work clothes for the field. A generic print, no army's own (camo below is the same)
+  camo: 'vec2 g = floor(at / .008), q = g / 7., f = fract(q), i = floor(q); f = f * f * (3. - 2. * f); float v = mix(mix(DOT(i), DOT(i + vec2(1., 0.)), f.x), mix(DOT(i + vec2(0., 1.)), DOT(i + 1.), f.x), f.y) + (DOT(g + 91.) - .5) * .16 * smoothstep(.016, .005, max(aa.x, aa.y)); k = 1.; lit = 1.; ink = diffuseColor.rgb * (v < .32 ? vec3(.30, .30, .32) : v < .52 ? vec3(1.) : v < .70 ? vec3(1.9, 1.75, 1.6) : vec3(.95, .68, .52));',
 };
+const camo = (x, y) => { const dot = (a, b) => { const h = sin(a * 12.9898 + b * 78.233) * 4375.5453; return h - floor(h); }, a = x / .056, b = y / .056, i = floor(a), j = floor(b), e = q => q * q * (3 - 2 * q), u = e(a - i), w = e(b - j), v = mix(mix(dot(i, j), dot(i + 1, j), u), mix(dot(i, j + 1), dot(i + 1, j + 1), u), w); return v < .32 ? [.30, .30, .32] : v < .52 ? [1, 1, 1] : v < .7 ? [1.9, 1.75, 1.6] : [.95, .68, .52]; };
 export const PATTERNS = Object.keys(PATTERN);          // the crowd counts them from 1, so add new ones at the end
 
 // Where every point of a garment lies in its pattern: four numbers for `at` (body, then sleeve), and `on`, above zero on the sleeves.
@@ -536,6 +539,7 @@ export function patternPoints(s, position, uv = null, panels = null, index = nul
 }
 const inked = code => `
 #define LINE(x, every, w, px) mix(clamp(((w) + (px)) * .5 - abs(fract((x) / (every)) - .5) * (every), 0., min(w, px)) / (px), (w) / (every), smoothstep(.35, .8, (px) / (every)))
+#define DOT(c) fract(sin(dot(c, vec2(12.9898, 78.233))) * 4375.5453)
 #define STEP(x) pow(max(sqrt(diffuseColor.rgb) + (ground > .20 ? -(x) : (x)), .02), vec3(2.))
 { float sleeve = step(0., vPatOn), down = vPat.y, k = 0., lit = mix(1., vColor.g, .8), ground = dot(uTint, vec3(.12, .42, .04)); vec2 at = sleeve > .5 ? vPat.zw : vPat.xy, aa = clamp(sleeve > .5 ? fwidth(vPat.zw) : fwidth(vPat.xy), vec2(1e-5), vec2(.1)); vec3 ink = vec3(0.); ${code} diffuseColor.rgb = mix(diffuseColor.rgb, ink * lit, clamp(k, 0., 1.)); }\n#include <normal_fragment_begin>`;
 // For the crowd, where one material holds everybody: the pattern is a number among the settings of a person.
@@ -547,6 +551,7 @@ export function patternTone(name, [x, y, u, v], on, cuff, c, shade = 1) {
   else if (name === 'argyle') { const a = x * 9, b = (y - .22) * 6.2; if (!sleeve && abs(b) < 1) { k = abs(fract(a) - .5) + abs(fract(b) - .5) < .46 ? .85 : 0; ink = b < 0 ? [.04, .086, .125] : [.94, .87, .73]; } }
   else if (name === 'varsity') { ink = [.86, .79, .62]; if (sleeve) k = v > cuff - .035 ? .5 : 1; else { const b = abs(x - .078) + abs(y - .165) * .74; if (b < .032) { k = 1; ink = b < .021 ? [.55, .10, .04] : [.94, .86, .68]; } } }
   else if (name === 'track') { ink = [.90, .84, .74]; k = sleeve ? (abs(u) < .024 ? .5 : 0) : abs(y - .165) < .02 || abs(y - .2) < .005 ? 1 : 0; }
+  else if (name === 'camo') { const m = sleeve ? camo(u, v) : camo(x, y); return c.map((q, i) => q * m[i]); }
   return c.map((q, i) => q + (ink[i] * lit - q) * k);
 }
 function dye(THREE, s, mesh, name) {

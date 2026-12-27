@@ -48,7 +48,7 @@ export function homeOf(id, known) {
 
 // ---- what somebody does on the spot, in the one number the server passes on untouched (`speed`, below zero) ----
 // Append only: the number of a movement is what other players receive.
-export const DOES = ['', 'eat', 'sip', 'cup', 'type', 'sing', 'gamepad', 'sleep', 'on_stretcher', 'hands_lap', 'book', 'guitar', 'stir', 'sort', 'scrub', 'wash_face', 'wash_hair', 'pour', 'pat', 'v_sign', 'phone', 'listen', 'think', 'photo', 'table', 'counter', 'drink'];
+export const DOES = ['', 'eat', 'sip', 'cup', 'type', 'sing', 'gamepad', 'sleep', 'on_stretcher', 'hands_lap', 'book', 'guitar', 'stir', 'sort', 'scrub', 'wash_face', 'wash_hair', 'pour', 'pat', 'v_sign', 'phone', 'listen', 'think', 'photo', 'table', 'counter', 'drink', 'compress'];
 const STEP = 1e-5, D = 64, H = 200;
 const POSE = { stand: 0, sit: 1, lie: 2 };
 /** a: { sit, lie, do, dish } -> a number below zero, or 0 when there is nothing to tell */
