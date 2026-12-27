@@ -42,6 +42,7 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Regional passenger train times and station list (`data/transit/regional-trains.json`, `public/data/regional-trains.json`, `public/data/small-stations.json`, `public/korea/tt_*.json`): Korail timetable via Mikołaj Kuranowski's GTFS feed
   (https://github.com/MKuranowski/KorailGTFS) and korean-train-stats (https://github.com/Bttlbmb/korean-train-stats), CC BY 4.0, reduced and re-cut into tiles. The routes follow
   OpenStreetMap tracks (`data/transit/korea-rail-tracks.json`, (c) OpenStreetMap contributors, ODbL-1.0).
+- Water works, sewage works, concrete plants and rice mills outside Seoul (`public/data/country/works.json`): names and rough places from the national bus stops (Korea Transportation Safety Authority, data.go.kr, no restriction on use) and OpenStreetMap via Overture Maps (ODbL-1.0); the ground beside a stop from OpenStreetMap and V-World building tiles and ESA WorldCover 2021 (CC BY 4.0). Which yard or building it is, is estimated
 - Bus terminal list (`data/bus/terminals/upstream.tsv`, `public/data/bus-terminals/`): places and names (c) OpenStreetMap contributors (ODbL-1.0), taken from
   [iseohyun/transit](https://github.com/iseohyun/transit) `countries/kr/bus/terminals.json` at commit `7e18f771f700eee5c8331ecd2150be90a9c7b597` (OSM extract of 2026-12-17).
   Express and intercity terminal ids in that file come from the Ministry of Land, Infrastructure and Transport TAGO bus information (KOGL Type 1).
