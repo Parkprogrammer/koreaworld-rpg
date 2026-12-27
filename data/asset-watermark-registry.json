@@ -15198,28 +15198,28 @@
     {
       "path": "models/heroes/cheongju-culture-factory.glb",
       "watermarkId": "models/heroes/cheongju-culture-factory.glb",
-      "sha256": "5bc26b1ad82ce15e81c6d5f254730a056c1ebf7619f71d1badd7b9de0dc9a599",
-      "bytes": 333744,
+      "sha256": "339f25e311b6aa9f7321755e2356541991aea8870f6200b7b8d5b840ae7982bf",
+      "bytes": 630032,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 985,
-      "matchedBits": 916,
-      "matchRate": 0.929949,
-      "zScore": 26.9877,
-      "tris": 6806,
+      "geomBits": 2703,
+      "matchedBits": 2673,
+      "matchRate": 0.988901,
+      "zScore": 50.8363,
+      "tris": 13832,
       "quantTransforms": [
         {
           "s": [
-            0.005,
-            0.005,
-            0.005
+            0.002575609621197048,
+            0.002575609621197048,
+            0.002575609621197048
           ],
           "t": [
-            0,
-            0,
-            0
+            2.795001983642578,
+            13.5,
+            0.4225006103515625
           ]
         }
       ]
@@ -37202,17 +37202,17 @@
     {
       "path": "models/heroes/iksan-jewelry-museum.glb",
       "watermarkId": "models/heroes/iksan-jewelry-museum.glb",
-      "sha256": "db75064800dc81e6d75b17a2174a05f137dc54fdadfd52794ca92d056841a882",
-      "bytes": 117628,
+      "sha256": "0f90e8916001cdbe6f17d0fe487d2d85299e8951a22c815b049c09aaecde2c6c",
+      "bytes": 364352,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 428,
-      "matchedBits": 421,
-      "matchRate": 0.983645,
-      "zScore": 20.0114,
-      "tris": 3105,
+      "geomBits": 969,
+      "matchedBits": 891,
+      "matchRate": 0.919505,
+      "zScore": 26.1173,
+      "tris": 7185,
       "quantTransforms": [
         {
           "s": [
