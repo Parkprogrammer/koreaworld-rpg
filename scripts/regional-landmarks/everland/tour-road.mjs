@@ -48,7 +48,7 @@ export function gate(b, { P, g, half }, i, hex) {
 }
 
 /** Log fence along points [x, z], open where the road passes */
-export function fence(b, line, { P, g, half }, { gap = 9, high = 1.7 } = {}) {
+export function fence(b, line, { P, g, half }, { gap = 11, high = 1.7 } = {}) {
   const posts = [];
   line.slice(1).forEach((q, k) => { const p = line[k], l = hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(l / gap)); for (let i = 0; i < n; i++) posts.push([p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n]); });
   posts.push(line.at(-1));
