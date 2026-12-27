@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3405,
-  "layer2Assets": 3300,
+  "totalAssets": 3406,
+  "layer2Assets": 3301,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -40893,6 +40893,35 @@
             -54.8199997,
             -9.5,
             -10.8000002
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jongno-insadong-fronts.glb",
+      "watermarkId": "models/heroes/jongno-insadong-fronts.glb",
+      "sha256": "69818ac584da58fabde34eb0cdca87394aae80862c9d17698ac2fc6615b32c19",
+      "bytes": 379544,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1614,
+      "matchedBits": 1132,
+      "matchRate": 0.701363,
+      "zScore": 16.1794,
+      "tris": 9968,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
