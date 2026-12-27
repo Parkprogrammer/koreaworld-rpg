@@ -31566,17 +31566,17 @@
     {
       "path": "models/heroes/gwacheon-science-museum.glb",
       "watermarkId": "models/heroes/gwacheon-science-museum.glb",
-      "sha256": "d06fb98a25b704ac3e227c0a996380639866db47def469e8ef4be48af95349ef",
-      "bytes": 367592,
+      "sha256": "7a9a1f9fa8f042d7f94f3cdbb342709bf28c81e3a90a014fd24073b1439df830",
+      "bytes": 386560,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 863,
-      "matchedBits": 823,
-      "matchRate": 0.95365,
-      "zScore": 26.6536,
-      "tris": 8018,
+      "geomBits": 927,
+      "matchedBits": 881,
+      "matchRate": 0.950378,
+      "zScore": 27.425,
+      "tris": 8463,
       "quantTransforms": [
         {
           "s": [
