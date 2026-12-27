@@ -81,15 +81,18 @@ function nightWash(prim) {
     lanes.set(key(c),[rows.length,...bounds[k]]);
     rows.push(tint[k][j]);
   }));
-  const width=rows.length, height=48, finish=new PNG({width,height:1}), night=new PNG({width,height});
+  // Centre the original 48-row ramp without resampling it. Repeat the
+  // border texels into the padding and map every tint to its original lane.
+  const height=64, samples=48, pad=(height-samples)/2, width=32;
+  const finish=new PNG({width,height:1}), night=new PNG({width,height});
   for(let x=0;x<width;x++) {
     const k=x<3 ? x : x===3 ? 2 : x===4 ? 0 : 1;
     finish.data.set(old.data.subarray(4*k,4*k+4),4*x);
     for(let j=0;j<height;j++) {
-      const f=j/(height-1);
+      const f=Math.max(0,Math.min(1,(j-pad)/(samples-1)));
       const light=x<5 ? 1 : x<11 ? .45+.52*Math.sin(Math.PI*f)+.18*Math.exp(-(((f-.72)/.05)**2)):
         .62+.38*Math.sin(Math.PI*f);
-      night.data.set([...rows[x].map(v=>Math.min(255,Math.round(v*light))),255],4*(j*width+x));
+      night.data.set([...rows[Math.min(x,rows.length-1)].map(v=>Math.min(255,Math.round(v*light))),255],4*(j*width+x));
     }
   }
   const uv=prim.getAttribute('TEXCOORD_0'), colour=prim.getAttribute('COLOR_0'), pos=prim.getAttribute('POSITION');
@@ -104,7 +107,7 @@ function nightWash(prim) {
     } else if(x===2 && c[0]<212) x=3;
     else if (x===0 && c.join()===trim) x=4;
     used[i]=x;
-    uv.setElement(i,[(x+.5)/width,v]);
+    uv.setElement(i,[(x+.5)/width,(pad+samples*v)/height]);
   }
   const idx=prim.getIndices().getArray();
   for(let i=0;i<idx.length;i+=3) {
