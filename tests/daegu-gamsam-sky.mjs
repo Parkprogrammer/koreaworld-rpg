@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {checkHighrise} from './helpers/regional-highrise.mjs';
 import {readFileSync} from 'node:fs';
 import {PNG} from 'pngjs';
+import {Vector3} from 'three';
 import {unpack} from '../scripts/asset-mark.mjs';
 
 const id='daegu-gamsam-sky';
@@ -26,6 +27,33 @@ const towers=[[10,-32.7,172.1],[-17.5,29.29,169.7],[27.1,32.1,169.7]];
 const gates=[[-30.5,-39.95,-.325,-.7506,-.6608,.00993,.00977],
   [2.5,48.67,.167,-.0777,.997,.00067,.0013],[-40.4,-5.75,-.323,-.9996,-.0295,.0058,.00102]];
 const near=(a,b,k,tol=.044)=>assert.ok(Math.abs(a-b)<tol,k+' actual '+a+' expected '+b);
+// Inspect the actual window mapping. The atlas alone can vary even when
+// two towers reuse every single column, blind and lit room from each other.
+function checkWindows(group){
+  const local=group.matrixWorld.clone().invert(),p=new Vector3();
+  const stacks=towers.map(()=>[]);
+  group.traverse(o=>{
+    if(!o.isMesh)return;
+    const {position,uv}=o.geometry.attributes;
+    for(let i=0;i<uv.count;i++){
+      // One top left corner per glazing strip, above the refuge floor.
+      const u=uv.getX(i)*night.width-.5,v=uv.getY(i)*night.height-.5;
+      if(Math.abs(v-128)>.02||Math.abs(u/16-Math.round(u/16))>.002)continue;
+      p.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld).applyMatrix4(local);
+      const j=towers.findIndex(([x,z])=>Math.hypot(p.x-x,p.z-z)<17);
+      assert.ok(j>=0,'glass above the podium');
+      const [x,z]=towers[j];
+      stacks[j].push([Math.atan2(p.z-z,p.x-x),Math.round(u/16)]);
+    }
+  });
+  const faces=stacks.map(w=>{
+    assert.equal(w.length,12,'three window strips per facade');
+    return w.sort(([a],[b])=>a-b).map(([,col])=>col);
+  });
+  for(let i=0;i<faces.length;i++)for(let j=0;j<i;j++){
+    assert.ok(faces[i].every((v,k)=>v!==faces[j][k]),'repeated window stacks '+[101+j,101+i]);
+  }
+}
 await checkHighrise({
   id,x:137643,z:190508,dem:37.53,top:172.1,
   replaced:[[137625,190539],[137653,190475],[137671,190541]],
@@ -53,7 +81,8 @@ await checkHighrise({
     assert.ok(!blocked(0,1,18.03)&&!blocked(-22,-16,18.03),'deck and pergola path');
     assert.ok(blocked(-22,-13.63,17.8)&&blocked(-13,-1,17.82),'seating and planter');
   },
-  visit({raycast,platformAt,blocked,cameraArm}){
+  visit({raycast,platformAt,blocked,cameraArm,group}){
+    checkWindows(group);
     for(const [a,d,h] of towers){
       near(181-raycast(a,d,181),h,'landing pad');
       const t=-39.64*Math.PI/180;

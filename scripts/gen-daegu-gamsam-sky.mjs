@@ -27,6 +27,32 @@ const floors=Array.from({length:42},()=>{
 // The 336 px residential strip has 23 floors above the refuge and 19
 // below. The final three strips serve the podium, its café and solar glass.
 function paint(a,d){
+  // The roof panels use only the first 48 columns of the last atlas row.
+  // Use the rest for one landing and six tall panes, stored sideways.
+  if(d>=368&&a>=64){
+    const bay=(a-64)>>5,x=15-(d-368),y=(a-64)%32;
+    const entrance=bay===2||bay===3;
+    if(y<2||y===8||y>29||!x||x===15)return [[55,61,65],[4,6,8]];
+    if(y===2||x===1)return [[155,148,131],[22,18,14]];
+    // Recessed lobby lights, the far jambs and a strip of reflected sky.
+    const u=x+bay*16,reveal=y===6&&(x===4||x===11);
+    const frame=y>=9&&y<26&&(u%14<2||y===11);
+    const sky=Math.max(0,1-Math.abs(y-16+u*.11)/4);
+    const glass=Math.round(61+sky*39+9*Math.sin(u*.21)-.83*y+(entrance?19:0));
+    const k=frame?.24:y<8?.72:y>=26?.49:.37;
+    const strength=k*(entrance?1:.62)*(1+.15*Math.cos(u*.63));
+    return [[glass-11,glass+8,glass+19],reveal?[242,198,138]:
+      (entrance?[215,154,87]:[133,141,139]).map(c=>Math.round(c*strength))];
+  }
+  if(d>=368&&a>=48){
+    // Bake the five small soffit lights on the sloped stone. The sides
+    // stay in shade and the outer edge meets the unlit pavement.
+    const x=Math.abs(a-55.5)*.64,z=(383-d)*.34;
+    const stone=Math.round(192-22*Math.max(0,1-z/3)-15*Math.max(0,x-3.4));
+    const q=(x-2.06*Math.round(x/2.06))**2+(z-2.17)**2;
+    const glow=1/(1+1.4*q*q);
+    return [[stone,stone-4,stone-13],[53,34,16].map(c=>Math.round(c*glow))];
+  }
   if(d>=368){
     const u=a%16,v=d%16;
     const border=!u||!v||u===15||v===15;
@@ -105,7 +131,8 @@ function upper(plan,index,peak){
     const groups=side?[[-w+.43,-5.93],[-2.93,2.93],[5.93,w-.43]]:
       [[-w+.4,-4.25],[-3.83,3.83],[4.25,w-.4]];
     for(const [k,[a,f]] of groups.entries()){
-      const r=Math.floor((j*13+index*7+k*5)%14);
+      // A stride of seven repeats the first tower after two steps.
+      const r=(j*13+[0,7,3][index]+k*5)%14;
       const u=(side?r:r%13)*16;
       const width=side?32:64;
       // The first eight occupied floors in 101 are taller officetels.
@@ -263,7 +290,7 @@ function entry(p,grade){
   panel(4.78,.45,y-.35,4.05);
   panel(4.73,3.88,4.02,4.42);
   const pave=(l,r,f,t,h,k)=>quad(point(l,f,h),point(l,t,h),point(r,t,h),point(r,f,h),k);
-  pave(-width,width,0,depth,0,concrete);
+  face([point(-width,0),point(-width,depth),point(width,depth),point(width,0)],48,368,16,16);
   for(const a of [-width,width]){
     quad(point(a,0),point(a,depth),point(a,depth,-.19),point(a,0,-.19),sand);
   }
@@ -278,7 +305,9 @@ function entry(p,grade){
     light(p,a-.08,a+.08,y+.51,8.09,.691,'shop');
     for(let k=0;k<3;k++){
       const m=s*(.64+k*1.32);
-      light(p,m-.61,m+.61,y-.16,3.68,.34,k===0?'lobby':'glass');
+      const panel=s<0?2-k:3+k;
+      const [bl,tl,tr,br]=span(p,m-.61,m+.61,y-.16,3.68,.34);
+      face([tl,tr,br,bl],64+32*panel,368,32,16);
       wall(p,m-.65,m-.59,y-.44,3.77,.463,bronze);
       if(k===0){
         const u=m-s*.443;
