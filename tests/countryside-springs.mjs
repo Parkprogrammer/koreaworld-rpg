@@ -25,8 +25,8 @@ const of = role => all.filter(s => s.role === role);
 
 const again = bake();
 assert.deepEqual(again.rows, rows, 'the bake answers the same list');
-assert.equal(again.rows.length + again.without.length, again.places.length, 'every place is in the list or named as left out');
-assert(rows.length >= 40 && of('bath').length === rows.length && of('tower').length >= 40 && of('foot').length >= 20 && of('well').length >= 30);
+assert.equal(again.rows.length + again.without.length + again.resorts.length, again.places.length, 'every place is in the list or named as left out');
+assert(rows.length >= 30 && of('bath').length === rows.length && of('tower').length >= 30 && of('foot').length >= 15 && of('well').length >= 25);
 
 for (const s of all) {
   assert(Math.hypot(s.x, s.z) > 13000);

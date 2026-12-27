@@ -16,6 +16,10 @@ import { koreaStops } from './lib/country-stops/stops.mjs';
 import { createTaken } from './lib/country-stops/taken.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../public/data/country/springs.json');
+// The ten resorts whose wells, hours and foot baths are known from public records get their own theme (public/retreats, pull request 2160): nothing is guessed
+// within RESORT_R metres of them, so that a town never has two sets of baths.
+export const RESORT_R = 1500, RESORTS = [[36.355, 127.3454], [36.7817, 127.0018], [36.8453, 127.989], [37.0787, 129.2806], [35.4396, 128.5912], [35.22, 129.0814], [38.186, 128.5423], [38.0803, 128.4475], [36.6895, 126.6596], [36.7202, 129.3419]];
+export const atResort = (x, z) => RESORTS.some(([lat, lon]) => Math.hypot((lon - 126.978) * 88237.38064104556 - x, (37.5665 - lat) * 110950 - z) < RESORT_R);
 
 export function bake(stops = koreaStops()) {
   const taken = createTaken();
@@ -23,7 +27,12 @@ export function bake(stops = koreaStops()) {
   const rows = [];
   const without = [];
   const known = [];
+  const resorts = [];
   for (const place of places) {
+    if (atResort(place.x, place.z)) {
+      resorts.push(place.name);
+      continue;
+    }
     const half = Math.max(...place.stops.map(s => Math.hypot(s.x - place.x, s.z - place.z))) + 380;
     const found = buildingsOf(place, createRaster(place.x, place.z, half));
     if (!found || taken.busy(found.bath.x, found.bath.z, 5)) {
@@ -35,14 +44,14 @@ export function bake(stops = koreaStops()) {
     for (const [k, p] of Object.entries(open)) taken.add(p.x, p.z, ROOM[k]);
     rows.push(encodeSpring({ name: place.name, ...found, open }));
   }
-  return { rows, places, dropped, without, known };
+  return { rows, places, dropped, without, known, resorts };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { rows, places, dropped, without, known } = bake();
+  const { rows, places, dropped, without, known, resorts } = bake();
   const text = `{"v":1,"estimated":true,"source":"National bus stops (data.go.kr, no restrictions) and OpenStreetMap via Overture Maps (ODbL), firms from Overture Maps places (CDLA-Permissive-2.0), roads and buildings of the game (V-World KOGL Type 1, OpenStreetMap ODbL); scripts/bake-country-springs.mjs","places":[\n${rows.map(r => JSON.stringify(r)).join(',\n')}\n]}\n`;
   const count = i => rows.filter(r => r[i]).length;
-  console.log(`[springs] ${places.length} named by stops, ${rows.length} with a building, ${known.length} of them known by their firms, inns ${rows.reduce((n, r) => n + r[4].length, 0)}, towers ${count(5)}, foot baths ${count(6)}, wells ${count(7)}, ${text.length} bytes`);
+  console.log(`[springs] ${places.length} named by stops, ${resorts.length} left to the resorts of public/retreats (${resorts.join(', ')}), ${rows.length} with a building, ${known.length} of them known by their firms, inns ${rows.reduce((n, r) => n + r[4].length, 0)}, towers ${count(5)}, foot baths ${count(6)}, wells ${count(7)}, ${text.length} bytes`);
   if (process.argv.includes('--list')) console.log('without a building:', without.join(', '), '\nby their firms:', known.join(', '), '\nnames that mean something else:', [...new Set(dropped)].join(', '));
   if (!process.argv.includes('--check')) fs.writeFileSync(OUT, text);
   else if (fs.readFileSync(OUT, 'utf8') !== text) throw Error('run node scripts/bake-country-springs.mjs');
