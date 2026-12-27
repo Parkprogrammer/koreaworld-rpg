@@ -12,9 +12,9 @@ Select the port filter, then search for 성산포항. The alias finds the bus st
 For screens absent from main the baseline is the old Bus home.
 An additional run uses the matching screens from #2221.
 
-- main ad78e6293763463ce0056b070e9181c04ccb1f6c
-- #2221 bf2d2702d92efd6332ce321a546db7e7db0e4e42
-- After 2e714292e8a23f2fc8feeb1e58a1f2119d566f68
+- main 735b9bf0e637102170012164a98f9c3f787e4725
+- #2221 b594003a2c2508a1a8acace4cb26adb2e536ba08
+- After cfe3a5e58fcae1318d5bfbcf3baa7065155a9e47
 
 | 화면 / View | Before | After | Diff |
 | --- | --- | --- | --- |
