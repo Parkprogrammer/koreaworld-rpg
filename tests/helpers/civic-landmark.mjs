@@ -12,7 +12,7 @@ import {createKoreaTiles} from '../../scripts/lib/korea-tiles.mjs';
 import {localLandmarkFiles} from './landmark-meshes.mjs';
 
 // Exercise the same GLB, tile data, yaw and collision code the game loads.
-export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,check,entry=[0,0],fallback=dem+14.44}){
+export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance=clearance,check,entry=[0,0],fallback=dem+14.44}){
   const read=file=>JSON.parse(readFileSync('public/'+file+'.json'));
   const world=read('data/world-static'),catalog=read('data/landmarks-meta');
   const {origin}=read('chunks/manifest'),K=createKoreaTiles('.');
@@ -43,16 +43,20 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,check,entry=[
     else kept.push(P);
   }
   assert.deepEqual(replaced.sort((a,b)=>a-b),hidden);
-  for(const {pts} of m.coll)for(let i=0;i<pts.length;i++){
-    const [u,v]=pts[i],[a,c]=pts[(i+1)%pts.length];
-    const steps=Math.ceil(Math.hypot(u-a,v-c));
-    assert.ok(steps&&Math.hypot(u,v)<m.r);
-    for(let j=0;j<steps;j++){
-      const p=worldPoint(u+(a-u)*j/steps,v+(c-v)*j/steps);
-      for(const r of roads)assert.ok(K.segP(p.x,p.z,...r)[0]-r[4]>clearance,'road encroachment');
-      for(const P of kept)assert.ok(!K.pip(p.x,p.z,P),'overlap with a retained building');
+  function checkSpace(shapes,gap){
+    for(const {pts} of shapes)for(let i=0;i<pts.length;i++){
+      const [u,v]=pts[i],[a,c]=pts[(i+1)%pts.length];
+      const steps=Math.ceil(Math.hypot(u-a,v-c));
+      assert.ok(steps&&Math.hypot(u,v)<m.r);
+      for(let j=0;j<steps;j++){
+        const p=worldPoint(u+(a-u)*j/steps,v+(c-v)*j/steps);
+        for(const r of roads)assert.ok(K.segP(p.x,p.z,...r)[0]-r[4]>gap,'road encroachment');
+        for(const P of kept)assert.ok(!K.pip(p.x,p.z,P),'overlap with a retained building');
+      }
     }
   }
+  checkSpace(m.coll,clearance);
+  checkSpace(m.plat??[],pathClearance);
   const file=readFileSync('public/'+m.glb),stats=inspectGlb(file);
   assert.equal(stats.drawCalls,2);
   assert.ok(stats.tris<20000&&file.length<2000000);
@@ -96,6 +100,21 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,check,entry=[
     };
     assert.ok(e.farMesh);
     check({wall});
+    const away={x:x+m.near+m.pre+m.ev+100,z};
+    const detached=()=>{
+      assert.ok(e.farMesh.visible&&!e.nearGroup.visible);
+      assert.ok(!e.nearLoaded&&!e.nearPromise);
+      assert.equal(e.nearGroup.children.length,0);
+      check({wall});
+    };
+    // An arrival can finish after the player has already gone elsewhere.
+    manager.update(away);
+    detached();
+    const pending=manager.ensureNear(e);
+    assert.ok(e.nearPromise);
+    manager.update(away);
+    await pending;
+    detached();
     await manager.ensureNear(e);
     manager.update(e);
     e.nearGroup.updateMatrixWorld(true);
@@ -108,9 +127,15 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,check,entry=[
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(Math.abs(e.y-live)<.01);
     check({wall,roof,floor});
-    manager.update({x:x+m.near+1000,z});
-    assert.ok(e.farMesh.visible&&!e.nearGroup.visible);
-    check({wall});
+    manager.update(away);
+    detached();
+    await manager.ensureNear(e);
+    manager.update(e);
+    e.nearGroup.updateMatrixWorld(true);
+    assert.ok(e.nearGroup.visible&&!e.farMesh.visible);
+    check({wall,roof,floor});
+    manager.update(away);
+    detached();
   }finally{manager?.dispose();restore()}
   console.log('[PASS]',id,stats.tris,'triangles',file.length,'bytes, coverage, ground, approach and departure');
 }
