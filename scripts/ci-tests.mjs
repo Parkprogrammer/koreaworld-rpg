@@ -663,7 +663,7 @@ const owners = [
   [/^(?:public\/countryside\/(?:animals|yard)\/|public\/data\/country\/ranches\.json|data\/country-animals\/|scripts\/bake-country-ranches\.mjs|public\/nature\/farmland(?:-\w+)?\.js|tests\/lib\/country-animals\.mjs)/, ['countryside-animals']],
   [/^(?:public\/countryside\/birds\/|public\/data\/country\/birds\.json|data\/country-birds\/|scripts\/bake-country-birds\.mjs)/, ['countryside-birds']],
   [/^(?:public\/countryside\/(?:dryfield|paddy)\/|public\/nature\/farmland(?:-\w+)?\.js|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)/, ['countryside-dryfield']],
-  [/^(?:public\/countryside\/(?:works|town)\/|public\/data\/country\/works\.json|scripts\/(?:bake-country-works\.mjs|lib\/country\/works-))/, ['countryside-works', 'data-contracts']],
+  [/^(?:public\/countryside\/(?:workshops|town)\/|public\/data\/country\/workshops\.json|scripts\/(?:bake-country-works\.mjs|lib\/country\/works-))/, ['countryside-workshops', 'data-contracts']],
   [/^(?:public\/countryside\/(?:people|village|yard|field|paddy|hill|harbour|stream|animals)\/|public\/nature\/farmland-plan\.js|tests\/lib\/country-people\.mjs)/, ['countryside-people']],
   [/^(?:public\/countryside\/(?:sound|paddy|animals|birds|village|hill|field)\/|public\/sfx\/|public\/heritage-kr\/tiles\.js)/, ['countryside-sound']],
   // Heritage sites and old trees outside Seoul, drawn by the nature system.

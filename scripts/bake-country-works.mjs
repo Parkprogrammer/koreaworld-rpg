@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Yards of workshops, small industrial parks and processing plants outside the cities -> public/data/country/works.json, drawn by public/countryside/works
+// Yards of workshops, small industrial parks and processing plants outside the cities -> public/data/country/workshops.json, drawn by public/countryside/works
 //   Which trade: bus stops named after a plant or a park, and towns known for a trade (scripts/lib/country/works-evidence.mjs). Ground: the open space beside the large
 //   plain buildings the game draws, on built or bare land, off roads and all that stands there (scripts/lib/country/works-ground.mjs).
 //   ESTIMATED: every single yard and, where neither a stop nor the town says it, the trade. It is no register of firms.
@@ -7,12 +7,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encodeWorks } from '../public/countryside/works/places.js';
+import { encodeWorks } from '../public/countryside/workshops/places.js';
 import { createTowns } from './lib/country/towns.mjs';
 import { sheds } from './lib/country/works-ground.mjs';
 import { chooseYards } from './lib/country/works-places.mjs';
 
-const OUT = path.resolve(import.meta.dirname, '../public/data/country/works.json');
+const OUT = path.resolve(import.meta.dirname, '../public/data/country/workshops.json');
 const SMALLEST = 150; // square metres
 const SPREAD = 2000;  // metres: yards of a county further apart are groups of their own in the file
 
@@ -39,7 +39,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }) + '\n';
   if (process.argv.includes('--check')) {
     if (fs.readFileSync(OUT, 'utf8') !== text) throw Error('run node scripts/bake-country-works.mjs');
-    console.log('[OK] works.json');
+    console.log('[OK] workshops.json');
   } else {
     fs.writeFileSync(OUT, text);
     const count = {};

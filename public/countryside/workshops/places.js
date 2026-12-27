@@ -1,4 +1,4 @@
-// The yards of public/data/country/works.json: what is made there, how they are written down and which are near.
+// The yards of public/data/country/workshops.json: what is made there, how they are written down and which are near.
 // A row is ['sido|county', x, z, numbers, signs]: the middle of a group of yards, then three whole numbers for every yard, metres east and south of that middle and, in one
 // number, its kind and the way it looks (256 steps, as sculpt() turns +z). The front looks away from the wall behind it, or at the road where there is none.
 // signs: the names on the boards of the entrances in the group, in their order.

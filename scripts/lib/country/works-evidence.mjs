@@ -2,7 +2,7 @@
 //   data/bus/official/stops.tsv.gz: Korea Transportation Safety Authority, data.go.kr, no restrictions on use. The plant lies beside the stop, not on it. Names of
 //   firms are only used to find the place and never written down; the names of the public industrial parks are.
 // Towns: Hwangdeung, Ungcheon and Geochang for stone, Oegosan for jars, Gwangcheon and Ganggyeong for salted seafood, Geumsan for ginseng: sources in the heads of
-//   public/countryside/works/stone.js, pottery.js and cured.js. ESTIMATED (common knowledge): Gomso in Buan, the other towns for ginseng, apples and stone.
+//   public/countryside/workshops/stone.js, pottery.js and cured.js. ESTIMATED (common knowledge): Gomso in Buan, the other towns for ginseng, apples and stone.
 import { nationalStops } from '../../bus/lib.mjs';
 import { xz } from '../korea-cells.mjs';
 

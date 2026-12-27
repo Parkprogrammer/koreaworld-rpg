@@ -1,4 +1,4 @@
-// What stands in a yard today, and where: pure rules, tested by tests/countryside-works.mjs.
+// What stands in a yard today, and where: pure rules, tested by tests/countryside-workshops.mjs.
 //   u runs along the wall behind the yard, to the left for somebody who leaves the building, v away from the wall, both from the middle of the yard.
 //   A piece is { shape, u, v, r, turn, part }: r the radius of the ground it needs, turn against the front of the yard. Pieces of another part are drawn as a site of
 //   their own, so that the mesh can leave some of a full yard out.

@@ -1,5 +1,5 @@
 // Chooses the yards: first where a stop or the town says what is made, then beside the sheds that stand together, one here and one there.
-import { KINDS } from '../../../public/countryside/works/places.js';
+import { KINDS } from '../../../public/countryside/workshops/places.js';
 import { hash } from '../korea-cells.mjs';
 import { kerbs, isFree, isWet, pavement } from './town-ground.mjs';
 import { stopsOfWorks, tradesOf } from './works-evidence.mjs';

@@ -1,5 +1,5 @@
 // Yards of the workshops, small industrial parks and processing plants outside the cities: what is stacked, stored and loaded behind and beside the large plain buildings
-// that the game draws there, by kind of work, season, weekday and hour. A site module of public/countryside; one site for every part of a yard of works.json.
+// that the game draws there, by kind of work, season, weekday and hour. A site module of public/countryside; one site for every part of a yard of workshops.json.
 //   Where: places.js and scripts/bake-country-works.mjs. When: calendar.js. What and how it is set out: plan.js. The ground: ground.js of the towns.
 //   The buildings, their shutters, roofs and chimneys belong to src and public/props/industry.js, refineries, steel works and shipyards to public/industry, port yards to
 //   public/traffic-ext/harbour-yards.js, the small mills and stores of the villages to public/countryside/field.
@@ -21,7 +21,7 @@ import * as station from './station.js';
 import * as stone from './stone.js';
 import * as timber from './timber.js';
 
-export const id = 'works';
+export const id = 'workshops';
 export const R = 200;
 export const FINE = 40;
 /** A site whose state of the day is over is taken away */
@@ -31,7 +31,7 @@ export const SHAPES = {
   ...concrete, ...cured, ...fruit, ...gate, ...grain, ...metal, ...pottery, ...stacks, ...station, ...stone, ...timber,
 };
 
-export const load = async env => createWorks((await env.json('country/works.json')).works);
+export const load = async env => createWorks((await env.json('country/workshops.json')).works);
 
 /** One site for every part of the layout. before: those of the last hour, which go when the new ones are there. A part that stays as it is keeps its site */
 function sitesOf(place, state, before = []) {
