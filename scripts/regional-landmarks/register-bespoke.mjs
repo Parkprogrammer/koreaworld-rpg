@@ -15,7 +15,11 @@ const put = (list, row, same) => { const i = list.findIndex(same); if (i < 0) li
 const tileCells = (nodes, id) => {
   if (!nodes.every(n => n[0] % 10 === 0 && n[1] % 10 === 0)) throw new Error(id + ': ground nodes lie on the 10 m grid');
   const tiles = new Map();
-  for (const [a, b, rise = 0] of nodes) for (let tx = Math.floor((a - 20) / 1000); tx <= Math.floor((a + 20) / 1000); tx++) for (let tz = Math.floor((b - 20) / 1000); tz <= Math.floor((b + 20) / 1000); tz++) {
+  // A tile t includes both ends of [1000*t - 20, 1000*t + 1020].
+  // At x = 1020, for instance, column 104 of tile 0 still needs the sample.
+  const first = x => Math.ceil((x - 1020) / 1000);
+  const last = x => Math.floor((x + 20) / 1000);
+  for (const [a, b, rise = 0] of nodes) for (let tx = first(a); tx <= last(a); tx++) for (let tz = first(b); tz <= last(b); tz++) {
     const i = a / 10 - tx * 100 + 2, j = b / 10 - tz * 100 + 2, key = tx + ',' + tz;
     if (i < 0 || j < 0 || i > 104 || j > 104) continue;
     tiles.has(key) || tiles.set(key, [tx, tz, []]); tiles.get(key)[2].push([j * 105 + i, rise]);
