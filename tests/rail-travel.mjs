@@ -157,7 +157,10 @@ assert.ok(cd.hopper.state().cities.includes('대전'));
 assert.ok(stored().rail['대전역']);
 assert.ok(!stored().rail['충주'] && !stored().rail['문경']);
 assert.equal(stored().railKm.n, previous.n + 1);
-assert.ok(stored().railKm.km > previous.km);
+const legKm = (a, b) => Math.hypot(st(a).x - st(b).x, st(a).z - st(b).z) / 1000;
+const viaKm = legKm('문경', '충주') + legKm('충주', '대전역');
+assert.ok(viaKm > legKm('문경', '대전역') + 1);
+assert.equal(stored().railKm.km, Math.round((previous.km + viaKm) * 10) / 10);
 const checkpoint = stored(), count = paid.length, original = card.innerHTML;
 cd.checkRail(G.st.pos.x, G.st.pos.z);
 assert.equal(paid.length, count, 'second poll cannot pay twice');
@@ -178,6 +181,7 @@ assert.ok(restored.railCards(G.st.pos.x, G.st.pos.z).some(k =>
 // transfer cards or count toward the daily badge or rail kilometres.
 assert.equal(jump('문경', '벌교'), null);
 assert.equal(jump('문경', '대전역', 'search'), null);
+assert.equal(jump('문경', '대전역', 'spawn'), null);
 assert.equal(card.innerHTML, original);
 assert.deepEqual(stored().railKm, checkpoint.railKm);
 assert.deepEqual(stored().hop.legs, checkpoint.hop.legs);

@@ -31,7 +31,7 @@ for (const name of names) {
   if (known.has(name)) continue;
   const candidates = new Set();
   for (const row of raw) {
-    if (row.name.value.split(' ')[0] !== name.split('(')[0] + '역') continue;
+    if (row.name.value.split(' ')[0] !== name.split('(')[0].replace(/역$/, '') + '역') continue;
     const id = row.station.value.split('/').at(-1);
     if (!/^Q\d+$/.test(id) || (selected[name] && selected[name] !== id)) continue;
     const point = /^Point\(([\d.]+) ([\d.]+)\)$/.exec(row.coord.value);
