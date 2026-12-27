@@ -91,12 +91,18 @@ try {
   for (const [id] of EAST) {
     const { x, z, r } = PLACES.find(p => p.id === id);
     const move = d => farScene.userData.nearby.step(.01, Object.assign(away, { x: x + d, z }));
-    // A dam is seen from the sights in its valley (public/waterworks): it may be awake with them, inside its own circle only.
-    const sights = () => [...region.live.keys()].filter(k => !k.startsWith('work-'));
-    const dams = () => { for (const k of region.live.keys()) if (k.startsWith('work-')) { const p = PLACES.find(q => q.id === k); assert(Math.hypot(away.x - p.x, away.z - p.z) <= p.r * 1.25, k); } };
-    move(0); assert.deepEqual(sights(), [id]); dams();
-    move(1.1 * r); assert.equal(sights().length, 1); dams();
-    move(1.3 * r); assert.equal(sights().length, 0); dams();
+    // A visible dam may share the valley. Yongpyong and Alpensia may share the same ski visit.
+    // Verify every extra module stays inside its own exit radius as the player moves.
+    const awake = () => [...region.live.keys()].filter(k => {
+      const otherSki = k !== id && k.startsWith('ski') && id.startsWith('ski');
+      if (!k.startsWith('work-') && !otherSki) return true;
+      const p = PLACES.find(q => q.id === k);
+      assert(p && Math.hypot(away.x - p.x, away.z - p.z) <= p.r * 1.25, k);
+      return false;
+    });
+    move(0); assert.deepEqual(awake(), [id]);
+    move(1.1 * r); assert.deepEqual(awake(), [id]);
+    move(1.3 * r); assert.deepEqual(awake(), []);
   }
   // All seven imports may complete after departure. No models or prompts may attach.
   await Promise.all([...EAST.map(p => p[4]()), import('../public/visit/kit.js')]);
