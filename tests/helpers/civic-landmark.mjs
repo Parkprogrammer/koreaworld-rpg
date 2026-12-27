@@ -13,7 +13,7 @@ import {createKoreaTiles} from '../../scripts/lib/korea-tiles.mjs';
 import {localLandmarkFiles} from './landmark-meshes.mjs';
 
 // Exercise the same GLB, tile data, yaw and collision code the game loads.
-export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance=clearance,clearWalk=[],check:inspect,entry=[0,0],fallback=dem+14.44}){
+export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance=clearance,clearWalk=[],excludeYards=false,check:inspect,entry=[0,0],fallback=dem+14.44}){
   const read=file=>JSON.parse(readFileSync('public/'+file+'.json'));
   const world=read('data/world-static'),catalog=read('data/landmarks-meta');
   const {origin}=read('chunks/manifest'),K=createKoreaTiles('.');
@@ -35,6 +35,7 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
   K.around(x,z);
   const exclusion=heroLandmarkExclusion(site,X,Z),roads=K.segsNear(x,z,m.r+50);
   assert.ok(roads.length);
+  if(excludeYards)assert.ok(site.excludeYards&&exclusion.poly,'keep parking and lamps off the model');
   const kept=[],replaced=[];
   for(const item of K.bldsNear(x,z,m.r+50)){
     const {P,x0,z0,x1,z1}=item;
@@ -54,6 +55,7 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
       const poly=pts.flatMap(([u,v])=>{
         assert.ok(Math.hypot(u,v)<m.r);
         const p=point(u,v);
+        if(excludeYards)assert.ok(K.pip(p.x,p.z,exclusion.poly),'unprotected yard at '+[u,v]);
         return [p.x,p.z];
       });
       // Terracing a sloped edge can fold a quad back across itself.

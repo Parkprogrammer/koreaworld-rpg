@@ -10,15 +10,17 @@ import {writeOffice} from './lib/songdo-office.mjs';
 
 const x=-11305,z=259246,ry=.956,skirt=-6,deck=8.52,top=35.13;
 const world=P=>P.map(p=>toWorld(...p,ry).map(v=>+v.toFixed(4)));
-// The narrow link to the west follows the two paths around the pool.
-// Keep the pavilion to the south, and the children's hall across the walk.
-const plan=world([[-10.4,-85.84],[-4.24,-85.86],[5.9,-83.49],[16.22,-84.05],[21.5,-86.07],
-  [24.68,-82.2],[33.74,-38.19],[32.72,-18.07],[31.04,15.3],[23.1,48.72],[12.45,70.72],
-  [4.55,79.78],[1.7,79.32],[-4.84,78.29],[-7.55,77.74],
-  [-20.18,102.66],[-29.6,104.53],[-31.31,111.12],[-37.34,116.42],[-44.83,116.86],
-  [-53.4,111.31],[-55.05,103.72],[-52.44,96.52],[-44.01,91.84],[-35.4,93.64],[-31.31,97.68],
-  [-24.63,97.68],[-11.71,73.65],[-15.56,67.32],[-27.37,36.26],
-  [-27.92,-20.14],[-20.49,-51.51],[-19.85,-54.24]]);
+// Protect the built foreground as well as the two shells. In a large
+// empty plot the street prop pass otherwise fills the water and entrance
+// with parking bays. Trace the basins, east path, tapered promenade and
+// outer rail, stepping back before the neighbouring buildings.
+const plan=world([[-13.5,-86.9],[-5.3,-87.23],[22.35,-87.42],
+  [27.76,-83.51],[32.7,-58.47],[35.06,-38.19],[36.21,-16.85],[66.55,2.63],[16.5,84.79],[16.5,89.08],
+  [61.57,89.08],[61.57,97.66],[15.62,97.66],[15.62,108.86],[6.4,124.25],[-6.71,124.25],
+  [-13.98,109.86],[-17.37,109.86],[-21.05,120.84],[-30.54,127.19],[-42.32,130.44],
+  [-52.67,128.71],[-61.5,122.32],[-66.77,113.96],[-68.42,104.57],[-66.47,94.47],
+  [-60.94,86.08],[-52.4,80.37],[-42.32,78.24],[-37.33,78.14],
+  [-82.01,51.18],[-87.4,31.06],[-34.66,-59.18],[-23.34,-54.17],[-19.74,-72.52]]);
 const facade=civicGlass({seed:398110506,base:[32,69,83],occupancy:.21,rough:.17,metal:.24});
 const {b,wrap,glass,lit}=facade;
 // The blue lettering stays dark. A softly lit back plate and the
@@ -632,5 +634,5 @@ const far=[
 ];
 await writeOffice({id:'gwangju-science',name:'국립광주과학관',title:'Gwangju National Science Museum',
   gu:'광주 북구',x,z,top,deck,dem:25.9,ry,groundOffset:[...toWorld(2.41,65.82,ry),0],
-  treeOffset:toWorld(-16,36,ry),treeRadius:102,plan,coll,plat,far,walls:[0,0,0,0,0],radius:162,...facade,glassShadow:true,shareVertices:true,repeatedPixels:true,
+  treeOffset:toWorld(-16,36,ry),treeRadius:102,plan,excludeYards:true,coll,plat,far,walls:[0,0,0,0,0],radius:162,...facade,glassShadow:true,shareVertices:true,repeatedPixels:true,
   notes:'Original model and textures by scripts/gen-gwangju-science.mjs. Main hall and Space 360 footprint references from OpenStreetMap contributors (ODbL), ways 398110506 and 565081133. Reflecting ponds based on ways 473540624 and 473541081. Heights, facade, gallery ramp and landscaping estimated. See audit/regional-landmarks/gwangju-science.md.'});
