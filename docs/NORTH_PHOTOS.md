@@ -997,6 +997,15 @@ The Youth Park spread in the [1985 Chongjin booklet](https://www.retrodprk.com/2
 
 The bends of [OpenStreetMap way 134112903](https://www.openstreetmap.org/way/134112903) locate the [19 September 2023 image in RFA](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html). Narrow lines lead to a pavilion, an eastern island and two islands on the west. Tree shadows obscure parts of the western crossings. Sentinel-2 scenes from the two dates above still show vegetation on all three islands. The long pale strip with a dark edge on the eastern island in the [August 2022 image](https://www.rfa.org/korean/in_focus/horselover-09192023140354.html), and the red edge in 2023, suggest a sheltered seating area. The shape and material of the roof, colours of the columns and red benches are estimates. Tree species, counts, water level and bank grades are estimates confined to the local terrain tile.
 
+<a id="chongbong-lamps"></a>
+
+### 청봉거리의 가로등과 봇나무 / Lamps and birches on Chongbong Street
+
+- [2025년 4월에 실린 거리 사진](https://www.kancc.org/bbs/board.php?bo_table=news&page=352&wr_id=43069)에서 가로등의 녹색 밑동과 굽은 흰 관, 두 개의 작은 소용돌이 장식과 둥근 등갓을 확인했다. 잎이 지면 길 양쪽의 흰 나무줄기와 사각 보호틀이 잘 보인다.
+- [삼지연시 화보의 맞은편 풍경](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8)에는 잎이 돋은 가로수가 길을 따라 솟아 있다. [봇나무 식재 사진](https://sisaweekly.com/news/articleView.html?idxno=32083)은 이 도시의 다른 거리다. 나무 종류와 높이, 보호틀마다 세 그루씩 심은 배열, 조명 시간과 색, 다리 동쪽 [도로](https://www.openstreetmap.org/way/232417100)에 놓인 개별 가로등과 나무 위치는 추정이다.
+
+The [winter photographs](https://www.kancc.org/bbs/board.php?bo_table=news&page=352&wr_id=43069) show the green paint, white swan necks, two scrolls, bowl lights and square timber guards. The [opposite view with leaves](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8) shows slender crowns. The photographs of birch planting are of another street in Samjiyon. Species, heights, three stems per guard, spacing on this stretch and lighting hours are estimates.
+
 <a id="chongbong"></a>
 
 ### 삼지연 청봉거리 / Chongbong Street, Samjiyon
