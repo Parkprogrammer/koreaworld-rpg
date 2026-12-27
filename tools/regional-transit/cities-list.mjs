@@ -95,6 +95,7 @@ export const cities = [
   ['gyeongnam', 'sancheong', '산청'],
   ['gyeongnam', 'tongyeong', '통영'],
   ['gyeongnam', 'uiryeong', '의령'],
+  ['gyeongnam', 'ulsan', '울산 시내버스'],
   ['gyeongnam', 'yangsan', '양산'],
   ['jeju', 'jeju', '제주'],
   ['jeolla', 'boseong', '보성'],
@@ -139,5 +140,6 @@ export const cities = [
 // Scope this comparison to a reviewed municipality, not every nearby area.
 export const complements = new Map([
   ['chungcheong/sejong', '세종'],
-  ['gangwon/wonju', '원주']
+  ['gangwon/wonju', '원주'],
+  ['gyeongnam/ulsan', '울산']
 ]);

@@ -61,6 +61,13 @@ export function makeCity(region, slug, name, input = read(new URL(region + '/' +
       skip('existingNumber');
       continue;
     }
+    // Ulsan's GPS snapshot covers one morning hour. Keep only sequences
+    // without inferred gaps and departure lists from the Yangsan feed.
+    if (slug === 'ulsan' && (r.est?.length ||
+        [r.wd, r.sat, r.sun].some(day => !day?.length || typeof day[2] === 'number'))) {
+      skip('incompleteObservation');
+      continue;
+    }
     // Gumi's two source tables disagree about route 1310 (weekday midnight
     // vs daytime only). Revisit when the published run list changes.
     if (slug === 'gumi' && r.id === '1310' && r.wd?.join() === '00:00,00:00,1') {

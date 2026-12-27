@@ -125,7 +125,7 @@ or the service date invalidate the checkpoint. See [transfer links](LINKS.md).
 
 ## 지자체 시간표 / Municipal timetables
 
-OSM 28개와 [지자체 132개 권역](cities-list.mjs)의 노선 변형 14,826개 중 12,070개는 정류장 순서가 추정이다.
+OSM 28개와 [지자체 133개 권역](cities-list.mjs)의 노선 변형 14,828개 중 12,070개는 정류장 순서가 추정이다.
 제주는 평일 시각 목록이 있는 360개만, 밀양의 휴일 노선 12개는 해당일에만 제공한다.
 구미 13번 1310 항목은 [운행 자료](https://www.data.go.kr/data/15179964/fileData.do)와
 [경유지 자료](https://www.data.go.kr/data/15049478/fileData.do)가 달라 제외했다.
@@ -136,12 +136,18 @@ OSM 28개와 [지자체 132개 권역](cities-list.mjs)의 노선 변형 14,826�
 세종과 원주는 기존 OSM 노선 번호와 겹치는 지자체 자료 18건을 제외했다.
 별도 운행 자료 105건은 정류장 순서가 있는 노선이다. 지역별 정류장 ID를
 유지하고 두 자료에서 같은 표지판을 가리킬 때는 승차 바로가기를 만들지 않는다.
+울산 414번과 1154번은 [울산 버스 위치 기록](https://www.data.go.kr/data/15157478/fileData.do)의
+지점 순번으로 정류장 순서를 복원하고 [양산시 출발 시각](https://www.data.go.kr/data/15160355/fileData.do)을
+적용한다. 하루 중 한 시간의 위치 기록만으로 운행 횟수를 추정한 노선은 울산 보충 자료에서 제외한다.
 
 Sejong and Wonju keep the OSM services. The municipal supplements add 105
 ordered variants after excluding 18 with overlapping numbers. Distinct agency
 IDs never establish a common platform. Ambiguous shelters have no shortcut.
+Ulsan routes 414 and 1154 use the stop sequence reconstructed from the
+city's GPS observations and departure lists from Yangsan. This supplement
+excludes frequencies extrapolated from the single hour of GPS observations.
 
-The 132 selected municipal feeds supplement 28 OSM packs. Of 14,826 variants,
+The 133 selected municipal feeds supplement 28 OSM packs. Of 14,828 variants,
 12,070 have estimated stop order. See `sources` and `hubSources` in each pack.
 Adapted Wikipedia routes in Gangwon retain CC BY-SA 4.0 and OSM-derived stop
 and interchange data retain ODbL 1.0. See `coverage` for exclusions.

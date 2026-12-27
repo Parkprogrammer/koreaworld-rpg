@@ -25,7 +25,8 @@ const exclusions = {
 };
 const complementary = {
   sejong: { primary: '세종', variants: 67, numbers: 61, excluded: 12 },
-  wonju: { primary: '원주', variants: 38, numbers: 35, excluded: 6 }
+  wonju: { primary: '원주', variants: 38, numbers: 35, excluded: 6 },
+  ulsan: { primary: '울산', variants: 2, numbers: 2, excluded: 3 }
 };
 for (const { primary } of Object.values(complementary)) {
   assert.ok(areaNames.has(primary) && areaNames.has(primary + ' 시내버스'));
@@ -64,6 +65,7 @@ for (const [region, slug, name] of cities) {
     assert.equal(new Set(pack.routes.map(r => r.id)).size, pack.routes.length);
   }
   const retained = city.routes.filter(r => {
+    if (slug === 'ulsan') return ['195011540', '196004140'].includes(r.id);
     if (existing) return !existing.has(clean(r.no));
     if (slug === 'jeju') return typeof r.wd[2] !== 'number';
     if (slug === 'gumi') return r.id !== '1310';
@@ -77,8 +79,18 @@ for (const [region, slug, name] of cities) {
     assert.equal(pack.coverage.sourceRoutes, city.routes.length);
     assert.equal(pack.coverage.selection, 'weekday-lists');
   } else if (complement) {
+    const excluded = { existingNumber: complement.excluded };
+    if (slug === 'ulsan') {
+      excluded.incompleteObservation = 207;
+      assert.deepEqual(pack.routes.map(r => r.name), ['1154', '414']);
+      for (const { service } of pack.routes) {
+        for (const times of [service.wd, service.sat, service.sun]) {
+          assert(times.length > 3 && times.every((t, i) => !i || times[i - 1] < t));
+        }
+      }
+    }
     assert.deepEqual(pack.coverage, {
-      sourceRoutes: city.routes.length, excluded: { existingNumber: complement.excluded },
+      sourceRoutes: city.routes.length, excluded,
       complements: baseline.id
     });
   } else if (exclusions[slug]) {
