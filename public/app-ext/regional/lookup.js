@@ -1,7 +1,11 @@
 import { compact, MAX_PAGES, MAX_ROWS, PAGE_BYTES, namePlan, spatialPlan } from './indexing.js';
 
 const catalogUrl = new URL('../regional-index.json', import.meta.url);
-const pageUrl = hash => new URL('../../korea/regional-pages/' + hash + '.json', import.meta.url);
+// Split deployments serve korea/ from the configured asset host.
+function pageUrl(hash, assetUrl) {
+  const file = 'korea/regional-pages/' + hash + '.json';
+  return assetUrl ? assetUrl(file) : new URL('../../' + file, import.meta.url);
+}
 
 async function read(url, signal, limit) {
   const response = await fetch(url, { signal });
@@ -21,9 +25,9 @@ export async function loadIndex(signal) {
   return index;
 }
 
-export async function loadPage(hash, signal) {
+export async function loadPage(hash, signal, assetUrl) {
   if (!/^[a-f0-9]{20}$/.test(hash)) throw Error('Invalid regional page key');
-  const rows = await read(pageUrl(hash), signal, PAGE_BYTES);
+  const rows = await read(pageUrl(hash, assetUrl), signal, PAGE_BYTES);
   if (!Array.isArray(rows) || rows.length > MAX_ROWS) throw Error('Invalid regional page');
   return rows;
 }
@@ -42,7 +46,7 @@ function accept(best, match) {
 
 // Search is explicit. No work while walking, no retained decoded leaves,
 // and no fallback to a third party if this optional catalog is offline.
-export async function lookup(index, { kind, query, pos, romanize, signal, area }, get = loadPage) {
+export async function lookup(index, { kind, query, pos, romanize, signal, area, assetUrl }, get = loadPage) {
   const prefix = compact(query);
   const latin = !/[가-힣]/.test(prefix);
   const table = kind ? index.nearby[kind] : latin ? index.en : index.ko;
@@ -57,7 +61,7 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area }
       break;
     }
     signal.throwIfAborted();
-    const rows = await get(table[page].at(-1), signal);
+    const rows = await get(table[page].at(-1), signal, assetUrl);
     signal.throwIfAborted();
     count++;
     for (const row of rows) {

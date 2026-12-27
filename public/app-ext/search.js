@@ -226,7 +226,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       const mod = await import('./regional/guide.js');
       if (request.signal.aborted) return;
       const result = await mod.regionalGuide(action, {
-        query, pos: { x: pos.x, z: pos.z }, romanize: romanizeKo, signal: request.signal, previous, enN
+        query, pos: { x: pos.x, z: pos.z }, romanize: romanizeKo, signal: request.signal, previous, enN, assetUrl
       });
       if (guide !== pending || request.signal.aborted) return;
       guide = result;

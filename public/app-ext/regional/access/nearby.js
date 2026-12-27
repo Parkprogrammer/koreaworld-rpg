@@ -10,7 +10,7 @@ export const categories = [
   'waterfall', 'mountain', 'island', 'lighthouse', 'school', 'pharmacy', 'clinic'
 ];
 
-export async function nearby(anchor, kind, { signal, labels }) {
+export async function nearby(anchor, kind, { signal, labels, assetUrl }) {
   if (!categories.includes(kind) || !Object.hasOwn(labels, kind)) throw Error('Unknown place type');
   const [, , , x, z] = copyStop(anchor);
   const pos = { x, z };
@@ -23,7 +23,7 @@ export async function nearby(anchor, kind, { signal, labels }) {
   // Filter by exact distance in the plan. A bounding box can contain places
   // beyond the outer radius, especially for sparse types like lighthouses.
   const subset = { nearby: { [kind]: leaves }, sources: index.sources };
-  const result = await lookup(subset, { kind, query: '', pos, signal });
+  const result = await lookup(subset, { kind, query: '', pos, signal, assetUrl });
   signal.throwIfAborted();
   return {
     rows: result.rows.map(raw => copyStop(toRow(raw, index.sources, index.areas))),

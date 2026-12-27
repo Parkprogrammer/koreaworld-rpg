@@ -3,7 +3,7 @@ import { loadIndex, loadPage, lookup } from '../lookup.js';
 // A result page can point back to the district through the action itself.
 // Retain the index and at most one province only while browsing this mode.
 export async function openDirectory(action, options, io = { loadIndex, loadPage, lookup }) {
-  const { signal, labels, pos, previous } = options;
+  const { signal, labels, pos, previous, assetUrl } = options;
   signal.throwIfAborted();
   if (!/^district:(open|\d+(?::\d+(?::[a-z]+)?)?)$/.test(action)) throw Error('Bad district action');
   const [, target, area, kind] = action.split(':');
@@ -17,7 +17,7 @@ export async function openDirectory(action, options, io = { loadIndex, loadPage,
   const entry = provinces[province];
   if (!entry) throw Error('Unknown province');
   const [name, total, hash] = entry;
-  const rows = cached?.province === province ? cached.rows : await io.loadPage(hash, signal);
+  const rows = cached?.province === province ? cached.rows : await io.loadPage(hash, signal, assetUrl);
   signal.throwIfAborted();
   const ids = new Set();
   let count = 0;
@@ -50,7 +50,7 @@ export async function openDirectory(action, options, io = { loadIndex, loadPage,
   if (!category) throw Error('Unknown category for district');
   const table = category[2].map(p => index.nearby[kind][p]);
   const selected = { ...index, nearby: { [kind]: table } };
-  const result = await io.lookup(selected, { kind, area: id, pos, signal, query: '' }, io.loadPage);
+  const result = await io.lookup(selected, { kind, area: id, pos, signal, assetUrl, query: '' }, io.loadPage);
   signal.throwIfAborted();
   if (result.rows.some(row => row[4] !== id)) throw Error('Mixed district rows');
   return { ...state, district, category, result };
