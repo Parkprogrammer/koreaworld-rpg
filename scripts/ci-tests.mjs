@@ -207,6 +207,7 @@ function uiScope(files) {
 // These files are fixtures for hundreds of unrelated world simulations.
 // Exercise their own contracts on PRs, and all consumers overnight.
 const shared = new Map(Object.entries({
+  'public/npc/anybody.js': ['anybody', 'room-reacts', 'crew-bodies', 'first-files'],
   'public/npc/street-reacts.js': ['street-reacts', 'room-reacts', 'street-events', 'witness'],
   'public/life/witness.js': ['witness'], 'public/life/callers.js': ['witness'],
   'public/npc/npc.js': ['street-reacts', 'model-module', 'npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
@@ -544,6 +545,10 @@ const owners = [
   [/^public\/npc\/step-in\.js$/, ['street-reacts']],
   // 가게, 역, 열차, 버스 안으로 들어오는 구급대와 경찰
   [/^public\/(?:npc\/room-(?:help|sites|reacts)|metro\/metro-passengers|traffic-ext\/(?:emergency-crew|police-standoff|subdue|pursuit|bus-interior)|life\/casualties)\.js$/, ['room-help']],
+  // 장소마다 다른 경찰과 보안요원: 공항, 지하철, 기차, 백화점, 응급실
+  [/^public\/(?:npc\/(?:place-police|room-(?:help|sites))|traffic-ext\/subdue|metro\/metro-walk|airports\/(?:hub-(?:walk|scene)|boarding|render)|places\/hall|sights\/hyundai-seoul|life\/er-room)\.js$/, ['place-police']],
+  // 셰이더를 고치는 코드가 빌드한 게임에서도 맞는지
+  [/^public\/airports\/hub-build\.js$/, ['vite-glsl-minify']],
   [/^public\/life\/blow\.js$/, ['crew-bodies', 'room-reacts', 'role-people', 'encounters', 'after-crash', 'fist-fight']],
   [/^public\/(?:hanriver\/port-boats|traffic-ext\/(?:boat-(?:cabin|details|geometry|models)|coastal-ferry-(?:cabin|worker)|moving-solids))\.js$/, ['ferry-cabin']],
   [/^public\/traffic-ext\/(?:cruise-(?:plan|hull|fittings|details|rooms|worker|ship|material)|boat-(?:cabin|geometry)|coastal-ferry-cabin|moving-solids)\.js$/, ['cruise-ship', 'cruise-aboard']],
@@ -579,6 +584,7 @@ const owners = [
   [/^public\/(?:interact\/(?:rooms\/.+|room-kit|interiors|salon|shop-people)\.js|people\/mirror\.js|data\/city-interact\.json)$/, ['shop-mirrors']],       // mirrors and the hairdresser's chair
   // What the PC version makes of the realistic people. The packs and the modules that build a body can change its shape.
   [/^(?:public\/(?:people\/(?:parts|people|pack|pose|faces|props|shape|hands|materials|wardrobe|parts-layout)\.js|people-packs\/|avatar\/(?:motion-clips|look)\.js|models\/citizens\/|avatar-assets\/motion\.bin)|tools\/pc\/world\/(?:person|passer|models|wear|palette|portrait|dresser|dress-worker|nearby|expressive-outfit)\.mjs$)/, ['pc-people']],
+  [/^public\/props-ext\/busan-beach-[a-z]+\.js$/, ['busan-places']],
   [/^public\/(?:interact\/(?:vault|city-interact)|people\/contact-moves)\.js$/, ['vault']],          // climbing over fences and low walls
   [/^public\/(?:interact\/(?:loose|hands|city-interact)|people\/contact-moves)\.js$/, ['loose-things']],
   [/^public\/(?:interact\/(?:knock|city-interact)|props-ext\/(?:street-clutter|house-goods))\.js$/, ['knock']],          // boards, crates, bags and scooters fall over
@@ -695,6 +701,9 @@ const owners = [
   [/^tools\/pc\/(?:gltf|hero-images)\.mjs$/, ['pc-source','pc-reuse']],
   [/^public\/models\/heroes\/tex\//, ['pc-source']],
   [/^(?:scripts\/(?:gen-bucheon-richensia|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/bucheon-richensia\.glb)$/, ['bucheon-richensia']],
+  [/^(?:scripts\/(?:gen-anseong-gongdo-mall|lib\/(?:retail-shell|highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/anseong-gongdo-mall\.glb)$/, ['anseong-gongdo-mall']],
+  [/^(?:scripts\/(?:gen-busan-centum-east|lib\/(?:retail-shell|highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/busan-centum-east\.glb)$/, ['busan-centum-east']],
+  [/^(?:scripts\/(?:gen-busan-seomyeon-hotel|lib\/(?:retail-shell|highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/busan-seomyeon-hotel\.glb)$/, ['busan-seomyeon-hotel']],
   [/^(?:scripts\/(?:gen-busan-centum|lib\/(?:retail-shell|highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/busan-centum-(?:department|mall)\.glb)$/, ['busan-centum']],
   [/^(?:scripts\/(?:gen-suwon-hwaseo-mall|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/suwon-hwaseo-mall\.glb)$/, ['suwon-hwaseo-mall']],
   [/^(?:scripts\/(?:gen-ulsan-exordium|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/ulsan-exordium\.glb)$/, ['ulsan-exordium']],
@@ -747,6 +756,7 @@ const owners = [
   [/^(?:public\/(?:visit\/east\/|data\/ski\/|people\/gestures\.js)|scripts\/ski\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-ski']],
   [/^(?:public\/visit\/east\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-para', 'visit-east-dive', 'visit-east-surf', 'visit-east-zip']],
   [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
+  [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
   [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport', 'search-rank']],
   [/^src\/(?:map-|minimap)/, ['minimap-geometry', 'minimap-landmarks']],
