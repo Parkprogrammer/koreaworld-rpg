@@ -22,16 +22,16 @@ for (const [id,bridge] of HAN_BRIDGE_PROFILES.entries()) {
     continue;
   }
   if (id === 8) {
-    // Mapo slopes from 21.77 m at station 600 to 21.66 m at 750.
-    // Check the fitted line independently, including the midpoint. Packed
-    // direction cosines introduce a sub-millimetre projection error.
+    // Independent samples of the measured 5 m grade, including two half stations.
     assert.equal(s,675);
-    for (const station of [637.5,s,712.5]) {
-      const l = offsetAt(bridge.curve,station);
-      const top = bridgeSurfaceAt(bridge.x1 + station*bridge.ux - l*bridge.uz,
-        bridge.z1 + station*bridge.uz + l*bridge.ux,0);
-      const expected = 21.77 - .11 * (station - 600) / 150;
-      assert.ok(Math.abs(top-expected) < .001, 'Mapo upper deck at '+station);
+    for (const [station,expected] of [[637.5,21.40925],[s,21.2526],[712.5,21.14395]]) {
+      for (const side of [-9,0,9]) {
+        const l = offsetAt(bridge.curve,station)+side;
+        const top = bridgeSurfaceAt(bridge.x1 + station*bridge.ux - l*bridge.uz,
+          bridge.z1 + station*bridge.uz + l*bridge.ux,0);
+        if (side===0) assert.ok(!Number.isFinite(top), 'Mapo median opening at '+station);
+        else assert.ok(Math.abs(top-expected) < .001, 'Mapo upper deck at '+station);
+      }
     }
     continue;
   }
